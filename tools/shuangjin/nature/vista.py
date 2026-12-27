@@ -440,6 +440,23 @@ def polar():
     return dict(E=E, S=S, H=H, R=R, th=th, see=see, marks=marks, **M)
 
 
+ROCK_EDGE = {0: (0, 1, 0, 0), 1: (.4, 0, 0, 0), 2: (1, 0, 1, 0)}  # paint of canopy, turf and rock where they meet
+
+
+def rock_seams(q, kind, z):
+    """Weight 0..1 of every point on a border between rock and growth. A cell is rock as a whole, so without paint its outline
+    shows as a pale shard. From 260 m up the ground material blends the two by itself, and from 520 m it needs no help."""
+    beside = [np.zeros(len(z), bool) for _ in range(2)]
+    for side, cells in zip(beside, (kind == 2, kind < 2)):
+        side[q[cells]] = True
+    return (beside[0] & beside[1]) * (1 - smooth(260, 520, z))
+
+
+def meeting(col, seam, kd):
+    """Vertex paint of one slot: at a seam rock darkens and greens, growth pales, until both have nearly one tone."""
+    return col + seam[:, None] * (np.array(ROCK_EDGE[kd], float) - col) if kd in ROCK_EDGE else col
+
+
 def terrain():
     P = polar()
     E, S, H = P["E"], P["S"], P["H"]
@@ -484,6 +501,7 @@ def terrain():
             z = v[q][:, :, 2].mean(1)
             crag = noise3(np.stack([v[q][:, 0, 0] / 60, v[q][:, 0, 1] / 60, z / 40], 1), 92)
             kind = np.where(z < .9, 3, np.where((ro > 1.05) & (crag > .1) & (z > 40), 2, np.where(fo > .3, 0, 1)))
+            seam = rock_seams(q, kind, v[:, 2])
             # The slots repeat every few metres, far below a pixel here, and beat against the grid when laid flat. Each cell
             # takes its own piece of the sheet, measured along the slope so nothing stretches down a steep face.
             p = v[q]
@@ -500,7 +518,7 @@ def terrain():
                 if f.any():
                     u2, i2 = np.unique(q[f], return_inverse=True)
                     # share vertices inside one slot; normals are supplied so slot borders stay smooth
-                    m.raw(v[u2], i2.reshape(-1, 4), slot, uv[f], col[u2], None)
+                    m.raw(v[u2], i2.reshape(-1, 4), slot, uv[f], meeting(col, seam, kd)[u2], None)
             allv = v
             fn = np.cross(allv[q[:, 2]] - allv[q[:, 0]], allv[q[:, 3]] - allv[q[:, 1]])
             vn = np.zeros_like(allv)

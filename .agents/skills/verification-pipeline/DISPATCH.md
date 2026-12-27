@@ -58,6 +58,6 @@ python -B $night start --repo . --replace '<token>' --outcome failed --reason '<
 
 If the thread's error or last message says that its provider ran out of usage, credits or quota, use `--outcome exhausted`. The next run then uses the coordinator's fallback, and the attempt does not count.
 
-By hand, add `--again` to repeat an audit that finished less than twelve hours ago.
+By hand, add `--again` to repeat an audit that has finished since midnight.
 
 End with one or two lines: the run and the link of its thread, or why there is none.

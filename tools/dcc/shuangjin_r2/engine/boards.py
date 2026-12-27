@@ -179,6 +179,67 @@ def jumps(shots, folder):
     return path
 
 
+def compared(folder, named):
+    """Boards of the single pictures of one person or of the group, the kinds of cast beside each other."""
+    group, out = folder.name == 'group', []
+    for front in ('all', '2m', '6m') if group else ('portrait', 'face'):
+        have = [(state, kind) for kind in WORDS for state in ('noon', 'shade', 'rain', 'night') if f'{front}_{state}_{kind}' in named]
+        if not have or not group and len({kind for _, kind in have}) < 2:
+            continue
+        files = [SHOTS / named[f'{front}_{s}_{k}']['file'] for s, k in have]
+        words = [f'{s} · {WORDS[k]}' for s, k in have]
+        out.append(grid(files, SHOTS / folder / f'board_{front}.jpg', 2 if group else 4, 1280 if group else 720, words))
+        if group:
+            files = [grey(f) for f in files]
+            out.append(grid(files, SHOTS / folder / f'board_{front}_grey.jpg', 2, 1280, words))
+    return out
+
+
+def skins(record, shots, seen):
+    """Measured skin of every portrait beside the approved one. The file, or None without portraits."""
+    known = lambda s: (core.WORK / 'engine' / 'fbx' / f'{guest.person(s["who"][0][0]).stem}.json').is_file()      # the first pass was measured
+    faces = {s['file']: skin(s, seen.get(s['state'], {}).get('card')) for s in shots
+             if s['view'] == 'portrait' and len(Path(s['file']).parts) == 3 and known(s)}
+    if not faces:
+        return None
+    path = SHOTS.parent / Path(record).name.replace('record_', 'skin_')
+    path.write_text(json.dumps(faces, indent=1), encoding='utf-8')
+    for name, f in faces.items():
+        print(f'{name:42s} approved {f["approved"]}  unreal {f["unreal"]}  neutral {f.get("neutral")}')
+    return path
+
+
+def metered(run):
+    """Print which fixed exposure comes nearest to the game's own, for every light."""
+    read = lambda s: np.asarray(Image.open(SHOTS / s['file']).convert('L').resize((160, 90)), 'f')
+    for state in ('noon', 'shade', 'rain', 'night'):
+        same = [s for s in run if s['state'] == state]
+        if same:
+            auto = read(next(s for s in same if s['ev'] == 'auto'))
+            gap = sorted((float(abs(read(s) - auto).mean()), s['ev']) for s in same if s['ev'] != 'auto')
+            print(f'{state}: the game meters EV {gap[0][1]} (difference {gap[0][0]:.1f} of 255, next {gap[1]})')
+
+
+def sequence(folder, run):
+    """Boards and clips of one series of pictures."""
+    run.sort(key=lambda s: s['file'])
+    paths, dest = [SHOTS / s['file'] for s in run], SHOTS / folder.parent
+    if folder.name == 'meter':
+        metered(run)
+        return []
+    if folder.name == 'lod':
+        return [levels(run, SHOTS / folder)]
+    if folder.name.startswith(('turn', 'clay', 'bald')):
+        nine = folder.name == 'bald'
+        return [grid(paths, dest / f'board_{folder.name}.jpg', 9 if nine else min(6, len(paths)), 420 if nine else 480)]
+    keep = paths[::max(1, len(paths) // 12)][:12]
+    out = [grid(keep, dest / f'board_{folder.name}.jpg', 6, 420),
+           moving(paths, dest / f'{folder.name}.webp', 8 if folder.name.startswith('light') else 15)]
+    if folder.name == 'approach':
+        out.append(jumps(run, SHOTS / folder))
+    return out
+
+
 def make(record):
     record_data = json.loads(Path(record).read_text(encoding='utf-8'))
     shots, seen = record_data['shots'], record_data.get('spots', {})
@@ -190,48 +251,11 @@ def make(record):
         else:
             singles[path.parent][path.stem] = s
     for folder, named in singles.items():
-        group = folder.name == 'group'
-        for front in ('all', '2m', '6m') if group else ('portrait', 'face'):
-            have = [(state, kind) for kind in WORDS for state in ('noon', 'shade', 'rain', 'night') if f'{front}_{state}_{kind}' in named]
-            if not have or not group and len({kind for _, kind in have}) < 2:
-                continue
-            files = [SHOTS / named[f'{front}_{s}_{k}']['file'] for s, k in have]
-            words = [f'{s} · {WORDS[k]}' for s, k in have]
-            out.append(grid(files, SHOTS / folder / f'board_{front}.jpg', 2 if group else 4, 1280 if group else 720, words))
-            if group:
-                files = [grey(f) for f in files]
-                out.append(grid(files, SHOTS / folder / f'board_{front}_grey.jpg', 2, 1280, words))
-    known = lambda s: (core.WORK / 'engine' / 'fbx' / f'{guest.person(s["who"][0][0]).stem}.json').is_file()      # the first pass was measured
-    faces = {s['file']: skin(s, seen.get(s['state'], {}).get('card')) for s in shots
-             if s['view'] == 'portrait' and len(Path(s['file']).parts) == 3 and known(s)}
-    if faces:
-        path = SHOTS.parent / Path(record).name.replace('record_', 'skin_')
-        path.write_text(json.dumps(faces, indent=1), encoding='utf-8')
+        out += compared(folder, named)
+    if path := skins(record, shots, seen):
         out.append(path)
-        for name, f in faces.items():
-            print(f'{name:42s} approved {f["approved"]}  unreal {f["unreal"]}  neutral {f.get("neutral")}')
     for folder, run in runs.items():
-        run.sort(key=lambda s: s['file'])
-        paths, dest = [SHOTS / s['file'] for s in run], SHOTS / folder.parent
-        if folder.name == 'meter':
-            read = lambda s: np.asarray(Image.open(SHOTS / s['file']).convert('L').resize((160, 90)), 'f')
-            for state in ('noon', 'shade', 'rain', 'night'):
-                same = [s for s in run if s['state'] == state]
-                if same:
-                    auto = read(next(s for s in same if s['ev'] == 'auto'))
-                    gap = sorted((float(abs(read(s) - auto).mean()), s['ev']) for s in same if s['ev'] != 'auto')
-                    print(f'{state}: the game meters EV {gap[0][1]} (difference {gap[0][0]:.1f} of 255, next {gap[1]})')
-        elif folder.name == 'lod':
-            out.append(levels(run, SHOTS / folder))
-        elif folder.name.startswith(('turn', 'clay', 'bald')):
-            nine = folder.name == 'bald'
-            out.append(grid(paths, dest / f'board_{folder.name}.jpg', 9 if nine else min(6, len(paths)), 420 if nine else 480))
-        else:
-            keep = paths[::max(1, len(paths) // 12)][:12]
-            out.append(grid(keep, dest / f'board_{folder.name}.jpg', 6, 420))
-            out.append(moving(paths, dest / f'{folder.name}.webp', 8 if folder.name.startswith('light') else 15))
-            if folder.name == 'approach':
-                out.append(jumps(run, SHOTS / folder))
+        out += sequence(folder, run)
     return out
 
 

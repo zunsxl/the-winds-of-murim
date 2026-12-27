@@ -177,6 +177,20 @@ class StageTest(NightCase):
         self.assertTrue(self.github.prs[ready["pr"]]["isDraft"])
         self.assertEqual(self.state()["last"], {})
 
+    def test_a_replaced_run_leaves_its_finished_pr_alone(self) -> None:
+        self.move_main({"tools/broken.py": TUPLE_ASSERT})
+        first = self.begin()
+        self.quiet_audit()
+        self.command("collect")
+        write(self.work, "tools/broken.py", FIXED_CODE)
+        ready = self.verified()
+        before = (self.run_dir / "run.json").read_bytes()
+        idle = self.night("start", "--repo", str(self.work), "--replace", first["token"])
+        self.assertIn("release pipeline merges it", idle["reason"])
+        self.command("finish", "--outcome", "failed", code=2)
+        self.assertFalse(self.github.prs[ready["pr"]]["isDraft"], "the release pipeline is merging it")
+        self.assertEqual((self.run_dir / "run.json").read_bytes(), before)
+
     def test_a_delegate_that_never_starts_cannot_stall_the_night(self) -> None:
         self.move_main({"tools/fine.py": fixture.GOOD_CODE})
         self.begin()
@@ -258,6 +272,15 @@ class StartTest(NightCase):
         git(self.work, "checkout", "-q", "main")
         self.night("start", "--repo", str(self.work), "--replace", first["token"])
         self.assertEqual(self.github.prs[ready["pr"]]["state"], "CLOSED")
+
+    def test_an_audit_in_the_afternoon_does_not_cancel_the_next_midnight(self) -> None:
+        pipe = night.Verification(self.config_path)
+        midnight = dt.datetime(2026, 12, 28).astimezone()
+        afternoon = state_mod.iso_after(midnight, hours=-7)
+        self.assertFalse(night.is_since_midnight(pipe, afternoon, midnight + dt.timedelta(seconds=5)))
+        self.assertTrue(night.is_since_midnight(pipe, afternoon, midnight - dt.timedelta(minutes=1)))
+        ended = state_mod.iso_after(midnight, hours=2)
+        self.assertTrue(night.is_since_midnight(pipe, ended, midnight + dt.timedelta(hours=4)), "the recheck has nothing to do")
 
     def test_a_missed_night_is_caught_up(self) -> None:
         repo, now = self.work, state_mod.utc_now()

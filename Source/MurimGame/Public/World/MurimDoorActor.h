@@ -123,4 +123,5 @@ private:
 	FMurimDoorStateModel DoorModel;
 	bool bNudgeAttemptedThisClose = false;
 	bool bLeavesBlockPawns = true;
+	bool bLeafTransformsSynced = false;
 };

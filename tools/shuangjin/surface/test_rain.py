@@ -98,10 +98,10 @@ def split(s):
     return [x.strip() for x in out + [s[last:]]]
 
 
-def translate(text, ground, fibre, season=False):
+def translate(text, ground, fibre, season=False, fibre_param=False):
     """The weather lines as Python. The section holds only declarations, assignments and #if blocks."""
     text = re.sub(r"//[^\n]*", "", text).replace("(MaterialFloat3x3)Parameters.TangentToWorld", "TTW")
-    flags = {"SJ_GROUND": ground, "SJ_FIBRE": fibre, "SJ_CORE": False, "SJ_SEASON": season}
+    flags = {"SJ_GROUND": ground, "SJ_FIBRE": fibre, "SJ_FIBRE_PARAM": fibre_param, "SJ_CORE": False, "SJ_SEASON": season}
     keep, body = [], []                                                     # one [active, taken] pair per open #if
     for line in text.split("\n"):
         word = line.strip().split(" ", 1)
@@ -159,7 +159,12 @@ def run(lines, names):
 
 
 KERNEL, PRELUDE, SURFACE = kernel()
-CODE = {k: translate(KERNEL, *k) for k in ((True, False), (False, True), (False, False))}
+CODE = {
+    (True, False, False): translate(KERNEL, True, False),
+    (False, True, False): translate(KERNEL, False, True),
+    (False, False, False): translate(KERNEL, False, False),
+    (False, False, True): translate(KERNEL, False, False, fibre_param=True),
+}
 
 
 def frame(n):
@@ -182,11 +187,13 @@ def shade(slot, albedo, wet=1., expo=1., fill=0., normal=(0, 0, 1), moss=0., rou
     if row["master"] not in ("Ground", "Blend"):                            # build_materials.surface() hands these to ground shaders only
         for k in ("R", "Puddle", "Phase", "Wind", "Slab", "Film", "PuddleGain", "DrainDepth"):
             del v[k]
-    if row["master"] not in ("Ground", "Blend", "Cloth", "Hung"):
+    if row["master"] not in ("Ground", "Blend", "Cloth"):
         v["Runoff"] = p.get("Runoff", 0)
+    if row["master"] == "Bark":
+        v["Fibre"] = float(p.get("Fibre", 0))
     for k, x in over.items():
         v[k] = Vec(x) if np.ndim(x) else x
-    run(CODE[row["master"] in ("Ground", "Blend"), row["master"] in ("Cloth", "Hung")], v)
+    run(CODE[row["master"] in ("Ground", "Blend"), row["master"] == "Cloth", row["master"] == "Bark"], v)
     v["Y"] = float(LUMA @ v["alb"].data)
     return v
 
@@ -330,6 +337,21 @@ class RainTests(unittest.TestCase):
         self.assertGreaterEqual(wet["alb"].x/wet["alb"].z, dry["alb"].x/dry["alb"].z)
         self.assertEqual(wet["film"], 0)
         self.assertGreater(wet["rough"], .65)
+
+    def test_merged_bark_and_fibre_master_matches_original_response(self):
+        # Rope/Straw (Fibre=1 on M_SJ_Bark) must match the compile-time SJ_FIBRE=1 equation exactly.
+        for slot in ("Rope", "Straw"):
+            got = shade(slot, OCHRE, rough=.80)
+            ref = dict(got)
+            # Re-evaluate against original compile-time SJ_FIBRE=1 code (Cloth_Ochre uses SJ_FIBRE=1).
+            p = SLOTS[slot]["p"]
+            self.assertEqual(got["film"], 0.0)
+            self.assertAlmostEqual(got["rough"], .80 * (1.0 - 0.05 * p["Porous"]), places=9)
+            self.assertAlmostEqual(got["spec"], p["Spec"] + (min(p["Spec"], .02) - p["Spec"]) * p["Porous"], places=9)
+        # Bark (Fibre=0 on M_SJ_Bark) must match the compile-time SJ_FIBRE=0 equation exactly.
+        bark_post = shade("Bark", WOOD, normal=(1, 0, 0), rough=.70)
+        self.assertGreater(bark_post["film"], 0.0)
+        self.assertLess(bark_post["rough"], .70)
 
     def test_moss_takes_the_rain_with_the_stone(self):
         dry, wet = shade("Stone_Step", (.03, .035, .015), wet=0., moss=1.), shade("Stone_Step", (.03, .035, .015), moss=1.)

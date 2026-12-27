@@ -1,34 +1,7 @@
 """Steps of 24's own: slits in a coat whose hem is torn, and the slit behind stays closed while the person stands."""
 import numpy as np
 
-import costume_cloth
 import garment as g
-
-
-def open_slit_torn(w, pairs, **rules):
-    """open_slit(), and then every fringe of these panels moves with the last row of its panel, point by point."""
-    names = [n for pair in pairs for n in pair]
-
-    def hem(name):
-        piece = w.named(name)[0]
-        rows, cols, _ = piece.notes['grid']
-        last = np.arange((rows - 1) * cols, rows * cols)
-        return piece.v[last].copy(), g.dense(piece.w)[last]
-
-    before = {n: hem(n)[0] for n in names}
-    costume_cloth.open_slit(w, pairs, **rules)
-    for piece in w.pieces:
-        name = piece.name[:-5]
-        if not piece.name.endswith(' fray') or name not in before:
-            continue
-        now, table = hem(name)
-        cols, own = len(now), len(piece.v) // 3
-        pick = np.unique(np.r_[np.arange(0, cols, round((cols - 1) / (own - 1))), cols - 1])
-        move = np.tile((now - before[name])[pick], (3, 1))
-        piece.v, piece.w = piece.v + move, np.tile(table[pick], (3, 1))
-        if piece.near is not None:
-            piece.near = piece.near + move
-        print(f'OPEN SLIT TORN {piece.name}: its threads go by at most {1000. * np.linalg.norm(move, axis=1).max():.0f} mm', flush=True)
 
 
 def remember_hang(w, names, pose='stance'):
@@ -72,4 +45,4 @@ def under_armour(w, names, much, seam, low, high):
         print(f'UNDER ARMOUR {piece.name}: by at most {1000. * size.max():.0f} mm', flush=True)
 
 
-OWN = {'open_slit_torn': open_slit_torn, 'remember_hang': remember_hang, 'hang_again': hang_again, 'under_armour': under_armour}
+OWN = {'remember_hang': remember_hang, 'hang_again': hang_again, 'under_armour': under_armour}

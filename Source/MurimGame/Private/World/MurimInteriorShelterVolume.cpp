@@ -51,7 +51,7 @@ void AMurimInteriorShelterVolume::ConfigureShelterBox(const FString& InBuildingI
 	SetActorLocation(BoxCenterCm);
 	if (ShelterBoxComponent)
 	{
-		ShelterBoxComponent->SetBoxExtent(BoxExtentCm.ComponentMax(FVector(10.0, 10.0, 10.0)), true);
+		ShelterBoxComponent->SetBoxExtent(BoxExtentCm.ComponentMax(FVector(10.0, 10.0, 10.0)), false);
 	}
 	if (UWorld* World = GetWorld())
 	{

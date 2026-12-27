@@ -228,7 +228,8 @@ def ready():
     ue.AutomationLibrary.finish_loading_before_screenshot()
 
 
-def run(job):
+def opened(job):
+    """An empty level under the game's Epic settings: (the set, the levels of each preset, the values that light depends on)."""
     ue.get_default_object(ue.AnimationSettings).set_editor_property('tick_animation_on_skeletal_mesh_init', True)
     if not ue.get_editor_subsystem(ue.LevelEditorSubsystem).new_level('/Temp/SJ2Stage'):
         raise RuntimeError('The lab has no empty level')
@@ -241,13 +242,17 @@ def run(job):
     if min(lit['Epic']['r.DynamicGlobalIlluminationMethod'], lit['Epic']['r.ReflectionMethod']) < 1 or \
             set(levels['Epic'].values()) != {3}:
         raise RuntimeError(f'Not the game\'s Epic settings: {levels} {lit}')
+    return stage, levels, lit
+
+
+def dressed(stage, camera, job):
+    """Everybody in the job by (number, source), with every material compiled. An unfinished shader draws grey."""
     figures = {}
-    camera = Camera(stage)
     for shot in job['shots']:
         for i, source, *_ in shot['who']:
             if (i, source) not in figures:
                 figures[i, source] = Figure(stage, i, source)
-    for f in figures.values():            # Compile everything first. An unfinished shader draws grey.
+    for f in figures.values():
         for kind in sorted({s['set'] for s in job['shots'] if [f.who.i, f.who.source] in s['who']}):
             f.show(True)
             f.wear(kind)
@@ -256,11 +261,67 @@ def run(job):
                 yield from camera.run(2)
                 ready()
         f.show(False)
+    return figures
+
+
+def place(figures, shot, cast, level, stand):
+    """Show the people of a shot and hide the others."""
+    for key, f in figures.items():
+        if [*key] not in shot['who']:
+            f.show(False)
+    for (x, y), (i, source, kind, *_) in zip(cameras.places(len(cast), shot.get('line')), cast):
+        f = figures[i, source]
+        f.show(True, (x + stand[0], y + stand[1]), shot.get('spin', 0.))
+        f.wear(kind)
+        f.hide({*shot.get('hide', ()), *([FILM] if kind == 'clay' else [])})
+        f.level(level)
+        f.part.set_cast_contact_shadow(shot.get('contact', f.contact))
+
+
+def framed(figures, shot, count, stand):
+    """The camera of a shot, moved along with the place where the person stands."""
+    i, source = shot['who'][0]
+    cam = cameras.group(count, shot.get('line')) if shot['view'] == 'group' else \
+        cameras.view(shot['view'], i, figures[i, source].marks)
+    cam['size'] = shot.get('size', cam['size'])
+    cam['at'] = [cam['at'][0] + stand[0], cam['at'][1] + stand[1], cam['at'][2]]
+    return cam
+
+
+def light_of(shot):
+    """(state, turn, exposure, pitch) of the light in a shot. Views of the game's camera take the exposure of the street."""
+    street = STATES[shot['state']].get('street') if shot['view'].startswith(('shoulder', 'group_', 'walk')) else None
+    return shot['state'], shot.get('turn', 0.), shot.get('ev', street), shot.get('pitch')
+
+
+def settled(stage, camera, shot, cam, count, fresh, moved):
+    """Take pictures until light and detail stand still. fresh: another light, preset or person. moved: another camera or light."""
+    if stage.clear(cam['metres'], count, shot.get('away', False)) or fresh:
+        # Lumen keeps pictures of every wall for bounced light. Old ones, or any taken before a material had
+        # compiled, change the light from one session to the next, so each person starts with fresh ones.
+        ue.SystemLibrary.execute_console_command(stage.world, 'r.LumenScene.SurfaceCache.Reset 1')
+        yield from camera.run(4)
+        stage.photograph()
+        yield from camera.run(max(SETTLE + HOLD, shot.get('hold', 0)))
+    else:
+        yield from camera.run(shot.get('hold') or (HOLD if moved else 2))
+
+
+def recorded(shot, cam, digest, light, preset, people, shown):
+    """The entry of a finished picture. people: its figures, shown: the detail level of each."""
+    return dict(shot, camera=cam, sha256=digest, ev100=STATES[light[0]]['ev'] if light[2] is None else light[2],
+                preset=preset, assets=[f.who.stem for f in people], shown_levels=shown,
+                fbx_sha256=[f.files[n] for n, f in zip(shown, people)])
+
+
+def run(job):
+    stage, levels, lit = yield from opened(job)
+    camera = Camera(stage)
+    figures = yield from dressed(stage, camera, job)
     seen = yield from check(stage, camera, dict.fromkeys(s['state'] for s in job['shots']))
     records, now = [], dict(light=None, cast=None, view=None, preset='Epic', behind=None)
     for shot in job['shots']:
-        street = STATES[shot['state']].get('street') if shot['view'].startswith(('shoulder', 'group_', 'walk')) else None
-        light, stand = (shot['state'], shot.get('turn', 0.), shot.get('ev', street), shot.get('pitch')), shot.get('stand', (0., 0.))
+        light, stand = light_of(shot), shot.get('stand', (0., 0.))
         preset, level = shot.get('preset', 'Epic'), shot.get('level', 0)
         trial = json.dumps([shot.get(k) for k in ('tweak', 'scatter', 'spin', 'stand', 'hide', 'contact', 'line')])    # a tried value must not stay
         cast = tuple((i, source, shot['set'], level, trial) for i, source in shot['who'])
@@ -272,47 +333,25 @@ def run(job):
             stage.state(light[0], light[1], light[3])
             camera.grade(light[0], light[2])
         if cast != now['cast']:
-            for key, f in figures.items():
-                if [*key] not in shot['who']:
-                    f.show(False)
-            for (x, y), (i, source, kind, *_) in zip(cameras.places(len(cast), shot.get('line')), cast):
-                f = figures[i, source]
-                f.show(True, (x + stand[0], y + stand[1]), shot.get('spin', 0.))
-                f.wear(kind)
-                f.hide({*shot.get('hide', ()), *([FILM] if kind == 'clay' else [])})
-                f.level(level)
-                f.part.set_cast_contact_shadow(shot.get('contact', f.contact))
+            place(figures, shot, cast, level, stand)
         if 'tweak' in shot or 'scatter' in shot:
-            f.tweak(shot.get('tweak', {}), shot.get('scatter'))
+            figures[cast[-1][:2]].tweak(shot.get('tweak', {}), shot.get('scatter'))
             now['view'] = None
         for i, source in shot['who']:
             figures[i, source].pose(shot.get('clip', 'Stand'), shot.get('at', 0.))
-        i, source = shot['who'][0]
-        cam = cameras.group(len(cast), shot.get('line')) if shot['view'] == 'group' else \
-            cameras.view(shot['view'], i, figures[i, source].marks)
-        cam['size'] = shot.get('size', cam['size'])
-        cam['at'] = [cam['at'][0] + stand[0], cam['at'][1] + stand[1], cam['at'][2]]
+        cam = framed(figures, shot, len(cast), stand)
         moved = cam != now['view'] or cast != now['cast'] or shot.get('behind') != now['behind']
         camera.place(cam)
         stage.backdrop(shot.get('behind'), cam)
         others = [c[:2] for c in cast] != [c[:2] for c in now['cast'] or ()]
-        if stage.clear(cam['metres'], len(cast), shot.get('away', False)) or cut or others:
-            # Lumen keeps pictures of every wall for bounced light. Old ones, or any taken before a material had
-            # compiled, change the light from one session to the next, so each person starts with fresh ones.
-            ue.SystemLibrary.execute_console_command(stage.world, 'r.LumenScene.SurfaceCache.Reset 1')
-            cut = True
-            yield from camera.run(4)
-            stage.photograph()
-        change = HOLD if moved or light != now['light'] else 2
-        yield from camera.run(max(SETTLE + HOLD, shot.get('hold', 0)) if cut else shot.get('hold') or change)
-        shown = [figures[i, s].part.get_predicted_lod_level() for i, s, *_ in cast]
+        yield from settled(stage, camera, shot, cam, len(cast), cut or others, moved or light != now['light'])
+        people = [figures[i, source] for i, source, *_ in cast]
+        shown = [f.part.get_predicted_lod_level() for f in people]
         if level is not None and {*shown} != {level}:
             raise RuntimeError(f'{shot["file"]} shows detail level {shown}')
         digest = camera.write(OUT / shot['file'])
         now.update(light=light, cast=cast, view=cam, preset=preset, behind=shot.get('behind'))
-        records.append(dict(shot, camera=cam, sha256=digest, ev100=STATES[light[0]]['ev'] if light[2] is None else light[2],
-                            preset=preset, assets=[figures[i, s].who.stem for i, s, *_ in cast], shown_levels=shown,
-                            fbx_sha256=[figures[i, s].files[n] for n, (i, s, *_) in zip(shown, cast)]))
+        records.append(recorded(shot, cam, digest, light, preset, people, shown))
         ue.log(f'SJ2_SHOT {shot["file"]}')
     result = dict(engine=ue.SystemLibrary.get_engine_version(), scalability=levels, cvars=lit, shading=materials.NOTES,
                   console=job.get('console', []),

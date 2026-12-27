@@ -360,6 +360,8 @@ sit *= 1. - .60*laidStone*(1. - smoothstep(.45, .75, VC.r));         // clouds o
 #endif
 #if SJ_FIBRE
 sit *= .25;                                                           // dust sinks evenly between strands, it does not lie in clouds
+#elif SJ_FIBRE_PARAM
+sit *= lerp(1., .25, Fibre);
 #endif
 float dirt = saturate(g*.42 + lerp(sit*.7, mark, saturate(wall*1.6 - .3)));
 #if SJ_GROUND
@@ -439,6 +441,11 @@ alb = lerp(alb, lerp(alb, deep, .35)*.46, soak*.86);
 // Any extra gloss here mirrors the whole overcast sky at a walking angle, and gives back all the darkening.
 rough = lerp(rough, rough*.95, soak);
 float spec = lerp(Spec, min(Spec, .02), soak);
+#elif SJ_FIBRE_PARAM
+float flat_ = smoothstep(.55, .92, up)*saturate(Porous*1.5)*(1. - Metal);
+rough = lerp(rough, rough*lerp(lerp(.80, .95, flat_), .95, Fibre), soak);
+float spec = lerp(Spec, min(Spec, .02), lerp(wet*flat_, soak, Fibre));
+alb *= 1. - .34*wet*flat_*(1. - Fibre);
 #else
 // A level board or tile is seen at the same walking angle as a floor. Walls and posts keep their sheen.
 float flat_ = smoothstep(.55, .92, up)*saturate(Porous*1.5)*(1. - Metal);
@@ -468,6 +475,9 @@ glaze = Runoff*crown*smoothstep(.15, .245, VC.g)*(1. - mk)*smoothstep(.35, .88, 
 glaze *= lerp(1., .20, smoothstep(1400., 3200., dist));
 film = max(film, glaze*(.83 + .17*M2.g));
 film *= smoothstep(.45, .90, expo);                                    // a few blown drops under an eave make no skin
+#if SJ_FIBRE_PARAM
+film *= 1. - Fibre;
+#endif
 #endif
 film = max(film, damp*.35);
 rough = lerp(rough, .20 + .05*M2.g, film*.86);
@@ -714,27 +724,37 @@ def surface(g, ground=False, core=False, sway=None, season=False, sheet=False, b
                    TreadScour=g.scalar("TreadScour", 0))
     if not ground and sway != "b":
         ins["Runoff"] = g.scalar("Runoff", 0)
+    if sway == "rb":
+        ins["Fibre"] = g.scalar("Fibre", 0)
     if season:
         ins.update(Tint=(g.mpc("SeasonalFoliageTint")), Season=g.scalar("Season", 0))
     if blend:
         soil(g, uv0, ins)
-    if sway:                                                      # these vertices use R (bark) or B (cloth) for the wind
+    if sway == "rb":                                              # bark uses R for wind, rope/straw use B
+        ins["VC"] = g.code("Age without the wind channel", 4, {"C": ins["VC"], "UseB": g.scalar("WindChannelB", 0)},
+                           "return float4(C.r*UseB, C.g, C.b*(1. - UseB), C.a);")
+    elif sway:                                                    # these vertices use R (bark) or B (cloth) for the wind
         ins["VC"] = g.code("Age without the wind channel", 4, {"C": ins["VC"]},
                            "return float4(0., C.gba);" if sway == "r" else "return float4(C.rg, 0., C.a);")
     code = (f"#define SJ_CORE {int(core)}\n#define SJ_GROUND {int(ground)}\n#define SJ_SEASON {int(season)}\n"
-            f"#define SJ_FIBRE {int(sway == 'b')}\n") + SURFACE
+            f"#define SJ_FIBRE {int(sway == 'b')}\n#define SJ_FIBRE_PARAM {int(sway == 'rb')}\n") + SURFACE
     k = g.code("Surface, age and weather", 3, ins, code, dict(ORough=1, ONormal=3, OAO=1, OMetal=1, OSpec=1, OWet=1))
     for src, prop in ((k, "BASE_COLOR"), ((k, "ORough"), "ROUGHNESS"), ((k, "ONormal"), "NORMAL"), ((k, "OAO"), "AMBIENT_OCCLUSION"),
                       ((k, "OMetal"), "METALLIC"), ((k, "OSpec"), "SPECULAR")):
         g.out(src, prop)
     if sway:
-        wind(g, "r" if sway == "r" else "b")
+        wind(g, sway)
     return k
 
 
 def wind(g, channel, flutter=False):
     vc = g.node("VertexColor")
-    ins = {"P": g.world(False), "Weight": (vc, channel.upper()), "Shelter": g.code("Still air", 1, {"A": (vc, "A"), "Dry": g.dry()}, "return max(A, Dry);"),
+    if channel == "rb":
+        weight = g.code("Wind weight channel", 1, {"R": (vc, "R"), "B": (vc, "B"), "UseB": g.scalar("WindChannelB", 0)},
+                        "return lerp(R, B, UseB);")
+    else:
+        weight = (vc, channel.upper())
+    ins = {"P": g.world(False), "Weight": weight, "Shelter": g.code("Still air", 1, {"A": (vc, "A"), "Dry": g.dry()}, "return max(A, Dry);"),
            "Sway": g.scalar("SwayCm", 12), "Wind": g.mpc("WindStrength"), "WindDir": g.mpc("WindDirection"), "Gust": g.mpc("Gust012", MOTION),
            "Phase": g.mpc("PhaseSec", MOTION)}
     code = WIND
@@ -775,13 +795,7 @@ def m_blend():
 
 def m_bark():
     g = Graph("M_SJ_Bark", max_world_position_offset_displacement=60.0)
-    surface(g, sway="r")
-    return g.finish()
-
-
-def m_hung():
-    g = Graph("M_SJ_Hung", max_world_position_offset_displacement=30.0)
-    surface(g, sway="b")
+    surface(g, sway="rb")
     return g.finish()
 
 
@@ -1146,4 +1160,6 @@ def main():
             instance(slot, row, parents[row["master"]])
     if broken:
         raise RuntimeError(f"{len(broken)} masters failed: " + "; ".join(broken))
+    if not only and EAL.does_asset_exist(f"{MAT}/M_SJ_Hung"):
+        EAL.delete_asset(f"{MAT}/M_SJ_Hung")
     ue.log(f"[SJS] {len(parents)} masters, {len(rows)} instances ready")

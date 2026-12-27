@@ -40,6 +40,10 @@ protected:
 private:
 	void RefreshVisualState();
 	AMurimGameMode* ResolveGameModeCached();
+	void RefreshMark();
+
+	UPROPERTY()
+	TObjectPtr<UBorder> ReticleHalo = nullptr;
 
 	UPROPERTY()
 	TObjectPtr<UImage> ReticleImage = nullptr;

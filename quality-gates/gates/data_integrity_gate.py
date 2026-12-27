@@ -24,35 +24,23 @@ import zlib
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Set, Tuple
 
-if __package__ in (None, ""):
+if __package__ in (None, ""):  # Run as a script, so the folder above has to be on the path first.
     _QG_ROOT = Path(__file__).resolve().parents[1]
     if str(_QG_ROOT) not in sys.path:
         sys.path.insert(0, str(_QG_ROOT))
-    from gates.common import GateReport
-    from gates.scan_context import (
-        ctx_changed_files as _ctx_changed_files,
-        ctx_deleted_files as _git_deleted_files,
-        ctx_is_git_repo as _ctx_is_git_repo,
-        ctx_iter_repo_files as _ctx_iter_repo_files,
-        ctx_load_waivers as _ctx_load_waivers,
-        ctx_read_bytes as _ctx_read_bytes,
-        ctx_rel_posix as _ctx_rel_posix,
-        ctx_rev_parse as _ctx_rev_parse,
-        run_standard_gate_cli,
-    )
-else:
-    from .common import GateReport
-    from .scan_context import (
-        ctx_changed_files as _ctx_changed_files,
-        ctx_deleted_files as _git_deleted_files,
-        ctx_is_git_repo as _ctx_is_git_repo,
-        ctx_iter_repo_files as _ctx_iter_repo_files,
-        ctx_load_waivers as _ctx_load_waivers,
-        ctx_read_bytes as _ctx_read_bytes,
-        ctx_rel_posix as _ctx_rel_posix,
-        ctx_rev_parse as _ctx_rev_parse,
-        run_standard_gate_cli,
-    )
+
+from gates.common import GateReport  # noqa: E402
+from gates.scan_context import (  # noqa: E402
+    ctx_changed_files as _ctx_changed_files,
+    ctx_deleted_files as _git_deleted_files,
+    ctx_is_git_repo as _ctx_is_git_repo,
+    ctx_iter_repo_files as _ctx_iter_repo_files,
+    ctx_load_waivers as _ctx_load_waivers,
+    ctx_read_bytes as _ctx_read_bytes,
+    ctx_rel_posix as _ctx_rel_posix,
+    ctx_rev_parse as _ctx_rev_parse,
+    run_standard_gate_cli,
+)
 
 MAX_DATA_JSON_BYTES = 65536
 MAX_PNG_DIM = 8192
@@ -291,433 +279,353 @@ def _validate_single_data_json(
     return data, raw, 0
 
 
-def _verify_shuangjin_manifest_and_refs(
-    repo: Path,
-    report: GateReport,
-    parsed_cache: Dict[Path, Tuple[Dict[str, Any], bytes]],
-    ctx: object,
-) -> Tuple[int, str]:
-    """Verify Shuangjin Schema-3 manifests, page hashes/counts, orphans, unique IDs, doors & links."""
-    data_dir = repo / "Content" / "Data"
-    b_path = data_dir / "ShuangjinBuildings.json"
-    d_path = data_dir / "ShuangjinDoors.json"
-    hits = 0
+def _part_problem(idx: int, desc: object) -> Optional[Tuple[str, str]]:
+    """What is wrong with one `parts[]` entry of a root manifest, with the remedy."""
+    if not isinstance(desc, dict):
+        return f"`parts[{idx}]` is not an object.", "Fix malformed part descriptor in Shuangjin manifest."
+    kind = desc.get("kind")
+    if (
+        not isinstance(kind, str)
+        or not kind
+        or not all(_is_int(desc.get(key)) for key in ("district", "page", "count"))
+        or not isinstance(desc.get("sha256"), str)
+    ):
+        return (
+            f"`parts[{idx}]` missing required fields (kind/district/page/count/sha256).",
+            "Regenerate Shuangjin manifest part descriptors.",
+        )
+    if not re.fullmatch(r"[A-Za-z0-9_]+", kind):
+        return (
+            f"`parts[{idx}]` has invalid `kind` (`{kind}`); only alphanumeric and underscore characters are allowed.",
+            "Use a safe alphanumeric `kind` identifier in Shuangjin manifest descriptors.",
+        )
+    return None
 
-    def _load_root(fp: Path) -> Optional[Dict[str, Any]]:
-        nonlocal hits
-        rel = _rel_posix(fp, repo)
+
+# Rows of one table, each with the page it came from.
+_Rows = List[Tuple[str, Dict[str, Any]]]
+_RowsById = Dict[str, Tuple[str, Dict[str, Any]]]
+
+
+class _ShuangjinCheck:
+    """One pass over the Shuangjin Schema-3 manifests: page hashes and counts, orphans, unique IDs, doors and links."""
+
+    def __init__(
+        self,
+        repo: Path,
+        report: GateReport,
+        parsed_cache: Dict[Path, Tuple[Dict[str, Any], bytes]],
+        ctx: object,
+    ) -> None:
+        self.repo = repo
+        self.report = report
+        self.parsed_cache = parsed_cache
+        self.ctx = ctx
+        self.data_dir = repo / "Content" / "Data"
+        self.hits = 0
+        self.pages_checked = 0
+        self.indexed_files: Set[str] = set()
+        self.tables: Dict[str, _Rows] = {}
+        self.maps: Dict[str, _RowsById] = {}
+        self.file_is_link: Dict[str, bool] = {}
+        self.data_dir_resolved: Optional[Path] = None
+
+    def fail(self, rel: str, message: str, remediation: str) -> None:
+        self.hits += 1
+        self.report.add_finding("DI-1", "HIGH", rel, message, remediation)
+
+    def run(self) -> str:
+        """Check everything and return the evidence line."""
+        buildings, doors = self.load_root("ShuangjinBuildings.json"), self.load_root("ShuangjinDoors.json")
+        if buildings is None or doors is None:
+            return f"Shuangjin root manifest invalid/missing ({self.hits} issue(s))"
+        self.check_revisions(buildings, doors)
+        manifests = [
+            (name, root, self.parts_of(name, root))
+            for name, root in (("ShuangjinBuildings.json", buildings), ("ShuangjinDoors.json", doors))
+        ]
+        disk_pages = self.scan_data_dir()
+        for name, root, parts in manifests:
+            for idx, desc in enumerate(parts):
+                self.check_part(name, root, idx, desc)
+        self.check_orphans(disk_pages)
+        for kind, rows in sorted(self.tables.items()):
+            self.maps[kind] = self.index_rows(kind, rows)
+        self.check_doors()
+        self.check_lots()
+        self.check_air_links()
+        counts = {kind: len(self.maps.get(kind, {})) for kind in ("Lots", "Spaces", "Links")}
+        return (
+            f"Verified {self.pages_checked} Shuangjin page(s), {counts['Lots']} lots, {counts['Spaces']} spaces, "
+            f"{len(self.tables.get('Doors', []))} doors, {counts['Links']} links; {self.hits} issue(s)"
+        )
+
+    # Manifests and pages -----------------------------------------------------
+
+    def load(self, fp: Path) -> Optional[Tuple[Dict[str, Any], bytes]]:
+        if fp in self.parsed_cache:
+            return self.parsed_cache[fp]
+        obj, raw, errs = _validate_single_data_json(fp, self.repo, self.report, self.ctx)
+        self.hits += errs
+        if obj is None or raw is None:
+            return None
+        self.parsed_cache[fp] = (obj, raw)
+        return obj, raw
+
+    def load_root(self, name: str) -> Optional[Dict[str, Any]]:
+        fp = self.data_dir / name
         if not fp.is_file():
-            hits += 1
-            report.add_finding(
-                "DI-1",
-                "HIGH",
-                rel,
-                f"Missing Shuangjin root manifest `{fp.name}`.",
+            self.fail(
+                _rel_posix(fp, self.repo),
+                f"Missing Shuangjin root manifest `{name}`.",
                 "Regenerate Shuangjin Schema-3 data pages and root manifests together.",
             )
             return None
-        if fp in parsed_cache:
-            return parsed_cache[fp][0]
-        obj, raw, errs = _validate_single_data_json(fp, repo, report, ctx)
-        hits += errs
-        if obj is not None and raw is not None:
-            parsed_cache[fp] = (obj, raw)
-        return obj
+        loaded = self.load(fp)
+        return loaded[0] if loaded else None
 
-    b_root = _load_root(b_path)
-    d_root = _load_root(d_path)
-    if b_root is None or d_root is None:
-        return hits, f"Shuangjin root manifest invalid/missing ({hits} issue(s))"
-
-    b_sv, d_sv = b_root.get("schemaVersion"), d_root.get("schemaVersion")
-    b_rev, d_rev = b_root.get("revision"), d_root.get("revision")
-
-    if not _is_int(b_rev) or not _is_int(d_rev):
-        hits += 1
-        report.add_finding(
-            "DI-1",
-            "HIGH",
-            _rel_posix(b_path, repo),
-            "Shuangjin root manifests must define integer `revision`.",
-            "Ensure both `ShuangjinBuildings.json` and `ShuangjinDoors.json` carry matching integer `revision`.",
-        )
-    elif b_sv != d_sv or b_rev != d_rev:
-        hits += 1
-        report.add_finding(
-            "DI-1",
-            "HIGH",
-            _rel_posix(d_path, repo),
-            f"Root manifest mismatch: ShuangjinBuildings (v{b_sv} rev {b_rev}) != ShuangjinDoors (v{d_sv} rev {d_rev}).",
-            "Regenerate both manifests from the same build revision.",
-        )
-
-    b_parts = b_root.get("parts")
-    d_parts = d_root.get("parts")
-    if not isinstance(b_parts, list):
-        hits += 1
-        report.add_finding("DI-1", "HIGH", _rel_posix(b_path, repo), "`parts` must be a list.", "Fix `parts` array in `ShuangjinBuildings.json`.")
-        b_parts = []
-    if not isinstance(d_parts, list):
-        hits += 1
-        report.add_finding("DI-1", "HIGH", _rel_posix(d_path, repo), "`parts` must be a list.", "Fix `parts` array in `ShuangjinDoors.json`.")
-        d_parts = []
-
-    indexed_files: Set[str] = set()
-    tables: Dict[str, List[Tuple[str, Dict[str, Any]]]] = {}
-    pages_checked = 0
-    data_dir_resolved: Optional[Path] = None
-    # Single scandir snapshot of Content/Data/ avoids 50+ redundant resolve()/is_file()/glob() syscalls.
-    dir_file_symlinks: Dict[str, bool] = {}
-    disk_sj: List[str] = []
-    try:
-        with os.scandir(str(data_dir)) as it:
-            for entry in it:
-                name = entry.name
-                try:
-                    is_link = entry.is_symlink()
-                    is_file = entry.is_file(follow_symlinks=True) if is_link else entry.is_file(follow_symlinks=False)
-                except OSError:
-                    continue
-                if is_file:
-                    dir_file_symlinks[name] = is_link
-                    if fnmatch.fnmatch(name, "SJ_*.json"):
-                        disk_sj.append(name)
-    except OSError:
-        disk_sj = [p.name for p in data_dir.glob("SJ_*.json")]
-    disk_sj.sort()
-
-    for manifest_name, root_sv, root_rev, parts in (
-        ("ShuangjinBuildings.json", b_sv, b_rev, b_parts),
-        ("ShuangjinDoors.json", d_sv, d_rev, d_parts),
-    ):
-        for idx, desc in enumerate(parts):
-            if not isinstance(desc, dict):
-                hits += 1
-                report.add_finding(
-                    "DI-1",
-                    "HIGH",
-                    f"Content/Data/{manifest_name}",
-                    f"`parts[{idx}]` is not an object.",
-                    "Fix malformed part descriptor in Shuangjin manifest.",
-                )
-                continue
-            kind = desc.get("kind")
-            district = desc.get("district")
-            page = desc.get("page")
-            expected_count = desc.get("count")
-            expected_sha = desc.get("sha256")
-            if (
-                not isinstance(kind, str)
-                or not kind
-                or not _is_int(district)
-                or not _is_int(page)
-                or not _is_int(expected_count)
-                or not isinstance(expected_sha, str)
-            ):
-                hits += 1
-                report.add_finding(
-                    "DI-1",
-                    "HIGH",
-                    f"Content/Data/{manifest_name}",
-                    f"`parts[{idx}]` missing required fields (kind/district/page/count/sha256).",
-                    "Regenerate Shuangjin manifest part descriptors.",
-                )
-                continue
-
-            if not re.fullmatch(r"[A-Za-z0-9_]+", kind):
-                hits += 1
-                report.add_finding(
-                    "DI-1",
-                    "HIGH",
-                    f"Content/Data/{manifest_name}",
-                    f"`parts[{idx}]` has invalid `kind` (`{kind}`); only alphanumeric and underscore characters are allowed.",
-                    "Use a safe alphanumeric `kind` identifier in Shuangjin manifest descriptors.",
-                )
-                continue
-
-            fname = f"SJ_{kind}_D{district}_{page:02d}.json"
-            fp = data_dir / fname
-            is_link = dir_file_symlinks.get(fname)
-            if is_link is False:
-                is_contained = True
-                file_exists = True
-            else:
-                if data_dir_resolved is None:
-                    data_dir_resolved = data_dir.resolve()
-                try:
-                    fp_resolved = fp.resolve()
-                    is_contained = fp_resolved.is_relative_to(data_dir_resolved) and fp_resolved != data_dir_resolved
-                except (OSError, ValueError):
-                    is_contained = False
-                file_exists = fp.is_file()
-            if not is_contained:
-                hits += 1
-                report.add_finding(
-                    "DI-1",
-                    "HIGH",
-                    f"Content/Data/{manifest_name}",
-                    f"`parts[{idx}]` resolves outside `Content/Data/` (`{fname}`).",
-                    "Ensure all Shuangjin manifest entries resolve strictly inside `Content/Data/`.",
-                )
-                continue
-
-            if fname in indexed_files:
-                hits += 1
-                report.add_finding(
-                    "DI-1",
-                    "HIGH",
-                    f"Content/Data/{manifest_name}",
-                    f"Duplicate manifest part entry for `{fname}`.",
-                    "Remove duplicate `parts[]` entry from Shuangjin manifest.",
-                )
-            indexed_files.add(fname)
-            rel = f"Content/Data/{fname}"
-            if not file_exists:
-                hits += 1
-                report.add_finding(
-                    "DI-1",
-                    "HIGH",
-                    rel,
-                    f"Manifest `{manifest_name}` references missing page `{fname}`.",
-                    "Restore the missing page file or regenerate the Shuangjin manifests.",
-                )
-                continue
-
-            pages_checked += 1
-            if fp in parsed_cache:
-                page_obj, raw = parsed_cache[fp]
-            else:
-                page_obj, raw, errs = _validate_single_data_json(fp, repo, report, ctx)
-                hits += errs
-                if page_obj is None or raw is None:
-                    continue
-                parsed_cache[fp] = (page_obj, raw)
-
-            actual_sha = _ctx_sha256(fp, raw, ctx)
-            if actual_sha != expected_sha:
-                hits += 1
-                report.add_finding(
-                    "DI-1",
-                    "HIGH",
-                    rel,
-                    f"SHA-256 mismatch for `{fname}`: manifest={expected_sha[:12]}..., disk={actual_sha[:12]}....",
-                    "Regenerate Shuangjin root manifests after modifying any `SJ_*.json` page.",
-                )
-
-            if page_obj.get("schemaVersion") != root_sv or page_obj.get("revision") != root_rev:
-                hits += 1
-                report.add_finding(
-                    "DI-1",
-                    "HIGH",
-                    rel,
-                    f"Page metadata mismatch in `{fname}`: got schemaVersion={page_obj.get('schemaVersion')}, "
-                    f"revision={page_obj.get('revision')} (expected v{root_sv}, rev {root_rev}).",
-                    "Re-export Shuangjin pages and root manifests together so versions and revisions match.",
-                )
-
-            rows = page_obj.get("rows")
-            if not isinstance(rows, list):
-                hits += 1
-                report.add_finding(
-                    "DI-1",
-                    "HIGH",
-                    rel,
-                    f"Page `{fname}` missing `rows` list.",
-                    "Ensure every Shuangjin page contains a `rows` array.",
-                )
-                continue
-
-            if len(rows) != expected_count:
-                hits += 1
-                report.add_finding(
-                    "DI-1",
-                    "HIGH",
-                    rel,
-                    f"Row count mismatch in `{fname}`: manifest count={expected_count}, actual={len(rows)}.",
-                    "Update manifest `count` and `sha256` by re-exporting Shuangjin manifests.",
-                )
-
-            bucket = tables.setdefault(kind, [])
-            for row in rows:
-                if isinstance(row, dict):
-                    bucket.append((fname, row))
-
-    # Orphan SJ_*.json detection
-    for orphan in disk_sj:
-        if orphan not in indexed_files:
-            hits += 1
-            report.add_finding(
-                "DI-1",
-                "HIGH",
-                f"Content/Data/{orphan}",
-                f"Unindexed orphan Shuangjin page `{orphan}` is not listed in `ShuangjinBuildings.json` or `ShuangjinDoors.json`.",
-                "Remove stale orphan page or index it in the appropriate Shuangjin root manifest.",
+    def check_revisions(self, buildings: Dict[str, Any], doors: Dict[str, Any]) -> None:
+        b_sv, d_sv = buildings.get("schemaVersion"), doors.get("schemaVersion")
+        b_rev, d_rev = buildings.get("revision"), doors.get("revision")
+        if not _is_int(b_rev) or not _is_int(d_rev):
+            self.fail(
+                "Content/Data/ShuangjinBuildings.json",
+                "Shuangjin root manifests must define integer `revision`.",
+                "Ensure both `ShuangjinBuildings.json` and `ShuangjinDoors.json` carry matching integer `revision`.",
+            )
+        elif b_sv != d_sv or b_rev != d_rev:
+            self.fail(
+                "Content/Data/ShuangjinDoors.json",
+                f"Root manifest mismatch: ShuangjinBuildings (v{b_sv} rev {b_rev}) != ShuangjinDoors (v{d_sv} rev {d_rev}).",
+                "Regenerate both manifests from the same build revision.",
             )
 
-    # Duplicate entity IDs across all pages per kind
-    entity_maps: Dict[str, Dict[str, Tuple[str, Dict[str, Any]]]] = {}
-    for kind, entries in sorted(tables.items()):
+    def parts_of(self, name: str, root: Dict[str, Any]) -> List[Any]:
+        parts = root.get("parts")
+        if isinstance(parts, list):
+            return parts
+        self.fail(f"Content/Data/{name}", "`parts` must be a list.", f"Fix `parts` array in `{name}`.")
+        return []
+
+    def scan_data_dir(self) -> List[str]:
+        """Names of the pages on disk. One scandir snapshot avoids 50+ redundant resolve()/is_file()/glob() syscalls."""
+        pages: List[str] = []
+        try:
+            with os.scandir(str(self.data_dir)) as entries:
+                for entry in entries:
+                    try:
+                        is_link = entry.is_symlink()
+                        is_file = entry.is_file(follow_symlinks=is_link)
+                    except OSError:
+                        continue
+                    if is_file:
+                        self.file_is_link[entry.name] = is_link
+                        if fnmatch.fnmatch(entry.name, "SJ_*.json"):
+                            pages.append(entry.name)
+        except OSError:
+            pages = [p.name for p in self.data_dir.glob("SJ_*.json")]
+        return sorted(pages)
+
+    def locate(self, fname: str) -> Tuple[bool, bool]:
+        """(is inside Content/Data, exists) for a page that a manifest names."""
+        if self.file_is_link.get(fname) is False:
+            return True, True
+        fp = self.data_dir / fname
+        if self.data_dir_resolved is None:
+            self.data_dir_resolved = self.data_dir.resolve()
+        try:
+            resolved = fp.resolve()
+            contained = resolved.is_relative_to(self.data_dir_resolved) and resolved != self.data_dir_resolved
+        except (OSError, ValueError):
+            contained = False
+        return contained, fp.is_file()
+
+    def check_part(self, manifest: str, root: Dict[str, Any], idx: int, desc: Any) -> None:
+        """Check one manifest entry and collect the rows of its page."""
+        manifest_rel = f"Content/Data/{manifest}"
+        problem = _part_problem(idx, desc)
+        if problem:
+            self.fail(manifest_rel, *problem)
+            return
+        fname = f"SJ_{desc['kind']}_D{desc['district']}_{desc['page']:02d}.json"
+        contained, exists = self.locate(fname)
+        if not contained:
+            self.fail(
+                manifest_rel,
+                f"`parts[{idx}]` resolves outside `Content/Data/` (`{fname}`).",
+                "Ensure all Shuangjin manifest entries resolve strictly inside `Content/Data/`.",
+            )
+            return
+        if fname in self.indexed_files:
+            self.fail(
+                manifest_rel,
+                f"Duplicate manifest part entry for `{fname}`.",
+                "Remove duplicate `parts[]` entry from Shuangjin manifest.",
+            )
+        self.indexed_files.add(fname)
+        if not exists:
+            self.fail(
+                f"Content/Data/{fname}",
+                f"Manifest `{manifest}` references missing page `{fname}`.",
+                "Restore the missing page file or regenerate the Shuangjin manifests.",
+            )
+            return
+        self.pages_checked += 1
+        self.check_page(fname, root, desc)
+
+    def check_page(self, fname: str, root: Dict[str, Any], desc: Dict[str, Any]) -> None:
+        fp, rel = self.data_dir / fname, f"Content/Data/{fname}"
+        loaded = self.load(fp)
+        if loaded is None:
+            return
+        page, raw = loaded
+        expected_sha, actual_sha = desc["sha256"], _ctx_sha256(fp, raw, self.ctx)
+        if actual_sha != expected_sha:
+            self.fail(
+                rel,
+                f"SHA-256 mismatch for `{fname}`: manifest={expected_sha[:12]}..., disk={actual_sha[:12]}....",
+                "Regenerate Shuangjin root manifests after modifying any `SJ_*.json` page.",
+            )
+        root_sv, root_rev = root.get("schemaVersion"), root.get("revision")
+        if page.get("schemaVersion") != root_sv or page.get("revision") != root_rev:
+            self.fail(
+                rel,
+                f"Page metadata mismatch in `{fname}`: got schemaVersion={page.get('schemaVersion')}, "
+                f"revision={page.get('revision')} (expected v{root_sv}, rev {root_rev}).",
+                "Re-export Shuangjin pages and root manifests together so versions and revisions match.",
+            )
+        rows = page.get("rows")
+        if not isinstance(rows, list):
+            self.fail(rel, f"Page `{fname}` missing `rows` list.", "Ensure every Shuangjin page contains a `rows` array.")
+            return
+        if len(rows) != desc["count"]:
+            self.fail(
+                rel,
+                f"Row count mismatch in `{fname}`: manifest count={desc['count']}, actual={len(rows)}.",
+                "Update manifest `count` and `sha256` by re-exporting Shuangjin manifests.",
+            )
+        self.tables.setdefault(desc["kind"], []).extend((fname, row) for row in rows if isinstance(row, dict))
+
+    def check_orphans(self, disk_pages: List[str]) -> None:
+        for orphan in disk_pages:
+            if orphan not in self.indexed_files:
+                self.fail(
+                    f"Content/Data/{orphan}",
+                    f"Unindexed orphan Shuangjin page `{orphan}` is not listed in `ShuangjinBuildings.json` or `ShuangjinDoors.json`.",
+                    "Remove stale orphan page or index it in the appropriate Shuangjin root manifest.",
+                )
+
+    # Entities and what they point to -----------------------------------------
+
+    def index_rows(self, kind: str, rows: _Rows) -> _RowsById:
+        """The rows of one kind by ID, which must be unique across all of its pages."""
         id_key = "doorId" if kind == "Doors" else "id"
-        seen: Dict[str, Tuple[str, Dict[str, Any]]] = {}
-        for fname, row in entries:
+        seen: _RowsById = {}
+        for fname, row in rows:
             eid = row.get(id_key)
             if not isinstance(eid, str) or not eid:
-                hits += 1
-                report.add_finding(
-                    "DI-1",
-                    "HIGH",
+                self.fail(
                     f"Content/Data/{fname}",
                     f"Row in `{kind}` missing non-empty string `{id_key}`.",
                     f"Populate unique `{id_key}` for every row in `{kind}`.",
                 )
-                continue
-            if eid in seen:
-                prev_file = seen[eid][0]
-                hits += 1
-                report.add_finding(
-                    "DI-1",
-                    "HIGH",
+            elif eid in seen:
+                self.fail(
                     f"Content/Data/{fname}",
-                    f"Duplicate `{kind}` entity ID `{eid}` (first seen in `{prev_file}`).",
+                    f"Duplicate `{kind}` entity ID `{eid}` (first seen in `{seen[eid][0]}`).",
                     f"Assign unique `{id_key}` values across all `{kind}` pages.",
                 )
+            else:
+                seen[eid] = (fname, row)
+        return seen
+
+    def space_owner(self, space: object) -> Tuple[bool, Any]:
+        """(is a known space, the building that owns it)."""
+        entry = self.maps.get("Spaces", {}).get(space) if isinstance(space, str) else None
+        return entry is not None, entry[1].get("buildingId") if entry else None
+
+    def check_doors(self) -> None:
+        lots = self.maps.get("Lots", {})
+        for fname, door in self.tables.get("Doors", []):
+            rel = f"Content/Data/{fname}"
+            door_id = door.get("doorId", "<unknown>")
+            bid, frm, to = door.get("buildingId"), door.get("from"), door.get("to")
+            if isinstance(frm, str) and isinstance(to, str) and frm == to:
+                self.fail(
+                    rel,
+                    f"Self-linked door `{door_id}` has identical `from` and `to` endpoint (`{frm}`).",
+                    "Connect interior doors between two distinct rooms of the owning building.",
+                )
+            if not isinstance(bid, str) or bid not in lots:
+                self.fail(
+                    rel,
+                    f"Door `{door_id}` references unknown `buildingId` `{bid}` not present in `Lots`.",
+                    "Ensure every door's `buildingId` matches a valid lot ID in `SJ_Lots_*`.",
+                )
                 continue
-            seen[eid] = (fname, row)
-        entity_maps[kind] = seen
-
-    lots_map = entity_maps.get("Lots", {})
-    spaces_map = entity_maps.get("Spaces", {})
-    links_map = entity_maps.get("Links", {})
-    doors_entries = tables.get("Doors", [])
-
-    # Door endpoint integrity
-    for fname, door in doors_entries:
-        rel = f"Content/Data/{fname}"
-        door_id = door.get("doorId", "<unknown>")
-        bid = door.get("buildingId")
-        frm = door.get("from")
-        to = door.get("to")
-
-        if isinstance(frm, str) and isinstance(to, str) and frm == to:
-            hits += 1
-            report.add_finding(
-                "DI-1",
-                "HIGH",
-                rel,
-                f"Self-linked door `{door_id}` has identical `from` and `to` endpoint (`{frm}`).",
-                "Connect interior doors between two distinct rooms of the owning building.",
-            )
-
-        if not isinstance(bid, str) or bid not in lots_map:
-            hits += 1
-            report.add_finding(
-                "DI-1",
-                "HIGH",
-                rel,
-                f"Door `{door_id}` references unknown `buildingId` `{bid}` not present in `Lots`.",
-                "Ensure every door's `buildingId` matches a valid lot ID in `SJ_Lots_*`.",
-            )
-            continue
-
-        to_entry = spaces_map.get(to) if isinstance(to, str) else None
-        if to_entry is None or to_entry[1].get("buildingId") != bid:
-            hits += 1
-            report.add_finding(
-                "DI-1",
-                "HIGH",
-                rel,
-                f"Door `{door_id}` target room `to={to}` is not a valid space owned by `{bid}`.",
-                "Point `to` to a space in `SJ_Spaces_*` whose `buildingId` matches the door's `buildingId`.",
-            )
-
-        is_public_from = isinstance(frm, str) and frm.startswith("PUB_")
-        if not is_public_from:
-            from_entry = spaces_map.get(frm) if isinstance(frm, str) else None
-            if from_entry is None or from_entry[1].get("buildingId") != bid:
-                hits += 1
-                report.add_finding(
-                    "DI-1",
-                    "HIGH",
+            if self.space_owner(to) != (True, bid):
+                self.fail(
+                    rel,
+                    f"Door `{door_id}` target room `to={to}` is not a valid space owned by `{bid}`.",
+                    "Point `to` to a space in `SJ_Spaces_*` whose `buildingId` matches the door's `buildingId`.",
+                )
+            is_public_from = isinstance(frm, str) and frm.startswith("PUB_")
+            if not is_public_from and self.space_owner(frm) != (True, bid):
+                self.fail(
                     rel,
                     f"Door `{door_id}` source `from={frm}` must be `PUB_*` or a valid space owned by `{bid}`.",
                     "Set `from` to a `PUB_*` exterior key or a room in `SJ_Spaces_*` owned by the same building.",
                 )
 
-    # Lot streetLinkId integrity
-    for fname, lot in tables.get("Lots", []):
-        rel = f"Content/Data/{fname}"
-        lot_id = lot.get("id", "<unknown>")
-        lot_kind = lot.get("kind")
-        slid = lot.get("streetLinkId")
-        if lot_kind == "Modular":
-            if not isinstance(slid, str) or not slid or slid not in links_map:
-                hits += 1
-                report.add_finding(
-                    "DI-1",
-                    "HIGH",
-                    rel,
+    def check_lots(self) -> None:
+        links = self.maps.get("Links", {})
+        for fname, lot in self.tables.get("Lots", []):
+            lot_id, slid = lot.get("id", "<unknown>"), lot.get("streetLinkId")
+            named = isinstance(slid, str) and bool(slid)
+            if named and slid in links:
+                continue
+            if lot.get("kind") == "Modular":
+                self.fail(
+                    f"Content/Data/{fname}",
                     f"Modular lot `{lot_id}` has missing or unknown `streetLinkId` `{slid}`.",
                     "Point every Modular lot's `streetLinkId` to an existing link ID in `SJ_Links_*`.",
                 )
-        elif isinstance(slid, str) and slid and slid not in links_map:
-            hits += 1
-            report.add_finding(
-                "DI-1",
-                "HIGH",
-                rel,
-                f"Lot `{lot_id}` references unknown `streetLinkId` `{slid}`.",
-                "Update `streetLinkId` to an existing link ID in `SJ_Links_*` or leave empty for non-street lots.",
-            )
+            elif named:
+                self.fail(
+                    f"Content/Data/{fname}",
+                    f"Lot `{lot_id}` references unknown `streetLinkId` `{slid}`.",
+                    "Update `streetLinkId` to an existing link ID in `SJ_Links_*` or leave empty for non-street lots.",
+                )
 
-    # Air-link ownership & origin room integrity
-    for fname, lnk in tables.get("Links", []):
-        if lnk.get("kind") != "air":
-            continue
-        rel = f"Content/Data/{fname}"
-        link_id = lnk.get("id", "<unknown>")
-        owner_id = lnk.get("ownerId")
-        frm = lnk.get("from")
+    def check_air_links(self) -> None:
+        for fname, link in self.tables.get("Links", []):
+            if link.get("kind") == "air":
+                self.check_air_link(f"Content/Data/{fname}", link)
 
+    def check_air_link(self, rel: str, link: Dict[str, Any]) -> None:
+        link_id, owner_id, frm = link.get("id", "<unknown>"), link.get("ownerId"), link.get("from")
         if isinstance(owner_id, str) and DISTRICT_OWNER_RE.match(owner_id):
             if not isinstance(frm, str) or not frm.startswith("AIR_"):
-                hits += 1
-                report.add_finding(
-                    "DI-1",
-                    "HIGH",
+                self.fail(
                     rel,
                     f"District air link `{link_id}` (owner `{owner_id}`) has invalid `from={frm}` (expected `AIR_*`).",
                     "Set district overhead-to-home air links to originate from `AIR_D<n>_Overhead`.",
                 )
-            continue
-
-        if not isinstance(owner_id, str) or owner_id not in lots_map:
-            hits += 1
-            report.add_finding(
-                "DI-1",
-                "HIGH",
+            return
+        if not isinstance(owner_id, str) or owner_id not in self.maps.get("Lots", {}):
+            self.fail(
                 rel,
                 f"Air link `{link_id}` references unknown `ownerId` `{owner_id}`.",
                 "Set `ownerId` to a valid building lot ID in `SJ_Lots_*` (or district `D1`..`D6` for home links).",
             )
-            continue
-
-        from_entry = spaces_map.get(frm) if isinstance(frm, str) else None
-        if from_entry is None or from_entry[1].get("buildingId") != owner_id:
-            actual_owner = from_entry[1].get("buildingId") if from_entry else None
-            hits += 1
-            report.add_finding(
-                "DI-1",
-                "HIGH",
+            return
+        known, actual_owner = self.space_owner(frm)
+        if not known or actual_owner != owner_id:
+            self.fail(
                 rel,
                 f"Air link `{link_id}` (owner `{owner_id}`) starts in `from={frm}` owned by `{actual_owner}` instead of `{owner_id}`.",
                 "Ensure every building air return link originates in a space in `SJ_Spaces_*` owned by its `ownerId`.",
             )
-
-    summary = (
-        f"Verified {pages_checked} Shuangjin page(s), {len(lots_map)} lots, {len(spaces_map)} spaces, "
-        f"{len(doors_entries)} doors, {len(links_map)} links; {hits} issue(s)"
-    )
-    return hits, summary
 
 
 # DI-2 (playtest routes & PT-*.json scripts) retired under DEC-171.
@@ -758,6 +666,19 @@ def _is_lfs_pointer(raw: bytes) -> bool:
     if not raw or len(raw) > 1024 or not raw.startswith(LFS_POINTER_PREFIX):
         return False
     return b"oid sha256:" in raw and b"size " in raw
+
+
+def _png_text(ctype: bytes, cdata: bytes) -> str:
+    """The metadata text of a PNG chunk, or an empty string for a chunk that holds none."""
+    if ctype in (b"tEXt", b"iTXt"):
+        return cdata.decode("latin-1", errors="replace")
+    nul = cdata.find(b"\x00") if ctype == b"zTXt" else -1
+    if nul == -1 or nul + 2 > len(cdata):
+        return ""
+    try:
+        return zlib.decompressobj().decompress(cdata[nul + 2 :], 1_048_576).decode("latin-1", errors="replace")
+    except zlib.error:
+        return ""
 
 
 def _check_png_asset(fp: Path, rel: str, report: GateReport, ctx: object) -> Tuple[int, int, bool]:
@@ -815,37 +736,16 @@ def _check_png_asset(fp: Path, rel: str, report: GateReport, ctx: object) -> Tup
             )
             break
         cdata = raw[data_start:data_end]
-        if ctype in (b"tEXt", b"iTXt"):
-            text = cdata.decode("latin-1", errors="replace")
-            m = WATERMARK_TEXT_RE.search(text)
-            if m:
-                high_hits += 1
-                report.add_finding(
-                    "DI-3",
-                    "HIGH",
-                    rel,
-                    f"Stock/watermark keyword `{m.group(0)}` found in PNG `{ctype.decode('ascii')}` metadata.",
-                    "Replace with clean licensed/authored asset and strip watermarked source files.",
-                )
-        elif ctype == b"zTXt":
-            nul = cdata.find(b"\x00")
-            if nul != -1 and nul + 2 <= len(cdata):
-                try:
-                    decomp = zlib.decompressobj()
-                    raw_text = decomp.decompress(cdata[nul + 2 :], 1_048_576)
-                    text = raw_text.decode("latin-1", errors="replace")
-                except zlib.error:
-                    text = ""
-                m = WATERMARK_TEXT_RE.search(text)
-                if m:
-                    high_hits += 1
-                    report.add_finding(
-                        "DI-3",
-                        "HIGH",
-                        rel,
-                        f"Stock/watermark keyword `{m.group(0)}` found in PNG `zTXt` metadata.",
-                        "Replace with clean licensed/authored asset and strip watermarked source files.",
-                    )
+        m = WATERMARK_TEXT_RE.search(_png_text(ctype, cdata))
+        if m:
+            high_hits += 1
+            report.add_finding(
+                "DI-3",
+                "HIGH",
+                rel,
+                f"Stock/watermark keyword `{m.group(0)}` found in PNG `{ctype.decode('ascii')}` metadata.",
+                "Replace with clean licensed/authored asset and strip watermarked source files.",
+            )
         pos = next_pos
         if ctype == b"IEND":
             saw_iend = True
@@ -992,8 +892,9 @@ def run_data_integrity_gate(
 
         sj_summary = ""
         if trigger_shuangjin:
-            sj_hits, sj_summary = _verify_shuangjin_manifest_and_refs(repo, report, parsed_cache, ctx)
-            di1_hits += sj_hits
+            shuangjin = _ShuangjinCheck(repo, report, parsed_cache, ctx)
+            sj_summary = shuangjin.run()
+            di1_hits += shuangjin.hits
 
         ev = f"Validated {len(data_jsons)} Content/Data JSON file(s)"
         if sj_summary:

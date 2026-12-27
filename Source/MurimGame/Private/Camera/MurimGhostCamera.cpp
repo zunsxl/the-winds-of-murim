@@ -223,7 +223,6 @@ void AMurimGhostCamera::BeginPlay()
 	UMurimConfigFileLoader::LoadGhostCameraConfig(LoadedCamConfig);
 	UMurimConfigFileLoader::LoadShuangjinBoundsConfig(LoadedBoundsConfig);
 	CameraModel.Configure(LoadedCamConfig, LoadedBoundsConfig);
-	LoadBakedAirLinks();
 
 	if (CollisionSphere)
 	{
@@ -241,6 +240,7 @@ void AMurimGhostCamera::BeginPlay()
 
 void AMurimGhostCamera::LoadBakedAirLinks()
 {
+	bAirLinksLoaded = true;
 	BakedAirLinks.Reset();
 	if (UMurimConfigFileLoader::LoadShuangjinAirLinks(BakedAirLinks) && !BakedAirLinks.IsEmpty())
 	{
@@ -511,6 +511,10 @@ void AMurimGhostCamera::PlanHomeRoute(const FVector& StartPosCm, const FVector& 
 	}
 	else
 	{
+		if (!bAirLinksLoaded)
+		{
+			LoadBakedAirLinks();
+		}
 		TArray<FVector> RawChain;
 		if (BuildAirLinkChain(StartPosCm, HomePosCm, RawChain))
 		{
@@ -875,6 +879,7 @@ void AMurimGhostCamera::SetCameraPoseForPlaytest(double XCm, double YCm, double 
 
 void AMurimGhostCamera::SetAirLinksForTest(const TArray<FMurimAirLinkSpec>& InLinks)
 {
+	bAirLinksLoaded = true;
 	BakedAirLinks = InLinks;
 	BakedAirLinks.Sort([](const FMurimAirLinkSpec& A, const FMurimAirLinkSpec& B) { return A.Id < B.Id; });
 }

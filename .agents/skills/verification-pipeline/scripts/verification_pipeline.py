@@ -54,7 +54,6 @@ import verification_playtest as playtest  # noqa: E402
 STATE_SCHEMA = 1
 HISTORY = 30
 MAX_CATCH_UP_DAYS = 7
-SETTLED_HOURS = 12
 STILL_WORKING = 3
 DELEGATED = ("reviews", "votes")
 POLL_SEC = 5
@@ -206,9 +205,22 @@ def drop_dead_lease(pipe: Verification, state: dict[str, Any], args: argparse.Na
         settle(pipe, state, lease, "failed", "The run never finished.", now)
 
 
-def attempts_tonight(state: dict[str, Any], base: str, now: dt.datetime) -> int:
+def is_since_midnight(pipe: Verification, at: Any, now: dt.datetime) -> bool:
+    """Whether this happened after the last scheduled start, in the T3 host's own time.
+
+    An audit by hand in the afternoon must not make the next midnight skip its turn.
+    """
+    hour, minute = map(int, pipe.night["schedule"]["timeOfDay"].split(":"))
+    local = now.astimezone()
+    start = local.replace(hour=hour, minute=minute, second=0, microsecond=0)
+    start = start if start <= local else start - dt.timedelta(days=1)
+    when = state_mod.parse_iso_utc(at)
+    return when is not None and when >= start
+
+
+def attempts_tonight(pipe: Verification, state: dict[str, Any], now: dt.datetime) -> int:
     """How often a run failed or missed a stage tonight. A provider without usage does not count."""
-    recent = [h for h in state["history"] if h["base"] == base and flow.minutes_since(h["at"], now) < SETTLED_HOURS * 60]
+    recent = [h for h in state["history"] if h["base"] == pipe.base and is_since_midnight(pipe, h["at"], now)]
     return sum(h["outcome"] == "failed" or bool(h["incomplete"]) for h in recent)
 
 
@@ -221,9 +233,9 @@ def reason_to_wait(pipe: Verification, state: dict[str, Any], again: bool, now: 
         keys = ("runId", "threadId", "token", "startedAt")
         return {"action": "busy", "reason": "A run is working.", "quietMinutes": round(quiet), **{key: lease[key] for key in keys}}
     last = state["last"].get(pipe.base, {})
-    if not again and last and flow.minutes_since(last["at"], now) < SETTLED_HOURS * 60:
+    if not again and last and is_since_midnight(pipe, last["at"], now):
         return {"action": "idle", "reason": f"Already verified: {last['runId']} ended as {last['outcome']}."}
-    if attempts_tonight(state, pipe.base, now) >= pipe.max_attempts:
+    if attempts_tonight(pipe, state, now) >= pipe.max_attempts:
         return {"action": "idle", "reason": "This night's attempts are used up. See the history in the state file."}
     return None
 
@@ -387,10 +399,15 @@ def result_file(run_dir: Path, name: str) -> Path:
     return run_dir / ("playtest-before.json" if name == "playtest" else f"{name}.json")
 
 
+def merged_base(pipe: Verification, repo: Path) -> str:
+    """The newest commit of the base branch that the checkout contains."""
+    return flow.git(repo, "merge-base", "HEAD", f"refs/remotes/origin/{pipe.base}").stdout.strip()
+
+
 def run_gates(pipe: Verification, repo: Path, run: dict[str, Any]) -> dict[str, Any]:
     """Every deterministic gate and the impacted tests over the whole window."""
     payload = flow.run_all_gates(pipe, repo, run["baseSha"])
-    findings, parked = flow.without_parked(pipe, repo, run["headSha"], flow.collect_findings(payload))
+    findings, parked = flow.without_parked(pipe, repo, merged_base(pipe, repo), flow.collect_findings(payload))
     decisions = [{"gate": g["gate"], "decision": g["decision"], "counts": g["counts"]} for g in payload["gates"]]
     return {"status": "done", "findings": findings, "parked": parked, "gates": decisions}
 
@@ -751,36 +768,10 @@ def touches_game(paths: list[str]) -> bool:
     return any(path.startswith(GAME_PATHS) for path in paths)
 
 
-def index_entries(repo: Path) -> dict[str, str]:
-    """Every file in Git's index that is not in conflict, with its mode and content hash."""
-    entries = {}
-    for row in flow.git_paths(repo, "ls-files", "--stage", "-z"):
-        facts, path = row.split("\t", 1)
-        mode, blob, stage = facts.split(" ")
-        if stage == "0":
-            entries[path] = f"{mode},{blob}"
-    return entries
-
-
-def staged_by_workers(repo: Path, run: dict[str, Any]) -> list[str]:
-    """What a worker staged during an open merge. Git's own list of edits cannot tell it from the base branch's changes."""
-    if not flow.is_merging(repo):
-        return []
-    before, now = state_mod.load_json(Path(run["runDir"]) / "merge-index.json"), index_entries(repo)
-    changed = {path for path in {*before, *now} if before.get(path) != now.get(path)}
-    for path in changed - set(run["session"]["conflicts"]):
-        if flow.out_of_bounds(path, run["session"]):
-            if path in before:
-                flow.git(repo, "update-index", "--add", "--cacheinfo", f"{before[path]},{path}")
-            else:
-                flow.git(repo, "rm", "--quiet", "--cached", "--force", "--", path)
-    return sorted(changed)
-
-
 def commit_fixes(pipe: Verification, repo: Path, run: dict[str, Any]) -> dict[str, Any] | None:
     """Commit what the workers changed. Returns a result to report when it must not be committed."""
     session = run["session"]
-    edits = sorted({*staged_by_workers(repo, run), *flow.worker_edits(repo)})
+    edits = sorted({*flow.staged_by_workers(repo, Path(run["runDir"]), session), *flow.worker_edits(repo)})
     undone = [path for path in edits if flow.out_of_bounds(path, session)]
     for path in undone:
         flow.undo_edit(repo, path)
@@ -806,7 +797,7 @@ def merge_base_branch(pipe: Verification, repo: Path, run: dict[str, Any]) -> di
     message = f"chore(verification): merge {pipe.base} into the nightly audit {run['runId']}"
     conflicts = flow.merge_commit(repo, f"refs/remotes/origin/{pipe.base}", message, pipe.trailer)
     run["session"]["conflicts"] = {rel: flow.file_digest(repo / rel) for rel in conflicts}
-    flow.write_json(Path(run["runDir"]) / "merge-index.json", index_entries(repo))
+    flow.save_merge_index(repo, Path(run["runDir"]))
     return call_rescue(pipe, run, conflicts) if conflicts else None
 
 
@@ -815,11 +806,17 @@ def merges_cleanly(pipe: Verification, repo: Path) -> bool:
     return flow.git(repo, "merge-tree", "--write-tree", "HEAD", f"refs/remotes/origin/{pipe.base}", check=False).returncode == 0
 
 
-def new_problems(run: dict[str, Any], check: dict[str, Any]) -> list[dict[str, Any]]:
-    """What the fixes themselves broke. Defects that were there before are logged, but these must not merge."""
+def known_on_base(pipe: Verification, repo: Path) -> set[str]:
+    """What the base branch lists as open. The release pipeline merges findings of any severity that way."""
+    debt = flow.git(repo, "show", f"{merged_base(pipe, repo)}:{pipe.cfg['techDebtFile']}", check=False).stdout
+    return state_mod.parked_findings(debt)
+
+
+def new_problems(pipe: Verification, run: dict[str, Any], check: dict[str, Any]) -> list[dict[str, Any]]:
+    """What the fixes themselves broke. Defects that were there before, or came with the base branch, are logged instead."""
     run_dir, game = Path(run["runDir"]), check["game"]
     earlier = [state_mod.load_json(result_file(run_dir, name))["findings"] for name in ("gates", "playtest")]
-    known = {flow.finding_id(f) for findings in earlier for f in findings}
+    known = {flow.finding_id(f) for findings in earlier for f in findings} | known_on_base(pipe, Path(run["repo"]))
     if game and run["session"]["unseenBefore"]:
         game = None  # Nothing was seen of the game before, so nobody can say that a fix caused what shows now.
     found = [*check["gates"]["findings"], *(game["findings"] if game else [])]
@@ -845,7 +842,7 @@ def judge_check(pipe: Verification, run: dict[str, Any], check: dict[str, Any]) 
         return hold(pipe, run, f"The fixes change the game, and it could not be played again: {check['game']['reason']}")
     if blocked := blocked_gates(check["gates"]["findings"]):
         return hold(pipe, run, flow.cannot_merge_reason(blocked))
-    problems = new_problems(run, check)
+    problems = new_problems(pipe, run, check)
     if not problems:
         return None
     if session["repairs"] >= int(pipe.night["maxRepairRounds"]):
@@ -1069,6 +1066,7 @@ def remove_old_runs(pipe: Verification) -> None:
 
 def cmd_finish(args: argparse.Namespace) -> int:
     pipe, run = open_run(args)
+    require_lease(pipe, run)  # A replaced run must not turn a finished PR back into a draft.
     outcome, commit = true_outcome(pipe, run, args.outcome)
     with changing_state(pipe) as state:
         lease = state["lease"]
@@ -1106,7 +1104,7 @@ def build_parser() -> argparse.ArgumentParser:
     start = command("start", cmd_start, in_run=False)
     start.add_argument("--repo", default=".")
     start.add_argument("--base", default="", help="Branch to audit and merge into. Another branch than main makes it a drill.")
-    start.add_argument("--again", action="store_true", help="Run even if this branch was verified a few hours ago.")
+    start.add_argument("--again", action="store_true", help="Run even if this branch was verified since midnight.")
     start.add_argument("--since", default="", metavar="COMMIT", help="Audit everything after this commit instead of the last day.")
     start.add_argument("--replace", default="", metavar="TOKEN", help="Give up on the dead run that holds this lease first.")
     start.add_argument("--outcome", choices=("failed", "exhausted"), default="failed", help="How the replaced run died.")

@@ -66,6 +66,20 @@ def generated(i):
     return out
 
 
+def webbing(slot, take, sizes):
+    """The seats of a load and the shoulder straps after it, for as long as the next islands have their sizes. take and sizes: see read()."""
+    while sizes(5) == [n for _, n in SEAT]:
+        for name, n in SEAT:
+            take(slot, name, n)
+    while len(sizes(3)) == 3 and sizes(1)[0] % 8 == 0 and sizes(3)[1:] == [sizes(1)[0] // 8 * 5] * 2:
+        n = sizes(1)[0] // 8
+        for name, size in (('Shoulder webbing', 8 * n), ('Bound edge', 5 * n), ('Bound edge', 5 * n)):
+            take('harness', name, size)
+        if sizes(3) == [n for _, n in SLIDER]:
+            for name, size in SLIDER:
+                take('harness', name, size)
+
+
 def read(ctx):
     """Match the joined mesh to its parts. Returns [slot, name, first, last] rows."""
     mesh = ctx.gear.data
@@ -100,16 +114,7 @@ def read(ctx):
                 take(*row)
         if slot != 'back':
             continue
-        while sizes(5) == [n for _, n in SEAT]:
-            for name, n in SEAT:
-                take(slot, name, n)
-        while len(sizes(3)) == 3 and sizes(1)[0] % 8 == 0 and sizes(3)[1:] == [sizes(1)[0] // 8 * 5] * 2:
-            n = sizes(1)[0] // 8
-            for name, size in (('Shoulder webbing', 8 * n), ('Bound edge', 5 * n), ('Bound edge', 5 * n)):
-                take('harness', name, size)
-            if sizes(3) == [n for _, n in SLIDER]:
-                for name, size in SLIDER:
-                    take('harness', name, size)
+        webbing(slot, take, sizes)
     while at < count:
         slot = 'cape' if ctx.p.i == 2 and sizes(1)[0] == 28 else 'head'
         take(slot, 'Split reed' if slot == 'cape' else 'Hair ornament', sizes(1)[0])

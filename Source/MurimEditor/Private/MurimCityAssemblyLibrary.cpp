@@ -2,12 +2,18 @@
 
 #include "Components/HierarchicalInstancedStaticMeshComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
+#include "EditorLevelUtils.h"
 #include "Engine/CollisionProfile.h"
+#include "Engine/Level.h"
+#include "Engine/LevelStreaming.h"
+#include "Engine/LevelStreamingDynamic.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
+#include "FileHelpers.h"
 #include "GameFramework/Actor.h"
 #include "Materials/MaterialInterface.h"
 #include "MeshReductionSettings.h"
+#include "Misc/PackageName.h"
 #include "PhysicsEngine/BodySetup.h"
 #include "SceneTypes.h"
 #include "StaticMeshCompiler.h"
@@ -20,25 +26,27 @@ constexpr int32 ShelteredDataIndex = 3;
 constexpr float CullFadeStart = 0.85f;
 constexpr int32 FoliageLodCount = 3;
 
-void ConfigureFoliageLods(UStaticMesh* Mesh, const FMurimMeshSetup& Setup)
+bool ConfigureFoliageLods(UStaticMesh& Mesh, const FMurimMeshSetup& Setup)
 {
 	if (Setup.bNanite || !Setup.bFoliage)
 	{
-		if (Mesh->GetNumSourceModels() != 1)
+		const bool bChanged = Mesh.GetNumSourceModels() != 1 || !Mesh.GetAutoComputeLODScreenSize();
+		if (Mesh.GetNumSourceModels() != 1)
 		{
-			Mesh->SetNumSourceModels(1);
+			Mesh.SetNumSourceModels(1);
 		}
-		Mesh->SetAutoComputeLODScreenSize(true);
-		return;
+		Mesh.SetAutoComputeLODScreenSize(true);
+		return bChanged;
 	}
-	const FMeshBuildSettings BaseBuild = Mesh->GetSourceModel(0).BuildSettings;
+	const bool bChanged = Mesh.GetNumSourceModels() != FoliageLodCount;
+	const FMeshBuildSettings BaseBuild = Mesh.GetSourceModel(0).BuildSettings;
 	static constexpr float LodPercent[FoliageLodCount] = {1.0f, 0.5f, 0.25f};
 	static constexpr float LodScreenSize[FoliageLodCount] = {1.0f, 0.25f, 0.08f};
-	Mesh->SetNumSourceModels(FoliageLodCount);
-	Mesh->SetAutoComputeLODScreenSize(false);
+	Mesh.SetNumSourceModels(FoliageLodCount);
+	Mesh.SetAutoComputeLODScreenSize(false);
 	for (int32 LodIdx = 0; LodIdx < FoliageLodCount; ++LodIdx)
 	{
-		FStaticMeshSourceModel& Model = Mesh->GetSourceModel(LodIdx);
+		FStaticMeshSourceModel& Model = Mesh.GetSourceModel(LodIdx);
 		if (LodIdx > 0)
 		{
 			Model.BuildSettings = BaseBuild;
@@ -48,12 +56,155 @@ void ConfigureFoliageLods(UStaticMesh* Mesh, const FMurimMeshSetup& Setup)
 		Model.ReductionSettings.PercentTriangles = LodPercent[LodIdx];
 		Model.ScreenSize.Default = LodScreenSize[LodIdx];
 	}
+	return bChanged;
+}
+
+void ConfigureBatchRendering(UInstancedStaticMeshComponent& Batch, const FMurimBatchOptions& Options)
+{
+	Batch.SetCollisionProfileName(Options.CollisionProfile);
+	Batch.SetCanEverAffectNavigation(false);
+	Batch.SetCastShadow(Options.bCastShadow);
+	Batch.bAffectDistanceFieldLighting = Options.bAffectIndirect;
+	Batch.bAffectDynamicIndirectLighting = Options.bAffectIndirect;
+	Batch.bEvaluateWorldPositionOffset = (Options.WindDistanceCm > 0);
+	Batch.WorldPositionOffsetDisableDistance = Options.WindDistanceCm;
+	Batch.ShadowCacheInvalidationBehavior = EShadowCacheInvalidationBehavior::Rigid;
+	if (Options.CullDistanceCm > 0)
+	{
+		Batch.SetCullDistances(FMath::RoundToInt(Options.CullDistanceCm * CullFadeStart), Options.CullDistanceCm);
+	}
+	Batch.SetDefaultCustomPrimitiveDataFloat(DarkWindowsDataIndex, Options.bDarkWindows ? 1.0f : 0.0f);
+	Batch.SetDefaultCustomPrimitiveDataFloat(ShelteredDataIndex, Options.bDry ? 1.0f : 0.0f);
+	Batch.SetNumCustomDataFloats(CustomFloatsPerInstance);
+}
+
+UInstancedStaticMeshComponent* AddInstanceComponentToActor(AActor* Owner, USceneComponent* Parent,
+                                                           const FMurimBatchEntry& Entry, int32 Index)
+{
+	if (!Owner || !Entry.Mesh || Entry.Transforms.IsEmpty() ||
+	    Entry.CustomData.Num() != Entry.Transforms.Num() * CustomFloatsPerInstance)
+	{
+		return nullptr;
+	}
+	FBox Extent(ForceInit);
+	for (const FTransform& Transform : Entry.Transforms)
+	{
+		Extent += Transform.GetLocation();
+	}
+	const FVector Center = Extent.GetCenter();
+
+	// The hierarchical tree only helps meshes that cannot use Nanite, since the scene culls the others per cluster.
+	UClass* const Kind = Entry.Mesh->IsNaniteEnabled() ? UInstancedStaticMeshComponent::StaticClass()
+	                                                   : UHierarchicalInstancedStaticMeshComponent::StaticClass();
+	const FName CompName =
+	    Entry.ComponentName.IsNone() ? FName(*FString::Printf(TEXT("Instances_%d"), Index)) : Entry.ComponentName;
+	UInstancedStaticMeshComponent* const Batch =
+	    NewObject<UInstancedStaticMeshComponent>(Owner, Kind, CompName, RF_Transactional);
+	Batch->SetMobility(EComponentMobility::Static);
+	if (Parent)
+	{
+		Batch->SetupAttachment(Parent);
+		Batch->SetRelativeLocation(Center - Parent->GetComponentLocation());
+	}
+	else
+	{
+		Batch->SetWorldLocation(Center);
+		Owner->SetRootComponent(Batch);
+	}
+	Owner->AddInstanceComponent(Batch);
+	Batch->SetStaticMesh(Entry.Mesh);
+	ConfigureBatchRendering(*Batch, Entry.Options);
+	Batch->RegisterComponent();
+	Batch->AddInstances(Entry.Transforms, false, true);
+	for (int32 Idx = 0; Idx < Entry.Transforms.Num(); ++Idx)
+	{
+		Batch->SetCustomData(Idx,
+		                     MakeArrayView(&Entry.CustomData[Idx * CustomFloatsPerInstance], CustomFloatsPerInstance),
+		                     Idx + 1 == Entry.Transforms.Num());
+	}
+	return Batch;
+}
+bool ApplyMeshRenderSettings(UStaticMesh& Mesh, const FMurimMeshSetup& Setup)
+{
+	const float TargetDfScale = FMath::Max(0.0f, Setup.DistanceFieldScale);
+	const bool bTargetTwoSidedDf = Setup.bFoliage && TargetDfScale > 0.0f;
+	const ENaniteShapePreservation TargetPreservation =
+	    Setup.bFoliage ? ENaniteShapePreservation::PreserveArea : ENaniteShapePreservation::None;
+	const ENaniteFallbackTarget TargetFallback =
+	    Setup.FallbackShare > 0.0f ? ENaniteFallbackTarget::PercentTriangles : ENaniteFallbackTarget::Auto;
+	const float TargetFallbackPercent = Setup.FallbackShare > 0.0f ? FMath::Min(Setup.FallbackShare, 1.0f) : 1.0f;
+
+	FMeshBuildSettings& Build = Mesh.GetSourceModel(0).BuildSettings;
+	FMeshNaniteSettings Nanite = Mesh.GetNaniteSettings();
+
+	const bool bBuildUnchanged = !Build.bRecomputeNormals && Build.bRecomputeTangents && Build.bUseMikkTSpace &&
+	                             !Build.bGenerateLightmapUVs && Build.bUseFullPrecisionUVs == Setup.bFullPrecisionUVs &&
+	                             FMath::IsNearlyEqual(Build.DistanceFieldResolutionScale, TargetDfScale, 1e-4f) &&
+	                             Build.bGenerateDistanceFieldAsIfTwoSided == bTargetTwoSidedDf;
+	const bool bNaniteUnchanged =
+	    Nanite.bEnabled == Setup.bNanite && Nanite.ShapePreservation == TargetPreservation &&
+	    Nanite.FallbackTarget == TargetFallback &&
+	    FMath::IsNearlyEqual(Nanite.FallbackPercentTriangles, TargetFallbackPercent, 1e-4f);
+
+	Build.bRecomputeNormals = false;
+	Build.bRecomputeTangents = true;
+	Build.bUseMikkTSpace = true;
+	Build.bGenerateLightmapUVs = false;
+	Build.bUseFullPrecisionUVs = Setup.bFullPrecisionUVs;
+	Build.DistanceFieldResolutionScale = TargetDfScale;
+	Build.bGenerateDistanceFieldAsIfTwoSided = bTargetTwoSidedDf;
+
+	Nanite.bEnabled = Setup.bNanite;
+	Nanite.ShapePreservation = TargetPreservation;
+	Nanite.FallbackTarget = TargetFallback;
+	Nanite.FallbackPercentTriangles = TargetFallbackPercent;
+	Mesh.SetNaniteSettings(Nanite);
+	return !(bBuildUnchanged && bNaniteUnchanged);
+}
+
+ECollisionTraceFlag ResolveCollisionTraceFlag(const FMurimMeshSetup& Setup)
+{
+	if (Setup.bDisableCollision || Setup.bSimpleCollisionOnly)
+	{
+		return CTF_UseSimpleAsComplex;
+	}
+	return Setup.bComplexCollision ? CTF_UseComplexAsSimple : CTF_UseDefault;
+}
+
+void ApplyMeshCollisionAndMaterials(UStaticMesh& Mesh, const FMurimMeshSetup& Setup)
+{
+	Mesh.CreateBodySetup();
+	if (UBodySetup* const Body = Mesh.GetBodySetup())
+	{
+		Body->Modify();
+		// Crossings never mirrors mesh instances or queries Hit.FaceIndex, so drop mirrored hulls and face remap.
+		Body->bGenerateMirroredCollision = false;
+		Body->bSupportFaceRemapOnMeshBVH = false;
+		Body->bNeverNeedsCookedCollisionData = Setup.bDisableCollision;
+		if (Setup.bDisableCollision)
+		{
+			Body->AggGeom.EmptyElements();
+		}
+		Body->CollisionTraceFlag = ResolveCollisionTraceFlag(Setup);
+		Body->InvalidatePhysicsData();
+	}
+
+	// No NavMesh or AI navigation exists in MurimGame; drop UNavCollision cooking and PostLoad serialization.
+	Mesh.MarkAsNotHavingNavigationData();
+
+	TArray<FStaticMaterial> Slots = Mesh.GetStaticMaterials();
+	for (int32 Idx = 0; Idx < FMath::Min(Slots.Num(), Setup.Materials.Num()); ++Idx)
+	{
+		Slots[Idx].MaterialInterface = Setup.Materials[Idx];
+	}
+	Mesh.SetStaticMaterials(Slots);
 }
 } // namespace
 
-void UMurimCityAssemblyLibrary::SetUpMeshes(const TArray<FMurimMeshSetup>& Setups)
+void UMurimCityAssemblyLibrary::SetUpMeshes(const TArray<FMurimMeshSetup>& Setups, bool bSkipUnchangedBuild)
 {
 	TArray<UStaticMesh*> Meshes;
+	Meshes.Reserve(Setups.Num());
 	for (const FMurimMeshSetup& Setup : Setups)
 	{
 		if (Setup.Mesh)
@@ -62,6 +213,9 @@ void UMurimCityAssemblyLibrary::SetUpMeshes(const TArray<FMurimMeshSetup>& Setup
 		}
 	}
 	FStaticMeshCompilingManager::Get().FinishCompilation(Meshes);
+
+	TArray<UStaticMesh*> MeshesToBuild;
+	MeshesToBuild.Reserve(Meshes.Num());
 	for (const FMurimMeshSetup& Setup : Setups)
 	{
 		UStaticMesh* const Mesh = Setup.Mesh;
@@ -70,41 +224,31 @@ void UMurimCityAssemblyLibrary::SetUpMeshes(const TArray<FMurimMeshSetup>& Setup
 			continue;
 		}
 		Mesh->Modify();
-		FMeshBuildSettings& Build = Mesh->GetSourceModel(0).BuildSettings;
-		Build.bRecomputeNormals = false;
-		Build.bRecomputeTangents = true;
-		Build.bUseMikkTSpace = true;
-		Build.bGenerateLightmapUVs = false;
-		Build.bUseFullPrecisionUVs = true;
-		Build.DistanceFieldResolutionScale = Setup.DistanceFieldScale;
-		Build.bGenerateDistanceFieldAsIfTwoSided = Setup.bFoliage;
-		ConfigureFoliageLods(Mesh, Setup);
-
-		FMeshNaniteSettings Nanite = Mesh->GetNaniteSettings();
-		Nanite.bEnabled = Setup.bNanite;
-		Nanite.ShapePreservation =
-		    Setup.bFoliage ? ENaniteShapePreservation::PreserveArea : ENaniteShapePreservation::None;
-		if (Setup.FallbackShare > 0.0f)
+		bool bRenderChanged = ApplyMeshRenderSettings(*Mesh, Setup);
+		bRenderChanged |= ConfigureFoliageLods(*Mesh, Setup);
+		ApplyMeshCollisionAndMaterials(*Mesh, Setup);
+		if (!bSkipUnchangedBuild || bRenderChanged || !Mesh->GetRenderData())
 		{
-			Nanite.FallbackTarget = ENaniteFallbackTarget::PercentTriangles;
-			Nanite.FallbackPercentTriangles = FMath::Min(Setup.FallbackShare, 1.0f);
+			MeshesToBuild.Add(Mesh);
 		}
-		Mesh->SetNaniteSettings(Nanite);
-
-		if (UBodySetup* const Body = Mesh->GetBodySetup(); Body && Setup.bComplexCollision)
-		{
-			Body->CollisionTraceFlag = CTF_UseComplexAsSimple;
-			Body->InvalidatePhysicsData();
-		}
-		TArray<FStaticMaterial> Slots = Mesh->GetStaticMaterials();
-		for (int32 Idx = 0; Idx < FMath::Min(Slots.Num(), Setup.Materials.Num()); ++Idx)
-		{
-			Slots[Idx].MaterialInterface = Setup.Materials[Idx];
-		}
-		Mesh->SetStaticMaterials(Slots);
 	}
-	UStaticMesh::BatchBuild(Meshes, true);
-	FStaticMeshCompilingManager::Get().FinishCompilation(Meshes);
+
+	if (!MeshesToBuild.IsEmpty())
+	{
+		// Cache LOD0 MeshDescription before BatchBuild so StaticMeshBuild computes exact source-vertex ExtendedBounds
+		// during in-place reconfigure (matching fresh FBX import instead of falling back to padded Nanite bounds).
+		for (UStaticMesh* const Mesh : MeshesToBuild)
+		{
+			Mesh->GetMeshDescription(0);
+		}
+		UStaticMesh::BatchBuild(MeshesToBuild, true);
+		FStaticMeshCompilingManager::Get().FinishCompilation(MeshesToBuild);
+		for (UStaticMesh* const Mesh : MeshesToBuild)
+		{
+			Mesh->ClearMeshDescriptions();
+			Mesh->MarkAsNotHavingNavigationData();
+		}
+	}
 }
 
 AActor* UMurimCityAssemblyLibrary::SpawnInstanceBatch(UWorld* World, const FString& Label, FName Folder,
@@ -112,17 +256,25 @@ AActor* UMurimCityAssemblyLibrary::SpawnInstanceBatch(UWorld* World, const FStri
                                                       const TArray<float>& CustomData,
                                                       const FMurimBatchOptions& Options)
 {
-	if (!World || !Mesh || Transforms.IsEmpty() ||
-	    CustomData.Num() != Transforms.Num() * CustomFloatsPerInstance)
+	FMurimBatchEntry Entry;
+	Entry.ComponentName = TEXT("Instances");
+	Entry.Mesh = Mesh;
+	Entry.Transforms = Transforms;
+	Entry.CustomData = CustomData;
+	Entry.Options = Options;
+	return SpawnInstanceContainer(World, Label, Folder, {Entry});
+}
+
+AActor* UMurimCityAssemblyLibrary::SpawnInstanceContainer(UWorld* World, const FString& Label, FName Folder,
+                                                          const TArray<FMurimBatchEntry>& Entries)
+{
+	if (!World || Entries.IsEmpty())
 	{
 		return nullptr;
 	}
-	FBox Extent(ForceInit);
-	for (const FTransform& Transform : Transforms)
-	{
-		Extent += Transform.GetLocation();
-	}
-	AActor* const Owner = World->SpawnActor<AActor>();
+	FActorSpawnParameters SpawnParams;
+	SpawnParams.OverrideLevel = World->GetCurrentLevel();
+	AActor* const Owner = World->SpawnActor<AActor>(SpawnParams);
 	if (!Owner)
 	{
 		return nullptr;
@@ -130,36 +282,89 @@ AActor* UMurimCityAssemblyLibrary::SpawnInstanceBatch(UWorld* World, const FStri
 	Owner->SetActorLabel(Label);
 	Owner->SetFolderPath(Folder);
 
-	// The hierarchical tree only helps meshes that cannot use Nanite, since the scene culls the others per cluster.
-	UClass* const Kind = Mesh->IsNaniteEnabled() ? UInstancedStaticMeshComponent::StaticClass()
-	                                             : UHierarchicalInstancedStaticMeshComponent::StaticClass();
-	UInstancedStaticMeshComponent* const Batch =
-	    NewObject<UInstancedStaticMeshComponent>(Owner, Kind, TEXT("Instances"), RF_Transactional);
-	Batch->SetMobility(EComponentMobility::Static);
-	Batch->SetWorldLocation(Extent.GetCenter());
-	Owner->SetRootComponent(Batch);
-	Owner->AddInstanceComponent(Batch);
-	Batch->SetStaticMesh(Mesh);
-	Batch->SetCollisionProfileName(Options.CollisionProfile);
-	Batch->SetCastShadow(Options.bCastShadow);
-	Batch->bAffectDistanceFieldLighting = Options.bAffectIndirect;
-	Batch->bAffectDynamicIndirectLighting = Options.bAffectIndirect;
-	Batch->bEvaluateWorldPositionOffset = (Options.WindDistanceCm > 0);
-	Batch->WorldPositionOffsetDisableDistance = Options.WindDistanceCm;
-	Batch->ShadowCacheInvalidationBehavior = EShadowCacheInvalidationBehavior::Rigid;
-	if (Options.CullDistanceCm > 0)
+	USceneComponent* Root = nullptr;
+	for (int32 Index = 0; Index < Entries.Num(); ++Index)
 	{
-		Batch->SetCullDistances(FMath::RoundToInt(Options.CullDistanceCm * CullFadeStart), Options.CullDistanceCm);
-	}
-	Batch->SetDefaultCustomPrimitiveDataFloat(DarkWindowsDataIndex, Options.bDarkWindows ? 1.0f : 0.0f);
-	Batch->SetDefaultCustomPrimitiveDataFloat(ShelteredDataIndex, Options.bDry ? 1.0f : 0.0f);
-	Batch->SetNumCustomDataFloats(CustomFloatsPerInstance);
-	Batch->RegisterComponent();
-	Batch->AddInstances(Transforms, false, true);
-	for (int32 Idx = 0; Idx < Transforms.Num(); ++Idx)
-	{
-		Batch->SetCustomData(Idx, MakeArrayView(&CustomData[Idx * CustomFloatsPerInstance], CustomFloatsPerInstance),
-		                     Idx + 1 == Transforms.Num());
+		UInstancedStaticMeshComponent* const Comp = AddInstanceComponentToActor(Owner, Root, Entries[Index], Index);
+		if (!Comp)
+		{
+			Owner->Destroy();
+			return nullptr;
+		}
+		if (!Root)
+		{
+			Root = Comp;
+		}
 	}
 	return Owner;
+}
+
+bool UMurimCityAssemblyLibrary::CreateStreamingSublevel(UWorld* World, const FString& PackagePath)
+{
+	if (!World || !FPackageName::IsValidLongPackageName(PackagePath))
+	{
+		return false;
+	}
+	const FString Filename =
+	    FPackageName::LongPackageNameToFilename(PackagePath, FPackageName::GetMapPackageExtension());
+	UEditorLevelUtils::FCreateNewStreamingLevelForWorldParams Params(ULevelStreamingDynamic::StaticClass(), Filename);
+	Params.bUseExternalActors = false;
+	Params.bUseSaveAs = false;
+	Params.bCreateWorldPartition = false;
+	ULevelStreaming* const Streaming = UEditorLevelUtils::CreateNewStreamingLevelForWorld(*World, Params);
+	if (!Streaming || !Streaming->GetLoadedLevel())
+	{
+		return false;
+	}
+	if (ULevelStreamingDynamic* const Dynamic = Cast<ULevelStreamingDynamic>(Streaming))
+	{
+		Dynamic->bInitiallyLoaded = false;
+		Dynamic->bInitiallyVisible = false;
+	}
+	Streaming->SetShouldBeVisibleInEditor(true);
+	World->MarkPackageDirty();
+	return true;
+}
+
+void UMurimCityAssemblyLibrary::SetCurrentLevelToPersistent(UWorld* World)
+{
+	if (World && World->PersistentLevel)
+	{
+		World->SetCurrentLevel(World->PersistentLevel);
+	}
+}
+
+bool UMurimCityAssemblyLibrary::SaveStreamingSublevels(UWorld* World)
+{
+	if (!World)
+	{
+		return false;
+	}
+	bool bAllSaved = true;
+	for (ULevelStreaming* const Streaming : World->GetStreamingLevels())
+	{
+		if (ULevel* const Loaded = Streaming ? Streaming->GetLoadedLevel() : nullptr)
+		{
+			bAllSaved &= FEditorFileUtils::SaveLevel(Loaded);
+		}
+	}
+	return bAllSaved;
+}
+
+void UMurimCityAssemblyLibrary::EnsureStreamingSublevelsLoaded(UWorld* World)
+{
+	if (!World)
+	{
+		return;
+	}
+	for (ULevelStreaming* const Streaming : World->GetStreamingLevels())
+	{
+		if (Streaming)
+		{
+			Streaming->SetShouldBeVisibleInEditor(true);
+			Streaming->SetShouldBeLoaded(true);
+			Streaming->SetShouldBeVisible(true);
+		}
+	}
+	World->FlushLevelStreaming(EFlushLevelStreamingType::Full);
 }

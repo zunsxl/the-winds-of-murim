@@ -677,14 +677,57 @@ void EnqueueRtFrameSample(const UMurimPlaytestHookSubsystem* Subsystem)
 	    });
 }
 
+void EnsureRtTrackerRegistered(const UMurimPlaytestHookSubsystem* Subsystem)
+{
+	if (!Subsystem)
+	{
+		return;
+	}
+	FRtTrackerRegistration& Entry = GetRtTrackerRegistry().FindOrAdd(Subsystem);
+	if (Entry.Tracker.IsValid() && Entry.EndFrameHandle.IsValid())
+	{
+		return;
+	}
+	TSharedPtr<FRtCpuTracker, ESPMode::ThreadSafe> Tracker = MakeShared<FRtCpuTracker, ESPMode::ThreadSafe>();
+	TWeakPtr<FRtCpuTracker, ESPMode::ThreadSafe> WeakTracker = Tracker;
+	Entry.Tracker = Tracker;
+	Entry.EndFrameHandle = FCoreDelegates::OnEndFrameRT.AddLambda(
+	    [WeakTracker]()
+	    {
+		    if (const TSharedPtr<FRtCpuTracker, ESPMode::ThreadSafe> Pinned = WeakTracker.Pin())
+		    {
+			    Pinned->OnEndFrameRT();
+		    }
+	    });
+}
+
+void UnregisterRtTracker(const UMurimPlaytestHookSubsystem* Subsystem)
+{
+	FRtTrackerRegistration Removed;
+	if (!GetRtTrackerRegistry().RemoveAndCopyValue(Subsystem, Removed))
+	{
+		return;
+	}
+	if (Removed.EndFrameHandle.IsValid())
+	{
+		FCoreDelegates::OnEndFrameRT.Remove(Removed.EndFrameHandle);
+		if (IsInGameThread() && GIsThreadedRendering)
+		{
+			FlushRenderingCommands();
+		}
+	}
+	Removed.Tracker.Reset();
+}
+
 void ResetRtCpuSampling(const UMurimPlaytestHookSubsystem* Subsystem)
 {
-	if (IsInGameThread() && GIsThreadedRendering)
-	{
-		FlushRenderingCommands();
-	}
+	EnsureRtTrackerRegistered(Subsystem);
 	if (const TSharedPtr<FRtCpuTracker, ESPMode::ThreadSafe> Tracker = FindRtTracker(Subsystem))
 	{
+		if (IsInGameThread() && GIsThreadedRendering)
+		{
+			FlushRenderingCommands();
+		}
 		Tracker->Reset();
 	}
 }
@@ -713,22 +756,7 @@ void UMurimPlaytestHookSubsystem::Initialize(FSubsystemCollectionBase& Collectio
 {
 	Super::Initialize(Collection);
 #if !UE_BUILD_SHIPPING
-	TSharedPtr<FRtCpuTracker, ESPMode::ThreadSafe> Tracker = MakeShared<FRtCpuTracker, ESPMode::ThreadSafe>();
-	TWeakPtr<FRtCpuTracker, ESPMode::ThreadSafe> WeakTracker = Tracker;
-	FRtTrackerRegistration& Entry = GetRtTrackerRegistry().FindOrAdd(this);
-	if (Entry.EndFrameHandle.IsValid())
-	{
-		FCoreDelegates::OnEndFrameRT.Remove(Entry.EndFrameHandle);
-	}
-	Entry.Tracker = Tracker;
-	Entry.EndFrameHandle = FCoreDelegates::OnEndFrameRT.AddLambda(
-	    [WeakTracker]()
-	    {
-		    if (const TSharedPtr<FRtCpuTracker, ESPMode::ThreadSafe> Pinned = WeakTracker.Pin())
-		    {
-			    Pinned->OnEndFrameRT();
-		    }
-	    });
+	// Defer OnEndFrameRT registration until a playtest script or perf window actually starts.
 	ParseCommandLineFlags();
 	RegisterConsoleCommands();
 #endif
@@ -737,19 +765,7 @@ void UMurimPlaytestHookSubsystem::Initialize(FSubsystemCollectionBase& Collectio
 void UMurimPlaytestHookSubsystem::Deinitialize()
 {
 #if !UE_BUILD_SHIPPING
-	FRtTrackerRegistration Removed;
-	if (GetRtTrackerRegistry().RemoveAndCopyValue(this, Removed))
-	{
-		if (Removed.EndFrameHandle.IsValid())
-		{
-			FCoreDelegates::OnEndFrameRT.Remove(Removed.EndFrameHandle);
-		}
-	}
-	if (IsInGameThread() && GIsThreadedRendering)
-	{
-		FlushRenderingCommands();
-	}
-	Removed.Tracker.Reset();
+	UnregisterRtTracker(this);
 	if (bWaitingForScreenshot && FScreenshotRequest::IsScreenshotRequested())
 	{
 		FScreenshotRequest::Reset();
@@ -1755,6 +1771,10 @@ bool UMurimPlaytestHookSubsystem::LoadPlaytestScriptFromFile(const FString& Rela
 	FramesSinceVisualOverride = 0;
 
 	bScriptRunning = Steps.Num() > 0;
+	if (bScriptRunning)
+	{
+		EnsureRtTrackerRegistered(this);
+	}
 	RemainingWaitFrames = bScriptRunning ? InitialWarmupFrames : 0;
 	return bScriptRunning;
 }
@@ -2440,6 +2460,7 @@ bool UMurimPlaytestHookSubsystem::DispatchCameraStep(const FMurimPlaytestStep& S
 	}
 	if (Step.Op == TEXT("set_camera_pose"))
 	{
+		AMurimGameMode::EnsureDetailSublevelLoaded(GetWorld());
 		GetExtraState(this).bPrecipitationSettledForPose = false;
 		GhostCamera->SetCameraPoseForPlaytest(Step.X, Step.Y, Step.Z, Step.YawDeg, Step.PitchDeg);
 		AMurimPlayerController* PC = ResolvePlayerController();
@@ -3379,6 +3400,7 @@ void UMurimPlaytestHookSubsystem::FinalizeScriptRun(bool bAllPassed)
 	}
 	if (!bBatchModeActive)
 	{
+		UnregisterRtTracker(this);
 		return;
 	}
 	bAllBatchScriptsPassed = bAllBatchScriptsPassed && bAllPassed;
@@ -3832,6 +3854,7 @@ void UMurimPlaytestHookSubsystem::BeginPerfWindow(const FString& WindowName)
 	{
 		EndPerfWindow();
 	}
+	EnsureRtTrackerRegistered(this);
 	if (IsInGameThread() && GIsThreadedRendering && FindRtTracker(this).IsValid())
 	{
 		FlushRenderingCommands();

@@ -270,7 +270,7 @@
   },
   "verificationPipeline": {
     "schedule": {
-      "taskId": "",
+      "taskId": "scheduled-task:96414c83-7a39-41e0-afa6-98ea0a9db258",
       "taskTitle": "Nightly Verification Pipeline",
       "timeOfDay": "00:00",
       "timeZone": "America/New_York",

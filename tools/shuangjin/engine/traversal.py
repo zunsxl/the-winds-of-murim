@@ -610,12 +610,13 @@ def probe(trace, map_path, log):
 
 def main():
     import unreal as ue
-    from ue_util import MAP, log
+    from ue_util import MAP, ensure_sublevels_loaded, log
 
     loaded = os.environ.get("SJX_TRAVERSAL") == "loaded"
     (LOADED_REPORT if loaded else REPORT).unlink(missing_ok=True)
     if not ue.get_editor_subsystem(ue.LevelEditorSubsystem).load_level(MAP):
         raise RuntimeError(f"Cannot open {MAP}")
+    ensure_sublevels_loaded()
     world = ue.get_editor_subsystem(ue.UnrealEditorSubsystem).get_editor_world()
     trace, map_path = queries(ue, world), ROOT / "Content" / (MAP.removeprefix("/Game/") + ".umap")
     run = loaded_probe(trace, box_query(ue, world), map_path, log) if loaded else probe(trace, map_path, log)

@@ -32,6 +32,21 @@ namespace
 		return FVector::DistSquared(Start, CachedStart) < MooringEndpointDirtyThresholdSqCm &&
 		       FVector::DistSquared(End, CachedEnd) < MooringEndpointDirtyThresholdSqCm;
 	}
+
+	/** A part that is only seen: no collision, overlaps, navigation or shadow. */
+	void SetUpVisualOnlyMesh(UStaticMeshComponent* Comp, USceneComponent* Parent, UStaticMesh* Mesh)
+	{
+		Comp->SetupAttachment(Parent);
+		Comp->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Comp->SetCollisionProfileName(UCollisionProfile::NoCollision_ProfileName);
+		Comp->SetGenerateOverlapEvents(false);
+		Comp->SetCanEverAffectNavigation(false);
+		Comp->SetCastShadow(false);
+		if (Mesh)
+		{
+			Comp->SetStaticMesh(Mesh);
+		}
+	}
 }
 
 AMurimBerthActor::AMurimBerthActor()
@@ -71,36 +86,12 @@ AMurimBerthActor::AMurimBerthActor()
 		TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
 	UStaticMesh* CylinderMesh = BasicCylinderFinder.Succeeded() ? BasicCylinderFinder.Object : nullptr;
 
-	auto InitNoCollisionLineMesh = [this, CylinderMesh](const TCHAR* Name) -> UInstancedStaticMeshComponent*
-	{
-		UInstancedStaticMeshComponent* Comp = CreateDefaultSubobject<UInstancedStaticMeshComponent>(Name);
-		Comp->SetupAttachment(BerthRoot);
-		Comp->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-		Comp->SetCollisionProfileName(UCollisionProfile::NoCollision_ProfileName);
-		Comp->SetGenerateOverlapEvents(false);
-		Comp->SetCanEverAffectNavigation(false);
-		Comp->SetCastShadow(false);
-		if (CylinderMesh)
-		{
-			Comp->SetStaticMesh(CylinderMesh);
-		}
-		return Comp;
-	};
-
-	MooringLineAMesh = InitNoCollisionLineMesh(TEXT("MooringLineAMesh"));
-	MooringLineBMesh = InitNoCollisionLineMesh(TEXT("MooringLineBMesh"));
-
+	MooringLineAMesh = CreateDefaultSubobject<UInstancedStaticMeshComponent>(TEXT("MooringLineAMesh"));
+	SetUpVisualOnlyMesh(MooringLineAMesh, BerthRoot, CylinderMesh);
+	MooringLineBMesh = CreateDefaultSubobject<UInstancedStaticMeshComponent>(TEXT("MooringLineBMesh"));
+	SetUpVisualOnlyMesh(MooringLineBMesh, BerthRoot, CylinderMesh);
 	WaterDisturbanceCollar = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("WaterDisturbanceCollar"));
-	WaterDisturbanceCollar->SetupAttachment(BerthRoot);
-	WaterDisturbanceCollar->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	WaterDisturbanceCollar->SetCollisionProfileName(UCollisionProfile::NoCollision_ProfileName);
-	WaterDisturbanceCollar->SetGenerateOverlapEvents(false);
-	WaterDisturbanceCollar->SetCanEverAffectNavigation(false);
-	WaterDisturbanceCollar->SetCastShadow(false);
-	if (CylinderMesh)
-	{
-		WaterDisturbanceCollar->SetStaticMesh(CylinderMesh);
-	}
+	SetUpVisualOnlyMesh(WaterDisturbanceCollar, BerthRoot, CylinderMesh);
 
 	SyncSocketsFromMeshOrOverrides();
 	RebuildStationaryEnvelope(BerthDefaultMaxHeaveCm);
@@ -248,15 +239,15 @@ void AMurimBerthActor::SyncSocketsFromMeshOrOverrides()
 	const FVector ResolvedLineB = ResolveSocketLocal(BerthLineBSocketName, LineBLocalCm, CatalogLineB);
 	const FVector ResolvedRigRoot = ResolveSocketLocal(BerthRigRootSocketName, RigRootLocalCm, CatalogRigRoot);
 
-	if (LineASocket)
+	if (LineASocket && !LineASocket->GetRelativeLocation().Equals(ResolvedLineA, 1e-3))
 	{
 		LineASocket->SetRelativeLocation(ResolvedLineA);
 	}
-	if (LineBSocket)
+	if (LineBSocket && !LineBSocket->GetRelativeLocation().Equals(ResolvedLineB, 1e-3))
 	{
 		LineBSocket->SetRelativeLocation(ResolvedLineB);
 	}
-	if (RigRoot)
+	if (RigRoot && !RigRoot->GetRelativeLocation().Equals(ResolvedRigRoot, 1e-3))
 	{
 		RigRoot->SetRelativeLocation(ResolvedRigRoot);
 	}
@@ -300,8 +291,14 @@ void AMurimBerthActor::RebuildStationaryEnvelope(double MaxHeaveCm)
 
 	const FVector Center = BaseLocalBox.GetCenter();
 	const FVector Extent = BaseLocalBox.GetExtent() + FVector(PadX, PadY, PadZ);
-	StationaryEnvelopeCollision->SetBoxExtent(Extent, true);
-	StationaryEnvelopeCollision->SetRelativeLocation(Center);
+	if (!StationaryEnvelopeCollision->GetUnscaledBoxExtent().Equals(Extent, 1e-2))
+	{
+		StationaryEnvelopeCollision->SetBoxExtent(Extent, false);
+	}
+	if (!StationaryEnvelopeCollision->GetRelativeLocation().Equals(Center, 1e-2))
+	{
+		StationaryEnvelopeCollision->SetRelativeLocation(Center);
+	}
 }
 
 void AMurimBerthActor::EnsureMooringLineInstances(UInstancedStaticMeshComponent* LineMesh)

@@ -15,6 +15,8 @@
 #include "Misc/Paths.h"
 #include "RHI.h"
 #include "Scalability.h"
+#include "UnrealClient.h"
+#include "UnrealEngine.h"
 #include "Widgets/SWindow.h"
 
 namespace
@@ -43,19 +45,146 @@ namespace
 		return Aspect >= 1.55 && Aspect <= 2.45;
 	}
 
-	void SetTypedFloatCVar(const TCHAR* Name, float Value)
+	void SetTypedFloatCVar(const TCHAR* Name, float Value, bool bForce = false)
 	{
 		if (IConsoleVariable* CVar = IConsoleManager::Get().FindConsoleVariable(Name))
 		{
-			CVar->Set(Value, ECVF_SetByGameSetting);
+			if (bForce || !FMath::IsNearlyEqual(CVar->GetFloat(), Value, 1e-4f))
+			{
+				CVar->Set(Value, ECVF_SetByGameSetting);
+			}
 		}
 	}
 
-	void SetTypedIntCVar(const TCHAR* Name, int32 Value)
+	void SetTypedIntCVar(const TCHAR* Name, int32 Value, bool bForce = false)
 	{
 		if (IConsoleVariable* CVar = IConsoleManager::Get().FindConsoleVariable(Name))
 		{
-			CVar->Set(Value, ECVF_SetByGameSetting);
+			if (bForce || CVar->GetInt() != Value)
+			{
+				CVar->Set(Value, ECVF_SetByGameSetting);
+			}
+		}
+	}
+
+	FIntPoint QueryNativeDisplayResolution()
+	{
+		FDisplayMetrics DisplayMetrics;
+		if (FSlateApplication::IsInitialized())
+		{
+			FSlateApplication::Get().GetInitialDisplayMetrics(DisplayMetrics);
+		}
+		else
+		{
+			FDisplayMetrics::RebuildDisplayMetrics(DisplayMetrics);
+		}
+		if (DisplayMetrics.PrimaryDisplayWidth >= MurimConfigLimits::MinViewportWidth
+			&& DisplayMetrics.PrimaryDisplayHeight >= MurimConfigLimits::MinViewportHeight)
+		{
+			return FIntPoint(DisplayMetrics.PrimaryDisplayWidth, DisplayMetrics.PrimaryDisplayHeight);
+		}
+		return FIntPoint(1920, 1080);
+	}
+
+	void ApplyScalabilityAndGraphicsCVars(int32 QualityLevel, float EffectiveScale, float Sharpness, bool bForceApply)
+	{
+		Scalability::FQualityLevels Levels = Scalability::GetQualityLevels();
+		Levels.SetFromSingleQualityLevel(QualityLevel);
+		Levels.ResolutionQuality = EffectiveScale;
+		if (bForceApply || Scalability::GetQualityLevels() != Levels)
+		{
+			Scalability::SetQualityLevels(Levels);
+		}
+		if (GEngine)
+		{
+			if (UGameUserSettings* EngineSettings = GEngine->GetGameUserSettings())
+			{
+				EngineSettings->ScalabilityQuality = Levels;
+			}
+		}
+
+		// Subtract UE 5.8's fixed +16 MiB Nanite root-page overhead and keep Epic VRAM headroom comfortable.
+		static constexpr int32 NanitePoolMiBByQuality[5] = {240, 384, 480, 512, 768};
+		SetTypedIntCVar(TEXT("r.Nanite.Streaming.StreamingPoolSize"), NanitePoolMiBByQuality[QualityLevel], bForceApply);
+		SetTypedFloatCVar(TEXT("r.ScreenPercentage"), EffectiveScale, bForceApply);
+		SetTypedFloatCVar(TEXT("r.Tonemapper.Sharpen"), Sharpness, bForceApply);
+		SetTypedIntCVar(TEXT("r.AntiAliasingMethod"), 4, bForceApply);
+	}
+
+	struct FEarlyStartupSettings
+	{
+		EMurimWindowModeOption WindowMode = EMurimWindowModeOption::BorderlessWindowed;
+		int32 Width = 1920;
+		int32 Height = 1080;
+		bool bVSyncEnabled = true;
+		int32 QualityLevel = static_cast<int32>(EMurimGraphicsQualityPreset::High);
+		float RenderScalePct = 100.0f;
+		float Sharpness = 0.35f;
+	};
+
+	EMurimWindowModeOption ParseWindowModeConfigValue(const FString& Raw)
+	{
+		const FString Trimmed = Raw.TrimStartAndEnd();
+		if (Trimmed.Equals(TEXT("Fullscreen"), ESearchCase::IgnoreCase) || Trimmed == TEXT("0"))
+		{
+			return EMurimWindowModeOption::Fullscreen;
+		}
+		if (Trimmed.Equals(TEXT("Windowed"), ESearchCase::IgnoreCase) || Trimmed == TEXT("2"))
+		{
+			return EMurimWindowModeOption::Windowed;
+		}
+		return EMurimWindowModeOption::BorderlessWindowed;
+	}
+
+	int32 ParseQualityPresetConfigValue(const FString& Raw)
+	{
+		const FString Trimmed = Raw.TrimStartAndEnd();
+		static const TCHAR* const Names[] = {TEXT("Low"), TEXT("Medium"), TEXT("High"), TEXT("Epic"), TEXT("Cinematic")};
+		for (int32 Idx = 0; Idx < UE_ARRAY_COUNT(Names); ++Idx)
+		{
+			if (Trimmed.Equals(Names[Idx], ESearchCase::IgnoreCase))
+			{
+				return Idx;
+			}
+		}
+		int32 ParsedInt = -1;
+		if (LexTryParseString(ParsedInt, *Trimmed) && ParsedInt >= 0 && ParsedInt <= 4)
+		{
+			return ParsedInt;
+		}
+		return static_cast<int32>(EMurimGraphicsQualityPreset::High);
+	}
+
+	void ReadEarlyStartupSettingsFromConfig(const FString& IniPath, FEarlyStartupSettings& Out)
+	{
+		if (!GConfig)
+		{
+			return;
+		}
+		const TCHAR* Section = TEXT("/Script/MurimGame.MurimUserSettings");
+		FString RawStr;
+		if (GConfig->GetString(Section, TEXT("WindowMode"), RawStr, IniPath))
+		{
+			Out.WindowMode = ParseWindowModeConfigValue(RawStr);
+		}
+		GConfig->GetInt(Section, TEXT("ResolutionWidth"), Out.Width, IniPath);
+		GConfig->GetInt(Section, TEXT("ResolutionHeight"), Out.Height, IniPath);
+		GConfig->GetBool(Section, TEXT("bVSyncEnabled"), Out.bVSyncEnabled, IniPath);
+		if (GConfig->GetString(Section, TEXT("GraphicsQualityPreset"), RawStr, IniPath))
+		{
+			Out.QualityLevel = ParseQualityPresetConfigValue(RawStr);
+		}
+		if (GConfig->GetFloat(Section, TEXT("RenderScalePct"), Out.RenderScalePct, IniPath))
+		{
+			Out.RenderScalePct = FMath::IsFinite(Out.RenderScalePct)
+				? FMath::Clamp(Out.RenderScalePct, 50.0f, 100.0f)
+				: 100.0f;
+		}
+		if (GConfig->GetFloat(Section, TEXT("UpscalerSharpness"), Out.Sharpness, IniPath))
+		{
+			Out.Sharpness = FMath::IsFinite(Out.Sharpness)
+				? FMath::Clamp(Out.Sharpness, 0.0f, 1.0f)
+				: 0.35f;
 		}
 	}
 
@@ -217,15 +346,17 @@ void UMurimUserSettings::LoadFromConfig(const FString& ConfigIniOverride)
 	const FString IniPath = ResolveConfigIniPath(ConfigIniOverride);
 	if (GConfig)
 	{
-		bool bShouldUnload = !ConfigIniOverride.IsEmpty();
+		bool bIsExplicitFile = !ConfigIniOverride.IsEmpty();
 #if !UE_BUILD_SHIPPING
-		bShouldUnload = bShouldUnload || IsPlaytestIniIsolated();
+		bIsExplicitFile = bIsExplicitFile || IsPlaytestIniIsolated();
 #endif
-		if (bShouldUnload)
+		// GGameUserSettingsIni is a logical config branch name in UE 5.8 (already loaded by GConfig);
+		// only explicit filesystem override/playtest paths need UnloadFile + LoadFile.
+		if (bIsExplicitFile)
 		{
 			GConfig->UnloadFile(IniPath);
+			GConfig->LoadFile(IniPath);
 		}
-		GConfig->LoadFile(IniPath);
 		NormalizeEnumConfigKey(
 			IniPath, FEnumConfigSpec{TEXT("GraphicsQualityPreset"), GPresetNames, UE_ARRAY_COUNT(GPresetNames), 0, 2});
 		NormalizeEnumConfigKey(
@@ -251,6 +382,7 @@ namespace
 	void ResolveLaunchDisplayCapabilities(
 		const TArray<FIntPoint>& AvailableResolutionsOverride,
 		const FIntPoint& NativeResolutionOverride,
+		bool bNeedAvailableList,
 		TArray<FIntPoint>& OutAvailable,
 		FIntPoint& OutNative)
 	{
@@ -261,6 +393,14 @@ namespace
 			if (OutNative.X <= 0 || OutNative.Y <= 0)
 			{
 				OutNative = OutAvailable.Last();
+			}
+			return;
+		}
+		if (!bNeedAvailableList)
+		{
+			if (OutNative.X <= 0 || OutNative.Y <= 0)
+			{
+				OutNative = QueryNativeDisplayResolution();
 			}
 			return;
 		}
@@ -307,6 +447,57 @@ namespace
 #endif
 }
 
+void UMurimUserSettings::PreloadEarlyStartupSettings()
+{
+#if !UE_BUILD_SHIPPING
+	if (!IsPlaytestIniIsolated())
+	{
+		ConfigurePlaytestIniFromCommandLine();
+	}
+#endif
+
+	FString IniPath = GGameUserSettingsIni;
+#if !UE_BUILD_SHIPPING
+	if (IsPlaytestIniIsolated())
+	{
+		IniPath = GetPlaytestIniState().ResolvedPath;
+	}
+#endif
+
+	FEarlyStartupSettings Early;
+	ReadEarlyStartupSettingsFromConfig(IniPath, Early);
+#if !UE_BUILD_SHIPPING
+	if (IsPlaytestIniIsolated())
+	{
+		ApplyPlaytestCliResolutionOverride(IniPath, Early.WindowMode, Early.Width, Early.Height);
+	}
+#endif
+
+	const FIntPoint Native = QueryNativeDisplayResolution();
+	FIntPoint TargetSize = Native;
+	EWindowMode::Type TargetEngineMode = EWindowMode::WindowedFullscreen;
+	if (Early.WindowMode != EMurimWindowModeOption::BorderlessWindowed)
+	{
+		const FIntPoint Clamped = ClampWindowResolution(FIntPoint(Early.Width, Early.Height));
+		if (IsSupportedDesktopAspect(Clamped))
+		{
+			TargetSize = Clamped;
+			TargetEngineMode = ToEngineWindowMode(Early.WindowMode);
+		}
+	}
+
+	if (GSystemResolution.ResX != TargetSize.X
+		|| GSystemResolution.ResY != TargetSize.Y
+		|| GSystemResolution.WindowMode != TargetEngineMode)
+	{
+		FSystemResolution::RequestResolutionChange(TargetSize.X, TargetSize.Y, TargetEngineMode);
+	}
+
+	ApplyScalabilityAndGraphicsCVars(Early.QualityLevel, Early.RenderScalePct, Early.Sharpness, false);
+	SetTypedIntCVar(TEXT("r.VSync"), Early.bVSyncEnabled ? 1 : 0, false);
+	IConsoleManager::Get().CallAllConsoleVariableSinks();
+}
+
 bool UMurimUserSettings::ValidateAndApplyOnLaunch(
 	const TArray<FIntPoint>& AvailableResolutionsOverride,
 	const FIntPoint& NativeResolutionOverride,
@@ -330,12 +521,13 @@ bool UMurimUserSettings::ValidateAndApplyOnLaunch(
 	}
 #endif
 
+	const bool bNeedCheck = (WindowMode != EMurimWindowModeOption::BorderlessWindowed) && !bBypassDesktopCapForPlaytest;
 	TArray<FIntPoint> Available;
 	FIntPoint Native;
-	ResolveLaunchDisplayCapabilities(AvailableResolutionsOverride, NativeResolutionOverride, Available, Native);
+	ResolveLaunchDisplayCapabilities(
+		AvailableResolutionsOverride, NativeResolutionOverride, bNeedCheck, Available, Native);
 
 	const FIntPoint Requested(ResolutionWidth, ResolutionHeight);
-	const bool bNeedCheck = (WindowMode != EMurimWindowModeOption::BorderlessWindowed) && !bBypassDesktopCapForPlaytest;
 	if (!IsSupportedDesktopAspect(Requested) || (bNeedCheck && !IsResolutionSupported(Requested, Available, Native)))
 	{
 		UE_LOG(
@@ -358,8 +550,8 @@ bool UMurimUserSettings::ValidateAndApplyOnLaunch(
 		ResolutionHeight = Native.Y;
 	}
 
-	ApplyToEngineViewport();
-	ApplyGraphicsToEngine();
+	ApplyGraphicsToEngine(false);
+	ApplyToEngineViewport(bDidFallbackToNativeBorderless && ConfigIniOverride.IsEmpty());
 	SettingsChangedDelegate.Broadcast();
 	return !bDidFallbackToNativeBorderless;
 }
@@ -419,8 +611,8 @@ bool UMurimUserSettings::ApplyDisplayAndGraphicsSettings(
 	}
 
 	SaveToConfig(ConfigIniOverride);
-	ApplyToEngineViewport();
-	ApplyGraphicsToEngine();
+	ApplyGraphicsToEngine(true);
+	ApplyToEngineViewport(ConfigIniOverride.IsEmpty());
 	SettingsChangedDelegate.Broadcast();
 	return !bDidFallbackToNativeBorderless;
 }
@@ -707,50 +899,63 @@ bool UMurimUserSettings::IsResolutionSupported(
 	return false;
 }
 
-void UMurimUserSettings::ApplyToEngineViewport()
+void UMurimUserSettings::ApplyToEngineViewport(bool bPersistEngineSettings)
 {
 	if (!GEngine || !GEngine->GameViewport)
 	{
 		return;
 	}
-	if (UGameUserSettings* EngineSettings = GEngine->GetGameUserSettings())
+	UGameUserSettings* EngineSettings = GEngine->GetGameUserSettings();
+	if (!EngineSettings)
 	{
-		EngineSettings->SetScreenResolution(FIntPoint(ResolutionWidth, ResolutionHeight));
-		EngineSettings->SetFullscreenMode(ToEngineWindowMode(WindowMode));
-		EngineSettings->SetVSyncEnabled(bVSyncEnabled);
+		return;
+	}
+	const EWindowMode::Type TargetMode = ToEngineWindowMode(WindowMode);
+	FIntPoint CurrentSize(GSystemResolution.ResX, GSystemResolution.ResY);
+	EWindowMode::Type CurrentMode = GSystemResolution.WindowMode;
+	if (const FViewport* Viewport = GEngine->GameViewport->Viewport)
+	{
+		const FIntPoint LiveSize = Viewport->GetSizeXY();
+		if (LiveSize.X > 0 && LiveSize.Y > 0)
+		{
+			CurrentSize = LiveSize;
+		}
+		CurrentMode = Viewport->GetWindowMode();
+	}
+	const bool bNeedResize = (CurrentSize.X != ResolutionWidth)
+		|| (CurrentSize.Y != ResolutionHeight)
+		|| (CurrentMode != TargetMode);
+
+	EngineSettings->SetScreenResolution(FIntPoint(ResolutionWidth, ResolutionHeight));
+	EngineSettings->SetFullscreenMode(TargetMode);
+	EngineSettings->SetVSyncEnabled(bVSyncEnabled);
+	if (bNeedResize)
+	{
+		EngineSettings->ApplyResolutionSettings(false);
+	}
+	else
+	{
+		EngineSettings->ConfirmVideoMode();
+	}
+	SetTypedIntCVar(TEXT("r.VSync"), bVSyncEnabled ? 1 : 0, bPersistEngineSettings);
+
 #if !UE_BUILD_SHIPPING
-		if (IsPlaytestIniIsolated())
-		{
-			// Apply viewport/VSync without writing to host GameUserSettings.ini.
-			EngineSettings->ApplyResolutionSettings(false);
-			EngineSettings->ApplyNonResolutionSettings();
-		}
-		else
+	const bool bCanPersist = bPersistEngineSettings && !IsPlaytestIniIsolated();
+#else
+	const bool bCanPersist = bPersistEngineSettings;
 #endif
-		{
-			EngineSettings->ApplySettings(false);
-		}
+	if (bCanPersist)
+	{
+		EngineSettings->SaveSettings();
 	}
 }
 
-void UMurimUserSettings::ApplyGraphicsToEngine()
+void UMurimUserSettings::ApplyGraphicsToEngine(bool bForceApply)
 {
 	SanitizeSettings();
 	const int32 QualityLevel = FMath::Clamp(static_cast<int32>(GraphicsQualityPreset), 0, 4);
 	const float EffectiveScale = FMath::Clamp(RenderScalePct, 50.0f, 100.0f);
-
-	Scalability::FQualityLevels Levels = Scalability::GetQualityLevels();
-	Levels.SetFromSingleQualityLevel(QualityLevel);
-	Levels.ResolutionQuality = EffectiveScale;
-	Scalability::SetQualityLevels(Levels);
-
-	// Subtract UE 5.8's fixed +16 MiB Nanite root-page overhead and keep Epic VRAM headroom comfortable.
-	static constexpr int32 NanitePoolMiBByQuality[5] = {240, 384, 480, 512, 768};
-	SetTypedIntCVar(TEXT("r.Nanite.Streaming.StreamingPoolSize"), NanitePoolMiBByQuality[QualityLevel]);
-
-	SetTypedFloatCVar(TEXT("r.ScreenPercentage"), EffectiveScale);
-	SetTypedFloatCVar(TEXT("r.Tonemapper.Sharpen"), UpscalerSharpness);
-	SetTypedIntCVar(TEXT("r.AntiAliasingMethod"), 4);
+	ApplyScalabilityAndGraphicsCVars(QualityLevel, EffectiveScale, UpscalerSharpness, bForceApply);
 }
 
 FString UMurimUserSettings::ResolveConfigIniPath(const FString& ConfigIniOverride) const
