@@ -107,12 +107,11 @@ jobs:
             --event "$GITHUB_EVENT_NAME" --draft "$DRAFT" --out gate-report.json
 
       - name: Save the findings
-        if: ${{ !cancelled() && steps.gate.outcome != 'skipped' }}
+        if: ${{ !cancelled() && (steps.gate.outputs.result == 'clean' || steps.gate.outputs.result == 'findings') }}
         uses: actions/upload-artifact@v4
         with:
           name: gate-report-${{ steps.pr.outputs.sha }}
           path: gate-report.json
-          if-no-files-found: ignore
           retention-days: 90
 
   # A separate runner, so the webhook secret never sits beside code from the PR.

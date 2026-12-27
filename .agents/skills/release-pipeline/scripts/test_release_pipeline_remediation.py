@@ -155,6 +155,60 @@ class RemediationTest(FlowCase):
         self.assertEqual(result["status"], "held")
         self.assertIn("Missing VERSION", result["reason"])
 
+    def hand_over(self) -> tuple[str, str]:
+        """Dispatch on this device, then continue on the laptop as its new thread would."""
+        self.push_change({"tools/check.py": TUPLE_ASSERT})
+        self.github.open_pr(5, BRANCH)
+        self.github.add_report(5, [finding("tools/check.py")])
+        step = self.run_flow("next")
+        self.run_flow("attach", "--pr", "5", "--lease-token", step["leaseToken"], "--thread-id", "t", "--device", "LAPTOP", "--environment-id", "e")
+        self.home = self.config_path
+        self.on_device("laptop")
+        return step["headSha"], step["leaseToken"]
+
+    def back_home(self) -> None:
+        self.config_path = self.home
+
+    def test_another_device_does_the_whole_pass_and_the_dispatcher_hears_of_it(self) -> None:
+        sha, token = self.hand_over()
+        git(self.work, "config", "--unset", "user.name")
+        lease = ("--pr", "5", "--lease-token", token, "--head-sha", sha)
+        with mock.patch.dict("os.environ", {"GIT_CONFIG_GLOBAL": str(self.root / "none"), "GIT_CONFIG_NOSYSTEM": "1"}):
+            self.assertEqual(self.run_flow("prepare", *lease, "--repo", str(self.work))["status"], "ready")
+            write(self.work, "tools/check.py", "VALUE = 1\n")
+            result = self.verify(sha, token)
+        self.assertEqual(result["status"], "ready", result)
+        self.assertEqual(git(self.origin, "log", "-1", "--format=%an <%ae>", result["expectedHeadSha"]), "zunsxl <7+zunsxl@users.noreply.github.com>")
+        self.finish(sha, token, "held", "GitHub refused the merge.")
+        self.assertEqual(self.github.dispatched, ["queue"], "another device cannot see the queue, so it always wakes the dispatcher")
+        self.back_home()
+        self.assertEqual(self.run_flow("threads"), {"threads": []})
+        self.assertEqual(self.github.statuses[-1]["state"], "failure")
+        self.assertEqual(len(self.github.comments), 1)
+
+    def test_a_push_during_work_elsewhere_frees_the_pr_for_its_new_gates(self) -> None:
+        sha, token = self.hand_over()
+        self.run_flow("prepare", "--pr", "5", "--lease-token", token, "--head-sha", sha, "--repo", str(self.work))
+        self.finish(sha, token, "moved")
+        self.back_home()
+        git(self.work, "reset", "-q", "--hard")
+        self.push_change({"tools/calc.py": GOOD_CODE + "\n"})
+        self.github.add_report(5, [])
+        self.assertEqual(self.run_flow("next")["action"], "merge")
+
+    def test_a_thread_given_up_for_dead_cannot_push_from_another_device(self) -> None:
+        sha, token = self.hand_over()
+        lease = ("--pr", "5", "--lease-token", token, "--head-sha", sha, "--repo", str(self.work))
+        self.run_flow("prepare", *lease)
+        laptop = self.config_path
+        self.back_home()
+        self.finish(sha, token, "failed", "The thread stopped answering.")
+        write(self.work, "tools/check.py", "VALUE = 1\n")
+        self.config_path = laptop
+        self.run_flow("verify", *lease, code=2)
+        self.run_flow("prepare", *lease, code=2)
+        self.assertEqual(self.github.head(self.github.prs[5]), sha)
+
     def test_a_replacement_thread_can_start_after_a_crash_and_the_old_one_is_locked_out(self) -> None:
         self.push_change({"tools/check.py": TUPLE_ASSERT})
         sha, token, _ = self.start_remediation([finding("tools/check.py")])
