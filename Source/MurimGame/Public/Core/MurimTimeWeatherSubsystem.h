@@ -9,6 +9,7 @@
 #include "MurimShelterGrid.h"
 #include "MurimWeatherSeasonModel.h"
 #include "Subsystems/WorldSubsystem.h"
+#include "UObject/ObjectKey.h"
 #include "MurimTimeWeatherSubsystem.generated.h"
 
 class ADirectionalLight;
@@ -306,10 +307,13 @@ private:
 	};
 
 	void BuildShelterRoofBoxesArray();
+	void ConfigureTitleScreenModels();
+	void HandleUserSettingsChanged();
 	void RefreshSnapshotsAndOutputs();
 	void ResetCachedSceneBindings(bool bResetDirtyCounter);
 	void RefreshShuangjinCityWorldFlag();
 	void BindWorldActor(AActor* Actor);
+	bool TryBindTaggedEnvironmentActor(AActor* Actor);
 	bool TryBindSceneEnvironmentActor(AActor* Actor);
 	bool TryBindLocalVfxActor(AActor* Actor);
 	static bool TryResolveLocalVfxKind(const FString& NameStr, ESJLocalVfxKind& OutKind);
@@ -426,6 +430,7 @@ private:
 	TObjectPtr<UMaterialParameterCollectionInstance> CachedSJMotionMpcInstance = nullptr;
 
 	TArray<TWeakObjectPtr<AMurimBerthActor>> CachedBerths;
+	TSet<FObjectKey> CachedBerthKeys;
 
 	struct FLocalFogCacheState
 	{
@@ -450,6 +455,7 @@ private:
 	TArray<FFlameVfxEntry> CachedFlameVfxComps;
 	TArray<FLocalVfxEntry> CachedLocalVfxComps;
 	TArray<TWeakObjectPtr<AMurimInteriorShelterVolume>> CachedShelterVolumes;
+	TSet<FObjectKey> CachedShelterVolumeKeys;
 	TArray<TWeakObjectPtr<ULocalFogVolumeComponent>> CachedLocalFogVolumes;
 	TArray<FCachedLightEntry> CachedUrbanLights;
 	TArray<FCachedLightEntry> CachedLowTierFillLights;
@@ -489,6 +495,7 @@ private:
 	FVector LastLocalVfxWindVec = FVector::ZeroVector;
 	uint32 BerthStepCounter = 0;
 	bool bOutputsUpToDate = false;
+	bool bWorldBindingsResolved = false;
 	FDelegateHandle FocusDeactivatedHandle;
 	FDelegateHandle SettingsChangedHandle;
 	FOnMurimTimeWeatherChanged TimeWeatherChangedDelegate;

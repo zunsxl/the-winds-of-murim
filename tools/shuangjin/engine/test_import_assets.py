@@ -30,7 +30,7 @@ class ImportTests(unittest.TestCase):
         self.bridges = self.manifest("Bridges", "SM_Deck", "SM_Arch")
         self.manifest("Houses", "SM_House")
         self.manifest("Proof", "SM_AxisProof")
-        env = patch.dict(os.environ, {"SJX_GROUPS": "", "SJX_NAMES": "", "SJX_FORCE": ""})
+        env = patch.dict(os.environ, {"SJX_GROUPS": "", "SJX_NAMES": "", "SJX_FORCE": "", "SJX_RECONFIGURE": ""})
         env.start()
         self.addCleanup(env.stop)
 
@@ -107,6 +107,50 @@ class ImportTests(unittest.TestCase):
                 self.assertRaisesRegex(RuntimeError, "SM_Arch"):
             self.importer.main()
         self.assertEqual(self.importer.read_ledger(), ledger)
+
+    def test_optimization_policies_for_sdf_uvs_collision_and_fallback(self):
+        imp = self.importer
+        # Distance fields skipped for Vista, Plants <= 3 m, and small wares <= 0.7 m; preserved for structures/large trees.
+        self.assertEqual(imp.distance_field_scale({"group": "Vista", "slots": [], "min": [0, 0, 0], "max": [90, 90, 40]}), 0.0)
+        self.assertEqual(imp.distance_field_scale({"group": "Plants", "slots": ["Leaf_A"], "min": [0, 0, 0], "max": [2, 2, 2.5]}), 0.0)
+        self.assertEqual(imp.distance_field_scale({"group": "Plants", "slots": ["Leaf_A"], "min": [0, 0, 0], "max": [4, 4, 6]}), 0.3)
+        self.assertEqual(imp.distance_field_scale({"group": "Trade", "slots": [], "min": [0, 0, 0], "max": [0.5, 0.5, 0.5]}), 0.0)
+        self.assertEqual(imp.distance_field_scale({"group": "Walls", "slots": [], "min": [0, 0, 0], "max": [40, 2, 6]}), 1.01)
+
+        # Half-precision UVs for props/foliage/doors/boats; full precision for tiled architecture.
+        for grp in ("Furniture", "Trade", "Street", "Plants", "Doors", "Boats"):
+            self.assertFalse(imp.full_precision_uvs({"group": grp}))
+        for grp in ("Houses", "Walls", "Landmarks", "Streets", "Terrain", "Bridges", "Quays", "Vista"):
+            self.assertTrue(imp.full_precision_uvs({"group": grp}))
+
+        # Only flat door leaves omit complex TriMesh; clutter (Plants/Street/Trade/Furniture) and Structures keep drawn triangles.
+        self.assertTrue(imp.simple_collision_only({"group": "Doors", "collision": "hulls", "min": [0, 0, 0], "max": [1, 0.1, 2]}))
+        for grp in ("Plants", "Rocks", "Trade", "Street", "Furniture", "Houses", "Walls"):
+            self.assertFalse(imp.simple_collision_only({"group": grp, "collision": "hulls", "min": [0, 0, 0], "max": [1, 1, 1]}))
+        self.assertFalse(imp.simple_collision_only({"group": "Doors", "collision": "none", "min": [0, 0, 0], "max": [1, 0.1, 2]}))
+
+        # Cliff-face Rocks cap complex fallback triangles lower than walkable Streets.
+        self.assertAlmostEqual(imp.fallback_share({"group": "Rocks", "collision": "complex", "triangles": 80000}), 0.05)
+        self.assertAlmostEqual(imp.fallback_share({"group": "Streets", "collision": "complex", "triangles": 60000}), 0.25)
+        self.assertEqual(imp.fallback_share({"group": "Houses", "collision": "hulls", "triangles": 100000}), 0.0)
+
+    def test_reconfigure_mode_updates_existing_assets_in_place_without_fbx_import(self):
+        os.environ["SJX_RECONFIGURE"] = "1"
+        os.environ["SJX_NAMES"] = "SM_Deck"
+        reconfigured = []
+
+        def fake_reconfig(items, ledger, failures):
+            for row, _, digest in items:
+                reconfigured.append(row["name"])
+                ledger[f"/Game/Shuangjin/Meshes/{row['group']}/{row['name']}"] = {"hash": digest, "bound": {}}
+
+        with patch.object(self.importer, "disk_file", return_value=self.importer.LEDGER), \
+                patch.object(self.importer, "reconfigure_batch", side_effect=fake_reconfig), \
+                patch.object(self.importer, "import_batch") as full_import:
+            self.importer.LEDGER.write_text("{}", encoding="utf-8")
+            self.importer.main()
+        self.assertEqual(reconfigured, ["SM_Deck"])
+        full_import.assert_not_called()
 
 
 if __name__ == "__main__":

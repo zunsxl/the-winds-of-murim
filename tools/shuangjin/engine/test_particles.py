@@ -327,9 +327,8 @@ class WeatherTests(unittest.TestCase):
 
     def test_existing_rain_and_snow_instances_are_reparented_on_recipe_change(self):
         p = self.particles
-        p.LEAVES, p.WISPS = {}, {}
+        p.LEAVES, p.WISPS, p.AMBIENT = {}, {}, {}
         p.weather_material = Mock(return_value=self.master)
-        p.nothing = Mock()
         p.exists.return_value = True
         local = {f"{p.FALLBACKS}/MI_City{name}": Node(parent="legacy") for name in p.FALLING}
         p.load.side_effect = lambda path: local.get(path, Mock())
@@ -342,6 +341,19 @@ class WeatherTests(unittest.TestCase):
             self.assertIs(instance.values["parent"], self.master)
             self.assertIn("NearFadeStartCm", instance.values)
         p.assets.duplicate_asset.assert_not_called()
+
+    def test_weather_material_clears_unused_niagara_ribbon_usage(self):
+        p = self.particles
+        self.master.get_editor_property.side_effect = lambda key: True if key == "used_with_niagara_ribbons" else None
+        p.weather_material()
+        self.master.set_editor_property.assert_any_call("used_with_niagara_ribbons", False)
+        p.save.assert_called_once_with(self.master)
+
+    def test_rain_uses_rain_only_and_ambient_reuses_city_weather_sprites(self):
+        p = self.particles
+        self.assertEqual(p.FALLING["RainPrecipitation"][0], "RainOnly")
+        self.assertIsNone(p.FALLING["RainPrecipitation"][3])
+        self.assertEqual(set(p.AMBIENT), {"ValleyMist", "SunlitMotes", "Fireflies"})
 
 
 if __name__ == "__main__":

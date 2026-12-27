@@ -47,6 +47,8 @@ public:
 	{
 		return Clips.IsValidIndex(Index) ? Clips[Index] : nullptr;
 	}
+	/** Collects soft object paths of all listed hero clips for async preloading. */
+	static void CollectPreloadClipPaths(TArray<FSoftObjectPath>& OutPaths);
 
 protected:
 	virtual FAnimInstanceProxy* CreateAnimInstanceProxy() override;
