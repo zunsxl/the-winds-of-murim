@@ -275,6 +275,7 @@ class ContractTest(unittest.TestCase):
         self.assertIn("contents: read", gates)
         self.assertNotIn("contents: write", self.workflow)
         self.assertNotIn("pull_request_target:", self.workflow)
+        self.assertIn("steps.gate.outputs.result == 'clean' || steps.gate.outputs.result == 'findings'", gates)
         self.assertIn(f"name: {flow.REPORT_PREFIX}${{{{ steps.pr.outputs.sha }}}}", gates)
         config = json.loads((REPO_ROOT / ".agents/orchestrator.json").read_text(encoding="utf-8"))
         self.assertEqual(config["releasePipeline"]["trigger"]["workflow"], f".github/workflows/{flow.WORKFLOW_FILE}")
