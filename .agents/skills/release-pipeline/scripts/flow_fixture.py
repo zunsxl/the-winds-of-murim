@@ -220,8 +220,8 @@ class FlowCase(unittest.TestCase):
         plan = self.run_flow("prepare", *lease, "--head-sha", step["headSha"], "--repo", str(self.work))
         return step["headSha"], step["leaseToken"], plan
 
-    def verify(self, sha: str, token: str) -> dict[str, Any]:
-        return self.run_flow("verify", "--pr", "5", "--lease-token", token, "--head-sha", sha, "--repo", str(self.work))
+    def verify(self, sha: str, token: str, *extra: str) -> dict[str, Any]:
+        return self.run_flow("verify", "--pr", "5", "--lease-token", token, "--head-sha", sha, "--repo", str(self.work), *extra)
 
     def finish(self, sha: str, token: str, outcome: str, reason: str = "", number: int = 5) -> dict[str, Any]:
         return self.run_flow(

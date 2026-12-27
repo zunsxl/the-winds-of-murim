@@ -62,6 +62,8 @@ Wait for every worker. This was the one pass, so do not send a second round. You
 python -B $flowScript verify @lease
 ```
 
+For each finding a worker left open, add `--note '<file>=<why, in one sentence>'` with the file as the finding names it. It becomes the tech-debt entry's explanation.
+
 Allow up to an hour. This drops edits to protected rules, commits the fixes, takes in anything `main` gained, reruns **every** gate, logs the remaining findings in `docs/tech-debt.md` and pushes. Act on `status`:
 
 | `status` | Do this |

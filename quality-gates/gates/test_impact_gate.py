@@ -61,6 +61,7 @@ CORE_FAST_TARGETS: Tuple[str, ...] = (
     ".agents/skills/issues-pipeline/scripts/test_issues_handoff.py",
     ".agents/skills/release-pipeline/scripts/test_release_pipeline_state.py",
     ".agents/skills/release-pipeline/scripts/test_release_pipeline_flow.py",
+    ".agents/skills/release-pipeline/scripts/test_release_pipeline_gates.py",
     ".agents/skills/release-pipeline/scripts/test_release_pipeline_remediation.py",
     ".agents/skills/release-pipeline/scripts/test_release_pipeline_release.py",
     ".agents/skills/workflow/scripts/test_workflow_config.py",
@@ -79,7 +80,7 @@ QUALITY_GATE_FINE_RULES: Tuple[Tuple[Tuple[str, ...], Tuple[str, ...], Tuple[str
             "quality-gates/gates/cache.py",
             "quality-gates/gates/__init__.py",
         ),
-        (".agents/skills/release-pipeline/scripts/test_release_pipeline_flow.py",),
+        (".agents/skills/release-pipeline/scripts/test_release_pipeline_gates.py",),
         ("quality-gates/tests",),
     ),
     (
@@ -171,6 +172,7 @@ QUALITY_GATE_FINE_RULES: Tuple[Tuple[Tuple[str, ...], Tuple[str, ...], Tuple[str
 RELEASE_PIPELINE_TARGETS: Tuple[str, ...] = (
     ".agents/skills/release-pipeline/scripts/test_release_pipeline_state.py",
     ".agents/skills/release-pipeline/scripts/test_release_pipeline_flow.py",
+    ".agents/skills/release-pipeline/scripts/test_release_pipeline_gates.py",
     ".agents/skills/release-pipeline/scripts/test_release_pipeline_remediation.py",
     ".agents/skills/release-pipeline/scripts/test_release_pipeline_release.py",
     ".agents/skills/workflow/scripts/test_workflow_config.py",
@@ -207,6 +209,7 @@ IMPACT_RULES: Tuple[Tuple[Tuple[str, ...], Tuple[str, ...], Tuple[str, ...]], ..
         ("tests/pipeline_git_fixture.py",),
         (
             ".agents/skills/release-pipeline/scripts/test_release_pipeline_flow.py",
+            ".agents/skills/release-pipeline/scripts/test_release_pipeline_gates.py",
             ".agents/skills/release-pipeline/scripts/test_release_pipeline_remediation.py",
             ".agents/skills/release-pipeline/scripts/test_release_pipeline_release.py",
             "tests/test_pipeline_git_fixture.py",
@@ -255,6 +258,7 @@ _LPT_SUITE_WEIGHTS: Dict[str, int] = {
     "quality-gates/tests/test_sj022_gates.py": 100,
     "quality-gates/tests/test_repo_and_config_gates.py": 90,
     ".agents/skills/release-pipeline/scripts/test_release_pipeline_remediation.py": 105,
+    ".agents/skills/release-pipeline/scripts/test_release_pipeline_gates.py": 100,
     ".agents/skills/release-pipeline/scripts/test_release_pipeline_flow.py": 95,
     ".agents/skills/release-pipeline/scripts/test_release_pipeline_state.py": 45,
     ".agents/skills/release-pipeline/scripts/test_release_pipeline_release.py": 80,
