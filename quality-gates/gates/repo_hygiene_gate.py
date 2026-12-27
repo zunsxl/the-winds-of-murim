@@ -573,6 +573,16 @@ def _validate_model_slot(slot: str, entry: object, errors: List[str]) -> None:
         errors.append(f"{slot}: options must be a JSON object")
 
 
+def _validate_role_slot(slot: str, entry: object, repo_root: Path, errors: List[str]) -> None:
+    _validate_model_slot(slot, entry, errors)
+    if not isinstance(entry, dict):
+        return
+    if "fallback" in entry:
+        _validate_model_slot(f"{slot}.fallback", entry.get("fallback"), errors)
+    if not _is_contained_existing_file(repo_root, entry.get("rolePrompt")):
+        errors.append(f"{slot}.rolePrompt must point to an existing file inside repo root.")
+
+
 def _validate_release_pipeline(pipeline: object, repo_root: Path, errors: List[str]) -> None:
     if not isinstance(pipeline, dict):
         errors.append("`releasePipeline` must be a JSON object.")
@@ -596,14 +606,43 @@ def _validate_release_pipeline(pipeline: object, repo_root: Path, errors: List[s
         errors.append("`releasePipeline.remediation` must be a non-empty JSON object.")
         return
     for role_id, entry in remediation.items():
-        slot = f"releasePipeline.remediation.{role_id}"
-        _validate_model_slot(slot, entry, errors)
-        if not isinstance(entry, dict):
-            continue
-        if "fallback" in entry:
-            _validate_model_slot(f"{slot}.fallback", entry.get("fallback"), errors)
-        if not _is_contained_existing_file(repo_root, entry.get("rolePrompt")):
-            errors.append(f"{slot}.rolePrompt must point to an existing file inside repo root.")
+        _validate_role_slot(f"releasePipeline.remediation.{role_id}", entry, repo_root, errors)
+
+
+def _validate_verification_pipeline(pipeline: object, repo_root: Path, errors: List[str]) -> None:
+    """Check the models and role prompts of the nightly pipeline. `workflow_config.py validate` checks the rest."""
+    if not isinstance(pipeline, dict):
+        errors.append("`verificationPipeline` must be a JSON object.")
+        return
+    prefix = "verificationPipeline"
+    _validate_model_slot(f"{prefix}.coordinator", pipeline.get("coordinator"), errors)
+
+    council = pipeline.get("council")
+    seats = council.get("seats") if isinstance(council, dict) else None
+    if not isinstance(seats, dict) or not seats:
+        errors.append(f"`{prefix}.council.seats` must be a non-empty JSON object.")
+    else:
+        for seat, entry in seats.items():
+            _validate_model_slot(f"{prefix}.council.{seat}", entry, errors)
+        if not _is_contained_existing_file(repo_root, council.get("rolePrompt")):
+            errors.append(f"{prefix}.council.rolePrompt must point to an existing file inside repo root.")
+
+    audit = pipeline.get("artAudit")
+    auditor = audit.get("auditor") if isinstance(audit, dict) else None
+    _validate_role_slot(f"{prefix}.artAudit.auditor", auditor, repo_root, errors)
+    _validate_role_slot(f"{prefix}.escalation", pipeline.get("escalation"), repo_root, errors)
+    remediation = pipeline.get("remediation")
+    if not isinstance(remediation, dict) or not remediation:
+        errors.append(f"`{prefix}.remediation` must be a non-empty JSON object.")
+        return
+    for role_id, entry in remediation.items():
+        _validate_role_slot(f"{prefix}.remediation.{role_id}", entry, repo_root, errors)
+
+
+def _validate_pipelines(config: Dict[str, object], repo_root: Path, errors: List[str]) -> None:
+    _validate_release_pipeline(config.get("releasePipeline"), repo_root, errors)
+    if "verificationPipeline" in config:
+        _validate_verification_pipeline(config["verificationPipeline"], repo_root, errors)
 
 
 def _check_agent_skills_and_orchestrator(
@@ -726,7 +765,7 @@ def _check_agent_skills_and_orchestrator(
                     if isinstance(entry, dict) and not _is_contained_existing_file(repo_root, entry.get("rolePrompt")):
                         orch_errors.append(f"workers.{role_id}.rolePrompt must point to an existing file inside repo root.")
 
-            _validate_release_pipeline(config.get("releasePipeline"), repo_root, orch_errors)
+            _validate_pipelines(config, repo_root, orch_errors)
 
     for err in orch_errors:
         hits += 1

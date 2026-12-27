@@ -1,0 +1,509 @@
+"""Tests for the live playtest. Unreal, its tools and the engine queue are faked, and no art is needed."""
+
+from __future__ import annotations
+
+import sys
+
+sys.dont_write_bytecode = True
+
+import contextlib
+import importlib.util
+import io
+import json
+import subprocess
+import tempfile
+import time
+import unittest
+from pathlib import Path
+from typing import Any
+from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import verification_playtest as vp  # noqa: E402
+
+REPO = Path(__file__).resolve().parents[4]
+SHA = "a" * 40
+HAS_PILLOW = importlib.util.find_spec("PIL") is not None
+HERO = {"startFeetCm": [-17700.0, -3400.0, 200.0], "startYawDeg": -26.0,
+        "walkSpeedCmPerSec": 140.0, "jogSpeedCmPerSec": 380.0, "sprintSpeedCmPerSec": 590.0}
+CAMERA = {"mouseDegPerCount": 0.14}
+BOOT = f"LogInit: Build\n[2026.12.27-01.02.03:004][  0]LogLoad: Load map complete {vp.GAME_MAP}\n"
+DONE = BOOT + f"LogMurimGame: Display: {vp.SCRIPT_PASS}\n"
+CRASH = BOOT + (
+    "LogWindows: Error: === Critical error: ===\nLogWindows: Error: Fatal error!\n"
+    "LogWindows: Error: [Callstack] UnrealEditor-MurimGame.dll!Foo() [{root}\\Source\\MurimGame\\Private\\Foo.cpp:12]\n"
+)
+NOISE = (
+    "LogEditorDataStorageUI: Warning: Unable to register widget factory 'X' as purpose '3' isn't registered.\n"
+    "LogConsoleManager: Warning: Setting the console variable 'r.AOQuality' with 'SetByScalability' was ignored\n"
+    "LogMurimGame: Warning: Playtest assertion failed: wait_ready (At the wait limit: shaders 1)\n"
+)
+
+
+def settings(checkout: Path, **changes: Any) -> dict[str, Any]:
+    game = {"checkout": str(checkout), "preset": "epic", "conditions": ["noon", "rain"], "tourViews": ["tower", "gone", "shrine"],
+            "rotatingViews": 2, "maxViews": 9, "timeoutMinutes": 1, "minFreeGb": 0, **changes}
+    auditor = {"providerInstanceId": "codex", "model": "m", "options": {"reasoningEffort": "high"}, "rolePrompt": "roles/a.md",
+               "fallback": {"providerInstanceId": "claudeAgent", "model": "n", "options": {}}, "description": "x"}
+    return {"artAudit": {"auditor": auditor, "playtest": game}}
+
+
+class TempCase(unittest.TestCase):
+    def setUp(self) -> None:
+        holder = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
+        self.addCleanup(holder.cleanup)
+        self.tmp = Path(holder.name).resolve()
+        self.checkout = self.tmp / "game"
+        source = self.checkout / "Source/MurimGame/Private/Foo.cpp"
+        source.parent.mkdir(parents=True)
+        source.write_text("int x;\n", encoding="utf-8")
+        self.game = vp.Game(self.checkout, self.tmp / "out", "epic", vp.Clock(1))
+
+    def write(self, path: Path, text: str) -> Path:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+        return path
+
+    def fake_runs(self, *answers: Any) -> list[str]:
+        """Answers for Game.run in order: (exit code, output, engine log) or an exception. Returns the names that ran."""
+        names: list[str] = []
+        queue = list(answers)
+
+        def run(name: str, command: list[str]) -> tuple[int, str]:
+            names.append(name)
+            answer = queue.pop(0)
+            if isinstance(answer, Exception):
+                raise answer
+            code, output, *log = answer
+            for text in log:
+                self.write(self.checkout / vp.GAME_LOGS / "walk.log", text.replace("{root}", str(self.checkout)))
+            return code, output
+
+        patcher = mock.patch.object(self.game, "run", run)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        return names
+
+
+class CompileTests(TempCase):
+    def broken_build(self, output: str) -> vp.BrokenCommit:
+        self.fake_runs((2, "stale"), (6, output))
+        with self.assertRaises(vp.BrokenCommit) as caught:
+            vp.build(self.game)
+        return caught.exception
+
+    def test_current_modules_are_not_built_again(self) -> None:
+        names = self.fake_runs((0, "the editor modules match the source"))
+        vp.build(self.game)
+        self.assertEqual(names, ["compiled"])
+
+    def test_a_compiler_error_names_file_and_line(self) -> None:
+        line = f"{self.checkout}\\Source\\MurimGame\\Private\\Foo.cpp(41): error C2143: syntax error: missing ';'"
+        error = self.broken_build(f"{line}\n{line}\nResult: Failed (OtherCompilationError)")
+        self.assertEqual([(f["severity"], f["location"]) for f in error.findings],
+                         [("CRITICAL", "Source/MurimGame/Private/Foo.cpp:41")])
+        self.assertIn("missing ';'", error.findings[0]["message"])
+        self.assertEqual(error.findings[0]["paths"], ["Source/MurimGame/Private/Foo.cpp"])
+
+    def test_the_header_tool_and_a_column_are_understood(self) -> None:
+        error = self.broken_build(f"{self.checkout.as_posix()}/Source/MurimGame/Private/Foo.cpp(7,3): fatal error: Unknown specifier")
+        self.assertEqual(error.findings[0]["location"], "Source/MurimGame/Private/Foo.cpp:7")
+
+    def test_a_missing_symbol_is_the_commits_fault(self) -> None:
+        self.assertIn("LNK2019", self.broken_build("Foo.obj : error LNK2019: unresolved external symbol Bar").findings[0]["message"])
+
+    def test_limits_of_the_host_never_blame_the_commit(self) -> None:
+        place = f"{self.checkout}\\Source\\MurimGame\\Private\\Foo.cpp(1)"
+        for output in (f"{place}: fatal error C1060: compiler is out of heap space", "LINK : fatal error LNK1104: cannot open file 'x.dll'",
+                       "error: There is not enough space on the disk.", "Result: Failed (OtherCompilationError)"):
+            with self.subTest(output=output):
+                self.fake_runs((2, ""), (6, output))
+                with self.assertRaises(vp.HostProblem):
+                    vp.build(self.game)
+
+    def test_wrong_build_rules_are_found_in_the_full_output(self) -> None:
+        batch = self.write(self.tmp / "ue/Engine/Build/BatchFiles/Build.bat", "")
+        self.write(self.checkout / ".env.local", f"UE_ROOT={batch.parents[3].as_posix()}\n")
+        detail = "Could not find definition for module 'Nope' (referenced via Target -> MurimGame.Build.cs)"
+        names = self.fake_runs((2, ""), (6, "Result: Failed (RulesError)"), (6, detail))
+        with self.assertRaises(vp.BrokenCommit) as caught:
+            vp.build(self.game)
+        self.assertIn("module 'Nope'", caught.exception.findings[0]["message"])
+        self.assertEqual(names, ["compiled", "build", "build-detail"])
+
+    def test_a_missing_library_is_the_commits_fault(self) -> None:
+        self.assertEqual(len(self.broken_build("LINK : fatal error LNK1104: cannot open file 'Foo.lib'").findings), 1)
+
+    def test_a_skipped_compile_is_done_again_in_full(self) -> None:
+        names = self.fake_runs((2, ""), (1, "No receipt written. Run build_cpp.py --fresh."), (0, "receipt"))
+        vp.build(self.game)
+        self.assertEqual(names, ["compiled", "build", "build"])
+
+
+class LaunchTests(TempCase):
+    def launch(self, *answers: Any) -> tuple[str, list[dict[str, Any]]]:
+        self.names = self.fake_runs(*answers)
+        return vp.launch(self.game, "walk", ["x"], "walk.log")
+
+    def test_a_finished_run_is_judged_by_its_findings(self) -> None:
+        for end in (vp.SCRIPT_PASS, vp.SCRIPT_FAIL):
+            log, once = self.launch((1, "", BOOT + end))
+            self.assertIn(end, log)
+            self.assertEqual(once, [])
+
+    def test_a_crash_after_a_script_that_passed_still_counts(self) -> None:
+        with self.assertRaises(vp.BrokenCommit):
+            self.launch((3, "", DONE + CRASH), (3, "", DONE + CRASH))
+        failed_check = DONE + "LogMurimGame: Error: Playtest assertion failed: door_open\n"
+        self.assertEqual(self.launch((0, "", failed_check))[1], [])
+
+    def test_a_crash_must_repeat_before_it_blames_the_commit(self) -> None:
+        with self.assertRaises(vp.BrokenCommit) as caught:
+            self.launch((3, "", CRASH), (3, "", CRASH))
+        found = caught.exception.findings[0]
+        self.assertEqual((found["severity"], found["location"]), ("CRITICAL", "Source/MurimGame/Private/Foo.cpp:12"))
+        self.assertNotIn(str(self.tmp), found["message"])
+        _, once = self.launch((3, "", CRASH), (0, "", DONE))
+        self.assertEqual([f["severity"] for f in once], ["HIGH"])
+
+    def test_a_map_that_does_not_load_is_broken(self) -> None:
+        log = "LogInit: Build\nLogLoad: Error: Failed to load /Game/Maps/L_ShuangjinCrossings\n"
+        with self.assertRaises(vp.BrokenCommit) as caught:
+            self.launch((1, "", log), (1, "", log))
+        self.assertIn("does not load the city", caught.exception.findings[0]["message"])
+
+    def test_an_engine_that_never_started_is_the_hosts_fault(self) -> None:
+        for answer in ((2, "[dcc] UE_EDITOR_CMD", "[dcc] UE_EDITOR_CMD is not configured in .env.local or environment\n"),
+                       (1, "[SJX] refusing to start the game: stale"), (3, "", BOOT + "LogD3D12RHI: Error: GPU crash detected\n")):
+            with self.subTest(answer=answer), self.assertRaises(vp.HostProblem):
+                self.launch(answer)
+
+    def test_unfinished_shaders_repeat_the_launch(self) -> None:
+        log, once = self.launch((1, "", BOOT + NOISE + vp.SCRIPT_FAIL), (0, "", DONE))
+        self.assertEqual((self.names, once), (["walk", "walk"], []))
+        self.assertEqual(vp.log_findings(BOOT + NOISE + vp.SCRIPT_FAIL, self.checkout), [])
+        self.assertIn(vp.SCRIPT_PASS, log)
+
+    def timeout(self, log: str, silent: float) -> Exception:
+        def run(name: str, command: list[str]) -> tuple[int, str]:
+            self.write(self.checkout / vp.GAME_LOGS / "walk.log", log)
+            raise vp.TimeUp("late")
+
+        with mock.patch.object(self.game, "run", run), mock.patch.object(self.game, "minutes_silent", lambda: silent), \
+                self.assertRaises((vp.TimeUp, vp.BrokenCommit)) as caught:
+            vp.launch(self.game, "walk", ["x"], "walk.log")
+        return caught.exception
+
+    def test_only_a_silent_game_counts_as_hanging(self) -> None:
+        self.assertIsInstance(self.timeout(BOOT, 60), vp.BrokenCommit)
+        self.assertIsInstance(self.timeout(BOOT, 2), vp.TimeUp)
+        self.assertIsInstance(self.timeout(BOOT + "LogMurimGame: Waiting for render data: shaders 1", 60), vp.TimeUp)
+        self.assertIsInstance(self.timeout("[dcc] waiting for host slot on X", 60), vp.TimeUp)
+
+
+class LogTests(TempCase):
+    def test_a_healthy_log_is_silent(self) -> None:
+        self.assertEqual(vp.log_findings(DONE + NOISE, self.checkout), [])
+
+    def test_lines_that_matter_become_findings_once(self) -> None:
+        self.write(self.checkout / "Content/City/SM_Roof.uasset", "x")
+        log = "\n".join([
+            f"[2026.12.27-01.02.03:004][ 17]LogOutputDevice: Error: Ensure condition failed: X [File:{self.checkout}\\Source\\MurimGame\\Private\\Foo.cpp] [Line: 9]",
+            "LogMurimGame: Warning: Playtest assertion failed: door_fully_open (D4-02_Door_01)",
+            "LogMurimGame: Error: Bad value 3", "LogMurimGame: Error: Bad value 4",
+            "LogUObjectGlobals: Warning: Failed to find object 'StaticMesh /Game/City/SM_Roof.SM_Roof'",
+            "LogAudio: Error: No device",
+        ])
+        found = {(f["check"], f["severity"], f["location"]) for f in vp.log_findings(log, self.checkout)}
+        self.assertEqual(found, {
+            ("PT-ENSURE", "HIGH", "Source/MurimGame/Private/Foo.cpp:9"), ("PT-ASSERT", "HIGH", ""), ("PT-LOG", "HIGH", ""),
+            ("PT-ASSET", "HIGH", "Content/City/SM_Roof.uasset"), ("PT-LOG", "MEDIUM", ""),
+        })
+        self.assertEqual(sum("Bad value" in f["message"] for f in vp.log_findings(log, self.checkout)), 1)
+
+
+class ViewTests(unittest.TestCase):
+    known = {"walk": ["tower", "shrine", "lane-D1-a", "lane-D1-b", "district-D1-c", "district-D1-d", "lane-D4-a"], "studies": ["s1", "s2", "s3"]}
+
+    def pick(self, changed: list[str], day: int = 0, quick: bool = False, **changes: Any) -> list[str]:
+        return vp.pick_views(vp.playtest_cfg(settings(Path("x"), **changes)), self.known, changed, day, quick)
+
+    def test_tour_then_changed_districts_then_a_rotating_slice(self) -> None:
+        changed = ["Staging/Crossings/Placements/dressing_D1.json", "ArtSource/Characters/Shuangjin/previews/D4.webp", "docs/ID42.md"]
+        self.assertEqual(vp.changed_districts(changed), ["D1"])
+        chosen = self.pick(changed)
+        self.assertEqual(chosen[:5], ["tower", "shrine", "lane-D1-a", "lane-D1-b", "district-D1-c"])
+        self.assertEqual(len(chosen), 7)
+
+    def test_the_slice_reaches_every_view(self) -> None:
+        seen = {view for day in range(4) for view in self.pick([], day)}
+        self.assertEqual(seen, {*self.known["walk"], *self.known["studies"]})
+
+    def test_limits(self) -> None:
+        self.assertEqual(len(self.pick(["a/D1/b"], maxViews=3)), 3)
+        self.assertEqual(self.pick(["a/D1/b"], quick=True), ["tower", "shrine", "lane-D1-a", "lane-D1-b", "district-D1-c"])
+        self.assertEqual(self.pick([], rotatingViews=0), ["tower", "shrine"])
+
+
+class WalkTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.walk = vp.walk_steps(HERO, CAMERA, "epic")
+
+    def records(self, **changes: Any) -> list[dict[str, Any]]:
+        """What the game would record if she did exactly what the keys say."""
+        rows = []
+        for shot in self.walk.shots[1:]:
+            body = {"kind": "hero", "xCm": shot["x"], "yCm": shot["y"], "zCm": 200.0, "speedCmPerSec": 380.0,
+                    "grounded": True, "hasBody": True, "rescues": 0, **changes}
+            rows.append({**shot, "file": shot["name"], "meta": {"actorPose": body, "nearPlaneHitDistanceCm": 300}})
+        return rows
+
+    def test_the_script_only_uses_steps_that_the_hook_knows(self) -> None:
+        hook = (REPO / vp.HOOK_CPP).read_text(encoding="utf-8")
+        for step in self.walk.steps:
+            self.assertIn(f'TEXT("{step["op"]}")', hook)
+
+    def test_she_uses_every_gait_and_reaches_the_end(self) -> None:
+        keys = [step for step in self.walk.steps if step["op"] == "inject_key" and step["forward"]]
+        self.assertTrue({"alt"} & keys[0].keys() and any(key.get("flag") for key in keys))
+        end = self.walk.shots[-1]
+        self.assertLess(((end["x"] - vp.STREET[-1][0]) ** 2 + (end["y"] - vp.STREET[-1][1]) ** 2) ** 0.5, 400)
+        self.assertLess(sum(step.get("frames", 0) for step in self.walk.steps), 2400)
+        self.assertTrue(all("y" in step for step in self.walk.steps if step["op"] == "inject_look"))
+
+    def test_a_good_walk_has_no_findings(self) -> None:
+        measured, findings = vp.judge_walk(self.records())
+        self.assertEqual(findings, [])
+        self.assertGreater(measured["distanceCm"], 8000)
+        self.assertFalse(measured["fell"])
+
+    def test_a_hero_against_a_wall_is_stuck(self) -> None:
+        _, findings = vp.judge_walk(self.records(xCm=-17700.0, yCm=-3400.0))
+        self.assertEqual({f["check"] for f in findings}, {"PT-STUCK"})
+        self.assertTrue(all(f["severity"] == "HIGH" and f["evidence"] for f in findings))
+
+    def test_a_fall_is_told_once(self) -> None:
+        rows = self.records()
+        for row in rows[4:]:
+            row["meta"]["actorPose"]["rescues"] = 1
+        measured, findings = vp.judge_walk(rows)
+        self.assertEqual([f["check"] for f in findings], ["PT-FALL"])
+        self.assertTrue(measured["fell"])
+
+    def test_other_faults(self) -> None:
+        self.assertEqual({f["check"] for f in vp.judge_walk(self.records(grounded=False, hasBody=False))[1]}, {"PT-FALL", "PT-ASSET"})
+        rows = self.records()
+        rows[2]["meta"]["nearPlaneHitDistanceCm"] = 0
+        self.assertEqual([f["check"] for f in vp.judge_walk(rows)[1]], ["PT-CAMERA"])
+        self.assertEqual([f["check"] for f in vp.judge_walk(self.records(kind="ghostCamera"))[1]], ["PT-WALK"])
+
+
+class PlayTests(TempCase):
+    def play(self, **fakes: Any) -> dict[str, Any]:
+        shot = {"file": "x.png", "view": "walk", "condition": "walk", "preset": "epic"}
+        parts: dict[str, Any] = {
+            "require_host": self.tmp, "prepare_checkout": None, "build": None, "list_views": ViewTests.known,
+            "play_walk": ([shot], [], {"steps": [1]}), "inspect_map": [], "take_stills": ([{**shot, "condition": "noon"}], []), **fakes,
+        }
+        with contextlib.ExitStack() as stack:
+            for name, answer in parts.items():
+                effect = {"side_effect": answer} if isinstance(answer, Exception) else {"return_value": answer}
+                stack.enter_context(mock.patch.object(vp, name, **effect))
+            result = vp.play(settings(self.checkout), REPO, SHA, self.tmp / "run", "before", [], quick=False)
+        saved = json.loads((self.tmp / "run/playtest-before.json").read_text(encoding="utf-8"))
+        self.assertEqual(saved, result)
+        return result
+
+    def test_a_night_that_works(self) -> None:
+        result = self.play()
+        self.assertEqual((result["status"], result["reason"], len(result["captures"])), ("played", "", 2))
+
+    def test_each_failure_has_its_status(self) -> None:
+        proof = [vp.finding("PT-BUILD", "CRITICAL", "Source/a.cpp:1", "x", "y")]
+        self.assertEqual(self.play(build=vp.BrokenCommit("no", proof))["status"], "broken")
+        for error in (vp.HostProblem("no disk"), vp.TimeUp("late"), ZeroDivisionError("own fault")):
+            result = self.play(build=error)
+            self.assertEqual(result["status"], "unavailable")
+            self.assertIn(str(error), result["reason"])
+
+    def test_the_walk_counts_when_the_views_run_out_of_time(self) -> None:
+        result = self.play(take_stills=vp.TimeUp("late"))
+        self.assertEqual((result["status"], len(result["captures"])), ("played", 1))
+        self.assertIn("views of the city are missing", result["reason"])
+
+    def test_a_refused_map_is_a_finding(self) -> None:
+        result = self.play(inspect_map=[vp.finding("PT-MAP", "HIGH", "Content/a.umap", "x", "y")])
+        self.assertEqual((result["status"], [f["check"] for f in result["findings"]]), ("played", ["PT-MAP"]))
+
+    def test_a_missing_engine_is_unavailable(self) -> None:
+        with mock.patch.object(vp, "main_worktree", return_value=self.tmp):
+            result = vp.play(settings(self.checkout), REPO, SHA, self.tmp / "run", "after-1", [], quick=True)
+            self.assertIn(".env.local", result["reason"])
+            self.write(self.tmp / ".env.local", "UE_ROOT=Z:/none\nUE_EDITOR_CMD=Z:/none\n")
+            result = vp.play(settings(self.checkout), REPO, SHA, self.tmp / "run", "after-1", [], quick=True)
+        self.assertEqual(result["status"], "unavailable")
+        self.assertIn("UE_ROOT", result["reason"])
+
+
+class StillTests(TempCase):
+    def take(self, output: str, pictures: list[str]) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+        def launch(game: vp.Game, name: str, command: list[str], log_name: str) -> tuple[str, list[dict[str, Any]]]:
+            self.write(game.out / "logs" / f"{name}.log", output)
+            for path in pictures:
+                self.write(self.checkout / vp.SHOTS / path, "png")
+                self.write((self.checkout / vp.SHOTS / path).with_suffix(".json" if "/" in path else ".meta.json"), "{}")
+            return DONE, []
+
+        with mock.patch.object(vp, "launch", launch), mock.patch.object(vp, "picture_findings", return_value=[]):
+            return vp.take_stills(self.game, ["tower", "shrine"], ["noon"])
+
+    def test_refused_pictures_are_kept_and_missing_ones_reported(self) -> None:
+        self.write(self.checkout / vp.SHOTS / "crossings/epic/shrine__noon.png", "of last night")
+        captures, findings = self.take("XC-epic-tower__noon.png: clear lens not confirmed\n", ["XC-epic-tower__noon.png"])
+        self.assertEqual([shot["view"] for shot in captures], ["tower"])
+        self.assertTrue(Path(captures[0]["file"]).with_suffix(".json").is_file())
+        messages = " ".join(f["message"] for f in findings)
+        self.assertIn("clear lens not confirmed", messages)
+        self.assertIn("no picture of shrine__noon", messages)
+
+    def test_accepted_pictures(self) -> None:
+        captures, findings = self.take("", ["crossings/epic/tower__noon.png", "crossings/epic/shrine__noon.png"])
+        self.assertEqual((len(captures), findings), (2, []))
+
+    @unittest.skipUnless(HAS_PILLOW, "needs Pillow")
+    def test_empty_pictures_and_sheets(self) -> None:
+        from PIL import Image
+
+        for name, colour, wanted in (("black", 0, "black"), ("flat", 128, "flat colour")):
+            Image.new("L", (64, 36), colour).save(self.tmp / f"{name}.png")
+            self.assertIn(wanted, vp.picture_findings(self.tmp / f"{name}.png", name)[0]["message"])
+        good = Image.linear_gradient("L")
+        good.save(self.tmp / "good.png")
+        self.assertEqual(vp.picture_findings(self.tmp / "good.png", "good"), [])
+        shots = [{"file": str(self.tmp / "good.png"), "view": "v", "condition": c} for c in ("noon", "rain")]
+        self.assertEqual(len(vp.contact_sheets(shots, self.tmp / "sheets")), 2)
+
+
+class CheckoutTests(TempCase):
+    def git(self, *args: str, cwd: Path) -> str:
+        done = subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.com", *args], cwd=cwd, capture_output=True,
+                              text=True, check=True)
+        return done.stdout.strip()
+
+    def test_the_checkout_is_made_once_and_keeps_its_build(self) -> None:
+        repo, checkout, env = self.tmp / "repo", self.tmp / "night/game", self.write(self.tmp / "env", "UE_ROOT=x\n")
+        for folder in ("Source", "Config", "Content", "tools"):
+            self.write(repo / folder / "a.txt", "one\n")
+        self.write(repo / ".gitignore", "Binaries/\n.env.local\n")
+        self.git("init", "-q", ".", cwd=repo)
+        self.git("add", ".", cwd=repo)
+        self.git("commit", "-qm", "one", cwd=repo)
+        first = self.git("rev-parse", "HEAD", cwd=repo)
+        self.write(repo / "Source/a.txt", "two\n")
+        self.git("commit", "-qam", "two", cwd=repo)
+        second = self.git("rev-parse", "HEAD", cwd=repo)
+
+        vp.prepare_checkout(repo, checkout, first, env, vp.Clock(1))
+        self.assertEqual((checkout / "Source/a.txt").read_text(encoding="utf-8"), "one\n")
+        self.write(checkout / "Binaries/kept.dll", "x")
+        self.write(checkout / "Source/leftover.cpp", "x")
+        self.write(checkout / "Config/a.txt", "changed by the editor")
+        vp.prepare_checkout(repo, checkout, second, env, vp.Clock(1))
+        self.assertEqual((checkout / "Source/a.txt").read_text(encoding="utf-8"), "two\n")
+        self.assertTrue((checkout / "Binaries/kept.dll").is_file() and (checkout / ".env.local").is_file())
+        self.assertFalse((checkout / "Source/leftover.cpp").exists())
+        self.assertEqual(self.git("status", "--porcelain", cwd=checkout), "")
+        with self.assertRaises(vp.HostProblem):
+            vp.prepare_checkout(repo, checkout, "b" * 40, env, vp.Clock(1))
+        with self.assertRaises(vp.HostProblem):
+            vp.prepare_checkout(repo, self.checkout, second, env, vp.Clock(1))  # a folder that holds something else
+
+    def test_two_plays_never_share_it(self) -> None:
+        with vp.checkout_lock(self.checkout, vp.Clock(1)):
+            with self.assertRaises(vp.HostProblem), vp.checkout_lock(self.checkout, vp.Clock(0.01)):
+                self.fail("entered twice")
+        with vp.checkout_lock(self.checkout, vp.Clock(0.01)):
+            pass
+
+    def test_time_up_ends_the_whole_tree(self) -> None:
+        beat = self.tmp / "beat.txt"
+        child = f"import time, pathlib\nwhile True:\n    pathlib.Path({str(beat)!r}).write_text(str(time.time())); time.sleep(0.05)"
+        parent = f"import subprocess, sys; subprocess.run([sys.executable, '-c', {child!r}])"
+        with self.assertRaises(vp.TimeUp):
+            vp.run_logged([sys.executable, "-c", parent], self.tmp, self.tmp / "log.txt", vp.Clock(0.03))
+        self.assertTrue(beat.exists())
+        time.sleep(0.2)
+        last = beat.read_text(encoding="utf-8")
+        time.sleep(0.4)
+        self.assertEqual(beat.read_text(encoding="utf-8"), last)
+
+
+class AuditTests(TempCase):
+    def setUp(self) -> None:
+        super().setUp()
+        self.picture = str(self.write(self.tmp / "p.png", "x"))
+        captures = [{"file": self.picture, "view": "tower", "condition": "noon"}]
+        self.write(self.tmp / "playtest-before.json", json.dumps({"status": "played", "captures": captures}))
+        self.write(self.tmp / "context.json", json.dumps({"repo": str(self.checkout)}))
+        self.good = {"check": "floating-object", "severity": "MEDIUM", "location": "Source/MurimGame/Private/Foo.cpp:1",
+                     "message": "A crate floats a hand above the quay.", "fix": "Lower the crate to the ground.", "evidence": [self.picture]}
+
+    def submit(self, *findings: Any, pictures: Any = None, summary: str = "Looked at everything there was.") -> dict[str, Any]:
+        report = {"summary": summary, "pictures": [self.picture] if pictures is None else pictures, "findings": list(findings)}
+        target = vp.submit_audit(self.tmp, self.write(self.tmp / "draft.json", json.dumps(report)))
+        saved: dict[str, Any] = json.loads(target.read_text(encoding="utf-8"))
+        return saved
+
+    def test_a_report_before_the_game_was_played_is_refused(self) -> None:
+        (self.tmp / "playtest-before.json").unlink()
+        with self.assertRaisesRegex(ValueError, "still being played"):
+            self.submit(pictures=[])
+
+    def test_a_good_report_is_saved_in_the_shared_shape(self) -> None:
+        saved = self.submit(self.good, {**self.good, "location": "", "owner": True})
+        self.assertEqual(saved["findings"][0]["gate"], "art-audit")
+        self.assertEqual(saved["findings"][0]["paths"], ["Source/MurimGame/Private/Foo.cpp"])
+        self.assertNotIn("owner", saved["findings"][0])
+        self.assertTrue(saved["findings"][1]["owner"])
+
+    def test_every_problem_is_listed_at_once(self) -> None:
+        with self.assertRaises(ValueError) as caught:
+            self.submit({**self.good, "severity": "BAD", "evidence": ["p.png"], "location": "../x"}, {**self.good, "message": "x", "evidence": []},
+                        {**self.good, "location": "Source/none.cpp"}, "text", pictures=[], summary="")
+        told = str(caught.exception)
+        for part in ("summary", "not opened 1 pictures", "findings[0]: `severity`", "findings[0]: `location`", "findings[0]: `evidence`",
+                     "findings[1]: `message`", "findings[1]: `evidence`", "findings[2]: `location`", "findings[3]: must be"):
+            self.assertIn(part, told)
+        self.assertFalse((self.tmp / "art-audit.json").exists())
+
+    def test_text_that_is_no_report_is_refused(self) -> None:
+        for text in ("{", "[]", '{"findings": 1}'):
+            with self.assertRaises(ValueError):
+                vp.submit_audit(self.tmp, self.write(self.tmp / "draft.json", text))
+
+    def test_the_brief_holds_the_role_and_every_command(self) -> None:
+        self.write(self.tmp / "trusted/roles/a.md", "# Role: Art Auditor\n")
+        context = {"runId": "r", "baseSha": SHA, "headSha": "b" * 40, "trustedSha": SHA, "trustedRoot": str(self.tmp / "trusted"),
+                   "repo": str(self.checkout), "runDir": str(self.tmp), "commits": ["aaaaaaaa x"], "script": "S.py", "config": "C.json",
+                   "changedFiles": ["ArtSource/a.png", "Source/b.cpp"]}
+        entry = vp.write_auditor_brief(settings(self.checkout), self.tmp, context)
+        self.assertEqual(entry["target"], {"providerInstanceId": "codex", "model": "m", "options": {"reasoningEffort": "high"}})
+        self.assertEqual(entry["fallback"]["providerInstanceId"], "claudeAgent")
+        brief = (self.tmp / "brief-art-auditor.md").read_text(encoding="utf-8")
+        for part in ("# Role: Art Auditor", "--stage playtest", " look ", "--stage art-audit"):
+            self.assertIn(part, brief)
+        self.assertIn("brief-art-auditor.md", entry["task"])
+        self.assertEqual((self.tmp / "changed-art.txt").read_text(encoding="utf-8"), "ArtSource/a.png\n")
+
+    def test_a_closer_look_needs_a_game_that_was_played(self) -> None:
+        self.write(self.tmp / "playtest-before.json", json.dumps({"status": "broken"}))
+        errors = io.StringIO()
+        config = self.write(self.tmp / "c.json", json.dumps(settings(self.checkout)))
+        with contextlib.redirect_stderr(errors):
+            code = vp.main(["--config", str(config), "look", "--run-dir", str(self.tmp), "--views", "tower"])
+        self.assertEqual(code, 2)
+        self.assertIn("not played", errors.getvalue())
+
+
+if __name__ == "__main__":
+    unittest.main()
