@@ -46,6 +46,14 @@ constexpr double LevelCm = 12.0;
 constexpr double UnevenCm = 2.5;         // Joints of the paving are within this. Half the height of a kerb is not
 constexpr double VisualTauSec = 0.07;
 constexpr double MaxVisualOffsetCm = 48.0;
+constexpr double MostPastEdgeCm = 10.0; // At rest the middle of the body is no further out over a drop than this
+constexpr double EasedPastEdgeCm = 9.0;
+constexpr double EdgeDropCm = 22.0;     // Deeper than any step. Her feet stand on ground down to 20 cm lower
+constexpr double EaseBelowCmPerSec = 30.0;
+constexpr double EaseCmPerSec = 25.0;
+constexpr double EaseCmPerSec2 = 150.0;
+constexpr double EaseOutPerSec = 8.0;   // The last centimetres slow down
+constexpr double EaseLeastCmPerSec = 3.0;
 
 bool IsObstacle(const UPrimitiveComponent* Component)
 {
@@ -112,7 +120,7 @@ void UMurimHeroMovementComponent::ResetMotion(double FacingYawDeg)
 	SetOnPiece(false);
 	bRescueWanted = false;
 	SincePieceSec = 1.0e3;
-	FallStuckSec = GlideLeftSec = 0.0;
+	FallStuckSec = GlideLeftSec = EaseSpeedCmPerSec = EasedCm = 0.0;
 	bForceNextFloorCheck = true;
 	// The body may have been put somewhere else. The floor of the old place is not the one the first step leaves.
 	CurrentFloor.Clear();
@@ -176,6 +184,7 @@ void UMurimHeroMovementComponent::ControlledCharacterMove(const FVector&, float 
 	SmoothSteps(DeltaSeconds, MovedCm, bWasOnGround && bOnGround);
 	const FQuat Facing = FRotator(0.0, Motion.FacingYawDeg, 0.0).Quaternion();
 	MoveUpdatedComponent(FVector::ZeroVector, Facing, false);
+	EaseBackFromEdge(DeltaSeconds);
 	WatchFooting(DeltaSeconds);
 }
 
@@ -540,6 +549,92 @@ bool UMurimHeroMovementComponent::CheckFall(const FFindFloorResult& OldFloor, co
 	SetBaseFromFloor(CurrentFloor);
 	bForceNextFloorCheck = true;
 	return false;
+}
+
+// --- At rest beside a drop -----------------------------------------------------------------------------------------
+
+/** The way back to the rim that holds the body up, if its middle is out over a drop. */
+bool UMurimHeroMovementComponent::FindRimBehind(FVector2D& OutBackCm) const
+{
+	const UCapsuleComponent* Capsule = CharacterOwner->GetCapsuleComponent();
+	const FCollisionShape Body = FCollisionShape::MakeCapsule(
+	    Capsule->GetScaledCapsuleRadius() - static_cast<float>(RimSlackCm), Capsule->GetScaledCapsuleHalfHeight());
+	const FCollisionQueryParams Params(SCENE_QUERY_STAT(MurimHeroRim), false, CharacterOwner);
+	const FCollisionResponseParams Responses(Capsule->GetCollisionResponseToChannels());
+	const FVector From = UpdatedComponent->GetComponentLocation();
+	FHitResult Rim;
+	if (!GetWorld()->SweepSingleByChannel(Rim, From, From - FVector(0.0, 0.0, 2.0 * FloorGapCm), FQuat::Identity, ECC_Pawn, Body,
+	                                      Params, Responses) ||
+	    Rim.bStartPenetrating || IsObstacle(Rim.GetComponent()))
+	{
+		return false;
+	}
+	// On a slope the round base touches the ground to one side, as far out as the slope leans. That much is no overhang.
+	const bool bSlope = Rim.ImpactNormal.Z >= GetWalkableFloorZ();
+	const FVector2D Lean = bSlope ? FVector2D(Rim.ImpactNormal.X, Rim.ImpactNormal.Y) : FVector2D::ZeroVector;
+	const FVector2D Touch(Rim.ImpactPoint - From);
+	OutBackCm = Touch + Lean * Capsule->GetScaledCapsuleRadius();
+	if (OutBackCm.Size() <= EasedPastEdgeCm)
+	{
+		return false;
+	}
+	const double LevelZ = Rim.ImpactPoint.Z + (bSlope ? (Lean | Touch) / Rim.ImpactNormal.Z : 0.0);
+	// Ground right under the feet is what she stands on, whatever the body touches beside it.
+	const double LowestZ = FMath::Min(LevelZ - EdgeDropCm, GetActorFeetLocation().Z - 2.0 * FloorGapCm);
+	// On a flight the rim may be two steps up, with a tread between it and her.
+	const FVector2D Nearer = OutBackCm * (EasedPastEdgeCm / OutBackCm.Size());
+	for (const FVector2D& Aside : {FVector2D::ZeroVector, Nearer})
+	{
+		const FVector Above = From + FVector(Aside, 0.0);
+		FHitResult Under;
+		if (GetWorld()->LineTraceSingleByChannel(Under, Above, FVector(Above.X, Above.Y, LowestZ), ECC_Pawn, Params, Responses))
+		{
+			return false;
+		}
+	}
+	return true;
+}
+
+/**
+ * The rounded base would hold her with the middle of the body far out over a drop. When she comes to rest there, and
+ * only without a key, the body moves back over the ledge. The model takes no part in it: for it she stands.
+ */
+void UMurimHeroMovementComponent::EaseBackFromEdge(double DeltaSeconds)
+{
+	const bool bResting = IsMovingOnGround() && !bOnPiece && FMath::Abs(Intent.MoveDir.X) + FMath::Abs(Intent.MoveDir.Y) < 1.0e-3 &&
+	                      Model.GetMotion().SpeedCmPerSec < EaseBelowCmPerSec;
+	EasedCm = bResting ? EasedCm : 0.0;
+	const double Radius = CharacterOwner->GetCapsuleComponent()->GetScaledCapsuleRadius();
+	FVector2D Back = FVector2D::ZeroVector;
+	if (!bResting || EasedCm >= Radius || !FindRimBehind(Back) || (EaseSpeedCmPerSec <= 0.0 && Back.Size() <= MostPastEdgeCm))
+	{
+		EaseSpeedCmPerSec = 0.0;
+		return;
+	}
+	const double Past = Back.Size();
+	EaseSpeedCmPerSec = FMath::Min3(EaseSpeedCmPerSec + EaseCmPerSec2 * DeltaSeconds, EaseCmPerSec,
+	                                EaseLeastCmPerSec + EaseOutPerSec * (Past - EasedPastEdgeCm));
+	const double Step = FMath::Min(EaseSpeedCmPerSec * DeltaSeconds, Past - EasedPastEdgeCm + 0.05);
+	// Over the rim the round base rises again. Lift it by that much first, so that the rim is not in its way.
+	const auto SunkCm = [Radius](double OutCm) { return Radius - FMath::Sqrt(FMath::Max(0.0, Radius * Radius - OutCm * OutCm)); };
+	const FVector From = UpdatedComponent->GetComponentLocation();
+	const FQuat Turn = UpdatedComponent->GetComponentQuat();
+	const FVector2D Aside = Back * (Step / Past);
+	FHitResult Hit;
+	SafeMoveUpdatedComponent(FVector(0.0, 0.0, SunkCm(Past) - SunkCm(Past - Step) + Step + RimSlackCm), Turn, true, Hit);
+	SafeMoveUpdatedComponent(FVector(Aside, 0.0), Turn, true, Hit);
+	// No edge is further away than the body is wide. Stopped by something, or further than that, she stays as she is.
+	EasedCm = Hit.IsValidBlockingHit() ? Radius : EasedCm + Step;
+	FindFloor(UpdatedComponent->GetComponentLocation(), CurrentFloor, false);
+	if (!CurrentFloor.IsWalkableFloor())
+	{
+		EasedCm = Radius;
+		MoveUpdatedComponent(From - UpdatedComponent->GetComponentLocation(), Turn, false);
+		FindFloor(From, CurrentFloor, false);
+	}
+	AdjustFloorHeight();
+	SetBaseFromFloor(CurrentFloor);
+	bForceNextFloorCheck = true;
 }
 
 // --- Ground to come back to ----------------------------------------------------------------------------------------

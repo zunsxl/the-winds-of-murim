@@ -15,6 +15,7 @@ constexpr double GTipStiffness = 80.0;
 constexpr double GDampingPerSec = 12.5;     // Close to critical, so it follows and settles without swinging through
 constexpr double GRideShare = 0.86;         // How much of the head's own movement the strands ride along with
 constexpr double GMaxSpeedCmPerSec = 230.0; // Against the head
+constexpr double GMostLateCm = 3.0;         // What an arm covers in one step
 constexpr double GMaxPushCmPerSec = 140.0;
 constexpr double GSideBySideCm = 13.0; // Strands combed closer than this belong to one mass
 constexpr double GClosestShare = 0.70; // How far that mass may bunch or spread
@@ -94,7 +95,7 @@ void FMurimHeroHair::AddCapsule(const FMurimHeroRig& Rig, const TCHAR* Bone, con
 	Capsule.FromOffset = Rig.RefComponent[Found].InverseTransformPosition(Face.RotateVector(A));
 	Capsule.ToOffset = Rig.RefComponent[Found].InverseTransformPosition(Face.RotateVector(B));
 	Capsule.RadiusCm = RadiusCm;
-	Capsule.bArm = Found == Rig.UpperArms[0] || Found == Rig.UpperArms[1];
+	Capsule.bArm = FCString::Strstr(Bone, TEXT("arm_")) != nullptr;
 }
 
 /**
@@ -108,6 +109,9 @@ void FMurimHeroHair::AddCapsules(const FMurimHeroRig& Rig)
 	AddCapsule(Rig, TEXT("neck_01"), {-1.2, -0.3, 137.0}, {0.5, -0.3, 146.0}, 6.0);
 	AddCapsule(Rig, TEXT("upperarm_l"), {-1.0, -14.6, 127.0}, {-1.0, -28.0, 108.0}, 4.8);
 	AddCapsule(Rig, TEXT("upperarm_r"), {-1.0, 14.0, 127.0}, {-1.0, 27.4, 108.0}, 4.8);
+	AddCapsule(Rig, TEXT("lowerarm_l"), {-1.0, -28.6, 107.0}, {4.0, -46.5, 82.0},
+	           6.7); // Elbows swing back past the tips
+	AddCapsule(Rig, TEXT("lowerarm_r"), {-1.0, 28.0, 107.0}, {4.0, 46.0, 82.0}, 6.7);
 	AddCapsule(Rig, TEXT("pelvis"), {1.0, -7.5, 93.0}, {1.0, 6.9, 93.0}, 11.0);
 	AddCapsule(Rig, TEXT("spine_01"), {2.0, -6.3, 101.0}, {2.0, 5.7, 101.0}, 9.0);
 	AddCapsule(Rig, TEXT("spine_03"), {1.5, -5.8, 109.0}, {1.5, 5.2, 109.0}, 9.5);
@@ -208,6 +212,12 @@ void FMurimHeroHair::Init(const FMurimHeroRig& Rig)
 				// Hair combed closer than a capsule's surface keeps its own distance and is not pushed off it.
 				const FVector Core = NearestOnSegment(Point.RestCm, Capsules[Slot].A, Capsules[Slot].B);
 				Point.Room[Slot] = FMath::Min(Capsules[Slot].RadiusCm, FVector::Dist(Point.RestCm, Core));
+				if (Index > 0)
+				{
+					const FVector Middle = 0.5 * (Point.RestCm + Chain.Points[Index - 1].RestCm);
+					const FVector LinkCore = NearestOnSegment(Middle, Capsules[Slot].A, Capsules[Slot].B);
+					Point.LinkRoom[Slot] = FMath::Min(Capsules[Slot].RadiusCm, FVector::Dist(Middle, LinkCore));
+				}
 			}
 		}
 	}
@@ -436,6 +446,24 @@ void FMurimHeroHair::PushOut(FPoint& Point, bool bBehind) const
 	}
 }
 
+void FMurimHeroHair::ClearLink(FPoint& Point, const FPoint& Above) const
+{
+	for (int32 Slot = 0; Slot < Capsules.Num(); ++Slot)
+	{
+		if (!Capsules[Slot].bArm)
+		{
+			continue;
+		}
+		const FVector Middle = 0.5 * (Point.AtCm + Above.AtCm);
+		const FVector Off = Middle - NearestOnSegment(Middle, Capsules[Slot].A, Capsules[Slot].B);
+		if (Off.SizeSquared() < FMath::Square(Point.LinkRoom[Slot]))
+		{
+			const FVector Way = WayOut(Off, Point.LinkRoom[Slot], false, Shoulders.Ahead);
+			Point.AtCm += (2.0 * Way).GetClampedToMaxSize(GMaxPushCmPerSec * StepSec);
+		}
+	}
+}
+
 void FMurimHeroHair::StayNear(FPoint& Point, bool bBehind, double RestAlpha) const
 {
 	const auto Over = [](double Value, double Free, double Soft)
@@ -510,6 +538,31 @@ void FMurimHeroHair::Swing(FChain& Chain, const FVector& Pull, double RestAlpha,
 	}
 }
 
+void FMurimHeroHair::ClearArms(FChain& Chain) const
+{
+	for (int32 Index = 1; Index < Chain.Points.Num(); ++Index)
+	{
+		FPoint& Point = Chain.Points[Index];
+		const FVector Above = Chain.Points[Index - 1].ShownCm;
+		for (int32 Slot = 0; Slot < Capsules.Num(); ++Slot)
+		{
+			const FCapsule& Arm = Capsules[Slot];
+			if (!Arm.bArm)
+			{
+				continue;
+			}
+			const FVector Off = Point.ShownCm - NearestOnSegment(Point.ShownCm, Arm.NewA, Arm.NewB);
+			Point.ShownCm += WayOut(Off, Point.Room[Slot], false, NewShoulders.Ahead).GetClampedToMaxSize(GMostLateCm);
+			const FVector Middle = 0.5 * (Point.ShownCm + Above);
+			const FVector Half = Middle - NearestOnSegment(Middle, Arm.NewA, Arm.NewB);
+			Point.ShownCm +=
+			    (2.0 * WayOut(Half, Point.LinkRoom[Slot], false, NewShoulders.Ahead)).GetClampedToMaxSize(GMostLateCm);
+		}
+		const FVector Way = (Point.ShownCm - Above).GetSafeNormal(UE_SMALL_NUMBER, FVector::DownVector);
+		Point.ShownCm = Above + Way * Point.LengthCm;
+	}
+}
+
 void FMurimHeroHair::KeepTogether()
 {
 	for (const FLink& Link : Links)
@@ -542,6 +595,7 @@ void FMurimHeroHair::Settle(double RestAlpha)
 				StayNear(Point, Chain.bBehind, RestAlpha);
 				Bend(Chain, Index, RestAlpha);
 				PushOut(Point, Chain.bBehind);
+				ClearLink(Point, Chain.Points[Index - 1]);
 				const FVector& Above = Chain.Points[Index - 1].AtCm;
 				const FVector Way = (Point.AtCm - Above).GetSafeNormal(UE_SMALL_NUMBER, FVector::DownVector);
 				Point.AtCm = Above + Way * Point.LengthCm;
@@ -651,6 +705,7 @@ void FMurimHeroHair::Step(const FMurimHeroRig& Rig, const FMurimHeroHairInput& I
 			{
 				Point.ShownCm = Point.RestCm + FMath::Lerp(Point.EarlierOffCm, Point.OffCm, Alpha);
 			}
+			ClearArms(Chain);
 		}
 	}
 	for (const FChain& Chain : Chains)

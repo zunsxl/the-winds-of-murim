@@ -52,6 +52,8 @@ private:
 		double MostOffCm = 0.0;   // From the line between its neighbours, at the sharpest bend it may have
 		double Depth = 0.0;       // 0 at the root, 1 at the tip
 		TStaticArray<double, MaxCapsules> Room{InPlace, 0.0}; // Radius of each capsule as this point may feel it
+		TStaticArray<double, MaxCapsules> LinkRoom{InPlace,
+		                                           0.0}; // The same for the middle of the link to the point above
 	};
 
 	struct FChain
@@ -110,6 +112,9 @@ private:
 	FVector FindPull(const FMurimHeroRig& Rig, const FMurimHeroHairInput& Input, const TArray<FTransform>& Component);
 	void Substep(const FVector& Pull, double RestAlpha, double RestShare);
 	void Swing(FChain& Chain, const FVector& Pull, double RestAlpha, double RestShare) const;
+	/** The drawn hair is a step old and an arm is fast. Moves what is drawn off the arms, and leaves the motion alone.
+	 */
+	void ClearArms(FChain& Chain) const;
 	void KeepTogether();
 	/** Bends, leash, body and length, over and over until they agree. */
 	void Settle(double RestAlpha);
@@ -119,6 +124,8 @@ private:
 	/** Lays the combed shape over her back as she bends now: off the skin, and without a corner in any one joint. */
 	void Relax(FChain& Chain, const FVector& DownBack) const;
 	void PushOut(FPoint& Point, bool bBehind) const;
+	/** An arm may also come between two points. Then the lower one makes way. */
+	void ClearLink(FPoint& Point, const FPoint& Above) const;
 	/** A soft leash: no lock swings out to an elbow or across her neck, and none of the back comes round in front. */
 	void StayNear(FPoint& Point, bool bBehind, double RestAlpha) const;
 	/** Takes every step the time allows, over the part of the body's movement that belongs to it. */

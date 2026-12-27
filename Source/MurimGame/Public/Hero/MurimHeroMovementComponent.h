@@ -100,6 +100,8 @@ private:
 	bool RestsOnPiece() const;
 	void BeginGlide();
 	void StepGlide(double DeltaSeconds);
+	void EaseBackFromEdge(double DeltaSeconds);
+	bool FindRimBehind(FVector2D& OutBackCm) const;
 	/** Height of the ground beside the feet, above them. False if there is none within the drop. */
 	bool GroundBeside(const FVector& Aside, double DropCm, double& OutAboveFeetCm) const;
 	bool HasFreeFloorAt(const FVector& FeetCm, const FVector& Aside, FVector& OutFeetCm) const;
@@ -135,6 +137,8 @@ private:
 	double FallStuckSec = 0.0;
 	FVector GlideFromCm = FVector::ZeroVector;
 	double GlideLeftSec = 0.0;
+	double EaseSpeedCmPerSec = 0.0; // Back from the edge of a drop, at rest
+	double EasedCm = 0.0;           // Since she came to rest
 	FVector LastFloorNormal = FVector::UpVector;
 	mutable TArray<FHitResult> Touched; // Kept, so that looking ahead allocates nothing once it is warm
 };

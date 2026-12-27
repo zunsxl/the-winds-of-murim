@@ -81,6 +81,22 @@ private:
 		bool bBroken = false; // A step, sill or edge rather than one plane
 		bool bFound = false;
 	};
+	enum class ELedge : uint8
+	{
+		Looking,
+		Found,
+		Crowds, // Found, but the other foot has to make room for it
+		None
+	};
+
+	struct FLedgeSearch
+	{
+		FVector AimCm = FVector::ZeroVector;
+		double YawDeg = 0.0;
+		int32 Next = 0; // Place to look at next
+		bool bLooking = false;
+	};
+
 	struct FFoot
 	{
 		FMurimHeroFootGoal Goal;
@@ -100,9 +116,11 @@ private:
 		double LandYawDeg = 0.0;
 		bool bCommitted = false; // About to land: the spot no longer follows the body
 		bool bHurried =
-		    false;            // Taken off the ground by a change of clip, so its height comes from the way it has to go
-		bool bCrowds = false; // Took a place at a ledge that needs the other foot further in
+		    false; // Taken off the ground by a change of clip, so its height comes from the way it has to go
+		FLedgeSearch Search;
+		bool bCrowds = false;    // Took a place at a ledge that needs the other foot further in
 		bool bOnLedge = false;   // Stands where KeepOnLedge put it
+		bool bMadeRoom = false;  // Has done so since she stopped. Once is enough
 		bool bMakesRoom = false; // Is that other foot, on its way
 		bool bOnGround = true;   // Its last foothold had ground under it at all
 		bool bSettled = false;   // Took a step at rest to come as near to SettledAimCm as the ground allows
@@ -153,6 +171,8 @@ private:
 	void StepPlanted(FFoot& Foot, const FMurimHeroFeetInput& Input, const FMurimHeroFootPlan& Plan) const;
 	void StepSwing(FFoot& Foot, const FMurimHeroFeetInput& Input, const FMurimHeroFootPlan& Plan,
 	               const IMurimHeroFloor& Floor) const;
+	bool LooksForLedge(FFoot& Foot, const FMurimHeroFeetInput& Input, const FMurimHeroFootPlan& Plan,
+	                   const IMurimHeroFloor& Floor) const;
 	void StepCatch(FFoot& Foot, const FMurimHeroFeetInput& Input, const FMurimHeroFootPlan& Plan,
 	               const IMurimHeroFloor& Floor) const;
 	void MoveFoot(FFoot& Foot, const FHold& Hold, double YawDeg, double Earlier, double Now) const;
@@ -179,10 +199,10 @@ private:
 	bool IsClearOfOther(const FVector& AtCm, const FVector& Along) const;
 	bool TakeLedge(FHold& Hold, const FVector& SpotCm, const FVector& Along, const IMurimHeroFloor& Floor) const;
 	/**
-	 * A person at a ledge stands on the ledge. The nearest place on her own level, clear of the other foot. True when
-	 * the other foot has to make room for it.
+	 * A person at a ledge stands on the ledge. The nearest place on her own level, clear of the other foot. Looks at a
+	 * few places a frame, because each costs traces and nobody sees a foot at rest choose its place two frames later.
 	 */
-	bool KeepOnLedge(FHold& Hold, const FVector& AimCm, double YawDeg, const IMurimHeroFloor& Floor) const;
+	ELedge KeepOnLedge(FHold& Hold, FLedgeSearch& Search, const IMurimHeroFloor& Floor) const;
 	void FitToTread(FHold& Hold, const FVector& Along, const IMurimHeroFloor& Floor) const;
 	FHold LookUpHold(FFoot& Foot, const FVector& AimCm, double YawDeg, const IMurimHeroFloor& Floor) const;
 	FHold KeepHold(FFoot& Foot, const FVector& AimCm, double YawDeg, const FMurimHeroFootPlan& Plan,

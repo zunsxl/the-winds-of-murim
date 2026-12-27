@@ -25,6 +25,7 @@ constexpr double GDeepestRestCm = 20.0;  // Lower than this and she stays on the
 constexpr double GOwnLevelCm = 12.0;
 constexpr double GLedgeStepCm = 4.0;
 constexpr double GLedgeSearchCm = 52.0;
+constexpr int32 GLedgeLooks = 90; // In one frame. A place that will not do costs one trace, seldom two
 constexpr int32 GLedgeWays = 12;
 constexpr double GHeelRestCm = 9.0;
 constexpr double GSideBySideFeetCm = 10.0;
@@ -334,26 +335,34 @@ bool FMurimHeroFeet::TakeLedge(FHold& Hold, const FVector& SpotCm, const FVector
 	return true;
 }
 
-bool FMurimHeroFeet::KeepOnLedge(FHold& Hold, const FVector& AimCm, double YawDeg, const IMurimHeroFloor& Floor) const
+FMurimHeroFeet::ELedge FMurimHeroFeet::KeepOnLedge(FHold& Hold, FLedgeSearch& Search,
+                                                   const IMurimHeroFloor& Floor) const
 {
-	const FVector Along = MurimHeroMath::YawQuat(YawDeg).GetForwardVector();
-	const FVector Level(AimCm.X, AimCm.Y, HeroCm.Z);
+	const FVector Along = MurimHeroMath::YawQuat(Search.YawDeg).GetForwardVector();
+	const FVector Level(Search.AimCm.X, Search.AimCm.Y, HeroCm.Z);
 	const int32 Rings = FMath::FloorToInt32(GLedgeSearchCm / GLedgeStepCm);
-	for (int32 Try = 0; Try < 2 * Rings * GLedgeWays; ++Try)
+	const int32 All = 2 * Rings * GLedgeWays;
+	int32 Looks = 0;
+	for (; Search.Next < All && Looks < GLedgeLooks; ++Search.Next)
 	{
-		const bool bCrowds = Try >= Rings * GLedgeWays; // No room beside the other foot. That one can move over
-		const int32 Turn = Try % GLedgeWays;
-		const double Far = GLedgeStepCm * (Try / GLedgeWays % Rings + 1);
+		const bool bCrowds = Search.Next >= Rings * GLedgeWays; // No room beside the other foot. That one can move over
+		const int32 Turn = Search.Next % GLedgeWays;
+		const double Far = GLedgeStepCm * (Search.Next / GLedgeWays % Rings + 1);
 		// Back first, then to the sides, and forward last.
 		const double Way = 180.0 + (Turn % 2 == 0 ? -360.0 : 360.0) / GLedgeWays * ((Turn + 1) / 2);
 		const FVector Spot = Level + Along.RotateAngleAxis(Way, FVector::UpVector) * Far;
 		const bool bFree = bCrowds ? FVector::Dist2D(Spot, OtherCm) >= GBesideEachOtherCm : IsClearOfOther(Spot, Along);
-		if (bFree && TakeLedge(Hold, Spot, Along, Floor))
+		if (!bFree)
 		{
-			return bCrowds;
+			continue; // Costs no trace
+		}
+		++Looks;
+		if (TakeLedge(Hold, Spot, Along, Floor))
+		{
+			return bCrowds ? ELedge::Crowds : ELedge::Found;
 		}
 	}
-	return false;
+	return Search.Next < All ? ELedge::Looking : ELedge::None;
 }
 
 /** A search only when the aim has really moved, or when she comes to rest and other places are fit. */
@@ -363,30 +372,41 @@ FMurimHeroFeet::FHold FMurimHeroFeet::LookUpHold(FFoot& Foot, const FVector& Aim
 	const bool bSame = Foot.bKnown && Foot.bKnownForRest == bSettling &&
 	                   FVector::Dist2D(AimCm, Foot.KnownAimCm) < GSameAimCm &&
 	                   FMath::Abs(FRotator::NormalizeAxis(YawDeg - Foot.KnownYawDeg)) < GSameAimDeg;
-	if (bSame)
+	if (bSame && !Foot.Search.bLooking)
 	{
 		return Foot.Known;
 	}
-	FHold Hold = FindHold(AimCm, YawDeg, Floor);
-	Foot.bOnLedge = Foot.bCrowds = false;
-	if (bSettling && (Foot.bMakesRoom || !IsFitForRest(Hold.AtCm, Hold.bFound)))
+	if (!bSame)
 	{
-		Foot.bCrowds = KeepOnLedge(Hold, AimCm, YawDeg, Floor) && !Foot.bMakesRoom;
-		Foot.bOnLedge = true;
+		Foot.Known = FindHold(AimCm, YawDeg, Floor);
+		Foot.KnownAimCm = AimCm;
+		Foot.KnownYawDeg = YawDeg;
+		Foot.bKnownForRest = bSettling;
+		Foot.bOnLedge = Foot.bCrowds = false;
+		const bool bUnfit = Foot.bMakesRoom || !IsFitForRest(Foot.Known.AtCm, Foot.Known.bFound);
+		Foot.Search = FLedgeSearch{AimCm, YawDeg, 0, bSettling && bUnfit}; // Begins with the next frame
 	}
-	Foot.bOnGround = Hold.bFound;
-	Foot.bKnownForRest = bSettling;
-	Foot.Known = Hold;
-	Foot.KnownAimCm = AimCm;
-	Foot.KnownYawDeg = YawDeg;
-	Foot.bKnown = Hold.bFound;
-	return Hold;
+	else
+	{
+		const ELedge Ledge = KeepOnLedge(Foot.Known, Foot.Search, Floor);
+		Foot.Search.bLooking = Ledge == ELedge::Looking;
+		Foot.bCrowds = Ledge == ELedge::Crowds && !Foot.bMakesRoom;
+		Foot.bOnLedge = !Foot.Search.bLooking;
+		if (Ledge == ELedge::None && Foot.bMakesRoom)
+		{
+			Foot.Known.AtCm = Foot.Goal.Print.BallCm; // There is no better place. It stays
+			Foot.Known.bFound = true;
+		}
+	}
+	Foot.bOnGround = Foot.Known.bFound;
+	Foot.bKnown = Foot.Known.bFound || Foot.Search.bLooking;
+	return Foot.Known;
 }
 
 FMurimHeroFeet::FHold FMurimHeroFeet::KeepHold(FFoot& Foot, const FVector& AimCm, double YawDeg,
                                                const FMurimHeroFootPlan& Plan, const IMurimHeroFloor& Floor) const
 {
-	if (Foot.bHeld && FVector::Dist2D(AimCm, Foot.HeldAimCm) < GReaimCm &&
+	if (Foot.bHeld && !Foot.Search.bLooking && FVector::Dist2D(AimCm, Foot.HeldAimCm) < GReaimCm &&
 	    (!bSettling || IsFitForRest(Foot.HeldCm, Foot.bOnGround)))
 	{
 		return FHold{Foot.HeldCm, FVector::UpVector, true};
@@ -471,7 +491,7 @@ void FMurimHeroFeet::StepSwing(FFoot& Foot, const FMurimHeroFeetInput& Input, co
                                const IMurimHeroFloor& Floor) const
 {
 	const bool bLeaves = Foot.Mode != EMode::Swing;
-	Foot.bSettled = false;
+	Foot.bSettled = Foot.bMadeRoom = false;
 	Foot.LeftCm = bLeaves ? Foot.Goal.Print.BallCm : Foot.LeftCm;
 	Foot.bHurried = bNewSource || (Foot.bHurried && !bLeaves);
 	Foot.bCommitted &= !bLeaves && !bNewSource;
@@ -543,10 +563,21 @@ void FMurimHeroFeet::BeginCatch(FFoot& Foot, const FVector& ToCm, double StaySec
 	Foot.bHeld = Foot.bCommitted = false;
 }
 
+bool FMurimHeroFeet::LooksForLedge(FFoot& Foot, const FMurimHeroFeetInput& Input, const FMurimHeroFootPlan& Plan,
+                                   const IMurimHeroFloor& Floor) const
+{
+	KeepHold(Foot, AimFor(Input, Plan, Foot.Goal.Normal), Input.FacingYawDeg + Plan.YawDeg, Plan, Floor);
+	return Foot.Search.bLooking;
+}
+
 void FMurimHeroFeet::StepCatch(FFoot& Foot, const FMurimHeroFeetInput& Input, const FMurimHeroFootPlan& Plan,
                                const IMurimHeroFloor& Floor) const
 {
 	const double Earlier = Foot.CatchSec / Foot.CatchLength;
+	if (bSettling && Earlier <= 0.0 && LooksForLedge(Foot, Input, Plan, Floor))
+	{
+		return; // It stays where it is until it knows where to go
+	}
 	Foot.CatchSec += Input.Dt;
 	const double Now = FMath::Min(1.0, Foot.CatchSec / Foot.CatchLength);
 	const double Yaw = Input.FacingYawDeg + Plan.YawDeg;
@@ -580,7 +611,8 @@ void FMurimHeroFeet::Stand(FFoot& Foot) const
 	Foot.Goal.UnderToesCm = Foot.Goal.UnderHeelCm = FMurimHeroFootGoal::NoGround;
 	Foot.Goal.Load = 1.0;
 	Foot.ExtraLiftCm = Foot.ExtraLiftSpeed = 0.0;
-	Foot.bHeld = Foot.bKnown = Foot.bMakesRoom = false;
+	Foot.bSettled &= !Foot.Search.bLooking; // Down before it had found its place, so it steps once more
+	Foot.bHeld = Foot.bKnown = Foot.bMakesRoom = Foot.Search.bLooking = false;
 }
 
 void FMurimHeroFeet::StepPlanted(FFoot& Foot, const FMurimHeroFeetInput& Input, const FMurimHeroFootPlan& Plan) const
@@ -627,7 +659,11 @@ void FMurimHeroFeet::Place(const FMurimHeroFeetInput& Input, const FMurimHeroSco
 		{
 			OutwardSign = Side == 0 ? -1.0 : 1.0;
 			OtherCm = Side == 0 ? AimFor(Input, Score.Feet[1]) : Feet[0].Goal.Print.BallCm;
-			KeepOnLedge(Hold, Aim, Yaw, Floor);
+			FLedgeSearch Search{Aim, Yaw, 0, true};
+			while (KeepOnLedge(Hold, Search, Floor) ==
+			       ELedge::Looking) // She appears here, so it has to be right at once
+			{
+			}
 		}
 		Feet[Side] = FFoot{};
 		Feet[Side].Goal.Print.BallCm = Hold.AtCm;
@@ -652,7 +688,7 @@ double FMurimHeroFeet::ErrorAtRest(const FMurimHeroFeetInput& Input, const FMuri
 	OutwardSign = Side == 0 ? -1.0 : 1.0;
 	OtherCm = Other.Goal.Print.BallCm;
 	const FVector Along = MurimHeroMath::YawQuat(Input.FacingYawDeg).GetForwardVector();
-	const bool bCrossed = Other.bOnLedge && !Feet[Side].bOnLedge && !IsClearOfOther(Print.BallCm, Along);
+	const bool bCrossed = Other.bOnLedge && !Feet[Side].bMadeRoom && !IsClearOfOther(Print.BallCm, Along);
 	const bool bAsked = Other.bCrowds || bCrossed;
 	const bool bDone = HasSettled(Feet[Side], Aim) && !bAsked;
 	const bool bUnfit = bAsked || (!bDone && !IsFitForRest(Print.BallCm, Feet[Side].bOnGround));
@@ -685,6 +721,7 @@ void FMurimHeroFeet::Correct(const FMurimHeroFeetInput& Input, const FMurimHeroS
 		BeginCatch(Feet[Mover], Aim, Score.Feet[Mover].SecToLift);
 		Feet[Mover].bSettled = true;
 		Feet[Mover].bMakesRoom = Feet[1 - Mover].bOnLedge;
+		Feet[Mover].bMadeRoom |= Feet[Mover].bMakesRoom;
 		Feet[1 - Mover].bCrowds = false;
 		Feet[Mover].SettledAimCm = Aim;
 		const double Calm = 0.08 + FVector::Dist2D(Feet[Mover].Goal.Print.BallCm, Aim) / GClosingCmPerSec;

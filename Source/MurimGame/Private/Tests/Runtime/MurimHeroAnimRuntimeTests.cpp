@@ -1917,7 +1917,7 @@ struct FLedgeLog
 				const FVector Sole = Bench.Core.ReportFoot(Side).SoleCm;
 				const bool bMoved = FVector::Dist(Sole, Last[Side]) > 0.5;
 				Last[Side] = Sole;
-				Steps += bMoved ? 1 : 0;
+				Steps += bMoved || !Bench.Core.ReportFoot(Side).bHeld ? 1 : 0; // Moves, or still waits for its step
 				StepWhere = bMoved ? What : StepWhere;
 				const double Gap = GapOf(Bench, Side);
 				GapWhere = Gap > GapCm ? What : GapWhere;
@@ -2238,10 +2238,12 @@ const FBodyRow GBody[] = {
     {TEXT("neck_01"), TEXT("neck"), {-1.2, -0.3, 138.0}, {0.5, -0.3, 146.0}, 5.2},
     {TEXT("upperarm_l"), TEXT("arm"), {-1.0, -14.6, 127.0}, {-1.0, -28.0, 108.0}, 4.5},
     {TEXT("upperarm_r"), TEXT("arm"), {-1.0, 14.0, 127.0}, {-1.0, 27.4, 108.0}, 4.5},
+    {TEXT("lowerarm_l"), TEXT("forearm"), {-1.0, -28.6, 107.0}, {4.0, -46.5, 82.0}, 4.2},
+    {TEXT("lowerarm_r"), TEXT("forearm"), {-1.0, 28.0, 107.0}, {4.0, 46.0, 82.0}, 4.2},
 };
-constexpr int32 GBodyParts = 5;
-const TCHAR* const GBodyNames[GBodyParts] = {TEXT("upper back"), TEXT("waist"), TEXT("neck"), TEXT("shoulder"),
-                                             TEXT("upper arm")};
+constexpr int32 GBodyParts = 6;
+const TCHAR* const GBodyNames[GBodyParts] = {TEXT("upper back"), TEXT("waist"),     TEXT("neck"),
+                                             TEXT("shoulder"),   TEXT("upper arm"), TEXT("forearm")};
 
 /** Where the loose hair is against the body: how deep in it, and how far a lock of the back has come round in front. */
 struct FHairLog
@@ -2259,7 +2261,7 @@ struct FHairLog
 		{
 			if (Rig.Names[Bone].ToString().StartsWith(TEXT("hair_")))
 			{
-				Hair.Add(Bone);
+				AddLink(Bone);
 			}
 		}
 		Combed.Init(0.0, Hair.Num() * GBodyParts);
@@ -2293,11 +2295,35 @@ struct FHairLog
 	int32 Frames = 0;
 
 private:
+	/** A place on a lock: at a joint, half-way to the next one, or at the free tip below the last. */
+	struct FSpot
+	{
+		int32 Bone;
+		FVector Offset;
+	};
+
+	void AddLink(int32 Bone)
+	{
+		const int32 Below = Rig.Parents.IndexOfByKey(Bone);
+		const int32 Above = Rig.Parents[Bone];
+		const FVector Here = Rig.RefComponent[Bone].GetLocation();
+		// The last joint carries a tip as long as the link above it, as in the solver.
+		const FVector End = Below != INDEX_NONE ? Rig.RefComponent[Below].GetLocation()
+		                                        : 2.0 * Here - Rig.RefComponent[Above].GetLocation();
+		const FVector Link = Rig.RefComponent[Bone].InverseTransformPosition(End);
+		Hair.Add(FSpot{Bone, FVector::ZeroVector});
+		Hair.Add(FSpot{Bone, Link * 0.5});
+		if (Below == INDEX_NONE)
+		{
+			Hair.Add(FSpot{Bone, Link});
+		}
+	}
+
 	void Measure(const TArray<FTransform>& Pose, bool bComb)
 	{
 		for (int32 Index = 0; Index < Hair.Num(); ++Index)
 		{
-			const FVector At = Pose[Hair[Index]].GetLocation();
+			const FVector At = Pose[Hair[Index].Bone].TransformPosition(Hair[Index].Offset);
 			for (int32 Row = 0; Row < static_cast<int32>(UE_ARRAY_COUNT(GBody)); ++Row)
 			{
 				const FTransform& Bone = Pose[Rig.Find(GBody[Row].Bone)];
@@ -2316,7 +2342,7 @@ private:
 
 	static int32 PartOf(int32 Row, double Share)
 	{
-		return Row == 0 ? 0 : Row <= 2 ? 1 : Row == 3 ? 2 : Share < 0.25 ? 3 : 4;
+		return Row == 0 ? 0 : Row <= 2 ? 1 : Row == 3 ? 2 : Row >= 6 ? 5 : Share < 0.25 ? 3 : 4;
 	}
 
 	void Note(int32 Index, int32 Part, double Depth, bool bComb)
@@ -2329,7 +2355,7 @@ private:
 		else if (Depth > 0.0 && Depth - Rest > DeepestCm[Part])
 		{
 			DeepestCm[Part] = Depth - Rest;
-			DeepestBone[Part] = Rig.Names[Hair[Index]];
+			DeepestBone[Part] = Rig.Names[Hair[Index].Bone];
 		}
 	}
 
@@ -2339,12 +2365,14 @@ private:
 		const int32 Chest = Rig.Find(TEXT("spine_05"));
 		const FTransform ToRest = Pose[Chest].Inverse() * Rig.RefComponent[Chest];
 		const FVector Ahead = MurimHeroMath::YawQuat(Rig.ForwardYawDeg).GetForwardVector();
-		const auto At = [&](int32 Bone) { return ToRest.TransformPosition(Pose[Bone].GetLocation()); };
+		const auto At = [&](int32 Bone, const FVector& Offset = FVector::ZeroVector)
+		{ return ToRest.TransformPosition(Pose[Bone].TransformPosition(Offset)); };
 		const FVector Shoulders = 0.5 * (At(Rig.UpperArms[0]) + At(Rig.UpperArms[1]));
 		bool bAny = false;
-		for (const int32 Bone : Hair)
+		for (const FSpot& Spot : Hair)
 		{
-			const FVector Point = At(Bone);
+			const int32 Bone = Spot.Bone;
+			const FVector Point = At(Bone, Spot.Offset);
 			if (Rig.Names[Bone].ToString().StartsWith(TEXT("hair_side")) || Point.Z > Shoulders.Z)
 			{
 				continue; // The locks beside her face belong in front
@@ -2362,7 +2390,7 @@ private:
 
 	const FMurimHeroRig& Rig;
 	TArray<FVector> Ends;
-	TArray<int32> Hair;
+	TArray<FSpot> Hair;
 	TArray<double> Combed;
 };
 } // namespace
@@ -3635,6 +3663,27 @@ bool FMurimHeroAnimRealFlightTest::RunTest(const FString& Parameters)
 	if (!TestNotNull(TEXT("SK_HuaYan loads"), Mesh) || !CheckClips(*this, Mesh))
 	{
 		return false;
+	}
+	{
+		FAssetBench Bench(Mesh);
+		for (const TCHAR* Piece : GFlightPieces)
+		{
+			Bench.AddCity(Piece);
+		}
+		const FMurimHeroWorldFloor Floor(Bench.Scope.World, Bench.Actor, false);
+		constexpr int32 Traces = 1000;
+		int32 Hits = 0;
+		const double From = FPlatformTime::Seconds();
+		for (int32 Index = 0; Index < Traces; ++Index)
+		{
+			FVector Top;
+			FVector Ignored;
+			const FVector At(GFlightX + Index % 40, GFlightFootY + 1.9 * Index, 1600.0);
+			Hits += Floor.FindTop(At, 500.0, 500.0, Top, Ignored) ? 1 : 0;
+		}
+		const double Ms = (FPlatformTime::Seconds() - From) * 1000.0;
+		AddInfo(FString::Printf(TEXT("%d traces on the flight take %.2f ms (%d hits). A frame may need 200"), Traces,
+		                        Ms, Hits));
 	}
 	CheckPublicFlight(*this,
 	                  [this, Mesh](const FFlightRun& Run, FSoleLog(&Logs)[2])

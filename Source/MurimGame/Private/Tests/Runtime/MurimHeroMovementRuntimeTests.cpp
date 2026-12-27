@@ -783,6 +783,92 @@ bool FMurimHeroEdgeRunTest::RunTest(const FString& Parameters)
 	return !HasAnyErrors();
 }
 
+namespace
+{
+struct FLedgeRest
+{
+	double PastCm = 0.0;
+	double FeetZ = 0.0;
+	double FastestCmPerSec = 0.0; // Once the stop is over
+	double LateCm = 0.0;          // What still moves in the last half second
+	bool bStands = false;
+};
+
+/** A second at the gait, then no key for 2.5 s. */
+FLedgeRest RunAndStop(FHeroWorld& W, const FVector& FromCm, double YawDeg, EMurimHeroGait Gait)
+{
+	FLedgeRest Rest;
+	W.Place(FromCm.X, FromCm.Y, YawDeg, FromCm.Z);
+	W.Run(GoYaw(YawDeg, Gait), 1.0);
+	bool bStopped = false;
+	for (double Time = 0.0; Time < 2.5; Time += W.Dt)
+	{
+		W.Step(FMurimHeroIntent{});
+		Rest.FastestCmPerSec = bStopped ? FMath::Max(Rest.FastestCmPerSec, W.SpeedCmPerSec) : 0.0;
+		Rest.LateCm += Time > 2.0 ? W.MovedCm.Size() : 0.0;
+		bStopped |= W.Motion().SpeedCmPerSec < 1.0;
+	}
+	Rest.FeetZ = W.Feet().Z;
+	Rest.bStands = W.Hero->GetHeroMovement()->IsMovingOnGround();
+	return Rest;
+}
+} // namespace
+
+// T-ENG-39: The rounded base of the body would rest with its middle up to 33 cm out over a drop. She comes to rest on the
+// ledge or below it, never leaning out between the two: at most 10 cm past an edge that is deeper than a step.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroLedgeRestTest, "Murim.Runtime.Hero.T_ENG_39_RestsOnTheLedge", GMurimHeroWorldTestFlags)
+bool FMurimHeroLedgeRestTest::RunTest(const FString& Parameters)
+{
+	constexpr double Drops[] = {18.0, 25.0, 45.0, 90.0};
+	constexpr double Edge = 0.0;
+	const TPair<double, double> Stops[] = {{0.0, -6.0}, {0.0, 6.0}, {0.0, 13.0}, {0.0, 17.0}, {0.0, 21.0}, {50.0, 17.0}};
+	for (const double Dt : HeroTimeSteps)
+	{
+		FHeroWorld W(*this, Dt);
+		for (int32 Row = 0; Row < UE_ARRAY_COUNT(Drops); ++Row)
+		{
+			W.AddBox(FVector(Edge - 1000.0, -2700.0 + 1800.0 * Row, FloorZ + 0.5 * Drops[Row]), FVector(1000.0, 850.0, 0.5 * Drops[Row]));
+		}
+		for (const EMurimHeroGait Gait : HeroGaits)
+		{
+			// The whole way of such a run on level ground, so that each start ends where it should.
+			RunAndStop(W, FVector(2000.0, 0.0, FloorZ), 0.0, Gait);
+			const double WayCm = W.Feet().X - 2000.0;
+			for (int32 Row = 0; Row < UE_ARRAY_COUNT(Drops); ++Row)
+			{
+				const double Drop = Drops[Row];
+				for (const TPair<double, double>& Stop : Stops)
+				{
+					const FVector End(Edge + Stop.Value, -2700.0 + 1800.0 * Row, FloorZ + Drop);
+					FLedgeRest Rest = RunAndStop(W, End - FRotator(0.0, Stop.Key, 0.0).Vector() * WayCm, Stop.Key, Gait);
+					Rest.PastCm = W.Feet().X - Edge;
+					const FString Case = Label(*FString::Printf(TEXT("T-ENG-39 stops %.0f cm past an edge of %.0f cm at %.0f deg"),
+					                                            Stop.Value, Drop, Stop.Key), Dt, Gait);
+					AddInfo(Case + FString::Printf(TEXT(": rests %.1f cm past it, feet %.1f above the ground, at most %.1f cm/s on the way"),
+					                               Rest.PastCm, Rest.FeetZ - FloorZ, Rest.FastestCmPerSec));
+					const bool bBelow = Rest.FeetZ < FloorZ + 1.0;
+					TestTrue(Case + TEXT(": stands"), Rest.bStands && (bBelow || Rest.FeetZ > FloorZ + Drop - 12.0));
+					TestTrue(Case + FString::Printf(TEXT(": still moves %.2f cm"), Rest.LateCm), Rest.LateCm < 0.1);
+					TestTrue(Case + FString::Printf(TEXT(": slides at %.1f cm/s"), Rest.FastestCmPerSec), Rest.FastestCmPerSec <= 30.0);
+					if (Drop < 20.0) // A step. Her feet reach the ground below it, so she stays where she stopped
+					{
+						TestTrue(Case + FString::Printf(TEXT(": moved to %.1f"), Rest.PastCm), FMath::Abs(Rest.PastCm - Stop.Value) < 1.0);
+						continue;
+					}
+					TestTrue(Case + FString::Printf(TEXT(": rests %.1f cm out"), Rest.PastCm), bBelow || Rest.PastCm <= 10.5);
+					TestTrue(Case + TEXT(": no further back than needed"), Rest.PastCm > FMath::Min(Stop.Value, 8.5) - 1.0);
+				}
+			}
+			// With a key she goes where the player says. Along the edge, that is along the edge.
+			W.Place(Edge + 14.0, 2700.0, 90.0, FloorZ + 90.0);
+			W.Run(GoYaw(90.0, Gait), 0.5);
+			TestTrue(Label(*FString::Printf(TEXT("T-ENG-39 nothing pulls against a key, at %.1f"), W.Feet().X - Edge), Dt, Gait),
+			         FMath::Abs(W.Feet().X - Edge - 14.0) < 1.0 && W.Feet().Y > 2730.0);
+		}
+	}
+	return !HasAnyErrors();
+}
+
 // T-ENG-39: Drift in a jump at a run, with the key let go, held, and turned 90 degrees. docs/movement-baseline.md says:
 // "Jump, if in scope | About 0.55 m high and 0.67 s in the air. Accept a press up to 0.15 s before landing and 0.10 s after
 // leaving an edge. No landing lockout". The steering in the air is AirControlCmPerSec2 in HeroMovement.json, 5 m/s2.
