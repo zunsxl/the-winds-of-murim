@@ -207,7 +207,7 @@
       "maxDispatchAttempts": 3,
       "retryCooldownSeconds": 120,
       "stateFile": "~/.t3/murim-release-pipeline.json",
-      "maxConcurrentRemediations": 2
+      "maxConcurrentRemediations": 3
     },
     "release": {
       "enabled": true,

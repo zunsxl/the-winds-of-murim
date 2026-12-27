@@ -19,6 +19,9 @@ import release_pipeline_state as state_mod
 from flow_fixture import BRANCH, GOOD_CODE, GOOD_TEST, TRAILER, TUPLE_ASSERT, FlowCase, finding, git
 
 
+REAL_GATE_PYTHON = flow.gate_python
+
+
 class GateTest(FlowCase):
     def test_a_good_change_is_clean_and_its_tests_ran(self) -> None:
         sha = self.push_change({"tools/calc.py": GOOD_CODE + "\n", "tools/test_calc.py": GOOD_TEST + "\n"})
@@ -91,6 +94,32 @@ class GateTest(FlowCase):
         state_mod.append_tech_debt(self.work, "docs/tech-debt.md", 4, "a" * 40, flow.debt_items(failures))
         self.move_main({"docs/tech-debt.md": (self.work / "docs/tech-debt.md").read_text(encoding="utf-8")})
         self.assertEqual(self.gate(sha, code=1)["result"], "findings")
+
+    def test_a_device_without_the_test_packages_gets_its_own_environment(self) -> None:
+        ready, built = {sys.executable: False}, []
+
+        def fake_run(command: list[str], **_kwargs: Any) -> Any:
+            built.append(command[1:3])
+            python = Path(command[-1]) / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
+            if "venv" in command:
+                python.parent.mkdir(parents=True)
+                python.touch()
+            else:
+                ready[command[0]] = True
+            return mock.Mock(returncode=0)
+
+        with (
+            mock.patch.object(flow, "gate_python", REAL_GATE_PYTHON),
+            mock.patch.object(flow, "has_packages", lambda python, pins: "fonttools" in pins and ready.get(python, False)),
+            mock.patch.object(state_mod, "DEFAULT_STATE_FILE", str(self.root / "state.json")),
+            mock.patch.object(flow.subprocess, "run", fake_run),
+        ):
+            first, second = flow.gate_python(), flow.gate_python()
+            ready[sys.executable] = True
+            self.assertEqual(flow.gate_python(), sys.executable)
+        self.assertEqual(first, second)
+        self.assertIn("murim-gates-python", first)
+        self.assertEqual(built, [["-m", "venv"], ["-m", "pip"]], "built once, then reused")
 
     def test_a_broken_runner_is_reported_as_an_error_not_as_clean(self) -> None:
         sha = self.push_change({"tools/calc.py": GOOD_CODE + "\n"})

@@ -62,6 +62,7 @@ class FakeGitHub:
         self.artifacts: list[dict[str, Any]] = []
         self.bundles: dict[int, bytes] = {}
         self.comments: list[tuple[int, str]] = []
+        self.statuses: list[dict[str, str]] = []
         self.dispatched: list[str] = []
 
     def open_pr(self, number: int, branch: str, **overrides: Any) -> dict[str, Any]:
@@ -101,11 +102,19 @@ class FakeGitHub:
         if args[:2] == ("pr", "view"):
             pr = self.prs[int(args[2])]
             oid = {"oid": "f" * 40} if pr["state"] == "MERGED" else None
-            return json.dumps({"state": pr["state"], "headRefOid": self.head(pr), "mergeCommit": oid})
+            return json.dumps({**pr, "headRefOid": self.head(pr), "mergeCommit": oid})
         if args[:2] == ("workflow", "run"):
             self.dispatched.append(next((a for a in args if a.startswith("pr=")), "queue"))
             return ""
+        if args == ("api", "user"):
+            return json.dumps({"id": 7, "login": "zunsxl"})
         path = next(a for a in args if a.startswith("repos/"))
+        if "/statuses" in path:
+            sha = re.search(r"[0-9a-f]{40}", path).group(0)
+            if "POST" not in args:
+                return json.dumps([s for s in reversed(self.statuses) if s["sha"] == sha])
+            self.statuses.append({"sha": sha, **dict(a.split("=", 1) for a in args if re.match(r"(state|context|description)=", a))})
+            return "{}"
         if path.endswith("/comments"):
             self.comments.append((int(path.split("/")[-2]), args[-1].removeprefix("body=")))
             return "{}"
@@ -169,7 +178,7 @@ class FlowCase(unittest.TestCase):
         self.pipe = flow.Pipeline(self.config_path)
         self.github = FakeGitHub(self.origin)
         for target, name, value in (
-            (flow, "TRUSTED_ROOT", self.trusted), (flow, "gh", self.github), (state_mod, "run_cmd", self.github.run_cmd),
+            (flow, "gate_python", lambda: sys.executable), (flow, "TRUSTED_ROOT", self.trusted), (flow, "gh", self.github), (state_mod, "run_cmd", self.github.run_cmd),
         ):
             patcher = mock.patch.object(target, name, value)
             patcher.start()
@@ -183,6 +192,14 @@ class FlowCase(unittest.TestCase):
             actual = flow.main(["--config", str(self.config_path), *args])
         self.assertEqual(actual, code, out.getvalue() + err.getvalue())
         return json.loads(out.getvalue()) if out.getvalue().startswith("{") else out.getvalue()
+
+    def on_device(self, name: str) -> None:
+        """Continue as another of the owner's devices: same GitHub, its own state and files."""
+        config = json.loads(self.config_path.read_text(encoding="utf-8"))
+        config["releasePipeline"]["dispatch"]["stateFile"] = str(self.root / name / "state.json")
+        self.config_path = self.root / f"{name}.json"
+        self.config_path.write_text(json.dumps(config), encoding="utf-8")
+        self.pipe = flow.Pipeline(self.config_path)
 
     def push_change(self, files: dict[str, str | bytes], *, branch: str = BRANCH, message: str = "change", base: str = "origin/main") -> str:
         git(self.work, "checkout", "-q", "-B", branch, base)
@@ -216,7 +233,7 @@ class FlowCase(unittest.TestCase):
         step = self.run_flow("next")
         self.assertEqual(step["action"], "remediate", step)
         lease = ("--pr", str(number), "--lease-token", step["leaseToken"])
-        self.run_flow("attach", *lease, "--thread-id", "thread-1")
+        self.run_flow("attach", *lease, "--thread-id", "thread-1", "--device", "DESKTOP")
         plan = self.run_flow("prepare", *lease, "--head-sha", step["headSha"], "--repo", str(self.work))
         return step["headSha"], step["leaseToken"], plan
 
