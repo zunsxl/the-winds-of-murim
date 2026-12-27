@@ -541,37 +541,42 @@ def falling(m: Maker, t: np.ndarray):
 
 
 # The origin leaves the ground with the key press, as the baseline asks: 0.55 m high, 0.67 s in the air.
-JUMP_CM, AIR_SEC, TOES_OFF_SEC = 55., .67, .13
+JUMP_CM, AIR_SEC, TOES_OFF_SEC = 55., .67, .115
 
 
 def pushing(m: Maker, t: np.ndarray):
-    """Dip, push and stretch. Her toes stay on the ground while the origin already rises, so the push costs no time."""
+    """Dip, push and stretch. Her toes stay on the ground while the origin already rises, so the push costs no time.
+    The game blends into this clip within its first frames, so the dip is short and the arms go up from the start."""
     t = np.asarray(t, float)
     up = 4. * JUMP_CM / AIR_SEC
     origin = np.where(t > 0., up * t - up / AIR_SEC * t * t, 0.)
     drawn_l, drawn_r = 84.2 - 6., 84.2 - 1.
     top = 84.2 + up * TOP_SEC - up / AIR_SEC * TOP_SEC ** 2
-    world = CubicHermiteSpline([0., .045, TOES_OFF_SEC, TOP_SEC], [m.done["Idle"].pelvis[0, 2], 79.3, 96.4, top], [0., 0., 335., 12.])
+    world = CubicHermiteSpline([0., .035, TOES_OFF_SEC, TOP_SEC], [m.done["Idle"].pelvis[0, 2], 80.5, 96.6, top], [0., 0., 325., 12.])
     height = np.where(t < 0., world(0.), np.where(t > TOP_SEC, top, world(np.clip(t, 0., TOP_SEC))))
     (lx, ly, _), _ = m.stand("l")
     (rx, ry, _), _ = m.stand("r")
     # From lift-off the feet hang from the hips at nearly full stretch and are drawn up only towards the top.
-    left = np.where(t <= TOES_OFF_SEC, height, keys((TOES_OFF_SEC, 96.4), (.19, 96.6), (TOP_SEC, drawn_l))(t))
-    right = np.where(t <= TOES_OFF_SEC, height, keys((TOES_OFF_SEC, 96.4), (.21, 97.), (TOP_SEC, drawn_r))(t))
+    left = np.where(t <= TOES_OFF_SEC, height, keys((TOES_OFF_SEC, 96.6), (.19, 97.), (TOP_SEC, drawn_l))(t))
+    right = np.where(t <= TOES_OFF_SEC, height, keys((TOES_OFF_SEC, 96.6), (.21, 97.3), (TOP_SEC, drawn_r))(t))
     press = keys((TOES_OFF_SEC, 1.), (.19, 0.))(t)
-    pelvis = np.stack([keys((0., 0.), (.045, -3.), (.13, 1.5), (.24, 1.), (TOP_SEC, 0.))(t), 0. * t, height - origin], 1)
+    pelvis = np.stack([keys((0., 0.), (.035, -2.5), (TOES_OFF_SEC, 1.5), (.24, 1.), (TOP_SEC, 0.))(t), 0. * t, height - origin], 1)
     foot = lambda x, y, below, pitch: (np.stack([x, y + 0. * t, height - below - origin], 1), pitch, press)
     feet = {"l": foot(keys((TOES_OFF_SEC, lx), (.20, lx - 5.), (TOP_SEC, lx + 3.))(t), ly, left,
-                      keys((.035, 0.), (.08, 22.), (TOES_OFF_SEC, 62.), (.18, 68.), (TOP_SEC, 39.))(t)),
+                      keys((.02, 0.), (.065, 24.), (TOES_OFF_SEC, 62.), (.18, 68.), (TOP_SEC, 39.))(t)),
             "r": foot(keys((TOES_OFF_SEC, rx), (.20, rx - 6.), (TOP_SEC, rx - 9.))(t), ry, right,
-                      keys((.03, 0.), (.08, 24.), (TOES_OFF_SEC, 62.), (.19, 70.), (TOP_SEC, 47.))(t))}
-    tilt = keys((0., (0., 0., 0.)), (.045, (8., 13., 9.)), (.13, (1., -1., -2.)), (.20, (0., -1., -1.)), (TOP_SEC, (6., 11., 8.)))(t)
+                      keys((.017, 0.), (.065, 26.), (TOES_OFF_SEC, 62.), (.19, 70.), (TOP_SEC, 47.))(t))}
+    tilt = keys((0., (0., 0., 0.)), (.035, (7., 11., 8.)), (TOES_OFF_SEC, (0., -3., -4.)), (.20, (0., -2., -2.)), (TOP_SEC, (6., 11., 8.)))(t)
     rest = m.held("Idle", lambda x: x / 8.)(0. * t)
-    drive = jump_arms(keys((0., 0.), (.05, -8.), (.19, 19.), (TOP_SEC, 17.))(t), keys((0., 13.), (.05, 17.), (.19, 16.), (TOP_SEC, 19.))(t),
-                      keys((0., 27.), (.05, 24.), (.20, 50.), (TOP_SEC, 52.))(t), keys((0., -8.), (.05, -26.), (.11, -16.), (.2, -2.))(t))
+    drive = jump_arms(keys((0., 0.), (.04, 8.), (.08, 24.), (.125, 37.), (.20, 31.), (TOP_SEC, 17.))(t),
+                      keys((0., 15.), (.05, 18.), (.13, 20.), (.20, 22.), (TOP_SEC, 19.))(t),
+                      keys((0., 27.), (.04, 36.), (.08, 54.), (.135, 74.), (.21, 66.), (TOP_SEC, 52.))(t),
+                      keys((0., -8.), (.04, -22.), (.10, -10.), (.2, -2.))(t))
+    # One hand leads, so the arms do not come up like a pair of rails.
+    drive[:, 1, [arms.FORE, arms.ELBOW]] -= keys((.02, 0.), (.12, 10.), (.2, 9.), (TOP_SEC, 0.))(t)[:, None]
     # The hips drop past the hanging hands, so these open first.
-    room = 1.7 * keys((0., 0.), (.03, 1.), (.11, 1.), (.17, 0.))(t)
-    return aloft(m, t, pelvis, feet, tilt, arms.make_room(arms.mix(rest, (drive, ease(t, 0., .11))), room, fore=0.))
+    room = 1.7 * keys((0., 0.), (.025, 1.), (.06, 1.), (.12, 0.))(t)
+    return aloft(m, t, pelvis, feet, tilt, arms.make_room(arms.mix(rest, (drive, ease(t, 0., .05))), room, fore=0.))
 
 
 def jumps(m: Maker) -> None:

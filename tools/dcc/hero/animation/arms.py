@@ -21,8 +21,10 @@ DETOUR = (8., 1., 4.)   # degrees the forearm opens, the upper arm opens and the
 # Curl at the three joints of index, middle, ring and little finger, then the thumb.
 REST = {"l": ((11, 15, 8), (15, 19, 10), (18, 22, 12), (20, 24, 13), (5, 9, 7)),
         "r": ((20, 27, 15), (25, 32, 18), (28, 35, 20), (29, 35, 20), (8, 13, 10))}
-SOFT = {"l": ((17, 24, 13), (22, 30, 16), (26, 34, 18), (29, 35, 19), (6, 11, 8)),   # half open: walking, jogging, on stairs
+SOFT = {"l": ((17, 24, 13), (22, 30, 16), (26, 34, 18), (29, 35, 19), (6, 11, 8)),   # half open: walking, jogging, down stairs
         "r": ((21, 29, 16), (26, 35, 19), (30, 38, 21), (32, 39, 21), (8, 13, 10))}
+OPEN = {"l": ((8, 12, 6), (11, 15, 8), (14, 18, 10), (16, 20, 11), (4, 8, 6)),   # up stairs, where the camera sees the hands from behind
+        "r": ((11, 15, 8), (14, 19, 10), (17, 22, 12), (19, 24, 13), (5, 10, 7))}
 LOOSE = {"l": ((41, 52, 30), (43, 54, 31), (45, 55, 31), (47, 54, 30), (12, 20, 17)),  # loosely closed: sprinting
          "r": ((38, 50, 29), (42, 54, 31), (45, 56, 32), (48, 56, 31), (13, 21, 17))}
 

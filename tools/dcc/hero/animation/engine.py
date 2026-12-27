@@ -216,8 +216,33 @@ def rate(values, t, eps=1e-3):
     return (values(np.array([t + eps]))[0] - values(np.array([t - eps]))[0]) / (2. * eps)
 
 
+def step_over(sole: Sole, landing: Contact, stairs: dict, low, s: np.ndarray, ankle: np.ndarray, foot: np.ndarray):
+    """Lead a climbing foot closely over the step edges, so that the knee need not come up higher than the step asks.
+
+    `low` holds the room its toes keep over the line of the edges in centimetres, how steeply they may point down in degrees,
+    how many centimetres the foot hangs back late in the swing and how many it passes further outside the standing leg. The path
+    keeps its ends and its speed there."""
+    room, steep, late, wide = low
+    window = np.clip(np.minimum(s / .3, (1. - s) / .16), 0., 1.)
+    window = window * window * (3. - 2. * window)
+    way = np.einsum("fij,j->fi", foot, unit((sole.ball - sole.ankle) * [1., 1., 0.]))
+    down = np.degrees(np.arcsin(np.clip(-way[:, 2], -1., 1.)))
+    # A foot that hung steeply would show its toes turned out and its sole tipped once it is lifted. Straighten it as well.
+    level = about([0., 0., 1.], landing.yaw) @ about([0., 1., 0.], shorten(down, steep - 14., steep))
+    foot = blend(foot, level, .85 * window)
+    ankle = ankle.copy()
+    ankle[:, 0] -= late * np.sin(np.pi * s ** 4) ** 2
+    ankle[:, 1] += np.sign(landing.at[1]) * wide * np.sin(np.pi * s) ** 2
+    tip = ankle + np.einsum("fij,j->fi", foot, sole.toe - sole.ankle)
+    edge = landing.at[0] - .5 * stairs["tread"]
+    line = landing.at[2] + np.minimum(tip[:, 0] - edge, 0.) * stairs["rise"] / stairs["tread"]
+    over = tip[:, 2] - line
+    ankle[:, 2] -= (over - shorten(over, room, 2. * room)) * window
+    return ankle, foot
+
+
 def feet(rig: Rig, soles_: dict, plan: list[Contact], t: np.ndarray, ankle_guide: dict, foot_guide: dict,
-         clearance: float = 1.2, profile=None, span=(-1e9, 1e9)):
+         clearance: float = 1.2, profile=None, span=(-1e9, 1e9), stairs=None, low=None):
     """World ankle, foot turn and toe turn for both feet. Guides are callables giving the captured swing in the world.
 
     Outside `span` a swinging foot stays on its guide, so a move leaves and rejoins its neighbours on their own path."""
@@ -269,6 +294,8 @@ def feet(rig: Rig, soles_: dict, plan: list[Contact], t: np.ndarray, ankle_guide
             near = near * near * (3. - 2. * near)
             foot[m] = blend(foot[m], np.broadcast_to(rb, foot[m].shape), near)
             s = (t[m] - a.off) / (b.on - a.off)
+            if low:
+                ankle[m], foot[m] = step_over(sole, b, stairs, low, s, ankle[m], foot[m])
             bend0 = log(ra.T @ ta)
             relax = np.exp(-(s / .28) ** 1.6)
             toes[m] = foot[m] @ exp(relax[:, None] * bend0)

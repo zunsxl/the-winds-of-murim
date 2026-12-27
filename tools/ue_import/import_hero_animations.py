@@ -2,6 +2,7 @@
 
   python tools/ue_import/import_hero_animations.py            import, then verify in a second editor session
   python tools/ue_import/import_hero_animations.py verify     check the saved assets only
+  python tools/ue_import/import_hero_animations.py import,verify Jog,Land     import only these clips, then verify all of them
 
 Reads Staging/Characters/HuaYan/Animations/*.fbx, joints.json beside them and Content/Data/HeroAnimation.json. The mesh and
 skeleton must already be imported by import_hero_character.py. Runs Unreal through tools/shuangjin/common/dcc.py. The same
@@ -102,17 +103,25 @@ def plan(argument: str) -> list[list[str]]:
     return [[s] for s in STEPS if s in steps]
 
 
+def chosen(clips: list[dict], names: str = "") -> list[dict]:
+    """The clips named in a comma-separated list, or all of them."""
+    wanted = [n for n in names.split(",") if n]
+    if unknown := set(wanted) - {c["name"] for c in clips}:
+        raise SystemExit(f"Unknown clips {sorted(unknown)}")
+    return [c for c in clips if not wanted or c["name"] in wanted]
+
+
 def missing(clips: list[dict], folder: Path = STAGE) -> list[str]:
     return [c["asset"] for c in clips if not (folder / f"{c['asset']}.fbx").is_file()]
 
 
-def launch(steps: list[str]) -> bool:
+def launch(steps: list[str], only: str = "") -> bool:
     log = ROOT / "Saved/HeroTeam/animation/logs" / f"ue-{'-'.join(steps)}.log"
     log.parent.mkdir(parents=True, exist_ok=True)
     cmd = [sys.executable, str(ROOT / "tools/shuangjin/common/dcc.py"), "ue", "/Engine/Maps/Templates/Template_Default",
            f"-ExecutePythonScript={Path(__file__).as_posix()}", "-unattended", "-nop4", "-nosplash", "-nosound", "-stdout",
            "-FullStdOutLogOutput", "-RenderOffscreen"]
-    env = {**os.environ, "HERO_CLIP_STEPS": ",".join(steps), "PYTHONDONTWRITEBYTECODE": "1"}
+    env = {**os.environ, "HERO_CLIP_STEPS": ",".join(steps), "HERO_CLIP_ONLY": only, "PYTHONDONTWRITEBYTECODE": "1"}
     bad, done = [], False
     with log.open("w", encoding="utf8", errors="replace") as out, subprocess.Popen(
             cmd, cwd=ROOT, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
@@ -180,13 +189,14 @@ def replace_clips(clips: list[dict], run, folder: Path = CONTENT, aside: Path = 
     return good
 
 
-def main(argument: str = "") -> int:
+def main(argument: str = "", only: str = "") -> int:
     clips = load_facts()
+    fresh = chosen(clips, only)
     sessions = plan(argument)
     if absent := missing(clips):
         raise SystemExit(f"Run tools/dcc/hero/animation first. Missing {absent}")
     for steps in sessions:
-        if not (replace_clips(clips, launch) if steps == ["import"] else launch(steps)):
+        if not (replace_clips(fresh, lambda s: launch(s, only)) if steps == ["import"] else launch(steps)):
             return 1
     return 0
 
@@ -307,7 +317,10 @@ def inside() -> None:
     try:
         clips = load_facts()
         for step in os.environ["HERO_CLIP_STEPS"].split(","):
-            {"import": step_import, "verify": step_verify}[step](clips)
+            if step == "import":
+                step_import(chosen(clips, os.environ.get("HERO_CLIP_ONLY", "")))
+            else:
+                step_verify(clips)
         say("COMPLETE")
     except Exception:
         ue.log_error("[CLIPS] " + traceback.format_exc())
@@ -323,4 +336,4 @@ except ImportError:
 if ue is not None and "HERO_CLIP_STEPS" in os.environ:
     inside()
 elif __name__ == "__main__":
-    raise SystemExit(main(*sys.argv[1:2]))
+    raise SystemExit(main(*sys.argv[1:3]))

@@ -62,6 +62,13 @@ class HeroClips(unittest.TestCase):
         with self.assertRaises(SystemExit):
             clips.plan("export")
 
+    def test_only_some_clips_can_be_imported(self):
+        rows = clips.load_facts()
+        self.assertEqual(clips.chosen(rows), rows)
+        self.assertEqual([c["name"] for c in clips.chosen(rows, "Land,Jog")], ["Jog", "Land"])
+        with self.assertRaises(SystemExit):
+            clips.chosen(rows, "Land,Dance")
+
     def test_turn_error_ignores_the_axis_convention(self):
         """A joint may rest any way round. Only its turn away from rest counts."""
         half = math.sqrt(.5)

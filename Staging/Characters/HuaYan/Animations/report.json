@@ -127,7 +127,7 @@
    "meets": "Fall",
    "phase": 0.0,
    "gap_cm": 0.0,
-   "joint": "foot_r"
+   "joint": "calf_twist_02_l"
   },
   {
    "clip": "JogStopL",
@@ -572,12 +572,12 @@
    "sole_low_r_cm": -0.0,
    "hand_clear_cm": {
     "l": [
-     3.83,
-     13
+     4.38,
+     12
     ],
     "r": [
-     2.33,
-     42
+     3.4,
+     38
     ]
    },
    "forearm_clear_cm": {
@@ -719,87 +719,87 @@
    "loop": true,
    "closure_cm": 0.0,
    "closure_deg": 0.0,
-   "velocity_jump_cm_s": 117.715,
-   "velocity_step_inside_cm_s": 354.459,
+   "velocity_jump_cm_s": 158.677,
+   "velocity_step_inside_cm_s": 334.895,
    "stride_cm": 118.0,
    "speed_cm_s": 177.0,
    "steps_per_sec": 3.0,
    "knee_l_deg": [
-    14.451,
-    117.64
+    14.725,
+    114.59
    ],
-   "knee_l_snap_deg": 17.899,
+   "knee_l_snap_deg": 18.858,
    "elbow_l_deg": [
-    107.0,
-    109.0
+    81.004,
+    98.996
    ],
    "swing_low_l_cm": 0.0,
    "drift_l_cm": 0.239,
    "sole_low_l_cm": -0.0,
    "knee_r_deg": [
-    13.766,
-    129.264
+    13.813,
+    126.681
    ],
-   "knee_r_snap_deg": 15.965,
+   "knee_r_snap_deg": 16.239,
    "elbow_r_deg": [
-    104.0,
-    106.0
+    78.005,
+    95.996
    ],
    "swing_low_r_cm": 0.0,
    "drift_r_cm": 0.238,
    "sole_low_r_cm": -0.0,
    "hand_clear_cm": {
     "l": [
-     0.91,
-     34
+     2.75,
+     30
     ],
     "r": [
-     2.3,
-     13
+     6.67,
+     9
     ]
    },
    "forearm_clear_cm": {
     "l": [
-     2.04,
+     1.93,
      8
     ],
     "r": [
-     4.88,
-     6
+     5.19,
+     27
     ]
    },
    "armlet_clear_cm": {
     "l": [
-     0.57,
+     0.56,
      10
     ],
     "r": [
-     0.66,
-     37
+     0.56,
+     38
     ]
    },
    "hair_clear_cm": {
     "l": [
-     -1.35,
-     11
+     -1.3,
+     27
     ],
     "r": [
-     -1.04,
-     24
+     -1.08,
+     27
     ]
    },
    "head_height_cm": [
-    131.125,
-    135.989
+    131.59,
+    136.294
    ],
    "pelvis_height_cm": [
-    78.075,
-    82.164
+    78.191,
+    82.174
    ],
-   "trunk_lean_deg": 19.692,
+   "trunk_lean_deg": 18.251,
    "faults": [],
    "source": "Male2_C3_Run",
-   "export_error_cm": 0.00031
+   "export_error_cm": 0.00027
   },
   {
    "clip": "StairDownJog",
@@ -897,53 +897,53 @@
    "loop": true,
    "closure_cm": 0.0,
    "closure_deg": 0.0,
-   "velocity_jump_cm_s": 105.798,
-   "velocity_step_inside_cm_s": 358.506,
+   "velocity_jump_cm_s": 313.832,
+   "velocity_step_inside_cm_s": 324.585,
    "stride_cm": 177.0,
    "speed_cm_s": 331.875,
    "steps_per_sec": 3.75,
    "knee_l_deg": [
-    10.462,
-    117.233
+    10.628,
+    119.224
    ],
-   "knee_l_snap_deg": 10.391,
+   "knee_l_snap_deg": 10.509,
    "elbow_l_deg": [
-    117.0,
-    117.0
+    92.0,
+    108.0
    ],
    "swing_low_l_cm": 0.0,
    "drift_l_cm": 0.062,
    "sole_low_l_cm": -0.0,
    "knee_r_deg": [
-    10.434,
-    128.236
+    10.588,
+    130.036
    ],
-   "knee_r_snap_deg": 11.065,
+   "knee_r_snap_deg": 11.226,
    "elbow_r_deg": [
-    114.0,
-    114.0
+    89.0,
+    105.0
    ],
    "swing_low_r_cm": 0.0,
-   "drift_r_cm": 0.063,
+   "drift_r_cm": 0.062,
    "sole_low_r_cm": -0.0,
    "hand_clear_cm": {
     "l": [
-     1.54,
-     26
+     3.06,
+     24
     ],
     "r": [
-     1.71,
-     10
+     4.97,
+     8
     ]
    },
    "forearm_clear_cm": {
     "l": [
-     3.06,
+     2.66,
      5
     ],
     "r": [
-     4.85,
-     6
+     5.35,
+     21
     ]
    },
    "armlet_clear_cm": {
@@ -952,32 +952,32 @@
      8
     ],
     "r": [
-     0.53,
+     0.51,
      25
     ]
    },
    "hair_clear_cm": {
     "l": [
-     -1.49,
-     8
+     -1.06,
+     7
     ],
     "r": [
-     -1.1,
-     20
+     -1.07,
+     21
     ]
    },
    "head_height_cm": [
-    128.202,
-    135.836
+    128.943,
+    136.35
    ],
    "pelvis_height_cm": [
-    76.537,
-    83.332
+    76.698,
+    83.349
    ],
-   "trunk_lean_deg": 22.826,
+   "trunk_lean_deg": 20.667,
    "faults": [],
    "source": "Male2_C3_Run",
-   "export_error_cm": 0.0003
+   "export_error_cm": 0.00029
   },
   {
    "clip": "StairDownSprint",
@@ -2308,25 +2308,25 @@
    "seconds": 0.333,
    "loop": false,
    "knee_l_deg": [
-    10.604,
+    10.525,
     69.268
    ],
-   "knee_l_snap_deg": 15.398,
+   "knee_l_snap_deg": 16.534,
    "elbow_l_deg": [
-    25.742,
-    52.0
+    27.761,
+    73.966
    ],
    "swing_low_l_cm": 0.0,
    "drift_l_cm": 0.0,
    "sole_low_l_cm": null,
    "knee_r_deg": [
-    11.17,
+    10.925,
     61.19
    ],
-   "knee_r_snap_deg": 19.593,
+   "knee_r_snap_deg": 20.665,
    "elbow_r_deg": [
-    21.701,
-    46.0
+    26.399,
+    58.003
    ],
    "swing_low_r_cm": 0.0,
    "drift_r_cm": 0.0,
@@ -2353,36 +2353,36 @@
    },
    "armlet_clear_cm": {
     "l": [
-     0.62,
-     1
+     0.64,
+     0
     ],
     "r": [
-     0.8,
-     1
+     0.86,
+     0
     ]
    },
    "hair_clear_cm": {
     "l": [
-     3.81,
-     3
+     7.13,
+     2
     ],
     "r": [
-     1.85,
-     3
+     3.55,
+     2
     ]
    },
    "head_height_cm": [
-    116.678,
+    120.928,
     143.258
    ],
    "pelvis_height_cm": [
-    59.371,
+    63.313,
     85.515
    ],
-   "trunk_lean_deg": 2.177,
+   "trunk_lean_deg": 1.039,
    "faults": [],
    "source": "keyed over Idle, both feet",
-   "export_error_cm": 0.00018
+   "export_error_cm": 0.00017
   },
   {
    "clip": "Fall",

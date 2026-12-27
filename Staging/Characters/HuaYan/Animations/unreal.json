@@ -70,7 +70,7 @@
    "joints": 89,
    "raw": {
     "cm": 0.0001,
-    "cm_at": "middle_01_r at key 22",
+    "cm_at": "index_03_r at key 45",
     "deg": 0.008,
     "deg_at": "thigh_twist_01_l at key 52"
    },
@@ -108,15 +108,15 @@
    "joints": 89,
    "raw": {
     "cm": 0.0001,
-    "cm_at": "index_03_r at key 10",
-    "deg": 0.0006,
-    "deg_at": "pinky_01_r at key 20"
+    "cm_at": "ring_03_r at key 15",
+    "deg": 0.0004,
+    "deg_at": "ring_03_r at key 5"
    },
    "compressed": {
-    "cm": 0.0092,
-    "cm_at": "ball_r at key 20",
-    "deg": 0.1617,
-    "deg_at": "thigh_twist_02_r at key 25"
+    "cm": 0.0078,
+    "cm_at": "ik_hand_l at key 30",
+    "deg": 0.164,
+    "deg_at": "thigh_twist_01_l at key 25"
    }
   },
   {
@@ -146,15 +146,15 @@
    "joints": 89,
    "raw": {
     "cm": 0.0001,
-    "cm_at": "index_03_r at key 12",
-    "deg": 0.0004,
-    "deg_at": "foot_r at key 8"
+    "cm_at": "middle_02_r at key 12",
+    "deg": 0.0027,
+    "deg_at": "thigh_twist_01_l at key 12"
    },
    "compressed": {
-    "cm": 0.0073,
-    "cm_at": "ball_r at key 24",
-    "deg": 0.1712,
-    "deg_at": "thigh_twist_01_r at key 24"
+    "cm": 0.0091,
+    "cm_at": "ball_l at key 24",
+    "deg": 0.1546,
+    "deg_at": "thigh_twist_01_r at key 20"
    }
   },
   {
@@ -468,16 +468,16 @@
    "sampled_keys": 9,
    "joints": 89,
    "raw": {
-    "cm": 0.0002,
-    "cm_at": "ring_03_r at key 5",
-    "deg": 0.0071,
-    "deg_at": "calf_twist_02_r at key 8"
+    "cm": 0.0001,
+    "cm_at": "ring_03_r at key 15",
+    "deg": 0.0007,
+    "deg_at": "upperarm_twist_02_r at key 0"
    },
    "compressed": {
-    "cm": 0.0094,
-    "cm_at": "index_03_l at key 15",
-    "deg": 0.1799,
-    "deg_at": "lowerarm_twist_02_r at key 2"
+    "cm": 0.0097,
+    "cm_at": "index_03_l at key 12",
+    "deg": 0.1577,
+    "deg_at": "lowerarm_twist_02_l at key 2"
    }
   },
   {

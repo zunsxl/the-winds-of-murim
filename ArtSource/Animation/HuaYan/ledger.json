@@ -5,7 +5,7 @@
   "licence_url": "https://creativecommons.org/licenses/by/3.0/",
   "licence_wording": "Open Motion Project by ACCAD/The Ohio State University is licensed under a Creative Commons Attribution 3.0 Unported License.",
   "read_on": "2026-12-26",
-  "changes": "Retargeted to Hua Yan, cut, blended, mirrored where stated, re-timed and given new footfalls. Legs, hips and trunk follow the takes, with the knees kept from falling inward. The arms, hands and shoulders are keyed by project script, except in JumpRise. JumpRiseStand, Fall, Land, IdleShift and the four turns on the spot are keyed by project script over Idle.",
+  "changes": "Retargeted to Hua Yan, cut, blended, mirrored where stated, re-timed and given new footfalls. Legs, hips and trunk follow the takes, with the knees kept from falling inward and, in StairUpJog and StairUpSprint, the swinging foot led closer over the steps. The arms, hands and shoulders are keyed by project script, except in JumpRise. JumpRiseStand, Fall, Land, IdleShift and the four turns on the spot are keyed by project script over Idle.",
   "line_endings": "The takes are stored with LF line endings so that Git keeps their hashes. Nothing else in them was changed.",
   "archives": [
     {

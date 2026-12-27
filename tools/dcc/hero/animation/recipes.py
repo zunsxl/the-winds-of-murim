@@ -1,5 +1,5 @@
 """What every clip is made from. Times are seconds in the captured take."""
-from arms import LOOSE, SOFT, Swing
+from arms import LOOSE, OPEN, SOFT, Swing
 from loops import Gait
 
 CALIBRATION = {"Female1": "Female1_A01_Stand", "Male1": "Male1_A1_Stand", "Male2": "Male2_A1_Stand"}
@@ -12,10 +12,11 @@ SQUARE = (3.13, 1.83)
 WALK_ARMS = Swing((-4., 14.), (26., 8.), (10.5, 0.), (-25., 12.), palm=2., curl=SOFT, shoulder=-2., uneven=(1.5, -2., 3., 4.5, 22., -11.))
 JOG_ARMS = Swing((-8., 22.), (100., 2.), (9., -1.5), (4., 13.), curl=SOFT, uneven=(1., -2., -3., 4.7, 0., 0.))
 SPRINT_ARMS = Swing((-8., 32.), (107., 0.), (10., -.5), (4., 13.), palm=6., curl=LOOSE, uneven=(1., -2., -3., 5., 0., 0.))
-# Uphill the knees rise towards the hands, so the arms work a little further forward and higher.
-CLIMB_WALK_ARMS = Swing((0., 13.), (29., 8.), (11., 0.), (-29., 9.), palm=2., curl=SOFT, shoulder=-2., uneven=(1.5, -2., 3., 4.5, 26., -8.))
-CLIMB_JOG_ARMS = Swing((0., 22.), (108., 1.), (9.6, -1.5), (1., 10.), curl=SOFT, uneven=(1., -2., -3., 4.7, 0., 0.))
-CLIMB_SPRINT_ARMS = Swing((6., 25.), (117., 0.), (10.8, -1.), (-3., 9.), curl=SOFT, uneven=(1., -2., -3., 4., 0., 0.))
+# Uphill the knees rise towards the hands, so the arms work a little further forward. The forearms open to the sides on their
+# way back, which shows the open hands from behind and keeps them off the hips.
+CLIMB_WALK_ARMS = Swing((0., 13.), (29., 8.), (11., 0.), (-29., 9.), palm=2., curl=OPEN, shoulder=-2., uneven=(1.5, -2., 3., 4.5, 26., -8.))
+CLIMB_JOG_ARMS = Swing((2., 22.), (90., 9.), (9.8, -1.5), (-5., 10.), palm=5., curl=OPEN, uneven=(1., -2., -3., 4.9, 0., 0.))
+CLIMB_SPRINT_ARMS = Swing((6., 25.), (100., 8.), (10.8, -1.), (-7., 9.), palm=5., curl=OPEN, uneven=(1., -2., -3., 4., 0., 0.))
 
 LOOPS = [
     Gait("Walk", "Male2_B3_Walk", (78 / 120, 152 / 120, 140 / 120, 214 / 120, 201 / 120), 63, 140. / 1.9 * 2., (.60, .60),
@@ -50,12 +51,12 @@ LOOPS += [
            arms=CLIMB_WALK_ARMS, head=.3, straight=.985, lift=3.),
     stairs("StairDownWalk", WALK, 60, 1, -1, .60, DOWN, fore=-1., track=7., harmonics=9, bounce=.4, lean=(0., 3., -4.),
            arms=WALK_ARMS, head=.3, straight=.985, lift=2.),
-    stairs("StairUpJog", RUN, 40, 2, 1, .38, UP_RUN, fore=4., track=5.5, harmonics=6, bounce=.4, lean=(6., 16., 13.),
-           arms=CLIMB_JOG_ARMS, chest=.85, tidy=-2., head=.3, straight=.98, lift=3.),
+    stairs("StairUpJog", RUN, 40, 2, 1, .38, UP_RUN, fore=4., track=5.5, harmonics=6, bounce=.4, lean=(2., 16., 13.),
+           arms=CLIMB_JOG_ARMS, chest=.85, tidy=2., head=.3, straight=.98, lift=3., low=(8., 35., 14., 6.)),
     stairs("StairDownJog", RUN, 40, 2, -1, .36, DOWN_RUN, fore=0., kick=.75, soft=.965, track=5.5, harmonics=6, bounce=.4, lean=(1., 5., -2.),
            arms=JOG_ARMS, chest=.85, tidy=1., head=.3, straight=.962, lift=2.),
-    stairs("StairUpSprint", RUN, 32, 3, 1, .31, UP_RUN, fore=5., track=5., harmonics=6, bounce=.35, lean=(8., 20., 16.),
-           arms=CLIMB_SPRINT_ARMS, chest=.85, tidy=-4., head=.3, straight=.98, lift=3.),
+    stairs("StairUpSprint", RUN, 32, 3, 1, .31, UP_RUN, fore=5., track=5., harmonics=6, bounce=.35, lean=(2., 20., 16.),
+           arms=CLIMB_SPRINT_ARMS, chest=.85, tidy=-1., head=.3, straight=.98, lift=3., low=(8., 35., 20., 7.)),
     stairs("StairDownSprint", RUN, 32, 3, -1, .32, DOWN_RUN, fore=0., kick=.7, soft=.955, track=5., harmonics=6, bounce=.4, lean=(2., 8., 2.),
            arms=SPRINT_ARMS, chest=.85, tidy=1., head=.3, straight=.962, lift=2.),
 ]

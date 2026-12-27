@@ -56,6 +56,7 @@ class Gait:
     sway: float = 1.
     lift: float = 1.2          # sole clearance in the swing
     upper: tuple | None = None # a second performance for the upper body: take, events, share
+    low: tuple | None = None   # keeps a climbing foot close over the step edges, see engine.step_over
     stairs: dict | None = None # tread, rise, treads per step (negative rise goes down)
     toe: float = 1.            # share of captured toe-out
     knee: float = 0.           # raise the swing foot by this much at mid swing
@@ -185,7 +186,7 @@ def build(rig: Rig, soles, gait: Gait, takes) -> Finished:
     if gait.stairs:
         x0, _, z0 = plan[0].at
         steps = lambda x: z0 + gait.stairs["rise"] * np.round((np.asarray(x) - x0) / gait.stairs["tread"])
-    target = engine.feet(rig, soles, plan, t, guides, turns, gait.lift, steps)
+    target = engine.feet(rig, soles, plan, t, guides, turns, gait.lift, steps, stairs=gait.stairs, low=gait.low)
     planted = {s: np.any([(t >= c.on - 1e-6) & (t <= c.off + 1e-6) for c in plan if c.side == s], 0) for s in "lr"}
     pelvis, drop = engine.settle(rig, turn, pelvis, target, planted, 1. / FPS, False, gait.straight)
     at = rig.forward(turn, pelvis)
