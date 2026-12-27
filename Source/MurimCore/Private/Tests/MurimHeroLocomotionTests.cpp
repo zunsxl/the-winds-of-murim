@@ -34,7 +34,10 @@ FMurimHeroIntent GaitIntent(EMurimHeroGait Gait, double YawDeg = 0.0)
 /** A hero on an endless flat floor that never gets in the way. */
 struct FFlatRun
 {
-	explicit FFlatRun(double InDt) : Dt(InDt) { Model.Reset(0.0); }
+	explicit FFlatRun(double InDt) : Dt(InDt)
+	{
+		Model.Reset(0.0);
+	}
 
 	void Step(const FMurimHeroIntent& Intent)
 	{
@@ -119,7 +122,8 @@ double AngleApart(double A, double B)
 } // namespace
 
 // T-CORE-21: Each gait holds its set speed within 3% and its step rate within 5% at 1/30, 1/60 and 1/120 s.
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroSpeedTest, "Murim.Core.Hero.T_CORE_21_SpeedAndRhythm", GMurimHeroMoveTestFlags)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroSpeedTest, "Murim.Core.Hero.T_CORE_21_SpeedAndRhythm",
+                                 GMurimHeroMoveTestFlags)
 bool FMurimHeroSpeedTest::RunTest(const FString& Parameters)
 {
 	const FMurimHeroMovementConfig C;
@@ -148,7 +152,8 @@ bool FMurimHeroSpeedTest::RunTest(const FString& Parameters)
 			         Near(Steps, Row.StepsPerSec, 0.05 * Row.StepsPerSec));
 			const FMurimHeroMotion& M = Run.Model.GetMotion();
 			TestEqual(TEXT("T-CORE-21 gait"), static_cast<int32>(M.Gait), static_cast<int32>(Row.Gait));
-			TestEqual(TEXT("T-CORE-21 steady"), static_cast<int32>(M.Phase), static_cast<int32>(EMurimHeroPhase::Steady));
+			TestEqual(TEXT("T-CORE-21 steady"), static_cast<int32>(M.Phase),
+			          static_cast<int32>(EMurimHeroPhase::Steady));
 			TestTrue(TEXT("T-CORE-21 reported rate"), Near(M.StepsPerSec, Row.StepsPerSec, 0.05 * Row.StepsPerSec));
 		}
 	}
@@ -174,7 +179,8 @@ bool FMurimHeroGaitChangeTest::RunTest(const FString& Parameters)
 			const double Taken = Run.TimeUntil(GaitIntent(Gait),
 			                                   [&](const FMurimHeroMotion& M)
 			                                   {
-				                                   Sharpest = FMath::Max(Sharpest, FMath::Abs(M.SpeedCmPerSec - Last) / Dt);
+				                                   Sharpest =
+				                                       FMath::Max(Sharpest, FMath::Abs(M.SpeedCmPerSec - Last) / Dt);
 				                                   Last = M.SpeedCmPerSec;
 				                                   return Near(M.SpeedCmPerSec, To, 1.0);
 			                                   });
@@ -209,7 +215,8 @@ bool FMurimHeroStartStopTest::RunTest(const FString& Parameters)
 			FFlatRun Run(Dt);
 			const FMurimHeroIntent Go = GaitIntent(Row.Gait);
 			const double Set = Run.Model.GetSetSpeedCmPerSec(Row.Gait);
-			const double Start = Run.TimeUntil(Go, [&](const FMurimHeroMotion& M) { return M.SpeedCmPerSec > Set - 0.5; });
+			const double Start =
+			    Run.TimeUntil(Go, [&](const FMurimHeroMotion& M) { return M.SpeedCmPerSec > Set - 0.5; });
 			TestTrue(At(*FString::Printf(TEXT("T-CORE-22 start %.3f of %.3f s"), Start, Row.StartSec), Dt),
 			         Near(Start, Row.StartSec, 0.05));
 			const double StartCm = Run.Pos.X - Set * (Start - Row.StartSec);
@@ -218,7 +225,8 @@ bool FMurimHeroStartStopTest::RunTest(const FString& Parameters)
 
 			Run.Run(Go, 1.0);
 			const double StopFrom = Run.Pos.X;
-			const double Stop = Run.TimeUntil(FMurimHeroIntent{}, [](const FMurimHeroMotion& M) { return M.SpeedCmPerSec < 0.5; });
+			const double Stop =
+			    Run.TimeUntil(FMurimHeroIntent{}, [](const FMurimHeroMotion& M) { return M.SpeedCmPerSec < 0.5; });
 			TestTrue(At(*FString::Printf(TEXT("T-CORE-22 stop %.3f of %.3f s"), Stop, Row.StopSec), Dt),
 			         Near(Stop, Row.StopSec, 0.05));
 			TestTrue(At(*FString::Printf(TEXT("T-CORE-22 stop %.1f of %.1f cm"), Run.Pos.X - StopFrom, Row.StopCm), Dt),
@@ -272,8 +280,11 @@ bool FMurimHeroTurnTest::RunTest(const FString& Parameters)
 					{
 						Run.Step(GaitIntent(Gait, Turn));
 						const FMurimHeroMotion& M = Run.Model.GetMotion();
-						const double Apart = M.SpeedCmPerSec > 1.0 ? AngleApart(M.FacingYawDeg, MurimCoreMath::Atan2Deg(
-						                                                     M.VelocityCmPerSec.Y, M.VelocityCmPerSec.X)) : 0.0;
+						const double Apart =
+						    M.SpeedCmPerSec > 1.0
+						        ? AngleApart(M.FacingYawDeg,
+						                     MurimCoreMath::Atan2Deg(M.VelocityCmPerSec.Y, M.VelocityCmPerSec.X))
+						        : 0.0;
 						(M.Phase == EMurimHeroPhase::Pivot ? WorstGlide : WorstApart) =
 						    FMath::Max(M.Phase == EMurimHeroPhase::Pivot ? WorstGlide : WorstApart,
 						               M.Phase == EMurimHeroPhase::Pivot
@@ -283,7 +294,8 @@ bool FMurimHeroTurnTest::RunTest(const FString& Parameters)
 					}
 					const FString Case = FString::Printf(TEXT("T-CORE-23 gait %d, %.0f deg after %.1f s at 1/%.0f"),
 					                                     static_cast<int32>(Gait), Turn, Before, 1.0 / Dt);
-					TestTrue(Case + FString::Printf(TEXT(": legs %.2f deg off the way"), WorstApart), WorstApart <= 1.0);
+					TestTrue(Case + FString::Printf(TEXT(": legs %.2f deg off the way"), WorstApart),
+					         WorstApart <= 1.0);
 					TestTrue(Case + FString::Printf(TEXT(": %.0f cm/s sideways in a pivot"), WorstGlide),
 					         WorstGlide <= 0.35 * Set);
 					TestTrue(Case + TEXT(": torso leads, within its limit"),
@@ -346,7 +358,9 @@ bool FMurimHeroReverseKeyTest::RunTest(const FString& Parameters)
 					const double Taken = Run->TimeUntil(GaitIntent(Gait, 180.0), [&](const FMurimHeroMotion& M)
 					                                    { return M.VelocityCmPerSec.X < -(Set - 1.0); });
 					TestTrue(At(*FString::Printf(TEXT("T-CORE-23 gait %d reversed after %.2f s takes %.3f s"),
-					                             static_cast<int32>(Gait), Wait, Taken), Dt), Taken <= 0.70);
+					                             static_cast<int32>(Gait), Wait, Taken),
+					            Dt),
+					         Taken <= 0.70);
 				}
 			}
 		}
@@ -414,7 +428,8 @@ bool FMurimHeroRandomKeysTest::RunTest(const FString& Parameters)
 }
 
 // T-CORE-24: Jump height 55 cm and 0.67 s within 5%. Every press inside the early and late windows jumps. No lockout.
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroJumpTest, "Murim.Core.Hero.T_CORE_24_JumpAndItsWindows", GMurimHeroMoveTestFlags)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroJumpTest, "Murim.Core.Hero.T_CORE_24_JumpAndItsWindows",
+                                 GMurimHeroMoveTestFlags)
 bool FMurimHeroJumpTest::RunTest(const FString& Parameters)
 {
 	for (const double Dt : TimeSteps)
@@ -469,7 +484,8 @@ bool FMurimHeroJumpTest::RunTest(const FString& Parameters)
 				          Late.Model.GetMotion().bJumpStarted, AfterSec <= 0.10);
 			}
 			Late.Step(Press);
-			TestFalse(TEXT("T-CORE-24 no second jump in the air"), AfterSec <= 0.10 && Late.Model.GetMotion().bJumpStarted);
+			TestFalse(TEXT("T-CORE-24 no second jump in the air"),
+			          AfterSec <= 0.10 && Late.Model.GetMotion().bJumpStarted);
 		}
 	}
 	return !HasAnyErrors();
@@ -511,13 +527,14 @@ bool FMurimHeroAirTest::RunTest(const FString& Parameters)
 		Standing.Step(Press);
 		Press.bJumpPressed = false;
 		Standing.Run(Press, 0.4);
-		TestTrue(At(TEXT("T-CORE-24 air control"), Dt), Near(Standing.Model.GetMotion().SpeedCmPerSec, 500.0 * (0.4 + Dt), 5.0));
+		TestTrue(At(TEXT("T-CORE-24 air control"), Dt),
+		         Near(Standing.Model.GetMotion().SpeedCmPerSec, 500.0 * (0.4 + Dt), 5.0));
 	}
 	return !HasAnyErrors();
 }
 
-// T-CORE-24: Telling the model of a landing at once changes when the motion says so, and nothing else: the same path, the
-// same jumps out of every early press, at every time step.
+// T-CORE-24: Telling the model of a landing at once changes when the motion says so, and nothing else: the same path,
+// the same jumps out of every early press, at every time step.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroLandingFrameTest, "Murim.Core.Hero.T_CORE_24_LandingIsKnownInItsFrame",
                                  GMurimHeroMoveTestFlags)
 bool FMurimHeroLandingFrameTest::RunTest(const FString& Parameters)
@@ -544,16 +561,19 @@ bool FMurimHeroLandingFrameTest::RunTest(const FString& Parameters)
 					{
 						Intent = FMurimHeroIntent{};
 					}
-					Intent.bJumpPressed = Idx == FMath::RoundToInt32(0.3 / Dt) || Idx == FMath::RoundToInt32(0.3 / Dt) + PressStep;
+					Intent.bJumpPressed =
+					    Idx == FMath::RoundToInt32(0.3 / Dt) || Idx == FMath::RoundToInt32(0.3 / Dt) + PressStep;
 					Late.Step(Intent);
 					Now.Step(Intent);
 					Jumps[0] += Late.Model.GetMotion().bJumpStarted ? 1 : 0;
 					Jumps[1] += Now.Model.GetMotion().bJumpStarted ? 1 : 0;
 					Apart = FMath::Max(Apart, Size2D(FMurimVec2{Late.Pos.X - Now.Pos.X, Late.Pos.Y - Now.Pos.Y}));
-					SpeedApart = FMath::Max(SpeedApart, FMath::Abs(Late.Model.GetMotion().SpeedCmPerSec - Now.Model.GetMotion().SpeedCmPerSec));
+					SpeedApart = FMath::Max(SpeedApart, FMath::Abs(Late.Model.GetMotion().SpeedCmPerSec -
+					                                               Now.Model.GetMotion().SpeedCmPerSec));
 					FramesLate += Now.Ground.bGrounded != Now.Model.GetMotion().bGrounded ? 1 : 0;
 				}
-				const FString Case = At(*FString::Printf(TEXT("T-CORE-24 second press %.3f s later, keys %d"), PressStep * Dt, Keys), Dt);
+				const FString Case = At(
+				    *FString::Printf(TEXT("T-CORE-24 second press %.3f s later, keys %d"), PressStep * Dt, Keys), Dt);
 				TestEqual(Case + TEXT(": as many jumps"), Jumps[1], Jumps[0]);
 				TestTrue(Case + FString::Printf(TEXT(": %.4f cm and %.4f cm/s apart"), Apart, SpeedApart),
 				         Apart < 1.0e-6 && SpeedApart < 1.0e-6);
@@ -606,7 +626,8 @@ bool FMurimHeroStairsTest::RunTest(const FString& Parameters)
 				         Near(Speed, Wanted, 0.03 * Wanted));
 				TestTrue(At(*FString::Printf(TEXT("T-CORE-25 %.3f treads a step"), TreadsPerStep), Dt),
 				         Near(TreadsPerStep, Row.Treads, 0.05 * Row.Treads));
-				TestTrue(TEXT("T-CORE-25 eased on"), Sharpest <= 1.55 * (Run.Model.GetConfig().SprintSpeedCmPerSec) / 0.3);
+				TestTrue(TEXT("T-CORE-25 eased on"),
+				         Sharpest <= 1.55 * (Run.Model.GetConfig().SprintSpeedCmPerSec) / 0.3);
 				const FMurimHeroMotion& M = Run.Model.GetMotion();
 				TestTrue(TEXT("T-CORE-25 reports the flight"), M.bStairs && Near(M.TreadDepthCm, 29.5, 0.1) &&
 				                                                   Near(M.RiseCm, Rise, 0.1) &&
@@ -621,7 +642,8 @@ bool FMurimHeroStairsTest::RunTest(const FString& Parameters)
 	return !HasAnyErrors();
 }
 
-// T-CORE-26: The stride follows the ground really covered, and a stop or a pivot brakes on the strike of the named foot.
+// T-CORE-26: The stride follows the ground really covered, and a stop or a pivot brakes on the strike of the named
+// foot.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroStrideTest, "Murim.Core.Hero.T_CORE_26_StrideFollowsTheGround",
                                  GMurimHeroMoveTestFlags)
 bool FMurimHeroStrideTest::RunTest(const FString& Parameters)
@@ -639,7 +661,8 @@ bool FMurimHeroStrideTest::RunTest(const FString& Parameters)
 			const double Gained = Half.GetMotion().Stride01 - Before;
 			Strides += Gained < 0.0 ? Gained + 1.0 : Gained;
 		}
-		TestTrue(At(*FString::Printf(TEXT("T-CORE-26 %.2f strides at half the ground"), Strides), Dt), Near(Strides, 3.75, 0.2));
+		TestTrue(At(*FString::Printf(TEXT("T-CORE-26 %.2f strides at half the ground"), Strides), Dt),
+		         Near(Strides, 3.75, 0.2));
 
 		for (const EMurimHeroGait Gait : {EMurimHeroGait::Walk, EMurimHeroGait::Jog, EMurimHeroGait::Sprint})
 		{
@@ -649,14 +672,16 @@ bool FMurimHeroStrideTest::RunTest(const FString& Parameters)
 				Run.Run(GaitIntent(Gait), 0.5 + Extra / 30.0);
 				const double From = Run.Strides;
 				bool bNamedLeft = true;
-				Run.TimeUntil(FMurimHeroIntent{}, [&](const FMurimHeroMotion& M)
+				Run.TimeUntil(FMurimHeroIntent{},
+				              [&](const FMurimHeroMotion& M)
 				              {
 					              bNamedLeft = M.Phase == EMurimHeroPhase::Stop ? M.bPlantLeft : bNamedLeft;
 					              return M.Phase == EMurimHeroPhase::Idle;
 				              });
 				const FMurimHeroMotion& M = Run.Model.GetMotion();
 				TestTrue(At(*FString::Printf(TEXT("T-CORE-26 stops on the %s strike, at %.3f"),
-				                             bNamedLeft ? TEXT("left") : TEXT("right"), M.Stride01), Dt),
+				                             bNamedLeft ? TEXT("left") : TEXT("right"), M.Stride01),
+				            Dt),
 				         Near(M.Stride01, bNamedLeft ? 0.0 : 0.5, 1.0e-6));
 				TestTrue(At(*FString::Printf(TEXT("T-CORE-26 %.2f strides to stop"), Run.Strides - From), Dt),
 				         Run.Strides - From > -0.13 && Run.Strides - From < 0.65);

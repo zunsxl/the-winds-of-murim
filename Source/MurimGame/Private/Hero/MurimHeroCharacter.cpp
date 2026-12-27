@@ -22,15 +22,16 @@ namespace
 const TCHAR* const HeroMeshPackage = TEXT("/Game/Characters/HuaYan/SK_HuaYan");
 
 constexpr double SafeCheckEverySec = 0.25;
-constexpr double WideRoomCm = 160.0;     // No edge within this, where the place has the room
-constexpr double MostWayBackCm = 1000.0; // On a long pier or ledge, level ground with an edge near beats going back further
+constexpr double WideRoomCm = 160.0; // No edge within this, where the place has the room
+constexpr double MostWayBackCm =
+    1000.0; // On a long pier or ledge, level ground with an edge near beats going back further
 constexpr double SafeDropCm = 50.0;
 constexpr double SafeAboveWaterCm = 15.0;
 constexpr double SafeInsideEdgeCm = 60.0;
 constexpr double StandAfterRescueSec = 0.35;
 
 constexpr double ChestCm = 125.0;
-constexpr double SlowestDoorSec = 0.75;  // A courtyard gate. Reached this early, it is open when the hero arrives
+constexpr double SlowestDoorSec = 0.75; // A courtyard gate. Reached this early, it is open when the hero arrives
 constexpr double DoorSweepCm = 30.0;
 constexpr double MovingCmPerSec = 50.0;
 
@@ -55,7 +56,8 @@ double RestPoseYawDeg(const USkeletalMesh& Mesh)
 	{
 		return 0.0;
 	}
-	const FVector Across = Mesh.GetComposedRefPoseMatrix(Right).GetOrigin() - Mesh.GetComposedRefPoseMatrix(Left).GetOrigin();
+	const FVector Across =
+	    Mesh.GetComposedRefPoseMatrix(Right).GetOrigin() - Mesh.GetComposedRefPoseMatrix(Left).GetOrigin();
 	return Across.Size2D() > 1.0 ? FMath::RadiansToDegrees(FMath::Atan2(Across.Y, Across.X)) - 90.0 : 0.0;
 }
 } // namespace
@@ -101,8 +103,8 @@ void AMurimHeroCharacter::LoadBody()
 	double YawDeg = 0.0;
 	if (!Body->GetSkeletalMeshAsset() && FPackageName::DoesPackageExist(HeroMeshPackage))
 	{
-		const TSoftObjectPtr<USkeletalMesh> Asset{
-		    FSoftObjectPath(FString::Printf(TEXT("%s.%s"), HeroMeshPackage, *FPackageName::GetShortName(HeroMeshPackage)))};
+		const TSoftObjectPtr<USkeletalMesh> Asset{FSoftObjectPath(
+		    FString::Printf(TEXT("%s.%s"), HeroMeshPackage, *FPackageName::GetShortName(HeroMeshPackage)))};
 		Body->SetSkeletalMeshAsset(Asset.LoadSynchronous());
 	}
 	if (const USkeletalMesh* Shape = Body->GetSkeletalMeshAsset())
@@ -162,8 +164,9 @@ bool AMurimHeroCharacter::FindFloor(const FVector& NearFeetCm, FVector& OutFeetC
 	{
 		const FVector From = NearFeetCm + FVector(0.0, 0.0, Half + Above);
 		FHitResult Hit;
-		if (World && World->SweepSingleByChannel(Hit, From, From - FVector(0.0, 0.0, Above + Step), FQuat::Identity,
-		                                         ECC_Pawn, Shape, Params, Responses) &&
+		if (World &&
+		    World->SweepSingleByChannel(Hit, From, From - FVector(0.0, 0.0, Above + Step), FQuat::Identity, ECC_Pawn,
+		                                Shape, Params, Responses) &&
 		    !Hit.bStartPenetrating && Hit.ImpactNormal.Z >= HeroMovement->GetWalkableFloorZ() &&
 		    !IsFurniture(Hit.GetComponent()))
 		{
@@ -297,9 +300,9 @@ FMurimDoorBody AMurimHeroCharacter::GetDoorBody() const
 void AMurimHeroCharacter::RefreshDoorTarget()
 {
 	const FMurimHeroMotion& Motion = GetMotion();
-	const double Reach = FMath::Max(HeroMovement->GetHeroConfig().DoorReachCm,
-	                                Motion.SpeedCmPerSec * SlowestDoorSec +
-	                                    2.0 * GetCapsuleComponent()->GetScaledCapsuleRadius());
+	const double Reach =
+	    FMath::Max(HeroMovement->GetHeroConfig().DoorReachCm,
+	               Motion.SpeedCmPerSec * SlowestDoorSec + 2.0 * GetCapsuleComponent()->GetScaledCapsuleRadius());
 	const FVector2D Look = DirectionOf(HeroCamera->GetPose().YawDeg);
 	const FVector2D Facing = DirectionOf(Motion.FacingYawDeg);
 	const bool bMoving = Motion.SpeedCmPerSec > MovingCmPerSec;
@@ -326,10 +329,10 @@ AMurimDoorActor* AMurimHeroCharacter::TraceDoor(const FVector2D& Direction, doub
 	const FVector End = Chest + FVector(Direction * ReachCm, 0.0);
 	const FCollisionQueryParams Params(SCENE_QUERY_STAT(MurimHeroDoorTrace), false, this);
 	FHitResult DoorHit;
-	const bool bHit = RadiusCm > 0.0
-	                      ? World->SweepSingleByChannel(DoorHit, Chest, End, FQuat::Identity, ECC_MurimInteractable,
-	                                                    FCollisionShape::MakeSphere(static_cast<float>(RadiusCm)), Params)
-	                      : World->LineTraceSingleByChannel(DoorHit, Chest, End, ECC_MurimInteractable, Params);
+	const bool bHit =
+	    RadiusCm > 0.0 ? World->SweepSingleByChannel(DoorHit, Chest, End, FQuat::Identity, ECC_MurimInteractable,
+	                                                 FCollisionShape::MakeSphere(static_cast<float>(RadiusCm)), Params)
+	                   : World->LineTraceSingleByChannel(DoorHit, Chest, End, ECC_MurimInteractable, Params);
 	AMurimDoorActor* Door = bHit ? Cast<AMurimDoorActor>(DoorHit.GetActor()) : nullptr;
 	if (!Door || Door->ActorHasTag(MurimSceneTags::OpenStorefront))
 	{
@@ -346,8 +349,8 @@ AMurimDoorActor* AMurimHeroCharacter::TraceDoor(const FVector2D& Direction, doub
 	}
 	const FVector ToDoor = DoorHit.ImpactPoint - Chest;
 	FHitResult Solid;
-	if (World->LineTraceSingleByChannel(Solid, Chest, DoorHit.ImpactPoint + ToDoor.GetSafeNormal() * 2.0, ECC_Visibility,
-	                                    Params) &&
+	if (World->LineTraceSingleByChannel(Solid, Chest, DoorHit.ImpactPoint + ToDoor.GetSafeNormal() * 2.0,
+	                                    ECC_Visibility, Params) &&
 	    Solid.GetActor() != Door && Solid.Distance + 5.0 < ToDoor.Size())
 	{
 		return nullptr;

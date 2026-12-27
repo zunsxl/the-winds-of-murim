@@ -44,7 +44,10 @@ struct FHeroSession
 		Scope.World->BeginPlay();
 		Mode = Scope.World->GetAuthGameMode<AMurimGameMode>();
 	}
-	bool IsReady() const { return Mode && Controller && Mode->GetGhostCamera(); }
+	bool IsReady() const
+	{
+		return Mode && Controller && Mode->GetGhostCamera();
+	}
 };
 } // namespace
 
@@ -88,7 +91,8 @@ bool FMurimHeroSessionTest::RunTest(const FString& Parameters)
 	FString FirstMap;
 	GConfig->GetString(TEXT("/Script/EngineSettings.GameMapsSettings"), TEXT("GameDefaultMap"), FirstMap, GEngineIni);
 	TestTrue(TEXT("The game starts on a map with the hero"),
-	         AMurimGameMode::GetPlayModeForMap(FPackageName::ObjectPathToPackageName(FirstMap)) == EMurimPlayMode::Hero);
+	         AMurimGameMode::GetPlayModeForMap(FPackageName::ObjectPathToPackageName(FirstMap)) ==
+	             EMurimPlayMode::Hero);
 
 	Mode.StartNewSession();
 	TestTrue(TEXT("A map other than the city keeps the free camera"), Mode.GetPlayMode() == EMurimPlayMode::Inspection);
@@ -165,8 +169,8 @@ bool FMurimHeroInputTest::RunTest(const FString& Parameters)
 			return Keys->GetMappings().ContainsByPredicate([&Key](const FEnhancedActionKeyMapping& Row)
 			                                               { return Row.Key == Key; });
 		};
-		for (const FKey& Key : {EKeys::W, EKeys::A, EKeys::S, EKeys::D, EKeys::Mouse2D, EKeys::LeftShift, EKeys::LeftAlt,
-		                        EKeys::SpaceBar, EKeys::E, EKeys::Q, EKeys::Home, EKeys::Escape})
+		for (const FKey& Key : {EKeys::W, EKeys::A, EKeys::S, EKeys::D, EKeys::Mouse2D, EKeys::LeftShift,
+		                        EKeys::LeftAlt, EKeys::SpaceBar, EKeys::E, EKeys::Q, EKeys::Home, EKeys::Escape})
 		{
 			TestTrue(*FString::Printf(TEXT("%s is mapped"), *Key.ToString()), Mapped(Key));
 		}

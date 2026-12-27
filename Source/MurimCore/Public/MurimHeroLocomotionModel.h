@@ -9,8 +9,8 @@
  *
  * Order each frame: Step, move the body by GetStepVelocity for the whole step, CommitResolved.
  * Motion.Gait names the gait being left during a stop and is Idle at rest. During Stop and Pivot, bPlantLeft names the
- * foot whose strike ends the braking, and Stride01 arrives at that strike (0 left, 0.5 right) as the speed reaches zero.
- * A step that had hardly begun may take a moment longer. Facing never turns faster than 1200 degrees a second.
+ * foot whose strike ends the braking, and Stride01 arrives at that strike (0 left, 0.5 right) as the speed reaches
+ * zero. A step that had hardly begun may take a moment longer. Facing never turns faster than 1200 degrees a second.
  */
 class MURIMCORE_API FMurimHeroLocomotionModel
 {
@@ -26,17 +26,27 @@ public:
 	void CommitResolved(const FMurimVec2& VelocityCmPerSec, double VerticalCmPerSec, double DeltaSeconds);
 
 	/**
-	 * After CommitResolved, when that move ended on the ground. The motion then says so in the same frame. Without it the
-	 * next Step finds out, with the same path and the same jump windows.
+	 * After CommitResolved, when that move ended on the ground. The motion then says so in the same frame. Without it
+	 * the next Step finds out, with the same path and the same jump windows.
 	 */
 	void CommitLanding();
 
-	const FMurimHeroMotion& GetMotion() const { return Motion; }
-	const FMurimHeroMovementConfig& GetConfig() const { return Config; }
+	const FMurimHeroMotion& GetMotion() const
+	{
+		return Motion;
+	}
+	const FMurimHeroMovementConfig& GetConfig() const
+	{
+		return Config;
+	}
 
 	/** Mean ground velocity over the last step. Motion.VelocityCmPerSec is the velocity at its end. */
-	const FMurimVec2& GetStepVelocity() const { return StepVelocity; }
-	/** Upward speed that leaves the ground, and the gravity that goes with it, for the configured height and air time. */
+	const FMurimVec2& GetStepVelocity() const
+	{
+		return StepVelocity;
+	}
+	/** Upward speed that leaves the ground, and the gravity that goes with it, for the configured height and air time.
+	 */
 	double GetJumpSpeedCmPerSec() const;
 	double GetGravityCmPerSec2() const;
 	/** Set speed of a gait on the ground the hero is on now. */
@@ -64,8 +74,14 @@ private:
 
 		double SpeedAt(double TimeSec) const;
 		double DistanceTo(double TimeSec) const;
-		double GetSpeed() const { return SpeedAt(ElapsedSec); }
-		double GetRemainingSec() const { return ElapsedSec < DurationSec ? DurationSec - ElapsedSec : 0.0; }
+		double GetSpeed() const
+		{
+			return SpeedAt(ElapsedSec);
+		}
+		double GetRemainingSec() const
+		{
+			return ElapsedSec < DurationSec ? DurationSec - ElapsedSec : 0.0;
+		}
 	};
 
 	struct FPivot

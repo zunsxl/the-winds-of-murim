@@ -9,25 +9,26 @@ constexpr double TraceDownCm = 95.0;
 constexpr double CoarseCm = 25.0;     // Shorter than any tread, so no flight slips between two looks
 constexpr double EdgeShare = 0.6;     // A riser shows at least this share of its height between two samples
 constexpr int32 RefineSteps = 4;      // 5 cm halved four times
-constexpr double MinGoodShare = 0.5;   // At least this much of a flight has to look like regular treads
-constexpr double MissedTreads = 2.4;   // One riser may be too worn to see
-constexpr int32 MaxSpread = 3;         // Samples that a worn riser can take
-constexpr double WornRiseShare = 1.2;  // Worn or buried steps in the city are up to this much over the highest rise
-constexpr double EndStepShare = 0.7;   // The end step of a flight is at least this much of a full one, a paving joint less
-constexpr int32 PlainTreads = 3;       // This many in a row are a flight, even in the narrow signal tower
-constexpr double SlitCm = 12.0;         // Joints between stones are up to 8 cm deep, the gap behind a low platform 16
-constexpr double NearSideCm = 40.0;     // Shorter runs are porches, 2.7 m wide, so one side always goes on this far
+constexpr double MinGoodShare = 0.5;  // At least this much of a flight has to look like regular treads
+constexpr double MissedTreads = 2.4;  // One riser may be too worn to see
+constexpr int32 MaxSpread = 3;        // Samples that a worn riser can take
+constexpr double WornRiseShare = 1.2; // Worn or buried steps in the city are up to this much over the highest rise
+constexpr double EndStepShare =
+    0.7;                            // The end step of a flight is at least this much of a full one, a paving joint less
+constexpr int32 PlainTreads = 3;    // This many in a row are a flight, even in the narrow signal tower
+constexpr double SlitCm = 12.0;     // Joints between stones are up to 8 cm deep, the gap behind a low platform 16
+constexpr double NearSideCm = 40.0; // Shorter runs are porches, 2.7 m wide, so one side always goes on this far
 constexpr double FarSideCm = 80.0;
 constexpr double AlikeShare = 0.3;
 constexpr double SameTreadCm = 4.0;
 constexpr double SameGroundCm = 8.0;
-constexpr double MostSlant = 1.75;     // A flight taken at up to 60 degrees
+constexpr double MostSlant = 1.75; // A flight taken at up to 60 degrees
 constexpr double StraightCm = 10.0;
-constexpr double AheadSec = 0.22;     // The stride starts to change this long before the first riser
+constexpr double AheadSec = 0.22; // The stride starts to change this long before the first riser
 constexpr double AheadMinCm = 15.0;
 constexpr double AheadMaxCm = 130.0;
 constexpr double BehindCm = 12.0;
-constexpr double HoldCm = 18.0;        // A bad look at a cluttered tread does not end a flight
+constexpr double HoldCm = 18.0; // A bad look at a cluttered tread does not end a flight
 } // namespace
 
 void FMurimHeroStairProbe::Reset()
@@ -42,8 +43,8 @@ bool FMurimHeroStairProbe::SampleHeight(const FQuery& Query, double AlongCm, dou
 	const FVector At = Query.FeetCm + FVector(Query.Direction * AlongCm, 0.0);
 	FCollisionQueryParams Params(SCENE_QUERY_STAT(MurimHeroStairProbe), true, Query.Ignored);
 	FHitResult Hit;
-	if (!Query.World->LineTraceSingleByChannel(Hit, At + FVector(0.0, 0.0, TraceUpCm), At - FVector(0.0, 0.0, TraceDownCm),
-	                                           ECC_Pawn, Params, Query.Responses))
+	if (!Query.World->LineTraceSingleByChannel(Hit, At + FVector(0.0, 0.0, TraceUpCm),
+	                                           At - FVector(0.0, 0.0, TraceDownCm), ECC_Pawn, Params, Query.Responses))
 	{
 		return false;
 	}
@@ -74,7 +75,8 @@ void FMurimHeroStairProbe::SampleGround(const FQuery& Query)
 	{
 		Found[Idx] = SampleHeight(Query, Idx * SampleCm - BackCm, Heights[Idx]);
 	}
-	// Her foot spans a slit between two stones, so one sample that fell into it is no ground. A deeper gap is a real one.
+	// Her foot spans a slit between two stones, so one sample that fell into it is no ground. A deeper gap is a real
+	// one.
 	for (int32 Idx = 1; Idx + 1 < SampleCount; ++Idx)
 	{
 		const double Rim = FMath::Min(Heights[Idx - 1], Heights[Idx + 1]);
@@ -121,8 +123,7 @@ void FMurimHeroStairProbe::FindRisers(const FQuery& Query)
 		}
 		// A worn or rounded nosing can spread one riser over several samples.
 		const double Sign = Change > 0.0 ? 1.0 : -1.0;
-		const bool bFarFromLast =
-		    RiserCount == 0 || (Idx - 2) * SampleCm - BackCm > Risers[RiserCount - 1].AtCm;
+		const bool bFarFromLast = RiserCount == 0 || (Idx - 2) * SampleCm - BackCm > Risers[RiserCount - 1].AtCm;
 		const int32 Before = bFarFromLast && GoesOn(Idx - 1, Sign) ? Idx - 1 : Idx;
 		int32 After = Idx + 1;
 		while (After - Before < MaxSpread && GoesOn(After, Sign))
@@ -139,14 +140,15 @@ bool FMurimHeroStairProbe::AreNeighbours(const FRiser& A, const FRiser& B) const
 	const double Depth = B.AtCm - A.AtCm;
 	const double RiseA = FMath::Abs(A.Rise());
 	const double RiseB = FMath::Abs(B.Rise());
-	// Joints in the paving are up to 7.5 cm high, real steps 10 cm or more. The least rise lies between them, with no slack.
+	// Joints in the paving are up to 7.5 cm high, real steps 10 cm or more. The least rise lies between them, with no
+	// slack.
 	const bool bRisesFit = FMath::Min(RiseA, RiseB) >= Config.StairMinRiseCm &&
 	                       FMath::Max(RiseA, RiseB) <= WornRiseShare * Config.StairMaxRiseCm;
 	return A.Rise() * B.Rise() > 0.0 && bRisesFit && Depth >= Config.StairMinTreadCm && Depth <= Config.StairMaxTreadCm;
 }
 
-/** Follows risers of one direction from First, which has to start a regular tread. A gap of a missed riser is allowed, a
- *  landing is not. The flight ends at its last regular tread: a paving joint or a jar next to it is not part of it. */
+/** Follows risers of one direction from First, which has to start a regular tread. A gap of a missed riser is allowed,
+ * a landing is not. The flight ends at its last regular tread: a paving joint or a jar next to it is not part of it. */
 int32 FMurimHeroStairProbe::EndOfFlight(int32 First, FMurimHeroStairReading& Out) const
 {
 	int32 End = First;
@@ -181,7 +183,8 @@ int32 FMurimHeroStairProbe::EndOfFlight(int32 First, FMurimHeroStairReading& Out
 bool FMurimHeroStairProbe::IsNextStep(int32 Idx, int32 End, double DepthCm) const
 {
 	return Idx >= 0 && Idx < RiserCount && Risers[Idx].Rise() * Risers[End].Rise() > 0.0 &&
-	       FMath::Abs(Risers[Idx].Rise()) >= FMath::Max(EndStepShare * FMath::Abs(Risers[End].Rise()), Config.StairMinRiseCm) &&
+	       FMath::Abs(Risers[Idx].Rise()) >=
+	           FMath::Max(EndStepShare * FMath::Abs(Risers[End].Rise()), Config.StairMinRiseCm) &&
 	       FMath::Abs(FMath::Abs(Risers[Idx].AtCm - Risers[End].AtCm) - DepthCm) <= AlikeShare * DepthCm;
 }
 
@@ -229,26 +232,30 @@ double FMurimHeroStairProbe::LineHeight(int32 First, int32 Last, double DepthCm)
 	return Risers[Last].ToZ;
 }
 
-/** Finds the two known risers, by their heights, along a line beside the first. OutShiftCm is how far along they moved. */
+/** Finds the two known risers, by their heights, along a line beside the first. OutShiftCm is how far along they moved.
+ */
 bool FMurimHeroStairProbe::FindBeside(const FQuery& Query, double SideCm, const FRiser (&Known)[2], double& OutShiftCm)
 {
 	FQuery Beside = Query;
 	Beside.FeetCm += FVector(FVector2D(-Query.Direction.Y, Query.Direction.X) * SideCm, 0.0);
 	SampleGround(Beside);
 	FindRisers(Beside);
-	// The tread between the two risers has to be the same one. The ground at either end may be a street with its joints.
+	// The tread between the two risers has to be the same one. The ground at either end may be a street with its
+	// joints.
 	const auto IsLike = [&Known](const FRiser& First, const FRiser& Second)
 	{
-		return FMath::Abs(First.ToZ - Known[0].ToZ) <= SameTreadCm && FMath::Abs(Second.FromZ - Known[1].FromZ) <= SameTreadCm &&
-		       FMath::Abs(First.FromZ - Known[0].FromZ) <= SameGroundCm && FMath::Abs(Second.ToZ - Known[1].ToZ) <= SameGroundCm;
+		return FMath::Abs(First.ToZ - Known[0].ToZ) <= SameTreadCm &&
+		       FMath::Abs(Second.FromZ - Known[1].FromZ) <= SameTreadCm &&
+		       FMath::Abs(First.FromZ - Known[0].FromZ) <= SameGroundCm &&
+		       FMath::Abs(Second.ToZ - Known[1].ToZ) <= SameGroundCm;
 	};
 	const double Depth = Known[1].AtCm - Known[0].AtCm;
 	for (int32 Idx = 0; Idx + 1 < RiserCount; ++Idx)
 	{
 		const double Shift = Risers[Idx].AtCm - Known[0].AtCm;
 		const double OtherDepth = Risers[Idx + 1].AtCm - Risers[Idx].AtCm;
-		if (IsLike(Risers[Idx], Risers[Idx + 1]) &&
-		    FMath::Abs(OtherDepth - Depth) <= AlikeShare * Depth && FMath::Abs(Shift) <= MostSlant * FMath::Abs(SideCm))
+		if (IsLike(Risers[Idx], Risers[Idx + 1]) && FMath::Abs(OtherDepth - Depth) <= AlikeShare * Depth &&
+		    FMath::Abs(Shift) <= MostSlant * FMath::Abs(SideCm))
 		{
 			OutShiftCm = Shift;
 			return true;

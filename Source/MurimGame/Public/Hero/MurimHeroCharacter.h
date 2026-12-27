@@ -35,16 +35,31 @@ public:
 
 	/** Opens or closes the door in front of the hero. False when there is none. */
 	bool InteractWithDoor();
-	const FMurimDoorTargetInfo& GetDoorTargetInfo() const { return DoorTarget; }
-	AMurimDoorActor* GetTargetDoorActor() const { return DoorActor.Get(); }
+	const FMurimDoorTargetInfo& GetDoorTargetInfo() const
+	{
+		return DoorTarget;
+	}
+	AMurimDoorActor* GetTargetDoorActor() const
+	{
+		return DoorActor.Get();
+	}
 
 	FVector GetFeetCm() const;
 	const FMurimHeroMotion& GetMotion() const;
 	/** The last place the hero stood safely. Water returns the hero here. */
-	const FVector& GetLastSafeFeetCm() const { return LastSafeFeetCm; }
+	const FVector& GetLastSafeFeetCm() const
+	{
+		return LastSafeFeetCm;
+	}
 
-	UMurimHeroCameraComponent* GetHeroCamera() const { return HeroCamera; }
-	UMurimHeroMovementComponent* GetHeroMovement() const { return HeroMovement; }
+	UMurimHeroCameraComponent* GetHeroCamera() const
+	{
+		return HeroCamera;
+	}
+	UMurimHeroMovementComponent* GetHeroMovement() const
+	{
+		return HeroMovement;
+	}
 	UMurimHeroAnimInstance* GetHeroAnim() const;
 
 	/** What the doors wait for and let through. Pass it to UMurimDoorRegistrySubsystem::StepAllDoors every frame. */
@@ -52,7 +67,10 @@ public:
 	/** Water level and the edges of the playable ground. BeginPlay reads them from ShuangjinBounds.json. */
 	void SetSurroundings(const FMurimShuangjinBoundsConfig& Bounds);
 	/** How often water, the map edge or a hole has sent the hero back to safe ground, for telemetry. */
-	int32 GetRescueCount() const { return RescueCount; }
+	int32 GetRescueCount() const
+	{
+		return RescueCount;
+	}
 
 private:
 	void LoadBody();

@@ -9,23 +9,23 @@ constexpr double LongAgoSec = 1.0e3;
 constexpr double MaxStepSec = 0.25;
 constexpr double DegToRad = 0.017453292519943295;
 
-constexpr double RestTurnDegPerSec = 720.0;    // On the spot, before the body has any speed to carry round
+constexpr double RestTurnDegPerSec = 720.0; // On the spot, before the body has any speed to carry round
 constexpr double HipsAsideDeg = 45.0; // Hips turned further than this from the way have to plant before they drive
-constexpr double TurnSliceSec = 1.0 / 120.0;   // Finest step while the turn rate changes with the speed
+constexpr double TurnSliceSec = 1.0 / 120.0; // Finest step while the turn rate changes with the speed
 constexpr int32 MaxSlices = 48;
-constexpr double MaxHipsDegPerSec = 1200.0;    // Nothing turns the hips faster than this
-constexpr double MaxStridesPerSec = 6.0;       // or moves the feet faster than this
-constexpr double SettleStridesPerSec = 3.0;    // Standing already, a lifted foot still has to come down
-constexpr double RestPivotSecPerTurn = 0.10;   // A half turn from rest plants this long before it drives
-constexpr double RestStepLengthCm = 30.0;      // The step length the first and last short steps shrink to
+constexpr double MaxHipsDegPerSec = 1200.0;  // Nothing turns the hips faster than this
+constexpr double MaxStridesPerSec = 6.0;     // or moves the feet faster than this
+constexpr double SettleStridesPerSec = 3.0;  // Standing already, a lifted foot still has to come down
+constexpr double RestPivotSecPerTurn = 0.10; // A half turn from rest plants this long before it drives
+constexpr double RestStepLengthCm = 30.0;    // The step length the first and last short steps shrink to
 constexpr double BarelyLifted01 = 0.12;
-constexpr double PivotCancelDeg = 75.0;        // The player has gone back to the old direction
-constexpr double PivotFaceBrakeShare = 0.5;    // The hips start round this far into the braking
-constexpr double PivotFaceDriveShare = 0.3;    // and are round this far into the drive
+constexpr double PivotCancelDeg = 75.0;     // The player has gone back to the old direction
+constexpr double PivotFaceBrakeShare = 0.5; // The hips start round this far into the braking
+constexpr double PivotFaceDriveShare = 0.3; // and are round this far into the drive
 constexpr double SameSpeedCmPerSec = 2.0;
-constexpr double SameTreadShare = 0.08;        // Smaller changes of a measured tread are noise
-constexpr double ShortHopSec = 0.08;           // Leaving the ground for less than this needs no landing
-constexpr double HeldShare = 0.4;              // Below this share of the wanted speed the way is blocked
+constexpr double SameTreadShare = 0.08; // Smaller changes of a measured tread are noise
+constexpr double ShortHopSec = 0.08;    // Leaving the ground for less than this needs no landing
+constexpr double HeldShare = 0.4;       // Below this share of the wanted speed the way is blocked
 constexpr double FreeShare = 0.6;
 constexpr double HeldAfterSec = 0.10;
 constexpr double AirTurnDegPerSec = 540.0;
@@ -259,10 +259,10 @@ void FMurimHeroLocomotionModel::ReadIntent(const FMurimHeroIntent& Intent)
 	{
 		WantedYawDeg = MurimCoreMath::Atan2Deg(Intent.MoveDir.Y, Intent.MoveDir.X);
 	}
-	WantedGait = !bWantsMove       ? EMurimHeroGait::Idle
-	             : Intent.bSprint  ? EMurimHeroGait::Sprint
-	             : Intent.bWalk    ? EMurimHeroGait::Walk
-	                               : EMurimHeroGait::Jog;
+	WantedGait = !bWantsMove      ? EMurimHeroGait::Idle
+	             : Intent.bSprint ? EMurimHeroGait::Sprint
+	             : Intent.bWalk   ? EMurimHeroGait::Walk
+	                              : EMurimHeroGait::Jog;
 	Motion.bWalkToggled = Intent.bWalk;
 	if (Intent.bJumpPressed)
 	{
@@ -478,8 +478,7 @@ void FMurimHeroLocomotionModel::BeginStop()
 void FMurimHeroLocomotionModel::BeginPivot()
 {
 	const double TurnDeg = MurimCoreMath::ShortestAngleDeltaDeg(FacingYawDeg, WantedYawDeg);
-	const double FullHold =
-	    FMath::Max(0.0, Config.SprintReverseSec - Config.SprintStopSec - Config.SprintStartSec);
+	const double FullHold = FMath::Max(0.0, Config.SprintReverseSec - Config.SprintStopSec - Config.SprintStartSec);
 	const double RestHold = FMath::Max(FullHold, RestPivotSecPerTurn * FMath::Abs(TurnDeg) / 180.0);
 	const double Moving = MurimCoreMath::Clamp(SpeedCmPerSec / Config.JogSpeedCmPerSec, 0.0, 1.0);
 
@@ -575,8 +574,8 @@ double FMurimHeroLocomotionModel::SliceSeconds(double RemainingSec) const
 	}
 	if (bWantsMove && Drive != EDrive::Rest && Drive != EDrive::Stop)
 	{
-		const double TurnSec = FMath::Abs(MurimCoreMath::ShortestAngleDeltaDeg(TravelYawDeg, WantedYawDeg)) /
-		                       TurnRate(SpeedCmPerSec);
+		const double TurnSec =
+		    FMath::Abs(MurimCoreMath::ShortestAngleDeltaDeg(TravelYawDeg, WantedYawDeg)) / TurnRate(SpeedCmPerSec);
 		if (TurnSec > 1.0e-6)
 		{
 			Seconds = FMath::Min(Seconds, TurnSec);
@@ -615,8 +614,7 @@ void FMurimHeroLocomotionModel::FinishSlice()
 		SpeedCmPerSec = 0.0;
 		TravelYawDeg = FacingYawDeg;
 	}
-	else if (Drive == EDrive::Pivot && !Pivot.bDriving &&
-	         Pivot.TimeSec >= Pivot.BrakeSec + Pivot.HoldSec - TinySec)
+	else if (Drive == EDrive::Pivot && !Pivot.bDriving && Pivot.TimeSec >= Pivot.BrakeSec + Pivot.HoldSec - TinySec)
 	{
 		BeginPivotDrive();
 	}
@@ -637,8 +635,8 @@ void FMurimHeroLocomotionModel::TurnLegs(double DeltaSeconds)
 	if (!bBraking)
 	{
 		const double Gap = MurimCoreMath::ShortestAngleDeltaDeg(TravelYawDeg, WantedYawDeg);
-		TravelYawDeg = NormalizeYaw(
-		    TravelYawDeg + MurimCoreMath::MoveTowards(0.0, Gap, TurnRate(SpeedCmPerSec) * DeltaSeconds));
+		TravelYawDeg =
+		    NormalizeYaw(TravelYawDeg + MurimCoreMath::MoveTowards(0.0, Gap, TurnRate(SpeedCmPerSec) * DeltaSeconds));
 	}
 	const double HipsYawDeg =
 	    Drive == EDrive::Pivot
@@ -700,7 +698,8 @@ void FMurimHeroLocomotionModel::StepAir(double DeltaSeconds)
 	{
 		TravelYawDeg = MurimCoreMath::Atan2Deg(AirVelocity.Y, AirVelocity.X);
 		const double Gap = MurimCoreMath::ShortestAngleDeltaDeg(FacingYawDeg, TravelYawDeg);
-		FacingYawDeg = NormalizeYaw(FacingYawDeg + MurimCoreMath::MoveTowards(0.0, Gap, AirTurnDegPerSec * DeltaSeconds));
+		FacingYawDeg =
+		    NormalizeYaw(FacingYawDeg + MurimCoreMath::MoveTowards(0.0, Gap, AirTurnDegPerSec * DeltaSeconds));
 	}
 }
 
@@ -811,8 +810,8 @@ double FMurimHeroLocomotionModel::CurrentPhaseAlpha() const
 	case EMurimHeroPhase::Stop:
 		return Motion.PhaseTimeSec / FMath::Max(Motion.PhaseTimeSec + Ramp.GetRemainingSec(), 1.0e-6);
 	case EMurimHeroPhase::Pivot:
-		return MurimCoreMath::Clamp(
-		    Pivot.TimeSec / FMath::Max(Pivot.BrakeSec + Pivot.HoldSec + Pivot.DriveSec, 1.0e-6), 0.0, 1.0);
+		return MurimCoreMath::Clamp(Pivot.TimeSec / FMath::Max(Pivot.BrakeSec + Pivot.HoldSec + Pivot.DriveSec, 1.0e-6),
+		                            0.0, 1.0);
 	case EMurimHeroPhase::Land:
 		return MurimCoreMath::Clamp(LandTimeSec / FMath::Max(Config.LandSec, 1.0e-6), 0.0, 1.0);
 	default:

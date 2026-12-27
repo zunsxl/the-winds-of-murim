@@ -58,7 +58,7 @@ struct MURIMCORE_API FMurimHeroMovementConfig
 	double WalkTurnDegPerSec = 540.0;
 	double JogTurnDegPerSec = 480.0;
 	double SprintTurnDegPerSec = 300.0;
-	double TorsoLeadSec = 0.10;      // How far the torso runs ahead of the legs in a turn
+	double TorsoLeadSec = 0.10; // How far the torso runs ahead of the legs in a turn
 	double TorsoLeadMaxDeg = 35.0;
 
 	double MaxStepHeightCm = 45.0;
@@ -92,8 +92,8 @@ struct MURIMCORE_API FMurimHeroMovementConfig
 /** One situation from the framing table in docs/camera-baseline.md. */
 struct MURIMCORE_API FMurimHeroCameraFraming
 {
-	double DistanceCm = 350.0;    // Level, from the lens to the hero's upright axis along the view
-	double SideOffsetCm = 75.0;   // The camera sits this far to the hero's right
+	double DistanceCm = 350.0;     // Level, from the lens to the hero's upright axis along the view
+	double SideOffsetCm = 75.0;    // The camera sits this far to the hero's right
 	double FollowHeightCm = 140.0; // Follow point above the feet
 	double RestPitchDeg = -3.0;
 };
@@ -170,7 +170,8 @@ struct MURIMCORE_API FMurimHeroMotion
 	double TorsoYawDeg = 0.0;  // World yaw. Leads FacingYawDeg into a turn
 	double PivotFromYawDeg = 0.0;
 
-	/** 0 to 1 over a full stride, which is two steps. The left foot strikes at 0, the right at 0.5. Driven by distance. */
+	/** 0 to 1 over a full stride, which is two steps. The left foot strikes at 0, the right at 0.5. Driven by distance.
+	 */
 	double Stride01 = 0.0;
 	double StepsPerSec = 0.0;
 	double StepLengthCm = 0.0;

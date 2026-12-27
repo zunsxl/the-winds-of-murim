@@ -10,10 +10,13 @@ namespace
 EMurimHeroSurface ClassifyMeshPath(const FString& Path)
 {
 	static const TPair<const TCHAR*, EMurimHeroSurface> Folders[] = {
-	    {TEXT("/Meshes/Furniture/"), EMurimHeroSurface::Furniture}, {TEXT("/Meshes/Trade/"), EMurimHeroSurface::Furniture},
-	    {TEXT("/Meshes/Street/"), EMurimHeroSurface::Furniture},    {TEXT("/Meshes/Plants/"), EMurimHeroSurface::Foliage},
+	    {TEXT("/Meshes/Furniture/"), EMurimHeroSurface::Furniture},
+	    {TEXT("/Meshes/Trade/"), EMurimHeroSurface::Furniture},
+	    {TEXT("/Meshes/Street/"), EMurimHeroSurface::Furniture},
+	    {TEXT("/Meshes/Plants/"), EMurimHeroSurface::Foliage},
 	    {TEXT("/Meshes/Doors/"), EMurimHeroSurface::Door},
-	    // Slim pieces among the harbour works. Galleries, the well, the hoist and its skids stay solid ground and walls.
+	    // Slim pieces among the harbour works. Galleries, the well, the hoist and its skids stay solid ground and
+	    // walls.
 	    {TEXT("/Meshes/Works/SM_AwningFrame_"), EMurimHeroSurface::Furniture},
 	    {TEXT("/Meshes/Works/SM_Bollard"), EMurimHeroSurface::Furniture},
 	    {TEXT("/Meshes/Works/SM_Capstan"), EMurimHeroSurface::Furniture},
@@ -29,7 +32,7 @@ EMurimHeroSurface ClassifyMeshPath(const FString& Path)
 		}
 	}
 	return Path.Contains(TEXT("/Shuangjin/Meshes/"), ESearchCase::CaseSensitive) ? EMurimHeroSurface::Structure
-	                                                                            : EMurimHeroSurface::Other;
+	                                                                             : EMurimHeroSurface::Other;
 }
 } // namespace
 

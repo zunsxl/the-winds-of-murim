@@ -2232,8 +2232,8 @@ bool FMurimHeroAnimEdgeTest::RunTest(const FString&)
 
 namespace
 {
-constexpr double GLeastStepCm = 3.0; // A step at rest that ends nearer than this, and turned less, was for nothing
-constexpr double GLeastStepDeg = 5.0;
+constexpr double GTestLeastStepCm = 3.0; // A step at rest that ends nearer than this, and turned less, was for nothing
+constexpr double GTestLeastStepDeg = 5.0;
 constexpr double GMostFlatCm = 1.5; // Along the ground before a leaving foot is 2 cm up. The rule for a drag is 3
 
 /** The steps she takes after a stop. Up first and then across, and none for nothing. */
@@ -2275,7 +2275,7 @@ struct FRestStepLog
 			{
 				const double Turned = FMath::Abs(FRotator::NormalizeAxis(Now.YawDeg - Foot.At.YawDeg));
 				const bool bCounts = Foot.bKnown && bRests;
-				const bool bNeedless = bCounts && Gone < GLeastStepCm && Turned < GLeastStepDeg;
+				const bool bNeedless = bCounts && Gone < GTestLeastStepCm && Turned < GTestLeastStepDeg;
 				Steps += bCounts ? 1 : 0;
 				Needless += bNeedless ? 1 : 0;
 				NeedlessWhere = bNeedless ? What : NeedlessWhere;
@@ -3699,7 +3699,7 @@ constexpr double GFlightFootY = 15600.0;
 constexpr double GFlightTopY = 17610.0;
 constexpr double GFlightTreadCm = 28.8;
 constexpr double GFlightRiseCm = 16.4;
-constexpr double GStillCmPerSec = 40.0;
+constexpr double GTestStillCmPerSec = 40.0;
 
 struct FFlightRun
 {
@@ -3814,7 +3814,7 @@ private:
 	}
 	void AddBounce(const FVector& Sole, double Dt, bool bRests, const FString& Here)
 	{
-		const bool bStill = FVector::Dist2D(Sole, BeforeCm) < GStillCmPerSec * Dt; // It does not just pass
+		const bool bStill = FVector::Dist2D(Sole, BeforeCm) < GTestStillCmPerSec * Dt; // It does not just pass
 		BeforeCm = Sole;
 		if (Sole.Z - HighestCm > 1.0 || !bStill)
 		{

@@ -26,7 +26,10 @@ struct MURIMGAME_API FMurimHeroStairReading
 class MURIMGAME_API FMurimHeroStairProbe
 {
 public:
-	void Configure(const FMurimHeroMovementConfig& InConfig) { Config = InConfig; }
+	void Configure(const FMurimHeroMovementConfig& InConfig)
+	{
+		Config = InConfig;
+	}
 	void Reset();
 
 	struct FQuery
@@ -40,7 +43,10 @@ public:
 		double DeltaSeconds = 0.0;
 	};
 	const FMurimHeroStairReading& Probe(const FQuery& Query);
-	const FMurimHeroStairReading& GetReading() const { return Reading; }
+	const FMurimHeroStairReading& GetReading() const
+	{
+		return Reading;
+	}
 
 private:
 	static constexpr double BackCm = 80.0;
@@ -53,7 +59,10 @@ private:
 		double AtCm = 0.0; // Along the direction from the feet
 		double FromZ = 0.0;
 		double ToZ = 0.0;
-		double Rise() const { return ToZ - FromZ; }
+		double Rise() const
+		{
+			return ToZ - FromZ;
+		}
 	};
 
 	bool SampleHeight(const FQuery& Query, double AlongCm, double& OutZ) const;

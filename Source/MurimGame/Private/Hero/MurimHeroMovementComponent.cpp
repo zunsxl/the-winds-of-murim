@@ -11,29 +11,30 @@ constexpr double LookMinCm = 45.0;
 constexpr double LookMaxCm = 150.0;
 constexpr double WallLookSec = 0.10;
 constexpr double WallLookMinCm = 12.0;
-constexpr double GrazeCm = 1.0;         // The look-ahead body is this much slimmer, so that it never starts in contact
-constexpr double HeadOnCos = 0.88;      // Within 28 degrees of square, a wall stops the hero
+constexpr double GrazeCm = 1.0;    // The look-ahead body is this much slimmer, so that it never starts in contact
+constexpr double HeadOnCos = 0.88; // Within 28 degrees of square, a wall stops the hero
 constexpr double TurnStepDeg = 10.0;
 constexpr double MaxTurnDeg = 90.0;
-constexpr double KeptMaxTurnDeg = 140.0; // The look may swing round while the hero is nearly past. That is no reason to turn back
+constexpr double KeptMaxTurnDeg =
+    140.0; // The look may swing round while the hero is nearly past. That is no reason to turn back
 constexpr double SidewaysDeg = 80.0;
 constexpr double NoTurnDeg = 1000.0;
-constexpr double JointRingCm = 11.0;    // Wider than the joints of the paving
-constexpr double PastPieceCm = 40.0;    // A way counts as clear when it leads this far beyond the front of the piece
-constexpr double BeyondCm = 70.0;       // And it has to go on this far behind the front
-constexpr double PocketDeg = 120.0;      // What a dead end costs against the other side
+constexpr double JointRingCm = 11.0; // Wider than the joints of the paving
+constexpr double PastPieceCm = 40.0; // A way counts as clear when it leads this far beyond the front of the piece
+constexpr double BeyondCm = 70.0;    // And it has to go on this far behind the front
+constexpr double PocketDeg = 120.0;  // What a dead end costs against the other side
 constexpr double KeepSideBonusDeg = 90.0;
-constexpr double MinStepPushCm = 1.0;   // The engine refuses to step onto an edge it has less than 0.15 cm of
+constexpr double MinStepPushCm = 1.0; // The engine refuses to step onto an edge it has less than 0.15 cm of
 constexpr double KeepSideSec = 0.4;
-constexpr double StepOffCm = 60.0;      // How far down the hero steps off a piece. Nothing in the city is climbed by it
+constexpr double StepOffCm = 60.0; // How far down the hero steps off a piece. Nothing in the city is climbed by it
 constexpr float PerchCm = 12.0f;
-constexpr double StepOffMaxSec = 0.60;  // Walking off takes about 0.3 s. After this it is a hop
-constexpr double FarFloorCm = 8.0;      // Feet this far above the floor they are said to stand on are held up by something
-constexpr double FallStirCm = 4.0;      // At the top of a jump the body stays within this for 0.22 s at most
+constexpr double StepOffMaxSec = 0.60; // Walking off takes about 0.3 s. After this it is a hop
+constexpr double FarFloorCm = 8.0; // Feet this far above the floor they are said to stand on are held up by something
+constexpr double FallStirCm = 4.0; // At the top of a jump the body stays within this for 0.22 s at most
 constexpr double FallStuckMaxSec = 0.30;
 constexpr double TouchMemorySec = 0.10; // Wedged, the engine reports the contact in some frames only
 constexpr double RimSlackCm = 0.1;
-constexpr double WedgedSec = 0.12;      // The same, touching a piece
+constexpr double WedgedSec = 0.12; // The same, touching a piece
 constexpr double GlideSec = 0.28;
 constexpr double GlideRiseCm = 12.0;
 constexpr double ExitStepCm = 15.0;
@@ -43,23 +44,23 @@ constexpr double PreferBonusCm = 45.0;
 constexpr double KneeToChestCm = 125.0;
 constexpr double LevelRoomCm = 55.0;
 constexpr double LevelCm = 12.0;
-constexpr double UnevenCm = 2.5;         // Joints of the paving are within this. Half the height of a kerb is not
+constexpr double UnevenCm = 2.5; // Joints of the paving are within this. Half the height of a kerb is not
 constexpr double VisualTauSec = 0.07;
 constexpr double MaxVisualOffsetCm = 48.0;
-constexpr double MostPastEdgeCm = 1.0;  // At rest the middle of the body is no further out over a drop than this
-constexpr double InsideEdgeCm = 4.0;    // And this far inside after a step back, where her weight is over her feet
-constexpr double EdgeDropCm = 22.0;     // Deeper than any step. Her feet stand on ground down to 20 cm lower
+constexpr double MostPastEdgeCm = 1.0; // At rest the middle of the body is no further out over a drop than this
+constexpr double InsideEdgeCm = 4.0;   // And this far inside after a step back, where her weight is over her feet
+constexpr double EdgeDropCm = 22.0;    // Deeper than any step. Her feet stand on ground down to 20 cm lower
 constexpr double EdgeLookDownCm = 70.0;
 constexpr double EdgeLookCm = 2.75;
-constexpr int32 EdgeAcross = 4;         // Looks, 11 cm. The drop is as deep as that within them. No flight or slope is so steep
-constexpr int32 EdgeLooks = 13;         // To the side of the body, and a little further
-constexpr double SlitCm = 9.0;          // A gap no wider than this between two stones or planks is no drop
+constexpr int32 EdgeAcross = 4; // Looks, 11 cm. The drop is as deep as that within them. No flight or slope is so steep
+constexpr int32 EdgeLooks = 13; // To the side of the body, and a little further
+constexpr double NarrowGapCm = 9.0; // A gap no wider than this between two stones or planks is no drop
 constexpr int32 EdgeWays = 16;
-constexpr double UnderFeetCm = 4.0;     // Ground this near below the feet carries her
+constexpr double UnderFeetCm = 4.0; // Ground this near below the feet carries her
 constexpr double StepBackBelowCmPerSec = 30.0;
 constexpr double StepBackCmPerSec = 35.0; // On average. It starts and ends softly
 constexpr double StepBackLeastSec = 0.30;
-constexpr int32 MostStepsBack = 2;        // The second is for a corner between two edges
+constexpr int32 MostStepsBack = 2; // The second is for a corner between two edges
 
 bool IsObstacle(const UPrimitiveComponent* Component)
 {
@@ -321,7 +322,8 @@ UMurimHeroMovementComponent::EFooting UMurimHeroMovementComponent::GetFooting() 
 	return CurrentFloor.GetDistanceToFloor() < FarFloorCm || !RestsOnPiece() ? EFooting::Floor : EFooting::Wedged;
 }
 
-/** After each move: on real floor all is well. On a piece, or hanging where a fall should be, something has to happen. */
+/** After each move: on real floor all is well. On a piece, or hanging where a fall should be, something has to happen.
+ */
 void UMurimHeroMovementComponent::WatchFooting(double DeltaSeconds)
 {
 	const EFooting Footing = GetFooting();
@@ -462,7 +464,8 @@ bool UMurimHeroMovementComponent::FindFreeFloor(const FVector& FeetCm, const FVe
 			const FVector Way = FRotator(0.0, 22.5 * Side, 0.0).Vector();
 			const double Cost = Away - PreferBonusCm * (FVector2D(Way) | Prefer);
 			FVector Found;
-			if (Cost >= BestCost || !HasFreeFloorAt(FeetCm, Way * Away, Found) || !IsWayThere(FeetCm, Way * Away, bWalkThere))
+			if (Cost >= BestCost || !HasFreeFloorAt(FeetCm, Way * Away, Found) ||
+			    !IsWayThere(FeetCm, Way * Away, bWalkThere))
 			{
 				continue;
 			}
@@ -504,8 +507,8 @@ bool UMurimHeroMovementComponent::StepUp(const FVector& GravDir, const FVector& 
 }
 
 /**
- * A step down is counted from the surface the hero leaves. The rounded base sinks over a rim before the feet let go of it,
- * and at a high frame rate that brought the ground below a taller ledge within reach.
+ * A step down is counted from the surface the hero leaves. The rounded base sinks over a rim before the feet let go of
+ * it, and at a high frame rate that brought the ground below a taller ledge within reach.
  */
 bool UMurimHeroMovementComponent::ShouldCatchAir(const FFindFloorResult& OldFloor, const FFindFloorResult& NewFloor)
 {
@@ -521,10 +524,11 @@ bool UMurimHeroMovementComponent::FindFloorNearMiddle(FFindFloorResult& OutFloor
 	const double Half = Capsule->GetScaledCapsuleHalfHeight();
 	for (int32 Side = 0; Side < 8; ++Side)
 	{
-		const FVector From = UpdatedComponent->GetComponentLocation() + FRotator(0.0, 45.0 * Side, 0.0).Vector() * JointRingCm;
+		const FVector From =
+		    UpdatedComponent->GetComponentLocation() + FRotator(0.0, 45.0 * Side, 0.0).Vector() * JointRingCm;
 		FHitResult Hit;
-		if (GetWorld()->LineTraceSingleByChannel(Hit, From, From - FVector(0.0, 0.0, Half + MaxStepHeight), ECC_Pawn, Params,
-		                                         Responses) &&
+		if (GetWorld()->LineTraceSingleByChannel(Hit, From, From - FVector(0.0, 0.0, Half + MaxStepHeight), ECC_Pawn,
+		                                         Params, Responses) &&
 		    IsWalkable(Hit))
 		{
 			const float Below = static_cast<float>(From.Z - Half - Hit.ImpactPoint.Z);
@@ -536,9 +540,9 @@ bool UMurimHeroMovementComponent::FindFloorNearMiddle(FFindFloorResult& OutFloor
 }
 
 /** The hero has not walked off anything while there is ground within a step under the middle of the body. */
-bool UMurimHeroMovementComponent::CheckFall(const FFindFloorResult& OldFloor, const FHitResult& Hit, const FVector& Delta,
-                                            const FVector& OldLocation, float RemainingTime, float TimeTick,
-                                            int32 Iterations, bool bMustJump)
+bool UMurimHeroMovementComponent::CheckFall(const FFindFloorResult& OldFloor, const FHitResult& Hit,
+                                            const FVector& Delta, const FVector& OldLocation, float RemainingTime,
+                                            float TimeTick, int32 Iterations, bool bMustJump)
 {
 	const float Reach = MaxStepHeight + MAX_FLOOR_DIST;
 	const float MiddleRadius = 0.35f * CharacterOwner->GetCapsuleComponent()->GetScaledCapsuleRadius();
@@ -567,7 +571,8 @@ double UMurimHeroMovementComponent::SunkCm(double OutCm) const
 	return Radius - FMath::Sqrt(FMath::Max(0.0, Radius * Radius - OutCm * OutCm));
 }
 
-/** Looks this way from the middle of the body, over the drop, for the edge of the ground that holds her. Far off if there is none. */
+/** Looks this way from the middle of the body, over the drop, for the edge of the ground that holds her. Far off if
+ * there is none. */
 double UMurimHeroMovementComponent::EdgeAwayCm(const FVector& Way) const
 {
 	const auto HeightAt = [this, &Way](double AwayCm)
@@ -575,7 +580,8 @@ double UMurimHeroMovementComponent::EdgeAwayCm(const FVector& Way) const
 		double Above = 0.0;
 		return GroundBeside(Way * AwayCm, EdgeLookDownCm, Above) ? Above : -EdgeLookDownCm;
 	};
-	// It rises by more than a step over all the ground on the way there. A tread before it, or a slit in one, is a flight.
+	// It rises by more than a step over all the ground on the way there. A tread before it, or a slit in one, is a
+	// flight.
 	double Seen[EdgeLooks + 1] = {HeightAt(0.0)};
 	double Highest = Seen[0];
 	for (int32 Look = 1; Look <= EdgeLooks; ++Look)
@@ -612,8 +618,8 @@ bool UMurimHeroMovementComponent::IsHeldBesideMiddle() const
 	const FCollisionResponseParams Responses(Capsule->GetCollisionResponseToChannels());
 	const FVector From = UpdatedComponent->GetComponentLocation();
 	FHitResult Rim;
-	if (!GetWorld()->SweepSingleByChannel(Rim, From, From - FVector(0.0, 0.0, 2.0 * FloorGapCm), FQuat::Identity, ECC_Pawn, Body,
-	                                      Params, Responses) ||
+	if (!GetWorld()->SweepSingleByChannel(Rim, From, From - FVector(0.0, 0.0, 2.0 * FloorGapCm), FQuat::Identity,
+	                                      ECC_Pawn, Body, Params, Responses) ||
 	    Rim.bStartPenetrating || IsObstacle(Rim.GetComponent()))
 	{
 		return false;
@@ -623,7 +629,8 @@ bool UMurimHeroMovementComponent::IsHeldBesideMiddle() const
 	       !(GroundBeside(FVector::ZeroVector, EdgeLookDownCm, MiddleZ) && MiddleZ > -UnderFeetCm);
 }
 
-/** Where the body goes if its middle is out over a drop: over the nearest ground that holds her, a little inside its edge. */
+/** Where the body goes if its middle is out over a drop: over the nearest ground that holds her, a little inside its
+ * edge. */
 bool UMurimHeroMovementComponent::FindWayBack(FVector2D& OutBackCm) const
 {
 	if (!IsHeldBesideMiddle())
@@ -641,7 +648,7 @@ bool UMurimHeroMovementComponent::FindWayBack(FVector2D& OutBackCm) const
 	bool bOverSlit = false;
 	for (int32 Side = 0; Side < EdgeWays / 2; ++Side)
 	{
-		bOverSlit |= Away[Side] + Away[Side + EdgeWays / 2] <= SlitCm;
+		bOverSlit |= Away[Side] + Away[Side + EdgeWays / 2] <= NarrowGapCm;
 	}
 	if (bOverSlit || Away[Nearest] <= MostPastEdgeCm || Away[Nearest] >= UE_BIG_NUMBER)
 	{
@@ -656,12 +663,14 @@ bool UMurimHeroMovementComponent::FindWayBack(FVector2D& OutBackCm) const
 	}
 	Way = Way.GetSafeNormal();
 	double Beyond = 0.0;
-	const bool bRoom = GroundBeside(Way * (Away[Nearest] + 2.0 * InsideEdgeCm), EdgeLookDownCm, Beyond) && Beyond > -EdgeDropCm;
+	const bool bRoom =
+	    GroundBeside(Way * (Away[Nearest] + 2.0 * InsideEdgeCm), EdgeLookDownCm, Beyond) && Beyond > -EdgeDropCm;
 	OutBackCm = FVector2D(Way) * (Away[Nearest] + (bRoom ? InsideEdgeCm : 0.0));
 	return true;
 }
 
-/** One small move of a resting body, over rims that its round base has sunk behind. False if something is in the way. */
+/** One small move of a resting body, over rims that its round base has sunk behind. False if something is in the way.
+ */
 bool UMurimHeroMovementComponent::MoveAtRest(const FVector2D& AsideCm, double PastCm)
 {
 	const FVector From = UpdatedComponent->GetComponentLocation();
@@ -691,7 +700,8 @@ bool UMurimHeroMovementComponent::MoveAtRest(const FVector2D& AsideCm, double Pa
  */
 void UMurimHeroMovementComponent::StepBackFromEdge(double DeltaSeconds)
 {
-	const bool bResting = IsMovingOnGround() && !bOnPiece && FMath::Abs(Intent.MoveDir.X) + FMath::Abs(Intent.MoveDir.Y) < 1.0e-3 &&
+	const bool bResting = IsMovingOnGround() && !bOnPiece &&
+	                      FMath::Abs(Intent.MoveDir.X) + FMath::Abs(Intent.MoveDir.Y) < 1.0e-3 &&
 	                      Model.GetMotion().SpeedCmPerSec < StepBackBelowCmPerSec;
 	if (!bResting)
 	{
@@ -747,7 +757,8 @@ bool UMurimHeroMovementComponent::IsEdgeFar(double AwayCm, double DropCm, double
 	for (int32 Side = 0; Side < 8; ++Side)
 	{
 		double Above = 0.0;
-		if (!GroundBeside(FRotator(0.0, 45.0 * Side, 0.0).Vector() * AwayCm, DropCm, Above) || FeetZ + Above < LowestZCm)
+		if (!GroundBeside(FRotator(0.0, 45.0 * Side, 0.0).Vector() * AwayCm, DropCm, Above) ||
+		    FeetZ + Above < LowestZCm)
 		{
 			return false;
 		}
@@ -833,7 +844,8 @@ FVector2D UMurimHeroMovementComponent::TurnAtBounds(const FVector2D& Direction)
 		// Along the edge the player's own lean decides, then the way already taken, then the longer side.
 		const int32 Other = 1 - Axis;
 		const double Longer = RoomToEdge(Other, 1.0) > RoomToEdge(Other, -1.0) ? 1.0 : -1.0;
-		double Side = FMath::Abs(Turned[Other]) > 0.2 ? FMath::Sign(Turned[Other]) : (EdgeKeptSec > 0.0 ? EdgeSide : Longer);
+		double Side =
+		    FMath::Abs(Turned[Other]) > 0.2 ? FMath::Sign(Turned[Other]) : (EdgeKeptSec > 0.0 ? EdgeSide : Longer);
 		Side = RoomToEdge(Other, Side) < 0.5 * BoundsMarginCm ? -Side : Side;
 		EdgeSide = Side;
 		EdgeKeptSec = KeepSideSec;
@@ -867,7 +879,7 @@ FVector2D UMurimHeroMovementComponent::SteerPast(const FVector2D& Direction)
 }
 
 bool UMurimHeroMovementComponent::FindWall(const FVector2D& Direction, double ReachCm, FHitResult& OutHit,
-                                          const FVector2D& Aside) const
+                                           const FVector2D& Aside) const
 {
 	const UCapsuleComponent* Capsule = CharacterOwner->GetCapsuleComponent();
 	const double Radius = Capsule->GetScaledCapsuleRadius() - GrazeCm;
@@ -876,15 +888,14 @@ bool UMurimHeroMovementComponent::FindWall(const FVector2D& Direction, double Re
 	const FVector From = GetActorFeetLocation() + FVector(Aside, Top - Half);
 	const FCollisionQueryParams Params(SCENE_QUERY_STAT(MurimHeroWall), false, CharacterOwner);
 	const FCollisionResponseParams Responses(Capsule->GetCollisionResponseToChannels());
-	return GetWorld()->SweepSingleByChannel(OutHit, From, From + FVector(Direction * ReachCm, 0.0), FQuat::Identity,
-	                                        ECC_Pawn,
-	                                        FCollisionShape::MakeCapsule(static_cast<float>(Radius), static_cast<float>(Half)),
-	                                        Params, Responses) &&
+	return GetWorld()->SweepSingleByChannel(
+	           OutHit, From, From + FVector(Direction * ReachCm, 0.0), FQuat::Identity, ECC_Pawn,
+	           FCollisionShape::MakeCapsule(static_cast<float>(Radius), static_cast<float>(Half)), Params, Responses) &&
 	       !OutHit.bStartPenetrating;
 }
 
 bool UMurimHeroMovementComponent::FindFurniture(const FVector2D& Direction, double ReachCm, FHitResult& OutHit,
-                                               const FVector2D& Aside) const
+                                                const FVector2D& Aside) const
 {
 	const UCapsuleComponent* Capsule = CharacterOwner->GetCapsuleComponent();
 	const FCollisionShape Body =
@@ -925,17 +936,18 @@ double UMurimHeroMovementComponent::ClearTurnDeg(const FVector2D& Direction, dou
 		const FVector2D Way = Rotated(Direction, Side * Turn);
 		const double Forward = FMath::Cos(FMath::DegreesToRadians(Turn));
 		// Sideways along the face of the piece a short look is enough. The next one comes a frame later.
-		const double Reach = Turn > SidewaysDeg ? LookMinCm
-		                                        : FMath::Clamp((Piece.Distance + PastPieceCm) / FMath::Max(Forward, 0.25),
-		                                                       LookMinCm, LookMaxCm);
+		const double Reach =
+		    Turn > SidewaysDeg
+		        ? LookMinCm
+		        : FMath::Clamp((Piece.Distance + PastPieceCm) / FMath::Max(Forward, 0.25), LookMinCm, LookMaxCm);
 		FHitResult Hit;
 		if (FindFurniture(Way, Reach, Hit) || FindWall(Way, FMath::Min(Reach, LookMinCm), Hit))
 		{
 			continue;
 		}
 		Clear = FMath::Min(Clear, Turn);
-		// The first clear turn may still end short of the piece. The side is open if any turn on it gets all the way past,
-		// on this side of any wall.
+		// The first clear turn may still end short of the piece. The side is open if any turn on it gets all the way
+		// past, on this side of any wall.
 		const double Behind = Piece.Distance + PastPieceCm + BeyondCm - Reach * Forward;
 		if (!bChoosing ||
 		    (!FindWall(Way, Reach, Hit) && GoesOnFrom(Way * Reach, Direction, FMath::Max(Behind, BeyondCm))))

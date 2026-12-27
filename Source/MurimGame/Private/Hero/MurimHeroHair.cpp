@@ -2,7 +2,7 @@
 
 namespace
 {
-constexpr double GGravityCmPerSec2 = 980.0;
+constexpr double GHairGravityCmPerSec2 = 980.0;
 constexpr double GSagShare = 1.0;
 constexpr double GCarriedShare = 0.9; // Of the weight of hair that lies on her back
 constexpr double GAirPerSec = 0.25;   // Drag, per unit of speed through the air
@@ -667,7 +667,7 @@ FVector FMurimHeroHair::FindPull(const FMurimHeroRig& Rig, const FMurimHeroHairI
 	const auto Sag = [&](int32 Bone)
 	{
 		const FQuat Lean = Component[Bone].GetRotation() * Rig.RefComponent[Bone].GetRotation().Inverse();
-		return (Lean.RotateVector(FVector::UpVector) - FVector::UpVector) * (GGravityCmPerSec2 * GSagShare);
+		return (Lean.RotateVector(FVector::UpVector) - FVector::UpVector) * (GHairGravityCmPerSec2 * GSagShare);
 	};
 	HeadSag = Rig.Head != INDEX_NONE ? Sag(Rig.Head) : FVector::ZeroVector;
 	BackSag = Chest != INDEX_NONE ? Sag(Chest) : HeadSag;

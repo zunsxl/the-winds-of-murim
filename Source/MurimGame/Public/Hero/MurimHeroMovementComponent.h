@@ -20,17 +20,32 @@ public:
 	void SetIntent(const FMurimHeroIntent& InIntent);
 	void ResetMotion(double FacingYawDeg);
 
-	const FMurimHeroMotion& GetMotion() const { return Model.GetMotion(); }
-	const FMurimHeroMovementConfig& GetHeroConfig() const { return Model.GetConfig(); }
+	const FMurimHeroMotion& GetMotion() const
+	{
+		return Model.GetMotion();
+	}
+	const FMurimHeroMovementConfig& GetHeroConfig() const
+	{
+		return Model.GetConfig();
+	}
 
 	/** The edges of the playable ground. The hero is turned along them, never held against them. */
 	void SetPlayableBounds(const FBox2D& InBoundsCm, double InMarginCm);
 	/** Stands still for this long whatever the player holds, after a rescue. */
-	void HoldStill(double Seconds) { StillSec = Seconds; }
+	void HoldStill(double Seconds)
+	{
+		StillSec = Seconds;
+	}
 	/** Set speed of the gait in use on the ground under the hero, for telemetry. */
-	double GetSetSpeedCmPerSec() const { return Model.GetSetSpeedCmPerSec(Model.GetMotion().Gait); }
+	double GetSetSpeedCmPerSec() const
+	{
+		return Model.GetSetSpeedCmPerSec(Model.GetMotion().Gait);
+	}
 	/** Speed asked of the world over the last frame. Moving much slower than this is a snag. */
-	double GetProposedSpeedCmPerSec() const { return StepVelocity.Size(); }
+	double GetProposedSpeedCmPerSec() const
+	{
+		return StepVelocity.Size();
+	}
 	/**
 	 * The nearest real floor with room for the body, never the top of furniture, up to a step above these feet or a
 	 * storey below. With bWalkThere the body also has to be able to walk over to it from here.
@@ -41,12 +56,21 @@ public:
 	/** No drop deeper than this within the distance. Walls and steps up do not matter. */
 	bool IsEdgeFar(double AwayCm, double DropCm, double LowestZCm) const;
 	/** True while the hero stands on a piece of furniture and is on the way off it. */
-	bool IsLeavingPiece() const { return bOnPiece || GlideLeftSec > 0.0; }
+	bool IsLeavingPiece() const
+	{
+		return bOnPiece || GlideLeftSec > 0.0;
+	}
 	/** True once if there was no way down from a piece. The hero then has to go back to safe ground. */
 	bool ConsumeRescueRequest();
-	const FMurimHeroStairReading& GetStairReading() const { return Stairs.GetReading(); }
+	const FMurimHeroStairReading& GetStairReading() const
+	{
+		return Stairs.GetReading();
+	}
 	/** How far the visible body is from the capsule, so that a step up does not show as a jump. */
-	double GetVisualOffsetCm() const { return VisualOffsetCm; }
+	double GetVisualOffsetCm() const
+	{
+		return VisualOffsetCm;
+	}
 	/** The capsule hovers this far above the floor. */
 	static constexpr double FloorGapCm = 2.15;
 
@@ -73,8 +97,9 @@ private:
 	double RoomToEdge(int32 Axis, double Sign) const;
 	FVector2D SteerPast(const FVector2D& Direction);
 	FVector2D WalkRound(const FVector2D& Direction, const FHitResult& Piece);
-	/** Smallest turn to this side, in degrees, that leads clear of the furniture and is not walled off. While the side is
-	    still open, one that ends in a pocket behind the piece counts for more, so that the other side wins if it goes on. */
+	/** Smallest turn to this side, in degrees, that leads clear of the furniture and is not walled off. While the side
+	   is still open, one that ends in a pocket behind the piece counts for more, so that the other side wins if it goes
+	   on. */
 	double ClearTurnDeg(const FVector2D& Direction, double Side, const FHitResult& Piece) const;
 	/** True if nothing blocks the wanted way for this far from a place to the side. */
 	bool GoesOnFrom(const FVector2D& Aside, const FVector2D& Direction, double ReachCm) const;
