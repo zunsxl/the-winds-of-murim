@@ -31,6 +31,7 @@ EXPECTED = {
     "Cover": (81, 116, 73, 84, 114, 43),
     "GroundLinks": (23, 24, 7, 7, 11, 10),
 }
+# City-wide sums of the six districts.
 TOTALS = {kind: sum(values) for kind, values in EXPECTED.items()}
 
 
