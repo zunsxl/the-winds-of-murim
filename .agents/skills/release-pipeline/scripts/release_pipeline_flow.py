@@ -7,6 +7,7 @@ On GitHub's runners, without a T3 thread:
   sweep    start gates GitHub skipped, and wake T3 again for stranded PRs
 
 On a T3 device, from a trusted snapshot of main:
+  art-check  finish a PR's gates with the real art, in the background, then wake the dispatcher
   next     choose the next step (merge, remediate or idle) and take its lease
   attach   record the remediation thread on its lease
   threads  list the remediation threads that hold a lease, so a dead one can be released
@@ -136,6 +137,8 @@ def emit(result: dict[str, Any]) -> int:
 
 def author_env(repo: Path) -> dict[str, str]:
     """An author for the pipeline's commits on a device that has none configured."""
+    if os.environ.get("GIT_AUTHOR_NAME") and os.environ.get("GIT_COMMITTER_NAME"):
+        return {}
     if all(git(repo, "config", key, check=False).stdout.strip() for key in ("user.name", "user.email")):
         return {}
     user = gh_json("api", "user")
@@ -472,7 +475,9 @@ def cmd_gate(args: argparse.Namespace) -> int:
     summary = summarize_report(report)
     print(summary)
     append_env_file("GITHUB_STEP_SUMMARY", summary)
-    append_env_file("GITHUB_OUTPUT", f"notify={'false' if args.draft == 'true' else 'true'}\n")
+    # A crash says nothing about the PR. Without a saved report the sweep starts these gates again.
+    silent = args.draft == "true" or report["result"] == "error"
+    append_env_file("GITHUB_OUTPUT", f"result={report['result']}\nnotify={'false' if silent else 'true'}\n")
     failed = report["result"] == "error" or any(f["severity"] in BLOCKING for f in report["findings"])
     return 1 if failed else 0
 
@@ -650,7 +655,7 @@ def remove_trees(repo: Path, tree: Path) -> None:
 
 def finish_on_host(pipe: Pipeline, repo: Path, pr: dict[str, Any], report: dict[str, Any]) -> dict[str, Any]:
     """Rerun the gates here with the real art, which this machine keeps cached. GitHub's runner only had pointers."""
-    saved = pipe.session_dir(pr["number"], pr["headRefOid"]) / f"host-report-{report['baseSha'][:12]}.json"
+    saved = host_report_path(pipe, pr, report)
     if saved.exists():
         return state_mod.load_json(saved)
     if fetch_remote_head(pipe, repo, pr["headRefName"]) != pr["headRefOid"]:
@@ -667,6 +672,52 @@ def finish_on_host(pipe: Pipeline, repo: Path, pr: dict[str, Any], report: dict[
     return complete
 
 
+def host_report_path(pipe: Pipeline, pr: dict[str, Any], report: dict[str, Any]) -> Path:
+    return pipe.session_dir(pr["number"], pr["headRefOid"]) / f"host-report-{report['baseSha'][:12]}.json"
+
+
+def spawn_detached(command: list[str], log_path: Path, cwd: Path) -> None:
+    """Start a process that outlives the agent session that asked for it."""
+    with open(log_path, "ab") as log:
+        options: dict[str, Any] = {"stdin": subprocess.DEVNULL, "stdout": log, "stderr": log, "cwd": str(cwd)}
+        if os.name != "nt":
+            subprocess.Popen(command, start_new_session=True, **options)
+            return
+        detached = subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP
+        try:
+            subprocess.Popen(command, creationflags=detached | subprocess.CREATE_BREAKAWAY_FROM_JOB, **options)
+        except PermissionError:
+            subprocess.Popen(command, creationflags=detached, **options)
+
+
+def start_art_check(pipe: Pipeline, config_path: Path, repo: Path, pr: dict[str, Any], report: dict[str, Any]) -> None:
+    """Finish these gates in a process of its own. It takes minutes, and no agent or other PR should wait for it."""
+    folder = pipe.session_dir(pr["number"], pr["headRefOid"])
+    write_json(folder / "art-request.json", {"pr": pr, "report": report})
+    command = [
+        sys.executable, "-B", str(SCRIPT_DIR / "release_pipeline_flow.py"), "--config", str(config_path),
+        "art-check", "--repo", str(repo), "--request", str(folder / "art-request.json"),
+    ]
+    spawn_detached(command, folder / "art-check.log", repo)
+
+
+def cmd_art_check(args: argparse.Namespace) -> int:
+    require_snapshot()
+    pipe, request_path = Pipeline(args.config), Path(args.request)
+    request = state_mod.load_json(request_path)
+    # The system drops this lock when the process ends, however it ends, so a crash never blocks the next try.
+    with open(request_path.with_name("art-check.lock"), "a+b") as lock:
+        lock.write(b"0")
+        lock.flush()
+        try:
+            state_mod._lock_fd(lock.fileno())
+        except OSError:
+            return emit({"status": "already running"})
+        finish_on_host(pipe, Path(args.repo).resolve(), request["pr"], request["report"])
+        gh("workflow", "run", WORKFLOW_FILE, "--repo", pipe.repository, "--ref", pipe.base)
+    return emit({"status": "done"})
+
+
 def cannot_merge_reason(findings: Iterable[dict[str, Any]]) -> str:
     """Findings are logged and merged. These two are not findings to live with: they stop the merge itself."""
     items = list(findings)
@@ -677,7 +728,7 @@ def cannot_merge_reason(findings: Iterable[dict[str, Any]]) -> str:
     return "A gate could not run. " + "; ".join(blocked[:3]) if blocked else ""
 
 
-def assess(pipe: Pipeline, repo: Path, pr: dict[str, Any], main_sha: str) -> dict[str, Any]:
+def assess(pipe: Pipeline, pr: dict[str, Any], main_sha: str) -> dict[str, Any]:
     """Decide what one open PR needs, from GitHub's records only."""
     artifact = newest_report_artifact(pipe, pr["headRefOid"])
     if artifact is None:
@@ -688,7 +739,10 @@ def assess(pipe: Pipeline, repo: Path, pr: dict[str, Any], main_sha: str) -> dic
     if report["baseSha"] != main_sha and not report["findings"]:
         return {"step": "regate", "reason": "main moved after the gates ran"}
     if report["artOwed"]:
-        report = finish_on_host(pipe, repo, pr, report)
+        complete = host_report_path(pipe, pr, report)
+        if not complete.exists():
+            return {"step": "art", "reason": "its art is being checked on this device", "report": report}
+        report = state_mod.load_json(complete)
     if report["findings"]:
         message = gh("api", f"repos/{pipe.repository}/commits/{pr['headRefOid']}", "--jq", ".commit.message")
         if not pipe.is_pipeline_commit(message):
@@ -801,6 +855,20 @@ def hold_pr(pipe: Pipeline, pr: dict[str, Any], reason: str) -> None:
     comment(pipe, pr["number"], outcome_comment("held", reason, None))
 
 
+def reclaim_lost_steps(state: dict[str, Any]) -> None:
+    """Hand out again what an earlier dispatcher run was given but never carried out.
+
+    The dispatcher runs one session at a time, and records a merge or a new thread before it asks for more work.
+    So a merge that is still open here, or a remediation without a thread, belongs to a run that ended early.
+    """
+    for rec in state["prs"].values():
+        lease = rec.get("lease") or {}
+        if lease.get("kind") == "merge" or (lease and not lease.get("threadId") and not lease.get("adopted")):
+            entry = rec["shas"].get(lease["sha"], {})
+            entry.update(status="lost", attempts=max(0, int(entry.get("attempts", 1)) - 1))
+            del rec["lease"]
+
+
 def free_prs(pipe: Pipeline, prs: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     """Split open PRs into those free to work on and those to leave, and forget closed ones."""
     now, free, waiting = state_mod.utc_now(), [], []
@@ -834,14 +902,23 @@ def cmd_next(args: argparse.Namespace) -> int:
     require_snapshot()
     pipe, repo = Pipeline(args.config), Path(args.repo).resolve()
     collect_outcomes(pipe)
+    with state_mod.state_lock(pipe.state_path):
+        state = state_mod.load_state(pipe.state_path)
+        reclaim_lost_steps(state)
+        state_mod.save_state(pipe.state_path, state)
     main_sha = gh("api", f"repos/{pipe.repository}/git/ref/heads/{pipe.base}", "--jq", ".object.sha").strip()
     free, waiting = free_prs(pipe, fetch_open_prs(pipe))
     plans: list[tuple[dict[str, Any], dict[str, Any]]] = []
     for pr in free:
         try:
-            plans.append((pr, assess(pipe, repo, pr, main_sha)))
+            plans.append((pr, assess(pipe, pr, main_sha)))
         except (RuntimeError, OSError, subprocess.SubprocessError, ValueError, KeyError, zipfile.BadZipFile) as exc:
             waiting.append({"pr": pr["number"], "reason": f"could not read its gates: {exc}"[:300]})
+
+    for pr, plan in plans:
+        if plan["step"] == "art":
+            start_art_check(pipe, args.config, repo, pr, plan["report"])
+            waiting.append({"pr": pr["number"], "reason": plan["reason"]})
 
     # A clean PR never waits behind another PR's repairs.
     for step in ("merge", "remediate"):
@@ -1340,6 +1417,9 @@ def build_parser() -> argparse.ArgumentParser:
     command("sweep", cmd_sweep)
 
     command("next", cmd_next).add_argument("--repo", default=".")
+    art = command("art-check", cmd_art_check)
+    art.add_argument("--repo", required=True)
+    art.add_argument("--request", required=True)
     command("threads", cmd_threads)
     attach = command("attach", cmd_attach, leased=True)
     attach.add_argument("--thread-id", required=True)

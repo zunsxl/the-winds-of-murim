@@ -69,7 +69,7 @@ class GateTest(FlowCase):
         with mock.patch.dict("os.environ", {"GITHUB_OUTPUT": str(output)}):
             self.gate(sha, "--draft", "true")
             self.gate(sha, "--draft", "false")
-        self.assertEqual(output.read_text(encoding="utf-8"), "notify=false\nnotify=true\n")
+        self.assertEqual(output.read_text(encoding="utf-8"), "result=clean\nnotify=false\nresult=clean\nnotify=true\n")
 
     def test_a_parked_warning_does_not_come_back_until_it_changes_or_is_ticked_off(self) -> None:
         long_function = "def work(value: int) -> int:\n" + "    value += 1\n" * 130 + "    return value\n"
@@ -123,8 +123,27 @@ class GateTest(FlowCase):
 
     def test_a_broken_runner_is_reported_as_an_error_not_as_clean(self) -> None:
         sha = self.push_change({"tools/calc.py": GOOD_CODE + "\n"})
-        with mock.patch.object(flow, "run_gate_runner", side_effect=RuntimeError("runner died")):
+        output = self.root / "output"
+        with (
+            mock.patch.object(flow, "run_gate_runner", side_effect=RuntimeError("runner died")),
+            mock.patch.dict("os.environ", {"GITHUB_OUTPUT": str(output)}),
+        ):
             self.assertEqual(self.gate(sha, code=1)["result"], "error")
+        self.assertEqual(output.read_text(encoding="utf-8"), "result=error\nnotify=false\n")
+
+    def test_the_gates_need_no_github_login(self) -> None:
+        sha = self.push_change({"tools/calc.py": GOOD_CODE + "\n"})
+        self.move_main({"docs/note.md": "note\n"})
+        self.gate(sha)
+        for key in ("user.name", "user.email"):
+            git(self.root / "runner", "config", "--unset", key)
+        author = {f"GIT_{who}_{what}": "runner" for who in ("AUTHOR", "COMMITTER") for what in ("NAME", "EMAIL")}
+        nothing = {"GIT_CONFIG_GLOBAL": str(self.root / "none"), "GIT_CONFIG_NOSYSTEM": "1"}
+        with (
+            mock.patch.object(flow, "gh", side_effect=AssertionError("the runner has no gh login")),
+            mock.patch.dict("os.environ", {**author, **nothing}),
+        ):
+            self.assertEqual(self.gate(sha)["result"], "clean")
 
 
 class ArtTest(FlowCase):
@@ -159,7 +178,33 @@ class ArtTest(FlowCase):
         return sha, report, pulled
 
     def next(self) -> dict[str, Any]:
+        """Ask twice: the first call starts the art check, which then wakes the dispatcher for the second."""
+        started: list[list[str]] = []
+        with mock.patch.object(flow, "spawn_detached", lambda command, _log, _cwd: started.append(command)):
+            first = self.run_flow("next", "--repo", str(self.work))
+        self.assertEqual((first["action"], len(started)), ("idle", 1), first)
+        self.assertIn("art is being checked", first["waiting"][0]["reason"])
+        arguments = started[0][started[0].index("art-check"):]
+        self.assertEqual(self.run_flow(*arguments), {"status": "done"})
+        self.assertEqual(self.github.dispatched.pop(), "queue")
         return self.run_flow("next", "--repo", str(self.work))
+
+    def test_an_art_check_never_runs_twice_at_once_and_holds_up_nobody(self) -> None:
+        self.open_art_pr("real")
+        self.push_change({"tools/calc.py": GOOD_CODE + "\n"}, branch="feat/clean")
+        self.github.open_pr(6, "feat/clean")
+        self.github.add_report(6, [])
+        started: list[list[str]] = []
+        with mock.patch.object(flow, "spawn_detached", lambda command, _log, _cwd: started.append(command)):
+            step = self.run_flow("next", "--repo", str(self.work))
+        self.assertEqual((step["action"], step["pr"]), ("merge", 6), "the clean PR goes ahead")
+        request = Path(started[0][-1])
+        with open(request.with_name("art-check.lock"), "a+b") as lock:
+            lock.write(b"0")
+            lock.flush()
+            state_mod._lock_fd(lock.fileno())
+            self.assertEqual(self.run_flow(*started[0][started[0].index("art-check"):]), {"status": "already running"})
+            state_mod._unlock_fd(lock.fileno())
 
     def test_a_suite_that_only_lacked_its_art_does_not_open_a_thread(self) -> None:
         sha, report, pulled = self.open_art_pr("real")

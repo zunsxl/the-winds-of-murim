@@ -16,7 +16,7 @@ ROAD_CORRIDOR_KINDS = frozenset({"street", "alley", "stair_street", "quay"})
 
 
 def for_district(layout, rec):
-    """Return the lots, stalls, connectives, scenes and links of one district, keyed by kind."""
+    """Return one district's rows keyed by kind, with the scenes on its lots and the links it owns."""
     area = rec["id"].split("_")[0]
     data = {
         k: [r for r in layout[k] if r.get("districtId") == rec["id"]]
@@ -98,6 +98,7 @@ def street_points(link):
 
 
 def frontage(point, heading, lots, side):
+    """Find the nearest building on one side of a street point, and flag an open edge, a setback or a blind side."""
     # Rank by actual facade setback. Local -Y is the public face of modular kits.
     candidates = []
     for lot in lots:
@@ -119,6 +120,66 @@ def frontage(point, heading, lots, side):
     return dict(lot=key, design=design, facing=facing, setbackCm=setback, flag=reason)
 
 
+def land_cells(rec, voids, geo):
+    """List dry-land cells on a 12 m grid, marking those with a void as empty."""
+    empty = {tuple(v["centerCm"][:2]) for v in voids}
+    return [
+        dict(id=f"land_{x}_{y}", xy=[x, y], candidate="empty" if (x, y) in empty else "occupied")
+        for y in range(int(rec["minYCm"]) + 600, int(rec["maxYCm"]) - 600, 1200)
+        for x in range(int(rec["minXCm"]) + 600, int(rec["maxXCm"]) - 600, 1200)
+        if geo.is_dry_land(x, y, 500, 350)
+    ]
+
+
+def prop_bands(point, props):
+    """Count props within 6 m, 15 m and 50 m of a street point, each in its nearest band only."""
+    dist = [math.dist(point[:2], p[:2]) for p in props]
+    bands = Counter(0 if d <= 600 else 1 if d <= 1500 else 2 for d in dist if d <= 5000)
+    return [bands[k] for k in range(3)]
+
+
+def note_repeat(edge, seen):
+    """Add a newly reached building to one side's history, and flag it if the previous one uses the same kit."""
+    if not edge.get("lot") or (seen and edge["lot"] == seen[-1]["lot"]):
+        return
+    if seen and seen[-1]["design"] == edge["design"]:
+        edge["repeatOf"] = seen[-1]["lot"]
+    seen.append(edge)
+
+
+def street_samples(link, lots, props):
+    """Record heading, nearby props and both frontages at each point along a street."""
+    path = list(street_points(link))
+    samples = []
+    history = {"left": [], "right": []}
+    for i, point in enumerate(path):
+        a, b = path[max(0, i - 1)], path[min(i + 1, len(path) - 1)]
+        length = max(1, math.dist(a[:2], b[:2]))
+        direction = [(b[j] - a[j]) / length for j in (0, 1)]
+        sample = dict(
+            id=f"{link['id']}_{i}",
+            xyz=point,
+            yaw=round(math.degrees(math.atan2(*direction[::-1])), 2),
+            propBands=prop_bands(point, props),
+        )
+        for sign, name in ((-1, "left"), (1, "right")):
+            sample[name] = frontage(point, direction, lots, sign)
+            note_repeat(sample[name], history[name])
+        samples.append(sample)
+    return samples
+
+
+def same_kit_neighbors(lot, lots):
+    """List other buildings of the same kit within 30 m."""
+    return [
+        other["id"]
+        for other in lots
+        if other["id"] != lot["id"]
+        and other["design"] == lot["design"]
+        and math.dist(other["centerCm"][:2], lot["centerCm"][:2]) < 3000
+    ]
+
+
 def analyze(rec, data, voids, gaps, rows, geo):
     """Generate review candidates, never aesthetic acceptance."""
     lots = [r for r in data["Lots"] if r["kind"] in ("Modular", "Landmark")]
@@ -127,60 +188,17 @@ def analyze(rec, data, voids, gaps, rows, geo):
         for r in rows
         if not r["shelteredInterior"] and r["layer"] in ("Primary", "Functional", "Incidental")
     ]
-    empty = {tuple(v["centerCm"][:2]) for v in voids}
-    cells, streets, flags = [], [], []
-    for y in range(int(rec["minYCm"]) + 600, int(rec["maxYCm"]) - 600, 1200):
-        for x in range(int(rec["minXCm"]) + 600, int(rec["maxXCm"]) - 600, 1200):
-            if not geo.is_dry_land(x, y, 500, 350):
-                continue
-            cells.append(
-                dict(id=f"land_{x}_{y}", xy=[x, y], candidate="empty" if (x, y) in empty else "occupied")
-            )
-    for gap in gaps:
-        flags.append(dict(id=gap["linkId"] + "_" + "_".join(map(str, gap["midpointCm"])), **gap))
-    for link in data["Links"]:
-        if link["kind"] not in GROUND_LINK_KINDS or len(link["pointsCm"]) < 2:
-            continue
-        path = list(street_points(link))
-        samples = []
-        history = {1: [], -1: []}
-        for i, point in enumerate(path):
-            a, b = path[max(0, i - 1)], path[min(i + 1, len(path) - 1)]
-            length = max(1, math.dist(a[:2], b[:2]))
-            direction = [(b[j] - a[j]) / length for j in (0, 1)]
-            dist = [math.dist(point[:2], p[:2]) for p in props]
-            bands = Counter(0 if d <= 600 else 1 if d <= 1500 else 2 for d in dist if d <= 5000)
-            sample = dict(
-                id=f"{link['id']}_{i}",
-                xyz=point,
-                yaw=round(math.degrees(math.atan2(*direction[::-1])), 2),
-                propBands=[bands[k] for k in range(3)],
-            )
-            for sign, name in ((-1, "left"), (1, "right")):
-                edge = frontage(point, direction, lots, sign)
-                sample[name] = edge
-                seq = history[sign]
-                if edge.get("lot") and (not seq or edge["lot"] != seq[-1]["lot"]):
-                    seq.append(edge)
-                    if len(seq) >= 2 and seq[-2]["design"] == edge["design"]:
-                        edge["repeatOf"] = seq[-2]["lot"]
-            samples.append(sample)
-        streets.append(dict(id=link["id"], kind=link["kind"], samples=samples))
-    buildings = []
-    for lot in lots:
-        neighbors = [
-            other["id"]
-            for other in lots
-            if other["id"] != lot["id"]
-            and other["design"] == lot["design"]
-            and math.dist(other["centerCm"][:2], lot["centerCm"][:2]) < 3000
-        ]
-        buildings.append(dict(id=lot["id"], nearbySameKit=neighbors))
     return dict(
-        cells=cells,
-        streets=streets,
-        gaps=flags,
-        buildings=buildings,
+        cells=land_cells(rec, voids, geo),
+        streets=[
+            dict(id=link["id"], kind=link["kind"], samples=street_samples(link, lots, props))
+            for link in data["Links"]
+            if link["kind"] in GROUND_LINK_KINDS and len(link["pointsCm"]) >= 2
+        ],
+        gaps=[
+            dict(id=gap["linkId"] + "_" + "_".join(map(str, gap["midpointCm"])), **gap) for gap in gaps
+        ],
+        buildings=[dict(id=lot["id"], nearbySameKit=same_kit_neighbors(lot, lots)) for lot in lots],
         densityAvailable=bool(props),
         samplingCm=500,
     )
