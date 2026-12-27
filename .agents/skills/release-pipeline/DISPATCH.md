@@ -36,7 +36,7 @@ A remediation thread can die without finishing, for example when T3 restarts. It
 python -B $flowScript threads
 ```
 
-Read each listed `threadId` with `t3_thread_read`. Leave it alone while its `status` is `preparing`, `queued`, `starting`, `running`, `idle` or `waiting`, or while it has pending background tasks. If it is `failed`, `interrupted` or `cancelled`, or has been `completed` for more than ten minutes, release its PR:
+Read each listed `threadId` with `t3_thread_read`, passing its `environmentId` when it has one. If that device does not answer, leave the thread alone: its lease runs out after four hours. Leave it alone too while its `status` is `preparing`, `queued`, `starting`, `running`, `idle` or `waiting`, or while it has pending background tasks. If it is `failed`, `interrupted` or `cancelled`, or has been `completed` for more than ten minutes, release its PR:
 
 ```powershell
 python -B $flowScript finish --pr <pr> --lease-token '<leaseToken>' --head-sha '<headSha>' --outcome failed --reason '<what happened to the thread>'
@@ -58,16 +58,27 @@ Allow it 30 minutes. It usually takes seconds, but for a PR with art it finishes
   python -B $flowScript finish --pr <pr> --lease-token '<leaseToken>' --head-sha '<expectedHeadSha>' --outcome merged
   ```
 
-- **`remediate`** Pass every field of `launch` to `t3_thread_launch` unchanged. Then record the returned thread:
+- **`remediate`** [Choose a device](#choose-a-device). Then pass every field of `launch` to `t3_thread_launch` unchanged. For another device add its `environmentId` and the `projectId` it uses for this repository. Record the returned thread, leaving `--environment-id` empty for this device:
 
   ```powershell
-  python -B $flowScript attach --pr <pr> --lease-token '<leaseToken>' --thread-id '<threadId>'
+  python -B $flowScript attach --pr <pr> --lease-token '<leaseToken>' --thread-id '<threadId>' --device '<device label>' --environment-id '<environmentId>'
   ```
 
-  Launching only queues the thread. Read it every 30 seconds, for up to five minutes, until its `status` is `running` or `waiting`. If the launch fails or the status becomes `failed`, run `finish` with that `headSha`, `--outcome failed` and the error as `--reason`, then carry on. A new attempt follows by itself, up to three in all.
+  Launching only queues the thread. Read it on its device every 30 seconds, for up to five minutes, until its `status` is `running` or `waiting`. If the launch fails or the status becomes `failed`, run `finish` with that `headSha`, `--outcome failed` and the error as `--reason`, then carry on. A new attempt follows by itself, up to three in all.
 
 - **`idle`** Nothing to do now. `waiting` says why each open PR is not moving. If `retryInSeconds` is above zero, wait that long once and run `next` again. Otherwise stop.
 
 After ten rounds, report that the queue is still busy and stop.
 
-End with one or two lines: PRs merged, threads opened with their links, and any PR in `waiting` that needs the owner. Do not repeat the JSON.
+## Choose a device
+
+Spread remediation threads over all of the owner's devices. The candidates are this one and every link that `t3_environment_links` shows as `reachable`. Read each with `t3_environment_read` and compare `machine`.
+
+1. Drop a device that is short of something: `cpuUsedPercent` of 85 or more, `memoryAvailableGb` under 6, `diskFreeGb` under 50, or any `pressure` other than `none`.
+2. If `needsDesktop` is true, drop devices with a `memoryTotalGb` under 32. Art and engine fixes may need Unreal or Blender.
+3. Of the rest, take the one with the fewest threads in `busyDevices`, then the lowest `cpuUsedPercent`.
+4. If none is left, take the device with the lowest `cpuUsedPercent` that passes rule 2.
+
+On another device, find the project with `t3_project_list` and its `environmentId`: the one whose `repositoryIdentity.canonicalKey` is `github.com/zunsxl/the-winds-of-murim`. If a device does not have it, or the launch there is refused, use the next best device.
+
+End with one or two lines: PRs merged, threads opened with their links and devices, and any PR in `waiting` that needs the owner. Do not repeat the JSON.

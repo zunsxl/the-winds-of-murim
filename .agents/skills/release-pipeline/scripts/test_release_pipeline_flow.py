@@ -110,8 +110,10 @@ class NextTest(FlowCase):
         self.assertEqual((step["action"], step["pr"], launch["title"]), ("remediate", 5, "Fix PR #5: 2 gate findings"))
         self.assertEqual(launch["workspaceStrategy"]["baseRef"], f"origin/{BRANCH}")
         self.assertEqual(launch["modelSelection"]["instanceId"], self.pipe.cfg["coordinator"]["providerInstanceId"])
-        for detail in (step["headSha"], step["leaseToken"], str(self.trusted), "SKILL.md"):
+        for detail in (step["headSha"], step["leaseToken"], "a" * 40, "SKILL.md"):
             self.assertIn(detail, launch["message"])
+        self.assertNotIn(str(self.trusted), launch["message"], "the thread may run on a device without this folder")
+        self.assertEqual((step["needsDesktop"], step["busyDevices"]), (False, {}))
         self.assertEqual(self.run_flow("next")["action"], "idle")
 
     def test_advisory_findings_alone_are_still_findings(self) -> None:
@@ -175,9 +177,12 @@ class NextTest(FlowCase):
         self.github.add_report(5, [finding("tools/check.py")])
         step = self.run_flow("next")
         self.assertEqual(self.run_flow("threads"), {"threads": []}, "nothing to check before the thread is attached")
-        self.run_flow("attach", "--pr", "5", "--lease-token", step["leaseToken"], "--thread-id", "thread-1")
+        self.run_flow(
+            "attach", "--pr", "5", "--lease-token", step["leaseToken"], "--thread-id", "thread-1", "--device", "LAPTOP", "--environment-id", "env-2"
+        )
         dead = self.run_flow("threads")["threads"][0]
         self.assertEqual((dead["pr"], dead["threadId"], dead["headSha"]), (5, "thread-1", step["headSha"]))
+        self.assertEqual((dead["device"], dead["environmentId"]), ("LAPTOP", "env-2"))
         self.finish(dead["headSha"], dead["leaseToken"], "failed", "T3 could not create its worktree.")
         self.assertEqual(self.run_flow("threads"), {"threads": []})
         idle = self.run_flow("next")
@@ -187,6 +192,20 @@ class NextTest(FlowCase):
         with mock.patch.object(state_mod, "utc_now", return_value=later):
             self.assertEqual(self.run_flow("next")["action"], "remediate")
         self.assertEqual(self.github.comments, [])
+
+    def test_the_dispatcher_knows_what_each_device_needs_and_is_doing(self) -> None:
+        for number, path in ((5, "tools/check.py"), (6, "tools/art/check.py"), (7, "Source/MurimGame/Private/Walk.cpp")):
+            self.push_change({"tools/check.py": TUPLE_ASSERT + "\n" * number}, branch=f"feat/{number}")
+            self.github.open_pr(number, f"feat/{number}")
+            self.github.add_report(number, [finding(path)])
+        seen = []
+        for device in ("LAPTOP", "DESKTOP", "DESKTOP"):
+            step = self.run_flow("next")
+            seen.append((step["pr"], step["needsDesktop"], step["busyDevices"]))
+            self.run_flow("attach", "--pr", str(step["pr"]), "--lease-token", step["leaseToken"], "--thread-id", "t", "--device", device)
+        self.assertEqual(seen, [(5, False, {}), (6, True, {"LAPTOP": 1}), (7, True, {"LAPTOP": 1, "DESKTOP": 1})])
+        self.assertIn("fixing gate findings on DESKTOP", self.github.statuses[-1]["description"])
+        self.assertEqual({s["state"] for s in self.github.statuses}, {"pending"})
 
     def test_the_t3_side_only_runs_from_a_trusted_snapshot(self) -> None:
         with mock.patch.object(flow, "TRUSTED_ROOT", self.root):
