@@ -100,8 +100,12 @@ private:
 	bool RestsOnPiece() const;
 	void BeginGlide();
 	void StepGlide(double DeltaSeconds);
-	void EaseBackFromEdge(double DeltaSeconds);
-	bool FindRimBehind(FVector2D& OutBackCm) const;
+	void StepBackFromEdge(double DeltaSeconds);
+	bool FindWayBack(FVector2D& OutBackCm) const;
+	bool IsHeldBesideMiddle() const;
+	double EdgeAwayCm(const FVector& Way) const;
+	bool MoveAtRest(const FVector2D& AsideCm, double PastCm);
+	double SunkCm(double OutCm) const;
 	/** Height of the ground beside the feet, above them. False if there is none within the drop. */
 	bool GroundBeside(const FVector& Aside, double DropCm, double& OutAboveFeetCm) const;
 	bool HasFreeFloorAt(const FVector& FeetCm, const FVector& Aside, FVector& OutFeetCm) const;
@@ -137,8 +141,18 @@ private:
 	double FallStuckSec = 0.0;
 	FVector GlideFromCm = FVector::ZeroVector;
 	double GlideLeftSec = 0.0;
-	double EaseSpeedCmPerSec = 0.0; // Back from the edge of a drop, at rest
-	double EasedCm = 0.0;           // Since she came to rest
+	/** Back from the edge of a drop, once she has come to rest there. Any key ends it. */
+	struct FStepBack
+	{
+		FVector2D FromCm = FVector2D::ZeroVector;
+		FVector2D ToCm = FVector2D::ZeroVector;
+		FVector2D LookedAtCm = FVector2D::ZeroVector;
+		double DoneSec = 0.0;
+		double LengthSec = 0.0; // 0 while there is none
+		int32 Count = 0;
+		bool bLooked = false;
+	};
+	FStepBack StepBack;
 	FVector LastFloorNormal = FVector::UpVector;
 	mutable TArray<FHitResult> Touched; // Kept, so that looking ahead allocates nothing once it is warm
 };

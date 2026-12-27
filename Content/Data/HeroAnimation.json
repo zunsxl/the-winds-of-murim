@@ -382,14 +382,14 @@
       "name": "Land",
       "asset": "A_HuaYan_Land",
       "loop": false,
-      "durationSec": 0.45,
+      "durationSec": 0.65,
       "speedCmPerSec": 0.0,
       "strideCm": 0.0,
       "left": [
         [0.0, 1.0]
       ],
       "right": [
-        [0.0267, 1.0]
+        [0.0, 1.0]
       ]
     }
   ]

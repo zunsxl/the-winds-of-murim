@@ -31,7 +31,7 @@ import loops
 import moves
 import recipes
 from preview import VIEWS, Body, sheet
-from retarget import retarget
+from retarget import retarget, spread
 from rig import Rig, about
 
 ROOT = HERE.parents[3]
@@ -60,6 +60,12 @@ class Studio:
     def clips(self) -> dict:
         done = {g.name: loops.build(self.rig, self.soles, g, self.take) for g in recipes.LOOPS}
         moves.everything(moves.Maker(self.rig, self.soles, self.take, done))
+        for clip in done.values():  # last, because the clips are made from one another
+            engine.align_hinges(self.rig, clip.turn, self.rig.forward(clip.turn, clip.pelvis))
+            for side in "lr":
+                spread(self.rig, clip.turn, side)
+            if clip.loop:
+                clip.turn[-1] = clip.turn[0]
         return done
 
 
@@ -86,7 +92,7 @@ def measure(studio: Studio, clip, turn, at, hand_step=None) -> dict:
     n = len(turn) - 1
     row = studio.checker.measure(clip.name, turn, at, clip.root, windows(clip), loop=clip.loop, stride=clip.stride, speed=speed,
                                  steps_per_sec=cadence, floor=floor_of(clip), hand_step=hand_step or max(1, n // 40),
-                                 rising=bool(clip.stairs) or clip.name.startswith("JumpRise"))
+                                 rising=bool(clip.stairs) or clip.name in ("JumpRise", "JumpRiseStand", "Fall"))
     made = next((g for g in recipes.LOOPS if g.name == clip.name), None)
     row["source"] = " and ".join([made.take] + ([made.upper[0]] if made.upper else [])) if made else clip.note
     return row

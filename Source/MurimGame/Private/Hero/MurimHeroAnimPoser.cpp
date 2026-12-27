@@ -6,7 +6,12 @@ constexpr double GMaxCarrySpeed = 16.0; // Radians a second an old pose may pass
 constexpr double GMaxPelvisDropCm = 26.0;
 constexpr double GLevelPelvisDropCm = 11.0;
 constexpr double GMaxPelvisRiseCm = 14.0;
+constexpr double GFreeShiftCm = 2.0; // Standing, the hips may be this far from over the feet
+constexpr double GFullShiftCm = 5.0; // From here they go all the way
+constexpr double GMostShiftCm = 16.0;
+constexpr double GShiftHalfLifeSec = 0.08;
 constexpr double GHeelDegPerSec = 900.0;
+constexpr double GComesBackDegPerSec = 1200.0;
 constexpr double GHalfLifePerRad = 0.030; // A pose far from the new one takes longer to leave, so no joint is flung
 constexpr double GAnkleUnderHipCm = 16.0;
 constexpr double GMostToeBendDeg = 62.0;
@@ -50,6 +55,7 @@ void FMurimHeroPoser::Init(const FMurimHeroRig& InRig)
 	Carries.Init(FCarry{}, Rig.Num());
 	PosesSeen = 0;
 	PelvisCm = PelvisSpeed = 0.0;
+	ShiftCm = ShiftSpeed = FVector::ZeroVector;
 	HeelLean[0] = HeelLean[1] = 0.0;
 	LeadDeg = LeadSpeed = 0.0;
 	FallNow = FallSec = 0.0;
@@ -263,6 +269,39 @@ double FMurimHeroPoser::PelvisAheadCm(const FMurimHeroPoseInput& Input, const FM
 	return FMath::Max(Ahead, Lowest);
 }
 
+FVector FMurimHeroPoser::WantedShiftCm(const FMurimHeroPoseInput& Input, const FMurimHeroPrint (&Wanted)[2]) const
+{
+	if (!Input.Score.bStanding)
+	{
+		return FVector::ZeroVector;
+	}
+	FVector Off = FVector::ZeroVector;
+	for (int32 Side = 0; Side < 2; ++Side)
+	{
+		const FMurimHeroLeg& Leg = Rig.Legs[Side];
+		Off += 0.5 * (Wanted[Side].BallCm - Leg.PrintOf(Component[Leg.Foot], FVector::UpVector).BallCm);
+	}
+	Off.Z = 0.0;
+	const double Share = MurimHeroMath::Ease((Off.Size() - GFreeShiftCm) / (GFullShiftCm - GFreeShiftCm));
+	return (Off * Share).GetClampedToMaxSize(GMostShiftCm);
+}
+
+void FMurimHeroPoser::ShiftHips(const FMurimHeroPoseInput& Input, const FMurimHeroPrint (&Wanted)[2])
+{
+	const FVector Want = WantedShiftCm(Input, Wanted);
+	FVector Off = Input.bSnap ? FVector::ZeroVector : ShiftCm - Want;
+	ShiftSpeed = Input.bSnap ? FVector::ZeroVector : ShiftSpeed;
+	MurimHeroMath::DecaySpring(Off, ShiftSpeed, GShiftHalfLifeSec, Input.Dt);
+	ShiftCm = Want + Off;
+	for (int32 Bone = 0; Bone < Rig.Num(); ++Bone)
+	{
+		if (Rig.UnderPelvis[Bone])
+		{
+			Component[Bone].AddToTranslation(ShiftCm);
+		}
+	}
+}
+
 double FMurimHeroPoser::WantedPelvisCm(const FMurimHeroPoseInput& Input, const FMurimHeroPrint (&Wanted)[2],
                                        const FVector (&Normals)[2]) const
 {
@@ -334,6 +373,7 @@ void FMurimHeroPoser::PlaceFeet(const FMurimHeroPoseInput& Input)
 		Normals[Side] = FMath::Lerp(FVector::UpVector, ToComponent.RotateVector(Goal.Normal), Goal.Hold)
 		                    .GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector);
 	}
+	ShiftHips(Input, Wanted);
 	const double Want = WantedPelvisCm(Input, Wanted, Normals);
 	if (Input.bSnap)
 	{
@@ -512,6 +552,13 @@ void FMurimHeroPoser::SolveLeg(const FMurimHeroPoseInput& Input, int32 Side, con
 	                         : FMath::Clamp(LeanedDeg - Print.PitchDeg, HeelLean[Side] - Step, HeelLean[Side] + Step);
 	HeelLean[Side] = Extra;
 	Print.PitchDeg += HeelLean[Side];
+	if (Goal.bComesBack && !Input.bSnap)
+	{
+		// The clip would have it down already. The sole levels out on the way instead of at once.
+		const double Last = Result.Prints[Side].PitchDeg;
+		const double Turn = GComesBackDegPerSec * Input.Dt;
+		Print.PitchDeg = FMath::Clamp(Print.PitchDeg, Last - Turn, Last + Turn);
+	}
 	const bool bReached =
 	    FVector::Dist(Hip, Leg.FootOf(Print, Normal).GetLocation()) <= FMurimHeroLegSolve::MaxReachCm(Leg) + 0.05;
 	FMurimHeroLegSolve::Apply(Rig, Leg, Leg.FootOf(Print, Normal), Posed, Component);

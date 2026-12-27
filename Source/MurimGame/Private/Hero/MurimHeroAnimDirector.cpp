@@ -10,16 +10,21 @@ constexpr double GMinShiftWaitSec = 9.0;
 constexpr double GMaxShiftWaitSec = 17.0;
 constexpr double GRunLandingSpeed = 80.0; // Slower landings play the clip, faster ones keep the stride
 constexpr double GLandSinkCm = 9.0;
+constexpr double GSoftDropCm = 12.0; // A landing from this height hardly bends the knees
+constexpr double GJumpDropCm = 55.0; // And from the height of a jump they bend all the way
+constexpr double GGravityCmPerSec2 = 980.0;
+constexpr double GLeastLanding = 0.15;
 constexpr double GTurnClipMinDeg = 60.0;
 constexpr double GRestAimSec = 0.3;
 constexpr double GSetOffStride = 0.24;
 constexpr double GMaxTrimShare = 0.02;   // Of the step rate, well inside the baseline's 5%
 constexpr double GEarlyTrimShare = 0.12; // While she is still getting into the gait
 constexpr double GEarlyTrimSec = 1.0;
-constexpr double GRunJumpSpeed = 220.0;   // A slower jump leaves from both feet
+constexpr double GRunJumpSpeed = 20.0;    // From a stand both toes push until 0.13 s. Faster, they would slide
 constexpr double GStopRiseFromSec = 0.26; // The weight is caught by now. From here the stop clips play faster
 constexpr double GJogStopHurry = 1.7;
 constexpr double GSprintStopHurry = 1.5;
+constexpr double GFallStretchedSec = 0.336;
 constexpr double GFallLifeFromSec = 0.45;
 constexpr double GFallLifeInSec = 0.6;
 constexpr double GSlowPivotSpeed = 120.0; // A pivot from less than this drives off like a start
@@ -374,7 +379,7 @@ void FMurimHeroAnimDirector::ChooseAir(const FMurimHeroClipSet& Clips, const FMu
 	if (Motion.Phase == EMurimHeroPhase::Fall)
 	{
 		SetSource(ESource::Fall, EMurimHeroClip::Fall, GRestHalfLifeSec);
-		PlayOnce(Clips, EMurimHeroClip::Fall, SourceSec, Dt);
+		PlayOnce(Clips, EMurimHeroClip::Fall, FMath::Min(SourceSec, GFallStretchedSec), Dt); // Then she stays stretched
 		Score.FallSec = SourceSec;
 		Score.FallLife = MurimHeroMath::Ease((SourceSec - GFallLifeFromSec) / GFallLifeInSec);
 		return;
@@ -391,7 +396,20 @@ void FMurimHeroAnimDirector::ChooseAir(const FMurimHeroClipSet& Clips, const FMu
 		ChooseLoop(Clips, Motion, 1.0);
 		return;
 	}
+	const double DropCm = FMath::Square(Motion.LandSpeedCmPerSec) / (2.0 * GGravityCmPerSec2);
+	LandShare = FMath::Clamp((DropCm - GSoftDropCm) / (GJumpDropCm - GSoftDropCm), GLeastLanding, 1.0);
+	PlayLanding(Clips, Dt);
+}
+
+/** The clip lands from the height of a jump. After a smaller drop she stays that much nearer to how she stands. */
+void FMurimHeroAnimDirector::PlayLanding(const FMurimHeroClipSet& Clips, double Dt)
+{
 	PlayOnce(Clips, EMurimHeroClip::Land, SourceSec, Dt);
+	if (Score.SampleCount == 1 && LandShare < 1.0 && Clips.Has(EMurimHeroClip::Idle))
+	{
+		Score.Samples[0].Weight = LandShare;
+		Score.Add(EMurimHeroClip::Idle, 0.0, 0.0, 1.0 - LandShare); // Where the clip ends as well
+	}
 }
 
 bool FMurimHeroAnimDirector::WatchTurn(const FMurimHeroClipSet& Clips, const FMurimHeroMotion& Motion, double Dt)
@@ -428,7 +446,12 @@ void FMurimHeroAnimDirector::ChooseIdle(const FMurimHeroClipSet& Clips, const FM
 	                       SourceSec < Clips.Fact(Clips.Resolve(Lead)).DurationSec;
 	const bool bLanding = Source == ESource::Land && Lead == EMurimHeroClip::Land && Clips.Has(Lead) &&
 	                      SourceSec < Clips.Fact(Lead).DurationSec;
-	if (bSettling || bLanding)
+	if (bLanding)
+	{
+		PlayLanding(Clips, Dt);
+		return;
+	}
+	if (bSettling)
 	{
 		PlayOnce(Clips, Lead, SourceSec, Dt);
 		return;

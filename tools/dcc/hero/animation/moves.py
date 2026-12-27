@@ -6,7 +6,7 @@ the very pose of the running loop and ends on the first pose of the idle.
 from __future__ import annotations
 
 import numpy as np
-from scipy.interpolate import PchipInterpolator
+from scipy.interpolate import CubicHermiteSpline, PchipInterpolator
 
 import arms
 import body
@@ -171,7 +171,7 @@ class Maker:
                 body.rotate(rig, turn, bone, about((0., 0., 1.), k * .22))
 
     def build(self, name, frames, path, layers, plan, yaw=None, lead=None, shift=None, tilt=None, lift=2., straight=.985,
-              loop=False, note="", swing=(.955, .99), dip=.05, roll=None, tall=None, carry=None, knock=None, tipping=1.) -> Finished:
+              loop=False, note="", swing=(.955, .99), dip=.05, roll=None, tall=None, carry=None, knock=None, tidy=None, tipping=1.) -> Finished:
         """`layers` is [(layer, weight function of time)], blended in order. `lead` turns the chest ahead of the hips.
 
         `carry` sets the arms as a function of time. Without it they come from the layers.
@@ -216,7 +216,8 @@ class Maker:
                 ankle, foot, toes = target[s]
                 toes = np.where(planted[s][:, None, None], toes, blend(toe[s], toes, inside))
                 engine.solve_leg(rig, s, turn, at, ankle, foot, toes, engine.airborne(plan, s, t) * inside, swing,
-                                 1. - ease(np.minimum(t, frames / FPS - t), 0., .13), knock)
+                                 1. - ease(np.minimum(t, frames / FPS - t), 0., .13),
+                                 knock if tidy is None else engine.swing_knock(engine.airborne(plan, s, t), tidy, knock or 30.))
         for s in "lr":
             spread(rig, turn, s)
         cut = slice(PAD, PAD + frames + 1)
@@ -292,7 +293,7 @@ def gathered(s: float, t: np.ndarray) -> np.ndarray:
     left, right = (ahead, behind) if s > 0. else (behind, ahead)
     right = (right[0], right[1] + 3.2, *right[2:])  # room for the armlet
     n = np.ones(len(t))
-    return np.stack([arms.row(*(k * n for k in side), arms.FIST[key]) for side, key in ((left, "l"), (right, "r"))], 1)
+    return np.stack([arms.row(*(k * n for k in side), arms.LOOSE[key]) for side, key in ((left, "l"), (right, "r"))], 1)
 
 
 def trailing(m: Maker, s: float, end: float):
@@ -352,6 +353,10 @@ def jog_stops(m: Maker) -> None:
                     note="Male2_C2_RunToStand" + (" mirrored" if flip else "")))
 
 
+# The ribs stay back against the speed while the second step takes it. Hips, chest and head: the hips do not take part.
+BRAKE = np.array([0., -1., -.85])
+
+
 def sprint_stops(m: Maker) -> None:
     """As the jog stops, with one more step to absorb the speed."""
     for side, phase in (("L", 0.), ("R", .5)):
@@ -375,7 +380,8 @@ def sprint_stops(m: Maker) -> None:
                      (m.at_idle(1.25), lambda t: ease(t, .55, 1.2))],
                     [c for c in before if c.off < .1] + move,
                     shift=keys((0., (0., 0., 0.)), (.18, (-3., 0., -3.)), (.36, (3., 0., -4.)), (.66, (1., 0., -.6)), (1.25, (0., 0., 0.))),
-                    tilt=keys((0., (0., 0., 0.)), (.16, (-7., -17., -14.)), (.36, (2., 7., 5.)), (.7, (0., 1.5, .5)), (1.25, (0., 0., 0.))),
+                    tilt=lambda t: keys((0., (0., 0., 0.)), (.16, (-7., -17., -14.)), (.36, (2., 7., 5.)), (.7, (0., 1.5, .5)), (1.25, (0., 0., 0.)))(t)
+                    + BRAKE * keys((.14, 0.), (.27, 11.), (.42, 9.), (.60, 3.), (.78, 0.))(t)[:, None],
                     carry=settle_arms(m, "Sprint", phase, ((0., 0.), (.15, .5), (.40, 1.), (.79, 1.35), (1.25, 1.5)), .14, .85, 1.25, (.18, .40, .84, 1.15)),
                     swing=(.87, .975), note="Male2_C2_RunToStand" + ("" if flip else " mirrored")))
 
@@ -398,7 +404,7 @@ def starts(m: Maker) -> None:
                 shift=keys((-.2, (0., 0., 0.)), (0., (0., 0., 0.)), (.09, (3., 0., -2.)), (.24, (3., 0., -1.5)), (.42, (0., 0., 0.))),
                 tilt=keys((0., (0., 0., 0.)), (.1, (5., 12., 8.)), (.25, (4., 9., 7.)), (.45, (0., 0., 0.))),
                 carry=lambda t: arms.make_room(arms.mix(m.held("Idle", lambda x: x / 8.)(t), (m.held("Jog", lambda x: x * FPS / 40.)(t), ease(t, 0., .36))), away(t)),
-                knock=4., tipping=.45,
+                knock=4., tidy=1., tipping=.45,
                 lift=3., note="Male2_C1_StandToRun, loop phase 0.5 at 0.333 s, phase 0 at the end"))
     path = ramp([(0., 0.), (.38, 590.), (3., 590.)])
     after = [c for c in m.footfalls("Sprint", path, 25 / FPS, 0., (0, 1, 2)) if c.on > .3]
@@ -411,6 +417,8 @@ def starts(m: Maker) -> None:
         low = keys((.20, 0.), (.30, 1.), (.40, 1.), (.50, 0.))(t)  # she is still bent low as the right forearm comes across
         out[:, 1, arms.INWARD] -= 9. * low
         out[:, 1, arms.OUT] += 1.5 * low
+        rising = keys((.70, 0.), (.80, 1.), (.85, 1.), (.92, 0.))(t)  # and the left thigh comes up past the left hand
+        out[:, 0, arms.ELBOW] += 7. * rising
         return out
     m.add(m.build("SprintStart", 57, path,
                 [(m.at_idle(0.), None),
@@ -422,7 +430,7 @@ def starts(m: Maker) -> None:
                 shift=keys((-.2, (0., 0., 0.)), (0., (0., 0., 0.)), (.12, (5., 0., -3.)), (.28, (5., 0., -2.5)), (.5, (0., 0., 0.))),
                 tilt=keys((0., (0., 0., 0.)), (.13, (5., 10., 6.)), (.3, (3., 5., 4.)), (.55, (0., 0., 0.))),
                 carry=off_the_line,
-                knock=4., tipping=.45, lift=3., note="Male1_C01_StandToRun mirrored, loop phase 0 at 0.417 s and at the end"))
+                knock=4., tidy=1., tipping=.45, lift=3., note="Male1_C01_StandToRun mirrored, loop phase 0 at 0.417 s and at the end"))
 
 
 def pivots(m: Maker) -> None:
@@ -487,60 +495,119 @@ def turns(m: Maker) -> None:
                         lift=1.6, note="keyed over Idle"))
 
 
+def aloft(m: Maker, t: np.ndarray, pelvis: np.ndarray, feet: dict, tilt: np.ndarray, carry: np.ndarray):
+    """A keyed pose off the ground, over the stand of Idle. Everything is a row per frame, in the frame of the origin.
+
+    `feet` gives each side's toe joint over a flat sole (x, y, height), the pitch of the foot and how much its toes still
+    press on something, 0 to 1. Returns the layer that `Maker.build` expects.
+    """
+    rig = m.rig
+    turn, _ = m.at_idle(0.)(0. * t)
+    turn = turn.copy()
+    body.tilt(rig, turn, tilt[:, 0], tilt[:, 1], tilt[:, 2])
+    arms.pose(rig, turn, carry)
+    at = rig.forward(turn, pelvis)
+    for side in "lr":
+        ball, pitch, press = feet[side]
+        _, yaw = m.stand(side)
+        ankle, foot, toes, _ = engine.foot_pose(m.soles[side], Contact(side, 0., 1., (0., 0., 0.), yaw), pitch)
+        engine.solve_leg(rig, side, turn, at, ankle + ball, foot, blend(foot, toes, press), 0. * t, knock=3.)
+    return turn, pelvis
+
+
+def jump_arms(fore, out, elbow, inward) -> np.ndarray:
+    """Arms in the air. The right one hangs a little lower and wider, for balance and for the armlet."""
+    n = np.ones(len(fore))
+    return np.stack([arms.row(fore, out, elbow, inward, 14. * n, 2. * n, -1. * n, arms.SOFT["l"]),
+                     arms.row(fore - 5., out + 3., elbow - 6., inward, 14. * n, 2. * n, -1. * n, arms.SOFT["r"])], 1)
+
+
+FALL_SEC, TOP_SEC, REACH_SHARE = 48 / FPS, 20 / FPS, .42
+
+
+def falling(m: Maker, t: np.ndarray):
+    """Knees a little drawn at the top, then the legs reach for the ground with the toes down. A jump on level ground lands
+    just as they have reached it. In a longer fall she draws them up again and the loop goes on."""
+    p = (np.asarray(t, float) / FALL_SEC) % 1.
+    drawn = .5 + .5 * np.cos(2. * np.pi * np.where(p < REACH_SHARE, .5 * p / REACH_SHARE, .5 + .5 * (p - REACH_SHARE) / (1. - REACH_SHARE)))
+    n = np.ones(len(p))
+    (lx, ly, _), _ = m.stand("l")
+    (rx, ry, _), _ = m.stand("r")
+    put = lambda *k: np.stack([np.broadcast_to(np.asarray(q, float), p.shape) for q in k], 1)
+    feet = {"l": (put(lx - 2. + 5. * drawn, ly, 6. * drawn), 34. + 5. * drawn, (1. - drawn) ** 2),
+            "r": (put(rx - 2. - 7. * drawn, ry, 1. * drawn), 34. + 13. * drawn, (1. - drawn) ** 2)}
+    return aloft(m, p, put(0., 0., 90.2 - 6. * drawn), feet, put(3. + 3. * drawn, 5. + 6. * drawn, 3. + 5. * drawn),
+                 jump_arms(9. + 8. * drawn, 17. + 2. * drawn, 44. + 8. * drawn, -2. * n))
+
+
+# The origin leaves the ground with the key press, as the baseline asks: 0.55 m high, 0.67 s in the air.
+JUMP_CM, AIR_SEC, TOES_OFF_SEC = 55., .67, .13
+
+
+def pushing(m: Maker, t: np.ndarray):
+    """Dip, push and stretch. Her toes stay on the ground while the origin already rises, so the push costs no time."""
+    t = np.asarray(t, float)
+    up = 4. * JUMP_CM / AIR_SEC
+    origin = np.where(t > 0., up * t - up / AIR_SEC * t * t, 0.)
+    drawn_l, drawn_r = 84.2 - 6., 84.2 - 1.
+    top = 84.2 + up * TOP_SEC - up / AIR_SEC * TOP_SEC ** 2
+    world = CubicHermiteSpline([0., .045, TOES_OFF_SEC, TOP_SEC], [m.done["Idle"].pelvis[0, 2], 79.3, 96.4, top], [0., 0., 335., 12.])
+    height = np.where(t < 0., world(0.), np.where(t > TOP_SEC, top, world(np.clip(t, 0., TOP_SEC))))
+    (lx, ly, _), _ = m.stand("l")
+    (rx, ry, _), _ = m.stand("r")
+    # From lift-off the feet hang from the hips at nearly full stretch and are drawn up only towards the top.
+    left = np.where(t <= TOES_OFF_SEC, height, keys((TOES_OFF_SEC, 96.4), (.19, 96.6), (TOP_SEC, drawn_l))(t))
+    right = np.where(t <= TOES_OFF_SEC, height, keys((TOES_OFF_SEC, 96.4), (.21, 97.), (TOP_SEC, drawn_r))(t))
+    press = keys((TOES_OFF_SEC, 1.), (.19, 0.))(t)
+    pelvis = np.stack([keys((0., 0.), (.045, -3.), (.13, 1.5), (.24, 1.), (TOP_SEC, 0.))(t), 0. * t, height - origin], 1)
+    foot = lambda x, y, below, pitch: (np.stack([x, y + 0. * t, height - below - origin], 1), pitch, press)
+    feet = {"l": foot(keys((TOES_OFF_SEC, lx), (.20, lx - 5.), (TOP_SEC, lx + 3.))(t), ly, left,
+                      keys((.035, 0.), (.08, 22.), (TOES_OFF_SEC, 62.), (.18, 68.), (TOP_SEC, 39.))(t)),
+            "r": foot(keys((TOES_OFF_SEC, rx), (.20, rx - 6.), (TOP_SEC, rx - 9.))(t), ry, right,
+                      keys((.03, 0.), (.08, 24.), (TOES_OFF_SEC, 62.), (.19, 70.), (TOP_SEC, 47.))(t))}
+    tilt = keys((0., (0., 0., 0.)), (.045, (8., 13., 9.)), (.13, (1., -1., -2.)), (.20, (0., -1., -1.)), (TOP_SEC, (6., 11., 8.)))(t)
+    rest = m.held("Idle", lambda x: x / 8.)(0. * t)
+    drive = jump_arms(keys((0., 0.), (.05, -8.), (.19, 19.), (TOP_SEC, 17.))(t), keys((0., 13.), (.05, 17.), (.19, 16.), (TOP_SEC, 19.))(t),
+                      keys((0., 27.), (.05, 24.), (.20, 50.), (TOP_SEC, 52.))(t), keys((0., -8.), (.05, -26.), (.11, -16.), (.2, -2.))(t))
+    # The hips drop past the hanging hands, so these open first.
+    room = 1.7 * keys((0., 0.), (.03, 1.), (.11, 1.), (.17, 0.))(t)
+    return aloft(m, t, pelvis, feet, tilt, arms.make_room(arms.mix(rest, (drive, ease(t, 0., .11))), room, fore=0.))
+
+
 def jumps(m: Maker) -> None:
     """Rise from a run and from standing, the fall loop and the landing."""
     rig = m.rig
-    # The game lifts the origin from the first frame, so nothing is planted until the landing.
-    # Pelvis heights are above the origin. She leaves the floor on her toes and comes down with softly bent legs.
+    # The game lifts the origin from the first frame and counts her as in the air, so no clip here plants a foot before Land.
     jump = "Male2_C19_RunToJumpToWalk"
-    fist = body.LOOSE_FIST
-    rise = m.capture(jump, ((0., 14.), (.10, 16.3), (20 / FPS, 22.)), out={"l": -6., "r": -4.}, bend={"l": 6., "r": 6.}, head=.3, swing=.62, curls=fist, wrist=.15)
-    down = m.capture(jump, ((-9., 28.9), (9., 28.91)), out={"l": 0., "r": 2.}, bend={"l": 6., "r": 6.}, head=.3, swing=.75, wrist=.2)
-    long = 48 / FPS
-    wave = lambda t, shift=0., k=1.: np.sin(2. * np.pi * (k * np.asarray(t) / long + shift))
-    def falling(t):
-        """The captured moment before landing, kept alive by the air: arms float and the legs reach in turn."""
-        t = np.asarray(t, float)
-        turn, rel = down(t)
-        rest, _ = m.at_idle(0.)(0. * t)
-        turn = blend(turn.copy(), rest, np.full(turn.shape[:2], .52))
-        for s, sign in (("l", 1.), ("r", -1.)):
-            off = 0. if s == "l" else .37
-            body.rotate(rig, turn, f"upperarm_{s}", about((1., 0., 0.), sign * (1. + 2.5 * wave(t, off))))
-            body.rotate(rig, turn, f"lowerarm_{s}", about((0., 1., 0.), 3. * wave(t, off - .12)))
-            body.rotate(rig, turn, f"thigh_{s}", about((0., 1., 0.), 3.5 * wave(t, off)))
-            body.rotate(rig, turn, f"calf_{s}", about((0., 1., 0.), 3. * wave(t, off - .15)))
-        return turn, rel * 0. + [0., 0., 0.]
-    def grounded(turn):
-        """Pelvis height that puts the lower sole on the floor."""
-        at = rig.forward(turn, np.zeros((len(turn), 3)))
-        least = np.full(len(turn), 1e9)
-        for s in "lr":
-            k = m.soles[s]
-            foot, ball = rig.index[f"foot_{s}"], rig.index[f"ball_{s}"]
-            for j, point in ((foot, k.heel - k.ankle), (ball, k.toe - k.ball)):
-                least = np.minimum(least, (at[:, j] + turn[:, j] @ point)[:, 2])
-        return -least
-    hang = float(grounded(falling(np.zeros(1))[0])[0]) + 4.
-    off = float(grounded(rise(np.zeros(1))[0])[0])
-    m.add(m.build("JumpRise", 20, STILL, [(rise, None), (lambda t: falling(np.asarray(t) - 20 / FPS), lambda t: ease(t, .12, 20 / FPS))], [],
-                tall=keys((0., off), (.12, off - .5), (20 / FPS, hang)), note=jump + ", from a run, left foot last on the floor"))
-    both = m.capture("Female1_C20_RunToJumpToWalk", ((0., 38.), (.14, 41.), (20 / FPS, 45.)), out={"l": -4., "r": -3.}, bend={"l": 10., "r": 10.}, head=.3, swing=.45, wrist=.2)
-    off2 = float(grounded(both(np.zeros(1))[0])[0])
-    m.add(m.build("JumpRiseStand", 20, STILL, [(both, None), (lambda t: falling(np.asarray(t) - 20 / FPS), lambda t: ease(t, .10, 20 / FPS))], [],
-                tall=keys((0., off2), (.05, off2 + 4.), (.11, off2 + 7.5), (.2, off2 + 8.), (20 / FPS, hang)), note="Female1_C20_RunToJumpToWalk, from standing, both feet"))
-    m.add(m.build("Fall", 48, STILL, [(falling, None)], [], loop=True, tall=keys((0., hang)), note=jump + ", held and kept moving by script"))
-    soft = m.capture(jump, ((0., 32.), (.075, 35.), (.16, 40.), (.45, 46.)), out={"l": 12., "r": 14.}, head=.25, swing=.7)
-    end = 27 / FPS
+    rise = m.capture(jump, ((0., 14.), (.10, 16.3), (20 / FPS, 22.)), out={"l": -6., "r": -4.}, bend={"l": 6., "r": 6.}, head=.3, swing=.62,
+                     curls=arms.SOFT, wrist=.15)
+    drop = lambda t: falling(m, t)
+    first = rise(np.zeros(1))[0]
+    at = rig.forward(first, np.zeros((1, 3)))
+    off = 1e9
+    for s in "lr":  # the height that puts the lower sole on the floor
+        k = m.soles[s]
+        for j, point in ((rig.index[f"foot_{s}"], k.heel - k.ankle), (rig.index[f"ball_{s}"], k.toe - k.ball)):
+            off = min(off, float((at[0, j] + first[0, j] @ point)[2]))
+    m.add(m.build("JumpRise", 20, STILL, [(rise, None), (lambda t: drop(np.asarray(t) - TOP_SEC), lambda t: ease(t, .12, TOP_SEC))], [],
+                  tall=keys((0., -off), (.12, -off - .5), (TOP_SEC, 84.2)), note=jump + ", from a run, left foot last on the floor"))
+    m.add(m.build("JumpRiseStand", 20, STILL, [(lambda t: pushing(m, t), None)], [], note="keyed over Idle, both feet"))
+    m.add(m.build("Fall", 48, STILL, [(drop, None)], [], loop=True, note="keyed over Idle"))
+    end = 39 / FPS
     l, lyaw = m.stand("l")
     r, ryaw = m.stand("r")
     floor_ = m.done["Idle"].pelvis[0, 2]
-    m.add(m.build("Land", 27, STILL, [(falling, None), (soft, lambda t: ease(t, -.03, .06) * .7), (m.at_idle(end), lambda t: ease(t, .06, .30))],
-                [Contact("l", 0., 99., l, lyaw, ((0., 13.), (.0005, 0.), (1., 0.))),
-                 Contact("r", .012, 99., r, ryaw, ((0., 16.), (.0005, 0.), (1., 0.)))],
-                tall=keys((-.05, 85.), (0., 83.5), (.03, 80.5), (.07, 77.6), (.115, 80.6), (.17, 84.6), (.30, floor_ - .2), (end, floor_)),
-                tilt=keys((0., (0., 0., 0.)), (.07, (2., 6., 5.)), (.18, (0., 1., 1.)), (end, (0., 0., 0.))), dip=.02, straight=.99,
-                note=jump + ", settles into Idle"))
+    down = CubicHermiteSpline([-.05, 0., .15, .40, .60, .80], [104.5, 90.2, 69.5, 81.5, floor_, floor_], [-290., -285., 0., 45., 0., 0.])
+    m.add(m.build("Land", 39, STILL, [(m.at_idle(end), None)],
+                  [Contact("l", 0., 99., l, lyaw, ((0., 34.), (.0003, 15.), (.0008, 0.), (1., 0.))),
+                   Contact("r", 0., 99., r, ryaw, ((0., 34.), (.0004, 17.), (.0010, 0.), (1., 0.)))],
+                  tall=lambda t: down(np.clip(t, -.05, .8)),
+                  shift=keys((0., (0., 0., 0.)), (.15, (-4.5, 0., 0.)), (.40, (-1., 0., 0.)), (.60, (0., 0., 0.))),
+                  tilt=keys((0., (3., 5., 3.)), (.15, (11., 23., 17.)), (.38, (3., 6., 4.)), (.62, (0., 0., 0.))),
+                  carry=lambda t: arms.mix(jump_arms(keys((0., 9.), (.16, 3.), (.4, 6.))(t), keys((0., 17.), (.16, 19.), (.4, 13.))(t),
+                                                     keys((0., 44.), (.16, 40.), (.4, 30.))(t), -2. + 0. * t),
+                                           (m.held("Idle", lambda x: (x - end) / 8.)(t), ease(t, .20, .62))),
+                  dip=.02, straight=.99, note="keyed over Idle"))
 
 
 def everything(m: Maker) -> list[Finished]:

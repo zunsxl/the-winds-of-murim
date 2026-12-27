@@ -20,6 +20,7 @@ struct FMurimHeroFootGoal
 	double UnderHeelCm = NoGround;
 	static constexpr double NoGround = -1.0e9;
 	bool bPlanted = false;
+	bool bComesBack = false; // From past a rim, in its own time and not in the clip's
 };
 
 /** The ground the player can see. Tests supply their own. */
@@ -119,8 +120,9 @@ private:
 		    false; // Taken off the ground by a change of clip, so its height comes from the way it has to go
 		FLedgeSearch Search;
 		bool bCrowds = false;    // Took a place at a ledge that needs the other foot further in
-		bool bOnLedge = false;   // Stands where KeepOnLedge put it
+		bool bOnLedge = false;   // Stands where KeepOnLedge or ShortenToRim put it
 		bool bMadeRoom = false;  // Has done so since she stopped. Once is enough
+		bool bClosedUp = false;  // The same for a stance that had come out too wide
 		bool bMakesRoom = false; // Is that other foot, on its way
 		bool bOnGround = true;   // Its last foothold had ground under it at all
 		bool bSettled = false;   // Took a step at rest to come as near to SettledAimCm as the ground allows
@@ -158,6 +160,7 @@ private:
 	void Place(const FMurimHeroFeetInput& Input, const FMurimHeroScore& Score, const IMurimHeroFloor& Floor);
 	void StepFoot(const FMurimHeroFeetInput& Input, const FMurimHeroFootPlan& Plan, int32 Side,
 	              const IMurimHeroFloor& Floor);
+	void StepOnGround(FFoot& Foot, const FMurimHeroFeetInput& Input, int32 Side, const IMurimHeroFloor& Floor) const;
 	void TouchDown(FFoot& Foot, const FMurimHeroFeetInput& Input, int32 Side, const IMurimHeroFloor& Floor) const;
 	bool StaysUp(const FMurimHeroFeetInput& Input, const FMurimHeroFootPlan& Plan) const;
 	/** Lands it anew where it belongs. False when that place is behind her already. */
@@ -186,8 +189,9 @@ private:
 	void ClearGround(FFoot& Foot, const FVector& ToCm, const FMurimHeroFeetInput& Input,
 	                 const IMurimHeroFloor& Floor) const;
 	void RaiseOverGround(FFoot& Foot, double Share, double Dt) const;
+	bool IsAskedToMove(int32 Side, double FacingYawDeg) const;
 	double ErrorAtRest(const FMurimHeroFeetInput& Input, const FMurimHeroFootPlan& Plan, int32 Side);
-	void Correct(const FMurimHeroFeetInput& Input, const FMurimHeroScore& Score);
+	void Correct(const FMurimHeroFeetInput& Input, const FMurimHeroScore& Score, const IMurimHeroFloor& Floor);
 	void Stand(FFoot& Foot) const;
 	void BeginCatch(FFoot& Foot, const FVector& ToCm, double StaySec) const;
 	/** Lifts toward a height without a jump, whatever the foot was doing before. */
@@ -210,7 +214,15 @@ private:
 	 * few places a frame, because each costs traces and nobody sees a foot at rest choose its place two frames later.
 	 */
 	ELedge KeepOnLedge(FHold& Hold, FLedgeSearch& Search, const IMurimHeroFloor& Floor) const;
+	double LevelToward(const FVector& ToCm, const IMurimHeroFloor& Floor) const;
+	bool IsPastRim(const FFoot& Foot, const IMurimHeroFloor& Floor) const;
+	bool ComesBack(FFoot& Foot, const FMurimHeroFeetInput& Input, const FMurimHeroFootPlan& Plan,
+	               const IMurimHeroFloor& Floor) const;
+	/** A stride that would come down beyond a rim while she stops is shortened back to it, all in one frame. */
+	bool ShortenToRim(FHold& Hold, const FVector& AimCm, double YawDeg, const IMurimHeroFloor& Floor) const;
 	void FitToTread(FHold& Hold, const FVector& Along, const IMurimHeroFloor& Floor) const;
+	void LookAnew(FFoot& Foot, const FVector& AimCm, double YawDeg, const IMurimHeroFloor& Floor) const;
+	void LookOn(FFoot& Foot, const IMurimHeroFloor& Floor) const;
 	FHold LookUpHold(FFoot& Foot, const FVector& AimCm, double YawDeg, const IMurimHeroFloor& Floor) const;
 	FHold KeepHold(FFoot& Foot, const FVector& AimCm, double YawDeg, const FMurimHeroFootPlan& Plan,
 	               const IMurimHeroFloor& Floor) const;
@@ -221,9 +233,13 @@ private:
 	bool bNewSource = false;
 	double LastFacingDeg = 0.0;
 	double YawRate = 0.0;
-	FVector HeroCm = FVector::ZeroVector; // Her own feet this frame
+	FVector HeroCm = FVector::ZeroVector;        // Her own feet this frame
+	FVector StopCm = FVector::ZeroVector;        // Where she comes to rest. The same place once she stands
+	FVector HeadingDir = FVector::ForwardVector; // The way she goes, or faces when she stands
 	bool bAtRest = false;
-	bool bSettling = false;                // At rest or about to be
+	double StillSec = 0.0;  // For how long nothing has moved the body at rest
+	bool bSettling = false; // At rest or about to be
+	bool bStopBegins = false;
 	FVector OtherCm = FVector::ZeroVector; // Where the foot stands that is not being placed
 	double OutwardSign = 1.0;              // To the right for the right foot
 };

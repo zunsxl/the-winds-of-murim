@@ -10,8 +10,6 @@ FINGERS = ("index", "middle", "ring", "pinky")
 # Degrees of curl at the three joints of index, middle, ring and little finger, then the thumb.
 RELAXED = {"l": ((13, 17, 9), (17, 21, 11), (21, 25, 13), (24, 27, 14), (4, 9, 7)),
            "r": ((9, 14, 8), (15, 22, 12), (20, 27, 15), (26, 30, 16), (6, 12, 6))}
-LOOSE_FIST = {"l": ((46, 58, 34), (46, 58, 34), (47, 57, 32), (47, 55, 30), (12, 20, 18)),
-              "r": ((42, 55, 33), (45, 58, 34), (48, 59, 33), (50, 58, 31), (14, 22, 16))}
 
 
 def tree(rig: Rig, top: str) -> list[int]:

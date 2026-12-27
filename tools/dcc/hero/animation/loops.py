@@ -48,6 +48,7 @@ class Gait:
     arms: arms.Swing = None    # how she carries her arms
     chest: float = 1.          # share of the captured counter-turn of the chest. Its tipping to the sides is calmed a little more
     knock: float | None = None # the most a knee may fall inward, where the performer's does
+    tidy: float | None = None  # the same while the foot is in the air
     square: tuple = (0., 0.)   # hips and chest turned to her left, where the performer runs with them to one side
     head: float = .45
     rise: float = 0.           # hips up or down
@@ -190,8 +191,9 @@ def build(rig: Rig, soles, gait: Gait, takes) -> Finished:
     at = rig.forward(turn, pelvis)
     short = 0.
     for side in "lr":
-        _, miss = engine.solve_leg(rig, side, turn, at, *target[side], engine.airborne(plan, side, t), (gait.soft - .105, gait.soft),
-                                   knock=gait.knock)
+        free = engine.airborne(plan, side, t)
+        knock = gait.knock if gait.tidy is None else engine.swing_knock(free, gait.tidy, gait.knock or 30.)
+        _, miss = engine.solve_leg(rig, side, turn, at, *target[side], free, (gait.soft - .105, gait.soft), knock=knock)
         keep = planted[side]
         short = max(short, np.abs(miss[n:2 * n + 1][keep[n:2 * n + 1]]).max())
         spread(rig, turn, side)

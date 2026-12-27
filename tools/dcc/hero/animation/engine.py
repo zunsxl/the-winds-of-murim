@@ -129,12 +129,42 @@ def shorten(far: np.ndarray, soft: float, limit: float) -> np.ndarray:
     return np.where(far > soft, soft + (limit - soft) * (1. - np.exp(-(far - soft) / (limit - soft))), far)
 
 
+def swing_knock(free: np.ndarray, least: float, planted: float = 30.) -> np.ndarray:
+    """Knee limit that closes to `least` as a foot leaves the ground and lets a planted leg be."""
+    return least + (planted - least) * (1. - free) ** 6
+
+
+def align_hinges(rig: Rig, turn: np.ndarray, at: np.ndarray) -> None:
+    """Roll thigh and shin about their own length until their sideways axis is the axis the knee really bends about.
+
+    No joint moves. The game bends the knee about that axis, so a thigh rolled by a few degrees more than its knee, as a
+    capture leaves it, would send the knee inward there although it is right here.
+    """
+    right = np.array([0., -1., 0.])
+    for side in "lr":
+        hip, knee, ankle = (at[:, rig.index[f"{k}_{side}"]] for k in ("thigh", "calf", "foot"))
+        line = unit(ankle - hip)
+        bent = (knee - hip) - ((knee - hip) * line).sum(1, keepdims=True) * line
+        size = np.linalg.norm(bent, axis=1)
+        sure = np.clip((size - .8) / 2.4, 0., 1.)  # a straight knee says nothing about its axis
+        sure = sure * sure * (3. - 2. * sure)
+        hinge = np.cross(line, bent / np.maximum(size, 1e-6)[:, None])
+        for bone, along in ((f"thigh_{side}", unit(knee - hip)), (f"calf_{side}", unit(ankle - knee))):
+            j = rig.index[bone]
+            now = turn[:, j] @ right
+            now = unit(now - (now * along).sum(1, keepdims=True) * along)
+            want = unit(hinge - (hinge * along).sum(1, keepdims=True) * along)
+            angle = np.degrees(np.arctan2((np.cross(now, want) * along).sum(1), (now * want).sum(1)))
+            turn[:, j] = about(along, angle * sure) @ turn[:, j]
+
+
 def solve_leg(rig: Rig, side: str, turn: np.ndarray, at: np.ndarray, ankle: np.ndarray, foot: np.ndarray, toes: np.ndarray,
               free: np.ndarray, swing=(.88, .985), own=None, knock=None):
     """Two-bone IK. The knee points where the captured thigh faces. A swinging leg (free = 1) never reaches full length.
 
     `own` is the share of each frame's own captured knee direction, used where a move has to meet another clip exactly.
-    `knock` is the most a knee may fall inward of the line from hip to ankle, in degrees. Hip, ankle and sole do not move."""
+    `knock` is the most a knee may fall inward of the line from hip to ankle, in degrees, as one number or one per frame. Hip,
+    ankle and sole do not move."""
     hip = at[:, rig.index[f"thigh_{side}"]]
     a, b = rig.leg[side]
     thigh, calf = rig.index[f"thigh_{side}"], rig.index[f"calf_{side}"]

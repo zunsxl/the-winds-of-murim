@@ -81,6 +81,9 @@ private:
 	FQuat FallTurn(int32 Bone, double FacingDeg) const;
 	void LevelHead(FTransform& Head, double YawDeg, double SpeedCmPerSec) const;
 	void PlaceFeet(const FMurimHeroPoseInput& Input);
+	/** How far the hips go to stand over her feet, where a rim or a flight keeps those from their usual place. */
+	FVector WantedShiftCm(const FMurimHeroPoseInput& Input, const FMurimHeroPrint (&Wanted)[2]) const;
+	void ShiftHips(const FMurimHeroPoseInput& Input, const FMurimHeroPrint (&Wanted)[2]);
 	double WantedPelvisCm(const FMurimHeroPoseInput& Input, const FMurimHeroPrint (&Wanted)[2],
 	                      const FVector (&Normals)[2]) const;
 	/** How high the hips may be for the planted feet to stay in reach a moment from now. */
@@ -113,6 +116,8 @@ private:
 	FMurimHeroPoseResult Result;
 	double LastDt = 1.0 / 60.0;
 	double PelvisCm = 0.0;
+	FVector ShiftCm = FVector::ZeroVector; // Of the hips along the ground, in component space
+	FVector ShiftSpeed = FVector::ZeroVector;
 	double PelvisSpeed = 0.0;
 	double Softness[2] = {0.0, 0.0}; // How much a swinging leg is kept off full stretch
 	double HeelLean[2] = {0.0, 0.0}; // Degrees added to the clip to keep a foot in reach or flat enough to stand

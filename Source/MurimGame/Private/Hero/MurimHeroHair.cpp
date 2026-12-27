@@ -15,15 +15,17 @@ constexpr double GTipStiffness = 80.0;
 constexpr double GDampingPerSec = 12.5;     // Close to critical, so it follows and settles without swinging through
 constexpr double GRideShare = 0.86;         // How much of the head's own movement the strands ride along with
 constexpr double GMaxSpeedCmPerSec = 230.0; // Against the head
-constexpr double GGiveWayCmPerSec = 400.0;  // More, where her body pushes it
-constexpr double GFastestCmPerSec = 190.0;  // Whatever drives it, beside what it rides along with
+constexpr double GGiveWayCmPerSec = 370.0;  // More, where her body pushes it
+constexpr double GFastestCmPerSec = 185.0;  // Whatever drives it, beside what it rides along with
 constexpr double GSideBySideCm = 13.0;      // Strands combed closer than this belong to one mass
 constexpr double GClosestShare = 0.70;      // How far that mass may bunch or spread
 constexpr double GWidestShare = 1.12;
 constexpr double GRootBendDeg = 22.0;
 constexpr double GTipBendDeg = 15.0;
-constexpr double GMostFoldDeg = 24.0; // Of one joint beyond its comb. Sharper, and the locks show hooks
-constexpr double GLeastDown = 0.35;   // Of a link of the target, along her back
+constexpr double GMostFoldDeg = 24.0;   // Of one joint beyond its comb. Sharper, and the locks show hooks
+constexpr double GMiddleFoldDeg = 22.4; // Half-way down a face lock, where a hard stop folds it the most
+constexpr int32 GMiddleJoint = 3;
+constexpr double GLeastDown = 0.35;                              // Of a link of the target, along her back
 constexpr double GPushedFoldRad = FMath::DegreesToRadians(20.0); // More where her body pushes it
 constexpr int32 GRelaxRounds = 8;
 constexpr double GMostSlant = 0.6;      // How steeply it may run toward the back or away from it, as a sine
@@ -178,6 +180,23 @@ void FMurimHeroHair::FindLinks()
 	}
 }
 
+/** How far each joint may bend, as an angle and as the way off the straight line between its neighbours. */
+void FMurimHeroHair::FindBends(FChain& Chain)
+{
+	for (int32 Index = 1; Index + 1 < Chain.Points.Num(); ++Index)
+	{
+		const FVector Upper = Chain.Points[Index].RestCm - Chain.Points[Index - 1].RestCm;
+		const FVector Lower = Chain.Points[Index + 1].RestCm - Chain.Points[Index].RestCm;
+		const double Combed = FMath::Acos(FVector::DotProduct(Upper.GetSafeNormal(), Lower.GetSafeNormal()));
+		const double Most = Combed + FMath::DegreesToRadians(GMostFoldDeg);
+		const bool bMiddle = !Chain.bBehind && Index == GMiddleJoint;
+		Chain.Points[Index].MostBendRad = bMiddle ? Combed + FMath::DegreesToRadians(GMiddleFoldDeg) : Most;
+		const double Across = FMath::Sqrt(Upper.SizeSquared() + Lower.SizeSquared() +
+		                                  2.0 * Upper.Size() * Lower.Size() * FMath::Cos(Most));
+		Chain.Points[Index].MostOffCm = Upper.Size() * Lower.Size() * FMath::Sin(Most) / Across;
+	}
+}
+
 void FMurimHeroHair::Init(const FMurimHeroRig& Rig)
 {
 	Chains.Reset();
@@ -207,17 +226,8 @@ void FMurimHeroHair::Init(const FMurimHeroRig& Rig)
 	FindLinks();
 	for (FChain& Chain : Chains)
 	{
-		for (int32 Index = 1; Index + 1 < Chain.Points.Num(); ++Index)
-		{
-			const FVector Upper = Chain.Points[Index].RestCm - Chain.Points[Index - 1].RestCm;
-			const FVector Lower = Chain.Points[Index + 1].RestCm - Chain.Points[Index].RestCm;
-			const double Combed = FMath::Acos(FVector::DotProduct(Upper.GetSafeNormal(), Lower.GetSafeNormal()));
-			const double Most = Combed + FMath::DegreesToRadians(GMostFoldDeg);
-			Chain.Points[Index].MostBendRad = Most;
-			const double Across = FMath::Sqrt(Upper.SizeSquared() + Lower.SizeSquared() +
-			                                  2.0 * Upper.Size() * Lower.Size() * FMath::Cos(Most));
-			Chain.Points[Index].MostOffCm = Upper.Size() * Lower.Size() * FMath::Sin(Most) / Across;
-		}
+		FindBends(Chain);
+
 		for (int32 Index = 0; Index < Chain.Points.Num(); ++Index)
 		{
 			FPoint& Point = Chain.Points[Index];

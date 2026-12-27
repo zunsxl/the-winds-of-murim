@@ -5,7 +5,7 @@
   "licence_url": "https://creativecommons.org/licenses/by/3.0/",
   "licence_wording": "Open Motion Project by ACCAD/The Ohio State University is licensed under a Creative Commons Attribution 3.0 Unported License.",
   "read_on": "2026-12-26",
-  "changes": "Retargeted to Hua Yan, cut, blended, mirrored where stated, re-timed and given new footfalls. Legs, hips and trunk follow the takes. The arms, hands and shoulders are keyed by project script, except in JumpRise, JumpRiseStand, Fall and the first part of Land.",
+  "changes": "Retargeted to Hua Yan, cut, blended, mirrored where stated, re-timed and given new footfalls. Legs, hips and trunk follow the takes, with the knees kept from falling inward. The arms, hands and shoulders are keyed by project script, except in JumpRise. JumpRiseStand, Fall, Land, IdleShift and the four turns on the spot are keyed by project script over Idle.",
   "line_endings": "The takes are stored with LF line endings so that Git keeps their hashes. Nothing else in them was changed.",
   "archives": [
     {
@@ -43,13 +43,6 @@
       "used_for": "Sprint"
     },
     {
-      "file": "Female1_C20_RunToJumpToWalk.bvh",
-      "archive": "Female1_bvh.zip",
-      "sha256": "3f0af16883ae94fa3c5086ae766dbd422d86cde038a07ebeb19524fa142bc117",
-      "sha256_in_archive": "a2f8efc0e32b091c602bd66ad6345babf55cd11cfbd9b8d08523e3f2dea0c5d2",
-      "used_for": "JumpRiseStand"
-    },
-    {
       "file": "Male1_A1_Stand.bvh",
       "archive": "Male1_bvh.zip",
       "sha256": "b65fbeeeb4dd8b9c7be22ce9f1a3780155adbc67a06c28e73376d8e4d231d6e4",
@@ -75,7 +68,7 @@
       "archive": "Male2_bvh.zip",
       "sha256": "583ad0106979edef23d1b18b7886d1968e70b590efa357a5e32ca4cdc6b1de98",
       "sha256_in_archive": "1e33b5fab47db37d88f2c79a3e0fcae58aec2bb431932ee8b04af941b8197f86",
-      "used_for": "Idle and every clip that settles into it"
+      "used_for": "Idle, and through it every clip that starts from, settles into or is keyed over Idle"
     },
     {
       "file": "Male2_B3_Walk.bvh",
@@ -96,7 +89,7 @@
       "archive": "Male2_bvh.zip",
       "sha256": "adbf10154be79ccd5baccad9ea6b4850cfe8a00d9bd43e04f3a652600cddede9",
       "sha256_in_archive": "1c7d2755f5da18155bbc926c13908e36e438c204ffd432f5abeda74a1428dd4b",
-      "used_for": "JumpRise, Fall, Land"
+      "used_for": "JumpRise"
     },
     {
       "file": "Male2_C1_StandToRun.bvh",

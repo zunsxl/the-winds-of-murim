@@ -127,6 +127,7 @@ private:
 	bool WatchTurn(const FMurimHeroClipSet& Clips, const FMurimHeroMotion& Motion, double Dt);
 	/** Plays a clip that is not driven by the stride. */
 	void PlayOnce(const FMurimHeroClipSet& Clips, EMurimHeroClip Clip, double Sec, double Dt);
+	void PlayLanding(const FMurimHeroClipSet& Clips, double Dt);
 	/** Joins the loop on the foot the last clip ended on, whichever half of the stride the movement model is in. */
 	void HandOver(const FMurimHeroClipSet& Clips, const FMurimHeroMotion& Motion);
 	void FadeTrim(const FMurimHeroMotion& Motion, double Dt);
@@ -148,6 +149,7 @@ private:
 	ESource Source = ESource::None;
 	EMurimHeroClip Lead = EMurimHeroClip::Count;
 	double SourceSec = 0.0;
+	double LandShare = 1.0; // Of the landing clip, by the height she came from
 	double LastSourceSec = 0.0;
 	double SkipUntil[2] = {0.0, 0.0}; // Clip time before which a foot caught in mid swing stays in the air
 	double SkipFrom[2] = {0.0, 0.0};

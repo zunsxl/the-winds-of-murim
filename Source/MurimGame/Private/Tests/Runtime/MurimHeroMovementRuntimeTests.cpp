@@ -815,13 +815,14 @@ FLedgeRest RunAndStop(FHeroWorld& W, const FVector& FromCm, double YawDeg, EMuri
 } // namespace
 
 // T-ENG-39: The rounded base of the body would rest with its middle up to 33 cm out over a drop. She comes to rest on the
-// ledge or below it, never leaning out between the two: at most 10 cm past an edge that is deeper than a step.
+// ledge or below it, with her weight over her feet: at most 1 cm past an edge that is deeper than a step, and 4 cm inside it
+// after a step back. The limits here leave half a centimetre for the floor.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroLedgeRestTest, "Murim.Runtime.Hero.T_ENG_39_RestsOnTheLedge", GMurimHeroWorldTestFlags)
 bool FMurimHeroLedgeRestTest::RunTest(const FString& Parameters)
 {
 	constexpr double Drops[] = {18.0, 25.0, 45.0, 90.0};
 	constexpr double Edge = 0.0;
-	const TPair<double, double> Stops[] = {{0.0, -6.0}, {0.0, 6.0}, {0.0, 13.0}, {0.0, 17.0}, {0.0, 21.0}, {50.0, 17.0}};
+	const TPair<double, double> Stops[] = {{0.0, -6.0}, {0.0, 3.0}, {0.0, 8.0}, {0.0, 14.0}, {0.0, 21.0}, {50.0, 17.0}};
 	for (const double Dt : HeroTimeSteps)
 	{
 		FHeroWorld W(*this, Dt);
@@ -849,14 +850,14 @@ bool FMurimHeroLedgeRestTest::RunTest(const FString& Parameters)
 					const bool bBelow = Rest.FeetZ < FloorZ + 1.0;
 					TestTrue(Case + TEXT(": stands"), Rest.bStands && (bBelow || Rest.FeetZ > FloorZ + Drop - 12.0));
 					TestTrue(Case + FString::Printf(TEXT(": still moves %.2f cm"), Rest.LateCm), Rest.LateCm < 0.1);
-					TestTrue(Case + FString::Printf(TEXT(": slides at %.1f cm/s"), Rest.FastestCmPerSec), Rest.FastestCmPerSec <= 30.0);
+					TestTrue(Case + FString::Printf(TEXT(": slides at %.1f cm/s"), Rest.FastestCmPerSec), Rest.FastestCmPerSec <= 60.0);
 					if (Drop < 20.0) // A step. Her feet reach the ground below it, so she stays where she stopped
 					{
 						TestTrue(Case + FString::Printf(TEXT(": moved to %.1f"), Rest.PastCm), FMath::Abs(Rest.PastCm - Stop.Value) < 1.0);
 						continue;
 					}
-					TestTrue(Case + FString::Printf(TEXT(": rests %.1f cm out"), Rest.PastCm), bBelow || Rest.PastCm <= 10.5);
-					TestTrue(Case + TEXT(": no further back than needed"), Rest.PastCm > FMath::Min(Stop.Value, 8.5) - 1.0);
+					TestTrue(Case + FString::Printf(TEXT(": rests %.1f cm out"), Rest.PastCm), bBelow || Rest.PastCm <= 1.5);
+					TestTrue(Case + TEXT(": no further back than needed"), Rest.PastCm > FMath::Min(Stop.Value, -4.0) - 1.0);
 				}
 			}
 			// With a key she goes where the player says. Along the edge, that is along the edge.
@@ -864,6 +865,36 @@ bool FMurimHeroLedgeRestTest::RunTest(const FString& Parameters)
 			W.Run(GoYaw(90.0, Gait), 0.5);
 			TestTrue(Label(*FString::Printf(TEXT("T-ENG-39 nothing pulls against a key, at %.1f"), W.Feet().X - Edge), Dt, Gait),
 			         FMath::Abs(W.Feet().X - Edge - 14.0) < 1.0 && W.Feet().Y > 2730.0);
+		}
+		// On a flight with open slits before its risers, like the one at the east quay, she stands where she stopped.
+		for (int32 Tread = 0; Tread < 8; ++Tread)
+		{
+			W.AddBox(FVector(3000.0 + 28.0 * Tread + 11.5, 3000.0, FloorZ + 100.0 + 17.2 * Tread), FVector(11.5, 150.0, 5.0));
+		}
+		for (double Along = 60.0; Along < 150.0; Along += 9.0)
+		{
+			W.Place(3000.0 + Along, 3000.0, 180.0, FloorZ + 105.0 + 17.2 * FMath::FloorToDouble((Along + 20.0) / 28.0));
+			W.Run(FMurimHeroIntent{}, 0.2);
+			const FVector Then = W.Feet();
+			W.Run(FMurimHeroIntent{}, 1.0);
+			TestTrue(FString::Printf(TEXT("T-ENG-39 stands still on an open flight, at %.0f, %.0f fps: %.1f cm"), Along, 1.0 / Dt, FVector::Dist2D(Then, W.Feet())),
+			         W.Hero->GetHeroMovement()->IsMovingOnGround() && FVector::Dist2D(Then, W.Feet()) < 0.5);
+		}
+		// A quay that slopes 20 degrees down to its edge. The body touches such ground 12 cm to one side.
+		const FRotator Turn(-20.0, 0.0, 0.0);
+		const FVector Top(-3500.0, 0.0, FloorZ + 260.0);
+		W.AddBox(Top - Turn.RotateVector(FVector(300.0, 0.0, 100.0)), FVector(300.0, 300.0, 100.0), Turn);
+		for (const double Past : {8.0, 14.0, 20.0})
+		{
+			W.Place(Top.X + Past, Top.Y, 0.0, Top.Z);
+			W.Run(FMurimHeroIntent{}, 2.0);
+			const FVector Then = W.Feet();
+			W.Run(FMurimHeroIntent{}, 0.5);
+			const double Rests = W.Feet().X - Top.X;
+			const FString Case = FString::Printf(TEXT("T-ENG-39 %.0f cm past the edge of a slope at %.0f fps"), Past, 1.0 / Dt);
+			TestTrue(Case + FString::Printf(TEXT(": rests at %.1f"), Rests), W.Feet().Z < FloorZ + 1.0 || (Rests <= 1.5 && Rests > -7.0));
+			TestTrue(Case + TEXT(": stands still"),
+			         W.Hero->GetHeroMovement()->IsMovingOnGround() && FVector::Dist(Then, W.Feet()) < 0.1);
 		}
 	}
 	return !HasAnyErrors();

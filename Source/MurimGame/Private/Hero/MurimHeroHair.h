@@ -115,6 +115,7 @@ private:
 	void KeepTogether();
 	/** Bends, leash, body and length, over and over until they agree. */
 	void Settle(double RestAlpha);
+	static void FindBends(FChain& Chain);
 	void FindLinks();
 	void LinkPair(int32 A, int32 B);
 	void Bend(FChain& Chain, int32 Index, double RestAlpha) const;

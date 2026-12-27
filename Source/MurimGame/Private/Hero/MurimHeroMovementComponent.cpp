@@ -46,14 +46,20 @@ constexpr double LevelCm = 12.0;
 constexpr double UnevenCm = 2.5;         // Joints of the paving are within this. Half the height of a kerb is not
 constexpr double VisualTauSec = 0.07;
 constexpr double MaxVisualOffsetCm = 48.0;
-constexpr double MostPastEdgeCm = 10.0; // At rest the middle of the body is no further out over a drop than this
-constexpr double EasedPastEdgeCm = 9.0;
+constexpr double MostPastEdgeCm = 1.0;  // At rest the middle of the body is no further out over a drop than this
+constexpr double InsideEdgeCm = 4.0;    // And this far inside after a step back, where her weight is over her feet
 constexpr double EdgeDropCm = 22.0;     // Deeper than any step. Her feet stand on ground down to 20 cm lower
-constexpr double EaseBelowCmPerSec = 30.0;
-constexpr double EaseCmPerSec = 25.0;
-constexpr double EaseCmPerSec2 = 150.0;
-constexpr double EaseOutPerSec = 8.0;   // The last centimetres slow down
-constexpr double EaseLeastCmPerSec = 3.0;
+constexpr double EdgeLookDownCm = 70.0;
+constexpr double EdgeLookCm = 2.75;
+constexpr int32 EdgeAcross = 4;         // Looks, 11 cm. The drop is as deep as that within them. No flight or slope is so steep
+constexpr int32 EdgeLooks = 13;         // To the side of the body, and a little further
+constexpr double SlitCm = 9.0;          // A gap no wider than this between two stones or planks is no drop
+constexpr int32 EdgeWays = 16;
+constexpr double UnderFeetCm = 4.0;     // Ground this near below the feet carries her
+constexpr double StepBackBelowCmPerSec = 30.0;
+constexpr double StepBackCmPerSec = 35.0; // On average. It starts and ends softly
+constexpr double StepBackLeastSec = 0.30;
+constexpr int32 MostStepsBack = 2;        // The second is for a corner between two edges
 
 bool IsObstacle(const UPrimitiveComponent* Component)
 {
@@ -120,7 +126,8 @@ void UMurimHeroMovementComponent::ResetMotion(double FacingYawDeg)
 	SetOnPiece(false);
 	bRescueWanted = false;
 	SincePieceSec = 1.0e3;
-	FallStuckSec = GlideLeftSec = EaseSpeedCmPerSec = EasedCm = 0.0;
+	FallStuckSec = GlideLeftSec = 0.0;
+	StepBack = FStepBack{};
 	bForceNextFloorCheck = true;
 	// The body may have been put somewhere else. The floor of the old place is not the one the first step leaves.
 	CurrentFloor.Clear();
@@ -184,7 +191,7 @@ void UMurimHeroMovementComponent::ControlledCharacterMove(const FVector&, float 
 	SmoothSteps(DeltaSeconds, MovedCm, bWasOnGround && bOnGround);
 	const FQuat Facing = FRotator(0.0, Motion.FacingYawDeg, 0.0).Quaternion();
 	MoveUpdatedComponent(FVector::ZeroVector, Facing, false);
-	EaseBackFromEdge(DeltaSeconds);
+	StepBackFromEdge(DeltaSeconds);
 	WatchFooting(DeltaSeconds);
 }
 
@@ -553,8 +560,50 @@ bool UMurimHeroMovementComponent::CheckFall(const FFindFloorResult& OldFloor, co
 
 // --- At rest beside a drop -----------------------------------------------------------------------------------------
 
-/** The way back to the rim that holds the body up, if its middle is out over a drop. */
-bool UMurimHeroMovementComponent::FindRimBehind(FVector2D& OutBackCm) const
+/** How far the round base of the body reaches down past a rim this far from its middle. */
+double UMurimHeroMovementComponent::SunkCm(double OutCm) const
+{
+	const double Radius = CharacterOwner->GetCapsuleComponent()->GetScaledCapsuleRadius();
+	return Radius - FMath::Sqrt(FMath::Max(0.0, Radius * Radius - OutCm * OutCm));
+}
+
+/** Looks this way from the middle of the body, over the drop, for the edge of the ground that holds her. Far off if there is none. */
+double UMurimHeroMovementComponent::EdgeAwayCm(const FVector& Way) const
+{
+	const auto HeightAt = [this, &Way](double AwayCm)
+	{
+		double Above = 0.0;
+		return GroundBeside(Way * AwayCm, EdgeLookDownCm, Above) ? Above : -EdgeLookDownCm;
+	};
+	// It rises by more than a step over all the ground on the way there. A tread before it, or a slit in one, is a flight.
+	double Seen[EdgeLooks + 1] = {HeightAt(0.0)};
+	double Highest = Seen[0];
+	for (int32 Look = 1; Look <= EdgeLooks; ++Look)
+	{
+		double High = Look * EdgeLookCm;
+		Seen[Look] = HeightAt(High);
+		Highest = Look > EdgeAcross ? FMath::Max(Highest, Seen[Look - EdgeAcross]) : Highest;
+		if (Seen[Look] > SunkCm(High) + UnderFeetCm)
+		{
+			return UE_BIG_NUMBER; // Something that stands beside her
+		}
+		if (Seen[Look] - Highest <= EdgeDropCm)
+		{
+			continue;
+		}
+		double Low = High - EdgeLookCm;
+		while (High - Low > 0.2)
+		{
+			const double Half = 0.5 * (Low + High);
+			(HeightAt(Half) > Seen[Look] - UnderFeetCm ? High : Low) = Half;
+		}
+		return High;
+	}
+	return UE_BIG_NUMBER;
+}
+
+/** On level ground the body touches it right below its middle, and nearly every stop ends here. False there. */
+bool UMurimHeroMovementComponent::IsHeldBesideMiddle() const
 {
 	const UCapsuleComponent* Capsule = CharacterOwner->GetCapsuleComponent();
 	const FCollisionShape Body = FCollisionShape::MakeCapsule(
@@ -569,72 +618,110 @@ bool UMurimHeroMovementComponent::FindRimBehind(FVector2D& OutBackCm) const
 	{
 		return false;
 	}
-	// On a slope the round base touches the ground to one side, as far out as the slope leans. That much is no overhang.
-	const bool bSlope = Rim.ImpactNormal.Z >= GetWalkableFloorZ();
-	const FVector2D Lean = bSlope ? FVector2D(Rim.ImpactNormal.X, Rim.ImpactNormal.Y) : FVector2D::ZeroVector;
-	const FVector2D Touch(Rim.ImpactPoint - From);
-	OutBackCm = Touch + Lean * Capsule->GetScaledCapsuleRadius();
-	if (OutBackCm.Size() <= EasedPastEdgeCm)
+	double MiddleZ = 0.0;
+	return FVector::Dist2D(Rim.ImpactPoint, From) > MostPastEdgeCm &&
+	       !(GroundBeside(FVector::ZeroVector, EdgeLookDownCm, MiddleZ) && MiddleZ > -UnderFeetCm);
+}
+
+/** Where the body goes if its middle is out over a drop: over the nearest ground that holds her, a little inside its edge. */
+bool UMurimHeroMovementComponent::FindWayBack(FVector2D& OutBackCm) const
+{
+	if (!IsHeldBesideMiddle())
 	{
 		return false;
 	}
-	const double LevelZ = Rim.ImpactPoint.Z + (bSlope ? (Lean | Touch) / Rim.ImpactNormal.Z : 0.0);
-	// Ground right under the feet is what she stands on, whatever the body touches beside it.
-	const double LowestZ = FMath::Min(LevelZ - EdgeDropCm, GetActorFeetLocation().Z - 2.0 * FloorGapCm);
-	// On a flight the rim may be two steps up, with a tread between it and her.
-	const FVector2D Nearer = OutBackCm * (EasedPastEdgeCm / OutBackCm.Size());
-	for (const FVector2D& Aside : {FVector2D::ZeroVector, Nearer})
+	double Away[EdgeWays] = {};
+	int32 Nearest = 0;
+	const auto WayOf = [](int32 Side) { return FRotator(0.0, Side * 360.0 / EdgeWays, 0.0).Vector(); };
+	for (int32 Side = 0; Side < EdgeWays; ++Side)
 	{
-		const FVector Above = From + FVector(Aside, 0.0);
-		FHitResult Under;
-		if (GetWorld()->LineTraceSingleByChannel(Under, Above, FVector(Above.X, Above.Y, LowestZ), ECC_Pawn, Params, Responses))
-		{
-			return false;
-		}
+		Away[Side] = EdgeAwayCm(WayOf(Side));
+		Nearest = Away[Side] < Away[Nearest] ? Side : Nearest;
 	}
+	bool bOverSlit = false;
+	for (int32 Side = 0; Side < EdgeWays / 2; ++Side)
+	{
+		bOverSlit |= Away[Side] + Away[Side + EdgeWays / 2] <= SlitCm;
+	}
+	if (bOverSlit || Away[Nearest] <= MostPastEdgeCm || Away[Nearest] >= UE_BIG_NUMBER)
+	{
+		return false;
+	}
+	// An edge between two of these ways shows in both. Together they give the way straight at it.
+	FVector Way = FVector::ZeroVector;
+	for (int32 Side = 0; Side < EdgeWays; ++Side)
+	{
+		const bool bSameEdge = (WayOf(Side) | WayOf(Nearest)) > 0.1 && Away[Side] < EdgeLooks * EdgeLookCm;
+		Way += bSameEdge ? WayOf(Side) * (EdgeLooks * EdgeLookCm + 1.0 - Away[Side]) : FVector::ZeroVector;
+	}
+	Way = Way.GetSafeNormal();
+	double Beyond = 0.0;
+	const bool bRoom = GroundBeside(Way * (Away[Nearest] + 2.0 * InsideEdgeCm), EdgeLookDownCm, Beyond) && Beyond > -EdgeDropCm;
+	OutBackCm = FVector2D(Way) * (Away[Nearest] + (bRoom ? InsideEdgeCm : 0.0));
 	return true;
 }
 
-/**
- * The rounded base would hold her with the middle of the body far out over a drop. When she comes to rest there, and
- * only without a key, the body moves back over the ledge. The model takes no part in it: for it she stands.
- */
-void UMurimHeroMovementComponent::EaseBackFromEdge(double DeltaSeconds)
+/** One small move of a resting body, over rims that its round base has sunk behind. False if something is in the way. */
+bool UMurimHeroMovementComponent::MoveAtRest(const FVector2D& AsideCm, double PastCm)
 {
-	const bool bResting = IsMovingOnGround() && !bOnPiece && FMath::Abs(Intent.MoveDir.X) + FMath::Abs(Intent.MoveDir.Y) < 1.0e-3 &&
-	                      Model.GetMotion().SpeedCmPerSec < EaseBelowCmPerSec;
-	EasedCm = bResting ? EasedCm : 0.0;
-	const double Radius = CharacterOwner->GetCapsuleComponent()->GetScaledCapsuleRadius();
-	FVector2D Back = FVector2D::ZeroVector;
-	if (!bResting || EasedCm >= Radius || !FindRimBehind(Back) || (EaseSpeedCmPerSec <= 0.0 && Back.Size() <= MostPastEdgeCm))
-	{
-		EaseSpeedCmPerSec = 0.0;
-		return;
-	}
-	const double Past = Back.Size();
-	EaseSpeedCmPerSec = FMath::Min3(EaseSpeedCmPerSec + EaseCmPerSec2 * DeltaSeconds, EaseCmPerSec,
-	                                EaseLeastCmPerSec + EaseOutPerSec * (Past - EasedPastEdgeCm));
-	const double Step = FMath::Min(EaseSpeedCmPerSec * DeltaSeconds, Past - EasedPastEdgeCm + 0.05);
-	// Over the rim the round base rises again. Lift it by that much first, so that the rim is not in its way.
-	const auto SunkCm = [Radius](double OutCm) { return Radius - FMath::Sqrt(FMath::Max(0.0, Radius * Radius - OutCm * OutCm)); };
 	const FVector From = UpdatedComponent->GetComponentLocation();
 	const FQuat Turn = UpdatedComponent->GetComponentQuat();
-	const FVector2D Aside = Back * (Step / Past);
+	const double Step = AsideCm.Size();
+	const double Lift = SunkCm(PastCm) - SunkCm(FMath::Max(0.0, PastCm - Step)) + Step + RimSlackCm;
 	FHitResult Hit;
-	SafeMoveUpdatedComponent(FVector(0.0, 0.0, SunkCm(Past) - SunkCm(Past - Step) + Step + RimSlackCm), Turn, true, Hit);
-	SafeMoveUpdatedComponent(FVector(Aside, 0.0), Turn, true, Hit);
-	// No edge is further away than the body is wide. Stopped by something, or further than that, she stays as she is.
-	EasedCm = Hit.IsValidBlockingHit() ? Radius : EasedCm + Step;
+	SafeMoveUpdatedComponent(FVector(0.0, 0.0, Lift), Turn, true, Hit);
+	SafeMoveUpdatedComponent(FVector(AsideCm, 0.0), Turn, true, Hit);
+	bool bFree = !Hit.IsValidBlockingHit();
 	FindFloor(UpdatedComponent->GetComponentLocation(), CurrentFloor, false);
 	if (!CurrentFloor.IsWalkableFloor())
 	{
-		EasedCm = Radius;
+		bFree = false;
 		MoveUpdatedComponent(From - UpdatedComponent->GetComponentLocation(), Turn, false);
 		FindFloor(From, CurrentFloor, false);
 	}
 	AdjustFloorHeight();
 	SetBaseFromFloor(CurrentFloor);
 	bForceNextFloorCheck = true;
+	return bFree;
+}
+
+/**
+ * The rounded base would hold her with the middle of the body far out over a drop. When she comes to rest there, and
+ * only without a key, she steps back over the ledge. The model takes no part in it: for it she stands.
+ */
+void UMurimHeroMovementComponent::StepBackFromEdge(double DeltaSeconds)
+{
+	const bool bResting = IsMovingOnGround() && !bOnPiece && FMath::Abs(Intent.MoveDir.X) + FMath::Abs(Intent.MoveDir.Y) < 1.0e-3 &&
+	                      Model.GetMotion().SpeedCmPerSec < StepBackBelowCmPerSec;
+	if (!bResting)
+	{
+		StepBack = FStepBack{};
+		return;
+	}
+	const FVector2D At(UpdatedComponent->GetComponentLocation());
+	if (StepBack.LengthSec <= 0.0)
+	{
+		// The place does not change while she stands, so one look at it is enough.
+		FVector2D Way = FVector2D::ZeroVector;
+		const bool bKnown = StepBack.bLooked && FVector2D::Distance(At, StepBack.LookedAtCm) < 0.01;
+		StepBack.bLooked = true;
+		StepBack.LookedAtCm = At;
+		if (bKnown || StepBack.Count >= MostStepsBack || !FindWayBack(Way))
+		{
+			return;
+		}
+		++StepBack.Count;
+		StepBack.FromCm = At;
+		StepBack.ToCm = At + Way;
+		StepBack.DoneSec = 0.0;
+		StepBack.LengthSec = FMath::Max(StepBackLeastSec, Way.Size() / StepBackCmPerSec);
+	}
+	StepBack.DoneSec += DeltaSeconds;
+	const double Share = FMath::SmoothStep(0.0, 1.0, StepBack.DoneSec / StepBack.LengthSec);
+	const double PastCm = FMath::Max(0.0, FVector2D::Distance(At, StepBack.ToCm) - InsideEdgeCm);
+	const bool bFree = MoveAtRest(FMath::Lerp(StepBack.FromCm, StepBack.ToCm, Share) - At, PastCm);
+	StepBack.LengthSec = bFree && Share < 1.0 ? StepBack.LengthSec : 0.0;
+	StepBack.Count = bFree ? StepBack.Count : MostStepsBack;
 }
 
 // --- Ground to come back to ----------------------------------------------------------------------------------------
