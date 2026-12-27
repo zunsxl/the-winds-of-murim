@@ -45,6 +45,7 @@ Each delegate checks the sources independently. Within one continuous session re
 3. **Second check.** Every gate runs again. Findings that remain go to [technical debt](tech-debt.md) and do not stop the merge. A medium or low finding stays parked there and does not count again on later PRs until its entry is ticked off.
 4. **Conflict rescue.** The escalation worker resolves every conflict with `main`, up to three rounds in one thread. This also applies when `main` moves during the pass or after the PR has used it. The gates then run again as usual. *(Added 27 December 2026.)*
 5. **Merge.** An agent merges the PR, including one that was rescued. It can hold a PR only when the escalation worker cannot resolve a conflict or a gate cannot run.
+6. **No usage left.** Claude Opus 5.6 on high effort runs the thread. It and every worker have a fallback on another provider, used when the first runs out of usage. An exhausted coordinator does not count as a failed attempt. When its fallback is out too, the PR waits and is not held. *(Added 27 December 2026.)*
 
 This retires the three-model review council, the documentation pass and further repair rounds for findings. The escalation worker returned on 27 December 2026 for conflicts only. Merging no longer starts a Windows build or GitHub Release. Those run when the owner asks. [PROC-004](#standing-rules) and the art, character and city review rules still govern the work itself before it reaches a PR.
 

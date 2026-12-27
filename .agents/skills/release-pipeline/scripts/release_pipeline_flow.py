@@ -55,7 +55,9 @@ WORKFLOW_FILE = "pr-quality-gates.yml"
 REPORT_FILE = "gate-report.json"
 REPORT_PREFIX = "gate-report-"
 STATUS_CONTEXT = "release-pipeline"
-STATUS_STATES = {"working": "pending", "merged": "success", "held": "failure", "moved": "error", "failed": "error"}
+STATUS_STATES = {
+    "working": "pending", "merged": "success", "held": "failure", "moved": "error", "failed": "error", "exhausted": "error",
+}
 BLOCKING = frozenset({"CRITICAL", "HIGH", "BLOCKED"})
 SEVERITY_RANK = {"BLOCKED": 0, "CRITICAL": 1, "HIGH": 2, "MEDIUM": 3, "LOW": 4}
 
@@ -79,6 +81,7 @@ STRANDED_EVERY_MINUTES = 180
 STRANDED_UNTIL_MINUTES = 24 * 60
 SWEEP_INTERVAL_MINUTES = 30
 SHORT_WAIT_SECONDS = 300
+USAGE_COOLDOWN_MINUTES = 60
 ESCALATION = "escalation"
 
 LOCATION_RE = re.compile(r"^(?P<path>.+?)(?::\d+(?:(?:-|\.\.)\d+)?)?$")
@@ -604,9 +607,21 @@ def require_current(pipe: Pipeline, pr_number: int, sha: str, token: str) -> Non
 
 
 def settle(pipe: Pipeline, state: dict[str, Any], pr_number: int, sha: str, outcome: str, reason: str) -> str:
-    """Record how a lease ended and drop it. The last allowed failure becomes a hold."""
-    now, details = state_mod.utc_now(), {"reason": reason[:500]}
+    """Record how a lease ended and drop it. The last allowed failure becomes a hold.
+
+    A provider without usage says nothing about the PR. It is rested, and the attempt does not count.
+    """
+    now = state_mod.utc_now()
+    details: dict[str, Any] = {"reason": reason[:500]}
     rec = state_mod.pr_record(state, pr_number)
+    if outcome == "exhausted":
+        provider = rec.get("lease", {}).get("provider")
+        if provider:
+            rest = int(pipe.dispatch.get("usageCooldownMinutes", USAGE_COOLDOWN_MINUTES))
+            state.setdefault("exhausted", {})[provider] = state_mod.iso_after(now, minutes=rest)
+            details["attempts"] = max(0, int(rec["shas"].get(sha, {}).get("attempts", 1)) - 1)
+        else:
+            outcome = "failed"
     if outcome == "failed" and int(rec["shas"].get(sha, {}).get("attempts", 0)) >= pipe.max_attempts:
         outcome = "held"
     if outcome == "failed":
@@ -766,7 +781,18 @@ def assess(pipe: Pipeline, pr: dict[str, Any], main_sha: str) -> dict[str, Any]:
     return {"step": "merge", "report": report}
 
 
-def take_step(pipe: Pipeline, pr: dict[str, Any], step: str) -> dict[str, Any] | None:
+def available_coordinator(pipe: Pipeline) -> dict[str, Any] | None:
+    """The coordinator, or its fallback while the first provider has no usage left. None when both are out."""
+    with state_mod.state_lock(pipe.state_path):
+        exhausted = state_mod.load_state(pipe.state_path).get("exhausted", {})
+    now, first = state_mod.utc_now(), pipe.cfg["coordinator"]
+    for slot in (first, first.get("fallback")):
+        if slot and minutes_since(exhausted.get(slot["providerInstanceId"]), now) >= 0:
+            return dict(slot)
+    return None
+
+
+def take_step(pipe: Pipeline, pr: dict[str, Any], step: str, provider: str = "") -> dict[str, Any] | None:
     """Take the lease under the lock. None means another worker got there first."""
     now = state_mod.utc_now()
     with state_mod.state_lock(pipe.state_path):
@@ -778,6 +804,7 @@ def take_step(pipe: Pipeline, pr: dict[str, Any], step: str) -> dict[str, Any] |
         if step == "remediate" and len(state_mod.live_leases(state, now, "remediate")) >= limit:
             return None
         lease = state_mod.take_lease(state, pr["number"], pr["headRefOid"], step, now, LAUNCH_LEASE_MINUTES)
+        lease["provider"] = provider
         state_mod.save_state(pipe.state_path, state)
         return lease
 
@@ -795,14 +822,16 @@ def describe_work(findings: list[dict[str, Any]]) -> str:
     return " and ".join(f"{count} {noun}{'s' if count != 1 else ''}" for count, noun in counts if count)
 
 
-def remediate_action(pipe: Pipeline, pr: dict[str, Any], lease: dict[str, Any], report: dict[str, Any]) -> dict[str, Any]:
+def remediate_action(
+    pipe: Pipeline, pr: dict[str, Any], lease: dict[str, Any], report: dict[str, Any], coordinator: dict[str, Any]
+) -> dict[str, Any]:
     number, sha, work = pr["number"], pr["headRefOid"], describe_work(report["findings"])
     publish_status(pipe, sha, "working", f"starting on {work}", lease["token"])
     folder = pipe.session_dir(number, sha)
     write_json(folder / "report.json", {**report, "url": pr["url"], "headBranch": pr["headRefName"]})
     # A thread that died before it pushed anything has not used the pass. Let its replacement prepare again.
     (folder / "session.json").unlink(missing_ok=True)
-    revision, coordinator = trusted_sha(), pipe.cfg["coordinator"]
+    revision = trusted_sha()
     # The thread may run on another device, so name a revision and never a path on this one.
     message = (
         f"Fix {work} on PR #{number} ({pr['url']}) in this worktree, then merge it.\n\n"
@@ -940,13 +969,17 @@ def cmd_next(args: argparse.Namespace) -> int:
         for pr, plan in plans:
             if plan["step"] != step:
                 continue
-            lease = take_step(pipe, pr, step)
+            coordinator = available_coordinator(pipe)
+            if step == "remediate" and coordinator is None:
+                waiting.append({"pr": pr["number"], "reason": "the coordinator and its fallback have no usage left"})
+                continue
+            lease = take_step(pipe, pr, step, coordinator["providerInstanceId"] if coordinator else "")
             if lease is None:
                 waiting.append({"pr": pr["number"], "reason": "another run holds the slot"})
             elif step == "merge":
                 return emit({**merge_action(pipe, pr, lease), "waiting": waiting})
             else:
-                return emit({**remediate_action(pipe, pr, lease, plan["report"]), "waiting": waiting})
+                return emit({**remediate_action(pipe, pr, lease, plan["report"], coordinator or {}), "waiting": waiting})
 
     for pr, plan in plans:
         if plan["step"] == "hold":
@@ -980,6 +1013,8 @@ def adopt_lease(pipe: Pipeline, pr_number: int, sha: str, token: str) -> None:
         if state_mod.owned_lease(state, pr_number, token) is None:
             lease = state_mod.take_lease(state, pr_number, sha, "remediate", now, REMEDIATION_LEASE_MINUTES)
             lease.update(token=token, adopted=True)
+            # An earlier thread may have died on this device after it prepared. Its replacement prepares again.
+            (pipe.session_dir(pr_number, sha) / "session.json").unlink(missing_ok=True)
             state_mod.save_state(pipe.state_path, state)
 
 
@@ -1425,7 +1460,7 @@ def outcome_comment(outcome: str, reason: str, session: dict[str, Any] | None) -
             lines.append("- Logged in `docs/tech-debt.md`:")
             lines += [f"  - {f['check']} `{f['location'] or 'repository'}`" for f in left[:15]]
             lines += [f"  - and {len(left) - 15} more"] if len(left) > 15 else []
-    if outcome == "failed":
+    if outcome in ("failed", "exhausted"):
         lines.append("- The pipeline tries again on its own.")
     elif outcome != "merged":
         lines.append("- Push a new commit to run the gates again.")
@@ -1460,7 +1495,7 @@ def cmd_finish(args: argparse.Namespace) -> int:
         state_mod.save_state(pipe.state_path, state)
     if remediation:
         publish_status(pipe, args.head_sha, outcome, args.reason or "every gate finding was handled", args.lease_token)
-    if outcome == "failed" and live["headRefOid"] != args.head_sha:
+    if outcome in ("failed", "exhausted") and live["headRefOid"] != args.head_sha:
         # Main can move into a new conflict just before the merge. GitHub runs nothing then, so check the pushed head now.
         start_gates(pipe, args.pr)
     session_path = pipe.session_dir(args.pr, args.head_sha) / "session.json"
@@ -1520,7 +1555,7 @@ def build_parser() -> argparse.ArgumentParser:
             added.add_argument("--keep", action="append", default=[], help="Conflicting FILE that is right as it stands. Repeatable.")
     finish = command("finish", cmd_finish, leased=True)
     finish.add_argument("--head-sha", required=True)
-    finish.add_argument("--outcome", choices=("merged", "held", "moved", "failed"), required=True)
+    finish.add_argument("--outcome", choices=("merged", "held", "moved", "failed", "exhausted"), required=True)
     finish.add_argument("--reason", default="")
     return parser
 

@@ -117,11 +117,18 @@
   },
   "releasePipeline": {
     "coordinator": {
-      "providerInstanceId": "codex",
-      "model": "gpt-6.3-astra",
+      "providerInstanceId": "claudeAgent",
+      "model": "claude-opus-5-6",
       "options": {
-        "reasoningEffort": "high",
-        "serviceTier": "default"
+        "effort": "high"
+      },
+      "fallback": {
+        "providerInstanceId": "codex",
+        "model": "gpt-6.3-astra",
+        "options": {
+          "reasoningEffort": "high",
+          "serviceTier": "default"
+        }
       }
     },
     "gates": [
@@ -149,6 +156,14 @@
         "model": "claude-opus-5-6",
         "options": {
           "effort": "high"
+        },
+        "fallback": {
+          "providerInstanceId": "codex",
+          "model": "gpt-6.3-astra",
+          "options": {
+            "reasoningEffort": "high",
+            "serviceTier": "default"
+          }
         },
         "rolePrompt": ".agents/skills/orchestrator/roles/implementer.md",
         "readOnly": false
@@ -226,7 +241,8 @@
       "maxDispatchAttempts": 3,
       "retryCooldownSeconds": 120,
       "stateFile": "~/.t3/murim-release-pipeline.json",
-      "maxConcurrentRemediations": 3
+      "maxConcurrentRemediations": 3,
+      "usageCooldownMinutes": 60
     },
     "release": {
       "enabled": true,

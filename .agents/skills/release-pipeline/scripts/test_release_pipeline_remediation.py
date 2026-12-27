@@ -258,6 +258,18 @@ class RemediationTest(FlowCase):
         self.assertEqual(self.github.statuses[-1]["state"], "failure")
         self.assertEqual(len(self.github.comments), 1)
 
+    def test_a_fallback_thread_can_prepare_again_where_the_first_ran_out_of_usage(self) -> None:
+        sha, token = self.hand_over()
+        laptop = self.config_path
+        self.run_flow("prepare", "--pr", "5", "--lease-token", token, "--head-sha", sha, "--repo", str(self.work))
+        self.back_home()
+        self.finish(sha, token, "exhausted", "Usage limit reached")
+        step = self.run_flow("next")
+        self.assertEqual(step["launch"]["modelSelection"]["instanceId"], self.pipe.cfg["coordinator"]["fallback"]["providerInstanceId"])
+        self.config_path = laptop
+        lease = ("--pr", "5", "--lease-token", step["leaseToken"], "--head-sha", sha, "--repo", str(self.work))
+        self.assertEqual(self.run_flow("prepare", *lease)["status"], "ready")
+
     def test_a_push_during_work_elsewhere_frees_the_pr_for_its_new_gates(self) -> None:
         sha, token = self.hand_over()
         self.run_flow("prepare", "--pr", "5", "--lease-token", token, "--head-sha", sha, "--repo", str(self.work))
