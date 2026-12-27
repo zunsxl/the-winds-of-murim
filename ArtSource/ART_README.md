@@ -470,6 +470,20 @@ Four residents represent each of Shuangjin’s six districts. The local review i
 
 ---
 
+## Shuangjin residents, second pass · Work in progress
+
+**Candidate under [ART-RULE-005](../docs/decisions.md#art-sourcing-rules). It does not replace the reference above.** On 27 December 2026 the owner asked for all 25 models to be added, finished and unfinished: 9 residents accepted by the team, 15 with [known faults](Characters/ShuangjinR2/README.md#state-of-every-person), and Hua Yan. No independent review, no Unreal test, not in the game.
+
+| Record | Entry |
+|---|---|
+| Source models | The packed files and textures of the first pass above, whose [ledger](Characters/Shuangjin/ledger.json) lists the Tripo Studio generations. Hua Yan starts from her [study](Characters/Shuangjin/HuaYan/ledger.json) |
+| New generations, downloads | None |
+| New geometry and textures | Made in this project by the [scripts](../tools/dcc/shuangjin_r2/README.md) in Blender 5.2.5 (Hua Yan: 5.2.3) and Python 3.12 |
+| References | [Target frames](../docs/character-baseline.md#target-frames) of *Phantom Blade Zero*, studied for finish only. None is in the repository |
+| Rights | As recorded for the first pass: the owner confirmed the Tripo rights for these 24 residents and Hua Yan on 26 December 2026 |
+
+---
+
 ## Playable Hero Character — `CHAR_PeachVale_HuaYan` · 22 December 2026
 
 **Owner-approved concept + Tripo Studio MCP base + Blender 5.2 hero cleanup, accessories, hair cards & rig polish** (`ART-RULE-003`, `DEC-073`). *Rights: the owner confirmed the Tripo rights for this model on 26 December 2026. Keep the source models private in Tripo Studio, because this repository is public.*

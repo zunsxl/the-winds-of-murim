@@ -1,6 +1,6 @@
 # Shuangjin cast, second pass
 
-> **State of 27 December 2026: work in progress, paused. The models are not in the repository yet, and nothing here is in the game.** These are the tools and the settings of every person.
+> **State of 27 December 2026: work in progress, paused. Nothing here is in the game.** These are the tools and the settings of every person. The [models](../../../ArtSource/Characters/ShuangjinR2/README.md) are in the repository, finished or not, with the known faults of each.
 >
 > - **24 residents:** 9 pass every check and are accepted on their pictures (03 05 06 08 09 11 15 18 24). 07 10 13 20 need their last build. 04 21 23 need the full check. 01 02 12 14 16 17 19 22 still show a small fault, mostly one layer of cloth or old paint through another. No measured check finds that; only close pictures do.
 > - **Hua Yan (25):** built and checked in Blender, her locked outfit unchanged. Not tested in Unreal.
@@ -47,7 +47,7 @@ python -B "$t/sheet.py" out.jpg --columns 2 before.png after.png
 | After | `engine/` | Engine | Unreal lab, materials, light scenes, captures and the Unreal reports |
 | Last | `audit_r2.py` | Coordinator | With `--list` the manifest, then the audit, which only reads |
 
-`assemble.py BUILD [BUILD ...]` stops if a report says FAIL, a file is not the measured one, a person is in two builds, a shared map differs, or a file holds a personal path or name. `--private` adds names to look for, and `MURIM_BLENDER` names the Blender whose Python opens the `.blend` files. `check_khronos.py` needs Node and its package `gltf-validator`. `MURIM_GLTF_VALIDATOR` can name the folder of that package. The full order stands under [Rebuild and audit](../../../ArtSource/Characters/ShuangjinR2/README.md#rebuild-and-audit).
+`assemble.py BUILD [BUILD ...]` stops if a report says FAIL, a file is not the measured one, a person is in two builds, a shared map differs, or a file holds a personal path or name. `--private` adds names to look for, and `MURIM_BLENDER` names the Blender whose Python opens the `.blend` files. `check_khronos.py` needs Node and its package `gltf-validator`. `MURIM_GLTF_VALIDATOR` can name the folder of that package. The full order stands under [Rebuild and audit](#run-it).
 
 The three map steps run in this order. Surface leaves head and hair texels as Face wrote them, and Hair paints last. Surface raises `D`, `N` and `ORM` to 4096 while `MSK` and `CLS` stay at 2048, so never assume one size for all maps. `bake.py` starts from the pinned maps every time: a run with `--only` drops the other artists' work, so finish with a full run.
 

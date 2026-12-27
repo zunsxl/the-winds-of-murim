@@ -1,6 +1,6 @@
 # Character model minimum
 
-**[ART-RULE-005](decisions.md#art-sourcing-rules) · Reference cast replaced, then target, Unreal and face checks added, 26 December 2026** · [Target](#target) · [Reference cast](#reference-cast) · [Known limits](#known-limits-of-the-reference) · [Matched views](#matched-views) · [Technical checks](#technical-checks) · [Review record](#review-record)
+**[ART-RULE-005](decisions.md#art-sourcing-rules) · Raised floor added, 27 December 2026** · [Target](#target) · [Raised floor](#raised-floor) · [Reference cast](#reference-cast) · [Known limits](#known-limits-of-the-reference) · [Matched views](#matched-views) · [Technical checks](#technical-checks) · [Review record](#review-record)
 
 Every new or revised production character must equal or exceed the repaired Shuangjin cast **in every applicable check**. This includes passers-by, modular combinations, outfit changes, replacements and imported or generated work. A strong costume cannot compensate for a blurry face. One failed character holds back that character and any variants that share the defect.
 
@@ -22,6 +22,25 @@ The reference cast is the floor. For playable, principal and featured characters
 4. **Apply the result.** A playable, principal or featured character fails Stage B when two reviewers mark the same feature well behind. For everyone else, record the gap without failing the model.
 
 Compare finish and response to light. Never copy a face, garment, emblem or pose ([ART-RULE-003](decisions.md#art-sourcing-rules)). Passing here does not replace any check against the reference cast.
+
+## Raised floor
+
+On 27 December 2026 the owner asked for the finished models of the [second pass](../ArtSource/Characters/ShuangjinR2/README.md) to be examined and the bar to be raised with them. Nine residents show the results below, so **every new or revised human character must now show them too**, in addition to matching the reference cast. The [baseline](character-baseline.md#what-the-nine-prove) has the evidence and the [next bar](character-baseline.md#the-next-bar).
+
+| Feature | Required result |
+|---|---|
+| Hanging garments | Skirts, coat tails, aprons, sashes, cloaks and hanging sleeves are surfaces of their own, with an edge, an inside and a closure that would hold. In stance and walk no lower layer shows through the one above it. |
+| Cloth detail | At least 100 texture pixels per cm on every garment built new, with a weave that follows the cut. |
+| Straps and closures | Rope, tied cloth, hide, toggles or rings that fit the period, attached at both ends and lying on the garment. |
+| Armour | Plates and scales are modelled, overlap and carry a metal or lacquer material. |
+| Hair | Cards or strands cover the head, brows and beard. No bare moulded shell shows between them. |
+| Eyes and mouth | Separate eyes, lids that close, a jaw with teeth and tongue. Lips and mouth, and lids and eyes, follow the same joints, so nothing slips when the head turns. |
+| Hands and stance | Fingers close round the tool or rest on what they touch within 0.8 mm. The stance belongs to the trade. |
+| Legs | In stance and walk at most 300 mm² of leg shows through a hanging garment from any side. An open slit that is part of the cut needs its own approval. |
+| Reduced models | Against full detail the outline moves at most 3 mm in LOD1 and 7.2 mm in LOD2. No tool, plate or fold turns inside out. |
+| Close look | Before acceptance, inspect the [views that numbers miss](character-baseline.md#what-numbers-miss) at 500 pixels or more. One visible fault from that list fails the model, whatever the measurements say. |
+
+The second pass does **not** replace the pinned reference: it has not been reviewed independently or tested in Unreal. Its open exceptions stay exceptions. The limits for hair roots, joints, stretch and sole contact are unchanged until the owner decides.
 
 ## Reference cast
 
