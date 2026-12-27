@@ -5,6 +5,7 @@ from __future__ import annotations
 import contextlib
 import io
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -165,6 +166,12 @@ class FlowCase(unittest.TestCase):
         git(cls.template, "fetch", "-q", "origin")
 
     def setUp(self) -> None:
+        # GitHub's runner names a commit author in the environment. Tests decide for themselves who commits.
+        clean = mock.patch.dict("os.environ")
+        clean.start()
+        self.addCleanup(clean.stop)
+        for key in [key for key in os.environ if key.startswith(("GIT_AUTHOR_", "GIT_COMMITTER_", "GITHUB_"))]:
+            del os.environ[key]
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
