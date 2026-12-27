@@ -12,6 +12,8 @@ constexpr double GAnkleUnderHipCm = 16.0;
 constexpr double GMostToeBendDeg = 62.0;
 constexpr double GFlatEnoughDeg = -15.0;
 constexpr double GHeelOverStepSec = 0.08;
+constexpr double GStretchedClearCm = 2.6;
+constexpr double GHeelStepCm = 2.5; // Ground this far over the plane the foot lands on is a step, not paving
 constexpr double GFallFadePerSec = 7.0;
 constexpr double GSoftenPerSec = 9.0;
 constexpr double GPelvisAheadSec = 0.12;
@@ -419,9 +421,16 @@ double FMurimHeroPoser::PassingPitchDeg(const FMurimHeroPoseInput& Input, int32 
 	// Down a step the toes go first while the heel still has the upper one under it.
 	// It looks ahead to where the ball will be, because a heel cannot come up at once.
 	const bool bLands = Goal.LandSec >= 0.0 && Goal.LandSec < GHeelOverStepSec;
-	const double BallZ = bLands ? FMath::Min(Print.BallCm.Z, Goal.LandCm.Z - BodyZ) : Print.BallCm.Z;
-	const double HeelUp = (Goal.UnderHeelCm - BodyZ + 0.5 - BallZ) / FMurimHeroRig::HeelToBallCm;
-	if (HeelUp > 0.0 && Goal.Hold >= 1.0)
+	const FVector Land = Input.ComponentToWorld.InverseTransformPosition(Goal.LandCm);
+	const auto PlaneUnder = [&Normal](const FVector& At, const FVector& Through)
+	{ return Through.Z - ((At.X - Through.X) * Normal.X + (At.Y - Through.Y) * Normal.Y) / FMath::Max(Normal.Z, 0.3); };
+	// Both along the slope she walks on, which has tilted the foot already.
+	const double Level = bLands ? FMath::Min(Print.BallCm.Z, PlaneUnder(Print.BallCm, Land)) : Print.BallCm.Z;
+	const FVector Along = MurimHeroMath::YawQuat(Print.YawDeg).GetForwardVector();
+	const FVector Heel = Print.BallCm - Along * FMurimHeroRig::HeelToBallCm;
+	const double Step = Goal.UnderHeelCm - BodyZ - PlaneUnder(Heel, FVector(Print.BallCm.X, Print.BallCm.Y, Level));
+	const double HeelUp = (Step + 0.5) / FMurimHeroRig::HeelToBallCm;
+	if (Step > GHeelStepCm && Goal.Hold >= 1.0)
 	{
 		Pitch = FMath::Min(Pitch, -FMath::RadiansToDegrees(FMath::Asin(FMath::Min(HeelUp, 0.85))));
 	}
@@ -454,6 +463,23 @@ double FMurimHeroPoser::HeelPitchDeg(const FMurimHeroPoseInput& Input, int32 Sid
 	return bReaches ? Then.PitchDeg : FMurimHeroLegSolve::MostHeelUpDeg;
 }
 
+/** A foot in the air stays over the ground under it, however the leg bends or stretches. */
+void FMurimHeroPoser::KeepOffGround(const FMurimHeroPoseInput& Input, int32 Side, const FMurimHeroPrint& Wanted,
+                                    FMurimHeroPrint& InOutPrint) const
+{
+	const FMurimHeroFootGoal& Goal = Input.Goals[Side];
+	const double Hang = -InOutPrint.PitchDeg - GMostToeBendDeg; // What the toe joint cannot give
+	const double Room = FMurimHeroRig::ToeAheadCm * FMath::Sin(FMath::DegreesToRadians(FMath::Clamp(Hang, 0.0, 90.0)));
+	InOutPrint.BallCm.Z = FMath::Max(InOutPrint.BallCm.Z, Wanted.BallCm.Z - Goal.LiftCm + Room * Goal.Hold);
+	if (Goal.UnderToesCm > FMurimHeroFootGoal::NoGround && Goal.Hold >= 1.0)
+	{
+		// A leg at full stretch pulls the foot down as it follows. It may not lay a lifted one on the ground again.
+		const double GroundZ = Goal.UnderToesCm - Input.ComponentToWorld.GetLocation().Z;
+		const double Clear = FMath::Clamp(Wanted.BallCm.Z - GroundZ, 0.0, GStretchedClearCm);
+		InOutPrint.BallCm.Z = FMath::Max(InOutPrint.BallCm.Z, GroundZ + FMath::Max(Room, Clear));
+	}
+}
+
 void FMurimHeroPoser::SolveLeg(const FMurimHeroPoseInput& Input, int32 Side, const FMurimHeroPrint& Wanted,
                                const FVector& Normal)
 {
@@ -471,15 +497,7 @@ void FMurimHeroPoser::SolveLeg(const FMurimHeroPoseInput& Input, int32 Side, con
 		// Comes in after the lift and is gone again before the strike, so it never moves a foot at either end.
 		Softness[Side] = FMath::Min(1.0 - Goal.Load, Softness[Side] + Input.Dt * GSoftenPerSec);
 		EaseReach(Leg, Hip, Normal, Softness[Side], Print);
-		const double Hang = -Print.PitchDeg - GMostToeBendDeg; // What the toe joint cannot give
-		const double Room =
-		    FMurimHeroRig::ToeAheadCm * FMath::Sin(FMath::DegreesToRadians(FMath::Clamp(Hang, 0.0, 90.0)));
-		Print.BallCm.Z = FMath::Max(Print.BallCm.Z, Wanted.BallCm.Z - Goal.LiftCm + Room * Goal.Hold);
-		if (Goal.UnderToesCm > FMurimHeroFootGoal::NoGround && Goal.Hold >= 1.0)
-		{
-			Print.BallCm.Z =
-			    FMath::Max(Print.BallCm.Z, Goal.UnderToesCm - Input.ComponentToWorld.GetLocation().Z + Room);
-		}
+		KeepOffGround(Input, Side, Wanted, Print);
 	}
 	else
 	{

@@ -9,6 +9,7 @@
 #include "Hero/MurimHeroAnimClips.h"
 #include "Hero/MurimHeroAnimCore.h"
 #include "Hero/MurimHeroAnimInstance.h"
+#include "Hero/MurimHeroAnimProxy.h"
 #include "Hero/MurimHeroHair.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/FileHelper.h"
@@ -28,6 +29,7 @@ constexpr EAutomationTestFlags GMurimHeroAnimTestFlags =
 constexpr double GTimeSteps[] = {1.0 / 30.0, 1.0 / 60.0, 1.0 / 120.0};
 constexpr double GMaxDriftCm = 3.0;
 constexpr double GInStoneCm = 2.0;
+constexpr double GLongestHangSec = 0.34;  // 0.3 s and the frame it is seen in at 30 fps
 constexpr double GLeastHeldShare = 0.9;   // Of the time the score wants the foot down
 constexpr double GLeastHeldTurning = 0.8; // With a step in every turn
 constexpr double GStepClearCm = 2.0;      // A sole this far off the floor has been lifted. Anything lower slides
@@ -179,7 +181,11 @@ public:
 class FCodeKit final : public IHeroKit
 {
 public:
-	explicit FCodeKit(double ForwardYawDeg) : Rig(MakeRig(ForwardYawDeg)) {}
+	/** InStrikeDeg: how far the toes point up when a foot lands on its heel, as in a real walk. */
+	explicit FCodeKit(double ForwardYawDeg, double InStrikeDeg = 0.0)
+	    : Rig(MakeRig(ForwardYawDeg)), StrikeDeg(InStrikeDeg)
+	{
+	}
 	virtual const FMurimHeroRig& GetRig() const override
 	{
 		return Rig;
@@ -249,19 +255,21 @@ public:
 	}
 
 private:
-	static FMurimHeroPrint LoopPrint(const FCodeLoop& Loop, double Phase, double RightCm)
+	FMurimHeroPrint LoopPrint(const FCodeLoop& Loop, double Phase, double RightCm) const
 	{
 		const double Stride = Loop.Speed * 2.0 / Loop.StepsPerSec;
 		const double Front = 0.5 * Loop.Ground * Stride;
 		const double P = FMath::Frac(Phase);
 		FMurimHeroPrint Print;
 		Print.BallCm = FVector(Front - P * Stride, RightCm, 0.0);
+		Print.PitchDeg = StrikeDeg * (1.0 - MurimHeroMath::Ease(P / (0.25 * Loop.Ground))); // Rolls flat
 		if (P > Loop.Ground)
 		{
 			const double Alpha = (P - Loop.Ground) / (1.0 - Loop.Ground);
 			Print.BallCm.X = FMath::Lerp(-Front, Front, MurimHeroMath::Ease(Alpha));
 			Print.BallCm.Z = Loop.ArcCm * FMath::Sin(UE_DOUBLE_PI * Alpha);
-			Print.PitchDeg = -30.0 * FMath::Sin(UE_DOUBLE_PI * Alpha);
+			Print.PitchDeg =
+			    -30.0 * FMath::Sin(UE_DOUBLE_PI * Alpha) + StrikeDeg * MurimHeroMath::Ease((Alpha - 0.3) / 0.5);
 		}
 		return Print;
 	}
@@ -303,6 +311,7 @@ private:
 	}
 
 	FMurimHeroRig Rig;
+	double StrikeDeg;
 };
 
 /** The clips every bench uses unless a test brings its own. */
@@ -316,6 +325,47 @@ const IHeroKit& HeroKit()
 
 // --- Floors ---------------------------------------------------------------------------------------------------------
 
+/**
+ * A cut through the public flight in the city, in the triangles the game traces. They are the simplified ones, so the
+ * edges are ragged: the last steps of one flight, the short landing with its joints, the trench before the next flight
+ * and the paving above. Way ahead and height in cm.
+ */
+const FVector2D GCityCut[] = {
+    {0.0, 9.8},     {4.0, 9.8},     {4.5, 10.7},    {5.0, 18.4},    {7.0, 25.9},    {34.0, 25.8},   {34.5, 35.5},
+    {36.0, 35.5},   {36.5, 42.6},   {63.0, 42.8},   {63.5, 52.2},   {64.5, 52.2},   {65.0, 59.7},   {92.5, 59.8},
+    {93.0, 68.8},   {94.5, 69.8},   {95.0, 76.4},   {121.5, 76.0},  {122.0, 85.5},  {133.5, 85.7},  {153.5, 93.2},
+    {154.5, 91.9},  {158.0, 92.2},  {158.5, 86.6},  {161.0, 86.6},  {161.5, 91.5},  {168.5, 92.6},  {215.5, 93.1},
+    {216.0, 88.3},  {216.5, 88.3},  {217.0, 94.4},  {218.0, 94.5},  {270.5, 95.4},  {271.0, 90.6},  {271.5, 90.0},
+    {277.5, 90.2},  {278.0, 105.9}, {279.5, 106.9}, {280.0, 113.2}, {306.5, 113.2}, {307.0, 122.2}, {308.0, 122.2},
+    {308.5, 129.5}, {335.0, 129.5}, {335.5, 138.6}, {336.5, 138.6}, {337.0, 145.8}, {363.5, 145.7}, {364.0, 155.0},
+    {365.0, 155.0}, {365.5, 162.0}, {392.5, 161.4}, {393.0, 171.3}, {394.0, 171.3}, {394.5, 173.4}, {395.0, 178.7},
+    {421.0, 178.7}, {421.5, 187.7}, {422.0, 187.7}, {422.5, 194.9}, {449.5, 195.5}, {450.0, 204.0}, {451.0, 204.0},
+    {452.0, 211.2}, {478.0, 211.4}, {478.5, 220.4}, {479.5, 220.4}, {480.0, 222.0}, {480.5, 227.5}, {501.5, 227.3},
+    {507.0, 224.7}, {507.5, 236.8}, {508.5, 237.7}, {509.0, 244.0}, {535.5, 244.1}, {536.0, 253.1}, {537.0, 253.1},
+    {537.5, 260.4}, {564.0, 260.5}, {564.5, 269.5}, {565.5, 269.8}, {566.0, 276.3}, {566.5, 276.6}, {596.0, 276.4},
+    {596.5, 267.5}, {619.5, 272.0}, {631.5, 271.0}, {632.0, 277.3}, {632.5, 277.4}, {675.5, 279.2}, {676.0, 275.8},
+    {676.5, 270.2}, {678.0, 270.2}, {678.5, 278.0}, {680.0, 279.5}, {707.5, 281.3}, {755.0, 281.2}, {755.5, 280.8},
+    {758.0, 273.0}, {758.5, 272.4}, {768.0, 272.4}, {768.5, 280.5}, {800.0, 281.3}};
+/** The line her body follows over it, and where the movement model says she is on stairs. */
+const FVector2D GCityBody[] = {{-9.0, 8.7}, {136.5, 92.0}, {264.0, 95.2}, {580.5, 275.5}, {800.0, 280.2}};
+constexpr double GCityFlights[][2] = {{-9.0, 126.0}, {268.0, 571.0}};
+
+double HeightOn(TConstArrayView<FVector2D> Line, double X)
+{
+	int32 Next = 0;
+	while (Next < Line.Num() && Line[Next].X <= X)
+	{
+		++Next;
+	}
+	if (Next == 0 || Next == Line.Num())
+	{
+		return Line[Next == 0 ? 0 : Next - 1].Y;
+	}
+	const FVector2D& From = Line[Next - 1];
+	const FVector2D& To = Line[Next];
+	return FMath::Lerp(From.Y, To.Y, (X - From.X) / (To.X - From.X));
+}
+
 /** Level ground, then a ramp or a flight along +X from the origin, then level ground again. */
 class FCodeFloor final : public IMurimHeroFloor
 {
@@ -325,9 +375,15 @@ public:
 	double RiseCm = 0.0;
 	double LengthCm = 1.0e6;
 	bool bNothing = false;
+	bool bCity = false;       // The cut through the public flight instead of even boxes
+	double JointAtCm = 1.0e6; // A joint between the slabs, 3 cm wide, that runs along her way under one foot
 
 	double HeightAt(double X) const
 	{
+		if (bCity)
+		{
+			return HeightOn(GCityCut, X);
+		}
 		const double Along = FMath::Clamp(X, 0.0, LengthCm);
 		if (TreadCm <= 0.0)
 		{
@@ -340,12 +396,33 @@ public:
 	/** The line a body follows: the slope itself, or the middle of the steps. */
 	double BodyHeightAt(double X) const
 	{
+		if (bCity)
+		{
+			return HeightOn(GCityBody, X);
+		}
 		return TreadCm > 0.0 ? FMath::Clamp(X + 0.5 * TreadCm, 0.0, LengthCm) / TreadCm * RiseCm : HeightAt(X);
+	}
+	bool IsStairsAt(double X) const
+	{
+		if (bCity)
+		{
+			return (X > GCityFlights[0][0] && X < GCityFlights[0][1]) ||
+			       (X > GCityFlights[1][0] && X < GCityFlights[1][1]);
+		}
+		return TreadCm > 0.0 && X > -10.0 && X < LengthCm;
+	}
+	/** The slab under a point. A joint narrower than this is wide does not count. */
+	double SlabAt(double X) const
+	{
+		const double Before = HeightAt(X - 4.0);
+		const double Here = HeightAt(X);
+		const double After = HeightAt(X + 4.0);
+		return FMath::Max(FMath::Min(Before, Here), FMath::Min(FMath::Max(Before, Here), After));
 	}
 	virtual bool FindTop(const FVector& AtCm, double UpCm, double DownCm, FVector& OutCm,
 	                     FVector& OutNormal) const override
 	{
-		const double Top = HeightAt(AtCm.X);
+		const double Top = HeightAt(AtCm.X) - (FMath::Abs(AtCm.Y - JointAtCm) < 1.5 ? 6.5 : 0.0);
 		OutCm = FVector(AtCm.X, AtCm.Y, Top);
 		const bool bSlope = TreadCm <= 0.0 && AtCm.X > 0.0 && AtCm.X < LengthCm;
 		OutNormal = bSlope ? FVector(-SlopeRise, 0.0, 1.0).GetSafeNormal() : FVector::UpVector;
@@ -661,7 +738,7 @@ public:
 		FMurimHeroGround Ground;
 		Ground.bGrounded = Height <= 1.0e-6;
 		const bool bUp = FMath::Cos(FMath::DegreesToRadians(Model.GetMotion().FacingYawDeg)) >= 0.0;
-		Ground.bStairs = Floor.TreadCm > 0.0 && Root.X > -10.0 && Root.X < Floor.LengthCm;
+		Ground.bStairs = Floor.IsStairsAt(Root.X);
 		Ground.TreadDepthCm = Floor.TreadCm;
 		Ground.RiseCm = bUp ? Floor.RiseCm : -Floor.RiseCm;
 		const FMurimHeroMotion& Motion = Model.Step(Dt, Intent, Ground);
@@ -687,10 +764,17 @@ public:
 		Frame.WindCmPerSec2 = Wind;
 		Frame.bHop = bHop;
 		Frame.Dt = Dt;
-		Core.Update(Frame, Floor);
+		Core.Update(Frame, Stone ? *Stone : static_cast<const IMurimHeroFloor&>(Floor));
 		const TArray<FTransform> Before = Core.GetPoser().GetLocal();
 		Core.Evaluate([this](EMurimHeroClip Clip, double At, TArray<FTransform>& Out) { Kit.Sample(Clip, At, Out); });
 		Measure(Before, Dt);
+	}
+
+	FMurimHeroFootReport Report(int32 Side) const
+	{
+		FMurimHeroFootReport Foot = Core.ReportFoot(Side);
+		FMurimHeroAnimCore::FindFloor(Stone ? *Stone : static_cast<const IMurimHeroFloor&>(Floor), Foot);
+		return Foot;
 	}
 
 	void Run(double Seconds, double Dt)
@@ -775,6 +859,7 @@ public:
 	const IHeroKit& Kit;
 	const FMurimHeroRig& Rig;
 	FCodeFloor Floor;
+	const IMurimHeroFloor* Stone = nullptr; // Another floor than the one built from numbers
 	FMurimHeroAnimCore Core;
 	FMurimHeroLocomotionModel Model;
 	FMurimHeroIntent Intent;
@@ -1408,6 +1493,7 @@ struct FStoneLog
 	int32 HeelFrames = 0;
 	int32 Frames = 0;
 	FString Where = TEXT("nowhere");
+	FString BelowWhere = TEXT("nowhere");
 
 	static double WayOut(const FCodeFloor& Floor, const FVector& At)
 	{
@@ -1438,7 +1524,9 @@ struct FStoneLog
 		ToesCm = FMath::Max(ToesCm, Toes);
 		HeelCm = FMath::Max(HeelCm, Back);
 		HeelFrames += Back > GInStoneCm ? 1 : 0;
-		BelowCm = FMath::Max(BelowCm, Bench.Floor.HeightAt(Ball.X) - Ball.Z);
+		const double Below = Bench.Floor.HeightAt(Ball.X) - Ball.Z;
+		BelowWhere = Below > BelowCm ? What : BelowWhere;
+		BelowCm = FMath::Max(BelowCm, Below);
 		++Frames;
 	}
 };
@@ -1481,12 +1569,283 @@ bool FMurimHeroAnimStepsTest::RunTest(const FString&)
 			}
 			const FString What = FString::Printf(TEXT("%s %s a flight"), Gait.Name, bUp ? TEXT("up") : TEXT("down"));
 			AddInfo(FString::Printf(TEXT("%s, %d starts: toes %.1f cm in the stone at most (%s), heel %.1f cm and over "
-			                             "%.0f cm in %d of %d, ball %.1f cm below its floor"),
+			                             "%.0f cm in %d of %d, ball %.1f cm below its floor (%s)"),
 			                        *What, Starts * 3, Log.ToesCm, *Log.Where, Log.HeelCm, GInStoneCm, Log.HeelFrames,
-			                        Log.Frames, Log.BelowCm));
+			                        Log.Frames, Log.BelowCm, *Log.BelowWhere));
 			TestTrue(What + TEXT(": ball and toes stay out of the steps"), Log.ToesCm <= GInStoneCm);
 			TestTrue(What + TEXT(": the ball never sinks below its floor"), Log.BelowCm <= GStepClearCm);
 			TestTrue(What + TEXT(": a heel hardly ever brushes a riser"), Log.HeelFrames <= 0.005 * Log.Frames);
+		}
+	}
+	return true;
+}
+
+namespace
+{
+/** How far the drawn foot leaves the pitch of its clip as it lands, read from the clip and the pose alone. */
+struct FStrikeLog
+{
+	double WorstOffDeg = 0.0;
+	double WorstExtraDegPerSec = 0.0; // Turned faster than the clip turns it
+	int32 Strikes = 0;
+	FString Where = TEXT("nowhere");
+
+	void Add(const FHeroBench& Bench, int32 Side, double Dt, double Sec)
+	{
+		const FMurimHeroScore& Score = Bench.Core.GetInput().Score;
+		const FMurimHeroFootPlan& Plan = Score.Feet[Side];
+		const bool bSoon = !Plan.bPlant && Plan.SecToStrike < 0.1;
+		const bool bStrikes = Plan.bPlant && bWasSoon;
+		if ((!bSoon && !bStrikes) || Score.SampleCount != 1)
+		{
+			bWasSoon = false;
+			return;
+		}
+		TArray<FTransform> Local;
+		TArray<FTransform> Clip;
+		Bench.Kit.Sample(Score.Samples[0].Clip, Score.Samples[0].Time01, Local);
+		Bench.Rig.ToComponent(Local, Clip);
+		const FMurimHeroLeg& Leg = Bench.Rig.Legs[Side];
+		const double ClipDeg = Leg.PrintOf(Clip[Leg.Foot], FVector::UpVector).PitchDeg;
+		const double DrawnDeg = Bench.Core.GetResult().Prints[Side].PitchDeg; // Against the slope she walks on
+		if (FMath::Abs(DrawnDeg - ClipDeg) > WorstOffDeg)
+		{
+			WorstOffDeg = FMath::Abs(DrawnDeg - ClipDeg);
+			Where = FString::Printf(TEXT("%.2f s, %.3f s before the strike, %+.1f instead of %+.1f"), Sec,
+			                        bSoon ? Plan.SecToStrike : 0.0, DrawnDeg, ClipDeg);
+		}
+		if (bWasSoon)
+		{
+			const double Extra = FMath::Abs(DrawnDeg - LastDrawnDeg) - FMath::Abs(ClipDeg - LastClipDeg);
+			WorstExtraDegPerSec = FMath::Max(WorstExtraDegPerSec, Extra / Dt);
+		}
+		LastDrawnDeg = DrawnDeg;
+		LastClipDeg = ClipDeg;
+		Strikes += bStrikes ? 1 : 0;
+		bWasSoon = bSoon;
+	}
+
+private:
+	double LastDrawnDeg = 0.0;
+	double LastClipDeg = 0.0;
+	bool bWasSoon = false;
+};
+} // namespace
+
+namespace
+{
+/** What a foot does on the way over the real flight, judged by the stone itself and not by the solver's reading. */
+struct FFlightLog
+{
+	double HangSec = 0.0; // The longest a sole stays off the ground without a break while she is at rest
+	FString HangWhere = TEXT("nowhere");
+	double SunkCm = 0.0; // A held sole below its slab
+	FString SunkWhere = TEXT("nowhere");
+	int32 Contacts = 0;
+	int32 Sunk = 0;
+	int32 NeverLands = 0;
+	FString NeverWhere = TEXT("nowhere");
+	double DragCm = 0.0;
+	FString DragWhere = TEXT("nowhere");
+
+	void Add(const FHeroBench& Bench, const FMurimHeroFootReport& Foot, double Dt, const FString& What)
+	{
+		const double Height = Foot.SoleCm.Z - Bench.Floor.SlabAt(Foot.SoleCm.X);
+		const bool bRests = Bench.Model.GetMotion().Phase == EMurimHeroPhase::Idle;
+		OffSec = bRests && Foot.SoleCm.Z - Under(Bench, Foot.SoleCm.X) > 1.5 ? OffSec + Dt : 0.0;
+		HangWhere = OffSec > HangSec ? What : HangWhere;
+		HangSec = FMath::Max(HangSec, OffSec);
+		if (Foot.bHeld)
+		{
+			Contacts += bWasHeld ? 0 : 1;
+			bWasSunk &= bWasHeld;
+			Sunk += Height < -GInStoneCm && !bWasSunk ? 1 : 0;
+			bWasSunk |= Height < -GInStoneCm;
+			SunkWhere = -Height > SunkCm ? What : SunkWhere;
+			SunkCm = FMath::Max(SunkCm, -Height);
+		}
+		bWasHeld = Foot.bHeld;
+		// The clips want it down for a while and it never comes down.
+		if (Foot.bScorePlanted)
+		{
+			WantedSec += Dt;
+			bCame |= Foot.bHeld;
+		}
+		else
+		{
+			if (WantedSec > 0.1 && !bCame)
+			{
+				++NeverLands;
+				NeverWhere = What;
+			}
+			WantedSec = 0.0;
+			bCame = false;
+		}
+	}
+
+private:
+	/** The highest stone from heel to toe. That is what a sole rests on when it bridges a joint. */
+	static double Under(const FHeroBench& Bench, double X)
+	{
+		const double Way =
+		    FMath::Cos(FMath::DegreesToRadians(Bench.Model.GetMotion().FacingYawDeg)) >= 0.0 ? 1.0 : -1.0;
+		double Top = -UE_BIG_NUMBER;
+		for (double Along = -FMurimHeroRig::HeelToBallCm; Along <= FMurimHeroRig::ToeAheadCm; Along += 1.0)
+		{
+			Top = FMath::Max(Top, Bench.Floor.HeightAt(X + Way * Along));
+		}
+		return Top;
+	}
+
+	double OffSec = 0.0;
+	bool bWasHeld = false;
+	bool bWasSunk = false;
+	bool bCame = false;
+	double WantedSec = 0.0;
+};
+
+/** Over the flight from one start distance, and a stop somewhere: on the flight, just past it or further on. */
+void RunFlight(const FGaitRow& Gait, bool bUp, int32 Run, FFlightLog (&Logs)[2], FStoneLog& Stone)
+{
+	const double Dt = GTimeSteps[Run % 3];
+	const double FromCm = 40.0 + 11.3 * Run;
+	const double StopCm = Run % 4 == 3 ? 420.0 + 7.0 * Run : 620.0 + 9.0 * Run;
+	FHeroBench Bench;
+	Bench.Floor.bCity = true;
+	Bench.Floor.TreadCm = 28.9;
+	Bench.Floor.RiseCm = 16.5;
+	Bench.Floor.JointAtCm = Run % 2 == 0 ? -10.0 : 10.0;
+	Bench.Root.X = bUp ? -9.0 - FromCm : 580.0 + FromCm;
+	Bench.Model.Reset(bUp ? 0.0 : 180.0);
+	Bench.Run(0.3, Dt);
+	Bench.Go(bUp ? 0.0 : 180.0, Gait.bSprint, Gait.bWalk);
+	FFloorLog Floors[2];
+	double RestSec = 0.0;
+	for (int32 Frame = 0; Frame * Dt < 20.0 && RestSec < 1.0; ++Frame)
+	{
+		if ((bUp ? Bench.Root.X : 571.0 - Bench.Root.X) > StopCm)
+		{
+			Bench.Halt();
+		}
+		Bench.Step(Dt);
+		RestSec = Bench.Model.GetMotion().Phase == EMurimHeroPhase::Idle ? RestSec + Dt : 0.0;
+		const FString What = FString::Printf(TEXT("run %d, %.0f fps, %.2f s"), Run, 1.0 / Dt, Frame * Dt);
+		for (int32 Side = 0; Side < 2; ++Side)
+		{
+			FMurimHeroFootReport Report = Bench.Core.ReportFoot(Side);
+			FMurimHeroAnimCore::FindFloor(Bench.Floor, Report);
+			Logs[Side].Add(Bench, Report, Dt, What);
+			Stone.Add(Bench, Side, What);
+			Floors[Side].Add(Report, Frame * Dt);
+		}
+	}
+	for (int32 Side = 0; Side < 2; ++Side)
+	{
+		Floors[Side].End();
+		Logs[Side].DragCm = Floors[Side].WorstDragCm;
+		Logs[Side].DragWhere = FString::Printf(TEXT("run %d, %.0f fps, %s"), Run, 1.0 / Dt, *Floors[Side].Where);
+	}
+}
+} // namespace
+
+/**
+ * T-ENG-48: the public flight in the city has treads of uneven depth, worn noses, joints and a trench before its first
+ * step. No foot hangs once she stands, none stands in the stone, and every one the clips put down comes down.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroAnimCityFlightTest, "Murim.Runtime.HeroAnim.CityFlight",
+                                 GMurimHeroAnimTestFlags)
+bool FMurimHeroAnimCityFlightTest::RunTest(const FString&)
+{
+	constexpr int32 Runs = 24; // Eight start distances at every time step
+	for (const FGaitRow& Gait : GGaits)
+	{
+		for (const bool bUp : {true, false})
+		{
+			FStoneLog Stone;
+			FFlightLog Worst;
+			for (int32 Run = 0; Run < Runs; ++Run)
+			{
+				FFlightLog Logs[2];
+				RunFlight(Gait, bUp, Run, Logs, Stone);
+				for (const FFlightLog& Log : Logs)
+				{
+					Worst.HangWhere = Log.HangSec > Worst.HangSec ? Log.HangWhere : Worst.HangWhere;
+					Worst.HangSec = FMath::Max(Worst.HangSec, Log.HangSec);
+					Worst.SunkWhere = Log.SunkCm > Worst.SunkCm ? Log.SunkWhere : Worst.SunkWhere;
+					Worst.SunkCm = FMath::Max(Worst.SunkCm, Log.SunkCm);
+					Worst.NeverWhere = Log.NeverLands > 0 ? Log.NeverWhere : Worst.NeverWhere;
+					Worst.DragWhere = Log.DragCm > Worst.DragCm ? Log.DragWhere : Worst.DragWhere;
+					Worst.DragCm = FMath::Max(Worst.DragCm, Log.DragCm);
+					Worst.Contacts += Log.Contacts;
+					Worst.Sunk += Log.Sunk;
+					Worst.NeverLands += Log.NeverLands;
+				}
+			}
+			const FString What = FString::Printf(TEXT("%s %s"), Gait.Name, bUp ? TEXT("up") : TEXT("down"));
+			AddInfo(FString::Printf(
+			    TEXT("%s: %.2f s in the air at rest (%s), %d of %d contacts in the stone, worst %.1f cm (%s), %d "
+			         "never land (%s), toes %.1f cm in the stone (%s), drag %.1f cm (%s)"),
+			    *What, Worst.HangSec, *Worst.HangWhere, Worst.Sunk, Worst.Contacts, Worst.SunkCm, *Worst.SunkWhere,
+			    Worst.NeverLands, *Worst.NeverWhere, Stone.ToesCm, *Stone.Where, Worst.DragCm, *Worst.DragWhere));
+			TestTrue(What + TEXT(": at rest no foot is off the ground for more than 0.3 s"),
+			         Worst.HangSec <= GLongestHangSec);
+			TestEqual(What + TEXT(": no foot stands in the stone"), Worst.Sunk, 0);
+			TestEqual(What + TEXT(": every foot the clips put down comes down"), Worst.NeverLands, 0);
+			TestTrue(What + TEXT(": ball and toes stay out of the steps"), Stone.ToesCm <= GInStoneCm);
+			TestTrue(What + TEXT(": no sole drags"), Worst.DragCm <= GMaxDriftCm);
+			TestTrue(What + TEXT(": there are contacts to judge"), Worst.Contacts >= 8 * Runs);
+		}
+	}
+	return true;
+}
+
+/**
+ * T-ENG-48: a foot comes down the way its clip brings it down, heel first with the toes up. Only a real step under the
+ * heel may turn it: on level ground and on a slope nothing does, at any gait.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroAnimHeelFirstTest, "Murim.Runtime.HeroAnim.HeelFirst",
+                                 GMurimHeroAnimTestFlags)
+bool FMurimHeroAnimHeelFirstTest::RunTest(const FString&)
+{
+	const FCodeKit HeelFirst(90.0, 19.0);
+	const TPair<const TCHAR*, double> Slopes[] = {
+	    {TEXT("on level ground"), 0.0}, {TEXT("up 12 degrees"), 0.2126}, {TEXT("down 12 degrees"), -0.2126}};
+	const IHeroKit* const Usual = GHeroKit;
+	for (const IHeroKit* const Kit : {static_cast<const IHeroKit*>(&HeelFirst), Usual})
+	{
+		TGuardValue<const IHeroKit*> Guard(GHeroKit, Kit);
+		for (const FGaitRow& Gait : GGaits)
+		{
+			for (const TPair<const TCHAR*, double>& Slope : Slopes)
+			{
+				FStrikeLog Log;
+				for (const double Dt : GTimeSteps)
+				{
+					FHeroBench Bench;
+					Bench.Floor.SlopeRise = Slope.Value;
+					Bench.Root.X = 50.0;
+					Bench.Go(0.0, Gait.bSprint, Gait.bWalk);
+					Bench.Run(2.0, Dt);
+					FStrikeLog Sides[2] = {Log, Log};
+					for (int32 Frame = 0; Frame * Dt < 4.0; ++Frame)
+					{
+						Bench.Step(Dt);
+						Sides[0].Add(Bench, 0, Dt, Frame * Dt);
+						Sides[1].Add(Bench, 1, Dt, Frame * Dt);
+					}
+					Log = Sides[Sides[1].WorstOffDeg > Sides[0].WorstOffDeg ? 1 : 0];
+					Log.WorstExtraDegPerSec = FMath::Max(Sides[0].WorstExtraDegPerSec, Sides[1].WorstExtraDegPerSec);
+					Log.Strikes = FMath::Min(Sides[0].Strikes, Sides[1].Strikes);
+				}
+				const FString What = FString::Printf(TEXT("%s %s, %s"), Gait.Name, Slope.Key,
+				                                     Kit == &HeelFirst ? TEXT("heel first") : TEXT("the usual clips"));
+				AddInfo(FString::Printf(TEXT("%s: %.1f degrees off the clip at most (%s), turned %.0f deg/s faster "
+				                             "than the clip, %d strikes"),
+				                        *What, Log.WorstOffDeg, *Log.Where, Log.WorstExtraDegPerSec, Log.Strikes));
+				TestTrue(What + TEXT(": there are strikes to judge"), Log.Strikes >= 9);
+				TestTrue(What + TEXT(": the foot lands as the clip has it"), Log.WorstOffDeg <= 2.0);
+				TestTrue(What + TEXT(": nothing slaps it down"), Log.WorstExtraDegPerSec <= 60.0);
+			}
 		}
 	}
 	return true;
@@ -2208,6 +2567,246 @@ bool FMurimHeroAnimTeleportTest::RunTest(const FString&)
 
 namespace
 {
+// --- The public flight as it stands in the city ---------------------------------------------------------------------
+
+constexpr double GFlightX = -4600.0; // She runs up the middle of it, along +Y
+constexpr double GFlightFootY = 15600.0;
+constexpr double GFlightTopY = 17610.0;
+constexpr double GFlightTreadCm = 28.8;
+constexpr double GFlightRiseCm = 16.4;
+constexpr double GStillCmPerSec = 40.0;
+
+struct FFlightRun
+{
+	const FGaitRow* Gait = nullptr;
+	bool bUp = true;
+	double StartCm = 0.0; // Further back than the usual place
+	double Dt = 1.0 / 60.0;
+};
+
+/** The height her body goes at over uneven steps: the mean of one tread. */
+double LineOver(const IMurimHeroFloor& Floor, const FVector& Root)
+{
+	double Sum = 0.0;
+	int32 Found = 0;
+	for (int32 Index = -7; Index <= 7; ++Index)
+	{
+		FVector Top;
+		FVector Ignored;
+		if (Floor.FindTop(Root + FVector(0.0, Index * GFlightTreadCm / 14.0, 0.0), 45.0, 45.0, Top, Ignored))
+		{
+			Sum += Top.Z;
+			++Found;
+		}
+	}
+	return Found > 0 ? Sum / Found : Root.Z;
+}
+
+FMurimHeroGround GroundOver(const IMurimHeroFloor& Floor, const FVector& Root, double Way)
+{
+	const FVector Ahead(0.0, Way * GFlightTreadCm, 0.0);
+	const double Rise = LineOver(Floor, Root + Ahead) - LineOver(Floor, Root - Ahead);
+	FMurimHeroGround Ground;
+	Ground.bStairs = FMath::Abs(Rise) > 0.5 * GFlightRiseCm;
+	Ground.TreadDepthCm = GFlightTreadCm;
+	Ground.RiseCm = FMath::Sign(Rise) * GFlightRiseCm;
+	return Ground;
+}
+
+/** One sole against the stone, looked up on a grid of its own and not through the solver's reading. */
+struct FSoleLog
+{
+	double InCm = 0.0;     // A held sole in the stone under its ball
+	double OverCm = 0.0;   // A held sole over the highest stone from heel to toe
+	double BounceCm = 0.0; // Up and down again between landing and lift-off
+	double OffSec = 0.0;   // In the air without a break while she stands
+	double SlipCm = 0.0;
+	int32 Contacts = 0;
+	int32 Sunk = 0;
+	int32 Bounces = 0;
+	FString InWhere = TEXT("nowhere");
+	FString OverWhere = TEXT("nowhere");
+	FString BounceWhere = TEXT("nowhere");
+	FString SlipWhere = TEXT("nowhere");
+
+	void Add(const IMurimHeroFloor& Floor, const FMurimHeroFootReport& Foot, const FVector& Along, double Dt,
+	         bool bRests)
+	{
+		Sec += Dt;
+		Look(Floor, Foot.SoleCm, Along);
+		const FString Here =
+		    FString::Printf(TEXT("%.2f s, %.0f %.0f %.0f"), Sec, Foot.SoleCm.X, Foot.SoleCm.Y, Foot.SoleCm.Z);
+		if (Foot.bHeld)
+		{
+			const double In = BallCm - Foot.SoleCm.Z;
+			Contacts += bWasHeld ? 0 : 1;
+			bWasSunk &= bWasHeld;
+			Sunk += In > GInStoneCm && !bWasSunk ? 1 : 0;
+			bWasSunk |= In > GInStoneCm;
+			InWhere = In > InCm ? Here : InWhere;
+			InCm = FMath::Max(InCm, In);
+			OverWhere = Foot.SoleCm.Z - HighestCm > OverCm ? Here : OverWhere;
+			OverCm = FMath::Max(OverCm, Foot.SoleCm.Z - HighestCm);
+		}
+		bWasHeld = Foot.bHeld;
+		AddBounce(Foot.SoleCm, Dt, bRests, Here);
+		UpSec = bRests && Foot.SoleCm.Z - HighestCm > 1.5 ? UpSec + Dt : 0.0;
+		OffSec = FMath::Max(OffSec, UpSec);
+		Slip.Add(Foot, Sec);
+	}
+	void End()
+	{
+		Slip.End();
+		SlipCm = Slip.WorstDragCm;
+		SlipWhere = Slip.Where;
+	}
+
+private:
+	void Look(const IMurimHeroFloor& Floor, const FVector& Sole, const FVector& Along)
+	{
+		const FVector Across(-Along.Y, Along.X, 0.0);
+		TArray<double, TInlineAllocator<9>> Ball;
+		HighestCm = -UE_BIG_NUMBER;
+		for (int32 Forth = -5; Forth <= 2; ++Forth)
+		{
+			for (int32 Side = -1; Side <= 1; ++Side)
+			{
+				FVector Top;
+				FVector Ignored;
+				if (!Floor.FindTop(Sole + Along * (3.0 * Forth) + Across * (3.5 * Side), 30.0, 60.0, Top, Ignored))
+				{
+					continue;
+				}
+				HighestCm = FMath::Max(HighestCm, Top.Z);
+				if (FMath::Abs(Forth) <= 1)
+				{
+					Ball.Add(Top.Z);
+				}
+			}
+		}
+		Ball.Sort();
+		BallCm = Ball.IsEmpty() ? -UE_BIG_NUMBER : Ball[Ball.Num() / 2];
+	}
+	void AddBounce(const FVector& Sole, double Dt, bool bRests, const FString& Here)
+	{
+		const bool bStill = FVector::Dist2D(Sole, BeforeCm) < GStillCmPerSec * Dt; // It does not just pass
+		BeforeCm = Sole;
+		if (Sole.Z - HighestCm > 1.0 || !bStill)
+		{
+			PeakCm = FMath::Max(PeakCm, Sole.Z - LandedCm.Z);
+			return;
+		}
+		const bool bSameSpot = bLanded && FVector::Dist2D(Sole, LandedCm) < 12.0 && Sec - LandedSec < 0.5;
+		if (bSameSpot && PeakCm > GStepClearCm && !bRests)
+		{
+			++Bounces;
+			BounceWhere = PeakCm > BounceCm ? Here : BounceWhere;
+			BounceCm = FMath::Max(BounceCm, PeakCm);
+		}
+		bLanded = true;
+		LandedCm = Sole;
+		LandedSec = Sec;
+		PeakCm = 0.0;
+	}
+
+	double Sec = 0.0;
+	double BallCm = 0.0;
+	double HighestCm = 0.0;
+	double PeakCm = 0.0;
+	double UpSec = 0.0;
+	FVector BeforeCm = FVector::ZeroVector;
+	FVector LandedCm = FVector::ZeroVector;
+	double LandedSec = 0.0;
+	bool bLanded = false;
+	bool bWasHeld = false;
+	bool bWasSunk = false;
+	FFloorLog Slip;
+};
+
+/** Over the whole flight and to a stand beyond it. The bench brings the hero, the floor may be numbers or the city. */
+template <class TBench>
+bool WalkPublicFlight(TBench& Bench, const IMurimHeroFloor& Floor, const FFlightRun& Run, FSoleLog (&Logs)[2])
+{
+	const double Way = Run.bUp ? 1.0 : -1.0;
+	const double Goal = Run.bUp ? GFlightTopY + 40.0 : GFlightFootY - 20.0;
+	Bench.Root = FVector(GFlightX, Run.bUp ? GFlightFootY - Run.StartCm : GFlightTopY + Run.StartCm, 0.0);
+	Bench.Root.Z = Run.bUp ? 1200.0 : 2001.0;
+	Bench.Root.Z = LineOver(Floor, Bench.Root);
+	Bench.Model.Reset(90.0 * Way);
+	FMurimHeroIntent Intent;
+	double RestSec = 0.0;
+	for (double Sec = 0.0; Sec < 40.0 && RestSec < 1.0; Sec += Run.Dt)
+	{
+		const bool bGoes = Sec > 0.3 && (Goal - Bench.Root.Y) * Way > 0.0;
+		Intent.MoveDir = FMurimVec2{0.0, bGoes ? Way : 0.0};
+		Intent.bSprint = Run.Gait->bSprint;
+		Intent.bWalk = Run.Gait->bWalk;
+		const FMurimHeroMotion& Motion = Bench.Model.Step(Run.Dt, Intent, GroundOver(Floor, Bench.Root, Way));
+		Bench.Root.X += Motion.VelocityCmPerSec.X * Run.Dt;
+		Bench.Root.Y += Motion.VelocityCmPerSec.Y * Run.Dt;
+		Bench.Root.Z = LineOver(Floor, Bench.Root);
+		Bench.Model.CommitResolved(Motion.VelocityCmPerSec, 0.0, Run.Dt);
+		Bench.Pose(Bench.Model.GetMotion(), Run.Dt);
+		const bool bRests = Bench.Model.GetMotion().Phase == EMurimHeroPhase::Idle;
+		RestSec = bRests && Sec > 1.0 ? RestSec + Run.Dt : 0.0;
+		const FVector Along = MurimHeroMath::YawQuat(Bench.Model.GetMotion().FacingYawDeg).GetForwardVector();
+		for (int32 Side = 0; Side < 2 && Sec > 0.2; ++Side)
+		{
+			Logs[Side].Add(Floor, Bench.Report(Side), Along, Run.Dt, bRests);
+		}
+	}
+	Logs[0].End();
+	Logs[1].End();
+	return RestSec >= 1.0;
+}
+
+/** The limits a player sees on uneven steps, at every gait and frame rate. */
+void CheckSoles(FAutomationTestBase& Test, const FSoleLog (&Logs)[2], const FString& What)
+{
+	for (int32 Side = 0; Side < 2; ++Side)
+	{
+		const FSoleLog& Log = Logs[Side];
+		const FString Foot = What + (Side == 0 ? TEXT(", left") : TEXT(", right"));
+		Test.AddInfo(
+		    FString::Printf(TEXT("%s: %d of %d contacts in the stone, %.1f cm at most (%s), %.1f cm over it (%s), %d "
+		                         "times up and down again, by %.1f cm (%s), slip %.1f cm (%s), %.2f s off the "
+		                         "ground at rest"),
+		                    *Foot, Log.Sunk, Log.Contacts, Log.InCm, *Log.InWhere, Log.OverCm, *Log.OverWhere,
+		                    Log.Bounces, Log.BounceCm, *Log.BounceWhere, Log.SlipCm, *Log.SlipWhere, Log.OffSec));
+		Test.TestTrue(Foot + TEXT(": there are contacts to judge"), Log.Contacts >= 8);
+		Test.TestTrue(Foot + TEXT(": no sole stands more than 2 cm in the stone"), Log.InCm <= GInStoneCm);
+		Test.TestTrue(Foot + TEXT(": no sole stands more than 3 cm over it"), Log.OverCm <= 3.0);
+		Test.TestEqual(Foot + TEXT(": no foot goes up again between landing and lift-off"), Log.Bounces, 0);
+		Test.TestTrue(Foot + TEXT(": no sole slips"), Log.SlipCm <= GMaxDriftCm);
+		Test.TestTrue(Foot + TEXT(": at rest no foot is off the ground for more than 0.3 s"),
+		              Log.OffSec <= GLongestHangSec);
+	}
+}
+
+/** Up and down at three gaits and three frame rates, each from another distance. */
+template <class TMakeBench> void CheckPublicFlight(FAutomationTestBase& Test, TMakeBench MakeBench)
+{
+	int32 Count = 0;
+	for (const FGaitRow& Gait : GGaits)
+	{
+		for (const bool bUp : {true, false})
+		{
+			for (const double Dt : GTimeSteps)
+			{
+				const FFlightRun Run{&Gait, bUp, 13.0 * (Count++ % 7), Dt};
+				const FString What =
+				    FString::Printf(TEXT("%s %s at %.0f fps"), Gait.Name, bUp ? TEXT("up") : TEXT("down"), 1.0 / Dt);
+				FSoleLog Logs[2];
+				Test.TestTrue(What + TEXT(": she arrives and stands"), MakeBench(Run, Logs));
+				CheckSoles(Test, Logs, What);
+			}
+		}
+	}
+}
+} // namespace
+
+namespace
+{
 /** Her imported mesh on a plain actor, moved by the locomotion model over real boxes. */
 class FAssetBench
 {
@@ -2272,8 +2871,13 @@ public:
 		Root.Y += Motion.VelocityCmPerSec.Y * Dt;
 		Root.Z = Floor.BodyHeightAt(Root.X);
 		Model.CommitResolved(Motion.VelocityCmPerSec, 0.0, Dt);
+		Pose(Model.GetMotion(), Dt);
+	}
+
+	void Pose(const FMurimHeroMotion& Motion, double Dt)
+	{
 		Actor->SetActorLocationAndRotation(Root, FRotator(0.0, Motion.FacingYawDeg, 0.0));
-		Anim()->DriveWith(Model.GetMotion());
+		Anim()->DriveWith(Motion);
 		Mesh->TickAnimation(static_cast<float>(Dt), false);
 		Mesh->RefreshBoneTransforms();
 		ClockSec += Dt;
@@ -2289,6 +2893,28 @@ public:
 			}
 		}
 		++Frames;
+	}
+
+	FMurimHeroFootReport Report(int32 Side) const
+	{
+		FMurimHeroFootReport Foot;
+		Anim()->GetFootReport(Side == 0, Foot);
+		return Foot;
+	}
+
+	/** A piece of the city, where it stands there. */
+	bool AddCity(const TCHAR* Name)
+	{
+		UStaticMesh* const Piece =
+		    LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/Shuangjin/Meshes/%s"), Name));
+		if (!Piece)
+		{
+			return false;
+		}
+		AStaticMeshActor* Placed = Scope.World->SpawnActor<AStaticMeshActor>();
+		Placed->SetMobility(EComponentMobility::Movable);
+		Placed->GetStaticMeshComponent()->SetStaticMesh(Piece);
+		return true;
 	}
 
 	/** The skeleton of the imported mesh, bones in the mesh's own order. */
@@ -2455,6 +3081,68 @@ void CheckFlightStarts(FAutomationTestBase& Test, USkeletalMesh* Mesh)
 	}
 }
 } // namespace
+
+namespace
+{
+/** All four pieces under her way over the public flight. The city's own coordinates, so a place can be looked up. */
+const TCHAR* const GFlightPieces[] = {TEXT("Streets/SM_Stair_ST05b"), TEXT("Streets/SM_Paving_04_09"),
+                                      TEXT("Streets/SM_Paving_04_10"), TEXT("Terrain/SM_Terrain_07_10")};
+
+bool HasFlight()
+{
+	for (const TCHAR* Piece : GFlightPieces)
+	{
+		if (!FPackageName::DoesPackageExist(FString(TEXT("/Game/Shuangjin/Meshes/")) + Piece))
+		{
+			return false;
+		}
+	}
+	return true;
+}
+} // namespace
+
+/**
+ * T-ENG-48 on the public flight itself: the stair as it stands in the city, her imported mesh and clips, the traces of
+ * the game. An even stair proves little. The one players run on has ragged edges, joints and a trench.
+ */
+IMPLEMENT_COMPLEX_AUTOMATION_TEST(FMurimHeroAnimRealFlightTest, "Murim.Runtime.HeroAnim.PublicFlight",
+                                  GMurimHeroAnimTestFlags)
+void FMurimHeroAnimRealFlightTest::GetTests(TArray<FString>& OutBeautifiedNames, TArray<FString>& OutTestCommands) const
+{
+	const bool bAll = FPackageName::DoesPackageExist(GHeroMeshPath) && HasAnyClip() && HasFlight();
+	OutBeautifiedNames.Add(bAll ? TEXT("OnTheRealStair") : TEXT("NOT_PROVEN_assets_not_imported"));
+	OutTestCommands.Add(bAll ? TEXT("run") : TEXT("missing"));
+}
+
+bool FMurimHeroAnimRealFlightTest::RunTest(const FString& Parameters)
+{
+	if (Parameters != TEXT("run"))
+	{
+		AddWarning(
+		    TEXT("NOT PROVEN: her mesh, her clips or the flight are not in this checkout. Nothing was checked."));
+		return true;
+	}
+	USkeletalMesh* Mesh = LoadObject<USkeletalMesh>(nullptr, GHeroMeshPath);
+	if (!TestNotNull(TEXT("SK_HuaYan loads"), Mesh) || !CheckClips(*this, Mesh))
+	{
+		return false;
+	}
+	CheckPublicFlight(*this,
+	                  [this, Mesh](const FFlightRun& Run, FSoleLog(&Logs)[2])
+	                  {
+		                  FAssetBench Bench(Mesh);
+		                  for (const TCHAR* Piece : GFlightPieces)
+		                  {
+			                  if (!TestTrue(FString::Printf(TEXT("%s loads"), Piece), Bench.AddCity(Piece)))
+			                  {
+				                  return false;
+			                  }
+		                  }
+		                  const FMurimHeroWorldFloor Floor(Bench.Scope.World, Bench.Actor, false);
+		                  return WalkPublicFlight(Bench, Floor, Run, Logs);
+	                  });
+	return true;
+}
 
 /**
  * T-ENG-48 on her imported mesh and clips, through the engine: traces, sampling, evaluation, GetFootContact and

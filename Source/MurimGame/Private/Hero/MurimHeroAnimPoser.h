@@ -95,6 +95,8 @@ private:
 	/** The pitch at which a foot in the air gets over the edge it is passing, with its toes and with its heel. */
 	double PassingPitchDeg(const FMurimHeroPoseInput& Input, int32 Side, const FMurimHeroPrint& Print,
 	                       const FVector& Normal) const;
+	void KeepOffGround(const FMurimHeroPoseInput& Input, int32 Side, const FMurimHeroPrint& Wanted,
+	                   FMurimHeroPrint& InOutPrint) const;
 	void SolveLeg(const FMurimHeroPoseInput& Input, int32 Side, const FMurimHeroPrint& Wanted, const FVector& Normal);
 
 	FMurimHeroRig Rig;

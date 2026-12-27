@@ -31,6 +31,12 @@ public:
 	virtual bool FindTop(const FVector& AtCm, double UpCm, double DownCm, FVector& OutCm, FVector& OutNormal) const = 0;
 	/** Distance along a level line to the first wall or riser, or the whole length when it is clear. */
 	virtual double ClearLength(const FVector& FromCm, const FVector& ToCm) const = 0;
+
+	/**
+	 * What a sandal finds there. One line can fall into a joint between two slabs that no foot would notice, so this
+	 * takes the height that most of the patch under the ball agrees on.
+	 */
+	bool FindSurface(const FVector& AtCm, double UpCm, double DownCm, FVector& OutCm, FVector& OutNormal) const;
 };
 
 struct FMurimHeroFeetInput
@@ -68,6 +74,13 @@ private:
 		Air
 	};
 
+	struct FHold
+	{
+		FVector AtCm = FVector::ZeroVector;
+		FVector Normal = FVector::UpVector;
+		bool bBroken = false; // A step, sill or edge rather than one plane
+		bool bFound = false;
+	};
 	struct FFoot
 	{
 		FMurimHeroFootGoal Goal;
@@ -79,33 +92,49 @@ private:
 		FVector HeldCm = FVector::ZeroVector; // Chosen foothold on broken ground
 		FVector HeldAimCm = FVector::ZeroVector;
 		bool bHeld = false;
+		FHold Known; // The last one looked up, for as long as the aim stays where it was
+		FVector KnownAimCm = FVector::ZeroVector;
+		double KnownYawDeg = 0.0;
+		bool bKnown = false;
 		double LandYawDeg = 0.0;
 		bool bCommitted = false; // About to land: the spot no longer follows the body
 		bool bHurried =
 		    false; // Taken off the ground by a change of clip, so its height comes from the way it has to go
-		bool bTrailing = false; // Lifted before its window ended. Waits for the swing
+		bool bSettled = false; // Took a step at rest to come as near to SettledAimCm as the ground allows
+		FVector SettledAimCm = FVector::ZeroVector;
+		FVector LeftCm = FVector::ZeroVector; // Where this swing left the ground
+		double Swung = 0.0;                   // How far into its swing it was a step ago
+		bool bTrailing = false;               // Lifted before its window ended. Waits for the swing
 		double TrailSec = 0.0;
 		FVector BeforeCm = FVector::ZeroVector; // Where the goal was a step ago, for the way it is going
 		double OutSec = 0.0;                    // Planted, but out of the leg's reach
 		double SlackCm = 0.0;                   // One step ago. Negative before the first
+		double ClosingCmPerSec = 0.0;           // How fast that runs out
 		double ExtraLiftCm = 0.0;
 		double ExtraLiftSpeed = 0.0;
-		double ArcCm = 0.0; // Height from the clip or the quick step, without what the ground adds
+		double LastOverCm = 0.0; // Above the ground under it, one step ago
+		double ArcCm = 0.0;      // Height from the clip or the quick step, without what the ground adds
 		double ArcOffsetCm = 0.0;
 		double ArcOffsetSpeed = 0.0;
+		double ArcHalfLifeSec = 0.05;
 	};
 
-	struct FHold
+	/** The ground along a foot, every two centimetres from well behind the heel to well past the toes. */
+	struct FCut
 	{
-		FVector AtCm = FVector::ZeroVector;
-		FVector Normal = FVector::UpVector;
-		bool bBroken = false; // A step, sill or edge rather than one plane
+		static constexpr int32 Behind = 17;
+		static constexpr int32 Ahead = 13;
+		static constexpr int32 Num = Behind + Ahead + 1;
+		double TopCm[Num];
+
+		double CostAt(int32 Shift, double& OutGround) const;
 	};
 
 	void Place(const FMurimHeroFeetInput& Input, const FMurimHeroScore& Score, const IMurimHeroFloor& Floor);
 	void StepFoot(const FMurimHeroFeetInput& Input, const FMurimHeroFootPlan& Plan, int32 Side,
 	              const IMurimHeroFloor& Floor);
 	void TouchDown(FFoot& Foot, const FMurimHeroFeetInput& Input, int32 Side, const IMurimHeroFloor& Floor) const;
+	bool StaysUp(const FMurimHeroFeetInput& Input, const FMurimHeroFootPlan& Plan) const;
 	void Trail(FFoot& Foot, const FMurimHeroFeetInput& Input, const IMurimHeroFloor& Floor) const;
 	/** Whether the leg runs out before the contact ends, soon enough that the foot has to lift now to lift at all. */
 	bool WillRunOut(FFoot& Foot, const FMurimHeroFeetInput& Input, int32 Side) const;
@@ -120,19 +149,21 @@ private:
 	void MoveFoot(FFoot& Foot, const FHold& Hold, double YawDeg, double Earlier, double Now) const;
 	void ClearGround(FFoot& Foot, const FVector& ToCm, const FMurimHeroFeetInput& Input,
 	                 const IMurimHeroFloor& Floor) const;
-	void RaiseOverGround(FFoot& Foot, double Share) const;
+	void RaiseOverGround(FFoot& Foot, double Share, double Dt) const;
 	void Correct(const FMurimHeroFeetInput& Input, const FMurimHeroScore& Score);
 	void Stand(FFoot& Foot) const;
-	void BeginCatch(FFoot& Foot, const FVector& ToCm) const;
+	void BeginCatch(FFoot& Foot, const FVector& ToCm, double StaySec) const;
 	/** Lifts toward a height without a jump, whatever the foot was doing before. */
 	/** Keeps a hurried foot, and any foot on its way down, clear of the ground while it still has far to go. */
 	void KeepClear(FFoot& Foot, double Swing, double BeforeCm, double Dt) const;
-	void LiftTo(FFoot& Foot, double ArcCm, bool bChanged, double Dt) const;
+	void LiftTo(FFoot& Foot, const FMurimHeroFootPlan& Plan, bool bChanged, double Dt) const;
 	/** Normal is the ground the foot last stood on. Uphill the whole step moves ahead, or the hips would have to dive.
 	 */
 	FVector AimFor(const FMurimHeroFeetInput& Input, const FMurimHeroFootPlan& Plan,
 	               const FVector& Normal = FVector::UpVector) const;
+	FVector OnTheWay(const FVector& AimCm, const IMurimHeroFloor& Floor) const;
 	FHold FindHold(const FVector& AimCm, double YawDeg, const IMurimHeroFloor& Floor) const;
+	void FitToTread(FHold& Hold, const FVector& Along, const IMurimHeroFloor& Floor) const;
 	FHold KeepHold(FFoot& Foot, const FVector& AimCm, double YawDeg, const FMurimHeroFootPlan& Plan,
 	               const IMurimHeroFloor& Floor) const;
 
@@ -142,6 +173,8 @@ private:
 	bool bNewSource = false;
 	double LastFacingDeg = 0.0;
 	double YawRate = 0.0;
+	FVector HeroCm = FVector::ZeroVector; // Her own feet this frame
+	bool bAtRest = false;
 };
 
 /** Two bones to a target, bending about the knee's own hinge. Never stretches and never turns the knee round. */

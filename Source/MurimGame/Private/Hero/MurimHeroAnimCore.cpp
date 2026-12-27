@@ -35,7 +35,7 @@ void FMurimHeroAnimCore::FindFloor(const IMurimHeroFloor& Floor, FMurimHeroFootR
 {
 	FVector Top;
 	FVector Normal;
-	const bool bFound = Floor.FindTop(InOutReport.SoleCm, GReportFloorCm, GReportFloorCm, Top, Normal);
+	const bool bFound = Floor.FindSurface(InOutReport.SoleCm, GReportFloorCm, GReportFloorCm, Top, Normal);
 	InOutReport.FloorZCm = bFound ? Top.Z : std::numeric_limits<double>::quiet_NaN();
 }
 

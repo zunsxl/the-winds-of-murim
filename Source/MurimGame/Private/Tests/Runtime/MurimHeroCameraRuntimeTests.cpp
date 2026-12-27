@@ -946,6 +946,19 @@ bool FMurimHeroCameraRackT42Test::RunTest(const FString& Parameters)
 	return !HasAnyErrors();
 }
 
+namespace MurimHeroCameraRuntimeTest
+{
+struct FWalkPast
+{
+	double AtRestCm = 0.0;   // Distance before the first step
+	double RestMoveCm = 0.0; // The move out of clutter in it
+	double NearestCm = 1e6;
+	double LaterCm = 1e6; // Nearest once the rest is 0.7 s behind her
+	double GrowsCm = 0.0; // Largest growth of that move in one frame of walking. The baseline allows none
+	double StepCm = 0.0;
+};
+} // namespace MurimHeroCameraRuntimeTest
+
 // T-ENG-44: Standing and walking beside a shelf and a cabinet that touch her, on the shoulder side and on the other.
 // The lens sweep and the side measure see the same pieces, so the view slides in beside her once and then stands still.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroCameraBesideShelfT44Test,
@@ -996,25 +1009,53 @@ bool FMurimHeroCameraBesideShelfT44Test::RunTest(const FString& Parameters)
 						Widest = FMath::Max(Widest, High - Low);
 					}
 				}
-				double Nearest = 1e6;
-				double Step = 0.0;
-				Set.Place(FeetAt(-250.0, 5.5), 0.0);
-				Set.Settle(1.0);
-				for (int32 Frame = 1; Frame <= 5 * Fps; ++Frame)
+				// Backward past it, 40 cm from her middle. From the open, nothing beside her may move the lens at all.
+				// From a rest right beside its end, the lens may have glided out of a drawn board. It only comes back
+				// from that
+				const auto WalkPast = [&](double FromCm)
 				{
-					const FMurimHeroCameraPose Before = Set.Camera->GetPose();
-					Set.MoveBody(FeetAt(-250.0 + 140.0 * Frame / Fps, 5.5)); // Backward past it, 40 cm from her middle
-					const FMurimHeroCameraPose& Pose = Set.Step(0.0, 1.0 / Fps);
-					Nearest = FMath::Min(Nearest, Pose.DistanceCm);
-					const bool bPulling = Pose.DistanceCm < Before.DistanceCm - 0.01;
-					Step = bPulling ? Step : FMath::Max(Step, FVector::Dist(Vec(Before.LensCm), Vec(Pose.LensCm)));
-				}
+					FWalkPast Walk;
+					Set.Place(FeetAt(FromCm, 5.5), 0.0);
+					Set.Settle(1.0);
+					Walk.AtRestCm = Set.Camera->GetPose().DistanceCm;
+					Walk.RestMoveCm = Set.Camera->GetPose().NudgeCm;
+					double Moved = FMath::Abs(Walk.RestMoveCm);
+					for (int32 Frame = 1; Frame <= 5 * Fps; ++Frame)
+					{
+						const FMurimHeroCameraPose Before = Set.Camera->GetPose();
+						Set.MoveBody(FeetAt(FromCm + 140.0 * Frame / Fps, 5.5));
+						const FMurimHeroCameraPose& Pose = Set.Step(0.0, 1.0 / Fps);
+						Walk.NearestCm = FMath::Min(Walk.NearestCm, Pose.DistanceCm);
+						Walk.LaterCm = Frame > 0.7 * Fps ? FMath::Min(Walk.LaterCm, Pose.DistanceCm) : Walk.LaterCm;
+						Walk.GrowsCm = FMath::Max(Walk.GrowsCm, FMath::Abs(Pose.NudgeCm) - Moved);
+						Moved = FMath::Abs(Pose.NudgeCm);
+						const bool bPulling = Pose.DistanceCm < Before.DistanceCm - 0.01;
+						const double Step = FVector::Dist(Vec(Before.LensCm), Vec(Pose.LensCm));
+						Walk.StepCm = bPulling ? Walk.StepCm : FMath::Max(Walk.StepCm, Step);
+					}
+					return Walk;
+				};
+				const FWalkPast Open = WalkPast(-320.0);
+				const FWalkPast Rested = WalkPast(-250.0);
+				const double Step = FMath::Max3(Open.StepCm, Rested.StepCm, Out);
 				const FString Where = FString::Printf(TEXT("T-ENG-44 %s on her %s at %d fps: "), Name,
 				                                      Side > 0.0 ? TEXT("right") : TEXT("left"), Fps);
 				TestTrue(Where + FString::Printf(TEXT("stands still, %.1f cm at most"), Widest), Widest < 1.0);
-				TestTrue(Where + FString::Printf(TEXT("walking past, nearest %.0f cm"), Nearest), Nearest > 245.0);
-				TestTrue(Where + FString::Printf(TEXT("steps of %.1f cm at most"), FMath::Max(Step, Out)),
-				         FMath::Max(Step, Out) <= LongestMoveCm * FMath::Max(1.0, 60.0 / Fps));
+				TestTrue(Where + FString::Printf(TEXT("walking past, nearest %.1f cm"), Open.NearestCm),
+				         Open.NearestCm > 245.0);
+				TestTrue(Where + FString::Printf(TEXT("clutter moves a walking lens by %.2f cm"), Open.GrowsCm),
+				         Open.RestMoveCm == 0.0 && Open.GrowsCm <= 0.0 && Rested.GrowsCm <= 0.01);
+				TestTrue(Where + FString::Printf(
+				                     TEXT("off from a rest at %.1f cm (moved %.0f), nearest %.1f cm, later %.1f cm"),
+				                     Rested.AtRestCm, Rested.RestMoveCm, Rested.NearestCm, Rested.LaterCm),
+				         Rested.NearestCm > FMath::Min(245.0, Rested.AtRestCm - 0.1) && Rested.LaterCm > 245.0);
+				// Only that glide may bring the resting lens nearer, and the open shelf on her right has to cause one
+				const bool bGlideDue = Side > 0.0 && FString(Name).EndsWith(TEXT("SM_Shelf_Tall"));
+				TestTrue(Where + FString::Printf(TEXT("at rest beside its end, moved by %.0f cm"), Rested.RestMoveCm),
+				         Rested.AtRestCm - Rested.RestMoveCm > 245.0 && (!bGlideDue || Rested.RestMoveCm != 0.0) &&
+				             FMath::Abs(Rested.RestMoveCm) <= FMurimHeroCameraModel::MostNudgeCm + 0.01);
+				TestTrue(Where + FString::Printf(TEXT("steps of %.1f cm at most"), Step),
+				         Step <= LongestMoveCm * FMath::Max(1.0, 60.0 / Fps));
 			}
 		}
 	}

@@ -914,7 +914,10 @@ void FMurimHeroPlaytest::AddSightCells(const FVector& Lens, const FVector& Head)
 	const UPrimitiveComponent* AtLens = HeroTest::TouchedBy(*World, Lens, HeroTest::LensRoomCm, false, Params);
 	const double GapCm = AtLens ? HeroTest::GapToWall(*World, Lens, Params) : std::numeric_limits<double>::quiet_NaN();
 	Add(NameOf(AtLens));
-	Add(NameOf(HeroTest::TouchedBy(*World, Lens, HeroTest::LensRoomCm, true, Params)));
+	// Clutter by what is drawn: the hull of an open rack is a closed block, and the lens may look through the rack.
+	FCollisionQueryParams Drawn = Params;
+	Drawn.bTraceComplex = true;
+	Add(NameOf(HeroTest::TouchedBy(*World, Lens, HeroTest::LensRoomCm, true, Drawn)));
 
 	// The trace goes on behind each piece of clutter. It ends, because every round leaves one more piece out.
 	const UPrimitiveComponent* Wall = nullptr;
