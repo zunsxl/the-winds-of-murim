@@ -59,10 +59,17 @@ class RemediationTest(FlowCase):
                 self.verify(sha, token)
                 if waiting:
                     self.push_change({"tools/calc.py": GOOD_CODE + "\n"}, branch="feat/next")
+                    self.push_change({"tools/calc.py": GOOD_CODE + "\n\n"}, branch="feat/merging")
                     self.github.open_pr(6, "feat/next")
+                    self.github.open_pr(7, "feat/merging")
+                    self.github.add_report(7, [])
+                    merging = self.run_flow("next")
                 self.github.merge(5)
                 self.finish(sha, token, "merged")
                 self.assertEqual(self.github.dispatched, dispatched)
+                if waiting:
+                    lease = state_mod.load_state(self.pipe.state_path)["prs"]["7"]["lease"]
+                    self.assertEqual(lease["token"], merging["leaseToken"], "what the dispatcher is doing now is left alone")
 
     def test_workers_cannot_change_the_rules_that_judge_them(self) -> None:
         self.push_change({"tools/check.py": TUPLE_ASSERT, "quality-gates/limits.py": "LIMIT = 1\n", "docs/decisions.md": "# Decisions\n"})

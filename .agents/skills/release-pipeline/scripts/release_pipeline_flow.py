@@ -855,6 +855,20 @@ def hold_pr(pipe: Pipeline, pr: dict[str, Any], reason: str) -> None:
     comment(pipe, pr["number"], outcome_comment("held", reason, None))
 
 
+def reclaim_lost_steps(state: dict[str, Any]) -> None:
+    """Hand out again what an earlier dispatcher run was given but never carried out.
+
+    The dispatcher runs one session at a time, and records a merge or a new thread before it asks for more work.
+    So a merge that is still open here, or a remediation without a thread, belongs to a run that ended early.
+    """
+    for rec in state["prs"].values():
+        lease = rec.get("lease") or {}
+        if lease.get("kind") == "merge" or (lease and not lease.get("threadId") and not lease.get("adopted")):
+            entry = rec["shas"].get(lease["sha"], {})
+            entry.update(status="lost", attempts=max(0, int(entry.get("attempts", 1)) - 1))
+            del rec["lease"]
+
+
 def free_prs(pipe: Pipeline, prs: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     """Split open PRs into those free to work on and those to leave, and forget closed ones."""
     now, free, waiting = state_mod.utc_now(), [], []
@@ -888,6 +902,10 @@ def cmd_next(args: argparse.Namespace) -> int:
     require_snapshot()
     pipe, repo = Pipeline(args.config), Path(args.repo).resolve()
     collect_outcomes(pipe)
+    with state_mod.state_lock(pipe.state_path):
+        state = state_mod.load_state(pipe.state_path)
+        reclaim_lost_steps(state)
+        state_mod.save_state(pipe.state_path, state)
     main_sha = gh("api", f"repos/{pipe.repository}/git/ref/heads/{pipe.base}", "--jq", ".object.sha").strip()
     free, waiting = free_prs(pipe, fetch_open_prs(pipe))
     plans: list[tuple[dict[str, Any], dict[str, Any]]] = []
