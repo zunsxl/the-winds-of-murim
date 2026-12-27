@@ -58,36 +58,40 @@ def count_errors(
     return errors
 
 
-def validate_pages(rows, district_by_id, buildings, doors):
-    """Reconcile indexed row counts, ownership and primary access before export."""
-    required = ("Lots", "Spaces", "Cover", "Doors", "Links", "Connectives", "Stalls", "Scenes", "Berths")
-    missing = [kind for kind in required if not rows.get(kind)]
-    if missing:
-        return [f"Missing census pages for {missing}"]
+def _census_categories(kind, row):
+    """Name every census count that one indexed row contributes to."""
+    if kind in EXPECTED:
+        yield kind
+    if kind == "Lots":
+        if row["kind"] in ("Modular", "Landmark"):
+            yield "Standing"
+        if row["apertureKind"] == "OpenStorefront":
+            yield "Fronts"
+    elif kind == "Links" and row["kind"] not in ("air", "hub", "canal"):
+        yield "GroundLinks"
+
+
+def _tally_rows(rows, lots, district_by_id):
+    """Count rows by district and report any row filed outside its own district."""
     counts = {kind: [0] * 6 for kind in EXPECTED}
     errors = []
-    lots = {row["id"]: row for row in rows["Lots"]}
-    modular = {key for key, lot in lots.items() if lot["kind"] == "Modular"}
     for kind, records in rows.items():
         for row in records:
             key = row["doorId" if kind == "Doors" else "id"]
             district = district_by_id[key]
-            if kind in counts:
-                counts[kind][district - 1] += 1
-            if kind == "Lots":
-                if row["kind"] in ("Modular", "Landmark"):
-                    counts["Standing"][district - 1] += 1
-                if row["apertureKind"] == "OpenStorefront":
-                    counts["Fronts"][district - 1] += 1
-            elif kind == "Links" and row["kind"] not in ("air", "hub", "canal"):
-                counts["GroundLinks"][district - 1] += 1
+            for category in _census_categories(kind, row):
+                counts[category][district - 1] += 1
             if "districtId" in row and not row["districtId"].startswith(f"D{district}_"):
                 errors.append(f"{key} on wrong district page")
             if kind in ("Spaces", "Doors") and (
                 row["buildingId"] not in lots or district_by_id.get(row["buildingId"]) != district
             ):
                 errors.append(f"{key} has missing or out-of-district building")
-    errors.extend(count_errors(counts))
+    return counts, errors
+
+
+def _summary_errors(rows, lots, modular, counts, buildings, doors):
+    """Compare the totals published in both index files with the indexed rows."""
     summary = {
         "standingBuildingCount": sum(counts["Standing"]),
         "openStorefrontCount": sum(counts["Fronts"]),
@@ -99,17 +103,23 @@ def validate_pages(rows, district_by_id, buildings, doors):
         "berthCount": len(rows["Berths"]),
         "hubCount": sum(row["kind"] == "hub" for row in rows["Links"]),
     }
-    for field, value in summary.items():
-        if buildings.get(field) != value:
-            errors.append(f"{field} does not match the indexed rows ({value})")
+    errors = [
+        f"{field} does not match the indexed rows ({value})"
+        for field, value in summary.items()
+        if buildings.get(field) != value
+    ]
     if doors.get("doorCount") != len(rows["Doors"]):
         errors.append("doorCount does not match the indexed rows")
+    return errors
 
+
+def _building_errors(rows, lots, modular, rooms):
+    """Check that each standing building owns its rooms, air return, cover and public entry."""
+    errors = []
     covered = Counter(row["ownerId"] for row in rows["Cover"])
     returns = Counter(row["ownerId"] for row in rows["Links"] if row["kind"] == "air")
     entries = Counter(row["buildingId"] for row in rows["Doors"] if row["from"].startswith("PUB_"))
     standing = {key for key, lot in lots.items() if lot["kind"] in ("Modular", "Landmark")}
-    rooms = {row["id"]: row["buildingId"] for row in rows["Spaces"]}
     if set(rooms.values()) != standing:
         errors.append("Every standing building must have rooms and only standing buildings may own rooms")
     # Each building returns to its district. A single further link takes
@@ -121,9 +131,32 @@ def validate_pages(rows, district_by_id, buildings, doors):
             errors.append(f"{key} needs one cover")
         if entries[key] != int(lots[key]["apertureKind"] == "WorkingDoor"):
             errors.append(f"{key} inconsistent primary access")
-    for door in rows["Doors"]:
+    return errors
+
+
+def _door_errors(doors, rooms):
+    """Check that each door joins rooms of its own building, or a public way to one."""
+    errors = []
+    for door in doors:
         owner = door["buildingId"]
         public = door["from"].startswith("PUB_")
         if rooms.get(door["to"]) != owner or (not public and rooms.get(door["from"]) != owner):
             errors.append(f"{door['doorId']} does not connect rooms of {owner}")
+    return errors
+
+
+def validate_pages(rows, district_by_id, buildings, doors):
+    """Reconcile indexed row counts, ownership and primary access before export."""
+    required = ("Lots", "Spaces", "Cover", "Doors", "Links", "Connectives", "Stalls", "Scenes", "Berths")
+    missing = [kind for kind in required if not rows.get(kind)]
+    if missing:
+        return [f"Missing census pages for {missing}"]
+    lots = {row["id"]: row for row in rows["Lots"]}
+    modular = {key for key, lot in lots.items() if lot["kind"] == "Modular"}
+    counts, errors = _tally_rows(rows, lots, district_by_id)
+    errors.extend(count_errors(counts))
+    errors.extend(_summary_errors(rows, lots, modular, counts, buildings, doors))
+    rooms = {row["id"]: row["buildingId"] for row in rows["Spaces"]}
+    errors.extend(_building_errors(rows, lots, modular, rooms))
+    errors.extend(_door_errors(rows["Doors"], rooms))
     return errors
