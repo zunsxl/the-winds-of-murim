@@ -1,0 +1,49 @@
+tier	condition	view	comparison	regions
+epic	night	SJ-04-hall	holdTicksRemaining, windGustStrength, windTime, materialWindGustStrength	matte-floor=-0.353 paper=0.072 staff=0.285
+epic	night	SJ-04-open-exit	holdTicksRemaining, windGustStrength, windTime, materialWindGustStrength	floor=0.285 matte-floor=0.141 rack-base=0.85 sill=0.213 staff=0.575 yard=-0.221
+epic	night	SJ-05-ridge	holdTicksRemaining, windGustStrength, windTime, materialWindGustStrength	jar=-0.783 lit-room=2.561 ridge=0.068 robe-route=-3.217 shop-edge=-22.439 sky=-0.073 timber=-0.859
+epic	night	district-D2-room-in	holdTicksRemaining, windGustStrength, windTime, materialWindGustStrength	riser=-0.073 shelf=-0.14 timber=-1.859 tread=-9.723
+epic	night	district-D6-room-out	holdTicksRemaining, windGustStrength, windTime, materialWindGustStrength	door=-9.175 path=-3.073 polearms=-43.9
+epic	night	market-lane	holdTicksRemaining, windGustStrength, windTime, materialWindGustStrength	post=-0.213 rise=-0.216 teaware=0.0 vase-glint=0.212
+epic	night	wharf-quay	holdTicksRemaining, windGustStrength, windTime, materialWindGustStrength	barrel=-0.144 shed=0.0 shed-seam=-0.069 sky=0.0 spill=0.0 window=0.063
+epic	noon	SJ-04-hall	holdTicksRemaining, windGustStrength, windTime, materialWindGustStrength	matte-floor=-0.141 paper=1.924 staff=0.144
+epic	noon	SJ-04-open-exit	clock, sunRenderedDirection, sunSimDirection, holdTicksRemaining, windX, windY, windGustStrength, windTime, materialWindGustStrength	floor=-0.068 matte-floor=0.0 rack-base=-4.575 sill=-1.642 staff=-5.788 yard=-0.068
+epic	noon	SJ-05-ridge	holdTicksRemaining, windGustStrength, windTime, materialWindGustStrength	jar=-2.068 lit-room=-3.873 ridge=-0.291 robe-route=-15.281 shop-edge=-24.234 sky=-0.072 timber=-5.711
+epic	noon	district-D2-room-in	holdTicksRemaining, windGustStrength, windTime, materialWindGustStrength	riser=1.425 shelf=-28.219 timber=-1.575 tread=-1.077
+epic	noon	district-D6-room-out	holdTicksRemaining, windGustStrength, windTime, materialWindGustStrength	door=-59.873 path=6.425 polearms=-97.315
+epic	noon	market-lane	holdTicksRemaining, windGustStrength, windTime, materialWindGustStrength	post=1.285 rise=-1.643 teaware=-1.493 vase-glint=-0.859
+epic	noon	wharf-quay	holdTicksRemaining, windGustStrength, windTime, materialWindGustStrength	barrel=-0.357 shed=-0.072 shed-seam=-0.14 sky=-0.073 spill=-0.928 window=0.0
+epic	rain	SJ-04-hall	holdTicksRemaining, windGustStrength, windTime, materialWindGustStrength	matte-floor=0.141 paper=0.144 staff=0.072
+epic	rain	SJ-04-open-exit	holdTicksRemaining, windGustStrength, windTime, materialWindGustStrength	floor=8.987 matte-floor=4.127 rack-base=11.77 sill=0.932 staff=13.761 yard=1.14
+epic	rain	SJ-05-ridge	holdTicksRemaining, windGustStrength, windTime, materialWindGustStrength	jar=-0.571 lit-room=-3.235 ridge=-1.928 robe-route=-3.008 shop-edge=-56.524 sky=1.141 timber=-2.289
+epic	rain	district-D2-room-in	holdTicksRemaining, windGustStrength, windTime, materialWindGustStrength	riser=-0.285 shelf=-0.217 timber=-4.285 tread=-26.511
+epic	rain	district-D6-room-out	holdTicksRemaining, windGustStrength, windTime, materialWindGustStrength	door=-31.971 path=-4.353 polearms=-91.674
+epic	rain	market-lane	holdTicksRemaining, windGustStrength, windTime, materialWindGustStrength	post=7.697 rise=-1.001 teaware=2.353 vase-glint=-0.144
+epic	rain	wharf-quay	holdTicksRemaining, windGustStrength, windTime, materialWindGustStrength	barrel=-0.715 shed=-0.072 shed-seam=-0.86 sky=-0.502 spill=0.0 window=0.218
+low	night	SJ-04-hall	holdTicksRemaining, windGustStrength, windTime, materialWindGustStrength	matte-floor=-0.14 paper=-0.362 staff=-0.213
+low	night	SJ-04-open-exit	holdTicksRemaining, windGustStrength, windTime, materialWindGustStrength	floor=0.213 matte-floor=3.14 rack-base=0.213 sill=-0.14 staff=0.0 yard=-0.072
+low	night	SJ-05-ridge	holdTicksRemaining, windGustStrength, windTime, materialWindGustStrength	jar=0.072 lit-room=1.566 ridge=0.0 robe-route=-0.072 shop-edge=-7.647 sky=-0.073 timber=0.0
+low	night	district-D2-room-in	holdTicksRemaining, windGustStrength, windTime, materialWindGustStrength	riser=0.0 shelf=0.072 timber=0.0 tread=0.0
+low	night	district-D6-room-out	holdTicksRemaining, windGustStrength, windTime, materialWindGustStrength	door=-0.072 path=0.072 polearms=0.0
+low	night	market-lane	holdTicksRemaining, windGustStrength, windTime, materialWindGustStrength	post=0.0 rise=0.0 teaware=0.0 vase-glint=0.86
+low	night	wharf-quay	holdTicksRemaining, windGustStrength, windTime, materialWindGustStrength	barrel=-1.072 shed=0.0 shed-seam=0.0 sky=0.0 spill=0.0 window=0.0
+low	noon	SJ-04-hall	holdTicksRemaining, windGustStrength, windTime, materialWindGustStrength	matte-floor=0.0 paper=-0.141 staff=-0.069
+low	noon	SJ-04-open-exit	clock, sunRenderedDirection, sunSimDirection, holdTicksRemaining, windX, windY, windGustStrength, windTime, materialWindGustStrength	floor=-0.072 matte-floor=0.0 rack-base=0.0 sill=-0.353 staff=0.0 yard=-0.362
+low	noon	SJ-05-ridge	holdTicksRemaining, windGustStrength, windTime, materialWindGustStrength	jar=-1.925 lit-room=2.29 ridge=0.215 robe-route=-4.212 shop-edge=-14.715 sky=0.0 timber=-5.787
+low	noon	district-D2-room-in	holdTicksRemaining, windGustStrength, windTime, materialWindGustStrength	riser=-0.715 shelf=0.0 timber=0.0 tread=-0.859
+low	noon	district-D6-room-out	holdTicksRemaining, windGustStrength, windTime, materialWindGustStrength	door=-0.14 path=-0.072 polearms=0.076
+low	noon	market-lane	holdTicksRemaining, windGustStrength, windTime, materialWindGustStrength	post=0.0 rise=0.0 teaware=0.13 vase-glint=0.643
+low	noon	wharf-quay	holdTicksRemaining, windGustStrength, windTime, materialWindGustStrength	barrel=0.0 shed=0.213 shed-seam=-1.072 sky=0.0 spill=0.502 window=-0.068
+low	rain	SJ-04-hall	holdTicksRemaining, windGustStrength, windTime, materialWindGustStrength	matte-floor=-27.321 paper=-2.871 staff=-7.511
+low	rain	SJ-04-open-exit	holdTicksRemaining, windGustStrength, windTime, materialWindGustStrength	floor=-41.09 matte-floor=-33.967 rack-base=-5.551 sill=-4.731 staff=-12.941 yard=-3.085
+low	rain	SJ-05-ridge	holdTicksRemaining, windGustStrength, windTime, materialWindGustStrength	jar=-5.928 lit-room=-2.515 ridge=0.715 robe-route=-6.072 shop-edge=-21.846 sky=1.212 timber=-9.715
+low	rain	district-D2-room-in	holdTicksRemaining, windGustStrength, windTime, materialWindGustStrength	riser=-2.0 shelf=-2.084 timber=-0.285 tread=-20.362
+low	rain	district-D6-room-out	holdTicksRemaining, windGustStrength, windTime, materialWindGustStrength	door=-4.719 path=-4.784 polearms=-18.222
+low	rain	market-lane	holdTicksRemaining, windGustStrength, windTime, materialWindGustStrength	post=-9.86 rise=-0.072 teaware=-9.074 vase-glint=-0.864
+low	rain	wharf-quay	holdTicksRemaining, windTime, materialWindGustStrength	barrel=0.0 shed=0.0 shed-seam=-0.072 sky=0.072 spill=-0.072 window=-0.294
+epic	night	teahouse-interior	holdTicksRemaining, windGustStrength, windTime, materialWindGustStrength	
+epic	noon	teahouse-interior	holdTicksRemaining, windGustStrength, windTime, materialWindGustStrength	
+epic	rain	teahouse-interior	holdTicksRemaining, windGustStrength, windTime, materialWindGustStrength	
+low	night	teahouse-interior	holdTicksRemaining, windGustStrength, windTime, materialWindGustStrength	
+low	noon	teahouse-interior	holdTicksRemaining, windGustStrength, windTime, materialWindGustStrength	
+low	rain	teahouse-interior	holdTicksRemaining, windGustStrength, windTime, materialWindGustStrength	

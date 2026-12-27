@@ -1,0 +1,2 @@
+# Keep the exact first impressions that were hashed before disclosure.
+*-first.md -text whitespace=cr-at-eol

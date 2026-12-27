@@ -1,0 +1,3 @@
+name	samples	old	new	newM2	goneM2	changedM2	aboveM2	peakIncrease	peakDecrease	changedAfterM2	peakFiltered	eastAtPeak	southAtPeak
+SM_BankWall_C	33598	4428c182a86896d3b001364a32069749a2bd5a43d54650c3a87d3f05cc33c678	0bc181a4f186a2dbc0c58d019c3969e41fb3ec6dc0477489e68d3b38f1000029	0.0	0.0	0.0	0.0	0.0	0.0	0.0	0.0	256.567	269.214
+SM_CourtApproachWall	6045	b0a71bc1249c56a1b365c090872d3908d92a86c9d5f49a288c0a12e1a1ef906f	708aae9402e6689e38e4aa3fbac07f475358543bacf1fa55e0601ae8d9b08193	0.0	0.0	0.0	0.0	0.0	0.0	0.0	0.0	270.044	259.399

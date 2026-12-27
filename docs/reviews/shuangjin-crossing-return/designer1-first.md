@@ -1,0 +1,17 @@
+## Blind first reading
+
+I see a mountain town built around water, with steep tiled roofs, walled compounds, shops and what looks like a martial arts school. The weather changes its character considerably. In sunshine it feels like somewhere to wander. In the rain I want to get under the next roof. Everything looks recently used, yet I never see anyone.
+
+**First impressions.** The enormous brush marks in I001/I009 caught me first, then the drum, mats and staffs. Outside, the stone bridge practically chooses my direction for me (I002/I034). I’d descend toward the big tree, then follow the rising road between the houses. The long shadows in I006/I015 make that especially inviting. In I022/I027 the red lanterns and illuminated porch compete for my attention, with a much more distant lit tower above them.
+
+**The approach and return — V001/V002.** The first ten seconds feel quite enclosed. I follow the puddles around the bend toward a little amber light. At 12–18s the roof across the lane, bench and circular opening make me slow down (I026/I030). Through the circle I initially see grass, masonry and a neighboring building. Turning right at 19–24s reveals a whole wet square and a brilliantly lit hall a few dozen paces away. **This is the strongest reveal.** The reflection leads straight to its steps.
+
+At 26–30s I’d hesitate between the covered passage on the left, the two-storey building on the right and the way back. The circular opening now frames a stone railing, distant roofs and trees (also I016/I032). The paired poles, crooked tree, lantern and curved paving make the return recognizable (31–38s, I013/I029). The tower draws me down the long lane from about 42s. At 54–56s I can see an arched bridge and what might be a small sailing boat beyond the dark shelves on the right.
+
+**Other corners.** In V004/V005 the little shuttered opening initially shows pale water, a low frame and a tree on a projecting bank. The view narrows away and returns around 12.5–15s. The distant tower is easier to find than a way through the bushes (I005/I008). The close post and blank wall at 7–9s are the weakest pause. In V003/V008 the jars, broom and tree hold the street together as the nearer shop hides and reveals the bright doorway beyond (2–6s, I017/I025). I’d investigate that doorway. I also like the stocked shelves, hanging picture and stool in I007/I028, ceramics beside the bridge in I004/I033, and cargo stacked outside the sheds in I003/I011.
+
+**Inside — V006/V007.** The writing is visible all the way up the steps. At 9–13s I’d stop for the sword stand, round cushion, tied scrolls and little metal vessel. The turn reveals a wooden practice dummy, wrapped post, hanging clothes and two side rooms, one with colored cloth and the other with another rack (13.5–16s). The latter is much harder to see in V007. The cool courtyard framed by glowing screens at 17–20s is my favorite return view (I021/I023). I recognize the circular window immediately.
+
+The quick sweep blurs details in V007. The repeated stone recesses and conspicuously white streaks by the wall spouts (V001/V002, 0–3s and 47–49s) briefly distract me. The empty streets eventually feel staged. I saw no unmistakable large object popping into existence.
+
+*All 42 SHA-256 hashes matched. I inspected all 34 stills and sampled all eight walks chronologically every 0.5 seconds through their final frames, with closer samples of selected turns and details. This was sampled viewing, not real-time playback.*

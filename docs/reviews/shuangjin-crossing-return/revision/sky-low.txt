@@ -1,0 +1,15 @@
+﻿base low XM-gate-low-8617fd425294 81360c2836614aa2589ca6a431e8b20268301d283e14d5076db98c5dcd5fd454
+median sky, peak, cap, hall entry Y, peak local |dY|95,99, amber% in court, court R-B95
+[195.8  198.8   65.03 175.18   1.     1.79  16.79  89.  ]
+positive residual threshold 4 and 8. For each: frames of 31 with 3+ vertical pairs, all vertical, all horizontal, most active index from 720 [31, 29031, 9999, 0, 31, 14451, 3329, 4]
+peak memory MiB 72.0
+pilot low XM-gate-low-81799edc60ae 2be5df461cf5e15dcf94570c28200215a39d022f1f207dae7916324f6b2d4eab
+median sky, peak, cap, hall entry Y, peak local |dY|95,99, amber% in court, court R-B95
+[183.95 116.57  60.6  173.25  18.97  24.18  18.03 102.  ]
+positive residual threshold 4 and 8. For each: frames of 31 with 3+ vertical pairs, all vertical, all horizontal, most active index from 720 [31, 9542, 7560, 0, 29, 3529, 2747, 0]
+peak memory MiB 72.6
+final low XM-gate-low-406f8e6dc884 1bbfdb7bc9354dd35c24585be9187bcf019844c965ed1b6c6093b8be78ce6acb
+median sky, peak, cap, hall entry Y, peak local |dY|95,99, amber% in court, court R-B95
+[183.95 122.11  61.1  173.21   7.29  10.17  18.32 101.  ]
+positive residual threshold 4 and 8. For each: frames of 31 with 3+ vertical pairs, all vertical, all horizontal, most active index from 720 [31, 9374, 7416, 0, 30, 3524, 2692, 0]
+peak memory MiB 72.8

@@ -1,0 +1,22 @@
+[
+ {
+  "file": "Staging\\Crossings\\Placements\\berths.json",
+  "rows": 8,
+  "sha": "b2d63a9b157ce8b0e0310e54788e5d172ad1b80a37a3383796dd0ce2737407f9"
+ },
+ {
+  "file": "Staging\\Crossings\\Placements\\infra.json",
+  "rows": 370,
+  "sha": "74fa4279e5563f5041ba241a3d48da15ecf6979106c77e2badd4b5d54aeb796e"
+ },
+ {
+  "file": "Staging\\Crossings\\Placements\\lights_infra.json",
+  "rows": 2,
+  "sha": "8c3700931b1d73b3f29a5f8a6f8c788456bae63791c1cf15e2cdebc420f28d25"
+ },
+ {
+  "file": "Staging\\Crossings\\Placements\\effects_infra.json",
+  "rows": 80,
+  "sha": "49c923f1776b48c7a774cb7addc7bdbc34fa0f30007860dec9c5434389608a6e"
+ }
+]
