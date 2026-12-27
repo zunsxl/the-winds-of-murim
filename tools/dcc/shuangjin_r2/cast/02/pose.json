@@ -1,0 +1,13 @@
+{
+  "weight": {"leg": "r", "share": 0.54, "bend": 9},
+  "load": [{"kg": 7, "bone": "clavicle_l", "at": [0.16, 0.02, 1.3]}],
+  "hips": {"turn": 5, "list": 1},
+  "spine": {"pitch": 3, "lean": -2.5, "turn": 4},
+  "head": {"turn": -8, "nod": -2, "tilt": 2},
+  "feet": {"l": {"out": 20, "at": [0.075, -0.04]}, "r": {"out": 24, "at": [-0.075, 0.02]}},
+  "arms": {
+    "l": {"hang": {"out": 17, "forward": 5, "bend": 18, "in": 3, "turn": 30}, "shape": "easy", "shoulder": [-3, 2]},
+    "r": {"hang": {"out": 16, "forward": 4, "bend": 20, "in": 4, "turn": 35}, "shape": "open"}
+  },
+  "clips": {"walk": {"step": 0.5}, "raise": ["r"]}
+}

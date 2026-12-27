@@ -1,0 +1,393 @@
+{
+ "smoke": 0.38,
+ "mend": [
+  {
+   "why": "gold fleck below the collarbone",
+   "at": [
+    -24,
+    1339
+   ],
+   "radius": [
+    5.5,
+    6.5
+   ],
+   "gold": true
+  },
+  {
+   "why": "small gold flecks",
+   "at": [
+    [
+     29,
+     1331
+    ],
+    [
+     33,
+     1331.5
+    ]
+   ],
+   "radius": [
+    4.5,
+    3.5
+   ],
+   "gold": true
+  },
+  {
+   "why": "gold line on her right collarbone",
+   "at": [
+    [
+     -96,
+     1339
+    ],
+    [
+     -88,
+     1338
+    ]
+   ],
+   "radius": [
+    4,
+    2.6
+   ],
+   "gold": true
+  },
+  {
+   "why": "gold line beside her right strap",
+   "at": [
+    -76,
+    1333.5
+   ],
+   "radius": [
+    4,
+    2.0
+   ],
+   "gold": true
+  },
+  {
+   "why": "gold line beside her left strap",
+   "at": [
+    74,
+    1334
+   ],
+   "radius": [
+    3.5,
+    2.0
+   ],
+   "gold": true
+  },
+  {
+   "why": "scrap of gold inside her right strap",
+   "at": [
+    [
+     -48.8,
+     1357
+    ],
+    [
+     -50.2,
+     1350
+    ]
+   ],
+   "radius": [
+    4.4,
+    4.2
+   ],
+   "gold": true,
+   "soft": 0.7,
+   "sigma": 5
+  },
+  {
+   "why": "speck inside her right strap, mended with the glare round it",
+   "at": [
+    -56,
+    1344
+   ],
+   "radius": [
+    2.0,
+    2.4
+   ],
+   "gold": true,
+   "amount": 0.0,
+   "from": [
+    -46,
+    46
+   ],
+   "wide": 20
+  },
+  {
+   "why": "cream glare inside her right strap",
+   "at": [
+    [
+     -54,
+     1347
+    ],
+    [
+     -58,
+     1335
+    ]
+   ],
+   "radius": [
+    8,
+    8
+   ],
+   "sigma": 8,
+   "keep": 0.6,
+   "soft": 0.6,
+   "from": [
+    -46,
+    46
+   ],
+   "amount": 0.82
+  },
+  {
+   "why": "cream glare inside her left strap",
+   "at": [
+    [
+     54,
+     1347
+    ],
+    [
+     58,
+     1335
+    ]
+   ],
+   "radius": [
+    8,
+    8
+   ],
+   "sigma": 8,
+   "keep": 0.6,
+   "soft": 0.6,
+   "from": [
+    -46,
+    46
+   ],
+   "amount": 0.82
+  },
+  {
+   "why": "cream glare on her right shoulder",
+   "at": [
+    [
+     -60,
+     1357
+    ],
+    [
+     -78,
+     1352
+    ],
+    [
+     -96,
+     1345
+    ]
+   ],
+   "radius": [
+    6,
+    5.5
+   ],
+   "sigma": 7,
+   "keep": 0.6,
+   "soft": 0.6
+  },
+  {
+   "why": "cream glare on her left shoulder",
+   "at": [
+    [
+     62,
+     1357
+    ],
+    [
+     80,
+     1353
+    ],
+    [
+     96,
+     1348
+    ]
+   ],
+   "radius": [
+    6,
+    5.5
+   ],
+   "sigma": 7,
+   "keep": 0.6,
+   "soft": 0.6
+  },
+  {
+   "why": "scratch on her left neck",
+   "view": 62,
+   "at": [
+    [
+     -5,
+     1393
+    ],
+    [
+     -5,
+     1381
+    ]
+   ],
+   "radius": [
+    1.8,
+    2
+   ]
+  },
+  {
+   "why": "cut edge below the lock, her left",
+   "view": 62,
+   "at": [
+    [
+     -27,
+     1457.5
+    ],
+    [
+     -16,
+     1459
+    ]
+   ],
+   "radius": [
+    2.4,
+    2.2
+   ]
+  },
+  {
+   "why": "corner under her left jaw",
+   "view": 62,
+   "at": [
+    [
+     -44,
+     1416
+    ],
+    [
+     -32,
+     1416
+    ]
+   ],
+   "radius": [
+    3,
+    2.4
+   ]
+  },
+  {
+   "why": "thread on her right cheek near the ear",
+   "view": -62,
+   "at": [
+    [
+     3,
+     1454
+    ],
+    [
+     8,
+     1445
+    ]
+   ],
+   "radius": [
+    2.4,
+    2
+   ]
+  }
+ ],
+ "powder": [
+  {
+   "at": [
+    184,
+    74.5,
+    12,
+    4.5
+   ],
+   "turn": -3,
+   "sigma": 2.6
+  },
+  {
+   "at": [
+    166,
+    75.5,
+    9,
+    4.5
+   ],
+   "turn": -20,
+   "sigma": 2.4
+  },
+  {
+   "at": [
+    200,
+    83,
+    9,
+    8
+   ],
+   "sigma": 2.8,
+   "ink": 48
+  },
+  {
+   "at": [
+    186,
+    79,
+    10,
+    2.6
+   ],
+   "turn": 4,
+   "sigma": 1.4
+  },
+  {
+   "at": [
+    64,
+    78.5,
+    11,
+    2.6
+   ],
+   "turn": -4,
+   "sigma": 1.4
+  },
+  {
+   "at": [
+    53.5,
+    85.5,
+    3,
+    5
+   ],
+   "turn": -25,
+   "sigma": 2.0,
+   "ink": 20
+  },
+  {
+   "at": [
+    95,
+    77.5,
+    6,
+    3.5
+   ],
+   "turn": 35,
+   "sigma": 2.0
+  },
+  {
+   "why": "torn upper edge of the wing, her left",
+   "at": [
+    188,
+    81,
+    11,
+    3.2
+   ],
+   "turn": 14,
+   "ink": 0,
+   "sigma": 1.1
+  },
+  {
+   "why": "cut end of the wing, her left",
+   "at": [
+    195.5,
+    85,
+    3.5,
+    5
+   ],
+   "ink": 0,
+   "sigma": 1.2
+  },
+  {
+   "why": "torn upper edge of the wing, her right",
+   "at": [
+    65,
+    79.5,
+    11,
+    2.6
+   ],
+   "turn": -8,
+   "ink": 0,
+   "sigma": 1.1
+  }
+ ]
+}

@@ -369,7 +369,7 @@ def _validate_dispatch(dispatch: Any, prefix: str, errors: list[str]) -> None:
         errors.append(f"{prefix}.allowedAuthors: must be a non-empty list of GitHub logins")
     limits = (
         {"retryCooldownSeconds": 0, "maxDispatchAttempts": 1}
-        if issues else {"retryCooldownSeconds": 0, "maxDispatchAttempts": 1, "maxConcurrentRemediations": 1}
+        if issues else {"retryCooldownSeconds": 0, "maxDispatchAttempts": 1, "maxConcurrentRemediations": 1, "usageCooldownMinutes": 1}
     )
     for key, minimum in limits.items():
         if not issues and key not in dispatch:

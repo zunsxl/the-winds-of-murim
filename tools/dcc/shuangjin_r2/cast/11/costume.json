@@ -1,0 +1,1276 @@
+{
+ "plan": [
+  "press arms and chest",
+  "lamellar x2 on the arms, three rows each in Lacquer, trims in Leather",
+  "yoke, hide, with cut",
+  "shell with quilt settings, coat split at back and sides, lining 4B1F22",
+  "sash, belt, reseat belt_r",
+  "limb_band as linen cuffs"
+ ],
+ "catalog": {
+  "hip_l/Lacquered scabbard": {
+   "number": 1,
+   "islands": 1,
+   "purpose": "hangs at the left hip",
+   "modern": false,
+   "material": "Hide",
+   "dye": "222D34",
+   "centre": [
+    0.203,
+    0.221,
+    0.895
+   ],
+   "size": [
+    0.047,
+    0.652,
+    0.397
+   ]
+  },
+  "hip_l/Scabbard ridge": {
+   "number": 2,
+   "islands": 2,
+   "purpose": "hangs at the left hip",
+   "modern": false,
+   "material": "Bronze",
+   "dye": "46494B",
+   "centre": [
+    0.203,
+    0.221,
+    0.895
+   ],
+   "size": [
+    0.051,
+    0.626,
+    0.363
+   ]
+  },
+  "hip_l/Rounded chape": {
+   "number": 3,
+   "islands": 1,
+   "purpose": "hangs at the left hip",
+   "modern": false,
+   "material": "Bronze",
+   "dye": "46494B",
+   "centre": [
+    0.216,
+    0.515,
+    0.723
+   ],
+   "size": [
+    0.025,
+    0.074,
+    0.056
+   ]
+  },
+  "hip_l/Bright lip": {
+   "number": 4,
+   "islands": 4,
+   "purpose": "hangs at the left hip",
+   "modern": false,
+   "material": "Bronze",
+   "dye": "C49A5E",
+   "centre": [
+    0.203,
+    0.202,
+    0.902
+   ],
+   "size": [
+    0.052,
+    0.61,
+    0.382
+   ]
+  },
+  "hip_l/Throat": {
+   "number": 5,
+   "islands": 1,
+   "purpose": "hangs at the left hip",
+   "modern": false,
+   "material": "Bronze",
+   "dye": "46494B",
+   "centre": [
+    0.193,
+    -0.077,
+    1.064
+   ],
+   "size": [
+    0.031,
+    0.059,
+    0.063
+   ]
+  },
+  "hip_l/Peened stud": {
+   "number": 6,
+   "islands": 6,
+   "purpose": "hangs at the left hip",
+   "modern": false,
+   "material": "Bronze",
+   "dye": "C49A5E",
+   "centre": [
+    0.198,
+    0.136,
+    0.952
+   ],
+   "size": [
+    0.066,
+    0.769,
+    0.474
+   ]
+  },
+  "hip_l/Hanger band": {
+   "number": 7,
+   "islands": 2,
+   "purpose": "hangs at the left hip",
+   "modern": false,
+   "material": "Bronze",
+   "dye": "967041",
+   "centre": [
+    0.198,
+    0.023,
+    0.994
+   ],
+   "size": [
+    0.034,
+    0.145,
+    0.12
+   ]
+  },
+  "hip_l/Baldric eye": {
+   "number": 8,
+   "islands": 2,
+   "purpose": "hangs at the left hip",
+   "modern": false,
+   "material": "Bronze",
+   "dye": "C49A5E",
+   "centre": [
+    0.197,
+    0.041,
+    1.018
+   ],
+   "size": [
+    0.01,
+    0.126,
+    0.094
+   ]
+  },
+  "hip_l/Belt staple": {
+   "number": 9,
+   "islands": 2,
+   "purpose": "hangs at the left hip",
+   "modern": false,
+   "material": "Hide",
+   "dye": "53372A",
+   "centre": [
+    0.144,
+    -0.007,
+    1.129
+   ],
+   "size": [
+    0.058,
+    0.109,
+    0.09
+   ]
+  },
+  "hip_l/Saber sling": {
+   "number": 10,
+   "islands": 2,
+   "purpose": "hangs at the left hip",
+   "modern": false,
+   "material": "Hide",
+   "dye": "53372A",
+   "centre": [
+    0.184,
+    0.021,
+    1.051
+   ],
+   "size": [
+    0.04,
+    0.153,
+    0.128
+   ]
+  },
+  "hip_l/Dish guard": {
+   "number": 11,
+   "islands": 1,
+   "purpose": "hangs at the left hip",
+   "modern": false,
+   "material": "Bronze",
+   "dye": "46494B",
+   "centre": [
+    0.193,
+    -0.09,
+    1.073
+   ],
+   "size": [
+    0.048,
+    0.057,
+    0.075
+   ]
+  },
+  "hip_l/Dish welt": {
+   "number": 12,
+   "islands": 1,
+   "purpose": "hangs at the left hip",
+   "modern": false,
+   "material": "Bronze",
+   "dye": "C49A5E",
+   "centre": [
+    0.193,
+    -0.089,
+    1.073
+   ],
+   "size": [
+    0.05,
+    0.058,
+    0.078
+   ]
+  },
+  "hip_l/Bound hilt": {
+   "number": 13,
+   "islands": 1,
+   "purpose": "hangs at the left hip",
+   "modern": false,
+   "material": "Ramie",
+   "dye": "303532",
+   "centre": [
+    0.189,
+    -0.165,
+    1.127
+   ],
+   "size": [
+    0.034,
+    0.152,
+    0.121
+   ]
+  },
+  "hip_l/Crossed braid": {
+   "number": 14,
+   "islands": 2,
+   "purpose": "hangs at the left hip",
+   "modern": false,
+   "material": "Ramie",
+   "dye": "6A6350",
+   "centre": [
+    0.189,
+    -0.162,
+    1.129
+   ],
+   "size": [
+    0.035,
+    0.127,
+    0.104
+   ]
+  },
+  "hip_l/Grip ferrule": {
+   "number": 15,
+   "islands": 2,
+   "purpose": "hangs at the left hip",
+   "modern": false,
+   "material": "Bronze",
+   "dye": "C49A5E",
+   "centre": [
+    0.189,
+    -0.166,
+    1.127
+   ],
+   "size": [
+    0.036,
+    0.147,
+    0.119
+   ]
+  },
+  "hip_l/Flared pommel": {
+   "number": 16,
+   "islands": 1,
+   "purpose": "hangs at the left hip",
+   "modern": false,
+   "material": "Bronze",
+   "dye": "967041",
+   "centre": [
+    0.185,
+    -0.242,
+    1.183
+   ],
+   "size": [
+    0.034,
+    0.042,
+    0.045
+   ]
+  },
+  "belt_r/Belt tongue": {
+   "number": 17,
+   "islands": 1,
+   "purpose": "flat tab over the sash",
+   "modern": false,
+   "material": "Hide",
+   "dye": "302D28",
+   "centre": [
+    -0.088,
+    -0.131,
+    1.126
+   ],
+   "size": [
+    0.03,
+    0.029,
+    0.103
+   ]
+  },
+  "belt_r/Turned leather": {
+   "number": 18,
+   "islands": 1,
+   "purpose": "flat tab over the sash",
+   "modern": false,
+   "material": "Hide",
+   "dye": "302D28",
+   "centre": [
+    -0.08,
+    -0.12,
+    1.173
+   ],
+   "size": [
+    0.03,
+    0.029,
+    0.009
+   ]
+  },
+  "belt_r/Keeper": {
+   "number": 19,
+   "islands": 1,
+   "purpose": "hangs from the right belt",
+   "modern": false,
+   "material": "Bronze",
+   "dye": "967041",
+   "centre": [
+    -0.093,
+    -0.137,
+    1.105
+   ],
+   "size": [
+    0.022,
+    0.018,
+    0.008
+   ]
+  },
+  "belt_r/Tongue return": {
+   "number": 20,
+   "islands": 1,
+   "purpose": "hangs from the right belt",
+   "modern": false,
+   "material": "Hide",
+   "dye": "302D28",
+   "centre": [
+    -0.095,
+    -0.141,
+    1.086
+   ],
+   "size": [
+    0.018,
+    0.017,
+    0.02
+   ]
+  },
+  "belt_r/Peened stud": {
+   "number": 21,
+   "islands": 5,
+   "purpose": "hangs from the right belt",
+   "modern": false,
+   "material": "Bronze",
+   "dye": "C49A5E",
+   "centre": [
+    -0.107,
+    -0.151,
+    1.074
+   ],
+   "size": [
+    0.043,
+    0.045,
+    0.171
+   ]
+  },
+  "belt_r/Hanger": {
+   "number": 22,
+   "islands": 1,
+   "purpose": "hangs from the right belt",
+   "modern": false,
+   "material": "Bronze",
+   "dye": "967041",
+   "centre": [
+    -0.097,
+    -0.143,
+    1.078
+   ],
+   "size": [
+    0.025,
+    0.021,
+    0.031
+   ]
+  },
+  "belt_r/Scalloped warrant": {
+   "number": 23,
+   "islands": 1,
+   "purpose": "hangs from the right belt",
+   "modern": false,
+   "material": "Bronze",
+   "dye": "967041",
+   "centre": [
+    -0.104,
+    -0.152,
+    1.017
+   ],
+   "size": [
+    0.063,
+    0.054,
+    0.1
+   ]
+  },
+  "belt_r/Burnished lozenge": {
+   "number": 24,
+   "islands": 1,
+   "purpose": "hangs from the right belt",
+   "modern": false,
+   "material": "Bronze",
+   "dye": "C49A5E",
+   "centre": [
+    -0.108,
+    -0.157,
+    1.018
+   ],
+   "size": [
+    0.047,
+    0.037,
+    0.082
+   ]
+  },
+  "belt_r/Inlaid field": {
+   "number": 25,
+   "islands": 1,
+   "purpose": "hangs from the right belt",
+   "modern": false,
+   "material": "Hide",
+   "dye": "242526",
+   "centre": [
+    -0.11,
+    -0.159,
+    1.018
+   ],
+   "size": [
+    0.041,
+    0.032,
+    0.072
+   ]
+  },
+  "belt_r/Crossing wave": {
+   "number": 26,
+   "islands": 2,
+   "purpose": "hangs from the right belt",
+   "modern": false,
+   "material": "Bronze",
+   "dye": "C49A5E",
+   "centre": [
+    -0.111,
+    -0.161,
+    1.019
+   ],
+   "size": [
+    0.027,
+    0.022,
+    0.021
+   ]
+  },
+  "belt_r/Warrant eye": {
+   "number": 27,
+   "islands": 1,
+   "purpose": "hangs from the right belt",
+   "modern": false,
+   "material": "Bronze",
+   "dye": "C49A5E",
+   "centre": [
+    -0.1,
+    -0.146,
+    1.064
+   ],
+   "size": [
+    0.012,
+    0.015,
+    0.017
+   ]
+  },
+  "belt_r/Stone thread": {
+   "number": 28,
+   "islands": 1,
+   "purpose": "hangs from the right belt",
+   "modern": false,
+   "material": "Ramie",
+   "dye": "933E2E",
+   "centre": [
+    -0.109,
+    -0.158,
+    0.954
+   ],
+   "size": [
+    0.008,
+    0.009,
+    0.031
+   ]
+  },
+  "belt_r/River jade": {
+   "number": 29,
+   "islands": 1,
+   "purpose": "hangs from the right belt",
+   "modern": false,
+   "material": "Hide",
+   "dye": "618C78",
+   "centre": [
+    -0.109,
+    -0.158,
+    0.952
+   ],
+   "size": [
+    0.019,
+    0.018,
+    0.026
+   ]
+  },
+  "belt_r/Bead cap": {
+   "number": 30,
+   "islands": 1,
+   "purpose": "hangs from the right belt",
+   "modern": false,
+   "material": "Bronze",
+   "dye": "C49A5E",
+   "centre": [
+    -0.11,
+    -0.159,
+    0.94
+   ],
+   "size": [
+    0.014,
+    0.013,
+    0.006
+   ]
+  },
+  "belt_r/Ring lashing": {
+   "number": 31,
+   "islands": 2,
+   "purpose": "cord from tab to ring",
+   "modern": false,
+   "material": "Ramie",
+   "dye": "6E573C",
+   "centre": [
+    -0.097,
+    -0.143,
+    1.083
+   ],
+   "size": [
+    0.011,
+    0.01,
+    0.03
+   ]
+  },
+  "belt_r/Slack thong": {
+   "number": 32,
+   "islands": 2,
+   "purpose": "cord from ring to prop",
+   "modern": false,
+   "material": "Ramie",
+   "dye": "6E573C",
+   "centre": [
+    -0.097,
+    -0.144,
+    1.077
+   ],
+   "size": [
+    0.01,
+    0.011,
+    0.017
+   ]
+  }
+ },
+ "garments": [
+  {
+   "kind": "remove",
+   "low": 0.29,
+   "high": 1.06,
+   "even": true
+  },
+  {
+   "kind": "press",
+   "region": "trunk",
+   "low": 1.05,
+   "high": 1.5,
+   "depth": 0.008,
+   "passes": 70
+  },
+  {
+   "kind": "press",
+   "region": "arm",
+   "side": "r",
+   "low": -0.12,
+   "high": 0.26,
+   "depth": 0.012,
+   "passes": 60
+  },
+  {
+   "kind": "press",
+   "region": "arm",
+   "side": "l",
+   "low": -0.12,
+   "high": 0.26,
+   "depth": 0.012,
+   "passes": 60
+  },
+  {
+   "kind": "trousers",
+   "cut": 0.29,
+   "top": 1.0,
+   "wide": 0.8,
+   "colour": "2A2826"
+  },
+  {
+   "kind": "boot_top",
+   "name": "Left boot top",
+   "side": "l",
+   "cut": 0.29,
+   "top": 0.335,
+   "seed": 17
+  },
+  {
+   "kind": "boot_top",
+   "name": "Right boot top",
+   "side": "r",
+   "cut": 0.29,
+   "top": 0.335,
+   "seed": 18
+  },
+  {
+   "kind": "shell",
+   "name": "Padded coat body",
+   "low": 1.06,
+   "sleeves": 0.285,
+   "neck": [
+    0.07,
+    0.01
+   ],
+   "edge": 0.0115,
+   "even": 12,
+   "passes": 24,
+   "opening": [
+    [
+     1.34,
+     0,
+     0
+    ],
+    [
+     1.35,
+     -0.004,
+     0.005
+    ],
+    [
+     1.42,
+     -0.026,
+     0.027
+    ],
+    [
+     1.49,
+     -0.042,
+     0.043
+    ],
+    [
+     1.56,
+     -0.047,
+     0.049
+    ]
+   ],
+   "ease": 0.007,
+   "sleeve_ease": 0.006,
+   "thick": 0.006,
+   "colour": "282C34",
+   "tile": "Quilt",
+   "wrinkle": 0.0015,
+   "wear": 0.2
+  },
+  {
+   "kind": "collar",
+   "name": "Coat collar",
+   "on": "Padded coat body",
+   "to": [
+    [
+     "front",
+     -0.08,
+     1.25
+    ],
+    [
+     "front",
+     -0.128,
+     1.13
+    ],
+    [
+     "front",
+     -0.138,
+     1.085
+    ]
+   ],
+   "wide": 0.036,
+   "tuck": 0.026,
+   "colour": "1A1C20",
+   "tile": "Linen",
+   "wear": 0.2
+  },
+  {
+   "kind": "even_out",
+   "name": "Padded coat body",
+   "most": 0.0003,
+   "rounds": 60,
+   "only": [
+    0.17,
+    0.07,
+    1.295,
+    0.07
+   ]
+  },
+  {
+   "kind": "coat",
+   "panels": [
+    [
+     58,
+     98,
+     0.985,
+     "Vent lining left"
+    ],
+    [
+     162,
+     198,
+     0.985,
+     "Vent lining back"
+    ],
+    [
+     262,
+     302,
+     0.985,
+     "Vent lining right"
+    ]
+   ],
+   "top": 1.07,
+   "colour": "4B1F22",
+   "length": 0.655,
+   "seed": 15,
+   "spacing": 0.032,
+   "tile": "Linen",
+   "thick": 0.0022,
+   "flare": -0.4,
+   "hang": 1.0,
+   "wave": 0.002,
+   "bend": 1.2,
+   "over": 0.001
+  },
+  {
+   "kind": "coat",
+   "panels": [
+    [
+     -74.5,
+     2,
+     1.0,
+     "Coat front right"
+    ],
+    [
+     -3,
+     74.5,
+     1.0,
+     "Coat front left"
+    ],
+    [
+     80.5,
+     130,
+     1.0,
+     "Coat side left"
+    ],
+    [
+     125,
+     177.5,
+     1.0,
+     "Coat back left"
+    ],
+    [
+     182.5,
+     235,
+     1.0,
+     "Coat back right"
+    ],
+    [
+     230,
+     279.5,
+     1.0,
+     "Coat side right"
+    ]
+   ],
+   "top": 1.078,
+   "colour": "282C34",
+   "lining": "4B1F22",
+   "length": 0.665,
+   "seed": 21,
+   "spacing": 0.0185,
+   "tile": "Quilt",
+   "thick": 0.006,
+   "hem": 0.0012,
+   "flare": -0.4,
+   "hang": 1.0,
+   "wave": 0.002,
+   "folds": 0.16,
+   "bend": 1.3,
+   "mass": 0.8,
+   "over": 0.006,
+   "step_out": 0.004,
+   "wear": 0.2
+  },
+  {
+   "kind": "sash",
+   "name": "Waist cloth",
+   "hold": 0.004,
+   "z": 1.12,
+   "wide": 0.105,
+   "colour": "24211F",
+   "tile": "Linen",
+   "seed": 5,
+   "folds": 2.2,
+   "depth": 0.0035
+  },
+  {
+   "kind": "belt",
+   "name": "Hide belt",
+   "z": 1.132,
+   "wide": 0.05,
+   "colour": "2B211A",
+   "edge": "1A1410"
+  },
+  {
+   "kind": "clasp",
+   "name": "Belt clasp",
+   "at": [
+    "polar",
+    0,
+    1.132,
+    -0.001
+   ]
+  },
+  {
+   "kind": "cord",
+   "name": "Oxblood cord",
+   "z": 1.078,
+   "turns": 2,
+   "radius": 0.0044,
+   "at": -3.0,
+   "colour": "4F1F22",
+   "tails": [
+    0.27,
+    0.23
+   ],
+   "tassels": 0.08,
+   "knot": 0.016
+  },
+  {
+   "kind": "splints",
+   "name": "Left arm plate",
+   "side": "l",
+   "rows": 3,
+   "start": 0.018,
+   "pitch": 0.062,
+   "tall": 0.082,
+   "angle": [
+    80,
+    78
+   ],
+   "colour": "221F20",
+   "seed": 61
+  },
+  {
+   "kind": "splints",
+   "name": "Right arm plate",
+   "side": "r",
+   "rows": 3,
+   "start": 0.018,
+   "pitch": 0.062,
+   "tall": 0.082,
+   "angle": [
+    80,
+    78
+   ],
+   "colour": "221F20",
+   "seed": 62
+  },
+  {
+   "kind": "yoke",
+   "name": "Hide yoke",
+   "sag": 0,
+   "drop": 0.132,
+   "base": 0.002,
+   "open_at": [
+    30,
+    330
+   ],
+   "lift": 0.008,
+   "colour": "2E2722",
+   "cut": "4A3828",
+   "spacing": 0.012,
+   "wide": 0.015,
+   "shape": [
+    [
+     30,
+     0.6
+    ],
+    [
+     50,
+     0.86
+    ],
+    [
+     70,
+     1.0
+    ],
+    [
+     90,
+     0.98
+    ],
+    [
+     130,
+     1.02
+    ],
+    [
+     180,
+     1.0
+    ],
+    [
+     230,
+     1.02
+    ],
+    [
+     270,
+     0.98
+    ],
+    [
+     290,
+     1.0
+    ],
+    [
+     310,
+     0.86
+    ],
+    [
+     330,
+     0.6
+    ]
+   ],
+   "thick": 0.0044,
+   "hem": 0.0008,
+   "wear": 0.25,
+   "tight": true,
+   "seed": 52
+  },
+  {
+   "kind": "limb_band",
+   "name": "Left linen cuff",
+   "side": "l",
+   "at": [
+    0.16,
+    0.196
+   ],
+   "colour": "857B66",
+   "tile": "Linen",
+   "folds": 0.4,
+   "depth": 0.001,
+   "thick": 0.003,
+   "slope": 0.002,
+   "stiff": 0.4
+  },
+  {
+   "kind": "limb_band",
+   "name": "Right linen cuff",
+   "side": "r",
+   "at": [
+    0.16,
+    0.196
+   ],
+   "colour": "857B66",
+   "tile": "Linen",
+   "folds": 0.4,
+   "depth": 0.001,
+   "thick": 0.003,
+   "slope": 0.002,
+   "stiff": 0.4
+  },
+  {
+   "kind": "hook_on",
+   "group": "belt_r",
+   "on": "Hide belt"
+  },
+  {
+   "kind": "reseat",
+   "group": "hip_l",
+   "inward": 0.012
+  },
+  {
+   "kind": "rope",
+   "name": "Front saber strap",
+   "points": [
+    [
+     "polar",
+     58,
+     1.128
+    ],
+    [
+     "prop",
+     "hip_l/Throat",
+     [
+      0,
+      0,
+      0.6
+     ]
+    ]
+   ],
+   "tile": "Leather",
+   "colour": "35271D",
+   "radius": 0.0055,
+   "turns": 2,
+   "seed": 71,
+   "spacing": 0.012
+  },
+  {
+   "kind": "rope",
+   "name": "Rear saber strap",
+   "points": [
+    [
+     "polar",
+     96,
+     1.128
+    ],
+    [
+     "prop",
+     "hip_l/Hanger band",
+     [
+      0,
+      0.9,
+      0
+     ]
+    ]
+   ],
+   "tile": "Leather",
+   "colour": "35271D",
+   "radius": 0.0055,
+   "turns": 2,
+   "seed": 72,
+   "spacing": 0.012
+  },
+  {
+   "kind": "aside"
+  },
+  {
+   "kind": "strap",
+   "name": "Right neckband",
+   "points": [
+    [
+     "neck",
+     180,
+     1.582
+    ],
+    [
+     "neck",
+     -150,
+     1.581
+    ],
+    [
+     "neck",
+     -120,
+     1.571
+    ],
+    [
+     "neck",
+     -95,
+     1.558
+    ],
+    [
+     "front",
+     -0.047,
+     1.522
+    ],
+    [
+     "front",
+     -0.029,
+     1.49
+    ],
+    [
+     "front",
+     -0.01,
+     1.456
+    ],
+    [
+     "front",
+     0.009,
+     1.428
+    ],
+    [
+     "front",
+     0.03,
+     1.402
+    ],
+    [
+     "front",
+     0.055,
+     1.375
+    ],
+    [
+     "front",
+     0.075,
+     1.35
+    ]
+   ],
+   "wide": 0.048,
+   "thick": 0.0022,
+   "gap": 0.004,
+   "spacing": 0.009,
+   "columns": 6,
+   "tile": "Linen",
+   "colour": "857B66",
+   "zone": "neck",
+   "hold": true,
+   "calm": 1.0,
+   "wear": 0.25,
+   "seed": 120,
+   "tight": 0.018
+  },
+  {
+   "kind": "strap",
+   "name": "Left neckband",
+   "points": [
+    [
+     "neck",
+     -171,
+     1.582
+    ],
+    [
+     "neck",
+     150,
+     1.581
+    ],
+    [
+     "neck",
+     120,
+     1.571
+    ],
+    [
+     "neck",
+     95,
+     1.558
+    ],
+    [
+     "front",
+     0.047,
+     1.522
+    ],
+    [
+     "front",
+     0.029,
+     1.49
+    ],
+    [
+     "front",
+     0.01,
+     1.456
+    ],
+    [
+     "front",
+     -0.009,
+     1.428
+    ],
+    [
+     "front",
+     -0.03,
+     1.402
+    ],
+    [
+     "front",
+     -0.055,
+     1.375
+    ],
+    [
+     "front",
+     -0.075,
+     1.35
+    ]
+   ],
+   "wide": 0.048,
+   "thick": 0.0022,
+   "gap": 0.0064,
+   "spacing": 0.009,
+   "columns": 6,
+   "tile": "Linen",
+   "colour": "857B66",
+   "zone": "neck",
+   "hold": true,
+   "calm": 1.0,
+   "wear": 0.25,
+   "seed": 121
+  },
+  {
+   "kind": "back_on"
+  },
+  {
+   "kind": "slip",
+   "name": "Right neckband",
+   "on": [
+    "Coat collar",
+    "Padded coat body"
+   ],
+   "keep": 0.05,
+   "whole": true
+  },
+  {
+   "kind": "slip",
+   "name": "Left neckband",
+   "on": [
+    "Coat collar",
+    "Padded coat body"
+   ],
+   "keep": 0.05,
+   "whole": true
+  },
+  {
+   "kind": "lay_under",
+   "names": [
+    "Right neckband",
+    "Left neckband"
+   ],
+   "under": "Coat collar",
+   "top": 1.47,
+   "behind": 0.004,
+   "fade": 0.022
+  },
+  {
+   "kind": "settle",
+   "on": [
+    "Hide yoke"
+   ],
+   "pieces": [
+    "Padded coat body"
+   ],
+   "body": false,
+   "gap": 0.004,
+   "reach": 0.016
+  },
+  {
+   "kind": "slim_legs",
+   "low": 0.415,
+   "high": 0.49,
+   "much": 0.02,
+   "inner": 0.5
+  },
+  {
+   "kind": "slim_legs",
+   "low": 0.415,
+   "high": 0.475,
+   "much": 0.019,
+   "inner": 1.0,
+   "sides": "l"
+  }
+ ],
+ "strip": [
+  "hip_l/Belt staple",
+  "hip_l/Saber sling"
+ ]
+}

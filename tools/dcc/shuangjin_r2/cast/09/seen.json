@@ -1,0 +1,30 @@
+[
+ {
+  "pose": "step_1",
+  "view_degrees": 315,
+  "piece": [
+   "Trouser leg_l",
+   "Body"
+  ],
+  "through": [
+   "Coat front",
+   "Coat front border"
+  ],
+  "limit_mm2": 1257,
+  "why": "the forward leg stands in the open front slit before the other half of the coat, no torn cloth; the hidden slit edge of that half ends unseen inside the leg, at most 31 mm from the edge (measured offline); accepted by the coordinator on the build pictures (walk0 from 315 degrees) of 27 December 2026"
+ },
+ {
+  "pose": "step_4",
+  "view_degrees": 45,
+  "piece": [
+   "Trouser leg_r",
+   "Body"
+  ],
+  "through": [
+   "Coat front",
+   "Coat front border"
+  ],
+  "limit_mm2": 1487,
+  "why": "the forward leg stands in the open front slit before the other half of the coat, no torn cloth; the hidden slit edge of that half ends unseen inside the leg, at most 38 mm from the edge (measured offline); accepted by the coordinator on the build pictures (walk3 from 45 degrees) of 27 December 2026"
+ }
+]

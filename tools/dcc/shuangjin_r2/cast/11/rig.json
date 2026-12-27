@@ -1,0 +1,23 @@
+{
+  "gear": {
+    "parent": "pelvis"
+  },
+  "tails": {
+    "Oxblood cord tail": {
+      "on": [
+        "Coat front left"
+      ],
+      "rounds": 4
+    },
+    "Oxblood cord tassel": {
+      "on": [
+        "Coat front left"
+      ],
+      "rounds": 1
+    }
+  },
+  "ease": {
+    "Hide yoke": 0.2
+  },
+  "cover": 2.5
+}

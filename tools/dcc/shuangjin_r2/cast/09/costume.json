@@ -1,0 +1,900 @@
+{
+ "plan": [
+  "strip Saddle, Hide cinch, Cinch piping and Peened stud once Rig puts the steelyard in the hand",
+  "shell and coat with one side vent, facing in Brocade at the hem",
+  "ring and strap: document case on a plain hide strap",
+  "belt, oxblood",
+  "limb_band as cuffs"
+ ],
+ "catalog": {
+  "back/Steelyard": {
+   "number": 1,
+   "islands": 1,
+   "purpose": "load on the back",
+   "modern": false,
+   "material": "Timber",
+   "dye": "623C28",
+   "centre": [
+    0.021,
+    0.206,
+    1.174
+   ],
+   "size": [
+    0.363,
+    0.066,
+    0.457
+   ]
+  },
+  "back/Scale ferrule": {
+   "number": 2,
+   "islands": 4,
+   "purpose": "load on the back",
+   "modern": false,
+   "material": "Bronze",
+   "dye": "967041",
+   "centre": [
+    0.021,
+    0.205,
+    1.174
+   ],
+   "size": [
+    0.371,
+    0.072,
+    0.464
+   ]
+  },
+  "back/Ferrule edge": {
+   "number": 3,
+   "islands": 4,
+   "purpose": "load on the back",
+   "modern": false,
+   "material": "Bronze",
+   "dye": "C49A5E",
+   "centre": [
+    0.016,
+    0.205,
+    1.18
+   ],
+   "size": [
+    0.361,
+    0.072,
+    0.451
+   ]
+  },
+  "back/Graduation": {
+   "number": 4,
+   "islands": 26,
+   "purpose": "load on the back",
+   "modern": false,
+   "material": "Bronze",
+   "dye": "C49A5E",
+   "centre": [
+    0.043,
+    0.212,
+    1.145
+   ],
+   "size": [
+    0.261,
+    0.037,
+    0.327
+   ]
+  },
+  "back/Saddle": {
+   "number": 5,
+   "islands": 2,
+   "purpose": "spacer block behind the shaft",
+   "modern": false,
+   "material": "Hide",
+   "dye": "53372A",
+   "centre": [
+    0.016,
+    0.172,
+    1.184
+   ],
+   "size": [
+    0.202,
+    0.073,
+    0.243
+   ]
+  },
+  "back/Hide cinch": {
+   "number": 6,
+   "islands": 2,
+   "purpose": "load on the back",
+   "modern": false,
+   "material": "Hide",
+   "dye": "53372A",
+   "centre": [
+    0.016,
+    0.204,
+    1.181
+   ],
+   "size": [
+    0.183,
+    0.051,
+    0.222
+   ]
+  },
+  "back/Cinch piping": {
+   "number": 7,
+   "islands": 4,
+   "purpose": "load on the back",
+   "modern": false,
+   "material": "Ramie",
+   "dye": "B39568",
+   "centre": [
+    0.016,
+    0.204,
+    1.181
+   ],
+   "size": [
+    0.179,
+    0.052,
+    0.216
+   ]
+  },
+  "back/Peened stud": {
+   "number": 8,
+   "islands": 2,
+   "purpose": "load on the back",
+   "modern": false,
+   "material": "Bronze",
+   "dye": "C49A5E",
+   "centre": [
+    0.016,
+    0.219,
+    1.179
+   ],
+   "size": [
+    0.142,
+    0.021,
+    0.179
+   ]
+  },
+  "back/Balance loop": {
+   "number": 9,
+   "islands": 3,
+   "purpose": "load on the back",
+   "modern": false,
+   "material": "Bronze",
+   "dye": "967041",
+   "centre": [
+    0.005,
+    0.211,
+    1.195
+   ],
+   "size": [
+    0.298,
+    0.072,
+    0.364
+   ]
+  },
+  "back/Lift loop": {
+   "number": 10,
+   "islands": 1,
+   "purpose": "load on the back",
+   "modern": false,
+   "material": "Hide",
+   "dye": "53372A",
+   "centre": [
+    -0.058,
+    0.225,
+    1.364
+   ],
+   "size": [
+    0.07,
+    0.034,
+    0.057
+   ]
+  },
+  "back/Hammered pan": {
+   "number": 11,
+   "islands": 1,
+   "purpose": "load on the back",
+   "modern": false,
+   "material": "Bronze",
+   "dye": "A87D49",
+   "centre": [
+    -0.098,
+    0.192,
+    1.104
+   ],
+   "size": [
+    0.196,
+    0.047,
+    0.195
+   ]
+  },
+  "back/Rolled rim": {
+   "number": 12,
+   "islands": 1,
+   "purpose": "load on the back",
+   "modern": false,
+   "material": "Bronze",
+   "dye": "C49A5E",
+   "centre": [
+    -0.098,
+    0.208,
+    1.104
+   ],
+   "size": [
+    0.201,
+    0.023,
+    0.2
+   ]
+  },
+  "back/Pan foot": {
+   "number": 13,
+   "islands": 1,
+   "purpose": "load on the back",
+   "modern": false,
+   "material": "Bronze",
+   "dye": "655737",
+   "centre": [
+    -0.098,
+    0.172,
+    1.101
+   ],
+   "size": [
+    0.082,
+    0.012,
+    0.082
+   ]
+  },
+  "back/Load hook": {
+   "number": 14,
+   "islands": 1,
+   "purpose": "load on the back",
+   "modern": false,
+   "material": "Bronze",
+   "dye": "46494B",
+   "centre": [
+    -0.118,
+    0.253,
+    1.35
+   ],
+   "size": [
+    0.022,
+    0.029,
+    0.027
+   ]
+  },
+  "back/Pan lug": {
+   "number": 15,
+   "islands": 3,
+   "purpose": "load on the back",
+   "modern": false,
+   "material": "Bronze",
+   "dye": "655737",
+   "centre": [
+    -0.091,
+    0.206,
+    1.122
+   ],
+   "size": [
+    0.18,
+    0.025,
+    0.169
+   ]
+  },
+  "back/Pan sling": {
+   "number": 16,
+   "islands": 3,
+   "purpose": "load on the back",
+   "modern": false,
+   "material": "Ramie",
+   "dye": "B39568",
+   "centre": [
+    -0.091,
+    0.232,
+    1.193
+   ],
+   "size": [
+    0.171,
+    0.069,
+    0.3
+   ]
+  },
+  "back/Weight tether": {
+   "number": 17,
+   "islands": 1,
+   "purpose": "load on the back",
+   "modern": false,
+   "material": "Ramie",
+   "dye": "933E2E",
+   "centre": [
+    0.135,
+    0.216,
+    0.996
+   ],
+   "size": [
+    0.008,
+    0.014,
+    0.06
+   ]
+  },
+  "back/Weight eye": {
+   "number": 18,
+   "islands": 1,
+   "purpose": "load on the back",
+   "modern": false,
+   "material": "Bronze",
+   "dye": "967041",
+   "centre": [
+    0.135,
+    0.213,
+    0.959
+   ],
+   "size": [
+    0.032,
+    0.009,
+    0.031
+   ]
+  },
+  "back/Bell weight": {
+   "number": 19,
+   "islands": 1,
+   "purpose": "load on the back",
+   "modern": false,
+   "material": "Bronze",
+   "dye": "655737",
+   "centre": [
+    0.135,
+    0.205,
+    0.91
+   ],
+   "size": [
+    0.07,
+    0.07,
+    0.081
+   ]
+  },
+  "back/Weight band": {
+   "number": 20,
+   "islands": 2,
+   "purpose": "load on the back",
+   "modern": false,
+   "material": "Bronze",
+   "dye": "C49A5E",
+   "centre": [
+    0.135,
+    0.206,
+    0.911
+   ],
+   "size": [
+    0.075,
+    0.074,
+    0.061
+   ]
+  },
+  "back/Folded saddle tie": {
+   "number": 21,
+   "islands": 4,
+   "purpose": "spacer that held the load off the back",
+   "modern": true,
+   "material": "Hide",
+   "dye": "573929",
+   "centre": [
+    0.016,
+    0.127,
+    1.184
+   ],
+   "size": [
+    0.172,
+    0.066,
+    0.208
+   ]
+  },
+  "back/Sash bearing": {
+   "number": 22,
+   "islands": 2,
+   "purpose": "spacer block on the sash",
+   "modern": true,
+   "material": "Hide",
+   "dye": "573929",
+   "centre": [
+    0.016,
+    0.123,
+    1.184
+   ],
+   "size": [
+    0.184,
+    0.06,
+    0.223
+   ]
+  },
+  "back/Bound seat": {
+   "number": 23,
+   "islands": 4,
+   "purpose": "binding of the spacer block",
+   "modern": true,
+   "material": "Ramie",
+   "dye": "8A6742",
+   "centre": [
+    0.016,
+    0.131,
+    1.184
+   ],
+   "size": [
+    0.178,
+    0.048,
+    0.211
+   ]
+  },
+  "harness/Shoulder webbing": {
+   "number": 24,
+   "islands": 1,
+   "purpose": "modern webbing brace",
+   "modern": true,
+   "material": "Hide",
+   "dye": "2D2B29",
+   "centre": [
+    -0.018,
+    0.007,
+    1.319
+   ],
+   "size": [
+    0.251,
+    0.34,
+    0.471
+   ]
+  },
+  "harness/Bound edge": {
+   "number": 25,
+   "islands": 2,
+   "purpose": "modern webbing brace",
+   "modern": true,
+   "material": "Ramie",
+   "dye": "4A4640",
+   "centre": [
+    -0.018,
+    0.007,
+    1.32
+   ],
+   "size": [
+    0.249,
+    0.342,
+    0.471
+   ]
+  },
+  "harness/Bent bronze keeper": {
+   "number": 26,
+   "islands": 1,
+   "purpose": "modern slider",
+   "modern": true,
+   "material": "Bronze",
+   "dye": "A88A55",
+   "centre": [
+    -0.02,
+    -0.155,
+    1.255
+   ],
+   "size": [
+    0.046,
+    0.009,
+    0.042
+   ]
+  },
+  "harness/Keeper bar": {
+   "number": 27,
+   "islands": 1,
+   "purpose": "modern slider",
+   "modern": true,
+   "material": "Bronze",
+   "dye": "A88A55",
+   "centre": [
+    -0.019,
+    -0.154,
+    1.254
+   ],
+   "size": [
+    0.034,
+    0.005,
+    0.026
+   ]
+  },
+  "harness/Tongue": {
+   "number": 28,
+   "islands": 1,
+   "purpose": "modern slider",
+   "modern": true,
+   "material": "Bronze",
+   "dye": "A88A55",
+   "centre": [
+    -0.015,
+    -0.157,
+    1.249
+   ],
+   "size": [
+    0.01,
+    0.008,
+    0.013
+   ]
+  }
+ },
+ "strip": [
+  "back/Saddle",
+  "back/Hide cinch",
+  "back/Cinch piping"
+ ],
+ "garments": [
+  {
+   "kind": "remove",
+   "low": 0.32,
+   "high": 1.04,
+   "even": true
+  },
+  {
+   "kind": "press",
+   "region": "trunk",
+   "low": 1.03,
+   "high": 1.17,
+   "depth": 0.007,
+   "passes": 50,
+   "soft": 0.02
+  },
+  {
+   "kind": "press",
+   "region": "arm",
+   "side": "l",
+   "low": 0.015,
+   "high": 0.19,
+   "depth": 0.012,
+   "passes": 50
+  },
+  {
+   "kind": "press",
+   "region": "arm",
+   "side": "r",
+   "low": 0.015,
+   "high": 0.19,
+   "depth": 0.012,
+   "passes": 50
+  },
+  {
+   "kind": "trousers",
+   "cut": 0.32,
+   "top": 0.97,
+   "colour": "2E2F31"
+  },
+  {
+   "kind": "coat",
+   "panels": [
+    [
+     -78,
+     78,
+     1.0,
+     "Coat front"
+    ],
+    [
+     64,
+     130,
+     1.0,
+     "Coat side left"
+    ],
+    [
+     120,
+     240,
+     1.0,
+     "Coat back"
+    ],
+    [
+     230,
+     296,
+     1.0,
+     "Coat side right"
+    ]
+   ],
+   "top": 1.07,
+   "colour": "33353A",
+   "lining": "29292B",
+   "length": 0.735,
+   "seed": 21,
+   "spacing": 0.0225,
+   "tile": "Linen",
+   "thick": 0.0034,
+   "hem": 0.0013,
+   "flare": [-0.5, 0.5, 0.4, 0.5],
+   "hang": 1.0,
+   "wave": 0.006,
+   "folds": 0.105,
+   "tucks": 0.006,
+   "bend": 0.7,
+   "mass": 0.5,
+   "over": 0.005,
+   "step_out": 0.003,
+   "border": {
+    "high": 0.085,
+    "gap": 0.014,
+    "tile": "Brocade",
+    "colour": "1E1F24"
+   },
+   "fade": "45474C",
+   "wear": 0.25
+  },
+  {
+   "kind": "sash",
+   "name": "Oxblood sash",
+   "hold": 0.005,
+   "z": 1.104,
+   "wide": 0.126,
+   "colour": "4A2826",
+   "seed": 6,
+   "folds": 3.0,
+   "depth": 0.006,
+   "tile": "Linen"
+  },
+  {
+   "kind": "belt",
+   "name": "Office belt",
+   "z": 1.092,
+   "wide": 0.038,
+   "colour": "2B211A",
+   "edge": "1A1410"
+  },
+  {
+   "kind": "clasp",
+   "name": "Belt clasp",
+   "at": [
+    "polar",
+    0,
+    1.092,
+    -0.001
+   ],
+   "size": [
+    0.048,
+    0.036
+   ],
+   "field": "33353A",
+   "seed": 71
+  },
+  {
+   "kind": "strap",
+   "name": "Belt tongue",
+   "points": [
+    [
+     "polar",
+     16,
+     1.092
+    ],
+    [
+     "polar",
+     17,
+     1.03
+    ],
+    [
+     "polar",
+     17,
+     0.84
+    ]
+   ],
+   "wide": 0.026,
+   "thick": 0.0032,
+   "colour": "2E2019",
+   "hold": false
+  },
+  {
+   "kind": "case",
+   "name": "Document case",
+   "at": [
+    "polar",
+    112,
+    0.985
+   ],
+   "long": 0.36,
+   "radius": 0.034,
+   "lean": 34.0,
+   "colour": "4A3526"
+  },
+  {
+   "kind": "strap",
+   "name": "Case strap",
+   "points": [
+    [
+     "ring",
+     "Document case upper"
+    ],
+    [
+     "back",
+     0.03,
+     1.24
+    ],
+    [
+     "back",
+     -0.105,
+     1.42
+    ],
+    [
+     "top",
+     -0.12,
+     0.01
+    ],
+    [
+     "front",
+     -0.085,
+     1.36
+    ],
+    [
+     "front",
+     0.055,
+     1.19
+    ],
+    [
+     "left",
+     -0.03,
+     1.1
+    ],
+    [
+     "ring",
+     "Document case lower"
+    ]
+   ],
+   "wide": 0.026,
+   "thick": 0.0035,
+   "colour": "4A3526",
+   "fold": [
+    0.04,
+    0.04
+   ],
+   "zone": "all",
+   "gap": 0.004,
+   "spacing": 0.016
+  },
+  {
+   "kind": "limb_band",
+   "name": "Right cuff",
+   "side": "r",
+   "joints": [
+    "lowerarm",
+    "hand"
+   ],
+   "at": [
+    0.146,
+    0.186
+   ],
+   "colour": "857B66",
+   "tile": "Linen",
+   "folds": 0.4,
+   "depth": 0.001,
+   "thick": 0.003,
+   "slope": 0.002,
+   "stiff": 0.4
+  },
+  {
+   "kind": "slim_legs",
+   "low": 0.335,
+   "high": 0.46,
+   "much": 0.078,
+   "inner": 0.45
+  },
+  {
+   "kind": "slit_at_rest",
+   "name": "Coat back",
+   "gap": 0.008,
+   "aside": -0.018
+  },
+  {
+   "kind": "vent",
+   "name": "Coat front",
+   "gap": 0.007,
+   "aside": 0.012
+  }
+ ],
+ "stance": {
+  "pelvis": [
+   [0.99985, 0.0, -0.01745, 0.06119],
+   [0.0, 1.0, 0.0, -0.04856],
+   [0.01745, 0.0, 0.99985, -0.00287]
+  ],
+  "spine_01": [
+   [0.99983, 0.00632, -0.01744, 0.0612],
+   [-0.00628, 0.99998, 0.00209, -0.05087],
+   [0.01745, -0.00198, 0.99985, -0.00288]
+  ],
+  "spine_02": [
+   [0.99971, 0.01685, -0.01738, 0.06114],
+   [-0.01675, 0.99984, 0.00558, -0.055],
+   [0.01747, -0.00529, 0.99983, -0.00287]
+  ],
+  "spine_03": [
+   [0.99942, 0.02948, -0.01726, 0.06096],
+   [-0.02932, 0.99952, 0.00977, -0.06028],
+   [0.01754, -0.00926, 0.9998, -0.00282]
+  ],
+  "spine_04": [
+   [0.99897, 0.04211, -0.01708, 0.06065],
+   [-0.04187, 0.99903, 0.01396, -0.06589],
+   [0.01765, -0.01323, 0.99976, -0.00273]
+  ],
+  "spine_05": [
+   [0.99847, 0.05263, -0.0169, 0.06031],
+   [-0.05233, 0.99848, 0.01744, -0.07086],
+   [0.01779, -0.01653, 0.99971, -0.00264]
+  ],
+  "neck_01": [
+   [0.99403, 0.10588, -0.02634, 0.07463],
+   [-0.10626, 0.99425, -0.01358, -0.024],
+   [0.02475, 0.01629, 0.99956, -0.00238]
+  ],
+  "neck_02": [
+   [0.98511, 0.16731, -0.03945, 0.0955],
+   [-0.16915, 0.98437, -0.04911, 0.03094],
+   [0.03062, 0.05506, 0.99801, 0.00037]
+  ],
+  "head": [
+   [0.96068, 0.26949, -0.06689, 0.14099],
+   [-0.27547, 0.95527, -0.1076, 0.12359],
+   [0.0349, 0.1218, 0.99194, 0.01121]
+  ],
+  "clavicle_l": [
+   [0.96469, 0.26076, -0.03711, 0.0939],
+   [-0.26005, 0.96532, 0.02289, -0.07202],
+   [0.04179, -0.01243, 0.99905, -0.00246]
+  ],
+  "upperarm_l": [
+   [0.02993, 0.7, 0.71352, -0.83761],
+   [-0.71995, 0.51028, -0.47041, 0.74435],
+   [-0.69338, -0.49962, 0.51924, 0.84628]
+  ],
+  "lowerarm_l": [
+   [-0.63283, 0.43544, 0.64024, -0.40949],
+   [-0.72923, -0.05722, -0.68187, 1.07245],
+   [-0.26028, -0.8984, 0.35374, 0.89313]
+  ],
+  "hand_l": [
+   [-0.89049, 0.06672, 0.45009, 0.02558],
+   [-0.45203, -0.24274, -0.85834, 1.13714],
+   [0.05199, -0.9678, 0.24631, 0.83827]
+  ],
+  "clavicle_r": [
+   [0.99904, -0.02587, 0.03544, -0.01797],
+   [0.02522, 0.99951, 0.01879, -0.07001],
+   [-0.03591, -0.01788, 0.9992, -0.00386]
+  ],
+  "upperarm_r": [
+   [0.42424, -0.86658, -0.26278, 0.33117],
+   [0.89484, 0.44568, -0.02511, 0.17143],
+   [0.13888, -0.2245, 0.96453, 0.08485]
+  ],
+  "lowerarm_r": [
+   [-0.29055, -0.64612, -0.70577, 0.61381],
+   [0.95686, -0.19825, -0.21242, 0.48958],
+   [-0.00267, -0.73703, 0.67585, 0.44586]
+  ],
+  "hand_r": [
+   [-0.86336, -0.15016, -0.48173, -0.07571],
+   [0.50455, -0.26874, -0.82049, 1.05671],
+   [-0.00625, -0.95144, 0.30778, 0.96474]
+  ],
+  "thigh_l": [
+   [0.99858, 0.04439, 0.02948, 0.01639],
+   [-0.04354, 0.99864, -0.02877, -0.01717],
+   [-0.03072, 0.02745, 0.99915, 0.00206]
+  ],
+  "calf_l": [
+   [0.99639, 0.03716, 0.07638, -0.0072],
+   [-0.02978, 0.99498, -0.09554, 0.01461],
+   [-0.07954, 0.09292, 0.99249, 0.01376]
+  ],
+  "foot_l": [
+   [0.99691, -0.07854, -0.0, 0.00127],
+   [0.07854, 0.99691, -0.0, -0.01369],
+   [-0.0, -0.0, 1.0, -0.0]
+  ],
+  "thigh_r": [
+   [0.99607, -0.05032, 0.07295, -0.02503],
+   [0.05432, 0.99706, -0.05398, 0.00893],
+   [-0.07002, 0.05773, 0.99587, -0.00918]
+  ],
+  "calf_r": [
+   [0.99795, -0.05104, 0.03863, -0.00743],
+   [0.05176, 0.9985, -0.01796, -0.00962],
+   [-0.03765, 0.01992, 0.99909, -0.00681]
+  ],
+  "foot_r": [
+   [0.99421, 0.10744, 0.0, -0.00952],
+   [-0.10744, 0.99421, 0.0, -0.0376],
+   [0.0, 0.0, 1.0, -0.0]
+  ]
+ }
+}

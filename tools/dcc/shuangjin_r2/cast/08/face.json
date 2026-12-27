@@ -1,0 +1,20 @@
+{
+  "iris": [102, 62, 34],
+  "iris_tile": 0,
+  "sclera_tile": 1,
+  "mend": [
+    {"turn": 45, "at": [173, 70, 9], "steps": 6}
+  ],
+  "lips": [79, 166],
+  "beard_deep": 52,
+  "marks": [
+    {"do": "heal", "at": [116, 21, 12, 16], "amount": 0.75},
+    {"do": "dull", "at": [68, 33, 36, 15], "turn": -14, "reach": 2.5, "above": 3, "amount": 0.7},
+    {"do": "dull", "at": [184, 33, 36, 15], "turn": 14, "reach": 2.5, "above": 3, "amount": 0.7},
+    {"do": "clean", "at": [182, 178, 24, 3.2], "turn": 32, "amount": 0.8},
+    {"do": "even", "at": [128, 128, 1, 1], "amount": 0.17, "hue": 0.8},
+    {"do": "heal", "at": [42, 136, 20, 18], "amount": 0.25},
+    {"do": "tint", "at": [100, 100, 50, 66], "to": [184, 122, 97], "amount": 0.62, "pale": true, "soft": 0.7, "skin": true, "view": -80},
+    {"do": "cover", "poly": [[19,69],[26,65],[34,59],[43,53],[46,56],[38,64],[32,70],[25,71]], "view": -100}
+  ]
+}

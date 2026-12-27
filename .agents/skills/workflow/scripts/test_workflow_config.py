@@ -255,7 +255,7 @@ class TestWorkflowConfig(unittest.TestCase):
         pipeline["remediation"]["technical-artist"]["fallback"] = {"providerInstanceId": "", "model": None, "options": []}
         pipeline["escalation"].update(rolePrompt="../escape-role.md", maxRounds=0)
         pipeline["remediationRouting"] = {"code": "nobody", "art": "technical-artist", "artPathPrefixes": ["../escape/"]}
-        pipeline["dispatch"] = {"allowedAuthors": [], "maxConcurrentRemediations": 0, "maxDispatchAttempts": 0}
+        pipeline["dispatch"] = {"allowedAuthors": [], "maxConcurrentRemediations": 0, "maxDispatchAttempts": 0, "usageCooldownMinutes": 0}
         pipeline["maxParallelWorkers"] = 0
         pipeline["mergeMethod"] = "cherry-pick"
         pipeline["techDebtFile"] = "../escape.md"
@@ -271,7 +271,7 @@ class TestWorkflowConfig(unittest.TestCase):
                 "remediation.implementer: rolePrompt", "remediation.technical-artist.fallback", "remediationRouting: route",
                 "escalation: rolePrompt", "escalation.maxRounds",
                 "remediationRouting.artPathPrefixes", "dispatch.allowedAuthors", "dispatch.maxConcurrentRemediations",
-                "dispatch.maxDispatchAttempts", "maxParallelWorkers", "mergeMethod", "techDebtFile", "gates",
+                "dispatch.maxDispatchAttempts", "dispatch.usageCooldownMinutes", "maxParallelWorkers", "mergeMethod", "techDebtFile", "gates",
                 "trigger.mode", "trigger.workflow", "trigger.webhookTaskId", "release.enabled", "release.clientConfig",
                 "release.buildPathPrefixes", "release.artifactPrefix",
             )),
@@ -361,12 +361,17 @@ class TestWorkflowConfig(unittest.TestCase):
         for retired in ("council", "documentation", "gateRunner"):
             self.assertNotIn(retired, rp)
         self.assertEqual(rp["maxParallelWorkers"], 3)
-        self.assertEqual(rp["coordinator"]["options"], {"reasoningEffort": "high", "serviceTier": "default"})
+        self.assertEqual(
+            [rp["coordinator"][k] for k in ("providerInstanceId", "model", "options")],
+            ["claudeAgent", "claude-opus-5-6", {"effort": "high"}],
+        )
         self.assertEqual(
             [rp["escalation"][k] for k in ("providerInstanceId", "model", "options", "maxRounds")],
             ["claudeAgent", "claude-opus-5-6", {"effort": "high"}, 3],
         )
         rem = rp["remediation"]
+        for slot in (rp["coordinator"], rp["escalation"], *rem.values()):
+            self.assertNotEqual(slot["fallback"]["providerInstanceId"], slot["providerInstanceId"], "its usage runs out together")
         self.assertEqual(
             [rem["implementer"][k] for k in ("providerInstanceId", "model", "options")],
             ["claudeAgent", "claude-opus-5-6", {"effort": "high"}],

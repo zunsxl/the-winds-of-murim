@@ -1,0 +1,285 @@
+{
+ "Brocade": {
+  "width_m": 0.108,
+  "about": "silk with small woven medallions, for jackets and trims",
+  "maps": [
+   "D",
+   "N",
+   "ORM"
+  ],
+  "mean_linear": [
+   0.7383,
+   0.7383,
+   0.7383
+  ],
+  "mean_rough": 0.67
+ },
+ "Bronze": {
+  "width_m": 0.12,
+  "about": "cast bronze with patina",
+  "maps": [
+   "D",
+   "N",
+   "ORM"
+  ],
+  "mean_linear": [
+   0.6429,
+   0.653,
+   0.6593
+  ],
+  "mean_rough": 0.416
+ },
+ "Ceramic": {
+  "width_m": 0.14,
+  "about": "crackled celadon glaze",
+  "maps": [
+   "D",
+   "N",
+   "ORM"
+  ],
+  "mean_linear": [
+   0.7702,
+   0.7702,
+   0.7702
+  ],
+  "mean_rough": 0.193
+ },
+ "Damask": {
+  "width_m": 0.24,
+  "about": "silk with a large woven vine, for robes",
+  "maps": [
+   "D",
+   "N",
+   "ORM"
+  ],
+  "mean_linear": [
+   0.7645,
+   0.7645,
+   0.7645
+  ],
+  "mean_rough": 0.623
+ },
+ "Drape": {
+  "width_m": 0.72,
+  "about": "folds for hemp, linen, silk and quilting",
+  "maps": [
+   "N",
+   "ORM"
+  ],
+  "mean_ridge": 0.063,
+  "mean_hollow": 0.12
+ },
+ "Fray": {
+  "width_m": 0.32,
+  "maps": [
+   "DA",
+   "N"
+  ],
+  "about": "four hem strips, seamless in U, cloth at the top and threads hanging down",
+  "strips_v_top_to_bottom": {
+   "tidy fringe": [
+    1.0,
+    0.75
+   ],
+   "worn edge": [
+    0.75,
+    0.5
+   ],
+   "torn edge with holes": [
+    0.5,
+    0.25
+   ],
+   "long loose threads": [
+    0.25,
+    0.0
+   ]
+  }
+ },
+ "Hemp": {
+  "width_m": 0.16,
+  "about": "hand-spun hemp or ramie, plain weave with slubs",
+  "maps": [
+   "D",
+   "N",
+   "ORM"
+  ],
+  "mean_linear": [
+   0.6594,
+   0.6594,
+   0.6594
+  ],
+  "mean_rough": 0.872
+ },
+ "Hide": {
+  "width_m": 0.72,
+  "about": "waves, creases and scuffs for leather",
+  "maps": [
+   "N",
+   "ORM"
+  ],
+  "mean_ridge": 0.158,
+  "mean_hollow": 0.11
+ },
+ "Iron": {
+  "width_m": 0.16,
+  "about": "forged iron with hammer facets and fire scale",
+  "maps": [
+   "D",
+   "N",
+   "ORM"
+  ],
+  "mean_linear": [
+   0.558,
+   0.537,
+   0.5166
+  ],
+  "mean_rough": 0.463
+ },
+ "Lacquer": {
+  "width_m": 0.2,
+  "about": "rubbed lacquer with brush waves and hairline scratches",
+  "maps": [
+   "D",
+   "N",
+   "ORM"
+  ],
+  "mean_linear": [
+   0.7975,
+   0.7975,
+   0.7975
+  ],
+  "mean_rough": 0.304
+ },
+ "Leather": {
+  "width_m": 0.15,
+  "about": "ox hide with pebbles, pores and creases",
+  "maps": [
+   "D",
+   "N",
+   "ORM"
+  ],
+  "mean_linear": [
+   0.6216,
+   0.6216,
+   0.6216
+  ],
+  "mean_rough": 0.521
+ },
+ "Linen": {
+  "width_m": 0.112,
+  "about": "finer linen, plain weave",
+  "maps": [
+   "D",
+   "N",
+   "ORM"
+  ],
+  "mean_linear": [
+   0.7243,
+   0.7243,
+   0.7243
+  ],
+  "mean_rough": 0.781
+ },
+ "Quilt": {
+  "width_m": 0.15,
+  "about": "linen quilted in lozenges with running stitches",
+  "maps": [
+   "D",
+   "N",
+   "ORM"
+  ],
+  "mean_linear": [
+   0.7305,
+   0.7305,
+   0.7305
+  ],
+  "mean_rough": 0.822
+ },
+ "Rope": {
+  "width_m": 0.048,
+  "about": "three-strand laid rope up V, one wrap in U",
+  "maps": [
+   "D",
+   "N",
+   "ORM"
+  ],
+  "mean_linear": [
+   0.6102,
+   0.6102,
+   0.6102
+  ],
+  "mean_rough": 0.846
+ },
+ "Silk": {
+  "width_m": 0.108,
+  "about": "silk twill with uneven weft",
+  "maps": [
+   "D",
+   "N",
+   "ORM"
+  ],
+  "mean_linear": [
+   0.8118,
+   0.8118,
+   0.8118
+  ],
+  "mean_rough": 0.639
+ },
+ "Straw": {
+  "width_m": 0.24,
+  "maps": [
+   "DA",
+   "N"
+  ],
+  "about": "eight upright bundles, dense to thin, roots at the top",
+  "lanes_u": [
+   [
+    0.0,
+    0.125
+   ],
+   [
+    0.125,
+    0.25
+   ],
+   [
+    0.25,
+    0.375
+   ],
+   [
+    0.375,
+    0.5
+   ],
+   [
+    0.5,
+    0.625
+   ],
+   [
+    0.625,
+    0.75
+   ],
+   [
+    0.75,
+    0.875
+   ],
+   [
+    0.875,
+    1.0
+   ]
+  ]
+ },
+ "Timber": {
+  "width_m": 0.16,
+  "about": "plain-sawn timber, grain up V",
+  "maps": [
+   "D",
+   "N",
+   "ORM"
+  ],
+  "mean_linear": [
+   0.6057,
+   0.6057,
+   0.6057
+  ],
+  "mean_rough": 0.589
+ }
+}

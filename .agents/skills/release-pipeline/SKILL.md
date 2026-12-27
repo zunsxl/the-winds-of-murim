@@ -73,7 +73,8 @@ Call `orchestrator_capabilities` once. Then start **all** entries of `workers` t
 - `escalation` resolves every conflict with `main`, and fixes findings in the same files. Never give a conflict to another worker.
 - `technical-artist` takes 3D models, art, materials, effects, lighting and the scripts that build them. `implementer` takes everything else: systems, mechanics, controls, tools, data and tests. The script has already routed them.
 - You may move a finding between workers before you start them, for example to keep a failing test with the worker who owns the code it exercises. Say so in both tasks. Never exceed three workers and never give two workers one file.
-- If a worker's model is unavailable, use that entry's `fallback` once. Without a fallback, leave its findings open.
+- If a worker's model is unavailable, or the worker stops because its provider ran out of usage, credits or quota, start that entry's `fallback` once with the same `task`. It works in the same checkout, so tell it that a stopped worker may have left partial edits in its files. This does not count as a second round.
+- If the fallback cannot run either, do that brief yourself, within the same files and rules.
 
 Wait for every worker. This was the one pass, so do not send a second round for findings. A conflict is the exception, and `verify` asks for it. You may only make a small edit to join their work, such as an import that a rename in another worker's file needs.
 
@@ -105,7 +106,7 @@ Always run this, whatever happened:
 python -B $flowScript finish @lease --outcome <outcome> --reason '<one sentence, or empty>'
 ```
 
-`<outcome>` is `merged`, `held`, `moved` or `failed`. The script checks with GitHub whether the PR really merged, comments on the PR, reports to the dispatcher through the PR's `release-pipeline` status and wakes the queue. After `failed`, the pipeline tries again on its own, up to three times.
+`<outcome>` is `merged`, `held`, `moved` or `failed`. (`exhausted` is for the dispatcher, when this thread itself ran out of usage.) The script checks with GitHub whether the PR really merged, comments on the PR, reports to the dispatcher through the PR's `release-pipeline` status and wakes the queue. After `failed`, the pipeline tries again on its own, up to three times.
 
 End with a short report in this thread: what was fixed, what went to tech debt, and whether the PR merged.
 

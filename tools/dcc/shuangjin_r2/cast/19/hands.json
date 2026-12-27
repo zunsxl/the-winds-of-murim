@@ -1,0 +1,4 @@
+{
+  "build": {"girth": 1.04, "knuckle": 1, "tendon": 1, "palm": 1.02},
+  "cuffs": {"both": {"at": 0.06, "garment": "cuffs", "width": 0.016, "thick": 0.0026}}
+}

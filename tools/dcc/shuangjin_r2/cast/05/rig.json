@@ -1,0 +1,51 @@
+{
+  "tails": {
+    "Jacket facing": {
+      "on": [
+        "Silk jacket"
+      ]
+    },
+    "Caddy cord rib 1": {
+      "on": [
+        "Equipment"
+      ],
+      "rounds": 0
+    },
+    "Caddy cord rib 2": {
+      "on": [
+        "Equipment"
+      ],
+      "rounds": 0
+    },
+    "Caddy cord rib 3": {
+      "on": [
+        "Equipment"
+      ],
+      "rounds": 0
+    },
+    "Caddy cord rib 4": {
+      "on": [
+        "Equipment"
+      ],
+      "rounds": 0
+    },
+    "Caddy cord hanger": {
+      "on": [
+        "Equipment"
+      ],
+      "rounds": 0
+    },
+    "Caddy cord knot": {
+      "on": [
+        "Equipment"
+      ],
+      "rounds": 0
+    },
+    "Caddy cord knot end": {
+      "on": [
+        "Equipment"
+      ],
+      "rounds": 0
+    }
+  }
+}

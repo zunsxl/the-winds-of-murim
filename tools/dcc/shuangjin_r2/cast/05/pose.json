@@ -1,0 +1,47 @@
+{
+  "props": {
+    "caddy": {
+      "hand": "l",
+      "grip": "cup",
+      "islands": [2, 3, 4, 9, 10],
+      "axis": {"island": 3, "flat": true},
+      "fit": {"axis": [0, 0, 1], "front": [1, 0, 0], "at": [1.0, 0.02, 0.6], "seat": [0, 0, -1]},
+      "kg": 0.5
+    },
+    "lid": {
+      "hand": "r",
+      "grip": "pinch",
+      "islands": [5, 6],
+      "axis": {"island": 5, "flat": true},
+      "grip_at": 0.024,
+      "fit": {"axis": [-0.1, -0.1, -1]},
+      "kg": 0.1
+    }
+  },
+  "clear": [0, 1, 7, 8, 11, 12, 13],
+  "weight": {"leg": "r", "share": 0.62, "bend": 3},
+  "hips": {"turn": 3, "list": 2},
+  "spine": {"pitch": -3, "lean": 0, "turn": -2},
+  "head": {"turn": 3, "nod": -6, "tilt": 0},
+  "feet": {"l": {"out": 18, "at": [0.01, -0.05]}, "r": {"out": 14, "at": [0, 0.01]}},
+  "arms": {
+    "l": {
+      "at": [0.153, -0.4, 1.117],
+      "axis": [0.0, 0.0, 1.0],
+      "front": [-0.83, -0.54, 0.0],
+      "elbow": [1, -0.6, 0.2],
+      "shoulder": [3.6, 15.6],
+      "clear": true
+    },
+    "r": {
+      "at": [0.103, -0.4, 1.247],
+      "axis": [0, 0, 1],
+      "face": [-0.9, -0.22, -0.36],
+      "shoulder": [5.8, 16.0],
+      "order": 1,
+      "clear": true,
+      "elbow": [-1, 0.8, 0.2]
+    }
+  },
+  "clips": {"walk": {"step": 0.5, "hold": ["l", "r"]}, "raise": {"together": 0.12}}
+}

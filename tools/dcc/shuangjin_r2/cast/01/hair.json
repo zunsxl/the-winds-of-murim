@@ -1,0 +1,36 @@
+{
+ "dye": "473f3a", "tone": 0.2, "scalp": 0.18, "grey": 0.0,
+ "masses": [
+  {"name": "nape", "gate": {"light": 82, "chroma": 44},
+   "take": [{"side": "left", "poly": [[163, 48],[190, 47],[215, 43],[243, 39],[243, 6],[224, -16],[195, -21],[174, -12],[167, 4],[166, 25]]}],
+   "goal": [{"side": "left", "poly": [[155, 38],[185, 37],[215, 35],[250, 27],[250, 80],[155, 80]]}],
+   "sink": 2.0, "taper": 12, "fair": 8, "ledge": 14, "fade": 20,
+   "layers": [{"kind": "base", "count": 80, "ragged": 20, "rise": 14, "width": [8, 12], "length": [48, 80], "lift": [-0.4, 0.5]},
+            {"kind": "lock", "count": 105, "ragged": 34, "rise": 14, "width": [4, 7], "length": [36, 72], "lift": [0.3, 1.6]},
+            {"kind": "fly", "count": 34, "width": [3, 4], "length": [30, 70], "lift": [1, 2.4], "bow": [0, 3], "under": 8, "tuck": -5}],
+   "hairline": [{"count": 220, "length": [6, 15], "fall": [0, 0.1, -1.8], "shift": [-16, 4], "up": [0.1, 0.9]},
+              {"count": 300, "length": [12, 26], "up": [0.2, 1.5], "shift": [-7, 12]}]},
+  {"name": "temple_l", "gate": {"light": 125, "chroma": 72}, "keep": 0.5, "small": 12, "fade": 6, "cover": 1.25,
+   "take": [{"side": "left", "poly": [[80, 72],[100, 66],[125, 58],[139, 54],[136, 44],[129, 36],[122, 32],[104, 38],[92, 47],[84, 58]], "depth": [50, 125]}],
+   "goal": [{"side": "left", "poly": [[70, 63],[100, 57],[125, 50],[142, 46],[142, 85],[70, 90]]}],
+   "strokes": [{"line": [[74, 92, 42],[79, 108, 46],[84, 128, 52]], "reach": 16}],
+   "grow": "all", "free": true,
+   "layers": [{"kind": ["lock", "base"], "layer": "base", "count": 51, "width": [6, 10], "length": [28, 52], "lift": [-0.2, 0.9], "under": 7, "tuck": -5},
+            {"kind": ["lip", "lock"], "layer": "lock", "count": 51, "width": [4, 6], "length": [18, 40], "lift": [0.5, 1.8], "under": 7, "tuck": -5},
+            {"kind": "fly", "count": 10, "width": [3, 4], "length": [20, 40], "lift": [1, 2.4], "under": 3, "tuck": -6}],
+   "hairline": [{"count": 128, "length": [8, 17], "up": [0.1, 0.8], "shift": [-4, 3]}]},
+  {"name": "temple_r", "gate": {"light": 125, "chroma": 72}, "keep": 0.5, "small": 12, "fade": 6, "cover": 1.25,
+   "take": [{"side": "right", "poly": [[78, 72],[100, 66],[125, 60],[139, 56],[134, 44],[127, 36],[122, 24],[104, 24],[90, 38],[82, 56]], "depth": [-125, -50]}],
+   "goal": [{"side": "right", "poly": [[70, 65],[100, 59],[125, 53],[142, 48],[142, 85],[70, 90]]}],
+   "strokes": [{"line": [[-74, 92, 42],[-79, 108, 46],[-84, 128, 54]], "reach": 16}],
+   "grow": "all", "free": true,
+   "layers": [{"kind": ["lock", "base"], "layer": "base", "count": 51, "width": [6, 10], "length": [28, 52], "lift": [-0.2, 0.9], "under": 7, "tuck": -5},
+            {"kind": ["lip", "lock"], "layer": "lock", "count": 51, "width": [4, 6], "length": [18, 40], "lift": [0.5, 1.8], "under": 7, "tuck": -5},
+            {"kind": "fly", "count": 10, "width": [3, 4], "length": [20, 40], "lift": [1, 2.4], "under": 3, "tuck": -6}],
+   "hairline": [{"count": 128, "length": [8, 17], "up": [0.1, 0.8], "shift": [-4, 3]}]}
+ ],
+ "brows": [
+  {"line": [[15.4, 56.1, 7.5],[26.0, 59.0, 9.6],[36.7, 62.6, 9.7],[47.4, 63.7, 8.8],[58.1, 62.7, 5.3]], "lean": [40, -12], "count": 90, "length": [6, 11], "width": [2.4, 3.6], "up": [0.1, 0.7], "even": 1.0, "dye": "5c4030"},
+  {"line": [[-14.6, 59.2, 6.5],[-25.5, 62.1, 8.2],[-36.3, 63.6, 8.3],[-47.1, 64.5, 7.6],[-58.0, 63.5, 4.6]], "lean": [40, -12], "count": 90, "length": [6, 11], "width": [2.4, 3.6], "up": [0.1, 0.7], "even": 1.0, "dye": "5c4030"}
+ ]
+}

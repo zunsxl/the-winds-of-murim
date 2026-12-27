@@ -1,0 +1,13 @@
+{
+  "iris": [105, 65, 35],
+  "iris_tile": 5,
+  "sclera_tile": 0,
+  "lash": 6.6,
+  "lash_count": 38,
+  "lash_curl": 0.85,
+  "pores": 0.55,
+  "marks": [
+    {"do": "clean", "at": [158, 116, 42, 15], "turn": 6, "from": "left", "amount": 0.95, "soft": 0.35, "skin": true, "view": 80},
+    {"do": "clean", "at": [126, 152, 17, 30], "amount": 0.95, "soft": 0.5, "skin": true, "view": -80}
+  ]
+}

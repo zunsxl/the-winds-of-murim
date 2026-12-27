@@ -1,0 +1,12 @@
+{
+ "cover": 2.5,
+ "ease": {
+  "Jacket skirt left": 0.3,
+  "Jacket skirt right": 0.3
+ },
+ "gear": {
+  "share": {
+   "thigh_r": 0.05
+  }
+ }
+}

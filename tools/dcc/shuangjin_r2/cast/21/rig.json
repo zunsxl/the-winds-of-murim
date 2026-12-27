@@ -1,0 +1,16 @@
+{
+  "tails": {
+    "Sash knot tail 1": {
+      "on": [
+        "Over apron"
+      ]
+    },
+    "Sash knot tail 2": {
+      "on": [
+        "Over apron",
+        "Under apron",
+        "Gathered skirt"
+      ]
+    }
+  }
+}

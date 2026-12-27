@@ -1,38 +1,93 @@
 # Character baseline
 
-**Measured against Phantom Blade Zero** · 26 December 2026 · [Where we stand](#where-we-stand) · [What light explains](#what-light-explains) · [What it cannot explain](#what-light-cannot-explain) · [How PBZ does it](#how-pbz-makes-its-characters) · [Target frames](#target-frames) · [Order of work](#suggested-order-of-work) · [Evidence](#evidence-and-limits)
+**Raised after the first nine finished residents** · 27 December 2026 · [Where we stand](#where-we-stand) · [What the nine prove](#what-the-nine-prove) · [The next bar](#the-next-bar) · [What numbers miss](#what-numbers-miss) · [How PBZ does it](#how-pbz-makes-its-characters) · [Target frames](#target-frames) · [Order of work](#order-of-work) · [Evidence](#evidence-and-limits)
 
-Use this file to see how far the cast is from *Phantom Blade Zero* (PBZ) and which published frames to compare against. It covers the 24 Shuangjin residents and the Hua Yan study at revision `98285c04b`. Numbers such as 24 are resident IDs.
+Use this file to see how far the cast is from *Phantom Blade Zero* (PBZ), what our best models now prove, and what the next model has to beat. Numbers such as 24 are resident IDs.
 
-**Beside townspeople our faces are close. Hair, cloth and pose are not.** Our cast has more variety than PBZ's ordinary people, and its eyes hold up at talking distance. Beside PBZ's main characters nothing is level or ahead. About half of the full-figure gap is light and colour, by eye.
+**The second pass closed much of the gap in construction. The gap in finish remains.** Skirts, coat tails, aprons, sashes, armour, hands and stances are now built. Hair, the fall of cloth, wear and colour are what still give our people away beside PBZ.
 
-**What binds.** The [character model minimum](character-model-standard.md) holds the approved rules, including the [target](character-model-standard.md#target) that uses the frames below. [Dark wuxia](decisions.md#character-direction) sets the look. The findings here are evidence, and the [order of work](#suggested-order-of-work) is a suggestion.
+**What binds.** The [character model minimum](character-model-standard.md) holds the approved rules, including the [raised floor](character-model-standard.md#raised-floor) that came out of this examination and the [target](character-model-standard.md#target) that uses the frames below. [Dark wuxia](decisions.md#character-direction) sets the look. The [next bar](#the-next-bar) is the goal for new work and for the rest of the second pass. It fails no model by itself.
 
 ## Where we stand
 
-One reviewer judged the still images without seeing the other notes.
+**Examined:** 03, 05, 06, 08, 09, 11, 15, 18 and 24 of the [second pass](../ArtSource/Characters/ShuangjinR2/README.md), the residents whose pictures were accepted by 27 December 2026. The other 15 are in the repository too and [listed with their open faults](../ArtSource/Characters/ShuangjinR2/README.md#state-of-every-person).
 
-| Feature | Residents beside PBZ townspeople | Fighters and Hua Yan beside PBZ main characters |
+![The nine finished residents, front and back](../ArtSource/Characters/ShuangjinR2/previews/finished.webp)
+
+| Feature | First set beside PBZ townspeople | The nine beside PBZ townspeople | What still gives it away |
+|---|---|---|---|
+| Variety | **Ahead** | **Ahead** | Boots and flat shoes repeat |
+| Eyes | **Level** at talking distance | **Level** | |
+| Pose | **Well behind** | Slightly behind | Upright and square. PBZ's farmer stoops under his load |
+| Hands | Behind | Slightly behind | They hold and rest. Knuckles and nails are soft up close |
+| Costume design | Behind | Slightly behind | Little is torn, tucked or mended out of need |
+| Material separation | Behind | Slightly behind | Dyed cloth still shares one dry finish |
+| Face | Slightly behind | Slightly behind | One strong expression, held still |
+| Skin | Behind | Behind | Patches of red and brown instead of pores |
+| Silhouette | Behind | Behind | Round, inflated shoulders and upper sleeves, mostly where the old sculpted jacket remains |
+| Colour | Behind | Behind | 05, 06, 08 and 18 are too bright for Dark wuxia |
+| Cloth | **Well behind** | Behind | Smooth planes. Folds do not start at the ties, elbows and armpits |
+| Hair | **Well behind** | Behind | Ropey locks of one width, a hard hairline, blunt beards |
+
+The first score is that of 26 December, by one reviewer who saw no other notes. The second score and the last column are a reading by the coordinator **who directed the second pass**. They compare Blender studio renders with PBZ gameplay. Treat them as a work list, never as a verdict. The [independent readings](character-model-standard.md#target) in Unreal are still missing.
+
+**Beside PBZ's main characters nothing is level.** The watchman (24) comes closest: overlapping metal scales, a torn cloak and a loaded belt. His cloak, hair and boots are still behind the hero dress frames.
+
+### What the examination measured
+
+| | First set | The nine |
 |---|---|---|
-| Variety | **Ahead** | Behind |
-| Eyes | **Level** at talking distance | Behind |
-| Face | Slightly behind | Behind |
-| Skin | Behind | Well behind |
-| Costume design | Behind | Well behind |
-| Material separation | Behind | Behind |
-| Hands | Behind | Behind |
-| Silhouette | Behind | Well behind |
-| Colour | Behind | Behind |
-| Hair | **Well behind**, beards behind | Well behind |
-| Cloth | **Well behind**, behind in matched light | Well behind |
-| Pose | **Well behind**, behind once preview poses are allowed for | Well behind |
+| Triangles at full detail | 90,000 to 101,000 | 127,000 to 209,000 |
+| Clothes | Part of the body's single skin | New layers with 28,000 to 111,000 triangles. **Not everything is new:** between 0.4 m² (18) and 1.5 m² (09) of old cloth, footwear and headwear stays on the body surface. On 03, 06, 09, 15 and 24 that includes large parts of the upper garments |
+| Detail on new cloth | 8 to 23 texture pixels per cm | **127 to 196** |
+| Detail on what is left of the body map: hands, forearms, shoes, remaining jackets and collars | 8 to 21 | 16 to 21. **A close view needs about 24** |
+| Detail on faces | 58 to 82 | The same. No gain |
+| Hair | A shell with fine strands on about 10% of it | 1,143 to 2,429 cards for hair, brows and beard |
+| Face | Cannot move | Separate eyes, closing lids, teeth and tongue, 51 face shapes |
+| Joints | 89 | 91 to 106, the extra ones for hanging cloth and cords |
+| Stretched cloth, both arms overhead | 0.2 to 1.6% on the same nine | **0.1 to 2.2%.** Worse on 03, 05, 06 and 08 |
 
-- **Closest to PBZ:** watchman (24), pot mender (19), guild broker (12). A separate audit of the model files also put 24 and 19 near the top.
-- **Furthest:** offering florist (21), skein dyer (07), lighter pilot (02).
-- **Closest to Dark wuxia:** 24, 04, 12, 11, then 09 and 16. **Too colourful for it:** 21 most of all, then 13, 17, 19, 08, 18, 07, 06 and 02. The cast is further from that direction than from PBZ's townspeople.
-- **Hua Yan** has the finest face. She has no layered costume, weapon or reduced detail level, so she cannot show whether a playable hero is finished.
+## What the nine prove
 
-**Ours holds up well** in the range of faces, ages and trades, the aged faces of 08, 17 and 19, and the thickness of cuffs and collars.
+These results exist, so the [raised floor](character-model-standard.md#raised-floor) now asks for them.
+
+- **Layers.** A skirt, a coat tail, an apron, a sash and a cloak can each be a surface of its own and survive a walk. Look at 09's split coat and 24's cloak over scales.
+- **Period closures.** Every webbing brace and slider is gone. Rope, knots, toggles and bronze rings carry the loads instead (06, 08).
+- **Armour.** 24 wears modelled scales that overlap and move with him.
+- **Hands with a job.** Fingers close round the staff (15), the rope (06) and the thread (18), or rest on the belt (24).
+- **A stance per trade.** Nobody shares the open claw or the preview pose.
+- **Faces that keep their warmth.** The painted depth survived the new eyes, lids and mouth.
+
+## The next bar
+
+Ordered by how much each one would close at 2 to 6 m. The last column says who already shows it.
+
+| Aim | Pass when | Nearest today |
+|---|---|---|
+| **1 · Hair that reads as hair** | At 2 m no lock looks like a cord: widths and values vary within a lock, the hairline breaks into single hairs over at least 1 cm, and beards thin out towards the cheek and the tips. Compare with the [elder](#target-frames) and [Yu'er](#target-frames) | 15 from the side. No beard passes |
+| **2 · Cloth with weight** | No sculpted jacket is left: every visible garment is cut and draped, sleeves included. Folds start at a tie, a strap, an elbow or an armpit and die out. No plane wider than a hand is smooth on a bent arm or a back. Upper sleeves hang from the shoulder instead of standing out round | 24's cloak, 18's jacket |
+| **3 · Wear with a cause** | Each figure shows at least three kinds of wear in the places its work makes them: a frayed or trodden hem, polish under the hand, dirt that climbs from the ground, a mend that holds something | 03's scorched apron, 06's hems |
+| **4 · Darker dyes** | In grey light one large shape and at most two small accents carry colour. Bright russet, teal and purple step down until the face is the brightest warm area | 09, 11, 24 |
+| **5 · Skin at talking distance** | Pores and fine lines in the surface, varied over nose, cheek and lip, seen under moving side light. No red or brown patch without a cause. No soft-edged paint between beard and lip | None |
+| **6 · No weak spot below the face** | At least 24 texture pixels per cm on hands, shoes and every visible part of the body map. Three or more shapes of footwear across the cast | None |
+| **7 · Arms overhead** | At most 0.5% stretched surface, and no tear one can see, for everybody who raises both arms in the game | 09, 15 and 18 |
+| **8 · Proof in the engine** | The same nine in Unreal under the game's lighting, in noon sun, shade, rain and lamplight, in motion | None. **No final build has been opened in Unreal** |
+
+## What numbers miss
+
+All nine passed about 300 measured checks each. **The same checks also passed builds of 13 other residents that had faults one can see.** Every fault below was found by looking at close views, so look before calling anyone finished: head and collar from 330°, chest, both sides of the waist, both hands and the back, each at least 500 pixels wide.
+
+| Look for | Found on |
+|---|---|
+| A lower layer coming through the one above: sash through straw, sleeve through a band, apron through a sash end | 02, 12, 19, 22 |
+| Skin colour painted on cloth, or cloth colour on skin, at collars, cuffs and openings | 01, 14, 17, 20 |
+| Remains of the old sculpt: a scrap of cord, a flap, a cut band end lying on skin | 10, 13, 16 |
+| Something floating: a fringe or a thread that lost its cloth | 04 |
+| A strap that dives into the garment instead of lying on it | 23 |
+| Teeth coming through the lip when the head turns, because mouth and lips follow different joints | Hua Yan, repaired |
+| A tool that turns into a crooked wedge in the reduced models | 14 and 19, repaired |
+
+A test for the first row is started but unreliable: it finds three of five known places.
 
 ## What light explains
 
@@ -48,7 +103,9 @@ We relit eight models in Blender to resemble PBZ's scenes. The share of the gap 
 
 This shows potential. Blender traces light more completely than the game does, so repeat the test in Unreal before relying on it.
 
-## What light cannot explain
+## How the first set fell short
+
+This record explains why the second pass was built. The faults below belong to the [reference cast](character-model-standard.md#reference-cast) at revision `98285c04b`, which is still the pinned comparison.
 
 | Fault | Evidence |
 |---|---|
@@ -60,8 +117,6 @@ This shows potential. Blender traces light more completely than the game does, s
 | One response for everything | Every material shares a coarse 5.5–7.5 mm weave. Unreal uses no skin, eye, hair or cloth shading. *Measured* |
 | Modern webbing | Paired braces on eight residents, a cross strap with a modern slider on six more. *Seen* |
 | Hands | Most free hands share one open claw. None grips a tool. *Seen* |
-
-The [known limits](character-model-standard.md#known-limits-of-the-reference) say what a new character must show instead. None of the 25 models is imported into the game.
 
 ## How PBZ makes its characters
 
@@ -90,22 +145,25 @@ Two gaps remain. No movement clip is listed yet, so choose and hash one before j
 
 PBZ's frames have faults too. In the first one Yu'er's hair dissolves over the shoulder and the lower hand is simplified. In the second the shopkeeper's skin is waxy. Match the strengths.
 
-## Suggested order of work
+## Order of work
 
-Try steps 1 to 4 on the watchman (24), pot mender (19) and customs scribe (10) before the whole cast. They cover armour, an aged worker and a young woman. Keep the [painted depth and warmth](character-model-standard.md#technical-checks) of the faces.
+1. **Finish the second pass.** Repair the faults listed for the other 15, then repeat the close look on all 24.
+2. **Open the finished ones in Unreal.** Half of the full-figure gap was light. Nobody knows yet how much of the new cloth, hair and armour survives the game's own lighting.
+3. **Hair, then the fall of cloth.** They are the two features still furthest from the frames. Try both on 24, 15 and 18. Replace the sculpted upper garments of 03, 06, 09, 15 and 24 in the same step, because no setting can make them hang.
+4. **Dyes and wear** for 05, 06, 08 and 18. This needs new maps and no new shapes.
+5. **Hands, shoes and skin detail** in the body maps.
+6. **One acting clip in Unreal**, by the watchman or Hua Yan, before any claim about faces in motion.
 
-1. **Light and colour.** Show them in Unreal with the game's own lighting. Make the garment colours darker and dirtier.
-2. **Hair.** Replace the moulded hair with cards, and use strands for close-ups.
-3. **Cloth.** Add a real weave and a separate roughness for each material. Fray the hems. Take the painted shadow out of garments only.
-4. **Costume and hands.** Remove the webbing, rebuild the watchman's scales, vary the stances and put tools in hands.
-5. **A face that moves.** Give one principal a layered costume, a face rig and the acting clip.
+Keep the [painted depth and warmth](character-model-standard.md#technical-checks) of the faces throughout.
 
 ## Evidence and limits
 
-- **Method.** Separate passes covered PBZ's published methods, PBZ's images, our model files, our documents and an art review of the pictures. The joint and animation counts were repeated on all 25 files, and the metal check on four.
+- **The nine.** Measured on the delivered GLB files of 27 December 2026 and their [check reports](../ArtSource/Characters/ShuangjinR2/checks/). Pictures are Blender studio renders at 1440 pixels. Density is the median over the surface, weighted by area. The stretch figures come from the [first set's report](../ArtSource/Characters/Shuangjin/validation.json) and the new ones.
+- **Accepted is not approved.** The coordinator accepted the pictures. No independent reviewer has read them, and the nine exceed two rows of the minimum that only the owner can waive: hair roots lie up to 6 mm under the skin (allowed: 1 mm), and the rigs carry extra joints. On 09 and 24 the leg stands in an open front slit during the walk. A painted patch under the nose has a hard edge on 09 and a softer one on 06 and 08.
+- **The first set.** Separate passes covered PBZ's published methods, PBZ's images, our model files, our documents and an art review of the pictures, all on 26 December 2026.
 - **Stills only.** Nobody judged either game in motion.
-- **Our captures undersell us.** The published [engine views](../ArtSource/Characters/Shuangjin/previews/engine/captures.json) were taken with global illumination, ambient occlusion and reflections off. The game turns global illumination and reflections on.
-- **Source quality.** Several PBZ frames are compressed images from guides with unknown settings. The scorecard is one reviewer's judgement of a small sample.
+- **The first set's engine views undersell it.** The published [captures](../ArtSource/Characters/Shuangjin/previews/engine/captures.json) were taken with global illumination, ambient occlusion and reflections off. The game turns global illumination and reflections on.
+- **Source quality.** Several PBZ frames are compressed images from guides with unknown settings.
 - **Sourcing.** We used public pages and opened no game file, mod or leak. Follow [ART-RULE-003](decisions.md#art-sourcing-rules).
 
 See also the [movement baseline](movement-baseline.md) and [camera baseline](camera-baseline.md).

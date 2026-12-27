@@ -1,0 +1,52 @@
+{
+  "props": {
+    "shuttle": {
+      "hand": "r",
+      "grip": "power",
+      "islands": [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+      "axis": {"island": 6},
+      "front": [1, 0, 0],
+      "kg": 0.25,
+      "real": true
+    },
+    "thread": {
+      "hand": "r",
+      "grip": "pinch",
+      "piece": "thread",
+      "size": 0.884,
+      "kg": 0.001,
+      "on": {
+        "prop": "shuttle",
+        "at": [0.029, 0.007, 0.005],
+        "axis": [0.681, -0.54, -0.495],
+        "front": [0, 0, 1]
+      }
+    }
+  },
+  "clear": [0, 1, 2, 3, 16, 17, 18, 53, 54],
+  "weight": {"leg": "r", "share": 0.62, "bend": 4},
+  "hips": {"turn": 3, "list": 2.5},
+  "spine": {"pitch": 7, "lean": -1, "turn": -2},
+  "head": {"turn": 1, "nod": -4, "tilt": -2},
+  "feet": {"l": {"out": 16, "at": [0.02, -0.06]}, "r": {"out": 14, "at": [0, 0.01]}},
+  "arms": {
+    "r": {
+      "at": [-0.114, -0.345, 1.056],
+      "axis": [-0.59, -0.74, 0.31],
+      "face": [0.63, -0.19, 0.74],
+      "shoulder": [0.3, 8.2],
+      "clear": true,
+      "elbow": [-1, -0.3, 0.0]
+    },
+    "l": {
+      "at": [0.106, -0.335, 1.096],
+      "hold": {"prop": "thread", "grip": "pinch", "rod": [[0, 0, 0.1587], [0, 0, 0.1347]], "thick": 0.0011},
+      "face": [0.991, 0.089, -0.095],
+      "elbow": [1, 0.2, -0.5],
+      "shoulder": [-1, 7.6],
+      "order": 2,
+      "clear": true
+    }
+  },
+  "clips": {"walk": {"step": 0.44, "hold": ["r", "l"]}, "raise": {"together": 0.14}}
+}

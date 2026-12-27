@@ -1,0 +1,56 @@
+{
+ "sleeves": [
+  {
+   "side": "l",
+   "pieces": [
+    "Left sleeve",
+    "Left sleeve facing",
+    "Left sleeve gold edge"
+   ],
+   "at": [
+    0.0,
+    1.0
+   ]
+  },
+  {
+   "side": "r",
+   "pieces": [
+    "Right sleeve",
+    "Right sleeve facing",
+    "Right sleeve gold edge"
+   ],
+   "at": [
+    0.0,
+    1.0
+   ]
+  }
+ ],
+ "gear": {
+  "parent": "spine_01"
+ },
+ "keep": [
+  "Robe body",
+  "Robe neckband",
+  "Gold neck edge",
+  "Left sleeve band",
+  "Left sleeve band line 1",
+  "Left sleeve band line 2",
+  "Right sleeve band",
+  "Right sleeve band line 1",
+  "Right sleeve band line 2"
+ ],
+ "ease": {
+  "Under skirt": {
+   "front": 1.0,
+   "back": 0.0
+  },
+  "Robe": {
+   "front": 1.0,
+   "back": 0.0
+  },
+  "Robe border": {
+   "front": 1.0,
+   "back": 0.0
+  }
+ }
+}

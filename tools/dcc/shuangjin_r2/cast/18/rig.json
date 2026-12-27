@@ -1,0 +1,12 @@
+{
+ "ease": {
+  "Pleated skirt": {
+   "front": 1.0,
+   "back": 0
+  },
+  "Pleated skirt hem band": {
+   "front": 1.0,
+   "back": 0
+  }
+ }
+}

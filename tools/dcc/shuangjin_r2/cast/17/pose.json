@@ -1,0 +1,42 @@
+{
+  "props": {
+    "persimmon": {
+      "hand": "r",
+      "grip": "cup",
+      "islands": [60, 61, 62],
+      "axis": {"island": 61, "flat": true},
+      "kg": 0.2,
+      "fit": {"axis": [0, 0, 1], "front": [1, 0, 0], "at": [1.02, 0.02, 0.6], "seat": [0, 0, -1]}
+    }
+  },
+  "weight": {"leg": "l", "share": 0.6, "bend": 10},
+  "load": [{"kg": 7, "bone": "spine_03", "at": [0, 0.22, 1.05]}],
+  "hips": {"turn": -3, "list": 1, "pitch": 6},
+  "spine": {"pitch": 22, "lean": 2, "turn": -3},
+  "head": {"turn": -4, "nod": -12, "tilt": 3},
+  "feet": {"l": {"out": 12, "at": [0.01, 0.02]}, "r": {"out": 18, "at": [-0.01, -0.09]}},
+  "arms": {
+    "r": {
+      "at": [-0.165, -0.44, 1.0],
+      "axis": [-0.05, -0.12, 1],
+      "elbow": [-1, 0.2, -0.5],
+      "shoulder": [1, 6],
+      "front": [0.25, -0.95, 0],
+      "clear": true
+    },
+    "l": {
+      "hold": {
+        "pieces": ["Left load rope"],
+        "islands": [85, 86, 87],
+        "grip": "power",
+        "along": [0, 0, 1],
+        "pull": 0.028
+      },
+      "at": [0.1, -0.27, 1.2],
+      "face": [-0.25, 0.93, 0.15],
+      "elbow": [0.6, 0.1, -1],
+      "shoulder": [2, 3]
+    }
+  },
+  "clips": {"walk": {"step": 0.4, "hold": ["r", "l"]}, "raise": ["r"]}
+}

@@ -1,0 +1,8 @@
+{
+  "build": {
+    "girth": 1.05,
+    "knuckle": 0.3,
+    "tendon": 0.4,
+    "palm": 1.03
+  }
+}

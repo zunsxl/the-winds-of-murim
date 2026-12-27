@@ -1,0 +1,16 @@
+{
+  "iris": [98, 62, 32],
+  "iris_tile": 5,
+  "sclera_tile": 0,
+  "lash": 6.6,
+  "lash_count": 38,
+  "lash_curl": 0.85,
+  "mend": [
+    {"turn": 45, "at": [158, 70, 9], "steps": 8}
+  ],
+  "marks": [
+    {"do": "clean", "at": [201, 65.5, 6, 6.5]},
+    {"do": "clean", "at": [196, 168, 12, 3.2], "turn": -45}
+  ],
+  "pores": 0.55
+}

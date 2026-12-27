@@ -220,6 +220,35 @@ class NextTest(FlowCase):
             self.assertEqual(self.run_flow("next")["action"], "remediate")
         self.assertEqual(self.github.comments, [])
 
+    def test_a_coordinator_without_usage_is_replaced_by_its_fallback_and_costs_no_attempt(self) -> None:
+        sha = self.push_change({"tools/check.py": TUPLE_ASSERT})
+        self.github.open_pr(5, BRANCH)
+        self.github.add_report(5, [finding("tools/check.py")])
+        first = self.pipe.cfg["coordinator"]
+        start = state_mod.utc_now()
+        for slot in (first, first["fallback"]):
+            step = self.run_flow("next")
+            self.assertEqual(step["launch"]["modelSelection"]["instanceId"], slot["providerInstanceId"])
+            self.assertEqual(step["launch"]["modelSelection"]["model"], slot["model"])
+            self.assertEqual(self.finish(sha, step["leaseToken"], "exhausted", "Usage limit reached")["outcome"], "exhausted")
+        idle = self.run_flow("next")
+        self.assertEqual(idle["action"], "idle")
+        self.assertIn("no usage left", idle["waiting"][0]["reason"])
+        self.assertEqual(self.github.comments, [], "the PR waits, it is not held")
+        entry = state_mod.load_state(self.pipe.state_path)["prs"]["5"]["shas"][sha]
+        self.assertEqual(entry["attempts"], 0)
+        later = start + flow.dt.timedelta(minutes=self.pipe.dispatch["usageCooldownMinutes"] + 1)
+        with mock.patch.object(state_mod, "utc_now", return_value=later):
+            step = self.run_flow("next")
+        self.assertEqual(step["launch"]["modelSelection"]["instanceId"], first["providerInstanceId"])
+
+    def test_an_exhausted_coordinator_never_blocks_a_clean_merge(self) -> None:
+        self.push_change({"tools/calc.py": GOOD_CODE + "\n"})
+        self.github.open_pr(5, BRANCH)
+        self.github.add_report(5, [])
+        with mock.patch.object(flow, "available_coordinator", return_value=None):
+            self.assertEqual(self.run_flow("next")["action"], "merge")
+
     def test_the_dispatcher_knows_what_each_device_needs_and_is_doing(self) -> None:
         for number, path in ((5, "tools/check.py"), (6, "tools/art/check.py"), (7, "Source/MurimGame/Private/Walk.cpp")):
             self.push_change({"tools/check.py": TUPLE_ASSERT + "\n" * number}, branch=f"feat/{number}")

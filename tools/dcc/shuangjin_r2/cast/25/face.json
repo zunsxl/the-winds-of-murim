@@ -1,0 +1,39 @@
+{
+ "iris": [
+  226,
+  134,
+  84
+ ],
+ "iris_tile": 2,
+ "iris_size": 1.0,
+ "lash": 8.8,
+ "lash_count": 70,
+ "lash_curl": 1.25,
+ "pores": 0.5,
+ "fine": 3.6,
+ "temple": 0.68,
+ "shade": 0.03,
+ "tear": 0.35,
+ "teeth_drop": 3.0,
+ "enamel": [
+  0.97,
+  0.9,
+  0.83
+ ],
+ "lash_sweep": [
+  0.5,
+  1.2,
+  0.4
+ ],
+ "globe_in": 2.0,
+ "iris_shift": [
+  [
+   -0.6,
+   0.0
+  ],
+  [
+   -0.6,
+   0.0
+  ]
+ ]
+}
