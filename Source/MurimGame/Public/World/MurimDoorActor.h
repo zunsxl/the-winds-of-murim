@@ -68,8 +68,6 @@ private:
 	void ResolveVariantFromMetadata();
 	void ConfigureGeometryLayout();
 	void ApplyLeafTransforms();
-	void GetClosingSweepY(double PadCm, double& OutMinY, double& OutMaxY) const;
-	bool NudgeCameraPastLeaves(AMurimGhostCamera& Camera, const FVector& OutwardY, double DistanceCm);
 	bool TryNudgeCameraClearOnClose(AMurimGhostCamera* ActiveCamera, double DoorNudgeMarginCm);
 	bool IsPaired() const;
 	double GetSpanCm() const;
@@ -122,4 +120,5 @@ private:
 	FMurimDoorStateModel DoorModel;
 	bool bNudgeAttemptedThisClose = false;
 	bool bLeavesBlockPawns = true;
+	bool bLeafTransformsSynced = false;
 };

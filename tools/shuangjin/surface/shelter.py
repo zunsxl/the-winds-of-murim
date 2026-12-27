@@ -116,6 +116,9 @@ def main():
     if not ue.get_editor_subsystem(ue.LevelEditorSubsystem).load_level(MAP):
         raise RuntimeError("Could not open the city map")
     world = ue.get_editor_subsystem(ue.UnrealEditorSubsystem).get_editor_world()
+    lib = getattr(ue, "MurimCityAssemblyLibrary", None)
+    if lib is not None and hasattr(lib, "ensure_streaming_sublevels_loaded"):
+        lib.ensure_streaming_sublevels_loaded(world)
     actors = ue.get_editor_subsystem(ue.EditorActorSubsystem)
     hidden, kept = [], 0
     for a in actors.get_all_level_actors():

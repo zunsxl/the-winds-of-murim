@@ -54,27 +54,33 @@ public:
 	{
 		return TitleScreenWidget;
 	}
-	UMurimHudBarWidget* GetHudBarWidget() const
+	UMurimHudBarWidget* GetHudBarWidget();
+	const UMurimHudBarWidget* GetHudBarWidget() const
 	{
 		return HudBarWidget;
 	}
-	UMurimCompassWidget* GetCompassWidget() const
+	UMurimCompassWidget* GetCompassWidget();
+	const UMurimCompassWidget* GetCompassWidget() const
 	{
 		return CompassWidget;
 	}
-	UMurimReticlePromptWidget* GetReticlePromptWidget() const
+	UMurimReticlePromptWidget* GetReticlePromptWidget();
+	const UMurimReticlePromptWidget* GetReticlePromptWidget() const
 	{
 		return ReticlePromptWidget;
 	}
-	UMurimPauseMenuWidget* GetPauseMenuWidget() const
+	UMurimPauseMenuWidget* GetPauseMenuWidget();
+	const UMurimPauseMenuWidget* GetPauseMenuWidget() const
 	{
 		return PauseMenuWidget;
 	}
-	UMurimPassTimeModalWidget* GetPassTimeModalWidget() const
+	UMurimPassTimeModalWidget* GetPassTimeModalWidget();
+	const UMurimPassTimeModalWidget* GetPassTimeModalWidget() const
 	{
 		return PassTimeModalWidget;
 	}
-	UMurimSettingsModalWidget* GetSettingsModalWidget() const
+	UMurimSettingsModalWidget* GetSettingsModalWidget();
+	const UMurimSettingsModalWidget* GetSettingsModalWidget() const
 	{
 		return SettingsModalWidget;
 	}
@@ -126,6 +132,9 @@ private:
 	};
 
 	void CreateWidgetsIfNeeded(UWorld& World);
+	void InitializeWidgetInstance(UMurimBaseWidget* Widget, int32 ZOrder, bool bStartCollapsed);
+	UMurimBaseWidget* EnsureInkFadeVeilWidget();
+	void EnsureWidgetsForSessionState(EMurimGameSessionState State);
 	void BindWorldDelegates(UWorld& World);
 	void BindAuxiliarySubsystems(UWorld& World);
 	void RefreshAllWidgetVisibility();

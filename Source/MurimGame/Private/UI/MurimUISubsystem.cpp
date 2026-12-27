@@ -3,11 +3,16 @@
 #include "Blueprint/UserWidget.h"
 #include "Camera/MurimPlayerController.h"
 #include "Core/MurimGameMode.h"
+#include "Core/MurimStartupWorldGuard.h"
 #include "Core/MurimTimeWeatherSubsystem.h"
 #include "Engine/Engine.h"
 #include "Engine/GameInstance.h"
 #include "Engine/GameViewportClient.h"
 #include "Engine/World.h"
+#include "Fonts/FontCache.h"
+#include "Framework/Application/SlateApplication.h"
+#include "Misc/App.h"
+#include "Rendering/SlateRenderer.h"
 #include "UI/MurimBaseWidget.h"
 #include "UI/MurimCompassWidget.h"
 #include "UI/MurimCursorWidget.h"
@@ -32,13 +37,22 @@ void SetWidgetShown(UWidget* Widget, bool bVisible, ESlateVisibility ShownVis)
 
 bool UMurimUISubsystem::ShouldCreateSubsystem(UObject* Outer) const
 {
-	const UWorld* World = Cast<UWorld>(Outer);
-	return World != nullptr && World->IsGameWorld();
+	return MurimStartupWorldGuard::ShouldCreateGameWorldSubsystem(Outer);
 }
 
 void UMurimUISubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
 	Super::Initialize(Collection);
+
+	// Consume any deferred PreInit font-cache flush (e.g. localization culture init) while the font cache is empty
+	// and RenderThread is idle, preventing a Frame 0 FlushRenderingCommands() stall and double font load.
+	if (!GIsEditor && !GIsAutomationTesting && FApp::CanEverRender() && FSlateApplication::IsInitialized())
+	{
+		if (FSlateRenderer* Renderer = FSlateApplication::Get().GetRenderer())
+		{
+			Renderer->GetFontCache()->ConditionalFlushCache();
+		}
+	}
 
 	StyleHelper = NewObject<UMurimUIStyleHelper>(this, TEXT("MurimUIStyleHelper"));
 	StyleHelper->LoadThemeConfig();
@@ -112,69 +126,182 @@ void UMurimUISubsystem::EnsureUiInitialized()
 	RefreshAllWidgetVisibility();
 }
 
+void UMurimUISubsystem::InitializeWidgetInstance(UMurimBaseWidget* Widget, int32 ZOrder, bool bStartCollapsed)
+{
+	if (!Widget)
+	{
+		return;
+	}
+	if (!StyleHelper)
+	{
+		StyleHelper = NewObject<UMurimUIStyleHelper>(this, TEXT("MurimUIStyleHelper"));
+		StyleHelper->LoadThemeConfig();
+	}
+	Widget->SetStyleHelper(StyleHelper);
+	Widget->EnsureWidgetTreeBuilt();
+	if (bStartCollapsed)
+	{
+		Widget->SetVisibility(ESlateVisibility::Collapsed);
+	}
+	if (ZOrder >= 0)
+	{
+		AddWidgetToViewportIfAvailable(Widget, ZOrder);
+	}
+}
+
 void UMurimUISubsystem::CreateWidgetsIfNeeded(UWorld& World)
 {
+	// Construct only TitleScreen and Cursor eagerly; HUD and modal widgets are built lazily on demand.
 	if (!TitleScreenWidget)
 	{
 		TitleScreenWidget = CreateWidget<UMurimTitleScreenWidget>(&World);
-	}
-	if (!HudBarWidget)
-	{
-		HudBarWidget = CreateWidget<UMurimHudBarWidget>(&World);
-	}
-	if (!CompassWidget)
-	{
-		CompassWidget = CreateWidget<UMurimCompassWidget>(&World);
-	}
-	if (!ReticlePromptWidget)
-	{
-		ReticlePromptWidget = CreateWidget<UMurimReticlePromptWidget>(&World);
-	}
-	if (!PauseMenuWidget)
-	{
-		PauseMenuWidget = CreateWidget<UMurimPauseMenuWidget>(&World);
-	}
-	if (!PassTimeModalWidget)
-	{
-		PassTimeModalWidget = CreateWidget<UMurimPassTimeModalWidget>(&World);
-	}
-	if (!SettingsModalWidget)
-	{
-		SettingsModalWidget = CreateWidget<UMurimSettingsModalWidget>(&World);
+		InitializeWidgetInstance(TitleScreenWidget, 20, false);
 	}
 	if (!CursorWidget)
 	{
 		CursorWidget = CreateWidget<UMurimCursorWidget>(&World);
+		InitializeWidgetInstance(CursorWidget, -1, false);
 	}
+}
+
+UMurimHudBarWidget* UMurimUISubsystem::GetHudBarWidget()
+{
+	if (!HudBarWidget)
+	{
+		if (UWorld* World = GetWorld())
+		{
+			HudBarWidget = CreateWidget<UMurimHudBarWidget>(World);
+			InitializeWidgetInstance(HudBarWidget, 10, true);
+			if (HudBarWidget)
+			{
+				if (UMurimTimeWeatherSubsystem* TW = World->GetSubsystem<UMurimTimeWeatherSubsystem>())
+				{
+					HudBarWidget->BindToTimeWeather(TW);
+				}
+			}
+		}
+	}
+	return HudBarWidget;
+}
+
+UMurimCompassWidget* UMurimUISubsystem::GetCompassWidget()
+{
+	if (!CompassWidget)
+	{
+		if (UWorld* World = GetWorld())
+		{
+			CompassWidget = CreateWidget<UMurimCompassWidget>(World);
+			InitializeWidgetInstance(CompassWidget, 10, true);
+			if (CompassWidget)
+			{
+				const AMurimGameMode* GM =
+				    CachedGameMode.IsValid() ? CachedGameMode.Get() : World->GetAuthGameMode<AMurimGameMode>();
+				if (GM && GM->GetGhostCamera())
+				{
+					CompassWidget->SetGhostCamera(GM->GetGhostCamera());
+				}
+			}
+		}
+	}
+	return CompassWidget;
+}
+
+UMurimReticlePromptWidget* UMurimUISubsystem::GetReticlePromptWidget()
+{
+	if (!ReticlePromptWidget)
+	{
+		if (UWorld* World = GetWorld())
+		{
+			ReticlePromptWidget = CreateWidget<UMurimReticlePromptWidget>(World);
+			InitializeWidgetInstance(ReticlePromptWidget, 12, true);
+			if (ReticlePromptWidget)
+			{
+				const AMurimGameMode* GM =
+				    CachedGameMode.IsValid() ? CachedGameMode.Get() : World->GetAuthGameMode<AMurimGameMode>();
+				if (GM && GM->GetGhostCamera())
+				{
+					ReticlePromptWidget->SetGhostCamera(GM->GetGhostCamera());
+				}
+			}
+		}
+	}
+	return ReticlePromptWidget;
+}
+
+UMurimPauseMenuWidget* UMurimUISubsystem::GetPauseMenuWidget()
+{
+	if (!PauseMenuWidget)
+	{
+		if (UWorld* World = GetWorld())
+		{
+			PauseMenuWidget = CreateWidget<UMurimPauseMenuWidget>(World);
+			InitializeWidgetInstance(PauseMenuWidget, 30, true);
+		}
+	}
+	return PauseMenuWidget;
+}
+
+UMurimPassTimeModalWidget* UMurimUISubsystem::GetPassTimeModalWidget()
+{
+	if (!PassTimeModalWidget)
+	{
+		if (UWorld* World = GetWorld())
+		{
+			PassTimeModalWidget = CreateWidget<UMurimPassTimeModalWidget>(World);
+			InitializeWidgetInstance(PassTimeModalWidget, 35, true);
+		}
+	}
+	return PassTimeModalWidget;
+}
+
+UMurimSettingsModalWidget* UMurimUISubsystem::GetSettingsModalWidget()
+{
+	if (!SettingsModalWidget)
+	{
+		if (UWorld* World = GetWorld())
+		{
+			SettingsModalWidget = CreateWidget<UMurimSettingsModalWidget>(World);
+			InitializeWidgetInstance(SettingsModalWidget, 40, true);
+		}
+	}
+	return SettingsModalWidget;
+}
+
+UMurimBaseWidget* UMurimUISubsystem::EnsureInkFadeVeilWidget()
+{
 	if (!InkFadeVeilWidget)
 	{
-		InkFadeVeilWidget = CreateWidget<UMurimInkFadeVeilWidget>(&World);
-		if (InkFadeVeilWidget)
+		if (UWorld* World = GetWorld())
 		{
-			InkFadeVeilWidget->SetVisibility(ESlateVisibility::Collapsed);
+			InkFadeVeilWidget = CreateWidget<UMurimInkFadeVeilWidget>(World);
+			InitializeWidgetInstance(InkFadeVeilWidget, 250, true);
 		}
 	}
+	return InkFadeVeilWidget;
+}
 
-	UMurimBaseWidget* AllWidgets[] = {TitleScreenWidget,   HudBarWidget,    CompassWidget,
-	                                  ReticlePromptWidget, PauseMenuWidget, PassTimeModalWidget,
-	                                  SettingsModalWidget, CursorWidget,    InkFadeVeilWidget};
-	for (UMurimBaseWidget* Widget : AllWidgets)
+void UMurimUISubsystem::EnsureWidgetsForSessionState(EMurimGameSessionState State)
+{
+	switch (State)
 	{
-		if (Widget)
-		{
-			Widget->SetStyleHelper(StyleHelper);
-			Widget->EnsureWidgetTreeBuilt();
-		}
+	case EMurimGameSessionState::LiveCity:
+		GetHudBarWidget();
+		GetCompassWidget();
+		GetReticlePromptWidget();
+		break;
+	case EMurimGameSessionState::PauseMenu:
+		GetPauseMenuWidget();
+		break;
+	case EMurimGameSessionState::PassTimeModal:
+		GetPassTimeModalWidget();
+		break;
+	case EMurimGameSessionState::SettingsModal:
+		GetSettingsModalWidget();
+		break;
+	case EMurimGameSessionState::TitleScreen:
+	default:
+		break;
 	}
-
-	AddWidgetToViewportIfAvailable(HudBarWidget, 10);
-	AddWidgetToViewportIfAvailable(CompassWidget, 10);
-	AddWidgetToViewportIfAvailable(ReticlePromptWidget, 12);
-	AddWidgetToViewportIfAvailable(TitleScreenWidget, 20);
-	AddWidgetToViewportIfAvailable(PauseMenuWidget, 30);
-	AddWidgetToViewportIfAvailable(PassTimeModalWidget, 35);
-	AddWidgetToViewportIfAvailable(SettingsModalWidget, 40);
-	AddWidgetToViewportIfAvailable(InkFadeVeilWidget, 250);
 }
 
 void UMurimUISubsystem::AddWidgetToViewportIfAvailable(UUserWidget* Widget, int32 ZOrder)
@@ -309,6 +436,7 @@ void UMurimUISubsystem::HandlePassTimeFadeRequested(EMurimPassTimePreset Preset,
 	FadePhase = EInkFadePhase::FadeOut;
 	FadeElapsedSec = 0.0f;
 	InkFadeAlpha = 0.0f;
+	EnsureInkFadeVeilWidget();
 	if (PassTimeModalWidget)
 	{
 		PassTimeModalWidget->SetVisibility(ESlateVisibility::Collapsed);
@@ -332,6 +460,7 @@ void UMurimUISubsystem::UpdateInkFadeVisual()
 void UMurimUISubsystem::HandleSessionStateChanged(EMurimGameSessionState NewState)
 {
 	CachedSessionState = NewState;
+	EnsureWidgetsForSessionState(NewState);
 	if (AMurimGameMode* GM = CachedGameMode.Get())
 	{
 		bCachedHudHidden = GM->IsHudHidden();
@@ -368,6 +497,10 @@ void UMurimUISubsystem::HandleSessionStateChanged(EMurimGameSessionState NewStat
 void UMurimUISubsystem::HandleHudVisibilityChanged(bool bInHidden)
 {
 	bCachedHudHidden = bInHidden;
+	if (!bInHidden)
+	{
+		EnsureWidgetsForSessionState(CachedSessionState);
+	}
 	RefreshAllWidgetVisibility();
 }
 
@@ -671,7 +804,8 @@ bool UMurimUISubsystem::HandlePlaytestControlPreview(const FMurimPlaytestStep& S
 
 bool UMurimUISubsystem::HandlePlaytestGraphicsPresetStep(const FMurimPlaytestStep& Step)
 {
-	if (!SettingsModalWidget || !CachedGameMode.IsValid() ||
+	UMurimSettingsModalWidget* Settings = GetSettingsModalWidget();
+	if (!Settings || !CachedGameMode.IsValid() ||
 	    CachedGameMode->GetSessionState() != EMurimGameSessionState::SettingsModal)
 	{
 		return false;
@@ -711,7 +845,8 @@ bool UMurimUISubsystem::HandlePlaytestGraphicsPresetStep(const FMurimPlaytestSte
 
 bool UMurimUISubsystem::HandlePlaytestSettingsStep(const FMurimPlaytestStep& Step)
 {
-	if (!SettingsModalWidget)
+	UMurimSettingsModalWidget* Settings = GetSettingsModalWidget();
+	if (!Settings)
 	{
 		return false;
 	}
@@ -797,22 +932,23 @@ bool UMurimUISubsystem::HandlePlaytestUiStep(const FMurimPlaytestStep& Step)
 		}
 		return true;
 	}
-	if (Step.Op == TEXT("ui_select_pass_time") && PassTimeModalWidget)
+	if (Step.Op == TEXT("ui_select_pass_time"))
 	{
+		UMurimPassTimeModalWidget* PassTime = GetPassTimeModalWidget();
 		EMurimPassTimePreset Preset = EMurimPassTimePreset::NextDawn;
-		if (TryParsePassTimePresetName(Step.Target, Preset))
+		if (!PassTime || !TryParsePassTimePresetName(Step.Target, Preset))
 		{
-			if (Preset == EMurimPassTimePreset::CustomHours)
-			{
-				PassTimeModalWidget->SelectCustomHours(Step.Speed > 0 ? Step.Speed : 1);
-			}
-			else
-			{
-				PassTimeModalWidget->SelectPreset(Preset);
-			}
-			return true;
+			return false;
 		}
-		return false;
+		if (Preset == EMurimPassTimePreset::CustomHours)
+		{
+			PassTime->SelectCustomHours(Step.Speed > 0 ? Step.Speed : 1);
+		}
+		else
+		{
+			PassTime->SelectPreset(Preset);
+		}
+		return true;
 	}
 	if (Step.Op == TEXT("ui_show_cursor_preview"))
 	{
@@ -827,31 +963,58 @@ bool UMurimUISubsystem::HandlePlaytestUiStep(const FMurimPlaytestStep& Step)
 
 bool UMurimUISubsystem::HandlePlaytestUiClick(const FString& Target)
 {
-	struct FUiClickEntry
+	auto ClickIf = [](auto* Widget, auto MemberFn) -> bool
 	{
-		const TCHAR* Name;
-		UObject* Widget;
-		TFunction<void()> Action;
-	};
-	const FUiClickEntry Entries[] = {
-	    {TEXT("start"), TitleScreenWidget, [this]() { TitleScreenWidget->ClickStart(); }},
-	    {TEXT("title_settings"), TitleScreenWidget, [this]() { TitleScreenWidget->ClickSettings(); }},
-	    {TEXT("title_quit"), TitleScreenWidget, [this]() { TitleScreenWidget->ClickQuit(); }},
-	    {TEXT("resume"), PauseMenuWidget, [this]() { PauseMenuWidget->ClickResume(); }},
-	    {TEXT("pause_settings"), PauseMenuWidget, [this]() { PauseMenuWidget->ClickSettings(); }},
-	    {TEXT("return_to_title"), PauseMenuWidget, [this]() { PauseMenuWidget->ClickReturnToTitle(); }},
-	    {TEXT("pause_quit"), PauseMenuWidget, [this]() { PauseMenuWidget->ClickQuit(); }},
-	    {TEXT("pass_time_confirm"), PassTimeModalWidget, [this]() { PassTimeModalWidget->ClickConfirm(); }},
-	    {TEXT("pass_time_cancel"), PassTimeModalWidget, [this]() { PassTimeModalWidget->ClickCancel(); }},
-	    {TEXT("apply"), SettingsModalWidget, [this]() { SettingsModalWidget->ClickApplyDisplay(); }},
-	    {TEXT("back"), SettingsModalWidget, [this]() { SettingsModalWidget->ClickBack(); }}};
-	for (const FUiClickEntry& Entry : Entries)
-	{
-		if (Target == Entry.Name && Entry.Widget)
+		if (!Widget)
 		{
-			Entry.Action();
-			return true;
+			return false;
 		}
+		(Widget->*MemberFn)();
+		return true;
+	};
+	if (Target == TEXT("start"))
+	{
+		return ClickIf(TitleScreenWidget.Get(), &UMurimTitleScreenWidget::ClickStart);
+	}
+	if (Target == TEXT("title_settings"))
+	{
+		return ClickIf(TitleScreenWidget.Get(), &UMurimTitleScreenWidget::ClickSettings);
+	}
+	if (Target == TEXT("title_quit"))
+	{
+		return ClickIf(TitleScreenWidget.Get(), &UMurimTitleScreenWidget::ClickQuit);
+	}
+	if (Target == TEXT("resume"))
+	{
+		return ClickIf(GetPauseMenuWidget(), &UMurimPauseMenuWidget::ClickResume);
+	}
+	if (Target == TEXT("pause_settings"))
+	{
+		return ClickIf(GetPauseMenuWidget(), &UMurimPauseMenuWidget::ClickSettings);
+	}
+	if (Target == TEXT("return_to_title"))
+	{
+		return ClickIf(GetPauseMenuWidget(), &UMurimPauseMenuWidget::ClickReturnToTitle);
+	}
+	if (Target == TEXT("pause_quit"))
+	{
+		return ClickIf(GetPauseMenuWidget(), &UMurimPauseMenuWidget::ClickQuit);
+	}
+	if (Target == TEXT("pass_time_confirm"))
+	{
+		return ClickIf(GetPassTimeModalWidget(), &UMurimPassTimeModalWidget::ClickConfirm);
+	}
+	if (Target == TEXT("pass_time_cancel"))
+	{
+		return ClickIf(GetPassTimeModalWidget(), &UMurimPassTimeModalWidget::ClickCancel);
+	}
+	if (Target == TEXT("apply"))
+	{
+		return ClickIf(GetSettingsModalWidget(), &UMurimSettingsModalWidget::ClickApplyDisplay);
+	}
+	if (Target == TEXT("back"))
+	{
+		return ClickIf(GetSettingsModalWidget(), &UMurimSettingsModalWidget::ClickBack);
 	}
 	return false;
 }
@@ -870,13 +1033,15 @@ bool UMurimUISubsystem::HandlePlaytestAssertUi(const FMurimPlaytestStep& Step) c
 	{
 		return IsHudActuallyVisible() == Step.bFlag;
 	}
-	if (Step.Target == TEXT("reticle_visible") && ReticlePromptWidget)
+	if (Step.Target == TEXT("reticle_visible"))
 	{
-		return (ReticlePromptWidget->GetVisibility() != ESlateVisibility::Collapsed) == Step.bFlag;
+		const bool bVisible = ReticlePromptWidget && ReticlePromptWidget->GetVisibility() != ESlateVisibility::Collapsed;
+		return bVisible == Step.bFlag;
 	}
-	if (IsInteractPromptAssertTarget(Step.Target) && ReticlePromptWidget)
+	if (IsInteractPromptAssertTarget(Step.Target))
 	{
-		return ReticlePromptWidget->HasActiveDoorTarget() == Step.bFlag;
+		const bool bHasTarget = ReticlePromptWidget && ReticlePromptWidget->HasActiveDoorTarget();
+		return bHasTarget == Step.bFlag;
 	}
 	if (Step.Target == TEXT("apply_enabled") && SettingsModalWidget)
 	{

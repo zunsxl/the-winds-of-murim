@@ -19,12 +19,16 @@ from tools.shuangjin.common.preview import TONES
 from ue_util import (CITY, FALLBACKS, MATERIALS, MESHES, ROOT, STAGE, assets, create, disk_file, exists, load, log,
                      props, save)
 
-REVISION = 6  # raise when the settings below change, so every mesh is rebuilt
+REVISION = 7  # raise when the settings below change, so every mesh is rebuilt
 LEDGER = ROOT / "Saved/Crossings/imported.json"
 BACKUP = ROOT / "Saved/Crossings/replaced"
-COLLISION_TRIANGLES = 15000  # kept in the fallback of a complex-collision mesh
+COLLISION_TRIANGLES = 15000  # kept in the fallback of a walkable complex-collision mesh
+COLLISION_TRIANGLES_CLIFF = 4000  # non-walkable cliff faces need far fewer complex triangles
 BATCH_MESHES, BATCH_TRIANGLES = 48, 3_000_000
 LEAFY = ("Leaf_", "Grass_", "Reed")
+HALF_UV_GROUPS = frozenset({"Furniture", "Trade", "Street", "Plants", "Doors", "Boats"})
+# Flat door leaves always block camera lenses by hull and never need drawn-triangle clutter or foot traces.
+SIMPLE_ONLY_GROUPS = frozenset({"Doors"})
 
 
 def selection(key):
@@ -77,9 +81,16 @@ def distance_field_scale(row):
     """Voxel density against the default of one per 5 cm. A scale of 1 or less caps an axis at 128 voxels.
 
     A 15 m house then resolves about 11 cm, enough for a 20 cm wall. Going above 1 doubles the cap but takes a minute
-    and 14 MB per house, so only long thin city pieces do that.
+    and 14 MB per house, so only long thin city pieces do that. Meshes excluded from distance-field indirect lighting
+    (Vista, small plants <= 3 m, small wares <= 0.7 m) skip SDF generation completely.
     """
     size = max(b - a for a, b in zip(row["min"], row["max"]))
+    if row["group"] == "Vista":
+        return 0.0
+    if row["group"] == "Plants" and size <= 3.0:
+        return 0.0
+    if size <= 0.7:
+        return 0.0
     if any(s.startswith(LEAFY) for s in row["slots"]):
         return 0.3
     if size > 25:
@@ -89,10 +100,36 @@ def distance_field_scale(row):
     return 0.8 if size > 1 else 0.4
 
 
+def full_precision_uvs(row):
+    """Large tiled architecture keeps 32-bit UVs; small props, foliage, doors and boats use half-precision."""
+    return row["group"] not in HALF_UV_GROUPS
+
+
+def simple_collision_only(row):
+    """True when authored convex hulls answer every runtime trace so Chaos can skip cooking a TriMesh BVH.
+
+    Clutter (Furniture/Trade/Street/Plants) and walkable Structure (Houses/Walls/Landmarks/Rocks/Streets/Works/Quays)
+    keep complex TriMesh data so MurimHeroCameraComponent::IsClutterDrawnAt, IsClosedFurniture and MurimHeroFeet read
+    drawn triangles accurately.
+    """
+    return row["collision"] == "hulls" and row["group"] in SIMPLE_ONLY_GROUPS
+
+
+def fallback_share(row):
+    """Fraction of triangles retained in the Nanite fallback mesh for complex-collision assets."""
+    if row["collision"] != "complex":
+        return 0.0
+    cap = COLLISION_TRIANGLES_CLIFF if row["group"] == "Rocks" else COLLISION_TRIANGLES
+    return min(1.0, cap / row["triangles"])
+
+
 def signature(row, source):
     raw = source.read_bytes()
     start = max(raw.find(b"GlobalSettings"), 0)  # The header holds the export time.
-    shape = json.dumps([REVISION, nanite(row), row["collision"], row["slots"], distance_field_scale(row)])
+    shape = json.dumps([
+        REVISION, nanite(row), row["collision"], row["slots"], distance_field_scale(row),
+        full_precision_uvs(row), simple_collision_only(row), fallback_share(row),
+    ])
     return hashlib.sha256(raw[start:] + shape.encode()).hexdigest()
 
 
@@ -179,8 +216,9 @@ def slot_paths(mesh, row):
 def setup(mesh, row, bound):
     out, leafy = ue.MurimMeshSetup(), any(s.startswith(LEAFY) for s in row["slots"])
     props(out, mesh=mesh, nanite=nanite(row), foliage=leafy, complex_collision=row["collision"] == "complex",
-          fallback_share=min(1.0, COLLISION_TRIANGLES / row["triangles"]) if row["collision"] == "complex" else 0.0,
-          distance_field_scale=distance_field_scale(row), materials=[load(p) for p in bound.values()])
+          disable_collision=row["collision"] == "none", simple_collision_only=simple_collision_only(row),
+          fallback_share=fallback_share(row), distance_field_scale=distance_field_scale(row),
+          full_precision_u_vs=full_precision_uvs(row), materials=[load(p) for p in bound.values()])
     return out
 
 
@@ -240,6 +278,33 @@ def import_batch(items, ledger, failures):
     LEDGER.write_text(json.dumps(ledger, indent=0, sort_keys=True), encoding="utf-8")
 
 
+def reconfigure_batch(items, ledger, failures):
+    """Update existing StaticMesh assets in place without re-importing FBXs. items: (row, source, digest)."""
+    editor, ready, setups = ue.get_editor_subsystem(ue.StaticMeshEditorSubsystem), [], []
+    for row, _, digest in items:
+        try:
+            path = f"{MESHES}/{row['group']}/{row['name']}"
+            mesh = load(path)
+            bound = slot_paths(mesh, row)
+            setups.append(setup(mesh, row, bound))
+            ready.append((mesh, row, digest, bound))
+        except RuntimeError as error:
+            failures.append(str(error))
+    if setups:
+        ue.MurimCityAssemblyLibrary.set_up_meshes(setups, True)
+    for mesh, row, digest, bound in ready:
+        try:
+            check(mesh, row)
+            hulls = editor.get_convex_collision_count(mesh)
+            if row["collision"] == "hulls" and hulls != row["hulls"]:
+                raise RuntimeError(f"{row['name']}: {hulls} of {row['hulls']} hulls present")
+            save(mesh)
+            ledger[f"{MESHES}/{row['group']}/{row['name']}"] = {"hash": digest, "bound": bound}
+        except RuntimeError as error:
+            failures.append(str(error))
+    LEDGER.write_text(json.dumps(ledger, indent=0, sort_keys=True), encoding="utf-8")
+
+
 def read_ledger():
     return json.loads(LEDGER.read_text(encoding="utf-8")) if LEDGER.is_file() else {}
 
@@ -249,15 +314,24 @@ def main():
     ue.SystemLibrary.execute_console_command(None, "Interchange.FeatureFlags.Import.FBX 0")
     ledger = read_ledger()
     force = bool(os.environ.get("SJX_FORCE"))
+    reconfigure = bool(os.environ.get("SJX_RECONFIGURE")) and not force
     stand_ins({s for r in wanted for s in r["slots"]})
-    counts, failures, queue = {"imported": 0, "rebound": 0, "current": 0}, [], []
+    counts = {"imported": 0, "reconfigured": 0, "rebound": 0, "current": 0}
+    failures, queue, reconfig_queue = [], [], []
     LEDGER.parent.mkdir(parents=True, exist_ok=True)
     for row in wanted:
         path, source = f"{MESHES}/{row['group']}/{row['name']}", STAGE / row["file"]
         digest, entry = signature(row, source), ledger.get(path, {})
-        if force or entry.get("hash") != digest or not disk_file(path).is_file():
+        on_disk = disk_file(path).is_file()
+        if force or not on_disk:
             ledger.pop(path, None)
             queue.append((row, source, digest))
+        elif entry.get("hash") != digest:
+            ledger.pop(path, None)
+            if reconfigure:
+                reconfig_queue.append((row, source, digest))
+            else:
+                queue.append((row, source, digest))
         elif any(slot_material(slot, row["group"]) != bound for slot, bound in entry["bound"].items()):
             mesh = load(path)
             entry["bound"] = slot_paths(mesh, row)
@@ -267,7 +341,17 @@ def main():
             counts["rebound"] += 1
         else:
             counts["current"] += 1
-    log(f"{len(queue)} meshes to import, {counts}")
+    log(f"{len(queue)} meshes to import, {len(reconfig_queue)} to reconfigure, {counts}")
+    while reconfig_queue:
+        batch, triangles = [], 0
+        while reconfig_queue and len(batch) < BATCH_MESHES and triangles < BATCH_TRIANGLES:
+            batch.append(reconfig_queue.pop(0))
+            triangles += batch[-1][0]["triangles"]
+        before = len(ledger)
+        reconfigure_batch(batch, ledger, failures)
+        counts["reconfigured"] += len(ledger) - before
+        ue.SystemLibrary.collect_garbage()
+        log(f"reconfigured {counts['reconfigured']}, {len(reconfig_queue)} to go")
     while queue:
         batch, triangles = [], 0
         while queue and len(batch) < BATCH_MESHES and triangles < BATCH_TRIANGLES:

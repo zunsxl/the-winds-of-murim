@@ -9,6 +9,7 @@
 #include "MurimShelterGrid.h"
 #include "MurimWeatherSeasonModel.h"
 #include "Subsystems/WorldSubsystem.h"
+#include "UObject/ObjectKey.h"
 #include "MurimTimeWeatherSubsystem.generated.h"
 
 class ADirectionalLight;
@@ -320,19 +321,20 @@ private:
 		FVfxPushCache Cache;
 	};
 
-	/** The rebuilt city's own air and light profile and its open sheds. Other maps have neither. */
-	void LoadCrossingsCityData();
 	void BuildShelterRoofBoxesArray();
+	void ConfigureTitleScreenModels();
+	void HandleUserSettingsChanged();
 	void RefreshSnapshotsAndOutputs();
 	void ResetCachedSceneBindings(bool bResetDirtyCounter);
 	void RefreshShuangjinCityWorldFlag();
 	void BindWorldActor(AActor* Actor);
+	bool TryBindTaggedEnvironmentActor(AActor* Actor);
 	bool TryBindSceneEnvironmentActor(AActor* Actor);
 	bool TryBindLocalVfxActor(AActor* Actor);
 	static bool TryResolveLocalVfxKind(const FString& NameStr, ESJLocalVfxKind& OutKind);
 	void BindTaggedLightActor(AActor* Actor);
 	void PushShelterRoofBoxesToVfx(UNiagaraComponent* Comp) const;
-	/** Back to the first district under the open sky, once the clock and the weather have been set. */
+	/** Back to the first district under the open sky. The caller refreshes the outputs. */
 	void ResetPlaceAndView();
 	void BuildMpcSnapshot();
 	void PushSnapshotToMpc();
@@ -445,6 +447,7 @@ private:
 	TObjectPtr<UMaterialParameterCollectionInstance> CachedSJMotionMpcInstance = nullptr;
 
 	TArray<TWeakObjectPtr<AMurimBerthActor>> CachedBerths;
+	TSet<FObjectKey> CachedBerthKeys;
 
 	struct FLocalFogCacheState
 	{
@@ -469,6 +472,7 @@ private:
 	TArray<FFlameVfxEntry> CachedFlameVfxComps;
 	TArray<FLocalVfxEntry> CachedLocalVfxComps;
 	TArray<TWeakObjectPtr<AMurimInteriorShelterVolume>> CachedShelterVolumes;
+	TSet<FObjectKey> CachedShelterVolumeKeys;
 	TArray<TWeakObjectPtr<ULocalFogVolumeComponent>> CachedLocalFogVolumes;
 	TArray<FCachedLightEntry> CachedUrbanLights;
 	TArray<FCachedLightEntry> CachedLowTierFillLights;
@@ -501,6 +505,7 @@ private:
 	FLocalVfxInputs LastLocalVfxInputs;
 	uint32 BerthStepCounter = 0;
 	bool bOutputsUpToDate = false;
+	bool bWorldBindingsResolved = false;
 	FDelegateHandle FocusDeactivatedHandle;
 	FDelegateHandle SettingsChangedHandle;
 	FOnMurimTimeWeatherChanged TimeWeatherChangedDelegate;

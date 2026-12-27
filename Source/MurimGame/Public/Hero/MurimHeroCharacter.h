@@ -71,6 +71,8 @@ public:
 	{
 		return RescueCount;
 	}
+	/** Lists the hero mesh and animation clip asset paths for background async preloading while on the title screen. */
+	static void CollectPreloadAssetPaths(TArray<FSoftObjectPath>& OutPaths);
 
 private:
 	void LoadBody();

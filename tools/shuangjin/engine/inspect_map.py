@@ -11,7 +11,7 @@ import unreal as ue
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import tables  # noqa: E402
-from ue_util import FALLBACKS, MAP, load, log, retired_meshes  # noqa: E402
+from ue_util import FALLBACKS, MAP, ensure_sublevels_loaded, load, log, retired_meshes  # noqa: E402
 
 PLACE_CM, TURN_DEG, SCALE, BOUNDS_CM = 1., .2, .005, 100.  # bounds allow for tilted props
 
@@ -103,12 +103,16 @@ def check_precipitation(actors, expect):
     expect("city precipitation does not read the new roof heights", roof in taps)
     expect("city precipitation still reads the inspection city's roof mask",
            not any(t and t.get_name() == "T_Shuangjin_Mask_InteriorDry" for t in taps))
-    for kind in ("Rain", "Snow"):
-        name = f"City{kind}Precipitation"
+    expect("city weather material still sets unused Niagara ribbon usage",
+           not parent.get_editor_property("used_with_niagara_ribbons"))
+    for kind, tag in (("RainPrecipitation", "MurimRainVfx"), ("SnowPrecipitation", "MurimSnowVfx"),
+                      ("ValleyMist", "MurimValleyMist"), ("SunlitMotes", "MurimSunlitMotesVfx"),
+                      ("Fireflies", "MurimFirefliesVfx")):
+        name = f"City{kind}"
         system = load(f"{FALLBACKS}/NS_{name}")
         instance = load(f"{FALLBACKS}/MI_{name}")
         expect(f"{kind} does not use the city weather material", instance.get_editor_property("parent") == parent)
-        emitters = [a for a in actors if a.actor_has_tag(f"Murim{kind}Vfx")]
+        emitters = [a for a in actors if a.actor_has_tag(tag)]
         expect(f"{kind} does not use the city system",
                len(emitters) == 1 and emitters[0].niagara_component.get_asset() == system)
 
@@ -136,46 +140,83 @@ def check_runoff(rows, expect):
                len(values) == len(expected) and all(math.dist((p.x, p.y, p.z), q) < .01 for p, q in zip(values, expected)))
 
 
-class Instances:
-    """Every instanced mesh of the saved map: counts, places, stand-in materials and the bounds of the city without its vista."""
+def instanced_batches(actors):
+    """(actor, mesh, component) for every instanced batch outside the berths. The mesh can be None."""
+    return [(actor, comp.get_editor_property("static_mesh"), comp)
+            for actor in actors if not isinstance(actor, ue.MurimBerthActor)
+            for comp in actor.get_components_by_class(ue.InstancedStaticMeshComponent)]
 
-    def __init__(self, faults):
-        self.faults = faults
-        self.found, self.stand_in, self.empty = Counter(), Counter(), 0
-        self.lo, self.hi, self.places = [1e12] * 3, [-1e12] * 3, defaultdict(list)
 
-    def add(self, actor):
-        for comp in actor.get_components_by_class(ue.InstancedStaticMeshComponent):
-            if isinstance(actor, ue.MurimBerthActor):
-                continue
-            mesh = comp.get_editor_property("static_mesh")
-            if mesh is None or comp.get_instance_count() == 0:
-                self.empty += 1
-                continue
-            self.found[mesh.get_name()] += comp.get_instance_count()
-            self.places[mesh.get_name()].extend(saved_places(comp))
-            for index in range(comp.get_num_materials()):
-                self.check_material(mesh, index, comp.get_material(index))
-            if not actor.get_folder_path().__str__().startswith("City/Vista"):
-                self.grow(*actor.get_actor_bounds(False))
+def material_fault(mesh, slot, material):
+    if material is None:
+        return f"{mesh.get_name()} slot {slot} has no material"
+    if mesh.get_editor_property("nanite_settings").enabled and (
+            material.get_base_material().get_editor_property("shading_model")
+            == ue.MaterialShadingModel.MSM_SINGLE_LAYER_WATER):
+        return f"{mesh.get_name()} draws water through Nanite"
+    return None
 
-    def check_material(self, mesh, index, material):
-        if material is None:
-            self.faults.append(f"{mesh.get_name()} slot {index} has no material")
-        elif mesh.get_editor_property("nanite_settings").enabled and (
-                material.get_base_material().get_editor_property("shading_model")
-                == ue.MaterialShadingModel.MSM_SINGLE_LAYER_WATER):
-            self.faults.append(f"{mesh.get_name()} draws water through Nanite")
-        elif material.get_path_name().startswith(FALLBACKS):
-            self.stand_in[material.get_name().removeprefix("MI_StandIn_")] += 1
 
-    def grow(self, centre, extent):
+def check_materials(batches, expect):
+    """Returns the stand-in materials still in use, with the number of slots each one fills."""
+    stand_in = Counter()
+    for _, mesh, comp in batches:
+        for slot in range(comp.get_num_materials()):
+            material = comp.get_material(slot)
+            fault = material_fault(mesh, slot, material)
+            expect(fault, fault is None)
+            if fault is None and material.get_path_name().startswith(FALLBACKS):
+                stand_in[material.get_name().removeprefix("MI_StandIn_")] += 1
+    return stand_in
+
+
+def drawn_bounds(batches):
+    """The box around everything drawn in the city, in centimetres. The far vista is outside it."""
+    lo, hi = [1e12] * 3, [-1e12] * 3
+    for actor, _, _ in batches:
+        if str(actor.get_folder_path()).startswith("City/Vista"):
+            continue
+        centre, extent = actor.get_actor_bounds(False)
         for i, (c, e) in enumerate(zip(centre.to_tuple(), extent.to_tuple())):
-            self.lo[i], self.hi[i] = min(self.lo[i], c - e), max(self.hi[i], c + e)
+            lo[i], hi[i] = min(lo[i], c - e), max(hi[i], c + e)
+    return lo, hi
+
+
+def check_counts(rows, batches, expect):
+    """Returns the number of saved instances of each mesh."""
+    wanted, found = Counter(r["mesh"] for r in rows), Counter()
+    for _, mesh, comp in batches:
+        found[mesh.get_name()] += comp.get_instance_count()
+    expect(f"instances differ: {dict((wanted - found) + (found - wanted))}", wanted == found)
+    return found
+
+
+def check_places(rows, batches, expect):
+    places = defaultdict(list)
+    for _, mesh, comp in batches:
+        places[mesh.get_name()].extend(saved_places(comp))
+    astray = misplaced(rows, places)
+    expect(f"{sum(astray.values())} placements differ from the tables: {dict(list(astray.items())[:8])}", not astray)
+
+
+def check_tags(actors, expect):
+    """Returns how often each actor tag appears."""
+    tags = Counter(str(t) for a in actors for t in a.tags)
+    for tag in ("MurimSun", "MurimMoon", "MurimHeightFog", "MurimRainVfx", "MurimSnowVfx", "MurimValleyMist"):
+        expect(f"{tag} appears {tags[tag]} times", tags[tag] == 1)
+    expect("no fog pockets", tags["MurimLocalFog"] > 0)
+    return tags
+
+
+def check_fog_volumes(actors, expect):
+    for actor in actors:
+        if isinstance(actor, ue.LocalFogVolume):
+            scale = actor.get_actor_scale3d()
+            expect(f"{actor.get_actor_label()} is not uniform", abs(scale.x - scale.y) + abs(scale.x - scale.z) < 1e-3)
 
 
 def check_lights(rows, actors, expect):
-    """Practical lights, interior fills and the shadow lights among them. Returns the practical lights and how many cast shadows."""
+    """Returns the number of practical lights and how many of them cast shadows."""
     urban = [a for a in actors if a.actor_has_tag("MurimUrbanLight")]
     fills = [a for a in actors if a.actor_has_tag("MurimLowTierInteriorFill")]
     shadowed = sum(a.light_component.get_editor_property("cast_shadows") for a in urban)
@@ -185,12 +226,13 @@ def check_lights(rows, actors, expect):
     expect(f"{len(urban)} of {len(lamps)} practical lights", len(urban) == len(lamps))
     expect(f"{len(fills)} of {wanted_fills} interior fills", len(fills) == min(24, wanted_fills))
     expect(f"{shadowed} shadow lights from {nominated} nominations", shadowed == min(32, nominated))
-    return urban, shadowed
+    return len(urban), shadowed
 
 
 def main():
     if not ue.get_editor_subsystem(ue.LevelEditorSubsystem).load_level(MAP):
         raise RuntimeError(f"Cannot open {MAP}")
+    ensure_sublevels_loaded()
     data, problems = tables.read()
     stock = tables.manifest_rows()
     everything = ue.get_editor_subsystem(ue.EditorActorSubsystem).get_all_level_actors()
@@ -203,35 +245,28 @@ def main():
     expect(f"{len(problems)} table faults: {tables.summary(problems, 5)}", not problems)
     retired = retired_meshes(stock)
     expect(f"{len(retired)} imported meshes have no manifest row: {retired[:8]}", not retired)
-    seen = Instances(faults)
-    for actor in everything:
-        seen.add(actor)
-    found, stand_in = seen.found, seen.stand_in
-    wanted = Counter(r["mesh"] for r in data["mesh"])
-    expect(f"instances differ: {dict((wanted - found) + (found - wanted))}", wanted == found)
-    expect(f"{seen.empty} empty batches", not seen.empty)
-    astray = misplaced(data["mesh"], seen.places)
-    expect(f"{sum(astray.values())} placements differ from the tables: {dict(list(astray.items())[:8])}", not astray)
-    faults.extend(bounds_faults(*table_bounds(data["mesh"], stock), seen.lo, seen.hi))
-    doors = [a for a in everything if isinstance(a, ue.MurimDoorActor)]
+    batches = instanced_batches(everything)
+    drawn = [batch for batch in batches if batch[1] is not None and batch[2].get_instance_count()]
+    stand_in = check_materials(drawn, expect)
+    found = check_counts(data["mesh"], drawn, expect)
+    empty = len(batches) - len(drawn)
+    expect(f"{empty} empty batches", not empty)
+    check_places(data["mesh"], drawn, expect)
+    lo, hi = drawn_bounds(drawn)
+    faults.extend(bounds_faults(*table_bounds(data["mesh"], stock), lo, hi))
+    doors = sum(isinstance(a, ue.MurimDoorActor) for a in everything)
     want_doors = len(data["doors"])
-    expect(f"doors {len(doors)} of {want_doors}", len(doors) == want_doors)
-    tags = Counter(str(t) for a in everything for t in a.tags)
-    for tag in ("MurimSun", "MurimMoon", "MurimHeightFog", "MurimRainVfx", "MurimSnowVfx", "MurimValleyMist"):
-        expect(f"{tag} appears {tags[tag]} times", tags[tag] == 1)
-    expect("no fog pockets", tags["MurimLocalFog"] > 0)
+    expect(f"doors {doors} of {want_doors}", doors == want_doors)
+    tags = check_tags(everything, expect)
     check_precipitation(everything, expect)
     check_runoff(data["effects"], expect)
-    for actor in everything:
-        if isinstance(actor, ue.LocalFogVolume):
-            scale = actor.get_actor_scale3d()
-            expect(f"{actor.get_actor_label()} is not uniform", abs(scale.x - scale.y) + abs(scale.x - scale.z) < 1e-3)
-    urban, shadowed = check_lights(data["lights"], everything, expect)
+    check_fog_volumes(everything, expect)
+    lit, shadowed = check_lights(data["lights"], everything, expect)
     expect(f"{sum(stand_in.values())} stand-in material assignments", not stand_in)
-    log(f"inspect: {len(everything)} actors, {sum(found.values())} instances of {len(found)} meshes, {len(doors)} doors, "
-        f"{tags['MurimBerth']} berths, {len(urban)} practical lights ({shadowed} shadowed)")
+    log(f"inspect: {len(everything)} actors, {sum(found.values())} instances of {len(found)} meshes, {doors} doors, "
+        f"{tags['MurimBerth']} berths, {lit} practical lights ({shadowed} shadowed)")
     if found:
-        log("inspect: city bounds m " + " ".join(f"{a / 100:.0f}..{b / 100:.0f}" for a, b in zip(seen.lo, seen.hi)))
+        log("inspect: city bounds m " + " ".join(f"{a / 100:.0f}..{b / 100:.0f}" for a, b in zip(lo, hi)))
     for slot, count in stand_in.most_common():
         ue.log_warning(f"[SJX] STAND-IN material {slot} on {count} components")
     for text in faults:

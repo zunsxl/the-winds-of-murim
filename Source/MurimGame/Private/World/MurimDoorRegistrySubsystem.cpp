@@ -3,13 +3,32 @@
 #include "Core/MurimCollisionChannels.h"
 #include "Core/MurimConfigFileLoader.h"
 #include "Core/MurimConstants.h"
+#include "Core/MurimStartupWorldGuard.h"
 #include "World/MurimDoorActor.h"
+
+bool UMurimDoorRegistrySubsystem::ShouldCreateSubsystem(UObject* Outer) const
+{
+	return MurimStartupWorldGuard::ShouldCreateGameWorldSubsystem(Outer);
+}
 
 void UMurimDoorRegistrySubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
 	Super::Initialize(Collection);
 	UMurimConfigFileLoader::SelectCityDataForWorld(GetWorld());
-	EnsureOpenStorefrontsLoaded();
+	if (UMurimConfigFileLoader::GetActiveCityData() != EMurimCityData::Crossings)
+	{
+		EnsureOpenStorefrontsLoaded();
+	}
+}
+
+void UMurimDoorRegistrySubsystem::Deinitialize()
+{
+	RegisteredDoors.Reset();
+	RegisteredDoorKeys.Reset();
+	DoorsById.Reset();
+	OpenStorefrontBuildingIds.Reset();
+	bOpenStorefrontsLoaded = false;
+	Super::Deinitialize();
 }
 
 void UMurimDoorRegistrySubsystem::EnsureOpenStorefrontsLoaded() const
@@ -99,18 +118,30 @@ void UMurimDoorRegistrySubsystem::RegisterDoor(AMurimDoorActor* Door)
 		}
 		return;
 	}
-	for (const TWeakObjectPtr<AMurimDoorActor>& Existing : RegisteredDoors)
+	const FObjectKey DoorKey(Door);
+	if (RegisteredDoorKeys.Contains(DoorKey))
 	{
-		if (Existing.Get() == Door)
-		{
-			return;
-		}
+		return;
 	}
+	RegisteredDoorKeys.Add(DoorKey);
 	RegisteredDoors.Add(Door);
+	if (!Door->GetDoorId().IsEmpty())
+	{
+		DoorsById.Add(Door->GetDoorId(), Door);
+	}
 }
 
 void UMurimDoorRegistrySubsystem::UnregisterDoor(AMurimDoorActor* Door)
 {
+	if (Door)
+	{
+		RegisteredDoorKeys.Remove(FObjectKey(Door));
+		if (const TWeakObjectPtr<AMurimDoorActor>* Found = DoorsById.Find(Door->GetDoorId());
+		    Found && (!Found->IsValid() || Found->Get() == Door))
+		{
+			DoorsById.Remove(Door->GetDoorId());
+		}
+	}
 	RegisteredDoors.RemoveAll([Door](const TWeakObjectPtr<AMurimDoorActor>& Ptr)
 	                          { return !Ptr.IsValid() || Ptr.Get() == Door; });
 }
@@ -143,12 +174,32 @@ void UMurimDoorRegistrySubsystem::ForEachDoor(TFunctionRef<void(AMurimDoorActor&
 	if (bHasStale)
 	{
 		RegisteredDoors.RemoveAll([](const TWeakObjectPtr<AMurimDoorActor>& Ptr) { return !Ptr.IsValid(); });
+		RegisteredDoorKeys.Reset();
+		for (const TWeakObjectPtr<AMurimDoorActor>& Ptr : RegisteredDoors)
+		{
+			if (const AMurimDoorActor* Door = Ptr.Get())
+			{
+				RegisteredDoorKeys.Add(FObjectKey(Door));
+			}
+		}
 	}
 }
 
 void UMurimDoorRegistrySubsystem::ResetAllDoorsToClosed()
 {
+	const int32 PrevCount = RegisteredDoors.Num();
 	RegisteredDoors.RemoveAll([](const TWeakObjectPtr<AMurimDoorActor>& Ptr) { return !Ptr.IsValid(); });
+	if (RegisteredDoors.Num() != PrevCount)
+	{
+		RegisteredDoorKeys.Reset();
+		for (const TWeakObjectPtr<AMurimDoorActor>& Ptr : RegisteredDoors)
+		{
+			if (const AMurimDoorActor* Door = Ptr.Get())
+			{
+				RegisteredDoorKeys.Add(FObjectKey(Door));
+			}
+		}
+	}
 	for (const TWeakObjectPtr<AMurimDoorActor>& Ptr : RegisteredDoors)
 	{
 		if (AMurimDoorActor* Door = Ptr.Get())
@@ -160,6 +211,13 @@ void UMurimDoorRegistrySubsystem::ResetAllDoorsToClosed()
 
 AMurimDoorActor* UMurimDoorRegistrySubsystem::FindDoorById(const FString& DoorId) const
 {
+	if (const TWeakObjectPtr<AMurimDoorActor>* Found = DoorsById.Find(DoorId))
+	{
+		if (AMurimDoorActor* Door = Found->Get(); Door && Door->GetDoorId() == DoorId)
+		{
+			return Door;
+		}
+	}
 	for (const TWeakObjectPtr<AMurimDoorActor>& Ptr : RegisteredDoors)
 	{
 		if (AMurimDoorActor* Door = Ptr.Get())

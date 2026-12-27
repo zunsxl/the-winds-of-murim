@@ -22,6 +22,7 @@ class InspectionStamp(unittest.TestCase):
         for name in (MESH, SHELTER, "Content/Maps/L_ShuangjinCrossings.umap", "Content/Shuangjin/Materials/MI_Stone.uasset"):
             self.write(name, b"first")
         changes = patch.multiple(run, ROOT=self.root, CITY_MAP=self.root / "Content/Maps/L_ShuangjinCrossings.umap",
+                                 DETAIL_MAP=self.root / "Content/Maps/L_ShuangjinCrossings_Detail.umap",
                                  INSPECTED=self.root / "Saved/Crossings/inspected.txt")
         changes.start()
         self.addCleanup(changes.stop)
@@ -59,6 +60,15 @@ class InspectionStamp(unittest.TestCase):
     def test_the_shelter_bake_that_follows_keeps_the_stamp(self):
         self.inspect()
         self.write(SHELTER, b"baked again")
+        self.assertTrue(run.map_is_inspected())
+
+    def test_the_detail_sublevel_is_tracked_by_the_inspection_stamp(self):
+        detail = self.write("Content/Maps/L_ShuangjinCrossings_Detail.umap", b"v1")
+        self.assertEqual(self.inspect(), 0)
+        self.assertTrue(run.map_is_inspected())
+        detail.write_bytes(b"v2")
+        self.assertFalse(run.map_is_inspected())
+        detail.write_bytes(b"v1")
         self.assertTrue(run.map_is_inspected())
 
     def test_the_runtime_runoff_packages_are_part_of_the_inspection(self):
