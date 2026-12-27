@@ -6,6 +6,7 @@ import unittest.mock
 import numpy as np
 
 from tools.shuangjin.common import frame
+from tools.shuangjin.dressing.footing import Surface
 from tools.shuangjin.infra import kit, streets, turn
 from tools.shuangjin.infra import stone as st
 from tools.shuangjin.survey import ground
@@ -162,6 +163,36 @@ class JointTests(unittest.TestCase):
     def test_fan_chips_are_left_out(self):
         self.assertTrue(streets.chip(np.array([[0, 0], [.35, .05], [0, .12]])))
         self.assertFalse(streets.chip(np.array([[0, 0], [.6, 0], [.6, .5], [0, .5]])))
+
+
+class RimTests(unittest.TestCase):
+    """Along lanes without a kerb the bed dived under the soil from as far as 36 cm inside the edge, and left a row of dark wedges."""
+
+    def test_the_bed_closes_a_slanting_lane_up_to_its_open_edge(self):
+        for (cx, cy), box in (((4, 7), (236., 380., 243., 388.)), ((5, 1), (260., 59., 268., 65.))):   # ST-49 and ST-52
+            m = kit.Mesh("rim")
+            e, s = cx * 50 + 1., cy * 50 + 1.                      # one stone far away: the sheet is fitted to what is there
+            st.slabs(m, np.array([[[e - 225, 275 - s - 1, 0.], [e - 224, 275 - s - 1, 0.], [e - 224, 275 - s, 0.], [e - 225, 275 - s, 0.]]]), .1, "Stone_Paver")
+            streets.grit_sheet(m, ground.load(), cx, cy, [])
+            v = np.vstack(m.v)
+            bed = Surface([np.array([v[[f[0], f[k - 1], f[k]]] for f, i in zip(m.faces, m.fmat) if m.slots[i] == "Gravel" for k in range(2, len(f))])])
+            p = np.stack(np.meshgrid(np.arange(box[0], box[2], .05), np.arange(box[1], box[3], .05)), -1).reshape(-1, 2)
+            zone, depth = ground.zone(*p.T), ground.load().depth(*p.T)
+            inside = (zone == 3) & (depth > ground.RIM)            # past the lip where the terrain itself is only 4 cm down
+            self.assertGreater(inside.sum(), 5000)
+            self.assertGreater((bed.top(p[inside]) - ground.height(*p[inside].T)).min(), -.05)
+            self.assertFalse(np.isfinite(bed.top(p[np.isin(zone, (1, 2))])).any())     # and none of it lies in the soil
+
+    def test_a_kerbed_way_keeps_its_plain_sheet(self):
+        """More triangles would only coarsen the walking collision there. The kerb hides the dive."""
+        e, s = np.meshgrid(np.arange(200., 250., .5), np.arange(350., 400., .5))
+        kerbs = [np.array([[0, 0], [.5, 0], [.5, .2], [0, .2]]) + k for k in np.stack([e.ravel(), s.ravel()], 1)]
+        for laid, calls in (((), 1), (kerbs, 0)):
+            m = kit.Mesh("rim")
+            st.slabs(m, np.array([[[-24., -76., 0.], [-23., -76., 0.], [-23., -75., 0.], [-24., -75., 0.]]]), .1, "Stone_Paver")
+            with unittest.mock.patch.object(streets, "rim_cells") as rim:
+                streets.grit_sheet(m, ground.load(), 4, 7, [], laid)
+            self.assertEqual(rim.call_count, calls)
 
 
 class MendingTests(unittest.TestCase):

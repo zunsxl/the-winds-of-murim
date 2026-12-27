@@ -302,6 +302,29 @@ class HostSlot:
                 waiting.append(entry)
         return waiting
 
+    def _my_turn(self) -> bool:
+        """Whether a slot is free for this ticket. Only while the gate is held."""
+        waiting = self._waiting_tickets()
+        if self.ticket not in waiting:
+            self.ticket.touch()
+            waiting = self._waiting_tickets()
+        used = max(self._held_slots(), live_tool_count())
+        return self.ticket in waiting[:max(0, self.limit - used)]
+
+    def _take_slot(self) -> bool:
+        """Lock the first free slot and mark the ticket as running. Only while the gate is held."""
+        for idx in range(self.limit):
+            handle = open(self.slots_root / f"{idx}.lock", "a+b")
+            if _try_lock_file(handle):
+                self._slot_handle = handle
+                try:
+                    self.ticket = self.ticket.rename(self.ticket.with_suffix(".run"))
+                except OSError:
+                    pass
+                return True
+            handle.close()
+        return False
+
     def __enter__(self):
         self.queue_dir.mkdir(parents=True, exist_ok=True)
         self.ticket = self.queue_dir / f"{time.time_ns():020d}_{os.getpid()}_{uuid.uuid4().hex[:8]}_{self.kind}.wait"
@@ -312,24 +335,8 @@ class HostSlot:
             with open(self.slots_root / "gate.lock", "a+b") as gate:
                 self._enter_gate(gate)
                 try:
-                    waiting = self._waiting_tickets()
-                    if self.ticket not in waiting:
-                        self.ticket.touch()
-                        waiting = self._waiting_tickets()
-                    used = max(self._held_slots(), live_tool_count())
-                    free = max(0, self.limit - used)
-                    if free > 0 and self.ticket in waiting[:free]:
-                        for idx in range(self.limit):
-                            handle = open(self.slots_root / f"{idx}.lock", "a+b")
-                            if _try_lock_file(handle):
-                                self._slot_handle = handle
-                                running = self.ticket.with_suffix(".run")
-                                try:
-                                    self.ticket = self.ticket.rename(running)
-                                except OSError:
-                                    pass
-                                return self
-                            handle.close()
+                    if self._my_turn() and self._take_slot():
+                        return self
                 finally:
                     _unlock_file(gate)
             now = time.monotonic()

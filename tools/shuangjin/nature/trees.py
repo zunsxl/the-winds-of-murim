@@ -293,6 +293,44 @@ def spray(m: Flora, P, D, S, N, cells, mat, size, *, lift=.25, spread=.9, droop=
     m.cards(P, axis, side, sz, R, mat, c0, c1, bend=droop, fold=fold, rows=rows, normals=N, nblend=nblend)
 
 
+# Where the main tuft begins on each bamboo spray of the atlas: across the card and up it, both from 0 to 1.
+TUFTS = np.array([(.49, .61), (.50, .61), (.52, .61), (.42, .61), (.48, .62), (.50, .62), (.40, .60), (.38, .60),
+                  (.51, .43), (.51, .43), (.59, .42), (.48, .43)])
+BLADE = (.6127, .084)  # a corner of solid green in the same atlas
+
+
+def on_card(grid, s, t):
+    """Values at s across and t up a card, between those of its corners. grid: rows by columns by values."""
+    rows, cols = grid.shape[0] - 1, grid.shape[1] - 1
+    r, c = np.minimum((t * rows).astype(int), rows - 1), np.minimum((s * cols).astype(int), cols - 1)
+    y, x = (t * rows - r)[:, None], (s * cols - c)[:, None]
+    return (grid[r, c] * (1 - x) + grid[r, c + 1] * x) * (1 - y) + (grid[r + 1, c] * (1 - x) + grid[r + 1, c + 1] * x) * y
+
+
+def spray_stems(m: Flora, n, rows=2, radii=(.005, .0035), apart=.3):
+    """A modelled stem under each of the n bamboo sprays just laid by spray() that stands alone, along the hairline painted on its card.
+
+    From a few metres off the painted line is thinner than a pixel, and the tuft at its end hangs in the open sky. The root of the
+    stem has no sway, like the cane and its twigs. Its end has the sway of the card there, so it holds twig and tuft together.
+    A spray stands alone when fewer than four others have their leaves within `apart` metres."""
+    cards, colour, normal = m.v[-1].reshape(n, rows + 1, -1, 3), m.c[-1].reshape(n, rows + 1, -1, 4), m.nrm[-1][1].reshape(n, rows + 1, -1, 3)
+    corner = np.concatenate(m.fuv[-n * rows * (cards.shape[2] - 1):]).reshape(n, -1, 2)
+    middle = (corner.min(1) + corner.max(1)) / 2
+    cell = np.floor((1 - middle[:, 1]) * 4).astype(int) * 4 + np.floor(middle[:, 0] * 4).astype(int)
+    flipped = corner[:, 0, 0] > corner[:, 1, 0]      # half of the cards show their picture mirrored
+    leaves = np.array([on_card(card, np.array([.5]), np.array([.75]))[0] for card in cards])
+    alone = cKDTree(leaves).query(leaves, k=5)[0][:, 4] > apart
+    for i in np.flatnonzero(alone):
+        across, up = TUFTS[cell[i]]
+        across = 1 - across if flipped[i] else across
+        s, t = .5 + (across - .5) * np.array([0, .25, 1]), np.array([0, .5, 1]) * up
+        c = on_card(colour[i], s, t)
+        c[0, 0] = 0
+        m.tube(on_card(cards[i], s, t), np.linspace(*radii, 3), 3, "Leaf_Bamboo", c, uvo=(0, 0), cap=False)
+        m.nrm.append((m.count - 9, np.repeat(on_card(normal[i], s, t), 3, 0)))
+        m.fuv[-6:] = [np.asarray(uv) * .05 + BLADE for uv in m.fuv[-6:]]
+
+
 def trunk_hull(m: Flora, g: Grown, height=4.0, step=1.5):
     ch = np.array(g.chains[0])
     P, r = g.P[ch], g.r[ch]
@@ -700,7 +738,7 @@ def bamboo():
                     d = np.array([math.cos(aa), math.sin(aa), .55])
                     q = path[k] + d * L * .6
                     e = q + unit(d * np.array([1, 1, .0]) + np.array([0, 0, .05])) * L * .5
-                    m.tube([path[k], q, e], [.006, .0045, .003], 3, "Bamboo", (.1, 0, .2, 0), cap=False)
+                    m.tube([path[k], q, e], [.0065, .0058, .005], 3, "Bamboo", (.1, 0, .2, 0), cap=False)
                     for f in rng.random(6 if L > .5 else 3) * .75 + .25:
                         p = path[k] + (q - path[k]) * min(1, f / .55) + (e - q) * max(0, (f - .55) / .45)
                         Pp.append(p)
@@ -710,6 +748,7 @@ def bamboo():
         N = unit((P - np.array([.4, .1, 0])) * np.array([1, 1, 0]) + np.array([0, 0, 1.2]))
         spray(m, P, D, S, N, A.BAMBOO["full"], "Leaf_Bamboo", (.68, .68), edge=(A.BAMBOO["edge"], (.52, .52)), lift=-.05, spread=.6, droop=.35, fold=.08,
               age=(.1, .7), nblend=.5)
+        spray_stems(m, len(P))
         for k in range(culms // 2):  # sheathed shoots and stubs at the foot
             a, rr = rng.random() * 6.28, R * (.4 + .8 * rng.random())
             h = rng.uniform(.12, .5)

@@ -91,6 +91,7 @@ CONFLICT_MARKER_RE = re.compile(rb"^(?:<{7} |>{7} )", re.MULTILINE)
 ART_SUFFIXES = frozenset(
     ".uasset .umap .fbx .glb .gltf .blend .terrain .png .jpg .jpeg .tga .exr .hdr .webp .psd .ttf .otf".split()
 )
+MERGE_INDEX_FILE = "merge-index.json"
 # Rules that judge other work. A worker may change one only when a finding is about that area.
 PROTECTED_AREAS = (
     ".agents/", ".claude/", ".github/", "quality-gates/", "AGENTS.md", "CLAUDE.md", "docs/decisions.md", "docs/tech-debt.md",
@@ -339,6 +340,40 @@ def merge_commit(repo: Path, ref: str, *messages: str, env: dict[str, str] | Non
     if not conflicts:
         raise RuntimeError(f"git merge failed: {(proc.stderr or proc.stdout).strip()[-800:]}")
     return conflicts
+
+
+def index_entries(repo: Path) -> dict[str, str]:
+    """Every file in Git's index that is not in conflict, with its mode and content hash."""
+    entries = {}
+    for row in git_paths(repo, "ls-files", "--stage", "-z"):
+        facts, path = row.split("\t", 1)
+        mode, blob, stage = facts.split(" ")
+        if stage == "0":
+            entries[path] = f"{mode},{blob}"
+    return entries
+
+
+def save_merge_index(repo: Path, folder: Path) -> None:
+    """Remember the index of an open merge as Git left it, before any worker starts."""
+    write_json(folder / MERGE_INDEX_FILE, index_entries(repo))
+
+
+def staged_by_workers(repo: Path, folder: Path, session: dict[str, Any]) -> list[str]:
+    """What a worker staged during an open merge. Git's own list of edits cannot tell it from the base branch's changes.
+
+    The index entries of files that a worker may not change go back to what the merge had put there.
+    """
+    if not is_merging(repo):
+        return []
+    before, now = state_mod.load_json(folder / MERGE_INDEX_FILE), index_entries(repo)
+    changed = {path for path in {*before, *now} if before.get(path) != now.get(path)}
+    for path in changed - set(session["conflicts"]):
+        if out_of_bounds(path, session):
+            if path in before:
+                git(repo, "update-index", "--add", "--cacheinfo", f"{before[path]},{path}")
+            else:
+                git(repo, "rm", "--quiet", "--cached", "--force", "--", path)
+    return sorted(changed)
 
 
 # ---------------------------------------------------------------------------
@@ -1245,6 +1280,7 @@ def cmd_prepare(args: argparse.Namespace) -> int:
         "conflicts": {rel: file_digest(repo / rel) for rel in conflicts},
         "rescues": 1 if conflicts else 0, "resolved": [], "undone": [],
     }
+    save_merge_index(repo, folder)
     workers = brief_workers(pipe, folder, session, plan_workers(findings, pipe))
     write_json(folder / "session.json", session)
     return emit({"status": "ready", "findings": len(findings), "conflicts": conflicts, "workers": workers})
@@ -1298,6 +1334,9 @@ def new_security_findings(repo: Path, edits: list[str], session: dict[str, Any])
 
 
 def commit_paths(repo: Path, paths: list[str], *messages: str) -> None:
+    tracked = set(git_paths(repo, "ls-files", "-z"))
+    # Git refuses to add a file whose deletion is staged already.
+    paths = [path for path in paths if path in tracked or os.path.lexists(repo / path)]
     for start in range(0, len(paths), 100):
         git(repo, "add", "--force", "--", *paths[start:start + 100])
     if is_merging(repo) or git(repo, "diff", "--cached", "--quiet", check=False).returncode != 0:
@@ -1345,11 +1384,12 @@ def push_branch(repo: Path, pipe: Pipeline, session: dict[str, Any]) -> bool:
     raise RuntimeError(f"Push failed: {error}")
 
 
-def merge_latest_main(pipe: Pipeline, repo: Path, session: dict[str, Any]) -> list[str]:
+def merge_latest_main(pipe: Pipeline, repo: Path, folder: Path, session: dict[str, Any]) -> list[str]:
     """Bring in anything main gained meanwhile. A conflict stays open for the escalation worker."""
     message = f"chore(release-pipeline): merge {pipe.base} into PR #{session['pr']}"
     conflicts = merge_commit(repo, f"refs/remotes/origin/{pipe.base}", message, pipe.trailer)
     session["conflicts"] = {rel: file_digest(repo / rel) for rel in conflicts}
+    save_merge_index(repo, folder)
     return conflicts
 
 
@@ -1380,7 +1420,7 @@ def keep_as_is(session: dict[str, Any], paths: list[str]) -> None:
 
 def commit_worker_fixes(pipe: Pipeline, repo: Path, folder: Path, session: dict[str, Any]) -> dict[str, Any] | None:
     """Commit the workers' edits. Returns a result to report when they must not be committed."""
-    edits = worker_edits(repo)
+    edits = sorted({*staged_by_workers(repo, folder, session), *worker_edits(repo)})
     undone = [path for path in edits if out_of_bounds(path, session)]
     for path in undone:
         undo_edit(repo, path)
@@ -1389,7 +1429,7 @@ def commit_worker_fixes(pipe: Pipeline, repo: Path, folder: Path, session: dict[
     unresolved = unresolved_conflicts(repo, session["conflicts"])
     if unresolved:
         return call_escalation(pipe, folder, session, unresolved)
-    unsafe = new_security_findings(repo, edits, session)
+    unsafe = new_security_findings(repo, sorted({*edits, *session["conflicts"]}), session)
     if unsafe:
         return {"status": "unsafe", "reason": "The fixes add new security findings. Correct them, then run verify again. "
                 "Nothing was committed or pushed.", "findings": unsafe}
@@ -1422,7 +1462,7 @@ def cmd_verify(args: argparse.Namespace) -> int:
     keep_as_is(session, args.keep)
     result = commit_worker_fixes(pipe, repo, folder, session)
     if result is None:
-        conflicts = merge_latest_main(pipe, repo, session)
+        conflicts = merge_latest_main(pipe, repo, folder, session)
         result = call_escalation(pipe, folder, session, conflicts) if conflicts else None
     write_json(session_path, session)
     if result and result["status"] != "held":

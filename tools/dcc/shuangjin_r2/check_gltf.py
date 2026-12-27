@@ -141,12 +141,8 @@ def textures(mat):
     return rows
 
 
-def check(path):
-    r = Report()
-    try:
-        doc, buf = load(path)
-    except (ValueError, struct.error) as error:
-        return {'file': Path(path).name, 'errors': [str(error)], 'warnings': []}
+def container(doc, buf, r):
+    """Version, buffer, buffer views and extensions."""
     r.need(doc.get('asset', {}).get('version') == '2.0', 'Wrong asset version')
     r.need(len(doc['buffers']) == 1 and 'uri' not in doc['buffers'][0], 'The file depends on another buffer')
     r.need(0 <= len(buf) - doc['buffers'][0]['byteLength'] < 4, 'Buffer length differs from the chunk')
@@ -158,7 +154,9 @@ def check(path):
         {e for m in doc['materials'] for _, i in textures(m) for e in i.get('extensions', {})}
     r.need(said <= used, 'An extension is used and not declared')
     r.wish(used <= said, 'An extension is declared and not used')
-    # The node tree.
+
+
+def node_tree(doc, r):
     parent = {}
     for k, node in enumerate(doc['nodes']):
         for kid in node.get('children', ()):
@@ -173,13 +171,49 @@ def check(path):
             at = parent[at]
         r.need(at not in seen, f'node {k} sits in a loop')
     r.need(all(k not in parent for s in doc['scenes'] for k in s['nodes']), 'A scene root has a parent')
+
+
+def materials(doc, r):
+    """Every material points to textures that are there, and every texture is used."""
+    needed = set()
+    for mat in doc['materials']:
+        for key, info in textures(mat):
+            if r.need(info['index'] < len(doc['textures']), f'{mat["name"]}: {key} points nowhere'):
+                needed.add(info['index'])
+        r.need(mat.get('alphaMode', 'OPAQUE') in ('OPAQUE', 'MASK', 'BLEND'), f'{mat["name"]}: bad alpha mode')
+        r.need('alphaCutoff' not in mat or mat.get('alphaMode') == 'MASK', f'{mat["name"]}: cutoff without mask')
+    r.wish(needed == set(range(len(doc['textures']))), 'Unused textures')
+
+
+def images(doc, buf, r):
+    """{name: [width, height]} of the embedded pictures."""
+    sizes = {}
+    for image in doc['images']:
+        if not r.need('bufferView' in image and image.get('mimeType') == 'image/png', f'{image.get("name")}: not embedded'):
+            continue
+        start = doc['bufferViews'][image['bufferView']].get('byteOffset', 0)
+        head = bytes(buf[start:start + 24])
+        if r.need(head[:8] == b'\x89PNG\r\n\x1a\n', f'{image["name"]}: not a PNG'):
+            w, h = struct.unpack('>II', head[16:24])
+            sizes[image['name']] = [w, h]
+            r.wish(not (w & (w - 1) or h & (h - 1)), f'{image["name"]}: {w} x {h} is not a power of two')
+    return sizes
+
+
+def check(path):
+    r = Report()
+    try:
+        doc, buf = load(path)
+    except (ValueError, struct.error) as error:
+        return {'file': Path(path).name, 'errors': [str(error)], 'warnings': []}
+    container(doc, buf, r)
+    node_tree(doc, r)
     r.need(len(doc['skins']) == 1, f'{len(doc["skins"])} skins')
     skin = doc['skins'][0]
     joints = skin['joints']
     bind = accessor(doc, buf, skin['inverseBindMatrices'], r)
     r.need(len(bind) == len(joints) and (np.abs(bind[:, (3, 7, 11)]) < 1e-6).all() and (bind[:, 15] == 1.).all(),
            'Bad inverse bind matrices')
-    # Meshes, materials and images.
     total = [0, 0]
     for mesh in doc['meshes']:
         sizes = {len(p.get('targets', ())) for p in mesh['primitives']}
@@ -192,24 +226,8 @@ def check(path):
             total[1] += t
     r.need({n['skin'] for n in doc['nodes'] if 'mesh' in n and 'skin' in n} == {0}
            and all('skin' in n for n in doc['nodes'] if 'mesh' in n), 'A mesh is not bound to the skin')
-    needed = set()
-    for mat in doc['materials']:
-        for key, info in textures(mat):
-            if r.need(info['index'] < len(doc['textures']), f'{mat["name"]}: {key} points nowhere'):
-                needed.add(info['index'])
-        r.need(mat.get('alphaMode', 'OPAQUE') in ('OPAQUE', 'MASK', 'BLEND'), f'{mat["name"]}: bad alpha mode')
-        r.need('alphaCutoff' not in mat or mat.get('alphaMode') == 'MASK', f'{mat["name"]}: cutoff without mask')
-    r.wish(needed == set(range(len(doc['textures']))), 'Unused textures')
-    sizes = {}
-    for image in doc['images']:
-        if not r.need('bufferView' in image and image.get('mimeType') == 'image/png', f'{image.get("name")}: not embedded'):
-            continue
-        start = doc['bufferViews'][image['bufferView']].get('byteOffset', 0)
-        head = bytes(buf[start:start + 24])
-        if r.need(head[:8] == b'\x89PNG\r\n\x1a\n', f'{image["name"]}: not a PNG'):
-            w, h = struct.unpack('>II', head[16:24])
-            sizes[image['name']] = [w, h]
-            r.wish(not (w & (w - 1) or h & (h - 1)), f'{image["name"]}: {w} x {h} is not a power of two')
+    materials(doc, r)
+    sizes = images(doc, buf, r)
     return {'file': Path(path).name, 'errors': r.errors, 'warnings': r.warnings, 'joints': len(joints), 'vertices': total[0],
             'triangles': total[1], 'materials': [m['name'] for m in doc['materials']], 'images': sizes,
             'megabytes': round(Path(path).stat().st_size / 1e6, 1)}

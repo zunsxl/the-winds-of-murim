@@ -239,15 +239,9 @@ def joints(p, who, doc):
     need(all(n.startswith('aux_') for n in extra), who, f'joints without the name aux_: {sorted(n for n in extra if not n.startswith("aux_"))}')
 
 
-def textures(p, who, doc, buf, known, sums):
-    """Every slot is on the README's list, has its maps in Staging, and the GLB holds the same maps."""
-    want, own, have, inside = set(), hers(), sums, {image['name'] for image in doc['images']}
-    if p is HERO:
-        # The locked maps are those of the first pass. pinned() compares its files with this manifest.
-        manifest = core.PINNED_ART / 'files.sha256'
-        have = {**sums, **(manifest_of(manifest) if manifest.is_file() else {})}
-        gone = own.keys() - {m['name'] for m in doc['materials']}
-        need(not gone, who, f'slots missing in the GLB: {sorted(gone)}')
+def maps_of(p, who, doc, own, have, known):
+    """The files that the slots of this GLB need. A slot has to be on the README's list and its maps among `have`. own: see hers()."""
+    want, inside = set(), {image['name'] for image in doc['images']}
     for slot in (m['name'] for m in doc['materials']):
         short = slot.removeprefix('M_SJ2_')
         ways = known.get(short.replace(p.key, '<Key>') if short in (p.key, p.key + '_Face') else short)
@@ -260,11 +254,29 @@ def textures(p, who, doc, buf, known, sums):
             need(f in have, who, f'{slot} lacks {name(f)}')
             need(not slot.startswith('M_SJ_') or f.stem in inside, who, f'the GLB lacks {f.stem} of the locked slot {slot}')
         want |= best
-    for f in want & sums.keys():
+    return want
+
+
+def sized(who, maps):
+    """Square maps with a power of two, and no fewer pixels than the first pass."""
+    for f in maps:
         w, h = struct.unpack('>II', head(f, 24)[16:24]) if head(f, 8) == HEADS['.png'][0] else (0, 0)
         need(w == h and w and not w & (w - 1), who, f'{f.name} is {w} x {h}')
         need(w >= 2048 or '_Face_' not in f.name, who, f'{f.name} is under the 2K of the first face maps')
         need(w >= 4096 or f.name != f'T_{HERO.key}_Body_D.png', who, f'{f.name} is under the 4K of the first body atlas')
+
+
+def textures(p, who, doc, buf, known, sums):
+    """Every slot is on the README's list, has its maps in Staging, and the GLB holds the same maps."""
+    own, have = hers(), sums
+    if p is HERO:
+        # The locked maps are those of the first pass. pinned() compares its files with this manifest.
+        manifest = core.PINNED_ART / 'files.sha256'
+        have = {**sums, **(manifest_of(manifest) if manifest.is_file() else {})}
+        gone = own.keys() - {m['name'] for m in doc['materials']}
+        need(not gone, who, f'slots missing in the GLB: {sorted(gone)}')
+    want = maps_of(p, who, doc, own, have, known)
+    sized(who, want & sums.keys())
     stage = {f.stem: s for f, s in sums.items() if f.suffix == '.png'} | {f.stem: have[f] for f in want & have.keys() - sums.keys()}
     for image in doc['images']:
         view = doc['bufferViews'][image['bufferView']]
@@ -273,43 +285,18 @@ def textures(p, who, doc, buf, known, sums):
              f'the GLB holds another {image["name"]} than Staging')
 
 
-def numbers(who, report, doc, paths, sums):
-    """The measured limits, read again from the values and not from the word PASS."""
-    top = lambda name, value, limit: need(value <= limit, who, f'{name} is {value}, limit {limit}')
-    native, levels = report['native'], report['levels']
-    need(report['passed'] and not report['faults'], who, f'check.py says FAIL, {len(report["faults"])} faults')
-    for label, row in report['limits'].items():
-        need(row['ok'] and (row.get('value') is True or row.get('value', 0) <= row.get('limit', 0)), who,
-             f'check.py: {label} is {row["value"]}, limit {row.get("limit")}' if 'value' in row else f'check.py: {label} fails {row.get("detail", "")}'.strip())
-    for f in paths.values():
-        if f in sums and f != paths['checks']:
-            said = measured(report).get(f'{f.parent.name}/{f.name}')
-            need(said == sums[f], who, f'{f.parent.name} file {"changed after check.py measured it" if said else "was not measured by check.py"}')
-    top('bind sole, mm', max(native['sole_error_mm']), .1)
-    top('weight from the other leg', native['opposite_leg'], .02)
-    need(POSES <= native['poses'].keys(), who, f'poses not measured: {sorted(POSES - native["poses"].keys())}')
-    for pose, row in native['poses'].items():
-        top(f'stretch in {pose}, %', row['stretched_percent'], STRETCH.get(pose, .2))
-    need(not native['twists_without_skin'], who, 'twist joints without weight')
-    for kind in ('glb', 'fbx'):
-        top(f'{kind.upper()} bounds, mm', max(r['bounds_error_mm'] for r in report[kind]['parts'].values()), .25)
-    top('retarget wrists, mm', native['retarget']['check']['wrist_difference_mm'], 5.)
-    top('retarget stretch, %', native['retarget']['check']['stretched_percent'], .2)
-    full = sum(r['triangles'] for r in native['parts'].values())
-    real = sum(doc['accessors'][q['indices']]['count'] // 3 for m in doc['meshes'] for q in m['primitives'])
-    need(full == real, who, f'the GLB has {real} triangles, the report {full}')
-    added = {f'native / gear / {k}': (dig(native, 'gear', k), limit) for k, limit in GEAR.items()}
-    for level, (low, high) in RATIO.items():
-        share = levels[level]['triangles'] / full
-        need(low <= share <= high, who, f'{level} keeps {share:.1%} of the triangles, expected {low:.0%} to {high:.0%}')
-        top(f'{level} body bounds, mm', levels[level]['body_bounds_change_mm'], 2.)
-        if need('outline_mm' in levels[level], who, f'{level}: check.py has not measured how far the outline moves (outline_mm)'):
-            top(f'{level} outline, mm', levels[level]['outline_mm'], OUTLINE[level])
-    for label, (found, limit) in added.items():
-        number = worst(found, label.split()[-1])
+def gear_numbers(who, native):
+    """What GEAR asks of the gear, from the report of check.py."""
+    for name, limit in GEAR.items():
+        label, found = f'native / gear / {name}', dig(native, 'gear', name)
+        number = worst(found, name)
         if need(found is not None, who, f'check.py has not measured {label}. An older check.py wrote this report') and \
                 need(number is not None, who, f'{label} has a form that the audit cannot read'):
-            top(label + (f' in {found["pose"]}' if isinstance(found, dict) and found.get('pose') else ''), round(number, 6), limit)
+            top(who, label + (f' in {found["pose"]}' if isinstance(found, dict) and found.get('pose') else ''), round(number, 6), limit)
+
+
+def named_rows(who, report):
+    """Every row that ROWS and TURNED ask for is in the report, with a limit no looser than theirs."""
     lacking = []
     for name, loosest in asked(report).items():
         some = found_rows(report, name)
@@ -321,6 +308,44 @@ def numbers(who, report, doc, paths, sums):
             if wrong == '' and name in NOTED and row['limit'] > NOTED[name][0]:
                 notes.append((who, f'{label} is {row["value"]:g}. The report allows {row["limit"]:g} and not {NOTED[name][0]:g}, {NOTED[name][1]}'))
     need(not lacking, who, f'an older check.py wrote this report, {len(lacking)} rows are missing: {"; ".join(lacking)}')
+
+
+def top(who, name, value, limit):
+    return need(value <= limit, who, f'{name} is {value}, limit {limit}')
+
+
+def numbers(who, report, doc, paths, sums):
+    """The measured limits, read again from the values and not from the word PASS."""
+    native, levels = report['native'], report['levels']
+    need(report['passed'] and not report['faults'], who, f'check.py says FAIL, {len(report["faults"])} faults')
+    for label, row in report['limits'].items():
+        need(row['ok'] and (row.get('value') is True or row.get('value', 0) <= row.get('limit', 0)), who,
+             f'check.py: {label} is {row["value"]}, limit {row.get("limit")}' if 'value' in row else f'check.py: {label} fails {row.get("detail", "")}'.strip())
+    for f in paths.values():
+        if f in sums and f != paths['checks']:
+            said = measured(report).get(f'{f.parent.name}/{f.name}')
+            need(said == sums[f], who, f'{f.parent.name} file {"changed after check.py measured it" if said else "was not measured by check.py"}')
+    top(who, 'bind sole, mm', max(native['sole_error_mm']), .1)
+    top(who, 'weight from the other leg', native['opposite_leg'], .02)
+    need(POSES <= native['poses'].keys(), who, f'poses not measured: {sorted(POSES - native["poses"].keys())}')
+    for pose, row in native['poses'].items():
+        top(who, f'stretch in {pose}, %', row['stretched_percent'], STRETCH.get(pose, .2))
+    need(not native['twists_without_skin'], who, 'twist joints without weight')
+    for kind in ('glb', 'fbx'):
+        top(who, f'{kind.upper()} bounds, mm', max(r['bounds_error_mm'] for r in report[kind]['parts'].values()), .25)
+    top(who, 'retarget wrists, mm', native['retarget']['check']['wrist_difference_mm'], 5.)
+    top(who, 'retarget stretch, %', native['retarget']['check']['stretched_percent'], .2)
+    full = sum(r['triangles'] for r in native['parts'].values())
+    real = sum(doc['accessors'][q['indices']]['count'] // 3 for m in doc['meshes'] for q in m['primitives'])
+    need(full == real, who, f'the GLB has {real} triangles, the report {full}')
+    for level, (low, high) in RATIO.items():
+        share = levels[level]['triangles'] / full
+        need(low <= share <= high, who, f'{level} keeps {share:.1%} of the triangles, expected {low:.0%} to {high:.0%}')
+        top(who, f'{level} body bounds, mm', levels[level]['body_bounds_change_mm'], 2.)
+        if need('outline_mm' in levels[level], who, f'{level}: check.py has not measured how far the outline moves (outline_mm)'):
+            top(who, f'{level} outline, mm', levels[level]['outline_mm'], OUTLINE[level])
+    gear_numbers(who, native)
+    named_rows(who, report)
 
 
 def clips(p, who, report, sums):
@@ -337,30 +362,27 @@ def clips(p, who, report, sums):
         need(parts.get('Body', {}).get('shapes') and 'Mouth' in parts, who, 'no face shapes or no modelled mouth')
 
 
-def heroine(who, report, doc, paths, sums):
-    """Hua Yan's delivery.json, the limits of the residents wherever the standard has the same rule.
+class Delivery:
+    """Hua Yan's delivery.json, read value by value. What is missing is a fault."""
 
-    hero_deliver.py writes made_with and one entry for each file, named "FBX/<file>" and so on. Her artist adds:
-    native   sha256 of the .blend, sole_error_mm, opposite_leg and twists_without_skin, as check.py names them,
-             poses: for each pose skin_percent and costume_percent, the stretched share of the skin and of the costume, each
-             of its own surface, so that both together are never looser than one number for the whole,
-             locked: the three reports of hero_lock.py. mesh is the strict test of everything. It lists the bare skin whose
-             weights were repaired in changed_skin_points and counts those on a costume face in touching_costume, which
-             must be 0. Anything else it finds is a fault. touching tests every point of a costume face, texels the maps
-    levels   LOD1 and LOD2, each with body_bounds_change_mm and outline_mm
-    bounds_error_mm in the entry of the GLB: the largest of its parts, reopened, against the scene
-    """
-    def value(*keys):
-        found = dig(report, *keys)
-        need(found is not None, who, f'delivery.json lacks {" / ".join(keys)}')
+    def __init__(self, who, report):
+        self.who, self.report = who, report
+
+    def value(self, *keys):
+        found = dig(self.report, *keys)
+        need(found is not None, self.who, f'delivery.json lacks {" / ".join(keys)}')
         return found
 
-    def top(label, limit, *keys):
-        found = value(*keys)
+    def top(self, label, limit, *keys):
+        found = self.value(*keys)
         if found is not None:
             worst = max(found) if isinstance(found, list) else found
-            need(worst <= limit, who, f'{label} is {worst}, limit {limit}')
+            need(worst <= limit, self.who, f'{label} is {worst}, limit {limit}')
 
+
+def her_files(her, doc, paths, sums):
+    """The files are those that were measured, and the detail levels keep the scene and the outline."""
+    who, value, top = her.who, her.value, her.top
     file = {k: f'{k}/{paths[k].name}' for k in ('FBX', 'LOD1', 'LOD2', 'GLB')}
     for kind, keys in {**{k: (f, 'sha256') for k, f in file.items()}, 'native': ('native', 'sha256')}.items():
         said = value(*keys)
@@ -380,6 +402,11 @@ def heroine(who, report, doc, paths, sums):
         need(low <= share <= high, who, f'{level} keeps {share:.1%} of the triangles, expected {low:.0%} to {high:.0%}')
         top(f'{level} body bounds, mm', 2., 'levels', level, 'body_bounds_change_mm')
         top(f'{level} outline, mm', OUTLINE[level], 'levels', level, 'outline_mm')
+
+
+def her_body(her):
+    """Soles, weights, stretch in every pose and the locked costume."""
+    who, value, top = her.who, her.value, her.top
     if not DRESS_EXEMPT:
         top('bind sole, mm', .1, 'native', 'sole_error_mm')
     elif soles := value('native', 'sole_error_mm'):
@@ -405,6 +432,11 @@ def heroine(who, report, doc, paths, sums):
     top('changed skin points on a costume face', 0, 'native', 'locked', 'mesh', 'touching_costume')
     points = value('native', 'locked', 'touching', 'points')
     need(points is None or points > 0, who, 'the test of the points that touch the costume covered none')
+
+
+def her_clips(her, sums):
+    """The clips on disk are those of the report, and one of them acts."""
+    who, report, top = her.who, her.report, her.top
     folder, start = core.STAGE / 'Clips', f'A_{who}_'
     have = {f'Clips/{f.name}': s for f, s in sums.items() if f.parent == folder and f.name.startswith(start)}
     said = {k: v for k, v in report.items() if k.startswith('Clips/')}
@@ -414,6 +446,25 @@ def heroine(who, report, doc, paths, sums):
     for key in said:
         top(f'{key}, joints, mm', 1., key, 'joint_error_mm')
         top(f'{key}, face curves', .01, key, 'face_curve_error')
+
+
+def heroine(who, report, doc, paths, sums):
+    """Hua Yan's delivery.json, the limits of the residents wherever the standard has the same rule.
+
+    hero_deliver.py writes made_with and one entry for each file, named "FBX/<file>" and so on. Her artist adds:
+    native   sha256 of the .blend, sole_error_mm, opposite_leg and twists_without_skin, as check.py names them,
+             poses: for each pose skin_percent and costume_percent, the stretched share of the skin and of the costume, each
+             of its own surface, so that both together are never looser than one number for the whole,
+             locked: the three reports of hero_lock.py. mesh is the strict test of everything. It lists the bare skin whose
+             weights were repaired in changed_skin_points and counts those on a costume face in touching_costume, which
+             must be 0. Anything else it finds is a fault. touching tests every point of a costume face, texels the maps
+    levels   LOD1 and LOD2, each with body_bounds_change_mm and outline_mm
+    bounds_error_mm in the entry of the GLB: the largest of its parts, reopened, against the scene
+    """
+    her = Delivery(who, report)
+    her_files(her, doc, paths, sums)
+    her_body(her)
+    her_clips(her, sums)
 
 
 def person(p, known, sums):

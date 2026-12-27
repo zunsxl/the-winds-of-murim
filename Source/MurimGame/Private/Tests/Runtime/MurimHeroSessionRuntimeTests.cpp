@@ -1,9 +1,11 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "Automation/MurimPlaytestHookSubsystem.h"
+#include "Blueprint/WidgetTree.h"
 #include "Camera/MurimGhostCamera.h"
 #include "Camera/MurimPlayerController.h"
 #include "Components/BoxComponent.h"
+#include "Components/Widget.h"
 #include "Core/MurimConfigFileLoader.h"
 #include "Core/MurimGameMode.h"
 #include "EnhancedInputSubsystems.h"
@@ -19,6 +21,8 @@
 #include "MurimConfigValidator.h"
 #include "Settings/MurimUserSettings.h"
 #include "Tests/Runtime/MurimTestWorldHelper.h"
+#include "UI/MurimReticlePromptWidget.h"
+#include "UI/MurimUISubsystem.h"
 
 namespace
 {
@@ -142,6 +146,56 @@ bool FMurimHeroSessionTest::RunTest(const FString& Parameters)
 	Mode.StartNewSession();
 	TestTrue(TEXT("The next session has the hero again"), Mode.IsHeroActive() && Mode.GetHero() == Hero);
 	TestTrue(TEXT("at the same start"), Hero->GetActorLocation().Equals(FirstStart, 1.0));
+	return !HasAnyErrors();
+}
+
+// T-ENG-54: the hero aims at nothing yet, so the whole idle mark is gone. A door in reach and the free camera show it.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroReticleTest, "MurimGame.Runtime.Hero.T_ENG_54_ReticleHiddenForHero",
+                                 GMurimHeroSessionFlags)
+bool FMurimHeroReticleTest::RunTest(const FString& Parameters)
+{
+	FHeroSession Session;
+	UMurimUISubsystem* UI = Session.IsReady() ? Session.Scope.World->GetSubsystem<UMurimUISubsystem>() : nullptr;
+	if (!TestNotNull(TEXT("World, mode, controller and UI"), UI))
+	{
+		return false;
+	}
+	UI->EnsureUiInitialized();
+	UMurimReticlePromptWidget* Reticle = UI->GetReticlePromptWidget();
+	if (!TestTrue(TEXT("The reticle is built"), Reticle && Reticle->WidgetTree))
+	{
+		return false;
+	}
+	const auto CountShownParts = [Reticle]()
+	{
+		int32 Shown = 0;
+		for (const TCHAR* Name : {TEXT("ReticleContrastHalo"), TEXT("ReticleImage"), TEXT("ReticleFallbackSymbol")})
+		{
+			const UWidget* Part = Reticle->WidgetTree->FindWidget(FName(Name));
+			Shown += Part && Part->GetVisibility() != ESlateVisibility::Collapsed ? 1 : 0;
+		}
+		return Shown;
+	};
+	AMurimGameMode& Mode = *Session.Mode;
+	Mode.StartNewSession();
+	Reticle->SyncFromWorld();
+	TestEqual(TEXT("The free camera has its mark on its halo"), CountShownParts(), 2);
+
+	Mode.SetPlayMode(EMurimPlayMode::Hero);
+	if (!TestTrue(TEXT("The hero is active"), Mode.IsHeroActive()))
+	{
+		return false;
+	}
+	Reticle->SyncFromWorld();
+	TestEqual(TEXT("Nothing of the idle mark is left for the hero"), CountShownParts(), 0);
+	FMurimDoorTargetInfo Door;
+	Door.bHasTarget = true;
+	Reticle->SetDoorTargetInfo(Door);
+	TestEqual(TEXT("A door in reach brings the mark back"), CountShownParts(), 2);
+
+	Mode.SetPlayMode(EMurimPlayMode::Inspection);
+	Reticle->SyncFromWorld();
+	TestEqual(TEXT("The free camera has its idle mark again"), CountShownParts(), 2);
 	return !HasAnyErrors();
 }
 

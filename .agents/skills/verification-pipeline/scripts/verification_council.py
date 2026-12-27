@@ -748,11 +748,10 @@ If it lists problems, correct the file and run it again. You are finished when i
 def write_ballots(cfg: dict[str, Any], run_dir: Path, context: dict[str, Any]) -> list[dict[str, Any]]:
     """Close the reviews and brief each seat on the findings it did not write.
 
-    Only seats that reviewed take part. One review alone has nobody to vote on it.
+    Only seats that reviewed take part. One review alone has nobody to vote on it. The findings are saved even when
+    nobody has to vote, because a review that came in later would count without a second seat.
     """
     reviews = load_reviews(cfg, run_dir)
-    if len(reviews) < 2:
-        return []
     merged = merge_findings(reviews)
     ballots = {seat: [f for f in merged if seat not in f["authors"]] for seat in reviews}
     entries = []
@@ -761,12 +760,11 @@ def write_ballots(cfg: dict[str, Any], run_dir: Path, context: dict[str, Any]) -
             brief = council_dir(run_dir) / f"brief-votes-{seat}.md"
             state_mod.atomic_write_text(brief, vote_brief(cfg, run_dir, context, seat, findings))
             entries.append(seat_entry(cfg, seat, f"Council vote · {seat}", brief))
-    if entries:
-        flow.write_json(ballots_path(run_dir), {
-            "headSha": context["headSha"],
-            "findings": merged,
-            "ballots": {seat: [f["id"] for f in findings] for seat, findings in ballots.items()},
-        })
+    flow.write_json(ballots_path(run_dir), {
+        "headSha": context["headSha"],
+        "findings": merged,
+        "ballots": {seat: [f["id"] for f in findings] for seat, findings in ballots.items()},
+    })
     return entries
 
 

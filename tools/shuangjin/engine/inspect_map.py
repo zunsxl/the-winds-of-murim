@@ -136,13 +136,65 @@ def check_runoff(rows, expect):
                len(values) == len(expected) and all(math.dist((p.x, p.y, p.z), q) < .01 for p, q in zip(values, expected)))
 
 
+class Instances:
+    """Every instanced mesh of the saved map: counts, places, stand-in materials and the bounds of the city without its vista."""
+
+    def __init__(self, faults):
+        self.faults = faults
+        self.found, self.stand_in, self.empty = Counter(), Counter(), 0
+        self.lo, self.hi, self.places = [1e12] * 3, [-1e12] * 3, defaultdict(list)
+
+    def add(self, actor):
+        for comp in actor.get_components_by_class(ue.InstancedStaticMeshComponent):
+            if isinstance(actor, ue.MurimBerthActor):
+                continue
+            mesh = comp.get_editor_property("static_mesh")
+            if mesh is None or comp.get_instance_count() == 0:
+                self.empty += 1
+                continue
+            self.found[mesh.get_name()] += comp.get_instance_count()
+            self.places[mesh.get_name()].extend(saved_places(comp))
+            for index in range(comp.get_num_materials()):
+                self.check_material(mesh, index, comp.get_material(index))
+            if not actor.get_folder_path().__str__().startswith("City/Vista"):
+                self.grow(*actor.get_actor_bounds(False))
+
+    def check_material(self, mesh, index, material):
+        if material is None:
+            self.faults.append(f"{mesh.get_name()} slot {index} has no material")
+        elif mesh.get_editor_property("nanite_settings").enabled and (
+                material.get_base_material().get_editor_property("shading_model")
+                == ue.MaterialShadingModel.MSM_SINGLE_LAYER_WATER):
+            self.faults.append(f"{mesh.get_name()} draws water through Nanite")
+        elif material.get_path_name().startswith(FALLBACKS):
+            self.stand_in[material.get_name().removeprefix("MI_StandIn_")] += 1
+
+    def grow(self, centre, extent):
+        for i, (c, e) in enumerate(zip(centre.to_tuple(), extent.to_tuple())):
+            self.lo[i], self.hi[i] = min(self.lo[i], c - e), max(self.hi[i], c + e)
+
+
+def check_lights(rows, actors, expect):
+    """Practical lights, interior fills and the shadow lights among them. Returns the practical lights and how many cast shadows."""
+    urban = [a for a in actors if a.actor_has_tag("MurimUrbanLight")]
+    fills = [a for a in actors if a.actor_has_tag("MurimLowTierInteriorFill")]
+    shadowed = sum(a.light_component.get_editor_property("cast_shadows") for a in urban)
+    lamps = [r for r in rows if r["kind"] != "Fill"]
+    wanted_fills = sum(r["kind"] == "Fill" and r.get("owner", "City") != "City" for r in rows)
+    nominated = sum(bool(r.get("shadow")) for r in lamps)
+    expect(f"{len(urban)} of {len(lamps)} practical lights", len(urban) == len(lamps))
+    expect(f"{len(fills)} of {wanted_fills} interior fills", len(fills) == min(24, wanted_fills))
+    expect(f"{shadowed} shadow lights from {nominated} nominations", shadowed == min(32, nominated))
+    return urban, shadowed
+
+
 def main():
     if not ue.get_editor_subsystem(ue.LevelEditorSubsystem).load_level(MAP):
         raise RuntimeError(f"Cannot open {MAP}")
     data, problems = tables.read()
     stock = tables.manifest_rows()
     everything = ue.get_editor_subsystem(ue.EditorActorSubsystem).get_all_level_actors()
-    faults, found, stand_in, empty = [], Counter(), Counter(), 0
+    faults = []
 
     def expect(text, ok):
         if not ok:
@@ -151,37 +203,16 @@ def main():
     expect(f"{len(problems)} table faults: {tables.summary(problems, 5)}", not problems)
     retired = retired_meshes(stock)
     expect(f"{len(retired)} imported meshes have no manifest row: {retired[:8]}", not retired)
-    lo, hi, places = [1e12] * 3, [-1e12] * 3, defaultdict(list)
+    seen = Instances(faults)
     for actor in everything:
-        for comp in actor.get_components_by_class(ue.InstancedStaticMeshComponent):
-            if isinstance(actor, ue.MurimBerthActor):
-                continue
-            mesh = comp.get_editor_property("static_mesh")
-            if mesh is None or comp.get_instance_count() == 0:
-                empty += 1
-                continue
-            found[mesh.get_name()] += comp.get_instance_count()
-            places[mesh.get_name()].extend(saved_places(comp))
-            for index in range(comp.get_num_materials()):
-                material = comp.get_material(index)
-                if material is None:
-                    faults.append(f"{mesh.get_name()} slot {index} has no material")
-                elif mesh.get_editor_property("nanite_settings").enabled and (
-                        material.get_base_material().get_editor_property("shading_model")
-                        == ue.MaterialShadingModel.MSM_SINGLE_LAYER_WATER):
-                    faults.append(f"{mesh.get_name()} draws water through Nanite")
-                elif material.get_path_name().startswith(FALLBACKS):
-                    stand_in[material.get_name().removeprefix("MI_StandIn_")] += 1
-            if not actor.get_folder_path().__str__().startswith("City/Vista"):
-                centre, extent = actor.get_actor_bounds(False)
-                for i, (c, e) in enumerate(zip(centre.to_tuple(), extent.to_tuple())):
-                    lo[i], hi[i] = min(lo[i], c - e), max(hi[i], c + e)
+        seen.add(actor)
+    found, stand_in = seen.found, seen.stand_in
     wanted = Counter(r["mesh"] for r in data["mesh"])
     expect(f"instances differ: {dict((wanted - found) + (found - wanted))}", wanted == found)
-    expect(f"{empty} empty batches", not empty)
-    astray = misplaced(data["mesh"], places)
+    expect(f"{seen.empty} empty batches", not seen.empty)
+    astray = misplaced(data["mesh"], seen.places)
     expect(f"{sum(astray.values())} placements differ from the tables: {dict(list(astray.items())[:8])}", not astray)
-    faults.extend(bounds_faults(*table_bounds(data["mesh"], stock), lo, hi))
+    faults.extend(bounds_faults(*table_bounds(data["mesh"], stock), seen.lo, seen.hi))
     doors = [a for a in everything if isinstance(a, ue.MurimDoorActor)]
     want_doors = len(data["doors"])
     expect(f"doors {len(doors)} of {want_doors}", len(doors) == want_doors)
@@ -195,20 +226,12 @@ def main():
         if isinstance(actor, ue.LocalFogVolume):
             scale = actor.get_actor_scale3d()
             expect(f"{actor.get_actor_label()} is not uniform", abs(scale.x - scale.y) + abs(scale.x - scale.z) < 1e-3)
-    urban = [a for a in everything if a.actor_has_tag("MurimUrbanLight")]
-    fills = [a for a in everything if a.actor_has_tag("MurimLowTierInteriorFill")]
-    shadowed = sum(a.light_component.get_editor_property("cast_shadows") for a in urban)
-    lamps = [r for r in data["lights"] if r["kind"] != "Fill"]
-    wanted_fills = sum(r["kind"] == "Fill" and r.get("owner", "City") != "City" for r in data["lights"])
-    nominated = sum(bool(r.get("shadow")) for r in lamps)
-    expect(f"{len(urban)} of {len(lamps)} practical lights", len(urban) == len(lamps))
-    expect(f"{len(fills)} of {wanted_fills} interior fills", len(fills) == min(24, wanted_fills))
-    expect(f"{shadowed} shadow lights from {nominated} nominations", shadowed == min(32, nominated))
+    urban, shadowed = check_lights(data["lights"], everything, expect)
     expect(f"{sum(stand_in.values())} stand-in material assignments", not stand_in)
     log(f"inspect: {len(everything)} actors, {sum(found.values())} instances of {len(found)} meshes, {len(doors)} doors, "
         f"{tags['MurimBerth']} berths, {len(urban)} practical lights ({shadowed} shadowed)")
     if found:
-        log("inspect: city bounds m " + " ".join(f"{a / 100:.0f}..{b / 100:.0f}" for a, b in zip(lo, hi)))
+        log("inspect: city bounds m " + " ".join(f"{a / 100:.0f}..{b / 100:.0f}" for a, b in zip(seen.lo, seen.hi)))
     for slot, count in stand_in.most_common():
         ue.log_warning(f"[SJX] STAND-IN material {slot} on {count} components")
     for text in faults:

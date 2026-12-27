@@ -21,7 +21,7 @@ The `court` audit checks 432 floor positions from both the bridge crown and land
 - **Two ways that part at different levels** get a low wall on the parting line ([`survey/forks.py`](../survey/forks.py), [`forks.py`](forks.py)). The ground keeps to the way on each side, the terrain is cut under the wall and the slabs are sawn along it. `test_forks.py` measures every corner of the plan and fails for a drop that has no wall. After a change to `FORKS`, rebuild the terrain tiles it touches.
 - **Paving without a kerb of its own** ends in edging stones where it meets soil. A steep bank behind a kerb stays bare earth for the planting. No single stones lie on it.
 - **A wall that runs down** faster than its lane goes down in level courses and ends on a stone in the ground. No coping lies on a slope steeper than 14 %.
-- **Grit stays under the soil.** `check.py` measures it on the exported terrain, so run the check after the terrain export.
+- **Grit stays under the soil.** Where a way without a kerb ends at soil, the bed ends 3 cm inside the paving, under the lip of the terrain (`rim_cells` in [`streets.py`](streets.py)). `check.py` measures it on the exported terrain, so run the check after the terrain export.
 
 ## Deviations from the documents
 

@@ -66,79 +66,61 @@ body *= 1.0 - 0.84 * smoothstep(1800.0, 7200.0, gap);
 return SourceAlpha * body;"""
 
 
-def rain_glint(master, nodes, *, verify=False):
-    """Wrap the two existing outputs once. Code edits reuse the original connections."""
-    opacity = ue.MaterialProperty.MP_OPACITY
-    emission = ue.MaterialProperty.MP_EMISSIVE_COLOR
+def _rain_source(nodes, cls, parameter=None):
+    for node in nodes:
+        if isinstance(node, cls) and (not parameter or str(node.get_editor_property("parameter_name")) == parameter):
+            return node
+    raise RuntimeError(f"Missing rain input: {parameter or cls.__name__}")
+
+
+def _upstream(master, root):
+    # Opacity and emission can both be multiplies. Follow the actual connections.
+    todo, seen = [root], set()
+    while todo:
+        node = todo.pop()
+        if node and node not in seen:
+            seen.add(node)
+            todo.extend(edit.get_inputs_for_material_expression(master, node))
+    return seen
+
+
+def _check_rain_sources(master, nodes, sources, coverage, radiance):
+    mask, glow = _upstream(master, coverage), _upstream(master, radiance)
+    clips = {n.get_editor_property("description") for n in mask if isinstance(n, ue.MaterialExpressionCustom)}
+    fade = _rain_source(nodes, ue.MaterialExpressionDepthFade)
+    boost = _rain_source(nodes, ue.MaterialExpressionScalarParameter, "EmissiveBoost")
+    if (not {fade, sources["UseRain"], sources["DropAge"], sources["DropZ"]} <= mask
+            or not {"Roof footprint", "Shuangjin exposure"} <= clips
+            or fade in glow or not {boost, sources["DropSeed"]} <= glow):
+        raise RuntimeError("Broken rain source inputs")
+
+
+def _check_rain_field(master, nodes, installed, light, names, sources):
+    """The one installed node still carries both outputs, its pins and its own depth. Returns its inputs."""
+    opacity, emission = ue.MaterialProperty.MP_OPACITY, ue.MaterialProperty.MP_EMISSIVE_COLOR
     alpha = edit.get_material_property_input_node(master, opacity)
-    light = edit.get_material_property_input_node(master, emission)
-    if not alpha or not light:
-        raise RuntimeError("Missing precipitation opacity or emissive input")
-
-    def source(cls, parameter=None):
-        for node in nodes:
-            if isinstance(node, cls) and (not parameter or str(node.get_editor_property("parameter_name")) == parameter):
-                return node
-        raise RuntimeError(f"Missing rain input: {parameter or cls.__name__}")
-
-    def upstream(root):
-        # Opacity and emission can both be multiplies. Follow the actual connections.
-        todo, seen = [root], set()
-        while todo:
-            node = todo.pop()
-            if node and node not in seen:
-                seen.add(node)
-                todo.extend(edit.get_inputs_for_material_expression(master, node))
-        return seen
-
-    def check_sources(coverage, radiance):
-        mask, glow = upstream(coverage), upstream(radiance)
-        clips = {n.get_editor_property("description") for n in mask if isinstance(n, ue.MaterialExpressionCustom)}
-        fade = source(ue.MaterialExpressionDepthFade)
-        boost = source(ue.MaterialExpressionScalarParameter, "EmissiveBoost")
-        if (not {fade, sources["UseRain"], sources["DropAge"], sources["DropZ"]} <= mask
-                or not {"Roof footprint", "Shuangjin exposure"} <= clips
-                or fade in glow or not {boost, sources["DropSeed"]} <= glow):
-            raise RuntimeError("Broken rain source inputs")
-
-    sources = {
-        "UseRain": source(ue.MaterialExpressionScalarParameter, "UseRainMPC"),
-        "StripUV": source(ue.MaterialExpressionTextureCoordinate),
-        "DropSeed": source(ue.MaterialExpressionParticleRandom),
-        "DropAge": source(ue.MaterialExpressionParticleRelativeTime),
-        "DropZ": source(ue.MaterialExpressionPixelDepth),
-    }
-    names = ("SourceAlpha", "SourceLight", *sources, "BackdropZ")
     depth = [n for n in nodes if isinstance(n, ue.MaterialExpressionSceneDepth)]
-    installed = [n for n in nodes if isinstance(n, ue.MaterialExpressionCustom)
-                 and n.get_editor_property("description") == RAIN_NODE]
-    if installed:
-        if (installed != [alpha] or light != alpha
-                or edit.get_material_property_input_node_output_name(master, emission) != "DropLight"
-                or edit.get_material_property_input_node_output_name(master, opacity) not in ("", "return")):
-            raise RuntimeError("Duplicated or disconnected rain glint")
-        extra = alpha.get_editor_property("additional_outputs")
-        if (alpha.get_editor_property("output_type") != ue.CustomMaterialOutputType.CMOT_FLOAT1
-                or len(extra) != 1 or str(extra[0].get_editor_property("output_name")) != "DropLight"
-                or extra[0].get_editor_property("output_type") != ue.CustomMaterialOutputType.CMOT_FLOAT3):
-            raise RuntimeError("Broken rain glint outputs")
-        pins = tuple(str(pin.get_editor_property("input_name")) for pin in alpha.get_editor_property("inputs"))
-        inputs = list(edit.get_inputs_for_material_expression(master, alpha))
-        if (pins != names or len(inputs) != len(names) or not all(inputs)
-                or inputs[2:-1] != list(sources.values()) or alpha in inputs
-                or depth != [inputs[-1]] or any(edit.get_inputs_for_material_expression(master, inputs[-1]))):
-            raise RuntimeError("Broken rain glint inputs")
-        check_sources(inputs[0], inputs[1])
-        if alpha.get_editor_property("code") == RAIN_CODE:
-            return False
-        if verify:
-            raise RuntimeError("Stale rain glint code")
-        props(alpha, code=RAIN_CODE)
-        return True
+    if (installed != [alpha] or light != alpha
+            or edit.get_material_property_input_node_output_name(master, emission) != "DropLight"
+            or edit.get_material_property_input_node_output_name(master, opacity) not in ("", "return")):
+        raise RuntimeError("Duplicated or disconnected rain glint")
+    extra = alpha.get_editor_property("additional_outputs")
+    if (alpha.get_editor_property("output_type") != ue.CustomMaterialOutputType.CMOT_FLOAT1
+            or len(extra) != 1 or str(extra[0].get_editor_property("output_name")) != "DropLight"
+            or extra[0].get_editor_property("output_type") != ue.CustomMaterialOutputType.CMOT_FLOAT3):
+        raise RuntimeError("Broken rain glint outputs")
+    pins = tuple(str(pin.get_editor_property("input_name")) for pin in alpha.get_editor_property("inputs"))
+    inputs = list(edit.get_inputs_for_material_expression(master, alpha))
+    if (pins != names or len(inputs) != len(names) or not all(inputs)
+            or inputs[2:-1] != list(sources.values()) or alpha in inputs
+            or depth != [inputs[-1]] or any(edit.get_inputs_for_material_expression(master, inputs[-1]))):
+        raise RuntimeError("Broken rain glint inputs")
+    return inputs
 
-    if verify or depth or alpha == light:
-        raise RuntimeError("Missing or unrecognised rain glint")
-    check_sources(alpha, light)
+
+def _add_rain_field(master, alpha, light, sources, names):
+    """Put the glint node between the two existing outputs and the material."""
+    opacity, emission = ue.MaterialProperty.MP_OPACITY, ue.MaterialProperty.MP_EMISSIVE_COLOR
     backdrop = edit.create_material_expression(master, ue.MaterialExpressionSceneDepth, 860, 460)
     if not backdrop:
         raise RuntimeError("Cannot create rain backdrop depth")
@@ -163,6 +145,42 @@ def rain_glint(master, nodes, *, verify=False):
     if not (edit.connect_material_property(field, "", opacity)
             and edit.connect_material_property(field, "DropLight", emission)):
         raise RuntimeError("Cannot connect rain outputs")
+
+
+def rain_glint(master, nodes, *, verify=False):
+    """Wrap the two existing outputs once. Code edits reuse the original connections."""
+    opacity = ue.MaterialProperty.MP_OPACITY
+    emission = ue.MaterialProperty.MP_EMISSIVE_COLOR
+    alpha = edit.get_material_property_input_node(master, opacity)
+    light = edit.get_material_property_input_node(master, emission)
+    if not alpha or not light:
+        raise RuntimeError("Missing precipitation opacity or emissive input")
+
+    sources = {
+        "UseRain": _rain_source(nodes, ue.MaterialExpressionScalarParameter, "UseRainMPC"),
+        "StripUV": _rain_source(nodes, ue.MaterialExpressionTextureCoordinate),
+        "DropSeed": _rain_source(nodes, ue.MaterialExpressionParticleRandom),
+        "DropAge": _rain_source(nodes, ue.MaterialExpressionParticleRelativeTime),
+        "DropZ": _rain_source(nodes, ue.MaterialExpressionPixelDepth),
+    }
+    names = ("SourceAlpha", "SourceLight", *sources, "BackdropZ")
+    depth = [n for n in nodes if isinstance(n, ue.MaterialExpressionSceneDepth)]
+    installed = [n for n in nodes if isinstance(n, ue.MaterialExpressionCustom)
+                 and n.get_editor_property("description") == RAIN_NODE]
+    if installed:
+        inputs = _check_rain_field(master, nodes, installed, light, names, sources)
+        _check_rain_sources(master, nodes, sources, inputs[0], inputs[1])
+        if alpha.get_editor_property("code") == RAIN_CODE:
+            return False
+        if verify:
+            raise RuntimeError("Stale rain glint code")
+        props(alpha, code=RAIN_CODE)
+        return True
+
+    if verify or depth or alpha == light:
+        raise RuntimeError("Missing or unrecognised rain glint")
+    _check_rain_sources(master, nodes, sources, alpha, light)
+    _add_rain_field(master, alpha, light, sources, names)
     return True
 
 

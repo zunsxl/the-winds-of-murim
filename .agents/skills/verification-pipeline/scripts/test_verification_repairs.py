@@ -15,7 +15,7 @@ from night_fixture import FIXED_CODE, GAME_FINDING, NightCase  # first: it finds
 
 import release_pipeline_flow as flow
 import release_pipeline_state as state_mod
-from flow_fixture import TUPLE_ASSERT, git, write
+from flow_fixture import GOOD_CODE, TUPLE_ASSERT, git, write
 
 
 class ConflictTest(NightCase):
@@ -73,17 +73,6 @@ class ConflictTest(NightCase):
         self.assertEqual(done["outcome"], "held")
         self.assertTrue(self.github.prs[done["pr"]]["isDraft"])
         self.assertIn("not merged", self.github.comments[0][1])
-
-    def move_main_elsewhere(self, files: dict[str, str | bytes]) -> None:
-        """Main moves from another checkout, so the nightly worktree and its open edits stay as they are."""
-        other = self.root / "other"
-        git(self.root, "clone", "-q", "-c", "core.autocrlf=false", str(self.origin), str(other))
-        for key, value in (("user.name", "Other"), ("user.email", "o@example.com")):
-            git(other, "config", key, value)
-        for rel, content in files.items():
-            write(other, rel, content)
-        git(other, "commit", "-qam", "main moved")
-        git(other, "push", "-q", "origin", "HEAD:main")
 
 
 class RepairTest(NightCase):
@@ -173,6 +162,23 @@ class RepairTest(NightCase):
         write(self.work, "tools/extra.py", TUPLE_ASSERT)
         result = self.verified()
         self.assertEqual((result["status"], result["workers"][0]["files"]), ("repair", ["tools/extra.py"]))
+
+    def test_a_finding_that_main_logged_meanwhile_does_not_hold_the_fixes(self) -> None:
+        late = flow.make_finding("Python Quality", "PY-3", "HIGH", "tools/late.py:2", "Broken.", "Fix it.")
+        for logged, status in ((True, "ready"), (False, "repair")):
+            with self.subTest(logged=logged):
+                self.setUp()
+                self.begin_fix()
+                self.assertEqual(self.command("verify")["status"], "checking")
+                debt = "# Debt\n\n## Unresolved Blockers\n\n"
+                debt += f"- [ ] Late <!-- td:pr-9:late covers:{flow.finding_id(late)} -->\n" if logged else ""
+                self.move_main_elsewhere({"tools/calc.py": GOOD_CODE + "\n", "docs/tech-debt.md": debt})
+                self.assertEqual(self.command("verify")["status"], "checking", "main moved, so the check starts over")
+                path = self.run_dir / "check.json"
+                check = state_mod.load_json(path)
+                check["gates"]["findings"].append(late)
+                flow.write_json(path, check)
+                self.assertEqual(self.command("verify")["status"], status)
 
     def test_workers_cannot_loosen_the_rules(self) -> None:
         self.begin_fix()

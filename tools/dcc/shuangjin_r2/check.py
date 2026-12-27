@@ -272,6 +272,44 @@ def marked(obj):
     return out
 
 
+def surfaces_at_hand(rig, parts, mine):
+    """What the hand `mine` holds, and all other clothes and gear, as surfaces in the present pose."""
+    prop, rest = [], []
+    for part in parts:
+        if part.name not in ('Garments', 'Equipment'):
+            continue
+        x = part.posed(rig.world())
+        held = marked(part.obj) == mine
+        for keep, into in ((held, prop), (~held, rest)):
+            tri = part.tri[keep[part.tri].all(axis=1)]
+            if len(tri):
+                into.append(hands.Surface(x, tri, .06, .012, sure=into is prop))
+    return prop, rest
+
+
+def gripped(rig, parts, skin, tail, prop, how, sheet):
+    """Contact of the closing digits with the prop. how: the row of this hand in `grips`."""
+    mine, row = 1 + (tail == 'r'), {}
+    bound = [part.ids[marked(part.obj) == mine][part.w[marked(part.obj) == mine] > 0.]
+             for part in parts if part.name in ('Garments', 'Equipment')]
+    sheet.true(f'grip {tail}: prop rigid on the hand', {rig.ids['hand_' + tail]} == set(np.concatenate(bound).tolist()))
+    sheet.true(f'grip {tail}: prop in the hand', bool(prop))
+    if prop:
+        found = hands.report(skin, hands.Union(prop))
+        row = {'grip': how['grip'], **found}
+        closing = {d: found['gap_mm'][d] for d in hands.DIGITS if d not in how['free']}
+        if how['grip'] == 'power' and closing.get('thumb', 0.) > TOUCH:
+            # A fist round a thin rope: the fingers hide the rope, and the thumb closes over them.
+            end = skin.posed(skin.part('thumb_02', 'thumb_03'))
+            row['thumb_to_finger_mm'] = round(1000. * min(float(skin.field(d + '_02', d + '_03').distance(end).min()) for d in ('index', 'middle')), 2)
+            closing['thumb'] = min(closing['thumb'], max(row['thumb_to_finger_mm'], 0.))
+        sheet.true(f'grip {tail}: thumb and a finger touch', closing.get('thumb', 0.) <= TOUCH and
+                   min([g for d, g in closing.items() if d != 'thumb'], default=99.) <= TOUCH or
+                   how['grip'] == 'flat' and min(found['gap_mm'].values()) <= TOUCH, str(closing))
+        sheet.most(f'grip {tail}: digits inside the prop, mm', found['deepest_mm'], SINK, ours=True)
+    return row
+
+
 def grips(ctx, rig, parts, sheet):
     """Contact of every closing digit with the prop in that hand, on the posed skin."""
     asked = json.loads(ctx.arm.get('grips', '{}'))
@@ -281,36 +319,8 @@ def grips(ctx, rig, parts, sheet):
     ids, w = body.ids[:, :4], body.w[:, :4]
     for tail in SIDES:
         skin = hands.Skin(rig, tail, body.v, ids, w, body.tri)
-        mine = 1 + (tail == 'r')
-        prop, rest = [], []
-        for part in parts:
-            if part.name not in ('Garments', 'Equipment'):
-                continue
-            x = part.posed(rig.world())
-            held = marked(part.obj) == mine
-            for keep, into in ((held, prop), (~held, rest)):
-                tri = part.tri[keep[part.tri].all(axis=1)]
-                if len(tri):
-                    into.append(hands.Surface(x, tri, .06, .012, sure=into is prop))
-        row = {}
-        if tail in asked:
-            bound = [part.ids[marked(part.obj) == mine][part.w[marked(part.obj) == mine] > 0.]
-                     for part in parts if part.name in ('Garments', 'Equipment')]
-            sheet.true(f'grip {tail}: prop rigid on the hand', {rig.ids['hand_' + tail]} == set(np.concatenate(bound).tolist()))
-            sheet.true(f'grip {tail}: prop in the hand', bool(prop))
-            if prop:
-                found = hands.report(skin, hands.Union(prop))
-                row = {'grip': asked[tail]['grip'], **found}
-                closing = {d: found['gap_mm'][d] for d in hands.DIGITS if d not in asked[tail]['free']}
-                if asked[tail]['grip'] == 'power' and closing.get('thumb', 0.) > TOUCH:
-                    # A fist round a thin rope: the fingers hide the rope, and the thumb closes over them.
-                    end = skin.posed(skin.part('thumb_02', 'thumb_03'))
-                    row['thumb_to_finger_mm'] = round(1000. * min(float(skin.field(d + '_02', d + '_03').distance(end).min()) for d in ('index', 'middle')), 2)
-                    closing['thumb'] = min(closing['thumb'], max(row['thumb_to_finger_mm'], 0.))
-                sheet.true(f'grip {tail}: thumb and a finger touch', closing.get('thumb', 0.) <= TOUCH and
-                           min([g for d, g in closing.items() if d != 'thumb'], default=99.) <= TOUCH or
-                           asked[tail]['grip'] == 'flat' and min(found['gap_mm'].values()) <= TOUCH, str(closing))
-                sheet.most(f'grip {tail}: digits inside the prop, mm', found['deepest_mm'], SINK, ours=True)
+        prop, rest = surfaces_at_hand(rig, parts, 1 + (tail == 'r'))
+        row = gripped(rig, parts, skin, tail, prop, asked[tail], sheet) if tail in asked else {}
         # The finger patches are open, so this counts depths up to 7 mm, half a finger.
         thumb = skin.posed(skin.part('thumb_02', 'thumb_03'))
         through = max(-float(skin.field(d + '_02', d + '_03').distance(thumb).min()) for d in ('index', 'middle', 'ring'))
@@ -396,14 +406,8 @@ def knot(i, over=130.):
     return data is not None and float(data['p'][:, 2].max()) > over
 
 
-def native(ctx, sheet):
-    out = {}
-    rig = Rig.of(ctx.arm).read(ctx.arm)
-    stance = rig.world().copy()
-    parts = skins.gather(ctx, rig.names)
-    wrong, helpers = skeleton(ctx.arm)
-    sheet.true('89 shared joints', not wrong, '; '.join(wrong[:4]))
-    out['helpers'] = helpers
+def surfaces(ctx, parts, sheet, out):
+    """Weights, areas, UV sets and open edges of every part."""
     out['parts'] = {}
     for part in parts:
         low, most, error = influences(part.obj)
@@ -424,14 +428,11 @@ def native(ctx, sheet):
     sheet.most('Body: edges with more than two faces', out['parts']['Body']['edges_over_two_faces'], 0)
     out['open_edges'] = {n: {'edges': r['open_edges'], 'mm': r['open_mm'], 'intended': OPEN[n]}
                          for n, r in out['parts'].items() if r['open_edges']}
-    out['open_body_edge'] = exposed(ctx, parts, stance)
-    sheet.most('Body: open cut in view, mm', out['open_body_edge']['in_view_mm'], CUT, ours=True)
+
+
+def standing(ctx, rig, parts, stance, sheet, out):
+    """Standing on the ground, in the bind pose and in the stance, and the height."""
     body = parts[0]
-    used = {rig.names[j] for p in parts for j in np.unique(p.ids[p.w > 0.])}
-    idle = sorted(n for n in rig.names if '_twist_' in n and n not in used)
-    out['twists_without_skin'] = idle
-    sheet.true('weighted twists', not idle, ', '.join(idle))
-    # Standing on the ground, in the bind pose and in the stance.
     soles = [1000. * abs(float(body.v[body.v[:, 0] * s > 0., 2].min())) for s in (1, -1)]
     x = body.posed(stance)
     leg = [np.array([n.startswith(('foot', 'ball')) and n.endswith(t) for n in rig.names]) for t in ('_l', '_r')]
@@ -442,6 +443,87 @@ def native(ctx, sheet):
     out['height'] = tall(ctx, parts)
     out['height_m'] = out['height']['metres']
     sheet.most('height error, mm', out['height']['error_mm'], KNOT if 'reason' in out['height'] else HEIGHT, ours=True)
+
+
+def carried(ctx, rig, parts, solid, stance, poses, sheet, out):
+    """Gear stays together, lies on something and goes with the arm that carries it."""
+    gear = next((p for p in solid if p.name == 'Equipment'), None)
+    if gear is None:
+        return
+    out['gear'] = {'comes_apart': rig_gear.comes_apart(gear, poses, rig.names), 'in_the_air': rig_gear.in_the_air(parts, stance)}
+    apart, air = out['gear']['comes_apart'], out['gear']['in_the_air']
+    sheet.most('gear: touching pieces come apart, mm', apart['mm'], APART, ours=True)          # pose and place: native.gear.comes_apart
+    sheet.most('gear: pieces in the air', len(air), 0, ours=True)
+    out['gear']['cords'] = rig_gear.cords(solid, poses)
+    loose = max((q['walk_mm'] for q in out['gear']['cords']), default=0.)
+    sheet.most('gear: cords of the clothes leave the gear they are tied to, walk, mm', loose, APART, ours=True)      # the test poses are only reported
+    out['gear']['groups_without_hold'] = rig_loose.unheld(solid, poses)
+    sheet.most('gear: groups that touch no body, clothes or hand, stance and walk', len(out['gear']['groups_without_hold']), 0, ours=True)
+    row = ctx.settings('pose').get('arms', {})
+    out['gear']['left_behind'] = rig_gear.left_behind(gear, [p for p in solid if p.name != 'Equipment'], poses, rig.names)
+    # A hand may rest on or hold something that is worn. pose.json says so with "hold" or "worn" in the row of that arm.
+    lost = [q for q in out['gear']['left_behind'] if not ('hold' in row.get(q[0], {}) or row.get(q[0], {}).get('worn'))]
+    sheet.true('gear: what an arm carries goes with it', not lost, str(lost[:4]))
+
+
+def arms(ctx, rig, solid, stance, poses, sheet, out):
+    """How far elbow, forearm and hand press into the trunk or its clothes, in the stance and in the walk."""
+    over = [*ctx.settings('rig').get('over_arms', []), *(n for row in ctx.settings('pose').get('arms', {}).values() for n in row.get('hold', {}).get('pieces', []))]
+    names = np.unique(weights.names_of(next(p for p in solid if p.name == 'Garments')))
+    over = [n for n in names if any(n == q or n.startswith(q + ' ') for q in over)]         # a rope that a hand holds lies in that hand
+    out['arms'] = rig_arms.measure(rig, solid, stance, over)
+    walk = [rig_arms.measure(rig, solid, poses[n], over) for n in poses if n.startswith('step')]
+    for tail, row in out['arms'].items():
+        for limb in ('elbow', 'forearm', 'hand'):
+            mm = row.get(limb, {}).get('mm', 0.)
+            sheet.most(f'arm {tail}: {limb} in the trunk or its clothes, mm', mm, ARM, ours=True)
+            if mm > NOTE:
+                out.setdefault('notes', []).append(f'arm {tail}: {limb} {mm:g} mm in {row[limb]["in"]}')
+            row.setdefault('walk_mm', {})[limb] = max((q[tail].get(limb, {}).get('mm', 0.) for q in walk), default=0.)
+            sheet.most(f'arm {tail}: {limb} in the trunk or its clothes in the walk, mm', row['walk_mm'][limb], WALKING, ours=True)
+        ways = [q[tail]['gear_mm'] for q in (out['arms'], *walk) if q[tail].get('gear_mm') is not None]
+        row['gear_mm_with_walk'] = max(ways) if ways else None
+        sheet.most(f'arm {tail}: gear of the body in the sleeve, stance and walk, mm', row['gear_mm_with_walk'] or 0., 3., ours=True)
+
+
+def moving(sheet, out):
+    """Limits of the poses that skins.motion() has measured."""
+    for name, row in out['poses'].items():
+        if name in skins.REPORTED:
+            continue
+        sheet.most(f'{name}: stretched, %', row['stretched_percent'], STRETCH.get(name, .2))
+        sheet.most(f'{name}: folded, %', row['folded_percent'], FOLDED.get(name, 1.), ours=True)
+        sheet.most(f'{name}: through a layer, %', row['through_percent'], THROUGH.get(name, 1.5), ours=True)
+        sheet.most(f'{name}: abrupt seam, mm', row['abrupt_seam_mm'], SEAM, ours=True)
+
+
+def slots(ctx, parts, sheet, out):
+    """Every slot has its maps, and the file needs nothing else."""
+    names = sorted({m.name for p in parts for m in p.obj.data.materials})
+    missing = [s for s in names if s != 'M_SJ2_EyeWet' and not ({'D', 'DA'} & set(deliver.maps_of(s, ctx.p)[0]))]
+    out['slots'] = names
+    sheet.true('maps for every slot', not missing, ', '.join(missing))
+    loose = [im.name for im in bpy.data.images if im.source == 'FILE' and im.users and not im.packed_file]
+    sheet.true('textures packed', not loose, ', '.join(loose[:4]))
+
+
+def native(ctx, sheet):
+    out = {}
+    rig = Rig.of(ctx.arm).read(ctx.arm)
+    stance = rig.world().copy()
+    parts = skins.gather(ctx, rig.names)
+    wrong, helpers = skeleton(ctx.arm)
+    sheet.true('89 shared joints', not wrong, '; '.join(wrong[:4]))
+    out['helpers'] = helpers
+    surfaces(ctx, parts, sheet, out)
+    out['open_body_edge'] = exposed(ctx, parts, stance)
+    sheet.most('Body: open cut in view, mm', out['open_body_edge']['in_view_mm'], CUT, ours=True)
+    body = parts[0]
+    used = {rig.names[j] for p in parts for j in np.unique(p.ids[p.w > 0.])}
+    idle = sorted(n for n in rig.names if '_twist_' in n and n not in used)
+    out['twists_without_skin'] = idle
+    sheet.true('weighted twists', not idle, ', '.join(idle))
+    standing(ctx, rig, parts, stance, sheet, out)
     opposite = skins.opposite_leg(rig, body)
     out['opposite_leg'] = round(opposite, 4)
     sheet.most('weight from the other leg', out['opposite_leg'], OPPOSITE)
@@ -461,48 +543,11 @@ def native(ctx, sheet):
     figure = {p.name: p for p in solid}
     check_seen.write(core.ART / 'seen' / f'{core.stem(ctx.p)}.npz', ctx.p.i, rig.names, figure['Body'], figure['Garments'],
                      {k: poses[k] for k in poses if k in ('stance', 'walk') or k.startswith(('step_', 'stride_'))}, sewn_on(ctx, figure['Body']))
-    gear = next((p for p in solid if p.name == 'Equipment'), None)
-    if gear is not None:
-        out['gear'] = {'comes_apart': rig_gear.comes_apart(gear, poses, rig.names), 'in_the_air': rig_gear.in_the_air(parts, stance)}
-        apart, air = out['gear']['comes_apart'], out['gear']['in_the_air']
-        sheet.most('gear: touching pieces come apart, mm', apart['mm'], APART, ours=True)          # pose and place: native.gear.comes_apart
-        sheet.most('gear: pieces in the air', len(air), 0, ours=True)
-        out['gear']['cords'] = rig_gear.cords(solid, poses)
-        loose = max((q['walk_mm'] for q in out['gear']['cords']), default=0.)
-        sheet.most('gear: cords of the clothes leave the gear they are tied to, walk, mm', loose, APART, ours=True)      # the test poses are only reported
-        out['gear']['groups_without_hold'] = rig_loose.unheld(solid, poses)
-        sheet.most('gear: groups that touch no body, clothes or hand, stance and walk', len(out['gear']['groups_without_hold']), 0, ours=True)
-    if gear is not None:
-        row = ctx.settings('pose').get('arms', {})
-        out['gear']['left_behind'] = rig_gear.left_behind(gear, [p for p in solid if p.name != 'Equipment'], poses, rig.names)
-        # A hand may rest on or hold something that is worn. pose.json says so with "hold" or "worn" in the row of that arm.
-        lost = [q for q in out['gear']['left_behind'] if not ('hold' in row.get(q[0], {}) or row.get(q[0], {}).get('worn'))]
-        sheet.true('gear: what an arm carries goes with it', not lost, str(lost[:4]))
+    carried(ctx, rig, parts, solid, stance, poses, sheet, out)
     out['loose_parts'] = rig_loose.loose(solid, poses)
     sheet.most('loose parts of gear and clothes', sum(q['fault'] for q in out['loose_parts']), 0, ours=True)
-    over = [*ctx.settings('rig').get('over_arms', []), *(n for row in ctx.settings('pose').get('arms', {}).values() for n in row.get('hold', {}).get('pieces', []))]
-    names = np.unique(weights.names_of(next(p for p in solid if p.name == 'Garments')))
-    over = [n for n in names if any(n == q or n.startswith(q + ' ') for q in over)]         # a rope that a hand holds lies in that hand
-    out['arms'] = rig_arms.measure(rig, solid, stance, over)
-    walk = [rig_arms.measure(rig, solid, poses[n], over) for n in poses if n.startswith('step')]
-    for tail, row in out['arms'].items():
-        for limb in ('elbow', 'forearm', 'hand'):
-            mm = row.get(limb, {}).get('mm', 0.)
-            sheet.most(f'arm {tail}: {limb} in the trunk or its clothes, mm', mm, ARM, ours=True)
-            if mm > NOTE:
-                out.setdefault('notes', []).append(f'arm {tail}: {limb} {mm:g} mm in {row[limb]["in"]}')
-            row.setdefault('walk_mm', {})[limb] = max((q[tail].get(limb, {}).get('mm', 0.) for q in walk), default=0.)
-            sheet.most(f'arm {tail}: {limb} in the trunk or its clothes in the walk, mm', row['walk_mm'][limb], WALKING, ours=True)
-        ways = [q[tail]['gear_mm'] for q in (out['arms'], *walk) if q[tail].get('gear_mm') is not None]
-        row['gear_mm_with_walk'] = max(ways) if ways else None
-        sheet.most(f'arm {tail}: gear of the body in the sleeve, stance and walk, mm', row['gear_mm_with_walk'] or 0., 3., ours=True)
-    for name, row in out['poses'].items():
-        if name in skins.REPORTED:
-            continue
-        sheet.most(f'{name}: stretched, %', row['stretched_percent'], STRETCH.get(name, .2))
-        sheet.most(f'{name}: folded, %', row['folded_percent'], FOLDED.get(name, 1.), ours=True)
-        sheet.most(f'{name}: through a layer, %', row['through_percent'], THROUGH.get(name, 1.5), ours=True)
-        sheet.most(f'{name}: abrupt seam, mm', row['abrupt_seam_mm'], SEAM, ours=True)
+    arms(ctx, rig, solid, stance, poses, sheet, out)
+    moving(sheet, out)
     rig.read(ctx.arm)
     out['hands'] = grips(ctx, rig, parts, sheet)
     out['clips'] = actions(ctx, rig, solid)
@@ -512,13 +557,7 @@ def native(ctx, sheet):
         sheet.most(f'clip {name}: foot under the ground, mm', max(0., -row['lowest_foot_mm']), STEP, ours=True)
     out['retarget'] = rig_retarget.solve(ctx, solid)
     sheet.true('retarget pose', out['retarget']['check']['passed'], json.dumps(out['retarget']['check']))
-    # Every slot has its maps, and the file needs nothing else.
-    slots = sorted({m.name for p in parts for m in p.obj.data.materials})
-    missing = [s for s in slots if s != 'M_SJ2_EyeWet' and not ({'D', 'DA'} & set(deliver.maps_of(s, ctx.p)[0]))]
-    out['slots'] = slots
-    sheet.true('maps for every slot', not missing, ', '.join(missing))
-    loose = [im.name for im in bpy.data.images if im.source == 'FILE' and im.users and not im.packed_file]
-    sheet.true('textures packed', not loose, ', '.join(loose[:4]))
+    slots(ctx, parts, sheet, out)
     return out
 
 

@@ -821,21 +821,68 @@ bool UMurimConfigFileLoader::LoadShuangjinDistrictsConfig(FMurimDistrictsConfig&
 namespace
 {
 // Compact self-contained SHA-256 (FIPS 180-4) for verifying v2 page digests without external deps.
-FString ComputeSha256Hex(const uint8* Data, int32 Length)
-{
-	static constexpr uint32 K[64] = {
-	    0x428a2f98u, 0x71374491u, 0xb5c0fbcfu, 0xe9b5dba5u, 0x3956c25bu, 0x59f111f1u, 0x923f82a4u, 0xab1c5ed5u,
-	    0xd807aa98u, 0x12835b01u, 0x243185beu, 0x550c7dc3u, 0x72be5d74u, 0x80deb1feu, 0x9bdc06a7u, 0xc19bf174u,
-	    0xe49b69c1u, 0xefbe4786u, 0x0fc19dc6u, 0x240ca1ccu, 0x2de92c6fu, 0x4a7484aau, 0x5cb0a9dcu, 0x76f988dau,
-	    0x983e5152u, 0xa831c66du, 0xb00327c8u, 0xbf597fc7u, 0xc6e00bf3u, 0xd5a79147u, 0x06ca6351u, 0x14292967u,
-	    0x27b70a85u, 0x2e1b2138u, 0x4d2c6dfcu, 0x53380d13u, 0x650a7354u, 0x766a0abbu, 0x81c2c92eu, 0x92722c85u,
-	    0xa2bfe8a1u, 0xa81a664bu, 0xc24b8b70u, 0xc76c51a3u, 0xd192e819u, 0xd6990624u, 0xf40e3585u, 0x106aa070u,
-	    0x19a4c116u, 0x1e376c08u, 0x2748774cu, 0x34b0bcb5u, 0x391c0cb3u, 0x4ed8aa4au, 0x5b9cca4fu, 0x682e6ff3u,
-	    0x748f82eeu, 0x78a5636fu, 0x84c87814u, 0x8cc70208u, 0x90befffau, 0xa4506cebu, 0xbef9a3f7u, 0xc67178f2u};
-	auto RotR = [](uint32 V, uint32 N) -> uint32 { return (V >> N) | (V << (32u - N)); };
+constexpr uint32 GSha256RoundConstants[64] = {
+    0x428a2f98u, 0x71374491u, 0xb5c0fbcfu, 0xe9b5dba5u, 0x3956c25bu, 0x59f111f1u, 0x923f82a4u, 0xab1c5ed5u,
+    0xd807aa98u, 0x12835b01u, 0x243185beu, 0x550c7dc3u, 0x72be5d74u, 0x80deb1feu, 0x9bdc06a7u, 0xc19bf174u,
+    0xe49b69c1u, 0xefbe4786u, 0x0fc19dc6u, 0x240ca1ccu, 0x2de92c6fu, 0x4a7484aau, 0x5cb0a9dcu, 0x76f988dau,
+    0x983e5152u, 0xa831c66du, 0xb00327c8u, 0xbf597fc7u, 0xc6e00bf3u, 0xd5a79147u, 0x06ca6351u, 0x14292967u,
+    0x27b70a85u, 0x2e1b2138u, 0x4d2c6dfcu, 0x53380d13u, 0x650a7354u, 0x766a0abbu, 0x81c2c92eu, 0x92722c85u,
+    0xa2bfe8a1u, 0xa81a664bu, 0xc24b8b70u, 0xc76c51a3u, 0xd192e819u, 0xd6990624u, 0xf40e3585u, 0x106aa070u,
+    0x19a4c116u, 0x1e376c08u, 0x2748774cu, 0x34b0bcb5u, 0x391c0cb3u, 0x4ed8aa4au, 0x5b9cca4fu, 0x682e6ff3u,
+    0x748f82eeu, 0x78a5636fu, 0x84c87814u, 0x8cc70208u, 0x90befffau, 0xa4506cebu, 0xbef9a3f7u, 0xc67178f2u};
 
-	uint32 H[8] = {0x6a09e667u, 0xbb67ae85u, 0x3c6ef372u, 0xa54ff53au,
-	               0x510e527fu, 0x9b05688cu, 0x1f83d9abu, 0x5be0cd19u};
+uint32 RotateRight32(uint32 V, uint32 N)
+{
+	return (V >> N) | (V << (32u - N));
+}
+
+/** Mixes one block of 64 bytes into the hash state. */
+void CompressSha256Block(const uint8* Block, uint32 (&H)[8])
+{
+	uint32 W[64];
+	for (int32 i = 0; i < 16; ++i)
+	{
+		const int32 B = i * 4;
+		W[i] = (static_cast<uint32>(Block[B]) << 24) | (static_cast<uint32>(Block[B + 1]) << 16) |
+		       (static_cast<uint32>(Block[B + 2]) << 8) | static_cast<uint32>(Block[B + 3]);
+	}
+	for (int32 i = 16; i < 64; ++i)
+	{
+		const uint32 S0 = RotateRight32(W[i - 15], 7) ^ RotateRight32(W[i - 15], 18) ^ (W[i - 15] >> 3);
+		const uint32 S1 = RotateRight32(W[i - 2], 17) ^ RotateRight32(W[i - 2], 19) ^ (W[i - 2] >> 10);
+		W[i] = W[i - 16] + S0 + W[i - 7] + S1;
+	}
+	uint32 a = H[0], b = H[1], c = H[2], d = H[3], e = H[4], f = H[5], g = H[6], h = H[7];
+	for (int32 i = 0; i < 64; ++i)
+	{
+		const uint32 S1 = RotateRight32(e, 6) ^ RotateRight32(e, 11) ^ RotateRight32(e, 25);
+		const uint32 Ch = (e & f) ^ ((~e) & g);
+		const uint32 T1 = h + S1 + Ch + GSha256RoundConstants[i] + W[i];
+		const uint32 S0 = RotateRight32(a, 2) ^ RotateRight32(a, 13) ^ RotateRight32(a, 22);
+		const uint32 Maj = (a & b) ^ (a & c) ^ (b & c);
+		const uint32 T2 = S0 + Maj;
+		h = g;
+		g = f;
+		f = e;
+		e = d + T1;
+		d = c;
+		c = b;
+		b = a;
+		a = T1 + T2;
+	}
+	H[0] += a;
+	H[1] += b;
+	H[2] += c;
+	H[3] += d;
+	H[4] += e;
+	H[5] += f;
+	H[6] += g;
+	H[7] += h;
+}
+
+/** The message with its end mark and bit length, in whole blocks of 64 bytes. */
+TArray<uint8> PadSha256Message(const uint8* Data, int32 Length)
+{
 	const uint64 BitLen = static_cast<uint64>(Length) * 8ull;
 	TArray<uint8> Padded;
 	Padded.Reserve(Length + 72);
@@ -849,48 +896,17 @@ FString ComputeSha256Hex(const uint8* Data, int32 Length)
 	{
 		Padded.Add(static_cast<uint8>((BitLen >> Shift) & 0xFFu));
 	}
+	return Padded;
+}
 
-	uint32 W[64];
+FString ComputeSha256Hex(const uint8* Data, int32 Length)
+{
+	uint32 H[8] = {0x6a09e667u, 0xbb67ae85u, 0x3c6ef372u, 0xa54ff53au,
+	               0x510e527fu, 0x9b05688cu, 0x1f83d9abu, 0x5be0cd19u};
+	const TArray<uint8> Padded = PadSha256Message(Data, Length);
 	for (int32 Off = 0; Off < Padded.Num(); Off += 64)
 	{
-		for (int32 i = 0; i < 16; ++i)
-		{
-			const int32 B = Off + i * 4;
-			W[i] = (static_cast<uint32>(Padded[B]) << 24) | (static_cast<uint32>(Padded[B + 1]) << 16) |
-			       (static_cast<uint32>(Padded[B + 2]) << 8) | static_cast<uint32>(Padded[B + 3]);
-		}
-		for (int32 i = 16; i < 64; ++i)
-		{
-			const uint32 S0 = RotR(W[i - 15], 7) ^ RotR(W[i - 15], 18) ^ (W[i - 15] >> 3);
-			const uint32 S1 = RotR(W[i - 2], 17) ^ RotR(W[i - 2], 19) ^ (W[i - 2] >> 10);
-			W[i] = W[i - 16] + S0 + W[i - 7] + S1;
-		}
-		uint32 a = H[0], b = H[1], c = H[2], d = H[3], e = H[4], f = H[5], g = H[6], h = H[7];
-		for (int32 i = 0; i < 64; ++i)
-		{
-			const uint32 S1 = RotR(e, 6) ^ RotR(e, 11) ^ RotR(e, 25);
-			const uint32 Ch = (e & f) ^ ((~e) & g);
-			const uint32 T1 = h + S1 + Ch + K[i] + W[i];
-			const uint32 S0 = RotR(a, 2) ^ RotR(a, 13) ^ RotR(a, 22);
-			const uint32 Maj = (a & b) ^ (a & c) ^ (b & c);
-			const uint32 T2 = S0 + Maj;
-			h = g;
-			g = f;
-			f = e;
-			e = d + T1;
-			d = c;
-			c = b;
-			b = a;
-			a = T1 + T2;
-		}
-		H[0] += a;
-		H[1] += b;
-		H[2] += c;
-		H[3] += d;
-		H[4] += e;
-		H[5] += f;
-		H[6] += g;
-		H[7] += h;
+		CompressSha256Block(Padded.GetData() + Off, H);
 	}
 
 	FString Hex;
@@ -921,6 +937,17 @@ struct FV2PartDescriptor
 	FString ExpectedSha;
 };
 
+bool ReadJsonInt32InRange(const FJsonObject& Obj, const TCHAR* Key, int32 Min, int32 Max, int32& OutValue)
+{
+	return ReadJsonInt32(Obj, Key, OutValue) && OutValue >= Min && OutValue <= Max;
+}
+
+bool IsJsonInt32(const FJsonObject& Obj, const TCHAR* Key, int32 Expected)
+{
+	int32 Value = 0;
+	return ReadJsonInt32(Obj, Key, Value) && Value == Expected;
+}
+
 bool ParseV2PartDescriptor(const TSharedPtr<FJsonValue>& PartVal, bool bIsDoorsRoot, FV2PartDescriptor& OutDesc)
 {
 	const TSharedPtr<FJsonObject>* PartObjPtr = nullptr;
@@ -931,12 +958,19 @@ bool ParseV2PartDescriptor(const TSharedPtr<FJsonValue>& PartVal, bool bIsDoorsR
 	const FJsonObject& P = **PartObjPtr;
 	const bool bKindOk =
 	    P.TryGetStringField(TEXT("kind"), OutDesc.Kind) && IsAllowedV2PartKind(OutDesc.Kind, bIsDoorsRoot);
-	const bool bNumsOk = ReadJsonInt32(P, TEXT("district"), OutDesc.District) && OutDesc.District >= 1 &&
-	                     OutDesc.District <= 6 && ReadJsonInt32(P, TEXT("page"), OutDesc.Page) && OutDesc.Page >= 1 &&
-	                     OutDesc.Page <= 32 && ReadJsonInt32(P, TEXT("count"), OutDesc.ExpectedCount) &&
-	                     OutDesc.ExpectedCount >= 1 && OutDesc.ExpectedCount <= 256;
+	const bool bNumsOk = ReadJsonInt32InRange(P, TEXT("district"), 1, 6, OutDesc.District) &&
+	                     ReadJsonInt32InRange(P, TEXT("page"), 1, 32, OutDesc.Page) &&
+	                     ReadJsonInt32InRange(P, TEXT("count"), 1, 256, OutDesc.ExpectedCount);
 	const bool bShaOk = P.TryGetStringField(TEXT("sha256"), OutDesc.ExpectedSha) && OutDesc.ExpectedSha.Len() == 64;
 	return bKindOk && bNumsOk && bShaOk;
+}
+
+bool IsExpectedV2Page(const FJsonObject& Page, const FV2PartDescriptor& Desc, int32 SchemaVersion, int32 Revision)
+{
+	FString Kind;
+	return IsJsonInt32(Page, TEXT("schemaVersion"), SchemaVersion) && IsJsonInt32(Page, TEXT("revision"), Revision) &&
+	       Page.TryGetStringField(TEXT("kind"), Kind) && Kind == Desc.Kind &&
+	       IsJsonInt32(Page, TEXT("district"), Desc.District) && IsJsonInt32(Page, TEXT("page"), Desc.Page);
 }
 
 bool LoadAndVerifyV2PageObject(const FString& BaseDir, const FV2PartDescriptor& Desc, int32 ExpectedSchemaVersion,
@@ -965,15 +999,7 @@ bool LoadAndVerifyV2PageObject(const FString& BaseDir, const FV2PartDescriptor& 
 	{
 		return false;
 	}
-	int32 PageSchema = 0, PageRev = 0, PageDist = 0, PageNum = 0;
-	FString PageKind;
-	const bool bHeaderOk = ReadJsonInt32(*OutPageObj, TEXT("schemaVersion"), PageSchema) &&
-	                       PageSchema == ExpectedSchemaVersion &&
-	                       ReadJsonInt32(*OutPageObj, TEXT("revision"), PageRev) && PageRev == ExpectedRevision &&
-	                       OutPageObj->TryGetStringField(TEXT("kind"), PageKind) && PageKind == Desc.Kind &&
-	                       ReadJsonInt32(*OutPageObj, TEXT("district"), PageDist) && PageDist == Desc.District &&
-	                       ReadJsonInt32(*OutPageObj, TEXT("page"), PageNum) && PageNum == Desc.Page;
-	return bHeaderOk;
+	return IsExpectedV2Page(*OutPageObj, Desc, ExpectedSchemaVersion, ExpectedRevision);
 }
 
 bool CollectV2PageRows(const FJsonObject& PageObj, const FV2PartDescriptor& Desc, const FString& TargetKind,
@@ -1008,31 +1034,40 @@ bool CollectV2PageRows(const FJsonObject& PageObj, const FV2PartDescriptor& Desc
 	return true;
 }
 
-bool LoadV2PartitionPages(const FString& RootFullPath, const FString& DisplayName, const FJsonObject& RootObj,
-                          int32 ExpectedSchemaVersion, bool bIsDoorsRoot, const FString& TargetKind,
+/** A data file that holds its rows itself (schema 1) or lists the pages that do (schema 2 and 3). */
+struct FPartitionableRoot
+{
+	FString FullPath;
+	FString DisplayName;
+	TSharedPtr<FJsonObject> Obj;
+	int32 SchemaVersion = 0;
+	bool bIsDoorsRoot = false;
+};
+
+bool LoadV2PartitionPages(const FPartitionableRoot& Root, const FString& TargetKind,
                           TArray<TSharedPtr<FJsonObject>>& OutRows)
 {
 	OutRows.Reset();
 	int32 Revision = 0;
 	const TArray<TSharedPtr<FJsonValue>>* Parts = nullptr;
-	if (!ReadJsonInt32(RootObj, TEXT("revision"), Revision) || Revision <= 0 ||
-	    !RootObj.TryGetArrayField(TEXT("parts"), Parts) || Parts == nullptr || Parts->IsEmpty() || Parts->Num() > 384)
+	if (!ReadJsonInt32(*Root.Obj, TEXT("revision"), Revision) || Revision <= 0 ||
+	    !Root.Obj->TryGetArrayField(TEXT("parts"), Parts) || Parts == nullptr || Parts->IsEmpty() || Parts->Num() > 384)
 	{
-		LogConfigFallback(DisplayName, TEXT("partition root missing valid revision or parts array"));
+		LogConfigFallback(Root.DisplayName, TEXT("partition root missing valid revision or parts array"));
 		return false;
 	}
 
-	const FString BaseDir = FPaths::GetPath(RootFullPath);
+	const FString BaseDir = FPaths::GetPath(Root.FullPath);
 	TSet<FString> SeenRowIds;
 	for (const TSharedPtr<FJsonValue>& PartVal : *Parts)
 	{
 		FV2PartDescriptor Desc;
 		TSharedPtr<FJsonObject> PageObj;
-		if (!ParseV2PartDescriptor(PartVal, bIsDoorsRoot, Desc) ||
-		    !LoadAndVerifyV2PageObject(BaseDir, Desc, ExpectedSchemaVersion, Revision, PageObj) ||
+		if (!ParseV2PartDescriptor(PartVal, Root.bIsDoorsRoot, Desc) ||
+		    !LoadAndVerifyV2PageObject(BaseDir, Desc, Root.SchemaVersion, Revision, PageObj) ||
 		    !CollectV2PageRows(*PageObj, Desc, TargetKind, SeenRowIds, OutRows))
 		{
-			LogConfigFallback(DisplayName, TEXT("partition page validation failed"));
+			LogConfigFallback(Root.DisplayName, TEXT("partition page validation failed"));
 			return false;
 		}
 	}
@@ -1072,23 +1107,22 @@ bool ParseV2CoverRow(const FJsonObject& RowObj, FMurimBuildingShelterSpec& OutSp
 	return true;
 }
 
-bool LoadPartitionableRoot(const TCHAR* Filename, const FString& OverrideFullPath, FString& OutFullPath,
-                           TSharedPtr<FJsonObject>& OutObj, int32& OutSchemaVersion)
+bool LoadPartitionableRoot(const TCHAR* Filename, const FString& OverrideFullPath, FPartitionableRoot& OutRoot)
 {
-	OutFullPath = OverrideFullPath.IsEmpty() ? UMurimConfigFileLoader::ResolveDataFilePath(Filename) : OverrideFullPath;
-	const FString DisplayName = Filename;
+	OutRoot.FullPath =
+	    OverrideFullPath.IsEmpty() ? UMurimConfigFileLoader::ResolveDataFilePath(Filename) : OverrideFullPath;
+	OutRoot.DisplayName = Filename;
 	FString LoadWarn;
-	if (!UMurimConfigFileLoader::LoadBoundedJsonFromDisk(OutFullPath, DisplayName, OutObj, LoadWarn) ||
-	    !OutObj.IsValid())
+	if (!UMurimConfigFileLoader::LoadBoundedJsonFromDisk(OutRoot.FullPath, OutRoot.DisplayName, OutRoot.Obj,
+	                                                     LoadWarn) ||
+	    !OutRoot.Obj.IsValid())
 	{
-		LogConfigFallback(DisplayName, LoadWarn);
+		LogConfigFallback(OutRoot.DisplayName, LoadWarn);
 		return false;
 	}
-	OutSchemaVersion = 0;
-	if (!ReadJsonInt32(*OutObj, TEXT("schemaVersion"), OutSchemaVersion) ||
-	    (OutSchemaVersion != 1 && OutSchemaVersion != 2 && OutSchemaVersion != 3))
+	if (!ReadJsonInt32InRange(*OutRoot.Obj, TEXT("schemaVersion"), 1, 3, OutRoot.SchemaVersion))
 	{
-		LogConfigFallback(DisplayName, TEXT("invalid or unsupported schemaVersion"));
+		LogConfigFallback(OutRoot.DisplayName, TEXT("invalid or unsupported schemaVersion"));
 		return false;
 	}
 	return true;
@@ -1097,18 +1131,78 @@ bool LoadPartitionableRoot(const TCHAR* Filename, const FString& OverrideFullPat
 bool LoadShuangjinKindRows(const FString& OverrideFullPath, int32 MinSchemaVersion, const FString& TargetKind,
                            TArray<TSharedPtr<FJsonObject>>& OutRows)
 {
-	const FString FullPath = OverrideFullPath.IsEmpty()
-	                             ? UMurimConfigFileLoader::ResolveDataFilePath(MurimDataFiles::ShuangjinBuildings)
-	                             : OverrideFullPath;
-	TSharedPtr<FJsonObject> Obj;
+	FPartitionableRoot Root;
+	Root.FullPath = OverrideFullPath.IsEmpty()
+	                    ? UMurimConfigFileLoader::ResolveDataFilePath(MurimDataFiles::ShuangjinBuildings)
+	                    : OverrideFullPath;
+	Root.DisplayName = MurimDataFiles::ShuangjinBuildings;
 	FString LoadWarn;
-	int32 SchemaVersion = 0;
-	return UMurimConfigFileLoader::LoadBoundedJsonFromDisk(FullPath, MurimDataFiles::ShuangjinBuildings, Obj,
-	                                                       LoadWarn) &&
-	       Obj.IsValid() && ReadJsonInt32(*Obj, TEXT("schemaVersion"), SchemaVersion) &&
-	       SchemaVersion >= MinSchemaVersion && SchemaVersion <= 3 &&
-	       LoadV2PartitionPages(FullPath, MurimDataFiles::ShuangjinBuildings, *Obj, SchemaVersion, false, TargetKind,
-	                            OutRows);
+	return UMurimConfigFileLoader::LoadBoundedJsonFromDisk(Root.FullPath, Root.DisplayName, Root.Obj, LoadWarn) &&
+	       Root.Obj.IsValid() &&
+	       ReadJsonInt32InRange(*Root.Obj, TEXT("schemaVersion"), MinSchemaVersion, 3, Root.SchemaVersion) &&
+	       LoadV2PartitionPages(Root, TargetKind, OutRows);
+}
+
+bool ReadPagedShelters(const FPartitionableRoot& Root, TArray<FMurimBuildingShelterSpec>& OutSpecs)
+{
+	TArray<TSharedPtr<FJsonObject>> CoverRows;
+	if (!LoadV2PartitionPages(Root, TEXT("Cover"), CoverRows) || CoverRows.IsEmpty() ||
+	    CoverRows.Num() > MurimConfigLimits::MaxCoverBoxes)
+	{
+		return false;
+	}
+	OutSpecs.Reserve(CoverRows.Num());
+	for (const TSharedPtr<FJsonObject>& Row : CoverRows)
+	{
+		FMurimBuildingShelterSpec Spec;
+		if (!Row.IsValid() || !ParseV2CoverRow(*Row, Spec))
+		{
+			LogConfigFallback(Root.DisplayName, TEXT("malformed v2 Cover row"));
+			return false;
+		}
+		OutSpecs.Add(MoveTemp(Spec));
+	}
+	return true;
+}
+
+bool ReadInlineShelters(const FPartitionableRoot& Root, TArray<FMurimBuildingShelterSpec>& OutSpecs)
+{
+	const TArray<TSharedPtr<FJsonValue>>* Arr = nullptr;
+	if (!Root.Obj->TryGetArrayField(TEXT("buildings"), Arr) || Arr == nullptr || Arr->Num() <= 0)
+	{
+		LogConfigFallback(Root.DisplayName, TEXT("missing buildings array"));
+		return false;
+	}
+	OutSpecs.Reserve(Arr->Num());
+	for (const TSharedPtr<FJsonValue>& Val : *Arr)
+	{
+		FMurimBuildingShelterSpec Spec;
+		if (!ParseBuildingShelterItem(Val, Root.DisplayName, Spec))
+		{
+			return false;
+		}
+		OutSpecs.Add(MoveTemp(Spec));
+	}
+	return true;
+}
+
+/** The city's bounds (min X, min Y, max X, max Y), widened where a shelter reaches past them. */
+FVector4f WidenShelterBounds(const FVector4f& CityBoundsCm, const TArray<FMurimBuildingShelterSpec>& Shelters)
+{
+	float MinX = FLT_MAX, MinY = FLT_MAX, MaxX = -FLT_MAX, MaxY = -FLT_MAX;
+	for (const FMurimBuildingShelterSpec& Spec : Shelters)
+	{
+		MinX = FMath::Min(MinX, Spec.MinXCm);
+		MinY = FMath::Min(MinY, Spec.MinYCm);
+		MaxX = FMath::Max(MaxX, Spec.MaxXCm);
+		MaxY = FMath::Max(MaxY, Spec.MaxYCm);
+	}
+	if (MinX >= MaxX || MinY >= MaxY)
+	{
+		return CityBoundsCm;
+	}
+	return FVector4f(FMath::Min(CityBoundsCm.X, MinX), FMath::Min(CityBoundsCm.Y, MinY),
+	                 FMath::Max(CityBoundsCm.Z, MaxX), FMath::Max(CityBoundsCm.W, MaxY));
 }
 } // namespace
 
@@ -1119,73 +1213,18 @@ bool UMurimConfigFileLoader::LoadShuangjinBuildingsConfig(TArray<FMurimBuildingS
 	OutBuildings.Reset();
 	OutShelterBoundsMinMaxCm = FVector4f(-26400.0f, -28800.0f, 24800.0f, 28800.0f);
 
-	const FString DisplayName = MurimDataFiles::ShuangjinBuildings;
-	FString FullPath;
-	TSharedPtr<FJsonObject> Obj;
-	int32 SchemaVersion = 0;
-	if (!LoadPartitionableRoot(MurimDataFiles::ShuangjinBuildings, OverrideFullPath, FullPath, Obj, SchemaVersion))
+	FPartitionableRoot Root;
+	if (!LoadPartitionableRoot(MurimDataFiles::ShuangjinBuildings, OverrideFullPath, Root))
 	{
 		return false;
 	}
-
 	TArray<FMurimBuildingShelterSpec> Parsed;
-	float MinX = FLT_MAX, MinY = FLT_MAX, MaxX = -FLT_MAX, MaxY = -FLT_MAX;
-
-	if (SchemaVersion >= 2)
+	if (!(Root.SchemaVersion >= 2 ? ReadPagedShelters(Root, Parsed) : ReadInlineShelters(Root, Parsed)))
 	{
-		TArray<TSharedPtr<FJsonObject>> CoverRows;
-		if (!LoadV2PartitionPages(FullPath, DisplayName, *Obj, SchemaVersion, /*bIsDoorsRoot=*/false, TEXT("Cover"),
-		                          CoverRows) ||
-		    CoverRows.IsEmpty() || CoverRows.Num() > MurimConfigLimits::MaxCoverBoxes)
-		{
-			return false;
-		}
-		Parsed.Reserve(CoverRows.Num());
-		for (const TSharedPtr<FJsonObject>& Row : CoverRows)
-		{
-			FMurimBuildingShelterSpec Spec;
-			if (!Row.IsValid() || !ParseV2CoverRow(*Row, Spec))
-			{
-				LogConfigFallback(DisplayName, TEXT("malformed v2 Cover row"));
-				return false;
-			}
-			MinX = FMath::Min(MinX, Spec.MinXCm);
-			MinY = FMath::Min(MinY, Spec.MinYCm);
-			MaxX = FMath::Max(MaxX, Spec.MaxXCm);
-			MaxY = FMath::Max(MaxY, Spec.MaxYCm);
-			Parsed.Add(MoveTemp(Spec));
-		}
+		return false;
 	}
-	else
-	{
-		const TArray<TSharedPtr<FJsonValue>>* Arr = nullptr;
-		if (!Obj->TryGetArrayField(TEXT("buildings"), Arr) || Arr == nullptr || Arr->Num() <= 0)
-		{
-			LogConfigFallback(DisplayName, TEXT("missing buildings array"));
-			return false;
-		}
-		Parsed.Reserve(Arr->Num());
-		for (const TSharedPtr<FJsonValue>& Val : *Arr)
-		{
-			FMurimBuildingShelterSpec Spec;
-			if (!ParseBuildingShelterItem(Val, DisplayName, Spec))
-			{
-				return false;
-			}
-			MinX = FMath::Min(MinX, Spec.MinXCm);
-			MinY = FMath::Min(MinY, Spec.MinYCm);
-			MaxX = FMath::Max(MaxX, Spec.MaxXCm);
-			MaxY = FMath::Max(MaxY, Spec.MaxYCm);
-			Parsed.Add(MoveTemp(Spec));
-		}
-	}
-
 	OutBuildings = MoveTemp(Parsed);
-	if (MinX < MaxX && MinY < MaxY)
-	{
-		OutShelterBoundsMinMaxCm = FVector4f(FMath::Min(-26400.0f, MinX), FMath::Min(-28800.0f, MinY),
-		                                     FMath::Max(24800.0f, MaxX), FMath::Max(28800.0f, MaxY));
-	}
+	OutShelterBoundsMinMaxCm = WidenShelterBounds(OutShelterBoundsMinMaxCm, OutBuildings);
 	return true;
 }
 
@@ -1268,77 +1307,117 @@ bool UMurimConfigFileLoader::LoadShuangjinAirLinks(TArray<FMurimAirLinkSpec>& Ou
 	return !OutAirLinks.IsEmpty();
 }
 
+namespace
+{
+bool ReadPagedDoors(const FPartitionableRoot& Root, TArray<FMurimDoorInstanceSpec>& OutSpecs)
+{
+	TArray<TSharedPtr<FJsonObject>> DoorRows;
+	if (!LoadV2PartitionPages(Root, TEXT("Doors"), DoorRows) || DoorRows.Num() < 1 || DoorRows.Num() > 1024)
+	{
+		return false;
+	}
+	const FMurimDoorConfig Defaults;
+	OutSpecs.Reserve(DoorRows.Num());
+	for (const TSharedPtr<FJsonObject>& Row : DoorRows)
+	{
+		FMurimDoorInstanceSpec Spec;
+		if (!ParseDoorInstanceItem(MakeShared<FJsonValueObject>(Row), Root.DisplayName, Defaults, Spec))
+		{
+			return false;
+		}
+		if (Row->HasField(TEXT("hingeSign")))
+		{
+			int32 Hinge = 1;
+			if (!ReadJsonInt32(*Row, TEXT("hingeSign"), Hinge) || (Hinge != 1 && Hinge != -1))
+			{
+				LogConfigFallback(Root.DisplayName, TEXT("v2 door hingeSign must be +1 or -1"));
+				return false;
+			}
+			Spec.HingeSign = Hinge;
+		}
+		OutSpecs.Add(MoveTemp(Spec));
+	}
+	return true;
+}
+
+bool ReadInlineDoors(const FPartitionableRoot& Root, TArray<FMurimDoorInstanceSpec>& OutSpecs)
+{
+	const TArray<TSharedPtr<FJsonValue>>* Arr = nullptr;
+	if (!Root.Obj->TryGetArrayField(TEXT("doors"), Arr) || Arr == nullptr || Arr->Num() <= 0)
+	{
+		LogConfigFallback(Root.DisplayName, TEXT("missing doors array"));
+		return false;
+	}
+	const FMurimDoorConfig Defaults;
+	OutSpecs.Reserve(Arr->Num());
+	for (const TSharedPtr<FJsonValue>& Val : *Arr)
+	{
+		FMurimDoorInstanceSpec Spec;
+		if (!ParseDoorInstanceItem(Val, Root.DisplayName, Defaults, Spec))
+		{
+			return false;
+		}
+		OutSpecs.Add(MoveTemp(Spec));
+	}
+	return true;
+}
+} // namespace
+
 bool UMurimConfigFileLoader::LoadShuangjinDoorsConfig(TArray<FMurimDoorInstanceSpec>& OutDoors,
                                                       const FString& OverrideFullPath)
 {
 	OutDoors.Reset();
 
-	const FString DisplayName = MurimDataFiles::ShuangjinDoors;
-	FString FullPath;
-	TSharedPtr<FJsonObject> Obj;
-	int32 SchemaVersion = 0;
-	if (!LoadPartitionableRoot(MurimDataFiles::ShuangjinDoors, OverrideFullPath, FullPath, Obj, SchemaVersion))
+	FPartitionableRoot Root;
+	Root.bIsDoorsRoot = true;
+	if (!LoadPartitionableRoot(MurimDataFiles::ShuangjinDoors, OverrideFullPath, Root))
 	{
 		return false;
 	}
-
 	TArray<FMurimDoorInstanceSpec> Parsed;
-	const FMurimDoorConfig Defaults;
-
-	if (SchemaVersion >= 2)
+	if (!(Root.SchemaVersion >= 2 ? ReadPagedDoors(Root, Parsed) : ReadInlineDoors(Root, Parsed)))
 	{
-		TArray<TSharedPtr<FJsonObject>> DoorRows;
-		if (!LoadV2PartitionPages(FullPath, DisplayName, *Obj, SchemaVersion, /*bIsDoorsRoot=*/true, TEXT("Doors"),
-		                          DoorRows) ||
-		    DoorRows.Num() < 1 || DoorRows.Num() > 1024)
-		{
-			return false;
-		}
-		Parsed.Reserve(DoorRows.Num());
-		for (const TSharedPtr<FJsonObject>& Row : DoorRows)
-		{
-			TSharedPtr<FJsonValue> AsVal = MakeShared<FJsonValueObject>(Row);
-			FMurimDoorInstanceSpec Spec;
-			if (!ParseDoorInstanceItem(AsVal, DisplayName, Defaults, Spec))
-			{
-				return false;
-			}
-			int32 Hinge = 1;
-			if (Row->HasField(TEXT("hingeSign")))
-			{
-				if (!ReadJsonInt32(*Row, TEXT("hingeSign"), Hinge) || (Hinge != 1 && Hinge != -1))
-				{
-					LogConfigFallback(DisplayName, TEXT("v2 door hingeSign must be +1 or -1"));
-					return false;
-				}
-				Spec.HingeSign = Hinge;
-			}
-			Parsed.Add(MoveTemp(Spec));
-		}
+		return false;
 	}
-	else
-	{
-		const TArray<TSharedPtr<FJsonValue>>* Arr = nullptr;
-		if (!Obj->TryGetArrayField(TEXT("doors"), Arr) || Arr == nullptr || Arr->Num() <= 0)
-		{
-			LogConfigFallback(DisplayName, TEXT("missing doors array"));
-			return false;
-		}
-		Parsed.Reserve(Arr->Num());
-		for (const TSharedPtr<FJsonValue>& Val : *Arr)
-		{
-			FMurimDoorInstanceSpec Spec;
-			if (!ParseDoorInstanceItem(Val, DisplayName, Defaults, Spec))
-			{
-				return false;
-			}
-			Parsed.Add(MoveTemp(Spec));
-		}
-	}
-
 	OutDoors = MoveTemp(Parsed);
 	return true;
 }
+
+namespace
+{
+bool ReadJsonDoubleArray(const FJsonObject& Obj, const TCHAR* Key, double* Dest, int32 ExpectedCount)
+{
+	const TArray<TSharedPtr<FJsonValue>>* Arr = nullptr;
+	if (!Obj.TryGetArrayField(Key, Arr) || Arr == nullptr || Arr->Num() != ExpectedCount)
+	{
+		return false;
+	}
+	for (int32 i = 0; i < ExpectedCount; ++i)
+	{
+		double V = 0.0;
+		if (!(*Arr)[i].IsValid() || (*Arr)[i]->Type != EJson::Number || !(*Arr)[i]->TryGetNumber(V) ||
+		    !FMath::IsFinite(V))
+		{
+			return false;
+		}
+		Dest[i] = V;
+	}
+	return true;
+}
+
+bool PopulateMotionConfig(const FJsonObject& Obj, FMurimMotionConfig& C)
+{
+	return ReadJsonInt32(Obj, TEXT("schemaVersion"), C.SchemaVersion) &&
+	       ReadJsonDouble(Obj, TEXT("cycleSec"), C.CycleSec) &&
+	       ReadJsonDoubleArray(Obj, TEXT("wavePeriodsSec"), C.WavePeriodsSec, 2) &&
+	       ReadJsonDoubleArray(Obj, TEXT("waveWeights"), C.WaveWeights, 2) &&
+	       ReadJsonDoubleArray(Obj, TEXT("speedCmSec"), C.SpeedCmSec, 6) &&
+	       ReadJsonDoubleArray(Obj, TEXT("amplitudeCm"), C.AmplitudeCm, 6) &&
+	       ReadJsonDoubleArray(Obj, TEXT("gustLagSec"), C.GustLagSec, 3) &&
+	       ReadJsonDouble(Obj, TEXT("ropeSagCm"), C.RopeSagCm) &&
+	       ReadJsonDouble(Obj, TEXT("runoffDecaySec"), C.RunoffDecaySec);
+}
+} // namespace
 
 bool UMurimConfigFileLoader::LoadShuangjinMotionConfig(FMurimMotionConfig& OutConfig, const FString& OverrideFullPath)
 {
@@ -1351,35 +1430,7 @@ bool UMurimConfigFileLoader::LoadShuangjinMotionConfig(FMurimMotionConfig& OutCo
 	}
 
 	FMurimMotionConfig Parsed;
-	auto ReadFixedDoubleArray = [&](const TCHAR* Key, double* Dest, int32 ExpectedCount) -> bool
-	{
-		const TArray<TSharedPtr<FJsonValue>>* Arr = nullptr;
-		if (!Obj->TryGetArrayField(Key, Arr) || Arr == nullptr || Arr->Num() != ExpectedCount)
-		{
-			return false;
-		}
-		for (int32 i = 0; i < ExpectedCount; ++i)
-		{
-			double V = 0.0;
-			if (!(*Arr)[i].IsValid() || (*Arr)[i]->Type != EJson::Number || !(*Arr)[i]->TryGetNumber(V) ||
-			    !FMath::IsFinite(V))
-			{
-				return false;
-			}
-			Dest[i] = V;
-		}
-		return true;
-	};
-
-	if (!ReadJsonInt32(*Obj, TEXT("schemaVersion"), Parsed.SchemaVersion) ||
-	    !ReadJsonDouble(*Obj, TEXT("cycleSec"), Parsed.CycleSec) ||
-	    !ReadFixedDoubleArray(TEXT("wavePeriodsSec"), Parsed.WavePeriodsSec, 2) ||
-	    !ReadFixedDoubleArray(TEXT("waveWeights"), Parsed.WaveWeights, 2) ||
-	    !ReadFixedDoubleArray(TEXT("speedCmSec"), Parsed.SpeedCmSec, 6) ||
-	    !ReadFixedDoubleArray(TEXT("amplitudeCm"), Parsed.AmplitudeCm, 6) ||
-	    !ReadFixedDoubleArray(TEXT("gustLagSec"), Parsed.GustLagSec, 3) ||
-	    !ReadJsonDouble(*Obj, TEXT("ropeSagCm"), Parsed.RopeSagCm) ||
-	    !ReadJsonDouble(*Obj, TEXT("runoffDecaySec"), Parsed.RunoffDecaySec))
+	if (!PopulateMotionConfig(*Obj, Parsed))
 	{
 		LogConfigFallback(DisplayName, TEXT("missing or non-finite ShuangjinMotion field"));
 		return false;
@@ -1467,6 +1518,29 @@ bool UMurimConfigFileLoader::LoadShuangjinConnectivesConfig(TArray<FMurimConnect
 	return !OutConnectives.IsEmpty();
 }
 
+namespace
+{
+bool ParseStallRow(const FJsonObject& Row, FMurimStallSpec& OutSpec)
+{
+	FString DistrictStr;
+	double Yaw = 0.0;
+	if (!Row.TryGetStringField(TEXT("id"), OutSpec.Id) || OutSpec.Id.IsEmpty() ||
+	    !Row.TryGetStringField(TEXT("districtId"), DistrictStr) ||
+	    !ParseDistrictIdString(DistrictStr, OutSpec.District) ||
+	    !Row.TryGetStringField(TEXT("hubId"), OutSpec.HubId) || OutSpec.HubId.IsEmpty() ||
+	    !Row.TryGetStringField(TEXT("design"), OutSpec.Design) || OutSpec.Design.IsEmpty() ||
+	    !ParseNamedJsonPoint3(Row, TEXT("centerCm"), OutSpec.LocationCm) ||
+	    !ReadJsonDouble(Row, TEXT("yawDeg"), Yaw) ||
+	    !Row.TryGetBoolField(TEXT("steamSource"), OutSpec.bSteamSource) ||
+	    !ReadJsonInt32(Row, TEXT("walkLaneClearCm"), OutSpec.WalkLaneClearCm))
+	{
+		return false;
+	}
+	OutSpec.YawDeg = static_cast<float>(Yaw);
+	return true;
+}
+} // namespace
+
 bool UMurimConfigFileLoader::LoadShuangjinStallsConfig(TArray<FMurimStallSpec>& OutStalls,
                                                        const FString& OverrideFullPath)
 {
@@ -1480,21 +1554,11 @@ bool UMurimConfigFileLoader::LoadShuangjinStallsConfig(TArray<FMurimStallSpec>& 
 	for (const TSharedPtr<FJsonObject>& Row : Rows)
 	{
 		FMurimStallSpec Spec;
-		FString DistrictStr;
-		double Yaw = 0.0;
-		if (!Row.IsValid() || !Row->TryGetStringField(TEXT("id"), Spec.Id) || Spec.Id.IsEmpty() ||
-		    !Row->TryGetStringField(TEXT("districtId"), DistrictStr) ||
-		    !ParseDistrictIdString(DistrictStr, Spec.District) || !Row->TryGetStringField(TEXT("hubId"), Spec.HubId) ||
-		    Spec.HubId.IsEmpty() || !Row->TryGetStringField(TEXT("design"), Spec.Design) || Spec.Design.IsEmpty() ||
-		    !ParseNamedJsonPoint3(*Row, TEXT("centerCm"), Spec.LocationCm) ||
-		    !ReadJsonDouble(*Row, TEXT("yawDeg"), Yaw) ||
-		    !Row->TryGetBoolField(TEXT("steamSource"), Spec.bSteamSource) ||
-		    !ReadJsonInt32(*Row, TEXT("walkLaneClearCm"), Spec.WalkLaneClearCm))
+		if (!Row.IsValid() || !ParseStallRow(*Row, Spec))
 		{
 			OutStalls.Reset();
 			return false;
 		}
-		Spec.YawDeg = static_cast<float>(Yaw);
 		OutStalls.Add(MoveTemp(Spec));
 	}
 	return !OutStalls.IsEmpty();

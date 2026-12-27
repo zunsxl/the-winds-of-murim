@@ -244,29 +244,10 @@ def _arm(w, p):
     return s, turn, far
 
 
-def shell(w, name, colour, tile='Hemp', low=1., sleeves=.05, neck=(.070, .010), opening=(), ease=.006, sleeve_ease=.004,
-          flare=0., thick=.003, passes=18, bridge=.025, edge=.017, wrinkle=.0025, seed=61, wear=.4, fade=None, dirt=None,
-          lining=None, margin=.032, quilt=None, even=6, start=None, over=None, gap=.0025, creases=None, grip=0., rise=(.025, .050), seams=None, whole=False, press=False, calm=None, tidy=False):
-    """A garment round the trunk and the upper arms.
+def _outline(w, low, sleeves, neck, opening, start, rise):
+    """The cut of a shell as (ends, longest, field). See shell() for the settings.
 
-    low: height of the lower edge. sleeves: metres down the arm from the shoulder
-    joint, or [degrees, metres] rows for a slanted cap: 0 on top, 90 in front, 180 under the arm, 270 behind. neck: radius of the neck hole round the neck's own axis, and how much
-    wider it is at the back. opening: [height, right edge x, left edge x] rows of the
-    front. Rows of no width stay shut. bridge: half the width of a hollow that the
-    cloth spans. edge: length of its triangles. margin: how far from its own edges
-    it hides the body. quilt: settings of costume_quilt for a padded garment. even: passes that blend the weights
-    of neighbours, so that the outline stays round when an arm lifts. start: metres down the
-    arm where a pair of sleeves without a body begins. over: the fitted garment that this one is worn on, which it
-    clears by gap and moves with. creases: [depth, spacing] of the slanting folds in a loose sleeve. In place of the
-    spacing the keys of _bent_folds() add folds at elbow, armpit, cuff and waist.
-    grip: how much of a sleeve's end, in metres, moves exactly with the clothes under it. Use it for a short cap over a
-    sculpted sleeve. rise: how far the neck edge may climb above the neck joint, and how much more at the back.
-    seams: [thread, wear] sews the armholes with visible thread and rubs the cloth pale along the shoulder seams.
-    whole: the front is cut in one piece. Otherwise two fronts meet in the middle, where silk shows a change of sheen.
-    press: a band sewn on it only presses the cloth down. By default the cloth also rises to meet it, which pushes it
-    through a first band when a second one lies on top.
-    calm: a pose, such as 'stance', in which crowded folds are smoothed, see _calm(). tidy: takes sharp little corners out of
-    the cut edges. Their turned rim would cut itself there and show as black nicks.
+    ends(p): where the sleeve ends beside each point. longest: its greatest length. field(p, arm): metres inside the nearest edge.
     """
     b = w.body
     c = b.joint('neck_01')
@@ -306,6 +287,12 @@ def shell(w, name, colour, tile='Hemp', low=1., sleeves=.05, neck=(.070, .010), 
             out = np.where(inside, np.minimum(out, gap) - near * near * .0075, out)
         return out
 
+    return ends, longest, field
+
+
+def _draped(w, low, longest, bridge, edge, passes, below, clearance, ease, sleeve_ease, flare, creases, wrinkle, seed):
+    """The closed surface that the cloth lies on, in even triangles of `edge` metres. below: the shell under it, cleared by `clearance`."""
+    b, c = w.body, w.body.joint('neck_01')
     # Thick cloth bridges the hollows of the sculpt, so the shell starts from a closed form.
     # Hair that falls on the back is tucked away first, or the shell would bulge over it.
     form = b.v.copy()
@@ -324,13 +311,12 @@ def shell(w, name, colour, tile='Hemp', low=1., sleeves=.05, neck=(.070, .010), 
         return np.stack([np.bincount(e[:, 0], a[e[:, 1], k], len(a)) + np.bincount(e[:, 1], a[e[:, 0], k], len(a))
                          for k in range(3)], axis=1) / count
 
-    below = w.shells[over] if over else None
     for k in range(passes):
         v += .6 * (average(v) - v)
         if k % 6 == 5:
             v = g.clear(v, under, ease, .05, 1)
             if below:
-                v = g.clear(v, below['skin'], thick + gap, .03, 1)
+                v = g.clear(v, below['skin'], clearance, .03, 1)
     s, turn, _ = _arm(w, v)
     out = g.lerp(0., sleeve_ease - ease + flare * np.clip(s, 0., 1.), g.step(-.02, .06, s))
     if creases:
@@ -346,6 +332,12 @@ def shell(w, name, colour, tile='Hemp', low=1., sleeves=.05, neck=(.070, .010), 
     for _ in range(6):
         n, d = b.vertex_normals(v, tri), .5 * (_average(v, tri) - v)
         v = fine.nearest(v + d - n * g.dot(d, n)[:, None])[0]
+    return v, tri
+
+
+def _cut_out(w, name, v, tri, field, edge, tidy):
+    """Cut the garment out of its surface along the field. Returns points, triangles and the loops of its open edges."""
+    b = w.body
     f = field(v, b.tree(b.sound()).weigh(v) @ b.reach)
     e2 = g.edges_of(tri)
     c2 = np.maximum(np.bincount(e2.ravel(), minlength=len(v)), 1)
@@ -376,43 +368,40 @@ def shell(w, name, colour, tile='Hemp', low=1., sleeves=.05, neck=(.070, .010), 
                 sharp |= np.roll(sharp, 1) | np.roll(sharp, -1)
                 v[q] = np.where(sharp[:, None], .5 * v[q] + .25 * (a + c), v[q])
         v = _ease(b, v, tri)
-    v = _seams(w, v, tri)
-    if below:
-        # Rise over the garment below and even out the dents that this leaves. The cut edges keep their line.
-        inner = np.ones(len(v), bool)
-        inner[np.concatenate(label_loops)] = False
-        for _ in range(4):
-            v = g.clear(v, below['skin'], thick + gap, .03, 1)
-            v[inner] = (.4 * v + .6 * _average(v, tri))[inner]
-        v = g.clear(v, below['skin'], thick + gap * .6, .03, 1)
-    n = b.vertex_normals(v, tri)
-    uv, label = _layout(w, v, tri, whole)
-    if quilt is not None:
-        rules = {**costume_quilt.PLAIN, **quilt}
-        mix, tri, uv, height, sewn = costume_quilt.cut(v, tri, uv, label, rules)
-        i, j, t = mix[:, 0].astype(int), mix[:, 1].astype(int), mix[:, 2:]
-        v, n = g.lerp(v[i], v[j], t), g.unit(g.lerp(n[i], n[j], t))
-        label_loops = [q for q in loops_of(tri) if len(q) > 12]
-        left = costume_quilt.worn(w, v, rules['flat'])
-        left[np.concatenate(label_loops)] = .25
-        over, over_n = costume_quilt.cover(v, n, left, rules), n
-        v = v + n * costume_quilt.relief(v, height, left, rules)[:, None]
-        v = _ease(b, v, tri)
-        n = b.vertex_normals(v, tri)
+    return v, tri, label_loops
+
+
+def _rise_over(v, tri, below, clearance, close, loops):
+    """Rise over the garment below and even out the dents that this leaves. The cut edges keep their line."""
+    inner = np.ones(len(v), bool)
+    inner[np.concatenate(loops)] = False
+    for _ in range(4):
+        v = g.clear(v, below['skin'], clearance, .03, 1)
+        v[inner] = (.4 * v + .6 * _average(v, tri))[inner]
+    return g.clear(v, below['skin'], close, .03, 1)
+
+
+def _dyed(w, v, n, tri, label, colour, seed, low, loops, wear, creases, fade, dirt, sewn, seams):
+    """Dye and wear of the outer side, and the armhole seams. sewn: (height, left) of a quilted garment, or None."""
     dye = g.paint(v, colour, seed, fade=fade, fade_at=.45 * g.step(.5, .95, n[:, 2]) if fade else 0., dirt=dirt,
                   dirt_at=.5 * g.step(low + .15, low, v[:, 2]) if dirt else 0., mottle=.09)
     if creases:
         wave, much = _creased(w, v, creases[1], seed)
         dye[:, :3] *= g.lerp(1., g.lerp(.62, 1.04, wave), np.clip(much, 0., 1.))[:, None]
-    if quilt is not None:
-        dye = costume_quilt.shade(dye, height, left)
-    on_edge = np.concatenate(label_loops)
-    dye[on_edge, 3] = wear
-    joined = _armholes(w, v, tri, label) if seams and quilt is None else []
+    if sewn is not None:
+        dye = costume_quilt.shade(dye, *sewn)
+    dye[np.concatenate(loops), 3] = wear
+    joined = _armholes(w, v, tri, label) if seams and sewn is None else []
     for line in joined:
         near = np.min([np.linalg.norm(v - q, axis=1) for q in v[line]], axis=0)
         rub = seams[1] * g.step(.026, .004, near) * g.step(-.1, .5, n[:, 2]) * (.55 + .6 * g.noise(v, .016, seed + 21))
         dye[:, 3] = np.maximum(dye[:, 3], np.clip(rub, 0., 1.))
+    return dye, joined
+
+
+def _weighed(w, v, tri, below, ends, grip, passes, on_edge):
+    """The weights of the cloth. Close to the garment below, and at a sleeve's end with a grip, it follows what lies under it."""
+    b = w.body
     weights = b.tree(b.sound()).weigh(v)
     if below:
         # Close to the garment below it follows that one, so that neither comes through the other.
@@ -422,20 +411,19 @@ def shell(w, name, colour, tile='Hemp', low=1., sleeves=.05, neck=(.070, .010), 
     if grip:
         far = ends(v) - _arm(w, v)[0]
         free = np.where(weights @ b.reach > .25, g.step(grip * .35, grip, far), 1.)
-    weights = _even_weights(weights, tri, int(even * (.017 / edge) ** 2 * (.35 if below else 1.)), on_edge, free)
-    if calm:
-        eased = b.unpose(_calm(b, v, b.move(v, weights, calm), tri), weights, calm)
-        if quilt is not None:
-            over = over + eased - v
-        v, n = eased, b.vertex_normals(eased, tri)
+    return _even_weights(weights, tri, passes, on_edge, free)
+
+
+def _turned_edges(v, tri, uv, normal, skin, dye, under, weights, loops, thick):
+    """The sheet with its edges turned: a rounded lip, the thickness, then a facing inside.
+
+    Returns points, faces, uv, dye, weights and, for each point, the row of v it belongs to.
+    """
     faces = [np.c_[tri, np.full(len(tri), -1)]]
     uvs = [uv[:, [0, 1, 2, 2]]]
-    points, normal, colours, table = [v], n, [dye], [weights]
-    skin = g.Skin(v, tri, weights)
+    points, colours, table = [v], [dye], [weights]
     base, owner = len(v), [np.arange(len(v))]
-    under = dye if lining is None else g.paint(v, lining, seed + 9)
-    for q in label_loops:
-        # Turn the edge: a rounded lip, the thickness, then a facing inside.
+    for q in loops:
         m = len(q)
         along = np.roll(v[q], -1, 0) - np.roll(v[q], 1, 0)
         away = g.unit(np.cross(along, normal[q]))
@@ -456,8 +444,66 @@ def shell(w, name, colour, tile='Hemp', low=1., sleeves=.05, neck=(.070, .010), 
             uvs.append(np.stack((np.stack((length[k + 1], length[k], length[k], length[k + 1]), axis=1),
                                  np.tile([.02 * r, .02 * r, .02 * r + .02, .02 * r + .02], (m, 1))), axis=-1))
         base += 3 * m
-    piece = g.Piece(name, tile, np.concatenate(points), np.concatenate(faces), np.concatenate(uvs),
-                    np.concatenate(colours), np.concatenate(table), kind='shell')
+    return tuple(np.concatenate(q) for q in (points, faces, uvs, colours, table, owner))
+
+
+def shell(w, name, colour, tile='Hemp', low=1., sleeves=.05, neck=(.070, .010), opening=(), ease=.006, sleeve_ease=.004,
+          flare=0., thick=.003, passes=18, bridge=.025, edge=.017, wrinkle=.0025, seed=61, wear=.4, fade=None, dirt=None,
+          lining=None, margin=.032, quilt=None, even=6, start=None, over=None, gap=.0025, creases=None, grip=0., rise=(.025, .050), seams=None, whole=False, press=False, calm=None, tidy=False):
+    """A garment round the trunk and the upper arms.
+
+    low: height of the lower edge. sleeves: metres down the arm from the shoulder
+    joint, or [degrees, metres] rows for a slanted cap: 0 on top, 90 in front, 180 under the arm, 270 behind. neck: radius of the neck hole round the neck's own axis, and how much
+    wider it is at the back. opening: [height, right edge x, left edge x] rows of the
+    front. Rows of no width stay shut. bridge: half the width of a hollow that the
+    cloth spans. edge: length of its triangles. margin: how far from its own edges
+    it hides the body. quilt: settings of costume_quilt for a padded garment. even: passes that blend the weights
+    of neighbours, so that the outline stays round when an arm lifts. start: metres down the
+    arm where a pair of sleeves without a body begins. over: the fitted garment that this one is worn on, which it
+    clears by gap and moves with. creases: [depth, spacing] of the slanting folds in a loose sleeve. In place of the
+    spacing the keys of _bent_folds() add folds at elbow, armpit, cuff and waist.
+    grip: how much of a sleeve's end, in metres, moves exactly with the clothes under it. Use it for a short cap over a
+    sculpted sleeve. rise: how far the neck edge may climb above the neck joint, and how much more at the back.
+    seams: [thread, wear] sews the armholes with visible thread and rubs the cloth pale along the shoulder seams.
+    whole: the front is cut in one piece. Otherwise two fronts meet in the middle, where silk shows a change of sheen.
+    press: a band sewn on it only presses the cloth down. By default the cloth also rises to meet it, which pushes it
+    through a first band when a second one lies on top.
+    calm: a pose, such as 'stance', in which crowded folds are smoothed, see _calm(). tidy: takes sharp little corners out of
+    the cut edges. Their turned rim would cut itself there and show as black nicks.
+    """
+    b = w.body
+    ends, longest, field = _outline(w, low, sleeves, neck, opening, start, rise)
+    below = w.shells[over] if over else None
+    v, tri = _draped(w, low, longest, bridge, edge, passes, below, thick + gap, ease, sleeve_ease, flare, creases, wrinkle, seed)
+    v, tri, label_loops = _cut_out(w, name, v, tri, field, edge, tidy)
+    v = _seams(w, v, tri)
+    if below:
+        v = _rise_over(v, tri, below, thick + gap, thick + gap * .6, label_loops)
+    n = b.vertex_normals(v, tri)
+    uv, label = _layout(w, v, tri, whole)
+    if quilt is not None:
+        rules = {**costume_quilt.PLAIN, **quilt}
+        mix, tri, uv, height, sewn = costume_quilt.cut(v, tri, uv, label, rules)
+        i, j, t = mix[:, 0].astype(int), mix[:, 1].astype(int), mix[:, 2:]
+        v, n = g.lerp(v[i], v[j], t), g.unit(g.lerp(n[i], n[j], t))
+        label_loops = [q for q in loops_of(tri) if len(q) > 12]
+        left = costume_quilt.worn(w, v, rules['flat'])
+        left[np.concatenate(label_loops)] = .25
+        over, over_n = costume_quilt.cover(v, n, left, rules), n
+        v = v + n * costume_quilt.relief(v, height, left, rules)[:, None]
+        v = _ease(b, v, tri)
+        n = b.vertex_normals(v, tri)
+    dye, joined = _dyed(w, v, n, tri, label, colour, seed, low, label_loops, wear, creases, fade, dirt, None if quilt is None else (height, left), seams)
+    weights = _weighed(w, v, tri, below, ends, grip, int(even * (.017 / edge) ** 2 * (.35 if below else 1.)), np.concatenate(label_loops))
+    if calm:
+        eased = b.unpose(_calm(b, v, b.move(v, weights, calm), tri), weights, calm)
+        if quilt is not None:
+            over = over + eased - v
+        v, n = eased, b.vertex_normals(eased, tri)
+    under = dye if lining is None else g.paint(v, lining, seed + 9)
+    skin = g.Skin(v, tri, weights)
+    points, faces, uvs, colours, table, owner = _turned_edges(v, tri, uv, n, skin, dye, under, weights, label_loops, thick)
+    piece = g.Piece(name, tile, points, faces, uvs, colours, table, kind='shell')
     w.add(piece)
     if quilt is not None:
         piece.notes['padded'] = len(v)
@@ -472,7 +518,7 @@ def shell(w, name, colour, tile='Hemp', low=1., sleeves=.05, neck=(.070, .010), 
         w.add(costume_quilt.stitches(f'{name} seam', v[a], v[c], g.unit(n[a] + n[c]), run[:-1], run[1:], weights[a], dict(pitch=.0068, thread=seams[0], seed=seed)))
     b.layers.append((v, tri, weights, margin))
     w.shells = getattr(w, 'shells', {})
-    w.shells[name] = dict(piece=piece, owner=np.concatenate(owner), v=v, tri=tri, n=n, w=weights, loops=label_loops, low=low,
+    w.shells[name] = dict(piece=piece, owner=owner, v=v, tri=tri, n=n, w=weights, loops=label_loops, low=low,
                           sleeves=longest, ends=ends, skin=skin, press=press, thick=thick)
     return piece
 

@@ -167,94 +167,66 @@ UNiagaraSystem* CreateFreshSystemPackage(const FString& PackagePath, FString& Ou
 	return System;
 }
 
+void AddFloatUserVariable(UNiagaraSystem* System, FName Name, float Default, FNiagaraExternalEditContext& Context)
+{
+	FNiagaraExt_UserVariable Variable;
+	Variable.Name = Name;
+	Variable.Type = FNiagaraTypeDefinition::GetFloatDef();
+	Variable.DefaultValue.InitializeAs<FNiagaraFloat>(FNiagaraFloat(Default));
+	UNiagaraExternalEditUtilities::AddUserVariable(System, Variable, Context);
+}
+
+void AddVec3UserVariable(UNiagaraSystem* System, FName Name, const FVector3f& Default,
+                         FNiagaraExternalEditContext& Context)
+{
+	FNiagaraExt_UserVariable Variable;
+	Variable.Name = Name;
+	Variable.Type = FNiagaraTypeDefinition::GetVec3Def();
+	Variable.DefaultValue.InitializeAs(FNiagaraTypeDefinition::GetVec3Struct(),
+	                                   reinterpret_cast<const uint8*>(&Default));
+	UNiagaraExternalEditUtilities::AddUserVariable(System, Variable, Context);
+}
+
+/** Exposes a user array and returns its data interface, or null when Niagara did not create one. */
+template <typename TArrayInterface>
+TArrayInterface* ExposeUserArray(UNiagaraSystem* System, FName Name)
+{
+	const FNiagaraVariable Variable(FNiagaraTypeDefinition(TArrayInterface::StaticClass()), Name);
+	System->GetExposedParameters().AddParameter(Variable, true, true);
+	return Cast<TArrayInterface>(System->GetExposedParameters().GetDataInterface(Variable));
+}
+
 void RegisterMurimUserParameters(UNiagaraSystem* System, FNiagaraExternalEditContext& Context)
 {
-	FNiagaraExt_UserVariable SpawnScaleVar;
-	SpawnScaleVar.Name = MurimNiagaraParams::SpawnRateScale;
-	SpawnScaleVar.Type = FNiagaraTypeDefinition::GetFloatDef();
-	SpawnScaleVar.DefaultValue.InitializeAs<FNiagaraFloat>(FNiagaraFloat(1.0f));
-	UNiagaraExternalEditUtilities::AddUserVariable(System, SpawnScaleVar, Context);
-
-	FNiagaraExt_UserVariable SimSpeedVar;
-	SimSpeedVar.Name = MurimNiagaraParams::SimulationSpeed;
-	SimSpeedVar.Type = FNiagaraTypeDefinition::GetFloatDef();
-	SimSpeedVar.DefaultValue.InitializeAs<FNiagaraFloat>(FNiagaraFloat(1.0f));
-	UNiagaraExternalEditUtilities::AddUserVariable(System, SimSpeedVar, Context);
-
-	FNiagaraExt_UserVariable WindVar;
-	WindVar.Name = MurimNiagaraParams::WindVector;
-	WindVar.Type = FNiagaraTypeDefinition::GetVec3Def();
-	const FVector3f DefaultWind(0.25f, 0.14f, 0.0f);
-	WindVar.DefaultValue.InitializeAs(FNiagaraTypeDefinition::GetVec3Struct(),
-	                                  reinterpret_cast<const uint8*>(&DefaultWind));
-	UNiagaraExternalEditUtilities::AddUserVariable(System, WindVar, Context);
-
-	FNiagaraExt_UserVariable UrbanLightVar;
-	UrbanLightVar.Name = MurimNiagaraParams::UrbanLightWeight;
-	UrbanLightVar.Type = FNiagaraTypeDefinition::GetFloatDef();
-	UrbanLightVar.DefaultValue.InitializeAs<FNiagaraFloat>(FNiagaraFloat(0.0f));
-	UNiagaraExternalEditUtilities::AddUserVariable(System, UrbanLightVar, Context);
-
-	FNiagaraExt_UserVariable SourceCenterVar;
-	SourceCenterVar.Name = MurimNiagaraParams::SourceCenter;
-	SourceCenterVar.Type = FNiagaraTypeDefinition::GetVec3Def();
-	const FVector3f DefaultSourceCenter = FVector3f::ZeroVector;
-	SourceCenterVar.DefaultValue.InitializeAs(FNiagaraTypeDefinition::GetVec3Struct(),
-	                                          reinterpret_cast<const uint8*>(&DefaultSourceCenter));
-	UNiagaraExternalEditUtilities::AddUserVariable(System, SourceCenterVar, Context);
-
-	FNiagaraExt_UserVariable SourceExtentVar;
-	SourceExtentVar.Name = MurimNiagaraParams::SourceExtent;
-	SourceExtentVar.Type = FNiagaraTypeDefinition::GetVec3Def();
+	AddFloatUserVariable(System, MurimNiagaraParams::SpawnRateScale, 1.0f, Context);
+	AddFloatUserVariable(System, MurimNiagaraParams::SimulationSpeed, 1.0f, Context);
+	AddVec3UserVariable(System, MurimNiagaraParams::WindVector, FVector3f(0.25f, 0.14f, 0.0f), Context);
+	AddFloatUserVariable(System, MurimNiagaraParams::UrbanLightWeight, 0.0f, Context);
+	AddVec3UserVariable(System, MurimNiagaraParams::SourceCenter, FVector3f::ZeroVector, Context);
 	// Unbounded (0,0,0) until explicitly configured with User.SourceCenter + User.SourceExtent.
-	const FVector3f DefaultSourceExtent = FVector3f::ZeroVector;
-	SourceExtentVar.DefaultValue.InitializeAs(FNiagaraTypeDefinition::GetVec3Struct(),
-	                                          reinterpret_cast<const uint8*>(&DefaultSourceExtent));
-	UNiagaraExternalEditUtilities::AddUserVariable(System, SourceExtentVar, Context);
+	AddVec3UserVariable(System, MurimNiagaraParams::SourceExtent, FVector3f::ZeroVector, Context);
 
 	// CPU+GPU 8 m indexed shelter grid arrays (empty by default -> exposed outside Shuangjin).
-	const FNiagaraVariable ShelterVar(FNiagaraTypeDefinition(UNiagaraDataInterfaceArrayFloat4::StaticClass()),
-	                                  MurimNiagaraParams::ShelterRoofBoxes);
-	System->GetExposedParameters().AddParameter(ShelterVar, true, true);
-	if (UNiagaraDataInterfaceArrayFloat4* ShelterDI =
-	        Cast<UNiagaraDataInterfaceArrayFloat4>(System->GetExposedParameters().GetDataInterface(ShelterVar)))
+	if (auto* ShelterDI =
+	        ExposeUserArray<UNiagaraDataInterfaceArrayFloat4>(System, MurimNiagaraParams::ShelterRoofBoxes))
 	{
 		ShelterDI->FloatData.Reset();
 	}
-
-	const FNiagaraVariable ShelterCellsVar(FNiagaraTypeDefinition(UNiagaraDataInterfaceArrayInt32::StaticClass()),
-	                                       MurimNiagaraParams::ShelterCells);
-	System->GetExposedParameters().AddParameter(ShelterCellsVar, true, true);
-	if (UNiagaraDataInterfaceArrayInt32* CellsDI =
-	        Cast<UNiagaraDataInterfaceArrayInt32>(System->GetExposedParameters().GetDataInterface(ShelterCellsVar)))
+	if (auto* CellsDI = ExposeUserArray<UNiagaraDataInterfaceArrayInt32>(System, MurimNiagaraParams::ShelterCells))
 	{
 		CellsDI->IntData.Reset();
 	}
-
-	const FNiagaraVariable ShelterIndicesVar(FNiagaraTypeDefinition(UNiagaraDataInterfaceArrayInt32::StaticClass()),
-	                                         MurimNiagaraParams::ShelterIndices);
-	System->GetExposedParameters().AddParameter(ShelterIndicesVar, true, true);
-	if (UNiagaraDataInterfaceArrayInt32* IndicesDI =
-	        Cast<UNiagaraDataInterfaceArrayInt32>(System->GetExposedParameters().GetDataInterface(ShelterIndicesVar)))
+	if (auto* IndicesDI = ExposeUserArray<UNiagaraDataInterfaceArrayInt32>(System, MurimNiagaraParams::ShelterIndices))
 	{
 		IndicesDI->IntData.Reset();
 	}
 
 	// GPU multi-source site positions & extents for district-batched SJ_* emitters (<= 48 batches, 180+ sites).
-	const FNiagaraVariable SourceLocationsVar(FNiagaraTypeDefinition(UNiagaraDataInterfaceArrayPosition::StaticClass()),
-	                                          MurimNiagaraParams::SourceLocations);
-	System->GetExposedParameters().AddParameter(SourceLocationsVar, true, true);
-	if (UNiagaraDataInterfaceArrayPosition* LocDI = Cast<UNiagaraDataInterfaceArrayPosition>(
-	        System->GetExposedParameters().GetDataInterface(SourceLocationsVar)))
+	if (auto* LocDI = ExposeUserArray<UNiagaraDataInterfaceArrayPosition>(System, MurimNiagaraParams::SourceLocations))
 	{
 		LocDI->PositionData.Reset();
 	}
-
-	const FNiagaraVariable SourceExtentsVar(FNiagaraTypeDefinition(UNiagaraDataInterfaceArrayFloat3::StaticClass()),
-	                                        MurimNiagaraParams::SourceExtents);
-	System->GetExposedParameters().AddParameter(SourceExtentsVar, true, true);
-	if (UNiagaraDataInterfaceArrayFloat3* ExtDI =
-	        Cast<UNiagaraDataInterfaceArrayFloat3>(System->GetExposedParameters().GetDataInterface(SourceExtentsVar)))
+	if (auto* ExtDI = ExposeUserArray<UNiagaraDataInterfaceArrayFloat3>(System, MurimNiagaraParams::SourceExtents))
 	{
 		ExtDI->InternalFloatData.Reset();
 	}
@@ -1116,6 +1088,55 @@ void SetCustomHlslCode(UNiagaraNodeCustomHlsl* HlslNode, const FString& HlslCode
 	}
 }
 
+/** A particle whose alive flag was never written reads as alive. */
+void DefaultBoolReadsToTrue(UNiagaraNodeWithDynamicPins* MapGet)
+{
+	FString TrueBoolDefault;
+	const FNiagaraBool TrueVal(true);
+	FNiagaraTypeDefinition::GetBoolStruct()->ExportText(TrueBoolDefault, &TrueVal, nullptr, nullptr, PPF_None, nullptr);
+	const FEdGraphPinType BoolPinType =
+	    UEdGraphSchema_Niagara::TypeDefinitionToPinType(FNiagaraTypeDefinition::GetBoolDef());
+	for (UEdGraphPin* Pin : MapGet->Pins)
+	{
+		if (Pin && Pin->Direction == EGPD_Input && Pin->PinType == BoolPinType)
+		{
+			Pin->DefaultValue = TrueBoolDefault;
+		}
+	}
+}
+
+void LinkHlslInputs(UNiagaraGraph* Graph, UNiagaraNodeWithDynamicPins* MapGet, UNiagaraNodeCustomHlsl* HlslNode,
+                    const TArray<FCustomHlslPinSpec>& Inputs)
+{
+	for (const FCustomHlslPinSpec& Spec : Inputs)
+	{
+		UEdGraphPin* GetPin = AddDynamicTypedPin(Graph, MapGet, EGPD_Output, Spec.Type, Spec.ParameterName);
+		if (GetPin && Spec.ParameterName == FName(TEXT("DataInstance.Alive")))
+		{
+			DefaultBoolReadsToTrue(MapGet);
+		}
+		UEdGraphPin* HlslIn = AddDynamicTypedPin(Graph, HlslNode, EGPD_Input, Spec.Type, Spec.HlslPinName);
+		if (GetPin && HlslIn)
+		{
+			GetPin->MakeLinkTo(HlslIn);
+		}
+	}
+}
+
+void LinkHlslOutputs(UNiagaraGraph* Graph, UNiagaraNodeCustomHlsl* HlslNode, UNiagaraNodeWithDynamicPins* MapSet,
+                     const TArray<FCustomHlslPinSpec>& Outputs)
+{
+	for (const FCustomHlslPinSpec& Spec : Outputs)
+	{
+		UEdGraphPin* HlslOut = AddDynamicTypedPin(Graph, HlslNode, EGPD_Output, Spec.Type, Spec.HlslPinName);
+		UEdGraphPin* SetPin = AddDynamicTypedPin(Graph, MapSet, EGPD_Input, Spec.Type, Spec.ParameterName);
+		if (HlslOut && SetPin)
+		{
+			HlslOut->MakeLinkTo(SetPin);
+		}
+	}
+}
+
 UNiagaraScript* CreateScratchPadHlslModule(UNiagaraSystem* System, FName ModuleName, const FString& HlslCode,
                                            const TArray<FCustomHlslPinSpec>& Inputs,
                                            const TArray<FCustomHlslPinSpec>& Outputs)
@@ -1164,54 +1185,18 @@ UNiagaraScript* CreateScratchPadHlslModule(UNiagaraSystem* System, FName ModuleN
 	MapIn->GetOutputPin(0)->MakeLinkTo(MapSet->GetInputPin(0));
 	MapSet->GetOutputPin(0)->MakeLinkTo(MapOut->GetInputPin(0));
 
-	for (const FCustomHlslPinSpec& Spec : Inputs)
-	{
-		UEdGraphPin* GetPin = AddDynamicTypedPin(Graph, MapGet, EGPD_Output, Spec.Type, Spec.ParameterName);
-		if (GetPin && Spec.ParameterName == FName(TEXT("DataInstance.Alive")))
-		{
-			FString TrueBoolDefault;
-			const FNiagaraBool TrueVal(true);
-			FNiagaraTypeDefinition::GetBoolStruct()->ExportText(TrueBoolDefault, &TrueVal, nullptr, nullptr, PPF_None,
-			                                                    nullptr);
-			const FEdGraphPinType BoolPinType =
-			    UEdGraphSchema_Niagara::TypeDefinitionToPinType(FNiagaraTypeDefinition::GetBoolDef());
-			for (UEdGraphPin* MapGetPin : MapGet->Pins)
-			{
-				if (MapGetPin && MapGetPin->Direction == EGPD_Input && MapGetPin->PinType == BoolPinType)
-				{
-					MapGetPin->DefaultValue = TrueBoolDefault;
-				}
-			}
-		}
-		UEdGraphPin* HlslIn = AddDynamicTypedPin(Graph, HlslNode, EGPD_Input, Spec.Type, Spec.HlslPinName);
-		if (GetPin && HlslIn)
-		{
-			GetPin->MakeLinkTo(HlslIn);
-		}
-	}
-
-	for (const FCustomHlslPinSpec& Spec : Outputs)
-	{
-		UEdGraphPin* HlslOut = AddDynamicTypedPin(Graph, HlslNode, EGPD_Output, Spec.Type, Spec.HlslPinName);
-		UEdGraphPin* SetPin = AddDynamicTypedPin(Graph, MapSet, EGPD_Input, Spec.Type, Spec.ParameterName);
-		if (HlslOut && SetPin)
-		{
-			HlslOut->MakeLinkTo(SetPin);
-		}
-	}
+	LinkHlslInputs(Graph, MapGet, HlslNode, Inputs);
+	LinkHlslOutputs(Graph, HlslNode, MapSet, Outputs);
 
 	Graph->NotifyGraphChanged();
 	System->ScratchPadScripts.Add(Script);
 	return Script;
 }
 
-UNiagaraScript* CreateShelterGridKillModule(UNiagaraSystem* System, bool bIsSpawnStage)
+/** The swept box of the particle and the grid cells it can touch. */
+FString MakeShelterSweepHlsl(const FString& AliveGate)
 {
-	// VectorVM hlslcc has no runtime branch/loop opcodes: keep loops compile-time unrollable,
-	// avoid ifs around DI calls, and leave out-target locals uninitialized before DI calls.
-	// Spawn stage does NOT read DataInstance.Alive (uninitialized in ParticleSpawnScript -> default false).
-	const FString AliveGate = bIsSpawnStage ? TEXT("true") : TEXT("InAlive");
-	const FString ShelterHlsl = FString::Printf(
+	return FString::Printf(
 	    TEXT("bool bSheltered = false;\n"
 		     "int NumCells;\n"
 		     "ShelterCells.Length(NumCells);\n"
@@ -1236,8 +1221,15 @@ UNiagaraScript* CreateShelterGridKillModule(UNiagaraSystem* System, bool bIsSpaw
 		     "int R0 = min(max((int)floor((MinY + 28800.0) / 800.0), 0), 71);\n"
 		     "int R1 = min(max((int)floor((MaxY + 28800.0) / 800.0), 0), 71);\n"
 		     "int MaxIdx = max(NumIndices - 1, 0);\n"
-		     "int MaxPair = max(NumBoxes2 - 2, 0);\n"
-		     "[unroll]\n"
+		     "int MaxPair = max(NumBoxes2 - 2, 0);\n"),
+	    *AliveGate);
+}
+
+/** Tests the roof boxes of the four corner cells. */
+FString MakeShelterRoofTestHlsl()
+{
+	return FString(
+	    TEXT("[unroll]\n"
 		     "for (int Corner = 0; Corner < 4; ++Corner)\n"
 		     "{\n"
 		     "    int C = (Corner == 1 || Corner == 3) ? C1 : C0;\n"
@@ -1269,9 +1261,17 @@ UNiagaraScript* CreateShelterGridKillModule(UNiagaraSystem* System, bool bIsSpaw
 		     "            && (MaxZ >= ZBounds.x) && (MinZ <= ZBounds.y);\n"
 		     "        bSheltered = bSheltered || bHit;\n"
 		     "    }\n"
-		     "}\n"
-		     "OutAlive = (%s) && !bSheltered;\n"),
-	    *AliveGate, *AliveGate);
+		     "}\n"));
+}
+
+UNiagaraScript* CreateShelterGridKillModule(UNiagaraSystem* System, bool bIsSpawnStage)
+{
+	// VectorVM hlslcc has no runtime branch/loop opcodes: keep loops compile-time unrollable,
+	// avoid ifs around DI calls, and leave out-target locals uninitialized before DI calls.
+	// Spawn stage does NOT read DataInstance.Alive (uninitialized in ParticleSpawnScript -> default false).
+	const FString AliveGate = bIsSpawnStage ? TEXT("true") : TEXT("InAlive");
+	const FString ShelterHlsl = MakeShelterSweepHlsl(AliveGate) + MakeShelterRoofTestHlsl() +
+	                            FString::Printf(TEXT("OutAlive = (%s) && !bSheltered;\n"), *AliveGate);
 
 	TArray<FCustomHlslPinSpec> Inputs = {
 	    {TEXT("Particles.Position"), TEXT("ParticlePos"), FNiagaraTypeDefinition::GetPositionDef()},
@@ -1436,18 +1436,27 @@ bool IsOutdoorWeatherKind(EMurimWeatherVfxKind Kind)
 	       Kind == EMurimWeatherVfxKind::Fireflies || Kind == EMurimWeatherVfxKind::WindGustStreaks;
 }
 
-void BuildEmitterFromRecipe(UNiagaraSystem* System, UNiagaraEmitter* TemplateEmitter, const FEmitterRecipe& Recipe,
-                            UMaterialInterface* Material, TUniquePtr<FNiagaraExternalEditContext>& ContextPtr,
-                            UNiagaraScript* SpawnPostModuleScript = nullptr,
-                            UNiagaraScript* UpdatePostModuleScript = nullptr)
+/** What every emitter of one system is built with. */
+struct FEmitterBuildContext
+{
+	UNiagaraSystem* System = nullptr;
+	UNiagaraEmitter* TemplateEmitter = nullptr;
+	TUniquePtr<FNiagaraExternalEditContext>& ContextPtr;
+	UNiagaraScript* SpawnPostModule = nullptr;
+	UNiagaraScript* UpdatePostModule = nullptr;
+};
+
+void BuildEmitterFromRecipe(const FEmitterBuildContext& Build, const FEmitterRecipe& Recipe,
+                            UMaterialInterface* Material)
 {
 	FNiagaraExt_EmitterTopology EmitterTopo;
-	UNiagaraExternalEditUtilities::AddEmitter(TemplateEmitter, Recipe.EmitterName, EmitterTopo, *ContextPtr);
-	ConfigureSpawnModules(System, Recipe, ContextPtr);
-	ConfigureUpdateModules(System, Recipe, ContextPtr);
-	AttachModuleToSpawnAndUpdate(System, Recipe.EmitterName, SpawnPostModuleScript, UpdatePostModuleScript,
-	                             *ContextPtr);
-	ConfigureEmitterPropertiesAndRenderer(System, Recipe, Material);
+	UNiagaraExternalEditUtilities::AddEmitter(Build.TemplateEmitter, Recipe.EmitterName, EmitterTopo,
+	                                          *Build.ContextPtr);
+	ConfigureSpawnModules(Build.System, Recipe, Build.ContextPtr);
+	ConfigureUpdateModules(Build.System, Recipe, Build.ContextPtr);
+	AttachModuleToSpawnAndUpdate(Build.System, Recipe.EmitterName, Build.SpawnPostModule, Build.UpdatePostModule,
+	                             *Build.ContextPtr);
+	ConfigureEmitterPropertiesAndRenderer(Build.System, Recipe, Material);
 }
 
 FEmitterRecipe MakeMistRecipe(int32 MaxParticles)
@@ -1827,26 +1836,26 @@ void ConfigureWindLeaderReaderBinding(UNiagaraSystem* System, FName TrailEmitter
 	UNiagaraExternalEditUtilities::SetStackInputData(InputRef, ReaderVal, Context);
 }
 
-void BuildWindGustRibbonSystem(UNiagaraSystem* System, UNiagaraEmitter* MinimalTemplate, UMaterialInterface* Material,
-                               int32 MaxParticles, TUniquePtr<FNiagaraExternalEditContext>& ContextPtr,
-                               UNiagaraScript* SpawnShelterModule = nullptr,
-                               UNiagaraScript* UpdateShelterModule = nullptr)
+void BuildWindGustRibbonSystem(const FEmitterBuildContext& Build, UMaterialInterface* Material, int32 MaxParticles)
 {
+	UNiagaraSystem* System = Build.System;
+	TUniquePtr<FNiagaraExternalEditContext>& ContextPtr = Build.ContextPtr;
 	ConfigureInfiniteSystemLooping(System, ContextPtr);
 
 	const FEmitterRecipe LeaderRecipe = MakeWindGustLeadersRecipe();
 	FNiagaraExt_EmitterTopology LeaderTopo;
-	UNiagaraExternalEditUtilities::AddEmitter(MinimalTemplate, LeaderRecipe.EmitterName, LeaderTopo, *ContextPtr);
+	UNiagaraExternalEditUtilities::AddEmitter(Build.TemplateEmitter, LeaderRecipe.EmitterName, LeaderTopo,
+	                                          *ContextPtr);
 	ConfigureInfiniteEmitterLooping(System, LeaderRecipe.EmitterName, ContextPtr);
 	ConfigureSpawnModules(System, LeaderRecipe, ContextPtr, true);
 	ConfigureUpdateModules(System, LeaderRecipe, ContextPtr);
-	AttachModuleToSpawnAndUpdate(System, LeaderRecipe.EmitterName, SpawnShelterModule, UpdateShelterModule,
+	AttachModuleToSpawnAndUpdate(System, LeaderRecipe.EmitterName, Build.SpawnPostModule, Build.UpdatePostModule,
 	                             *ContextPtr);
 	ConfigureEmitterPropertiesAndRenderer(System, LeaderRecipe, nullptr, true);
 
 	const FEmitterRecipe TrailRecipe = MakeWindGustStreaksRecipe(MaxParticles);
 	FNiagaraExt_EmitterTopology TrailTopo;
-	UNiagaraExternalEditUtilities::AddEmitter(MinimalTemplate, TrailRecipe.EmitterName, TrailTopo, *ContextPtr);
+	UNiagaraExternalEditUtilities::AddEmitter(Build.TemplateEmitter, TrailRecipe.EmitterName, TrailTopo, *ContextPtr);
 	ConfigureInfiniteEmitterLooping(System, TrailRecipe.EmitterName, ContextPtr);
 	ConfigureEmitterSpawnRate(System, TrailRecipe.EmitterName, TrailRecipe.SpawnRate, *ContextPtr);
 
@@ -1862,7 +1871,8 @@ void BuildWindGustRibbonSystem(UNiagaraSystem* System, UNiagaraEmitter* MinimalT
 		                                 LeaderRecipe.EmitterName, *ContextPtr);
 	}
 	ConfigureWindRibbonTaper(System, TrailRecipe.EmitterName, ContextPtr);
-	AttachModuleToSpawnAndUpdate(System, TrailRecipe.EmitterName, SpawnShelterModule, UpdateShelterModule, *ContextPtr);
+	AttachModuleToSpawnAndUpdate(System, TrailRecipe.EmitterName, Build.SpawnPostModule, Build.UpdatePostModule,
+	                             *ContextPtr);
 	if (ValidateTrailModule)
 	{
 		FNiagaraExt_ModuleTopology ValTopo;
@@ -2061,8 +2071,44 @@ FEmitterRecipe MakeSJSplashRecipe(int32 MaxParticles)
 	return R;
 }
 
+bool IsShuangjinLocalKind(EMurimWeatherVfxKind Kind)
+{
+	return Kind == EMurimWeatherVfxKind::SJ_Floaters || Kind == EMurimWeatherVfxKind::SJ_Chimney ||
+	       Kind == EMurimWeatherVfxKind::SJ_Cooking || Kind == EMurimWeatherVfxKind::SJ_Incense ||
+	       Kind == EMurimWeatherVfxKind::SJ_Dust || Kind == EMurimWeatherVfxKind::SJ_Drip ||
+	       Kind == EMurimWeatherVfxKind::SJ_Drain || Kind == EMurimWeatherVfxKind::SJ_Splash;
+}
+
+FEmitterRecipe MakeShuangjinLocalRecipe(EMurimWeatherVfxKind Kind, int32 MaxParticles)
+{
+	switch (Kind)
+	{
+	case EMurimWeatherVfxKind::SJ_Floaters:
+		return MakeSJFloatersRecipe(MaxParticles);
+	case EMurimWeatherVfxKind::SJ_Chimney:
+		return MakeSJChimneyRecipe(MaxParticles);
+	case EMurimWeatherVfxKind::SJ_Cooking:
+		return MakeSJCookingRecipe(MaxParticles);
+	case EMurimWeatherVfxKind::SJ_Incense:
+		return MakeSJIncenseRecipe(MaxParticles);
+	case EMurimWeatherVfxKind::SJ_Dust:
+		return MakeSJDustRecipe(MaxParticles);
+	case EMurimWeatherVfxKind::SJ_Drip:
+		return MakeSJDripRecipe(MaxParticles);
+	case EMurimWeatherVfxKind::SJ_Drain:
+		return MakeSJDrainRecipe(MaxParticles);
+	case EMurimWeatherVfxKind::SJ_Splash:
+	default:
+		return MakeSJSplashRecipe(MaxParticles);
+	}
+}
+
 FEmitterRecipe MakeWeatherRecipe(EMurimWeatherVfxKind Kind, int32 MaxParticles, bool bSecondaryRipples)
 {
+	if (IsShuangjinLocalKind(Kind))
+	{
+		return MakeShuangjinLocalRecipe(Kind, MaxParticles);
+	}
 	switch (Kind)
 	{
 	case EMurimWeatherVfxKind::Mist:
@@ -2083,34 +2129,10 @@ FEmitterRecipe MakeWeatherRecipe(EMurimWeatherVfxKind Kind, int32 MaxParticles, 
 		return MakeHearthFlameRecipe(MaxParticles);
 	case EMurimWeatherVfxKind::BeaconFlame:
 		return MakeBeaconFlameRecipe(MaxParticles);
-	case EMurimWeatherVfxKind::SJ_Floaters:
-		return MakeSJFloatersRecipe(MaxParticles);
-	case EMurimWeatherVfxKind::SJ_Chimney:
-		return MakeSJChimneyRecipe(MaxParticles);
-	case EMurimWeatherVfxKind::SJ_Cooking:
-		return MakeSJCookingRecipe(MaxParticles);
-	case EMurimWeatherVfxKind::SJ_Incense:
-		return MakeSJIncenseRecipe(MaxParticles);
-	case EMurimWeatherVfxKind::SJ_Dust:
-		return MakeSJDustRecipe(MaxParticles);
-	case EMurimWeatherVfxKind::SJ_Drip:
-		return MakeSJDripRecipe(MaxParticles);
-	case EMurimWeatherVfxKind::SJ_Drain:
-		return MakeSJDrainRecipe(MaxParticles);
-	case EMurimWeatherVfxKind::SJ_Splash:
-		return MakeSJSplashRecipe(MaxParticles);
 	case EMurimWeatherVfxKind::AutumnLeaves2x2SubUV:
 	default:
 		return MakeLeavesRecipe(MaxParticles);
 	}
-}
-
-bool IsShuangjinLocalKind(EMurimWeatherVfxKind Kind)
-{
-	return Kind == EMurimWeatherVfxKind::SJ_Floaters || Kind == EMurimWeatherVfxKind::SJ_Chimney ||
-	       Kind == EMurimWeatherVfxKind::SJ_Cooking || Kind == EMurimWeatherVfxKind::SJ_Incense ||
-	       Kind == EMurimWeatherVfxKind::SJ_Dust || Kind == EMurimWeatherVfxKind::SJ_Drip ||
-	       Kind == EMurimWeatherVfxKind::SJ_Drain || Kind == EMurimWeatherVfxKind::SJ_Splash;
 }
 
 // Evaluate the same free fall on spawn and update, from the lip to the paving 1 m below (walls.py bank_wall).
@@ -2167,6 +2189,59 @@ UNiagaraScript* CreateBankRunoffModule(UNiagaraSystem* System, bool bSpawn)
 	const FName ModuleName(bSpawn ? TEXT("BankRunoffSpawn") : TEXT("BankRunoffFall"));
 	return CreateScratchPadHlslModule(System, ModuleName, Code, Inputs, Outputs);
 }
+
+FEmitterRecipe MakeBankRunoffRecipe()
+{
+	FEmitterRecipe Recipe;
+	Recipe.EmitterName = TEXT("SJ_BankRunoff");
+	Recipe.MaxParticles = 112;
+	Recipe.SpawnRate = 180.0f; // 36 / s per outlet at full flow, at most 77 live in steady state.
+	Recipe.LifetimeMin = Recipe.LifetimeMax = 0.425f;
+	Recipe.SpriteSize = FVector2f(18.0f, 10.0f);
+	Recipe.BoxSize = FVector3f::ZeroVector;
+	Recipe.BaseVelocity = FVector3f::ZeroVector;
+	Recipe.WindScale = 0.0f;
+	Recipe.Alignment = ENiagaraSpriteAlignment::VelocityAligned;
+	return Recipe;
+}
+
+/** Outdoor weather stops under roofs. The city's local effects stay inside their sources. */
+void AddWeatherPostModules(FEmitterBuildContext& Build, EMurimWeatherVfxKind Kind, int32 MaxParticles)
+{
+	if (IsOutdoorWeatherKind(Kind))
+	{
+		Build.SpawnPostModule = CreateShelterGridKillModule(Build.System, /*bIsSpawnStage=*/true);
+		Build.UpdatePostModule = CreateShelterGridKillModule(Build.System, /*bIsSpawnStage=*/false);
+	}
+	else if (IsShuangjinLocalKind(Kind))
+	{
+		const FVector3f BoxHalf = MakeWeatherRecipe(Kind, MaxParticles, false).BoxSize * 0.5f;
+		Build.SpawnPostModule = CreateSourceContainmentModule(Build.System, /*bIsSpawnStage=*/true, BoxHalf);
+		Build.UpdatePostModule = CreateSourceContainmentModule(Build.System, /*bIsSpawnStage=*/false, BoxHalf);
+	}
+}
+
+void BuildWeatherEmitters(const FEmitterBuildContext& Build, EMurimWeatherVfxKind Kind,
+                          UMaterialInterface* PrimaryMaterial, UMaterialInterface* SecondaryMaterial,
+                          int32 MaxParticles)
+{
+	if (Kind == EMurimWeatherVfxKind::RainWithRipples)
+	{
+		const int32 StreakCap = FMath::Max(8, (MaxParticles * 17) / 25);
+		const int32 RippleCap = FMath::Max(8, MaxParticles - StreakCap);
+		BuildEmitterFromRecipe(Build, MakeWeatherRecipe(Kind, StreakCap, false), PrimaryMaterial);
+		BuildEmitterFromRecipe(Build, MakeWeatherRecipe(Kind, RippleCap, true),
+		                       SecondaryMaterial ? SecondaryMaterial : PrimaryMaterial);
+	}
+	else if (Kind == EMurimWeatherVfxKind::WindGustStreaks)
+	{
+		BuildWindGustRibbonSystem(Build, PrimaryMaterial, MaxParticles);
+	}
+	else
+	{
+		BuildEmitterFromRecipe(Build, MakeWeatherRecipe(Kind, MaxParticles, false), PrimaryMaterial);
+	}
+}
 } // namespace
 
 UNiagaraSystem* UMurimVfxBuilderLibrary::BuildWeatherNiagaraSystem(const FString& PackagePath,
@@ -2205,40 +2280,9 @@ UNiagaraSystem* UMurimVfxBuilderLibrary::BuildWeatherNiagaraSystem(const FString
 		TUniquePtr<FNiagaraExternalEditContext> ContextPtr = MakeUnique<FNiagaraExternalEditContext>(System);
 		RegisterMurimUserParameters(System, *ContextPtr);
 
-		UNiagaraScript* SpawnPostModule = nullptr;
-		UNiagaraScript* UpdatePostModule = nullptr;
-		if (IsOutdoorWeatherKind(Kind))
-		{
-			SpawnPostModule = CreateShelterGridKillModule(System, /*bIsSpawnStage=*/true);
-			UpdatePostModule = CreateShelterGridKillModule(System, /*bIsSpawnStage=*/false);
-		}
-		else if (IsShuangjinLocalKind(Kind))
-		{
-			const FEmitterRecipe SjRecipe = MakeWeatherRecipe(Kind, ClampedMax, false);
-			SpawnPostModule = CreateSourceContainmentModule(System, /*bIsSpawnStage=*/true, SjRecipe.BoxSize * 0.5f);
-			UpdatePostModule = CreateSourceContainmentModule(System, /*bIsSpawnStage=*/false, SjRecipe.BoxSize * 0.5f);
-		}
-
-		if (Kind == EMurimWeatherVfxKind::RainWithRipples)
-		{
-			const int32 StreakCap = FMath::Max(8, (ClampedMax * 17) / 25);
-			const int32 RippleCap = FMath::Max(8, ClampedMax - StreakCap);
-			BuildEmitterFromRecipe(System, MinimalTemplate, MakeWeatherRecipe(Kind, StreakCap, false), PrimaryMaterial,
-			                       ContextPtr, SpawnPostModule, UpdatePostModule);
-			BuildEmitterFromRecipe(System, MinimalTemplate, MakeWeatherRecipe(Kind, RippleCap, true),
-			                       SecondaryMaterial ? SecondaryMaterial : PrimaryMaterial, ContextPtr, SpawnPostModule,
-			                       UpdatePostModule);
-		}
-		else if (Kind == EMurimWeatherVfxKind::WindGustStreaks)
-		{
-			BuildWindGustRibbonSystem(System, MinimalTemplate, PrimaryMaterial, ClampedMax, ContextPtr, SpawnPostModule,
-			                          UpdatePostModule);
-		}
-		else
-		{
-			BuildEmitterFromRecipe(System, MinimalTemplate, MakeWeatherRecipe(Kind, ClampedMax, false), PrimaryMaterial,
-			                       ContextPtr, SpawnPostModule, UpdatePostModule);
-		}
+		FEmitterBuildContext Build{System, MinimalTemplate, ContextPtr};
+		AddWeatherPostModules(Build, Kind, ClampedMax);
+		BuildWeatherEmitters(Build, Kind, PrimaryMaterial, SecondaryMaterial, ClampedMax);
 
 		for (const FText& Err : ContextPtr->Errors)
 		{
@@ -2294,17 +2338,7 @@ UNiagaraSystem* UMurimVfxBuilderLibrary::BuildCrossingsBankRunoff(UMaterialInter
 		{
 			Positions->PositionData.Emplace(static_cast<float>(P.X), static_cast<float>(P.Y), static_cast<float>(P.Z));
 		}
-		FEmitterRecipe Recipe;
-		Recipe.EmitterName = TEXT("SJ_BankRunoff");
-		Recipe.MaxParticles = 112;
-		Recipe.SpawnRate = 180.0f; // 36 / s per outlet at full flow, at most 77 live in steady state.
-		Recipe.LifetimeMin = Recipe.LifetimeMax = 0.425f;
-		Recipe.SpriteSize = FVector2f(18.0f, 10.0f);
-		Recipe.BoxSize = FVector3f::ZeroVector;
-		Recipe.BaseVelocity = FVector3f::ZeroVector;
-		Recipe.WindScale = 0.0f;
-		Recipe.Alignment = ENiagaraSpriteAlignment::VelocityAligned;
-		BuildEmitterFromRecipe(System, Template, Recipe, Material, Context, Spawn, Fall);
+		BuildEmitterFromRecipe({System, Template, Context, Spawn, Fall}, MakeBankRunoffRecipe(), Material);
 		for (const FText& Error : Context->Errors)
 		{
 			UE_LOG(LogMurimVfxBuilder, Error, TEXT("Bank runoff: %s"), *Error.ToString());

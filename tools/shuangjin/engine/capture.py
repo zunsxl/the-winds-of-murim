@@ -693,7 +693,8 @@ def resume(views, conditions, presets, extra):
     return 0
 
 
-def main():
+def arguments():
+    """The parsed command line, and the parser for later complaints."""
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--views", default="SJ-01,SJ-03")
     parser.add_argument("--conditions", default="rain,noon",
@@ -712,6 +713,30 @@ def main():
     args = parser.parse_args()
     if args.preset == "both" and not args.resume:
         parser.error("--preset both needs --resume")
+    return parser, args
+
+
+def lighting(parser, args):
+    """(conditions, extra engine arguments) that the command line asks for."""
+    conditions = [c for c in args.conditions.split(",") if c]
+    unknown = [c for c in conditions if c.partition("-")[0] not in CONDITIONS
+               or ("-" in c and c.partition("-")[2] not in CONTROLS)]
+    if unknown:
+        parser.error(f"unknown condition {unknown}. Known: {', '.join(CONDITIONS)}, each with -{', -'.join(CONTROLS)}")
+    if not conditions or len(set(conditions)) != len(conditions):
+        parser.error("provide distinct, non-empty conditions")
+    extra = [f"-ExecCmds={args.exec}"] if args.exec else []
+    if args.fixed_ev is not None:
+        if not -10 <= args.fixed_ev <= 20:
+            parser.error("fixed EV100 must be between -10 and 20")
+        extra.append(f"-MurimFixedEV={args.fixed_ev:.6f}")
+    if args.neutral:
+        extra.append("-MurimNeutral")
+    return conditions, extra
+
+
+def main():
+    parser, args = arguments()
     if args.port_sheet:
         return port_sheet(args.preset)
     if args.write_scripts:
@@ -728,20 +753,7 @@ def main():
     if args.sheet:
         sheet(sorted((SHOTS / args.preset).glob("*.png"), key=lambda p: p.stat().st_mtime), SHOTS / f"sheet-{args.preset}.jpg")
         return 0
-    conditions = [c for c in args.conditions.split(",") if c]
-    unknown = [c for c in conditions if c.partition("-")[0] not in CONDITIONS
-               or ("-" in c and c.partition("-")[2] not in CONTROLS)]
-    if unknown:
-        parser.error(f"unknown condition {unknown}. Known: {', '.join(CONDITIONS)}, each with -{', -'.join(CONTROLS)}")
-    if not conditions or len(set(conditions)) != len(conditions):
-        parser.error("provide distinct, non-empty conditions")
-    extra = [f"-ExecCmds={args.exec}"] if args.exec else []
-    if args.fixed_ev is not None:
-        if not -10 <= args.fixed_ev <= 20:
-            parser.error("fixed EV100 must be between -10 and 20")
-        extra.append(f"-MurimFixedEV={args.fixed_ev:.6f}")
-    if args.neutral:
-        extra.append("-MurimNeutral")
+    conditions, extra = lighting(parser, args)
     if args.resume:
         if lamp_trials(conditions):
             parser.error("lamp comparisons share a held clock, take them without --resume")

@@ -551,6 +551,43 @@ class Groom:
         self.cards.append(dict(p=np.stack(points, 1), n=np.stack(normals, 1), uv=uv, dye=colour, tag=tag,
                                layer=LAYERS.index(layer), root=np.mean([q[0] for q in points], 0), rank=self.rng.random(), rows=rows, rails=rails))
 
+    def thinnest(self, mass, laid, count, mix, apart):
+        """Up to count rows of the mass where cover is thinnest, no two closer than `apart`."""
+        rng = self.rng
+        score = mass.cover + laid + rng.random(len(laid))*mix
+        order = np.argsort(score)[:max(200, len(laid)//8)]
+        seeds, taken = [], []
+        for j in rng.permutation(order):
+            q = mass.fields['p'][j]
+            if all(np.linalg.norm(q-o) > apart for o in taken):
+                taken.append(q); seeds.append(j)
+            if len(seeds) == count:
+                break
+        return seeds
+
+    def span(self, mass, path, normal, seat, want, everywhere, plan):
+        """The part of a line that a card covers, as (first row, last row, aside, amid).
+
+        aside: it begins on a side edge that is neither root nor tie. amid: it begins between other cards.
+        """
+        rng = self.rng
+        if everywhere:
+            first = max(0, int(seat-rng.uniform(.0, .35)*want))
+        else:
+            # Start on the hairline when the card can reach the seed from there.
+            first = 0 if seat < want*.85 else max(0, int(seat-rng.uniform(.3, .8)*want))
+        if 'facing' in mass.spec:
+            seen = normal @ np.asarray(mass.spec['facing'], 'd') > .1
+            first = max(first, int(np.argmax(seen)))
+        last = min(len(path)-1, int(first+want))
+        # A line can also begin on a side edge that is neither root nor tie. Nothing there hides a root.
+        aside = first == 0 and not everywhere and mass.read(path[:1])['phi'][0] > .04
+        amid = (first > 0 or aside) and not everywhere
+        if first == 0 and not aside and 'ragged' in plan:
+            # Hair thins out towards the line instead of starting on it.
+            first = min(int(.5*plan['ragged']*rng.random()**1.6), last-4)
+        return first, last, aside, amid
+
     def comb(self, mass, name, plan):
         """Lay one layer of a mass where cover is thinnest."""
         spec, rng = mass.spec, self.rng
@@ -569,33 +606,12 @@ class Groom:
         while left > 0:
             batch = min(left, 24)
             left -= batch
-            score = mass.cover + laid + rng.random(len(laid))*plan.get('mix', .9)
-            order = np.argsort(score)[:max(200, len(laid)//8)]
-            seeds, taken = [], []
-            for j in rng.permutation(order):
-                q = mass.fields['p'][j]
-                if all(np.linalg.norm(q-o) > 1.4*w1 for o in taken):
-                    taken.append(q); seeds.append(j)
-                if len(seeds) == batch:
-                    break
+            seeds = self.thinnest(mass, laid, batch, plan.get('mix', .9), 1.4*w1)
             for path, normal, spread, seat in mass.lines(mass.fields['p'][seeds]):
                 size, want = len(path), rng.uniform(short, tall)/2.
                 rise, tone, lean, sway = mass.lock(path, normal)
-                if everywhere:
-                    first = max(0, int(seat-rng.uniform(.0, .35)*want))
-                else:
-                    # Start on the hairline when the card can reach the seed from there.
-                    first = 0 if seat < want*.85 else max(0, int(seat-rng.uniform(.3, .8)*want))
-                if 'facing' in spec:
-                    seen = normal @ np.asarray(spec['facing'], 'd') > .1
-                    first = max(first, int(np.argmax(seen)))
-                last = min(size-1, int(first+want))
-                # A line can also begin on a side edge that is neither root nor tie. Nothing there hides a root.
-                aside = first == 0 and not everywhere and mass.read(path[:1])['phi'][0] > .04
-                ends, amid = last == size-1, (first > 0 or aside) and not everywhere
-                if first == 0 and not aside and 'ragged' in plan:
-                    # Hair thins out towards the line instead of starting on it.
-                    first = min(int(.5*plan['ragged']*rng.random()**1.6), last-4)
+                first, last, aside, amid = self.span(mass, path, normal, seat, want, everywhere, plan)
+                ends = last == size-1
                 path, normal, spread = path[first:last+1], normal[first:last+1], spread[first:last+1]
                 # A line that folds over a thin edge would stick out there as a flap.
                 if len(path) < 4 or (normal[1:]*normal[:-1]).sum(1).min() < .4:

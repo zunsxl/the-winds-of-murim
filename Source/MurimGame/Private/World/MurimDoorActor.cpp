@@ -525,6 +525,56 @@ void AMurimDoorActor::ApplyLeafTransforms()
 	}
 }
 
+/** How far the closing leaves reach along the door's own Y, with room for the camera on both sides (§2.3). */
+void AMurimDoorActor::GetClosingSweepY(double PadCm, double& OutMinY, double& OutMaxY) const
+{
+	OutMinY = -PadCm;
+	OutMaxY = PadCm;
+	if (DoorVariant == EMurimDoorVariant::SlidingLattice)
+	{
+		return;
+	}
+	const double LeafLenCm = IsPaired() ? (GetSpanCm() * 0.5) : GetSpanCm();
+	const double CurYawRad = FMath::DegreesToRadians(FMath::Abs(DoorModel.GetCurrentYawOffsetDeg()));
+	const double SweptDepthY = LeafLenCm * FMath::Sin(FMath::Min(CurYawRad, PI * 0.5));
+	if (HingeSign >= 0)
+	{
+		OutMaxY = FMath::Max(PadCm, SweptDepthY + PadCm);
+	}
+	else
+	{
+		OutMinY = FMath::Min(-PadCm, -(SweptDepthY + PadCm));
+	}
+}
+
+/** Moves the camera while this door's own leaves let it through. Walls and frames still block. */
+bool AMurimDoorActor::NudgeCameraPastLeaves(AMurimGhostCamera& Camera, const FVector& OutwardY, double DistanceCm)
+{
+	UPrimitiveComponent* LeafPrimitives[] = {
+	    PrimaryLeafMesh, SecondaryLeafMesh, PrimaryLeafCollisionBox, SecondaryLeafCollisionBox};
+	ECollisionResponse PrevResponses[UE_ARRAY_COUNT(LeafPrimitives)] = {};
+	for (int32 Idx = 0; Idx < UE_ARRAY_COUNT(LeafPrimitives); ++Idx)
+	{
+		if (LeafPrimitives[Idx])
+		{
+			PrevResponses[Idx] = LeafPrimitives[Idx]->GetCollisionResponseToChannel(ECC_MurimGhostCamera);
+			LeafPrimitives[Idx]->SetCollisionResponseToChannel(ECC_MurimGhostCamera, ECR_Overlap);
+		}
+	}
+
+	const FVector LateralX = ClearanceZone->GetComponentTransform().GetUnitAxis(EAxis::X);
+	const bool bCleared = Camera.NudgeClearOfClosingDoor(OutwardY, LateralX, DistanceCm);
+
+	for (int32 Idx = 0; Idx < UE_ARRAY_COUNT(LeafPrimitives); ++Idx)
+	{
+		if (LeafPrimitives[Idx])
+		{
+			LeafPrimitives[Idx]->SetCollisionResponseToChannel(ECC_MurimGhostCamera, PrevResponses[Idx]);
+		}
+	}
+	return bCleared;
+}
+
 bool AMurimDoorActor::TryNudgeCameraClearOnClose(AMurimGhostCamera* ActiveCamera, double DoorNudgeMarginCm)
 {
 	if (!ActiveCamera || !ClearanceZone)
@@ -532,34 +582,13 @@ bool AMurimDoorActor::TryNudgeCameraClearOnClose(AMurimGhostCamera* ActiveCamera
 		return true;
 	}
 
-	const FVector CamPos = ActiveCamera->GetActorLocation();
 	const FTransform ZoneXform = ClearanceZone->GetComponentTransform();
-	const FVector LocalCam = ZoneXform.InverseTransformPosition(CamPos);
+	const FVector LocalCam = ZoneXform.InverseTransformPosition(ActiveCamera->GetActorLocation());
 	const FVector HalfExtent = ClearanceZone->GetUnscaledBoxExtent();
 	const double SphereRadiusCm = ActiveCamera->GetCameraConfig().CollisionSphereRadiusCm;
-	const double PadY = SphereRadiusCm + DoorNudgeMarginCm;
-
-	// Compute remaining swept leaf extent along local Y for hinged arcs vs sliding tracks (§2.3).
-	const bool bPaired =
-	    (DoorVariant == EMurimDoorVariant::DoubleHinged || DoorVariant == EMurimDoorVariant::CourtyardGate);
-	const int32 VariantIdx = FMath::Clamp(static_cast<int32>(DoorVariant), 0, 3);
-	const double SpanCm = ClearOpeningCm > 0.0 ? ClearOpeningCm : DoorConfig.Variants[VariantIdx].ClearWidthCm;
-	const double LeafLenCm = bPaired ? (SpanCm * 0.5) : SpanCm;
-	double SweptMinY = -PadY;
-	double SweptMaxY = PadY;
-	if (DoorVariant != EMurimDoorVariant::SlidingLattice)
-	{
-		const double CurYawRad = FMath::DegreesToRadians(FMath::Abs(DoorModel.GetCurrentYawOffsetDeg()));
-		const double SweptDepthY = LeafLenCm * FMath::Sin(FMath::Min(CurYawRad, PI * 0.5));
-		if (HingeSign >= 0)
-		{
-			SweptMaxY = FMath::Max(PadY, SweptDepthY + PadY);
-		}
-		else
-		{
-			SweptMinY = FMath::Min(-PadY, -(SweptDepthY + PadY));
-		}
-	}
+	double SweptMinY = 0.0;
+	double SweptMaxY = 0.0;
+	GetClosingSweepY(SphereRadiusCm + DoorNudgeMarginCm, SweptMinY, SweptMaxY);
 
 	const bool bInsideSpanX = FMath::Abs(LocalCam.X) <= (HalfExtent.X + SphereRadiusCm);
 	const bool bInsideSweptY = (LocalCam.Y > SweptMinY && LocalCam.Y < SweptMaxY);
@@ -574,31 +603,6 @@ bool AMurimDoorActor::TryNudgeCameraClearOnClose(AMurimGhostCamera* ActiveCamera
 	const double DistToNeg = LocalCam.Y - SweptMinY;
 	// Push toward nearer clear side; tie breaks to local +Y (§2.3).
 	const double PushDirSign = (DistToPos <= DistToNeg) ? 1.0 : -1.0;
-	const FVector DoorForwardOutY = ZoneXform.GetUnitAxis(EAxis::Y) * PushDirSign;
-	const FVector DoorLateralX = ZoneXform.GetUnitAxis(EAxis::X);
-	const double NeededDistance = ((PushDirSign > 0.0) ? DistToPos : DistToNeg) + 2.0;
-
-	// Ignore our own closing leaves while sweeping the camera clear of the threshold; walls/frames still block.
-	UPrimitiveComponent* LeafPrimitives[] = {
-	    PrimaryLeafMesh, SecondaryLeafMesh, PrimaryLeafCollisionBox, SecondaryLeafCollisionBox};
-	ECollisionResponse PrevResponses[UE_ARRAY_COUNT(LeafPrimitives)] = {};
-	for (int32 Idx = 0; Idx < UE_ARRAY_COUNT(LeafPrimitives); ++Idx)
-	{
-		if (LeafPrimitives[Idx])
-		{
-			PrevResponses[Idx] = LeafPrimitives[Idx]->GetCollisionResponseToChannel(ECC_MurimGhostCamera);
-			LeafPrimitives[Idx]->SetCollisionResponseToChannel(ECC_MurimGhostCamera, ECR_Overlap);
-		}
-	}
-
-	const bool bCleared = ActiveCamera->NudgeClearOfClosingDoor(DoorForwardOutY, DoorLateralX, NeededDistance);
-
-	for (int32 Idx = 0; Idx < UE_ARRAY_COUNT(LeafPrimitives); ++Idx)
-	{
-		if (LeafPrimitives[Idx])
-		{
-			LeafPrimitives[Idx]->SetCollisionResponseToChannel(ECC_MurimGhostCamera, PrevResponses[Idx]);
-		}
-	}
-	return bCleared;
+	const double NeededDistance = FMath::Min(DistToPos, DistToNeg) + 2.0;
+	return NudgeCameraPastLeaves(*ActiveCamera, ZoneXform.GetUnitAxis(EAxis::Y) * PushDirSign, NeededDistance);
 }

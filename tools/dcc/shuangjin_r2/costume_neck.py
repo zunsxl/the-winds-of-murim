@@ -7,8 +7,9 @@ import garment as g
 import strip
 
 
-def bare_points(ctx, count):
-    """How much of the skin mask's bare skin every point of the body has, from 0 to 1."""
+def _skin_mask(ctx):
+    """The skin mask at every corner of the body mesh: (point of the corner, whether its face lies on the body chart, red and blue
+    of the mask). The face has a chart of its own."""
     mesh = ctx.body.data
     image = bpy.data.images.load(str(core.map_path(ctx.p, 'MSK')), check_existing=True)
     wide, high = image.size
@@ -21,9 +22,14 @@ def bare_points(ctx, count):
     slot, sides = np.empty(len(mesh.polygons), 'i'), np.empty(len(mesh.polygons), 'i')
     mesh.polygons.foreach_get('material_index', slot)
     mesh.polygons.foreach_get('loop_total', sides)
-    on_body = np.repeat(slot, sides) == 0                       # the face has a chart of its own
     x, y = np.minimum(((uv.reshape(-1, 2) % 1.) * [wide, high]).astype(int), [wide - 1, high - 1]).T
-    skin = (pixels[y, x, 0] > .4) & (pixels[y, x, 2] < .4)
+    return corner, np.repeat(slot, sides) == 0, pixels[y, x, 0], pixels[y, x, 2]
+
+
+def bare_points(ctx, count):
+    """How much of the skin mask's bare skin every point of the body has, from 0 to 1."""
+    corner, on_body, red, blue = _skin_mask(ctx)
+    skin = (red > .4) & (blue < .4)
     return np.bincount(corner[on_body], skin[on_body], count) / np.maximum(np.bincount(corner[on_body], minlength=count), 1)
 
 
@@ -32,23 +38,10 @@ def painted(ctx, count):
 
     The mask of the first pass leaves out most napes. What it does not call skin may be skin all the same.
     """
-    mesh = ctx.body.data
-    image = bpy.data.images.load(str(core.map_path(ctx.p, 'MSK')), check_existing=True)
-    wide, high = image.size
-    pixels = np.empty(wide * high * 4, 'f')
-    image.pixels.foreach_get(pixels)
-    pixels = pixels.reshape(high, wide, 4)
-    uv, corner = np.empty(2 * len(mesh.loops), 'f'), np.empty(len(mesh.loops), 'i')
-    mesh.uv_layers['UVMap'].uv.foreach_get('vector', uv)
-    mesh.loops.foreach_get('vertex_index', corner)
-    slot, sides = np.empty(len(mesh.polygons), 'i'), np.empty(len(mesh.polygons), 'i')
-    mesh.polygons.foreach_get('material_index', slot)
-    mesh.polygons.foreach_get('loop_total', sides)
-    on_body = np.repeat(slot, sides) == 0                       # the face has a chart of its own
-    x, y = np.minimum(((uv.reshape(-1, 2) % 1.) * [wide, high]).astype(int), [wide - 1, high - 1]).T
-    hair = pixels[y, x, 2] > .4
+    corner, on_body, red, blue = _skin_mask(ctx)
+    hair = blue > .4
     many = np.maximum(np.bincount(corner[on_body], minlength=count), 1)
-    return [np.bincount(corner[on_body], q[on_body], count) / many for q in ((pixels[y, x, 0] > .4) & ~hair, hair)]
+    return [np.bincount(corner[on_body], q[on_body], count) / many for q in ((red > .4) & ~hair, hair)]
 
 
 def _grow(m):

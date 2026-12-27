@@ -9,6 +9,42 @@ def _triangles(piece):
     return np.concatenate((q[:, :3], q[q[:, 3] >= 0][:, [0, 2, 3]]))
 
 
+def _lower(w, on, low, high, beneath, pose):
+    """The lower layer in this pose between two heights, and what lies on top of both, or None."""
+    b = w.body
+    under = [p for p in w.pieces if p.name.startswith(on) and 'fray' not in p.name]
+    v, tri, count = [], [], 0
+    for p in under:
+        t, home = _triangles(p), np.asarray(p.v)[:, 2]
+        t = t[(home[t].min(axis=1) > low) & (home[t].max(axis=1) < high)]
+        v.append(b.move(p.v, g.dense(p.w), pose)), tri.append(t + count)
+        count += len(p.v)
+    skin = g.Skin(np.concatenate(v), np.concatenate(tri))
+    lid = None
+    if beneath:
+        on_top = [p for p in w.pieces if p.name in beneath]
+        first = np.cumsum([0] + [len(p.v) for p in on_top])
+        lid = g.Skin(np.concatenate([b.move(p.v, g.dense(p.w), pose) for p in on_top]), np.concatenate([_triangles(p) + k for p, k in zip(on_top, first)]))
+    return skin, lid
+
+
+def _give(s, t, a, edge, count, passes, hang):
+    """How far every point moves so that the places s of the triangles t get what they miss."""
+    move = np.zeros(count)
+    for c in range(3):                                   # a corner gives way as far as it carries the place
+        np.maximum.at(move, t[:, c], (s.reshape(len(t), -1) * np.minimum(1.5 * a[:, c], 1.)).max(axis=1))
+    for _ in range(passes):
+        near = np.zeros(count)
+        np.maximum.at(near, edge[:, 0], move[edge[:, 1]]), np.maximum.at(near, edge[:, 1], move[edge[:, 0]])
+        move = np.maximum(move, (.12 if hang else .8) * near)
+    if hang:                                             # bundles of five rows by three, root first
+        r = move.reshape(-1, 5, 3)
+        for k in range(1, 5):
+            r[:, k] = np.maximum(r[:, k], hang * r[:, k - 1])
+        move = r.ravel()
+    return move
+
+
 def over(w, name, on, gap=.004, reach=.03, low=0., high=9., pose='stance', passes=3, hang=0., beneath=()):
     """Lift a finished upper layer off the one below it, where the two run through each other in a pose.
 
@@ -18,19 +54,8 @@ def over(w, name, on, gap=.004, reach=.03, low=0., high=9., pose='stance', passe
     hang: a straw keeps this share of the lift from there down to its tip, so that it does not dip back.
     """
     b = w.body
-    under = [p for p in w.pieces if p.name.startswith(on) and 'fray' not in p.name]
-    v, tri, count = [], [], 0
-    for p in under:
-        t, home = _triangles(p), np.asarray(p.v)[:, 2]
-        t = t[(home[t].min(axis=1) > low) & (home[t].max(axis=1) < high)]
-        v.append(b.move(p.v, g.dense(p.w), pose)), tri.append(t + count)
-        count += len(p.v)
-    skin, centre = g.Skin(np.concatenate(v), np.concatenate(tri)), b.move(b.joint('pelvis')[None], b.w[:1] * 0. + _one(b, 'pelvis'), pose)[0]
-    lid = None
-    if beneath:
-        on_top = [p for p in w.pieces if p.name in beneath]
-        first = np.cumsum([0] + [len(p.v) for p in on_top])
-        lid = g.Skin(np.concatenate([b.move(p.v, g.dense(p.w), pose) for p in on_top]), np.concatenate([_triangles(p) + k for p, k in zip(on_top, first)]))
+    skin, lid = _lower(w, on, low, high, beneath, pose)
+    centre = b.move(b.joint('pelvis')[None], b.w[:1] * 0. + _one(b, 'pelvis'), pose)[0]
     a = np.array([(1. - i / 4. - j / 4., i / 4., j / 4.) for i in range(5) for j in range(5 - i)])
     for piece in [p for p in w.pieces if p.name.startswith(name)]:
         t, table = _triangles(piece), g.dense(piece.w)
@@ -49,18 +74,7 @@ def over(w, name, on, gap=.004, reach=.03, low=0., high=9., pose='stance', passe
                 s[look[np.isfinite(lid.ray(hit[look], out[look], .08)[0][:, 0])]] = 0.
             if s.max() < .0003:
                 break
-            move = np.zeros(len(p))
-            for c in range(3):                                   # a corner gives way as far as it carries the place
-                np.maximum.at(move, t[:, c], (s.reshape(len(t), -1) * np.minimum(1.5 * a[:, c], 1.)).max(axis=1))
-            for _ in range(passes):
-                near = np.zeros(len(p))
-                np.maximum.at(near, edge[:, 0], move[edge[:, 1]]), np.maximum.at(near, edge[:, 1], move[edge[:, 0]])
-                move = np.maximum(move, (.12 if hang else .8) * near)
-            if hang:                                             # bundles of five rows by three, root first
-                r = move.reshape(-1, 5, 3)
-                for k in range(1, 5):
-                    r[:, k] = np.maximum(r[:, k], hang * r[:, k - 1])
-                move = r.ravel()
+            move = _give(s, t, a, edge, len(p), passes, hang)
             p = p + g.unit((p - centre) * [1., 1., 0.]) * move[:, None]
         old = np.asarray(piece.v).copy()
         piece.v = b.unpose(p, table, pose)
