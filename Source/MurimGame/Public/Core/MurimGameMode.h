@@ -7,6 +7,7 @@
 #include "MurimGameMode.generated.h"
 
 class AMurimGhostCamera;
+class AMurimHeroCharacter;
 class UMurimTitleScreenWidget;
 
 DECLARE_MULTICAST_DELEGATE_OneParam(FOnMurimSessionStateChanged, EMurimGameSessionState);
@@ -52,6 +53,19 @@ public:
 	bool WasQuitRequested() const { return bQuitRequested; }
 	AMurimGhostCamera* GetGhostCamera() const { return CachedGhostCamera.Get(); }
 
+	/** Chooses the hero or the free camera. Before a session starts this overrides the choice made for the map. */
+	void SetPlayMode(EMurimPlayMode NewMode);
+	void TogglePlayMode();
+	EMurimPlayMode GetPlayMode() const { return PlayMode; }
+	/** What a map starts with when nobody asked for a mode. */
+	static EMurimPlayMode GetPlayModeForMap(const FString& MapPackage);
+	AMurimHeroCharacter* GetHero() const { return CachedHero.Get(); }
+	/** True while the hero is what the player controls. False on the title screen. */
+	bool IsHeroActive() const;
+	void ReturnHeroToStart();
+	/** The view in use: hero, free camera or title drift. False before any camera exists. */
+	bool GetViewPose(FMurimViewPose& OutPose) const;
+
 	FOnMurimSessionStateChanged& OnSessionStateChanged() { return SessionStateChangedDelegate; }
 	FOnMurimHudVisibilityChanged& OnHudVisibilityChanged() { return HudVisibilityChangedDelegate; }
 	FOnMurimQuitRequested& OnQuitRequested() { return QuitRequestedDelegate; }
@@ -67,6 +81,10 @@ private:
 	void WaitForPipelines() const;
 	bool IsPipelineHoldOver() const;
 	AMurimGhostCamera* EnsureGhostCamera();
+	AMurimHeroCharacter* EnsureHero();
+	EMurimPlayMode ChoosePlayMode() const;
+	/** Points the player's view, body and keys at whoever they control now. */
+	void ApplyPlayMode();
 	void OpenPausedModal(EMurimGameSessionState ModalState);
 	void ClosePausedModal(EMurimGameSessionState ExpectedState);
 	void TransitionSessionState(EMurimGameSessionState NewState);
@@ -81,6 +99,10 @@ private:
 	int32 CoveredFrames = 0;
 	FTSTicker::FDelegateHandle PipelineHoldTicker;
 	TWeakObjectPtr<AMurimGhostCamera> CachedGhostCamera;
+	TWeakObjectPtr<AMurimHeroCharacter> CachedHero;
+	bool bHeroPlaced = false; // She is loaded behind the launch cover, before any session has put her anywhere
+	TOptional<EMurimPlayMode> RequestedPlayMode;
+	EMurimPlayMode PlayMode = EMurimPlayMode::Inspection;
 	EMurimGameSessionState SessionState = EMurimGameSessionState::TitleScreen;
 	EMurimModalCaller SettingsCaller = EMurimModalCaller::None;
 	bool bHudHidden = false;

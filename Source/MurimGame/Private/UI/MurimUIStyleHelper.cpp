@@ -1025,33 +1025,6 @@ USizeBox* UMurimUIStyleHelper::ConstructDividerLine(
 	return Sizer;
 }
 
-TArray<FMurimControlsRefRow> UMurimUIStyleHelper::GetControlsReferenceRows()
-{
-	TArray<FMurimControlsRefRow> Rows;
-	Rows.Reserve(12);
-
-	const FMurimControlsRefRow NavRows[] = {
-		{TEXT("Mouse Move"), TEXT("Look (Yaw & Pitch)"), TEXT("Live City")},
-		{TEXT("W / A / S / D"), TEXT("Move Horizontally (View-Relative)"), TEXT("Live City")},
-		{TEXT("Space / C"), TEXT("Fly Up / Down (World-Vertical)"), TEXT("Live City")},
-		{TEXT("Shift (Hold)"), TEXT("Fast Flight Boost (2.50\u00D7)"), TEXT("Live City")},
-		{TEXT("Alt (Hold)"), TEXT("Slow Precision Inspection (0.35\u00D7)"), TEXT("Live City")},
-		{TEXT("Mouse Wheel"), TEXT("Step Session Flight Speed (150\u20133600 cm/s)"), TEXT("Live City")},
-		{TEXT("Home"), TEXT("Return to Twin-Ford Wharf Overview"), TEXT("Live City")},
-	};
-	const FMurimControlsRefRow WorldSystemRows[] = {
-		{TEXT("E"), TEXT("Open / Close Targeted Door"), TEXT("Live City")},
-		{TEXT("T"), TEXT("Open / Close Pass Time Modal"), TEXT("Live City / Modal")},
-		{TEXT("F10"), TEXT("Hide / Restore Exploration HUD"), TEXT("Live City")},
-		{TEXT("Esc"), TEXT("System Menu / Close Modal"), TEXT("Global")},
-		{TEXT("Settings \u2192 Graphics"), TEXT("5-Tier Scalability & Upscaler Controls"), TEXT("Menu")},
-	};
-
-	Rows.Append(NavRows, UE_ARRAY_COUNT(NavRows));
-	Rows.Append(WorldSystemRows, UE_ARRAY_COUNT(WorldSystemRows));
-	return Rows;
-}
-
 void UMurimUIStyleHelper::NotifyPointerOverHud(UWorld* World, bool bOverHud)
 {
 	(void)World;

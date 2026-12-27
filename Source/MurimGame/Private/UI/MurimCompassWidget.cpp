@@ -335,7 +335,13 @@ void UMurimCompassWidget::SyncFromWorld()
 	}
 
 	float YawDeg = 0.0f;
-	if (const AMurimGhostCamera* GhostCam = CachedGhostCamera.Get())
+	FMurimViewPose View;
+	const AMurimGameMode* GM = World ? World->GetAuthGameMode<AMurimGameMode>() : nullptr;
+	if (GM && GM->IsHeroActive() && GM->GetViewPose(View))
+	{
+		YawDeg = static_cast<float>(View.YawDeg);
+	}
+	else if (const AMurimGhostCamera* GhostCam = CachedGhostCamera.Get())
 	{
 		YawDeg = static_cast<float>(GhostCam->GetPose().YawDeg);
 	}

@@ -1,0 +1,186 @@
+#pragma once
+
+#include "MurimHeroTypes.h"
+
+/**
+ * Pure movement of the hero on foot: speeds, starts, stops, pivots, stairs, jump timing and stride (v0.3.0).
+ * It proposes a velocity. MurimGame sweeps the body through the world and commits what really happened.
+ * Results do not depend on the frame rate.
+ *
+ * Order each frame: Step, move the body by GetStepVelocity for the whole step, CommitResolved.
+ * Motion.Gait names the gait being left during a stop and is Idle at rest. During Stop and Pivot, bPlantLeft names the
+ * foot whose strike ends the braking, and Stride01 arrives at that strike (0 left, 0.5 right) as the speed reaches
+ * zero. A step that had hardly begun may take a moment longer. Facing never turns faster than 1200 degrees a second.
+ */
+class MURIMCORE_API FMurimHeroLocomotionModel
+{
+public:
+	explicit FMurimHeroLocomotionModel(const FMurimHeroMovementConfig& InConfig = FMurimHeroMovementConfig{});
+
+	void Configure(const FMurimHeroMovementConfig& InConfig);
+	/** Stands the hero still, facing this way, and forgets held or buffered input. The walk toggle is kept. */
+	void Reset(double FacingYawDeg);
+
+	const FMurimHeroMotion& Step(double DeltaSeconds, const FMurimHeroIntent& Intent, const FMurimHeroGround& Ground);
+	/** Reports the velocity the world allowed, so the stride follows ground really covered. */
+	void CommitResolved(const FMurimVec2& VelocityCmPerSec, double VerticalCmPerSec, double DeltaSeconds);
+
+	/**
+	 * After CommitResolved, when that move ended on the ground. The motion then says so in the same frame. Without it
+	 * the next Step finds out, with the same path and the same jump windows.
+	 */
+	void CommitLanding();
+
+	const FMurimHeroMotion& GetMotion() const
+	{
+		return Motion;
+	}
+	const FMurimHeroMovementConfig& GetConfig() const
+	{
+		return Config;
+	}
+
+	/** Mean ground velocity over the last step. Motion.VelocityCmPerSec is the velocity at its end. */
+	const FMurimVec2& GetStepVelocity() const
+	{
+		return StepVelocity;
+	}
+	/** Upward speed that leaves the ground, and the gravity that goes with it, for the configured height and air time.
+	 */
+	double GetJumpSpeedCmPerSec() const;
+	double GetGravityCmPerSec2() const;
+	/** Set speed of a gait on the ground the hero is on now. */
+	double GetSetSpeedCmPerSec(EMurimHeroGait Gait) const;
+
+private:
+	enum class EDrive : uint8
+	{
+		Rest,
+		Start,
+		Steady,
+		Stop,
+		Pivot,
+		Air
+	};
+
+	/** Speed over time from one value to another, then held. Its distance has a closed form. */
+	struct FRamp
+	{
+		double From = 0.0;
+		double To = 0.0;
+		double DurationSec = 0.0;
+		double ElapsedSec = 0.0;
+		bool bEased = false;
+
+		double SpeedAt(double TimeSec) const;
+		double DistanceTo(double TimeSec) const;
+		double GetSpeed() const
+		{
+			return SpeedAt(ElapsedSec);
+		}
+		double GetRemainingSec() const
+		{
+			return ElapsedSec < DurationSec ? DurationSec - ElapsedSec : 0.0;
+		}
+	};
+
+	struct FPivot
+	{
+		double FromYawDeg = 0.0;
+		double AimYawDeg = 0.0;
+		double TurnSign = 1.0;
+		double BrakeSec = 0.0;
+		double HoldSec = 0.0;
+		double DriveSec = 0.0;
+		double TimeSec = 0.0;
+		bool bDriving = false;
+	};
+
+	void ReadIntent(const FMurimHeroIntent& Intent);
+	void ReadStairs(const FMurimHeroGround& Ground, double DeltaSeconds);
+	void ReadContact(bool bGrounded);
+	void LeaveGround(bool bJumped);
+	void Land();
+	void ChooseDriveAfterLanding();
+	void TryJump(double DeltaSeconds);
+
+	void DecideDrive();
+	bool AreHipsAside() const;
+	bool NeedsPivot() const;
+	void BeginStart(double TargetSpeed);
+	void BeginStop();
+	void BeginPivot();
+	void BeginPivotDrive();
+	void Retarget(double TargetSpeed);
+	void AimPivot();
+	void SetRamp(double From, double To, double DurationSec, bool bEased);
+
+	void StepGround(double DeltaSeconds);
+	double SliceSeconds(double RemainingSec) const;
+	void Integrate(double DeltaSeconds);
+	void FinishSlice();
+	void TurnLegs(double DeltaSeconds);
+	double PivotHipsYaw(double TimeSec) const;
+	void StepAir(double DeltaSeconds);
+	void StepTorso(double DeltaSeconds);
+
+	void PlanSettle();
+	double StrideForDistance(double DistanceCm, double SpeedCmPerSec) const;
+	double StepLengthCm(double SpeedCmPerSec) const;
+	double FlatSpeed(EMurimHeroGait Gait) const;
+	double StartRate(EMurimHeroGait Gait) const;
+	double StopSeconds(double SpeedCmPerSec) const;
+	double TurnRate(double SpeedCmPerSec) const;
+	double TreadsPerStep(EMurimHeroGait Gait) const;
+
+	void Publish(double DeltaSeconds);
+	void PublishFeet(bool bAir, double Speed);
+	bool IsStanding() const;
+	EMurimHeroPhase CurrentPhase() const;
+	double CurrentPhaseAlpha() const;
+	void CommitGround(double WantedSpeed, double ResolvedSpeed, double DeltaSeconds);
+
+	FMurimHeroMovementConfig Config;
+	FMurimHeroMotion Motion;
+	FMurimVec2 StepVelocity;
+
+	EDrive Drive = EDrive::Rest;
+	FRamp Ramp;
+	FPivot Pivot;
+	double SpeedCmPerSec = 0.0;
+	double TravelYawDeg = 0.0; // Where the body goes. The legs face the same way except while pivoting or landing
+	double FacingYawDeg = 0.0;
+	double TorsoLeadDeg = 0.0;
+
+	bool bWantsMove = false;
+	double WantedYawDeg = 0.0;
+	EMurimHeroGait WantedGait = EMurimHeroGait::Idle;
+	EMurimHeroGait LastGait = EMurimHeroGait::Idle;
+
+	bool bStairs = false;
+	double TreadCm = 0.0;
+	double StairBlend01 = 0.0;
+
+	double Stride01 = 0.0;
+	double StepStride = 0.0; // Stride the proposed distance of this step is worth
+	double SettlePerCm = 0.0;
+	double SettleStride01 = 0.0;
+	bool bSettling = false;
+	bool bPlantLeft = true;
+
+	FMurimVec2 AirVelocity;
+	double VerticalCmPerSec = 0.0;
+	double AirTimeSec = 0.0;
+	double LastAirTimeSec = 0.0;
+	double TakeOffSpeed = 0.0;
+	double LandSpeedCmPerSec = 0.0;
+	double LandTimeSec = 1.0e3;
+	double JumpPressAgeSec = 1.0e3;
+	bool bJumpUsed = false;
+	bool bJumpStarted = false;
+	bool bLandedInCommit = false;
+
+	FMurimVec2 StepTravelCm;
+	double HeldSec = 0.0;
+	bool bHeld = false; // Something stands in the way and the hero stands with it
+};

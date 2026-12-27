@@ -14,6 +14,14 @@ enum class EMurimGameSessionState : uint8
 	PassTimeModal = 4
 };
 
+/** Who the player controls in the live city. Inspection is the free camera kept for the older maps and capture scripts. */
+UENUM(BlueprintType)
+enum class EMurimPlayMode : uint8
+{
+	Inspection = 0,
+	Hero = 1
+};
+
 UENUM(BlueprintType)
 enum class EMurimWindowModeOption : uint8
 {
@@ -118,6 +126,15 @@ struct MURIMGAME_API FMurimDoorTargetInfo
 	EMurimDoorTargetState TargetState = EMurimDoorTargetState::Closed;
 	bool bIsAnimating = false;
 	FString PromptVerb = TEXT("Open Door");
+};
+
+/** Where the player looks from and where they stand. Air, light and rain follow the lens. The district follows the body. */
+struct MURIMGAME_API FMurimViewPose
+{
+	FVector LensCm = FVector::ZeroVector;
+	FVector BodyCm = FVector::ZeroVector;
+	double YawDeg = 0.0;
+	double PitchDeg = 0.0;
 };
 
 /** Snapshot of all 26 scalar and 5 vector parameters written to MPC_MurimWorldState. */

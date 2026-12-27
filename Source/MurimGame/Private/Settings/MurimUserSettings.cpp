@@ -199,6 +199,17 @@ void UMurimUserSettings::SanitizeSettings()
 		BaseFlightSpeedCmPerSec = 600.0f;
 	}
 	BaseFlightSpeedCmPerSec = FMath::Clamp(BaseFlightSpeedCmPerSec, 300.0f, 1800.0f);
+	SanitizeHeroSettings();
+}
+
+void UMurimUserSettings::SanitizeHeroSettings()
+{
+	const FMurimHeroUserSettings Defaults;
+	HeroFovDeg = FMath::Clamp(FMath::IsFinite(HeroFovDeg) ? HeroFovDeg : Defaults.FovDeg,
+	                          MurimHeroSettingLimits::MinFovDeg, MurimHeroSettingLimits::MaxFovDeg);
+	HeroDistanceScale =
+	    FMath::Clamp(FMath::IsFinite(HeroDistanceScale) ? HeroDistanceScale : Defaults.DistanceScale,
+	                 MurimHeroSettingLimits::MinDistanceScale, MurimHeroSettingLimits::MaxDistanceScale);
 }
 
 void UMurimUserSettings::LoadFromConfig(const FString& ConfigIniOverride)
@@ -436,6 +447,59 @@ void UMurimUserSettings::SetCameraUserSettings(
 	BaseFlightSpeedCmPerSec = InCameraSettings.BaseFlightSpeedCmPerSec;
 	SaveToConfig(ConfigIniOverride);
 	SettingsChangedDelegate.Broadcast();
+}
+
+void UMurimUserSettings::SetHeroUserSettings(
+	const FMurimHeroUserSettings& InHeroSettings,
+	const FString& ConfigIniOverride)
+{
+	HeroFovDeg = InHeroSettings.FovDeg;
+	HeroDistanceScale = InHeroSettings.DistanceScale;
+	bHeroRecenter = InHeroSettings.bRecenter;
+	bHeroLeftShoulder = InHeroSettings.bLeftShoulder;
+	bHeroMotionBlur = InHeroSettings.bMotionBlur;
+	bHeroSprintToggle = InHeroSettings.bSprintToggle;
+	SaveToConfig(ConfigIniOverride);
+	SettingsChangedDelegate.Broadcast();
+}
+
+FMurimHeroUserSettings UMurimUserSettings::GetHeroUserSettings() const
+{
+	FMurimHeroUserSettings Out;
+	Out.FovDeg = HeroFovDeg;
+	Out.DistanceScale = HeroDistanceScale;
+	Out.bRecenter = bHeroRecenter;
+	Out.bLeftShoulder = bHeroLeftShoulder;
+	Out.bMotionBlur = bHeroMotionBlur;
+	Out.bSprintToggle = bHeroSprintToggle;
+	return Out;
+}
+
+FMurimHeroCameraOptions UMurimUserSettings::GetHeroCameraOptions()
+{
+	FMurimHeroCameraOptions Out;
+	if (const UMurimUserSettings* Settings = Get())
+	{
+		Out.FovDeg = Settings->HeroFovDeg;
+		Out.DistanceScale = Settings->HeroDistanceScale;
+		Out.Sensitivity = Settings->MouseLookSensitivity;
+		Out.bInvertLookY = Settings->bInvertLookY;
+		Out.bRecenter = Settings->bHeroRecenter;
+		Out.bLeftShoulder = Settings->bHeroLeftShoulder;
+		Out.bMotionBlur = Settings->bHeroMotionBlur;
+	}
+	return Out;
+}
+
+void UMurimUserSettings::RememberHeroShoulder(bool bLeft)
+{
+	UMurimUserSettings* Settings = Get();
+	if (Settings && Settings->bHeroLeftShoulder != bLeft)
+	{
+		FMurimHeroUserSettings Next = Settings->GetHeroUserSettings();
+		Next.bLeftShoulder = bLeft;
+		Settings->SetHeroUserSettings(Next);
+	}
 }
 
 bool UMurimUserSettings::HasPendingDisplayChanges(

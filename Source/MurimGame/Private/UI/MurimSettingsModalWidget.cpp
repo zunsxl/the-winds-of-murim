@@ -245,6 +245,24 @@ bool UpdateCameraFlagInSettings(bool FMurimCameraUserSettings::* FieldPtr, bool 
 	return false;
 }
 
+// What the keys do for the hero on foot. The inspection camera keeps its own keys and is a development view.
+const FMurimControlsRefRow HeroControlRows[] = {
+    {TEXT("W / A / S / D"), TEXT("Move (View-Relative)"), TEXT("Live City")},
+    {TEXT("Mouse Move"), TEXT("Look"), TEXT("Live City")},
+    {TEXT("Shift"), TEXT("Sprint (Hold or Toggle)"), TEXT("Live City")},
+    {TEXT("Alt"), TEXT("Walk On / Off"), TEXT("Live City")},
+    {TEXT("Space"), TEXT("Jump"), TEXT("Live City")},
+    {TEXT("E"), TEXT("Open / Close Door"), TEXT("Live City")},
+    {TEXT("Q"), TEXT("Swap Camera Shoulder"), TEXT("Live City")},
+    {TEXT("Home"), TEXT("Return to the Start"), TEXT("Live City")},
+    {TEXT("T"), TEXT("Open / Close Pass Time Modal"), TEXT("Live City / Modal")},
+    {TEXT("F10"), TEXT("Hide / Restore Exploration HUD"), TEXT("Live City")},
+    {TEXT("Esc"), TEXT("System Menu / Close Modal"), TEXT("Global")},
+    {TEXT("Settings \u2192 Graphics"), TEXT("5-Tier Scalability & Upscaler Controls"), TEXT("Menu")},
+};
+
+constexpr float RestDistanceM = 3.5f; // What a distance scale of 1 means to the player
+
 UBorder* MakeKeycapBadge(UWidgetTree* Tree, UMurimUIStyleHelper* Helper, int32 Idx, const FString& Keycap,
                          int32 SmallPt)
 {
@@ -543,6 +561,44 @@ void UMurimSettingsModalWidget::BuildCameraTab(UWidgetSwitcher* Switcher, UMurim
 		                                     50.0f, TEXT("600 cm/s")});
 	BaseFlightSpeedSlider = SpeedPair.Slider;
 	BaseFlightSpeedValueText = SpeedPair.ValueText;
+	BuildHeroRows(Box, Helper);
+}
+
+void UMurimSettingsModalWidget::BuildHeroRows(UVerticalBox* Box, UMurimUIStyleHelper* Helper)
+{
+	const FSliderControlPair FovPair = AddSliderSettingRow(
+	    WidgetTree, Box, Helper,
+	    FSliderBuildDesc{TEXT("HeroFovRow"), TEXT("Field of View"), MurimHeroSettingLimits::MinFovDeg,
+	                     MurimHeroSettingLimits::MaxFovDeg, 1.0f, TEXT("75\u00B0")});
+	HeroFovSlider = FovPair.Slider;
+	HeroFovValueText = FovPair.ValueText;
+
+	const FSliderControlPair DistancePair = AddSliderSettingRow(
+	    WidgetTree, Box, Helper,
+	    FSliderBuildDesc{TEXT("HeroDistanceRow"), TEXT("Camera Distance"), MurimHeroSettingLimits::MinDistanceScale,
+	                     MurimHeroSettingLimits::MaxDistanceScale, 0.05f, TEXT("3.50 m")});
+	HeroDistanceSlider = DistancePair.Slider;
+	HeroDistanceValueText = DistancePair.ValueText;
+
+	const FToggleControlPair RecenterPair =
+	    AddToggleSettingRow(WidgetTree, Box, Helper, TEXT("HeroRecenterRow"), TEXT("Recentre Behind Hero"));
+	HeroRecenterCheckbox = RecenterPair.CheckBox;
+	HeroRecenterStatusText = RecenterPair.StatusText;
+
+	const FToggleControlPair LeftShoulderPair =
+	    AddToggleSettingRow(WidgetTree, Box, Helper, TEXT("HeroLeftShoulderRow"), TEXT("Camera Over Left Shoulder"));
+	HeroLeftShoulderCheckbox = LeftShoulderPair.CheckBox;
+	HeroLeftShoulderStatusText = LeftShoulderPair.StatusText;
+
+	const FToggleControlPair MotionBlurPair =
+	    AddToggleSettingRow(WidgetTree, Box, Helper, TEXT("HeroMotionBlurRow"), TEXT("Motion Blur"));
+	HeroMotionBlurCheckbox = MotionBlurPair.CheckBox;
+	HeroMotionBlurStatusText = MotionBlurPair.StatusText;
+
+	const FToggleControlPair SprintTogglePair =
+	    AddToggleSettingRow(WidgetTree, Box, Helper, TEXT("HeroSprintToggleRow"), TEXT("Sprint Toggle"));
+	HeroSprintToggleCheckbox = SprintTogglePair.CheckBox;
+	HeroSprintToggleStatusText = SprintTogglePair.StatusText;
 }
 
 void UMurimSettingsModalWidget::BuildControlsTab(UWidgetSwitcher* Switcher, UMurimUIStyleHelper* Helper, int32 SmallPt)
@@ -555,11 +611,10 @@ void UMurimSettingsModalWidget::BuildControlsTab(UWidgetSwitcher* Switcher, UMur
 	ControlsScrollBox = WidgetTree->ConstructWidget<UScrollBox>(UScrollBox::StaticClass(), TEXT("ControlsScrollBox"));
 	ScrollSizer->AddChild(ControlsScrollBox);
 
-	const TArray<FMurimControlsRefRow> Rows = UMurimUIStyleHelper::GetControlsReferenceRows();
-	ControlsRowCount = Rows.Num();
-	for (int32 Idx = 0; Idx < Rows.Num(); ++Idx)
+	ControlsRowCount = UE_ARRAY_COUNT(HeroControlRows);
+	for (int32 Idx = 0; Idx < ControlsRowCount; ++Idx)
 	{
-		USizeBox* RowSizer = MakeControlsRefRow(WidgetTree, Helper, Idx, Rows[Idx], SmallPt);
+		USizeBox* RowSizer = MakeControlsRefRow(WidgetTree, Helper, Idx, HeroControlRows[Idx], SmallPt);
 		if (UScrollBoxSlot* ScrollSlot = Cast<UScrollBoxSlot>(ControlsScrollBox->AddChild(RowSizer)))
 		{
 			ScrollSlot->SetPadding(FMargin(0.0f));
@@ -657,18 +712,16 @@ void UMurimSettingsModalWidget::ApplyThemeStyles()
 	{
 		ConfigureComboBoxStyle(Combo, Helper, ComboStyle, RowStyle);
 	}
-	UCheckBox* CheckBoxes[] = {VSyncCheckbox, InvertLookYCheckbox};
 	const FCheckBoxStyle CheckStyle = Helper->BuildCheckboxStyle();
-	for (UCheckBox* Box : CheckBoxes)
+	for (UCheckBox* Box : GetCheckBoxes())
 	{
 		if (Box)
 		{
 			Box->SetWidgetStyle(CheckStyle);
 		}
 	}
-	USlider* Sliders[] = {RenderScaleSlider, UpscalerSharpnessSlider, SensitivitySlider, BaseFlightSpeedSlider};
 	const FSliderStyle SliderStyle = Helper->BuildSliderStyle();
-	for (USlider* Slider : Sliders)
+	for (USlider* Slider : GetSliders())
 	{
 		if (Slider)
 		{
@@ -767,6 +820,48 @@ void UMurimSettingsModalWidget::BindCameraDelegates()
 		BaseFlightSpeedSlider->OnValueChanged.AddUniqueDynamic(
 		    this, &UMurimSettingsModalWidget::HandleBaseFlightSpeedChanged);
 	}
+	BindHeroDelegates();
+}
+
+void UMurimSettingsModalWidget::BindHeroDelegates()
+{
+	if (HeroFovSlider)
+	{
+		HeroFovSlider->OnValueChanged.AddUniqueDynamic(this, &UMurimSettingsModalWidget::HandleHeroFovChanged);
+	}
+	if (HeroDistanceSlider)
+	{
+		HeroDistanceSlider->OnValueChanged.AddUniqueDynamic(this,
+		                                                    &UMurimSettingsModalWidget::HandleHeroDistanceChanged);
+	}
+	if (HeroRecenterCheckbox)
+	{
+		HeroRecenterCheckbox->OnCheckStateChanged.AddUniqueDynamic(this, &UMurimSettingsModalWidget::HandleHeroRecenterChanged);
+	}
+	if (HeroLeftShoulderCheckbox)
+	{
+		HeroLeftShoulderCheckbox->OnCheckStateChanged.AddUniqueDynamic(this, &UMurimSettingsModalWidget::HandleHeroLeftShoulderChanged);
+	}
+	if (HeroMotionBlurCheckbox)
+	{
+		HeroMotionBlurCheckbox->OnCheckStateChanged.AddUniqueDynamic(this, &UMurimSettingsModalWidget::HandleHeroMotionBlurChanged);
+	}
+	if (HeroSprintToggleCheckbox)
+	{
+		HeroSprintToggleCheckbox->OnCheckStateChanged.AddUniqueDynamic(this, &UMurimSettingsModalWidget::HandleHeroSprintToggleChanged);
+	}
+}
+
+TArray<USlider*> UMurimSettingsModalWidget::GetSliders() const
+{
+	return {RenderScaleSlider,     UpscalerSharpnessSlider, SensitivitySlider,
+	        BaseFlightSpeedSlider, HeroFovSlider,           HeroDistanceSlider};
+}
+
+TArray<UCheckBox*> UMurimSettingsModalWidget::GetCheckBoxes() const
+{
+	return {VSyncCheckbox,            InvertLookYCheckbox,    HeroRecenterCheckbox,
+	        HeroLeftShoulderCheckbox, HeroMotionBlurCheckbox, HeroSprintToggleCheckbox};
 }
 
 void UMurimSettingsModalWidget::NativeConstruct()
@@ -798,16 +893,14 @@ void UMurimSettingsModalWidget::NativeDestruct()
 			Combo->OnGenerateWidgetEvent.Unbind();
 		}
 	}
-	UCheckBox* CheckBoxes[] = {VSyncCheckbox, InvertLookYCheckbox};
-	for (UCheckBox* Box : CheckBoxes)
+	for (UCheckBox* Box : GetCheckBoxes())
 	{
 		if (Box)
 		{
 			Box->OnCheckStateChanged.RemoveAll(this);
 		}
 	}
-	USlider* Sliders[] = {RenderScaleSlider, UpscalerSharpnessSlider, SensitivitySlider, BaseFlightSpeedSlider};
-	for (USlider* Slider : Sliders)
+	for (USlider* Slider : GetSliders())
 	{
 		if (Slider)
 		{
@@ -884,6 +977,7 @@ void UMurimSettingsModalWidget::RefreshFromSettings()
 	}
 
 	bSuppressUiCallbacks = false;
+	RefreshHeroRows();
 	UpdateDisplayControlStates();
 	UpdateGraphicsControlStates();
 }
@@ -1159,6 +1253,77 @@ void UMurimSettingsModalWidget::SetBaseFlightSpeedCmPerSec(float NewSpeed)
 	                         BaseFlightSpeedSlider, BaseFlightSpeedValueText);
 }
 
+/** Shows what is saved, so that a clamped or rejected value never stays on screen. */
+void UMurimSettingsModalWidget::RefreshHeroRows()
+{
+	const UMurimUserSettings* Settings = UMurimUserSettings::Get();
+	if (!Settings)
+	{
+		return;
+	}
+	const FMurimHeroUserSettings Hero = Settings->GetHeroUserSettings();
+	const bool bPrevSuppress = bSuppressUiCallbacks;
+	bSuppressUiCallbacks = true;
+	if (HeroFovSlider && HeroFovValueText)
+	{
+		HeroFovSlider->SetValue(Hero.FovDeg);
+		HeroFovValueText->SetText(
+		    FText::FromString(FString::Printf(TEXT("%d\u00B0"), FMath::RoundToInt(Hero.FovDeg))));
+	}
+	if (HeroDistanceSlider && HeroDistanceValueText)
+	{
+		HeroDistanceSlider->SetValue(Hero.DistanceScale);
+		HeroDistanceValueText->SetText(
+		    FText::FromString(FString::Printf(TEXT("%.2f m"), Hero.DistanceScale * RestDistanceM)));
+	}
+	SyncCameraToggleUi(HeroRecenterCheckbox, HeroRecenterStatusText, Hero.bRecenter);
+	SyncCameraToggleUi(HeroLeftShoulderCheckbox, HeroLeftShoulderStatusText, Hero.bLeftShoulder);
+	SyncCameraToggleUi(HeroMotionBlurCheckbox, HeroMotionBlurStatusText, Hero.bMotionBlur);
+	SyncCameraToggleUi(HeroSprintToggleCheckbox, HeroSprintToggleStatusText, Hero.bSprintToggle);
+	bSuppressUiCallbacks = bPrevSuppress;
+}
+
+void UMurimSettingsModalWidget::SaveHeroSetting(TFunctionRef<void(FMurimHeroUserSettings&)> Change)
+{
+	if (UMurimUserSettings* Settings = UMurimUserSettings::Get())
+	{
+		FMurimHeroUserSettings Next = Settings->GetHeroUserSettings();
+		Change(Next);
+		Settings->SetHeroUserSettings(Next, ConfigIniOverride);
+	}
+	RefreshHeroRows();
+}
+
+void UMurimSettingsModalWidget::SetHeroFovDeg(float NewFovDeg)
+{
+	SaveHeroSetting([NewFovDeg](FMurimHeroUserSettings& Hero) { Hero.FovDeg = FMath::RoundToFloat(NewFovDeg); });
+}
+
+void UMurimSettingsModalWidget::SetHeroDistanceScale(float NewScale)
+{
+	SaveHeroSetting([NewScale](FMurimHeroUserSettings& Hero) { Hero.DistanceScale = NewScale; });
+}
+
+void UMurimSettingsModalWidget::SetHeroRecenter(bool bEnabled)
+{
+	SaveHeroSetting([bEnabled](FMurimHeroUserSettings& Hero) { Hero.bRecenter = bEnabled; });
+}
+
+void UMurimSettingsModalWidget::SetHeroLeftShoulder(bool bEnabled)
+{
+	SaveHeroSetting([bEnabled](FMurimHeroUserSettings& Hero) { Hero.bLeftShoulder = bEnabled; });
+}
+
+void UMurimSettingsModalWidget::SetHeroMotionBlur(bool bEnabled)
+{
+	SaveHeroSetting([bEnabled](FMurimHeroUserSettings& Hero) { Hero.bMotionBlur = bEnabled; });
+}
+
+void UMurimSettingsModalWidget::SetHeroSprintToggle(bool bEnabled)
+{
+	SaveHeroSetting([bEnabled](FMurimHeroUserSettings& Hero) { Hero.bSprintToggle = bEnabled; });
+}
+
 EMurimControlState UMurimSettingsModalWidget::GetApplyControlState() const
 {
 	return IsApplyButtonEnabled() ? EMurimControlState::Idle : EMurimControlState::Disabled;
@@ -1253,6 +1418,23 @@ UWidget* UMurimSettingsModalWidget::GetBaseFlightSpeedWidget() const
 UWidget* UMurimSettingsModalWidget::GetBaseFlightSpeedValueWidget() const
 {
 	return BaseFlightSpeedValueText.Get();
+}
+
+TArray<const UWidget*> UMurimSettingsModalWidget::GetHeroSettingWidgets() const
+{
+	return {HeroFovSlider,          HeroFovValueText,         HeroDistanceSlider,       HeroDistanceValueText,
+	        HeroRecenterCheckbox,   HeroRecenterStatusText,   HeroLeftShoulderCheckbox, HeroLeftShoulderStatusText,
+	        HeroMotionBlurCheckbox, HeroMotionBlurStatusText, HeroSprintToggleCheckbox, HeroSprintToggleStatusText};
+}
+
+FString UMurimSettingsModalWidget::GetHeroFovReadoutText() const
+{
+	return HeroFovValueText ? HeroFovValueText->GetText().ToString() : TEXT("75\u00B0");
+}
+
+FString UMurimSettingsModalWidget::GetHeroDistanceReadoutText() const
+{
+	return HeroDistanceValueText ? HeroDistanceValueText->GetText().ToString() : TEXT("3.50 m");
 }
 
 void UMurimSettingsModalWidget::HandleTabDisplayClicked()
@@ -1358,6 +1540,54 @@ void UMurimSettingsModalWidget::HandleBaseFlightSpeedChanged(float NewValue)
 	}
 }
 
+void UMurimSettingsModalWidget::HandleHeroFovChanged(float NewValue)
+{
+	if (!bSuppressUiCallbacks)
+	{
+		SetHeroFovDeg(NewValue);
+	}
+}
+
+void UMurimSettingsModalWidget::HandleHeroDistanceChanged(float NewValue)
+{
+	if (!bSuppressUiCallbacks)
+	{
+		SetHeroDistanceScale(NewValue);
+	}
+}
+
+void UMurimSettingsModalWidget::HandleHeroRecenterChanged(bool bIsChecked)
+{
+	if (!bSuppressUiCallbacks)
+	{
+		SetHeroRecenter(bIsChecked);
+	}
+}
+
+void UMurimSettingsModalWidget::HandleHeroLeftShoulderChanged(bool bIsChecked)
+{
+	if (!bSuppressUiCallbacks)
+	{
+		SetHeroLeftShoulder(bIsChecked);
+	}
+}
+
+void UMurimSettingsModalWidget::HandleHeroMotionBlurChanged(bool bIsChecked)
+{
+	if (!bSuppressUiCallbacks)
+	{
+		SetHeroMotionBlur(bIsChecked);
+	}
+}
+
+void UMurimSettingsModalWidget::HandleHeroSprintToggleChanged(bool bIsChecked)
+{
+	if (!bSuppressUiCallbacks)
+	{
+		SetHeroSprintToggle(bIsChecked);
+	}
+}
+
 UWidget* UMurimSettingsModalWidget::HandleGenerateDropdownItem(FString Item)
 {
 	UMurimUIStyleHelper* Helper = GetStyleHelper();
@@ -1428,6 +1658,10 @@ void UMurimSettingsModalWidget::SetPlaytestControlPreviewState(EMurimControlType
 	{
 		ApplyCheckboxPreviewState(Helper, VSyncCheckbox, VSyncStatusText, State);
 		ApplyCheckboxPreviewState(Helper, InvertLookYCheckbox, InvertLookYStatusText, State);
+		ApplyCheckboxPreviewState(Helper, HeroRecenterCheckbox, HeroRecenterStatusText, State);
+		ApplyCheckboxPreviewState(Helper, HeroLeftShoulderCheckbox, HeroLeftShoulderStatusText, State);
+		ApplyCheckboxPreviewState(Helper, HeroMotionBlurCheckbox, HeroMotionBlurStatusText, State);
+		ApplyCheckboxPreviewState(Helper, HeroSprintToggleCheckbox, HeroSprintToggleStatusText, State);
 		return;
 	}
 	if (ControlType == EMurimControlType::Dropdown)
@@ -1446,9 +1680,8 @@ void UMurimSettingsModalWidget::SetPlaytestControlPreviewState(EMurimControlType
 	}
 	if (ControlType == EMurimControlType::Slider)
 	{
-		USlider* Sliders[] = {SensitivitySlider, BaseFlightSpeedSlider, RenderScaleSlider, UpscalerSharpnessSlider};
 		const FSliderStyle SliderStyle = Helper->BuildSliderStyleForState(State);
-		for (USlider* Slider : Sliders)
+		for (USlider* Slider : GetSliders())
 		{
 			if (Slider)
 			{
@@ -1457,8 +1690,8 @@ void UMurimSettingsModalWidget::SetPlaytestControlPreviewState(EMurimControlType
 			}
 		}
 		const FLinearColor ValueColor = Helper->GetControlVisualSpec(State).TextColor;
-		UTextBlock* ValueTexts[] = {SensitivityValueText, BaseFlightSpeedValueText, RenderScaleValueText,
-		                            UpscalerSharpnessValueText};
+		UTextBlock* ValueTexts[] = {SensitivityValueText,       BaseFlightSpeedValueText, RenderScaleValueText,
+		                            UpscalerSharpnessValueText, HeroFovValueText,         HeroDistanceValueText};
 		for (UTextBlock* ValueText : ValueTexts)
 		{
 			if (ValueText)

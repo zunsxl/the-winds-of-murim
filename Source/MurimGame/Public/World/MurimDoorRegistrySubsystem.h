@@ -7,6 +7,7 @@
 
 class AMurimDoorActor;
 class AMurimGhostCamera;
+struct FMurimDoorBody;
 
 /**
  * World subsystem tracking all AMurimDoorActor instances in the active level (ART-024, AC-006..009).
@@ -32,6 +33,8 @@ public:
 
 	void StepAllDoors(float DeltaSeconds, bool bPaused, AMurimGhostCamera* ActiveCamera = nullptr,
 	                  double DoorNudgeMarginCm = 18.0);
+	/** Steps every door around a walking hero instead of the inspection camera. See AMurimDoorActor::StepDoor. */
+	void StepAllDoors(float DeltaSeconds, bool bPaused, const FMurimDoorBody& Body);
 	void ResetAllDoorsToClosed();
 
 	AMurimDoorActor* FindDoorById(const FString& DoorId) const;
@@ -43,6 +46,7 @@ public:
 
 private:
 	void EnsureOpenStorefrontsLoaded() const;
+	void ForEachDoor(TFunctionRef<void(AMurimDoorActor&)> Visit);
 
 	UPROPERTY(Transient)
 	TArray<TWeakObjectPtr<AMurimDoorActor>> RegisteredDoors;

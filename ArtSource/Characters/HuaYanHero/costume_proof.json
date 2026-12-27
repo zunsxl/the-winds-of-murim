@@ -1,0 +1,391 @@
+{
+  "schemaVersion": 2,
+  "source": "ArtSource/Characters/Shuangjin/HuaYan/SK_HuaYan_Shuangjin.blend",
+  "rig": "ArtSource/Characters/HuaYanHero/SK_HuaYan.blend",
+  "pinnedInputs": {
+    "ArtSource/Characters/Shuangjin/HuaYan/SK_HuaYan_Shuangjin.blend": "8503c155ba026d77a70f47e8c1801514a8eaa9da6115d2ef9f6a120df49cf070",
+    "Staging/Characters/Shuangjin/HuaYan/SK_HuaYan_Shuangjin.fbx": "aa5a2cedfc19babdd574f57e512684b8325a87140c09c1484c06f928777cdad8",
+    "ArtSource/Characters/HuaYanHero/loose_hair.json": "e06c9d1c09ef247e3872a136f8c48f8822236559dc538c0c5784d942f4ff281d"
+  },
+  "sha256": {
+    "SK_HuaYan_Shuangjin.blend": "8503c155ba026d77a70f47e8c1801514a8eaa9da6115d2ef9f6a120df49cf070",
+    "SK_HuaYan_Shuangjin.fbx": "aa5a2cedfc19babdd574f57e512684b8325a87140c09c1484c06f928777cdad8",
+    "SK_HuaYan.blend": "7404d1c2389e1132322db39ce39ead7cf4d76a2c9c246287bca8ae1c3ff33cd0",
+    "SK_HuaYan.fbx": "2310797758763db51b5ebff5d00cb00a4ce6788d7cdac5632635d2ce01361783",
+    "loose_hair.json": "66a27eb2e0bdcb0583c88f1b93f41c638d8730c042d6af15b37a908a717f8e4e"
+  },
+  "gameAsset": {
+    "readWith": "Unreal 5.8.4-58902052+++UE5+Release-5.8",
+    "mesh": {
+      "asset": "Content/Characters/HuaYan/SK_HuaYan.uasset",
+      "sha256": "392adb178943f3c91c88a2ea7e7a9e4d5d73d9b3f5ad1019d15100af908552dc"
+    },
+    "skeleton": {
+      "asset": "Content/Characters/HuaYan/SKEL_HuaYan.uasset",
+      "sha256": "42725d490d31fc4e35840a84b7bb2b88b2e4b3e372b1c8796c3e0ff495e74119"
+    },
+    "importedFrom": [
+      {
+        "file": "SK_HuaYan.fbx",
+        "md5": "7e3d521444cc5bb1455e28c6b2154fac"
+      }
+    ],
+    "stored": {
+      "againstApprovedBlend": {
+        "vertices": 97247,
+        "faces": 189974,
+        "maxPositionDeltaMm": 0.000286,
+        "maxUvDelta": 5.960464477539063e-08,
+        "changedUvFaces": 0,
+        "changedSlots": 0,
+        "unknownFaces": 0,
+        "colourFaces": 60780,
+        "maxColourDelta": 0.003921
+      },
+      "againstApprovedFbx": {
+        "vertices": 97247,
+        "faces": 189974,
+        "maxPositionDeltaMm": 9.6e-05,
+        "maxUvDelta": 5.960464477539063e-08,
+        "changedUvFaces": 0,
+        "changedSlots": 0,
+        "unknownFaces": 0,
+        "maxNormalDegrees": 0.0337
+      },
+      "againstStagedFbx": {
+        "vertices": 97247,
+        "faces": 189974,
+        "maxPositionDeltaMm": 9.6e-05,
+        "maxUvDelta": 5.960464477539063e-08,
+        "changedUvFaces": 0,
+        "changedSlots": 0,
+        "unknownFaces": 0,
+        "maxNormalDegrees": 0.0337,
+        "colourFaces": 189974,
+        "maxColourDelta": 0.003922
+      },
+      "changedWeights": {
+        "total": 12414,
+        "looseHair": 7601,
+        "sandalsAndAnkles": 4813,
+        "anywhereElse": 0,
+        "mayChange": 9037,
+        "largestDifferenceElsewhere": 2.1672574803233147e-05
+      },
+      "againstProvenRig": {
+        "largestDifference": 2.1696090698242188e-05
+      }
+    },
+    "exportedByUnreal": {
+      "vertices": 145332,
+      "faces": 189974,
+      "maxPositionDeltaMm": 0.000289,
+      "maxWeightDelta": 0.0,
+      "weightSums": [
+        1.0,
+        1.0
+      ],
+      "maxUvDelta": 5.960464477539063e-08,
+      "facesPerSlot": {
+        "M_SJ_Damask": 60780,
+        "M_SJ_HuaYan_Body": 110772,
+        "M_SJ_HuaYan_HairCard": 4440,
+        "M_SJ_HuaYan_Jewelry": 13982
+      }
+    },
+    "textures": {
+      "Content/Characters/HuaYan/Textures/T_HuaYan_Body_D.uasset": {
+        "sha256": "ced98477cc87058bdef3f6bd30ffd00d460e9d5b8608f07b8eaacacdf8379834",
+        "approved": "Staging/Characters/Shuangjin/HuaYan/Textures/T_HuaYan_Body_D.png",
+        "pixels": 16777216,
+        "changedPixels": 0
+      },
+      "Content/Characters/HuaYan/Textures/T_HuaYan_Body_MSK.uasset": {
+        "sha256": "f2e0665f781be15e68ef31588d2dbb8f3b903f49c32bd086b29ed68e52184864",
+        "approved": "Staging/Characters/Shuangjin/HuaYan/Textures/T_HuaYan_Body_MSK.png",
+        "pixels": 16777216,
+        "changedPixels": 0
+      },
+      "Content/Characters/HuaYan/Textures/T_HuaYan_Body_N.uasset": {
+        "sha256": "61e6b29819963d196bd9f2901b1edf9b2c336b611ba2784f93a71d8e881b98b7",
+        "approved": "Staging/Characters/Shuangjin/HuaYan/Textures/T_HuaYan_Body_N.png",
+        "pixels": 16777216,
+        "changedPixels": 0
+      },
+      "Content/Characters/HuaYan/Textures/T_HuaYan_Body_ORM.uasset": {
+        "sha256": "8a6b63715cff543f42777cb30751ee4cb52dba23cd1a600d9982f947ff9d47c1",
+        "approved": "Staging/Characters/Shuangjin/HuaYan/Textures/T_HuaYan_Body_ORM.png",
+        "pixels": 16777216,
+        "changedPixels": 0
+      },
+      "Content/Characters/HuaYan/Textures/T_HuaYan_HairCard_D.uasset": {
+        "sha256": "949e2622df3acb81c98ed201f4aa7266e82d76db18c7b41a1bd11ff79c66b6a3",
+        "approved": "Staging/Characters/Shuangjin/HuaYan/Textures/T_HuaYan_HairCard_D.png",
+        "pixels": 4194304,
+        "changedPixels": 0
+      },
+      "Content/Characters/HuaYan/Textures/T_HuaYan_HairCard_N.uasset": {
+        "sha256": "fcf6497a30adf8d0c88dac1e29daa0ec1f15f122535936e3b9de14e78cee242c",
+        "approved": "Staging/Characters/Shuangjin/HuaYan/Textures/T_HuaYan_HairCard_N.png",
+        "pixels": 4194304,
+        "changedPixels": 0
+      },
+      "Content/Characters/HuaYan/Textures/T_HuaYan_HairCard_ORM.uasset": {
+        "sha256": "dbcfc52a96334b0d0cb785132441385f8503c8e8efded1110ca2676d50c1e620",
+        "approved": "Staging/Characters/Shuangjin/HuaYan/Textures/T_HuaYan_HairCard_ORM.png",
+        "pixels": 4194304,
+        "changedPixels": 0
+      },
+      "Content/Characters/HuaYan/Textures/T_HuaYan_Jewelry_D.uasset": {
+        "sha256": "ad177304c44f8391464dcc85fec4001f1c0face98828f9bd625c4581e1e51b17",
+        "approved": "Staging/Characters/Shuangjin/HuaYan/Textures/T_HuaYan_Jewelry_D.png",
+        "pixels": 4194304,
+        "changedPixels": 0
+      },
+      "Content/Characters/HuaYan/Textures/T_HuaYan_Jewelry_N.uasset": {
+        "sha256": "a854c3602e561cdf5fcab57b7370e7ad3ce1079173125b4d689b0a7b6fbe4ce6",
+        "approved": "Staging/Characters/Shuangjin/HuaYan/Textures/T_HuaYan_Jewelry_N.png",
+        "pixels": 4194304,
+        "changedPixels": 0
+      },
+      "Content/Characters/HuaYan/Textures/T_HuaYan_Jewelry_ORM.uasset": {
+        "sha256": "d7752684c32da692cc86fd8f61f2c638bcb13eb7f12f1868a2607a8f840f4e83",
+        "approved": "Staging/Characters/Shuangjin/HuaYan/Textures/T_HuaYan_Jewelry_ORM.png",
+        "pixels": 4194304,
+        "changedPixels": 0
+      },
+      "Content/Characters/HuaYan/Textures/T_SJ_Damask_D.uasset": {
+        "sha256": "18ae4cf0fcac149bd5b3de72cc371b77ed38000345e07b539f90704d86c45fef",
+        "approved": "Staging/Characters/Shuangjin/Textures/T_SJ_Damask_D.png",
+        "pixels": 262144,
+        "changedPixels": 0
+      },
+      "Content/Characters/HuaYan/Textures/T_SJ_Damask_N.uasset": {
+        "sha256": "6bb97713c91634efecdf8f4a8978b4f475dee106688d117ddac078886aac4b83",
+        "approved": "Staging/Characters/Shuangjin/Textures/T_SJ_Damask_N.png",
+        "pixels": 262144,
+        "changedPixels": 0
+      },
+      "Content/Characters/HuaYan/Textures/T_SJ_Damask_ORM.uasset": {
+        "sha256": "c0fb871643dcccb31c59510c70c3044e4b83bf72fdbe40448015df9adcb57c1c",
+        "approved": "Staging/Characters/Shuangjin/Textures/T_SJ_Damask_ORM.png",
+        "pixels": 262144,
+        "changedPixels": 0
+      }
+    },
+    "added": {
+      "Content/Characters/HuaYan/Textures/T_HuaYan_Worn_MSK.uasset": {
+        "sha256": "35e3d14e102be2d51feb0695d3d7a84f5cfe40c418e0bbd66852663da8b677c7",
+        "source": "Staging/Characters/HuaYan/Textures/T_HuaYan_Worn_MSK.png",
+        "sourceSha256": "5b6725f7257bfd67b6820a8e038504dd58448732cef5c67647ad6d12d376d7c2",
+        "pixels": 16777216,
+        "changedPixels": 0,
+        "status": "added, replaces no approved file"
+      }
+    },
+    "materials": {
+      "Content/Characters/HuaYan/Materials/MI_HuaYan_Body.uasset": {
+        "sha256": "bee47555e13ed1f51b55c245ca78cf8ec4c8726c8ade2a362147536809cecedb"
+      },
+      "Content/Characters/HuaYan/Materials/MI_HuaYan_Eye.uasset": {
+        "sha256": "6df3f36899ecaac9beb91652b8798a13ab65a95ef9816d625e5a92d9cb649c7b"
+      },
+      "Content/Characters/HuaYan/Materials/MI_HuaYan_Hair.uasset": {
+        "sha256": "9adb17ef35ee503d14299f1e0a245cbb23effba7430ce37fe8d4364a604f038e"
+      },
+      "Content/Characters/HuaYan/Materials/MI_HuaYan_HairCard.uasset": {
+        "sha256": "d0f34f337897fef3b28bd91c6311a04c44abafbc877af45492644df4327af55b"
+      },
+      "Content/Characters/HuaYan/Materials/MI_HuaYan_Jewelry.uasset": {
+        "sha256": "4e16fc341f80e78277e2865f004c23929a491e2209aacb1cce23487bd1747f01"
+      },
+      "Content/Characters/HuaYan/Materials/MI_HuaYan_Lashes.uasset": {
+        "sha256": "be9507faf2294a8220f8b5dfb14e88d98efd509ee6ed129164aabf23ce0ff466"
+      },
+      "Content/Characters/HuaYan/Materials/MI_HuaYan_Strands.uasset": {
+        "sha256": "1af91ba01f0999c2bac521c480499718af123988f950d7eec43b04fb8b5807d0"
+      },
+      "Content/Characters/HuaYan/Materials/M_HuaYan_Body.uasset": {
+        "sha256": "8c1c141ff6a5a9b6e20047b4913a2a5b897d4d205ed7324a00965751dd692cc7"
+      },
+      "Content/Characters/HuaYan/Materials/M_HuaYan_Eye.uasset": {
+        "sha256": "f3b51ae27cdce521562b63158f582430275153dbe442748a146b2aa337e59062"
+      },
+      "Content/Characters/HuaYan/Materials/M_HuaYan_Hair.uasset": {
+        "sha256": "a8baec1248cadd494acce64b1f42b1225aaa166e10b20326dc445e7c1c699887"
+      },
+      "Content/Characters/HuaYan/Materials/M_HuaYan_HairCard.uasset": {
+        "sha256": "fabf30a06bada73220e58cd90c78523f770b4bf4fdf7fb5a110d83042f20b095"
+      },
+      "Content/Characters/HuaYan/Materials/M_HuaYan_Jewelry.uasset": {
+        "sha256": "d2b729e55cd62ac8c2e5aa2096e81d810b42a72d7b15af25af405a31b34d58d1"
+      },
+      "Content/Characters/HuaYan/Materials/M_HuaYan_Lashes.uasset": {
+        "sha256": "3989f0ecd5a79948ae4f944a7ff1bed3c5e182355d036d58989ae3fb61dd5624"
+      },
+      "Content/Characters/HuaYan/Materials/M_HuaYan_Strands.uasset": {
+        "sha256": "d90f5b357f26abb5801c00ca0756f6e18c856edf3ff30a3c440bb6d4290a4236"
+      }
+    },
+    "allowedRounding": {
+      "positionMm": 0.01,
+      "uv": 5e-06,
+      "weight": 0.0001,
+      "normalDegrees": 0.1
+    }
+  },
+  "meshes": {
+    "BodyClean": {
+      "vertices": 66189,
+      "corners": 387582,
+      "maxPositionDeltaMm": 0.0,
+      "changedUvCorners": 0,
+      "changedSlots": 0,
+      "maxNormalDelta": 0.0,
+      "changedWeights": {
+        "total": 11343,
+        "looseHair": 6530,
+        "sandalsAndAnkles": 4813,
+        "anywhereElse": 0,
+        "mayChange": 7903,
+        "largestDifferenceElsewhere": 0.0
+      },
+      "influences": [
+        1,
+        4
+      ]
+    },
+    "HuaYan_Lashes": {
+      "vertices": 31058,
+      "corners": 122440,
+      "maxPositionDeltaMm": 0.0,
+      "changedUvCorners": 0,
+      "changedSlots": 0,
+      "maxNormalDelta": 0.0,
+      "changedWeights": {
+        "total": 1071,
+        "looseHair": 1071,
+        "sandalsAndAnkles": 0,
+        "anywhereElse": 0,
+        "mayChange": 1134,
+        "largestDifferenceElsewhere": 0.0
+      },
+      "influences": [
+        1,
+        3
+      ]
+    }
+  },
+  "joints": {
+    "kept": 89,
+    "maxRestDeltaMm": 0.0001348,
+    "maxRestTurnDegrees": 0.000592,
+    "added": [
+      "hair_back_01",
+      "hair_back_02",
+      "hair_back_03",
+      "hair_back_04",
+      "hair_back_05",
+      "hair_back_06",
+      "hair_backl_01",
+      "hair_backl_02",
+      "hair_backl_03",
+      "hair_backl_04",
+      "hair_backl_05",
+      "hair_backl_06",
+      "hair_backr_01",
+      "hair_backr_02",
+      "hair_backr_03",
+      "hair_backr_04",
+      "hair_backr_05",
+      "hair_backr_06",
+      "hair_outl_01",
+      "hair_outl_02",
+      "hair_outl_03",
+      "hair_outl_04",
+      "hair_outl_05",
+      "hair_outl_06",
+      "hair_outr_01",
+      "hair_outr_02",
+      "hair_outr_03",
+      "hair_outr_04",
+      "hair_outr_05",
+      "hair_outr_06",
+      "hair_sidel_01",
+      "hair_sidel_02",
+      "hair_sidel_03",
+      "hair_sidel_04",
+      "hair_sidel_05",
+      "hair_sider_01",
+      "hair_sider_02",
+      "hair_sider_03",
+      "hair_sider_04",
+      "hair_sider_05"
+    ]
+  },
+  "textures": {
+    "packedCompared": 13,
+    "staged": {
+      "Staging/Characters/Shuangjin/HuaYan/Textures/T_HuaYan_Body_D.png": "a4728a74ce7c67d014bdbc62116f5328658d664f9add27683348da914bf15028",
+      "Staging/Characters/Shuangjin/HuaYan/Textures/T_HuaYan_Body_MSK.png": "d6cffad384eb3c36e8178a1bf2442cd51343a94aacfefe61fe2c8108dd8f4461",
+      "Staging/Characters/Shuangjin/HuaYan/Textures/T_HuaYan_Body_N.png": "603e3887a1d55791cce24305232e427a50f82e5a944a739a3a4a921f9fd408f0",
+      "Staging/Characters/Shuangjin/HuaYan/Textures/T_HuaYan_Body_ORM.png": "3c0bf3ad4bee2648cb9ce3e41f5eeda4de9c7c33d30e7299e2c729576d7683c2",
+      "Staging/Characters/Shuangjin/HuaYan/Textures/T_HuaYan_HairCard_D.png": "458f9908bba33e7a955de6c39b2505e028290bcc01e0cfda0f5f5c2eed611688",
+      "Staging/Characters/Shuangjin/HuaYan/Textures/T_HuaYan_HairCard_N.png": "fa5a8b2f1dbd5d8804475a4bae325c89dbe5690ac83a2cf2a0c58b9d0fb40e4f",
+      "Staging/Characters/Shuangjin/HuaYan/Textures/T_HuaYan_HairCard_ORM.png": "6784ceecea924c092536441aad49f7aa52c7a9449a33a5214dab507c55ca6594",
+      "Staging/Characters/Shuangjin/HuaYan/Textures/T_HuaYan_Jewelry_D.png": "5372f4bc3901af7dac446cfeadfcdb759aec2108fb90cc46fa9fec0b223e4f4d",
+      "Staging/Characters/Shuangjin/HuaYan/Textures/T_HuaYan_Jewelry_N.png": "04dadd86555e7118bf4b62fface324d26e7ff729859b9d58f1c345d8fb7b6ea3",
+      "Staging/Characters/Shuangjin/HuaYan/Textures/T_HuaYan_Jewelry_ORM.png": "627c4333d9d7ded3375a6252b1986040c3562dbf31833d7800781bf8d6839599",
+      "Staging/Characters/Shuangjin/Textures/T_SJ_Damask_D.png": "a9ced0db4d21218261965b2a83be66294596f7bf9026473e2266cb6ecde036e9",
+      "Staging/Characters/Shuangjin/Textures/T_SJ_Damask_N.png": "44d571cce858a7370d9451cf259466335b17275ee88b1b696ca3b29150574c66",
+      "Staging/Characters/Shuangjin/Textures/T_SJ_Damask_ORM.png": "dadbaec02226d9208f935dbe54e0df740b652636be656152884d798c2e079da2"
+    }
+  },
+  "fbx": {
+    "vertices": 97247,
+    "faces": 189974,
+    "maxPositionDeltaMm": 0.0,
+    "maxUvDelta": 0.0,
+    "changedUvFaces": 0,
+    "changedSlots": 0,
+    "unknownFaces": 0,
+    "maxNormalDegrees": 0.0,
+    "coloursAgainstStudy": {
+      "colourFaces": 60780,
+      "maxColourDelta": 0.0
+    },
+    "md5": "76fd1e807702b4794845476d0c583fd5",
+    "changedWeights": {
+      "total": 12414,
+      "looseHair": 7601,
+      "sandalsAndAnkles": 4813,
+      "anywhereElse": 0,
+      "mayChange": 9037,
+      "largestDifferenceElsewhere": 0.0
+    },
+    "againstProvenRig": {
+      "largestDifference": 0.0
+    }
+  },
+  "wrongCopiesRefused": {
+    "a hair joint pulls the costume by 1%": true,
+    "the thigh gets 1% of another joint": true,
+    "a sandal takes weight from the wrong leg": true,
+    "a copy loses the proven weights": true,
+    "one vertex moves 0.02 mm": true,
+    "one UV slides by 0.0001": true,
+    "one normal bends by a degree": true,
+    "one face changes material": true,
+    "one face is doubled and one lost": true,
+    "one strand fades by 5%": true,
+    "a material number changes": true,
+    "a material colour changes": true,
+    "the fleck repair is on": true,
+    "the crease repair is on": true,
+    "the record itself allows a repair": true,
+    "an input file is not the pinned one": true
+  },
+  "limitMm": 0.01,
+  "errors": [],
+  "passed": true
+}

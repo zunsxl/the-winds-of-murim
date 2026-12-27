@@ -692,6 +692,56 @@ bool FMurimModalInputIsolationT10Test::RunTest(const FString& Parameters)
 	return !HasAnyErrors();
 }
 
+namespace
+{
+// The hero rows of the Camera tab (v0.3.0): defaults, live apply, limits, saving and reset.
+void VerifyHeroCameraRowsT11(FAutomationTestBase& Test, UMurimSettingsModalWidget* Modal, const FString& TempIni)
+{
+	UMurimUserSettings* Settings = UMurimUserSettings::Get();
+	const FMurimHeroCameraOptions Fresh = UMurimUserSettings::GetHeroCameraOptions();
+	Test.TestTrue(TEXT("T-ENG-11 Hero defaults: 75 degrees, 3.5 m, no recentring, right shoulder, blur on"),
+	              Fresh.FovDeg == 75.0 && Fresh.DistanceScale == 1.0 && !Fresh.bRecenter && !Fresh.bLeftShoulder &&
+	                  Fresh.bMotionBlur);
+	Test.TestFalse(TEXT("T-ENG-11 Sprint is held by default"), Settings->IsSprintToggleEnabled());
+	Test.TestTrue(TEXT("T-ENG-11 Settings and camera agree on the limits"),
+	              MurimHeroSettingLimits::MinFovDeg == FMurimHeroCameraConfig{}.MinFovDeg &&
+	                  MurimHeroSettingLimits::MaxFovDeg == FMurimHeroCameraConfig{}.MaxFovDeg &&
+	                  FMath::IsNearlyEqual(MurimHeroSettingLimits::MinDistanceScale,
+	                                       static_cast<float>(FMurimHeroCameraConfig{}.MinDistanceScale)) &&
+	                  FMath::IsNearlyEqual(MurimHeroSettingLimits::MaxDistanceScale,
+	                                       static_cast<float>(FMurimHeroCameraConfig{}.MaxDistanceScale)));
+	int32 Broadcasts = 0;
+	const FDelegateHandle Handle = Settings->OnSettingsChanged().AddLambda([&Broadcasts]() { ++Broadcasts; });
+	Modal->SetHeroFovDeg(200.0f);
+	Test.TestEqual(TEXT("T-ENG-11 Field of view stops at 95"), Modal->GetHeroFovReadoutText(), FString(TEXT("95\u00B0")));
+	Modal->SetHeroFovDeg(85.0f);
+	Modal->SetHeroDistanceScale(1.2f);
+	Modal->SetHeroRecenter(true);
+	Modal->SetHeroLeftShoulder(true);
+	Modal->SetHeroMotionBlur(false);
+	Modal->SetHeroSprintToggle(true);
+	Settings->OnSettingsChanged().Remove(Handle);
+	Test.TestEqual(TEXT("T-ENG-11 Every hero change is announced"), Broadcasts, 7);
+	Test.TestEqual(TEXT("T-ENG-11 Distance readout"), Modal->GetHeroDistanceReadoutText(), FString(TEXT("4.20 m")));
+
+	const FMurimHeroCameraOptions Live = UMurimUserSettings::GetHeroCameraOptions();
+	Test.TestTrue(TEXT("T-ENG-11 Hero choices apply at once"),
+	              Live.FovDeg == 85.0 && FMath::IsNearlyEqual(Live.DistanceScale, 1.2, 1e-4) && Live.bRecenter &&
+	                  Live.bLeftShoulder && !Live.bMotionBlur && Settings->IsSprintToggleEnabled());
+	UMurimUserSettings* Reader = NewObject<UMurimUserSettings>();
+	Reader->LoadFromConfig(TempIni);
+	const FMurimHeroUserSettings Saved = Reader->GetHeroUserSettings();
+	Test.TestTrue(TEXT("T-ENG-11 Hero choices are saved"),
+	              Saved.FovDeg == 85.0f && FMath::IsNearlyEqual(Saved.DistanceScale, 1.2f, 1e-4f) && Saved.bRecenter &&
+	                  Saved.bLeftShoulder && !Saved.bMotionBlur && Saved.bSprintToggle);
+	for (const UWidget* Widget : Modal->GetHeroSettingWidgets())
+	{
+		Test.TestNotNull(TEXT("T-ENG-11 Hero row widget"), Widget);
+	}
+	Settings->SetHeroUserSettings(FMurimHeroUserSettings{}, TempIni);
+}
+} // namespace
+
 // T-ENG-11: Settings modal (4 tabs, 5 presets, 3 Camera prefs, Controls Ref, Esc back), Pass Time modal, Reticle, and 5
 // ART-014 states.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimSettingsPassTimeAndStatesT11Test,
@@ -747,6 +797,12 @@ bool FMurimSettingsPassTimeAndStatesT11Test::RunTest(const FString& Parameters)
 	TestTrue(TEXT("T-ENG-11 InvertLookY applied immediately"), Settings->IsInvertLookYEnabled());
 	TestTrue(TEXT("T-ENG-11 BaseFlightSpeed applied immediately"),
 	         FMath::IsNearlyEqual(Settings->GetBaseFlightSpeedCmPerSec(), 1200.0f, 0.1f));
+
+	Settings->SetHeroUserSettings(FMurimHeroUserSettings{}, TempIni);
+	VerifyHeroCameraRowsT11(*this, Modal, TempIni);
+	TestTrue(TEXT("T-ENG-11 Hero rows leave the shared camera settings alone"),
+	         FMath::IsNearlyEqual(Settings->GetBaseFlightSpeedCmPerSec(), 1200.0f, 0.1f) &&
+	             Settings->IsInvertLookYEnabled());
 
 	Modal->SelectTab(EMurimSettingsTab::ControlsReference);
 	TestEqual(TEXT("T-ENG-11 Controls Reference has 12 rows"), Modal->GetControlsReferenceRowCount(), 12);

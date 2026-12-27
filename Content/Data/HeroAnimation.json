@@ -1,0 +1,396 @@
+{
+  "schemaVersion": 1,
+  "clips": [
+    {
+      "name": "Walk",
+      "asset": "A_HuaYan_Walk",
+      "loop": true,
+      "durationSec": 1.05,
+      "speedCmPerSec": 140.35,
+      "strideCm": 147.37,
+      "left": [
+        [0.0, 0.6]
+      ],
+      "right": [
+        [0.0, 0.1],
+        [0.5, 1.0]
+      ]
+    },
+    {
+      "name": "Jog",
+      "asset": "A_HuaYan_Jog",
+      "loop": true,
+      "durationSec": 0.6667,
+      "speedCmPerSec": 380.0,
+      "strideCm": 253.33,
+      "left": [
+        [0.0, 0.32]
+      ],
+      "right": [
+        [0.5, 0.82]
+      ]
+    },
+    {
+      "name": "Sprint",
+      "asset": "A_HuaYan_Sprint",
+      "loop": true,
+      "durationSec": 0.5333,
+      "speedCmPerSec": 590.0,
+      "strideCm": 314.67,
+      "left": [
+        [0.0, 0.265]
+      ],
+      "right": [
+        [0.5, 0.765]
+      ]
+    },
+    {
+      "name": "StairUpWalk",
+      "asset": "A_HuaYan_StairUpWalk",
+      "loop": true,
+      "durationSec": 1.0,
+      "speedCmPerSec": 59.0,
+      "strideCm": 59.0,
+      "left": [
+        [0.0, 0.6]
+      ],
+      "right": [
+        [0.0, 0.1],
+        [0.5, 1.0]
+      ]
+    },
+    {
+      "name": "StairDownWalk",
+      "asset": "A_HuaYan_StairDownWalk",
+      "loop": true,
+      "durationSec": 1.0,
+      "speedCmPerSec": 59.0,
+      "strideCm": 59.0,
+      "left": [
+        [0.0, 0.6]
+      ],
+      "right": [
+        [0.0, 0.1],
+        [0.5, 1.0]
+      ]
+    },
+    {
+      "name": "StairUpJog",
+      "asset": "A_HuaYan_StairUpJog",
+      "loop": true,
+      "durationSec": 0.6667,
+      "speedCmPerSec": 177.0,
+      "strideCm": 118.0,
+      "left": [
+        [0.0, 0.38]
+      ],
+      "right": [
+        [0.5, 0.88]
+      ]
+    },
+    {
+      "name": "StairDownJog",
+      "asset": "A_HuaYan_StairDownJog",
+      "loop": true,
+      "durationSec": 0.6667,
+      "speedCmPerSec": 177.0,
+      "strideCm": 118.0,
+      "left": [
+        [0.0, 0.36]
+      ],
+      "right": [
+        [0.5, 0.86]
+      ]
+    },
+    {
+      "name": "StairUpSprint",
+      "asset": "A_HuaYan_StairUpSprint",
+      "loop": true,
+      "durationSec": 0.5333,
+      "speedCmPerSec": 331.88,
+      "strideCm": 177.0,
+      "left": [
+        [0.0, 0.31]
+      ],
+      "right": [
+        [0.5, 0.81]
+      ]
+    },
+    {
+      "name": "StairDownSprint",
+      "asset": "A_HuaYan_StairDownSprint",
+      "loop": true,
+      "durationSec": 0.5333,
+      "speedCmPerSec": 331.88,
+      "strideCm": 177.0,
+      "left": [
+        [0.0, 0.32]
+      ],
+      "right": [
+        [0.5, 0.82]
+      ]
+    },
+    {
+      "name": "Idle",
+      "asset": "A_HuaYan_Idle",
+      "loop": true,
+      "durationSec": 8.0,
+      "speedCmPerSec": 0.0,
+      "strideCm": 0.0,
+      "left": [
+        [0.0, 1.0]
+      ],
+      "right": [
+        [0.0, 1.0]
+      ]
+    },
+    {
+      "name": "IdleShift",
+      "asset": "A_HuaYan_IdleShift",
+      "loop": false,
+      "durationSec": 3.5,
+      "speedCmPerSec": 0.0,
+      "strideCm": 0.0,
+      "left": [
+        [0.0, 1.0]
+      ],
+      "right": [
+        [0.0, 1.0]
+      ]
+    },
+    {
+      "name": "JogStart",
+      "asset": "A_HuaYan_JogStart",
+      "loop": false,
+      "durationSec": 0.6667,
+      "speedCmPerSec": 380.0,
+      "strideCm": 205.83,
+      "left": [
+        [0.0, 0.405]
+      ],
+      "right": [
+        [0.0, 0.09],
+        [0.5, 0.82]
+      ]
+    },
+    {
+      "name": "SprintStart",
+      "asset": "A_HuaYan_SprintStart",
+      "loop": false,
+      "durationSec": 0.95,
+      "speedCmPerSec": 590.0,
+      "strideCm": 448.4,
+      "left": [
+        [0.0, 0.2526],
+        [0.4386, 0.5874]
+      ],
+      "right": [
+        [0.0, 0.0474],
+        [0.2158, 0.3737],
+        [0.7193, 0.8681]
+      ]
+    },
+    {
+      "name": "JogStopL",
+      "asset": "A_HuaYan_JogStopL",
+      "loop": false,
+      "durationSec": 1.1,
+      "speedCmPerSec": 380.0,
+      "strideCm": 38.0,
+      "left": [
+        [0.0, 0.4273],
+        [0.6182, 1.0]
+      ],
+      "right": [
+        [0.2136, 1.0]
+      ]
+    },
+    {
+      "name": "JogStopR",
+      "asset": "A_HuaYan_JogStopR",
+      "loop": false,
+      "durationSec": 1.1,
+      "speedCmPerSec": 380.0,
+      "strideCm": 38.0,
+      "left": [
+        [0.2136, 1.0]
+      ],
+      "right": [
+        [0.0, 0.4273],
+        [0.6182, 1.0]
+      ]
+    },
+    {
+      "name": "SprintStopL",
+      "asset": "A_HuaYan_SprintStopL",
+      "loop": false,
+      "durationSec": 1.25,
+      "speedCmPerSec": 590.0,
+      "strideCm": 73.75,
+      "left": [
+        [0.0, 0.148],
+        [0.32, 1.0]
+      ],
+      "right": [
+        [0.12, 0.448],
+        [0.632, 1.0]
+      ]
+    },
+    {
+      "name": "SprintStopR",
+      "asset": "A_HuaYan_SprintStopR",
+      "loop": false,
+      "durationSec": 1.25,
+      "speedCmPerSec": 590.0,
+      "strideCm": 73.75,
+      "left": [
+        [0.12, 0.448],
+        [0.632, 1.0]
+      ],
+      "right": [
+        [0.0, 0.148],
+        [0.32, 1.0]
+      ]
+    },
+    {
+      "name": "PivotL",
+      "asset": "A_HuaYan_PivotL",
+      "loop": false,
+      "durationSec": 0.65,
+      "speedCmPerSec": 590.0,
+      "strideCm": 38.35,
+      "left": [
+        [0.2538, 0.6538]
+      ],
+      "right": [
+        [0.0, 0.1769],
+        [0.4846, 0.7462]
+      ]
+    },
+    {
+      "name": "PivotR",
+      "asset": "A_HuaYan_PivotR",
+      "loop": false,
+      "durationSec": 0.65,
+      "speedCmPerSec": 590.0,
+      "strideCm": 38.35,
+      "left": [
+        [0.0, 0.1769],
+        [0.4846, 0.7462]
+      ],
+      "right": [
+        [0.2538, 0.6538]
+      ]
+    },
+    {
+      "name": "TurnL90",
+      "asset": "A_HuaYan_TurnL90",
+      "loop": false,
+      "durationSec": 0.7,
+      "speedCmPerSec": 0.0,
+      "strideCm": 0.0,
+      "left": [
+        [0.0, 0.1143],
+        [0.4, 1.0]
+      ],
+      "right": [
+        [0.0, 0.3857],
+        [0.7143, 1.0]
+      ]
+    },
+    {
+      "name": "TurnR90",
+      "asset": "A_HuaYan_TurnR90",
+      "loop": false,
+      "durationSec": 0.7,
+      "speedCmPerSec": 0.0,
+      "strideCm": 0.0,
+      "left": [
+        [0.0, 0.3857],
+        [0.7143, 1.0]
+      ],
+      "right": [
+        [0.0, 0.1143],
+        [0.4, 1.0]
+      ]
+    },
+    {
+      "name": "TurnL180",
+      "asset": "A_HuaYan_TurnL180",
+      "loop": false,
+      "durationSec": 1.0,
+      "speedCmPerSec": 0.0,
+      "strideCm": 0.0,
+      "left": [
+        [0.0, 0.1],
+        [0.31, 0.62],
+        [0.83, 1.0]
+      ],
+      "right": [
+        [0.0, 0.31],
+        [0.6, 1.0]
+      ]
+    },
+    {
+      "name": "TurnR180",
+      "asset": "A_HuaYan_TurnR180",
+      "loop": false,
+      "durationSec": 1.0,
+      "speedCmPerSec": 0.0,
+      "strideCm": 0.0,
+      "left": [
+        [0.0, 0.31],
+        [0.6, 1.0]
+      ],
+      "right": [
+        [0.0, 0.1],
+        [0.31, 0.62],
+        [0.83, 1.0]
+      ]
+    },
+    {
+      "name": "JumpRise",
+      "asset": "A_HuaYan_JumpRise",
+      "loop": false,
+      "durationSec": 0.3333,
+      "speedCmPerSec": 0.0,
+      "strideCm": 0.0,
+      "left": [],
+      "right": []
+    },
+    {
+      "name": "JumpRiseStand",
+      "asset": "A_HuaYan_JumpRiseStand",
+      "loop": false,
+      "durationSec": 0.3333,
+      "speedCmPerSec": 0.0,
+      "strideCm": 0.0,
+      "left": [],
+      "right": []
+    },
+    {
+      "name": "Fall",
+      "asset": "A_HuaYan_Fall",
+      "loop": true,
+      "durationSec": 0.8,
+      "speedCmPerSec": 0.0,
+      "strideCm": 0.0,
+      "left": [],
+      "right": []
+    },
+    {
+      "name": "Land",
+      "asset": "A_HuaYan_Land",
+      "loop": false,
+      "durationSec": 0.65,
+      "speedCmPerSec": 0.0,
+      "strideCm": 0.0,
+      "left": [
+        [0.0, 1.0]
+      ],
+      "right": [
+        [0.0, 1.0]
+      ]
+    }
+  ]
+}

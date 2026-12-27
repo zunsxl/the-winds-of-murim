@@ -570,6 +570,7 @@ bool FMurimCrossingsShadowsLeaveTest::RunTest(const FString& Parameters)
 		{
 			return false;
 		}
+		Mode->SetPlayMode(EMurimPlayMode::Inspection); // This test places the free camera itself
 		Mode->StartNewSession();
 		Lumen->Set(0, ECVF_SetByCode);
 		Weather->ForceClockState(1, EMurimSeason::Spring, 3, 21600);
@@ -632,6 +633,7 @@ bool FMurimCrossingsMapTest::RunTest(const FString& Parameters)
 	{
 		return false;
 	}
+	Mode->SetPlayMode(EMurimPlayMode::Inspection); // This test places the free camera itself
 	TestTrue(TEXT("The map selects its own data"),
 	         UMurimConfigFileLoader::GetActiveCityData() == EMurimCityData::Crossings);
 	TestTrue(TEXT("The city's atmosphere is active"), Weather->GetAtmosphereProfile().bActive);

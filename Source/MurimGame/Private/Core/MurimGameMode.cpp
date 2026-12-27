@@ -9,8 +9,14 @@
 #include "EngineUtils.h"
 #include "Framework/Application/SlateApplication.h"
 #include "GenericPlatform/GenericPlatformMisc.h"
+#include "Hero/MurimHeroCameraComponent.h"
+#include "Hero/MurimHeroCharacter.h"
+#include "Hero/MurimHeroMovementComponent.h"
 #include "Kismet/KismetSystemLibrary.h"
 #include "Misc/App.h"
+#include "Misc/CommandLine.h"
+#include "Misc/PackageName.h"
+#include "Misc/Parse.h"
 #include "PipelineStateCache.h"
 #include "Settings/MurimUserSettings.h"
 #include "UI/MurimTitleScreenWidget.h"
@@ -33,6 +39,10 @@ void AMurimGameMode::BeginPlay()
 	}
 
 	ReturnToTitle();
+	if (ChoosePlayMode() == EMurimPlayMode::Hero && EnsureHero())
+	{
+		ApplyPlayMode(); // Loaded and hidden behind the launch cover, so the first Start has nothing left to read
+	}
 	BeginPipelineHold();
 }
 
@@ -94,6 +104,7 @@ void AMurimGameMode::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	FTSTicker::RemoveTicker(PipelineHoldTicker);
 	PipelineHoldTicker.Reset();
 	CachedGhostCamera.Reset();
+	CachedHero.Reset();
 	Super::EndPlay(EndPlayReason);
 }
 
@@ -135,6 +146,120 @@ AMurimGhostCamera* AMurimGameMode::EnsureGhostCamera()
 		PC->SetGhostCamera(CachedGhostCamera.Get());
 	}
 	return CachedGhostCamera.Get();
+}
+
+AMurimHeroCharacter* AMurimGameMode::EnsureHero()
+{
+	UWorld* World = GetWorld();
+	if (!CachedHero.IsValid() && World)
+	{
+		FActorSpawnParameters SpawnParams;
+		SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		CachedHero = World->SpawnActor<AMurimHeroCharacter>(AMurimHeroCharacter::StaticClass(), FVector::ZeroVector,
+		                                                   FRotator::ZeroRotator, SpawnParams);
+	}
+	return CachedHero.Get();
+}
+
+EMurimPlayMode AMurimGameMode::ChoosePlayMode() const
+{
+	if (RequestedPlayMode.IsSet())
+	{
+		return RequestedPlayMode.GetValue();
+	}
+#if !UE_BUILD_SHIPPING
+	if (FParse::Param(FCommandLine::Get(), TEXT("MurimInspect")))
+	{
+		return EMurimPlayMode::Inspection;
+	}
+#endif
+	const UWorld* World = GetWorld();
+	return GetPlayModeForMap(World ? UWorld::RemovePIEPrefix(World->GetOutermost()->GetName()) : FString());
+}
+
+EMurimPlayMode AMurimGameMode::GetPlayModeForMap(const FString& MapPackage)
+{
+	// The hero belongs to the two-crossing city. The older maps have no ground checked for a body.
+	return MapPackage == MurimAssetPaths::CrossingsMap ? EMurimPlayMode::Hero : EMurimPlayMode::Inspection;
+}
+
+bool AMurimGameMode::IsHeroActive() const
+{
+	return PlayMode == EMurimPlayMode::Hero && SessionState != EMurimGameSessionState::TitleScreen && CachedHero.IsValid();
+}
+
+void AMurimGameMode::SetPlayMode(EMurimPlayMode NewMode)
+{
+	RequestedPlayMode = NewMode;
+	if (SessionState == EMurimGameSessionState::TitleScreen || NewMode == PlayMode)
+	{
+		return;
+	}
+	PlayMode = NewMode;
+	if (NewMode == EMurimPlayMode::Hero && EnsureHero() && !bHeroPlaced)
+	{
+		ReturnHeroToStart();
+	}
+	ApplyPlayMode();
+}
+
+void AMurimGameMode::TogglePlayMode()
+{
+	SetPlayMode(PlayMode == EMurimPlayMode::Hero ? EMurimPlayMode::Inspection : EMurimPlayMode::Hero);
+}
+
+void AMurimGameMode::ReturnHeroToStart()
+{
+	if (AMurimHeroCharacter* Hero = CachedHero.Get())
+	{
+		const FMurimHeroMovementConfig& Config = Hero->GetHeroMovement()->GetHeroConfig();
+		Hero->PlaceAt(FVector(Config.StartFeetCm.X, Config.StartFeetCm.Y, Config.StartFeetCm.Z), Config.StartYawDeg);
+		bHeroPlaced = true;
+	}
+}
+
+void AMurimGameMode::ApplyPlayMode()
+{
+	const bool bHero = IsHeroActive();
+	AMurimHeroCharacter* Hero = CachedHero.Get();
+	if (Hero)
+	{
+		Hero->SetActorHiddenInGame(!bHero);
+		Hero->SetActorEnableCollision(bHero);
+		Hero->SetSimulationPaused(!bHero || SessionState != EMurimGameSessionState::LiveCity);
+	}
+	if (AMurimGhostCamera* GhostCamera = CachedGhostCamera.Get())
+	{
+		GhostCamera->SetActorEnableCollision(!bHero); // Parked and unseen, it would still stop a body or a lens
+	}
+	const UWorld* World = GetWorld();
+	if (AMurimPlayerController* PC = World ? Cast<AMurimPlayerController>(World->GetFirstPlayerController()) : nullptr)
+	{
+		PC->SetControlledHero(bHero ? Hero : nullptr);
+	}
+}
+
+bool AMurimGameMode::GetViewPose(FMurimViewPose& OutPose) const
+{
+	if (IsHeroActive())
+	{
+		const FMurimHeroCameraPose& View = CachedHero->GetHeroCamera()->GetPose();
+		OutPose.LensCm = FVector(View.LensCm.X, View.LensCm.Y, View.LensCm.Z);
+		OutPose.BodyCm = CachedHero->GetActorLocation();
+		OutPose.YawDeg = View.YawDeg;
+		OutPose.PitchDeg = View.PitchDeg;
+		return true;
+	}
+	const AMurimGhostCamera* GhostCamera = CachedGhostCamera.Get();
+	if (!GhostCamera)
+	{
+		return false;
+	}
+	const FMurimGhostCameraPose& Pose = GhostCamera->GetPose();
+	OutPose.LensCm = OutPose.BodyCm = FVector(Pose.PositionCm.X, Pose.PositionCm.Y, Pose.PositionCm.Z);
+	OutPose.YawDeg = Pose.YawDeg;
+	OutPose.PitchDeg = Pose.PitchDeg;
+	return true;
 }
 
 namespace
@@ -185,6 +310,12 @@ void AMurimGameMode::StartNewSession()
 		GhostCamera->SnapToHome(SavedBaseSpeed);
 		GhostCamera->ResetCameraMotion();
 	}
+	bHeroPlaced = false; // A new session never finds her where the last one ended
+	PlayMode = ChoosePlayMode();
+	if (PlayMode == EMurimPlayMode::Hero && EnsureHero())
+	{
+		ReturnHeroToStart();
+	}
 	TransitionSessionState(EMurimGameSessionState::LiveCity);
 }
 
@@ -192,6 +323,7 @@ void AMurimGameMode::ReturnToTitle()
 {
 	bQuitRequested = false;
 	SettingsCaller = EMurimModalCaller::None;
+	PlayMode = EMurimPlayMode::Inspection; // Settings opened from the title keep the harbour view
 	SetHudHidden(false);
 
 	if (UWorld* World = GetWorld())
@@ -402,6 +534,7 @@ void AMurimGameMode::RequestQuit()
 void AMurimGameMode::TransitionSessionState(EMurimGameSessionState NewState)
 {
 	SessionState = NewState;
+	ApplyPlayMode();
 	if (UWorld* World = GetWorld())
 	{
 		if (AMurimPlayerController* PC = Cast<AMurimPlayerController>(World->GetFirstPlayerController()))

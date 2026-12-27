@@ -15,6 +15,7 @@ class ADirectionalLight;
 class AExponentialHeightFog;
 class AMurimBerthActor;
 class AMurimGhostCamera;
+class UMurimDoorRegistrySubsystem;
 class AMurimInteriorShelterVolume;
 class APostProcessVolume;
 class ASkyLight;
@@ -218,6 +219,11 @@ public:
 	{
 		return bTitleScreenMode;
 	}
+	/** A shed is a roof on posts. It keeps the rain off, and neither the light nor the view treats it as a room. */
+	bool IsOpenAirBuilding(const FString& BuildingId) const
+	{
+		return OpenAirBuildingIds.Contains(BuildingId);
+	}
 	bool IsCameraSheltered() const
 	{
 		return LastCameraShelterAlpha > 0.25f;
@@ -341,6 +347,10 @@ private:
 	float ComputeLocalVfxSpawnRate(ESJLocalVfxKind Kind) const;
 	void DeactivateInactiveWeatherVfx() const;
 	AMurimGhostCamera* ResolveGhostCameraCached();
+	/** The view in use. Falls back to the free camera in a world without the game mode. */
+	bool ResolveViewPose(FMurimViewPose& OutPose);
+	/** Doors make way for whoever is there: the hero's body or the free camera. */
+	void StepDoors(UMurimDoorRegistrySubsystem& Doors, float DeltaTime);
 	void HandleApplicationDeactivated();
 	void SyncWorldPauseState() const;
 
