@@ -573,6 +573,9 @@ class DataIntegrityDI3Tests(unittest.TestCase):
 # TI-1 & TI-2 Tests
 # ---------------------------------------------------------------------------
 
+VERIFICATION_SCRIPTS = ".agents/skills/verification-pipeline/scripts"
+
+
 class TestImpactGateTests(unittest.TestCase):
     _git_tpl_tmp: tempfile.TemporaryDirectory[str]
     _empty_git_dir: Path
@@ -636,6 +639,7 @@ class TestImpactGateTests(unittest.TestCase):
                 ".agents/skills/release-pipeline/scripts/test_release_pipeline_gates.py",
                 ".agents/skills/release-pipeline/scripts/test_release_pipeline_release.py",
                 ".agents/skills/release-pipeline/scripts/test_release_pipeline_remediation.py",
+                *(p.relative_to(REPO_ROOT).as_posix() for p in sorted((REPO_ROOT / VERIFICATION_SCRIPTS).glob("test_*.py"))),
                 "tests/test_pipeline_git_fixture.py",
             ],
         )
@@ -798,6 +802,31 @@ class TestImpactGateTests(unittest.TestCase):
             ".agents/skills/issues-pipeline/DISPATCH.md", ".claude/skills/issues-pipeline/SKILL.md",
         ):
             self.assertTrue(expected.issubset(select_impacted_targets(REPO_ROOT, [path], exclude_active=False)), path)
+
+    def test_verification_pipeline_impact(self) -> None:
+        suites = [f"{VERIFICATION_SCRIPTS}/test_verification_{part}.py" for part in ("council", "pipeline", "playtest")]
+        release = ".agents/skills/release-pipeline/scripts/test_release_pipeline_flow.py"
+        workflow = ".agents/skills/workflow/scripts/test_workflow_config.py"
+        with tempfile.TemporaryDirectory() as td:
+            repo = Path(td)
+            for name in (*suites, release, workflow, "tests/test_pipeline_git_fixture.py"):
+                (repo / name).parent.mkdir(parents=True, exist_ok=True)
+                (repo / name).write_text("import unittest\n", encoding="utf-8")
+            for path, expected in {
+                f"{VERIFICATION_SCRIPTS}/verification_council.py": [release, *suites, workflow],
+                ".agents/skills/verification-pipeline/roles/art-auditor.md": [release, *suites, workflow],
+                ".claude/skills/verification-pipeline/SKILL.md": [release, *suites, workflow],
+                ".agents/orchestrator.json": [release, *suites, workflow],
+                ".agents/skills/release-pipeline/scripts/release_pipeline_state.py": [release, *suites, workflow],
+                "tests/pipeline_git_fixture.py": [release, *suites, "tests/test_pipeline_git_fixture.py"],
+                "tools/shuangjin/engine/views.py": [workflow],
+                # Elsewhere the older rules decide alone.
+                ".agents/skills/release-pipeline/SKILL.md": [release, workflow],
+                ".agents/skills/workflow/SKILL.md": [release, workflow],
+                ".github/workflows/pr-quality-gates.yml": [release, workflow],
+            }.items():
+                with self.subTest(path=path):
+                    self.assertEqual(select_impacted_targets(repo, [path], exclude_active=False), expected)
 
     def test_combined_agents_and_quality_gates_active_guard_preserves_dry_run(self) -> None:
         active_targets = os.pathsep.join(

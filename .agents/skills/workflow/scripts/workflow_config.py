@@ -8,6 +8,7 @@ import datetime as dt
 import importlib.util
 import json
 import os
+import re
 import sys
 import tempfile
 import time
@@ -44,6 +45,14 @@ KNOWN_GATES = frozenset(
 )
 KNOWN_MERGE_METHODS = frozenset({"merge", "squash", "rebase", "fast-forward"})
 KNOWN_CLIENT_CONFIGS = frozenset({"Shipping", "Development", "Test"})
+DEFAULT_RELEASE_STATE = "~/.t3/murim-release-pipeline.json"
+KNOWN_PLAYTEST_PRESETS = frozenset({"epic", "low"})
+VERIFICATION_ROLES = ("implementer", "technical-artist")
+COUNCIL_SEATS = 3
+MAX_WINDOW_HOURS = 168
+TIME_OF_DAY = re.compile(r"([01]\d|2[0-3]):[0-5]\d", re.ASCII)
+# The name format only. Windows ships no zone database to look the name up in.
+TIME_ZONE = re.compile(r"UTC|[A-Z][A-Za-z_]+(/[A-Z][A-Za-z0-9_+-]*){1,2}")
 REPLACE_RETRIES = 12
 
 
@@ -93,23 +102,37 @@ def slot_row(slot: str, group: str, entry: dict[str, Any]) -> dict[str, Any]:
     return row
 
 
+def _child_entries(section: Any, key: str) -> list[tuple[str, Any]]:
+    children = section.get(key) if isinstance(section, dict) else None
+    return list(children.items()) if isinstance(children, dict) else []
+
+
+def _model_entries(pipeline: dict[str, Any]) -> Iterator[tuple[str, str, Any]]:
+    """Yield the slot name, the group suffix and the entry of every place that can hold a model."""
+    yield "coordinator", "", pipeline.get("coordinator")
+    for seat, entry in _child_entries(pipeline.get("council"), "seats"):
+        yield f"council.{seat}", "-council", entry
+    audit = pipeline.get("artAudit")
+    if isinstance(audit, dict):
+        yield "artAudit.auditor", "-art-audit", audit.get("auditor")
+    for role_id, entry in _child_entries(pipeline, "remediation"):
+        yield f"remediation.{role_id}", "-remediation", entry
+    yield "escalation", "-escalation", pipeline.get("escalation")
+
+
 def _pipeline_slots(config: dict[str, Any]) -> Iterator[tuple[str, str, dict[str, Any]]]:
     """Share the same live slot entries between show and set."""
-    for prefix, group in (("releasePipeline", "release-pipeline"), ("issuesPipeline", "issues-pipeline")):
+    for prefix, group in (
+        ("releasePipeline", "release-pipeline"),
+        ("issuesPipeline", "issues-pipeline"),
+        ("verificationPipeline", "verification-pipeline"),
+    ):
         pipeline = config.get(prefix)
         if not isinstance(pipeline, dict):
             continue
-        coord = pipeline.get("coordinator")
-        if isinstance(coord, dict):
-            yield f"{prefix}.coordinator", group, coord
-        remediation = pipeline.get("remediation")
-        if isinstance(remediation, dict):
-            for role_id, entry in remediation.items():
-                if isinstance(entry, dict):
-                    yield f"{prefix}.remediation.{role_id}", f"{group}-remediation", entry
-        escalation = pipeline.get("escalation")
-        if isinstance(escalation, dict):
-            yield f"{prefix}.escalation", f"{group}-escalation", escalation
+        for name, suffix, entry in _model_entries(pipeline):
+            if isinstance(entry, dict):
+                yield f"{prefix}.{name}", group + suffix, entry
 
 
 def collect_slots(config: dict[str, Any]) -> list[dict[str, Any]]:
@@ -323,6 +346,13 @@ def validate_release_trigger(trigger: Any, repo_root: Path, errors: list[str]) -
             errors.append(f"releasePipeline.trigger.{key}: must be a non-empty string")
 
 
+def _validate_escalation(slot: str, escalation: Any, repo_root: Path, errors: list[str]) -> None:
+    validate_role(slot, escalation, repo_root, errors)
+    rounds = escalation.get("maxRounds") if isinstance(escalation, dict) else None
+    if type(rounds) is not int or rounds < 1:
+        errors.append(f"{slot}.maxRounds: must be an integer >= 1")
+
+
 def validate_release_pipeline(config: dict[str, Any], repo_root: Path, errors: list[str]) -> None:
     pipeline = config.get("releasePipeline")
     if not isinstance(pipeline, dict):
@@ -330,11 +360,7 @@ def validate_release_pipeline(config: dict[str, Any], repo_root: Path, errors: l
         return
     validate_model_entry("releasePipeline.coordinator", pipeline.get("coordinator"), errors)
     validate_remediation(pipeline, repo_root, errors, "releasePipeline")
-    escalation = pipeline.get("escalation")
-    validate_role("releasePipeline.escalation", escalation, repo_root, errors)
-    rounds = escalation.get("maxRounds") if isinstance(escalation, dict) else None
-    if type(rounds) is not int or rounds < 1:
-        errors.append("releasePipeline.escalation.maxRounds: must be an integer >= 1")
+    _validate_escalation("releasePipeline.escalation", pipeline.get("escalation"), repo_root, errors)
     validate_release_build(pipeline.get("release"), errors)
     validate_release_trigger(pipeline.get("trigger"), repo_root, errors)
     _validate_dispatch(pipeline.get("dispatch"), "releasePipeline.dispatch", errors)
@@ -409,7 +435,7 @@ def _validate_issue_state(state: Any, release: dict[str, Any], repo_root: Path, 
         path = Path(state).expanduser().resolve()
         if path.is_dir() or path.is_relative_to(repo_root):
             raise ValueError("stateFile must name a file outside the worktree")
-        other = Path(release_state or "~/.t3/murim-release-pipeline.json").expanduser().resolve()
+        other = Path(release_state or DEFAULT_RELEASE_STATE).expanduser().resolve()
         if path == other:
             errors.append("issuesPipeline.dispatch.stateFile: must differ from the release pipeline")
     except (TypeError, ValueError, RuntimeError, OSError):
@@ -449,6 +475,154 @@ def validate_issues(config: dict[str, Any], repo_root: Path, errors: list[str]) 
         errors.append("issuesPipeline.maxRemediationRounds: must be an integer >= 1")
 
 
+def _object(parent: dict[str, Any], key: str, prefix: str, errors: list[str]) -> dict[str, Any]:
+    """Return a nested section. A missing or malformed one is reported and read as empty."""
+    value = parent.get(key)
+    if isinstance(value, dict):
+        return value
+    errors.append(f"{prefix}.{key}: must be a JSON object")
+    return {}
+
+
+def _is_text(value: Any) -> bool:
+    return isinstance(value, str) and bool(value.strip())
+
+
+def _check_texts(section: dict[str, Any], prefix: str, keys: tuple[str, ...], errors: list[str]) -> None:
+    errors.extend(f"{prefix}.{key}: must be a non-empty string" for key in keys if not _is_text(section.get(key)))
+
+
+def _check_counts(section: dict[str, Any], prefix: str, keys: tuple[str, ...], errors: list[str]) -> None:
+    for key in keys:
+        value = section.get(key)
+        if type(value) is not int or value < 1:
+            errors.append(f"{prefix}.{key}: must be an integer >= 1")
+
+
+def _outside_worktree(raw: Any, repo_root: Path) -> Path | None:
+    """Resolve an absolute or home-relative path. None when it is neither, or when it overlaps the worktree."""
+    try:
+        path = Path(raw).expanduser()
+        resolved = path.resolve()
+    except (TypeError, ValueError, RuntimeError, OSError):
+        return None
+    if not path.is_absolute() or resolved.is_relative_to(repo_root) or repo_root.is_relative_to(resolved):
+        return None
+    return resolved
+
+
+def _other_pipelines(config: dict[str, Any], section: str, key: str) -> set[Any]:
+    """The text the release and issues pipelines hold under one setting."""
+    found = set()
+    for name in ("releasePipeline", "issuesPipeline"):
+        pipeline = config.get(name)
+        holder = pipeline.get(section) if isinstance(pipeline, dict) else None
+        value = holder.get(key) if isinstance(holder, dict) else None
+        if _is_text(value):
+            found.add(value)
+    return found
+
+
+def _validate_schedule(schedule: dict[str, Any], config: dict[str, Any], errors: list[str]) -> None:
+    prefix = "verificationPipeline.schedule"
+    _check_texts(schedule, prefix, ("taskTitle",), errors)
+    task_id = schedule.get("taskId")
+    if not isinstance(task_id, str) or (task_id and not re.fullmatch(r"scheduled-task:\S+", task_id)):
+        errors.append(f"{prefix}.taskId: expected a T3 scheduled task ID, or an empty string until the task exists")
+    elif task_id in _other_pipelines(config, "trigger", "webhookTaskId"):
+        errors.append(f"{prefix}.taskId: must differ from the other pipelines")
+    time_of_day, zone = schedule.get("timeOfDay"), schedule.get("timeZone")
+    if not isinstance(time_of_day, str) or not TIME_OF_DAY.fullmatch(time_of_day):
+        errors.append(f"{prefix}.timeOfDay: expected HH:MM on a 24-hour clock")
+    if not isinstance(zone, str) or not TIME_ZONE.fullmatch(zone):
+        errors.append(f"{prefix}.timeZone: expected an IANA name such as America/New_York")
+    hours = schedule.get("windowHours")
+    if type(hours) is not int or not 1 <= hours <= MAX_WINDOW_HOURS:
+        errors.append(f"{prefix}.windowHours: must be an integer from 1 to {MAX_WINDOW_HOURS}")
+
+
+def _validate_council(council: dict[str, Any], repo_root: Path, errors: list[str]) -> None:
+    prefix = "verificationPipeline.council"
+    seats = _object(council, "seats", prefix, errors)
+    for seat, entry in seats.items():
+        validate_model_entry(f"{prefix}.{seat}", entry, errors)
+        if isinstance(entry, dict) and "fallback" in entry:
+            errors.append(f"{prefix}.{seat}.fallback: a seat has none, so that no provider can vote twice")
+    providers = {str(entry.get("providerInstanceId")) for entry in seats.values() if isinstance(entry, dict)}
+    if len(seats) != COUNCIL_SEATS or len(providers) != COUNCIL_SEATS:
+        errors.append(f"{prefix}.seats: must be exactly {COUNCIL_SEATS} seats on {COUNCIL_SEATS} different providers")
+    if not is_contained_file(repo_root, council.get("rolePrompt")):
+        errors.append(f"{prefix}.rolePrompt: must be an existing file inside repo root")
+    support = council.get("minimumSupport")
+    if type(support) is not int or not 2 <= support <= COUNCIL_SEATS:
+        errors.append(f"{prefix}.minimumSupport: must be an integer from 2 to {COUNCIL_SEATS}")
+    _check_counts(council, prefix, ("maxFindingsPerSeat",), errors)
+
+
+def _validate_art_audit(audit: dict[str, Any], repo_root: Path, errors: list[str]) -> None:
+    prefix = "verificationPipeline.artAudit"
+    validate_role(f"{prefix}.auditor", audit.get("auditor"), repo_root, errors)
+    playtest = _object(audit, "playtest", prefix, errors)
+    prefix += ".playtest"
+    if _outside_worktree(playtest.get("checkout"), repo_root) is None:
+        errors.append(f"{prefix}.checkout: expected an absolute or home-relative folder outside the worktree")
+    if playtest.get("preset") not in tuple(KNOWN_PLAYTEST_PRESETS):
+        errors.append(f"{prefix}.preset: must be one of epic, low")
+    for key in ("conditions", "tourViews"):
+        names = playtest.get(key)
+        if not isinstance(names, list) or not names or not all(_is_text(name) for name in names):
+            errors.append(f"{prefix}.{key}: must be a non-empty list of non-empty strings")
+    _check_counts(playtest, prefix, ("rotatingViews", "maxViews", "timeoutMinutes", "minFreeGb"), errors)
+
+
+def _validate_verification_remediation(pipeline: dict[str, Any], repo_root: Path, errors: list[str]) -> None:
+    prefix = "verificationPipeline.remediation"
+    remediation = _object(pipeline, "remediation", "verificationPipeline", errors)
+    if set(remediation) != set(VERIFICATION_ROLES):
+        errors.append(f"{prefix}: must hold exactly {' and '.join(VERIFICATION_ROLES)}")
+    for role_id, entry in remediation.items():
+        validate_role(f"{prefix}.{role_id}", entry, repo_root, errors)
+
+
+def _validate_verification_dispatch(
+    dispatch: dict[str, Any], config: dict[str, Any], repo_root: Path, errors: list[str]
+) -> None:
+    prefix = "verificationPipeline.dispatch"
+    optional = tuple(key for key in ("usageCooldownMinutes",) if key in dispatch)
+    _check_counts(dispatch, prefix, ("leaseMinutes", "maxAttempts", "keepRunsDays", *optional), errors)
+    state = _outside_worktree(dispatch.get("stateFile"), repo_root)
+    if state is None or state.is_dir():
+        errors.append(f"{prefix}.stateFile: expected an absolute or home-relative file outside the worktree")
+        return
+    others = _other_pipelines(config, "dispatch", "stateFile") | {DEFAULT_RELEASE_STATE}
+    if state in {_outside_worktree(other, repo_root) for other in others}:
+        errors.append(f"{prefix}.stateFile: must differ from the other pipelines")
+
+
+def validate_verification(config: dict[str, Any], repo_root: Path, errors: list[str]) -> None:
+    """Check the nightly pipeline. Snapshots from before it existed have no such section and stay valid."""
+    if "verificationPipeline" not in config:
+        return
+    prefix = "verificationPipeline"
+    pipeline = config[prefix]
+    if not isinstance(pipeline, dict):
+        errors.append(f"{prefix}: must be a JSON object")
+        return
+    validate_model_entry(f"{prefix}.coordinator", pipeline.get("coordinator"), errors)
+    _validate_schedule(_object(pipeline, "schedule", prefix, errors), config, errors)
+    _validate_council(_object(pipeline, "council", prefix, errors), repo_root, errors)
+    _validate_art_audit(_object(pipeline, "artAudit", prefix, errors), repo_root, errors)
+    _validate_verification_remediation(pipeline, repo_root, errors)
+    _validate_escalation(f"{prefix}.escalation", pipeline.get("escalation"), repo_root, errors)
+    _validate_verification_dispatch(_object(pipeline, "dispatch", prefix, errors), config, repo_root, errors)
+    pull_request = _object(pipeline, "pullRequest", prefix, errors)
+    _check_texts(pull_request, f"{prefix}.pullRequest", ("label", "titlePrefix"), errors)
+    _check_texts(pipeline, prefix, ("commitTrailer",), errors)
+    _check_counts(pipeline, prefix, ("maxParallelWorkers", "maxRepairRounds"), errors)
+    if pipeline.get("mergeMethod") not in tuple(KNOWN_MERGE_METHODS):
+        errors.append(f"{prefix}.mergeMethod: must be one of merge, squash, rebase, fast-forward")
+
+
 def validate_workspace(config: dict[str, Any], errors: list[str]) -> None:
     if "workspace" not in config:
         return
@@ -484,6 +658,7 @@ def validate_config(config: dict[str, Any], repo_root: Path) -> list[str]:
     validate_workers(config, root, errors)
     validate_release_pipeline(config, root, errors)
     validate_issues(config, root, errors)
+    validate_verification(config, root, errors)
     return errors
 
 

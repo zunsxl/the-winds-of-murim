@@ -267,5 +267,176 @@
       "useWinMirror": true,
       "buildLockFile": "~/.t3/murim-win64-release-build.lock"
     }
+  },
+  "verificationPipeline": {
+    "schedule": {
+      "taskId": "",
+      "taskTitle": "Nightly Verification Pipeline",
+      "timeOfDay": "00:00",
+      "timeZone": "America/New_York",
+      "windowHours": 24
+    },
+    "coordinator": {
+      "providerInstanceId": "claudeAgent",
+      "model": "claude-opus-5-6",
+      "options": {
+        "effort": "high"
+      },
+      "fallback": {
+        "providerInstanceId": "codex",
+        "model": "gpt-6.3-astra",
+        "options": {
+          "reasoningEffort": "high",
+          "serviceTier": "default"
+        }
+      }
+    },
+    "council": {
+      "seats": {
+        "codex": {
+          "providerInstanceId": "codex",
+          "model": "gpt-6.3-astra",
+          "options": {
+            "reasoningEffort": "high",
+            "serviceTier": "default"
+          }
+        },
+        "antigravity": {
+          "providerInstanceId": "antigravity",
+          "model": "gemini-4-neon",
+          "options": {
+            "thought_level": "high"
+          }
+        },
+        "claude": {
+          "providerInstanceId": "claudeAgent",
+          "model": "claude-opus-5-6",
+          "options": {
+            "effort": "high"
+          }
+        }
+      },
+      "rolePrompt": ".agents/skills/verification-pipeline/roles/council-reviewer.md",
+      "minimumSupport": 2,
+      "maxFindingsPerSeat": 25
+    },
+    "artAudit": {
+      "auditor": {
+        "description": "Looks at the night's pictures of the running game and reports art defects.",
+        "providerInstanceId": "codex",
+        "model": "gpt-6.3-astra",
+        "options": {
+          "reasoningEffort": "high",
+          "serviceTier": "default"
+        },
+        "fallback": {
+          "providerInstanceId": "claudeAgent",
+          "model": "claude-opus-5-6",
+          "options": {
+            "effort": "high"
+          }
+        },
+        "rolePrompt": ".agents/skills/verification-pipeline/roles/art-auditor.md"
+      },
+      "playtest": {
+        "checkout": "~/.t3/murim-verification-game",
+        "preset": "epic",
+        "conditions": [
+          "noon",
+          "rain"
+        ],
+        "tourViews": [
+          "overview-north",
+          "wharf-yard",
+          "SJ-01-arch",
+          "SJ-01-crown",
+          "market-lane",
+          "district-D2-edge-out",
+          "inspection-yard",
+          "lane-D3-hill",
+          "SJ-05-street",
+          "teahouse-interior",
+          "well-court",
+          "orchard-stair",
+          "shrine",
+          "tower"
+        ],
+        "rotatingViews": 12,
+        "maxViews": 40,
+        "timeoutMinutes": 120,
+        "minFreeGb": 60
+      }
+    },
+    "remediation": {
+      "implementer": {
+        "description": "Fixes findings in gameplay systems, mechanics, controls, tooling, data and tests.",
+        "providerInstanceId": "claudeAgent",
+        "model": "claude-opus-5-6",
+        "options": {
+          "effort": "high"
+        },
+        "fallback": {
+          "providerInstanceId": "codex",
+          "model": "gpt-6.3-astra",
+          "options": {
+            "reasoningEffort": "high",
+            "serviceTier": "default"
+          }
+        },
+        "rolePrompt": ".agents/skills/orchestrator/roles/implementer.md",
+        "readOnly": false
+      },
+      "technical-artist": {
+        "description": "Fixes findings in 3D models, 2D art, materials, effects, lighting and the scripts that build them.",
+        "providerInstanceId": "claudeAgent",
+        "model": "claude-opus-5-6",
+        "options": {
+          "effort": "high"
+        },
+        "fallback": {
+          "providerInstanceId": "codex",
+          "model": "gpt-6.3-astra",
+          "options": {
+            "reasoningEffort": "high",
+            "serviceTier": "default"
+          }
+        },
+        "rolePrompt": ".agents/skills/orchestrator/roles/technical-artist.md",
+        "readOnly": false
+      }
+    },
+    "escalation": {
+      "description": "Resolves conflicts between the nightly PR and main so that the PR can merge.",
+      "providerInstanceId": "claudeAgent",
+      "model": "claude-opus-5-6",
+      "options": {
+        "effort": "high"
+      },
+      "fallback": {
+        "providerInstanceId": "codex",
+        "model": "gpt-6.3-astra",
+        "options": {
+          "reasoningEffort": "high",
+          "serviceTier": "default"
+        }
+      },
+      "rolePrompt": ".agents/skills/orchestrator/roles/escalation.md",
+      "readOnly": false,
+      "maxRounds": 3
+    },
+    "maxParallelWorkers": 3,
+    "maxRepairRounds": 2,
+    "mergeMethod": "merge",
+    "commitTrailer": "Verification-Pipeline: nightly",
+    "pullRequest": {
+      "label": "[VERIFICATION]",
+      "titlePrefix": "[VERIFICATION]"
+    },
+    "dispatch": {
+      "stateFile": "~/.t3/murim-verification-pipeline.json",
+      "leaseMinutes": 480,
+      "maxAttempts": 2,
+      "keepRunsDays": 14
+    }
   }
 }

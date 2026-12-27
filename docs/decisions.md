@@ -35,6 +35,7 @@ Each delegate checks the sources independently. Within one continuous session re
 - **No playtest execution or blocking.** The release pipeline, issues pipeline and remediation workers must not execute automated playtests or packaged capture sweeps, and must not block PRs on missing automated playtest or packaged capture evidence.
 - **What stays active.** Deterministic static/data quality gates and impacted unit/integration tests (`MurimCore` and non-playtest Python suites) remain active. [DEC-172](#pull-request-validation) replaces the review and release steps that followed them.
 - **Historical records.** Existing files under `tests/playtest/` remain archived as historical records.
+- **Nightly exception.** The [nightly verification](#nightly-verification) plays the game on its own schedule. *(Added 27 December 2026.)*
 
 ## Pull request validation
 
@@ -48,6 +49,17 @@ Each delegate checks the sources independently. Within one continuous session re
 6. **No usage left.** Claude Opus 5.6 on high effort runs the thread. It and every worker have a fallback on another provider, used when the first runs out of usage. An exhausted coordinator does not count as a failed attempt. When its fallback is out too, the PR waits and is not held. *(Added 27 December 2026.)*
 
 This retires the three-model review council, the documentation pass and further repair rounds for findings. The escalation worker returned on 27 December 2026 for conflicts only. Merging no longer starts a Windows build or GitHub Release. Those run when the owner asks. [PROC-004](#standing-rules) and the art, character and city review rules still govern the work itself before it reaches a PR.
+
+## Nightly verification
+
+**DEC-174 · 27 December 2026.** The owner added a verification pipeline that audits `main` every night at 12:00 AM Eastern. It is separate from [pull request validation](#pull-request-validation), which stays as it is.
+
+1. **Scope.** Everything that reached `main` in the last 24 hours. A missed night, or one whose audit was incomplete, is covered by the next run.
+2. **Three stages at the same time.** The deterministic quality gates and impacted tests, a council code review, and an art defect audit that plays the live game. The council is GPT-6.3-Astra, Gemini 4 Neon and Claude Opus 5.6, each on high effort. A finding of the council counts when two seats support it.
+3. **Fixes.** All findings go together to at most three workers, Claude Opus 5.6 on high effort with GPT-6.3-Astra on high effort as the fallback, for code and art alike. What stays open goes to [technical debt](tech-debt.md). Matters of taste and everything a standing decision locks, such as [Hua Yan's costume](#playable-hero), go there too and wait for the owner.
+4. **Merge.** The fixes merge by themselves through a PR labelled `[VERIFICATION]`. A remediation worker resolves any conflict with `main`. The PR stays open as a draft only when a conflict cannot be resolved, when the fixes break a gate or the game that worked before, or when that cannot be checked.
+
+For this pipeline only, the entry sets aside two retirements: automated playtests under [DEC-171](#automated-playtests-retired) and the model council under [DEC-172](#pull-request-validation). Neither becomes a condition for any other PR, release or acceptance. A picture taken at night accepts no art and promotes no baseline under [PROC-004](#standing-rules).
 
 ## Art sourcing rules
 

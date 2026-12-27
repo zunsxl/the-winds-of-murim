@@ -11,6 +11,7 @@
 #include "Components/Border.h"
 #include "Components/SceneCaptureComponent2D.h"
 #include "Components/ScrollBox.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Core/MurimConfigFileLoader.h"
 #include "Core/MurimConstants.h"
 #include "Core/MurimGameMode.h"
@@ -37,6 +38,8 @@
 #include "Framework/Application/SlateApplication.h"
 #include "HAL/FileManager.h"
 #include "HAL/PlatformTime.h"
+#include "Hero/MurimHeroCameraComponent.h"
+#include "Hero/MurimHeroCharacter.h"
 #include "ImageUtils.h"
 #include "Layout/ArrangedChildren.h"
 #include "Kismet/KismetRenderingLibrary.h"
@@ -2264,6 +2267,18 @@ void ResetModalPreviewFlags(FPlaytestExtraState& Extra)
 	Extra.bExplicitCursorOverride = false;
 	Extra.bInControlStatePreview = false;
 }
+
+/** Gives the running session to the "hero" or to the free "inspection" camera. The title belongs to neither. */
+bool ChoosePlayMode(AMurimGameMode& Mode, const FString& Target)
+{
+	const bool bHero = Target == TEXT("hero");
+	if (!bHero && Target != TEXT("inspection"))
+	{
+		return false;
+	}
+	Mode.SetPlayMode(bHero ? EMurimPlayMode::Hero : EMurimPlayMode::Inspection);
+	return Mode.IsHeroActive() == bHero;
+}
 } // namespace
 
 bool UMurimPlaytestHookSubsystem::DispatchSessionStep(const FMurimPlaytestStep& Step, AMurimGameMode* GM)
@@ -2287,6 +2302,13 @@ bool UMurimPlaytestHookSubsystem::DispatchSessionStep(const FMurimPlaytestStep& 
 		{
 			ResetNiagaraDeterminism(true);
 		}
+		FramesSinceVisualOverride = 0;
+		return true;
+	}
+	if (Step.Op == TEXT("set_play_mode"))
+	{
+		RecordAssertionResult(Step.Op, ChoosePlayMode(*GM, Step.Target), Step.Target);
+		Extra.bPrecipitationSettledForPose = false;
 		FramesSinceVisualOverride = 0;
 		return true;
 	}
@@ -2535,6 +2557,10 @@ bool UMurimPlaytestHookSubsystem::DispatchControllerInputStep(const FMurimPlayte
 	}
 	if (Step.Op == TEXT("inject_key"))
 	{
+		if (PC->GetControlledHero() && PC->IsWalkToggled() != Step.bAlt)
+		{
+			PC->InjectHeroWalkToggle(); // On foot Alt switches between jog and walk, so "alt" asks for the walk
+		}
 		PC->InjectSyntheticKeyAxis(Step.Forward, Step.Right, Step.Up, Step.bFlag, Step.bAlt);
 		return true;
 	}
@@ -4105,6 +4131,41 @@ void AppendInspectionActorPose(FJsonObject& Root, const AMurimGhostCamera* Ghost
 	Root.SetField(TEXT("shoulderDistanceCm"), MakeShared<FJsonValueNull>());
 }
 
+// Where the body stands and how it moves, so that a scripted walk can prove that the hero walked.
+void AppendHeroPose(FJsonObject& Root, const AMurimHeroCharacter& Hero)
+{
+	const FVector Feet = Hero.GetFeetCm();
+	const FMurimHeroMotion& Motion = Hero.GetMotion();
+	const TSharedRef<FJsonObject> Actor = MakeShared<FJsonObject>();
+	Actor->SetStringField(TEXT("kind"), TEXT("hero"));
+	Actor->SetNumberField(TEXT("xCm"), Feet.X);
+	Actor->SetNumberField(TEXT("yCm"), Feet.Y);
+	Actor->SetNumberField(TEXT("zCm"), Feet.Z);
+	Actor->SetNumberField(TEXT("yawDeg"), Motion.FacingYawDeg);
+	Actor->SetNumberField(TEXT("speedCmPerSec"), Motion.SpeedCmPerSec);
+	Actor->SetBoolField(TEXT("grounded"), Motion.bGrounded);
+	Actor->SetBoolField(TEXT("hasBody"), Hero.GetMesh() && Hero.GetMesh()->GetSkeletalMeshAsset());
+	Actor->SetNumberField(TEXT("rescues"), Hero.GetRescueCount());
+	Root.SetObjectField(TEXT("actorPose"), Actor);
+	Root.SetNumberField(TEXT("shoulderDistanceCm"), Hero.GetHeroCamera()->GetPose().DistanceCm);
+}
+
+void AppendViewerPose(FJsonObject& Root, const AMurimGameMode* Mode, const AMurimGhostCamera* Ghost,
+                      const AMurimPlayerController* PC)
+{
+	const AMurimHeroCharacter* const Hero = Mode && Mode->IsHeroActive() ? Mode->GetHero() : nullptr;
+	// The parked free camera says nothing about a picture taken over the hero's shoulder.
+	Root.SetObjectField(TEXT("cameraPose"), BuildMetaCameraPoseObject(Hero ? nullptr : Ghost, PC));
+	if (Hero)
+	{
+		AppendHeroPose(Root, *Hero);
+	}
+	else
+	{
+		AppendInspectionActorPose(Root, Ghost);
+	}
+}
+
 TArray<TSharedPtr<FJsonValue>> DirectionJson(const FVector& Direction)
 {
 	return {MakeShared<FJsonValueNumber>(Direction.X), MakeShared<FJsonValueNumber>(Direction.Y),
@@ -4654,8 +4715,7 @@ bool UMurimPlaytestHookSubsystem::BuildCaptureMetaJson(const FString& PngPath, i
 	AppendCaptureDimensions(*Root, ExpectedW, ExpectedH, bOffscreenUiOnly || bSceneCapture);
 	AMurimGhostCamera* const Ghost = ResolveGhostCamera();
 	AMurimPlayerController* const PC = ResolvePlayerController();
-	Root->SetObjectField(TEXT("cameraPose"), BuildMetaCameraPoseObject(Ghost, PC));
-	AppendInspectionActorPose(*Root, Ghost);
+	AppendViewerPose(*Root, ResolveGameMode(), Ghost, PC);
 
 	const FMurimLensProbeResult LensProbe = MeasureCaptureLensOcclusion(GetWorld(), Ghost, PC);
 	Root->SetBoolField(TEXT("lensBlocked"), LensProbe.bLensBlocked);

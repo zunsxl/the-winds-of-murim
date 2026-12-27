@@ -124,6 +124,16 @@ Substantive blockers remain stopped until the title or body changes and a new wa
 
 GitHub's runner never downloads art, so it does not use up the LFS allowance. When a PR changes art, or a failing test suite reads some, the report says that art checks are owed. The dispatcher's script then runs the gates again in the background on the T3 host, which keeps the files cached, and other PRs carry on meanwhile. That needs no thread, and missing art is never reported as a defect.
 
+### Verification Pipeline
+
+Every night at 12:00 AM Eastern a scheduled T3 task audits everything committed to `main` in the last 24 hours. It is separate from PR validation: no PR waits for it, and the Release Pipeline keeps its own rules, settings and state. [DEC-174](../docs/decisions.md#nightly-verification) records the owner's decision and the [runbook](../.agents/skills/verification-pipeline/SKILL.md) describes each step.
+
+1. Three checks run at the same time. The gates of the Release Pipeline read the whole day's range at once. Three models from different providers review the code and vote on each other's findings. The game is built and played, and an auditor looks at the pictures for art defects.
+2. Up to three workers fix the findings together. What stays open is logged in [tech debt](../docs/tech-debt.md).
+3. The fixes go into one PR labelled `[VERIFICATION]`. An escalation worker resolves any conflict with `main`, and the PR then merges by itself. It stays open as a draft only when a conflict cannot be resolved, when the fixes break something that worked before, or when that cannot be checked.
+
+The settings are in `verificationPipeline` in [orchestrator.json](../.agents/orchestrator.json): the schedule, the models, the views the game is seen from and the limits. The gate list, the art path routing and the tech debt file come from `releasePipeline`. Use `$workflow models` to change a model.
+
 ### Commit checks
 
 - **Git Pre-Commit Hook (`bash tools/install-git-hooks.sh`)**: Runs the instant static safety tier (`repo-hygiene`, `config-integrity`, `security-privacy`, `python-quality`, `ue5-cpp-safety`) on staged files.
@@ -136,12 +146,13 @@ To waive a specific deterministic finding in `docs/decisions.md`, record `WAIVED
 
 ## Running the gate test suites
 
-Run these suites from a full repository checkout. The exported `trustedRoot` snapshot omits `tests/pipeline_git_fixture.py`, which the release pipeline suites import.
+Run these suites from a full repository checkout. The exported `trustedRoot` snapshot omits `tests/pipeline_git_fixture.py`, which the release and verification pipeline suites import.
 
 ```bash
 python -m unittest discover -s quality-gates/tests -v
 python -m unittest discover -s .agents/skills/issues-pipeline/scripts -v
 python -m unittest discover -s .agents/skills/release-pipeline/scripts -v
+python -m unittest discover -s .agents/skills/verification-pipeline/scripts -v
 python -m unittest discover -s .agents/skills/workflow/scripts -v
 python -m unittest tests/test_pipeline_git_fixture.py -v
 ```
