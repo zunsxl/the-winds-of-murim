@@ -22,9 +22,10 @@ def figure():
     size = np.array([len(p) for p in polygons])
     loop_v = np.concatenate(polygons)
     source = dict(v=v, poly_size=size, poly_start=np.cumsum(size) - size, loop_v=loop_v, loop_uv=v[loop_v][:, [0, 2]],
-                  loop_n=np.tile([0., 1., 0.], (len(loop_v), 1)), poly_slot=np.array(["M_SJ_HuaYan_Body"] * 5))
+                  loop_n=np.tile([0., 1., 0.], (len(loop_v), 1)), loop_colour=np.full((len(loop_v), 4), .5), poly_slot=np.array(["M_SJ_HuaYan_Body"] * 5))
     faces = np.array([(0, 1, 2), (0, 2, 3), (4, 5, 7), (5, 6, 7), (8, 9, 10), (11, 12, 13), (14, 15, 16)])
     copy = dict(v=v.copy(), faces=faces, uv=v[faces][:, :, [0, 2]], normal=np.tile([0., 1., 0.], (len(faces), 3, 1)),
+                colour=np.full((len(faces), 3, 4), .5),
                 slot=np.array(["M_SJ_HuaYan_Body", "M_SJ_HuaYan_Body", "M_SJ_HuaYan_Hair", "M_SJ_HuaYan_Hair"] + ["M_SJ_HuaYan_Body"] * 3))
     before = np.zeros((len(v), len(NAMES)))
     before[:, 1] = 1.
@@ -57,8 +58,26 @@ class Rules(unittest.TestCase):
 
     def test_every_wrong_copy_is_refused(self):
         refused = rules.wrong_copies(self.source, self.copy, self.before, self.after, NAMES, self.loose)
-        self.assertEqual(len(refused), 9)
+        self.assertEqual(len(refused), 10)
         self.assertEqual([name for name, seen in refused.items() if not seen], [])
+
+    def test_a_corner_without_an_approved_colour_is_not_compared(self):
+        self.source["loop_colour"][:4] = np.nan
+        self.copy["colour"][:2] = 0.
+        report, faults = rules.surface(self.source, self.copy)
+        self.assertEqual((faults, report["colourFaces"]), ([], 5))
+
+    def test_wrong_materials_and_inputs_are_refused(self):
+        good = {"M_HuaYan_Body": {"settings": {"two_sided": False}, "nodes": 2, "graph": ["#0 Constant r=1.0", "FRONT_MATERIAL: #0."]},
+                "MI_HuaYan_Body": {"scalars": {"SkinRoughness": 1.18}, "vectors": {"SkinReachCm": [.15, .07, .045, 1.]}}}
+        pins = {"study.blend": "a" * 64}
+        self.assertEqual(rules.materials(good, good) + rules.inputs(pins, pins), [])
+        refused = rules.wrong_inputs(good, good, pins, pins)
+        self.assertEqual(len(refused), 6)
+        self.assertEqual([name for name, seen in refused.items() if not seen], [])
+        self.assertEqual(len(rules.materials(good, {**good, "M_Extra": {}})), 1)
+        self.assertEqual(len(rules.materials(good, {"M_HuaYan_Body": good["M_HuaYan_Body"]})), 1)
+        self.assertEqual(rules.inputs(pins, {"study.blend": ""}), ["study.blend is missing"])
 
     def test_costume_next_to_the_hair_may_not_follow_it(self):
         self.after[0] = (0, .5, 0, 0, 0, 0, .5)

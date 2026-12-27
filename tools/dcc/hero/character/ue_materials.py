@@ -4,6 +4,7 @@ Colour always comes straight from the approved maps. What changes per section is
   Body       one slab. The skin mask lets light spread under the skin, metal and cloth keep their own reflection
   Eye        the painted iris under a smooth clear front, dry skin around it
   Hair       solid hair with a stretched highlight that runs across the strands (direction in vertex colour)
+             Where the added mask T_HuaYan_Worn_MSK marks a worn part, Body and Hair keep the approved shine instead
   HairCard, Strands   the same hair answer along each strand, so cards and solid hair read as one head of hair
   Lashes, Jewelry     plain slab
 Every section has the scalar HeroOpacity: 1 is solid, lower values drop pixels in a dither. Shadows stay whole.
@@ -193,16 +194,19 @@ def body(folder, tex):
         g.wire(source, node, '')
         return node
 
+    worn = (g.texture('Worn', tex['HuaYan_Worn_MSK']), 'R')
     metal, skin_mask, level = one('ORM', 'b'), one('MSK', 'r'), (read['MSK'], 'A')
     base = g.code('return Colour * (1. - Metal);', F3, Colour=clean['D'], Metal=metal)
-    skin = g.code('return saturate(Mask * 1.22) * (1. - Metal);', F1, Mask=skin_mask, Metal=metal)
+    # The approved mask calls most straps, chains and flowers skin. They keep its soft light, but not the skin's own shine.
+    soft = g.code('return saturate(Mask * 1.22) * (1. - Metal);', F1, Mask=skin_mask, Metal=metal)
+    skin = g.code('return Soft * (1. - Worn);', F1, Soft=soft, Worn=worn)
     rough = g.code('return saturate(Rough * lerp(1., Scale, Skin));', F1, Rough=one('ORM', 'g'),
                    Scale=g.scalar('SkinRoughness', 1.18), Skin=skin)
     f0 = g.code('return lerp((.08 * Level * lerp(1., .8, Skin)).xxx, Colour, Metal);', F3, Level=level, Colour=clean['D'],
                 Metal=metal, Skin=skin)
     slab = g.shade('SlabBSDF', dict(sub_surface_type=ue.MaterialSubSurfaceType.MSS_DIFFUSION), Diffuse_Albedo=base, F0=f0,
                    Roughness=rough, Normal=g.relief((read['N'], 'RGB'), ease=ease),
-                   SSS_MFP=g.code('return Reach.rgb * Skin;', F3, Reach=g.colour('SkinReachCm', SKIN_REACH), Skin=skin),
+                   SSS_MFP=g.code('return Reach.rgb * Skin;', F3, Reach=g.colour('SkinReachCm', SKIN_REACH), Skin=soft),
                    Second_Roughness=g.code('return saturate(Rough * Scale);', F1, Rough=rough,
                                            Scale=g.scalar('SkinSheenRoughness', .75)),
                    Second_Roughness_Weight=g.code('return Skin * Weight;', F1, Skin=skin, Weight=g.scalar('SkinSheen', .15)))
@@ -229,13 +233,19 @@ def hair(folder, tex):
     maps = {tag: g.texture(tag, tex['HuaYan_Body_' + tag]) for tag in ('D', 'N', 'ORM', 'MSK')}
     flow = g.node('VertexColor')
     along = g.code(HAIR_TANGENT, F3, Flow=flow)
+    # Some moulded ornaments lie in the hair section. Marked in green, they are drawn as the approved maps say.
+    worn = (g.texture('Worn', tex['HuaYan_Worn_MSK']), 'G')
+    metal = g.code('return Metal * Worn;', F1, Metal=(maps['ORM'], 'B'), Worn=worn)
     normal = g.code(HAIR_NORMAL, F3, Bump=g.relief((maps['N'], 'RGB')), Colour=(maps['D'], 'RGB'), Along=along,
-                    Lean=g.scalar('StrandLean', .3))
-    inside = g.code('return smoothstep(0., 1., Flow.b);', F1, Flow=flow)
+                    Lean=g.code('return Lean * (1. - Worn);', F1, Lean=g.scalar('StrandLean', .3), Worn=worn))
+    inside = g.code('return smoothstep(0., 1., Flow.b) * (1. - Worn);', F1, Flow=flow, Worn=worn)
     rough = g.code('return lerp(Rough, saturate(Rough * Scale), Inside);', F1, Rough=(maps['ORM'], 'G'),
                    Scale=g.scalar('HairRoughness', 1.6), Inside=inside)
-    slab = g.shade('SlabBSDF', None, Diffuse_Albedo=(maps['D'], 'RGB'),
-                   F0=g.code('return lerp(.038, Shine, Inside).xxx;', F3, Shine=g.scalar('HairShine', .032), Inside=inside),
+    f0 = g.code('return lerp(lerp(.038, Shine, Inside).xxx, lerp((.08 * Level).xxx, Colour, Metal), Worn);', F3,
+                Shine=g.scalar('HairShine', .032), Inside=inside, Level=(maps['MSK'], 'A'), Colour=(maps['D'], 'RGB'), Metal=metal,
+                Worn=worn)
+    slab = g.shade('SlabBSDF', None, F0=f0,
+                   Diffuse_Albedo=g.code('return Colour * (1. - Metal);', F3, Colour=(maps['D'], 'RGB'), Metal=metal),
                    Roughness=rough, Anisotropy=g.code('return -Stretch * Inside;', F1, Stretch=g.scalar('HairStretch', .6),
                                                       Inside=inside),
                    Normal=normal, Tangent=along,

@@ -1,5 +1,6 @@
 #include "Hero/MurimHeroCameraComponent.h"
 #include "Camera/PlayerCameraManager.h"
+#include "Components/InstancedStaticMeshComponent.h"
 #include "Components/MeshComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -39,6 +40,10 @@ constexpr double SearchAgainCm = 5.0;
 
 constexpr double BigFurnitureTallCm = 120.0;
 constexpr double BigFurnitureWideCm = 90.0; // Leaves out the ladder, the training post and the wooden dummy
+constexpr double EyeBandTopCm = 175.0;
+constexpr int32 EyeColumns = 24; // Asked once for each mesh. A coarser grid blurs the gap below
+constexpr int32 EyeRows = 11;
+constexpr double ClosedShare = 0.65; // Closed pieces draw 75% and more of it, open ones 56% and less
 
 constexpr double SideProbeCm = 100.0; // A little past the widest offset
 constexpr double OpenSideCm = 1000.0;
@@ -98,11 +103,47 @@ bool IsSolidToLens(const UPrimitiveComponent* Component)
 	return Component && Component->GetCollisionResponseToChannel(ECC_MurimGhostCamera) == ECR_Block;
 }
 
+/** How much of a piece's broad side is drawn at eye level, 0 to 1. Asked once for a mesh, with a grid of rays both
+ * ways. */
+double DrawnShareAtEyeLevel(const UStaticMeshComponent& Piece, const FBox& Box)
+{
+	FTransform Place = Piece.GetComponentTransform();
+	if (const UInstancedStaticMeshComponent* Batch = Cast<UInstancedStaticMeshComponent>(&Piece))
+	{
+		Batch->GetInstanceTransform(0, Place, true);
+	}
+	const bool bAlongX = Box.GetSize().X >= Box.GetSize().Y; // The way its broad side runs
+	const double Top = FMath::Min(Box.Max.Z, EyeBandTopCm);
+	const FVector2D Wide = bAlongX ? FVector2D(Box.Min.X, Box.Max.X) : FVector2D(Box.Min.Y, Box.Max.Y);
+	const FVector2D Deep =
+	    bAlongX ? FVector2D(Box.Min.Y - 5.0, Box.Max.Y + 5.0) : FVector2D(Box.Min.X - 5.0, Box.Max.X + 5.0);
+	TArray<FHitResult> Met;
+	int32 Drawn = 0;
+	for (int32 Ray = 0; Ray < EyeColumns * EyeRows; ++Ray)
+	{
+		const double Across = FMath::Lerp(Wide.X, Wide.Y, (Ray % EyeColumns + 0.5) / EyeColumns);
+		const double Up = FMath::Lerp(BigFurnitureTallCm, Top, (Ray / EyeColumns + 0.5) / EyeRows);
+		const auto At = [&](double Depth)
+		{ return Place.TransformPosition(bAlongX ? FVector(Across, Depth, Up) : FVector(Depth, Across, Up)); };
+		bool bMet = false;
+		for (const bool bBack : {false, true}) // A single sheet is drawn from one side only
+		{
+			Met.Reset();
+			Piece.GetWorld()->LineTraceMultiByObjectType(Met, At(bBack ? Deep.Y : Deep.X), At(bBack ? Deep.X : Deep.Y),
+			                                             SolidObjects(), DrawnOnly());
+			bMet |= Met.ContainsByPredicate([&Piece](const FHitResult& Hit) { return Hit.GetComponent() == &Piece; });
+		}
+		Drawn += bMet ? 1 : 0;
+	}
+	return static_cast<double>(Drawn) / (EyeColumns * EyeRows);
+}
+
 /**
- * Furniture as tall and as wide as a person is a wall to a view: shelves, cabinets, screens. The rest of the game still
- * sees furniture in it, so this is the camera's own rule, by size and not by name.
+ * Furniture as tall and as wide as a person that she cannot be seen through is a wall to a view: cabinets, screens, a
+ * shelf with a back. An open rack or the frame of a bed is clutter, however big its hull. The rest of the game sees
+ * furniture in all of them, so this is the camera's own rule, by what is drawn and not by name.
  */
-bool IsBigFurniture(const UPrimitiveComponent* Component)
+bool IsClosedFurniture(const UPrimitiveComponent* Component)
 {
 	const UStaticMeshComponent* Piece = Cast<UStaticMeshComponent>(Component);
 	const UStaticMesh* Mesh = Piece ? Piece->GetStaticMesh() : nullptr;
@@ -115,14 +156,24 @@ bool IsBigFurniture(const UPrimitiveComponent* Component)
 	{
 		return *Found;
 	}
-	const FVector Size = Mesh->GetBoundingBox().GetSize();
-	const bool bIndoors = Mesh->GetPathName().Contains(TEXT("/Meshes/Furniture/"), ESearchCase::CaseSensitive);
-	return Known.Add(Mesh, bIndoors && Size.Z > BigFurnitureTallCm && FMath::Max(Size.X, Size.Y) > BigFurnitureWideCm);
+	const FBox Box = Mesh->GetBoundingBox();
+	const FVector Size = Box.GetSize();
+	const bool bBig = Mesh->GetPathName().Contains(TEXT("/Meshes/Furniture/"), ESearchCase::CaseSensitive) &&
+	                  Size.Z > BigFurnitureTallCm && FMath::Max(Size.X, Size.Y) > BigFurnitureWideCm;
+	const double Share = bBig ? DrawnShareAtEyeLevel(*Piece, Box) : 0.0;
+#if !UE_BUILD_SHIPPING
+	if (bBig)
+	{
+		UE_LOG(LogMurimGame, Display, TEXT("[HeroLens] %s: %.0f%% drawn at eye level, %s"), *Mesh->GetName(),
+		       Share * 100.0, Share > ClosedShare ? TEXT("stops the lens") : TEXT("lets it through"));
+	}
+#endif
+	return Known.Add(Mesh, Share > ClosedShare);
 }
 
 /**
- * Walls, floors, roofs, doors and anything unknown. Street posts, trade goods, plants and small furniture let the lens
- * through. Big furniture stops it only by what is drawn of it, so the view still passes through an open frame.
+ * Walls, floors, roofs, doors and anything unknown. Street posts, trade goods, plants, open racks and small furniture
+ * let the lens through. Closed furniture stops it by what is drawn of it.
  */
 bool StopsLens(const UPrimitiveComponent* Component, bool bDrawn)
 {
@@ -132,7 +183,7 @@ bool StopsLens(const UPrimitiveComponent* Component, bool bDrawn)
 	}
 	const EMurimHeroSurface Surface = FMurimHeroSurface::Classify(Component);
 	const bool bClutter = Surface == EMurimHeroSurface::Furniture || Surface == EMurimHeroSurface::Foliage;
-	return !bClutter || (bDrawn && IsBigFurniture(Component));
+	return !bClutter || (bDrawn && IsClosedFurniture(Component));
 }
 } // namespace
 
@@ -342,28 +393,35 @@ bool UMurimHeroCameraComponent::IsInsideBuilding(const FVector& PointCm)
  * The tightest space on the shoulder in use, anywhere from beside the hero to a stretch past the lens. The whole lane
  * is swept sideways as one long capsule, so no jamb or post can sit between two probes. A doorway counts from the
  * moment the hero is in it, which leaves the lens its whole distance to slide inward.
+ *
+ * It has to see exactly what the lens sweep sees, both shapes by the same rule. Whatever only one of them sees pulls
+ * the view in, is slid past, lets it out, and pulls it in again.
  */
 double UMurimHeroCameraComponent::MeasureSideRoom(const FVector& ChestCm, const FVector& Back, const FVector& Side)
 {
 	const FVector Behind = Back.GetSafeNormal();
 	const double Radius = Model.GetConfig().ProbeRadiusCm;
 	const double Whole = Back.Size() + LookBehindCm;
-	const double Free = SweepShape(ChestCm, ChestCm + Behind * Whole, false);
+	const double Free = SweepClear(ChestCm, ChestCm + Behind * Whole);
 	// What ends the lane is behind, not beside. Stop short of it, so that the capsule does not rest on a tread
 	const double Lane = Free < Whole ? FMath::Max(0.0, Free - Radius) : Whole;
 	const FVector Middle = ChestCm + Behind * (Lane * 0.5);
+	const FQuat Along = FRotationMatrix::MakeFromZ(Behind).ToQuat();
 	const FCollisionShape Shape =
 	    FCollisionShape::MakeCapsule(static_cast<float>(Radius), static_cast<float>(Lane * 0.5 + Radius));
-	Hits.Reset();
-	GetWorld()->SweepMultiByObjectType(Hits, Middle, Middle + Side * SideProbeCm,
-	                                   FRotationMatrix::MakeFromZ(Behind).ToQuat(), SolidObjects(), Shape, HullsOnly());
 	double Clear = SideProbeCm;
-	for (const FHitResult& Hit : Hits)
+	for (const bool bDrawn : {false, true})
 	{
-		const bool bFacesLane = (Hit.Normal | Side) < -GrazingDot;
-		if (Hit.Distance < Clear && bFacesLane && StopsLens(Hit.GetComponent(), false))
+		Hits.Reset();
+		GetWorld()->SweepMultiByObjectType(Hits, Middle, Middle + Side * SideProbeCm, Along, SolidObjects(), Shape,
+		                                   bDrawn ? DrawnOnly() : HullsOnly());
+		for (const FHitResult& Hit : Hits)
 		{
-			Clear = Hit.Distance;
+			const bool bFacesLane = (Hit.Normal | Side) < -GrazingDot;
+			if (Hit.Distance < Clear && bFacesLane && StopsLens(Hit.GetComponent(), bDrawn))
+			{
+				Clear = Hit.Distance;
+			}
 		}
 	}
 	return Clear >= SideProbeCm ? OpenSideCm : FMath::Max(0.0, Clear - ProbeSkinCm) + Radius;

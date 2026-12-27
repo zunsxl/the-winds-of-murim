@@ -139,7 +139,8 @@ bool FMurimHeroStairProbe::AreNeighbours(const FRiser& A, const FRiser& B) const
 	const double Depth = B.AtCm - A.AtCm;
 	const double RiseA = FMath::Abs(A.Rise());
 	const double RiseB = FMath::Abs(B.Rise());
-	const bool bRisesFit = FMath::Min(RiseA, RiseB) >= Config.StairMinRiseCm - 1.0 &&
+	// Joints in the paving are up to 7.5 cm high, real steps 10 cm or more. The least rise lies between them, with no slack.
+	const bool bRisesFit = FMath::Min(RiseA, RiseB) >= Config.StairMinRiseCm &&
 	                       FMath::Max(RiseA, RiseB) <= WornRiseShare * Config.StairMaxRiseCm;
 	return A.Rise() * B.Rise() > 0.0 && bRisesFit && Depth >= Config.StairMinTreadCm && Depth <= Config.StairMaxTreadCm;
 }
@@ -180,7 +181,7 @@ int32 FMurimHeroStairProbe::EndOfFlight(int32 First, FMurimHeroStairReading& Out
 bool FMurimHeroStairProbe::IsNextStep(int32 Idx, int32 End, double DepthCm) const
 {
 	return Idx >= 0 && Idx < RiserCount && Risers[Idx].Rise() * Risers[End].Rise() > 0.0 &&
-	       FMath::Abs(Risers[Idx].Rise()) >= EndStepShare * FMath::Abs(Risers[End].Rise()) &&
+	       FMath::Abs(Risers[Idx].Rise()) >= FMath::Max(EndStepShare * FMath::Abs(Risers[End].Rise()), Config.StairMinRiseCm) &&
 	       FMath::Abs(FMath::Abs(Risers[Idx].AtCm - Risers[End].AtCm) - DepthCm) <= AlikeShare * DepthCm;
 }
 

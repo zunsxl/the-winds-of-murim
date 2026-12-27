@@ -57,6 +57,8 @@ public:
 	void SetPlayMode(EMurimPlayMode NewMode);
 	void TogglePlayMode();
 	EMurimPlayMode GetPlayMode() const { return PlayMode; }
+	/** What a map starts with when nobody asked for a mode. */
+	static EMurimPlayMode GetPlayModeForMap(const FString& MapPackage);
 	AMurimHeroCharacter* GetHero() const { return CachedHero.Get(); }
 	/** True while the hero is what the player controls. False on the title screen. */
 	bool IsHeroActive() const;

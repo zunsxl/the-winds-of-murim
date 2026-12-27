@@ -1,14 +1,20 @@
 """What may differ between the approved Hua Yan and any later copy of her. NumPy only, so the rules can be tested anywhere.
 
 A copy is a dict: v (n x 3, metres, approved space), w (n x joints), faces (f x 3 vertex numbers), uv (f x 3 x 2),
-slot (f names) and, if it was read, normal (f x 3 x 3). Joints follow one shared list of names.
+slot (f names) and, if they were read, normal (f x 3 x 3) and colour (f x 3 x 4). Joints follow one shared list of names.
 """
+import copy as copying
+
 import numpy as np
 
 MOVE_MM = .01      # of any vertex
 WEIGHT = 1e-4      # Unreal stores weights in steps of 1/65535, and a vertex has up to four
 UV = 5e-6          # single precision after flipping V, on coordinates up to 12
 NORMAL_DEG = .1
+COLOUR = .004      # vertex colour: Unreal cuts it down to steps of 1/255
+VALUE = 1e-5       # numbers in a material
+# Text that only the two local repairs in ue_materials.py contain. They stay off unless the owner allows them.
+REPAIRS = ('float2(1051.5, 1314.5)', 'float2(1211., 3285.)')
 SPLIT = {'M_SJ_HuaYan_Eye': 'M_SJ_HuaYan_Body', 'M_SJ_HuaYan_Hair': 'M_SJ_HuaYan_Body', 'M_SJ_HuaYan_Strands': 'M_SJ_Damask'}
 
 
@@ -106,6 +112,8 @@ def surface(source, copy):
     hit = (first < len(known)) & (known[order][np.minimum(first, len(known) - 1)] == wanted)
     if not hit.all():
         faults.append(f'{int((~hit).sum())} faces do not exist in the approved mesh')
+    paint = 'colour' in copy and 'loop_colour' in source
+    gap_c = np.zeros(len(wanted))
     # Two approved faces can share all three corners, back to back. Take the one with the nearest UVs.
     best = np.full(len(wanted), -1)
     gap_uv, gap_n = np.full(len(wanted), np.inf), np.zeros(len(wanted))
@@ -126,6 +134,9 @@ def surface(source, copy):
             dot = (copy['normal'][same] * source['loop_n'][loops]).sum(2)
             size_n = np.linalg.norm(copy['normal'][same], axis=2) * np.linalg.norm(source['loop_n'][loops], axis=2)
             gap_n[index] = np.degrees(np.arccos(np.clip(dot / np.maximum(size_n, 1e-12), -1., 1.))).max(1)[better]
+        if paint:
+            painted = np.abs(copy['colour'][same] - source['loop_colour'][loops]).max((1, 2))
+            gap_c[index] = painted[better]  # not a number where the source has no colour to compare
     found = best >= 0
     wrong = found & (gap_uv > UV)
     if wrong.any():
@@ -140,12 +151,80 @@ def surface(source, copy):
     bent = found & (gap_n > NORMAL_DEG)
     if bent.any():
         faults.append(f'{int(bent.sum())} faces have other normals, by up to {gap_n.max():.3f} degrees')
+    known_colour = found & ~np.isnan(gap_c)
+    faded = known_colour & (gap_c > COLOUR)
+    if paint and faded.any():
+        faults.append(f'{int(faded.sum())} faces have other vertex colours, by up to {gap_c[known_colour].max():.4f}')
     out = dict(vertices=len(v), faces=len(wanted), maxPositionDeltaMm=round(float(move.max()), 6),
                maxUvDelta=float(gap_uv[found].max(initial=0.)), changedUvFaces=int(wrong.sum()), changedSlots=int(moved.sum()),
                unknownFaces=int((~hit).sum()))
     if 'normal' in copy:  # never report a number for what was not compared
         out['maxNormalDegrees'] = round(float(gap_n.max(initial=0.)), 4)
+    if paint:
+        out.update(colourFaces=int(known_colour.sum()), maxColourDelta=round(float(gap_c[known_colour].max(initial=0.)), 6))
     return out, faults
+
+
+def inputs(want, have):
+    """Files the proof itself rests on, by SHA-256."""
+    return [f'{name} is not the pinned file' if have.get(name) else f'{name} is missing' for name in want if have.get(name) != want[name]]
+
+
+def materials(want, have):
+    """Every material against the accepted record: graph, settings, numbers, colours and textures. Repairs are never accepted."""
+    faults = []
+
+    def differ(a, b):
+        if isinstance(a, (int, float)) and isinstance(b, (int, float)):
+            return abs(a - b) > VALUE
+        if isinstance(a, list) and isinstance(b, list):
+            return len(a) != len(b) or any(differ(x, y) for x, y in zip(a, b))
+        return a != b
+
+    for name in sorted({*want, *have}):
+        if name not in have or name not in want:
+            faults.append(f'material {name} is ' + ('missing' if name in want else 'not in the record'))
+            continue
+        for part in sorted({*want[name], *have[name]}):
+            a, b = want[name].get(part), have[name].get(part)
+            if isinstance(a, dict) and isinstance(b, dict):
+                wrong = [key for key in sorted({*a, *b}) if key not in a or key not in b or differ(a[key], b[key])]
+                faults += [f'{name}: {part} {key} is {b.get(key)}, not {a.get(key)}' for key in wrong]
+            elif differ(a, b):
+                faults.append(f'{name}: {part} differs from the record')
+        if any(mark in str(have[name]) for mark in REPAIRS):
+            faults.append(f'{name}: a local repair is switched on')
+    return faults
+
+
+def wrong_inputs(want, have, pinned, found):
+    """Damage good materials and input files on purpose. Every one of these must be refused."""
+    def spoil(change):
+        out = copying.deepcopy(have)
+        change(out)
+        return bool(materials(want, out))
+
+    def scalar(rows):
+        rows['MI_HuaYan_Body']['scalars']['SkinRoughness'] += .05
+
+    def vector(rows):
+        rows['MI_HuaYan_Body']['vectors']['SkinReachCm'][0] += .01
+
+    def repair(which):
+        def change(rows):
+            rows['M_HuaYan_Body']['graph'].append('Custom return ' + REPAIRS[which])
+        return change
+
+    def repaired_record():
+        rows = copying.deepcopy(have)
+        repair(0)(rows)
+        return bool(materials(rows, rows))  # even a record that allows it
+
+    first = next(iter(pinned))
+    return {'a material number changes': spoil(scalar), 'a material colour changes': spoil(vector),
+            'the fleck repair is on': spoil(repair(0)), 'the crease repair is on': spoil(repair(1)),
+            'the record itself allows a repair': repaired_record(),
+            'an input file is not the pinned one': bool(inputs(pinned, {**found, first: '0' * 64}))}
 
 
 def wrong_copies(source, copy, before, after, names, loose):
@@ -181,6 +260,11 @@ def wrong_copies(source, copy, before, after, names, loose):
     def rewire(rows):
         rows[0] = rows[1]
 
+    def bleach(rows):
+        spots = np.flatnonzero(~np.isnan(source['loop_colour']).any(1))
+        loop = source['loop_v'][spots[-1]]
+        rows[(copy['faces'] == loop).any(1)] += .05
+
     tests = {'a hair joint pulls the costume by 1%': lambda: bad_weight(costume, hair[0], .01),
              'the thigh gets 1% of another joint': lambda: bad_weight(thigh, names.index('head'), .01),
              'a sandal takes weight from the wrong leg': lambda: bad_weight(shoe, names.index('foot_r'), .01),
@@ -189,5 +273,6 @@ def wrong_copies(source, copy, before, after, names, loose):
              'one UV slides by 0.0001': lambda: bad_surface('uv', slide),
              'one normal bends by a degree': lambda: bad_surface('normal', tilt),
              'one face changes material': lambda: bad_surface('slot', repaint),
-             'one face is doubled and one lost': lambda: bad_surface('faces', rewire)}
+             'one face is doubled and one lost': lambda: bad_surface('faces', rewire),
+             'one strand fades by 5%': lambda: bad_surface('colour', bleach)}
     return {name: bool(run()) for name, run in tests.items()}

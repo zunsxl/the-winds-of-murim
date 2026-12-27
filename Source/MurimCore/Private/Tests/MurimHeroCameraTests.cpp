@@ -785,6 +785,60 @@ bool FMurimHeroCameraNudgeWallsT30Test::RunTest(const FString& Parameters)
 	return !HasAnyErrors();
 }
 
+// T-CORE-30: Close up, the view is raised and centred, and that alone can free the way over a counter or past a post.
+// It must not take it back while she stands there, or it would go in and out for ever. Once she moves on, the usual
+// framing returns.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroCameraLoopT30Test, "Murim.Core.HeroCamera.T_CORE_30_NoPumpingAtRest",
+                                 MurimHeroCameraTest::Flags)
+
+bool FMurimHeroCameraLoopT30Test::RunTest(const FString& Parameters)
+{
+	using namespace MurimHeroCameraTest;
+	const auto OverCounter = [](const FMurimHeroCameraPose& Pose)
+	{ return Pose.FollowPointCm.Z < 150.0 ? 90.0 : 1e6; }; // Its top only stops the lower way
+	const auto PastPost = [](const FMurimHeroCameraPose& Pose)
+	{ return FMath::Abs(Pose.WallLensCm.Y - Pose.FollowPointCm.Y) > 12.0 ? 90.0 : 1e6; }; // Only the way aside meets it
+	for (const double Dt : TimeSteps)
+	{
+		for (const bool bCounter : {true, false})
+		{
+			FMurimHeroCameraModel Model;
+			FMurimHeroCameraInput Input;
+			Input.Space.bIndoors = true;
+			Model.Snap(Input.FeetCm, 0.0);
+			double Low = 1e6;
+			double High = 0.0;
+			const auto Look = [&](bool bBlocked)
+			{
+				const FMurimHeroCameraPose& Proposed = Model.Step(Dt, Input);
+				const double Clear = bCounter ? OverCounter(Proposed) : PastPost(Proposed);
+				return Model.CommitResolved(bBlocked ? Clear : 1e6).DistanceCm;
+			};
+			for (int32 Frame = 1; Frame <= FMath::RoundToInt32(8.0 / Dt); ++Frame)
+			{
+				const double Distance = Look(true);
+				if (Frame * Dt > 2.0)
+				{
+					Low = FMath::Min(Low, Distance);
+					High = FMath::Max(High, Distance);
+				}
+			}
+			const FString Name = At(bCounter ? TEXT("Behind a counter") : TEXT("Beside a post"), Dt);
+			TestTrue(Name + FString::Printf(TEXT(": %.0f to %.0f cm"), Low, High), High - Low < 1.0);
+			TestTrue(Name + TEXT(": the view got out"), High > 249.0);
+			for (int32 Frame = 1; Frame <= FMath::RoundToInt32(3.0 / Dt); ++Frame)
+			{
+				Input.FeetCm.X += FMath::Min(100.0 * Dt, 60.0 - Input.FeetCm.X);
+				Look(false);
+			}
+			CheckNear(*this, Name + TEXT(": usual height once she has moved on"), Model.GetPose().FollowPointCm.Z,
+			          140.0, 0.5);
+			CheckNear(*this, Name + TEXT(": and usual offset"), Model.GetPose().SideOffsetCm, 35.0, 0.5);
+		}
+	}
+	return !HasAnyErrors();
+}
+
 // T-CORE-31: The lens takes the same path at 1/30, 1/60 and 1/120 s, within 2 cm.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroCameraTimeStepT31Test,
                                  "Murim.Core.HeroCamera.T_CORE_31_SamePathAtAnyFrameRate", MurimHeroCameraTest::Flags)

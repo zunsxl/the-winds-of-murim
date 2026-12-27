@@ -3,6 +3,7 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Core/MurimTimeWeatherSubsystem.h"
+#include "Engine/OverlapResult.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
@@ -203,8 +204,9 @@ struct FSet
 	}
 };
 
-/** A real piece of the city at the origin, solid as the assembly makes it. */
-UStaticMeshComponent* AddCityPiece(UWorld* World, const TCHAR* GroupAndName)
+/** A real piece of the city, solid as the assembly makes it. */
+UStaticMeshComponent* AddCityPiece(UWorld* World, const TCHAR* GroupAndName,
+                                   const FTransform& Place = FTransform::Identity)
 {
 	const FString Path = FString::Printf(TEXT("/Game/Shuangjin/Meshes/%s"), GroupAndName);
 	UStaticMesh* Mesh = LoadObject<UStaticMesh>(nullptr, *Path);
@@ -220,6 +222,7 @@ UStaticMeshComponent* AddCityPiece(UWorld* World, const TCHAR* GroupAndName)
 	Piece->SetStaticMesh(Mesh);
 	Piece->SetCollisionProfileName(TEXT("BlockAll"));
 	Actor->SetRootComponent(Piece);
+	Piece->SetWorldTransform(Place);
 	Piece->RegisterComponent();
 	return Piece;
 }
@@ -850,29 +853,170 @@ bool FMurimHeroCameraStallT46Test::RunTest(const FString& Parameters)
 	return !HasAnyErrors();
 }
 
-// T-ENG-46: Big furniture counts by what is drawn. The view passes through the open side of a canopy bed, though its
-// hull is closed, and stops at its curtain.
+// T-ENG-46: The frame of a canopy bed is clutter, though its hull is a closed block of two metres. The view passes
+// through its middle and past its posts.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroCameraBedT46Test, "Murim.Runtime.HeroCamera.T_ENG_46_ThroughOpenFrame",
                                  MurimHeroCameraRuntimeTest::Flags)
 
 bool FMurimHeroCameraBedT46Test::RunTest(const FString& Parameters)
 {
 	using namespace MurimHeroCameraRuntimeTest;
-	for (const bool bOpening : {true, false})
+	FSet Set;
+	if (!TestTrue(TEXT("T-ENG-46 bed"),
+	              Set.Init() && AddCityPiece(Set.Scope.World, TEXT("Furniture/SM_Bed_Canopy")) != nullptr))
 	{
-		FSet Set;
-		if (!TestTrue(TEXT("T-ENG-46 bed"),
-		              Set.Init() && AddCityPiece(Set.Scope.World, TEXT("Furniture/SM_Bed_Canopy")) != nullptr))
+		return false;
+	}
+	for (const double Aside : {0.0, 50.0, 90.0})
+	{
+		Set.Place(FVector(37.5 + Aside, 188.0, 0.0), 90.0); // Before its broad side, with her back to it
+		TestFalse(FString::Printf(TEXT("T-ENG-46 %.0f cm aside, held back at %.0f cm"), Aside,
+		                          Set.Camera->GetPose().DistanceCm),
+		          Set.Camera->GetPose().bPulledIn);
+	}
+	return !HasAnyErrors();
+}
+
+// T-ENG-42: The corner of a 3 m room in the city (D3-33, PT-49 corner 2) with its own house and racks. An open rack
+// stands at the wall behind her. The view looks through it, so she stays visible, and it stands still.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroCameraRackT42Test, "Murim.Runtime.HeroCamera.T_ENG_42_CornerWithOpenRack",
+                                 MurimHeroCameraRuntimeTest::Flags)
+
+bool FMurimHeroCameraRackT42Test::RunTest(const FString& Parameters)
+{
+	using namespace MurimHeroCameraRuntimeTest;
+	const struct
+	{
+		const TCHAR* Name;
+		FVector At;
+		double YawDeg;
+	} Pieces[] = {{TEXT("Houses/SM_House_D3_33"), FVector(-14270.0, -19947.0, 838.3), -10.54},
+	              {TEXT("Furniture/SM_Shelf_Heavy"), FVector(-14552.3, -20226.58, 838.3), -100.54},
+	              {TEXT("Furniture/SM_Shelf_Heavy"), FVector(-14635.09, -20169.66, 838.3), 79.46}};
+	FSet Set;
+	if (!TestTrue(TEXT("T-ENG-42 hero and camera"), Set.Init()))
+	{
+		return false;
+	}
+	TArray<const UPrimitiveComponent*> Racks;
+	for (const auto& Piece : Pieces)
+	{
+		const UStaticMeshComponent* Placed =
+		    AddCityPiece(Set.Scope.World, Piece.Name, FTransform(FRotator(0.0, Piece.YawDeg, 0.0), Piece.At));
+		if (!TestNotNull(Piece.Name, Placed))
 		{
 			return false;
 		}
-		// She stands before its broad side with her back to it. The way to the lens goes through its middle, or 50 cm
-		// aside
-		Set.Place(FVector(bOpening ? 37.5 : 87.5, 188.0, 0.0), 90.0);
-		const FMurimHeroCameraPose& Pose = Set.Camera->GetPose();
-		TestEqual(FString::Printf(TEXT("T-ENG-46 %s: held back at %.0f cm"),
-		                          bOpening ? TEXT("through the opening") : TEXT("at the curtain"), Pose.DistanceCm),
-		          Pose.bPulledIn, !bOpening);
+		if (FMurimHeroSurface::Classify(Placed) == EMurimHeroSurface::Furniture)
+		{
+			Racks.Add(Placed);
+		}
+	}
+	AMurimInteriorShelterVolume* Dry = Set.Scope.World->SpawnActor<AMurimInteriorShelterVolume>();
+	Dry->ConfigureShelterBox(TEXT("TestHouse"), FVector(-14720.0, -20210.0, 990.0), FVector(400.0, 400.0, 160.0));
+	const FVector Mark(-14724.9, -20214.8, 838.3); // Where the check starts. She stands a little in front of it
+	const FVector Ahead = FRotator(0.0, 150.2, 0.0).Vector();
+	for (const double ForwardCm : {10.0, 20.0, 40.0})
+	{
+		Set.Place(Mark + Ahead * ForwardCm, 150.2);
+		Set.Settle(1.0);
+		double Low = 1e6;
+		double High = 0.0;
+		double Faintest = 1.0;
+		bool bInBoard = false;
+		for (int32 Frame = 0; Frame < 300; ++Frame)
+		{
+			const FMurimHeroCameraPose& Pose = Set.Step();
+			Low = FMath::Min(Low, Pose.DistanceCm);
+			High = FMath::Max(High, Pose.DistanceCm);
+			Faintest = FMath::Min(Faintest, Pose.HeroOpacity);
+			TArray<FOverlapResult> Touched;
+			Set.Scope.World->OverlapMultiByObjectType(
+			    Touched, Vec(Pose.LensCm), FQuat::Identity, FCollisionObjectQueryParams(ECC_WorldStatic),
+			    FCollisionShape::MakeSphere(4.0f), FCollisionQueryParams(SCENE_QUERY_STAT(MurimHeroCameraTest), true));
+			bInBoard |= Touched.ContainsByPredicate([&Racks](const FOverlapResult& One)
+			                                        { return Racks.Contains(One.GetComponent()); });
+		}
+		const FString Name =
+		    FString::Printf(TEXT("T-ENG-42 %.0f cm before the mark, lens at %.0f cm: "), ForwardCm, High);
+		TestTrue(Name + FString::Printf(TEXT("opacity %.2f"), Faintest), Faintest > 0.5);
+		TestTrue(Name + FString::Printf(TEXT("moves %.1f cm in 5 s"), High - Low), High - Low < 1.0);
+		TestFalse(Name + TEXT("the lens is in a board"), bInBoard);
+	}
+	return !HasAnyErrors();
+}
+
+// T-ENG-44: Standing and walking beside a shelf and a cabinet that touch her, on the shoulder side and on the other.
+// The lens sweep and the side measure see the same pieces, so the view slides in beside her once and then stands still.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroCameraBesideShelfT44Test,
+                                 "Murim.Runtime.HeroCamera.T_ENG_44_BesideFurniture", MurimHeroCameraRuntimeTest::Flags)
+
+bool FMurimHeroCameraBesideShelfT44Test::RunTest(const FString& Parameters)
+{
+	using namespace MurimHeroCameraRuntimeTest;
+	for (const TCHAR* Name :
+	     {TEXT("Furniture/SM_Shelf_Tall"), TEXT("Furniture/SM_Shelf_Books"), TEXT("Furniture/SM_Cabinet_Tall")})
+	{
+		FSet Set;
+		const UStaticMeshComponent* Piece = Set.Init() ? AddCityPiece(Set.Scope.World, Name) : nullptr;
+		if (!TestNotNull(Name, Piece))
+		{
+			return false;
+		}
+		AMurimInteriorShelterVolume* Dry = Set.Scope.World->SpawnActor<AMurimInteriorShelterVolume>();
+		Dry->ConfigureShelterBox(TEXT("TestShop"), FVector(0.0, 0.0, 150.0), FVector(900.0, 900.0, 160.0));
+		const FBox Bounds = Piece->Bounds.GetBox();
+		for (const double Side : {1.0, -1.0}) // The piece on her right, where the lens is, or on her left
+		{
+			const auto FeetAt = [&](double PastHerCm, double GapCm)
+			{
+				return FVector(Bounds.Max.X - PastHerCm,
+				               Side > 0.0 ? Bounds.Min.Y - 34.5 - GapCm : Bounds.Max.Y + 34.5 + GapCm, 0.0);
+			};
+			for (const int32 Fps : {30, 60, 120})
+			{
+				double Widest = 0.0;
+				double Out = 0.0; // Largest step away from her in one frame
+				for (const double Past : {-20.0, 0.0, 20.0, 40.0, 60.0})
+				{
+					for (const double Yaw : {0.0, -10.0 * Side})
+					{
+						Set.Place(FeetAt(Past, 3.0), Yaw);
+						Set.Settle(1.0);
+						double Low = 1e6;
+						double High = 0.0;
+						for (int32 Frame = 0; Frame < 4 * Fps; ++Frame)
+						{
+							const double Before = Set.Camera->GetPose().DistanceCm;
+							const double Now = Set.Step(0.0, 1.0 / Fps).DistanceCm;
+							Low = FMath::Min(Low, Now);
+							High = FMath::Max(High, Now);
+							Out = FMath::Max(Out, Now - Before);
+						}
+						Widest = FMath::Max(Widest, High - Low);
+					}
+				}
+				double Nearest = 1e6;
+				double Step = 0.0;
+				Set.Place(FeetAt(-250.0, 5.5), 0.0);
+				Set.Settle(1.0);
+				for (int32 Frame = 1; Frame <= 5 * Fps; ++Frame)
+				{
+					const FMurimHeroCameraPose Before = Set.Camera->GetPose();
+					Set.MoveBody(FeetAt(-250.0 + 140.0 * Frame / Fps, 5.5)); // Backward past it, 40 cm from her middle
+					const FMurimHeroCameraPose& Pose = Set.Step(0.0, 1.0 / Fps);
+					Nearest = FMath::Min(Nearest, Pose.DistanceCm);
+					const bool bPulling = Pose.DistanceCm < Before.DistanceCm - 0.01;
+					Step = bPulling ? Step : FMath::Max(Step, FVector::Dist(Vec(Before.LensCm), Vec(Pose.LensCm)));
+				}
+				const FString Where = FString::Printf(TEXT("T-ENG-44 %s on her %s at %d fps: "), Name,
+				                                      Side > 0.0 ? TEXT("right") : TEXT("left"), Fps);
+				TestTrue(Where + FString::Printf(TEXT("stands still, %.1f cm at most"), Widest), Widest < 1.0);
+				TestTrue(Where + FString::Printf(TEXT("walking past, nearest %.0f cm"), Nearest), Nearest > 245.0);
+				TestTrue(Where + FString::Printf(TEXT("steps of %.1f cm at most"), FMath::Max(Step, Out)),
+				         FMath::Max(Step, Out) <= LongestMoveCm * FMath::Max(1.0, 60.0 / Fps));
+			}
+		}
 	}
 	return !HasAnyErrors();
 }
@@ -1183,8 +1327,8 @@ bool FMurimHeroCameraFadeT46Test::RunTest(const FString& Parameters)
 	return !HasAnyErrors();
 }
 
-// T-ENG-46: The city's own lamp post, training post and tree let the lens by. A house wall, a cabinet and a shelf do
-// not. Then the fade and the saved side.
+// T-ENG-46: The city's own lamp post, training post, tree and open shelf let the lens by. A house wall, a cabinet and a
+// shelf with a back do not.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroCameraClutterT46Test, "Murim.Runtime.HeroCamera.T_ENG_46_PostsAndSettings",
                                  MurimHeroCameraRuntimeTest::Flags)
 
@@ -1192,9 +1336,11 @@ bool FMurimHeroCameraClutterT46Test::RunTest(const FString& Parameters)
 {
 	using namespace MurimHeroCameraRuntimeTest;
 	const TPair<const TCHAR*, bool> Pieces[] = {
-	    {TEXT("Street/SM_Lamp_Post"), false},      {TEXT("Furniture/SM_Post_Training"), false}, // Tall and slim
-	    {TEXT("Furniture/SM_Cabinet_Tall"), true}, // As tall and wide as she is
-	    {TEXT("Furniture/SM_Shelf_Tall"), true},   {TEXT("Plants/SM_Tree_Street_A"), false},
+	    {TEXT("Street/SM_Lamp_Post"), false},
+	    {TEXT("Furniture/SM_Post_Training"), false}, // Tall and slim
+	    {TEXT("Furniture/SM_Cabinet_Tall"), true},   // As tall and wide as she is
+	    {TEXT("Furniture/SM_Shelf_Books"), true},
+	    {TEXT("Furniture/SM_Shelf_Tall"), false}, // As big, but open   {TEXT("Plants/SM_Tree_Street_A"), false},
 	    {TEXT("Houses/SM_House_D3_49"), true}};
 	for (const TPair<const TCHAR*, bool>& Kind : Pieces)
 	{

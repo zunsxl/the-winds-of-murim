@@ -1,13 +1,16 @@
 """Bring the playable Hua Yan into the game project: mesh, skeleton, collision, textures and materials.
 
-  python tools/ue_import/import_hero_character.py                 every step, then reopen in a second session and verify
-  python tools/ue_import/import_hero_character.py physics         chosen steps: mesh, axes, physics, textures, materials, export, verify
+  python tools/ue_import/import_hero_character.py                 every step, then read the result back in a second session
+  python tools/ue_import/import_hero_character.py physics         chosen steps: mesh, axes, physics, textures, mask,
+                                                                  materials, export, verify
   python tools/ue_import/import_hero_character.py physics --new-collision    after the capsule list has changed
   python tools/ue_import/import_hero_character.py mesh --new-mesh replace the mesh. All clips must be checked again afterwards
 
 Runs Unreal through tools/shuangjin/common/dcc.py. Sources are Staging/Characters/HuaYan/*.fbx and the pinned texture
-files under Staging/Characters/Shuangjin, which are checked against files.sha256 before each import. The same file runs
-inside the editor, where it does the work. `verify` writes Staging/Characters/HuaYan/unreal.json.
+files under Staging/Characters/Shuangjin, which are checked against files.sha256 before each import. `mask` brings in the one
+added texture, drawn by tools/dcc/hero/character/worn_mask.py, and leaves the approved ones alone. The same file runs
+inside the editor, where it does the work. After any import run the costume proof on the new `export`, then `verify`: it accepts
+only the very assets the proof read, and writes Staging/Characters/HuaYan/unreal.json.
 """
 from __future__ import annotations
 
@@ -29,8 +32,8 @@ PROOF = ROOT / 'ArtSource/Characters/HuaYanHero/costume_proof.json'
 READY = ROOT / 'Saved/HeroTeam/rig_ready.txt'
 FOLDER = '/Game/Characters/HuaYan'
 MESH, SKELETON, PHYSICS = 'SK_HuaYan', 'SKEL_HuaYan', 'PHYS_HuaYan'
-STEPS = ('mesh', 'axes', 'physics', 'textures', 'materials', 'export', 'verify')
-ON_REQUEST = ('axes', 'export')  # never part of a full run
+STEPS = ('mesh', 'axes', 'physics', 'textures', 'mask', 'materials', 'export', 'verify')
+ON_REQUEST = ('axes', 'verify')  # never part of a full run. Verify needs a fresh costume proof first
 JOINTS = 89
 AXES = STAGE / 'joint_axes.json'  # position and rotation of every joint at rest, as the clips expect them
 POSES = ROOT / 'Saved/HeroTeam/character/work'
@@ -46,6 +49,8 @@ SLOTS = {  # section in the FBX: (material instance, texture family)
 }
 TEXTURES = {'HuaYan_Body': ('D', 'N', 'ORM', 'MSK'), 'HuaYan_Jewelry': ('D', 'N', 'ORM'),
             'HuaYan_HairCard': ('D', 'N', 'ORM'), 'SJ_Damask': ('D', 'N', 'ORM')}
+ADDED = 'T_HuaYan_Worn_MSK'  # ours, beside the approved textures: which parts of the body map are worn
+WEARS_MASK = ('M_SJ_HuaYan_Body', 'M_SJ_HuaYan_Hair')
 # Capsules: joint, one end, other end, radius. Centimetres, facing +X with +Z up. Hair rests against the upper ones. Together
 # they must reach from crown to sole and to the fingertips, because Unreal takes her visible bounds from them. Without the
 # legs she vanished whenever the lens saw only her feet.
@@ -91,18 +96,21 @@ def check_sources():
     changed = [p.name for p in texture_files().values() if known.get(p.relative_to(ROOT).as_posix()) != digest(p)]
     if changed:
         raise SystemExit(f'Approved textures changed: {changed}')
-    missing = [n for n in ('SK_HuaYan.fbx', 'SK_HuaYan_Collision.fbx') if not (STAGE / n).is_file()]
+    missing = [n for n in ('SK_HuaYan.fbx', 'SK_HuaYan_Collision.fbx', f'Textures/{ADDED}.png') if not (STAGE / n).is_file()]
     if missing:
         raise SystemExit(f'Run tools/dcc/hero/character first. Missing {missing}')
 
 
 def plan(argument):
-    """Sessions to run. Verification always gets a fresh editor, so it reads what was saved."""
+    """Sessions to run. Reading back always gets a fresh editor, so it sees what was saved."""
     steps = argument.split(',') if argument else list(STEPS)
     if unknown := [s for s in steps if s not in STEPS]:
         raise SystemExit(f'Unknown step {unknown}. Choose from {", ".join(STEPS)}')
-    first = [s for s in STEPS if s in steps and s != 'verify' and (s not in ON_REQUEST or argument)]
-    return [run for run in (first, ['verify'] if 'verify' in steps else []) if run]
+    steps = [s for s in STEPS if s in steps and (s not in ON_REQUEST or argument)]
+    if 'verify' in steps and len(steps) > 1:
+        raise SystemExit('verify needs a costume proof of what is saved. Run export, then costume_proof.py, then verify alone')
+    writes = [s for s in steps if s not in ('export', 'verify')]
+    return [run for run in (writes, [s for s in steps if s not in writes]) if run]
 
 
 def launch(steps, script=__file__, extra=()):
@@ -137,27 +145,34 @@ def launch(steps, script=__file__, extra=()):
     return good
 
 
-def unproven(proof, found, imported_md5):
+def unproven(proof, found):
     """Why the assets on disk are not covered by the costume proof. Empty when they are.
 
-    `found` maps asset paths to SHA-256. The mesh counts as proven if the proof read this very package, or if it was imported
-    from the FBX the proof passed. Whatever file happens to lie in Staging says nothing about the mesh.
+    `found` maps asset paths to SHA-256. An asset counts as proven only if the proof read this very package. The import record inside
+    it proves nothing: it survives every edit made in Unreal.
     """
     if not proof.get('passed') or proof.get('errors') or 'gameAsset' not in proof:
         return ['the costume proof has not passed on the game asset']
     game = proof['gameAsset']
     known = {game['mesh']['asset']: game['mesh']['sha256'], game['skeleton']['asset']: game['skeleton']['sha256'],
-             **{name: row['sha256'] for name, row in game['textures'].items()}}
+             **{name: row['sha256'] for name, row in {**game['textures'], **game.get('added', {}),
+                                                    **game.get('materials', {})}.items()}}
     faults = [f'{name} is not in the proof' for name in found if name not in known]
     faults += [f'{name} is missing' for name in known if name not in found]
-    mesh = game['mesh']['asset']
-    for name, digest_now in found.items():
-        if name in known and known[name] != digest_now:
-            if name == mesh and imported_md5 == proof['fbx']['md5']:
-                continue
-            faults.append(f'{name} is not the asset the costume proof read'
-                          + (f', and it was imported from an unproven file ({imported_md5})' if name == mesh else ''))
+    faults += [f'{name} is not the asset the costume proof read' for name, now in found.items() if known.get(name, now) != now]
+    if len(game.get('materials', {})) != 2 * len(SLOTS):
+        faults.append('the proof does not cover the materials')
     return faults
+
+
+def missing_evidence(root=ROOT):
+    """What has to lie beside the game mesh and does not. Empty also where there is no game mesh to prove."""
+    if not (root / 'Content/Characters/HuaYan' / f'{MESH}.uasset').is_file():
+        return []
+    ours, study = 'ArtSource/Characters/HuaYanHero/', 'ArtSource/Characters/Shuangjin/'
+    needed = [ours + n for n in ('costume_proof.json', 'hero_materials.json', 'loose_hair.json')]
+    needed += [study + 'files.sha256', 'Staging/Characters/HuaYan/unreal.json']
+    return [name for name in needed if not (root / name).is_file()]
 
 
 def degrees_apart(a, b):
@@ -447,10 +462,10 @@ def step_physics():
     say(f'collision saved with {len(found)} kinematic capsules')
 
 
-def step_textures():
+def bring_in(files):
     ue.SystemLibrary.execute_console_command(None, 'Interchange.FeatureFlags.Import.Texture 0')
     folder = FOLDER + '/Textures'
-    for name, source in texture_files().items():
+    for name, source in files.items():
         task = ue.AssetImportTask()
         for key, value in dict(filename=str(source), destination_path=folder, destination_name=name, automated=True,
                                replace_existing=True, replace_existing_settings=True, save=False,
@@ -465,7 +480,15 @@ def step_textures():
         texture.set_editor_property('lod_group', getattr(ue.TextureGroup, 'TEXTUREGROUP_CHARACTER_NORMAL_MAP'
                                                          if want['flip_green_channel'] else 'TEXTUREGROUP_CHARACTER'))
         save(texture)
-    say(f'{len(texture_files())} textures saved')
+    say(f'{len(files)} textures saved')
+
+
+def step_textures():
+    bring_in(texture_files())
+
+
+def step_mask():
+    bring_in({ADDED: STAGE / f'Textures/{ADDED}.png'})
 
 
 def step_materials():
@@ -521,8 +544,10 @@ def step_verify():
             continue
         maps = {str(n): ue.MaterialEditingLibrary.get_material_instance_texture_parameter_value(material, n)
                 for n in ue.MaterialEditingLibrary.get_texture_parameter_names(material)}
+        need(('Worn' in maps) == (slot in WEARS_MASK), f'{slot} and the mask of worn parts')
         for tag, texture in maps.items():
-            need(texture is not None and texture.get_name() == f'T_{family}_{tag}', f'{slot} {tag} uses {texture}')
+            right = ADDED if tag == 'Worn' else f'T_{family}_{tag}'
+            need(texture is not None and texture.get_name() == right, f'{slot} {tag} uses {texture}')
         opacity = [str(n) for n in ue.MaterialEditingLibrary.get_scalar_parameter_names(material)]
         need('HeroOpacity' in opacity, f'{slot} has no HeroOpacity')
         bound[slot] = dict(material=material.get_path_name(), parent=material.get_editor_property('parent').get_name(),
@@ -534,12 +559,13 @@ def step_verify():
     dump_poses(mesh)
     content = ROOT / 'Content/Characters/HuaYan'
     assets = {f.relative_to(ROOT).as_posix(): digest(f) for f in (content / f'{MESH}.uasset', content / f'{SKELETON}.uasset',
-                                                                  *sorted((content / 'Textures').glob('*.uasset')))}
+                                                                  *sorted((content / 'Textures').glob('*.uasset')),
+                                                                  *sorted((content / 'Materials').glob('*.uasset')))}
     source = import_md5(f'{FOLDER}/{MESH}')
     proof = json.loads(PROOF.read_text(encoding='utf8')) if PROOF.is_file() else {}
-    faults.extend('costume: ' + fault for fault in unproven(proof, assets, source))
+    faults.extend('costume: ' + fault for fault in unproven(proof, assets))
     settings = {}
-    for name in texture_files():
+    for name in (*texture_files(), ADDED):
         texture, want = load(f'{FOLDER}/Textures/{name}', ue.Texture2D), texture_settings(name)
         got = dict(srgb=texture.get_editor_property('srgb'), flip_green_channel=texture.get_editor_property('flip_green_channel'),
                    size=[texture.blueprint_get_size_x(), texture.blueprint_get_size_y()])

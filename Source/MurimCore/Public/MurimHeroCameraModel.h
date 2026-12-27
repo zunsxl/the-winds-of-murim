@@ -85,6 +85,7 @@ private:
 	void StepFollow(double StepSec, const FMurimVec3& VelocityCmPerSec);
 	void StepRecenter(double StepSec, const FMurimHeroCameraInput& Input);
 	void StepShoulder(double StepSec);
+	void StepCloseness(double StepSec);
 	void StepSideOffset(double StepSec, const FMurimHeroCameraFraming& Framing, double SideRoomCm);
 	void StepDistance(double StepSec, double TargetCm, bool bNoWait);
 	void StepNudge(double StepSec, double TargetCm);
@@ -139,6 +140,8 @@ private:
 	double MostReachCm = 600.0;
 
 	double Closeness = 0.0; // 0 to 1 as the lens comes nearer than CloseDistanceCm
+	FMurimVec3 CloseFeetCm; // Where she stood and looked when the view last came closer
+	double CloseYawDeg = 0.0;
 	double StairBlend = 0.0;
 
 	FMurimVec3 ToWantedLensCm;  // From the follow point

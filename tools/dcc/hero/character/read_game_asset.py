@@ -3,7 +3,8 @@
   python tools/ue_import/import_hero_character.py export
 
 Two readings of the same package: the mesh description Unreal keeps and builds from, and Unreal's own FBX
-export. Also every approved texture as Unreal stores it. Everything goes to Saved/HeroTeam/character/work/game.
+export. Also every approved texture as Unreal stores it, and every material: its graph, numbers, colours and
+textures. Everything goes to Saved/HeroTeam/character/work/game.
 """
 import array
 import hashlib
@@ -43,7 +44,7 @@ def description(mesh, out):
     if 'SUCCESS' not in str(result):
         raise RuntimeError(f'Cannot read the mesh description: {result}')
     count = holder.get_triangle_count()
-    points, corners, uvs, normals, slots = [], [], [], [], []
+    points, corners, uvs, normals, slots, colours = [], [], [], [], [], []
     query = ue.GeometryScript_MeshQueries
     vertices = query.get_num_vertex_i_ds(holder) if hasattr(query, 'get_num_vertex_i_ds') else holder.get_vertex_count()
     for i in range(vertices):
@@ -60,11 +61,16 @@ def description(mesh, out):
         three = query.get_triangle_normals(holder, i)
         for one in [v for v in three if isinstance(v, ue.Vector)][:3]:
             normals += (one.x, one.y, one.z)
+        three = query.get_triangle_vertex_colors(holder, i)
+        if not three[-1]:
+            raise RuntimeError(f'Triangle {i} has no vertex colours')
+        for one in [v for v in three if isinstance(v, ue.LinearColor)][:3]:
+            colours += (one.r, one.g, one.b, one.a)
         slot = ue.GeometryScript_Materials.get_triangle_material_id(holder, i)
         slots.append(slot[0] if isinstance(slot, tuple) else slot)
     sizes = dict(points=dump(out / 'points.f64', 'd', points), corners=dump(out / 'corners.i32', 'i', corners),
                  uvs=dump(out / 'uvs.f64', 'd', uvs), normals=dump(out / 'normals.f64', 'd', normals),
-                 slots=dump(out / 'slots.i32', 'i', slots))
+                 slots=dump(out / 'slots.i32', 'i', slots), colours=dump(out / 'colours.f64', 'd', colours))
     reader = ue.SkinWeightModifier()
     if not reader.set_skeletal_mesh(mesh):
         raise RuntimeError('Cannot read the stored skin weights')
@@ -99,6 +105,72 @@ def picture(texture, out):
         raise RuntimeError('Cannot export ' + texture.get_name())
 
 
+FIELDS = ('code', 'output_type', 'parameter_name', 'default_value', 'texture', 'sampler_type', 'r', 'g', 'b', 'a', 'constant',
+          'coordinate_index', 'sub_surface_type')
+ENDS = ('FRONT_MATERIAL', 'OPACITY_MASK', 'AMBIENT_OCCLUSION', 'WORLD_POSITION_OFFSET')
+
+
+def plain(value):
+    if isinstance(value, ue.LinearColor):
+        return [round(v, 6) for v in (value.r, value.g, value.b, value.a)]
+    if isinstance(value, float):
+        return round(value, 6)
+    if isinstance(value, ue.Object):
+        return value.get_name()
+    return value if isinstance(value, (int, bool)) else str(value)
+
+
+def graph(material):
+    """Every node that reaches the picture, one line each, with what feeds it."""
+    lib, lines, seen = ue.MaterialEditingLibrary, [], {}
+
+    def visit(node):
+        if node is None:
+            return '-'
+        key = node.get_path_name()
+        if key in seen:
+            return seen[key]
+        own = []
+        for field in FIELDS:
+            try:
+                own.append(f'{field}={plain(node.get_editor_property(field))}')
+            except Exception:  # this kind of node has no such field
+                continue
+        feeds = zip(lib.get_material_expression_input_names(node), lib.get_inputs_for_material_expression(material, node))
+        feeds = [f'{name}:{visit(source)}' + (f'.{lib.get_input_node_output_name_for_material_expression(node, source)}' if source else '')
+                 for name, source in feeds if source]
+        seen[key] = f'#{len(lines)}'
+        kind = node.get_class().get_name().removeprefix('MaterialExpression')
+        lines.append(' '.join([seen[key], kind, *own, *feeds]))
+        return seen[key]
+
+    for end in ENDS:
+        prop = getattr(ue.MaterialProperty, 'MP_' + end)
+        top = lib.get_material_property_input_node(material, prop)
+        name = visit(top)
+        lines.append(f'{end}: {name}.{lib.get_material_property_input_node_output_name(material, prop)}')
+    return lines
+
+
+def materials(folder):
+    lib, out = ue.MaterialEditingLibrary, {}
+    for path in ue.EditorAssetLibrary.list_assets(folder + '/Materials'):
+        asset = ue.EditorAssetLibrary.load_asset(path.split('.')[0])
+        if isinstance(asset, ue.Material):
+            settings = {k: plain(asset.get_editor_property(k)) for k in ('two_sided', 'blend_mode', 'opacity_mask_clip_value')}
+            row = dict(settings=settings, nodes=lib.get_num_material_expressions(asset), graph=graph(asset))
+        else:
+            row = dict(parent=dict(name=asset.get_editor_property('parent').get_name()),
+                       scalars={str(n): plain(lib.get_material_instance_scalar_parameter_value(asset, n))
+                                for n in lib.get_scalar_parameter_names(asset)},
+                       vectors={str(n): plain(lib.get_material_instance_vector_parameter_value(asset, n))
+                                for n in lib.get_vector_parameter_names(asset)},
+                       textures={str(n): plain(lib.get_material_instance_texture_parameter_value(asset, n))
+                                 for n in lib.get_texture_parameter_names(asset)})
+        out[asset.get_name()] = row
+    return out
+
+
 def read(root, folder, content, work):
     out = work / 'game'
     out.mkdir(parents=True, exist_ok=True)
@@ -111,7 +183,9 @@ def read(root, folder, content, work):
         path = path.split('.')[0]
         picture(ue.EditorAssetLibrary.load_asset(path), out)
         data['textures'][path.rsplit('/', 1)[1]] = import_record(path)
-    files = [content / 'SK_HuaYan.uasset', content / 'SKEL_HuaYan.uasset', *sorted((content / 'Textures').glob('*.uasset'))]
+    data['materials'] = materials(folder)
+    files = [content / 'SK_HuaYan.uasset', content / 'SKEL_HuaYan.uasset', *sorted((content / 'Textures').glob('*.uasset')),
+             *sorted((content / 'Materials').glob('*.uasset'))]
     data['assetSha256'] = {f.relative_to(root).as_posix(): digest(f) for f in files}
     (out / 'game.json').write_text(json.dumps(data, indent=1), encoding='utf8')
     return data

@@ -173,10 +173,14 @@ EMurimPlayMode AMurimGameMode::ChoosePlayMode() const
 		return EMurimPlayMode::Inspection;
 	}
 #endif
-	// The hero belongs to the two-crossing city. The older maps have no ground checked for a body.
 	const UWorld* World = GetWorld();
-	const FString Map = World ? UWorld::RemovePIEPrefix(World->GetOutermost()->GetName()) : FString();
-	return Map == MurimAssetPaths::CrossingsMap ? EMurimPlayMode::Hero : EMurimPlayMode::Inspection;
+	return GetPlayModeForMap(World ? UWorld::RemovePIEPrefix(World->GetOutermost()->GetName()) : FString());
+}
+
+EMurimPlayMode AMurimGameMode::GetPlayModeForMap(const FString& MapPackage)
+{
+	// The hero belongs to the two-crossing city. The older maps have no ground checked for a body.
+	return MapPackage == MurimAssetPaths::CrossingsMap ? EMurimPlayMode::Hero : EMurimPlayMode::Inspection;
 }
 
 bool AMurimGameMode::IsHeroActive() const

@@ -17,6 +17,8 @@ constexpr double ShrinkOffsetSec = 0.10;
 constexpr double GrowOffsetSec = 0.30;
 constexpr double ShrinkOffsetCmPerSec = 400.0;
 constexpr double GrowOffsetCmPerSec = 200.0;
+constexpr double MovedOnCm = 25.0;
+constexpr double MovedOnDeg = 10.0;
 constexpr double CenteredWithinCm = 50.0; // Fully centred this far inside CloseDistanceCm
 
 // A flight rises about 31 degrees. From 1.65 m up the probe clears its nosings out to 2.4 m.
@@ -166,7 +168,7 @@ void FMurimHeroCameraModel::SubStep(double StepSec, const FMurimVec3& VelocityCm
 	StepNudge(StepSec, FiniteOr(Before.Space.ClutterNudgeCm, 0.0));
 	const double Descent = MurimCoreMath::Clamp(Before.Space.StairDescent, 0.0, 1.0);
 	StairBlend = Approach(StairBlend, Descent, StepSec, StairBlendSec);
-	Closeness = Approach(Closeness, ClosenessAt(Pose.DistanceCm - Pose.NudgeCm), StepSec, BlendSec);
+	StepCloseness(StepSec);
 	StepSideOffset(StepSec, ChooseFraming(Before.Space), Before.Space.SideRoomCm);
 	StepDistance(StepSec, WantedDistance(Before.Space), Descent > 0.5);
 }
@@ -239,6 +241,26 @@ void FMurimHeroCameraModel::StepShoulder(double StepSec)
 	ShoulderElapsedSec += StepSec;
 	ShoulderNow = MurimCoreMath::Lerp(ShoulderFrom, bShoulderLeft ? -1.0 : 1.0,
 	                                  MurimCoreMath::Smootherstep01(ShoulderElapsedSec / Config.ShoulderSwapSec));
+}
+
+/**
+ * Close up, the view is raised and centred. That alone may free the way, over a counter or past a shelf. Taking it back
+ * at once would block the way again, for ever. So it is kept until the hero or the view has moved on.
+ */
+void FMurimHeroCameraModel::StepCloseness(double StepSec)
+{
+	const double Target = ClosenessAt(Pose.DistanceCm - Pose.NudgeCm);
+	if (Target >= Closeness)
+	{
+		CloseFeetCm = FeetCm;
+		CloseYawDeg = Pose.YawDeg;
+	}
+	const bool bMovedOn = LevelLength(FeetCm.X - CloseFeetCm.X, FeetCm.Y - CloseFeetCm.Y) > MovedOnCm ||
+	                      FMath::Abs(MurimCoreMath::ShortestAngleDeltaDeg(CloseYawDeg, Pose.YawDeg)) > MovedOnDeg;
+	if (Target >= Closeness || bMovedOn)
+	{
+		Closeness = Approach(Closeness, Target, StepSec, BlendSec);
+	}
 }
 
 /** Slides toward the hero as the space beside them runs out, and to the middle when a wall is close behind. */

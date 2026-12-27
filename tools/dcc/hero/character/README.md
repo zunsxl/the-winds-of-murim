@@ -11,7 +11,9 @@ python -B "$hero/hair_weights.py"
 python -B "$hero/sandal_weights.py" --report
 python -B "$hero/shading_data.py"
 python $dcc blender "$hero/build_rig.py"
-python -B tools/ue_import/import_hero_character.py physics,textures,materials
+python -B tools/ue_import/import_hero_character.py physics,textures
+python -B "$hero/worn_mask.py"
+python -B tools/ue_import/import_hero_character.py mask,materials
 python -B tools/ue_import/import_hero_character.py export
 python $dcc blender "$hero/costume_proof.py"
 python -B tools/ue_import/import_hero_character.py verify
@@ -19,6 +21,8 @@ python -B "$hero/look.py"
 python -B tools/ue_import/test_import_hero_character.py
 python -B "$hero/test_proof_rules.py"
 ```
+
+**Every import or change in Unreal needs a new proof.** Run `import_hero_character.py export`, `costume_proof.py`, then `verify`. `verify` accepts only the very files the proof read. After a wanted change in `ue_materials.py`, run the proof once with `accept-materials` and read the diff of the record. It never accepts the two local repairs.
 
 **Mesh and skeleton are tied to the clips.** The importer keeps the saved mesh unless you pass `--new-mesh`, and refuses joint axes that differ from [joint_axes.json](../../../../Staging/Characters/HuaYan/joint_axes.json). Import mesh and clips with Convert Scene, Convert Scene Unit and Force Front XAxis on. Clips also need Import Rotation yaw -90. If one side lacks the third switch, every limb is torn although all joint positions agree. After a change to the capsule list, run `import_hero_character.py physics --new-collision`.
 
@@ -29,10 +33,11 @@ python -B "$hero/test_proof_rules.py"
 | `sandal_weights.py` | Gives heel, sole and straps to the foot. The owner allowed this weight change on 26 December 2026 |
 | `shading_data.py` | Reads the strand direction from the painted hair and splits eyes, hair and fine strands into their own sections |
 | `build_rig.py` | Saves the editable rig, then exports the skeletal and collision FBX files without local paths |
-| `costume_proof.py` | Holds the rig, the staged FBX, the mesh saved in the game and its 13 textures against the pinned study and writes the [report](../../../../ArtSource/Characters/HuaYanHero/costume_proof.json). `verify` fails when the assets on disk are not the ones it read |
-| `proof_rules.py` | What may differ and by how much. Includes nine wrong copies the proof must refuse |
-| `read_game_asset.py` | Reads mesh, weights and textures out of the saved Unreal assets. Changes nothing |
+| `costume_proof.py` | Holds the rig, the staged FBX, the mesh saved in the game and its 13 textures against the pinned study, lists the added mask apart, holds the 14 materials against [their record](../../../../ArtSource/Characters/HuaYanHero/hero_materials.json) and writes the [report](../../../../ArtSource/Characters/HuaYanHero/costume_proof.json). `verify` fails when the assets on disk are not the ones it read |
+| `proof_rules.py` | What may differ and by how much. Includes sixteen wrong copies the proof must refuse |
+| `read_game_asset.py` | Reads mesh, vertex colours, weights, textures and materials out of the saved Unreal assets. Changes nothing |
 | `limb_girth.py` | Skins her with what Unreal plays and compares limb girth with the rest pose. Part of the importer's `verify` |
+| `worn_mask.py` | Draws the one added texture, `T_HuaYan_Worn_MSK`: red for worn parts the approved mask calls skin, green for ornaments that lie in the hair section. There the materials keep the approved roughness, metal and highlight. The outlines drawn by eye are in [worn_outline.json](../../../../ArtSource/Characters/HuaYanHero/worn_outline.json) |
 | `ue_materials.py` | Builds the Substrate materials for the [importer](../../../ue_import/import_hero_character.py) |
 | `look.py` | Photographs her in Unreal: four kinds of light, test poses, real clips, the Low preset (`--low`) and city streets (`--city`) |
 

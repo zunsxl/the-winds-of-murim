@@ -9,6 +9,8 @@
 #include "Hero/MurimHeroCharacter.h"
 #include "InputMappingContext.h"
 #include "Misc/AutomationTest.h"
+#include "Misc/ConfigCacheIni.h"
+#include "Misc/PackageName.h"
 #include "Misc/Paths.h"
 #include "MurimConfigValidator.h"
 #include "Settings/MurimUserSettings.h"
@@ -82,6 +84,11 @@ bool FMurimHeroSessionTest::RunTest(const FString& Parameters)
 	}
 	AMurimGameMode& Mode = *Session.Mode;
 	AMurimPlayerController& Controller = *Session.Controller;
+
+	FString FirstMap;
+	GConfig->GetString(TEXT("/Script/EngineSettings.GameMapsSettings"), TEXT("GameDefaultMap"), FirstMap, GEngineIni);
+	TestTrue(TEXT("The game starts on a map with the hero"),
+	         AMurimGameMode::GetPlayModeForMap(FPackageName::ObjectPathToPackageName(FirstMap)) == EMurimPlayMode::Hero);
 
 	Mode.StartNewSession();
 	TestTrue(TEXT("A map other than the city keeps the free camera"), Mode.GetPlayMode() == EMurimPlayMode::Inspection);
