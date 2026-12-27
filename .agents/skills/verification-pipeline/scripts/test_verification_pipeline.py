@@ -259,6 +259,15 @@ class StartTest(NightCase):
         self.night("start", "--repo", str(self.work), "--replace", first["token"])
         self.assertEqual(self.github.prs[ready["pr"]]["state"], "CLOSED")
 
+    def test_an_audit_in_the_afternoon_does_not_cancel_the_next_midnight(self) -> None:
+        pipe = night.Verification(self.config_path)
+        midnight = dt.datetime(2026, 12, 28).astimezone()
+        afternoon = state_mod.iso_after(midnight, hours=-7)
+        self.assertFalse(night.is_since_midnight(pipe, afternoon, midnight + dt.timedelta(seconds=5)))
+        self.assertTrue(night.is_since_midnight(pipe, afternoon, midnight - dt.timedelta(minutes=1)))
+        ended = state_mod.iso_after(midnight, hours=2)
+        self.assertTrue(night.is_since_midnight(pipe, ended, midnight + dt.timedelta(hours=4)), "the recheck has nothing to do")
+
     def test_a_missed_night_is_caught_up(self) -> None:
         repo, now = self.work, state_mod.utc_now()
         old = git(repo, "rev-parse", "origin/main")

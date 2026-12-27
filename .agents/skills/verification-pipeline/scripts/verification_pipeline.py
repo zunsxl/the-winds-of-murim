@@ -54,7 +54,6 @@ import verification_playtest as playtest  # noqa: E402
 STATE_SCHEMA = 1
 HISTORY = 30
 MAX_CATCH_UP_DAYS = 7
-SETTLED_HOURS = 12
 STILL_WORKING = 3
 DELEGATED = ("reviews", "votes")
 POLL_SEC = 5
@@ -206,9 +205,22 @@ def drop_dead_lease(pipe: Verification, state: dict[str, Any], args: argparse.Na
         settle(pipe, state, lease, "failed", "The run never finished.", now)
 
 
-def attempts_tonight(state: dict[str, Any], base: str, now: dt.datetime) -> int:
+def is_since_midnight(pipe: Verification, at: Any, now: dt.datetime) -> bool:
+    """Whether this happened after the last scheduled start, in the T3 host's own time.
+
+    An audit by hand in the afternoon must not make the next midnight skip its turn.
+    """
+    hour, minute = map(int, pipe.night["schedule"]["timeOfDay"].split(":"))
+    local = now.astimezone()
+    start = local.replace(hour=hour, minute=minute, second=0, microsecond=0)
+    start = start if start <= local else start - dt.timedelta(days=1)
+    when = state_mod.parse_iso_utc(at)
+    return when is not None and when >= start
+
+
+def attempts_tonight(pipe: Verification, state: dict[str, Any], now: dt.datetime) -> int:
     """How often a run failed or missed a stage tonight. A provider without usage does not count."""
-    recent = [h for h in state["history"] if h["base"] == base and flow.minutes_since(h["at"], now) < SETTLED_HOURS * 60]
+    recent = [h for h in state["history"] if h["base"] == pipe.base and is_since_midnight(pipe, h["at"], now)]
     return sum(h["outcome"] == "failed" or bool(h["incomplete"]) for h in recent)
 
 
@@ -221,9 +233,9 @@ def reason_to_wait(pipe: Verification, state: dict[str, Any], again: bool, now: 
         keys = ("runId", "threadId", "token", "startedAt")
         return {"action": "busy", "reason": "A run is working.", "quietMinutes": round(quiet), **{key: lease[key] for key in keys}}
     last = state["last"].get(pipe.base, {})
-    if not again and last and flow.minutes_since(last["at"], now) < SETTLED_HOURS * 60:
+    if not again and last and is_since_midnight(pipe, last["at"], now):
         return {"action": "idle", "reason": f"Already verified: {last['runId']} ended as {last['outcome']}."}
-    if attempts_tonight(state, pipe.base, now) >= pipe.max_attempts:
+    if attempts_tonight(pipe, state, now) >= pipe.max_attempts:
         return {"action": "idle", "reason": "This night's attempts are used up. See the history in the state file."}
     return None
 
@@ -1106,7 +1118,7 @@ def build_parser() -> argparse.ArgumentParser:
     start = command("start", cmd_start, in_run=False)
     start.add_argument("--repo", default=".")
     start.add_argument("--base", default="", help="Branch to audit and merge into. Another branch than main makes it a drill.")
-    start.add_argument("--again", action="store_true", help="Run even if this branch was verified a few hours ago.")
+    start.add_argument("--again", action="store_true", help="Run even if this branch was verified since midnight.")
     start.add_argument("--since", default="", metavar="COMMIT", help="Audit everything after this commit instead of the last day.")
     start.add_argument("--replace", default="", metavar="TOKEN", help="Give up on the dead run that holds this lease first.")
     start.add_argument("--outcome", choices=("failed", "exhausted"), default="failed", help="How the replaced run died.")
