@@ -17,9 +17,9 @@ MOTION = "/Game/Environment/Shuangjin/Motion/"
 VFX = "/Game/VFX/"
 # system: (builder kind, shared material instance, parameters, second material, particles)
 FALLING = {
-    "RainPrecipitation": ("RainWithRipples", MOTION + "MI_SJ_Weather_Rain",
+    "RainPrecipitation": ("RainStreaks", MOTION + "MI_SJ_Weather_Rain",
                           {"NearFadeStartCm": 400.0, "NearFadeEndCm": 780.0, "SpriteSizeScale": .30, "OpacityScale": .36,
-                           "AlphaBoost": 1.0}, "Nothing", 11000),
+                           "AlphaBoost": 1.0}, None, 7480),
     "SnowPrecipitation": ("Snow", MOTION + "MI_SJ_Weather_Snow",
                           {"NearFadeStartCm": 250.0, "NearFadeEndCm": 800.0, "SpriteSizeScale": .20, "OpacityScale": .62,
                            "AlphaBoost": 1.0}, None, 12000),
@@ -168,7 +168,7 @@ def rain_glint(master, nodes, *, verify=False):
 
 def built(name, recipe, make):
     """Rebuild a system only when its recipe changes. make() returns (primary material, second material)."""
-    path, digest = f"{FALLBACKS}/NS_City{name}", hashlib.sha256(json.dumps(["r3", recipe]).encode()).hexdigest()[:16]
+    path, digest = f"{FALLBACKS}/NS_City{name}", hashlib.sha256(json.dumps(["r4", recipe]).encode()).hexdigest()[:16]
     if exists(path) and assets.get_metadata_tag(load(path), "SJXSource") == digest:
         return load(path)
     kind, first, second, count = make()

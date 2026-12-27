@@ -14,7 +14,7 @@ import unreal as ue
 import particles
 import sky_material
 import tables
-from import_assets import slot_material
+from import_assets import nanite as mesh_is_nanite, slot_material
 from tools.shuangjin.common.frame import load_city, ue as plan_to_ue
 from ue_util import MAP, MATERIALS, MESHES, ROOT, exists, load, log, props, retired_meshes
 
@@ -22,9 +22,26 @@ DATA = ROOT / "Content/Data/Crossings"
 LEGACY_LIGHTING = "/Game/Environment/Lighting"
 LOCAL_VFX = "/Game/Environment/Shuangjin/Motion/NS_SJ_"
 SECTOR_CM = 9000.0  # One batch never spans more than a district block, so culling and Lumen cards stay local.
+PROP_SECTOR_CM = 18000.0
+PROP_SECTOR_GROUPS = frozenset(("Trade", "Furniture", "Street"))
 VISTA_SECTOR_CM = 90000.0
-MIN_INDIRECT_SIZE = {"Plants": 3.0}  # metres. Smaller pieces stay out of the distance field scene.
+MIN_INDIRECT_SIZE = {"Plants": 3.0, "Furniture": 2.0, "Trade": 2.0, "Street": 2.0}  # metres. Smaller pieces stay out of the distance field scene.
+GROUNDCOVER_CULL_CAP = (
+    ("SM_Grass_Patch", 7500),
+    ("SM_Grass_Tall", 5000),
+    ("SM_Fern", 5000),
+    ("SM_Litter", 2500),
+    ("SM_Shrub", 16000),
+)
 WINDBLOWN = ("Leaf_", "Grass_", "Reed", "Bark", "Cloth_", "Rope", "Straw")
+PLANT_WINDBLOWN = ("Leaf_", "Grass_", "Reed", "Bark")
+SWAY_PROP_GROUPS = frozenset(("Street", "Works", "Trade"))
+SWAY_PROP_PREFIXES = (
+    "SM_Noren_", "SM_Laundry_Line", "SM_Banner_Pole_", "SM_Stall_", "SM_Leanto_",
+    "SM_Span_", "SM_Sail_Stand", "SM_Awning_", "SM_AwningFrame_", "SM_Sign_",
+    "SM_Net_Stand", "SM_Blind_Bamboo", "SM_Sling_Empty", "SM_Spread_Ochre",
+    "SM_Dye_Rack", "SM_Parasol_Open",
+)
 MAX_SHADOW_LIGHTS, MAX_FILL_LIGHTS = 32, 24
 LAMP_SCALE = 0.24  # one calibration for every owner. Tables only say which lamp matters more.
 MIN_KELVIN = 2950.0  # redder than this turns timber and plaster into one orange
@@ -35,7 +52,8 @@ SHORT_LAMPS = (("D4-35", "Room", (342.66, 297.09), 250.0), ("D4-34", "Threshold"
 MIN_PLACEMENTS = 50000  # a table set smaller than this is a half-written one
 MAX_EFFECT_SITES = 64  # per GPU batch
 SHADOW_ORDER = ("Beacon", "Threshold", "Room", "Hearth", "Street")
-LIGHT_DRAW_CM = {"Beacon": 60000, "Threshold": 14000, "Street": 14000, "Hearth": 6000, "Room": 7000, "Fill": 3500}
+VOLUMETRIC_LIGHT_KINDS = frozenset(("Threshold", "Street", "Beacon"))
+LIGHT_DRAW_CM = {"Beacon": 60000, "Threshold": 11000, "Street": 11000, "Hearth": 3500, "Room": 4000, "Fill": 3500}
 # Meshes without a row value: small wares drop out early, structures never.
 CULL_BY_GROUP = {"Furniture": 4500, "Trade": 7000, "Street": 14000}
 WATER_SETTING = {0: 3, 1: 1, 2: 0}  # berth row: sheltered inlet, harbour, open estuary
@@ -87,12 +105,39 @@ def transform(row):
                         scale=ue.Vector(*scale))
 
 
-def wind_distance(info):
-    """Trees sway to 150 m, grass and cloth to 60 m, everything else stands still."""
+def wind_distance(info, dry=False, group="", name=""):
+    """Trees sway to 65 m, low plants and outdoor hanging cloth to 30 m; rigid structures and props stand still."""
+    if dry or group == "Vista" or name.startswith("SM_Litter_"):
+        return 0
     slots = info["slots"]
-    if any(s.startswith("Leaf_") or s == "Bark" for s in slots) and info["max"][2] - info["min"][2] > 2.5:
-        return 15000
-    return 6000 if any(s.startswith(WINDBLOWN) for s in slots) else 0
+    if group == "Plants":
+        if any(s.startswith("Leaf_") or s == "Bark" for s in slots) and info["max"][2] - info["min"][2] > 2.5:
+            return 6500
+        return 3000 if any(s.startswith(PLANT_WINDBLOWN) for s in slots) else 0
+    if group in SWAY_PROP_GROUPS and name.startswith(SWAY_PROP_PREFIXES):
+        return 3000 if any(s.startswith(WINDBLOWN) for s in slots) else 0
+    return 0
+
+
+def mesh_cull_cm(row):
+    cull = int(row.get("cull", CULL_BY_GROUP.get(row["group"], 0)))
+    name = row["mesh"]
+    for prefix, cap in GROUNDCOVER_CULL_CAP:
+        if name.startswith(prefix):
+            return cap if cull == 0 or cull > cap else cull
+    return cull
+
+
+def mesh_sector(row, info, size):
+    if size > 60:
+        return (0, 0)
+    if row["group"] == "Vista":
+        step = VISTA_SECTOR_CM
+    elif row["group"] in PROP_SECTOR_GROUPS and mesh_is_nanite(info):
+        step = PROP_SECTOR_CM
+    else:
+        step = SECTOR_CM
+    return tuple(math.floor(v / step) for v in row["at"][:2])
 
 
 def meshes(rows, stock, occupied):
@@ -102,21 +147,25 @@ def meshes(rows, stock, occupied):
             missing[row["mesh"]] += 1
             continue
         info = stock[row["mesh"]]
-        cull = int(row.get("cull", CULL_BY_GROUP.get(row["group"], 0)))
+        cull = mesh_cull_cm(row)
         solid = bool(row.get("solid", True)) and info["collision"] != "none"
         size = max(b - a for a, b in zip(info["min"], info["max"]))
-        sector = (0, 0) if size > 60 else tuple(
-            math.floor(v / (VISTA_SECTOR_CM if row["group"] == "Vista" else SECTOR_CM)) for v in row["at"][:2])
+        sector = mesh_sector(row, info, size)
         # Only homes and shops carry window paper. A lot nobody sleeps or works in after dark keeps its panes black.
         dark = occupied is not None and row["group"] in ("Houses", "Landmarks") and row.get("owner") not in occupied
         fair = bool(row.get("fair", False))
-        key = (row["group"], row["mesh"], fair, dark, bool(row.get("dry", False)), bool(row.get("shadow", True)), solid, cull, sector)
+        shadow = bool(row.get("shadow", True))
+        if row["group"] == "Vista" and row["mesh"].startswith("SM_FarTree_") and math.hypot(row["at"][0], row["at"][1]) > 20000:
+            shadow = False
+        key = (row["group"], row["mesh"], fair, dark, bool(row.get("dry", False)), shadow, solid, cull, sector)
         batches[key].append((row, size))
     placed = 0
     for (group, name, fair, dark, dry, shadow, solid, cull, sector), items in sorted(batches.items()):
         options = ue.MurimBatchOptions()
+        affect_indirect = group != "Vista" and items[0][1] > MIN_INDIRECT_SIZE.get(group, 0.7)
         props(options, collision_profile="BlockAll" if solid else "NoCollision", cast_shadow=shadow,
-              dry=dry, dark_windows=dark, wind_distance_cm=wind_distance(stock[name]), cull_distance_cm=cull, affect_indirect=items[0][1] > MIN_INDIRECT_SIZE.get(group, 0.7))
+              dry=dry, dark_windows=dark, wind_distance_cm=wind_distance(stock[name], dry=dry, group=group, name=name),
+              cull_distance_cm=cull, affect_indirect=affect_indirect)
         custom = []
         for row, _ in items:
             rng = random.Random(f"{name}/{row['at']}")
@@ -272,7 +321,8 @@ def lights(rows):
         props(comp, intensity_units=ue.LightUnits.LUMENS, use_temperature=True, temperature=max(MIN_KELVIN, float(row["kelvin"])),
               attenuation_radius=reach, source_radius=max(12.0, float(row.get("sourceRadius", 12))),
               max_draw_distance=float(LIGHT_DRAW_CM[row["kind"]]), max_distance_fade_range=1500.0,
-              indirect_lighting_intensity=1.0, volumetric_scattering_intensity=.25)
+              indirect_lighting_intensity=1.0,
+              volumetric_scattering_intensity=.25 if row["kind"] in VOLUMETRIC_LIGHT_KINDS else 0.0)
         comp.set_light_color(ue.LinearColor(1, 1, 1, 1))
         comp.set_intensity(float(row["lumens"]) * (1.0 if fill else LAMP_SCALE))
         comp.set_visibility(False)  # The clock turns practical lights on.
@@ -363,7 +413,7 @@ def sky(clouds):
               visible_in_real_time_sky_captures=mode != "Visible")
     cloud = spawn(ue.VolumetricCloud, "CityClouds", folder="Sky").get_component_by_class(ue.VolumetricCloudComponent)
     props(cloud, material=clouds, layer_bottom_altitude=7.0, layer_height=0.7,
-          view_sample_count_scale=1.6, reflection_view_sample_count_scale_value=.3)
+          view_sample_count_scale=1.0, reflection_view_sample_count_scale_value=.3)
     fog = spawn(ue.ExponentialHeightFog, "CityHaze", (0, 0, 0), folder="Sky", tags=("MurimHeightFog",)).component
     props(fog, fog_density=.006, fog_height_falloff=.03, start_distance=9000.0, enable_volumetric_fog=True,
           volumetric_fog_distance=20000.0)
@@ -384,7 +434,7 @@ def exposure():
             auto_exposure_method=ue.AutoExposureMethod.AEM_HISTOGRAM, auto_exposure_speed_up=3.0,
             auto_exposure_speed_down=1.2, auto_exposure_low_percent=10.0, auto_exposure_high_percent=90.0,
             indirect_lighting_intensity=1.0, lumen_diffuse_color_boost=1.0, lumen_skylight_leaking=0.0,
-            lumen_scene_detail=2.0, lumen_scene_lighting_quality=1.0, lumen_final_gather_quality=1.0,
+            lumen_scene_detail=1.0, lumen_scene_lighting_quality=1.0, lumen_final_gather_quality=1.0,
             local_exposure_detail_strength=1.0, bloom_threshold=-1.0, vignette_intensity=.12,
             motion_blur_amount=.25, motion_blur_max=2.0).items():
         settings.set_editor_property("override_" + key, True)

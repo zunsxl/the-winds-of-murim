@@ -7,7 +7,9 @@
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
 #include "Materials/MaterialInterface.h"
+#include "MeshReductionSettings.h"
 #include "PhysicsEngine/BodySetup.h"
+#include "SceneTypes.h"
 #include "StaticMeshCompiler.h"
 
 namespace
@@ -16,6 +18,37 @@ constexpr int32 CustomFloatsPerInstance = 3;
 constexpr int32 DarkWindowsDataIndex = 1;
 constexpr int32 ShelteredDataIndex = 3;
 constexpr float CullFadeStart = 0.85f;
+constexpr int32 FoliageLodCount = 3;
+
+void ConfigureFoliageLods(UStaticMesh* Mesh, const FMurimMeshSetup& Setup)
+{
+	if (Setup.bNanite || !Setup.bFoliage)
+	{
+		if (Mesh->GetNumSourceModels() != 1)
+		{
+			Mesh->SetNumSourceModels(1);
+		}
+		Mesh->SetAutoComputeLODScreenSize(true);
+		return;
+	}
+	const FMeshBuildSettings BaseBuild = Mesh->GetSourceModel(0).BuildSettings;
+	static constexpr float LodPercent[FoliageLodCount] = {1.0f, 0.5f, 0.25f};
+	static constexpr float LodScreenSize[FoliageLodCount] = {1.0f, 0.25f, 0.08f};
+	Mesh->SetNumSourceModels(FoliageLodCount);
+	Mesh->SetAutoComputeLODScreenSize(false);
+	for (int32 LodIdx = 0; LodIdx < FoliageLodCount; ++LodIdx)
+	{
+		FStaticMeshSourceModel& Model = Mesh->GetSourceModel(LodIdx);
+		if (LodIdx > 0)
+		{
+			Model.BuildSettings = BaseBuild;
+		}
+		Model.ReductionSettings.BaseLODModel = 0;
+		Model.ReductionSettings.TerminationCriterion = EStaticMeshReductionTerimationCriterion::Triangles;
+		Model.ReductionSettings.PercentTriangles = LodPercent[LodIdx];
+		Model.ScreenSize.Default = LodScreenSize[LodIdx];
+	}
+}
 } // namespace
 
 void UMurimCityAssemblyLibrary::SetUpMeshes(const TArray<FMurimMeshSetup>& Setups)
@@ -45,6 +78,7 @@ void UMurimCityAssemblyLibrary::SetUpMeshes(const TArray<FMurimMeshSetup>& Setup
 		Build.bUseFullPrecisionUVs = true;
 		Build.DistanceFieldResolutionScale = Setup.DistanceFieldScale;
 		Build.bGenerateDistanceFieldAsIfTwoSided = Setup.bFoliage;
+		ConfigureFoliageLods(Mesh, Setup);
 
 		FMeshNaniteSettings Nanite = Mesh->GetNaniteSettings();
 		Nanite.bEnabled = Setup.bNanite;
@@ -110,7 +144,9 @@ AActor* UMurimCityAssemblyLibrary::SpawnInstanceBatch(UWorld* World, const FStri
 	Batch->SetCastShadow(Options.bCastShadow);
 	Batch->bAffectDistanceFieldLighting = Options.bAffectIndirect;
 	Batch->bAffectDynamicIndirectLighting = Options.bAffectIndirect;
+	Batch->bEvaluateWorldPositionOffset = (Options.WindDistanceCm > 0);
 	Batch->WorldPositionOffsetDisableDistance = Options.WindDistanceCm;
+	Batch->ShadowCacheInvalidationBehavior = EShadowCacheInvalidationBehavior::Rigid;
 	if (Options.CullDistanceCm > 0)
 	{
 		Batch->SetCullDistances(FMath::RoundToInt(Options.CullDistanceCm * CullFadeStart), Options.CullDistanceCm);

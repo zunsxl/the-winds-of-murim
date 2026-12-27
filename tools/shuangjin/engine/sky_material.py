@@ -8,23 +8,27 @@ import unreal as ue
 from ue_util import FALLBACKS, assets, create, load, log, props, save
 
 FIELD = '''
+Sheet = float3(0, 0, 0);
+float profile = smoothstep(0.0, 0.3, H) * (1.0 - smoothstep(0.45, 1.0, H));
+if (profile < 1e-4) return 0.0;
 float2 wind = WindDir.xy / max(length(WindDir.xy), 1e-3);
 float2 km = P.xy * 1e-5;
-float2 q = float2(dot(km, wind) - WindTime * 0.004, dot(km, float2(-wind.y, wind.x)));
-q += float2(0.5, 0.15) * H;  // Sheared with height, or the edges stand up as vertical curtains.
 float cover = saturate((Cover - 0.15) / 0.85);
-float calm = 1.0 - 0.85 * cover;  // A closed rain sheet has no curls, only slow broad masses.
-float2 warp = (Noise.SampleLevel(NoiseSampler, q * 0.017 + 0.31, 0).rg - 0.5) * calm;
-float broad  = Noise.SampleLevel(NoiseSampler, q * float2(0.022, 0.036) + warp * 0.30, 0).r;
-float streak = Noise.SampleLevel(NoiseSampler, q * float2(0.075, 0.105) + warp * 0.55, 0).g;
-float wisp   = Noise.SampleLevel(NoiseSampler, q * float2(0.200, 0.280) + warp * 0.90, 0).b;
-float n = broad * 0.56 + streak * 0.30 + wisp * 0.14;
-float edge = lerp(0.50, 0.10, cover);
-Sheet = float3(0, 0, 0);
-edge += lerp(0.55, 0.15, cover) * abs(H - 0.35);  // Thin toward the top and the base.
-float body = smoothstep(edge, edge + lerp(0.34, 0.45, cover), n);
-float profile = smoothstep(0.0, 0.3, H) * (1.0 - smoothstep(0.45, 1.0, H));
 float up = smoothstep(-0.22, 0.08, Sun.z);
+float body = 0.0;
+[branch] if (up > 1e-4) {
+    float2 q = float2(dot(km, wind) - WindTime * 0.004, dot(km, float2(-wind.y, wind.x)));
+    q += float2(0.5, 0.15) * H;  // Sheared with height, or the edges stand up as vertical curtains.
+    float calm = 1.0 - 0.85 * cover;  // A closed rain sheet has no curls, only slow broad masses.
+    float2 warp = (Noise.SampleLevel(NoiseSampler, q * 0.017 + 0.31, 0).rg - 0.5) * calm;
+    float broad  = Noise.SampleLevel(NoiseSampler, q * float2(0.022, 0.036) + warp * 0.30, 0).r;
+    float streak = Noise.SampleLevel(NoiseSampler, q * float2(0.075, 0.105) + warp * 0.55, 0).g;
+    float wisp   = Noise.SampleLevel(NoiseSampler, q * float2(0.200, 0.280) + warp * 0.90, 0).b;
+    float n = broad * 0.56 + streak * 0.30 + wisp * 0.14;
+    float edge = lerp(0.50, 0.10, cover);
+    edge += lerp(0.55, 0.15, cover) * abs(H - 0.35);  // Thin toward the top and the base.
+    body = smoothstep(edge, edge + lerp(0.34, 0.45, cover), n);
+}
 // Project the 7 km cloud base onto a disc centred on the port. In a flat XY projection the last
 // few degrees above a roof would squeeze many kilometres of cloud into horizontal streaks.
 float3 fromPort = normalize(float3(km, 7.0 + 0.7 * H));
@@ -36,15 +40,20 @@ float detail = Noise.SampleLevel(NoiseSampler, uv * 2.7 + 0.19 * fold, 1).b;
 float thin = smoothstep(0.29, 0.72, 0.64 * bank.r + 0.21 * bank.a + 0.15 * detail);
 float night = 1.0 - smoothstep(-0.38, -0.13, Sun.z);
 float nightBody = lerp(1.0 - 0.96 * smoothstep(0.08, 0.78, thin), 1.0, cover);
-// In rain a slower, broader bank crosses the existing smaller folds. Keep both in port space.
-float2 deckUV = (uv + wind * WindTime * 0.000045) * 0.63 + 0.08 * fold + float2(0.32, 0.68);
-float2 deck = Noise.SampleLevel(NoiseSampler, deckUV, 2).ra;
-float column = smoothstep(0.33, 0.67, dot(deck, float2(0.60, 0.40)));
-float mass = 0.52 * (1.0 - thin) + 0.48 * column;
-// Retain the long, hazy grazing path and most of the upper hemisphere's diffuse fill.
-float relief = smoothstep(0.045, 0.26, fromPort.z) * (1.0 - smoothstep(0.32, 0.82, fromPort.z));
-float storm = saturate(Rain) * smoothstep(0.45, 0.95, cover) * smoothstep(-0.22, -0.08, Sun.z) * relief;
-float depthScale = lerp(1.0, lerp(0.82, 1.22, mass), storm);
+float storm = 0.0;
+float depthScale = 1.0;
+float mass = 0.52 * (1.0 - thin);
+[branch] if (Rain > 1e-3 && cover > 0.45 && Sun.z > -0.22) {
+    // In rain a slower, broader bank crosses the existing smaller folds. Keep both in port space.
+    float2 deckUV = (uv + wind * WindTime * 0.000045) * 0.63 + 0.08 * fold + float2(0.32, 0.68);
+    float2 deck = Noise.SampleLevel(NoiseSampler, deckUV, 2).ra;
+    float column = smoothstep(0.33, 0.67, dot(deck, float2(0.60, 0.40)));
+    mass = 0.52 * (1.0 - thin) + 0.48 * column;
+    // Retain the long, hazy grazing path and most of the upper hemisphere's diffuse fill.
+    float relief = smoothstep(0.045, 0.26, fromPort.z) * (1.0 - smoothstep(0.32, 0.82, fromPort.z));
+    storm = saturate(Rain) * smoothstep(0.45, 0.95, cover) * smoothstep(-0.22, -0.08, Sun.z) * relief;
+    depthScale = lerp(1.0, lerp(0.82, 1.22, mass), storm);
+}
 float extinction = profile * (body * up * lerp(0.0032, 0.011, cover) * depthScale + nightBody * night * 0.004);
 // The overcast remains continuous. Thin banks transmit more light and pick out a silver edge.
 float level = lerp(0.070, 0.62, smoothstep(-0.14, 0.42, Sun.z));
@@ -52,10 +61,12 @@ float facing = dot(fromPort, Sun.xyz);
 float opening = smoothstep(0.25, 0.96, facing);
 float3 daylight = lerp(float3(0.17, 0.25, 0.33), float3(1.24, 1.40, 1.43), thin * thin);
 daylight *= level * cover * cover * (0.71 + opening * (0.65 + thin));
-// Less light reaches the underside of deep columns. Forward scattering lifts the thinner ones.
-float forwardLobe = smoothstep(0.44, 0.98, facing);
-float transmitted = 0.90 * exp2(-1.62 * mass) + 0.65 * forwardLobe * (1.0 - 0.85 * mass);
-daylight *= lerp(1.0, transmitted, storm);
+[branch] if (storm > 1e-4) {
+    // Less light reaches the underside of deep columns. Forward scattering lifts the thinner ones.
+    float forwardLobe = smoothstep(0.44, 0.98, facing);
+    float transmitted = 0.90 * exp2(-1.62 * mass) + 0.65 * forwardLobe * (1.0 - 0.85 * mass);
+    daylight *= lerp(1.0, transmitted, storm);
+}
 // The simulation places the moon opposite the sun. Leave the shared night dome visible in the gaps.
 float moon = smoothstep(0.1, 0.94, -facing);
 // Keep the rim toward the moon. Wide thin patches elsewhere should recede behind lit windows.

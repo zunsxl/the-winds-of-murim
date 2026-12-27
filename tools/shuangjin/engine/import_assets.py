@@ -19,12 +19,13 @@ from tools.shuangjin.common.preview import TONES
 from ue_util import (CITY, FALLBACKS, MATERIALS, MESHES, ROOT, STAGE, assets, create, disk_file, exists, load, log,
                      props, save)
 
-REVISION = 6  # raise when the settings below change, so every mesh is rebuilt
+REVISION = 7  # raise when the settings below change, so every mesh is rebuilt
 LEDGER = ROOT / "Saved/Crossings/imported.json"
 BACKUP = ROOT / "Saved/Crossings/replaced"
 COLLISION_TRIANGLES = 15000  # kept in the fallback of a complex-collision mesh
 BATCH_MESHES, BATCH_TRIANGLES = 48, 3_000_000
 LEAFY = ("Leaf_", "Grass_", "Reed")
+NO_DF_PLANTS = ("SM_Grass_", "SM_Weed", "SM_Fern", "SM_Litter_", "SM_Joint_Weed")
 
 
 def selection(key):
@@ -69,21 +70,25 @@ def rows(groups=(), names=()):
 
 
 def nanite(row):
-    """Water uses the single layer water model, which Nanite cannot draw."""
-    return row["nanite"] and "Water" not in row["slots"]
+    """Water uses the single layer water model, which Nanite cannot draw, except opaque container water."""
+    return row["nanite"] and (
+        "Water" not in row["slots"] or slot_material("Water", row["group"]).endswith("/MI_Water_Container")
+    )
 
 
 def distance_field_scale(row):
     """Voxel density against the default of one per 5 cm. A scale of 1 or less caps an axis at 128 voxels.
 
-    A 15 m house then resolves about 11 cm, enough for a 20 cm wall. Going above 1 doubles the cap but takes a minute
-    and 14 MB per house, so only long thin city pieces do that.
+    A 15 m house then resolves about 11 cm, enough for a 20 cm wall. Keeping bridges and walls at 0.85 avoids 256^3
+    distance-field bloat, and vista or small groundcover plants skip distance fields entirely.
     """
+    if row["group"] == "Vista" or row["name"].startswith(NO_DF_PLANTS):
+        return 0.0
     size = max(b - a for a, b in zip(row["min"], row["max"]))
     if any(s.startswith(LEAFY) for s in row["slots"]):
         return 0.3
     if size > 25:
-        return 1.01 if row["group"] in ("Bridges", "Walls") else 0.6
+        return 0.85 if row["group"] in ("Bridges", "Walls") else 0.6
     if size > 4:
         return 0.6
     return 0.8 if size > 1 else 0.4
@@ -155,8 +160,13 @@ def stand_ins(slots):
     log(f"stand-in materials for {len(missing)} slots: {', '.join(missing)}")
 
 
-GROUP_MATERIALS = {("Terrain", "Earth"): "MI_Ground_Blend",  # G and B paint gravel and turf there, not wear and moss.
-                   ("Houses", "Stone_Rubble"): "MI_Rubble_Wall"}  # Flat house plinths need drawn joints. Others model stones.
+GROUP_MATERIALS = {
+    ("Terrain", "Earth"): "MI_Ground_Blend",  # G and B paint gravel and turf there, not wear and moss.
+    ("Houses", "Stone_Rubble"): "MI_Rubble_Wall",  # Flat house plinths need drawn joints. Others model stones.
+    ("Trade", "Water"): "MI_Water_Container",
+    ("Furniture", "Water"): "MI_Water_Container",
+    ("Street", "Water"): "MI_Water_Container",
+}
 
 
 def slot_material(slot, group=""):

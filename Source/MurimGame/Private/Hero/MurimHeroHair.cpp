@@ -54,6 +54,13 @@ FVector NearestOnSegment(const FVector& Point, const FVector& A, const FVector& 
 	return A + Along * Alpha;
 }
 
+FVector NearestOnCapsule(const FVector& Point, const FVector& A, const FVector& Delta, double InvLengthSq)
+{
+	const double Alpha =
+	    InvLengthSq == 0.0 ? 0.0 : FMath::Clamp(FVector::DotProduct(Point - A, Delta) * InvLengthSq, 0.0, 1.0);
+	return A + Delta * Alpha;
+}
+
 /**
  * From a point this far off the core of a capsule to its surface. Hair of the back leaves her to the rear, also where
  * the way through her throat would be shorter. The locks beside her face leave her to the front in the same way, or
@@ -232,19 +239,45 @@ void FMurimHeroHair::Init(const FMurimHeroRig& Rig)
 		{
 			FPoint& Point = Chain.Points[Index];
 			Point.Depth = static_cast<double>(Index) / (Chain.Points.Num() - 1);
+			Point.BendLimitRad = FMath::DegreesToRadians(FMath::Lerp(GRootBendDeg, GTipBendDeg, Point.Depth));
+			Point.CosBendLimit = FMath::Cos(Point.BendLimitRad);
 			Point.LengthCm = Index == 0 ? 0.0 : FVector::Dist(Point.RestCm, Chain.Points[Index - 1].RestCm);
 			for (int32 Slot = 0; Slot < Capsules.Num(); ++Slot)
 			{
 				// Hair combed closer than a capsule's surface keeps its own distance and is not pushed off it.
 				const FVector Core = NearestOnSegment(Point.RestCm, Capsules[Slot].A, Capsules[Slot].B);
 				Point.Room[Slot] = FMath::Min(Capsules[Slot].RadiusCm, FVector::Dist(Point.RestCm, Core));
+				Point.RoomSq[Slot] = FMath::Square(Point.Room[Slot]);
 				if (Index > 0)
 				{
 					const FVector Middle = 0.5 * (Point.RestCm + Chain.Points[Index - 1].RestCm);
 					const FVector LinkCore = NearestOnSegment(Middle, Capsules[Slot].A, Capsules[Slot].B);
 					Point.LinkRoom[Slot] = FMath::Min(Capsules[Slot].RadiusCm, FVector::Dist(Middle, LinkCore));
+					Point.LinkRoomSq[Slot] = FMath::Square(Point.LinkRoom[Slot]);
 				}
 			}
+		}
+	}
+}
+
+void FMurimHeroHair::MarkBones(const FMurimHeroRig& Rig, TArray<uint8>& InOutDirty) const
+{
+	for (const FChain& Chain : Chains)
+	{
+		for (const int32 Bone : Chain.Bones)
+		{
+			if (InOutDirty.IsValidIndex(Bone))
+			{
+				InOutDirty[Bone] = 1;
+			}
+		}
+	}
+	for (int32 Bone = 0; Bone < Rig.Num(); ++Bone)
+	{
+		const int32 Parent = Rig.Parents[Bone];
+		if (Parent != INDEX_NONE && InOutDirty[Parent] != 0)
+		{
+			InOutDirty[Bone] = 1;
 		}
 	}
 }
@@ -282,6 +315,7 @@ FMurimHeroHair::FShoulderLine FMurimHeroHair::FindShoulders(const FMurimHeroRig&
 	FShoulderLine Line;
 	Line.AtCm = 0.5 * (Component[Rig.UpperArms[0]].GetLocation() + Component[Rig.UpperArms[1]].GetLocation());
 	Line.Ahead = Turned.RotateVector(MurimHeroMath::YawQuat(Rig.ForwardYawDeg).GetForwardVector());
+	Line.Right = FVector::CrossProduct(FVector::UpVector, Line.Ahead).GetSafeNormal();
 	return Line;
 }
 
@@ -291,6 +325,9 @@ void FMurimHeroHair::MoveCapsules(const TArray<FTransform>& Component)
 	{
 		Capsule.NewA = Component[Capsule.Bone].TransformPosition(Capsule.FromOffset);
 		Capsule.NewB = Component[Capsule.Bone].TransformPosition(Capsule.ToOffset);
+		Capsule.NewDelta = Capsule.NewB - Capsule.NewA;
+		const double LengthSq = Capsule.NewDelta.SizeSquared();
+		Capsule.NewInvLengthSq = LengthSq < UE_DOUBLE_SMALL_NUMBER ? 0.0 : 1.0 / LengthSq;
 	}
 }
 
@@ -304,6 +341,7 @@ void FMurimHeroHair::TakeOver(double Share)
 	}
 	OldShoulders.AtCm = FMath::Lerp(OldShoulders.AtCm, NewShoulders.AtCm, Share);
 	OldShoulders.Ahead = FMath::Lerp(OldShoulders.Ahead, NewShoulders.Ahead, Share).GetSafeNormal();
+	OldShoulders.Right = FVector::CrossProduct(FVector::UpVector, OldShoulders.Ahead).GetSafeNormal();
 	for (FChain& Chain : Chains)
 	{
 		for (FPoint& Point : Chain.Points)
@@ -319,9 +357,13 @@ void FMurimHeroHair::PlaceCapsules(double Alpha)
 	{
 		Capsule.A = FMath::Lerp(Capsule.OldA, Capsule.NewA, Alpha);
 		Capsule.B = FMath::Lerp(Capsule.OldB, Capsule.NewB, Alpha);
+		Capsule.Delta = Capsule.B - Capsule.A;
+		const double LengthSq = Capsule.Delta.SizeSquared();
+		Capsule.InvLengthSq = LengthSq < UE_DOUBLE_SMALL_NUMBER ? 0.0 : 1.0 / LengthSq;
 	}
 	Shoulders.AtCm = FMath::Lerp(OldShoulders.AtCm, NewShoulders.AtCm, Alpha);
 	Shoulders.Ahead = FMath::Lerp(OldShoulders.Ahead, NewShoulders.Ahead, Alpha).GetSafeNormal();
+	Shoulders.Right = FVector::CrossProduct(FVector::UpVector, Shoulders.Ahead).GetSafeNormal();
 }
 
 void FMurimHeroHair::FindRest(const FMurimHeroRig& Rig, const TArray<FTransform>& Local, TArray<FTransform>& Component)
@@ -434,8 +476,14 @@ void FMurimHeroHair::Relax(FChain& Chain, const FVector& DownBack) const
 			for (int32 Slot = 0; Slot < Capsules.Num(); ++Slot)
 			{
 				const FCapsule& Capsule = Capsules[Slot];
-				const FVector Off = Point.RestCm - NearestOnSegment(Point.RestCm, Capsule.NewA, Capsule.NewB);
-				if (!Capsule.bArm)
+				if (Capsule.bArm)
+				{
+					continue;
+				}
+				const FVector Core =
+				    NearestOnCapsule(Point.RestCm, Capsule.NewA, Capsule.NewDelta, Capsule.NewInvLengthSq);
+				const FVector Off = Point.RestCm - Core;
+				if (Off.SizeSquared() < Point.RoomSq[Slot])
 				{
 					Point.RestCm += WayOut(Off, Point.Room[Slot], Chain.bBehind, NewShoulders.Ahead);
 				}
@@ -457,17 +505,19 @@ void FMurimHeroHair::PushOut(FPoint& Point, bool bBehind) const
 {
 	// There and back again, so a strand squeezed between two parts of her finds the way out of both.
 	const int32 Count = Capsules.Num();
+	const FVector NotToward = bBehind ? Shoulders.Ahead : -Shoulders.Ahead;
 	for (int32 Turn = 0; Turn < Count * 2; ++Turn)
 	{
 		const int32 Slot = Turn < Count ? Turn : Count * 2 - 1 - Turn;
-		const FVector Off = Point.AtCm - NearestOnSegment(Point.AtCm, Capsules[Slot].A, Capsules[Slot].B);
-		if (Off.SizeSquared() >= FMath::Square(Point.Room[Slot]))
+		const FCapsule& Capsule = Capsules[Slot];
+		const FVector Off = Point.AtCm - NearestOnCapsule(Point.AtCm, Capsule.A, Capsule.Delta, Capsule.InvLengthSq);
+		if (Off.SizeSquared() >= Point.RoomSq[Slot])
 		{
 			continue; // As good as always, and this runs some thousand times a frame
 		}
 		// SlowDown sees to it that an arm swinging through moves the strand aside and does not fling it.
-		const bool bOwnSide = !bBehind || !Capsules[Slot].bArm;
-		Point.AtCm += WayOut(Off, Point.Room[Slot], bOwnSide, bBehind ? Shoulders.Ahead : -Shoulders.Ahead);
+		const bool bOwnSide = !bBehind || !Capsule.bArm;
+		Point.AtCm += WayOut(Off, Point.Room[Slot], bOwnSide, NotToward);
 	}
 }
 
@@ -475,13 +525,14 @@ void FMurimHeroHair::ClearLink(FPoint& Point, const FPoint& Above, bool bBehind)
 {
 	for (int32 Slot = 0; Slot < Capsules.Num(); ++Slot)
 	{
-		if (!Capsules[Slot].bArm)
+		const FCapsule& Capsule = Capsules[Slot];
+		if (!Capsule.bArm)
 		{
 			continue;
 		}
 		const FVector Middle = 0.5 * (Point.AtCm + Above.AtCm);
-		const FVector Off = Middle - NearestOnSegment(Middle, Capsules[Slot].A, Capsules[Slot].B);
-		if (Off.SizeSquared() < FMath::Square(Point.LinkRoom[Slot]))
+		const FVector Off = Middle - NearestOnCapsule(Middle, Capsule.A, Capsule.Delta, Capsule.InvLengthSq);
+		if (Off.SizeSquared() < Point.LinkRoomSq[Slot])
 		{
 			const FVector Way = WayOut(Off, Point.LinkRoom[Slot], !bBehind, -Shoulders.Ahead);
 			Point.AtCm += 2.0 * Way;
@@ -494,7 +545,7 @@ void FMurimHeroHair::StayNear(FPoint& Point, bool bBehind, double RestAlpha) con
 	const auto Over = [](double Value, double Free, double Soft)
 	{ return Value > Free ? Value - Free - Soft * (1.0 - FMath::Exp((Free - Value) / Soft)) : 0.0; };
 	const FVector Home = FMath::Lerp(Point.OldRestCm, Point.RestCm, RestAlpha);
-	const FVector Right = FVector::CrossProduct(FVector::UpVector, Shoulders.Ahead).GetSafeNormal();
+	const FVector& Right = Shoulders.Right;
 	const double Aside = FVector::DotProduct(Point.AtCm - Home, Right);
 	Point.AtCm -= Right * (FMath::Sign(Aside) * Over(FMath::Abs(Aside), GFreeAsideCm, GSoftAsideCm));
 	if (bBehind)
@@ -533,12 +584,15 @@ void FMurimHeroHair::Bend(FChain& Chain, int32 Index, double RestAlpha) const
 		Combed = FQuat::FindBetweenNormals(AboveCombed, AboveNow).RotateVector(Combed);
 	}
 	FVector Now = (Point.AtCm - Above.AtCm).GetSafeNormal(UE_SMALL_NUMBER, Combed);
-	const double Limit = FMath::DegreesToRadians(FMath::Lerp(GRootBendDeg, GTipBendDeg, Point.Depth));
-	const double Angle = FMath::Acos(FMath::Clamp(FVector::DotProduct(Combed, Now), -1.0, 1.0));
-	if (Angle > Limit)
+	const double Dot = FMath::Clamp(FVector::DotProduct(Combed, Now), -1.0, 1.0);
+	if (Dot < Point.CosBendLimit)
 	{
-		const FQuat Whole = FQuat::FindBetweenNormals(Combed, Now);
-		Now = FQuat::Slerp(FQuat::Identity, Whole, Limit / Angle).RotateVector(Combed);
+		const double Angle = FMath::Acos(Dot);
+		if (Angle > Point.BendLimitRad)
+		{
+			const FQuat Whole = FQuat::FindBetweenNormals(Combed, Now);
+			Now = FQuat::Slerp(FQuat::Identity, Whole, Point.BendLimitRad / Angle).RotateVector(Combed);
+		}
 	}
 	Point.AtCm = Above.AtCm + Now * Point.LengthCm;
 	LimitBend(Chain, Index);

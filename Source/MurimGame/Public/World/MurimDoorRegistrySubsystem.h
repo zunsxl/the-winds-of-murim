@@ -24,6 +24,7 @@ public:
 
 	void RegisterDoor(AMurimDoorActor* Door);
 	void UnregisterDoor(AMurimDoorActor* Door);
+	void MarkDoorActive(AMurimDoorActor* Door);
 
 	bool IsOpenStorefrontId(const FString& BuildingOrDoorId) const;
 	bool IsOpenStorefrontAperture(const AMurimDoorActor* Door) const;
@@ -46,10 +47,13 @@ public:
 
 private:
 	void EnsureOpenStorefrontsLoaded() const;
-	void ForEachDoor(TFunctionRef<void(AMurimDoorActor&)> Visit);
+	void StepActiveDoors(TFunctionRef<void(AMurimDoorActor&)> Visit);
 
 	UPROPERTY(Transient)
 	TArray<TWeakObjectPtr<AMurimDoorActor>> RegisteredDoors;
+
+	UPROPERTY(Transient)
+	TArray<TWeakObjectPtr<AMurimDoorActor>> ActiveDoors;
 
 	mutable TSet<FString> OpenStorefrontBuildingIds;
 	mutable bool bOpenStorefrontsLoaded = false;
