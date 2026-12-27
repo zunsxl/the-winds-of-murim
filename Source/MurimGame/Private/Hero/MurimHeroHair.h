@@ -25,6 +25,8 @@ public:
 	void Init(const FMurimHeroRig& Rig);
 	void Step(const FMurimHeroRig& Rig, const FMurimHeroHairInput& Input, const TArray<FTransform>& Local,
 	          TArray<FTransform>& InOutComponent);
+	/** Marks every bone driven by the hair chains (and any descendants) so the poser only recomputes touched locals. */
+	void MarkBones(const FMurimHeroRig& Rig, TArray<uint8>& InOutDirty) const;
 	int32 ChainCount() const
 	{
 		return Chains.Num();
@@ -48,12 +50,16 @@ private:
 		double BackShare = 0.0;   // 0 rides with the head, 1 with the back it lies on
 		double MostAhead = 0.0;   // How far in front of the shoulders it is combed
 		double LengthCm = 0.0;    // From the point above
-		double MostBendRad = 0.0; // At this point, swing and all
-		double MostOffCm = 0.0;   // From the line between its neighbours, at the sharpest bend it may have
-		double Depth = 0.0;       // 0 at the root, 1 at the tip
+		double MostBendRad = 0.0;  // At this point, swing and all
+		double MostOffCm = 0.0;    // From the line between its neighbours, at the sharpest bend it may have
+		double Depth = 0.0;        // 0 at the root, 1 at the tip
+		double BendLimitRad = 0.0; // Precomputed bend limit from Depth
+		double CosBendLimit = 1.0; // Cosine of BendLimitRad to skip Acos on unbent links
 		TStaticArray<double, MaxCapsules> Room{InPlace, 0.0}; // Radius of each capsule as this point may feel it
+		TStaticArray<double, MaxCapsules> RoomSq{InPlace, 0.0};
 		TStaticArray<double, MaxCapsules> LinkRoom{InPlace,
 		                                           0.0}; // The same for the middle of the link to the point above
+		TStaticArray<double, MaxCapsules> LinkRoomSq{InPlace, 0.0};
 	};
 
 	struct FChain
@@ -82,10 +88,14 @@ private:
 		bool bArm = false;               // Swings past. The hair makes way, but is not combed round it
 		FVector A = FVector::ZeroVector; // The ends at this step, on their way from the last frame to this one
 		FVector B = FVector::ZeroVector;
+		FVector Delta = FVector::ZeroVector; // Precomputed B - A for this substep
+		double InvLengthSq = 0.0;            // 1 / |Delta|^2, or 0 when degenerate
 		FVector OldA = FVector::ZeroVector;
 		FVector OldB = FVector::ZeroVector;
 		FVector NewA = FVector::ZeroVector;
 		FVector NewB = FVector::ZeroVector;
+		FVector NewDelta = FVector::ZeroVector;
+		double NewInvLengthSq = 0.0;
 	};
 
 	/** The line through both shoulders, facing the way the chest does. */
@@ -93,6 +103,7 @@ private:
 	{
 		FVector AtCm = FVector::ZeroVector;
 		FVector Ahead = FVector::ForwardVector;
+		FVector Right = FVector::RightVector;
 	};
 
 	/** Ends as she stands in the reference pose: ahead, to her right and up. */

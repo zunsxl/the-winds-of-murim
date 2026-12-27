@@ -589,11 +589,11 @@ void ConfigureEmitterPropertiesAndRenderer(UNiagaraSystem* System, const FEmitte
 		Data->CalculateBoundsMode = ENiagaraEmitterCalculateBoundMode::Fixed;
 		const bool bIsSJBatch = Recipe.EmitterName.ToString().StartsWith(TEXT("SJ_"));
 		const double HalfX =
-		    bIsSJBatch ? 26000.0 : FMath::Max(6000.0, static_cast<double>(Recipe.BoxSize.X) * 0.65 + 2000.0);
+		    bIsSJBatch ? 9500.0 : FMath::Max(6000.0, static_cast<double>(Recipe.BoxSize.X) * 0.65 + 2000.0);
 		const double HalfY =
-		    bIsSJBatch ? 26000.0 : FMath::Max(6000.0, static_cast<double>(Recipe.BoxSize.Y) * 0.65 + 2000.0);
+		    bIsSJBatch ? 9500.0 : FMath::Max(6000.0, static_cast<double>(Recipe.BoxSize.Y) * 0.65 + 2000.0);
 		const double HalfZ =
-		    bIsSJBatch ? 6000.0 : FMath::Max(4000.0, static_cast<double>(Recipe.BoxSize.Z) * 0.65 + 2000.0);
+		    bIsSJBatch ? 2500.0 : FMath::Max(4000.0, static_cast<double>(Recipe.BoxSize.Z) * 0.65 + 2000.0);
 		Data->FixedBounds = FBox(FVector(-HalfX, -HalfY, -HalfZ), FVector(HalfX, HalfY, HalfZ));
 		// GPUComputeSim uses ManualEstimate so GetNumParticles() fence latency or dt spikes never trip
 		// FixedCount's MaxInstanceCount clamp ("has exceeded the maximum particle count"), while still
@@ -1214,79 +1214,77 @@ UNiagaraScript* CreateScratchPadHlslModule(UNiagaraSystem* System, FName ModuleN
 	return Script;
 }
 
-// VectorVM hlslcc has no runtime branch/loop opcodes: keep loops compile-time unrollable,
-// avoid ifs around DI calls, and leave out-target locals uninitialized before DI calls.
-/** Bounds of the particle's path this frame and the grid cells they touch. %s is the alive gate. */
-constexpr TCHAR ShelterSweepHlslFormat[] =
+// All outdoor weather systems run on GPUComputeSim (DXC/FXC HLSL), which supports dynamic [loop]
+// and early exit when Slot >= Count or bSheltered becomes true.
+// Spawn stage does NOT read DataInstance.Alive (uninitialized in ParticleSpawnScript -> default false).
+constexpr TCHAR ShelterGridKillHlslTemplate[] =
     TEXT("bool bSheltered = false;\n"
-         "int NumCells;\n"
+         "int NumCells, NumBoxes2, NumIndices;\n"
          "ShelterCells.Length(NumCells);\n"
-         "int NumBoxes2;\n"
          "ShelterRoofBoxes.Length(NumBoxes2);\n"
-         "int NumIndices;\n"
          "ShelterIndices.Length(NumIndices);\n"
          "float3 Pos1 = ParticlePos;\n"
-         "float Dt = max(DeltaTime, 0.0);\n"
-         "float3 Pos0 = Pos1 - ParticleVel * Dt;\n"
+         "float3 Pos0 = Pos1 - ParticleVel * max(DeltaTime, 0.0);\n"
          "float HalfExt = 0.5 * max(max(abs(SpriteSize.x), abs(SpriteSize.y)), 0.0);\n"
-         "float MinX = min(Pos0.x, Pos1.x) - HalfExt;\n"
-         "float MaxX = max(Pos0.x, Pos1.x) + HalfExt;\n"
-         "float MinY = min(Pos0.y, Pos1.y) - HalfExt;\n"
-         "float MaxY = max(Pos0.y, Pos1.y) + HalfExt;\n"
-         "float MinZ = min(Pos0.z, Pos1.z) - HalfExt;\n"
-         "float MaxZ = max(Pos0.z, Pos1.z) + HalfExt;\n"
-         "bool bActive = (%s) && (NumCells >= 4609) && (NumBoxes2 >= 2) && (NumIndices > 0)\n"
+         "float MinX = min(Pos0.x, Pos1.x) - HalfExt, MaxX = max(Pos0.x, Pos1.x) + HalfExt;\n"
+         "float MinY = min(Pos0.y, Pos1.y) - HalfExt, MaxY = max(Pos0.y, Pos1.y) + HalfExt;\n"
+         "float MinZ = min(Pos0.z, Pos1.z) - HalfExt, MaxZ = max(Pos0.z, Pos1.z) + HalfExt;\n"
+         "bool bActive = (__ALIVE__) && (NumCells >= 4609) && (NumBoxes2 >= 2) && (NumIndices > 0)\n"
          "    && (MaxX >= -26400.0) && (MinX <= 24800.0) && (MaxY >= -28800.0) && (MinY <= 28800.0);\n"
-         "int C0 = min(max((int)floor((MinX + 26400.0) / 800.0), 0), 63);\n"
-         "int C1 = min(max((int)floor((MaxX + 26400.0) / 800.0), 0), 63);\n"
-         "int R0 = min(max((int)floor((MinY + 28800.0) / 800.0), 0), 71);\n"
-         "int R1 = min(max((int)floor((MaxY + 28800.0) / 800.0), 0), 71);\n"
-         "int MaxIdx = max(NumIndices - 1, 0);\n"
-         "int MaxPair = max(NumBoxes2 - 2, 0);\n");
-
-/** Tests that path against the roof boxes of its four corner cells. */
-constexpr TCHAR ShelterCellScanHlsl[] =
-    TEXT("[unroll]\n"
-         "for (int Corner = 0; Corner < 4; ++Corner)\n"
+         "if (bActive)\n"
          "{\n"
-         "    int C = (Corner == 1 || Corner == 3) ? C1 : C0;\n"
-         "    int R = (Corner >= 2) ? R1 : R0;\n"
-         "    int CellIdx = bActive ? (R * 64 + C) : 0;\n"
-         "    int StartIdx;\n"
-         "    int EndIdx;\n"
-         "    ShelterCells.Get(CellIdx, StartIdx);\n"
-         "    ShelterCells.Get(CellIdx + 1, EndIdx);\n"
-         "    int Count = bActive ? min(max(EndIdx - StartIdx, 0), 32) : 0;\n"
-         "    [unroll]\n"
-         "    for (int K = 0; K < 32; ++K)\n"
+         "    int C0 = min(max((int)floor((MinX + 26400.0) / 800.0), 0), 63);\n"
+         "    int C1 = min(max((int)floor((MaxX + 26400.0) / 800.0), 0), 63);\n"
+         "    int R0 = min(max((int)floor((MinY + 28800.0) / 800.0), 0), 71);\n"
+         "    int R1 = min(max((int)floor((MaxY + 28800.0) / 800.0), 0), 71);\n"
+         "    [loop]\n"
+         "    for (int Corner = 0; Corner < 4; ++Corner)\n"
          "    {\n"
-         "        int FlatIdx = StartIdx + K;\n"
-         "        bool bInRange = bActive && (K < Count) && (FlatIdx >= 0) && (FlatIdx < NumIndices);\n"
-         "        int SafeFlatIdx = bInRange ? min(max(FlatIdx, 0), MaxIdx) : 0;\n"
-         "        int BoxIdx;\n"
-         "        ShelterIndices.Get(SafeFlatIdx, BoxIdx);\n"
-         "        int PairBase = BoxIdx * 2;\n"
-         "        bool bPairOk = bInRange && (PairBase >= 0) && (PairBase + 1 < NumBoxes2);\n"
-         "        int SafePairBase = bPairOk ? min(max(PairBase, 0), MaxPair) : 0;\n"
-         "        float4 XYBounds;\n"
-         "        float4 ZBounds;\n"
-         "        ShelterRoofBoxes.Get(SafePairBase, XYBounds);\n"
-         "        ShelterRoofBoxes.Get(SafePairBase + 1, ZBounds);\n"
-         "        bool bHit = bPairOk\n"
-         "            && (MaxX >= XYBounds.x) && (MinX <= XYBounds.z)\n"
-         "            && (MaxY >= XYBounds.y) && (MinY <= XYBounds.w)\n"
-         "            && (MaxZ >= ZBounds.x) && (MinZ <= ZBounds.y);\n"
-         "        bSheltered = bSheltered || bHit;\n"
+         "        if (bSheltered) { break; }\n"
+         "        if ((Corner == 1 && C1 == C0) || (Corner == 2 && R1 == R0) ||\n"
+         "            (Corner == 3 && (C1 == C0 || R1 == R0))) { continue; }\n"
+         "        int C = (Corner == 1 || Corner == 3) ? C1 : C0;\n"
+         "        int R = (Corner >= 2) ? R1 : R0;\n"
+         "        int StartIdx, EndIdx;\n"
+         "        ShelterCells.Get(R * 64 + C, StartIdx);\n"
+         "        ShelterCells.Get(R * 64 + C + 1, EndIdx);\n"
+         "        int Count = min(max(EndIdx - StartIdx, 0), 32);\n"
+         "        [loop]\n"
+         "        for (int Slot = 0; Slot < 32; ++Slot)\n"
+         "        {\n"
+         "            if (Slot >= Count || bSheltered) { break; }\n"
+         "            int FlatIdx = StartIdx + Slot;\n"
+         "            if (FlatIdx < 0 || FlatIdx >= NumIndices) { continue; }\n"
+         "            int BoxIdx;\n"
+         "            ShelterIndices.Get(FlatIdx, BoxIdx);\n"
+         "            int PairBase = BoxIdx * 2;\n"
+         "            if (PairBase >= 0 && PairBase + 1 < NumBoxes2)\n"
+         "            {\n"
+         "                float4 XYBounds, ZBounds;\n"
+         "                ShelterRoofBoxes.Get(PairBase, XYBounds);\n"
+         "                ShelterRoofBoxes.Get(PairBase + 1, ZBounds);\n"
+         "                if ((MaxX >= XYBounds.x) && (MinX <= XYBounds.z) &&\n"
+         "                    (MaxY >= XYBounds.y) && (MinY <= XYBounds.w) &&\n"
+         "                    (MaxZ >= ZBounds.x) && (MinZ <= ZBounds.y))\n"
+         "                {\n"
+         "                    bSheltered = true;\n"
+         "                    break;\n"
+         "                }\n"
+         "            }\n"
+         "        }\n"
          "    }\n"
-         "}\n");
+         "}\n"
+         "OutAlive = (__ALIVE__) && !bSheltered;\n");
+
+FString BuildShelterGridKillHlsl(bool bIsSpawnStage)
+{
+	const TCHAR* AliveGate = bIsSpawnStage ? TEXT("true") : TEXT("InAlive");
+	return FString(ShelterGridKillHlslTemplate).Replace(TEXT("__ALIVE__"), AliveGate);
+}
 
 UNiagaraScript* CreateShelterGridKillModule(UNiagaraSystem* System, bool bIsSpawnStage)
 {
-	// Spawn stage does NOT read DataInstance.Alive (uninitialized in ParticleSpawnScript -> default false).
-	const FString AliveGate = bIsSpawnStage ? TEXT("true") : TEXT("InAlive");
-	const FString ShelterHlsl = FString::Printf(ShelterSweepHlslFormat, *AliveGate) + ShelterCellScanHlsl +
-	                            FString::Printf(TEXT("OutAlive = (%s) && !bSheltered;\n"), *AliveGate);
-
+	const FString ShelterHlsl = BuildShelterGridKillHlsl(bIsSpawnStage);
 	TArray<FCustomHlslPinSpec> Inputs = {
 	    {TEXT("Particles.Position"), TEXT("ParticlePos"), FNiagaraTypeDefinition::GetPositionDef()},
 	    {TEXT("Particles.Velocity"), TEXT("ParticleVel"), FNiagaraTypeDefinition::GetVec3Def()},
@@ -1337,6 +1335,8 @@ UNiagaraScript* CreateSourceContainmentSpawnModule(UNiagaraSystem* System, const
 		     "bool bMultiValid = (PickedExt.x > 1.0) && (PickedExt.y > 1.0) && (PickedExt.z > 1.0);\n"
 		     "float3 MultiPos = PickedLoc + NormOff * PickedExt;\n"
 		     "OutPosition = bMulti ? MultiPos : ParticlePos;\n"
+		     "OutSiteLoc = bMulti ? PickedLoc : SourceCenter;\n"
+		     "OutSiteExt = bMulti ? PickedExt : SourceExtent;\n"
 		     "bool bHasSingle = (SourceExtent.x > 1.0) && (SourceExtent.y > 1.0) && (SourceExtent.z > 1.0);\n"
 		     "float3 SingleDelta = abs(ParticlePos - SourceCenter);\n"
 		     "bool bOutsideSingle = (SingleDelta.x > SourceExtent.x) || (SingleDelta.y > SourceExtent.y) || "
@@ -1362,53 +1362,28 @@ UNiagaraScript* CreateSourceContainmentSpawnModule(UNiagaraSystem* System, const
 	    {TEXT("DataInstance.Alive"), TEXT("OutAlive"), FNiagaraTypeDefinition::GetBoolDef()},
 	    {TEXT("Particles.Velocity"), TEXT("OutVelocity"), FNiagaraTypeDefinition::GetVec3Def()},
 	    {TEXT("Particles.Position"), TEXT("OutPosition"), FNiagaraTypeDefinition::GetPositionDef()},
+	    {TEXT("Particles.SiteLoc"), TEXT("OutSiteLoc"), FNiagaraTypeDefinition::GetVec3Def()},
+	    {TEXT("Particles.SiteExt"), TEXT("OutSiteExt"), FNiagaraTypeDefinition::GetVec3Def()},
 	};
 	return CreateScratchPadHlslModule(System, FName(TEXT("MurimSourceContainmentSpawn")), SpawnHlsl, Inputs, Outputs);
 }
 
 UNiagaraScript* CreateSourceContainmentUpdateModule(UNiagaraSystem* System)
 {
+	// Each particle records its assigned SiteLoc/SiteExt at spawn, so Update tests only 1 AABB
+	// with zero DataInterface loads instead of scanning all 64 site slots every frame.
 	const FString UpdateHlsl =
-	    TEXT("int NumLocs;\n"
-		     "SourceLocations.Length(NumLocs);\n"
-		     "int NumExts;\n"
-		     "SourceExtents.Length(NumExts);\n"
-		     "int NumSources = min(NumLocs, NumExts);\n"
-		     "bool bMulti = (NumSources > 0);\n"
-		     "int MaxCheck = min(NumSources, 64);\n"
-		     "int LastIdx = max(NumSources - 1, 0);\n"
-		     "bool bInAnyMulti = false;\n"
-		     "[unroll]\n"
-		     "for (int K = 0; K < 64; ++K)\n"
-		     "{\n"
-		     "    bool bSlotValid = bMulti && (K < MaxCheck);\n"
-		     "    int SafeK = bSlotValid ? min(K, LastIdx) : 0;\n"
-		     "    float3 CandLoc;\n"
-		     "    float3 CandExt;\n"
-		     "    SourceLocations.Get(SafeK, CandLoc);\n"
-		     "    SourceExtents.Get(SafeK, CandExt);\n"
-		     "    bool bHasSiteExt = (CandExt.x > 1.0) && (CandExt.y > 1.0) && (CandExt.z > 1.0);\n"
-		     "    float3 D = abs(ParticlePos - CandLoc);\n"
-		     "    bool bInsideCand = bSlotValid && bHasSiteExt && (D.x <= CandExt.x) && (D.y <= CandExt.y) && (D.z <= "
-		     "CandExt.z);\n"
-		     "    bInAnyMulti = bInAnyMulti || bInsideCand;\n"
-		     "}\n"
-		     "bool bHasBounds = (SourceExtent.x > 1.0) && (SourceExtent.y > 1.0) && (SourceExtent.z > 1.0);\n"
-		     "float3 Delta = abs(ParticlePos - SourceCenter);\n"
-		     "bool bOutside = (Delta.x > SourceExtent.x) || (Delta.y > SourceExtent.y) || (Delta.z > SourceExtent.z);\n"
-		     "bool bSingleOk = !(bHasBounds && bOutside);\n"
-		     "OutAlive = InAlive && (bMulti ? bInAnyMulti : bSingleOk);\n"
+	    TEXT("bool bHasBounds = (SiteExt.x > 1.0) && (SiteExt.y > 1.0) && (SiteExt.z > 1.0);\n"
+		     "float3 Delta = abs(ParticlePos - SiteLoc);\n"
+		     "bool bOutside = (Delta.x > SiteExt.x) || (Delta.y > SiteExt.y) || (Delta.z > SiteExt.z);\n"
+		     "OutAlive = InAlive && !(bHasBounds && bOutside);\n"
 		     "OutVelocity = (SimulationSpeed <= 0.0001) ? float3(0.0, 0.0, 0.0) : ParticleVel;\n");
 
 	const TArray<FCustomHlslPinSpec> Inputs = {
 	    {TEXT("Particles.Position"), TEXT("ParticlePos"), FNiagaraTypeDefinition::GetPositionDef()},
 	    {TEXT("Particles.Velocity"), TEXT("ParticleVel"), FNiagaraTypeDefinition::GetVec3Def()},
-	    {MurimNiagaraParams::SourceCenter, TEXT("SourceCenter"), FNiagaraTypeDefinition::GetVec3Def()},
-	    {MurimNiagaraParams::SourceExtent, TEXT("SourceExtent"), FNiagaraTypeDefinition::GetVec3Def()},
-	    {MurimNiagaraParams::SourceLocations, TEXT("SourceLocations"),
-		 FNiagaraTypeDefinition(UNiagaraDataInterfaceArrayPosition::StaticClass())},
-	    {MurimNiagaraParams::SourceExtents, TEXT("SourceExtents"),
-		 FNiagaraTypeDefinition(UNiagaraDataInterfaceArrayFloat3::StaticClass())},
+	    {TEXT("Particles.SiteLoc"), TEXT("SiteLoc"), FNiagaraTypeDefinition::GetVec3Def()},
+	    {TEXT("Particles.SiteExt"), TEXT("SiteExt"), FNiagaraTypeDefinition::GetVec3Def()},
 	    {MurimNiagaraParams::SimulationSpeed, TEXT("SimulationSpeed"), FNiagaraTypeDefinition::GetFloatDef()},
 	    {TEXT("DataInstance.Alive"), TEXT("InAlive"), FNiagaraTypeDefinition::GetBoolDef()},
 	};

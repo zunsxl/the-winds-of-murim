@@ -38,6 +38,7 @@ public:
 	virtual void OnWorldBeginPlay(UWorld& InWorld) override;
 	virtual void Tick(float DeltaTime) override;
 	virtual TStatId GetStatId() const override;
+	virtual bool IsTickable() const override;
 	virtual bool IsTickableWhenPaused() const override
 	{
 		return true;

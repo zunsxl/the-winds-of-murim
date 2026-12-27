@@ -536,6 +536,15 @@ void FMurimHeroFeet::MoveFoot(FFoot& Foot, const FHold& Hold, double YawDeg, dou
 	Goal.Normal = FMath::Lerp(Goal.Normal, Hold.Normal, Share).GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector);
 }
 
+bool FMurimHeroFeet::IsFlatClearGround(const FFoot& Foot, const FVector& ToCm, double CenterTop) const
+{
+	const FMurimHeroFootGoal& Goal = Foot.Goal;
+	const FVector& At = Goal.Print.BallCm;
+	return Foot.bHasPlace && !Foot.bHeld && !Foot.Known.bBroken && !Foot.bTrailing &&
+	       FMath::Abs(ToCm.Z - At.Z) < 1.0 && FMath::Abs(Goal.LandCm.Z - At.Z) < 1.0 && Goal.Normal.Z > 0.995 &&
+	       FMath::Abs(CenterTop - At.Z) < 1.0 && FMath::Abs(Goal.UnderToesCm - At.Z) < 1.0;
+}
+
 void FMurimHeroFeet::ClearGround(FFoot& Foot, const FVector& ToCm, const FMurimHeroFeetInput& Input,
                                  const IMurimHeroFloor& Floor) const
 {
@@ -556,17 +565,22 @@ void FMurimHeroFeet::ClearGround(FFoot& Foot, const FVector& ToCm, const FMurimH
 		}
 		return Highest;
 	};
+	const double CenterTop = TopAt(At);
 	const FVector Toes = Along * FMurimHeroRig::ToeAheadCm;
-	const FVector Going = Input.Dt > 0.0 ? (At - Foot.BeforeCm) * (GSeeStepSec / Input.Dt) : FVector::ZeroVector;
-	const FVector Soon = Going.GetClampedToMaxSize2D(GSeeStepCm);
-	Goal.UnderToesCm = FMath::Max3(TopAt(At), TopAt(At - Along * GPastEdgeCm), TopAt(At + Toes));
+	Goal.UnderToesCm = FMath::Max3(CenterTop, TopAt(At - Along * GPastEdgeCm), TopAt(At + Toes));
 	Goal.UnderHeelCm = TopAt(At - Along * FMurimHeroRig::HeelToBallCm);
-	// On the way down the foot is over the upper step for a while. That one counts too, not only what comes next.
+	// On flat streets with a level foothold ahead, skip the four lookahead probes (8 complex traces per swinging foot).
 	double Top = Goal.UnderToesCm;
-	for (const FVector& Probe :
-	     {At + Along * (FMurimHeroRig::ToeAheadCm + 3.0), FMath::Lerp(At, ToCm, 0.12), At + Soon, At + Soon + Toes})
+	if (!IsFlatClearGround(Foot, ToCm, CenterTop))
 	{
-		Top = FMath::Max(Top, TopAt(Probe));
+		const FVector Going = Input.Dt > 0.0 ? (At - Foot.BeforeCm) * (GSeeStepSec / Input.Dt) : FVector::ZeroVector;
+		const FVector Soon = Going.GetClampedToMaxSize2D(GSeeStepCm);
+		// On the way down the foot is over the upper step for a while. That one counts too, not only what comes next.
+		for (const FVector& Probe :
+		     {At + Along * (FMurimHeroRig::ToeAheadCm + 3.0), FMath::Lerp(At, ToCm, 0.12), At + Soon, At + Soon + Toes})
+		{
+			Top = FMath::Max(Top, TopAt(Probe));
+		}
 	}
 	const double Need = Top > At.Z + 1.0 ? FMath::Max(0.0, Top + GClearOfStepCm - At.Z - Goal.LiftCm) : 0.0;
 	double Off = Foot.ExtraLiftCm - Need;

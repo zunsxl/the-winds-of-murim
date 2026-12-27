@@ -15,6 +15,7 @@
 class ADirectionalLight;
 class AExponentialHeightFog;
 class AMurimBerthActor;
+class AMurimGameMode;
 class AMurimGhostCamera;
 class UMurimDoorRegistrySubsystem;
 class AMurimInteriorShelterVolume;
@@ -324,7 +325,8 @@ private:
 	void BuildShelterRoofBoxesArray();
 	void ConfigureTitleScreenModels();
 	void HandleUserSettingsChanged();
-	void RefreshSnapshotsAndOutputs();
+	void RefreshSnapshotsAndOutputs(bool bForceImmediate = true);
+	void RefreshTickOutputs(bool bForceImmediate);
 	void ResetCachedSceneBindings(bool bResetDirtyCounter);
 	void RefreshShuangjinCityWorldFlag();
 	void BindWorldActor(AActor* Actor);
@@ -340,12 +342,12 @@ private:
 	void PushSnapshotToMpc();
 	void PushMotionSnapshotToMpc();
 	void StepRegisteredBerths(bool bForceAll = false);
-	void UpdateLightingAndVfx();
+	void UpdateLightingAndVfx(bool bForceImmediate = false);
 	void UpdateUrbanAndLowTierLighting(float UrbanLightWeight);
 	void UpdateCameraShelterAndDistrict();
 	void UpdateFrustumTrackedVfxLocations();
 	/** Applies the map's own air and light profile. Returns false when the map uses the shared drivers. */
-	bool DriveAtmosphereProfile();
+	bool DriveAtmosphereProfile(bool bForceImmediate = false);
 	/** Eases the indoor exposure offset toward the camera's place. Does nothing once it has arrived. */
 	void StepIndoorExposure(float DeltaTime);
 	FLinearColor ComputeRoomLampLux(const AMurimInteriorShelterVolume& Room, const FVector& EyeCm) const;
@@ -368,6 +370,8 @@ private:
 	void UpdateLocalVfxSystems(float SimSpeed, const FVector& WindVec);
 	float ComputeLocalVfxSpawnRate(ESJLocalVfxKind Kind) const;
 	void DeactivateInactiveWeatherVfx() const;
+	AMurimGameMode* ResolveGameModeCached();
+	UMurimDoorRegistrySubsystem* ResolveDoorRegistryCached();
 	AMurimGhostCamera* ResolveGhostCameraCached();
 	/** The view in use. Falls back to the free camera in a world without the game mode. */
 	bool ResolveViewPose(FMurimViewPose& OutPose);
@@ -457,6 +461,12 @@ private:
 		FLinearColor Albedo = FLinearColor::Black;
 	};
 
+	struct FCachedShelterVolumeEntry
+	{
+		TWeakObjectPtr<AMurimInteriorShelterVolume> Volume;
+		FBox WorldBounds = FBox(ForceInit);
+	};
+
 	float EvaluateCachedShelterSuppression(const FVector& WorldPointCm);
 
 	TWeakObjectPtr<ADirectionalLight> CachedSunLight;
@@ -465,13 +475,15 @@ private:
 	TWeakObjectPtr<APostProcessVolume> CachedPostProcessVolume;
 	TWeakObjectPtr<AExponentialHeightFog> CachedHeightFog;
 	TWeakObjectPtr<USkyAtmosphereComponent> CachedSkyAtmosphere;
+	TWeakObjectPtr<AMurimGameMode> CachedGameMode;
+	TWeakObjectPtr<UMurimDoorRegistrySubsystem> CachedDoorRegistry;
 	TWeakObjectPtr<AMurimGhostCamera> CachedGhostCamera;
 	TWeakObjectPtr<AActor> CachedCanopyShaftsActor;
 	TWeakObjectPtr<UNiagaraComponent> CachedVfxComps[VfxSlotCount];
 	FVfxPushCache CachedVfxState[VfxSlotCount];
 	TArray<FFlameVfxEntry> CachedFlameVfxComps;
 	TArray<FLocalVfxEntry> CachedLocalVfxComps;
-	TArray<TWeakObjectPtr<AMurimInteriorShelterVolume>> CachedShelterVolumes;
+	TArray<FCachedShelterVolumeEntry> CachedShelterVolumes;
 	TSet<FObjectKey> CachedShelterVolumeKeys;
 	TArray<TWeakObjectPtr<ULocalFogVolumeComponent>> CachedLocalFogVolumes;
 	TArray<FCachedLightEntry> CachedUrbanLights;

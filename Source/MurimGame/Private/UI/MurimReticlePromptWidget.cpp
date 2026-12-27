@@ -189,10 +189,22 @@ void UMurimReticlePromptWidget::SetDoorTargetInfo(const FMurimDoorTargetInfo& Ta
 	}
 }
 
+AMurimGameMode* UMurimReticlePromptWidget::ResolveGameModeCached()
+{
+	if (CachedGameMode.IsValid())
+	{
+		return CachedGameMode.Get();
+	}
+	if (const UWorld* World = GetWorld())
+	{
+		CachedGameMode = World->GetAuthGameMode<AMurimGameMode>();
+	}
+	return CachedGameMode.Get();
+}
+
 void UMurimReticlePromptWidget::SyncFromWorld()
 {
-	const UWorld* HeroWorld = GetWorld();
-	const AMurimGameMode* HeroMode = HeroWorld ? HeroWorld->GetAuthGameMode<AMurimGameMode>() : nullptr;
+	const AMurimGameMode* HeroMode = ResolveGameModeCached();
 	const bool bHeroNow = HeroMode && HeroMode->IsHeroActive();
 	if (bHeroNow != bHeroView)
 	{
@@ -201,18 +213,15 @@ void UMurimReticlePromptWidget::SyncFromWorld()
 	}
 	if (bHeroNow)
 	{
-		SetDoorTargetInfo(HeroMode->GetHero()->GetDoorTargetInfo());
+		if (const AMurimHeroCharacter* Hero = HeroMode->GetHero())
+		{
+			SetDoorTargetInfo(Hero->GetDoorTargetInfo());
+		}
 		return;
 	}
-	if (!CachedGhostCamera.IsValid())
+	if (!CachedGhostCamera.IsValid() && HeroMode)
 	{
-		if (UWorld* World = GetWorld())
-		{
-			if (const AMurimGameMode* GM = World->GetAuthGameMode<AMurimGameMode>())
-			{
-				CachedGhostCamera = GM->GetGhostCamera();
-			}
-		}
+		CachedGhostCamera = HeroMode->GetGhostCamera();
 	}
 	if (const AMurimGhostCamera* GhostCamera = CachedGhostCamera.Get())
 	{

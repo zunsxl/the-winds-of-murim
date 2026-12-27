@@ -121,6 +121,10 @@ void UMurimDoorRegistrySubsystem::RegisterDoor(AMurimDoorActor* Door)
 	const FObjectKey DoorKey(Door);
 	if (RegisteredDoorKeys.Contains(DoorKey))
 	{
+		if (Door->NeedsStep() || !Door->GetDoorModel().IsFullyClosed())
+		{
+			MarkDoorActive(Door);
+		}
 		return;
 	}
 	RegisteredDoorKeys.Add(DoorKey);
@@ -129,6 +133,26 @@ void UMurimDoorRegistrySubsystem::RegisterDoor(AMurimDoorActor* Door)
 	{
 		DoorsById.Add(Door->GetDoorId(), Door);
 	}
+	if (Door->NeedsStep() || !Door->GetDoorModel().IsFullyClosed())
+	{
+		MarkDoorActive(Door);
+	}
+}
+
+void UMurimDoorRegistrySubsystem::MarkDoorActive(AMurimDoorActor* Door)
+{
+	if (!Door || !RegisteredDoorKeys.Contains(FObjectKey(Door)))
+	{
+		return;
+	}
+	for (const TWeakObjectPtr<AMurimDoorActor>& Active : ActiveDoors)
+	{
+		if (Active.Get() == Door)
+		{
+			return;
+		}
+	}
+	ActiveDoors.Add(Door);
 }
 
 void UMurimDoorRegistrySubsystem::UnregisterDoor(AMurimDoorActor* Door)
@@ -142,45 +166,45 @@ void UMurimDoorRegistrySubsystem::UnregisterDoor(AMurimDoorActor* Door)
 			DoorsById.Remove(Door->GetDoorId());
 		}
 	}
-	RegisteredDoors.RemoveAll([Door](const TWeakObjectPtr<AMurimDoorActor>& Ptr)
-	                          { return !Ptr.IsValid() || Ptr.Get() == Door; });
+	const auto ShouldRemove = [Door](const TWeakObjectPtr<AMurimDoorActor>& Ptr)
+	{ return !Ptr.IsValid() || Ptr.Get() == Door; };
+	RegisteredDoors.RemoveAll(ShouldRemove);
+	ActiveDoors.RemoveAll(ShouldRemove);
 }
 
 void UMurimDoorRegistrySubsystem::StepAllDoors(float DeltaSeconds, bool bPaused, AMurimGhostCamera* ActiveCamera,
                                                double DoorNudgeMarginCm)
 {
-	ForEachDoor([&](AMurimDoorActor& Door) { Door.StepDoor(DeltaSeconds, bPaused, ActiveCamera, DoorNudgeMarginCm); });
+	if (bPaused || ActiveDoors.IsEmpty())
+	{
+		return;
+	}
+	StepActiveDoors([&](AMurimDoorActor& Door) { Door.StepDoor(DeltaSeconds, false, ActiveCamera, DoorNudgeMarginCm); });
 }
 
 void UMurimDoorRegistrySubsystem::StepAllDoors(float DeltaSeconds, bool bPaused, const FMurimDoorBody& Body)
 {
-	ForEachDoor([&](AMurimDoorActor& Door) { Door.StepDoor(DeltaSeconds, bPaused, Body); });
+	if (bPaused || ActiveDoors.IsEmpty())
+	{
+		return;
+	}
+	StepActiveDoors([&](AMurimDoorActor& Door) { Door.StepDoor(DeltaSeconds, false, Body); });
 }
 
-void UMurimDoorRegistrySubsystem::ForEachDoor(TFunctionRef<void(AMurimDoorActor&)> Visit)
+void UMurimDoorRegistrySubsystem::StepActiveDoors(TFunctionRef<void(AMurimDoorActor&)> Visit)
 {
-	bool bHasStale = false;
-	for (const TWeakObjectPtr<AMurimDoorActor>& Ptr : RegisteredDoors)
+	for (int32 Idx = ActiveDoors.Num() - 1; Idx >= 0; --Idx)
 	{
-		if (AMurimDoorActor* Door = Ptr.Get())
+		AMurimDoorActor* Door = ActiveDoors[Idx].Get();
+		if (!Door)
 		{
-			Visit(*Door);
+			ActiveDoors.RemoveAtSwap(Idx, EAllowShrinking::No);
+			continue;
 		}
-		else
+		Visit(*Door);
+		if (!Door->NeedsStep())
 		{
-			bHasStale = true;
-		}
-	}
-	if (bHasStale)
-	{
-		RegisteredDoors.RemoveAll([](const TWeakObjectPtr<AMurimDoorActor>& Ptr) { return !Ptr.IsValid(); });
-		RegisteredDoorKeys.Reset();
-		for (const TWeakObjectPtr<AMurimDoorActor>& Ptr : RegisteredDoors)
-		{
-			if (const AMurimDoorActor* Door = Ptr.Get())
-			{
-				RegisteredDoorKeys.Add(FObjectKey(Door));
-			}
+			ActiveDoors.RemoveAtSwap(Idx, EAllowShrinking::No);
 		}
 	}
 }
@@ -207,6 +231,7 @@ void UMurimDoorRegistrySubsystem::ResetAllDoorsToClosed()
 			Door->ResetDoorToClosed();
 		}
 	}
+	ActiveDoors.Reset();
 }
 
 AMurimDoorActor* UMurimDoorRegistrySubsystem::FindDoorById(const FString& DoorId) const

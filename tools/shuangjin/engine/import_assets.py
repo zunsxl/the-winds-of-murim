@@ -73,8 +73,10 @@ def rows(groups=(), names=()):
 
 
 def nanite(row):
-    """Water uses the single layer water model, which Nanite cannot draw."""
-    return row["nanite"] and "Water" not in row["slots"]
+    """Water uses the single layer water model, which Nanite cannot draw, except opaque container water."""
+    return row["nanite"] and (
+        "Water" not in row["slots"] or slot_material("Water", row["group"]).endswith("/MI_Water_Container")
+    )
 
 
 def distance_field_scale(row):
@@ -192,8 +194,13 @@ def stand_ins(slots):
     log(f"stand-in materials for {len(missing)} slots: {', '.join(missing)}")
 
 
-GROUP_MATERIALS = {("Terrain", "Earth"): "MI_Ground_Blend",  # G and B paint gravel and turf there, not wear and moss.
-                   ("Houses", "Stone_Rubble"): "MI_Rubble_Wall"}  # Flat house plinths need drawn joints. Others model stones.
+GROUP_MATERIALS = {
+    ("Terrain", "Earth"): "MI_Ground_Blend",  # G and B paint gravel and turf there, not wear and moss.
+    ("Houses", "Stone_Rubble"): "MI_Rubble_Wall",  # Flat house plinths need drawn joints. Others model stones.
+    ("Trade", "Water"): "MI_Water_Container",
+    ("Furniture", "Water"): "MI_Water_Container",
+    ("Street", "Water"): "MI_Water_Container",
+}
 
 
 def slot_material(slot, group=""):

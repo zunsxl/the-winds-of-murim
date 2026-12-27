@@ -49,7 +49,7 @@ def ensure():
     """An all-open stand-in, so the materials can be built before the city exists."""
     if not EAL.does_asset_exist(f"{TEX}/{NAME}"):
         world = ue.get_editor_subsystem(ue.UnrealEditorSubsystem).get_editor_world()
-        rt = target(world, 8)
+        rt = target(world, 8, FMT.RTF_R16F)
         RL.clear_render_target2d(world, rt, ue.LinearColor(OPEN, 0, 0, 1))
         store(world, rt)
         ue.log("[SJS] shelter stand-in written, all open")
@@ -89,6 +89,7 @@ RANK = LOAD + """ float r = START;
 [loop] for (int y = -2; y <= 2; ++y) [loop] for (int x = -2; x <= 2; ++x)
     r = PICK(r, Src.Load(int3(clamp(at + int2(x, y), 0, %d), 0)).r);
 return float3(r, 0., 0.);""" % (PX - 1)
+COPY = LOAD + f" return float3(Src.Load(int3(clamp(at, 0, {PX - 1}), 0)).r, 0., 0.);"
 
 
 def verify(world, rt, kept, gone):
@@ -153,6 +154,11 @@ def main():
         yield
         source = out
     verify(world, a, kept, len(hidden))
-    store(world, a)
+    packed = target(world, PX, FMT.RTF_R16F)
+    mid = lib.create_dynamic_material_instance(world, filter_pass(COPY))
+    mid.set_texture_parameter_value("Src", a)
+    RL.draw_material_to_render_target(world, packed, mid)
+    yield
+    store(world, packed)
     actors.destroy_actor(cam)
     ue.log("[SJS] shelter map saved")

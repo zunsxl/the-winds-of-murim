@@ -12,8 +12,10 @@
 #include "FileHelpers.h"
 #include "GameFramework/Actor.h"
 #include "Materials/MaterialInterface.h"
+#include "MeshReductionSettings.h"
 #include "Misc/PackageName.h"
 #include "PhysicsEngine/BodySetup.h"
+#include "SceneTypes.h"
 #include "StaticMeshCompiler.h"
 
 namespace
@@ -22,6 +24,59 @@ constexpr int32 CustomFloatsPerInstance = 3;
 constexpr int32 DarkWindowsDataIndex = 1;
 constexpr int32 ShelteredDataIndex = 3;
 constexpr float CullFadeStart = 0.85f;
+constexpr int32 FoliageLodCount = 3;
+
+bool ConfigureFoliageLods(UStaticMesh& Mesh, const FMurimMeshSetup& Setup)
+{
+	if (Setup.bNanite || !Setup.bFoliage)
+	{
+		const bool bChanged = Mesh.GetNumSourceModels() != 1 || !Mesh.GetAutoComputeLODScreenSize();
+		if (Mesh.GetNumSourceModels() != 1)
+		{
+			Mesh.SetNumSourceModels(1);
+		}
+		Mesh.SetAutoComputeLODScreenSize(true);
+		return bChanged;
+	}
+	const bool bChanged = Mesh.GetNumSourceModels() != FoliageLodCount;
+	const FMeshBuildSettings BaseBuild = Mesh.GetSourceModel(0).BuildSettings;
+	static constexpr float LodPercent[FoliageLodCount] = {1.0f, 0.5f, 0.25f};
+	static constexpr float LodScreenSize[FoliageLodCount] = {1.0f, 0.25f, 0.08f};
+	Mesh.SetNumSourceModels(FoliageLodCount);
+	Mesh.SetAutoComputeLODScreenSize(false);
+	for (int32 LodIdx = 0; LodIdx < FoliageLodCount; ++LodIdx)
+	{
+		FStaticMeshSourceModel& Model = Mesh.GetSourceModel(LodIdx);
+		if (LodIdx > 0)
+		{
+			Model.BuildSettings = BaseBuild;
+		}
+		Model.ReductionSettings.BaseLODModel = 0;
+		Model.ReductionSettings.TerminationCriterion = EStaticMeshReductionTerimationCriterion::Triangles;
+		Model.ReductionSettings.PercentTriangles = LodPercent[LodIdx];
+		Model.ScreenSize.Default = LodScreenSize[LodIdx];
+	}
+	return bChanged;
+}
+
+void ConfigureBatchRendering(UInstancedStaticMeshComponent& Batch, const FMurimBatchOptions& Options)
+{
+	Batch.SetCollisionProfileName(Options.CollisionProfile);
+	Batch.SetCanEverAffectNavigation(false);
+	Batch.SetCastShadow(Options.bCastShadow);
+	Batch.bAffectDistanceFieldLighting = Options.bAffectIndirect;
+	Batch.bAffectDynamicIndirectLighting = Options.bAffectIndirect;
+	Batch.bEvaluateWorldPositionOffset = (Options.WindDistanceCm > 0);
+	Batch.WorldPositionOffsetDisableDistance = Options.WindDistanceCm;
+	Batch.ShadowCacheInvalidationBehavior = EShadowCacheInvalidationBehavior::Rigid;
+	if (Options.CullDistanceCm > 0)
+	{
+		Batch.SetCullDistances(FMath::RoundToInt(Options.CullDistanceCm * CullFadeStart), Options.CullDistanceCm);
+	}
+	Batch.SetDefaultCustomPrimitiveDataFloat(DarkWindowsDataIndex, Options.bDarkWindows ? 1.0f : 0.0f);
+	Batch.SetDefaultCustomPrimitiveDataFloat(ShelteredDataIndex, Options.bDry ? 1.0f : 0.0f);
+	Batch.SetNumCustomDataFloats(CustomFloatsPerInstance);
+}
 
 UInstancedStaticMeshComponent* AddInstanceComponentToActor(AActor* Owner, USceneComponent* Parent,
                                                            const FMurimBatchEntry& Entry, int32 Index)
@@ -58,20 +113,7 @@ UInstancedStaticMeshComponent* AddInstanceComponentToActor(AActor* Owner, UScene
 	}
 	Owner->AddInstanceComponent(Batch);
 	Batch->SetStaticMesh(Entry.Mesh);
-	Batch->SetCollisionProfileName(Entry.Options.CollisionProfile);
-	Batch->SetCanEverAffectNavigation(false);
-	Batch->SetCastShadow(Entry.Options.bCastShadow);
-	Batch->bAffectDistanceFieldLighting = Entry.Options.bAffectIndirect;
-	Batch->bAffectDynamicIndirectLighting = Entry.Options.bAffectIndirect;
-	Batch->WorldPositionOffsetDisableDistance = Entry.Options.WindDistanceCm;
-	if (Entry.Options.CullDistanceCm > 0)
-	{
-		Batch->SetCullDistances(FMath::RoundToInt(Entry.Options.CullDistanceCm * CullFadeStart),
-		                        Entry.Options.CullDistanceCm);
-	}
-	Batch->SetDefaultCustomPrimitiveDataFloat(DarkWindowsDataIndex, Entry.Options.bDarkWindows ? 1.0f : 0.0f);
-	Batch->SetDefaultCustomPrimitiveDataFloat(ShelteredDataIndex, Entry.Options.bDry ? 1.0f : 0.0f);
-	Batch->SetNumCustomDataFloats(CustomFloatsPerInstance);
+	ConfigureBatchRendering(*Batch, Entry.Options);
 	Batch->RegisterComponent();
 	Batch->AddInstances(Entry.Transforms, false, true);
 	for (int32 Idx = 0; Idx < Entry.Transforms.Num(); ++Idx)
@@ -182,7 +224,8 @@ void UMurimCityAssemblyLibrary::SetUpMeshes(const TArray<FMurimMeshSetup>& Setup
 			continue;
 		}
 		Mesh->Modify();
-		const bool bRenderChanged = ApplyMeshRenderSettings(*Mesh, Setup);
+		bool bRenderChanged = ApplyMeshRenderSettings(*Mesh, Setup);
+		bRenderChanged |= ConfigureFoliageLods(*Mesh, Setup);
 		ApplyMeshCollisionAndMaterials(*Mesh, Setup);
 		if (!bSkipUnchangedBuild || bRenderChanged || !Mesh->GetRenderData())
 		{

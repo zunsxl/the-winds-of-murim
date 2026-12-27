@@ -85,7 +85,8 @@ private:
 	bool IsFirmHere() const;
 	void ShowBodyOnSteps();
 
-	void RefreshDoorTarget();
+	bool ShouldRefreshDoorTarget(double ReachCm, bool bMoving) const;
+	void RefreshDoorTarget(bool bForce = false);
 	AMurimDoorActor* TraceDoor(const FVector2D& Direction, double ReachCm, double RadiusCm) const;
 	void ShowDoorTarget(AMurimDoorActor* Door);
 
@@ -97,8 +98,17 @@ private:
 
 	FMurimDoorTargetInfo DoorTarget;
 	TWeakObjectPtr<AMurimDoorActor> DoorActor;
+	FVector LastDoorCheckFeetCm = FVector::ZeroVector;
+	double LastDoorCheckCameraYawDeg = 0.0;
+	double LastDoorCheckFacingYawDeg = 0.0;
+	double LastDoorCheckReachCm = 0.0;
+	bool bLastDoorCheckMoving = false;
+	bool bDoorTargetCacheValid = false;
 	FVector LastSafeFeetCm = FVector::ZeroVector;
 	double LastSafeYawDeg = 0.0;
+	FVector LastSafeCheckFeetCm = FVector::ZeroVector;
+	double LastSafeCheckYawDeg = 0.0;
+	bool bSafeCheckCacheValid = false;
 	double SafeCheckSec = 0.0;
 	bool bHasSafeGround = false;
 	double WaterZCm = -1.0e9;

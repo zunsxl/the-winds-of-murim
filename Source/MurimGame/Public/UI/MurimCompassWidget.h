@@ -6,11 +6,13 @@
 #include "UI/MurimUITypes.h"
 #include "MurimCompassWidget.generated.h"
 
+class AMurimGameMode;
 class AMurimGhostCamera;
 class UBorder;
 class UCanvasPanel;
 class UHorizontalBox;
 class UImage;
+class UMurimTimeWeatherSubsystem;
 class UOverlay;
 class UTextBlock;
 
@@ -44,6 +46,8 @@ protected:
 private:
 	void BuildRibbonInterior(class USizeBox* RibbonSizer, class UMurimUIStyleHelper* Helper,
 	                         const struct FMurimUIThemeConfig& Theme);
+	AMurimGameMode* ResolveGameModeCached();
+	UMurimTimeWeatherSubsystem* ResolveTimeWeatherCached();
 	UPROPERTY()
 	TObjectPtr<UBorder> RibbonBorder = nullptr;
 
@@ -74,6 +78,8 @@ private:
 	UPROPERTY()
 	TObjectPtr<UTextBlock> DistrictLabelText = nullptr;
 
+	TWeakObjectPtr<AMurimGameMode> CachedGameMode;
+	TWeakObjectPtr<UMurimTimeWeatherSubsystem> CachedTimeWeather;
 	TWeakObjectPtr<AMurimGhostCamera> CachedGhostCamera;
 	float HeadingFromNorthDeg = 0.0f;
 	float CurrentStripTranslationPx = 0.0f;

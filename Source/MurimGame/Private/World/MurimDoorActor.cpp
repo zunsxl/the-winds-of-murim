@@ -403,6 +403,10 @@ void AMurimDoorActor::InitializeFromSpec(const FMurimDoorInstanceSpec& Spec, con
 	}
 	ConfigureGeometryLayout();
 	ApplyLeafTransforms();
+	if (NeedsStep())
+	{
+		NotifyRegistryActive();
+	}
 }
 
 void AMurimDoorActor::AssignLeafStaticMesh(UStaticMesh* LeafMesh)
@@ -472,10 +476,22 @@ void AMurimDoorActor::ConfigureGeometryLayout()
 	                                    FVector(ClearanceCenterX, 0.0, HeightCm * 0.5));
 }
 
+void AMurimDoorActor::NotifyRegistryActive()
+{
+	if (UWorld* World = GetWorld())
+	{
+		if (UMurimDoorRegistrySubsystem* Registry = World->GetSubsystem<UMurimDoorRegistrySubsystem>())
+		{
+			Registry->MarkDoorActive(this);
+		}
+	}
+}
+
 void AMurimDoorActor::ToggleDoor(AMurimGhostCamera* RequestingCamera)
 {
 	DoorModel.Toggle();
 	bNudgeAttemptedThisClose = false;
+	NotifyRegistryActive();
 	if (DoorModel.GetTargetState() == EMurimDoorTargetState::Closed && RequestingCamera)
 	{
 		TryNudgeCameraClearOnClose(RequestingCamera, RequestingCamera->GetCameraConfig().DoorNudgeMarginCm);

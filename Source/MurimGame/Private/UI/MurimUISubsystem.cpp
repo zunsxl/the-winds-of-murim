@@ -108,6 +108,11 @@ TStatId UMurimUISubsystem::GetStatId() const
 	RETURN_QUICK_DECLARE_CYCLE_STAT(UMurimUISubsystem, STATGROUP_Tickables);
 }
 
+bool UMurimUISubsystem::IsTickable() const
+{
+	return FadePhase != EInkFadePhase::Idle;
+}
+
 void UMurimUISubsystem::EnsureUiInitialized()
 {
 	UWorld* World = GetWorld();

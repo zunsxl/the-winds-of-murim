@@ -61,6 +61,13 @@ void FMurimHeroPoser::Init(const FMurimHeroRig& InRig)
 	FallNow = FallSec = 0.0;
 	Result = FMurimHeroPoseResult{};
 	Hair.Init(Rig);
+	BaseDirtyBones.Init(0, Rig.Num());
+	Hair.MarkBones(Rig, BaseDirtyBones);
+	if (Rig.Head != INDEX_NONE)
+	{
+		BaseDirtyBones[Rig.Head] = 1;
+	}
+	DirtyBones = BaseDirtyBones;
 }
 
 void FMurimHeroPoser::Mix(const FMurimHeroClipSet& Clips, const FMurimHeroScore& Score, bool bEarlier, FSampler Sampler,
@@ -76,7 +83,10 @@ void FMurimHeroPoser::Mix(const FMurimHeroClipSet& Clips, const FMurimHeroScore&
 		}
 		const double Time01 = bEarlier ? Sample.EarlierTime01 : Sample.Time01;
 		TArray<FTransform>& To = Total > 0.0 ? Scratch : Out;
-		To = Rig.RefLocal;
+		if (To.Num() != Rig.Num())
+		{
+			To = Rig.RefLocal;
+		}
 		Sampler(Sample.Clip, Time01, To);
 		if (const double Turned = Clips.FeetOf(Sample.Clip).TurnAt(Time01); Turned != 0.0 && Rig.Num() > 0)
 		{
@@ -190,6 +200,10 @@ FQuat FMurimHeroPoser::FallTurn(int32 Bone, double FacingDeg) const
 	{
 		Swing = 4.0 * FMath::Sin(2.0 * UE_DOUBLE_PI * FallSec * 0.47);
 	}
+	if (Swing == 0.0 && Open == 0.0)
+	{
+		return FQuat::Identity;
+	}
 	const FQuat Face = MurimHeroMath::YawQuat(FacingDeg);
 	return FQuat(Face.GetRightVector(), -FMath::DegreesToRadians(Swing * FallNow)) *
 	       FQuat(Face.GetForwardVector(), FMath::DegreesToRadians(Open * Outward * FallNow));
@@ -215,13 +229,22 @@ void FMurimHeroPoser::Compose(const FMurimHeroPoseInput& Input)
 		Component[Bone] = Parent == INDEX_NONE ? Posed[Bone] : Posed[Bone] * Component[Parent];
 		if (FallNow > 0.0)
 		{
-			Component[Bone].SetRotation((FallTurn(Bone, Facing) * Component[Bone].GetRotation()).GetNormalized());
+			const FQuat Turn = FallTurn(Bone, Facing);
+			if (!Turn.IsIdentity(0.0))
+			{
+				Component[Bone].SetRotation((Turn * Component[Bone].GetRotation()).GetNormalized());
+				DirtyBones[Bone] = 1;
+			}
 		}
 		if (Next < Rig.Lead.Num() && Bone == Rig.Lead[Next])
 		{
 			++Next;
-			Component[Bone].SetRotation(
-			    (MurimHeroMath::YawQuat(SpineStep) * Component[Bone].GetRotation()).GetNormalized());
+			if (SpineStep != 0.0)
+			{
+				Component[Bone].SetRotation(
+				    (MurimHeroMath::YawQuat(SpineStep) * Component[Bone].GetRotation()).GetNormalized());
+				DirtyBones[Bone] = 1;
+			}
 		}
 		if (Bone == Rig.Head)
 		{
@@ -392,6 +415,25 @@ void FMurimHeroPoser::PlaceFeet(const FMurimHeroPoseInput& Input)
 	}
 	SolveLeg(Input, 0, Wanted[0], Normals[0]);
 	SolveLeg(Input, 1, Wanted[1], Normals[1]);
+	MarkFeetDirty();
+}
+
+void FMurimHeroPoser::MarkFeetDirty()
+{
+	if (Rig.Pelvis != INDEX_NONE)
+	{
+		DirtyBones[Rig.Pelvis] = 1;
+	}
+	for (const FMurimHeroLeg& Leg : Rig.Legs)
+	{
+		DirtyBones[Leg.Thigh] = 1;
+		DirtyBones[Leg.Calf] = 1;
+		DirtyBones[Leg.Foot] = 1;
+		for (const int32 Bone : Leg.Followers)
+		{
+			DirtyBones[Bone] = 1;
+		}
+	}
 }
 
 void FMurimHeroPoser::EaseReach(const FMurimHeroLeg& Leg, const FVector& Hip, const FVector& Normal, double Share,
@@ -582,6 +624,22 @@ void FMurimHeroPoser::SolveLeg(const FMurimHeroPoseInput& Input, int32 Side, con
 	Result.bPlanted[Side] = Goal.bPlanted && bReached && Goal.Hold >= 1.0;
 }
 
+void FMurimHeroPoser::WriteFinalLocal()
+{
+	for (int32 Bone = 0; Bone < Rig.Num(); ++Bone)
+	{
+		const int32 Parent = Rig.Parents[Bone];
+		const FTransform Local = !DirtyBones[Bone] ? Posed[Bone]
+		                         : Parent == INDEX_NONE
+		                             ? Component[Bone]
+		                             : Component[Bone].GetRelativeTransform(Component[Parent]);
+		if (ensureMsgf(Finite(Local), TEXT("The hero's pose is not finite at %s."), *Rig.Names[Bone].ToString()))
+		{
+			FinalLocal[Bone] = Local;
+		}
+	}
+}
+
 void FMurimHeroPoser::Evaluate(const FMurimHeroClipSet& Clips, const FMurimHeroPoseInput& Input, FSampler Sampler)
 {
 	if (Rig.Num() == 0 || (Input.Dt <= 0.0 && Result.bValid && !Input.bSnap))
@@ -604,6 +662,10 @@ void FMurimHeroPoser::Evaluate(const FMurimHeroClipSet& Clips, const FMurimHeroP
 	LastDt = FMath::Max(Input.Dt, 1.0e-3);
 	++PosesSeen;
 
+	if (DirtyBones.Num() == BaseDirtyBones.Num() && !DirtyBones.IsEmpty())
+	{
+		FMemory::Memcpy(DirtyBones.GetData(), BaseDirtyBones.GetData(), DirtyBones.Num());
+	}
 	Compose(Input);
 	if (Input.bUseFeet && Rig.IsUsable())
 	{
@@ -611,16 +673,7 @@ void FMurimHeroPoser::Evaluate(const FMurimHeroClipSet& Clips, const FMurimHeroP
 	}
 	Hair.Step(Rig, FMurimHeroHairInput{Input.ComponentToWorld, Input.WindCmPerSec2, Input.bSnap ? 0.0 : Input.Dt},
 	          Posed, Component);
-	for (int32 Bone = 0; Bone < Rig.Num(); ++Bone)
-	{
-		const int32 Parent = Rig.Parents[Bone];
-		const FTransform Local =
-		    Parent == INDEX_NONE ? Component[Bone] : Component[Bone].GetRelativeTransform(Component[Parent]);
-		if (ensureMsgf(Finite(Local), TEXT("The hero's pose is not finite at %s."), *Rig.Names[Bone].ToString()))
-		{
-			FinalLocal[Bone] = Local;
-		}
-	}
+	WriteFinalLocal();
 	Result.bScorePlanted[0] = Input.Score.Feet[0].WantsGround();
 	Result.bScorePlanted[1] = Input.Score.Feet[1].WantsGround();
 	Result.bValid = true;

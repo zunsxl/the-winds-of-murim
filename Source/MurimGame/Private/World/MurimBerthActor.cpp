@@ -22,6 +22,16 @@ namespace
 	constexpr double BasicCylinderHalfHeightCm = 50.0;
 	constexpr double BasicCylinderRadiusCm = 50.0;
 	constexpr double DefaultMooringMaxSagCm = 18.0;
+	constexpr double MooringEndpointDirtyThresholdCm = 0.25;
+	constexpr double MooringEndpointDirtyThresholdSqCm =
+	    MooringEndpointDirtyThresholdCm * MooringEndpointDirtyThresholdCm;
+
+	bool AreMooringEndpointsWithinDeadband(const FVector& Start, const FVector& End, const FVector& CachedStart,
+	                                       const FVector& CachedEnd)
+	{
+		return FVector::DistSquared(Start, CachedStart) < MooringEndpointDirtyThresholdSqCm &&
+		       FVector::DistSquared(End, CachedEnd) < MooringEndpointDirtyThresholdSqCm;
+	}
 
 	/** A part that is only seen: no collision, overlaps, navigation or shadow. */
 	void SetUpVisualOnlyMesh(UStaticMeshComponent* Comp, USceneComponent* Parent, UStaticMesh* Mesh)
@@ -93,8 +103,8 @@ void AMurimBerthActor::OnConstruction(const FTransform& Transform)
 	Super::OnConstruction(Transform);
 	SyncSocketsFromMeshOrOverrides();
 	RebuildStationaryEnvelope(BerthDefaultMaxHeaveCm);
-	UpdateMooringLineVisual(MooringLineAMesh, false, nullptr);
-	UpdateMooringLineVisual(MooringLineBMesh, true, nullptr);
+	UpdateMooringLineVisual(MooringLineAMesh, false, nullptr, true);
+	UpdateMooringLineVisual(MooringLineBMesh, true, nullptr, true);
 	UpdateWaterDisturbanceVisual(LastPhaseSec);
 }
 
@@ -103,8 +113,8 @@ void AMurimBerthActor::BeginPlay()
 	Super::BeginPlay();
 	SyncSocketsFromMeshOrOverrides();
 	RebuildStationaryEnvelope(BerthDefaultMaxHeaveCm);
-	UpdateMooringLineVisual(MooringLineAMesh, false, nullptr);
-	UpdateMooringLineVisual(MooringLineBMesh, true, nullptr);
+	UpdateMooringLineVisual(MooringLineAMesh, false, nullptr, true);
+	UpdateMooringLineVisual(MooringLineBMesh, true, nullptr, true);
 	UpdateWaterDisturbanceVisual(LastPhaseSec);
 	if (UWorld* World = GetWorld())
 	{
@@ -124,6 +134,8 @@ void AMurimBerthActor::EndPlay(const EEndPlayReason::Type EndPlayReason)
 			Sub->UnregisterBerthActor(this);
 		}
 	}
+	MooringLineCache[0] = FMooringLineVisualCache{};
+	MooringLineCache[1] = FMooringLineVisualCache{};
 	ScratchSegmentTransforms.Reset();
 	Super::EndPlay(EndPlayReason);
 }
@@ -145,11 +157,13 @@ void AMurimBerthActor::ConfigureBerth(
 	ShoreAnchorAWorldCm = InShoreAnchorAWorldCm;
 	ShoreAnchorBWorldCm = InShoreAnchorBWorldCm;
 	bHasLastPhase = false;
+	MooringLineCache[0].bValid = false;
+	MooringLineCache[1].bValid = false;
 
 	SyncSocketsFromMeshOrOverrides();
 	RebuildStationaryEnvelope(BerthDefaultMaxHeaveCm);
-	UpdateMooringLineVisual(MooringLineAMesh, false, nullptr);
-	UpdateMooringLineVisual(MooringLineBMesh, true, nullptr);
+	UpdateMooringLineVisual(MooringLineAMesh, false, nullptr, true);
+	UpdateMooringLineVisual(MooringLineBMesh, true, nullptr, true);
 	UpdateWaterDisturbanceVisual(LastPhaseSec);
 }
 
@@ -162,6 +176,8 @@ void AMurimBerthActor::AssignHullMesh(UStaticMesh* InHullMesh)
 		HullMeshComponent->SetCollisionProfileName(UCollisionProfile::NoCollision_ProfileName);
 	}
 	bHasLastPhase = false;
+	MooringLineCache[0].bValid = false;
+	MooringLineCache[1].bValid = false;
 	SyncSocketsFromMeshOrOverrides();
 	RebuildStationaryEnvelope(BerthDefaultMaxHeaveCm);
 }
@@ -173,6 +189,8 @@ void AMurimBerthActor::SetExplicitSocketOverrides(
 {
 	bUseExplicitSocketOverrides = true;
 	bHasLastPhase = false;
+	MooringLineCache[0].bValid = false;
+	MooringLineCache[1].bValid = false;
 	LineALocalCm = InLineALocalCm;
 	LineBLocalCm = InLineBLocalCm;
 	RigRootLocalCm = InRigRootLocalCm;
@@ -183,6 +201,8 @@ void AMurimBerthActor::ClearExplicitSocketOverrides()
 {
 	bUseExplicitSocketOverrides = false;
 	bHasLastPhase = false;
+	MooringLineCache[0].bValid = false;
+	MooringLineCache[1].bValid = false;
 	SyncSocketsFromMeshOrOverrides();
 }
 
@@ -299,31 +319,12 @@ void AMurimBerthActor::EnsureMooringLineInstances(UInstancedStaticMeshComponent*
 	}
 }
 
-void AMurimBerthActor::UpdateMooringLineVisual(
-	UInstancedStaticMeshComponent* LineMesh,
+void AMurimBerthActor::RebuildMooringSegmentTransforms(
 	bool bLineB,
+	const FVector& Start,
+	const FVector& End,
 	const FMurimMotionModel* MotionModel)
 {
-	if (!LineMesh)
-	{
-		return;
-	}
-	const FVector Start = bLineB ? GetLineBSocketWorldLocation() : GetLineASocketWorldLocation();
-	const FVector End = bLineB ? ShoreAnchorBWorldCm : ShoreAnchorAWorldCm;
-	if (Start.Equals(End, 1.0) || End.IsNearlyZero(1e-3))
-	{
-		if (LineMesh->IsVisible())
-		{
-			LineMesh->SetVisibility(false, false);
-		}
-		return;
-	}
-	EnsureMooringLineInstances(LineMesh);
-	if (!LineMesh->IsVisible())
-	{
-		LineMesh->SetVisibility(true, false);
-	}
-
 	auto EvalPoint = [&](double S) -> FVector
 	{
 		if (MotionModel)
@@ -355,8 +356,49 @@ void AMurimBerthActor::UpdateMooringLineVisual(
 		ScratchSegmentTransforms.Emplace(Rot, Mid, Scale);
 		P0 = P1;
 	}
+}
+
+void AMurimBerthActor::UpdateMooringLineVisual(
+	UInstancedStaticMeshComponent* LineMesh,
+	bool bLineB,
+	const FMurimMotionModel* MotionModel,
+	bool bForceUpdate)
+{
+	if (!LineMesh)
+	{
+		return;
+	}
+	FMooringLineVisualCache& Cache = MooringLineCache[bLineB ? 1 : 0];
+	const FVector Start = bLineB ? GetLineBSocketWorldLocation() : GetLineASocketWorldLocation();
+	const FVector End = bLineB ? ShoreAnchorBWorldCm : ShoreAnchorAWorldCm;
+	if (Start.Equals(End, 1.0) || End.IsNearlyZero(1e-3))
+	{
+		Cache.bValid = false;
+		if (LineMesh->IsVisible())
+		{
+			LineMesh->SetVisibility(false, false);
+		}
+		return;
+	}
+	const bool bHasMotionModel = (MotionModel != nullptr);
+	const bool bCacheFresh = !bForceUpdate && Cache.bValid && Cache.bUsedMotionModel == bHasMotionModel &&
+	                         LineMesh->GetInstanceCount() == MooringSegmentCount && LineMesh->IsVisible();
+	if (bCacheFresh && AreMooringEndpointsWithinDeadband(Start, End, Cache.LastStartWorldCm, Cache.LastEndWorldCm))
+	{
+		return;
+	}
+	EnsureMooringLineInstances(LineMesh);
+	if (!LineMesh->IsVisible())
+	{
+		LineMesh->SetVisibility(true, false);
+	}
+	RebuildMooringSegmentTransforms(bLineB, Start, End, MotionModel);
 	LineMesh->BatchUpdateInstancesTransforms(
 		0, ScratchSegmentTransforms, /*bWorldSpace=*/true, /*bMarkRenderStateDirty=*/true, /*bTeleport=*/true);
+	Cache.bValid = true;
+	Cache.bUsedMotionModel = bHasMotionModel;
+	Cache.LastStartWorldCm = Start;
+	Cache.LastEndWorldCm = End;
 }
 
 void AMurimBerthActor::UpdateWaterDisturbanceVisual(double PhaseSec)

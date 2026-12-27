@@ -53,6 +53,13 @@ void AMurimInteriorShelterVolume::ConfigureShelterBox(const FString& InBuildingI
 	{
 		ShelterBoxComponent->SetBoxExtent(BoxExtentCm.ComponentMax(FVector(10.0, 10.0, 10.0)), false);
 	}
+	if (UWorld* World = GetWorld())
+	{
+		if (UMurimTimeWeatherSubsystem* TW = World->GetSubsystem<UMurimTimeWeatherSubsystem>())
+		{
+			TW->RegisterShelterVolume(this);
+		}
+	}
 }
 
 bool AMurimInteriorShelterVolume::ContainsWorldPoint(const FVector& WorldPointCm) const

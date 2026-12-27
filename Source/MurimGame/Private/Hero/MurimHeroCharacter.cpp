@@ -34,6 +34,8 @@ constexpr double ChestCm = 125.0;
 constexpr double SlowestDoorSec = 0.75; // A courtyard gate. Reached this early, it is open when the hero arrives
 constexpr double DoorSweepCm = 30.0;
 constexpr double MovingCmPerSec = 50.0;
+constexpr double PoseDirtyMoveCm = 2.0;
+constexpr double PoseDirtyYawDeg = 1.0;
 
 FVector2D DirectionOf(double YawDeg)
 {
@@ -213,6 +215,8 @@ void AMurimHeroCharacter::PlaceAt(const FVector& FeetCm, double YawDeg)
 		bHasSafeGround = bFloor && bDry;
 	}
 	SafeCheckSec = 0.0;
+	bDoorTargetCacheValid = false;
+	bSafeCheckCacheValid = false;
 	ShowBodyOnSteps();
 	HeroCamera->SnapBehindHero(YawDeg);
 	CutView();
@@ -247,6 +251,7 @@ void AMurimHeroCharacter::SetSurroundings(const FMurimShuangjinBoundsConfig& Bou
 	WaterZCm = Bounds.WaterSurfaceZCm;
 	PlayableBounds = FBox2D(FVector2D(Bounds.PlayableMinXCm, Bounds.PlayableMinYCm),
 	                        FVector2D(Bounds.PlayableMaxXCm, Bounds.PlayableMaxYCm));
+	bSafeCheckCacheValid = false;
 	HeroMovement->SetPlayableBounds(PlayableBounds, Bounds.SoftClampMarginCm);
 }
 
@@ -281,16 +286,30 @@ void AMurimHeroCharacter::RememberSafeGround(double DeltaSeconds)
 		return;
 	}
 	SafeCheckSec = 0.0;
-	if (!IsFirmHere() || !HeroMovement->StandsOnLevelGround(WaterZCm + SafeAboveWaterCm))
+	if (!IsFirmHere())
+	{
+		bSafeCheckCacheValid = false;
+		return;
+	}
+	const FVector Feet = GetFeetCm();
+	const double FacingYawDeg = GetMotion().FacingYawDeg;
+	if (bSafeCheckCacheValid && FVector::DistSquared(Feet, LastSafeCheckFeetCm) < FMath::Square(PoseDirtyMoveCm) &&
+	    FMath::Abs(FMath::FindDeltaAngleDegrees(FacingYawDeg, LastSafeCheckYawDeg)) < PoseDirtyYawDeg)
+	{
+		return;
+	}
+	LastSafeCheckFeetCm = Feet;
+	LastSafeCheckYawDeg = FacingYawDeg;
+	bSafeCheckCacheValid = true;
+	if (!HeroMovement->StandsOnLevelGround(WaterZCm + SafeAboveWaterCm))
 	{
 		return; // Never on a kerb, a tread or a sill
 	}
-	const FVector Feet = GetFeetCm();
 	const bool bFar = FVector::DistSquared(Feet, LastSafeFeetCm) > FMath::Square(MostWayBackCm);
 	if (bFar || HeroMovement->IsEdgeFar(WideRoomCm, SafeDropCm, WaterZCm + SafeAboveWaterCm))
 	{
 		LastSafeFeetCm = Feet;
-		LastSafeYawDeg = GetMotion().FacingYawDeg;
+		LastSafeYawDeg = FacingYawDeg;
 	}
 }
 
@@ -314,16 +333,54 @@ FMurimDoorBody AMurimHeroCharacter::GetDoorBody() const
 	                      2.0 * GetCapsuleComponent()->GetScaledCapsuleHalfHeight()};
 }
 
+bool AMurimHeroCharacter::ShouldRefreshDoorTarget(double ReachCm, bool bMoving) const
+{
+	if (!bDoorTargetCacheValid)
+	{
+		return true;
+	}
+	if (AMurimDoorActor* Door = DoorActor.Get())
+	{
+		const FMurimDoorStateModel& State = Door->GetDoorModel();
+		if (State.IsMoving() || DoorTarget.bIsAnimating || State.GetTargetState() != DoorTarget.TargetState)
+		{
+			return true;
+		}
+	}
+	else if (DoorTarget.bHasTarget)
+	{
+		return true;
+	}
+	const FMurimHeroMotion& Motion = GetMotion();
+	const double CameraYawDeg = HeroCamera->GetPose().YawDeg;
+	return FVector::DistSquared(GetFeetCm(), LastDoorCheckFeetCm) >= FMath::Square(PoseDirtyMoveCm) ||
+	       FMath::Abs(FMath::FindDeltaAngleDegrees(CameraYawDeg, LastDoorCheckCameraYawDeg)) >= PoseDirtyYawDeg ||
+	       FMath::Abs(FMath::FindDeltaAngleDegrees(Motion.FacingYawDeg, LastDoorCheckFacingYawDeg)) >=
+	           PoseDirtyYawDeg ||
+	       FMath::Abs(ReachCm - LastDoorCheckReachCm) >= PoseDirtyMoveCm || bMoving != bLastDoorCheckMoving;
+}
+
 /** Follows the way the hero runs, or where the player looks when standing, then the other of the two. */
-void AMurimHeroCharacter::RefreshDoorTarget()
+void AMurimHeroCharacter::RefreshDoorTarget(bool bForce)
 {
 	const FMurimHeroMotion& Motion = GetMotion();
 	const double Reach =
 	    FMath::Max(HeroMovement->GetHeroConfig().DoorReachCm,
 	               Motion.SpeedCmPerSec * SlowestDoorSec + 2.0 * GetCapsuleComponent()->GetScaledCapsuleRadius());
-	const FVector2D Look = DirectionOf(HeroCamera->GetPose().YawDeg);
-	const FVector2D Facing = DirectionOf(Motion.FacingYawDeg);
 	const bool bMoving = Motion.SpeedCmPerSec > MovingCmPerSec;
+	if (!bForce && !ShouldRefreshDoorTarget(Reach, bMoving))
+	{
+		return;
+	}
+	const double CameraYawDeg = HeroCamera->GetPose().YawDeg;
+	LastDoorCheckFeetCm = GetFeetCm();
+	LastDoorCheckCameraYawDeg = CameraYawDeg;
+	LastDoorCheckFacingYawDeg = Motion.FacingYawDeg;
+	LastDoorCheckReachCm = Reach;
+	bLastDoorCheckMoving = bMoving;
+	bDoorTargetCacheValid = true;
+	const FVector2D Look = DirectionOf(CameraYawDeg);
+	const FVector2D Facing = DirectionOf(Motion.FacingYawDeg);
 	const FVector2D Ways[] = {bMoving ? Facing : Look, bMoving ? Look : Facing};
 	for (const double Radius : {0.0, DoorSweepCm})
 	{
@@ -407,7 +464,7 @@ bool AMurimHeroCharacter::InteractWithDoor()
 	{
 		return false;
 	}
-	RefreshDoorTarget();
+	RefreshDoorTarget(true);
 	AMurimDoorActor* Door = DoorActor.Get();
 	if (!Door)
 	{
