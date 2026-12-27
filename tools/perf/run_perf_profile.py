@@ -153,6 +153,28 @@ def collect_runtime_telemetry(search_dirs: Sequence[Path]) -> Dict[str, Dict[str
     return collected
 
 
+def _gate_reports(payload: Any) -> List[Any]:
+    """Return the per-gate reports from a gate-runner payload or a single-gate report."""
+    if not isinstance(payload, dict):
+        return []
+    for key in ("gates", "reports"):
+        if isinstance(payload.get(key), list):
+            return payload[key]
+    return [payload]
+
+
+def _advisory_findings(report: Dict[str, Any]) -> Iterable[Tuple[str, str]]:
+    """Yield (file, check ID) for each unwaived MEDIUM or LOW finding in a gate report."""
+    for finding in report.get("findings") or []:
+        if not isinstance(finding, dict) or finding.get("waived"):
+            continue
+        if str(finding.get("severity") or "").upper() not in ("MEDIUM", "LOW"):
+            continue
+        location = str(finding.get("location") or "")
+        file_key = location.split(":", 1)[0] if location else "unknown"
+        yield file_key, str(finding.get("check_id") or "UNKNOWN")
+
+
 def collect_gate_tech_debt(
     repo_root: Path,
     python_bin: str,
@@ -196,19 +218,13 @@ def collect_gate_tech_debt(
             "top_files": [],
         }
 
-    reports = payload.get("gates") if isinstance(payload, dict) else None
-    if not isinstance(reports, list) and isinstance(payload, dict):
-        reports = payload.get("reports")
-    if not isinstance(reports, list):
-        reports = [payload] if isinstance(payload, dict) else []
-
     gates_summary: Dict[str, Any] = {}
     file_counts: Counter[str] = Counter()
     check_counts: Counter[str] = Counter()
     total_medium = 0
     total_low = 0
 
-    for rep in reports:
+    for rep in _gate_reports(payload):
         if not isinstance(rep, dict):
             continue
         gate_name = str(rep.get("gate") or "unknown")
@@ -221,15 +237,9 @@ def collect_gate_tech_debt(
             "decision": str(rep.get("decision") or "UNKNOWN"),
             "counts": counts,
         }
-        for finding in rep.get("findings") or []:
-            if not isinstance(finding, dict) or finding.get("waived"):
-                continue
-            sev = str(finding.get("severity") or "").upper()
-            if sev in ("MEDIUM", "LOW"):
-                loc = str(finding.get("location") or "")
-                file_key = loc.split(":", 1)[0] if loc else "unknown"
-                file_counts[file_key] += 1
-                check_counts[str(finding.get("check_id") or "UNKNOWN")] += 1
+        for file_key, check_id in _advisory_findings(rep):
+            file_counts[file_key] += 1
+            check_counts[check_id] += 1
 
     return {
         "available": True,
