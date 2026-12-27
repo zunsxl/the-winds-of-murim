@@ -910,6 +910,131 @@ def bury_grit(m, c, deep=.24):
         m.v, m.c = [v], [np.vstack(m.c)]
 
 
+# Lanes whose open edge has been bedded again and looked at. The main sheet leaves the same pits beside most lanes without
+# a kerb. A lane added here changes every paving tile it crosses, so rebuild, import and look at those tiles as well.
+RIM_LANES = ("ST-49", "ST-52")
+
+
+def covered(xy, stones):
+    """True for the points that lie under one of these convex stones."""
+    from scipy.spatial import cKDTree
+    out, tree = np.zeros(len(xy), bool), cKDTree(xy)
+    for p in stones:
+        c = p.mean(0)
+        i = np.array(tree.query_ball_point(c, np.linalg.norm(p - c, axis=1).max()), int)
+        if len(i):
+            d, q = np.roll(p, -1, 0) - p, xy[i][:, None] - p
+            side = d[:, 0] * q[..., 1] - d[:, 1] * q[..., 0]
+            out[i[(side >= 0).all(1) | (side <= 0).all(1)]] = True
+    return out
+
+
+def open_rim(m, c, cx, cy, stones, n=4, slack=.03):
+    """Fine cells for a second bed wherever the main sheet leaves a pit between the paving and open soil: (corners, level, paved).
+
+    The main sheet dives below the soil over one 36 cm cell. On a lane that runs across the grid it is then deep under
+    the last stones, where the ground is still cut 15 cm down. Finer cells hold the level of the bed until the outer
+    15 cm of the paving, where the cut is only 4 cm deep. Kerbs, walls, quays and flights cover their own rim."""
+    none = np.zeros((0, 4, 2), int), np.zeros((0, 4)), np.zeros((0, 4), bool)
+    g, around = ground.load(), int(round(CHUNK / .36))
+    pitch, origin = CHUNK / around, np.array([cx, cy]) * CHUNK
+    lanes = [Strip(t["points"], t["width"] + 1.) for t in c["streets"] if t["id"] in RIM_LANES]
+    lanes = [r for r in lanes if (np.array(r.box[:2]) < origin + CHUNK).all() and (np.array(r.box[2:]) > origin).all()]
+    if not lanes:
+        return none
+    k = np.arange(around * n + 1)
+    e, s = np.meshgrid(origin[0] + k * pitch / n, origin[1] + k * pitch / n, indexing="ij")
+    level, zone = g.surface(e, s)
+    paved, soil = np.isin(zone, (3, 5)), np.isin(zone, (1, 2))
+    four = lambda f: np.stack([f[:-1, 1:], f[1:, 1:], f[1:, :-1], f[:-1, :-1]], -1)  # noqa: E731
+    p4, l4 = four(paved), four(level)
+    ok = p4.any(-1) & (p4 | four(soil)).all(-1) & (np.ptp(l4, axis=-1) < .20)
+    # Only the coarse cells that reach out into soil, and no soil next to masonry: there the ground is cut on purpose.
+    block = lambda f, test: test(f.reshape(around, n, around, n, *f.shape[2:]), axis=(1, 3))  # noqa: E731
+    ok &= np.repeat(np.repeat(block(four(soil).any(-1), np.any), n, 0), n, 1)
+    x, y = np.nonzero(ok)
+    beside = np.min([r.sdf(origin + pitch / n * (np.stack([x, y], -1) + .5)) for r in lanes], axis=0) < 0
+    x, y = x[beside], y[beside]
+    if not len(x):
+        return none
+    corner = np.stack([x, y], -1)[:, None] + [(0, 1), (1, 1), (1, 0), (0, 0)]
+    clear = off_masonry(c, *(origin + pitch / n * corner).reshape(-1, 2).T, .45).reshape(-1, 4).all(1)
+    mid = origin + pitch / n * (np.stack([x, y], -1) + .5)
+    clear &= ~stair_beds(c, *mid.T)[0]
+    x, y, corner, mid = x[clear], y[clear], corner[clear], mid[clear]
+    if not len(x):
+        return none
+    # A pit is ground that no stone covers with the grit well below its level. Its whole coarse cell gets the finer bed.
+    want, z = g.surface(*mid.T)
+    pit = np.isin(z, (3, 5)) & (want - grit_level(m, mid) > slack)
+    pit[pit] = ~covered(mid[pit], stones)
+    cell = x // n * around + y // n
+    keep = np.isin(cell, np.unique(cell[pit]))
+    return corner[keep], l4[x[keep], y[keep]], p4[x[keep], y[keep]]
+
+
+def grit_level(m, xy):
+    """Top of the grit laid so far at plan points, -inf where there is none."""
+    from scipy.spatial import cKDTree
+    out = np.full(len(xy), -np.inf)
+    if "Gravel" not in m.slots or not len(xy):
+        return out
+    v, k = np.vstack(m.v), m.slots.index("Gravel")
+    t = np.array([(f[0], f[i - 1], f[i]) for f, slot in zip(m.faces, m.fmat) if slot == k for i in range(2, len(f))])
+    p, h = np.stack([v[:, 0] + 225., 275. - v[:, 1]], 1)[t], v[t, 2]
+    a, b, d = p[:, 0], p[:, 1] - p[:, 0], p[:, 2] - p[:, 0]
+    det = b[:, 0] * d[:, 1] - b[:, 1] * d[:, 0]
+    flat = np.abs(det) > 1e-9                                    # the upright returns have no area in plan
+    a, b, d, det, h = a[flat], b[flat], d[flat], det[flat], h[flat]
+    centre = a + (b + d) / 3
+    reach = np.sqrt((np.stack([a, a + b, a + d], 1) - centre[:, None]) ** 2 @ np.ones(2)).max()
+    for i, near in enumerate(cKDTree(centre).query_ball_point(xy, reach)):
+        near = np.array(near, int)
+        q = xy[i] - a[near]
+        u = (q[:, 0] * d[near, 1] - q[:, 1] * d[near, 0]) / det[near]
+        w = (q[:, 1] * b[near, 0] - q[:, 0] * b[near, 1]) / det[near]
+        hit = (u >= -1e-6) & (w >= -1e-6) & (u + w <= 1 + 1e-6)
+        if hit.any():
+            r = near[hit]
+            out[i] = (h[r, 0] + u[hit] * (h[r, 1] - h[r, 0]) + w[hit] * (h[r, 2] - h[r, 0])).max()
+    return out
+
+
+def bed_rim(m, c, cx, cy, stones, shelter, lanes, n=4):
+    """Carry the grit out to the edge of the cut along lanes without a kerb. It is laid over the main sheet, which stays."""
+    corner, level, paved = open_rim(m, c, cx, cy, stones, n)
+    if not len(corner):
+        return
+    size = CHUNK / round(CHUNK / .36) / n
+    index, first, inv = np.unique(corner.reshape(-1, 2), axis=0, return_index=True, return_inverse=True)
+    quad, xy = inv.reshape(-1, 4), np.array([cx, cy]) * CHUNK + size * index
+    h, on = level.ravel()[first].copy(), paved.ravel()[first]
+    # Corners out in the soil are drawn back to the edge of the paving, so the strip ends in a line along the lane.
+    out = np.flatnonzero(~on)
+    if len(out):
+        off, x, y = ground.load().kerb(*xy[out].T)
+        lev, zone = ground.load().surface(x, y)
+        near = np.isin(zone, (3, 5)) & (off < 1.5 * size) & (np.abs(lev - h[out]) < .20)
+        xy[out[near]], h[out[near]], on[out[near]] = np.stack([x, y], 1)[near], lev[near], True
+    # Any that cannot be goes under at once. bury_grit takes it to its full depth, as it does with every other bed.
+    z = h - np.where(on, .015 + .005 * basin(xy) - .002 * st.noise(xy, 2.0, 5), .24)
+    tri = np.vstack([quad[:, [0, 1, 2]], quad[:, [0, 2, 3]]])
+    d = xy[tri[:, 1:]] - xy[tri[:, :1]]
+    tri = tri[d[:, 0, 1] * d[:, 1, 0] - d[:, 0, 0] * d[:, 1, 1] > 1e-6]      # some have no area left once their corners moved
+    v = np.column_stack([xy[:, 0] - 225., 275. - xy[:, 1], z])
+    damp = st.smooth(-.1, .5, st.fbm(xy, .35, 9))
+    strip = Mesh("rim")  # finished by itself, so wear, wet and shelter match the sheet beside it
+    strip.add(v, tri, "Gravel", color=np.stack([.55 + .2 * damp, 0 * damp, .30 + .5 * damp, 0 * damp], 1))
+    _finish(strip, shelter, lanes)
+    v, color = np.vstack(strip.v), np.vstack(strip.c)
+    fit_bedding(m, v, tri, size)
+    m.add(v, tri, "Gravel", color=color, uvs=xy[tri])
+    edges = {(a, b) for f in tri.tolist() for a, b in zip(f, f[1:] + f[:1])}
+    top = v[[k for k in sorted(edges) if k[::-1] not in edges]]
+    side = np.concatenate([top, top[:, ::-1] - (0, 0, .10)], axis=1)[:, ::-1]
+    m.add(side.reshape(-1, 3), np.arange(4 * len(side)).reshape(-1, 4), "Gravel", color=(.58, .04, .29, 0))
+
+
 def quarter(poly, longest=.40):
     """Cut a stone across its long side until every piece is small enough to follow a twist in the ground."""
     todo, out = [np.asarray(poly, float)], []
@@ -1148,6 +1273,7 @@ def chunk(job):
     yard_wear(m, c)
     bed_exposed_paving(m, c, cx, cy)
     back_landings(m, c, cx, cy)
+    bed_rim(m, c, cx, cy, [k[0] for k in cells], shelter, lanes)
     seat_sides(m)
     bury_grit(m, c)
     save(m.name, "Streets", m, collision="complex")

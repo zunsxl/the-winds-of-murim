@@ -67,6 +67,19 @@ void BuildReticleOverlaySection(UWidgetTree* WidgetTree, UMurimUIStyleHelper* He
 		SymSlot->SetVerticalAlignment(VAlign_Center);
 	}
 }
+
+ESlateVisibility ShownOrCollapsed(bool bShown)
+{
+	return bShown ? ESlateVisibility::SelfHitTestInvisible : ESlateVisibility::Collapsed;
+}
+
+void ShowReticleHalo(const UWidgetTree* WidgetTree, bool bShown)
+{
+	if (UWidget* HaloSizer = WidgetTree ? WidgetTree->FindWidget(TEXT("ReticleHaloSizer")) : nullptr)
+	{
+		HaloSizer->SetVisibility(ShownOrCollapsed(bShown));
+	}
+}
 } // namespace
 
 UMurimReticlePromptWidget::UMurimReticlePromptWidget(const FObjectInitializer& ObjectInitializer)
@@ -228,23 +241,22 @@ void UMurimReticlePromptWidget::RefreshVisualState()
 	const FLinearColor IdleTint =
 	    FLinearColor(Theme.BrightIvoryHighlight.R, Theme.BrightIvoryHighlight.G, Theme.BrightIvoryHighlight.B, 1.0f);
 
+	ShowReticleHalo(WidgetTree, bShowMark); // The ring only backs the mark, so it comes and goes with it
 	if (ReticleImage)
 	{
 		ReticleImage->SetBrush(
 		    Helper->MakeImageBrush(TexPath, FVector2D(36.0, 36.0), bTarget ? Theme.BronzeGoldHighlight : IdleTint));
-		ReticleImage->SetVisibility(bHasTex && bShowMark ? ESlateVisibility::SelfHitTestInvisible : ESlateVisibility::Collapsed);
+		ReticleImage->SetVisibility(ShownOrCollapsed(bHasTex && bShowMark));
 	}
 	if (ReticleFallbackSymbol)
 	{
 		ReticleFallbackSymbol->SetText(FText::FromString(bTarget ? TEXT("[\u25C6]") : TEXT("\u25C7")));
 		ReticleFallbackSymbol->SetColorAndOpacity(FSlateColor(bTarget ? Theme.BronzeGoldHighlight : IdleTint));
-		ReticleFallbackSymbol->SetVisibility(bHasTex || !bShowMark ? ESlateVisibility::Collapsed
-		                                             : ESlateVisibility::SelfHitTestInvisible);
+		ReticleFallbackSymbol->SetVisibility(ShownOrCollapsed(!bHasTex && bShowMark));
 	}
 	if (PromptFrameBorder)
 	{
-		PromptFrameBorder->SetVisibility(bTarget ? ESlateVisibility::SelfHitTestInvisible
-		                                         : ESlateVisibility::Collapsed);
+		PromptFrameBorder->SetVisibility(ShownOrCollapsed(bTarget));
 	}
 	if (PromptVerbText)
 	{

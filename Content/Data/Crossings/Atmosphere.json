@@ -15,7 +15,7 @@
       "evMax": 2.8, "evBias": -0.1, "indoorBias": 0.96, "lowBounce": [0.17, 0.15, 0.125],
       "lowIndoorSky": 0.44, "filmToe": 0.385, "lowIndoorBias": 0.32, "lowIndoorTint": [1.0, 0.84, 0.68],
       "sunCloudShadow": 0.54, "skyColor": [0.95, 1, 0.98], "localHighlight": 0.66, "saturation": 0.96,
-      "shadowLift": [0.004, 0.0048, 0.0053], "shadowGain": [1.5, 0.5, 1.45]
+      "shadowLift": [0.004, 0.0048, 0.0053], "shadowGain": [0.995, 1.0, 1.01]
     },
     "dawn": {
       "sunLux": 7.2, "sunColor": [1, 0.647, 0.407], "sunSourceAngleDeg": 0.68, "sunMinUp": 0.13,

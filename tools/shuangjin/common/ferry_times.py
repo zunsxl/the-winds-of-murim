@@ -18,7 +18,7 @@ def next_departure(minute_of_day: int) -> int:
     waited = (minute_of_day - FIRST_BOAT) % INTERVAL
     departure = minute_of_day + (INTERVAL - waited) % INTERVAL
     if departure > LAST_BOAT:
-        return FIRST_BOAT - minute_of_day
+        return DAY + FIRST_BOAT - minute_of_day
     return departure - minute_of_day
 
 
