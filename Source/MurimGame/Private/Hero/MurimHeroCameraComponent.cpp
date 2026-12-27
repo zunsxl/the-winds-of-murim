@@ -26,14 +26,12 @@ constexpr float NearClipCm = 8.0f;
 constexpr double LooksPerSec = 120.0;
 constexpr int32 MostLooksAFrame = 8;
 
-// The picture's corner is 13 cm from the lens at 75 degrees. No wall may be nearer than this
+// The picture's corner is 13 cm from the lens at 75 degrees. A lens at rest wants this much room from what is drawn.
+// Walls need no such ball: the 18 cm probe has met both of their shapes
 constexpr float LensRoomCm = 16.0f;
-constexpr double BackStepCm = 2.0;
-constexpr int32 MostBackSteps = 16;
 
 constexpr double RestCmPerSec = 20.0; // Slower than any step she takes
 constexpr double SearchStepCm = 4.0;
-constexpr double SearchReachCm = 240.0;
 constexpr double SearchAgainCm = 5.0;
 
 constexpr double SideProbeCm = 100.0; // A little past the widest offset
@@ -62,11 +60,6 @@ constexpr double HiddenOpacity = 0.01;
 FVector ToLensVector(const FMurimVec3& V)
 {
 	return FVector(V.X, V.Y, V.Z);
-}
-
-FVector ViewForward(const FMurimHeroCameraPose& Pose)
-{
-	return FRotator(Pose.PitchDeg, Pose.YawDeg, 0.0).Vector();
 }
 
 FCollisionObjectQueryParams SolidObjects()
@@ -258,29 +251,18 @@ void UMurimHeroCameraComponent::LookOnce(double DeltaSeconds, FMurimHeroCameraIn
 	const FMurimHeroCameraPose& Pose = Model.Step(DeltaSeconds, Input);
 	const FVector From = ToLensVector(Pose.FollowPointCm);
 	const FVector To = ToLensVector(Pose.WallLensCm);
-	const double SweptCm = SweepClear(From, To);
-	const double ClearCm = LeaveRoomForLens(From, To, SweptCm);
-	int32 BackSteps = LastBackSteps;
-	Model.CommitResolved(ClearCm);
-
-	// The lens may still be on its way out, short of the place that was just checked
-	const double ReachCm = FVector::Dist(From, ToLensVector(Pose.WallLensCm));
-	const double RoomCm = LeaveRoomForLens(From, To, ReachCm);
-	if (RoomCm < ReachCm)
-	{
-		Model.CommitResolved(RoomCm);
-		BackSteps += LastBackSteps;
-	}
-	LeaveClutterAtRest(DeltaSeconds);
+	// A little past the lens, so that one sweep also tells how far it may move away out of clutter
+	const FVector Past = To + (To - From).GetSafeNormal() * FMurimHeroCameraModel::MostNudgeCm;
+	const double SweptCm = SweepClear(From, Past);
+	Model.CommitResolved(SweptCm);
+	LeaveClutterAtRest(DeltaSeconds, SweptCm);
 #if !UE_BUILD_SHIPPING
 	LensCheck.FeetCm = ToLensVector(Input.FeetCm);
 	LensCheck.FollowCm = From;
 	LensCheck.LensCm = ToLensVector(Pose.LensCm);
 	LensCheck.WholeCm = FVector::Dist(From, To);
 	LensCheck.SweptCm = SweptCm;
-	LensCheck.RoomCm = ClearCm;
 	LensCheck.ReachCm = FVector::Dist(From, ToLensVector(Pose.WallLensCm));
-	LensCheck.BackSteps = BackSteps;
 	LensCheck.Frame = GFrameCounter;
 #endif
 }
@@ -334,7 +316,7 @@ double UMurimHeroCameraComponent::MeasureSideRoom(const FVector& ChestCm, const 
 	const FVector Behind = Back.GetSafeNormal();
 	const double Radius = Model.GetConfig().ProbeRadiusCm;
 	const double Whole = Back.Size() + LookBehindCm;
-	const double Free = SweepClear(ChestCm, ChestCm + Behind * Whole);
+	const double Free = SweepShape(ChestCm, ChestCm + Behind * Whole, false);
 	// What ends the lane is behind, not beside. Stop short of it, so that the capsule does not rest on a tread
 	const double Lane = Free < Whole ? FMath::Max(0.0, Free - Radius) : Whole;
 	const FVector Middle = ChestCm + Behind * (Lane * 0.5);
@@ -366,19 +348,31 @@ double UMurimHeroCameraComponent::MeasureStairDescent(const FVector& FeetCm, con
 	}
 	const auto Behind = [&](double DistanceCm, double TopCm)
 	{ return GroundHeightAt(FeetCm - Forward * DistanceCm, FeetCm.Z, TopCm); };
-	const double Near = Behind(StairNearCm, StairProbeTopCm);
+	// On level ground two traces settle it. The others are asked only where they can change the answer
 	const double Far = Behind(StairFarCm, StairProbeTopCm);
-	const bool bFlight = Near > StairLeastCm && Far > Near + StairLeastCm && Far < StairTooSteepCm;
-	const double OnFlight = bFlight ? FMath::Clamp((Far - StairFaintCm) / (StairSureCm - StairFaintCm), 0.0, 1.0) : 0.0;
+	double OnFlight = 0.0;
+	if (Far > 2.0 * StairLeastCm && Far < StairTooSteepCm)
+	{
+		const double Near = Behind(StairNearCm, StairProbeTopCm);
+		const bool bFlight = Near > StairLeastCm && Far > Near + StairLeastCm;
+		OnFlight = bFlight ? FMath::Clamp((Far - StairFaintCm) / (StairSureCm - StairFaintCm), 0.0, 1.0) : 0.0;
+	}
+	if (OnFlight >= 1.0 || Far <= -1.0)
+	{
+		return OnFlight;
+	}
 
 	// Past the foot of the flight its last treads still stand where the longer view would go
-	const double Beyond = Behind(FootMiddleCm, FootProbeTopCm);
 	const double End = Behind(FootEndCm, FootProbeTopCm);
-	const bool bClimbs = Far > -1.0 && Beyond > Far - 1.0 && End > Beyond - 1.0 && End > Far + 2.0 * StairLeastCm;
+	if (End <= FootFaintCm || End <= Far + 2.0 * StairLeastCm)
+	{
+		return OnFlight;
+	}
+	const double Beyond = Behind(FootMiddleCm, FootProbeTopCm);
+	const bool bClimbs = Beyond > Far - 1.0 && End > Beyond - 1.0;
 	const bool bWall = Beyond - Far > StairSteepestCm || End - Beyond > StairSteepestCm;
-	const double PastFoot =
-	    bClimbs && !bWall ? FMath::Clamp((End - FootFaintCm) / (FootSureCm - FootFaintCm), 0.0, 1.0) : 0.0;
-	return FMath::Max(OnFlight, PastFoot);
+	const double PastFoot = FMath::Clamp((End - FootFaintCm) / (FootSureCm - FootFaintCm), 0.0, 1.0);
+	return bClimbs && !bWall ? FMath::Max(OnFlight, PastFoot) : OnFlight;
 }
 
 /** Height of the first solid surface below chest height here, above the feet. Large inside a wall, low over a drop. */
@@ -400,82 +394,51 @@ double UMurimHeroCameraComponent::GroundHeightAt(const FVector& PointCm, double 
 	return Height;
 }
 
-double UMurimHeroCameraComponent::SweepClear(const FVector& StartCm, const FVector& EndCm)
+/** To the first wall, floor, roof or door that this one shape of every piece puts in the way, or the whole length. */
+double UMurimHeroCameraComponent::SweepShape(const FVector& StartCm, const FVector& EndCm, bool bDrawn)
 {
-	const double Length = FVector::Dist(StartCm, EndCm);
-	if (Length < UE_KINDA_SMALL_NUMBER)
+	double Clear = FVector::Dist(StartCm, EndCm);
+	if (Clear < UE_KINDA_SMALL_NUMBER)
 	{
 		return 0.0;
 	}
 	const FCollisionShape Probe = FCollisionShape::MakeSphere(static_cast<float>(Model.GetConfig().ProbeRadiusCm));
-	double Clear = Length;
-#if !UE_BUILD_SHIPPING
-	NoteStopper(nullptr);
-#endif
-	for (const FCollisionQueryParams* Shape : {&HullsOnly(), &DrawnOnly()})
+	Hits.Reset();
+	GetWorld()->SweepMultiByObjectType(Hits, StartCm, EndCm, FQuat::Identity, SolidObjects(), Probe,
+	                                   bDrawn ? DrawnOnly() : HullsOnly());
+	for (const FHitResult& Hit : Hits)
 	{
-		Hits.Reset();
-		GetWorld()->SweepMultiByObjectType(Hits, StartCm, EndCm, FQuat::Identity, SolidObjects(), Probe, *Shape);
-		for (const FHitResult& Hit : Hits)
+		if (Hit.Distance < Clear && StopsLens(Hit.GetComponent()))
 		{
-			if (Hit.Distance < Clear && StopsLens(Hit.GetComponent()))
-			{
-				Clear = Hit.bStartPenetrating ? 0.0 : Hit.Distance;
+			Clear = Hit.bStartPenetrating ? 0.0 : Hit.Distance;
 #if !UE_BUILD_SHIPPING
-				NoteStopper(&Hit);
+			NoteStopper(&Hit);
 #endif
-			}
 		}
 	}
 	return Clear;
 }
 
-/** True when something reaches into the ball that the picture needs round the lens. Clutter counts only if asked. */
-bool UMurimHeroCameraComponent::IsTooNear(const FVector& LensCm, bool bClutterToo)
+/** The nearer of both shapes. The drawn one is only asked as far as the hulls leave the way open. */
+double UMurimHeroCameraComponent::SweepClear(const FVector& StartCm, const FVector& EndCm)
 {
-	const auto Counts = [bClutterToo](const FOverlapResult& Overlap)
-	{ return bClutterToo ? IsSolidToLens(Overlap.GetComponent()) : StopsLens(Overlap.GetComponent()); };
-	for (const FCollisionQueryParams* Shape : {&HullsOnly(), &DrawnOnly()})
-	{
-		Overlaps.Reset();
-		GetWorld()->OverlapMultiByObjectType(Overlaps, LensCm, FQuat::Identity, SolidObjects(),
-		                                     FCollisionShape::MakeSphere(LensRoomCm), *Shape);
-		if (Overlaps.ContainsByPredicate(Counts))
-		{
-			return true;
-		}
-	}
-	return false;
-}
-
-/** Looks at the lens's own place and brings it nearer, at once, until no wall, floor, roof or door cuts the picture. */
-double UMurimHeroCameraComponent::LeaveRoomForLens(const FVector& StartCm, const FVector& EndCm, double ClearCm)
-{
+#if !UE_BUILD_SHIPPING
+	NoteStopper(nullptr);
+#endif
+	const double ToHull = SweepShape(StartCm, EndCm, false);
 	const FVector Way = (EndCm - StartCm).GetSafeNormal();
-	LastBackSteps = 0;
-	while (LastBackSteps < MostBackSteps && ClearCm > 0.0 && IsTooNear(StartCm + Way * ClearCm, false))
-	{
-		++LastBackSteps;
-		ClearCm = FMath::Max(0.0, ClearCm - BackStepCm);
-	}
-	return ClearCm;
+	return ToHull > 0.0 ? SweepShape(StartCm, StartCm + Way * ToHull, true) : 0.0;
 }
 
 /**
- * A lens on the move crosses posts and plants as if they were not there. One that comes to rest inside a piece asks the
- * model for a gentle move along the view, and gives it up when the hero or the view moves on.
+ * A lens on the move crosses posts and plants as if they were not there. One that comes to rest with something drawn
+ * right in front of it asks the model for a small move, and gives it up when the hero or the view moves on.
  */
-void UMurimHeroCameraComponent::LeaveClutterAtRest(double DeltaSeconds)
+void UMurimHeroCameraComponent::LeaveClutterAtRest(double DeltaSeconds, double SweptCm)
 {
-	const FMurimHeroCameraPose& Pose = Model.GetPose();
-	const FVector Place = ToLensVector(Pose.WallLensCm);
+	const FVector Place = ToLensVector(Model.GetPose().WallLensCm);
 	const bool bResting = DeltaSeconds > 0.0 && FVector::Dist(Place, LastPlaceCm) < RestCmPerSec * DeltaSeconds;
 	LastPlaceCm = Place;
-	if (Pose.NudgeCm != 0.0 && IsTooNear(ToLensVector(Pose.LensCm), false))
-	{
-		Model.DropNudge();
-		RestNudgeCm = 0.0; // Stays so until the lens has moved, since this rest has been searched
-	}
 	if (!bResting)
 	{
 		RestNudgeCm = 0.0;
@@ -483,38 +446,48 @@ void UMurimHeroCameraComponent::LeaveClutterAtRest(double DeltaSeconds)
 	}
 	else if (!SearchedAtCm.IsSet() || FVector::Dist(Place, SearchedAtCm.GetValue()) > SearchAgainCm)
 	{
-		RestNudgeCm = FindRoomAlongView(Place, ToLensVector(Pose.FollowPointCm));
+		RestNudgeCm = FindRoomOnTheWay(Place, SweptCm);
 		SearchedAtCm = Place;
 	}
 }
 
-/** The shortest way out of clutter along the view, nearer or farther. No way leads through a wall. 0 when it is free.
+/**
+ * The shortest move that frees the picture, nearer or farther on the line that was just swept. 0 when nothing drawn is
+ * near, as in the open middle of a stall, and when 40 cm are not enough: the baseline lets a post pass.
  */
-double UMurimHeroCameraComponent::FindRoomAlongView(const FVector& PlaceCm, const FVector& FollowCm)
+double UMurimHeroCameraComponent::FindRoomOnTheWay(const FVector& PlaceCm, double SweptCm)
 {
-	if (!IsTooNear(PlaceCm, true))
+	if (!IsClutterDrawnAt(PlaceCm))
 	{
 		return 0.0;
 	}
-	const FVector Away = -ViewForward(Model.GetPose());
-	const FMurimHeroCameraConfig& Config = Model.GetConfig();
-	bool bOpen[2] = {true, true};
-	for (double Step = SearchStepCm; Step <= SearchReachCm && (bOpen[0] || bOpen[1]); Step += SearchStepCm)
+	const FVector Follow = ToLensVector(Model.GetPose().FollowPointCm);
+	const FVector Away = (PlaceCm - Follow).GetSafeNormal();
+	const double Reach = FVector::Dist(PlaceCm, Follow);
+	for (double Step = SearchStepCm; Step <= FMurimHeroCameraModel::MostNudgeCm; Step += SearchStepCm)
 	{
-		for (const int32 Out : {0, 1})
+		if (Reach - Step > Model.GetConfig().CloseDistanceCm && !IsClutterDrawnAt(PlaceCm - Away * Step))
 		{
-			const double Shift = Out ? Step : -Step;
-			const FVector Place = PlaceCm + Away * Shift;
-			const double ToHero = FVector::Dist2D(Place, FollowCm);
-			bOpen[Out] = bOpen[Out] && ToHero > Config.CloseDistanceCm && ToHero < Config.MaxDistanceCm &&
-			             !IsTooNear(Place, false);
-			if (bOpen[Out] && !IsTooNear(Place, true))
-			{
-				return Shift;
-			}
+			return -Step;
+		}
+		if (Reach + Step < SweptCm && !IsClutterDrawnAt(PlaceCm + Away * Step))
+		{
+			return Step;
 		}
 	}
 	return 0.0;
+}
+
+/** True when a post, a plant or furniture as it is drawn reaches into the ball that the picture needs round the lens.
+ */
+bool UMurimHeroCameraComponent::IsClutterDrawnAt(const FVector& LensCm)
+{
+	Overlaps.Reset();
+	GetWorld()->OverlapMultiByObjectType(Overlaps, LensCm, FQuat::Identity, SolidObjects(),
+	                                     FCollisionShape::MakeSphere(LensRoomCm), DrawnOnly());
+	return Overlaps.ContainsByPredicate(
+	    [](const FOverlapResult& Overlap)
+	    { return IsSolidToLens(Overlap.GetComponent()) && !StopsLens(Overlap.GetComponent()); });
 }
 
 /** Gathers her materials when her mesh arrives or changes, so that a fade only has to set numbers. */
@@ -634,8 +607,6 @@ void UMurimHeroCameraComponent::ReportDrawnLens()
 	}
 	double Gap = 0.0;
 	const FString Touched = DescribeTouch(Drawn, *Touch->GetComponent(), Gap);
-	const bool bMineAtDrawn = IsTooNear(Drawn, false); // These two reuse the overlap list
-	const bool bMineAtChecked = IsTooNear(LensCheck.LensCm, false);
 	++LensStretchFrames;
 	LensStretchSec += LastFrameSec;
 	if (!LensStretch.IsEmpty() && Gap >= LensStretchGapCm)
@@ -646,15 +617,14 @@ void UMurimHeroCameraComponent::ReportDrawnLens()
 	LensStretchGapCm = Gap;
 	LensStretch = FString::Printf(
 	    // clang-format off
-	    TEXT("feet %s, follow %s, drawn %s, checked %s, apart %.2f, whole %.1f, swept %.1f, room %.1f, ")
-	    TEXT("reach %.1f, back steps %d, stopped by %s with normal %s and started inside %d, ")
-	    TEXT("offset %.1f, nudge %.1f, pulled in %d, yaw %.1f, my 16 cm ball at drawn %d, at checked %d, touches %s"),
+	    TEXT("feet %s, follow %s, drawn %s, checked %s, apart %.2f, whole %.1f, swept %.1f, ")
+	    TEXT("reach %.1f, stopped by %s with normal %s and started inside %d, ")
+	    TEXT("offset %.1f, nudge %.1f, pulled in %d, yaw %.1f, touches %s"),
 	    // clang-format on
 	    *Short(LensCheck.FeetCm), *Short(LensCheck.FollowCm), *Short(Drawn), *Short(LensCheck.LensCm),
-	    FVector::Dist(Drawn, LensCheck.LensCm), LensCheck.WholeCm, LensCheck.SweptCm, LensCheck.RoomCm,
-	    LensCheck.ReachCm, LensCheck.BackSteps, *PieceName(LensCheck.Stopper.Get()), *Short(LensCheck.StopperNormal),
-	    LensCheck.bStartedInside ? 1 : 0, Pose.SideOffsetCm, Pose.NudgeCm, Pose.bPulledIn ? 1 : 0, Pose.YawDeg,
-	    bMineAtDrawn ? 1 : 0, bMineAtChecked ? 1 : 0, *Touched);
+	    FVector::Dist(Drawn, LensCheck.LensCm), LensCheck.WholeCm, LensCheck.SweptCm, LensCheck.ReachCm,
+	    *PieceName(LensCheck.Stopper.Get()), *Short(LensCheck.StopperNormal), LensCheck.bStartedInside ? 1 : 0,
+	    Pose.SideOffsetCm, Pose.NudgeCm, Pose.bPulledIn ? 1 : 0, Pose.YawDeg, *Touched);
 }
 
 /** The piece, its gap to the drawn lens, and everything that decides whether the camera's own queries can see it. */

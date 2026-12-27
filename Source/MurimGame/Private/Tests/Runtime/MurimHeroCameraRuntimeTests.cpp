@@ -71,6 +71,14 @@ bool IsSolidWithin(const UWorld* World, const FVector& Place, float Cm)
 	return false;
 }
 
+/** The same for the drawn triangles alone, which is what a picture shows of a post. */
+bool IsDrawnWithin(const UWorld* World, const FVector& Place, float Cm)
+{
+	return World->OverlapAnyTestByObjectType(Place, FQuat::Identity, FCollisionObjectQueryParams(ECC_WorldStatic),
+	                                         FCollisionShape::MakeSphere(Cm),
+	                                         FCollisionQueryParams(SCENE_QUERY_STAT(MurimHeroCameraTest), true));
+}
+
 /** A hero moved by hand, so that only the view is under test. */
 struct FSet
 {
@@ -602,6 +610,7 @@ struct FRestInClutter
 	double ClearAfterSec = -1.0;
 	double LargestStepCm = 0.0; // Of the lens in one frame, once she has stopped
 	double RestsAtCm = 0.0;
+	double MovedCm = 0.0;
 	double BackAtCm = 0.0; // A second after she has moved on
 };
 
@@ -624,7 +633,8 @@ FRestInClutter StopInClutter(FSet& Set, const FVector& Target, double YawDeg, in
 		const FVector Before = Set.Camera->GetComponentLocation();
 		Set.Step(0.0, 1.0 / Fps);
 		Rest.LargestStepCm = FMath::Max(Rest.LargestStepCm, FVector::Dist(Before, Set.Camera->GetComponentLocation()));
-		const bool bCut = IsPictureCut(Set.Scope.World, Set.Camera->GetComponentLocation());
+		const bool bCut = IsDrawnWithin(Set.Scope.World, Set.Camera->GetComponentLocation(), PictureCornerCm);
+		Rest.MovedCm = FMath::Max(Rest.MovedCm, FMath::Abs(Set.Camera->GetPose().NudgeCm));
 		Rest.ClearAfterSec =
 		    bCut ? -1.0 : (Rest.ClearAfterSec < 0.0 ? static_cast<double>(Frame) / Fps : Rest.ClearAfterSec);
 	}
@@ -672,30 +682,34 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroCameraClutterPassesT46Test,
 bool FMurimHeroCameraClutterPassesT46Test::RunTest(const FString& Parameters)
 {
 	using namespace MurimHeroCameraRuntimeTest;
-	for (const TCHAR* Piece : {TEXT("Street/SM_Lamp_Post"), TEXT("Works/SM_LandingLamp"), TEXT("Street/SM_Net_Stand"),
-	                           TEXT("Plants/SM_Tree_Street_B")})
+	// Places at lens height that lie right at something drawn
+	const TPair<const TCHAR*, FVector> Pieces[] = {{TEXT("Street/SM_Lamp_Post"), FVector(-10.0, 0.0, 0.0)},
+	                                               {TEXT("Works/SM_LandingLamp"), FVector(-10.0, 0.0, 0.0)},
+	                                               {TEXT("Street/SM_Net_Stand"), FVector(-140.0, -10.0, 0.0)},
+	                                               {TEXT("Plants/SM_Tree_Street_B"), FVector(-10.0, 0.0, 0.0)}};
+	for (const TPair<const TCHAR*, FVector>& Entry : Pieces)
 	{
+		const TCHAR* Piece = Entry.Key;
+		const FVector Target = Entry.Value;
 		FSet Set;
 		const UStaticMeshComponent* Placed = Set.Init() ? AddCityPiece(Set.Scope.World, Piece) : nullptr;
 		if (!TestNotNull(Piece, Placed))
 		{
 			return false;
 		}
-		// The net stand is a frame at each end, 290 cm apart, and she looks across it. The others stand on the origin
-		const bool bStand = FString(Piece).Contains(TEXT("Net_Stand"));
-		const FVector Target = bStand ? FVector(145.0, 0.0, 0.0) : FVector::ZeroVector;
-		const double YawDeg = bStand ? 90.0 : 0.0;
 		TestTrue(FString::Printf(TEXT("T-ENG-46 %s really is where the lens crosses"), Piece),
-		         IsPictureCut(Set.Scope.World, Target + FVector(0.0, 0.0, 158.3)));
+		         IsDrawnWithin(Set.Scope.World, Target + FVector(0.0, 0.0, 158.3), PictureCornerCm));
 		const double Push = WorstPushWhileCrossing(Set, Target);
 		TestTrue(FString::Printf(TEXT("T-ENG-46 crossing %s moves the distance by %.2f cm"), Piece, Push), Push < 1.0);
 
 		for (const int32 Fps : {30, 60, 120})
 		{
-			const FRestInClutter Rest = StopInClutter(Set, Target, YawDeg, Fps);
+			const FRestInClutter Rest = StopInClutter(Set, Target, 0.0, Fps);
 			const FString Name = FString::Printf(TEXT("T-ENG-46 at rest in %s at %d fps: "), Piece, Fps);
 			TestTrue(Name + FString::Printf(TEXT("clear after %.2f s, at %.0f cm"), Rest.ClearAfterSec, Rest.RestsAtCm),
 			         Rest.ClearAfterSec > 0.2 && Rest.ClearAfterSec <= 0.6 + 1e-6);
+			TestTrue(Name + FString::Printf(TEXT("moved by %.0f cm"), Rest.MovedCm),
+			         Rest.MovedCm > 0.0 && Rest.MovedCm <= FMurimHeroCameraModel::MostNudgeCm + 0.01);
 			TestTrue(Name + FString::Printf(TEXT("%.1f cm in a frame at most"), Rest.LargestStepCm),
 			         Rest.LargestStepCm <= LongestMoveCm);
 			TestTrue(Name + FString::Printf(TEXT("back at %.1f cm once she moves on"), Rest.BackAtCm),
@@ -775,6 +789,64 @@ bool FMurimHeroCameraSlipScreenT42Test::RunTest(const FString& Parameters)
 	TestEqual(TEXT("T-ENG-42 held by the wall all the way"), Held, 180);
 	TestEqual(TEXT("T-ENG-42 frames with the wall within 13 cm"), Cut, 0);
 	TestTrue(FString::Printf(TEXT("T-ENG-42 smooth past the seams, %.2f cm in a frame at most"), Jerk), Jerk < 1.0);
+	return !HasAnyErrors();
+}
+
+// T-ENG-46: A market stall is mostly air. A lens at rest in the middle of it stays, one right at its post moves a
+// little, and a quick turn toward a wall 110 cm to her left never sends the lens past her or into the wall.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroCameraStallT46Test, "Murim.Runtime.HeroCamera.T_ENG_46_RestInStallThenTurn",
+                                 MurimHeroCameraRuntimeTest::Flags)
+
+bool FMurimHeroCameraStallT46Test::RunTest(const FString& Parameters)
+{
+	using namespace MurimHeroCameraRuntimeTest;
+	const FVector Middle = FVector::ZeroVector;
+	const FVector Post(-110.0, -60.0, 0.0);
+	for (const FVector& Target : {Middle, Post})
+	{
+		const bool bAtPost = Target == Post;
+		const FVector Feet = FeetForLensAt(Target, 0.0);
+		FSet Set;
+		if (!TestTrue(TEXT("T-ENG-46 stall"),
+		              Set.Init() && AddCityPiece(Set.Scope.World, TEXT("Street/SM_Stall_Flax")) != nullptr))
+		{
+			return false;
+		}
+		TestEqual(TEXT("T-ENG-46 something is drawn right at the lens"),
+		          IsDrawnWithin(Set.Scope.World, Target + FVector(0.0, 0.0, 158.3), PictureCornerCm), bAtPost);
+		Set.Box(FVector(Feet.X, Feet.Y - 120.0, 150.0), FVector(2000.0, 10.0, 150.0)); // Its face 110 cm to her left
+		for (const double TurnSec : {0.15, 0.3})
+		{
+			for (const int32 Fps : {30, 60, 120})
+			{
+				const FString Name =
+				    FString::Printf(TEXT("T-ENG-46 %s, 90 degrees in %.2f s at %d fps: "),
+				                    bAtPost ? TEXT("at the stall's post") : TEXT("in the open stall"), TurnSec, Fps);
+				Set.Place(Feet, 0.0);
+				Set.Settle(1.5);
+				const double Moved = FMath::Abs(Set.Camera->GetPose().NudgeCm);
+				TestTrue(Name + FString::Printf(TEXT("moved by %.0f cm at rest"), Moved),
+				         bAtPost ? Moved > 0.0 && Moved <= FMurimHeroCameraModel::MostNudgeCm + 0.01 : Moved == 0.0);
+				double NearestShare = 1e6;
+				double WallGap = 1e6;
+				double Turned = 0.0;
+				for (int32 Frame = 1; Frame <= Fps; ++Frame)
+				{
+					const double Turn = FMath::Min(90.0 / (TurnSec * Fps), 90.0 - Turned);
+					Turned += Turn;
+					const FMurimHeroCameraPose& Pose = Set.Step(Turn, 1.0 / Fps);
+					const FVector Ahead = FRotator(0.0, Pose.YawDeg, 0.0).Vector();
+					const double Behind = (Feet - Vec(Pose.LensCm)) | Ahead;
+					const double WallBehind = (Feet - Vec(Pose.WallLensCm)) | Ahead;
+					NearestShare = FMath::Min(NearestShare, Behind / FMath::Min(150.0, WallBehind));
+					WallGap = FMath::Min(WallGap, Pose.LensCm.Y - (Feet.Y - 110.0));
+				}
+				TestTrue(Name + FString::Printf(TEXT("never past her, share %.2f"), NearestShare),
+				         NearestShare >= 0.99);
+				TestTrue(Name + FString::Printf(TEXT("%.1f cm from the wall at least"), WallGap), WallGap >= 17.0);
+			}
+		}
+	}
 	return !HasAnyErrors();
 }
 

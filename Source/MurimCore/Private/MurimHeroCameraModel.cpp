@@ -28,8 +28,6 @@ constexpr double MaxReturnCmPerSec = 700.0;
 constexpr double SameReachCm = 0.01;
 constexpr double SuddenlyClearCm = 25.0; // A wall that gives way by more than this has ended, so wait again
 
-constexpr double MaxNudgeCmPerSec = 400.0; // Under 15 cm in a frame at 30 fps
-
 constexpr double TurnEaseSec = 0.50;
 constexpr double TurnGainDegPerSec2 = 90.0;
 constexpr double TurnDoneDeg = 0.05;
@@ -101,7 +99,8 @@ void FMurimHeroCameraModel::SettleAt(const FMurimHeroCameraSpace& Space)
 	ShoulderNow = ShoulderFrom = bShoulderLeft ? -1.0 : 1.0;
 	OffsetNowCm = MurimCoreMath::Clamp(Space.SideRoomCm - Config.ProbeRadiusCm, 0.0, ChooseFraming(Space).SideOffsetCm);
 	Closeness = 0.0;
-	DropNudge();
+	NudgeNowCm = NudgeFromCm = NudgeToCm = NudgeWantedCm = NudgeWaitSec = 0.0;
+	NudgeElapsedSec = 1e6;
 	StairBlend = MurimCoreMath::Clamp(Space.StairDescent, 0.0, 1.0);
 	bHeld = false;
 }
@@ -167,7 +166,7 @@ void FMurimHeroCameraModel::SubStep(double StepSec, const FMurimVec3& VelocityCm
 	StepNudge(StepSec, FiniteOr(Before.Space.ClutterNudgeCm, 0.0));
 	const double Descent = MurimCoreMath::Clamp(Before.Space.StairDescent, 0.0, 1.0);
 	StairBlend = Approach(StairBlend, Descent, StepSec, StairBlendSec);
-	Closeness = Approach(Closeness, ClosenessAt(Pose.DistanceCm), StepSec, BlendSec);
+	Closeness = Approach(Closeness, ClosenessAt(Pose.DistanceCm - Pose.NudgeCm), StepSec, BlendSec);
 	StepSideOffset(StepSec, ChooseFraming(Before.Space), Before.Space.SideRoomCm);
 	StepDistance(StepSec, WantedDistance(Before.Space), Descent > 0.5);
 }
@@ -287,27 +286,36 @@ void FMurimHeroCameraModel::StepDistance(double StepSec, double TargetCm, bool b
  */
 void FMurimHeroCameraModel::StepNudge(double StepSec, double TargetCm)
 {
-	NudgeWaitSec = TargetCm == NudgeWantedCm ? NudgeWaitSec + StepSec : 0.0;
-	NudgeWantedCm = TargetCm;
-	if (TargetCm != NudgeToCm && NudgeWaitSec >= Config.ClearWaitSec)
+	const double Target = MurimCoreMath::Clamp(TargetCm, -MostNudgeCm, MostNudgeCm);
+	NudgeWaitSec = Target == NudgeWantedCm ? NudgeWaitSec + StepSec : 0.0;
+	NudgeWantedCm = Target;
+	if (Target != NudgeToCm && NudgeWaitSec >= Config.ClearWaitSec)
 	{
 		NudgeFromCm = NudgeNowCm;
-		NudgeToCm = TargetCm;
+		NudgeToCm = Target;
 		NudgeElapsedSec = 0.0;
 	}
 	NudgeElapsedSec += StepSec;
-	const double Seconds = FMath::Max(Config.ReturnSec, 1.5 * FMath::Abs(NudgeToCm - NudgeFromCm) / MaxNudgeCmPerSec);
-	NudgeNowCm = MurimCoreMath::Lerp(NudgeFromCm, NudgeToCm, MurimCoreMath::Smoothstep01(NudgeElapsedSec / Seconds));
+	NudgeNowCm =
+	    MurimCoreMath::Lerp(NudgeFromCm, NudgeToCm, MurimCoreMath::Smoothstep01(NudgeElapsedSec / Config.ReturnSec));
 }
 
-void FMurimHeroCameraModel::DropNudge()
+/**
+ * Keeps the move where the sweep has just been. Toward the hero the way is known to be clear, and it ends at 150 cm or
+ * where a wall already holds the lens nearer. Away from her it ends at the first wall, at once, and has to ease out
+ * again.
+ */
+void FMurimHeroCameraModel::LimitNudge(double ClearCm)
 {
-	const double Taken = Pose.NudgeCm;
-	NudgeNowCm = NudgeFromCm = NudgeToCm = NudgeWantedCm = NudgeWaitSec = 0.0;
-	NudgeElapsedSec = 1e6;
-	Before.Space.ClutterNudgeCm = 0.0;
-	Pose.NudgeCm = 0.0;
-	MoveLensAlongView(-Taken);
+	const double Outward = FMath::Max(0.0, FMath::Min(ClearCm, MostReachCm) - ReachCm);
+	if (NudgeNowCm > Outward)
+	{
+		NudgeNowCm = NudgeFromCm = Outward;
+		NudgeElapsedSec = 0.0;
+	}
+	const double Distance = FullReachCm > SameReachCm ? Pose.WantedDistanceCm * ReachCm / FullReachCm : 0.0;
+	const double Inward = FMath::Max(0.0, Distance - Config.CloseDistanceCm);
+	Pose.NudgeCm = FMath::Max(NudgeNowCm, -Inward);
 }
 
 const FMurimHeroCameraFraming& FMurimHeroCameraModel::ChooseFraming(const FMurimHeroCameraSpace& Space) const
@@ -352,8 +360,8 @@ void FMurimHeroCameraModel::ProposePose()
 	const double Side = OffsetNowCm * ShoulderNow;
 	const double Room = Config.MaxDistanceCm - LevelLength(LagCm.X, LagCm.Y);
 	const double RestCos = MurimCoreMath::LutCosDeg(Config.Explore.RestPitchDeg);
-	BoomLimitCm = FMath::Sqrt(FMath::Max(0.0, Room * Room - Side * Side));
-	const double Boom = FMath::Min(DistanceNowCm / RestCos, BoomLimitCm);
+	const double BoomLimit = FMath::Sqrt(FMath::Max(0.0, Room * Room - Side * Side));
+	const double Boom = FMath::Min(DistanceNowCm / RestCos, BoomLimit);
 	Pose.WantedDistanceCm = Boom * RestCos;
 
 	const double CosYaw = MurimCoreMath::LutCosDeg(Pose.YawDeg);
@@ -362,12 +370,15 @@ void FMurimHeroCameraModel::ProposePose()
 	const double Drop = Boom * MurimCoreMath::LutSinDeg(Pose.PitchDeg);
 	ToWantedLensCm = FMurimVec3{-SinYaw * Side - CosYaw * Level, CosYaw * Side - SinYaw * Level, -Drop};
 	FullReachCm = FullLength(ToWantedLensCm.X, ToWantedLensCm.Y, ToWantedLensCm.Z);
+	MostReachCm = Room;
+	Pose.NudgeCm = 0.0;
 	ResolvePose(1.0);
 }
 
 const FMurimHeroCameraPose& FMurimHeroCameraModel::CommitResolved(double ClearDistanceCm)
 {
-	const double Clear = MurimCoreMath::Clamp(FiniteOr(ClearDistanceCm, 0.0), 0.0, FullReachCm);
+	const double Swept = FMath::Max(0.0, FiniteOr(ClearDistanceCm, 0.0));
+	const double Clear = FMath::Min(Swept, FullReachCm);
 	const bool bFree = Clear >= FullReachCm - SameReachCm;
 	if (!bHeld && bFree)
 	{
@@ -384,6 +395,7 @@ const FMurimHeroCameraPose& FMurimHeroCameraModel::CommitResolved(double ClearDi
 		EaseReachOut(Clear);
 		bHeld = !(bFree && ReachCm >= FullReachCm - SameReachCm);
 	}
+	LimitNudge(Swept);
 	ResolvePose(FullReachCm > SameReachCm ? MurimCoreMath::Clamp(ReachCm / FullReachCm, 0.0, 1.0) : 1.0);
 	return Pose;
 }
@@ -406,29 +418,23 @@ void FMurimHeroCameraModel::EaseReachOut(double ClearCm)
 	}
 }
 
-/** Shows the lens this far along the way from the follow point to its wanted place. */
+/** Shows the lens this far along the way from the follow point to its wanted place, and moves it out of clutter there.
+ */
 void FMurimHeroCameraModel::ResolvePose(double Used)
 {
 	const FMurimVec3& Follow = Pose.FollowPointCm;
-	Pose.LensCm = FMurimVec3{Follow.X + ToWantedLensCm.X * Used, Follow.Y + ToWantedLensCm.Y * Used,
-	                         Follow.Z + ToWantedLensCm.Z * Used};
-	Pose.WallLensCm = Pose.LensCm;
-	Pose.DistanceCm = Pose.WantedDistanceCm * Used;
-	Pose.SideOffsetCm = OffsetNowCm * ShoulderNow * Used;
+	const auto Along = [&](double Share)
+	{
+		return FMurimVec3{Follow.X + ToWantedLensCm.X * Share, Follow.Y + ToWantedLensCm.Y * Share,
+		                  Follow.Z + ToWantedLensCm.Z * Share};
+	};
+	const double Shown = FullReachCm > SameReachCm ? Used + Pose.NudgeCm / FullReachCm : Used;
+	Pose.WallLensCm = Along(Used);
+	Pose.LensCm = Along(Shown);
+	Pose.DistanceCm = Pose.WantedDistanceCm * Shown;
+	Pose.SideOffsetCm = OffsetNowCm * ShoulderNow * Shown;
 	Pose.PivotCm = FMurimVec3{Follow.X - MurimCoreMath::LutSinDeg(Pose.YawDeg) * Pose.SideOffsetCm,
 	                          Follow.Y + MurimCoreMath::LutCosDeg(Pose.YawDeg) * Pose.SideOffsetCm, Follow.Z};
-	Pose.bPulledIn = Used < 1.0;
-	Pose.NudgeCm = FMath::Min(NudgeNowCm, FMath::Max(0.0, BoomLimitCm - Pose.DistanceCm));
-	MoveLensAlongView(Pose.NudgeCm);
-}
-
-/** Positive is away from the hero. The view keeps its direction. */
-void FMurimHeroCameraModel::MoveLensAlongView(double AwayCm)
-{
-	const double Level = AwayCm * MurimCoreMath::LutCosDeg(Pose.PitchDeg);
-	Pose.LensCm.X -= Level * MurimCoreMath::LutCosDeg(Pose.YawDeg);
-	Pose.LensCm.Y -= Level * MurimCoreMath::LutSinDeg(Pose.YawDeg);
-	Pose.LensCm.Z -= AwayCm * MurimCoreMath::LutSinDeg(Pose.PitchDeg);
-	Pose.DistanceCm += AwayCm * MurimCoreMath::LutCosDeg(Config.Explore.RestPitchDeg);
 	Pose.HeroOpacity = OpacityAt(Pose.LensCm);
+	Pose.bPulledIn = Used < 1.0;
 }

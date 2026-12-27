@@ -596,7 +596,106 @@ bool FMurimHeroCameraLimitsT30Test::RunTest(const FString& Parameters)
 	return !HasAnyErrors();
 }
 
-// T-CORE-30: A lens at rest in clutter waits, glides out along the view and comes back. Never in one step.
+namespace MurimHeroCameraTest
+{
+/** An upright wall, seen from above. */
+struct FWall
+{
+	double X = 0.0;
+	double Y = 0.0;
+	double HalfX = 0.0;
+	double HalfY = 0.0;
+
+	double GapTo(double AtX, double AtY) const
+	{
+		const double OutX = FMath::Abs(AtX - X) - HalfX;
+		const double OutY = FMath::Abs(AtY - Y) - HalfY;
+		if (OutX < 0.0 && OutY < 0.0)
+		{
+			return FMath::Max(OutX, OutY);
+		}
+		return FMath::Sqrt(FMath::Square(FMath::Max(OutX, 0.0)) + FMath::Square(FMath::Max(OutY, 0.0)));
+	}
+};
+
+/** What an 18 cm probe finds clear from the follow point toward the lens, and a metre past it. */
+double SweepTo(const FWall& Wall, const FMurimVec3& Follow, const FMurimVec3& Lens)
+{
+	const double Whole = Gap(Follow, Lens);
+	double At = 0.0;
+	while (At < Whole + 100.0)
+	{
+		const double Share = At / Whole;
+		const double Room =
+		    Wall.GapTo(Follow.X + (Lens.X - Follow.X) * Share, Follow.Y + (Lens.Y - Follow.Y) * Share) - 18.0;
+		if (Room < 0.001)
+		{
+			return At;
+		}
+		At += FMath::Max(Room, 0.001);
+	}
+	return At;
+}
+
+/** A lens that has moved out of clutter at rest, and a player who then turns the view beside a wall. */
+struct FTurnCase
+{
+	const TCHAR* Name;
+	double AskedCm; // What the rest search asks for. The model may allow less
+	double TurnDeg;
+	double TurnSec;
+	FWall Wall;
+};
+
+struct FTurnResult
+{
+	double NearestShare = 1e6; // Of the distance to her that a wall alone would leave, or of 150 cm. 1 is allowed
+	double WallGapCm = 1e6;    // Lens to wall. The probe leaves 18
+	double AwayStepCm = 0.0;   // Largest step of the lens away from her in one frame, beyond a wall's own return
+	double MovedCm = 0.0;      // By how much she was moved at rest
+};
+
+FTurnResult TurnBesideWall(const FTurnCase& Case, double Dt)
+{
+	FMurimHeroCameraModel Model;
+	FMurimHeroCameraInput Input;
+	Model.Snap(Input.FeetCm, 0.0);
+	FTurnResult Result;
+	double Turned = 0.0;
+	double LastLens = 350.0;
+	double LastWall = 350.0;
+	for (int32 Frame = 1; Frame <= FMath::RoundToInt32(3.0 / Dt); ++Frame)
+	{
+		const bool bTurning = Frame * Dt > 1.5 + 1e-6 && FMath::Abs(Turned) < FMath::Abs(Case.TurnDeg) - 1e-6;
+		const double Step = bTurning ? Case.TurnDeg * Dt / Case.TurnSec : 0.0;
+		const double Left = Case.TurnDeg - Turned;
+		const double Turn = FMath::Abs(Step) < FMath::Abs(Left) ? Step : Left;
+		Turned += bTurning ? Turn : 0.0;
+		Input.MouseDeltaXCounts = bTurning ? Turn / 0.14 : 0.0;
+		Input.Space.ClutterNudgeCm = Frame * Dt <= 1.5 + 1e-6 ? Case.AskedCm : 0.0;
+		const FMurimHeroCameraPose& Proposed = Model.Step(Dt, Input);
+		const FMurimHeroCameraPose& Pose =
+		    Model.CommitResolved(SweepTo(Case.Wall, Proposed.FollowPointCm, Proposed.WallLensCm));
+
+		const double Yaw = FMath::DegreesToRadians(Pose.YawDeg);
+		const auto Behind = [&](const FMurimVec3& Lens)
+		{ return -Lens.X * FMath::Cos(Yaw) - Lens.Y * FMath::Sin(Yaw); };
+		const double Allowed = FMath::Min(150.0, Behind(Pose.WallLensCm));
+		Result.NearestShare = FMath::Min(Result.NearestShare, Behind(Pose.LensCm) / Allowed);
+		Result.WallGapCm = FMath::Min(Result.WallGapCm, Case.Wall.GapTo(Pose.LensCm.X, Pose.LensCm.Y));
+		const double ToLens = Gap(Pose.LensCm, Pose.FollowPointCm);
+		const double ToWall = Gap(Pose.WallLensCm, Pose.FollowPointCm);
+		Result.AwayStepCm =
+		    FMath::Max(Result.AwayStepCm, ToLens - LastLens - (Frame > 1 ? FMath::Max(0.0, ToWall - LastWall) : 1e6));
+		Result.MovedCm = FMath::Max(Result.MovedCm, FMath::Abs(Pose.NudgeCm));
+		LastLens = ToLens;
+		LastWall = ToWall;
+	}
+	return Result;
+}
+} // namespace MurimHeroCameraTest
+
+// T-CORE-30: A lens at rest in clutter waits and glides out by 40 cm at most, and glides back. Never in one step.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroCameraNudgeT30Test, "Murim.Core.HeroCamera.T_CORE_30_OutOfClutter",
                                  MurimHeroCameraTest::Flags)
 
@@ -605,11 +704,12 @@ bool FMurimHeroCameraNudgeT30Test::RunTest(const FString& Parameters)
 	using namespace MurimHeroCameraTest;
 	for (const double Dt : TimeSteps)
 	{
-		for (const double Nudge : {-48.0, 60.0})
+		for (const double Asked : {-24.0, 32.0, -160.0, 116.0})
 		{
+			const double Nudge = FMath::Clamp(Asked, -40.0, 40.0);
 			FRig Rig(Dt);
 			Rig.Run(1.0);
-			Rig.Input.Space.ClutterNudgeCm = Nudge;
+			Rig.Input.Space.ClutterNudgeCm = Asked;
 			Rig.Step(); // The place is known from the end of this frame
 			double Fastest = 0.0;
 			const auto Run = [&](double Seconds)
@@ -623,7 +723,10 @@ bool FMurimHeroCameraNudgeT30Test::RunTest(const FString& Parameters)
 			Run(0.2);
 			CheckNear(*this, At(TEXT("Waits 0.2 s"), Dt), Rig.Pose().DistanceCm, 350.0, 0.5);
 			Run(0.4);
-			CheckNear(*this, At(TEXT("Out in 0.4 s"), Dt), Rig.Pose().DistanceCm, 350.0 + Nudge, 1.0);
+			CheckNear(*this, At(TEXT("Out in 0.4 s, 40 cm at most"), Dt), Gap(Rig.Pose().LensCm, Rig.Pose().WallLensCm),
+			          FMath::Abs(Nudge), 0.5);
+			CheckNear(*this, At(TEXT("She stays where she was in the picture"), Dt),
+			          FrameOf(Rig.Pose(), Rig.Input.FeetCm).CentreX, 0.36, 0.0072);
 			TestFalse(At(TEXT("No wall did this"), Dt), Rig.Pose().bPulledIn);
 			CheckNear(*this, At(TEXT("The view keeps its tilt"), Dt), Rig.Pose().PitchDeg, -3.0, Tiny);
 			Rig.Input.Space.ClutterNudgeCm = 0.0;
@@ -636,15 +739,48 @@ bool FMurimHeroCameraNudgeT30Test::RunTest(const FString& Parameters)
 		// Asked for and withdrawn inside the wait, as when the lens only crosses something: nothing moves
 		FRig Crossing(Dt);
 		Crossing.Run(1.0);
-		Crossing.Input.Space.ClutterNudgeCm = -48.0;
+		Crossing.Input.Space.ClutterNudgeCm = -32.0;
 		Crossing.Run(0.15);
 		Crossing.Input.Space.ClutterNudgeCm = 0.0;
 		Crossing.Run(1.0);
 		TestEqual(At(TEXT("A short stay moves nothing"), Dt), Crossing.Pose().NudgeCm, 0.0);
-		Crossing.Input.Space.ClutterNudgeCm = -48.0;
-		Crossing.Run(1.0);
-		Crossing.Model.DropNudge();
-		CheckNear(*this, At(TEXT("Dropped at once for a wall"), Dt), Crossing.Pose().DistanceCm, 350.0, 0.1);
+	}
+	return !HasAnyErrors();
+}
+
+// T-CORE-30: The view turns beside a wall while the lens is out of its place. It never passes her or the wall, and the
+// move is never given back in one frame.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroCameraNudgeWallsT30Test,
+                                 "Murim.Core.HeroCamera.T_CORE_30_ClutterBesideWalls", MurimHeroCameraTest::Flags)
+
+bool FMurimHeroCameraNudgeWallsT30Test::RunTest(const FString& Parameters)
+{
+	using namespace MurimHeroCameraTest;
+	const FWall NearWall{0.0, -120.0, 2000.0, 10.0};    // Its face 110 cm to her left
+	const FWall WallEnd{-310.0, -210.0, 290.0, 10.0};   // 200 cm to her left, ending just behind her
+	const FWall BesideMoved{-170.0, 140.0, 40.0, 20.0}; // A pier beside the lens that was moved nearer
+	const FTurnCase Cases[] = {{TEXT("inward, wall at 110 cm, 0.15 s"), -160.0, 90.0, 0.15, NearWall},
+	                           {TEXT("inward, wall at 110 cm, 0.30 s"), -160.0, 90.0, 0.30, NearWall},
+	                           {TEXT("outward, wall end at 200 cm, 0.15 s"), 116.0, 90.0, 0.15, WallEnd},
+	                           {TEXT("outward, wall end at 200 cm, 0.30 s"), 116.0, 90.0, 0.30, WallEnd},
+	                           {TEXT("inward, wall end beside it, 20 degrees"), -160.0, -20.0, 0.15, BesideMoved}};
+	for (const double Dt : TimeSteps)
+	{
+		for (const FTurnCase& Case : Cases)
+		{
+			const FTurnResult Result = TurnBesideWall(Case, Dt);
+			const FString Name = At(Case.Name, Dt);
+			TestTrue(Name + FString::Printf(TEXT(": the lens was moved, by %.0f cm"), Result.MovedCm),
+			         Result.MovedCm > 39.0 && Result.MovedCm <= 40.0 + Tiny);
+			TestTrue(Name +
+			             FString::Printf(TEXT(": never nearer to her than allowed, share %.2f"), Result.NearestShare),
+			         Result.NearestShare >= 0.99);
+			TestTrue(Name + FString::Printf(TEXT(": %.1f cm from the wall at least"), Result.WallGapCm),
+			         Result.WallGapCm >= 17.5);
+			TestTrue(Name + FString::Printf(TEXT(": the lens goes back out by %.1f cm in a frame at most"),
+			                                Result.AwayStepCm),
+			         Result.AwayStepCm <= 15.0);
+		}
 	}
 	return !HasAnyErrors();
 }

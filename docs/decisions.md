@@ -82,7 +82,7 @@ The hang length and the guide's other numbers remain trials under [DEC-167](#vis
 
 ## Playable hero
 
-**DEC-171 · 26 December 2026.** The owner directed work to start on a playable character and camera controls, with **Hua Yan** as the primary playable character, following the [movement baseline](movement-baseline.md) and the [camera baseline](camera-baseline.md). The [v0.3.0 spec](specs/v0.3.0.md) adopts the on-foot and shoulder camera numbers for its own checks. They remain trials under [DEC-167](#visual-production-contract).
+**DEC-173 · 26 December 2026.** The owner directed work to start on a playable character and camera controls, with **Hua Yan** as the primary playable character, following the [movement baseline](movement-baseline.md) and the [camera baseline](camera-baseline.md). The [v0.3.0 spec](specs/v0.3.0.md) adopts the on-foot and shoulder camera numbers for its own checks. They remain trials under [DEC-167](#visual-production-contract).
 
 **Her costume is not to be changed.** The outfit, jewellery, hair ornaments, sandals and their textures stay as in the [approved study](../ArtSource/Characters/Shuangjin/README.md#hua-yan). [DEC-169](#character-direction) does not alter them. The owner allowed one adjustment the same day: the sandals' skin weights may change in the game rig so that they move with her feet, with no visible change to the costume.
 

@@ -53,12 +53,11 @@ private:
 	double GroundHeightAt(const FVector& PointCm, double FeetZCm, double TopCm);
 	/** How far the probe's centre can go from Start toward End before a wall, floor, roof or door stops it. */
 	double SweepClear(const FVector& StartCm, const FVector& EndCm);
-	bool IsTooNear(const FVector& LensCm, bool bClutterToo);
-	double LeaveRoomForLens(const FVector& StartCm, const FVector& EndCm, double ClearCm);
-	int32 LastBackSteps = 0;
+	double SweepShape(const FVector& StartCm, const FVector& EndCm, bool bDrawn);
 
-	void LeaveClutterAtRest(double DeltaSeconds);
-	double FindRoomAlongView(const FVector& PlaceCm, const FVector& FollowCm);
+	void LeaveClutterAtRest(double DeltaSeconds, double SweptCm);
+	double FindRoomOnTheWay(const FVector& PlaceCm, double SweptCm);
+	bool IsClutterDrawnAt(const FVector& LensCm);
 
 #if !UE_BUILD_SHIPPING
 	/** What the last look of a frame decided, kept until that frame has been drawn. */
@@ -69,9 +68,7 @@ private:
 		FVector LensCm = FVector::ZeroVector;
 		double WholeCm = 0.0; // Follow point to the wanted lens
 		double SweptCm = 0.0; // Clear by the sweep
-		double RoomCm = 0.0;  // and with room for the picture
 		double ReachCm = 0.0; // In use
-		int32 BackSteps = 0;
 		TWeakObjectPtr<const UPrimitiveComponent> Stopper; // The nearest hit that stops the lens
 		FVector StopperNormal = FVector::ZeroVector;
 		bool bStartedInside = false;

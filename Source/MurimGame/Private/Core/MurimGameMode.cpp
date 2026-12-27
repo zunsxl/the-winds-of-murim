@@ -306,6 +306,7 @@ void AMurimGameMode::StartNewSession()
 		GhostCamera->SnapToHome(SavedBaseSpeed);
 		GhostCamera->ResetCameraMotion();
 	}
+	bHeroPlaced = false; // A new session never finds her where the last one ended
 	PlayMode = ChoosePlayMode();
 	if (PlayMode == EMurimPlayMode::Hero && EnsureHero())
 	{
