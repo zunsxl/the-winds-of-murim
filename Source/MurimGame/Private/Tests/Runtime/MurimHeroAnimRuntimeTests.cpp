@@ -376,6 +376,7 @@ public:
 	double LengthCm = 1.0e6;
 	bool bNothing = false;
 	bool bCity = false;       // The cut through the public flight instead of even boxes
+	double PavingCm = 0.0;    // Every other slab lies this much higher
 	double LedgeCm = 0.0;     // Above zero: level ground that ends at the origin and goes on this much lower
 	double JointAtCm = 1.0e6; // A joint between the slabs, 3 cm wide, that runs along her way under one foot
 
@@ -388,6 +389,10 @@ public:
 		if (LedgeCm > 0.0)
 		{
 			return X < 0.0 ? 0.0 : -LedgeCm;
+		}
+		if (PavingCm > 0.0)
+		{
+			return FMath::Fmod(FMath::Abs(X), 60.0) < 30.0 ? 0.0 : PavingCm;
 		}
 		const double Along = FMath::Clamp(X, 0.0, LengthCm);
 		if (TreadCm <= 0.0)
@@ -408,6 +413,10 @@ public:
 		if (LedgeCm > 0.0)
 		{
 			return 0.0; // Her capsule still stands on the edge
+		}
+		if (PavingCm > 0.0)
+		{
+			return 0.5 * PavingCm;
 		}
 		return TreadCm > 0.0 ? FMath::Clamp(X + 0.5 * TreadCm, 0.0, LengthCm) / TreadCm * RiseCm : HeightAt(X);
 	}
@@ -2003,6 +2012,159 @@ bool FMurimHeroAnimLedgeTest::RunTest(const FString&)
 			TestTrue(What + TEXT(": the hips stay in their limits"), Log.HipCm <= GMostHipDropCm);
 			TestTrue(What + TEXT(": no leg stretches and no knee turns back"),
 			         Log.StretchCm < 0.05 && Log.KneeCm <= 0.0);
+		}
+	}
+	return true;
+}
+
+namespace
+{
+constexpr double GLeastStepCm = 3.0; // A step at rest that ends nearer than this, and turned less, was for nothing
+constexpr double GLeastStepDeg = 5.0;
+constexpr double GMostFlatCm = 1.5; // Along the ground before a leaving foot is 2 cm up. The rule for a drag is 3
+
+/** The steps she takes after a stop. Up first and then across, and none for nothing. */
+struct FRestStepLog
+{
+	int32 Steps = 0;
+	int32 Needless = 0;
+	double FlatCm = 0.0;
+	FString NeedlessWhere = TEXT("nowhere");
+	FString FlatWhere = TEXT("nowhere");
+
+	void Begin(const FHeroBench& Bench)
+	{
+		for (int32 Side = 0; Side < 2; ++Side)
+		{
+			Feet[Side] = FFoot{};
+			Stood(Feet[Side], Bench.Core.GetResult().Prints[Side]);
+			Feet[Side].bUp = !Bench.Core.ReportFoot(Side).bHeld;
+			Feet[Side].bKnown = !Feet[Side].bUp;
+		}
+	}
+	void Add(const FHeroBench& Bench, const FString& What)
+	{
+		const bool bRests = Bench.Model.GetMotion().Phase == EMurimHeroPhase::Idle;
+		for (int32 Side = 0; Side < 2; ++Side)
+		{
+			FFoot& Foot = Feet[Side];
+			const FMurimHeroPrint& Now = Bench.Core.GetResult().Prints[Side];
+			// Over what is under it now, or over where it stood if that is higher.
+			const double Height = Now.BallCm.Z - FMath::Max(Bench.Floor.HeightAt(Now.BallCm.X), Foot.At.BallCm.Z);
+			const double Gone = FVector::Dist2D(Now.BallCm, Foot.At.BallCm);
+			if (!Foot.bUp && bRests && Foot.bKnown && Height < GStepClearCm)
+			{
+				FlatWhere = Gone > FlatCm ? What : FlatWhere;
+				FlatCm = FMath::Max(FlatCm, Gone);
+			}
+			Foot.bUp |= Height >= GStepClearCm;
+			if (Foot.bUp && Bench.Core.ReportFoot(Side).bHeld)
+			{
+				const double Turned = FMath::Abs(FRotator::NormalizeAxis(Now.YawDeg - Foot.At.YawDeg));
+				const bool bCounts = Foot.bKnown && bRests;
+				const bool bNeedless = bCounts && Gone < GLeastStepCm && Turned < GLeastStepDeg;
+				Steps += bCounts ? 1 : 0;
+				Needless += bNeedless ? 1 : 0;
+				NeedlessWhere = bNeedless ? What : NeedlessWhere;
+				Stood(Foot, Now);
+			}
+		}
+	}
+
+private:
+	struct FFoot
+	{
+		FMurimHeroPrint At;
+		bool bUp = false;
+		bool bKnown = true; // Where it stood before
+	};
+	static void Stood(FFoot& Foot, const FMurimHeroPrint& Print)
+	{
+		Foot = FFoot{};
+		Foot.At = Print;
+	}
+
+	FFoot Feet[2];
+};
+
+/** Walks, turns and stops, on level ground or at a ledge, and stands for two seconds. */
+void WatchRestSteps(FHeroBench& Bench, double Dt, const FString& What, FRestStepLog& Log)
+{
+	Bench.Halt();
+	bool bBegun = false;
+	for (int32 Frame = 0; Frame * Dt < 2.4; ++Frame)
+	{
+		Bench.Step(Dt);
+		if (!bBegun && Bench.Model.GetMotion().Phase == EMurimHeroPhase::Idle)
+		{
+			Log.Begin(Bench);
+			bBegun = true;
+		}
+		else if (bBegun)
+		{
+			Log.Add(Bench, FString::Printf(TEXT("%s, %.2f s after the stop"), *What, Frame * Dt));
+		}
+	}
+}
+} // namespace
+
+/** T-ENG-48: a closing step at rest goes up first and then across, and she takes none that ends where it began. */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroAnimRestStepTest, "Murim.Runtime.HeroAnim.StepsAtRest",
+                                 GMurimHeroAnimTestFlags)
+bool FMurimHeroAnimRestStepTest::RunTest(const FString&)
+{
+	for (const double Dt : GTimeSteps)
+	{
+		const FString At = FString::Printf(TEXT(" at %.0f fps"), 1.0 / Dt);
+		FRestStepLog Level;
+		for (const FGaitRow& Gait : GGaits)
+		{
+			for (const double Turn : {0.0, 90.0, 180.0})
+			{
+				for (int32 Run = 0; Run < 6; ++Run) // From another point of the stride each time
+				{
+					FHeroBench Bench;
+					Bench.Floor.PavingCm = Run % 2 == 0 ? 0.0 : 1.0;
+					Bench.Go(0.0, Gait.bSprint, Gait.bWalk);
+					Bench.Run(1.2, Dt);
+					Bench.Go(Turn, Gait.bSprint, Gait.bWalk);
+					Bench.Run(0.8 + 0.09 * Run, Dt);
+					WatchRestSteps(Bench, Dt, FString::Printf(TEXT("%s turning %.0f, run %d"), Gait.Name, Turn, Run),
+					               Level);
+				}
+			}
+		}
+		FRestStepLog Ledge;
+		for (const double Yaw : {0.0, 45.0, 90.0, -90.0, 180.0})
+		{
+			for (int32 Past = -10; Past <= 10; Past += 2)
+			{
+				FHeroBench Bench;
+				Bench.Floor.LedgeCm = 45.0;
+				Bench.Model.Reset(Yaw);
+				const FVector Way = MurimHeroMath::YawQuat(Yaw).GetForwardVector();
+				Bench.Root = FVector(Past, 0.0, 0.0) - Way * 110.0;
+				Bench.Go(Yaw, false, true);
+				for (int32 Frame = 0;
+				     Frame < 600 && FVector::DotProduct(FVector(Past, 0.0, 0.0) - Bench.Root, Way) > 14.0; ++Frame)
+				{
+					Bench.Step(Dt);
+				}
+				WatchRestSteps(Bench, Dt, FString::Printf(TEXT("turned %.0f, %d past the edge"), Yaw, Past), Ledge);
+			}
+		}
+		for (const TPair<const TCHAR*, const FRestStepLog*>& Row :
+		     {TPair<const TCHAR*, const FRestStepLog*>(TEXT("Level ground"), &Level),
+		      TPair<const TCHAR*, const FRestStepLog*>(TEXT("At a ledge"), &Ledge)})
+		{
+			const FString What = Row.Key + At;
+			const FRestStepLog& Log = *Row.Value;
+			AddInfo(FString::Printf(TEXT("%s: %d steps at rest, %d of them for nothing (%s), %.2f cm along the ground "
+			                             "before one is up (%s)"),
+			                        *What, Log.Steps, Log.Needless, *Log.NeedlessWhere, Log.FlatCm, *Log.FlatWhere));
+			TestTrue(What + TEXT(": there are steps to judge"), Log.Steps >= 5);
+			TestEqual(What + TEXT(": no step ends where it began"), Log.Needless, 0);
+			TestTrue(What + TEXT(": a foot goes up before it goes across"), Log.FlatCm <= GMostFlatCm);
 		}
 	}
 	return true;

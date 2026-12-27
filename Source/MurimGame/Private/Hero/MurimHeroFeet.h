@@ -127,6 +127,8 @@ private:
 		FVector SettledAimCm = FVector::ZeroVector;
 		FVector LeftCm = FVector::ZeroVector; // Where this swing left the ground
 		double Swung = 0.0;                   // How far into its swing it was a step ago
+		bool bWasLifted = false;              // The clip had it in the air a step ago
+		bool bSkips = false;                  // Sits out a step that would end where it stands
 		bool bTrailing = false;               // Lifted before its window ended. Waits for the swing
 		double TrailSec = 0.0;
 		FVector BeforeCm = FVector::ZeroVector; // Where the goal was a step ago, for the way it is going
@@ -171,8 +173,13 @@ private:
 	void StepPlanted(FFoot& Foot, const FMurimHeroFeetInput& Input, const FMurimHeroFootPlan& Plan) const;
 	void StepSwing(FFoot& Foot, const FMurimHeroFeetInput& Input, const FMurimHeroFootPlan& Plan,
 	               const IMurimHeroFloor& Floor) const;
-	bool LooksForLedge(FFoot& Foot, const FMurimHeroFeetInput& Input, const FMurimHeroFootPlan& Plan,
-	                   const IMurimHeroFloor& Floor) const;
+	static bool IsThere(const FMurimHeroPrint& Print, const FHold& Hold, double YawDeg);
+	bool SkipsStep(FFoot& Foot, const FMurimHeroFeetInput& Input, const FMurimHeroFootPlan& Plan,
+	               const IMurimHeroFloor& Floor) const;
+	void StepWithClip(FFoot& Foot, const FMurimHeroFeetInput& Input, const FMurimHeroFootPlan& Plan,
+	                  const IMurimHeroFloor& Floor) const;
+	bool StaysDown(FFoot& Foot, const FMurimHeroFeetInput& Input, const FMurimHeroFootPlan& Plan,
+	               const IMurimHeroFloor& Floor) const;
 	void StepCatch(FFoot& Foot, const FMurimHeroFeetInput& Input, const FMurimHeroFootPlan& Plan,
 	               const IMurimHeroFloor& Floor) const;
 	void MoveFoot(FFoot& Foot, const FHold& Hold, double YawDeg, double Earlier, double Now) const;
