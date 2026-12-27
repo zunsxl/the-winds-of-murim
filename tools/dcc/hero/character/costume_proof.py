@@ -376,6 +376,8 @@ def game_asset(source, study, staged, rig, loose, names, errors):
 
 
 def main():
+    if not (GAME / 'game.json').is_file():
+        raise SystemExit('Run tools/ue_import/import_hero_character.py export first, it reads the game asset this proof judges')
     errors = []
     want, have = pinned()
     errors += rules.inputs(want, have)

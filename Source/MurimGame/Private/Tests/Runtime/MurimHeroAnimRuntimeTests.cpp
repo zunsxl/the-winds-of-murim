@@ -1664,6 +1664,52 @@ private:
 
 namespace
 {
+constexpr double GFootWayCm = 10.0; // In one frame of any length, and on top of it a little more than on level ground
+
+/** How far a foot in the air goes in one frame, against what it may at her pace. It travels, and is never placed. */
+struct FFootWay
+{
+	double Off = 0.0; // Above one it was put somewhere else
+	int32 Over = 0;
+	FString Where = TEXT("nowhere");
+
+	static double Allowed(double SpeedCmPerSec, double Dt)
+	{
+		return GFootWayCm + (SpeedCmPerSec > 480.0 ? 1700.0 : SpeedCmPerSec > 200.0 ? 1000.0 : 700.0) * Dt;
+	}
+	void Begin()
+	{
+		bKnown[0] = bKnown[1] = false;
+	}
+	void Add(int32 Side, const FMurimHeroFootReport& Foot, double SpeedCmPerSec, double Dt, const FString& What)
+	{
+		// Slowing down, a foot may still finish the stride it was in.
+		FastCmPerSec[Side] =
+		    bKnown[Side] ? FMath::Max(SpeedCmPerSec, FastCmPerSec[Side] - GSlowsCmPerSec2 * Dt) : SpeedCmPerSec;
+		const double Went = FVector::Dist(Foot.SoleCm, Before[Side]);
+		const double Now = Went / Allowed(FastCmPerSec[Side], Dt);
+		if (bKnown[Side] && !(Foot.bHeld && bHeld[Side]))
+		{
+			Over += Now > 1.0 ? 1 : 0;
+			Where = Now > Off ? FString::Printf(TEXT("%.1f cm, %s"), Went, *What) : Where;
+			Off = FMath::Max(Off, Now);
+		}
+		Before[Side] = Foot.SoleCm;
+		bHeld[Side] = Foot.bHeld;
+		bKnown[Side] = true;
+	}
+
+private:
+	static constexpr double GSlowsCmPerSec2 = 600.0;
+	FVector Before[2];
+	double FastCmPerSec[2] = {0.0, 0.0};
+	bool bHeld[2] = {false, false};
+	bool bKnown[2] = {false, false};
+};
+} // namespace
+
+namespace
+{
 /** What a foot does on the way over the real flight, judged by the stone itself and not by the solver's reading. */
 struct FFlightLog
 {
@@ -1785,60 +1831,60 @@ void RunFlight(const FGaitRow& Gait, bool bUp, int32 Run, FFlightLog (&Logs)[2],
 
 namespace
 {
-constexpr double GStartWayCm = 12.0; // In one frame of any length, and on top of it
-constexpr double GStartWayCmPerSec = 2400.0;
-
-/** She sets off right at a flight, so the stairs begin in the middle of her first steps. */
-void CheckStartsAtFlight(FAutomationTestBase& Test)
+/** What happens on the flight after she has set off. */
+enum class EOnFlight : uint8
 {
-	for (const FGaitRow& Gait : GGaits)
+	GoesOn,
+	Stops,
+	ChangesPace
+};
+
+/** Sets off this near a flight, and then stops on it or changes her pace there. */
+struct FNearFlight
+{
+	int32 Gait = 0;
+	bool bUp = true;
+	double FromCm = 100.0;
+	EOnFlight Then = EOnFlight::GoesOn;
+	double AfterCm = 0.0; // Since she set off
+	double Dt = 1.0 / 60.0;
+};
+
+void RunNearFlight(const FNearFlight& Run, FFootWay& Way, double& InOutTurnDegPerSec)
+{
+	const double Yaw = Run.bUp ? 0.0 : 180.0;
+	FHeroBench Bench;
+	Bench.Floor.bCity = true;
+	Bench.Floor.TreadCm = 28.9;
+	Bench.Floor.RiseCm = 16.5;
+	Bench.Root.X = Run.bUp ? -9.0 - Run.FromCm : 571.0 + Run.FromCm;
+	const double From = Bench.Root.X;
+	Bench.Model.Reset(Yaw);
+	Bench.Run(0.4, Run.Dt);
+	Bench.Go(Yaw, GGaits[Run.Gait].bSprint, GGaits[Run.Gait].bWalk);
+	const TCHAR* const Names[] = {TEXT("goes on"), TEXT("stops"), TEXT("changes pace")};
+	const FString What = FString::Printf(TEXT("%s %s from %.0f cm, %s after %.0f, %.0f fps"), GGaits[Run.Gait].Name,
+	                                     Run.bUp ? TEXT("up") : TEXT("down"), Run.FromCm,
+	                                     Names[static_cast<int32>(Run.Then)], Run.AfterCm, 1.0 / Run.Dt);
+	const double Seconds = Run.Then == EOnFlight::GoesOn ? 1.6 : Run.AfterCm / (Run.Gait == 0 ? 60.0 : 180.0) + 1.6;
+	for (int32 Frame = 0; Frame * Run.Dt < Seconds; ++Frame)
 	{
-		double WayOff = 0.0; // Of a foot in one frame, against what it may
-		double TurnDegPerSec = 0.0;
-		FString WayWhere = TEXT("nowhere");
-		FString TurnWhere = TEXT("nowhere");
-		for (int32 Run = 0; Run < 48; ++Run)
+		if (Run.Then != EOnFlight::GoesOn && FMath::Abs(Bench.Root.X - From) > Run.AfterCm)
 		{
-			const double Dt = GTimeSteps[Run % 3];
-			const bool bUp = Run % 2 == 0;
-			const double FromCm = 20.0 + 2.5 * Run;
-			FHeroBench Bench;
-			Bench.Floor.bCity = true;
-			Bench.Floor.TreadCm = 28.9;
-			Bench.Floor.RiseCm = 16.5;
-			Bench.Root.X = bUp ? -9.0 - FromCm : 571.0 + FromCm;
-			Bench.Model.Reset(bUp ? 0.0 : 180.0);
-			Bench.Run(0.4, Dt);
-			Bench.Go(bUp ? 0.0 : 180.0, Gait.bSprint, Gait.bWalk);
-			for (int32 Frame = 0; Frame * Dt < 1.2; ++Frame)
-			{
-				const FMurimHeroPrint Before[2] = {Bench.Core.GetResult().Prints[0], Bench.Core.GetResult().Prints[1]};
-				Bench.Step(Dt);
-				for (int32 Side = 0; Side < 2; ++Side)
-				{
-					const double Went = FVector::Dist(Bench.Core.GetResult().Prints[Side].BallCm, Before[Side].BallCm);
-					const double Off = Went / (GStartWayCm + GStartWayCmPerSec * Dt);
-					WayWhere = Off > WayOff
-					               ? FString::Printf(TEXT("%.0f cm at %.2f s, from %.0f cm, %s, %.0f fps"), Went,
-					                                 Frame * Dt, FromCm, bUp ? TEXT("up") : TEXT("down"), 1.0 / Dt)
-					               : WayWhere;
-					WayOff = FMath::Max(WayOff, Off);
-				}
-			}
-			TurnWhere = Bench.WorstTurnDegPerSec > TurnDegPerSec
-			                ? FString::Printf(TEXT("%s, from %.0f cm, %s, %.0f fps"), *Bench.WorstBone.ToString(),
-			                                  FromCm, bUp ? TEXT("up") : TEXT("down"), 1.0 / Dt)
-			                : TurnWhere;
-			TurnDegPerSec = FMath::Max(TurnDegPerSec, Bench.WorstTurnDegPerSec);
+			const FGaitRow& Next = GGaits[(Run.Gait + 1) % 3];
+			Run.Then == EOnFlight::Stops ? Bench.Halt() : Bench.Go(Yaw, Next.bSprint, Next.bWalk);
 		}
-		const FString What = FString::Printf(TEXT("%s, a start right at the flight"), Gait.Name);
-		Test.AddInfo(
-		    FString::Printf(TEXT("%s: a foot goes %.2f of what it may in a frame (%s), joints %.0f deg/s (%s)"), *What,
-		                    WayOff, *WayWhere, TurnDegPerSec, *TurnWhere));
-		Test.TestTrue(What + TEXT(": no foot jumps to another tread"), WayOff <= 1.0);
-		Test.TestTrue(What + TEXT(": no joint is flung"), TurnDegPerSec < GMaxJointDegPerSec);
+		Bench.Step(Run.Dt);
+		for (int32 Side = 0; Side < 2; ++Side)
+		{
+			const FMurimHeroFootReport Foot = Bench.Core.ReportFoot(Side);
+			Way.Add(Side, Foot, Bench.Model.GetMotion().SpeedCmPerSec, Run.Dt,
+			        FString::Printf(TEXT("%s, %.2f s"), *What, Frame * Run.Dt));
+		}
 	}
+	InOutTurnDegPerSec = FMath::Max(InOutTurnDegPerSec, Bench.WorstTurnDegPerSec);
 }
+
 } // namespace
 
 /**
@@ -1894,7 +1940,41 @@ bool FMurimHeroAnimCityFlightTest::RunTest(const FString&)
 			TestTrue(What + TEXT(": there are contacts to judge"), Worst.Contacts >= 8 * Runs);
 		}
 	}
-	CheckStartsAtFlight(*this);
+	return true;
+}
+
+/**
+ * T-ENG-48: a foot in the air travels to where it lands and is never placed there, also when the stairs begin in the
+ * middle of her first steps, when she stops on the flight and when she changes her pace on it.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroAnimTravelTest, "Murim.Runtime.HeroAnim.FeetTravel", GMurimHeroAnimTestFlags)
+bool FMurimHeroAnimTravelTest::RunTest(const FString&)
+{
+	for (const EOnFlight Then : {EOnFlight::GoesOn, EOnFlight::Stops, EOnFlight::ChangesPace})
+	{
+		const TCHAR* const Names[] = {TEXT("a start right at the flight"), TEXT("a stop on the flight"),
+		                              TEXT("a change of pace on the flight")};
+		for (int32 Gait = 0; Gait < 3; ++Gait)
+		{
+			FFootWay Way;
+			double TurnDegPerSec = 0.0;
+			for (int32 Run = 0; Run < 48; ++Run)
+			{
+				const double From = Then == EOnFlight::GoesOn ? 30.0 + 2.5 * Run : 30.0 + 24.0 * (Run % 6);
+				const double After = From + 40.0 + 6.6 * Run;
+				Way.Begin();
+				RunNearFlight(
+				    FNearFlight{Gait, Run % 2 == 0, From, Then, After, Run / 2 % 2 == 0 ? 1.0 / 60.0 : 1.0 / 120.0},
+				    Way, TurnDegPerSec);
+			}
+			const FString What = FString::Printf(TEXT("%s, %s"), GGaits[Gait].Name, Names[static_cast<int32>(Then)]);
+			AddInfo(FString::Printf(TEXT("%s: a foot in the air goes %.2f of what it may in a frame (%s), %d frames "
+			                             "over it, joints %.0f deg/s"),
+			                        *What, Way.Off, *Way.Where, Way.Over, TurnDegPerSec));
+			TestTrue(What + TEXT(": a foot in the air travels and is never placed"), Way.Off <= 1.0);
+			TestTrue(What + TEXT(": no joint is flung"), TurnDegPerSec < GMaxJointDegPerSec);
+		}
+	}
 	return true;
 }
 
@@ -2096,7 +2176,6 @@ constexpr double GMostDownCm = 2.0;
 constexpr double GMostHipOffCm = 4.0; // Of the hips from over the feet, against how she stands on level ground
 constexpr double GMostKneeOffDeg = 8.0;
 constexpr double GMostHeelUpDeg = 3.0;
-constexpr double GFootWayCm = 10.0; // In one frame of any length, and on top of it a little more than on level ground
 
 /** How she stands: hips against ankles, the knees and the soles. */
 struct FStance
@@ -3790,7 +3869,31 @@ struct FFlightRun
 	bool bUp = true;
 	double StartCm = 0.0; // Further back than the usual place
 	double Dt = 1.0 / 60.0;
+	double FromCm = 0.0; // Above zero: sets off this near the first riser instead
+	EOnFlight Then = EOnFlight::GoesOn;
+	double AfterCm = 0.0; // Since she set off
+	double MostSec = 40.0;
 };
+
+/** Where the first riser is on her way, looked up in the stone itself. */
+double FirstRiserY(const IMurimHeroFloor& Floor, double Way)
+{
+	double Y = Way > 0.0 ? GFlightFootY - 20.0 : GFlightTopY;
+	double Z = Way > 0.0 ? 1200.0 : 2001.0;
+	double Before = Z;
+	for (int32 Step = 0; Step < 100; ++Step, Y += 4.0 * Way)
+	{
+		FVector Top;
+		FVector Ignored;
+		Z = Floor.FindTop(FVector(GFlightX, Y, Z), 40.0, 40.0, Top, Ignored) ? Top.Z : Z;
+		if (Step > 0 && FMath::Abs(Z - Before) > 0.6 * GFlightRiseCm)
+		{
+			break;
+		}
+		Before = Z;
+	}
+	return Y;
+}
 
 /** The height her body goes at over uneven steps: the mean of one tread. */
 double LineOver(const IMurimHeroFloor& Floor, const FVector& Root)
@@ -3836,6 +3939,7 @@ struct FSoleLog
 	FString OverWhere = TEXT("nowhere");
 	FString BounceWhere = TEXT("nowhere");
 	FString SlipWhere = TEXT("nowhere");
+	FFootWay Way;
 
 	void Add(const IMurimHeroFloor& Floor, const FMurimHeroFootReport& Foot, const FVector& Along, double Dt,
 	         bool bRests)
@@ -3938,17 +4042,23 @@ bool WalkPublicFlight(TBench& Bench, const IMurimHeroFloor& Floor, const FFlight
 	const double Way = Run.bUp ? 1.0 : -1.0;
 	const double Goal = Run.bUp ? GFlightTopY + 40.0 : GFlightFootY - 20.0;
 	Bench.Root = FVector(GFlightX, Run.bUp ? GFlightFootY - Run.StartCm : GFlightTopY + Run.StartCm, 0.0);
+	Bench.Root.Y = Run.FromCm > 0.0 ? FirstRiserY(Floor, Way) - Way * Run.FromCm : Bench.Root.Y;
+	const double FromY = Bench.Root.Y;
 	Bench.Root.Z = Run.bUp ? 1200.0 : 2001.0;
 	Bench.Root.Z = LineOver(Floor, Bench.Root);
 	Bench.Model.Reset(90.0 * Way);
 	FMurimHeroIntent Intent;
 	double RestSec = 0.0;
-	for (double Sec = 0.0; Sec < 40.0 && RestSec < 1.0; Sec += Run.Dt)
+	double Sec = 0.0;
+	for (; Sec < Run.MostSec && RestSec < 1.0; Sec += Run.Dt)
 	{
-		const bool bGoes = Sec > 0.3 && (Goal - Bench.Root.Y) * Way > 0.0;
+		const bool bThen = Run.Then != EOnFlight::GoesOn && FMath::Abs(Bench.Root.Y - FromY) > Run.AfterCm;
+		const bool bStops = bThen && Run.Then == EOnFlight::Stops;
+		const FGaitRow& Gait = bThen && !bStops ? GGaits[(Run.Gait - GGaits + 1) % 3] : *Run.Gait;
+		const bool bGoes = Sec > 0.3 && !bStops && (Goal - Bench.Root.Y) * Way > 0.0;
 		Intent.MoveDir = FMurimVec2{0.0, bGoes ? Way : 0.0};
-		Intent.bSprint = Run.Gait->bSprint;
-		Intent.bWalk = Run.Gait->bWalk;
+		Intent.bSprint = Gait.bSprint;
+		Intent.bWalk = Gait.bWalk;
 		const FMurimHeroMotion& Motion = Bench.Model.Step(Run.Dt, Intent, GroundOver(Floor, Bench.Root, Way));
 		Bench.Root.X += Motion.VelocityCmPerSec.X * Run.Dt;
 		Bench.Root.Y += Motion.VelocityCmPerSec.Y * Run.Dt;
@@ -3960,12 +4070,16 @@ bool WalkPublicFlight(TBench& Bench, const IMurimHeroFloor& Floor, const FFlight
 		const FVector Along = MurimHeroMath::YawQuat(Bench.Model.GetMotion().FacingYawDeg).GetForwardVector();
 		for (int32 Side = 0; Side < 2 && Sec > 0.2; ++Side)
 		{
-			Logs[Side].Add(Floor, Bench.Report(Side), Along, Run.Dt, bRests);
+			const FMurimHeroFootReport Foot = Bench.Report(Side);
+			Logs[Side].Add(Floor, Foot, Along, Run.Dt, bRests);
+			Logs[Side].Way.Add(
+			    Side, Foot, Bench.Model.GetMotion().SpeedCmPerSec, Run.Dt,
+			    FString::Printf(TEXT("%.2f s, %.0f %.0f %.0f"), Sec, Foot.SoleCm.X, Foot.SoleCm.Y, Foot.SoleCm.Z));
 		}
 	}
 	Logs[0].End();
 	Logs[1].End();
-	return RestSec >= 1.0;
+	return RestSec >= 1.0 || (Run.MostSec < 40.0 && Sec >= Run.MostSec);
 }
 
 /** The limits a player sees on uneven steps, at every gait and frame rate. */
@@ -3992,6 +4106,14 @@ void CheckSoles(FAutomationTestBase& Test, const FSoleLog (&Logs)[2], const FStr
 }
 
 /** Up and down at three gaits and three frame rates, each from another distance. */
+void CheckWays(FAutomationTestBase& Test, const FSoleLog (&Logs)[2], const FString& What)
+{
+	const FFootWay& Way = Logs[Logs[1].Way.Off > Logs[0].Way.Off ? 1 : 0].Way;
+	Test.AddInfo(FString::Printf(TEXT("%s: a foot in the air goes %.2f of what it may in a frame (%s)"), *What, Way.Off,
+	                             *Way.Where));
+	Test.TestTrue(What + TEXT(": a foot in the air travels and is never placed"), Way.Off <= 1.0);
+}
+
 template <class TMakeBench> void CheckPublicFlight(FAutomationTestBase& Test, TMakeBench MakeBench)
 {
 	int32 Count = 0;
@@ -4007,6 +4129,41 @@ template <class TMakeBench> void CheckPublicFlight(FAutomationTestBase& Test, TM
 				FSoleLog Logs[2];
 				Test.TestTrue(What + TEXT(": she arrives and stands"), MakeBench(Run, Logs));
 				CheckSoles(Test, Logs, What);
+				if (Dt < 0.02) // At 30 fps an ordinary stride of a sprint is as long as that
+				{
+					CheckWays(Test, Logs, What);
+				}
+			}
+		}
+	}
+}
+
+/** Starts right at the flight, stops on it and changes of pace on it, on the stone players run on. */
+template <class TMakeBench> void CheckWaysOnPublicFlight(FAutomationTestBase& Test, TMakeBench MakeBench)
+{
+	const TCHAR* const Names[] = {TEXT("starts at it"), TEXT("stops on it"), TEXT("changes pace on it")};
+	int32 Count = 0;
+	for (const FGaitRow& Gait : GGaits)
+	{
+		for (const bool bUp : {true, false})
+		{
+			for (int32 Index = 0; Index < 9; ++Index, ++Count)
+			{
+				// Five starts, two stops and two changes of pace
+				const EOnFlight Then = Index < 5   ? EOnFlight::GoesOn
+				                       : Index < 7 ? EOnFlight::Stops
+				                                   : EOnFlight::ChangesPace;
+				FFlightRun Run{&Gait, bUp, 0.0, Index % 2 == 0 ? 1.0 / 120.0 : 1.0 / 60.0};
+				Run.FromCm = Index < 5 ? 30.0 * (Index + 1) : 40.0 + 17.0 * (Count % 6);
+				Run.Then = Then;
+				Run.AfterCm = Run.FromCm + 60.0 + 23.0 * (Count % 5);
+				Run.MostSec = Then == EOnFlight::GoesOn ? 2.2 : (Gait.bWalk ? 5.5 : 3.0);
+				const FString What = FString::Printf(TEXT("%s %s, %s, from %.0f cm at %.0f fps"), Gait.Name,
+				                                     bUp ? TEXT("up") : TEXT("down"), Names[static_cast<int32>(Then)],
+				                                     Run.FromCm, 1.0 / Run.Dt);
+				FSoleLog Logs[2];
+				Test.TestTrue(What + TEXT(": it runs"), MakeBench(Run, Logs));
+				CheckWays(Test, Logs, What);
 			}
 		}
 	}
@@ -4359,20 +4516,21 @@ bool FMurimHeroAnimRealFlightTest::RunTest(const FString& Parameters)
 		AddInfo(FString::Printf(TEXT("%d traces on the flight take %.2f ms (%d hits). A frame may need 200"), Traces,
 		                        Ms, Hits));
 	}
-	CheckPublicFlight(*this,
-	                  [this, Mesh](const FFlightRun& Run, FSoleLog(&Logs)[2])
-	                  {
-		                  FAssetBench Bench(Mesh);
-		                  for (const TCHAR* Piece : GFlightPieces)
-		                  {
-			                  if (!TestTrue(FString::Printf(TEXT("%s loads"), Piece), Bench.AddCity(Piece)))
-			                  {
-				                  return false;
-			                  }
-		                  }
-		                  const FMurimHeroWorldFloor Floor(Bench.Scope.World, Bench.Actor, false);
-		                  return WalkPublicFlight(Bench, Floor, Run, Logs);
-	                  });
+	const auto MakeBench = [this, Mesh](const FFlightRun& Run, FSoleLog(&Logs)[2])
+	{
+		FAssetBench Bench(Mesh);
+		for (const TCHAR* Piece : GFlightPieces)
+		{
+			if (!TestTrue(FString::Printf(TEXT("%s loads"), Piece), Bench.AddCity(Piece)))
+			{
+				return false;
+			}
+		}
+		const FMurimHeroWorldFloor Floor(Bench.Scope.World, Bench.Actor, false);
+		return WalkPublicFlight(Bench, Floor, Run, Logs);
+	};
+	CheckPublicFlight(*this, MakeBench);
+	CheckWaysOnPublicFlight(*this, MakeBench);
 	return true;
 }
 

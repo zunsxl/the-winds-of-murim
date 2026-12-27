@@ -17,6 +17,8 @@ import numpy as np
 from mathutils import Matrix, Vector
 
 ROOT = Path(__file__).resolve().parents[4]
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from clean_blend import clean  # noqa: E402
 SOURCE = ROOT / 'ArtSource/Characters/Shuangjin/HuaYan/SK_HuaYan_Shuangjin.blend'
 DEST = ROOT / 'ArtSource/Characters/HuaYanHero/SK_HuaYan.blend'
 FBX = ROOT / 'Staging/Characters/HuaYan/SK_HuaYan.fbx'
@@ -189,6 +191,7 @@ def main():
     DEST.parent.mkdir(parents=True, exist_ok=True)
     bpy.context.preferences.filepaths.save_version = 0
     bpy.ops.wm.save_as_mainfile(filepath=str(DEST), compress=True, relative_remap=True)
+    clean(DEST)
     split_sections(np.load(WORK / 'shading.npz'))
     export(arm)
     print('HERO rig', len(arm.data.bones), 'joints', DEST.name, FBX.name, FBX.stat().st_size, flush=True)

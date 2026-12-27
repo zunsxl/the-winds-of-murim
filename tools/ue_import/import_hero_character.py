@@ -29,7 +29,6 @@ PINNED = ROOT / 'Staging/Characters/Shuangjin'
 PINS = ROOT / 'ArtSource/Characters/Shuangjin/files.sha256'
 REPORT = STAGE / 'unreal.json'
 PROOF = ROOT / 'ArtSource/Characters/HuaYanHero/costume_proof.json'
-READY = ROOT / 'Saved/HeroTeam/rig_ready.txt'
 FOLDER = '/Game/Characters/HuaYan'
 MESH, SKELETON, PHYSICS = 'SK_HuaYan', 'SKEL_HuaYan', 'PHYS_HuaYan'
 STEPS = ('mesh', 'axes', 'physics', 'textures', 'mask', 'materials', 'export', 'verify')
@@ -38,6 +37,7 @@ JOINTS = 89
 AXES = STAGE / 'joint_axes.json'  # position and rotation of every joint at rest, as the clips expect them
 POSES = ROOT / 'Saved/HeroTeam/character/work'
 GIRTH_CLIPS, GIRTH_LIMIT = ('Idle', 'Jog', 'Sprint', 'PivotL'), .10
+GIRTH_NEEDS = ('BodyClean.npz', 'weights.npz')  # what the check of the limbs reads from POSES
 SLOTS = {  # section in the FBX: (material instance, texture family)
     'M_SJ_HuaYan_Body': ('MI_HuaYan_Body', 'HuaYan_Body'),
     'M_SJ_HuaYan_Eye': ('MI_HuaYan_Eye', 'HuaYan_Body'),
@@ -217,7 +217,10 @@ def main(argument=''):
             os.replace(kept, file)
             print('[HERO] put the former collision asset back', flush=True)
         return 1
-    for steps in plan(argument):
+    sessions = plan(argument)
+    if ['verify'] in sessions and (absent := [n for n in GIRTH_NEEDS if not (POSES / n).is_file()]):
+        raise SystemExit(f'verify compares her limbs with the rig. Run the first steps in tools/dcc/hero/character/README.md. Missing {absent}')
+    for steps in sessions:
         extra = ['-EnablePlugins=GeometryScripting,MeshModelingToolset'] if 'export' in steps else []
         if not launch(steps, extra=extra) or (steps == ['verify'] and not limbs_hold()):
             return 1
@@ -386,18 +389,7 @@ def step_mesh():
     save(mesh.skeleton)
     save(mesh)
     bones = reference(mesh)
-    lines = [f'{MESH} and {SKELETON} are saved in {FOLDER}.',
-             'The mesh faces +X with +Z up: FBX import with Convert Scene, Convert Scene Unit and Force Front XAxis on.',
-             'Clips need the same three switches and Import Rotation yaw -90. See clip_axes_note.txt.',
-             f'{len(bones)} joints. The {JOINTS} original joints keep name, order, parent and rest pose.',
-             f'Loose hair joints start with hair_ and point along local {hair_axis(mesh)} to the next joint. Never key them.', '',
-             'joint, parent, component position in cm']
-    editor = ue.get_editor_subsystem(ue.SkeletalMeshEditorSubsystem)
-    for name, pose in bones.items():
-        at = pose.translation
-        lines.append(f'{name}, {editor.get_bone_parent(mesh, name)}, {at.x:.3f} {at.y:.3f} {at.z:.3f}')
-    READY.write_text('\n'.join(lines) + '\n', encoding='utf8')
-    say(f'mesh saved with {len(bones)} joints, wrote {READY.name}')
+    say(f'mesh saved with {len(bones)} joints. Loose hair points along local {hair_axis(mesh)} to the next joint')
 
 
 def step_axes():
@@ -516,6 +508,27 @@ def step_export():
     say(f"read {data['description']['vertices']} vertices and {data['description']['triangles']} triangles from {MESH}")
 
 
+def bound_materials(slots, need):
+    """What each section draws with. Wrong materials, textures or a missing fade go to `need`."""
+    bound = {}
+    for slot, material in slots.items():
+        want, family = SLOTS[slot]
+        need(material is not None and material.get_name() == want, f'{slot} uses {material}')
+        if material is None:
+            continue
+        maps = {str(n): ue.MaterialEditingLibrary.get_material_instance_texture_parameter_value(material, n)
+                for n in ue.MaterialEditingLibrary.get_texture_parameter_names(material)}
+        need(('Worn' in maps) == (slot in WEARS_MASK), f'{slot} and the mask of worn parts')
+        for tag, texture in maps.items():
+            right = ADDED if tag == 'Worn' else f'T_{family}_{tag}'
+            need(texture is not None and texture.get_name() == right, f'{slot} {tag} uses {texture}')
+        opacity = [str(n) for n in ue.MaterialEditingLibrary.get_scalar_parameter_names(material)]
+        need('HeroOpacity' in opacity, f'{slot} has no HeroOpacity')
+        bound[slot] = dict(material=material.get_path_name(), parent=material.get_editor_property('parent').get_name(),
+                           textures={t: x.get_name() for t, x in maps.items() if x})
+    return bound
+
+
 def step_verify():
     mesh = load(f'{FOLDER}/{MESH}', ue.SkeletalMesh)
     editor = ue.get_editor_subsystem(ue.SkeletalMeshEditorSubsystem)
@@ -536,22 +549,7 @@ def step_verify():
     need(editor.get_lod_count(mesh) == 1, 'detail levels')
     slots = {str(s.material_slot_name): s.get_editor_property('material_interface') for s in mesh.materials}
     need(set(slots) == set(SLOTS), f'slots {sorted(slots)}')
-    bound = {}
-    for slot, material in slots.items():
-        want, family = SLOTS[slot]
-        need(material is not None and material.get_name() == want, f'{slot} uses {material}')
-        if material is None:
-            continue
-        maps = {str(n): ue.MaterialEditingLibrary.get_material_instance_texture_parameter_value(material, n)
-                for n in ue.MaterialEditingLibrary.get_texture_parameter_names(material)}
-        need(('Worn' in maps) == (slot in WEARS_MASK), f'{slot} and the mask of worn parts')
-        for tag, texture in maps.items():
-            right = ADDED if tag == 'Worn' else f'T_{family}_{tag}'
-            need(texture is not None and texture.get_name() == right, f'{slot} {tag} uses {texture}')
-        opacity = [str(n) for n in ue.MaterialEditingLibrary.get_scalar_parameter_names(material)]
-        need('HeroOpacity' in opacity, f'{slot} has no HeroOpacity')
-        bound[slot] = dict(material=material.get_path_name(), parent=material.get_editor_property('parent').get_name(),
-                           textures={t: x.get_name() for t, x in maps.items() if x})
+    bound = bound_materials(slots, need)
     twist = clip_twist(mesh)
     need(twist is None or twist < 45., f'the idle clip turns the trunk by {twist} degrees, so its joint axes do not match')
     drift = axes_drift(mesh)

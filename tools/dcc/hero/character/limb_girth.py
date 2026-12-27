@@ -8,7 +8,7 @@ import json
 import numpy as np
 from scipy.spatial import ConvexHull
 
-from regions import WORK, load
+from regions import load
 
 LIMBS = {'upper arm': ('upperarm', 'lowerarm'), 'forearm': ('lowerarm', 'hand'), 'thigh': ('thigh', 'calf'),
          'calf': ('calf', 'foot')}
@@ -38,8 +38,8 @@ def outline(points, axis):
 def measure(path):
     data = json.loads(path.read_text(encoding='utf8'))
     body = load('BodyClean')
-    with np.load(WORK / 'weights.npz') as stored:
-        weights, names = stored['body'].astype('f8'), [str(n) for n in stored['names']]
+    stored = load('weights')
+    weights, names = stored['body'].astype('f8'), [str(n) for n in stored['names']]
     v = np.c_[-body['v'][:, 1], -body['v'][:, 0], body['v'][:, 2]].astype('f8') * 100.  # facing +X, left is -Y
     rest = matrices([data['rest'][n] for n in names])
     inverse, at = np.linalg.inv(rest), {n: rest[i, :3, 3] for i, n in enumerate(names)}

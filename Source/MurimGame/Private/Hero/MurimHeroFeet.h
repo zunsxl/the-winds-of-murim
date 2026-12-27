@@ -119,7 +119,8 @@ private:
 		bool bHurried =
 		    false; // Taken off the ground by a change of clip, so its height comes from the way it has to go
 		bool bHasPlace = false; // To land, from this very swing. A foot that trails has none
-		double HurrySec = 0.0;  // The time it had left when another clip took it over late
+		bool bReaimed = false;  // Its place has moved in this swing
+		double EvenSec = 0.0;   // Goes evenly over this time, because its clip would have thrown it on to another tread
 		FLedgeSearch Search;
 		bool bCrowds = false;    // Took a place at a ledge that needs the other foot further in
 		bool bOnLedge = false;   // Stands where KeepOnLedge or ShortenToRim put it
@@ -136,6 +137,7 @@ private:
 		bool bTrailing = false;               // Lifted before its window ended. Waits for the swing
 		double TrailSec = 0.0;
 		FVector BeforeCm = FVector::ZeroVector; // Where the goal was a step ago, for the way it is going
+		double BeforeZ = 0.0;                   // With its lift
 		double OutSec = 0.0;                    // Planted, but out of the leg's reach
 		double SlackCm = 0.0;                   // One step ago. Negative before the first
 		double ClosingCmPerSec = 0.0;           // How fast that runs out
@@ -176,7 +178,9 @@ private:
 	bool FinishStrike(FFoot& Foot, const FMurimHeroFeetInput& Input, int32 Side, const IMurimHeroFloor& Floor) const;
 	void StepAir(FFoot& Foot, const FMurimHeroFeetInput& Input, int32 Side) const;
 	void StepPlanted(FFoot& Foot, const FMurimHeroFeetInput& Input, const FMurimHeroFootPlan& Plan) const;
-	FVector2D PaceOf(FFoot& Foot, const FMurimHeroFootPlan& Plan, const FVector& ToCm, double Dt) const;
+	double ReachIn(double Sec) const;
+	FHold Retarget(FFoot& Foot, const FHold& Found, double LeftSec) const;
+	void Travel(FFoot& Foot, const FHold& Hold, const FVector2D& ByClip, double LeftSec, double Dt) const;
 	void StepSwing(FFoot& Foot, const FMurimHeroFeetInput& Input, const FMurimHeroFootPlan& Plan,
 	               const IMurimHeroFloor& Floor) const;
 	static bool IsThere(const FMurimHeroPrint& Print, const FHold& Hold, double YawDeg);
@@ -185,6 +189,8 @@ private:
 	void StepWithClip(FFoot& Foot, const FMurimHeroFeetInput& Input, const FMurimHeroFootPlan& Plan,
 	                  const IMurimHeroFloor& Floor) const;
 	bool StaysDown(FFoot& Foot, const FMurimHeroFeetInput& Input, const FMurimHeroFootPlan& Plan,
+	               const IMurimHeroFloor& Floor) const;
+	bool CrossOver(FFoot& Foot, const FMurimHeroFeetInput& Input, const FMurimHeroFootPlan& Plan,
 	               const IMurimHeroFloor& Floor) const;
 	void StepCatch(FFoot& Foot, const FMurimHeroFeetInput& Input, const FMurimHeroFootPlan& Plan,
 	               const IMurimHeroFloor& Floor) const;
@@ -238,6 +244,7 @@ private:
 	double LastFacingDeg = 0.0;
 	double YawRate = 0.0;
 	FVector HeroCm = FVector::ZeroVector;        // Her own feet this frame
+	double PaceCmPerSec = 0.0;                   // Hers, and for a while after she slows down the one she had
 	double SunkCm = 0.0;                         // How far her body has sunk past a rim, while she stops there
 	FVector StopCm = FVector::ZeroVector;        // Where she comes to rest. The same place once she stands
 	FVector HeadingDir = FVector::ForwardVector; // The way she goes, or faces when she stands

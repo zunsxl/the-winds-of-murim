@@ -13,6 +13,7 @@ from scipy.sparse.csgraph import breadth_first_order, connected_components, maxi
 ROOT = Path(__file__).resolve().parents[4]
 WORK = ROOT / 'Saved/HeroTeam/character/work'
 MAPS = ROOT / 'Staging/Characters/Shuangjin/HuaYan/Textures'
+MAKER = {'weights': 'hair_weights.py and sandal_weights.py', 'shading': 'shading_data.py'}  # the rest comes from read_source.py
 WORN, SKIN, EYE, HAIR = range(4)
 BARY = np.array([[1, 1, 1], [1.8, .6, .6], [.6, 1.8, .6], [.6, .6, 1.8]]) / 3.
 
@@ -23,6 +24,9 @@ def smooth(a, b, x):
 
 
 def load(name):
+    if not (WORK / f'{name}.npz').is_file():
+        raise SystemExit(f'{name}.npz is missing in {WORK.relative_to(ROOT).as_posix()}. Run {MAKER.get(name, "read_source.py")} first, '
+                         'see the order in tools/dcc/hero/character/README.md')
     with np.load(WORK / f'{name}.npz') as data:
         return {key: data[key] for key in data.files}
 
@@ -126,6 +130,7 @@ def classify():
     label[(mask[:, 1] > .5) & face & ~hair & (np.abs(z - 1.489) < .013)] = EYE
     full = np.full(len(main), -1)
     full[main] = label
+    WORK.mkdir(parents=True, exist_ok=True)
     np.savez(WORK / 'regions.npz', label=full, hue=ratio, metal=metal, skin=mask[:, 0])
     return body, full
 

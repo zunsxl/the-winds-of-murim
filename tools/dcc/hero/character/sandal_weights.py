@@ -80,8 +80,7 @@ def report(v, tri, old, new, names):
 def main():
     body = load('BodyClean')
     v, tri = body['v'].astype('f8'), body['t']
-    with np.load(WORK / 'weights.npz') as stored:
-        data = {key: stored[key] for key in stored.files}
+    data = load('weights')
     names = [str(n) for n in data['names']]
     old = np.zeros((len(v), len(names)))
     old[:, :len(body['names'])] = body['w']
