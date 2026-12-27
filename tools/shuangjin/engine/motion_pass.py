@@ -6,6 +6,9 @@
   python tools/shuangjin/engine/motion_pass.py --stage-a --dry-run
   python tools/shuangjin/engine/motion_pass.py --stage-a --async-png
   python tools/shuangjin/engine/motion_pass.py --routes hall --condition noon-nohaze --fixed-ev 0 --neutral
+  python tools/shuangjin/engine/motion_pass.py --routes hall-steps,hall-descent --condition noon --async-png
+  python tools/shuangjin/engine/motion_pass.py --routes street --condition firstlight --async-png
+  python tools/shuangjin/engine/motion_pass.py --routes axis --condition rainbefore --async-png
   python tools/shuangjin/engine/motion_pass.py --routes water --condition rain        port and Home Valley water
 
 Each take gets a fresh process, a unique run ID and an evidence folder under
@@ -26,6 +29,16 @@ and EV100 0. Override --routes to include the hall or full street. Fixed or
 neutral walks go under motion/diagnostics. The manifest records the actual
 view settings and measured EV100 on every frame. Review stills separately
 for the scale figure and use capture.py for frozen lamp comparisons.
+
+The optional hall-steps pass follows the six risers at the front of D4-02.
+Keep hall for comparisons with earlier recordings. Its climb begins on the
+veranda. Use hall-descent for a separate look down the stairs from inside
+with fixed facing. Neither supplement runs by default or as part of all.
+Use street with firstlight and dusk to follow the lamps through both transitions.
+The standard dawn comparison still starts at 07:15.
+Use axis with rainbefore to see the unlit signal in spring rain, then repeat at
+the usual 18:30. The sun moves between these takes. Use frozen lamp controls
+on stills to isolate a single contribution at one hour.
 """
 from __future__ import annotations
 
@@ -51,6 +64,18 @@ SEED = 20260101
 WALK_SPEED = 160  # cm/s. UE clamps anything below 150.
 REACH_CM = 45  # MurimPlaytestHookSubsystem::AdvanceContinuousRecordingAndRoute
 ROUTES = {"gate": "noon", "axis": "rain", "hall": "rain", "street": "noon", "ridge": "rain"}
+
+# arch/landmarks/hall.py puts six 15 cm risers at E302.0 through E304.0, spaced 40 cm apart.
+# Extend the ramp 12.5 cm at each end for the easing in flight(). This keeps the eye near
+# 1.6 m above the steps without a vertical jump at each nosing. Preserve the approach and turn.
+HALL_RISERS = (capture.HALL[0], (301.875, 259, 10), (304.125, 259, 10.9))
+HALL_APPROACHES = {
+    "hall": capture.HALL[:-1],
+    "hall-steps": HALL_RISERS,
+    "hall-descent": HALL_RISERS,
+}
+# Keep "all" identical to the original five walks.
+CITY_ROUTES = {**ROUTES, "hall-steps": "rain", "hall-descent": "rain"}
 
 
 # Water beside water (DEC-115). The port channel from the skiff line at SJ-01-arch, and the Home Valley river where it
@@ -215,11 +240,17 @@ def route(name):
         dx, dy = -200 * math.sin(angle), 200 * math.cos(angle)
         first = x - dx, y - dy, z, yaw, pitch
         return first, True, [[(x + dx, y + dy, z)], [first[:3]]]
-    if name == "hall":
-        points = (*capture.HALL[:-1], (311, 259, 10.9))
+    if name in HALL_APPROACHES:
+        points = (*HALL_APPROACHES[name], (311, 259, 10.9))
     else:
         points = (*(WALK if name == "street" else WALK[2:]), (282, 259, 10))
     marks = [capture.plan_to_ue(e, s, h + capture.EYE) for e, s, h in points]
+    if name == "hall-descent":
+        # Following the grade tilts too late to see the first nosing. Keep the
+        # same climb in reverse and look ahead at the next few treads.
+        back, _ = waypoints(marks[-1], flight(marks[-1], marks[-2::-1]))
+        back[-1] = marks[0]  # script() adds the final reach allowance for a held bearing
+        return (*marks[-1], 180., -43.5), True, [back]
     out = flight(marks[0], marks[1:])
     there, here = waypoints(marks[0], out)
     around, here = waypoints(here, turnaround())
@@ -248,7 +279,7 @@ def script(name, preset, condition, stem, *, extra=()):
         result["map"] = world_of(name)
     steps = result["steps"]
     steps.pop()  # quit_app
-    if name == "hall":
+    if name in HALL_APPROACHES:
         steps += capture.use_doors(HALL_DOORS)
         steps += [{"op": "assert_state", "target": "door_fully_open", "output": leaf, "flag": True}
                   for leaf in ("D4-02_Door_01", "D4-02_Door_02")]
@@ -432,7 +463,7 @@ def take(name, preset, condition, dry_run, *, extra=(), async_png=False, diagnos
         folder /= "diagnostics"
     folder /= stem
     evidence = record(folder, name, plan, preset, encoding, estimate, diagnostic=diagnostic, packaged=packaged)
-    frames = verify(folder, plan, preset, packaged=packaged, hall=name == "hall")
+    frames = verify(folder, plan, preset, packaged=packaged, hall=name in HALL_APPROACHES)
     hashes = {f: capture.digest(folder / f) for f in ["session.json", *plan["evidence"]]}
     with (folder / "manifest.json").open("x", encoding="utf-8") as out:
         json.dump({"schemaVersion": 1, "runId": stem, "route": name, "preset": preset, "condition": condition,
@@ -499,7 +530,8 @@ def record(folder, name, plan, preset, encoding, estimate, *, diagnostic, packag
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--preset", choices=[*capture.PRESETS, "both"], default="both")
-    parser.add_argument("--routes", help="all, water or comma-separated " + ", ".join([*ROUTES, *WATER]))
+    defaults = {**CITY_ROUTES, **WATER}
+    parser.add_argument("--routes", help="all, water or comma-separated " + ", ".join(defaults))
     parser.add_argument("--condition", help="override route defaults, e.g. dawn, rain, noon-nohaze or rain-nolamps")
     parser.add_argument("--fixed-ev", type=float, help="hold EV100 between -10 and 20 and disable local exposure")
     parser.add_argument("--neutral", action="store_true", help="apply the neutral lighting-only viewport override")
@@ -523,7 +555,6 @@ def main(argv=None):
         extra.append("-MurimNeutral")
     if args.routes is None:
         args.routes = "axis,gate" if args.stage_a else "gate,axis,hall"
-    defaults = {**ROUTES, **WATER}
     routes = list({"all": ROUTES, "water": WATER}.get(args.routes, args.routes.split(",")))
     if not set(routes) <= defaults.keys() or len(set(routes)) != len(routes):
         parser.error("unknown or repeated route")

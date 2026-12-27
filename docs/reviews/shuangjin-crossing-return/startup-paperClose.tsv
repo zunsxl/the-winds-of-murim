@@ -1,0 +1,217 @@
+tier	view	condition	frame	patch	n	r	g	b	y10	y50	y90	pctY250	pctRGB255
+epic	craft-D4-lantern-50cm	rain	411	Paper_Lantern	409402	255.00	255.00	251.00	160.72	254.71	255.00	70.78	30.63
+epic	craft-D4-lantern-50cm	rain	411	Bamboo	49388	255.00	244.00	212.00	83.16	243.96	255.00	42.05	13.77
+epic	craft-D4-lantern-50cm	rain	411	blind_Bamboo	332498	255.00	254.00	243.00	219.54	253.42	255.00	62.25	29.85
+epic	craft-D4-lantern-50cm	rain	411	Cloth_Ochre	18503	255.00	247.00	222.00	47.08	246.90	252.41	41.38	0.00
+epic	craft-D4-lantern-50cm	rain	411	old cosine>0.6	134985	255.00	255.00	255.00	254.93	255.00	255.00	97.04	84.34
+epic	craft-D4-lantern-50cm	rain	411	old cosine<=0	73180	196.00	139.00	84.00	80.49	147.01	241.59	0.57	0.00
+epic	craft-D4-lantern-50cm	rain	411	offset cosine<=0	339328	255.00	255.00	252.00	178.21	254.78	255.00	73.26	36.71
+epic	craft-D4-lantern-50cm	rain-noemission	1297	Paper_Lantern	409402	255.00	255.00	251.00	144.07	254.71	255.00	70.57	30.46
+epic	craft-D4-lantern-50cm	rain-noemission	1297	Bamboo	49388	255.00	244.00	212.00	83.18	244.03	255.00	42.04	13.75
+epic	craft-D4-lantern-50cm	rain-noemission	1297	blind_Bamboo	332498	255.00	254.00	243.00	219.53	253.42	255.00	62.23	29.84
+epic	craft-D4-lantern-50cm	rain-noemission	1297	Cloth_Ochre	18503	255.00	247.00	222.00	47.09	246.90	252.49	41.43	0.00
+epic	craft-D4-lantern-50cm	rain-noemission	1297	old cosine>0.6	134985	255.00	255.00	255.00	254.93	255.00	255.00	97.04	84.11
+epic	craft-D4-lantern-50cm	rain-noemission	1297	old cosine<=0	73180	176.00	116.00	64.00	54.29	125.07	240.73	0.46	0.00
+epic	craft-D4-lantern-50cm	rain-noemission	1297	offset cosine<=0	339328	255.00	255.00	252.00	169.84	254.78	255.00	73.06	36.53
+epic	craft-D4-lantern-50cm	rain-nolamps	2183	Paper_Lantern	409402	116.00	88.00	59.00	60.16	92.00	117.85	0.00	0.00
+epic	craft-D4-lantern-50cm	rain-nolamps	2183	Bamboo	49388	19.00	19.00	18.00	12.86	19.14	37.57	0.00	0.00
+epic	craft-D4-lantern-50cm	rain-nolamps	2183	blind_Bamboo	332498	16.00	17.00	16.00	12.86	16.72	32.36	0.00	0.00
+epic	craft-D4-lantern-50cm	rain-nolamps	2183	Cloth_Ochre	18503	34.00	31.00	25.00	24.21	31.20	35.34	0.00	0.00
+epic	craft-D4-lantern-50cm	rain-nolamps	2183	old cosine>0.6	134985	112.00	87.00	59.00	61.60	90.01	111.56	0.00	0.00
+epic	craft-D4-lantern-50cm	rain-nolamps	2183	old cosine<=0	73180	102.00	75.00	48.00	51.46	79.15	97.42	0.00	0.00
+epic	craft-D4-lantern-50cm	rain-nolamps	2183	offset cosine<=0	339328	113.00	86.00	57.00	58.67	89.86	114.35	0.00	0.00
+epic	craft-D4-lantern-50cm	rain-nobloom	3069	Paper_Lantern	409402	255.00	255.00	251.00	150.93	254.71	255.00	70.44	29.90
+epic	craft-D4-lantern-50cm	rain-nobloom	3069	Bamboo	49388	255.00	242.00	208.00	49.43	242.31	255.00	41.20	13.36
+epic	craft-D4-lantern-50cm	rain-nobloom	3069	blind_Bamboo	332498	255.00	254.00	243.00	217.46	253.42	255.00	61.64	29.64
+epic	craft-D4-lantern-50cm	rain-nobloom	3069	Cloth_Ochre	18503	255.00	247.00	221.00	40.67	246.82	252.41	40.68	0.00
+epic	craft-D4-lantern-50cm	rain-nobloom	3069	old cosine>0.6	134985	255.00	255.00	255.00	254.93	255.00	255.00	97.01	83.04
+epic	craft-D4-lantern-50cm	rain-nobloom	3069	old cosine<=0	73180	189.00	133.00	81.00	73.57	141.15	241.52	0.47	0.00
+epic	craft-D4-lantern-50cm	rain-nobloom	3069	offset cosine<=0	339328	255.00	255.00	252.00	166.48	254.78	255.00	72.92	35.91
+epic	craft-D4-lantern-100cm	rain	644	Paper_Lantern	129716	255.00	255.00	250.00	138.65	254.64	255.00	67.58	30.15
+epic	craft-D4-lantern-100cm	rain	644	Bamboo	15284	255.00	244.00	213.00	61.35	244.10	255.00	43.05	13.65
+epic	craft-D4-lantern-100cm	rain	644	blind_Bamboo	274694	255.00	244.00	214.00	126.37	244.24	255.00	42.37	23.70
+epic	craft-D4-lantern-100cm	rain	644	Cloth_Ochre	9938	255.00	250.00	230.00	104.94	249.62	252.34	48.04	0.00
+epic	craft-D4-lantern-100cm	rain	644	old cosine>0.6	42999	255.00	255.00	255.00	254.93	255.00	255.00	95.71	83.17
+epic	craft-D4-lantern-100cm	rain	644	old cosine<=0	26035	187.00	131.00	79.00	84.97	139.16	241.67	0.88	0.00
+epic	craft-D4-lantern-100cm	rain	644	offset cosine<=0	110061	255.00	255.00	251.00	154.98	254.71	255.00	69.62	35.37
+epic	craft-D4-lantern-100cm	rain-noemission	1530	Paper_Lantern	129716	255.00	255.00	250.00	116.07	254.64	255.00	67.39	30.04
+epic	craft-D4-lantern-100cm	rain-noemission	1530	Bamboo	15284	255.00	244.00	213.00	57.64	244.10	255.00	43.12	13.62
+epic	craft-D4-lantern-100cm	rain-noemission	1530	blind_Bamboo	274694	255.00	244.00	214.00	126.73	244.39	255.00	42.35	23.66
+epic	craft-D4-lantern-100cm	rain-noemission	1530	Cloth_Ochre	9938	255.00	250.00	230.00	105.09	249.62	252.34	48.04	0.00
+epic	craft-D4-lantern-100cm	rain-noemission	1530	old cosine>0.6	42999	255.00	255.00	255.00	254.93	255.00	255.00	95.69	83.08
+epic	craft-D4-lantern-100cm	rain-noemission	1530	old cosine<=0	26035	166.00	108.00	59.00	59.64	116.58	241.38	0.77	0.00
+epic	craft-D4-lantern-100cm	rain-noemission	1530	offset cosine<=0	110061	255.00	255.00	251.00	139.91	254.71	255.00	69.46	35.26
+epic	craft-D4-lantern-100cm	rain-nolamps	2416	Paper_Lantern	129716	117.00	88.00	58.00	59.02	92.00	118.13	0.00	0.00
+epic	craft-D4-lantern-100cm	rain-nolamps	2416	Bamboo	15284	20.00	20.00	19.00	13.57	20.25	39.57	0.00	0.00
+epic	craft-D4-lantern-100cm	rain-nolamps	2416	blind_Bamboo	274694	26.00	28.00	25.00	14.79	27.29	37.29	0.00	0.00
+epic	craft-D4-lantern-100cm	rain-nolamps	2416	Cloth_Ochre	9938	36.00	33.00	26.00	27.56	33.13	36.49	0.00	0.00
+epic	craft-D4-lantern-100cm	rain-nolamps	2416	old cosine>0.6	42999	114.00	87.00	58.00	63.09	90.72	113.21	0.00	0.00
+epic	craft-D4-lantern-100cm	rain-nolamps	2416	old cosine<=0	26035	103.00	76.00	48.00	49.67	79.72	99.35	0.00	0.00
+epic	craft-D4-lantern-100cm	rain-nolamps	2416	offset cosine<=0	110061	114.00	86.00	57.00	57.81	90.00	114.92	0.00	0.00
+epic	craft-D4-lantern-100cm	rain-nobloom	3302	Paper_Lantern	129716	255.00	255.00	250.00	125.87	254.64	255.00	67.23	29.55
+epic	craft-D4-lantern-100cm	rain-nobloom	3302	Bamboo	15284	255.00	242.00	209.00	41.31	242.45	255.00	41.83	13.00
+epic	craft-D4-lantern-100cm	rain-nobloom	3302	blind_Bamboo	274694	255.00	244.00	212.00	121.65	244.03	255.00	41.93	23.47
+epic	craft-D4-lantern-100cm	rain-nobloom	3302	Cloth_Ochre	9938	255.00	250.00	230.00	96.77	249.62	252.34	46.27	0.00
+epic	craft-D4-lantern-100cm	rain-nobloom	3302	old cosine>0.6	42999	255.00	255.00	255.00	254.93	255.00	255.00	95.64	81.94
+epic	craft-D4-lantern-100cm	rain-nobloom	3302	old cosine<=0	26035	174.00	120.00	72.00	72.56	128.00	241.52	0.73	0.00
+epic	craft-D4-lantern-100cm	rain-nobloom	3302	offset cosine<=0	110061	255.00	255.00	251.00	141.79	254.71	255.00	69.30	34.70
+epic	district-D4-room-in	rain	918	inner lamp	368	255.00	255.00	245.00	237.83	254.28	254.71	69.57	0.00
+epic	district-D4-room-in	rain	918	caddies	7154	138.00	106.00	67.00	30.83	109.65	174.60	0.00	0.00
+epic	district-D4-room-in	rain	918	sill	5104	146.00	113.00	82.00	99.16	118.14	148.88	0.00	0.00
+epic	district-D4-room-in	rain	918	header	2688	38.00	26.00	20.00	26.26	28.12	29.33	0.00	0.00
+epic	district-D4-room-in	rain	918	lattice	19431	62.00	40.00	26.00	26.54	43.67	48.59	0.00	0.00
+epic	district-D4-room-in	rain	918	tassel	372	255.00	236.50	193.50	51.86	237.33	252.27	23.66	0.00
+epic	district-D4-room-in	rain	918	Paper_Lantern	6668	255.00	255.00	253.00	234.94	254.86	255.00	81.93	38.51
+epic	district-D4-room-in	rain	918	Bamboo	568	255.00	255.00	252.00	169.90	254.78	255.00	73.59	33.10
+epic	district-D4-room-in	rain	918	blind_Bamboo	16300	252.00	224.00	166.00	103.95	225.91	255.00	30.50	16.67
+epic	district-D4-room-in	rain	918	Cloth_Ochre	353	255.00	245.00	213.00	176.08	244.82	252.27	25.50	0.00
+epic	district-D4-room-in	rain	918	old cosine>0.6	2730	255.00	255.00	255.00	254.93	255.00	255.00	100.00	88.28
+epic	district-D4-room-in	rain	918	old cosine<=0	834	239.00	191.00	121.00	108.17	196.05	247.90	4.80	0.00
+epic	district-D4-room-in	rain	918	offset cosine<=0	5958	255.00	255.00	254.00	239.80	254.93	255.00	83.47	43.05
+epic	district-D4-room-in	rain-noemission	1804	inner lamp	368	255.00	255.00	245.00	236.34	254.28	254.71	69.29	0.00
+epic	district-D4-room-in	rain-noemission	1804	caddies	7154	138.00	106.00	67.00	30.83	109.74	174.35	0.00	0.00
+epic	district-D4-room-in	rain-noemission	1804	sill	5104	146.00	113.00	82.00	98.94	117.88	148.76	0.00	0.00
+epic	district-D4-room-in	rain-noemission	1804	header	2688	38.00	26.00	20.00	26.19	28.12	29.33	0.00	0.00
+epic	district-D4-room-in	rain-noemission	1804	lattice	19431	59.00	38.00	24.00	26.54	41.53	46.02	0.00	0.00
+epic	district-D4-room-in	rain-noemission	1804	tassel	372	255.00	237.00	194.50	51.92	237.76	252.27	23.39	0.00
+epic	district-D4-room-in	rain-noemission	1804	Paper_Lantern	6668	255.00	255.00	253.00	234.33	254.86	255.00	81.60	38.36
+epic	district-D4-room-in	rain-noemission	1804	Bamboo	568	255.00	255.00	252.00	167.59	254.78	255.00	73.59	33.27
+epic	district-D4-room-in	rain-noemission	1804	blind_Bamboo	16300	252.00	224.00	167.00	104.01	226.05	255.00	30.49	16.68
+epic	district-D4-room-in	rain-noemission	1804	Cloth_Ochre	353	255.00	245.00	213.00	177.73	244.74	252.27	25.21	0.00
+epic	district-D4-room-in	rain-noemission	1804	old cosine>0.6	2730	255.00	255.00	255.00	254.93	255.00	255.00	100.00	87.91
+epic	district-D4-room-in	rain-noemission	1804	old cosine<=0	834	238.00	186.00	114.00	90.84	191.82	247.81	4.44	0.00
+epic	district-D4-room-in	rain-noemission	1804	offset cosine<=0	5958	255.00	255.00	254.00	239.36	254.93	255.00	83.27	42.88
+epic	district-D4-room-in	rain-nolamps	2690	inner lamp	368	133.00	99.00	64.00	86.62	103.67	115.32	0.00	0.00
+epic	district-D4-room-in	rain-nolamps	2690	caddies	7154	28.00	32.00	31.00	13.72	31.30	57.15	0.00	0.00
+epic	district-D4-room-in	rain-nolamps	2690	sill	5104	31.00	37.00	42.00	32.23	36.09	47.94	0.00	0.00
+epic	district-D4-room-in	rain-nolamps	2690	header	2688	14.00	16.00	17.00	14.65	15.65	15.93	0.00	0.00
+epic	district-D4-room-in	rain-nolamps	2690	lattice	19431	19.00	19.00	18.00	11.65	18.93	24.86	0.00	0.00
+epic	district-D4-room-in	rain-nolamps	2690	tassel	372	33.00	30.00	24.00	11.86	30.20	33.13	0.00	0.00
+epic	district-D4-room-in	rain-nolamps	2690	Paper_Lantern	6668	125.00	95.00	63.00	65.44	98.93	120.78	0.00	0.00
+epic	district-D4-room-in	rain-nolamps	2690	Bamboo	568	48.00	40.00	30.00	21.74	41.44	65.04	0.00	0.00
+epic	district-D4-room-in	rain-nolamps	2690	blind_Bamboo	16300	28.00	29.00	25.00	18.72	28.50	36.50	0.00	0.00
+epic	district-D4-room-in	rain-nolamps	2690	Cloth_Ochre	353	34.00	31.00	25.00	26.06	31.13	33.13	0.00	0.00
+epic	district-D4-room-in	rain-nolamps	2690	old cosine>0.6	2730	133.00	101.00	68.00	86.00	105.56	120.20	0.00	0.00
+epic	district-D4-room-in	rain-nolamps	2690	old cosine<=0	834	90.00	67.00	43.00	48.48	69.94	90.28	0.00	0.00
+epic	district-D4-room-in	rain-nolamps	2690	offset cosine<=0	5958	124.00	94.00	62.00	65.16	98.21	118.42	0.00	0.00
+epic	district-D4-room-in	rain-nobloom	3576	inner lamp	368	255.00	255.00	245.00	237.22	254.28	254.71	69.02	0.00
+epic	district-D4-room-in	rain-nobloom	3576	caddies	7154	137.00	105.00	66.00	28.69	108.29	173.67	0.00	0.00
+epic	district-D4-room-in	rain-nobloom	3576	sill	5104	145.00	112.00	81.00	97.57	116.46	147.88	0.00	0.00
+epic	district-D4-room-in	rain-nobloom	3576	header	2688	31.00	22.00	19.00	21.56	23.48	24.91	0.00	0.00
+epic	district-D4-room-in	rain-nobloom	3576	lattice	19431	46.00	31.00	23.00	14.64	33.54	43.39	0.00	0.00
+epic	district-D4-room-in	rain-nobloom	3576	tassel	372	255.00	237.00	194.00	14.64	237.72	252.26	22.85	0.00
+epic	district-D4-room-in	rain-nobloom	3576	Paper_Lantern	6668	255.00	255.00	253.00	233.11	254.86	255.00	81.39	37.84
+epic	district-D4-room-in	rain-nobloom	3576	Bamboo	568	255.00	255.00	252.00	158.03	254.78	255.00	73.24	32.92
+epic	district-D4-room-in	rain-nobloom	3576	blind_Bamboo	16300	252.00	223.00	163.00	92.32	224.62	255.00	30.23	16.44
+epic	district-D4-room-in	rain-nobloom	3576	Cloth_Ochre	353	255.00	244.00	213.00	176.55	244.10	252.26	24.08	0.00
+epic	district-D4-room-in	rain-nobloom	3576	old cosine>0.6	2730	255.00	255.00	255.00	254.93	255.00	255.00	100.00	87.03
+epic	district-D4-room-in	rain-nobloom	3576	old cosine<=0	834	235.00	181.50	114.00	89.38	187.75	247.83	4.32	0.00
+epic	district-D4-room-in	rain-nobloom	3576	offset cosine<=0	5958	255.00	255.00	253.00	238.81	254.86	255.00	83.08	42.33
+low	craft-D4-lantern-50cm	rain	411	Paper_Lantern	230280	255.00	255.00	251.00	132.32	254.71	255.00	70.47	29.98
+low	craft-D4-lantern-50cm	rain	411	Bamboo	27787	255.00	240.00	202.00	63.58	240.45	255.00	40.15	12.68
+low	craft-D4-lantern-50cm	rain	411	blind_Bamboo	187043	255.00	252.00	235.00	198.02	251.41	255.00	52.83	26.56
+low	craft-D4-lantern-50cm	rain	411	Cloth_Ochre	10375	255.00	249.00	227.00	43.76	248.69	252.41	46.25	0.00
+low	craft-D4-lantern-50cm	rain	411	old cosine>0.6	75910	255.00	255.00	255.00	254.93	255.00	255.00	96.79	83.00
+low	craft-D4-lantern-50cm	rain	411	old cosine<=0	41149	176.00	126.00	78.00	72.31	132.88	240.81	0.51	0.00
+low	craft-D4-lantern-50cm	rain	411	offset cosine<=0	190857	255.00	255.00	252.00	150.51	254.78	255.00	72.97	35.97
+low	craft-D4-lantern-50cm	rain-noemission	1297	Paper_Lantern	230280	255.00	255.00	251.00	109.96	254.71	255.00	70.24	29.76
+low	craft-D4-lantern-50cm	rain-noemission	1297	Bamboo	27787	255.00	240.00	202.00	62.91	240.37	255.00	40.16	12.78
+low	craft-D4-lantern-50cm	rain-noemission	1297	blind_Bamboo	187043	255.00	252.00	235.00	198.03	251.41	255.00	52.89	26.47
+low	craft-D4-lantern-50cm	rain-noemission	1297	Cloth_Ochre	10375	255.00	249.00	227.00	43.68	248.69	252.41	46.72	0.00
+low	craft-D4-lantern-50cm	rain-noemission	1297	old cosine>0.6	75910	255.00	255.00	255.00	254.93	255.00	255.00	96.79	82.65
+low	craft-D4-lantern-50cm	rain-noemission	1297	old cosine<=0	41149	149.00	98.00	57.00	40.47	105.67	240.30	0.43	0.00
+low	craft-D4-lantern-50cm	rain-noemission	1297	offset cosine<=0	190857	255.00	255.00	252.00	133.79	254.78	255.00	72.76	35.74
+low	craft-D4-lantern-50cm	rain-nolamps	2183	Paper_Lantern	230280	118.00	92.00	64.00	70.10	95.51	117.57	0.00	0.00
+low	craft-D4-lantern-50cm	rain-nolamps	2183	Bamboo	27787	34.00	36.00	34.00	14.79	35.43	51.21	0.00	0.00
+low	craft-D4-lantern-50cm	rain-nolamps	2183	blind_Bamboo	187043	23.00	25.00	25.00	14.79	24.57	37.21	0.00	0.00
+low	craft-D4-lantern-50cm	rain-nolamps	2183	Cloth_Ochre	10375	41.00	37.00	30.00	31.99	37.27	40.27	0.00	0.00
+low	craft-D4-lantern-50cm	rain-nolamps	2183	old cosine>0.6	75910	116.00	92.00	66.00	74.68	95.66	112.79	0.00	0.00
+low	craft-D4-lantern-50cm	rain-nolamps	2183	old cosine<=0	41149	104.00	78.00	52.00	59.26	81.73	98.57	0.00	0.00
+low	craft-D4-lantern-50cm	rain-nolamps	2183	offset cosine<=0	190857	116.00	91.00	64.00	69.59	94.08	115.00	0.00	0.00
+low	craft-D4-lantern-50cm	rain-nobloom	3069	Paper_Lantern	230280	255.00	255.00	251.00	120.38	254.71	255.00	70.25	29.57
+low	craft-D4-lantern-50cm	rain-nobloom	3069	Bamboo	27787	255.00	238.00	198.00	26.43	238.80	255.00	39.66	12.54
+low	craft-D4-lantern-50cm	rain-nobloom	3069	blind_Bamboo	187043	255.00	252.00	235.00	191.51	251.41	255.00	52.57	26.33
+low	craft-D4-lantern-50cm	rain-nobloom	3069	Cloth_Ochre	10375	255.00	249.00	227.00	35.13	248.69	252.41	46.30	0.00
+low	craft-D4-lantern-50cm	rain-nobloom	3069	old cosine>0.6	75910	255.00	255.00	255.00	254.93	255.00	255.00	96.74	82.29
+low	craft-D4-lantern-50cm	rain-nobloom	3069	old cosine<=0	41149	168.00	119.00	74.00	63.04	126.04	240.66	0.45	0.00
+low	craft-D4-lantern-50cm	rain-nobloom	3069	offset cosine<=0	190857	255.00	255.00	252.00	141.78	254.78	255.00	72.75	35.53
+low	craft-D4-lantern-100cm	rain	644	Paper_Lantern	72977	255.00	255.00	250.00	115.10	254.64	255.00	67.08	29.40
+low	craft-D4-lantern-100cm	rain	644	Bamboo	8593	255.00	240.00	204.00	55.82	240.73	255.00	41.51	12.14
+low	craft-D4-lantern-100cm	rain	644	blind_Bamboo	154518	255.00	238.00	197.00	111.87	238.65	255.00	36.74	20.58
+low	craft-D4-lantern-100cm	rain	644	Cloth_Ochre	5598	255.00	250.00	230.00	70.10	249.62	252.34	46.46	0.00
+low	craft-D4-lantern-100cm	rain	644	old cosine>0.6	24202	255.00	255.00	255.00	254.86	255.00	255.00	95.16	81.56
+low	craft-D4-lantern-100cm	rain	644	old cosine<=0	14642	165.00	118.00	74.00	77.08	124.67	241.45	0.79	0.00
+low	craft-D4-lantern-100cm	rain	644	offset cosine<=0	61927	255.00	255.00	251.00	121.53	254.71	255.00	69.14	34.51
+low	craft-D4-lantern-100cm	rain-noemission	1530	Paper_Lantern	72977	255.00	255.00	250.00	91.16	254.64	255.00	66.92	29.32
+low	craft-D4-lantern-100cm	rain-noemission	1530	Bamboo	8593	255.00	241.00	205.00	52.78	241.30	255.00	41.37	12.17
+low	craft-D4-lantern-100cm	rain-noemission	1530	blind_Bamboo	154518	255.00	238.00	197.00	112.74	238.58	255.00	36.62	20.51
+low	craft-D4-lantern-100cm	rain-noemission	1530	Cloth_Ochre	5598	255.00	250.00	230.00	70.75	249.62	252.34	46.41	0.00
+low	craft-D4-lantern-100cm	rain-noemission	1530	old cosine>0.6	24202	255.00	255.00	255.00	254.86	255.00	255.00	95.16	81.42
+low	craft-D4-lantern-100cm	rain-noemission	1530	old cosine<=0	14642	134.00	88.00	53.00	46.10	95.36	240.52	0.66	0.00
+low	craft-D4-lantern-100cm	rain-noemission	1530	offset cosine<=0	61927	255.00	255.00	251.00	101.27	254.71	255.00	69.01	34.44
+low	craft-D4-lantern-100cm	rain-nolamps	2416	Paper_Lantern	72977	119.00	93.00	65.00	69.04	96.29	118.42	0.00	0.00
+low	craft-D4-lantern-100cm	rain-nolamps	2416	Bamboo	8593	34.00	35.00	33.00	16.44	34.57	50.60	0.00	0.00
+low	craft-D4-lantern-100cm	rain-nolamps	2416	blind_Bamboo	154518	33.00	34.00	29.00	15.79	33.43	60.86	0.00	0.00
+low	craft-D4-lantern-100cm	rain-nolamps	2416	Cloth_Ochre	5598	43.00	39.00	31.00	29.28	39.20	42.13	0.00	0.00
+low	craft-D4-lantern-100cm	rain-nolamps	2416	old cosine>0.6	24202	119.00	95.00	68.00	75.87	97.86	115.07	0.00	0.00
+low	craft-D4-lantern-100cm	rain-nolamps	2416	old cosine<=0	14642	104.00	79.00	52.00	57.90	82.29	100.70	0.00	0.00
+low	craft-D4-lantern-100cm	rain-nolamps	2416	offset cosine<=0	61927	117.00	91.00	64.00	68.60	95.00	116.06	0.00	0.00
+low	craft-D4-lantern-100cm	rain-nobloom	3302	Paper_Lantern	72977	255.00	255.00	250.00	89.43	254.64	255.00	66.91	29.10
+low	craft-D4-lantern-100cm	rain-nobloom	3302	Bamboo	8593	255.00	239.00	200.00	24.57	239.51	255.00	40.52	11.66
+low	craft-D4-lantern-100cm	rain-nobloom	3302	blind_Bamboo	154518	255.00	237.00	196.00	104.03	237.87	255.00	36.44	20.50
+low	craft-D4-lantern-100cm	rain-nobloom	3302	Cloth_Ochre	5598	255.00	250.00	230.00	54.50	249.62	252.34	46.32	0.00
+low	craft-D4-lantern-100cm	rain-nobloom	3302	old cosine>0.6	24202	255.00	255.00	255.00	254.86	255.00	255.00	95.18	80.93
+low	craft-D4-lantern-100cm	rain-nobloom	3302	old cosine<=0	14642	150.00	108.00	68.00	62.52	113.92	240.73	0.69	0.00
+low	craft-D4-lantern-100cm	rain-nobloom	3302	offset cosine<=0	61927	255.00	255.00	251.00	89.65	254.71	255.00	68.99	34.15
+low	district-D4-room-in	rain	918	inner lamp	204	255.00	254.50	244.00	235.33	253.85	254.71	68.14	0.00
+low	district-D4-room-in	rain	918	caddies	4033	128.00	100.00	64.00	40.71	103.30	164.36	0.00	0.00
+low	district-D4-room-in	rain	918	sill	2868	138.00	110.00	85.00	96.36	114.01	148.22	0.00	0.00
+low	district-D4-room-in	rain	918	header	1440	28.00	25.00	23.00	23.57	25.28	26.29	0.00	0.00
+low	district-D4-room-in	rain	918	lattice	10925	52.00	41.00	32.00	26.34	43.11	48.05	0.00	0.00
+low	district-D4-room-in	rain	918	tassel	207	255.00	241.00	203.00	49.74	241.23	251.44	18.36	0.00
+low	district-D4-room-in	rain	918	Paper_Lantern	3747	255.00	255.00	253.00	233.35	254.86	255.00	81.16	38.32
+low	district-D4-room-in	rain	918	Bamboo	324	255.00	255.00	252.00	163.06	254.78	255.00	74.38	33.33
+low	district-D4-room-in	rain	918	blind_Bamboo	9172	250.00	218.00	158.00	91.43	220.61	255.00	28.03	16.21
+low	district-D4-room-in	rain	918	Cloth_Ochre	188	255.00	243.00	209.00	163.22	243.10	251.48	20.21	0.00
+low	district-D4-room-in	rain	918	old cosine>0.6	1544	255.00	255.00	255.00	254.93	255.00	255.00	100.00	87.69
+low	district-D4-room-in	rain	918	old cosine<=0	475	233.00	185.00	119.00	87.19	190.30	246.97	3.79	0.00
+low	district-D4-room-in	rain	918	offset cosine<=0	3350	255.00	255.00	253.00	237.94	254.86	255.00	82.66	42.87
+low	district-D4-room-in	rain-noemission	1804	inner lamp	204	255.00	254.00	244.00	233.85	253.49	254.71	69.12	0.00
+low	district-D4-room-in	rain-noemission	1804	caddies	4033	129.00	100.00	64.00	40.63	103.25	164.07	0.00	0.00
+low	district-D4-room-in	rain-noemission	1804	sill	2868	138.00	110.00	85.00	96.02	114.01	148.20	0.00	0.00
+low	district-D4-room-in	rain-noemission	1804	header	1440	28.00	25.00	23.00	23.57	25.28	26.28	0.00	0.00
+low	district-D4-room-in	rain-noemission	1804	lattice	10925	50.00	39.00	31.00	26.34	41.20	45.39	0.00	0.00
+low	district-D4-room-in	rain-noemission	1804	tassel	207	255.00	240.00	200.00	49.74	240.30	251.48	20.77	0.00
+low	district-D4-room-in	rain-noemission	1804	Paper_Lantern	3747	255.00	255.00	253.00	231.75	254.86	255.00	81.08	37.90
+low	district-D4-room-in	rain-noemission	1804	Bamboo	324	255.00	255.00	252.00	150.67	254.78	255.00	74.07	33.02
+low	district-D4-room-in	rain-noemission	1804	blind_Bamboo	9172	250.00	218.00	158.00	90.95	220.62	255.00	28.03	16.28
+low	district-D4-room-in	rain-noemission	1804	Cloth_Ochre	188	255.00	243.00	208.50	156.88	243.02	251.48	22.34	0.00
+low	district-D4-room-in	rain-noemission	1804	old cosine>0.6	1544	255.00	255.00	255.00	254.93	255.00	255.00	100.00	87.44
+low	district-D4-room-in	rain-noemission	1804	old cosine<=0	475	232.00	178.00	110.00	66.95	184.64	246.94	3.79	0.00
+low	district-D4-room-in	rain-noemission	1804	offset cosine<=0	3350	255.00	255.00	253.00	237.07	254.86	255.00	82.72	42.39
+low	district-D4-room-in	rain-nolamps	2690	inner lamp	204	137.00	105.00	71.00	92.88	109.42	119.54	0.00	0.00
+low	district-D4-room-in	rain-nolamps	2690	caddies	4033	30.00	36.00	38.00	20.87	34.44	47.78	0.00	0.00
+low	district-D4-room-in	rain-nolamps	2690	sill	2868	45.00	53.00	58.00	44.66	51.66	56.66	0.00	0.00
+low	district-D4-room-in	rain-nolamps	2690	header	1440	20.00	21.00	22.00	19.57	20.86	22.65	0.00	0.00
+low	district-D4-room-in	rain-nolamps	2690	lattice	10925	30.00	31.00	29.00	16.00	30.86	38.57	0.00	0.00
+low	district-D4-room-in	rain-nolamps	2690	tassel	207	31.00	29.00	25.00	17.80	29.06	35.13	0.00	0.00
+low	district-D4-room-in	rain-nolamps	2690	Paper_Lantern	3747	129.00	101.00	70.00	71.49	105.21	120.52	0.00	0.00
+low	district-D4-room-in	rain-nolamps	2690	Bamboo	324	65.00	54.00	42.00	37.86	55.58	76.81	0.00	0.00
+low	district-D4-room-in	rain-nolamps	2690	blind_Bamboo	9172	42.00	44.00	39.00	22.72	43.03	53.22	0.00	0.00
+low	district-D4-room-in	rain-nolamps	2690	Cloth_Ochre	188	32.00	30.00	25.00	24.21	29.99	35.13	0.00	0.00
+low	district-D4-room-in	rain-nolamps	2690	old cosine>0.6	1544	136.00	107.00	75.00	94.73	111.00	121.54	0.00	0.00
+low	district-D4-room-in	rain-nolamps	2690	old cosine<=0	475	90.00	69.00	46.00	54.19	71.88	90.29	0.00	0.00
+low	district-D4-room-in	rain-nolamps	2690	offset cosine<=0	3350	129.00	101.00	70.00	71.66	104.86	119.28	0.00	0.00
+low	district-D4-room-in	rain-nobloom	3576	inner lamp	204	255.00	255.00	244.00	235.28	254.21	254.71	68.63	0.00
+low	district-D4-room-in	rain-nobloom	3576	caddies	4033	127.00	99.00	64.00	39.37	102.95	163.99	0.00	0.00
+low	district-D4-room-in	rain-nobloom	3576	sill	2868	137.00	109.00	85.00	95.73	113.25	147.87	0.00	0.00
+low	district-D4-room-in	rain-nobloom	3576	header	1440	19.00	21.00	22.00	18.93	20.65	22.57	0.00	0.00
+low	district-D4-room-in	rain-nobloom	3576	lattice	10925	38.00	34.00	30.00	16.65	34.77	43.49	0.00	0.00
+low	district-D4-room-in	rain-nobloom	3576	tassel	207	255.00	240.00	202.00	34.08	240.45	251.44	19.32	0.00
+low	district-D4-room-in	rain-nobloom	3576	Paper_Lantern	3747	255.00	255.00	253.00	231.64	254.86	255.00	80.92	37.55
+low	district-D4-room-in	rain-nobloom	3576	Bamboo	324	255.00	255.00	252.00	155.08	254.78	255.00	74.07	32.41
+low	district-D4-room-in	rain-nobloom	3576	blind_Bamboo	9172	249.00	217.00	155.00	79.59	219.33	255.00	28.01	16.05
+low	district-D4-room-in	rain-nobloom	3576	Cloth_Ochre	188	255.00	243.00	209.00	155.19	243.10	251.48	21.28	0.00
+low	district-D4-room-in	rain-nobloom	3576	old cosine>0.6	1544	255.00	255.00	255.00	254.93	255.00	255.00	100.00	86.79
+low	district-D4-room-in	rain-nobloom	3576	old cosine<=0	475	229.00	179.00	114.00	62.08	184.80	246.90	3.79	0.00
+low	district-D4-room-in	rain-nobloom	3576	offset cosine<=0	3350	255.00	255.00	253.00	236.22	254.86	255.00	82.51	42.00

@@ -88,15 +88,37 @@ class GalleryTests(unittest.TestCase):
         for cover in frame.load_city()["covers"]:
             with self.subTest(cover["id"]), patch.object(works, "save") as save:
                 works.west_walk() if cover["id"] == "West walk" else works.tea_gallery(ground.height)
-                mesh = save.call_args.args[2]
-                v = np.vstack(mesh.v) * [1, -1, 1] + [225, 275, 0]
-                # Long beams have no vertices over the walk, so sample along every edge.
-                a = np.fromiter((i for f in mesh.faces for i in f), int)
-                b = np.fromiter((i for f in mesh.faces for i in f[1:] + f[:1]), int)
-                p = np.vstack([v[a] + (v[b] - v[a]) * t for t in np.linspace(0, 1, 9)])
-                low, ridge = check.cover_section(cover, p, ground.height)
+                faces = check.cover_faces(save.call_args.args[2])
+                low, ridge = check.cover_section(cover, faces, ground.height)
                 self.assertGreaterEqual(low, 3.2 if cover["id"] == "West walk" else cover["clear"])
                 self.assertLessEqual(ridge, cover["top"])
+
+    def test_beam_falling_across_either_edge_is_checked_at_the_edge(self):
+        cover = next(c for c in frame.load_city()["covers"] if c["id"] == "West walk")
+        # Original first tie. Nine evenly spaced samples per edge gave 3.204 m.
+        for sign in (-1, 1):
+            a, b = 280 + sign * (1.90 * 10 / 12), 280 + sign * 1.425
+            face = np.array([[[a, 247.416, 13.158], [a, 247.284, 13.158], [b, 247.284, 13.231575]]])
+            low, _ = check.cover_section(cover, face, ground.height)
+            self.assertAlmostEqual(low, 3.19672368, places=6)
+            with patch.object(check, "FAILED", []) as failed, patch("builtins.print"):
+                check.say_cover(cover, face, ground.height)
+                self.assertEqual(len(failed), 1)
+
+    def test_end_of_the_walk_can_cut_through_the_middle_of_a_face(self):
+        cover = next(c for c in frame.load_city()["covers"] if c["id"] == "West walk")
+        # The two corners of the entrance are strictly inside this triangle.
+        face = np.array([[[277., 246., 13.], [283., 246., 13.], [280., 260., 14.4]]])
+        low, ridge = check.cover_section(cover, face, ground.height)
+        self.assertAlmostEqual(low, 3.1)
+        self.assertAlmostEqual(ridge, 14.4)
+
+    def test_tea_gallery_checks_the_start_of_the_fall(self):
+        cover = next(c for c in frame.load_city()["covers"] if c["id"] == "Tea gallery")
+        # Each corner clears 3.4 m. At S218 the floor starts descending faster than the timber.
+        face = np.array([[[291.4, 216., 14.21], [293.6, 216., 14.21], [292.5, 222., 14.15]]])
+        low, _ = check.cover_section(cover, face, ground.height)
+        self.assertAlmostEqual(low, 3.39)
 
     def test_each_cover_needs_its_own_surveyed_height_and_only_the_west_walk_may_be_lower(self):
         self.assertEqual({k: v[0] for k, v in check.LOWER.items()}, {"West walk": 3.2})

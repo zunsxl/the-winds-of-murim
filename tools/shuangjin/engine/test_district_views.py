@@ -430,7 +430,7 @@ class StudySetTests(unittest.TestCase):
                 plans.append(capture.script("x", some, batch, "low"))
         plans += [presets.script(), presets.script(presets.LOW_CONTROL, 600),
                   capture.script("x", ["SJ-03-centre"], ["rain-nolamps"], "low"),
-                  *(motion_pass.script(name, "low", "night", "x") for name in motion_pass.ROUTES),
+                  *(motion_pass.script(name, "low", "night", "x") for name in motion_pass.CITY_ROUTES),
                   *({"steps": capture.motion_steps(name)} for name in capture.CLIPS)]
         shots = 0
         for plan in plans:

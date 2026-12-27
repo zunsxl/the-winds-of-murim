@@ -335,6 +335,10 @@ rough = lerp(rough, max(rough, .82), dirt*.6*(1. - metal));
 float silt = laidStone*(1. - .85*trod)*smoothstep(.24, .62, VC.r + (M2.b - .5)*.22 + (.5 - H)*.26);
 alb = lerp(alb, float3(.098, .083, .062)*(.8 + .4*De.b), silt*.55);
 rough = lerp(rough, .90, silt*.7);
+// Repeated footfall exposes the high grains of dirty stone. Leave the riser and mossy joints dark.
+float scour = TreadScour*smoothstep(.33, .62, wear)*smoothstep(.74, .96, up);
+scour *= smoothstep(.48, .64, VC.r)*(1. - smoothstep(.14, .26, VC.b));
+alb *= 1. + scour*lerp(.68, 1., H);
 // Scuffs lie in the free blue channel of the packed map, and only show underfoot.
 float scuff = ORM.b*laidStone*trod;
 alb = lerp(alb, alb*1.5 + .012, scuff*.55);
@@ -394,6 +398,7 @@ float spec = lerp(Spec, min(Spec, .02), wet*flat_);
 alb *= 1. - .34*wet*flat_;                                           // open boards take the same light as open stone
 #endif
 // 2. film: a thin skin on what cannot soak, broken by height and by the runs.
+float glaze = 0.;
 float film = saturate(wet*1.5 - .42)*(1. - .62*Porous)*smoothstep(1.25, .05, H*.70 + (M2.g - .5)*.25);
 #if SJ_GROUND
 // At a walking angle even half a skin returns more sky than dry stone returns light, so a filmed lane would look dry. Drawn as
@@ -404,10 +409,20 @@ film = 0.;                                                           // cloth, s
 #else
 film = saturate(film + saturate(wet*1.3 - .3)*.55*(1. - .5*Porous)*saturate(up*1.4)*smoothstep(-.35, 1.2, M1.g*.35 + (1. - H)*.6));
 film *= 1. - .96*flat_*smoothstep(.02, .22, H + (M2.g - .5)*.20);     // it drains into the grain and the joints of a board
+// A thin sheet of runoff catches the sky as it rolls over curved tile. Exclude the flat crest,
+// the vertical face and the dry returns under the eaves. roofs._strip adds .16 wear at each
+// lower edge. Use that gradient to keep the highlight narrow on the pans and let it break at moss.
+float crown = smoothstep(.28, .58, up)*(1. - smoothstep(.84, .985, up));
+glaze = Runoff*crown*smoothstep(.15, .245, VC.g)*(1. - mk)*smoothstep(.35, .88, wet);
+// Across a courtyard a whole course is a few pixels deep and every wet lip lands on the same rows. The pitch then
+// breaks into pale blocks that read as snow. Keep the bright edge for the eaves overhead and let the far roof settle.
+glaze *= lerp(1., .20, smoothstep(1400., 3200., dist));
+film = max(film, glaze*(.83 + .17*M2.g));
 film *= smoothstep(.45, .90, expo);                                    // a few blown drops under an eave make no skin
 #endif
 film = max(film, damp*.35);
 rough = lerp(rough, .20 + .05*M2.g, film*.86);
+rough = lerp(rough, min(rough, .15 + .085*M2.g), glaze*film);
 alb *= 1. - .22*film;
 nt.xy *= 1. - .45*film;
 #if SJ_GROUND
@@ -422,7 +437,12 @@ float level = catchment*PuddleGain;
 // The ground sinks in broad shallow basins that take no notice of joints. A slab's own level only nudges the edge.
 // Dirt and level affect basin depth. Neither can create a pool under a roof or on a vertical face.
 float basin = M1.a*.66 + M2.a*.22 + H*.05;
-float gutter = smoothstep(.42, .58, VC.r)*.34;
+// A shallower hollow interrupts the broad pool. Keep the same world-space height
+// on the laid flags and the grit between them. Leave cut drains at their own depth.
+basin += .10*(M2.g - .5)*(1. - smoothstep(0., .34, DrainDepth));
+// Only a cut drain should collect a ribbon of water. Grime on the edge of every slab and the gravel beneath
+// it also paint R above .42, even at the top of a crown. Let those take water from the basin alone.
+float gutter = smoothstep(.42, .58, VC.r)*DrainDepth;
 float nudge = .02*laid;
 float deepness = Puddle*.50*level + gutter + nudge - basin - .06;
 deepness = min(deepness, Puddle*1.5 - .06);                          // no rain, no pools, whatever the lean
@@ -436,19 +456,26 @@ float sunk = Puddle*.50*PuddleGain*smoothstep(.5, .95, expo) + gutter - basin - 
 float drowned = smoothstep(.0, .11, min(sunk, Puddle*1.5 - .06))*smoothstep(.5, .95, expo)*smoothstep(.12, .34, up)
               *(1. - smoothstep(.990, .999, up))*saturate(Slab*1.2)*levelGround;
 pool = max(pool, drowned*(1. - mk*.2));
-// Water lies level over a drowned bevel, whatever way the stone beneath it faces.
-float3 still = lerp(float3(0., 0., 1.), normalize(mul((MaterialFloat3x3)Parameters.TangentToWorld, float3(0., 0., 1.))), drowned);
-float t1 = frac(Phase*1.25 + R.a), t2 = frac(Phase*1.25 + R.a + .53);
+// The map of drops repeats every metre. The basin's own slow noise staggers them and picks which fall, or every
+// flagstone shows the same marks at the same moment.
+float stagger = 2.4*M1.r;
+float spell = .5 + .5*sin((M1.g*1.6 + M1.a*2.2 + Phase*.11)*6.28318);
+float t1 = frac(Phase*1.25 + R.a + stagger), t2 = frac(Phase*1.25 + R.a + .53 + stagger);
 float2 dir = R.gb*2. - 1.;
 float f1 = saturate(.25 + .75*Rain - t1)*R.r*sin(clamp((t1 - 1. + R.r)*9., 0., 3.)*3.14159);
 float f2 = saturate(.15 + .60*Rain - t2)*R.r*sin(clamp((t2 - 1. + R.r)*9., 0., 3.)*3.14159);
+f1 *= 1.25*smoothstep(.35, .75, spell);
+f2 *= 1.25*smoothstep(.35, .75, 1. - spell);
 float2 ring = dir*(f1 + f2)*Rain*saturate(1.3 - dist/2600.);
 float2 shiver = (De.rg*2. - 1.)*.10*Wind*saturate(1. - dist/900.);
 alb = lerp(alb, alb*.52, pool);
 // The shallow edge turns smooth before it turns to mirror. Half smooth and half mirror it is too rough for the scene's own
 // reflection and shows the open sky instead, a white rim round every pool.
 rough = lerp(rough, .045 + .05*Rain, smoothstep(0., .45, pool));
-nt = lerp(nt, still + float3(ring*.85 + shiver, 0.), pool);
+// Reflect the same sky across a basin. Both gravity and the expanding rings live in world space, even
+// where adjacent stones tilt or their UV islands run in opposite directions.
+float3 waterN = normalize(mul((MaterialFloat3x3)Parameters.TangentToWorld, float3(ring*.85 + shiver, 1.)));
+nt = lerp(nt, waterN, pool);
 nt.xy += ring*.18*film*(1. - pool);
 spec = lerp(spec, .255, smoothstep(.40, 1., pool));
 ao = lerp(ao, 1., pool*.8);
@@ -482,7 +509,12 @@ ao = lerp(ao, 1., white*.7);
 // Far country: one tile covers tens of metres there, so give way to a quiet canopy or field tone.
 float far_ = smoothstep(25000., 70000., dist);
 float clump = V.r*.55 + V.b*.45;
-float3 land = Vista*lerp(.55, 1.45, smoothstep(.15, .85, clump))*(1. - .45*VC.r)*(1. + .35*VC.g);
+// Above the wooded foothills, one face can span tens of metres. Blend the existing moss and cliff
+// tones along the continuous slope and rock grain. A slot boundary is not a break in the rock.
+float highland = smoothstep(26000., 52000., P.z);
+float outcrop = smoothstep(.30, .91, 1. - up + .48*(clump - .5) + .35*(.65 - VC.b));
+float3 ridgeTone = lerp(float3(.026, .037, .020), float3(.100, .104, .098), outcrop);
+float3 land = lerp(Vista, ridgeTone, highland)*lerp(.55, 1.45, smoothstep(.15, .85, clump))*(1. - .45*VC.r)*(1. + .35*VC.g);
 land = lerp(land, land*float3(.78, 1.08, .70), VC.b*.6);
 land = lerp(land, float3(.60, .64, .70), Snow*smoothstep(.45, .9, Ng.z)*(.45 + .4*clump));
 alb = lerp(alb, land, far_);
@@ -492,7 +524,11 @@ ao = lerp(ao, 1., far_);
 spec = lerp(spec, .25, far_);
 #endif
 #if SJ_SEASON
-alb *= lerp(float3(1., 1., 1.), Tint.rgb/max(dot(Tint.rgb, float3(.3, .5, .2)), .01)*.94, Season*(1. - white));
+float leafTint = Season;
+#if SJ_GROUND
+leafTint = lerp(leafTint, .12*(1. - outcrop), highland*far_);
+#endif
+alb *= lerp(float3(1., 1., 1.), Tint.rgb/max(dot(Tint.rgb, float3(.3, .5, .2)), .01)*.94, leafTint*(1. - white));
 #endif
 
 ORough = clamp(rough, .04, .97);
@@ -555,8 +591,16 @@ def surface(g, ground=False, core=False, sway=None, season=False, sheet=False, b
         VN = g.code("Lit face", 3, {"N": VN, "Side": g.node("TwoSidedSign")}, "return N*Side;")
     flat = g.code("Wall projection", 2, {"P": P, "VN": VN}, UV_WALL)
 
+    # Both macro maps supply the water level. A bevel that can be submerged must take its level
+    # from the paving on either side. The side projection samples a different basin on every joint.
+    basin_uv = flat
+    if ground:
+        slab = g.scalar("Slab", 0)
+        basin_uv = g.code("Basin projection", 2, {"P": P, "VN": VN, "WallUV": flat, "Slab": slab},
+                          "return Slab > 0. && normalize(VN).z > .12 ? P.xy : WallUV;")
+
     def scaled(cm, rot=False):
-        return g.code("World tile", 2, {"Q": flat}, f"return {'float2(Q.x*.7986 - Q.y*.6018, Q.x*.6018 + Q.y*.7986)' if rot else 'Q'}/{cm};")
+        return g.code("World tile", 2, {"Q": basin_uv}, f"return {'float2(Q.x*.7986 - Q.y*.6018, Q.x*.6018 + Q.y*.7986)' if rot else 'Q'}/{cm};")
 
     d = g.tex("Albedo", "T_Stone_Paver_D", uv, "COLOR")
     detail_uv = g.code("Detail tile", 2, {"UV": uv0}, "return UV/.35;")
@@ -580,10 +624,15 @@ def surface(g, ground=False, core=False, sway=None, season=False, sheet=False, b
                    Hood=(g.tex("", macro, g.code("Quarter tile", 2, {"P": P}, "return (P.xy + P.z*float2(.4, .7))/5200. + float2(.31, .77);"), "LINEAR_COLOR", False), "R"))
     if ground:
         ruv = g.code("Rain tile", 2, {"P": P}, "return P.xy/100.;")
-        vuv = g.code("Vista tile", 2, {"P": P}, "return (P.xy + P.z*float2(.6, .35))/23000.;")
+        # Seen from above. A lean of .69 matched the pitch of the high rock and drew its noise out into falling streaks.
+        vuv = g.code("Vista tile", 2, {"P": P}, "return P.xy/23000.;")
         ins.update(R=g.rgba(g.tex("", "T_SJ_Rain", ruv, "LINEAR_COLOR", False)), V=g.rgba(g.tex("", macro, vuv, "LINEAR_COLOR", False, mip=5)),  # patches of 7 m and more
                    Puddle=g.mpc("PuddleFill"), Phase=g.mpc("PhaseSec", MOTION), Wind=g.mpc("WindStrength"),
-                   Vista=g.colour("Vista", (.1, .1, .09)), Slab=g.scalar("Slab", 0), Film=g.scalar("Film", 1), PuddleGain=g.scalar("PuddleGain", 1))
+                   Vista=g.colour("Vista", (.1, .1, .09)), Slab=slab, Film=g.scalar("Film", 1),
+                   PuddleGain=g.scalar("PuddleGain", 1), DrainDepth=g.scalar("DrainDepth", .34),
+                   TreadScour=g.scalar("TreadScour", 0))
+    if not ground and sway != "b":
+        ins["Runoff"] = g.scalar("Runoff", 0)
     if season:
         ins.update(Tint=(g.mpc("SeasonalFoliageTint")), Season=g.scalar("Season", 0))
     if blend:

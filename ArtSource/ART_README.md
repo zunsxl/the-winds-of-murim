@@ -33,11 +33,33 @@
 
 ---
 
+## Shuangjin · Crossing and return · 27 December 2026
+
+This [study](../docs/specs/v0.2.22.md#follow-up-study--crossing-and-return) extends the original project work listed below. The same commercial use and redistribution terms under [ART-RULE-003](../docs/decisions.md#art-sourcing-rules) apply. The reference boards inform light and composition only. All models and surface responses come from the project's own survey, generators and materials. No third-party art enters the city.
+
+The counts compare the manifests at `85dbeb27f` with the study. Earlier release tables retain their original counts. Nineteen existing FBXs change. The survey, asset names, placement pages and number of meshes stay the same.
+
+| Source | Group | Meshes | Triangles before | Triangles after | Work |
+|---|---|---:|---:|---:|---|
+| ART-034 · [Relief](../tools/shuangjin/nature/vista.py) | [Vista](../Staging/Crossings/Manifest/Vista.json) | 51 | 765,300 | 753,368 | Nine existing ridge sections. Coastal spurs rise on land beyond the east road and behind the far shore. |
+| ART-035 · [Masonry and eaves](../tools/shuangjin/infra/walls.py) | [Walls](../Staging/Crossings/Manifest/Walls.json) | 66 | 8,327,824 | 8,365,911 | Eight sections. Fitted coping, packing shade, a hauling line, a porter's straw rain cape and bamboo hat, recessed drain mouths, a ledge for porters, a lower parapet and a plaster return over brick. |
+| ART-038 · [Gallery](../tools/shuangjin/infra/works.py) | [Works](../Staging/Crossings/Manifest/Works.json) | 18 | 290,480 | 292,788 | One west gallery. Cut timber knees, bench supports and a clear path under the beam shoulders. |
+| ART-040 · [Water stand](../tools/shuangjin/dressing/props/masses.py) | [Furniture](../Staging/Crossings/Manifest/Furniture.json) | 114 | 189,869 | 189,957 | Two timber rails support the three loose boards of the existing stand. The four placements and single box hull are unchanged. |
+
+The wall sections add 20 simple collision hulls. Vista has none and the Works count stays at 138. Keep the sightline and clearance checks with the [inspection record](../docs/reviews/shuangjin-crossing-return/controls.md). Visual acceptance remains open.
+
+The [surface builders](../tools/shuangjin/surface/README.md) reuse the original colour, roughness, normal and rain maps. Six instances opt into the revised drain, wear and runoff parameters. `M_SJ_Ground`, `M_SJ_Blend` and `M_SJ_Surface` share the response. Keep the [selected shelter texture](../docs/reviews/shuangjin-crossing-return/revision.md#which-shelter-texture-is-in-the-build). Compare all its readings before replacing it with a new bake. The [stone and tile study](../docs/reviews/shuangjin-crossing-return/surfaces.md) identifies the trials and material checks.
+
+For ART-042, the [cloud](../tools/shuangjin/engine/sky_material.py) and [precipitation](../tools/shuangjin/engine/particles.py) recipes use the original city noise, sprites and seasonal artwork. The city masters and the autumn leaf system change. Keep the shared fallback, the snow selector and both roof clips. See the [weather study](../docs/reviews/shuangjin-crossing-return/weather.md).
+
+The [Niagara builder](../Source/MurimEditor/Private/MurimVfxBuilderLibrary.cpp) supplies the short fall from the existing bank trays. The city recipe reuses `T_VFX_RainStreak_D` in `M_CityBankRunoff` and `NS_CrossingsBankRunoff` under `/Game/VFX/Crossings`. Both packages are original project work under the same terms. The shared `NS_SJ_Drain` package stays intact. Rebuild the editor, then use `python tools/shuangjin/engine/run.py weather,inspect` to refresh the city effects in place.
+
 ## Hua Yan on foot · 26 December 2026 · `v0.3.0`
 
 **ART-043 · Hua Yan, playable model.** `SK_HuaYan`, `SKEL_HuaYan`, `PHYS_HuaYan`, 13 approved textures, one added mask and 14 materials in `Content/Characters/HuaYan`. The mask, `T_HuaYan_Worn_MSK`, tells worn pieces and hair ornaments from skin and hair, so that they keep the approved shine. Made from the approved [Shuangjin study](Characters/Shuangjin/README.md#hua-yan), a Tripo Studio model finished by hand in this project ([source ledger](Characters/Shuangjin/HuaYan/ledger.json)). The owner confirmed the Tripo rights for Hua Yan on 26 December 2026. Outfit, jewellery, ornaments and textures are identical to the study. Changed for the game: 40 joints and new weights for the loose hair, and weights that keep the sandals on the feet, which the owner allowed on 26 December 2026. The [costume proof](Characters/HuaYanHero/costume_proof.json) lists every difference. Editable rig: [SK_HuaYan.blend](Characters/HuaYanHero/SK_HuaYan.blend). Exports: [Staging](../Staging/Characters/HuaYan/). Tools: Blender 5.2.5, Python 3.12 with NumPy, SciPy and Pillow, Unreal 5.8.4. Rebuild steps: [README](../tools/dcc/hero/character/README.md). No Tripo credits were used for this version.
 
 **ART-044 · Movement clips.** 27 clips, `A_HuaYan_*`, 60 fps. Made from 12 takes of the Open Motion Project by ACCAD/The Ohio State University, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), read 26 December 2026. Retargeted, cut, blended, mirrored where stated, re-timed and given new footfalls. IdleShift and the four turns on the spot are keyed by project script over the idle. JumpRiseStand, Fall and Land are keyed by project script over the idle. In every other clip but JumpRise the arms, hands and shoulders are keyed by project script. Files, hashes and uses: [ledger](Animation/HuaYan/ledger.json). Rebuild steps: [README](Animation/HuaYan/README.md). Commercial use and redistribution are allowed with credit, which ships in [the notices](../Build/Notices/NOTICES.txt).
+
 ## Shuangjin · Atmosphere · 26 December 2026 · `v0.2.22-atmosphere`
 
 ART-042 retains the rights and original sources listed below. The [cloud material](../tools/shuangjin/engine/sky_material.py) projects the existing cloud noise over the port and lights the banks from the sun and moon. The [rain recipe](../tools/shuangjin/engine/particles.py) changes the size, opacity and near fade of the city's sheltered rain. Rebuild both with `python tools/shuangjin/engine/run.py weather,inspect`. The [city profile](../Content/Data/Crossings/Atmosphere.json) supplies the light, air and shadow colours. No new external assets enter the game.

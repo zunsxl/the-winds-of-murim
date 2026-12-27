@@ -98,10 +98,10 @@ def split(s):
     return [x.strip() for x in out + [s[last:]]]
 
 
-def translate(text, ground, fibre):
+def translate(text, ground, fibre, season=False):
     """The weather lines as Python. The section holds only declarations, assignments and #if blocks."""
     text = re.sub(r"//[^\n]*", "", text).replace("(MaterialFloat3x3)Parameters.TangentToWorld", "TTW")
-    flags = {"SJ_GROUND": ground, "SJ_FIBRE": fibre, "SJ_CORE": False, "SJ_SEASON": False}
+    flags = {"SJ_GROUND": ground, "SJ_FIBRE": fibre, "SJ_CORE": False, "SJ_SEASON": season}
     keep, body = [], []                                                     # one [active, taken] pair per open #if
     for line in text.split("\n"):
         word = line.strip().split(" ", 1)
@@ -177,10 +177,13 @@ def shade(slot, albedo, wet=1., expo=1., fill=0., normal=(0, 0, 1), moss=0., rou
     v = dict(M1=Vec([.5]*4), M2=Vec([.5]*4), De=Vec([.5]*3), S=Vec([.5]*3), R=Vec([0, .5, .5, 0]), VC=Vec([.14, .14, 0, 0]))
     v.update(HLSL, alb=Vec(np.array(albedo, float)), nt=Vec([0., 0., 1.]), Ng=Vec(n), up=max(n[2], 0.), TTW=frame(n), H=.5, ao=1., rough=rough,
              expo=expo, thread=.3, mk=moss, damp=0., laid=0., levelGround=1., dist=800., Wet=wet, Puddle=fill, Rain=0., Phase=0., Wind=0.,
-             Porous=p["Porous"], Spec=p["Spec"], Film=p.get("Film", 1), Metal=p.get("Metal", 0), PuddleGain=p["PuddleGain"], Slab=p.get("Slab", 0), laidStone=min(p.get("Slab", 0)*1.2, 1))
+             Porous=p["Porous"], Spec=p["Spec"], Film=p.get("Film", 1), Metal=p.get("Metal", 0), PuddleGain=p["PuddleGain"], DrainDepth=p.get("DrainDepth", .34),
+             Slab=p.get("Slab", 0), laidStone=min(p.get("Slab", 0)*1.2, 1))
     if row["master"] not in ("Ground", "Blend"):                            # build_materials.surface() hands these to ground shaders only
-        for k in ("R", "Puddle", "Phase", "Wind", "Slab", "Film", "PuddleGain"):
+        for k in ("R", "Puddle", "Phase", "Wind", "Slab", "Film", "PuddleGain", "DrainDepth"):
             del v[k]
+    if row["master"] not in ("Ground", "Blend", "Cloth", "Hung"):
+        v["Runoff"] = p.get("Runoff", 0)
     for k, x in over.items():
         v[k] = Vec(x) if np.ndim(x) else x
     run(CODE[row["master"] in ("Ground", "Blend"), row["master"] in ("Cloth", "Hung")], v)
@@ -246,6 +249,36 @@ class RainTests(unittest.TestCase):
                 dry = np.mean([seen(v, light=1., mirror=1.) for v in crowd(slot, WOOD, .3, wet=0.)])
                 self.assertLess(wet, most*dry)
 
+    def test_runoff_on_the_exposed_lip_leaves_the_pan_and_moss_dull(self):
+        rolled = (.6, 0, .8)
+        # arch/roofs.py adds .16 green on the downhill edge, including on the new courses.
+        pan, lip = (.31, .08, 0, 0), (.31, .24, 0, 0)
+        for slot in ("Tile_Roof", "Tile_Ridge"):
+            wet = shade(slot, STONE, normal=rolled, VC=lip)
+            untreated = shade(slot, STONE, normal=rolled, VC=lip, Runoff=0.)
+            self.assertLess(wet["rough"], untreated["rough"] - .08)
+            self.assertGreater(wet["spec"], untreated["spec"])
+            for case in (dict(normal=(0, 0, 1)), dict(normal=(1, 0, 0)), dict(normal=(.6, 0, -.8)),
+                         dict(VC=pan), dict(wet=0.), dict(expo=.4), dict(moss=1.)):
+                inputs = {"normal": rolled, "VC": lip, **case}
+                a, b = shade(slot, STONE, **inputs), shade(slot, STONE, **inputs, Runoff=0.)
+                for key in ("Y", "rough", "spec"):
+                    self.assertEqual(a[key], b[key])
+        self.assertEqual({k for k, row in SLOTS.items() if row["p"].get("Runoff")}, {"Tile_Roof", "Tile_Ridge"})
+
+    def test_runoff_gives_way_across_a_courtyard(self):
+        """The wet lip belongs to the eave overhead. On a roof 40 m off it would turn whole courses white."""
+        lip = dict(normal=(.6, 0, .8), VC=(.31, .24, 0, 0))
+        for slot in ("Tile_Roof", "Tile_Ridge"):
+            dull = shade(slot, STONE, **lip, Runoff=0.)
+            gain = [dull["rough"] - shade(slot, STONE, **lip, dist=d)["rough"] for d in (400., 1400., 2300., 3200., 9000.)]
+            self.assertAlmostEqual(gain[0], gain[1])
+            self.assertGreater(gain[1], gain[2])
+            self.assertGreater(gain[2], gain[3])
+            self.assertAlmostEqual(gain[3], gain[4])
+            self.assertGreater(gain[0], .10)
+            self.assertLess(gain[3], .5*gain[0])
+
     def test_an_upright_board_keeps_its_wet_sheen(self):
         post = shade("Timber_Dark", WOOD, normal=(1, 0, 0))
         self.assertEqual(post["spec"], SLOTS["Timber_Dark"]["p"]["Spec"] + (.42 - SLOTS["Timber_Dark"]["p"]["Spec"])*post["film"])
@@ -304,6 +337,78 @@ class RainTests(unittest.TestCase):
         flooded = shade("Stone_Step", (.03, .035, .015), moss=1., fill=1., M1=(.5, .5, .5, 0), M2=(.5, .5, .5, 0))
         self.assertGreater(flooded["pool"], .6)
 
+    def test_dirty_joints_do_not_become_gutters_across_a_crown(self):
+        # stone.slabs paints extra red at its arrises. streets.py gives the grit below them even more.
+        high = dict(fill=1., Rain=1., M1=(.5, .5, .5, .52), M2=(.5, .5, .5, .52))
+        for slot in ("Stone_Paver", "Stone_Pale", "Gravel"):
+            for up in (.51, .93, 1.):
+                with self.subTest(slot=slot, up=up):
+                    v = shade(slot, STONE, VC=(.66, .1, .3, 0.), normal=((1 - up*up)**.5, 0, up), **high)
+                    self.assertEqual(v["pool"], 0.)
+                    self.assertGreater(v["rough"], .4)
+        # The concave drain is a silt-painted Stone_Step, not the bed visible between two pavers.
+        drain = dict(VC=(.57, .1, .3, 0.), **high)
+        self.assertGreater(shade("Stone_Step", STONE, **drain)["pool"], .8)
+        self.assertEqual(shade("Stone_Step", STONE, expo=0., **drain)["pool"], 0.)
+
+    def test_scoured_tread_keeps_the_riser_cool_and_does_not_bleach_joints(self):
+        start = SURFACE.index("float scour =")
+        code = translate(SURFACE[start:SURFACE.index("// Scuffs", start)], True, False)
+        self.assertEqual({k for k, row in {**SLOTS, **EXTRA}.items() if row["p"].get("TreadScour")}, {"Stone_Step"})
+
+        def exposed(g=.87, up=.993, red=.69, blue=.12, h=.5, slot="Stone_Step"):
+            v = dict(HLSL, alb=Vec(STONE), H=h, wear=g, up=up, VC=Vec((red, g, blue, 0.)),
+                     TreadScour=SLOTS[slot]["p"].get("TreadScour", 0.))
+            run(code, v)
+            return v["alb"].data
+
+        for case in (dict(up=0., g=.64), dict(up=.66), dict(g=.12), dict(red=.24), dict(blue=.31),
+                     dict(slot="Stone_Paver"), dict(slot="Stone_Pale")):
+            np.testing.assert_array_equal(exposed(**case), STONE)
+        worn = exposed()
+        np.testing.assert_allclose(worn/STONE, np.full(3, worn[0]/STONE[0]))
+        self.assertGreater(worn[0], STONE[0])
+        self.assertLess(exposed(up=.854)[0], worn[0])
+        self.assertLess(exposed(h=0.)[0], exposed(h=1.)[0])
+        self.assertLess(exposed(h=1.)[0], 1.65*STONE[0])
+        # Feed both colours through the actual weather block for dry, damp, soaked and pooling stone.
+        for wet, fill, expo in ((0., 0., 1.), (.4, 0., .6), (1., 0., 1.), (1., 1., 1.), (1., 1., 0.)):
+            case = dict(wet=wet, fill=fill, expo=expo, VC=(.69, .87, .12, 0.), rough=.44, Rain=wet)
+            a, b = (shade("Stone_Step", col, **case) for col in (STONE, worn))
+            for field in ("wet", "soak", "film", "rough", "spec", "pool", "ao", "rim"):
+                self.assertEqual(a[field], b[field])
+            np.testing.assert_array_equal(a["nt"].data, b["nt"].data)
+            if wet == expo == 1.:
+                self.assertLess(b["Y"], .55*float(LUMA @ worn))
+            if fill:
+                self.assertEqual(b["pool"] > .9, bool(expo))
+
+    def test_shallow_hollows_follow_the_same_waterline_on_stone_and_grit(self):
+        def section(slot, detail, **over):
+            return shade(slot, STONE, M1=(.5, .5, .5, .4), M2=(.5, detail, .5, .4),
+                         Rain=1., **over)["pool"]
+        for detail in (.1, .5, .9):
+            top = section("Stone_Paver", detail, fill=1.)
+            self.assertAlmostEqual(top, section("Gravel", detail, fill=1., VC=(.66, .14, 0, 0)))
+            self.assertEqual(section("Stone_Paver", detail, fill=1., expo=0.), 0.)
+            self.assertEqual(section("Stone_Paver", detail, fill=0.), 0.)
+        self.assertGreater(section("Stone_Paver", .1, fill=1.), section("Stone_Paver", .9, fill=1.) + .5)
+        for slot in ("Stone_Step", "Mud_Tidal", "Earth"):
+            self.assertEqual(section(slot, .1, fill=1.), section(slot, .9, fill=1.))
+
+    def test_the_grit_between_flags_shares_the_basin(self):
+        # The grit is 13–18 mm below the flag. At full rain neither the red-painted joint nor the
+        # different material should leave a dry grid through a pool, or wet threads across high ground.
+        for level in (.08, .20, .33, .42, .57, .86):
+            p = dict(fill=1., Rain=1., M1=(.5, .5, .5, level), M2=(.5, .5, .5, level))
+            stone = shade("Stone_Paver", STONE, **p)
+            grit = shade("Gravel", STONE, VC=(.66, 0., .58, 0.), **p)
+            self.assertAlmostEqual(stone["pool"], grit["pool"])
+            if level < .33:
+                self.assertLess(grit["rough"], .15)
+            if level > .5:
+                self.assertEqual(grit["pool"], 0.)
+
     def test_a_drowned_bevel_is_part_of_the_pool(self):
         low = dict(fill=1., M1=(.5, .5, .5, .05), M2=(.5, .5, .5, .05))
         self.assertGreater(shade("Stone_Paver", STONE, **low)["pool"], .95)
@@ -314,6 +419,16 @@ class RainTests(unittest.TestCase):
                 self.assertLess(bevel["rough"], .15)
                 world = bevel["TTW"].T @ (bevel["nt"].data/np.linalg.norm(bevel["nt"].data))
                 self.assertGreater(world[2], .99)                           # it mirrors the same sky as the slab beside it
+
+    def test_a_rain_ring_keeps_its_direction_across_rotated_stones(self):
+        low = dict(fill=1., M1=(0., .2, .5, .05), M2=(.5, .5, .5, .05), R=(.95, .55, .45, .22), Rain=1.)  # a drop has just landed
+        turn = np.array([[0., 1., 0.], [-1., 0., 0.], [0., 0., 1.]])
+        a = shade("Stone_Paver", STONE, **low)
+        n = (.065, .015, 1.)
+        ttw = turn @ frame(n)
+        b = shade("Stone_Paver", STONE, normal=n, TTW=ttw, **low)
+        self.assertGreater(np.linalg.norm(a["nt"].data[:2]), .01)
+        np.testing.assert_allclose(a["nt"].data, ttw.T @ b["nt"].data, atol=1e-6)
 
     def test_no_water_stands_on_a_stair_rail_or_a_tread_nose(self):
         low = dict(fill=1., M1=(.5, .5, .5, .05), M2=(.5, .5, .5, .05), levelGround=0.)
@@ -346,12 +461,62 @@ class RainTests(unittest.TestCase):
         self.assertGreater(np.std(tones), .3)                               # neighbours still differ
         self.assertLess(np.mean(np.abs(tones) > .99), .25)                  # and few sit at an end of the range
 
+    def test_drops_fall_at_different_moments_on_neighbouring_flags(self):
+        """The map repeats every metre, so only the basin's slow noise can tell one flag from the next."""
+        rng = np.random.default_rng(9)
+        places = rng.random((60, 4))
+        marks = np.array([[abs(np.asarray(shade("Stone_Paver", STONE, fill=1., M1=(*m[:3], .3), M2=(.4,)*4, R=(.55, .9, .5, .37),
+                                                Rain=.7, Phase=t)["ring"].data)).max() for t in np.arange(0., 3.2, .1)] for m in places])
+        self.assertGreater(marks.max(), .1)
+        live = marks > .02
+        self.assertLess(live.mean(0).max(), .55)                             # never the whole street at once
+        self.assertGreater(live.any(1).mean(), .55)                          # and most of it over a few seconds
+        still = np.array([shade("Stone_Paver", STONE, fill=1., M1=(.2, .4, .4, .3), R=(.55, .9, .5, .37), Rain=0., Phase=t)["ring"].data
+                          for t in (0., .3, .6)])
+        np.testing.assert_array_equal(still, 0.)
+
     def test_a_pool_needs_open_sky_rain_and_ground(self):
         low = dict(M1=(.5, .5, .5, 0), M2=(.5, .5, .5, 0))
         for name, case in {"covered": dict(fill=1., expo=0.), "no rain yet": dict(fill=0.), "wall": dict(fill=1., normal=(1, 0, .02))}.items():
             for red in (.14, .9):
                 with self.subTest(case=name, silt=red):
                     self.assertEqual(shade("Stone_Paver", STONE, VC=(red, .14, 0, 0), **low, **case)["pool"], 0)
+
+
+class RidgeTests(unittest.TestCase):
+    """A cliff face and a pocket of moss can share an edge several kilometres from the town."""
+
+    def rock(self, slot, height, up, snow=0., dist=300000., clump=.5, cover=.65):
+        p = SLOTS[slot]["p"]
+        inputs = dict(HLSL, P=Vec([0., 0., height*100]), Ng=Vec([0., 0., up]), up=up, dist=dist, Snow=snow,
+                      V=Vec([clump, .5, clump]), VC=Vec([0., 0., cover, 0.]), Vista=Vec(p["vista"]),
+                      Season=p.get("Season", 0.), Tint=Vec([1., .65, .23]), white=snow, rough=.59,
+                      nt=Vec([0., 0., 1.]), ao=.9, spec=.28, alb=Vec([.13, .12, .07]))
+        # Execute the actual distant terrain and seasonal lines using the ground shader's flags.
+        start = SURFACE.rindex("#if SJ_GROUND", 0, SURFACE.index("float far_ ="))
+        code = SURFACE[start:SURFACE.index("ORough = clamp")]
+        run(translate(code, ground=True, fibre=False, season=True), inputs)
+        return inputs["alb"].data
+
+    def test_season_and_snow_cross_the_same_rock_face(self):
+        for up in (.11, .4, .8, .99):
+            for snow in (0., .45, 1.):
+                for patch in (.18, .67):
+                    rock = self.rock("Rock_Cliff", 740, up, snow, clump=patch)
+                    for slot in ("Moss", "Turf"):
+                        np.testing.assert_allclose(self.rock(slot, 740, up, snow, clump=patch), rock, atol=1.e-6)
+
+    def test_moss_keeps_to_shelves_and_the_foothills_keep_their_own_tone(self):
+        face = self.rock("Moss", 800, .04)
+        shelf = self.rock("Moss", 800, .95)
+        self.assertGreater(float(face @ LUMA), float(shelf @ LUMA)*1.6)
+        self.assertGreater(float(self.rock("Moss", 800, .95, snow=1.) @ LUMA), float(face @ LUMA)*3.)
+        cliff = self.rock("Rock_Cliff", 125, .95, cover=0.)
+        np.testing.assert_allclose(cliff, SLOTS["Rock_Cliff"]["p"]["vista"], atol=1.e-6)
+        np.testing.assert_allclose(self.rock("Rock_Cliff", 260, .13, cover=0.), cliff, atol=1.e-6)
+        np.testing.assert_allclose(self.rock("Rock_Cliff", 9, .7, dist=800), [.13, .12, .07])
+        path = [self.rock("Turf", z, .38) for z in range(250, 531)]
+        self.assertLess(np.max(np.abs(np.diff(path, axis=0))), .001)
 
 
 if __name__ == "__main__":

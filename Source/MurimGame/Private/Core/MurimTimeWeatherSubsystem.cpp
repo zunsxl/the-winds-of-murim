@@ -27,8 +27,11 @@
 #include "Materials/MaterialParameterCollectionInstance.h"
 #include "Misc/CoreDelegates.h"
 #include "Misc/PackageName.h"
+#include "Misc/Paths.h"
 #include "NiagaraComponent.h"
+#include "NiagaraDataInterfaceArrayFloat.h"
 #include "NiagaraDataInterfaceArrayFunctionLibrary.h"
+#include "NiagaraSystem.h"
 #include "Scalability.h"
 #include "Settings/MurimUserSettings.h"
 #include "World/MurimBerthActor.h"
@@ -38,6 +41,49 @@
 
 namespace
 {
+// The map also has a mixed batch with two bank sites and twelve quay drains. Only the complete
+// authored set may use the bank trajectory. Never use editor labels, camera distance or a cell ID.
+void BindCrossingsBankRunoff(UNiagaraComponent* Comp)
+{
+	const UWorld* World = Comp->GetWorld();
+	if (!World || UWorld::RemovePIEPrefix(World->GetMapName()) != FPaths::GetBaseFilename(MurimAssetPaths::CrossingsMap) ||
+	    !Comp->GetAsset() || Comp->GetAsset()->GetPathName() != MurimAssetPaths::SJDrainVfx)
+	{
+		return;
+	}
+	const TArray<FVector> Sites = UNiagaraDataInterfaceArrayFunctionLibrary::GetNiagaraArrayPosition(
+	    Comp, MurimNiagaraParams::SourceLocations);
+	if (Sites.Num() != 5)
+	{
+		return;
+	}
+	UNiagaraSystem* Runoff = LoadObject<UNiagaraSystem>(nullptr, MurimAssetPaths::CrossingsBankRunoff);
+	if (!Runoff)
+	{
+		return;
+	}
+	const FNiagaraVariable Sources(FNiagaraTypeDefinition(UNiagaraDataInterfaceArrayPosition::StaticClass()),
+	                               MurimNiagaraParams::SourceLocations);
+	const auto* Match =
+	    Cast<UNiagaraDataInterfaceArrayPosition>(Runoff->GetExposedParameters().GetDataInterface(Sources));
+	const TArray<FVector> Bounds = UNiagaraDataInterfaceArrayFunctionLibrary::GetNiagaraArrayVector(
+	    Comp, MurimNiagaraParams::SourceExtents);
+	if (!Match || Match->PositionData.Num() != Sites.Num() || Bounds.Num() != Sites.Num())
+	{
+		return;
+	}
+	for (int32 I = 0; I < Sites.Num(); ++I)
+	{
+		if (!Match->PositionData[I].Equals(FVector3f(Sites[I]), 0.01f) || !Bounds[I].Equals(FVector(30.0), 0.01))
+		{
+			return;
+		}
+	}
+	// Preserve both per-component data interfaces and clock overrides. Rebinding skips this component
+	// because it already has the runoff asset. The SJ_Drain tag continues to drive its normal rain gate.
+	Comp->SetAsset(Runoff, /*bResetExistingOverrideParameters=*/false);
+}
+
 struct FTimePhaseWeights
 {
 	float SunUp = 0.0f;
@@ -617,7 +663,7 @@ void ApplyAirToLights(ADirectionalLight* SunLight, ADirectionalLight* MoonLight,
 	Sun.LightSourceAngle = Air.SunSourceAngleDeg;
 	Sun.VolumetricScatteringIntensity = Air.SunVolumetric;
 	Sun.DiffuseScale = Air.SunDirect;
-	Sun.SpecularScale = Air.SunDirect;
+	Sun.SpecularScale = Air.SunDirect * Air.SunSpecular;
 	Sun.bEnableLightShaftOcclusion = false;
 	Sun.bEnableLightShaftBloom = false;
 	Sun.bCastCloudShadows = bSunUp && Air.SunCloudShadow > 0.01f;
@@ -706,6 +752,10 @@ void ApplyAirToExposure(APostProcessVolume* Volume, const FMurimAirState& Air)
 	S.ColorGainShadows = FVector4(Air.ShadowGain[0], Air.ShadowGain[1], Air.ShadowGain[2], 1.0);
 	S.bOverride_ColorOffsetShadows = true;
 	S.ColorOffsetShadows = FVector4(Air.ShadowLift[0], Air.ShadowLift[1], Air.ShadowLift[2], 0.0);
+	// Keep slow movement unchanged. During a fast turn the old 2% cap joined the
+	// staves and window lattice into a dark band. The cap is a percentage of view width.
+	S.bOverride_MotionBlurMax = true;
+	S.MotionBlurMax = 0.45f;
 	S.bOverride_BloomIntensity = true;
 	S.BloomIntensity = Air.Bloom;
 }
@@ -960,6 +1010,7 @@ void UMurimTimeWeatherSubsystem::ResetCachedSceneBindings(bool bResetDirtyCounte
 
 void UMurimTimeWeatherSubsystem::Deinitialize()
 {
+	UseCityTranslucencyGrid(false);
 	UseCitySkyOcclusion(false);
 	UseCityShadows(false);
 	EndLampShadowRefresh();
@@ -1263,6 +1314,10 @@ bool UMurimTimeWeatherSubsystem::TryBindLocalVfxActor(AActor* Actor)
 	                                                                   { return Entry.Comp.Get() == Comp; });
 	if (!bAlreadyAdded)
 	{
+		if (AtmosphereProfile.bActive && MatchedKind == ESJLocalVfxKind::Drain)
+		{
+			BindCrossingsBankRunoff(Comp);
+		}
 		FLocalVfxEntry Entry;
 		Entry.Comp = Comp;
 		Entry.Kind = MatchedKind;
@@ -2189,6 +2244,42 @@ void UMurimTimeWeatherSubsystem::UpdateFairWeatherProps()
 	}
 }
 
+void UMurimTimeWeatherSubsystem::UseCityTranslucencyGrid(bool bLumen)
+{
+	// UE 5.8 indexes visibility with a power-of-two shift. At 48 px the grid and the 32 px
+	// visibility steps disagree, cutting a rectangle out of the fog beside a roof.
+	static IConsoleVariable* const Grid =
+	    IConsoleManager::Get().FindConsoleVariable(TEXT("r.Lumen.TranslucencyVolume.GridPixelSize"));
+	static IConsoleVariable* const Volume =
+	    IConsoleManager::Get().FindConsoleVariable(TEXT("r.Lumen.TranslucencyVolume.Enable"));
+	if (!Grid || !Volume)
+	{
+		return;
+	}
+
+	// Console variables outlive the world. Keep one tagged value through overlapping world lifetimes.
+	static const FName CityTag(TEXT("Murim.Crossings.TranslucencyGrid"));
+	static int32 CityWorlds = 0;
+	const bool bEpic = bLumen && Volume->GetInt() != 0 &&
+	                   Scalability::GetQualityLevels().GlobalIlluminationQuality == 3;
+	if (bCityTranslucencyGrid != bEpic)
+	{
+		bCityTranslucencyGrid = bEpic;
+		CityWorlds += bEpic ? 1 : -1;
+		if (CityWorlds == 0)
+		{
+			Grid->Unset(ECVF_SetByScalability, CityTag);
+		}
+	}
+
+	// A preset reapplication can replace our tag even without changing the tier. Honour higher priorities.
+	if (bEpic && Grid->GetInt() == 48 && (Grid->GetFlags() & ECVF_SetByMask) == ECVF_SetByScalability)
+	{
+		Grid->Set(32, ECVF_SetByScalability, CityTag);
+		UE_LOG(LogMurimGame, Log, TEXT("Crossings translucency grid %d px"), Grid->GetInt());
+	}
+}
+
 void UMurimTimeWeatherSubsystem::UseCitySkyOcclusion(bool bWanted)
 {
 	// Without Lumen every furnished room reads as open sky. Only the city with its own air asks for this on Low, so
@@ -2362,10 +2453,17 @@ void UMurimTimeWeatherSubsystem::ApplyIndoorLight()
 	// Low has no Lumen, so nothing stops the sky light at a wall. Indoors it is dimmed instead of raising the exposure.
 	const float Eased = FMath::SmoothStep(0.0f, 1.0f, IndoorExposure01);
 	const bool bLowTier = IsLowTierIndirectBounceActive();
+	UseCityTranslucencyGrid(!bLowTier);
 	UseCitySkyOcclusion(bLowTier);
 	UseCityShadows(true);
 	if (APostProcessVolume* const Grade = CachedPostProcessVolume.Get())
 	{
+		// Keep contact under cargo and feet at a consistent scale as the eye approaches.
+		// On Low the default view-space radius spreads occlusion across whole slabs.
+		Grade->Settings.bOverride_AmbientOcclusionRadius = bLowTier;
+		Grade->Settings.bOverride_AmbientOcclusionRadiusInWS = bLowTier;
+		Grade->Settings.AmbientOcclusionRadius = 60.0f;
+		Grade->Settings.AmbientOcclusionRadiusInWS = true;
 		Grade->Settings.AutoExposureBias = ProfileExposureBias + (bLowTier ? ProfileLowIndoorBias : ProfileIndoorBias) * Eased;
 		Grade->Settings.AutoExposureMinBrightness = FMath::Lerp(ProfileEvMin, FMath::Min(ProfileEvMin, ProfileIndoorEvMin), Eased);
 	}

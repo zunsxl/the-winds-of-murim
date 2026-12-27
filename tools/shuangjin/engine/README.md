@@ -45,7 +45,25 @@ python tools/shuangjin/engine/capture.py --views SJ-01,SJ-03 --conditions rain,n
 | `package.py build`, `package.py verify`, then `package.py shots` | Cook and verify the Win64 Development package, then compare the SJ views taken in the packaged game. Use `build --skip-zen-store` when Zen is unavailable. `--skip-build` is refused unless the source and executable are those of the last full build. |
 | `recover.py --preset epic` or `collect.py` | Audit an interrupted full still batch. Use `--source DIR` for an archive or `--output NEW_DIR` to copy intact PNGs, sidecars and an index without changing originals. Earlier camera sets and runs missing a build snapshot or run ID remain diagnostic only. |
 
-Views are plan coordinates in `views.py`. A name prefix selects a family, so `--views SJ-02` runs all twelve stops. `all` means the 90 cameras of the walk. Studies and study sets need their name. Conditions: `dawn` 07:15, when the sun clears the eastern hill, `noon`, `rain` 18:30, `rainnoon`, `mist`, `dusk`, `night` 22:30, `snow`.
+The `weather` step and full assembly share the same recipes. Rebuild the editor first if the Niagara builder has changed. For the bank outlets, both steps use the placement table's source order, 180 m cells and 64-site limit. Only the group of five drains entirely on the bank gets a separate trajectory. The two bank outlets grouped with the quay keep the common effect. The saved level still references the shared system. The Crossings clock binds the city version only if the component's ordered positions and bounds match the recipe. Update the recipe version in `particles.bank_runoff` after changing the emitter code.
+
+Views are plan coordinates in `views.py`. A name prefix selects a family, so `--views SJ-02` runs all twelve stops. `all` means the 90 cameras of the walk. Studies and study sets need their name.
+
+Use one row at a time with `capture.py --conditions` to compare skies at the same hour. The four columns keep their usual seasons and day 3. Season, sun angle and foliage can differ across a row. Compare the same column between builds to judge a change.
+
+| Local time | Clear, spring | Mist, autumn | Rain, spring | Snow, winter |
+|---|---|---|---|---|
+| 07:15 | `dawn` | `mistdawn` | `raindawn` | `snowdawn` |
+| 12:00 | `noon` | `mistnoon` | `rainnoon` | `snow` |
+| 18:30 | `evening` | `mistevening` | `rain` | `snowevening` |
+| 22:30 | `night` | `mistnight` | `rainnight` | `snownight` |
+
+Keep the autumn `mist` study at 09:00. For continuous editor diagnostics run `motion_pass.py --preset both --diagnostic --async-png` with each of these selections.
+
+* `--routes axis --condition rainbefore` starts at 17:48 and comes back before the first lamp lights. Compare with `rain` to judge how the tower reads by silhouette. The sunlight also changes between the two.
+* `--routes hall,hall-steps --condition rain` records the original approach and a second approach that climbs at the six risers, keeping the eye near 1.6 m. Keep their results separate.
+* `--routes hall-descent --condition rain` looks down 43.5° all the way from inside the hall to the court. The other two walks can lose the top step before the camera pitches down. Check all six nosings here, then repeat at noon. This is a separate view of the footing, with a second of rest at each end.
+* `--routes street --condition firstlight` follows the spring lamps from 05:12 through their fade. Repeat with `--condition dusk` for their return from 18:00 in autumn. The default five routes stay unchanged.
 
 The build creates the staging parent if needed and publishes `archive-v0.2.22-atmosphere-dev` beside the directory set by `TWOM_UE_DDC_DIR` in `.env.local`. Sibling cache directories share the same archive. Give isolated builds distinct parent directories. Setting `UE-LocalDataCachePath` changes only the cooker's cache.
 
@@ -53,7 +71,9 @@ The build creates the staging parent if needed and publishes `archive-v0.2.22-at
 
 On first start the engine writes `Windows/Engine/Saved/Config/Windows/Manifest.ini` into the package. `package.py verify` accepts that path with its exact 25 bytes and nothing else beside it. A build or transfer that contains the file fails. `package.py shots` compares its frames with editor frames of the same map, so run `capture.py` with the same preset, views and conditions first. It names any that are missing before the game starts.
 
-The game clock runs while a view loads, and shaders may hold a shot for up to 6,400 frames, 2.4 game hours. Every still and clip therefore restores the requested time once shaders are ready, settles light and exposure for 75 frames at that hour, and restores it again 12 frames before the picture. The audit rejects a still whose clock is more than 12 ticks, 24 game seconds, past the requested time.
+The game clock runs while a view loads. The `wait_ready` step checks shaders and pipeline precaching. In a Crossings editor game it also waits for static meshes, mesh distance fields and Lumen mesh cards. A visible roof can leak skylight until that work finishes. After a wait the renderer gets another 45 frames of lighting history before a second readiness check. Look for `Crossings ready` in the launch log. A zero count means no reported pending builds at that poll. Check the image for missing geometry and repeat the launch to assess convergence.
+
+The wait limit is 400 polls of 15 frames. Including the polls themselves, that can advance the clock almost 2.4 game hours. Every still and clip therefore restores the requested time after readiness, settles light and exposure for 75 frames at that hour, and restores it again 12 frames before the picture. The audit rejects a still whose clock is more than 12 ticks, 24 game seconds, past the requested time.
 
 Forced weather holds for 7,200 ticks from the start of a session, one tick a frame. `capture.py` therefore starts a new session inside a script before 4,000 planned ticks, and the audit rejects any frame whose current or coming weather is not the one asked for. After an interruption the next command removes the Android token block that a killed editor leaves in `Config/DefaultEngine.ini`.
 

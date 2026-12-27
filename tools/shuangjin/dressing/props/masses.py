@@ -526,6 +526,11 @@ def _(m):
     for x, y in ((.2, -.12), (.28, .0), (.19, .12)):
         m.lathe([(.036, .43), (.032, .455), (.016, .472), (.001, .473)], (x, y, 0), CELADON, 10, IN)
 
+    # Carry the loose middle board on both pairs of legs. Keep the original wear and UV random stream.
+    bearers = Prop("Water_Set_Bearers")
+    rails(bearers, .7, .5, .386, h=.032, inset=.02, leg_t=.05, mat=DARK, sides="y")
+    m.merge(bearers)
+
 
 @prop("Chopping_Block", S, hull="box", tone=OUT)
 def _(m):

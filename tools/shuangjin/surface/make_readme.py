@@ -34,6 +34,9 @@ for slot, r in SLOTS.items():
         note = f"glow {p['Glow']:g}"
     else:
         note = "world space"
+    for field, label in (("DrainDepth", "drain"), ("TreadScour", "tread wear"), ("Runoff", "runoff")):
+        if field in p:
+            note += f", {label} {p[field]:g}"
     size = "world" if slot == "Water" else f"{r['size'][0]:g} × {r['size'][1]:g}"
     rows.append(f"| `{slot}` | {size} | {r['master']} | {USE[slot]} | {note} |")
 TEXT = """# Shuangjin surfaces
@@ -64,7 +67,7 @@ Tile size is metres across U × metres along V. Model with UV0 in metres and V a
 
 | Channel | Response |
 |---|---|
-| R grime | 0–0.3 dulls. 0.4–0.7 brings soft runs on walls and silt in hollows on floors. On paving, heavy grime marks a gutter, and gutters always run in rain. Silt builds from about 0.25 in joints, away from walked lanes. 1 is soot or tide stain |
+| R grime | 0–0.3 dulls. 0.4–0.7 brings soft runs on walls and silt in hollows on floors. Heavy grime marks the cut gutter on `Stone_Step`. Paving and grit use zero `DrainDepth` so a dirty high edge can stay above water. Silt builds from about 0.25 in joints, away from walked lanes. 1 is soot or tide stain |
 | G wear | High points lose their skin first. Timber shows brown wood, stone polishes. On paving 0.15 is an ordinary slab and 0.35 and over a walked lane: cleaner, more even, scuffed, and first to shine in rain. On plaster it matters only together with grime or moss: worn **and** dirty means a foot, a corner or a leak, and there the lime falls off. Heavy wear opens the core on neglected buildings, about one in six, chosen by the building's own origin. The rest stay whole and show soft stains. Indoors (A near 1) no core ever shows |
 | B moss | Fills hollows and joints first. 0.3 in joints, 0.6 on shaded feet, 1 covered |
 | A shelter | 1 stays dry in rain and clean in snow. **Inside the city the baked shelter map decides instead**, so this only matters in previews and outside the 600 m square |
@@ -85,10 +88,12 @@ Run it after every assembly that moved a roof, gallery or awning. It never saves
 
 - **Drift** of value, warmth and polish from world position at 14 m and 3 m, so tiles do not repeat in view.
 - **Tide marks** from world height: algae below about 0.4 m, a damp band to 1.1 m, a pale salt line above it. Set `Tide` to 0 to disable.
-- **Rain** in three parts. Porous surfaces soak and darken, and stay as rough as they were: paving in the open falls to about a third of the albedo it keeps under a roof, because twice the light falls there, and mirrors almost no sky. Level boards and tiles lose their sheen the same way, walls and posts keep it. Sealed surfaces carry a broken film, stone only thin silver threads on arrises and polished tracks. Cloth, straw and rope soak and keep their dye, with no film. Level, open ground fills in broad shallow basins that cross the joints and drown the bevels, and along painted gutters, with rings while it rains. Earth, turf and moss only darken. Verticals wet in runs.
+- **Rain** soaks and darkens porous surfaces. Paving in the open falls to about a third of its sheltered albedo and mirrors little sky outside the pools. Sealed surfaces carry a broken film. Cloth, straw and rope keep their dye and carry no film. Water runs down verticals.
+- **Paving** fills in broad shallow basins and in cut gutters. A second hollow from the three-metre grain breaks the shoreline on the open paving. It fades out at the cut drains. The level follows the same plan coordinates on adjacent stones and submerged bevels. The grit under a flag shares its pool fill. Droplet rings follow the horizontal water surface across changes of stone slope and grain. `TreadScour` exposes the high grains of worn, dirty steps and leaves risers and mossy joints alone.
+- **Roof tiles** catch a narrow sheen on the exposed curve at the lower edge of a course. `Runoff` uses the existing wear gradient, slope, moss, wetness and cover. Check the ridge against open sky and the dry underside against plaster.
 - **Snow** lies by surface direction: whole on level ground, in bands down a roof's tiles, as a line on every stone edge that looks up, with a soft edge at the drip line. Worn paths turn to thin slush. Frost greys the high grain.
 - **Bare trees** drop whole sprays, oldest first, so paint one G value per card.
-- **Distance.** Ground slots fade to a quiet canopy or field tone between 250 and 700 m.
+- **Distance.** Ground slots fade to a quiet canopy or field tone between 250 and 700 m. Between 260 and 520 m above the sea, the distant ground changes continuously from the ordinary slot colour to a shared mix of cliff and moss. Slope, cover and grain pick out the exposed rock. Check the snow line and the autumn tint across material joins on a single slope.
 - **Lamps.** Lanterns and window paper follow `UrbanLightWeight`. Emission follows the eye part of the way, so paper keeps its hoops at night and is not lost at dusk. Windows light in house-sized patches. By day window paper carries daylight into the room: Lumen reads the full `Daylight` value, the camera sees 12% before paper grain and tint. Custom primitive data 1 at 1 darkens every pane of a building where nobody is home.
 
 Wind moves vertices on `Bark`, `Leaf_*`, `Grass_Blade`, `Reed`, `Cloth_*`, `Rope` and `Straw`. Set `WorldPositionOffsetDisableDistance` on those components (about 60 m for grass and cloth, 150 m for trees) so far shadows stay cached.

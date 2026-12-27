@@ -2,6 +2,7 @@
 import importlib
 import sys
 import unittest
+from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 STOCK = {"SM_Post": dict(min=[-.1, -.2, 0], max=[.1, .2, 2], group="Street"),
@@ -65,6 +66,36 @@ class Placement(unittest.TestCase):
         self.assertLess(self.inspect.turned(*same), 1e-4)
         self.assertLess(self.inspect.turned(q(dict(yaw=-170)), q(dict(yaw=190))), 1e-4)
         self.assertAlmostEqual(self.inspect.turned(q(dict(yaw=5)), q(dict(yaw=35))), 30)
+
+    def test_saved_runoff_needs_the_matching_recipe_positions_and_extents(self):
+        source = [[0, 100, 70], [900, -1250, 90]]
+        particles = MagicMock()
+        particles.bank_outlets.return_value = source
+        particles.runoff_signature.return_value = "right"
+        api = MagicMock()
+        api.MaterialExpressionParticleColor = SimpleNamespace
+        api.MaterialEditingLibrary.get_material_property_input_node.return_value = SimpleNamespace()
+        api.EditorAssetLibrary.get_metadata_tag.return_value = "right"
+        arrays = api.NiagaraDataInterfaceArrayFunctionLibrary
+        positions = [SimpleNamespace(x=x, y=y, z=z) for x, y, z in source]
+        arrays.get_niagara_array_position.return_value = positions
+        arrays.get_niagara_array_vector.return_value = [SimpleNamespace(x=30, y=30, z=30) for _ in source]
+
+        def faults():
+            errors = []
+            self.inspect.check_runoff([], lambda label, ok: None if ok else errors.append(label))
+            return errors
+
+        with patch.dict(sys.modules, {"assemble": MagicMock(), "particles": particles}), patch.object(self.inspect, "ue", api):
+            self.assertEqual(faults(), [])
+            positions.reverse()
+            self.assertIn("positions", faults()[0])
+            positions.reverse()
+            arrays.get_niagara_array_vector.return_value.pop()
+            self.assertIn("extents", faults()[0])
+            api.EditorAssetLibrary.get_metadata_tag.return_value = "stale"
+            self.assertIn("recipe", faults()[0])
+            particles.bank_runoff.assert_not_called()
 
     def test_bounds_come_from_the_tables_and_a_difference_is_a_fault(self):
         lo, hi = self.inspect.table_bounds([*ROWS, dict(mesh="SM_Ridge", at=[0, 0, 0], yaw=0, group="Vista")], STOCK)

@@ -26,4 +26,8 @@ public:
 	static UNiagaraSystem* BuildWeatherNiagaraSystem(const FString& PackagePath, const FString& SystemKind,
 	                                                 UMaterialInterface* PrimaryMaterial,
 	                                                 UMaterialInterface* SecondaryMaterial, int32 MaxParticles);
+
+	/** One bank wall batch. Bake the exact ordered source list for matching the placed actor on load. */
+	UFUNCTION(BlueprintCallable, Category = "Murim|Editor|VFX")
+	static UNiagaraSystem* BuildCrossingsBankRunoff(UMaterialInterface* Material, const TArray<FVector>& OutletsCm);
 };

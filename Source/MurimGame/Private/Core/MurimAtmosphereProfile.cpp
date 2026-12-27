@@ -28,6 +28,7 @@ const FAirField AirFields[] = {
     MURIM_AIR("sunMinUp", SunMinUp, 1, 0.0f, 0.5f),
     MURIM_AIR("sunVolumetric", SunVolumetric, 1, 0.0f, 10.0f),
     MURIM_AIR("sunDirect", SunDirect, 1, 0.0f, 1.0f),
+    MURIM_AIR("sunSpecular", SunSpecular, 1, 0.0f, 1.0f),
     MURIM_AIR("sunCloudShadow", SunCloudShadow, 1, 0.0f, 1.0f),
     MURIM_AIR("moonLux", MoonLux, 1, 0.0f, 4.0f),
     MURIM_AIR("moonColor", MoonColor, 3, 0.0f, 2.0f),

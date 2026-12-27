@@ -67,6 +67,38 @@ class EdgeTests(unittest.TestCase):
         self.assertLess(np.abs(np.diff(self.land.rim(*walk.T))).max(), .3)
 
 
+class CoastalSpurTests(unittest.TestCase):
+    def test_lantern_ward_the_estuary_and_the_flats_keep_their_levels(self):
+        e = np.array([vista.WARD[0], -600., -2040., -5440., -5440., 3260., 3260., 2850.])
+        s = np.array([vista.WARD[1], 330., -180., -1090., -1090., 630., 630., 2000.])
+        z = np.array([6., -5., 53., -4., 25., 3., 8., 1000.])
+        shore = np.array([-500., -250., -50., -300., 60., -7., 90., 860.])
+        distance = np.hypot(e - CENTRE[0], s - CENTRE[1])
+        np.testing.assert_array_equal(vista.coastal_spurs(e, s, z, shore, distance), z)
+
+    def test_keep_the_beacon_gap_and_both_flanks(self):
+        bearings = np.radians(np.arange(200, 227))[:, None]
+        distances = np.arange(500., 6501., 50.)[None, :]
+        e = vista.COURT[0] + distances * np.sin(bearings)
+        s = vista.COURT[1] - distances * np.cos(bearings)
+        distance = np.hypot(e - CENTRE[0], s - CENTRE[1])
+        # Even on high, dry ground these folds must leave the islands' profile alone.
+        z = np.full(e.shape, 100.)
+        np.testing.assert_array_equal(vista.coastal_spurs(e, s, z, np.full(e.shape, 500.), distance), z)
+
+    def test_two_high_shoulders_above_the_east_road_leave_a_saddle(self):
+        e, s, h, *_ = VIEWS["SJ-05-ridge"]
+        a = np.radians([97.5, 110., 125.])[:, None]
+        r = np.arange(2420., 3970., 25.)[None, :]
+        x, y = e + np.sin(a) * r, s - np.cos(a) * r
+        distance = np.hypot(x - CENTRE[0], y - CENTRE[1])
+        terrain = np.full(x.shape, 90.)
+        hills = vista.coastal_spurs(x, y, terrain, np.full(x.shape, 1100.), distance)
+        left, saddle, right = np.degrees(np.arctan2(hills - h - EYE, r)).max(axis=1)
+        self.assertGreater(min(left, right), saddle + 3.)
+        self.assertTrue((hills >= terrain).all())
+
+
 class PatternTests(unittest.TestCase):
     def test_cells_take_unrelated_pieces_of_the_sheet(self):
         i = np.arange(4000)

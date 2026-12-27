@@ -1,0 +1,78 @@
+{
+ "/Game/Shuangjin/Materials/M_SJ_Ground": {
+  "before": "c84fc58a9d5b66c2a3b3d64bbd55b49d040984d84a80aa6fb5c77ee1787bb88a",
+  "after": "92b42b7b3fdb2d2221bd6f47930d9d3d9c08253fd6f5623a5c118dec03e64ec6",
+  "slots": {
+   "Gravel": {
+    "DrainDepth": 0.0,
+    "PuddleGain": 1.0,
+    "TreadScour": 0.0
+   },
+   "Stone_Pale": {
+    "DrainDepth": 0.0,
+    "TreadScour": 0.0
+   },
+   "Stone_Paver": {
+    "DrainDepth": 0.0,
+    "TreadScour": 0.0
+   },
+   "Stone_Step": {
+    "DrainDepth": 0.3400000035762787,
+    "TreadScour": 0.6200000047683716
+   }
+  },
+  "PS": [
+   952,
+   990
+  ],
+  "reads": [
+   9,
+   9
+  ],
+  "samplers": [
+   3,
+   3
+  ]
+ },
+ "/Game/Shuangjin/Materials/M_SJ_Surface": {
+  "before": "59b467fbf7e59cf607893ba280fc369f182968f9dbf16bc533089e8751860deb",
+  "after": "3cb4a02ee68944bd7ab1561c19fc615c09e5d007b48333b9bd1df2c0396b9d9b",
+  "slots": {
+   "Tile_Ridge": {
+    "Runoff": 0.9800000190734863
+   },
+   "Tile_Roof": {
+    "Runoff": 0.8600000143051147
+   }
+  },
+  "PS": [
+   732,
+   749
+  ],
+  "reads": [
+   7,
+   7
+  ],
+  "samplers": [
+   3,
+   3
+  ]
+ },
+ "/Game/Shuangjin/Materials/M_SJ_Blend": {
+  "before": "dff5bbaa89b09eaf92ef52825bdb94a0a47518feb6b7ab54be9a3f09b3c2c086",
+  "after": "d427edeb31ccb9ffb0dea09b86e5b87e8db9244dd91969f193e934606a2f4c3f",
+  "slots": {},
+  "PS": [
+   1008,
+   1030
+  ],
+  "reads": [
+   15,
+   15
+  ],
+  "samplers": [
+   3,
+   3
+  ]
+ }
+}

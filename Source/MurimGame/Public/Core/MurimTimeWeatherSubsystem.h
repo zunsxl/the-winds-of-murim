@@ -329,6 +329,7 @@ private:
 	void StepIndoorExposure(float DeltaTime);
 	FLinearColor ComputeRoomLampLux(const AMurimInteriorShelterVolume& Room, const FVector& EyeCm) const;
 	void ApplyIndoorLight();
+	void UseCityTranslucencyGrid(bool bLumen);
 	void UseCitySkyOcclusion(bool bWanted);
 	void UseCityShadows(bool bCity);
 	void LetSkyThroughLeaves(bool bWanted);
@@ -388,6 +389,7 @@ private:
 	float ProfileIndoorEvMin = 0.0f;
 	TArray<TWeakObjectPtr<AActor>> CachedFairWeatherProps;
 	bool bFairWeatherPropsOut = true;
+	bool bCityTranslucencyGrid = false;
 	bool bCitySkyOcclusion = false;
 	TArray<TWeakObjectPtr<UPrimitiveComponent>> OpenCrowns;
 	int32 CityShadowTier = 0; // 0 leaves the preset alone, 1 Low, 2 Epic.
