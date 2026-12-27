@@ -1,0 +1,70 @@
+{
+ "aux": [
+  {
+   "name": "mantle",
+   "pieces": [
+    "Travel mantle"
+   ],
+   "chains": 3,
+   "bones": 1,
+   "from": 0.25,
+   "parent": "spine_05"
+  }
+ ],
+ "keep": [
+  "Scarf knot"
+ ],
+ "ease": {
+  "Travel mantle": 0.2,
+  "Ochre scarf": 0.2,
+  "Travel mantle rolled edge": 0.2,
+  "Under panel back left": 0.15,
+  "Under panel back right": 0.15,
+  "Coat back left": 0.15,
+  "Coat back right": 0.15,
+  "Coat front left": 0.15,
+  "Coat front right": 0.15,
+  "Under panel front left": 0.15,
+  "Under panel front right": 0.15
+ },
+ "tails": {
+  "Crossed collar": {
+   "on": [
+    "Travel coat body"
+   ]
+  },
+  "Rear sword strap": {
+   "on": [
+    "Equipment"
+   ],
+   "rounds": 12
+  },
+  "Rear sword strap hitch": {
+   "on": [
+    "Equipment"
+   ],
+   "rounds": 0
+  },
+  "Front sword strap": {
+   "on": [
+    "cloth",
+    "Equipment"
+   ],
+   "rounds": 12
+  },
+  "Front sword strap hitch": {
+   "on": [
+    "Equipment"
+   ],
+   "rounds": 0
+  }
+ },
+ "cover": 2.5,
+ "stress": {
+  "reach": 3
+ },
+ "lifts": [
+  "l",
+  "r"
+ ]
+}

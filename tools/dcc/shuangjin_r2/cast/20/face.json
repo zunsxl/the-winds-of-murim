@@ -1,0 +1,9 @@
+{
+  "iris": [85, 56, 28],
+  "iris_tile": 4,
+  "sclera_tile": 0,
+  "marks": [
+    {"do": "tint", "at": [94, 90, 50, 64], "to": [176, 111, 80], "amount": 0.62, "pale": true, "soft": 0.7, "skin": true, "view": -80},
+    {"do": "tint", "at": [70, 87, 8, 18], "to": [168, 106, 76], "amount": 0.75, "pale": true, "soft": 0.6, "view": -80}
+  ]
+}

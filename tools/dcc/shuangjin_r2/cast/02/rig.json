@@ -1,0 +1,45 @@
+{
+  "aux": [
+    {
+      "name": "cape",
+      "pieces": [
+        "Straw cape",
+        "Cape base"
+      ],
+      "chains": 3,
+      "bones": 1,
+      "from": 0.3,
+      "parent": "spine_05"
+    }
+  ],
+  "ease": {
+    "Cape base": 0.4,
+    "Shoulder coil": 0.1,
+    "Tunic back left": 0.3,
+    "Tunic back right": 0.3,
+    "Tunic front left": 0.3,
+    "Tunic front right": 0.3
+  },
+  "keep": [
+    "Shoulder coil binding",
+    "Straw cape binding",
+    "cuff hem l",
+    "cuff hem r"
+  ],
+  "stiff": [
+    "Straw cape"
+  ],
+  "over_arms": [
+    "Straw cape",
+    "Cape base",
+    "Straw cape binding",
+    "Shoulder coil",
+    "Shoulder coil binding"
+  ],
+  "gear": {
+    "parent": "pelvis"
+  },
+  "strands": [
+    "Straw cape"
+  ]
+}

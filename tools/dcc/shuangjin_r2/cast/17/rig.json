@@ -1,0 +1,20 @@
+{
+  "tails": {
+    "Left load rope hitch": {
+      "on": [
+        "Equipment"
+      ],
+      "rounds": 0
+    },
+    "Right load rope hitch": {
+      "on": [
+        "Equipment"
+      ],
+      "rounds": 0
+    }
+  },
+  "ease": {
+    "Work apron": 0.4
+  },
+  "cover": 2.5
+}

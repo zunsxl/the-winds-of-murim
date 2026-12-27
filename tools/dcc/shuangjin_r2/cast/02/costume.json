@@ -1,0 +1,910 @@
+{
+ "plan": [
+  "shell, straw_cape: first version is in \"garments\"",
+  "the coil is back/Tarred hauling warp with its toggle and ties: Rig hangs it on one shoulder",
+  "sash, small, madder",
+  "trousers rolled above the shins"
+ ],
+ "catalog": {
+  "back/Tarred hauling warp": {
+   "number": 1,
+   "islands": 9,
+   "purpose": "load on the back",
+   "modern": false,
+   "material": "Ramie",
+   "dye": "A78554",
+   "centre": [
+    -0.012,
+    0.201,
+    1.073
+   ],
+   "size": [
+    0.322,
+    0.044,
+    0.423
+   ]
+  },
+  "back/Sailcloth seizing": {
+   "number": 2,
+   "islands": 3,
+   "purpose": "load on the back",
+   "modern": false,
+   "material": "Ramie",
+   "dye": "824632",
+   "centre": [
+    0.005,
+    0.2,
+    1.243
+   ],
+   "size": [
+    0.067,
+    0.048,
+    0.092
+   ]
+  },
+  "back/Hand worn toggle": {
+   "number": 3,
+   "islands": 1,
+   "purpose": "load on the back",
+   "modern": false,
+   "material": "Timber",
+   "dye": "73482D",
+   "centre": [
+    0.003,
+    0.232,
+    1.238
+   ],
+   "size": [
+    0.199,
+    0.025,
+    0.025
+   ]
+  },
+  "back/Toggle turns": {
+   "number": 4,
+   "islands": 4,
+   "purpose": "load on the back",
+   "modern": false,
+   "material": "Ramie",
+   "dye": "AB8858",
+   "centre": [
+    0.005,
+    0.23,
+    1.237
+   ],
+   "size": [
+    0.04,
+    0.032,
+    0.04
+   ]
+  },
+  "back/Lower stop": {
+   "number": 5,
+   "islands": 1,
+   "purpose": "load on the back",
+   "modern": false,
+   "material": "Timber",
+   "dye": "61402C",
+   "centre": [
+    -0.031,
+    0.227,
+    0.903
+   ],
+   "size": [
+    0.112,
+    0.021,
+    0.032
+   ]
+  },
+  "back/Stop tie": {
+   "number": 6,
+   "islands": 2,
+   "purpose": "load on the back",
+   "modern": false,
+   "material": "Ramie",
+   "dye": "824632",
+   "centre": [
+    -0.028,
+    0.208,
+    0.903
+   ],
+   "size": [
+    0.022,
+    0.062,
+    0.089
+   ]
+  },
+  "back/Loose working end": {
+   "number": 7,
+   "islands": 1,
+   "purpose": "load on the back",
+   "modern": false,
+   "material": "Ramie",
+   "dye": "917042",
+   "centre": [
+    -0.04,
+    0.221,
+    1.088
+   ],
+   "size": [
+    0.105,
+    0.033,
+    0.201
+   ]
+  },
+  "back/End whipping": {
+   "number": 8,
+   "islands": 1,
+   "purpose": "load on the back",
+   "modern": false,
+   "material": "Ramie",
+   "dye": "713B29",
+   "centre": [
+    -0.054,
+    0.226,
+    1.053
+   ],
+   "size": [
+    0.024,
+    0.024,
+    0.026
+   ]
+  },
+  "belt_l/Turned belt loop": {
+   "number": 9,
+   "islands": 1,
+   "purpose": "hangs from the left belt",
+   "modern": false,
+   "material": "Hide",
+   "dye": "593A2A",
+   "centre": [
+    0.12,
+    -0.147,
+    1.015
+   ],
+   "size": [
+    0.035,
+    0.036,
+    0.092
+   ]
+  },
+  "belt_l/Peened stud": {
+   "number": 10,
+   "islands": 1,
+   "purpose": "hangs from the left belt",
+   "modern": false,
+   "material": "Bronze",
+   "dye": "AB8450",
+   "centre": [
+    0.127,
+    -0.154,
+    0.995
+   ],
+   "size": [
+    0.006,
+    0.005,
+    0.007
+   ]
+  },
+  "belt_l/Polished splicing fid": {
+   "number": 11,
+   "islands": 1,
+   "purpose": "hangs from the left belt",
+   "modern": false,
+   "material": "Timber",
+   "dye": "9C6439",
+   "centre": [
+    0.135,
+    -0.165,
+    0.932
+   ],
+   "size": [
+    0.036,
+    0.038,
+    0.211
+   ]
+  },
+  "belt_l/Fid socket": {
+   "number": 12,
+   "islands": 2,
+   "purpose": "hangs from the left belt",
+   "modern": false,
+   "material": "Hide",
+   "dye": "593A2A",
+   "centre": [
+    0.137,
+    -0.166,
+    0.973
+   ],
+   "size": [
+    0.034,
+    0.035,
+    0.034
+   ]
+  },
+  "belt_l/Horn inlay": {
+   "number": 13,
+   "islands": 1,
+   "purpose": "hangs from the left belt",
+   "modern": false,
+   "material": "Hide",
+   "dye": "352D25",
+   "centre": [
+    0.133,
+    -0.161,
+    1.023
+   ],
+   "size": [
+    0.032,
+    0.032,
+    0.007
+   ]
+  },
+  "back/Folded saddle tie": {
+   "number": 14,
+   "islands": 2,
+   "purpose": "spacer that held the load off the back",
+   "modern": true,
+   "material": "Hide",
+   "dye": "573929",
+   "centre": [
+    0.005,
+    0.165,
+    1.243
+   ],
+   "size": [
+    0.017,
+    0.038,
+    0.037
+   ]
+  },
+  "back/Sash bearing": {
+   "number": 15,
+   "islands": 1,
+   "purpose": "spacer block on the sash",
+   "modern": true,
+   "material": "Hide",
+   "dye": "573929",
+   "centre": [
+    0.005,
+    0.152,
+    1.243
+   ],
+   "size": [
+    0.029,
+    0.015,
+    0.052
+   ]
+  },
+  "back/Bound seat": {
+   "number": 16,
+   "islands": 2,
+   "purpose": "binding of the spacer block",
+   "modern": true,
+   "material": "Ramie",
+   "dye": "8A6742",
+   "centre": [
+    0.005,
+    0.16,
+    1.243
+   ],
+   "size": [
+    0.023,
+    0.002,
+    0.04
+   ]
+  },
+  "belt_l/Slack thong": {
+   "number": 17,
+   "islands": 2,
+   "purpose": "cord from ring to prop",
+   "modern": false,
+   "material": "Ramie",
+   "dye": "6E573C",
+   "centre": [
+    0.134,
+    -0.155,
+    1.004
+   ],
+   "size": [
+    0.019,
+    0.009,
+    0.058
+   ]
+  },
+  "cape/Split reed": {
+   "number": 18,
+   "islands": 102,
+   "purpose": "straw laid over the rain cape",
+   "modern": false,
+   "material": "Timber",
+   "dye": "B48A51",
+   "centre": [
+    -0.0,
+    0.005,
+    1.227
+   ],
+   "size": [
+    0.64,
+    0.358,
+    0.301
+   ]
+  }
+ },
+ "strip": [
+  "cape/Split reed",
+  "back/Tarred hauling warp",
+  "back/Sailcloth seizing",
+  "back/Hand worn toggle",
+  "back/Toggle turns",
+  "back/Lower stop",
+  "back/Stop tie",
+  "back/Loose working end",
+  "back/End whipping",
+  "back/Folded saddle tie",
+  "back/Sash bearing",
+  "back/Bound seat"
+ ],
+ "garments": [
+  {
+   "kind": "remove",
+   "low": 0.66,
+   "high": 0.965
+  },
+  {
+   "kind": "press",
+   "region": "trunk",
+   "low": 0.96,
+   "high": 1.06,
+   "depth": 0.007,
+   "passes": 50,
+   "soft": 0.015
+  },
+  {
+   "kind": "press",
+   "region": "trunk",
+   "low": 1.06,
+   "high": 1.52,
+   "depth": 0.012,
+   "passes": 80
+  },
+  {
+   "kind": "trousers",
+   "cut": 0.66,
+   "lap": 0.065,
+   "top": 0.92,
+   "colour": "3A382E"
+  },
+  {
+   "kind": "coat",
+   "panels": [
+    [
+     -99,
+     14,
+     1.0,
+     "Tunic front right"
+    ],
+    [
+     -14,
+     99,
+     0.95,
+     "Tunic front left"
+    ],
+    [
+     81,
+     184,
+     1.05,
+     "Tunic back left"
+    ],
+    [
+     176,
+     279,
+     1.02,
+     "Tunic back right"
+    ]
+   ],
+   "top": 1.0,
+   "colour": "36414A",
+   "lining": "2A3238",
+   "length": 0.39,
+   "seed": 11,
+   "spacing": 0.0145,
+   "thick": 0.003,
+   "hem": 0.0011,
+   "tile": "Hemp",
+   "flare": -0.4,
+   "hang": 1.0,
+   "wave": 0.009,
+   "folds": 0.075,
+   "tucks": 0.009,
+   "crease": [
+    0.05,
+    -0.05
+   ],
+   "hold": 0.93,
+   "bend": 0.35,
+   "mass": 0.45,
+   "fade": "465159",
+   "dirt": "5C5D55",
+   "dirt_high": 0.1,
+   "torn": 0.008,
+   "over": 0.005,
+   "fray": [
+    "worn",
+    0.02
+   ]
+  },
+  {
+   "kind": "sash",
+   "name": "Madder sash",
+   "hold": 0.005,
+   "z": 1.022,
+   "wide": 0.106,
+   "colour": "6A332F",
+   "seed": 7,
+   "folds": 3.6,
+   "depth": 0.01,
+   "fade": "6F3B35"
+  },
+  {
+   "kind": "knot",
+   "name": "Madder knot",
+   "at": [
+    "polar",
+    30,
+    1.005
+   ],
+   "colour": "6A332F",
+   "tails": [
+    0.25,
+    0.18
+   ],
+   "wide": 0.05,
+   "size": 0.025,
+   "seed": 26,
+   "spread": 20,
+   "torn": 0.012,
+   "fray": [
+    "worn",
+    0.035
+   ],
+   "fade": "6F3B35"
+  },
+  {
+   "kind": "shell",
+   "name": "Cape base",
+   "rise": [
+    -0.012,
+    0.03
+   ],
+   "low": 1.075,
+   "sleeves": 0.17,
+   "neck": [
+    0.07,
+    0.012
+   ],
+   "opening": [
+    [
+     1.05,
+     -0.03,
+     0.03
+    ],
+    [
+     1.1,
+     0,
+     0
+    ],
+    [
+     1.5,
+     0,
+     0
+    ]
+   ],
+   "ease": 0.004,
+   "sleeve_ease": 0.004,
+   "thick": 0.004,
+   "bridge": 0.05,
+   "edge": 0.024,
+   "passes": 60,
+   "colour": "3D2F1C",
+   "tile": "Hemp"
+  },
+  {
+   "kind": "straw_cape",
+   "name": "Straw cape",
+   "on": "Cape base",
+   "drop": 0.45,
+   "layers": 3,
+   "span": 0.09,
+   "long": 0.215,
+   "open_at": [
+    1,
+    359
+   ],
+   "colour": "AA8E5E",
+   "dark": "5E4A2C",
+   "bind": "7C6038",
+   "shape": [
+    [
+     0,
+     1.03
+    ],
+    [
+     30,
+     1.02
+    ],
+    [
+     60,
+     1.0
+    ],
+    [
+     90,
+     1.05
+    ],
+    [
+     130,
+     1.06
+    ],
+    [
+     180,
+     1.22
+    ],
+    [
+     230,
+     1.06
+    ],
+    [
+     270,
+     1.05
+    ],
+    [
+     300,
+     1.0
+    ],
+    [
+     330,
+     1.02
+    ],
+    [
+     360,
+     1.03
+    ]
+   ]
+  },
+  {
+   "kind": "coil",
+   "name": "Shoulder coil",
+   "points": [
+    [
+     "top",
+     0.125,
+     0.0
+    ],
+    [
+     "front",
+     0.135,
+     1.3
+    ],
+    [
+     "front",
+     0.15,
+     1.08
+    ],
+    [
+     "left",
+     -0.03,
+     0.93
+    ],
+    [
+     "left",
+     0.05,
+     0.93
+    ],
+    [
+     "back",
+     0.15,
+     1.08
+    ],
+    [
+     "back",
+     0.135,
+     1.3
+    ]
+   ],
+   "turns": 5,
+   "radius": 0.0102,
+   "gap": 0.005,
+   "cling": 0.8,
+   "press": "Straw cape",
+   "bind": 0.4,
+   "colour": "877156",
+   "bones": [
+    [
+     "clavicle_l",
+     0.55,
+     0.2
+    ],
+    [
+     "spine_03",
+     0.45,
+     0.3
+    ],
+    [
+     "spine_01",
+     0,
+     0.5
+    ]
+   ]
+  },
+  {
+   "kind": "trim_straw",
+   "name": "Straw cape"
+  },
+  {
+   "kind": "reseat",
+   "group": "belt_l"
+  },
+  {
+   "kind": "clear_neck",
+   "low": 1.365,
+   "high": 1.425,
+   "radius": 0.06,
+   "turn": [
+    5,
+    45
+   ]
+  },
+  {
+   "kind": "clear_neck",
+   "low": 1.386,
+   "high": 1.43,
+   "radius": 0.068,
+   "turn": [
+    5,
+    70
+   ],
+   "bare": false
+  },
+  {
+   "kind": "aside"
+  },
+  {
+   "kind": "yoke",
+   "name": "Under yoke",
+   "sag": 0,
+   "drop": 0.23,
+   "base": 0.012,
+   "open_at": [
+    2,
+    358
+   ],
+   "lift": 0.009,
+   "inner": 0.046,
+   "spacing": 0.014,
+   "shape": [
+    [
+     0,
+     0.8
+    ],
+    [
+     60,
+     1.0
+    ],
+    [
+     90,
+     1.12
+    ],
+    [
+     130,
+     1.0
+    ],
+    [
+     180,
+     0.9
+    ],
+    [
+     230,
+     1.0
+    ],
+    [
+     270,
+     1.12
+    ],
+    [
+     300,
+     1.0
+    ],
+    [
+     360,
+     0.8
+    ]
+   ],
+   "colour": "2E2415",
+   "tile": "Hemp",
+   "thick": 0.0022,
+   "wear": 0.1,
+   "hem": 0.0005,
+   "seed": 61
+  },
+  {
+   "kind": "back_on"
+  },
+  {
+   "kind": "slim_legs",
+   "low": 0.53,
+   "high": 0.608,
+   "much": 0.033,
+   "inner": 1.0,
+   "front": 0.0,
+   "sides": "l",
+   "body": true
+  },
+  {
+   "kind": "slim_legs",
+   "low": 0.67,
+   "high": 0.72,
+   "much": 0.007,
+   "inner": 1.0,
+   "front": 0.0,
+   "sides": "r"
+  },
+  {
+   "kind": "armpit",
+   "name": "Cape base",
+   "at": [
+    -0.262,
+    0.135,
+    1.14
+   ],
+   "radius": 0.12,
+   "passes": 80,
+   "lumps": 0.08
+  },
+  {
+   "kind": "armpit",
+   "name": "Cape base",
+   "at": [
+    0.24,
+    0.14,
+    1.135
+   ],
+   "radius": 0.12,
+   "passes": 80,
+   "lumps": 0.08
+  },
+  {
+   "kind": "over",
+   "name": "Straw cape",
+   "on": "Madder sash",
+   "gap": 0.005,
+   "reach": 0.045,
+   "hang": 0.2,
+   "beneath": [
+    "Shoulder coil"
+   ]
+  },
+  {
+   "kind": "over",
+   "name": "Madder knot tail",
+   "on": "Tunic front",
+   "gap": 0.007
+  }
+ ],
+ "stance": {
+  "pelvis": [
+   [0.99604, -0.08716, 0.01739, -0.05591],
+   [0.08714, 0.99619, 0.00152, -0.00589],
+   [-0.01745, 0.0, 0.99985, -0.00864]
+  ],
+  "spine_01": [
+   [0.99536, -0.09542, 0.01277, -0.05145],
+   [0.09549, 0.99542, -0.00523, 0.00073],
+   [-0.01222, 0.00643, 0.9999, -0.00865]
+  ],
+  "spine_02": [
+   [0.994, -0.10926, 0.00524, -0.04352],
+   [0.10933, 0.99387, -0.0166, 0.01276],
+   [-0.0034, 0.01707, 0.99985, -0.00855]
+  ],
+  "spine_03": [
+   [0.99203, -0.12595, -0.00356, -0.03345],
+   [0.12579, 0.99159, -0.03038, 0.02846],
+   [0.00736, 0.02969, 0.99953, -0.00823]
+  ],
+  "spine_04": [
+   [0.98969, -0.14272, -0.01213, -0.02289],
+   [0.14206, 0.98887, -0.0443, 0.04541],
+   [0.01832, 0.04212, 0.99894, -0.00761]
+  ],
+  "spine_05": [
+   [0.98746, -0.15673, -0.01911, -0.01368],
+   [0.15546, 0.98625, -0.05599, 0.06061],
+   [0.02762, 0.05231, 0.99825, -0.00682]
+  ],
+  "neck_01": [
+   [0.99627, -0.08597, -0.00745, -0.03059],
+   [0.08567, 0.99574, -0.03395, 0.03031],
+   [0.01034, 0.03318, 0.9994, -0.00813]
+  ],
+  "neck_02": [
+   [0.99996, -0.00295, 0.00815, -0.05392],
+   [0.00303, 0.99995, -0.00926, -0.00456],
+   [-0.00812, 0.00929, 0.99992, -0.0085]
+  ],
+  "head": [
+   [0.98966, 0.13788, 0.0394, -0.10205],
+   [-0.13909, 0.98983, 0.02971, -0.06114],
+   [-0.0349, -0.03488, 0.99878, -0.00601]
+  ],
+  "clavicle_l": [
+   [0.99196, -0.12217, 0.03285, -0.08367],
+   [0.12371, 0.99108, -0.04958, 0.05318],
+   [-0.0265, 0.05324, 0.99823, -0.00478]
+  ],
+  "upperarm_l": [
+   [0.47338, 0.08291, 0.87695, -1.12299],
+   [0.04761, 0.9917, -0.11946, 0.15905],
+   [-0.87957, 0.0983, 0.4655, 0.84773]
+  ],
+  "lowerarm_l": [
+   [-0.19473, 0.07016, 0.97834, -0.96505],
+   [-0.96283, 0.17667, -0.20431, 0.69431],
+   [-0.18718, -0.98177, 0.03315, 1.09127]
+  ],
+  "hand_l": [
+   [-0.85874, -0.18611, 0.47741, 0.06411],
+   [-0.467, -0.0992, -0.87868, 1.2355],
+   [0.21089, -0.97751, -0.00172, 0.893]
+  ],
+  "clavicle_r": [
+   [0.98746, -0.15673, -0.01911, -0.01368],
+   [0.15546, 0.98625, -0.05599, 0.06061],
+   [0.02762, 0.05231, 0.99825, -0.00682]
+  ],
+  "upperarm_r": [
+   [0.40417, -0.26455, -0.87559, 1.03426],
+   [-0.02596, 0.95356, -0.30009, 0.35689],
+   [0.91431, 0.14402, 0.37853, 0.95757]
+  ],
+  "lowerarm_r": [
+   [0.20286, 0.0969, -0.9744, 1.0837],
+   [-0.16705, 0.98393, 0.06307, -0.17452],
+   [0.96485, 0.14998, 0.21578, 1.19068]
+  ],
+  "hand_r": [
+   [0.04948, 0.38696, -0.92077, 0.95957],
+   [0.20296, 0.89876, 0.38862, -0.39345],
+   [0.97794, -0.20611, -0.03407, 1.48076]
+  ],
+  "thigh_l": [
+   [0.98355, 0.05673, -0.17151, 0.10983],
+   [-0.04205, 0.99523, 0.08805, -0.06698],
+   [0.17569, -0.07939, 0.98124, -0.01368]
+  ],
+  "calf_l": [
+   [0.9917, 0.04289, -0.12123, 0.08584],
+   [-0.04033, 0.99891, 0.02351, -0.03763],
+   [0.12211, -0.01842, 0.99235, -0.0124]
+  ],
+  "foot_l": [
+   [0.96953, -0.24496, 0.0, 0.08307],
+   [0.24496, 0.96953, -0.0, -0.06637],
+   [0.0, -0.0, 1.0, -0.0]
+  ],
+  "thigh_r": [
+   [0.9657, -0.25465, 0.05076, -0.08916],
+   [0.25692, 0.9654, -0.0447, 0.04714],
+   [-0.03762, 0.05621, 0.99771, -0.00772]
+  ],
+  "calf_r": [
+   [0.97057, -0.23929, -0.02701, -0.05343],
+   [0.23745, 0.96966, -0.05805, 0.05135],
+   [0.04008, 0.04992, 0.99795, -0.00047]
+  ],
+  "foot_r": [
+   [0.95183, 0.30661, 0.0, -0.10804],
+   [-0.30661, 0.95183, 0.0, -0.00578],
+   [-0.0, 0.0, 1.0, -0.0]
+  ]
+ }
+}

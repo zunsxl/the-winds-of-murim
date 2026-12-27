@@ -1,0 +1,13 @@
+{
+  "iris": [103, 69, 34],
+  "iris_tile": 3,
+  "sclera_tile": 0,
+  "mend": [
+    {"at": [115, 77, 9], "steps": 10, "level": true}
+  ],
+  "marks": [
+    {"do": "mirror", "at": [88, 55.5, 37, 14], "turn": 8, "axis": 128.3},
+    {"do": "heal", "at": [126, 204, 26, 9], "amount": 0.55},
+    {"do": "heal", "at": [92, 176, 20, 14], "amount": 0.4}
+  ]
+}

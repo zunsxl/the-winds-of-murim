@@ -1,0 +1,45 @@
+{
+ "lifts": [
+  "l"
+ ],
+ "on_edge": [
+  {
+   "part": "Body",
+   "point": [
+    -0.04487,
+    -0.03786,
+    1.43565
+   ],
+   "ends": [
+    [
+     -0.04769,
+     -0.03189,
+     1.42376
+    ],
+    [
+     -0.04402,
+     -0.0398,
+     1.44034
+    ]
+   ]
+  }
+ ],
+ "keep": [
+  "Left sleeve hem",
+  "Right sleeve hem"
+ ],
+ "ease": {
+  "Coat skirt back left": 0.3,
+  "Coat skirt back right": 0.3
+ },
+ "gear": {
+  "parent": "spine_01",
+  "carried_by": {
+   "belt_r": {
+    "pelvis": 0.38,
+    "spine_01": 0.5,
+    "spine_02": 0.12
+   }
+  }
+ }
+}

@@ -1,0 +1,19 @@
+{
+  "iris": [81, 51, 27],
+  "iris_tile": 4,
+  "sclera_tile": 0,
+  "lash": 6.6,
+  "lash_count": 38,
+  "lash_curl": 0.85,
+  "lid_reach": [0.35, 1.0],
+  "fine": 6,
+  "pores": 0.55,
+  "marks": [
+    {"do": "cover", "at": [52, 51.5, 9, 4.5], "turn": 5, "all": true, "keep": 0.1, "soft": 0.3},
+    {"do": "mirror", "at": [80, 55.2, 39, 6.2], "turn": 12.5, "axis": 126.6, "down": 0.8},
+    {"do": "tint", "at": [59, 53, 15, 9], "to": [194, 142, 112], "amount": 0.85, "pale": true, "soft": 0.6},
+    {"do": "cover", "poly": [[118.5, 62.5], [128, 52], [134.5, 53], [137.5, 56], [131, 61], [122, 64]], "all": true, "keep": 0.1, "soft": 1.2},
+    {"do": "flat", "at": [128, 57, 7, 4.5], "turn": -25, "amount": 0.6, "soft": 0.4},
+    {"do": "tint", "at": [106, 100, 44, 50], "to": [186, 126, 104], "amount": 0.5, "pale": true, "soft": 0.7, "skin": true, "view": 80}
+  ]
+}

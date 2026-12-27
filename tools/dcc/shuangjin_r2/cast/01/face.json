@@ -1,0 +1,19 @@
+{
+  "iris": [89, 59, 29],
+  "iris_tile": 1,
+  "sclera_tile": 0,
+  "marks": [
+    {"do": "heal", "at": [54, 120, 24, 17], "amount": 0.6},
+    {"do": "heal", "at": [194, 114, 22, 15], "turn": 20, "amount": 0.4},
+    {"do": "heal", "at": [169, 97, 6, 7], "amount": 0.75},
+    {"do": "clean", "at": [106, 234.5, 3.4, 3.2]},
+    {"do": "tint", "at": [84, 100, 52, 60], "to": [182, 115, 89], "amount": 0.62, "pale": true, "soft": 0.7, "skin": true, "view": -80},
+    {"do": "tint", "at": [150, 54, 30, 20], "to": [182, 115, 89], "amount": 0.4, "pale": true, "soft": 0.7, "skin": true, "view": 80},
+    {"do": "clean", "at": [57, 127, 16, 14], "amount": 0.9, "soft": 0.35, "view": -100},
+    {"do": "clean", "at": [58, 116, 13, 6], "amount": 0.9, "soft": 0.4, "view": -100},
+    {"do": "clean", "at": [43, 107, 5, 8], "amount": 0.85, "soft": 0.5, "view": -100},
+    {"do": "heal", "at": [36, 88, 9, 26], "turn": 6, "amount": 0.6, "soft": 0.6, "view": -100},
+    {"do": "clean", "at": [201, 108, 9, 4], "turn": -20, "amount": 0.9, "soft": 0.4, "view": 100},
+    {"do": "clean", "at": [184, 136, 4, 4], "amount": 0.9, "soft": 0.4, "view": 100}
+  ]
+}

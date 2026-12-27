@@ -1,0 +1,22 @@
+{
+  "weight": {"leg": "r", "share": 0.82, "bend": 1.5},
+  "hips": {"turn": 10, "list": 5},
+  "spine": {"pitch": 2, "lean": -2.5, "turn": 9},
+  "head": {"turn": -16, "nod": 2, "tilt": -1},
+  "feet": {"l": {"out": 6, "at": [-0.06, -0.085]}, "r": {"out": 24, "at": [0.05, 0.03]}},
+  "arms": {
+    "r": {
+      "at": [-0.063, -0.158, 1.135],
+      "fingers": [0.79, 0.56, 0.23],
+      "palm": [-0.61, 0.73, 0.32],
+      "press": [-0.61, 0.73, 0.32],
+      "touch": {"last": {"index": [45, 52, 32, 3], "middle": [45, 52, 32, 0], "ring": [45, 52, 32, -3], "pinky": [45, 52, 32, -7]}, "first": {"thumb": [-12, -4, 0, 34]}},
+      "open": "rest",
+      "elbow": [-0.7, 0.2, -0.8],
+      "shoulder": [1, 6],
+      "order": 1
+    },
+    "l": {"hang": {"out": 12, "forward": -8, "bend": 20, "in": 3, "turn": 22}, "shape": "easy"}
+  },
+  "clips": {"walk": {"step": 0.62, "hold": ["r"]}}
+}

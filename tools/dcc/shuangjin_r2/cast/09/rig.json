@@ -1,0 +1,9 @@
+{
+ "cover": 2.0,
+ "ease": {
+  "Coat back": 0.2,
+  "Coat front": 0.2,
+  "Coat back border": 0.2,
+  "Coat front border": 0.2
+ }
+}

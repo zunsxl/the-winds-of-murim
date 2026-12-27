@@ -1,0 +1,595 @@
+"""Master materials for skin, eyes, hair and cloth, and one instance per slot. Runs in the lab editor.
+
+Slots are bound by name, so the pinned `M_SJ_*` and the new `M_SJ2_*` meshes share
+these masters. The game runs the adaptive Substrate GBuffer with four closures, so
+every surface is an explicit Substrate node and no legacy conversion is involved.
+
+  Body    one slab for a whole atlas. MSK picks skin, eye and hair per pixel, CLS picks the cloth.
+  Tile    new garments and equipment, dyed by the `Dye` attribute.
+  Lock    hair, brows and beards with strand maps. A stretched highlight, dithered cut-out.
+  Strand  lashes and hair without strand maps. The engine's hair shading.
+  Card    torn hems and straw. Two-sided cloth cards.
+  Eye     an iris refracted under a clear cornea.   Wet  the tear line.   Mouth  teeth and tongue.
+"""
+import json
+from pathlib import Path
+
+import unreal as ue
+
+from graph import ASSET, EDIT, TOOLS, Graph, Wire, create, props, save
+import core
+
+BASE = '/Game/SJ2/Surfaces'
+TEX = '/Game/SJ2/Textures'
+LAB_MAPS = core.WORK / 'engine' / 'maps'
+PEAK = 14.               # how much stronger than water the film on the eye mirrors the sky
+NOTES = {                # goes into every record, for the reviewers
+    'eyes': f'An iris refracted under a clear film. The film mirrors the open sky {PEAK:g} times as strongly as water, and '
+            'walls at 7% of what water would. A real cornea shows the sky as one small bright shape. The lab mirrors it over '
+            'the whole curve at a low contrast, and at the strength of water the eyes looked dry. Picked by eye from 1 to 14.',
+    'hair': 'A surface with a highlight stretched across the strands, not the hair model of the engine. On cards that model '
+            'mirrors neither the sky nor Lumen, so black hair turned into a flat black shape in shade and rain. Lashes and '
+            'the hair of the first pass keep the hair model.',
+    'skin': 'Burley scattering with a profile per person, measured on the approved face, at 32 samples. The default count '
+            'leaves red grain at shadow edges. The game needs r.SSS.Burley.NumSamplesOverride=32 as well.',
+}
+FLAT = dict(D='White_D', DA='White_D', N='Flat_N', ORM='Cloth_ORM', MSK='None_MSK', CLS='Hemp_CLS', HRT='Mid_HRT',
+            FLOW='Mid_HRT')
+WEAVES = ('Hemp', 'Silk', 'Leather', 'Quilt')     # The CLS channels, in order.
+COLOUR = ('D', 'DA')
+
+# A tile's response. fuzz: loose fibre. aniso: stretch of the sheen along the weft.
+# coat: weight of a second, polished lobe. wet: how far water soaks in and darkens it.
+# WearBright and WearRough: what the alpha of Dye does, the same as surface.shared() in Blender.
+# Bare: reflectance of the metal itself under its dye. A dye alone leaves black iron mirroring 1.6%, less than plastic.
+TILES = {
+    'Hemp': dict(Fuzz=.2, F0=.02, Wet=1.), 'Linen': dict(Fuzz=.14, F0=.02, Wet=1.), 'Quilt': dict(Fuzz=.25, F0=.02, Wet=1.),
+    'Silk': dict(Fuzz=.08, Aniso=.35, Gloss=1., F0=.032, Wet=.8),
+    'Brocade': dict(Fuzz=.08, Aniso=.35, Gloss=1., F0=.034, Wet=.8), 'Damask': dict(Fuzz=.08, Aniso=.35, Gloss=1., F0=.034, Wet=.8),
+    'Leather': dict(Coat=.28, CoatRough=.3, Wet=.35), 'Lacquer': dict(Coat=.55, CoatRough=.13, F0=.05, Wet=0.),
+    'Iron': dict(Wet=0., WearBright=3.2, WearRough=-.14, Bare=.12),
+    'Bronze': dict(Wet=0., WearBright=1.2, WearRough=-.14), 'Timber': dict(Coat=.12, CoatRough=.34, Wet=.5),
+    'Rope': dict(Fuzz=.2, F0=.02, Wet=.9), 'Ceramic': dict(Coat=.6, CoatRough=.07, Wet=0.),
+}
+# Large folds over the weave of new garments: tile, slope, ridges rubbed pale, hollows, uneven tone. The same values as
+# FOLDS in surface.py, because a 16 cm weave alone hangs like painted wood.
+FOLDS = {'Hemp': ('Drape', 2.8, .8, .24, 1.), 'Linen': ('Drape', .8, .5, .10, .9), 'Quilt': ('Drape', 1.1, .5, .14, 1.),
+         'Silk': ('Drape', .55, .05, .10, .4), 'Brocade': ('Drape', .4, .05, .08, .35),
+         'Damask': ('Drape', .4, .05, .08, .35), 'Leather': ('Hide', 1.1, .6, .30, 1.4)}
+# The first pass used five families under other names, scaled into UVMap itself.
+OLD = dict(Ramie='Hemp', Damask='Silk', Hide='Leather', Timber='Timber', Bronze='Bronze')
+
+
+def ingest(source, name=None):
+    """Import one map with the project's channel conventions. Reimports only when the file changed."""
+    source = Path(source)
+    name = name or source.stem
+    tag = name.rsplit('_', 1)[1]
+    path = f'{TEX}/{name}'
+    stamp = f'2-{source.stat().st_size}-{int(source.stat().st_mtime)}'      # Raise the 2 when the settings below change.
+    if ASSET.does_asset_exist(path):
+        tex = ASSET.load_asset(path)
+        if ASSET.get_metadata_tag(tex, 'SJ2Stamp') == stamp:
+            return tex
+    task = props(ue.AssetImportTask(), filename=str(source), destination_name=name, destination_path=TEX,
+                 automated=True, replace_existing=True, replace_existing_settings=True, save=False,
+                 factory=ue.TextureFactory())
+    TOOLS.import_asset_tasks([task])
+    tex, = [obj for obj in task.get_objects() if isinstance(obj, ue.Texture2D)]
+    kind = ue.TextureCompressionSettings
+    pack = kind.TC_BC7 if tag in COLOUR else kind.TC_NORMALMAP if tag == 'N' else kind.TC_MASKS
+    # Maps are OpenGL +Y. Unreal reads green downwards.
+    props(tex, compression_settings=pack, srgb=tag in COLOUR, flip_green_channel=tag == 'N')
+    if tag == 'DA':     # Thin strands keep their cover in the small mips.
+        props(tex, do_scale_mips_for_alpha_coverage=True, alpha_coverage_thresholds=ue.Vector4(0., 0., 0., .5))
+    ASSET.set_metadata_tag(tex, 'SJ2Stamp', stamp)
+    return save(tex)
+
+
+def flat(tag):
+    return ingest(LAB_MAPS / f'T_SJ2Lab_{FLAT[tag]}.png')
+
+
+def tile_info():
+    path = core.MAPS / 'tiles.json'
+    return json.loads(path.read_text(encoding='utf-8')) if path.is_file() else {}
+
+
+def tile_map(name, tag):
+    path = core.MAPS / f'T_SJ2_{name}_{tag}.png'
+    return ingest(path) if path.is_file() else flat(tag)
+
+
+def weather():
+    """Wet drives rain on every surface of the lab, people and ground alike."""
+    pool = create('/Game/SJ2/MPC_SJ2', ue.MaterialParameterCollection, ue.MaterialParameterCollectionFactoryNew())
+    if not pool.get_editor_property('scalar_parameters'):
+        props(pool, scalar_parameters=[props(ue.CollectionScalarParameter(), parameter_name='Wet', default_value=0.)])
+        save(pool)
+    return pool
+
+
+# How the detail UV is turned inside the main UV: the directions of main U and V, in detail space.
+TURN = '''
+float2 ax = ddx(Main), ay = ddy(Main), bx = ddx(Thread), by = ddy(Thread);
+float d = ax.x * ay.y - ax.y * ay.x;
+d = abs(d) < 1e-14 ? 1e-14 : d;
+float2 u = float2(bx.x * ay.y - by.x * ax.y, bx.y * ay.y - by.y * ax.y) / d;
+float2 v = float2(by.x * ax.x - bx.x * ay.x, by.y * ax.x - bx.y * ay.x) / d;
+return float4(u / max(length(u), 1e-9), v / max(length(v), 1e-9));
+'''
+
+
+def threads(g):
+    """The Detail UV with V counted from the same end of the cloth as in Blender. Unreal stores 1 - V, and scaling that to a
+    tile's width moves the whole pattern along: the folds of 24's cape lay 10 cm off and one looked at the ground."""
+    return g.code('Detail as in Blender', 2, 'return float2(Uv.x, Uv.y - 1);', Uv=g.uv(1))
+
+
+RAIN = 'float exposed = saturate(.35 + .65 * Up.z); float soak = Wet * exposed;'
+
+
+def body():
+    g = Graph(f'{BASE}/M_SJ2_Body')
+    uv = g.uv(0)
+    maps = {tag: g.texture(tag, flat(tag), uv) for tag in ('D', 'N', 'ORM', 'MSK', 'CLS')}
+    thread = g.code('Detail coordinates in 10 cm units', 2, 'return lerp(Main * CmPerUV * .1, Detail, UseDetail);',
+                    Main=uv, Detail=threads(g), CmPerUV=g.scalar('CmPerUV', 200.), UseDetail=g.scalar('UseDetail', 0.))
+    turn = g.code('Turn of the weave', 4, TURN, Main=uv, Thread=thread)
+    info = tile_info()
+    detail = {}
+    for name in WEAVES:
+        width = info.get(name, {}).get('width_m', .1) * 10.
+        at = g.code(f'{name} at its real width', 2, f'return Thread / {width:.5f};', Thread=thread)
+        for tag in ('D', 'N', 'ORM'):
+            detail[name + tag] = g.texture(f'{name}_{tag}', tile_map(name, tag), at)
+    pore_at = g.code('Pores, 16 mm', 2, 'return Main * CmPerUV / 1.6;', Main=uv, CmPerUV=g.scalar('CmPerUV', 200.))
+    pore = {tag: g.texture(f'Pore_{tag}', ingest(LAB_MAPS / f'T_SJ2Lab_Pore_{tag}.png'), pore_at)
+            for tag in ('N', 'ORM')}
+    wet, up = g.world(weather(), 'Wet'), g.up()
+    # The painted skin mask is a soft gradient. Half skin is still skin, never half cloth.
+    # The first pass never marked necks and ears, so FindSkin also takes pixels in the person's own skin hue.
+    maps['MSK'] = g.code('Skin, eye and hair', 3, '''
+        float2 hue = D.gb / max(D.r, .02) - Skin.gb / Skin.r;
+        float like = (1 - smoothstep(.09, .17, length(hue))) * smoothstep(.05, .12, D.r) * FindSkin;
+        float skin = max(smoothstep(.06, .45, Msk.r), like * (1 - saturate(Msk.b * 2)) * (1 - saturate(Orm.b * 4)));
+        return float3(skin, Msk.gb);''', Msk=maps['MSK'], D=maps['D'], Orm=maps['ORM'],
+                         Skin=g.vector('SkinColour', (.42, .21, .15, 1.)), FindSkin=g.scalar('FindSkin', 0.))
+    cls = g.code('Cloth classes outside skin, eyes and hair', 4, '''
+        float4 w = saturate(float4(Rgb, A - 1 / 255.));     // Nothing set means wood, metal or skin, which have no weave.
+        return w / max(dot(w, 1), 1) * saturate(1 - max(Msk.r, max(Msk.g, Msk.b))) * Cloth;''',
+                 Rgb=maps['CLS'], A=maps['CLS'].a, Msk=maps['MSK'], Cloth=g.scalar('Cloth', 1.))
+    relief = g.scalar('WeaveRelief', 1.)
+    normal = g.code('Weave and pores over the sculpted normal', 3, '''
+        float2 weave = H.xy / max(H.z, .2) * W.x + S.xy / max(S.z, .2) * W.y
+                     + L.xy / max(L.z, .2) * W.z + Q.xy / max(Q.z, .2) * W.w;
+        weave = float2(dot(weave, Turn.xy), dot(weave, Turn.zw)) * Relief;
+        float2 skin = P.xy / max(P.z, .2) * Msk.r * Pores;
+        float2 form = lerp(N.xy / max(N.z, .2), 0, saturate(Msk.g * 1.2) * .9);
+        return normalize(float3(form + weave + skin, 1));''',
+                    N=maps['N'], H=detail['HempN'], S=detail['SilkN'], L=detail['LeatherN'], Q=detail['QuiltN'],
+                    P=pore['N'], W=cls, Msk=maps['MSK'], Turn=turn, Relief=relief, Pores=g.scalar('PoreRelief', .9))
+    mean = lambda name: info.get(name, {}).get('mean_linear', [.7])[0]
+    colour = g.code('Colour with thread shadow, pores and rain', 3, RAIN + f'''
+        float thread = H.r / {mean('Hemp'):.4f} * W.x + S.r / {mean('Silk'):.4f} * W.y
+                     + L.r / {mean('Leather'):.4f} * W.z + Q.r / {mean('Quilt'):.4f} * W.w;
+        float cloth = dot(W, 1);
+        float3 c = D * lerp(1, thread, cloth * Shade);
+        c *= lerp(1, lerp(.86, 1.06, P.r), Msk.r * .6);
+        c *= lerp(1, .12, saturate(Msk.g) * saturate(Orm.b * 3));   // No painted glint on an eye.
+        float3 drunk = pow(max(c, 0), 1.18) * .62;
+        return lerp(c, drunk, soak * saturate(W.x + W.w + W.y * .8 + W.z * .35));''',
+                    D=maps['D'], H=detail['HempD'], S=detail['SilkD'], L=detail['LeatherD'], Q=detail['QuiltD'],
+                    P=pore['ORM'], W=cls, Msk=maps['MSK'], Orm=maps['ORM'], Shade=g.scalar('WeaveShade', .8),
+                    Wet=wet, Up=up)
+    metal = g.code('Metal, never on an eye', 1, 'return saturate(Orm.b * Gain) * (1 - saturate(Msk.g * 2));',
+                   Orm=maps['ORM'], Msk=maps['MSK'], Gain=g.scalar('MetalGain', 1.))
+    even = lambda name: info.get(name, {}).get('mean_rough', .8)
+    rough = g.code('Roughness by material, threads around the painted value', 1, RAIN + f'''
+        float cloth = Orm.g + dot(W, float4(H.g - {even('Hemp'):.4f}, S.g - {even('Silk'):.4f},
+                                            L.g - {even('Leather'):.4f}, Q.g - {even('Quilt'):.4f})) * (1 - Metal);
+        float r = saturate(cloth) * lerp(1, SkinGloss, Msk.r) + (P.g - .5) * .12 * Msk.r;
+        r = lerp(r, .075, saturate(Msk.g * 1.3));
+        r = lerp(r, .5, Msk.b * .7);
+        r = lerp(r, min(r, .34), soak * saturate(W.x + W.w + W.y + W.z + Msk.b) * .75);
+        r = lerp(r, min(r, .3), soak * Msk.r * .8);
+        return clamp(r, .05, 1);''', Orm=maps['ORM'], Msk=maps['MSK'], W=cls, Metal=metal, H=detail['HempORM'],
+                   S=detail['SilkORM'], L=detail['LeatherORM'], Q=detail['QuiltORM'], P=pore['ORM'],
+                   SkinGloss=g.scalar('SkinGloss', 1.), Wet=wet, Up=up)
+    diffuse = g.code('Diffuse', 3, 'return C * (1 - M);', C=colour, M=metal)
+    f0 = g.code('Reflectance facing the camera', 3, '''
+        // Loose fibre shades itself, so matte cloth mirrors about half of what hide does.
+        float plain = lerp(.04, .028, saturate(Msk.r + Msk.g)) * (1 - .2 * W.y - .5 * (W.x + W.w));
+        return lerp(plain.xxx, max(C, .02), M);''', C=colour, M=metal, Msk=maps['MSK'], W=cls)
+    second = g.code('Broad second lobe', 1, 'return saturate(R * 1.45 + .05);', R=rough)
+    fuzz = g.code('Loose fibre', 1, RAIN + 'return (W.x * .2 + W.w * .25 + W.y * .05) * (1 - M) * Gain * (1 - soak * .8);',
+                  W=cls, M=metal, Gain=g.scalar('FuzzGain', 1.), Wet=wet, Up=up)
+    halo = g.code('Fibre colour', 3, 'return lerp(C, dot(C, float3(.3, .59, .11)).xxx, .2) * 1.3 + .002;', C=colour)
+    slab = g.closure('SlabBSDF', {
+        'Diffuse Albedo': diffuse, 'F0': f0, 'Roughness': rough, 'Normal': normal,
+        'Anisotropy': g.code('Silk sheen', 1, 'return W.y * .35 * (1 - M);', W=cls, M=metal),
+        'Tangent': g.code('Along the weft', 3, 'return normalize(float3(T.x, T.z, 0) + float3(1e-5, 0, 0));', T=turn),
+        'Second Roughness': second, 'Second Roughness Weight': g.scalar('BroadLobe', .25),
+        'SSS MFP Scale': g.code('Scattering only in skin', 1, 'return saturate(Msk.r) * (1 - saturate(Msk.g * 2)) * Depth;',
+                                Msk=maps['MSK'], Depth=g.scalar('SkinDepth', 1.)),
+        'Fuzz Amount': fuzz, 'Fuzz Color': halo, 'Fuzz Roughness': g.scalar('FuzzRoughness', .62)},
+        sub_surface_type=ue.MaterialSubSurfaceType.MSS_DIFFUSION, subsurface_profile=profile('Neutral', (.42, .21, .15)))
+    g.out(slab, 'FRONT_MATERIAL')
+    g.out(g.code('Occlusion', 1, 'return lerp(1, Orm.r, Amount);', Orm=maps['ORM'],
+                 Amount=g.scalar('Occlusion', .85)), 'AMBIENT_OCCLUSION')
+    props(g.mat, subsurface_profile=profile('Neutral', (.42, .21, .15)))
+    return g.finish()
+
+
+def tile():
+    g = Graph(f'{BASE}/M_SJ2_Tile', two_sided=True)
+    uv = g.code('Tile coordinates', 2, 'return lerp(Main, Detail * .1 / max(Width, 1e-3), UseDetail);',
+                Main=g.uv(0), Detail=threads(g), Width=g.scalar('WidthM', .1), UseDetail=g.scalar('UseDetail', 0.))
+    d, n, orm = (g.texture(tag, flat(tag), uv) for tag in ('D', 'N', 'ORM'))
+    wide = g.code('Fold coordinates', 2, 'return Detail * .1 / max(Width, 1e-3);', Detail=threads(g), Width=g.scalar('FoldWidthM', .72))
+    fold_n, fold = g.texture('Fold_N', flat('N'), wide), g.texture('Fold_ORM', flat('ORM'), wide)
+    # Negative U marks quilted, pleated or gathered cloth, which has folds of its own. Hide takes the layer everywhere.
+    on = g.code('Where folds are added', 1, 'return max(step(1e-5, Detail.x), Everywhere);', Detail=g.uv(1),
+                Everywhere=g.scalar('FoldEverywhere', 0.))
+    dye = Dye(g)
+    worn = g.code('Wear, and ridges rubbed pale', 1, 'return saturate(Worn + F.b * Rub * On);', Worn=dye.wear, F=fold,
+                  Rub=g.scalar('FoldRub', 0.), On=on)
+    turn = g.code('Turn of the weave', 4, TURN, Main=g.uv(0), Thread=uv)
+    wet, up = g.world(weather(), 'Wet'), g.up()
+    soaks = g.scalar('Wet', 1.)
+    metal = g.code('Metal', 1, 'return saturate(Orm.b);', Orm=orm)
+    colour = g.code('Dyed tile, wear and rain', 3, RAIN + '''
+        float3 c = D * Dye * lerp(1, F.r, Deep * On) * (1 + (F.g - .5) * Uneven);     // hollows and uneven tone of the folds
+        float grey = dot(c, float3(.3, .59, .11));
+        c = lerp(c, lerp(grey.xxx, c, .6) * 1.5 + .006, Worn * (1 - M) * .4);
+        c = (c + Bare * D * M) * (1 + Bright * Worn * Worn);
+        return lerp(c, pow(max(c, 0), 1.18) * .62, soak * Soaks);''',
+                    D=d, Dye=dye.rgb, Worn=worn, M=metal, Soaks=soaks, Wet=wet, Up=up, Bare=g.scalar('Bare', 0.),
+                    Bright=g.scalar('WearBright', 0.), F=fold, Deep=g.scalar('FoldDeep', 0.), Uneven=g.scalar('FoldUneven', 0.), On=on)
+    rough = g.code('Roughness', 1, RAIN + '''
+        float r = saturate(Orm.g * Gloss + Worn * WearRough);
+        return clamp(lerp(r, min(r, .32), soak * lerp(.55, .75, Soaks)), .05, 1);''',
+                   Orm=orm, Gloss=g.scalar('Gloss', 1.), Worn=worn, Soaks=soaks, Wet=wet, Up=up,
+                   WearRough=g.scalar('WearRough', .06))
+    slab = g.closure('SlabBSDF', {
+        'Diffuse Albedo': g.code('Diffuse', 3, 'return C * (1 - M);', C=colour, M=metal),
+        'F0': g.code('Reflectance', 3, 'return lerp(F.xxx, max(C, .02), M);', F=g.scalar('F0', .04), C=colour, M=metal),
+        'Roughness': rough,
+        # The engine turns the normal round on a back face by itself. Turning it here as well makes that face black.
+        'Normal': g.code('Relief of weave and folds', 3, '''
+            // Hemp's deepest folds would lean 73 degrees, and a patch that looks at the ground is black in every light.
+            // Up to FoldFree nothing changes. Steeper folds bend back and never pass FoldMax. Blender does the same.
+            float K = Fold * On;
+            float2 fold = F.xy * K / max(1 - K * (1 - F.z), .2);
+            float t = length(fold), room = FoldMax - FoldFree;
+            fold *= t > FoldFree ? (FoldFree + room * (1 - exp((FoldFree - t) / room))) / t : 1;
+            float2 slope = (N.xy / max(N.z, .2) + fold) * Relief;
+            slope = float2(dot(slope, Turn.xy), dot(slope, Turn.zw));
+            return normalize(float3(slope, 1));''', N=n, Relief=g.scalar('WeaveRelief', 1.),
+                         F=fold_n, Fold=g.scalar('Fold', 0.), On=on,
+                         FoldFree=g.scalar('FoldFree', .7), FoldMax=g.scalar('FoldMax', 1.192), Turn=turn),
+        'Anisotropy': g.scalar('Aniso', 0.),
+        'Tangent': g.code('Along the weft', 3, 'return normalize(float3(T.x, T.z, 0) + float3(1e-5, 0, 0));', T=turn),
+        'Second Roughness': g.scalar('CoatRough', .3), 'Second Roughness Weight': g.scalar('Coat', 0.),
+        'Fuzz Amount': g.code('Loose fibre', 1, RAIN + 'return Fuzz * (1 - M) * (1 - soak * .8);',
+                              Fuzz=g.scalar('Fuzz', 0.), M=metal, Wet=wet, Up=up),
+        'Fuzz Color': g.code('Fibre colour', 3, 'return lerp(C, dot(C, float3(.3, .59, .11)).xxx, .2) * 1.3 + .002;',
+                             C=colour),
+        'Fuzz Roughness': g.scalar('FuzzRoughness', .62)})
+    g.out(slab, 'FRONT_MATERIAL')
+    g.out(orm.r, 'AMBIENT_OCCLUSION')
+    return g.finish()
+
+
+class Dye:
+    """The `Dye` point colour and its alpha, wear. The pinned meshes store 1 in alpha, so wear is opt-in."""
+
+    def __init__(self, g):
+        colour = g.node('VertexColor')
+        self.rgb = Wire(colour, '')
+        self.wear = g.code('Wear', 1, 'return saturate(A) * Use;', A=Wire(colour, 'A'), Use=g.scalar('UseWear', 0.))
+
+
+def dither(g, alpha, sharp):
+    """Temporal dither: TSR averages it into a soft strand edge that never pops."""
+    fn = ue.load_asset('/Engine/Functions/Engine_MaterialFunctions02/Utility/DitherTemporalAA')
+    call = g.node('MaterialFunctionCall')
+    call.set_material_function(fn)
+    g.feed(g.code('Strand coverage', 1, 'return saturate((A - .5) * Sharp + .5 + Bias);', A=alpha,
+                  Sharp=g.scalar('AlphaSharp', sharp), Bias=g.scalar('AlphaBias', .12)), call,
+           EDIT.get_material_expression_input_names(call)[0])
+    return Wire(call)
+
+
+def lock():
+    """Hair, brows and beards with strand maps: a surface with a highlight stretched across the locks.
+
+    The engine's hair model mirrors neither the sky nor Lumen on cards, so black hair turned into a flat black shape in
+    shade and rain. A slab mirrors both. HRT holds the way to the tip, the strand's ID and the depth in the lock.
+    """
+    g = Graph(f'{BASE}/M_SJ2_Lock', two_sided=True, blend_mode=ue.BlendMode.BLEND_MASKED, opacity_mask_clip_value=.5)
+    uv = g.uv(0)
+    da, hrt, flow = (g.texture(tag, flat(tag), uv) for tag in ('DA', 'HRT', 'FLOW'))
+    dye, wet, raw = Dye(g), g.world(weather(), 'Wet'), g.node('VertexColor')
+    # The dye's alpha is the share of grey strands. A strand is grey when its ID falls below it.
+    # The first few are only part grey, or they would flash white on black. Same recipe as hair.py uses in Blender.
+    colour = g.code('Dye, grey strands, root and depth', 3, '''
+        float id = Hrt.g;
+        float grey = smoothstep(0, .04, Share - id) * lerp(.3, 1, smoothstep(0, .5, Share));
+        float3 c = lerp(Dye + Floor * float3(1, .66, .46), float3(.60, .585, .55), grey);   // black hair is dark brown
+        float shade = lerp(Root, Tip, smoothstep(0, .25, Hrt.r)) * lerp(.62, 1, smoothstep(0, .9, Hrt.b));
+        // Pale hair passes light on to its neighbours, so it shades less at the root than black hair. Inside sets that
+        // share by hand. Soft pulls the drawn strands towards their mean tone, so a lock reads as one soft shape.
+        shade = lerp(1, shade, Inside < 0 ? 1 - smoothstep(.1, .9, dot(Dye, float3(.21, .72, .07))) * .65 : Inside);
+        c *= lerp(Da, .42, Soft) * shade * lerp(1 - Vary, 1 + Vary, frac(id * 7.31));
+        c = lerp(c, dot(c, float3(.3, .59, .11)) * float3(1.25, 1, .78), (frac(id * 3.7) - .5) * Warm);
+        return saturate(c) * lerp(1, .6, Wet);''', Hrt=hrt, Da=da, Dye=dye.rgb, Share=Wire(raw, 'A'),
+                    Floor=g.scalar('Floor', .002), Root=g.scalar('RootTone', .68), Tip=g.scalar('TipTone', 1.),
+                    Vary=g.scalar('StrandVary', .14), Warm=g.scalar('StrandWarm', .25), Wet=wet,
+                    Soft=g.scalar('Soft', 0.), Inside=g.scalar('Inside', -1.))
+    along = g.code('Towards the root', 2, 'return normalize(1 - Flow.rg * 2 + float2(1e-4, 0));', Flow=flow)
+    slab = g.closure('SlabBSDF', {
+        'Diffuse Albedo': colour,
+        'F0': g.code('Reflectance, uneven from strand to strand', 3, '''
+            float3 f = F * (1 - Tan * float3(-.6, .25, 1));      // Tan turns the sky's blue sheen towards brown, not green
+            return f * lerp(.12, 1, smoothstep(.05, .9, Hrt.b)) * lerp(.35, 1.65, frac(Hrt.g * 5.17));''',
+                     F=g.scalar('F0', .036), Tan=g.scalar('Tan', .2), Hrt=hrt),
+        'Roughness': g.code('Roughness', 1, 'return clamp((Base + (Hrt.g - .5) * .16) * lerp(1, .72, Wet), .12, 1);',
+                            Hrt=hrt, Base=g.scalar('Roughness', .42), Wet=wet),
+        'Second Roughness': g.scalar('Broad', .72), 'Second Roughness Weight': g.scalar('BroadShare', .5),
+        # The engine blurs a highlight along the tangent, and hair blurs it across the strand.
+        'Anisotropy': g.scalar('Stretch', .75), 'Tangent': g.code('Across the strand', 3, 'return float3(-A.y, A.x, 0);', A=along),
+        'Normal': g.code('Each strand leans its own way', 3, '''
+            float2 lean = A * (frac(Hrt.g * 9.13) - .5) * Tilt + float2(-A.y, A.x) * (frac(Hrt.g * 3.3) - .5) * Fan;
+            // The normals point out of the lock on both faces of a card. Side undoes the engine's turn on the back.
+            return normalize(float3(lean, 1)) * Side;''', A=along, Hrt=hrt, Tilt=g.scalar('StrandTilt', .3), Fan=g.scalar('Fan', .5),
+                         Side=g.side())})
+    g.out(slab, 'FRONT_MATERIAL')
+    g.out(g.code('Light lost between the locks', 1, 'return lerp(.35, 1, smoothstep(0, .8, Hrt.b));', Hrt=hrt), 'AMBIENT_OCCLUSION')
+    g.out(dither(g, da.a, 1.6), 'OPACITY_MASK')
+    return g.finish()
+
+
+def strand():
+    """Lashes and the first pass's hair, which have no strand maps. The ID comes from the place across the card."""
+    g = Graph(f'{BASE}/M_SJ2_Strand', two_sided=True, blend_mode=ue.BlendMode.BLEND_MASKED, opacity_mask_clip_value=.5)
+    uv = g.uv(0)
+    da = g.texture('DA', flat('DA'), uv)
+    dye, wet, end = Dye(g), g.world(weather(), 'Wet'), g.scalar('RootAtOne', 1.)
+    one = g.code('Strand', 1, 'return frac(floor(Uv.x * 96) * .618034);', Uv=uv)
+    colour = g.code('Dye, root and tip', 3, '''
+        float3 c = Dye * Da * lerp(Root, Tip, saturate(lerp(Uv.y, 1 - Uv.y, RootAtOne))) * lerp(1 - Vary, 1 + Vary, frac(Id * 7.31));
+        c = lerp(c, dot(c, float3(.3, .59, .11)) * float3(1.25, 1, .78), (frac(Id * 3.7) - .5) * Warm);
+        return saturate(c) * lerp(1, .6, Wet);''', Uv=uv, Id=one, Da=da, Dye=dye.rgb, RootAtOne=end, Root=g.scalar('RootTone', .72),
+                    Tip=g.scalar('TipTone', 1.18), Vary=g.scalar('StrandVary', .28), Warm=g.scalar('StrandWarm', .25), Wet=wet)
+    slab = g.closure('HairBSDF', {
+        'Base Color': colour,
+        # The engine lights hair by the root of its colour, which turns black hair grey in open shade and brown under
+        # a lamp. Light passes from strand to strand only as far as the hair is pale, so black hair stays black.
+        'Scatter': g.code('Scatter', 1, 'return Amount * saturate(3 * dot(max(C, 0), float3(.21, .72, .07)));',
+                          Amount=g.scalar('Scatter', .7), C=colour),
+        'Specular': g.scalar('Specular', .44), 'Backlit': g.scalar('Backlit', .55),
+        'Roughness': g.code('Roughness', 1, 'return clamp((Base + (Id - .5) * .16) * lerp(1, .72, Wet), .12, 1);', Id=one,
+                            Base=g.scalar('Roughness', .36), Wet=wet),
+        'Tangent': g.code('Along the strand, towards its root as the hair model expects', 3, '''
+            return normalize(float3((Id - .5) * .16, RootAtOne * 2 - 1, (frac(Id * 9.13) - .5) * Tilt));''',
+                          Id=one, RootAtOne=end, Tilt=g.scalar('StrandTilt', .3))})
+    g.out(slab, 'FRONT_MATERIAL')
+    g.out(dither(g, da.a, 1.6), 'OPACITY_MASK')
+    return g.finish()
+
+
+def card():
+    g = Graph(f'{BASE}/M_SJ2_Card', two_sided=True, blend_mode=ue.BlendMode.BLEND_MASKED, opacity_mask_clip_value=.5)
+    uv = g.uv(0)
+    da, n = g.texture('DA', flat('DA'), uv), g.texture('N', flat('N'), uv)
+    dye = Dye(g)
+    colour = g.code('Dyed fibre', 3, 'return Da * Dye * lerp(1, .6, Wet);', Da=da, Dye=dye.rgb,
+                    Wet=g.world(weather(), 'Wet'))
+    slab = g.closure('SlabBSDF', {
+        'Diffuse Albedo': colour, 'Roughness': g.scalar('Roughness', .8),
+        'Normal': n,
+        'SSS MFP': g.code('Light through the fibres', 3, 'return C * Glow;', C=colour, Glow=g.scalar('Glow', .05)),
+        'Fuzz Amount': g.scalar('Fuzz', .3), 'Fuzz Color': colour},
+        sub_surface_type=ue.MaterialSubSurfaceType.MSS_TWO_SIDED_WRAP)
+    g.out(slab, 'FRONT_MATERIAL')
+    g.out(dither(g, da.a, 1.5), 'OPACITY_MASK')
+    return g.finish()
+
+
+def eye():
+    """The ball behind the cornea. One atlas holds two whites above eight irises, tinted by `Dye`.
+
+    The iris is modelled as a bowl behind a clear shell (the Wet slot), so its depth is real. IrisDepth adds the last of
+    the bend that water gives it. The shell carries every reflection of the iris. Any sheen or scattering of its own laid
+    a grey veil over the pupil, so only the damp white has them.
+    """
+    g = Graph(f'{BASE}/M_SJ2_Eye')
+    uv = g.uv(0)
+    place = g.code('Place in the tile, in iris radii, and whether this is an iris', 3, '''
+        float low = step(.5, Uv.y);
+        return float3((frac(Uv * lerp(2, 4, low)) - .5) / .47, low);''', Uv=uv)
+    bent = g.code('Iris seen through the cornea', 2, '''
+        float3 v = normalize(mul(Parameters.TangentToWorld, Parameters.CameraVector));
+        float3 ray = refract(-v, float3(0, 0, 1), 1 / 1.336);
+        float inside = Place.z * (1 - smoothstep(.7, .98, length(Place.xy)));
+        return Uv + ray.xy / max(-ray.z, .3) * Depth * .1175 * inside;''', Uv=uv, Place=place,
+                  Depth=g.scalar('IrisDepth', .12))
+    d = g.texture('D', flat('D'), bent)
+    mask = g.code('Iris mask', 1, 'return Place.z * (1 - smoothstep(.93, 1.02, length(Place.xy)));', Place=place)
+    white = g.code('White of the eye', 1, 'return 1 - Mask;', Mask=mask)
+    colour = g.code('Iris and white', 3, '''
+        float3 c = D * Dye;
+        float3 iris = max(lerp(dot(c, float3(.21, .72, .07)).xxx, c, Chroma), 0) * Iris;
+        return lerp(c * Sclera, iris, Mask);''', D=d, Dye=Dye(g).rgb, Mask=mask, Sclera=g.scalar('ScleraTone', .92),
+                    Iris=g.scalar('IrisTone', 1.5), Chroma=g.scalar('IrisChroma', .55))
+    look = profile('Sclera', (.72, .55, .48))
+    slab = g.closure('SlabBSDF', {
+        'Diffuse Albedo': colour, 'F0': g.code('Sheen of the white', 1, 'return .04 * White;', White=white),
+        'Roughness': g.scalar('ScleraRoughness', .38), 'SSS MFP Scale': white},
+        sub_surface_type=ue.MaterialSubSurfaceType.MSS_DIFFUSION, subsurface_profile=look)
+    g.out(slab, 'FRONT_MATERIAL')
+    props(g.mat, subsurface_profile=look)
+    return g.finish()
+
+
+def film():
+    """Cornea and tear line: clear water that shows only where it mirrors light, with the shade of the lids.
+
+    The alpha of `Dye` is that shade and its colour the light it lets by, as in face_materials.wet(). Its rule for the
+    reflection is used here too: full only where it looks up into the sky, or a wall in front would veil the pupil.
+    Lids, lashes and cheeks block the rest. Lumen cannot see them, because people are not in its scene.
+    """
+    g = Graph(f'{BASE}/M_SJ2_Wet', blend_mode=ue.BlendMode.BLEND_TRANSLUCENT,
+              translucency_lighting_mode=ue.TranslucencyLightingMode.TLM_SURFACE_PER_PIXEL_LIGHTING)
+    raw = g.node('VertexColor')
+    parts = g.code('Reflectance of the film, and how much it covers with the shade of the lids', 2, '''
+        float lid = saturate(A) * Use;
+        float fresnel = .025 + .975 * pow(1 - saturate(abs(dot(N, V))), 5);
+        // The street's skyline is a straight line, and a straight cut across the ball looks painted. So the sky fades out
+        // before it, and higher towards the sides, as on a wet ball under a lid.
+        float side = dot(N, normalize(cross(float3(0, 0, 1), V)));
+        float rises = smoothstep(Low, Low + Soft, reflect(-V, N).z - Curve * side * side);
+        float mirror = min(fresnel, .034) * lerp(.07, Peak, rises) * (1 - Block * lid);
+        float dark = (1 - dot(Rgb, float3(.21, .72, .07))) * lid * LidShade;
+        float whole = mirror + dark * (1 - mirror);
+        return float2(mirror / max(whole, 1e-4), whole);''', N=g.up(), V=g.node_wire('CameraVectorWS'), Rgb=Wire(raw, ''),
+                   A=Wire(raw, 'A'), Use=g.scalar('UseDye', 0.), LidShade=g.scalar('LidShade', .8), Low=g.scalar('Horizon', .05),
+                   Soft=g.scalar('SkySoft', .8), Curve=g.scalar('SkyCurve', .8),
+                   Peak=g.scalar('Peak', PEAK), Block=g.scalar('LidBlock', .3))
+    slab = g.closure('SlabBSDF', {
+        'Diffuse Albedo': g.node_wire('Constant3Vector', constant=ue.LinearColor(0., 0., 0., 0.)),     # any light of its own reddens the pupil
+        'F0': g.code('Reflectance', 1, 'return P.x;', P=parts), 'Roughness': g.scalar('FilmRough', .09)})
+    g.out(g.closure('Weight', {'A': slab, 'Weight': g.code('Cover', 1, 'return P.y;', P=parts)}), 'FRONT_MATERIAL')
+    return g.finish()
+
+
+def mouth():
+    g = Graph(f'{BASE}/M_SJ2_Mouth')
+    d, orm = g.texture('D', flat('D'), g.uv(0)), g.texture('ORM', flat('ORM'), g.uv(0))
+    slab = g.closure('SlabBSDF', {
+        'Diffuse Albedo': d, 'Roughness': g.code('Saliva', 1, 'return clamp(Orm.g * .6, .12, .6);', Orm=orm),
+        'SSS MFP Scale': g.scalar('SkinDepth', .8)},
+        sub_surface_type=ue.MaterialSubSurfaceType.MSS_DIFFUSION, subsurface_profile=profile('Neutral', (.42, .21, .15)))
+    g.out(slab, 'FRONT_MATERIAL')
+    g.out(orm.r, 'AMBIENT_OCCLUSION')
+    props(g.mat, subsurface_profile=profile('Neutral', (.42, .21, .15)))
+    return g.finish()
+
+
+SPREAD = (.367, .137, .068)      # cm that red, green and blue light travel sideways in real skin
+
+
+def free_path(albedo, spread):
+    """What the engine must be told so that light travels `spread` in a skin of this colour. It asks for the mean free
+    path and turns it round with this same fit (BurleyNormalizedSSSCommon.ush, GetMFPFromDMFPCoeff)."""
+    return .6 * (1.85 - albedo + 7 * abs(albedo - .8) ** 3) / (3.5 + 100 * (albedo - .33) ** 4) * spread
+
+
+def profile(name, skin):
+    """A scattering profile. Albedo is the person's own skin, and red light travels furthest."""
+    asset = create(f'{BASE}/SP_{name}', ue.SubsurfaceProfile, ue.SubsurfaceProfileFactory())
+    s = asset.get_editor_property('settings')
+    path = [free_path(a, d) for a, d in zip(skin, SPREAD)]
+    longest = max(*path, .1)                                        # the engine takes nothing shorter
+    # Without enable_burley the engine ignores this colour and distance and uses its own 12 mm falloff.
+    props(s, enable_burley=True, enable_mean_free_path=True, surface_albedo=ue.LinearColor(*skin, 1.),
+          mean_free_path_color=ue.LinearColor(*(v / longest for v in path), 1.), mean_free_path_distance=longest,
+          world_unit_scale=.1, tint=ue.LinearColor(1., 1., 1., 1.),
+          extinction_scale=1., normal_scale=.08, scattering_distribution=.93, ior=1.45,
+          roughness0=.62, roughness1=1.25, lobe_mix=.7,
+          transmission_tint_color=ue.LinearColor(1., .42, .28, 1.))
+    asset.set_editor_property('settings', s)
+    return save(asset)
+
+
+BUILDERS = dict(Body=body, Tile=tile, Lock=lock, Strand=strand, Card=card, Eye=eye, Wet=film, Mouth=mouth)
+
+
+def master(family):
+    asset = ASSET.load_asset(f'{BASE}/M_SJ2_{family}')
+    if asset is None:
+        raise RuntimeError(f'Build the master materials first, {family} is missing')
+    return asset
+
+
+def recipe(slot, p):
+    """Family, maps and values for one slot. Missing maps fall back to flat stand-ins."""
+    new = slot.startswith('M_SJ2_')
+    name = slot.removeprefix('M_SJ2_' if new else 'M_SJ_')
+    root = core.MAPS if new else core.PINNED_STAGE / 'Textures'
+    prefix = 'T_SJ2_' if new else 'T_SJ_'
+    find = lambda tags, folder, stem: {t: folder / f'{prefix}{stem}_{t}.png' for t in tags
+                                       if (folder / f'{prefix}{stem}_{t}.png').is_file()}
+    detail = dict(UseDetail=1., UseWear=1.) if new else {}
+    if new and name == p.key + '_Hair':         # a hair surface of one's own: the shared maps with values from engine.json
+        name = 'Hair'
+    if name in (p.key, p.key + '_Face'):
+        face = name.endswith('_Face')
+        maps = find(('D', 'N', 'ORM', 'MSK', 'CLS'), root / p.key, name)
+        return 'Body', maps, dict(CmPerUV=29. if face else 205., Cloth=0. if face else 1., FindSkin=0. if new or face else 1., **(dict(UseDetail=1.) if new and not face else {}))
+    if name in ('Hair', 'Fibres', 'Lash'):
+        maps = find(('DA', 'HRT', 'FLOW'), root, name)
+        if name == 'Lash':
+            return 'Strand', maps, dict(Specular=.18, Backlit=.1, Roughness=.5, StrandVary=0., AlphaBias=.05)
+        if not {'HRT', 'FLOW'} <= set(maps):
+            return 'Strand', maps, {}
+        return 'Lock', maps, dict(AlphaBias=.04)
+    if name in ('Fray', 'Straw'):
+        return 'Card', find(('DA', 'N'), root, name), dict(Glow=.09 if name == 'Straw' else .04)
+    if name in ('Eye', 'EyeWet', 'Mouth'):
+        family = dict(Eye='Eye', EyeWet='Wet', Mouth='Mouth')[name]
+        return family, find(('D', 'ORM'), root / p.key, name) or find(('D', 'ORM'), root, name), \
+            dict(UseDye=1.) if name == 'EyeWet' and new else {}
+    kind = name if new else OLD.get(name, 'Hemp')
+    values = dict(TILES.get(kind, TILES['Hemp']), WidthM=tile_info().get(kind, {}).get('width_m', .1), **detail)
+    maps = find(('D', 'N', 'ORM'), root, name)
+    if new and kind in FOLDS:
+        large, slope, rub, deep, uneven = FOLDS[kind]
+        maps.update({'Fold_' + tag: path for tag, path in find(('N', 'ORM'), root, large).items()})
+        values.update(Fold=slope, FoldRub=rub, FoldDeep=deep, FoldUneven=uneven, FoldWidthM=tile_info()[large]['width_m'],
+                      FoldEverywhere=float(large == 'Hide'))
+    return 'Tile', maps, values
+
+
+def dress(slot, p):
+    """The instance for one slot of one person, with that person's own skin profile."""
+    family, maps, values = recipe(slot, p)
+    own = core.settings(p.i, 'engine').get(slot.split('_', 2)[-1], {})
+    shared = family in ('Tile', 'Card', 'Lock', 'Strand', 'Wet') and not own
+    owner = '' if shared else p.key + '_'
+    label = slot.removeprefix('M_').replace('SJ2_', 'R2_', 1).replace('SJ_', 'R1_', 1)
+    mi = create(f'{BASE}/People/MI_{owner}{label}', ue.MaterialInstanceConstant, ue.MaterialInstanceConstantFactoryNew())
+    EDIT.set_material_instance_parent(mi, master(family))
+    EDIT.clear_all_material_instance_parameters(mi)
+    for tag, path in maps.items():
+        EDIT.set_material_instance_texture_parameter_value(mi, tag, ingest(path))
+    values = {**values, **own}
+    for key, value in values.items():
+        EDIT.set_material_instance_scalar_parameter_value(mi, key, float(value))
+    if family in ('Body', 'Mouth'):
+        skin = json.loads((LAB_MAPS / 'people' / f'{p.i:02d}.json').read_text(encoding='utf-8'))['skin']
+        if family == 'Body':
+            EDIT.set_material_instance_vector_parameter_value(mi, 'SkinColour', ue.LinearColor(*skin, 1.))
+        props(mi, override_subsurface_profile=True, subsurface_profile=profile(p.key, skin))
+    EDIT.update_material_instance(mi)
+    save(mi)
+    for tag, path in maps.items():
+        if EDIT.get_material_instance_texture_parameter_value(mi, tag) != ingest(path):
+            raise RuntimeError(f'{mi.get_name()} lost its {tag} map')
+    return mi, dict(family=family, maps=sorted(p.name for p in maps.values()), values=values,
+                    missing=[] if family in ('Wet',) else sorted({'Body': {'D', 'N', 'ORM', 'MSK'}, 'Tile': {'D', 'N', 'ORM'},
+                             'Lock': {'DA', 'HRT', 'FLOW'}, 'Strand': {'DA'}, 'Card': {'DA', 'N'}, 'Eye': {'D'}, 'Mouth': {'D'}}[family] - set(maps)))
+
+
+def run(job):
+    """Build the masters named in the job, or all of them, and report any compile error."""
+    wanted = job.get('masters') or list(BUILDERS)
+    for family in wanted:
+        mat = BUILDERS[family]()
+        stats = EDIT.get_statistics(mat)
+        ue.log(f'SJ2_MASTER {family} pixel {stats.num_pixel_shader_instructions} '
+               f'samplers {stats.num_samplers} fetches {stats.num_pixel_texture_samples}')
+        if stats.num_pixel_shader_instructions <= 0:
+            raise RuntimeError(f'{family} did not compile')
+        yield

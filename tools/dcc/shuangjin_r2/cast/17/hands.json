@@ -1,0 +1,21 @@
+{
+  "build": {
+    "girth": 0.95,
+    "knuckle": 1,
+    "tendon": 1,
+    "palm": 0.98
+  },
+  "cuffs": {
+    "both": {
+      "garment": "cuffs",
+      "width": 0.015,
+      "thick": 0.0024
+    },
+    "l": {
+      "at": 0.07
+    },
+    "r": {
+      "at": 0.07
+    }
+  }
+}

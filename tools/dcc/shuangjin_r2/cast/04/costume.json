@@ -1,0 +1,976 @@
+{
+ "plan": [
+  "mantle with the longer lengths on one side",
+  "coat with panels of uneven length, torn",
+  "limb_band on both forearms",
+  "cord, oxblood"
+ ],
+ "catalog": {
+  "hip_l/Cloth covered knife case": {
+   "number": 1,
+   "islands": 1,
+   "purpose": "hangs at the left hip",
+   "modern": false,
+   "material": "Ramie",
+   "dye": "343A39",
+   "centre": [
+    0.159,
+    0.047,
+    0.938
+   ],
+   "size": [
+    0.029,
+    0.135,
+    0.157
+   ]
+  },
+  "hip_l/Horn haft": {
+   "number": 2,
+   "islands": 1,
+   "purpose": "hangs at the left hip",
+   "modern": false,
+   "material": "Hide",
+   "dye": "2B211F",
+   "centre": [
+    0.154,
+    -0.031,
+    1.032
+   ],
+   "size": [
+    0.025,
+    0.082,
+    0.087
+   ]
+  },
+  "hip_l/Braided grip": {
+   "number": 3,
+   "islands": 8,
+   "purpose": "hangs at the left hip",
+   "modern": false,
+   "material": "Ramie",
+   "dye": "523D37",
+   "centre": [
+    0.154,
+    -0.032,
+    1.032
+   ],
+   "size": [
+    0.025,
+    0.067,
+    0.076
+   ]
+  },
+  "hip_l/Oblique silk winding": {
+   "number": 4,
+   "islands": 7,
+   "purpose": "hangs at the left hip",
+   "modern": false,
+   "material": "Ramie",
+   "dye": "414747",
+   "centre": [
+    0.161,
+    0.048,
+    0.943
+   ],
+   "size": [
+    0.033,
+    0.13,
+    0.135
+   ]
+  },
+  "hip_l/Smoked bronze ferrule": {
+   "number": 5,
+   "islands": 2,
+   "purpose": "hangs at the left hip",
+   "modern": false,
+   "material": "Bronze",
+   "dye": "816443",
+   "centre": [
+    0.154,
+    -0.027,
+    1.028
+   ],
+   "size": [
+    0.029,
+    0.091,
+    0.095
+   ]
+  },
+  "hip_l/Turned belt loop": {
+   "number": 6,
+   "islands": 2,
+   "purpose": "hangs at the left hip",
+   "modern": false,
+   "material": "Hide",
+   "dye": "382921",
+   "centre": [
+    0.129,
+    0.0,
+    1.054
+   ],
+   "size": [
+    0.023,
+    0.085,
+    0.093
+   ]
+  },
+  "hip_l/Peened stud": {
+   "number": 7,
+   "islands": 2,
+   "purpose": "hangs at the left hip",
+   "modern": false,
+   "material": "Bronze",
+   "dye": "AB8450",
+   "centre": [
+    0.138,
+    0.0,
+    1.034
+   ],
+   "size": [
+    0.004,
+    0.076,
+    0.007
+   ]
+  },
+  "hip_l/Knife frog": {
+   "number": 8,
+   "islands": 2,
+   "purpose": "hangs at the left hip",
+   "modern": false,
+   "material": "Hide",
+   "dye": "382921",
+   "centre": [
+    0.155,
+    0.0,
+    0.986
+   ],
+   "size": [
+    0.047,
+    0.082,
+    0.112
+   ]
+  },
+  "belt_r/Turned belt loop": {
+   "number": 9,
+   "islands": 1,
+   "purpose": "hangs from the right belt",
+   "modern": false,
+   "material": "Hide",
+   "dye": "382921",
+   "centre": [
+    -0.087,
+    -0.107,
+    1.054
+   ],
+   "size": [
+    0.041,
+    0.041,
+    0.092
+   ]
+  },
+  "belt_r/Peened stud": {
+   "number": 10,
+   "islands": 1,
+   "purpose": "hangs from the right belt",
+   "modern": false,
+   "material": "Bronze",
+   "dye": "AB8450",
+   "centre": [
+    -0.094,
+    -0.115,
+    1.034
+   ],
+   "size": [
+    0.006,
+    0.005,
+    0.007
+   ]
+  },
+  "belt_r/Oiled dispatch": {
+   "number": 11,
+   "islands": 1,
+   "purpose": "hangs from the right belt",
+   "modern": false,
+   "material": "Ramie",
+   "dye": "C8AF87",
+   "centre": [
+    -0.108,
+    -0.131,
+    0.979
+   ],
+   "size": [
+    0.041,
+    0.042,
+    0.124
+   ]
+  },
+  "belt_r/Weather sleeve": {
+   "number": 12,
+   "islands": 1,
+   "purpose": "hangs from the right belt",
+   "modern": false,
+   "material": "Hide",
+   "dye": "482E29",
+   "centre": [
+    -0.108,
+    -0.132,
+    0.971
+   ],
+   "size": [
+    0.047,
+    0.048,
+    0.117
+   ]
+  },
+  "belt_r/Sealing cord": {
+   "number": 13,
+   "islands": 3,
+   "purpose": "hangs from the right belt",
+   "modern": false,
+   "material": "Ramie",
+   "dye": "89493B",
+   "centre": [
+    -0.109,
+    -0.132,
+    0.973
+   ],
+   "size": [
+    0.048,
+    0.049,
+    0.095
+   ]
+  },
+  "belt_r/Seal bed": {
+   "number": 14,
+   "islands": 1,
+   "purpose": "hangs from the right belt",
+   "modern": false,
+   "material": "Hide",
+   "dye": "382921",
+   "centre": [
+    -0.118,
+    -0.143,
+    0.995
+   ],
+   "size": [
+    0.021,
+    0.019,
+    0.032
+   ]
+  },
+  "belt_r/Twin tide inlay": {
+   "number": 15,
+   "islands": 2,
+   "purpose": "hangs from the right belt",
+   "modern": false,
+   "material": "Bronze",
+   "dye": "92754D",
+   "centre": [
+    -0.121,
+    -0.146,
+    0.995
+   ],
+   "size": [
+    0.017,
+    0.016,
+    0.014
+   ]
+  },
+  "belt_r/Folded top": {
+   "number": 16,
+   "islands": 1,
+   "purpose": "hangs from the right belt",
+   "modern": false,
+   "material": "Ramie",
+   "dye": "99815B",
+   "centre": [
+    -0.103,
+    -0.125,
+    1.039
+   ],
+   "size": [
+    0.026,
+    0.026,
+    0.006
+   ]
+  },
+  "belt_r/Slack thong": {
+   "number": 17,
+   "islands": 2,
+   "purpose": "cord from ring to prop",
+   "modern": false,
+   "material": "Ramie",
+   "dye": "6E573C",
+   "centre": [
+    -0.095,
+    -0.125,
+    1.026
+   ],
+   "size": [
+    0.009,
+    0.023,
+    0.025
+   ]
+  }
+ },
+ "garments": [
+  {
+   "kind": "remove",
+   "low": 0.306,
+   "high": 1.015,
+   "even": true
+  },
+  {
+   "kind": "press",
+   "region": "trunk",
+   "low": 1.01,
+   "high": 1.44,
+   "depth": 0.012,
+   "passes": 90
+  },
+  {
+   "kind": "clear_neck",
+   "low": 1.365,
+   "high": 1.52,
+   "radius": 0.078,
+   "turn": [
+    75,
+    285
+   ]
+  },
+  {
+   "kind": "press",
+   "region": "arm",
+   "side": "r",
+   "low": -0.1,
+   "high": 0.25,
+   "depth": 0.012,
+   "passes": 60
+  },
+  {
+   "kind": "press",
+   "region": "arm",
+   "side": "l",
+   "low": -0.1,
+   "high": 0.25,
+   "depth": 0.012,
+   "passes": 60
+  },
+  {
+   "kind": "trousers",
+   "cut": 0.314,
+   "follow": 0.46,
+   "top": 0.93,
+   "wide": 0.88,
+   "hips": 1.0,
+   "rows": 0.014,
+   "step": 0.013,
+   "cols": 44,
+   "soft": 0.24,
+   "tuck": 0.006,
+   "inner": false,
+   "colour": "40372D"
+  },
+  {
+   "kind": "shell",
+   "name": "Tunic body",
+   "low": 1.01,
+   "sleeves": 0.245,
+   "neck": [
+    0.064,
+    0.01
+   ],
+   "edge": 0.0112,
+   "even": 10,
+   "passes": 26,
+   "opening": [
+    [
+     1.29,
+     0,
+     0
+    ],
+    [
+     1.3,
+     -0.005,
+     0.006
+    ],
+    [
+     1.34,
+     -0.03,
+     0.032
+    ],
+    [
+     1.44,
+     -0.044,
+     0.046
+    ]
+   ],
+   "ease": 0.005,
+   "sleeve_ease": 0.006,
+   "flare": 0.01,
+   "thick": 0.0034,
+   "colour": "3C3E40",
+   "tile": "Hemp",
+   "wrinkle": 0.0035,
+   "fade": "585C5E",
+   "wear": 0.35
+  },
+  {
+   "kind": "collar",
+   "name": "Pine collar",
+   "on": "Tunic body",
+   "to": [
+    [
+     "front",
+     -0.058,
+     1.14
+    ],
+    [
+     "front",
+     -0.09,
+     1.07
+    ],
+    [
+     "front",
+     -0.1,
+     1.035
+    ]
+   ],
+   "wide": 0.036,
+   "tuck": 0.026,
+   "colour": "24403C",
+   "tile": "Linen",
+   "wear": 0.25
+  },
+  {
+   "kind": "piping",
+   "name": "Left sleeve hem",
+   "on": "Tunic body",
+   "part": "arm_l",
+   "colour": "24403C",
+   "tile": "Linen"
+  },
+  {
+   "kind": "piping",
+   "name": "Right sleeve hem",
+   "on": "Tunic body",
+   "part": "arm_r",
+   "colour": "24403C",
+   "tile": "Linen"
+  },
+  {
+   "kind": "coat",
+   "panels": [
+    [
+     -88,
+     6,
+     0.84,
+     "Tail front right"
+    ],
+    [
+     -6,
+     88,
+     1.02,
+     "Tail front left"
+    ],
+    [
+     78,
+     185,
+     1.1,
+     "Tail back left"
+    ],
+    [
+     175,
+     282,
+     0.93,
+     "Tail back right"
+    ]
+   ],
+   "top": 1.03,
+   "colour": "3C3E40",
+   "lining": "24403C",
+   "length": 0.545,
+   "seed": 21,
+   "spacing": 0.0175,
+   "tile": "Hemp",
+   "thick": 0.0032,
+   "hem": 0.001,
+   "fall": 0.04,
+   "wave": 0.015,
+   "folds": 0.11,
+   "tucks": 0.004,
+   "frames": 30,
+   "bend": 0.6,
+   "mass": 0.5,
+   "over": 0.005,
+   "fade": "585C5E",
+   "dirt": "4A4336",
+   "dirt_high": 0.13,
+   "torn": 0.013,
+   "notches": [
+    [
+     0.45,
+     0.03,
+     0.07
+    ],
+    [
+     0.85,
+     0.02,
+     0.04
+    ]
+   ],
+   "fray": [
+    "worn",
+    0.022
+   ]
+  },
+  {
+   "kind": "open_slit_torn",
+   "pairs": [
+    [
+     "Tail back left",
+     "Tail back right"
+    ]
+   ]
+  },
+  {
+   "kind": "sash",
+   "name": "Waist cloth",
+   "hold": 0.005,
+   "z": 1.066,
+   "wide": 0.09,
+   "colour": "2B2D2E",
+   "seed": 5,
+   "folds": 3.0,
+   "depth": 0.007
+  },
+  {
+   "kind": "cord",
+   "name": "Oxblood cord",
+   "z": 1.066,
+   "turns": 3,
+   "radius": 0.0042,
+   "at": -3.0,
+   "colour": "5A2328",
+   "tails": [
+    0.31,
+    0.22
+   ],
+   "tassels": 0.06,
+   "knot": 0.015
+  },
+  {
+   "kind": "reseat",
+   "group": "belt_r"
+  },
+  {
+   "kind": "reseat",
+   "group": "hip_l"
+  },
+  {
+   "kind": "mantle",
+   "name": "Hooded mantle",
+   "loose": true,
+   "top": [
+    [
+     "front",
+     -0.045,
+     1.3
+    ],
+    [
+     "top",
+     -0.092,
+     0.0
+    ],
+    [
+     "back",
+     0.0,
+     1.362
+    ],
+    [
+     "top",
+     0.092,
+     0.0
+    ],
+    [
+     "front",
+     0.035,
+     1.275
+    ]
+   ],
+   "off": 0.009,
+   "spacing": 0.0175,
+   "lengths": [
+    0.17,
+    0.18,
+    0.2,
+    0.25,
+    0.32,
+    0.375,
+    0.31
+   ],
+   "fan": [
+    -28,
+    -333
+   ],
+   "colour": "2C2E2F",
+   "lining": "24403C",
+   "seed": 36,
+   "torn": 0.012,
+   "fade": "424546",
+   "dirt": "433D31",
+   "hem": 0.001,
+   "thick": 0.0028,
+   "gathers": 12,
+   "full": [
+    0.006,
+    0.02
+   ],
+   "bunch": 0.0,
+   "calm": 0.45,
+   "creases": 0.004,
+   "mass": 0.7,
+   "bend": 0.14,
+   "soften": 45,
+   "roll": 0.009,
+   "ties": [
+    0.1,
+    0.075
+   ]
+  },
+  {
+   "kind": "scarf",
+   "name": "Lowered hood",
+   "colour": "2C2E2F",
+   "deep": 0.2,
+   "columns": 64,
+   "sides": 22,
+   "radius": 0.086,
+   "thick": 0.019,
+   "height": 0.012,
+   "drop": 0.05,
+   "seed": 98,
+   "fade": "424546",
+   "hood": [
+    0.175,
+    0.055,
+    68.0
+   ]
+  },
+  {
+   "kind": "slip",
+   "name": "Tunic body",
+   "on": [
+    "Tail front right",
+    "Tail front left",
+    "Tail back left",
+    "Tail back right"
+   ],
+   "keep": 1.0
+  },
+  {
+   "kind": "settle",
+   "on": [
+    "Tail front right",
+    "Tail front left",
+    "Tail back left",
+    "Tail back right"
+   ],
+   "pieces": [
+    "Trouser leg_l",
+    "Trouser leg_r"
+   ],
+   "reach": 0.08
+  },
+  {
+   "kind": "aside"
+  },
+  {
+   "kind": "strap",
+   "name": "Under collar",
+   "points": [
+    [
+     "right",
+     0.05,
+     1.424
+    ],
+    [
+     "right",
+     0.03,
+     1.42
+    ],
+    [
+     "right",
+     0.0,
+     1.415
+    ],
+    [
+     "right",
+     -0.025,
+     1.41
+    ],
+    [
+     "neck",
+     -75,
+     1.412
+    ],
+    [
+     "neck",
+     -100,
+     1.418
+    ]
+   ],
+   "wide": 0.03,
+   "thick": 0.0016,
+   "gap": 0.0005,
+   "spacing": 0.009,
+   "columns": 6,
+   "tile": "Linen",
+   "colour": "2B2E30",
+   "zone": "neck",
+   "hold": false,
+   "calm": 1.0,
+   "wear": 0.0,
+   "seed": 120
+  },
+  {
+   "kind": "back_on"
+  },
+  {
+   "kind": "slip",
+   "name": "Under collar",
+   "on": [
+    "Pine collar",
+    "Tunic body"
+   ],
+   "keep": 1.0,
+   "whole": true,
+   "gap": 0.003
+  },
+  {
+   "kind": "slim_legs",
+   "low": 0.42,
+   "high": 0.58,
+   "much": 0.05,
+   "inner": 1.0,
+   "sides": "l"
+  },
+  {
+   "kind": "slim_legs",
+   "low": 0.45,
+   "high": 0.64,
+   "much": 0.07,
+   "inner": 1.0,
+   "sides": "r"
+  },
+  {
+   "kind": "own_leg",
+   "sides": {
+    "Tail back left": "l",
+    "Tail back right": "r"
+   }
+  },
+  {
+   "kind": "wider_hem",
+   "name": "Tail back left",
+   "side": "l",
+   "low": 0.452,
+   "high": 0.61,
+   "much": 0.022,
+   "turn": [82, 100, 164, 184]
+  },
+  {
+   "kind": "slim_legs",
+   "low": 0.32,
+   "high": 0.4,
+   "much": 0.01,
+   "inner": 0.0,
+   "front": 0.0,
+   "sides": "l"
+  },
+  {
+   "kind": "lay_flat",
+   "name": "Tail front left",
+   "at": [
+    0.122,
+    -0.115,
+    0.982
+   ],
+   "reach": 0.075,
+   "rounds": 16
+  },
+  {
+   "kind": "settle",
+   "on": [
+    "Tail front left"
+   ],
+   "reach": 0.04,
+   "gap": 0.002,
+   "passes": 10
+  },
+  {
+   "kind": "set_back",
+   "side": "l",
+   "low": 0.4,
+   "high": 0.5,
+   "much": 0.05,
+   "sharp": [
+    -0.3,
+    0.5
+   ]
+  },
+  {
+   "kind": "shift",
+   "names": [
+    "Tail back right",
+    "Tail front right",
+    "Tunic body"
+   ],
+   "at": [
+    -0.144,
+    -0.038,
+    1.022
+   ],
+   "reach": 0.059,
+   "move": [
+    0.031,
+    0.012,
+    0.007
+   ]
+  },
+  {
+   "kind": "shift",
+   "names": [
+    "Hooded mantle"
+   ],
+   "at": [
+    -0.211,
+    -0.071,
+    1.197
+   ],
+   "reach": 0.05,
+   "move": [
+    0.018,
+    0.0,
+    0.0
+   ]
+  }
+ ],
+ "stance": {
+  "pelvis": [
+   [0.98106, -0.17365, 0.08583, -0.23084],
+   [0.17299, 0.98481, 0.01513, -0.04839],
+   [-0.08716, 0.0, 0.99619, -0.0144]
+  ],
+  "spine_01": [
+   [0.97805, -0.19177, 0.08152, -0.22655],
+   [0.1916, 0.98142, 0.01002, -0.0431],
+   [-0.08192, 0.00582, 0.99662, -0.01478]
+  ],
+  "spine_02": [
+   [0.97222, -0.22188, 0.07459, -0.21932],
+   [0.22241, 0.97495, 0.00127, -0.03353],
+   [-0.073, 0.01535, 0.99721, -0.0153]
+  ],
+  "spine_03": [
+   [0.96389, -0.25782, 0.06666, -0.21068],
+   [0.25899, 0.96583, -0.00953, -0.02105],
+   [-0.06192, 0.02645, 0.99773, -0.01571]
+  ],
+  "spine_04": [
+   [0.95414, -0.29348, 0.05913, -0.20211],
+   [0.2951, 0.95524, -0.02062, -0.00758],
+   [-0.05043, 0.03713, 0.99804, -0.01587]
+  ],
+  "spine_05": [
+   [0.94493, -0.32294, 0.05314, -0.19494],
+   [0.32476, 0.94532, -0.03006, 0.0045],
+   [-0.04053, 0.04566, 0.99813, -0.01581]
+  ],
+  "neck_01": [
+   [0.9825, -0.18307, 0.03434, -0.16552],
+   [0.18423, 0.98229, -0.03418, 0.01154],
+   [-0.02748, 0.03991, 0.99883, -0.01695]
+  ],
+  "neck_02": [
+   [0.99985, -0.01306, 0.01166, -0.12946],
+   [0.01346, 0.99928, -0.03548, 0.01412],
+   [-0.01118, 0.03563, 0.9993, -0.01776]
+  ],
+  "head": [
+   [0.96112, 0.27488, -0.02639, -0.06803],
+   [-0.2756, 0.96084, -0.02874, 0.00383],
+   [0.01745, 0.03489, 0.99924, -0.01772]
+  ],
+  "clavicle_l": [
+   [0.94493, -0.32294, 0.05314, -0.19494],
+   [0.32476, 0.94532, -0.03006, 0.0045],
+   [-0.04053, 0.04566, 0.99813, -0.01581]
+  ],
+  "upperarm_l": [
+   [0.33243, -0.40462, 0.85192, -1.17105],
+   [0.01414, 0.90533, 0.42447, -0.55701],
+   [-0.94302, -0.12907, 0.30668, 1.05891]
+  ],
+  "lowerarm_l": [
+   [0.16591, -0.32045, 0.93262, -1.20861],
+   [-0.13699, 0.92907, 0.3436, -0.38444],
+   [-0.97658, -0.18477, 0.11024, 1.33657]
+  ],
+  "hand_l": [
+   [-0.03144, -0.24266, 0.9696, -1.13673],
+   [-0.30876, 0.92499, 0.22148, -0.11602],
+   [-0.95062, -0.29241, -0.104, 1.60646]
+  ],
+  "clavicle_r": [
+   [0.90493, -0.41994, 0.06895, -0.22163],
+   [0.42226, 0.90619, -0.02269, -0.00432],
+   [-0.05295, 0.04965, 0.99736, -0.01496]
+  ],
+  "upperarm_r": [
+   [-0.25821, -0.65915, -0.70629, 0.63855],
+   [0.5618, 0.49231, -0.66484, 0.8773],
+   [0.78594, -0.56846, 0.24319, 1.12396]
+  ],
+  "lowerarm_r": [
+   [-0.97177, 0.05885, 0.22848, -0.94068],
+   [-0.20405, 0.27653, -0.93909, 0.91933],
+   [-0.11845, -0.9592, -0.25671, 1.41295]
+  ],
+  "hand_r": [
+   [-0.73298, 0.09944, 0.67294, -1.383],
+   [-0.62195, 0.30273, -0.72218, 0.3726],
+   [-0.27553, -0.94788, -0.16005, 1.18735]
+  ],
+  "thigh_l": [
+   [0.97714, -0.15386, -0.1467, -0.03043],
+   [0.17586, 0.97274, 0.15119, -0.1657],
+   [0.11944, -0.17353, 0.97756, -0.01539]
+  ],
+  "calf_l": [
+   [0.9762, -0.18057, -0.12011, -0.04267],
+   [0.18899, 0.97997, 0.06276, -0.12704],
+   [0.10637, -0.08397, 0.99077, -0.01888]
+  ],
+  "foot_l": [
+   [1.0, -0.00241, 0.0, -0.05997],
+   [0.00241, 1.0, -0.0, -0.08547],
+   [0.0, -0.0, 1.0, -0.0]
+  ],
+  "thigh_r": [
+   [0.91781, -0.34857, -0.19005, 0.00197],
+   [0.33588, 0.93696, -0.09641, 0.06355],
+   [0.21168, 0.02466, 0.97703, 0.03043]
+  ],
+  "calf_r": [
+   [0.87844, -0.34754, -0.32795, 0.05962],
+   [0.2955, 0.93444, -0.19875, 0.10478],
+   [0.37552, 0.07768, 0.92355, 0.07768]
+  ],
+  "foot_r": [
+   [0.95048, 0.31078, 0.0, 0.03718],
+   [-0.31078, 0.95048, -0.0, -0.02883],
+   [0.0, 0.0, 1.0, -0.0]
+  ]
+ }
+}

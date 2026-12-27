@@ -1,0 +1,39 @@
+{
+  "props": {
+    "adze": {
+      "hand": "r",
+      "grip": "power",
+      "islands": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
+      "axis": {"island": 0},
+      "front": [1, 0.2, 0],
+      "grip_at": 0.2,
+      "kg": 1.6,
+      "fit": {"at": [1.06, -0.02, 0.5]},
+      "real": true
+    }
+  },
+  "weight": {"leg": "r", "share": 0.51, "bend": 2},
+  "hips": {"turn": 2, "list": 0.5},
+  "spine": {"pitch": 3, "lean": 1, "turn": -2},
+  "head": {"turn": 3, "nod": 8, "tilt": 0},
+  "feet": {"l": {"out": 17, "at": [0.015, -0.01]}, "r": {"out": 18, "at": [-0.015, 0]}},
+  "arms": {
+    "r": {
+      "at": [-0.31, -0.09, 0.9],
+      "axis": [0, -0.8, -0.6],
+      "face": [0.98, 0.1, -0.14],
+      "shoulder": [-2, 0]
+    },
+    "l": {
+      "at": [0.24, -0.15, 1.1],
+      "fingers": [-0.75, -0.55, -0.38],
+      "palm": [-0.6, 0.8, 0.02],
+      "press": [-0.6, 0.8, 0],
+      "touch": true,
+      "open": "open",
+      "elbow": [1, 0.4, 0],
+      "shoulder": [1, 0]
+    }
+  },
+  "clips": {"walk": {"step": 0.52, "hold": ["l"]}}
+}

@@ -1,0 +1,12 @@
+{
+  "iris": [85, 55, 28],
+  "iris_tile": 4,
+  "sclera_tile": 0,
+  "lash": 6.6,
+  "lash_count": 38,
+  "lash_curl": 0.85,
+  "pores": 0.55,
+  "marks": [
+    {"do": "tint", "at": [136, 104, 48, 60], "to": [198, 146, 124], "amount": 0.6, "pale": true, "soft": 0.7, "skin": true, "view": 80}
+  ]
+}

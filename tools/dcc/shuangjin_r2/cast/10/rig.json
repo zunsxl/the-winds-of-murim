@@ -1,0 +1,23 @@
+{
+  "keep": [
+    "Over-vest",
+    "Vest collar",
+    "Left sleeve hem",
+    "Right sleeve hem",
+    "Right neckband",
+    "Left neckband"
+  ],
+  "ease": {
+    "Pleated skirt": {
+      "front": 0.2,
+      "back": 0
+    },
+    "Pleated skirt fray": {
+      "front": 0.2,
+      "back": 0
+    }
+  },
+  "gear": {
+    "parent": "pelvis"
+  }
+}

@@ -1,0 +1,34 @@
+{
+  "weight": {"leg": "l", "share": 0.6, "bend": 1.5},
+  "load": [{"kg": 9, "bone": "spine_03", "at": [0, 0.27, 1.12]}],
+  "hips": {"turn": 2, "list": 1.5, "pitch": -8},
+  "spine": {"pitch": -7, "lean": 1, "turn": 3},
+  "head": {"turn": 8, "nod": 3, "tilt": 9},
+  "feet": {"l": {"out": 17, "at": [-0.005, -0.01]}, "r": {"out": 20, "at": [0.005, -0.02]}},
+  "arms": {
+    "r": {
+      "hold": {
+        "pieces": ["Creel rope"],
+        "islands": [56, 57, 58],
+        "grip": "power",
+        "along": [0, 0, 1],
+        "pull": 0.05, "fit": {"axis": [-0.09, 1, 0]}
+      },
+      "at": [-0.112, -0.199, 1.288],
+      "face": [0.59, 0.794, -0.146],
+      "elbow": [-1, 0.8, -0.1],
+      "shoulder": [3.6, 4.7],
+      "clear": true
+    },
+    "l": {
+      "at": [0.142, -0.335, 1.102],
+      "elbow": [1, 0.8, 0.2],
+      "shoulder": [-0.8, 2.8],
+      "axis": [-0.1, 0, 1],
+      "front": [-0.84, -0.53, -0.1],
+      "clear": true
+    }
+  },
+  "clips": {"walk": {"step": 0.44, "hold": true}, "raise": ["l"]},
+  "props": {"cloth": {"hand": "l", "grip": "flat", "piece": "cloth", "kg": 0.15}}
+}
