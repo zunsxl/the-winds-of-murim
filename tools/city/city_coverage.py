@@ -16,7 +16,7 @@ ROAD_CORRIDOR_KINDS = frozenset({"street", "alley", "stair_street", "quay"})
 
 
 def for_district(layout, rec):
-    """Collect one district's rows, with the scenes on its lots and the links it owns."""
+    """Return one district's rows keyed by kind, with the scenes on its lots and the links it owns."""
     area = rec["id"].split("_")[0]
     data = {
         k: [r for r in layout[k] if r.get("districtId") == rec["id"]]
