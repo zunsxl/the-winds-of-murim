@@ -58,7 +58,7 @@ Run it in the foreground and wait for its output. It takes seconds. For a PR tha
   python -B $flowScript finish --pr <pr> --lease-token '<leaseToken>' --head-sha '<expectedHeadSha>' --outcome merged
   ```
 
-- **`remediate`** [Choose a device](#choose-a-device). Then pass every field of `launch` to `t3_thread_launch` unchanged. For another device add its `environmentId` and the `projectId` it uses for this repository. Record the returned thread, leaving `--environment-id` empty for this device:
+- **`remediate`** The PR has findings or conflicts with `main`. The thread fixes both, and its escalation worker resolves the conflict. [Choose a device](#choose-a-device). Then pass every field of `launch` to `t3_thread_launch` unchanged. For another device add its `environmentId` and the `projectId` it uses for this repository. Record the returned thread, leaving `--environment-id` empty for this device:
 
   ```powershell
   python -B $flowScript attach --pr <pr> --lease-token '<leaseToken>' --thread-id '<threadId>' --device '<device label>' --environment-id '<environmentId>'

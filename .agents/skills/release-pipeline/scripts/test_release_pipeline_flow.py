@@ -162,7 +162,7 @@ class NextTest(FlowCase):
         self.github.add_report(5, [])
         self.assertEqual(self.run_flow("next")["action"], "merge")
 
-    def test_a_spent_pass_merges_with_logged_leftovers_but_not_over_a_conflict(self) -> None:
+    def test_a_spent_pass_merges_with_logged_leftovers_but_a_conflict_is_still_rescued(self) -> None:
         self.push_change({"tools/check.py": TUPLE_ASSERT}, message=f"fix\n\n{TRAILER}")
         self.github.open_pr(5, BRANCH)
         self.github.add_report(5, [finding("tools/check.py")])
@@ -171,11 +171,19 @@ class NextTest(FlowCase):
 
         self.push_change({"tools/check.py": TUPLE_ASSERT}, branch="feat/stuck", message=f"fix\n\n{TRAILER}")
         self.github.open_pr(6, "feat/stuck")
-        self.github.add_report(6, flow.conflict_findings(["tools/check.py"]))
+        self.github.add_report(6, [*flow.conflict_findings(["tools/check.py"]), finding("tools/check.py")])
+        step = self.run_flow("next")
+        self.assertEqual((step["action"], step["launch"]["title"]), ("remediate", "Fix PR #6: 1 conflicting file"))
+        self.assertEqual(self.github.comments, [])
+
+    def test_a_spent_pass_is_held_when_a_gate_cannot_run(self) -> None:
+        self.push_change({"tools/check.py": TUPLE_ASSERT}, message=f"fix\n\n{TRAILER}")
+        self.github.open_pr(5, BRANCH)
+        self.github.add_report(5, [flow.make_finding("Config Integrity", "BLOCKED", "BLOCKED", "", "Missing VERSION.", "Restore it.")])
         for _ in range(2):
             self.assertEqual(self.run_flow("next")["action"], "idle")
-        self.assertEqual([number for number, _ in self.github.comments], [6])
-        self.assertIn("still conflicts with main in tools/check.py", self.github.comments[0][1])
+        self.assertEqual([number for number, _ in self.github.comments], [5])
+        self.assertIn("Missing VERSION", self.github.comments[0][1])
 
     def test_repeated_merge_failures_end_in_one_comment(self) -> None:
         sha = self.push_change({"tools/calc.py": GOOD_CODE + "\n"})
@@ -249,6 +257,13 @@ class PlanTest(FlowCase):
         self.assertEqual(len(self.plan(code[:1] * 9)), 1, "one file is one worker's job")
         self.assertEqual([w["role"] for w in self.plan([finding("")])], ["implementer"])
 
+    def test_conflicts_and_their_files_go_to_one_escalation_worker_within_the_limit(self) -> None:
+        conflicts = flow.conflict_findings(["Source/A.cpp", "Content/B.uasset"])
+        others = [finding(f"tools/{n}.py") for n in range(4)] + [finding("tools/art/x.py")]
+        workers = self.plan([*conflicts, finding("Source/A.cpp"), *others])
+        self.assertEqual([w["role"] for w in workers], ["escalation", "implementer", "technical-artist"])
+        self.assertEqual((workers[0]["files"], len(workers[0]["findings"])), (["Content/B.uasset", "Source/A.cpp"], 3))
+
     def test_a_duplicate_block_keeps_both_files_with_one_worker(self) -> None:
         shared = flow.make_finding("Code Quality", "CQ-7", "MEDIUM", "a.py:1..9", "Appears in: a.py:1..9, b.py:4..12.", "Share it.")
         workers = self.plan([finding("a.py"), finding("b.py"), shared, finding("c.py")])
@@ -309,7 +324,8 @@ class ContractTest(unittest.TestCase):
         self.assertIn("pull_request_merge", self.skill)
         self.assertIn("pull_request_merge", self.dispatch)
         self.assertIn("t3_thread_launch", self.dispatch)
-        for retired in ("council seat", "escalation worker", "Step 1E"):
+        self.assertIn("escalation worker", self.skill)
+        for retired in ("council seat", "Step 1E"):
             self.assertNotIn(retired, self.skill + self.dispatch)
 
 

@@ -35,6 +35,7 @@ Every role slot maps directly into `.agents/orchestrator.json`:
   - `releasePipeline.coordinator` runs the remediation thread and merges its PR.
   - `releasePipeline.remediation.technical-artist` fixes findings in 3D models, art, materials, effects and lighting.
   - `releasePipeline.remediation.implementer` fixes everything else: systems, mechanics, controls, tools, data and tests.
+  - `releasePipeline.escalation` resolves conflicts with `main` so that the PR can merge. Its `maxRounds` limits the tries in one thread.
 - **Optional fallback slots:** Append `.fallback` to any worker or remediation slot (e.g., `releasePipeline.remediation.technical-artist.fallback`) to configure an explicit fallback provider/model/options entry.
 
 ## Execution Steps for `$workflow models`

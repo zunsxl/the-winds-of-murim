@@ -2,7 +2,7 @@ name: PR Quality Gates
 
 # Every PR to main is checked here, on GitHub's runners. No T3 thread opens for this.
 # When the gates finish, a signed webhook wakes the T3 dispatcher, which merges a clean PR
-# or opens one remediation thread. Rules and scripts always come from main, never from the PR.
+# or opens one remediation thread for findings and conflicts with main. Rules and scripts always come from main, never from the PR.
 # Runbook: .agents/skills/release-pipeline/SKILL.md
 
 on:

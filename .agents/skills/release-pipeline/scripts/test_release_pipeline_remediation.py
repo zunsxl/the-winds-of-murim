@@ -130,6 +130,7 @@ class RemediationTest(FlowCase):
         self.move_main({"tools/calc.py": GOOD_CODE + "\nMAIN = 1\n", "docs/note.md": "note\n"})
         sha, token, plan = self.start_remediation(flow.conflict_findings(["tools/calc.py"]))
         self.assertEqual(plan["conflicts"], ["tools/calc.py"])
+        self.assertIn("escalation", plan["workers"][0]["title"])
         write(self.work, "tools/calc.py", GOOD_CODE + "\nPR = 1\nMAIN = 1\n")
         result = self.verify(sha, token)
         self.assertEqual((result["status"], result["findingsLeft"]), ("ready", 0), result)
@@ -138,13 +139,16 @@ class RemediationTest(FlowCase):
         self.assertIn("PR = 1\nMAIN = 1", git(self.origin, "show", f"{head}:tools/calc.py"))
         self.assertEqual(git(self.origin, "merge-base", head, "main"), git(self.origin, "rev-parse", "main"))
 
-    def test_an_unresolved_conflict_holds_the_pr(self) -> None:
+    def test_an_unresolved_conflict_goes_back_to_the_escalation_worker_before_the_pr_is_held(self) -> None:
         for name, ours, theirs in (("tools/calc.py", "PR = 1\n", "MAIN = 1\n"), ("art/a.png", b"\x89PNG\0pr", b"\x89PNG\0main")):
             with self.subTest(name=name):
                 self.setUp()
                 self.push_change({name: ours})
                 self.move_main({name: theirs})
                 sha, token, _ = self.start_remediation(flow.conflict_findings([name]))
+                for _ in range(self.pipe.cfg["escalation"]["maxRounds"] - 1):
+                    again = self.verify(sha, token)
+                    self.assertEqual((again["status"], again["conflicts"], len(again["workers"])), ("conflict", [name], 1))
                 result = self.verify(sha, token)
                 self.assertEqual(result["status"], "held")
                 self.assertIn(name, result["reason"])
@@ -152,6 +156,67 @@ class RemediationTest(FlowCase):
                 self.finish(sha, token, "held", result["reason"])
                 self.assertIn("not merged", self.github.comments[0][1])
                 self.assertEqual(self.run_flow("next")["waiting"], [{"pr": 5, "reason": "held"}])
+
+    def test_a_conflicting_file_can_be_kept_as_it_stands_on_purpose(self) -> None:
+        self.push_change({"art/a.png": b"\x89PNG\0pr"})
+        self.move_main({"art/a.png": b"\x89PNG\0main"})
+        sha, token, _ = self.start_remediation(flow.conflict_findings(["art/a.png"]))
+        lease = ("--pr", "5", "--lease-token", token, "--head-sha", sha, "--repo", str(self.work))
+        self.run_flow("verify", *lease, "--keep", "art/other.png", code=2)
+        result = self.verify(sha, token, "--keep", "art/a.png")
+        self.assertEqual((result["status"], result["conflictsResolved"]), ("ready", ["art/a.png"]), result)
+        self.assertEqual(git(self.origin, "merge-base", result["expectedHeadSha"], "main"), git(self.origin, "rev-parse", "main"))
+
+    def test_markers_are_never_kept(self) -> None:
+        self.push_change({"tools/calc.py": "PR = 1\n"})
+        self.move_main({"tools/calc.py": "MAIN = 1\n"})
+        sha, token, _ = self.start_remediation(flow.conflict_findings(["tools/calc.py"]))
+        self.assertEqual(self.verify(sha, token, "--keep", "tools/calc.py")["status"], "conflict")
+
+    def test_a_conflict_that_appears_during_the_pass_is_rescued_with_the_fixes_kept(self) -> None:
+        self.push_change({"tools/calc.py": GOOD_CODE + "\nPR = 1\n", "tools/check.py": TUPLE_ASSERT})
+        sha, token, plan = self.start_remediation([finding("tools/check.py")])
+        self.assertEqual(plan["conflicts"], [])
+        write(self.work, "tools/check.py", "VALUE = 1\n")
+        other = self.root / "other"
+        git(self.root, "clone", "-q", "-b", "main", str(self.origin), str(other))
+        write(other, "tools/calc.py", GOOD_CODE + "\nMAIN = 1\n")
+        git(other, "-c", "user.name=o", "-c", "user.email=o@example.com", "commit", "-qam", "main moved")
+        git(other, "push", "-q", "origin", "main")
+
+        rescue = self.verify(sha, token)
+        self.assertEqual((rescue["status"], rescue["conflicts"]), ("conflict", ["tools/calc.py"]), rescue)
+        self.assertEqual(rescue["workers"][0]["target"]["model"], self.pipe.cfg["escalation"]["model"])
+        brief = Path(re.search(r"Read (.+?) in full", rescue["workers"][0]["task"]).group(1)).read_text(encoding="utf-8")
+        for text in ("roles", "escalation.md", "tools/calc.py", "Keep as is"):
+            self.assertIn(text, brief)
+        self.assertEqual(self.github.head(self.github.prs[5]), sha, "nothing is pushed while the conflict is open")
+        write(self.work, "tools/calc.py", GOOD_CODE + "\nPR = 1\nMAIN = 1\n")
+        result = self.verify(sha, token)
+        self.assertEqual((result["status"], result["findingsLeft"]), ("ready", 0), result)
+        head = result["expectedHeadSha"]
+        self.assertEqual(git(self.origin, "show", f"{head}:tools/check.py"), "VALUE = 1")
+        self.assertEqual(git(self.origin, "merge-base", head, "main"), git(self.origin, "rev-parse", "main"))
+        self.github.merge(5)
+        self.finish(sha, token, "merged")
+        self.assertIn("Conflicts with main resolved in `tools/calc.py`", self.github.comments[0][1])
+
+    def test_a_pr_that_used_its_pass_gets_only_its_conflict_worked_on(self) -> None:
+        self.push_change({"tools/calc.py": GOOD_CODE + "\nPR = 1\n", "tools/check.py": TUPLE_ASSERT}, message=f"fix\n\n{TRAILER}")
+        self.move_main({"tools/calc.py": GOOD_CODE + "\nMAIN = 1\n"})
+        sha, token, plan = self.start_remediation([*flow.conflict_findings(["tools/calc.py"]), finding("tools/check.py")])
+        self.assertEqual([w["files"] for w in plan["workers"]], [["tools/calc.py"]])
+        write(self.work, "tools/calc.py", GOOD_CODE + "\nPR = 1\nMAIN = 1\n")
+        self.assertEqual(self.verify(sha, token)["status"], "ready")
+
+    def test_a_refused_merge_after_the_push_has_the_new_head_checked_at_once(self) -> None:
+        self.push_change({"tools/check.py": TUPLE_ASSERT})
+        sha, token, _ = self.start_remediation([finding("tools/check.py")])
+        write(self.work, "tools/check.py", "VALUE = 1\n")
+        self.verify(sha, token)
+        self.assertEqual(self.finish(sha, token, "merged", "GitHub reports a conflict.")["outcome"], "failed")
+        self.assertIn("pr=5", self.github.dispatched)
+        self.assertIn("tries again on its own", self.github.comments[0][1])
 
     def test_a_gate_that_cannot_run_holds_the_pr(self) -> None:
         self.push_change({"tools/check.py": TUPLE_ASSERT})
