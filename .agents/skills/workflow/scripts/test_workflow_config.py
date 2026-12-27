@@ -88,6 +88,13 @@ class TestWorkflowConfig(unittest.TestCase):
                                 "rolePrompt": ".agents/skills/orchestrator/roles/technical-artist.md",
                             },
                         },
+                        "escalation": {
+                            "providerInstanceId": "claudeAgent",
+                            "model": "claude-opus-5-6",
+                            "options": {"effort": "high"},
+                            "rolePrompt": ".agents/skills/orchestrator/roles/implementer.md",
+                            "maxRounds": 3,
+                        },
                         "remediationRouting": {
                             "code": "implementer",
                             "art": "technical-artist",
@@ -118,6 +125,7 @@ class TestWorkflowConfig(unittest.TestCase):
                 "releasePipeline.coordinator",
                 "releasePipeline.remediation.implementer",
                 "releasePipeline.remediation.technical-artist",
+                "releasePipeline.escalation",
             ],
         )
         rc_t, table = run_cli(["show", "--config", str(self.cfg_path), "--format", "table"])
@@ -225,9 +233,11 @@ class TestWorkflowConfig(unittest.TestCase):
         slot = "releasePipeline.remediation.technical-artist"
         self._set_slot("releasePipeline.remediation.implementer", "codex", "gpt-6.3-astra", "--option", "reasoningEffort=low")
         self._set_slot(f"{slot}.fallback", "claudeAgent", "claude-opus-5-6", "--option", "effort=high")
+        self._set_slot("releasePipeline.escalation", "codex", "gpt-6.3-astra", "--option", "reasoningEffort=high")
         cfg = json.loads(self.cfg_path.read_text(encoding="utf-8"))
         self.assertEqual(cfg["workers"]["implementer"]["options"], {"reasoningEffort": "high"}, "dev workers stay untouched")
         self.assertEqual(cfg["releasePipeline"]["remediation"]["implementer"]["options"], {"reasoningEffort": "low"})
+        self.assertEqual(cfg["releasePipeline"]["escalation"]["model"], "gpt-6.3-astra")
         self.assertEqual(
             cfg["releasePipeline"]["remediation"]["technical-artist"]["fallback"],
             {"providerInstanceId": "claudeAgent", "model": "claude-opus-5-6", "options": {"effort": "high"}},
@@ -243,8 +253,9 @@ class TestWorkflowConfig(unittest.TestCase):
         pipeline = bad["releasePipeline"]
         pipeline["remediation"]["implementer"]["rolePrompt"] = "../escape-role.md"
         pipeline["remediation"]["technical-artist"]["fallback"] = {"providerInstanceId": "", "model": None, "options": []}
+        pipeline["escalation"].update(rolePrompt="../escape-role.md", maxRounds=0)
         pipeline["remediationRouting"] = {"code": "nobody", "art": "technical-artist", "artPathPrefixes": ["../escape/"]}
-        pipeline["dispatch"] = {"allowedAuthors": [], "maxConcurrentRemediations": 0, "maxDispatchAttempts": 0}
+        pipeline["dispatch"] = {"allowedAuthors": [], "maxConcurrentRemediations": 0, "maxDispatchAttempts": 0, "usageCooldownMinutes": 0}
         pipeline["maxParallelWorkers"] = 0
         pipeline["mergeMethod"] = "cherry-pick"
         pipeline["techDebtFile"] = "../escape.md"
@@ -258,8 +269,9 @@ class TestWorkflowConfig(unittest.TestCase):
             "workers.implementer: options", "workers.researcher: rolePrompt",
             *(f"releasePipeline.{name}" for name in (
                 "remediation.implementer: rolePrompt", "remediation.technical-artist.fallback", "remediationRouting: route",
+                "escalation: rolePrompt", "escalation.maxRounds",
                 "remediationRouting.artPathPrefixes", "dispatch.allowedAuthors", "dispatch.maxConcurrentRemediations",
-                "dispatch.maxDispatchAttempts", "maxParallelWorkers", "mergeMethod", "techDebtFile", "gates",
+                "dispatch.maxDispatchAttempts", "dispatch.usageCooldownMinutes", "maxParallelWorkers", "mergeMethod", "techDebtFile", "gates",
                 "trigger.mode", "trigger.workflow", "trigger.webhookTaskId", "release.enabled", "release.clientConfig",
                 "release.buildPathPrefixes", "release.artifactPrefix",
             )),
@@ -302,7 +314,7 @@ class TestWorkflowConfig(unittest.TestCase):
         cfg = json.loads((REPO_ROOT / ".agents/orchestrator.json").read_text(encoding="utf-8"))
         pipeline = cfg["releasePipeline"]
         roles = [
-            *cfg["workers"].values(), *pipeline["remediation"].values(),
+            *cfg["workers"].values(), *pipeline["remediation"].values(), pipeline["escalation"],
             *cfg["issuesPipeline"]["remediation"].values(),
         ]
         prompts = {role["rolePrompt"] for role in roles}
@@ -345,12 +357,21 @@ class TestWorkflowConfig(unittest.TestCase):
         self.assertNotIn("implementer", cfg["workers"])
         self.assertEqual(sorted(cfg["workers"].keys()), ["researcher", "technical-artist"])
         rp = cfg["releasePipeline"]
-        # The owner's December 2026 choice: gates only, then one pass by at most three workers.
-        for retired in ("council", "escalation", "documentation", "gateRunner"):
+        # The owner's December 2026 choice: gates only, then one pass by at most three workers. Conflicts have their own.
+        for retired in ("council", "documentation", "gateRunner"):
             self.assertNotIn(retired, rp)
         self.assertEqual(rp["maxParallelWorkers"], 3)
-        self.assertEqual(rp["coordinator"]["options"], {"reasoningEffort": "high", "serviceTier": "default"})
+        self.assertEqual(
+            [rp["coordinator"][k] for k in ("providerInstanceId", "model", "options")],
+            ["claudeAgent", "claude-opus-5-6", {"effort": "high"}],
+        )
+        self.assertEqual(
+            [rp["escalation"][k] for k in ("providerInstanceId", "model", "options", "maxRounds")],
+            ["claudeAgent", "claude-opus-5-6", {"effort": "high"}, 3],
+        )
         rem = rp["remediation"]
+        for slot in (rp["coordinator"], rp["escalation"], *rem.values()):
+            self.assertNotEqual(slot["fallback"]["providerInstanceId"], slot["providerInstanceId"], "its usage runs out together")
         self.assertEqual(
             [rem["implementer"][k] for k in ("providerInstanceId", "model", "options")],
             ["claudeAgent", "claude-opus-5-6", {"effort": "high"}],

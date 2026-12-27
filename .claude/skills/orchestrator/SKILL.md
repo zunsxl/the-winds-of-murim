@@ -72,4 +72,4 @@ Complete `docs/decisions.md#repository-review` in the active checkout before pla
   1. Inspect `git status --porcelain` and `git diff --stat` to ensure the branch is clean and free of unintended artifacts.
   2. Stage explicit intended paths and commit cleanly on the feature branch (if uncommitted changes remain).
   3. Open the PR targeting `main` via `pull_request_create` with a clear title and concise summary of changes.
-  4. Report the PR URL and stop — never auto-merge. Once opened, the release pipeline runs the quality gates on GitHub, sends any findings to one remediation pass, logs what is left as tech debt and merges the PR.
+  4. Report the PR URL and stop — never auto-merge. Once opened, the release pipeline runs the quality gates on GitHub, sends any findings to one remediation pass, has an escalation worker resolve conflicts with `main`, logs what is left as tech debt and merges the PR.

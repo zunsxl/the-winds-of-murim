@@ -1,0 +1,9 @@
+{
+  "iris": [87, 58, 29],
+  "iris_tile": 2,
+  "sclera_tile": 0,
+  "lash": 6.6,
+  "lash_count": 38,
+  "lash_curl": 0.85,
+  "pores": 0.55
+}

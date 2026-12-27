@@ -1,0 +1,1156 @@
+{
+ "catalog": {
+  "belt_r/Turned belt loop": {
+   "number": 1,
+   "islands": 1,
+   "purpose": "hangs from the right belt",
+   "modern": false,
+   "material": "Hide",
+   "dye": "593A2A",
+   "centre": [
+    -0.052,
+    -0.179,
+    1.04
+   ],
+   "size": [
+    0.035,
+    0.034,
+    0.085
+   ]
+  },
+  "belt_r/Peened stud": {
+   "number": 2,
+   "islands": 1,
+   "purpose": "hangs from the right belt",
+   "modern": false,
+   "material": "Bronze",
+   "dye": "AB8450",
+   "centre": [
+    -0.055,
+    -0.188,
+    1.022
+   ],
+   "size": [
+    0.006,
+    0.004,
+    0.007
+   ]
+  },
+  "belt_r/Lacquer sample caddy": {
+   "number": 3,
+   "islands": 1,
+   "purpose": "hangs from the right belt",
+   "modern": false,
+   "material": "Hide",
+   "dye": "763F30",
+   "centre": [
+    -0.07,
+    -0.228,
+    0.939
+   ],
+   "size": [
+    0.075,
+    0.079,
+    0.086
+   ]
+  },
+  "belt_r/Spun brass rim": {
+   "number": 4,
+   "islands": 2,
+   "purpose": "hangs from the right belt",
+   "modern": false,
+   "material": "Bronze",
+   "dye": "AB8450",
+   "centre": [
+    -0.07,
+    -0.229,
+    0.936
+   ],
+   "size": [
+    0.076,
+    0.081,
+    0.071
+   ]
+  },
+  "belt_r/Shouldered tea lid": {
+   "number": 5,
+   "islands": 1,
+   "purpose": "hangs from the right belt",
+   "modern": false,
+   "material": "Hide",
+   "dye": "322D28",
+   "centre": [
+    -0.068,
+    -0.223,
+    0.98
+   ],
+   "size": [
+    0.074,
+    0.074,
+    0.024
+   ]
+  },
+  "belt_r/Lotus seed knob": {
+   "number": 6,
+   "islands": 1,
+   "purpose": "hangs from the right belt",
+   "modern": false,
+   "material": "Bronze",
+   "dye": "AB8450",
+   "centre": [
+    -0.067,
+    -0.221,
+    0.996
+   ],
+   "size": [
+    0.017,
+    0.017,
+    0.015
+   ]
+  },
+  "belt_r/Washed kingfisher webbing": {
+   "number": 7,
+   "islands": 1,
+   "purpose": "hangs from the right belt",
+   "modern": false,
+   "material": "Ramie",
+   "dye": "3E7572",
+   "centre": [
+    -0.069,
+    -0.225,
+    0.957
+   ],
+   "size": [
+    0.045,
+    0.092,
+    0.128
+   ]
+  },
+  "belt_r/Rice straw selvedge": {
+   "number": 8,
+   "islands": 1,
+   "purpose": "hangs from the right belt",
+   "modern": false,
+   "material": "Ramie",
+   "dye": "C4AE76",
+   "centre": [
+    -0.065,
+    -0.227,
+    0.957
+   ],
+   "size": [
+    0.033,
+    0.088,
+    0.128
+   ]
+  },
+  "belt_r/Caddy cross tie": {
+   "number": 9,
+   "islands": 2,
+   "purpose": "hangs from the right belt",
+   "modern": false,
+   "material": "Ramie",
+   "dye": "3E7572",
+   "centre": [
+    -0.07,
+    -0.228,
+    0.94
+   ],
+   "size": [
+    0.08,
+    0.082,
+    0.047
+   ]
+  },
+  "belt_r/Toggle seat": {
+   "number": 10,
+   "islands": 1,
+   "purpose": "hangs from the right belt",
+   "modern": false,
+   "material": "Hide",
+   "dye": "382921",
+   "centre": [
+    -0.082,
+    -0.263,
+    0.95
+   ],
+   "size": [
+    0.02,
+    0.01,
+    0.023
+   ]
+  },
+  "belt_r/Caddy key": {
+   "number": 11,
+   "islands": 1,
+   "purpose": "hangs from the right belt",
+   "modern": false,
+   "material": "Bronze",
+   "dye": "AB8450",
+   "centre": [
+    -0.083,
+    -0.267,
+    0.951
+   ],
+   "size": [
+    0.032,
+    0.016,
+    0.012
+   ]
+  },
+  "belt_r/Keeper": {
+   "number": 12,
+   "islands": 1,
+   "purpose": "hangs from the right belt",
+   "modern": false,
+   "material": "Ramie",
+   "dye": "AB8858",
+   "centre": [
+    -0.083,
+    -0.266,
+    0.951
+   ],
+   "size": [
+    0.01,
+    0.013,
+    0.024
+   ]
+  },
+  "belt_l/Turned belt loop": {
+   "number": 13,
+   "islands": 1,
+   "purpose": "hangs from the left belt",
+   "modern": false,
+   "material": "Hide",
+   "dye": "593A2A",
+   "centre": [
+    0.05,
+    -0.18,
+    1.04
+   ],
+   "size": [
+    0.035,
+    0.034,
+    0.085
+   ]
+  },
+  "belt_l/Peened stud": {
+   "number": 14,
+   "islands": 1,
+   "purpose": "hangs from the left belt",
+   "modern": false,
+   "material": "Bronze",
+   "dye": "AB8450",
+   "centre": [
+    0.053,
+    -0.189,
+    1.022
+   ],
+   "size": [
+    0.006,
+    0.004,
+    0.007
+   ]
+  },
+  "belt_l/Lacquer sample caddy": {
+   "number": 15,
+   "islands": 1,
+   "purpose": "hangs from the left belt",
+   "modern": false,
+   "material": "Hide",
+   "dye": "494535",
+   "centre": [
+    0.066,
+    -0.226,
+    0.924
+   ],
+   "size": [
+    0.064,
+    0.07,
+    0.113
+   ]
+  },
+  "belt_l/Spun brass rim": {
+   "number": 16,
+   "islands": 2,
+   "purpose": "hangs from the left belt",
+   "modern": false,
+   "material": "Bronze",
+   "dye": "AB8450",
+   "centre": [
+    0.066,
+    -0.226,
+    0.921
+   ],
+   "size": [
+    0.066,
+    0.072,
+    0.097
+   ]
+  },
+  "belt_l/Shouldered tea lid": {
+   "number": 17,
+   "islands": 1,
+   "purpose": "hangs from the left belt",
+   "modern": false,
+   "material": "Hide",
+   "dye": "322D28",
+   "centre": [
+    0.064,
+    -0.219,
+    0.979
+   ],
+   "size": [
+    0.062,
+    0.063,
+    0.023
+   ]
+  },
+  "belt_l/Lotus seed knob": {
+   "number": 18,
+   "islands": 1,
+   "purpose": "hangs from the left belt",
+   "modern": false,
+   "material": "Bronze",
+   "dye": "AB8450",
+   "centre": [
+    0.063,
+    -0.217,
+    0.995
+   ],
+   "size": [
+    0.017,
+    0.017,
+    0.015
+   ]
+  },
+  "belt_l/Washed kingfisher webbing": {
+   "number": 19,
+   "islands": 1,
+   "purpose": "hangs from the left belt",
+   "modern": false,
+   "material": "Ramie",
+   "dye": "3E7572",
+   "centre": [
+    0.065,
+    -0.223,
+    0.943
+   ],
+   "size": [
+    0.042,
+    0.084,
+    0.156
+   ]
+  },
+  "belt_l/Rice straw selvedge": {
+   "number": 20,
+   "islands": 1,
+   "purpose": "hangs from the left belt",
+   "modern": false,
+   "material": "Ramie",
+   "dye": "C4AE76",
+   "centre": [
+    0.069,
+    -0.221,
+    0.943
+   ],
+   "size": [
+    0.03,
+    0.08,
+    0.157
+   ]
+  },
+  "belt_l/Caddy cross tie": {
+   "number": 21,
+   "islands": 2,
+   "purpose": "hangs from the left belt",
+   "modern": false,
+   "material": "Ramie",
+   "dye": "3E7572",
+   "centre": [
+    0.066,
+    -0.225,
+    0.925
+   ],
+   "size": [
+    0.07,
+    0.074,
+    0.074
+   ]
+  },
+  "belt_l/Toggle seat": {
+   "number": 22,
+   "islands": 1,
+   "purpose": "hangs from the left belt",
+   "modern": false,
+   "material": "Hide",
+   "dye": "382921",
+   "centre": [
+    0.076,
+    -0.255,
+    0.935
+   ],
+   "size": [
+    0.02,
+    0.01,
+    0.023
+   ]
+  },
+  "belt_l/Caddy key": {
+   "number": 23,
+   "islands": 1,
+   "purpose": "hangs from the left belt",
+   "modern": false,
+   "material": "Bronze",
+   "dye": "AB8450",
+   "centre": [
+    0.078,
+    -0.259,
+    0.935
+   ],
+   "size": [
+    0.032,
+    0.016,
+    0.012
+   ]
+  },
+  "belt_l/Keeper": {
+   "number": 24,
+   "islands": 1,
+   "purpose": "hangs from the left belt",
+   "modern": false,
+   "material": "Ramie",
+   "dye": "AB8858",
+   "centre": [
+    0.076,
+    -0.259,
+    0.935
+   ],
+   "size": [
+    0.012,
+    0.01,
+    0.024
+   ]
+  }
+ },
+ "strip": [
+  "belt_r/Washed kingfisher webbing",
+  "belt_r/Rice straw selvedge",
+  "belt_l/Washed kingfisher webbing",
+  "belt_l/Rice straw selvedge",
+  "Toggle seat",
+  "Caddy key",
+  "belt_l/Keeper",
+  "belt_r/Keeper"
+ ],
+ "garments": [
+  {
+   "kind": "shell",
+   "name": "Silk jacket",
+   "low": 0.83,
+   "sleeves": 0.325,
+   "neck": [
+    0.066,
+    0.006
+   ],
+   "edge": 0.0108,
+   "even": 8,
+   "passes": 22,
+   "bridge": 0.03,
+   "opening": [
+    [
+     0.79,
+     -0.1,
+     0.068
+    ],
+    [
+     0.87,
+     -0.102,
+     0.072
+    ],
+    [
+     1.0,
+     -0.106,
+     0.082
+    ],
+    [
+     1.1,
+     -0.108,
+     0.086
+    ],
+    [
+     1.2,
+     -0.112,
+     0.09
+    ],
+    [
+     1.3,
+     -0.1,
+     0.088
+    ],
+    [
+     1.345,
+     -0.085,
+     0.078
+    ],
+    [
+     1.42,
+     -0.07,
+     0.068
+    ]
+   ],
+   "ease": 0.005,
+   "sleeve_ease": 0.004,
+   "creases": [
+    0.0032,
+    0.075
+   ],
+   "thick": 0.0036,
+   "colour": "3F2630",
+   "tile": "Brocade",
+   "lining": "2A1C22",
+   "wrinkle": 0.0018,
+   "wear": 0.15
+  },
+  {
+   "kind": "square_corners",
+   "name": "Silk jacket"
+  },
+  {
+   "kind": "stand",
+   "name": "Jacket facing",
+   "on": "Silk jacket",
+   "wide": 0.042,
+   "nape": 0.03,
+   "lift": 0.004,
+   "thick": 0.0028,
+   "lap": 0.009,
+   "colour": "1F2E2C",
+   "tile": "Silk",
+   "stitch": "4F625C",
+   "wear": 0.15,
+   "height": 0.95
+  },
+  {
+   "kind": "built_corners",
+   "name": "Silk jacket",
+   "facing": "Jacket facing",
+   "colour": "1F2E2C",
+   "stitch": "4F625C"
+  },
+  {
+   "kind": "piping",
+   "name": "Left sleeve hem",
+   "on": "Silk jacket",
+   "part": "arm_l",
+   "radius": 0.0042,
+   "colour": "1F2E2C",
+   "tile": "Silk"
+  },
+  {
+   "kind": "piping",
+   "name": "Right sleeve hem",
+   "on": "Silk jacket",
+   "part": "arm_r",
+   "radius": 0.0042,
+   "colour": "1F2E2C",
+   "tile": "Silk"
+  },
+  {
+   "kind": "aside"
+  },
+  {
+   "kind": "draw_in",
+   "low": 0.9,
+   "high": 1.17,
+   "side": 0.118,
+   "front": 0.136,
+   "back": 0.108
+  },
+  {
+   "kind": "remove",
+   "low": 0.25,
+   "high": 0.985,
+   "cut": 0.165
+  },
+  {
+   "kind": "trousers",
+   "cut": 0.165,
+   "follow": 0.175,
+   "top": 0.86,
+   "colour": "2A2C2A",
+   "wide": 0.5,
+   "over": 0.005,
+   "lap": 0.018,
+   "tuck": -0.0075
+  },
+  {
+   "kind": "slim_ankles",
+   "low": 0.149,
+   "high": 0.19
+  },
+  {
+   "kind": "pleats",
+   "name": "Full skirt",
+   "top": 1.0,
+   "length": 0.738,
+   "colour": "23403C",
+   "tile": "Linen",
+   "lining": "18292A",
+   "count": 28,
+   "flat": [
+    -6,
+    6
+   ],
+   "back": [
+    174,
+    186
+   ],
+   "depth": 0.01,
+   "flare": 0.19,
+   "folds": [
+    19,
+    0.044
+   ],
+   "opens": [
+    0.0,
+    0.3
+   ],
+   "seed": 83,
+   "over": 0.001,
+   "sway": [
+    0.008,
+    0.055
+   ],
+   "fade": "2F4B46",
+   "dirt": "5C5548",
+   "soil": 0.045,
+   "hem": 0.01
+  },
+  {
+   "kind": "level_hem",
+   "name": "Full skirt",
+   "much": 4.3,
+   "sides": 0.3
+  },
+  {
+   "kind": "slim_legs",
+   "low": 0.3,
+   "high": 0.35,
+   "much": 0.028,
+   "inner": 1.0
+  },
+  {
+   "kind": "sash",
+   "name": "Silk sash",
+   "z": 1.035,
+   "wide": 0.1,
+   "colour": "2C2321",
+   "tile": "Silk",
+   "folds": 2.6,
+   "depth": 0.0045,
+   "thick": 0.0035,
+   "seed": 8,
+   "hold": 0.003
+  },
+  {
+   "kind": "hold_in",
+   "sash": "Silk sash"
+  },
+  {
+   "kind": "cord",
+   "name": "Sash cord",
+   "z": 1.03,
+   "turns": 2,
+   "at": -2.0,
+   "colour": "7D6E4C",
+   "radius": 0.0024,
+   "tails": [
+    0.25,
+    0.21
+   ],
+   "tassels": 0.05,
+   "knot": 0.01
+  },
+  {
+   "kind": "back_on"
+  },
+  {
+   "kind": "reseat",
+   "group": "belt_l",
+   "gap": 0.002
+  },
+  {
+   "kind": "sling",
+   "name": "Caddy cord",
+   "group": "belt_l",
+   "colour": "2F5A54"
+  },
+  {
+   "kind": "reseat",
+   "group": "belt_r"
+  }
+ ],
+ "stance": {
+  "pelvis": [
+   [
+    0.99802,
+    -0.05234,
+    0.03485,
+    -0.06227
+   ],
+   [
+    0.0523,
+    0.99863,
+    0.00183,
+    -0.03769
+   ],
+   [
+    -0.0349,
+    0.0,
+    0.99939,
+    -0.00615
+   ]
+  ],
+  "spine_01": [
+   [
+    0.99823,
+    -0.04837,
+    0.03455,
+    -0.06183
+   ],
+   [
+    0.04812,
+    0.99881,
+    0.0081,
+    -0.04411
+   ],
+   [
+    -0.0349,
+    -0.00643,
+    0.99937,
+    -0.00634
+   ]
+  ],
+  "spine_02": [
+   [
+    0.99855,
+    -0.04176,
+    0.03411,
+    -0.06112
+   ],
+   [
+    0.04115,
+    0.99898,
+    0.01856,
+    -0.05544
+   ],
+   [
+    -0.03485,
+    -0.01713,
+    0.99925,
+    -0.00659
+   ]
+  ],
+  "spine_03": [
+   [
+    0.99886,
+    -0.03382,
+    0.03369,
+    -0.06034
+   ],
+   [
+    0.03278,
+    0.99898,
+    0.03112,
+    -0.06977
+   ],
+   [
+    -0.03471,
+    -0.02998,
+    0.99895,
+    -0.00674
+   ]
+  ],
+  "spine_04": [
+   [
+    0.99911,
+    -0.02587,
+    0.03337,
+    -0.05963
+   ],
+   [
+    0.02441,
+    0.99875,
+    0.04367,
+    -0.08484
+   ],
+   [
+    -0.03446,
+    -0.04282,
+    0.99849,
+    -0.00671
+   ]
+  ],
+  "spine_05": [
+   [
+    0.99926,
+    -0.01925,
+    0.03317,
+    -0.0591
+   ],
+   [
+    0.01743,
+    0.99838,
+    0.05413,
+    -0.09797
+   ],
+   [
+    -0.03416,
+    -0.05351,
+    0.99798,
+    -0.00652
+   ]
+  ],
+  "neck_01": [
+   [
+    0.99934,
+    -0.0273,
+    0.02405,
+    -0.04732
+   ],
+   [
+    0.02565,
+    0.99747,
+    0.06633,
+    -0.11418
+   ],
+   [
+    -0.0258,
+    -0.06567,
+    0.99751,
+    -0.00636
+   ]
+  ],
+  "neck_02": [
+   [
+    0.99924,
+    -0.03656,
+    0.01328,
+    -0.03299
+   ],
+   [
+    0.03537,
+    0.99613,
+    0.08046,
+    -0.13347
+   ],
+   [
+    -0.01617,
+    -0.07993,
+    0.99667,
+    -0.00574
+   ]
+  ],
+  "head": [
+   [
+    0.99863,
+    -0.05205,
+    -0.00547,
+    -0.0072
+   ],
+   [
+    0.05234,
+    0.99316,
+    0.10439,
+    -0.16716
+   ],
+   [
+    0.0,
+    -0.10453,
+    0.99452,
+    -0.00357
+   ]
+  ],
+  "clavicle_l": [
+   [
+    0.9678,
+    0.25018,
+    -0.02766,
+    0.03567
+   ],
+   [
+    -0.2478,
+    0.96629,
+    0.06983,
+    -0.11238
+   ],
+   [
+    0.04419,
+    -0.06073,
+    0.99718,
+    -0.00816
+   ]
+  ],
+  "upperarm_l": [
+   [
+    0.76646,
+    0.58451,
+    0.26625,
+    -0.3001
+   ],
+   [
+    -0.62716,
+    0.77052,
+    0.11388,
+    -0.11464
+   ],
+   [
+    -0.13859,
+    -0.25426,
+    0.95715,
+    0.06649
+   ]
+  ],
+  "lowerarm_l": [
+   [
+    -0.26224,
+    0.21845,
+    0.93995,
+    -0.70655
+   ],
+   [
+    -0.55706,
+    0.76109,
+    -0.3323,
+    0.38233
+   ],
+   [
+    -0.78798,
+    -0.61076,
+    -0.0779,
+    1.52198
+   ]
+  ],
+  "hand_l": [
+   [
+    -0.84541,
+    -0.51199,
+    0.15215,
+    0.44159
+   ],
+   [
+    -0.53364,
+    0.79765,
+    -0.28103,
+    0.31447
+   ],
+   [
+    0.02252,
+    -0.31878,
+    -0.94756,
+    2.10254
+   ]
+  ],
+  "clavicle_r": [
+   [
+    0.94701,
+    -0.29394,
+    0.12953,
+    -0.20103
+   ],
+   [
+    0.28498,
+    0.9549,
+    0.08336,
+    -0.12937
+   ],
+   [
+    -0.14819,
+    -0.04203,
+    0.98807,
+    0.00318
+   ]
+  ],
+  "upperarm_r": [
+   [
+    -0.06251,
+    -0.94709,
+    -0.31481,
+    0.18916
+   ],
+   [
+    0.94317,
+    -0.15921,
+    0.29169,
+    -0.31865
+   ],
+   [
+    -0.32638,
+    -0.27869,
+    0.90322,
+    0.07718
+   ]
+  ],
+  "lowerarm_r": [
+   [
+    -0.75934,
+    -0.63191,
+    -0.15522,
+    -0.25862
+   ],
+   [
+    0.5892,
+    -0.76896,
+    0.24808,
+    -0.42613
+   ],
+   [
+    -0.27613,
+    0.09692,
+    0.95622,
+    0.0474
+   ]
+  ],
+  "hand_r": [
+   [
+    -0.79605,
+    -0.45205,
+    0.40243,
+    -0.91069
+   ],
+   [
+    0.56996,
+    -0.7836,
+    0.24722,
+    -0.43701
+   ],
+   [
+    0.20359,
+    0.42617,
+    0.88144,
+    0.4272
+   ]
+  ],
+  "thigh_l": [
+   [
+    0.99198,
+    0.05621,
+    -0.11319,
+    0.06282
+   ],
+   [
+    -0.04336,
+    0.99266,
+    0.11291,
+    -0.12143
+   ],
+   [
+    0.11871,
+    -0.1071,
+    0.98714,
+    -0.01136
+   ]
+  ],
+  "calf_l": [
+   [
+    0.99927,
+    0.03802,
+    0.0043,
+    0.00986
+   ],
+   [
+    -0.03763,
+    0.99686,
+    -0.06962,
+    -0.04146
+   ],
+   [
+    -0.00694,
+    0.0694,
+    0.99756,
+    0.001
+   ]
+  ],
+  "foot_l": [
+   [
+    0.97797,
+    -0.20872,
+    -0.0,
+    0.01058
+   ],
+   [
+    0.20872,
+    0.97797,
+    0.0,
+    -0.06461
+   ],
+   [
+    -0.0,
+    0.0,
+    1.0,
+    0.0
+   ]
+  ],
+  "thigh_r": [
+   [
+    0.99073,
+    -0.13414,
+    -0.0216,
+    -0.01765
+   ],
+   [
+    0.13201,
+    0.98797,
+    -0.08055,
+    0.03748
+   ],
+   [
+    0.03214,
+    0.07695,
+    0.99652,
+    0.00363
+   ]
+  ],
+  "calf_r": [
+   [
+    0.98926,
+    -0.12655,
+    -0.07311,
+    0.00518
+   ],
+   [
+    0.12319,
+    0.99118,
+    -0.04884,
+    0.02296
+   ],
+   [
+    0.07865,
+    0.03931,
+    0.99613,
+    0.00605
+   ]
+  ],
+  "foot_r": [
+   [
+    0.99016,
+    0.13994,
+    -0.0,
+    -0.00039
+   ],
+   [
+    -0.13994,
+    0.99016,
+    -0.0,
+    -4e-05
+   ],
+   [
+    -0.0,
+    -0.0,
+    1.0,
+    -0.0
+   ]
+  ]
+ }
+}

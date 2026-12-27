@@ -1,0 +1,46 @@
+{
+  "props": {
+    "ladle": {
+      "hand": "l",
+      "grip": "power",
+      "islands": [46, 47, 48],
+      "axis": {"island": 48, "flip": true},
+      "front": [0, -1, 0],
+      "grip_at": 0.1,
+      "kg": 0.2,
+      "fit": {"at": [1.08, -0.02, 0.5]},
+      "real": true,
+      "roll": -30
+    }
+  },
+  "clear": [49, 50],
+  "weight": {"leg": "l", "share": 0.74, "bend": 2},
+  "load": [{"kg": 20, "bone": "spine_04", "at": [0, 0.27, 1.2]}],
+  "hips": {"turn": 4, "list": 4, "pitch": -8},
+  "spine": {"pitch": 6, "lean": 2.5, "turn": -1},
+  "head": {"turn": 3, "nod": 3, "tilt": 1},
+  "feet": {"l": {"out": 11, "at": [-0.06, 0]}, "r": {"out": 24, "at": [0.05, -0.045]}},
+  "arms": {
+    "r": {
+      "hold": {
+        "pieces": ["Barrel rope"],
+        "islands": [61, 62, 63],
+        "grip": "power",
+        "along": [0, 0, 1],
+        "pull": 0.028,
+        "fit": {"axis": [-0.15, 1, 0]}
+      },
+      "at": [-0.13, -0.24, 1.32],
+      "face": [0.3, 0.94, 0.1],
+      "elbow": [-0.6, 0.1, -1],
+      "shoulder": [2, 4]
+    },
+    "l": {
+      "at": [0.4, -0.08, 0.92],
+      "axis": [0.05, -0.8, -0.6],
+      "face": [-0.98, 0.1, -0.14],
+      "shoulder": [-2, 0]
+    }
+  },
+  "clips": {"walk": {"step": 0.5, "hold": ["r"]}, "raise": ["l"]}
+}

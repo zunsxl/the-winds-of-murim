@@ -42,6 +42,8 @@ Read each listed `threadId` with `t3_thread_read`, passing its `environmentId` w
 python -B $flowScript finish --pr <pr> --lease-token '<leaseToken>' --head-sha '<headSha>' --outcome failed --reason '<what happened to the thread>'
 ```
 
+If its error or last message says that its provider ran out of usage, credits or quota, use `--outcome exhausted` instead, without the ten-minute wait. The script then rests that provider for `usageCooldownMinutes`, does not count the attempt, and `next` offers the PR again with the coordinator's fallback.
+
 ## Work through the queue
 
 Repeat until the action is `idle`, at most ten times:
@@ -58,13 +60,13 @@ Run it in the foreground and wait for its output. It takes seconds. For a PR tha
   python -B $flowScript finish --pr <pr> --lease-token '<leaseToken>' --head-sha '<expectedHeadSha>' --outcome merged
   ```
 
-- **`remediate`** [Choose a device](#choose-a-device). Then pass every field of `launch` to `t3_thread_launch` unchanged. For another device add its `environmentId` and the `projectId` it uses for this repository. Record the returned thread, leaving `--environment-id` empty for this device:
+- **`remediate`** The PR has findings or conflicts with `main`. The thread fixes both, and its escalation worker resolves the conflict. [Choose a device](#choose-a-device). Then pass every field of `launch` to `t3_thread_launch` unchanged. For another device add its `environmentId` and the `projectId` it uses for this repository. Record the returned thread, leaving `--environment-id` empty for this device:
 
   ```powershell
   python -B $flowScript attach --pr <pr> --lease-token '<leaseToken>' --thread-id '<threadId>' --device '<device label>' --environment-id '<environmentId>'
   ```
 
-  Launching only queues the thread. Read it on its device every 30 seconds, for up to five minutes, until its `status` is `running` or `waiting`. If the launch fails or the status becomes `failed`, run `finish` with that `headSha`, `--outcome failed` and the error as `--reason`, then carry on. A new attempt follows by itself, up to three in all.
+  Launching only queues the thread. Read it on its device every 30 seconds, for up to five minutes, until its `status` is `running` or `waiting`. If the launch fails or the status becomes `failed`, run `finish` with that `headSha`, `--outcome failed` and the error as `--reason`, then carry on. If the error is a usage, credit or quota limit, use `--outcome exhausted` and run `next` at once, which switches to the fallback. A new attempt follows by itself, up to three in all.
 
 - **`idle`** Nothing to do now. `waiting` says why each open PR is not moving. If `retryInSeconds` is above zero, wait that long once and run `next` again. Otherwise stop.
 

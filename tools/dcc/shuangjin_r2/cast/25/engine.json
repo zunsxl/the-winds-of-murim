@@ -1,0 +1,5 @@
+{
+ "HuaYan_Hair": {"Soft": 0.5, "Inside": 0.3, "Roughness": 0.54, "Stretch": 0.3},
+ "Eye": {"IrisChroma": 1.0, "IrisTone": 1.0},
+ "Mesh": {"CastContactShadow": false}
+}

@@ -1,0 +1,4 @@
+{
+  "aux": [{"name": "beard", "part": "Hair", "below": 1.375, "front": true, "bones": 2, "from": 0.1, "parent": "head"}],
+  "ease": {"Hide apron": 0.35}
+}

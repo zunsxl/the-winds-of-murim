@@ -5,7 +5,8 @@ description: >-
   quality gates run on GitHub without opening a T3 thread, and the dispatcher
   merges a clean PR. Findings open one T3 thread that sends up to three
   remediation workers on one pass, reruns every gate, logs what is left as tech
-  debt and merges. Use with a lease to run that thread, or without one to check
+  debt and merges. A PR that conflicts with main is rescued by an escalation
+  worker in the same kind of thread and then merged. Use with a lease to run that thread, or without one to check
   the queue by hand.
 ---
 
@@ -14,12 +15,12 @@ description: >-
 | Step | Where it runs | What happens |
 |---|---|---|
 | 1. Gates | GitHub Actions, [`pr-quality-gates.yml`](../../../.github/workflows/pr-quality-gates.yml) | Every gate and every impacted test runs on the PR merged with `main`. All findings go into one report. No T3 thread. |
-| 2. Dispatch | The existing T3 dispatcher thread, [DISPATCH.md](../../../.agents/skills/release-pipeline/DISPATCH.md) | No findings: its agent merges the PR. Findings: it opens one remediation thread. |
-| 3. Remediation | A new T3 thread on the least busy device, this runbook | Up to three workers fix the findings together, in **one pass**. |
+| 2. Dispatch | The existing T3 dispatcher thread, [DISPATCH.md](../../../.agents/skills/release-pipeline/DISPATCH.md) | No findings: its agent merges the PR. Findings or a conflict with `main`: it opens one remediation thread. |
+| 3. Remediation | A new T3 thread on the least busy device, this runbook | Up to three workers fix the findings together, in **one pass**. An escalation worker takes any conflict with `main`. |
 | 4. Second check | The same thread | Every gate runs again. What is left goes to `docs/tech-debt.md`. |
 | 5. Merge | The same thread | Its agent merges the PR. |
 
-Any finding counts, from `CRITICAL` to `LOW`, except a medium or low one that is already open in tech debt. There is no model review, second repair round or documentation pass.
+Any finding counts, from `CRITICAL` to `LOW`, except a medium or low one that is already open in tech debt. There is no model review, second repair round or documentation pass. Only a conflict with `main` gets more rounds, and it is rescued even after the PR has used its one pass.
 
 **Without a `leaseToken`** you were started by hand. Follow [DISPATCH.md](../../../.agents/skills/release-pipeline/DISPATCH.md) once and stop. The rest of this file is for the remediation thread.
 
@@ -63,17 +64,19 @@ Check `$LASTEXITCODE` after every command. Each one prints JSON.
 python -B $flowScript prepare @lease
 ```
 
-Allow a few minutes on a device that has to repeat the art checks. This merges the latest `main` into the PR branch, leaves any conflict open for a worker, and splits every finding between at most three workers. No two workers own the same file. If `status` is `moved`, go to step 4 with `moved`.
+Allow a few minutes on a device that has to repeat the art checks. This merges the latest `main` into the PR branch, leaves any conflict open for the escalation worker, and splits every finding between at most three workers, that one included. No two workers own the same file. If `status` is `moved`, go to step 4 with `moved`. If `workers` is empty, the conflict has already gone: skip to step 3.
 
 ## 2. Send the workers
 
 Call `orchestrator_capabilities` once. Then start **all** entries of `workers` together with `delegate_task`, `mode: "async"` and `isolation: "shared"`, passing each entry's `title`, `target` and `task` unchanged.
 
+- `escalation` resolves every conflict with `main`, and fixes findings in the same files. Never give a conflict to another worker.
 - `technical-artist` takes 3D models, art, materials, effects, lighting and the scripts that build them. `implementer` takes everything else: systems, mechanics, controls, tools, data and tests. The script has already routed them.
 - You may move a finding between workers before you start them, for example to keep a failing test with the worker who owns the code it exercises. Say so in both tasks. Never exceed three workers and never give two workers one file.
-- If a worker's model is unavailable, use that entry's `fallback` once. Without a fallback, leave its findings open.
+- If a worker's model is unavailable, or the worker stops because its provider ran out of usage, credits or quota, start that entry's `fallback` once with the same `task`. It works in the same checkout, so tell it that a stopped worker may have left partial edits in its files. This does not count as a second round.
+- If the fallback cannot run either, do that brief yourself, within the same files and rules.
 
-Wait for every worker. This was the one pass, so do not send a second round. You may only make a small edit to join their work, such as an import that a rename in another worker's file needs.
+Wait for every worker. This was the one pass, so do not send a second round for findings. A conflict is the exception, and `verify` asks for it. You may only make a small edit to join their work, such as an import that a rename in another worker's file needs.
 
 ## 3. Verify
 
@@ -81,18 +84,19 @@ Wait for every worker. This was the one pass, so do not send a second round. You
 python -B $flowScript verify @lease
 ```
 
-For each finding a worker left open, add `--note '<file>=<why, in one sentence>'` with the file as the finding names it. It becomes the tech-debt entry's explanation.
+For each finding a worker left open, add `--note '<file>=<why, in one sentence>'` with the file as the finding names it. It becomes the tech-debt entry's explanation. For each file the escalation worker reported under **Keep as is**, add `--keep '<file>'`. Without it, a conflicting file that did not change counts as unresolved.
 
 Allow up to an hour. This drops edits to protected rules, commits the fixes, takes in anything `main` gained, reruns **every** gate, logs the remaining findings in `docs/tech-debt.md` and pushes. Act on `status`:
 
 | `status` | Do this |
 |---|---|
-| `ready` | Merge with `pull_request_merge`, passing the returned `repository`, `pr` as `number`, `expectedHeadSha` and `method`. GitHub can need a few seconds to accept a new head, so retry up to three times, 20 seconds apart. Then finish with `merged`. |
+| `ready` | Merge with `pull_request_merge`, passing the returned `repository`, `pr` as `number`, `expectedHeadSha` and `method`. GitHub can need a few seconds to accept a new head, so retry up to three times, 20 seconds apart. Then finish with `merged`, even if GitHub refused: the script sees that, and checks the pushed head again so that a conflict from the last minutes is rescued too. |
+| `conflict` | A conflict is still open, or `main` gained a new one during the pass. Send the returned `workers` entry as in step 2, wait for it, then run `verify` again. |
 | `unsafe` | The fixes would add a security problem. Nothing was committed. Undo that part yourself and run `verify` again. |
 | `held` | Finish with `held` and the returned `reason`. |
 | `moved` | Someone pushed. Finish with `moved`. Their push starts its own gates. |
 
-Leftover findings never stop a merge. Only two things do: a conflict with `main` that nobody could resolve, and a gate that could not run at all.
+Leftover findings never stop a merge. Only two things do: a conflict with `main` that the escalation worker could not resolve in `escalation.maxRounds` rounds, and a gate that could not run at all.
 
 ## 4. Finish
 
@@ -102,13 +106,13 @@ Always run this, whatever happened:
 python -B $flowScript finish @lease --outcome <outcome> --reason '<one sentence, or empty>'
 ```
 
-`<outcome>` is `merged`, `held`, `moved` or `failed`. The script checks with GitHub whether the PR really merged, comments on the PR, reports to the dispatcher through the PR's `release-pipeline` status and wakes the queue. After `failed`, the pipeline tries again on its own, up to three times.
+`<outcome>` is `merged`, `held`, `moved` or `failed`. (`exhausted` is for the dispatcher, when this thread itself ran out of usage.) The script checks with GitHub whether the PR really merged, comments on the PR, reports to the dispatcher through the PR's `release-pipeline` status and wakes the queue. After `failed`, the pipeline tries again on its own, up to three times.
 
 End with a short report in this thread: what was fixed, what went to tech debt, and whether the PR merged.
 
 ## Settings
 
-`releasePipeline` in `.agents/orchestrator.json` holds the gate list, models, art paths, `maxParallelWorkers`, `mergeMethod` and allowed authors. Change models with `$workflow models`.
+`releasePipeline` in `.agents/orchestrator.json` holds the gate list, models, the escalation worker and its `maxRounds`, art paths, `maxParallelWorkers`, `mergeMethod` and allowed authors. Change models with `$workflow models`.
 
 ## A Windows build, only when the owner asks
 

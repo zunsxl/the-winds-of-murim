@@ -117,11 +117,18 @@
   },
   "releasePipeline": {
     "coordinator": {
-      "providerInstanceId": "codex",
-      "model": "gpt-6.3-astra",
+      "providerInstanceId": "claudeAgent",
+      "model": "claude-opus-5-6",
       "options": {
-        "reasoningEffort": "high",
-        "serviceTier": "default"
+        "effort": "high"
+      },
+      "fallback": {
+        "providerInstanceId": "codex",
+        "model": "gpt-6.3-astra",
+        "options": {
+          "reasoningEffort": "high",
+          "serviceTier": "default"
+        }
       }
     },
     "gates": [
@@ -150,6 +157,14 @@
         "options": {
           "effort": "high"
         },
+        "fallback": {
+          "providerInstanceId": "codex",
+          "model": "gpt-6.3-astra",
+          "options": {
+            "reasoningEffort": "high",
+            "serviceTier": "default"
+          }
+        },
         "rolePrompt": ".agents/skills/orchestrator/roles/implementer.md",
         "readOnly": false
       },
@@ -171,6 +186,25 @@
         "rolePrompt": ".agents/skills/orchestrator/roles/technical-artist.md",
         "readOnly": false
       }
+    },
+    "escalation": {
+      "description": "Rescues a PR that conflicts with main: resolves every conflict so that the PR can merge.",
+      "providerInstanceId": "claudeAgent",
+      "model": "claude-opus-5-6",
+      "options": {
+        "effort": "high"
+      },
+      "fallback": {
+        "providerInstanceId": "codex",
+        "model": "gpt-6.3-astra",
+        "options": {
+          "reasoningEffort": "high",
+          "serviceTier": "default"
+        }
+      },
+      "rolePrompt": ".agents/skills/orchestrator/roles/escalation.md",
+      "readOnly": false,
+      "maxRounds": 3
     },
     "remediationRouting": {
       "code": "implementer",
@@ -207,7 +241,8 @@
       "maxDispatchAttempts": 3,
       "retryCooldownSeconds": 120,
       "stateFile": "~/.t3/murim-release-pipeline.json",
-      "maxConcurrentRemediations": 3
+      "maxConcurrentRemediations": 3,
+      "usageCooldownMinutes": 60
     },
     "release": {
       "enabled": true,

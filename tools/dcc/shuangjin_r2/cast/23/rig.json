@@ -1,0 +1,47 @@
+{
+  "over_arms": [
+    "Horn ring",
+    "Horn ring thong",
+    "Horn ring thong end",
+    "Horn thong",
+    "Horn thong hitch"
+  ],
+  "tails": {
+    "Rack sling": {
+      "on": [
+        "cloth",
+        "Equipment"
+      ],
+      "rounds": 12
+    },
+    "Rack sling hitch": {
+      "on": [
+        "Equipment"
+      ],
+      "rounds": 0
+    }
+  },
+  "gear": {
+    "carried_by": {
+      "back": {
+        "spine_01": 0.2,
+        "spine_02": 0.2,
+        "spine_03": 0.2,
+        "spine_04": 0.4
+      }
+    }
+  },
+  "body_hem": {
+    "name": "the cape",
+    "low": [
+      -0.34,
+      -0.18,
+      0.98
+    ],
+    "high": [
+      0.34,
+      0.19,
+      1.37
+    ]
+  }
+}

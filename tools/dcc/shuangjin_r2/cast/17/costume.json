@@ -1,0 +1,712 @@
+{
+ "plan": [
+  "first version of the ropes is in \"garments\"",
+  "coat with one apron panel and patch",
+  "limb_band on both ankles",
+  "sash"
+ ],
+ "catalog": {
+  "back/Padded pack rail": {
+   "number": 1,
+   "islands": 2,
+   "purpose": "rail between pack and back",
+   "modern": false,
+   "material": "Hide",
+   "dye": "56382A",
+   "centre": [
+    0.005,
+    0.134,
+    0.984
+   ],
+   "size": [
+    0.145,
+    0.04,
+    0.203
+   ]
+  },
+  "back/Basket sole": {
+   "number": 2,
+   "islands": 1,
+   "purpose": "load on the back",
+   "modern": false,
+   "material": "Timber",
+   "dye": "67412D",
+   "centre": [
+    0.005,
+    0.206,
+    0.876
+   ],
+   "size": [
+    0.232,
+    0.11,
+    0.017
+   ]
+  },
+  "back/Linen liner": {
+   "number": 3,
+   "islands": 1,
+   "purpose": "load on the back",
+   "modern": false,
+   "material": "Ramie",
+   "dye": "726042",
+   "centre": [
+    0.005,
+    0.206,
+    0.982
+   ],
+   "size": [
+    0.319,
+    0.143,
+    0.213
+   ]
+  },
+  "back/Rattan stake": {
+   "number": 4,
+   "islands": 12,
+   "purpose": "load on the back",
+   "modern": false,
+   "material": "Timber",
+   "dye": "84603C",
+   "centre": [
+    0.005,
+    0.206,
+    0.984
+   ],
+   "size": [
+    0.344,
+    0.166,
+    0.218
+   ]
+  },
+  "back/Basket weave": {
+   "number": 5,
+   "islands": 9,
+   "purpose": "load on the back",
+   "modern": false,
+   "material": "Timber",
+   "dye": "B8905C",
+   "centre": [
+    0.005,
+    0.206,
+    0.984
+   ],
+   "size": [
+    0.347,
+    0.165,
+    0.215
+   ]
+  },
+  "back/Bent cane rim": {
+   "number": 6,
+   "islands": 2,
+   "purpose": "load on the back",
+   "modern": false,
+   "material": "Timber",
+   "dye": "7C502E",
+   "centre": [
+    0.005,
+    0.206,
+    0.985
+   ],
+   "size": [
+    0.351,
+    0.175,
+    0.229
+   ]
+  },
+  "back/Lip binding": {
+   "number": 7,
+   "islands": 12,
+   "purpose": "load on the back",
+   "modern": false,
+   "material": "Ramie",
+   "dye": "B89864",
+   "centre": [
+    0.005,
+    0.206,
+    1.092
+   ],
+   "size": [
+    0.357,
+    0.181,
+    0.02
+   ]
+  },
+  "back/Ripe persimmon": {
+   "number": 8,
+   "islands": 9,
+   "purpose": "load on the back",
+   "modern": false,
+   "material": "Hide",
+   "dye": "B5542B",
+   "centre": [
+    -0.003,
+    0.209,
+    1.119
+   ],
+   "size": [
+    0.287,
+    0.153,
+    0.114
+   ]
+  },
+  "back/Calyx": {
+   "number": 9,
+   "islands": 9,
+   "purpose": "load on the back",
+   "modern": false,
+   "material": "Hide",
+   "dye": "626035",
+   "centre": [
+    -0.002,
+    0.207,
+    1.149
+   ],
+   "size": [
+    0.246,
+    0.118,
+    0.061
+   ]
+  },
+  "back/Cut spur": {
+   "number": 10,
+   "islands": 9,
+   "purpose": "load on the back",
+   "modern": false,
+   "material": "Timber",
+   "dye": "67412D",
+   "centre": [
+    -0.004,
+    0.207,
+    1.154
+   ],
+   "size": [
+    0.217,
+    0.081,
+    0.071
+   ]
+  },
+  "back/Harvest leaf": {
+   "number": 11,
+   "islands": 6,
+   "purpose": "load on the back",
+   "modern": false,
+   "material": "Hide",
+   "dye": "65693A",
+   "centre": [
+    -0.01,
+    0.241,
+    1.126
+   ],
+   "size": [
+    0.331,
+    0.112,
+    0.164
+   ]
+  },
+  "back/Folded saddle tie": {
+   "number": 12,
+   "islands": 4,
+   "purpose": "spacer that held the load off the back",
+   "modern": true,
+   "material": "Hide",
+   "dye": "573929",
+   "centre": [
+    0.005,
+    0.097,
+    0.999
+   ],
+   "size": [
+    0.136,
+    0.051,
+    0.037
+   ]
+  },
+  "back/Sash bearing": {
+   "number": 13,
+   "islands": 2,
+   "purpose": "spacer block on the sash",
+   "modern": true,
+   "material": "Hide",
+   "dye": "573929",
+   "centre": [
+    0.005,
+    0.08,
+    0.999
+   ],
+   "size": [
+    0.148,
+    0.016,
+    0.052
+   ]
+  },
+  "back/Bound seat": {
+   "number": 14,
+   "islands": 4,
+   "purpose": "binding of the spacer block",
+   "modern": true,
+   "material": "Ramie",
+   "dye": "8A6742",
+   "centre": [
+    0.005,
+    0.087,
+    0.999
+   ],
+   "size": [
+    0.142,
+    0.004,
+    0.04
+   ]
+  },
+  "harness/Shoulder webbing": {
+   "number": 15,
+   "islands": 2,
+   "purpose": "modern webbing brace",
+   "modern": true,
+   "material": "Ramie",
+   "dye": "7E7551",
+   "centre": [
+    0.005,
+    -0.02,
+    1.159
+   ],
+   "size": [
+    0.281,
+    0.31,
+    0.374
+   ]
+  },
+  "harness/Bound edge": {
+   "number": 16,
+   "islands": 4,
+   "purpose": "modern webbing brace",
+   "modern": true,
+   "material": "Ramie",
+   "dye": "9C9468",
+   "centre": [
+    0.005,
+    -0.02,
+    1.159
+   ],
+   "size": [
+    0.278,
+    0.312,
+    0.375
+   ]
+  }
+ },
+ "garments": [
+  {
+   "kind": "sleeve_rim"
+  },
+  {
+   "kind": "remove",
+   "low": 0.226,
+   "high": 0.96,
+   "even": true
+  },
+  {
+   "kind": "press",
+   "region": "trunk",
+   "low": 0.945,
+   "high": 1.165,
+   "depth": 0.011,
+   "passes": 90,
+   "soft": 0.015
+  },
+  {
+   "kind": "trousers",
+   "cut": 0.236,
+   "follow": 0.51,
+   "top": 0.975,
+   "hips": 1.0,
+   "rows": 0.014,
+   "step": 0.013,
+   "cols": 40,
+   "soft": 0.24,
+   "tuck": -0.003,
+   "over": 0.003,
+   "lap": 0.02,
+   "room": [
+    0.51,
+    0.66,
+    0.022
+   ],
+   "inner": false,
+   "colour": "3B2A22"
+  },
+  {
+   "kind": "coat",
+   "panels": [
+    [
+     -88,
+     8,
+     0.97,
+     "Jacket skirt right front"
+    ],
+    [
+     -6,
+     88,
+     1.0,
+     "Jacket skirt left front"
+    ],
+    [
+     84,
+     183,
+     1.04,
+     "Jacket skirt left back"
+    ],
+    [
+     177,
+     276,
+     1.0,
+     "Jacket skirt right back"
+    ]
+   ],
+   "top": 0.985,
+   "colour": "393C2F",
+   "lining": "5B5644",
+   "length": 0.315,
+   "seed": 11,
+   "spacing": 0.0155,
+   "thick": 0.0036,
+   "hem": 0.0012,
+   "tile": "Hemp",
+   "flare": 0.0,
+   "wave": 0.013,
+   "folds": 0.07,
+   "tucks": 0.013,
+   "crease": [
+    0.05,
+    -0.05
+   ],
+   "hold": 0.93,
+   "bend": 0.4,
+   "mass": 0.5,
+   "fade": "4C4F40",
+   "dirt": "4A4230",
+   "torn": 0.006,
+   "over": 0.005
+  },
+  {
+   "kind": "coat",
+   "panels": [
+    [
+     -46,
+     50,
+     1.0,
+     "Work apron"
+    ]
+   ],
+   "hold": 0.915,
+   "top": 0.992,
+   "colour": "5F573E",
+   "lining": "4A4431",
+   "length": 0.455,
+   "seed": 31,
+   "spacing": 0.0135,
+   "thick": 0.0028,
+   "hem": 0.0012,
+   "tile": "Hemp",
+   "flare": 0.0,
+   "wave": 0.01,
+   "folds": 0.085,
+   "bend": 0.9,
+   "mass": 0.55,
+   "over": 0.012,
+   "tucks": 0.01,
+   "crease": [
+    0.055,
+    -0.045
+   ],
+   "torn": 0.01,
+   "notches": [
+    [
+     0.86,
+     0.03,
+     0.05
+    ],
+    [
+     0.4,
+     0.01,
+     0.05
+    ]
+   ],
+   "dirt": "3E3524",
+   "dirt_high": 0.24,
+   "fade": "7A7256",
+   "fray": [
+    "worn",
+    0.022
+   ]
+  },
+  {
+   "kind": "sash",
+   "name": "Sash",
+   "hold": 0.005,
+   "z": 1.01,
+   "wide": 0.126,
+   "colour": "33281F",
+   "seed": 7,
+   "folds": 3.4,
+   "depth": 0.009,
+   "fade": "4B3D30"
+  },
+  {
+   "kind": "knot",
+   "name": "Sash knot",
+   "at": [
+    "polar",
+    40,
+    0.988
+   ],
+   "colour": "33281F",
+   "tails": [
+    0.23,
+    0.17
+   ],
+   "wide": 0.048,
+   "size": 0.026,
+   "seed": 26,
+   "spread": 24,
+   "torn": 0.012,
+   "fray": [
+    "worn",
+    0.035
+   ],
+   "fade": "4B3D30"
+  },
+  {
+   "kind": "patch",
+   "name": "Apron patch",
+   "on": "Work apron",
+   "at": [
+    "polar",
+    -17,
+    0.74
+   ],
+   "size": [
+    0.085,
+    0.075
+   ],
+   "turn": -6,
+   "colour": "4C5038",
+   "zone": "trunk",
+   "seed": 92,
+   "thread": "9A8E68"
+  },
+  {
+   "kind": "patch",
+   "name": "Apron corner patch",
+   "on": "Work apron",
+   "at": [
+    "polar",
+    24,
+    0.63
+   ],
+   "size": [
+    0.07,
+    0.085
+   ],
+   "turn": 9,
+   "colour": "6B5A3C",
+   "zone": "trunk",
+   "seed": 93,
+   "thread": "3E3524"
+  },
+  {
+   "kind": "reseat",
+   "group": "back",
+   "gap": 0.004
+  },
+  {
+   "kind": "rope",
+   "name": "Left load rope",
+   "points": [
+    [
+     "prop",
+     "back/Bent cane rim",
+     [
+      0.6,
+      -0.95,
+      0.9
+     ]
+    ],
+    [
+     "back",
+     0.1,
+     1.24
+    ],
+    [
+     "top",
+     0.115,
+     0.01
+    ],
+    [
+     "front",
+     0.105,
+     1.17
+    ],
+    [
+     "left",
+     0.02,
+     1.05
+    ],
+    [
+     "prop",
+     "back/Bent cane rim",
+     [
+      0.75,
+      -0.85,
+      -0.9
+     ]
+    ]
+   ],
+   "colour": "8C7148"
+  },
+  {
+   "kind": "rope",
+   "name": "Right load rope",
+   "points": [
+    [
+     "prop",
+     "back/Bent cane rim",
+     [
+      -0.6,
+      -0.95,
+      0.9
+     ]
+    ],
+    [
+     "back",
+     -0.1,
+     1.24
+    ],
+    [
+     "top",
+     -0.115,
+     0.01
+    ],
+    [
+     "front",
+     -0.105,
+     1.17
+    ],
+    [
+     "right",
+     0.02,
+     1.05
+    ],
+    [
+     "prop",
+     "back/Bent cane rim",
+     [
+      -0.75,
+      -0.85,
+      -0.9
+     ]
+    ]
+   ],
+   "colour": "8C7148",
+   "seed": 18
+  },
+  {
+   "kind": "rope",
+   "name": "Chest tie",
+   "points": [
+    [
+     "front",
+     0.108,
+     1.165
+    ],
+    [
+     "front",
+     0,
+     1.16
+    ],
+    [
+     "front",
+     -0.108,
+     1.165
+    ]
+   ],
+   "radius": 0.0048,
+   "knot_at": 0.5,
+   "colour": "8C7148",
+   "seed": 19,
+   "turns": 0
+  },
+  {
+   "kind": "limb_band",
+   "name": "Left ankle wrap",
+   "side": "l",
+   "joints": [
+    "calf",
+    "foot"
+   ],
+   "at": [
+    0.232,
+    0.318
+   ],
+   "colour": "736A52",
+   "tile": "Linen",
+   "folds": 3.2,
+   "depth": 0.0045,
+   "thick": 0.0035,
+   "slope": 0.01,
+   "cord_colour": "8C7148",
+   "stiff": 0.1
+  },
+  {
+   "kind": "limb_band",
+   "name": "Right ankle wrap",
+   "side": "r",
+   "joints": [
+    "calf",
+    "foot"
+   ],
+   "at": [
+    0.232,
+    0.318
+   ],
+   "colour": "736A52",
+   "tile": "Linen",
+   "folds": 3.2,
+   "depth": 0.0045,
+   "thick": 0.0035,
+   "slope": 0.01,
+   "cord_colour": "8C7148",
+   "stiff": 0.1,
+   "seed": 16
+  },
+  {
+   "kind": "slim_legs",
+   "low": 0.445,
+   "high": 0.53,
+   "much": 0.009,
+   "inner": 1.0,
+   "front": 2.5,
+   "sides": "l"
+  },
+  {
+   "kind": "slim_legs",
+   "low": 0.47,
+   "high": 0.555,
+   "much": 0.009,
+   "inner": 0.0,
+   "front": 3.4,
+   "sides": "r"
+  },
+  {
+   "kind": "slim_legs",
+   "low": 0.585,
+   "high": 0.66,
+   "much": 0.015,
+   "inner": 1.0,
+   "front": 0.0
+  }
+ ],
+ "strip": [
+  "back/Padded pack rail"
+ ]
+}

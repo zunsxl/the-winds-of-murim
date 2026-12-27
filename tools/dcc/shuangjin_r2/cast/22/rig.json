@@ -1,0 +1,65 @@
+{
+ "keep": [
+  "Robe body",
+  "Wine collar",
+  "Sash knot",
+  "Left sleeve band",
+  "Left sleeve band line 1",
+  "Left sleeve band line 2",
+  "Right sleeve band",
+  "Right sleeve band line 1",
+  "Right sleeve band line 2",
+  "Robe body hair end"
+ ],
+ "sleeves": [
+  {
+   "side": "l",
+   "pieces": [
+    "Left sleeve",
+    "Left sleeve facing",
+    "Left sleeve gold edge"
+   ],
+   "at": [
+    0.0,
+    1.0
+   ]
+  },
+  {
+   "side": "r",
+   "pieces": [
+    "Right sleeve",
+    "Right sleeve facing",
+    "Right sleeve gold edge"
+   ],
+   "at": [
+    0.0,
+    1.0
+   ]
+  }
+ ],
+ "no_aux": [
+  "Sash knot tail"
+ ],
+ "tails": {
+  "Sash knot tail 1": {
+   "on": [
+    "Robe"
+   ]
+  },
+  "Sash knot tail 2": {
+   "on": [
+    "Robe"
+   ]
+  }
+ },
+ "ease": {
+  "Under skirt": {
+   "front": 1.0,
+   "back": 0.0
+  },
+  "Robe": {
+   "front": 1.0,
+   "back": 0.0
+  }
+ }
+}

@@ -1,0 +1,26 @@
+{
+  "props": {"skein": {"hand": "r", "grip": "power", "piece": "skein", "kg": 0.5}},
+  "weight": {"leg": "r", "share": 0.55, "bend": 4},
+  "hips": {"turn": -2, "list": 1},
+  "spine": {"pitch": 6, "lean": -0.5, "turn": -2},
+  "head": {"turn": 2, "nod": 6, "tilt": -2},
+  "feet": {"l": {"out": 16, "at": [0.02, -0.04]}, "r": {"out": 18, "at": [-0.02, 0.01]}},
+  "arms": {
+    "r": {
+      "at": [-0.2, -0.38, 1.06],
+      "axis": [1, 0, 0.02],
+      "front": [0, 0.25, -1],
+      "elbow": [-1, 0.4, -0.4],
+      "shoulder": [2, 5]
+    },
+    "l": {
+      "hold": {"prop": "skein", "rod": [[0, 0, 0.44], [0, 0, 0.36]], "thick": 0.0136, "grip": "power"},
+      "at": [0.2, -0.38, 1.06],
+      "elbow": [1, 0.4, -0.4],
+      "shoulder": [2, 5],
+      "order": 1,
+      "face": [0, 0.25, -1]
+    }
+  },
+  "clips": {"walk": {"step": 0.46, "hold": ["l", "r"]}, "raise": {"together": 0.12}}
+}

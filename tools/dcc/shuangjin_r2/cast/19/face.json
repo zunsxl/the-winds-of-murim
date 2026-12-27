@@ -1,0 +1,28 @@
+{
+  "iris": [100, 67, 33],
+  "iris_tile": 3,
+  "sclera_tile": 1,
+  "marks": [
+    {"do": "clean", "at": [203, 177, 21, 9], "turn": -14, "view": 65, "from": "left"},
+    {"do": "heal", "at": [172, 186, 28, 34], "turn": 20, "amount": 0.7, "view": 65},
+    {"do": "heal", "at": [84, 200, 24, 34], "amount": 0.45, "view": -65},
+    {"do": "tint", "at": [202, 184, 36, 48], "to": [176, 126, 100], "amount": 0.75, "pale": true, "view": 65},
+    {"do": "tint", "at": [172, 184, 17, 42], "to": [172, 120, 95], "amount": 0.85, "pale": true, "view": 65},
+    {"do": "tint", "at": [112, 186, 30, 34], "to": [165, 114, 92], "amount": 0.6, "pale": true, "view": -80},
+    {"do": "tint", "at": [151, 187, 9, 34], "to": [174, 122, 97], "amount": 0.8, "pale": true, "view": 65},
+    {"do": "heal", "at": [203, 178, 24, 14], "turn": -14, "amount": 0.8, "view": 65},
+    {"do": "heal", "at": [147, 86, 32, 21], "turn": 12, "amount": 0.55, "soft": 0.65, "skin": true, "view": 80},
+    {"do": "tint", "at": [146, 80, 44, 44], "to": [172, 116, 92], "amount": 0.55, "pale": true, "soft": 0.75, "skin": true, "view": 80},
+    {"do": "tint", "at": [92, 104, 46, 44], "to": [168, 115, 92], "amount": 0.55, "pale": true, "soft": 0.75, "skin": true, "view": -80},
+    {"do": "heal", "at": [98, 82, 36, 36], "amount": 0.4, "soft": 0.7, "skin": true, "view": -80},
+    {"do": "heal", "at": [112, 36, 24, 18], "turn": -20, "amount": 0.5, "soft": 0.6, "skin": true, "view": -80},
+    {"do": "heal", "at": [176, 50, 15, 15], "amount": 0.6, "soft": 0.5, "skin": true, "view": 80},
+    {"do": "heal", "at": [150, 80, 34, 40], "amount": 0.6, "soft": 0.6, "skin": true, "view": 80},
+    {"do": "dull", "at": [201, 118, 13, 7], "turn": 25, "amount": 0.85, "soft": 0.5, "view": 100},
+    {"do": "tint", "at": [201, 118, 13, 7], "turn": 25, "to": [150, 92, 70], "amount": 0.6, "pale": true, "soft": 0.5, "view": 100},
+    {"do": "dull", "at": [62, 117, 12, 6], "amount": 0.6, "soft": 0.5, "view": -100},
+    {"do": "dull", "at": [62, 138, 13, 9], "amount": 0.6, "soft": 0.5, "view": -100},
+    {"do": "flat", "at": [152, 92, 32, 40], "amount": 0.7, "soft": 0.5, "view": 80}
+  ],
+  "pores": 1.35
+}

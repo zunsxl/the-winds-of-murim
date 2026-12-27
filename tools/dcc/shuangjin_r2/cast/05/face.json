@@ -1,0 +1,21 @@
+{
+  "iris": [106, 63, 35],
+  "iris_tile": 5,
+  "sclera_tile": 0,
+  "lash": 6.6,
+  "lash_count": 38,
+  "lash_curl": 0.85,
+  "mend": [
+    {"turn": -75, "at": [2, 134, 11], "steps": 5},
+    {"turn": -75, "at": [0, 134, 5], "purse": true},
+    {"turn": -75, "at": [5, 138, 5], "purse": true},
+    {"turn": 75, "at": [243, 168, 3.2], "purse": true}
+  ],
+  "marks": [
+    {"do": "heal", "at": [101, 218, 8, 16], "amount": 0.85},
+    {"do": "heal", "at": [178, 133, 14, 22], "turn": -40, "amount": 0.3},
+    {"do": "clean", "at": [226.5, 136, 5.5, 6], "view": 75, "from": "left"},
+    {"do": "cover", "poly": [[56,117],[64,116],[65,135],[57,135]], "all": true, "keep": 0.2, "view": -100}
+  ],
+  "pores": 0.55
+}

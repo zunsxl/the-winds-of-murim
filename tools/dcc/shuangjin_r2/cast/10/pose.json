@@ -1,0 +1,31 @@
+{
+  "weight": {"leg": "l", "share": 0.78, "bend": 4},
+  "hips": {"turn": -5, "list": 4, "pitch": 0},
+  "spine": {"pitch": 3, "lean": 2, "turn": 4},
+  "head": {"turn": -10, "nod": 9, "tilt": 4},
+  "feet": {"l": {"out": 9, "at": [-0.01, 0.01]}, "r": {"out": 19, "at": [0, -0.045]}},
+  "props": {
+    "tally": {"hand": "l", "grip": "flat", "piece": "tally", "kg": 0.35, "fit": {"front": [1, 0, 0]}},
+    "brush": {"hand": "r", "grip": "pen", "piece": "brush", "kg": 0.03}
+  },
+  "arms": {
+    "l": {
+      "at": [0.215, -0.37, 1.13],
+      "axis": [-0.1, 0.42, 0.9],
+      "front": [-0.1, -0.9, 0.42],
+      "elbow": [1, 0.2, -0.5],
+      "shoulder": [3, 5],
+      "clear": true
+    },
+    "r": {
+      "at": [0.12, -0.405, 1.27],
+      "axis": [-0.15, 0.15, 0.97],
+      "face": [0.92, 0.38, -0.08],
+      "elbow": [-0.7, 0.2, -1],
+      "shoulder": [1, 4],
+      "order": 1,
+      "meet": {"prop": "tally", "aim": [0.1, -0.035, 0], "gap": 0.006}
+    }
+  },
+  "clips": {"walk": {"step": 0.42, "hold": true}}
+}

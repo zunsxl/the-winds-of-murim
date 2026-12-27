@@ -107,6 +107,9 @@ def _pipeline_slots(config: dict[str, Any]) -> Iterator[tuple[str, str, dict[str
             for role_id, entry in remediation.items():
                 if isinstance(entry, dict):
                     yield f"{prefix}.remediation.{role_id}", f"{group}-remediation", entry
+        escalation = pipeline.get("escalation")
+        if isinstance(escalation, dict):
+            yield f"{prefix}.escalation", f"{group}-escalation", escalation
 
 
 def collect_slots(config: dict[str, Any]) -> list[dict[str, Any]]:
@@ -239,15 +242,19 @@ def is_contained_file(repo_root: Path, rel_path: Any) -> bool:
     return repo_root in resolved.parents and resolved.is_file()
 
 
+def validate_role(slot: str, entry: Any, repo_root: Path, errors: list[str]) -> None:
+    validate_model_entry(slot, entry, errors)
+    if isinstance(entry, dict) and not is_contained_file(repo_root, entry.get("rolePrompt")):
+        errors.append(f"{slot}: rolePrompt must be an existing file inside repo root")
+
+
 def validate_workers(config: dict[str, Any], repo_root: Path, errors: list[str]) -> None:
     workers = config.get("workers")
     if not isinstance(workers, dict) or not workers:
         errors.append("workers: must be a non-empty JSON object")
         return
     for role_id, entry in workers.items():
-        validate_model_entry(f"workers.{role_id}", entry, errors)
-        if isinstance(entry, dict) and not is_contained_file(repo_root, entry.get("rolePrompt")):
-            errors.append(f"workers.{role_id}: rolePrompt must be an existing file inside repo root")
+        validate_role(f"workers.{role_id}", entry, repo_root, errors)
 
 
 def validate_remediation(pipeline: dict[str, Any], repo_root: Path, errors: list[str], prefix: str) -> None:
@@ -256,9 +263,7 @@ def validate_remediation(pipeline: dict[str, Any], repo_root: Path, errors: list
         errors.append(f"{prefix}.remediation: must be a non-empty JSON object")
         remediation = {}
     for role_id, entry in remediation.items():
-        validate_model_entry(f"{prefix}.remediation.{role_id}", entry, errors)
-        if isinstance(entry, dict) and not is_contained_file(repo_root, entry.get("rolePrompt")):
-            errors.append(f"{prefix}.remediation.{role_id}: rolePrompt must be an existing file inside repo root")
+        validate_role(f"{prefix}.remediation.{role_id}", entry, repo_root, errors)
 
     routing = pipeline.get("remediationRouting")
     if not isinstance(routing, dict):
@@ -325,6 +330,11 @@ def validate_release_pipeline(config: dict[str, Any], repo_root: Path, errors: l
         return
     validate_model_entry("releasePipeline.coordinator", pipeline.get("coordinator"), errors)
     validate_remediation(pipeline, repo_root, errors, "releasePipeline")
+    escalation = pipeline.get("escalation")
+    validate_role("releasePipeline.escalation", escalation, repo_root, errors)
+    rounds = escalation.get("maxRounds") if isinstance(escalation, dict) else None
+    if type(rounds) is not int or rounds < 1:
+        errors.append("releasePipeline.escalation.maxRounds: must be an integer >= 1")
     validate_release_build(pipeline.get("release"), errors)
     validate_release_trigger(pipeline.get("trigger"), repo_root, errors)
     _validate_dispatch(pipeline.get("dispatch"), "releasePipeline.dispatch", errors)
@@ -359,7 +369,7 @@ def _validate_dispatch(dispatch: Any, prefix: str, errors: list[str]) -> None:
         errors.append(f"{prefix}.allowedAuthors: must be a non-empty list of GitHub logins")
     limits = (
         {"retryCooldownSeconds": 0, "maxDispatchAttempts": 1}
-        if issues else {"retryCooldownSeconds": 0, "maxDispatchAttempts": 1, "maxConcurrentRemediations": 1}
+        if issues else {"retryCooldownSeconds": 0, "maxDispatchAttempts": 1, "maxConcurrentRemediations": 1, "usageCooldownMinutes": 1}
     )
     for key, minimum in limits.items():
         if not issues and key not in dispatch:

@@ -1,0 +1,13 @@
+{
+  "build": {"girth": 1.09, "knuckle": 0.5, "tendon": 0.5, "palm": 1.04},
+  "cuffs": {
+    "both": {
+      "at": -0.008,
+      "garment": "bracers",
+      "width": 0.011,
+      "thick": 0.0022,
+      "depth": 0.005,
+      "close": true
+    }
+  }
+}

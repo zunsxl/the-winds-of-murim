@@ -1,0 +1,74 @@
+{
+ "gear": {
+  "parent": "pelvis"
+ },
+ "tails": {
+  "Belt tongue": {
+   "on": [
+    "Left tasset"
+   ],
+   "rounds": 2,
+   "swing": 0.75
+  }
+ },
+ "aux": [
+  {
+   "name": "mantle",
+   "pieces": [
+    "Weather mantle"
+   ],
+   "chains": 3,
+   "bones": 1,
+   "from": 0.25,
+   "parent": "spine_05"
+  }
+ ],
+ "skirts": [
+  {
+   "name": "tasset_l",
+   "pieces": [
+    "Left tasset"
+   ],
+   "follow": "thigh_l",
+   "share": [
+    1.2,
+    0.8,
+    0.15
+   ],
+   "hinge": 0.08
+  },
+  {
+   "name": "tasset_r",
+   "pieces": [
+    "Right tasset"
+   ],
+   "follow": "thigh_r",
+   "share": [
+    1.2,
+    0.8,
+    0.15
+   ],
+   "hinge": 0.08
+  }
+ ],
+ "keep": [
+  "Mantle knot"
+ ],
+ "ease": {
+  "Weather mantle": 0.2,
+  "Weather mantle rolled edge": 0.2,
+  "Weather mantle fray": 0.2,
+  "Right coat gore": 0.15,
+  "Left coat gore": 0.15,
+  "Right neckband": 0.3,
+  "Left neckband": 0.3,
+  "Under coat left back": 0.15,
+  "Under coat right back": 0.15,
+  "Coat left back": 0.15,
+  "Coat right back": 0.15,
+  "Coat left front": 0.15,
+  "Coat right front": 0.15,
+  "Under coat left front": 0.15,
+  "Under coat right front": 0.15
+ }
+}

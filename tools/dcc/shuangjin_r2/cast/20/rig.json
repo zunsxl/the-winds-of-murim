@@ -1,0 +1,15 @@
+{
+  "ease": {
+    "Shoulder pad": 0.2,
+    "Shirt tail front left": 0.3,
+    "Shirt tail front right": 0.3,
+    "Shirt tail back left": 0.3,
+    "Shirt tail back right": 0.3
+  },
+  "keep": [
+    "Trouser leg_l",
+    "Trouser leg_r",
+    "Ink knot tail 1",
+    "Ink knot tail 2"
+  ]
+}

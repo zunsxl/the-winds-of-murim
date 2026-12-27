@@ -1,0 +1,13 @@
+{
+  "iris": [93, 54, 31],
+  "iris_tile": 6,
+  "sclera_tile": 1,
+  "marks": [
+    {"do": "tint", "at": [150, 50, 30, 20], "to": [150, 92, 74], "amount": 0.65, "pale": true, "soft": 0.7, "skin": true, "view": 80},
+    {"do": "tint", "at": [128, 217, 26, 14], "to": [140, 86, 69], "amount": 0.5, "pale": true, "soft": 0.7, "skin": true, "view": 80},
+    {"do": "clean", "at": [42, 160, 26, 15], "turn": 48, "soft": 0.4, "view": -80},
+    {"do": "clean", "at": [138, 221, 20, 9], "turn": 22, "soft": 0.4, "from": "left", "view": -80},
+    {"do": "flat", "at": [46, 159, 28, 14], "turn": 50, "amount": 0.9, "soft": 0.4, "skin": false, "view": -80},
+    {"do": "flat", "at": [101, 198, 58, 9], "turn": 31, "amount": 0.85, "soft": 0.4, "view": -80}
+  ]
+}

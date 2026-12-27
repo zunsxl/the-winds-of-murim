@@ -1,0 +1,1134 @@
+{
+ "catalog": {
+  "belt_r/Belt tongue": {
+   "number": 1,
+   "islands": 1,
+   "purpose": "flat tab over the sash",
+   "modern": false,
+   "material": "Hide",
+   "dye": "53372A",
+   "centre": [
+    -0.068,
+    -0.104,
+    1.06
+   ],
+   "size": [
+    0.024,
+    0.024,
+    0.084
+   ]
+  },
+  "belt_r/Turned leather": {
+   "number": 2,
+   "islands": 1,
+   "purpose": "flat tab over the sash",
+   "modern": false,
+   "material": "Hide",
+   "dye": "53372A",
+   "centre": [
+    -0.061,
+    -0.096,
+    1.099
+   ],
+   "size": [
+    0.024,
+    0.024,
+    0.007
+   ]
+  },
+  "belt_r/Keeper": {
+   "number": 3,
+   "islands": 1,
+   "purpose": "hangs from the right belt",
+   "modern": false,
+   "material": "Bronze",
+   "dye": "967041",
+   "centre": [
+    -0.073,
+    -0.109,
+    1.043
+   ],
+   "size": [
+    0.017,
+    0.016,
+    0.007
+   ]
+  },
+  "belt_r/Tongue return": {
+   "number": 4,
+   "islands": 1,
+   "purpose": "hangs from the right belt",
+   "modern": false,
+   "material": "Hide",
+   "dye": "53372A",
+   "centre": [
+    -0.075,
+    -0.112,
+    1.027
+   ],
+   "size": [
+    0.015,
+    0.014,
+    0.017
+   ]
+  },
+  "belt_r/Peened stud": {
+   "number": 5,
+   "islands": 1,
+   "purpose": "hangs from the right belt",
+   "modern": false,
+   "material": "Bronze",
+   "dye": "C49A5E",
+   "centre": [
+    -0.069,
+    -0.105,
+    1.084
+   ],
+   "size": [
+    0.005,
+    0.005,
+    0.007
+   ]
+  },
+  "belt_r/Hanger": {
+   "number": 6,
+   "islands": 1,
+   "purpose": "hangs from the right belt",
+   "modern": false,
+   "material": "Bronze",
+   "dye": "967041",
+   "centre": [
+    -0.077,
+    -0.113,
+    1.021
+   ],
+   "size": [
+    0.02,
+    0.019,
+    0.025
+   ]
+  },
+  "belt_r/Bamboo brush keeper": {
+   "number": 7,
+   "islands": 1,
+   "purpose": "hangs from the right belt",
+   "modern": false,
+   "material": "Timber",
+   "dye": "956334",
+   "centre": [
+    -0.092,
+    -0.13,
+    0.955
+   ],
+   "size": [
+    0.049,
+    0.05,
+    0.174
+   ]
+  },
+  "belt_r/Lacquer hood": {
+   "number": 8,
+   "islands": 1,
+   "purpose": "hangs from the right belt",
+   "modern": false,
+   "material": "Hide",
+   "dye": "242526",
+   "centre": [
+    -0.085,
+    -0.122,
+    1.041
+   ],
+   "size": [
+    0.041,
+    0.041,
+    0.05
+   ]
+  },
+  "belt_r/Case hoop": {
+   "number": 9,
+   "islands": 5,
+   "purpose": "hangs from the right belt",
+   "modern": false,
+   "material": "Bronze",
+   "dye": "967041",
+   "centre": [
+    -0.091,
+    -0.128,
+    0.966
+   ],
+   "size": [
+    0.054,
+    0.055,
+    0.192
+   ]
+  },
+  "belt_r/Case winding": {
+   "number": 10,
+   "islands": 2,
+   "purpose": "hangs from the right belt",
+   "modern": false,
+   "material": "Ramie",
+   "dye": "933E2E",
+   "centre": [
+    -0.086,
+    -0.123,
+    1.028
+   ],
+   "size": [
+    0.045,
+    0.045,
+    0.019
+   ]
+  },
+  "belt_r/Seal loop": {
+   "number": 11,
+   "islands": 1,
+   "purpose": "hangs from the right belt",
+   "modern": false,
+   "material": "Ramie",
+   "dye": "933E2E",
+   "centre": [
+    -0.087,
+    -0.142,
+    1.006
+   ],
+   "size": [
+    0.038,
+    0.033,
+    0.06
+   ]
+  },
+  "belt_r/Seal stone": {
+   "number": 12,
+   "islands": 1,
+   "purpose": "hangs from the right belt",
+   "modern": false,
+   "material": "Hide",
+   "dye": "95A187",
+   "centre": [
+    -0.071,
+    -0.159,
+    0.956
+   ],
+   "size": [
+    0.033,
+    0.033,
+    0.039
+   ]
+  },
+  "belt_r/Seal paste stain": {
+   "number": 13,
+   "islands": 1,
+   "purpose": "hangs from the right belt",
+   "modern": false,
+   "material": "Hide",
+   "dye": "913D29",
+   "centre": [
+    -0.073,
+    -0.161,
+    0.938
+   ],
+   "size": [
+    0.031,
+    0.031,
+    0.006
+   ]
+  },
+  "belt_r/Carved seal loop": {
+   "number": 14,
+   "islands": 1,
+   "purpose": "hangs from the right belt",
+   "modern": false,
+   "material": "Hide",
+   "dye": "618C78",
+   "centre": [
+    -0.069,
+    -0.157,
+    0.977
+   ],
+   "size": [
+    0.017,
+    0.016,
+    0.021
+   ]
+  },
+  "belt_l/Belt tongue": {
+   "number": 15,
+   "islands": 1,
+   "purpose": "flat tab over the sash",
+   "modern": false,
+   "material": "Hide",
+   "dye": "53372A",
+   "centre": [
+    0.097,
+    -0.114,
+    1.06
+   ],
+   "size": [
+    0.024,
+    0.024,
+    0.084
+   ]
+  },
+  "belt_l/Turned leather": {
+   "number": 16,
+   "islands": 1,
+   "purpose": "flat tab over the sash",
+   "modern": false,
+   "material": "Hide",
+   "dye": "53372A",
+   "centre": [
+    0.089,
+    -0.107,
+    1.099
+   ],
+   "size": [
+    0.024,
+    0.024,
+    0.007
+   ]
+  },
+  "belt_l/Keeper": {
+   "number": 17,
+   "islands": 1,
+   "purpose": "hangs from the left belt",
+   "modern": false,
+   "material": "Bronze",
+   "dye": "967041",
+   "centre": [
+    0.101,
+    -0.119,
+    1.043
+   ],
+   "size": [
+    0.017,
+    0.016,
+    0.007
+   ]
+  },
+  "belt_l/Tongue return": {
+   "number": 18,
+   "islands": 1,
+   "purpose": "hangs from the left belt",
+   "modern": false,
+   "material": "Hide",
+   "dye": "53372A",
+   "centre": [
+    0.104,
+    -0.122,
+    1.027
+   ],
+   "size": [
+    0.015,
+    0.014,
+    0.017
+   ]
+  },
+  "belt_l/Peened stud": {
+   "number": 19,
+   "islands": 1,
+   "purpose": "hangs from the left belt",
+   "modern": false,
+   "material": "Bronze",
+   "dye": "C49A5E",
+   "centre": [
+    0.097,
+    -0.115,
+    1.084
+   ],
+   "size": [
+    0.005,
+    0.005,
+    0.007
+   ]
+  },
+  "belt_l/Hanger": {
+   "number": 20,
+   "islands": 1,
+   "purpose": "hangs from the left belt",
+   "modern": false,
+   "material": "Bronze",
+   "dye": "967041",
+   "centre": [
+    0.105,
+    -0.124,
+    1.021
+   ],
+   "size": [
+    0.02,
+    0.019,
+    0.025
+   ]
+  },
+  "belt_l/Rolled manifest": {
+   "number": 21,
+   "islands": 2,
+   "purpose": "hangs from the left belt",
+   "modern": false,
+   "material": "Ramie",
+   "dye": "CFB891",
+   "centre": [
+    0.116,
+    -0.139,
+    0.974
+   ],
+   "size": [
+    0.066,
+    0.062,
+    0.196
+   ]
+  },
+  "belt_l/Paper coil": {
+   "number": 22,
+   "islands": 2,
+   "purpose": "hangs from the left belt",
+   "modern": false,
+   "material": "Ramie",
+   "dye": "CFB891",
+   "centre": [
+    0.108,
+    -0.131,
+    1.059
+   ],
+   "size": [
+    0.046,
+    0.042,
+    0.024
+   ]
+  },
+  "belt_l/Scroll reed": {
+   "number": 23,
+   "islands": 2,
+   "purpose": "hangs from the left belt",
+   "modern": false,
+   "material": "Timber",
+   "dye": "BB8B50",
+   "centre": [
+    0.118,
+    -0.138,
+    0.972
+   ],
+   "size": [
+    0.047,
+    0.043,
+    0.199
+   ]
+  },
+  "belt_l/Overlapping edge": {
+   "number": 24,
+   "islands": 2,
+   "purpose": "hangs from the left belt",
+   "modern": false,
+   "material": "Ramie",
+   "dye": "CFB891",
+   "centre": [
+    0.129,
+    -0.146,
+    0.975
+   ],
+   "size": [
+    0.04,
+    0.041,
+    0.189
+   ]
+  },
+  "belt_l/Document tie": {
+   "number": 25,
+   "islands": 4,
+   "purpose": "hangs from the left belt",
+   "modern": false,
+   "material": "Hide",
+   "dye": "783B2C",
+   "centre": [
+    0.117,
+    -0.136,
+    0.979
+   ],
+   "size": [
+    0.064,
+    0.063,
+    0.098
+   ]
+  },
+  "belt_l/Wax seal": {
+   "number": 26,
+   "islands": 1,
+   "purpose": "hangs from the left belt",
+   "modern": false,
+   "material": "Hide",
+   "dye": "913D29",
+   "centre": [
+    0.134,
+    -0.154,
+    0.94
+   ],
+   "size": [
+    0.017,
+    0.016,
+    0.02
+   ]
+  },
+  "belt_r/Ring lashing": {
+   "number": 27,
+   "islands": 2,
+   "purpose": "cord from tab to ring",
+   "modern": false,
+   "material": "Ramie",
+   "dye": "6E573C",
+   "centre": [
+    -0.077,
+    -0.113,
+    1.025
+   ],
+   "size": [
+    0.008,
+    0.008,
+    0.025
+   ]
+  },
+  "belt_r/Slack thong": {
+   "number": 28,
+   "islands": 2,
+   "purpose": "cord from ring to prop",
+   "modern": false,
+   "material": "Ramie",
+   "dye": "6E573C",
+   "centre": [
+    -0.075,
+    -0.12,
+    1.044
+   ],
+   "size": [
+    0.009,
+    0.022,
+    0.036
+   ]
+  },
+  "belt_l/Ring lashing": {
+   "number": 29,
+   "islands": 2,
+   "purpose": "cord from tab to ring",
+   "modern": false,
+   "material": "Ramie",
+   "dye": "6E573C",
+   "centre": [
+    0.105,
+    -0.123,
+    1.025
+   ],
+   "size": [
+    0.008,
+    0.008,
+    0.025
+   ]
+  },
+  "belt_l/Slack thong": {
+   "number": 30,
+   "islands": 2,
+   "purpose": "cord from ring to prop",
+   "modern": false,
+   "material": "Ramie",
+   "dye": "6E573C",
+   "centre": [
+    0.1,
+    -0.132,
+    1.048
+   ],
+   "size": [
+    0.015,
+    0.024,
+    0.043
+   ]
+  }
+ },
+ "garments": [
+  {
+   "kind": "remove",
+   "low": 0.155,
+   "high": 0.985,
+   "cut": 0.137
+  },
+  {
+   "kind": "press",
+   "region": "trunk",
+   "low": 0.985,
+   "high": 1.15,
+   "depth": 0.008,
+   "passes": 60
+  },
+  {
+   "kind": "press",
+   "region": "arm",
+   "side": "l",
+   "low": -0.02,
+   "high": 0.055,
+   "depth": 0.003,
+   "soft": 0.02,
+   "passes": 40
+  },
+  {
+   "kind": "press",
+   "region": "arm",
+   "side": "r",
+   "low": -0.02,
+   "high": 0.055,
+   "depth": 0.003,
+   "soft": 0.02,
+   "passes": 40
+  },
+  {
+   "kind": "trousers",
+   "cut": 0.137,
+   "top": 0.92,
+   "colour": "232222",
+   "wide": 0.64,
+   "over": 0.008,
+   "lap": 0.027,
+   "follow": 0.145,
+   "removed": true
+  },
+  {
+   "kind": "pleats",
+   "name": "Pleated skirt",
+   "top": 1.03,
+   "length": 0.845,
+   "colour": "2E2C2B",
+   "tile": "Linen",
+   "count": 26,
+   "lining": "1F1E1E",
+   "seed": 81,
+   "flare": 0.155,
+   "over": 0.002,
+   "flat": [
+    -12,
+    12
+   ],
+   "back": [
+    168,
+    192
+   ],
+   "depth": 0.0105,
+   "folds": [
+    14,
+    0.036
+   ],
+   "sway": [
+    0.014,
+    0.02
+   ],
+   "fade": "3B3835",
+   "dirt": "72675A",
+   "soil": 0.085,
+   "fray": [
+    "worn",
+    0.022
+   ],
+   "gusset": [
+    0.175,
+    0.11
+   ]
+  },
+  {
+   "kind": "crop",
+   "name": [
+    "Trouser leg_l",
+    "Trouser leg_r"
+   ],
+   "above": 0.5
+  },
+  {
+   "kind": "shell",
+   "name": "Over-vest",
+   "low": 0.99,
+   "sleeves": [
+    [
+     0,
+     0.03
+    ],
+    [
+     50,
+     0.03
+    ],
+    [
+     90,
+     0.036
+    ],
+    [
+     135,
+     0.055
+    ],
+    [
+     180,
+     0.072
+    ],
+    [
+     225,
+     0.07
+    ],
+    [
+     270,
+     0.058
+    ],
+    [
+     320,
+     0.038
+    ]
+   ],
+   "neck": [
+    0.069,
+    0.004
+   ],
+   "opening": [
+    [
+     0.98,
+     -0.046,
+     0.05
+    ],
+    [
+     1.12,
+     -0.054,
+     0.06
+    ],
+    [
+     1.25,
+     -0.068,
+     0.075
+    ],
+    [
+     1.33,
+     -0.071,
+     0.078
+    ],
+    [
+     1.4,
+     -0.067,
+     0.074
+    ],
+    [
+     1.46,
+     -0.064,
+     0.072
+    ]
+   ],
+   "ease": 0.003,
+   "sleeve_ease": 0.0062,
+   "thick": 0.0032,
+   "edge": 0.0074,
+   "passes": 34,
+   "even": 8,
+   "margin": 0.015,
+   "grip": 0.02,
+   "seams": [
+    "464E5B",
+    0.55
+   ],
+   "colour": "232B37",
+   "tile": "Linen",
+   "fade": "303947"
+  },
+  {
+   "kind": "stand",
+   "name": "Vest collar",
+   "on": "Over-vest",
+   "wide": 0.038,
+   "nape": 0.024,
+   "lift": 0.0025,
+   "thick": 0.0024,
+   "lap": 0.01,
+   "colour": "1A212C",
+   "tile": "Linen",
+   "height": 1.0,
+   "stitch": "4F5866"
+  },
+  {
+   "kind": "piping",
+   "name": "Left sleeve hem",
+   "on": "Over-vest",
+   "part": "arm_l",
+   "colour": "232B37",
+   "tile": "Linen"
+  },
+  {
+   "kind": "piping",
+   "name": "Right sleeve hem",
+   "on": "Over-vest",
+   "part": "arm_r",
+   "colour": "232B37",
+   "tile": "Linen"
+  },
+  {
+   "kind": "coat",
+   "panels": [
+    [
+     -86,
+     -9,
+     1.0,
+     "Vest skirt right"
+    ],
+    [
+     90,
+     270,
+     1.02,
+     "Vest skirt back"
+    ],
+    [
+     9,
+     86,
+     1.0,
+     "Vest skirt left"
+    ]
+   ],
+   "top": 1.03,
+   "colour": "232B37",
+   "lining": "1B2028",
+   "length": 0.178,
+   "seed": 11,
+   "spacing": 0.018,
+   "thick": 0.003,
+   "hem": 0.001,
+   "tile": "Linen",
+   "flare": -0.5,
+   "wave": 0.004,
+   "bend": 1.6,
+   "over": 0.007,
+   "folds": 0.12
+  },
+  {
+   "kind": "sash",
+   "name": "Sash",
+   "z": 1.066,
+   "wide": 0.092,
+   "colour": "4E2529",
+   "tile": "Silk",
+   "seed": 5,
+   "folds": 3.6,
+   "depth": 0.007,
+   "thick": 0.004
+  },
+  {
+   "kind": "cord",
+   "name": "Sash cord",
+   "z": 1.062,
+   "turns": 2,
+   "at": 9.0,
+   "colour": "7D7259",
+   "radius": 0.0026,
+   "tails": [
+    0.3,
+    0.25
+   ],
+   "tassels": 0.055,
+   "knot": 0.01
+  },
+  {
+   "kind": "limb_band",
+   "name": "Left writing band",
+   "side": "l",
+   "at": [
+    0.012,
+    0.066
+   ],
+   "colour": "232B37",
+   "cord_colour": "4E2529",
+   "thick": 0.002,
+   "depth": 0.0022,
+   "slope": 0.005
+  },
+  {
+   "kind": "limb_band",
+   "name": "Right writing band",
+   "side": "r",
+   "at": [
+    0.012,
+    0.066
+   ],
+   "colour": "232B37",
+   "cord_colour": "4E2529",
+   "thick": 0.002,
+   "depth": 0.0022,
+   "slope": 0.005
+  },
+  {
+   "kind": "hook_on",
+   "group": "belt_l",
+   "on": "Sash"
+  },
+  {
+   "kind": "hook_on",
+   "group": "belt_r",
+   "on": "Sash"
+  },
+  {
+   "kind": "aside"
+  },
+  {
+   "kind": "strap",
+   "name": "Right neckband",
+   "points": [
+    [
+     "neck",
+     -138,
+     1.404
+    ],
+    [
+     "neck",
+     -115,
+     1.394
+    ],
+    [
+     "front",
+     -0.037,
+     1.388
+    ],
+    [
+     "front",
+     -0.019,
+     1.365
+    ],
+    [
+     "front",
+     -0.008,
+     1.349
+    ],
+    [
+     "front",
+     0.001,
+     1.336
+    ]
+   ],
+   "wide": 0.034,
+   "thick": 0.0022,
+   "gap": 0.0006,
+   "spacing": 0.009,
+   "columns": 5,
+   "tile": "Hemp",
+   "colour": "7A735E",
+   "zone": "neck",
+   "hold": true,
+   "calm": 1.0,
+   "wear": 0.25,
+   "seed": 120
+  },
+  {
+   "kind": "strap",
+   "name": "Left neckband",
+   "points": [
+    [
+     "neck",
+     150,
+     1.4
+    ],
+    [
+     "neck",
+     120,
+     1.39
+    ],
+    [
+     "front",
+     0.049,
+     1.387
+    ],
+    [
+     "front",
+     0.032,
+     1.363
+    ],
+    [
+     "front",
+     0.016,
+     1.341
+    ],
+    [
+     "front",
+     -0.002,
+     1.318
+    ],
+    [
+     "front",
+     -0.02,
+     1.29
+    ],
+    [
+     "front",
+     -0.041,
+     1.259
+    ],
+    [
+     "front",
+     -0.049,
+     1.247
+    ]
+   ],
+   "wide": 0.034,
+   "thick": 0.0022,
+   "gap": 0.0006,
+   "spacing": 0.009,
+   "columns": 5,
+   "tile": "Hemp",
+   "colour": "7A735E",
+   "zone": "neck",
+   "hold": true,
+   "calm": 1.0,
+   "wear": 0.25,
+   "seed": 121
+  },
+  {
+   "kind": "back_on"
+  },
+  {
+   "kind": "slip",
+   "name": "Right neckband",
+   "on": [
+    "Vest collar",
+    "Over-vest"
+   ]
+  },
+  {
+   "kind": "slip",
+   "name": "Left neckband",
+   "on": [
+    "Vest collar",
+    "Over-vest"
+   ]
+  },
+  {
+   "kind": "slip",
+   "name": "Over-vest",
+   "on": [
+    "Vest skirt back",
+    "Vest skirt left",
+    "Vest skirt right"
+   ],
+   "keep": 1.0
+  },
+  {
+   "kind": "settle",
+   "on": [
+    "Over-vest"
+   ],
+   "reach": 0.012
+  },
+  {
+   "kind": "remove",
+   "low": 0.985,
+   "high": 1.02
+  }
+ ],
+ "stance": {
+  "pelvis": [
+   [0.99377, 0.08716, -0.06949, 0.11574],
+   [-0.08694, 0.99619, 0.00608, -0.03946],
+   [0.06976, 0.0, 0.99756, -0.01299]
+  ],
+  "spine_01": [
+   [0.99475, 0.07842, -0.06582, 0.1117],
+   [-0.07862, 0.9969, -0.00051, -0.03264],
+   [0.06557, 0.00569, 0.99783, -0.0131]
+  ],
+  "spine_02": [
+   [0.99618, 0.0639, -0.05954, 0.10441],
+   [-0.06469, 0.99784, -0.01141, -0.02067],
+   [0.05868, 0.01522, 0.99816, -0.0132]
+  ],
+  "spine_03": [
+   [0.99757, 0.04655, -0.05177, 0.09494],
+   [-0.04786, 0.99856, -0.02437, -0.00566],
+   [0.05056, 0.02678, 0.99836, -0.01311]
+  ],
+  "spine_04": [
+   [0.99861, 0.02928, -0.04378, 0.08473],
+   [-0.03092, 0.99883, -0.03718, 0.00995],
+   [0.04264, 0.03848, 0.99835, -0.01277]
+  ],
+  "spine_05": [
+   [0.9992, 0.01495, -0.03696, 0.07565],
+   [-0.01671, 0.99872, -0.04776, 0.02343],
+   [0.0362, 0.04834, 0.99817, -0.01228]
+  ],
+  "neck_01": [
+   [0.99838, 0.05448, -0.01654, 0.04881],
+   [-0.05557, 0.99563, -0.07508, 0.06056],
+   [0.01238, 0.07588, 0.99704, -0.01006]
+  ],
+  "neck_02": [
+   [0.99484, 0.10124, 0.00593, 0.01829],
+   [-0.10001, 0.98912, -0.10791, 0.10649],
+   [-0.01679, 0.10676, 0.99414, -0.00532]
+  ],
+  "head": [
+   [0.98241, 0.18226, 0.04069, -0.03065],
+   [-0.17323, 0.97079, -0.16602, 0.1905],
+   [-0.06976, 0.15605, 0.98528, 0.00846]
+  ],
+  "clavicle_l": [
+   [0.9908, 0.10198, -0.08894, 0.14803],
+   [-0.10605, 0.99346, -0.04227, 0.01905],
+   [0.08405, 0.05131, 0.99514, -0.0098]
+  ],
+  "upperarm_l": [
+   [0.69546, 0.22872, 0.68119, -0.80709],
+   [-0.33421, 0.94217, 0.02486, -0.03298],
+   [-0.63611, -0.24495, 0.73168, 0.44361]
+  ],
+  "lowerarm_l": [
+   [0.30724, -0.54485, 0.78022, -0.78639],
+   [-0.69594, 0.43055, 0.57471, -0.55185],
+   [-0.64905, -0.71956, -0.2469, 1.59908]
+  ],
+  "hand_l": [
+   [-0.2532, -0.9341, 0.25168, 0.01031],
+   [-0.90722, 0.3196, 0.2735, -0.14158],
+   [-0.33591, -0.15908, -0.92836, 2.207]
+  ],
+  "clavicle_r": [
+   [0.99831, -0.05478, -0.01954, 0.04986],
+   [0.05382, 0.99745, -0.04683, 0.02422],
+   [0.02206, 0.0457, 0.99871, -0.01351]
+  ],
+  "upperarm_r": [
+   [-0.39065, -0.88551, -0.25153, 0.13303],
+   [0.87007, -0.26594, -0.41504, 0.61587],
+   [0.30063, -0.38098, 0.87434, 0.18677]
+  ],
+  "lowerarm_r": [
+   [-0.60684, -0.4519, -0.65386, 0.57291],
+   [0.79182, -0.41514, -0.44797, 0.6263],
+   [-0.06901, -0.78958, 0.60975, 0.38001]
+  ],
+  "hand_r": [
+   [-0.52682, 0.01553, -0.84983, 0.90392],
+   [0.81242, -0.28471, -0.50883, 0.72585],
+   [-0.24986, -0.95849, 0.13738, 0.89224]
+  ],
+  "thigh_l": [
+   [0.99029, 0.12208, 0.06644, 0.00111],
+   [-0.11788, 0.99097, -0.06392, 0.02312],
+   [-0.07365, 0.05547, 0.99574, 0.0041]
+  ],
+  "calf_l": [
+   [0.98694, 0.11803, 0.10963, -0.01819],
+   [-0.11102, 0.99149, -0.06801, 0.02436],
+   [-0.11672, 0.05495, 0.99164, 0.0098]
+  ],
+  "foot_l": [
+   [0.99909, -0.04262, 0.0, -0.01007],
+   [0.04262, 0.99909, 0.0, 0.00675],
+   [0.0, 0.0, 1.0, 0.0]
+  ],
+  "thigh_r": [
+   [0.98875, -0.02023, 0.14823, -0.07039],
+   [-0.00387, 0.98703, 0.16048, -0.16417],
+   [-0.14955, -0.15925, 0.97585, -0.01293]
+  ],
+  "calf_r": [
+   [0.99992, 0.01201, -0.00468, 0.00041],
+   [-0.01251, 0.99168, -0.12808, -0.03466],
+   [0.0031, 0.12813, 0.99175, 0.00102]
+  ],
+  "foot_r": [
+   [0.97743, 0.21125, -0.0, -0.00139],
+   [-0.21125, 0.97743, 0.0, -0.05933],
+   [-0.0, 0.0, 1.0, 0.0]
+  ]
+ }
+}
