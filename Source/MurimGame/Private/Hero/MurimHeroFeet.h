@@ -96,11 +96,16 @@ private:
 		FVector KnownAimCm = FVector::ZeroVector;
 		double KnownYawDeg = 0.0;
 		bool bKnown = false;
+		bool bKnownForRest = false;
 		double LandYawDeg = 0.0;
 		bool bCommitted = false; // About to land: the spot no longer follows the body
 		bool bHurried =
-		    false; // Taken off the ground by a change of clip, so its height comes from the way it has to go
-		bool bSettled = false; // Took a step at rest to come as near to SettledAimCm as the ground allows
+		    false;            // Taken off the ground by a change of clip, so its height comes from the way it has to go
+		bool bCrowds = false; // Took a place at a ledge that needs the other foot further in
+		bool bOnLedge = false;   // Stands where KeepOnLedge put it
+		bool bMakesRoom = false; // Is that other foot, on its way
+		bool bOnGround = true;   // Its last foothold had ground under it at all
+		bool bSettled = false;   // Took a step at rest to come as near to SettledAimCm as the ground allows
 		FVector SettledAimCm = FVector::ZeroVector;
 		FVector LeftCm = FVector::ZeroVector; // Where this swing left the ground
 		double Swung = 0.0;                   // How far into its swing it was a step ago
@@ -135,9 +140,13 @@ private:
 	              const IMurimHeroFloor& Floor);
 	void TouchDown(FFoot& Foot, const FMurimHeroFeetInput& Input, int32 Side, const IMurimHeroFloor& Floor) const;
 	bool StaysUp(const FMurimHeroFeetInput& Input, const FMurimHeroFootPlan& Plan) const;
+	/** Lands it anew where it belongs. False when that place is behind her already. */
+	bool StepAgain(FFoot& Foot, const FMurimHeroFeetInput& Input, const FMurimHeroFootPlan& Plan) const;
 	void Trail(FFoot& Foot, const FMurimHeroFeetInput& Input, const IMurimHeroFloor& Floor) const;
 	/** Whether the leg runs out before the contact ends, soon enough that the foot has to lift now to lift at all. */
 	bool WillRunOut(FFoot& Foot, const FMurimHeroFeetInput& Input, int32 Side) const;
+	/** Took its step at rest already, and she has not moved since. */
+	bool HasSettled(const FFoot& Foot, const FVector& AimCm) const;
 	bool ShouldLetGo(FFoot& Foot, const FMurimHeroFeetInput& Input, int32 Side) const;
 	bool FinishStrike(FFoot& Foot, const FMurimHeroFeetInput& Input, int32 Side, const IMurimHeroFloor& Floor) const;
 	void StepAir(FFoot& Foot, const FMurimHeroFeetInput& Input, int32 Side) const;
@@ -150,6 +159,7 @@ private:
 	void ClearGround(FFoot& Foot, const FVector& ToCm, const FMurimHeroFeetInput& Input,
 	                 const IMurimHeroFloor& Floor) const;
 	void RaiseOverGround(FFoot& Foot, double Share, double Dt) const;
+	double ErrorAtRest(const FMurimHeroFeetInput& Input, const FMurimHeroFootPlan& Plan, int32 Side);
 	void Correct(const FMurimHeroFeetInput& Input, const FMurimHeroScore& Score);
 	void Stand(FFoot& Foot) const;
 	void BeginCatch(FFoot& Foot, const FVector& ToCm, double StaySec) const;
@@ -163,7 +173,18 @@ private:
 	               const FVector& Normal = FVector::UpVector) const;
 	FVector OnTheWay(const FVector& AimCm, const IMurimHeroFloor& Floor) const;
 	FHold FindHold(const FVector& AimCm, double YawDeg, const IMurimHeroFloor& Floor) const;
+	/** Whether a foot may stay there while she stands: not far below her, and not over nothing. */
+	bool IsFitForRest(const FVector& AtCm, bool bGround) const;
+	/** Beside the other foot on its own side, or behind it on one line. */
+	bool IsClearOfOther(const FVector& AtCm, const FVector& Along) const;
+	bool TakeLedge(FHold& Hold, const FVector& SpotCm, const FVector& Along, const IMurimHeroFloor& Floor) const;
+	/**
+	 * A person at a ledge stands on the ledge. The nearest place on her own level, clear of the other foot. True when
+	 * the other foot has to make room for it.
+	 */
+	bool KeepOnLedge(FHold& Hold, const FVector& AimCm, double YawDeg, const IMurimHeroFloor& Floor) const;
 	void FitToTread(FHold& Hold, const FVector& Along, const IMurimHeroFloor& Floor) const;
+	FHold LookUpHold(FFoot& Foot, const FVector& AimCm, double YawDeg, const IMurimHeroFloor& Floor) const;
 	FHold KeepHold(FFoot& Foot, const FVector& AimCm, double YawDeg, const FMurimHeroFootPlan& Plan,
 	               const IMurimHeroFloor& Floor) const;
 
@@ -175,6 +196,9 @@ private:
 	double YawRate = 0.0;
 	FVector HeroCm = FVector::ZeroVector; // Her own feet this frame
 	bool bAtRest = false;
+	bool bSettling = false;                // At rest or about to be
+	FVector OtherCm = FVector::ZeroVector; // Where the foot stands that is not being placed
+	double OutwardSign = 1.0;              // To the right for the right foot
 };
 
 /** Two bones to a target, bending about the knee's own hinge. Never stretches and never turns the knee round. */

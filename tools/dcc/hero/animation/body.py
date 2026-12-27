@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from rig import Rig, about, between, blend, exp, log, unit
+from rig import Rig, about, blend, exp, log, unit
 
 SPINE = ("spine_01", "spine_02", "spine_03", "spine_04", "spine_05")
 FINGERS = ("index", "middle", "ring", "pinky")
@@ -12,9 +12,6 @@ RELAXED = {"l": ((13, 17, 9), (17, 21, 11), (21, 25, 13), (24, 27, 14), (4, 9, 7
            "r": ((9, 14, 8), (15, 22, 12), (20, 27, 15), (26, 30, 16), (6, 12, 6))}
 LOOSE_FIST = {"l": ((46, 58, 34), (46, 58, 34), (47, 57, 32), (47, 55, 30), (12, 20, 18)),
               "r": ((42, 55, 33), (45, 58, 34), (48, 59, 33), (50, 58, 31), (14, 22, 16))}
-
-# Arms at rest, for `hang`. The two sides differ a little, as in anyone standing at ease.
-AT_REST = {"l": (9.5, 2., 13., -6.5, -6.), "r": (12.8, 0., 16., -1.8, -6.)}
 
 
 def tree(rig: Rig, top: str) -> list[int]:
@@ -44,6 +41,11 @@ def tilt(rig: Rig, turn: np.ndarray, hips, chest, head=0., axis=(0., 1., 0.)) ->
         rotate(rig, turn, bone, about(axis, (chest - hips) / len(SPINE)))
     for bone, share in (("neck_01", .3), ("neck_02", .3), ("head", .4)):
         rotate(rig, turn, bone, about(axis, -head * share))
+
+
+def side_lean(rig: Rig, turn: np.ndarray) -> np.ndarray:
+    """How far the ribs tip to her right, in degrees."""
+    return np.degrees(np.arcsin(np.clip(turn[:, rig.index["spine_05"], 2, 1], -1., 1.)))
 
 
 def steady_head(rig: Rig, turn: np.ndarray, target: np.ndarray, keep: float) -> None:
@@ -81,22 +83,6 @@ def arms(rig: Rig, turn: np.ndarray, out: dict, elbow: float = 9., bend: dict | 
         want = elbow + 6. * np.logaddexp(0., (now - elbow) / 6.) if elbow else now
         want = want + (np.broadcast_to(np.asarray(bend[side], float), now.shape) if bend else 0.)
         rotate(rig, turn, f"lowerarm_{side}", about(hinge, want - now))
-
-
-def hang(rig: Rig, turn: np.ndarray, rest: dict) -> None:
-    """Let the arms hang from the shoulders, keeping the small captured movement around the new rest.
-
-    `rest` gives, per side, degrees: upper arm away from the body, upper arm forward, elbow bend, forearm inward, forearm roll.
-    The performer is broader in the shoulder and narrower in the hip than she is, so his arm angles do not fit her.
-    """
-    for side, sign in (("l", 1.), ("r", -1.)):
-        out, fore, elbow, inward, roll = rest[side]
-        def mean(a, b):
-            return unit(np.einsum("fij,j->fi", turn[:, rig.index[f"{a}_{side}"]], rig.offset(f"{a}_{side}", f"{b}_{side}")).mean(0))
-        upper = unit(np.array([np.tan(np.radians(fore)), sign * np.tan(np.radians(out)), -1.]))
-        rotate(rig, turn, f"upperarm_{side}", between(mean("upperarm", "lowerarm"), upper))
-        lower = about((1., 0., 0.), -sign * inward) @ about((0., 1., 0.), -elbow) @ upper
-        rotate(rig, turn, f"lowerarm_{side}", about(lower, sign * roll) @ between(mean("lowerarm", "hand"), lower))
 
 
 def hands(rig: Rig, turn: np.ndarray, curls: dict, wrist: dict | None = None) -> None:

@@ -305,7 +305,9 @@ double FMurimHeroPoser::WantedPelvisCm(const FMurimHeroPoseInput& Input, const F
 	}
 	Want = FMath::Min(Want, PelvisAheadCm(Input, Wanted, Normals, Want));
 	// On level ground the clip already sets the height. Feet on different levels need more.
-	const double Deepest = FMath::Min(GMaxPelvisDropCm, GLevelPelvisDropCm + 0.6 * FMath::Abs(Left - Right));
+	const double Below =
+	    FMath::Max(FMath::Abs(Left - Right), -FMath::Min(Left, Right)); // Also with both on a lower step
+	const double Deepest = FMath::Min(GMaxPelvisDropCm, GLevelPelvisDropCm + 0.6 * Below);
 	return FMath::Clamp(Want, -Deepest, GMaxPelvisRiseCm);
 }
 

@@ -42,11 +42,15 @@ private:
 		FVector OldRestCm = FVector::ZeroVector;
 		FVector OnChest = FVector::ZeroVector; // The combed place as the chest and the waist carry it
 		FVector OnWaist = FVector::ZeroVector;
-		double ChestShare = 0.0;                              // The rest is the waist's
-		double BackShare = 0.0;                               // 0 rides with the head, 1 with the back it lies on
-		double MostAhead = 0.0;                               // How far in front of the shoulders it is combed
-		double LengthCm = 0.0;                                // From the point above
-		double Depth = 0.0;                                   // 0 at the root, 1 at the tip
+		FVector DownChest = FVector::DownVector; // The way down the back, in the space of either
+		FVector DownWaist = FVector::DownVector;
+		double ChestShare = 0.0;  // The rest is the waist's
+		double BackShare = 0.0;   // 0 rides with the head, 1 with the back it lies on
+		double MostAhead = 0.0;   // How far in front of the shoulders it is combed
+		double LengthCm = 0.0;    // From the point above
+		double MostBendRad = 0.0; // At this point, swing and all
+		double MostOffCm = 0.0;   // From the line between its neighbours, at the sharpest bend it may have
+		double Depth = 0.0;       // 0 at the root, 1 at the tip
 		TStaticArray<double, MaxCapsules> Room{InPlace, 0.0}; // Radius of each capsule as this point may feel it
 	};
 
@@ -73,6 +77,7 @@ private:
 		FVector FromOffset = FVector::ZeroVector; // In the space of the bone
 		FVector ToOffset = FVector::ZeroVector;
 		double RadiusCm = 0.0;
+		bool bArm = false;               // Swings past. The hair makes way, but is not combed round it
 		FVector A = FVector::ZeroVector; // The ends at this step, on their way from the last frame to this one
 		FVector B = FVector::ZeroVector;
 		FVector OldA = FVector::ZeroVector;
@@ -111,7 +116,9 @@ private:
 	void FindLinks();
 	void LinkPair(int32 A, int32 B);
 	void Bend(FChain& Chain, int32 Index, double RestAlpha) const;
-	void PushOut(FPoint& Point) const;
+	/** Lays the combed shape over her back as she bends now: off the skin, and without a corner in any one joint. */
+	void Relax(FChain& Chain, const FVector& DownBack) const;
+	void PushOut(FPoint& Point, bool bBehind) const;
 	/** A soft leash: no lock swings out to an elbow or across her neck, and none of the back comes round in front. */
 	void StayNear(FPoint& Point, bool bBehind, double RestAlpha) const;
 	/** Takes every step the time allows, over the part of the body's movement that belongs to it. */

@@ -376,6 +376,7 @@ public:
 	double LengthCm = 1.0e6;
 	bool bNothing = false;
 	bool bCity = false;       // The cut through the public flight instead of even boxes
+	double LedgeCm = 0.0;     // Above zero: level ground that ends at the origin and goes on this much lower
 	double JointAtCm = 1.0e6; // A joint between the slabs, 3 cm wide, that runs along her way under one foot
 
 	double HeightAt(double X) const
@@ -383,6 +384,10 @@ public:
 		if (bCity)
 		{
 			return HeightOn(GCityCut, X);
+		}
+		if (LedgeCm > 0.0)
+		{
+			return X < 0.0 ? 0.0 : -LedgeCm;
 		}
 		const double Along = FMath::Clamp(X, 0.0, LengthCm);
 		if (TreadCm <= 0.0)
@@ -399,6 +404,10 @@ public:
 		if (bCity)
 		{
 			return HeightOn(GCityBody, X);
+		}
+		if (LedgeCm > 0.0)
+		{
+			return 0.0; // Her capsule still stands on the edge
 		}
 		return TreadCm > 0.0 ? FMath::Clamp(X + 0.5 * TreadCm, 0.0, LengthCm) / TreadCm * RiseCm : HeightAt(X);
 	}
@@ -1641,6 +1650,8 @@ struct FFlightLog
 	FString HangWhere = TEXT("nowhere");
 	double SunkCm = 0.0; // A held sole below its slab
 	FString SunkWhere = TEXT("nowhere");
+	double OverCm = 0.0; // Or over the highest stone from heel to toe
+	FString OverWhere = TEXT("nowhere");
 	int32 Contacts = 0;
 	int32 Sunk = 0;
 	int32 NeverLands = 0;
@@ -1663,6 +1674,9 @@ struct FFlightLog
 			bWasSunk |= Height < -GInStoneCm;
 			SunkWhere = -Height > SunkCm ? What : SunkWhere;
 			SunkCm = FMath::Max(SunkCm, -Height);
+			const double Over = Foot.SoleCm.Z - Under(Bench, Foot.SoleCm.X); // Held is only what the solver says
+			OverWhere = Over > OverCm ? What : OverWhere;
+			OverCm = FMath::Max(OverCm, Over);
 		}
 		bWasHeld = Foot.bHeld;
 		// The clips want it down for a while and it never comes down.
@@ -1773,6 +1787,8 @@ bool FMurimHeroAnimCityFlightTest::RunTest(const FString&)
 					Worst.HangSec = FMath::Max(Worst.HangSec, Log.HangSec);
 					Worst.SunkWhere = Log.SunkCm > Worst.SunkCm ? Log.SunkWhere : Worst.SunkWhere;
 					Worst.SunkCm = FMath::Max(Worst.SunkCm, Log.SunkCm);
+					Worst.OverWhere = Log.OverCm > Worst.OverCm ? Log.OverWhere : Worst.OverWhere;
+					Worst.OverCm = FMath::Max(Worst.OverCm, Log.OverCm);
 					Worst.NeverWhere = Log.NeverLands > 0 ? Log.NeverWhere : Worst.NeverWhere;
 					Worst.DragWhere = Log.DragCm > Worst.DragCm ? Log.DragWhere : Worst.DragWhere;
 					Worst.DragCm = FMath::Max(Worst.DragCm, Log.DragCm);
@@ -1790,6 +1806,9 @@ bool FMurimHeroAnimCityFlightTest::RunTest(const FString&)
 			TestTrue(What + TEXT(": at rest no foot is off the ground for more than 0.3 s"),
 			         Worst.HangSec <= GLongestHangSec);
 			TestEqual(What + TEXT(": no foot stands in the stone"), Worst.Sunk, 0);
+			AddInfo(FString::Printf(TEXT("%s: a held sole is at most %.1f cm over the stone (%s)"), *What, Worst.OverCm,
+			                        *Worst.OverWhere));
+			TestTrue(What + TEXT(": a foot that is held is on the stone"), Worst.OverCm <= 3.0);
 			TestEqual(What + TEXT(": every foot the clips put down comes down"), Worst.NeverLands, 0);
 			TestTrue(What + TEXT(": ball and toes stay out of the steps"), Stone.ToesCm <= GInStoneCm);
 			TestTrue(What + TEXT(": no sole drags"), Worst.DragCm <= GMaxDriftCm);
@@ -1846,6 +1865,144 @@ bool FMurimHeroAnimHeelFirstTest::RunTest(const FString&)
 				TestTrue(What + TEXT(": the foot lands as the clip has it"), Log.WorstOffDeg <= 2.0);
 				TestTrue(What + TEXT(": nothing slaps it down"), Log.WorstExtraDegPerSec <= 60.0);
 			}
+		}
+	}
+	return true;
+}
+
+namespace
+{
+constexpr double GMostHipDropCm = 27.0; // What the poser may do, and a little for its spring
+
+/** How she stands at a ledge from one second after a stop on. */
+struct FLedgeLog
+{
+	int32 Stops = 0;
+	int32 Steps = 0; // Frames in which a sole moves
+	double GapCm = 0.0;
+	double HipCm = 0.0;
+	double StretchCm = 0.0;
+	double KneeCm = 0.0;
+	double CrossedCm = 0.0; // The right foot to the left of the left one
+	FString StepWhere = TEXT("nowhere");
+	FString GapWhere = TEXT("nowhere");
+
+	/** Down to the highest ground under the whole sole, from heel to toe and from side to side. */
+	static double GapOf(const FHeroBench& Bench, int32 Side)
+	{
+		const FMurimHeroPrint& Print = Bench.Core.GetResult().Prints[Side];
+		const FVector Along = MurimHeroMath::YawQuat(Print.YawDeg).GetForwardVector();
+		double Top = -UE_BIG_NUMBER;
+		for (double At = -FMurimHeroRig::HeelToBallCm; At <= FMurimHeroRig::ToeAheadCm; At += 1.0)
+		{
+			for (const double Beside : {-3.5, 0.0, 3.5})
+			{
+				Top = FMath::Max(Top, Bench.Floor.HeightAt(Print.BallCm.X + Along.X * At - Along.Y * Beside));
+			}
+		}
+		return Print.BallCm.Z - Top;
+	}
+
+	void Watch(FHeroBench& Bench, double Dt, const FString& What)
+	{
+		++Stops;
+		const double Tall = Bench.Rig.RefComponent[Bench.Rig.Pelvis].GetLocation().Z;
+		FVector Last[2] = {Bench.Core.ReportFoot(0).SoleCm, Bench.Core.ReportFoot(1).SoleCm};
+		Bench.ClearLog();
+		for (int32 Frame = 0; Frame * Dt < 1.5; ++Frame)
+		{
+			Bench.Step(Dt);
+			for (int32 Side = 0; Side < 2; ++Side)
+			{
+				const FVector Sole = Bench.Core.ReportFoot(Side).SoleCm;
+				const bool bMoved = FVector::Dist(Sole, Last[Side]) > 0.5;
+				Last[Side] = Sole;
+				Steps += bMoved ? 1 : 0;
+				StepWhere = bMoved ? What : StepWhere;
+				const double Gap = GapOf(Bench, Side);
+				GapWhere = Gap > GapCm ? What : GapWhere;
+				GapCm = FMath::Max(GapCm, Gap);
+			}
+			const TArray<FTransform>& Pose = Bench.Core.GetPoser().GetComponent();
+			HipCm = FMath::Max(HipCm, Tall - Pose[Bench.Rig.Pelvis].GetLocation().Z);
+		}
+		const FMurimHeroPrint(&Prints)[2] = Bench.Core.GetResult().Prints;
+		const FVector Right = MurimHeroMath::YawQuat(Bench.Model.GetMotion().FacingYawDeg).GetRightVector();
+		CrossedCm = FMath::Max(CrossedCm, FVector::DotProduct(Prints[0].BallCm - Prints[1].BallCm, Right));
+		StretchCm = FMath::Max(StretchCm, Bench.WorstStretchCm);
+		KneeCm = FMath::Max(KneeCm, Bench.WorstKneeBackCm);
+	}
+};
+
+/** Walks to the ledge or along it and stops there, with her middle this far past the edge. */
+void StopAtLedge(double LedgeCm, double YawDeg, double PastCm, double Dt, FLedgeLog& Log)
+{
+	FHeroBench Bench;
+	Bench.Floor.LedgeCm = LedgeCm;
+	const FVector Way = MurimHeroMath::YawQuat(YawDeg).GetForwardVector();
+	Bench.Model.Reset(YawDeg);
+	Bench.Root = FVector(PastCm, 0.0, 0.0) - Way * 160.0;
+	const FVector From = Bench.Root;
+	Bench.Run(0.2, Dt);
+	Bench.Go(YawDeg, false, true);
+	// The way she needs to stop, found by stopping once on level ground.
+	static double Brake = -1.0;
+	if (Brake < 0.0)
+	{
+		FHeroBench Level;
+		Level.Go(0.0, false, true);
+		Level.Run(1.5, Dt);
+		const double At = Level.Root.X;
+		Level.Halt();
+		Level.Run(1.0, Dt);
+		Brake = Level.Root.X - At;
+	}
+	for (int32 Frame = 0; Frame * Dt < 4.0 && FVector::Dist2D(Bench.Root, From) < 160.0 - Brake; ++Frame)
+	{
+		Bench.Step(Dt);
+	}
+	Bench.Halt();
+	Bench.Run(1.4, Dt); // 0.4 s to stand still and a second
+	const FString What = FString::Printf(TEXT("%.0f cm deep, turned %.0f, %.1f cm past the edge, %.0f fps"), LedgeCm,
+	                                     YawDeg, Bench.Root.X, 1.0 / Dt);
+	Log.Watch(Bench, Dt, What);
+}
+} // namespace
+
+/**
+ * T-ENG-48: a kerb, a quay step or a ditch where she stops. Her feet find a place there and keep it. A person at a
+ * ledge stands on the ledge, or down on the lower ground where it is not far, and never in the air between the two.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroAnimLedgeTest, "Murim.Runtime.HeroAnim.AtALedge", GMurimHeroAnimTestFlags)
+bool FMurimHeroAnimLedgeTest::RunTest(const FString&)
+{
+	const TPair<const TCHAR*, double> Ways[] = {{TEXT("facing it"), 0.0},
+	                                            {TEXT("at a slant"), 45.0},
+	                                            {TEXT("along it"), 90.0},
+	                                            {TEXT("along it the other way"), -90.0},
+	                                            {TEXT("with her back to it"), 180.0}};
+	for (const double Ledge : {18.0, 25.0, 35.0, 45.0, 55.0, 90.0})
+	{
+		for (const TPair<const TCHAR*, double>& Way : Ways)
+		{
+			FLedgeLog Log;
+			int32 Count = 0;
+			for (const double Past : {-12.0, -6.0, 0.0, 5.0, 10.0, 15.0, 20.0})
+			{
+				StopAtLedge(Ledge, Way.Value, Past, GTimeSteps[Count++ % 3], Log);
+			}
+			const FString What = FString::Printf(TEXT("A drop of %.0f cm, %s"), Ledge, Way.Key);
+			AddInfo(
+			    FString::Printf(TEXT("%s: %d stops, a sole moves in %d frames (%s), %.1f cm over its ground at most "
+			                         "(%s), hips down %.1f cm, stretch %.3f, legs crossed by %.1f cm"),
+			                    *What, Log.Stops, Log.Steps, *Log.StepWhere, Log.GapCm, *Log.GapWhere, Log.HipCm,
+			                    Log.StretchCm, Log.CrossedCm));
+			TestTrue(What + TEXT(": her legs do not cross"), Log.CrossedCm <= 3.0);
+			TestEqual(What + TEXT(": a second after the stop no foot moves"), Log.Steps, 0);
+			TestTrue(What + TEXT(": no sole hangs in the air"), Log.GapCm <= 3.0);
+			TestTrue(What + TEXT(": the hips stay in their limits"), Log.HipCm <= GMostHipDropCm);
+			TestTrue(What + TEXT(": no leg stretches and no knee turns back"),
+			         Log.StretchCm < 0.05 && Log.KneeCm <= 0.0);
 		}
 	}
 	return true;
@@ -2357,6 +2514,355 @@ bool FMurimHeroAnimHairBodyTest::RunTest(const FString&)
 	TestTrue(TEXT("Stiff hair is caught inside her back"),
 	         FMath::Max(Caught.DeepestCm[0], Caught.DeepestCm[1]) > GHairInsideCm);
 	TestTrue(TEXT("and in front of her arms"), Caught.FrontCm > 0.0);
+	return true;
+}
+
+namespace
+{
+constexpr double GMostHairBendDeg = 45.0; // Of one joint beyond its comb. At 70 and more the locks show as hooks
+constexpr double GLeastHairReach = 0.85;  // From root to tip against the comb. At 0.75 it looks a third shorter
+
+/** The shape of every chain on its own: its length, its sharpest corner, and how far it still reaches. */
+struct FLockLog
+{
+	explicit FLockLog(const FMurimHeroRig& InRig) : Rig(InRig)
+	{
+		for (const TCHAR* Name : {TEXT("hair_back"), TEXT("hair_backl"), TEXT("hair_backr"), TEXT("hair_outl"),
+		                          TEXT("hair_outr"), TEXT("hair_sidel"), TEXT("hair_sider")})
+		{
+			TArray<int32>& Lock = Locks.AddDefaulted_GetRef();
+			for (int32 Number = 1; Number <= 9; ++Number)
+			{
+				const int32 Bone = Rig.Find(*FString::Printf(TEXT("%s_%02d"), Name, Number));
+				if (Bone != INDEX_NONE)
+				{
+					Lock.Add(Bone);
+				}
+			}
+		}
+	}
+
+	void Add(const TArray<FTransform>& Pose, const FString& When)
+	{
+		for (const TArray<int32>& Lock : Locks)
+		{
+			double Length = 0.0;
+			double Combed = 0.0;
+			for (int32 Index = 1; Index < Lock.Num(); ++Index)
+			{
+				Length += Link(Pose, Lock, Index).Size();
+				Combed += Link(Rig.RefComponent, Lock, Index).Size();
+				if (Index + 1 < Lock.Num())
+				{
+					const double Bend = Corner(Pose, Lock, Index) - Corner(Rig.RefComponent, Lock, Index);
+					BendWhere = Bend > BendDeg ? Rig.Names[Lock[Index]].ToString() + TEXT(", ") + When : BendWhere;
+					BendDeg = FMath::Max(BendDeg, Bend);
+				}
+			}
+			LengthOff = FMath::Max(LengthOff, FMath::Abs(Length / Combed - 1.0));
+			const double Reach = Across(Pose, Lock) / Across(Rig.RefComponent, Lock);
+			ReachWhere = Reach < Least ? Rig.Names[Lock[0]].ToString() + TEXT(", ") + When : ReachWhere;
+			Least = FMath::Min(Least, Reach);
+		}
+		++Frames;
+	}
+
+	double BendDeg = 0.0;
+	double Least = 10.0;
+	double LengthOff = 0.0;
+	int32 Frames = 0;
+	FString BendWhere;
+	FString ReachWhere;
+
+private:
+	static FVector Link(const TArray<FTransform>& Pose, const TArray<int32>& Lock, int32 Index)
+	{
+		return Pose[Lock[Index]].GetLocation() - Pose[Lock[Index - 1]].GetLocation();
+	}
+	static double Corner(const TArray<FTransform>& Pose, const TArray<int32>& Lock, int32 Index)
+	{
+		const FVector Above = Link(Pose, Lock, Index).GetSafeNormal();
+		const FVector Below = Link(Pose, Lock, Index + 1).GetSafeNormal();
+		return FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(FVector::DotProduct(Above, Below), -1.0, 1.0)));
+	}
+	static double Across(const TArray<FTransform>& Pose, const TArray<int32>& Lock)
+	{
+		return FVector::Dist(Pose[Lock[0]].GetLocation(), Pose[Lock.Last()].GetLocation());
+	}
+
+	const FMurimHeroRig& Rig;
+	TArray<TArray<int32>> Locks;
+};
+
+/** How often the long lock comes forward after a stop, each time by more than a player would overlook. */
+struct FComesForward
+{
+	int32 Times = 0;
+	double MostCm = 0.0;
+
+	void Add(const FMurimHeroRig& Rig, const TArray<FTransform>& Pose)
+	{
+		constexpr double SeenCm = 1.5;
+		const int32 Chest = Rig.Find(TEXT("spine_05"));
+		const int32 Tip = Rig.Find(TEXT("hair_back_06"));
+		const FVector Off = Pose[Tip].GetRelativeTransform(Pose[Chest]).GetLocation() -
+		                    Rig.RefComponent[Tip].GetRelativeTransform(Rig.RefComponent[Chest]).GetLocation();
+		const double Now = FVector::DotProduct(Rig.RefComponent[Chest].TransformVector(Off),
+		                                       MurimHeroMath::YawQuat(Rig.ForwardYawDeg).GetForwardVector());
+		Lowest = Times == 0 && MostCm == 0.0 ? FMath::Min(Lowest, Now) : Lowest;
+		if (!bForward)
+		{
+			Lowest = FMath::Min(Lowest, Now);
+			bForward = Now > Lowest + SeenCm;
+			Times += bForward ? 1 : 0;
+			Highest = Now;
+		}
+		else
+		{
+			Highest = FMath::Max(Highest, Now);
+			bForward = Now > Highest - SeenCm;
+			Lowest = Now;
+		}
+		MostCm = FMath::Max(MostCm, Highest - Lowest);
+	}
+
+private:
+	double Lowest = 1.0e6;
+	double Highest = -1.0e6;
+	bool bForward = false;
+};
+
+/** Her body at one moment of a move, in degrees: how far she leans forward, twists and faces, and her speed. */
+struct FLeanRow
+{
+	double Sec;
+	double Hips;
+	double Waist;
+	double Chest;
+	double Head;
+	double ChestTwist;
+	double HeadTwist;
+	double Facing;
+	double Speed;            // Along her first way
+	bool bStiffNeck = false; // The neck leans all the way with the chest, which squeezes the hair. No clip does this
+};
+
+// Read from her own clips. The clips made in code hardly lean, so with them no hair ever bunched up.
+const FLeanRow GStartScript[] = {{0.008, 0, 2, 4, 0, -0, 0, 0, 13},      {0.050, 4, 8, 11, 2, 1, 1, 0, 78},
+                                 {0.092, 11, 19, 26, 5, 7, 3, 0, 142},   {0.133, 15, 28, 40, 5, 16, 5, 0, 207},
+                                 {0.175, 15, 31, 45, 5, 18, 5, 0, 272},  {0.217, 15, 32, 46, 4, 15, 5, 0, 336},
+                                 {0.258, 17, 34, 48, 3, 10, 4, 0, 401},  {0.300, 20, 37, 51, 3, 7, 5, 0, 466},
+                                 {0.342, 18, 36, 51, 3, 3, 4, 0, 530},   {0.383, 17, 32, 43, 2, -5, 3, 0, 590},
+                                 {0.425, 16, 26, 35, 1, -11, 1, 0, 590}, {0.467, 13, 25, 34, 1, -9, 1, 0, 590},
+                                 {0.508, 12, 26, 36, 0, 5, 0, 0, 590},   {0.550, 13, 26, 34, 0, 20, 0, 0, 590},
+                                 {0.592, 16, 26, 33, 0, 25, 0, 0, 590},  {0.633, 15, 25, 32, 0, 25, 0, 0, 590},
+                                 {0.675, 13, 23, 30, 0, 22, 0, 0, 590},  {0.717, 14, 24, 31, 0, 16, -0, 0, 590},
+                                 {0.758, 14, 26, 36, 0, 1, -1, 0, 590}};
+const FLeanRow GStopScript[] = {{0.008, 12, 25, 34, 0, 19, 0, 0, 570},      {0.050, 11, 19, 27, 0, 11, -0, 0, 472},
+                                {0.092, 6, 13, 19, -0, -5, -2, 0, 374},     {0.133, -0, 2, 5, -1, -12, -4, 0, 275},
+                                {0.175, -11, -10, -9, -1, -10, -7, 0, 177}, {0.217, -15, -13, -11, -1, -6, -10, 0, 79},
+                                {0.258, -14, -9, -5, -0, -4, -11, 0, 0},    {0.300, -10, -2, 5, 1, -1, -10, 0, 0},
+                                {0.342, -6, 3, 10, 2, 3, -9, 0, 0},         {0.383, -5, 3, 10, 2, 6, -8, 0, 0},
+                                {0.425, -5, 2, 8, 2, 7, -8, 0, 0},          {0.467, -5, 1, 6, 1, 7, -7, 0, 0},
+                                {0.508, -4, 1, 5, 1, 6, -7, 0, 0},          {0.550, -3, 1, 4, 1, 6, -6, 0, 0},
+                                {0.592, -2, 1, 4, 0, 5, -5, 0, 0},          {0.633, -2, 2, 4, 0, 3, -4, 0, 0},
+                                {0.675, -1, 2, 4, 0, 2, -3, 0, 0},          {0.717, -1, 2, 4, 0, 0, -2, 0, 0},
+                                {0.758, -0, 2, 4, 1, -1, -1, 0, 0}};
+const FLeanRow GTurnScript[] = {{0.008, 12, 25, 34, 0, 18, -0, 0, 570},     {0.050, 10, 19, 27, 0, 7, 8, 0, 472},
+                                {0.092, -3, 1, 5, 0, 14, 46, 0, 374},       {0.133, -15, -14, -11, -0, 27, 76, 1, 275},
+                                {0.175, -14, -12, -9, 0, 31, 84, 18, 177},  {0.217, -6, -2, 3, 2, 28, 83, 52, 79},
+                                {0.258, 3, 11, 17, 4, 22, 78, 94, 0},       {0.300, 7, 19, 28, 5, 19, 71, 135, -47},
+                                {0.342, 6, 21, 32, 5, 17, 66, 167, -111},   {0.383, 7, 23, 35, 4, 15, 61, 180, -176},
+                                {0.425, 9, 24, 36, 3, 9, 46, 180, -241},    {0.467, 13, 28, 39, 2, -6, 19, 180, -305},
+                                {0.508, 19, 32, 41, 1, -24, -0, 180, -370}, {0.550, 20, 33, 42, 1, -32, -5, 180, -435},
+                                {0.592, 14, 29, 38, 1, -24, 1, 180, -499},  {0.633, 12, 24, 32, 1, -15, 5, 180, -564},
+                                {0.675, 11, 22, 31, 0, -7, 6, 180, -590},   {0.717, 10, 24, 33, 0, 3, 5, 180, -590},
+                                {0.758, 11, 25, 33, 0, 18, 3, 180, -590},   {0.800, 14, 26, 33, 0, 25, 2, 180, -590},
+                                {0.842, 16, 26, 32, 0, 26, 1, 180, -590},   {0.883, 14, 24, 31, 0, 24, 1, 180, -590},
+                                {0.925, 13, 23, 30, 0, 20, 0, 180, -590},   {0.967, 15, 25, 33, 0, 11, -0, 180, -590},
+                                {1.008, 13, 26, 36, 0, -6, -1, 180, -590},  {1.050, 16, 27, 33, 0, -19, -1, 180, -590},
+                                {1.092, 16, 27, 33, 0, -25, -1, 180, -590}};
+
+FLeanRow RowAt(TConstArrayView<FLeanRow> Script, double Sec)
+{
+	int32 Next = 0;
+	while (Next < Script.Num() && Script[Next].Sec <= Sec)
+	{
+		++Next;
+	}
+	if (Next == 0 || Next == Script.Num())
+	{
+		return Script[Next == 0 ? 0 : Next - 1];
+	}
+	const FLeanRow& A = Script[Next - 1];
+	const FLeanRow& B = Script[Next];
+	const double Share = (Sec - A.Sec) / (B.Sec - A.Sec);
+	const auto Mix = [Share](double From, double To) { return FMath::Lerp(From, To, Share); };
+	return FLeanRow{Sec,
+	                Mix(A.Hips, B.Hips),
+	                Mix(A.Waist, B.Waist),
+	                Mix(A.Chest, B.Chest),
+	                Mix(A.Head, B.Head),
+	                Mix(A.ChestTwist, B.ChestTwist),
+	                Mix(A.HeadTwist, B.HeadTwist),
+	                Mix(A.Facing, B.Facing),
+	                Mix(A.Speed, B.Speed)};
+}
+
+/** The reference pose, leaned and twisted like this. */
+void PoseFrom(const FMurimHeroRig& Rig, const FLeanRow& Row, TArray<FTransform>& OutLocal,
+              TArray<FTransform>& OutComponent)
+{
+	const FVector Side = MurimHeroMath::YawQuat(Rig.ForwardYawDeg).GetRightVector();
+	const FVector2D Chest(Row.Chest, Row.ChestTwist);
+	const FVector2D Head(Row.Head, Row.HeadTwist);
+	const FVector2D Neck = Row.bStiffNeck ? Chest : Head;
+	const TPair<const TCHAR*, FVector2D> Bones[] = {{TEXT("pelvis"), FVector2D(Row.Hips, 0.0)},
+	                                                {TEXT("spine_03"), FVector2D(Row.Waist, 0.5 * Row.ChestTwist)},
+	                                                {TEXT("spine_05"), Chest},
+	                                                {TEXT("neck_01"), FMath::Lerp(Chest, Neck, 1.0 / 3.0)},
+	                                                {TEXT("neck_02"), FMath::Lerp(Chest, Neck, 2.0 / 3.0)},
+	                                                {TEXT("head"), Head}};
+	OutLocal = Rig.RefLocal;
+	OutComponent = Rig.RefComponent;
+	for (int32 Bone = 0; Bone < Rig.Num(); ++Bone)
+	{
+		const int32 Parent = Rig.Parents[Bone];
+		OutComponent[Bone] = Parent == INDEX_NONE ? OutLocal[Bone] : OutLocal[Bone] * OutComponent[Parent];
+		for (const TPair<const TCHAR*, FVector2D>& Set : Bones)
+		{
+			if (Parent != INDEX_NONE && Rig.Names[Bone] == FName(Set.Key))
+			{
+				const FQuat Lean(Side, FMath::DegreesToRadians(Set.Value.X));
+				OutComponent[Bone].SetRotation(MurimHeroMath::YawQuat(Set.Value.Y) * Lean *
+				                               Rig.RefComponent[Bone].GetRotation());
+				OutLocal[Bone] = OutComponent[Bone].GetRelativeTransform(OutComponent[Parent]);
+			}
+		}
+	}
+}
+
+/** Her hair through one of the scripts. The body does the same at every frame rate. */
+void PlayScript(TConstArrayView<FLeanRow> Script, double Dt, FLockLog& Log, FComesForward& Forward,
+                bool bStiffNeck = false)
+{
+	const FMurimHeroRig& Rig = HeroKit().GetRig();
+	FMurimHeroHair Hair;
+	Hair.Init(Rig);
+	TArray<FTransform> Local;
+	TArray<FTransform> Component;
+	FVector Root = FVector::ZeroVector;
+	for (int32 Frame = -FMath::RoundToInt32(0.5 / Dt); Frame * Dt < 1.4; ++Frame) // Half a second to settle first
+	{
+		FLeanRow Row = RowAt(Script, FMath::Max(0.0, Frame * Dt));
+		Row.bStiffNeck = bStiffNeck;
+		PoseFrom(Rig, Row, Local, Component);
+		Root.X += Row.Speed * Dt;
+		FMurimHeroHairInput Input;
+		Input.Dt = Dt;
+		Input.ComponentToWorld = FTransform(MurimHeroMath::YawQuat(Row.Facing), Root);
+		Hair.Step(Rig, Input, Local, Component);
+		if (Frame >= 0)
+		{
+			Log.Add(Component, FString::Printf(TEXT("%.2f s"), Frame * Dt));
+			Forward.Add(Rig, Component);
+		}
+	}
+}
+
+enum class EHairMove : uint8
+{
+	Start,
+	Stop,
+	TurnRound
+};
+
+/** One start, stop or reversal at a sprint. The run before it decides where in her stride it falls. */
+void WatchLocks(EHairMove Move, double RunSec, double Dt, FLockLog& Log, FComesForward& Forward)
+{
+	FHeroBench Bench;
+	Bench.Run(0.6, Dt);
+	if (Move != EHairMove::Start)
+	{
+		Bench.Go(0.0, true, false);
+		Bench.Run(RunSec, Dt);
+	}
+	if (Move == EHairMove::Stop)
+	{
+		Bench.Halt();
+	}
+	else
+	{
+		Bench.Go(Move == EHairMove::Start ? 100.0 * RunSec : 180.0, true, false);
+	}
+	for (int32 Frame = 0; Frame * Dt < 1.4; ++Frame)
+	{
+		Bench.Step(Dt);
+		const TArray<FTransform>& Pose = Bench.Core.GetPoser().GetComponent();
+		Log.Add(Pose, FString::Printf(TEXT("%.2f s after a run of %.2f s"), Frame * Dt, RunSec));
+		Forward.Add(Bench.Rig, Pose);
+	}
+}
+} // namespace
+
+namespace
+{
+void CheckLocks(FAutomationTestBase& Test, const FLockLog& Log, const FString& What, int32 Forward)
+{
+	Test.AddInfo(FString::Printf(TEXT("%s: sharpest corner %.0f degrees beyond the comb (%s), reaches %.0f%% of its "
+	                                  "length (%s), length off by %.2f%%, comes forward %d times"),
+	                             *What, Log.BendDeg, *Log.BendWhere, 100.0 * Log.Least, *Log.ReachWhere,
+	                             100.0 * Log.LengthOff, Forward));
+	Test.TestTrue(What + TEXT(": there was something to measure"), Log.Frames > 30);
+	Test.TestTrue(What + TEXT(": every lock keeps its length"), Log.LengthOff < 0.02);
+	Test.TestTrue(What + TEXT(": no lock folds into a hook"), Log.BendDeg <= GMostHairBendDeg);
+	Test.TestTrue(What + TEXT(": the hair does not bunch up"), Log.Least >= GLeastHairReach);
+	Test.TestTrue(What + TEXT(": after a stop it comes forward once"), Forward <= 1);
+}
+} // namespace
+
+/** T-ENG-50: as she sets off, stops or turns round her hair trails, swings and settles in curves. It never bunches up.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroAnimHairStartTest, "Murim.Runtime.HeroAnim.HairAtStarts",
+                                 GMurimHeroAnimTestFlags)
+bool FMurimHeroAnimHairStartTest::RunTest(const FString&)
+{
+	struct FMove
+	{
+		EHairMove Move;
+		const TCHAR* Name;
+		TConstArrayView<FLeanRow> Script;
+	};
+	const FMove Moves[] = {{EHairMove::Start, TEXT("Sprint start"), GStartScript},
+	                       {EHairMove::Stop, TEXT("Sprint stop"), GStopScript},
+	                       {EHairMove::TurnRound, TEXT("Sprint 180"), GTurnScript}};
+	for (const FMove& Move : Moves)
+	{
+		for (const double Fps : {30.0, 60.0, 120.0, 240.0})
+		{
+			const FString What = FString::Printf(TEXT("%s at %.0f fps"), Move.Name, Fps);
+			FLockLog Script(HeroKit().GetRig());
+			FComesForward Tip;
+			PlayScript(Move.Script, 1.0 / Fps, Script, Tip);
+			CheckLocks(*this, Script, What + TEXT(", her own lean"), Move.Move == EHairMove::Stop ? Tip.Times : 0);
+			FLockLog Clips(HeroKit().GetRig());
+			int32 Forward = 0;
+			for (const double RunSec : {1.6, 1.68, 1.76, 1.84}) // From another point of the stride each time
+			{
+				FComesForward Now;
+				WatchLocks(Move.Move, RunSec, 1.0 / Fps, Clips, Now);
+				Forward = FMath::Max(Forward, Now.Times);
+			}
+			CheckLocks(*this, Clips, What, Move.Move == EHairMove::Stop ? Forward : 0);
+		}
+	}
+	// Squeezed between neck and shoulders the hair may bend more, but it still runs down her back.
+	FLockLog Squeezed(HeroKit().GetRig());
+	FComesForward Ignored;
+	PlayScript(GStartScript, 1.0 / 120.0, Squeezed, Ignored, true);
+	AddInfo(FString::Printf(TEXT("Stiff neck: reaches %.0f%% of its length (%s)"), 100.0 * Squeezed.Least,
+	                        *Squeezed.ReachWhere));
+	TestTrue(TEXT("Stiff neck: no lock collapses"), Squeezed.Least > 0.8);
 	return true;
 }
 
@@ -3027,6 +3533,7 @@ void CheckReversals(FAutomationTestBase& Test, USkeletalMesh* Mesh)
 	Bench.Floor = Flat;
 	Bench.AddBox(FVector::ZeroVector, FVector(20000.0, 20000.0, 50.0));
 	FHairLog Hair(Rig);
+	FLockLog Locks(Rig);
 	FMurimHeroIntent Intent;
 	Intent.bSprint = true;
 	for (int32 Leg = 0; Leg < 12; ++Leg)
@@ -3037,6 +3544,7 @@ void CheckReversals(FAutomationTestBase& Test, USkeletalMesh* Mesh)
 		{
 			Bench.Step(Intent, Dt);
 			Hair.Add(Bench.Mesh->GetComponentSpaceTransforms());
+			Locks.Add(Bench.Mesh->GetComponentSpaceTransforms(), FString::Printf(TEXT("run %d"), Leg));
 		}
 	}
 	Test.AddInfo(
@@ -3045,6 +3553,7 @@ void CheckReversals(FAutomationTestBase& Test, USkeletalMesh* Mesh)
 	Test.TestTrue(TEXT("Sprint reversals: the hips turn with her and never spin round"),
 	              Bench.Facing.WorstHips < GMaxHipsOffDeg);
 	CheckHair(Test, Hair, TEXT("Sprint reversals"));
+	CheckLocks(Test, Locks, TEXT("Sprint reversals"), 0);
 	CheckFloor(Test, Bench.Scores, TEXT("Sprint reversals"), nullptr, 0.15);
 }
 

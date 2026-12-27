@@ -11,7 +11,7 @@ from scipy.spatial import cKDTree
 from rig import Rig, log, unit
 
 LIMITS = {"drift_cm": 1.5, "sole_low_cm": -.8, "swing_low_cm": -1.5, "closure_cm": .05, "closure_deg": .1, "velocity_cm_s": 25., "knee_min_deg": 3.,
-          "elbow_min_deg": 5., "knee_max_deg": 150., "elbow_max_deg": 140., "hand_clear_cm": .0, "speed_share": .03,
+          "elbow_min_deg": 5., "knee_max_deg": 150., "elbow_max_deg": 140., "hand_clear_cm": .4, "speed_share": .03,
           "cadence_share": .05, "knee_snap_deg": 22.}
 
 
@@ -26,13 +26,20 @@ class Checker:
         def owned(joints, least):
             return (body.weight * np.isin(body.joint, joints)).sum(1) > least
         fingers = ("index", "middle", "ring", "pinky", "thumb")
-        self.hand, self.trunk = {}, None
+        self.hand, self.forearm, self.band = {}, {}, {}
         for s in "lr":
             joints = [i for i in group("hand_", *fingers) if rig.names[i].endswith("_" + s) and "ik_" not in rig.names[i]]
             self.hand[s] = np.flatnonzero(owned(joints, .9))[::5]
-        # Hips, thighs, trunk and everything that hangs on them: jewellery and long hair included.
-        trunk = [i for i in group("pelvis", "spine", "thigh", "head", "neck")]
-        self.trunk = np.flatnonzero(owned(trunk, .75))
+            self.forearm[s] = np.flatnonzero(owned([i for i in group("lowerarm_") if rig.names[i].endswith("_" + s)], .9))[::3]
+            # The upper arm where the armlet and its chains sit, on the stretch that passes the ribs: 14 to 20 cm down.
+            shoulder, elbow = (rig.head[rig.index[f"{k}_{s}"]] for k in ("upperarm", "lowerarm"))
+            along = (body.v - shoulder) @ unit(elbow - shoulder)
+            upper = [i for i, k in enumerate(rig.names) if k.startswith("upperarm") and k.endswith("_" + s)]
+            self.band[s] = np.flatnonzero(owned(upper, .6) & (along > 14.) & (along < 20.5))
+        # Hips, thighs and trunk with the jewellery on them. Loose hair is measured on its own: it hangs from the head here and
+        # gives way to the arms in the game.
+        self.trunk = np.flatnonzero(owned(group("pelvis", "spine", "thigh"), .75))
+        self.hair = np.flatnonzero(owned(group("head"), .75) & (body.v[:, 2] < 138.) & (body.v[:, 0] < 6.))
 
     def normals(self, v: np.ndarray) -> np.ndarray:
         t = self.body.tri
@@ -44,21 +51,30 @@ class Checker:
         return unit(out)
 
     def hands(self, turn, at, frames) -> dict:
-        """Least signed distance in centimetres from each hand to the hips, trunk, thighs, hair and jewellery."""
-        least = {"l": (99., 0), "r": (99., 0)}
+        """Least signed distance in centimetres from each hand to the hips, trunk, thighs and jewellery."""
+        return self.arms(turn, at, frames)["hand"]
+
+    def arms(self, turn, at, frames) -> dict:
+        """The same for hands and forearms, and from both to the hair."""
+        parts = {"hand": (self.hand, self.trunk), "forearm": (self.forearm, self.trunk), "armlet": (self.band, self.trunk),
+                 "hair": ({s: np.concatenate([self.hand[s], self.forearm[s]]) for s in "lr"}, self.hair)}
+        least = {k: {"l": (99., 0), "r": (99., 0)} for k in parts}
         for f in frames:
             v = self.body.pose(turn[f], at[f])
             n = self.normals(v)
-            tree = cKDTree(v[self.trunk])
-            for s in "lr":
-                p = v[self.hand[s]]
-                far, near = tree.query(p, k=4)
-                q = self.trunk[near]
-                side = np.einsum("pkj,pkj->pk", p[:, None] - v[q], n[q])
-                inside = (side < 0).all(1) & (far[:, 0] < 6.)
-                d = np.where(inside, -far[:, 0], far[:, 0])
-                if d.min() < least[s][0]:
-                    least[s] = (float(d.min()), int(f))
+            trees = {id(k): cKDTree(v[k]) for k in (self.trunk, self.hair)}
+            for part, (limb, other) in parts.items():
+                for s in "lr":
+                    p = v[limb[s]]
+                    far, near = trees[id(other)].query(p, k=4)
+                    q = other[near]
+                    side = np.einsum("pkj,pkj->pk", p[:, None] - v[q], n[q])
+                    # The band lies beside the open surface of the armpit, which looks like an inside from further off. A band that
+                    # went into the ribs would always have points just under the skin as well.
+                    inside = (side < 0).all(1) & (far[:, 0] < (2. if part == "armlet" else 6.))
+                    d = np.where(inside, -far[:, 0], far[:, 0])
+                    if d.min() < least[part][s][0]:
+                        least[part][s] = (float(d.min()), int(f))
         return least
 
     def measure(self, name, turn, at, root, planted, fps=60, loop=False, speed=0., stride=0., steps_per_sec=0., floor=None,
@@ -103,8 +119,8 @@ class Checker:
                 drift = max(drift, float(np.linalg.norm(pad[frames][:, :2] - spot[:2], axis=1).max()))
                 low = min(low, float(np.minimum(np.minimum(pad[frames, 2], tip[frames, 2]), heel[frames, 2]).min()) - ground)
             row[f"drift_{s}_cm"], row[f"sole_low_{s}_cm"] = drift, low if low < 9 else None
-        hands = self.hands(turn, at, range(0, n + 1, hand_step))
-        row["hand_clear_cm"] = {s: [round(d, 2), f] for s, (d, f) in hands.items()}
+        for part, sides in self.arms(turn, at, range(0, n + 1, hand_step)).items():
+            row[f"{part}_clear_cm"] = {s: [round(d, 2), f] for s, (d, f) in sides.items()}
         row["head_height_cm"] = [float(k) for k in (at[:, rig.index["head"], 2].min(), at[:, rig.index["head"], 2].max())]
         row["pelvis_height_cm"] = [float(k) for k in (at[:, 1, 2].min(), at[:, 1, 2].max())]
         up = at[:, rig.index["neck_01"]] - at[:, rig.index["pelvis"]]
@@ -139,6 +155,7 @@ def faults(row: dict, speed: float, cadence: float) -> list[str]:
             out.append(f"knee_snap_{s}")
         if row[f"swing_low_{s}_cm"] < LIMITS["swing_low_cm"]:
             out.append(f"swing_low_{s}")
-        if row["hand_clear_cm"][s][0] < LIMITS["hand_clear_cm"]:
-            out.append(f"hand_{s}")
+        for part in ("hand", "forearm", "armlet"):
+            if row[f"{part}_clear_cm"][s][0] < LIMITS["hand_clear_cm"]:
+                out.append(f"{part}_{s}")
     return out

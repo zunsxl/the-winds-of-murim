@@ -6,11 +6,12 @@ from dataclasses import dataclass, field
 import numpy as np
 from scipy.interpolate import PchipInterpolator
 
+import arms
 import body
 import engine
 from engine import Contact, Track, close
 from retarget import Take, spread
-from rig import Rig, blend, exp, log
+from rig import Rig, about, blend, exp, log
 
 FPS = 60
 
@@ -28,6 +29,7 @@ class Finished:
     stride: float = 0.
     note: str = ""
     stairs: dict = field(default_factory=dict)
+    carry: object = None       # the arms, as a function of the share of the clip
 
 
 @dataclass
@@ -43,14 +45,11 @@ class Gait:
     track: float = 0.          # least sideways distance of each foot from the middle
     harmonics: int = 7
     lean: tuple = (0., 0., 0.) # hips, chest, head
-    out: dict = field(default_factory=lambda: {"l": 6., "r": 6.})
-    bend: dict | None = None
-    elbow: float = 10.
+    arms: arms.Swing = None    # how she carries her arms
+    chest: float = 1.          # share of the captured counter-turn of the chest. Its tipping to the sides is calmed a little more
+    knock: float | None = None # the most a knee may fall inward, where the performer's does
     square: tuple = (0., 0.)   # hips and chest turned to her left, where the performer runs with them to one side
-    front: float = 0.          # carry both arms further forward
-    curls: dict = field(default_factory=lambda: body.RELAXED)
     head: float = .45
-    wrist: float = .6
     rise: float = 0.           # hips up or down
     bounce: float = 1.         # share of the captured vertical travel
     sway: float = 1.
@@ -58,7 +57,6 @@ class Gait:
     upper: tuple | None = None # a second performance for the upper body: take, events, share
     stairs: dict | None = None # tread, rise, treads per step (negative rise goes down)
     toe: float = 1.            # share of captured toe-out
-    swing: float = 1.          # arm swing
     knee: float = 0.           # raise the swing foot by this much at mid swing
     soft: float = .985         # most of the leg length a swinging leg may use
     kick: float = 1.           # share of the captured heel kick in the swing
@@ -125,18 +123,18 @@ def build(rig: Rig, soles, gait: Gait, takes) -> Finished:
         second = other(warp(gait.upper[1], marks)(phase))[0]
         top = body.tree(rig, "spine_01")
         turn[:, top] = blend(turn[:, top], second[:, top], np.full((len(t), len(top)), gait.upper[2]))
-    if gait.swing != 1.:
-        for side in "lr":
-            j = body.tree(rig, f"upperarm_{side}")
-            mean = Track(np.arange(len(t), dtype=float), turn[:, j]).mean
-            turn[:, j] = blend(np.broadcast_to(mean, turn[:, j].shape), turn[:, j], np.full((len(t), len(j)), gait.swing))
     if any(gait.square):
         body.tilt(rig, turn, *gait.square, axis=(0., 0., 1.))
     body.tilt(rig, turn, *gait.lean)
+    if gait.chest != 1.:
+        chest = turn[:, rig.index["spine_05"]]
+        yaw = np.degrees(np.arctan2(chest[:, 1, 0], chest[:, 0, 0]))
+        for bone in body.SPINE:
+            body.rotate(rig, turn, bone, about((0., 0., 1.), (gait.chest - 1.) * (yaw - yaw[n:2 * n].mean()) / len(body.SPINE)))
+        side = body.side_lean(rig, turn)
+        body.tilt(rig, turn, 0., (gait.chest - 1.) * 1.4 * (side - side[n:2 * n].mean()), axis=(1., 0., 0.))
     body.steady_head(rig, turn, np.eye(3), gait.head)
-    body.arms(rig, turn, gait.out, gait.elbow, gait.bend, gait.front)
-    body.soften_wrists(rig, turn, gait.wrist)
-    body.hands(rig, turn, gait.curls)
+    arms.pose(rig, turn, arms.swing(gait.arms, phase))
 
     climb = 0.
     if gait.stairs:
@@ -192,7 +190,8 @@ def build(rig: Rig, soles, gait: Gait, takes) -> Finished:
     at = rig.forward(turn, pelvis)
     short = 0.
     for side in "lr":
-        _, miss = engine.solve_leg(rig, side, turn, at, *target[side], engine.airborne(plan, side, t), (gait.soft - .105, gait.soft))
+        _, miss = engine.solve_leg(rig, side, turn, at, *target[side], engine.airborne(plan, side, t), (gait.soft - .105, gait.soft),
+                                   knock=gait.knock)
         keep = planted[side]
         short = max(short, np.abs(miss[n:2 * n + 1][keep[n:2 * n + 1]]).max())
         spread(rig, turn, side)
@@ -201,4 +200,4 @@ def build(rig: Rig, soles, gait: Gait, takes) -> Finished:
     turn[-1], pelvis[-1] = turn[0], pelvis[0]
     contacts = [Contact(c.side, c.on, c.off, c.at, c.yaw, c.pitch) for c in plan if -seconds < c.on < seconds - 1e-6 and c.off > 1e-6]
     return Finished(gait.name, turn, pelvis, True, root[s] - root[n], contacts, gait.stride / seconds, gait.stride,
-                    gait.note + f" drop {drop[s].max():.1f} short {short:.2f}", gait.stairs or {})
+                    gait.note + f" drop {drop[s].max():.1f} short {short:.2f}", gait.stairs or {}, lambda share: arms.swing(gait.arms, share))

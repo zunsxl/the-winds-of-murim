@@ -16,11 +16,11 @@ from rig import SIDES, Rig, about, unit
 FORE, OUT, ELBOW, INWARD, PALM, WRIST, SHOULDER = range(7)
 FINGERS = ("index", "middle", "ring", "pinky", "thumb")
 WIDTH = 7 + 3 * len(FINGERS)
-DETOUR = (30., 2.)   # degrees the forearm and the upper arm open while a hand passes the hips
+DETOUR = (8., 1., 4.)   # degrees the forearm opens, the upper arm opens and the upper arm comes forward while a hand passes the hips
 
 # Curl at the three joints of index, middle, ring and little finger, then the thumb.
-REST = {"l": ((15, 20, 11), (19, 25, 13), (23, 29, 15), (26, 31, 16), (6, 11, 8)),
-        "r": ((24, 33, 18), (29, 38, 21), (32, 41, 23), (34, 42, 23), (9, 15, 11))}
+REST = {"l": ((11, 15, 8), (15, 19, 10), (18, 22, 12), (20, 24, 13), (5, 9, 7)),
+        "r": ((20, 27, 15), (25, 32, 18), (28, 35, 20), (29, 35, 20), (8, 13, 10))}
 LOOSE = {"l": ((26, 36, 20), (31, 41, 23), (34, 44, 25), (37, 45, 25), (8, 14, 11)),
          "r": ((30, 40, 22), (35, 45, 25), (39, 48, 27), (41, 48, 27), (10, 17, 13))}
 FIST = {"l": ((52, 64, 38), (53, 65, 39), (55, 65, 38), (57, 63, 36), (15, 24, 22)),
@@ -39,7 +39,7 @@ class Swing:
     foremost: float = .42       # stride phase of the left hand
     lag: float = .05            # the forearm follows the upper arm by this share of a stride
     shoulder: float = -2.5
-    uneven: tuple = (0., 0., 0., 0., 0.)  # added to the right side: fore, reach, elbow, out, inward
+    uneven: tuple = (0., 0., 0., 0., 0., 0.)  # added to the right side: fore, reach, elbow, out, inward and its swing
 
 
 def row(fore, out, elbow, inward, palm, wrist, shoulder, curl) -> np.ndarray:
@@ -52,11 +52,11 @@ def swing(s: Swing, phase: np.ndarray) -> np.ndarray:
     """Carry for stride phases: frames x 2 sides x WIDTH, left first."""
     out = []
     for side, late in (("l", 0.), ("r", .5)):
-        fore, reach, elbow, wide, turned = s.uneven if side == "r" else (0.,) * 5
+        fore, reach, elbow, wide, turned, turning = s.uneven if side == "r" else (0.,) * 6
         ahead = np.cos(2. * np.pi * (np.asarray(phase, float) - s.foremost - late))
         after = np.cos(2. * np.pi * (np.asarray(phase, float) - s.foremost - late - s.lag))
         out.append(row(s.fore[0] + fore + (s.fore[1] + reach) * ahead, s.out[0] + wide - s.out[1] * ahead, s.elbow[0] + elbow + s.elbow[1] * after,
-                       s.inward[0] + turned + s.inward[1] * after, s.palm, 4., s.shoulder, s.curl[side]))
+                       s.inward[0] + turned + (s.inward[1] + turning) * after, s.palm, 4., s.shoulder, s.curl[side]))
     return np.stack(out, 1)
 
 
@@ -69,12 +69,23 @@ def mix(*parts) -> np.ndarray:
 
 
 def past_hips(carry: np.ndarray) -> np.ndarray:
-    """On the way between hanging and running height a hand passes the widest part of her hips. Lead it round them."""
+    """On the way between hanging and running height a hand passes the widest part of her hips. Lead it down in front of them."""
     out = carry.copy()
     share = np.clip((carry[..., ELBOW] - 32.) / 60., 0., 1.)
     round_ = np.sin(np.pi * share) ** 2
     out[..., INWARD] -= DETOUR[0] * round_
     out[..., OUT] += DETOUR[1] * round_
+    out[..., FORE] += DETOUR[2] * round_
+    return out
+
+
+def make_room(carry: np.ndarray, amount: np.ndarray, forearm: float = 14., fore: float = 4.) -> np.ndarray:
+    """Hold hanging hands a little off the thighs while she steps. `amount` runs from 0 to 1 over the frames."""
+    out = carry.copy()
+    bent = np.clip((carry[..., ELBOW] - 25.) / 70., 0., 1.)
+    hanging = 1. - bent * bent * (3. - 2. * bent)
+    out[..., INWARD] -= forearm * amount[:, None] * hanging
+    out[..., FORE] += fore * amount[:, None] * hanging
     return out
 
 
@@ -92,7 +103,6 @@ def facing_up(along: np.ndarray) -> np.ndarray:
 
 def pose(rig: Rig, turn: np.ndarray, carry: np.ndarray) -> None:
     """Set shoulders, arms, wrists and fingers from a carry. The trunk must be final."""
-    n = len(turn)
     carry = past_hips(carry)
     chest = turn[:, rig.index["spine_05"]]
     put = lambda name, r: turn.__setitem__((slice(None), rig.index[name]), r)
@@ -117,9 +127,8 @@ def pose(rig: Rig, turn: np.ndarray, carry: np.ndarray) -> None:
         rest = frame(bind, facing_up(bind))
         thumb = frame(lower, facing_up(lower))
         # The elbow hinges the forearm. Turning the palm is shared along it by the twist joints.
-        plain = thumb
-        down = about(lower, -sign * c[:, PALM])
-        put(f"lowerarm_{side}", chest @ about(lower, -sign * .35 * c[:, PALM]) @ plain @ rest.T)
+        down = about(lower, sign * c[:, PALM])
+        put(f"lowerarm_{side}", chest @ about(lower, sign * .35 * c[:, PALM]) @ thumb @ rest.T)
         hand = down @ thumb @ rest.T
         knuckles = (hand @ unit(rig.offset(f"pinky_01_{side}", f"index_01_{side}"))[None, :, None])[..., 0]
         put(f"hand_{side}", chest @ about(knuckles, -sign * c[:, WRIST]) @ hand)
@@ -128,4 +137,3 @@ def pose(rig: Rig, turn: np.ndarray, carry: np.ndarray) -> None:
             for k in range(3):
                 b = rig.index[f"{finger}_0{k + 1}_{side}"]
                 turn[:, b] = turn[:, rig.parents[b]] @ about(rig.rest[b][:, 2], c[:, 7 + 3 * j + k])
-    assert n == len(carry)

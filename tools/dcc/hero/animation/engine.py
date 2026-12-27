@@ -130,10 +130,11 @@ def shorten(far: np.ndarray, soft: float, limit: float) -> np.ndarray:
 
 
 def solve_leg(rig: Rig, side: str, turn: np.ndarray, at: np.ndarray, ankle: np.ndarray, foot: np.ndarray, toes: np.ndarray,
-              free: np.ndarray, swing=(.88, .985), own=None):
+              free: np.ndarray, swing=(.88, .985), own=None, knock=None):
     """Two-bone IK. The knee points where the captured thigh faces. A swinging leg (free = 1) never reaches full length.
 
-    `own` is the share of each frame's own captured knee direction, used where a move has to meet another clip exactly."""
+    `own` is the share of each frame's own captured knee direction, used where a move has to meet another clip exactly.
+    `knock` is the most a knee may fall inward of the line from hip to ankle, in degrees. Hip, ankle and sole do not move."""
     hip = at[:, rig.index[f"thigh_{side}"]]
     a, b = rig.leg[side]
     thigh, calf = rig.index[f"thigh_{side}"], rig.index[f"calf_{side}"]
@@ -158,6 +159,18 @@ def solve_leg(rig: Rig, side: str, turn: np.ndarray, at: np.ndarray, ankle: np.n
     pole = between(chain, line) @ pole[..., None]
     pole = pole[..., 0]
     pole = unit(pole - (pole * line).sum(1, keepdims=True) * line)
+    if knock is not None:
+        outward = np.array([0., 1. if side == "l" else -1., 0.])
+        outward = unit(outward - (line * outward).sum(1, keepdims=True) * line)
+        sideways = (pole * outward).sum(1)
+        middle = (a * a - b * b + reach ** 2) / (2. * reach)
+        high = np.sqrt(np.maximum(a * a - middle ** 2, 1e-6))
+        inward = np.degrees(np.arcsin(np.clip(-sideways * high / a, -1., 1.)))
+        held = np.where(inward > knock, knock + (1. - np.exp(-np.maximum(inward - knock, 0.))), inward)
+        kept = np.clip(-np.sin(np.radians(held)) * a / high, -.98, .98)
+        kept = np.where(inward > knock, kept, sideways)
+        ahead = unit(pole - sideways[:, None] * outward)
+        pole = kept[:, None] * outward + np.sqrt(1. - np.minimum(kept ** 2, 1.))[:, None] * ahead
     along = (a * a - b * b + reach ** 2) / (2. * reach)
     out = np.sqrt(np.maximum(a * a - along ** 2, 0.))
     knee = hip + line * along[:, None] + pole * out[:, None]

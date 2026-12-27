@@ -7,6 +7,7 @@ Run dump_rig.py first and export_clips.py after. The captured takes are read fro
 from __future__ import annotations
 
 import argparse
+import dataclasses
 import functools
 import json
 import os
@@ -223,8 +224,8 @@ def main() -> int:
             np.savez(poses / f"{name}.npz", turn=clip.turn, at=studio.rig.forward(clip.turn, clip.pelvis), root=clip.root)
     wanted = [c for c in clips.values() if not args.only or any(c.name.startswith(k) for k in args.only.split(","))]
     folder = str(args.work / "sheets") if args.sheets else None
-    with ProcessPoolExecutor(min(8, len(wanted)), initializer=_start, initargs=(str(args.work),)) as pool:
-        jobs = [pool.submit(_job, c, folder, str(args.work / "exported" / f"{c.name}.npz") if args.exported else None,
+    with ProcessPoolExecutor(min(4, len(wanted)), initializer=_start, initargs=(str(args.work),)) as pool:
+        jobs = [pool.submit(_job, dataclasses.replace(c, carry=None), folder, str(args.work / "exported" / f"{c.name}.npz") if args.exported else None,
                             max(1, len(c.turn) // 12) if args.fast else None) for c in wanted]
         rows = [j.result() for j in jobs]
     met = joins(studio, clips)
@@ -234,7 +235,7 @@ def main() -> int:
         bad += bool(row["faults"])
         print(f"{row['clip']:16s} {row['frames'] - 1:4d}f drift {row['drift_l_cm']:.2f}/{row['drift_r_cm']:.2f} "
               f"knee {row['knee_l_deg'][0]:.0f}-{row['knee_l_deg'][1]:.0f}/{row['knee_r_deg'][0]:.0f}-{row['knee_r_deg'][1]:.0f} "
-              f"snap {row['knee_l_snap_deg']:.0f}/{row['knee_r_snap_deg']:.0f} hand {row['hand_clear_cm']['l'][0]:.1f}/{row['hand_clear_cm']['r'][0]:.1f} "
+              f"snap {row['knee_l_snap_deg']:.0f}/{row['knee_r_snap_deg']:.0f} hand {row['hand_clear_cm']['l'][0]:.1f}/{row['hand_clear_cm']['r'][0]:.1f} forearm {row['forearm_clear_cm']['l'][0]:.1f}/{row['forearm_clear_cm']['r'][0]:.1f} armlet {row['armlet_clear_cm']['l'][0]:.1f}/{row['armlet_clear_cm']['r'][0]:.1f} hair {row['hair_clear_cm']['l'][0]:.1f}/{row['hair_clear_cm']['r'][0]:.1f} "
               f"low {row['swing_low_l_cm']:.1f}/{row['swing_low_r_cm']:.1f} hips {row['pelvis_height_cm'][0]:.0f}-{row['pelvis_height_cm'][1]:.0f} lean {row['trunk_lean_deg']:.0f} "
               f"{'FAULTS ' + ','.join(row['faults']) if row['faults'] else 'ok'}")
     if args.exported and not args.only:

@@ -2,7 +2,7 @@
 
 Thirteen takes from the **Open Motion Project by ACCAD/The Ohio State University**, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), read on 26 December 2026 from the [project page](https://accad.osu.edu/research/motion-lab/mocap-system-and-data). [ledger.json](ledger.json) lists each file, its hash, its archive and the clips made from it. Credit ACCAD wherever the clips ship.
 
-The three `Stand` takes only line up each performer with her bind pose. IdleShift and the four turns on the spot are keyed over Idle by script.
+The three `Stand` takes only line up each performer with her bind pose. IdleShift and the four turns on the spot are keyed over Idle by script. The arms of every clip but the jump are set by script as well, in [arms.py](../../../tools/dcc/hero/animation/arms.py): the takes give legs, hips and trunk, and [recipes.py](../../../tools/dcc/hero/animation/recipes.py) holds one carry per gait.
 
 ## Rebuild the clips
 
