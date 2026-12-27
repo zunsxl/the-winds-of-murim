@@ -56,7 +56,7 @@ GIT_TIMEOUT_SEC = 900
 PUSH_TIMEOUT_SEC = 3600
 GATE_TIMEOUT_SEC = 5400
 LFS_FILES_PER_PULL = 100
-ART_ROUNDS = 6
+ART_ROUNDS = 10
 ABANDONED_TREE_SEC = 3 * 3600
 
 LAUNCH_LEASE_MINUTES = 15
@@ -316,6 +316,14 @@ def rerun_failed_suites(repo: Path, failed: dict[str, Any], env: dict[str, str])
     return run_gate_runner(repo, ["test-impact"], "--paths", *suites, env=env)["gates"][0]
 
 
+def with_neighbours(repo: Path, paths: list[str]) -> list[str]:
+    """Every pointer in the same folders. A suite stops at its first missing file, so one at a time takes too long."""
+    folders = {Path(rel).parent for rel in paths}
+    return sorted(
+        path.relative_to(repo).as_posix() for folder in folders for path in (repo / folder).iterdir() if is_lfs_pointer(path)
+    )
+
+
 def run_gates_on_pointers(
     pipe: Pipeline, repo: Path, base_sha: str, wanted: list[str] | None
 ) -> tuple[list[dict[str, Any]], dict[str, Any], list[str]]:
@@ -345,7 +353,7 @@ def run_gates_on_pointers(
             if wanted is None:
                 tests.update(findings=[], decision="PENDING")
                 return collect_findings(payload), payload, sorted({*art, *missing})
-            lost += fetch_art(repo, missing)
+            lost += [f for f in fetch_art(repo, with_neighbours(repo, missing)) if f["location"] in missing]
             payload["gates"][-1] = rerun_failed_suites(repo, tests, tracing)
     return lost + collect_findings(payload), payload, art if wanted is None else []
 

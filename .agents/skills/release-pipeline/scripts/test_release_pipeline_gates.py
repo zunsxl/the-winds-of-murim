@@ -144,9 +144,12 @@ class ArtTest(FlowCase):
     def test_art_that_only_shows_up_on_the_host_is_fetched_too(self) -> None:
         _, _, pulled = self.open_art_pr("real")
         self.github.artifacts.clear()
-        self.github.add_report(5, [], artOwed=["tools/unused.png"])
+        self.move_main({"art/far.png": self.pointer, "art/other.png": self.pointer})
+        self.github.add_report(5, [], artOwed=["art/far.png"])
         self.assertEqual(self.next()["action"], "merge")
-        self.assertEqual(pulled, ["tools/unused.png", "tools/tile.png"])
+        self.assertEqual(
+            pulled, ["art/far.png", "tools/tile.png", "tools/unused.png"], "a missing file brings its whole folder, so one rerun is enough"
+        )
 
     def test_a_checkout_left_by_a_crash_does_not_block_the_next_run(self) -> None:
         sha, _, _ = self.open_art_pr("real")
