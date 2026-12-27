@@ -50,7 +50,7 @@ Repeat until the action is `idle`, at most ten times:
 python -B $flowScript next --repo .
 ```
 
-Allow it 30 minutes. It usually takes seconds, but for a PR with art it finishes the checks here that need the real files. Never start a second one while it runs. Check the exit code and read `action`:
+Run it in the foreground and wait for its output. It takes seconds. For a PR that needs its real art it starts that check in the background and moves on. The check wakes this task when it is done. Check the exit code and read `action`:
 
 - **`merge`** The PR has no open findings. Merge it with `pull_request_merge`, passing `repository`, `pr` as `number`, `expectedHeadSha` and `method` exactly as printed. If GitHub is still working out whether it can merge, retry up to three times, 20 seconds apart. Then record what happened, with `failed` and the error if the merge was refused:
 

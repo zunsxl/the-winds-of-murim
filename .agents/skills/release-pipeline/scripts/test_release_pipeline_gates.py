@@ -178,7 +178,33 @@ class ArtTest(FlowCase):
         return sha, report, pulled
 
     def next(self) -> dict[str, Any]:
+        """Ask twice: the first call starts the art check, which then wakes the dispatcher for the second."""
+        started: list[list[str]] = []
+        with mock.patch.object(flow, "spawn_detached", lambda command, _log, _cwd: started.append(command)):
+            first = self.run_flow("next", "--repo", str(self.work))
+        self.assertEqual((first["action"], len(started)), ("idle", 1), first)
+        self.assertIn("art is being checked", first["waiting"][0]["reason"])
+        arguments = started[0][started[0].index("art-check"):]
+        self.assertEqual(self.run_flow(*arguments), {"status": "done"})
+        self.assertEqual(self.github.dispatched.pop(), "queue")
         return self.run_flow("next", "--repo", str(self.work))
+
+    def test_an_art_check_never_runs_twice_at_once_and_holds_up_nobody(self) -> None:
+        self.open_art_pr("real")
+        self.push_change({"tools/calc.py": GOOD_CODE + "\n"}, branch="feat/clean")
+        self.github.open_pr(6, "feat/clean")
+        self.github.add_report(6, [])
+        started: list[list[str]] = []
+        with mock.patch.object(flow, "spawn_detached", lambda command, _log, _cwd: started.append(command)):
+            step = self.run_flow("next", "--repo", str(self.work))
+        self.assertEqual((step["action"], step["pr"]), ("merge", 6), "the clean PR goes ahead")
+        request = Path(started[0][-1])
+        with open(request.with_name("art-check.lock"), "a+b") as lock:
+            lock.write(b"0")
+            lock.flush()
+            state_mod._lock_fd(lock.fileno())
+            self.assertEqual(self.run_flow(*started[0][started[0].index("art-check"):]), {"status": "already running"})
+            state_mod._unlock_fd(lock.fileno())
 
     def test_a_suite_that_only_lacked_its_art_does_not_open_a_thread(self) -> None:
         sha, report, pulled = self.open_art_pr("real")
