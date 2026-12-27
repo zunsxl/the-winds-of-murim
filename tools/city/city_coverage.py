@@ -16,6 +16,7 @@ ROAD_CORRIDOR_KINDS = frozenset({"street", "alley", "stair_street", "quay"})
 
 
 def for_district(layout, rec):
+    """Collect one district's rows, with the scenes on its lots and the links it owns."""
     area = rec["id"].split("_")[0]
     data = {
         k: [r for r in layout[k] if r.get("districtId") == rec["id"]]
@@ -97,6 +98,7 @@ def street_points(link):
 
 
 def frontage(point, heading, lots, side):
+    """Find the nearest building on one side of a street point, and flag an open edge, a setback or a blind side."""
     # Rank by actual facade setback. Local -Y is the public face of modular kits.
     candidates = []
     for lot in lots:
