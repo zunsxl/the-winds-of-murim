@@ -2112,6 +2112,61 @@ bool IsShuangjinLocalKind(EMurimWeatherVfxKind Kind)
 	       Kind == EMurimWeatherVfxKind::SJ_Dust || Kind == EMurimWeatherVfxKind::SJ_Drip ||
 	       Kind == EMurimWeatherVfxKind::SJ_Drain || Kind == EMurimWeatherVfxKind::SJ_Splash;
 }
+
+// Evaluate the same free fall on spawn and update, from the lip to the paving 1 m below (walls.py bank_wall).
+// A stable ID shares the stream evenly across the outlets, even at reduced runoff. Niagara age freezes with
+// the clock. The batch stays in world space.
+UNiagaraScript* CreateBankRunoffModule(UNiagaraSystem* System, bool bSpawn)
+{
+	TArray<FCustomHlslPinSpec> Inputs = {
+	    {TEXT("Particles.UniqueID"), TEXT("DropID"), FNiagaraTypeDefinition::GetIntDef()},
+	    {MurimNiagaraParams::SourceLocations, TEXT("SourceLocations"),
+	     FNiagaraTypeDefinition(UNiagaraDataInterfaceArrayPosition::StaticClass())},
+	    {MurimNiagaraParams::SourceExtents, TEXT("SourceExtents"),
+	     FNiagaraTypeDefinition(UNiagaraDataInterfaceArrayFloat3::StaticClass())},
+	};
+	if (!bSpawn)
+	{
+		Inputs.Add({TEXT("Particles.Age"), TEXT("AgeSec"), FNiagaraTypeDefinition::GetFloatDef()});
+		Inputs.Add({TEXT("DataInstance.Alive"), TEXT("InAlive"), FNiagaraTypeDefinition::GetBoolDef()});
+	}
+	const TArray<FCustomHlslPinSpec> Outputs = {
+	    {TEXT("DataInstance.Alive"), TEXT("OutAlive"), FNiagaraTypeDefinition::GetBoolDef()},
+	    {TEXT("Particles.Position"), TEXT("OutPosition"), FNiagaraTypeDefinition::GetPositionDef()},
+	    {TEXT("Particles.Velocity"), TEXT("OutVelocity"), FNiagaraTypeDefinition::GetVec3Def()},
+	    {TEXT("Particles.Color"), TEXT("OutColor"), FNiagaraTypeDefinition::GetColorDef()},
+	    {TEXT("Particles.SpriteSize"), TEXT("OutSize"), FNiagaraTypeDefinition::GetVec2Def()},
+	};
+
+	// walls.py bank_wall: the channel has a 21 cm opening. Its source lies 2 cm beyond the edge and
+	// 5.5 cm below the tray top. The top of the first translucent bead overlaps the wet lip.
+	FString Code = bSpawn ? TEXT("float T = 0.0;\nbool Alive = true;\n")
+	                      : TEXT("float T = AgeSec;\nbool Alive = InAlive;\n");
+	Code += TEXT("int L, E;\n"
+	             "SourceLocations.Length(L);\n"
+	             "SourceExtents.Length(E);\n"
+	             "int Count = min(L, E);\n"
+	             "int Site = abs(DropID % max(Count, 1));\n"
+	             "float3 Mouth, HalfBox;\n"
+	             "SourceLocations.Get(Site, Mouth);\n"
+	             "SourceExtents.Get(Site, HalfBox);\n"
+	             "float2 Outward = normalize(float2(-3.0, -2.0));\n"
+	             "float2 Across = float2(-Outward.y, Outward.x);\n"
+	             "float Seed = frac(float(DropID % 997) * 0.618034);\n"
+	             "float Split = 2.0 * frac(Seed * 7.31) - 1.0;\n"
+	             "float2 Jet = Outward * (33.0 + 9.0 * Seed) + Across * (Split * 7.0);\n"
+	             "float2 AtLip = Across * (0.40 * Split) - Outward * 1.80;\n"
+	             "float3 Offset = float3(AtLip + Jet * T, 3.25 - 43.0*T - 490.0*T*T);\n"
+	             "OutPosition = Mouth + Offset;\n"
+	             "OutVelocity = float3(Jet, -43.0 - 980.0*T);\n"
+	             "OutAlive = Alive && (Count > 0) && all(abs(Offset.xy) <= HalfBox.xy) && Offset.z > -106.0;\n"
+	             "float Fade = lerp(1.0, 0.5, smoothstep(0.10, 0.34, T))*(1.0 - smoothstep(0.405, 0.425, T));\n"
+	             "float Catch = 1.0 - smoothstep(0.0, 0.055, abs(T - 0.04 - 0.33*Seed));\n"
+	             "OutColor = float4(float3(0.024, 0.032, 0.039) * (0.72 + 0.68*Catch), Fade*(0.66 + 0.34*Seed));\n"
+	             "OutSize = float2(18.0 - 18.0*T, 10.0 + 34.0*T);\n");
+	const FName ModuleName(bSpawn ? TEXT("BankRunoffSpawn") : TEXT("BankRunoffFall"));
+	return CreateScratchPadHlslModule(System, ModuleName, Code, Inputs, Outputs);
+}
 } // namespace
 
 UNiagaraSystem* UMurimVfxBuilderLibrary::BuildWeatherNiagaraSystem(const FString& PackagePath,
@@ -2200,4 +2255,67 @@ UNiagaraSystem* UMurimVfxBuilderLibrary::BuildWeatherNiagaraSystem(const FString
 		UEditorLoadingAndSavingUtils::SavePackages({System->GetOutermost()}, /*bOnlyDirty=*/false);
 	}
 	return System;
+}
+
+UNiagaraSystem* UMurimVfxBuilderLibrary::BuildCrossingsBankRunoff(UMaterialInterface* Material,
+                                                                 const TArray<FVector>& OutletsCm)
+{
+	UNiagaraEmitter* Template = LoadMinimalTemplateEmitter();
+	if (!Template || !Material || OutletsCm.Num() != 5)
+	{
+		return nullptr;
+	}
+	FString Package;
+	UNiagaraSystem* System = CreateFreshSystemPackage(MurimAssetPaths::CrossingsBankRunoff, Package);
+	if (!System)
+	{
+		return nullptr;
+	}
+	{
+		auto Context = MakeUnique<FNiagaraExternalEditContext>(System);
+		RegisterMurimUserParameters(System, *Context);
+		const FNiagaraVariable Sources(FNiagaraTypeDefinition(UNiagaraDataInterfaceArrayPosition::StaticClass()),
+		                               MurimNiagaraParams::SourceLocations);
+		auto* Positions =
+		    Cast<UNiagaraDataInterfaceArrayPosition>(System->GetExposedParameters().GetDataInterface(Sources));
+		const FNiagaraVariable Bounds(FNiagaraTypeDefinition(UNiagaraDataInterfaceArrayFloat3::StaticClass()),
+		                              MurimNiagaraParams::SourceExtents);
+		auto* Extents =
+		    Cast<UNiagaraDataInterfaceArrayFloat3>(System->GetExposedParameters().GetDataInterface(Bounds));
+		UNiagaraScript* Spawn = CreateBankRunoffModule(System, true);
+		UNiagaraScript* Fall = CreateBankRunoffModule(System, false);
+		if (!Positions || !Extents || !Spawn || !Fall)
+		{
+			return nullptr;
+		}
+		Extents->FloatData.Init(FVector(30.0), OutletsCm.Num());
+		Extents->InternalFloatData.Init(FVector3f(30.0f), OutletsCm.Num());
+		for (const FVector& P : OutletsCm)
+		{
+			Positions->PositionData.Emplace(static_cast<float>(P.X), static_cast<float>(P.Y), static_cast<float>(P.Z));
+		}
+		FEmitterRecipe Recipe;
+		Recipe.EmitterName = TEXT("SJ_BankRunoff");
+		Recipe.MaxParticles = 112;
+		Recipe.SpawnRate = 180.0f; // 36 / s per outlet at full flow, at most 77 live in steady state.
+		Recipe.LifetimeMin = Recipe.LifetimeMax = 0.425f;
+		Recipe.SpriteSize = FVector2f(18.0f, 10.0f);
+		Recipe.BoxSize = FVector3f::ZeroVector;
+		Recipe.BaseVelocity = FVector3f::ZeroVector;
+		Recipe.WindScale = 0.0f;
+		Recipe.Alignment = ENiagaraSpriteAlignment::VelocityAligned;
+		BuildEmitterFromRecipe(System, Template, Recipe, Material, Context, Spawn, Fall);
+		for (const FText& Error : Context->Errors)
+		{
+			UE_LOG(LogMurimVfxBuilder, Error, TEXT("Bank runoff: %s"), *Error.ToString());
+		}
+		if (!Context->Errors.IsEmpty())
+		{
+			return nullptr;
+		}
+	}
+	System->RequestCompile(true);
+	System->WaitForCompilationComplete(false, false);
+	System->MarkPackageDirty();
+	return System->IsValid() ? System : nullptr; // Python validates and saves this package.
 }

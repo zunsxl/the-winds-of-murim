@@ -1,0 +1,15 @@
+﻿base epic XM-gate-epic-0bc1411b2c8c b4572d309a81fd99b229ab742ace1b359f188d2c3a12c00e4910b51688a2cf65
+median sky, peak, cap, hall entry Y, peak local |dY|95,99, amber% in court, court R-B95
+[198.81 201.03  85.97 179.37   1.     1.72  17.39  86.  ]
+positive residual threshold 4 and 8. For each: frames of 31 with 3+ vertical pairs, all vertical, all horizontal, most active index from 720 [31, 38870, 6889, 0, 31, 18847, 642, 22]
+peak memory MiB 102.3
+pilot epic XM-gate-epic-94fa410ab36e 2cbe7e610d00332add02cd11f132a6038efc827df326e619316a6cfa6e351487
+median sky, peak, cap, hall entry Y, peak local |dY|95,99, amber% in court, court R-B95
+[187.1  134.06  76.61 177.65  16.64  20.73  16.02  97.  ]
+positive residual threshold 4 and 8. For each: frames of 31 with 3+ vertical pairs, all vertical, all horizontal, most active index from 720 [31, 13151, 5620, 0, 31, 3708, 620, 1]
+peak memory MiB 102.8
+final epic XM-gate-epic-fa91a75c7647 57b5b316b095d0d94da7c13f6c6d67a7cee5398368748aa0c78ca2a5c27a48e2
+median sky, peak, cap, hall entry Y, peak local |dY|95,99, amber% in court, court R-B95
+[187.17 139.56  76.68 177.6    6.86   9.23  16.3   96.  ]
+positive residual threshold 4 and 8. For each: frames of 31 with 3+ vertical pairs, all vertical, all horizontal, most active index from 720 [31, 12775, 5333, 0, 31, 3684, 609, 0]
+peak memory MiB 102.9

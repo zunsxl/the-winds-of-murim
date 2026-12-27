@@ -48,11 +48,12 @@ def map_digest() -> str:
 def assets_digest() -> str:
     """Every imported mesh, material and texture the inspection depends on. The shelter bake comes after it by design."""
     hashes = {}
-    for path in (ROOT / "Content/Shuangjin").rglob("*"):
-        name = path.relative_to(ROOT).as_posix()
-        if path.suffix.lower() in (".uasset", ".uexp", ".ubulk", ".uptnl") and name != SHELTER:
-            with path.open("rb") as stream:
-                hashes[name] = hashlib.file_digest(stream, "sha256").hexdigest()
+    for folder in ("Content/Shuangjin", "Content/VFX/Crossings"):
+        for path in (ROOT / folder).rglob("*"):
+            name = path.relative_to(ROOT).as_posix()
+            if path.suffix.lower() in (".uasset", ".uexp", ".ubulk", ".uptnl") and name != SHELTER:
+                with path.open("rb") as stream:
+                    hashes[name] = hashlib.file_digest(stream, "sha256").hexdigest()
     return hashlib.sha256(json.dumps(hashes, sort_keys=True).encode()).hexdigest() if hashes else ""
 
 

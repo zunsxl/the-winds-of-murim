@@ -46,13 +46,27 @@ CLEAR, MIST, RAIN, SNOW = range(4)
 SPRING, SUMMER, AUTUMN, WINTER = range(4)
 CONDITIONS = {  # hour of day, season, day of season, weather
     "dawn": (7.25, SPRING, 3, CLEAR),
+    "firstlight": (5.2, SPRING, 3, CLEAR),  # Start at 05:12 to see the whole lamp fade on the street walk.
     "noon": (12.0, SPRING, 3, CLEAR),
     "rain": (18.5, SPRING, 3, RAIN),
+    "rainbefore": (17.8, SPRING, 3, RAIN),  # 17:48 leaves time for the whole axis walk before the lamps rise.
     "rainnoon": (12.0, SPRING, 3, RAIN),
     "mist": (9.0, AUTUMN, 3, MIST),
     "night": (22.5, SPRING, 3, CLEAR),
     "dusk": (18.0, AUTUMN, 3, CLEAR),
     "snow": (12.0, WINTER, 3, SNOW),
+    # Complete the four weather states at each profile phase. Keep the original
+    # 09:00 mist and 18:00 autumn walk independent of these same-hour comparisons.
+    "mistdawn": (7.25, AUTUMN, 3, MIST),
+    "raindawn": (7.25, SPRING, 3, RAIN),
+    "snowdawn": (7.25, WINTER, 3, SNOW),
+    "mistnoon": (12.0, AUTUMN, 3, MIST),
+    "evening": (18.5, SPRING, 3, CLEAR),
+    "mistevening": (18.5, AUTUMN, 3, MIST),
+    "snowevening": (18.5, WINTER, 3, SNOW),
+    "mistnight": (22.5, AUTUMN, 3, MIST),
+    "rainnight": (22.5, SPRING, 3, RAIN),
+    "snownight": (22.5, WINTER, 3, SNOW),
 }
 STAFF_LIFTS = {"staff0": 0, "staff10": 10, "staff100": 100}
 LAMP_CONTROLS = {"noemission": "lamp_emission", "nolamps": "lamp_spill", "nobloom": "bloom",

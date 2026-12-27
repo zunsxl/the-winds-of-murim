@@ -13,9 +13,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 import numpy as np  # noqa: E402
 
 from tools.shuangjin.common import frame  # noqa: E402
-from tools.shuangjin.infra import bridges, kit, stair_check  # noqa: E402
+from tools.shuangjin.infra import bridges, kit, stair_check, stone  # noqa: E402
 from tools.shuangjin.infra.streets import Rect, Strip, off_masonry  # noqa: E402
-from tools.shuangjin.survey import forks, ground  # noqa: E402
+from tools.shuangjin.survey import forks, ground, levels  # noqa: E402
 
 FAILED: list = []
 
@@ -42,24 +42,59 @@ def dense(name):
 
 CLEAR_ROOF = 3.2  # least height under a public roof, art-direction.md section 6. Door heads and open eaves have their own rules.
 # Every cover keeps the clear height written for it in the survey. A cover named here may be lower, for the reason given.
-LOWER = {"West walk": (CLEAR_ROOF, "3.4 m drawn, 3.21 m built under the +14 m roof limit, owner decision O-3 open")}
+LOWER = {"West walk": (CLEAR_ROOF, "3.4 m drawn under the +14 m roof limit, owner decision O-3 open")}
 COVERS = {"West walk": "SM_WestWalkGallery", "Tea gallery": "SM_TeaGallery"}
 
 
-def cover_section(cover, p, floor):
-    """(least height over the 3 m walk, ridge) of a gallery from its points in plan metres. The walk is drawn through its middle."""
+def cover_faces(mesh):
+    """Fan the cached faces in plan metres, as in the staged triangle reader."""
+    v = np.vstack(mesh.v) * [1, -1, 1] + [*frame.CENTRE, 0]
+    return v[np.array([(f[0], a, b) for f in mesh.faces for a, b in zip(f[1:], f[2:])])]
+
+
+def walk_points(cover, faces):
+    """Clip triangles at the full width, ends and changes of grade. On each floor plane the
+    clearance is affine, so its extreme is at a clipped vertex, even for a face spanning the walk.
+    """
     cx = cover["e"] + cover["w"] / 2
-    q = p[(np.abs(p[:, 0] - cx) < 1.5) & (p[:, 1] > cover["s"]) & (p[:, 1] < cover["s"] + cover["d"])]
+    start, end = cover["s"], cover["s"] + cover["d"]
+    # The tea gallery's floor stays level until the start of the sloping survey patch.
+    cuts = [start, *(s for s in levels.GALLERY[1::2] if start < s < end), end]
+    low, high = faces[:, :, :2].min(1), faces[:, :, :2].max(1)
+    points = []
+    for a, b in zip(cuts, cuts[1:]):
+        lo, hi = [cx - 1.5, a], [cx + 1.5, b]
+        inside = ((low >= lo) & (high <= hi)).all(1)
+        crosses = ((low < hi) & (high > lo)).all(1) & ~inside
+        points.append(faces[inside].reshape(-1, 3))
+        points.append(faces[inside].mean(1))  # also catch uprights running from the ground to the roof
+        for face in faces[crosses]:
+            for n, d in (((-1, 0), -lo[0]), ((1, 0), hi[0]), ((0, -1), -a), ((0, 1), b)):
+                face = stone.clip(face, n, d)
+                if not len(face):
+                    break
+            if len(face):
+                points.extend((face, face.mean(0, keepdims=True)))
+    return np.vstack(points)
+
+
+def cover_section(cover, p, floor):
+    """Least surveyed clearance and overall ridge. Pass complete faces for mesh checks."""
+    if p.ndim == 3:
+        q = walk_points(cover, p)
+    else:
+        cx = cover["e"] + cover["w"] / 2
+        q = p[(np.abs(p[:, 0] - cx) <= 1.5) & (p[:, 1] >= cover["s"]) & (p[:, 1] <= cover["s"] + cover["d"])]
     h = q[:, 2] - floor(q[:, 0], q[:, 1])
-    return h[h > .25].min(), p[:, 2].max()
+    return h[h > .25].min(), p[..., 2].max()
 
 
 def say_cover(cover, p, floor):
     """A gallery needs its own surveyed clear height, or the lower limit of its named exception."""
     low, ridge = cover_section(cover, p, floor)
     needs, reason = LOWER.get(cover["id"], (cover["clear"], ""))
-    say(low >= needs, f"{cover['id']}: headroom {low:.2f} m over the central 3 m (needs {needs}{', exception: ' + reason if reason else ''})")
-    say(ridge <= cover["top"] + .005, f"{cover['id']}: ridge +{ridge:.2f} m (limit +{cover['top']:.0f})")
+    say(low >= needs, f"{cover['id']}: headroom {low:.4f} m over the central 3 m (needs {needs}{', exception: ' + reason if reason else ''})")
+    say(ridge <= cover["top"], f"{cover['id']}: ridge +{ridge:.4f} m (limit +{cover['top']:.0f})")
 
 
 def grit_on_soil(names=None, least=.004, most=.35):
@@ -152,8 +187,8 @@ def main():
     say(np.abs(np.gradient(z, x)).max() < .08, f"north deck: steepest grade {100 * np.abs(np.gradient(z, x)).max():.1f} %, crest +{z.max():.2f} m")
 
     for cover in c["covers"]:
-        v = dense(COVERS[cover["id"]])
-        say_cover(cover, np.stack([v[:, 0] + 225, 275 - v[:, 1], v[:, 2]], 1), ground.height)
+        mesh = kit.load("Works", COVERS[cover["id"]])[1]
+        say_cover(cover, cover_faces(mesh), ground.height)
 
     v = dense("SM_WestWalkGallery")
     p = np.stack([v[:, 0] + 225, 275 - v[:, 1], v[:, 2] - 10.0], 1)

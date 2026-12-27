@@ -1,0 +1,20 @@
+﻿final epic XM-gate-epic-fa91a75c7647 57b5b316b095d0d94da7c13f6c6d67a7cee5398368748aa0c78ca2a5c27a48e2
+range(0, 30) EV100 -2.7 -2.7
+site 63 source [1759.68  857.12    2.25] centres at 0,.10,.18s [[1763.7, 849.8], [1755.4, 870.5], [1749.0, 903.0]]
+left median Y 64.5 Y 10/90 [64.18 64.63] median step abs dY 0.25 step 10/90 [0.21 0.28] mean pixel median abs dY 0.1 lag fwd/rev medians [0.313 0.441]
+thread median Y 87.87 Y 10/90 [84.33 91.57] median step abs dY 1.98 step 10/90 [1.2  5.29] mean pixel median abs dY 1.46 lag fwd/rev medians [ 0.729 -0.143]
+right median Y 58.84 Y 10/90 [58.67 59.08] median step abs dY 0.22 step 10/90 [0.2  0.26] mean pixel median abs dY 0.08 lag fwd/rev medians [0.342 0.368]
+luma excess p10/50/90 [22.67 26.13 29.92]
+height cm (2.5, 5.5) free peak, centre, model px offsets [-4.68 -4.83 -3.02] peak/field dY [2.17 0.06]
+height cm (8, 11) free peak, centre, model px offsets [-9.68 -8.36 -6.13] peak/field dY [3.33 0.08]
+height cm (13, 16) free peak, centre, model px offsets [ -9.68 -10.5   -8.35] peak/field dY [2.38 0.07]
+range(1655, 1686) EV100 -2.54596 -2.53598
+site 62 source [891.95 837.27   1.84] centres at 0,.10,.18s [[888.6, 831.3], [895.6, 848.2], [901.3, 874.6]]
+left median Y 80.58 Y 10/90 [80.12 81.33] median step abs dY 0.24 step 10/90 [0.17 0.33] mean pixel median abs dY 0.09 lag fwd/rev medians [0.457 0.576]
+thread median Y 96.02 Y 10/90 [94.15 98.4 ] median step abs dY 0.96 step 10/90 [0.66 2.37] mean pixel median abs dY 0.78 lag fwd/rev medians [ 0.456 -0.19 ]
+right median Y 75.2 Y 10/90 [74.52 75.79] median step abs dY 0.32 step 10/90 [0.24 0.43] mean pixel median abs dY 0.19 lag fwd/rev medians [0.572 0.59 ]
+luma excess p10/50/90 [16.6  18.14 20.48]
+height cm (2.5, 5.5) free peak, centre, model px offsets [4.05 3.1  2.59] peak/field dY [0.87 0.18]
+height cm (8, 11) free peak, centre, model px offsets [6.05 6.19 5.27] peak/field dY [1.49 0.07]
+height cm (13, 16) free peak, centre, model px offsets [9.05 6.32 7.36] peak/field dY [0.81 0.07]
+Peak MiB 85.0

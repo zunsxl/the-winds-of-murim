@@ -282,7 +282,7 @@ def lights(rows):
 
 def effects(rows, systems):
     arrays = ue.NiagaraDataInterfaceArrayFunctionLibrary
-    batches, flames = defaultdict(list), 0
+    flames = 0
     for index, row in enumerate(rows):
         if row["kind"] in ("Hearth", "Beacon"):
             system = "/Game/VFX/NS_" + ("HearthFlame" if row["kind"] == "Hearth" else "BeaconFlame")
@@ -292,9 +292,7 @@ def effects(rows, systems):
             props(actor.niagara_component, auto_activate=False, bounds_scale=2.0)
             actor.niagara_component.set_cull_distance(60000 if row["kind"] == "Beacon" else 6000)
             flames += 1
-            continue
-        cell = tuple(math.floor(v / (SECTOR_CM * 2)) for v in row["at"][:2])
-        batches[row["kind"], cell].append(row)
+    batches = particles.effect_cells(rows, 2 * SECTOR_CM)
     count = 0
     for (kind, cell), sites in sorted(batches.items()):
         for start in range(0, len(sites), MAX_EFFECT_SITES):
@@ -411,6 +409,12 @@ def views():
     spawn(ue.PlayerStart, "CityStart", (x, y, z), yaw, "Cameras")
 
 
+def weather_assets(rows):
+    """The map and the in-place refresh must build the same weather systems."""
+    particles.bank_runoff(rows, 2 * SECTOR_CM, MAX_EFFECT_SITES)
+    return sky_material.build(), particles.build_all()
+
+
 def main():
     for name, enabled in (("MurimCityAssemblyLibrary", hasattr(ue, "MurimCityAssemblyLibrary")),):
         if not enabled:
@@ -428,7 +432,7 @@ def main():
     absent = sorted(name for group, name in used if not exists(f"{MESHES}/{group}/{name}"))
     if problems or absent:
         raise RuntimeError(f"Refusing to assemble: {len(problems)} table faults, {len(absent)} meshes not imported {absent[:12]}")
-    clouds, systems = sky_material.build(), particles.build_all()
+    clouds, systems = weather_assets(data["effects"])
     fresh_map()
     sky(clouds)
     exposure()

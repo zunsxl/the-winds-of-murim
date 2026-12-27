@@ -36,13 +36,26 @@ float detail = Noise.SampleLevel(NoiseSampler, uv * 2.7 + 0.19 * fold, 1).b;
 float thin = smoothstep(0.29, 0.72, 0.64 * bank.r + 0.21 * bank.a + 0.15 * detail);
 float night = 1.0 - smoothstep(-0.38, -0.13, Sun.z);
 float nightBody = lerp(1.0 - 0.96 * smoothstep(0.08, 0.78, thin), 1.0, cover);
-float extinction = profile * (body * up * lerp(0.0032, 0.011, cover) + nightBody * night * 0.004);
+// In rain a slower, broader bank crosses the existing smaller folds. Keep both in port space.
+float2 deckUV = (uv + wind * WindTime * 0.000045) * 0.63 + 0.08 * fold + float2(0.32, 0.68);
+float2 deck = Noise.SampleLevel(NoiseSampler, deckUV, 2).ra;
+float column = smoothstep(0.33, 0.67, dot(deck, float2(0.60, 0.40)));
+float mass = 0.52 * (1.0 - thin) + 0.48 * column;
+// Retain the long, hazy grazing path and most of the upper hemisphere's diffuse fill.
+float relief = smoothstep(0.045, 0.26, fromPort.z) * (1.0 - smoothstep(0.32, 0.82, fromPort.z));
+float storm = saturate(Rain) * smoothstep(0.45, 0.95, cover) * smoothstep(-0.22, -0.08, Sun.z) * relief;
+float depthScale = lerp(1.0, lerp(0.82, 1.22, mass), storm);
+float extinction = profile * (body * up * lerp(0.0032, 0.011, cover) * depthScale + nightBody * night * 0.004);
 // The overcast remains continuous. Thin banks transmit more light and pick out a silver edge.
 float level = lerp(0.070, 0.62, smoothstep(-0.14, 0.42, Sun.z));
 float facing = dot(fromPort, Sun.xyz);
 float opening = smoothstep(0.25, 0.96, facing);
 float3 daylight = lerp(float3(0.17, 0.25, 0.33), float3(1.24, 1.40, 1.43), thin * thin);
 daylight *= level * cover * cover * (0.71 + opening * (0.65 + thin));
+// Less light reaches the underside of deep columns. Forward scattering lifts the thinner ones.
+float forwardLobe = smoothstep(0.44, 0.98, facing);
+float transmitted = 0.90 * exp2(-1.62 * mass) + 0.65 * forwardLobe * (1.0 - 0.85 * mass);
+daylight *= lerp(1.0, transmitted, storm);
 // The simulation places the moon opposite the sun. Leave the shared night dome visible in the gaps.
 float moon = smoothstep(0.1, 0.94, -facing);
 // Keep the rim toward the moon. Wide thin patches elsewhere should recede behind lit windows.
@@ -58,7 +71,12 @@ def build():
     if assets.get_metadata_tag(mat, "SJXSource") == digest:
         return mat
     edit = ue.MaterialEditingLibrary
-    edit.delete_all_material_expressions(mat)
+    # UE 5.8's bulk deletion mutates the array it iterates. Remove the outputs first
+    # from a snapshot so an older scattering output cannot survive a rebuild.
+    for expression in reversed(list(edit.get_material_expressions(mat))):
+        edit.delete_material_expression(mat, expression)
+    if edit.get_num_material_expressions(mat):
+        raise RuntimeError("could not clear the city cloud material")
     props(mat, material_domain=ue.MaterialDomain.MD_VOLUME, blend_mode=ue.BlendMode.BLEND_ADDITIVE,
           used_with_volumetric_cloud=True)
     world = load("/Game/Core/MPC_MurimWorldState")
@@ -76,7 +94,8 @@ def build():
         "H": (node(ue.MaterialExpressionCloudSampleAttribute, -700, -200), "NormAltitudeInLayer"),
         "Cover": (shared("CloudCoverage", -100), ""), "WindTime": (shared("WindTime", 0), ""),
         "WindDir": (shared("WindDirection", 100), ""), "Sun": (shared("SunDirection", 200), ""),
-        "Noise": (node(ue.MaterialExpressionTextureObjectParameter, -700, 300, parameter_name="CloudNoise",
+        "Rain": (shared("RainIntensity", 300), ""),
+        "Noise": (node(ue.MaterialExpressionTextureObjectParameter, -700, 400, parameter_name="CloudNoise",
                        texture=load("/Game/VFX/T_Sky_CloudNoise"),
                        sampler_type=ue.MaterialSamplerType.SAMPLERTYPE_MASKS), ""),
     }
@@ -98,10 +117,14 @@ def build():
     props(advanced, const_phase_g=.5, const_phase_g2=-.3, const_phase_blend=.45, const_multi_scattering_contribution=.8,
           multi_scattering_approximation_octave_count=1, const_multi_scattering_occlusion=.35,
           const_multi_scattering_eccentricity=.5, gray_scale_material=True, ray_march_volume_shadow=True)
-    edit.connect_material_property(albedo, "", ue.MaterialProperty.MP_BASE_COLOR)
-    edit.connect_material_property(field, "", ue.MaterialProperty.MP_SUBSURFACE_COLOR)
-    edit.connect_material_property(field, "Sheet", ue.MaterialProperty.MP_EMISSIVE_COLOR)
-    edit.recompile_material(mat)
+    for source, output, target in ((albedo, "", ue.MaterialProperty.MP_BASE_COLOR),
+                                   (field, "", ue.MaterialProperty.MP_SUBSURFACE_COLOR),
+                                   (field, "Sheet", ue.MaterialProperty.MP_EMISSIVE_COLOR)):
+        if not edit.connect_material_property(source, output, target):
+            raise RuntimeError(f"cloud output {target} did not connect")
+    errors = edit.recompile_material(mat)
+    if errors:
+        raise RuntimeError(f"city cloud compile errors: {list(errors)}")
     assets.set_metadata_tag(mat, "SJXSource", digest)
     save(mat)
     log("built the city cloud material")
@@ -109,7 +132,10 @@ def build():
 
 
 def main():
-    """Refresh just the weather assets referenced by the saved city, using the assembly recipes."""
-    import particles
-    build()
-    particles.build_all()
+    """Refresh weather in place, including the outlets bound when the city loads."""
+    import assemble
+    import tables
+    data, problems = tables.read()
+    if problems:
+        raise RuntimeError(f"Cannot refresh weather with {len(problems)} placement faults: {problems[0]}")
+    assemble.weather_assets(data["effects"])

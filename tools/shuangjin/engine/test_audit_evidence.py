@@ -16,6 +16,25 @@ from tools.shuangjin.engine import audit_evidence as audit
 from tools.shuangjin.engine.presets import OCCLUSION
 
 
+class WeatherRegisterTest(unittest.TestCase):
+    def test_each_phase_can_be_captured_under_all_four_skies(self):
+        c = audit.capture
+        seasons = [c.SPRING, c.AUTUMN, c.SPRING, c.WINTER]
+        for tick, group in ((13050, ("dawn", "mistdawn", "raindawn", "snowdawn")),
+                            (21600, ("noon", "mistnoon", "rainnoon", "snow")),
+                            (33300, ("evening", "mistevening", "rain", "snowevening")),
+                            (40500, ("night", "mistnight", "rainnight", "snownight"))):
+            for weather, condition in enumerate(group):
+                with self.subTest(condition=condition):
+                    steps = c.steps_for(["SJ-03-centre"], condition, "low")
+                    clocks = [s for s in steps if s["op"] == "force_clock"]
+                    self.assertEqual({(s["season"], s["day"], s["tickInDay"]) for s in clocks},
+                                     {(seasons[weather], 3, tick)})
+                    self.assertEqual([s["speed"] for s in steps if s["op"] == "force_weather"], [weather])
+        self.assertEqual(c.CONDITIONS["mist"], (9., c.AUTUMN, 3, c.MIST))
+        self.assertEqual(c.CONDITIONS["dusk"], (18., c.AUTUMN, 3, c.CLEAR))
+
+
 class StillAuditTest(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory()

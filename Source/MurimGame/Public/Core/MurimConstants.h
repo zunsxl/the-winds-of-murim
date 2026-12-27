@@ -55,6 +55,8 @@ inline constexpr const TCHAR* SJIncenseVfx = TEXT("/Game/Environment/Shuangjin/M
 inline constexpr const TCHAR* SJDustVfx = TEXT("/Game/Environment/Shuangjin/Motion/NS_SJ_Dust.NS_SJ_Dust");
 inline constexpr const TCHAR* SJDripVfx = TEXT("/Game/Environment/Shuangjin/Motion/NS_SJ_Drip.NS_SJ_Drip");
 inline constexpr const TCHAR* SJDrainVfx = TEXT("/Game/Environment/Shuangjin/Motion/NS_SJ_Drain.NS_SJ_Drain");
+inline constexpr const TCHAR* CrossingsBankRunoff =
+    TEXT("/Game/VFX/Crossings/NS_CrossingsBankRunoff.NS_CrossingsBankRunoff");
 inline constexpr const TCHAR* SJSplashVfx = TEXT("/Game/Environment/Shuangjin/Motion/NS_SJ_Splash.NS_SJ_Splash");
 inline constexpr const TCHAR* FoliageDeciduousMi =
     TEXT("/Game/Environment/Assets/Foliage/MI_Foliage_Deciduous.MI_Foliage_Deciduous");

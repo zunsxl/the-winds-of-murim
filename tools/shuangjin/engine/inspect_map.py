@@ -113,6 +113,29 @@ def check_precipitation(actors, expect):
                len(emitters) == 1 and emitters[0].niagara_component.get_asset() == system)
 
 
+def check_runoff(rows, expect):
+    """Read the city effect separately. The level deliberately keeps the shared drain as fallback."""
+    import assemble
+    import particles
+
+    sites = particles.bank_outlets(rows, 2 * assemble.SECTOR_CM, assemble.MAX_EFFECT_SITES)
+    system = load(particles.RUNOFF_SYSTEM)
+    material = load(particles.RUNOFF_MATERIAL)
+    expect("bank runoff recipe differs from the outlets",
+           ue.EditorAssetLibrary.get_metadata_tag(system, "SJXSource") == particles.runoff_signature(sites))
+    expect("bank runoff material has lost its droplet glints", isinstance(
+        ue.MaterialEditingLibrary.get_material_property_input_node(material, ue.MaterialProperty.MP_EMISSIVE_COLOR),
+        ue.MaterialExpressionParticleColor))
+    component = ue.new_object(ue.NiagaraComponent)
+    component.set_asset(system)
+    arrays = ue.NiagaraDataInterfaceArrayFunctionLibrary
+    for name, values, expected in (
+            ("positions", arrays.get_niagara_array_position(component, "User.SourceLocations"), sites),
+            ("extents", arrays.get_niagara_array_vector(component, "User.SourceExtents"), [[30, 30, 30]] * len(sites))):
+        expect(f"bank outlet {name} do not match the placement table",
+               len(values) == len(expected) and all(math.dist((p.x, p.y, p.z), q) < .01 for p, q in zip(values, expected)))
+
+
 def main():
     if not ue.get_editor_subsystem(ue.LevelEditorSubsystem).load_level(MAP):
         raise RuntimeError(f"Cannot open {MAP}")
@@ -167,6 +190,7 @@ def main():
         expect(f"{tag} appears {tags[tag]} times", tags[tag] == 1)
     expect("no fog pockets", tags["MurimLocalFog"] > 0)
     check_precipitation(everything, expect)
+    check_runoff(data["effects"], expect)
     for actor in everything:
         if isinstance(actor, ue.LocalFogVolume):
             scale = actor.get_actor_scale3d()
