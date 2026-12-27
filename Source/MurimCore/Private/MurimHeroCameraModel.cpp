@@ -17,8 +17,9 @@ constexpr double ShrinkOffsetSec = 0.10;
 constexpr double GrowOffsetSec = 0.30;
 constexpr double ShrinkOffsetCmPerSec = 400.0;
 constexpr double GrowOffsetCmPerSec = 200.0;
-constexpr double MovedOnCm = 25.0;
-constexpr double MovedOnDeg = 10.0;
+constexpr double AsFarCm = 30.0; // Going back to the usual view may cost this much distance
+constexpr double BesideCm = 5.0;
+constexpr double SameCloseness = 0.001;   // Of the 18 cm that it raises the view
 constexpr double CenteredWithinCm = 50.0; // Fully centred this far inside CloseDistanceCm
 
 // A flight rises about 31 degrees. From 1.65 m up the probe clears its nosings out to 2.4 m.
@@ -99,12 +100,12 @@ void FMurimHeroCameraModel::SettleAt(const FMurimHeroCameraSpace& Space)
 	bWentOut = bHoldDistance = false;
 	bShoulderLeft = Options.bLeftShoulder;
 	ShoulderNow = ShoulderFrom = bShoulderLeft ? -1.0 : 1.0;
-	OffsetNowCm = MurimCoreMath::Clamp(Space.SideRoomCm - Config.ProbeRadiusCm, 0.0, ChooseFraming(Space).SideOffsetCm);
-	Closeness = 0.0;
+	OffsetNowCm = FittingOffset(Space);
+	Closeness = Raise = UsualCloseness = KeptCloseness = UsualFreeSec = 0.0;
 	NudgeNowCm = NudgeFromCm = NudgeToCm = NudgeWantedCm = NudgeWaitSec = 0.0;
 	NudgeElapsedSec = 1e6;
 	StairBlend = MurimCoreMath::Clamp(Space.StairDescent, 0.0, 1.0);
-	bHeld = false;
+	bHeld = bUsualSeesAsFar = false;
 }
 
 const FMurimHeroCameraPose& FMurimHeroCameraModel::Step(double DeltaSeconds, const FMurimHeroCameraInput& Input)
@@ -169,7 +170,8 @@ void FMurimHeroCameraModel::SubStep(double StepSec, const FMurimVec3& VelocityCm
 	const double Descent = MurimCoreMath::Clamp(Before.Space.StairDescent, 0.0, 1.0);
 	StairBlend = Approach(StairBlend, Descent, StepSec, StairBlendSec);
 	StepCloseness(StepSec);
-	StepSideOffset(StepSec, ChooseFraming(Before.Space), Before.Space.SideRoomCm);
+	StepSideOffset(StepSec, FittingOffset(Before.Space));
+	StepRaise(StepSec);
 	StepDistance(StepSec, WantedDistance(Before.Space), Descent > 0.5);
 }
 
@@ -245,29 +247,52 @@ void FMurimHeroCameraModel::StepShoulder(double StepSec)
 
 /**
  * Close up, the view is raised and centred. That alone may free the way, over a counter or past a shelf. Taking it back
- * at once would block the way again, for ever. So it is kept until the hero or the view has moved on.
+ * for that would block the way again, for ever. So only the usual view decides. The view stays raised until the usual
+ * one sees about as far for the usual wait, and then goes back to it.
  */
 void FMurimHeroCameraModel::StepCloseness(double StepSec)
 {
-	const double Target = ClosenessAt(Pose.DistanceCm - Pose.NudgeCm);
-	if (Target >= Closeness)
+	const bool bCloser = UsualCloseness >= Closeness;
+	UsualFreeSec = bCloser || !bUsualSeesAsFar ? 0.0 : UsualFreeSec + StepSec;
+	if (!bCloser && UsualFreeSec < Config.ClearWaitSec)
 	{
-		CloseFeetCm = FeetCm;
-		CloseYawDeg = Pose.YawDeg;
+		return;
 	}
-	const bool bMovedOn = LevelLength(FeetCm.X - CloseFeetCm.X, FeetCm.Y - CloseFeetCm.Y) > MovedOnCm ||
-	                      FMath::Abs(MurimCoreMath::ShortestAngleDeltaDeg(CloseYawDeg, Pose.YawDeg)) > MovedOnDeg;
-	if (Target >= Closeness || bMovedOn)
+	// On the way back out the lens is still near her. The view stays raised until it has left, but never rises for it
+	const double Target = bCloser ? UsualCloseness : FMath::Max(UsualCloseness, FMath::Min(Closeness, KeptCloseness));
+	Closeness = Approach(Closeness, Target, StepSec, BlendSec);
+	Closeness = FMath::Abs(Closeness - Target) < SameCloseness ? Target : Closeness;
+}
+
+/** Up together with the centring. Down only once the view is back at its offset, or it would sink into what it passed.
+ */
+void FMurimHeroCameraModel::StepRaise(double StepSec)
+{
+	const bool bBeside = OffsetNowCm > FittingOffset(Before.Space) * (1.0 - Closeness) - BesideCm;
+	if (Closeness >= Raise || bBeside)
 	{
-		Closeness = Approach(Closeness, Target, StepSec, BlendSec);
+		Raise = Approach(Raise, Closeness, StepSec, BlendSec);
+		Raise = Closeness >= Raise || Raise - Closeness < SameCloseness ? Closeness : Raise;
 	}
 }
 
-/** Slides toward the hero as the space beside them runs out, and to the middle when a wall is close behind. */
-void FMurimHeroCameraModel::StepSideOffset(double StepSec, const FMurimHeroCameraFraming& Framing, double SideRoomCm)
+/** Notes how close the usual view would have to come here, whatever the view that is shown has found. */
+void FMurimHeroCameraModel::JudgeUsualView(double SweptCm, double UsualClearCm)
 {
-	const double Fits = FiniteOr(SideRoomCm, 1000.0) - Config.ProbeRadiusCm;
-	const double Target = MurimCoreMath::Clamp(Fits, 0.0, Framing.SideOffsetCm) * (1.0 - Closeness);
+	const auto Distance = [&](double ClearCm, double WholeCm)
+	{ return Pose.WantedDistanceCm * FMath::Min(1.0, ClearCm / FMath::Max(WholeCm, SameReachCm)); };
+	const double Shown = Distance(SweptCm, FullReachCm);
+	const double Usual = UsualClearCm >= 0.0 ? Distance(UsualClearCm, UsualReachCm) : Shown;
+	UsualCloseness = ClosenessAt(Usual);
+	bUsualSeesAsFar = Usual > Shown - AsFarCm;
+	const bool bComingOut = ReachCm < FMath::Min(SweptCm, FullReachCm) - SameReachCm;
+	KeptCloseness = bComingOut ? ClosenessAt(Pose.DistanceCm - Pose.NudgeCm) : 0.0;
+}
+
+/** Slides toward the hero as the space beside them runs out, and to the middle when a wall is close behind. */
+void FMurimHeroCameraModel::StepSideOffset(double StepSec, double FittingCm)
+{
+	const double Target = FittingCm * (1.0 - Closeness);
 	const bool bShrink = Target < OffsetNowCm;
 	const double Next = Approach(OffsetNowCm, Target, StepSec, bShrink ? ShrinkOffsetSec : GrowOffsetSec);
 	OffsetNowCm =
@@ -373,31 +398,53 @@ double FMurimHeroCameraModel::OpacityAt(const FMurimVec3& LensCm) const
 /** Places the wanted lens on its orbit and shows it as if nothing were in the way. */
 void FMurimHeroCameraModel::ProposePose()
 {
-	const double Raised = MurimCoreMath::Lerp(Config.Explore.FollowHeightCm, Config.CloseFollowHeightCm, Closeness);
+	const double Raised = MurimCoreMath::Lerp(Config.Explore.FollowHeightCm, Config.CloseFollowHeightCm, Raise);
 	const double Height = FMath::Max(Raised, Config.Explore.FollowHeightCm + StairRaiseCm * StairBlend);
 	Pose.FollowPointCm = FMurimVec3{FeetCm.X + LagCm.X, FeetCm.Y + LagCm.Y, FeetCm.Z + LagCm.Z + Height};
 	Pose.FovDeg = Options.FovDeg;
 
-	// The whole way from lens to hero stays inside the limit, trailing and offset included.
-	const double Side = OffsetNowCm * ShoulderNow;
-	const double Room = Config.MaxDistanceCm - LevelLength(LagCm.X, LagCm.Y);
-	const double RestCos = MurimCoreMath::LutCosDeg(Config.Explore.RestPitchDeg);
-	const double BoomLimit = FMath::Sqrt(FMath::Max(0.0, Room * Room - Side * Side));
-	const double Boom = FMath::Min(DistanceNowCm / RestCos, BoomLimit);
-	Pose.WantedDistanceCm = Boom * RestCos;
+	MostReachCm = Config.MaxDistanceCm - LevelLength(LagCm.X, LagCm.Y);
+	const FMurimVec3 ToUsual = LensFrom(FittingOffset(Before.Space) * ShoulderNow);
+	const double UsualHeight = Config.Explore.FollowHeightCm + StairRaiseCm * StairBlend;
+	Pose.UsualFollowCm = Pose.FollowPointCm;
+	Pose.UsualFollowCm.Z += UsualHeight - Height;
+	Pose.UsualLensCm = FMurimVec3{Pose.UsualFollowCm.X + ToUsual.X, Pose.UsualFollowCm.Y + ToUsual.Y,
+	                              Pose.UsualFollowCm.Z + ToUsual.Z};
+	UsualReachCm = FullLength(ToUsual.X, ToUsual.Y, ToUsual.Z);
 
-	const double CosYaw = MurimCoreMath::LutCosDeg(Pose.YawDeg);
-	const double SinYaw = MurimCoreMath::LutSinDeg(Pose.YawDeg);
-	const double Level = Boom * MurimCoreMath::LutCosDeg(Pose.PitchDeg);
-	const double Drop = Boom * MurimCoreMath::LutSinDeg(Pose.PitchDeg);
-	ToWantedLensCm = FMurimVec3{-SinYaw * Side - CosYaw * Level, CosYaw * Side - SinYaw * Level, -Drop};
+	const double Side = OffsetNowCm * ShoulderNow;
+	Pose.WantedDistanceCm = BoomFor(Side) * MurimCoreMath::LutCosDeg(Config.Explore.RestPitchDeg);
+	ToWantedLensCm = LensFrom(Side);
 	FullReachCm = FullLength(ToWantedLensCm.X, ToWantedLensCm.Y, ToWantedLensCm.Z);
-	MostReachCm = Room;
 	Pose.NudgeCm = 0.0;
 	ResolvePose(1.0);
 }
 
-const FMurimHeroCameraPose& FMurimHeroCameraModel::CommitResolved(double ClearDistanceCm)
+/** The whole way from lens to hero stays inside the limit, trailing and offset included. */
+double FMurimHeroCameraModel::BoomFor(double SideCm) const
+{
+	const double Limit = FMath::Sqrt(FMath::Max(0.0, MostReachCm * MostReachCm - SideCm * SideCm));
+	return FMath::Min(DistanceNowCm / MurimCoreMath::LutCosDeg(Config.Explore.RestPitchDeg), Limit);
+}
+
+/** From the follow point to the lens at this signed offset, as if nothing were in the way. */
+FMurimVec3 FMurimHeroCameraModel::LensFrom(double SideCm) const
+{
+	const double CosYaw = MurimCoreMath::LutCosDeg(Pose.YawDeg);
+	const double SinYaw = MurimCoreMath::LutSinDeg(Pose.YawDeg);
+	const double Level = BoomFor(SideCm) * MurimCoreMath::LutCosDeg(Pose.PitchDeg);
+	const double Drop = BoomFor(SideCm) * MurimCoreMath::LutSinDeg(Pose.PitchDeg);
+	return FMurimVec3{-SinYaw * SideCm - CosYaw * Level, CosYaw * SideCm - SinYaw * Level, -Drop};
+}
+
+/** As much of the framing's offset as the space beside the hero has room for. */
+double FMurimHeroCameraModel::FittingOffset(const FMurimHeroCameraSpace& Space) const
+{
+	const double Fits = FiniteOr(Space.SideRoomCm, 1000.0) - Config.ProbeRadiusCm;
+	return MurimCoreMath::Clamp(Fits, 0.0, ChooseFraming(Space).SideOffsetCm);
+}
+
+const FMurimHeroCameraPose& FMurimHeroCameraModel::CommitResolved(double ClearDistanceCm, double UsualClearCm)
 {
 	const double Swept = FMath::Max(0.0, FiniteOr(ClearDistanceCm, 0.0));
 	const double Clear = FMath::Min(Swept, FullReachCm);
@@ -419,6 +466,7 @@ const FMurimHeroCameraPose& FMurimHeroCameraModel::CommitResolved(double ClearDi
 	}
 	LimitNudge(Swept);
 	ResolvePose(FullReachCm > SameReachCm ? MurimCoreMath::Clamp(ReachCm / FullReachCm, 0.0, 1.0) : 1.0);
+	JudgeUsualView(Swept, FiniteOr(UsualClearCm, -1.0));
 	return Pose;
 }
 

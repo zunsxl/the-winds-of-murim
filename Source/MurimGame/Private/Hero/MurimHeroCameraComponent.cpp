@@ -336,8 +336,10 @@ void UMurimHeroCameraComponent::LookOnce(double DeltaSeconds, FMurimHeroCameraIn
 	const FVector To = ToLensVector(Pose.WallLensCm);
 	// A little past the lens, so that one sweep also tells how far it may move away out of clutter
 	const FVector Past = To + (To - From).GetSafeNormal() * FMurimHeroCameraModel::MostNudgeCm;
-	const double SweptCm = SweepClear(From, Past);
-	Model.CommitResolved(SweptCm);
+	const double UsualCm =
+	    Model.AsksUsualView() ? SweepClear(ToLensVector(Pose.UsualFollowCm), ToLensVector(Pose.UsualLensCm)) : -1.0;
+	const double SweptCm = SweepClear(From, Past); // Last, so that the report names what stopped this one
+	Model.CommitResolved(SweptCm, UsualCm);
 	LeaveClutterAtRest(DeltaSeconds, SweptCm);
 #if !UE_BUILD_SHIPPING
 	LensCheck.FeetCm = ToLensVector(Input.FeetCm);

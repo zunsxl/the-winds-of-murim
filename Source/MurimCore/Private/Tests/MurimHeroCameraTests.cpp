@@ -786,18 +786,18 @@ bool FMurimHeroCameraNudgeWallsT30Test::RunTest(const FString& Parameters)
 }
 
 // T-CORE-30: Close up, the view is raised and centred, and that alone can free the way over a counter or past a post.
-// It must not take it back while she stands there, or it would go in and out for ever. Once she moves on, the usual
-// framing returns.
+// It must not take it back while the usual way is blocked, or it would go in and out for ever. Once that is free, the
+// usual framing returns.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroCameraLoopT30Test, "Murim.Core.HeroCamera.T_CORE_30_NoPumpingAtRest",
                                  MurimHeroCameraTest::Flags)
 
 bool FMurimHeroCameraLoopT30Test::RunTest(const FString& Parameters)
 {
 	using namespace MurimHeroCameraTest;
-	const auto OverCounter = [](const FMurimHeroCameraPose& Pose)
-	{ return Pose.FollowPointCm.Z < 150.0 ? 90.0 : 1e6; }; // Its top only stops the lower way
-	const auto PastPost = [](const FMurimHeroCameraPose& Pose)
-	{ return FMath::Abs(Pose.WallLensCm.Y - Pose.FollowPointCm.Y) > 12.0 ? 90.0 : 1e6; }; // Only the way aside meets it
+	const auto OverCounter = [](const FMurimVec3& Follow, const FMurimVec3&)
+	{ return Follow.Z < 150.0 ? 90.0 : 1e6; }; // Its top only stops the lower way
+	const auto PastPost = [](const FMurimVec3& Follow, const FMurimVec3& Lens)
+	{ return FMath::Abs(Lens.Y - Follow.Y) > 12.0 ? 90.0 : 1e6; }; // Only the way aside meets it
 	for (const double Dt : TimeSteps)
 	{
 		for (const bool bCounter : {true, false})
@@ -811,8 +811,14 @@ bool FMurimHeroCameraLoopT30Test::RunTest(const FString& Parameters)
 			const auto Look = [&](bool bBlocked)
 			{
 				const FMurimHeroCameraPose& Proposed = Model.Step(Dt, Input);
-				const double Clear = bCounter ? OverCounter(Proposed) : PastPost(Proposed);
-				return Model.CommitResolved(bBlocked ? Clear : 1e6).DistanceCm;
+				const auto Clear = [&](const FMurimVec3& Follow, const FMurimVec3& Lens)
+				{
+					return !bBlocked ? 1e6 : bCounter ? OverCounter(Follow, Lens) : PastPost(Follow, Lens);
+				};
+				return Model
+				    .CommitResolved(Clear(Proposed.FollowPointCm, Proposed.WallLensCm),
+				                    Clear(Proposed.UsualFollowCm, Proposed.UsualLensCm))
+				    .DistanceCm;
 			};
 			for (int32 Frame = 1; Frame <= FMath::RoundToInt32(8.0 / Dt); ++Frame)
 			{
@@ -835,6 +841,141 @@ bool FMurimHeroCameraLoopT30Test::RunTest(const FString& Parameters)
 			          140.0, 0.5);
 			CheckNear(*this, Name + TEXT(": and usual offset"), Model.GetPose().SideOffsetCm, 35.0, 0.5);
 		}
+	}
+	return !HasAnyErrors();
+}
+
+namespace MurimHeroCameraTest
+{
+/** Counts how often a view goes in and comes out again. Moves of up to 30 cm do not count. */
+struct FStrokes
+{
+	int32 In = 0;
+	double NearestCm = 1e6;
+	double TurnCm = 0.0; // The farthest since it came out, or the nearest since it went in
+	bool bOut = true;
+
+	void Add(double DistanceCm)
+	{
+		NearestCm = FMath::Min(NearestCm, DistanceCm);
+		TurnCm = bOut ? FMath::Max(TurnCm, DistanceCm) : FMath::Min(TurnCm, DistanceCm);
+		if (FMath::Abs(DistanceCm - TurnCm) > 30.0)
+		{
+			In += bOut ? 1 : 0;
+			bOut = !bOut;
+			TurnCm = DistanceCm;
+		}
+	}
+};
+
+/** She stands or walks in front of a long low wall that is 80 cm behind her, and looks about. */
+struct FLowWall
+{
+	FLowWall(double InTopCm, double InDt) : TopCm(InTopCm), Dt(InDt)
+	{
+		Model.Snap(Input.FeetCm, 0.0);
+		Run(1.0);
+		Strokes = FStrokes{};
+	}
+
+	double Clear(const FMurimVec3& From, const FMurimVec3& To) const
+	{
+		const double Whole = Gap(From, To);
+		double At = 0.0;
+		while (At < Whole)
+		{
+			const double Share = At / Whole;
+			const double OutX = FMath::Abs(From.X + (To.X - From.X) * Share + 90.0) - 10.0;
+			const double OutZ = From.Z + (To.Z - From.Z) * Share - TopCm;
+			const double Room =
+			    FMath::Sqrt(FMath::Square(FMath::Max(OutX, 0.0)) + FMath::Square(FMath::Max(OutZ, 0.0))) - 18.0;
+			if (Room < 0.001)
+			{
+				return At;
+			}
+			At += FMath::Max(Room, 0.001);
+		}
+		return Whole;
+	}
+
+	void Run(double Seconds, double SpeedCmPerSec = 0.0, double TurnDegPerSec = 0.0, double TiltDegPerSec = 0.0)
+	{
+		// The world is asked 120 times a second at every frame rate, as the component does
+		const int32 Looks = FMath::RoundToInt32(120.0 * Dt);
+		for (int32 Left = FMath::RoundToInt32(Seconds / Dt); Left > 0; --Left)
+		{
+			for (int32 Look = 0; Look < Looks; ++Look)
+			{
+				Input.FeetCm.Y += SpeedCmPerSec * Dt / Looks;
+				Input.MouseDeltaXCounts = TurnDegPerSec * Dt / Looks / 0.14;
+				Input.MouseDeltaYCounts = -TiltDegPerSec * Dt / Looks / 0.14;
+				const FMurimHeroCameraPose& Proposed = Model.Step(Dt / Looks, Input);
+				Model.CommitResolved(Clear(Proposed.FollowPointCm, Proposed.WallLensCm),
+				                     Clear(Proposed.UsualFollowCm, Proposed.UsualLensCm));
+				Input.bSwapShoulder = false;
+			}
+			Strokes.Add(Model.GetPose().DistanceCm);
+		}
+	}
+
+	double TopCm;
+	double Dt;
+	FMurimHeroCameraModel Model;
+	FMurimHeroCameraInput Input;
+	FStrokes Strokes;
+};
+} // namespace MurimHeroCameraTest
+
+// T-CORE-30: "Never pump" (docs/camera-baseline.md) while she moves on beside what she sees over, and while the view
+// turns before it. Looking up and level again, or changing the shoulder, brings the usual framing back.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroCameraMovingT30Test, "Murim.Core.HeroCamera.T_CORE_30_NoPumpingOnTheMove",
+                                 MurimHeroCameraTest::Flags)
+
+bool FMurimHeroCameraMovingT30Test::RunTest(const FString& Parameters)
+{
+	using namespace MurimHeroCameraTest;
+	for (const double Dt : TimeSteps)
+	{
+		for (const double Speed : {140.0, 380.0, 590.0})
+		{
+			FLowWall Walk(130.0, Dt);
+			Walk.Run(4.0, Speed);
+			TestEqual(At(*FString::Printf(TEXT("Along a 130 cm wall at %.0f cm/s: goes in"), Speed), Dt),
+			          Walk.Strokes.In, 0);
+			TestTrue(At(TEXT("and sees over it"), Dt), Walk.Model.GetPose().DistanceCm > 345.0);
+		}
+		for (const double Turn : {20.0, 45.0, 90.0})
+		{
+			FLowWall Stand(130.0, Dt);
+			Stand.Run(120.0 / Turn, 0.0, Turn);
+			Stand.Run(1.5);
+			TestTrue(At(*FString::Printf(TEXT("Turning before it at %.0f degrees a second: goes in %d times"), Turn,
+			                             Stand.Strokes.In),
+			            Dt),
+			         Stand.Strokes.In <= 1);
+		}
+
+		FLowWall Look(110.0, Dt);
+		CheckNear(*this, At(TEXT("Level over 110 cm"), Dt), Look.Model.GetPose().DistanceCm, 350.0, 0.5);
+		Look.Run(0.5, 0.0, 0.0, 66.0);
+		Look.Run(1.0);
+		TestTrue(At(TEXT("Looking up brings the lens close"), Dt), Look.Model.GetPose().DistanceCm < 100.0);
+		Look.Run(0.5, 0.0, 0.0, -66.0);
+		Look.Run(3.0);
+		CheckNear(*this, At(TEXT("Level again: usual height"), Dt), Look.Model.GetPose().FollowPointCm.Z, 140.0, 0.5);
+		CheckNear(*this, At(TEXT("and usual offset"), Dt), Look.Model.GetPose().SideOffsetCm, 75.0, 0.5);
+		Look.Input.bSwapShoulder = true;
+		Look.Run(3.0);
+		CheckNear(*this, At(TEXT("and the other shoulder"), Dt), Look.Model.GetPose().SideOffsetCm, -75.0, 0.5);
+
+		FLowWall Held(130.0, Dt);
+		Held.Input.bSwapShoulder = true;
+		Held.Run(2.0);
+		TestEqual(At(TEXT("Swapping while the wall holds the view up: goes in"), Dt), Held.Strokes.In, 0);
+		Held.Input.FeetCm.X += 1000.0;
+		Held.Run(3.0);
+		CheckNear(*this, At(TEXT("away from it: the other shoulder"), Dt), Held.Model.GetPose().SideOffsetCm, -75.0,
+		          0.5);
 	}
 	return !HasAnyErrors();
 }

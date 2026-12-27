@@ -4,6 +4,7 @@ import json
 import math
 import tempfile
 import unittest
+import unittest.mock
 from pathlib import Path
 
 import import_hero_animations as clips
@@ -88,6 +89,40 @@ class HeroClips(unittest.TestCase):
                 path.write_text(json.dumps({"clips": data}), encoding="utf8")
                 with self.assertRaises(ValueError):
                     clips.load_wanted(path, self.rows)
+
+    def test_old_clips_return_when_an_import_fails(self):
+        rows = self.rows[:2]
+        names = [f"{row['asset']}.uasset" for row in rows]
+        for good in (True, False):
+            with self.subTest(good=good), tempfile.TemporaryDirectory() as place:
+                folder, aside = Path(place) / "clips", Path(place) / "aside"
+                folder.mkdir()
+                for name in names:
+                    (folder / name).write_text("old")
+
+                def run(steps):
+                    self.assertEqual((steps, list(folder.iterdir())), (["import"], []))
+                    for name in names[:None if good else 1]:
+                        (folder / name).write_text("new")
+                    return good
+
+                self.assertEqual(clips.replace_clips(rows, run, folder, aside), good)
+                self.assertEqual({(folder / name).read_text() for name in names}, {"new" if good else "old"})
+                self.assertEqual(list(aside.iterdir()), [])
+
+    def test_an_interrupted_import_is_not_overwritten(self):
+        with tempfile.TemporaryDirectory() as place:
+            (Path(place) / "A_HuaYan_Walk.uasset").write_text("old")
+            with self.assertRaises(SystemExit):
+                clips.replace_clips(self.rows, lambda steps: True, Path(place) / "none", Path(place))
+
+    def test_waiting_for_clips_in_use(self):
+        with tempfile.TemporaryDirectory() as place:
+            file = Path(place) / "clip.uasset"
+            file.write_text("old")
+            clips.wait_until_free([file], 0.)
+            with unittest.mock.patch.object(Path, "open", side_effect=PermissionError), self.assertRaises(SystemExit):
+                clips.wait_until_free([file], 0., 0.)
 
     def test_missing_files_are_named(self):
         with tempfile.TemporaryDirectory() as folder:

@@ -1368,6 +1368,169 @@ bool FMurimHeroCameraFadeT46Test::RunTest(const FString& Parameters)
 	return !HasAnyErrors();
 }
 
+namespace MurimHeroCameraRuntimeTest
+{
+/** Counts how often a view goes in and comes out again. Moves of up to 30 cm do not count. */
+struct FStrokes
+{
+	int32 In = 0;
+	double NearestCm = 1e6;
+	double TurnCm = 0.0; // The farthest since it came out, or the nearest since it went in
+	bool bOut = true;
+
+	void Add(double DistanceCm)
+	{
+		NearestCm = FMath::Min(NearestCm, DistanceCm);
+		TurnCm = bOut ? FMath::Max(TurnCm, DistanceCm) : FMath::Min(TurnCm, DistanceCm);
+		if (FMath::Abs(DistanceCm - TurnCm) > 30.0)
+		{
+			In += bOut ? 1 : 0;
+			bOut = !bOut;
+			TurnCm = DistanceCm;
+		}
+	}
+};
+
+/** Moves her and the view evenly and counts how often the view goes in. */
+FStrokes Move(FSet& Set, const FVector& VelocityCmPerSec, double TurnDegPerSec, double Seconds, int32 Fps)
+{
+	FStrokes Strokes;
+	Strokes.Add(Set.Camera->GetPose().DistanceCm);
+	const FVector From = Set.Feet;
+	for (int32 Frame = 1; Frame <= FMath::RoundToInt32(Seconds * Fps); ++Frame)
+	{
+		Set.MoveBody(From + VelocityCmPerSec * (static_cast<double>(Frame) / Fps));
+		Strokes.Add(Set.Step(TurnDegPerSec / Fps, 1.0 / Fps).DistanceCm);
+	}
+	return Strokes;
+}
+
+/** Tilts the view by this much in half a second and waits. */
+void Tilt(FSet& Set, double UpDeg, double WaitSec)
+{
+	for (int32 Frame = 0; Frame < 30; ++Frame)
+	{
+		Set.Camera->AddLookCounts(0.0, -UpDeg / 30.0 / FMurimHeroCameraConfig{}.MouseDegPerCount);
+		Set.Step();
+	}
+	Set.Settle(WaitSec);
+}
+} // namespace MurimHeroCameraRuntimeTest
+
+// T-ENG-44: "Never pump" (docs/camera-baseline.md) while she walks along what the raised view sees over, past the
+// city's own stove, and while the view turns before a low wall. One obstacle, one way in and one way out.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroCameraMovingT44Test, "Murim.Runtime.HeroCamera.T_ENG_44_NoPumpingOnTheMove",
+                                 MurimHeroCameraRuntimeTest::Flags)
+
+bool FMurimHeroCameraMovingT44Test::RunTest(const FString& Parameters)
+{
+	using namespace MurimHeroCameraRuntimeTest;
+	FSet Low;
+	FSet Shop;
+	if (!TestTrue(TEXT("Worlds"), Low.Init() && Shop.Init()))
+	{
+		return false;
+	}
+	Low.Box(FVector(-90.0, 0.0, 65.0), FVector(10.0, 2000.0, 65.0)); // 130 cm high, 80 cm behind her
+	const UStaticMeshComponent* Stove = AddCityPiece(Shop.Scope.World, TEXT("Furniture/SM_Stove_Range"));
+	if (!TestNotNull(TEXT("SM_Stove_Range"), Stove))
+	{
+		return false;
+	}
+	AMurimInteriorShelterVolume* Dry = Shop.Scope.World->SpawnActor<AMurimInteriorShelterVolume>();
+	Dry->ConfigureShelterBox(TEXT("TestShop"), FVector(0.0, 0.0, 150.0), FVector(900.0, 900.0, 160.0));
+	const FBox Bounds = Stove->Bounds.GetBox();
+	for (const int32 Fps : {30, 60, 120})
+	{
+		for (const double Speed : {140.0, 380.0})
+		{
+			const FString Pace = FString::Printf(TEXT(" at %.0f cm/s and %d fps: "), Speed, Fps);
+			Low.Place(FVector(0.0, -760.0, 0.0), 0.0);
+			Low.Settle(1.0);
+			const FStrokes Along = Move(Low, FVector(0.0, Speed, 0.0), 0.0, 4.0, Fps);
+			TestTrue(TEXT("T-ENG-44 along a 130 cm wall") + Pace +
+			             FString::Printf(TEXT("goes in %d times, nearest %.0f cm"), Along.In, Along.NearestCm),
+			         Along.In == 0);
+
+			for (const double GapCm : {5.5, 45.0}) // From her side to its front, which is behind her
+			{
+				Shop.Place(FVector(-350.0, Bounds.Min.Y - 34.5 - GapCm, 0.0), -90.0);
+				Shop.Settle(1.0);
+				const FStrokes Past = Move(Shop, FVector(Speed, 0.0, 0.0), 0.0, 700.0 / Speed, Fps);
+				TestTrue(TEXT("T-ENG-44 past the stove") + Pace +
+				             FString::Printf(TEXT("goes in %d times, nearest %.0f cm"), Past.In, Past.NearestCm),
+				         Past.In == 1 && Past.bOut);
+			}
+		}
+		for (const double Turn : {20.0, 45.0, 90.0})
+		{
+			Low.Place(FVector::ZeroVector, -60.0);
+			Low.Settle(1.0);
+			const FStrokes Turned = Move(Low, FVector::ZeroVector, Turn, 120.0 / Turn, Fps);
+			TestTrue(
+			    FString::Printf(TEXT("T-ENG-44 turning before the wall at %.0f degrees a second and %d fps: goes in ")
+			                        TEXT("%d times, nearest %.0f cm"),
+			                    Turn, Fps, Turned.In, Turned.NearestCm),
+			    Turned.In <= 1);
+		}
+	}
+	return !HasAnyErrors();
+}
+
+// T-ENG-44: The raised and centred view of close quarters ends as soon as the usual one is free. A look up and level
+// again must not leave it on, and the other shoulder must show.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroCameraLookUpT44Test, "Murim.Runtime.HeroCamera.T_ENG_44_LookUpAndBack",
+                                 MurimHeroCameraRuntimeTest::Flags)
+
+bool FMurimHeroCameraLookUpT44Test::RunTest(const FString& Parameters)
+{
+	using namespace MurimHeroCameraRuntimeTest;
+	const auto CheckUsual = [this](const FSet& Set, const TCHAR* When, double SideCm)
+	{
+		const FMurimHeroCameraPose& Pose = Set.Camera->GetPose();
+		TestTrue(FString::Printf(TEXT("T-ENG-44 %s: %.0f cm away, %.1f aside, looks from %.1f"), When, Pose.DistanceCm,
+		                         Pose.SideOffsetCm, Pose.FollowPointCm.Z),
+		         FMath::IsNearlyEqual(Pose.DistanceCm, 350.0, 1.0) &&
+		             FMath::IsNearlyEqual(Pose.SideOffsetCm, SideCm, 1.0) &&
+		             FMath::IsNearlyEqual(Pose.FollowPointCm.Z, 140.0, 1.0));
+	};
+	FMurimHeroCameraOptions Left; // Not by the key, which would save it for every other test
+	Left.bLeftShoulder = true;
+	FSet Look;
+	FSet Held;
+	if (!TestTrue(TEXT("Worlds"), Look.Init() && Held.Init()))
+	{
+		return false;
+	}
+	Look.Box(FVector(-110.0, 0.0, 55.0), FVector(10.0, 600.0, 55.0)); // 110 cm high, a metre behind her
+	Look.Place(FVector::ZeroVector, 0.0);
+	Look.Settle();
+	CheckUsual(Look, TEXT("level over 110 cm"), 75.0);
+	Tilt(Look, 33.0, 1.0);
+	const double UpCm = Look.Camera->GetPose().DistanceCm;
+	TestTrue(FString::Printf(TEXT("T-ENG-44 looking up brings the lens to %.0f cm"), UpCm), UpCm < 100.0);
+	Tilt(Look, -33.0, 3.0);
+	CheckUsual(Look, TEXT("level again"), 75.0);
+	Look.Camera->SetOptions(Left);
+	Look.Settle(3.0);
+	CheckUsual(Look, TEXT("the other shoulder"), -75.0);
+
+	Held.Box(FVector(-90.0, 0.0, 65.0), FVector(10.0, 600.0, 65.0)); // 130 cm high. Only the raised view sees over it
+	Held.Place(FVector::ZeroVector, 0.0);
+	Held.Settle();
+	const double RaisedCm = Held.Camera->GetPose().FollowPointCm.Z;
+	TestTrue(FString::Printf(TEXT("T-ENG-44 a 130 cm wall holds the view up at %.1f cm"), RaisedCm), RaisedCm > 150.0);
+	Held.Camera->SetOptions(Left);
+	const FStrokes Swapped = Move(Held, FVector::ZeroVector, 0.0, 2.0, 60);
+	TestTrue(FString::Printf(TEXT("T-ENG-44 swapping while it does: goes in %d times, nearest %.0f cm"), Swapped.In,
+	                         Swapped.NearestCm),
+	         Swapped.In == 0);
+	Move(Held, FVector(380.0, 0.0, 0.0), 0.0, 2.0, 60);
+	Held.Settle(3.0);
+	CheckUsual(Held, TEXT("away from the wall, the other shoulder"), -75.0);
+	return !HasAnyErrors();
+}
+
 // T-ENG-46: The city's own lamp post, training post, tree and open shelf let the lens by. A house wall, a cabinet and a
 // shelf with a back do not.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroCameraClutterT46Test, "Murim.Runtime.HeroCamera.T_ENG_46_PostsAndSettings",
@@ -1377,12 +1540,10 @@ bool FMurimHeroCameraClutterT46Test::RunTest(const FString& Parameters)
 {
 	using namespace MurimHeroCameraRuntimeTest;
 	const TPair<const TCHAR*, bool> Pieces[] = {
-	    {TEXT("Street/SM_Lamp_Post"), false},
-	    {TEXT("Furniture/SM_Post_Training"), false}, // Tall and slim
-	    {TEXT("Furniture/SM_Cabinet_Tall"), true},   // As tall and wide as she is
-	    {TEXT("Furniture/SM_Shelf_Books"), true},
-	    {TEXT("Furniture/SM_Shelf_Tall"), false}, // As big, but open   {TEXT("Plants/SM_Tree_Street_A"), false},
-	    {TEXT("Houses/SM_House_D3_49"), true}};
+	    {TEXT("Street/SM_Lamp_Post"), false},      {TEXT("Furniture/SM_Post_Training"), false}, // Tall and slim
+	    {TEXT("Furniture/SM_Cabinet_Tall"), true}, // As tall and wide as she is
+	    {TEXT("Furniture/SM_Shelf_Books"), true},  {TEXT("Furniture/SM_Shelf_Tall"), false}, // As big, but open
+	    {TEXT("Plants/SM_Tree_Street_A"), false},  {TEXT("Houses/SM_House_D3_49"), true}};
 	for (const TPair<const TCHAR*, bool>& Kind : Pieces)
 	{
 		FSet Set;

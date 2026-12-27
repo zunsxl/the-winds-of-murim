@@ -18,9 +18,9 @@ struct MURIMCORE_API FMurimHeroCameraOptions
 struct MURIMCORE_API FMurimHeroCameraSpace
 {
 	bool bIndoors = false;
-	double SideRoomCm = 1000.0; // Clear distance beside the hero on the shoulder in use, probe included
+	double SideRoomCm = 1000.0;  // Clear distance beside the hero on the shoulder in use, probe included
 	double ClutterNudgeCm = 0.0; // The move that frees a lens at rest in a post. Positive is away from the hero
-	double StairDescent = 0.0;  // 0 to 1 while the hero walks down a flight that rises behind them
+	double StairDescent = 0.0;   // 0 to 1 while the hero walks down a flight that rises behind them
 };
 
 struct MURIMCORE_API FMurimHeroCameraInput
@@ -45,8 +45,10 @@ struct MURIMCORE_API FMurimHeroCameraPose
 	double DistanceCm = 350.0;
 	double WantedDistanceCm = 350.0; // The same before walls
 	double SideOffsetCm = 75.0;      // Signed. Positive puts the lens to the hero's right
+	FMurimVec3 UsualFollowCm; // The same view neither raised nor centred. Ask the world about it while AsksUsualView
+	FMurimVec3 UsualLensCm;
 	FMurimVec3 WallLensCm; // Where walls alone leave the lens, before NudgeCm. Sweep along the way to this one
-	double NudgeCm = 0.0; // Out of clutter, on the line from the follow point. Positive is away from the hero
+	double NudgeCm = 0.0;  // Out of clutter, on the line from the follow point. Positive is away from the hero
 	double HeroOpacity = 1.0;
 	bool bPulledIn = false;
 	bool bAutoTurning = false;
@@ -68,15 +70,31 @@ public:
 
 	const FMurimHeroCameraPose& Step(double DeltaSeconds, const FMurimHeroCameraInput& Input);
 	/**
-	 * The clear distance from FollowPointCm toward the WallLensCm that Step proposed, for the centre of the probe. It may
-	 * go on past that place, which is the room for a move away from the hero. Pulls in at once and eases back out. Call it
-	 * after every Step. Until then the pose is the proposal.
+	 * The clear distance from FollowPointCm toward the WallLensCm that Step proposed, for the centre of the probe. It
+	 * may go on past that place, which is the room for a move away from the hero. Pulls in at once and eases back out.
+	 * Call it after every Step. Until then the pose is the proposal.
+	 *
+	 * UsualClearCm is the same from UsualFollowCm toward UsualLensCm. Leave it out only when AsksUsualView is false.
 	 */
-	const FMurimHeroCameraPose& CommitResolved(double ClearDistanceCm);
+	const FMurimHeroCameraPose& CommitResolved(double ClearDistanceCm, double UsualClearCm = -1.0);
+	/** True after a Step that shows the raised or centred view of close quarters. */
+	bool AsksUsualView() const
+	{
+		return Raise > 0.0;
+	}
 
-	const FMurimHeroCameraPose& GetPose() const { return Pose; }
-	const FMurimHeroCameraConfig& GetConfig() const { return Config; }
-	const FMurimHeroCameraOptions& GetOptions() const { return Options; }
+	const FMurimHeroCameraPose& GetPose() const
+	{
+		return Pose;
+	}
+	const FMurimHeroCameraConfig& GetConfig() const
+	{
+		return Config;
+	}
+	const FMurimHeroCameraOptions& GetOptions() const
+	{
+		return Options;
+	}
 
 private:
 	void ApplyLook(const FMurimHeroCameraInput& Input);
@@ -86,7 +104,9 @@ private:
 	void StepRecenter(double StepSec, const FMurimHeroCameraInput& Input);
 	void StepShoulder(double StepSec);
 	void StepCloseness(double StepSec);
-	void StepSideOffset(double StepSec, const FMurimHeroCameraFraming& Framing, double SideRoomCm);
+	void StepRaise(double StepSec);
+	void JudgeUsualView(double SweptCm, double UsualClearCm);
+	void StepSideOffset(double StepSec, double FittingCm);
 	void StepDistance(double StepSec, double TargetCm, bool bNoWait);
 	void StepNudge(double StepSec, double TargetCm);
 	void EaseReachOut(double ClearCm);
@@ -97,6 +117,9 @@ private:
 
 	const FMurimHeroCameraFraming& ChooseFraming(const FMurimHeroCameraSpace& Space) const;
 	double WantedDistance(const FMurimHeroCameraSpace& Space) const;
+	double FittingOffset(const FMurimHeroCameraSpace& Space) const;
+	double BoomFor(double SideCm) const;
+	FMurimVec3 LensFrom(double SideCm) const;
 	double ClosenessAt(double DistanceCm) const;
 	double OpacityAt(const FMurimVec3& LensCm) const;
 
@@ -139,15 +162,19 @@ private:
 	double NudgeElapsedSec = 1e6;
 	double MostReachCm = 600.0;
 
-	double Closeness = 0.0; // 0 to 1 as the lens comes nearer than CloseDistanceCm
-	FMurimVec3 CloseFeetCm; // Where she stood and looked when the view last came closer
-	double CloseYawDeg = 0.0;
+	double Closeness = 0.0;      // 0 to 1 as the lens comes nearer than CloseDistanceCm
+	double Raise = 0.0;          // The part of it that lifts the view. Never less than Closeness
+	double UsualCloseness = 0.0; // What the usual view would need here, by the last look
+	double KeptCloseness = 0.0;  // What the way back out still needs
+	bool bUsualSeesAsFar = false;
+	double UsualFreeSec = 0.0; // For how long the usual view has needed less than is shown
 	double StairBlend = 0.0;
 
 	FMurimVec3 ToWantedLensCm;  // From the follow point
 	double FullReachCm = 350.0; // Follow point to the wanted lens
-	double ReachCm = 350.0;     // and how much of it is in use
+	double UsualReachCm = 350.0;
+	double ReachCm = 350.0; // and how much of it is in use
 	double ReachFromCm = 350.0;
 	double SinceClearSec = -1.0; // Negative while the view is blocked
-	bool bHeld = false; // Something is, or was just now, in the way
+	bool bHeld = false;          // Something is, or was just now, in the way
 };

@@ -14,6 +14,7 @@ import math
 import os
 import subprocess
 import sys
+import time
 import traceback
 from pathlib import Path
 
@@ -22,6 +23,8 @@ STAGE = ROOT / "Staging/Characters/HuaYan/Animations"
 FACTS = ROOT / "Content/Data/HeroAnimation.json"
 JOINTS = STAGE / "joints.json"
 REPORT = STAGE / "unreal.json"
+CONTENT = ROOT / "Content/Characters/HuaYan/Animations"
+ASIDE = ROOT / "Saved/HeroTeam/animation/replaced_clips"
 FOLDER = "/Game/Characters/HuaYan/Animations"
 SKELETON = "/Game/Characters/HuaYan/SKEL_HuaYan"
 MESH = "/Game/Characters/HuaYan/SK_HuaYan"
@@ -132,12 +135,60 @@ def launch(steps: list[str]) -> bool:
     return good
 
 
+def wait_until_free(files: list[Path], limit_sec: float = 1800., pause_sec: float = 5.) -> None:
+    """A game run from a linked build folder reads these very files. Let it finish instead of failing half way."""
+    end, told = time.monotonic() + limit_sec, False
+    while True:
+        try:
+            for file in files:
+                with file.open("r+b"):
+                    pass
+            return
+        except PermissionError:
+            if time.monotonic() > end:
+                raise SystemExit("Another program still uses the clips. Nothing was changed") from None
+            if not told:
+                print("[CLIPS] another program uses the clips, waiting", flush=True)
+                told = True
+            time.sleep(pause_sec)
+
+
+def replace_clips(clips: list[dict], run, folder: Path = CONTENT, aside: Path = ASIDE) -> bool:
+    """Import into an empty folder, and bring the old clips back if anything goes wrong.
+
+    Importing over a saved clip keeps the settings stored in it.
+    """
+    names = [f"{c['asset']}.uasset" for c in clips]
+    if aside.exists() and any(aside.iterdir()):
+        raise SystemExit(f"{aside} still holds clips from an interrupted import. Put them back or delete them first")
+    aside.mkdir(parents=True, exist_ok=True)
+    wait_until_free([folder / name for name in names if (folder / name).is_file()])
+    moved, good = [], False
+    try:
+        for name in names:
+            if (folder / name).is_file():
+                os.replace(folder / name, aside / name)  # one step on the same drive, never a half copy
+                moved.append(name)
+        good = run(["import"]) and all((folder / name).is_file() for name in names)
+    finally:
+        for name in moved:
+            if good:
+                (aside / name).unlink()
+            else:
+                (folder / name).unlink(missing_ok=True)
+                os.replace(aside / name, folder / name)
+    return good
+
+
 def main(argument: str = "") -> int:
     clips = load_facts()
     sessions = plan(argument)
     if absent := missing(clips):
         raise SystemExit(f"Run tools/dcc/hero/animation first. Missing {absent}")
-    return 0 if all(launch(steps) for steps in sessions) else 1
+    for steps in sessions:
+        if not (replace_clips(clips, launch) if steps == ["import"] else launch(steps)):
+            return 1
+    return 0
 
 
 # Everything below runs inside Unreal.
@@ -174,10 +225,8 @@ def step_import(clips: list[dict]) -> None:
     if not isinstance(skeleton, ue.Skeleton):
         raise RuntimeError("Missing " + SKELETON + ". Run import_hero_character.py first")
     for row in clips:
-        # Importing over a saved clip keeps the settings stored in it, whatever the task asks for. Start from nothing.
-        path = f"{FOLDER}/{row['asset']}"
-        if ue.EditorAssetLibrary.does_asset_exist(path) and not ue.EditorAssetLibrary.delete_asset(path):
-            raise RuntimeError("Could not replace " + path)
+        if ue.EditorAssetLibrary.does_asset_exist(f"{FOLDER}/{row['asset']}"):
+            raise RuntimeError(row["asset"] + " should have been moved aside first")
         clip = import_clip(row["asset"], skeleton)
         clip.set_editor_property("enable_root_motion", False)
         if not ue.EditorAssetLibrary.save_loaded_asset(clip, only_if_is_dirty=False):
