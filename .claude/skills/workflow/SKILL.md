@@ -4,7 +4,7 @@ description: >-
   Inspects and configures The Winds of Murim's multi-model workflow settings in
   .agents/orchestrator.json. Supports `$workflow models` (or `/workflow models`)
   to view and update provider, model, and effort assignments for development,
-  the Issues Pipeline and the Release Pipeline.
+  the Issues Pipeline, the Release Pipeline and the Verification Pipeline.
 ---
 
 # Workflow Configuration (`$workflow`)
@@ -15,7 +15,7 @@ Manage `.agents/orchestrator.json` for **The Winds of Murim** without hand-editi
 
 | Invocation | Behavior |
 | --- | --- |
-| `$workflow` or `$workflow status` | Show worker and coordinator models, quality gates, the worker limit and the tech debt file. Look up each pipeline's own `trigger.webhookTaskId` with `list_scheduled_tasks` and report their statuses separately. |
+| `$workflow` or `$workflow status` | Show worker and coordinator models, quality gates, the worker limit and the tech debt file. Look up each pipeline's own `trigger.webhookTaskId` with `list_scheduled_tasks` and the Verification Pipeline's `schedule.taskId`, and report their statuses separately. An empty `schedule.taskId` means the nightly task does not exist yet. |
 | `$workflow models` | Interactive model-routing configurator: inspects current assignments and the live T3 Code provider catalog (`orchestrator_capabilities`), then lets the user change any role's provider, model, or options. |
 | `$workflow models <inline changes>` | Direct update mode (e.g., `$workflow models releasePipeline.remediation.implementer=claude-opus-5-6 high`, `$workflow models releasePipeline.remediation.technical-artist.fallback=claude-opus-5-6 high`). Validates against `orchestrator_capabilities`, writes `.agents/orchestrator.json`, and prints the updated table. |
 
@@ -36,7 +36,14 @@ Every role slot maps directly into `.agents/orchestrator.json`:
   - `releasePipeline.remediation.technical-artist` fixes findings in 3D models, art, materials, effects and lighting.
   - `releasePipeline.remediation.implementer` fixes everything else: systems, mechanics, controls, tools, data and tests.
   - `releasePipeline.escalation` resolves conflicts with `main` so that the PR can merge. Its `maxRounds` limits the tries in one thread.
-- **Optional fallback slots:** Append `.fallback` to any worker or remediation slot (e.g., `releasePipeline.remediation.technical-artist.fallback`) to configure an explicit fallback provider/model/options entry.
+- **Verification Pipeline (`verification-pipeline`):**
+  - `verificationPipeline.coordinator` runs the nightly audit, opens its PR and merges it.
+  - `verificationPipeline.council.codex`, `.council.antigravity` and `.council.claude` review the day's code and vote on each other's findings. The three seats must stay on three different providers and have no fallback.
+  - `verificationPipeline.artAudit.auditor` looks at pictures of the running game and reports art defects.
+  - `verificationPipeline.remediation.technical-artist` and `verificationPipeline.remediation.implementer` fix the findings, split as in the Release Pipeline.
+  - `verificationPipeline.escalation` resolves conflicts between the nightly PR and `main`.
+  - These settings leave the Release Pipeline and the Issues Pipeline unchanged.
+- **Optional fallback slots:** Append `.fallback` to any slot except a council seat (e.g., `releasePipeline.remediation.technical-artist.fallback`) to configure an explicit fallback provider/model/options entry.
 
 ## Execution Steps for `$workflow models`
 

@@ -578,6 +578,41 @@ class TestRepoHygieneGate(unittest.TestCase):
             self.assertEqual(rep_bad.decision, "FAIL")
             self.assertTrue(any("fallback" in f.message for f in rep_bad.findings))
 
+    def test_rh5_validates_the_verification_pipeline_when_present(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            repo = Path(td)
+            cfg = _create_valid_agent_config(repo)
+            release = cfg["releasePipeline"]
+            role = release["remediation"]["implementer"]
+            nightly = {
+                "coordinator": release["coordinator"],
+                "council": {"seats": {"codex": release["coordinator"]}, "rolePrompt": role["rolePrompt"]},
+                "artAudit": {"auditor": role},
+                "remediation": {"implementer": {**role, "fallback": release["coordinator"]}},
+                "escalation": role,
+            }
+
+            def messages(section: object) -> str:
+                content = {**cfg, "verificationPipeline": section}
+                _write(repo / ".agents" / "orchestrator.json", json.dumps(content, indent=2) + "\n")
+                return " ".join(f.message for f in run_repo_hygiene_gate(repo).findings if f.check_id == "RH-5")
+
+            self.assertEqual(messages(nightly), "")
+            missing = {**role, "rolePrompt": "missing.md"}
+            for section, expected in (
+                (None, "`verificationPipeline` must be"),
+                ({**nightly, "coordinator": None}, "verificationPipeline.coordinator"),
+                ({**nightly, "council": {}}, "verificationPipeline.council.seats"),
+                ({**nightly, "council": {"seats": {"codex": {}}, "rolePrompt": role["rolePrompt"]}}, "council.codex: missing"),
+                ({**nightly, "council": {**nightly["council"], "rolePrompt": "missing.md"}}, "council.rolePrompt"),
+                ({**nightly, "artAudit": {"auditor": missing}}, "artAudit.auditor.rolePrompt"),
+                ({**nightly, "escalation": missing}, "verificationPipeline.escalation.rolePrompt"),
+                ({**nightly, "remediation": {}}, "verificationPipeline.remediation"),
+                ({**nightly, "remediation": {"implementer": {**role, "fallback": {}}}}, "remediation.implementer.fallback"),
+            ):
+                with self.subTest(expected=expected):
+                    self.assertIn(expected, messages(section))
+
     def test_rh3_zero_byte_lfs_tracked_file_passes(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             repo = Path(td)
