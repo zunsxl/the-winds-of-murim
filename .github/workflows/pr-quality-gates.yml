@@ -9,7 +9,10 @@ on:
   pull_request:
     branches: [main]
     types: [opened, synchronize, reopened, ready_for_review]
-  # GitHub runs nothing for a PR that conflicts with main. The sweep starts its gates.
+  # GitHub runs nothing for a PR that conflicts with main. The sweep starts its gates and wakes T3 for PRs
+  # that got stuck. It runs when main moves, and on a schedule that GitHub may delay by an hour or more.
+  push:
+    branches: [main]
   schedule:
     - cron: "7,37 * * * *"
   workflow_dispatch:
@@ -107,12 +110,11 @@ jobs:
             --event "$GITHUB_EVENT_NAME" --draft "$DRAFT" --out gate-report.json
 
       - name: Save the findings
-        if: ${{ !cancelled() && steps.gate.outcome != 'skipped' }}
+        if: ${{ !cancelled() && (steps.gate.outputs.result == 'clean' || steps.gate.outputs.result == 'findings') }}
         uses: actions/upload-artifact@v4
         with:
           name: gate-report-${{ steps.pr.outputs.sha }}
           path: gate-report.json
-          if-no-files-found: ignore
           retention-days: 90
 
   # A separate runner, so the webhook secret never sits beside code from the PR.
@@ -142,7 +144,7 @@ jobs:
 
   sweep:
     name: Find PRs GitHub skipped
-    if: github.event_name == 'schedule'
+    if: github.event_name == 'schedule' || github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

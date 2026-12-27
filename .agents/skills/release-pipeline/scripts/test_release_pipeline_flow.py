@@ -91,7 +91,9 @@ class NextTest(FlowCase):
         step = self.run_flow("next")
         self.assertEqual((step["action"], step["expectedHeadSha"], step["method"]), ("merge", sha, "merge"))
         self.assertNotIn("launch", step)
-        self.assertEqual(self.run_flow("next")["action"], "idle", "the lease stops a second merge")
+        lost, step = step, self.run_flow("next")
+        self.assertEqual((step["action"], step["pr"]), ("merge", 5), "a run that ended early does not strand the PR")
+        self.assertNotEqual(step["leaseToken"], lost["leaseToken"])
         self.github.merge(5)
         self.assertEqual(self.finish(sha, step["leaseToken"], "merged")["outcome"], "merged")
         self.assertEqual((self.github.comments, self.github.dispatched), ([], []))
@@ -104,14 +106,25 @@ class NextTest(FlowCase):
         self.github.open_pr(6, "feat/clean")
         self.github.add_report(5, [finding("tools/check.py"), finding("tools/check.py", "PY-5", "MEDIUM")])
         self.github.add_report(6, [])
-        self.assertEqual((self.run_flow("next")["pr"]), 6)
+        clean = self.run_flow("next")
+        self.assertEqual((clean["action"], clean["pr"]), ("merge", 6))
+        self.github.merge(6)
+        self.finish(clean["expectedHeadSha"], clean["leaseToken"], "merged", number=6)
         step = self.run_flow("next")
         launch = step["launch"]
         self.assertEqual((step["action"], step["pr"], launch["title"]), ("remediate", 5, "Fix PR #5: 2 gate findings"))
         self.assertEqual(launch["workspaceStrategy"]["baseRef"], f"origin/{BRANCH}")
         self.assertEqual(launch["modelSelection"]["instanceId"], self.pipe.cfg["coordinator"]["providerInstanceId"])
-        for detail in (step["headSha"], step["leaseToken"], str(self.trusted), "SKILL.md"):
+        for detail in (step["headSha"], step["leaseToken"], "a" * 40, "SKILL.md"):
             self.assertIn(detail, launch["message"])
+        self.assertNotIn(str(self.trusted), launch["message"], "the thread may run on a device without this folder")
+        lost, step = step, self.run_flow("next")
+        self.assertEqual((step["action"], step["pr"]), ("remediate", 5), "a launch that never happened is offered again")
+        attempts = state_mod.load_state(self.pipe.state_path)["prs"]["5"]["shas"][step["headSha"]]["attempts"]
+        self.assertEqual(attempts, 1, "and does not use up an attempt")
+        self.run_flow("attach", "--pr", "5", "--lease-token", step["leaseToken"], "--thread-id", "t", "--device", "DESKTOP")
+        self.run_flow("attach", "--pr", "5", "--lease-token", lost["leaseToken"], "--thread-id", "t", "--device", "LAPTOP", code=2)
+        self.assertEqual((step["needsDesktop"], step["busyDevices"]), (False, {}))
         self.assertEqual(self.run_flow("next")["action"], "idle")
 
     def test_advisory_findings_alone_are_still_findings(self) -> None:
@@ -147,6 +160,7 @@ class NextTest(FlowCase):
         self.github.open_pr(5, BRANCH)
         self.github.add_report(5, [finding("tools/check.py")])
         self.assertEqual(self.run_flow("next")["action"], "merge")
+        self.github.merge(5)
 
         self.push_change({"tools/check.py": TUPLE_ASSERT}, branch="feat/stuck", message=f"fix\n\n{TRAILER}")
         self.github.open_pr(6, "feat/stuck")
@@ -175,9 +189,12 @@ class NextTest(FlowCase):
         self.github.add_report(5, [finding("tools/check.py")])
         step = self.run_flow("next")
         self.assertEqual(self.run_flow("threads"), {"threads": []}, "nothing to check before the thread is attached")
-        self.run_flow("attach", "--pr", "5", "--lease-token", step["leaseToken"], "--thread-id", "thread-1")
+        self.run_flow(
+            "attach", "--pr", "5", "--lease-token", step["leaseToken"], "--thread-id", "thread-1", "--device", "LAPTOP", "--environment-id", "env-2"
+        )
         dead = self.run_flow("threads")["threads"][0]
         self.assertEqual((dead["pr"], dead["threadId"], dead["headSha"]), (5, "thread-1", step["headSha"]))
+        self.assertEqual((dead["device"], dead["environmentId"]), ("LAPTOP", "env-2"))
         self.finish(dead["headSha"], dead["leaseToken"], "failed", "T3 could not create its worktree.")
         self.assertEqual(self.run_flow("threads"), {"threads": []})
         idle = self.run_flow("next")
@@ -187,6 +204,20 @@ class NextTest(FlowCase):
         with mock.patch.object(state_mod, "utc_now", return_value=later):
             self.assertEqual(self.run_flow("next")["action"], "remediate")
         self.assertEqual(self.github.comments, [])
+
+    def test_the_dispatcher_knows_what_each_device_needs_and_is_doing(self) -> None:
+        for number, path in ((5, "tools/check.py"), (6, "tools/art/check.py"), (7, "Source/MurimGame/Private/Walk.cpp")):
+            self.push_change({"tools/check.py": TUPLE_ASSERT + "\n" * number}, branch=f"feat/{number}")
+            self.github.open_pr(number, f"feat/{number}")
+            self.github.add_report(number, [finding(path)])
+        seen = []
+        for device in ("LAPTOP", "DESKTOP", "DESKTOP"):
+            step = self.run_flow("next")
+            seen.append((step["pr"], step["needsDesktop"], step["busyDevices"]))
+            self.run_flow("attach", "--pr", str(step["pr"]), "--lease-token", step["leaseToken"], "--thread-id", "t", "--device", device)
+        self.assertEqual(seen, [(5, False, {}), (6, True, {"LAPTOP": 1}), (7, True, {"LAPTOP": 1, "DESKTOP": 1})])
+        self.assertIn("fixing gate findings on DESKTOP", self.github.statuses[-1]["description"])
+        self.assertEqual({s["state"] for s in self.github.statuses}, {"pending"})
 
     def test_the_t3_side_only_runs_from_a_trusted_snapshot(self) -> None:
         with mock.patch.object(flow, "TRUSTED_ROOT", self.root):
@@ -256,6 +287,10 @@ class ContractTest(unittest.TestCase):
         self.assertIn("contents: read", gates)
         self.assertNotIn("contents: write", self.workflow)
         self.assertNotIn("pull_request_target:", self.workflow)
+        sweep = self.workflow.split("\n  sweep:", 1)[1]
+        self.assertIn("github.event_name == 'push'", sweep)
+        self.assertNotIn("github.event_name == 'push'", gates + wake.split("\n  sweep:", 1)[0])
+        self.assertIn("steps.gate.outputs.result == 'clean' || steps.gate.outputs.result == 'findings'", gates)
         self.assertIn(f"name: {flow.REPORT_PREFIX}${{{{ steps.pr.outputs.sha }}}}", gates)
         config = json.loads((REPO_ROOT / ".agents/orchestrator.json").read_text(encoding="utf-8"))
         self.assertEqual(config["releasePipeline"]["trigger"]["workflow"], f".github/workflows/{flow.WORKFLOW_FILE}")

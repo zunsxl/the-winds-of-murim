@@ -41,7 +41,7 @@ Each delegate checks the sources independently. Within one continuous session re
 **DEC-172 · 26 December 2026.** The owner replaced the release pipeline's review process. It applies to every pull request to `main`.
 
 1. **Gates only.** Opening or updating a PR runs the [deterministic quality gates](../quality-gates/README.md#release-pipeline) and nothing else. They run in the background on GitHub and open no T3 thread.
-2. **One remediation pass.** Once every gate has finished, all findings go together to at most three workers in one T3 thread. GPT-6.3-Astra on high effort takes 3D models and visual work. Claude Opus 5.6 on high effort takes everything else, such as systems, mechanics and controls. No findings means no thread.
+2. **One remediation pass.** Once every gate has finished, all findings go together to at most three workers in one T3 thread. GPT-6.3-Astra on high effort takes 3D models and visual work. Claude Opus 5.6 on high effort takes everything else, such as systems, mechanics and controls. The thread runs on the least busy of the owner's linked devices. No findings means no thread.
 3. **Second check.** Every gate runs again. Findings that remain go to [technical debt](tech-debt.md) and do not stop the merge. A medium or low finding stays parked there and does not count again on later PRs until its entry is ticked off.
 4. **Merge.** An agent merges the PR. It can hold a PR only when a conflict with `main` stays unresolved or a gate cannot run.
 
