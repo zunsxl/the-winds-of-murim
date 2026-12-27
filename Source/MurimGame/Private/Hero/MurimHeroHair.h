@@ -112,20 +112,21 @@ private:
 	FVector FindPull(const FMurimHeroRig& Rig, const FMurimHeroHairInput& Input, const TArray<FTransform>& Component);
 	void Substep(const FVector& Pull, double RestAlpha, double RestShare);
 	void Swing(FChain& Chain, const FVector& Pull, double RestAlpha, double RestShare) const;
-	/** The drawn hair is a step old and an arm is fast. Moves what is drawn off the arms, and leaves the motion alone.
-	 */
-	void ClearArms(FChain& Chain) const;
 	void KeepTogether();
 	/** Bends, leash, body and length, over and over until they agree. */
 	void Settle(double RestAlpha);
 	void FindLinks();
 	void LinkPair(int32 A, int32 B);
 	void Bend(FChain& Chain, int32 Index, double RestAlpha) const;
+	/** MoreRad: a push off her body may bend it further than its own swing. */
+	void LimitBend(FChain& Chain, int32 Index, double MoreRad = 0.0) const;
+	/** However the limits have settled, no point goes further in one step than hair can. A lock never flips over. */
+	void SlowDown(FChain& Chain) const;
 	/** Lays the combed shape over her back as she bends now: off the skin, and without a corner in any one joint. */
 	void Relax(FChain& Chain, const FVector& DownBack) const;
 	void PushOut(FPoint& Point, bool bBehind) const;
 	/** An arm may also come between two points. Then the lower one makes way. */
-	void ClearLink(FPoint& Point, const FPoint& Above) const;
+	void ClearLink(FPoint& Point, const FPoint& Above, bool bBehind) const;
 	/** A soft leash: no lock swings out to an elbow or across her neck, and none of the back comes round in front. */
 	void StayNear(FPoint& Point, bool bBehind, double RestAlpha) const;
 	/** Takes every step the time allows, over the part of the body's movement that belongs to it. */

@@ -403,7 +403,7 @@ FMurimHeroFeet::FHold FMurimHeroFeet::LookUpHold(FFoot& Foot, const FVector& Aim
 		}
 	}
 	Foot.bOnGround = Foot.Known.bFound;
-	Foot.bKnown = Foot.Known.bFound || Foot.Search.bLooking;
+	Foot.bKnown = Foot.Known.bFound || Foot.Search.bLooking || Foot.bOnLedge; // That there is no place is an answer too
 	return Foot.Known;
 }
 

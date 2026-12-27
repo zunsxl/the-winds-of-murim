@@ -107,7 +107,7 @@ struct FRig
 		Input.MouseDeltaXCounts = Input.MouseDeltaYCounts = 0.0;
 		Input.bSwapShoulder = false;
 		TimeSec += Dt;
-		return Model.CommitResolved(ClearCm);
+		return Model.CommitResolved(ClearCm, -1.0);
 	}
 
 	void Run(double Seconds)
@@ -675,7 +675,7 @@ FTurnResult TurnBesideWall(const FTurnCase& Case, double Dt)
 		Input.Space.ClutterNudgeCm = Frame * Dt <= 1.5 + 1e-6 ? Case.AskedCm : 0.0;
 		const FMurimHeroCameraPose& Proposed = Model.Step(Dt, Input);
 		const FMurimHeroCameraPose& Pose =
-		    Model.CommitResolved(SweepTo(Case.Wall, Proposed.FollowPointCm, Proposed.WallLensCm));
+		    Model.CommitResolved(SweepTo(Case.Wall, Proposed.FollowPointCm, Proposed.WallLensCm), -1.0);
 
 		const double Yaw = FMath::DegreesToRadians(Pose.YawDeg);
 		const auto Behind = [&](const FMurimVec3& Lens)

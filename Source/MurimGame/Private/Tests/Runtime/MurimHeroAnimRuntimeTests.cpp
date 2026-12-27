@@ -375,9 +375,11 @@ public:
 	double RiseCm = 0.0;
 	double LengthCm = 1.0e6;
 	bool bNothing = false;
-	bool bCity = false;       // The cut through the public flight instead of even boxes
-	double PavingCm = 0.0;    // Every other slab lies this much higher
-	double LedgeCm = 0.0;     // Above zero: level ground that ends at the origin and goes on this much lower
+	bool bCity = false;    // The cut through the public flight instead of even boxes
+	double PavingCm = 0.0; // Every other slab lies this much higher
+	double LedgeCm = 0.0;  // Above zero: level ground that ends at the origin and goes on this much lower
+	double TopCm = 0.0;    // Above zero: a wall this wide with nothing beside it, or a post when bPost is set
+	bool bPost = false;
 	double JointAtCm = 1.0e6; // A joint between the slabs, 3 cm wide, that runs along her way under one foot
 
 	double HeightAt(double X) const
@@ -440,6 +442,13 @@ public:
 	virtual bool FindTop(const FVector& AtCm, double UpCm, double DownCm, FVector& OutCm,
 	                     FVector& OutNormal) const override
 	{
+		if (TopCm > 0.0)
+		{
+			const bool bOver = FMath::Abs(AtCm.X) < 0.5 * TopCm && (!bPost || FMath::Abs(AtCm.Y) < 0.5 * TopCm);
+			OutCm = FVector(AtCm.X, AtCm.Y, 0.0);
+			OutNormal = FVector::UpVector;
+			return bOver && FMath::Abs(AtCm.Z) <= FMath::Max(UpCm, DownCm);
+		}
 		const double Top = HeightAt(AtCm.X) - (FMath::Abs(AtCm.Y - JointAtCm) < 1.5 ? 6.5 : 0.0);
 		OutCm = FVector(AtCm.X, AtCm.Y, Top);
 		const bool bSlope = TreadCm <= 0.0 && AtCm.X > 0.0 && AtCm.X < LengthCm;
@@ -2108,6 +2117,35 @@ void WatchRestSteps(FHeroBench& Bench, double Dt, const FString& What, FRestStep
 }
 } // namespace
 
+namespace
+{
+/** Turns on the spot on a top too narrow for two feet, and counts the frames in which a foot steps long after. */
+int32 StepsOnTop(double TopCm, bool bPost, const FVector2D& TurnAndOff, double Dt)
+{
+	FHeroBench Bench;
+	Bench.Root.X = TurnAndOff.Y;
+	Bench.Floor.TopCm = TopCm;
+	Bench.Floor.bPost = bPost;
+	Bench.Run(0.5, Dt);
+	FMurimHeroMotion Motion = Bench.Model.GetMotion();
+	int32 Moves = 0;
+	FVector Last[2];
+	for (int32 Frame = 0; Frame * Dt < 2.6; ++Frame)
+	{
+		const double Sec = Frame * Dt;
+		Motion.FacingYawDeg = TurnAndOff.X * FMath::Min(1.0, Sec / 0.6);
+		Bench.Pose(Motion, Dt);
+		for (int32 Side = 0; Side < 2; ++Side)
+		{
+			const FVector Sole = Bench.Core.ReportFoot(Side).SoleCm;
+			Moves += Sec > 1.8 && FVector::Dist(Sole, Last[Side]) > 0.5 ? 1 : 0;
+			Last[Side] = Sole;
+		}
+	}
+	return Moves;
+}
+} // namespace
+
 /** T-ENG-48: a closing step at rest goes up first and then across, and she takes none that ends where it began. */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroAnimRestStepTest, "Murim.Runtime.HeroAnim.StepsAtRest",
                                  GMurimHeroAnimTestFlags)
@@ -2165,6 +2203,26 @@ bool FMurimHeroAnimRestStepTest::RunTest(const FString&)
 			TestTrue(What + TEXT(": there are steps to judge"), Log.Steps >= 5);
 			TestEqual(What + TEXT(": no step ends where it began"), Log.Needless, 0);
 			TestTrue(What + TEXT(": a foot goes up before it goes across"), Log.FlatCm <= GMostFlatCm);
+		}
+	}
+	// Where there is no place for a foot at all she has to accept it, and not try again for ever.
+	for (const bool bPost : {false, true})
+	{
+		for (const double TopCm : {8.0, 14.0, 24.0})
+		{
+			int32 Restless = 0;
+			int32 Cases = 0;
+			for (const double Turn : {-180.0, -90.0, 90.0, 180.0})
+			{
+				for (const double Off : {-8.0, 0.0, 8.0})
+				{
+					const double Dt = GTimeSteps[Cases++ % 3];
+					Restless += StepsOnTop(TopCm, bPost, FVector2D(Turn, Off), Dt) > 0 ? 1 : 0;
+				}
+			}
+			const FString What = FString::Printf(TEXT("A %s %.0f cm wide"), bPost ? TEXT("post") : TEXT("wall"), TopCm);
+			AddInfo(FString::Printf(TEXT("%s: a foot still steps in %d of %d cases"), *What, Restless, Cases));
+			TestEqual(What + TEXT(": her feet come to rest"), Restless, 0);
 		}
 	}
 	return true;
@@ -2710,7 +2768,9 @@ bool FMurimHeroAnimHairBodyTest::RunTest(const FString&)
 namespace
 {
 constexpr double GMostHairBendDeg = 45.0; // Of one joint beyond its comb. At 70 and more the locks show as hooks
-constexpr double GLeastHairReach = 0.85;  // From root to tip against the comb. At 0.75 it looks a third shorter
+constexpr double GHairJumpCm = 2.0;       // What a point may go in one frame of any length, and on top of it
+constexpr double GFastestHairCmPerSec = 300.0;
+constexpr double GLeastHairReach = 0.85; // From root to tip against the comb. At 0.75 it looks a third shorter
 
 /** The shape of every chain on its own: its length, its sharpest corner, and how far it still reaches. */
 struct FLockLog
@@ -2720,39 +2780,53 @@ struct FLockLog
 		for (const TCHAR* Name : {TEXT("hair_back"), TEXT("hair_backl"), TEXT("hair_backr"), TEXT("hair_outl"),
 		                          TEXT("hair_outr"), TEXT("hair_sidel"), TEXT("hair_sider")})
 		{
-			TArray<int32>& Lock = Locks.AddDefaulted_GetRef();
+			FLock& Lock = Locks.AddDefaulted_GetRef();
 			for (int32 Number = 1; Number <= 9; ++Number)
 			{
 				const int32 Bone = Rig.Find(*FString::Printf(TEXT("%s_%02d"), Name, Number));
 				if (Bone != INDEX_NONE)
 				{
-					Lock.Add(Bone);
+					Lock.Bones.Add(Bone);
 				}
 			}
+			// The last joint carries a free tip as long as the link above it, as in the solver.
+			const FTransform& End = Rig.RefComponent[Lock.Bones.Last()];
+			const FTransform& Above = Rig.RefComponent[Lock.Bones.Last(1)];
+			Lock.Tip = End.InverseTransformVector(End.GetLocation() - Above.GetLocation());
+			Lock.Combed = PointsOf(Lock, Rig.RefComponent);
 		}
+		Head = Rig.Head;
+		Chest = Rig.Find(TEXT("spine_05"));
 	}
 
-	void Add(const TArray<FTransform>& Pose, const FString& When)
+	/** DtSec above zero also measures how far any point goes in one frame, seen from her head or her chest. */
+	void Add(const TArray<FTransform>& Pose, const FString& When, double DtSec = 0.0)
 	{
-		for (const TArray<int32>& Lock : Locks)
+		for (FLock& Lock : Locks)
 		{
+			const TArray<FVector> Now = PointsOf(Lock, Pose);
+			const FString Name = Rig.Names[Lock.Bones[0]].ToString();
 			double Length = 0.0;
 			double Combed = 0.0;
-			for (int32 Index = 1; Index < Lock.Num(); ++Index)
+			for (int32 Index = 1; Index < Now.Num(); ++Index)
 			{
-				Length += Link(Pose, Lock, Index).Size();
-				Combed += Link(Rig.RefComponent, Lock, Index).Size();
-				if (Index + 1 < Lock.Num())
+				Length += FVector::Dist(Now[Index], Now[Index - 1]);
+				Combed += FVector::Dist(Lock.Combed[Index], Lock.Combed[Index - 1]);
+				if (Index + 1 < Now.Num())
 				{
-					const double Bend = Corner(Pose, Lock, Index) - Corner(Rig.RefComponent, Lock, Index);
-					BendWhere = Bend > BendDeg ? Rig.Names[Lock[Index]].ToString() + TEXT(", ") + When : BendWhere;
+					const double Bend = Corner(Now, Index) - Corner(Lock.Combed, Index);
+					BendWhere =
+					    Bend > BendDeg ? Rig.Names[Lock.Bones[Index]].ToString() + TEXT(", ") + When : BendWhere;
 					BendDeg = FMath::Max(BendDeg, Bend);
 				}
 			}
 			LengthOff = FMath::Max(LengthOff, FMath::Abs(Length / Combed - 1.0));
-			const double Reach = Across(Pose, Lock) / Across(Rig.RefComponent, Lock);
-			ReachWhere = Reach < Least ? Rig.Names[Lock[0]].ToString() + TEXT(", ") + When : ReachWhere;
+			// From joint to joint. The tip would add a link that may curve, and the limit is for the joints.
+			const double Reach =
+			    FVector::Dist(Now[0], Now.Last(1)) / FVector::Dist(Lock.Combed[0], Lock.Combed.Last(1));
+			ReachWhere = Reach < Least ? Name + TEXT(", ") + When : ReachWhere;
 			Least = FMath::Min(Least, Reach);
+			AddJump(Lock, Now, Pose, When, DtSec);
 		}
 		++Frames;
 	}
@@ -2760,28 +2834,68 @@ struct FLockLog
 	double BendDeg = 0.0;
 	double Least = 10.0;
 	double LengthOff = 0.0;
+	double JumpCm = 0.0;  // In one frame
+	double JumpOff = 0.0; // Against what a frame of that length allows. Above one it is a flip
 	int32 Frames = 0;
 	FString BendWhere;
 	FString ReachWhere;
+	FString JumpWhere;
 
 private:
-	static FVector Link(const TArray<FTransform>& Pose, const TArray<int32>& Lock, int32 Index)
+	struct FLock
 	{
-		return Pose[Lock[Index]].GetLocation() - Pose[Lock[Index - 1]].GetLocation();
+		TArray<int32> Bones;
+		FVector Tip = FVector::ZeroVector; // From the last joint, in its own space
+		TArray<FVector> Combed;
+		TArray<FVector> ByHead; // A frame ago
+		TArray<FVector> ByChest;
+	};
+
+	static TArray<FVector> PointsOf(const FLock& Lock, const TArray<FTransform>& Pose)
+	{
+		TArray<FVector> Points;
+		for (const int32 Bone : Lock.Bones)
+		{
+			Points.Add(Pose[Bone].GetLocation());
+		}
+		Points.Add(Pose[Lock.Bones.Last()].TransformPosition(Lock.Tip));
+		return Points;
 	}
-	static double Corner(const TArray<FTransform>& Pose, const TArray<int32>& Lock, int32 Index)
+	static double Corner(const TArray<FVector>& Points, int32 Index)
 	{
-		const FVector Above = Link(Pose, Lock, Index).GetSafeNormal();
-		const FVector Below = Link(Pose, Lock, Index + 1).GetSafeNormal();
+		const FVector Above = (Points[Index] - Points[Index - 1]).GetSafeNormal();
+		const FVector Below = (Points[Index + 1] - Points[Index]).GetSafeNormal();
 		return FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(FVector::DotProduct(Above, Below), -1.0, 1.0)));
 	}
-	static double Across(const TArray<FTransform>& Pose, const TArray<int32>& Lock)
+	void AddJump(FLock& Lock, const TArray<FVector>& Now, const TArray<FTransform>& Pose, const FString& When,
+	             double DtSec)
 	{
-		return FVector::Dist(Pose[Lock[0]].GetLocation(), Pose[Lock.Last()].GetLocation());
+		TArray<FVector> ByHead;
+		TArray<FVector> ByChest;
+		for (const FVector& Point : Now)
+		{
+			ByHead.Add(Pose[Head].InverseTransformPosition(Point));
+			ByChest.Add(Pose[Chest].InverseTransformPosition(Point));
+		}
+		for (int32 Index = 0; DtSec > 0.0 && Index < Lock.ByHead.Num(); ++Index)
+		{
+			const double Jump = FMath::Min(FVector::Dist(ByHead[Index], Lock.ByHead[Index]),
+			                               FVector::Dist(ByChest[Index], Lock.ByChest[Index]));
+			const double Off = Jump / (GHairJumpCm + GFastestHairCmPerSec * DtSec);
+			JumpWhere = Off > JumpOff ? FString::Printf(TEXT("%s point %d, %s"), *Rig.Names[Lock.Bones[0]].ToString(),
+			                                            Index + 1, *When)
+			                          : JumpWhere;
+			JumpCm = Off > JumpOff ? Jump : JumpCm;
+			JumpOff = FMath::Max(JumpOff, Off);
+		}
+		Lock.ByHead = ByHead;
+		Lock.ByChest = ByChest;
 	}
 
 	const FMurimHeroRig& Rig;
-	TArray<TArray<int32>> Locks;
+	TArray<FLock> Locks;
+	int32 Head = INDEX_NONE;
+	int32 Chest = INDEX_NONE;
 };
 
 /** How often the long lock comes forward after a stop, each time by more than a player would overlook. */
@@ -2954,7 +3068,7 @@ void PlayScript(TConstArrayView<FLeanRow> Script, double Dt, FLockLog& Log, FCom
 		Hair.Step(Rig, Input, Local, Component);
 		if (Frame >= 0)
 		{
-			Log.Add(Component, FString::Printf(TEXT("%.2f s"), Frame * Dt));
+			Log.Add(Component, FString::Printf(TEXT("%.2f s"), Frame * Dt), Dt);
 			Forward.Add(Rig, Component);
 		}
 	}
@@ -2989,7 +3103,7 @@ void WatchLocks(EHairMove Move, double RunSec, double Dt, FLockLog& Log, FComesF
 	{
 		Bench.Step(Dt);
 		const TArray<FTransform>& Pose = Bench.Core.GetPoser().GetComponent();
-		Log.Add(Pose, FString::Printf(TEXT("%.2f s after a run of %.2f s"), Frame * Dt, RunSec));
+		Log.Add(Pose, FString::Printf(TEXT("%.2f s after a run of %.2f s"), Frame * Dt, RunSec), Frame > 0 ? Dt : 0.0);
 		Forward.Add(Bench.Rig, Pose);
 	}
 }
@@ -2999,14 +3113,16 @@ namespace
 {
 void CheckLocks(FAutomationTestBase& Test, const FLockLog& Log, const FString& What, int32 Forward)
 {
-	Test.AddInfo(FString::Printf(TEXT("%s: sharpest corner %.0f degrees beyond the comb (%s), reaches %.0f%% of its "
-	                                  "length (%s), length off by %.2f%%, comes forward %d times"),
-	                             *What, Log.BendDeg, *Log.BendWhere, 100.0 * Log.Least, *Log.ReachWhere,
-	                             100.0 * Log.LengthOff, Forward));
+	Test.AddInfo(
+	    FString::Printf(TEXT("%s: sharpest corner %.0f degrees beyond the comb (%s), reaches %.0f%% of its "
+	                         "length (%s), length off by %.2f%%, comes forward %d times, %.1f cm in one frame (%s)"),
+	                    *What, Log.BendDeg, *Log.BendWhere, 100.0 * Log.Least, *Log.ReachWhere, 100.0 * Log.LengthOff,
+	                    Forward, Log.JumpCm, *Log.JumpWhere));
 	Test.TestTrue(What + TEXT(": there was something to measure"), Log.Frames > 30);
 	Test.TestTrue(What + TEXT(": every lock keeps its length"), Log.LengthOff < 0.02);
 	Test.TestTrue(What + TEXT(": no lock folds into a hook"), Log.BendDeg <= GMostHairBendDeg);
 	Test.TestTrue(What + TEXT(": the hair does not bunch up"), Log.Least >= GLeastHairReach);
+	Test.TestTrue(What + TEXT(": no lock and no tip flips over"), Log.JumpOff <= 1.0);
 	Test.TestTrue(What + TEXT(": after a stop it comes forward once"), Forward <= 1);
 }
 } // namespace

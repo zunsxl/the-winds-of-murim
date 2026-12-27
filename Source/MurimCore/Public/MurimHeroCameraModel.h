@@ -74,9 +74,10 @@ public:
 	 * may go on past that place, which is the room for a move away from the hero. Pulls in at once and eases back out.
 	 * Call it after every Step. Until then the pose is the proposal.
 	 *
-	 * UsualClearCm is the same from UsualFollowCm toward UsualLensCm. Leave it out only when AsksUsualView is false.
+	 * UsualClearCm is the same from UsualFollowCm toward UsualLensCm. Pass a negative value only when AsksUsualView is
+	 * false.
 	 */
-	const FMurimHeroCameraPose& CommitResolved(double ClearDistanceCm, double UsualClearCm = -1.0);
+	const FMurimHeroCameraPose& CommitResolved(double ClearDistanceCm, double UsualClearCm);
 	/** True after a Step that shows the raised or centred view of close quarters. */
 	bool AsksUsualView() const
 	{
