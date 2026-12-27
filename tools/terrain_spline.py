@@ -4,7 +4,7 @@ Shared verbatim across:
   - tools/terrain/generate_home_valley.py (ARCH-002)
   - tools/terrain/test_terrain_spline.py  (T-TOOL-05)
   - tools/dcc/build_water_meshes.py       (ARCH-003)
-  - tools/dcc/render_contact_sheets.py    (ARCH-003)
+  - tools/dcc/build_all_meshes.py         (ARCH-003)
   - tools/art/lint_art.py                 (ARCH-003)
   - tools/ue_import/assemble_home_valley.py (ARCH-005)
 

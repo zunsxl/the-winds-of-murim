@@ -179,10 +179,13 @@ def collect_gate_tech_debt(
     if spec_path:
         cmd.extend(["--spec", spec_path])
 
-    proc = subprocess.run(cmd, cwd=str(repo_root), capture_output=True, text=True)
+    # The gates print UTF-8. Windows would otherwise decode it with the local code page.
+    proc = subprocess.run(
+        cmd, cwd=str(repo_root), capture_output=True, text=True, encoding="utf-8", errors="replace"
+    )
     try:
         payload = json.loads(proc.stdout)
-    except Exception:
+    except json.JSONDecodeError:
         return {
             "available": False,
             "exit_code": proc.returncode,

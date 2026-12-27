@@ -50,6 +50,7 @@ def district(layout, catalog):
 
 
 def placements(row):
+    """Yield a scene's items and its back stock with their world position and yaw."""
     for obj in row["items"]:
         location = sj.transform_cm(obj["offsetCm"], row["centerCm"], row["yawDeg"])
         yield dict(obj, locationCm=location, yawDeg=row["yawDeg"] + obj["yawDeg"])
