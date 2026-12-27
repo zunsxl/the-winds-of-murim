@@ -1,15 +1,19 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
+#include "Automation/MurimPlaytestHookSubsystem.h"
 #include "Camera/MurimGhostCamera.h"
 #include "Camera/MurimPlayerController.h"
+#include "Components/BoxComponent.h"
 #include "Core/MurimConfigFileLoader.h"
 #include "Core/MurimGameMode.h"
 #include "EnhancedInputSubsystems.h"
+#include "HAL/FileManager.h"
 #include "Hero/MurimHeroCameraComponent.h"
 #include "Hero/MurimHeroCharacter.h"
 #include "InputMappingContext.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/ConfigCacheIni.h"
+#include "Misc/FileHelper.h"
 #include "Misc/PackageName.h"
 #include "Misc/Paths.h"
 #include "MurimConfigValidator.h"
@@ -246,5 +250,91 @@ bool FMurimHeroInputTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("The title ends walk and sprint"), Controller.IsWalkToggled() || Controller.IsSprintToggled());
 	return !HasAnyErrors();
 }
+
+#if !UE_BUILD_SHIPPING
+namespace
+{
+/** Runs the steps to their end, with one world tick after each hook tick as in the game. True when all of them passed. */
+bool RunHookSteps(FAutomationTestBase& Test, const FHeroSession& Session, const FString& Steps)
+{
+	const UGameInstance* Game = Session.Scope.World->GetGameInstance();
+	UMurimPlaytestHookSubsystem* Hooks = Game ? Game->GetSubsystem<UMurimPlaytestHookSubsystem>() : nullptr;
+	const FString Path = FPaths::ProjectSavedDir() / TEXT("Automation/T_ENG_56.json");
+	const FString Body = FString::Printf(
+	    TEXT("{\"schemaVersion\":1,\"id\":\"T-ENG-56\",\"kind\":\"Assert\",\"steps\":[%s]}"), *Steps);
+	if (!Test.TestNotNull(TEXT("Playtest hook"), Hooks) || !FFileHelper::SaveStringToFile(Body, *Path))
+	{
+		return false;
+	}
+	const bool bLoaded = Hooks->LoadPlaytestScriptFromFile(Path);
+	IFileManager::Get().Delete(*Path);
+	constexpr float Dt = 1.0f / 60.0f;
+	for (int32 Frame = 0; Frame < 300 && Hooks->IsScriptRunning(); ++Frame)
+	{
+		Hooks->Tick(Dt);
+		Session.Controller->PlayerTick(Dt);
+		++GFrameCounter; // Without this the engine takes every later tick for the first one and skips it
+		Session.Scope.World->Tick(LEVELTICK_All, Dt);
+	}
+	return bLoaded && !Hooks->IsScriptRunning() && Hooks->DidScriptPass();
+}
+} // namespace
+
+// T-ENG-56: a playtest script can hand the session to the hero, steer by the same keys and look, and give it back.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroPlaytestHookTest, "MurimGame.Runtime.Hero.T_ENG_56_PlaytestHook",
+                                 GMurimHeroSessionFlags)
+bool FMurimHeroPlaytestHookTest::RunTest(const FString& Parameters)
+{
+	FHeroSession Session;
+	if (!TestTrue(TEXT("World, mode and controller"), Session.IsReady()))
+	{
+		return false;
+	}
+	const AMurimGameMode& Mode = *Session.Mode;
+	const AMurimPlayerController& Controller = *Session.Controller;
+	const FMurimVec3 StartFeet = FMurimHeroMovementConfig{}.StartFeetCm;
+	AActor* Ground = Session.Scope.World->SpawnActor<AActor>();
+	UBoxComponent* Slab = NewObject<UBoxComponent>(Ground);
+	Slab->SetBoxExtent(FVector(3000.0, 3000.0, 50.0));
+	Slab->SetCollisionProfileName(TEXT("BlockAll"));
+	Ground->SetRootComponent(Slab);
+	Slab->RegisterComponent();
+	Ground->SetActorLocation(FVector(StartFeet.X, StartFeet.Y, StartFeet.Z - 50.0));
+
+	TestFalse(TEXT("The title has no hero to control"),
+	          RunHookSteps(*this, Session, TEXT("{\"op\":\"set_play_mode\",\"target\":\"hero\"}")));
+	TestTrue(TEXT("A session still starts with the free camera"),
+	         RunHookSteps(*this, Session, TEXT("{\"op\":\"start_session\"}")));
+	TestFalse(TEXT("and without the hero"), Mode.IsHeroActive());
+	TestFalse(TEXT("An unknown mode fails"),
+	          RunHookSteps(*this, Session, TEXT("{\"op\":\"set_play_mode\",\"target\":\"horse\"}")));
+
+	TestTrue(TEXT("The script takes the hero"),
+	         RunHookSteps(*this, Session, TEXT("{\"op\":\"set_play_mode\",\"target\":\"hero\"}")));
+	const AMurimHeroCharacter* Hero = Mode.GetHero();
+	if (!TestTrue(TEXT("The controller holds the hero"), Hero && Controller.GetControlledHero() == Hero))
+	{
+		return false;
+	}
+	const double YawBefore = Hero->GetHeroCamera()->GetInputYawDeg();
+	const FVector Start = Hero->GetActorLocation();
+	TestTrue(TEXT("Keys and look reach the hero"),
+	         RunHookSteps(*this, Session,
+	                      TEXT("{\"op\":\"inject_look\",\"x\":100,\"y\":0},{\"op\":\"inject_key\",\"forward\":1,\"alt\":true},"
+	                           "{\"op\":\"wait_frames\",\"frames\":60}")));
+	TestTrue(TEXT("The look turned the view"),
+	         FMath::IsNearlyEqual(Hero->GetHeroCamera()->GetInputYawDeg() - YawBefore, 14.0, 0.01));
+	TestTrue(TEXT("The hero moved"), FVector::Dist2D(Start, Hero->GetActorLocation()) > 50.0);
+	TestTrue(TEXT("on the ground"), Hero->GetMotion().bGrounded && Hero->GetRescueCount() == 0);
+	TestTrue(TEXT("alt asks for the walk"), Controller.IsWalkToggled());
+	RunHookSteps(*this, Session, TEXT("{\"op\":\"inject_key\",\"forward\":1}"));
+	TestFalse(TEXT("and without it the hero jogs"), Controller.IsWalkToggled());
+
+	TestTrue(TEXT("The script gives the view back"),
+	         RunHookSteps(*this, Session, TEXT("{\"op\":\"set_play_mode\",\"target\":\"inspection\"}")));
+	TestTrue(TEXT("to the free camera"), Controller.GetViewTarget() == Mode.GetGhostCamera() && !Mode.IsHeroActive());
+	return !HasAnyErrors();
+}
+#endif
 
 #endif
