@@ -58,7 +58,7 @@ class RegisteredCameras(unittest.TestCase):
         cameras, flights = solids.cameras(), solids.flights()
         self.assertEqual({name for name, *_ in cameras}, {*views.VIEWS, *views.STUDIES})
         started = {key.removesuffix(" start") for key, *_ in flights if key.endswith(" start")}
-        self.assertLessEqual({*motion_pass.ROUTES, "port-still", "port-moving"}, started)
+        self.assertLessEqual({*motion_pass.CITY_ROUTES, "port-still", "port-moving"}, started)
         self.assertGreater(len(flights), 4000)
         # The first two of these stopped the craft set: 50 and 100 cm from an old aim point on a shop counter.
         aim, line = (132.4988, 259.8565, 4.7097), (-.1743, .8894, .4226)

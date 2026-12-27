@@ -26,12 +26,19 @@ class Custom(Node):
     pass
 
 
+class Scalar(Node):
+    pass
+
+
 class WeatherTests(unittest.TestCase):
     def setUp(self):
         here = Path(__file__).resolve().parent
         spec = importlib.util.spec_from_file_location("particles", here / "particles.py")
         p = self.particles = importlib.util.module_from_spec(spec)
-        ue = Mock(MaterialExpressionTextureSample=Sample, MaterialExpressionCustom=Custom)
+        ue = Mock(MaterialExpressionTextureSample=Sample, MaterialExpressionCustom=Custom,
+                  MaterialExpressionScalarParameter=Scalar, CustomInput=Node, CustomOutput=Node)
+        for kind in ("TextureCoordinate", "ParticleRandom", "ParticleRelativeTime", "PixelDepth", "SceneDepth", "DepthFade"):
+            setattr(ue, "MaterialExpression" + kind, type(kind, (Node,), {}))
         self.enterContext(patch.dict(sys.modules, {"unreal": ue}))
         self.enterContext(patch.object(sys, "path", [str(here), str(here.parents[2]), *sys.path]))
         spec.loader.exec_module(p)
@@ -44,6 +51,50 @@ class WeatherTests(unittest.TestCase):
         self.original = [Sample(texture=old), Custom(description="Roof footprint", code="BoxXY"),
                          Custom(description="Shuangjin exposure", code="DryMask.gb")]
         self.nodes = copy.deepcopy(self.original)
+        tap, uv, exposure = self.nodes
+        tap.values["upstream"] = [uv]
+        exposure.values["upstream"] = [tap]
+        self.gate = Scalar(parameter_name="UseRainMPC")
+        self.boost = Scalar(parameter_name="EmissiveBoost")
+        self.pixel = ue.MaterialExpressionPixelDepth()
+        self.seed = ue.MaterialExpressionParticleRandom()
+        self.age = ue.MaterialExpressionParticleRelativeTime()
+        self.nodes.extend([Scalar(parameter_name="UseSnowMPC"), self.gate, ue.MaterialExpressionTextureCoordinate(),
+                           self.seed, self.age, self.pixel, self.boost])
+        self.fade = ue.MaterialExpressionDepthFade(upstream=[self.gate, self.pixel, self.age])
+        self.alpha = Node(upstream=[self.fade, exposure])
+        self.light = Node(upstream=[self.boost, self.seed])
+        self.nodes.extend([self.fade, self.alpha, self.light])
+        self.opacity = ue.MaterialProperty.MP_OPACITY
+        self.emission = ue.MaterialProperty.MP_EMISSIVE_COLOR
+        self.outputs = {self.opacity: (self.alpha, ""), self.emission: (self.light, "RGB")}
+
+        def make(master, cls, x, y):
+            self.assertIs(master, self.master)
+            node = cls()
+            self.nodes.append(node)
+            return node
+
+        def connect(node, pin, field, name):
+            field.values.setdefault("connections", {})[name] = (node, pin)
+            return True
+
+        def output(node, pin, prop):
+            self.outputs[prop] = (node, pin)
+            return True
+
+        def inputs(master, node):
+            if "connections" not in node.values:
+                return node.values.get("upstream", [])
+            links = node.values["connections"]
+            return [links.get(pin.values["input_name"], (None, ""))[0] for pin in node.values["inputs"]]
+
+        p.edit.create_material_expression.side_effect = make
+        p.edit.connect_material_expressions.side_effect = connect
+        p.edit.connect_material_property.side_effect = output
+        p.edit.get_material_property_input_node.side_effect = lambda master, prop: self.outputs[prop][0]
+        p.edit.get_material_property_input_node_output_name.side_effect = lambda master, prop: self.outputs[prop][1]
+        p.edit.get_inputs_for_material_expression.side_effect = inputs
         p.edit.get_material_expressions.return_value = self.nodes
         p.edit.get_statistics.return_value.num_pixel_shader_instructions = 120
         p.exists = Mock(return_value=False)
@@ -51,13 +102,61 @@ class WeatherTests(unittest.TestCase):
         p.assets.duplicate_asset.return_value = self.master
         p.save = Mock()
 
+    def test_effect_cells_preserve_order_and_skip_individual_flames(self):
+        rows = [dict(kind=kind, at=[x, 0, 200]) for kind, x in
+                (("Drip", 2), ("Hearth", 2), ("Drain", -1), ("Drip", 1), ("Beacon", 7),
+                 ("Drain", 0), ("Drip", 18000))]
+        self.assertEqual(self.particles.effect_cells(rows, 18000), {
+            ("Drip", (0, 0)): [rows[0], rows[3]], ("Drain", (-1, 0)): [rows[2]],
+            ("Drain", (0, 0)): [rows[5]], ("Drip", (1, 0)): [rows[6]],
+        })
+
+    def test_bank_runoff_uses_only_the_whole_bank_batch(self):
+        from tools.shuangjin.common.frame import STAGE
+        import json
+
+        rows = [row for path in sorted((STAGE / "Placements").glob("effects_*.json"))
+                for row in json.loads(path.read_text(encoding="utf-8"))["rows"]]
+        expected = [[832, 6084.2, 824.7], [1747.6, 4713.7, 884.6], [2661.3, 3341.8, 940.0],
+                    [3574.7, 1969.8, 1006.1], [4490.4, 599.3, 1063.7]]
+        pick = self.particles.bank_outlets
+        self.assertEqual(pick(rows, 18000, 64), expected)
+        omitted = [r["at"] for r in rows if r["kind"] == "Drain" and r["owner"] == "Bank wall"
+                   and r["at"] not in expected]
+        self.assertEqual(omitted, [[-995, 8828.1, 750.6], [-81.5, 7456.1, 790.5]])
+        changed = copy.deepcopy(rows)
+        next(r for r in changed if r["at"] == expected[-1])["at"][0] -= 100
+        with self.assertRaisesRegex(RuntimeError, "orientation"):
+            pick(changed, 18000, 64)
+        with self.assertRaisesRegex(RuntimeError, "grouping"):
+            pick(rows + [dict(kind="Drain", owner="Quay", at=expected[0])], 18000, 64)
+
+    def test_bank_runoff_build_and_cache_do_not_edit_shared_rain(self):
+        p = self.particles
+        p.lit = Mock()
+        system = p.ue.MurimVfxBuilderLibrary.build_crossings_bank_runoff.return_value
+        system.get_path_name.return_value = p.RUNOFF_SYSTEM + ".NS_CrossingsBankRunoff"
+        rows = [dict(kind="Drain", owner="Bank wall", at=[10 + 2*i, 20 - 3*i, 100]) for i in range(5)]
+        self.assertIs(system, p.bank_runoff(rows, 18000, 64))
+        p.lit.assert_called_once_with("BankRunoff", *p.RUNOFF, folder="/Game/VFX/Crossings", particle_light=True)
+        p.save.assert_called_once_with(system)
+        p.exists.return_value = True
+        p.load.return_value = system
+        p.assets.get_metadata_tag.return_value = p.assets.set_metadata_tag.call_args.args[2]
+        self.assertIs(system, p.bank_runoff(rows, 18000, 64))
+        p.save.assert_called_once_with(system)
+        rows[2]["at"][2] += 1
+        p.bank_runoff(rows, 18000, 64)
+        self.assertEqual(p.save.call_count, 2)
+        p.assets.duplicate_asset.assert_not_called()
+
     def test_city_height_and_projection_replace_the_legacy_mask_only_on_the_copy(self):
         p = self.particles
         self.assertIs(p.weather_material(), self.master)
         p.assets.duplicate_asset.assert_called_once_with(
             p.MOTION + "M_SJ_WeatherSprites", p.FALLBACKS + "/M_CityWeatherSprites")
         p.load.assert_called_once_with("/Game/Shuangjin/Textures/T_SJ_Shelter")
-        tap, uv, exposure = self.nodes
+        tap, uv, exposure = self.nodes[:3]
         self.assertIs(tap.values["texture"], self.roof)
         self.assertIn("P.xy / 60000.0 + .5", uv.values["code"])
         self.assertIn("abs(P.xy) >= 30000.0", exposure.values["code"])
@@ -73,12 +172,156 @@ class WeatherTests(unittest.TestCase):
 
     def test_missing_clip_or_shader_rejects_the_graph(self):
         p = self.particles
-        missing = self.nodes.pop()
+        missing = self.nodes.pop(2)
         with self.assertRaisesRegex(RuntimeError, "Shuangjin exposure"):
             p.weather_material()
         self.nodes.append(missing)
         p.edit.get_statistics.return_value.num_pixel_shader_instructions = 0
         with self.assertRaisesRegex(RuntimeError, "no compiled shader"):
+            p.weather_material()
+        p.save.assert_not_called()
+
+    def test_rain_keeps_existing_alpha_emissive_and_time_inputs(self):
+        p = self.particles
+        p.weather_material()
+        glint, out = self.outputs[self.opacity]
+        self.assertEqual(out, "")
+        self.assertEqual(self.outputs[self.emission], (glint, "DropLight"))
+        pins = glint.values["connections"]
+        self.assertEqual([call.args[1] for call in p.edit.create_material_expression.call_args_list],
+                         [p.ue.MaterialExpressionSceneDepth, p.ue.MaterialExpressionCustom])
+        self.assertEqual(tuple(pins), ("SourceAlpha", "SourceLight", "UseRain", "StripUV", "DropSeed", "DropAge",
+                                       "DropZ", "BackdropZ"))
+        self.assertEqual(pins["SourceAlpha"], (self.alpha, ""))
+        self.assertEqual(pins["SourceLight"], (self.light, "RGB"))
+        self.assertEqual(pins["UseRain"], (self.gate, ""))
+        for key, kind in (("StripUV", "TextureCoordinate"), ("DropSeed", "ParticleRandom"),
+                          ("DropAge", "ParticleRelativeTime"), ("DropZ", "PixelDepth"), ("BackdropZ", "SceneDepth")):
+            self.assertIsInstance(pins[key][0], getattr(p.ue, "MaterialExpression" + kind))
+        self.assertIn("if (UseRain < 0.5) return SourceAlpha;", glint.values["code"])
+        self.assertIn("DropLight = SourceLight;", glint.values["code"])
+        code = glint.values["code"]
+        self.assertIn("return SourceAlpha * body;", code)
+        self.assertNotIn("Time", code)
+        self.assertIn("float gap = max(BackdropZ - DropZ, 0.0);", code)
+        self.assertIn("smoothstep(1800.0, 7200.0, gap)", code)
+        p.ue.MurimVfxBuilderLibrary.build_weather_niagara_system.assert_not_called()
+
+    def test_old_or_damaged_graph_cannot_be_saved_again(self):
+        p = self.particles
+        p.weather_material()
+        field = self.outputs[self.opacity][0]
+        p.save.reset_mock()
+        p.edit.create_material_expression.reset_mock()
+        links = field.values["connections"]
+        for key in tuple(links):
+            with self.subTest(missing=key), patch.dict(links):
+                del links[key]
+                with self.assertRaisesRegex(RuntimeError, "inputs"):
+                    p.weather_material()
+        for a, b in (("SourceAlpha", "SourceLight"), ("DropZ", "BackdropZ"), ("DropAge", "DropSeed")):
+            with self.subTest(swap=(a, b)), patch.dict(links, {a: links[b], b: links[a]}):
+                with self.assertRaisesRegex(RuntimeError, "inputs"):
+                    p.weather_material()
+        pins = field.values["inputs"]
+        for wrong in (pins[:-1], pins + [pins[-1]], [*pins[:-1], Node(input_name="Other")]):
+            with patch.dict(field.values, inputs=wrong), self.assertRaisesRegex(RuntimeError, "inputs"):
+                p.weather_material()
+        with patch.dict(links["BackdropZ"][0].values, upstream=[self.pixel]):
+            with self.assertRaisesRegex(RuntimeError, "inputs"):
+                p.weather_material()
+        self.nodes.append(p.ue.MaterialExpressionSceneDepth())
+        with self.assertRaisesRegex(RuntimeError, "inputs"):
+            p.weather_material()
+        self.nodes.pop()
+        self.nodes.append(field)
+        with self.assertRaisesRegex(RuntimeError, "Duplicated"):
+            p.weather_material()
+        p.edit.create_material_expression.assert_not_called()
+        p.save.assert_not_called()
+
+    def test_missing_physical_coverage_or_emission_never_wraps_the_graph(self):
+        p = self.particles
+        for root, link in ((self.alpha, self.fade), (self.alpha, self.nodes[2]), (self.nodes[0], self.nodes[1]),
+                           (self.fade, self.pixel), (self.fade, self.gate), (self.fade, self.age),
+                           (self.light, self.boost), (self.light, self.seed)):
+            with self.subTest(node=link), patch.dict(root.values):
+                root.values["upstream"] = [n for n in root.values["upstream"] if n is not link]
+                with self.assertRaisesRegex(RuntimeError, "source inputs"):
+                    p.weather_material()
+        p.edit.create_material_expression.assert_not_called()
+        p.save.assert_not_called()
+
+    def test_failed_output_does_not_save(self):
+        p = self.particles
+        p.edit.connect_material_property.side_effect = lambda *args: False
+        with self.assertRaisesRegex(RuntimeError, "connect rain outputs"):
+            p.weather_material()
+        p.save.assert_not_called()
+
+    def test_post_compile_disconnect_is_detected_before_save(self):
+        p = self.particles
+
+        def disconnect(master):
+            del self.outputs[self.opacity][0].values["connections"]["BackdropZ"]
+
+        p.edit.recompile_material.side_effect = disconnect
+        with self.assertRaisesRegex(RuntimeError, "inputs"):
+            p.weather_material()
+        p.save.assert_not_called()
+
+    def test_code_change_reuses_both_connections_and_saves_once(self):
+        p = self.particles
+        p.weather_material()
+        glint = self.outputs[self.opacity][0]
+        count = len(self.nodes)
+        p.exists.return_value = True
+        p.load.side_effect = lambda path: self.master if path.endswith("M_CityWeatherSprites") else self.roof
+        p.save.reset_mock()
+        p.edit.recompile_material.reset_mock()
+        p.edit.connect_material_expressions.reset_mock()
+        p.edit.connect_material_property.reset_mock()
+        p.RAIN_CODE += "\n// changed recipe"
+        p.weather_material()
+        p.weather_material()
+        self.assertEqual(glint.values["code"], p.RAIN_CODE)
+        self.assertEqual(len(self.nodes), count)
+        self.assertEqual(self.outputs[self.emission], (glint, "DropLight"))
+        p.edit.connect_material_expressions.assert_not_called()
+        p.edit.connect_material_property.assert_not_called()
+        p.edit.recompile_material.assert_called_once_with(self.master)
+        p.save.assert_called_once_with(self.master)
+
+    def test_missing_rain_gate_or_failed_pin_never_saves(self):
+        p = self.particles
+        self.nodes.remove(self.gate)
+        with self.assertRaisesRegex(RuntimeError, "UseRainMPC"):
+            p.weather_material()
+        self.nodes.append(self.gate)
+        p.edit.connect_material_expressions.side_effect = lambda *args: args[-1] != "DropAge"
+        with self.assertRaisesRegex(RuntimeError, "DropAge"):
+            p.weather_material()
+        p.save.assert_not_called()
+
+    def test_cached_glint_rejects_lost_output_and_wrong_snow_gate(self):
+        p = self.particles
+        p.weather_material()
+        p.save.reset_mock()
+        field, pin = self.outputs[self.emission]
+        self.outputs[self.emission] = (field, "")
+        with self.assertRaisesRegex(RuntimeError, "disconnected"):
+            p.weather_material()
+        self.outputs[self.emission] = (field, pin)
+        with patch.dict(self.outputs, {self.opacity: (field, "return")}):
+            self.assertFalse(p.rain_glint(self.master, self.nodes, verify=True))
+        with patch.dict(self.outputs, {self.opacity: (field, "DropLight")}):
+            with self.assertRaisesRegex(RuntimeError, "disconnected"):
+                p.weather_material()
+        with patch.dict(field.values, additional_outputs=[]):
+            with self.assertRaisesRegex(RuntimeError, "outputs"):
+                p.weather_material()
+        field.values["connections"]["UseRain"] = (Scalar(parameter_name="UseSnowMPC"), "")
+        with self.assertRaisesRegex(RuntimeError, "inputs"):
             p.weather_material()
         p.save.assert_not_called()
 

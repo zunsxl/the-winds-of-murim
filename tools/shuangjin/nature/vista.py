@@ -58,6 +58,41 @@ def beacon_ridges(e, s):
     return out, on
 
 
+def coastal_spurs(e, s, h, land, r):
+    """Branching escarpments above the east road and on the distant shore beyond Lantern Ward."""
+    # East, south, radii, crest height in plan metres, and the drift of the spine across its fall line.
+    eastern = (
+        (3190, 815, 355, 450, 1000, .22), (3030, 532, 350, 480, 874, -.25),
+        (3045, 1810, 420, 575, 625, .38), (2850, 2000, 295, 350, 865, .12),
+        (2450, 2280, 360, 365, 650, .52), (2080, 2820, 305, 605, 530, .2),
+    )
+    western = (
+        (-5430, 980, 570, 775, 635, -.14), (-5260, 580, 380, 540, 850, -.31),
+        (-5680, -350, 495, 755, 660, .41), (-5440, -1090, 530, 520, 1195, .29),
+        (-5170, -1460, 360, 470, 780, .17), (-4720, -2800, 590, 615, 935, .39),
+        (-4390, -3150, 710, 755, 680, .22),
+    )
+    # The east folds end inland. The west can only rise out of existing high land on the far shore.
+    east = smooth(2460, 2780, r) * smooth(3940, 3660, r) * smooth(125, 640, land)
+    west = smooth(4700, 5250, r) * smooth(6390, 6050, r) * smooth(26, 78, h)
+    keep = h.copy()
+    for weight, crests, use in ((east, eastern, (east > 0) & (e > 1450)),
+                                 (west, western, (west > 0) & (e < -3050))):
+        if not use.any():
+            continue
+        x, y = e[use], s[use]
+        dx = 95 * fbm3(p2(x / 340, y / 390), 3, 163)
+        dy = 105 * fbm3(p2(x / 480, y / 360), 3, 164)
+        ribs = ridged3(p2(x / 195, y / 250), 3, 165)
+        ridge = np.zeros_like(x, dtype=float)
+        for ce, cs, width, length, rise, skew in crests:
+            u = y + dy - cs
+            d = np.hypot((x + dx - ce + skew * u) / width, u / length)
+            ridge = np.maximum(ridge, rise * np.clip(1 - .74 * d, 0, 1) ** .72)
+        keep[use] = np.maximum(h[use], ridge * weight[use] * (.87 + .2 * ribs))
+    return keep
+
+
 def coast_line():
     main = load_city()["water"]["shore"]["mainland"]
     p = np.array(main, float)
@@ -190,7 +225,7 @@ class Land:
         near_nw = smooth(900, 200, np.abs(land + 420)) * smooth(-700, -1400, s + .6 * e + 700)
         h = np.maximum(h, np.where(land < 0, -4.5 + 9.5 * smooth(.12, .42, bar) * near_nw, -9))
         h = np.maximum(h, beacon_ridges(e, s)[0])
-        return h, land
+        return coastal_spurs(e, s, h, land, r), land
 
     def field_mask(self, e, s, h, land):
         """Paddies on the Goldrice flats."""

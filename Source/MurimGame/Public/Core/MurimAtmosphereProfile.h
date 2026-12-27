@@ -27,6 +27,7 @@ struct MURIMGAME_API FMurimAirState
 	float SunMinUp = 0.0f; // Sine of the lowest rendered elevation while the sun is up.
 	float SunVolumetric = 1.0f;
 	float SunDirect = 1.0f; // Share of the sun that reaches surfaces. The sky keeps all of it, so closed cloud can be 0.
+	float SunSpecular = 1.0f; // Share of SunDirect that mirrors. A wide sun behind cloud would lie on wet paving as a gold sheet.
 	float SunCloudShadow = 0.3f;
 	// Moon
 	float MoonLux = 0.0f;

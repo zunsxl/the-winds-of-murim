@@ -232,8 +232,8 @@ private:
 	bool ShowDiagnosticLayer(const FString& Layer, bool bShow);
 	bool PlaceScaleFigure(const FMurimPlaytestStep& Step);
 	bool PlaceShadowStaff(const FMurimPlaytestStep& Step);
-	/** True while the script must hold because shaders or pipelines are still being built. */
-	bool WaitForShaders();
+	/** Wait for shaders, pipelines and the city lighting data needed for the next frame. */
+	bool WaitForRenderAssets();
 	bool HandleFollowRouteStep(const FMurimPlaytestStep& Step);
 	bool HandleProbeSubjectStep(const FMurimPlaytestStep& Step, const AMurimGhostCamera* GhostCamera,
 	                            const UMurimTimeWeatherSubsystem* TW);
@@ -426,7 +426,7 @@ private:
 	TArray<TWeakObjectPtr<AActor>> ScaleFigureParts;
 	TWeakObjectPtr<AActor> ShadowStaff;
 	int32 StaffLiftCm = 0;
-	int32 ShaderWaitPolls = 0;
+	int32 RenderWaitPolls = 0;
 	bool bRouteFollowingActive = false;
 	FString ActiveRouteId;
 	FString ActiveRouteOutputName;

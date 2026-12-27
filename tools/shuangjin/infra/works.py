@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 
 from tools.shuangjin.arch import roofs
+from tools.shuangjin.arch.geo import plate as carved_plate
 from tools.shuangjin.infra.kit import *  # noqa: F401,F403
 
 HOIST = dict(at=(41.4, 225.7), toward=(-1.0, -.25))
@@ -39,10 +40,14 @@ def drip_drain(m, point, start, end, half, rng):
         u += k
 
 
-def cambered_beam(m, ax, y, half, width, soffit, back, shelter=.95):
+def cambered_beam(m, ax, y, half, width, soffit, back, shelter=.95, *, shoulder=None):
     """One curved beam from post to post, its back cut to the roof slope. soffit(x) and back(x) are heights across the walk."""
     b = .014
     xs = np.linspace(-half, half, 25)
+    if shoulder is not None:
+        # Start the fall to the post exactly at the shoulder. A chord across it cuts into the lane.
+        i = np.searchsorted(xs, shoulder)
+        xs[i], xs[-1 - i] = shoulder, -shoulder
     ring = []
     for x in xs:
         lo, hi, w = float(soffit(x)), float(back(x)), width / 2
@@ -60,6 +65,29 @@ def cambered_beam(m, ax, y, half, width, soffit, back, shelter=.95):
 WEST_PITCH = 15.0
 
 
+class WestWalkRoof(roofs.Roof):
+    def _purlins(self, m):
+        # Plane a flat on the underside of the two low purlins. The upper bearing and roof stay put.
+        # At 35 mm above the rafter datum the timber clears even the crown of the paving at the turn.
+        first = len(m.v)
+        super()._purlins(m)
+        for p in m.v[first:]:
+            p[:, 2] = np.maximum(p[:, 2], .035)
+
+
+def gallery_bracket(m, origin, direction, reach, drop):
+    """Stepped timber knee. A cutaway arc leaves light below the beam and a through peg locks each end."""
+    side = np.cross(direction, st.UP)
+    basis = np.stack([direction, st.UP, side], axis=1)
+    profile = np.array([(.045, .01), (.045, -.98), (.14, -.98), (.17, -.87), (.17, -.75), (.23, -.70),
+                        (.29, -.55), (.38, -.43), (.50, -.34), (.66, -.29), (.75, -.29), (.78, -.19),
+                        (.94, -.16), (1., -.09), (1., .01)]) * (reach, drop)
+    carved_plate(m, profile, .134, basis, origin, "Timber_Dark", .009, (.19, .11, .02, .9))
+    for u, v in ((.125, -.64), (.71, -.12)):
+        p = origin + u * reach * direction + v * drop * st.UP
+        m.cylinder(p - side * .086, p + side * .086, .022, .022, 9, "Timber_Worn", color=(.18, .48, .02, .92))
+
+
 def west_walk():
     """Ten posts either side of three clear metres. Open framing, no wall: the slip screen stands behind it."""
     m = Mesh("SM_WestWalkGallery")
@@ -73,17 +101,22 @@ def west_walk():
     slope = math.tan(math.radians(WEST_PITCH))
     under = lambda x: wall + (1.74 - abs(x)) * slope  # noqa: E731
     plate = wall - .085  # centre of the eave beam
-    for x in ys:
+    for index, x in enumerate(ys):
         for s in (-1, 1):
             post(m, ax(x, s * 1.70, 10.0), plate - 10.0, .18, "Timber_Dark", True, ax.r, wear=.4, shelter=.85)
-            for q in (-1, 1):  # knee braces along the eave beam
-                if .35 <= x + q * .7 <= 17.65:
-                    soffit = plate - .09  # underside of the eave beam
-                    m.beam(ax(x + q * .06, s * 1.70, soffit - .80), ax(x + q * .74, s * 1.70, soffit + .03), .09, .12, "Timber_Dark", .012, (.2, .06, 0, .9))
-                    m.box(ax(x + q * .70, s * 1.70, soffit - .025), (.26, .13, .05), "Timber_Dark", ax.r, .010, (.2, .06, 0, .9))
+            # Lift the two knees over the bend to clear a load and keep the sight of the round opening.
+            for q in (-1, 1):
+                if 0 <= index + q < len(ys):
+                    opening = min(index, index + q) == 2
+                    gallery_bracket(m, ax(x, s * 1.70, plate - .09), ax.f * q,
+                                    .73 if opening else .98, .30 if opening else .74)
+            m.box(ax(x, s * 1.70, plate - .155), (.28, .26, .16), "Timber_Dark", ax.r, .014, (.16, .16, .03, .91))
+    shoulder = 1.52  # over the inner edge of the bearing block, 20 mm outside the clear walk
     for x in ys:
         c = Axis(280.0, 247.0 + x, 1, 0)
-        cambered_beam(m, c, 0, 1.90, .16, lambda q: 13.215 + .17 * (1 - min(1., abs(q) / 1.5) ** 2) - .9 * max(0., abs(q) - 1.52), lambda q: under(q) + .085)
+        cambered_beam(m, c, 0, 1.90, .16,
+                      lambda q: 13.215 + .17 * (1 - min(1., abs(q) / 1.5) ** 2) - .9 * max(0., abs(q) - shoulder),
+                      lambda q: under(q) + .085, shoulder=shoulder)
         for s in (-1, 1):  # a bearing block on each post, clear of the 3 m walk
             m.box(c(s * 1.615, 0, plate - .13), (.19, .15, .20), "Timber_Dark", c.r, .02, (.18, .1, 0, .95))
             for q in (.035, -.035):
@@ -95,6 +128,10 @@ def west_walk():
             for a, b in zip(ys, ys[1:]):
                 if 8 < a < 12:
                     continue
+                # The seat is over four metres long. Tenon the ends into the posts and take its centre on a foot.
+                for x, q in ((a, 1), (b, -1)):
+                    m.box(ax(x + q * .14, s * 1.70, 10.36), (.36, .24, .10), "Timber_Dark", ax.r, .012, (.19, .24, .04, .81))
+                m.box(ax((a + b) / 2, s * 1.70, 10.18), (.21, .235, .45), "Stone_Step", ax.r, .021, (.29, .21, .1, .84))
                 m.beam(ax(a + .1, s * 1.68, 10.43), ax(b - .1, s * 1.71, 10.43), .30, .055, "Timber_Worn", .012, (.1, .75, 0, .85))
                 m.beam(ax(a + .1, s * 1.70, 10.86), ax(b - .1, s * 1.70, 10.86), .07, .08, "Timber_Worn", .015, (.1, .6, 0, .85))
                 for k in np.linspace(a + .5, b - .5, 6):
@@ -103,8 +140,8 @@ def west_walk():
     # Set both gable ends back 18 cm, clearing the court wall coping and keeping the finials inside S247-265.
     # The east lip drips on the walk's side of E282, off the practice floor.
     half = 9.0 - .18 - .12  # the gable overhang adds 12 cm at each end
-    roofs.Roof(-1.74, 1.74, -half, half, 0, form="gable", axis="y", over={"E": .18, "W": .28, "N": .12, "S": .12}, pitch=WEST_PITCH, curve=.0, lift=.02, sag=.01, ridge_h=.12, row=.27, course=.33,
-               age=.55, moss=.6, exposed=True, seed="westwalk").build(r)
+    WestWalkRoof(-1.74, 1.74, -half, half, 0, form="gable", axis="y", over={"E": .18, "W": .28, "N": .12, "S": .12}, pitch=WEST_PITCH, curve=.0, lift=.02, sag=.01, ridge_h=.12, row=.27, course=.33,
+                 age=.55, moss=.6, exposed=True, seed="westwalk").build(r)
     m.merge(r, P(280.0, 256.0, wall), 0)
     for s in (-1, 1):
         # Below the drip of each lip. The invert clears the flags and falls from the gate to the open ends.

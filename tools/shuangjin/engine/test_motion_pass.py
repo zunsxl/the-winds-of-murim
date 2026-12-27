@@ -37,7 +37,7 @@ def headings(plan):
     return out
 
 
-def walk(plan):
+def walk(plan, *, samples=None):
     """Replay the hook's 45 cm waypoint tolerance without collision geometry."""
     current = None
     heading = 0
@@ -60,6 +60,8 @@ def walk(plan):
                     heading = yaw
                 stride = step["stepSpeedCmPerSec"] / 30
                 current = tuple(a + stride * d / distance for a, d in zip(current, delta))
+                if samples is not None:
+                    samples.append(current)
                 frames += 1
                 if frames > 7200:
                     raise AssertionError("route overran the recording limit")
@@ -69,7 +71,7 @@ def walk(plan):
 
 class NativeRoutes(unittest.TestCase):
     def test_walk_and_turn_remain_in_one_recording(self):
-        for name in motion.ROUTES:
+        for name in (*motion.ROUTES, "hall-steps"):
             with self.subTest(name=name):
                 plan = motion.script(name, "epic", "rain", "test")
                 steps = plan["steps"]
@@ -92,14 +94,14 @@ class NativeRoutes(unittest.TestCase):
                     self.assertEqual(max_turn, 0)
                     self.assertLess(math.dist(stops[0], motion.pose("SJ-03-mid")[:3]), 3)
                     self.assertLess(math.dist(stops[1], motion.pose("SJ-03-west")[:3]), 3)
-                if name == "hall":
+                if name in motion.HALL_APPROACHES:
                     self.assertEqual(ops[:start].count("interact_door"), 2)
                     self.assertGreater(stops[0][2], 1249)
                     self.assertLess(stops[-1][2], 1161)
 
     def test_the_view_turns_evenly_from_frame_to_frame(self):
         """The gate walk turned up to 4.5 degrees in one frame and not at all in the next, which looks like stutter."""
-        for name in ("gate", "street", "hall"):
+        for name in ("gate", "street", "hall", "hall-steps"):
             with self.subTest(name):
                 seen = headings(motion.script(name, "low", "noon", "test"))
                 turns = [math.remainder(b[0] - a[0], 360) for a, b in zip(seen, seen[1:])]
@@ -107,6 +109,84 @@ class NativeRoutes(unittest.TestCase):
                 self.assertLess(max(abs(b - a) for a, b in zip(turns, turns[1:])), .8)
                 self.assertLess(max(abs(b[1] - a[1]) for a, b in zip(seen, seen[1:])), 1.25)
                 self.assertAlmostEqual(abs(math.remainder(seen[-1][0] - seen[0][0], 360)), 180, delta=3)
+
+    def test_supplementary_hall_walk_follows_all_six_risers_both_ways(self):
+        self.assertNotIn("hall-steps", motion.ROUTES)
+        self.assertEqual(motion.route("hall-steps")[0], motion.route("hall")[0])
+        plan = motion.script("hall-steps", "low", "rain", "test")
+        samples = []
+        walk(plan, samples=samples)
+        foot, centre, base = motion.capture.plan_to_ue(302, 259, 10)
+        seen = set()
+        for (last, _, _), (x, y, z) in zip(samples, samples[1:]):
+            if foot - 100 <= x <= foot + 580:
+                self.assertAlmostEqual(y, centre, delta=motion.STRIDE / 2)
+                risers = min(6, max(0, 1 + math.floor((x - foot) / 40)))
+                seen.add((x > last, risers))
+                self.assertAlmostEqual(z - base - risers * 15, 160, delta=9.)
+        self.assertEqual(seen, {(inward, n) for inward in (True, False) for n in range(7)})
+
+    def test_descent_keeps_the_next_treads_in_view_without_a_cut(self):
+        self.assertNotIn("hall-descent", motion.ROUTES)
+        x0, y0, z0 = motion.capture.plan_to_ue(302, 259, 10)
+        for preset in ("epic", "low"):
+            with self.subTest(preset=preset):
+                plan = motion.script("hall-descent", preset, "rain", "test")
+                ops = [s["op"] for s in plan["steps"]]
+                self.assertEqual(ops.count("interact_door"), 2)
+                self.assertEqual(ops.count("record_begin"), 1)
+                self.assertEqual(ops[ops.index("record_begin") + 1:ops.index("record_end")],
+                                 ["wait_frames", "follow_route", "wait_frames"])
+                samples = []
+                stops, frames, _ = walk(plan, samples=samples)
+                self.assertLess(math.dist(stops[-1], motion.route("hall")[0][:3]), motion.STRIDE / 2)
+                seen = headings(plan)
+                self.assertEqual(len(seen), frames + 2 * motion.FPS)
+                self.assertEqual(set(seen), {(180., -43.5)})
+                # Count time in the inner 33 degrees of the 46.7 degree vertical
+                # field. Actual occlusion and foot placement still need review.
+                in_frame = [0] * 6
+                for x, y, z in samples:
+                    self.assertAlmostEqual(y, y0, delta=.1)
+                    risers = min(6, max(0, 1 + math.floor((x - x0) / 40)))
+                    self.assertAlmostEqual(z - z0 - risers * 15, 160, delta=9.)
+                    for i in range(6):
+                        dx = x - (x0 + i * 40)
+                        pitch = math.degrees(math.atan2(z0 + (i + 1) * 15 - z, dx))
+                        if -60 < pitch < -27:
+                            in_frame[i] += 1
+                self.assertGreaterEqual(min(in_frame), motion.FPS)
+
+    def test_street_covers_each_lamp_transition_without_resetting_the_clock(self):
+        for condition, tick, end in (("firstlight", 9360, 12150), ("dusk", 32400, 34200)):
+            with self.subTest(condition=condition):
+                plan = motion.script("street", "low", condition, "test")
+                checks = plan["steps"]
+                start = next(i for i, s in enumerate(checks) if s["op"] == "record_begin")
+                clock = [s for s in checks[:start] if s["op"] == "force_clock"][-1]
+                self.assertEqual(clock["tickInDay"], tick)
+                self.assertEqual(clock["speed"], 1)
+                self.assertFalse(clock["flag"])
+                self.assertFalse(any(s["op"] == "force_clock" for s in checks[start:]))
+                _, frames, _ = walk(plan)
+                # Even without counting holds there is time for the whole change at 20 ticks per second.
+                self.assertGreater(tick + frames * 20 / motion.FPS, end)
+        self.assertEqual(motion.capture.CONDITIONS["dawn"][0], 7.25)
+
+    def test_rain_return_finishes_before_the_beacon_lights(self):
+        for preset in ("epic", "low"):
+            with self.subTest(preset=preset):
+                unlit = motion.script("axis", preset, "rainbefore", "test")
+                evening = motion.script("axis", preset, "rain", "test")
+                clocks = [s for s in unlit["steps"] if s["op"] == "force_clock"]
+                self.assertEqual(clocks[-1]["tickInDay"], 32040)
+                self.assertFalse(clocks[-1]["flag"])
+                # Include all recorded holds, setup and an extra tick per leg.
+                duration = len(headings(unlit)) * 20 / motion.FPS
+                self.assertLess(32040 + duration + 16, 18 * motion.capture.TICKS_PER_HOUR)
+                for step in clocks:
+                    step["tickInDay"] = 33300
+                self.assertEqual(unlit["steps"], evening["steps"])
 
     def test_waypoints_steer_one_frame_each_and_end_where_they_say(self):
         ways = [(1., 0., 0.)] * 7 + [(math.cos(a / 20), math.sin(a / 20), 0.) for a in range(1, 40)] + [(0., 0., 1.)] * 3

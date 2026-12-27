@@ -20,7 +20,15 @@
 #include "Misc/PackageName.h"
 #include "Misc/Paths.h"
 #include "HAL/FileManager.h"
+#include "Materials/MaterialInterface.h"
+#include "NiagaraComponent.h"
+#include "NiagaraDataInterfaceArrayFunctionLibrary.h"
+#include "NiagaraEmitter.h"
+#include "NiagaraEmitterHandle.h"
+#include "NiagaraSpriteRendererProperties.h"
+#include "NiagaraSystem.h"
 #include "MurimCrossingsValidator.h"
+#include "Scalability.h"
 #include "Tests/MurimCityDataScope.h"
 #include "World/MurimDoorActor.h"
 #include "World/MurimDoorRegistrySubsystem.h"
@@ -177,6 +185,71 @@ void CheckHallLampControls(FAutomationTestBase& Test, UMurimTimeWeatherSubsystem
 	Weather.SetLampTestWeights({}, {});
 	Check(TEXT("Controls cleared"), 0.5f, 0.5f, 0.5f);
 }
+
+UNiagaraComponent* CheckBankRunoff(FAutomationTestBase& Test, UMurimTimeWeatherSubsystem& Weather)
+{
+	UNiagaraComponent* Bank = nullptr;
+	int32 Replacements = 0, SharedSites = 0, Excluded = 0;
+	const TArray<FVector> Expected = {{832, 6084.2, 824.7}, {1747.6, 4713.7, 884.6}, {2661.3, 3341.8, 940},
+	                                {3574.7, 1969.8, 1006.1}, {4490.4, 599.3, 1063.7}};
+	for (int32 I = 0; I < Weather.GetBoundLocalVfxCount(); ++I)
+	{
+		UNiagaraComponent* Comp = Weather.GetBoundLocalVfxComponent(I);
+		if (!Comp || !Comp->GetAsset() || !Comp->GetOwner() ||
+		    !Comp->GetOwner()->ActorHasTag(FName(TEXT("SJ_Drain"))))
+		{
+			continue;
+		}
+		const TArray<FVector> Sites = UNiagaraDataInterfaceArrayFunctionLibrary::GetNiagaraArrayPosition(
+		    Comp, MurimNiagaraParams::SourceLocations);
+		if (Comp->GetAsset()->GetPathName() == MurimAssetPaths::SJDrainVfx)
+		{
+			SharedSites += Sites.Num();
+			for (const FVector& P : Sites)
+			{
+				if (P.Equals(FVector(-995, 8828.1, 750.6), .01) || P.Equals(FVector(-81.5, 7456.1, 790.5), .01))
+				{
+					++Excluded;
+					Test.TestEqual(TEXT("The mixed quay batch stays together"), Sites.Num(), 14);
+				}
+			}
+			continue;
+		}
+		Bank = Comp;
+		++Replacements;
+		Test.TestEqual(TEXT("Bank runoff asset"), Comp->GetAsset()->GetPathName(),
+		               FString(MurimAssetPaths::CrossingsBankRunoff));
+		const TArray<FVector> Bounds = UNiagaraDataInterfaceArrayFunctionLibrary::GetNiagaraArrayVector(
+		    Comp, MurimNiagaraParams::SourceExtents);
+		if (Test.TestEqual(TEXT("Five bank outlets"), Sites.Num(), Expected.Num()) &&
+		    Test.TestEqual(TEXT("Five outlet bounds"), Bounds.Num(), Expected.Num()))
+		{
+			for (int32 J = 0; J < Sites.Num(); ++J)
+			{
+				Test.TestTrue(TEXT("Outlet anchored in stone"), Sites[J].Equals(Expected[J], .01));
+				Test.TestTrue(TEXT("Original containment"), Bounds[J].Equals(FVector(30.0), .01));
+			}
+		}
+		const auto& Handles = Comp->GetAsset()->GetEmitterHandles();
+		if (Test.TestEqual(TEXT("One emitter"), Handles.Num(), 1))
+		{
+			const auto* Data = Handles[0].GetEmitterData();
+			Test.TestTrue(TEXT("Seeded world-space GPU runoff"), Data && Data->bDeterminism && !Data->bLocalSpace &&
+			              Data->SimTarget == ENiagaraSimTarget::GPUComputeSim && Data->PreAllocationCount == 112);
+			const auto* Sprite = Data && Data->GetRenderers().Num() == 1
+			                         ? Cast<UNiagaraSpriteRendererProperties>(Data->GetRenderers()[0])
+			                         : nullptr;
+			Test.TestTrue(TEXT("Lit bank sprite follows velocity"),
+			              Sprite && Sprite->Alignment == ENiagaraSpriteAlignment::VelocityAligned && Sprite->Material &&
+			              Sprite->Material->GetPathName() == TEXT("/Game/VFX/Crossings/M_CityBankRunoff.M_CityBankRunoff"));
+		}
+	}
+	Test.TestEqual(TEXT("Only the complete bank batch changes"), Replacements, 1);
+	Test.TestEqual(TEXT("Remaining drain sites"), SharedSites, 40);
+	Test.TestEqual(TEXT("Both bank sites among quay drains remain shared"), Excluded, 2);
+	return Bank;
+}
+
 } // namespace
 
 // T-ENG-32: the shipped city data agrees with the survey.
@@ -420,6 +493,16 @@ static void CheckShedsAndLampBounce(FAutomationTestBase& Test, AMurimGameMode& M
 		Weather.ForceClockState(1, EMurimSeason::Spring, 3, 40500);
 		Weather.ForceWeather(EMurimWeatherState::Clear, true);
 		Stand(OpenX, OpenY, OpenZ);
+		const FPostProcessSettings& Contact = Grade->Settings;
+		Test.TestEqual(TEXT("Only Low overrides the contact radius"), !!Contact.bOverride_AmbientOcclusionRadius, bLow);
+		Test.TestEqual(TEXT("Only Low overrides the radius units"), !!Contact.bOverride_AmbientOcclusionRadiusInWS, bLow);
+		if (bLow)
+		{
+			Test.TestTrue(TEXT("Contact follows the surface in world space"), Contact.AmbientOcclusionRadiusInWS);
+			Test.TestEqual(TEXT("The Low contact radius is 60 cm"), Contact.AmbientOcclusionRadius, 60.0f);
+			Test.TestFalse(TEXT("Contact retains the preset intensity"), Contact.bOverride_AmbientOcclusionIntensity);
+			Test.TestFalse(TEXT("Contact retains the preset bias"), Contact.bOverride_AmbientOcclusionBias);
+		}
 		const float StreetSky = Sky->Intensity;
 		const float StreetBias = Grade->Settings.AutoExposureBias;
 		Test.TestEqual(TEXT("The street gets no lamp bounce"), Bounce(), 0.0f, 1e-6f);
@@ -527,6 +610,52 @@ static void CheckShedsAndLampBounce(FAutomationTestBase& Test, AMurimGameMode& M
 	Lumen->Unset(ECVF_SetByCode);
 }
 
+// Keep the city's aligned translucency grid local to the Epic profile. Re-applying Epic writes the
+// 48 px preset value again, even if the selected quality has not changed.
+static void CheckTranslucencyGrid(FAutomationTestBase& Test, UMurimTimeWeatherSubsystem& Weather)
+{
+	IConsoleVariable* const Grid =
+	    IConsoleManager::Get().FindConsoleVariable(TEXT("r.Lumen.TranslucencyVolume.GridPixelSize"));
+	if (!Test.TestNotNull(TEXT("Translucency grid"), Grid))
+	{
+		return;
+	}
+	const Scalability::FQualityLevels Saved = Scalability::GetQualityLevels();
+	auto SetTier = [&](int32 Tier)
+	{
+		Scalability::FQualityLevels Levels = Saved;
+		Levels.GlobalIlluminationQuality = Tier;
+		Scalability::SetQualityLevels(Levels, true);
+		Weather.ForceWeather(EMurimWeatherState::Rain, true);
+	};
+	SetTier(3);
+	Test.TestEqual(TEXT("Epic aligns the city grid"), Grid->GetInt(), 32);
+	Test.TestTrue(TEXT("The city preserves the preset priority"),
+	              (Grid->GetFlags() & ECVF_SetByMask) == ECVF_SetByScalability);
+	SetTier(3);
+	Test.TestEqual(TEXT("Reapplying Epic keeps the grid aligned"), Grid->GetInt(), 32);
+	const FName ControlTag(TEXT("Murim.Crossings.VolumeControl"));
+	Grid->Set(40, ECVF_SetByTemp, ControlTag);
+	Weather.ForceWeather(EMurimWeatherState::Rain, true);
+	Test.TestEqual(TEXT("An explicit grid control takes priority"), Grid->GetInt(), 40);
+	SetTier(0);
+	Grid->Unset(ECVF_SetByTemp, ControlTag);
+	Test.TestEqual(TEXT("Low removes the city override under a control"), Grid->GetInt(), 48);
+	Test.TestTrue(TEXT("Clearing a control restores the preset priority"),
+	              (Grid->GetFlags() & ECVF_SetByMask) == ECVF_SetByScalability);
+	SetTier(3);
+	Test.TestEqual(TEXT("Epic after Low realigns the grid"), Grid->GetInt(), 32);
+	SetTier(1);
+	Test.TestEqual(TEXT("Medium keeps its own grid"), Grid->GetInt(), 128);
+	SetTier(2);
+	Test.TestEqual(TEXT("High keeps its own grid"), Grid->GetInt(), 64);
+	SetTier(4);
+	Test.TestEqual(TEXT("Cinematic keeps its own grid"), Grid->GetInt(), 32);
+	SetTier(3);
+	Scalability::SetQualityLevels(Saved, true);
+	Weather.ForceWeather(EMurimWeatherState::Clear, true);
+}
+
 // T-ENG-34: the shadow settings of the city stop with it.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimCrossingsShadowsLeaveTest,
                                  "MurimGame.Crossings.T_ENG_34_ShadowSettingsEndWithTheCity", CrossingsTestFlags)
@@ -535,7 +664,8 @@ bool FMurimCrossingsShadowsLeaveTest::RunTest(const FString& Parameters)
 	const TCHAR* const Names[] = {TEXT("r.Shadow.Virtual.Cache.ForceInvalidateLocal"),
 	                              TEXT("r.Shadow.Virtual.ResolutionLodBiasDirectional"),
 	                              TEXT("r.Shadow.Virtual.ResolutionLodBiasDirectionalMoving"),
-	                              TEXT("r.Shadow.Virtual.MaxPhysicalPages"), TEXT("r.DistanceFieldAO")};
+	                              TEXT("r.Shadow.Virtual.MaxPhysicalPages"), TEXT("r.DistanceFieldAO"),
+	                              TEXT("r.Lumen.TranslucencyVolume.GridPixelSize")};
 	auto Read = [&]()
 	{
 		TArray<float> Values;
@@ -571,6 +701,7 @@ bool FMurimCrossingsShadowsLeaveTest::RunTest(const FString& Parameters)
 			return false;
 		}
 		Mode->StartNewSession();
+		CheckTranslucencyGrid(*this, *Weather);
 		Lumen->Set(0, ECVF_SetByCode);
 		Weather->ForceClockState(1, EMurimSeason::Spring, 3, 21600);
 		if (AMurimGhostCamera* const Camera = Mode->GetGhostCamera())
@@ -636,6 +767,7 @@ bool FMurimCrossingsMapTest::RunTest(const FString& Parameters)
 	         UMurimConfigFileLoader::GetActiveCityData() == EMurimCityData::Crossings);
 	TestTrue(TEXT("The city's atmosphere is active"), Weather->GetAtmosphereProfile().bActive);
 	TestTrue(TEXT("The shelter grid is complete"), Weather->CanActivateCityShelterGrid());
+	UNiagaraComponent* const Bank = CheckBankRunoff(*this, *Weather);
 
 	TArray<FMurimDoorInstanceSpec> Specs;
 	UMurimConfigFileLoader::LoadShuangjinDoorsConfig(Specs);
@@ -702,6 +834,9 @@ bool FMurimCrossingsMapTest::RunTest(const FString& Parameters)
 		TestEqual(TEXT("No diffuse boost reaches the view"), Grade->Settings.LumenDiffuseColorBoost, 1.0f);
 		const FMurimAirState& Dawn = Weather->GetAtmosphereProfile().States[1][0];
 		const FPostProcessSettings& Settings = Grade->Settings;
+		TestTrue(TEXT("The city limits blur on a fast turn"), Settings.bOverride_MotionBlurMax);
+		TestEqual(TEXT("The blur limit is in percent of screen width"), Settings.MotionBlurMax, 0.45f);
+		TestEqual(TEXT("The existing shutter still softens slower motion"), Settings.MotionBlurAmount, 0.25f);
 		TestTrue(TEXT("The city drives the shadow grade"),
 		         Settings.bOverride_ColorGainShadows && Settings.bOverride_ColorOffsetShadows);
 		TestTrue(TEXT("Dawn gain reaches only the shadow band"),
@@ -756,6 +891,24 @@ bool FMurimCrossingsMapTest::RunTest(const FString& Parameters)
 	CheckLowSkyLight(*this, *Map.World, *Weather);
 	CheckTitleAfterRoom(*this, *Mode, *Weather, Grade);
 	CheckShedsAndLampBounce(*this, *Mode, *Weather, *Map.World, Grade);
+	if (Bank)
+	{
+		Weather->SetPaused(false);
+		Weather->ForceClockState(1, EMurimSeason::Spring, 3, 21600);
+		Weather->ForceWeather(EMurimWeatherState::Rain, true);
+		Weather->ResolveWorldBindings();
+		const uint64 Uploads = Weather->GetLocalVfxArrayUploadCount();
+		Weather->Tick(0.05f);
+		TestTrue(TEXT("Rebind keeps the placed component"), CheckBankRunoff(*this, *Weather) == Bank);
+		const FNiagaraVariable Scale(FNiagaraTypeDefinition::GetFloatDef(), MurimNiagaraParams::SpawnRateScale);
+		auto Rate = [&]() { return Bank->GetOverrideParameters().GetParameterValueOrDefault<float>(Scale, -1.0f); };
+		TestTrue(TEXT("Rain enables bank flow after rebind"), Rate() >= 0.89f);
+		Weather->ForceClockState(1, EMurimSeason::Winter, 3, 21600);
+		Weather->ForceWeather(EMurimWeatherState::Snow, true);
+		Weather->Tick(0.05f);
+		TestEqual(TEXT("No winter runoff"), Rate(), 0.0f);
+		TestEqual(TEXT("No per-tick site uploads"), Weather->GetLocalVfxArrayUploadCount(), Uploads);
+	}
 	return true;
 }
 

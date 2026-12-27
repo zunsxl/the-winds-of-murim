@@ -185,7 +185,7 @@ def flights():
     """Every frame of the recorded walks in the city, with the sphere that has to fit through."""
     from tools.shuangjin.engine import capture, motion_pass
     out = []
-    for name in (*motion_pass.ROUTES, *motion_pass.WATER):
+    for name in (*motion_pass.CITY_ROUTES, *motion_pass.WATER):
         plan = motion_pass.script(name, "low", "noon", name)
         if plan.get("map") != motion_pass.VALLEY_MAP:
             out += path(name, plan["steps"])

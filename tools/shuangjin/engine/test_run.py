@@ -61,6 +61,16 @@ class InspectionStamp(unittest.TestCase):
         self.write(SHELTER, b"baked again")
         self.assertTrue(run.map_is_inspected())
 
+    def test_the_runtime_runoff_packages_are_part_of_the_inspection(self):
+        paths = [self.write("Content/VFX/Crossings/" + name + ".uasset", b"first")
+                 for name in ("NS_CrossingsBankRunoff", "M_CityBankRunoff")]
+        self.assertEqual(self.inspect(), 0)
+        for path in paths:
+            path.write_bytes(b"new")
+            self.assertFalse(run.map_is_inspected())
+            path.write_bytes(b"first")
+            self.assertTrue(run.map_is_inspected())
+
     def test_a_failed_inspection_or_the_old_map_only_stamp_is_not_enough(self):
         run.INSPECTED.write_text(run.map_digest() + "\n")
         self.assertFalse(run.map_is_inspected())
