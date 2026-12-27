@@ -421,6 +421,8 @@ void FMurimHeroClipSet::MeasureStep(EMurimHeroClip Clip, int32 Side)
 	{ return At(Phase).BallCm + FVector(Step.TravelCm, 0.0, Drive.Z) * (Phase - Step.Lift); };
 	const FVector From = Ground(Step.Lift);
 	const FVector To = Ground(Step.Strike + 1.0);
+	// At lift-off the sole already hangs from rolled-up toes. That height goes early in the swing, not all along it.
+	const double RollCm = FMath::Max(0.0, From.Z - Ground(Step.Strike + Length * 0.2).Z);
 	double Reached = 0.0;
 	for (int32 Point = 0; Point < FMurimHeroStep::Points; ++Point)
 	{
@@ -429,7 +431,9 @@ void FMurimHeroClipSet::MeasureStep(EMurimHeroClip Clip, int32 Side)
 		const double Share = To.X - From.X > 5.0 ? (Here.X - From.X) / (To.X - From.X) : MurimHeroMath::Ease(Alpha);
 		Reached = FMath::Clamp(FMath::Max(Reached, Share), 0.0, 1.0);
 		Step.Reach[Point] = Point == FMurimHeroStep::Points - 1 ? 1.0 : Reached;
-		Step.ArcCm[Point] = FMath::Max(0.0, Here.Z - FMath::Lerp(From.Z, To.Z, Share));
+		const double Base =
+		    FMath::Lerp(From.Z - RollCm, To.Z, Share) + RollCm * (1.0 - MurimHeroMath::Ease(Alpha * 5.0));
+		Step.ArcCm[Point] = FMath::Max(0.0, Here.Z - Base);
 	}
 	Step.ArcCm[0] = 0.0;
 	Step.ArcCm[FMurimHeroStep::Points - 1] = 0.0;

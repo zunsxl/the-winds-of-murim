@@ -417,6 +417,122 @@ struct FFacingLog
 };
 
 /**
+ * One foot on its floor, judged by where the sole is and nothing else. No window, no flag and no word of the solver, so
+ * a contact cut short on paper cannot hide a foot that is still dragged along. The playtest uses the same definition.
+ */
+struct FFloorLog
+{
+	static constexpr double EdgeSec =
+	    1.0 / 30.0; // Touch-down and lift-off, in time, so every frame rate is judged alike
+
+	void Add(const FMurimHeroFootReport& Foot, double Sec)
+	{
+		++Frames;
+		if (FMath::IsNaN(Foot.FloorZCm)) // A foot kicked up further than the report looks for a floor
+		{
+			++NoFloor;
+			End();
+			return;
+		}
+		const double Height = Foot.SoleCm.Z - Foot.FloorZCm;
+		if (Height < LowestCm)
+		{
+			LowestCm = Height;
+			LowestSec = Sec;
+		}
+		if (Height > GStepClearCm)
+		{
+			End();
+			return;
+		}
+		if (Run.IsEmpty())
+		{
+			CountStride();
+		}
+		++LowFrames;
+		Run.Emplace(Foot.SoleCm.X, Foot.SoleCm.Y, Sec);
+	}
+
+	/** Closes the contact that is running. Also called where a recording is cut. */
+	void End()
+	{
+		int32 First = INDEX_NONE;
+		double Whole = 0.0;
+		for (int32 Index = 0; Index < Run.Num(); ++Index)
+		{
+			Whole = FMath::Max(Whole, FVector::Dist2D(Run[Index], Run[0]));
+			const bool bEdge =
+			    Run[Index].Z - Run[0].Z < EdgeSec - 1.0e-6 || Run.Last().Z - Run[Index].Z < EdgeSec - 1.0e-6;
+			if (bEdge)
+			{
+				continue;
+			}
+			First = First == INDEX_NONE ? Index : First;
+			const double Moved = FVector::Dist2D(Run[Index], Run[First]);
+			if (Moved > WorstDragCm)
+			{
+				WorstDragCm = Moved;
+				Where = FString::Printf(TEXT("%.2f s, %.2f of %.2f s into the contact"), Run[Index].Z,
+				                        Run[Index].Z - Run[0].Z, Run.Last().Z - Run[0].Z);
+			}
+		}
+		WorstWholeCm = FMath::Max(WorstWholeCm, Whole);
+		const bool bBrush = First == INDEX_NONE && !Run.IsEmpty();
+		Brushes += bBrush ? 1 : 0;
+		WorstBrushCm = bBrush ? FMath::Max(WorstBrushCm, Whole) : WorstBrushCm;
+		Contacts += First != INDEX_NONE ? 1 : 0;
+		Run.Reset();
+	}
+
+	/** From the first touch-down to the last, so that part of a stride at either end does not tip the balance. */
+	double Share() const
+	{
+		return StrideFrames > 0 ? static_cast<double>(StrideLow) / StrideFrames : 0.0;
+	}
+	FString ToText() const
+	{
+		return FString::Printf(TEXT("on the floor %.1f%% in %d contacts, drag %.2f cm (%s), whole contact %.1f cm, "
+		                            "%d brushes up to %.1f cm, lowest %.2f cm at %.2f s, no floor %d"),
+		                       100.0 * Share(), Contacts, WorstDragCm, *Where, WorstWholeCm, Brushes, WorstBrushCm,
+		                       LowestCm, LowestSec, NoFloor);
+	}
+
+	double WorstDragCm = 0.0;
+	double WorstWholeCm = 0.0;
+	double WorstBrushCm = 0.0;
+	double LowestCm = 0.0;
+	double LowestSec = 0.0;
+	int32 Contacts = 0;
+	int32 Brushes = 0;
+	int32 Frames = 0;
+	int32 LowFrames = 0;
+	int32 NoFloor = 0;
+	FString Where = TEXT("nowhere");
+
+private:
+	void CountStride()
+	{
+		if (FirstFrame != INDEX_NONE)
+		{
+			StrideFrames = Frames - FirstFrame;
+			StrideLow = LowFrames - FirstLow;
+			return;
+		}
+		if (Frames > 1) // A contact that ran before the recording began has no touch-down in it
+		{
+			FirstFrame = Frames;
+			FirstLow = LowFrames;
+		}
+	}
+
+	TArray<FVector> Run; // X, Y and the time
+	int32 FirstFrame = INDEX_NONE;
+	int32 FirstLow = 0;
+	int32 StrideFrames = 0;
+	int32 StrideLow = 0;
+};
+
+/**
  * One foot over the time the clips want it on the ground, whether the solver still holds it or not. Drift is taken from
  * where the sole was when that time began, so a foot that loses its hold and slides is measured to the end.
  */
@@ -442,9 +558,11 @@ struct FScoreLog
 	double HeightSum = 0.0;
 	bool bOver = false;
 	FString Where = TEXT("nowhere");
+	FFloorLog Floor;
 
 	void Add(const FMurimHeroFootReport& Foot, double Sec)
 	{
+		Floor.Add(Foot, Sec);
 		if (Foot.bScorePlanted)
 		{
 			if (!bWas)
@@ -964,7 +1082,7 @@ private:
 };
 } // namespace
 
-/** T-ENG-48: the drawn hips and feet point where the movement model faces, standing and at each gait. */
+/** T-ENG-47: the drawn hips and feet point where the movement model faces, standing and at each gait. */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroAnimFacingTest, "Murim.Runtime.HeroAnim.Facing", GMurimHeroAnimTestFlags)
 bool FMurimHeroAnimFacingTest::RunTest(const FString&)
 {
@@ -1078,6 +1196,58 @@ void CheckScore(FAutomationTestBase& Test, const FScoreLog (&Logs)[2], const FSt
 		Test.TestEqual(Foot + TEXT(": there is a floor under it"), Log.NoFloor, 0);
 	}
 }
+
+/** The clip that plays once a gait is steady. */
+EMurimHeroClip SteadyClip(const FGaitRow& Gait, bool bStairs, bool bUp)
+{
+	if (!bStairs)
+	{
+		return Gait.bWalk ? EMurimHeroClip::Walk : Gait.bSprint ? EMurimHeroClip::Sprint : EMurimHeroClip::Jog;
+	}
+	if (bUp)
+	{
+		return Gait.bWalk     ? EMurimHeroClip::StairUpWalk
+		       : Gait.bSprint ? EMurimHeroClip::StairUpSprint
+		                      : EMurimHeroClip::StairUpJog;
+	}
+	return Gait.bWalk     ? EMurimHeroClip::StairDownWalk
+	       : Gait.bSprint ? EMurimHeroClip::StairDownSprint
+	                      : EMurimHeroClip::StairDownJog;
+}
+
+/** The share of a clip that both the data and the eye expect a foot on the ground. */
+double PlantedShare(const FMurimHeroClipFact& Fact, int32 Side)
+{
+	double Share = 0.0;
+	for (const FMurimHeroWindow& Window : Fact.Planted[Side])
+	{
+		Share += Window.End - Window.Start;
+	}
+	return Share;
+}
+
+/** The rules of contact_note.txt. With no clip to hold it against, Fact is null and only the least share counts. */
+void CheckFloor(FAutomationTestBase& Test, FScoreLog (&Logs)[2], const FString& What, const FMurimHeroClipFact* Fact,
+                double LeastShare)
+{
+	for (int32 Side = 0; Side < 2; ++Side)
+	{
+		FFloorLog& Log = Logs[Side].Floor;
+		Log.End();
+		const FString Foot = What + (Side == 0 ? TEXT(", left") : TEXT(", right"));
+		const double Data = Fact ? PlantedShare(*Fact, Side) : 0.0;
+		const double Least = Fact ? Data - 0.05 : LeastShare;
+		const double Most = Fact ? Data + 2.0 * FFloorLog::EdgeSec / Fact->DurationSec + 0.02 : 1.0;
+		Test.AddInfo(
+		    FString::Printf(TEXT("%s: %s, wanted %.0f to %.0f%%"), *Foot, *Log.ToText(), 100.0 * Least, 100.0 * Most));
+		Test.TestTrue(Foot + TEXT(": there were contacts to judge"), Log.Contacts >= 2);
+		Test.TestTrue(Foot + TEXT(": no sole is dragged along the floor, whatever anyone calls it"),
+		              Log.WorstDragCm <= GMaxDriftCm);
+		Test.TestTrue(Foot + TEXT(": it is on the floor as much as the clip data says"),
+		              Log.Share() >= Least && Log.Share() <= Most);
+		Test.TestTrue(Foot + TEXT(": no sole sinks into the floor"), Log.LowestCm >= -GStepClearCm);
+	}
+}
 } // namespace
 
 /**
@@ -1119,10 +1289,12 @@ bool FMurimHeroAnimScoreTest::RunTest(const FString&)
 					Bench.Run(2.0, Dt);
 					FScoreLog Logs[2];
 					Bench.Follow(4.0, Dt, Logs);
-					CheckScore(
-					    *this, Logs,
+					const FString What =
 					    FString::Printf(TEXT("%s, %s %s"), Gait.Name, Ground.Name, bUp ? TEXT("up") : TEXT("down")) +
-					        Rate);
+					    Rate;
+					CheckScore(*this, Logs, What);
+					const EMurimHeroClip Clip = SteadyClip(Gait, Ground.TreadCm > 0.0, bUp);
+					CheckFloor(*this, Logs, What, &Bench.Core.Clips.Fact(Clip), 0.0);
 				}
 			}
 			for (const double Turn : {90.0, -90.0, 180.0})
@@ -1137,7 +1309,10 @@ bool FMurimHeroAnimScoreTest::RunTest(const FString&)
 					Bench.Go(Turn * Leg, Gait.bSprint, Gait.bWalk);
 					Bench.Follow(1.37, Dt, Logs);
 				}
-				CheckScore(*this, Logs, FString::Printf(TEXT("%s turning %.0f"), Gait.Name, Turn) + Rate, Turns);
+				const FString What = FString::Printf(TEXT("%s turning %.0f"), Gait.Name, Turn) + Rate;
+				CheckScore(*this, Logs, What, Turns);
+				const FMurimHeroClipFact& Fact = Bench.Core.Clips.Fact(SteadyClip(Gait, false, true));
+				CheckFloor(*this, Logs, What, nullptr, PlantedShare(Fact, 0) - 0.1);
 			}
 			for (const FGaitRow& Next : GGaits)
 			{
@@ -1151,9 +1326,17 @@ bool FMurimHeroAnimScoreTest::RunTest(const FString&)
 						Bench.Run(2.0 + 0.13 * Round, Dt);
 						Bench.Go(0.0, Next.bSprint, Next.bWalk);
 						Logs[0].bWas = Logs[1].bWas = false;
+						Logs[0].Floor.End();
+						Logs[1].Floor.End();
 						Bench.Follow(1.2, Dt, Logs);
 					}
-					CheckScore(*this, Logs, FString::Printf(TEXT("%s to %s"), Gait.Name, Next.Name) + Rate);
+					const FString What = FString::Printf(TEXT("%s to %s"), Gait.Name, Next.Name) + Rate;
+					CheckScore(*this, Logs, What);
+					const FMurimHeroClipSet& Clips = Bench.Core.Clips;
+					CheckFloor(*this, Logs, What, nullptr,
+					           FMath::Min(PlantedShare(Clips.Fact(SteadyClip(Gait, false, true)), 0),
+					                      PlantedShare(Clips.Fact(SteadyClip(Next, false, true)), 0)) -
+					               0.1);
 				}
 			}
 		}
@@ -1187,6 +1370,24 @@ bool FMurimHeroAnimScoreTest::RunTest(const FString&)
 	Stepping.Add(Foot, 0.2);
 	TestTrue(TEXT("A foot that is lifted over counts as one step and no slide"),
 	         Stepping.Steps == 1 && Stepping.WorstSlideCm <= 0.0 && Stepping.WorstDriftCm > GMaxDriftCm);
+
+	// And the one without a window has to fail for a foot that every flag calls lifted.
+	FFloorLog Dragged;
+	FFloorLog Stood;
+	FMurimHeroFootReport Airborne;
+	Airborne.FloorZCm = 0.0;
+	for (int32 Frame = 0; Frame < 16; ++Frame)
+	{
+		Airborne.SoleCm = FVector(Frame * 5.0 / 11.0, 0.0, 1.5);
+		Dragged.Add(Airborne, Frame / 60.0);
+		Airborne.SoleCm = FVector::ZeroVector;
+		Stood.Add(Airborne, Frame / 60.0);
+	}
+	Dragged.End();
+	Stood.End();
+	TestTrue(TEXT("Five centimetres along the floor are a drag even with every flag off"),
+	         Dragged.WorstDragCm > GMaxDriftCm && Dragged.Contacts == 1);
+	TestTrue(TEXT("A foot that stands is a contact and no drag"), Stood.WorstDragCm <= 0.0 && Stood.Contacts == 1);
 	return true;
 }
 
@@ -1334,7 +1535,7 @@ bool FMurimHeroAnimHopTest::RunTest(const FString&)
 	return true;
 }
 
-/** T-ENG-50: a foot that cannot be reached is let go. The leg neither stretches nor folds back. */
+/** T-ENG-48: a foot that cannot be reached is let go. The leg neither stretches nor folds back. */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroAnimReachTest, "Murim.Runtime.HeroAnim.OutOfReach", GMurimHeroAnimTestFlags)
 bool FMurimHeroAnimReachTest::RunTest(const FString&)
 {
@@ -1549,7 +1750,7 @@ private:
 };
 } // namespace
 
-/** T-ENG-51: hair keeps its length, settles and behaves alike at every time step. */
+/** T-ENG-50: hair keeps its length, settles and behaves alike at every time step. */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroAnimHairTest, "Murim.Runtime.HeroAnim.Hair", GMurimHeroAnimTestFlags)
 bool FMurimHeroAnimHairTest::RunTest(const FString&)
 {
@@ -1642,7 +1843,7 @@ void CheckHair(FAutomationTestBase& Test, const FHairLog& Log, const FString& Wh
 }
 } // namespace
 
-/** T-ENG-51: loose hair against her body capsules through starts, stops, reversals and turns, in still air and wind. */
+/** T-ENG-50: loose hair against her body capsules through starts, stops, reversals and turns, in still air and wind. */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroAnimHairBodyTest, "Murim.Runtime.HeroAnim.HairOnBody",
                                  GMurimHeroAnimTestFlags)
 bool FMurimHeroAnimHairBodyTest::RunTest(const FString&)
@@ -1699,7 +1900,106 @@ bool FMurimHeroAnimHairBodyTest::RunTest(const FString&)
 	return true;
 }
 
-/** T-ENG-52: missing or broken data leaves the reference pose, never a crash. */
+namespace
+{
+/** Where the tips of her hair are against her chest while the body moves by a fixed script, at one way of slicing time.
+ */
+TArray<FVector> TipsThroughMove(const TArray<double>& FrameSec, double SampleSec, int32 Samples)
+{
+	const FMurimHeroRig& Rig = HeroKit().GetRig();
+	const int32 Tips[] = {Rig.Find(TEXT("hair_back_06")), Rig.Find(TEXT("hair_outl_06")),
+	                      Rig.Find(TEXT("hair_outr_06"))};
+	const int32 Chest = Rig.Find(TEXT("spine_05"));
+	const FQuat Face = MurimHeroMath::YawQuat(Rig.ForwardYawDeg);
+	FMurimHeroHair Hair;
+	Hair.Init(Rig);
+	TArray<FVector> Before;
+	TArray<FVector> Out;
+	double Sec = 0.0;
+	for (int32 Frame = -1; Out.Num() < Samples * 3; ++Frame)
+	{
+		const double Dt = Frame < 0 ? 0.0 : FrameSec[Frame % FrameSec.Num()];
+		const double Earlier = Sec;
+		Sec += Dt;
+		TArray<FTransform> Local = Rig.RefLocal; // Leans, twists and nods, each to its own beat
+		const FQuat Lean(Face.GetRightVector(), FMath::DegreesToRadians(-14.0 + 14.0 * FMath::Cos(Sec * 5.0)));
+		const FQuat Twist(FVector::UpVector, FMath::DegreesToRadians(24.0 * FMath::Sin(Sec * 6.3)));
+		const FQuat Rest = Rig.RefComponent[Rig.Pelvis].GetRotation();
+		Local[Rig.Pelvis].SetRotation(Local[Rig.Pelvis].GetRotation() * (Rest.Inverse() * Lean * Twist * Rest));
+		TArray<FTransform> Component;
+		Rig.ToComponent(Local, Component);
+		FMurimHeroHairInput Input;
+		Input.Dt = Dt;
+		Input.ComponentToWorld =
+		    FTransform(MurimHeroMath::YawQuat(50.0 * FMath::Sin(Sec * 3.1)),
+		               FVector(300.0 * Sec + 60.0 * FMath::Sin(Sec * 4.0), 40.0 * FMath::Cos(Sec * 2.3), 0.0));
+		Hair.Step(Rig, Input, Local, Component);
+		TArray<FVector> Now;
+		for (const int32 Tip : Tips)
+		{
+			Now.Add(Component[Chest].InverseTransformPosition(Component[Tip].GetLocation()));
+		}
+		for (double At = (Out.Num() / 3 + 1) * SampleSec; Frame >= 0 && At <= Sec + 1.0e-9 && Out.Num() < Samples * 3;
+		     At += SampleSec)
+		{
+			for (int32 Index = 0; Index < 3; ++Index)
+			{
+				Out.Add(FMath::Lerp(Before[Index], Now[Index], (At - Earlier) / Dt));
+			}
+		}
+		Before = Now;
+	}
+	return Out;
+}
+} // namespace
+
+/** T-ENG-50: a fast or uneven frame rate shows the same hair. Frames too short for a step of their own lose nothing. */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroAnimHairRateTest, "Murim.Runtime.HeroAnim.HairAtAnyRate",
+                                 GMurimHeroAnimTestFlags)
+bool FMurimHeroAnimHairRateTest::RunTest(const FString&)
+{
+	constexpr double SampleSec = 0.05;
+	constexpr int32 Samples = 100;
+	const TArray<FVector> Expected = TipsThroughMove({1.0 / 120.0}, SampleSec, Samples);
+	double Travel = 0.0;
+	for (int32 Index = 3; Index < Expected.Num(); ++Index)
+	{
+		Travel = FMath::Max(Travel, FVector::Dist(Expected[Index], Expected[Index % 3]));
+	}
+	TestTrue(TEXT("The script really moves her hair"), Travel > 5.0);
+	struct FRate
+	{
+		const TCHAR* Key;
+		TArray<double> FrameSec;
+	};
+	const FRate Rates[] = {{TEXT("30 fps"), {1.0 / 30.0}},
+	                       {TEXT("60 fps"), {1.0 / 60.0}},
+	                       {TEXT("144 fps"), {1.0 / 144.0}},
+	                       {TEXT("165 fps"), {1.0 / 165.0}},
+	                       {TEXT("240 fps"), {1.0 / 240.0}},
+	                       {TEXT("5, 9 and 7 ms in turn"), {0.005, 0.009, 0.007}},
+	                       {TEXT("3 and 21 ms in turn"), {0.003, 0.021}}};
+	for (const FRate& Rate : Rates)
+	{
+		const TArray<FVector> Tips = TipsThroughMove(Rate.FrameSec, SampleSec, Samples);
+		double Worst = 0.0;
+		double Sum = 0.0;
+		for (int32 Index = 0; Index < Expected.Num(); ++Index)
+		{
+			const double Off = FVector::Dist(Tips[Index], Expected[Index]);
+			Worst = FMath::Max(Worst, Off);
+			Sum += Off;
+		}
+		AddInfo(FString::Printf(TEXT("%s: tips %.2f cm from where 120 fps has them at worst, %.2f cm on average, "
+		                             "over a swing of %.1f cm"),
+		                        Rate.Key, Worst, Sum / Expected.Num(), Travel));
+		TestTrue(FString(Rate.Key) + TEXT(": the hair hangs where it does at 120 fps"),
+		         Sum / Expected.Num() < 0.2 && Worst < 0.5);
+	}
+	return true;
+}
+
+/** T-ENG-51: missing or broken data leaves the reference pose, never a crash. */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroAnimMissingTest, "Murim.Runtime.HeroAnim.MissingAssets",
                                  GMurimHeroAnimTestFlags)
 bool FMurimHeroAnimMissingTest::RunTest(const FString&)
@@ -2015,6 +2315,7 @@ void CheckReversals(FAutomationTestBase& Test, USkeletalMesh* Mesh)
 	Test.TestTrue(TEXT("Sprint reversals: the hips turn with her and never spin round"),
 	              Bench.Facing.WorstHips < GMaxHipsOffDeg);
 	CheckHair(Test, Hair, TEXT("Sprint reversals"));
+	CheckFloor(Test, Bench.Scores, TEXT("Sprint reversals"), nullptr, 0.15);
 }
 } // namespace
 
@@ -2052,6 +2353,11 @@ bool FMurimHeroAnimAssetsTest::RunTest(const FString& Parameters)
 		return false; // Whatever she plays instead proves nothing about these clips
 	}
 	CheckReversals(*this, Mesh);
+	FMurimHeroClipSet Data;
+	if (!TestTrue(TEXT("HeroAnimation.json loads"), Data.LoadFacts()))
+	{
+		return false;
+	}
 	constexpr double Dt = 1.0 / 60.0;
 	FCodeFloor Flat;
 	FCodeFloor Ramp;
@@ -2104,6 +2410,11 @@ bool FMurimHeroAnimAssetsTest::RunTest(const FString& Parameters)
 			TestTrue(What + TEXT(": a planted foot stays within 3 cm"), Drift <= GMaxDriftCm);
 			// From standing straight into a flight, one foot may have to step again at the first riser.
 			CheckScore(*this, Bench.Scores, What + TEXT(" over the score"), Ground.Value->TreadCm > 0.0 ? 1 : 0);
+			const EMurimHeroClip Clip = SteadyClip(Gait, Ground.Value->TreadCm > 0.0, true);
+			// The run up to a flight is level, so there the first strides belong to another clip.
+			const FMurimHeroClipFact& Fact = Data.Fact(Clip);
+			CheckFloor(*this, Bench.Scores, What + TEXT(" by the floor alone"),
+			           Ground.Value->TreadCm > 0.0 ? nullptr : &Fact, PlantedShare(Fact, 0) - 0.1);
 			TestEqual(What + TEXT(": both accessors agree in every frame"), Bench.Disagreed, 0);
 			TestTrue(What + TEXT(": the feet are planted often enough"), Share >= Gait.MinPlanted * 0.6);
 			TestTrue(What + TEXT(": planted soles rest on what is drawn"), Bench.WorstFloatCm < 1.5);

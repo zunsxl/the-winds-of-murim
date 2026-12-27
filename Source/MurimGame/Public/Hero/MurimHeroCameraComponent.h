@@ -72,7 +72,6 @@ private:
 		double RoomCm = 0.0;  // and with room for the picture
 		double ReachCm = 0.0; // In use
 		int32 BackSteps = 0;
-		int32 SweepHits = 0;
 		TWeakObjectPtr<const UPrimitiveComponent> Stopper; // The nearest hit that stops the lens
 		FVector StopperNormal = FVector::ZeroVector;
 		bool bStartedInside = false;
@@ -82,7 +81,7 @@ private:
 	void ReportDrawnLens();
 	void WriteLensStretch();
 	FString DescribeTouch(const FVector& DrawnCm, const UPrimitiveComponent& Touched, double& OutGapCm) const;
-	void NoteStopper();
+	void NoteStopper(const FHitResult* Hit);
 
 	FLensCheck LensCheck;
 	FString LensStretch; // The worst frame of the stretch that is under way

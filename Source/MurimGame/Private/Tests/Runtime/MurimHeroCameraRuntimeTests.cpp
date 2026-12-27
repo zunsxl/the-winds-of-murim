@@ -56,6 +56,21 @@ struct FTestStage : FMurimScopedTestWorld
 	}
 };
 
+/** Solid within this distance, by the hulls that the playtest asks or by the triangles that are drawn. */
+bool IsSolidWithin(const UWorld* World, const FVector& Place, float Cm)
+{
+	for (const bool bDrawn : {false, true})
+	{
+		if (World->OverlapAnyTestByObjectType(Place, FQuat::Identity, FCollisionObjectQueryParams(ECC_WorldStatic),
+		                                      FCollisionShape::MakeSphere(Cm),
+		                                      FCollisionQueryParams(SCENE_QUERY_STAT(MurimHeroCameraTest), bDrawn)))
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
 /** A hero moved by hand, so that only the view is under test. */
 struct FSet
 {
@@ -150,9 +165,7 @@ struct FSet
 			WorstMoveCm = FMath::Max(WorstMoveCm, FVector::Dist(Vec(Before.LensCm), Vec(Pose.LensCm)));
 		}
 		// The picture's corner is 15 cm from the lens at most, so that much around it has to be free
-		bWentThroughWall |= Scope.World->OverlapAnyTestByObjectType(Vec(Pose.LensCm), FQuat::Identity,
-		                                                            FCollisionObjectQueryParams(ECC_WorldStatic),
-		                                                            FCollisionShape::MakeSphere(15.0f));
+		bWentThroughWall |= IsSolidWithin(Scope.World, Vec(Pose.LensCm), 15.0f);
 		const double ToAxis = FVector::Dist2D(Vec(Pose.LensCm), Feet);
 		bSawInsideHead |= ToAxis < 45.0 && Pose.HeroOpacity > 0.0;
 		return Pose;
@@ -317,9 +330,7 @@ struct FFixedWalk
 /** Room for her body, 34 cm round, at waist height. A walk that brushes a wall would test nothing real. */
 bool HasRoomForBody(const UWorld* World, const FVector& Feet)
 {
-	return !World->OverlapAnyTestByObjectType(Feet + FVector(0.0, 0.0, 100.0), FQuat::Identity,
-	                                          FCollisionObjectQueryParams(ECC_WorldStatic),
-	                                          FCollisionShape::MakeSphere(34.0f));
+	return !IsSolidWithin(World, Feet + FVector(0.0, 0.0, 100.0), 34.0f);
 }
 
 struct FLensTrack
@@ -451,8 +462,7 @@ struct FLensRoom
 
 bool IsPictureCut(const UWorld* World, const FVector& Lens)
 {
-	return World->OverlapAnyTestByObjectType(Lens, FQuat::Identity, FCollisionObjectQueryParams(ECC_WorldStatic),
-	                                         FCollisionShape::MakeSphere(PictureCornerCm));
+	return IsSolidWithin(World, Lens, PictureCornerCm);
 }
 
 /** Where one 18 cm sweep, blind to clutter, would leave the lens on this frame's way. */
@@ -705,6 +715,66 @@ bool FMurimHeroCameraClutterPassesT46Test::RunTest(const FString& Parameters)
 	TestTrue(TEXT("T-ENG-46 the wall held the view and let it go"),
 	         Without.Num() > 0 && Nearest < 250.0 && FMath::IsNearlyEqual(Without.Last(), 350.0, 0.5));
 	TestTrue(FString::Printf(TEXT("T-ENG-46 a post does not delay the way back out, %.2f cm"), Apart), Apart < 1.0);
+	return !HasAnyErrors();
+}
+
+// T-ENG-42: The eight places in the city where the lens came within 13 cm of the slip screen's hull (PT-46, 693e9d1e).
+// The probe had asked the drawn face, which stands 5 cm behind the hull. Then a jog past two seams of the wall.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroCameraSlipScreenT42Test, "Murim.Runtime.HeroCamera.T_ENG_42_SlipScreenSeams",
+                                 MurimHeroCameraRuntimeTest::Flags)
+
+bool FMurimHeroCameraSlipScreenT42Test::RunTest(const FString& Parameters)
+{
+	using namespace MurimHeroCameraRuntimeTest;
+	FSet Set;
+	if (!TestTrue(TEXT("T-ENG-42 hero and camera"), Set.Init()))
+	{
+		return false;
+	}
+	AddCityBatch(Set.Scope.World, TEXT("Walls/SM_SlipScreen"));
+	const struct
+	{
+		FVector Lens;
+		double YawDeg;
+		double Share; // Of the whole way to the lens that was in use there
+	} Places[] = {{FVector(3804.9, 822.1, 1093.0), 71.6, 0.72}, {FVector(4744.3, -1858.3, 1158.3), 71.6, 0.95},
+	              {FVector(4012.4, 510.6, 1101.4), 71.6, 0.72}, {FVector(4219.7, 199.7, 1116.0), 71.6, 0.72},
+	              {FVector(4205.8, 220.5, 1118.8), 90.0, 0.72}, {FVector(4061.1, 437.6, 1108.8), 90.0, 0.72},
+	              {FVector(3920.5, 647.8, 1098.8), 90.0, 0.72}, {FVector(3785.3, 851.5, 1098.4), 90.0, 0.72}};
+	for (const auto& Place : Places)
+	{
+		const FVector Way = FRotator(0.0, Place.YawDeg, 0.0).RotateVector(FVector(-350.0, 20.0, 0.0)) * Place.Share;
+		const FVector Feet(Place.Lens.X - Way.X, Place.Lens.Y - Way.Y, Place.Lens.Z - 140.0 - 18.3 * Place.Share);
+		Set.Place(Feet, Place.YawDeg);
+		Set.Settle(1.0);
+		const FVector Lens = Set.Camera->GetComponentLocation();
+		const FString Name = FString::Printf(TEXT("T-ENG-42 near %s: "), *Place.Lens.ToCompactString());
+		TestTrue(Name + TEXT("the logged place itself is too near"), IsPictureCut(Set.Scope.World, Place.Lens));
+		TestTrue(Name + FString::Printf(TEXT("the lens is %.0f cm from it"), FVector::Dist(Lens, Place.Lens)),
+		         FVector::Dist(Lens, Place.Lens) < 60.0);
+		TestFalse(Name + TEXT("nothing within 13 cm"), IsPictureCut(Set.Scope.World, Lens));
+	}
+
+	const FVector From(3709.0, 1334.0, 933.0);
+	const FVector To(4908.0, -487.0, 1000.0);
+	const auto FeetAt = [&](double T) { return FMath::Lerp(From, To, (0.5 + T) / 5.74); };
+	Set.Place(FeetAt(0.0), 71.59);
+	Set.Settle(1.0);
+	double Jerk = 0.0;
+	int32 Cut = 0;
+	int32 Held = 0;
+	for (int32 Frame = 1; Frame <= 180; ++Frame)
+	{
+		const double Before = Set.Camera->GetPose().DistanceCm;
+		Set.MoveBody(FeetAt(Frame * Frame60));
+		const FMurimHeroCameraPose& Pose = Set.Step();
+		Jerk = FMath::Max(Jerk, FMath::Abs(Pose.DistanceCm - Before));
+		Held += Pose.bPulledIn ? 1 : 0;
+		Cut += IsPictureCut(Set.Scope.World, Set.Camera->GetComponentLocation()) ? 1 : 0;
+	}
+	TestEqual(TEXT("T-ENG-42 held by the wall all the way"), Held, 180);
+	TestEqual(TEXT("T-ENG-42 frames with the wall within 13 cm"), Cut, 0);
+	TestTrue(FString::Printf(TEXT("T-ENG-42 smooth past the seams, %.2f cm in a frame at most"), Jerk), Jerk < 1.0);
 	return !HasAnyErrors();
 }
 

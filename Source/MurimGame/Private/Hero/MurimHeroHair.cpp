@@ -215,10 +215,27 @@ void FMurimHeroHair::MoveCapsules(const TArray<FTransform>& Component)
 {
 	for (FCapsule& Capsule : Capsules)
 	{
-		Capsule.OldA = Capsule.NewA;
-		Capsule.OldB = Capsule.NewB;
 		Capsule.NewA = Component[Capsule.Bone].TransformPosition(Capsule.FromOffset);
 		Capsule.NewB = Component[Capsule.Bone].TransformPosition(Capsule.ToOffset);
+	}
+}
+
+/** The hair has caught up this share of the way from the old body to the new one. The rest stays for the next step. */
+void FMurimHeroHair::TakeOver(double Share)
+{
+	for (FCapsule& Capsule : Capsules)
+	{
+		Capsule.OldA = FMath::Lerp(Capsule.OldA, Capsule.NewA, Share);
+		Capsule.OldB = FMath::Lerp(Capsule.OldB, Capsule.NewB, Share);
+	}
+	OldShoulders.AtCm = FMath::Lerp(OldShoulders.AtCm, NewShoulders.AtCm, Share);
+	OldShoulders.Ahead = FMath::Lerp(OldShoulders.Ahead, NewShoulders.Ahead, Share).GetSafeNormal();
+	for (FChain& Chain : Chains)
+	{
+		for (FPoint& Point : Chain.Points)
+		{
+			Point.OldRestCm = FMath::Lerp(Point.OldRestCm, Point.RestCm, Share);
+		}
 	}
 }
 
@@ -242,11 +259,9 @@ void FMurimHeroHair::FindRest(const FMurimHeroRig& Rig, const TArray<FTransform>
 			const int32 Bone = Chain.Bones[Index];
 			const int32 Parent = Rig.Parents[Bone];
 			Component[Bone] = Parent == INDEX_NONE ? Local[Bone] : Local[Bone] * Component[Parent];
-			Chain.Points[Index].OldRestCm = Chain.Points[Index].RestCm;
 			Chain.Points[Index].RestCm = Component[Bone].GetLocation();
 		}
 		FPoint& Tip = Chain.Points.Last();
-		Tip.OldRestCm = Tip.RestCm;
 		Tip.RestCm = Component[Chain.Bones.Last()].TransformPosition(Chain.TipLocal);
 		if (Chest != INDEX_NONE)
 		{
@@ -279,6 +294,7 @@ void FMurimHeroHair::SetDown()
 			Point.AtCm = Point.LastCm = Point.ShownCm = Point.OldRestCm = Point.RestCm;
 		}
 	}
+	TakeOver(1.0);
 	// A pose may begin with an elbow where the comb has a lock. Clear that now, not over the next frames.
 	PlaceCapsules(1.0);
 	for (int32 Round = 0; Round < GSetDownRounds; ++Round)
@@ -290,6 +306,7 @@ void FMurimHeroHair::SetDown()
 		for (FPoint& Point : Chain.Points)
 		{
 			Point.LastCm = Point.ShownCm = Point.AtCm;
+			Point.OffCm = Point.EarlierOffCm = Point.AtCm - Point.RestCm;
 		}
 	}
 	Owed = 0.0;
@@ -430,6 +447,8 @@ void FMurimHeroHair::Substep(const FVector& Pull, double RestAlpha, double RestS
 			FPoint& Point = Chain.Points[Index];
 			const FVector Moved = Point.AtCm - Point.LastCm;
 			Point.LastCm = Point.AtCm - Moved.GetClampedToMaxSize(GMaxSpeedCmPerSec * StepSec);
+			Point.EarlierOffCm = Point.OffCm;
+			Point.OffCm = Point.AtCm - FMath::Lerp(Point.OldRestCm, Point.RestCm, RestAlpha);
 		}
 	}
 }
@@ -437,8 +456,8 @@ void FMurimHeroHair::Substep(const FVector& Pull, double RestAlpha, double RestS
 FVector FMurimHeroHair::FindPull(const FMurimHeroRig& Rig, const FMurimHeroHairInput& Input,
                                  const TArray<FTransform>& Component)
 {
-	const FVector Speed = (Input.ComponentToWorld.GetLocation() - LastToWorld.GetLocation()) / Input.Dt;
-	FVector Pull = (LastSpeed - Speed) / Input.Dt * GBodyShare;
+	const FVector Speed = (Input.ComponentToWorld.GetLocation() - LastToWorld.GetLocation()) / SinceSec;
+	FVector Pull = (LastSpeed - Speed) / SinceSec * GBodyShare;
 	Pull.Z = FMath::Clamp(Pull.Z, -200.0, 200.0); // A step up is not a leap
 	Pull = Pull.GetClampedToMaxSize(GMaxBodyPull);
 	LastSpeed = Speed;
@@ -484,32 +503,54 @@ void FMurimHeroHair::Step(const FMurimHeroRig& Rig, const FMurimHeroHairInput& I
 	}
 	FindRest(Rig, Local, InOutComponent);
 	MoveCapsules(InOutComponent);
-	if (Chest != INDEX_NONE)
-	{
-		OldShoulders = NewShoulders;
-		NewShoulders = FindShoulders(Rig, InOutComponent);
-	}
+	NewShoulders = Chest != INDEX_NONE ? FindShoulders(Rig, InOutComponent) : NewShoulders;
 	if (Input.Dt <= 0.0 || !bSettled)
 	{
 		SetDown();
 		LastToWorld = Input.ComponentToWorld;
-		for (const FChain& Chain : Chains)
-		{
-			Turn(Rig, Chain, Local, InOutComponent);
-		}
-		return;
+		SinceSec = 0.0;
 	}
-	const FVector Pull = FindPull(Rig, Input, InOutComponent);
+	else
+	{
+		Owed += Input.Dt;
+		SinceSec += Input.Dt;
+		if (Owed >= StepSec * (1.0 - 1.0e-4)) // Until then the body's movement waits for the step that will use it
+		{
+			CatchUp(Rig, Input, InOutComponent);
+		}
+		// Shown one step behind, so that time left over between frames can be blended in. Only the sway is late. The
+		// hair itself is where the body is now.
+		const double Alpha = FMath::Clamp(Owed / StepSec, 0.0, 1.0);
+		for (FChain& Chain : Chains)
+		{
+			for (FPoint& Point : Chain.Points)
+			{
+				Point.ShownCm = Point.RestCm + FMath::Lerp(Point.EarlierOffCm, Point.OffCm, Alpha);
+			}
+		}
+	}
+	for (const FChain& Chain : Chains)
+	{
+		Turn(Rig, Chain, Local, InOutComponent);
+	}
+}
+
+void FMurimHeroHair::CatchUp(const FMurimHeroRig& Rig, const FMurimHeroHairInput& Input,
+                             const TArray<FTransform>& Component)
+{
+	const FVector Pull = FindPull(Rig, Input, Component);
 	const double Turned = FRotator::NormalizeAxis(Input.ComponentToWorld.Rotator().Yaw - LastToWorld.Rotator().Yaw);
 	LastToWorld = Input.ComponentToWorld;
-	Owed += Input.Dt;
-	int32 Steps = FMath::FloorToInt32(Owed / StepSec + 1.0e-4);
-	Owed = FMath::Max(0.0, Owed - Steps * StepSec);
-	Steps = FMath::Min(Steps, GMaxSubsteps);
-	const FQuat Lag = MurimHeroMath::YawQuat(-FMath::Clamp(Turned, -30.0, 30.0) * GTurnShare / FMath::Max(Steps, 1));
+	SinceSec = 0.0;
+	const int32 Due = FMath::Max(1, FMath::FloorToInt32(Owed / StepSec + 1.0e-4));
+	const int32 Steps = FMath::Min(Due, GMaxSubsteps);
+	// The old body is as old as the time that is owed, and the steps cover only their own part of it.
+	const double Covered = Due > Steps ? 1.0 : FMath::Min(1.0, Steps * StepSec / Owed);
+	Owed = FMath::Max(0.0, Owed - Due * StepSec);
+	const FQuat Lag = MurimHeroMath::YawQuat(-FMath::Clamp(Turned, -30.0, 30.0) * GTurnShare / Steps);
 	for (int32 Index = 0; Index < Steps; ++Index)
 	{
-		const double Alpha = static_cast<double>(Index + 1) / Steps;
+		const double Alpha = Covered * (Index + 1) / Steps;
 		PlaceCapsules(Alpha);
 		for (FChain& Chain : Chains)
 		{
@@ -519,15 +560,7 @@ void FMurimHeroHair::Step(const FMurimHeroRig& Rig, const FMurimHeroHairInput& I
 				Chain.Points[At].LastCm = Lag.RotateVector(Chain.Points[At].LastCm);
 			}
 		}
-		Substep(Pull, Alpha, 1.0 / Steps);
+		Substep(Pull, Alpha, Covered / Steps);
 	}
-	for (FChain& Chain : Chains)
-	{
-		for (FPoint& Point : Chain.Points)
-		{
-			// Shown one step behind, so that time left over between frames can be blended in.
-			Point.ShownCm = FMath::Lerp(Point.LastCm, Point.AtCm, FMath::Min(1.0, Owed / StepSec));
-		}
-		Turn(Rig, Chain, Local, InOutComponent);
-	}
+	TakeOver(Covered);
 }

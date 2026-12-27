@@ -25,7 +25,7 @@ constexpr double GFallLifeInSec = 0.6;
 constexpr double GSlowPivotSpeed = 120.0; // A pivot from less than this drives off like a start
 constexpr double GStopClipSpeed = 220.0;  // A walk stops within its own step
 constexpr double GFastStopSpeed = 480.0;
-constexpr double GContactSlack = 1.04; // Steady gaits end a contact by the stride, never by the distance
+constexpr double GContactSlack = 1.02; // Steady gaits end a contact by the stride, never by the distance
 constexpr double GRestStaySec = 1.0;
 constexpr double GShortestStandSec = 0.14;
 constexpr double GSkippedArcCm = 9.0;
@@ -590,11 +590,9 @@ FClipSpan FMurimHeroAnimDirector::SpanFor(const FMurimHeroClipFact& Fact, int32 
 		SkipFrom[Side] = Time01;
 		SkipUntil[Side] = bSwinging && bNearlyOver ? Span.End : 0.0;
 	}
-	if (!Span.bPlanted && Span.Start != SkipUntil[Side])
-	{
-		return Span;
-	}
-	if (Span.bPlanted && Time01 > SkipUntil[Side])
+	const bool bSkipping =
+	    SkipUntil[Side] > 0.0 && (Span.bPlanted ? Time01 <= SkipUntil[Side] : Span.Start == SkipUntil[Side]);
+	if (!bSkipping)
 	{
 		return Span;
 	}
@@ -657,8 +655,9 @@ void FMurimHeroAnimDirector::PlanClipSwing(const FMurimHeroClipSet& Clips, int32
 		Plan.ArcCm = GSkippedArcCm * FMath::Sin(UE_DOUBLE_PI * Alpha); // The clip has this foot on the ground
 		return;
 	}
-	const double From = Feet.PrintAt(Side, Span.Start).BallCm.Z;
 	const double To = Feet.PrintAt(Side, Span.End).BallCm.Z;
+	// A clip may begin with this foot high in the air. Only a lift-off within the clip is ground to measure from.
+	const double From = Span.Start > 0.0 ? Feet.PrintAt(Side, Span.Start).BallCm.Z : To;
 	Plan.ArcCm = FMath::Max(0.0, Feet.PrintAt(Side, Time01).BallCm.Z - FMath::Lerp(From, To, Alpha));
 }
 

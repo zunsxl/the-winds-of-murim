@@ -77,6 +77,23 @@ FCollisionObjectQueryParams SolidObjects()
 	return Objects;
 }
 
+/**
+ * A piece has two shapes: the hulls that bodies meet and the triangles that are drawn. A wall's hull can stand 5 cm in
+ * front of its face, and a coping can stand out of its hull. Always say which one is meant: a query without parameters
+ * quietly asks the drawn one.
+ */
+const FCollisionQueryParams& HullsOnly()
+{
+	static const FCollisionQueryParams Params(SCENE_QUERY_STAT(MurimHeroCameraHulls), false);
+	return Params;
+}
+
+const FCollisionQueryParams& DrawnOnly()
+{
+	static const FCollisionQueryParams Params(SCENE_QUERY_STAT(MurimHeroCameraDrawn), true);
+	return Params;
+}
+
 bool IsSolidToLens(const UPrimitiveComponent* Component)
 {
 	return Component && Component->GetCollisionResponseToChannel(ECC_MurimGhostCamera) == ECR_Block;
@@ -242,9 +259,6 @@ void UMurimHeroCameraComponent::LookOnce(double DeltaSeconds, FMurimHeroCameraIn
 	const FVector From = ToLensVector(Pose.FollowPointCm);
 	const FVector To = ToLensVector(Pose.WallLensCm);
 	const double SweptCm = SweepClear(From, To);
-#if !UE_BUILD_SHIPPING
-	NoteStopper();
-#endif
 	const double ClearCm = LeaveRoomForLens(From, To, SweptCm);
 	int32 BackSteps = LastBackSteps;
 	Model.CommitResolved(ClearCm);
@@ -297,7 +311,7 @@ bool UMurimHeroCameraComponent::IsInsideBuilding(const FVector& PointCm)
 	Overlaps.Reset();
 	GetWorld()->OverlapMultiByObjectType(Overlaps, PointCm, FQuat::Identity,
 	                                     FCollisionObjectQueryParams(ECC_MurimInteriorShelter),
-	                                     FCollisionShape::MakeSphere(1.0f));
+	                                     FCollisionShape::MakeSphere(1.0f), HullsOnly());
 	for (const FOverlapResult& Overlap : Overlaps)
 	{
 		const AMurimInteriorShelterVolume* Volume = Cast<AMurimInteriorShelterVolume>(Overlap.GetActor());
@@ -328,7 +342,7 @@ double UMurimHeroCameraComponent::MeasureSideRoom(const FVector& ChestCm, const 
 	    FCollisionShape::MakeCapsule(static_cast<float>(Radius), static_cast<float>(Lane * 0.5 + Radius));
 	Hits.Reset();
 	GetWorld()->SweepMultiByObjectType(Hits, Middle, Middle + Side * SideProbeCm,
-	                                   FRotationMatrix::MakeFromZ(Behind).ToQuat(), SolidObjects(), Shape);
+	                                   FRotationMatrix::MakeFromZ(Behind).ToQuat(), SolidObjects(), Shape, HullsOnly());
 	double Clear = SideProbeCm;
 	for (const FHitResult& Hit : Hits)
 	{
@@ -373,7 +387,8 @@ double UMurimHeroCameraComponent::GroundHeightAt(const FVector& PointCm, double 
 	const FVector Top(PointCm.X, PointCm.Y, FeetZCm + TopCm);
 	const FVector Bottom(PointCm.X, PointCm.Y, FeetZCm + StairProbeBottomCm);
 	Hits.Reset();
-	GetWorld()->LineTraceMultiByObjectType(Hits, Top, Bottom, SolidObjects());
+	GetWorld()->LineTraceMultiByObjectType(Hits, Top, Bottom, SolidObjects(),
+	                                       DrawnOnly()); // Treads, not the ramp under them
 	double Height = StairProbeBottomCm;
 	for (const FHitResult& Hit : Hits)
 	{
@@ -392,15 +407,24 @@ double UMurimHeroCameraComponent::SweepClear(const FVector& StartCm, const FVect
 	{
 		return 0.0;
 	}
-	Hits.Reset();
 	const FCollisionShape Probe = FCollisionShape::MakeSphere(static_cast<float>(Model.GetConfig().ProbeRadiusCm));
-	GetWorld()->SweepMultiByObjectType(Hits, StartCm, EndCm, FQuat::Identity, SolidObjects(), Probe);
 	double Clear = Length;
-	for (const FHitResult& Hit : Hits)
+#if !UE_BUILD_SHIPPING
+	NoteStopper(nullptr);
+#endif
+	for (const FCollisionQueryParams* Shape : {&HullsOnly(), &DrawnOnly()})
 	{
-		if (Hit.Distance < Clear && StopsLens(Hit.GetComponent()))
+		Hits.Reset();
+		GetWorld()->SweepMultiByObjectType(Hits, StartCm, EndCm, FQuat::Identity, SolidObjects(), Probe, *Shape);
+		for (const FHitResult& Hit : Hits)
 		{
-			Clear = Hit.bStartPenetrating ? 0.0 : Hit.Distance;
+			if (Hit.Distance < Clear && StopsLens(Hit.GetComponent()))
+			{
+				Clear = Hit.bStartPenetrating ? 0.0 : Hit.Distance;
+#if !UE_BUILD_SHIPPING
+				NoteStopper(&Hit);
+#endif
+			}
 		}
 	}
 	return Clear;
@@ -409,12 +433,19 @@ double UMurimHeroCameraComponent::SweepClear(const FVector& StartCm, const FVect
 /** True when something reaches into the ball that the picture needs round the lens. Clutter counts only if asked. */
 bool UMurimHeroCameraComponent::IsTooNear(const FVector& LensCm, bool bClutterToo)
 {
-	Overlaps.Reset();
-	GetWorld()->OverlapMultiByObjectType(Overlaps, LensCm, FQuat::Identity, SolidObjects(),
-	                                     FCollisionShape::MakeSphere(LensRoomCm));
-	return Overlaps.ContainsByPredicate(
-	    [bClutterToo](const FOverlapResult& Overlap)
-	    { return bClutterToo ? IsSolidToLens(Overlap.GetComponent()) : StopsLens(Overlap.GetComponent()); });
+	const auto Counts = [bClutterToo](const FOverlapResult& Overlap)
+	{ return bClutterToo ? IsSolidToLens(Overlap.GetComponent()) : StopsLens(Overlap.GetComponent()); };
+	for (const FCollisionQueryParams* Shape : {&HullsOnly(), &DrawnOnly()})
+	{
+		Overlaps.Reset();
+		GetWorld()->OverlapMultiByObjectType(Overlaps, LensCm, FQuat::Identity, SolidObjects(),
+		                                     FCollisionShape::MakeSphere(LensRoomCm), *Shape);
+		if (Overlaps.ContainsByPredicate(Counts))
+		{
+			return true;
+		}
+	}
+	return false;
 }
 
 /** Looks at the lens's own place and brings it nearer, at once, until no wall, floor, roof or door cuts the picture. */
@@ -568,21 +599,12 @@ FString PieceName(const UPrimitiveComponent* Component)
 }
 } // namespace
 
-/** Remembers what the sweep that has just run stopped at. */
-void UMurimHeroCameraComponent::NoteStopper()
+/** Remembers what the latest sweep stopped at, or that nothing did. */
+void UMurimHeroCameraComponent::NoteStopper(const FHitResult* Hit)
 {
-	const FHitResult* Nearest = nullptr;
-	for (const FHitResult& Hit : Hits)
-	{
-		if (StopsLens(Hit.GetComponent()) && (!Nearest || Hit.Distance < Nearest->Distance))
-		{
-			Nearest = &Hit;
-		}
-	}
-	LensCheck.SweepHits = Hits.Num();
-	LensCheck.Stopper = Nearest ? Nearest->GetComponent() : nullptr;
-	LensCheck.StopperNormal = Nearest ? FVector(Nearest->Normal) : FVector::ZeroVector;
-	LensCheck.bStartedInside = Nearest && Nearest->bStartPenetrating;
+	LensCheck.Stopper = Hit ? Hit->GetComponent() : nullptr;
+	LensCheck.StopperNormal = Hit ? FVector(Hit->Normal) : FVector::ZeroVector;
+	LensCheck.bStartedInside = Hit && Hit->bStartPenetrating;
 }
 
 /**
@@ -625,14 +647,14 @@ void UMurimHeroCameraComponent::ReportDrawnLens()
 	LensStretch = FString::Printf(
 	    // clang-format off
 	    TEXT("feet %s, follow %s, drawn %s, checked %s, apart %.2f, whole %.1f, swept %.1f, room %.1f, ")
-	    TEXT("reach %.1f, back steps %d, sweep hits %d, stopped by %s with normal %s and started inside %d, ")
+	    TEXT("reach %.1f, back steps %d, stopped by %s with normal %s and started inside %d, ")
 	    TEXT("offset %.1f, nudge %.1f, pulled in %d, yaw %.1f, my 16 cm ball at drawn %d, at checked %d, touches %s"),
 	    // clang-format on
 	    *Short(LensCheck.FeetCm), *Short(LensCheck.FollowCm), *Short(Drawn), *Short(LensCheck.LensCm),
 	    FVector::Dist(Drawn, LensCheck.LensCm), LensCheck.WholeCm, LensCheck.SweptCm, LensCheck.RoomCm,
-	    LensCheck.ReachCm, LensCheck.BackSteps, LensCheck.SweepHits, *PieceName(LensCheck.Stopper.Get()),
-	    *Short(LensCheck.StopperNormal), LensCheck.bStartedInside ? 1 : 0, Pose.SideOffsetCm, Pose.NudgeCm,
-	    Pose.bPulledIn ? 1 : 0, Pose.YawDeg, bMineAtDrawn ? 1 : 0, bMineAtChecked ? 1 : 0, *Touched);
+	    LensCheck.ReachCm, LensCheck.BackSteps, *PieceName(LensCheck.Stopper.Get()), *Short(LensCheck.StopperNormal),
+	    LensCheck.bStartedInside ? 1 : 0, Pose.SideOffsetCm, Pose.NudgeCm, Pose.bPulledIn ? 1 : 0, Pose.YawDeg,
+	    bMineAtDrawn ? 1 : 0, bMineAtChecked ? 1 : 0, *Touched);
 }
 
 /** The piece, its gap to the drawn lens, and everything that decides whether the camera's own queries can see it. */
@@ -640,28 +662,33 @@ FString UMurimHeroCameraComponent::DescribeTouch(const FVector& DrawnCm, const U
                                                  double& OutGapCm) const
 {
 	// A batch has a body for each instance, which GetClosestPointOnCollision does not look at. Halving a ball does
-	double Low = 0.0;
-	double High = PictureCornerCm;
-	TArray<FOverlapResult> Found;
-	for (int32 Try = 0; Try < 8; ++Try)
+	const auto GapTo = [&](const FCollisionQueryParams& Shape)
 	{
-		const double Middle = 0.5 * (Low + High);
-		GetWorld()->OverlapMultiByChannel(Found, DrawnCm, FQuat::Identity, ECC_Visibility,
-		                                  FCollisionShape::MakeSphere(static_cast<float>(Middle)));
-		const bool bReaches = Found.ContainsByPredicate([&Touched](const FOverlapResult& Overlap)
-		                                                { return Overlap.GetComponent() == &Touched; });
-		(bReaches ? High : Low) = Middle;
-	}
-	OutGapCm = High;
-	return FString::Printf(
-	    TEXT("%s of %s (%s), gap %.2f, object type %d, response to ghost camera %d, to visibility %d, ")
-	        TEXT("profile %s, surface %d, stops lens %d"),
-	    *PieceName(&Touched), *GetNameSafe(Touched.GetOwner()), *Touched.GetClass()->GetName(), OutGapCm,
-	    static_cast<int32>(Touched.GetCollisionObjectType()),
-	    static_cast<int32>(Touched.GetCollisionResponseToChannel(ECC_MurimGhostCamera)),
-	    static_cast<int32>(Touched.GetCollisionResponseToChannel(ECC_Visibility)),
-	    *Touched.GetCollisionProfileName().ToString(), static_cast<int32>(FMurimHeroSurface::Classify(&Touched)),
-	    StopsLens(&Touched) ? 1 : 0);
+		double Low = 0.0;
+		double High = 2.0 * PictureCornerCm;
+		TArray<FOverlapResult> Found;
+		for (int32 Try = 0; Try < 9; ++Try)
+		{
+			const double Middle = 0.5 * (Low + High);
+			GetWorld()->OverlapMultiByChannel(Found, DrawnCm, FQuat::Identity, ECC_Visibility,
+			                                  FCollisionShape::MakeSphere(static_cast<float>(Middle)), Shape);
+			const bool bReaches = Found.ContainsByPredicate([&Touched](const FOverlapResult& Overlap)
+			                                                { return Overlap.GetComponent() == &Touched; });
+			(bReaches ? High : Low) = Middle;
+		}
+		return High;
+	};
+	const double DrawnGapCm = GapTo(DrawnOnly());
+	OutGapCm = GapTo(HullsOnly());
+	return FString::Printf(TEXT("%s of %s (%s), gap to hull %.2f and to drawn face %.2f (26 is none), object type %d, "
+	                            "response to ghost camera %d, to visibility %d, ")
+	                           TEXT("profile %s, surface %d, stops lens %d"),
+	                       *PieceName(&Touched), *GetNameSafe(Touched.GetOwner()), *Touched.GetClass()->GetName(),
+	                       OutGapCm, DrawnGapCm, static_cast<int32>(Touched.GetCollisionObjectType()),
+	                       static_cast<int32>(Touched.GetCollisionResponseToChannel(ECC_MurimGhostCamera)),
+	                       static_cast<int32>(Touched.GetCollisionResponseToChannel(ECC_Visibility)),
+	                       *Touched.GetCollisionProfileName().ToString(),
+	                       static_cast<int32>(FMurimHeroSurface::Classify(&Touched)), StopsLens(&Touched) ? 1 : 0);
 }
 
 void UMurimHeroCameraComponent::WriteLensStretch()

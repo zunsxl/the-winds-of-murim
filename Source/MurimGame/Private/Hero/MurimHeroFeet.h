@@ -75,6 +75,10 @@ private:
 		FVector HeldCm = FVector::ZeroVector; // Chosen foothold on broken ground
 		FVector HeldAimCm = FVector::ZeroVector;
 		bool bHeld = false;
+		double LandYawDeg = 0.0;
+		bool bCommitted = false; // About to land: the spot no longer follows the body
+		bool bHurried =
+		    false; // Taken off the ground by a change of clip, so its height comes from the way it has to go
 		bool bTrailing = false; // Lifted before its window ended. Waits for the swing
 		double TrailSec = 0.0;
 		double OutSec = 0.0;  // Planted, but out of the leg's reach
@@ -115,6 +119,8 @@ private:
 	void Stand(FFoot& Foot) const;
 	void BeginCatch(FFoot& Foot, const FVector& ToCm) const;
 	/** Lifts toward a height without a jump, whatever the foot was doing before. */
+	/** Keeps a hurried foot, and any foot on its way down, clear of the ground while it still has far to go. */
+	void KeepClear(FFoot& Foot, double Swing, double BeforeCm, double Dt) const;
 	void LiftTo(FFoot& Foot, double ArcCm, bool bChanged, double Dt) const;
 	/** Normal is the ground the foot last stood on. Uphill the whole step moves ahead, or the hips would have to dive.
 	 */

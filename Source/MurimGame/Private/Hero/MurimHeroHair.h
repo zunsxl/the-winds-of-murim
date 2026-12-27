@@ -36,6 +36,8 @@ private:
 		FVector AtCm = FVector::ZeroVector;
 		FVector LastCm = FVector::ZeroVector;
 		FVector ShownCm = FVector::ZeroVector;
+		FVector OffCm = FVector::ZeroVector; // Away from the combed place after the last step, and after the one before
+		FVector EarlierOffCm = FVector::ZeroVector;
 		FVector RestCm = FVector::ZeroVector; // Where the clip alone would put it, now and a frame ago
 		FVector OldRestCm = FVector::ZeroVector;
 		FVector OnChest = FVector::ZeroVector; // The combed place as the chest and the waist carry it
@@ -93,6 +95,7 @@ private:
 	void AddCapsules(const FMurimHeroRig& Rig);
 	void AddChain(const FMurimHeroRig& Rig, const TArray<TPair<int32, int32>>& Joints);
 	void MoveCapsules(const TArray<FTransform>& Component);
+	void TakeOver(double Share);
 	void PlaceCapsules(double Alpha);
 	void FindRest(const FMurimHeroRig& Rig, const TArray<FTransform>& Local, TArray<FTransform>& Component);
 	/** Moves the combed shape from the head to the back it lies on, without changing its length. */
@@ -111,6 +114,8 @@ private:
 	void PushOut(FPoint& Point) const;
 	/** A soft leash: no lock swings out to an elbow or across her neck, and none of the back comes round in front. */
 	void StayNear(FPoint& Point, bool bBehind, double RestAlpha) const;
+	/** Takes every step the time allows, over the part of the body's movement that belongs to it. */
+	void CatchUp(const FMurimHeroRig& Rig, const FMurimHeroHairInput& Input, const TArray<FTransform>& Component);
 	void Turn(const FMurimHeroRig& Rig, const FChain& Chain, const TArray<FTransform>& Local,
 	          TArray<FTransform>& Component) const;
 
@@ -126,6 +131,7 @@ private:
 	FVector LastSpeed = FVector::ZeroVector; // World
 	FVector HeadSag = FVector::ZeroVector; // Gravity off the upright, for hair the head carries and hair the back does
 	FVector BackSag = FVector::ZeroVector;
-	double Owed = 0.0;
+	double Owed = 0.0;     // Time that has passed and not been stepped through yet
+	double SinceSec = 0.0; // Since LastToWorld
 	bool bSettled = false;
 };
