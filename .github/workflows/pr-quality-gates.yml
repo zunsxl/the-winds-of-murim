@@ -10,7 +10,8 @@ on:
     branches: [main]
     types: [opened, synchronize, reopened, ready_for_review]
   # GitHub runs nothing for a PR that conflicts with main. The sweep starts its gates and wakes T3 for PRs
-  # that got stuck. It runs when main moves, and on a schedule that GitHub may delay by an hour or more.
+  # that got stuck. It runs when main moves, on a manual run without a PR number, and on a schedule that
+  # GitHub may delay by an hour or more.
   push:
     branches: [main]
   schedule:
@@ -18,7 +19,7 @@ on:
   workflow_dispatch:
     inputs:
       pr:
-        description: PR to check again. Leave empty to only wake the T3 dispatcher.
+        description: PR to check again. Leave empty to sweep for skipped PRs and wake the T3 dispatcher.
         type: string
         default: ""
 
@@ -144,7 +145,9 @@ jobs:
 
   sweep:
     name: Find PRs GitHub skipped
-    if: github.event_name == 'schedule' || github.event_name == 'push'
+    if: >-
+      github.event_name == 'schedule' || github.event_name == 'push' ||
+      (github.event_name == 'workflow_dispatch' && inputs.pr == '' && github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
