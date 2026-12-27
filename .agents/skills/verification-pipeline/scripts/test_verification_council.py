@@ -385,11 +385,25 @@ class VoteTest(BallotCase):
         self.assertEqual(list(self.ballots()), ["claude"])
 
     def test_no_vote_without_two_reviews_or_findings(self) -> None:
-        self.review("codex", make_finding())
-        self.assertEqual(self.ballots(), {})
-        self.review("codex")
-        self.review("claude")
-        self.assertEqual(self.ballots(), {})
+        for findings, seats in (((make_finding(),), ("codex",)), ((), ("codex", "claude"))):
+            with self.subTest(seats=seats):
+                self.setUp()
+                for seat in seats:
+                    self.review(seat, *findings)
+                self.assertEqual(self.ballots(), {})
+
+    def test_a_review_after_an_empty_ballot_is_refused(self) -> None:
+        for early in ((), (make_finding(),)):
+            with self.subTest(findings=len(early)):
+                self.setUp()
+                self.review("codex", *early)
+                before = self.tally()
+                self.assertEqual(self.ballots(), {})
+                for seat in SEATS:
+                    with self.assertRaisesRegex(ValueError, "Voting has started"):
+                        self.review(seat, make_finding(**OTHER, location=f"{TOOL}:4"))
+                self.assertEqual(self.tally(), before, "the findings count as they stood at the ballot")
+                self.assertEqual(len(before["confirmed"]), len(early))
 
     def test_votes_must_cover_the_ballot_once(self) -> None:
         self.open_votes()

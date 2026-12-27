@@ -1005,26 +1005,6 @@ float ComputeFloaterSpawnRate(EMurimSeason Season, float Wind)
 	return FMath::Clamp(CalmRate + 0.35f * Wind, 0.0f, 1.0f);
 }
 
-/** Everything the placed local effects respond to. */
-struct FLocalVfxInputs
-{
-	EMurimSeason Season = EMurimSeason::Spring;
-	float SimSpeed = 0.0f;
-	float Rain = 0.0f;
-	float Runoff = 0.0f;
-	float Urban = 0.0f;
-	float Wind = 0.0f;
-	float SunlitMote = 0.0f;
-	FVector WindVec = FVector::ZeroVector;
-
-	bool IsNearlyEqual(const FLocalVfxInputs& Other) const
-	{
-		return Season == Other.Season && FMath::IsNearlyEqual(SimSpeed, Other.SimSpeed, 1e-4f) &&
-		       FMath::IsNearlyEqual(Rain, Other.Rain, 0.01f) && FMath::IsNearlyEqual(Runoff, Other.Runoff, 0.01f) &&
-		       FMath::IsNearlyEqual(Urban, Other.Urban, 0.01f) && FMath::IsNearlyEqual(Wind, Other.Wind, 0.01f) &&
-		       FMath::IsNearlyEqual(SunlitMote, Other.SunlitMote, 0.01f) && WindVec.Equals(Other.WindVec, 0.02);
-	}
-};
 } // namespace
 
 bool UMurimTimeWeatherSubsystem::ShouldCreateSubsystem(UObject* Outer) const
@@ -1627,13 +1607,8 @@ TStatId UMurimTimeWeatherSubsystem::GetStatId() const
 	RETURN_QUICK_DECLARE_CYCLE_STAT(UMurimTimeWeatherSubsystem, STATGROUP_Tickables);
 }
 
-void UMurimTimeWeatherSubsystem::ConfigureTitleScreenModels()
+void UMurimTimeWeatherSubsystem::ResetPlaceAndView()
 {
-	bTitleScreenMode = true;
-	bMenuOpen = false;
-	bPausedBeforeMenu = false;
-	ClockModel.ConfigureForTitleScreen();
-	WeatherModel.ConfigureForTitleScreen(ClockModel);
 	DistrictModel.ResetToSessionStart();
 	MotionModel.Reset();
 	ActiveDistrict = DistrictModel.GetCurrentDistrict();
@@ -1642,6 +1617,16 @@ void UMurimTimeWeatherSubsystem::ConfigureTitleScreenModels()
 	bCameraInsideBuilding = false;
 	IndoorExposure01 = 0.0f;
 	RoomLampLux = RoomLampLuxTarget = FLinearColor::Black;
+}
+
+void UMurimTimeWeatherSubsystem::ConfigureTitleScreenModels()
+{
+	bTitleScreenMode = true;
+	bMenuOpen = false;
+	bPausedBeforeMenu = false;
+	ClockModel.ConfigureForTitleScreen();
+	WeatherModel.ConfigureForTitleScreen(ClockModel);
+	ResetPlaceAndView();
 }
 
 void UMurimTimeWeatherSubsystem::EnterTitleScreen()
@@ -1680,14 +1665,7 @@ void UMurimTimeWeatherSubsystem::StartNewSession(uint64 WorldSeedOverride)
 
 	ClockModel.ResetToSessionStart();
 	WeatherModel.ResetToSessionStart(ActiveWorldSeed, ClockModel.GetNormalizedTimeOfDay());
-	DistrictModel.ResetToSessionStart();
-	MotionModel.Reset();
-	ActiveDistrict = DistrictModel.GetCurrentDistrict();
-	LastCameraShelterAlpha = 0.0f;
-	// The title does not tick, so an eye left adapted to a room would never recover.
-	bCameraInsideBuilding = false;
-	IndoorExposure01 = 0.0f;
-	RoomLampLux = RoomLampLuxTarget = FLinearColor::Black;
+	ResetPlaceAndView();
 	RefreshSnapshotsAndOutputs();
 	SyncWorldPauseState();
 	TimeWeatherChangedDelegate.Broadcast();
@@ -2968,6 +2946,14 @@ float UMurimTimeWeatherSubsystem::ComputeLocalVfxSpawnRate(ESJLocalVfxKind Kind)
 	}
 }
 
+bool UMurimTimeWeatherSubsystem::FLocalVfxInputs::LooksLike(const FLocalVfxInputs& Other) const
+{
+	return Season == Other.Season && FMath::IsNearlyEqual(SimSpeed, Other.SimSpeed, 1e-4f) &&
+	       FMath::IsNearlyEqual(Rain, Other.Rain, 0.01f) && FMath::IsNearlyEqual(Runoff, Other.Runoff, 0.01f) &&
+	       FMath::IsNearlyEqual(Urban, Other.Urban, 0.01f) && FMath::IsNearlyEqual(Wind, Other.Wind, 0.01f) &&
+	       FMath::IsNearlyEqual(SunlitMote, Other.SunlitMote, 0.01f) && WindVec.Equals(Other.WindVec, 0.02);
+}
+
 void UMurimTimeWeatherSubsystem::UpdateLocalVfxSystems(float SimSpeed, const FVector& WindVec)
 {
 	if (CachedLocalVfxComps.IsEmpty())
@@ -2983,22 +2969,12 @@ void UMurimTimeWeatherSubsystem::UpdateLocalVfxSystems(float SimSpeed, const FVe
 	Inputs.Wind = FMath::Clamp(CachedMpcSnapshot.WindStrength, 0.0f, 1.0f);
 	Inputs.SunlitMote = FMath::Clamp(CachedMpcSnapshot.SunlitMoteWeight, 0.0f, 1.0f);
 	Inputs.WindVec = WindVec;
-	const FLocalVfxInputs LastInputs{LastLocalVfxSeason,     LastLocalVfxSimSpeed, LastLocalVfxRain,
-	                                 LastLocalVfxRunoff,     LastLocalVfxUrban,    LastLocalVfxWind,
-	                                 LastLocalVfxSunlitMote, LastLocalVfxWindVec};
-	if (bHasAppliedLocalVfx && Inputs.IsNearlyEqual(LastInputs))
+	if (bHasAppliedLocalVfx && Inputs.LooksLike(LastLocalVfxInputs))
 	{
 		return;
 	}
 	bHasAppliedLocalVfx = true;
-	LastLocalVfxSeason = Inputs.Season;
-	LastLocalVfxSimSpeed = Inputs.SimSpeed;
-	LastLocalVfxRain = Inputs.Rain;
-	LastLocalVfxRunoff = Inputs.Runoff;
-	LastLocalVfxUrban = Inputs.Urban;
-	LastLocalVfxWind = Inputs.Wind;
-	LastLocalVfxSunlitMote = Inputs.SunlitMote;
-	LastLocalVfxWindVec = Inputs.WindVec;
+	LastLocalVfxInputs = Inputs;
 	const float SeasonFloat = static_cast<float>(Inputs.Season);
 	bool bHasStale = false;
 	for (FLocalVfxEntry& Entry : CachedLocalVfxComps)

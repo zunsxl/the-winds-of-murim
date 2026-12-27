@@ -1,6 +1,7 @@
 """Clean armholes and sound folds for the attendant's robe, steps only he needs."""
 import numpy as np
 
+import costume_rim
 import garment as g
 
 
@@ -191,53 +192,15 @@ def hide_rim(w, on, box, reach=.022, deep=.004, far=.03, strip=None):
     is further from the cloth than this stays. strip: colour of a narrow strip from the edge into the cloth where the edge still shows,
     because head and neck may not be moved by a garment. The build comes to it last, when all hidden skin has gone and the edge is where it stays.
     """
-    b, usual = w.body, w.body.conceal
+    def close(b, t, edge, free, skin):
+        seen = (skin.nearest(b.v[edge].reshape(-1, 3))[3] > -.001).reshape(-1, 2)
+        held = edge[(seen | ~free[edge]).any(axis=1)]
+        if len(held):
+            ways = {(int(i), int(j)) for i, j in np.concatenate((t[:, [0, 1]], t[:, [1, 2]], t[:, [2, 0]]))}
+            held = np.array([(i, j) if (i, j) in ways else (j, i) for i, j in held.tolist()])      # as its own triangle runs
+            _strip(w, on[0] + ' hair end', b, held, skin, deep, strip)
 
-    def conceal(*a, **k):
-        usual(*a, **k)
-        _bend_rim(w, on, box, reach, deep, far, strip)
-
-    b.conceal = conceal
-
-
-def _bend_rim(w, on, box, reach, deep, far, strip):
-    b = w.body
-    _, one, same = np.unique(np.round(b.v, 5), axis=0, return_index=True, return_inverse=True)
-    t = one[same.ravel()][b.tri[~b.gone]]
-    e = np.sort(np.concatenate((t[:, :2], t[:, 1:], t[:, ::2])), axis=1)
-    edge, count = np.unique(e, axis=0, return_counts=True)
-    edge = edge[count == 1]
-    edge = edge[np.all([(b.v[edge][..., k] > a) & (b.v[edge][..., k] < c) for k, (a, c) in enumerate(box)], axis=0).all(axis=1)]
-    rim = b.v[np.unique(edge)]
-    if not len(rim):
-        raise ValueError(f'{w.p.i:02d} has no open edge in {box}')
-    points, faces, weights = [], [], []
-    for piece in w.named(on):                                            # only the side one sees
-        f = np.asarray(piece.faces)
-        f = np.concatenate((f[:, :3], f[f[:, 3] >= 0][:, [0, 2, 3]]))
-        q = piece.v[f]
-        middle = q.mean(axis=1)
-        out = g.dot(np.cross(q[:, 1] - q[:, 0], q[:, 2] - q[:, 0]), middle - w.spine(middle[:, 2]) + [0., 0., .05]) > 0.
-        faces.append(f[out] + sum(map(len, points)))
-        points.append(piece.v)
-        weights.append(g.dense(piece.w))
-    skin = g.Skin(np.concatenate(points), np.concatenate(faces), np.concatenate(weights))
-    free = ~(b.head | (b.neck > .59))                                    # head and neck belong to the face stage, the build stops if they move
-    near = np.flatnonzero(free & np.all([(b.v[:, k] > a - reach) & (b.v[:, k] < c + reach) for k, (a, c) in enumerate(box)], axis=0))
-    away = np.array([np.linalg.norm(rim - q, axis=1).min() for q in b.v[near]])
-    near, away = near[away < reach], away[away < reach]
-    at, n, _, high = skin.nearest(b.v[near])
-    move = np.where(((high > -deep) & (high < far))[:, None], at - n * deep - b.v[near], 0.) * g.step(reach, .25 * reach, away)[:, None]
-    v = b.v.copy()
-    v[near] += move
-    print(f'HIDE RIM: {len(rim)} points of the edge, {int((np.linalg.norm(move, axis=1) > 5e-4).sum())} points bend in by at most {1000. * np.linalg.norm(move, axis=1).max():.0f} mm', flush=True)
-    b.reshape(v)
-    seen = (skin.nearest(b.v[edge].reshape(-1, 3))[3] > -.001).reshape(-1, 2)
-    held = edge[(seen | ~free[edge]).any(axis=1)] if strip else edge[:0]
-    if len(held):
-        ways = {(int(i), int(j)) for i, j in np.concatenate((t[:, [0, 1]], t[:, [1, 2]], t[:, [2, 0]]))}
-        held = np.array([(i, j) if (i, j) in ways else (j, i) for i, j in held.tolist()])      # as its own triangle runs
-        _strip(w, on[0] + ' hair end', b, held, skin, deep, strip)
+    costume_rim.hide(w, on, box, reach, deep, far, close if strip else None)
 
 
 def _strip(w, name, b, edge, skin, deep, colour):

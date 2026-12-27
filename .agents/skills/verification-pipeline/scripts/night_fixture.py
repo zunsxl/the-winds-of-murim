@@ -92,6 +92,17 @@ class NightCase(fixture.FlowCase):
             git(self.work, "commit", "-q", "--amend", "--no-edit")
         git(self.work, "push", "-q", "-f", "origin", "main")
 
+    def move_main_elsewhere(self, files: dict[str, str | bytes]) -> None:
+        """Main moves from another checkout, so the nightly worktree and its open edits stay as they are."""
+        other = self.root / "other"
+        git(self.root, "clone", "-q", "-c", "core.autocrlf=false", str(self.origin), str(other))
+        for key, value in (("user.name", "Other"), ("user.email", "o@example.com")):
+            git(other, "config", key, value)
+        for rel, content in files.items():
+            write(other, rel, content)
+        git(other, "commit", "-qam", "main moved")
+        git(other, "push", "-q", "origin", "HEAD:main")
+
     def play(self, _cfg: Any, _repo: Path, sha: str, run_dir: Path, label: str, _changed: list[str], *, quick: bool) -> dict[str, Any]:
         self.played.append((label, quick))
         result = {"status": "played", "reason": "", "findings": [], "captures": [{"file": "a.png"}], "sheets": [], "logs": [], "sha": sha}

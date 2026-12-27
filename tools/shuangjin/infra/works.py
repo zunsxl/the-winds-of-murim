@@ -218,14 +218,8 @@ def block(m, c, r=.17, t=.12, ax=(0, 1, 0)):
     m.cylinder(c - a * t * .8, c + a * t * .8, .026, .026, 8, "Iron", color=(.6, .4, 0, 0))
 
 
-def hoist():
-    """The city's crane: two raking legs crossed at the head, one long back leg, a drum windlass and the hanging load."""
-    m = Mesh("SM_CargoHoist")
-    rng = np.random.default_rng(227)
-    ax = Axis(*HOIST["at"], *HOIST["toward"])  # x toward the water, y left
-    g = 2.0
-    H = 13.4
-    head = np.array([5.6, 0, g + H])
+def _hoist_legs(m, ax, g, head):
+    """Three legs on dressed footings. Returns their (base, tip)."""
     feet = [(1.6, 3.4), (1.6, -3.4), (-6.6, 0.0)]
     legs = []
     for i, (x, y) in enumerate(feet):
@@ -250,25 +244,11 @@ def hoist():
             m.lathe([(r0 * 1.0, -.045), (r0 * 1.10, -.04), (r0 * 1.10, .04), (r0 * 1.0, .045)], q, "Iron", 16, (.7, .15, 0, 0))
         m.hull_points([p + ax.r @ np.array([sx, sy, 0]) for p in (f - (0, 0, .3), f + (0, 0, .6)) for sx in (-.6, .6) for sy in (-.6, .6)])
         m.hull_points([base + d * t + ax.r @ np.array([sx, sy, 0]) for t in (0, .3) for sx in (-.27, .27) for sy in (-.27, .27)])
-    at = lambda i, t: legs[i][0] + (legs[i][1] - legs[i][0]) * t  # noqa: E731
-    # timber landing mat under the hook, so loads never crack the slabs
-    planks(m, ax, -.4, 3.7, -2.6, 2.6, g + .085, rng, (.22, .34), .07, "Timber_Worn", across=False, overhang=.12, wear=lambda x, y: .4 * np.exp(-((x - 1.8) / 1.4) ** 2), color=(.3, .2, .04, 0))
-    m.hull_box(ax(1.65, 0, g + .045), (4.2, 5.3, .08), ax.r)
-    # crossbars between the front legs, pegged and lashed
-    for t, w in ((.17, .24), (.42, .21), (.66, .18)):
-        a, b = at(0, t), at(1, t)
-        d = (b - a) / np.linalg.norm(b - a)
-        m.beam(a - d * .55, b + d * .55, w, w * 1.15, "Timber_Dark", .02, (.25, .15, .02, 0))
-        for p in (a, b):
-            lash(m, p, d, .26, rng)
-    m.beam(at(0, .19), at(1, .41), .13, .15, "Timber_Dark", .012, (.25, .1, .02, 0))
-    m.beam(at(1, .19), at(0, .41), .13, .15, "Timber_Dark", .012, (.25, .1, .02, 0))
-    # ladder pegs up the back leg
-    d2 = (legs[2][1] - legs[2][0]) / np.linalg.norm(legs[2][1] - legs[2][0])
-    for k in np.arange(1.0, 13.5, .42):
-        q = legs[2][0] + d2 * k
-        m.cylinder(q - ax.l * .40, q + ax.l * .40, .026, .024, 7, "Timber_Worn", color=(.1, .65, 0, 0))
-    # head: lashings and the iron yoke that carries the block
+    return legs
+
+
+def _hoist_head(m, ax, head):
+    """Lashings where the legs cross and the iron yoke. Returns the crown and the place of the block that hangs there."""
     crown = ax(head[0], 0, head[2])
     for dz in (-.10, .10, .28):
         coil(m, crown + (0, 0, dz - .15), .52, 3, .035)
@@ -280,8 +260,11 @@ def hoist():
         u = ax.l if k % 2 else ax.f
         rope(m, p + np.outer(np.cos(t) * .055, u) + np.outer(np.sin(t) * .095, st.UP), .019, "Iron", color=(.6, .3, 0, 0))
     block(m, hook, .26, .22, ax.l)
-    # windlass between the back leg and the frame
-    z = g + 1.05
+    return crown, hook
+
+
+def _windlass(m, ax, g, z):
+    """The drum between the back leg and the frame. z is the height of its axle."""
     for y in (-.95, .95):
         m.box(ax(-2.6, y, g + .72), (.26, .22, 1.5), "Timber_Dark", ax.r, .02, (.3, .3, .03, 0), (0, 0, 1))
         for s in (-1, 1):
@@ -295,27 +278,31 @@ def hoist():
         for q in (.5, .5 + math.pi / 2):
             v = ax.r @ np.array([math.cos(q), 0, math.sin(q)])
             m.cylinder(ax(-2.6, y, z) - v * .85, ax(-2.6, y, z) + v * .85, .033, .028, 8, "Timber_Worn", color=(.1, .75, 0, 0))
-    load = ax(head[0] + .25, 0, g + 5.1)
-    # falls: two parts between blocks, one to a snatch block at the back foot, then the drum
-    low = load + (0, 0, 1.95)
+
+
+def _hoist_falls(m, ax, g, z, hook, low, lead):
+    """The ropes from the upper block to the load at low and by way of lead and the snatch block to the drum at z."""
     for s in (-.20, .20):
         rope(m, [hook + ax.f * s, low + ax.f * s * .8], .024)
     snatch = ax(-5.5, 0, g + 1.15)
-    lead = at(2, .93) - (0, 0, .3)
     rope(m, [hook + ax.f * -.24 + (0, 0, .12), lead], .024)
     rope(m, sag(lead, snatch + (0, 0, .12), .10, 14), .024)
     rope(m, [snatch + (0, 0, -.12), ax(-2.8, .35, z - .12)], .024)
     block(m, snatch, .16, .14, ax.l)
-    # guy lines to ring bolts, so the head cannot swing
+
+
+def _guy_lines(m, ax, g, crown):
+    """Guy lines to ring bolts, so the head cannot swing."""
     for y in (5.8, -5.8):
         e = ax(-1.5, y, g + .08)
         rope(m, sag(crown + (0, 0, .2), e + (0, 0, .25), .35, 16), .021)
         m.box(e, (.42, .42, .30), "Stone_Ashlar", ax.r, .03, (.35, .3, .1, 0))
         t = np.linspace(0, 2 * math.pi, 15)
         rope(m, e + (0, 0, .24) + np.outer(np.cos(t) * .10, ax.f) + np.outer(np.sin(t) * .10, st.UP), .017, "Iron", color=(.7, .4, 0, 0))
-    st.tint(m, 0, weather(False, .12, 111, grime=.15))
-    save(m.name, "Works", m, collision="hulls")
-    # the load itself, hung by its hook so the engine may swing it
+
+
+def _hoist_load(rng):
+    """The load itself, hung by its hook so the engine may swing it."""
     q = Mesh("SM_HoistLoad")
     block(q, (0, 0, 0), .22, .20)
     hk = np.array([(0, 0, -.2), (0, 0, -.42), (.09, 0, -.55), (.02, 0, -.68), (-.09, 0, -.60)])
@@ -341,6 +328,46 @@ def hoist():
     q.hull_box((0, 0, z0 + h / 2), (2 * s, 2 * s, h))
     st.tint(q, 0, weather(False, .05, 113, grime=.12))
     save(q.name, "Works", q, collision="hulls")
+
+
+def hoist():
+    """The city's crane: two raking legs crossed at the head, one long back leg, a drum windlass and the hanging load."""
+    m = Mesh("SM_CargoHoist")
+    rng = np.random.default_rng(227)
+    ax = Axis(*HOIST["at"], *HOIST["toward"])  # x toward the water, y left
+    g = 2.0
+    H = 13.4
+    head = np.array([5.6, 0, g + H])
+    legs = _hoist_legs(m, ax, g, head)
+    at = lambda i, t: legs[i][0] + (legs[i][1] - legs[i][0]) * t  # noqa: E731
+    # timber landing mat under the hook, so loads never crack the slabs
+    planks(m, ax, -.4, 3.7, -2.6, 2.6, g + .085, rng, (.22, .34), .07, "Timber_Worn", across=False, overhang=.12, wear=lambda x, y: .4 * np.exp(-((x - 1.8) / 1.4) ** 2), color=(.3, .2, .04, 0))
+    m.hull_box(ax(1.65, 0, g + .045), (4.2, 5.3, .08), ax.r)
+    # crossbars between the front legs, pegged and lashed
+    for t, w in ((.17, .24), (.42, .21), (.66, .18)):
+        a, b = at(0, t), at(1, t)
+        d = (b - a) / np.linalg.norm(b - a)
+        m.beam(a - d * .55, b + d * .55, w, w * 1.15, "Timber_Dark", .02, (.25, .15, .02, 0))
+        for p in (a, b):
+            lash(m, p, d, .26, rng)
+    m.beam(at(0, .19), at(1, .41), .13, .15, "Timber_Dark", .012, (.25, .1, .02, 0))
+    m.beam(at(1, .19), at(0, .41), .13, .15, "Timber_Dark", .012, (.25, .1, .02, 0))
+    # ladder pegs up the back leg
+    d2 = (legs[2][1] - legs[2][0]) / np.linalg.norm(legs[2][1] - legs[2][0])
+    for k in np.arange(1.0, 13.5, .42):
+        q = legs[2][0] + d2 * k
+        m.cylinder(q - ax.l * .40, q + ax.l * .40, .026, .024, 7, "Timber_Worn", color=(.1, .65, 0, 0))
+    crown, hook = _hoist_head(m, ax, head)
+    z = g + 1.05
+    _windlass(m, ax, g, z)
+    load = ax(head[0] + .25, 0, g + 5.1)
+    # falls: two parts between blocks, one to a snatch block at the back foot, then the drum
+    low = load + (0, 0, 1.95)
+    _hoist_falls(m, ax, g, z, hook, low, at(2, .93) - (0, 0, .3))
+    _guy_lines(m, ax, g, crown)
+    st.tint(m, 0, weather(False, .12, 111, grime=.15))
+    save(m.name, "Works", m, collision="hulls")
+    _hoist_load(rng)
     return [low[0] + 225, 275 - low[1], low[2], ax.yaw + 11]
 
 
@@ -509,16 +536,10 @@ def awnings():
         save(name, "Works", m, collision="hulls")
 
 
-def rill(c, height):
-    """Stone irrigation rill: lipped channel, sheeted water, short falls into catch basins, slabs where lanes cross."""
-    m, wet = Mesh("SM_OrchardRill"), Mesh("SM_OrchardRill_Water")  # water is its own mesh: its material cannot be Nanite
-    rng = np.random.default_rng(147)
-    from tools.shuangjin.infra.streets import Rect, Strip, grad
-    from tools.shuangjin.survey import ground
-    zone = lambda e, s: int(ground.zone(np.array([e]), np.array([s]))[0])  # noqa: E731
-    raw = np.array(c["rill"]["line"], float)
+def _rill_line(raw, zone):
+    """The surveyed line in short lengths, so a crossing covers only the lane. Level drops stay on open ground."""
     line = [raw[0]]
-    for a, b in zip(raw, raw[1:]):  # short lengths, so a crossing covers only the lane. Level drops stay on open ground
+    for a, b in zip(raw, raw[1:]):
         n = max(1, round(float(np.linalg.norm(b[:2] - a[:2])) / .75))
         cut = [a + (b - a) * np.array([k / n, k / n, 0]) for k in range(1, n + 1)]
         if a[2] - b[2] > .16:
@@ -530,9 +551,13 @@ def rill(c, height):
             q = q.copy()
             q[2] = (b[2] if k >= at else a[2]) if at is not None else a[2] + (b[2] - a[2]) * (k + 1) / n
             line.append(q)
-    line = np.array(line)
-    # where the survey runs the rill along a street, keep the water open beside the kerb and leave the lane clear
-    ways = [(Strip(t["points"], t["width"]), np.array(t["points"], float)[:, :2]) for t in c["streets"]]
+    return np.array(line)
+
+
+def _beside_lanes(line, streets):
+    """Where the survey runs the rill along a street, keep the water open beside the kerb and leave the lane clear."""
+    from tools.shuangjin.infra.streets import Strip
+    ways = [(Strip(t["points"], t["width"]), np.array(t["points"], float)[:, :2]) for t in streets]
     moved = line.copy()
     for k in range(1, len(line) - 1):
         p = line[k, :2]
@@ -550,13 +575,11 @@ def rill(c, height):
                 n = off / np.linalg.norm(off) if np.linalg.norm(off) > .05 else np.array([-along[1], along[0]])
                 moved[k, :2] = p + n * (.55 - s)
                 break
-    line = moved
-    lots = [Rect(l["e"], l["s"], l["w"], l["d"], l["yaw"]) for l in c["lots"]]
-    for q in line:
-        for r in lots:
-            s = float(r.sdf(q[None, :2])[0])
-            if s < .62:
-                q[:2] += grad(r, q[:2]) * (.62 - s)
+    return moved
+
+
+def _water_level(line, height):
+    """(line, buried): the line in lengths of .8 m at the level of the water, and where that has to run in a culvert."""
     # The water stands above the highest ground across its channel and never climbs: dips are carried on a low wall.
     fine = [line[0]]
     for p, q in zip(line, line[1:]):  # follow the ground closely, so the trough is no taller than it must be
@@ -572,6 +595,95 @@ def rill(c, height):
     buried = (level < top + .02) | (top - across.min((0, 1)) > .6)  # it also goes under where a wall drops beside it.
     # the bank rises above the water here: it runs on in a culvert and comes out lower down
     line[:, 2] = level
+    return line, buried
+
+
+def _trough(m, wet, rng, p, d, height, run, w, lane, tight):
+    """One even length of the rill: the water, its bed and, in open ground, a lip of stones on both sides.
+
+    run: (from, to, water level at both) along d from p. w: half width of the water. tight: beside a house the lips are narrow."""
+    a, b, ha, hb = run
+    ax, side = Axis(p[0], p[1], *d), np.array([-d[1], d[0]])
+    if lane:
+        ha, hb = min(ha, float(height(*(p[:2] + d * a))) - .22), min(hb, float(height(*(p[:2] + d * b))) - .22)
+    zf = lambda u: ha + (hb - ha) * (u - a) / max(b - a, 1e-6)  # noqa: E731
+    wet.grid(np.array([ax(np.array([a, (a + b) / 2, b]), y, np.array([zf(a), zf((a + b) / 2), zf(b)]) + .004 * math.sin(y * 20)) for y in np.linspace(-w - .02, w + .02, 5)]), "Water", (.1, 0, 0, 0))
+    m.grid(np.array([ax(np.array([a, b]), y, np.array([zf(a), zf(b)]) - .14) for y in (-w - .05, 0, w + .05)]), "Stone_Rubble", (.8, 0, .7, 0))
+    if lane:
+        return
+    u = a
+    while u < b - .02:
+        k = min(rng.uniform(.5, 1.05), b - u)
+        if b - u - k < .3:
+            k = b - u
+        for s in (-1, 1):
+            j = rng.uniform(-.012, .015)
+            out = (.13 if tight else .24) + rng.uniform(-.02, .03)
+            lip = .10 + j
+            quad = [ax(u + .008, s * w, zf(u) + lip), ax(u + k - .008, s * w, zf(u + k) + lip), ax(u + k - .008, s * (w + out), zf(u + k) + lip + .015), ax(u + .008, s * (w + out), zf(u) + lip + .015)]
+            quad = quad if s > 0 else quad[::-1]
+            low = min(float(height(*(p[:2] + d * g_ + side * s * (w + out)))) for g_ in (u, u + k))
+            st.slabs(m, np.array([quad]), max(.5, zf(u) + lip - low + .25), "Stone_Rubble" if rng.random() < .6 else "Stone_Step", (2, 1), arris=(.02,), drop=(.016, 0), color=(.4, .12, .4, 0), vary=.12, seed=int(rng.integers(1e6)), rough=.009, broken=.25)
+        u += k
+
+
+def _cover_slabs(m, rng, p, d, L, height, zone, w):
+    """Slabs over L metres of the rill where a lane crosses, pierced by one drain slot."""
+    ax = Axis(p[0], p[1], *d)
+    u = 0.0
+    while u < L - .02:
+        k = min(rng.uniform(.55, .8), L - u)
+        if L - u - k < .3:
+            k = L - u
+        e = p[:2] + d * (u + k / 2)
+        if zone(*e) in (3, 4, 5):
+            h = float(height(*e)) + .012
+            st.slabs(m, np.array([ax([u + .006, u + k - .006, u + k - .006, u + .006], [-w - .22, -w - .22, w + .22, w + .22], h)]), .16, "Stone_Step", (2, 3), color=(.3, .4, .12, 0), seed=int(rng.integers(1e6)))
+        u += k
+
+
+def _short_fall(m, wet, ax, xs, zt, z1, w):
+    """The water falls from zt to z1 at xs over a sill between two stones."""
+    f = zt - z1
+    t = np.linspace(0, 1, 9)
+    sheet_ = np.array([ax(xs + .02 + .26 * math.sqrt(max(f, .05)) * t ** .7 * (1 + .06 * math.sin(y * 31)), y * (1 - .10 * t), zt + .012 - f * t ** 1.8) for y in np.linspace(-w + .02, w - .02, 9)])
+    wet.grid(sheet_, "Water", (0, .6, 0, 0))
+    wet.grid(sheet_[::-1] - (0, 0, .004), "Water", (0, .6, 0, 0))
+    m.box(ax(xs - .06, 0, zt - .10), (.22, 2 * w + .5, .20), "Stone_Step", ax.r, .025, (.5, .2, .6, 0))
+    for s in (-1, 1):
+        m.box(ax(xs + .02, s * (w + .17), zt - f / 2 + .02), (.34, .26, f + .34), "Stone_Rubble", ax.r, .035, (.45, .1, .6, 0))
+
+
+def _settling_basin(m, wet, end, height):
+    """Where the rill reaches the well court. Returns its overflow."""
+    e, s, _ = end
+    ax = Axis(e + .1, s, -1, 0)
+    z = float(height(e - .6, s))
+    for a in range(4):
+        r = ax.r @ rot_z(90 * a)
+        m.box(ax(0.75, 0, z + .16) + r @ np.array([0, .72, 0]), (1.72, .26, .52), "Stone_Ashlar", r, .035, (.4, .35, .35, 0))
+    wet.grid(np.array([ax(np.array([.12, 1.38]), y, z + .26) for y in (-.62, 0, .62)]), "Water", (.05, 0, 0, 0))
+    m.grid(np.array([ax(np.array([.12, 1.38]), y, z - .02) for y in (-.62, 0, .62)]), "Stone_Rubble", (.8, 0, .7, 0))
+    m.hull_box(ax(.75, 0, z + .2), (1.7, 1.7, .5))
+    return [e - .2, s, z + .26]
+
+
+def rill(c, height):
+    """Stone irrigation rill: lipped channel, sheeted water, short falls into catch basins, slabs where lanes cross."""
+    m, wet = Mesh("SM_OrchardRill"), Mesh("SM_OrchardRill_Water")  # water is its own mesh: its material cannot be Nanite
+    rng = np.random.default_rng(147)
+    from tools.shuangjin.infra.streets import Rect, grad
+    from tools.shuangjin.survey import ground
+    zone = lambda e, s: int(ground.zone(np.array([e]), np.array([s]))[0])  # noqa: E731
+    line = _rill_line(np.array(c["rill"]["line"], float), zone)
+    line = _beside_lanes(line, c["streets"])
+    lots = [Rect(l["e"], l["s"], l["w"], l["d"], l["yaw"]) for l in c["lots"]]
+    for q in line:
+        for r in lots:
+            s = float(r.sdf(q[None, :2])[0])
+            if s < .62:
+                q[:2] += grad(r, q[:2]) * (.62 - s)
+    line, buried = _water_level(line, height)
     falls = []
     w = .25
     for i, (p, q) in enumerate(zip(line, line[1:])):
@@ -590,66 +702,16 @@ def rill(c, height):
         fall = p[2] - q[2] if p[2] - q[2] > .16 else 0.0
         step = L - min(.55, L * .6) if fall else L
         tight = min(float(r.sdf(mid[None, :2])[0]) for r in lots) < .75
-        za = z0
         zb = z0 - .02 if fall else z1
-        x = 0.0
-        ends = [(0.0, step, za, zb)] + ([(step, L, z1 + .01, z1)] if fall else [])
-        for a, b, ha, hb in ends:
-            if lane:
-                ha2, hb2 = min(ha, float(height(*(p[:2] + d * a))) - .22), min(hb, float(height(*(p[:2] + d * b))) - .22)
-                ha, hb = ha2, hb2
-            zf = lambda u: ha + (hb - ha) * (u - a) / max(b - a, 1e-6)  # noqa: E731,B023
-            wet.grid(np.array([ax(np.array([a, (a + b) / 2, b]), y, np.array([zf(a), zf((a + b) / 2), zf(b)]) + .004 * math.sin(y * 20)) for y in np.linspace(-w - .02, w + .02, 5)]), "Water", (.1, 0, 0, 0))
-            m.grid(np.array([ax(np.array([a, b]), y, np.array([zf(a), zf(b)]) - .14) for y in (-w - .05, 0, w + .05)]), "Stone_Rubble", (.8, 0, .7, 0))
-            if lane:
-                continue
-            u = a
-            while u < b - .02:
-                k = min(rng.uniform(.5, 1.05), b - u)
-                if b - u - k < .3:
-                    k = b - u
-                for s in (-1, 1):
-                    j = rng.uniform(-.012, .015)
-                    out = (.13 if tight else .24) + rng.uniform(-.02, .03)
-                    lip = .10 + j
-                    quad = [ax(u + .008, s * w, zf(u) + lip), ax(u + k - .008, s * w, zf(u + k) + lip), ax(u + k - .008, s * (w + out), zf(u + k) + lip + .015), ax(u + .008, s * (w + out), zf(u) + lip + .015)]
-                    quad = quad if s > 0 else quad[::-1]
-                    low = min(float(height(*(p[:2] + d * g_ + side * s * (w + out)))) for g_ in (u, u + k))
-                    st.slabs(m, np.array([quad]), max(.5, zf(u) + lip - low + .25), "Stone_Rubble" if rng.random() < .6 else "Stone_Step", (2, 1), arris=(.02,), drop=(.016, 0), color=(.4, .12, .4, 0), vary=.12, seed=int(rng.integers(1e6)), rough=.009, broken=.25)
-                u += k
-        if lane:  # covering slabs, pierced by one drain slot
-            u = 0.0
-            while u < L - .02:
-                k = min(rng.uniform(.55, .8), L - u)
-                if L - u - k < .3:
-                    k = L - u
-                e = p[:2] + d * (u + k / 2)
-                if zone(*e) in (3, 4, 5):
-                    h = float(height(*e)) + .012
-                    st.slabs(m, np.array([ax([u + .006, u + k - .006, u + k - .006, u + .006], [-w - .22, -w - .22, w + .22, w + .22], h)]), .16, "Stone_Step", (2, 3), color=(.3, .4, .12, 0), seed=int(rng.integers(1e6)))
-                u += k
+        ends = [(0.0, step, z0, zb)] + ([(step, L, z1 + .01, z1)] if fall else [])
+        for run in ends:
+            _trough(m, wet, rng, p, d, height, run, w, lane, tight)
+        if lane:
+            _cover_slabs(m, rng, p, d, L, height, zone, w)
         if fall and not lane:
-            xs, zt = step, max(zb, z1 + .05)
-            f = zt - z1
-            t = np.linspace(0, 1, 9)
-            sheet_ = np.array([ax(xs + .02 + .26 * math.sqrt(max(f, .05)) * t ** .7 * (1 + .06 * math.sin(y * 31)), y * (1 - .10 * t), zt + .012 - f * t ** 1.8) for y in np.linspace(-w + .02, w - .02, 9)])
-            wet.grid(sheet_, "Water", (0, .6, 0, 0))
-            wet.grid(sheet_[::-1] - (0, 0, .004), "Water", (0, .6, 0, 0))
-            m.box(ax(xs - .06, 0, zt - .10), (.22, 2 * w + .5, .20), "Stone_Step", ax.r, .025, (.5, .2, .6, 0))
-            for s in (-1, 1):
-                m.box(ax(xs + .02, s * (w + .17), zt - f / 2 + .02), (.34, .26, f + .34), "Stone_Rubble", ax.r, .035, (.45, .1, .6, 0))
-            falls.append([float(v) for v in (*(p[:2] + d * (xs + .3)), z1)])
-    # settling basin where it reaches the well court
-    e, s, h = line[-1]
-    ax = Axis(e + .1, s, -1, 0)
-    z = float(height(e - .6, s))
-    for a in range(4):
-        r = ax.r @ rot_z(90 * a)
-        m.box(ax(0.75, 0, z + .16) + r @ np.array([0, .72, 0]), (1.72, .26, .52), "Stone_Ashlar", r, .035, (.4, .35, .35, 0))
-    wet.grid(np.array([ax(np.array([.12, 1.38]), y, z + .26) for y in (-.62, 0, .62)]), "Water", (.05, 0, 0, 0))
-    m.grid(np.array([ax(np.array([.12, 1.38]), y, z - .02) for y in (-.62, 0, .62)]), "Stone_Rubble", (.8, 0, .7, 0))
-    m.hull_box(ax(.75, 0, z + .2), (1.7, 1.7, .5))
-    falls.append([e - .2, s, z + .26])
+            _short_fall(m, wet, ax, step, max(zb, z1 + .05), z1, w)
+            falls.append([float(v) for v in (*(p[:2] + d * (step + .3)), z1)])
+    falls.append(_settling_basin(m, wet, line[-1], height))
     st.tint(m, 0, lambda p_, c_: np.concatenate([c_[:, :2], np.clip(c_[:, 2:3] + .25 * st.smooth(-.1, .5, st.fbm(p_, 1.3, 9))[:, None], 0, 1), c_[:, 3:]], 1))
     save(m.name, "Works", m, collision="complex")
     save(wet.name, "Works", wet, nanite=False, collision="none")

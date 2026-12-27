@@ -149,6 +149,35 @@ def collect(builds):
     return places, measured, faults, seen
 
 
+def compare(places, measured, sums, old, held, replace):
+    """Faults of the files against each other, their reports, what they hold and what is already there."""
+    faults = []
+    for place, some in places.items():
+        kinds = {}
+        for who, file in some:
+            kinds.setdefault(sums[file], []).append(who)
+        if len(kinds) > 1:
+            faults.append(('shared', f'{place.name} differs: ' + ' / '.join(' '.join(w) for w in kinds.values())))
+        who, file = some[0]
+        if measured.get(place) not in (None, sums[file]):
+            faults.append((who, f'{file.parent.name}/{file.name} is not the file that was measured'))
+        for sha in kinds:
+            faults += [(who, f'{place.name} holds {text}') for text in held[sha][:5]]
+        if place in old and old[place] != sums[file] and not replace:
+            faults.append((who, f'{place.name} is already there and differs. Use --replace'))
+    return faults
+
+
+def copy(new, sums):
+    """Copy the new files. Returns the names of those that differ from their source afterwards."""
+    for place, file in new.items():
+        place.parent.mkdir(parents=True, exist_ok=True)
+        part = place.with_name(place.name + '.part')
+        shutil.copyfile(file, part)
+        part.replace(place)
+    return [p.name for p, file in new.items() if digest(p) != sums[file]]
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('builds', type=Path, nargs='+')
@@ -168,19 +197,7 @@ def main():
         held = dict(zip(once, pool.map(lambda f: search(f, want, words), once.values())))
         there = [p for p in places if p.is_file()]
         old = dict(zip(there, pool.map(digest, there)))
-    for place, some in places.items():
-        kinds = {}
-        for who, file in some:
-            kinds.setdefault(sums[file], []).append(who)
-        if len(kinds) > 1:
-            faults.append(('shared', f'{place.name} differs: ' + ' / '.join(' '.join(w) for w in kinds.values())))
-        who, file = some[0]
-        if measured.get(place) not in (None, sums[file]):
-            faults.append((who, f'{file.parent.name}/{file.name} is not the file that was measured'))
-        for sha in kinds:
-            faults += [(who, f'{place.name} holds {text}') for text in held[sha][:5]]
-        if place in old and old[place] != sums[file] and not args.replace:
-            faults.append((who, f'{place.name} is already there and differs. Use --replace'))
+    faults += compare(places, measured, sums, old, held, args.replace)
     new = {place: some[0][1] for place, some in places.items() if old.get(place) != sums[some[0][1]]}
     for who, text in faults:
         print(f'FAULT  {who}: {text}')
@@ -191,12 +208,7 @@ def main():
         print(f'{len(faults)} faults, nothing copied')
         return 1
     if not args.dry:
-        for place, file in new.items():
-            place.parent.mkdir(parents=True, exist_ok=True)
-            part = place.with_name(place.name + '.part')
-            shutil.copyfile(file, part)
-            part.replace(place)
-        wrong = [p.name for p, file in new.items() if digest(p) != sums[file]]
+        wrong = copy(new, sums)
         print(f'Copied. Wrong after copying: {wrong or "none"}')
         return bool(wrong)
     return 0

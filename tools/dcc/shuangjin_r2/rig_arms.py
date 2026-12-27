@@ -55,6 +55,33 @@ class Round:
         return np.where((s > 0.) & (s < self.run[-1]), self.reach[k, w] - r, -1.), self.who[k, w], s / self.run[-1]
 
 
+def near_bones(dots, line):
+    """The dots within NEAR_BONE of a line of joints."""
+    if not len(dots):
+        return dots
+    far = [np.linalg.norm(dots - a - np.clip((dots - a) @ (b - a) / ((b - a) @ (b - a)), 0., 1.)[:, None] * (b - a), axis=1)
+           for a, b in zip(line, line[1:])]
+    return dots[np.min(far, axis=0) < NEAR_BONE]
+
+
+def deepest(deep, who, label, rows):
+    """Share in percent, deepest place in mm and the name of the cloth there, for some rows of an arm."""
+    k = np.flatnonzero(rows)[np.argmax(deep[rows])]
+    return {'percent': round(100. * float((deep[rows] > TOUCH).mean()), 1), 'mm': round(1000. * max(0., float(deep[k])), 1),
+            'in': str(label[who[k]]) if deep[k] > TOUCH else ''}
+
+
+def in_sleeve(x, gear, sections):
+    """How many mm gear stands in the sleeve, or None. sections: rows of the arm x with the two joints they lie between."""
+    most = -99.
+    for rows, line in sections:
+        if rows.sum() > 50:
+            d, _, u = Round(x[rows], np.array(line)).depth(gear)
+            near = (u > .03) & (u < .97)
+            most = max(most, float(d[near].max()) if near.any() else -99.)
+    return round(1000. * most, 1) if most > -.5 else None
+
+
 def measure(rig, parts, m, over=()):
     """{"l": {...}, "r": {...}} for one pose m: share in percent and deepest place in mm for elbow, forearm and hand, with the
     name of the cloth there, and mm of gear in the sleeve. Negative gear_mm is the way that is left between them."""
@@ -77,9 +104,7 @@ def measure(rig, parts, m, over=()):
             its = dots[((of(part, limb[t]) > .8) & ~np.isin(piece, over))[own]]
             if part.name == 'Body':
                 # The old sculpt has wide sleeves that hang away from the arm, hidden under the new clothes. Only the arm itself counts.
-                line = [at(n + t) for n in ('upperarm_', 'lowerarm_', 'hand_', 'middle_01_', 'middle_03_')]
-                its = its[np.min([np.linalg.norm(its - a - np.clip((its - a) @ (b - a) / ((b - a) @ (b - a)), 0., 1.)[:, None] * (b - a), axis=1)
-                                  for a, b in zip(line, line[1:])], axis=0) < NEAR_BONE] if len(its) else its
+                its = near_bones(its, [at(n + t) for n in ('upperarm_', 'lowerarm_', 'hand_', 'middle_01_', 'middle_03_')])
             arms[t].append(its)
     trunk, label = np.concatenate(trunk), np.concatenate(label)
     spine = np.array([at(n) for n in ('pelvis', 'spine_01', 'spine_02', 'spine_03', 'spine_04')])
@@ -100,15 +125,7 @@ def measure(rig, parts, m, over=()):
         row = out[t] = {}
         for name, rows in (('elbow', ~fore & (up > .55)), ('forearm', fore & (low <= 1.)), ('hand', fore & (low > 1.))):
             if rows.any():
-                k = np.flatnonzero(rows)[np.argmax(deep[rows])]
-                row[name] = {'percent': round(100. * float((deep[rows] > TOUCH).mean()), 1), 'mm': round(1000. * max(0., float(deep[k])), 1),
-                             'in': str(label[who[k]]) if deep[k] > TOUCH else ''}
+                row[name] = deepest(deep, who, label, rows)
         if gear is not None and len(gear):
-            most = -99.
-            for rows, line in ((~fore, (s, e)), (fore & (low <= 1.), (e, h))):
-                if rows.sum() > 50:
-                    d, _, u = Round(x[rows], np.array(line)).depth(gear)
-                    near = (u > .03) & (u < .97)
-                    most = max(most, float(d[near].max()) if near.any() else -99.)
-            row['gear_mm'] = round(1000. * most, 1) if most > -.5 else None
+            row['gear_mm'] = in_sleeve(x, gear, ((~fore, (s, e)), (fore & (low <= 1.), (e, h))))
     return out

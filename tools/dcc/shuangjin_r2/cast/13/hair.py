@@ -8,9 +8,9 @@ number of cards stays. The card is told by the place of its root and by the half
 both change, because the detail levels and check.py read that file again. A new solve brings the fold back into the file, and the next
 build takes it out again.
 """
-import os
-
 import numpy as np
+
+import hair_refit
 
 PLACE, NEAR = (-57.1, 42.7, 55.7), 3.     # mm from the nose
 LOCK, FREE = 1, 1                         # layer and tag
@@ -38,34 +38,6 @@ def unfolded(data):
     return data
 
 
-def file(path):
-    """Unfold the card in the groom file. The new groom, or None when nothing was folded."""
-    with np.load(path) as f:
-        data = unfolded({k: f[k] for k in f.files})
-    if data is None:
-        return None
-    part = path.with_name(f'{path.stem}.{os.getpid()}.part.npz')
-    np.savez_compressed(part, **data)
-    part.replace(path)      # Another build may be reading the old file.
-    return data
-
-
 def apply(ctx):
-    import bpy
-    import hair
-    data = file(hair.GROOM / f'{ctx.p.i:02d}.npz')
-    if data is None:
-        return
-    # Lay the hair again from the new list, on the same way as before.
-    obj = ctx.object('Hair')
-    old, new = obj.data, hair.mesh_of(ctx, data, 0, ctx.name('Hair')+'_new')
-    obj.vertex_groups.clear()
-    for group in new.vertex_groups:
-        obj.vertex_groups.new(name=group.name)
-    obj.data = new.data
-    bpy.data.objects.remove(new, do_unlink=True)
-    name = old.name
-    bpy.data.meshes.remove(old)
-    obj.data.name = name
-    hair.follow(ctx, obj)
-    print('HAIR 13 one lock of the wing edge unfolded', flush=True)
+    if hair_refit.lay_again(ctx, unfolded) is not None:
+        print('HAIR 13 one lock of the wing edge unfolded', flush=True)

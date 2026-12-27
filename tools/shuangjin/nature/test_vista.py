@@ -108,6 +108,36 @@ class PatternTests(unittest.TestCase):
             self.assertLess(abs(np.corrcoef(q[:-1], q[1:])[0, 1]), .05)
             self.assertGreater(len(np.unique(q)), 900)
 
+    def test_rock_and_growth_meet_in_one_tone_below_the_level_where_the_material_blends_them(self):
+        """Whole cells of pale rock beside dark canopy looked like torn paper on the mountain behind the town."""
+        from tools.shuangjin.surface.slots import SLOTS
+
+        def tone(slot, paint, z):
+            """The far colour of build_materials.py for one slot, vertex paint and height."""
+            r, g, b = paint[:, :3].T
+            up = smooth(260, 520, z)
+            ridge = np.array([.06, .07, .055])                         # the same for every slot up there
+            land = (np.array(SLOTS[slot]["p"]["vista"]) * (1 - up)[:, None] + ridge * up[:, None]) * ((1 - .45 * r) * (1 + .35 * g))[:, None]
+            land = land + (land * [.78, 1.08, .70] - land) * (b * .6)[:, None]
+            return land @ [.2126, .7152, .0722]
+        # three cells in a row at each height: growth, rock, rock. The first two share an edge.
+        z = np.repeat([60., 150., 300., 390., 600.], 8)
+        q = np.array([[8 * k + i, 8 * k + i + 1, 8 * k + i + 5, 8 * k + i + 4] for k in range(5) for i in range(3)])
+        col = np.tile([.45, .25, .85, 0.], (len(z), 1))
+        for growth, name, before in ((0, "Moss", 3.), (1, "Turf", 1.4)):
+            kind = np.tile([growth, 2, 2], 5)
+            seam = vista.rock_seams(q, kind, z)
+            self.assertEqual(set(np.flatnonzero(seam) % 4), {1})        # only the shared edge
+            self.assertTrue((seam[z > 520] == 0).all())
+            at = np.arange(len(z)) % 4 == 1
+            low = at & (z < 200)
+            step = lambda paint: tone("Rock_Cliff", paint(2), z) / tone(name, paint(growth), z)  # noqa: E731
+            self.assertGreater(step(lambda kd: col)[low].min(), before)
+            after = step(lambda kd: vista.meeting(col, seam, kd))
+            self.assertLess(np.maximum(after, 1 / after)[at].max(), 1.75)
+            self.assertLess(np.maximum(after, 1 / after)[low].max(), 1.35)
+        np.testing.assert_array_equal(vista.meeting(col, seam, 3), col)
+
     def test_leaf_litter_never_cuts_out_the_fruit_swatch(self):
         from tools.shuangjin.nature import atlas
         for u0, v0, _, _ in atlas.PERSIMMON["small"]:

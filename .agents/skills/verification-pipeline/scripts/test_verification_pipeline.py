@@ -177,6 +177,20 @@ class StageTest(NightCase):
         self.assertTrue(self.github.prs[ready["pr"]]["isDraft"])
         self.assertEqual(self.state()["last"], {})
 
+    def test_a_replaced_run_leaves_its_finished_pr_alone(self) -> None:
+        self.move_main({"tools/broken.py": TUPLE_ASSERT})
+        first = self.begin()
+        self.quiet_audit()
+        self.command("collect")
+        write(self.work, "tools/broken.py", FIXED_CODE)
+        ready = self.verified()
+        before = (self.run_dir / "run.json").read_bytes()
+        idle = self.night("start", "--repo", str(self.work), "--replace", first["token"])
+        self.assertIn("release pipeline merges it", idle["reason"])
+        self.command("finish", "--outcome", "failed", code=2)
+        self.assertFalse(self.github.prs[ready["pr"]]["isDraft"], "the release pipeline is merging it")
+        self.assertEqual((self.run_dir / "run.json").read_bytes(), before)
+
     def test_a_delegate_that_never_starts_cannot_stall_the_night(self) -> None:
         self.move_main({"tools/fine.py": fixture.GOOD_CODE})
         self.begin()

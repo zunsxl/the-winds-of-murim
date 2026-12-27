@@ -124,15 +124,35 @@ def raster(p, tri, wide, high):
     return ids.reshape(high, wide), deep.reshape(high, wide)
 
 
+def settings(i):
+    """The names of the garments that the settings of a person call a coat or a shell, and a sash."""
+    made = json.loads((HERE / 'cast' / f'{i:02d}' / 'costume.json').read_text(encoding='utf-8')).get('garments', [])
+    coat = [q[3] for g in made if g['kind'] == 'coat' for q in g['panels']] + [g['name'] for g in made if g['kind'] == 'shell' and 'name' in g]
+    sash = [g['name'] for g in made if g['kind'] == 'sash' and 'name' in g]
+    return coat, sash
+
+
+def judge(name, area, high, coat, sash):
+    """(2, 1 or 0 as in covers(), the reason why it is left out or None) for one piece. high: whether it ends above the waist."""
+    small, starts = name.lower(), lambda some: any(name.startswith(q) for q in some)
+    if starts(coat):
+        return 2, None
+    if any(q in small for q in ENDS):
+        return 1, None
+    if high and not starts(sash):
+        return 0, 'ends above the waist' if area >= SMALL else None
+    if reason := next((r for r, some in LEFT_OUT.items() if any(q in small for q in some)), None):
+        return 0, reason
+    return (0, 'smaller than 100 cm2') if area < SMALL else (2, None)
+
+
 def covers(i, d):
     """(what each piece is, the reasons of what is left out). 2 covers, 1 is the end of a sash, 0 does not count.
 
     A name in the settings without cloth in the figure stops the measure: it would be blind there.
     """
     names, tri, piece, v = d['names'].astype(str), d['tri'], d['piece'], d['at_stance'] if 'at_stance' in d.files else d[next(k for k in d.files if k.startswith('at_'))]
-    made = json.loads((HERE / 'cast' / f'{i:02d}' / 'costume.json').read_text(encoding='utf-8')).get('garments', [])
-    coat = [q[3] for g in made if g['kind'] == 'coat' for q in g['panels']] + [g['name'] for g in made if g['kind'] == 'shell' and 'name' in g]
-    sash = [g['name'] for g in made if g['kind'] == 'sash' and 'name' in g]
+    coat, sash = settings(i)
     lost = [q for q in coat + sash if not any(n.startswith(q) for n in names)]
     if lost:
         raise SystemExit(f'NO DATA for {i:02d}: the settings name garments that the figure does not have: {lost}')
@@ -142,22 +162,11 @@ def covers(i, d):
     waist = floor + WAIST * (v[:, 2].max() - floor)
     kind, why = np.zeros(len(names), int), {}
     for k, n in enumerate(names):
-        small = n.lower()
         if k == 0 or not area[k]:
             continue                                        # the body part
-        if any(n.startswith(q) for q in coat):
-            kind[k] = 2
-        elif any(q in small for q in ENDS):
-            kind[k] = 1
-        elif low[k] > waist and not any(n.startswith(q) for q in sash):
-            if area[k] >= SMALL:
-                why[n] = 'ends above the waist'
-        elif reason := next((r for r, some in LEFT_OUT.items() if any(q in small for q in some)), None):
+        kind[k], reason = judge(n, area[k], low[k] > waist, coat, sash)
+        if reason:
             why[n] = reason
-        elif area[k] < SMALL:
-            why[n] = 'smaller than 100 cm2'
-        else:
-            kind[k] = 2
     return kind, why
 
 
@@ -201,8 +210,7 @@ def above(f):
 def belt(i, d, v):
     """Height of the lower edge of the sash. Its lowest twentieth is left out, because a sash hangs askew."""
     names, piece, tri = d['names'].astype(str), d['piece'], d['tri']
-    made = json.loads((HERE / 'cast' / f'{i:02d}' / 'costume.json').read_text(encoding='utf-8')).get('garments', [])
-    sash = [g['name'] for g in made if g['kind'] == 'sash' and 'name' in g]
+    _, sash = settings(i)
     mine = np.array([any(n == q or n.startswith(q + ' ') for q in sash) if sash else 'sash' in n.lower() for n in names])
     mine &= ~np.array([any(q in n.lower() for q in (*ENDS, 'knot')) for n in names])
     dots = np.unique(tri[mine[piece]])

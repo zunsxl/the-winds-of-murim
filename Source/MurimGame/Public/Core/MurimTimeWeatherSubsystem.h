@@ -299,6 +299,21 @@ private:
 		Splash
 	};
 
+	/** What the city's local effects depend on. They are only updated when it has visibly changed. */
+	struct FLocalVfxInputs
+	{
+		EMurimSeason Season = EMurimSeason::Spring;
+		float SimSpeed = -1.0f;
+		float Rain = -1.0f;
+		float Runoff = -1.0f;
+		float Urban = -1.0f;
+		float Wind = -1.0f;
+		float SunlitMote = -1.0f;
+		FVector WindVec = FVector::ZeroVector;
+
+		bool LooksLike(const FLocalVfxInputs& Other) const;
+	};
+
 	struct FLocalVfxEntry
 	{
 		TWeakObjectPtr<UNiagaraComponent> Comp;
@@ -319,6 +334,8 @@ private:
 	static bool TryResolveLocalVfxKind(const FString& NameStr, ESJLocalVfxKind& OutKind);
 	void BindTaggedLightActor(AActor* Actor);
 	void PushShelterRoofBoxesToVfx(UNiagaraComponent* Comp) const;
+	/** Back to the first district under the open sky. The caller refreshes the outputs. */
+	void ResetPlaceAndView();
 	void BuildMpcSnapshot();
 	void PushSnapshotToMpc();
 	void PushMotionSnapshotToMpc();
@@ -485,14 +502,7 @@ private:
 	float LastFlameUrbanWeight = -1.0f;
 	FVector LastFlameWindVec = FVector::ZeroVector;
 	bool bHasAppliedLocalVfx = false;
-	float LastLocalVfxSimSpeed = -1.0f;
-	float LastLocalVfxRain = -1.0f;
-	float LastLocalVfxRunoff = -1.0f;
-	float LastLocalVfxUrban = -1.0f;
-	float LastLocalVfxWind = -1.0f;
-	float LastLocalVfxSunlitMote = -1.0f;
-	EMurimSeason LastLocalVfxSeason = EMurimSeason::Spring;
-	FVector LastLocalVfxWindVec = FVector::ZeroVector;
+	FLocalVfxInputs LastLocalVfxInputs;
 	uint32 BerthStepCounter = 0;
 	bool bOutputsUpToDate = false;
 	bool bWorldBindingsResolved = false;

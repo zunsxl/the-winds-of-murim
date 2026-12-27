@@ -1045,6 +1045,137 @@ def build():
     print(f"[infra] paving total {total} tris in {len(payload)} chunks", flush=True)
 
 
+FINER = 2  # a bed cell across the open edge of a way is laid in this many parts a side
+SHORT = 12  # and only along at least this many cells without a kerb, about four metres
+
+
+def grit_sheet(m, g, cx, cy, drains, kerbs=()):
+    """Grit bed under every paved cell, tucked below the verge along its rim so no joint or edge opens onto a void.
+    drains, kerbs: plan polygons of those stones."""
+    x0, y0 = cx * CHUNK, cy * CHUNK
+    cs = .36
+    nx = int(round(CHUNK / cs)) + 1
+    gx_, gy_ = np.meshgrid(np.linspace(x0, x0 + CHUNK, nx), np.linspace(y0, y0 + CHUNK, nx))
+    pad = CHUNK / (nx - 1)
+    ex, ey = np.meshgrid(np.linspace(x0 - pad, x0 + CHUNK + pad, nx + 2), np.linspace(y0 - pad, y0 + CHUNK + pad, nx + 2))
+    hp, zp = g.surface(ex, ey)
+    okp = ((zp == 3) | (zp == 5)).astype(float)
+    cnt, tot = (sum(np.roll(np.roll(f, i, 0), j, 1) for i in (-1, 0, 1) for j in (-1, 0, 1))[1:-1, 1:-1] for f in (okp, okp * hp))
+    hz, zn, ok = hp[1:-1, 1:-1], zp[1:-1, 1:-1], okp[1:-1, 1:-1] > 0
+    inner = tot / np.maximum(cnt, 1)
+    # Outside the paving the terrain mesh can lie a few centimetres under the ground it was cut from: dive well below it.
+    lay_ = np.where(ok, hz, np.clip(np.minimum(hz, inner) - .09, inner - .40, None))
+    q = _any4(ok) & _all4(cnt > 0)
+    four = np.stack([lay_[:-1, :-1], lay_[1:, :-1], lay_[:-1, 1:], lay_[1:, 1:]])
+    q &= np.ptp(four, 0) < .42
+    from tools.shuangjin.infra.works import WELL
+    held = (np.hypot(gx_ - WELL[0], gy_ - WELL[1]) > .80) & (zn != 0) & (hz > inner - .55)  # stop at a quay or a wall: its coping covers the rim
+    held &= ok | (lay_ < hz - .05)                              # and never comes out of a falling bank
+    q &= _all4(held)
+    # Where a way ends at open soil a whole cell would carry the dive far into the lane and leave a hole there. A kerb hides it.
+    # Every triangle more also coarsens the walking collision, which is a reduced copy of the tile.
+    rim = q & _all4(ok | (zn == 1) | (zn == 2)) & ~_all4(ok)
+    if len(kerbs) and rim.any():
+        from scipy.spatial import cKDTree
+        along = np.vstack([np.linspace(k[a], k[a - 1], 5) for k in kerbs for a in range(len(k))])
+        mid = np.stack([(gx_ + pad / 2)[:-1, :-1][rim], (gy_ + pad / 2)[:-1, :-1][rim]], 1)
+        rim[rim] = cKDTree(along).query(mid)[0] > .75 * pad
+        from scipy.ndimage import label
+        run = label(rim, np.ones((3, 3)))[0]
+        rim &= np.bincount(run.ravel())[run] >= SHORT           # a short gap in a kerb stays as it is
+    # A cell that lies mostly on soil is not needed: within 15 cm of its edge the ground under the paving is only 4 cm down.
+    q &= ~rim & np.isin(g.surface((gx_ + pad / 2)[:-1, :-1], (gy_ + pad / 2)[:-1, :-1])[1], (3, 4, 5))
+    if not (q | rim).any():
+        return
+    pts = _drain_line(drains)
+    p2 = np.stack([gx_, gy_], -1).reshape(-1, 2)
+    z2 = seat_grit(_bed_level(p2, lay_.ravel(), pts).reshape(nx, nx), m, x0, y0, pad)
+    if rim.any():
+        rim_cells(m, g, rim, q & _all4(ok), z2, (x0, y0), pts)
+    if q.any():
+        f = _corners(*np.nonzero(q)) @ [nx, 1]
+        used, inv = np.unique(f, return_inverse=True)
+        _add_grit(m, p2[used], z2.ravel()[used], inv.reshape(-1, 4), [p2[k] for k in f])
+
+
+def _add_grit(m, p, z, faces, uvs):
+    damp = st.smooth(-.1, .5, st.fbm(p, .35, 9))
+    col = np.stack([.55 + .2 * damp, 0 * damp, .30 + .5 * damp, 0 * damp], 1)
+    m.add(np.stack([p[:, 0] - 225, 275 - p[:, 1], z], 1), faces, "Gravel", color=col, uvs=uvs)
+
+
+def _any4(a):
+    return a[:-1, :-1] | a[1:, :-1] | a[:-1, 1:] | a[1:, 1:]
+
+
+def _all4(a):
+    return a[:-1, :-1] & a[1:, :-1] & a[:-1, 1:] & a[1:, 1:]
+
+
+def _corners(j, i):
+    """(cells, 4, 2) node numbers, row before column, of grid cells wound to face up."""
+    return np.stack([j, i], -1)[:, None] + [(1, 0), (1, 1), (0, 1), (0, 0)]
+
+
+def _drain_line(drains):
+    """Points along the open drains, or None. Each drain is a plan polygon."""
+    if not drains:  # dip only under stones that really are drains
+        return None
+    return np.vstack([np.linspace((d[0] + d[1]) / 2, (d[-1] + d[-2]) / 2, 6) if len(d) == 4 else d for d in drains]
+                     + [np.linspace((d[1] + d[2]) / 2, (d[0] + d[3]) / 2, 6) for d in drains if len(d) == 4])
+
+
+def _bed_level(p, lay, drains):
+    """Swept in to the shoulder of the stones: 13 mm down, a little more in a basin. Deeper, and their upright sides
+    show in every joint and flash when they are wet. Drains and the joints that lead to them stay open."""
+    z = lay - .013 - .005 * basin(p) + .002 * st.noise(p, 2.0, 5)
+    if drains is not None:
+        from scipy.spatial import cKDTree
+        z -= .07 * (cKDTree(drains).query(p, distance_upper_bound=.30)[0] < .27)
+    return z
+
+
+def rim_cells(m, g, rim, whole, z, origin, drains):
+    """Lay the bed cells across an open edge FINER times finer and end them on a line 3 cm inside that edge.
+
+    The outer 15 cm of the terrain under a paving lie only 4 cm down. The bed runs in under that lip, so it closes the lane and
+    never enters the soil. Along a whole cell the nodes stay on its straight side, or a crack would open there. z is the sheet."""
+    n, pitch = FINER * (len(z) - 1) + 1, CHUNK / (len(z) - 1) / FINER
+    sheet = np.full((n, n), np.nan)
+    j, i = (k * FINER for k in np.nonzero(whole))
+    for k in range(FINER + 1):
+        w = k / FINER
+        for r, c, r1, c1 in ((0, 0, 0, 1), (1, 0, 1, 1), (0, 0, 1, 0), (0, 1, 1, 1)):
+            r, c, r1, c1 = (v * FINER for v in (r, c, r1, c1))
+            low, high = z[(j + r) // FINER, (i + c) // FINER], z[(j + r1) // FINER, (i + c1) // FINER]
+            sheet[j + r + (r1 - r) * k // FINER, i + c + (c1 - c) * k // FINER] = low * (1 - w) + high * w
+    j, i = (k * FINER for k in np.nonzero(rim))
+    dj, di = (k.ravel() for k in np.meshgrid(np.arange(FINER), np.arange(FINER), indexing="ij"))
+    ids, inv = np.unique(_corners((j[:, None] + dj).ravel(), (i[:, None] + di).ravel()) @ [n, 1], return_inverse=True)
+    p, fixed = origin + np.stack([ids % n, ids // n], 1) * pitch, sheet.ravel()[ids]
+    h, zone = g.surface(*p.T)
+    # Nodes outside the paving, or closer to its edge than that line, move onto it.
+    out = np.isnan(fixed) & (~np.isin(zone, (3, 5)) | (g.depth(*p.T) < .045))
+    p[out] = np.stack(g.kerb(*p[out].T)[1:], 1)
+    h[out], zone[out] = g.surface(*p[out].T)
+    level = np.where(out, h - ground.LIP - .01, np.where(np.isnan(fixed), _bed_level(p, h, drains), fixed))
+    v = np.column_stack([p[:, 0] - 225, 275 - p[:, 1], level])
+    f = inv.reshape(-1, 4)
+    f = np.vstack([f[:, [0, 1, 2]], f[:, [0, 2, 3]]])
+    a, b, c = p[f].transpose(1, 0, 2)
+    area = ((b - a)[:, 1] * (c - a)[:, 0] - (b - a)[:, 0] * (c - a)[:, 1]) / 2       # south runs against y, so up is positive
+    side = np.max([np.linalg.norm(b - a, axis=1), np.linalg.norm(c - b, axis=1), np.linalg.norm(a - c, axis=1)], axis=0)
+    ok = ~out[f].all(1) & (area > 1e-4 * side) & (side < 2 * pitch) & np.isin(zone[f], (3, 5)).all(1) & (np.ptp(h[f], axis=1) < .25)
+    ok &= np.isin(g.surface(*((a + b + c) / 3).T)[1], (3, 5))                         # none reaches over to another way
+    if not ok.any():
+        return
+    used, inv = np.unique(f[ok], return_inverse=True)
+    v, f = v[used], inv.reshape(-1, 3)
+    fit_bedding(m, v, f, pitch)
+    kept = fixed[used]
+    _add_grit(m, p[used], np.where(np.isnan(kept), v[:, 2], kept), f, [p[used][k] for k in f])
+
+
 def chunk(job):
     """Mesh one square of paving. Runs in a worker process."""
     (cx, cy), cells, ctr, h0, gx, gy = job
@@ -1102,47 +1233,7 @@ def chunk(job):
             st.blocks(m, outs, normals=None, depth=.09 if small else .10, mat=mt, profile=((0, .012), (.016, .0)) if small else ((.0, .012), (.013, .0)),
                       dome=.012 if small or kind == "verge" else .003, rough=S["rough"] * (1 if small else 1.1), color=(col[0] + (.08 if kind == "apron" else 0), col[1], col[2] + (.1 if kind in ("apron", "cobble", "verge") else 0), 0),
                       vary=S["vary"] * 1.2, joint_moss=.45, seed=seed, inner=.55, core=kind not in ("cobble", "verge", "apron"))
-    # grit bed under every paved cell, tucked below the verge along its rim so no joint or edge opens onto a void
-    x0, y0 = cx * CHUNK, cy * CHUNK
-    cs = .36
-    nx = int(round(CHUNK / cs)) + 1
-    gx_, gy_ = np.meshgrid(np.linspace(x0, x0 + CHUNK, nx), np.linspace(y0, y0 + CHUNK, nx))
-    pad = CHUNK / (nx - 1)
-    ex, ey = np.meshgrid(np.linspace(x0 - pad, x0 + CHUNK + pad, nx + 2), np.linspace(y0 - pad, y0 + CHUNK + pad, nx + 2))
-    hp, zp = g.surface(ex, ey)
-    okp = ((zp == 3) | (zp == 5)).astype(float)
-    cnt, tot = (sum(np.roll(np.roll(f, i, 0), j, 1) for i in (-1, 0, 1) for j in (-1, 0, 1))[1:-1, 1:-1] for f in (okp, okp * hp))
-    hz, ok = hp[1:-1, 1:-1], okp[1:-1, 1:-1] > 0
-    inner = tot / np.maximum(cnt, 1)
-    # Outside the paving the terrain mesh can lie a few centimetres under the ground it was cut from: dive well below it.
-    lay_ = np.where(ok, hz, np.clip(np.minimum(hz, inner) - .09, inner - .40, None))
-    q = (ok[:-1, :-1] | ok[1:, :-1] | ok[:-1, 1:] | ok[1:, 1:]) & (cnt[:-1, :-1] > 0) & (cnt[1:, :-1] > 0) & (cnt[:-1, 1:] > 0) & (cnt[1:, 1:] > 0)
-    four = np.stack([lay_[:-1, :-1], lay_[1:, :-1], lay_[:-1, 1:], lay_[1:, 1:]])
-    q &= np.ptp(four, 0) < .42
-    from tools.shuangjin.infra.works import WELL
-    held = (np.hypot(gx_ - WELL[0], gy_ - WELL[1]) > .80) & (zp[1:-1, 1:-1] != 0) & (hz > inner - .55)  # stop at a quay or a wall: its coping covers the rim
-    held &= ok | (lay_ < hz - .05)                              # and never comes out of a falling bank
-    q &= held[:-1, :-1] & held[1:, :-1] & held[:-1, 1:] & held[1:, 1:]
-    # A cell that lies mostly on soil is not needed: within 15 cm of its edge the ground under the paving is only 4 cm down.
-    q &= np.isin(g.surface((gx_ + pad / 2)[:-1, :-1], (gy_ + pad / 2)[:-1, :-1])[1], (3, 4, 5))
-    if q.any():
-        p2 = np.stack([gx_, gy_], -1).reshape(-1, 2)
-        # Swept in to the shoulder of the stones: 13 mm down, a little more in a basin. Deeper, and their upright sides
-        # show in every joint and flash when they are wet. Drains and the joints that lead to them stay open.
-        z2 = lay_.ravel() - .013 - .005 * basin(p2) + .002 * st.noise(p2, 2.0, 5)
-        drains = [cells[i][0] for i in ids if cells[i][2] == "gutter"]
-        if drains:  # dip only under stones that really are drains
-            from scipy.spatial import cKDTree
-            pts = np.vstack([np.linspace((d[0] + d[1]) / 2, (d[-1] + d[-2]) / 2, 6) if len(d) == 4 else d for d in drains] + [np.linspace((d[1] + d[2]) / 2, (d[0] + d[3]) / 2, 6) for d in drains if len(d) == 4])
-            z2 -= .07 * (cKDTree(pts).query(p2, distance_upper_bound=.30)[0] < .27)
-        z2 = seat_grit(z2.reshape(nx, nx), m, x0, y0, pad).ravel()
-        idx = np.arange(nx * nx).reshape(nx, nx)
-        f = np.stack([idx[1:, :-1][q], idx[1:, 1:][q], idx[:-1, 1:][q], idx[:-1, :-1][q]], 1)
-        used, inv = np.unique(f, return_inverse=True)
-        v = np.stack([p2[used, 0] - 225, 275 - p2[used, 1], z2[used]], 1)
-        damp = st.smooth(-.1, .5, st.fbm(p2[used], .35, 9))
-        col = np.stack([.55 + .2 * damp, 0 * damp, .30 + .5 * damp, 0 * damp], 1)
-        m.add(v, inv.reshape(-1, 4), "Gravel", color=col, uvs=[p2[k] for k in f])
+    grit_sheet(m, g, cx, cy, *([cells[i][0] for i in ids if cells[i][2] == kind] for kind in ("gutter", "kerb")))
     turn.relay(m)
     _finish(m, shelter, lanes)
     yard_wear(m, c)
@@ -1287,12 +1378,14 @@ def back_landings(m, c, cx, cy):
     pitch = CHUNK / round(CHUNK / .36)
     grit = m.slots.index("Gravel")
     points = plan_of(m.v[0])
-    grid = np.rint((points - origin) / pitch).astype(int)
+    place = (points - origin) / pitch
+    grid = np.rint(place).astype(int)
+    own = np.abs(place - grid).max(1) < 1e-3  # the rim cells of the sheet also have nodes between those of this grid
     existing, cells = {}, set()
     for f, slot in zip(m.faces, m.fmat):
         if slot == grit:
-            existing.update((tuple(grid[k]), k) for k in f)
-            cells.add(tuple(grid[list(f)].min(0)))
+            existing.update((tuple(grid[k]), k) for k in f if own[k])
+            cells.add(tuple(np.floor(place[list(f)].mean(0)).astype(int)))
     # The ST-34b west verge already has three grit corners, but they follow the lower road. Grade them
     # up from the southern lane into the landing without touching the kerb or its walking surface.
     if (cx, cy) == (8, 3):

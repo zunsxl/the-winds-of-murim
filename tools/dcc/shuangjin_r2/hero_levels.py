@@ -269,6 +269,26 @@ def shrink(obj, ratio, guard, free):
     obj.vertex_groups.clear()
 
 
+def moved(level, body, shown, now, firm, held):
+    """How far the outline of a level is from that of the full figure."""
+    return {'outline off, mm and % of the area': {f'{a:.0f}': gap(shown[a], outline(*now, a)) for a in ANGLES},
+            'body_outline_mm': max(furthest(firm, solid({'Body': body}), a) for a in ANGLES),
+            'outline_mm': max(furthest(held, with_locks(body, level), a) for a in ANGLES), 'outline_limit_mm': MOVE[level],
+            'furthest move with flying hairs, mm': max(max(reach(shown[a], b)[0], reach(b, shown[a])[0]) for a in ANGLES
+                                                       for b in [outline(*now, a)])}
+
+
+def hang_on(ctx, full, source, names, level):
+    """Give every part of the level the weights and shapes of the full figure and put it on the skeleton."""
+    for name, obj in full.items():
+        obj.modifiers.clear()
+        source[name].dress(obj, names, level == 1)
+        for block in obj.data.shape_keys.key_blocks if obj.data.shape_keys else ():
+            block.value = 0.                            # Blender 5.2 switches a new key fully on
+        obj.parent = ctx.arm
+        obj.modifiers.new('Deform', 'ARMATURE').object = ctx.arm
+
+
 def generate(level):
     ctx = hero_act.open_stage()
     ctx.arm.data.pose_position = 'REST'
@@ -296,13 +316,7 @@ def generate(level):
     by_place(ctx, body, (SHARE[level]*sum(before.values()) - rest)/before['Body'], level)
     low, high = source['Body'].v.min(0), source['Body'].v.max(0)
     levels.extremes(body, low, high)
-    for name, obj in full.items():
-        obj.modifiers.clear()
-        source[name].dress(obj, names, level == 1)
-        for block in obj.data.shape_keys.key_blocks if obj.data.shape_keys else ():
-            block.value = 0.                            # Blender 5.2 switches a new key fully on
-        obj.parent = ctx.arm
-        obj.modifiers.new('Deform', 'ARMATURE').object = ctx.arm
+    hang_on(ctx, full, source, names, level)
     turned = shading(body, source['Body'], normal['Body'])
     shading(full['Strands'], source['Strands'], normal['Strands'], turn=True)
     full['Hair'] = hair
@@ -311,16 +325,14 @@ def generate(level):
     drift = max(abs(now[0].min(0) - np.min([s.v.min(0) for s in source.values()], 0)).max(),
                 abs(now[0].max(0) - np.max([s.v.max(0) for s in source.values()], 0)).max())
     body_v = core.vertices(body)
+    off = moved(level, body, shown, now, firm, held)
     row = {'triangles': sum(after.values()), 'retained percent': round(100.*sum(after.values())/sum(before.values()), 1),
            'parts': after, 'full': before,
            'whole bounds change, mm': round(1000.*float(drift), 3),
-           'outline off, mm and % of the area': {f'{a:.0f}': gap(shown[a], outline(*now, a)) for a in ANGLES},
+           'outline off, mm and % of the area': off.pop('outline off, mm and % of the area'),
            'body_bounds_change_mm': round(1000.*float(max(abs(body_v.min(0) - low).max(), abs(body_v.max(0) - high).max())), 1),
-           'body_outline_mm': max(furthest(firm, solid({'Body': body}), a) for a in ANGLES),
-           'outline_mm': max(furthest(held, with_locks(body, level), a) for a in ANGLES), 'outline_limit_mm': MOVE[level],
+           **off,
            'flying hairs left out': f'{hairs - kept} of {hairs} loose strands, {hero_hair.locks(level)[2]} narrow cards',
-           'furthest move with flying hairs, mm': max(max(reach(shown[a], b)[0], reach(b, shown[a])[0]) for a in ANGLES
-                                              for b in [outline(*now, a)]),
            'corners with a plain normal, %': round(100.*turned, 2),
            'bones': len(ctx.arm.data.bones), 'materials the same': look == [m.name for m in body.data.materials],
            'face shapes': len(body.data.shape_keys.key_blocks) - 1 if body.data.shape_keys else 0}
