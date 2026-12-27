@@ -130,6 +130,34 @@ def classify():
     return body, full
 
 
+def write_loose_hair():
+    """Which vertices are loose hair, judged from the approved source alone: every face around them is hair. For costume_proof.py."""
+    import hashlib
+    import json
+
+    from proof_rules import pack
+    body, label = classify()
+    strands = load('HuaYan_Lashes')
+    tri = body['t']
+    hair, rest = np.zeros(len(body['v']), bool), np.zeros(len(body['v']), bool)
+    hair[np.unique(tri[(body['m'] == 2) | (label == HAIR)])] = True
+    rest[np.unique(tri[(body['m'] != 2) & (label != HAIR)])] = True
+    welded = weld(strands['v'])
+    links = welded[strands['t']]
+    n = links.max() + 1
+    ends = np.concatenate([links[:, [0, 1]], links[:, [1, 2]]])
+    group = connected_components(coo_matrix((np.ones(len(ends)), (ends[:, 0], ends[:, 1])), (n, n)), False)[1][welded]
+    fine = np.zeros(len(welded), bool)
+    for part in np.unique(group):  # the fine hairs beside the jaw, never the lashes
+        mine = group == part
+        fine[mine] = strands['v'][mine, 2].min() < 1.42 and abs(strands['v'][mine, 0].mean()) > .07
+    source = ROOT / 'ArtSource/Characters/Shuangjin/HuaYan/SK_HuaYan_Shuangjin.blend'
+    data = dict(schemaVersion=1, sourceSha256=hashlib.sha256(source.read_bytes()).hexdigest(),
+                rule='every face around the vertex is hair by hue in the approved colour map, cut along creases',
+                runs='first and last vertex of each run', BodyClean=pack(hair & ~rest), HuaYan_Lashes=pack(fine))
+    (ROOT / 'ArtSource/Characters/HuaYanHero/loose_hair.json').write_text(json.dumps(data) + '\n', encoding='utf8')
+    return int((hair & ~rest).sum()), int(fine.sum())
+
+
 if __name__ == '__main__':
-    _, found = classify()
-    print({name: int((found == i).sum()) for i, name in enumerate(('worn', 'skin', 'eye', 'hair'))})
+    print('HERO loose hair', write_loose_hair())

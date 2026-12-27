@@ -1,12 +1,16 @@
-"""Blender: prove that the game rig still wears exactly the pinned costume. Fails on any difference.
+"""Blender: prove that the playable Hua Yan still wears exactly the pinned costume. Fails on any difference.
 
+  python tools/ue_import/import_hero_character.py export                          first, read the game asset out of Unreal
   python tools/shuangjin/common/dcc.py blender tools/dcc/hero/character/costume_proof.py
 
-Compares ArtSource/Characters/HuaYanHero/SK_HuaYan.blend and the exported FBX with the pinned study: positions, corner
-UVs, normals, vertex dye, faces, material slots, packed and staged texture bytes, the 89 joints and every skin weight.
-Weights may differ in two places only: the loose hair, and the sandals with the ankle, where the owner allowed the foot
-to take over weight from calf_twist_01 on 26 December 2026. Both places are judged here from the source alone, by
-position and hair colour, not from the lists the rig was built with.
+Holds four things against the pinned study: the editable rig, the staged FBX, the mesh saved in the game project (its stored
+mesh description, and Unreal's own export of it) and the 13 textures as Unreal stores them. Positions, faces, UVs, normals and
+slots may not differ at all beyond rounding. Skin weights may differ in two places only: the loose hair, and the sandals with
+the ankle, where the owner allowed the foot to take over weight from calf_twist_01 on 26 December 2026. The rules are in
+proof_rules.py. Which vertices are loose hair comes from the approved source alone, see loose_hair.json.
+Normals are held against the study's own pinned FBX. The fine strands have no normals of their own in the Blender file, so the
+approved export already worked them out when it cut their squares into triangles.
+Before it may pass, the proof damages a good copy in nine ways and must refuse every one.
 """
 import hashlib
 import json
@@ -15,10 +19,13 @@ from pathlib import Path
 
 import bpy
 import numpy as np
+from mathutils import kdtree
 
 ROOT = Path(__file__).resolve().parents[4]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.dont_write_bytecode = True
+import proof_rules as rules  # noqa: E402
+from proof_rules import SPLIT  # noqa: E402
 from read_source import MESHES, SOURCE, arrays, column  # noqa: E402
 
 RIG = ROOT / 'ArtSource/Characters/HuaYanHero/SK_HuaYan.blend'
@@ -26,9 +33,14 @@ FBX = ROOT / 'Staging/Characters/HuaYan/SK_HuaYan.fbx'
 REPORT = ROOT / 'ArtSource/Characters/HuaYanHero/costume_proof.json'
 PINS = ROOT / 'ArtSource/Characters/Shuangjin/files.sha256'
 STAGED = ROOT / 'Staging/Characters/Shuangjin'
-SPLIT = {'M_SJ_HuaYan_Eye': 'M_SJ_HuaYan_Body',
-         'M_SJ_HuaYan_Hair': 'M_SJ_HuaYan_Body', 'M_SJ_HuaYan_Strands': 'M_SJ_Damask'}
-LIMIT_MM = .01
+HAIR = ROOT / 'ArtSource/Characters/HuaYanHero/loose_hair.json'
+APPROVED_FBX = ROOT / 'Staging/Characters/Shuangjin/HuaYan/SK_HuaYan_Shuangjin.fbx'
+MATERIALS = {'MI_HuaYan_Body': 'M_SJ_HuaYan_Body', 'MI_HuaYan_Eye': 'M_SJ_HuaYan_Body', 'MI_HuaYan_Hair': 'M_SJ_HuaYan_Body',
+             'MI_HuaYan_Jewelry': 'M_SJ_HuaYan_Jewelry', 'MI_HuaYan_HairCard': 'M_SJ_HuaYan_HairCard',
+             'MI_HuaYan_Lashes': 'M_SJ_Damask', 'MI_HuaYan_Strands': 'M_SJ_Damask'}
+GAME = ROOT / 'Saved/HeroTeam/character/work/game'
+CONTENT = ROOT / 'Content/Characters/HuaYan'
+LIMIT_MM = rules.MOVE_MM
 
 
 def sha(data):
@@ -50,7 +62,7 @@ def snapshot(path):
         dye = mesh.color_attributes.get('Dye')
         data['dye'] = column(dye.data, 'color', 4, 'f4') if dye else np.zeros(0)
         data['matrix'] = np.array(obj.matrix_world)
-        data['mauve'] = hair_colour(data) if name == 'BodyClean' else np.zeros(0, bool)
+        data['poly_size'] = column(mesh.polygons, 'loop_total', 1, 'i4')
         out['meshes'][name] = data
     for image in bpy.data.images:
         if image.packed_file:
@@ -59,49 +71,11 @@ def snapshot(path):
     return out
 
 
-def hair_colour(data):
-    """Vertices on mauve hair rather than peach skin, gold or cloth, read from the approved colour map."""
-    image, = [i for i in bpy.data.images if i.name.startswith('T_HuaYan_Body_D')]
-    wide, high = image.size
-    pixels = np.empty(wide * high * 4, 'f4')
-    image.pixels.foreach_get(pixels)
-    pixels = pixels.reshape(high, wide, 4)
-    main = data['m'] == 0
-    uv = data['uv'][data['l'][main]].mean(1) % 1.
-    colour = pixels[np.minimum((uv[:, 1] * high).astype(int), high - 1),
-                    np.minimum((uv[:, 0] * wide).astype(int), wide - 1)]
-    ratio = colour[:, 2] / np.maximum(colour[:, 1], .004)
-    total, count = np.zeros(len(data['v'])), np.zeros(len(data['v']))
-    np.add.at(total, data['t'][main], ratio[:, None])
-    np.add.at(count, data['t'][main], 1.)
-    return total / np.maximum(count, 1.) > .89
-
-
-def loose_hair(name, data, hue):
-    """Vertices that may take new weights, from the source only."""
-    v = data['v']
-    low = (v[:, 2] > .98) & (v[:, 2] < 1.56)
-    if name == 'HuaYan_Lashes':
-        return low & (v[:, 2] < 1.49) & (np.abs(v[:, 0]) > .06)
-    card = np.zeros(len(v), bool)
-    card[np.unique(data['t'][data['m'] == 2])] = True
-    worn = np.zeros(len(v), bool)
-    worn[np.unique(data['t'][data['m'] == 1])] = True
-    # Hangs free behind the back and its straps. Skin and straps end at 60 mm here and at 63 mm up to 1.26 m.
-    clear = (v[:, 2] < 1.17) & (v[:, 1] > .0615) | (v[:, 2] < 1.26) & (v[:, 1] > .075)
-    fall = low & (v[:, 2] < 1.52) & (v[:, 1] > -.03) & (np.abs(v[:, 0]) < .20) & (hue | clear)
-    return (card & low | fall) & ~worn
-
-
-def sandals(data, names, before, after):
-    """Vertices of the sandals and ankles whose only change is weight handed from the shin to the foot of the same leg."""
-    v, out = data['v'], np.zeros(len(data['v']), bool)
-    for side, sign in (('l', 1.), ('r', -1.)):
-        shin, foot = (names.index(f'{joint}_{side}') for joint in ('calf_twist_01', 'foot'))
-        others = np.delete(np.abs(after - before), (shin, foot), axis=1).max(1) < 1e-6
-        handed = (after[:, shin] <= before[:, shin] + 1e-6) & (np.abs((after - before)[:, [shin, foot]].sum(1)) < 1e-5)
-        out |= (v[:, 0] * sign > 0.) & (v[:, 2] < .151) & others & handed
-    return out
+def loose_hair(old, errors):
+    record = json.loads(HAIR.read_text(encoding='utf8'))
+    if record['sourceSha256'] != sha(SOURCE.read_bytes()):
+        errors.append('loose_hair.json was made from another source. Run regions.py')
+    return {name: rules.unpack(record[name], len(old[name]['v'])) for name in MESHES}
 
 
 def by_name(data, names):
@@ -113,7 +87,7 @@ def by_name(data, names):
     return out
 
 
-def compare_mesh(name, old, new, names, errors):
+def compare_mesh(name, old, new, names, loose, errors):
     def check(ok, text):
         if not ok:
             errors.append(f'{name}: {text}')
@@ -136,22 +110,11 @@ def compare_mesh(name, old, new, names, errors):
     slots = int((before != after).sum())
     check(slots == 0, f'{slots} faces changed material')
     a, b = by_name(old, names), by_name(new, names)
-    moved = np.abs(a - b).max(1) > 1e-6
-    allowed = loose_hair(name, old, old['mauve'])
-    feet = sandals(old, names, a, b) & ~allowed if name == 'BodyClean' else np.zeros(len(a), bool)
-    stray = moved & ~allowed & ~feet
-    outside = int(stray.sum())
-    check(outside == 0, f'{outside} vertices outside the loose hair and the sandals changed weight, first at '
-          + str(old['v'][stray][:3].round(3).tolist()))
-    count, total = (b > 0).sum(1), b.sum(1)
-    check(count.min() >= 1 and count.max() <= 4, f'{count.min()} to {count.max()} influences')
-    check(np.abs(total - 1.).max() < 1e-4, 'weights do not add up to one')
-    hair = np.array([n.startswith('hair_') for n in names])
-    check(not (b[~allowed][:, hair] > 0).any(), 'hair joints pull something other than hair')
+    changed, faults = rules.weights(old['v'], a, b, names, loose, 1e-6)
+    errors += [f'{name}: {fault}' for fault in faults]
+    count = (b > 0).sum(1)
     return dict(vertices=len(a), corners=len(old['uv']), maxPositionDeltaMm=round(delta, 6), changedUvCorners=uv,
-                changedSlots=slots, maxNormalDelta=normal, looseHairVertices=int(allowed.sum()),
-                changedWeights=dict(total=int(moved.sum()), looseHair=int((moved & allowed).sum()),
-                                    sandalsAndAnkles=int((moved & feet).sum()), anywhereElse=outside),
+                changedSlots=slots, maxNormalDelta=normal, changedWeights=changed,
                 influences=[int(count.min()), int(count.max())])
 
 
@@ -185,57 +148,195 @@ def textures(old, new, errors):
     return dict(packedCompared=len(old), staged=rows)
 
 
-def uv_points(vertices, uv):
-    """Every distinct pair of vertex and UV, exact to the bit."""
-    rows = np.empty((len(vertices), 3), 'i4')
-    rows[:, 0], rows[:, 1:] = vertices, (uv + 0.).view('i4')
-    return set(map(bytes, np.unique(rows, axis=0)))
+def together(old, names):
+    """The approved body and strands as one mesh, in the order Unreal imported them."""
+    a, b = (old[name] for name in MESHES)
+    n, loops = len(a['v']), len(a['loop_v'])
+    slots = [np.array(m['slots'])[m['poly_slot']] for m in (a, b)]
+    return dict(v=np.r_[a['v'], b['v']].astype('f8'), w=np.r_[by_name(a, names), by_name(b, names)].astype('f8'),
+                poly_start=np.r_[a['poly_start'], b['poly_start'] + loops], poly_size=np.r_[a['poly_size'], b['poly_size']],
+                loop_v=np.r_[a['loop_v'], b['loop_v'] + n], loop_uv=np.r_[a['uv'], b['uv']].astype('f8'),
+                loop_n=np.r_[a['loop_n'], b['loop_n']].astype('f8'), poly_slot=np.r_[slots[0], slots[1]])
 
 
-def fbx_mesh(old, errors):
-    """The exported file must hold the same surface, in centimetres."""
-    bpy.ops.wm.read_factory_settings(use_empty=True)
-    bpy.ops.import_scene.fbx(filepath=str(FBX), use_custom_normals=True, ignore_leaf_bones=False)
-    out = {}
-    for name, source in old.items():
-        mesh = bpy.data.objects[name].data
-        v = column(mesh.vertices, 'co', 3, 'f4')
-        world = np.array(bpy.data.objects[name].matrix_world)
-        v = v @ world[:3, :3].T + world[:3, 3]
-        if len(v) != len(source['v']):
-            errors.append(f'FBX {name}: vertex count')
-            continue
-        delta = float(np.linalg.norm(v - source['v'], axis=1).max() * 1000.)
-        if delta > LIMIT_MM:
-            errors.append(f'FBX {name}: vertex off by {delta:.4f} mm')
-        slots = [m.name.partition('.')[0] for m in mesh.materials]
-        used = np.array(slots)[column(mesh.polygons, 'material_index', 1, 'i4')]
-        original = np.array([SPLIT.get(slot, slot) for slot in used])
-        if not np.array_equal(original, np.array(source['slots'])[source['m']]):
-            errors.append(f'FBX {name}: a triangle left its material family')
-        # Quads may be cut and ordered differently in the export, so compare which UVs every vertex carries.
-        exported = uv_points(column(mesh.loops, 'vertex_index', 1, 'i4'), column(mesh.uv_layers[0].data, 'uv', 2, 'f4'))
-        approved = uv_points(source['loop_v'], source['uv'])
-        stray = len(exported ^ approved)
-        if len(mesh.uv_layers) != 1 or stray:
-            errors.append(f'FBX {name}: {stray} vertex UVs differ')
-        out[name] = dict(maxPositionDeltaMm=round(delta, 6), triangles=len(mesh.polygons), changedVertexUvs=stray,
-                         sections={slot: int((used == slot).sum()) for slot in sorted(set(used))})
+def weigh(obj, names):
+    out = np.zeros((len(obj.data.vertices), len(names)), 'f8')
+    index = {g.index: names.index(g.name) for g in obj.vertex_groups if g.name in names}
+    for vert in obj.data.vertices:
+        for entry in vert.groups:
+            out[vert.index, index[entry.group]] = entry.weight
     return out
+
+
+def file_mesh(path, names):
+    """An exported FBX, read back."""
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    bpy.ops.import_scene.fbx(filepath=str(path), use_custom_normals=True, ignore_leaf_bones=False)
+    parts, first = [], 0
+    for name in MESHES:
+        obj = bpy.data.objects[name]
+        mesh, world = obj.data, np.array(obj.matrix_world)
+        start = column(mesh.polygons, 'loop_start', 1, 'i4')[:, None] + np.arange(3)
+        slots = np.array([m.name.partition('.')[0] for m in mesh.materials])
+        parts.append(dict(v=column(mesh.vertices, 'co', 3, 'f4') @ world[:3, :3].T + world[:3, 3], w=weigh(obj, names),
+                          faces=column(mesh.loops, 'vertex_index', 1, 'i4')[start] + first,
+                          uv=column(mesh.uv_layers[0].data, 'uv', 2, 'f4')[start].astype('f8'),
+                          normal=(column(mesh.corner_normals, 'vector', 3, 'f4') @ world[:3, :3].T)[start].astype('f8'),
+                          slot=slots[column(mesh.polygons, 'material_index', 1, 'i4')]))
+        first += len(mesh.vertices)
+    return {key: np.concatenate([part[key] for part in parts]) for key in parts[0]}
+
+
+def as_source(copy):
+    """A triangle file in the shape rules.surface() expects of the approved side."""
+    count = len(copy['faces'])
+    return dict(v=copy['v'].astype('f8'), poly_start=np.arange(count) * 3, poly_size=np.full(count, 3), loop_v=copy['faces'].ravel(),
+                loop_uv=copy['uv'].reshape(-1, 2), loop_n=copy['normal'].reshape(-1, 3), poly_slot=copy['slot'])
+
+
+def approved_space(points):
+    """Unreal centimetres, facing +X, back to the study's metres."""
+    return np.stack([-points[..., 1], -points[..., 0], points[..., 2]], -1)
+
+
+def stored(names):
+    """The mesh description inside SK_HuaYan.uasset, as read_game_asset.py wrote it down."""
+    data = json.loads((GAME / 'game.json').read_text(encoding='utf8'))
+    bones = data['description']['bones']
+    points = np.fromfile(GAME / 'points.f64', 'f8').reshape(-1, 3)
+    rows = np.fromfile(GAME / 'weights.f64', 'f8').reshape(-1, 3)
+    w = np.zeros((len(points), len(bones)))
+    np.add.at(w, (rows[:, 0].astype(int), rows[:, 1].astype(int)), rows[:, 2])
+    lost = [n for i, n in enumerate(bones) if n not in names and w[:, i].any()]
+    if lost:
+        raise ValueError(f'Unknown joints carry weight: {lost}')
+    uv = np.fromfile(GAME / 'uvs.f64', 'f8').reshape(-1, 3, 2)
+    uv[..., 1] = 1. - uv[..., 1]
+    return data, dict(v=approved_space(points) / 100., w=w[:, [bones.index(n) for n in names]],
+                      faces=np.fromfile(GAME / 'corners.i32', 'i4').reshape(-1, 3), uv=uv,
+                      normal=approved_space(np.fromfile(GAME / 'normals.f64', 'f8').reshape(-1, 3, 3)),
+                      slot=np.array(data['slotNames'])[np.fromfile(GAME / 'slots.i32', 'i4')])
+
+
+def exported(source, proven, names, errors):
+    """A second reading: Unreal's own FBX export of the asset, split at seams. Every vertex must be one of the proven ones.
+
+    This is not what the graphics card holds. For any mesh Unreal rounds that further when it draws.
+    """
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    bpy.ops.import_scene.fbx(filepath=str(GAME / 'exported.fbx'), use_custom_normals=True, ignore_leaf_bones=False)
+    obj, = [o for o in bpy.data.objects if o.type == 'MESH']
+    mesh, world = obj.data, np.array(obj.matrix_world)
+    v = column(mesh.vertices, 'co', 3, 'f4') @ world[:3, :3].T + world[:3, 3]
+    v = np.stack([v[:, 1], -v[:, 0], v[:, 2]], 1)  # the export keeps her facing +X
+    tree = kdtree.KDTree(len(source['v']))
+    for i, point in enumerate(source['v']):
+        tree.insert(point, i)
+    tree.balance()
+    w, uv = weigh(obj, names), column(mesh.uv_layers[0].data, 'uv', 2, 'f4').astype('f8')
+    loops, own = [[] for _ in range(len(source['v']))], [[] for _ in range(len(v))]
+    for loop, vertex in enumerate(source['loop_v'].tolist()):
+        loops[vertex].append(loop)
+    for loop, vertex in enumerate(column(mesh.loops, 'vertex_index', 1, 'i4').tolist()):
+        own[vertex].append(loop)
+    far = heavy = slid = 0.
+    for i, point in enumerate(v):
+        near = tree.find_range(point, LIMIT_MM / 1000.)
+        if not near:
+            far = max(far, tree.find(point)[2] * 1000.)
+            continue
+        far = max(far, min(row[2] for row in near) * 1000.)
+        heavy = max(heavy, min(np.abs(proven[row[1]] - w[i]).max() for row in near))
+        there = source['loop_uv'][[loop for row in near for loop in loops[row[1]]]]
+        slid = max(slid, max(np.abs(there - uv[loop]).max(1).min() for loop in own[i]))
+    faces = len(mesh.polygons)
+    used = np.array([m.name.partition('.')[0] for m in mesh.materials])[column(mesh.polygons, 'material_index', 1, 'i4')]
+    want = {str(s): int(((source['poly_size'] - 2) * (source['poly_slot'] == s)).sum()) for s in np.unique(source['poly_slot'])}
+    family = np.array([MATERIALS.get(u, u) for u in used])
+    have = {s: int((family == s).sum()) for s in want}
+    for bad, text in ((far > LIMIT_MM, f'an exported vertex is {far:.4f} mm from any approved one'),
+                      (heavy > rules.WEIGHT, f'an exported weight is {heavy:.4f} off'),
+                      (slid > rules.UV, f'an exported UV is {slid:.5f} off'), (want != have, f'faces per slot {have}, not {want}')):
+        if bad:
+            errors.append('game asset as Unreal exports it: ' + text)
+    return dict(vertices=len(v), faces=faces, maxPositionDeltaMm=round(far, 6), maxWeightDelta=float(heavy),
+                weightSums=[round(float(x), 6) for x in (w.sum(1).min(), w.sum(1).max())], maxUvDelta=float(slid), facesPerSlot=have)
+
+
+def pixels(path):
+    image = bpy.data.images.load(str(path), check_existing=False)
+    image.colorspace_settings.name = 'Non-Color'
+    out = np.empty(len(image.pixels), 'f4')
+    image.pixels.foreach_get(out)
+    size = tuple(image.size)
+    bpy.data.images.remove(image)
+    return size, np.rint(out * 255.).astype('u1')
+
+
+def stored_textures(data, errors):
+    rows = {}
+    for path in sorted([*(STAGED / 'HuaYan/Textures').glob('*.png'), *(STAGED / 'Textures').glob('T_SJ_Damask_*.png')]):
+        asset = f'{CONTENT.relative_to(ROOT).as_posix()}/Textures/{path.stem}.uasset'
+        (size, want), (other, have) = pixels(path), pixels(GAME / path.name)
+        off = -1 if size != other else int((want != have).reshape(-1, 4).any(1).sum())
+        md5 = hashlib.md5(path.read_bytes()).hexdigest()
+        if off or data['textures'][path.stem][0]['md5'] != md5:
+            errors.append(f'game texture {path.stem}: {off} pixels differ from the approved picture')
+        rows[asset] = dict(sha256=data['assetSha256'][asset], approved=path.relative_to(ROOT).as_posix(), pixels=len(want) // 4,
+                           changedPixels=off)
+    if len(rows) != 13:
+        errors.append(f'{len(rows)} textures instead of 13')
+    return rows
+
+
+def game_asset(source, study, rig, loose, names, errors):
+    """The mesh in the game project itself, not the file it once came from."""
+    data, copy = stored(names)
+    for asset, digest in data['assetSha256'].items():
+        if sha((ROOT / asset).read_bytes()) != digest:
+            errors.append(f'{asset} changed since it was read. Run the export step again')
+    plain = {key: value for key, value in copy.items() if key != 'normal'}
+    report, faults = rules.surface(source, plain)
+    twin, also = rules.surface(study, copy)
+    faults += [fault + ' (against the approved FBX)' for fault in also]
+    changed, more = rules.weights(source['v'], source['w'], copy['w'], names, loose)
+    against, last = rules.same_weights(rig, copy['w'])
+    errors += ['game asset: ' + fault for fault in (*faults, *more, *last)]
+    mesh, skeleton = (f'{CONTENT.relative_to(ROOT).as_posix()}/{n}_HuaYan.uasset' for n in ('SK', 'SKEL'))
+    return dict(readWith='Unreal ' + data['engine'], mesh=dict(asset=mesh, sha256=data['assetSha256'][mesh]),
+                skeleton=dict(asset=skeleton, sha256=data['assetSha256'][skeleton]), importedFrom=data['importedFrom'],
+                stored=dict(againstApprovedBlend=report, againstApprovedFbx=twin, changedWeights=changed, againstProvenRig=against),
+                exportedByUnreal=exported(source, copy['w'], names, errors), textures=stored_textures(data, errors),
+                allowedRounding=dict(positionMm=LIMIT_MM, uv=rules.UV, weight=rules.WEIGHT, normalDegrees=rules.NORMAL_DEG)), copy
 
 
 def main():
     errors = []
     old, new = snapshot(SOURCE), snapshot(RIG)
     names = [row[0] for row in new['joints']]
-    meshes = {name: compare_mesh(name, old['meshes'][name], new['meshes'][name], names, errors) for name in MESHES}
-    report = dict(schemaVersion=1, source=SOURCE.relative_to(ROOT).as_posix(), rig=RIG.relative_to(ROOT).as_posix(),
-                  sha256={p.name: sha(p.read_bytes()) for p in (SOURCE, RIG, FBX)}, meshes=meshes,
+    loose = loose_hair(old['meshes'], errors)
+    meshes = {name: compare_mesh(name, old['meshes'][name], new['meshes'][name], names, loose[name], errors) for name in MESHES}
+    source = together(old['meshes'], names)
+    rig = np.r_[tuple(by_name(new['meshes'][name], names) for name in MESHES)].astype('f8')
+    everywhere = np.r_[tuple(loose[name] for name in MESHES)]
+    study = as_source(file_mesh(APPROVED_FBX, names))
+    copy = file_mesh(FBX, names)
+    fbx, faults = rules.surface(study, copy)
+    changed, more = rules.weights(source['v'], source['w'], copy['w'], names, everywhere)
+    against, last = rules.same_weights(rig, copy['w'])
+    errors += ['staged FBX: ' + fault for fault in (*faults, *more, *last)]
+    fbx.update(md5=hashlib.md5(FBX.read_bytes()).hexdigest(), changedWeights=changed, againstProvenRig=against)
+    game, copy = game_asset(source, study, rig, everywhere, names, errors)
+    refused = rules.wrong_copies(study, copy, source['w'], copy['w'], names, everywhere)
+    errors += [f'the proof missed a wrong copy: {name}' for name, seen in refused.items() if not seen]
+    report = dict(schemaVersion=2, source=SOURCE.relative_to(ROOT).as_posix(), rig=RIG.relative_to(ROOT).as_posix(),
+                  sha256={p.name: sha(p.read_bytes()) for p in (SOURCE, APPROVED_FBX, RIG, FBX, HAIR)}, gameAsset=game, meshes=meshes,
                   joints=compare_joints(old['joints'], new['joints'], errors),
-                  textures=textures(old['images'], new['images'], errors), fbx=fbx_mesh(old['meshes'], errors),
+                  textures=textures(old['images'], new['images'], errors), fbx=fbx, wrongCopiesRefused=refused,
                   limitMm=LIMIT_MM, errors=errors, passed=not errors)
     REPORT.write_text(json.dumps(report, indent=2) + '\n', encoding='utf8')
-    print('HERO costume proof', 'PASSED' if not errors else 'FAILED', json.dumps(dict(meshes=meshes, errors=errors)))
+    print('HERO costume proof', 'PASSED' if not errors else 'FAILED', json.dumps(dict(
+        stored={k: v for k, v in game['stored'].items()}, exported=game['exportedByUnreal'], fbx=fbx, refused=refused, errors=errors)))
     if errors:
         raise SystemExit(1)
 

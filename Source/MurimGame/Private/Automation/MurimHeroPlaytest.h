@@ -130,6 +130,7 @@ private:
 	void AddDrawnDirectionCells();
 	void AddCameraCells(const FVector& Feet);
 	void AddWorldCells(const FVector& Feet);
+	void AddSightCells(const FVector& Lens, const FVector& Head);
 	int32 FindBlocker(double& OutHeightCm);
 	void Add(double Value)
 	{

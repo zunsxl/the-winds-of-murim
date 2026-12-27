@@ -37,13 +37,14 @@ class Ground:
                 for j in range(int((y - reach) // CELL), int((y + reach) // CELL) + 1):
                     self.cells[i, j].append(piece)
 
-    def nearest(self, at, low=STEP_CM, high=175.0, but=None):
+    def nearest(self, at, low=STEP_CM, high=175.0, but=None, only=None):
         """(cm to the nearest prop between these heights above the feet, its mesh). 150 and nothing when it is further.
-        `but` leaves out the piece at that place, which is the one under test."""
+        `but` leaves out the piece at that place, which is the one under test. `only` looks at these meshes alone."""
         px, py, floor = at
         best = (150.0, "")
         for x, y, bottom, top, yaw, least, most, mesh in self.cells.get((int(px // CELL), int(py // CELL)), ()):
-            if top < floor + low or bottom > floor + high or (but and math.dist((x, y, bottom), but) < 6):
+            if top < floor + low or bottom > floor + high or (but and math.dist((x, y, bottom), but) < 6) \
+                    or (only and mesh not in only):
                 continue
             dx, dy, c, s = px - x, py - y, math.cos(yaw), math.sin(yaw)
             u, v = dx * c + dy * s, dy * c - dx * s

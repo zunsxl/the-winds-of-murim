@@ -58,9 +58,12 @@ const TCHAR* const Columns[] = {
     TEXT("wantedDistance"), TEXT("side"), TEXT("opacity"), TEXT("pulledIn"), TEXT("autoTurn"),
     // hero on screen, as fractions of the frame from the top left
     TEXT("headX"), TEXT("headY"), TEXT("footX"), TEXT("footY"), TEXT("onScreen"),
-    // world. The last four are places in the list of names, -1 for nothing
+    // world. From "blocker" to "headClutter" they are places in the list of names, -1 for nothing. "Clutter" is what
+    // the lens may pass: goods, furniture, posts and plants. Its own columns keep a cabinet from hiding a wall
     TEXT("lensDry"), TEXT("heroDry"), TEXT("rescues"), TEXT("blockHeight"), TEXT("blocker"), TEXT("floor"),
-    TEXT("lensIn"), TEXT("headHiddenBy")};
+    TEXT("lensIn"), TEXT("lensClutter"), TEXT("headHiddenBy"), TEXT("headClutter"),
+    // cm from the lens to the wall in lensIn. Not a number while there is none
+    TEXT("lensGap")};
 constexpr int32 ColumnCount = UE_ARRAY_COUNT(Columns);
 
 constexpr int32 DefaultMaxRows = 120 * 180;
@@ -74,6 +77,9 @@ constexpr double ProgressCm = 15.0;          // Any walk covers this well inside
 constexpr double PlacementSec = 1.0;
 constexpr double PlacedNearCm = 50.0;  // One step up or down, and the push out of a wall
 constexpr double HeadHeightCm = 158.0; // Middle of the face of a 1.68 m hero
+// The corner of the picture at 75 degrees, so nothing solid may be nearer to the lens than that
+constexpr double LensRoomCm = 13.0;
+constexpr int32 GapSteps = 6; // Halves 13 cm to 0.2 cm
 
 int32 FramesFor(double Seconds, double FrameSec)
 {
@@ -139,6 +145,43 @@ FString Describe(const UPrimitiveComponent* Component)
 	return FString::Printf(TEXT("%s:%s:%s"), SurfaceName(FMurimHeroSurface::Classify(Component)),
 	                       Mesh ? *Mesh->GetName() : *Component->GetName(),
 	                       Component->GetOwner() ? *Component->GetOwner()->GetName() : TEXT(""));
+}
+
+/** What the lens may pass. Walls, doors and anything unknown are not. */
+bool IsClutter(const UPrimitiveComponent* Component)
+{
+	const EMurimHeroSurface Surface = FMurimHeroSurface::Classify(Component);
+	return Surface == EMurimHeroSurface::Furniture || Surface == EMurimHeroSurface::Foliage;
+}
+
+/** The first piece of this kind that a ball round the lens touches. */
+const UPrimitiveComponent* TouchedBy(const UWorld& World, const FVector& Lens, double RadiusCm, bool bClutter,
+                                     const FCollisionQueryParams& Params)
+{
+	TArray<FOverlapResult> Found;
+	World.OverlapMultiByChannel(Found, Lens, FQuat::Identity, ECC_Visibility,
+	                            FCollisionShape::MakeSphere(static_cast<float>(RadiusCm)), Params);
+	const FOverlapResult* First = Found.FindByPredicate(
+	    [bClutter](const FOverlapResult& Overlap)
+	    {
+		    const UPrimitiveComponent* Piece = Overlap.GetComponent();
+		    return Overlap.bBlockingHit && Piece && IsClutter(Piece) == bClutter;
+	    });
+	return First ? First->GetComponent() : nullptr;
+}
+
+/** The smallest ball that still touches a wall, by the same query that found it. 0.2 cm means that the lens is in it.
+ */
+double GapToWall(const UWorld& World, const FVector& Lens, const FCollisionQueryParams& Params)
+{
+	double Clear = 0.0;
+	double Touches = LensRoomCm;
+	for (int32 Step = 0; Step < GapSteps; ++Step)
+	{
+		const double Half = 0.5 * (Clear + Touches);
+		(TouchedBy(World, Lens, Half, false, Params) ? Touches : Clear) = Half;
+	}
+	return Touches;
 }
 
 /** Level heading in degrees, or not a number when the bones are missing. */
@@ -859,19 +902,38 @@ void FMurimHeroPlaytest::AddWorldCells(const FVector& Feet)
 	World->SweepSingleByChannel(Floor, Feet + FVector(0.0, 0.0, 30.0), Feet - FVector(0.0, 0.0, 60.0), FQuat::Identity,
 	                            ECC_Pawn, FCollisionShape::MakeSphere(6.0f), Params);
 	Add(NameOf(Floor.GetComponent()));
+	AddSightCells(Lens, Feet + FVector(0.0, 0.0, HeroTest::HeadHeightCm));
+}
 
-	// 13 cm reaches the corner of the picture at 75 degrees, so nothing solid may be nearer to the lens than that.
-	TArray<FOverlapResult> Found;
-	World->OverlapMultiByChannel(Found, Lens, FQuat::Identity, ECC_Visibility, FCollisionShape::MakeSphere(13.0f),
-	                             Params);
-	const FOverlapResult* Solid = Found.FindByPredicate([](const FOverlapResult& Overlap)
-	                                                    { return Overlap.bBlockingHit && Overlap.GetComponent(); });
-	Add(NameOf(Solid ? Solid->GetComponent() : nullptr));
+/** What stands round the lens and before her head: first a wall, a door or something unknown, then clutter. */
+void FMurimHeroPlaytest::AddSightCells(const FVector& Lens, const FVector& Head)
+{
+	const UWorld* World = Hero->GetWorld();
+	FCollisionQueryParams Params = HeroTest::WithoutHero(Hero.Get());
 
+	const UPrimitiveComponent* AtLens = HeroTest::TouchedBy(*World, Lens, HeroTest::LensRoomCm, false, Params);
+	const double GapCm = AtLens ? HeroTest::GapToWall(*World, Lens, Params) : std::numeric_limits<double>::quiet_NaN();
+	Add(NameOf(AtLens));
+	Add(NameOf(HeroTest::TouchedBy(*World, Lens, HeroTest::LensRoomCm, true, Params)));
+
+	// The trace goes on behind each piece of clutter. It ends, because every round leaves one more piece out.
+	const UPrimitiveComponent* Wall = nullptr;
+	const UPrimitiveComponent* Clutter = nullptr;
 	FHitResult Sight;
-	World->LineTraceSingleByChannel(Sight, Lens, Feet + FVector(0.0, 0.0, HeroTest::HeadHeightCm), ECC_Visibility,
-	                                Params);
-	Add(NameOf(Sight.GetComponent()));
+	while (!Wall && World->LineTraceSingleByChannel(Sight, Lens, Head, ECC_Visibility, Params) && Sight.GetComponent())
+	{
+		const UPrimitiveComponent* Piece = Sight.GetComponent();
+		if (!HeroTest::IsClutter(Piece))
+		{
+			Wall = Piece;
+			continue;
+		}
+		Clutter = Clutter ? Clutter : Piece;
+		Params.AddIgnoredComponent(Piece);
+	}
+	Add(NameOf(Wall));
+	Add(NameOf(Clutter));
+	Add(GapCm);
 }
 
 /** What stands in front of a hero who is slower than the keys ask for. */

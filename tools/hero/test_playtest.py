@@ -80,11 +80,52 @@ class Scripts(unittest.TestCase):
         self.assertEqual(set(city.spots), set(scripts.candidates(city)))
         measured = {tuple(p) for spot in city.spots.values() for p in spot["points"]}
         for name, data in self.made.items():
-            if name.startswith(("PT-39-obstacles", "PT-40", "PT-49")):
+            if name.startswith(("PT-39-obstacles", "PT-40", "PT-49")) or name == "PT-47-walls":
                 for step in data["steps"]:
                     at = tuple(step.get(axis) for axis in "xyz")
-                    if step["op"] == "hero_place" and at[2] != 1090.0:  # the two stops that open the hall's doors
+                    porch = step["op"] == "hero_place" and name == "PT-47-walls" and math.dist(at[:2], city.through_door(scripts.ROOM)[1][:2]) < 201
+                    if step["op"] == "hero_place" and at[2] != 1090.0 and not porch:  # 1090: the stops that open the hall
                         self.assertIn(at, measured, name)
+
+    def test_she_is_under_way_before_she_meets_the_obstacle(self):
+        """Reviewer: PT-39-crates_30_+60 started 75 cm from the middle of its crate and touched it at once. A snag counts
+        0.35 s after the key, and by then a jog has covered 85.5 cm."""
+        city = scripts.City()
+        self.assertGreater(scripts.RUN_UP_CM, 380 * (0.25 / 2 + 0.1))
+        judged = 0
+        for name, spot in city.spots.items():
+            if "piece" in spot:
+                a, b = spot["points"]
+                length = math.dist(a[:2], b[:2])
+                for gone in range(0, 90, 2):
+                    at = [p + (q - p) * gone / length for p, q in zip(a, b)]
+                    self.assertGreaterEqual(city.ground.nearest(at, only=spot["ignore"])[0], 33.0, f"{name} after {gone} cm")
+                judged += 1
+        self.assertEqual(judged, 54)
+        for name, (edge, square, _) in scripts.edges(city).items():
+            for turn, angle, aside in scripts.every_crossing():
+                x, y, _ = city.spots[f"{name} {turn} {angle} {aside}"]["points"][0]
+                way = math.radians(square + turn)
+                square_on = (edge[0] - x) * math.cos(way) + (edge[1] - y) * math.sin(way)
+                touches = 0 if name == "quay-stair-edge" else scripts.meets_edge(angle)
+                self.assertGreaterEqual(square_on / math.cos(math.radians(angle)), touches + 89.9, f"{name} {turn} {angle} {aside}")
+
+    def test_the_walks_beside_walls_are_whole_frames_of_fixed_keys(self):
+        data = self.made["PT-47-walls"]
+        self.assertFalse([s for s in data["steps"] if s["op"] == "hero_route"])
+        for step in data["steps"]:
+            if step["op"] == "hero_hold":
+                self.assertAlmostEqual(step["durationSec"] * 30, round(step["durationSec"] * 30), delta=0.01)
+        self.assertEqual([(c["log"], c["params"]) for c in data["across"]], [
+            ("PT-47-wall-end.json", {"pulls": 2}), ("PT-47-post.json", {"passes": 2}), ("PT-47-door.json", {"pulls": 2})])
+
+    def test_every_door_log_is_judged_for_stops(self):
+        """F-07: through the door without stopping, in and out."""
+        checks = [(c["log"], c["rule"]) for name in ("PT-41-doors", "PT-41-stairs") for c in self.made[name]["checks"]]
+        for log in {log for log, _ in checks}:
+            self.assertLessEqual({(log, "walkway"), (log, "snagging")}, set(checks))
+        routes = playtest.routes_of(self.made["PT-41-doors"], "PT-41-door-D3-21-jog.json")
+        self.assertEqual((len(routes), routes[1]), (2, routes[0][::-1]))
 
     def test_the_survey_knows_every_flight_that_a_script_walks(self):
         """The rules judge by this file, so it has to be the one the survey makes and to cover the tests."""
@@ -97,7 +138,7 @@ class Scripts(unittest.TestCase):
             for check in self.made[name]["checks"]:
                 if check["params"].get("stairs") or check["params"].get("flight") or check["rule"] == "hands_off" \
                         or "stairs" in check["params"].get("subject", ""):
-                    line = playtest.route_of({"steps": steps}, check["log"])
+                    line = [point for route in playtest.routes_of({"steps": steps}, check["log"]) for point in route]
                     self.assertTrue(any(self.crosses(line, flight) for flight in found), check["log"])
 
     @staticmethod
@@ -205,7 +246,7 @@ class Judging(unittest.TestCase):
                 (target / str(fps)).mkdir()
                 (target / str(fps) / "a.json").write_text(json.dumps(make(2, 60, speed_x=380).data), encoding="utf-8")
             rows = playtest.judge([self.script], [30, 60], target)
-            self.assertEqual([r["status"] for r in rows], [rules.BLOCKED, rules.PASS, rules.PASS])  # the first ran at the wrong step
+            self.assertEqual([r["status"] for r in rows], [rules.BLOCKED, *[rules.PASS] * 3])  # the first ran at the wrong step
 
     def play(self, folder, crash_on=(), build=None, starts=None):
         """A stand-in for the game: plays the batch in order and dies at a script it is told to die on."""
@@ -432,7 +473,7 @@ class WholeRun(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             code, results, report, packed = self.run_main(folder, whole, lambda *_: {"speed_x": 380}, crash_on=("PT-41",))
         self.assertEqual(code, 1)
-        self.assertEqual([r["status"] for r in results], [rules.PASS, rules.PASS, rules.BLOCKED, rules.PASS, rules.PASS])
+        self.assertEqual([r["status"] for r in results], [*[rules.PASS] * 3, rules.BLOCKED, *[rules.PASS] * 3])
         self.assertTrue({"editor/60/PT-40.json", "editor/60/PT-42.json", "editor/report-all.md"} <= set(packed))
         self.assertIn("no log PT-41.json", report)
 
@@ -461,7 +502,7 @@ class WholeRun(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             with mock.patch.dict(rules.RULES, {"jump": lambda log: [][1]}):
                 _, results, report, _ = self.run_main(folder, whole, lambda *_: {"speed_x": 380})
-            self.assertEqual([r["status"] for r in results], [rules.BLOCKED, rules.PASS, rules.PASS])
+            self.assertEqual([r["status"] for r in results], [rules.BLOCKED, rules.PASS, rules.PASS, rules.PASS])
             self.assertIn("the rule itself broke: IndexError", report)
             archive = Path(folder) / "Saved/HeroPlaytest/editor.zip"
             archive.unlink()

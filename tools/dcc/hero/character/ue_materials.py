@@ -14,6 +14,10 @@ LIB = ue.MaterialEditingLibrary
 EXP = 'MaterialExpression'
 F3, F1 = ue.CustomMaterialOutputType.CMOT_FLOAT3, ue.CustomMaterialOutputType.CMOT_FLOAT1
 CLIP = .5
+# Two repairs that draw the approved maps differently in one spot. OFF: the owner's rule is that her costume and its maps are
+# drawn as they are, and only the owner can allow an exception. Switched off, neither leaves a trace in the material.
+REPAIRS = dict(fleck=False,    # clean skin over the gold fleck under the collarbone
+               crease=False)   # less relief at one step on the back of the costume
 RELIEF, CAVITY = .65, .66  # strength of relief and painted cavities in the approved material, for every part on the body map
 INSET_CM = .3  # how much smaller she is where she only casts a shadow
 SKIN_REACH = (.15, .070, .045)  # how far light spreads under the skin, cm
@@ -35,15 +39,15 @@ return normalize(Bump + Along * clamp(lean, -.25, .25));
 '''
 
 
-# A stray gold fleck on the bare skin under the collarbone, 21 x 13 texels in the approved 4K maps. The maps stay as they
-# are. Over that spot the surface reads clean skin 26 texels away instead.
+# A gold fleck, 21 x 13 texels, lies on the bare skin under the collarbone in the approved maps. In Blender it shines, in Unreal
+# it reads as a dark spot. This would show the clean skin 26 texels away instead. Off, see REPAIRS.
 FLECK = '''
 float2 off = (UV * 4096. - float2(1051.5, 1314.5)) / float2(16., 11.);
 return 1. - smoothstep(.8, 1.15, length(off));
 '''
 FLECK_STEP = (6. / 4096., -26. / 4096.)
-# One stray step in the approved relief map, 50 x 15 texels where the painted shade begins at the back of the costume. It drew
-# a black bar in the sun that the approved render does not show. Only the relief is eased there. Colour and embroidery stay.
+# A short steep step in the approved relief map at the back of the costume draws a thin dark line in raking light. The approved
+# study shows the same line under its own side light, so it belongs to the design. This would ease it. Off, see REPAIRS.
 CREASE = '''
 float2 at = UV * 4096.;
 float main = length((at - float2(1211., 3285.)) / float2(38., 13.));
@@ -113,8 +117,10 @@ class Graph:
 
     def relief(self, bump, strength=RELIEF, ease=None):
         """The map's normal, eased toward the plain surface as the approved material does. `ease` (0 to 1) takes out more."""
-        return self.code('return normalize(lerp(float3(0., 0., 1.), Bump, Strength * (1. - Ease)));', F3, Bump=bump,
-                         Strength=self.scalar('SkinRelief', strength), Ease=ease or self.node('Constant', r=0.))
+        amount = self.scalar('SkinRelief', strength)
+        if ease:
+            amount = self.code('return Strength * (1. - Ease);', F1, Strength=amount, Ease=ease)
+        return self.code('return normalize(lerp(float3(0., 0., 1.), Bump, Strength));', F3, Bump=bump, Strength=amount)
 
     def cavity(self, orm):
         return self.code('return lerp(1., Painted, Strength);', F1, Painted=(orm, 'R'),
@@ -179,7 +185,8 @@ def channel(g, source, letter):
 def body(folder, tex):
     g = Graph(folder, 'M_HuaYan_Body')
     read = {tag: g.texture(tag, tex['HuaYan_Body_' + tag]) for tag in ('D', 'N', 'ORM', 'MSK')}
-    clean = without_fleck(g, read)
+    clean = without_fleck(g, read) if REPAIRS['fleck'] else {tag: (read[tag], 'RGB') for tag in ('D', 'ORM', 'MSK')}
+    ease = g.code(CREASE, F1, UV=g.node('TextureCoordinate')) if REPAIRS['crease'] else None
 
     def one(tag, letter):
         node, source = channel(g, clean[tag], letter)
@@ -194,7 +201,7 @@ def body(folder, tex):
     f0 = g.code('return lerp((.08 * Level * lerp(1., .8, Skin)).xxx, Colour, Metal);', F3, Level=level, Colour=clean['D'],
                 Metal=metal, Skin=skin)
     slab = g.shade('SlabBSDF', dict(sub_surface_type=ue.MaterialSubSurfaceType.MSS_DIFFUSION), Diffuse_Albedo=base, F0=f0,
-                   Roughness=rough, Normal=g.relief((read['N'], 'RGB'), ease=g.code(CREASE, F1, UV=g.node('TextureCoordinate'))),
+                   Roughness=rough, Normal=g.relief((read['N'], 'RGB'), ease=ease),
                    SSS_MFP=g.code('return Reach.rgb * Skin;', F3, Reach=g.colour('SkinReachCm', SKIN_REACH), Skin=skin),
                    Second_Roughness=g.code('return saturate(Rough * Scale);', F1, Rough=rough,
                                            Scale=g.scalar('SkinSheenRoughness', .75)),

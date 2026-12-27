@@ -34,6 +34,7 @@ SPHERES = (60.0, 100.0, 144.0)   # up the capsule. The lowest leaves room for th
 LEVEL_CM = 10.0                  # the most the floor may differ under her. A street at 9% makes 6 cm
 CHOOSE_LEVEL_CM = 8.0            # and for a new spot, so that rounding its place to a millimetre cannot tip it over
 STEPS_CM = 45.0                  # beside a surveyed flight
+RISER_CM = 3.0                   # how far a riser may stand from the survey. rules.SURVEY_CM builds on it
 FOOT = ((0, 0), (7, 3), (-3, 7), (-7, -3), (3, -7))  # one ray can fall into a joint of the paving, a foot cannot
 WORKERS = 3
 BATCH = 4                        # options measured at once for each place that still has none
@@ -200,13 +201,19 @@ def measure_options(wanted, ground, flights):
     return out
 
 
+def offered(spot, options):
+    """True while a candidate still allows this start. A longer run-up or a moved edge makes a new choice."""
+    return any(metres <= -option["least"][0] and math.dist(at[:2], spot["points"][0][:2]) < 0.2
+               for option in options for metres, at in option["stations"])
+
+
 def choose(again):
     """Asks scripts.py for its candidates and measures them a few at a time, best first, until each place has a good one."""
     from tools.hero import scripts, survey
     city, flights = scripts.City(spots={}), survey.load()
     candidates = scripts.candidates(city)
     known = {} if again or not SPOTS.is_file() else json.loads(SPOTS.read_text(encoding="utf-8"))
-    spots = {name: spot for name, spot in known.items() if name in candidates}
+    spots = {name: spot for name, spot in known.items() if offered(spot, candidates.get(name, ()))}
     for begin in range(0, max(map(len, candidates.values())), BATCH):
         wanted = {name: options[begin:begin + BATCH] for name, options in candidates.items() if name not in spots}
         if any(wanted.values()):
@@ -251,8 +258,31 @@ def between(a, b):
     return [tuple(p + (q - p) * i / count for p, q in zip(a, b)) for i in range(count + 1)]
 
 
+def riser_errors(flights):
+    """{name: how far the first riser of a public flight is from where the survey puts it, and the last}. A riser is 7 cm
+    or more within 9 cm. The joints of the paving are up to 6 deep. Porches and stairs in houses have a slope for a
+    collision surface, so theirs cannot be measured here. The same table builds them."""
+    places, points = [], []
+    for flight in (f for f in flights if f["kind"] == "public" and f["name"] != "haul-steps"):  # that one goes on under water
+        (ax, ay, az), (bx, by, bz) = flight["foot"], flight["head"]
+        run = math.hypot(bx - ax, by - ay)
+        for middle, z in ((-flight["first"], az), (run - flight["last"], bz)):
+            line = [middle + step for step in range(-12, 13)]
+            places.append(flight["name"])
+            points += [(ax + (bx - ax) * at / run, ay + (by - ay) * at / run, z) for at in line]
+    found, out = rays(points), defaultdict(list)
+    for index, name in enumerate(places):
+        heights = [z if z is not None else math.nan for z in found[25 * index:25 * index + 25]]
+        rise, k = max(((heights[k + 9] - heights[k], k) for k in range(16)), key=lambda one: (one[0] >= 7, one[0]))
+        # Where the ground passes the middle of the rise, between two centimetres.
+        at = next((j for j in range(k, k + 9) if heights[j] < heights[k] + rise / 2 <= heights[j + 1]), None)
+        out[name].append(None if at is None or rise < 7 else at + 0.5 - 12)
+    return dict(out)
+
+
 def check_flights():
-    """The survey against the real steps: level ground before the first riser, the middle, and the floor after the last."""
+    """The survey against the real steps: level ground before the first riser, the middle, and the floor after the last. On
+    public ways also where the first and the last riser stand, because the rules judge by that how early she reads them."""
     from tools.hero import survey
     found, points = survey.load(), []
     for flight in found:
@@ -268,7 +298,13 @@ def check_flights():
         if any(gap is None or abs(gap) > most for gap, most in zip(off, (25, 30, 15))):
             bad += 1
             print(f"{flight['name']}: foot, middle and head are off by {off} cm")
-    print(f"{len(found)} flights compared, {bad} bad")
+    errors = riser_errors(found)
+    for name, off in errors.items():
+        if any(gap is None or abs(gap) > RISER_CM for gap in off):
+            bad += 1
+            print(f"{name}: the first and the last riser are off by {off} cm")
+    most = max(abs(gap) for off in errors.values() for gap in off if gap is not None)
+    print(f"{len(found)} flights compared, risers of {len(errors)} within {most} cm, {bad} bad")
     return 1 if bad else 0
 
 

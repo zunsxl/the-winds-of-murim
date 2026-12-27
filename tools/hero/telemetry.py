@@ -6,7 +6,7 @@ from pathlib import Path
 
 import numpy as np
 
-NAMED = ("blocker", "floor", "lensIn", "headHiddenBy")
+NAMED = ("blocker", "floor", "lensIn", "lensClutter", "headHiddenBy", "headClutter")
 IDLE, START, STEADY, STOP, PIVOT, RISE, FALL, LAND = range(8)
 WALK, JOG, SPRINT = 1, 2, 3
 

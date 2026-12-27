@@ -13,6 +13,7 @@ from pathlib import Path
 
 import numpy as np
 
+from tools.hero import contact
 from tools.hero.telemetry import (
     IDLE, JOG, PIVOT, SPRINT, STEADY, WALK, BadLog, Log, crossing, runs, turn,
 )
@@ -34,13 +35,28 @@ HALF_HEIGHT = math.tan(math.radians(37.5)) * 9 / 16  # 75 degrees across at 16:9
 GAIT_CHANGE_SEC = 0.30  # Content/Data/HeroMovement.json. The baseline allows 0.2 to 0.4
 MOVEMENT_JSON = Path(__file__).resolve().parents[2] / "Content/Data/HeroMovement.json"
 CAMERA_JSON = MOVEMENT_JSON.with_name("HeroCamera.json")
+ANIMATION_JSON = MOVEMENT_JSON.with_name("HeroAnimation.json")
 FLIGHTS_JSON = Path(__file__).with_name("flights.json")  # every flight of the city, written by survey.py
 SOLID = ("Structure", "Door", "Other")
+CLUTTER = ("Furniture", "Foliage")
+CLUTTER_SEC = 0.6       # set by the lead: a lens at rest leaves a post within this time, a moving one has passed it
+STANDING_START_SEC = 0.1  # the spell that the snagging rule ignores, after the gait's own start time
 VIEW_TURN_DEG_PER_SEC = 360.0  # how fast the test turns the view, SteerTurnDegPerSec in MurimHeroPlaytest.cpp
 CORNER_CM = 200.0              # a command this near to a corner of the route belongs to it
 STEP_CLEAR_CM = 2.0        # MurimHeroAnimRuntimeTests.cpp: a sole this far off the floor is lifted, anything lower slides
 TURN_STEP_SEC = 1.37       # and the time it gives one turn
 FLIGHT_AHEAD_CM = 130.0    # her stride changes this far before a riser at most, AheadMaxCm in MurimHeroStairProbe.cpp
+# How far ahead her stair probe looks, by its own design in MurimHeroStairProbe.cpp: AheadSec at her speed, never less than
+# AheadMinCm and never more than AheadMaxCm. 83.6 cm at a jog. A test compares these with the source.
+PROBE_AHEAD_SEC, PROBE_LEAST_CM, PROBE_MOST_CM = 0.22, 15.0, 130.0
+# The risers of all public flights stand within 1.5 cm of the survey. measure.py --flights allows 3, and the probe places a
+# worn edge to a centimetre or two.
+SURVEY_CM = 5.0
+# Set by the lead on 26 December 2026, because the probe is not changed in this round. A joint in the paving is about 5.5 cm
+# deep and the probe sees an edge from 4.8 cm. It may miss one worn riser, so it takes the far side of a joint for the first
+# step of the flight behind it. Readings on e32158ee began 31 to 37 cm too soon that way. Its code would allow 60, and some
+# joints lie 58.5 cm before a flight. A reading that early still fails. When the probe leaves joints out, this goes to 0.
+JOINT_CM = 37.0
 HELD_SHARE, HELD_SHARE_TURNING = 0.90, 0.80
 EASE_SEC = 0.4  # the longest gait change the baseline allows
 
@@ -178,15 +194,11 @@ def foot_contact(log: Log, subject, gaits, turned=0, changes=False):
     slips, whatever the flags say. No early step is allowed, except where the body has to leave a foot further behind
     than a leg is long: one for each foot in a turn of 90 or 180 degrees, and one for each foot when she starts from a
     stand straight into a flight. The solver has to hold the foot for 90% of the time, 80% in turns. The log also has to
-    show what it is named for: the gaits, the turn, the changes."""
-    show_gaits(log, gaits)
-    if turned and abs(np.ptp(np.unwrap(np.radians(log["facing"])))) < math.radians(turned) * 0.95:
-        raise BadLog(f"she never turned by {turned} degrees")
-    if changes:
-        order = log["gait"][log["gait"] > 0]
-        seen = {(int(a), int(b)) for a, b in zip(order, order[1:]) if a != b}
-        if missing := {(a, b) for a in GAITS.values() for b in GAITS.values() if a != b} - seen:
-            raise BadLog(f"{len(missing)} of the six gait changes never happened")
+    show what it is named for: the gaits, the turn, the changes.
+
+    The planted time above is what the animation asks for, so it cannot be the only witness. on_the_floor and floor_share
+    read the soles alone, by the definition that the engine test shares, see contact.py."""
+    shows_its_name(log, gaits, turned, changes)
     feet = [(np.stack([log[foot + axis] for axis in "xyz"], 1), log[f"{side}Score"], log[f"{side}Down"] > 0.5,
              log[f"{side}OutOfReach"] > 0.5, log[f"{side}Floor"]) for side, foot in (("left", "l"), ("right", "r"))]
     if any(np.isnan(score).any() for _, score, *_ in feet):
@@ -196,11 +208,99 @@ def foot_contact(log: Log, subject, gaits, turned=0, changes=False):
             raise BadLog(f"no floor under a planted foot {spot(log, first(blind))}, {log.t[first(blind)]:.2f} s")
     if min(len(runs(score > 0.5)) for _, score, *_ in feet) < 2:
         return [Result(BLOCKED, f"foot contact {subject}", note="the clips plant a foot fewer than two times")]
-    out = [*slip_and_steps(log, subject, feet, early_steps(log, turned)), held_enough(log, subject, feet, turned)]
+    out = [*slip_and_steps(log, subject, feet, early_steps(log, turned)), held_enough(log, subject, feet, turned),
+           *on_the_floor(log, subject), *(floor_share_of_turns(log, subject, gaits) if turned or changes else
+                                          [one for gait in gaits for one in floor_share(log, subject, gait)])]
     for result in out:
         result.shown = True
     return out + [held_share(log, subject, name, code, feet) for name, code in (("standing", 0), *GAITS.items())
                   if any(((score > 0.5) & (log["gait"] == code)).any() for _, score, *_ in feet)]
+
+
+def shows_its_name(log, gaits, turned, changes):
+    """Raises unless the log has the gaits, the turn and the gait changes that it is named for."""
+    show_gaits(log, gaits)
+    if turned and abs(np.ptp(np.unwrap(np.radians(log["facing"])))) < math.radians(turned) * 0.95:
+        raise BadLog(f"she never turned by {turned} degrees")
+    if changes:
+        order = log["gait"][log["gait"] > 0]
+        seen = {(int(a), int(b)) for a, b in zip(order, order[1:]) if a != b}
+        if missing := {(a, b) for a in GAITS.values() for b in GAITS.values() if a != b} - seen:
+            raise BadLog(f"{len(missing)} of the six gait changes never happened")
+
+
+def on_the_floor(log, subject):
+    """No sole is dragged along the floor and none sinks into it, planted or not."""
+    found = contact.contacts(log)
+    middles, brushes = [c for c in found if c.drag is not None], [c for c in found if c.drag is None]
+    worst = max(middles, key=lambda c: c.drag, default=None)
+    where = min((c.row for c in middles if c.drag > contact.DRAG_CM), default=None)
+    note = f"with touch-down and lift-off {max((c.whole for c in middles), default=0):.1f} cm. {len(brushes)} brushes, the " \
+           f"longest {max((c.whole for c in brushes), default=0):.1f} cm. {contact.without_floor(log)} frames without a floor"
+    if worst and worst.drag > contact.DRAG_CM:
+        note = f"{worst.foot} foot {spot(log, worst.row)}. " + note
+    depth, foot, row = contact.deepest(log) or (0.0, "", 0)
+    return [judge(where is None, f"{subject} drag", worst.drag if worst else 0, "3 cm at most on the floor, planted or not",
+                  ANIMATION, log, where, note) if middles else
+            Result(BLOCKED, f"{subject} drag", note="no foot was ever on the floor. " + note),
+            judge(depth >= -contact.DEEP_CM, f"{subject} depth", depth, "no sole 2 cm or more under its floor", ANIMATION, log,
+                  row, "" if depth >= -contact.DEEP_CM else f"{foot} foot {spot(log, row)}")]
+
+
+def animation_config():
+    try:
+        return json.loads(ANIMATION_JSON.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as error:
+        raise BadLog(f"no planted times in {ANIMATION_JSON.name}: {error!r}") from error
+
+
+def floor_share(log, subject, gait):
+    """How much of a whole stride each foot is on the floor, and how much of it the animation says it plants, against the
+    windows of the clip in HeroAnimation.json.
+
+    At least that share less 0.05: a frame at either end is 0.05 of a sprint stride at 1/30 s. At most the share, the two
+    edges of a contact and 0.02, so that a foot which glides along all the time is found by its share too. Round a flight
+    the stair clip and the flat one follow each other within a stride. There the wider of the two limits holds."""
+    _, _, near = surveyed_stairs(log)
+    steady_rows, out = contact.settled(log, GAITS[gait]), []
+    over = bool(climbs(log))
+    for stairs in (False, True):
+        rows, count = contact.whole_strides(log, steady_rows & (near == stairs))
+        if count < 2:
+            if stairs == over:
+                out.append(Result(BLOCKED, f"{subject} on the floor",
+                                  note=f"fewer than two whole strides at a steady {gait}{' on stairs' if stairs else ''}"))
+            continue
+        names = [gait.title(), *([f"Stair{way}{gait.title()}" for way in ("Up", "Down")] if stairs else [])]
+        rate = (STAIR[GAITS[gait]][1] if stairs else STEPS[gait]) / 2
+        limits = {foot: (least - contact.SHARE_SLACK, most + 2 * contact.EDGE_SEC * rate + contact.MORE_SLACK)
+                  for foot, (least, most) in contact.clip_shares(animation_config(), names).items()}
+        out += share_results(log, f"{subject}, {gait}{' on stairs' if stairs else ''}", rows, limits, f"{count} strides")
+    return out
+
+
+def floor_share_of_turns(log, subject, gaits):
+    """No single clip plays through a turn or a change of gait. There only the least of the gaits counts, less 0.10."""
+    rows = (log["gait"] > 0) & (log["grounded"] > 0.5) & (log.ground_speed > 20)
+    shares = contact.clip_shares(animation_config(), [gait.title() for gait in gaits])
+    limits = {foot: (least - contact.TURN_SLACK, 1.0) for foot, (least, _) in shares.items()}
+    return share_results(log, subject, rows, limits, f"{rows.sum() * log.frame:.1f} s on the move")
+
+
+def share_results(log, subject, rows, limits, note):
+    """The sole on the floor, then the animation's own planted flag. The flag has no upper limit: held_enough and the slip
+    rule already judge all the time that it asks for."""
+    out = []
+    for what, seen, capped in (("on the floor", {foot: contact.low(log, foot) for foot in limits}, True),
+                               ("planted by the animation", {foot: log[f"{foot}Score"] > 0.5 for foot in limits}, False)):
+        share = {foot: float(seen[foot][rows].mean()) for foot in limits}
+        margin = {foot: min(share[foot] - least, most - share[foot] if capped else 1) for foot, (least, most) in limits.items()}
+        foot = min(margin, key=margin.get)
+        least, most = limits[foot]
+        text = f"{least:.2f} to {most:.2f} of the time" if capped and most < 1 else f"{least:.2f} of the time at least"
+        out.append(judge(margin[foot] >= -1e-9, f"{subject} {what}", share[foot], text, ANIMATION, log, first(rows),
+                         f"{foot} foot, {note}", **share))
+    return out
 
 
 def early_steps(log, turned):
@@ -356,20 +456,61 @@ def beside_row(log, flight, row):
                       log["y"][row] - (flight["foot"][1] + flight["head"][1]) / 2)
 
 
+def riser_ahead(log):
+    """For each row: the nearest flight or -1, and how far ahead its first riser is while she comes towards it from below
+    or above. Not a number on the flight, past it, or while she stands or leaves. Straight to the riser, not along her way,
+    so a slanted approach has a little more room."""
+    nearest, best, ahead = np.full(len(log), -1), np.full(len(log), np.inf), np.full(len(log), np.nan)
+    for index, flight in enumerate(survey(log)):
+        along, run, level = beside(log, flight)
+        way = (np.array(flight["head"]) - np.array(flight["foot"]))[:2] / run
+        up = log["vx"] * way[0] + log["vy"] * way[1]
+        below, above = -flight.get("first", 0.0) - along, along - (run - flight.get("last", 0.0))
+        gap = np.maximum(np.maximum(below, above), 0)
+        here = level & (gap < best)
+        nearest[here], best[here] = index, gap[here]
+        ahead[here] = np.where((below > 0) & (up > 1), below, np.where((above > 0) & (up < -1), above, np.nan))[here]
+    return nearest, ahead
+
+
 def misread_stairs(log, subject):
-    """She may only read stairs at a flight of the survey."""
+    """She may only read stairs at a flight of the survey, and before it no sooner than her probe is made to look, with one
+    joint of the paving taken for the first step.
+
+    Her speed counts as the highest of the last gait change, because she slows down as soon as she reads them. Once a
+    reading has begun in reach it may go on. A reading that drops out before the same flight is listed and not failed: a
+    longer one than 0.1 s on the flight itself fails in stair_walk."""
     _, _, near = surveyed_stairs(log)
-    wrong = (log["stairs"] > 0.5) & ~near
+    reads = log["stairs"] > 0.5
+    nearest, ahead = riser_ahead(log)
+    width = max(1, round(GAIT_CHANGE_SEC / log.frame))
+    fastest = np.lib.stride_tricks.sliding_window_view(np.pad(log.ground_speed, (width, 0), "edge"), width + 1).max(1)
+    reach = np.clip(fastest * PROBE_AHEAD_SEC, PROBE_LEAST_CM, PROBE_MOST_CM) + JOINT_CM + SURVEY_CM
+    wrong, spells = reads & ~near & ~(ahead <= reach), runs(reads)
+    for a, b in spells:
+        within = first(~(ahead[a:b + 1] > reach[a:b + 1]))
+        wrong[a:b + 1 if within is None else a + within] = True
     row = first(wrong)
-    return judge(row is None, f"{subject} reads stairs only where they are", wrong.sum() * log.frame,
-                 "0 s away from a surveyed flight", MOVEMENT, log, row, "" if row is None else spot(log, row))
+    early = np.where(wrong & ~np.isnan(ahead), ahead, 0)
+    lost = [(c - b - 1, b + 1) for (_, b), (c, _) in zip(spells, spells[1:])
+            if nearest[b] == nearest[c] >= 0 and near[b:c + 1].all()]
+    note = [] if row is None else [spot(log, row)]
+    if early.any():
+        worst = int(early.argmax())
+        note.append(f"{early[worst]:.1f} cm before the first riser of {survey(log)[nearest[worst]]['name']}, her probe reaches "
+                    f"{reach[worst] - JOINT_CM - SURVEY_CM:.1f} and a joint {JOINT_CM:.0f} more")
+    if lost:
+        note.append(f"the reading drops out {len(lost)} times at one flight, longest {max(lost)[0] * log.frame:.3f} s "
+                    f"{spot(log, max(lost)[1])}")
+    result = judge(row is None, f"{subject} reads stairs only where they are", wrong.sum() * log.frame,
+                   "no sooner than 0.22 s, a joint of 37 cm and 5 cm before a surveyed flight", MOVEMENT, log, row, ". ".join(note),
+                   earliest=early.max(), dropsOut=len(lost))
+    result.shown = bool(lost)
+    return result
 
 
 def deepest_tread():
-    try:
-        return float(json.loads(MOVEMENT_JSON.read_text(encoding="utf-8"))["stairMaxTreadCm"])
-    except (OSError, ValueError, KeyError) as error:
-        raise BadLog(f"no stair settings in {MOVEMENT_JSON.name}: {error!r}") from error
+    return movement_config("stairMaxTreadCm")[0]
 
 
 def passes(log, window):
@@ -429,7 +570,7 @@ def commanded_turn(log, seconds):
     return most
 
 
-def allowed_pivots(log, route):
+def allowed_pivots(log, routes):
     """[(first row, last row, corner, seconds)] where the baseline has her plant and drive the other way.
 
     Two rows of the baseline meet at such a corner: no slow spell on a route, and "a plant and pivot" for a turn of
@@ -439,13 +580,9 @@ def allowed_pivots(log, route):
     that far, lasts for stopping and starting in that gait plus the 50 ms of the start and stop check, and comes once a
     corner. Her facing and her state are not asked."""
     corners = []
-    try:
-        config = json.loads(MOVEMENT_JSON.read_text(encoding="utf-8"))
-        angle = float(config["pivotMinAngleDeg"])
-        spent = {gait: config[f"{gait}StopSec"] + config[f"{gait}StartSec"] + 0.05 for gait in SPEED}
-    except (OSError, ValueError, KeyError) as error:
-        raise BadLog(f"no pivot settings in {MOVEMENT_JSON.name}: {error!r}") from error
-    for a, b, c in zip(route, route[1:], route[2:]):
+    angle, = movement_config("pivotMinAngleDeg")
+    spent = {gait: sum(movement_config(f"{gait}StopSec", f"{gait}StartSec")) + 0.05 for gait in SPEED}
+    for a, b, c in (three for route in routes for three in zip(route, route[1:], route[2:])):
         into, out = (math.degrees(math.atan2(q[1] - p[1], q[0] - p[0])) for p, q in ((a, b), (b, c)))
         if math.dist(a[:2], b[:2]) and math.dist(b[:2], c[:2]) and abs(turn(out - into)) >= angle:
             corners.append(b)
@@ -503,18 +640,28 @@ def drawn_facing(log: Log, subject, gait=None):
     if len(rows) * log.frame < 0.9:
         raise BadLog("less than a second to read the direction from")
     turned = {name: turn(log[name][rows] - log["facing"][rows]) for name in ("pelvisYaw", "leftFootYaw", "rightFootYaw")}
-    if any(np.isnan(values).any() for values in turned.values()):
+    if all(np.isnan(values).all() for values in turned.values()):
         return [Result(BLOCKED, f"{subject} drawn direction", note="no body is drawn")]
     down = {"leftFootYaw": log["leftDown"][rows] > 0.5, "rightFootYaw": log["rightDown"][rows] > 0.5}
     if not all(mask.any() for mask in down.values()):
         return [Result(BLOCKED, f"{subject} drawn direction", note="a foot was never held on the ground")]
-    pelvis = mean_angle(turned["pelvisYaw"])
+    # At the end of a plant the foot can stand upright on its toes, and seen from above it then points nowhere. Such
+    # frames are left out and counted. More than one in twenty would leave too little to judge.
+    none = {name: np.isnan(values) & down.get(name, True) for name, values in turned.items()}
+    for name, mask in none.items():
+        of = down[name].sum() if name in down else len(rows)
+        if mask.sum() > 0.05 * of:
+            return [Result(BLOCKED, f"{subject} drawn direction", note=f"{name} has no direction in {mask.sum()} of {of} frames")]
+    down = {name: mask & ~none[name] for name, mask in down.items()}
+    note = f"{sum(mask.sum() for mask in none.values())} frames without a direction left out" if any(
+        mask.any() for mask in none.values()) else ""
+    pelvis = mean_angle(turned["pelvisYaw"][~none["pelvisYaw"]])
     left, right = (mean_angle(turned[name][mask]) for name, mask in down.items())
     feet = mean_angle([left, right])
     out = [judge(abs(pelvis) <= 5, f"{subject} pelvis direction", pelvis, "within 5 degrees of her facing", ANIMATION, log,
                  rows[0]),
            judge(abs(feet) <= 10 and max(abs(left), abs(right)) <= 45, f"{subject} feet direction", feet,
-                 "within 10 degrees of her facing", ANIMATION, log, rows[0], left=left, right=right)]
+                 "within 10 degrees of her facing", ANIMATION, log, rows[0], note, left=left, right=right)]
     if gait:
         way = mean_angle(turn(np.degrees(np.arctan2(log["vy"][rows], log["vx"][rows])) - log["facing"][rows]))
         out.append(judge(abs(way) <= 5, f"{subject} facing along the way", way, "within 5 degrees of her movement",
@@ -522,25 +669,54 @@ def drawn_facing(log: Log, subject, gait=None):
     return out
 
 
-def snagging(log: Log, subject, route=()):
-    """Speed never falls below 80% of the set speed for more than 0.1 s, from first reaching it to the end of the walk.
-    When the set speed rises, she has one gait change to follow, see allowed_speed. Where the route sends her the other
-    way, she may plant and pivot, see allowed_pivots. At the end of that time she has to be at 80% again."""
-    begin = log.need("route_begin")
-    end = log.first("route_done", begin) or log.first("route_stuck", begin) or log.first("route_timeout", begin)
-    if end is None:
-        raise BadLog("the log has no end of the route")
-    wanted = allowed_speed(log)
-    window = log.between(begin, end)
-    reached = window & (log.ground_speed >= 0.97 * wanted)
-    done = finished(log, subject)
-    if not reached.any():
-        row = first(window) or 0
-        return [done, judge(False, f"{subject} speed", log.ground_speed[window].max(), "reaches the set speed", MOVEMENT,
-                            log, row, log.name("blocker", row)), misread_stairs(log, subject)]
-    slow = window & (np.arange(len(log)) >= first(reached)) & (log.ground_speed < 0.8 * wanted)
+def walks(log):
+    """[(begin, end)] of every walk in the log. A door is passed on the way in and again on the way out."""
+    out = []
+    for begin in log.times("route_begin"):
+        ends = [e["t"] for e in log.events if e["name"] in ("route_done", "route_stuck", "route_timeout") and e["t"] >= begin]
+        if not ends:
+            raise BadLog("the log has no end of the route")
+        out.append((begin, min(ends)))
+    if not out:
+        raise BadLog("the log has no route_begin event")
+    return out
+
+
+def starting(log, begin, wanted):
+    """How long after the key she may be slow because she only sets off: the start time of the gait and 0.1 s. It is not
+    asked whether she got up to speed. A hero who is held from the first moment never does."""
+    row = first(log.t > begin + log.frame / 2)
+    if row is None or log.ground_speed[row] >= 0.8 * wanted[row]:
+        return begin
+    gait = min(SPEED, key=lambda name: abs(SPEED[name] - log["setSpeed"][row]))
+    key = log.first("key_move", begin - log.frame / 2)
+    pressed = key if key is not None and key <= begin + 2 * log.frame else begin
+    return pressed + movement_config(f"{gait}StartSec")[0] + STANDING_START_SEC
+
+
+def movement_config(*names):
+    try:
+        config = json.loads(MOVEMENT_JSON.read_text(encoding="utf-8"))
+        return [float(config[name]) for name in names]
+    except (OSError, ValueError, KeyError) as error:
+        raise BadLog(f"no movement settings in {MOVEMENT_JSON.name}: {error!r}") from error
+
+
+def snagging(log: Log, subject, routes=()):
+    """Speed never falls below 80% of the set speed for more than 0.1 s, on every walk of the log, from the moment that
+    she has to be under way to the end. When the set speed rises, she has one gait change to follow, see allowed_speed.
+    Where the route sends her the other way, she may plant and pivot, see allowed_pivots. At the end of that time she has
+    to be at 80% again."""
+    wanted, done, slow = allowed_speed(log), finished(log, subject), np.zeros(len(log), bool)
+    for begin, end in walks(log):
+        window = log.between(begin, end)
+        if not (window & (log.ground_speed >= 0.97 * wanted)).any():
+            row = first(window) or 0
+            return [done, judge(False, f"{subject} speed", log.ground_speed[window].max(initial=0), "reaches the set speed",
+                                MOVEMENT, log, row, log.name("blocker", row)), misread_stairs(log, subject)]
+        slow |= window & log.between(starting(log, begin, wanted), end) & (log.ground_speed < 0.8 * wanted)
     pivots, late = [], set()
-    for begin, last, (x, y), limit in allowed_pivots(log, route):
+    for begin, last, (x, y), limit in allowed_pivots(log, routes):
         inside = np.flatnonzero(slow[begin:last + 1])
         if not len(inside):
             continue  # she kept her speed, so there is nothing to allow
@@ -712,10 +888,11 @@ def jump(log: Log):
 
 def feet_back(log, top, end, floor):
     """When her feet come down to this level again. A frame that already stands on the floor hides the moment. Then the
-    last frames in the air say when they would have got there, and the standing frame is the latest it can be."""
+    last frames in the air say when they would have got there, and the standing frame is the latest it can be. She may
+    stand up to 1 cm higher than she left, on the next stone. At 1/30 s that frame is often the only one that shows it."""
     t, z = log.t, log["z"]
     for row in range(top + 1, end + 2):
-        if z[row] <= floor + 1e-6:
+        if z[row] <= floor + (1.0 if row == end + 1 else 1e-6):
             if z[row] < floor - 0.01:
                 return float(t[row - 1] + (t[row] - t[row - 1]) * (z[row - 1] - floor) / (z[row - 1] - z[row]))
             a, b, c = np.polyfit(t[row - 3:row] - t[row - 1], z[row - 3:row] - floor, 2)
@@ -845,12 +1022,54 @@ def camera_config(*names):
         raise BadLog(f"no camera settings in {CAMERA_JSON.name}: {error!r}") from error
 
 
-def lens_clear(log, mask=None):
-    """AC-009: never the inside of a wall. Nothing solid may be nearer to the lens than the corner of the picture."""
-    solid = np.isin(log.surface("lensIn"), SOLID) & (np.ones(len(log), bool) if mask is None else mask)
+def only_the_first(log, column):
+    """Rows in which an older log names clutter at the lens or before her head. It kept only the first piece it met, so
+    what stood behind the cabinet is not known."""
+    return np.isin(log.surface(column), CLUTTER)
+
+
+def lens_clear(log):
+    """AC-009: never the inside of a wall. Nothing solid may be nearer to the lens than the corner of the picture. Clutter
+    may cross that space while the lens passes it, and may not stay there. Two results."""
+    solid, unknown = np.isin(log.surface("lensIn"), SOLID), only_the_first(log, "lensIn")
     row = first(solid)
-    return judge(row is None, "lens clear of walls", solid.sum(), "0 frames", CAMERA, log, row,
-                 "" if row is None else log.name("lensIn", row))
+    if row is None and unknown.any():
+        walls = Result(BLOCKED, "lens clear of walls", note=f"in {unknown.sum()} frames the log names only the "
+                       f"{log.name('lensIn', first(unknown))} at the lens and not what is behind it. Play it again")
+    else:
+        gap = log["lensGap"][solid] if "lensGap" in log.columns else np.array([])
+        nearest = {} if not solid.any() or np.isnan(gap).all() else {"closest": np.nanmin(gap)}  # older logs only name the wall
+        note = "" if row is None else log.name("lensIn", row) + "".join(f", {cm:.1f} cm from the lens" for cm in nearest.values())
+        walls = judge(row is None, "lens clear of walls", solid.sum(), "0 frames, nothing within 13 cm", CAMERA, log, row, note,
+                      **nearest)
+    return [walls, clutter_passes(log)]
+
+
+def clutter_passes(log):
+    """Every stretch with clutter nearer to the lens than the corner of the picture, one piece after another counted as
+    one. Up to 0.6 s is listed, more fails. Clutter before her head is listed too, for a person to weigh."""
+    new = "lensClutter" in log.columns
+    column, before = ("lensClutter", "headClutter") if new else ("lensIn", "headHiddenBy")
+    found = [((b - a + 1) * log.frame, a, b) for a, b in runs(np.isin(log.surface(column), CLUTTER))]
+    found.sort(reverse=True)
+    spent, row, _ = found[0] if found else (0.0, None, None)
+    listed = "; ".join(f"{log.name(column, a)} for {long:.2f} s at {log.t[a]:.2f} s" for long, a, _ in found[:4])
+    listed += f"; and {len(found) - 4} more" if len(found) > 4 else ""
+    hidden = max(((b - a + 1) * log.frame for a, b in runs(np.isin(log.surface(before), CLUTTER))), default=0.0)
+    result = judge(spent <= CLUTTER_SEC + 1e-6, "clutter at the lens", spent, "0.6 s at most in one stretch", CAMERA, log, row,
+                   listed, times=len(found), beforeHerHeadSec=hidden)
+    result.shown = bool(found)
+    return result
+
+
+def sight(log, lost, what):
+    """The result for rows in which her head is lost. An older log that names only clutter before it proves nothing."""
+    row, unknown = first(lost), only_the_first(log, "headHiddenBy")
+    if row is None and unknown.any():
+        return Result(BLOCKED, what, note=f"in {unknown.sum()} frames the log names only the "
+                      f"{log.name('headHiddenBy', first(unknown))} before her head and not what is behind it. Play it again")
+    return judge(row is None, what, lost.sum() * log.frame, "0 s out of sight", CAMERA, log, row,
+                 "" if row is None else log.name("headHiddenBy", row))
 
 
 def lens_gap(log):
@@ -859,10 +1078,10 @@ def lens_gap(log):
     return np.sqrt(level_distance(log) ** 2 + (height - np.clip(height, 0, HERO_CM)) ** 2)
 
 
-def outside_her(log, mask=None):
+def outside_her(log):
     """AC-009: never the inside of her head. Within the configured end of the fade nothing of her may be drawn."""
     gone_at, = camera_config("fadeEndCm")
-    inside = (lens_gap(log) < gone_at) & (log["opacity"] > 0.05) & (np.ones(len(log), bool) if mask is None else mask)
+    inside = (lens_gap(log) < gone_at) & (log["opacity"] > 0.05)
     return judge(not inside.any(), "lens never inside her", inside.sum(), "0 frames", CAMERA, log, first(inside))
 
 
@@ -912,8 +1131,7 @@ def resting_frame(log: Log):
         out.append(judge(off[worst] <= slack, f"{name} at {screen}", values[worst],
                          f"{want:.3f} {unit} within {slack:.3f}", CAMERA, log, first(off > slack)))
     lost = rest & ~(head_seen(log) & (log["opacity"] >= 0.999))  # the numbers above only say where she would be
-    return [*out, judge(not lost.any(), f"hero in sight at {screen}", lost.sum() * log.frame, "0 s hidden or faded", CAMERA,
-                        log, first(lost), log.name("headHiddenBy", first(lost)) if lost.any() else ""), lens_clear(log)]
+    return [*out, sight(log, lost, f"hero in sight at {screen}"), *lens_clear(log)]
 
 
 def steady_lens(log: Log, gaits=("walk", "jog", "sprint")):
@@ -931,7 +1149,7 @@ def limit(log: Log):
                          default="sprint")])
     far = level_distance(log)
     return [judge(far.max() <= 600.0, "lens to hero", far.max(), "600 cm at most", CAMERA, log, first(far > 600.0)),
-            lens_clear(log)]
+            *lens_clear(log)]
 
 
 def view_turn(log):
@@ -983,17 +1201,32 @@ def mouse_wins(log: Log):
     extra = abs(yaw - log["lookX"] * log.deg_per_count)
     bad = [row for row in rows if auto[row] or extra[row] > 0.01]
     return [judge(not bad, "mouse stops the turn", max(extra[row] for row in rows), "0 degrees beyond the look input",
-                  CAMERA, log, bad[0] if bad else None, turns=len(rows)), lens_clear(log)]
+                  CAMERA, log, bad[0] if bad else None, turns=len(rows)), *lens_clear(log)]
 
 
-def same_path(logs: dict[int, Log]):
-    """The path of the camera matches within 2 cm at all three time steps, at the moments they share."""
+def pulls_in(log):
+    """How often a wall brings the lens nearer by 20 cm or more than it wants to stand."""
+    return len(runs((log["pulledIn"] > 0.5) & (log["wantedDistance"] - log["distance"] >= 20.0)))
+
+
+def same_path(logs: dict[int, Log], pulls=0, passes=0):
+    """The path of the camera matches within 2 cm at all three time steps, at the moments they share.
+
+    `pulls` and `passes` are for the walks beside walls: how often the view has to have been pulled in at each time step,
+    and how often the lens has to have met a post, by passing it or by being pulled in before it. There she
+    touches things herself, and a body that slides along a jamb may end up a little further on at another time step. The
+    lens follows her, so a gap that comes with more than 2 cm between her own places says nothing about the camera. It is
+    BLOCKED and names her own gap. In the open, without either, it is a failure."""
     if len(logs) < 3:
         raise BadLog(f"needs the same log at three time steps, has {sorted(logs)}")
     for fps, log in logs.items():
         if np.hypot(np.diff(log["x"]), np.diff(log["y"])).sum() < 500:
             raise BadLog(f"she covered less than 5 m at {fps} fps, so the paths say nothing")
         unfinished(log)
+        if (found := pulls_in(log)) < pulls:
+            raise BadLog(f"the view was pulled in {found} times at {fps} fps and not {pulls}")
+        if (found := found + int(clutter_passes(log).numbers["times"])) < passes:
+            raise BadLog(f"the lens met the post {found} times at {fps} fps and not {passes}")
     slowest = logs[min(logs)]
     out = []
     for fps, log in sorted(logs.items()):
@@ -1007,9 +1240,16 @@ def same_path(logs: dict[int, Log]):
         body = [np.stack([one[a] for a in "xyz"], 1) for one in (slowest, log)]
         gap = np.linalg.norm(lens[0][kept] - lens[1][rows[kept]], axis=1)
         walked = np.linalg.norm(body[0][kept] - body[1][rows[kept]], axis=1)
-        out.append(judge(gap.max() <= 2.0, f"camera path {slowest.fps} and {fps} fps", gap.max(), "2 cm at most", CAMERA,
-                         slowest, first(gap > 2.0), hero=walked.max()))
-    return [*out, *(lens_clear(log) for _, log in sorted(logs.items()))]
+        nearer = abs(slowest["distance"][kept] - log["distance"][rows[kept]])
+        note = f"her own places differ by {walked.max():.2f} cm, the lens distances by {nearer.max():.2f} cm"
+        result = judge(gap.max() <= 2.0, f"camera path {slowest.fps} and {fps} fps", gap.max(), "2 cm at most", CAMERA,
+                       slowest, first(gap > 2.0), note, hero=walked.max(), distance=nearer.max(), pulls=pulls_in(log))
+        if (pulls or passes) and result.status == FAIL and walked.max() > 2.0:
+            touched = sorted({one.name("blocker", row) for one in (slowest, log) for row in np.flatnonzero(one["blocker"] >= 0)})
+            result.status, result.note = BLOCKED, f"{note}, {', '.join(touched) or 'nothing named'} in her way"
+        result.shown = bool(pulls or passes)
+        out.append(result)
+    return [*out, *(result for _, log in sorted(logs.items()) for result in lens_clear(log))]
 
 
 def threshold(log: Log, box):
@@ -1026,14 +1266,15 @@ def threshold(log: Log, box):
     body = inside(log["x"], log["y"], log["z"] + 80)
     if not (body & ~lens).any() or not (lens & ~body).any():
         raise BadLog("the hero and the lens were never on opposite sides of the sill in both directions")
-    out += [lens_clear(log), outside_her(log)]
+    out += [*lens_clear(log), outside_her(log)]
     wet = lens & (log["lensDry"] < 0.5)
     return [*out, judge(not wet.any(), "no rain indoors", wet.sum(), "0 frames", LEAD, log, first(wet))]
 
 
 def corner(log: Log, subject, at=None):
     """Back into a corner, then turn fully at 90 degrees a second. The head or its fade stays visible. The lens never
-    moves more than 15 cm in a frame except when pulling in."""
+    moves more than 15 cm in a frame except when pulling in. Backing in is half of the check, so every frame of the log is
+    judged, from the first step back to the end."""
     begin, end = log.need("turn_begin"), log.need("turn_end")
     turning = log.between(begin, end)
     before = log.between(0, begin)
@@ -1042,15 +1283,12 @@ def corner(log: Log, subject, at=None):
     yaw, _ = view_turn(log)
     if abs(yaw[turning]).sum() < 355:
         raise BadLog("the view did not turn all the way round")
-    lost = turning & ~head_seen(log)
-    out = [judge(not lost.any(), f"{subject} head or fade", lost.sum() * log.frame, "0 s out of sight", CAMERA, log,
-                 first(lost), log.name("headHiddenBy", first(lost)) if lost.any() else ""), lens_clear(log, turning),
-           outside_her(log, turning)]
+    out = [sight(log, ~head_seen(log), f"{subject} head or fade"), *lens_clear(log), outside_her(log)]
     row = first(turning)
     stood = {} if at is None else {"bodyFromCorner": math.hypot(log["x"][row] - at[0], log["y"][row] - at[1])}
-    jumpy = np.where(turning, lens_steps(log), 0)
+    jumpy = lens_steps(log)
     return [*out, judge(jumpy.max() <= 15.0, f"{subject} lens step", jumpy.max(), "15 cm a frame at most", CAMERA, log,
-                        first(jumpy > 15.0), nearest=level_distance(log)[turning].min(), **stood)]
+                        first(jumpy > 15.0), nearest=level_distance(log).min(), **stood)]
 
 
 def reversals(values, slack=2.0):
@@ -1079,7 +1317,7 @@ def pumping(log: Log, subject):
     counts = [reversals(far[log.between(a, b)]) for a, b in zip(stops, [*stops[1:], log.t[-1]])]
     worst = int(np.argmax(counts))
     return [judge(max(counts) <= 1, f"{subject} pumping", max(counts), "1 reversal per stop at most", CAMERA, log,
-                  first(log.t > stops[worst]), total=sum(counts), swing=np.ptp(far)), lens_clear(log),
+                  first(log.t > stops[worst]), total=sum(counts), swing=np.ptp(far)), *lens_clear(log),
             outside_her(log)]
 
 
@@ -1106,7 +1344,7 @@ RULES = {rule.__name__: rule for rule in (
     speed_rhythm, drawn_facing, start_time, stop_time, reverse_time, foot_contact, snagging, furniture, walkway, walk_toggle, jump,
     jump_window, input_delay, water_return, fall_lands, resting_frame, steady_lens, limit, hands_off, mouse_wins, threshold, corner,
     pumping, framing)}
-WITH_ROUTE = {"snagging"}  # these also get the points of the route, from the script that played it
+WITH_ROUTES = {"snagging"}  # these also get the points of each walk, from the script that played it
 TOGETHER = {"hands_off_pair": hands_off_pair}  # two logs of the same time step
 ACROSS = {"same_path": same_path}  # these compare the same log at every time step
 

@@ -2,8 +2,8 @@
 
   python tools/ue_import/import_hero_character.py export
 
-Two readings of the same package: the mesh description Unreal keeps and builds from, and an FBX export of the vertices it
-draws. Also every approved texture as Unreal stores it. Everything goes to Saved/HeroTeam/character/work/game.
+Two readings of the same package: the mesh description Unreal keeps and builds from, and Unreal's own FBX
+export. Also every approved texture as Unreal stores it. Everything goes to Saved/HeroTeam/character/work/game.
 """
 import array
 import hashlib
@@ -44,7 +44,7 @@ def description(mesh, out):
         raise RuntimeError(f'Cannot read the mesh description: {result}')
     count = holder.get_triangle_count()
     points, corners, uvs, normals, slots = [], [], [], [], []
-    query, uv, normal = ue.GeometryScript_MeshQueries, ue.GeometryScript_MeshUVs if hasattr(ue, 'GeometryScript_MeshUVs') else None, None
+    query = ue.GeometryScript_MeshQueries
     vertices = query.get_num_vertex_i_ds(holder) if hasattr(query, 'get_num_vertex_i_ds') else holder.get_vertex_count()
     for i in range(vertices):
         at = query.get_vertex_position(holder, i)
@@ -78,16 +78,16 @@ def description(mesh, out):
     return dict(vertices=vertices, weightedVertices=reader.get_num_vertices(), triangles=count, bones=names, sizes=sizes)
 
 
-def drawn(mesh, out):
+def export(mesh, out):
     task, options = ue.AssetExportTask(), ue.FbxExportOption()
     for key, value in dict(ascii=False, vertex_color=True, level_of_detail=False, collision=False, export_morph_targets=False,
                            force_front_x_axis=False).items():
         options.set_editor_property(key, value)
-    for key, value in dict(object=mesh, filename=str(out / 'drawn.fbx'), automated=True, prompt=False, replace_identical=True,
+    for key, value in dict(object=mesh, filename=str(out / 'exported.fbx'), automated=True, prompt=False, replace_identical=True,
                            exporter=ue.SkeletalMeshExporterFBX(), options=options).items():
         task.set_editor_property(key, value)
     if not ue.Exporter.run_asset_export_task(task):
-        raise RuntimeError('Cannot export the drawn mesh')
+        raise RuntimeError('Cannot export the mesh')
 
 
 def picture(texture, out):
@@ -105,7 +105,7 @@ def read(root, folder, content, work):
     mesh = ue.EditorAssetLibrary.load_asset(folder + '/SK_HuaYan')
     data = dict(engine=ue.SystemLibrary.get_engine_version(), slotNames=[str(m.material_slot_name) for m in mesh.materials],
                 importedFrom=import_record(folder + '/SK_HuaYan'), description=description(mesh, out))
-    drawn(mesh, out)
+    export(mesh, out)
     data['textures'] = {}
     for path in ue.EditorAssetLibrary.list_assets(folder + '/Textures'):
         path = path.split('.')[0]

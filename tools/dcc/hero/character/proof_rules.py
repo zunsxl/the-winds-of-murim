@@ -74,8 +74,7 @@ def same_weights(rig, copy, tolerance=WEIGHT):
 def surface(source, copy):
     """Every vertex, and every face with its slot, corner UVs and normals.
 
-    `source` also holds `corner` (loop number of each face corner is not needed) as polygons: poly_start, poly_size, loop_v,
-    loop_uv, loop_n, poly_slot. Unreal and the exporters may cut a quad along either diagonal, so faces are matched to the
+    `source` is given as polygons: poly_start, poly_size, poly_slot and, per loop, loop_v, loop_uv, loop_n. Unreal and the exporters may cut a quad along either diagonal, so faces are matched to the
     polygon that holds all three of their corners.
     """
     faults, v = [], copy['v']
@@ -141,9 +140,12 @@ def surface(source, copy):
     bent = found & (gap_n > NORMAL_DEG)
     if bent.any():
         faults.append(f'{int(bent.sum())} faces have other normals, by up to {gap_n.max():.3f} degrees')
-    return dict(vertices=len(v), faces=len(wanted), maxPositionDeltaMm=round(float(move.max()), 6),
-                maxUvDelta=float(gap_uv[found].max(initial=0.)), changedUvFaces=int(wrong.sum()), changedSlots=int(moved.sum()),
-                unknownFaces=int((~hit).sum()), maxNormalDegrees=round(float(gap_n.max(initial=0.)), 4)), faults
+    out = dict(vertices=len(v), faces=len(wanted), maxPositionDeltaMm=round(float(move.max()), 6),
+               maxUvDelta=float(gap_uv[found].max(initial=0.)), changedUvFaces=int(wrong.sum()), changedSlots=int(moved.sum()),
+               unknownFaces=int((~hit).sum()))
+    if 'normal' in copy:  # never report a number for what was not compared
+        out['maxNormalDegrees'] = round(float(gap_n.max(initial=0.)), 4)
+    return out, faults
 
 
 def wrong_copies(source, copy, before, after, names, loose):
@@ -173,15 +175,19 @@ def wrong_copies(source, copy, before, after, names, loose):
     def repaint(rows):
         rows[0] = 'M_SJ_HuaYan_Jewelry' if rows[0] != 'M_SJ_HuaYan_Jewelry' else 'M_SJ_HuaYan_Body'
 
+    def tilt(rows):
+        rows[len(rows) // 3, 0] += (.02, -.02, .02)
+
     def rewire(rows):
-        rows[10] = rows[11]
+        rows[0] = rows[1]
 
     tests = {'a hair joint pulls the costume by 1%': lambda: bad_weight(costume, hair[0], .01),
-             'the thigh gets 1% of another joint': lambda: bad_weight(thigh, names.index('spine_01'), .01),
+             'the thigh gets 1% of another joint': lambda: bad_weight(thigh, names.index('head'), .01),
              'a sandal takes weight from the wrong leg': lambda: bad_weight(shoe, names.index('foot_r'), .01),
              'a copy loses the proven weights': lambda: same_weights(after, np.where(after > .5, after - .01, after))[1],
              'one vertex moves 0.02 mm': lambda: bad_surface('v', nudge),
              'one UV slides by 0.0001': lambda: bad_surface('uv', slide),
+             'one normal bends by a degree': lambda: bad_surface('normal', tilt),
              'one face changes material': lambda: bad_surface('slot', repaint),
              'one face is doubled and one lost': lambda: bad_surface('faces', rewire)}
     return {name: bool(run()) for name, run in tests.items()}

@@ -252,15 +252,15 @@ def picture_fault(path):
         return "the picture has no record of the hero"
 
 
-def route_of(script, log):
-    """The points she was sent along while this log was open."""
-    points, opened = [], False
+def routes_of(script, log):
+    """The points of each walk that she was sent on while this log was open."""
+    routes, opened = [], False
     for step in script.get("steps", ()):
         if step["op"] == "hero_log_begin":
             opened = step["output"] == log
         elif step["op"] == "hero_route" and opened:
-            points += step["waypointsCm"]
-    return points
+            routes.append(step["waypointsCm"])
+    return routes
 
 
 def replaced_scripts(scripts, steps, target):
@@ -292,18 +292,19 @@ class Logs:
 
 def judge_one(script, check, fps, logs):
     params = dict(check["params"])
-    if check["rule"] in rules.WITH_ROUTE:
-        params["route"] = route_of(script, check["log"])
+    if check["rule"] in rules.WITH_ROUTES:
+        params["routes"] = routes_of(script, check["log"])
     try:
         return rules.apply(check["rule"], logs.get(fps, check["log"]), params)
     except rules.BadLog as error:
         return [rules.Result(rules.BLOCKED, check["params"].get("subject", check["rule"]), note=str(error))]
 
 
-def judge_several(rule, wanted, logs):
+def judge_several(rule, wanted, logs, params=None):
     """A rule that reads more than one log. `wanted` is {what the rule calls it: (fps, file)}."""
     try:
-        return {**rules.TOGETHER, **rules.ACROSS}[rule]({key: logs.get(*which) for key, which in wanted.items()})
+        return {**rules.TOGETHER, **rules.ACROSS}[rule](
+            {key: logs.get(*which) for key, which in wanted.items()}, **(params or {}))
     except rules.BadLog as error:
         return [rules.Result(rules.BLOCKED, rule, note=str(error))]
 
@@ -328,7 +329,8 @@ def judge(scripts, steps, target):
             faults = {name: picture_fault(target / str(fps) / name) for name in pictures}
             add(script, fps, [rules.Result(rules.BLOCKED, name, note=fault) for name, fault in faults.items() if fault])
         for check in script.get("across", ()):
-            add(script, 0, judge_several(check["rule"], {fps: (fps, check["log"]) for fps in STEPS}, logs))
+            add(script, 0, judge_several(check["rule"], {fps: (fps, check["log"]) for fps in STEPS}, logs,
+                                         check.get("params")))
     return rows
 
 

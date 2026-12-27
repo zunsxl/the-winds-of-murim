@@ -26,27 +26,34 @@ LANDMARK_STEPS = (
 
 
 def flights(city):
-    """[{name, kind, foot, head, width, tread}] in world cm. Kinds: public, porch, indoor."""
+    """[{name, kind, foot, head, width, tread, first, last}] in world cm. Kinds: public, porch, indoor.
+
+    `foot` and `head` are the ends as the survey states them. `first` says how far before the foot the first step really
+    is, and `last` how far before the head the last one is. measure.py --flights holds both to 3 cm on public ways."""
     lots, out = {lot["id"]: lot for lot in city["lots"]}, []
 
-    def add(name, kind, foot, head, width, tread):
+    def add(name, kind, foot, head, width, tread, first=0.0, last=0.0):
         if foot[2] > head[2]:
             foot, head = head, foot
         out.append({"name": name, "kind": kind, "foot": [round(v, 1) for v in ue(*foot)],
-                    "head": [round(v, 1) for v in ue(*head)], "width": round(width * 100, 1), "tread": round(tread * 100, 2)})
+                    "head": [round(v, 1) for v in ue(*head)], "width": round(width * 100, 1), "tread": round(tread * 100, 2),
+                    "first": first, "last": round(last * 100, 1)})
 
     def local(lot, east, south, height):
         return (*lot_to_plan(lot, east, south), height)
 
     for f in city["stairs"]:
-        add(f["id"], "public", f["from"], f["to"], f["width"], math.dist(f["from"][:2], f["to"][:2]) / f["risers"])
+        # The run has a going for every riser, so the last tread ends at the head and the last riser is one going before it.
+        going = math.dist(f["from"][:2], f["to"][:2]) / f["risers"]
+        add(f["id"], "public", f["from"], f["to"], f["width"], going, last=going)
     south = next(c for c in city["crossings"] if c["id"] == "South")
     for i, f in enumerate(south["flights"], 1):
         add(f"south-arch-{i}", "public", f["from"], f["to"], south["width"],
             math.dist(f["from"][:2], f["to"][:2]) / (f["risers"] - 1))
     pier = next(p for p in city["piers"] if p["id"] == "East quay pier")
     a, b = pier["line"][:2]
-    add("east-quay-pier", "public", a, b, 3.2, math.dist(a[:2], b[:2]) / pier["risers"])
+    # The last plank ends 19.5 cm out on the pier, 8 cm above its deck.
+    add("east-quay-pier", "public", a, b, 3.2, math.dist(a[:2], b[:2]) / pier["risers"], first=19.5)
     a, b = traversal.haul(0), traversal.haul(11)
     add("haul-steps", "public", a, b, 6.0, math.dist(a[:2], b[:2]) / 11)
 

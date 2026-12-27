@@ -11,24 +11,29 @@ python -B "$hero/hair_weights.py"
 python -B "$hero/sandal_weights.py" --report
 python -B "$hero/shading_data.py"
 python $dcc blender "$hero/build_rig.py"
+python -B tools/ue_import/import_hero_character.py physics,textures,materials
+python -B tools/ue_import/import_hero_character.py export
 python $dcc blender "$hero/costume_proof.py"
-python -B tools/ue_import/import_hero_character.py physics,textures,materials,verify
+python -B tools/ue_import/import_hero_character.py verify
 python -B "$hero/look.py"
 python -B tools/ue_import/test_import_hero_character.py
+python -B "$hero/test_proof_rules.py"
 ```
 
 **Mesh and skeleton are tied to the clips.** The importer keeps the saved mesh unless you pass `--new-mesh`, and refuses joint axes that differ from [joint_axes.json](../../../../Staging/Characters/HuaYan/joint_axes.json). Import mesh and clips with Convert Scene, Convert Scene Unit and Force Front XAxis on. Clips also need Import Rotation yaw -90. If one side lacks the third switch, every limb is torn although all joint positions agree. After a change to the capsule list, run `import_hero_character.py physics --new-collision`.
 
 | File | What it does |
 |---|---|
-| `regions.py` | Sorts the fused body surface into skin, eye, hair and worn pieces. Hair is found by hue, because the delivered mask's blue channel marks metal |
+| `regions.py` | Sorts the fused body surface into skin, eye, hair and worn pieces. Hair is found by hue, because the delivered mask's blue channel marks metal. Run alone it writes [loose_hair.json](../../../../ArtSource/Characters/HuaYanHero/loose_hair.json), the only vertices that may take hair weights |
 | `hair_weights.py` | Lays seven chains of loose hair (40 joints) and blends them in with distance from where the hair joins the neck and back |
 | `sandal_weights.py` | Gives heel, sole and straps to the foot. The owner allowed this weight change on 26 December 2026 |
 | `shading_data.py` | Reads the strand direction from the painted hair and splits eyes, hair and fine strands into their own sections |
 | `build_rig.py` | Saves the editable rig, then exports the skeletal and collision FBX files without local paths |
-| `costume_proof.py` | Compares rig and export with the pinned study and writes the [report](../../../../ArtSource/Characters/HuaYanHero/costume_proof.json) |
+| `costume_proof.py` | Holds the rig, the staged FBX, the mesh saved in the game and its 13 textures against the pinned study and writes the [report](../../../../ArtSource/Characters/HuaYanHero/costume_proof.json). `verify` fails when the assets on disk are not the ones it read |
+| `proof_rules.py` | What may differ and by how much. Includes nine wrong copies the proof must refuse |
+| `read_game_asset.py` | Reads mesh, weights and textures out of the saved Unreal assets. Changes nothing |
 | `limb_girth.py` | Skins her with what Unreal plays and compares limb girth with the rest pose. Part of the importer's `verify` |
 | `ue_materials.py` | Builds the Substrate materials for the [importer](../../../ue_import/import_hero_character.py) |
 | `look.py` | Photographs her in Unreal: four kinds of light, test poses, real clips, the Low preset (`--low`) and city streets (`--city`) |
 
-The mesh faces +X in Unreal. `HeroOpacity` on every material fades her from 1 (solid) to 0 while her shadow stays whole. Relief and painted cavities use the approved material's strengths, 0.65 and 0.66.
+The mesh faces +X in Unreal. `HeroOpacity` on every material fades her from 1 (solid) to 0 while her shadow stays whole. Relief and painted cavities use the approved material's strengths, 0.65 and 0.66. Two local repairs, `fleck` and `crease`, are kept in `ue_materials.py` but switched off: only the owner can allow a spot to be drawn differently from the approved maps.

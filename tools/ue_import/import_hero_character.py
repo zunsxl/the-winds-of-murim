@@ -1,7 +1,7 @@
 """Bring the playable Hua Yan into the game project: mesh, skeleton, collision, textures and materials.
 
   python tools/ue_import/import_hero_character.py                 every step, then reopen in a second session and verify
-  python tools/ue_import/import_hero_character.py physics         chosen steps: mesh, axes, physics, textures, materials, verify
+  python tools/ue_import/import_hero_character.py physics         chosen steps: mesh, axes, physics, textures, materials, export, verify
   python tools/ue_import/import_hero_character.py physics --new-collision    after the capsule list has changed
   python tools/ue_import/import_hero_character.py mesh --new-mesh replace the mesh. All clips must be checked again afterwards
 
@@ -25,10 +25,12 @@ STAGE = ROOT / 'Staging/Characters/HuaYan'
 PINNED = ROOT / 'Staging/Characters/Shuangjin'
 PINS = ROOT / 'ArtSource/Characters/Shuangjin/files.sha256'
 REPORT = STAGE / 'unreal.json'
+PROOF = ROOT / 'ArtSource/Characters/HuaYanHero/costume_proof.json'
 READY = ROOT / 'Saved/HeroTeam/rig_ready.txt'
 FOLDER = '/Game/Characters/HuaYan'
 MESH, SKELETON, PHYSICS = 'SK_HuaYan', 'SKEL_HuaYan', 'PHYS_HuaYan'
-STEPS = ('mesh', 'axes', 'physics', 'textures', 'materials', 'verify')
+STEPS = ('mesh', 'axes', 'physics', 'textures', 'materials', 'export', 'verify')
+ON_REQUEST = ('axes', 'export')  # never part of a full run
 JOINTS = 89
 AXES = STAGE / 'joint_axes.json'  # position and rotation of every joint at rest, as the clips expect them
 POSES = ROOT / 'Saved/HeroTeam/character/work'
@@ -99,7 +101,7 @@ def plan(argument):
     steps = argument.split(',') if argument else list(STEPS)
     if unknown := [s for s in steps if s not in STEPS]:
         raise SystemExit(f'Unknown step {unknown}. Choose from {", ".join(STEPS)}')
-    first = [s for s in STEPS if s in steps and s != 'verify' and (s != 'axes' or argument)]
+    first = [s for s in STEPS if s in steps and s != 'verify' and (s not in ON_REQUEST or argument)]
     return [run for run in (first, ['verify'] if 'verify' in steps else []) if run]
 
 
@@ -133,6 +135,29 @@ def launch(steps, script=__file__, extra=()):
     good = done and not bad
     print('[HERO]', 'OK' if good else 'FAILED', '+'.join(steps), log.relative_to(ROOT).as_posix(), flush=True)
     return good
+
+
+def unproven(proof, found, imported_md5):
+    """Why the assets on disk are not covered by the costume proof. Empty when they are.
+
+    `found` maps asset paths to SHA-256. The mesh counts as proven if the proof read this very package, or if it was imported
+    from the FBX the proof passed. Whatever file happens to lie in Staging says nothing about the mesh.
+    """
+    if not proof.get('passed') or proof.get('errors') or 'gameAsset' not in proof:
+        return ['the costume proof has not passed on the game asset']
+    game = proof['gameAsset']
+    known = {game['mesh']['asset']: game['mesh']['sha256'], game['skeleton']['asset']: game['skeleton']['sha256'],
+             **{name: row['sha256'] for name, row in game['textures'].items()}}
+    faults = [f'{name} is not in the proof' for name in found if name not in known]
+    faults += [f'{name} is missing' for name in known if name not in found]
+    mesh = game['mesh']['asset']
+    for name, digest_now in found.items():
+        if name in known and known[name] != digest_now:
+            if name == mesh and imported_md5 == proof['fbx']['md5']:
+                continue
+            faults.append(f'{name} is not the asset the costume proof read'
+                          + (f', and it was imported from an unproven file ({imported_md5})' if name == mesh else ''))
+    return faults
 
 
 def degrees_apart(a, b):
@@ -178,7 +203,8 @@ def main(argument=''):
             print('[HERO] put the former collision asset back', flush=True)
         return 1
     for steps in plan(argument):
-        if not launch(steps) or (steps == ['verify'] and not limbs_hold()):
+        extra = ['-EnablePlugins=GeometryScripting,MeshModelingToolset'] if 'export' in steps else []
+        if not launch(steps, extra=extra) or (steps == ['verify'] and not limbs_hold()):
             return 1
     return 0
 
@@ -259,6 +285,12 @@ def play_bounds(mesh):
 def flat(pose):
     t, q = pose.translation, pose.rotation
     return [round(v, 6) for v in (t.x, t.y, t.z, q.x, q.y, q.z, q.w)]
+
+
+def import_md5(path):
+    """MD5 of the file Unreal says it imported this asset from, as stored in the asset itself."""
+    record = json.loads(str(ue.EditorAssetLibrary.find_asset_data(path).get_tag_value('AssetImportData')))
+    return record[0]['FileMD5']
 
 
 def axes_drift(mesh):
@@ -453,6 +485,14 @@ def step_materials():
     say(f'{len(made)} material instances bound to {len(slots)} slots')
 
 
+def step_export():
+    """Write down what the saved mesh and textures hold, for costume_proof.py. Changes no asset."""
+    sys.path.insert(0, str(ROOT / 'tools/dcc/hero/character'))
+    import read_game_asset
+    data = read_game_asset.read(ROOT, FOLDER, ROOT / 'Content/Characters/HuaYan', POSES)
+    say(f"read {data['description']['vertices']} vertices and {data['description']['triangles']} triangles from {MESH}")
+
+
 def step_verify():
     mesh = load(f'{FOLDER}/{MESH}', ue.SkeletalMesh)
     editor = ue.get_editor_subsystem(ue.SkeletalMeshEditorSubsystem)
@@ -492,6 +532,12 @@ def step_verify():
     drift = axes_drift(mesh)
     need(not drift, 'joint axes differ from the approved skeleton: ' + drift)
     dump_poses(mesh)
+    content = ROOT / 'Content/Characters/HuaYan'
+    assets = {f.relative_to(ROOT).as_posix(): digest(f) for f in (content / f'{MESH}.uasset', content / f'{SKELETON}.uasset',
+                                                                  *sorted((content / 'Textures').glob('*.uasset')))}
+    source = import_md5(f'{FOLDER}/{MESH}')
+    proof = json.loads(PROOF.read_text(encoding='utf8')) if PROOF.is_file() else {}
+    faults.extend('costume: ' + fault for fault in unproven(proof, assets, source))
     settings = {}
     for name in texture_files():
         texture, want = load(f'{FOLDER}/Textures/{name}', ue.Texture2D), texture_settings(name)
@@ -506,8 +552,7 @@ def step_verify():
                 joints=dict(original=len(names) - len(hair), hair=hair, order=names), detailLevels=1,
                 vertices=editor.get_num_verts(mesh, 0), sectionSlots=sections, heightCm=round(2. * box.z, 3),
                 materials=bound, textures=settings, idleClipTrunkTurnDegrees=twist,
-                sourceSha256={p.name: digest(p) for p in (STAGE / 'SK_HuaYan.fbx', STAGE / 'SK_HuaYan_Collision.fbx',
-                                                         *texture_files().values())})
+                assetSha256=assets, meshImportedFromMd5=source, costumeProofSha256=digest(PROOF) if PROOF.is_file() else '')
     REPORT.write_text(json.dumps(data, indent=2) + '\n', encoding='utf8')
     if faults:
         raise RuntimeError('Verification failed: ' + '; '.join(faults))

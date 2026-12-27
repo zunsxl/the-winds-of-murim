@@ -19,7 +19,7 @@ class Plan(unittest.TestCase):
         self.assertEqual(hero.plan(""), [["mesh", "physics", "textures", "materials"], ["verify"]])
         self.assertEqual(hero.plan("verify,mesh"), [["mesh"], ["verify"]])
         self.assertEqual(hero.plan("materials"), [["materials"]])
-        self.assertEqual(hero.plan("axes"), [["axes"]])  # never part of a full run
+        self.assertEqual((hero.plan("axes"), hero.plan("export")), ([["axes"]], [["export"]]))  # never part of a full run
         with self.assertRaises(SystemExit):
             hero.plan("mesh,paint")
 
@@ -39,6 +39,7 @@ class Rotation(unittest.TestCase):
 
 
 class Sources(unittest.TestCase):
+    @unittest.skipUnless(hero.PINS.is_file(), "The pinned study is not here. Fetch ArtSource with Git LFS")
     def test_every_texture_is_pinned(self):
         pins = hero.pins()
         files = hero.texture_files()
@@ -47,6 +48,7 @@ class Sources(unittest.TestCase):
             self.assertIn(path.relative_to(ROOT).as_posix(), pins, name)
             self.assertEqual(path.stem, name)
 
+    @unittest.skipUnless(hero.PINS.is_file(), "The pinned study is not here. Fetch ArtSource with Git LFS")
     def test_a_changed_texture_stops_the_import(self):
         with mock.patch.object(hero, "digest", return_value="0" * 64), self.assertRaises(SystemExit) as stop:
             hero.check_sources()
@@ -68,31 +70,82 @@ class Sources(unittest.TestCase):
             self.assertIn(family, hero.TEXTURES)
 
 
+def proof_of(assets, md5="aa"):
+    names = iter(assets.items())
+    (mesh, mesh_sha), (skeleton, skeleton_sha) = next(names), next(names)
+    return {"passed": True, "errors": [], "fbx": {"md5": md5},
+            "gameAsset": {"mesh": {"asset": mesh, "sha256": mesh_sha}, "skeleton": {"asset": skeleton, "sha256": skeleton_sha},
+                          "textures": {name: {"sha256": sha} for name, sha in names}}}
+
+
+class Proven(unittest.TestCase):
+    ASSETS = {"SK": "1", "SKEL": "2", "T_a": "3"}
+
+    def test_the_asset_the_proof_read_passes_whatever_it_came_from(self):
+        self.assertEqual(hero.unproven(proof_of(self.ASSETS), self.ASSETS, "older file"), [])
+
+    def test_another_mesh_passes_only_if_imported_from_the_proven_file(self):
+        new = {**self.ASSETS, "SK": "9"}
+        self.assertEqual(hero.unproven(proof_of(self.ASSETS), new, "aa"), [])
+        self.assertEqual(len(hero.unproven(proof_of(self.ASSETS), new, "bb")), 1)
+
+    def test_changed_missing_and_unknown_assets_fail(self):
+        proof = proof_of(self.ASSETS)
+        self.assertEqual(len(hero.unproven(proof, {**self.ASSETS, "SKEL": "9"}, "aa")), 1)
+        self.assertEqual(len(hero.unproven(proof, {**self.ASSETS, "T_a": "9"}, "aa")), 1)
+        self.assertEqual(len(hero.unproven(proof, {"SK": "1", "SKEL": "2"}, "aa")), 1)
+        self.assertEqual(len(hero.unproven(proof, {**self.ASSETS, "T_b": "4"}, "aa")), 1)
+
+    def test_a_failed_or_missing_proof_fails(self):
+        self.assertTrue(hero.unproven({}, self.ASSETS, "aa"))
+        self.assertTrue(hero.unproven({**proof_of(self.ASSETS), "passed": False}, self.ASSETS, "aa"))
+
+
+FBX = hero.STAGE / "SK_HuaYan.fbx"
+CONTENT = ROOT / "Content/Characters/HuaYan"
+HAS_STAGING = FBX.is_file() and all(p.is_file() for p in hero.texture_files().values())
+HAS_CONTENT = (CONTENT / "SK_HuaYan.uasset").is_file()
+
+
+@unittest.skipUnless(PROOF.is_file(), "No costume_proof.json here. Fetch ArtSource with Git LFS to run this check")
 class Evidence(unittest.TestCase):
-    def test_costume_proof_covers_the_staged_rig(self):
-        proof = json.loads(PROOF.read_text(encoding="utf8"))
-        self.assertEqual(proof["errors"], [])
-        self.assertTrue(proof["passed"])
-        fbx = ROOT / "Staging/Characters/HuaYan/SK_HuaYan.fbx"
-        self.assertEqual(proof["sha256"][fbx.name], hero.digest(fbx))
-        for mesh in proof["meshes"].values():
-            self.assertLessEqual(mesh["maxPositionDeltaMm"], proof["limitMm"])
-            self.assertEqual((mesh["changedUvCorners"], mesh["changedSlots"], mesh["changedWeights"]["anywhereElse"]),
-                             (0, 0, 0))
-        self.assertEqual(proof["joints"]["kept"], hero.JOINTS)
+    def setUp(self):
+        self.proof = json.loads(PROOF.read_text(encoding="utf8"))
+
+    def test_the_proof_passed_and_refused_every_wrong_copy(self):
+        self.assertTrue(self.proof["passed"])
+        self.assertEqual(self.proof["errors"], [])
+        self.assertGreaterEqual(len(self.proof["wrongCopiesRefused"]), 9)
+        self.assertTrue(all(self.proof["wrongCopiesRefused"].values()), self.proof["wrongCopiesRefused"])
+        self.assertEqual(self.proof["joints"]["kept"], hero.JOINTS)
+        stored = self.proof["gameAsset"]["stored"]
+        self.assertEqual(stored["changedWeights"]["anywhereElse"], 0)
+        for side in ("againstApprovedBlend", "againstApprovedFbx"):
+            self.assertLessEqual(stored[side]["maxPositionDeltaMm"], self.proof["limitMm"])
+            self.assertEqual([stored[side][k] for k in ("changedUvFaces", "changedSlots", "unknownFaces")], [0, 0, 0])
+        self.assertEqual(len(self.proof["gameAsset"]["textures"]), 13)
+        self.assertEqual({row["changedPixels"] for row in self.proof["gameAsset"]["textures"].values()}, {0})
+
+    @unittest.skipUnless(HAS_STAGING, "Staging is not here. Fetch it with Git LFS to check the exported files")
+    def test_staged_files_are_the_proven_ones_and_name_no_folder(self):
+        self.assertEqual(self.proof["sha256"][FBX.name], hero.digest(FBX))
         for name in ("SK_HuaYan.fbx", "SK_HuaYan_Collision.fbx"):
             self.assertNotIn(str(Path.home()).encode(), (hero.STAGE / name).read_bytes(), name)
 
-    def test_reopened_assets_match_the_sources(self):
+    @unittest.skipUnless(HAS_CONTENT, "Content is not here. Fetch it with Git LFS to check the game assets")
+    def test_game_assets_are_the_proven_ones(self):
+        files = [CONTENT / "SK_HuaYan.uasset", CONTENT / "SKEL_HuaYan.uasset", *sorted((CONTENT / "Textures").glob("*.uasset"))]
+        found = {f.relative_to(ROOT).as_posix(): hero.digest(f) for f in files}
+        self.assertEqual(hero.unproven(self.proof, found, "not read here"), [])
+
+    @unittest.skipUnless(hero.REPORT.is_file(), "No unreal.json here. Fetch Staging or run the verify step")
+    def test_reopened_assets_are_the_proven_ones(self):
         report = json.loads(hero.REPORT.read_text(encoding="utf8"))
         self.assertEqual((report["validation"], report["faults"]), ("reopened", []))
         self.assertEqual(report["joints"]["original"], hero.JOINTS)
         self.assertEqual(set(report["materials"]), set(hero.SLOTS))
         self.assertTrue(report["limbGirth"]["passed"], report["limbGirth"]["worst"])
-        for name in ("SK_HuaYan.fbx", "SK_HuaYan_Collision.fbx"):
-            self.assertEqual(report["sourceSha256"][name], hero.digest(hero.STAGE / name), name)
-        for path in hero.texture_files().values():
-            self.assertEqual(report["sourceSha256"][path.name], hero.digest(path), path.name)
+        self.assertEqual(hero.unproven(self.proof, report["assetSha256"], report["meshImportedFromMd5"]), [])
 
 
 if __name__ == "__main__":

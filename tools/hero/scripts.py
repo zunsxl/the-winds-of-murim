@@ -317,6 +317,8 @@ def lone_pieces(city, meshes, count):
 OBSTACLES = {"crates": ("SM_Crate",), "tea-chest": ("SM_TeaChest_Full",), "stone-bench": ("SM_Bench_Stone",)}
 PIECES = {"stool": ("SM_Stool_Work", "SM_Stool_Square"), "tea chest": ("SM_TeaChest_Full",),
           "low table": ("SM_Table_Low",), "crates": ("SM_Crate",), "stone bench": ("SM_Bench_Stone",)}
+RUN_UP_CM = 90  # what a jog covers in the 0.25 s of its start and the 0.1 s after it, from when a snag counts, and a little
+REACH_CM = 34   # her capsule
 CORNER_ROOMS = {"4 m room": "D3-05_R2", "3 m room": "D3-33_R7"}  # 3.98 m and 2.93 m on their short sides
 
 
@@ -325,14 +327,29 @@ def corners(city, room_id):
     return enumerate(((x0, y0), (x1, y0), (x1, y1), (x0, y1)), 1)
 
 
-def crossing_line(edge, square, way, turn, angle, aside, before, after, **more):
+def meets_edge(angle):
+    """How far before a straight edge, along her way, the capsule first touches it."""
+    return REACH_CM / math.cos(math.radians(angle))
+
+
+def meets_piece(city, at, square, turn, angle, aside, pile):
+    """The same for a piece and what stands on or under it. A pallet under a crate reaches further out than the crate and
+    lies lower than the crate's own base. 0 when she passes beside it all."""
+    for metres in range(-300, 1, 3):
+        if city.ground.nearest(crossing(at, square, turn, angle, aside, metres), low=-60, only=pile)[0] < REACH_CM:
+            return -metres
+    return 0
+
+
+def crossing_line(edge, square, way, turn, angle, aside, before, after, meets=0.0, **more):
     """One line over an edge or a piece for measure.py, as stations every 15 cm. It may begin and end nearer, but never
-    nearer than `least`, and every station between has to be clear."""
+    nearer than `least`, and every station between has to be clear. She has to be under way before she `meets` what the
+    line is for. A start beside a crate once let her push against it for as long as she liked."""
     stations = []
     for metres in range(-before, after + 1, 15):
         x, y, z = crossing(edge, square, turn, angle, aside, metres)
         stations.append((metres, (x, y, height_on(way, (x, y)) if way else z)))
-    return {"stations": stations, "least": (75, 60), **more}
+    return {"stations": stations, "least": (max(75, meets + RUN_UP_CM), 60), **more}
 
 
 def candidates(city):
@@ -343,20 +360,23 @@ def candidates(city):
         ignore = ["SM_Door_Slide_120", "SM_Door_Slide_120_L"] if name == "sill" else []
         for turn, angle, aside in every_crossing():
             # 2.4 m between the jambs of the hall is too narrow for 60 degrees and 60 cm off centre: the jamb would come
-            # within 21 cm of a body that needs 34. There the widest offset that fits is used, and the test names it.
+            # within 21 cm of a body that needs 34. On the quay stair such a line has 75 cm of floor before the edge and
+            # needs 90. There the widest offset that fits is used, and the test names it.
             asides = [aside, *(math.copysign(less, aside) for less in (45, 40, 35, 30, 25, 20))] \
-                if name == "sill" and angle == 60 and aside else [aside]
+                if name in ("sill", "quay-stair-edge") and angle == 60 and aside else [aside]
+            # A quay step leads down and has more steps beyond it, so nothing touches her before her middle is over it.
+            meets = 0.0 if name == "quay-stair-edge" else meets_edge(angle)
             out[f"{name} {turn} {angle} {aside}"] = [
-                crossing_line(edge, square, way, turn, angle, real, 285, 165, within=35,
+                crossing_line(edge, square, way, turn, angle, real, 285, 165, meets, within=35,
                               keep={"ignore": ignore, "aside": int(real)}) for real in asides]
     for turn, angle, aside in every_crossing():
         out[f"quay-edge {turn} {angle} {aside}"] = [
-            crossing_line(edge, square, None, turn, angle, aside, 285, 165, within=35, keep={"ignore": []})
+            crossing_line(edge, square, None, turn, angle, aside, 285, 165, within=35, keep={"ignore": []})  # level planks
             for edge, square in pier_edges(city)]
     pads = kerbs(city)
     for turn, angle, aside in every_crossing():
         out[f"kerb {turn} {angle} {aside}"] = [
-            crossing_line(edge, square, None, turn, angle, aside, 165, 105, within=35, keep={"ignore": []})
+            crossing_line(edge, square, None, turn, angle, aside, 285, 105, meets_edge(angle), within=35, keep={"ignore": []})
             for edge, square in pads]
     for name, meshes in OBSTACLES.items():
         # No crate or chest has all 18 lines clear, so each line may use another piece of the same kind. At 60 degrees
@@ -364,19 +384,57 @@ def candidates(city):
         pieces = [(at, yaw, stacked(city, at)) for at, yaw in lone_pieces(city, meshes, 16)]
         for turn, angle, aside in every_crossing():
             out[f"{name} {turn} {angle} {aside}"] = [
-                crossing_line(at, yaw + quarter, None, turn, angle, aside, 165, 165, within=20, over=True,
+                crossing_line(at, yaw + quarter, None, turn, angle, aside, 300, 165,
+                              meets_piece(city, at, yaw + quarter, turn, angle, aside, pile), within=20, over=True,
                               keep={"ignore": pile, "piece": [round(v, 1) for v in at]})
                 for at, yaw, pile in pieces for quarter in (0, 90)]
+    return {**out, **other_candidates(city)}
+
+
+def other_candidates(city):
+    """Pieces to push against, the walks beside walls and the corners of the two rooms."""
+    out = {}
     for name, meshes in PIECES.items():
         out[f"push {name}"] = [
             {**crossing_line(at, yaw + quarter, None, 0, 0, 0, 120, 0, within=20, over=True), "least": (120, 0),
              "keep": {"ignore": stacked(city, at), "at": at, "way": (yaw + quarter) % 360}}
             for at, yaw in lone_pieces(city, meshes, 24) for quarter in (0, 90, 180, 270)]
+    out["beside wall end"] = [past_a_wall_end(city, "D5-19", -1, 1, 1.9), past_a_wall_end(city, "D5-17", -1, 1, 2.3)]
+    out["beside post"] = past_a_post(city)
     for room_id in CORNER_ROOMS.values():
         for index, corner in corners(city, room_id):
             out[f"corner {room_id} {index}"] = [
                 {"stations": [(0, at)], "least": (0, 0), "within": 20, "keep": {"ignore": []}}
                 for at in city.corner_starts(room_id, *corner)[:120]]
+    return out
+
+
+def past(at, way, before, after):
+    """A straight line of fixed length for the walks beside walls. She has to run all of it, so it is never cut shorter."""
+    return {"stations": [(m, crossing(at, way, 0, 0, 0, m)) for m in range(-before, after + 1, 15)],
+            "least": (before, after), "within": 20, "keep": {"ignore": []}}
+
+
+def past_a_wall_end(city, lot_id, out, side, off):
+    """Along the front or back of a house, `off` metres from it, 1.95 m before its corner to 3 m past it. With the view
+    away from the house the lens stands against the wall, and in the open once she is past the corner."""
+    lot = city.lots[lot_id]
+    ground = lot["approach"]["to"][2] if (out < 0) == (lot["door"] == "N") else lot["pad"]["h"]
+    corner_at, on = (ue(*lot_to_plan(lot, side * (lot["w"] / 2 + more), out * (lot["d"] / 2 + off)), ground) for more in (0, 1))
+    return past(corner_at, heading(corner_at, on), 195, 300)
+
+
+def past_a_post(city):
+    """The landing lamps, posts 40 cm wide. She runs 3.5 m in front of one, so that the lens goes straight through it."""
+    out = []
+    for row in city.ground.rows:
+        if row["mesh"] == "SM_LandingLamp":
+            for turned in range(0, 360, 30):
+                view = math.radians(row["yaw"] + turned)
+                ahead, right = (math.cos(view), math.sin(view)), (-math.sin(view), math.cos(view))
+                x, y, z = row["at"]
+                middle = (x + 350 * ahead[0] - 75 * right[0], y + 350 * ahead[1] - 75 * right[1], z)
+                out.append(past(middle, row["yaw"] + turned + 90, 195, 225))
     return out
 
 
@@ -470,13 +528,17 @@ def pt41(city):
             name = f"{room.partition('_')[0]}-{gait}"
             doors.steps += [op("return_to_title"), *Script("x").steps]  # every door is shut again
             doors.log(f"PT-41-door-{name}", place(line[0], heading(*line[:2])),
-                      [walk_line(line, gait, doorWithinCm=330), hold(0.6, gait=gait), walk_line(line[::-1], gait),
-                       hold(0.4, gait=gait)], ("walkway", {"subject": f"door and porch {name}", "stairs": True}))
+                      # Inside, the view turns round while she stands. So the walk out begins like any other start.
+                      [walk_line(line, gait, doorWithinCm=330), hold(0.4, gait=gait), hold(1.0, gait=gait, lookYawDegPerSec=180),
+                       hold(0.2, gait=gait), walk_line(line[::-1], gait), hold(0.4, gait=gait)],
+                      ("walkway", {"subject": f"door and porch {name}", "stairs": True}),
+                      ("snagging", {"subject": f"through the door {name}"}))
         for flight, up in (("public", city.stairs), ("indoor", city.flight("warehouse"))):
             for way, points in (("up", up), ("down", up[::-1])):
                 stairs.log(f"PT-41-{flight}-{way}-{gait}", place(points[0], heading(*points[:2])),
                            [walk_line(points, gait), hold(0.4, gait=gait)],
-                           ("walkway", {"subject": f"{flight} {way} {gait}", "stairs": True}))
+                           ("walkway", {"subject": f"{flight} {way} {gait}", "stairs": True}),
+                           ("snagging", {"subject": f"{flight} {way} {gait}"}))
     return [doors, stairs]
 
 
@@ -576,7 +638,30 @@ def pt47(city):
           [hold(1.5, 1), hold(1, 1, lookYawDegPerSec=15), hold(1, 1, lookYawDegPerSec=-15, lookPitchDegPerSec=-6),
            hold(1.2, 1, gait="sprint"), hold(1), hold(1.5, -1), hold(1, lookYawDegPerSec=60), hold(0.5)])
     s.data["across"] = [{"rule": "same_path", "log": "PT-47-path.json"}]
-    return [s]
+    return [s, pt47_beside_walls(city)]
+
+
+def pt47_beside_walls(city):
+    """The same comparison where walls and a post move the lens: fixed keys, no route to steer by, in whole thirtieths of a
+    second. Past the corner of a house and back, past a post and back, and through a door and back."""
+    s, asked = Script("PT-47-walls"), []
+    for name, seconds, params in (("wall-end", 1.3, {"pulls": 2}), ("post", 1.1, {"passes": 2})):
+        a, b = city.spots[f"beside {name.replace('-', ' ')}"]["points"]
+        s.log(f"PT-47-{name}", place(a, heading(a, b) - 90),  # she goes to the right of the view, and back to the left
+              [hold(seconds, 0, 1), hold(1.4), hold(seconds, 0, -1), hold(1.4)])
+        asked.append((name, params))
+    _, sill, middle = city.through_door(ROOM)
+    porch, way = along(sill, middle, -2.0), heading(sill, middle)
+    # From the porch, clear of the shut leaf, she walks 4.2 m to 2.2 m inside. Looking straight in, the lens has the
+    # doorway behind it. 45 degrees to the left of that a wall stops it half way, so the view is pulled in and let go twice.
+    aside = [hold(0.5, gait="walk", lookYawDegPerSec=-90), hold(0.4, gait="walk"),
+             hold(0.5, gait="walk", lookYawDegPerSec=90), hold(1.6, gait="walk")]
+    s.log("PT-47-door", [*place(porch, way), op("hero_door"), hold(1.6), *place(porch, way)],
+          [hold(3.0, 1, gait="walk"), hold(0.6, gait="walk"), *aside, *aside, hold(3.0, -1, gait="walk"),
+           hold(1.0, gait="walk")])
+    asked.append(("door", {"pulls": 2}))
+    s.data["across"] = [{"rule": "same_path", "log": f"PT-47-{name}.json", "params": params} for name, params in asked]
+    return s
 
 
 def pt48(city):
