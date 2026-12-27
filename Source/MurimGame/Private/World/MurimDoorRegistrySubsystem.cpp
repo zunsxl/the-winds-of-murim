@@ -118,12 +118,22 @@ void UMurimDoorRegistrySubsystem::UnregisterDoor(AMurimDoorActor* Door)
 void UMurimDoorRegistrySubsystem::StepAllDoors(float DeltaSeconds, bool bPaused, AMurimGhostCamera* ActiveCamera,
                                                double DoorNudgeMarginCm)
 {
+	ForEachDoor([&](AMurimDoorActor& Door) { Door.StepDoor(DeltaSeconds, bPaused, ActiveCamera, DoorNudgeMarginCm); });
+}
+
+void UMurimDoorRegistrySubsystem::StepAllDoors(float DeltaSeconds, bool bPaused, const FMurimDoorBody& Body)
+{
+	ForEachDoor([&](AMurimDoorActor& Door) { Door.StepDoor(DeltaSeconds, bPaused, Body); });
+}
+
+void UMurimDoorRegistrySubsystem::ForEachDoor(TFunctionRef<void(AMurimDoorActor&)> Visit)
+{
 	bool bHasStale = false;
 	for (const TWeakObjectPtr<AMurimDoorActor>& Ptr : RegisteredDoors)
 	{
 		if (AMurimDoorActor* Door = Ptr.Get())
 		{
-			Door->StepDoor(DeltaSeconds, bPaused, ActiveCamera, DoorNudgeMarginCm);
+			Visit(*Door);
 		}
 		else
 		{

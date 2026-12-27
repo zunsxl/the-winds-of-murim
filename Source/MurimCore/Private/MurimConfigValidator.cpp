@@ -274,6 +274,107 @@ FMurimConfigValidationResult MurimConfigValidator::ValidateGhostCameraConfig(FMu
 	return Result;
 }
 
+FMurimConfigValidationResult MurimConfigValidator::ValidateHeroMovementConfig(FMurimHeroMovementConfig& InOutConfig)
+{
+	FMurimHeroMovementConfig& C = InOutConfig;
+	FMurimConfigValidationResult Result;
+	RequireSchemaV1(C.SchemaVersion, TEXT("HeroMovement.SchemaVersion"), Result);
+	RequireFiniteRange(C.HeroHeightCm, 140.0, 210.0, TEXT("HeroMovement.HeroHeightCm"), Result);
+	RequireFiniteRange(C.CapsuleRadiusCm, 20.0, 40.0, TEXT("HeroMovement.CapsuleRadiusCm"), Result);
+	RequireFiniteRange(C.CapsuleHalfHeightCm, 80.0, 100.0, TEXT("HeroMovement.CapsuleHalfHeightCm"), Result);
+	RequireFiniteRange(C.WalkSpeedCmPerSec, 80.0, 220.0, TEXT("HeroMovement.WalkSpeedCmPerSec"), Result);
+	RequireFiniteRange(C.JogSpeedCmPerSec, 220.0, 500.0, TEXT("HeroMovement.JogSpeedCmPerSec"), Result);
+	RequireFiniteRange(C.SprintSpeedCmPerSec, 500.0, 670.0, TEXT("HeroMovement.SprintSpeedCmPerSec"), Result);
+	RequireFiniteRange(C.WalkStepsPerSec, 1.2, 2.6, TEXT("HeroMovement.WalkStepsPerSec"), Result);
+	RequireFiniteRange(C.JogStepsPerSec, 2.2, 3.6, TEXT("HeroMovement.JogStepsPerSec"), Result);
+	RequireFiniteRange(C.SprintStepsPerSec, 3.0, 4.6, TEXT("HeroMovement.SprintStepsPerSec"), Result);
+	RequireFiniteRange(C.WalkStartSec, 0.05, 0.6, TEXT("HeroMovement.WalkStartSec"), Result);
+	RequireFiniteRange(C.JogStartSec, 0.05, 0.6, TEXT("HeroMovement.JogStartSec"), Result);
+	RequireFiniteRange(C.SprintStartSec, 0.1, 0.8, TEXT("HeroMovement.SprintStartSec"), Result);
+	RequireFiniteRange(C.WalkStopSec, 0.05, 0.6, TEXT("HeroMovement.WalkStopSec"), Result);
+	RequireFiniteRange(C.JogStopSec, 0.05, 0.6, TEXT("HeroMovement.JogStopSec"), Result);
+	RequireFiniteRange(C.SprintStopSec, 0.05, 0.6, TEXT("HeroMovement.SprintStopSec"), Result);
+	RequireFiniteRange(C.GaitChangeSec, 0.2, 0.4, TEXT("HeroMovement.GaitChangeSec"), Result);
+	RequireFiniteRange(C.PivotMinAngleDeg, 90.0, 170.0, TEXT("HeroMovement.PivotMinAngleDeg"), Result);
+	RequireFiniteRange(C.SprintReverseSec, 0.4, 1.0, TEXT("HeroMovement.SprintReverseSec"), Result);
+	RequireFiniteRange(C.WalkTurnDegPerSec, 90.0, 1440.0, TEXT("HeroMovement.WalkTurnDegPerSec"), Result);
+	RequireFiniteRange(C.JogTurnDegPerSec, 90.0, 1440.0, TEXT("HeroMovement.JogTurnDegPerSec"), Result);
+	RequireFiniteRange(C.SprintTurnDegPerSec, 90.0, 1440.0, TEXT("HeroMovement.SprintTurnDegPerSec"), Result);
+	RequireFiniteRange(C.TorsoLeadSec, 0.0, 0.4, TEXT("HeroMovement.TorsoLeadSec"), Result);
+	RequireFiniteRange(C.TorsoLeadMaxDeg, 0.0, 60.0, TEXT("HeroMovement.TorsoLeadMaxDeg"), Result);
+	RequireFiniteRange(C.MaxStepHeightCm, 20.0, 45.0, TEXT("HeroMovement.MaxStepHeightCm"), Result);
+	RequireFiniteRange(C.MaxWalkableSlopeDeg, 30.0, 60.0, TEXT("HeroMovement.MaxWalkableSlopeDeg"), Result);
+	RequireFiniteRange(C.JumpHeightCm, 20.0, 100.0, TEXT("HeroMovement.JumpHeightCm"), Result);
+	RequireFiniteRange(C.JumpAirTimeSec, 0.3, 1.2, TEXT("HeroMovement.JumpAirTimeSec"), Result);
+	RequireFiniteRange(C.JumpBufferSec, 0.0, 0.3, TEXT("HeroMovement.JumpBufferSec"), Result);
+	RequireFiniteRange(C.JumpCoyoteSec, 0.0, 0.3, TEXT("HeroMovement.JumpCoyoteSec"), Result);
+	RequireFiniteRange(C.AirControlCmPerSec2, 0.0, 2000.0, TEXT("HeroMovement.AirControlCmPerSec2"), Result);
+	RequireFiniteRange(C.LandSec, 0.05, 0.4, TEXT("HeroMovement.LandSec"), Result);
+	RequireFiniteRange(C.StairWalkTreadsPerStep, 1.0, 3.0, TEXT("HeroMovement.StairWalkTreadsPerStep"), Result);
+	RequireFiniteRange(C.StairJogTreadsPerStep, 1.0, 3.0, TEXT("HeroMovement.StairJogTreadsPerStep"), Result);
+	RequireFiniteRange(C.StairSprintTreadsPerStep, 1.0, 4.0, TEXT("HeroMovement.StairSprintTreadsPerStep"), Result);
+	RequireFiniteRange(C.StairWalkStepsPerSec, 1.0, 3.0, TEXT("HeroMovement.StairWalkStepsPerSec"), Result);
+	RequireFiniteRange(C.StairJogStepsPerSec, 2.0, 4.0, TEXT("HeroMovement.StairJogStepsPerSec"), Result);
+	RequireFiniteRange(C.StairSprintStepsPerSec, 2.5, 5.0, TEXT("HeroMovement.StairSprintStepsPerSec"), Result);
+	RequireFiniteRange(C.StairMinRiseCm, 4.0, 15.0, TEXT("HeroMovement.StairMinRiseCm"), Result);
+	RequireFiniteRange(C.StairMaxRiseCm, 15.0, 30.0, TEXT("HeroMovement.StairMaxRiseCm"), Result);
+	RequireFiniteRange(C.StairMinTreadCm, 10.0, 30.0, TEXT("HeroMovement.StairMinTreadCm"), Result);
+	RequireFiniteRange(C.StairMaxTreadCm, 30.0, 120.0, TEXT("HeroMovement.StairMaxTreadCm"), Result);
+	RequireFiniteRange(C.DoorReachCm, 100.0, 600.0, TEXT("HeroMovement.DoorReachCm"), Result);
+	RequireVec3Finite(C.StartFeetCm, TEXT("HeroMovement.StartFeetCm"), Result);
+	RequireFiniteRange(C.StartYawDeg, -360.0, 360.0, TEXT("HeroMovement.StartYawDeg"), Result);
+	if (!Result.bValid)
+	{
+		C = FMurimHeroMovementConfig{};
+	}
+	return Result;
+}
+
+FMurimConfigValidationResult MurimConfigValidator::ValidateHeroCameraConfig(FMurimHeroCameraConfig& InOutConfig)
+{
+	FMurimHeroCameraConfig& C = InOutConfig;
+	FMurimConfigValidationResult Result;
+	RequireSchemaV1(C.SchemaVersion, TEXT("HeroCamera.SchemaVersion"), Result);
+	for (const FMurimHeroCameraFraming* Framing : {&C.Explore, &C.Sprint, &C.Room})
+	{
+		// Trailing comes on top of the resting distance and the total may not pass the limit.
+		RequireFiniteRange(Framing->DistanceCm, 150.0, C.MaxDistanceCm - C.MaxTrailCm, TEXT("HeroCamera.DistanceCm"),
+		                   Result);
+		RequireFiniteRange(Framing->SideOffsetCm, 0.0, 120.0, TEXT("HeroCamera.SideOffsetCm"), Result);
+		RequireFiniteRange(Framing->FollowHeightCm, 100.0, 170.0, TEXT("HeroCamera.FollowHeightCm"), Result);
+		RequireFiniteRange(Framing->RestPitchDeg, -20.0, 10.0, TEXT("HeroCamera.RestPitchDeg"), Result);
+	}
+	RequireFiniteRange(C.FovDeg, C.MinFovDeg, C.MaxFovDeg, TEXT("HeroCamera.FovDeg"), Result);
+	RequireFiniteRange(C.MinFovDeg, 50.0, 75.0, TEXT("HeroCamera.MinFovDeg"), Result);
+	RequireFiniteRange(C.MaxFovDeg, 75.0, 110.0, TEXT("HeroCamera.MaxFovDeg"), Result);
+	RequireFiniteRange(C.MinPitchDeg, -89.0, -30.0, TEXT("HeroCamera.MinPitchDeg"), Result);
+	RequireFiniteRange(C.MaxPitchDeg, 20.0, 89.0, TEXT("HeroCamera.MaxPitchDeg"), Result);
+	RequireFiniteRange(C.MouseDegPerCount, 0.01, 5.0, TEXT("HeroCamera.MouseDegPerCount"), Result);
+	RequireFiniteRange(C.MaxTrailCm, 0.0, 100.0, TEXT("HeroCamera.MaxTrailCm"), Result);
+	RequireFiniteRange(C.MaxDistanceCm, 300.0, 600.0, TEXT("HeroCamera.MaxDistanceCm"), Result);
+	RequireFiniteRange(C.MinDistanceScale, 0.5, 1.0, TEXT("HeroCamera.MinDistanceScale"), Result);
+	RequireFiniteRange(C.MaxDistanceScale, 1.0, 1.5, TEXT("HeroCamera.MaxDistanceScale"), Result);
+	RequireFiniteRange(C.DistanceChangeSec, 0.6, 0.8, TEXT("HeroCamera.DistanceChangeSec"), Result);
+	RequireFiniteRange(C.DistanceReverseWaitSec, 0.0, 2.0, TEXT("HeroCamera.DistanceReverseWaitSec"), Result);
+	RequireFiniteRange(C.ProbeRadiusCm, 17.0, 20.0, TEXT("HeroCamera.ProbeRadiusCm"), Result);
+	RequireFiniteRange(C.ClearWaitSec, 0.0, 1.0, TEXT("HeroCamera.ClearWaitSec"), Result);
+	RequireFiniteRange(C.ReturnSec, 0.1, 2.0, TEXT("HeroCamera.ReturnSec"), Result);
+	RequireFiniteRange(C.CloseDistanceCm, 80.0, 250.0, TEXT("HeroCamera.CloseDistanceCm"), Result);
+	RequireFiniteRange(C.CloseFollowHeightCm, 120.0, 170.0, TEXT("HeroCamera.CloseFollowHeightCm"), Result);
+	RequireFiniteRange(C.FadeStartCm, 50.0, 150.0, TEXT("HeroCamera.FadeStartCm"), Result);
+	RequireFiniteRange(C.FadeEndCm, 20.0, 90.0, TEXT("HeroCamera.FadeEndCm"), Result);
+	RequireFiniteRange(C.FollowLateralLagSec, 0.0, 0.2, TEXT("HeroCamera.FollowLateralLagSec"), Result);
+	RequireFiniteRange(C.FollowVerticalLagSec, 0.0, 0.4, TEXT("HeroCamera.FollowVerticalLagSec"), Result);
+	RequireFiniteRange(C.RecenterWaitSec, 1.5, 5.0, TEXT("HeroCamera.RecenterWaitSec"), Result);
+	RequireFiniteRange(C.RecenterDegPerSec, 5.0, 90.0, TEXT("HeroCamera.RecenterDegPerSec"), Result);
+	RequireFiniteRange(C.ShoulderSwapSec, 0.1, 1.5, TEXT("HeroCamera.ShoulderSwapSec"), Result);
+	if (!Result.bValid)
+	{
+		C = FMurimHeroCameraConfig{};
+	}
+	return Result;
+}
+
 FMurimConfigValidationResult MurimConfigValidator::ValidateClockConfig(FMurimClockConfig& InOutConfig)
 {
 	FMurimConfigValidationResult Result;

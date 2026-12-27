@@ -1,0 +1,522 @@
+{
+ "engine": "5.8.4-58902052+++UE5+Release-5.8",
+ "limit_cm": 0.1,
+ "limit_deg": 0.5,
+ "compared": "component space, turn away from the rest pose of the mesh",
+ "faults": [],
+ "clips": [
+  {
+   "asset": "A_HuaYan_Walk",
+   "keys": 64,
+   "seconds": 1.05,
+   "sampled_keys": 9,
+   "joints": 89,
+   "raw": {
+    "cm": 0.0001,
+    "cm_at": "ball_r at key 39",
+    "deg": 0.0029,
+    "deg_at": "ball_l at key 16"
+   },
+   "compressed": {
+    "cm": 0.0082,
+    "cm_at": "ball_r at key 63",
+    "deg": 0.172,
+    "deg_at": "upperarm_twist_02_r at key 16"
+   }
+  },
+  {
+   "asset": "A_HuaYan_Jog",
+   "keys": 41,
+   "seconds": 0.6667,
+   "sampled_keys": 9,
+   "joints": 89,
+   "raw": {
+    "cm": 0.0001,
+    "cm_at": "ball_r at key 15",
+    "deg": 0.0004,
+    "deg_at": "index_02_r at key 15"
+   },
+   "compressed": {
+    "cm": 0.0079,
+    "cm_at": "ball_l at key 10",
+    "deg": 0.1651,
+    "deg_at": "thigh_twist_02_r at key 25"
+   }
+  },
+  {
+   "asset": "A_HuaYan_Sprint",
+   "keys": 33,
+   "seconds": 0.5333,
+   "sampled_keys": 9,
+   "joints": 89,
+   "raw": {
+    "cm": 0.0002,
+    "cm_at": "ball_r at key 16",
+    "deg": 0.0008,
+    "deg_at": "ring_01_r at key 28"
+   },
+   "compressed": {
+    "cm": 0.0089,
+    "cm_at": "ik_foot_l at key 4",
+    "deg": 0.1577,
+    "deg_at": "calf_twist_02_l at key 12"
+   }
+  },
+  {
+   "asset": "A_HuaYan_StairUpWalk",
+   "keys": 61,
+   "seconds": 1.0,
+   "sampled_keys": 9,
+   "joints": 89,
+   "raw": {
+    "cm": 0.0001,
+    "cm_at": "index_03_r at key 45",
+    "deg": 0.008,
+    "deg_at": "thigh_twist_01_l at key 52"
+   },
+   "compressed": {
+    "cm": 0.009,
+    "cm_at": "ball_r at key 52",
+    "deg": 0.1565,
+    "deg_at": "calf_twist_02_r at key 45"
+   }
+  },
+  {
+   "asset": "A_HuaYan_StairDownWalk",
+   "keys": 61,
+   "seconds": 1.0,
+   "sampled_keys": 9,
+   "joints": 89,
+   "raw": {
+    "cm": 0.0001,
+    "cm_at": "middle_03_r at key 22",
+    "deg": 0.0003,
+    "deg_at": "calf_twist_01_r at key 15"
+   },
+   "compressed": {
+    "cm": 0.0068,
+    "cm_at": "ring_01_l at key 0",
+    "deg": 0.1618,
+    "deg_at": "thigh_twist_01_r at key 22"
+   }
+  },
+  {
+   "asset": "A_HuaYan_StairUpJog",
+   "keys": 41,
+   "seconds": 0.6667,
+   "sampled_keys": 9,
+   "joints": 89,
+   "raw": {
+    "cm": 0.0001,
+    "cm_at": "ring_03_r at key 15",
+    "deg": 0.0004,
+    "deg_at": "ring_03_r at key 5"
+   },
+   "compressed": {
+    "cm": 0.0078,
+    "cm_at": "ik_hand_l at key 30",
+    "deg": 0.164,
+    "deg_at": "thigh_twist_01_l at key 25"
+   }
+  },
+  {
+   "asset": "A_HuaYan_StairDownJog",
+   "keys": 41,
+   "seconds": 0.6667,
+   "sampled_keys": 9,
+   "joints": 89,
+   "raw": {
+    "cm": 0.0002,
+    "cm_at": "ball_r at key 15",
+    "deg": 0.0004,
+    "deg_at": "pinky_01_r at key 0"
+   },
+   "compressed": {
+    "cm": 0.0082,
+    "cm_at": "ball_l at key 30",
+    "deg": 0.1458,
+    "deg_at": "calf_twist_02_l at key 5"
+   }
+  },
+  {
+   "asset": "A_HuaYan_StairUpSprint",
+   "keys": 33,
+   "seconds": 0.5333,
+   "sampled_keys": 9,
+   "joints": 89,
+   "raw": {
+    "cm": 0.0001,
+    "cm_at": "middle_02_r at key 12",
+    "deg": 0.0027,
+    "deg_at": "thigh_twist_01_l at key 12"
+   },
+   "compressed": {
+    "cm": 0.0091,
+    "cm_at": "ball_l at key 24",
+    "deg": 0.1546,
+    "deg_at": "thigh_twist_01_r at key 20"
+   }
+  },
+  {
+   "asset": "A_HuaYan_StairDownSprint",
+   "keys": 33,
+   "seconds": 0.5333,
+   "sampled_keys": 9,
+   "joints": 89,
+   "raw": {
+    "cm": 0.0002,
+    "cm_at": "ball_r at key 12",
+    "deg": 0.0006,
+    "deg_at": "ring_01_r at key 28"
+   },
+   "compressed": {
+    "cm": 0.0095,
+    "cm_at": "ik_hand_l at key 12",
+    "deg": 0.179,
+    "deg_at": "upperarm_twist_01_l at key 4"
+   }
+  },
+  {
+   "asset": "A_HuaYan_Idle",
+   "keys": 481,
+   "seconds": 8.0,
+   "sampled_keys": 9,
+   "joints": 89,
+   "raw": {
+    "cm": 0.0001,
+    "cm_at": "index_03_r at key 120",
+    "deg": 0.0003,
+    "deg_at": "thumb_03_r at key 60"
+   },
+   "compressed": {
+    "cm": 0.0092,
+    "cm_at": "middle_03_l at key 0",
+    "deg": 0.1812,
+    "deg_at": "upperarm_twist_02_r at key 300"
+   }
+  },
+  {
+   "asset": "A_HuaYan_IdleShift",
+   "keys": 211,
+   "seconds": 3.5,
+   "sampled_keys": 9,
+   "joints": 89,
+   "raw": {
+    "cm": 0.0001,
+    "cm_at": "ring_03_r at key 52",
+    "deg": 0.0006,
+    "deg_at": "upperarm_twist_02_r at key 26"
+   },
+   "compressed": {
+    "cm": 0.009,
+    "cm_at": "ball_r at key 0",
+    "deg": 0.125,
+    "deg_at": "upperarm_twist_02_l at key 79"
+   }
+  },
+  {
+   "asset": "A_HuaYan_JogStart",
+   "keys": 41,
+   "seconds": 0.6667,
+   "sampled_keys": 9,
+   "joints": 89,
+   "raw": {
+    "cm": 0.0002,
+    "cm_at": "ring_03_r at key 5",
+    "deg": 0.0004,
+    "deg_at": "index_02_r at key 25"
+   },
+   "compressed": {
+    "cm": 0.0078,
+    "cm_at": "ik_hand_l at key 35",
+    "deg": 0.2267,
+    "deg_at": "index_03_l at key 10"
+   }
+  },
+  {
+   "asset": "A_HuaYan_SprintStart",
+   "keys": 58,
+   "seconds": 0.95,
+   "sampled_keys": 9,
+   "joints": 89,
+   "raw": {
+    "cm": 0.0001,
+    "cm_at": "ring_03_r at key 28",
+    "deg": 0.0003,
+    "deg_at": "thumb_03_r at key 28"
+   },
+   "compressed": {
+    "cm": 0.0098,
+    "cm_at": "ball_r at key 21",
+    "deg": 0.1553,
+    "deg_at": "thigh_twist_01_r at key 50"
+   }
+  },
+  {
+   "asset": "A_HuaYan_JogStopL",
+   "keys": 67,
+   "seconds": 1.1,
+   "sampled_keys": 9,
+   "joints": 89,
+   "raw": {
+    "cm": 0.0001,
+    "cm_at": "middle_03_l at key 33",
+    "deg": 0.0003,
+    "deg_at": "thigh_twist_01_r at key 16"
+   },
+   "compressed": {
+    "cm": 0.0127,
+    "cm_at": "middle_03_l at key 33",
+    "deg": 0.1672,
+    "deg_at": "ball_l at key 33"
+   }
+  },
+  {
+   "asset": "A_HuaYan_JogStopR",
+   "keys": 67,
+   "seconds": 1.1,
+   "sampled_keys": 9,
+   "joints": 89,
+   "raw": {
+    "cm": 0.0001,
+    "cm_at": "ball_r at key 0",
+    "deg": 0.0006,
+    "deg_at": "upperarm_twist_02_r at key 33"
+   },
+   "compressed": {
+    "cm": 0.0094,
+    "cm_at": "ball_r at key 16",
+    "deg": 0.1738,
+    "deg_at": "thigh_twist_01_l at key 8"
+   }
+  },
+  {
+   "asset": "A_HuaYan_SprintStopL",
+   "keys": 76,
+   "seconds": 1.25,
+   "sampled_keys": 9,
+   "joints": 89,
+   "raw": {
+    "cm": 0.0001,
+    "cm_at": "ball_r at key 38",
+    "deg": 0.016,
+    "deg_at": "ball_r at key 47"
+   },
+   "compressed": {
+    "cm": 0.0089,
+    "cm_at": "middle_03_l at key 38",
+    "deg": 0.1491,
+    "deg_at": "thigh_twist_01_r at key 38"
+   }
+  },
+  {
+   "asset": "A_HuaYan_SprintStopR",
+   "keys": 76,
+   "seconds": 1.25,
+   "sampled_keys": 9,
+   "joints": 89,
+   "raw": {
+    "cm": 0.0001,
+    "cm_at": "thumb_03_r at key 19",
+    "deg": 0.016,
+    "deg_at": "ball_l at key 47"
+   },
+   "compressed": {
+    "cm": 0.0098,
+    "cm_at": "middle_03_l at key 28",
+    "deg": 0.153,
+    "deg_at": "thigh_twist_01_l at key 66"
+   }
+  },
+  {
+   "asset": "A_HuaYan_PivotL",
+   "keys": 40,
+   "seconds": 0.65,
+   "sampled_keys": 9,
+   "joints": 89,
+   "raw": {
+    "cm": 0.0002,
+    "cm_at": "ball_r at key 0",
+    "deg": 0.0035,
+    "deg_at": "pinky_02_r at key 10"
+   },
+   "compressed": {
+    "cm": 0.0072,
+    "cm_at": "middle_01_r at key 5",
+    "deg": 0.1505,
+    "deg_at": "thigh_twist_02_r at key 34"
+   }
+  },
+  {
+   "asset": "A_HuaYan_PivotR",
+   "keys": 40,
+   "seconds": 0.65,
+   "sampled_keys": 9,
+   "joints": 89,
+   "raw": {
+    "cm": 0.0002,
+    "cm_at": "ball_r at key 5",
+    "deg": 0.0029,
+    "deg_at": "head at key 0"
+   },
+   "compressed": {
+    "cm": 0.0083,
+    "cm_at": "ball_l at key 5",
+    "deg": 0.1389,
+    "deg_at": "upperarm_twist_02_r at key 34"
+   }
+  },
+  {
+   "asset": "A_HuaYan_TurnL90",
+   "keys": 43,
+   "seconds": 0.7,
+   "sampled_keys": 9,
+   "joints": 89,
+   "raw": {
+    "cm": 0.0006,
+    "cm_at": "ball_r at key 37",
+    "deg": 0.0006,
+    "deg_at": "ring_01_l at key 37"
+   },
+   "compressed": {
+    "cm": 0.009,
+    "cm_at": "ball_r at key 42",
+    "deg": 0.1565,
+    "deg_at": "ball_r at key 10"
+   }
+  },
+  {
+   "asset": "A_HuaYan_TurnR90",
+   "keys": 43,
+   "seconds": 0.7,
+   "sampled_keys": 9,
+   "joints": 89,
+   "raw": {
+    "cm": 0.0006,
+    "cm_at": "ball_r at key 42",
+    "deg": 0.0006,
+    "deg_at": "pinky_03_r at key 42"
+   },
+   "compressed": {
+    "cm": 0.0098,
+    "cm_at": "ik_foot_l at key 26",
+    "deg": 0.1763,
+    "deg_at": "upperarm_twist_02_r at key 10"
+   }
+  },
+  {
+   "asset": "A_HuaYan_TurnL180",
+   "keys": 61,
+   "seconds": 1.0,
+   "sampled_keys": 9,
+   "joints": 89,
+   "raw": {
+    "cm": 0.0008,
+    "cm_at": "head at key 15",
+    "deg": 0.0088,
+    "deg_at": "spine_03 at key 0"
+   },
+   "compressed": {
+    "cm": 0.0084,
+    "cm_at": "middle_03_l at key 8",
+    "deg": 0.1661,
+    "deg_at": "upperarm_twist_01_r at key 45"
+   }
+  },
+  {
+   "asset": "A_HuaYan_TurnR180",
+   "keys": 61,
+   "seconds": 1.0,
+   "sampled_keys": 9,
+   "joints": 89,
+   "raw": {
+    "cm": 0.0022,
+    "cm_at": "ball_r at key 0",
+    "deg": 0.0026,
+    "deg_at": "head at key 0"
+   },
+   "compressed": {
+    "cm": 0.0083,
+    "cm_at": "ball_l at key 52",
+    "deg": 0.1541,
+    "deg_at": "upperarm_twist_01_r at key 52"
+   }
+  },
+  {
+   "asset": "A_HuaYan_JumpRise",
+   "keys": 21,
+   "seconds": 0.3333,
+   "sampled_keys": 9,
+   "joints": 89,
+   "raw": {
+    "cm": 0.0002,
+    "cm_at": "middle_02_r at key 10",
+    "deg": 0.0117,
+    "deg_at": "ball_r at key 8"
+   },
+   "compressed": {
+    "cm": 0.0098,
+    "cm_at": "index_03_l at key 15",
+    "deg": 0.1817,
+    "deg_at": "lowerarm_twist_02_r at key 10"
+   }
+  },
+  {
+   "asset": "A_HuaYan_JumpRiseStand",
+   "keys": 21,
+   "seconds": 0.3333,
+   "sampled_keys": 9,
+   "joints": 89,
+   "raw": {
+    "cm": 0.0001,
+    "cm_at": "ring_03_r at key 15",
+    "deg": 0.0007,
+    "deg_at": "upperarm_twist_02_r at key 0"
+   },
+   "compressed": {
+    "cm": 0.0097,
+    "cm_at": "index_03_l at key 12",
+    "deg": 0.1577,
+    "deg_at": "lowerarm_twist_02_l at key 2"
+   }
+  },
+  {
+   "asset": "A_HuaYan_Fall",
+   "keys": 49,
+   "seconds": 0.8,
+   "sampled_keys": 9,
+   "joints": 89,
+   "raw": {
+    "cm": 0.0001,
+    "cm_at": "middle_02_l at key 30",
+    "deg": 0.0006,
+    "deg_at": "upperarm_r at key 36"
+   },
+   "compressed": {
+    "cm": 0.008,
+    "cm_at": "ball_r at key 6",
+    "deg": 0.1503,
+    "deg_at": "upperarm_twist_01_r at key 6"
+   }
+  },
+  {
+   "asset": "A_HuaYan_Land",
+   "keys": 40,
+   "seconds": 0.65,
+   "sampled_keys": 9,
+   "joints": 89,
+   "raw": {
+    "cm": 0.0001,
+    "cm_at": "thumb_03_r at key 39",
+    "deg": 0.0002,
+    "deg_at": "ring_02_r at key 0"
+   },
+   "compressed": {
+    "cm": 0.0092,
+    "cm_at": "ball_l at key 24",
+    "deg": 0.1568,
+    "deg_at": "lowerarm_twist_01_r at key 15"
+   }
+  }
+ ]
+}

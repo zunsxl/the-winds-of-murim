@@ -12,6 +12,8 @@
 #include "Core/MurimConfigFileLoader.h"
 #include "Core/MurimConstants.h"
 #include "Core/MurimGameMode.h"
+#include "Hero/MurimHeroCharacter.h"
+#include "World/MurimDoorActor.h"
 #include "Engine/DirectionalLight.h"
 #include "Engine/ExponentialHeightFog.h"
 #include "Engine/PostProcessVolume.h"
@@ -1387,9 +1389,7 @@ void UMurimTimeWeatherSubsystem::Tick(float DeltaTime)
 	{
 		if (UMurimDoorRegistrySubsystem* DoorRegistry = World->GetSubsystem<UMurimDoorRegistrySubsystem>())
 		{
-			AMurimGhostCamera* GhostCam = ResolveGhostCameraCached();
-			const double NudgeMargin = GhostCam ? GhostCam->GetCameraConfig().DoorNudgeMarginCm : 18.0;
-			DoorRegistry->StepAllDoors(DeltaTime, ClockModel.IsPaused(), GhostCam, NudgeMargin);
+			StepDoors(*DoorRegistry, DeltaTime);
 		}
 	}
 
@@ -1987,12 +1987,9 @@ void UMurimTimeWeatherSubsystem::StepRegisteredBerths(bool bForceAll)
 		return;
 	}
 	const double PhaseSec = MotionModel.GetSnapshot().PhaseSec;
-	const AMurimGhostCamera* GhostCamera = ResolveGhostCameraCached();
-	const bool bUseDistanceLod = (!bForceAll && GhostCamera != nullptr);
-	const FVector CamLoc = bUseDistanceLod
-	                           ? FVector(GhostCamera->GetPose().PositionCm.X, GhostCamera->GetPose().PositionCm.Y,
-	                                     GhostCamera->GetPose().PositionCm.Z)
-	                           : FVector::ZeroVector;
+	FMurimViewPose View;
+	const bool bUseDistanceLod = ResolveViewPose(View) && !bForceAll;
+	const FVector CamLoc = View.LensCm;
 	constexpr double NearDistSqCm = 12000.0 * 12000.0; // <= 120 m: full rate every frame
 	constexpr double MidDistSqCm = 26000.0 * 26000.0;  // 120..260 m: 1/4 rate staggered; > 260 m: 1/12 rate staggered
 	const uint32 StepSlice = BerthStepCounter++;
@@ -2076,22 +2073,20 @@ float UMurimTimeWeatherSubsystem::EvaluateCachedShelterSuppression(const FVector
 
 void UMurimTimeWeatherSubsystem::UpdateCameraShelterAndDistrict()
 {
-	AMurimGhostCamera* GhostCamera = ResolveGhostCameraCached();
-	if (!GhostCamera)
+	FMurimViewPose View;
+	if (!ResolveViewPose(View))
 	{
 		return;
 	}
 
-	const FMurimGhostCameraPose& Pose = GhostCamera->GetPose();
-	const FVector CamWorldLoc(Pose.PositionCm.X, Pose.PositionCm.Y, Pose.PositionCm.Z);
+	ActiveDistrict = DistrictModel.ResolveDistrict(View.BodyCm.X, View.BodyCm.Y);
+	const FVector& CamWorldLoc = View.LensCm;
 	if (bHasCheckedCameraShelter && CamWorldLoc.Equals(LastCheckedCameraPosCm, 1.0))
 	{
 		return;
 	}
 	bHasCheckedCameraShelter = true;
 	LastCheckedCameraPosCm = CamWorldLoc;
-
-	ActiveDistrict = DistrictModel.ResolveDistrict(Pose.PositionCm.X, Pose.PositionCm.Y);
 
 	const float PrevShelterAlpha = LastCameraShelterAlpha;
 	LastCameraShelterAlpha = EvaluateCachedShelterSuppression(CamWorldLoc);
@@ -2106,13 +2101,12 @@ void UMurimTimeWeatherSubsystem::UpdateCameraShelterAndDistrict()
 
 void UMurimTimeWeatherSubsystem::UpdateFrustumTrackedVfxLocations()
 {
-	const AMurimGhostCamera* GhostCamera = ResolveGhostCameraCached();
-	if (!GhostCamera)
+	FMurimViewPose Pose;
+	if (!ResolveViewPose(Pose))
 	{
 		return;
 	}
-	const FMurimGhostCameraPose& Pose = GhostCamera->GetPose();
-	const FVector CamLoc(Pose.PositionCm.X, Pose.PositionCm.Y, Pose.PositionCm.Z);
+	const FVector& CamLoc = Pose.LensCm;
 	if (bHasVfxTrackPose && CamLoc.Equals(LastVfxTrackCamLoc, 25.0) &&
 	    FMath::IsNearlyEqual(Pose.YawDeg, LastVfxTrackYawDeg, 2.0))
 	{
@@ -2696,6 +2690,39 @@ AMurimGhostCamera* UMurimTimeWeatherSubsystem::ResolveGhostCameraCached()
 		}
 	}
 	return CachedGhostCamera.Get();
+}
+
+void UMurimTimeWeatherSubsystem::StepDoors(UMurimDoorRegistrySubsystem& Doors, float DeltaTime)
+{
+	const AMurimGameMode* GM = GetWorld()->GetAuthGameMode<AMurimGameMode>();
+	if (GM && GM->IsHeroActive())
+	{
+		Doors.StepAllDoors(DeltaTime, ClockModel.IsPaused(), GM->GetHero()->GetDoorBody());
+		return;
+	}
+	AMurimGhostCamera* GhostCam = ResolveGhostCameraCached();
+	const double NudgeMargin = GhostCam ? GhostCam->GetCameraConfig().DoorNudgeMarginCm : 18.0;
+	Doors.StepAllDoors(DeltaTime, ClockModel.IsPaused(), GhostCam, NudgeMargin);
+}
+
+bool UMurimTimeWeatherSubsystem::ResolveViewPose(FMurimViewPose& OutPose)
+{
+	const UWorld* World = GetWorld();
+	const AMurimGameMode* GM = World ? World->GetAuthGameMode<AMurimGameMode>() : nullptr;
+	if (GM && GM->IsHeroActive())
+	{
+		return GM->GetViewPose(OutPose);
+	}
+	const AMurimGhostCamera* GhostCamera = ResolveGhostCameraCached();
+	if (!GhostCamera)
+	{
+		return false;
+	}
+	const FMurimGhostCameraPose& Pose = GhostCamera->GetPose();
+	OutPose.LensCm = OutPose.BodyCm = FVector(Pose.PositionCm.X, Pose.PositionCm.Y, Pose.PositionCm.Z);
+	OutPose.YawDeg = Pose.YawDeg;
+	OutPose.PitchDeg = Pose.PitchDeg;
+	return true;
 }
 
 void UMurimTimeWeatherSubsystem::ApplyCachedVfxParams(UNiagaraComponent* Comp, FVfxPushCache& Cache,

@@ -1,0 +1,116 @@
+{
+  "schemaVersion": 1,
+  "unit": "cm",
+  "method": "shin bent over a foot held still",
+  "changedVertices": 4813,
+  "angles": {
+    "l -20": {
+      "before": {
+        "heelMeanCm": 2.911,
+        "heelMaxCm": 3.544,
+        "strapMeanCm": 0.53,
+        "edgesOver2x": 2,
+        "edgesUnderHalf": 64,
+        "longestEdgeRatio": 2.239
+      },
+      "after": {
+        "heelMeanCm": 0.0,
+        "heelMaxCm": 0.0,
+        "strapMeanCm": 0.134,
+        "edgesOver2x": 0,
+        "edgesUnderHalf": 0,
+        "longestEdgeRatio": 1.535
+      }
+    },
+    "l +20": {
+      "before": {
+        "heelMeanCm": 2.911,
+        "heelMaxCm": 3.544,
+        "strapMeanCm": 0.53,
+        "edgesOver2x": 30,
+        "edgesUnderHalf": 6,
+        "longestEdgeRatio": 2.662
+      },
+      "after": {
+        "heelMeanCm": 0.0,
+        "heelMaxCm": 0.0,
+        "strapMeanCm": 0.134,
+        "edgesOver2x": 0,
+        "edgesUnderHalf": 0,
+        "longestEdgeRatio": 1.267
+      }
+    },
+    "l +35": {
+      "before": {
+        "heelMeanCm": 5.042,
+        "heelMaxCm": 6.137,
+        "strapMeanCm": 0.918,
+        "edgesOver2x": 152,
+        "edgesUnderHalf": 64,
+        "longestEdgeRatio": 4.228
+      },
+      "after": {
+        "heelMeanCm": 0.0,
+        "heelMaxCm": 0.0,
+        "strapMeanCm": 0.232,
+        "edgesOver2x": 0,
+        "edgesUnderHalf": 102,
+        "longestEdgeRatio": 1.475
+      }
+    },
+    "r -20": {
+      "before": {
+        "heelMeanCm": 2.945,
+        "heelMaxCm": 3.635,
+        "strapMeanCm": 0.5,
+        "edgesOver2x": 0,
+        "edgesUnderHalf": 40,
+        "longestEdgeRatio": 1.482
+      },
+      "after": {
+        "heelMeanCm": 0.0,
+        "heelMaxCm": 0.0,
+        "strapMeanCm": 0.136,
+        "edgesOver2x": 0,
+        "edgesUnderHalf": 0,
+        "longestEdgeRatio": 1.454
+      }
+    },
+    "r +20": {
+      "before": {
+        "heelMeanCm": 2.945,
+        "heelMaxCm": 3.635,
+        "strapMeanCm": 0.5,
+        "edgesOver2x": 12,
+        "edgesUnderHalf": 0,
+        "longestEdgeRatio": 2.539
+      },
+      "after": {
+        "heelMeanCm": 0.0,
+        "heelMaxCm": 0.0,
+        "strapMeanCm": 0.136,
+        "edgesOver2x": 0,
+        "edgesUnderHalf": 0,
+        "longestEdgeRatio": 1.266
+      }
+    },
+    "r +35": {
+      "before": {
+        "heelMeanCm": 5.1,
+        "heelMaxCm": 6.294,
+        "strapMeanCm": 0.866,
+        "edgesOver2x": 76,
+        "edgesUnderHalf": 54,
+        "longestEdgeRatio": 3.769
+      },
+      "after": {
+        "heelMeanCm": 0.0,
+        "heelMaxCm": 0.0,
+        "strapMeanCm": 0.236,
+        "edgesOver2x": 0,
+        "edgesUnderHalf": 114,
+        "longestEdgeRatio": 1.483
+      }
+    }
+  }
+}

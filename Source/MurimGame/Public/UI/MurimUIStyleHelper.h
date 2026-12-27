@@ -115,7 +115,6 @@ public:
 		float WidthPx = 420.0f,
 		UImage** OutImage = nullptr);
 
-	static TArray<FMurimControlsRefRow> GetControlsReferenceRows();
 	static void NotifyPointerOverHud(UWorld* World, bool bOverHud);
 
 private:

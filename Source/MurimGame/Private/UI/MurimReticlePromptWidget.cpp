@@ -1,6 +1,7 @@
 #include "UI/MurimReticlePromptWidget.h"
 #include "Blueprint/WidgetTree.h"
 #include "Camera/MurimGhostCamera.h"
+#include "Hero/MurimHeroCharacter.h"
 #include "Components/Border.h"
 #include "Components/BorderSlot.h"
 #include "Components/CanvasPanel.h"
@@ -183,6 +184,19 @@ void UMurimReticlePromptWidget::SetDoorTargetInfo(const FMurimDoorTargetInfo& Ta
 
 void UMurimReticlePromptWidget::SyncFromWorld()
 {
+	const UWorld* HeroWorld = GetWorld();
+	const AMurimGameMode* HeroMode = HeroWorld ? HeroWorld->GetAuthGameMode<AMurimGameMode>() : nullptr;
+	const bool bHeroNow = HeroMode && HeroMode->IsHeroActive();
+	if (bHeroNow != bHeroView)
+	{
+		bHeroView = bHeroNow;
+		bVisualStateInitialized = false;
+	}
+	if (bHeroNow)
+	{
+		SetDoorTargetInfo(HeroMode->GetHero()->GetDoorTargetInfo());
+		return;
+	}
 	if (!CachedGhostCamera.IsValid())
 	{
 		if (UWorld* World = GetWorld())
@@ -208,6 +222,7 @@ void UMurimReticlePromptWidget::RefreshVisualState()
 	UMurimUIStyleHelper* Helper = GetStyleHelper();
 	const FMurimUIThemeConfig& Theme = Helper->GetTheme();
 	const bool bTarget = CurrentTargetInfo.bHasTarget;
+	const bool bShowMark = bTarget || !bHeroView; // The hero aims at nothing yet, so an idle mark would only cover the street
 	const FString& TexPath = bTarget ? Theme.ReticleTargetPath : Theme.ReticleIdlePath;
 	const bool bHasTex = Helper->ResolveTexture(TexPath) != nullptr;
 	const FLinearColor IdleTint =
@@ -217,13 +232,13 @@ void UMurimReticlePromptWidget::RefreshVisualState()
 	{
 		ReticleImage->SetBrush(
 		    Helper->MakeImageBrush(TexPath, FVector2D(36.0, 36.0), bTarget ? Theme.BronzeGoldHighlight : IdleTint));
-		ReticleImage->SetVisibility(bHasTex ? ESlateVisibility::SelfHitTestInvisible : ESlateVisibility::Collapsed);
+		ReticleImage->SetVisibility(bHasTex && bShowMark ? ESlateVisibility::SelfHitTestInvisible : ESlateVisibility::Collapsed);
 	}
 	if (ReticleFallbackSymbol)
 	{
 		ReticleFallbackSymbol->SetText(FText::FromString(bTarget ? TEXT("[\u25C6]") : TEXT("\u25C7")));
 		ReticleFallbackSymbol->SetColorAndOpacity(FSlateColor(bTarget ? Theme.BronzeGoldHighlight : IdleTint));
-		ReticleFallbackSymbol->SetVisibility(bHasTex ? ESlateVisibility::Collapsed
+		ReticleFallbackSymbol->SetVisibility(bHasTex || !bShowMark ? ESlateVisibility::Collapsed
 		                                             : ESlateVisibility::SelfHitTestInvisible);
 	}
 	if (PromptFrameBorder)

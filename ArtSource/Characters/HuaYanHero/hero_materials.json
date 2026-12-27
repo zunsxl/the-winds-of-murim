@@ -1,0 +1,425 @@
+{
+ "schemaVersion": 1,
+ "note": "What the 14 materials hold, accepted on purpose. costume_proof.py refuses anything else.",
+ "materials": {
+  "M_HuaYan_Body": {
+   "settings": {
+    "two_sided": false,
+    "blend_mode": "<BlendMode.BLEND_MASKED: 1>",
+    "opacity_mask_clip_value": 0.5
+   },
+   "nodes": 34,
+   "graph": [
+    "#0 TextureSampleParameter2D parameter_name=D texture=T_HuaYan_Body_D sampler_type=<MaterialSamplerType.SAMPLERTYPE_COLOR: 0>",
+    "#1 TextureSampleParameter2D parameter_name=ORM texture=T_HuaYan_Body_ORM sampler_type=<MaterialSamplerType.SAMPLERTYPE_MASKS: 4>",
+    "#2 ComponentMask r=False g=False b=True a=False None:#1.RGB",
+    "#3 Custom code=return Colour * (1. - Metal); output_type=<CustomMaterialOutputType.CMOT_FLOAT3: 2> Colour:#0.RGB Metal:#2.",
+    "#4 TextureSampleParameter2D parameter_name=MSK texture=T_HuaYan_Body_MSK sampler_type=<MaterialSamplerType.SAMPLERTYPE_MASKS: 4>",
+    "#5 ComponentMask r=True g=False b=False a=False None:#4.RGB",
+    "#6 Custom code=return saturate(Mask * 1.22) * (1. - Metal); output_type=<CustomMaterialOutputType.CMOT_FLOAT1: 0> Mask:#5. Metal:#2.",
+    "#7 TextureSampleParameter2D parameter_name=Worn texture=T_HuaYan_Worn_MSK sampler_type=<MaterialSamplerType.SAMPLERTYPE_MASKS: 4>",
+    "#8 Custom code=return Soft * (1. - Worn); output_type=<CustomMaterialOutputType.CMOT_FLOAT1: 0> Soft:#6. Worn:#7.R",
+    "#9 Custom code=return lerp((.08 * Level * lerp(1., .8, Skin)).xxx, Colour, Metal); output_type=<CustomMaterialOutputType.CMOT_FLOAT3: 2> Level:#4.A Colour:#0.RGB Metal:#2. Skin:#8.",
+    "#10 ComponentMask r=False g=True b=False a=False None:#1.RGB",
+    "#11 ScalarParameter parameter_name=SkinRoughness default_value=1.18",
+    "#12 Custom code=return saturate(Rough * lerp(1., Scale, Skin)); output_type=<CustomMaterialOutputType.CMOT_FLOAT1: 0> Rough:#10. Scale:#11. Skin:#8.",
+    "#13 TextureSampleParameter2D parameter_name=N texture=T_HuaYan_Body_N sampler_type=<MaterialSamplerType.SAMPLERTYPE_NORMAL: 3>",
+    "#14 ScalarParameter parameter_name=SkinRelief default_value=0.65",
+    "#15 Custom code=return normalize(lerp(float3(0., 0., 1.), Bump, Strength)); output_type=<CustomMaterialOutputType.CMOT_FLOAT3: 2> Bump:#13.RGB Strength:#14.",
+    "#16 VectorParameter parameter_name=SkinReachCm default_value=[0.15, 0.07, 0.045, 1.0]",
+    "#17 Custom code=return Reach.rgb * Skin; output_type=<CustomMaterialOutputType.CMOT_FLOAT3: 2> Reach:#16.RGB Skin:#6.",
+    "#18 ScalarParameter parameter_name=SkinSheenRoughness default_value=0.75",
+    "#19 Custom code=return saturate(Rough * Scale); output_type=<CustomMaterialOutputType.CMOT_FLOAT1: 0> Rough:#12. Scale:#18.",
+    "#20 ScalarParameter parameter_name=SkinSheen default_value=0.15",
+    "#21 Custom code=return Skin * Weight; output_type=<CustomMaterialOutputType.CMOT_FLOAT1: 0> Skin:#8. Weight:#20.",
+    "#22 SubstrateSlabBSDF sub_surface_type=<MaterialSubSurfaceType.MSS_DIFFUSION: 3> Diffuse Albedo:#3. F0:#9. Roughness:#12. Normal:#15. SSS MFP:#17. Second Roughness:#19. Second Roughness Weight:#21.",
+    "FRONT_MATERIAL: #22.",
+    "#24 Constant r=1.0",
+    "#25 ScalarParameter parameter_name=HeroOpacity default_value=1.0",
+    "#26 Custom code=\nif (Opacity >= .999) return Cut;\nfloat noise = InterleavedGradientNoise(Parameters.SvPosition.xy, View.StateFrameIndexMod8);\nreturn Cut * step(noise, Opacity);\n output_type=<CustomMaterialOutputType.CMOT_FLOAT1: 0> Cut:#24. Opacity:#25.",
+    "#27 ShadowReplace Default:#26. Shadow:#24.",
+    "OPACITY_MASK: #27.",
+    "#29 ScalarParameter parameter_name=PaintedCavity default_value=0.66",
+    "#30 Custom code=return lerp(1., Painted, Strength); output_type=<CustomMaterialOutputType.CMOT_FLOAT1: 0> Painted:#1.R Strength:#29.",
+    "AMBIENT_OCCLUSION: #30.",
+    "#32 Constant3Vector constant=[0.0, 0.0, 0.0, 0.0]",
+    "#33 VertexNormalWS",
+    "#34 ScalarParameter parameter_name=ShadowInsetCm default_value=0.3",
+    "#35 Custom code=return -Out * Inset; output_type=<CustomMaterialOutputType.CMOT_FLOAT3: 2> Out:#33. Inset:#34.",
+    "#36 ShadowReplace Default:#32. Shadow:#35.",
+    "WORLD_POSITION_OFFSET: #36."
+   ]
+  },
+  "M_HuaYan_Eye": {
+   "settings": {
+    "two_sided": false,
+    "blend_mode": "<BlendMode.BLEND_MASKED: 1>",
+    "opacity_mask_clip_value": 0.5
+   },
+   "nodes": 26,
+   "graph": [
+    "#0 TextureSampleParameter2D parameter_name=D texture=T_HuaYan_Body_D sampler_type=<MaterialSamplerType.SAMPLERTYPE_COLOR: 0>",
+    "#1 TextureSampleParameter2D parameter_name=MSK texture=T_HuaYan_Body_MSK sampler_type=<MaterialSamplerType.SAMPLERTYPE_MASKS: 4>",
+    "#2 Custom code=return smoothstep(.35, .75, Mask); output_type=<CustomMaterialOutputType.CMOT_FLOAT1: 0> Mask:#1.G",
+    "#3 Custom code=return lerp(.035, .04, Wet).xxx; output_type=<CustomMaterialOutputType.CMOT_FLOAT3: 2> Wet:#2.",
+    "#4 TextureSampleParameter2D parameter_name=ORM texture=T_HuaYan_Body_ORM sampler_type=<MaterialSamplerType.SAMPLERTYPE_MASKS: 4>",
+    "#5 ScalarParameter parameter_name=EyeRoughness default_value=0.07",
+    "#6 Custom code=return lerp(Rough, Film, Wet); output_type=<CustomMaterialOutputType.CMOT_FLOAT1: 0> Rough:#4.G Film:#5. Wet:#2.",
+    "#7 TextureSampleParameter2D parameter_name=N texture=T_HuaYan_Body_N sampler_type=<MaterialSamplerType.SAMPLERTYPE_NORMAL: 3>",
+    "#8 ScalarParameter parameter_name=SkinRelief default_value=0.65",
+    "#9 Custom code=return normalize(lerp(float3(0., 0., 1.), Bump, Strength)); output_type=<CustomMaterialOutputType.CMOT_FLOAT3: 2> Bump:#7.RGB Strength:#8.",
+    "#10 ScalarParameter parameter_name=EyeSmoothness default_value=0.85",
+    "#11 Custom code=return normalize(lerp(Bump, float3(0., 0., 1.), Wet * Smooth)); output_type=<CustomMaterialOutputType.CMOT_FLOAT3: 2> Bump:#9. Wet:#2. Smooth:#10.",
+    "#12 VectorParameter parameter_name=SkinReachCm default_value=[0.15, 0.07, 0.045, 1.0]",
+    "#13 Custom code=return Reach.rgb * lerp(1., .35, Wet); output_type=<CustomMaterialOutputType.CMOT_FLOAT3: 2> Reach:#12.RGB Wet:#2.",
+    "#14 SubstrateSlabBSDF sub_surface_type=<MaterialSubSurfaceType.MSS_DIFFUSION: 3> Diffuse Albedo:#0.RGB F0:#3. Roughness:#6. Normal:#11. SSS MFP:#13.",
+    "FRONT_MATERIAL: #14.",
+    "#16 Constant r=1.0",
+    "#17 ScalarParameter parameter_name=HeroOpacity default_value=1.0",
+    "#18 Custom code=\nif (Opacity >= .999) return Cut;\nfloat noise = InterleavedGradientNoise(Parameters.SvPosition.xy, View.StateFrameIndexMod8);\nreturn Cut * step(noise, Opacity);\n output_type=<CustomMaterialOutputType.CMOT_FLOAT1: 0> Cut:#16. Opacity:#17.",
+    "#19 ShadowReplace Default:#18. Shadow:#16.",
+    "OPACITY_MASK: #19.",
+    "#21 ScalarParameter parameter_name=PaintedCavity default_value=0.66",
+    "#22 Custom code=return lerp(1., Painted, Strength); output_type=<CustomMaterialOutputType.CMOT_FLOAT1: 0> Painted:#4.R Strength:#21.",
+    "AMBIENT_OCCLUSION: #22.",
+    "#24 Constant3Vector constant=[0.0, 0.0, 0.0, 0.0]",
+    "#25 VertexNormalWS",
+    "#26 ScalarParameter parameter_name=ShadowInsetCm default_value=0.3",
+    "#27 Custom code=return -Out * Inset; output_type=<CustomMaterialOutputType.CMOT_FLOAT3: 2> Out:#25. Inset:#26.",
+    "#28 ShadowReplace Default:#24. Shadow:#27.",
+    "WORLD_POSITION_OFFSET: #28."
+   ]
+  },
+  "M_HuaYan_Hair": {
+   "settings": {
+    "two_sided": true,
+    "blend_mode": "<BlendMode.BLEND_MASKED: 1>",
+    "opacity_mask_clip_value": 0.5
+   },
+   "nodes": 36,
+   "graph": [
+    "#0 TextureSampleParameter2D parameter_name=D texture=T_HuaYan_Body_D sampler_type=<MaterialSamplerType.SAMPLERTYPE_COLOR: 0>",
+    "#1 TextureSampleParameter2D parameter_name=ORM texture=T_HuaYan_Body_ORM sampler_type=<MaterialSamplerType.SAMPLERTYPE_MASKS: 4>",
+    "#2 TextureSampleParameter2D parameter_name=Worn texture=T_HuaYan_Worn_MSK sampler_type=<MaterialSamplerType.SAMPLERTYPE_MASKS: 4>",
+    "#3 Custom code=return Metal * Worn; output_type=<CustomMaterialOutputType.CMOT_FLOAT1: 0> Metal:#1.B Worn:#2.G",
+    "#4 Custom code=return Colour * (1. - Metal); output_type=<CustomMaterialOutputType.CMOT_FLOAT3: 2> Colour:#0.RGB Metal:#3.",
+    "#5 ScalarParameter parameter_name=HairShine default_value=0.032",
+    "#6 VertexColor",
+    "#7 Custom code=return smoothstep(0., 1., Flow.b) * (1. - Worn); output_type=<CustomMaterialOutputType.CMOT_FLOAT1: 0> Flow:#6. Worn:#2.G",
+    "#8 TextureSampleParameter2D parameter_name=MSK texture=T_HuaYan_Body_MSK sampler_type=<MaterialSamplerType.SAMPLERTYPE_MASKS: 4>",
+    "#9 Custom code=return lerp(lerp(.038, Shine, Inside).xxx, lerp((.08 * Level).xxx, Colour, Metal), Worn); output_type=<CustomMaterialOutputType.CMOT_FLOAT3: 2> Shine:#5. Inside:#7. Level:#8.A Colour:#0.RGB Metal:#3. Worn:#2.G",
+    "#10 ScalarParameter parameter_name=HairRoughness default_value=1.6",
+    "#11 Custom code=return lerp(Rough, saturate(Rough * Scale), Inside); output_type=<CustomMaterialOutputType.CMOT_FLOAT1: 0> Rough:#1.G Scale:#10. Inside:#7.",
+    "#12 ScalarParameter parameter_name=HairStretch default_value=0.6",
+    "#13 Custom code=return -Stretch * Inside; output_type=<CustomMaterialOutputType.CMOT_FLOAT1: 0> Stretch:#12. Inside:#7.",
+    "#14 TextureSampleParameter2D parameter_name=N texture=T_HuaYan_Body_N sampler_type=<MaterialSamplerType.SAMPLERTYPE_NORMAL: 3>",
+    "#15 ScalarParameter parameter_name=SkinRelief default_value=0.65",
+    "#16 Custom code=return normalize(lerp(float3(0., 0., 1.), Bump, Strength)); output_type=<CustomMaterialOutputType.CMOT_FLOAT3: 2> Bump:#14.RGB Strength:#15.",
+    "#17 Custom code=\nfloat2 flow = Flow.rg * 2. - 1.;\nreturn dot(flow, flow) < .04 ? float3(0., 1., 0.) : normalize(float3(flow, 0.));\n output_type=<CustomMaterialOutputType.CMOT_FLOAT3: 2> Flow:#6.",
+    "#18 ScalarParameter parameter_name=StrandLean default_value=0.3",
+    "#19 Custom code=return Lean * (1. - Worn); output_type=<CustomMaterialOutputType.CMOT_FLOAT1: 0> Lean:#18. Worn:#2.G",
+    "#20 Custom code=\nfloat lean = (dot(Colour, float3(.3, .59, .11)) - .30) * Lean;\nreturn normalize(Bump + Along * clamp(lean, -.25, .25));\n output_type=<CustomMaterialOutputType.CMOT_FLOAT3: 2> Bump:#16. Colour:#0.RGB Along:#17. Lean:#19.",
+    "#21 Constant r=0.55",
+    "#22 ScalarParameter parameter_name=HairRim default_value=0.12",
+    "#23 Custom code=return Amount * Inside; output_type=<CustomMaterialOutputType.CMOT_FLOAT1: 0> Amount:#22. Inside:#7.",
+    "#24 SubstrateSlabBSDF sub_surface_type=<MaterialSubSurfaceType.MSS_DIFFUSION: 3> Diffuse Albedo:#4. F0:#9. Roughness:#11. Anisotropy:#13. Normal:#20. Tangent:#17. Fuzz Roughness:#21. Fuzz Amount:#23. Fuzz Color:#0.RGB",
+    "FRONT_MATERIAL: #24.",
+    "#26 Constant r=1.0",
+    "#27 ScalarParameter parameter_name=HeroOpacity default_value=1.0",
+    "#28 Custom code=\nif (Opacity >= .999) return Cut;\nfloat noise = InterleavedGradientNoise(Parameters.SvPosition.xy, View.StateFrameIndexMod8);\nreturn Cut * step(noise, Opacity);\n output_type=<CustomMaterialOutputType.CMOT_FLOAT1: 0> Cut:#26. Opacity:#27.",
+    "#29 ShadowReplace Default:#28. Shadow:#26.",
+    "OPACITY_MASK: #29.",
+    "#31 ScalarParameter parameter_name=PaintedCavity default_value=0.66",
+    "#32 Custom code=return lerp(1., Painted, Strength); output_type=<CustomMaterialOutputType.CMOT_FLOAT1: 0> Painted:#1.R Strength:#31.",
+    "AMBIENT_OCCLUSION: #32.",
+    "#34 Constant3Vector constant=[0.0, 0.0, 0.0, 0.0]",
+    "#35 VertexNormalWS",
+    "#36 ScalarParameter parameter_name=ShadowInsetCm default_value=0.3",
+    "#37 Custom code=return -Out * Inset; output_type=<CustomMaterialOutputType.CMOT_FLOAT3: 2> Out:#35. Inset:#36.",
+    "#38 ShadowReplace Default:#34. Shadow:#37.",
+    "WORLD_POSITION_OFFSET: #38."
+   ]
+  },
+  "M_HuaYan_HairCard": {
+   "settings": {
+    "two_sided": true,
+    "blend_mode": "<BlendMode.BLEND_MASKED: 1>",
+    "opacity_mask_clip_value": 0.5
+   },
+   "nodes": 21,
+   "graph": [
+    "#0 TextureSampleParameter2D parameter_name=D texture=T_HuaYan_HairCard_D sampler_type=<MaterialSamplerType.SAMPLERTYPE_COLOR: 0>",
+    "#1 ScalarParameter parameter_name=HairShine default_value=0.032",
+    "#2 Custom code=return Shine.xxx; output_type=<CustomMaterialOutputType.CMOT_FLOAT3: 2> Shine:#1.",
+    "#3 TextureSampleParameter2D parameter_name=ORM texture=T_HuaYan_HairCard_ORM sampler_type=<MaterialSamplerType.SAMPLERTYPE_MASKS: 4>",
+    "#4 ScalarParameter parameter_name=HairRoughness default_value=1.6",
+    "#5 Custom code=return saturate(Rough * Scale); output_type=<CustomMaterialOutputType.CMOT_FLOAT1: 0> Rough:#3.G Scale:#4.",
+    "#6 ScalarParameter parameter_name=HairStretch default_value=0.6",
+    "#7 Custom code=return -Stretch; output_type=<CustomMaterialOutputType.CMOT_FLOAT1: 0> Stretch:#6.",
+    "#8 TextureSampleParameter2D parameter_name=N texture=T_HuaYan_HairCard_N sampler_type=<MaterialSamplerType.SAMPLERTYPE_NORMAL: 3>",
+    "#9 Constant3Vector constant=[0.0, 1.0, 0.0, 0.0]",
+    "#10 Constant r=0.55",
+    "#11 ScalarParameter parameter_name=HairRim default_value=0.12",
+    "#12 SubstrateSlabBSDF sub_surface_type=<MaterialSubSurfaceType.MSS_DIFFUSION: 3> Diffuse Albedo:#0.RGB F0:#2. Roughness:#5. Anisotropy:#7. Normal:#8.RGB Tangent:#9. Fuzz Roughness:#10. Fuzz Amount:#11. Fuzz Color:#0.RGB",
+    "FRONT_MATERIAL: #12.",
+    "#14 Custom code=return saturate((Alpha - .32) * 4. + .5); output_type=<CustomMaterialOutputType.CMOT_FLOAT1: 0> Alpha:#0.A",
+    "#15 ScalarParameter parameter_name=HeroOpacity default_value=1.0",
+    "#16 Custom code=\nif (Opacity >= .999) return Cut;\nfloat noise = InterleavedGradientNoise(Parameters.SvPosition.xy, View.StateFrameIndexMod8);\nreturn Cut * step(noise, Opacity);\n output_type=<CustomMaterialOutputType.CMOT_FLOAT1: 0> Cut:#14. Opacity:#15.",
+    "#17 Constant r=0.0",
+    "#18 ShadowReplace Default:#16. Shadow:#17.",
+    "OPACITY_MASK: #18.",
+    "#20 ScalarParameter parameter_name=PaintedCavity default_value=0.66",
+    "#21 Custom code=return lerp(1., Painted, Strength); output_type=<CustomMaterialOutputType.CMOT_FLOAT1: 0> Painted:#3.R Strength:#20.",
+    "AMBIENT_OCCLUSION: #21.",
+    "WORLD_POSITION_OFFSET: -."
+   ]
+  },
+  "M_HuaYan_Jewelry": {
+   "settings": {
+    "two_sided": true,
+    "blend_mode": "<BlendMode.BLEND_MASKED: 1>",
+    "opacity_mask_clip_value": 0.5
+   },
+   "nodes": 17,
+   "graph": [
+    "#0 TextureSampleParameter2D parameter_name=D texture=T_HuaYan_Jewelry_D sampler_type=<MaterialSamplerType.SAMPLERTYPE_COLOR: 0>",
+    "#1 TextureSampleParameter2D parameter_name=ORM texture=T_HuaYan_Jewelry_ORM sampler_type=<MaterialSamplerType.SAMPLERTYPE_MASKS: 4>",
+    "#2 Custom code=return Colour * (1. - Metal); output_type=<CustomMaterialOutputType.CMOT_FLOAT3: 2> Colour:#0.RGB Metal:#1.B",
+    "#3 Custom code=return lerp(.04.xxx, Colour, Metal); output_type=<CustomMaterialOutputType.CMOT_FLOAT3: 2> Colour:#0.RGB Metal:#1.B",
+    "#4 TextureSampleParameter2D parameter_name=N texture=T_HuaYan_Jewelry_N sampler_type=<MaterialSamplerType.SAMPLERTYPE_NORMAL: 3>",
+    "#5 SubstrateSlabBSDF sub_surface_type=<MaterialSubSurfaceType.MSS_DIFFUSION: 3> Diffuse Albedo:#2. F0:#3. Roughness:#1.G Normal:#4.RGB",
+    "FRONT_MATERIAL: #5.",
+    "#7 Constant r=1.0",
+    "#8 ScalarParameter parameter_name=HeroOpacity default_value=1.0",
+    "#9 Custom code=\nif (Opacity >= .999) return Cut;\nfloat noise = InterleavedGradientNoise(Parameters.SvPosition.xy, View.StateFrameIndexMod8);\nreturn Cut * step(noise, Opacity);\n output_type=<CustomMaterialOutputType.CMOT_FLOAT1: 0> Cut:#7. Opacity:#8.",
+    "#10 ShadowReplace Default:#9. Shadow:#7.",
+    "OPACITY_MASK: #10.",
+    "#12 ScalarParameter parameter_name=PaintedCavity default_value=0.66",
+    "#13 Custom code=return lerp(1., Painted, Strength); output_type=<CustomMaterialOutputType.CMOT_FLOAT1: 0> Painted:#1.R Strength:#12.",
+    "AMBIENT_OCCLUSION: #13.",
+    "#15 Constant3Vector constant=[0.0, 0.0, 0.0, 0.0]",
+    "#16 VertexNormalWS",
+    "#17 ScalarParameter parameter_name=ShadowInsetCm default_value=0.3",
+    "#18 Custom code=return -Out * Inset; output_type=<CustomMaterialOutputType.CMOT_FLOAT3: 2> Out:#16. Inset:#17.",
+    "#19 ShadowReplace Default:#15. Shadow:#18.",
+    "WORLD_POSITION_OFFSET: #19."
+   ]
+  },
+  "M_HuaYan_Lashes": {
+   "settings": {
+    "two_sided": true,
+    "blend_mode": "<BlendMode.BLEND_MASKED: 1>",
+    "opacity_mask_clip_value": 0.5
+   },
+   "nodes": 17,
+   "graph": [
+    "#0 TextureSampleParameter2D parameter_name=D texture=T_SJ_Damask_D sampler_type=<MaterialSamplerType.SAMPLERTYPE_COLOR: 0>",
+    "#1 VertexColor",
+    "#2 Custom code=return Weave * Dye.rgb; output_type=<CustomMaterialOutputType.CMOT_FLOAT3: 2> Weave:#0.RGB Dye:#1.",
+    "#3 Constant3Vector constant=[0.012, 0.012, 0.012, 0.0]",
+    "#4 TextureSampleParameter2D parameter_name=ORM texture=T_SJ_Damask_ORM sampler_type=<MaterialSamplerType.SAMPLERTYPE_MASKS: 4>",
+    "#5 Custom code=return max(Rough, .7); output_type=<CustomMaterialOutputType.CMOT_FLOAT1: 0> Rough:#4.G",
+    "#6 TextureSampleParameter2D parameter_name=N texture=T_SJ_Damask_N sampler_type=<MaterialSamplerType.SAMPLERTYPE_NORMAL: 3>",
+    "#7 SubstrateSlabBSDF sub_surface_type=<MaterialSubSurfaceType.MSS_DIFFUSION: 3> Diffuse Albedo:#2. F0:#3. Roughness:#5. Normal:#6.RGB",
+    "FRONT_MATERIAL: #7.",
+    "#9 Constant r=1.0",
+    "#10 ScalarParameter parameter_name=HeroOpacity default_value=1.0",
+    "#11 Custom code=\nif (Opacity >= .999) return Cut;\nfloat noise = InterleavedGradientNoise(Parameters.SvPosition.xy, View.StateFrameIndexMod8);\nreturn Cut * step(noise, Opacity);\n output_type=<CustomMaterialOutputType.CMOT_FLOAT1: 0> Cut:#9. Opacity:#10.",
+    "#12 ShadowReplace Default:#11. Shadow:#9.",
+    "OPACITY_MASK: #12.",
+    "AMBIENT_OCCLUSION: -.",
+    "#15 Constant3Vector constant=[0.0, 0.0, 0.0, 0.0]",
+    "#16 VertexNormalWS",
+    "#17 ScalarParameter parameter_name=ShadowInsetCm default_value=0.3",
+    "#18 Custom code=return -Out * Inset; output_type=<CustomMaterialOutputType.CMOT_FLOAT3: 2> Out:#16. Inset:#17.",
+    "#19 ShadowReplace Default:#15. Shadow:#18.",
+    "WORLD_POSITION_OFFSET: #19."
+   ]
+  },
+  "M_HuaYan_Strands": {
+   "settings": {
+    "two_sided": true,
+    "blend_mode": "<BlendMode.BLEND_MASKED: 1>",
+    "opacity_mask_clip_value": 0.5
+   },
+   "nodes": 22,
+   "graph": [
+    "#0 TextureSampleParameter2D parameter_name=D texture=T_SJ_Damask_D sampler_type=<MaterialSamplerType.SAMPLERTYPE_COLOR: 0>",
+    "#1 VertexColor",
+    "#2 Custom code=return Weave * Dye.rgb; output_type=<CustomMaterialOutputType.CMOT_FLOAT3: 2> Weave:#0.RGB Dye:#1.",
+    "#3 ScalarParameter parameter_name=HairShine default_value=0.032",
+    "#4 Custom code=return Shine.xxx; output_type=<CustomMaterialOutputType.CMOT_FLOAT3: 2> Shine:#3.",
+    "#5 TextureSampleParameter2D parameter_name=ORM texture=T_SJ_Damask_ORM sampler_type=<MaterialSamplerType.SAMPLERTYPE_MASKS: 4>",
+    "#6 ScalarParameter parameter_name=HairRoughness default_value=1.6",
+    "#7 Custom code=return saturate(Rough * Scale); output_type=<CustomMaterialOutputType.CMOT_FLOAT1: 0> Rough:#5.G Scale:#6.",
+    "#8 ScalarParameter parameter_name=HairStretch default_value=0.6",
+    "#9 Custom code=return -Stretch; output_type=<CustomMaterialOutputType.CMOT_FLOAT1: 0> Stretch:#8.",
+    "#10 TextureSampleParameter2D parameter_name=N texture=T_SJ_Damask_N sampler_type=<MaterialSamplerType.SAMPLERTYPE_NORMAL: 3>",
+    "#11 Constant3Vector constant=[0.0, 1.0, 0.0, 0.0]",
+    "#12 Constant r=0.55",
+    "#13 ScalarParameter parameter_name=HairRim default_value=0.12",
+    "#14 SubstrateSlabBSDF sub_surface_type=<MaterialSubSurfaceType.MSS_DIFFUSION: 3> Diffuse Albedo:#2. F0:#4. Roughness:#7. Anisotropy:#9. Normal:#10.RGB Tangent:#11. Fuzz Roughness:#12. Fuzz Amount:#13. Fuzz Color:#2.",
+    "FRONT_MATERIAL: #14.",
+    "#16 Constant r=1.0",
+    "#17 ScalarParameter parameter_name=HeroOpacity default_value=1.0",
+    "#18 Custom code=\nif (Opacity >= .999) return Cut;\nfloat noise = InterleavedGradientNoise(Parameters.SvPosition.xy, View.StateFrameIndexMod8);\nreturn Cut * step(noise, Opacity);\n output_type=<CustomMaterialOutputType.CMOT_FLOAT1: 0> Cut:#16. Opacity:#17.",
+    "#19 Constant r=0.0",
+    "#20 ShadowReplace Default:#18. Shadow:#19.",
+    "OPACITY_MASK: #20.",
+    "#22 ScalarParameter parameter_name=PaintedCavity default_value=0.66",
+    "#23 Custom code=return lerp(1., Painted, Strength); output_type=<CustomMaterialOutputType.CMOT_FLOAT1: 0> Painted:#5.R Strength:#22.",
+    "AMBIENT_OCCLUSION: #23.",
+    "WORLD_POSITION_OFFSET: -."
+   ]
+  },
+  "MI_HuaYan_Body": {
+   "parent": {
+    "name": "M_HuaYan_Body"
+   },
+   "scalars": {
+    "SkinRoughness": 1.18,
+    "SkinRelief": 0.65,
+    "SkinSheenRoughness": 0.75,
+    "SkinSheen": 0.15,
+    "PaintedCavity": 0.66,
+    "HeroOpacity": 1.0,
+    "ShadowInsetCm": 0.3
+   },
+   "vectors": {
+    "SkinReachCm": [
+     0.15,
+     0.07,
+     0.045,
+     1.0
+    ]
+   },
+   "textures": {
+    "D": "T_HuaYan_Body_D",
+    "N": "T_HuaYan_Body_N",
+    "ORM": "T_HuaYan_Body_ORM",
+    "MSK": "T_HuaYan_Body_MSK",
+    "Worn": "T_HuaYan_Worn_MSK"
+   }
+  },
+  "MI_HuaYan_Eye": {
+   "parent": {
+    "name": "M_HuaYan_Eye"
+   },
+   "scalars": {
+    "SkinRelief": 0.65,
+    "EyeSmoothness": 0.85,
+    "EyeRoughness": 0.07,
+    "PaintedCavity": 0.66,
+    "HeroOpacity": 1.0,
+    "ShadowInsetCm": 0.3
+   },
+   "vectors": {
+    "SkinReachCm": [
+     0.15,
+     0.07,
+     0.045,
+     1.0
+    ]
+   },
+   "textures": {
+    "D": "T_HuaYan_Body_D",
+    "N": "T_HuaYan_Body_N",
+    "ORM": "T_HuaYan_Body_ORM",
+    "MSK": "T_HuaYan_Body_MSK"
+   }
+  },
+  "MI_HuaYan_Hair": {
+   "parent": {
+    "name": "M_HuaYan_Hair"
+   },
+   "scalars": {
+    "SkinRelief": 0.65,
+    "StrandLean": 0.3,
+    "HairRoughness": 1.6,
+    "HairShine": 0.032,
+    "HairStretch": 0.6,
+    "HairRim": 0.12,
+    "PaintedCavity": 0.66,
+    "HeroOpacity": 1.0,
+    "ShadowInsetCm": 0.3
+   },
+   "vectors": {},
+   "textures": {
+    "D": "T_HuaYan_Body_D",
+    "N": "T_HuaYan_Body_N",
+    "ORM": "T_HuaYan_Body_ORM",
+    "MSK": "T_HuaYan_Body_MSK",
+    "Worn": "T_HuaYan_Worn_MSK"
+   }
+  },
+  "MI_HuaYan_HairCard": {
+   "parent": {
+    "name": "M_HuaYan_HairCard"
+   },
+   "scalars": {
+    "HairRoughness": 1.6,
+    "HairShine": 0.032,
+    "HairStretch": 0.6,
+    "HairRim": 0.12,
+    "PaintedCavity": 0.66,
+    "HeroOpacity": 1.0
+   },
+   "vectors": {},
+   "textures": {
+    "D": "T_HuaYan_HairCard_D",
+    "N": "T_HuaYan_HairCard_N",
+    "ORM": "T_HuaYan_HairCard_ORM"
+   }
+  },
+  "MI_HuaYan_Jewelry": {
+   "parent": {
+    "name": "M_HuaYan_Jewelry"
+   },
+   "scalars": {
+    "PaintedCavity": 0.66,
+    "HeroOpacity": 1.0,
+    "ShadowInsetCm": 0.3
+   },
+   "vectors": {},
+   "textures": {
+    "D": "T_HuaYan_Jewelry_D",
+    "N": "T_HuaYan_Jewelry_N",
+    "ORM": "T_HuaYan_Jewelry_ORM"
+   }
+  },
+  "MI_HuaYan_Lashes": {
+   "parent": {
+    "name": "M_HuaYan_Lashes"
+   },
+   "scalars": {
+    "HeroOpacity": 1.0,
+    "ShadowInsetCm": 0.3
+   },
+   "vectors": {},
+   "textures": {
+    "D": "T_SJ_Damask_D",
+    "N": "T_SJ_Damask_N",
+    "ORM": "T_SJ_Damask_ORM"
+   }
+  },
+  "MI_HuaYan_Strands": {
+   "parent": {
+    "name": "M_HuaYan_Strands"
+   },
+   "scalars": {
+    "HairRoughness": 1.6,
+    "HairShine": 0.032,
+    "HairStretch": 0.6,
+    "HairRim": 0.12,
+    "PaintedCavity": 0.66,
+    "HeroOpacity": 1.0
+   },
+   "vectors": {},
+   "textures": {
+    "D": "T_SJ_Damask_D",
+    "N": "T_SJ_Damask_N",
+    "ORM": "T_SJ_Damask_ORM"
+   }
+  }
+ }
+}

@@ -1,0 +1,2556 @@
+{
+ "measured": "joint transforms read back from the exported FBX files",
+ "limits": {
+  "drift_cm": 1.5,
+  "sole_low_cm": -0.8,
+  "swing_low_cm": -1.5,
+  "closure_cm": 0.05,
+  "closure_deg": 0.1,
+  "velocity_cm_s": 25.0,
+  "knee_min_deg": 3.0,
+  "elbow_min_deg": 5.0,
+  "knee_max_deg": 150.0,
+  "elbow_max_deg": 140.0,
+  "hand_clear_cm": 0.4,
+  "speed_share": 0.03,
+  "cadence_share": 0.05,
+  "knee_snap_deg": 22.0
+ },
+ "joins": [
+  {
+   "clip": "JogStopL",
+   "key": 0,
+   "meets": "Jog",
+   "phase": 0.0,
+   "gap_cm": 0.0,
+   "joint": "ball_r"
+  },
+  {
+   "clip": "JogStopR",
+   "key": 0,
+   "meets": "Jog",
+   "phase": 0.5,
+   "gap_cm": 0.14,
+   "joint": "calf_r"
+  },
+  {
+   "clip": "SprintStopL",
+   "key": 0,
+   "meets": "Sprint",
+   "phase": 0.0,
+   "gap_cm": 0.0,
+   "joint": "ball_r"
+  },
+  {
+   "clip": "SprintStopR",
+   "key": 0,
+   "meets": "Sprint",
+   "phase": 0.5,
+   "gap_cm": 0.0,
+   "joint": "calf_r"
+  },
+  {
+   "clip": "PivotL",
+   "key": 0,
+   "meets": "Sprint",
+   "phase": 0.5,
+   "gap_cm": 1.25,
+   "joint": "calf_r"
+  },
+  {
+   "clip": "PivotR",
+   "key": 0,
+   "meets": "Sprint",
+   "phase": 0.0,
+   "gap_cm": 1.22,
+   "joint": "calf_l"
+  },
+  {
+   "clip": "PivotL",
+   "key": -1,
+   "meets": "Sprint",
+   "phase": 0.0,
+   "gap_cm": 1.22,
+   "joint": "calf_l"
+  },
+  {
+   "clip": "PivotR",
+   "key": -1,
+   "meets": "Sprint",
+   "phase": 0.5,
+   "gap_cm": 1.25,
+   "joint": "calf_r"
+  },
+  {
+   "clip": "JogStart",
+   "key": 26,
+   "meets": "Jog",
+   "phase": 0.65,
+   "gap_cm": 11.82,
+   "joint": "foot_l"
+  },
+  {
+   "clip": "JogStart",
+   "key": -1,
+   "meets": "Jog",
+   "phase": 0.0,
+   "gap_cm": 0.0,
+   "joint": "ball_r"
+  },
+  {
+   "clip": "SprintStart",
+   "key": 33,
+   "meets": "Sprint",
+   "phase": 0.25,
+   "gap_cm": 3.57,
+   "joint": "foot_r"
+  },
+  {
+   "clip": "SprintStart",
+   "key": -1,
+   "meets": "Sprint",
+   "phase": 0.0,
+   "gap_cm": 0.0,
+   "joint": "ball_l"
+  },
+  {
+   "clip": "JumpRise",
+   "key": -1,
+   "meets": "Fall",
+   "phase": 0.0,
+   "gap_cm": 0.0,
+   "joint": "index_03_r"
+  },
+  {
+   "clip": "JumpRiseStand",
+   "key": -1,
+   "meets": "Fall",
+   "phase": 0.0,
+   "gap_cm": 0.0,
+   "joint": "calf_twist_02_l"
+  },
+  {
+   "clip": "JogStopL",
+   "key": -1,
+   "meets": "Idle",
+   "phase": 0.0,
+   "gap_cm": 0.0,
+   "joint": "pinky_02_r"
+  },
+  {
+   "clip": "JogStopR",
+   "key": -1,
+   "meets": "Idle",
+   "phase": 0.0,
+   "gap_cm": 0.0,
+   "joint": "index_03_r"
+  },
+  {
+   "clip": "SprintStopL",
+   "key": -1,
+   "meets": "Idle",
+   "phase": 0.0,
+   "gap_cm": 0.0,
+   "joint": "pinky_01_r"
+  },
+  {
+   "clip": "SprintStopR",
+   "key": -1,
+   "meets": "Idle",
+   "phase": 0.0,
+   "gap_cm": 0.0,
+   "joint": "ring_03_r"
+  },
+  {
+   "clip": "Land",
+   "key": -1,
+   "meets": "Idle",
+   "phase": 0.0,
+   "gap_cm": 0.0,
+   "joint": "calf_twist_02_l"
+  },
+  {
+   "clip": "IdleShift",
+   "key": 0,
+   "meets": "Idle",
+   "phase": 0.0,
+   "gap_cm": 0.0,
+   "joint": "calf_twist_02_l"
+  },
+  {
+   "clip": "IdleShift",
+   "key": -1,
+   "meets": "Idle",
+   "phase": 0.0,
+   "gap_cm": 0.0,
+   "joint": "calf_twist_01_l"
+  },
+  {
+   "clip": "JogStart",
+   "key": 0,
+   "meets": "Idle",
+   "phase": 0.0,
+   "gap_cm": 0.0,
+   "joint": "calf_twist_02_l"
+  },
+  {
+   "clip": "SprintStart",
+   "key": 0,
+   "meets": "Idle",
+   "phase": 0.0,
+   "gap_cm": 0.0,
+   "joint": "calf_twist_02_l"
+  },
+  {
+   "clip": "TurnL90",
+   "key": -1,
+   "meets": "Idle",
+   "phase": 0.0,
+   "gap_cm": 0.0,
+   "joint": "calf_twist_01_l"
+  },
+  {
+   "clip": "TurnR90",
+   "key": -1,
+   "meets": "Idle",
+   "phase": 0.0,
+   "gap_cm": 0.0,
+   "joint": "calf_twist_01_l"
+  },
+  {
+   "clip": "TurnL180",
+   "key": -1,
+   "meets": "Idle",
+   "phase": 0.0,
+   "gap_cm": 0.0,
+   "joint": "calf_twist_02_l"
+  },
+  {
+   "clip": "TurnR180",
+   "key": -1,
+   "meets": "Idle",
+   "phase": 0.0,
+   "gap_cm": 0.0,
+   "joint": "calf_twist_02_l"
+  },
+  {
+   "clip": "TurnL90",
+   "key": 0,
+   "meets": "Idle",
+   "phase": 0.0,
+   "gap_cm": 0.0,
+   "joint": "calf_twist_02_l"
+  },
+  {
+   "clip": "TurnR90",
+   "key": 0,
+   "meets": "Idle",
+   "phase": 0.0,
+   "gap_cm": 0.0,
+   "joint": "calf_twist_02_l"
+  },
+  {
+   "clip": "TurnL180",
+   "key": 0,
+   "meets": "Idle",
+   "phase": 0.0,
+   "gap_cm": 0.0,
+   "joint": "calf_twist_02_l"
+  },
+  {
+   "clip": "TurnR180",
+   "key": 0,
+   "meets": "Idle",
+   "phase": 0.0,
+   "gap_cm": 0.0,
+   "joint": "calf_twist_02_l"
+  }
+ ],
+ "clips": [
+  {
+   "clip": "Walk",
+   "frames": 64,
+   "seconds": 1.05,
+   "loop": true,
+   "closure_cm": 0.0,
+   "closure_deg": 0.0,
+   "velocity_jump_cm_s": 80.609,
+   "velocity_step_inside_cm_s": 119.525,
+   "stride_cm": 147.368,
+   "speed_cm_s": 140.351,
+   "steps_per_sec": 1.905,
+   "knee_l_deg": [
+    14.2,
+    57.771
+   ],
+   "knee_l_snap_deg": 4.198,
+   "elbow_l_deg": [
+    18.0,
+    33.994
+   ],
+   "swing_low_l_cm": -0.0,
+   "drift_l_cm": 0.834,
+   "sole_low_l_cm": -0.0,
+   "knee_r_deg": [
+    13.608,
+    65.527
+   ],
+   "knee_r_snap_deg": 4.864,
+   "elbow_r_deg": [
+    21.006,
+    36.999
+   ],
+   "swing_low_r_cm": -0.0,
+   "drift_r_cm": 0.65,
+   "sole_low_r_cm": -0.0,
+   "hand_clear_cm": {
+    "l": [
+     1.95,
+     14
+    ],
+    "r": [
+     2.07,
+     45
+    ]
+   },
+   "forearm_clear_cm": {
+    "l": [
+     1.45,
+     20
+    ],
+    "r": [
+     3.63,
+     50
+    ]
+   },
+   "armlet_clear_cm": {
+    "l": [
+     0.6,
+     26
+    ],
+    "r": [
+     0.8,
+     59
+    ]
+   },
+   "hair_clear_cm": {
+    "l": [
+     -0.65,
+     62
+    ],
+    "r": [
+     -0.53,
+     35
+    ]
+   },
+   "head_height_cm": [
+    135.945,
+    141.138
+   ],
+   "pelvis_height_cm": [
+    78.4,
+    83.869
+   ],
+   "trunk_lean_deg": 0.711,
+   "faults": [],
+   "source": "Male2_B3_Walk",
+   "export_error_cm": 0.00021
+  },
+  {
+   "clip": "Jog",
+   "frames": 41,
+   "seconds": 0.667,
+   "loop": true,
+   "closure_cm": 0.0,
+   "closure_deg": 0.0,
+   "velocity_jump_cm_s": 136.77,
+   "velocity_step_inside_cm_s": 222.473,
+   "stride_cm": 253.333,
+   "speed_cm_s": 380.0,
+   "steps_per_sec": 3.0,
+   "knee_l_deg": [
+    12.232,
+    108.954
+   ],
+   "knee_l_snap_deg": 10.14,
+   "elbow_l_deg": [
+    98.001,
+    101.999
+   ],
+   "swing_low_l_cm": -0.0,
+   "drift_l_cm": 0.303,
+   "sole_low_l_cm": -0.0,
+   "knee_r_deg": [
+    12.094,
+    119.602
+   ],
+   "knee_r_snap_deg": 10.799,
+   "elbow_r_deg": [
+    95.001,
+    98.999
+   ],
+   "swing_low_r_cm": -0.0,
+   "drift_r_cm": 0.302,
+   "sole_low_r_cm": -0.0,
+   "hand_clear_cm": {
+    "l": [
+     1.86,
+     34
+    ],
+    "r": [
+     3.44,
+     11
+    ]
+   },
+   "forearm_clear_cm": {
+    "l": [
+     1.61,
+     20
+    ],
+    "r": [
+     4.11,
+     0
+    ]
+   },
+   "armlet_clear_cm": {
+    "l": [
+     0.61,
+     14
+    ],
+    "r": [
+     0.83,
+     36
+    ]
+   },
+   "hair_clear_cm": {
+    "l": [
+     -1.28,
+     28
+    ],
+    "r": [
+     -1.37,
+     27
+    ]
+   },
+   "head_height_cm": [
+    134.219,
+    141.149
+   ],
+   "pelvis_height_cm": [
+    78.365,
+    85.512
+   ],
+   "trunk_lean_deg": 12.385,
+   "faults": [],
+   "source": "Male2_C3_Run",
+   "export_error_cm": 0.00026
+  },
+  {
+   "clip": "Sprint",
+   "frames": 33,
+   "seconds": 0.533,
+   "loop": true,
+   "closure_cm": 0.0,
+   "closure_deg": 0.0,
+   "velocity_jump_cm_s": 206.767,
+   "velocity_step_inside_cm_s": 383.074,
+   "stride_cm": 314.667,
+   "speed_cm_s": 590.0,
+   "steps_per_sec": 3.75,
+   "knee_l_deg": [
+    12.296,
+    125.123
+   ],
+   "knee_l_snap_deg": 14.155,
+   "elbow_l_deg": [
+    107.0,
+    107.0
+   ],
+   "swing_low_l_cm": -0.0,
+   "drift_l_cm": 0.685,
+   "sole_low_l_cm": -0.0,
+   "knee_r_deg": [
+    12.399,
+    105.473
+   ],
+   "knee_r_snap_deg": 11.279,
+   "elbow_r_deg": [
+    104.0,
+    104.0
+   ],
+   "swing_low_r_cm": -0.0,
+   "drift_r_cm": 0.683,
+   "sole_low_r_cm": -0.0,
+   "hand_clear_cm": {
+    "l": [
+     0.78,
+     25
+    ],
+    "r": [
+     2.76,
+     9
+    ]
+   },
+   "forearm_clear_cm": {
+    "l": [
+     2.93,
+     19
+    ],
+    "r": [
+     4.75,
+     3
+    ]
+   },
+   "armlet_clear_cm": {
+    "l": [
+     0.57,
+     10
+    ],
+    "r": [
+     0.54,
+     28
+    ]
+   },
+   "hair_clear_cm": {
+    "l": [
+     -1.62,
+     22
+    ],
+    "r": [
+     -1.39,
+     23
+    ]
+   },
+   "head_height_cm": [
+    131.206,
+    137.239
+   ],
+   "pelvis_height_cm": [
+    78.428,
+    84.705
+   ],
+   "trunk_lean_deg": 21.998,
+   "faults": [],
+   "source": "Female1_C03_Run and Male2_C3_Run",
+   "export_error_cm": 0.00027
+  },
+  {
+   "clip": "StairUpWalk",
+   "frames": 61,
+   "seconds": 1.0,
+   "loop": true,
+   "closure_cm": 0.0,
+   "closure_deg": 0.0,
+   "velocity_jump_cm_s": 52.097,
+   "velocity_step_inside_cm_s": 309.526,
+   "stride_cm": 59.0,
+   "speed_cm_s": 59.0,
+   "steps_per_sec": 2.0,
+   "knee_l_deg": [
+    19.326,
+    105.407
+   ],
+   "knee_l_snap_deg": 16.341,
+   "elbow_l_deg": [
+    21.002,
+    36.998
+   ],
+   "swing_low_l_cm": 0.0,
+   "drift_l_cm": 0.137,
+   "sole_low_l_cm": -0.0,
+   "knee_r_deg": [
+    19.25,
+    109.361
+   ],
+   "knee_r_snap_deg": 15.582,
+   "elbow_r_deg": [
+    24.002,
+    39.998
+   ],
+   "swing_low_r_cm": 0.0,
+   "drift_r_cm": 0.123,
+   "sole_low_r_cm": -0.0,
+   "hand_clear_cm": {
+    "l": [
+     4.38,
+     12
+    ],
+    "r": [
+     3.4,
+     38
+    ]
+   },
+   "forearm_clear_cm": {
+    "l": [
+     1.95,
+     13
+    ],
+    "r": [
+     3.58,
+     38
+    ]
+   },
+   "armlet_clear_cm": {
+    "l": [
+     0.71,
+     19
+    ],
+    "r": [
+     0.87,
+     53
+    ]
+   },
+   "hair_clear_cm": {
+    "l": [
+     -1.32,
+     6
+    ],
+    "r": [
+     -1.31,
+     35
+    ]
+   },
+   "head_height_cm": [
+    137.518,
+    140.443
+   ],
+   "pelvis_height_cm": [
+    80.821,
+    83.875
+   ],
+   "trunk_lean_deg": 6.95,
+   "faults": [],
+   "source": "Male2_B3_Walk",
+   "export_error_cm": 0.00024
+  },
+  {
+   "clip": "StairDownWalk",
+   "frames": 61,
+   "seconds": 1.0,
+   "loop": true,
+   "closure_cm": 0.0,
+   "closure_deg": 0.0,
+   "velocity_jump_cm_s": 148.498,
+   "velocity_step_inside_cm_s": 181.505,
+   "stride_cm": 59.0,
+   "speed_cm_s": 59.0,
+   "steps_per_sec": 2.0,
+   "knee_l_deg": [
+    18.819,
+    101.002
+   ],
+   "knee_l_snap_deg": 4.082,
+   "elbow_l_deg": [
+    18.002,
+    33.998
+   ],
+   "swing_low_l_cm": 0.0,
+   "drift_l_cm": 0.136,
+   "sole_low_l_cm": -0.0,
+   "knee_r_deg": [
+    19.007,
+    110.871
+   ],
+   "knee_r_snap_deg": 7.146,
+   "elbow_r_deg": [
+    21.002,
+    36.998
+   ],
+   "swing_low_r_cm": 0.0,
+   "drift_r_cm": 0.118,
+   "sole_low_r_cm": -0.0,
+   "hand_clear_cm": {
+    "l": [
+     2.25,
+     12
+    ],
+    "r": [
+     2.02,
+     40
+    ]
+   },
+   "forearm_clear_cm": {
+    "l": [
+     1.47,
+     19
+    ],
+    "r": [
+     3.67,
+     48
+    ]
+   },
+   "armlet_clear_cm": {
+    "l": [
+     0.6,
+     25
+    ],
+    "r": [
+     0.8,
+     56
+    ]
+   },
+   "hair_clear_cm": {
+    "l": [
+     -0.62,
+     0
+    ],
+    "r": [
+     -1.2,
+     28
+    ]
+   },
+   "head_height_cm": [
+    135.119,
+    140.874
+   ],
+   "pelvis_height_cm": [
+    77.644,
+    83.428
+   ],
+   "trunk_lean_deg": 1.031,
+   "faults": [],
+   "source": "Male2_B3_Walk",
+   "export_error_cm": 0.00029
+  },
+  {
+   "clip": "StairUpJog",
+   "frames": 41,
+   "seconds": 0.667,
+   "loop": true,
+   "closure_cm": 0.0,
+   "closure_deg": 0.0,
+   "velocity_jump_cm_s": 158.677,
+   "velocity_step_inside_cm_s": 334.895,
+   "stride_cm": 118.0,
+   "speed_cm_s": 177.0,
+   "steps_per_sec": 3.0,
+   "knee_l_deg": [
+    14.725,
+    114.59
+   ],
+   "knee_l_snap_deg": 18.858,
+   "elbow_l_deg": [
+    81.004,
+    98.996
+   ],
+   "swing_low_l_cm": 0.0,
+   "drift_l_cm": 0.239,
+   "sole_low_l_cm": -0.0,
+   "knee_r_deg": [
+    13.813,
+    126.681
+   ],
+   "knee_r_snap_deg": 16.239,
+   "elbow_r_deg": [
+    78.005,
+    95.996
+   ],
+   "swing_low_r_cm": 0.0,
+   "drift_r_cm": 0.238,
+   "sole_low_r_cm": -0.0,
+   "hand_clear_cm": {
+    "l": [
+     2.75,
+     30
+    ],
+    "r": [
+     6.67,
+     9
+    ]
+   },
+   "forearm_clear_cm": {
+    "l": [
+     1.93,
+     8
+    ],
+    "r": [
+     5.19,
+     27
+    ]
+   },
+   "armlet_clear_cm": {
+    "l": [
+     0.56,
+     10
+    ],
+    "r": [
+     0.56,
+     38
+    ]
+   },
+   "hair_clear_cm": {
+    "l": [
+     -1.3,
+     27
+    ],
+    "r": [
+     -1.08,
+     27
+    ]
+   },
+   "head_height_cm": [
+    131.59,
+    136.294
+   ],
+   "pelvis_height_cm": [
+    78.191,
+    82.174
+   ],
+   "trunk_lean_deg": 18.251,
+   "faults": [],
+   "source": "Male2_C3_Run",
+   "export_error_cm": 0.00027
+  },
+  {
+   "clip": "StairDownJog",
+   "frames": 41,
+   "seconds": 0.667,
+   "loop": true,
+   "closure_cm": 0.0,
+   "closure_deg": 0.0,
+   "velocity_jump_cm_s": 158.24,
+   "velocity_step_inside_cm_s": 275.224,
+   "stride_cm": 118.0,
+   "speed_cm_s": 177.0,
+   "steps_per_sec": 3.0,
+   "knee_l_deg": [
+    16.119,
+    132.098
+   ],
+   "knee_l_snap_deg": 14.141,
+   "elbow_l_deg": [
+    98.001,
+    101.999
+   ],
+   "swing_low_l_cm": 0.0,
+   "drift_l_cm": 0.127,
+   "sole_low_l_cm": -0.0,
+   "knee_r_deg": [
+    16.107,
+    136.272
+   ],
+   "knee_r_snap_deg": 14.211,
+   "elbow_r_deg": [
+    95.001,
+    98.999
+   ],
+   "swing_low_r_cm": 0.0,
+   "drift_r_cm": 0.127,
+   "sole_low_r_cm": -0.0,
+   "hand_clear_cm": {
+    "l": [
+     2.25,
+     33
+    ],
+    "r": [
+     3.71,
+     13
+    ]
+   },
+   "forearm_clear_cm": {
+    "l": [
+     1.74,
+     7
+    ],
+    "r": [
+     4.33,
+     2
+    ]
+   },
+   "armlet_clear_cm": {
+    "l": [
+     0.62,
+     14
+    ],
+    "r": [
+     0.84,
+     37
+    ]
+   },
+   "hair_clear_cm": {
+    "l": [
+     -1.88,
+     4
+    ],
+    "r": [
+     -1.2,
+     26
+    ]
+   },
+   "head_height_cm": [
+    130.675,
+    139.215
+   ],
+   "pelvis_height_cm": [
+    74.546,
+    83.362
+   ],
+   "trunk_lean_deg": 10.814,
+   "faults": [],
+   "source": "Male2_C3_Run",
+   "export_error_cm": 0.00024
+  },
+  {
+   "clip": "StairUpSprint",
+   "frames": 33,
+   "seconds": 0.533,
+   "loop": true,
+   "closure_cm": 0.0,
+   "closure_deg": 0.0,
+   "velocity_jump_cm_s": 313.832,
+   "velocity_step_inside_cm_s": 324.585,
+   "stride_cm": 177.0,
+   "speed_cm_s": 331.875,
+   "steps_per_sec": 3.75,
+   "knee_l_deg": [
+    10.628,
+    119.224
+   ],
+   "knee_l_snap_deg": 10.509,
+   "elbow_l_deg": [
+    92.0,
+    108.0
+   ],
+   "swing_low_l_cm": 0.0,
+   "drift_l_cm": 0.062,
+   "sole_low_l_cm": -0.0,
+   "knee_r_deg": [
+    10.588,
+    130.036
+   ],
+   "knee_r_snap_deg": 11.226,
+   "elbow_r_deg": [
+    89.0,
+    105.0
+   ],
+   "swing_low_r_cm": 0.0,
+   "drift_r_cm": 0.062,
+   "sole_low_r_cm": -0.0,
+   "hand_clear_cm": {
+    "l": [
+     3.06,
+     24
+    ],
+    "r": [
+     4.97,
+     8
+    ]
+   },
+   "forearm_clear_cm": {
+    "l": [
+     2.66,
+     5
+    ],
+    "r": [
+     5.35,
+     21
+    ]
+   },
+   "armlet_clear_cm": {
+    "l": [
+     0.72,
+     8
+    ],
+    "r": [
+     0.51,
+     25
+    ]
+   },
+   "hair_clear_cm": {
+    "l": [
+     -1.06,
+     7
+    ],
+    "r": [
+     -1.07,
+     21
+    ]
+   },
+   "head_height_cm": [
+    128.943,
+    136.35
+   ],
+   "pelvis_height_cm": [
+    76.698,
+    83.349
+   ],
+   "trunk_lean_deg": 20.667,
+   "faults": [],
+   "source": "Male2_C3_Run",
+   "export_error_cm": 0.00029
+  },
+  {
+   "clip": "StairDownSprint",
+   "frames": 33,
+   "seconds": 0.533,
+   "loop": true,
+   "closure_cm": 0.0,
+   "closure_deg": 0.0,
+   "velocity_jump_cm_s": 326.784,
+   "velocity_step_inside_cm_s": 343.049,
+   "stride_cm": 177.0,
+   "speed_cm_s": 331.875,
+   "steps_per_sec": 3.75,
+   "knee_l_deg": [
+    13.582,
+    134.874
+   ],
+   "knee_l_snap_deg": 17.666,
+   "elbow_l_deg": [
+    107.0,
+    107.0
+   ],
+   "swing_low_l_cm": 0.0,
+   "drift_l_cm": 0.135,
+   "sole_low_l_cm": -0.0,
+   "knee_r_deg": [
+    13.644,
+    140.168
+   ],
+   "knee_r_snap_deg": 17.392,
+   "elbow_r_deg": [
+    104.0,
+    104.0
+   ],
+   "swing_low_r_cm": 0.0,
+   "drift_r_cm": 0.134,
+   "sole_low_r_cm": -0.0,
+   "hand_clear_cm": {
+    "l": [
+     2.2,
+     26
+    ],
+    "r": [
+     4.85,
+     10
+    ]
+   },
+   "forearm_clear_cm": {
+    "l": [
+     2.32,
+     18
+    ],
+    "r": [
+     4.7,
+     2
+    ]
+   },
+   "armlet_clear_cm": {
+    "l": [
+     0.56,
+     10
+    ],
+    "r": [
+     0.62,
+     28
+    ]
+   },
+   "hair_clear_cm": {
+    "l": [
+     -1.22,
+     6
+    ],
+    "r": [
+     -0.77,
+     19
+    ]
+   },
+   "head_height_cm": [
+    124.702,
+    138.251
+   ],
+   "pelvis_height_cm": [
+    69.036,
+    82.892
+   ],
+   "trunk_lean_deg": 13.009,
+   "faults": [],
+   "source": "Male2_C3_Run",
+   "export_error_cm": 0.00025
+  },
+  {
+   "clip": "Idle",
+   "frames": 481,
+   "seconds": 8.0,
+   "loop": true,
+   "closure_cm": 0.0,
+   "closure_deg": 0.0,
+   "velocity_jump_cm_s": 0.584,
+   "velocity_step_inside_cm_s": 1.587,
+   "knee_l_deg": [
+    21.007,
+    23.924
+   ],
+   "knee_l_snap_deg": 0.007,
+   "elbow_l_deg": [
+    26.2,
+    27.8
+   ],
+   "swing_low_l_cm": -0.0,
+   "drift_l_cm": 0.0,
+   "sole_low_l_cm": -0.0,
+   "knee_r_deg": [
+    20.383,
+    21.218
+   ],
+   "knee_r_snap_deg": 0.001,
+   "elbow_r_deg": [
+    28.1,
+    29.9
+   ],
+   "swing_low_r_cm": -0.0,
+   "drift_r_cm": 0.0,
+   "sole_low_r_cm": -0.0,
+   "hand_clear_cm": {
+    "l": [
+     2.95,
+     288
+    ],
+    "r": [
+     2.47,
+     24
+    ]
+   },
+   "forearm_clear_cm": {
+    "l": [
+     1.75,
+     276
+    ],
+    "r": [
+     2.86,
+     204
+    ]
+   },
+   "armlet_clear_cm": {
+    "l": [
+     0.62,
+     240
+    ],
+    "r": [
+     0.83,
+     192
+    ]
+   },
+   "hair_clear_cm": {
+    "l": [
+     10.4,
+     264
+    ],
+    "r": [
+     9.15,
+     36
+    ]
+   },
+   "head_height_cm": [
+    143.114,
+    143.361
+   ],
+   "pelvis_height_cm": [
+    85.399,
+    85.635
+   ],
+   "trunk_lean_deg": -1.665,
+   "faults": [],
+   "source": "Male2_A2_Sway 1.0 to 9.0 s",
+   "export_error_cm": 0.00021
+  },
+  {
+   "clip": "IdleShift",
+   "frames": 211,
+   "seconds": 3.5,
+   "loop": false,
+   "knee_l_deg": [
+    22.698,
+    27.497
+   ],
+   "knee_l_snap_deg": 0.008,
+   "elbow_l_deg": [
+    26.258,
+    27.8
+   ],
+   "swing_low_l_cm": -0.0,
+   "drift_l_cm": 0.0,
+   "sole_low_l_cm": -0.0,
+   "knee_r_deg": [
+    20.536,
+    38.27
+   ],
+   "knee_r_snap_deg": 0.076,
+   "elbow_r_deg": [
+    28.1,
+    28.862
+   ],
+   "swing_low_r_cm": -0.0,
+   "drift_r_cm": 0.0,
+   "sole_low_r_cm": -0.0,
+   "hand_clear_cm": {
+    "l": [
+     3.68,
+     160
+    ],
+    "r": [
+     2.26,
+     165
+    ]
+   },
+   "forearm_clear_cm": {
+    "l": [
+     2.05,
+     185
+    ],
+    "r": [
+     2.96,
+     25
+    ]
+   },
+   "armlet_clear_cm": {
+    "l": [
+     0.64,
+     185
+    ],
+    "r": [
+     0.83,
+     170
+    ]
+   },
+   "hair_clear_cm": {
+    "l": [
+     10.0,
+     170
+    ],
+    "r": [
+     8.13,
+     120
+    ]
+   },
+   "head_height_cm": [
+    142.322,
+    143.258
+   ],
+   "pelvis_height_cm": [
+    84.557,
+    85.515
+   ],
+   "trunk_lean_deg": -2.124,
+   "faults": [],
+   "source": "keyed over Idle",
+   "export_error_cm": 0.00019
+  },
+  {
+   "clip": "JogStart",
+   "frames": 41,
+   "seconds": 0.667,
+   "loop": false,
+   "knee_l_deg": [
+    12.026,
+    101.798
+   ],
+   "knee_l_snap_deg": 7.984,
+   "elbow_l_deg": [
+    27.761,
+    101.866
+   ],
+   "swing_low_l_cm": -0.0,
+   "drift_l_cm": 0.417,
+   "sole_low_l_cm": -0.0,
+   "knee_r_deg": [
+    17.695,
+    94.047
+   ],
+   "knee_r_snap_deg": 10.847,
+   "elbow_r_deg": [
+    28.144,
+    98.999
+   ],
+   "swing_low_r_cm": -0.0,
+   "drift_r_cm": 0.302,
+   "sole_low_r_cm": -0.0,
+   "hand_clear_cm": {
+    "l": [
+     0.82,
+     33
+    ],
+    "r": [
+     1.59,
+     15
+    ]
+   },
+   "forearm_clear_cm": {
+    "l": [
+     1.81,
+     26
+    ],
+    "r": [
+     3.23,
+     0
+    ]
+   },
+   "armlet_clear_cm": {
+    "l": [
+     0.52,
+     5
+    ],
+    "r": [
+     0.72,
+     4
+    ]
+   },
+   "hair_clear_cm": {
+    "l": [
+     -1.33,
+     30
+    ],
+    "r": [
+     -0.74,
+     6
+    ]
+   },
+   "head_height_cm": [
+    131.965,
+    143.258
+   ],
+   "pelvis_height_cm": [
+    77.844,
+    85.515
+   ],
+   "trunk_lean_deg": 15.993,
+   "faults": [],
+   "source": "Male2_C1_StandToRun, loop phase 0.5 at 0.333 s, phase 0 at the end",
+   "export_error_cm": 0.00018
+  },
+  {
+   "clip": "SprintStart",
+   "frames": 58,
+   "seconds": 0.95,
+   "loop": false,
+   "knee_l_deg": [
+    11.407,
+    119.125
+   ],
+   "knee_l_snap_deg": 17.012,
+   "elbow_l_deg": [
+    27.761,
+    114.0
+   ],
+   "swing_low_l_cm": -0.0,
+   "drift_l_cm": 0.685,
+   "sole_low_l_cm": -0.0,
+   "knee_r_deg": [
+    12.238,
+    100.675
+   ],
+   "knee_r_snap_deg": 10.036,
+   "elbow_r_deg": [
+    28.144,
+    104.0
+   ],
+   "swing_low_r_cm": -0.0,
+   "drift_r_cm": 0.683,
+   "sole_low_r_cm": -0.0,
+   "hand_clear_cm": {
+    "l": [
+     2.51,
+     57
+    ],
+    "r": [
+     2.12,
+     34
+    ]
+   },
+   "forearm_clear_cm": {
+    "l": [
+     1.87,
+     13
+    ],
+    "r": [
+     2.68,
+     21
+    ]
+   },
+   "armlet_clear_cm": {
+    "l": [
+     0.45,
+     5
+    ],
+    "r": [
+     0.57,
+     54
+    ]
+   },
+   "hair_clear_cm": {
+    "l": [
+     -1.32,
+     50
+    ],
+    "r": [
+     -1.49,
+     32
+    ]
+   },
+   "head_height_cm": [
+    120.652,
+    143.258
+   ],
+   "pelvis_height_cm": [
+    75.491,
+    85.515
+   ],
+   "trunk_lean_deg": 23.341,
+   "faults": [],
+   "source": "Male1_C01_StandToRun mirrored, loop phase 0 at 0.417 s and at the end",
+   "export_error_cm": 0.00024
+  },
+  {
+   "clip": "JogStopL",
+   "frames": 67,
+   "seconds": 1.1,
+   "loop": false,
+   "knee_l_deg": [
+    20.416,
+    67.702
+   ],
+   "knee_l_snap_deg": 8.026,
+   "elbow_l_deg": [
+    27.722,
+    101.158
+   ],
+   "swing_low_l_cm": -0.0,
+   "drift_l_cm": 0.034,
+   "sole_low_l_cm": -0.0,
+   "knee_r_deg": [
+    20.536,
+    114.214
+   ],
+   "knee_r_snap_deg": 3.796,
+   "elbow_r_deg": [
+    28.144,
+    98.965
+   ],
+   "swing_low_r_cm": -0.0,
+   "drift_r_cm": 0.031,
+   "sole_low_r_cm": -0.0,
+   "hand_clear_cm": {
+    "l": [
+     3.0,
+     0
+    ],
+    "r": [
+     2.67,
+     66
+    ]
+   },
+   "forearm_clear_cm": {
+    "l": [
+     1.78,
+     4
+    ],
+    "r": [
+     3.23,
+     66
+    ]
+   },
+   "armlet_clear_cm": {
+    "l": [
+     0.5,
+     33
+    ],
+    "r": [
+     0.69,
+     42
+    ]
+   },
+   "hair_clear_cm": {
+    "l": [
+     -1.72,
+     2
+    ],
+    "r": [
+     -0.93,
+     9
+    ]
+   },
+   "head_height_cm": [
+    135.332,
+    143.258
+   ],
+   "pelvis_height_cm": [
+    78.845,
+    85.515
+   ],
+   "trunk_lean_deg": -1.608,
+   "faults": [],
+   "source": "Male2_C2_RunToStand mirrored",
+   "export_error_cm": 0.00027
+  },
+  {
+   "clip": "JogStopR",
+   "frames": 67,
+   "seconds": 1.1,
+   "loop": false,
+   "knee_l_deg": [
+    22.698,
+    105.293
+   ],
+   "knee_l_snap_deg": 4.177,
+   "elbow_l_deg": [
+    27.722,
+    101.965
+   ],
+   "swing_low_l_cm": -0.0,
+   "drift_l_cm": 0.03,
+   "sole_low_l_cm": -0.0,
+   "knee_r_deg": [
+    19.741,
+    68.093
+   ],
+   "knee_r_snap_deg": 8.937,
+   "elbow_r_deg": [
+    28.144,
+    98.168
+   ],
+   "swing_low_r_cm": -0.0,
+   "drift_r_cm": 0.035,
+   "sole_low_r_cm": -0.0,
+   "hand_clear_cm": {
+    "l": [
+     3.21,
+     8
+    ],
+    "r": [
+     2.67,
+     66
+    ]
+   },
+   "forearm_clear_cm": {
+    "l": [
+     1.48,
+     1
+    ],
+    "r": [
+     3.23,
+     66
+    ]
+   },
+   "armlet_clear_cm": {
+    "l": [
+     0.54,
+     49
+    ],
+    "r": [
+     0.62,
+     36
+    ]
+   },
+   "hair_clear_cm": {
+    "l": [
+     -1.04,
+     7
+    ],
+    "r": [
+     -1.23,
+     3
+    ]
+   },
+   "head_height_cm": [
+    134.471,
+    143.258
+   ],
+   "pelvis_height_cm": [
+    77.956,
+    85.515
+   ],
+   "trunk_lean_deg": -1.562,
+   "faults": [],
+   "source": "Male2_C2_RunToStand",
+   "export_error_cm": 0.0002
+  },
+  {
+   "clip": "SprintStopL",
+   "frames": 76,
+   "seconds": 1.25,
+   "loop": false,
+   "knee_l_deg": [
+    21.221,
+    83.985
+   ],
+   "knee_l_snap_deg": 9.971,
+   "elbow_l_deg": [
+    27.761,
+    107.0
+   ],
+   "swing_low_l_cm": -0.0,
+   "drift_l_cm": 0.154,
+   "sole_low_l_cm": -0.0,
+   "knee_r_deg": [
+    20.536,
+    107.21
+   ],
+   "knee_r_snap_deg": 10.328,
+   "elbow_r_deg": [
+    28.144,
+    104.0
+   ],
+   "swing_low_r_cm": -0.07,
+   "drift_r_cm": 0.427,
+   "sole_low_r_cm": -0.0,
+   "hand_clear_cm": {
+    "l": [
+     0.93,
+     19
+    ],
+    "r": [
+     2.53,
+     39
+    ]
+   },
+   "forearm_clear_cm": {
+    "l": [
+     2.09,
+     69
+    ],
+    "r": [
+     3.23,
+     75
+    ]
+   },
+   "armlet_clear_cm": {
+    "l": [
+     0.54,
+     58
+    ],
+    "r": [
+     0.7,
+     52
+    ]
+   },
+   "hair_clear_cm": {
+    "l": [
+     -1.43,
+     21
+    ],
+    "r": [
+     -0.6,
+     8
+    ]
+   },
+   "head_height_cm": [
+    132.004,
+    143.258
+   ],
+   "pelvis_height_cm": [
+    76.894,
+    85.515
+   ],
+   "trunk_lean_deg": -3.316,
+   "faults": [],
+   "source": "Male2_C2_RunToStand",
+   "export_error_cm": 0.00027
+  },
+  {
+   "clip": "SprintStopR",
+   "frames": 76,
+   "seconds": 1.25,
+   "loop": false,
+   "knee_l_deg": [
+    16.003,
+    124.28
+   ],
+   "knee_l_snap_deg": 16.116,
+   "elbow_l_deg": [
+    27.761,
+    107.0
+   ],
+   "swing_low_l_cm": -0.074,
+   "drift_l_cm": 0.42,
+   "sole_low_l_cm": -0.0,
+   "knee_r_deg": [
+    20.536,
+    82.334
+   ],
+   "knee_r_snap_deg": 9.06,
+   "elbow_r_deg": [
+    28.144,
+    104.0
+   ],
+   "swing_low_r_cm": -0.0,
+   "drift_r_cm": 0.154,
+   "sole_low_r_cm": -0.0,
+   "hand_clear_cm": {
+    "l": [
+     1.26,
+     6
+    ],
+    "r": [
+     2.67,
+     75
+    ]
+   },
+   "forearm_clear_cm": {
+    "l": [
+     2.09,
+     73
+    ],
+    "r": [
+     3.23,
+     75
+    ]
+   },
+   "armlet_clear_cm": {
+    "l": [
+     0.49,
+     44
+    ],
+    "r": [
+     0.62,
+     8
+    ]
+   },
+   "hair_clear_cm": {
+    "l": [
+     0.42,
+     8
+    ],
+    "r": [
+     -1.03,
+     2
+    ]
+   },
+   "head_height_cm": [
+    131.951,
+    143.258
+   ],
+   "pelvis_height_cm": [
+    76.892,
+    85.515
+   ],
+   "trunk_lean_deg": -3.215,
+   "faults": [],
+   "source": "Male2_C2_RunToStand mirrored",
+   "export_error_cm": 0.00019
+  },
+  {
+   "clip": "PivotL",
+   "frames": 40,
+   "seconds": 0.65,
+   "loop": false,
+   "knee_l_deg": [
+    14.053,
+    123.89
+   ],
+   "knee_l_snap_deg": 18.031,
+   "elbow_l_deg": [
+    104.0,
+    107.0
+   ],
+   "swing_low_l_cm": -0.0,
+   "drift_l_cm": 0.13,
+   "sole_low_l_cm": -0.0,
+   "knee_r_deg": [
+    25.21,
+    91.207
+   ],
+   "knee_r_snap_deg": 6.379,
+   "elbow_r_deg": [
+    104.0,
+    108.0
+   ],
+   "swing_low_r_cm": -0.0,
+   "drift_r_cm": 0.451,
+   "sole_low_r_cm": -0.0,
+   "hand_clear_cm": {
+    "l": [
+     1.65,
+     33
+    ],
+    "r": [
+     5.79,
+     0
+    ]
+   },
+   "forearm_clear_cm": {
+    "l": [
+     0.7,
+     29
+    ],
+    "r": [
+     4.54,
+     16
+    ]
+   },
+   "armlet_clear_cm": {
+    "l": [
+     0.7,
+     0
+    ],
+    "r": [
+     0.55,
+     36
+    ]
+   },
+   "hair_clear_cm": {
+    "l": [
+     -1.74,
+     25
+    ],
+    "r": [
+     -1.25,
+     32
+    ]
+   },
+   "head_height_cm": [
+    125.235,
+    139.01
+   ],
+   "pelvis_height_cm": [
+    72.942,
+    82.814
+   ],
+   "trunk_lean_deg": -13.349,
+   "faults": [],
+   "source": "Male2_C16_RunTurnAround",
+   "export_error_cm": 0.00039
+  },
+  {
+   "clip": "PivotR",
+   "frames": 40,
+   "seconds": 0.65,
+   "loop": false,
+   "knee_l_deg": [
+    25.222,
+    105.937
+   ],
+   "knee_l_snap_deg": 9.138,
+   "elbow_l_deg": [
+    107.0,
+    108.0
+   ],
+   "swing_low_l_cm": -0.0,
+   "drift_l_cm": 0.453,
+   "sole_low_l_cm": -0.0,
+   "knee_r_deg": [
+    14.402,
+    104.135
+   ],
+   "knee_r_snap_deg": 17.914,
+   "elbow_r_deg": [
+    104.0,
+    104.0
+   ],
+   "swing_low_r_cm": -0.0,
+   "drift_r_cm": 0.13,
+   "sole_low_r_cm": -0.0,
+   "hand_clear_cm": {
+    "l": [
+     2.62,
+     0
+    ],
+    "r": [
+     2.63,
+     33
+    ]
+   },
+   "forearm_clear_cm": {
+    "l": [
+     3.04,
+     33
+    ],
+    "r": [
+     2.39,
+     30
+    ]
+   },
+   "armlet_clear_cm": {
+    "l": [
+     0.6,
+     35
+    ],
+    "r": [
+     0.48,
+     10
+    ]
+   },
+   "hair_clear_cm": {
+    "l": [
+     -1.52,
+     30
+    ],
+    "r": [
+     -5.87,
+     27
+    ]
+   },
+   "head_height_cm": [
+    125.231,
+    138.448
+   ],
+   "pelvis_height_cm": [
+    72.942,
+    82.949
+   ],
+   "trunk_lean_deg": -13.471,
+   "faults": [],
+   "source": "Male2_C16_RunTurnAround mirrored",
+   "export_error_cm": 0.00031
+  },
+  {
+   "clip": "TurnL90",
+   "frames": 43,
+   "seconds": 0.7,
+   "loop": false,
+   "knee_l_deg": [
+    22.698,
+    54.708
+   ],
+   "knee_l_snap_deg": 5.538,
+   "elbow_l_deg": [
+    27.761,
+    31.639
+   ],
+   "swing_low_l_cm": -0.0,
+   "drift_l_cm": 0.0,
+   "sole_low_l_cm": -0.0,
+   "knee_r_deg": [
+    20.536,
+    57.2
+   ],
+   "knee_r_snap_deg": 6.091,
+   "elbow_r_deg": [
+    28.144,
+    32.168
+   ],
+   "swing_low_r_cm": -0.0,
+   "drift_r_cm": 0.0,
+   "sole_low_r_cm": -0.0,
+   "hand_clear_cm": {
+    "l": [
+     4.07,
+     41
+    ],
+    "r": [
+     2.35,
+     21
+    ]
+   },
+   "forearm_clear_cm": {
+    "l": [
+     2.1,
+     42
+    ],
+    "r": [
+     3.2,
+     1
+    ]
+   },
+   "armlet_clear_cm": {
+    "l": [
+     0.55,
+     25
+    ],
+    "r": [
+     0.78,
+     38
+    ]
+   },
+   "hair_clear_cm": {
+    "l": [
+     10.5,
+     34
+    ],
+    "r": [
+     2.96,
+     9
+    ]
+   },
+   "head_height_cm": [
+    142.223,
+    143.258
+   ],
+   "pelvis_height_cm": [
+    84.479,
+    85.515
+   ],
+   "trunk_lean_deg": -0.623,
+   "faults": [],
+   "source": "keyed over Idle",
+   "export_error_cm": 0.0002
+  },
+  {
+   "clip": "TurnR90",
+   "frames": 43,
+   "seconds": 0.7,
+   "loop": false,
+   "knee_l_deg": [
+    22.698,
+    59.357
+   ],
+   "knee_l_snap_deg": 5.886,
+   "elbow_l_deg": [
+    27.761,
+    31.639
+   ],
+   "swing_low_l_cm": -0.0,
+   "drift_l_cm": 0.0,
+   "sole_low_l_cm": -0.0,
+   "knee_r_deg": [
+    20.536,
+    55.203
+   ],
+   "knee_r_snap_deg": 5.657,
+   "elbow_r_deg": [
+    28.144,
+    32.168
+   ],
+   "swing_low_r_cm": -0.0,
+   "drift_r_cm": 0.0,
+   "sole_low_r_cm": -0.0,
+   "hand_clear_cm": {
+    "l": [
+     1.82,
+     20
+    ],
+    "r": [
+     2.67,
+     42
+    ]
+   },
+   "forearm_clear_cm": {
+    "l": [
+     1.97,
+     2
+    ],
+    "r": [
+     3.23,
+     0
+    ]
+   },
+   "armlet_clear_cm": {
+    "l": [
+     0.55,
+     31
+    ],
+    "r": [
+     0.69,
+     19
+    ]
+   },
+   "hair_clear_cm": {
+    "l": [
+     4.59,
+     10
+    ],
+    "r": [
+     9.0,
+     36
+    ]
+   },
+   "head_height_cm": [
+    142.223,
+    143.258
+   ],
+   "pelvis_height_cm": [
+    84.479,
+    85.515
+   ],
+   "trunk_lean_deg": -0.051,
+   "faults": [],
+   "source": "keyed over Idle",
+   "export_error_cm": 0.00022
+  },
+  {
+   "clip": "TurnL180",
+   "frames": 61,
+   "seconds": 1.0,
+   "loop": false,
+   "knee_l_deg": [
+    22.698,
+    55.656
+   ],
+   "knee_l_snap_deg": 6.069,
+   "elbow_l_deg": [
+    27.71,
+    31.526
+   ],
+   "swing_low_l_cm": -0.0,
+   "drift_l_cm": 0.0,
+   "sole_low_l_cm": -0.0,
+   "knee_r_deg": [
+    20.536,
+    56.383
+   ],
+   "knee_r_snap_deg": 3.63,
+   "elbow_r_deg": [
+    28.144,
+    32.198
+   ],
+   "swing_low_r_cm": -0.0,
+   "drift_r_cm": 0.0,
+   "sole_low_r_cm": -0.0,
+   "hand_clear_cm": {
+    "l": [
+     2.97,
+     48
+    ],
+    "r": [
+     1.8,
+     32
+    ]
+   },
+   "forearm_clear_cm": {
+    "l": [
+     2.1,
+     0
+    ],
+    "r": [
+     3.21,
+     1
+    ]
+   },
+   "armlet_clear_cm": {
+    "l": [
+     0.57,
+     34
+    ],
+    "r": [
+     0.76,
+     44
+    ]
+   },
+   "hair_clear_cm": {
+    "l": [
+     10.55,
+     53
+    ],
+    "r": [
+     2.14,
+     15
+    ]
+   },
+   "head_height_cm": [
+    141.844,
+    143.258
+   ],
+   "pelvis_height_cm": [
+    84.099,
+    85.515
+   ],
+   "trunk_lean_deg": 0.626,
+   "faults": [],
+   "source": "keyed over Idle",
+   "export_error_cm": 0.00075
+  },
+  {
+   "clip": "TurnR180",
+   "frames": 61,
+   "seconds": 1.0,
+   "loop": false,
+   "knee_l_deg": [
+    22.698,
+    58.347
+   ],
+   "knee_l_snap_deg": 3.721,
+   "elbow_l_deg": [
+    27.71,
+    31.526
+   ],
+   "swing_low_l_cm": -0.0,
+   "drift_l_cm": 0.001,
+   "sole_low_l_cm": -0.0,
+   "knee_r_deg": [
+    20.535,
+    58.399
+   ],
+   "knee_r_snap_deg": 5.735,
+   "elbow_r_deg": [
+    28.144,
+    32.198
+   ],
+   "swing_low_r_cm": -0.0,
+   "drift_r_cm": 0.001,
+   "sole_low_r_cm": -0.0,
+   "hand_clear_cm": {
+    "l": [
+     2.38,
+     32
+    ],
+    "r": [
+     2.6,
+     47
+    ]
+   },
+   "forearm_clear_cm": {
+    "l": [
+     1.98,
+     3
+    ],
+    "r": [
+     3.23,
+     60
+    ]
+   },
+   "armlet_clear_cm": {
+    "l": [
+     0.54,
+     45
+    ],
+    "r": [
+     0.72,
+     31
+    ]
+   },
+   "hair_clear_cm": {
+    "l": [
+     3.51,
+     15
+    ],
+    "r": [
+     9.04,
+     54
+    ]
+   },
+   "head_height_cm": [
+    141.844,
+    143.258
+   ],
+   "pelvis_height_cm": [
+    84.099,
+    85.515
+   ],
+   "trunk_lean_deg": 0.776,
+   "faults": [],
+   "source": "keyed over Idle",
+   "export_error_cm": 0.00213
+  },
+  {
+   "clip": "JumpRise",
+   "frames": 21,
+   "seconds": 0.333,
+   "loop": false,
+   "knee_l_deg": [
+    9.069,
+    82.586
+   ],
+   "knee_l_snap_deg": 4.225,
+   "elbow_l_deg": [
+    52.0,
+    77.569
+   ],
+   "swing_low_l_cm": 0.0,
+   "drift_l_cm": 0.0,
+   "sole_low_l_cm": null,
+   "knee_r_deg": [
+    61.19,
+    100.574
+   ],
+   "knee_r_snap_deg": 1.642,
+   "elbow_r_deg": [
+    46.0,
+    88.469
+   ],
+   "swing_low_r_cm": 0.0,
+   "drift_r_cm": 0.0,
+   "sole_low_r_cm": null,
+   "hand_clear_cm": {
+    "l": [
+     16.86,
+     20
+    ],
+    "r": [
+     11.32,
+     0
+    ]
+   },
+   "forearm_clear_cm": {
+    "l": [
+     9.45,
+     20
+    ],
+    "r": [
+     9.06,
+     20
+    ]
+   },
+   "armlet_clear_cm": {
+    "l": [
+     2.96,
+     20
+    ],
+    "r": [
+     2.54,
+     20
+    ]
+   },
+   "hair_clear_cm": {
+    "l": [
+     13.45,
+     20
+    ],
+    "r": [
+     9.58,
+     20
+    ]
+   },
+   "head_height_cm": [
+    140.996,
+    148.495
+   ],
+   "pelvis_height_cm": [
+    84.2,
+    92.297
+   ],
+   "trunk_lean_deg": -2.329,
+   "faults": [],
+   "source": "Male2_C19_RunToJumpToWalk, from a run, left foot last on the floor",
+   "export_error_cm": 0.00025
+  },
+  {
+   "clip": "JumpRiseStand",
+   "frames": 21,
+   "seconds": 0.333,
+   "loop": false,
+   "knee_l_deg": [
+    10.525,
+    69.268
+   ],
+   "knee_l_snap_deg": 16.534,
+   "elbow_l_deg": [
+    27.761,
+    73.966
+   ],
+   "swing_low_l_cm": 0.0,
+   "drift_l_cm": 0.0,
+   "sole_low_l_cm": null,
+   "knee_r_deg": [
+    10.925,
+    61.19
+   ],
+   "knee_r_snap_deg": 20.665,
+   "elbow_r_deg": [
+    26.399,
+    58.003
+   ],
+   "swing_low_r_cm": 0.0,
+   "drift_r_cm": 0.0,
+   "sole_low_r_cm": null,
+   "hand_clear_cm": {
+    "l": [
+     4.09,
+     0
+    ],
+    "r": [
+     2.69,
+     0
+    ]
+   },
+   "forearm_clear_cm": {
+    "l": [
+     2.12,
+     0
+    ],
+    "r": [
+     3.29,
+     0
+    ]
+   },
+   "armlet_clear_cm": {
+    "l": [
+     0.64,
+     0
+    ],
+    "r": [
+     0.86,
+     0
+    ]
+   },
+   "hair_clear_cm": {
+    "l": [
+     7.13,
+     2
+    ],
+    "r": [
+     3.55,
+     2
+    ]
+   },
+   "head_height_cm": [
+    120.928,
+    143.258
+   ],
+   "pelvis_height_cm": [
+    63.313,
+    85.515
+   ],
+   "trunk_lean_deg": 1.039,
+   "faults": [],
+   "source": "keyed over Idle, both feet",
+   "export_error_cm": 0.00017
+  },
+  {
+   "clip": "Fall",
+   "frames": 49,
+   "seconds": 0.8,
+   "loop": true,
+   "closure_cm": 0.0,
+   "closure_deg": 0.0,
+   "velocity_jump_cm_s": 6.45,
+   "velocity_step_inside_cm_s": 20.778,
+   "knee_l_deg": [
+    23.989,
+    69.268
+   ],
+   "knee_l_snap_deg": 0.963,
+   "elbow_l_deg": [
+    44.001,
+    52.0
+   ],
+   "swing_low_l_cm": 0.0,
+   "drift_l_cm": 0.0,
+   "sole_low_l_cm": null,
+   "knee_r_deg": [
+    25.168,
+    61.19
+   ],
+   "knee_r_snap_deg": 0.691,
+   "elbow_r_deg": [
+    38.001,
+    46.0
+   ],
+   "swing_low_r_cm": 0.0,
+   "drift_r_cm": 0.0,
+   "sole_low_r_cm": null,
+   "hand_clear_cm": {
+    "l": [
+     13.48,
+     20
+    ],
+    "r": [
+     9.49,
+     20
+    ]
+   },
+   "forearm_clear_cm": {
+    "l": [
+     6.54,
+     20
+    ],
+    "r": [
+     6.87,
+     20
+    ]
+   },
+   "armlet_clear_cm": {
+    "l": [
+     2.36,
+     20
+    ],
+    "r": [
+     2.2,
+     20
+    ]
+   },
+   "hair_clear_cm": {
+    "l": [
+     11.53,
+     20
+    ],
+    "r": [
+     7.97,
+     20
+    ]
+   },
+   "head_height_cm": [
+    140.996,
+    147.663
+   ],
+   "pelvis_height_cm": [
+    84.2,
+    90.199
+   ],
+   "trunk_lean_deg": 5.523,
+   "faults": [],
+   "source": "keyed over Idle",
+   "export_error_cm": 0.00018
+  },
+  {
+   "clip": "Land",
+   "frames": 40,
+   "seconds": 0.65,
+   "loop": false,
+   "knee_l_deg": [
+    22.698,
+    78.416
+   ],
+   "knee_l_snap_deg": 5.484,
+   "elbow_l_deg": [
+    27.761,
+    44.0
+   ],
+   "swing_low_l_cm": -0.0,
+   "drift_l_cm": 0.009,
+   "sole_low_l_cm": -0.0,
+   "knee_r_deg": [
+    20.442,
+    78.925
+   ],
+   "knee_r_snap_deg": 6.219,
+   "elbow_r_deg": [
+    25.919,
+    38.0
+   ],
+   "swing_low_r_cm": -0.0,
+   "drift_r_cm": 0.009,
+   "sole_low_r_cm": -0.0,
+   "hand_clear_cm": {
+    "l": [
+     1.59,
+     24
+    ],
+    "r": [
+     1.22,
+     26
+    ]
+   },
+   "forearm_clear_cm": {
+    "l": [
+     2.09,
+     37
+    ],
+    "r": [
+     3.23,
+     39
+    ]
+   },
+   "armlet_clear_cm": {
+    "l": [
+     0.64,
+     37
+    ],
+    "r": [
+     0.85,
+     36
+    ]
+   },
+   "hair_clear_cm": {
+    "l": [
+     3.61,
+     13
+    ],
+    "r": [
+     2.48,
+     16
+    ]
+   },
+   "head_height_cm": [
+    123.783,
+    147.665
+   ],
+   "pelvis_height_cm": [
+    69.5,
+    90.2
+   ],
+   "trunk_lean_deg": 6.699,
+   "faults": [],
+   "source": "keyed over Idle",
+   "export_error_cm": 0.00017
+  }
+ ]
+}

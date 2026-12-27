@@ -2281,6 +2281,7 @@ bool UMurimPlaytestHookSubsystem::DispatchSessionStep(const FMurimPlaytestStep& 
 		Extra.WeatherHistory.Reset();
 		Extra.bWeatherHistoryTruncated = false;
 		ResetModalPreviewFlags(Extra);
+		GM->SetPlayMode(EMurimPlayMode::Inspection); // Scripts place the free camera themselves
 		GM->StartNewSession();
 		if (bIsCaptureScript)
 		{

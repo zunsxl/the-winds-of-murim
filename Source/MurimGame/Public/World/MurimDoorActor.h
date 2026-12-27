@@ -12,6 +12,14 @@ class USceneComponent;
 class UStaticMesh;
 class UStaticMeshComponent;
 
+/** An upright walking body that a closing door waits for and an opening leaf lets through (v0.3.0). */
+struct FMurimDoorBody
+{
+	FVector FeetCm = FVector::ZeroVector;
+	double RadiusCm = 34.0;
+	double HeightCm = 180.0;
+};
+
 /**
  * Working hinged / sliding door actor for Shuangjin (ART-024, AC-006..009, EC-6..7).
  * Paired variants (DoubleHinged, CourtyardGate) instance two positive-scale (1,1,1) leaves
@@ -36,6 +44,11 @@ public:
 	void ResetDoorToClosed();
 	void StepDoor(float DeltaSeconds, bool bPaused, AMurimGhostCamera* ActiveCamera = nullptr,
 	              double DoorNudgeMarginCm = 18.0);
+	/**
+	 * The same step around a walking hero. A closing door waits until the body is out of the way of its leaves and never
+	 * moves it. A leaf in motion does not block pawns, and an open one blocks them again once the body is clear of it.
+	 */
+	void StepDoor(float DeltaSeconds, bool bPaused, const FMurimDoorBody& Body);
 
 	const FString& GetDoorId() const { return DoorId; }
 	const FString& GetBuildingId() const { return BuildingId; }
@@ -56,6 +69,11 @@ private:
 	void ConfigureGeometryLayout();
 	void ApplyLeafTransforms();
 	bool TryNudgeCameraClearOnClose(AMurimGhostCamera* ActiveCamera, double DoorNudgeMarginCm);
+	bool IsPaired() const;
+	double GetSpanCm() const;
+	/** True if the body stands where a leaf still has to pass, or if bOnlyTouching, where a leaf is now. */
+	bool IsBodyInLeafPath(const FMurimDoorBody& Body, bool bOnlyTouching) const;
+	void SetLeavesBlockPawns(bool bBlock);
 
 	UPROPERTY(VisibleAnywhere, Category = "Murim|Door")
 	TObjectPtr<USceneComponent> DoorRoot = nullptr;
@@ -101,4 +119,5 @@ private:
 	FMurimDoorConfig DoorConfig;
 	FMurimDoorStateModel DoorModel;
 	bool bNudgeAttemptedThisClose = false;
+	bool bLeavesBlockPawns = true;
 };
