@@ -53,8 +53,44 @@ private:
 	double GroundHeightAt(const FVector& PointCm, double FeetZCm, double TopCm);
 	/** How far the probe's centre can go from Start toward End before a wall, floor, roof or door stops it. */
 	double SweepClear(const FVector& StartCm, const FVector& EndCm);
-	double StopBeforeClutter(double LensCm, double ClearCm) const;
+	bool IsTooNear(const FVector& LensCm, bool bClutterToo);
 	double LeaveRoomForLens(const FVector& StartCm, const FVector& EndCm, double ClearCm);
+	int32 LastBackSteps = 0;
+
+	void LeaveClutterAtRest(double DeltaSeconds);
+	double FindRoomAlongView(const FVector& PlaceCm, const FVector& FollowCm);
+
+#if !UE_BUILD_SHIPPING
+	/** What the last look of a frame decided, kept until that frame has been drawn. */
+	struct FLensCheck
+	{
+		FVector FeetCm = FVector::ZeroVector;
+		FVector FollowCm = FVector::ZeroVector;
+		FVector LensCm = FVector::ZeroVector;
+		double WholeCm = 0.0; // Follow point to the wanted lens
+		double SweptCm = 0.0; // Clear by the sweep
+		double RoomCm = 0.0;  // and with room for the picture
+		double ReachCm = 0.0; // In use
+		int32 BackSteps = 0;
+		int32 SweepHits = 0;
+		TWeakObjectPtr<const UPrimitiveComponent> Stopper; // The nearest hit that stops the lens
+		FVector StopperNormal = FVector::ZeroVector;
+		bool bStartedInside = false;
+		uint64 Frame = 0;
+	};
+
+	void ReportDrawnLens();
+	void WriteLensStretch();
+	FString DescribeTouch(const FVector& DrawnCm, const UPrimitiveComponent& Touched, double& OutGapCm) const;
+	void NoteStopper();
+
+	FLensCheck LensCheck;
+	FString LensStretch; // The worst frame of the stretch that is under way
+	double LensStretchGapCm = 0.0;
+	double LensStretchSec = 0.0;
+	double LastFrameSec = 0.0;
+	int32 LensStretchFrames = 0;
+#endif
 
 	void RefreshFadeTargets(const AMurimHeroCharacter& Hero);
 	void ApplyHeroOpacity(double Opacity);
@@ -65,6 +101,9 @@ private:
 	double PendingYCounts = 0.0;
 	bool bPendingSwap = false;
 	TOptional<FVector> LastFeetCm; // Where the last frame left the hero
+	FVector LastPlaceCm = FVector::ZeroVector;
+	TOptional<FVector> SearchedAtCm; // This rest has been looked at from here
+	double RestNudgeCm = 0.0;
 	FDelegateHandle SettingsChangedHandle;
 
 	// Kept between frames so that a query does not allocate

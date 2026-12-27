@@ -35,6 +35,8 @@ struct FHeroSession
 		SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 		Controller = Scope.World->SpawnActor<AMurimPlayerController>(
 		    AMurimPlayerController::StaticClass(), FVector::ZeroVector, FRotator::ZeroRotator, SpawnParams);
+		// There is no player here. Without this the engine takes the hero for somebody else's and never moves the body.
+		Controller->SetAsLocalPlayerController();
 		// Play has to begin: only then does the world list the controller, and only then does it build its keys.
 		Scope.World->InitializeActorsForPlay(FURL());
 		Scope.World->BeginPlay();

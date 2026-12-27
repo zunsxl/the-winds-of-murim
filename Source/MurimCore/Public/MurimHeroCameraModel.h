@@ -19,6 +19,7 @@ struct MURIMCORE_API FMurimHeroCameraSpace
 {
 	bool bIndoors = false;
 	double SideRoomCm = 1000.0; // Clear distance beside the hero on the shoulder in use, probe included
+	double ClutterNudgeCm = 0.0; // Where a lens at rest inside a post finds room. Positive is away from the hero
 	double StairDescent = 0.0;  // 0 to 1 while the hero walks down a flight that rises behind them
 };
 
@@ -44,6 +45,8 @@ struct MURIMCORE_API FMurimHeroCameraPose
 	double DistanceCm = 350.0;
 	double WantedDistanceCm = 350.0; // The same before walls
 	double SideOffsetCm = 75.0;      // Signed. Positive puts the lens to the hero's right
+	FMurimVec3 WallLensCm; // Where walls alone leave the lens, before NudgeCm. Sweep and commit against this one
+	double NudgeCm = 0.0; // Of the lens along the view, out of clutter. Positive is away from the hero
 	double HeroOpacity = 1.0;
 	bool bPulledIn = false;
 	bool bAutoTurning = false;
@@ -62,10 +65,13 @@ public:
 
 	const FMurimHeroCameraPose& Step(double DeltaSeconds, const FMurimHeroCameraInput& Input);
 	/**
-	 * The clear distance from FollowPointCm to the LensCm that Step proposed, for the centre of the probe. Pulls in at
+	 * The clear distance from FollowPointCm to the WallLensCm that Step proposed, for the centre of the probe. Pulls in at
 	 * once and eases back out. Call it after every Step. Until then the pose is the proposal.
 	 */
 	const FMurimHeroCameraPose& CommitResolved(double ClearDistanceCm);
+
+	/** Takes back a move out of clutter at once, because something solid is there. */
+	void DropNudge();
 
 	const FMurimHeroCameraPose& GetPose() const { return Pose; }
 	const FMurimHeroCameraConfig& GetConfig() const { return Config; }
@@ -80,10 +86,12 @@ private:
 	void StepShoulder(double StepSec);
 	void StepSideOffset(double StepSec, const FMurimHeroCameraFraming& Framing, double SideRoomCm);
 	void StepDistance(double StepSec, double TargetCm, bool bNoWait);
+	void StepNudge(double StepSec, double TargetCm);
 	void EaseReachOut(double ClearCm);
 	void SettleAt(const FMurimHeroCameraSpace& Space);
 	void ProposePose();
 	void ResolvePose(double Used);
+	void MoveLensAlongView(double AwayCm);
 
 	const FMurimHeroCameraFraming& ChooseFraming(const FMurimHeroCameraSpace& Space) const;
 	double WantedDistance(const FMurimHeroCameraSpace& Space) const;
@@ -120,6 +128,14 @@ private:
 	double ShoulderFrom = 1.0;
 	double ShoulderElapsedSec = 1e6;
 	bool bShoulderLeft = false; // Where the shoulder is heading
+
+	double NudgeNowCm = 0.0;
+	double NudgeFromCm = 0.0;
+	double NudgeToCm = 0.0;
+	double NudgeWantedCm = 0.0;
+	double NudgeWaitSec = 0.0;
+	double NudgeElapsedSec = 1e6;
+	double BoomLimitCm = 600.0;
 
 	double Closeness = 0.0; // 0 to 1 as the lens comes nearer than CloseDistanceCm
 	double StairBlend = 0.0;

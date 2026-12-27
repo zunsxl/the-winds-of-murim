@@ -191,9 +191,8 @@ void AMurimGameMode::SetPlayMode(EMurimPlayMode NewMode)
 	{
 		return;
 	}
-	const bool bFirstSpawn = !CachedHero.IsValid();
 	PlayMode = NewMode;
-	if (NewMode == EMurimPlayMode::Hero && EnsureHero() && bFirstSpawn)
+	if (NewMode == EMurimPlayMode::Hero && EnsureHero() && !bHeroPlaced)
 	{
 		ReturnHeroToStart();
 	}
@@ -211,6 +210,7 @@ void AMurimGameMode::ReturnHeroToStart()
 	{
 		const FMurimHeroMovementConfig& Config = Hero->GetHeroMovement()->GetHeroConfig();
 		Hero->PlaceAt(FVector(Config.StartFeetCm.X, Config.StartFeetCm.Y, Config.StartFeetCm.Z), Config.StartYawDeg);
+		bHeroPlaced = true;
 	}
 }
 

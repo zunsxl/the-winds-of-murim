@@ -314,10 +314,19 @@ struct FFixedWalk
 	TFunction<double(double)> YawAt;
 };
 
+/** Room for her body, 34 cm round, at waist height. A walk that brushes a wall would test nothing real. */
+bool HasRoomForBody(const UWorld* World, const FVector& Feet)
+{
+	return !World->OverlapAnyTestByObjectType(Feet + FVector(0.0, 0.0, 100.0), FQuat::Identity,
+	                                          FCollisionObjectQueryParams(ECC_WorldStatic),
+	                                          FCollisionShape::MakeSphere(34.0f));
+}
+
 struct FLensTrack
 {
 	TArray<FMurimHeroCameraPose> Poses; // One for each thirtieth of a second
 	int32 PulledIn = 0;
+	bool bBrushed = false;
 };
 
 FLensTrack WalkAt(const FFixedWalk& Walk, int32 Fps, double Seconds, double StartSec)
@@ -335,6 +344,7 @@ FLensTrack WalkAt(const FFixedWalk& Walk, int32 Fps, double Seconds, double Star
 	{
 		const double Now = StartSec + Frame * Dt;
 		Set.MoveBody(Walk.FeetAt(Now));
+		Track.bBrushed |= !HasRoomForBody(Set.Scope.World, Set.Feet);
 		const FMurimHeroCameraPose& Pose = Set.Step(Walk.YawAt(Now) - Walk.YawAt(Now - Dt), Dt);
 		if (Frame % (Fps / 30) == 0)
 		{
@@ -368,7 +378,7 @@ TArray<FFixedWalk> FixedWalks()
 	     [](double T) { return FVector(-700.0 + 380.0 * T, 20.0 * FMath::Sin(T), 0.0); },
 	     [](double T) { return 35.0 * FMath::Sin(1.7 * T); }},
 	    {TEXT("along a slanting wall"), true,
-	     [](FSet& Set) { Set.Box(FVector(0.0, 260.0, 150.0), FVector(900.0, 15.0, 150.0), 20.0); }, Along, Ahead},
+	     [](FSet& Set) { Set.Box(FVector(0.0, 330.0, 150.0), FVector(1200.0, 15.0, 150.0), 20.0); }, Along, Ahead},
 	    {TEXT("back to a wall, turning"), true,
 	     [](FSet& Set)
 	     {
@@ -397,6 +407,7 @@ bool FMurimHeroCameraSamePathT42Test::RunTest(const FString& Parameters)
 		{
 			const FLensTrack Fine = WalkAt(Walk, 120, 4.0, StartSec);
 			PulledIn += Fine.PulledIn;
+			TestFalse(FString::Printf(TEXT("T-ENG-42 her body has room %s"), Walk.Name), Fine.bBrushed);
 			for (const int32 Fps : {30, 60})
 			{
 				const FLensTrack Coarse = WalkAt(Walk, Fps, 4.0, StartSec);
@@ -431,6 +442,7 @@ constexpr float PictureCornerCm = 13.0f; // At 75 degrees. The playtest measures
 struct FLensRoom
 {
 	int32 PulledIn = 0;
+	bool bBrushed = false;
 	int32 TooNear = 0;      // Frames with something solid nearer to the lens than the picture's corner
 	int32 PlainTooNear = 0; // The same if a single sweep past clutter had the last word, as it did at first
 	FString First;
@@ -475,6 +487,7 @@ FLensRoom MeasureLensRoom(const FFixedWalk& Walk, int32 Fps, double Seconds)
 	for (int32 Frame = 1; Frame <= FMath::RoundToInt32(Seconds * Fps); ++Frame)
 	{
 		Set.MoveBody(Walk.FeetAt(static_cast<double>(Frame) / Fps));
+		Room.bBrushed |= !HasRoomForBody(World, Set.Feet);
 		const FMurimHeroCameraPose& Pose = Set.Step(0.0, 1.0 / Fps);
 		Room.PulledIn += Pose.bPulledIn ? 1 : 0;
 		// The component's own place, which is what is drawn
@@ -490,16 +503,10 @@ FLensRoom MeasureLensRoom(const FFixedWalk& Walk, int32 Fps, double Seconds)
 	return Room;
 }
 
-/** Backs the lens straight through a piece at the origin, a little to one side of its middle. */
-FFixedWalk BackThrough(const TCHAR* Piece)
-{
-	return {Piece, true, [Piece](FSet& Set) { AddCityPiece(Set.Scope.World, Piece); },
-	        [](double T) { return FVector(600.0 - 140.0 * T, -75.0, 0.0); }, [](double) { return 0.0; }};
-}
 } // namespace MurimHeroCameraRuntimeTest
 
 // T-ENG-42: "The corner of the picture sits 13 cm from the lens at 75 degrees, so a wall could cut into view" (after
-// docs/camera-baseline.md, Walls rule 5). The lens runs along walls and backs through clutter, and stays clear of both.
+// docs/camera-baseline.md, Walls rule 5). Walls come first and at once. Clutter has its own test below.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroCameraLensRoomT42Test,
                                  "Murim.Runtime.HeroCamera.T_ENG_42_NothingCutsThePicture",
                                  MurimHeroCameraRuntimeTest::Flags)
@@ -517,52 +524,187 @@ bool FMurimHeroCameraLensRoomT42Test::RunTest(const FString& Parameters)
 	     { AddCityPiece(Set.Scope.World, TEXT("Walls/SM_SlipScreen")); }, PastScreen, [](double) { return 71.59; }},
 	    {TEXT("the slip screen as a batch"), true, [](FSet& Set)
 	     { AddCityBatch(Set.Scope.World, TEXT("Walls/SM_SlipScreen")); }, PastScreen, [](double) { return 71.59; }},
+	    {TEXT("the slip screen, weaving as the route follower does"), true,
+	     [](FSet& Set) { AddCityBatch(Set.Scope.World, TEXT("Walls/SM_SlipScreen")); }, [PastScreen](double T)
+	     { return PastScreen(T) + FVector(0.835, 0.55, 0.0) * 45.0 * FMath::Sin(UE_DOUBLE_TWO_PI * T / 0.97); },
+	     [](double) { return 71.59; }},
+	    {TEXT("the slip screen's far length, where the longest stretch was"), true,
+	     [](FSet& Set) { AddCityBatch(Set.Scope.World, TEXT("Walls/SM_SlipScreen")); }, [](double T)
+	     { return FVector(4892.0 + 30.0 * FMath::Sin(UE_DOUBLE_TWO_PI * T / 0.97), -1050.0 - 130.0 * T, 1000.0); },
+	     [](double) { return 71.59; }},
 	    {TEXT("a slanted wall"), true,
-	     [](FSet& Set) { Set.Box(FVector(0.0, 260.0, 150.0), FVector(900.0, 15.0, 150.0), 20.0); }, Along, Ahead},
+	     [](FSet& Set) { Set.Box(FVector(0.0, 330.0, 150.0), FVector(1200.0, 15.0, 150.0), 20.0); }, Along, Ahead},
 	    {TEXT("a thin slanted screen"), true,
-	     [](FSet& Set) { Set.Box(FVector(0.0, 200.0, 150.0), FVector(900.0, 2.0, 150.0), 20.0); }, Along, Ahead}};
-	const FFixedWalk Clutter[] = {BackThrough(TEXT("Works/SM_LandingLamp")), BackThrough(TEXT("Street/SM_Lamp_Post")),
-	                              BackThrough(TEXT("Street/SM_Net_Stand")),
-	                              BackThrough(TEXT("Plants/SM_Tree_Street_B"))};
-	// A wall pulls the lens in, then ends. A lamp post stands in the lens's way back out
-	const FFixedWalk OutPastPost = {TEXT("a post on the way back out"), true,
-	                                [](FSet& Set)
-	                                {
-		                                AddCityPiece(Set.Scope.World, TEXT("Street/SM_Lamp_Post"));
-		                                Set.Box(FVector(100.0, -350.0, 150.0), FVector(10.0, 250.0, 150.0));
-	                                },
-	                                [](double T) { return FVector(250.0, -600.0 + 140.0 * T, 0.0); }, Ahead};
-	const auto Check = [this](const FFixedWalk& Walk, bool bMustFailPlain)
+	     [](FSet& Set) { Set.Box(FVector(0.0, 300.0, 150.0), FVector(1200.0, 2.0, 150.0), 20.0); }, Along, Ahead}};
+	for (const FFixedWalk& Walk : Walls)
 	{
-		int32 Plain = 0;
 		for (const int32 Fps : {30, 60, 120})
 		{
 			const FLensRoom Room = MeasureLensRoom(Walk, Fps, 5.7);
-			Plain += Room.PlainTooNear;
-			TestTrue(FString::Printf(TEXT("T-ENG-42 %s holds the view back at %d fps"), Walk.Name, Fps),
-			         Room.PulledIn > 0);
-			AddInfo(FString::Printf(TEXT("T-ENG-42 %s at %d fps: too near on %d frames, by a plain sweep on %d%s"),
-			                        Walk.Name, Fps, Room.TooNear, Room.PlainTooNear, *Room.PlainFirst));
-			TestTrue(FString::Printf(TEXT("T-ENG-42 nothing cuts the picture by %s at %d fps: %d frames"), Walk.Name,
-			                         Fps, Room.TooNear) +
-			             Room.First,
+			const FString Name = FString::Printf(TEXT("T-ENG-42 %s at %d fps: "), Walk.Name, Fps);
+			TestFalse(Name + TEXT("her body has room"), Room.bBrushed);
+			TestTrue(Name + TEXT("the view is held back"), Room.PulledIn > 0);
+			AddInfo(Name +
+			        FString::Printf(TEXT("too near on %d frames, by a plain sweep on %d"), Room.TooNear,
+			                        Room.PlainTooNear) +
+			        Room.PlainFirst);
+			TestTrue(Name + FString::Printf(TEXT("nothing cuts the picture, %d frames"), Room.TooNear) + Room.First,
 			         Room.TooNear == 0);
 		}
-		if (bMustFailPlain)
+	}
+	return !HasAnyErrors();
+}
+
+namespace MurimHeroCameraRuntimeTest
+{
+/** Where she stands when a view at full distance puts its lens over this place. */
+FVector FeetForLensAt(const FVector& Target, double YawDeg)
+{
+	return Target + FRotator(0.0, YawDeg, 0.0).RotateVector(FVector(350.0, -75.0, 0.0));
+}
+
+/** The most that the distance leaves 350 cm while the lens crosses the piece, over all speeds, ways and frame rates. */
+double WorstPushWhileCrossing(FSet& Set, const FVector& Target)
+{
+	double Worst = 0.0;
+	for (const FVector& Way :
+	     {FVector::ForwardVector, FVector::BackwardVector, FVector::RightVector, FVector::LeftVector})
+	{
+		for (const double Speed : {140.0, 380.0, 590.0})
 		{
-			TestTrue(FString::Printf(TEXT("T-ENG-42 %s would be in the picture without the check"), Walk.Name),
-			         Plain > 0);
+			for (const int32 Fps : {30, 60, 120})
+			{
+				const FVector Middle = FeetForLensAt(Target, 0.0);
+				Set.Place(Middle - Way * 300.0, 0.0);
+				for (int32 Frame = 1; Frame * Speed / Fps <= 600.0; ++Frame)
+				{
+					Set.MoveBody(Middle + Way * (Frame * Speed / Fps - 300.0));
+					Worst = FMath::Max(Worst, FMath::Abs(Set.Step(0.0, 1.0 / Fps).DistanceCm - 350.0));
+				}
+			}
 		}
-	};
-	for (const FFixedWalk& Walk : Walls)
-	{
-		Check(Walk, false); // The log line says whether the plain sweep is at fault here
 	}
-	for (const FFixedWalk& Walk : Clutter)
+	return Worst;
+}
+
+struct FRestInClutter
+{
+	double ClearAfterSec = -1.0;
+	double LargestStepCm = 0.0; // Of the lens in one frame, once she has stopped
+	double RestsAtCm = 0.0;
+	double BackAtCm = 0.0; // A second after she has moved on
+};
+
+/** Jogs up, stops so that the lens is in the middle of the piece, waits, and moves on. */
+FRestInClutter StopInClutter(FSet& Set, const FVector& Target, double YawDeg, int32 Fps)
+{
+	FRestInClutter Rest;
+	const FVector Stop = FeetForLensAt(Target, YawDeg);
+	const FVector Way = FRotator(0.0, YawDeg, 0.0).Vector();
+	Set.Place(Stop - Way * 300.0, YawDeg);
+	for (int32 Frame = 1; Frame * 380.0 / Fps < 300.0; ++Frame)
 	{
-		Check(Walk, true);
+		Set.MoveBody(Stop + Way * (Frame * 380.0 / Fps - 300.0));
+		Set.Step(0.0, 1.0 / Fps);
 	}
-	Check(OutPastPost, false);
+	Set.MoveBody(Stop);
+	Set.Step(0.0, 1.0 / Fps);
+	for (int32 Frame = 1; Frame <= 2 * Fps; ++Frame)
+	{
+		const FVector Before = Set.Camera->GetComponentLocation();
+		Set.Step(0.0, 1.0 / Fps);
+		Rest.LargestStepCm = FMath::Max(Rest.LargestStepCm, FVector::Dist(Before, Set.Camera->GetComponentLocation()));
+		const bool bCut = IsPictureCut(Set.Scope.World, Set.Camera->GetComponentLocation());
+		Rest.ClearAfterSec =
+		    bCut ? -1.0 : (Rest.ClearAfterSec < 0.0 ? static_cast<double>(Frame) / Fps : Rest.ClearAfterSec);
+	}
+	Rest.RestsAtCm = Set.Camera->GetPose().DistanceCm;
+	for (int32 Frame = 1; Frame <= Fps; ++Frame)
+	{
+		Set.MoveBody(Stop + Way * (Frame * 380.0 / Fps));
+		Set.Step(0.0, 1.0 / Fps);
+	}
+	Rest.BackAtCm = Set.Camera->GetPose().DistanceCm;
+	return Rest;
+}
+
+/** The distance on every frame while a wall that held the lens ends, with or without a lamp post on the way back out.
+ */
+TArray<double> WayBackOut(bool bLamp)
+{
+	TArray<double> Distances;
+	FSet Set;
+	if (!Set.Init())
+	{
+		return Distances;
+	}
+	if (bLamp)
+	{
+		AddCityPiece(Set.Scope.World, TEXT("Street/SM_Lamp_Post"));
+	}
+	Set.Box(FVector(100.0, -350.0, 150.0), FVector(10.0, 250.0, 150.0));
+	Set.Place(FVector(250.0, -600.0, 0.0), 0.0);
+	for (int32 Frame = 1; Frame <= 340; ++Frame)
+	{
+		Set.MoveBody(FVector(250.0, -600.0 + 140.0 * Frame * Frame60, 0.0));
+		Distances.Add(Set.Step().DistanceCm);
+	}
+	return Distances;
+}
+} // namespace MurimHeroCameraRuntimeTest
+
+// T-ENG-46: "Let posts and stools fade or pass" (docs/camera-baseline.md, Walls rule 6) and "Small clutter does not
+// push the view" (F-10). A lens on the move crosses clutter as if it were not there. Only one at rest in it glides out.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroCameraClutterPassesT46Test,
+                                 "Murim.Runtime.HeroCamera.T_ENG_46_ClutterNeverPushes",
+                                 MurimHeroCameraRuntimeTest::Flags)
+
+bool FMurimHeroCameraClutterPassesT46Test::RunTest(const FString& Parameters)
+{
+	using namespace MurimHeroCameraRuntimeTest;
+	for (const TCHAR* Piece : {TEXT("Street/SM_Lamp_Post"), TEXT("Works/SM_LandingLamp"), TEXT("Street/SM_Net_Stand"),
+	                           TEXT("Plants/SM_Tree_Street_B")})
+	{
+		FSet Set;
+		const UStaticMeshComponent* Placed = Set.Init() ? AddCityPiece(Set.Scope.World, Piece) : nullptr;
+		if (!TestNotNull(Piece, Placed))
+		{
+			return false;
+		}
+		// The net stand is a frame at each end, 290 cm apart, and she looks across it. The others stand on the origin
+		const bool bStand = FString(Piece).Contains(TEXT("Net_Stand"));
+		const FVector Target = bStand ? FVector(145.0, 0.0, 0.0) : FVector::ZeroVector;
+		const double YawDeg = bStand ? 90.0 : 0.0;
+		TestTrue(FString::Printf(TEXT("T-ENG-46 %s really is where the lens crosses"), Piece),
+		         IsPictureCut(Set.Scope.World, Target + FVector(0.0, 0.0, 158.3)));
+		const double Push = WorstPushWhileCrossing(Set, Target);
+		TestTrue(FString::Printf(TEXT("T-ENG-46 crossing %s moves the distance by %.2f cm"), Piece, Push), Push < 1.0);
+
+		for (const int32 Fps : {30, 60, 120})
+		{
+			const FRestInClutter Rest = StopInClutter(Set, Target, YawDeg, Fps);
+			const FString Name = FString::Printf(TEXT("T-ENG-46 at rest in %s at %d fps: "), Piece, Fps);
+			TestTrue(Name + FString::Printf(TEXT("clear after %.2f s, at %.0f cm"), Rest.ClearAfterSec, Rest.RestsAtCm),
+			         Rest.ClearAfterSec > 0.2 && Rest.ClearAfterSec <= 0.6 + 1e-6);
+			TestTrue(Name + FString::Printf(TEXT("%.1f cm in a frame at most"), Rest.LargestStepCm),
+			         Rest.LargestStepCm <= LongestMoveCm);
+			TestTrue(Name + FString::Printf(TEXT("back at %.1f cm once she moves on"), Rest.BackAtCm),
+			         FMath::IsNearlyEqual(Rest.BackAtCm, 350.0, 0.5));
+		}
+	}
+
+	const TArray<double> Without = WayBackOut(false);
+	const TArray<double> With = WayBackOut(true);
+	double Apart = 0.0;
+	double Nearest = 1000.0;
+	for (int32 Index = 0; Index < FMath::Min(With.Num(), Without.Num()); ++Index)
+	{
+		Apart = FMath::Max(Apart, FMath::Abs(With[Index] - Without[Index]));
+		Nearest = FMath::Min(Nearest, Without[Index]);
+	}
+	TestTrue(TEXT("T-ENG-46 the wall held the view and let it go"),
+	         Without.Num() > 0 && Nearest < 250.0 && FMath::IsNearlyEqual(Without.Last(), 350.0, 0.5));
+	TestTrue(FString::Printf(TEXT("T-ENG-46 a post does not delay the way back out, %.2f cm"), Apart), Apart < 1.0);
 	return !HasAnyErrors();
 }
 

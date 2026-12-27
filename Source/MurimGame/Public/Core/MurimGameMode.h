@@ -98,6 +98,7 @@ private:
 	FTSTicker::FDelegateHandle PipelineHoldTicker;
 	TWeakObjectPtr<AMurimGhostCamera> CachedGhostCamera;
 	TWeakObjectPtr<AMurimHeroCharacter> CachedHero;
+	bool bHeroPlaced = false; // She is loaded behind the launch cover, before any session has put her anywhere
 	TOptional<EMurimPlayMode> RequestedPlayMode;
 	EMurimPlayMode PlayMode = EMurimPlayMode::Inspection;
 	EMurimGameSessionState SessionState = EMurimGameSessionState::TitleScreen;

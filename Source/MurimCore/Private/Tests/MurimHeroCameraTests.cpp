@@ -596,6 +596,59 @@ bool FMurimHeroCameraLimitsT30Test::RunTest(const FString& Parameters)
 	return !HasAnyErrors();
 }
 
+// T-CORE-30: A lens at rest in clutter waits, glides out along the view and comes back. Never in one step.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroCameraNudgeT30Test, "Murim.Core.HeroCamera.T_CORE_30_OutOfClutter",
+                                 MurimHeroCameraTest::Flags)
+
+bool FMurimHeroCameraNudgeT30Test::RunTest(const FString& Parameters)
+{
+	using namespace MurimHeroCameraTest;
+	for (const double Dt : TimeSteps)
+	{
+		for (const double Nudge : {-48.0, 60.0})
+		{
+			FRig Rig(Dt);
+			Rig.Run(1.0);
+			Rig.Input.Space.ClutterNudgeCm = Nudge;
+			Rig.Step(); // The place is known from the end of this frame
+			double Fastest = 0.0;
+			const auto Run = [&](double Seconds)
+			{
+				for (int32 Left = FMath::RoundToInt32(Seconds / Dt); Left > 0; --Left)
+				{
+					const FMurimVec3 Before = Rig.Pose().LensCm;
+					Fastest = FMath::Max(Fastest, Gap(Before, Rig.Step().LensCm) / Dt);
+				}
+			};
+			Run(0.2);
+			CheckNear(*this, At(TEXT("Waits 0.2 s"), Dt), Rig.Pose().DistanceCm, 350.0, 0.5);
+			Run(0.4);
+			CheckNear(*this, At(TEXT("Out in 0.4 s"), Dt), Rig.Pose().DistanceCm, 350.0 + Nudge, 1.0);
+			TestFalse(At(TEXT("No wall did this"), Dt), Rig.Pose().bPulledIn);
+			CheckNear(*this, At(TEXT("The view keeps its tilt"), Dt), Rig.Pose().PitchDeg, -3.0, Tiny);
+			Rig.Input.Space.ClutterNudgeCm = 0.0;
+			Rig.Step();
+			Run(0.6);
+			CheckNear(*this, At(TEXT("Back as usual"), Dt), Rig.Pose().DistanceCm, 350.0, 0.5);
+			TestTrue(At(*FString::Printf(TEXT("Under 15 cm a frame at 30 fps: %.0f cm/s"), Fastest), Dt),
+			         Fastest <= 450.0);
+		}
+		// Asked for and withdrawn inside the wait, as when the lens only crosses something: nothing moves
+		FRig Crossing(Dt);
+		Crossing.Run(1.0);
+		Crossing.Input.Space.ClutterNudgeCm = -48.0;
+		Crossing.Run(0.15);
+		Crossing.Input.Space.ClutterNudgeCm = 0.0;
+		Crossing.Run(1.0);
+		TestEqual(At(TEXT("A short stay moves nothing"), Dt), Crossing.Pose().NudgeCm, 0.0);
+		Crossing.Input.Space.ClutterNudgeCm = -48.0;
+		Crossing.Run(1.0);
+		Crossing.Model.DropNudge();
+		CheckNear(*this, At(TEXT("Dropped at once for a wall"), Dt), Crossing.Pose().DistanceCm, 350.0, 0.1);
+	}
+	return !HasAnyErrors();
+}
+
 // T-CORE-31: The lens takes the same path at 1/30, 1/60 and 1/120 s, within 2 cm.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroCameraTimeStepT31Test,
                                  "Murim.Core.HeroCamera.T_CORE_31_SamePathAtAnyFrameRate", MurimHeroCameraTest::Flags)
