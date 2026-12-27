@@ -7,9 +7,11 @@
 #include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
+#include "GameFramework/WorldSettings.h"
 #include "HAL/FileManager.h"
 #include "Hero/MurimHeroCameraComponent.h"
 #include "Hero/MurimHeroCharacter.h"
+#include "Hero/MurimHeroMovementComponent.h"
 #include "Hero/MurimHeroSurface.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Misc/AutomationTest.h"
@@ -1244,7 +1246,8 @@ bool FMurimHeroCameraStairT45Test::RunTest(const FString& Parameters)
 		const double Down = FMath::Clamp(X / Depth, 0.0, static_cast<double>(Treads));
 		return FVector(X, 0.0, Top - Down * Rise); // Along the nosings, as the body is eased
 	};
-	for (const double Speed : {60.0, 180.0, 330.0})
+	// By hand, so the slope has to come from the ground behind. At a sprint she comes down by herself in FramedOnStairs
+	for (const double Speed : {60.0, 180.0})
 	{
 		Set.WorstMoveCm = 0.0;
 		Set.Place(FeetAt(-500.0), 0.0);
@@ -1271,7 +1274,8 @@ bool FMurimHeroCameraStairT45Test::RunTest(const FString& Parameters)
 			}
 		}
 		const FString Name = FString::Printf(TEXT("T-ENG-45 down at %.0f cm/s: "), Speed);
-		TestTrue(Name + FString::Printf(TEXT("nearest %.0f cm"), Nearest), Nearest > 225.0);
+		// 31 degrees leave about 205 cm behind a view that keeps her head in the upper half of the picture
+		TestTrue(Name + FString::Printf(TEXT("nearest %.0f cm"), Nearest), Nearest > 195.0);
 		TestTrue(Name + FString::Printf(TEXT("closes by %.1f cm in a frame at most"), LargestPull), LargestPull < 8.0);
 		TestTrue(Name + FString::Printf(TEXT("a flight 6 m wide leaves the offset alone, %.1f cm"), Narrowest) +
 		             DescribeWay(Set.Scope.World, Worst, WorstFeet),
@@ -1309,6 +1313,202 @@ bool FMurimHeroCameraStairT45Test::RunTest(const FString& Parameters)
 	}
 	TestTrue(FString::Printf(TEXT("T-ENG-45 climbing keeps the distance, %.0f cm"), Nearest), Nearest > 345.0);
 	TestFalse(TEXT("T-ENG-45 no tread in the picture's corner"), Set.bWentThroughWall);
+	return !HasAnyErrors();
+}
+
+namespace MurimHeroCameraRuntimeTest
+{
+/** Two flights with a landing between them, down toward +X, and the hero who takes them on her own legs. */
+struct FStairWalk
+{
+	static constexpr double LandingCm = 200.0;
+	static constexpr double FootZ = 200.0; // The city's water lies at 0
+	static constexpr int32 LongTreads = 20;
+	static constexpr int32 ShortTreads = 8;
+
+	FStairWalk(double InTreadCm, double InRiseCm) : TreadCm(InTreadCm), RiseCm(InRiseCm) {}
+
+	bool Init()
+	{
+		if (!Set.Scope.World)
+		{
+			return false;
+		}
+		Set.Scope.World->GetWorldSettings()->NotifyBeginPlay(); // No game mode does it here
+		if (!Set.Init())
+		{
+			return false;
+		}
+		Block(-1500.0, 0.0, TopZ());
+		for (int32 Index = 1; Index < LongTreads; ++Index)
+		{
+			Block((Index - 1) * TreadCm, Index * TreadCm, TopZ() - Index * RiseCm);
+		}
+		const double Landing = (LongTreads - 1) * TreadCm;
+		Block(Landing, Landing + LandingCm, TopZ() - LongTreads * RiseCm);
+		for (int32 Index = 1; Index < ShortTreads; ++Index)
+		{
+			Block(Landing + LandingCm + (Index - 1) * TreadCm, Landing + LandingCm + Index * TreadCm,
+			      TopZ() - (LongTreads + Index) * RiseCm);
+		}
+		Block(EndCm(), EndCm() + 1500.0, FootZ);
+		Set.Hero->PlaceAt(FVector(-700.0, 0.0, TopZ()), 0.0);
+		for (int32 Frame = 0; Frame < 22; ++Frame) // The editor holds a walking character up for the first second
+		{
+			Tick(0.05);
+		}
+		return true;
+	}
+
+	double TopZ() const
+	{
+		return FootZ + (LongTreads + ShortTreads) * RiseCm;
+	}
+	double EndCm() const
+	{
+		return (LongTreads + ShortTreads - 2) * TreadCm + LandingCm;
+	}
+
+	void Block(double FromX, double ToX, double Top)
+	{
+		Set.Box(FVector(0.5 * (FromX + ToX), 0.0, 0.5 * Top), FVector(0.5 * (ToX - FromX), 300.0, 0.5 * Top));
+	}
+
+	void Tick(double Seconds)
+	{
+		++GFrameCounter;
+		Set.Scope.World->Tick(ELevelTick::LEVELTICK_All, static_cast<float>(Seconds));
+	}
+
+	/** Down the picture, 0 at its top, for a height above the feet as the body is drawn. */
+	double DownThePicture(double HeightCm) const
+	{
+		const FMurimHeroCameraPose& Pose = Set.Camera->GetPose();
+		const FVector To = DrawnFeet() + FVector(0.0, 0.0, HeightCm) - Vec(Pose.LensCm);
+		const FVector Local = FRotator(Pose.PitchDeg, Pose.YawDeg, 0.0).UnrotateVector(To);
+		const double TanUp = FMath::Tan(FMath::DegreesToRadians(Pose.FovDeg * 0.5)) * 9.0 / 16.0;
+		return 0.5 - 0.5 * Local.Z / (Local.X * TanUp);
+	}
+
+	FVector DrawnFeet() const
+	{
+		return Set.Hero->GetFeetCm() + FVector(0.0, 0.0, Set.Hero->GetHeroMovement()->GetVisualOffsetCm());
+	}
+
+	struct FSeen
+	{
+		double Head = 0.0; // The lowest on the steady part of the long flight
+		double HeadHigh = 1.0;
+		double Bent = 0.0; // The same with her head at 155 cm, as low as a run downstairs brings it
+		double Knee = 0.0;
+		double LeastShare = 1.0; // Of the wanted distance. Less than 1 is a tread that stopped the lens
+		double StepCm = 0.0;     // The lens in one frame
+		double HopCm = 0.0;      // The lens against her body, up or down in one frame
+		double LeastSideCm = 1e6;
+		double DistanceCm = 0.0;
+		bool bThere = false;
+	};
+
+	/** From level ground to level ground. Way is 1 down and -1 up. */
+	FSeen Take(EMurimHeroGait Gait, double Way, int32 Fps)
+	{
+		const bool bDown = Way > 0.0;
+		const double Yaw = bDown ? 0.0 : 180.0;
+		Set.Hero->SetIntent(FMurimHeroIntent{});
+		Set.Hero->PlaceAt(FVector(bDown ? -600.0 : EndCm() + 600.0, 0.0, bDown ? TopZ() : FootZ), Yaw);
+		FMurimHeroIntent Go;
+		Go.MoveDir = FMurimVec2{Way, 0.0};
+		Go.bSprint = Gait == EMurimHeroGait::Sprint;
+		Go.bWalk = Gait == EMurimHeroGait::Walk;
+		const double Long = (LongTreads - 1) * TreadCm;
+		FSeen Seen;
+		FVector LastLens = Vec(Set.Camera->GetPose().LensCm);
+		double LastAbove = LastLens.Z - DrawnFeet().Z;
+		for (int32 Frame = 0; Frame < 60 * Fps && !Seen.bThere; ++Frame)
+		{
+			Set.Hero->SetIntent(Go);
+			Tick(1.0 / Fps);
+			const FMurimHeroCameraPose& Pose = Set.Camera->GetPose();
+			const double X = Set.Hero->GetFeetCm().X;
+			const double Above = Pose.LensCm.Z - DrawnFeet().Z;
+			Seen.StepCm = FMath::Max(Seen.StepCm, FVector::Dist(Vec(Pose.LensCm), LastLens));
+			Seen.HopCm = FMath::Max(Seen.HopCm, FMath::Abs(Above - LastAbove));
+			Seen.LeastShare = FMath::Min(Seen.LeastShare, Pose.DistanceCm / Pose.WantedDistanceCm);
+			Seen.LeastSideCm = FMath::Min(Seen.LeastSideCm, Pose.SideOffsetCm);
+			LastLens = Vec(Pose.LensCm);
+			LastAbove = Above;
+			if (bDown ? X > 0.6 * Long && X < 0.95 * Long : X < 0.4 * Long && X > 0.05 * Long)
+			{
+				Seen.Head = FMath::Max(Seen.Head, DownThePicture(168.0));
+				Seen.HeadHigh = FMath::Min(Seen.HeadHigh, DownThePicture(168.0));
+				Seen.Bent = FMath::Max(Seen.Bent, DownThePicture(155.0));
+				Seen.Knee = FMath::Max(Seen.Knee, DownThePicture(50.0));
+				Seen.DistanceCm = Pose.DistanceCm;
+			}
+			Seen.bThere = bDown ? X > EndCm() + 500.0 : X < -500.0;
+		}
+		return Seen;
+	}
+
+	FMurimScopedCityData City{EMurimCityData::Crossings};
+	FSet Set;
+	double TreadCm;
+	double RiseCm;
+};
+} // namespace MurimHeroCameraRuntimeTest
+
+// T-ENG-45: On her own legs down and up the city's median and steepest public flight: the head no lower than the middle
+// of the picture, the knees in it where the slope leaves room for them, no tread at the lens, no hop at the ends.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroCameraStairFrameT45Test, "Murim.Runtime.HeroCamera.T_ENG_45_FramedOnStairs",
+                                 MurimHeroCameraRuntimeTest::Flags)
+
+bool FMurimHeroCameraStairFrameT45Test::RunTest(const FString& Parameters)
+{
+	using namespace MurimHeroCameraRuntimeTest;
+	const TPair<EMurimHeroGait, const TCHAR*> Gaits[] = {{EMurimHeroGait::Walk, TEXT("walk")},
+	                                                     {EMurimHeroGait::Jog, TEXT("jog")},
+	                                                     {EMurimHeroGait::Sprint, TEXT("sprint")}};
+	for (const bool bMedian : {true, false})
+	{
+		FStairWalk Stairs(bMedian ? 32.0 : 26.0, bMedian ? 17.8 : 17.9);
+		if (!TestTrue(TEXT("T-ENG-45 hero and stairs"), Stairs.Init()))
+		{
+			return false;
+		}
+		for (const int32 Fps : {30, 60, 120})
+		{
+			for (const TPair<EMurimHeroGait, const TCHAR*>& Gait : Gaits)
+			{
+				const FString Name = FString::Printf(TEXT("T-ENG-45 %s flight, %s at %d fps, "),
+				                                     bMedian ? TEXT("median") : TEXT("steepest"), Gait.Value, Fps);
+				const double MostStepCm = LongestMoveCm * FMath::Max(1.0, 60.0 / Fps);
+				for (const double Way : {1.0, -1.0})
+				{
+					const FStairWalk::FSeen Seen = Stairs.Take(Gait.Key, Way, Fps);
+					const FString Case = Name + (Way > 0.0 ? TEXT("down: ") : TEXT("up: "));
+					if (!TestTrue(Case + TEXT("arrives"), Seen.bThere))
+					{
+						continue;
+					}
+					TestTrue(Case + FString::Printf(
+					                    TEXT("head %.1f to %.1f%% down the picture, %.1f%% when bent, %.0f cm"),
+					                    100.0 * Seen.HeadHigh, 100.0 * Seen.Head, 100.0 * Seen.Bent, Seen.DistanceCm),
+					         Seen.HeadHigh > 0.34 && Seen.Head < 0.5 && Seen.Bent < 0.5);
+					TestTrue(Case + FString::Printf(TEXT("knees at %.1f%%"), 100.0 * Seen.Knee),
+					         Seen.Knee < (bMedian || Way < 0.0 ? 1.01 : 1.15));
+					TestTrue(Case +
+					             FString::Printf(TEXT("treads leave %.0f%% of the distance"), 100.0 * Seen.LeastShare),
+					         Seen.LeastShare > 0.95);
+					TestTrue(Case + FString::Printf(TEXT("offset %.1f cm at least"), Seen.LeastSideCm),
+					         Seen.LeastSideCm > 0.95 * 74.0);
+					TestTrue(Case + FString::Printf(TEXT("the lens moves %.1f cm in a frame"), Seen.StepCm),
+					         Seen.StepCm <= MostStepCm);
+					TestTrue(Case + FString::Printf(TEXT("and %.1f cm against her body"), Seen.HopCm),
+					         Seen.HopCm <= 240.0 / Fps);
+				}
+			}
+		}
+	}
 	return !HasAnyErrors();
 }
 

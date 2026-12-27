@@ -43,6 +43,7 @@ public:
 
 private:
 	AMurimHeroCharacter* GetHero() const;
+	FVector GetDrawnFeetCm(const AMurimHeroCharacter& Hero) const;
 	void ApplySavedOptions();
 
 	void LookOnce(double DeltaSeconds, FMurimHeroCameraInput& Input);
@@ -50,6 +51,8 @@ private:
 	bool IsInsideBuilding(const FVector& PointCm);
 	double MeasureSideRoom(const FVector& ChestCm, const FVector& Back, const FVector& Side);
 	double MeasureStairDescent(const FVector& FeetCm, const FVector& Forward, const FMurimHeroMotion& Motion);
+	bool ReadStairs(const FMurimHeroMotion& Motion, const FVector& Forward);
+	void FitStairs(double NearCm, double FarCm, double BeyondCm, double EndCm);
 	double GroundHeightAt(const FVector& PointCm, double FeetZCm, double TopCm);
 	/** How far the probe's centre can go from Start toward End before a wall, floor, roof or door stops it. */
 	double SweepClear(const FVector& StartCm, const FVector& EndCm);
@@ -96,6 +99,7 @@ private:
 	double PendingXCounts = 0.0;
 	double PendingYCounts = 0.0;
 	bool bPendingSwap = false;
+	double StairTan = 0.60; // The last flight that rose behind her. It still holds at its ends
 	TOptional<FVector> LastFeetCm; // Where the last frame left the hero
 	FVector LastPlaceCm = FVector::ZeroVector;
 	TOptional<FVector> SearchedAtCm; // This rest has been looked at from here

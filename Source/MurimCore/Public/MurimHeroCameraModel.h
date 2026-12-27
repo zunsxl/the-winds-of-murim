@@ -21,6 +21,7 @@ struct MURIMCORE_API FMurimHeroCameraSpace
 	double SideRoomCm = 1000.0;  // Clear distance beside the hero on the shoulder in use, probe included
 	double ClutterNudgeCm = 0.0; // The move that frees a lens at rest in a post. Positive is away from the hero
 	double StairDescent = 0.0;   // 0 to 1 while the hero walks down a flight that rises behind them
+	double StairTan = 0.60;      // How steeply it rises, height over length. The city's flights go from 0.24 to 0.71
 };
 
 struct MURIMCORE_API FMurimHeroCameraInput
@@ -101,6 +102,8 @@ private:
 	void ApplyLook(const FMurimHeroCameraInput& Input);
 	void SubStep(double StepSec, const FMurimVec3& VelocityCmPerSec);
 	void MatchVelocity(double DeltaSec, const FMurimVec3& VelocityCmPerSec);
+	void StepClimb(double StepSec, double VerticalCmPerSec);
+	void StepStairs(double StepSec);
 	void StepFollow(double StepSec, const FMurimVec3& VelocityCmPerSec);
 	void StepRecenter(double StepSec, const FMurimHeroCameraInput& Input);
 	void StepShoulder(double StepSec);
@@ -108,7 +111,7 @@ private:
 	void StepRaise(double StepSec);
 	void JudgeUsualView(double SweptCm, double UsualClearCm);
 	void StepSideOffset(double StepSec, double FittingCm);
-	void StepDistance(double StepSec, double TargetCm, bool bNoWait);
+	void StepDistance(double StepSec, double TargetCm);
 	void StepNudge(double StepSec, double TargetCm);
 	void EaseReachOut(double ClearCm);
 	void SettleAt(const FMurimHeroCameraSpace& Space);
@@ -119,6 +122,7 @@ private:
 	const FMurimHeroCameraFraming& ChooseFraming(const FMurimHeroCameraSpace& Space) const;
 	double WantedDistance(const FMurimHeroCameraSpace& Space) const;
 	double FittingOffset(const FMurimHeroCameraSpace& Space) const;
+	double StairDistance() const;
 	double BoomFor(double SideCm) const;
 	FMurimVec3 LensFrom(double SideCm) const;
 	double ClosenessAt(double DistanceCm) const;
@@ -131,9 +135,10 @@ private:
 	bool bPlaced = false; // The feet are known
 	bool bSettle = true;  // The next step takes its framing at once instead of easing into it
 	FMurimVec3 FeetCm;
-	FMurimHeroCameraInput Before; // As the last frame left it. It holds until this frame's input arrives
-	FMurimVec3 LagCm;             // Follow point minus its place on the hero
-	FMurimVec2 SteadyVelCmPerSec; // The part of the hero's velocity that the follow point already matches
+	FMurimHeroCameraInput Before;     // As the last frame left it. It holds until this frame's input arrives
+	FMurimVec3 LagCm;                 // Follow point minus its place on the hero
+	FMurimVec2 SteadyVelCmPerSec;     // The part of the hero's velocity that the follow point already matches
+	double SteadyClimbCmPerSec = 0.0; // The same for her way up or down
 	double LastDeltaSec = 0.0;
 
 	double SinceLookSec = 0.0;
@@ -169,7 +174,9 @@ private:
 	double KeptCloseness = 0.0;  // What the way back out still needs
 	bool bUsualSeesAsFar = false;
 	double UsualFreeSec = 0.0; // For how long the usual view has needed less than is shown
-	double StairBlend = 0.0;
+	double StairBlend = 0.0;   // Lifts the view behind a descent
+	double StairClose = 0.0;   // and brings it nearer. It starts and ends more softly
+	double StairTan = 0.60;
 
 	FMurimVec3 ToWantedLensCm;  // From the follow point
 	double FullReachCm = 350.0; // Follow point to the wanted lens

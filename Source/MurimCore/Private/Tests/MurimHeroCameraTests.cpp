@@ -568,7 +568,7 @@ bool FMurimHeroCameraLimitsT30Test::RunTest(const FString& Parameters)
 		}
 		TestTrue(At(*FString::Printf(TEXT("Shortened to %.0f cm"), Stair.Pose().DistanceCm), Dt),
 		         Stair.Pose().DistanceCm < 260.0);
-		TestTrue(At(TEXT("Raised"), Dt), Stair.Pose().FollowPointCm.Z > 155.0);
+		TestTrue(At(TEXT("Raised"), Dt), Stair.Pose().FollowPointCm.Z > 149.0); // More would sink her in the picture
 		TestTrue(At(*FString::Printf(TEXT("Smooth, %.0f cm/s at most"), Jump), Dt), Jump < 300.0);
 		CheckNear(*this, At(TEXT("Never tilted"), Dt), Stair.Pose().PitchDeg, -3.0, Tiny);
 		// The median flight, 17.9 cm up for 29.5 cm along. Its nosings run half a riser above the hero's own feet
@@ -976,6 +976,137 @@ bool FMurimHeroCameraMovingT30Test::RunTest(const FString& Parameters)
 		Held.Run(3.0);
 		CheckNear(*this, At(TEXT("away from it: the other shoulder"), Dt), Held.Model.GetPose().SideOffsetCm, -75.0,
 		          0.5);
+	}
+	return !HasAnyErrors();
+}
+
+namespace MurimHeroCameraTest
+{
+/** A flight as the city builds it, and what a player sees of her on it. Heights are above the even line of the flight.
+ */
+struct FFlight
+{
+	const TCHAR* Name;
+	double TreadCm;
+	double RiseCm;
+	bool bKneesFit; // At the level tilt a steeper flight leaves too little room behind her for them
+};
+
+struct FStairView
+{
+	double Head = 0.0; // Down the picture, 0 at its top. The lowest on the middle of the flight
+	double Bent = 0.0; // The same with her head at 155 cm, as low as a run downstairs brings it
+	double Knee = 0.0;
+	double ClearCm = 1e6; // From the lens to the line of the nosings behind her
+	double HighCm = 0.0;  // Lens above her feet, over the whole way
+	double LowCm = 1e6;
+	double HopCm = 0.0;  // Most that this changes in one frame
+	double StepCm = 0.0; // The lens in one frame
+};
+
+double DownThePicture(const FMurimHeroCameraPose& Pose, const FMurimVec3& Feet, double HeightCm)
+{
+	return 1.0 - Project(Pose, FMurimVec3{Feet.X, Feet.Y, Feet.Z + HeightCm}, Wide).Y;
+}
+
+/** From level ground over 30 treads to level ground again. Way is 1 down and -1 up. */
+FStairView TakeStairs(const FFlight& Flight, EMurimHeroGait Gait, double Way, double Dt)
+{
+	const int32 Kind = static_cast<int32>(Gait);
+	const double Flat = Gait == EMurimHeroGait::Walk ? 140.0 : Gait == EMurimHeroGait::Jog ? 380.0 : 590.0;
+	const double StepsPerSec = Gait == EMurimHeroGait::Walk ? 2.0 : Gait == EMurimHeroGait::Jog ? 3.0 : 3.75;
+	const double OnStairs = Flight.TreadCm * Kind * StepsPerSec;
+	const double Slope = Flight.RiseCm / Flight.TreadCm;
+	const double Whole = 30.0 * Flight.TreadCm;
+	FMurimHeroCameraModel Model;
+	FMurimHeroCameraInput Input;
+	Input.FeetCm.X = -800.0;
+	Input.Motion.Gait = Gait;
+	Model.Snap(Input.FeetCm, 0.0);
+	FStairView View;
+	FMurimVec3 LastLens = Model.GetPose().LensCm;
+	double Speed = Flat;
+	double LastAbove = LastLens.Z;
+	while (Input.FeetCm.X < Whole + 800.0)
+	{
+		// The stair probe reports a flight 0.22 s before the first riser
+		const double X = Input.FeetCm.X;
+		const bool bStairs = X > -0.22 * Speed && X < Whole;
+		Speed += FMath::Clamp((bStairs ? OnStairs : Flat) - Speed, -4.0 * Flat * Dt, 4.0 * Flat * Dt);
+		Input.FeetCm.X = X + Speed * Dt;
+		Input.FeetCm.Z = -Way * Slope * FMath::Clamp(Input.FeetCm.X, 0.0, Whole);
+		Input.Motion.SpeedCmPerSec = Speed;
+		Input.Space.StairDescent = bStairs && Way > 0.0 ? 1.0 : 0.0;
+		Input.Space.StairTan = Slope;
+		Model.Step(Dt, Input);
+		const FMurimHeroCameraPose& Pose = Model.CommitResolved(1e6, -1.0);
+
+		const double Above = Pose.LensCm.Z - Input.FeetCm.Z;
+		View.HighCm = FMath::Max(View.HighCm, Above);
+		View.LowCm = FMath::Min(View.LowCm, Above);
+		View.HopCm = FMath::Max(View.HopCm, FMath::Abs(Above - LastAbove));
+		View.StepCm = FMath::Max(View.StepCm, Gap(Pose.LensCm, LastLens));
+		LastAbove = Above;
+		LastLens = Pose.LensCm;
+		if (Input.FeetCm.X > 0.6 * Whole && Input.FeetCm.X < Whole)
+		{
+			const double Nosing = 0.5 * Flight.RiseCm + (Input.FeetCm.X - Pose.LensCm.X) * Slope;
+			View.Head = FMath::Max(View.Head, DownThePicture(Pose, Input.FeetCm, HeroCm));
+			View.Bent = FMath::Max(View.Bent, DownThePicture(Pose, Input.FeetCm, 155.0));
+			View.Knee = FMath::Max(View.Knee, DownThePicture(Pose, Input.FeetCm, 50.0));
+			View.ClearCm = FMath::Min(View.ClearCm, (Above - Nosing) / FMath::Sqrt(1.0 + Slope * Slope));
+		}
+	}
+	return View;
+}
+} // namespace MurimHeroCameraTest
+
+// T-CORE-30: "Raise the follow point and shorten the distance smoothly" on the way down (docs/camera-baseline.md,
+// Walls), and keep her in the picture: her head no lower than its middle, her knees in it, the treads behind her off
+// the lens.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroCameraStairFrameT30Test, "Murim.Core.HeroCamera.T_CORE_30_FramedOnStairs",
+                                 MurimHeroCameraTest::Flags)
+
+bool FMurimHeroCameraStairFrameT30Test::RunTest(const FString& Parameters)
+{
+	using namespace MurimHeroCameraTest;
+	const FFlight Flights[] = {{TEXT("Gentle flight"), 44.0, 17.6, true},
+	                           {TEXT("Median flight"), 32.0, 17.8, true},
+	                           {TEXT("Steepest public flight"), 26.0, 17.9, false},
+	                           {TEXT("Steepest flight indoors"), 25.0, 17.7, false}};
+	const TPair<EMurimHeroGait, const TCHAR*> Gaits[] = {{EMurimHeroGait::Walk, TEXT("walk")},
+	                                                     {EMurimHeroGait::Jog, TEXT("jog")},
+	                                                     {EMurimHeroGait::Sprint, TEXT("sprint")}};
+	for (const double Dt : TimeSteps)
+	{
+		for (const FFlight& Flight : Flights)
+		{
+			for (const TPair<EMurimHeroGait, const TCHAR*>& Gait : Gaits)
+			{
+				const FString Name = At(*FString::Printf(TEXT("%s, %s"), Flight.Name, Gait.Value), Dt);
+				const FStairView Down = TakeStairs(Flight, Gait.Key, 1.0, Dt);
+				TestTrue(Name + FString::Printf(TEXT(" down: head %.1f%% down the picture, %.1f%% when bent"),
+				                                100.0 * Down.Head, 100.0 * Down.Bent),
+				         Down.Head < 0.5 && Down.Bent < 0.5 && Down.Head > 0.3);
+				TestTrue(Name + FString::Printf(TEXT(" down: knees at %.1f%%"), 100.0 * Down.Knee),
+				         Down.Knee < (Flight.bKneesFit ? 1.0 : 1.15));
+				TestTrue(Name + FString::Printf(TEXT(" down: %.1f cm from the nosings"), Down.ClearCm),
+				         Down.ClearCm >= 18.0);
+				TestTrue(Name + FString::Printf(TEXT(" down: lens %.0f to %.0f cm above her, by %.1f in a frame"),
+				                                Down.LowCm, Down.HighCm, Down.HopCm),
+				         Down.LowCm > 152.0 && Down.HighCm < 182.0 && Down.HopCm <= 200.0 * Dt);
+
+				const FStairView Up = TakeStairs(Flight, Gait.Key, -1.0, Dt);
+				TestTrue(Name + FString::Printf(TEXT(" up: head at %.1f%%"), 100.0 * Up.Head),
+				         Up.Head > 0.38 && Up.Head < 0.43);
+				TestTrue(Name + FString::Printf(TEXT(" up: lens %.0f to %.0f cm above her, by %.1f in a frame"),
+				                                Up.LowCm, Up.HighCm, Up.HopCm),
+				         Up.LowCm > 142.0 && Up.HighCm < 163.0 && Up.HopCm <= 200.0 * Dt);
+				TestTrue(Name + FString::Printf(TEXT(": the lens moves %.1f cm in a frame at most"),
+				                                FMath::Max(Down.StepCm, Up.StepCm)),
+				         FMath::Max(Down.StepCm, Up.StepCm) <= 15.0 * FMath::Max(1.0, 60.0 * Dt));
+			}
+		}
 	}
 	return !HasAnyErrors();
 }

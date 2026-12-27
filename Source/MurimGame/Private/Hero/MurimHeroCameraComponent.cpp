@@ -10,6 +10,7 @@
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "Hero/MurimHeroCharacter.h"
+#include "Hero/MurimHeroMovementComponent.h"
 #include "Hero/MurimHeroSurface.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
@@ -59,6 +60,9 @@ constexpr double StairFaintCm = 25.0; // Ground this much higher at StairFarCm s
 constexpr double StairSureCm = 75.0;
 constexpr double StairLeastCm = 8.0;
 constexpr double StairTooSteepCm = 140.0; // A wall or a ledge
+constexpr double StairAlongDot = 0.9;     // Past 25 degrees her own slope is not the one behind the view
+constexpr double StairEvenShare = 0.7;
+constexpr double StairDoubt = 0.02; // Four treads do not give a slope exactly
 constexpr double FootMiddleCm = 225.0;
 constexpr double FootEndCm = 300.0;
 constexpr double FootProbeTopCm = 230.0;
@@ -239,6 +243,13 @@ AMurimHeroCharacter* UMurimHeroCameraComponent::GetHero() const
 	return Cast<AMurimHeroCharacter>(GetOwner());
 }
 
+/** On stairs the body is drawn on an even slope while its capsule drops from tread to tread. The view follows the body.
+ */
+FVector UMurimHeroCameraComponent::GetDrawnFeetCm(const AMurimHeroCharacter& Hero) const
+{
+	return Hero.GetFeetCm() + FVector(0.0, 0.0, Hero.GetHeroMovement()->GetVisualOffsetCm());
+}
+
 void UMurimHeroCameraComponent::Configure(const FMurimHeroCameraConfig& InConfig)
 {
 	Model.Configure(InConfig);
@@ -257,7 +268,7 @@ void UMurimHeroCameraComponent::SnapBehindHero(double YawDeg)
 {
 	if (const AMurimHeroCharacter* Hero = GetHero())
 	{
-		const FVector Feet = Hero->GetFeetCm();
+		const FVector Feet = GetDrawnFeetCm(*Hero);
 		PendingXCounts = PendingYCounts = 0.0;
 		LastFeetCm = Feet;
 		Model.Snap(FMurimVec3{Feet.X, Feet.Y, Feet.Z}, YawDeg);
@@ -297,7 +308,7 @@ void UMurimHeroCameraComponent::StepCamera(double DeltaSeconds)
 	ReportDrawnLens(); // Of the frame before, which has been drawn by now
 	LastFrameSec = DeltaSeconds;
 #endif
-	const FVector Feet = Hero->GetFeetCm();
+	const FVector Feet = GetDrawnFeetCm(*Hero);
 	const FVector From = LastFeetCm.Get(Feet);
 	const int32 Looks = FMath::Clamp(FMath::CeilToInt32(DeltaSeconds * LooksPerSec - 1e-3), 1, MostLooksAFrame);
 	FMurimHeroCameraInput Input;
@@ -368,6 +379,7 @@ FMurimHeroCameraSpace UMurimHeroCameraComponent::MeasureSpace(const FMurimHeroCa
 	Space.bIndoors = IsInsideBuilding(Chest);
 	Space.SideRoomCm = MeasureSideRoom(Chest, -View.Vector() * Last.WantedDistanceCm, Side);
 	Space.StairDescent = MeasureStairDescent(Feet, Level.Vector(), Input.Motion);
+	Space.StairTan = StairTan;
 	return Space;
 }
 
@@ -429,12 +441,41 @@ double UMurimHeroCameraComponent::MeasureSideRoom(const FVector& ChestCm, const 
 	return Clear >= SideProbeCm ? OpenSideCm : FMath::Max(0.0, Clear - ProbeSkinCm) + Radius;
 }
 
+/** Her own legs know the flight best. True while it falls the way she and the view go, or faces, on this or that tread.
+ */
+bool UMurimHeroCameraComponent::ReadStairs(const FMurimHeroMotion& Motion, const FVector& Forward)
+{
+	const FVector Velocity(Motion.VelocityCmPerSec.X, Motion.VelocityCmPerSec.Y, 0.0);
+	const FVector Way =
+	    Motion.SpeedCmPerSec > 1.0 ? Velocity / Motion.SpeedCmPerSec : FRotator(0.0, Motion.FacingYawDeg, 0.0).Vector();
+	const double Along = Way | Forward;
+	if (!Motion.bStairs || Motion.TreadDepthCm < 1.0 || Motion.RiseCm * Along >= 0.0)
+	{
+		return false;
+	}
+	if (FMath::Abs(Along) > StairAlongDot)
+	{
+		StairTan = FMath::Abs(Motion.RiseCm) / Motion.TreadDepthCm;
+	}
+	return Along > 0.5;
+}
+
+/** Four looks at the ground behind her give the slope when her legs cannot. Unequal climbs are an end of the flight. */
+void UMurimHeroCameraComponent::FitStairs(double NearCm, double FarCm, double BeyondCm, double EndCm)
+{
+	const double Least = FMath::Min3(FarCm - NearCm, BeyondCm - FarCm, EndCm - BeyondCm);
+	if (Least > StairEvenShare * (EndCm - NearCm) / 3.0)
+	{
+		// The least squares line through four places, 75 cm apart
+		StairTan = (0.3 * (EndCm - NearCm) + 0.1 * (BeyondCm - FarCm)) / StairNearCm + StairDoubt;
+	}
+}
+
 /** 1 while a flight that climbs behind the hero would stand in the way of the full distance. Works at rest too. */
 double UMurimHeroCameraComponent::MeasureStairDescent(const FVector& FeetCm, const FVector& Forward,
                                                       const FMurimHeroMotion& Motion)
 {
-	const double Ahead = Motion.VelocityCmPerSec.X * Forward.X + Motion.VelocityCmPerSec.Y * Forward.Y;
-	if (Motion.bStairs && Motion.RiseCm < 0.0 && Ahead > 0.5 * Motion.SpeedCmPerSec && Motion.SpeedCmPerSec > 1.0)
+	if (ReadStairs(Motion, Forward))
 	{
 		return 1.0;
 	}
@@ -448,6 +489,10 @@ double UMurimHeroCameraComponent::MeasureStairDescent(const FVector& FeetCm, con
 		const double Near = Behind(StairNearCm, StairProbeTopCm);
 		const bool bFlight = Near > StairLeastCm && Far > Near + StairLeastCm;
 		OnFlight = bFlight ? FMath::Clamp((Far - StairFaintCm) / (StairSureCm - StairFaintCm), 0.0, 1.0) : 0.0;
+		if (bFlight)
+		{
+			FitStairs(Near, Far, Behind(FootMiddleCm, FootProbeTopCm), Behind(FootEndCm, FootProbeTopCm));
+		}
 	}
 	if (OnFlight >= 1.0 || Far <= -1.0)
 	{
