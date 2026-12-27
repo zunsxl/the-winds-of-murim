@@ -69,7 +69,7 @@ class GateTest(FlowCase):
         with mock.patch.dict("os.environ", {"GITHUB_OUTPUT": str(output)}):
             self.gate(sha, "--draft", "true")
             self.gate(sha, "--draft", "false")
-        self.assertEqual(output.read_text(encoding="utf-8"), "notify=false\nnotify=true\n")
+        self.assertEqual(output.read_text(encoding="utf-8"), "result=clean\nnotify=false\nresult=clean\nnotify=true\n")
 
     def test_a_parked_warning_does_not_come_back_until_it_changes_or_is_ticked_off(self) -> None:
         long_function = "def work(value: int) -> int:\n" + "    value += 1\n" * 130 + "    return value\n"
@@ -123,8 +123,27 @@ class GateTest(FlowCase):
 
     def test_a_broken_runner_is_reported_as_an_error_not_as_clean(self) -> None:
         sha = self.push_change({"tools/calc.py": GOOD_CODE + "\n"})
-        with mock.patch.object(flow, "run_gate_runner", side_effect=RuntimeError("runner died")):
+        output = self.root / "output"
+        with (
+            mock.patch.object(flow, "run_gate_runner", side_effect=RuntimeError("runner died")),
+            mock.patch.dict("os.environ", {"GITHUB_OUTPUT": str(output)}),
+        ):
             self.assertEqual(self.gate(sha, code=1)["result"], "error")
+        self.assertEqual(output.read_text(encoding="utf-8"), "result=error\nnotify=false\n")
+
+    def test_the_gates_need_no_github_login(self) -> None:
+        sha = self.push_change({"tools/calc.py": GOOD_CODE + "\n"})
+        self.move_main({"docs/note.md": "note\n"})
+        self.gate(sha)
+        for key in ("user.name", "user.email"):
+            git(self.root / "runner", "config", "--unset", key)
+        author = {f"GIT_{who}_{what}": "runner" for who in ("AUTHOR", "COMMITTER") for what in ("NAME", "EMAIL")}
+        nothing = {"GIT_CONFIG_GLOBAL": str(self.root / "none"), "GIT_CONFIG_NOSYSTEM": "1"}
+        with (
+            mock.patch.object(flow, "gh", side_effect=AssertionError("the runner has no gh login")),
+            mock.patch.dict("os.environ", {**author, **nothing}),
+        ):
+            self.assertEqual(self.gate(sha)["result"], "clean")
 
 
 class ArtTest(FlowCase):

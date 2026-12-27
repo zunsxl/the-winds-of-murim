@@ -136,6 +136,8 @@ def emit(result: dict[str, Any]) -> int:
 
 def author_env(repo: Path) -> dict[str, str]:
     """An author for the pipeline's commits on a device that has none configured."""
+    if os.environ.get("GIT_AUTHOR_NAME") and os.environ.get("GIT_COMMITTER_NAME"):
+        return {}
     if all(git(repo, "config", key, check=False).stdout.strip() for key in ("user.name", "user.email")):
         return {}
     user = gh_json("api", "user")
@@ -472,7 +474,9 @@ def cmd_gate(args: argparse.Namespace) -> int:
     summary = summarize_report(report)
     print(summary)
     append_env_file("GITHUB_STEP_SUMMARY", summary)
-    append_env_file("GITHUB_OUTPUT", f"notify={'false' if args.draft == 'true' else 'true'}\n")
+    # A crash says nothing about the PR. Without a saved report the sweep starts these gates again.
+    silent = args.draft == "true" or report["result"] == "error"
+    append_env_file("GITHUB_OUTPUT", f"result={report['result']}\nnotify={'false' if silent else 'true'}\n")
     failed = report["result"] == "error" or any(f["severity"] in BLOCKING for f in report["findings"])
     return 1 if failed else 0
 
