@@ -287,6 +287,9 @@ class ContractTest(unittest.TestCase):
         self.assertIn("contents: read", gates)
         self.assertNotIn("contents: write", self.workflow)
         self.assertNotIn("pull_request_target:", self.workflow)
+        sweep = self.workflow.split("\n  sweep:", 1)[1]
+        self.assertIn("github.event_name == 'push'", sweep)
+        self.assertNotIn("github.event_name == 'push'", gates + wake.split("\n  sweep:", 1)[0])
         self.assertIn("steps.gate.outputs.result == 'clean' || steps.gate.outputs.result == 'findings'", gates)
         self.assertIn(f"name: {flow.REPORT_PREFIX}${{{{ steps.pr.outputs.sha }}}}", gates)
         config = json.loads((REPO_ROOT / ".agents/orchestrator.json").read_text(encoding="utf-8"))
