@@ -4,7 +4,7 @@ Shared verbatim across:
   - tools/terrain/generate_home_valley.py (ARCH-002)
   - tools/terrain/test_terrain_spline.py  (T-TOOL-05)
   - tools/dcc/build_water_meshes.py       (ARCH-003)
-  - tools/dcc/render_contact_sheets.py    (ARCH-003)
+  - tools/dcc/build_all_meshes.py         (ARCH-003)
   - tools/art/lint_art.py                 (ARCH-003)
   - tools/ue_import/assemble_home_valley.py (ARCH-005)
 
@@ -217,27 +217,16 @@ def compute_sinuosity_index(
     return arc / chord
 
 
-def catmull_rom_samples(
-    waypoints: Sequence[Sequence[float]],
-    samples_per_seg: int = 18,
-    pool_cfg: Optional[Mapping[str, float]] = None,
-    monotone_z: bool = True,
-) -> List[Tuple[float, float, float, float]]:
-    """Evaluate a 4-component (x, y, z, half_width) fluvial spline along waypoints.
+def _catmull_rom_planform(
+    pts: Sequence[Sequence[float]],
+    samples_per_seg: int,
+) -> Tuple[List[Tuple[float, float, float]], List[float], List[int]]:
+    """Sample a Catmull-Rom cubic through two or more (x, y, z, half_width) knots.
 
-    Planform (x, y, half_width) uses Catmull-Rom cubic interpolation; water surface
-    elevation z(s) uses Fritsch-Carlson monotone PCHIP over cumulative XY arc-length s
-    (strictly dZ/ds <= 0 for descending waypoints) with smooth coplanar leveling to
-    pool_cfg['waterSurfaceZ'] (4.000 m) across pool_r <= 1.25 when pool_cfg is supplied
-    (or when monotone_z=True and default Natural Pool elevation matches a 4.00 m basin).
+    Returns the (x, y, half_width) samples, their unleveled Catmull-Rom z values, and
+    the sample index of each knot.
     """
-    pts = [tuple(float(v) for v in w) for w in waypoints]
     n = len(pts)
-    if n == 0:
-        return []
-    if n == 1:
-        return [(pts[0][0], pts[0][1], pts[0][2], pts[0][3])]
-
     xyw_samples: List[Tuple[float, float, float]] = []
     cr_z_samples: List[float] = []
     knot_sample_indices: List[int] = [0]
@@ -264,6 +253,73 @@ def catmull_rom_samples(
             xyw_samples.append((vals[0], vals[1], vals[3]))
             cr_z_samples.append(vals[2])
         knot_sample_indices.append(len(xyw_samples) - (1 if i == n - 2 else 0))
+    return xyw_samples, cr_z_samples, knot_sample_indices
+
+
+def _level_z_across_pool(
+    xyw_samples: Sequence[Tuple[float, float, float]],
+    z_samples: List[float],
+    z_knots: Sequence[float],
+    pool_cfg: Mapping[str, float],
+) -> List[float]:
+    """Level z_samples to exact pool waterSurfaceZ across pool_r <= levelRadiusMax (1.25).
+
+    Returns z_samples unchanged when the spline never enters the pool basin.
+    """
+    pool_z = float(pool_cfg.get("waterSurfaceZ", 4.0))
+    level_r_in = float(pool_cfg.get("levelRadiusMax", 1.25))
+    level_r_out = level_r_in + 0.30  # smooth 1.25 -> 1.55 transition
+
+    pool_radii = [pool_norm_radius(x, y, pool_cfg) for x, y, _w in xyw_samples]
+    pool_indices = [idx for idx, pr in enumerate(pool_radii) if pr <= level_r_in]
+    if not pool_indices:
+        return z_samples
+
+    z_leveled: List[float] = []
+    for z_val, pr in zip(z_samples, pool_radii):
+        lvl_w = 1.0 - smoothstep(level_r_in, level_r_out, pr)
+        z_leveled.append(z_val * (1.0 - lvl_w) + pool_z * lvl_w)
+
+    # Enforce strict non-increasing Z(s) if waypoints are descending (eliminates any tiny wobble reversal)
+    is_descending = all(z_knots[i + 1] <= z_knots[i] + 1e-12 for i in range(len(z_knots) - 1))
+    if not is_descending:
+        return z_leveled
+
+    # Pool plateau span: exact pool_z is preserved on pool_r <= level_r_in
+    p_first, p_last = pool_indices[0], pool_indices[-1]
+    for idx in range(p_first, p_last + 1):
+        z_leveled[idx] = pool_z
+    # Upstream of pool: clamp >= pool_z and monotonically non-increasing approaching p_first
+    for idx in range(p_first - 1, -1, -1):
+        z_leveled[idx] = max(z_leveled[idx], z_leveled[idx + 1])
+    # Downstream of pool: clamp <= pool_z and monotonically non-increasing leaving p_last
+    for idx in range(p_last + 1, len(z_leveled)):
+        z_leveled[idx] = min(z_leveled[idx], z_leveled[idx - 1])
+    return z_leveled
+
+
+def catmull_rom_samples(
+    waypoints: Sequence[Sequence[float]],
+    samples_per_seg: int = 18,
+    pool_cfg: Optional[Mapping[str, float]] = None,
+    monotone_z: bool = True,
+) -> List[Tuple[float, float, float, float]]:
+    """Evaluate a 4-component (x, y, z, half_width) fluvial spline along waypoints.
+
+    Planform (x, y, half_width) uses Catmull-Rom cubic interpolation; water surface
+    elevation z(s) uses Fritsch-Carlson monotone PCHIP over cumulative XY arc-length s
+    (strictly dZ/ds <= 0 for descending waypoints) with smooth coplanar leveling to
+    pool_cfg['waterSurfaceZ'] (4.000 m) across pool_r <= 1.25 when pool_cfg is supplied
+    (or when monotone_z=True and default Natural Pool elevation matches a 4.00 m basin).
+    """
+    pts = [tuple(float(v) for v in w) for w in waypoints]
+    n = len(pts)
+    if n == 0:
+        return []
+    if n == 1:
+        return [(pts[0][0], pts[0][1], pts[0][2], pts[0][3])]
+
+    xyw_samples, cr_z_samples, knot_sample_indices = _catmull_rom_planform(pts, samples_per_seg)
 
     if not monotone_z:
         return [
@@ -284,43 +340,8 @@ def catmull_rom_samples(
     z_knots = [p[2] for p in pts]
     z_pchip = pchip_monotone_z(s_knots, z_knots, cum_s)
 
-    # Smooth coplanar leveling to exact pool waterSurfaceZ across pool_r <= 1.25
     active_pool = pool_cfg if pool_cfg is not None else DEFAULT_POOL_CFG
-    pool_z = float(active_pool.get("waterSurfaceZ", 4.0))
-    level_r_in = float(active_pool.get("levelRadiusMax", 1.25))
-    level_r_out = level_r_in + 0.30  # smooth 1.25 -> 1.55 transition
-
-    # Only apply pool leveling if the spline actually passes through the pool basin
-    passes_pool = any(pool_norm_radius(x, y, active_pool) <= level_r_in for x, y, _w in xyw_samples)
-    if passes_pool:
-        z_leveled: List[float] = []
-        for idx, (wx, wy, _hw) in enumerate(xyw_samples):
-            pr = pool_norm_radius(wx, wy, active_pool)
-            lvl_w = 1.0 - smoothstep(level_r_in, level_r_out, pr)
-            z_val = z_pchip[idx] * (1.0 - lvl_w) + pool_z * lvl_w
-            z_leveled.append(z_val)
-
-        # Enforce strict non-increasing Z(s) if waypoints are descending (eliminates any tiny wobble reversal)
-        is_descending = all(z_knots[i + 1] <= z_knots[i] + 1e-12 for i in range(len(z_knots) - 1))
-        if is_descending:
-            # Find pool plateau span so exact pool_z is preserved on pool_r <= level_r_in
-            pool_indices = [
-                idx for idx, (wx, wy, _hw) in enumerate(xyw_samples)
-                if pool_norm_radius(wx, wy, active_pool) <= level_r_in
-            ]
-            if pool_indices:
-                p_first, p_last = pool_indices[0], pool_indices[-1]
-                for idx in range(p_first, p_last + 1):
-                    z_leveled[idx] = pool_z
-                # Upstream of pool: clamp >= pool_z and monotonically non-increasing approaching p_first
-                for idx in range(p_first - 1, -1, -1):
-                    z_leveled[idx] = max(z_leveled[idx], z_leveled[idx + 1])
-                # Downstream of pool: clamp <= pool_z and monotonically non-increasing leaving p_last
-                for idx in range(p_last + 1, len(z_leveled)):
-                    z_leveled[idx] = min(z_leveled[idx], z_leveled[idx - 1])
-        z_final = z_leveled
-    else:
-        z_final = z_pchip
+    z_final = _level_z_across_pool(xyw_samples, z_pchip, z_knots, active_pool)
 
     return [
         (xyw_samples[i][0], xyw_samples[i][1], z_final[i], xyw_samples[i][2])
