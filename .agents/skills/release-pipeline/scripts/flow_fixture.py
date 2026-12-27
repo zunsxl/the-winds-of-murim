@@ -226,7 +226,7 @@ class FlowCase(unittest.TestCase):
     def gate(self, sha: str, *extra: str, code: int = 0) -> dict[str, Any]:
         checkout, out = self.root / "runner", self.root / "report.json"
         if not checkout.exists():
-            git(self.root, "clone", "-q", str(self.origin), str(checkout))
+            git(self.root, "clone", "-q", "-c", "core.autocrlf=false", str(self.origin), str(checkout))
             for key in ("user.name", "user.email"):
                 git(checkout, "config", key, "runner")
         git(checkout, "fetch", "-q", "origin")
