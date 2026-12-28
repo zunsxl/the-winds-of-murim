@@ -144,6 +144,63 @@ class EditorBuild(unittest.TestCase):
             self.receipt.write_text(text)
             self.assertTrue(compiled.stale(self.root), text)
 
+    def test_identity_records_per_file_source_hashes_and_detects_changed_files(self):
+        other = self.write("Source/MurimGame/Sky.cpp", b"int sky = 1;\n")
+        self.assertEqual(self.build(), 0)
+        saved = json.loads(self.receipt.read_text(encoding="utf-8"))
+        self.assertEqual(saved["sourceFiles"], compiled.source_file_hashes(self.root))
+        self.assertEqual(saved["sourceSha256"], compiled.source_digest(self.root))
+        self.assertEqual(compiled.changed_source_files(self.root), [])
+
+        self.code.write_bytes(b"int rain = 1;\n")  # line endings only
+        self.assertEqual(compiled.changed_source_files(self.root), [])
+
+        self.code.write_bytes(b"int rain = 2;\n")
+        added = self.write("Source/MurimGame/Added.cpp", b"int added = 1;\n")
+        self.assertEqual(compiled.changed_source_files(self.root), [added, self.code])
+        self.assertNotIn(other, compiled.changed_source_files(self.root))
+
+        # Falls back to editor_build_last.json when editor_build.json is absent.
+        last = self.receipt.with_name("editor_build_last.json")
+        self.receipt.rename(last)
+        self.assertEqual(compiled.changed_source_files(self.root), [added, self.code])
+
+        # Legacy receipt without sourceFiles returns an empty list cleanly.
+        saved.pop("sourceFiles")
+        last.write_text(json.dumps(saved), encoding="utf-8")
+        self.assertEqual(compiled.changed_source_files(self.root), [])
+
+    def test_incremental_smart_touch_restamps_only_changed_source_files(self):
+        other = self.write("Source/MurimGame/Sky.cpp", b"int sky = 1;\n")
+        self.assertEqual(self.build(), 0)
+        self.code.write_bytes(b"int rain = 2;\n")
+        os.utime(self.code, (1e9, 1e9))
+        os.utime(other, (1e9, 1e9))
+
+        def incremental_compiler():
+            self.assertGreater(self.code.stat().st_mtime, 1.7e9)
+            self.assertEqual(other.stat().st_mtime, 1e9)
+            self.modules(b"incremental dll")
+
+        self.assertEqual(self.build(during=incremental_compiler), 0)
+        self.assertEqual(compiled.stale(self.root), "")
+        self.assertIn("touched 1 changed source file(s)", self.printed.getvalue())
+
+    def test_legacy_receipt_without_source_files_keeps_fresh_fallback(self):
+        self.assertEqual(self.build(), 0)
+        saved = json.loads(self.receipt.read_text(encoding="utf-8"))
+        saved.pop("sourceFiles")
+        self.receipt.write_text(json.dumps(saved), encoding="utf-8")
+        self.code.write_bytes(b"int rain = 2;\n")
+        os.utime(self.code, (1e9, 1e9))
+
+        def skipped_compiler():
+            self.assertEqual(self.code.stat().st_mtime, 1e9)
+
+        self.assertNotEqual(self.build(during=skipped_compiler), 0)
+        self.assertFalse(self.receipt.exists())
+        self.assertIn("build_cpp.py --fresh.", self.printed.getvalue())
+
 
 if __name__ == "__main__":
     unittest.main()

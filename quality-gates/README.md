@@ -128,11 +128,11 @@ GitHub's runner never downloads art, so it does not use up the LFS allowance. Wh
 
 Every night at 12:00 AM Eastern a scheduled T3 task audits everything committed to `main` in the last 24 hours. It is separate from PR validation: no PR waits for it, and the Release Pipeline keeps its own rules, settings and state. [DEC-174](../docs/decisions.md#nightly-verification) records the owner's decision and the [runbook](../.agents/skills/verification-pipeline/SKILL.md) describes each step.
 
-1. Three checks run at the same time. The gates of the Release Pipeline read the whole day's range at once. Three models from different providers review the code and vote on each other's findings. The game is built and played, and an auditor looks at the pictures for art defects.
-2. Up to three workers fix the findings together. What stays open is logged in [tech debt](../docs/tech-debt.md).
-3. The fixes go into one PR labelled `[VERIFICATION]`. An escalation worker resolves any conflict with `main`, and the PR then merges by itself. It stays open as a draft only when a conflict cannot be resolved, when the fixes break something that worked before, or when that cannot be checked.
+1. Three diff-scoped checks run in parallel with warm gate, build, DDC, and dependency caches and strict per-stage timeouts. The Release Pipeline gates read the day's range via `--cache-dir`. Three models from different providers review a pre-bundled diff and overlap voting with playtest/art-audit, short-circuiting as soon as 2-of-3 seats agree (with zero loss in 2-of-3 rigor). When the 24h diff touches game or art files, incremental warm builds, single-launch walk+stills batches, diff-scoped C++ test filters, and scoped views run; non-game/non-art diffs skip playtest and art-audit cleanly.
+2. Up to three parallel workers fix findings together, polled on short 30-second slices. What stays open is logged in [tech debt](../docs/tech-debt.md).
+3. Worker edits fast-fail on local/affected gates and tests before triggering full re-verification (warm static gates across the full window, affected/previously-failed tests, and fix-scoped game checks). The fixes go into one PR labelled `[VERIFICATION]`. An escalation worker resolves any conflict with `main`, and the PR merges by itself. It stays open as a draft only when a conflict cannot be resolved, when the fixes break something that worked before, or when that cannot be checked.
 
-The settings are in `verificationPipeline` in [orchestrator.json](../.agents/orchestrator.json): the schedule, the models, the views the game is seen from and the limits. The gate list, the art path routing and the tech debt file come from `releasePipeline`. Use `$workflow models` to change a model.
+The settings are in `verificationPipeline` in [orchestrator.json](../.agents/orchestrator.json): the schedule, models, camera views, strict per-stage `timeouts`, persistent `cache` directories, limits, and PR label. The gate list, art path routing, and tech debt file come from `releasePipeline`. Use `$workflow models` to change a model.
 
 ### Commit checks
 
