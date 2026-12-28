@@ -2,7 +2,7 @@
 
 > **Draft study outside the game.** See the [current delivery table](../../../ArtSource/Characters/ShuangjinR2/README.md) and [hand-off](../../../ArtSource/Characters/ShuangjinR2/HANDOFF.md). The newer settings for some residents have not been accepted or packed.
 >
-> Hair roots must stay strictly below 1 mm on either side of the body. Check the entire visible area through clothing in stance and walk. Slit notes do not waive the 300 mm? limit. The [Unreal lab](engine/README.md) uses fixed study lighting.
+> Hair roots must stay strictly below 1 mm on either side of the body. Check the entire visible area through clothing in stance and walk. Slit notes do not waive the 300 mm² limit. The [Unreal lab](engine/README.md) uses fixed study lighting.
 >
 > - **Not reproducible from here alone:** the bakes, hair solves and settled cloth live in `Saved/ShuangjinR2`. Several maps carry small paint repairs that are set in after the bake. A plain bake brings the old paint back, so run `setin_cure.py`, `setin_touch.py`, `setin_dye.py` and `setin_touch.py --edges` after it, in this order. The places stand in each `surface.json`.
 

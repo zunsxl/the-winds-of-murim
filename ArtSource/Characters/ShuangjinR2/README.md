@@ -14,11 +14,11 @@ The study covers clothing, hair, eyes, mouths, hands and work poses. The models 
 
 ## State of every person
 
-**Reviewed** means the packed model passed technical checks and two independent Blender readings at ordinary viewing distance in the 28 December round. Earlier acceptance refers to the team?s 27 December record. Open production requirements remain in the [character model standard](../../../docs/character-model-standard.md).
+**Reviewed** means the packed model passed technical checks and two independent Blender readings at ordinary viewing distance in the 28 December round. Earlier acceptance refers to the team’s 27 December record. Open production requirements remain in the [character model standard](../../../docs/character-model-standard.md).
 
 ![Four reviewed models in the previous pose, revised pose and at rest](previews/face-study.webp)
 
-[All 25 face readings and matched Unreal evidence](FACES.md) ? [Rebuild queue](HANDOFF.md)
+[All 25 face readings and matched Unreal evidence](FACES.md) · [Rebuild queue](HANDOFF.md)
 
 | No. | Person | Key | State | Known faults of this build |
 |---|---|---|---|---|
@@ -56,7 +56,7 @@ Earlier cast study, before the 28 December changes
 
 These builds go past limits that only the owner can waive.
 
-- **Hair roots** must stay under 1 mm on both sides of the body. The four reviewed revisions meet this limit. Other deliveries include deeper roots, including Hua Yan?s separate hair cards.
+- **Hair roots** must stay under 1 mm on both sides of the body. The four reviewed revisions meet this limit. Other deliveries include deeper roots, including Hua Yan’s separate hair cards.
 - **Extra joints:** 91 to 106 instead of 89, for hanging cloth and cords.
 - **Hair shading** of our own instead of the engine's hair model.
 - **Hua Yan's locked outfit** stretches more than allowed in the crouch and the reach, and her left sandal stands 1.9 mm off the ground. Both come from the approved source.
@@ -76,7 +76,7 @@ Names follow `SK_SJ2_<No.>_<Key>`. Fetch them with Git LFS, about 8 GB in all. `
 
 - The clips are test clips: standing, walking, raising the arms. The watchman and Hua Yan also have a short acting clip.
 - The [hand-off](HANDOFF.md) distinguishes settings ahead of their packed models from reviewed deliveries.
-- Cloth settles a little differently on another computer. To prove a rebuild equal, build on the computer that built the model. The [hand-off](HANDOFF.md#before-a-delivery) lists which one that was.
+- Cloth settles a little differently on another computer. To prove a rebuild equal, build on the computer that built the model. See the [delivery checks](HANDOFF.md#before-a-delivery) for how to verify the rebuild.
 - Some earlier builds predate the fixed order of hair operations. Rebuilding them can shift individual skin and cloth cuts.
 - In Hua Yan's `.blend` only leftover folder names were wiped after the checks. Her report carries the new hash.
 
