@@ -543,10 +543,14 @@ basin += (.034 + .110*(M2.g - .5) + .012*(M2.b - .5))*plain;
 float gutter = smoothstep(.42, .58, VC.r)*DrainDepth;
 // A dished walking line collects the first skin. Raised veins interrupt its
 // shallow margin. On an arris the grit, bevel and stone must share a waterline.
-float flag = plain*laidStone*smoothstep(.988, .999, up)*(1. - smoothstep(.24, .44, VC.r));
+float flag = plain*laidStone*smoothstep(.988, .999, up)*(1. - smoothstep(.62, .80, VC.r));
 float dish = smoothstep(.18, .58, VC.g);
+// Every slab sits a little higher or lower than the next and rises toward its arris. infra/stone.py paints one red over a whole
+// slab and more along its edge, so the same channel gives both. On a street that red runs from .16 to .55. The tone above ends at .30,
+// where nearly every slab had the same level and one sheet of water lay over them all. A cut drain keeps its own depth.
+float seat = clamp((.34 - VC.r)*1.5, -.24, .16)*laidStone*lerp(1. - smoothstep(.36, .50, VC.r), 1., plain);
 // Keep the lean on the grain small. Any stronger, it tears the margin of a pool into pale flakes like spilled flour.
-float nudge = .02*laid*(1. - plain) + flag*(.055*laid + .058*dish + .050*(.5 - H));
+float nudge = .02*laid*(1. - plain) + seat + flag*(.058*dish + .050*(.5 - H));
 float deepness = Puddle*.50*level + gutter + nudge - basin - .06;
 deepness = min(deepness, Puddle*1.5 - .06);                          // no rain, no pools, whatever the lean
 float pool = catchment*smoothstep(.0, .13, deepness)*(1. - mk*.2);
@@ -555,7 +559,7 @@ rough = lerp(rough, rough*.70, rim*(1. - pool));
 alb *= 1. - .22*rim*(1. - pool);
 // The bevel between two flooded slabs is under water too. Left dry it draws a bright dotted line round every slab in a pool.
 // Only on level ground: a stair rail and the nose of a tread have the same tilt, and no water stands on them.
-float sunk = Puddle*.50*PuddleGain*smoothstep(.5, .95, expo) + gutter - basin - .06;
+float sunk = Puddle*.50*PuddleGain*smoothstep(.5, .95, expo) + gutter + seat - basin - .06;
 float drowned = smoothstep(.0, .11, min(sunk, Puddle*1.5 - .06))*smoothstep(.5, .95, expo)*smoothstep(.12, .34, up)
               *(1. - smoothstep(.990, .999, up))*saturate(Slab*1.2)*levelGround;
 pool = max(pool, drowned*(1. - mk*.2));
@@ -582,8 +586,12 @@ rough = lerp(rough, .045 + .05*Rain, smoothstep(0., .45, pool));
 float3 waterN = normalize(mul((MaterialFloat3x3)Parameters.TangentToWorld, float3(ring*.85 + shiver, 1.)));
 nt = lerp(nt, waterN, pool);
 nt.xy += ring*.18*film*(1. - pool);
-spec = lerp(spec, .255, smoothstep(.40, 1., pool));
-ao = lerp(ao, 1., pool*.8);
+// The water in a joint lies below the crowns, between two upright sides that hide the sky. It stays dark and draws the edge of
+// each slab through the pool. infra/streets.py paints the grit under the paving with red .55 and over.
+float slot = max(laidStone*levelGround*(1. - smoothstep(.975, .992, up)), plain*(1. - laidStone)*smoothstep(.46, .55, VC.r));
+spec = lerp(spec, lerp(.255, .035, slot), smoothstep(.40, 1., pool));
+alb *= 1. - .35*slot*wet;
+ao = lerp(ao, 1., pool*.8*(1. - slot));
 #endif
 
 // 4. snow lies where something holds it: whole on level ground, in bands down a roof's pans and crowns, as a line on every
@@ -1134,6 +1142,16 @@ ONormal = normalize(V + normalize(back));
 // so a pale band followed the screen's edge along every bridge and quay. Walk the mirrored ray over the city's height map. If
 // something stands in its way and the engine cannot show it, take away the sky it would show instead.
 OSpec = .255;                                                         // F0 0.02
+// From a height the far sheet is seen at a few degrees. A flat one mirrors the whole sky there and cannot be told from the haze above
+// it. On real water the near sides of the waves turn away from the sky and show the dark body, and only the crests catch the light.
+// The two heave trains carry the bright places along, the wide chop breaks them into short strokes. Within a hundred metres the
+// normals already show the waves, so a boat keeps most of its mirror.
+float graze = 1. - smoothstep(.07, .30, abs(V.z));
+float2 roll = sin(turns*6.2831853)*resolved;
+float crest = .44 + dot(b*.62 + s*.80, normalize(V.xy + 1e-4)) + .13*roll.x + .09*roll.y + .30*(paw - .5);
+float deepen = lerp(.45, .06, smoothstep(6000., 18000., dist));
+float strokes = smoothstep(.37, .73, crest);
+OSpec *= lerp(1., lerp(deepen, 1., strokes), graze*saturate(.35 + breeze));
 [branch] if (Gust.w > .5) {                                          // the game sets it on Low
     float2 here = abs(SvPositionToScreenPosition(Parameters.SvPosition).xy);
     [branch] if (max(here.x, here.y + .15) > .72 && dist < 12000.) {

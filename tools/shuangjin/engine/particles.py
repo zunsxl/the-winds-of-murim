@@ -18,7 +18,7 @@ VFX = "/Game/VFX/"
 # system: (builder kind, shared material instance, parameters, second material, particles)
 FALLING = {
     "RainPrecipitation": ("RainOnly", MOTION + "MI_SJ_Weather_Rain",
-                          {"NearFadeStartCm": 400.0, "NearFadeEndCm": 780.0, "SpriteSizeScale": .30, "OpacityScale": .36,
+                          {"NearFadeStartCm": 220.0, "NearFadeEndCm": 620.0, "SpriteSizeScale": .62, "OpacityScale": .72,
                            "AlphaBoost": 1.0}, None, 11000),
     "SnowPrecipitation": ("Snow", MOTION + "MI_SJ_Weather_Snow",
                           {"NearFadeStartCm": 250.0, "NearFadeEndCm": 800.0, "SpriteSizeScale": .20, "OpacityScale": .62,
@@ -57,6 +57,16 @@ edit = ue.MaterialEditingLibrary
 # axis in the pixel shader so the thin cross-section survives at 1080p.
 # Keep the incoming alpha (including the roof clip) and lit material intact.
 RAIN_NODE = "Shuangjin rain glint"
+# 1 just outside the edge of a roof and up to 6 m below it, read from the same baked heights as the clip.
+EAVE_NODE = "Shuangjin eave line"
+EAVE_CODE = """
+float over = 0.0;
+const float2 reach[4] = {float2(38.0, 16.0), float2(-16.0, 38.0), float2(-38.0, -16.0), float2(16.0, -38.0)};
+[unroll] for (int i = 0; i < 4; ++i) {
+    float lift = Roof.SampleLevel(RoofSampler, (P.xy + reach[i]) / SPAN + 0.5, 0.0).r - P.z;
+    over = max(over, smoothstep(15.0, 45.0, lift) * (1.0 - smoothstep(450.0, 650.0, lift)));
+}
+return over;"""
 RAIN_CODE = """
 DropLight = SourceLight;
 if (UseRain < 0.5) return SourceAlpha;
@@ -72,18 +82,23 @@ float body = smoothstep(-0.29, -0.07, along) * (1.0 - smoothstep(0.05, 0.71, alo
 float peak = 0.30 + 0.46 * frac(DropSeed * 11.7 + 0.17);
 float flash = 1.0 - smoothstep(0.015, 0.145, abs(DropAge - peak));
 float core = 1.0 - smoothstep(0.03, 0.35, abs(along));
-DropLight *= 0.22 + 0.45 * flash * core;
+
+// Water gathers along an eave and leaves it in heavier drops. Elsewhere one
+// drop in three is large enough to follow, and the rest are a faint veil.
+float heavy = max(saturate(Eave), step(frac(DropSeed * 5.37 + 0.11), 0.34));
+DropLight *= 0.20 + 0.36 * core * max(flash, 0.6 * saturate(Eave));
 
 // Against open air, keep only a trace. Allow the stroke over nearby timber.
 // Both depths are view-space cm. Never sample scene colour or add light.
 float gap = max(BackdropZ - DropZ, 0.0);
-body *= 1.0 - 0.84 * smoothstep(1800.0, 7200.0, gap);
-// Give a drop crossing a nearby wall a distinct bead, without brightening
-// the long tail, a distant silhouette or the open sky. Keep the roof clip
-// and the two ends of the existing opacity ramp exact.
+body *= lerp(0.30, 1.0, heavy) * (1.0 - 0.94 * smoothstep(1200.0, 5200.0, gap));
+// The core of the strip is a few millimetres wide. Fill its soft sides in
+// front of a near surface, so that a drop covers a pixel at 1080 lines too.
+// Close to the eye the core is wide enough by itself.
+// Keep the roof clip and the two ends of the existing opacity ramp exact.
 float backed = 1.0 - smoothstep(900.0, 2600.0, gap);
-float bead = backed * core * (0.68 + 0.30 * flash);
-SourceAlpha += SourceAlpha * (1.0 - SourceAlpha) * bead;
+float fill = 1.0 + backed * heavy * lerp(0.15, 1.0, smoothstep(600.0, 1400.0, DropZ)) * (0.8 + 1.6 * core + 1.2 * saturate(Eave));
+SourceAlpha = 1.0 - pow(1.0 - saturate(SourceAlpha), fill);
 return SourceAlpha * body;"""
 
 
@@ -131,20 +146,76 @@ def check_rain_outputs(master, field, installed):
         raise RuntimeError("Broken rain glint outputs")
 
 
+def pin_names(field):
+    return tuple(str(pin.get_editor_property("input_name")) for pin in field.get_editor_property("inputs"))
+
+
+def eave_nodes(nodes):
+    return [n for n in nodes if isinstance(n, ue.MaterialExpressionCustom)
+            and n.get_editor_property("description") == EAVE_NODE]
+
+
+def install_eave_line(master, nodes, field):
+    """Give the glint its last pin: where this map's baked heights put the edge of a roof."""
+    from tools.shuangjin.surface import shelter
+
+    footprint, = [n for n in nodes if isinstance(n, ue.MaterialExpressionCustom)
+                  and n.get_editor_property("description") == "Roof footprint"]
+    place = list(edit.get_inputs_for_material_expression(master, footprint))[0]
+    heights = edit.create_material_expression(master, ue.MaterialExpressionTextureObject, 560, 640)
+    line = edit.create_material_expression(master, ue.MaterialExpressionCustom, 860, 640)
+    if not place or not heights or not line:
+        raise RuntimeError("Cannot create rain eave line")
+    props(heights, texture=load(f"{shelter.TEX}/{shelter.NAME}"), sampler_type=ue.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR)
+    pins = []
+    for name in ("P", "Roof"):
+        pin = ue.CustomInput()
+        props(pin, input_name=name)
+        pins.append(pin)
+    props(line, description=EAVE_NODE, code=EAVE_CODE.replace("SPAN", str(shelter.SPAN)), inputs=pins,
+          output_type=ue.CustomMaterialOutputType.CMOT_FLOAT1)
+    last = ue.CustomInput()
+    props(last, input_name="Eave")
+    props(field, inputs=[*field.get_editor_property("inputs"), last])  # the earlier pins keep their connections
+    if not (edit.connect_material_expressions(place, "", line, "P")
+            and edit.connect_material_expressions(heights, "", line, "Roof")
+            and edit.connect_material_expressions(line, "", field, "Eave")):
+        raise RuntimeError("Cannot connect rain eave line")
+
+
+def check_eave_line(master, nodes, line):
+    from tools.shuangjin.surface import shelter
+
+    found = eave_nodes(nodes)
+    heights = [n for n in edit.get_inputs_for_material_expression(master, line)
+               if isinstance(n, ue.MaterialExpressionTextureObject)] if found == [line] else []
+    if (len(heights) != 1 or pin_names(line) != ("P", "Roof")
+            or heights[0].get_editor_property("texture") != load(f"{shelter.TEX}/{shelter.NAME}")
+            or line.get_editor_property("code") != EAVE_CODE.replace("SPAN", str(shelter.SPAN))):
+        raise RuntimeError("Broken rain eave inputs")
+
+
 def check_rain_inputs(master, nodes, field, sources):
-    """The pins keep their order, and the only scene depth in the graph feeds the last one."""
-    names = ("SourceAlpha", "SourceLight", *sources, "BackdropZ")
+    """The pins keep their order, and the only scene depth in the graph feeds the last but one."""
+    names = ("SourceAlpha", "SourceLight", *sources, "BackdropZ", "Eave")
     depth = [n for n in nodes if isinstance(n, ue.MaterialExpressionSceneDepth)]
-    pins = tuple(str(pin.get_editor_property("input_name")) for pin in field.get_editor_property("inputs"))
+    pins = pin_names(field)
     inputs = list(edit.get_inputs_for_material_expression(master, field))
     if (pins != names or len(inputs) != len(names) or not all(inputs)
-            or inputs[2:-1] != list(sources.values()) or field in inputs
-            or depth != [inputs[-1]] or any(edit.get_inputs_for_material_expression(master, inputs[-1]))):
+            or inputs[2:-2] != list(sources.values()) or field in inputs
+            or depth != [inputs[-2]] or any(edit.get_inputs_for_material_expression(master, inputs[-2]))):
         raise RuntimeError("Broken rain glint inputs")
+    check_eave_line(master, nodes, inputs[-1])
     check_rain_sources(master, nodes, sources, inputs[0], inputs[1])
 
 
-def install_rain_glint(master, alpha, light, sources):
+def connect_rain(master, alpha, light, pin=""):
+    if not (edit.connect_material_property(alpha, "", ue.MaterialProperty.MP_OPACITY)
+            and edit.connect_material_property(light, pin, ue.MaterialProperty.MP_EMISSIVE_COLOR)):
+        raise RuntimeError("Cannot connect rain outputs")
+
+
+def install_rain_glint(master, nodes, alpha, light, sources):
     """Put the glint node between the existing opacity and emissive inputs and the material."""
     opacity, emission = ue.MaterialProperty.MP_OPACITY, ue.MaterialProperty.MP_EMISSIVE_COLOR
     backdrop = edit.create_material_expression(master, ue.MaterialExpressionSceneDepth, 860, 460)
@@ -168,9 +239,8 @@ def install_rain_glint(master, alpha, light, sources):
     for name, node in connections.items():
         if not edit.connect_material_expressions(node, labels.get(name, ""), field, name):
             raise RuntimeError(f"Cannot connect rain input {name}")
-    if not (edit.connect_material_property(field, "", opacity)
-            and edit.connect_material_property(field, "DropLight", emission)):
-        raise RuntimeError("Cannot connect rain outputs")
+    install_eave_line(master, nodes, field)
+    connect_rain(master, field, field, "DropLight")
 
 
 def rain_glint(master, nodes, *, verify=False):
@@ -190,6 +260,14 @@ def rain_glint(master, nodes, *, verify=False):
                  and n.get_editor_property("description") == RAIN_NODE]
     if installed:
         check_rain_outputs(master, alpha, installed)
+        # A graph saved before the eave line lacks its last pin.
+        if not verify and pin_names(alpha)[-1:] == ("BackdropZ",) and not eave_nodes(nodes):
+            # A connected node compiles on every edit and reports the pin that is still empty. Take it out of the way first.
+            connect_rain(master, *list(edit.get_inputs_for_material_expression(master, alpha))[:2])
+            install_eave_line(master, nodes, alpha)
+            props(alpha, code=RAIN_CODE)
+            connect_rain(master, alpha, alpha, "DropLight")
+            return True
         check_rain_inputs(master, nodes, alpha, sources)
         if alpha.get_editor_property("code") == RAIN_CODE:
             return False
@@ -201,7 +279,7 @@ def rain_glint(master, nodes, *, verify=False):
     if verify or alpha == light or any(isinstance(n, ue.MaterialExpressionSceneDepth) for n in nodes):
         raise RuntimeError("Missing or unrecognised rain glint")
     check_rain_sources(master, nodes, sources, alpha, light)
-    install_rain_glint(master, alpha, light, sources)
+    install_rain_glint(master, nodes, alpha, light, sources)
     return True
 
 

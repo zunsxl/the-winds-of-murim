@@ -433,9 +433,9 @@ class RainTests(unittest.TestCase):
                 self.assertEqual(b["pool"] > .9, bool(expo))
 
     def test_shallow_hollows_follow_the_same_waterline_on_stone_and_grit(self):
-        def section(slot, detail, **over):
+        def section(slot, detail, VC=(.34, .14, 0, 0), **over):              # a slab of middling height
             return shade(slot, STONE, M1=(.5, .5, .5, .4), M2=(.5, detail, .5, .4),
-                         Rain=1., **over)["pool"]
+                         Rain=1., VC=VC, **over)["pool"]
         for detail in (.1, .5, .9):
             top = section("Stone_Paver", detail, fill=1.)
             self.assertAlmostEqual(top, section("Gravel", detail, fill=1., VC=(.66, .14, 0, 0)))
@@ -450,7 +450,7 @@ class RainTests(unittest.TestCase):
         # different material should leave a dry grid through a pool, or wet threads across high ground.
         for level in (.08, .20, .33, .42, .57, .86):
             p = dict(fill=1., Rain=1., M1=(.5, .5, .5, level), M2=(.5, .5, .5, level))
-            stone = shade("Stone_Paver", STONE, **p)
+            stone = shade("Stone_Paver", STONE, VC=(.34, .14, 0., 0.), **p)
             grit = shade("Gravel", STONE, VC=(.66, 0., .58, 0.), **p)
             self.assertAlmostEqual(stone["pool"], grit["pool"])
             if level < .33:
@@ -459,7 +459,7 @@ class RainTests(unittest.TestCase):
                 self.assertEqual(grit["pool"], 0.)
 
     def test_water_finds_a_worn_hollow_before_a_high_vein(self):
-        def on_flag(height, wear, level=.405, red=.16, fill=1., **over):
+        def on_flag(height, wear, level=.405, red=.34, fill=1., **over):
             return shade("Stone_Paver", STONE, H=height, VC=(red, wear, .04, 0),
                          M1=(.5, .5, .5, level), M2=(.5, .5, .5, level), fill=fill, **over)["pool"]
 
@@ -469,7 +469,7 @@ class RainTests(unittest.TestCase):
         self.assertLess(on_flag(.25, .1), on_flag(.75, .1) + .45)
         # A rubbed arris is not a foot hollow. Neither may break deep water or
         # start a bright network under cover, in dry weather or on a high crown.
-        self.assertEqual(on_flag(.5, .65, red=.61), on_flag(.5, .10, red=.61))
+        self.assertEqual(on_flag(.5, .65, red=.82), on_flag(.5, .10, red=.82))
         for wear in (.1, .63):
             for height in (.25, .75):
                 self.assertEqual(on_flag(height, wear, level=.12), 1.)
@@ -479,6 +479,34 @@ class RainTests(unittest.TestCase):
                 path = [on_flag(height, wear, level=.30, fill=t) for t in np.linspace(0., 1., 101)]
                 self.assertTrue(np.all(np.diff(path) >= -1.e-9))
                 self.assertLess(max(np.diff(path)), .07)
+
+    def test_each_slab_holds_its_own_water(self):
+        # Lantern Street's slabs carry red .16, .27, .34, .43 and .55 at 5, 25, 50, 75 and 95 per cent.
+        def pool(red, level=.36, **over):
+            return shade("Stone_Paver", STONE, VC=(red, .3, .08, 0), M1=(.5, .5, .5, level),
+                         M2=(.5, .5, .5, level), fill=1., **over)["pool"]
+
+        slabs = [pool(red) for red in (.16, .27, .34, .43, .55)]
+        self.assertEqual(slabs, sorted(slabs, reverse=True))
+        self.assertGreater(slabs[0], .95)
+        self.assertLess(slabs[3], .05)
+        self.assertGreater(slabs[1] - slabs[3], .5)
+        self.assertEqual(pool(.16, level=.75), 0.)                         # a low slab on a crown stays bare
+        self.assertGreater(pool(.55, level=.02), .95)                      # the foot of a basin covers them all
+        self.assertEqual(pool(.16, expo=0.), 0.)
+
+    def test_a_flooded_joint_stays_dark_between_two_slabs(self):
+        deep = dict(fill=1., M1=(.5, .5, .5, .02), M2=(.5, .5, .5, .02))
+        top = shade("Stone_Paver", STONE, VC=(.27, .3, .08, 0), **deep)
+        grit = shade("Gravel", STONE, VC=(.66, 0., .58, 0.), **deep)
+        bevel = shade("Stone_Paver", STONE, VC=(.27, .3, .08, 0), normal=(.71, 0, .71), **deep)
+        for name, v in (("grit", grit), ("bevel", bevel)):
+            with self.subTest(name):
+                self.assertGreater(v["pool"], .95)
+                self.assertLess(sheen(v["spec"], v["rough"]), .5*sheen(top["spec"], top["rough"]))
+        path = shade("Gravel", STONE, VC=(.2, 0., .3, 0.), **deep)          # an open gravel path is no joint
+        self.assertAlmostEqual(path["spec"], .255)
+        self.assertLess(grit["Y"], .7*path["Y"])
 
     def test_a_puddle_lies_still_between_drops_and_carries_no_bars(self):
         def water(slot="Stone_Paver", **over):

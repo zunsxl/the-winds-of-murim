@@ -20,6 +20,8 @@ class Estuary(unittest.TestCase):
         cls.height = translate(m.HEAVE.replace("return ", "h = "), False, False)
         start = m.WATER.index("float2 turns =")
         cls.normal = translate(m.WATER[start:m.WATER.index("float bed =", start)], False, False)
+        start = m.WATER.index("OSpec = .255;")
+        cls.strokes = translate(m.WATER[start:m.WATER.index("[branch] if (Gust.w", start)], False, False)
 
     def evaluate(self, p, t, footprint=(.01, .01)):
         env = dict(HLSL, slope=Vec([0., 0.]), P=Vec([*p, 0.]), Phase=t, HeaveCm=3., OpenHeaveCm=12.,
@@ -27,6 +29,23 @@ class Estuary(unittest.TestCase):
         run(self.height, env)
         run(self.normal, env)
         return env["h"].z, env["slope"].data
+
+    def test_far_water_shows_broken_light_and_near_water_is_unchanged(self):
+        def spec(height, x, lean, breeze=.5, dist=20000.):
+            names = dict(HLSL, turns=Vec([x, .3*x]), resolved=Vec([1., 1.]), b=Vec([lean, 0.]), s=Vec([0., 0.]), paw=.5,
+                         breeze=breeze, dist=dist, V=Vec([(1. - height**2)**.5, 0., height]))
+            run(self.strokes, names)
+            return names["OSpec"]
+
+        spread = [spec(.06, x, lean) for x in np.linspace(0., 1., 41) for lean in (-.1, 0., .1)]
+        self.assertGreater(max(spread), .22)
+        self.assertLess(min(spread), .14)
+        self.assertGreaterEqual(min(spread), .255*.06 - 1e-9)              # it never turns black
+        for x in (0., .25, .75):
+            self.assertAlmostEqual(spec(.35, x, 0.), .255)                 # from a boat or a quay edge
+            self.assertAlmostEqual(spec(1., x, 0.), .255)
+            self.assertGreater(spec(.06, x, 0., dist=5000.), .255*.45 - 1e-9)
+        self.assertGreater(min(spec(.06, x, 0., breeze=0.) for x in np.linspace(0., 1., 41)), min(spread))
 
     def test_match_crest_on_each_side_of_amplitude_blend(self):
         # The near sheet and the open estuary have different amplitudes.
