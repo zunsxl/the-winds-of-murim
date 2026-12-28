@@ -55,6 +55,13 @@ struct FMurimHeroRig
 	TArray<FTransform> RefLocal;
 	TArray<FTransform> RefComponent;
 	TArray<bool> UnderPelvis;
+	TArray<bool> OverHips; // The spine and everything it carries
+	int32 TrunkFoot() const
+	{
+		return Lead.IsEmpty() ? INDEX_NONE : Lead[0];
+	}
+	/** Which way a bone is turned in the component, from the poses of its parents. */
+	FQuat TurnOf(int32 Bone, const TArray<FTransform>& Local) const;
 	double ForwardYawDeg = 0.0; // Which way the reference pose faces in component space
 	int32 Pelvis = INDEX_NONE;
 	int32 Head = INDEX_NONE;

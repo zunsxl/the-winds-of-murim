@@ -38,6 +38,10 @@ const TCHAR* const GClipNames[GMurimHeroClipCount] = {TEXT("Idle"),
 constexpr int32 GMaxClips = 64;
 constexpr int32 GMaxWindows = 8;
 constexpr double GTurningClipDeg = 45.0;
+constexpr double GRollCm = 1.2; // A sole that rolls over heel and toes leaves the ground by no more, as in the clips
+constexpr double GRollBackCm = 2.0;
+constexpr double GHeelIsUpDeg = 15.0;
+constexpr double GLeastContactShare = 0.92;
 constexpr double GOwnAxesCm = 1.0; // Compression moves a joint a hundredth of this
 
 /** What to play instead, tried in turn until something is loaded. Anything not listed falls back to Idle. */
@@ -266,6 +270,20 @@ bool FMurimHeroClipSet::LoadFacts(const FString& OverrideFullPath)
 	return bOk;
 }
 
+namespace
+{
+double ReadRow(const TArray<double>& Row, double Time01)
+{
+	if (Row.Num() < 2)
+	{
+		return 0.0;
+	}
+	const double At = FMath::Clamp(Time01, 0.0, 1.0) * (Row.Num() - 1);
+	const int32 Low = FMath::Min(FMath::FloorToInt32(At), Row.Num() - 2);
+	return FMath::Lerp(Row[Low], Row[Low + 1], At - Low);
+}
+} // namespace
+
 FMurimHeroPrint FMurimHeroClipFeet::PrintAt(int32 Side, double Time01) const
 {
 	const TArray<FMurimHeroPrint>& Row = Prints[Side];
@@ -288,13 +306,17 @@ FMurimHeroPrint FMurimHeroClipFeet::PrintAt(int32 Side, double Time01) const
 
 double FMurimHeroClipFeet::TurnAt(double Time01) const
 {
-	if (TurnDeg.Num() < 2)
-	{
-		return 0.0;
-	}
-	const double At = FMath::Clamp(Time01, 0.0, 1.0) * (TurnDeg.Num() - 1);
-	const int32 Low = FMath::Min(FMath::FloorToInt32(At), TurnDeg.Num() - 2);
-	return FMath::Lerp(TurnDeg[Low], TurnDeg[Low + 1], At - Low);
+	return ReadRow(TurnDeg, Time01);
+}
+
+double FMurimHeroClipFeet::HipsAt(double Time01) const
+{
+	return ReadRow(HipsCm, Time01);
+}
+
+double FMurimHeroClipFeet::ReachAt(int32 Side, double Time01) const
+{
+	return ReadRow(ReachCm[Side], Time01);
 }
 
 void FMurimHeroClipSet::Measure(const FMurimHeroRig& Rig, FSampler Sampler)
@@ -366,8 +388,12 @@ void FMurimHeroClipSet::MeasureClip(const FMurimHeroRig& Rig, EMurimHeroClip Cli
 		LastTurn += FRotator::NormalizeAxis(Turn - LastTurn);
 		FirstTurn = Sample == 0 ? LastTurn : FirstTurn;
 		Out.TurnDeg.Add(LastTurn);
+		Out.HipsCm.Add(Component[Rig.Pelvis].GetLocation().Z);
+		Out.LowHipsCm = Sample == 0 ? Out.HipsCm[0] : FMath::Min(Out.LowHipsCm, Out.HipsCm.Last());
 		for (int32 Side = 0; Side < 2; ++Side)
 		{
+			Out.ReachCm[Side].Add(FVector::Dist(Component[Rig.Legs[Side].Thigh].GetLocation(),
+			                                    Component[Rig.Legs[Side].Foot].GetLocation()));
 			Out.Prints[Side].Add(Rig.Legs[Side].PrintOf(Component[Rig.Legs[Side].Foot], FVector::UpVector));
 		}
 	}
@@ -398,43 +424,122 @@ void FMurimHeroClipSet::MeasureClip(const FMurimHeroRig& Rig, EMurimHeroClip Cli
 	}
 }
 
+namespace
+{
+/** One foot of a loop on the way from the place where it stood to the next, with the ground's own way taken off. */
+struct FStepWay
+{
+	const FMurimHeroClipFeet& Feet;
+	int32 Side;
+	FMurimHeroStep& Step;
+	double DriveZ = 0.0;
+	double RollCm = 0.0;
+	FVector Stood = FVector::ZeroVector;
+	FVector From = FVector::ZeroVector;
+	FVector To = FVector::ZeroVector;
+
+	FMurimHeroPrint At(double Phase) const
+	{
+		return Feet.PrintAt(Side, FMath::Frac(Phase));
+	}
+	FVector Ground(double Phase) const
+	{
+		return At(Phase).BallCm + FVector(Step.TravelCm, 0.0, DriveZ) * (Phase - Step.Lift);
+	}
+	double YawAt(double Alpha) const
+	{
+		return At(FMath::Lerp(Step.Lift, Step.Strike + 1.0, Alpha)).YawDeg;
+	}
+};
+
+/** Listed as down for as long as the tip of the toes is. The ball has left the ground by then, and that is a swing. */
+double ContactLength(const FStepWay& Way, double Listed)
+{
+	const FMurimHeroStep& Step = Way.Step;
+	double Length = Listed;
+	while (Step.bLevel && Length > Listed * GLeastContactShare && Way.At(Step.Strike + Length).BallCm.Z > GRollCm)
+	{
+		Length -= 0.5 / FMurimHeroClipFeet::Samples;
+	}
+	return Length;
+}
+
+/** What a foot does on level ground on top of its straight way: how the sole rolls and how far the swing goes round. */
+void MeasureLevelPoint(const FStepWay& Way, int32 Point, double Alpha, const FVector& Here)
+{
+	FMurimHeroStep& Step = Way.Step;
+	Step.SwingRollCm[Point] = FMath::Clamp(Here.Z, -GRollCm, 0.0);
+	const FVector Stands = Way.Ground(FMath::Lerp(Step.Strike, Step.Lift, Alpha));
+	// The foot turns about the joint of its toes as the heel comes up, and the point below that joint goes back a
+	// little. With the heel down a foot stays where it is.
+	const double HeelUp =
+	    MurimHeroMath::Ease(-Way.At(FMath::Lerp(Step.Strike, Step.Lift, Alpha)).PitchDeg / GHeelIsUpDeg);
+	Step.StandRollCm[Point] = FVector2D(FMath::Clamp((Stands.X - Way.Stood.X) * HeelUp, -GRollBackCm, GRollBackCm),
+	                                    FMath::Clamp(Stands.Z, -GRollCm, GRollCm));
+	const FVector Straight = FMath::Lerp(Way.From, Way.To, Step.Reach[Point]);
+	Step.AsideCm[Point] = FVector2D(Here.X - Straight.X, Here.Y - Straight.Y);
+	const double LiftYawDeg = Way.YawAt(0.0);
+	const double Turned = FRotator::NormalizeAxis(Way.YawAt(Alpha) - LiftYawDeg);
+	Step.AsideDeg[Point] = Turned - FRotator::NormalizeAxis(Way.YawAt(1.0) - LiftYawDeg) * Step.Reach[Point];
+}
+
+void MeasureSwing(const FStepWay& Way)
+{
+	FMurimHeroStep& Step = Way.Step;
+	const FVector& From = Way.From;
+	const FVector& To = Way.To;
+	double Reached = 0.0;
+	for (int32 Point = 0; Point < FMurimHeroStep::Points; ++Point)
+	{
+		const double Alpha = static_cast<double>(Point) / (FMurimHeroStep::Points - 1);
+		const FVector Here = Way.Ground(FMath::Lerp(Step.Lift, Step.Strike + 1.0, Alpha));
+		const double Share = To.X - From.X > 5.0 ? (Here.X - From.X) / (To.X - From.X) : MurimHeroMath::Ease(Alpha);
+		Reached = FMath::Clamp(FMath::Max(Reached, Share), 0.0, 1.0);
+		Step.Reach[Point] = Point == FMurimHeroStep::Points - 1 ? 1.0 : Reached;
+		const double Base =
+		    FMath::Lerp(From.Z - Way.RollCm, To.Z, Share) + Way.RollCm * (1.0 - MurimHeroMath::Ease(Alpha * 5.0));
+		Step.ArcCm[Point] = FMath::Max(0.0, Step.bLevel ? Here.Z : Here.Z - Base);
+		if (Step.bLevel)
+		{
+			MeasureLevelPoint(Way, Point, Alpha, Here);
+		}
+	}
+	Step.ArcCm[0] = Step.bLevel ? Step.ArcCm[0] : 0.0;
+	Step.ArcCm[FMurimHeroStep::Points - 1] = 0.0;
+	Step.AsideCm[FMurimHeroStep::Points - 1] = FVector2D::ZeroVector;
+	Step.AsideDeg[FMurimHeroStep::Points - 1] = 0.0;
+}
+} // namespace
+
 void FMurimHeroClipSet::MeasureStep(EMurimHeroClip Clip, int32 Side)
 {
 	const FMurimHeroClipFact& Row = Fact(Clip);
 	FMurimHeroClipFeet& Out = Feet[static_cast<int32>(Clip)];
 	FMurimHeroStep& Step = Out.Steps[Side];
+	FStepWay Way{Out, Side, Step};
 	const FMurimHeroWindow Window = LoopWindow(Row.Planted[Side], Side);
-	const double Length = FMath::Clamp(Window.End - Window.Start, 0.05, 0.9);
+	const double Listed = FMath::Clamp(Window.End - Window.Start, 0.05, 0.9);
 	Step.Strike = FMath::Frac(Window.Start);
+	// Only where the clip has its feet on the plane of the root. On a flight nothing says where a step is.
+	Step.bLevel =
+	    FMath::Abs(Way.At(Step.Strike + Listed * 0.2).BallCm.Z - Way.At(Step.Strike + Listed * 0.6).BallCm.Z) < GRollCm;
+	const double Length = ContactLength(Way, Listed);
 	Step.Lift = Step.Strike + Length;
-	const auto At = [&Out, Side](double Phase) { return Out.PrintAt(Side, FMath::Frac(Phase)); };
 
 	// While it is planted the foot runs back under the body, so the middle of the window tells the ground speed.
-	const FVector Early = At(Step.Strike + Length * 0.2).BallCm;
-	const FVector Late = At(Step.Strike + Length * 0.8).BallCm;
+	const FVector Early = Way.At(Step.Strike + Length * 0.2).BallCm;
+	const FVector Late = Way.At(Step.Strike + Length * 0.8).BallCm;
 	const FVector Drive = (Early - Late) / (Length * 0.6);
+	Way.DriveZ = Step.bLevel ? 0.0 : Drive.Z;
 	Step.TravelCm = Drive.X > Row.StrideCm * 0.5 ? Drive.X : Row.StrideCm;
-	Step.StrikeCm = Early + FVector(Step.TravelCm, 0.0, Drive.Z) * (Length * 0.2);
-	Step.StrikeYawDeg = At(Step.Strike + Length * 0.3).YawDeg;
+	Step.StrikeCm = Early + FVector(Step.TravelCm, 0.0, Way.DriveZ) * (Length * 0.2);
+	Step.StrikeYawDeg = Way.At(Step.Strike + Length * 0.3).YawDeg;
 
-	const auto Ground = [&](double Phase)
-	{ return At(Phase).BallCm + FVector(Step.TravelCm, 0.0, Drive.Z) * (Phase - Step.Lift); };
-	const FVector From = Ground(Step.Lift);
-	const FVector To = Ground(Step.Strike + 1.0);
+	// On level ground a foot goes from the place where it stood to the next, and what it rolls comes on top.
+	Way.Stood = FVector(Step.StrikeCm.X - Step.TravelCm * Length, Step.StrikeCm.Y, 0.0);
+	Way.From = Step.bLevel ? Way.Stood : Way.Ground(Step.Lift);
+	Way.To = Step.bLevel ? Way.Stood + FVector(Step.TravelCm, 0.0, 0.0) : Way.Ground(Step.Strike + 1.0);
 	// At lift-off the sole already hangs from rolled-up toes. That height goes early in the swing, not all along it.
-	const double RollCm = FMath::Max(0.0, From.Z - Ground(Step.Strike + Length * 0.2).Z);
-	double Reached = 0.0;
-	for (int32 Point = 0; Point < FMurimHeroStep::Points; ++Point)
-	{
-		const double Alpha = static_cast<double>(Point) / (FMurimHeroStep::Points - 1);
-		const FVector Here = Ground(FMath::Lerp(Step.Lift, Step.Strike + 1.0, Alpha));
-		const double Share = To.X - From.X > 5.0 ? (Here.X - From.X) / (To.X - From.X) : MurimHeroMath::Ease(Alpha);
-		Reached = FMath::Clamp(FMath::Max(Reached, Share), 0.0, 1.0);
-		Step.Reach[Point] = Point == FMurimHeroStep::Points - 1 ? 1.0 : Reached;
-		const double Base =
-		    FMath::Lerp(From.Z - RollCm, To.Z, Share) + RollCm * (1.0 - MurimHeroMath::Ease(Alpha * 5.0));
-		Step.ArcCm[Point] = FMath::Max(0.0, Here.Z - Base);
-	}
-	Step.ArcCm[0] = 0.0;
-	Step.ArcCm[FMurimHeroStep::Points - 1] = 0.0;
+	Way.RollCm = FMath::Max(0.0, Way.From.Z - Way.Ground(Step.Strike + Length * 0.2).Z);
+	MeasureSwing(Way);
 }

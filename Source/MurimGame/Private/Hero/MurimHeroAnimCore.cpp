@@ -4,6 +4,9 @@ namespace
 {
 constexpr double GTeleportSlackCm = 60.0;
 constexpr double GLongestStepSec = 0.1;
+constexpr double GTurnsAtOnceSpeed =
+    480.0; // Faster, she leans into a turn and it does not end from one step to the next
+constexpr double GMaxTurnAheadDeg = 60.0;
 constexpr double GMaxLeadDeg = 50.0;
 constexpr double GReportFloorCm = 40.0;
 constexpr double GRiseHalfLifeSec = 0.06;
@@ -55,9 +58,10 @@ double FMurimHeroAnimCore::SteadyFacing(double FacingYawDeg, double Dt)
 	return FRotator::NormalizeAxis(FacingYawDeg + FacingCarryDeg);
 }
 
-void FMurimHeroAnimCore::Update(const FMurimHeroFrame& Frame, const IMurimHeroFloor& Floor)
+/** Where she is, whether she was put there, and how fast the ground under her rises. */
+void FMurimHeroAnimCore::ReadPlace(const FMurimHeroFrame& Frame)
 {
-	FMurimHeroMotion Motion = Frame.Motion;
+	const FMurimHeroMotion& Motion = Frame.Motion;
 	Input.ComponentToWorld = Frame.ComponentToWorld;
 	Input.ComponentToWorld.SetScale3D(FVector::OneVector);
 	const FVector Root = Input.ComponentToWorld.GetLocation();
@@ -69,34 +73,56 @@ void FMurimHeroAnimCore::Update(const FMurimHeroFrame& Frame, const IMurimHeroFl
 	RiseCmPerSec = Input.bSnap ? 0.0 : FMath::Lerp(Rise, RiseCmPerSec, FMath::Pow(0.5, Frame.Dt / GRiseHalfLifeSec));
 	bFresh = false;
 	Input.Dt = FMath::Clamp(Frame.Dt, 0.0, GLongestStepSec);
-	if (Input.Dt <= 0.0 && !Input.bSnap)
+}
+
+/** The feet as they stood after the last frame, seen the way she faces now. Nothing after a teleport. */
+FMurimHeroStance FMurimHeroAnimCore::StanceNow(double FacingYawDeg) const
+{
+	FMurimHeroStance Stance;
+	for (int32 Side = 0; Side < 2 && !Input.bSnap; ++Side)
 	{
-		return; // Paused
+		const FVector Off =
+		    MurimHeroMath::YawQuat(-FacingYawDeg).RotateVector(Feet.Goal(Side).Print.BallCm - LastRootCm);
+		Stance.AtCm[Side] = FVector2D(Off.X, Off.Y);
+		Stance.bStands[Side] = Feet.Goal(Side).bPlanted;
 	}
-	if (Input.bSnap)
+	return Stance;
+}
+
+/** Whether she comes down to a walk just now, from which pace and for how long already. */
+void FMurimHeroAnimCore::WatchSlowing(const FMurimHeroMotion& Motion, bool bWalksOn, FMurimHeroFeetInput& Ground)
+{
+	const double WalksAt = Clips.Fact(EMurimHeroClip::Walk).SpeedCmPerSec;
+	if (bWalksOn && !Input.bSnap && Motion.SpeedCmPerSec > WalksAt + 5.0)
 	{
-		Director.Reset();
-		Feet.Reset();
+		SlowsFrom = SlowsSec < 0.0 ? FMath::Max(LastSpeed, Motion.SpeedCmPerSec) : SlowsFrom;
+		SlowsSec = SlowsSec < 0.0 ? Input.Dt : SlowsSec + Input.Dt;
+		Ground.SlowsFromCmPerSec = SlowsFrom;
+		Ground.SlowsToCmPerSec = WalksAt;
+		Ground.SlowsSec = SlowsSec;
 	}
-	const double LeadDeg = FRotator::NormalizeAxis(Motion.TorsoYawDeg - Motion.FacingYawDeg);
-	Motion.FacingYawDeg = SteadyFacing(Motion.FacingYawDeg, Input.Dt);
-	Motion.TorsoYawDeg = Motion.FacingYawDeg + LeadDeg;
-	Input.Score = Director.Step(Clips, Motion, Input.Dt, Frame.bHop);
-	Input.FacingYawDeg = Motion.FacingYawDeg;
-	Input.TorsoLeadDeg = FMath::Clamp(LeadDeg, -GMaxLeadDeg, GMaxLeadDeg);
-	Input.SpeedCmPerSec = Motion.SpeedCmPerSec;
-	Input.VelocityCmPerSec = FVector(Motion.VelocityCmPerSec.X, Motion.VelocityCmPerSec.Y, RiseCmPerSec);
-	Input.WindCmPerSec2 = Frame.WindCmPerSec2;
-	Input.bUseFeet = Poser.GetRig().IsUsable();
-	if (!Input.bUseFeet)
+	else
 	{
-		return;
+		SlowsSec = -1.0;
 	}
+	LastSpeed = Motion.SpeedCmPerSec;
+}
+
+FMurimHeroFeetInput FMurimHeroAnimCore::ForFeet(const FMurimHeroMotion& Motion, double LeadDeg)
+{
 	FMurimHeroFeetInput Ground;
 	Ground.Dt = Input.Dt;
-	Ground.RootCm = Root;
+	Ground.RootCm = LastRootCm;
 	Ground.FacingYawDeg = Motion.FacingYawDeg;
+	// The torso leads by no more than its limit. Once the lead gets smaller it is exactly what is left of the turn.
+	const bool bKnown =
+	    Motion.SpeedCmPerSec < GTurnsAtOnceSpeed && FMath::Abs(LeadDeg) < FMath::Abs(LastLeadDeg) - 0.01;
+	Ground.LeadDeg = bKnown || FMath::Abs(LeadDeg) < 0.01 ? FMath::Abs(LeadDeg) : GMaxTurnAheadDeg;
+	Ground.bGoesRound =
+	    Motion.Gait == EMurimHeroGait::Walk && !Motion.bStairs && Motion.Phase == EMurimHeroPhase::Steady;
+	LastLeadDeg = LeadDeg;
 	Ground.VelocityCmPerSec = FVector2D(Motion.VelocityCmPerSec.X, Motion.VelocityCmPerSec.Y);
+	WatchSlowing(Motion, Ground.bGoesRound, Ground);
 	if (Motion.Phase == EMurimHeroPhase::Stop)
 	{
 		Ground.StopLeftSec = Motion.PhaseAlpha > 0.01 ? Motion.PhaseTimeSec * (1.0 / Motion.PhaseAlpha - 1.0) : 0.2;
@@ -108,7 +134,37 @@ void FMurimHeroAnimCore::Update(const FMurimHeroFrame& Frame, const IMurimHeroFl
 		Ground.bOutOfReach[Side] = Last.bOutOfReach[Side];
 		Ground.SlackCm[Side] = Last.SlackCm[Side];
 	}
-	Feet.Step(Ground, Input.Score, Floor);
+	return Ground;
+}
+
+void FMurimHeroAnimCore::Update(const FMurimHeroFrame& Frame, const IMurimHeroFloor& Floor)
+{
+	ReadPlace(Frame);
+	if (Input.Dt <= 0.0 && !Input.bSnap)
+	{
+		return; // Paused
+	}
+	if (Input.bSnap)
+	{
+		Director.Reset();
+		Feet.Reset();
+	}
+	FMurimHeroMotion Motion = Frame.Motion;
+	const double LeadDeg = FRotator::NormalizeAxis(Motion.TorsoYawDeg - Motion.FacingYawDeg);
+	Motion.FacingYawDeg = SteadyFacing(Motion.FacingYawDeg, Input.Dt);
+	Motion.TorsoYawDeg = Motion.FacingYawDeg + LeadDeg;
+	Input.Score = Director.Step(Clips, Motion, Input.Dt, Frame.bHop, StanceNow(Motion.FacingYawDeg));
+	Input.FacingYawDeg = Motion.FacingYawDeg;
+	Input.TorsoLeadDeg = FMath::Clamp(LeadDeg, -GMaxLeadDeg, GMaxLeadDeg);
+	Input.SpeedCmPerSec = Motion.SpeedCmPerSec;
+	Input.VelocityCmPerSec = FVector(Motion.VelocityCmPerSec.X, Motion.VelocityCmPerSec.Y, RiseCmPerSec);
+	Input.WindCmPerSec2 = Frame.WindCmPerSec2;
+	Input.bUseFeet = Poser.GetRig().IsUsable();
+	if (!Input.bUseFeet)
+	{
+		return;
+	}
+	Feet.Step(ForFeet(Motion, LeadDeg), Input.Score, Floor);
 	Input.Goals[0] = Feet.Goal(0);
 	Input.Goals[1] = Feet.Goal(1);
 }

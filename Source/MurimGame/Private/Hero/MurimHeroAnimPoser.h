@@ -70,6 +70,14 @@ private:
 		double HalfLifeSec = 0.05;
 	};
 
+	/** What the clips do by themselves in the next moment of a contact, so that it is not done twice. */
+	struct FSoon
+	{
+		double HipsCm = 0.0;  // How far they sink. Never above zero
+		double HeelDeg = 0.0; // How far it comes up, as a pitch. Never above zero
+		double ReachCm = 0.0; // How far the leg stretches then
+	};
+
 	void Mix(const FMurimHeroClipSet& Clips, const FMurimHeroScore& Score, bool bEarlier, FSampler Sampler,
 	         TArray<FTransform>& Out);
 	/** Turns everything that hangs from the root back by what the clip has turned the hips. */
@@ -83,13 +91,32 @@ private:
 	void PlaceFeet(const FMurimHeroPoseInput& Input);
 	/** How far the hips go to stand over her feet, where a rim or a flight keeps those from their usual place. */
 	FVector WantedShiftCm(const FMurimHeroPoseInput& Input, const FMurimHeroPrint (&Wanted)[2]) const;
+	/** A sharp turn on level ground, where a foot may be left beside her. */
+	static bool Turns(const FMurimHeroPoseInput& Input)
+	{
+		return Input.Score.bMayLag && OnLevel(Input) > 0.0;
+	}
+	FVector LagCm(const FMurimHeroPoseInput& Input, const FMurimHeroPrint (&Wanted)[2]) const;
 	void ShiftHips(const FMurimHeroPoseInput& Input, const FMurimHeroPrint (&Wanted)[2]);
 	double WantedPelvisCm(const FMurimHeroPoseInput& Input, const FMurimHeroPrint (&Wanted)[2],
 	                      const FVector (&Normals)[2]) const;
 	/** How high the hips may be for the planted feet to stay in reach a moment from now. */
 	double PelvisAheadCm(const FMurimHeroPoseInput& Input, const FMurimHeroPrint (&Wanted)[2],
 	                     const FVector (&Normals)[2], double NowCm) const;
-	void EaseReach(const FMurimHeroLeg& Leg, const FVector& Hip, const FVector& Normal, double Share,
+	/** How far a leg may stretch: short of straight, or as straight as the clip has it. */
+	double ReachCm(int32 Side, double OwnCm) const;
+	double ReachCm(int32 Side) const
+	{
+		return ReachCm(Side, OwnReachCm[Side]);
+	}
+	/**
+	 * One with both feet on level ground, as in the clips. Zero on a slope, on two treads or at the edge of something,
+	 * where the hips have more to do than the clip knows.
+	 */
+	static double OnLevel(const FMurimHeroPoseInput& Input);
+	FSoon ReadAhead(const FMurimHeroClipSet& Clips, const FMurimHeroPoseInput& Input, int32 Side, double Sec) const;
+	void LookAhead(const FMurimHeroClipSet& Clips, const FMurimHeroPoseInput& Input);
+	void EaseReach(int32 Side, const FVector& Hip, const FVector& Normal, double Share,
 	               FMurimHeroPrint& InOutPrint) const;
 	void LevelToes(const FMurimHeroLeg& Leg, double HeightCm, const FVector& Normal, double Share);
 	/** Leans the heel for where the leg will be in a moment, because it takes time to come up without a snap. */
@@ -101,6 +128,7 @@ private:
 	void KeepOffGround(const FMurimHeroPoseInput& Input, int32 Side, const FMurimHeroPrint& Wanted,
 	                   FMurimHeroPrint& InOutPrint) const;
 	void SolveLeg(const FMurimHeroPoseInput& Input, int32 Side, const FMurimHeroPrint& Wanted, const FVector& Normal);
+	void ReportLeg(const FMurimHeroPoseInput& Input, int32 Side, const FMurimHeroPrint& Print, const FVector& Normal);
 
 	FMurimHeroRig Rig;
 	FMurimHeroHair Hair;
@@ -119,10 +147,18 @@ private:
 	FVector ShiftCm = FVector::ZeroVector; // Of the hips along the ground, in component space
 	FVector ShiftSpeed = FVector::ZeroVector;
 	double PelvisSpeed = 0.0;
-	double Softness[2] = {0.0, 0.0}; // How much a swinging leg is kept off full stretch
-	double HeelLean[2] = {0.0, 0.0}; // Degrees added to the clip to keep a foot in reach or flat enough to stand
+	double LowHipsCm = 0.0; // Where the clips have the hips at their lowest
+	FSoon ForHips[2];       // Over the time the hips look ahead
+	FSoon ForHeel[2];       // And the heel
+	FSoon OldForHips[2];    // From the clips that played before these
+	FSoon OldForHeel[2];
+	double OwnReachCm[2] = {0.0, 0.0}; // From hip to ankle in the clip. Zero where the clip does not know the ground
+	double Softness[2] = {0.0, 0.0};   // How much a swinging leg is kept off full stretch
+	double HeelLean[2] = {0.0, 0.0};   // Degrees added to the clip to keep a foot in reach or flat enough to stand
 	double LeadDeg = 0.0;
 	double LeadSpeed = 0.0;
+	double LookDeg = 0.0; // Of the head alone, on top of that
+	double LookSpeed = 0.0;
 	double FallNow = 0.0;
 	double FallSec = 0.0;
 	int32 PosesSeen = 0;

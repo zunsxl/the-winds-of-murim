@@ -12,6 +12,7 @@ struct FMurimHeroSample
 	double Time01 = 0.0;
 	double EarlierTime01 = 0.0;
 	double Weight = 0.0;
+	double UpperWeight = 0.0; // Of the spine and all it carries. The trunk goes over to another gait after the legs
 };
 
 /** What the clips want from one foot this frame. */
@@ -22,6 +23,11 @@ struct FMurimHeroFootPlan
 	double Swing = 0.0; // Progress to the next strike, now and one step ago
 	double EarlierSwing = 0.0;
 	double ArcCm = 0.0;
+	FVector2D AsideCm = FVector2D::ZeroVector; // Off the straight way there, X ahead, now and one step ago
+	FVector2D EarlierAsideCm = FVector2D::ZeroVector;
+	FVector2D RollCm = FVector2D::ZeroVector; // Of the sole, ahead of the place where it stands and over it
+	double AsideDeg = 0.0;
+	double EarlierAsideDeg = 0.0;
 	double SecToStrike = 0.0;
 	double SecToLift = 0.0;                    // Left of this contact
 	FVector2D PrintCm = FVector2D::ZeroVector; // From the hero, X ahead. At the strike in a swing, now when planted
@@ -47,9 +53,21 @@ struct FMurimHeroScore
 	double SinkCm = 0.0;    // Knees taking the weight of a landing on the move
 	double LeadShare = 1.0; // Of the torso's lead. Clips that turn her carry their own
 	bool bStanding = false;
+	bool bOnTreads = false; // The clips climb or go down
+	bool bWalks = false;
+	bool bMayLag = false;      // The hips may lag behind the body in a turn
+	bool bSprints = false;     // Or goes round out of a sprint, with the whole body
+	bool bComesToRest = false; // She stops within her own step. The foot behind her need not wait until she stands
 	FMurimHeroFootPlan Feet[2];
 
-	void Add(EMurimHeroClip Clip, double Time01, double EarlierTime01, double Weight);
+	void Add(EMurimHeroClip Clip, double Time01, double EarlierTime01, double Weight, double UpperWeight);
+};
+
+/** Where the feet stand, from the hero: X ahead of her, Y to her right. */
+struct FMurimHeroStance
+{
+	FVector2D AtCm[2] = {FVector2D::ZeroVector, FVector2D::ZeroVector};
+	bool bStands[2] = {false, false};
 };
 
 /** The planted window around a time, or the gap between two windows. */
@@ -67,7 +85,7 @@ public:
 	void Reset();
 	/** bHop: in the air over a piece of furniture on the way off it, however fast the body is carried. */
 	const FMurimHeroScore& Step(const FMurimHeroClipSet& Clips, const FMurimHeroMotion& Motion, double Dt,
-	                            bool bHop = false);
+	                            bool bHop = false, const FMurimHeroStance& Stance = FMurimHeroStance{});
 	const FMurimHeroScore& GetScore() const
 	{
 		return Score;
@@ -115,13 +133,15 @@ private:
 
 	void Choose(const FMurimHeroClipSet& Clips, const FMurimHeroMotion& Motion, double Dt);
 	void ChooseIdle(const FMurimHeroClipSet& Clips, const FMurimHeroMotion& Motion, double Dt);
-	void Play(const FMurimHeroClipSet& Clips, const FMurimHeroMotion& Motion, EMurimHeroClip Clip, double Weight);
+	void Play(const FMurimHeroClipSet& Clips, const FMurimHeroMotion& Motion, EMurimHeroClip Clip, double Weight,
+	          double UpperWeight);
 	void ChooseLoop(const FMurimHeroClipSet& Clips, const FMurimHeroMotion& Motion, double Weight);
 	void ChooseAir(const FMurimHeroClipSet& Clips, const FMurimHeroMotion& Motion, double Dt);
 	/** She has caught her weight a quarter of a second into a stop. The clip then rises sooner than it was captured. */
 	double StopPace() const;
 	void ChooseStop(const FMurimHeroClipSet& Clips, const FMurimHeroMotion& Motion, double Dt);
 	void ChoosePivot(const FMurimHeroClipSet& Clips, const FMurimHeroMotion& Motion, double Dt);
+	void RiseInJogPivot(const FMurimHeroClipSet& Clips, EMurimHeroClip Clip);
 	void ChooseSteady(const FMurimHeroClipSet& Clips, const FMurimHeroMotion& Motion, double Dt);
 	void ChooseStart(const FMurimHeroClipSet& Clips, const FMurimHeroMotion& Motion, double Dt);
 	bool WatchTurn(const FMurimHeroClipSet& Clips, const FMurimHeroMotion& Motion, double Dt);
@@ -132,6 +152,12 @@ private:
 	double PhaseOfClip(const FMurimHeroClipSet& Clips, const FMurimHeroMotion& Motion) const;
 	void HandOver(const FMurimHeroClipSet& Clips, const FMurimHeroMotion& Motion);
 	void FadeTrim(const FMurimHeroMotion& Motion, double Dt);
+	double StandsFor(const FMurimHeroMotion& Motion, const FVector2D& AtCm, int32 Side, double Dt) const;
+	/** In a turn the body leaves a standing foot sooner than the stride does. Then the next step comes sooner. */
+	void WatchTurning(const FMurimHeroMotion& Motion, const FMurimHeroStance& Stance, double Dt);
+	double HurryForFeet(const FMurimHeroMotion& Motion, const FMurimHeroStance& Stance, double Dt) const;
+	void RunAhead(double StepsPerSec, double Dt);
+	void HurryStride(double WalkSpeed, const FMurimHeroMotion& Motion, const FMurimHeroStance& Stance, double Dt);
 	double StrideOf(const FMurimHeroMotion& Motion) const;
 	void SetSource(ESource NewSource, EMurimHeroClip NewLead, double HalfLifeSec);
 	void PlanByStride(const FMurimHeroClipSet& Clips, const FMurimHeroMotion& Motion);
@@ -143,7 +169,9 @@ private:
 	bool FollowContact(FContact& Contact, double Since, double Ground, double RealStrideCm, double MostCm) const;
 	void SwingIntoLoop(const FMurimHeroClipSet& Clips, int32 Side, double LiftSec, double Dt);
 	/** A foot still in the air when a clip begins does not come down for a contact that is nearly over. */
-	FClipSpan SpanFor(const FMurimHeroClipFact& Fact, int32 Side, double Time01);
+	bool IsLeftBehind(const FMurimHeroClipSet& Clips, int32 Side, const FClipSpan& Span) const;
+	FClipSpan SpanFor(const FMurimHeroClipSet& Clips, const FMurimHeroClipFact& Fact, int32 Side, double Time01);
+	double ClipStandsFor(const FMurimHeroClipFeet& Feet, int32 Side, const FClipSpan& Span, double ByClipSec) const;
 	void PlanClipFoot(const FMurimHeroClipSet& Clips, int32 Side, double Dt);
 
 	FMurimHeroScore Score;
@@ -160,12 +188,33 @@ private:
 	double StepSec = 0.0;
 	double StepCm = 0.0; // Ground covered in this step
 	FContact Contacts[2];
+	/** How far behind her a foot of these loops stands as it lifts, and how far to her right. */
+	struct FReach
+	{
+		double BackCm = 0.0;
+		double FrontCm = 1.0; // And ahead of her as it lands
+		double AsideCm = 0.0;
+		double ShortCm = 0.0; // How much sooner this swing comes down
+	};
+	FReach Reaches[2];
+	FMurimHeroStance LastStance;
 	double StopEntrySpeed = 0.0;
 	double LastFacingDeg = 0.0;
+	double LastLeadDeg = 0.0;
+	double PivotEntrySpeed = 0.0;
+	double FastCmPerSec = 0.0; // Her speed, and for a while the one she had
 	double StillFacingDeg = 0.0;
-	double TrimSec = 0.0;    // Since the stride was last joined
-	bool bSwapFeet = false;  // The clips run half a stride from Stride01, after a start or pivot led by the other foot
-	double StrideTrim = 0.0; // What is left of a smaller difference. Fades within a few strides
+	double TrimSec = 0.0;   // Since the stride was last joined
+	bool bSwapFeet = false; // The clips run half a stride from Stride01, after a start or pivot led by the other foot
+	double SinceTurnSec = 1.0e6;
+	bool bTurning = false;  // Or a foot is still where a turn has left it
+	double UpperSlow = 0.0; // Share of the walk in the upper body. It follows that of the legs
+	double UpperWay = 0.0;  // The same without its ease
+	double UpperSlowSpeed = 0.0;
+	double SinceFastSec = 1.0e6; // Since she came down to the pace of a walk
+	double Hurry = 1.0;          // How much faster than the model the stride runs just now
+	double TrimPerSec = 0.0;     // How fast that goes back, as a share of a stride
+	double StrideTrim = 0.0;     // What is left of a smaller difference. Fades within a few strides
 	bool bHasLast = false;
 	bool bByStride = false;
 	bool bWasByStride = false;

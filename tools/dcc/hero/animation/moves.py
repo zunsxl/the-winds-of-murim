@@ -14,13 +14,12 @@ import engine
 from engine import Contact, Track, close
 from loops import FPS, Finished
 from retarget import Take, spread
-from rig import Rig, about, blend, exp, log
+from rig import FLIP, Rig, about, blend, exp, log
 
 # Arms at rest, in the order of arms.row. The left hand hangs a little further forward and more open.
 # The palms turn partly back, so the fingers curl behind the hand and not into the thigh.
 AT_REST = {"l": (10., 9.8, 27., 12., 24., 0., -2.), "r": (8., 14.6, 29., 16., 38., 2., -2.5)}
 PAD = 24  # frames kept on each side while building
-FLIP = np.diag([1., -1., 1.])
 
 
 def keys(*points):
@@ -54,11 +53,9 @@ def ramp(points):
 
 
 def mirror(rig: Rig, take: Take) -> Take:
-    swap = [rig.index[n[:-2] + {"_l": "_r", "_r": "_l"}[n[-2:]]] if n[-2:] in ("_l", "_r") else i
-            for i, n in enumerate(rig.names)]
     other = {"l": "r", "r": "l"}
     side = lambda d, f: {s: f(d[other[s]]) for s in "lr"}
-    return Take(take.fps, FLIP @ take.turn[:, swap] @ FLIP, take.pelvis @ FLIP, side(take.ankle, lambda k: k @ FLIP),
+    return Take(take.fps, rig.mirrored(take.turn), take.pelvis @ FLIP, side(take.ankle, lambda k: k @ FLIP),
                 side(take.pitch, lambda k: k), side(take.ball, lambda k: k @ FLIP), take.scale)
 
 

@@ -25,6 +25,7 @@ constexpr double GSameAimDeg = 3.0;
 constexpr double GLookOnCm = 8.0;        // A search that has begun goes on for this long while the body is moved
 constexpr double GReaimCm = 14.0;        // Choose a new tread when the hero has moved the aim this far
 constexpr double GPivotOnBallDeg = 38.0; // The hips may turn this far over a planted foot before the ball pivots
+constexpr double GWalkPivotsDeg = 16.0;  // Sooner at a walk, whose turn goes on over that foot for long
 constexpr double GMostTwistDeg = 95.0;   // No hip turns a leg further than this against the way she faces
 constexpr double GDeepestRestCm = 20.0;  // Lower than this and she stays on the ledge
 constexpr double GOwnLevelCm = 12.0;
@@ -66,6 +67,11 @@ constexpr double GOutBeforeSec =
     0.02; // A leg that runs out this long before its lift-off lifts now, not a frame too late
 constexpr double GLeastStepArcCm = 5.0;
 constexpr double GLeastCatchSec = 0.12;
+constexpr double GTipsFromCm = 5.0;
+constexpr double GTipDegPerCm = 2.0;
+constexpr double GMostTipDeg = 24.0;
+constexpr double GTipsSec = 0.33;
+constexpr double GPeelsShare = 0.22; // Of such a step, while the heel comes up over the toes
 constexpr double GClosingSec = 0.30; // Most a step at rest takes
 constexpr double GClosingCmPerSec = 240.0;
 constexpr double GCatchShare = 0.65; // Of the time the clip gives the foot on the ground
@@ -74,16 +80,22 @@ constexpr double GCatchRises = 0.75; // Below one the height comes sooner than i
 constexpr double GCatchLands = 0.75; // From here a quick step only comes down, so it does not skid as it lands
 constexpr double GSettledSec = 0.06; // This long before a strike the landing spot is fixed
 constexpr double GStrikeCm = 2.5;
-constexpr double GClearPerCm = 0.55;
+constexpr double GClearPerCm = 0.7;
 constexpr double GLeavingPerCm = 1.5;
+constexpr double GSettlesCm = 3.2;
+constexpr double GSettlesBy = 1.7;
 constexpr double GMostClearCm = 7.0;
+constexpr double GHardlyCm = 0.05;
 constexpr double GLandingClearCm = 2.6; // A step that comes in flat would skim the last of its way
 constexpr double GClearOfStepCm = 3.2;
 constexpr double GPastEdgeCm = 3.5;  // The leg may draw a foot this far behind its goal, so an edge counts this long
 constexpr double GSeeStepSec = 0.06; // How far ahead a moving foot sees a step
 constexpr double GSeeStepCm = 35.0;
 constexpr double GHurryUpCmPerSec = 300.0;
-constexpr double GJustLeft = 0.25; // Of a swing
+constexpr double GWalkUpCmPerSec = 90.0; // A first step from rest is no start of a run
+constexpr double GJustLeft = 0.25;       // Of a swing
+constexpr double GAllButThere = 0.7;
+constexpr double GCoastShare = 0.5;
 constexpr double GCommitCm = 45.0; // A foot this far from where it should land still lands
 constexpr double GAirReleaseSec = 0.07;
 constexpr double GAirCatchSec = 0.05;
@@ -100,10 +112,31 @@ constexpr double GJogPace = 200.0;
 constexpr double GSprintPace = 480.0;
 constexpr double GSlowsCmPerSec2 = 600.0; // Slowing down, a foot still finishes the stride it was in
 constexpr double GLiftOnTopCm = 4.0;
+constexpr double GLeanStepDeg = 8.0;
+constexpr double GSlowsDownSec = 0.3;  // As long as the movement model takes over a change of gait
+constexpr double GMidStanceSec = 0.27; // From the strike of a walk until she is over that foot
+constexpr double GMostAcrossCm = 3.0;
+constexpr double GRoundFromCm = 3.0;
+constexpr double GPassesNearCm = 40.0;
+constexpr double GPassesBesideCm = 10.0;
+constexpr double GPassesCmPerSec = 400.0;
+constexpr double GRollCmPerSec = 60.0;
+constexpr double GNearClipCm = 6.0; // A foot placed this near to where the clip has it keeps the clip's knee
+constexpr double GFarFromClipCm = 18.0;
+constexpr double GKneePlaneSoftness = 0.004; // The square of the bend, as a sine, below which the rest pose decides
 
 double TurnTo(double FromDeg, double ToDeg, double Share)
 {
 	return FRotator::NormalizeAxis(FromDeg + FRotator::NormalizeAxis(ToDeg - FromDeg) * Share);
+}
+
+void KeepWithin(double& InOutYawDeg, double AboutDeg, double MostDeg)
+{
+	const double Off = FRotator::NormalizeAxis(AboutDeg - InOutYawDeg);
+	if (FMath::Abs(Off) > MostDeg)
+	{
+		InOutYawDeg = FRotator::NormalizeAxis(AboutDeg - FMath::Sign(Off) * MostDeg);
+	}
 }
 
 /** Feet go up early on the way to a higher tread and come down late to a lower one, so they pass over the edge. */
@@ -111,6 +144,13 @@ double RiseCurve(double Alpha, bool bUp)
 {
 	const double A = FMath::Clamp(Alpha, 0.0, 1.0);
 	return bUp ? 1.0 - FMath::Pow(1.0 - A, 1.5) : FMath::Pow(A, 1.4);
+}
+
+/** How high a sole goes this far from where it lands. It sinks early enough that no knee has to bend for it. */
+double ClearFor(double ToGoCm)
+{
+	return ToGoCm < GSettlesCm ? GLandingClearCm * FMath::Pow(ToGoCm / GSettlesCm, GSettlesBy)
+	                           : GLandingClearCm + (ToGoCm - GSettlesCm) * GClearPerCm;
 }
 } // namespace
 
@@ -173,6 +213,17 @@ bool IMurimHeroFloor::FindSurface(const FVector& AtCm, double UpCm, double DownC
 	return true;
 }
 
+/** How far she still turns from the strike of a swinging foot to the middle of its contact. */
+double FMurimHeroFeet::BendDeg(const FMurimHeroFeetInput& Input, const FMurimHeroFootPlan& Plan) const
+{
+	if (!Input.bGoesRound || Plan.bPlant)
+	{
+		return 0.0;
+	}
+	const double Before = FMath::Min(FMath::Abs(YawRate) * Plan.SecToStrike, Input.LeadDeg);
+	return FMath::Sign(YawRate) * FMath::Min(FMath::Abs(YawRate) * GMidStanceSec, Input.LeadDeg - Before);
+}
+
 FVector FMurimHeroFeet::AimFor(const FMurimHeroFeetInput& Input, const FMurimHeroFootPlan& Plan,
                                const FVector& Normal) const
 {
@@ -184,9 +235,32 @@ FVector FMurimHeroFeet::AimFor(const FMurimHeroFeetInput& Input, const FMurimHer
 		const double Used = FMath::Min(Ahead, Left);
 		Travel = Used * (1.0 - Used / (2.0 * Left));
 	}
-	const double Turned = FMath::Clamp(YawRate * Ahead, -40.0, 40.0);
+	else if (Input.SlowsSec >= 0.0) // The body falls back into a walk, and so does this step
+	{
+		const auto WayAt = [&Input](double Sec) // Along the ease the movement model slows down by
+		{
+			const double Share = FMath::Min(1.0, Sec / GSlowsDownSec);
+			const double Eased = Share - FMath::Cube(Share) + 0.5 * FMath::Square(FMath::Square(Share));
+			return Input.SlowsToCmPerSec * Sec +
+			       (Input.SlowsFromCmPerSec - Input.SlowsToCmPerSec) * GSlowsDownSec * Eased;
+		};
+		Travel =
+		    (WayAt(Input.SlowsSec + Ahead) - WayAt(Input.SlowsSec)) / FMath::Max(Input.VelocityCmPerSec.Size(), 1.0);
+	}
+	const double Turned = FMath::Clamp(YawRate * Ahead, -Input.LeadDeg, Input.LeadDeg);
 	FVector Moved = FVector(Input.VelocityCmPerSec * Travel, 0.0).RotateAngleAxis(Turned * 0.5, FVector::UpVector);
-	const FVector Local(Plan.PrintCm.X, Plan.PrintCm.Y, 0.0);
+	FVector Local(Plan.PrintCm.X, Plan.PrintCm.Y, 0.0);
+	if (const double Bend = BendDeg(Input, Plan); FMath::Abs(Bend) > 0.1)
+	{
+		// While this foot stands she goes on round the curve. It lands where that takes her, and not straight ahead.
+		const double Arc = FMath::DegreesToRadians(Bend);
+		const double Straight = Input.VelocityCmPerSec.Size() * GMidStanceSec;
+		Local.X += Straight * (FMath::Sin(Arc) / Arc - 1.0);
+		const double Inward = Straight * (1.0 - FMath::Cos(Arc)) / Arc;
+		// The outer foot comes round in front of the inner one, but not across it.
+		const double Side = FMath::Sign(Plan.PrintCm.Y);
+		Local.Y += Side * FMath::Clamp(Side * Inward, -Side * Local.Y - GMostAcrossCm, 0.0);
+	}
 	const double Speed = Input.VelocityCmPerSec.Size();
 	if (Speed > GTrailSpeed && Normal.Z > 0.5)
 	{
@@ -579,13 +653,24 @@ void FMurimHeroFeet::RaiseOverGround(FFoot& Foot, double Share, double Dt) const
 {
 	FMurimHeroFootGoal& Goal = Foot.Goal;
 	const double Under = Goal.UnderToesCm - Goal.Print.BallCm.Z;
+	// Another clip may take the foot back to an earlier part of its swing. What had faded by then does not come back at
+	// once.
+	Foot.ExtraLiftCm *= Share > Foot.ExtraShare ? Foot.ExtraShare / Share : 1.0;
+	Foot.ExtraShare = Share;
 	Goal.LiftCm += Foot.ExtraLiftCm * Share;
 	// Over ground higher than where it is going, it keeps clear of that ground too, for as long as it has far to go.
-	if (Under > 0.5)
+	if (Under > GHardlyCm)
 	{
-		const double ToGo = FVector::Dist2D(Goal.LandCm, Goal.Print.BallCm);
-		const double Risen = Foot.LastOverCm + GHurryUpCmPerSec * Dt;
-		Goal.LiftCm = FMath::Max(Goal.LiftCm, Under + FMath::Min3(ToGo * GClearPerCm, GLandingClearCm, Risen));
+		double Way = ClearFor(FVector::Dist2D(Goal.LandCm, Goal.Print.BallCm));
+		double UpPerSec = GHurryUpCmPerSec;
+		if (Under < GBrokenCm)
+		{
+			// Slabs and worn edges. A foot that leaves the ground does not hop over them, it goes up as it goes along.
+			Way = FMath::Min(Way, FVector::Dist2D(Foot.LeftCm, Goal.Print.BallCm) * GLeavingPerCm);
+			UpPerSec = PaceCmPerSec > GJogPace ? GHurryUpCmPerSec : GWalkUpCmPerSec;
+		}
+		const double Risen = Foot.LastOverCm + UpPerSec * Dt;
+		Goal.LiftCm = FMath::Max(Goal.LiftCm, Under + FMath::Min3(Way, GLandingClearCm, Risen));
 	}
 	Goal.LiftCm = FMath::Max(Goal.LiftCm, Under);
 	// Past an edge the step under it is gone at once. The foot comes down from there, and is not put down.
@@ -629,7 +714,7 @@ FMurimHeroFeet::FHold FMurimHeroFeet::Retarget(FFoot& Foot, const FHold& Found, 
  * Moves a foot in the air on toward its place. It travels, and is never put there, wherever that place may be now.
  * Where the clip would throw it on to another tread, it goes evenly over the time it has left instead.
  */
-void FMurimHeroFeet::Travel(FFoot& Foot, const FHold& Hold, const FVector2D& ByClip, double LeftSec, double Dt) const
+double FMurimHeroFeet::Travel(FFoot& Foot, const FHold& Hold, const FVector2D& ByClip, double LeftSec, double Dt) const
 {
 	const FVector& From = Foot.Goal.Print.BallCm;
 	const double Share = MurimHeroMath::StepShare(ByClip.X, ByClip.Y);
@@ -650,37 +735,102 @@ void FMurimHeroFeet::Travel(FFoot& Foot, const FHold& Hold, const FVector2D& ByC
 		Pace = Share > MurimHeroMath::StepShare(Evenly.X, Evenly.Y) ? Evenly : ByClip;
 	}
 	MoveFoot(Foot, Hold, Foot.LandYawDeg, Pace.X, Pace.Y);
+	return MurimHeroMath::StepShare(Pace.X, Pace.Y);
 }
 
-void FMurimHeroFeet::StepSwing(FFoot& Foot, const FMurimHeroFeetInput& Input, const FMurimHeroFootPlan& Plan,
-                               const IMurimHeroFloor& Floor) const
+/** The leg hangs from her hips and comes round with them. Left behind, the outer foot would cross to the other side. */
+void FMurimHeroFeet::SwingRound(FFoot& Foot, const FMurimHeroFeetInput& Input) const
+{
+	if (!Input.bGoesRound)
+	{
+		return;
+	}
+	const double Share =
+	    FMath::Min(1.0, Foot.ArcCm / GRoundFromCm) * (1.0 - MurimHeroMath::Ease((Foot.Swung - 0.6) / 0.35));
+	const FVector Off = Foot.Goal.Print.BallCm - Input.RootCm;
+	const FVector Round = Off.RotateAngleAxis(YawRate * Input.Dt * Share, FVector::UpVector);
+	Foot.Goal.Print.BallCm += FVector(Round.X - Off.X, Round.Y - Off.Y, 0.0);
+	Foot.Goal.Print.YawDeg = FRotator::NormalizeAxis(Foot.Goal.Print.YawDeg + YawRate * Input.Dt * Share);
+	// It passes the one that stands on its own side and not through that leg.
+	const bool bLeft = &Foot == &Feet[0];
+	const FVector Gap = MurimHeroMath::YawQuat(-Input.FacingYawDeg)
+	                        .RotateVector(Foot.Goal.Print.BallCm - Feet[bLeft ? 1 : 0].Goal.Print.BallCm);
+	const double Near = 1.0 - MurimHeroMath::Ease((FMath::Abs(Gap.X) - GPassesNearCm) / GPassesNearCm);
+	const double Across = (GPassesBesideCm - (bLeft ? -Gap.Y : Gap.Y)) * Near;
+	if (Across > 0.0 && FMath::Abs(YawRate) > 1.0)
+	{
+		const double Push = FMath::Min(Across, GPassesCmPerSec * Input.Dt) * Share;
+		Foot.Goal.Print.BallCm +=
+		    MurimHeroMath::YawQuat(Input.FacingYawDeg).RotateVector(FVector(0.0, bLeft ? -Push : Push, 0.0));
+	}
+}
+
+void FMurimHeroFeet::BeginSwing(FFoot& Foot) const
 {
 	const bool bLeaves = Foot.Mode != EMode::Swing;
+	Foot.ArcCm = bLeaves ? FMath::Max(Foot.ArcCm, Foot.Goal.RollCm.Z) : Foot.ArcCm;
+	Foot.ExtraShare = bLeaves ? 1.0 : Foot.ExtraShare;
+	Foot.Goal.TipDeg = 0.0;
 	Foot.bSettled = Foot.bMadeRoom = Foot.bClosedUp = false;
 	Foot.LeftCm = bLeaves ? Foot.Goal.Print.BallCm : Foot.LeftCm;
 	Foot.bHurried = bNewSource || (Foot.bHurried && !bLeaves);
 	Foot.bCommitted &= !bLeaves && !bNewSource;
 	Foot.EvenSec = bLeaves ? 0.0 : Foot.EvenSec;
 	Foot.bReaimed &= !bLeaves;
+}
+
+/** Where a swinging foot comes down: looked up anew each frame until it has all but landed. */
+FMurimHeroFeet::FHold FMurimHeroFeet::ChooseLanding(FFoot& Foot, const FMurimHeroFeetInput& Input,
+                                                    const FMurimHeroFootPlan& Plan, const IMurimHeroFloor& Floor) const
+{
 	FHold Hold{Foot.Goal.LandCm, Foot.Goal.Normal, false, Foot.bHasPlace};
-	if (!Foot.bCommitted)
+	if (Foot.bCommitted)
 	{
-		Foot.LandYawDeg = Input.FacingYawDeg + FMath::Clamp(YawRate * Plan.SecToStrike, -40.0, 40.0) + Plan.YawDeg;
-		const FHold Found = KeepHold(Foot, AimFor(Input, Plan, Foot.Goal.Normal), Foot.LandYawDeg, Plan, Floor);
-		if (!Foot.Search.bLooking)
-		{
-			Hold = bLeaves ? Found : Retarget(Foot, Found, Plan.SecToStrike);
-		}
-		else if (bLeaves)
-		{
-			Hold.AtCm = Foot.Goal.Print.BallCm; // Until the search is over it stays, or goes on where it was going
-		}
-		// By the time that is left, or by the height: a stride that stalls just before its strike has all but landed.
-		Foot.bCommitted |= Plan.SecToStrike < GSettledSec || (Plan.Swing > 0.95 && Plan.ArcCm < GStrikeCm);
+		return Hold;
 	}
+	const bool bLeaves = Foot.Mode != EMode::Swing;
+	Foot.LandYawDeg = Input.FacingYawDeg + FMath::Clamp(YawRate * Plan.SecToStrike, -Input.LeadDeg, Input.LeadDeg) +
+	                  Plan.YawDeg + 0.5 * BendDeg(Input, Plan);
+	const FHold Found = KeepHold(Foot, AimFor(Input, Plan, Foot.Goal.Normal), Foot.LandYawDeg, Plan, Floor);
+	if (!Foot.Search.bLooking)
+	{
+		Hold = bLeaves ? Found : Retarget(Foot, Found, Plan.SecToStrike);
+	}
+	else if (bLeaves)
+	{
+		Hold.AtCm = Foot.Goal.Print.BallCm; // Until the search is over it stays, or goes on where it was going
+	}
+	// By the time that is left, or by the height: a stride that stalls just before its strike has all but landed.
+	Foot.bCommitted |= Plan.SecToStrike < GSettledSec || (Plan.Swing > 0.95 && Plan.ArcCm < GStrikeCm);
+	return Hold;
+}
+
+/** No foot swings through in a straight line. What it had of its curve has faded to this share by the last step. */
+void FMurimHeroFeet::SwingAside(FFoot& Foot, const FMurimHeroFootPlan& Plan, const FHold& Hold, double FacingYawDeg,
+                                double Left) const
+{
+	const double Step = FVector::DotProduct(Hold.AtCm - Foot.LeftCm, Hold.Normal);
+	if (bNewSource || Hold.bBroken || FMath::Abs(Step) >= GBrokenCm)
+	{
+		return; // Between treads it has enough to do
+	}
+	const FVector2D Before = Foot.Mode != EMode::Swing ? FVector2D::ZeroVector : Plan.EarlierAsideCm;
+	Foot.Goal.Print.BallCm +=
+	    MurimHeroMath::YawQuat(FacingYawDeg).RotateVector(FVector(Plan.AsideCm - Before * Left, 0.0));
+	Foot.Goal.Print.YawDeg =
+	    FRotator::NormalizeAxis(Foot.Goal.Print.YawDeg + Plan.AsideDeg - Plan.EarlierAsideDeg * Left);
+}
+
+void FMurimHeroFeet::StepSwing(FFoot& Foot, const FMurimHeroFeetInput& Input, const FMurimHeroFootPlan& Plan,
+                               const IMurimHeroFloor& Floor) const
+{
+	BeginSwing(Foot);
+	const FHold Hold = ChooseLanding(Foot, Input, Plan, Floor);
 	const double BeforeCm = Foot.Goal.LiftCm;
 	Foot.Swung = Plan.Swing;
-	Travel(Foot, Hold, FVector2D(Plan.EarlierSwing, Plan.Swing), Plan.SecToStrike, Input.Dt);
+	SwingRound(Foot, Input);
+	const double Left = 1.0 - Travel(Foot, Hold, FVector2D(Plan.EarlierSwing, Plan.Swing), Plan.SecToStrike, Input.Dt);
+	SwingAside(Foot, Plan, Hold, Input.FacingYawDeg, Left);
 	LiftTo(Foot, Plan, Foot.Mode != EMode::Swing || bNewSource, Input.Dt);
 	Foot.Mode = EMode::Swing;
 	Foot.Goal.bPlanted = false;
@@ -700,8 +850,9 @@ void FMurimHeroFeet::KeepClear(FFoot& Foot, double Swing, double BeforeCm, doubl
 	const bool bLeaving = !Foot.bHurried && Swing < 0.5;
 	const FVector& From = bLeaving ? Foot.LeftCm : Foot.Goal.LandCm;
 	const double ToGo = FVector::Dist2D(From, Foot.Goal.Print.BallCm);
+	const double UpPerSec = PaceCmPerSec > GJogPace ? GHurryUpCmPerSec : GWalkUpCmPerSec;
 	const double Clear =
-	    FMath::Min3(ToGo * (bLeaving ? GLeavingPerCm : GClearPerCm), MostCm, BeforeCm + GHurryUpCmPerSec * Dt);
+	    FMath::Min3(bLeaving ? ToGo * GLeavingPerCm : ClearFor(ToGo), MostCm, BeforeCm + UpPerSec * Dt);
 	Foot.Goal.LiftCm = Foot.ArcCm = FMath::Max(Foot.ArcCm, Clear);
 }
 
@@ -723,9 +874,12 @@ void FMurimHeroFeet::LiftTo(FFoot& Foot, const FMurimHeroFootPlan& Plan, bool bC
 void FMurimHeroFeet::BeginCatch(FFoot& Foot, const FVector& ToCm, double StaySec) const
 {
 	const double Far = FVector::Dist2D(Foot.Goal.Print.BallCm, ToCm);
+	Foot.Coast = Foot.Mode == EMode::Swing && !Foot.bTrailing && Foot.ArcCm > GLowEnoughCm ? 1.0 : 0.0;
 	Foot.Mode = EMode::Catch;
 	Foot.CatchSec = 0.0;
-	Foot.CatchLength = FMath::Clamp(0.11 + Far / 450.0 + Foot.ArcCm / 200.0, GLeastCatchSec, 0.26);
+	const double MostSec = bComesToRest ? GTipsSec : 0.26; // Nothing hurries the last step of a walk
+	Foot.CatchLength =
+	    FMath::Clamp((0.11 + Far / 450.0 + Foot.ArcCm / 200.0) * MostSec / 0.26, GLeastCatchSec, MostSec);
 	// A foot that has to leave again soon comes down sooner, or it would never have stood.
 	Foot.CatchLength = FMath::Clamp(StaySec * GCatchShare, GLeastCatchSec, Foot.CatchLength);
 	Foot.CatchArcCm = FMath::Clamp(2.5 + Far * 0.12, 2.5, 9.0);
@@ -734,7 +888,15 @@ void FMurimHeroFeet::BeginCatch(FFoot& Foot, const FVector& ToCm, double StaySec
 		Foot.CatchArcCm = FMath::Max(Foot.CatchArcCm, GLeastStepArcCm);
 	}
 	Foot.CatchFromCm = Foot.Goal.LiftCm;
+	Foot.CatchTipDeg = Foot.Goal.TipDeg = 0.0;
+	if (bComesToRest && Foot.CatchFromCm > 0.0 && Far > GTipsFromCm)
+	{
+		// Caught on its way it goes on as it hangs, toes last, and no higher than it is.
+		Foot.CatchTipDeg = FMath::Min(Far, GMostTipDeg);
+		Foot.CatchArcCm = FMath::Max(2.0, Foot.CatchArcCm - Foot.CatchFromCm);
+	}
 	Foot.ExtraLiftCm = Foot.ExtraLiftSpeed = 0.0;
+	Foot.ExtraShare = 1.0;
 	Foot.Goal.bPlanted = false;
 	Foot.bHeld = Foot.bCommitted = Foot.bHasPlace = false;
 	Foot.EvenSec = 0.0;
@@ -829,7 +991,8 @@ bool FMurimHeroFeet::CrossOver(FFoot& Foot, const FMurimHeroFeetInput& Input, co
 		return false;
 	}
 	// From the ground it goes up first and then across. One that is up already need not wait.
-	const double Lead = GCatchLead * FMath::Max(0.0, 1.0 - Foot.CatchFromCm / GClearOfStepCm);
+	const double Lead =
+	    (Foot.CatchTipDeg > 0.0 ? GPeelsShare : GCatchLead) * FMath::Max(0.0, 1.0 - Foot.CatchFromCm / GClearOfStepCm);
 	const auto Across = [Lead](double Alpha)
 	{ return MurimHeroMath::Ease(FMath::Max(0.0, Alpha - Lead) / (GCatchLands - Lead)); };
 	if (!Foot.Search.bLooking) // It waits over the ground for as long as it does not know better
@@ -855,6 +1018,9 @@ void FMurimHeroFeet::StepCatch(FFoot& Foot, const FMurimHeroFeetInput& Input, co
 	Foot.CatchSec += Input.Dt;
 	const double Now = FMath::Min(1.0, Foot.CatchSec / Foot.CatchLength);
 	Foot.Goal.Load = Now;
+	// One caught in mid swing goes on with the body for a moment. Stopped dead in the air it would fold the knee.
+	Foot.Goal.Print.BallCm +=
+	    FVector(Input.VelocityCmPerSec * (Input.Dt * Foot.Coast * (1.0 - MurimHeroMath::Ease(Now / GCoastShare))), 0.0);
 	if (Earlier < GCatchLands)
 	{
 		if (!CrossOver(Foot, Input, Plan, Floor))
@@ -863,7 +1029,12 @@ void FMurimHeroFeet::StepCatch(FFoot& Foot, const FMurimHeroFeetInput& Input, co
 			return;
 		}
 	}
-	Foot.ArcCm = Foot.CatchArcCm * FMath::Sin(UE_DOUBLE_PI * FMath::Pow(Now, GCatchRises)) +
+	// With a heel that peels off first the toes follow it.
+	const double Up =
+	    Foot.CatchTipDeg > 0.0 ? FMath::Max(0.0, Now - 0.7 * GPeelsShare) / (1.0 - 0.7 * GPeelsShare) : Now;
+	Foot.Goal.TipDeg = -Foot.CatchTipDeg * MurimHeroMath::Ease(Now / (1.5 * GPeelsShare)) *
+	                   (1.0 - MurimHeroMath::Ease((Now - 1.5 * GPeelsShare) / 0.4));
+	Foot.ArcCm = Foot.CatchArcCm * FMath::Sin(UE_DOUBLE_PI * FMath::Pow(Up, GCatchRises)) +
 	             Foot.CatchFromCm * (1.0 - MurimHeroMath::Ease(Now));
 	Foot.Goal.LiftCm = Foot.ArcCm;
 	ClearGround(Foot, Foot.Goal.Print.BallCm, Input, Floor);
@@ -879,7 +1050,7 @@ void FMurimHeroFeet::Stand(FFoot& Foot) const
 	Foot.Mode = EMode::Planted;
 	Foot.bTrailing = false;
 	Foot.Goal.bPlanted = true;
-	Foot.Goal.LiftCm = Foot.ArcCm = Foot.LastOverCm = 0.0;
+	Foot.Goal.LiftCm = Foot.ArcCm = Foot.LastOverCm = Foot.Goal.TipDeg = 0.0;
 	Foot.Goal.UnderToesCm = Foot.Goal.UnderHeelCm = FMurimHeroFootGoal::NoGround;
 	Foot.Goal.Load = 1.0;
 	Foot.ExtraLiftCm = Foot.ExtraLiftSpeed = 0.0;
@@ -889,22 +1060,15 @@ void FMurimHeroFeet::Stand(FFoot& Foot) const
 
 void FMurimHeroFeet::StepPlanted(FFoot& Foot, const FMurimHeroFeetInput& Input, const FMurimHeroFootPlan& Plan) const
 {
-	const auto KeepWithin = [&Foot](double AboutDeg, double MostDeg)
-	{
-		const double Off = FRotator::NormalizeAxis(AboutDeg - Foot.Goal.Print.YawDeg);
-		if (FMath::Abs(Off) > MostDeg)
-		{
-			Foot.Goal.Print.YawDeg = FRotator::NormalizeAxis(AboutDeg - FMath::Sign(Off) * MostDeg);
-		}
-	};
-	KeepWithin(Input.FacingYawDeg + Plan.YawDeg, GPivotOnBallDeg);
-	KeepWithin(Input.FacingYawDeg, GMostTwistDeg);
+	KeepWithin(Foot.Goal.Print.YawDeg, Input.FacingYawDeg + Plan.YawDeg,
+	           Input.bGoesRound ? GWalkPivotsDeg : GPivotOnBallDeg);
 	Foot.Goal.StaySec = Plan.SecToLift;
 }
 
 void FMurimHeroFeet::StepAir(FFoot& Foot, const FMurimHeroFeetInput& Input, int32 Side) const
 {
 	Foot.Mode = EMode::Air;
+	Foot.Goal.TipDeg = 0.0;
 	Foot.bTrailing = false;
 	Foot.bHeld = false;
 	Foot.Goal.bPlanted = false;
@@ -976,7 +1140,7 @@ double FMurimHeroFeet::ErrorAtRest(const FMurimHeroFeetInput& Input, const FMuri
 	OtherCm = Other.Goal.Print.BallCm;
 	const bool bAsked = IsAskedToMove(Side, Input.FacingYawDeg);
 	const bool bDone = HasSettled(Feet[Side], Aim) && !bAsked;
-	if (StillSec <= 0.0 && !Other.bCrowds && IsFitForRest(Print.BallCm, Feet[Side].bOnGround))
+	if (StillSec <= 0.0 && bAtRest && !Other.bCrowds && IsFitForRest(Print.BallCm, Feet[Side].bOnGround))
 	{
 		return 0.0; // The body is still being moved. One step when it has arrived, not three on the way
 	}
@@ -990,13 +1154,10 @@ double FMurimHeroFeet::ErrorAtRest(const FMurimHeroFeetInput& Input, const FMuri
 	return FMath::Max(Far, Turned);
 }
 
-void FMurimHeroFeet::Correct(const FMurimHeroFeetInput& Input, const FMurimHeroScore& Score,
-                             const IMurimHeroFloor& Floor)
+/** The standing foot that is furthest from where it belongs. None when both will do. */
+int32 FMurimHeroFeet::FootToMove(const FMurimHeroFeetInput& Input, const FMurimHeroScore& Score,
+                                 const IMurimHeroFloor& Floor)
 {
-	if (!Score.bStanding || Feet[0].Mode != EMode::Planted || Feet[1].Mode != EMode::Planted)
-	{
-		return;
-	}
 	double Errors[2] = {0.0, 0.0};
 	for (int32 Side = 0; Side < 2; ++Side)
 	{
@@ -1014,20 +1175,49 @@ void FMurimHeroFeet::Correct(const FMurimHeroFeetInput& Input, const FMurimHeroS
 		}
 	}
 	const int32 Worse = Errors[1] > Errors[0] ? 1 : 0;
-	const int32 Mover = Errors[Worse] > 1.0 ? Worse : INDEX_NONE;
-	if (Mover != INDEX_NONE)
+	return Errors[Worse] > 1.0 ? Worse : INDEX_NONE;
+}
+
+/** The last step of a walk on paving: heel off, over and softly down. */
+void FMurimHeroFeet::TipOver(FFoot& Foot, const FVector& Aim, const IMurimHeroFloor& Floor) const
+{
+	FVector Top;
+	FVector Ignored;
+	const bool bOnPaving = !Feet[0].bOnLedge && !Feet[1].bOnLedge && Feet[0].bOnGround && Feet[1].bOnGround &&
+	                       Floor.FindTop(Aim, GBrokenCm, GBrokenCm, Top, Ignored);
+	const double Far = FVector::Dist2D(Foot.Goal.Print.BallCm, Aim);
+	if (bOnPaving && Far > GTipsFromCm)
 	{
-		const FVector Aim = AimFor(Input, Score.Feet[Mover]);
-		BeginCatch(Feet[Mover], Aim, Score.Feet[Mover].SecToLift);
-		Feet[Mover].bSettled = true;
-		Feet[Mover].bMakesRoom = Feet[1 - Mover].bOnLedge;
-		Feet[Mover].bMadeRoom |= Feet[Mover].bMakesRoom;
-		Feet[Mover].bClosedUp |= StillSec > GStoodSec;
-		Feet[1 - Mover].bCrowds = false;
-		Feet[Mover].SettledAimCm = Aim;
-		const double Calm = 0.08 + FVector::Dist2D(Feet[Mover].Goal.Print.BallCm, Aim) / GClosingCmPerSec;
-		Feet[Mover].CatchLength = FMath::Clamp(Calm, Feet[Mover].CatchLength, GClosingSec);
+		Foot.CatchTipDeg = FMath::Min(Far * GTipDegPerCm, GMostTipDeg);
+		Foot.CatchLength = GTipsSec;
 	}
+}
+
+void FMurimHeroFeet::Correct(const FMurimHeroFeetInput& Input, const FMurimHeroScore& Score,
+                             const IMurimHeroFloor& Floor)
+{
+	if ((!Score.bStanding && !Score.bComesToRest) || Feet[0].Mode != EMode::Planted || Feet[1].Mode != EMode::Planted)
+	{
+		return;
+	}
+	const int32 Mover = FootToMove(Input, Score, Floor);
+	if (Mover == INDEX_NONE)
+	{
+		return;
+	}
+	FFoot& Foot = Feet[Mover];
+	FFoot& Other = Feet[1 - Mover];
+	const FVector Aim = AimFor(Input, Score.Feet[Mover]);
+	BeginCatch(Foot, Aim, Score.Feet[Mover].SecToLift);
+	Foot.bSettled = true;
+	Foot.bMakesRoom = Other.bOnLedge;
+	Foot.bMadeRoom |= Foot.bMakesRoom;
+	Foot.bClosedUp |= StillSec > GStoodSec;
+	Other.bCrowds = false;
+	Foot.SettledAimCm = Aim;
+	const double Calm = 0.08 + FVector::Dist2D(Foot.Goal.Print.BallCm, Aim) / GClosingCmPerSec;
+	Foot.CatchLength = FMath::Clamp(Calm, Foot.CatchLength, GClosingSec);
+	TipOver(Foot, Aim, Floor);
 }
 
 void FMurimHeroFeet::Step(const FMurimHeroFeetInput& Input, const FMurimHeroScore& Score, const IMurimHeroFloor& Floor)
@@ -1041,6 +1231,7 @@ void FMurimHeroFeet::Step(const FMurimHeroFeetInput& Input, const FMurimHeroScor
 	StillSec = bStill ? StillSec + Input.Dt : 0.0;
 	const bool bWasSettling = bSettling;
 	bSettling = bAtRest || Input.StopLeftSec >= 0.0;
+	bComesToRest = Score.bComesToRest;
 	bStopBegins = bSettling && !bWasSettling;
 	const FVector Moves(Input.VelocityCmPerSec, 0.0);
 	PaceCmPerSec = FMath::Max(Moves.Size(), PaceCmPerSec - GSlowsCmPerSec2 * Input.Dt);
@@ -1061,7 +1252,24 @@ void FMurimHeroFeet::Step(const FMurimHeroFeetInput& Input, const FMurimHeroScor
 	Plans[1] = Score.Feet[1];
 	StepFoot(Input, Score.Feet[0], 0, Floor);
 	StepFoot(Input, Score.Feet[1], 1, Floor);
+	KeepWithin(Feet[0].Goal.Print.YawDeg, Input.FacingYawDeg, GMostTwistDeg); // In the air as well as on the ground
+	KeepWithin(Feet[1].Goal.Print.YawDeg, Input.FacingYawDeg, GMostTwistDeg);
+	Roll(Feet[0], Plans[0], Input);
+	Roll(Feet[1], Plans[1], Input);
 	Correct(Input, Score, Floor);
+}
+
+void FMurimHeroFeet::Roll(FFoot& Foot, const FMurimHeroFootPlan& Plan, const FMurimHeroFeetInput& Input) const
+{
+	// Only while the foot does what its clip does, and never at once when that changes.
+	const bool bSwings = Foot.Mode == EMode::Swing;
+	const bool bWithClip = Plan.bPlant ? Foot.Mode == EMode::Planted : bSwings && !Foot.bTrailing;
+	const FVector Ahead = MurimHeroMath::YawQuat(Input.FacingYawDeg).GetForwardVector();
+	const FVector Want = bWithClip ? Ahead * Plan.RollCm.X + FVector(0.0, 0.0, Plan.RollCm.Y) : FVector::ZeroVector;
+	// What a rising foot had of it has gone over into its swing.
+	FVector& Now = Foot.Goal.RollCm;
+	Now = bSwings ? FVector(0.0, 0.0, FMath::Min(Now.Z, 0.0)) : Now;
+	Now += (Want - Now).GetClampedToMaxSize(GRollCmPerSec * Input.Dt);
 }
 
 bool FMurimHeroFeet::StepAgain(FFoot& Foot, const FMurimHeroFeetInput& Input, const FMurimHeroFootPlan& Plan) const
@@ -1246,6 +1454,10 @@ bool FMurimHeroFeet::ShouldLetGo(FFoot& Foot, const FMurimHeroFeetInput& Input, 
 		// One step to come nearer. If that did not help, the next would not either.
 		return Foot.OutSec > GRestGraceSec && !HasSettled(Foot, AimFor(Input, Plans[Side]));
 	}
+	if (bComesToRest && !Feet[1 - Side].Goal.bPlanted)
+	{
+		return false; // The other one is on its way up beside it. This one carries her until then
+	}
 	return bBehind || Foot.OutSec > GReachGraceSec;
 }
 
@@ -1271,14 +1483,18 @@ void FMurimHeroFeet::TouchDown(FFoot& Foot, const FMurimHeroFeetInput& Input, in
 	}
 }
 
+FVector FMurimHeroFeet::StrikesAt(const FFoot& Foot, const FMurimHeroFeetInput& Input,
+                                  const FMurimHeroFootPlan& Plan) const
+{
+	return Foot.bCommitted ? Foot.Goal.LandCm : Foot.bHeld ? Foot.HeldCm : AimFor(Input, Plan, Foot.Goal.Normal);
+}
+
 bool FMurimHeroFeet::FinishStrike(FFoot& Foot, const FMurimHeroFeetInput& Input, int32 Side,
                                   const IMurimHeroFloor& Floor) const
 {
 	const FMurimHeroFootPlan& Plan = Plans[Side];
 	// The strike falls between two frames. Finish the last bit of the swing and stand.
-	const FVector Aim = Foot.bCommitted ? Foot.Goal.LandCm
-	                    : Foot.bHeld    ? Foot.HeldCm
-	                                    : AimFor(Input, Plan, Foot.Goal.Normal);
+	const FVector Aim = StrikesAt(Foot, Input, Plan);
 	const double Yaw = Foot.bCommitted ? Foot.LandYawDeg : Input.FacingYawDeg + Plan.YawDeg;
 	const double Speed = Input.VelocityCmPerSec.Size();
 	const FVector& At = Foot.Goal.Print.BallCm;
@@ -1292,7 +1508,9 @@ bool FMurimHeroFeet::FinishStrike(FFoot& Foot, const FMurimHeroFeetInput& Input,
 	}
 	// She may have turned under the foot since it set off. It lands where it is instead of chasing the new place.
 	// One that had only just left stands again where it is. Any way it still went now, it would go along the ground.
-	const FVector To = Foot.Swung < GJustLeft ? At : Far > Near ? FMath::Lerp(At, Aim, Near / Far) : Aim;
+	// As she stops, one that was all but down lands where it is, and the one behind her comes up beside it.
+	const bool bStaysPut = Foot.Swung < GJustLeft || (bComesToRest && Foot.Swung > GAllButThere);
+	const FVector To = bStaysPut ? At : Far > Near ? FMath::Lerp(At, Aim, Near / Far) : Aim;
 	const double Turn = FMath::Clamp(FRotator::NormalizeAxis(Yaw - Foot.Goal.Print.YawDeg), -25.0, 25.0);
 	const double LandYaw = Foot.Goal.Print.YawDeg + Turn;
 	// It lands on the place it chose. Another look now could only find it a better one some steps away.
@@ -1309,10 +1527,23 @@ bool FMurimHeroFeet::FinishStrike(FFoot& Foot, const FMurimHeroFeetInput& Input,
 	return true;
 }
 
+namespace
+{
+/** The pitch between a heel too low to reach and one high enough at which the foot just reaches. */
+template <class TReaches> double JustReaches(double TooFlatDeg, double UpDeg, const TReaches& Reaches)
+{
+	for (int32 Halving = 0; Halving < 9; ++Halving)
+	{
+		const double Middle = 0.5 * (TooFlatDeg + UpDeg);
+		(Reaches(Middle) ? UpDeg : TooFlatDeg) = Middle;
+	}
+	return UpDeg;
+}
+} // namespace
+
 bool FMurimHeroLegSolve::LeanToReach(const FMurimHeroLeg& Leg, const FVector& HipCm, const FVector& Normal,
                                      double ReachCm, FMurimHeroPrint& InOutPrint)
 {
-	constexpr double MaxHeelUpDeg = MostHeelUpDeg;
 	const auto Within = [&](double PitchDeg)
 	{
 		FMurimHeroPrint Try = InOutPrint;
@@ -1323,18 +1554,35 @@ bool FMurimHeroLegSolve::LeanToReach(const FMurimHeroLeg& Leg, const FVector& Hi
 	{
 		return true;
 	}
-	if (InOutPrint.PitchDeg <= MaxHeelUpDeg || !Within(MaxHeelUpDeg))
+	if (InOutPrint.PitchDeg <= MostHeelUpDeg || !Within(MostHeelUpDeg))
 	{
 		return false;
 	}
-	double Flat = InOutPrint.PitchDeg;
-	double Up = MaxHeelUpDeg;
-	for (int32 Halving = 0; Halving < 9; ++Halving)
+	InOutPrint.PitchDeg = JustReaches(InOutPrint.PitchDeg, MostHeelUpDeg, Within);
+	return true;
+}
+
+bool FMurimHeroLegSolve::LeanBesideHer(const FMurimHeroLeg& Leg, const FVector& HipCm, const FVector& Normal,
+                                       double ReachCm, FMurimHeroPrint& InOutPrint)
+{
+	const auto Within = [&](double PitchDeg)
 	{
-		const double Middle = 0.5 * (Flat + Up);
-		(Within(Middle) ? Up : Flat) = Middle;
+		FMurimHeroPrint Try = InOutPrint;
+		Try.PitchDeg = PitchDeg;
+		return FVector::Dist(HipCm, Leg.FootOf(Try, Normal).GetLocation()) <= ReachCm;
+	};
+	double Flat = InOutPrint.PitchDeg;
+	double Up = Flat;
+	while (Up > MostHeelUpDeg && !Within(Up))
+	{
+		Flat = Up;
+		Up = FMath::Max(Up - GLeanStepDeg, MostHeelUpDeg);
 	}
-	InOutPrint.PitchDeg = Up;
+	if (!Within(Up))
+	{
+		return false;
+	}
+	InOutPrint.PitchDeg = Up < InOutPrint.PitchDeg ? JustReaches(Flat, Up, Within) : Up;
 	return true;
 }
 
@@ -1347,20 +1595,30 @@ void FMurimHeroLegSolve::Apply(const FMurimHeroRig& Rig, const FMurimHeroLeg& Le
 	const FVector Hip = Thigh.GetLocation();
 	const FVector OldThigh = (Calf.GetLocation() - Hip).GetSafeNormal();
 	const FVector OldCalf = (Foot.GetLocation() - Calf.GetLocation()).GetSafeNormal();
-	const FVector ThighHinge = Thigh.GetRotation().RotateVector(Leg.ThighHinge);
-	const FVector CalfHinge = Calf.GetRotation().RotateVector(Leg.CalfHinge);
+	// A foot near where the clip has it leaves the knee in the plane the clip bends it in. A leg that is all but
+	// straight has no such plane.
+	const FVector RestHinge = Thigh.GetRotation().RotateVector(Leg.ThighHinge);
+	const FVector Bent = FVector::CrossProduct(OldThigh, OldCalf);
+	const FVector Plane = (RestHinge * GKneePlaneSoftness + Bent * FVector::DotProduct(Bent, RestHinge))
+	                          .GetSafeNormal(UE_SMALL_NUMBER, RestHinge);
+	const double Own =
+	    1.0 - MurimHeroMath::Ease((FVector::Dist(Foot.GetLocation(), FootTarget.GetLocation()) - GNearClipCm) /
+	                              (GFarFromClipCm - GNearClipCm));
+	const FVector ThighHinge = FMath::Lerp(RestHinge, Plane, Own);
+	const FVector CalfHinge = FMath::Lerp(Calf.GetRotation().RotateVector(Leg.CalfHinge), Plane, Own);
 
 	const FVector ToFoot = FootTarget.GetLocation() - Hip;
 	const FVector Along = ToFoot.GetSafeNormal(UE_SMALL_NUMBER, -FVector::UpVector);
-	const double Reach =
-	    FMath::Clamp(ToFoot.Size(), FMath::Abs(Leg.ThighCm - Leg.CalfCm) + 4.0, Leg.LengthCm() * 0.9995);
+	const double Reach = FMath::Clamp(ToFoot.Size(), FMath::Abs(Leg.ThighCm - Leg.CalfCm) + 4.0, StraightCm(Leg));
 	// The knee bends about its hinge, turned a little toward the foot. The hinge lies across the body however the leg
 	// swings, so unlike a direction for the knee to point in it never runs along the leg.
 	const FQuat Flat = FootTarget.GetRotation() * Leg.FlatFromFoot.Inverse();
 	const FVector FootSide = Flat.RotateVector(FVector::RightVector).GetSafeNormal2D();
+	const FVector OldFootSide =
+	    (Foot.GetRotation() * Leg.FlatFromFoot.Inverse()).RotateVector(FVector::RightVector).GetSafeNormal2D();
 	// Toes that point straight down say nothing about where the knee belongs. There yaw and roll are the same turn.
 	const double Level = 1.0 - FMath::Square(Flat.GetForwardVector().Z);
-	FVector Hinge = ThighHinge + FootSide * (0.35 * Level);
+	FVector Hinge = ThighHinge + (FootSide - OldFootSide * Own) * (0.35 * Level);
 	Hinge = (Hinge - Along * FVector::DotProduct(Hinge, Along)).GetSafeNormal(UE_SMALL_NUMBER, ThighHinge);
 	const FVector Bend = FVector::CrossProduct(Along, Hinge).GetSafeNormal();
 	const double Down = (Leg.ThighCm * Leg.ThighCm - Leg.CalfCm * Leg.CalfCm + Reach * Reach) / (2.0 * Reach);
