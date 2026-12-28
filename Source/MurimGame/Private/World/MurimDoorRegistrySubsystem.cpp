@@ -228,7 +228,10 @@ void UMurimDoorRegistrySubsystem::ResetAllDoorsToClosed()
 	{
 		if (AMurimDoorActor* Door = Ptr.Get())
 		{
-			Door->ResetDoorToClosed();
+			if (!Door->GetDoorModel().IsFullyClosed() || Door->NeedsStep())
+			{
+				Door->ResetDoorToClosed();
+			}
 		}
 	}
 	ActiveDoors.Reset();

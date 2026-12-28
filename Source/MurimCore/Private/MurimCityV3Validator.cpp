@@ -1,4 +1,6 @@
 #include "MurimCityV3Validator.h"
+#include "Containers/Map.h"
+#include "Math/UnrealMathUtility.h"
 #include "MurimCoreMath.h"
 
 namespace

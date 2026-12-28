@@ -7,6 +7,8 @@
  *   LINT-ART-09, LINT-ART-10, LINT-ART-11, LINT-ART-12.
  */
 
+#if WITH_DEV_AUTOMATION_TESTS && (!defined(UE_BUILD_SHIPPING) || !UE_BUILD_SHIPPING)
+
 #include "Camera/MurimGhostCamera.h"
 #include "Camera/MurimPlayerController.h"
 #include "Core/MurimCollisionChannels.h"
@@ -123,9 +125,7 @@ void FinishIntegrationStaticMeshCompilation(UStaticMesh* Mesh = nullptr)
 #endif
 }
 
-#if WITH_DEV_AUTOMATION_TESTS && !UE_BUILD_SHIPPING
 void ClearMurimV3PartitionCache();
-#endif
 
 /**
  * Loads /Game/Maps/L_Shuangjin into an isolated EWorldType::Game world
@@ -358,9 +358,7 @@ struct FSharedShuangjinWorldCache
 
 	void Release()
 	{
-#if WITH_DEV_AUTOMATION_TESTS && !UE_BUILD_SHIPPING
 		ClearMurimV3PartitionCache();
-#endif
 		Cached.Reset();
 	}
 
@@ -3487,7 +3485,6 @@ bool FMurimShuangjinAssetCollisionMaterialAuditT16Test::RunTest(const FString& P
 	return !HasAnyErrors();
 }
 
-#if WITH_DEV_AUTOMATION_TESTS && !UE_BUILD_SHIPPING
 namespace
 {
 const UNiagaraDataInterfaceArrayFloat4* ReadShelterBoxesDiT25(const UNiagaraComponent* Comp)

@@ -1,7 +1,8 @@
 """Win64 Development package of the city: build, cook, stage, then take the SJ views in it and compare.
 
-  python tools/shuangjin/engine/package.py build [--skip-build] [--skip-zen-store]
-                                                          --skip-build needs the source and executable of the last full build
+  python tools/shuangjin/engine/package.py build [--skip-build | --force-build] [--clean-cook] [--skip-zen-store]
+                                                          reuses the last compiled executable automatically when unchanged;
+                                                          --skip-build fails if source or binary changed; --force-build always compiles
   python tools/shuangjin/engine/package.py verify [--tar pkg.tar]
   python tools/shuangjin/engine/package.py shots [--preset low] [--views SJ] [--conditions noon,rain] [--viewport]
 
@@ -24,6 +25,7 @@ import json
 import os
 import re
 import shutil
+import struct
 import subprocess
 import sys
 import tarfile
@@ -31,6 +33,7 @@ import tempfile
 import time
 import uuid
 from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -50,6 +53,7 @@ from tools.shuangjin.common.dcc import (  # noqa: E402
     env_local,
     hidden_startupinfo,
     live_editors,
+    uba_cache_endpoint,
 )
 
 NEEDED = ("Maps/L_ShuangjinCrossings", "Maps/L_ShuangjinCrossings_Detail", "Core/MPC_MurimWorldState",
@@ -115,13 +119,124 @@ def file_hash(path):
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
+_CHUNK_DIGEST_SIZE = 64 * 1024 * 1024
+
+
+def _chunk_sha256(task):
+    path, offset, length = task
+    with path.open("rb") as stream:
+        stream.seek(offset)
+        return hashlib.sha256(stream.read(length)).digest()
+
+
+def fast_file_digest(path):
+    """Cryptographic SHA-256 digest; splits >64 MiB files across worker threads."""
+    size = path.stat().st_size
+    if size <= _CHUNK_DIGEST_SIZE:
+        return f"sha256:{file_hash(path)}"
+    tasks = [(path, off, min(_CHUNK_DIGEST_SIZE, size - off)) for off in range(0, size, _CHUNK_DIGEST_SIZE)]
+    workers = min(12, os.cpu_count() or 4, len(tasks))
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        digests = list(pool.map(_chunk_sha256, tasks))
+    root = hashlib.sha256(struct.pack("<QQ", size, _CHUNK_DIGEST_SIZE) + b"".join(digests)).hexdigest()
+    return f"csha256-v1:{root}"
+
+
+def _engine_build_version_sha(env):
+    ue_root = str((env or {}).get("UE_ROOT", "")).strip()
+    if not ue_root:
+        return ""
+    ver_file = Path(ue_root) / "Engine/Build/Build.version"
+    if not ver_file.is_file():
+        return ""
+    try:
+        return hashlib.sha256(ver_file.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
+    except OSError:
+        return ""
+
+
+def _compression_config_digest(root):
+    parts = {}
+    for rel in ("Config/DefaultGame.ini", "Config/DefaultEngine.ini"):
+        path = root / rel
+        if path.is_file():
+            try:
+                text = path.read_text(encoding="utf-8", errors="replace").replace("\r\n", "\n")
+                if rel == "Config/DefaultGame.ini":
+                    lines = [ln for ln in text.splitlines() if not re.match(r"^\s*ProjectVersion\s*=", ln)]
+                    text = "\n".join(lines) + ("\n" if lines else "")
+                parts[rel] = hashlib.sha256(text.encode("utf-8")).hexdigest()
+            except OSError:
+                return ""
+    return hashlib.sha256(json.dumps(parts, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
+
+
+def _invalidate_release_cook_receipt():
+    for rel in ("Saved/Crossings/release_build_receipt.json", "Saved/Crossings/release_cook_stamp.json"):
+        (ROOT / rel).unlink(missing_ok=True)
+
+
+def _container_digests(root):
+    paks_dir = root / GAME / "Content/Paks"
+    if not paks_dir.is_dir():
+        return {}
+    digests = {}
+    for path in sorted(paks_dir.rglob("*")):
+        if path.is_file() and path.suffix.lower() in (".utoc", ".ucas", ".pak"):
+            rel = path.relative_to(root).as_posix()
+            digests[rel] = fast_file_digest(path)
+    return digests
+
+
+def _load_receipt():
+    if not RECEIPT.is_file():
+        return None
+    try:
+        data = json.loads(RECEIPT.read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else None
+    except (OSError, ValueError):
+        return None
+
+
+def _verified_reference_container(target, prev_receipt, env):
+    if not isinstance(prev_receipt, dict) or prev_receipt.get("packaged") is not True:
+        return None
+    if prev_receipt.get("clientConfig") != "Development":
+        return None
+    if prev_receipt.get("compressionConfigDigest") != _compression_config_digest(ROOT):
+        return None
+    if prev_receipt.get("engineBuildVersionSha256", "") != _engine_build_version_sha(env):
+        return None
+    expected = prev_receipt.get("containerDigests")
+    global_rel = f"{GAME}/Content/Paks/global.utoc"
+    if not isinstance(expected, dict) or global_rel not in expected:
+        return None
+    if not any(rel.lower().endswith(".ucas") for rel in expected):
+        return None
+    if _container_digests(target) != expected:
+        return None
+    return target / global_rel
+
+
 def payload(root):
     """Hash the immutable Windows payload. Running the game adds logs and captures to Saved."""
-    files = {}
+    saved_prefix = f"{GAME}/Saved/"
+    items = []
     for path in (root / "Windows").rglob("*"):
+        if not path.is_file():
+            continue
         name = path.relative_to(root).as_posix()
-        if path.is_file() and not name.startswith(f"{GAME}/Saved/"):
-            files[name] = [path.stat().st_size, file_hash(path)]
+        if not name.startswith(saved_prefix):
+            items.append((name, path, path.stat().st_size))
+    if items:
+        # Hash largest files first so small files overlap with the multi-GB .ucas digest.
+        ordered = sorted(items, key=lambda row: (-row[2], row[0]))
+        workers = min(8, os.cpu_count() or 4, len(ordered))
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            digests = dict(zip((row[0] for row in ordered), pool.map(file_hash, (row[1] for row in ordered))))
+    else:
+        digests = {}
+    files = {name: [size, digests[name]] for name, _, size in sorted(items, key=lambda row: row[0])}
     for required in (EXE, PAK + ".utoc", PAK + ".ucas", PAK + ".pak"):
         if required not in files or not files[required][0]:
             raise ValueError(f"missing or empty {required}")
@@ -202,8 +317,13 @@ def check_sources(facts):
 def compiled_now(files=None):
     """The source and the game executables that belong together. The staged copy joins once it exists."""
     binary = ROOT / "Binaries/Win64/TheWindsOfMurim.exe"
-    now = dict(sourceSha256=source_digest(), projectSha256=file_hash(ROOT / "TheWindsOfMurim.uproject"),
-               binarySha256=file_hash(binary) if binary.is_file() else "")
+    now = dict(
+        sourceSha256=source_digest(),
+        projectSha256=file_hash(ROOT / "TheWindsOfMurim.uproject"),
+        binarySha256=file_hash(binary) if binary.is_file() else "",
+        engineBuildVersionSha256=_engine_build_version_sha(env_local()),
+        editorDebugInfo=os.environ.get("TWOM_EDITOR_DEBUG_INFO", ""),
+    )
     return dict(now, stagedSha256=files[EXE][1]) if files else now
 
 
@@ -212,18 +332,39 @@ def check_compiled(files=None):
     if not COMPILED.is_file():
         raise ValueError("--skip-build needs a successful full build first")
     last, now = json.loads(COMPILED.read_text(encoding="utf-8")), compiled_now(files)
+    if not isinstance(last, dict):
+        raise ValueError("--skip-build needs a successful full build first")
     for key, what in (("sourceSha256", "Source"), ("projectSha256", "the project file"),
                       ("binarySha256", "the executable"), ("stagedSha256", "the staged executable")):
         if key in now and (not now[key] or last.get(key) != now[key]):
             raise ValueError(f"{what} changed since the last full build, run it without --skip-build")
+    for key, what in (("engineBuildVersionSha256", "engine version"), ("editorDebugInfo", "build settings")):
+        if last.get(key, "") != now[key]:
+            raise ValueError(f"{what} changed since the last full build, run it without --skip-build")
 
 
-def build(skip_build, skip_zen_store=False) -> int:
-    RECEIPT.unlink(missing_ok=True)
+def _resolve_skip_build(skip_build: bool, force_build: bool) -> bool:
+    """Decide whether to pass -skipbuild to UAT, clearing COMPILED before any full build."""
+    if skip_build and force_build:
+        raise ValueError("cannot combine --skip-build and --force-build")
     if skip_build:
         check_compiled()
-    else:
-        COMPILED.unlink(missing_ok=True)  # A failed build may leave a new executable behind.
+        return True
+    if not force_build:
+        try:
+            check_compiled()
+            return True
+        except ValueError:
+            pass
+    COMPILED.unlink(missing_ok=True)  # A failed build may leave a new executable behind.
+    return False
+
+
+def build(skip_build, skip_zen_store=False, clean_cook=False, force_build=False) -> int:
+    prev_receipt = _load_receipt()
+    RECEIPT.unlink(missing_ok=True)
+    _invalidate_release_cook_receipt()
+    effective_skip_build = _resolve_skip_build(skip_build, force_build)
     if not map_is_inspected():
         print("refusing to package: the map has not passed run.py inspect")
         return 1
@@ -232,37 +373,42 @@ def build(skip_build, skip_zen_store=False) -> int:
         return 1
     target = archive()
     facts = dict(build_facts(), sourceSha256=source_digest())
-    # UAT must not see a previous stage. Keep the old archive untouched until the candidate is complete.
+    if effective_skip_build and not skip_build:
+        print("reusing compiled executable (-skipbuild)")
+    # UAT must not see a previous stage. Keep the old archive untouched until the stage is verified.
     target.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=target.parent, prefix="sj-") as temporary:
         root = Path(temporary)
-        candidate = root / "archive"
-        code = cook(root / "stage", candidate, skip_build, skip_zen_store)
+        stage = root / "stage"
+        code = cook(stage, effective_skip_build, skip_zen_store, clean_cook, target, prev_receipt)
         if code:
             return code
-        files = payload(candidate)
-        # Compare against the fresh stage before treating archive hashes as the source of truth.
-        staged = payload(root / "stage")
-        refuse_first_run(staged, "stage")
-        refuse_first_run(files, "archive")
-        for name in set(files) | set(staged):
-            if (name == EXE or name.startswith(f"{GAME}/Content/Paks/")) and files.get(name) != staged.get(name):
-                raise ValueError(f"staged and archived content differ: {name}")
-        check_container(env_local(), candidate)
+        files = payload(stage)
+        refuse_first_run(files, "stage")
+        env = env_local()
+        check_container(env, stage)
         check_sources(facts)
-        if skip_build:
+        if effective_skip_build:
             check_compiled(files)
         else:
             write(COMPILED, compiled_now(files))
-        facts.update(gameModuleSha256=files[EXE][1], packaged=True, packageSha256=manifest_hash(files),
-                     packageBytes=sum(size for size, _ in files.values()))
+        facts.update(
+            gameModuleSha256=files[EXE][1],
+            packaged=True,
+            clientConfig="Development",
+            engineBuildVersionSha256=_engine_build_version_sha(env),
+            compressionConfigDigest=_compression_config_digest(ROOT),
+            containerDigests=_container_digests(stage),
+            packageSha256=manifest_hash(files),
+            packageBytes=sum(size for size, _ in files.values()),
+        )
         target.mkdir(exist_ok=True)
         windows = target / "Windows"
         previous = root / "previous"
         if windows.exists():
             windows.rename(previous)
         try:
-            (candidate / "Windows").rename(windows)
+            (stage / "Windows").rename(windows)
         except OSError:
             if previous.exists():
                 previous.rename(windows)
@@ -272,21 +418,75 @@ def build(skip_build, skip_zen_store=False) -> int:
     return 0
 
 
-def cook(out, candidate, skip_build, skip_zen_store):
+def _warm_zen_ddc(ddc_dir: Path) -> bool:
+    ns_dir = ddc_dir / "Zen" / "cache" / "ns_ue.ddc"
+    try:
+        return ns_dir.is_dir() and any(ns_dir.iterdir())
+    except OSError:
+        return False
+
+
+def _asset_registry_cache_opt(project_file: Path, ddc_dir: Path) -> str:
+    if not ddc_dir.is_absolute():
+        return ""
+    proj_key = hashlib.sha256(str(project_file.resolve()).lower().encode("utf-8")).hexdigest()[:12]
+    ar_dir = ddc_dir / "AssetRegistry" / proj_key
+    if " " in str(ar_dir):
+        return ""
+    ar_dir.mkdir(parents=True, exist_ok=True)
+    return f"-AssetRegistryCacheRootFolder={ar_dir}"
+
+
+def cook(out, skip_build, skip_zen_store=False, clean_cook=False, target=None, prev_receipt=None):
+    _invalidate_release_cook_receipt()
     env, log_path = env_local(), LOGS / "package.log"
     run_env = os.environ.copy()
     # Windows uppercases inherited keys. Avoid supplying the same variable twice with different casing.
     key = next((k for k in run_env if k.casefold() == "ue-localdatacachepath"), "UE-LocalDataCachePath")
     if not run_env.get(key):
         run_env[key] = env["TWOM_UE_DDC_DIR"].replace("/", "\\")
+    ddc_dir = Path(run_env[key])
+    project_file = ROOT / "TheWindsOfMurim.uproject"
     start = time.monotonic()
-    command = [env["UE_UAT"], "BuildCookRun", f"-project={ROOT / 'TheWindsOfMurim.uproject'}", "-noP4",
-               "-platform=Win64", "-clientconfig=Development", "-cook", "-stage", "-pak", "-iostore", "-unattended",
-               "-utf8output", f"-stagingdirectory={out}", "-archive", f"-archivedirectory={candidate}",
-               "-skipbuild" if skip_build else "-build"]
+    command = [
+        env["UE_UAT"], "BuildCookRun", f"-project={project_file}", "-noP4",
+        "-platform=Win64", "-clientconfig=Development", "-cook", "-stage", "-pak", "-iostore",
+        "-unattended", "-utf8output", "-nocompile", "-nocompileuat", "-nocompileeditor",
+        "-ini:Engine:[DevOptions.Shaders]:NumUnusedShaderCompilingThreads=0",
+        "-ini:Engine:[DevOptions.Shaders]:PercentageUnusedShaderCompilingThreads=0",
+        f"-stagingdirectory={out}",
+        "-skipbuild" if skip_build else "-build",
+    ]
+    if not skip_build:
+        ubt_args = ["-AllCores", "-EnableUHTInputCache"]
+        if cache_ep := uba_cache_endpoint(env.get("UE_ROOT"), ddc_dir):
+            ubt_args.extend([f"-UBACache={cache_ep}", "-UBAWriteCache"])
+            command.extend([
+                f"-ini:Engine:[Uba.CacheProvider]:Url={cache_ep}",
+                "-ini:Engine:[Uba.CacheProvider]:Write=True",
+            ])
+        command.append(f"-ubtargs={' '.join(ubt_args)}")
     if skip_zen_store:
         # The cooked output store and the derived data cache are independent in UE 5.8.
         command.extend(["-AdditionalCookerOptions=-SkipZenStore", "-ddc=InstalledNoZenLocalFallback"])
+    else:
+        command.append("-ddc=InstalledZenOnly")
+        cooker_opts = []
+        if ar_opt := _asset_registry_cache_opt(project_file, ddc_dir):
+            cooker_opts.append(ar_opt)
+        has_prior_cook = (ROOT / "Saved/Cooked/Windows/ue.projectstore").is_file()
+        if not clean_cook and has_prior_cook:
+            command.append("-iterate")
+        elif not _warm_zen_ddc(ddc_dir):
+            workers = min(4, max(2, (os.cpu_count() or 4) // 4))
+            cooker_opts.append(f"-CookProcessCount={workers}")
+        if cooker_opts:
+            command.append(f"-AdditionalCookerOptions={' '.join(cooker_opts)}")
+    if not clean_cook:
+        prev_target = archive() if target is None else target
+        receipt_data = prev_receipt if prev_receipt is not None else _load_receipt()
+        if ref_utoc := _verified_reference_container(prev_target, receipt_data, env):
+            command.append(f"-ReferenceContainerGlobalFileName={ref_utoc}")
     try:
         code = run_logged(command, log_path, ROOT, run_env)
     finally:
@@ -436,7 +636,12 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     commands = parser.add_subparsers(dest="step", required=True)
     builder = commands.add_parser("build")
-    builder.add_argument("--skip-build", action="store_true")
+    builder.add_argument("--skip-build", action="store_true",
+                         help="require and reuse the compiled executable from the last full build")
+    builder.add_argument("--force-build", action="store_true",
+                         help="always compile the game executable even when compiled.json matches")
+    builder.add_argument("--clean-cook", action="store_true",
+                         help="disable incremental cook (-iterate) and IoStore reference container reuse")
     builder.add_argument("--skip-zen-store", action="store_true",
                          help="cook to disk using the installed non-Zen cache graph and UE-LocalDataCachePath")
     commands.add_parser("verify").add_argument("--tar", type=Path)
@@ -449,7 +654,7 @@ def main() -> int:
     try:
         with Lock():  # Include validation, publication and frame collection in the shared queue.
             if args.step == "build":
-                return build(args.skip_build, args.skip_zen_store)
+                return build(args.skip_build, args.skip_zen_store, args.clean_cook, args.force_build)
             if args.step == "verify":
                 verify(args.tar)
                 return 0

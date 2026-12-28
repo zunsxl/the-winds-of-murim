@@ -9,7 +9,6 @@
 #include "Engine/StaticMesh.h"
 #include "Engine/StaticMeshSocket.h"
 #include "Engine/World.h"
-#include "UObject/ConstructorHelpers.h"
 
 namespace
 {
@@ -34,7 +33,7 @@ namespace
 	}
 
 	/** A part that is only seen: no collision, overlaps, navigation or shadow. */
-	void SetUpVisualOnlyMesh(UStaticMeshComponent* Comp, USceneComponent* Parent, UStaticMesh* Mesh)
+	void SetUpVisualOnlyMesh(UStaticMeshComponent* Comp, USceneComponent* Parent)
 	{
 		Comp->SetupAttachment(Parent);
 		Comp->SetCollisionEnabled(ECollisionEnabled::NoCollision);
@@ -42,9 +41,24 @@ namespace
 		Comp->SetGenerateOverlapEvents(false);
 		Comp->SetCanEverAffectNavigation(false);
 		Comp->SetCastShadow(false);
-		if (Mesh)
+	}
+
+	void EnsureBasicCylinderMesh(UStaticMeshComponent* Comp)
+	{
+		if (!Comp || Comp->GetStaticMesh() != nullptr)
 		{
-			Comp->SetStaticMesh(Mesh);
+			return;
+		}
+		static const FSoftObjectPath BasicCylinderPath(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
+		const TSoftObjectPtr<UStaticMesh> SoftCylinder(BasicCylinderPath);
+		UStaticMesh* CylinderMesh = SoftCylinder.Get();
+		if (!CylinderMesh)
+		{
+			CylinderMesh = SoftCylinder.LoadSynchronous();
+		}
+		if (CylinderMesh)
+		{
+			Comp->SetStaticMesh(CylinderMesh);
 		}
 	}
 }
@@ -82,16 +96,12 @@ AMurimBerthActor::AMurimBerthActor()
 	LineBSocket = CreateDefaultSubobject<USceneComponent>(TEXT("LineB"));
 	LineBSocket->SetupAttachment(HullPivot);
 
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> BasicCylinderFinder(
-		TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
-	UStaticMesh* CylinderMesh = BasicCylinderFinder.Succeeded() ? BasicCylinderFinder.Object : nullptr;
-
 	MooringLineAMesh = CreateDefaultSubobject<UInstancedStaticMeshComponent>(TEXT("MooringLineAMesh"));
-	SetUpVisualOnlyMesh(MooringLineAMesh, BerthRoot, CylinderMesh);
+	SetUpVisualOnlyMesh(MooringLineAMesh, BerthRoot);
 	MooringLineBMesh = CreateDefaultSubobject<UInstancedStaticMeshComponent>(TEXT("MooringLineBMesh"));
-	SetUpVisualOnlyMesh(MooringLineBMesh, BerthRoot, CylinderMesh);
+	SetUpVisualOnlyMesh(MooringLineBMesh, BerthRoot);
 	WaterDisturbanceCollar = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("WaterDisturbanceCollar"));
-	SetUpVisualOnlyMesh(WaterDisturbanceCollar, BerthRoot, CylinderMesh);
+	SetUpVisualOnlyMesh(WaterDisturbanceCollar, BerthRoot);
 
 	SyncSocketsFromMeshOrOverrides();
 	RebuildStationaryEnvelope(BerthDefaultMaxHeaveCm);
@@ -101,6 +111,9 @@ AMurimBerthActor::AMurimBerthActor()
 void AMurimBerthActor::OnConstruction(const FTransform& Transform)
 {
 	Super::OnConstruction(Transform);
+	EnsureBasicCylinderMesh(MooringLineAMesh);
+	EnsureBasicCylinderMesh(MooringLineBMesh);
+	EnsureBasicCylinderMesh(WaterDisturbanceCollar);
 	SyncSocketsFromMeshOrOverrides();
 	RebuildStationaryEnvelope(BerthDefaultMaxHeaveCm);
 	UpdateMooringLineVisual(MooringLineAMesh, false, nullptr, true);
@@ -111,6 +124,9 @@ void AMurimBerthActor::OnConstruction(const FTransform& Transform)
 void AMurimBerthActor::BeginPlay()
 {
 	Super::BeginPlay();
+	EnsureBasicCylinderMesh(MooringLineAMesh);
+	EnsureBasicCylinderMesh(MooringLineBMesh);
+	EnsureBasicCylinderMesh(WaterDisturbanceCollar);
 	SyncSocketsFromMeshOrOverrides();
 	RebuildStationaryEnvelope(BerthDefaultMaxHeaveCm);
 	UpdateMooringLineVisual(MooringLineAMesh, false, nullptr, true);
@@ -160,6 +176,9 @@ void AMurimBerthActor::ConfigureBerth(
 	MooringLineCache[0].bValid = false;
 	MooringLineCache[1].bValid = false;
 
+	EnsureBasicCylinderMesh(MooringLineAMesh);
+	EnsureBasicCylinderMesh(MooringLineBMesh);
+	EnsureBasicCylinderMesh(WaterDisturbanceCollar);
 	SyncSocketsFromMeshOrOverrides();
 	RebuildStationaryEnvelope(BerthDefaultMaxHeaveCm);
 	UpdateMooringLineVisual(MooringLineAMesh, false, nullptr, true);
@@ -451,18 +470,14 @@ void AMurimBerthActor::ApplyMotionPose(const FMurimMotionModel& MotionModel, dou
 	}
 	const double PrevHeaveCm = LastHeaveCm;
 	const FVector RootLoc = GetActorLocation();
-	const double YawDeg = static_cast<double>(GetActorRotation().Yaw);
-	MotionModel.EvaluateBerthPose(
-		PhaseSec,
-		RootLoc.X,
-		RootLoc.Y,
-		YawDeg,
-		static_cast<double>(HalfLengthCm),
-		static_cast<double>(HalfBeamCm),
-		WaterSettingIndex,
-		LastHeaveCm,
-		LastPitchDeg,
-		LastRollDeg);
+	FMurimBerthPlacement Berth;
+	Berth.RootXCm = RootLoc.X;
+	Berth.RootYCm = RootLoc.Y;
+	Berth.YawDeg = static_cast<double>(GetActorRotation().Yaw);
+	Berth.HalfLengthCm = static_cast<double>(HalfLengthCm);
+	Berth.HalfBeamCm = static_cast<double>(HalfBeamCm);
+	Berth.SettingIndex = WaterSettingIndex;
+	MotionModel.EvaluateBerthPose(PhaseSec, Berth, LastHeaveCm, LastPitchDeg, LastRollDeg);
 
 	if (bHasLastPhase)
 	{

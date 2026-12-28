@@ -1,10 +1,11 @@
+#if WITH_DEV_AUTOMATION_TESTS && (!defined(UE_BUILD_SHIPPING) || !UE_BUILD_SHIPPING)
+
 #include "Containers/Set.h"
 #include "Math/UnrealMathUtility.h"
 #include "Misc/AutomationTest.h"
 #include "MurimCityV3Validator.h"
 #include <limits>
 
-#if WITH_DEV_AUTOMATION_TESTS && !UE_BUILD_SHIPPING
 namespace
 {
 constexpr EAutomationTestFlags GMurimV3CoreTestFlags =

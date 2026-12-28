@@ -5,6 +5,7 @@
 #include "Core/MurimConstants.h"
 #include "Core/MurimTimeWeatherSubsystem.h"
 #include "Engine/AssetManager.h"
+#include "Engine/Engine.h"
 #include "Engine/GameInstance.h"
 #include "Engine/LevelStreaming.h"
 #include "Engine/StreamableManager.h"
@@ -20,11 +21,30 @@
 #include "Misc/CommandLine.h"
 #include "Misc/PackageName.h"
 #include "Misc/Parse.h"
+#include "MurimGameModule.h"
 #include "PipelineStateCache.h"
 #include "Settings/MurimUserSettings.h"
 #include "UI/MurimTitleScreenWidget.h"
 #include "UI/MurimUISubsystem.h"
+#include "UObject/Package.h"
 #include "World/MurimDoorRegistrySubsystem.h"
+
+namespace
+{
+#if !UE_BUILD_SHIPPING
+bool GForceDetailLoadFailureForTest = false;
+#endif
+
+bool HasPendingStartupPipelines()
+{
+	return PipelineStateCache::NumActivePrecacheRequests() > 0;
+}
+
+void ResumeBootGcIfPaused()
+{
+	MurimBootGc::ReleasePause();
+}
+} // namespace
 
 AMurimGameMode::AMurimGameMode()
 {
@@ -47,20 +67,34 @@ void AMurimGameMode::BeginPlay()
 
 void AMurimGameMode::BeginPipelineHold()
 {
-	const UWorld* World = GetWorld();
+	UWorld* World = GetWorld();
 	const UMurimUISubsystem* UI = World ? World->GetSubsystem<UMurimUISubsystem>() : nullptr;
 	UMurimTitleScreenWidget* Title = UI ? UI->GetTitleScreenWidget() : nullptr;
 	if (!Title || !FApp::CanEverRender() || !FSlateApplication::IsInitialized() ||
 	    !PipelineStateCache::IsPSOPrecachingEnabled())
 	{
+		ResumeBootGcIfPaused();
+		BeginDeferredPostTitleBoot();
+		return;
+	}
+	if (!HasPendingStartupPipelines())
+	{
+		Title->SetLoadingCover(false, false);
+		UE_LOG(LogMurimGame, Display, TEXT("Launch cover lifted after 0.0 s with 0 pipelines still to compile"));
+		if (!DeferredPostTitleTicker.IsValid())
+		{
+			// Keep boot GC paused and defer Detail/Hero/Font/Shelter preload until Frame 0 has rendered and presented.
+			DeferredPostTitleTicksRemaining = WarmDeferredPostTitleDelayTicks;
+			DeferredPostTitleTicker = FTSTicker::GetCoreTicker().AddTicker(
+			    FTickerDelegate::CreateUObject(this, &AMurimGameMode::HandleDeferredPostTitleTick));
+		}
 		return;
 	}
 	CoveredTitle = Title;
 	CoveredFrames = 0;
 	SettledFrames = 0;
-	bEverWaitedForPipelines = false;
 	PipelineHoldStartSec = FPlatformTime::Seconds();
-	Title->SetLoadingCover(true);
+	Title->SetLoadingCover(true, true);
 	// The ticker first runs once a frame is up, so the cover is on screen before the wait starts.
 	PipelineHoldTicker = FTSTicker::GetCoreTicker().AddTicker(
 	    FTickerDelegate::CreateUObject(this, &AMurimGameMode::ContinuePipelineHold));
@@ -75,9 +109,8 @@ bool AMurimGameMode::WaitForPipelines() const
 {
 	bool bHadActive = false;
 	double LastSlateTickSec = FPlatformTime::Seconds();
-	// No scene is drawn in here, so the compiler gets the machine. Pump OS messages every 5 ms for responsiveness
-	// while throttling Slate redraws of the static loading cover to 10 Hz so the cover never competes with PSOs.
-	while (PipelineStateCache::NumActivePrecacheRequests() > 0 && !IsPipelineHoldOver())
+	// No 3D scene is drawn during the wait, so PSO precache workers get the machine. Pump OS messages every 1 ms.
+	while (HasPendingStartupPipelines() && !IsPipelineHoldOver())
 	{
 		bHadActive = true;
 		FSlateApplication::Get().PumpMessages();
@@ -87,7 +120,7 @@ bool AMurimGameMode::WaitForPipelines() const
 			FSlateApplication::Get().Tick();
 			LastSlateTickSec = NowSec;
 		}
-		FPlatformProcess::Sleep(0.005f);
+		FPlatformProcess::Sleep(0.001f);
 	}
 	return bHadActive;
 }
@@ -95,9 +128,8 @@ bool AMurimGameMode::WaitForPipelines() const
 bool AMurimGameMode::ContinuePipelineHold(float DeltaSeconds)
 {
 	const bool bWaited = WaitForPipelines();
-	bEverWaitedForPipelines |= bWaited;
 	++CoveredFrames;
-	if (bWaited || PipelineStateCache::NumActivePrecacheRequests() > 0)
+	if (bWaited || HasPendingStartupPipelines())
 	{
 		SettledFrames = 0;
 	}
@@ -105,8 +137,8 @@ bool AMurimGameMode::ContinuePipelineHold(float DeltaSeconds)
 	{
 		++SettledFrames;
 	}
-	const int32 RequiredWarmupFrames = bEverWaitedForPipelines ? ColdCoveredWarmupFrames : WarmCoveredWarmupFrames;
-	if (!IsPipelineHoldOver() && (CoveredFrames < RequiredWarmupFrames || SettledFrames < RequiredSettledFrames))
+	if (!IsPipelineHoldOver() &&
+	    (CoveredFrames < ColdCoveredWarmupFrames || SettledFrames < ColdRequiredSettledFrames))
 	{
 		return true;
 	}
@@ -114,18 +146,46 @@ bool AMurimGameMode::ContinuePipelineHold(float DeltaSeconds)
 	return false;
 }
 
+void AMurimGameMode::BeginDeferredPostTitleBoot()
+{
+	BeginDetailSublevelStream();
+	BeginHeroAsyncPreload();
+	BeginDisplayFontAsyncPreload();
+	if (UWorld* World = GetWorld())
+	{
+		if (UMurimTimeWeatherSubsystem* TimeWeather = World->GetSubsystem<UMurimTimeWeatherSubsystem>())
+		{
+			TimeWeather->BeginAsyncShelterGridPreload();
+		}
+	}
+}
+
+bool AMurimGameMode::HandleDeferredPostTitleTick(float DeltaSeconds)
+{
+	if (DeferredPostTitleTicksRemaining > 1)
+	{
+		--DeferredPostTitleTicksRemaining;
+		return true;
+	}
+	DeferredPostTitleTicksRemaining = 0;
+	DeferredPostTitleTicker.Reset();
+	ResumeBootGcIfPaused();
+	BeginDeferredPostTitleBoot();
+	return false;
+}
+
 void AMurimGameMode::LiftLoadingCover()
 {
 	if (UMurimTitleScreenWidget* Title = CoveredTitle.Get())
 	{
-		Title->SetLoadingCover(false);
+		Title->SetLoadingCover(false, false);
 	}
 	CoveredTitle.Reset();
 	PipelineHoldTicker.Reset();
 	UE_LOG(LogMurimGame, Display, TEXT("Launch cover lifted after %.1f s with %u pipelines still to compile"),
 	       FPlatformTime::Seconds() - PipelineHoldStartSec, PipelineStateCache::NumActivePrecacheRequests());
-	BeginDetailSublevelStream();
-	BeginHeroAsyncPreload();
+	ResumeBootGcIfPaused();
+	BeginDeferredPostTitleBoot();
 }
 
 void AMurimGameMode::CancelPipelineHold()
@@ -135,22 +195,32 @@ void AMurimGameMode::CancelPipelineHold()
 		FTSTicker::RemoveTicker(PipelineHoldTicker);
 		PipelineHoldTicker.Reset();
 	}
+	if (DeferredPostTitleTicker.IsValid())
+	{
+		FTSTicker::RemoveTicker(DeferredPostTitleTicker);
+		DeferredPostTitleTicker.Reset();
+	}
+	DeferredPostTitleTicksRemaining = 0;
 	if (UMurimTitleScreenWidget* Title = CoveredTitle.Get())
 	{
-		Title->SetLoadingCover(false);
+		Title->SetLoadingCover(false, false);
 	}
 	CoveredTitle.Reset();
+	ResumeBootGcIfPaused();
 }
 
 namespace
 {
-ULevelStreaming* FindCrossingsDetailSublevel(const UWorld* World)
+void CollectCrossingsStreamingSublevels(const UWorld* World, TArray<ULevelStreaming*>& OutLevels)
 {
+	OutLevels.Reset();
 	if (!World)
 	{
-		return nullptr;
+		return;
 	}
-	const FString TargetShortName = FPackageName::GetShortName(MurimAssetPaths::CrossingsDetailSublevel);
+	const FString CrossingsPrefix = FString(MurimAssetPaths::CrossingsMap) + TEXT("_");
+	const FString CrossingsShortPrefix = FPackageName::GetShortName(MurimAssetPaths::CrossingsMap) + TEXT("_");
+	const FString DetailShortName = FPackageName::GetShortName(MurimAssetPaths::CrossingsDetailSublevel);
 	for (ULevelStreaming* Streaming : World->GetStreamingLevels())
 	{
 		if (!Streaming)
@@ -158,13 +228,13 @@ ULevelStreaming* FindCrossingsDetailSublevel(const UWorld* World)
 			continue;
 		}
 		const FString PkgName = UWorld::RemovePIEPrefix(Streaming->GetWorldAssetPackageName());
-		if (PkgName == MurimAssetPaths::CrossingsDetailSublevel ||
-		    FPackageName::GetShortName(PkgName) == TargetShortName)
+		const FString ShortName = FPackageName::GetShortName(PkgName);
+		if (PkgName == MurimAssetPaths::CrossingsDetailSublevel || PkgName.StartsWith(CrossingsPrefix) ||
+		    ShortName == DetailShortName || ShortName.StartsWith(CrossingsShortPrefix))
 		{
-			return Streaming;
+			OutLevels.Add(Streaming);
 		}
 	}
-	return nullptr;
 }
 } // namespace
 
@@ -174,24 +244,70 @@ void AMurimGameMode::BeginDetailSublevelStream()
 	{
 		return;
 	}
-	if (ULevelStreaming* Streaming = FindCrossingsDetailSublevel(GetWorld()))
+	TArray<ULevelStreaming*> Sublevels;
+	CollectCrossingsStreamingSublevels(GetWorld(), Sublevels);
+	for (ULevelStreaming* Streaming : Sublevels)
 	{
 		Streaming->SetShouldBeLoaded(true);
 		Streaming->SetShouldBeVisible(true);
 	}
 }
 
-void AMurimGameMode::EnsureDetailSublevelLoaded(UWorld* World)
+bool AMurimGameMode::EnsureDetailSublevelLoaded(UWorld* World)
 {
-	ULevelStreaming* Streaming = FindCrossingsDetailSublevel(World);
-	if (!Streaming || Streaming->IsLevelVisible())
+	if (!World)
 	{
-		return;
+		return false;
 	}
-	Streaming->SetShouldBeLoaded(true);
-	Streaming->SetShouldBeVisible(true);
-	World->FlushLevelStreaming(EFlushLevelStreamingType::Full);
+	const FString MapPackage = UWorld::RemovePIEPrefix(World->GetOutermost()->GetName());
+	const bool bRequiresDetail = (MapPackage == MurimAssetPaths::CrossingsMap);
+#if !UE_BUILD_SHIPPING
+	if (bRequiresDetail && GForceDetailLoadFailureForTest)
+	{
+		UE_LOG(LogMurimGame, Warning, TEXT("Forced Detail sublevel readiness failure for test on %s"), *MapPackage);
+		return false;
+	}
+#endif
+	TArray<ULevelStreaming*> Sublevels;
+	CollectCrossingsStreamingSublevels(World, Sublevels);
+	if (bRequiresDetail && Sublevels.IsEmpty())
+	{
+		UE_LOG(LogMurimGame, Error, TEXT("Cannot enter LiveCity: required Detail streaming sublevel missing from %s"),
+		       *MapPackage);
+		return false;
+	}
+	bool bNeedFlush = false;
+	for (ULevelStreaming* Streaming : Sublevels)
+	{
+		if (!Streaming->IsLevelLoaded() || !Streaming->IsLevelVisible())
+		{
+			Streaming->SetShouldBeLoaded(true);
+			Streaming->SetShouldBeVisible(true);
+			bNeedFlush = true;
+		}
+	}
+	if (bNeedFlush)
+	{
+		World->FlushLevelStreaming(EFlushLevelStreamingType::Full);
+	}
+	for (const ULevelStreaming* Streaming : Sublevels)
+	{
+		if (!Streaming->IsLevelLoaded() || !Streaming->IsLevelVisible())
+		{
+			UE_LOG(LogMurimGame, Error, TEXT("Detail streaming sublevel '%s' failed to become loaded and visible"),
+			       *Streaming->GetWorldAssetPackageName());
+			return false;
+		}
+	}
+	return true;
 }
+
+#if !UE_BUILD_SHIPPING
+void AMurimGameMode::SetForceDetailLoadFailureForTest(bool bForceFailure)
+{
+	GForceDetailLoadFailureForTest = bForceFailure;
+}
+#endif
 
 void AMurimGameMode::BeginHeroAsyncPreload()
 {
@@ -208,10 +324,36 @@ void AMurimGameMode::BeginHeroAsyncPreload()
 	}
 	HeroPreloadHandle = UAssetManager::GetStreamableManager().RequestAsyncLoad(
 	    MoveTemp(AssetPaths), FStreamableDelegate::CreateUObject(this, &AMurimGameMode::OnHeroAsyncPreloadComplete),
-	    FStreamableManager::DefaultAsyncLoadPriority);
+	    FStreamableManager::AsyncLoadHighPriority);
 	if (HeroPreloadHandle.IsValid() && HeroPreloadHandle->HasLoadCompleted())
 	{
 		OnHeroAsyncPreloadComplete();
+	}
+}
+
+void AMurimGameMode::BeginDisplayFontAsyncPreload()
+{
+	if (GIsAutomationTesting || DisplayFontPreloadHandle.IsValid() || !UAssetManager::IsInitialized())
+	{
+		return;
+	}
+	const TCHAR* RawPaths[] = {
+	    TEXT("/Game/UI/Fonts/MurimDisplay.MurimDisplay"),
+	    TEXT("/Game/UI/Fonts/MurimDisplay_Face.MurimDisplay_Face"),
+	};
+	TArray<FSoftObjectPath> FontPaths;
+	for (const TCHAR* RawPath : RawPaths)
+	{
+		const FString PackageName = FPackageName::ObjectPathToPackageName(FString(RawPath));
+		if (!PackageName.IsEmpty() && FPackageName::DoesPackageExist(PackageName))
+		{
+			FontPaths.Emplace(RawPath);
+		}
+	}
+	if (!FontPaths.IsEmpty())
+	{
+		DisplayFontPreloadHandle = UAssetManager::GetStreamableManager().RequestAsyncLoad(
+		    MoveTemp(FontPaths), FStreamableDelegate(), FStreamableManager::DefaultAsyncLoadPriority);
 	}
 }
 
@@ -239,11 +381,20 @@ void AMurimGameMode::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
 	FTSTicker::RemoveTicker(PipelineHoldTicker);
 	PipelineHoldTicker.Reset();
+	FTSTicker::RemoveTicker(DeferredPostTitleTicker);
+	DeferredPostTitleTicker.Reset();
+	DeferredPostTitleTicksRemaining = 0;
 	CoveredTitle.Reset();
+	ResumeBootGcIfPaused();
 	if (HeroPreloadHandle.IsValid())
 	{
 		HeroPreloadHandle->CancelHandle();
 		HeroPreloadHandle.Reset();
+	}
+	if (DisplayFontPreloadHandle.IsValid())
+	{
+		DisplayFontPreloadHandle->CancelHandle();
+		DisplayFontPreloadHandle.Reset();
 	}
 	CachedGhostCamera.Reset();
 	CachedHero.Reset();
@@ -441,7 +592,12 @@ void AMurimGameMode::StartNewSession()
 
 	if (UWorld* World = GetWorld())
 	{
-		EnsureDetailSublevelLoaded(World);
+		if (!EnsureDetailSublevelLoaded(World))
+		{
+			UE_LOG(LogMurimGame, Error, TEXT("Aborting StartNewSession: Detail sublevel is not ready."));
+			ReturnToTitle();
+			return;
+		}
 		if (UMurimTimeWeatherSubsystem* TimeWeather = World->GetSubsystem<UMurimTimeWeatherSubsystem>())
 		{
 			TimeWeather->StartNewSession(ResolveForcedSeedOverride(GetGameInstance()));

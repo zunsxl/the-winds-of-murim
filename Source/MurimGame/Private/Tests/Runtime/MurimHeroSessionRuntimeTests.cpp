@@ -1,4 +1,4 @@
-#if WITH_DEV_AUTOMATION_TESTS
+#if WITH_DEV_AUTOMATION_TESTS && (!defined(UE_BUILD_SHIPPING) || !UE_BUILD_SHIPPING)
 
 #include "Automation/MurimPlaytestHookSubsystem.h"
 #include "Blueprint/WidgetTree.h"

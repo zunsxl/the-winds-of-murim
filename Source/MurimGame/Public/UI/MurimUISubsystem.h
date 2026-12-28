@@ -19,6 +19,7 @@ class UMurimReticlePromptWidget;
 class UMurimSettingsModalWidget;
 class UMurimTitleScreenWidget;
 class UMurimUIStyleHelper;
+class UUserWidget;
 struct FMurimPlaytestStep;
 
 /**

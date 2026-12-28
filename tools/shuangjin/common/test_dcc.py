@@ -1,6 +1,7 @@
 """Regression tests for tools/shuangjin/common/dcc.py host concurrency limits and locking."""
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import sys
@@ -271,6 +272,37 @@ class TestDccBackgroundCreationFlags(unittest.TestCase):
                 self.assertNotIn("startupinfo", popen.call_args.kwargs)
         else:
             self.assertEqual(dcc.background_creationflags(no_window=True), 0)
+
+    def test_uba_cache_endpoint_uses_non_conflicting_creationflags(self) -> None:
+        if os.name != "nt":
+            return
+        import subprocess
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            service = root / "Engine/Binaries/Win64/UnrealBuildAccelerator/x64/UbaCacheService.exe"
+            service.parent.mkdir(parents=True)
+            service.write_bytes(b"MZ")
+            ddc_dir = root / "ddc"
+            connects = iter([OSError("not running"), contextlib.nullcontext()])
+
+            def fake_connect(*args, **kwargs):
+                nxt = next(connects)
+                if isinstance(nxt, BaseException):
+                    raise nxt
+                return nxt
+
+            with (
+                mock.patch.dict(os.environ, {"TWOM_DISABLE_UBA_CACHE": "", "TWOM_UBA_CACHE_PORT": "1947"}),
+                mock.patch.object(dcc.socket, "create_connection", side_effect=fake_connect),
+                mock.patch.object(dcc.subprocess, "Popen") as popen,
+            ):
+                ep = dcc.uba_cache_endpoint(root, ddc_dir)
+            self.assertEqual(ep, "127.0.0.1:1947")
+            flags = popen.call_args.kwargs["creationflags"]
+            self.assertTrue(flags & subprocess.CREATE_NO_WINDOW)
+            self.assertTrue(flags & subprocess.CREATE_NEW_PROCESS_GROUP)
+            self.assertFalse(flags & subprocess.DETACHED_PROCESS)
 
 
 if __name__ == "__main__":

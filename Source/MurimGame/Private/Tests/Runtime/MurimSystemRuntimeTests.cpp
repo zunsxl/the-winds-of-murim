@@ -1,3 +1,5 @@
+#if WITH_DEV_AUTOMATION_TESTS && (!defined(UE_BUILD_SHIPPING) || !UE_BUILD_SHIPPING)
+
 #include "Automation/MurimPlaytestHookSubsystem.h"
 #include <limits>
 #include "Camera/MurimGhostCamera.h"
@@ -1168,9 +1170,9 @@ bool FMurimEightVfxAndConfigCompatT13Test::RunTest(const FString& Parameters)
 			TestTrue(TEXT("T-ENG-13 Complete grid shelters interior box center"),
 			         TW->GetShelterGrid().IsPointSheltered(Cx, Cy, Cz));
 			TestFalse(TEXT("T-ENG-13 4608-entry cell grid returns exposed"),
-			          FMurimShelterGrid::QueryRawArrays(GridBoxes, ShortCells, TW->GetShelterBoxIndices(), Cx, Cy, Cz));
+			          FMurimShelterGrid::QueryRawArrays(GridBoxes, ShortCells, TW->GetShelterBoxIndices(), FMurimVec3{Cx, Cy, Cz}));
 			TestFalse(TEXT("T-ENG-13 Empty cell grid returns exposed"),
-			          FMurimShelterGrid::QueryRawArrays(GridBoxes, TArray<int32>{}, TArray<int32>{}, Cx, Cy, Cz));
+			          FMurimShelterGrid::QueryRawArrays(GridBoxes, TArray<int32>{}, TArray<int32>{}, FMurimVec3{Cx, Cy, Cz}));
 		}
 	}
 	// In v0.2.2 (ARCH-003), RainWithRipples is verified via in-memory /Temp/ GPUComputeSim builder output
@@ -2346,7 +2348,6 @@ bool FMurimUpscalerHonestyT22Test::RunTest(const FString& Parameters)
 	return !HasAnyErrors();
 }
 
-#if WITH_DEV_AUTOMATION_TESTS && !UE_BUILD_SHIPPING
 // T-ENG-06 (v0.2.1): Real v2 partitioned city data + atomic rejection of bad fixtures + cooked fallback actor.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimV2DataPartitionsT06Test,
                                  "MurimGame.Runtime.T_ENG_06_V2PartitionsValidationAndFallback", GMurimSystemTestFlags)

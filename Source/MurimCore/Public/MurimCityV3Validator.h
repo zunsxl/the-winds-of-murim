@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Containers/Set.h"
 #include "CoreTypes.h"
 #include "MurimCoreTypes.h"
 

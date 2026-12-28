@@ -14,11 +14,12 @@ description: >-
 
 | Step | Where it runs | What happens |
 |---|---|---|
+| 0. Conflict first | GitHub Actions [`pr-conflict-trigger.yml`](../../../.github/workflows/pr-conflict-trigger.yml) + T3 remediation thread | When a PR conflicts with `main`, GitHub skips `pull_request` runs. The conflict trigger wakes T3 immediately (without checking out PR code) so an escalation worker resolves the merge conflict and pushes **before** deterministic quality gates run. |
 | 1. Gates | GitHub Actions, [`pr-quality-gates.yml`](../../../.github/workflows/pr-quality-gates.yml) | Every gate and every impacted test runs on the PR merged with `main`. All findings go into one report. No T3 thread. |
 | 2. Dispatch | The existing T3 dispatcher thread, [DISPATCH.md](../../../.agents/skills/release-pipeline/DISPATCH.md) | No findings: its agent merges the PR. Findings or a conflict with `main`: it opens one remediation thread. |
 | 3. Remediation | A new T3 thread on the least busy device, this runbook | Up to three workers fix the findings together, in **one pass**. An escalation worker takes any conflict with `main`. |
-| 4. Second check | The same thread | Every gate runs again. What is left goes to `docs/tech-debt.md`. |
-| 5. Merge | The same thread | Its agent merges the PR. |
+| 4. Second check | The same thread | For a conflict-first pass, pushing the resolved merge commit starts step 1 on GitHub. For a findings pass, every gate runs again and what is left goes to `docs/tech-debt.md`. |
+| 5. Merge | The same thread | Its agent merges the PR once the gates pass or the findings pass finishes. |
 
 Any finding counts, from `CRITICAL` to `LOW`, except a medium or low one that is already open in tech debt. There is no model review, second repair round or documentation pass. Only a conflict with `main` gets more rounds, and it is rescued even after the PR has used its one pass.
 
@@ -90,6 +91,7 @@ Allow up to an hour. This drops edits to protected rules, commits the fixes, tak
 
 | `status` | Do this |
 |---|---|
+| `gates_needed` | The merge conflicts are resolved and pushed, without spending the PR's findings pass. Do **not** merge yet: GitHub's deterministic quality gates will now run on the resolved PR. Finish with `resolved`. |
 | `ready` | Merge with `pull_request_merge`, passing the returned `repository`, `pr` as `number`, `expectedHeadSha` and `method`. GitHub can need a few seconds to accept a new head, so retry up to three times, 20 seconds apart. Then finish with `merged`, even if GitHub refused: the script sees that, and checks the pushed head again so that a conflict from the last minutes is rescued too. |
 | `conflict` | A conflict is still open, or `main` gained a new one during the pass. Send the returned `workers` entry as in step 2, wait for it, then run `verify` again. |
 | `unsafe` | The fixes would add a security problem. Nothing was committed. Undo that part yourself and run `verify` again. |
@@ -106,7 +108,7 @@ Always run this, whatever happened:
 python -B $flowScript finish @lease --outcome <outcome> --reason '<one sentence, or empty>'
 ```
 
-`<outcome>` is `merged`, `held`, `moved` or `failed`. (`exhausted` is for the dispatcher, when this thread itself ran out of usage.) The script checks with GitHub whether the PR really merged, comments on the PR, reports to the dispatcher through the PR's `release-pipeline` status and wakes the queue. After `failed`, the pipeline tries again on its own, up to three times.
+`<outcome>` is `merged`, `resolved`, `held`, `moved` or `failed`. (`exhausted` is for the dispatcher, when this thread itself ran out of usage.) The script checks with GitHub whether the PR really merged, comments on the PR, reports to the dispatcher through the PR's `release-pipeline` status and wakes the queue. After `failed`, the pipeline tries again on its own, up to three times.
 
 End with a short report in this thread: what was fixed, what went to tech debt, and whether the PR merged.
 

@@ -4,7 +4,9 @@ public class MurimEditor : ModuleRules
 {
     public MurimEditor(ReadOnlyTargetRules Target) : base(Target)
     {
-        PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
+        PCHUsage = PCHUsageMode.NoPCHs;
+        bUseUnity = false;
+        OptimizeCode = CodeOptimization.Never;
         CppStandard = CppStandardVersion.Cpp20;
         bWarningsAsErrors = true;
 

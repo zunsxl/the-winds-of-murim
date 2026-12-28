@@ -1,3 +1,5 @@
+#if WITH_DEV_AUTOMATION_TESTS && (!defined(UE_BUILD_SHIPPING) || !UE_BUILD_SHIPPING)
+
 #include "Camera/MurimGhostCamera.h"
 #include "Camera/MurimPlayerController.h"
 #include "Components/InstancedStaticMeshComponent.h"
@@ -11,6 +13,7 @@
 #include "Core/MurimTimeWeatherSubsystem.h"
 #include "Engine/Engine.h"
 #include "Engine/GameInstance.h"
+#include "Engine/LevelStreaming.h"
 #include "Engine/PostProcessVolume.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -19,6 +22,7 @@
 #include "Misc/FileHelper.h"
 #include "Misc/PackageName.h"
 #include "Misc/Paths.h"
+#include "MurimGameModule.h"
 #include "HAL/FileManager.h"
 #include "Materials/MaterialInterface.h"
 #include "NiagaraComponent.h"
@@ -36,8 +40,6 @@
 #include "World/MurimDoorActor.h"
 #include "World/MurimDoorRegistrySubsystem.h"
 #include "Tests/Runtime/MurimTestWorldHelper.h"
-
-#if WITH_DEV_AUTOMATION_TESTS
 
 namespace
 {
@@ -61,7 +63,7 @@ struct FScopedCrossingsWorld
 	bool bPreviousPlayInEditorWorld = false;
 	FString Error;
 
-	bool Load()
+	bool Load(bool bFlushDetail = true)
 	{
 		PreviousGWorld = GWorld;
 		bPreviousPlayInEditorWorld = GIsPlayInEditorWorld;
@@ -91,6 +93,10 @@ struct FScopedCrossingsWorld
 		    GEngine->LoadMap(*Context, FURL(nullptr, MurimAssetPaths::CrossingsMap, TRAVEL_Absolute), nullptr, Error);
 		FWorldDelegates::OnWorldInitializedActors.Remove(Handle);
 		World = bLoaded ? Context->World() : nullptr;
+		if (World && bFlushDetail)
+		{
+			AMurimGameMode::EnsureDetailSublevelLoaded(World);
+		}
 #if WITH_EDITOR
 		if (World)
 		{
@@ -1062,6 +1068,131 @@ bool FMurimCrossingsMapTest::RunTest(const FString& Parameters)
 		TestEqual(TEXT("No per-tick site uploads"), Weather->GetLocalVfxArrayUploadCount(), Uploads);
 	}
 	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimBootGcOwnershipTest, "Murim.Boot.GcPauseOwnership", CrossingsTestFlags)
+
+bool FMurimBootGcOwnershipTest::RunTest(const FString& Parameters)
+{
+	if (!TestNotNull(TEXT("GEngine available"), GEngine))
+	{
+		return false;
+	}
+	const bool bOriginallyPaused = GEngine->IsGarbageCollectionPaused();
+	if (bOriginallyPaused)
+	{
+		GEngine->ResumeGarbageCollection();
+	}
+	MurimBootGc::ReleasePause();
+
+	// 1. Pre-existing unrelated GC pause must not be claimed or released by MurimBootGc.
+	GEngine->PauseGarbageCollection();
+	TestFalse(TEXT("AcquirePause refuses pre-existing pause"), MurimBootGc::AcquirePause());
+	TestFalse(TEXT("Ownership stays false on pre-existing pause"), MurimBootGc::IsPauseOwned());
+	TestFalse(TEXT("ReleasePause does not release pre-existing pause"), MurimBootGc::ReleasePause());
+	TestTrue(TEXT("Pre-existing GC pause remains intact"), GEngine->IsGarbageCollectionPaused());
+	GEngine->ResumeGarbageCollection();
+
+	// 2. Owned pause releases cleanly once, and repeated cleanup never disturbs a subsequent unrelated pause.
+	TestTrue(TEXT("AcquirePause acquires unpaused GC"), MurimBootGc::AcquirePause());
+	TestTrue(TEXT("Ownership is tracked"), MurimBootGc::IsPauseOwned());
+	TestTrue(TEXT("GEngine GC is paused"), GEngine->IsGarbageCollectionPaused());
+	TestFalse(TEXT("Second AcquirePause is a no-op"), MurimBootGc::AcquirePause());
+	TestTrue(TEXT("First ReleasePause releases owned pause"), MurimBootGc::ReleasePause());
+	TestFalse(TEXT("Ownership cleared after release"), MurimBootGc::IsPauseOwned());
+	TestFalse(TEXT("GEngine GC resumed after owned release"), GEngine->IsGarbageCollectionPaused());
+
+	GEngine->PauseGarbageCollection();
+	TestFalse(TEXT("Repeated ReleasePause is idempotent"), MurimBootGc::ReleasePause());
+	TestTrue(TEXT("Subsequent unrelated GC pause remains intact"), GEngine->IsGarbageCollectionPaused());
+	GEngine->ResumeGarbageCollection();
+
+	if (bOriginallyPaused)
+	{
+		GEngine->PauseGarbageCollection();
+	}
+	return true;
+}
+
+namespace
+{
+bool HasLoadedVisibleDetailSublevel(const UWorld* World)
+{
+	if (!World)
+	{
+		return false;
+	}
+	bool bFound = false;
+	for (const ULevelStreaming* Streaming : World->GetStreamingLevels())
+	{
+		if (!Streaming)
+		{
+			continue;
+		}
+		const FString ShortName = FPackageName::GetShortName(UWorld::RemovePIEPrefix(Streaming->GetWorldAssetPackageName()));
+		if (ShortName == TEXT("L_ShuangjinCrossings_Detail"))
+		{
+			bFound = true;
+			if (!Streaming->IsLevelLoaded() || !Streaming->IsLevelVisible())
+			{
+				return false;
+			}
+		}
+	}
+	return bFound;
+}
+} // namespace
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimCrossingsDeferredBootTest, "Murim.Crossings.DeferredBootAndDetailReadiness",
+                                 CrossingsTestFlags)
+
+bool FMurimCrossingsDeferredBootTest::RunTest(const FString& Parameters)
+{
+	// 1. Failed Detail readiness must prevent entering LiveCity and keep the player on TitleScreen.
+	FScopedCrossingsWorld Map;
+	if (!TestTrue(TEXT("Crossings loads without pre-flushing Detail"), Map.Load(/*bFlushDetail=*/false)))
+	{
+		return false;
+	}
+	AMurimGameMode* const Mode = Map.World->GetAuthGameMode<AMurimGameMode>();
+	UMurimTimeWeatherSubsystem* const Weather = Map.World->GetSubsystem<UMurimTimeWeatherSubsystem>();
+	if (!TestNotNull(TEXT("GameMode"), Mode) || !TestNotNull(TEXT("TimeWeather"), Weather))
+	{
+		return false;
+	}
+	TestFalse(TEXT("Detail sublevel starts unloaded before StartNewSession"), HasLoadedVisibleDetailSublevel(Map.World));
+	AddExpectedError(TEXT("Aborting StartNewSession: Detail sublevel is not ready"),
+	                 EAutomationExpectedErrorFlags::Contains, 1);
+	AMurimGameMode::SetForceDetailLoadFailureForTest(true);
+	Mode->StartNewSession();
+	AMurimGameMode::SetForceDetailLoadFailureForTest(false);
+	TestEqual(TEXT("Failed Detail stream keeps session on TitleScreen"), Mode->GetSessionState(),
+	          EMurimGameSessionState::TitleScreen);
+
+	// 2. Immediate StartNewSession flushes Detail synchronously, verifies readiness, and binds streamed actors.
+	Mode->StartNewSession();
+	TestEqual(TEXT("Immediate Start transitions to LiveCity"), Mode->GetSessionState(), EMurimGameSessionState::LiveCity);
+	TestTrue(TEXT("Detail sublevel is loaded and visible after StartNewSession"),
+	         HasLoadedVisibleDetailSublevel(Map.World));
+	TestTrue(TEXT("Streamed practical lights bound"), Weather->GetShadowCastingUrbanLightCount() > 0);
+	TestNotNull(TEXT("Hero spawned for LiveCity"), Mode->GetHero());
+
+	// 3. Production async shelter preload path genuinely dispatches a TFuture, consumes it on demand, and tears down cleanly in flight.
+	Weather->ResetShelterDataForDeferredTest();
+	Weather->BeginAsyncShelterGridPreloadForTest();
+	TestTrue(TEXT("Async shelter preload dispatches a live background future"),
+	         Weather->HasPendingShelterBuildForTest());
+	TestTrue(TEXT("Async shelter preload populates roof boxes on demand"),
+	         Weather->GetShelterRoofBoxesFloat4().Num() > 0);
+	TestEqual(TEXT("Async shelter preload populates prefix grid"), Weather->GetShelterCellOffsets().Num(),
+	          MurimConfigLimits::ShelterGridPrefixCount);
+	TestFalse(TEXT("Consuming async shelter data clears the pending future"),
+	          Weather->HasPendingShelterBuildForTest());
+	Weather->ResetShelterDataForDeferredTest();
+	Weather->BeginAsyncShelterGridPreloadForTest();
+	TestTrue(TEXT("Second async shelter preload is in flight before world teardown"),
+	         Weather->HasPendingShelterBuildForTest());
+	return true; // ~FScopedCrossingsWorld tears down the world while PendingShelterBuild is genuinely in flight.
 }
 
 #endif

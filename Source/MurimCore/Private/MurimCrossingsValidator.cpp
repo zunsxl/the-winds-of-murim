@@ -1,4 +1,7 @@
 #include "MurimCrossingsValidator.h"
+#include "Containers/Map.h"
+#include "Containers/Set.h"
+#include "Math/UnrealMathUtility.h"
 #include "MurimCoreMath.h"
 
 namespace
@@ -28,6 +31,14 @@ void CheckCount(FMurimConfigValidationResult& Out, const TCHAR* Label, int32 Act
 	{
 		Fail(Out, FString::Printf(TEXT("%s is %d, the drawing has %d"), Label, Actual, Expected));
 	}
+}
+
+/** A lot that fails here has no valid slot in the district and storey tallies, so the caller must not count it. */
+bool IsImpossibleLot(const FMurimCrossingsLot& Lot)
+{
+	const int32 District = static_cast<int32>(Lot.District);
+	return District < 0 || District >= FCensus::DistrictCount || Lot.Storeys < 1 || Lot.Storeys > 3 ||
+	       Lot.HalfWidthCm <= 0.0 || Lot.HalfDepthCm <= 0.0 || Lot.FloorZCm <= 0.0;
 }
 
 /** Distance from a point to the lot rectangle. Negative inside. */
@@ -72,13 +83,12 @@ FMurimConfigValidationResult MurimCrossingsValidator::ValidateLots(const TArray<
 		Ids.Add(Lot.Id);
 		Landmarks += Lot.bLandmark ? 1 : 0;
 		Storeys += Lot.Storeys;
-		const int32 District = static_cast<int32>(Lot.District);
-		if (District < 0 || District >= FCensus::DistrictCount || Lot.Storeys < 1 || Lot.Storeys > 3 ||
-		    Lot.HalfWidthCm <= 0.0 || Lot.HalfDepthCm <= 0.0 || Lot.FloorZCm <= 0.0)
+		if (IsImpossibleLot(Lot))
 		{
 			Fail(Result, FString::Printf(TEXT("Lot %s has an impossible size, floor or district"), *Lot.Id));
 			continue;
 		}
+		const int32 District = static_cast<int32>(Lot.District);
 		++ByDistrict[District];
 		++ByStoreys[Lot.Storeys - 1];
 		if (!Lot.Id.StartsWith(FString::Printf(TEXT("D%d-"), District + 1)))
