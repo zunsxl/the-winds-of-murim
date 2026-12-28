@@ -89,6 +89,8 @@ private:
 	FQuat FallTurn(int32 Bone, double FacingDeg) const;
 	void LevelHead(FTransform& Head, double YawDeg, double SpeedCmPerSec) const;
 	void PlaceFeet(const FMurimHeroPoseInput& Input);
+	void LimitHipsOnSteps(const FMurimHeroPoseInput& Input, const FMurimHeroPrint (&Wanted)[2],
+	                      const FVector (&Normals)[2]);
 	void MarkFeetDirty();
 	void WriteFinalLocal();
 	/** How far the hips go to stand over her feet, where a rim or a flight keeps those from their usual place. */
@@ -131,6 +133,9 @@ private:
 	                       const FVector& Normal) const;
 	void KeepOffGround(const FMurimHeroPoseInput& Input, int32 Side, const FMurimHeroPrint& Wanted,
 	                   FMurimHeroPrint& InOutPrint) const;
+	void EaseOverEdge(const FMurimHeroPoseInput& Input, int32 Side, const FVector& Normal,
+	                  FMurimHeroPrint& InOutPrint) const;
+	void RollHeel(const FMurimHeroPoseInput& Input, int32 Side, const FVector& Normal, FMurimHeroPrint& InOutPrint);
 	void SolveLeg(const FMurimHeroPoseInput& Input, int32 Side, const FMurimHeroPrint& Wanted, const FVector& Normal);
 	void ReportLeg(const FMurimHeroPoseInput& Input, int32 Side, const FMurimHeroPrint& Print, const FVector& Normal);
 
@@ -161,6 +166,7 @@ private:
 	double ClipReachCm[2] = {0.0, 0.0}; // From hip to ankle
 	double OwnReachCm[2] = {0.0, 0.0};  // From hip to ankle in the clip. Zero where the clip does not know the ground
 	double Softness[2] = {0.0, 0.0};    // How much a swinging leg is kept off full stretch
+	double LastReachSq[2] = {};         // Squared distance from hip to ankle on the last solved frame
 	double HeelLean[2] = {0.0, 0.0};    // Degrees added to the clip to keep a foot in reach or flat enough to stand
 	double LeadDeg = 0.0;
 	double LeadSpeed = 0.0;

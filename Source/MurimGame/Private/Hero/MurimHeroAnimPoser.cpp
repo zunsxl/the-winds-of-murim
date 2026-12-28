@@ -13,10 +13,16 @@ constexpr double GShiftHalfLifeSec = 0.08;
 constexpr double GHeelDegPerSec = 900.0;
 constexpr double GComesBackDegPerSec = 1200.0;
 constexpr double GHalfLifePerRad = 0.030; // A pose far from the new one takes longer to leave, so no joint is flung
+constexpr double GHangingToeCm = 9.5;     // From the ball joint to the outside of the sandal as it turns over
 constexpr double GAnkleUnderHipCm = 16.0;
 constexpr double GMostToeBendDeg = 62.0;
 constexpr double GFlatEnoughDeg = -15.0;
 constexpr double GHeelOverStepSec = 0.08;
+constexpr double GStepBelowCm = 8.0;         // Half a riser, before the body itself has reached the stair
+constexpr double GFinishReachingSec = 0.025; // Give the landing its last fraction of a step
+constexpr double GWalkExtendDegPerSec = 720.0;
+constexpr double GJogExtendDegPerSec = 1200.0;
+constexpr double GSprintExtendDegPerSec = 1800.0;
 constexpr double GStretchedClearCm = 2.6;
 constexpr double GHeelStepCm = 2.5; // Ground this far over the plane the foot lands on is a step, not paving
 constexpr double GFallFadePerSec = 7.0;
@@ -53,6 +59,13 @@ bool Finite(const FTransform& Transform)
 {
 	return !Transform.ContainsNaN();
 }
+
+/** In a sprint both legs carry the hips through flight. As she brakes, only a foot already down can pull on them. */
+bool CarriesThroughFlight(const FMurimHeroScore& Score)
+{
+	const EMurimHeroClip Clip = Score.SampleCount > 0 ? Score.Samples[0].Clip : EMurimHeroClip::Count;
+	return Score.bSprints && Clip != EMurimHeroClip::SprintStopL && Clip != EMurimHeroClip::SprintStopR;
+}
 } // namespace
 
 void FMurimHeroPoser::Init(const FMurimHeroRig& InRig)
@@ -71,6 +84,7 @@ void FMurimHeroPoser::Init(const FMurimHeroRig& InRig)
 	PelvisCm = PelvisSpeed = 0.0;
 	ShiftCm = ShiftSpeed = FVector::ZeroVector;
 	HeelLean[0] = HeelLean[1] = 0.0;
+	LastReachSq[0] = LastReachSq[1] = 0.0;
 	LeadDeg = LeadSpeed = 0.0;
 	FallNow = FallSec = 0.0;
 	Result = FMurimHeroPoseResult{};
@@ -415,13 +429,13 @@ double FMurimHeroPoser::WantedPelvisCm(const FMurimHeroPoseInput& Input, const F
 	double Total = 0.0;
 	double Higher[2] = {0.0, 0.0};
 	const double Slopes = OnSlope(Input);
+	const bool bCarries = CarriesThroughFlight(Input.Score);
 	for (int32 Side = 0; Side < 2; ++Side)
 	{
 		const FTransform& Foot = Component[Rig.Legs[Side].Foot];
 		double Weight = 0.4 + Input.Goals[Side].Load;
 		Higher[Side] = Wanted[Side].BallCm.Z - Rig.Legs[Side].PrintOf(Foot, FVector::UpVector).BallCm.Z;
-		// On level ground a foot in the air neither lifts her nor pulls her down, however high it goes.
-		const bool bCounts = Input.Goals[Side].bPlanted || Input.Score.bSprints;
+		const bool bCounts = Input.Goals[Side].bPlanted || bCarries;
 		if (Slopes > 0.0 && Input.Goals[Side].bPlanted)
 		{
 			Higher[Side] = FMath::Lerp(Higher[Side], ByOwnReachCm(Side, Wanted[Side], Normals[Side]), Slopes);
@@ -461,6 +475,35 @@ double FMurimHeroPoser::WantedPelvisCm(const FMurimHeroPoseInput& Input, const F
 	    FMath::Max(FMath::Abs(Left - Right), -FMath::Min(Left, Right)); // Also with both on a lower step
 	const double Deepest = FMath::Min(GMaxPelvisDropCm, GLevelPelvisDropCm + 0.6 * Below);
 	return FMath::Clamp(Want, -Deepest, GMaxPelvisRiseCm);
+}
+
+/** A spring may lag behind a change of level. Keep the planted ankle in reach even while the heel is turning. */
+void FMurimHeroPoser::LimitHipsOnSteps(const FMurimHeroPoseInput& Input, const FMurimHeroPrint (&Wanted)[2],
+                                       const FVector (&Normals)[2])
+{
+	for (int32 Side = 0; Side < 2; ++Side)
+	{
+		const FMurimHeroFootGoal& Goal = Input.Goals[Side];
+		if (!Goal.bPlanted || Goal.Hold < 1.0 || (!Input.Score.bOnTreads && Wanted[Side].BallCm.Z > -GHeelStepCm))
+		{
+			continue;
+		}
+		const FMurimHeroLeg& Leg = Rig.Legs[Side];
+		const FVector Hip = Component[Leg.Thigh].GetLocation();
+		const double Reach = FMurimHeroLegSolve::MaxReachCm(Leg);
+		const auto Limit = [&](const FMurimHeroPrint& Print)
+		{
+			const FVector Ankle = Leg.FootOf(Print, Normals[Side]).GetLocation();
+			const double Tall = FMath::Sqrt(FMath::Max(0.0, Reach * Reach - FVector::DistSquared2D(Ankle, Hip)));
+			return Ankle.Z + Tall - Hip.Z;
+		};
+		const double Step = GHeelDegPerSec * Input.Dt;
+		FMurimHeroPrint Mark = Wanted[Side];
+		Mark.PitchDeg += FMath::Clamp(0.0, HeelLean[Side] - Step, HeelLean[Side] + Step);
+		const double Level = Limit(Mark);
+		Mark.PitchDeg = FMath::Max(FMurimHeroLegSolve::MostHeelUpDeg, Wanted[Side].PitchDeg + HeelLean[Side] - Step);
+		PelvisCm = FMath::Min(PelvisCm, FMath::Max3(-GMaxPelvisDropCm, Level, Limit(Mark)));
+	}
 }
 
 void FMurimHeroPoser::PlaceFeet(const FMurimHeroPoseInput& Input)
@@ -507,6 +550,7 @@ void FMurimHeroPoser::PlaceFeet(const FMurimHeroPoseInput& Input)
 	                                                                                  : 0.06,
 	                           Input.Dt);
 	PelvisCm = FMath::Clamp(Want + Off, -GMaxPelvisDropCm, GMaxPelvisRiseCm);
+	LimitHipsOnSteps(Input, Wanted, Normals);
 	for (int32 Bone = 0; Bone < Rig.Num(); ++Bone)
 	{
 		if (Rig.UnderPelvis[Bone])
@@ -765,6 +809,71 @@ void FMurimHeroPoser::KeepOffGround(const FMurimHeroPoseInput& Input, int32 Side
 	}
 }
 
+/**
+ * As the toes clear a riser the ground under them can fall a whole tread in one frame. Near full stretch even
+ * another centimetre at the ankle can straighten the knee at once. Limit extension at the joint, after the heel
+ * has turned, and let the leg finish reaching as it lands. This never lowers a foot or moves one in support.
+ */
+void FMurimHeroPoser::EaseOverEdge(const FMurimHeroPoseInput& Input, int32 Side, const FVector& Normal,
+                                   FMurimHeroPrint& InOutPrint) const
+{
+	const FMurimHeroFootGoal& Goal = Input.Goals[Side];
+	const bool bOverEdge = FMath::Max(Goal.UnderHeelCm, Goal.UnderToesCm) > Goal.LandCm.Z + GStepBelowCm;
+	if (Input.bSnap || LastReachSq[Side] <= 0.0 || Goal.Hold < 1.0 || Goal.LandSec < 0.0 ||
+	    (!Input.Score.bOnTreads && !bOverEdge))
+	{
+		return;
+	}
+	const FMurimHeroLeg& Leg = Rig.Legs[Side];
+	const FVector ToAnkle = Leg.FootOf(InOutPrint, Normal).GetLocation() - Component[Leg.Thigh].GetLocation();
+	const double Rate = Input.Score.bWalks     ? GWalkExtendDegPerSec
+	                    : Input.Score.bSprints ? GSprintExtendDegPerSec
+	                                           : GJogExtendDegPerSec;
+	// The law of cosines, with zero degrees at a straight knee.
+	const double Base = FMath::Square(Leg.ThighCm) + FMath::Square(Leg.CalfCm);
+	const double Twice = 2.0 * Leg.ThighCm * Leg.CalfCm;
+	const double Last = FMath::Acos(FMath::Clamp((LastReachSq[Side] - Base) / Twice, -1.0, 1.0));
+	const double Next = FMath::Max(0.0, Last - FMath::DegreesToRadians(Rate * Input.Dt));
+	const double Soft = FMurimHeroLegSolve::SoftReachCm(Leg);
+	const double MaxSq = FMath::Min(Base + Twice * FMath::Cos(Next), Soft * Soft);
+	if (ToAnkle.SizeSquared() <= MaxSq)
+	{
+		return;
+	}
+	const double Length = ToAnkle.Size();
+	const double Far = FMath::Min(Length, Input.Score.bWalks ? FMurimHeroLegSolve::MaxReachCm(Leg) : Soft);
+	const double Share = FMath::Min(1.0, Goal.LandSec / GFinishReachingSec);
+	const double Reach = FMath::Lerp(Far, FMath::Sqrt(MaxSq), Share);
+	FVector Move = ToAnkle * (Reach / Length - 1.0);
+	Move.Z = FMath::Max(0.0, Move.Z);
+	InOutPrint.BallCm += Move;
+}
+
+void FMurimHeroPoser::RollHeel(const FMurimHeroPoseInput& Input, int32 Side, const FVector& Normal,
+                               FMurimHeroPrint& InOutPrint)
+{
+	const FMurimHeroFootGoal& Goal = Input.Goals[Side];
+	const double LeanedDeg = HeelPitchDeg(Input, Side, InOutPrint, Normal);
+	const double Step = GHeelDegPerSec * Input.Dt;
+	// A heel that came up to keep its foot in reach goes down again slowly once that has left the ground.
+	// A heel clearing the last edge on the way down has to come back before the body lands on it.
+	const bool bDown = Input.Score.bOnTreads && Goal.LandSec >= 0.0 && Goal.LandSec < GHeelOverStepSec &&
+	                   Goal.LandCm.Z + GHeelStepCm < Input.ComponentToWorld.GetLocation().Z;
+	const double Back = (Goal.bPlanted || bDown ? GHeelDegPerSec : GHeelBackDegPerSec) * Input.Dt;
+	const double Extra =
+	    Input.bSnap ? LeanedDeg - InOutPrint.PitchDeg
+	                : FMath::Clamp(LeanedDeg - InOutPrint.PitchDeg, HeelLean[Side] - Step, HeelLean[Side] + Back);
+	HeelLean[Side] = Extra;
+	InOutPrint.PitchDeg += HeelLean[Side];
+	if (Goal.bComesBack && !Input.bSnap)
+	{
+		// The clip would have it down already. The sole levels out on the way instead of at once.
+		const double Last = Result.Prints[Side].PitchDeg;
+		const double Turn = GComesBackDegPerSec * Input.Dt;
+		InOutPrint.PitchDeg = FMath::Clamp(InOutPrint.PitchDeg, Last - Turn, Last + Turn);
+	}
+}
+
 void FMurimHeroPoser::SolveLeg(const FMurimHeroPoseInput& Input, int32 Side, const FMurimHeroPrint& Wanted,
                                const FVector& Normal)
 {
@@ -788,22 +897,7 @@ void FMurimHeroPoser::SolveLeg(const FMurimHeroPoseInput& Input, int32 Side, con
 	{
 		Softness[Side] = 0.0;
 	}
-	const double LeanedDeg = HeelPitchDeg(Input, Side, Print, Normal);
-	const double Step = GHeelDegPerSec * Input.Dt;
-	// A heel that came up to keep its foot in reach goes down again slowly once that has left the ground.
-	const double Back = (Goal.bPlanted ? GHeelDegPerSec : GHeelBackDegPerSec) * Input.Dt;
-	const double Extra = Input.bSnap
-	                         ? LeanedDeg - Print.PitchDeg
-	                         : FMath::Clamp(LeanedDeg - Print.PitchDeg, HeelLean[Side] - Step, HeelLean[Side] + Back);
-	HeelLean[Side] = Extra;
-	Print.PitchDeg += HeelLean[Side];
-	if (Goal.bComesBack && !Input.bSnap)
-	{
-		// The clip would have it down already. The sole levels out on the way instead of at once.
-		const double Last = Result.Prints[Side].PitchDeg;
-		const double Turn = GComesBackDegPerSec * Input.Dt;
-		Print.PitchDeg = FMath::Clamp(Print.PitchDeg, Last - Turn, Last + Turn);
-	}
+	RollHeel(Input, Side, Normal, Print);
 	if (!Goal.bPlanted)
 	{
 		// One that lifts off behind her gives way at once, or the knee would snap straight as she draws away from it.
@@ -813,8 +907,17 @@ void FMurimHeroPoser::SolveLeg(const FMurimHeroPoseInput& Input, int32 Side, con
 		{
 			Print.BallCm += Off * (FMath::Min(1.0, ReachCm(Side) / FMath::Max(Off.Size(), 1.0)) - 1.0) * OnLevel(Input);
 		}
+		EaseOverEdge(Input, Side, Normal, Print);
+		// With the toes pointing down, the outside of the sandal extends past the flat sole probe.
+		if (Print.PitchDeg < -60.0 && Goal.UnderToesCm > FMurimHeroFootGoal::NoGround && Goal.Hold >= 1.0)
+		{
+			const double Hanging = MurimHeroMath::Ease((-Print.PitchDeg - 60.0) / 32.0);
+			const double Ground = Goal.UnderToesCm - Input.ComponentToWorld.GetLocation().Z;
+			Print.BallCm.Z = FMath::Max(Print.BallCm.Z, Ground + GHangingToeCm * Hanging);
+		}
 	}
 	FMurimHeroLegSolve::Apply(Rig, Leg, Leg.FootOf(Print, Normal), Posed, Component);
+	LastReachSq[Side] = FVector::DistSquared(Hip, Component[Leg.Foot].GetLocation());
 
 	// Over the ground it is above now. On the way down that is still the upper step, not the one it is aimed at.
 	const double GroundZ =
@@ -893,6 +996,10 @@ void FMurimHeroPoser::Evaluate(const FMurimHeroClipSet& Clips, const FMurimHeroP
 	{
 		LookAhead(Clips, Input);
 		PlaceFeet(Input);
+	}
+	else
+	{
+		LastReachSq[0] = LastReachSq[1] = 0.0;
 	}
 	Hair.Step(Rig, FMurimHeroHairInput{Input.ComponentToWorld, Input.WindCmPerSec2, Input.bSnap ? 0.0 : Input.Dt},
 	          Posed, Component);

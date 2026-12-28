@@ -449,9 +449,11 @@ double ContactLength(const FStepWay& Way, double Listed)
 {
 	const FMurimHeroStep& Step = Way.Step;
 	double Length = Listed;
-	while (Step.bLevel && Length > Listed * GLeastContactShare && Way.At(Step.Strike + Length).BallCm.Z > GRollCm)
+	constexpr double HalfSample = 0.5 / FMurimHeroClipFeet::Samples;
+	while (Step.bLevel && Length - HalfSample >= Listed * GLeastContactShare &&
+	       Way.At(Step.Strike + Length).BallCm.Z > GRollCm)
 	{
-		Length -= 0.5 / FMurimHeroClipFeet::Samples;
+		Length -= HalfSample;
 	}
 	return Length;
 }

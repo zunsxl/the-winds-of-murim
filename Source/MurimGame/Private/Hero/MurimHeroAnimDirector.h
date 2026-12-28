@@ -132,6 +132,7 @@ private:
 		double MostCm = 0.0;  // What the clips let one contact cover, as it stood at the strike
 		double LiftAt = -1.0; // Share of the stride at which the foot left the ground. Negative while it stands
 		double LastSince = 0.0;
+		bool bOverTreads = false;
 	};
 
 	void Choose(const FMurimHeroClipSet& Clips, const FMurimHeroMotion& Motion, double Dt);
@@ -150,8 +151,11 @@ private:
 	};
 	FClipEntry StopEntry(const FMurimHeroClipSet& Clips, const FMurimHeroMotion& Motion) const;
 	void ChooseStop(const FMurimHeroClipSet& Clips, const FMurimHeroMotion& Motion, double Dt);
+	bool StrikesThisFrame(int32 Side) const;
 	static double PivotSec(const FMurimHeroClipSet& Clips, EMurimHeroClip Clip);
 	double PivotAheadSec(const FMurimHeroClipSet& Clips, EMurimHeroClip Clip) const;
+	double JogTailSec(const FMurimHeroClipFact& Fact, int32 Side, double Rate) const;
+	double SprintPivotAheadSec(const FMurimHeroClipSet& Clips, EMurimHeroClip Clip) const;
 	EMurimHeroClip PivotFor(const FMurimHeroClipSet& Clips, EMurimHeroGait Gait, bool bLeftFoot) const;
 	void ChoosePivot(const FMurimHeroClipSet& Clips, const FMurimHeroMotion& Motion, double Dt);
 	void RiseInJogPivot(const FMurimHeroClipSet& Clips, EMurimHeroClip Clip);
@@ -177,9 +181,11 @@ private:
 	void PlanByClip(const FMurimHeroClipSet& Clips, double Dt);
 	double MostContactCm(const FLoopStep& Step, double Stretch) const;
 	void PlanLoopFoot(const FMurimHeroClipSet& Clips, const FMurimHeroMotion& Motion, int32 Side);
+	double TreadAdjustmentCm(const FMurimHeroMotion& Motion, int32 Side, double StreetSpeed, double LeftSec) const;
 	FLoopStep MixSteps(const FMurimHeroClipSet& Clips, int32 Side) const;
 	void PlanClipSwing(const FMurimHeroClipSet& Clips, int32 Side, const FClipSpan& Span, double Dt);
 	/** Whether the foot stands, this far after its strike. Ground is the share of the stride the clips keep it down. */
+	void CarryOverTread(FContact& Contact, bool bStruck, double Since, double RealStrideCm) const;
 	bool FollowContact(FContact& Contact, double Since, double Ground, double RealStrideCm, double MostCm) const;
 	void SwingIntoLoop(const FMurimHeroClipSet& Clips, int32 Side, double LiftSec, double Dt);
 	/** A foot still in the air when a clip begins does not come down for a contact that is nearly over. */
@@ -187,9 +193,10 @@ private:
 	bool IsLastOfJog(int32 Side, const FClipSpan& Span) const;
 	bool ComesDown(int32 Side, const FClipSpan& Span, double Time01, double DurationSec);
 	FClipSpan SpanFor(const FMurimHeroClipSet& Clips, const FMurimHeroClipFact& Fact, int32 Side, double Time01);
-	double ClipStandsFor(const FMurimHeroClipFeet& Feet, int32 Side, const FClipSpan& Span, double ByClipSec) const;
+	double RoomToLift(const FMurimHeroClipSet& Clips, int32 Side, const FClipSpan& Span) const;
+	double ClipStandsFor(const FMurimHeroClipSet& Clips, int32 Side, const FClipSpan& Span, double ByClipSec) const;
 	bool StandsThrough(const FMurimHeroClipFact& Fact, int32 Side) const;
-	bool StepsByItself(int32 Side, const FClipSpan& Span);
+	double PivotReach(const FMurimHeroClipFact& Fact, int32 Side) const;
 	void PlanClipFoot(const FMurimHeroClipSet& Clips, int32 Side, double Dt);
 
 	FMurimHeroScore Score;
@@ -201,7 +208,6 @@ private:
 	double SkipUntil[2] = {0.0, 0.0}; // Clip time before which a foot caught in mid swing stays in the air
 	double DownFrom[2] = {0.0, 0.0};  // The same for a foot that was still in the air as the clip began
 	double DownBy[2] = {0.0, 0.0};
-	bool bCatches[2] = {false, false};
 	double SkipFrom[2] = {0.0, 0.0};
 	double IdleSec = 0.0;
 	double NextShiftSec = 0.0;
