@@ -21,13 +21,25 @@ def channel(slot, map_name, component):
 
 class MineralTests(unittest.TestCase):
     def test_high_grains_keep_their_polish_after_filtering(self):
-        # Average height and roughness independently. Premultiplication would weight the channels by height.
+        # Average height and roughness independently. Premultiplication would weight the channels by height. Measure
+        # height from its surroundings, because the sole polishes the grain and not the high side of a slab.
         for slot in ("Stone_Paver", "Stone_Step", "Stone_Pale"):
             with self.subTest(slot=slot):
-                h = np.asarray(channel(slot, "D", "A").reduce(8))
-                rough = np.asarray(channel(slot, "ORM", "G").reduce(8))
+                h = channel(slot, "D", "A")
+                broad = h.reduce(32).resize((h.width // 4, h.height // 4), Image.BICUBIC)
+                h = np.asarray(h.reduce(4), float) - np.asarray(broad, float)
+                rough = np.asarray(channel(slot, "ORM", "G").reduce(4), float)
                 low, high = np.quantile(h, (.25, .75))
                 self.assertLess(rough[h >= high].mean(), rough[h <= low].mean() - 4)
+
+    def test_polish_does_not_lie_in_clouds(self):
+        # Patches of polish a hand wide show in low sun as pale smudges on every step and paver.
+        for slot, metres in (("Stone_Paver", 2.0), ("Stone_Step", 1.6), ("Stone_Pale", 1.4)):
+            with self.subTest(slot=slot):
+                rough = channel(slot, "ORM", "G")
+                cells = round(metres / .06)
+                broad = np.asarray(rough.resize((cells, cells), Image.BOX), float)
+                self.assertLess(broad.std(), 2.5)
 
     def test_dressed_stone_and_trodden_earth_have_no_grain(self):
         # Torn, slate-like relief once ran the same way through every slab. Compare slopes a centimetre wide along both axes.

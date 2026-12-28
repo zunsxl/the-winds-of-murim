@@ -48,6 +48,12 @@ def pits(t: Tile, spacing, radius, keep, soft=.5):
     return (1 - ss(r * (1 - soft), r, c["d"])) * (c["rnd"][..., 0] < keep), c
 
 
+def pores(t: Tile, spacing, radius):
+    """Small, shallow and uneven pits. A few deep round ones make a constellation that comes back on every slab."""
+    pit, c = pits(t, spacing, radius, .30, .9)
+    return pit * (.25 + .75 * c["rnd"][..., 2]) * ss(-1.1, .9, t.noise(.10, .02, 1.1))
+
+
 def flake_field(t: Tile, scale=.09):
     """0..1. Low values break away first. Loss creeps out along a crack network in angular chips, so an exposed area has
     fingers and islands instead of a round outline."""
@@ -219,10 +225,10 @@ def scuffs(t: Tile, count=520):
     for _ in range(count):
         cu, cv = t.rng.random(2) * t.size
         length = t.rng.uniform(.024, .16)
-        angle = t.rng.normal(0., .38) + t.rng.integers(2) * np.pi / 2
+        angle = t.rng.uniform(0, np.pi)
         cs, sn = np.cos(angle), np.sin(angle)
         spacing = t.rng.uniform(.002, .006)
-        for j in range(t.rng.integers(2, 6)):
+        for j in range(t.rng.integers(1, 3)):                    # a comb of equal strokes is a motif the eye finds on every slab
             offset = j * spacing + t.rng.normal(0, .001)
             half = length * t.rng.uniform(.25, .55)
             width = t.rng.uniform(.0006, .0018)
@@ -230,7 +236,7 @@ def scuffs(t: Tile, count=520):
             s = (u * cs + v * sn) / half
             q = v * cs - u * sn + t.rng.uniform(-.002, .002) * s
             cut = sat((width - np.abs(q)) / t.dx + .5) * ss(1, .38, np.abs(s))
-            marks[ix] = np.maximum(marks[ix], cut * t.rng.uniform(.25, 1.0))
+            marks[ix] = np.maximum(marks[ix], cut * t.rng.uniform(.15, .8))
     grit = t.noise(.011, .0025, .5, stretch=2.1)
     return sat(marks * (1.0 + .24 * grit) + .34 * t.blur(marks, .003))
 
@@ -249,23 +255,24 @@ def dressed(t: Tile, scale, keep):
 
 def stone_paver():
     t = Tile("Stone_Paver", 2048, (2.0, 2.0))
-    roll, shell = dressed(t, .127, .24)
-    pit, _ = pits(t, .016, .0030, .30)
+    roll, shell = dressed(t, .127, .10)
+    pit = pores(t, .010, .0021)
     chip = ss(1.25, 2.0, t.noise(.026, .004, .8)) * ss(-.2, 1.5, t.noise(.14, .024, 1.2) - .4 * roll)
     fine = t.noise(.006, .0016, .6)
     tooth = t.noise(.017, .003, .5)
     chisel = tooling(t, .013, .0011, .10, .4, 1.5)               # short strokes, taken from every side of the slab
     face = .0016 * t.noise(.29, .045, 1.6) + .0007 * roll + .00026 * tooth + .8 * chisel
-    # Lapping truncates the ridges. Chips and tool marks stay rough in the hollows.
-    crest = -t.cavity(face, .020)
-    polish = ss(-.86, 1.15, crest + .33 * t.noise(.09, .016, 1.1))
-    h = face - .0006 * np.maximum(crest, 0) * polish + .00015 * fine * (1 - .53 * polish)
-    h -= .0015 * pit + .0015 * chip + .0021 * shell
+    # Lapping truncates the ridges. Chips and tool marks stay rough in the hollows. Take the crests from the fine relief
+    # alone: polish that follows the roll of the slab lies on it in the sun as soft clouds a hand wide.
+    crest = -t.cavity(.00026 * tooth + .8 * chisel, .007)
+    polish = ss(-1.55, 1.85, crest)
+    h = face - .00010 * np.maximum(crest, 0) * polish + .00015 * fine * (1 - .53 * polish)
+    h -= .0008 * pit + .0015 * chip + .0012 * shell
     cool, warm = rgb(.091, .097, .101), rgb(.110, .107, .097)
     c = mix(cool, warm, sat(.42 + .20 * t.noise(.12, .005, .6)))
     c *= (1 + .070 * fine + .022 * tooth + .050 * (polish - .5))[..., None]
     c = mix(c, rgb(.078, .068, .054), .30 * sat(.4 * t.cavity(h, .010)))   # silt left in hollows
-    c *= (1 - .35 * pit - .12 * chip - .10 * shell)[..., None]
+    c *= (1 - .20 * pit - .12 * chip - .05 * shell)[..., None]
     r = sat(.815 - .164 * polish + .055 * chip + .062 * pit + .045 * shell + .031 * fine)
     save(t, c, h, r, ao=t.ao(h, (.003, .010, .03), 1.1), metal=scuffs(t))
 
@@ -297,22 +304,24 @@ def tooling(t: Tile, pitch, depth, patch=.13, angle=.35, spread=.16):
 
 def stone_step():
     t = Tile("Stone_Step", 2048, (1.6, 1.6))
-    tool = tooling(t, .011, .0016)
+    tool = tooling(t, .011, .0011, spread=.42)
     a, b = grains(t, .0030)
-    roll, shell = dressed(t, .09, .13)
-    pit, _ = pits(t, .019, .0035, .32)
+    roll, shell = dressed(t, .09, .05)
+    pit = pores(t, .011, .0023)
     fine = t.noise(.005, .0015, .5)
     face = .0014 * t.noise(.25, .04, 1.6) + .0006 * roll
     # Stone is rubbed smoother on proud grains. The shader adds wear only where the foot actually lands.
-    rub = ss(-1.25, .95, .34 * t.noise(.18, .016, 1.1) - t.cavity(face, .026))
+    # The proud grains are a centimetre or two wide. A broader pattern reads as smudges in the sheen of a dry step.
+    tooth = t.noise(.017, .003, .5)
+    rub = ss(-2.0, 1.7, -t.cavity(tooth, .007))
     cut = tool * (1 - .66 * rub)
-    h = face + cut + .00012 * fine * (1 - .55 * rub) - .0014 * pit - .0016 * shell + .00012 * (a[..., 1] - .5)
-    c = mix(rgb(.112, .117, .117), rgb(.156, .151, .142), sat(.42 + .06 * roll + .18 * t.noise(.11, .005, .6)))
+    h = face + .00022 * tooth + cut + .00012 * fine * (1 - .55 * rub) - .0008 * pit - .0009 * shell + .00012 * (a[..., 1] - .5)
+    c = mix(rgb(.112, .117, .117), rgb(.156, .151, .142), sat(.42 + .18 * t.noise(.11, .005, .6)))
     c *= .90 + .20 * a[..., :1]
     c = mix(c, rgb(.060, .060, .058), .45 * (a[..., 2] > .94))  # biotite
     c = mix(c, rgb(.26, .25, .23), .34 * (b[..., 0] > .88))  # feldspar
-    c = mix(c, rgb(.094, .077, .056), .67 * sat(-cut / .0016) + .26 * sat(t.cavity(h, .012) * .5))
-    c *= (1 - .40 * pit - .10 * shell)[..., None]
+    c = mix(c, rgb(.094, .077, .056), .30 * sat(-cut / .0011) + .26 * sat(t.cavity(h, .012) * .5))
+    c *= (1 - .22 * pit - .05 * shell)[..., None]
     r = sat(.785 - .176 * rub + .03 * fine + .06 * pit + .04 * shell - 40 * cut)
     save(t, c, h, r, ao=t.ao(h, (.003, .010), 1.1), metal=scuffs(t, 330))
 
@@ -345,18 +354,18 @@ def stone_ashlar():
 
 def stone_pale():
     t = Tile("Stone_Pale", 1024, (1.4, 1.4))
-    roll, shell = dressed(t, .125, .13)
+    roll, shell = dressed(t, .125, .05)
     fine = t.noise(.006, .0028, .5)
-    tool = tooling(t, .011, .0008, .16, .2, .1)
-    pit, _ = pits(t, .022, .0040, .30)
+    tool = tooling(t, .011, .0006, .16, .2, .4)
+    pit = pores(t, .013, .0028)
     fos, fc = pits(t, .05, .011, .22, .3)
     ring = fos * (.5 + .5 * np.sin(fc["d"] * 1900))
-    h = .0010 * t.noise(.3, .04, 1.6) + tool - .0015 * pit + .0005 * roll - .0014 * shell + .0004 * ring + .0001 * fine
+    h = .0010 * t.noise(.3, .04, 1.6) + tool - .0009 * pit + .0005 * roll - .0009 * shell + .0004 * ring + .0001 * fine
     c = mix(rgb(.251, .231, .203), rgb(.333, .325, .298), sat(.5 + .17 * roll + .10 * t.noise(.05, .006, .7)))
     c = mix(c, rgb(.222, .203, .171), .5 * fos * (.4 + .6 * ring) + .4 * pit)
     c = mix(c, rgb(.180, .172, .158), .28 * ss(.2, 1.8, t.noise(.08, .004, .7)))
     c = c * (1 + .04 * fine[..., None])
-    r = sat(.69 + .035 * fine + .08 * pit + .028 * t.cavity(h, .018))
+    r = sat(.69 + .035 * fine + .08 * pit + .028 * t.cavity(h, .006))
     save(t, c, h, r, metal=scuffs(t, 250))
 
 

@@ -205,7 +205,7 @@ float dist = distance(P, Cam);
 // A wall asks for the air a step in front of it, not for its own column.
 float2 airAt = P.xy + Ng.xy*38.;
 #if SJ_GROUND
-airAt += (M2.rg - .5)*36.*up;                                        // drips and wind carry the edge of a dry strip about on the ground
+airAt += (M2.rg - .5)*20.*up;                                        // drips and wind carry the edge of a dry strip about on the ground
 #endif
 float2 roofUV = airAt/60000. + .5;
 float mapped = step(max(abs(roofUV.x - .5), abs(roofUV.y - .5)), .498);
@@ -404,7 +404,7 @@ scour *= smoothstep(.48, .64, VC.r)*(1. - smoothstep(.14, .26, VC.b));
 alb *= 1. + scour*lerp(.68, 1., H);
 // Scuffs lie in the free blue channel of the packed map, and only show underfoot.
 float scuff = ORM.b*laidStone*trod;
-alb = lerp(alb, alb*1.5 + .012, scuff*.55);
+alb = lerp(alb, alb*1.5 + .012, scuff*.40);
 rough += scuff*.10;
 #endif
 
@@ -418,7 +418,7 @@ float treadFace = laidStone*smoothstep(.78, .98, up);
 float pore = saturate((.64 - H)*.94 + (1. - ao)*1.9);
 float tuftGrain = (M2.r - .5)*.085 + (De.b - .5)*saturate(1. - dist/500.)*.38;
 float scrub = smoothstep(.12, .56, VC.g)*(1. - .62*pore);
-bedAt += treadFace*(tuftGrain + .11*pore - .052 - .20*scrub);
+bedAt += treadFace*(tuftGrain + .11*pore - .008 - .20*scrub);
 #endif
 float mk = smoothstep(1.02 - mo*1.08, 1.24 - mo*1.08, bedAt)*step(.02, mo);
 #if SJ_GROUND
@@ -468,7 +468,8 @@ float3 deep = alb*alb/(max(dot(alb, float3(.3, .55, .15)), .02) + .001);
 #if SJ_GROUND
 // Open ground receives up to twice the light of ground under a roof. The stone has to lose more than that before it reads as wet.
 soak = lerp(soak, wet, saturate(Slab*1.2));                          // laid stone in the open is soaked through
-alb = lerp(alb, lerp(alb, deep, .35)*.32, soak);
+// Moss between loose stones dries from the top and stays a dull green. As dark as soaked stone it looked like scraps of black leaf.
+alb = lerp(alb, lerp(alb, deep, .35*(1. - mk))*lerp(.32, .52, mk*(1. - laidStone)), soak);
 #else
 alb = lerp(alb, lerp(alb, deep, .35)*.46, soak*.86);
 #endif
@@ -536,7 +537,7 @@ float basin = M1.a*.66 + M2.a*.22 + H*.05;
 // on the laid flags and the grit between them. Raise the bed a little to compensate
 // for the dished path below. Leave cut drains at their own depth.
 float plain = 1. - smoothstep(0., .34, DrainDepth);
-basin += (.034 + .135*(M2.g - .5) + .052*(M2.b - .5))*plain;
+basin += (.034 + .110*(M2.g - .5) + .012*(M2.b - .5))*plain;
 // Only a cut drain should collect a ribbon of water. Grime on the edge of every slab and the gravel beneath
 // it also paint R above .42, even at the top of a crown. Let those take water from the basin alone.
 float gutter = smoothstep(.42, .58, VC.r)*DrainDepth;
@@ -544,7 +545,8 @@ float gutter = smoothstep(.42, .58, VC.r)*DrainDepth;
 // shallow margin. On an arris the grit, bevel and stone must share a waterline.
 float flag = plain*laidStone*smoothstep(.988, .999, up)*(1. - smoothstep(.24, .44, VC.r));
 float dish = smoothstep(.18, .58, VC.g);
-float nudge = .02*laid*(1. - plain) + flag*(.055*laid + .058*dish + .115*(.5 - H));
+// Keep the lean on the grain small. Any stronger, it tears the margin of a pool into pale flakes like spilled flour.
+float nudge = .02*laid*(1. - plain) + flag*(.055*laid + .058*dish + .050*(.5 - H));
 float deepness = Puddle*.50*level + gutter + nudge - basin - .06;
 deepness = min(deepness, Puddle*1.5 - .06);                          // no rain, no pools, whatever the lean
 float pool = catchment*smoothstep(.0, .13, deepness)*(1. - mk*.2);
@@ -880,6 +882,12 @@ OSpec = Gloss*lerp(1., .55, wet)*lerp(1., .22, away);                           
 float day = smoothstep(-.30, -.13, SunDir.z);
 c = lerp(dot(c, float3(.25, .60, .15)).xxx*float3(.86, .98, 1.10), c, lerp(.42, 1., day));
 float lie = smoothstep(.30, .80, VN.z)*Snow*expo;
+// Every blade of a tuft carries an upward normal, so by that alone it would be white from root to tip. Ask the card itself:
+// snow lies along the part that has bent over and catches on the tips, and the standing stems keep their colour.
+float3 card = cross(ddx(P), ddy(P));
+float flat_ = abs(card.z)/max(length(card), 1e-6);
+float tip = 1. - saturate(VC.b*2.6);
+lie *= lerp(1., smoothstep(.17, .77, .62*flat_ + .52*tip*tip + (M.r - .5)*.18 + (ORM.r - .5)*.16), Stand);
 float white = smoothstep(.15, .75, lie + (M.g - .5)*.35*Snow);      // whole sprays carry it, not specks
 c = lerp(c, float3(.72, .76, .82), white*.88);
 ORough = lerp(ORough, .75, white);
@@ -908,7 +916,7 @@ def m_leaf():
            "ORM": (g.tex("Packed", "T_Leaf_Broad_ORM", uv, "MASKS"), "RGB"), "M": (mac, "RGB"), "UV": uv, "VC": g.rgba(g.node("VertexColor")),
            "VN": g.node("VertexNormalWS"), "Dry": g.dry(), "Wet": g.mpc("Wetness"), "Snow": g.mpc("SnowCover"), "Frost": g.mpc("FrostLevel"),
            "Tint": g.mpc("SeasonalFoliageTint"), "Bare": g.mpc("DeciduousBareness"), "Season": g.scalar("Season", .5), "Fall": g.scalar("Fall", 0),
-           "Through": g.scalar("Through", 1), "Gloss": g.scalar("Gloss", .35), "SunDir": g.mpc("SunDirection"),
+           "Through": g.scalar("Through", 1), "Gloss": g.scalar("Gloss", .35), "Stand": g.scalar("Stand", 0), "SunDir": g.mpc("SunDirection"),
            "P": P, "Cam": g.node("CameraPositionWS"), "Side": g.node("TwoSidedSign")}
     k = g.code("Leaf", 3, ins, LEAF, dict(OSpec=1, ORough=1, OAO=1, OThrough=3, OAlpha=1, ONormal=3))
     for src, prop in ((k, "BASE_COLOR"), ((k, "ORough"), "ROUGHNESS"), ((k, "OAO"), "AMBIENT_OCCLUSION"), ((k, "OThrough"), "SUBSURFACE_COLOR"),
@@ -969,6 +977,19 @@ OThrough *= 1. - tear;
 OGlow *= 1. - tear*.85;
 ODay *= 1. - tear*.85;
 #endif
+#if LANTERN_KIND
+// The lamp that stands for the flame also strikes the outside of the skin, and its light there is many times the glow of the
+// paper. An eye held close would adapt to it and see the fibres. Take that light back within arm's reach of a lit lantern.
+// From the street the skin keeps all of it.
+float held = (1. - smoothstep(180., 650., distance(P, Cam)))*smoothstep(.0, .75, Urban)*(1. - saturate(VC.b));
+#if defined(LUMEN_CARD_CAPTURE)
+held = 0.;                                                           // the room still gets its bounce
+#endif
+float skin = lerp(1., .002 + .018*pass_*pass_, held);
+c *= skin;
+OThrough *= skin;
+OSpec = .5*skin;                                                     // the sheen of the oil outshines a skin this dark
+#endif
 ONormal = N;
 return saturate(c);
 """
@@ -992,7 +1013,9 @@ def paper(name, lantern):
     if not lantern:
         ins["Vacant"] = g.vacant()
     ins.update(SunDir=g.mpc("SunDirection"), Cloud=g.mpc("CloudCoverage"), Rain=g.mpc("RainIntensity"), Daylight=g.scalar("Daylight", 0))
-    k = g.code("Paper", 3, ins, PAPER.replace("LANTERN_KIND", "1" if lantern else "0"), dict(ORough=1, OGlow=3, OThrough=3, ONormal=3, ODay=3))
+    k = g.code("Paper", 3, ins, PAPER.replace("LANTERN_KIND", "1" if lantern else "0"), dict(ORough=1, OGlow=3, OThrough=3, ONormal=3, ODay=3, **(dict(OSpec=1) if lantern else {})))
+    if lantern:
+        g.out((k, "OSpec"), "SPECULAR")
     for src, prop in ((k, "BASE_COLOR"), ((k, "ORough"), "ROUGHNESS"), ((k, "OThrough"), "SUBSURFACE_COLOR"),
                       ((k, "ONormal"), "NORMAL")):
         g.out(src, prop)
