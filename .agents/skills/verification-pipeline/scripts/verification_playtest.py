@@ -34,15 +34,20 @@ from typing import Any, Callable, Iterator
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 RELEASE_SCRIPTS = SCRIPT_DIR.parents[1] / "release-pipeline" / "scripts"
-if str(RELEASE_SCRIPTS) not in sys.path:
-    sys.path.insert(0, str(RELEASE_SCRIPTS))
+for _folder in (SCRIPT_DIR, RELEASE_SCRIPTS):
+    if str(_folder) not in sys.path:
+        sys.path.insert(0, str(_folder))
 
 import release_pipeline_flow as flow  # noqa: E402
 import release_pipeline_state as state_mod  # noqa: E402
+import verification_scope as scope_mod  # noqa: E402
 
 SCHEMA = 1
 GATE = "playtest"
 AUDIT_GATE = "art-audit"
+DEFAULT_DDC_DIR = "~/.t3/murim-ue-ddc"
+WARM_CACHE_DIRS = ("Binaries",)
+WARM_CACHE_FILES = ("Saved/Crossings/editor_build.json", "Saved/Crossings/inspected.txt")
 GAME_MAP = "/Game/Maps/L_ShuangjinCrossings"
 ENGINE = "tools/shuangjin/engine"
 HOOK_CPP = "Source/MurimGame/Private/Automation/MurimPlaytestHookSubsystem.cpp"
@@ -110,11 +115,27 @@ def kill_tree(proc: subprocess.Popen[bytes]) -> None:
         proc.wait(timeout=60)
 
 
-def run_logged(command: list[str], cwd: Path, log: Path, clock: Clock) -> tuple[int, str]:
+def _ddc_env(cwd: Path, extra_env: dict[str, str] | None = None) -> dict[str, str]:
+    env = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1", "PYTHONUNBUFFERED": "1", "PYTHONIOENCODING": "utf-8"}
+    if extra_env:
+        env.update(extra_env)
+    has_ddc = any(key.upper() == "UE-LOCALDATACACHEPATH" and value.strip() for key, value in env.items())
+    if not has_ddc:
+        local_env = cwd / ".env.local"
+        if local_env.is_file():
+            ddc = read_env(local_env).get("TWOM_UE_DDC_DIR", "").strip()
+            if ddc:
+                env["UE-LocalDataCachePath"] = ddc.replace("/", "\\") if os.name == "nt" else ddc
+    return env
+
+
+def run_logged(
+    command: list[str], cwd: Path, log: Path, clock: Clock, extra_env: dict[str, str] | None = None
+) -> tuple[int, str]:
     """Exit code and output. Raises TimeUp after killing the whole tree."""
     log.parent.mkdir(parents=True, exist_ok=True)
     limit = clock.left()
-    env = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1", "PYTHONUNBUFFERED": "1", "PYTHONIOENCODING": "utf-8"}
+    env = _ddc_env(cwd, extra_env)
     with log.open("wb") as out:
         proc = subprocess.Popen(
             command, cwd=cwd, stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT, env=env,
@@ -193,10 +214,75 @@ def require_host(repo: Path, checkout: Path, min_free_gb: float) -> Path:
     return env_file
 
 
-def prepare_checkout(repo: Path, checkout: Path, sha: str, env_file: Path, clock: Clock) -> None:
+def _cache_cfg(cfg: dict[str, Any] | None) -> dict[str, Any]:
+    if not isinstance(cfg, dict):
+        return {}
+    night = cfg.get("verificationPipeline", cfg)
+    cache = night.get("cache") if isinstance(night, dict) else None
+    return cache if isinstance(cache, dict) else {}
+
+
+def seed_warm_caches(repo: Path, checkout: Path, env_file: Path, *, enabled: bool = True) -> bool:
+    """Seed compiled binaries and receipts into a fresh checkout from the win mirror or main worktree."""
+    if not enabled or (checkout / "Binaries/Win64/UnrealEditor.modules").is_file():
+        return False
+    candidates: list[Path] = []
+    env = read_env(env_file) if env_file.is_file() else {}
+    if mirror := env.get("TWOM_WIN_MIRROR_DIR", "").strip():
+        candidates.append(Path(mirror).expanduser())
+    with contextlib.suppress(RuntimeError, OSError, IndexError):
+        candidates.append(main_worktree(repo))
+    target = checkout.resolve()
+    source = next(
+        (
+            cand for cand in candidates
+            if cand.is_dir() and cand.resolve() != target and (cand / "Binaries/Win64/UnrealEditor.modules").is_file()
+        ),
+        None,
+    )
+    if source is None:
+        return False
+    for folder in WARM_CACHE_DIRS:
+        if (src_dir := source / folder).is_dir():
+            shutil.copytree(src_dir, checkout / folder, dirs_exist_ok=True)
+    for rel in WARM_CACHE_FILES:
+        if (src_file := source / rel).is_file():
+            dst_file = checkout / rel
+            dst_file.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(src_file, dst_file)
+    return True
+
+
+def ensure_shared_ddc(cfg: dict[str, Any], checkout: Path, env_file: Path) -> Path:
+    """Resolve and create the persistent shared UE5 DDC directory and wire it into checkout/.env.local."""
+    env = read_env(env_file) if env_file.is_file() else {}
+    raw = env.get("TWOM_UE_DDC_DIR", "").strip() or str(_cache_cfg(cfg).get("ddcDir", "")).strip() or DEFAULT_DDC_DIR
+    ddc_dir = Path(raw).expanduser()
+    ddc_dir.mkdir(parents=True, exist_ok=True)
+    target_env = checkout / ".env.local"
+    if checkout.is_dir():
+        existing = read_env(target_env) if target_env.is_file() else {}
+        if not existing.get("TWOM_UE_DDC_DIR"):
+            prior = read_text(target_env)
+            prefix = "" if not prior or prior.endswith("\n") else "\n"
+            target_env.write_text(f"{prior}{prefix}TWOM_UE_DDC_DIR={ddc_dir.as_posix()}\n", encoding="utf-8", newline="\n")
+    return ddc_dir
+
+
+def _checkout_clean_at(checkout: Path, sha: str, clock: Clock) -> bool:
+    head = flow.git(checkout, "rev-parse", "HEAD", check=False, timeout=int(clock.left())).stdout.strip()
+    if head != sha:
+        return False
+    return not flow.git(checkout, "status", "--porcelain", check=False, timeout=int(clock.left())).stdout.strip()
+
+
+def prepare_checkout(
+    repo: Path, checkout: Path, sha: str, env_file: Path, clock: Clock, cfg: dict[str, Any] | None = None
+) -> None:
     """Put this commit with its real art into the checkout. Compiled modules and caches of the last night stay."""
     try:
-        if not (checkout / ".git").exists():
+        created = not (checkout / ".git").exists()
+        if created:
             if checkout.exists() and any(checkout.iterdir()):
                 raise HostProblem("The folder for the game checkout holds something else.")
             flow.git(repo, "worktree", "add", "--force", "--detach", "--no-checkout", str(checkout), sha)
@@ -204,9 +290,10 @@ def prepare_checkout(repo: Path, checkout: Path, sha: str, env_file: Path, clock
             raise HostProblem("The game checkout belongs to another repository.")
         own = Path(flow.git(checkout, "rev-parse", "--path-format=absolute", "--git-dir").stdout.strip())
         (own / "index.lock").unlink(missing_ok=True)  # We hold the checkout, so its owner is dead.
-        flow.git(checkout, "checkout", "--detach", "--force", sha, timeout=int(clock.left()), env={"GIT_LFS_SKIP_SMUDGE": "0"})
-        # A leftover source file would compile into a build that no commit contains.
-        flow.git(checkout, "clean", "-fdq", "--", "Source", "Config", "Content", "tools")
+        if created or not _checkout_clean_at(checkout, sha, clock):
+            flow.git(checkout, "checkout", "--detach", "--force", sha, timeout=int(clock.left()), env={"GIT_LFS_SKIP_SMUDGE": "0"})
+            # A leftover source file would compile into a build that no commit contains.
+            flow.git(checkout, "clean", "-fdq", "--", "Source", "Config", "Content", "tools")
         listed = flow.git(checkout, "lfs", "ls-files", timeout=int(clock.left())).stdout.splitlines()
     except subprocess.TimeoutExpired as exc:
         raise TimeUp("Git did not finish the game checkout in time.") from exc
@@ -218,6 +305,9 @@ def prepare_checkout(repo: Path, checkout: Path, sha: str, env_file: Path, clock
     if pointers:
         raise HostProblem(f"{len(pointers)} art files are still Git LFS pointers, for example {pointers[0]}.")
     shutil.copyfile(env_file, checkout / ".env.local")
+    cache_cfg = _cache_cfg(cfg)
+    seed_warm_caches(repo, checkout, env_file, enabled=bool(cache_cfg.get("warmBuildSeed", True)))
+    ensure_shared_ddc(cfg or {}, checkout, env_file)
 
 
 # ---------------------------------------------------------------------------
@@ -360,8 +450,11 @@ def python(*args: str) -> list[str]:
 class Game:
     """The checkout with one commit in it, and everything that this play writes."""
 
-    def __init__(self, checkout: Path, out: Path, preset: str, clock: Clock) -> None:
+    def __init__(
+        self, checkout: Path, out: Path, preset: str, clock: Clock, extra_env: dict[str, str] | None = None
+    ) -> None:
         self.checkout, self.out, self.preset, self.clock = checkout, out, preset, clock
+        self.extra_env: dict[str, str] = dict(extra_env or {})
         self.logs: list[str] = []
         self.minutes: dict[str, float] = {}
 
@@ -370,7 +463,7 @@ class Game:
         log = self.out / "logs" / f"{name}.log"
         self.logs[:] = dict.fromkeys([*self.logs, str(log)])
         try:
-            return run_logged(command, self.checkout, log, self.clock)
+            return run_logged(command, self.checkout, log, self.clock, extra_env=self.extra_env or None)
         finally:
             self.minutes[name] = round((time.monotonic() - started) / 60, 1)
 
@@ -463,21 +556,30 @@ def launch(game: Game, name: str, command: list[str], log_name: str) -> tuple[st
     return log, once
 
 
+def effective_stalled_minutes(clock: Clock) -> float:
+    """Scale hang silence detection to the playtest budget so real hangs always fire PT-HANG before timeout."""
+    if clock.minutes >= STALLED_MINUTES * 2:
+        return float(STALLED_MINUTES)
+    return max(3.0, min(float(STALLED_MINUTES), round(clock.minutes * 0.4, 1)))
+
+
 def judge_timeout(game: Game, log: str) -> None:
     """A game that hangs is the commit's fault. A slow or busy host is not."""
     waiting = max(log.rfind("Waiting for render data"), log.rfind("[dcc] waiting"))
     playing = log.rfind(f"Load map complete {GAME_MAP}")
-    if playing > waiting and game.minutes_silent() >= STALLED_MINUTES:
+    stalled = effective_stalled_minutes(game.clock)
+    if playing > waiting and game.minutes_silent() >= stalled:
         raise BrokenCommit("The game hangs.", [finding(
-            "PT-HANG", "CRITICAL", "", f"The city was loaded, then the game gave no sign of life for {STALLED_MINUTES} minutes: "
+            "PT-HANG", "CRITICAL", "", f"The city was loaded, then the game gave no sign of life for {stalled:g} minutes: "
             + quote(" | ".join(log.splitlines()[-4:]), game.checkout), "Find the loop or the wait that never ends.")])
 
 
-def engine_tests(game: Game) -> list[dict[str, Any]]:
-    """The game's own C++ tests. A short walk says little about the rules underneath it."""
+def engine_tests(game: Game, test_filter: str = "Murim") -> list[dict[str, Any]]:
+    """The game's own C++ tests, optionally scoped to exact UE Automation filter prefixes."""
     if not (game.checkout / ENGINE / "tests.py").is_file():
-        return []
-    code, output = game.run("engine-tests", python(f"{ENGINE}/tests.py", "--log", "tests.log"))
+        raise HostProblem(f"The C++ test runner {ENGINE}/tests.py is missing from the game checkout.")
+    effective_filter = (test_filter or "Murim").strip() or "Murim"
+    code, output = game.run("engine-tests", python(f"{ENGINE}/tests.py", effective_filter, "--log", "tests.log"))
     log = game.keep_log("tests.log")
     if not code:
         return []
@@ -520,20 +622,33 @@ def inspect_map(game: Game) -> list[dict[str, Any]]:
 # ---------------------------------------------------------------------------
 
 
-def changed_districts(changed: list[str]) -> list[str]:
-    """Districts that the changed files name. Character files use the same letters for people."""
-    named = {f"D{n}" for path in changed if "/Characters/" not in path for n in re.findall(r"(?<![A-Za-z0-9])D([1-6])(?![0-9])", path)}
-    return sorted(named)
+changed_districts = scope_mod.changed_districts
 
 
-def pick_views(cfg: dict[str, Any], known: dict[str, list[str]], changed: list[str], day: int, quick: bool) -> list[str]:
+def pick_views(
+    cfg: dict[str, Any],
+    known: dict[str, list[str]],
+    changed: list[str],
+    day: int,
+    quick: bool,
+    scope: dict[str, Any] | None = None,
+) -> list[str]:
     """The fixed tour, the districts that changed, then a slice of all other views that moves on every night."""
     names = [*known["walk"], *known["studies"]]
     tour = [view for view in cfg["tourViews"] if view in names]
-    near = [view for district in changed_districts(changed)
+    districts = changed_districts(changed)
+    near = [view for district in districts
             for view in [name for name in known["walk"] if f"-{district}-" in name][:VIEWS_PER_DISTRICT]]
     if quick:
         return list(dict.fromkeys([*tour[:QUICK_TOUR], *near[:QUICK_CHANGED]]))
+    scoped_max = cfg.get("diffScopedMaxViews")
+    if scoped_max and districts:
+        effective = scope if scope is not None else scope_mod.analyze_diff_scope(
+            changed, quick=quick, configured_conditions=cfg.get("conditions", ("noon", "rain")),
+        )
+        if not effective.get("globalVisualChange", True):
+            limit = min(int(cfg["maxViews"]), int(scoped_max))
+            return list(dict.fromkeys([*near, *tour]))[:limit]
     chosen = list(dict.fromkeys([*tour, *near]))
     rest, count = [name for name in names if name not in chosen], int(cfg["rotatingViews"])
     if rest and count:
@@ -552,17 +667,26 @@ def list_views(game: Game) -> dict[str, list[str]]:
     return known
 
 
-def take_stills(game: Game, views: list[str], conditions: list[str], folder: str = "stills") -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
-    """Captures and findings. Pictures that the capture tool rejects are kept too, because they show the defect."""
+def _clear_stills(
+    game: Game, views: list[str], conditions: list[str]
+) -> tuple[dict[tuple[str, str], Path], dict[tuple[str, str], Path]]:
     ready = {(v, c): game.checkout / SHOTS / "crossings" / game.preset / f"{v}__{c}.png" for v in views for c in conditions}
     raw = {(v, c): game.checkout / SHOTS / f"XC-{game.preset}-{v}__{c}.png" for v in views for c in conditions}
     for path in (*ready.values(), *raw.values()):
         path.unlink(missing_ok=True)
-    command = python(f"{ENGINE}/capture.py", "--views", ",".join(views), "--conditions", ",".join(conditions), "--preset", game.preset)
-    log, findings = launch(game, folder, command, f"capture-{game.preset}.log")
-    findings += log_findings(log, game.checkout)
-    refused = dict(re.findall(r"^XC-\w+?-(\S+)\.png: (.+)$", read_text(game.out / "logs" / f"{folder}.log"), re.MULTILINE))
+    return ready, raw
+
+
+def _collect_stills(
+    game: Game,
+    ready: dict[tuple[str, str], Path],
+    raw: dict[tuple[str, str], Path],
+    folder: str,
+    log_name: str,
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    refused = dict(re.findall(r"^XC-\w+?-(\S+)\.png: (.+)$", read_text(game.out / "logs" / f"{log_name}.log"), re.MULTILINE))
     captures: list[dict[str, Any]] = []
+    findings: list[dict[str, Any]] = []
     for (view, condition), source in ready.items():
         name = f"{view}__{condition}"
         source = source if source.is_file() else raw[view, condition]
@@ -578,6 +702,16 @@ def take_stills(game: Game, views: list[str], conditions: list[str], folder: str
                                     f"The capture check refuses {name}: {quote(refused[name], game.checkout)}",
                                     "Find out whether the camera, a door or the weather is wrong.", [str(kept)]))
     return captures, findings
+
+
+def take_stills(game: Game, views: list[str], conditions: list[str], folder: str = "stills") -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """Captures and findings. Pictures that the capture tool rejects are kept too, because they show the defect."""
+    ready, raw = _clear_stills(game, views, conditions)
+    command = python(f"{ENGINE}/capture.py", "--views", ",".join(views), "--conditions", ",".join(conditions), "--preset", game.preset)
+    log, findings = launch(game, folder, command, f"capture-{game.preset}.log")
+    findings += log_findings(log, game.checkout)
+    captures, still_findings = _collect_stills(game, ready, raw, folder, folder)
+    return captures, findings + still_findings
 
 
 def keep_picture(source: Path, target: Path) -> Path:
@@ -750,8 +884,7 @@ def walk_steps(hero: dict[str, Any], camera: dict[str, Any], preset: str) -> Wal
     return walk
 
 
-def play_walk(game: Game) -> tuple[list[dict[str, Any]], list[dict[str, Any]], dict[str, Any]]:
-    """Captures, findings and the measured walk."""
+def _prepare_walk(game: Game) -> tuple[Walk, Path]:
     data = game.checkout / "Content/Data"
     try:
         walk = walk_steps(state_mod.load_json(data / "HeroMovement.json"), state_mod.load_json(data / "HeroCamera.json"), game.preset)
@@ -767,15 +900,11 @@ def play_walk(game: Game) -> tuple[list[dict[str, Any]], list[dict[str, Any]], d
     })
     for old in (game.checkout / SHOTS).glob("XC-walk-*"):
         old.unlink()
-    arguments = [
-        GAME_MAP, "-game", f"-PlaytestScript={script.relative_to(game.checkout).as_posix()}", "-ForceSeed=20260101",
-        "-MurimPlaytestIni=Saved/Playtest/verification_walk.ini", "-RenderOffscreen", "-Windowed", f"-ResX={width}",
-        f"-ResY={height}", "-ForceRes", "-nosound", "-unattended", "-usefixedtimestep", f"-fps={FPS}", "-Deterministic",
-        "-devlog", "-stdout", "-FullStdOutLogOutput", f"-PlaytestRunId={uuid.uuid4().hex}",
-    ]
-    log, findings = launch(game, "walk", python("-c", LAUNCH, json.dumps(arguments), "walk.log", SCRIPT_PASS), "walk.log")
-    findings += log_findings(log, game.checkout)
-    captures, records = [], []
+    return walk, script
+
+
+def _collect_walk(game: Game, walk: Walk) -> tuple[list[dict[str, Any]], list[dict[str, Any]], dict[str, Any]]:
+    captures, findings, records = [], [], []
     for shot in walk.shots:
         source = game.checkout / SHOTS / f"XC-walk-{shot['name']}.png"
         if not source.is_file():
@@ -789,6 +918,52 @@ def play_walk(game: Game) -> tuple[list[dict[str, Any]], list[dict[str, Any]], d
         records.append({**shot, "file": str(kept), "meta": json.loads(side.read_text(encoding="utf-8-sig")) if side.is_file() else {}})
     measured, problems = judge_walk(records)
     return captures, findings + problems, measured
+
+
+def play_walk(game: Game) -> tuple[list[dict[str, Any]], list[dict[str, Any]], dict[str, Any]]:
+    """Captures, findings and the measured walk."""
+    walk, script = _prepare_walk(game)
+    _, width, height = PRESETS[game.preset]
+    arguments = [
+        GAME_MAP, "-game", f"-PlaytestScript={script.relative_to(game.checkout).as_posix()}", "-ForceSeed=20260101",
+        "-MurimPlaytestIni=Saved/Playtest/verification_walk.ini", "-RenderOffscreen", "-Windowed", f"-ResX={width}",
+        f"-ResY={height}", "-ForceRes", "-nosound", "-unattended", "-usefixedtimestep", f"-fps={FPS}", "-Deterministic",
+        "-devlog", "-stdout", "-FullStdOutLogOutput", f"-PlaytestRunId={uuid.uuid4().hex}",
+    ]
+    log, findings = launch(game, "walk", python("-c", LAUNCH, json.dumps(arguments), "walk.log", SCRIPT_PASS), "walk.log")
+    findings += log_findings(log, game.checkout)
+    captures, walk_findings, measured = _collect_walk(game, walk)
+    return captures, findings + walk_findings, measured
+
+
+def capture_supports_prepend(checkout: Path) -> bool:
+    """True when this checkout's capture.py supports --prepend-script for combined single-launch batches."""
+    capture_py = checkout / ENGINE / "capture.py"
+    return capture_py.is_file() and "--prepend-script" in read_text(capture_py)
+
+
+def play_walk_and_stills(
+    game: Game, views: list[str], conditions: list[str], folder: str = "stills"
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]], dict[str, Any]]:
+    """Run the hero walk and city stills in one single Unreal launch via capture.py --prepend-script."""
+    walk, script = _prepare_walk(game)
+    ready, raw = _clear_stills(game, views, conditions)
+    command = python(
+        f"{ENGINE}/capture.py",
+        "--views", ",".join(views),
+        "--conditions", ",".join(conditions),
+        "--preset", game.preset,
+        "--prepend-script", script.relative_to(game.checkout).as_posix(),
+    )
+    log, findings = launch(game, "walk-and-stills", command, f"capture-{game.preset}.log")
+    findings += log_findings(log, game.checkout)
+    walk_captures, walk_findings, measured = _collect_walk(game, walk)
+    still_captures, still_findings = _collect_stills(game, ready, raw, folder, "walk-and-stills")
+    return walk_captures + still_captures, findings + walk_findings + still_findings, measured
+
+
+_DEFAULT_PLAY_WALK = play_walk
+_DEFAULT_TAKE_STILLS = take_stills
 
 
 def judge_walk(records: list[dict[str, Any]]) -> tuple[dict[str, Any], list[dict[str, Any]]]:
@@ -860,34 +1035,137 @@ def result_path(run_dir: Path, label: str) -> Path:
     return run_dir / f"playtest-{label}.json"
 
 
+def _resolve_scope(
+    cfg: dict[str, Any], changed: list[str], quick: bool, scope: dict[str, Any] | None
+) -> dict[str, Any]:
+    if scope is not None:
+        return dict(scope)
+    settings = playtest_cfg(cfg)
+    return scope_mod.analyze_diff_scope(changed, quick=quick, configured_conditions=settings["conditions"])
+
+
+def _playtest_timeout(
+    cfg: dict[str, Any], settings: dict[str, Any], quick: bool, scope: dict[str, Any] | None = None
+) -> float:
+    night = cfg.get("verificationPipeline", cfg)
+    timeouts = night.get("timeouts") if isinstance(night, dict) else None
+    base = float(settings["timeoutMinutes"])
+    if isinstance(timeouts, dict):
+        heavy = scope_mod.is_heavy_cpp_scope(scope)
+        if quick:
+            key = "fullReverifyMinutes" if (heavy and timeouts.get("fullReverifyMinutes")) else "reverifyMinutes"
+        else:
+            key = "fullPlaytestMinutes" if (heavy and timeouts.get("fullPlaytestMinutes")) else "playtestMinutes"
+        if timeouts.get(key):
+            return min(base, float(timeouts[key]))
+    return base
+
+
+def _can_combine_walk_stills(checkout: Path) -> bool:
+    return (
+        play_walk is _DEFAULT_PLAY_WALK
+        and take_stills is _DEFAULT_TAKE_STILLS
+        and capture_supports_prepend(checkout)
+    )
+
+
+def _wire_ddc_env(cfg: dict[str, Any], checkout: Path, env_file: Path, game: Game) -> None:
+    if env_file.is_file():
+        ddc = ensure_shared_ddc(cfg, checkout, env_file)
+        game.extra_env["UE-LocalDataCachePath"] = str(ddc).replace("/", "\\") if os.name == "nt" else str(ddc)
+
+
+def _run_visual_steps(
+    game: Game,
+    settings: dict[str, Any],
+    changed: list[str],
+    quick: bool,
+    scope: dict[str, Any],
+    result: dict[str, Any],
+) -> None:
+    needs_walk = bool(scope.get("needsWalk", True))
+    needs_inspect = bool(scope.get("needsInspect", True))
+    needs_stills = bool(scope.get("needsStills", True))
+    views: list[str] = []
+    conditions = list(scope.get("stillsConditions") or [])
+    if needs_stills:
+        known = list_views(game)
+        views = pick_views(settings, known, changed, dt.date.today().toordinal(), quick, scope=scope)
+        if not conditions:
+            conditions = list(settings["conditions"])[:1 if quick else None]
+    if needs_walk and needs_stills and views and conditions and _can_combine_walk_stills(game.checkout):
+        # capture.py requires an up-to-date inspection stamp; inspect_map() short-circuits via IS_INSPECTED when warm.
+        refused = inspect_map(game)
+        result["findings"] += refused
+        if not refused:
+            captures, findings, result["walk"] = play_walk_and_stills(game, views, conditions)
+        else:
+            captures, findings, result["walk"] = play_walk(game)
+        result["captures"] += captures
+        result["findings"] += findings
+        return
+    if needs_walk:
+        captures, findings, result["walk"] = play_walk(game)
+        result["captures"] += captures
+        result["findings"] += findings
+    refused = inspect_map(game) if (needs_inspect or needs_stills) else []
+    result["findings"] += refused
+    if needs_stills and not refused and views and conditions:
+        captures, findings = take_stills(game, views, conditions)
+        result["captures"] += captures
+        result["findings"] += findings
+
+
 def play_commit(
-    cfg: dict[str, Any], repo: Path, sha: str, out: Path, changed: list[str], quick: bool, result: dict[str, Any]
+    cfg: dict[str, Any],
+    repo: Path,
+    sha: str,
+    out: Path,
+    changed: list[str],
+    quick: bool,
+    result: dict[str, Any],
+    scope: dict[str, Any] | None = None,
+    known_finding_ids: set[str] | None = None,
 ) -> None:
     """Fill the result step by step, so that a late failure keeps the pictures taken before it."""
     settings = playtest_cfg(cfg)
-    clock, checkout = Clock(float(settings["timeoutMinutes"])), Path(settings["checkout"]).expanduser()
+    effective_scope = _resolve_scope(cfg, changed, quick, scope)
+    result["scope"] = effective_scope
+    clock = Clock(_playtest_timeout(cfg, settings, quick, effective_scope))
+    checkout = Path(settings["checkout"]).expanduser()
     env_file = require_host(repo, checkout, float(settings["minFreeGb"]))
     game = Game(checkout, out, settings["preset"], clock)
     result["logs"], result["minutes"] = game.logs, game.minutes
+    needs_build = bool(effective_scope.get("needsBuild", True))
+    needs_cpp = bool(effective_scope.get("needsCppTests", True))
+    needs_walk = bool(effective_scope.get("needsWalk", True))
+    needs_stills = bool(effective_scope.get("needsStills", True))
+    cpp_filter = str(effective_scope.get("cppTestFilter") or "Murim")
     with checkout_lock(checkout, clock):
         started = time.monotonic()
         if (checkout / "tools/shuangjin/common/dcc.py").is_file():
             game.run("queue", python("-c", WAIT_FOR_ENGINE))  # An engine that a killed play left behind
-        prepare_checkout(repo, checkout, sha, env_file, clock)
+        prepare_checkout(repo, checkout, sha, env_file, clock, cfg=cfg)
+        _wire_ddc_env(cfg, checkout, env_file, game)
         game.minutes["checkout"] = round((time.monotonic() - started) / 60, 1)
-        build(game)
-        known = list_views(game)
-        views = pick_views(settings, known, changed, dt.date.today().toordinal(), quick)
-        captures, findings, result["walk"] = play_walk(game)
-        result["captures"] += captures
-        result["findings"] += findings
-        refused = inspect_map(game)
-        result["findings"] += refused
-        if not refused:
-            captures, findings = take_stills(game, views, list(settings["conditions"])[:1 if quick else None])
-            result["captures"] += captures
-            result["findings"] += findings
-        result["findings"] += engine_tests(game)
+        if needs_build or needs_walk or needs_stills or needs_cpp:
+            build(game)
+        if quick and needs_cpp:
+            cpp_findings = engine_tests(game, cpp_filter)
+            result["findings"] += cpp_findings
+            has_new_blocker = any(
+                f["severity"] in flow.BLOCKING
+                and (known_finding_ids is None or flow.finding_id(f) not in known_finding_ids)
+                for f in cpp_findings
+            )
+            if has_new_blocker:
+                result["fastFailed"] = True
+                result["visualStepsSkipped"] = bool(needs_walk or needs_stills)
+                result["status"] = "played"
+                return
+        _run_visual_steps(game, settings, changed, quick, effective_scope, result)
+        if not quick and needs_cpp:
+            result["findings"] += engine_tests(game, cpp_filter)
         result["status"] = "played"
 
 
@@ -897,7 +1175,17 @@ def unique_findings(findings: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return sorted(kept.values(), key=lambda f: (flow.SEVERITY_RANK[f["severity"]], f["check"], f["location"]))
 
 
-def play(cfg: dict[str, Any], repo: Path, sha: str, run_dir: Path, label: str, changed: list[str], quick: bool) -> dict[str, Any]:
+def play(
+    cfg: dict[str, Any],
+    repo: Path,
+    sha: str,
+    run_dir: Path,
+    label: str,
+    changed: list[str],
+    quick: bool,
+    scope: dict[str, Any] | None = None,
+    known_finding_ids: set[str] | None = None,
+) -> dict[str, Any]:
     """Play one commit. Always writes and returns a result, whatever happens."""
     target, out = result_path(run_dir, label), run_dir / "playtest" / label
     target.unlink(missing_ok=True)
@@ -909,21 +1197,41 @@ def play(cfg: dict[str, Any], repo: Path, sha: str, run_dir: Path, label: str, c
     try:
         if not state_mod.is_valid_sha(sha):
             raise ValueError("Expected a full commit hash.")
+        effective_scope = _resolve_scope(cfg, changed, quick, scope)
+        result["scope"] = effective_scope
+        if not effective_scope.get("needsPlaytest", True):
+            result.update(
+                status="skipped",
+                reason=str(effective_scope.get("reason") or "Skipped playtest (no game changes)."),
+                findings=[],
+                captures=[],
+                sheets=[],
+                minutes={"total": 0.0},
+                finishedAt=state_mod.iso_after(state_mod.utc_now()),
+            )
+            flow.write_json(target, result)
+            return result
         if out.exists():
             shutil.rmtree(out)
-        play_commit(cfg, repo, sha, out, changed, quick, result)
+        play_commit(
+            cfg, repo, sha, out, changed, quick, result,
+            scope=effective_scope, known_finding_ids=known_finding_ids,
+        )
     except BrokenCommit as exc:
         result.update(status="broken", reason=str(exc), findings=[*exc.findings, *result["findings"]])
     except (HostProblem, TimeUp) as exc:
-        # After the walk the game did run, and the audit can use what there is. A check of fixes has to be complete.
-        status, missing = ("played", "Part of the playtest is missing. ") if result["walk"] and not quick else ("unavailable", "")
-        result.update(status=status, reason=missing + str(state_mod.sanitize_inline_text(exc))[:1500])
+        # After the walk the game did run, and the audit can use what there is. Mark partial so the watermark
+        # does not advance past skipped C++ tests or stills. A check of fixes has to be complete.
+        partial = bool(result["walk"] and not quick)
+        status, missing = ("played", "Part of the playtest is missing. ") if partial else ("unavailable", "")
+        result.update(status=status, partial=partial, reason=missing + str(state_mod.sanitize_inline_text(exc))[:1500])
     except Exception as exc:  # The night goes on without a game. The reason must reach the report.
         result.update(status="unavailable", reason=str(state_mod.sanitize_inline_text(f"{type(exc).__name__}: {exc}"))[:1500])
     result["findings"] = unique_findings(result["findings"])
     with contextlib.suppress(Exception):
         result["sheets"] = contact_sheets(result["captures"], out)
     result["minutes"]["total"] = round((time.monotonic() - started) / 60, 1)
+    result["finishedAt"] = state_mod.iso_after(state_mod.utc_now())
     flow.write_json(target, result)
     return result
 
@@ -945,7 +1253,8 @@ def look(cfg: dict[str, Any], run_dir: Path, views: list[str], conditions: list[
     stamp = dt.datetime.now().strftime("%H%M%S")
     game = Game(checkout, run_dir / "playtest" / result["label"] / f"look-{stamp}", settings["preset"], clock)
     with checkout_lock(checkout, clock):
-        prepare_checkout(repo, checkout, result["sha"], env_file, clock)
+        prepare_checkout(repo, checkout, result["sha"], env_file, clock, cfg=cfg)
+        _wire_ddc_env(cfg, checkout, env_file, game)
         build(game)
         known = list_views(game)
         names = [*known["walk"], *known["studies"]]
@@ -961,20 +1270,37 @@ def look(cfg: dict[str, Any], run_dir: Path, views: list[str], conditions: list[
 # The art auditor
 # ---------------------------------------------------------------------------
 
-ART_FOLDERS = ("ArtSource/", "Staging/", "Content/", "docs/references/", "docs/atlas/")
+ART_FOLDERS = scope_mod.ART_FOLDERS
 SEVERITIES = ("CRITICAL", "HIGH", "MEDIUM", "LOW")
 TEXT_LIMITS = {"check": (3, 60), "message": (20, 1500), "fix": (10, 1000)}
 
 
+def _format_scope_lines(scope: dict[str, Any], timeouts: dict[str, Any]) -> str:
+    lines = [
+        f"- Diff scope: {scope.get('reason', 'Full scope.')}",
+        f"- Scope flags: playtest={scope.get('needsPlaytest', True)}, walk={scope.get('needsWalk', True)}, "
+        f"stills={scope.get('needsStills', True)}, districts={scope.get('changedDistricts') or 'all'}, "
+        f"conditions={scope.get('stillsConditions') or 'none'}",
+    ]
+    if audit_minutes := timeouts.get("artAuditMinutes"):
+        lines.append(f"- Strict time budget: finish and submit within {audit_minutes} minutes after the playtest ends.")
+    return "\n".join(lines)
+
+
 def write_auditor_brief(cfg: dict[str, Any], run_dir: Path, context: dict[str, Any]) -> dict[str, Any]:
     """What the coordinator passes to delegate_task for the agent that looks at the pictures."""
-    slot = cfg.get("verificationPipeline", cfg)["artAudit"]["auditor"]
+    night = cfg.get("verificationPipeline", cfg)
+    slot = night["artAudit"]["auditor"]
     role = read_text(Path(context["trustedRoot"]) / slot["rolePrompt"])
     if not role:
         raise ValueError(f"The role prompt {slot['rolePrompt']} is missing.")
     art = [path for path in context["changedFiles"] if path.startswith(ART_FOLDERS)]
     changed = run_dir / "changed-art.txt"
     state_mod.atomic_write_text(changed, "\n".join(art) + "\n")
+    conditions = night["artAudit"]["playtest"].get("conditions", ("noon", "rain"))
+    scope = context.get("scope") or scope_mod.analyze_diff_scope(context.get("changedFiles"), configured_conditions=conditions)
+    timeouts = night.get("timeouts") if isinstance(night.get("timeouts"), dict) else {}
+    scope_lines = _format_scope_lines(scope, timeouts)
     script, tools = context["script"], Path(__file__).resolve()
     brief = run_dir / "brief-art-auditor.md"
     state_mod.atomic_write_text(brief, f"""{role.rstrip()}
@@ -985,23 +1311,24 @@ def write_auditor_brief(cfg: dict[str, Any], run_dir: Path, context: dict[str, A
 - Repository at that commit, read-only for you: `{context['repo']}`
 - Changed art files, {len(art)} in all, one path a line: `{changed}`
 - Folder of this run: `{run_dir}`
+{scope_lines}
 
-1. The game is being played while you read this. Wait for it. Exit code 3 means that it still runs: call the same command
-   again, for up to three hours. Read the guides and inspect the changed source art meanwhile.
+1. Start inspecting `{changed}` (changed source art, previews, and guides) immediately while the playtest runs in the
+   background, then wait for the playtest to finish. Exit code 3 means it is still running: call the same command again.
 
    `python -B "{script}" wait --delegate --run-dir "{run_dir}" --stage playtest`
 
 2. Read `{run_dir / 'playtest-before.json'}`. `captures` lists the pictures, `sheets` the overviews, `walk` where she
-   stood, and `findings` what the machine found. Do not repeat those. With status `broken` or `unavailable`, judge
-   the pictures there are and the changed source art, and say so in the summary.
+   stood, and `findings` what the machine found. Do not repeat those. With status `skipped`, `broken`, or `unavailable`,
+   judge whatever pictures exist and the changed source art in `{changed}`, and say so in the summary.
 
 3. To see a place again, by another light or from another camera, name views and conditions of the capture tool. It
    takes some minutes and prints the new files. Run it in the background if your shell stops long commands.
 
    `python -B "{tools}" --config "{context['config']}" look --run-dir "{run_dir}" --repo "{context['repo']}" --views tower,shrine --conditions noon,night`
 
-4. Write your report as UTF-8 JSON to `{run_dir / 'art-audit-draft.json'}` and submit it. If it is refused, correct
-   what the message lists and submit again.
+4. Write your report as UTF-8 JSON to `{run_dir / 'art-audit-draft.json'}` and submit it promptly before the timeout.
+   If it is refused, correct what the message lists and submit again.
 
    `python -B "{script}" submit --run-dir "{run_dir}" --stage art-audit --file "{run_dir / 'art-audit-draft.json'}"`
 """)
@@ -1053,7 +1380,7 @@ def unseen_pictures(run_dir: Path, seen: Any, problems: list[str]) -> list[str]:
         problems.append("`pictures` must list the pictures you opened at full size.")
         return []
     result = run_dir / "playtest-before.json"
-    captures = state_mod.load_json(result)["captures"] if result.is_file() else []
+    captures = state_mod.load_json(result).get("captures", []) if result.is_file() else []
     opened = {os.path.normcase(os.path.normpath(name)) for name in seen}
     return [shot["file"] for shot in captures if os.path.normcase(os.path.normpath(shot["file"])) not in opened]
 
@@ -1092,11 +1419,15 @@ def submit_audit(run_dir: Path, file: Path) -> Path:
 
 def cmd_play(args: argparse.Namespace) -> int:
     changed = json.loads(args.changed_files.read_text(encoding="utf-8-sig")) if args.changed_files else []
-    result = play(state_mod.load_json(args.config), args.repo.resolve(), args.sha, args.run_dir.resolve(), args.label, changed, args.quick)
+    scope = json.loads(args.scope.read_text(encoding="utf-8-sig")) if args.scope else None
+    result = play(
+        state_mod.load_json(args.config), args.repo.resolve(), args.sha, args.run_dir.resolve(),
+        args.label, changed, args.quick, scope=scope,
+    )
     brief = {key: result[key] for key in ("status", "reason", "minutes")}
     flow.emit({**brief, "captures": len(result["captures"]), "findings": len(result["findings"]),
                "file": str(result_path(args.run_dir.resolve(), args.label))})
-    return {"played": 0, "broken": 1}.get(result["status"], 2)
+    return {"played": 0, "skipped": 0, "broken": 1}.get(result["status"], 2)
 
 
 def cmd_look(args: argparse.Namespace) -> int:
@@ -1118,6 +1449,7 @@ def build_parser() -> argparse.ArgumentParser:
     one.add_argument("--run-dir", type=Path, required=True)
     one.add_argument("--label", required=True)
     one.add_argument("--changed-files", type=Path, help="JSON list of repository paths")
+    one.add_argument("--scope", type=Path, help="Optional JSON file holding a precomputed diff scope")
     one.add_argument("--quick", action="store_true", help="Boot, the walk and a handful of views")
     more = commands.add_parser("look")
     more.set_defaults(run=cmd_look)

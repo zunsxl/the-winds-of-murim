@@ -41,11 +41,11 @@ Read `action`:
   python -B $night attach --token '<token>' --thread-id '<threadId>'
   ```
 
-  Launching only queues the thread. Read it every 30 seconds, for up to five minutes, until its `status` is `running` or `waiting`. If the launch fails or the status becomes `failed`, replace the run as below. If it is still `queued` or `starting` after five minutes, its provider has probably run out of usage: stop the thread with `t3_thread_interrupt` and replace the run with `--outcome exhausted`.
+  Launching only queues the thread. Read it every 15 seconds, for up to two minutes, until its `status` is `running` or `waiting`. If the launch fails or the status becomes `failed`, replace the run as below. If it is still `queued` or `starting` after two minutes, its provider has probably run out of usage: stop the thread with `t3_thread_interrupt` and replace the run with `--outcome exhausted`.
 
-- **`busy`** A run holds the lease. Read its `threadId` with `t3_thread_read`. Without a `threadId` its launch was lost. `quietMinutes` says how long ago the run last gave a sign of life. A healthy one does so every ten minutes, except while an agent writes a long edit.
-  - Replace it if it is `failed`, `interrupted` or `cancelled`, or has been `completed` for more than ten minutes, or if it has no `threadId` and `quietMinutes` is 10 or more.
-  - Replace it too if `quietMinutes` is 90 or more, whatever its status. Stop the thread with `t3_thread_interrupt` first.
+- **`busy`** A run holds the lease. Read its `threadId` with `t3_thread_read`. Without a `threadId` its launch was lost. `quietMinutes` says how long ago the run last gave a sign of life. A healthy one does so every minute or two while polling, except while an agent writes a long edit.
+  - Replace it if it is `failed`, `interrupted` or `cancelled`, or has been `completed` for more than ten minutes, or if it has no `threadId` and `quietMinutes` is 5 or more.
+  - Replace it too if `quietMinutes` is 30 or more, whatever its status. Stop the thread with `t3_thread_interrupt` first.
   - Otherwise leave it alone.
 
 - **`idle`** Nothing to do. `reason` says why.

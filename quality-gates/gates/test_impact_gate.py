@@ -242,6 +242,26 @@ IMPACT_RULES: Tuple[Tuple[Tuple[str, ...], Tuple[str, ...], Tuple[str, ...]], ..
         (),
     ),
     (
+        ("tools/shuangjin/engine/compiled.py", "tools/shuangjin/engine/build_cpp.py"),
+        ("tools/shuangjin/engine/test_compiled.py",),
+        (),
+    ),
+    (
+        ("tools/shuangjin/engine/run.py", "tools/shuangjin/engine/capture.py"),
+        ("tools/shuangjin/engine/test_run.py",),
+        (),
+    ),
+    (
+        ("tools/shuangjin/engine/tests.py",),
+        ("tools/shuangjin/engine/test_tests.py",),
+        (),
+    ),
+    (
+        ("tools/shuangjin/common/dcc.py",),
+        ("tools/shuangjin/common/test_dcc.py",),
+        (),
+    ),
+    (
         (".agents/", ".claude/"),
         RELEASE_PIPELINE_TARGETS,
         (),

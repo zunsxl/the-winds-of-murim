@@ -50,7 +50,8 @@ class ConflictTest(NightCase):
         ready = self.verified()
         self.assertEqual((ready["status"], ready["undoneEdits"]), ("ready", ["quality-gates/run_gates.py"]))
         self.assertEqual(git(self.work, "ls-tree", "--name-only", "HEAD", "quality-gates/"), "")
-        self.assertEqual(len(self.played), 2, "the staged change of the game was played")
+        self.assertEqual(len(self.played), 1, "initial non-game playtest skipped; staged game edit played on re-verify")
+        self.assertTrue(self.played[0][0].startswith("after-") and self.played[0][1])
 
     def test_a_conflict_after_the_pr_opened_is_rescued_as_a_draft(self) -> None:
         self.start_fix()
@@ -160,8 +161,14 @@ class RepairTest(NightCase):
     def test_a_new_blocking_gate_finding_goes_back(self) -> None:
         self.begin_fix()
         write(self.work, "tools/extra.py", TUPLE_ASSERT)
-        result = self.verified()
+        result = self.command("verify")
         self.assertEqual((result["status"], result["workers"][0]["files"]), ("repair", ["tools/extra.py"]))
+        self.assertTrue(result.get("fastFailed"), "broken edit should fast-fail before full re-verification")
+        self.assertEqual(len(self.played), 1, "fast-fail skipped launching the full re-verify playtest")
+        write(self.work, "tools/extra.py", FIXED_CODE)
+        ready = self.verified()
+        self.assertEqual(ready["status"], "ready")
+        self.assertEqual(len(self.played), 2, "full re-verification still ran after the fast-fail was repaired")
 
     def test_a_finding_that_main_logged_meanwhile_does_not_hold_the_fixes(self) -> None:
         late = flow.make_finding("Python Quality", "PY-3", "HIGH", "tools/late.py:2", "Broken.", "Fix it.")
@@ -186,6 +193,29 @@ class RepairTest(NightCase):
         write(self.work, "docs/decisions.md", "Anything goes.\n")
         ready = self.verified()
         self.assertEqual(ready["undoneEdits"], ["docs/decisions.md", "quality-gates/run_gates.py"])
+
+    def test_unseen_before_never_merges_broken_compile_or_skipped_game_check(self) -> None:
+        compile_err = {"status": "broken", "findings": [flow.make_finding(
+            "playtest", "PT-BUILD", "CRITICAL", "Source/MurimGame/Lamp.txt:1",
+            "The game does not compile.", "Fix the compile error.",
+        )]}
+        self.begin_fix({"status": "unavailable", "reason": "Host busy"}, compile_err)
+        self.assertEqual(self.verified()["status"], "repair", "unseenBefore must never discard a broken compile")
+
+        self.setUp()
+        self.begin_fix({}, {"status": "skipped", "reason": "Wrongly skipped"})
+        held = self.verified()
+        self.assertEqual(held["status"], "held", "game-touching fix must hold if re-verify playtest is skipped")
+
+    def test_visual_steps_skipped_without_new_problem_holds_merge(self) -> None:
+        old_cpp = flow.make_finding("playtest", "PT-TEST", "HIGH", "Source/MurimGame/Lamp.txt:1", "Old test fails.", "Fix it.")
+        self.begin_fix(
+            {"status": "played", "findings": [old_cpp]},
+            {"status": "played", "findings": [old_cpp], "visualStepsSkipped": True},
+        )
+        held = self.verified()
+        self.assertEqual(held["status"], "held")
+        self.assertIn("visual checks", held["reason"])
 
 
 if __name__ == "__main__":

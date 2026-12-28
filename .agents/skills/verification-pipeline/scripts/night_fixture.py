@@ -72,10 +72,12 @@ class NightCase(fixture.FlowCase):
         super().setUp()
         config = json.loads(self.config_path.read_text(encoding="utf-8"))
         config["verificationPipeline"]["dispatch"]["stateFile"] = str(self.root / "night.json")
+        config["verificationPipeline"].setdefault("cache", {})["gateCacheDir"] = str(self.root / "gate-cache")
         self.config_path.write_text(json.dumps(config), encoding="utf-8")
         self.github = NightGitHub(self.origin)
         self.games: list[dict[str, Any]] = []
         self.played: list[tuple[str, bool]] = []
+        self.played_scopes: list[dict[str, Any] | None] = []
         for target, name, value in ((flow, "gh", self.github), (night, "start_stage", self.run_stage), (night.playtest, "play", self.play)):
             patcher = mock.patch.object(target, name, value)
             patcher.start()
@@ -103,8 +105,12 @@ class NightCase(fixture.FlowCase):
         git(other, "commit", "-qam", "main moved")
         git(other, "push", "-q", "origin", "HEAD:main")
 
-    def play(self, _cfg: Any, _repo: Path, sha: str, run_dir: Path, label: str, _changed: list[str], *, quick: bool) -> dict[str, Any]:
+    def play(
+        self, _cfg: Any, _repo: Path, sha: str, run_dir: Path, label: str, _changed: list[str],
+        *, quick: bool, scope: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
         self.played.append((label, quick))
+        self.played_scopes.append(scope)
         result = {"status": "played", "reason": "", "findings": [], "captures": [{"file": "a.png"}], "sheets": [], "logs": [], "sha": sha}
         result |= self.games.pop(0) if self.games else {}
         flow.write_json(run_dir / f"playtest-{label}.json", result)
