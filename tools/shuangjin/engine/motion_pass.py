@@ -527,10 +527,10 @@ def record(folder, name, plan, preset, encoding, estimate, *, diagnostic, packag
     return evidence
 
 
-def main(argv=None):
+def options(argv, defaults):
+    """Read and check the command line: (args, routes, extra engine arguments). defaults: {route: its condition}."""
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--preset", choices=[*capture.PRESETS, "both"], default="both")
-    defaults = {**CITY_ROUTES, **WATER}
     parser.add_argument("--routes", help="all, water or comma-separated " + ", ".join(defaults))
     parser.add_argument("--condition", help="override route defaults, e.g. dawn, rain, noon-nohaze or rain-nolamps")
     parser.add_argument("--fixed-ev", type=float, help="hold EV100 between -10 and 20 and disable local exposure")
@@ -564,6 +564,12 @@ def main(argv=None):
         base, sep, control = args.condition.partition("-")
         if base not in capture.CONDITIONS or (sep and not capture.CONTROLS.get(control)):
             parser.error("unknown condition or unsupported layer control")
+    return args, routes, extra
+
+
+def main(argv=None):
+    defaults = {**CITY_ROUTES, **WATER}
+    args, routes, extra = options(argv, defaults)
     try:
         # A cook can replace the game and its Saved directory between presets.
         # Protect the entire comparison. The editor launcher takes its own lock.

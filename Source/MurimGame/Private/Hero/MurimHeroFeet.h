@@ -195,6 +195,7 @@ private:
 	void StepCatch(FFoot& Foot, const FMurimHeroFeetInput& Input, const FMurimHeroFootPlan& Plan,
 	               const IMurimHeroFloor& Floor) const;
 	void MoveFoot(FFoot& Foot, const FHold& Hold, double YawDeg, double Earlier, double Now) const;
+	bool IsFlatClearGround(const FFoot& Foot, const FVector& ToCm, double CenterTop) const;
 	void ClearGround(FFoot& Foot, const FVector& ToCm, const FMurimHeroFeetInput& Input,
 	                 const IMurimHeroFloor& Floor) const;
 	void RaiseOverGround(FFoot& Foot, double Share, double Dt) const;

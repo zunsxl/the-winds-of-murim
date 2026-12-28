@@ -46,8 +46,8 @@ from run import ERROR_MARKS, LOGS, map_is_inspected, strip_editor_litter  # noqa
 from views import select  # noqa: E402
 from tools.shuangjin.common.dcc import Lock, env_local, live_editors  # noqa: E402
 
-NEEDED = ("Maps/L_ShuangjinCrossings", "Core/MPC_MurimWorldState", "Shuangjin/Engine/NS_CityRainPrecipitation",
-          "Shuangjin/Textures/T_SJ_Shelter")
+NEEDED = ("Maps/L_ShuangjinCrossings", "Maps/L_ShuangjinCrossings_Detail", "Core/MPC_MurimWorldState",
+          "Shuangjin/Engine/NS_CityRainPrecipitation", "Shuangjin/Textures/T_SJ_Shelter")
 ALL_SJ = "SJ-01,SJ-02,SJ-03,SJ-04,SJ-05"
 GAME = "Windows/TheWindsOfMurim"
 EXE = f"{GAME}/Binaries/Win64/TheWindsOfMurim.exe"

@@ -14,17 +14,38 @@ import unreal as ue
 import particles
 import sky_material
 import tables
-from import_assets import slot_material
+from import_assets import nanite, slot_material
 from tools.shuangjin.common.frame import load_city, ue as plan_to_ue
-from ue_util import MAP, MATERIALS, MESHES, ROOT, exists, load, log, props, retired_meshes
+from ue_util import DETAIL_MAP, MAP, MATERIALS, MESHES, ROOT, exists, load, log, props, retired_meshes
 
 DATA = ROOT / "Content/Data/Crossings"
 LEGACY_LIGHTING = "/Game/Environment/Lighting"
 LOCAL_VFX = "/Game/Environment/Shuangjin/Motion/NS_SJ_"
-SECTOR_CM = 9000.0  # One batch never spans more than a district block, so culling and Lumen cards stay local.
+SECTOR_CM = 9000.0  # Legacy cell unit kept for effect_cells and runoff spacing.
+NANITE_SECTOR_CM = 27000.0  # Nanite culls per cluster on GPU, so wider sectors cut component count safely.
+HISM_SECTOR_CM = 18000.0  # Non-Nanite HISMs keep spatial culling per tree node within a 2x2 block sector.
 VISTA_SECTOR_CM = 90000.0
-MIN_INDIRECT_SIZE = {"Plants": 3.0}  # metres. Smaller pieces stay out of the distance field scene.
+COMPONENTS_PER_OWNER_MAIN = 10  # Keeps persistent container actor count > 100 (T_ENG_34) while cutting actors ~60x.
+COMPONENTS_PER_OWNER_DETAIL = 16
+DETAIL_CULL_MARGIN_CM = 2000.0  # 20 m safety margin beyond cull distance from the entire Title camera drift segment.
+DEFAULT_TITLE_SEGMENT = ((-25500.0, 4700.0, 650.0), (-23300.0, 8100.0, 900.0))
+MIN_INDIRECT_SIZE = {"Plants": 3.0, "Furniture": 2.0, "Trade": 2.0, "Street": 2.0}  # metres. Smaller pieces stay out of the distance field scene.
+GROUNDCOVER_CULL_CAP = (
+    ("SM_Grass_Patch", 7500),
+    ("SM_Grass_Tall", 5000),
+    ("SM_Fern", 5000),
+    ("SM_Litter", 2500),
+    ("SM_Shrub", 16000),
+)
 WINDBLOWN = ("Leaf_", "Grass_", "Reed", "Bark", "Cloth_", "Rope", "Straw")
+PLANT_WINDBLOWN = ("Leaf_", "Grass_", "Reed", "Bark")
+SWAY_PROP_GROUPS = frozenset(("Street", "Works", "Trade"))
+SWAY_PROP_PREFIXES = (
+    "SM_Noren_", "SM_Laundry_Line", "SM_Banner_Pole_", "SM_Stall_", "SM_Leanto_",
+    "SM_Span_", "SM_Sail_Stand", "SM_Awning_", "SM_AwningFrame_", "SM_Sign_",
+    "SM_Net_Stand", "SM_Blind_Bamboo", "SM_Sling_Empty", "SM_Spread_Ochre",
+    "SM_Dye_Rack", "SM_Parasol_Open",
+)
 MAX_SHADOW_LIGHTS, MAX_FILL_LIGHTS = 32, 24
 LAMP_SCALE = 0.24  # one calibration for every owner. Tables only say which lamp matters more.
 MIN_KELVIN = 2950.0  # redder than this turns timber and plaster into one orange
@@ -35,7 +56,8 @@ SHORT_LAMPS = (("D4-35", "Room", (342.66, 297.09), 250.0), ("D4-34", "Threshold"
 MIN_PLACEMENTS = 50000  # a table set smaller than this is a half-written one
 MAX_EFFECT_SITES = 64  # per GPU batch
 SHADOW_ORDER = ("Beacon", "Threshold", "Room", "Hearth", "Street")
-LIGHT_DRAW_CM = {"Beacon": 60000, "Threshold": 14000, "Street": 14000, "Hearth": 6000, "Room": 7000, "Fill": 3500}
+VOLUMETRIC_LIGHT_KINDS = frozenset(("Threshold", "Street", "Beacon"))
+LIGHT_DRAW_CM = {"Beacon": 60000, "Threshold": 11000, "Street": 11000, "Hearth": 3500, "Room": 4000, "Fill": 3500}
 # Meshes without a row value: small wares drop out early, structures never.
 CULL_BY_GROUP = {"Furniture": 4500, "Trade": 7000, "Street": 14000}
 WATER_SETTING = {0: 3, 1: 1, 2: 0}  # berth row: sheltered inlet, harbour, open estuary
@@ -68,17 +90,70 @@ def spawn(cls, label, xyz=(0, 0, 0), yaw=0.0, folder="City", tags=()):
 
 
 def fresh_map():
-    disk = ROOT / "Content/Maps/L_ShuangjinCrossings.umap"
-    if disk.is_file():
-        keep = ROOT / "Saved/Crossings/replaced" / disk.name
-        keep.parent.mkdir(parents=True, exist_ok=True)
-        disk.replace(keep)
-        ue.AssetRegistryHelpers.get_asset_registry().scan_modified_asset_files([MAP])
+    changed = []
+    for pkg, rel in ((MAP, "Content/Maps/L_ShuangjinCrossings.umap"),
+                     (DETAIL_MAP, "Content/Maps/L_ShuangjinCrossings_Detail.umap")):
+        disk = ROOT / rel
+        if disk.is_file():
+            keep = ROOT / "Saved/Crossings/replaced" / disk.name
+            keep.parent.mkdir(parents=True, exist_ok=True)
+            disk.replace(keep)
+            changed.append(pkg)
+    if changed:
+        ue.AssetRegistryHelpers.get_asset_registry().scan_modified_asset_files(changed)
     if not ue.get_editor_subsystem(ue.LevelEditorSubsystem).new_level(MAP, False):
         raise RuntimeError("Could not create the map")
 
 
 # -- meshes ------------------------------------------------------------------------------------------------------------
+def title_camera_segment():
+    """World-space endpoints of the Title Screen ghost camera drift from GhostCameraConfig.json."""
+    cfg_path = DATA / "GhostCameraConfig.json"
+    if cfg_path.is_file():
+        cfg = json.loads(cfg_path.read_text(encoding="utf-8"))
+        start = cfg.get("titleDriftStartPosCm")
+        end = cfg.get("titleDriftEndPosCm")
+        if isinstance(start, list) and isinstance(end, list) and len(start) == 3 and len(end) == 3:
+            return tuple(float(v) for v in start), tuple(float(v) for v in end)
+    return DEFAULT_TITLE_SEGMENT
+
+
+def point_segment_distance(point, start, end):
+    ab = (end[0] - start[0], end[1] - start[1], end[2] - start[2])
+    ab2 = ab[0] * ab[0] + ab[1] * ab[1] + ab[2] * ab[2]
+    if ab2 <= 1e-6:
+        return math.dist(point, start)
+    t = max(0.0, min(1.0, ((point[0] - start[0]) * ab[0] + (point[1] - start[1]) * ab[1]
+                           + (point[2] - start[2]) * ab[2]) / ab2))
+    closest = (start[0] + t * ab[0], start[1] + t * ab[1], start[2] + t * ab[2])
+    return math.dist(point, closest)
+
+
+def is_detail_placement(row, info, segment):
+    """True when a placement is culled with >= 20 m margin from the entire Title camera path and safe to stream async."""
+    if bool(row.get("fair", False)):
+        return False  # Keep all MurimFairWeather actors in Persistent so weather subsystem binds 100% on boot.
+    cull = int(row.get("cull", CULL_BY_GROUP.get(row["group"], 0)))
+    if cull <= 0:
+        return False
+    scale = row.get("scale", 1)
+    max_scale = max(scale) if isinstance(scale, list) else float(scale)
+    radius_cm = 50.0 * max_scale * math.dist(info["min"], info["max"])
+    return (point_segment_distance(row["at"], segment[0], segment[1]) - radius_cm) > (cull + DETAIL_CULL_MARGIN_CM)
+
+
+def batch_sector(row, info, size):
+    if size > 60:
+        return (0, 0)
+    if row["group"] == "Vista":
+        step = VISTA_SECTOR_CM
+    elif nanite(info):
+        step = NANITE_SECTOR_CM
+    else:
+        step = HISM_SECTOR_CM
+    return tuple(math.floor(v / step) for v in row["at"][:2])
+
+
 def transform(row):
     scale = row.get("scale", 1)
     scale = (scale,) * 3 if isinstance(scale, (int, float)) else scale
@@ -87,49 +162,105 @@ def transform(row):
                         scale=ue.Vector(*scale))
 
 
-def wind_distance(info):
-    """Trees sway to 150 m, grass and cloth to 60 m, everything else stands still."""
+def wind_distance(info, dry=False, group="", name=""):
+    """Trees sway to 65 m, low plants and outdoor hanging cloth to 30 m; rigid structures and props stand still."""
+    if dry or group == "Vista" or name.startswith("SM_Litter_"):
+        return 0
     slots = info["slots"]
-    if any(s.startswith("Leaf_") or s == "Bark" for s in slots) and info["max"][2] - info["min"][2] > 2.5:
-        return 15000
-    return 6000 if any(s.startswith(WINDBLOWN) for s in slots) else 0
+    if group == "Plants":
+        if any(s.startswith("Leaf_") or s == "Bark" for s in slots) and info["max"][2] - info["min"][2] > 2.5:
+            return 6500
+        return 3000 if any(s.startswith(PLANT_WINDBLOWN) for s in slots) else 0
+    if group in SWAY_PROP_GROUPS and name.startswith(SWAY_PROP_PREFIXES):
+        return 3000 if any(s.startswith(WINDBLOWN) for s in slots) else 0
+    return 0
+
+
+def mesh_cull_cm(row):
+    cull = int(row.get("cull", CULL_BY_GROUP.get(row["group"], 0)))
+    name = row["mesh"]
+    for prefix, cap in GROUNDCOVER_CULL_CAP:
+        if name.startswith(prefix):
+            return cap if cull == 0 or cull > cap else cull
+    return cull
+
+
+def _spawn_packed_batches(batches, stock, per_owner, prefix):
+    grouped = defaultdict(list)
+    for key, items in sorted(batches.items()):
+        group, name, fair, dark, dry, shadow, solid, cull, sector = key
+        grouped[(group, fair)].append((key, items))
+    actors_made = components_made = instances_made = 0
+    for (group, fair), group_batches in sorted(grouped.items()):
+        for chunk_idx, start in enumerate(range(0, len(group_batches), per_owner)):
+            chunk = group_batches[start:start + per_owner]
+            entries = []
+            for local_idx, (key, items) in enumerate(chunk):
+                _, name, _, dark, dry, shadow, solid, cull, sector = key
+                size = items[0][1]
+                options = ue.MurimBatchOptions()
+                affect_indirect = group != "Vista" and size > MIN_INDIRECT_SIZE.get(group, 0.7)
+                props(options, collision_profile="BlockAll" if solid else "NoCollision", cast_shadow=shadow,
+                      dry=dry, dark_windows=dark, wind_distance_cm=wind_distance(stock[name], dry=dry, group=group, name=name),
+                      cull_distance_cm=cull, affect_indirect=affect_indirect)
+                custom = []
+                for row, _ in items:
+                    rng = random.Random(f"{name}/{row['at']}")
+                    custom += [rng.random(), rng.uniform(.3, .7), rng.random()]
+                entry = ue.MurimBatchEntry()
+                comp_name = (f"{name}_{sector[0]}_{sector[1]}"
+                             + ("_dry" if dry else "") + ("_dark" if dark else "")
+                             + ("_fair" if fair else "") + f"_{local_idx}")
+                props(entry, component_name=comp_name, mesh=load(f"{MESHES}/{group}/{name}"),
+                      transforms=[transform(r) for r, _ in items], custom_data=custom, options=options)
+                entries.append(entry)
+                instances_made += len(items)
+            label = f"{prefix}_{group}" + ("_Fair" if fair else "") + f"_{chunk_idx:03d}"
+            container = ue.MurimCityAssemblyLibrary.spawn_instance_container(
+                world(), label, f"City/{group}", entries)
+            if container is None:
+                raise RuntimeError(f"Could not build container {label}")
+            container.tags = [group, "MurimFairWeather"] if fair else [group]
+            actors_made += 1
+            components_made += len(entries)
+    return actors_made, components_made, instances_made
 
 
 def meshes(rows, stock, occupied):
-    batches, missing = defaultdict(list), Counter()
+    segment = title_camera_segment()
+    main_batches, detail_batches, missing = defaultdict(list), defaultdict(list), Counter()
     for row in rows:
         if not exists(f"{MESHES}/{row['group']}/{row['mesh']}"):
             missing[row["mesh"]] += 1
             continue
         info = stock[row["mesh"]]
-        cull = int(row.get("cull", CULL_BY_GROUP.get(row["group"], 0)))
+        cull = mesh_cull_cm(row)
         solid = bool(row.get("solid", True)) and info["collision"] != "none"
         size = max(b - a for a, b in zip(info["min"], info["max"]))
-        sector = (0, 0) if size > 60 else tuple(
-            math.floor(v / (VISTA_SECTOR_CM if row["group"] == "Vista" else SECTOR_CM)) for v in row["at"][:2])
+        sector = batch_sector(row, info, size)
         # Only homes and shops carry window paper. A lot nobody sleeps or works in after dark keeps its panes black.
         dark = occupied is not None and row["group"] in ("Houses", "Landmarks") and row.get("owner") not in occupied
         fair = bool(row.get("fair", False))
-        key = (row["group"], row["mesh"], fair, dark, bool(row.get("dry", False)), bool(row.get("shadow", True)), solid, cull, sector)
-        batches[key].append((row, size))
-    placed = 0
-    for (group, name, fair, dark, dry, shadow, solid, cull, sector), items in sorted(batches.items()):
-        options = ue.MurimBatchOptions()
-        props(options, collision_profile="BlockAll" if solid else "NoCollision", cast_shadow=shadow,
-              dry=dry, dark_windows=dark, wind_distance_cm=wind_distance(stock[name]), cull_distance_cm=cull, affect_indirect=items[0][1] > MIN_INDIRECT_SIZE.get(group, 0.7))
-        custom = []
-        for row, _ in items:
-            rng = random.Random(f"{name}/{row['at']}")
-            custom += [rng.random(), rng.uniform(.3, .7), rng.random()]
-        label = f"{name}_{sector[0]}_{sector[1]}" + ("_dry" if dry else "") + ("_dark" if dark else "") + ("_fair" if fair else "")
-        batch = ue.MurimCityAssemblyLibrary.spawn_instance_batch(
-            world(), label, f"City/{group}", load(f"{MESHES}/{group}/{name}"), [transform(r) for r, _ in items],
-            custom, options)
-        if batch is None:
-            raise RuntimeError(f"Could not build batch {label}")
-        batch.tags = [name, group, "MurimFairWeather"] if fair else [name, group]
-        placed += len(items)
-    log(f"meshes: {placed} placements in {len(batches)} batches")
+        shadow = bool(row.get("shadow", True))
+        if row["group"] == "Vista" and row["mesh"].startswith("SM_FarTree_") and math.hypot(row["at"][0], row["at"][1]) > 20000:
+            shadow = False
+        key = (row["group"], row["mesh"], fair, dark, bool(row.get("dry", False)), shadow, solid, cull, sector)
+        target = detail_batches if is_detail_placement(row, info, segment) else main_batches
+        target[key].append((row, size))
+
+    main_actors, main_comps, main_inst = _spawn_packed_batches(
+        main_batches, stock, COMPONENTS_PER_OWNER_MAIN, "City")
+    det_actors = det_comps = det_inst = 0
+    if detail_batches:
+        if not ue.MurimCityAssemblyLibrary.create_streaming_sublevel(world(), DETAIL_MAP):
+            raise RuntimeError(f"Could not create streaming sublevel {DETAIL_MAP}")
+        try:
+            det_actors, det_comps, det_inst = _spawn_packed_batches(
+                detail_batches, stock, COMPONENTS_PER_OWNER_DETAIL, "Detail")
+        finally:
+            ue.MurimCityAssemblyLibrary.set_current_level_to_persistent(world())
+    log(f"meshes: {main_inst} persistent ({main_comps} comps in {main_actors} containers), "
+        f"{det_inst} detail ({det_comps} comps in {det_actors} containers)")
     return missing
 
 
@@ -272,7 +403,8 @@ def lights(rows):
         props(comp, intensity_units=ue.LightUnits.LUMENS, use_temperature=True, temperature=max(MIN_KELVIN, float(row["kelvin"])),
               attenuation_radius=reach, source_radius=max(12.0, float(row.get("sourceRadius", 12))),
               max_draw_distance=float(LIGHT_DRAW_CM[row["kind"]]), max_distance_fade_range=1500.0,
-              indirect_lighting_intensity=1.0, volumetric_scattering_intensity=.25)
+              indirect_lighting_intensity=1.0,
+              volumetric_scattering_intensity=.25 if row["kind"] in VOLUMETRIC_LIGHT_KINDS else 0.0)
         comp.set_light_color(ue.LinearColor(1, 1, 1, 1))
         comp.set_intensity(float(row["lumens"]) * (1.0 if fill else LAMP_SCALE))
         comp.set_visibility(False)  # The clock turns practical lights on.
@@ -363,7 +495,7 @@ def sky(clouds):
               visible_in_real_time_sky_captures=mode != "Visible")
     cloud = spawn(ue.VolumetricCloud, "CityClouds", folder="Sky").get_component_by_class(ue.VolumetricCloudComponent)
     props(cloud, material=clouds, layer_bottom_altitude=7.0, layer_height=0.7,
-          view_sample_count_scale=1.6, reflection_view_sample_count_scale_value=.3)
+          view_sample_count_scale=1.0, reflection_view_sample_count_scale_value=.3)
     fog = spawn(ue.ExponentialHeightFog, "CityHaze", (0, 0, 0), folder="Sky", tags=("MurimHeightFog",)).component
     props(fog, fog_density=.006, fog_height_falloff=.03, start_distance=9000.0, enable_volumetric_fog=True,
           volumetric_fog_distance=20000.0)
@@ -384,7 +516,7 @@ def exposure():
             auto_exposure_method=ue.AutoExposureMethod.AEM_HISTOGRAM, auto_exposure_speed_up=3.0,
             auto_exposure_speed_down=1.2, auto_exposure_low_percent=10.0, auto_exposure_high_percent=90.0,
             indirect_lighting_intensity=1.0, lumen_diffuse_color_boost=1.0, lumen_skylight_leaking=0.0,
-            lumen_scene_detail=2.0, lumen_scene_lighting_quality=1.0, lumen_final_gather_quality=1.0,
+            lumen_scene_detail=1.0, lumen_scene_lighting_quality=1.0, lumen_final_gather_quality=1.0,
             local_exposure_detail_strength=1.0, bloom_threshold=-1.0, vignette_intensity=.12,
             motion_blur_amount=.25, motion_blur_max=2.0).items():
         settings.set_editor_property("override_" + key, True)
@@ -448,6 +580,9 @@ def main():
     paper_lets_light_through()
     effects(data["effects"], systems)
     ue.SystemLibrary.execute_console_command(world(), "Editor.AsyncAssetCompilationFinishAll")
+    ue.MurimCityAssemblyLibrary.set_current_level_to_persistent(world())
+    if not ue.MurimCityAssemblyLibrary.save_streaming_sublevels(world()):
+        raise RuntimeError("Sublevel save failed")
     if not ue.get_editor_subsystem(ue.LevelEditorSubsystem).save_current_level():
         raise RuntimeError("Map save failed")
     retired = retired_meshes(stock)
@@ -455,6 +590,7 @@ def main():
         ue.EditorAssetLibrary.delete_asset(path)
     if retired:
         log(f"removed {len(retired)} meshes without a manifest row: {', '.join(p.rpartition('/')[2] for p in retired[:20])}")
+    particles.cleanup_retired()
     for name, count in missing.most_common(60):
         ue.log_warning(f"[SJX] NOT IMPORTED {name} x{count}")
     log(f"saved {MAP} with {len(actors())} actors")

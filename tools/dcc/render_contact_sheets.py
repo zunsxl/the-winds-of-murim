@@ -36,7 +36,7 @@ import os
 import subprocess
 import sys
 from pathlib import Path
-from typing import Dict, List, Optional, Sequence, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 
 def _is_inside_blender() -> bool:
@@ -215,9 +215,7 @@ def compose_silhouettes(out_dir: Path) -> None:
     canvas.save(out_dir / 'ART-003-005-016-silhouettes.png')
 
 
-def _run_wrapper() -> int:
-    from PIL import Image, ImageDraw
-
+def _wrapper_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description="Render v0.1.3 1024x1024 OIDN Cycles turntable contact sheets to Saved/Previews/DCC/."
     )
@@ -242,19 +240,212 @@ def _run_wrapper() -> int:
         if args.only or args.silhouettes or not args.albedos:
             parser.error('--eye-level needs --albedos and is independent of --only/--silhouettes')
         args.only = 'EYE'
+    return args
 
+
+def _blender_command(args: argparse.Namespace, blender_bin: str, repo_root: Path, raw_dir: Path, only_arg: str) -> List[str]:
+    is_win = blender_bin.lower().endswith(".exe")
+    built = [
+        blender_bin,
+        "--background",
+        "--factory-startup",
+        "-t", "2",
+        "--python-exit-code",
+        "1",
+        "--python",
+        _to_tool_path(Path(__file__), is_win),
+        "--",
+        "--repo",
+        _to_tool_path(repo_root, is_win),
+        "--tiles-dir",
+        _to_tool_path(raw_dir, is_win),
+        "--res",
+        str(max(128, args.res)),
+        "--samples",
+        str(max(8, args.samples)),
+    ]
+    if is_win:
+        built.extend(['-NoProfile', '-NonInteractive'])
+    built.extend(['--eye-height', str(args.eye_height)])
+    if args.eye_level:
+        built.extend(['--eye-level', _to_tool_path(args.eye_level.resolve(), is_win), '--albedos'])
+        built.extend(_to_tool_path(p.resolve(), is_win) for p in args.albedos)
+    if only_arg:
+        built.extend(["--only", only_arg])
+    if args.cpu:
+        built.append("--cpu")
+    if args.silhouettes:
+        built.append("--silhouettes")
+    return built
+
+
+def _invoke_blender(command: List[str], only_arg: str) -> List[str]:
+    """Render one job. Returns the lines that name its device and tiles."""
+    proc = subprocess.run(command, stdin=subprocess.DEVNULL,
+                          capture_output=True, text=True, timeout=3600)
+    if proc.returncode != 0:
+        detail = (proc.stdout + "\n" + proc.stderr).strip()
+        raise RuntimeError(f"Blender render failed ({proc.returncode}) for '{only_arg or 'ALL'}':\n{detail}")
+    return [ln for ln in proc.stdout.splitlines() if ln.startswith(("[TILE]", "[CYCLES]"))]
+
+
+def _load_tiles(sid: str, tiles: Sequence[Tuple[str, str]], raw_dir: Path) -> List[Tuple[str, Any]]:
+    """The rendered tiles of one sheet with their labels, silhouettes in the two flat colours of the city sheets."""
+    from PIL import Image
+
+    loaded = []
+    for lbl, fn in tiles:
+        fp = raw_dir / fn
+        if fp.is_file():
+            with Image.open(fp) as raw_im:
+                if lbl == 'silhouette':
+                    alpha = raw_im.getchannel('A')
+                    if not alpha.getbbox():
+                        raise ValueError(f'Empty silhouette: {fp}')
+                    image = Image.new('RGB', raw_im.size, '#f3eacb')
+                    image.paste('#152b2d', (0, 0, *raw_im.size), alpha)
+                else:
+                    image = raw_im.convert('RGB')
+                loaded.append((lbl, image))
+        elif sid in ('EYE', 'ART-020'):
+            raise FileNotFoundError(fp)
+    return loaded
+
+
+def _compose_views(loaded, eye_height: float):
+    """Two columns of 512 px tiles, labelled inside the picture. Returns the sheet and its tile size, like the two below."""
+    from PIL import Image, ImageDraw
+
+    tw = th = 512
+    cw, ch = 1024, th*((len(loaded)+1)//2)
+    canvas = Image.new('RGB', (cw, ch))
+    draw = ImageDraw.Draw(canvas)
+    for i, (label, tile) in enumerate(loaded):
+        x, y = (i % 2) * tw, (i // 2) * th
+        canvas.paste(tile.resize((tw, th), Image.Resampling.LANCZOS), (x, y))
+        if label == 'eye':
+            label += f' {eye_height:g} m'
+        draw.text((x + 9, y + 8), label, fill='white', stroke_width=2, stroke_fill='#132826')
+    return canvas, tw, th
+
+
+def _compose_square(loaded, title: str, cols: int):
+    """Contracted exact 1024x1024 4-up diagnostic contact sheet (v0.1.5 ARCH-003)."""
+    from PIL import Image, ImageDraw
+
+    cw, ch = 1024, 1024
+    pad = 8
+    hdr = 32
+    lbl_h = 20
+    tw = (cw - (cols + 1) * pad) // cols  # 500
+    rows = math.ceil(len(loaded) / float(cols))
+    th = (ch - hdr - (rows + 1) * pad - rows * lbl_h) // rows  # 464
+    canvas = Image.new("RGB", (cw, ch), (22, 25, 30))
+    draw = ImageDraw.Draw(canvas)
+    draw.text((pad, 10), title, fill=(242, 234, 218))
+    for idx, (lbl, im) in enumerate(loaded):
+        r = idx // cols
+        c = idx % cols
+        x0 = pad + c * (tw + pad)
+        y0 = hdr + pad + r * (th + lbl_h + pad)
+        resized = im.resize((tw, th), Image.Resampling.LANCZOS)
+        draw.rectangle([x0 - 1, y0 - 1, x0 + tw + 1, y0 + th + lbl_h + 1], outline=(78, 86, 98))
+        canvas.paste(resized, (x0, y0))
+        draw.rectangle([x0, y0 + th, x0 + tw, y0 + th + lbl_h], fill=(30, 34, 42))
+        draw.text((x0 + 6, y0 + th + 4), lbl, fill=(228, 223, 214))
+    return canvas, tw, th
+
+
+def _compose_turntable(loaded, title: str, cols: int):
+    """Tiles at their own size in a labelled grid."""
+    from PIL import Image, ImageDraw
+
+    tw, th = loaded[0][1].size
+    rows = math.ceil(len(loaded) / float(cols))
+    pad = 16
+    hdr = 48
+    lbl_h = 28
+    cw = cols * (tw + pad) + pad
+    ch = hdr + rows * (th + lbl_h + pad) + pad
+    canvas = Image.new("RGB", (cw, ch), (22, 25, 30))
+    draw = ImageDraw.Draw(canvas)
+    draw.text((pad, 16), title, fill=(242, 234, 218))
+    for idx, (lbl, im) in enumerate(loaded):
+        r = idx // cols
+        c = idx % cols
+        x0 = pad + c * (tw + pad)
+        y0 = hdr + r * (th + lbl_h + pad)
+        draw.rectangle([x0 - 1, y0 - 1, x0 + tw + 1, y0 + th + lbl_h + 1], outline=(78, 86, 98))
+        canvas.paste(im, (x0, y0))
+        draw.rectangle([x0, y0 + th, x0 + tw, y0 + th + lbl_h], fill=(30, 34, 42))
+        draw.text((x0 + 8, y0 + th + 6), lbl, fill=(228, 223, 214))
+    return canvas, tw, th
+
+
+def _render_tiles(commands: Dict[str, List[str]], workers: int) -> None:
+    """Run the Blender jobs, up to `workers` at a time, and print their lines in the order of the sheets."""
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        futs = {pool.submit(_invoke_blender, command, sid): sid for sid, command in commands.items()}
+        tile_logs = {futs[fut]: fut.result() for fut in as_completed(futs)}
+    for sid in commands:
+        for line in tile_logs[sid]:
+            print(f"  {line}")
+
+
+def _add_view_sheet(sheets: Dict[str, Any], args: argparse.Namespace) -> None:
+    """Add the sheet of one staged FBX, or the city sheet, which only runs by name."""
+    stem = args.eye_level.stem if args.eye_level else 'ART-020'
+    views = MESH_VIEWS if args.eye_level else CITY_VIEWS
+    tiles = [(view, f'{stem}_{view}.png') for view in views]
+    sheets['EYE' if args.eye_level else 'ART-020'] = (f'{stem}-views.png', stem, tiles, 2)
+
+
+def _write_sheet(sid: str, sheet, loaded, args: argparse.Namespace, out_dir: Path, repo_root: Path) -> None:
+    out_name, title, _, cols = sheet
+    if sid in ('EYE', 'ART-020'):
+        canvas, tw, th = _compose_views(loaded, args.eye_height)
+    elif sid == "ART-002":
+        canvas, tw, th = _compose_square(loaded, title, cols)
+    else:
+        canvas, tw, th = _compose_turntable(loaded, title, cols)
+    out_p = out_dir / out_name
+    canvas.save(out_p, format="PNG")
+    rel_out = out_p.relative_to(repo_root).as_posix() if out_p.is_relative_to(repo_root) else out_p.name
+    print(f"[PREVIEW] Saved {rel_out} ({canvas.width}x{canvas.height}, tile={tw}x{th})")
+
+
+def _choose_sheets(args: argparse.Namespace) -> Tuple[Dict[str, Any], set]:
+    """All sheets this call knows, and the IDs asked for. An empty set means all."""
+    sheets = _sheet_definitions()
+    only_set = {tok.strip().upper() for tok in args.only.split(",") if tok.strip()}
+    if args.eye_level or 'ART-020' in only_set:
+        _add_view_sheet(sheets, args)
+    return sheets, only_set
+
+
+def _render_jobs(args: argparse.Namespace, selected_sids: List[str], host_limit: int, command_for) -> None:
+    """Render in one Blender, or on the CPU in one per sheet up to the limit of this host."""
+    cpu_cap = min(host_limit, max(1, os.cpu_count() or 2))
+    eff_workers = args.workers if args.workers > 0 else (cpu_cap if args.cpu else 1)
+
+    use_parallel = eff_workers > 1 and not args.silhouettes and len(selected_sids) > 1
+    print(
+        f"[PREVIEW] Rendering {args.res}x{args.res} OIDN Cycles contact sheets "
+        f"({args.samples} samples, workers={eff_workers if use_parallel else 1})..."
+    )
+    jobs = selected_sids if use_parallel else [args.only]
+    commands = {job: command_for(job) for job in jobs}
+    _render_tiles(commands, min(eff_workers, len(jobs)) if use_parallel else 1)
+
+
+def _run_wrapper() -> int:
+    args = _wrapper_args()
     if args.compose_silhouettes:
         compose_silhouettes(Path(args.out_dir))
         return 0
     if args.silhouettes:
         args.only = 'ART-003,ART-005,ART-016'
-    sheets = _sheet_definitions()
-    only_set = {tok.strip().upper() for tok in args.only.split(",") if tok.strip()}
-    if args.eye_level or 'ART-020' in only_set:
-        stem = args.eye_level.stem if args.eye_level else 'ART-020'
-        views = MESH_VIEWS if args.eye_level else CITY_VIEWS
-        tiles = [(view, f'{stem}_{view}.png') for view in views]
-        sheets['EYE' if args.eye_level else 'ART-020'] = (f'{stem}-views.png', stem, tiles, 2)
+    sheets, only_set = _choose_sheets(args)
     unknown_sheets = sorted(only_set - set(sheets))
     if unknown_sheets:
         print(
@@ -270,7 +461,6 @@ def _run_wrapper() -> int:
         print("ERROR: BLENDER_BIN not found in .env.local", file=sys.stderr)
         return 2
 
-    is_win = blender_bin.lower().endswith(".exe")
     out_dir = Path(args.out_dir) if Path(args.out_dir).is_absolute() else (repo_root / args.out_dir)
     raw_dir = out_dir / "_tiles"
     raw_dir.mkdir(parents=True, exist_ok=True)
@@ -279,202 +469,580 @@ def _run_wrapper() -> int:
         sys.path.insert(0, str(repo_root))
     from tools.shuangjin.common.dcc import host_tool_limit
     selected_sids = [sid for sid in sheets if (not only_set or sid in only_set)]
-    cpu_cap = min(host_tool_limit(root=repo_root), max(1, os.cpu_count() or 2))
-    eff_workers = args.workers if args.workers > 0 else (cpu_cap if args.cpu else 1)
-
-    def _build_blender_cmd(only_arg: str) -> List[str]:
-        built = [
-            blender_bin,
-            "--background",
-            "--factory-startup",
-            "-t", "2",
-            "--python-exit-code",
-            "1",
-            "--python",
-            _to_tool_path(Path(__file__), is_win),
-            "--",
-            "--repo",
-            _to_tool_path(repo_root, is_win),
-            "--tiles-dir",
-            _to_tool_path(raw_dir, is_win),
-            "--res",
-            str(max(128, args.res)),
-            "--samples",
-            str(max(8, args.samples)),
-        ]
-        if is_win:
-            built.extend(['-NoProfile', '-NonInteractive'])
-        built.extend(['--eye-height', str(args.eye_height)])
-        if args.eye_level:
-            built.extend(['--eye-level', _to_tool_path(args.eye_level.resolve(), is_win), '--albedos'])
-            built.extend(_to_tool_path(p.resolve(), is_win) for p in args.albedos)
-        if only_arg:
-            built.extend(["--only", only_arg])
-        if args.cpu:
-            built.append("--cpu")
-        if args.silhouettes:
-            built.append("--silhouettes")
-        return built
-
-    def _invoke_blender(only_arg: str) -> Tuple[str, List[str]]:
-        proc = subprocess.run(_build_blender_cmd(only_arg), stdin=subprocess.DEVNULL,
-                              capture_output=True, text=True, timeout=3600)
-        if proc.returncode != 0:
-            detail = (proc.stdout + "\n" + proc.stderr).strip()
-            raise RuntimeError(f"Blender render failed ({proc.returncode}) for '{only_arg or 'ALL'}':\n{detail}")
-        return only_arg, [ln for ln in proc.stdout.splitlines() if ln.startswith(("[TILE]", "[CYCLES]"))]
-
-    use_parallel = eff_workers > 1 and not args.silhouettes and len(selected_sids) > 1
-    print(
-        f"[PREVIEW] Rendering {args.res}x{args.res} OIDN Cycles contact sheets "
-        f"({args.samples} samples, workers={eff_workers if use_parallel else 1})..."
-    )
-    if use_parallel:
-        tile_logs: Dict[str, List[str]] = {}
-        with ThreadPoolExecutor(max_workers=min(eff_workers, len(selected_sids))) as pool:
-            futs = {pool.submit(_invoke_blender, sid): sid for sid in selected_sids}
-            for fut in as_completed(futs):
-                sid_done, lines = fut.result()
-                tile_logs[sid_done] = lines
-        for sid in selected_sids:
-            for line in tile_logs.get(sid, ()):
-                print(f"  {line}")
-    else:
-        _, lines = _invoke_blender(args.only)
-        for line in lines:
-            print(f"  {line}")
+    _render_jobs(args, selected_sids, host_tool_limit(root=repo_root), lambda job: _blender_command(args, blender_bin, repo_root, raw_dir, job))
 
     if args.silhouettes:
         compose_silhouettes(out_dir)
         return 0
-    for sid, (out_name, title, tiles, cols) in sheets.items():
+    for sid, sheet in sheets.items():
         if only_set and sid not in only_set:
             continue
-        loaded = []
-        for lbl, fn in tiles:
-            fp = raw_dir / fn
-            if fp.is_file():
-                with Image.open(fp) as raw_im:
-                    if lbl == 'silhouette':
-                        alpha = raw_im.getchannel('A')
-                        if not alpha.getbbox():
-                            raise ValueError(f'Empty silhouette: {fp}')
-                        image = Image.new('RGB', raw_im.size, '#f3eacb')
-                        image.paste('#152b2d', (0, 0, *raw_im.size), alpha)
-                    else:
-                        image = raw_im.convert('RGB')
-                    loaded.append((lbl, image))
-            elif sid in ('EYE', 'ART-020'):
-                raise FileNotFoundError(fp)
-        if not loaded:
-            continue
-        if sid in ('EYE', 'ART-020'):
-            tw = th = 512
-            cw, ch = 1024, th*((len(loaded)+1)//2)
-            canvas = Image.new('RGB', (cw, ch))
-            draw = ImageDraw.Draw(canvas)
-            for i, (label, tile) in enumerate(loaded):
-                x, y = (i % 2) * tw, (i // 2) * th
-                canvas.paste(tile.resize((tw, th), Image.Resampling.LANCZOS), (x, y))
-                if label == 'eye':
-                    label += f' {args.eye_height:g} m'
-                draw.text((x + 9, y + 8), label, fill='white', stroke_width=2, stroke_fill='#132826')
-        elif sid == "ART-002":
-            # Contracted exact 1024x1024 4-up diagnostic contact sheet (v0.1.5 ARCH-003)
-            cw, ch = 1024, 1024
-            pad = 8
-            hdr = 32
-            lbl_h = 20
-            tw = (cw - (cols + 1) * pad) // cols  # 500
-            rows = math.ceil(len(loaded) / float(cols))
-            th = (ch - hdr - (rows + 1) * pad - rows * lbl_h) // rows  # 464
-            canvas = Image.new("RGB", (cw, ch), (22, 25, 30))
-            draw = ImageDraw.Draw(canvas)
-            draw.text((pad, 10), title, fill=(242, 234, 218))
-            for idx, (lbl, im) in enumerate(loaded):
-                r = idx // cols
-                c = idx % cols
-                x0 = pad + c * (tw + pad)
-                y0 = hdr + pad + r * (th + lbl_h + pad)
-                resized = im.resize((tw, th), Image.Resampling.LANCZOS)
-                draw.rectangle([x0 - 1, y0 - 1, x0 + tw + 1, y0 + th + lbl_h + 1], outline=(78, 86, 98))
-                canvas.paste(resized, (x0, y0))
-                draw.rectangle([x0, y0 + th, x0 + tw, y0 + th + lbl_h], fill=(30, 34, 42))
-                draw.text((x0 + 6, y0 + th + 4), lbl, fill=(228, 223, 214))
-        else:
-            tw, th = loaded[0][1].size
-            rows = math.ceil(len(loaded) / float(cols))
-            pad = 16
-            hdr = 48
-            lbl_h = 28
-            cw = cols * (tw + pad) + pad
-            ch = hdr + rows * (th + lbl_h + pad) + pad
-            canvas = Image.new("RGB", (cw, ch), (22, 25, 30))
-            draw = ImageDraw.Draw(canvas)
-            draw.text((pad, 16), title, fill=(242, 234, 218))
-            for idx, (lbl, im) in enumerate(loaded):
-                r = idx // cols
-                c = idx % cols
-                x0 = pad + c * (tw + pad)
-                y0 = hdr + r * (th + lbl_h + pad)
-                draw.rectangle([x0 - 1, y0 - 1, x0 + tw + 1, y0 + th + lbl_h + 1], outline=(78, 86, 98))
-                canvas.paste(im, (x0, y0))
-                draw.rectangle([x0, y0 + th, x0 + tw, y0 + th + lbl_h], fill=(30, 34, 42))
-                draw.text((x0 + 8, y0 + th + 6), lbl, fill=(228, 223, 214))
-        out_p = out_dir / out_name
-        canvas.save(out_p, format="PNG")
-        rel_out = out_p.relative_to(repo_root).as_posix() if out_p.is_relative_to(repo_root) else out_p.name
-        print(f"[PREVIEW] Saved {rel_out} ({cw}x{ch}, tile={tw}x{th})")
+        loaded = _load_tiles(sid, sheet[2], raw_dir)
+        if loaded:
+            _write_sheet(sid, sheet, loaded, args, out_dir, repo_root)
     return 0
 
 
-def _run_blender() -> int:
+def _wire_dx_normal_map(nt: bpy.types.NodeTree, n_path: Path, strength: float = 0.85):
+    """Load a UE5 DirectX (-Y) normal map and flip G -> OpenGL (+Y) for Cycles."""
+    import bpy
+    img_n = nt.nodes.new("ShaderNodeTexImage")
+    img_n.image = bpy.data.images.load(str(n_path), check_existing=True)
+    img_n.image.colorspace_settings.name = "Non-Color"
+    sep = nt.nodes.new("ShaderNodeSeparateColor")
+    inv_g = nt.nodes.new("ShaderNodeMath")
+    inv_g.operation = "SUBTRACT"
+    inv_g.inputs[0].default_value = 1.0
+    comb = nt.nodes.new("ShaderNodeCombineColor")
+    nmap = nt.nodes.new("ShaderNodeNormalMap")
+    nmap.inputs["Strength"].default_value = strength
+    nt.links.new(img_n.outputs["Color"], sep.inputs["Color"])
+    nt.links.new(sep.outputs["Red"], comb.inputs["Red"])
+    nt.links.new(sep.outputs["Green"], inv_g.inputs[1])
+    nt.links.new(inv_g.outputs["Value"], comb.inputs["Green"])
+    nt.links.new(sep.outputs["Blue"], comb.inputs["Blue"])
+    nt.links.new(comb.outputs["Color"], nmap.inputs["Color"])
+    return nmap.outputs["Normal"]
+
+
+def _wire_orm_roughness_ao(
+    nt: bpy.types.NodeTree,
+    orm_path: Path,
+    base_color_out,
+    bsdf: bpy.types.Node,
+    ao_strength: float = 0.45,
+):
+    """Wire _ORM.G -> Roughness and gently blend _ORM.R horizon AO into Base Color."""
+    import bpy
+    img_orm = nt.nodes.new("ShaderNodeTexImage")
+    img_orm.image = bpy.data.images.load(str(orm_path), check_existing=True)
+    img_orm.image.colorspace_settings.name = "Non-Color"
+    sep = nt.nodes.new("ShaderNodeSeparateColor")
+    nt.links.new(img_orm.outputs["Color"], sep.inputs["Color"])
+    nt.links.new(sep.outputs["Green"], bsdf.inputs["Roughness"])
+
+    mix_ao = nt.nodes.new("ShaderNodeMix")
+    mix_ao.data_type = "RGBA"
+    mix_ao.blend_type = "MULTIPLY"
+    mix_ao.inputs["Factor"].default_value = ao_strength
+    nt.links.new(base_color_out, mix_ao.inputs[6])
+    nt.links.new(sep.outputs["Red"], mix_ao.inputs[7])
+    return mix_ao.outputs[2]
+
+
+def _import_render_mesh(fbx_path: Path, raw_ue5_space: bool = False) -> bpy.types.Object:
+    import bpy
+    before = set(bpy.context.scene.objects)
+    if raw_ue5_space:
+        # Exported with use_space_transform=False in Z-up centimeters; preserve exact world axes.
+        bpy.ops.import_scene.fbx(
+            filepath=str(fbx_path),
+            use_manual_orientation=True,
+            axis_forward="Y",
+            axis_up="Z",
+            bake_space_transform=False,
+        )
+    else:
+        bpy.ops.import_scene.fbx(filepath=str(fbx_path))
+    render_obj = None
+    for obj in list(set(bpy.context.scene.objects) - before):
+        if obj.type != "MESH":
+            continue
+        if obj.name.upper().startswith(("UCX_", "UCP_", "UBX_", "USP_")):
+            bpy.data.objects.remove(obj, do_unlink=True)
+        else:
+            render_obj = obj
+    assert render_obj is not None, f"No render mesh imported from {fbx_path}"
+    return render_obj
+
+
+def _build_solid_material(
+    name: str,
+    tex_d: Path,
+    tex_n: Optional[Path] = None,
+    tex_orm: Optional[Path] = None,
+    roughness: float = 0.84,
+) -> bpy.types.Material:
+    import bpy
+    mat = bpy.data.materials.new(name)
+    mat.use_nodes = True
+    nt = mat.node_tree
+    bsdf = nt.nodes.get("Principled BSDF")
+    bsdf.inputs["Roughness"].default_value = roughness
+    img = nt.nodes.new("ShaderNodeTexImage")
+    img.image = bpy.data.images.load(str(tex_d), check_existing=True)
+    col_out = img.outputs["Color"]
+    if tex_orm is not None:
+        col_out = _wire_orm_roughness_ao(nt, tex_orm, col_out, bsdf, ao_strength=0.45)
+    nt.links.new(col_out, bsdf.inputs["Base Color"])
+    if tex_n is not None:
+        nt.links.new(_wire_dx_normal_map(nt, tex_n, strength=0.85), bsdf.inputs["Normal"])
+    return mat
+
+
+def _wire_foliage_alpha(nt, sep, img_leaf, mix_alpha, winter_bare: bool, pure_foliage_slot: bool) -> None:
+    """Clip the leaf cards by their alpha. Bark stays solid, and bare winter crowns show no cards at all."""
+    if winter_bare:
+        if pure_foliage_slot:
+            mix_alpha.inputs["Fac"].default_value = 0.0
+        else:
+            inv_b = nt.nodes.new("ShaderNodeMath")
+            inv_b.operation = "LESS_THAN"
+            inv_b.inputs[1].default_value = 0.5
+            nt.links.new(sep.outputs["Blue"], inv_b.inputs[0])
+            nt.links.new(inv_b.outputs["Value"], mix_alpha.inputs["Fac"])
+    else:
+        alpha_clip = nt.nodes.new("ShaderNodeMath")
+        alpha_clip.operation = "GREATER_THAN"
+        alpha_clip.inputs[1].default_value = 0.38
+        nt.links.new(img_leaf.outputs["Alpha"], alpha_clip.inputs[0])
+
+        if pure_foliage_slot:
+            nt.links.new(alpha_clip.outputs["Value"], mix_alpha.inputs["Fac"])
+        else:
+            is_bark = nt.nodes.new("ShaderNodeMath")
+            is_bark.operation = "LESS_THAN"
+            is_bark.inputs[1].default_value = 0.5
+            nt.links.new(sep.outputs["Blue"], is_bark.inputs[0])
+
+            max_a = nt.nodes.new("ShaderNodeMath")
+            max_a.operation = "MAXIMUM"
+            nt.links.new(alpha_clip.outputs["Value"], max_a.inputs[0])
+            nt.links.new(is_bark.outputs["Value"], max_a.inputs[1])
+            nt.links.new(max_a.outputs["Value"], mix_alpha.inputs["Fac"])
+
+
+def _build_foliage_material(
+    name: str,
+    leaf_set: Tuple[Path, Optional[Path], Optional[Path]],
+    bark_set: Optional[Tuple[Path, Optional[Path], Optional[Path]]],
+    winter_bare: bool = False,
+    apply_root_ao: bool = False,
+    pure_foliage_slot: bool = False,
+) -> bpy.types.Material:
+    import bpy
+    leaf_d, leaf_n, leaf_orm = leaf_set
+    mat = bpy.data.materials.new(name)
+    mat.use_nodes = True
+    nt = mat.node_tree
+    nt.nodes.clear()
+
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
+    bsdf.inputs["Roughness"].default_value = 0.62
+
+    # Flip shading normal on backfaces (even with DirectX NormalMap) so two-sided foliage cards
+    # never shade black from behind in Cycles, plus subtle translucent mix matching UE5 TwoSidedFoliage.
+    geom = nt.nodes.new("ShaderNodeNewGeometry")
+    raw_norm_out = _wire_dx_normal_map(nt, leaf_n, strength=0.65) if leaf_n is not None else geom.outputs["Normal"]
+    v_neg = nt.nodes.new("ShaderNodeVectorMath")
+    v_neg.operation = "SCALE"
+    v_neg.inputs["Scale"].default_value = -1.0
+    nt.links.new(raw_norm_out, v_neg.inputs[0])
+    mix_n = nt.nodes.new("ShaderNodeMix")
+    mix_n.data_type = "VECTOR"
+    nt.links.new(geom.outputs["Backfacing"], mix_n.inputs["Factor"])
+    nt.links.new(raw_norm_out, mix_n.inputs[4])
+    nt.links.new(v_neg.outputs["Vector"], mix_n.inputs[5])
+    nt.links.new(mix_n.outputs[1], bsdf.inputs["Normal"])
+
+    trans = nt.nodes.new("ShaderNodeBsdfTranslucent")
+    nt.links.new(mix_n.outputs[1], trans.inputs["Normal"])
+    mix_sss = nt.nodes.new("ShaderNodeMixShader")
+    mix_sss.inputs["Fac"].default_value = 0.22
+    nt.links.new(bsdf.outputs["BSDF"], mix_sss.inputs[1])
+    nt.links.new(trans.outputs["BSDF"], mix_sss.inputs[2])
+
+    transp = nt.nodes.new("ShaderNodeBsdfTransparent")
+    mix_alpha = nt.nodes.new("ShaderNodeMixShader")
+    nt.links.new(transp.outputs["BSDF"], mix_alpha.inputs[1])
+    nt.links.new(mix_sss.outputs["Shader"], mix_alpha.inputs[2])
+    nt.links.new(mix_alpha.outputs["Shader"], out.inputs["Surface"])
+
+    vcol = nt.nodes.new("ShaderNodeVertexColor")
+    vcol.layer_name = "WindWeights"
+    sep = nt.nodes.new("ShaderNodeSeparateColor")
+    nt.links.new(vcol.outputs["Color"], sep.inputs["Color"])
+
+    img_leaf = nt.nodes.new("ShaderNodeTexImage")
+    img_leaf.image = bpy.data.images.load(str(leaf_d), check_existing=True)
+    leaf_col_out = img_leaf.outputs["Color"]
+
+    if leaf_orm is not None:
+        leaf_col_out = _wire_orm_roughness_ao(nt, leaf_orm, leaf_col_out, bsdf, ao_strength=0.35)
+
+    if apply_root_ao:
+        ao_ramp = nt.nodes.new("ShaderNodeMapRange")
+        ao_ramp.inputs["To Min"].default_value = 0.52
+        ao_ramp.inputs["To Max"].default_value = 1.00
+        nt.links.new(vcol.outputs["Alpha"], ao_ramp.inputs["Value"])
+        mix_ao = nt.nodes.new("ShaderNodeMix")
+        mix_ao.data_type = "RGBA"
+        mix_ao.blend_type = "MULTIPLY"
+        mix_ao.inputs["Factor"].default_value = 1.0
+        nt.links.new(leaf_col_out, mix_ao.inputs[6])
+        nt.links.new(ao_ramp.outputs["Result"], mix_ao.inputs[7])
+        leaf_col_out = mix_ao.outputs[2]
+
+    if (not pure_foliage_slot) and bark_set is not None and bark_set[0].is_file():
+        img_bark = nt.nodes.new("ShaderNodeTexImage")
+        img_bark.image = bpy.data.images.load(str(bark_set[0]), check_existing=True)
+        mix_col = nt.nodes.new("ShaderNodeMix")
+        mix_col.data_type = "RGBA"
+        nt.links.new(sep.outputs["Blue"], mix_col.inputs["Factor"])
+        nt.links.new(img_bark.outputs["Color"], mix_col.inputs[6])
+        nt.links.new(leaf_col_out, mix_col.inputs[7])
+        final_col = mix_col.outputs[2]
+        sss_gate = nt.nodes.new("ShaderNodeMath")
+        sss_gate.operation = "MULTIPLY"
+        sss_gate.inputs[1].default_value = 0.22
+        nt.links.new(sep.outputs["Blue"], sss_gate.inputs[0])
+        nt.links.new(sss_gate.outputs["Value"], mix_sss.inputs["Fac"])
+    else:
+        final_col = leaf_col_out
+
+    nt.links.new(final_col, bsdf.inputs["Base Color"])
+    nt.links.new(final_col, trans.inputs["Color"])
+
+    _wire_foliage_alpha(nt, sep, img_leaf, mix_alpha, winter_bare, pure_foliage_slot)
+    return mat
+
+
+def _build_opaque_grass_material(
+    name: str,
+    root_rgb: Tuple[float, float, float] = (0.14, 0.24, 0.08),
+    tip_rgb: Tuple[float, float, float] = (0.38, 0.56, 0.17),
+) -> bpy.types.Material:
+    """Build 100% opaque two-sided sunlit grass blade material matching UE5 M_MurimGrass (PC-03)."""
+    import bpy
+    mat = bpy.data.materials.new(name)
+    mat.use_nodes = True
+    nt = mat.node_tree
+    nt.nodes.clear()
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
+    bsdf.inputs["Roughness"].default_value = 0.44
+    trans = nt.nodes.new("ShaderNodeBsdfTranslucent")
+    mix_sss = nt.nodes.new("ShaderNodeMixShader")
+    mix_sss.inputs["Fac"].default_value = 0.24
+    nt.links.new(bsdf.outputs["BSDF"], mix_sss.inputs[1])
+    nt.links.new(trans.outputs["BSDF"], mix_sss.inputs[2])
+    nt.links.new(mix_sss.outputs["Shader"], out.inputs["Surface"])
+
+    uv_n = nt.nodes.new("ShaderNodeUVMap")
+    uv_n.uv_map = "UVMap"
+    sep_uv = nt.nodes.new("ShaderNodeSeparateXYZ")
+    nt.links.new(uv_n.outputs["UV"], sep_uv.inputs["Vector"])
+
+    mix_col = nt.nodes.new("ShaderNodeMix")
+    mix_col.data_type = "RGBA"
+    mix_col.inputs[6].default_value = (*root_rgb, 1.0)
+    mix_col.inputs[7].default_value = (*tip_rgb, 1.0)
+    nt.links.new(sep_uv.outputs["Y"], mix_col.inputs["Factor"])
+
+    nt.links.new(mix_col.outputs[2], bsdf.inputs["Base Color"])
+    nt.links.new(mix_col.outputs[2], trans.inputs["Color"])
+    return mat
+
+
+def _assign_foliage_materials(
+    obj: bpy.types.Object,
+    tag: str,
+    leaf_set: Tuple[Path, Optional[Path], Optional[Path]],
+    bark_set: Optional[Tuple[Path, Optional[Path], Optional[Path]]],
+    winter_bare: bool = False,
+    apply_root_ao: bool = False,
+) -> None:
+    """Bind both single-slot legacy FBXs and 2-slot (Slot 0 Bark Wrap + Slot 1 Foliage Clamp) FBXs."""
+    n_slots = len(obj.data.materials)
+    if n_slots >= 2 and bark_set is not None and bark_set[0].is_file():
+        obj.data.materials[0] = _build_solid_material(
+            f"Mat_{tag}_Bark",
+            bark_set[0],
+            tex_n=bark_set[1],
+            tex_orm=bark_set[2],
+            roughness=0.86,
+        )
+        obj.data.materials[1] = _build_foliage_material(
+            f"Mat_{tag}_Leaf",
+            leaf_set,
+            None,
+            winter_bare=winter_bare,
+            apply_root_ao=apply_root_ao,
+            pure_foliage_slot=True,
+        )
+    else:
+        obj.data.materials.clear()
+        obj.data.materials.append(
+            _build_foliage_material(
+                f"Mat_{tag}",
+                leaf_set,
+                bark_set,
+                winter_bare=winter_bare,
+                apply_root_ao=apply_root_ao,
+                pure_foliage_slot=False,
+            )
+        )
+
+
+def _strip_leaf_cards_for_winter(obj: bpy.types.Object) -> None:
+    import bmesh
+    mesh = obj.data
+    cattr = mesh.color_attributes.get("WindWeights")
+    if cattr is None:
+        return
+    leaf_poly_indices = {
+        p.index
+        for p in mesh.polygons
+        if sum(cattr.data[li].color[2] for li in p.loop_indices) / max(1, len(p.loop_indices)) >= 0.5
+    }
+    bm_w = bmesh.new()
+    bm_w.from_mesh(mesh)
+    bm_w.faces.ensure_lookup_table()
+    leaf_faces = [f for f in bm_w.faces if f.index in leaf_poly_indices]
+    bmesh.ops.delete(bm_w, geom=leaf_faces, context="FACES")
+    bm_w.to_mesh(mesh)
+    mesh.update()
+    bm_w.free()
+
+
+def _wire_streambed(nt, bsdf, mask_path: Path, color_rgba) -> None:
+    """Rock on the steep slopes and pale cobbles along the painted stream bed."""
+    import bpy
+
+    img_sb = nt.nodes.new("ShaderNodeTexImage")
+    img_sb.image = bpy.data.images.load(str(mask_path), check_existing=True)
+    img_sb.image.colorspace_settings.name = "Non-Color"
+    geom = nt.nodes.new("ShaderNodeNewGeometry")
+    sep_n = nt.nodes.new("ShaderNodeSeparateXYZ")
+    nt.links.new(geom.outputs["Normal"], sep_n.inputs["Vector"])
+    rock_ramp = nt.nodes.new("ShaderNodeMapRange")
+    rock_ramp.inputs["From Min"].default_value = 0.72
+    rock_ramp.inputs["From Max"].default_value = 0.90
+    rock_ramp.inputs["To Min"].default_value = 1.0
+    rock_ramp.inputs["To Max"].default_value = 0.0
+    nt.links.new(sep_n.outputs["Z"], rock_ramp.inputs["Value"])
+
+    mix_rock = nt.nodes.new("ShaderNodeMix")
+    mix_rock.data_type = "RGBA"
+    mix_rock.inputs[6].default_value = color_rgba
+    mix_rock.inputs[7].default_value = (0.36, 0.34, 0.30, 1.0)  # Weathered Jiangnan karst slope
+    nt.links.new(rock_ramp.outputs["Result"], mix_rock.inputs["Factor"])
+
+    mix_sb = nt.nodes.new("ShaderNodeMix")
+    mix_sb.data_type = "RGBA"
+    mix_sb.inputs[7].default_value = (0.48, 0.44, 0.36, 1.0)  # Pale-ochre/grey cobble streambed
+    nt.links.new(img_sb.outputs["Color"], mix_sb.inputs["Factor"])
+    nt.links.new(mix_rock.outputs[2], mix_sb.inputs[6])
+    nt.links.new(mix_sb.outputs[2], bsdf.inputs["Base Color"])
+
+
+def _wire_hypsometry(nt, bsdf, color_rgba, paving: Optional[Tuple[Path, int]]) -> None:
+    """Colour Shuangjin by height. paving: its mask and the size of the grid it has to share."""
+    import bpy
+
+    # False-colour hypsometry for reading the retaining steps against the
+    # foothills, not a substitute for the six runtime ground materials.
+    pos = nt.nodes.new('ShaderNodeNewGeometry')
+    split = nt.nodes.new('ShaderNodeSeparateXYZ')
+    scale = nt.nodes.new('ShaderNodeMapRange')
+    scale.inputs['From Max'].default_value = 48
+    ramp = nt.nodes.new('ShaderNodeValToRGB')
+    stops = ramp.color_ramp.elements
+    stops[0].color = (0.27, 0.19, 0.11, 1)
+    stops[1].color = (0.075, 0.15, 0.08, 1)
+    stops.new(0.12).color = color_rgba
+    stops.new(0.36).color = (0.39, 0.32, 0.16, 1)
+    stops.new(0.52).color = (0.54, 0.46, 0.28, 1)
+    nt.links.new(pos.outputs['Position'], split.inputs[0])
+    nt.links.new(split.outputs['Z'], scale.inputs[0])
+    nt.links.new(scale.outputs[0], ramp.inputs[0])
+    color = ramp.outputs[0]
+    if paving is not None:
+        mask_path, res_h = paving
+        # SJ022: pale flagstone over the actual exclusion raster, not
+        # a projected approximation of the old rectangular districts.
+        mask = nt.nodes.new('ShaderNodeTexImage')
+        mask.image = bpy.data.images.load(str(mask_path))
+        mask.image.colorspace_settings.name = 'Non-Color'
+        if tuple(mask.image.size) != (res_h, res_h):
+            raise ValueError('Paving mask and landscape grids disagree')
+        mask.interpolation = 'Closest'
+        mask.extension = 'EXTEND'
+        flags = nt.nodes.new('ShaderNodeMixRGB')
+        flags.inputs[2].default_value = (0.55, 0.52, 0.46, 1)
+        nt.links.new(mask.outputs['Color'], flags.inputs[0])
+        nt.links.new(color, flags.inputs[1])
+        color = flags.outputs[0]
+    nt.links.new(color, bsdf.inputs['Base Color'])
+
+
+def _terrain_material(obj_name: str, region: str, color_rgba, streambed_mask_path: Optional[Path], paving: Optional[Tuple[Path, int]]):
+    """The preview material of a terrain patch."""
+    import bpy
+
+    t_mat = bpy.data.materials.new(f"{obj_name}Mat")
+    t_mat.use_nodes = True
+    nt = t_mat.node_tree
+    bsdf = nt.nodes["Principled BSDF"]
+    bsdf.inputs["Roughness"].default_value = 0.90
+    if streambed_mask_path is not None and streambed_mask_path.is_file():
+        _wire_streambed(nt, bsdf, streambed_mask_path, color_rgba)
+    elif region == 'Shuangjin':
+        _wire_hypsometry(nt, bsdf, color_rgba, paving)
+    else:
+        bsdf.inputs["Base Color"].default_value = color_rgba
+    return t_mat
+
+
+def _terrain_grid(obj_name: str, step: int, res_h: int, h_vals, half_ext: float, x_bounds_m, y_bounds_m):
+    """A mesh over every step-th sample of a height field, within the bounds in metres."""
     import bmesh
     import bpy
     from mathutils import Vector
 
-    from common_fbx import configure_cycles_oidn
+    col_min = max(0, int(math.floor(x_bounds_m[0] + half_ext))) if x_bounds_m else 0
+    col_max = min(res_h - 1, int(math.ceil(x_bounds_m[1] + half_ext))) if x_bounds_m else (res_h - 1)
+    row_min = max(0, int(math.floor(y_bounds_m[0] + half_ext))) if y_bounds_m else 0
+    row_max = min(res_h - 1, int(math.ceil(y_bounds_m[1] + half_ext))) if y_bounds_m else (res_h - 1)
 
-    argv = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--repo", default="")
-    parser.add_argument("--tiles-dir", default="")
-    parser.add_argument("--silhouettes", action="store_true", help="Neutral, transparent Cycles tiles for Phase E crown measurements")
-    parser.add_argument("--only", default="")
-    parser.add_argument("--res", type=int, default=1024)
-    parser.add_argument("--samples", type=int, default=32)
-    parser.add_argument("--cpu", action="store_true")
-    _city_options(parser)
-    parser.add_argument('-NoProfile', '-NonInteractive', action='store_true', help=argparse.SUPPRESS)
-    args = parser.parse_args(argv)
+    cols_list = list(range(col_min, col_max, step))
+    if not cols_list or cols_list[-1] != col_max:
+        cols_list.append(col_max)
+    rows_list = list(range(row_min, row_max, step))
+    if not rows_list or rows_list[-1] != row_max:
+        rows_list.append(row_max)
 
-    direct_blender_cli = not bool(args.tiles_dir)
-    repo = Path(args.repo) if args.repo else Path(__file__).resolve().parents[2]
-    tiles_dir = Path(args.tiles_dir) if args.tiles_dir else (repo / "Saved" / "Previews" / "DCC" / "_tiles")
-    tiles_dir.mkdir(parents=True, exist_ok=True)
-    only_set = {tok.strip().upper() for tok in args.only.split(",") if tok.strip()}
-    tile_res = max(128, int(args.res))
-    tile_samples = max(8, int(args.samples))
-    prefer_gpu = not args.cpu
-    logged_backend = False
+    bm_t = bmesh.new()
+    uv_layer = bm_t.loops.layers.uv.new("UVMap")
+    verts_g = []
+    for row_idx in rows_list:
+        wy = -half_ext + row_idx
+        vrow = []
+        for col_idx in cols_list:
+            wx = -half_ext + col_idx
+            wz = h_vals[row_idx * res_h + col_idx]
+            vrow.append(bm_t.verts.new(Vector((wx, wy, wz))))
+        verts_g.append(vrow)
+    inv_span = 1.0 / float(res_h - 1)
+    for ry in range(len(rows_list) - 1):
+        v0 = 1.0 - rows_list[ry] * inv_span
+        v1 = 1.0 - rows_list[ry + 1] * inv_span
+        for rx in range(len(cols_list) - 1):
+            u0 = cols_list[rx] * inv_span
+            u1 = cols_list[rx + 1] * inv_span
+            f = bm_t.faces.new((verts_g[ry][rx], verts_g[ry][rx + 1], verts_g[ry + 1][rx + 1], verts_g[ry + 1][rx]))
+            for loop, uv in zip(f.loops, ((u0, v0), (u1, v0), (u1, v1), (u0, v1))):
+                loop[uv_layer].uv = uv
+    t_mesh = bpy.data.meshes.new(obj_name)
+    bm_t.to_mesh(t_mesh)
+    bm_t.free()
+    t_mesh.polygons.foreach_set("use_smooth", [True] * len(t_mesh.polygons))
+    t_obj = bpy.data.objects.new(obj_name, t_mesh)
+    bpy.context.collection.objects.link(t_obj)
+    return t_obj
 
-    def resolve_tex_set(staging_rel_d: str, fallback_artsource_rel_d: str) -> Tuple[Path, Optional[Path], Optional[Path]]:
+
+def _water_cascade_material():
+    """Realistic olive-jade water with WaterMask.B whitewater cascade/riffle highlight."""
+    import bpy
+
+    w_mat = bpy.data.materials.new("WaterJadeCascadeMat")
+    w_mat.use_nodes = True
+    w_nt = w_mat.node_tree
+    w_bsdf = w_nt.nodes["Principled BSDF"]
+    w_bsdf.inputs["Roughness"].default_value = 0.08
+    vcol_w = w_nt.nodes.new("ShaderNodeVertexColor")
+    vcol_w.layer_name = "WaterMask"
+    sep_w = w_nt.nodes.new("ShaderNodeSeparateColor")
+    w_nt.links.new(vcol_w.outputs["Color"], sep_w.inputs["Color"])
+    # Mix shallow olive-jade (low G) -> deep mineral jade (high G), then add whitewater foam on high B
+    mix_depth = w_nt.nodes.new("ShaderNodeMix")
+    mix_depth.data_type = "RGBA"
+    mix_depth.inputs[6].default_value = (0.18, 0.38, 0.30, 1.0)  # Shallow cobble olive-jade
+    mix_depth.inputs[7].default_value = (0.04, 0.16, 0.15, 1.0)  # Deep mineral jade
+    w_nt.links.new(sep_w.outputs["Green"], mix_depth.inputs["Factor"])
+    foam_ramp = w_nt.nodes.new("ShaderNodeMapRange")
+    foam_ramp.inputs["From Min"].default_value = 0.65
+    foam_ramp.inputs["From Max"].default_value = 1.00
+    foam_ramp.inputs["To Min"].default_value = 0.0
+    foam_ramp.inputs["To Max"].default_value = 0.72
+    w_nt.links.new(sep_w.outputs["Blue"], foam_ramp.inputs["Value"])
+    mix_foam = w_nt.nodes.new("ShaderNodeMix")
+    mix_foam.data_type = "RGBA"
+    mix_foam.inputs[7].default_value = (0.88, 0.94, 0.95, 1.0)
+    w_nt.links.new(foam_ramp.outputs["Result"], mix_foam.inputs["Factor"])
+    w_nt.links.new(mix_depth.outputs[2], mix_foam.inputs[6])
+    w_nt.links.new(mix_foam.outputs[2], w_bsdf.inputs["Base Color"])
+    return w_mat
+
+
+def _water_mask_material():
+    """Direct WaterMask RGB diagnostic shader (R=bank fade, G=point-bar depth, B=cascade/riffle)."""
+    import bpy
+
+    mask_mat = bpy.data.materials.new("WaterMaskRGBMat")
+    mask_mat.use_nodes = True
+    m_nt = mask_mat.node_tree
+    m_nt.nodes.clear()
+    m_out = m_nt.nodes.new("ShaderNodeOutputMaterial")
+    m_emit = m_nt.nodes.new("ShaderNodeEmission")
+    m_emit.inputs["Strength"].default_value = 1.0
+    m_vcol = m_nt.nodes.new("ShaderNodeVertexColor")
+    m_vcol.layer_name = "WaterMask"
+    m_nt.links.new(m_vcol.outputs["Color"], m_emit.inputs["Color"])
+    m_nt.links.new(m_emit.outputs["Emission"], m_out.inputs["Surface"])
+    return mask_mat
+
+
+
+class _Studio:
+    """The render scene in Blender and one method per contact sheet."""
+
+    SHEETS = {
+        "ART-001": "sheet_horizon",
+        "ART-002": "sheet_water",
+        "ART-003": "sheet_deciduous",
+        "ART-004": "sheet_pines",
+        "ART-005": "sheet_bamboo",
+        "ART-006": "sheet_groundcover",
+        "ART-007": "sheet_rocks",
+        "ART-016": "sheet_willows",
+        "ART-017": "sheet_debris",
+        "ART-018": "sheet_aquatic",
+    }
+
+    def __init__(self, args: argparse.Namespace) -> None:
+        self.args = args
+        self.direct_blender_cli = not bool(args.tiles_dir)
+        self.repo = Path(args.repo) if args.repo else Path(__file__).resolve().parents[2]
+        self.tiles_dir = Path(args.tiles_dir) if args.tiles_dir else (self.repo / "Saved" / "Previews" / "DCC" / "_tiles")
+        self.res = max(128, int(args.res))
+        self.samples = max(8, int(args.samples))
+        self.logged_backend = False
+
+    def resolve_tex_set(self, staging_rel_d: str, fallback_artsource_rel_d: str) -> Tuple[Path, Optional[Path], Optional[Path]]:
         """Prefer restaged v0.1.3 float32 PBR textures in Staging/Textures/, falling back to ArtSource."""
-        d_path = repo / staging_rel_d
+        d_path = self.repo / staging_rel_d
         if not d_path.is_file():
-            d_path = repo / fallback_artsource_rel_d
+            d_path = self.repo / fallback_artsource_rel_d
         stem = d_path.stem[:-2] if d_path.stem.endswith("_D") else d_path.stem
         n_path = d_path.with_name(f"{stem}_N.png")
         orm_path = d_path.with_name(f"{stem}_ORM.png")
         return d_path, (n_path if n_path.is_file() else None), (orm_path if orm_path.is_file() else None)
 
     def reset_render_scene(
-        res_x: int = tile_res,
-        res_y: int = tile_res,
-        samples: int = tile_samples,
+        self,
+        res_x: Optional[int] = None,
+        res_y: Optional[int] = None,
+        samples: Optional[int] = None,
         water_ground: bool = False,
     ) -> None:
-        nonlocal logged_backend
+        import bpy
+
+        from common_fbx import configure_cycles_oidn
+
+        res_x, res_y, samples = res_x or self.res, res_y or self.res, samples or self.samples
         bpy.ops.wm.read_factory_settings(use_empty=True)
         scene = bpy.context.scene
         dev_label, den_label = configure_cycles_oidn(
@@ -482,11 +1050,11 @@ def _run_blender() -> int:
             samples=samples,
             res_x=res_x,
             res_y=res_y,
-            prefer_gpu=prefer_gpu,
+            prefer_gpu=not self.args.cpu,
         )
-        if not logged_backend:
+        if not self.logged_backend:
             print(f"[CYCLES] device={dev_label} denoiser={den_label} res={res_x}x{res_y} samples={samples}")
-            logged_backend = True
+            self.logged_backend = True
 
         # Crisp alpine daylight look-dev rig matching DEC-055
         world = bpy.data.worlds.new("LookDevWorld")
@@ -519,322 +1087,22 @@ def _run_blender() -> int:
             bsdf.inputs["Base Color"].default_value = (0.24, 0.30, 0.18, 1.0)
             bsdf.inputs["Roughness"].default_value = 0.92
         gnd.data.materials.append(gmat)
-        if args.silhouettes:
+        if self.args.silhouettes:
             gnd.hide_render = True
             scene.render.film_transparent = True
             scene.render.image_settings.color_mode = 'RGBA'
             bg.inputs['Color'].default_value = (0.68, 0.68, 0.68, 1.)
             sun_data.color = (1., 1., 1.)
 
-    def _wire_dx_normal_map(nt: bpy.types.NodeTree, n_path: Path, strength: float = 0.85):
-        """Load a UE5 DirectX (-Y) normal map and flip G -> OpenGL (+Y) for Cycles."""
-        img_n = nt.nodes.new("ShaderNodeTexImage")
-        img_n.image = bpy.data.images.load(str(n_path), check_existing=True)
-        img_n.image.colorspace_settings.name = "Non-Color"
-        sep = nt.nodes.new("ShaderNodeSeparateColor")
-        inv_g = nt.nodes.new("ShaderNodeMath")
-        inv_g.operation = "SUBTRACT"
-        inv_g.inputs[0].default_value = 1.0
-        comb = nt.nodes.new("ShaderNodeCombineColor")
-        nmap = nt.nodes.new("ShaderNodeNormalMap")
-        nmap.inputs["Strength"].default_value = strength
-        nt.links.new(img_n.outputs["Color"], sep.inputs["Color"])
-        nt.links.new(sep.outputs["Red"], comb.inputs["Red"])
-        nt.links.new(sep.outputs["Green"], inv_g.inputs[1])
-        nt.links.new(inv_g.outputs["Value"], comb.inputs["Green"])
-        nt.links.new(sep.outputs["Blue"], comb.inputs["Blue"])
-        nt.links.new(comb.outputs["Color"], nmap.inputs["Color"])
-        return nmap.outputs["Normal"]
-
-    def _wire_orm_roughness_ao(
-        nt: bpy.types.NodeTree,
-        orm_path: Path,
-        base_color_out,
-        bsdf: bpy.types.Node,
-        ao_strength: float = 0.45,
-    ):
-        """Wire _ORM.G -> Roughness and gently blend _ORM.R horizon AO into Base Color."""
-        img_orm = nt.nodes.new("ShaderNodeTexImage")
-        img_orm.image = bpy.data.images.load(str(orm_path), check_existing=True)
-        img_orm.image.colorspace_settings.name = "Non-Color"
-        sep = nt.nodes.new("ShaderNodeSeparateColor")
-        nt.links.new(img_orm.outputs["Color"], sep.inputs["Color"])
-        nt.links.new(sep.outputs["Green"], bsdf.inputs["Roughness"])
-
-        mix_ao = nt.nodes.new("ShaderNodeMix")
-        mix_ao.data_type = "RGBA"
-        mix_ao.blend_type = "MULTIPLY"
-        mix_ao.inputs["Factor"].default_value = ao_strength
-        nt.links.new(base_color_out, mix_ao.inputs[6])
-        nt.links.new(sep.outputs["Red"], mix_ao.inputs[7])
-        return mix_ao.outputs[2]
-
-    def import_render_mesh(fbx_path: Path, raw_ue5_space: bool = False) -> bpy.types.Object:
-        before = set(bpy.context.scene.objects)
-        if raw_ue5_space:
-            # Exported with use_space_transform=False in Z-up centimeters; preserve exact world axes.
-            bpy.ops.import_scene.fbx(
-                filepath=str(fbx_path),
-                use_manual_orientation=True,
-                axis_forward="Y",
-                axis_up="Z",
-                bake_space_transform=False,
-            )
-        else:
-            bpy.ops.import_scene.fbx(filepath=str(fbx_path))
-        render_obj = None
-        for obj in list(set(bpy.context.scene.objects) - before):
-            if obj.type != "MESH":
-                continue
-            if obj.name.upper().startswith(("UCX_", "UCP_", "UBX_", "USP_")):
-                bpy.data.objects.remove(obj, do_unlink=True)
-            else:
-                render_obj = obj
-        assert render_obj is not None, f"No render mesh imported from {fbx_path}"
-        return render_obj
-
-    def build_solid_material(
-        name: str,
-        tex_d: Path,
-        tex_n: Optional[Path] = None,
-        tex_orm: Optional[Path] = None,
-        roughness: float = 0.84,
-    ) -> bpy.types.Material:
-        mat = bpy.data.materials.new(name)
-        mat.use_nodes = True
-        nt = mat.node_tree
-        bsdf = nt.nodes.get("Principled BSDF")
-        bsdf.inputs["Roughness"].default_value = roughness
-        img = nt.nodes.new("ShaderNodeTexImage")
-        img.image = bpy.data.images.load(str(tex_d), check_existing=True)
-        col_out = img.outputs["Color"]
-        if tex_orm is not None:
-            col_out = _wire_orm_roughness_ao(nt, tex_orm, col_out, bsdf, ao_strength=0.45)
-        nt.links.new(col_out, bsdf.inputs["Base Color"])
-        if tex_n is not None:
-            nt.links.new(_wire_dx_normal_map(nt, tex_n, strength=0.85), bsdf.inputs["Normal"])
-        return mat
-
-    def build_foliage_material(
-        name: str,
-        leaf_set: Tuple[Path, Optional[Path], Optional[Path]],
-        bark_set: Optional[Tuple[Path, Optional[Path], Optional[Path]]],
-        winter_bare: bool = False,
-        apply_root_ao: bool = False,
-        pure_foliage_slot: bool = False,
-    ) -> bpy.types.Material:
-        leaf_d, leaf_n, leaf_orm = leaf_set
-        mat = bpy.data.materials.new(name)
-        mat.use_nodes = True
-        nt = mat.node_tree
-        nt.nodes.clear()
-
-        out = nt.nodes.new("ShaderNodeOutputMaterial")
-        bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
-        bsdf.inputs["Roughness"].default_value = 0.62
-
-        # Flip shading normal on backfaces (even with DirectX NormalMap) so two-sided foliage cards
-        # never shade black from behind in Cycles, plus subtle translucent mix matching UE5 TwoSidedFoliage.
-        geom = nt.nodes.new("ShaderNodeNewGeometry")
-        raw_norm_out = _wire_dx_normal_map(nt, leaf_n, strength=0.65) if leaf_n is not None else geom.outputs["Normal"]
-        v_neg = nt.nodes.new("ShaderNodeVectorMath")
-        v_neg.operation = "SCALE"
-        v_neg.inputs["Scale"].default_value = -1.0
-        nt.links.new(raw_norm_out, v_neg.inputs[0])
-        mix_n = nt.nodes.new("ShaderNodeMix")
-        mix_n.data_type = "VECTOR"
-        nt.links.new(geom.outputs["Backfacing"], mix_n.inputs["Factor"])
-        nt.links.new(raw_norm_out, mix_n.inputs[4])
-        nt.links.new(v_neg.outputs["Vector"], mix_n.inputs[5])
-        nt.links.new(mix_n.outputs[1], bsdf.inputs["Normal"])
-
-        trans = nt.nodes.new("ShaderNodeBsdfTranslucent")
-        nt.links.new(mix_n.outputs[1], trans.inputs["Normal"])
-        mix_sss = nt.nodes.new("ShaderNodeMixShader")
-        mix_sss.inputs["Fac"].default_value = 0.22
-        nt.links.new(bsdf.outputs["BSDF"], mix_sss.inputs[1])
-        nt.links.new(trans.outputs["BSDF"], mix_sss.inputs[2])
-
-        transp = nt.nodes.new("ShaderNodeBsdfTransparent")
-        mix_alpha = nt.nodes.new("ShaderNodeMixShader")
-        nt.links.new(transp.outputs["BSDF"], mix_alpha.inputs[1])
-        nt.links.new(mix_sss.outputs["Shader"], mix_alpha.inputs[2])
-        nt.links.new(mix_alpha.outputs["Shader"], out.inputs["Surface"])
-
-        vcol = nt.nodes.new("ShaderNodeVertexColor")
-        vcol.layer_name = "WindWeights"
-        sep = nt.nodes.new("ShaderNodeSeparateColor")
-        nt.links.new(vcol.outputs["Color"], sep.inputs["Color"])
-
-        img_leaf = nt.nodes.new("ShaderNodeTexImage")
-        img_leaf.image = bpy.data.images.load(str(leaf_d), check_existing=True)
-        leaf_col_out = img_leaf.outputs["Color"]
-
-        if leaf_orm is not None:
-            leaf_col_out = _wire_orm_roughness_ao(nt, leaf_orm, leaf_col_out, bsdf, ao_strength=0.35)
-
-        if apply_root_ao:
-            ao_ramp = nt.nodes.new("ShaderNodeMapRange")
-            ao_ramp.inputs["To Min"].default_value = 0.52
-            ao_ramp.inputs["To Max"].default_value = 1.00
-            nt.links.new(vcol.outputs["Alpha"], ao_ramp.inputs["Value"])
-            mix_ao = nt.nodes.new("ShaderNodeMix")
-            mix_ao.data_type = "RGBA"
-            mix_ao.blend_type = "MULTIPLY"
-            mix_ao.inputs["Factor"].default_value = 1.0
-            nt.links.new(leaf_col_out, mix_ao.inputs[6])
-            nt.links.new(ao_ramp.outputs["Result"], mix_ao.inputs[7])
-            leaf_col_out = mix_ao.outputs[2]
-
-        if (not pure_foliage_slot) and bark_set is not None and bark_set[0].is_file():
-            img_bark = nt.nodes.new("ShaderNodeTexImage")
-            img_bark.image = bpy.data.images.load(str(bark_set[0]), check_existing=True)
-            mix_col = nt.nodes.new("ShaderNodeMix")
-            mix_col.data_type = "RGBA"
-            nt.links.new(sep.outputs["Blue"], mix_col.inputs["Factor"])
-            nt.links.new(img_bark.outputs["Color"], mix_col.inputs[6])
-            nt.links.new(leaf_col_out, mix_col.inputs[7])
-            final_col = mix_col.outputs[2]
-            sss_gate = nt.nodes.new("ShaderNodeMath")
-            sss_gate.operation = "MULTIPLY"
-            sss_gate.inputs[1].default_value = 0.22
-            nt.links.new(sep.outputs["Blue"], sss_gate.inputs[0])
-            nt.links.new(sss_gate.outputs["Value"], mix_sss.inputs["Fac"])
-        else:
-            final_col = leaf_col_out
-
-        nt.links.new(final_col, bsdf.inputs["Base Color"])
-        nt.links.new(final_col, trans.inputs["Color"])
-
-        if winter_bare:
-            if pure_foliage_slot:
-                mix_alpha.inputs["Fac"].default_value = 0.0
-            else:
-                inv_b = nt.nodes.new("ShaderNodeMath")
-                inv_b.operation = "LESS_THAN"
-                inv_b.inputs[1].default_value = 0.5
-                nt.links.new(sep.outputs["Blue"], inv_b.inputs[0])
-                nt.links.new(inv_b.outputs["Value"], mix_alpha.inputs["Fac"])
-        else:
-            alpha_clip = nt.nodes.new("ShaderNodeMath")
-            alpha_clip.operation = "GREATER_THAN"
-            alpha_clip.inputs[1].default_value = 0.38
-            nt.links.new(img_leaf.outputs["Alpha"], alpha_clip.inputs[0])
-
-            if pure_foliage_slot:
-                nt.links.new(alpha_clip.outputs["Value"], mix_alpha.inputs["Fac"])
-            else:
-                is_bark = nt.nodes.new("ShaderNodeMath")
-                is_bark.operation = "LESS_THAN"
-                is_bark.inputs[1].default_value = 0.5
-                nt.links.new(sep.outputs["Blue"], is_bark.inputs[0])
-
-                max_a = nt.nodes.new("ShaderNodeMath")
-                max_a.operation = "MAXIMUM"
-                nt.links.new(alpha_clip.outputs["Value"], max_a.inputs[0])
-                nt.links.new(is_bark.outputs["Value"], max_a.inputs[1])
-                nt.links.new(max_a.outputs["Value"], mix_alpha.inputs["Fac"])
-
-        return mat
-
-    def build_opaque_grass_material(
-        name: str,
-        root_rgb: Tuple[float, float, float] = (0.14, 0.24, 0.08),
-        tip_rgb: Tuple[float, float, float] = (0.38, 0.56, 0.17),
-    ) -> bpy.types.Material:
-        """Build 100% opaque two-sided sunlit grass blade material matching UE5 M_MurimGrass (PC-03)."""
-        mat = bpy.data.materials.new(name)
-        mat.use_nodes = True
-        nt = mat.node_tree
-        nt.nodes.clear()
-        out = nt.nodes.new("ShaderNodeOutputMaterial")
-        bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
-        bsdf.inputs["Roughness"].default_value = 0.44
-        trans = nt.nodes.new("ShaderNodeBsdfTranslucent")
-        mix_sss = nt.nodes.new("ShaderNodeMixShader")
-        mix_sss.inputs["Fac"].default_value = 0.24
-        nt.links.new(bsdf.outputs["BSDF"], mix_sss.inputs[1])
-        nt.links.new(trans.outputs["BSDF"], mix_sss.inputs[2])
-        nt.links.new(mix_sss.outputs["Shader"], out.inputs["Surface"])
-
-        uv_n = nt.nodes.new("ShaderNodeUVMap")
-        uv_n.uv_map = "UVMap"
-        sep_uv = nt.nodes.new("ShaderNodeSeparateXYZ")
-        nt.links.new(uv_n.outputs["UV"], sep_uv.inputs["Vector"])
-
-        mix_col = nt.nodes.new("ShaderNodeMix")
-        mix_col.data_type = "RGBA"
-        mix_col.inputs[6].default_value = (*root_rgb, 1.0)
-        mix_col.inputs[7].default_value = (*tip_rgb, 1.0)
-        nt.links.new(sep_uv.outputs["Y"], mix_col.inputs["Factor"])
-
-        nt.links.new(mix_col.outputs[2], bsdf.inputs["Base Color"])
-        nt.links.new(mix_col.outputs[2], trans.inputs["Color"])
-        return mat
-
-    def assign_foliage_materials(
-        obj: bpy.types.Object,
-        tag: str,
-        leaf_set: Tuple[Path, Optional[Path], Optional[Path]],
-        bark_set: Optional[Tuple[Path, Optional[Path], Optional[Path]]],
-        winter_bare: bool = False,
-        apply_root_ao: bool = False,
-    ) -> None:
-        """Bind both single-slot legacy FBXs and 2-slot (Slot 0 Bark Wrap + Slot 1 Foliage Clamp) FBXs."""
-        n_slots = len(obj.data.materials)
-        if n_slots >= 2 and bark_set is not None and bark_set[0].is_file():
-            obj.data.materials[0] = build_solid_material(
-                f"Mat_{tag}_Bark",
-                bark_set[0],
-                tex_n=bark_set[1],
-                tex_orm=bark_set[2],
-                roughness=0.86,
-            )
-            obj.data.materials[1] = build_foliage_material(
-                f"Mat_{tag}_Leaf",
-                leaf_set,
-                None,
-                winter_bare=winter_bare,
-                apply_root_ao=apply_root_ao,
-                pure_foliage_slot=True,
-            )
-        else:
-            obj.data.materials.clear()
-            obj.data.materials.append(
-                build_foliage_material(
-                    f"Mat_{tag}",
-                    leaf_set,
-                    bark_set,
-                    winter_bare=winter_bare,
-                    apply_root_ao=apply_root_ao,
-                    pure_foliage_slot=False,
-                )
-            )
-
-    def strip_leaf_cards_for_winter(obj: bpy.types.Object) -> None:
-        mesh = obj.data
-        cattr = mesh.color_attributes.get("WindWeights")
-        if cattr is None:
-            return
-        leaf_poly_indices = {
-            p.index
-            for p in mesh.polygons
-            if sum(cattr.data[li].color[2] for li in p.loop_indices) / max(1, len(p.loop_indices)) >= 0.5
-        }
-        bm_w = bmesh.new()
-        bm_w.from_mesh(mesh)
-        bm_w.faces.ensure_lookup_table()
-        leaf_faces = [f for f in bm_w.faces if f.index in leaf_poly_indices]
-        bmesh.ops.delete(bm_w, geom=leaf_faces, context="FACES")
-        bm_w.to_mesh(mesh)
-        mesh.update()
-        bm_w.free()
-
     def render_views(
+        self,
         obj: bpy.types.Object,
         view_specs: Sequence[Tuple[str, float, float, bool]],
         ground_z: float = 0.0,
     ) -> None:
+        import bpy
+        from mathutils import Vector
+
         depsgraph = bpy.context.evaluated_depsgraph_get()
         eval_obj = obj.evaluated_get(depsgraph)
         corners = [eval_obj.matrix_world @ Vector(b) for b in eval_obj.bound_box]
@@ -876,20 +1144,21 @@ def _run_blender() -> int:
                 cam_data.type = "PERSP"
                 cam_data.lens = 45.0
                 cam_data.clip_end = 18000.0
-            bpy.context.scene.render.filepath = str(tiles_dir / fname)
+            bpy.context.scene.render.filepath = str(self.tiles_dir / fname)
             bpy.ops.render.render(write_still=True)
             print(f"[TILE] {fname}")
 
         bpy.data.objects.remove(cam_obj, do_unlink=True)
         bpy.data.cameras.remove(cam_data)
 
-    def turntable_specs(prefix: str) -> List[Tuple[str, float, float, bool]]:
+    def turntable_specs(self, prefix: str) -> List[Tuple[str, float, float, bool]]:
         views = [(f"{prefix}_{suffix}.png", pitch, yaw, False) for suffix, pitch, yaw in TURNTABLE_VIEWS]
-        if args.silhouettes:
+        if self.args.silhouettes:
             views.append((f'{prefix}_side.png', 0., -45., True))
         return views
 
     def build_terrain_mesh_from_h16(
+        self,
         step: int,
         obj_name: str,
         color_rgba: Tuple[float, float, float, float],
@@ -898,11 +1167,13 @@ def _run_blender() -> int:
         h16_cache: Optional[Tuple[int, List[float]]] = None,
         streambed_mask_path: Optional[Path] = None,
     ) -> bpy.types.Object:
+        import bpy
+
         region = 'Shuangjin' if obj_name == 'Shuangjin' else 'HomeValley'
-        vars_cfg = json.loads((repo / f'ArtSource/Terrain/{region}.vars.json').read_text(encoding='utf-8'))
+        vars_cfg = json.loads((self.repo / f'ArtSource/Terrain/{region}.vars.json').read_text(encoding='utf-8'))
         if region == 'Shuangjin' and h16_cache is None:
             import numpy as np
-            source = bpy.data.images.load(str(repo / 'Staging/Terrain/T_Shuangjin_H16.png'))
+            source = bpy.data.images.load(str(self.repo / 'Staging/Terrain/T_Shuangjin_H16.png'))
             source.colorspace_settings.name = 'Non-Color'
             res_h = vars_cfg['landscapeResolution']
             if tuple(source.size) != (res_h,res_h) or not source.is_float:
@@ -914,121 +1185,22 @@ def _run_blender() -> int:
             h_vals = ((raw-vars_cfg['u16ZeroElevation'])/vars_cfg['u16UnitsPerMeter']).ravel()
         elif h16_cache is None:
             from build_water_meshes import load_h16_meters
-            res_h, h_vals = load_h16_meters(repo / f'Staging/Terrain/T_{region}_H16.png', vars_cfg)
+            res_h, h_vals = load_h16_meters(self.repo / f'Staging/Terrain/T_{region}_H16.png', vars_cfg)
         else:
             res_h, h_vals = h16_cache
 
         half_ext = float(vars_cfg.get("landscapeHalfExtentCm", 126000.0)) / 100.0
-        col_min = max(0, int(math.floor(x_bounds_m[0] + half_ext))) if x_bounds_m else 0
-        col_max = min(res_h - 1, int(math.ceil(x_bounds_m[1] + half_ext))) if x_bounds_m else (res_h - 1)
-        row_min = max(0, int(math.floor(y_bounds_m[0] + half_ext))) if y_bounds_m else 0
-        row_max = min(res_h - 1, int(math.ceil(y_bounds_m[1] + half_ext))) if y_bounds_m else (res_h - 1)
-
-        cols_list = list(range(col_min, col_max, step))
-        if not cols_list or cols_list[-1] != col_max:
-            cols_list.append(col_max)
-        rows_list = list(range(row_min, row_max, step))
-        if not rows_list or rows_list[-1] != row_max:
-            rows_list.append(row_max)
-
-        bm_t = bmesh.new()
-        uv_layer = bm_t.loops.layers.uv.new("UVMap")
-        verts_g = []
-        for row_idx in rows_list:
-            wy = -half_ext + row_idx
-            vrow = []
-            for col_idx in cols_list:
-                wx = -half_ext + col_idx
-                wz = h_vals[row_idx * res_h + col_idx]
-                vrow.append(bm_t.verts.new(Vector((wx, wy, wz))))
-            verts_g.append(vrow)
-        inv_span = 1.0 / float(res_h - 1)
-        for ry in range(len(rows_list) - 1):
-            v0 = 1.0 - rows_list[ry] * inv_span
-            v1 = 1.0 - rows_list[ry + 1] * inv_span
-            for rx in range(len(cols_list) - 1):
-                u0 = cols_list[rx] * inv_span
-                u1 = cols_list[rx + 1] * inv_span
-                f = bm_t.faces.new((verts_g[ry][rx], verts_g[ry][rx + 1], verts_g[ry + 1][rx + 1], verts_g[ry + 1][rx]))
-                for loop, uv in zip(f.loops, ((u0, v0), (u1, v0), (u1, v1), (u0, v1))):
-                    loop[uv_layer].uv = uv
-        t_mesh = bpy.data.meshes.new(obj_name)
-        bm_t.to_mesh(t_mesh)
-        bm_t.free()
-        t_mesh.polygons.foreach_set("use_smooth", [True] * len(t_mesh.polygons))
-        t_obj = bpy.data.objects.new(obj_name, t_mesh)
-        bpy.context.collection.objects.link(t_obj)
-        t_mat = bpy.data.materials.new(f"{obj_name}Mat")
-        t_mat.use_nodes = True
-        nt = t_mat.node_tree
-        bsdf = nt.nodes["Principled BSDF"]
-        bsdf.inputs["Roughness"].default_value = 0.90
-        if streambed_mask_path is not None and streambed_mask_path.is_file():
-            img_sb = nt.nodes.new("ShaderNodeTexImage")
-            img_sb.image = bpy.data.images.load(str(streambed_mask_path), check_existing=True)
-            img_sb.image.colorspace_settings.name = "Non-Color"
-            geom = nt.nodes.new("ShaderNodeNewGeometry")
-            sep_n = nt.nodes.new("ShaderNodeSeparateXYZ")
-            nt.links.new(geom.outputs["Normal"], sep_n.inputs["Vector"])
-            rock_ramp = nt.nodes.new("ShaderNodeMapRange")
-            rock_ramp.inputs["From Min"].default_value = 0.72
-            rock_ramp.inputs["From Max"].default_value = 0.90
-            rock_ramp.inputs["To Min"].default_value = 1.0
-            rock_ramp.inputs["To Max"].default_value = 0.0
-            nt.links.new(sep_n.outputs["Z"], rock_ramp.inputs["Value"])
-
-            mix_rock = nt.nodes.new("ShaderNodeMix")
-            mix_rock.data_type = "RGBA"
-            mix_rock.inputs[6].default_value = color_rgba
-            mix_rock.inputs[7].default_value = (0.36, 0.34, 0.30, 1.0)  # Weathered Jiangnan karst slope
-            nt.links.new(rock_ramp.outputs["Result"], mix_rock.inputs["Factor"])
-
-            mix_sb = nt.nodes.new("ShaderNodeMix")
-            mix_sb.data_type = "RGBA"
-            mix_sb.inputs[7].default_value = (0.48, 0.44, 0.36, 1.0)  # Pale-ochre/grey cobble streambed
-            nt.links.new(img_sb.outputs["Color"], mix_sb.inputs["Factor"])
-            nt.links.new(mix_rock.outputs[2], mix_sb.inputs[6])
-            nt.links.new(mix_sb.outputs[2], bsdf.inputs["Base Color"])
-        elif region == 'Shuangjin':
-            # False-colour hypsometry for reading the retaining steps against the
-            # foothills, not a substitute for the six runtime ground materials.
-            pos = nt.nodes.new('ShaderNodeNewGeometry')
-            split = nt.nodes.new('ShaderNodeSeparateXYZ')
-            scale = nt.nodes.new('ShaderNodeMapRange')
-            scale.inputs['From Max'].default_value = 48
-            ramp = nt.nodes.new('ShaderNodeValToRGB')
-            stops = ramp.color_ramp.elements
-            stops[0].color = (0.27, 0.19, 0.11, 1)
-            stops[1].color = (0.075, 0.15, 0.08, 1)
-            stops.new(0.12).color = color_rgba
-            stops.new(0.36).color = (0.39, 0.32, 0.16, 1)
-            stops.new(0.52).color = (0.54, 0.46, 0.28, 1)
-            nt.links.new(pos.outputs['Position'], split.inputs[0])
-            nt.links.new(split.outputs['Z'], scale.inputs[0])
-            nt.links.new(scale.outputs[0], ramp.inputs[0])
-            color = ramp.outputs[0]
-            if vars_cfg.get('layoutRevision') == 20261214:
-                # SJ022: pale flagstone over the actual exclusion raster, not
-                # a projected approximation of the old rectangular districts.
-                mask = nt.nodes.new('ShaderNodeTexImage')
-                mask.image = bpy.data.images.load(str(repo / 'Staging/Terrain/T_Shuangjin_Mask_PavingExclude.png'))
-                mask.image.colorspace_settings.name = 'Non-Color'
-                if tuple(mask.image.size) != (res_h, res_h):
-                    raise ValueError('Paving mask and landscape grids disagree')
-                mask.interpolation = 'Closest'
-                mask.extension = 'EXTEND'
-                paving = nt.nodes.new('ShaderNodeMixRGB')
-                paving.inputs[2].default_value = (0.55, 0.52, 0.46, 1)
-                nt.links.new(mask.outputs['Color'], paving.inputs[0])
-                nt.links.new(color, paving.inputs[1])
-                color = paving.outputs[0]
-            nt.links.new(color, bsdf.inputs['Base Color'])
-        else:
-            bsdf.inputs["Base Color"].default_value = color_rgba
-        t_obj.data.materials.append(t_mat)
+        t_obj = _terrain_grid(obj_name, step, res_h, h_vals, half_ext, x_bounds_m, y_bounds_m)
+        paving = None
+        if vars_cfg.get('layoutRevision') == 20261214:
+            paving = (self.repo / 'Staging/Terrain/T_Shuangjin_Mask_PavingExclude.png', res_h)
+        t_obj.data.materials.append(_terrain_material(obj_name, region, color_rgba, streambed_mask_path, paving))
         return t_obj
 
-    def render_city(obj, stem, terrain=False):
+    def render_city(self, obj, stem, terrain=False):
+        import bpy
+        from mathutils import Vector
+
         scene = bpy.context.scene
         bpy.context.view_layer.update()
         corners = [obj.matrix_world @ Vector(p) for p in obj.bound_box]
@@ -1046,7 +1218,7 @@ def _run_blender() -> int:
         scene.camera = camera
         # Absolute eye height, not an orbit pitch scaled by the model bounds.
         distance = max(radius * 2.15, 1.9)
-        eye = (center.x + distance * 0.23, center.y - distance, args.eye_height)
+        eye = (center.x + distance * 0.23, center.y - distance, self.args.eye_height)
         views = [(eye, center), (center + Vector((1.4, -1.9, 1.1)) * radius, center),
                  (center + Vector((-0.5, -0.8, 2.4)) * radius, center),
                  (center + Vector((0, -3, 0)) * radius, center)]
@@ -1054,15 +1226,15 @@ def _run_blender() -> int:
             hit, point, _, _ = obj.ray_cast((-104, -50, 150), (0, 0, -1))
             if not hit:
                 raise ValueError('Missing ground below the north canal camera')
-            views = [((-104, -50, point.z + args.eye_height), (-36, -65, 4)),
+            views = [((-104, -50, point.z + self.args.eye_height), (-36, -65, 4)),
                      ((-410, 247, 230), (2, 0, 7)), ((87, 51, 54), (184, -21, 14)),
                      ((-530, 0, 6), (0, 0, 6))]
         else:
             # Show returns and underside without a ground plane occluding them.
             views[3:3] = [(center+Vector((-1.1,2,0.8))*radius,center),
                           (center+Vector((0.8,-1.1,-2))*radius,center),
-                          ((center.x,center.y-radius*0.15,args.eye_height),
-                           (center.x+radius*0.3,center.y+radius*0.65,args.eye_height))]
+                          ((center.x,center.y-radius*0.15,self.args.eye_height),
+                           (center.x+radius*0.3,center.y+radius*0.65,self.args.eye_height))]
         for name, (pos, target) in zip(CITY_VIEWS if terrain else MESH_VIEWS, views, strict=True):
             ground.hide_render = name == 'underside'
             camera.location = pos
@@ -1072,41 +1244,47 @@ def _run_blender() -> int:
                 lens.ortho_scale = 1060 if terrain else radius * 2.2
                 ground.hide_render = scene.render.film_transparent = True
                 scene.render.image_settings.color_mode = 'RGBA'
-            scene.render.filepath = str(tiles_dir / f'{stem}_{name}.png')
+            scene.render.filepath = str(self.tiles_dir / f'{stem}_{name}.png')
             bpy.ops.render.render(write_still=True)
             print(f'[TILE] {stem}_{name}.png')
 
-    if args.eye_level:
-        reset_render_scene()
-        obj = import_render_mesh(args.eye_level, raw_ue5_space=True)
-        if len(obj.material_slots) != len(args.albedos):
+    def sheet_eye_level(self) -> None:
+        """One staged FBX at human scale, with an albedo for every slot."""
+        self.reset_render_scene()
+        obj = _import_render_mesh(self.args.eye_level, raw_ue5_space=True)
+        if len(obj.material_slots) != len(self.args.albedos):
             raise ValueError('One albedo per material slot required')
-        for slot, path in zip(obj.material_slots, args.albedos):
-            material = build_solid_material(slot.name, *resolve_tex_set(str(path), str(path)))
+        for slot, path in zip(obj.material_slots, self.args.albedos):
+            material = _build_solid_material(slot.name, *self.resolve_tex_set(str(path), str(path)))
             if 'cutout' in slot.name.lower() or path.stem == 'T_Props_StreetDressing_D':
                 nt = material.node_tree
                 nt.links.new(nt.nodes['Image Texture'].outputs['Alpha'], nt.nodes['Principled BSDF'].inputs['Alpha'])
             slot.material = material
-        render_city(obj, args.eye_level.stem)
-        return 0
+        self.render_city(obj, self.args.eye_level.stem)
 
-    if 'ART-020' in only_set:
-        reset_render_scene(water_ground=True)
+    def sheet_city(self) -> None:
+        """ART-020 Shuangjin terrain from the street and above."""
+        import bpy
+
+        self.reset_render_scene(water_ground=True)
         water = bpy.data.objects['PreviewGround'].data.materials[0].node_tree.nodes['Principled BSDF']
         water.inputs['Base Color'].default_value = (0.046, 0.22, 0.18, 1)
         water.inputs['Alpha'].default_value = 1.0
-        obj = build_terrain_mesh_from_h16(1, 'Shuangjin', (0.57, 0.39, 0.21, 1))
-        render_city(obj, 'ART-020', terrain=True)
+        obj = self.build_terrain_mesh_from_h16(1, 'Shuangjin', (0.57, 0.39, 0.21, 1))
+        self.render_city(obj, 'ART-020', terrain=True)
 
-    # 1. ART-001 & ART-008 Horizon Ridge Ring & Ridge Cloud Bank
-    if not only_set or "ART-001" in only_set:
-        reset_render_scene(tile_res, tile_res, samples=tile_samples)
+    def sheet_horizon(self) -> None:
+        """ART-001 & ART-008 Horizon Ridge Ring & Ridge Cloud Bank"""
+        import bpy
+        from mathutils import Vector
+
+        self.reset_render_scene(self.res, self.res, samples=self.samples)
         gnd = bpy.data.objects.get("PreviewGround")
         if gnd:
             bpy.data.objects.remove(gnd, do_unlink=True)
-        build_terrain_mesh_from_h16(8, "LandscapeRimPreview", (0.32, 0.42, 0.24, 1.0))
+        self.build_terrain_mesh_from_h16(8, "LandscapeRimPreview", (0.32, 0.42, 0.24, 1.0))
 
-        ring_obj = import_render_mesh(repo / "Staging/Meshes/Terrain/SM_HorizonRidgeRing.fbx")
+        ring_obj = _import_render_mesh(self.repo / "Staging/Meshes/Terrain/SM_HorizonRidgeRing.fbx")
         ring_obj.rotation_euler = (0.0, 0.0, math.radians(26.0))
         ring_obj.scale = (0.01, 0.01, 0.01 * 0.78)
         r_mat = bpy.data.materials.new("HorizonRidgeMat")
@@ -1130,11 +1308,11 @@ def _run_blender() -> int:
         ):
             cam_obj.location = Vector(loc)
             cam_obj.rotation_euler = (Vector(target) - Vector(loc)).normalized().to_track_quat("-Z", "Y").to_euler()
-            bpy.context.scene.render.filepath = str(tiles_dir / fname)
+            bpy.context.scene.render.filepath = str(self.tiles_dir / fname)
             bpy.ops.render.render(write_still=True)
             print(f"[TILE] {fname}")
 
-        reset_render_scene(tile_res, tile_res, samples=tile_samples)
+        self.reset_render_scene(self.res, self.res, samples=self.samples)
         bg = bpy.context.scene.world.node_tree.nodes.get("Background")
         if bg:
             bg.inputs["Color"].default_value = (0.16, 0.26, 0.42, 1.0)
@@ -1142,7 +1320,7 @@ def _run_blender() -> int:
         gnd = bpy.data.objects.get("PreviewGround")
         if gnd:
             bpy.data.objects.remove(gnd, do_unlink=True)
-        cloud_obj = import_render_mesh(repo / "Staging/Meshes/Terrain/SM_RidgeCloudBank_01.fbx")
+        cloud_obj = _import_render_mesh(self.repo / "Staging/Meshes/Terrain/SM_RidgeCloudBank_01.fbx")
         cloud_obj.scale = (0.01, 0.01, 0.01)
         bpy.context.view_layer.update()
         c_mat = bpy.data.materials.new("CloudMat")
@@ -1153,69 +1331,33 @@ def _run_blender() -> int:
         c_bsdf.inputs["Alpha"].default_value = 0.85
         cloud_obj.data.materials.clear()
         cloud_obj.data.materials.append(c_mat)
-        render_views(cloud_obj, [("art001_cloud_28.png", 28.0, -55.0, False)], ground_z=0.0)
+        self.render_views(cloud_obj, [("art001_cloud_28.png", 28.0, -55.0, False)], ground_z=0.0)
 
-    # 2. ART-002 Full-Span Meandering Water Meshes & Flared poly_smin Pool (v0.1.5 PD-01/PD-02, zero crop)
-    if not only_set or "ART-002" in only_set:
-        art002_w = 512 if tile_res >= 512 else tile_res
+    def sheet_water(self) -> None:
+        """ART-002 Full-Span Meandering Water Meshes & Flared poly_smin Pool (v0.1.5 PD-01/PD-02, zero crop)"""
+        import bpy
+        from mathutils import Vector
+
+        art002_w = 512 if self.res >= 512 else self.res
         art002_h = max(128, int(round(art002_w * (464.0 / 500.0))))
-        reset_render_scene(art002_w, art002_h, samples=min(tile_samples, 24))
+        self.reset_render_scene(art002_w, art002_h, samples=min(self.samples, 24))
         gnd = bpy.data.objects.get("PreviewGround")
         if gnd:
             bpy.data.objects.remove(gnd, do_unlink=True)
 
-        vars_cfg = json.loads((repo / "ArtSource/Terrain/HomeValley.vars.json").read_text(encoding="utf-8"))
+        vars_cfg = json.loads((self.repo / "ArtSource/Terrain/HomeValley.vars.json").read_text(encoding="utf-8"))
         from build_water_meshes import compute_stream_pivot, load_h16_meters
 
-        h16_cache = load_h16_meters(repo / "Staging/Terrain/T_HomeValley_H16.png", vars_cfg)
-        sb_mask_path = repo / "Staging/Terrain/T_HomeValley_Mask_Streambed.png"
+        h16_cache = load_h16_meters(self.repo / "Staging/Terrain/T_HomeValley_H16.png", vars_cfg)
+        sb_mask_path = self.repo / "Staging/Terrain/T_HomeValley_Mask_Streambed.png"
 
         # Uncropped full-span [-1260, +585] m pivot matching build_water_meshes.py & assemble_home_valley.py 1:1
         cx_s, cy_s, zmin_s = compute_stream_pivot(vars_cfg)
 
-        # Material A: Realistic olive-jade water with WaterMask.B whitewater cascade/riffle highlight
-        w_mat = bpy.data.materials.new("WaterJadeCascadeMat")
-        w_mat.use_nodes = True
-        w_nt = w_mat.node_tree
-        w_bsdf = w_nt.nodes["Principled BSDF"]
-        w_bsdf.inputs["Roughness"].default_value = 0.08
-        vcol_w = w_nt.nodes.new("ShaderNodeVertexColor")
-        vcol_w.layer_name = "WaterMask"
-        sep_w = w_nt.nodes.new("ShaderNodeSeparateColor")
-        w_nt.links.new(vcol_w.outputs["Color"], sep_w.inputs["Color"])
-        # Mix shallow olive-jade (low G) -> deep mineral jade (high G), then add whitewater foam on high B
-        mix_depth = w_nt.nodes.new("ShaderNodeMix")
-        mix_depth.data_type = "RGBA"
-        mix_depth.inputs[6].default_value = (0.18, 0.38, 0.30, 1.0)  # Shallow cobble olive-jade
-        mix_depth.inputs[7].default_value = (0.04, 0.16, 0.15, 1.0)  # Deep mineral jade
-        w_nt.links.new(sep_w.outputs["Green"], mix_depth.inputs["Factor"])
-        foam_ramp = w_nt.nodes.new("ShaderNodeMapRange")
-        foam_ramp.inputs["From Min"].default_value = 0.65
-        foam_ramp.inputs["From Max"].default_value = 1.00
-        foam_ramp.inputs["To Min"].default_value = 0.0
-        foam_ramp.inputs["To Max"].default_value = 0.72
-        w_nt.links.new(sep_w.outputs["Blue"], foam_ramp.inputs["Value"])
-        mix_foam = w_nt.nodes.new("ShaderNodeMix")
-        mix_foam.data_type = "RGBA"
-        mix_foam.inputs[7].default_value = (0.88, 0.94, 0.95, 1.0)
-        w_nt.links.new(foam_ramp.outputs["Result"], mix_foam.inputs["Factor"])
-        w_nt.links.new(mix_depth.outputs[2], mix_foam.inputs[6])
-        w_nt.links.new(mix_foam.outputs[2], w_bsdf.inputs["Base Color"])
+        w_mat = _water_cascade_material()
+        mask_mat = _water_mask_material()
 
-        # Material B: Direct WaterMask RGB diagnostic shader (R=bank fade, G=point-bar depth, B=cascade/riffle)
-        mask_mat = bpy.data.materials.new("WaterMaskRGBMat")
-        mask_mat.use_nodes = True
-        m_nt = mask_mat.node_tree
-        m_nt.nodes.clear()
-        m_out = m_nt.nodes.new("ShaderNodeOutputMaterial")
-        m_emit = m_nt.nodes.new("ShaderNodeEmission")
-        m_emit.inputs["Strength"].default_value = 1.0
-        m_vcol = m_nt.nodes.new("ShaderNodeVertexColor")
-        m_vcol.layer_name = "WaterMask"
-        m_nt.links.new(m_vcol.outputs["Color"], m_emit.inputs["Color"])
-        m_nt.links.new(m_emit.outputs["Emission"], m_out.inputs["Surface"])
-
-        stream_obj = import_render_mesh(repo / "Staging/Meshes/Water/SM_StreamRibbon_01.fbx", raw_ue5_space=True)
+        stream_obj = _import_render_mesh(self.repo / "Staging/Meshes/Water/SM_StreamRibbon_01.fbx", raw_ue5_space=True)
         stream_obj.rotation_euler = (0.0, 0.0, 0.0)
         stream_obj.scale = (0.01, 0.01, 0.01)
         stream_obj.location = (cx_s, cy_s, zmin_s)
@@ -1223,7 +1365,7 @@ def _run_blender() -> int:
         stream_obj.data.materials.append(w_mat)
 
         pool_cfg = vars_cfg["naturalPoolMeters"]
-        pool_obj = import_render_mesh(repo / "Staging/Meshes/Water/SM_NaturalPool_01.fbx", raw_ue5_space=True)
+        pool_obj = _import_render_mesh(self.repo / "Staging/Meshes/Water/SM_NaturalPool_01.fbx", raw_ue5_space=True)
         pool_obj.rotation_euler = (0.0, 0.0, 0.0)
         pool_obj.scale = (0.01, 0.01, 0.01)
         pool_obj.location = (
@@ -1281,7 +1423,7 @@ def _run_blender() -> int:
             ),
         )
         for fname, loc, target, xb, yb, t_step, use_mask_rgb in art002_panels:
-            t_patch = build_terrain_mesh_from_h16(
+            t_patch = self.build_terrain_mesh_from_h16(
                 t_step,
                 "TerrainROIPatch",
                 (0.24, 0.34, 0.18, 1.0),
@@ -1295,52 +1437,57 @@ def _run_blender() -> int:
             pool_obj.data.materials[0] = active_mat
             cam_obj.location = Vector(loc)
             cam_obj.rotation_euler = (Vector(target) - Vector(loc)).normalized().to_track_quat("-Z", "Y").to_euler()
-            bpy.context.scene.render.filepath = str(tiles_dir / fname)
+            bpy.context.scene.render.filepath = str(self.tiles_dir / fname)
             bpy.ops.render.render(write_still=True)
             print(f"[TILE] {fname}")
             bpy.data.objects.remove(t_patch, do_unlink=True)
 
-        # If invoked directly via `blender --background --python render_contact_sheets.py -- --only ART-002`
-        # without the Python wrapper, also compose the 1024x1024 contact sheet directly inside Blender!
-        if direct_blender_cli:
-            out_sheet = repo / "Saved" / "Previews" / "DCC" / "ART-002-fullspan-water-meshes.png"
-            out_sheet.parent.mkdir(parents=True, exist_ok=True)
-            sheet_img = bpy.data.images.new("ART002Sheet", width=1024, height=1024, alpha=False)
-            buf = [0.09, 0.10, 0.12, 1.0] * (1024 * 1024)
-            tile_files = [
-                ("art002_springhead.png", 0, 1),
-                ("art002_meander_mask.png", 1, 1),
-                ("art002_pool_confluence.png", 0, 0),
-                ("art002_south_outflow.png", 1, 0),
-            ]
-            for fn, col_i, row_i in tile_files:
-                tp = tiles_dir / fn
-                if not tp.is_file():
-                    continue
-                im_b = bpy.data.images.load(str(tp), check_existing=False)
-                im_b.scale(500, 500)
-                px = list(im_b.pixels)
-                x_off = 8 + col_i * 508
-                y_off = 8 + row_i * 508
-                for py in range(500):
-                    src_start = py * 500 * 4
-                    dst_start = ((y_off + py) * 1024 + x_off) * 4
-                    buf[dst_start : dst_start + 500 * 4] = px[src_start : src_start + 500 * 4]
-                bpy.data.images.remove(im_b)
-            sheet_img.pixels.foreach_set(buf)
-            sheet_img.filepath_raw = str(out_sheet)
-            sheet_img.file_format = "PNG"
-            sheet_img.save()
-            bpy.data.images.remove(sheet_img)
-            print(f"[PREVIEW] Saved Saved/Previews/DCC/ART-002-fullspan-water-meshes.png (1024x1024)")
+        if self.direct_blender_cli:
+            self.compose_water_sheet()
 
-    # 3. ART-003 Deciduous Trees (-28 / -45 / -58 deg + Bare Winter)
-    if not only_set or "ART-003" in only_set:
-        leaf_set = resolve_tex_set(
+    def compose_water_sheet(self) -> None:
+        """Compose the 1024x1024 sheet inside Blender, for a direct call without the Python wrapper:
+        `blender --background --python render_contact_sheets.py -- --only ART-002`"""
+        import bpy
+
+        out_sheet = self.repo / "Saved" / "Previews" / "DCC" / "ART-002-fullspan-water-meshes.png"
+        out_sheet.parent.mkdir(parents=True, exist_ok=True)
+        sheet_img = bpy.data.images.new("ART002Sheet", width=1024, height=1024, alpha=False)
+        buf = [0.09, 0.10, 0.12, 1.0] * (1024 * 1024)
+        tile_files = [
+            ("art002_springhead.png", 0, 1),
+            ("art002_meander_mask.png", 1, 1),
+            ("art002_pool_confluence.png", 0, 0),
+            ("art002_south_outflow.png", 1, 0),
+        ]
+        for fn, col_i, row_i in tile_files:
+            tp = self.tiles_dir / fn
+            if not tp.is_file():
+                continue
+            im_b = bpy.data.images.load(str(tp), check_existing=False)
+            im_b.scale(500, 500)
+            px = list(im_b.pixels)
+            x_off = 8 + col_i * 508
+            y_off = 8 + row_i * 508
+            for py in range(500):
+                src_start = py * 500 * 4
+                dst_start = ((y_off + py) * 1024 + x_off) * 4
+                buf[dst_start : dst_start + 500 * 4] = px[src_start : src_start + 500 * 4]
+            bpy.data.images.remove(im_b)
+        sheet_img.pixels.foreach_set(buf)
+        sheet_img.filepath_raw = str(out_sheet)
+        sheet_img.file_format = "PNG"
+        sheet_img.save()
+        bpy.data.images.remove(sheet_img)
+        print(f"[PREVIEW] Saved Saved/Previews/DCC/ART-002-fullspan-water-meshes.png (1024x1024)")
+
+    def sheet_deciduous(self) -> None:
+        """ART-003 Deciduous Trees (-28 / -45 / -58 deg + Bare Winter)"""
+        leaf_set = self.resolve_tex_set(
             "Staging/Textures/Foliage/T_Leaf_Deciduous_D.png",
             "ArtSource/Concepts_2D/Environment/Foliage/T_Leaf_Deciduous_D.png",
         )
-        bark_set = resolve_tex_set(
+        bark_set = self.resolve_tex_set(
             "Staging/Textures/Foliage/T_Bark_Deciduous_D.png",
             "ArtSource/Concepts_2D/Environment/Foliage/T_Bark_Deciduous_D.png",
         )
@@ -1349,53 +1496,53 @@ def _run_blender() -> int:
             ("d02", "SM_Tree_Deciduous_02.fbx"),
             ("d03", "SM_Tree_Deciduous_03.fbx"),
         ):
-            reset_render_scene(tile_res, tile_res, samples=tile_samples)
-            obj = import_render_mesh(repo / "Staging/Meshes/Foliage" / fbx_name)
-            assign_foliage_materials(obj, tag, leaf_set, bark_set, winter_bare=False)
-            render_views(obj, turntable_specs(f"art003_{tag}"))
-            strip_leaf_cards_for_winter(obj)
-            assign_foliage_materials(obj, f"{tag}_W", leaf_set, bark_set, winter_bare=True)
-            render_views(obj, [(f"art003_{tag}_winter.png", 28.0, -35.0, False)])
+            self.reset_render_scene(self.res, self.res, samples=self.samples)
+            obj = _import_render_mesh(self.repo / "Staging/Meshes/Foliage" / fbx_name)
+            _assign_foliage_materials(obj, tag, leaf_set, bark_set, winter_bare=False)
+            self.render_views(obj, self.turntable_specs(f"art003_{tag}"))
+            _strip_leaf_cards_for_winter(obj)
+            _assign_foliage_materials(obj, f"{tag}_W", leaf_set, bark_set, winter_bare=True)
+            self.render_views(obj, [(f"art003_{tag}_winter.png", 28.0, -35.0, False)])
 
-    # 4. ART-004 Mountain Pines
-    if not only_set or "ART-004" in only_set:
-        leaf_set = resolve_tex_set(
+    def sheet_pines(self) -> None:
+        """ART-004 Mountain Pines"""
+        leaf_set = self.resolve_tex_set(
             "Staging/Textures/Foliage/T_Leaf_Pine_D.png",
             "ArtSource/Concepts_2D/Environment/Foliage/T_Leaf_Pine_D.png",
         )
-        bark_set = resolve_tex_set(
+        bark_set = self.resolve_tex_set(
             "Staging/Textures/Foliage/T_Bark_Pine_D.png",
             "ArtSource/Concepts_2D/Environment/Foliage/T_Bark_Pine_D.png",
         )
         for tag, fbx_name in (("p01", "SM_Tree_Pine_01.fbx"), ("p02", "SM_Tree_Pine_02.fbx")):
-            reset_render_scene(tile_res, tile_res, samples=tile_samples)
-            obj = import_render_mesh(repo / "Staging/Meshes/Foliage" / fbx_name)
-            assign_foliage_materials(obj, tag, leaf_set, bark_set)
-            render_views(obj, turntable_specs(f"art004_{tag}"))
+            self.reset_render_scene(self.res, self.res, samples=self.samples)
+            obj = _import_render_mesh(self.repo / "Staging/Meshes/Foliage" / fbx_name)
+            _assign_foliage_materials(obj, tag, leaf_set, bark_set)
+            self.render_views(obj, self.turntable_specs(f"art004_{tag}"))
 
-    # 5. ART-005 Bamboo Groves (v0.1.4 2-slot: Slot 0 T_Bark_Bamboo Wrap + Slot 1 T_Leaf_Bamboo Clamp)
-    if not only_set or "ART-005" in only_set:
-        bam_leaf_set = resolve_tex_set(
+    def sheet_bamboo(self) -> None:
+        """ART-005 Bamboo Groves (v0.1.4 2-slot: Slot 0 T_Bark_Bamboo Wrap + Slot 1 T_Leaf_Bamboo Clamp)"""
+        bam_leaf_set = self.resolve_tex_set(
             "Staging/Textures/Foliage/T_Leaf_Bamboo_D.png",
             "Staging/Textures/Foliage/T_Leaf_Bamboo_D.png",
         )
-        bam_bark_set = resolve_tex_set(
+        bam_bark_set = self.resolve_tex_set(
             "Staging/Textures/Foliage/T_Bark_Bamboo_D.png",
             "ArtSource/Concepts_2D/Environment/Foliage/T_Bark_Bamboo_D.png",
         )
         for tag, fbx_name in (("b01", "SM_Bamboo_Grove_01.fbx"), ("b02", "SM_Bamboo_Grove_02.fbx")):
-            reset_render_scene(tile_res, tile_res, samples=tile_samples)
-            obj = import_render_mesh(repo / "Staging/Meshes/Foliage" / fbx_name)
-            assign_foliage_materials(obj, tag, bam_leaf_set, bam_bark_set)
-            render_views(obj, turntable_specs(f"art005_{tag}"))
+            self.reset_render_scene(self.res, self.res, samples=self.samples)
+            obj = _import_render_mesh(self.repo / "Staging/Meshes/Foliage" / fbx_name)
+            _assign_foliage_materials(obj, tag, bam_leaf_set, bam_bark_set)
+            self.render_views(obj, self.turntable_specs(f"art005_{tag}"))
 
-    # 6. ART-006 Groundcover (Opaque 3D geometry Grass/ClearingTurf + 3D-baked Wildflowers/Reeds/Shrubs)
-    if not only_set or "ART-006" in only_set:
-        gc_set = resolve_tex_set(
+    def sheet_groundcover(self) -> None:
+        """ART-006 Groundcover (Opaque 3D geometry Grass/ClearingTurf + 3D-baked Wildflowers/Reeds/Shrubs)"""
+        gc_set = self.resolve_tex_set(
             "Staging/Textures/Foliage/T_Groundcover_Atlas_D.png",
             "ArtSource/Concepts_2D/Environment/Foliage/T_Groundcover_Atlas_D.png",
         )
-        wf_set = resolve_tex_set(
+        wf_set = self.resolve_tex_set(
             "Staging/Textures/Foliage/T_Wildflower_Atlas_D.png",
             "ArtSource/Concepts_2D/Environment/Foliage/T_Wildflower_Atlas_D.png",
         )
@@ -1406,24 +1553,24 @@ def _run_blender() -> int:
             ("r01", "SM_Groundcover_Reed_01.fbx", gc_set, False),
             ("s01", "SM_Groundcover_Shrub_01.fbx", gc_set, False),
         ):
-            reset_render_scene(tile_res, tile_res, samples=tile_samples)
-            obj = import_render_mesh(repo / "Staging/Meshes/Foliage" / fbx_name)
+            self.reset_render_scene(self.res, self.res, samples=self.samples)
+            obj = _import_render_mesh(self.repo / "Staging/Meshes/Foliage" / fbx_name)
             if is_opaque_grass:
                 obj.data.materials.clear()
                 obj.data.materials.append(
-                    build_opaque_grass_material(
+                    _build_opaque_grass_material(
                         f"Mat_{tag}",
                         root_rgb=(0.15, 0.25, 0.09) if tag == "g01" else (0.18, 0.28, 0.11),
                         tip_rgb=(0.38, 0.56, 0.17) if tag == "g01" else (0.34, 0.50, 0.18),
                     )
                 )
             else:
-                assign_foliage_materials(obj, tag, tset, None, apply_root_ao=True)
-            render_views(obj, turntable_specs(f"art006_{tag}"))
+                _assign_foliage_materials(obj, tag, tset, None, apply_root_ao=True)
+            self.render_views(obj, self.turntable_specs(f"art006_{tag}"))
 
-    # 7. ART-007 Stratified Limestone Cliffs, Boulders & Scree
-    if not only_set or "ART-007" in only_set:
-        rock_d, rock_n, rock_orm = resolve_tex_set(
+    def sheet_rocks(self) -> None:
+        """ART-007 Stratified Limestone Cliffs, Boulders & Scree"""
+        rock_d, rock_n, rock_orm = self.resolve_tex_set(
             "Staging/Textures/Rocks/T_Rock_Mountain_D.png",
             "ArtSource/Concepts_2D/Environment/Rocks/T_Rock_Mountain_D.png",
         )
@@ -1435,34 +1582,34 @@ def _run_blender() -> int:
             ("sc01", "SM_Rock_Scree_01.fbx"),
             ("sc02", "SM_Rock_Scree_02.fbx"),
         ):
-            reset_render_scene(tile_res, tile_res, samples=tile_samples)
-            obj = import_render_mesh(repo / "Staging/Meshes/Rocks" / fbx_name)
+            self.reset_render_scene(self.res, self.res, samples=self.samples)
+            obj = _import_render_mesh(self.repo / "Staging/Meshes/Rocks" / fbx_name)
             obj.data.materials.clear()
-            obj.data.materials.append(build_solid_material(f"Mat_{tag}", rock_d, rock_n, rock_orm))
-            render_views(obj, turntable_specs(f"art007_{tag}"), ground_z=0.0)
+            obj.data.materials.append(_build_solid_material(f"Mat_{tag}", rock_d, rock_n, rock_orm))
+            self.render_views(obj, self.turntable_specs(f"art007_{tag}"), ground_z=0.0)
 
-    # 8. ART-016 Riverside Weeping Willows
-    if not only_set or "ART-016" in only_set:
-        leaf_set = resolve_tex_set(
+    def sheet_willows(self) -> None:
+        """ART-016 Riverside Weeping Willows"""
+        leaf_set = self.resolve_tex_set(
             "Staging/Textures/Foliage/T_Leaf_Willow_D.png",
             "ArtSource/Concepts_2D/Environment/Foliage/T_Leaf_Willow_D.png",
         )
-        bark_set = resolve_tex_set(
+        bark_set = self.resolve_tex_set(
             "Staging/Textures/Foliage/T_Bark_Willow_D.png",
             "ArtSource/Concepts_2D/Environment/Foliage/T_Bark_Willow_D.png",
         )
         for tag, fbx_name in (("w01", "SM_Tree_Willow_01.fbx"), ("w02", "SM_Tree_Willow_02.fbx")):
-            reset_render_scene(tile_res, tile_res, samples=tile_samples)
-            obj = import_render_mesh(repo / "Staging/Meshes/Foliage" / fbx_name)
-            assign_foliage_materials(obj, tag, leaf_set, bark_set, winter_bare=False)
-            render_views(obj, turntable_specs(f"art016_{tag}"))
-            strip_leaf_cards_for_winter(obj)
-            assign_foliage_materials(obj, f"{tag}_W", leaf_set, bark_set, winter_bare=True)
-            render_views(obj, [(f"art016_{tag}_winter.png", 28.0, -40.0, False)])
+            self.reset_render_scene(self.res, self.res, samples=self.samples)
+            obj = _import_render_mesh(self.repo / "Staging/Meshes/Foliage" / fbx_name)
+            _assign_foliage_materials(obj, tag, leaf_set, bark_set, winter_bare=False)
+            self.render_views(obj, self.turntable_specs(f"art016_{tag}"))
+            _strip_leaf_cards_for_winter(obj)
+            _assign_foliage_materials(obj, f"{tag}_W", leaf_set, bark_set, winter_bare=True)
+            self.render_views(obj, [(f"art016_{tag}_winter.png", 28.0, -40.0, False)])
 
-    # 9. ART-017 Woodland Debris & Shoreline Cobbles
-    if not only_set or "ART-017" in only_set:
-        deb_set = resolve_tex_set(
+    def sheet_debris(self) -> None:
+        """ART-017 Woodland Debris & Shoreline Cobbles"""
+        deb_set = self.resolve_tex_set(
             "Staging/Textures/Debris/T_Woodland_Debris_D.png",
             "ArtSource/Concepts_2D/Environment/Debris/T_Woodland_Debris_D.png",
         )
@@ -1472,27 +1619,53 @@ def _run_blender() -> int:
             ("gs01", "SM_Debris_GroundStone_01.fbx", False),
             ("cs01", "SM_Debris_CobbleScatter_01.fbx", False),
         ):
-            reset_render_scene(tile_res, tile_res, samples=tile_samples)
-            obj = import_render_mesh(repo / "Staging/Meshes/Debris" / fbx_name)
+            self.reset_render_scene(self.res, self.res, samples=self.samples)
+            obj = _import_render_mesh(self.repo / "Staging/Meshes/Debris" / fbx_name)
             if is_fern:
-                assign_foliage_materials(obj, tag, deb_set, None, apply_root_ao=True)
+                _assign_foliage_materials(obj, tag, deb_set, None, apply_root_ao=True)
             else:
                 obj.data.materials.clear()
-                obj.data.materials.append(build_solid_material(f"Mat_{tag}", deb_set[0], deb_set[1], deb_set[2], roughness=0.80))
-            render_views(obj, turntable_specs(f"art017_{tag}"), ground_z=0.0)
+                obj.data.materials.append(_build_solid_material(f"Mat_{tag}", deb_set[0], deb_set[1], deb_set[2], roughness=0.80))
+            self.render_views(obj, self.turntable_specs(f"art017_{tag}"), ground_z=0.0)
 
-    # 10. ART-018 Calm-Pool Aquatic Flora
-    if not only_set or "ART-018" in only_set:
-        aq_set = resolve_tex_set(
+    def sheet_aquatic(self) -> None:
+        """ART-018 Calm-Pool Aquatic Flora"""
+        aq_set = self.resolve_tex_set(
             "Staging/Textures/Aquatic/T_Aquatic_Flora_D.png",
             "ArtSource/Concepts_2D/Environment/Aquatic/T_Aquatic_Flora_D.png",
         )
         for tag, fbx_name in (("wl01", "SM_Aquatic_WaterLily_01.fbx"), ("sr01", "SM_Aquatic_SubmergedRush_01.fbx")):
-            reset_render_scene(tile_res, tile_res, samples=tile_samples, water_ground=True)
-            obj = import_render_mesh(repo / "Staging/Meshes/Aquatic" / fbx_name)
-            assign_foliage_materials(obj, tag, aq_set, None, apply_root_ao=False)
-            render_views(obj, turntable_specs(f"art018_{tag}"), ground_z=0.0)
+            self.reset_render_scene(self.res, self.res, samples=self.samples, water_ground=True)
+            obj = _import_render_mesh(self.repo / "Staging/Meshes/Aquatic" / fbx_name)
+            _assign_foliage_materials(obj, tag, aq_set, None, apply_root_ao=False)
+            self.render_views(obj, self.turntable_specs(f"art018_{tag}"), ground_z=0.0)
 
+
+def _run_blender() -> int:
+    argv = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--repo", default="")
+    parser.add_argument("--tiles-dir", default="")
+    parser.add_argument("--silhouettes", action="store_true", help="Neutral, transparent Cycles tiles for Phase E crown measurements")
+    parser.add_argument("--only", default="")
+    parser.add_argument("--res", type=int, default=1024)
+    parser.add_argument("--samples", type=int, default=32)
+    parser.add_argument("--cpu", action="store_true")
+    _city_options(parser)
+    parser.add_argument('-NoProfile', '-NonInteractive', action='store_true', help=argparse.SUPPRESS)
+    args = parser.parse_args(argv)
+
+    studio = _Studio(args)
+    studio.tiles_dir.mkdir(parents=True, exist_ok=True)
+    if args.eye_level:
+        studio.sheet_eye_level()
+        return 0
+    only_set = {tok.strip().upper() for tok in args.only.split(",") if tok.strip()}
+    if 'ART-020' in only_set:
+        studio.sheet_city()
+    for sheet_id, method in studio.SHEETS.items():
+        if not only_set or sheet_id in only_set:
+            getattr(studio, method)()
     return 0
 
 

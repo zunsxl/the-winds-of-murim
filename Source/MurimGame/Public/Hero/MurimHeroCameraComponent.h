@@ -54,6 +54,10 @@ private:
 	void ApplySavedOptions();
 
 	void LookOnce(double DeltaSeconds, FMurimHeroCameraInput& Input);
+	bool CanReuseFrameSpace(const FMurimHeroCameraInput& Input) const;
+	FMurimHeroCameraSpace ResolveFrameSpace(const FMurimHeroCameraInput& Input);
+	bool CanReuseFrameSweep(const FMurimHeroCameraPose& Pose, bool bAsksUsual) const;
+	void ResolveFrameSweep(const FMurimHeroCameraPose& Pose, double& OutSweptCm, double& OutUsualCm);
 	FMurimHeroCameraSpace MeasureSpace(const FMurimHeroCameraInput& Input);
 	bool IsInsideBuilding(const FVector& PointCm);
 	double MeasureSideRoom(const FVector& ChestCm, const FVector& Back, const FVector& Side);
@@ -74,6 +78,7 @@ private:
 		bool bSeen = false; // The lane has found it too
 	};
 	FOwnStairs ReadOwnStairs(const FMurimHeroMotion& Motion, const FVector& Forward) const;
+	bool LookDownLaneCached(const FVector& FeetCm, const FVector& Forward, const FVector& Aside);
 	bool LookDownLane(const FVector& FeetCm, const FVector& Forward, const FVector& Aside);
 	FTreadRun NextTreads(int32& Index) const;
 	FMurimHeroCameraSpace FitTreads(const FTreadRun& Run) const;
@@ -113,7 +118,7 @@ private:
 
 	void ReportDrawnLens();
 	void WriteLensStretch();
-	FString DescribeTouch(const FVector& DrawnCm, const UPrimitiveComponent& Touched, double& OutGapCm) const;
+	FString DescribeTouch(const FVector& DrawnCm, UPrimitiveComponent& Touched, double& OutGapCm) const;
 	void NoteStopper(const FHitResult* Hit);
 
 	FLensCheck LensCheck;
@@ -128,7 +133,36 @@ private:
 	void ApplyHeroOpacity(double Opacity);
 	void SetBodyDrawn(bool bDraw);
 
+	/** Per-frame substep query cache; reset at the start of every StepCamera call. */
+	struct FFrameCache
+	{
+		bool bIndoors = false;
+		bool bStationary = false;
+		bool bHasSpace = false;
+		double SpaceYawDeg = 0.0;
+		double SpacePitchDeg = 0.0;
+		double SpaceWantedDistCm = 0.0;
+		bool bSpaceLeft = false;
+		FMurimHeroCameraSpace Space;
+
+		bool bHasLane = false;
+		bool bLaneResult = false;
+		FVector LaneFeetCm = FVector::ZeroVector;
+		FVector LaneForward = FVector::ForwardVector;
+		FVector LaneAsideCm = FVector::ZeroVector;
+
+		bool bHasSweep = false;
+		bool bSweepAsksUsual = false;
+		FVector SweepFollowCm = FVector::ZeroVector;
+		FVector SweepWallLensCm = FVector::ZeroVector;
+		FVector SweepUsualFollowCm = FVector::ZeroVector;
+		FVector SweepUsualLensCm = FVector::ZeroVector;
+		double SweptCm = 0.0;
+		double UsualCm = -1.0;
+	};
+
 	FMurimHeroCameraModel Model;
+	FFrameCache FrameCache;
 	double PendingXCounts = 0.0;
 	double PendingYCounts = 0.0;
 	bool bPendingSwap = false;

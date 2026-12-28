@@ -107,6 +107,33 @@ def _section(r, drop, count):
     return np.r_[x, -x[-2:0:-1]], np.r_[y, y[-2:0:-1]]
 
 
+def _hanging_weights(b, side, skin, line, p, s, start, elbow, seam_w):
+    """Weights of a hanging sleeve: the arm along the top, the forearm for all that hangs from it.
+
+    p: its points by station and column. s: metres of each station down the arm. start: where it is sewn on. elbow: where the elbow is.
+    seam_w: the weights of the seam it is sewn to, or None.
+    """
+    stations, around = p.shape[:2]
+    low = np.maximum((line[:, None] - p)[..., 2], 0.)
+    top = skin.weigh(line + (0., 0., .03))
+    top = g.soften(np.repeat(top[:, None], 3, axis=1), 6)[:, :1]
+    hangs = np.zeros(len(b.names))
+    hangs[b.col[f'lowerarm_{side}']] = 1.
+    free = (g.step(.05, .20, low) * g.lerp(.75, 1., g.step(elbow - .06, elbow + .02, s))[:, None])[..., None]
+    table = top * (1. - free) + hangs * free
+    # Along the seam it moves exactly with the sleeve it is sewn to.
+    sewn = g.step(start + .075, start + .035, s)[:, None, None]
+    table = g.dense(g.lerp(table, skin.weigh(p.reshape(-1, 3)).reshape(table.shape), sewn).reshape(stations * around, -1))
+    if seam_w is not None:
+        table = table.reshape(stations, around, -1)
+        table = g.dense(g.lerp(table, seam_w[None], g.step(.10, 0., s - start)[:, None, None]).reshape(stations * around, -1))
+        # Its mouth hangs from the forearm. With the hand's own weights it would twist and tear when the wrist turns.
+        held = [k for k, n in enumerate(b.names) if n.endswith(f'_{side}') and n.startswith(('hand', 'thumb', 'index', 'middle', 'ring', 'pinky'))]
+        table[:, b.col[f'lowerarm_{side}']] += table[:, held].sum(axis=1)
+        table[:, held] = 0.
+    return table
+
+
 def hanging_sleeve(w, name, side, colour, tile='Silk', lining='4A3833', facing='1E191B', trim='7C6132', start=.125,
                    drop=((0., 0.), (.03, 0.), (.07, .13), (.14, .33), (.21, .47), (.28, .53), (.36, .55)), room=.050, seed=41,
                    stations=33, around=68, folds=5, wave=.013, thick=.0030, inner='8A8270', pose='idle', frames=40, bend=1.1,
@@ -153,24 +180,7 @@ def hanging_sleeve(w, name, side, colour, tile='Silk', lining='4A3833', facing='
     if on:
         near = g.step(.09, 0., s - start)[:, None, None]
         p = p + near * (seam[None] + (line - line[0])[:, None] - p)
-    # Weights: the arm along the top, the forearm for all that hangs from it.
-    low = np.maximum((line[:, None] - p)[..., 2], 0.)
-    top = skin.weigh(line + up * .03)
-    top = g.soften(np.repeat(top[:, None], 3, axis=1), 6)[:, :1]
-    hangs = np.zeros(len(b.names))
-    hangs[b.col[f'lowerarm_{side}']] = 1.
-    free = (g.step(.05, .20, low) * g.lerp(.75, 1., g.step(one - .06, one + .02, s))[:, None])[..., None]
-    table = top * (1. - free) + hangs * free
-    # Along the seam it moves exactly with the sleeve it is sewn to.
-    sewn = g.step(start + .075, start + .035, s)[:, None, None]
-    table = g.dense(g.lerp(table, skin.weigh(p.reshape(-1, 3)).reshape(table.shape), sewn).reshape(stations * around, -1))
-    if on:
-        table = table.reshape(stations, around, -1)
-        table = g.dense(g.lerp(table, seam_w[None], g.step(.10, 0., s - start)[:, None, None]).reshape(stations * around, -1))
-        # Its mouth hangs from the forearm. With the hand's own weights it would twist and tear when the wrist turns.
-        held = [k for k, n in enumerate(b.names) if n.endswith(f'_{side}') and n.startswith(('hand', 'thumb', 'index', 'middle', 'ring', 'pinky'))]
-        table[:, b.col[f'lowerarm_{side}']] += table[:, held].sum(axis=1)
-        table[:, held] = 0.
+    table = _hanging_weights(b, side, skin, line, p, s, start, one, seam_w if on else None)
     # Drape it with the arms in the stance, round a closed form of the person.
     worn = b.outer()
     real = g.Skin(b.move(worn.v, worn.w, pose), worn.tri)

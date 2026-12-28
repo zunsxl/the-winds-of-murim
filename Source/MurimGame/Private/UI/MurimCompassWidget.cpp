@@ -258,19 +258,43 @@ void UMurimCompassWidget::ApplyThemeStyles()
 	SyncFromWorld();
 }
 
+AMurimGameMode* UMurimCompassWidget::ResolveGameModeCached()
+{
+	if (CachedGameMode.IsValid())
+	{
+		return CachedGameMode.Get();
+	}
+	if (const UWorld* World = GetWorld())
+	{
+		CachedGameMode = World->GetAuthGameMode<AMurimGameMode>();
+	}
+	return CachedGameMode.Get();
+}
+
+UMurimTimeWeatherSubsystem* UMurimCompassWidget::ResolveTimeWeatherCached()
+{
+	if (CachedTimeWeather.IsValid())
+	{
+		return CachedTimeWeather.Get();
+	}
+	if (const UWorld* World = GetWorld())
+	{
+		CachedTimeWeather = World->GetSubsystem<UMurimTimeWeatherSubsystem>();
+	}
+	return CachedTimeWeather.Get();
+}
+
 void UMurimCompassWidget::NativeConstruct()
 {
 	Super::NativeConstruct();
 	if (!CachedGhostCamera.IsValid())
 	{
-		if (UWorld* World = GetWorld())
+		if (const AMurimGameMode* GM = ResolveGameModeCached())
 		{
-			if (const AMurimGameMode* GM = World->GetAuthGameMode<AMurimGameMode>())
-			{
-				CachedGhostCamera = GM->GetGhostCamera();
-			}
+			CachedGhostCamera = GM->GetGhostCamera();
 		}
 	}
+	ResolveTimeWeatherCached();
 	SyncFromWorld();
 }
 
@@ -325,18 +349,14 @@ void UMurimCompassWidget::UpdateFromCameraAndDistrict(float CameraYawDeg, const 
 
 void UMurimCompassWidget::SyncFromWorld()
 {
-	UWorld* World = GetWorld();
-	if (!CachedGhostCamera.IsValid() && World)
+	const AMurimGameMode* GM = ResolveGameModeCached();
+	if (!CachedGhostCamera.IsValid() && GM)
 	{
-		if (const AMurimGameMode* GM = World->GetAuthGameMode<AMurimGameMode>())
-		{
-			CachedGhostCamera = GM->GetGhostCamera();
-		}
+		CachedGhostCamera = GM->GetGhostCamera();
 	}
 
 	float YawDeg = 0.0f;
 	FMurimViewPose View;
-	const AMurimGameMode* GM = World ? World->GetAuthGameMode<AMurimGameMode>() : nullptr;
 	if (GM && GM->IsHeroActive() && GM->GetViewPose(View))
 	{
 		YawDeg = static_cast<float>(View.YawDeg);
@@ -346,17 +366,14 @@ void UMurimCompassWidget::SyncFromWorld()
 		YawDeg = static_cast<float>(GhostCam->GetPose().YawDeg);
 	}
 
-	if (World)
+	if (const UMurimTimeWeatherSubsystem* TW = ResolveTimeWeatherCached())
 	{
-		if (const UMurimTimeWeatherSubsystem* TW = World->GetSubsystem<UMurimTimeWeatherSubsystem>())
+		const EMurimDistrictId LiveDistrictId = TW->GetCurrentDistrict();
+		if (!bDistrictLabelSynced || LiveDistrictId != LastPolledDistrictId)
 		{
-			const EMurimDistrictId LiveDistrictId = TW->GetCurrentDistrict();
-			if (!bDistrictLabelSynced || LiveDistrictId != LastPolledDistrictId)
-			{
-				LastPolledDistrictId = LiveDistrictId;
-				UpdateFromCameraAndDistrict(YawDeg, TW->GetCurrentDistrictDisplayName());
-				return;
-			}
+			LastPolledDistrictId = LiveDistrictId;
+			UpdateFromCameraAndDistrict(YawDeg, TW->GetCurrentDistrictDisplayName());
+			return;
 		}
 	}
 

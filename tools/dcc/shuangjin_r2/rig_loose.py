@@ -15,28 +15,22 @@ BIG = .30                                   # metres. A longer garment piece, su
 LOOKS = 1500                                # places of a piece that are asked before it counts as loose
 
 
-def loose(parts, poses, seed=3):
-    """[{piece, at, size_mm, pose, mm, stance_mm}] of every piece that is farther than NEAR from all others in some pose, worst first."""
-    from mathutils.bvhtree import BVHTree
-    rng, tri, island, owner, base, start = np.random.default_rng(seed), [], [], [], 0, 0
-    solid = [p for p in parts if p.name in skins.SOLID and len(p.v)]
+def _pieces(solid):
+    """All triangles, the number of the separate piece of every point, and (part, number in it) of every piece."""
+    tri, island, owner, base, start = [], [], [], 0, 0
     for part in solid:
         mine = weights.label(len(part.v), skins.edges(part.tri)) if part.name != 'Body' else np.zeros(len(part.v), int)
         tri.append(part.tri + start)
         island.append(mine + base)
         owner += [(part.name, k) for k in range(mine.max() + 1)]
         base, start = base + mine.max() + 1, start + len(part.v)
-    tri, island = np.concatenate(tri), np.concatenate(island)
-    names = np.concatenate([weights.names_of(p) for p in solid])
-    of, found, first = island[tri[:, 0]], {}, {}
-    # Fixed places on every piece, as corners and shares, so that all poses ask the same ones.
-    x = np.concatenate([p.posed(poses['stance']) for p in solid])
-    asked = [k for k in range(len(owner)) if owner[k][0] != 'Body']
-    order = np.argsort(of, kind='stable')
-    ends = np.searchsorted(of[order], np.arange(len(owner) + 1))
+    return np.concatenate(tri), np.concatenate(island), owner
+
+
+def _places(rng, x, pieces):
+    """Fixed places on every piece, as corners and shares, so that all poses ask the same ones. Also where each piece begins."""
     corner, share, begin = [], [], [0]
-    for k in asked:
-        its = tri[order[ends[k]:ends[k + 1]]]
+    for its in pieces:
         a, b, c = x[its].transpose(1, 0, 2)
         area = np.linalg.norm(np.cross(b - a, c - a), axis=1) + 1e-12
         many = int(np.clip(area.sum() / 2. / 9e-6, 24, LOOKS))
@@ -48,7 +42,41 @@ def loose(parts, poses, seed=3):
         corner.append(its[pick])
         share.append(places)
         begin.append(begin[-1] + many)
-    corner, share, good = np.concatenate(corner), np.concatenate(share), {}
+    return np.concatenate(corner), np.concatenate(share), begin
+
+
+def _nearest(tree, some, of, k):
+    """Millimetres from these places of piece k to the nearest other piece, 9000 when none is within .3 m."""
+    for reach in (.01, .02, .04, .08, .16, .3):
+        far = [d for q in some[::max(1, len(some) // (60 if reach < .05 else 8))].tolist() for _, _, t, d in tree.find_nearest_range(q, reach) if of[t] != k]
+        if far:
+            return 1000. * min(far)
+    return 9000.
+
+
+def _judged(found, first):
+    """The rows with their distance in the stance and whether that is a fault, worst first."""
+    for k, row in found.items():
+        row['stance_mm'] = round(first.get(k, 0.), 1)
+        still = STITCH if 'stitch' in row['piece'].lower() else NEAR
+        row['fault'] = not (row['size_mm'] > 1000. * BIG and row['piece'] != 'Equipment') and (row['stance_mm'] > 1000. * still or row['mm'] > 1000. * MOVING)
+    return sorted(found.values(), key=lambda r: (not r['fault'], -r['mm']))
+
+
+def loose(parts, poses, seed=3):
+    """[{piece, at, size_mm, pose, mm, stance_mm}] of every piece that is farther than NEAR from all others in some pose, worst first."""
+    from mathutils.bvhtree import BVHTree
+    rng = np.random.default_rng(seed)
+    solid = [p for p in parts if p.name in skins.SOLID and len(p.v)]
+    tri, island, owner = _pieces(solid)
+    names = np.concatenate([weights.names_of(p) for p in solid])
+    of, found, first = island[tri[:, 0]], {}, {}
+    x = np.concatenate([p.posed(poses['stance']) for p in solid])
+    asked = [k for k in range(len(owner)) if owner[k][0] != 'Body']
+    order = np.argsort(of, kind='stable')
+    ends = np.searchsorted(of[order], np.arange(len(owner) + 1))
+    corner, share, begin = _places(rng, x, [tri[order[ends[k]:ends[k + 1]]] for k in asked])
+    good = {}
     for pose in ['stance', *[n for n in poses if n not in ('stance', 'rest', 'flexed', 'overhead', 'elbow', 'raised')]]:
         x = np.concatenate([p.posed(poses[pose]) for p in solid])
         tree = BVHTree.FromPolygons(x.tolist(), tri.tolist(), all_triangles=True)
@@ -60,23 +88,14 @@ def loose(parts, poses, seed=3):
             if hit is not None:
                 good[k] = hit                           # most likely it touches there in the next pose too
                 continue
-            mm, some = 9000., dots[begin[n]:begin[n + 1]]
-            for reach in (.01, .02, .04, .08, .16, .3):
-                far = [d for q in some[::max(1, len(some) // (60 if reach < .05 else 8))].tolist() for _, _, t, d in tree.find_nearest_range(q, reach) if of[t] != k]
-                if far:
-                    mm = 1000. * min(far)
-                    break
+            mm = _nearest(tree, dots[begin[n]:begin[n + 1]], of, k)
             if pose == 'stance':
                 first[k] = mm
             if k not in found or mm > found[k]['mm']:
                 its = x[tri[order[ends[k]:ends[k + 1]]]].reshape(-1, 3)
                 found[k] = {'piece': str(names[tri[order[ends[k]], 0]]), 'at': its.mean(axis=0).round(3).tolist(),
                             'size_mm': int(1000 * np.linalg.norm(np.ptp(its, axis=0))), 'pose': pose, 'mm': round(mm, 1)}
-    for k, row in found.items():
-        row['stance_mm'] = round(first.get(k, 0.), 1)
-        still = STITCH if 'stitch' in row['piece'].lower() else NEAR
-        row['fault'] = not (row['size_mm'] > 1000. * BIG and row['piece'] != 'Equipment') and (row['stance_mm'] > 1000. * still or row['mm'] > 1000. * MOVING)
-    return sorted(found.values(), key=lambda r: (not r['fault'], -r['mm']))
+    return _judged(found, first)
 
 
 def unheld(parts, poses, near=.003):

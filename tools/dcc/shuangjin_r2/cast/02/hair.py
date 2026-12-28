@@ -8,9 +8,9 @@ The lock at the front corner on her right lay on the skin with both ends and sto
 They are told by the place of their root, not by number. They leave the mesh and the groom file, because the detail levels and
 check.py read that file again. A new solve brings them back into the file, and the next build takes them out again.
 """
-import os
-
 import numpy as np
+
+import hair_refit
 
 # Place of a root and how far around it, mm from the nose. The first takes the four at the end, where the next root is 55 mm away.
 PLACES = ((31., 294., -173.6, 10.), (57.3, 271.6, -117.8, 1.), (57.1, 274.1, -123., 1.), (57.2, 277.2, -128.4, 1.),
@@ -33,34 +33,7 @@ def without(data):
     return {k: v[~gone] if k in CARD else v[stays] if k in POINT else v for k, v in data.items()}
 
 
-def file(path):
-    """Take the twelve out of the groom file. The shorter groom, or None when it held none of them."""
-    with np.load(path) as f:
-        data = without({k: f[k] for k in f.files})
-    if data is None:
-        return None
-    part = path.with_name(f'{path.stem}.{os.getpid()}.part.npz')
-    np.savez_compressed(part, **data)
-    part.replace(path)      # Another build may be reading the old file.
-    return data
-
-
 def apply(ctx):
-    import bpy
-    import hair
-    data = file(hair.GROOM / f'{ctx.p.i:02d}.npz')
-    if data is None:
-        return
-    # Lay the hair again from the shorter list, on the same way as before, so nothing is left over from the twelve.
-    obj = ctx.object('Hair')
-    old, new = obj.data, hair.mesh_of(ctx, data, 0, ctx.name('Hair')+'_new')
-    obj.vertex_groups.clear()
-    for group in new.vertex_groups:
-        obj.vertex_groups.new(name=group.name)
-    obj.data = new.data
-    bpy.data.objects.remove(new, do_unlink=True)
-    name = old.name
-    bpy.data.meshes.remove(old)
-    obj.data.name = name
-    hair.follow(ctx, obj)
-    print(f"HAIR 02 twelve cards left out, {len(data['size'])} cards", flush=True)
+    data = hair_refit.lay_again(ctx, without)
+    if data is not None:
+        print(f"HAIR 02 twelve cards left out, {len(data['size'])} cards", flush=True)

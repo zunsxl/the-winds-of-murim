@@ -3,6 +3,7 @@
 #include "Core/MurimGameTypes.h"
 #include "CoreMinimal.h"
 #include "Subsystems/WorldSubsystem.h"
+#include "UObject/ObjectKey.h"
 #include "MurimDoorRegistrySubsystem.generated.h"
 
 class AMurimDoorActor;
@@ -20,10 +21,13 @@ class MURIMGAME_API UMurimDoorRegistrySubsystem : public UWorldSubsystem
 	GENERATED_BODY()
 
 public:
+	virtual bool ShouldCreateSubsystem(UObject* Outer) const override;
 	virtual void Initialize(FSubsystemCollectionBase& Collection) override;
+	virtual void Deinitialize() override;
 
 	void RegisterDoor(AMurimDoorActor* Door);
 	void UnregisterDoor(AMurimDoorActor* Door);
+	void MarkDoorActive(AMurimDoorActor* Door);
 
 	bool IsOpenStorefrontId(const FString& BuildingOrDoorId) const;
 	bool IsOpenStorefrontAperture(const AMurimDoorActor* Door) const;
@@ -46,10 +50,16 @@ public:
 
 private:
 	void EnsureOpenStorefrontsLoaded() const;
-	void ForEachDoor(TFunctionRef<void(AMurimDoorActor&)> Visit);
+	void StepActiveDoors(TFunctionRef<void(AMurimDoorActor&)> Visit);
 
 	UPROPERTY(Transient)
 	TArray<TWeakObjectPtr<AMurimDoorActor>> RegisteredDoors;
+
+	UPROPERTY(Transient)
+	TArray<TWeakObjectPtr<AMurimDoorActor>> ActiveDoors;
+
+	TSet<FObjectKey> RegisteredDoorKeys;
+	TMap<FString, TWeakObjectPtr<AMurimDoorActor>> DoorsById;
 
 	mutable TSet<FString> OpenStorefrontBuildingIds;
 	mutable bool bOpenStorefrontsLoaded = false;

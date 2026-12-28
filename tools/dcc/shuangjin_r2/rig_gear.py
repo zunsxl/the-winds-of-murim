@@ -118,43 +118,39 @@ def nearest(points, wanted):
     return far, on
 
 
-def assemble(rig, parts, stance, rules, before=0):
-    """Give gear that is fixed together one weight. Returns bones as rig_aux.skirts does."""
-    part = next((p for p in parts if p.name == 'Equipment'), None)
-    if part is None or not len(part.v):
-        return []
-    rule, count = rules.get('gear', {}), len(rig.names)
-    island = weights.label(len(part.v), skins.edges(part.tri))
+def _measured(part, x, full, island):
+    """For every loose bit of the gear its mean weight, its size in metres, and whether its weights differ enough to bend it."""
     n = island.max() + 1
-    full = skins.dense(part.ids, part.w, count)
     size = np.bincount(island)
-    mean = np.stack([np.bincount(island, full[:, j], n) for j in range(count)], axis=1) / size[:, None]
+    mean = np.stack([np.bincount(island, full[:, j], n) for j in range(full.shape[1])], axis=1) / size[:, None]
     apart = np.zeros(n)
     np.maximum.at(apart, island, abs(full - mean[island]).sum(axis=1))
-    x = part.posed(stance)
     low, top = np.full((n, 3), np.inf), np.full((n, 3), -np.inf)
     np.minimum.at(low, island, x)
     np.maximum.at(top, island, x)
-    long = np.linalg.norm(top - low, axis=1)
-    hands = np.array([q.startswith(('hand', 'thumb', 'index', 'middle', 'ring', 'pinky')) for q in rig.names])
-    held = mean[:, hands].sum(axis=1) > .5
-    bends = (apart > STRAIGHT) & (long > weights.LONGEST) & ~held
-    alone = np.isin(np.arange(n), rule.get('loose', []))
-    stiff = ~held & ~bends & ~alone
+    return mean, np.linalg.norm(top - low, axis=1), apart > STRAIGHT
+
+
+def _joined(part, x, island, stiff, reach):
+    """The group of every bit: stiff bits that touch are one. Also the pairs (a, b) of bits that touch at all."""
+    n = island.max() + 1
     dots, owner = cover(x, part.tri)
     owner = island[owner]
     # A sample of the dots joins most pieces. After that only places count where two things meet that are still apart.
-    group, reach = np.arange(n), rule.get('touch', TOUCH)
+    group = np.arange(n)
     a = b = np.zeros(0, int)
     for every in (9, 1):
         pair, _ = touching(dots, group[owner], reach, every)
         a, b = np.r_[a, owner[pair[:, 0]]], np.r_[b, owner[pair[:, 1]]]
         both = stiff[a] & stiff[b]
         group = weights.label(n, np.stack((a[both], b[both]), axis=1))
-    # A short tie that touches one group only holds that group together. It goes with it instead of bending by itself.
-    # So does a folded towel that hangs from a ring, with its borders.
-    named = piece_names(part)[np.unique(island, return_index=True)[1]]
-    ringed = {int(group[k]) for k in range(n) if RING.search(str(named[k]))}
+    return group, a, b
+
+
+def _tie_in(group, a, b, stiff, bends, long, ringed):
+    """A short tie that touches one group only holds that group together. It goes with it instead of bending by itself.
+
+    So does a folded towel that hangs from a ring, with its borders. Changes group, stiff and bends in place."""
     for k in np.flatnonzero(bends & (long < TOWEL)):
         beside = np.r_[b[a == k], a[b == k]]
         beside = np.unique(group[beside[stiff[beside]]])
@@ -164,37 +160,111 @@ def assemble(rig, parts, stance, rules, before=0):
             beside = np.array(hung)
         if len(beside) == 1 and (long[k] < TIE or int(beside[0]) in ringed):
             bends[k], stiff[k], group[k] = False, True, beside[0]
+
+
+class Carriers:
+    """What can carry a thing: the straps, and the cloth."""
+
+    def __init__(self, rig, parts, stance, rules, x, full, on_strap, hands):
+        cloth = next(p for p in parts if p.name == 'Garments')
+        body = next(p for p in parts if p.name == 'Body')
+        count = len(rig.names)
+        places = np.concatenate([x[on_strap], cloth.posed(stance), body.posed(stance)])
+        carry = np.concatenate([full[on_strap], skins.dense(cloth.ids, cloth.w, count), skins.dense(body.ids, body.w, count)])
+        self.arms = np.array([q.startswith(('upperarm', 'lowerarm', 'clavicle')) for q in rig.names]) | hands
+        sleeve = carry[:, self.arms].sum(axis=1) > .25
+        self.trees = {on_arm: (places[q], carry[q], np.flatnonzero(q)) for on_arm, q in ((True, np.ones(len(places), bool)), (False, ~sleeve))}
+        # A skirt panel with its own bones turns by the share of its rule, whatever its first weights were.
+        self.panel, names = np.full(len(places), np.nan), weights.names_of(cloth)
+        for spec in rules.get('skirts', []):
+            its = [any(q == p or q.startswith(p + ' ') for p in spec['pieces']) for q in names]
+            self.panel[len(on_strap):len(on_strap) + len(names)][its] = np.atleast_1d(spec.get('share', [1.]))[0]
+        self.leg = {t: np.array([q.startswith(LEGS) and q.endswith(t) or t in rig.follow.get(q, ('',))[0] and 'thigh' in rig.follow.get(q, ('',))[0]
+                                 for q in rig.names]) for t in ('_l', '_r')}
+        self.legs = self.leg['_l'] | self.leg['_r']
+        self.much = np.array([rig.follow[q][1] if q in rig.follow else 1. for q in rig.names])
+        self.pelvis = np.eye(count)[rig.ids['pelvis']]
+
+    def hang(self, weight, x, own_share):
+        """How a thing with the points x hangs: (weight at its upper end without the legs, upper points, lower points, side, share).
+
+        side: the leg that it lies on. share: how much of the turn of that thigh it takes, 0 if it needs no bone of its own."""
+        spots, load, number = self.trees[bool(weight[self.arms].sum() > .5)]        # A belt thing does not hang from a sleeve beside it.
+        z = x[:, 2]
+        upper, lower = x[z > z.max() - .02], x[z < z.min() + .03]
+        weight = load[nearest(spots, upper)[1]].mean(axis=0)
+        weight[self.legs] = 0.
+        weight = weight / weight.sum() if weight.sum() > .05 else self.pelvis
+        far, on = nearest(spots, lower)
+        drag = {t: float((load[on] * self.much)[:, self.leg[t]].sum(axis=1).mean()) for t in self.leg}
+        side = max(drag, key=drag.get)
+        ruled = self.panel[number[on]]
+        behind = float(np.nanmean(ruled)) if np.isfinite(ruled).mean() > .3 else drag[side]
+        share = min(own_share.get('thigh' + side, behind), 1.2)
+        needed = np.ptp(z) > BELOW and share > .1 and np.median(far) < .08
+        return weight, upper, lower, side, share if needed else 0.
+
+
+def _belt_marks(named, a, b):
+    """Which bits stay on the belt, and which of them are the rings that things turn about. named: the name of each bit."""
+    on_belt = np.array([bool(TONGUE.search(str(q))) for q in named])
+    # A stud belongs to the belt if it sits on the tongue.
+    for k in np.flatnonzero([str(q).endswith('Peened stud') for q in named]):
+        near = [q for q in np.r_[b[a == k], a[b == k]]]
+        on_belt[k] = bool(len(near)) and np.mean(on_belt[near]) > .5
+    return on_belt, np.array([bool(RING.search(str(q))) for q in named])
+
+
+def _stay(new, rig, own, parent, fixed):
+    """Bind the tongue `own` to the belt. True if it takes the weight of the belt later, see on_belts()."""
+    if not fixed:
+        new[own, rig.ids[parent]] = 1.
+        return True
+    for name, much in fixed.items():        # {"belt_r": {"pelvis": .4, "spine_01": .6}}: the tongue slides a little along the belt, so that it stays with its load (14)
+        new[own, rig.ids[name]] = much / sum(fixed.values())
+    return False
+
+
+def _bind(new, rig, rows, weight, fixed):
+    """Give the rows the four largest of these weights. Returns the words for the report.
+
+    fixed: weights from the settings that go before, such as {"spine_02": .5, "spine_04": .5} for a rack from shoulders to waist."""
+    if fixed is not None:
+        weight = np.zeros(len(rig.names))
+        for name, much in fixed.items():
+            weight[rig.ids[name]] = much
+    keep = np.argsort(-weight)[:4]
+    slim = np.zeros(len(rig.names))
+    slim[keep] = weight[keep]
+    new[rows, :len(slim)] = slim / slim.sum()
+    return ' '.join(f'{rig.names[j]} {slim[j] / slim.sum():.2f}' for j in keep[:2] if slim[j] > .02)
+
+
+def assemble(rig, parts, stance, rules, before=0):
+    """Give gear that is fixed together one weight. Returns bones as rig_aux.skirts does."""
+    part = next((p for p in parts if p.name == 'Equipment'), None)
+    if part is None or not len(part.v):
+        return []
+    rule, count = rules.get('gear', {}), len(rig.names)
+    island = weights.label(len(part.v), skins.edges(part.tri))
+    n = island.max() + 1
+    full, x = skins.dense(part.ids, part.w, count), part.posed(stance)
+    mean, long, uneven = _measured(part, x, full, island)
+    hands = np.array([q.startswith(('hand', 'thumb', 'index', 'middle', 'ring', 'pinky')) for q in rig.names])
+    held = mean[:, hands].sum(axis=1) > .5
+    bends = uneven & (long > weights.LONGEST) & ~held
+    stiff = ~held & ~bends & ~np.isin(np.arange(n), rule.get('loose', []))
+    group, a, b = _joined(part, x, island, stiff, rule.get('touch', TOUCH))
+    named = piece_names(part)
+    names = named[np.unique(island, return_index=True)[1]]
+    _tie_in(group, a, b, stiff, bends, long, {int(group[k]) for k in range(n) if RING.search(str(names[k]))})
     strapped = np.zeros(n, bool)
     strapped[a[stiff[a] & bends[b]]] = True
     strapped[b[stiff[b] & bends[a]]] = True
 
-    # What can carry a thing: the straps, and the cloth.
-    cloth = next(p for p in parts if p.name == 'Garments')
-    body = next(p for p in parts if p.name == 'Body')
-    on_strap = np.flatnonzero(bends[island])
-    places = np.concatenate([x[on_strap], cloth.posed(stance), body.posed(stance)])
-    carry = np.concatenate([full[on_strap], skins.dense(cloth.ids, cloth.w, count), skins.dense(body.ids, body.w, count)])
-    arms = np.array([q.startswith(('upperarm', 'lowerarm', 'clavicle')) for q in rig.names]) | hands
-    sleeve = carry[:, arms].sum(axis=1) > .25
-    trees = {on_arm: (places[q], carry[q], np.flatnonzero(q)) for on_arm, q in ((True, np.ones(len(places), bool)), (False, ~sleeve))}
-    # A skirt panel with its own bones turns by the share of its rule, whatever its first weights were.
-    panel, names = np.full(len(places), np.nan), weights.names_of(cloth)
-    for spec in rules.get('skirts', []):
-        its = [any(q == p or q.startswith(p + ' ') for p in spec['pieces']) for q in names]
-        panel[len(on_strap):len(on_strap) + len(names)][its] = np.atleast_1d(spec.get('share', [1.]))[0]
-    leg = {t: np.array([q.startswith(LEGS) and q.endswith(t) or t in rig.follow.get(q, ('',))[0] and 'thigh' in rig.follow.get(q, ('',))[0]
-                        for q in rig.names]) for t in ('_l', '_r')}
-    much = np.array([rig.follow[q][1] if q in rig.follow else 1. for q in rig.names])
-    legs = leg['_l'] | leg['_r']
-    bones, fast, posed = [], np.zeros(len(part.v), bool), x.copy()
-    named = piece_names(part)
-    first_of = np.unique(island, return_index=True)[1]
-    on_belt = np.array([bool(TONGUE.search(str(q))) for q in named[first_of]])
-    ring = np.array([bool(RING.search(str(q))) for q in named[first_of]])
-    # A stud belongs to the belt if it sits on the tongue.
-    for k in np.flatnonzero([str(q).endswith('Peened stud') for q in named[first_of]]):
-        near = [q for q in np.r_[b[a == k], a[b == k]]]
-        on_belt[k] = bool(len(near)) and np.mean(on_belt[near]) > .5
+    carriers = Carriers(rig, parts, stance, rules, x, full, np.flatnonzero(bends[island]), hands)
+    on_belt, ring = _belt_marks(names, a, b)
+    bones, fast = [], np.zeros(len(part.v), bool)
     new = np.zeros((len(part.v), count + before + n), 'f')
     where, said, belts = {}, [], []
     for g in np.unique(group[stiff]):
@@ -203,61 +273,35 @@ def assemble(rig, parts, stance, rules, before=0):
         if len(mine) == 1 and not strapped[mine[0]] and long[main] <= weights.LONGEST:
             continue                                    # A rivet on cloth. Riders takes it.
         rows = np.flatnonzero(np.isin(island, mine))
-        z = x[rows, 2]
-        weight = mean[main].copy()
-        spots, load, number = trees[bool(weight[arms].sum() > .5)]        # A belt thing does not hang from a sleeve beside it.
-        if long[main] <= weights.LONGEST or weight[legs].sum() > .02:
-            upper = x[rows[z > z.max() - .02]]
-            weight = load[nearest(spots, upper)[1]].mean(axis=0)
-            weight[legs] = 0.
-            weight = weight / weight.sum() if weight.sum() > .05 else np.eye(count)[rig.ids['pelvis']]
-            lower = x[rows[z < z.min() + .03]]
-            far, on = nearest(spots, lower)
-            drag = {t: float((load[on] * much)[:, leg[t]].sum(axis=1).mean()) for t in leg}
-            side = max(drag, key=drag.get)
-            ruled = panel[number[on]]
-            behind = float(np.nanmean(ruled)) if np.isfinite(ruled).mean() > .3 else drag[side]
-            share = min(rule.get('share', {}).get('thigh' + side, behind), 1.2)
-            if np.ptp(z) > BELOW and share > .1 and np.median(far) < .08:
-                head, tail = upper.mean(axis=0), lower.mean(axis=0)
-                stays = mine[on_belt[mine]]
-                # A belt goes with the hips once its weights are settled, whatever they were before.
-                parent = rule.get('parent') or ('pelvis' if len(stays) or weight[rig.ids['pelvis']] > .2 else rig.names[int(np.argmax(weight))])
-                if len(stays) and len(stays) < len(mine):
-                    # The tongue goes with the belt. What hangs turns about the ring.
-                    own = np.flatnonzero(np.isin(island, stays))
-                    fast[own] = True
-                    fixed = rule.get('carried_by', {}).get(str(named[own[0]]).split('/')[0])
-                    if fixed:                           # {"belt_r": {"pelvis": .4, "spine_01": .6}}: the tongue slides a little along the belt, so that it stays with its load (14)
-                        for name, much in fixed.items():
-                            new[own, rig.ids[name]] = much / sum(fixed.values())
-                    else:
-                        new[own, rig.ids[parent]] = 1.
-                        belts.append(own)
-                    rings = np.flatnonzero(np.isin(island, mine[ring[mine]]))
-                    if not len(rings):                  # a plain loop: the thing hangs from its lower end
-                        rings = own[x[own, 2] < x[own, 2].min() + .01]
-                    head = x[rings].mean(axis=0)
-                    rows = np.flatnonzero(np.isin(island, np.setdiff1d(mine, stays)))
-                    said.append(f'{len(stays)} pieces stay on the belt')
-                back = np.linalg.inv(stance[rig.ids[parent]])
-                bones.append([f'aux_gear_{chr(97 + len(bones))}_01', parent, back[:3, :3] @ head + back[:3, 3],
-                              back[:3, :3] @ tail + back[:3, 3], 'thigh' + side, round(share, 3)])
-                where[len(bones) - 1] = rows
-                fast[rows] = True
-                said.append(f'{len(mine)} pieces on {parent}, {share:.2f} of thigh{side}')
-                continue
-        slot = str(named[rows[0]]).split('/')[0]
-        if slot in rule.get('carried_by', {}):              # {"back": {"spine_02": .5, "spine_04": .5}}: a rack from shoulders to waist
-            weight = np.zeros(count)
-            for name, much in rule['carried_by'][slot].items():
-                weight[rig.ids[name]] = much
-        keep = np.argsort(-weight)[:4]
-        slim = np.zeros(count)
-        slim[keep] = weight[keep]
-        new[rows, :count] = slim / slim.sum()
+        weight, share = mean[main].copy(), 0.
+        if long[main] <= weights.LONGEST or weight[carriers.legs].sum() > .02:
+            weight, upper, lower, side, share = carriers.hang(weight, x[rows], rule.get('share', {}))
+        if share:
+            head, tail = upper.mean(axis=0), lower.mean(axis=0)
+            stays = mine[on_belt[mine]]
+            # A belt goes with the hips once its weights are settled, whatever they were before.
+            parent = rule.get('parent') or ('pelvis' if len(stays) or weight[rig.ids['pelvis']] > .2 else rig.names[int(np.argmax(weight))])
+            if len(stays) and len(stays) < len(mine):
+                # The tongue goes with the belt. What hangs turns about the ring.
+                own = np.flatnonzero(np.isin(island, stays))
+                fast[own] = True
+                if _stay(new, rig, own, parent, rule.get('carried_by', {}).get(str(named[own[0]]).split('/')[0])):
+                    belts.append(own)
+                rings = np.flatnonzero(np.isin(island, mine[ring[mine]]))
+                if not len(rings):                  # a plain loop: the thing hangs from its lower end
+                    rings = own[x[own, 2] < x[own, 2].min() + .01]
+                head = x[rings].mean(axis=0)
+                rows = np.flatnonzero(np.isin(island, np.setdiff1d(mine, stays)))
+                said.append(f'{len(stays)} pieces stay on the belt')
+            back = np.linalg.inv(stance[rig.ids[parent]])
+            bones.append([f'aux_gear_{chr(97 + len(bones))}_01', parent, back[:3, :3] @ head + back[:3, 3],
+                          back[:3, :3] @ tail + back[:3, 3], 'thigh' + side, round(share, 3)])
+            where[len(bones) - 1] = rows
+            fast[rows] = True
+            said.append(f'{len(mine)} pieces on {parent}, {share:.2f} of thigh{side}')
+            continue
         fast[rows] = True
-        said.append(f'{len(mine)} pieces on ' + ' '.join(f'{rig.names[j]} {slim[j] / slim.sum():.2f}' for j in keep[:2] if slim[j] > .02))
+        said.append(f'{len(mine)} pieces on ' + _bind(new, rig, rows, weight, rule.get('carried_by', {}).get(str(named[rows[0]]).split('/')[0])))
     for k, rows in where.items():
         new[rows, count + before + k] = 1.
     part.notes['fast'], part.notes['stance'], part.notes['belts'] = fast, x, belts

@@ -9,10 +9,11 @@ their hold and others lay too deep.
 A card is told by the place of its root after lean() and by its number of rows. The mesh and the groom file both change, because the detail
 levels and check.py read that file again. A new solve writes a file without the mark 'fitted', and the next build does it all again.
 """
-import os
 from zlib import crc32
 
 import numpy as np
+
+import hair_refit
 
 # Root as the solver gives it, number of rows, and what each row moves by, counted from the root. Three numbers move the whole row, a group
 # of threes its points one by one. In mm, X to the left, Y back, Z up, places from the tip of the nose.
@@ -186,22 +187,7 @@ def fitted(data):
         if int(data['fitted']) != MARK:
             raise ValueError('22: the groom file holds other moves than this table. Delete hair/groom/22.npz, the hair stage solves it again')
         return None
-    data = leaned(data)
-    size = data['size']
-    start = np.r_[0, np.cumsum(size.prod(1))]
-    data = {**data, 'p': data['p'].copy(), 'n': data['n'].copy(), 'fitted': np.array(MARK)}
-    for place, count, rows in MOVES:
-        found = np.flatnonzero((np.linalg.norm(data['root']-np.array(place), axis=1) < NEAR) & (size[:, 0] == count))
-        if len(found) != 1:
-            raise ValueError(f'22: {len(found)} cards of {count} rows root at {place}, not one. The solve is another one, measure the moves again')
-        k = found[0]
-        p, n = (data[key][start[k]:start[k+1]].reshape(*size[k], 3) for key in ('p', 'n'))     # views into data
-        if rows.get('turn'):
-            p[0], n[0] = p[0, ::-1].copy(), n[1]
-        for row, move in rows.items():
-            if row != 'turn':
-                p[row] += np.array(move, p.dtype)
-    return data
+    return hair_refit.moved(leaned(data), MOVES, '22', MARK)
 
 
 def sunk(v):
@@ -243,37 +229,9 @@ def sink(ctx, data):
     print(f'HAIR 22 clay under the robe: {int((far > .1).sum())} of {len(mine)} points, {far.max():.1f} mm at most', flush=True)
 
 
-def file(path):
-    """Move the rows in the groom file. The new groom, or None when they were moved before."""
-    with np.load(path) as f:
-        data = fitted({k: f[k] for k in f.files})
-    if data is None:
-        return None
-    part = path.with_name(f'{path.stem}.{os.getpid()}.part.npz')
-    np.savez_compressed(part, **data)
-    part.replace(path)      # Another build may be reading the old file.
-    return data
-
-
 def apply(ctx):
-    import bpy
     import hair
-    path = hair.GROOM / f'{ctx.p.i:02d}.npz'
-    with np.load(path) as f:
+    with np.load(hair.GROOM / f'{ctx.p.i:02d}.npz') as f:
         sink(ctx, {k: f[k] for k in ('names', 'new', 'region', 'nose')})
-    data = file(path)
-    if data is None:
-        return
-    # Lay the hair again from the new list, on the same way as before.
-    obj = ctx.object('Hair')
-    old, new = obj.data, hair.mesh_of(ctx, data, 0, ctx.name('Hair')+'_new')
-    obj.vertex_groups.clear()
-    for group in new.vertex_groups:
-        obj.vertex_groups.new(name=group.name)
-    obj.data = new.data
-    bpy.data.objects.remove(new, do_unlink=True)
-    name = old.name
-    bpy.data.meshes.remove(old)
-    obj.data.name = name
-    hair.follow(ctx, obj)
-    print(f'HAIR 22 fitted to the dressed body, {len(MOVES)} cards', flush=True)
+    if hair_refit.lay_again(ctx, fitted) is not None:
+        print(f'HAIR 22 fitted to the dressed body, {len(MOVES)} cards', flush=True)

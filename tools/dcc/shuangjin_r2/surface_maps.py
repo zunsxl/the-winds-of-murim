@@ -208,6 +208,41 @@ def spot(rays, atlas, text):
     return (int(k[0]) if len(k) else None), [float(r) for r in rest]
 
 
+def neighbour_gaps(P, n, layer, where, one, two):
+    """Millimetres from texels of garment n to the nearest garment over it and under it, 99 where none is near."""
+    near = {}
+    for side, test in (('over', np.greater), ('under', np.less)):
+        hit = ((one == n) & test(layer[n], layer[two])) | ((two == n) & test(layer[n], layer[one]))
+        near[side] = np.full(len(P), 99., 'f')
+        if hit.any():
+            d, _ = cKDTree(where[hit]).query(P, distance_upper_bound=.04 if side == 'over' else .02, workers=4)
+            near[side] = np.where(np.isfinite(d), d * 1000., 99.).astype('f')
+    return near
+
+
+def rubbed(P, atlas, rubs):
+    """How much each texel is rubbed by the places that conf names, 0 to 1."""
+    rub = np.zeros(len(P), 'f')
+    for at, rest in rubs:
+        if at is not None:
+            radius, power = (rest + [.05, .6])[:2] if len(rest) < 2 else rest[:2]
+            rub = np.maximum(rub, power * np.exp(-(np.linalg.norm(P - atlas.P[at], axis=1) / radius)**2))
+    return rub
+
+
+def set_studs(label, s, own, mesh, near_by, made, place, yarn, loud):
+    """Paint the studs that the first sculpt had on these triangles. s: the row `studs` of the garment."""
+    here = np.zeros(len(mesh.v), bool)
+    here[mesh.tri[own]] = True
+    low, high = s.get('between', (0., 3.))
+    here &= (mesh.v[:, 2] > low) & (mesh.v[:, 2] < high)
+    heads = bumps(mesh, near_by, here, s.get('least', 1.4) / 1000.)
+    if loud:
+        print(f'  {label} has {len(heads)} studs')
+    for m, at in enumerate(heads):
+        paint.stud(made, place, yarn, hexed(s['dye']), at, s.get('radius', 6.), m)
+
+
 def compose(p, size=SIZE, loud=False):
     clock = Clock(p.i, loud)
     mesh, coarse, conf, names, label = parts.parts(p.i, LABELS)
@@ -245,18 +280,8 @@ def compose(p, size=SIZE, loud=False):
             print(f'  {p.i:02d} {name} has no texels')
             continue
         P = atlas.P[k]
-        near = {}
-        for side, test in (('over', np.greater), ('under', np.less)):
-            hit = ((one == n) & test(layer[n], layer[two])) | ((two == n) & test(layer[n], layer[one]))
-            near[side] = np.full(len(k), 99., 'f')
-            if hit.any():
-                d, _ = cKDTree(where[hit]).query(P, distance_upper_bound=.04 if side == 'over' else .02, workers=4)
-                near[side] = np.where(np.isfinite(d), d * 1000., 99.).astype('f')
-        rub = np.zeros(len(k), 'f')
-        for at, rest in rubs:
-            if at is not None:
-                radius, power = (rest + [.05, .6])[:2] if len(rest) < 2 else rest[:2]
-                rub = np.maximum(rub, power * np.exp(-(np.linalg.norm(P - atlas.P[at], axis=1) / radius)**2))
+        near = neighbour_gaps(P, n, layer, where, one, two)
+        rub = rubbed(P, atlas, rubs)
         bolt = paint.bolt(n)
         place = paint.Place(P, atlas.N[k], wide[k], uv[k, 0] + bolt[0], uv[k, 1] + bolt[1], ao[k], ridge[k], near['over'], near['under'],
                             parts.hem_line(atlas.P, fine_label == n), fine[k], rub.astype('f'))
@@ -272,16 +297,7 @@ def compose(p, size=SIZE, loud=False):
             w, h, angle, tint = rest[0] * 1000, rest[1] * 1000, rest[2], rest[3]
             paint.patch(made, place, yarn, dye * tint, (uv[at, 0] + bolt[0], uv[at, 1] + bolt[1], w, h, angle), m + 1)
         if 'studs' in g:
-            s = g['studs']
-            here = np.zeros(len(mesh.v), bool)
-            here[mesh.tri[(triangle == n) & mesh.body]] = True
-            low, high = s.get('between', (0., 3.))
-            here &= (mesh.v[:, 2] > low) & (mesh.v[:, 2] < high)
-            heads = bumps(mesh, near_by, here, s.get('least', 1.4) / 1000.)
-            if loud:
-                print(f'  {p.i:02d} {name} has {len(heads)} studs')
-            for m, at in enumerate(heads):
-                paint.stud(made, place, yarn, hexed(s['dye']), at, s.get('radius', 6.), m)
+            set_studs(f'{p.i:02d} {name}', g['studs'], (triangle == n) & mesh.body, mesh, near_by, made, place, yarn, loud)
         # The shared tiles darken a dye by their own mean. The body follows them.
         colour[k], rough[k], metal[k] = made.colour * paint.KINDS[kind].get('depth', .72), made.rough, made.metal
         rough[k] += g.get('rough', 0.)

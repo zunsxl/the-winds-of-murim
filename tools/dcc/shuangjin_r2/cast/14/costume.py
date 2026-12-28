@@ -113,55 +113,6 @@ def cut_cloth(w, on, places, radius, pose='stance'):
     print(f'CUT CLOTH over {on}: {int(through.sum())} of {len(here)} triangles there', flush=True)
 
 
-def keep_here(w, places, radius):
-    """Leave the body where one looks in beside an open collar. The build takes away what lies deep under a garment, and there the
-    cut would be seen. places: [x, y, z] in the bind pose. radius: metres round each of them.
-    """
-    b, usual = w.body, w.body.conceal
-    middle = b.v[b.tri].mean(axis=1)
-    mine = np.min([np.linalg.norm(middle - np.asarray(q), axis=1) for q in places], axis=0) < radius
-
-    def conceal(*a, **k):
-        there = ~b.gone & mine
-        usual(*a, **k)
-        back = there & b.gone
-        b.gone[back] = False
-        print(f'KEEP HERE: {int(back.sum())} triangles stay', flush=True)
-
-    b.conceal = conceal
-
-
-def set_back(w, side, low, high, much, sharp=(-.15, .6)):
-    """Set the front of a trouser leg back, where an apron hides it. Seen from the side and from behind the leg keeps its shape.
-
-    low, high: heights between which this grows to `much` metres. sharp: from where to where round the leg, 1 is straight ahead.
-    """
-    piece = w.named('Trouser leg_' + side)[0]
-    rows, cols, _ = piece.notes['ring']
-    middle = piece.near[:rows * cols].reshape(rows, cols, 3).mean(axis=1)
-    middle = middle[np.argsort(middle[:, 2])]
-
-    def back(p):
-        out = p[:, :2] - np.stack([np.interp(p[:, 2], middle[:, 2], middle[:, k]) for k in (0, 1)], axis=1)
-        ahead = -out[:, 1] / np.maximum(np.linalg.norm(out, axis=1), 1e-6)              # -Y is the front
-        return np.c_[np.zeros(len(p)), much * g.step(low, high, p[:, 2]) * g.step(*sharp, ahead), np.zeros(len(p))]
-
-    move = back(piece.near)
-    piece.v, piece.near = piece.v + move, piece.near + move
-    print(f'SET BACK {piece.name}: by {1000. * np.linalg.norm(move, axis=1).max():.0f} mm in front', flush=True)
-
-
-def sink(w, places, radius, deep):
-    """Let the body lie a little deeper beside an open collar. The old sculpted clothing touches the lining there, and what comes
-    through a garment is taken away later, which would leave a hole. places: [x, y, z] in the bind pose. deep: metres, fades out to `radius`.
-    """
-    b = w.body
-    far = np.min([np.linalg.norm(b.v - np.asarray(q), axis=1) for q in places], axis=0)
-    k = deep * g.step(radius, .6 * radius, far)
-    b.reshape(b.v - b.n * k[:, None])
-    print(f'SINK: {int((k > 0.).sum())} points by at most {1000. * k.max():.1f} mm', flush=True)
-
-
 def own_sides(w, name, above, turn=60.):
     """Give the outer side, the rim and the inner side of a shell their own points along its upper edge. No point moves.
 
@@ -768,5 +719,5 @@ def lay_case(w, group, inward, tilt):
     print(f'LAY CASE {group}: {int(case.sum())} points, at most {1000. * np.linalg.norm(move[case], axis=1).max():.0f} mm', flush=True)
 
 
-OWN = {'lay_case': lay_case, 'cuff_takes_in': cuff_takes_in, 'tuck_legs': tuck_legs, 'calm_hem': core.hook(16, 'costume').calm_hem, 'soft_weights': soft_weights, 'take_sculpt': take_sculpt, 'even_weave': even_weave, 'own_sides': own_sides, 'sink': sink, 'set_back': set_back, 'keep_here': keep_here, 'cut_cloth': cut_cloth, 'trim_inside': trim_inside, 'cut_slivers': cut_slivers, 'smooth_rim': smooth_rim, 'lift_over': lift_over,
+OWN = {'lay_case': lay_case, 'cuff_takes_in': cuff_takes_in, 'tuck_legs': tuck_legs, 'calm_hem': core.hook(16, 'costume').calm_hem, 'soft_weights': soft_weights, 'take_sculpt': take_sculpt, 'even_weave': even_weave, 'own_sides': own_sides, 'cut_cloth': cut_cloth, 'trim_inside': trim_inside, 'cut_slivers': cut_slivers, 'smooth_rim': smooth_rim, 'lift_over': lift_over,
        'pulled': pulled, 'even_band': even_band, 'clean_collar': clean_collar, 'order': order}

@@ -105,6 +105,22 @@ class Placement(unittest.TestCase):
         self.assertEqual(len(self.inspect.bounds_faults(lo, hi, lo, [hi[0] + 5000, *hi[1:]])), 1)
         self.assertTrue(self.inspect.bounds_faults(lo, hi, [1e12] * 3, [-1e12] * 3))  # nothing drawn
 
+    def test_detail_sublevel_split_and_wider_nanite_sectors(self):
+        with patch.dict(sys.modules, {"unreal": MagicMock(), "ue_util": MagicMock()}):
+            sys.modules.pop("tools.shuangjin.engine.assemble", None)
+            assemble = importlib.import_module("tools.shuangjin.engine.assemble")
+        seg = ((-25500.0, 4700.0, 650.0), (-23300.0, 8100.0, 900.0))
+        prop = {"min": [-0.5, -0.5, 0.0], "max": [0.5, 0.5, 1.0], "nanite": True, "slots": ["Wood"]}
+        # Far prop with finite cull distance goes to Detail; near prop, fair prop, and cull=0 stay in Persistent.
+        self.assertTrue(assemble.is_detail_placement({"group": "Furniture", "at": [10000.0, 0.0, 0.0]}, prop, seg))
+        self.assertFalse(assemble.is_detail_placement({"group": "Furniture", "at": [-23000.0, 7000.0, 700.0]}, prop, seg))
+        self.assertFalse(assemble.is_detail_placement({"group": "Furniture", "fair": True, "at": [10000.0, 0.0, 0.0]}, prop, seg))
+        self.assertFalse(assemble.is_detail_placement({"group": "Houses", "at": [10000.0, 0.0, 0.0]}, prop, seg))
+        # Nanite meshes use 270 m sectors; non-Nanite use 180 m sectors.
+        self.assertEqual(assemble.batch_sector({"group": "Trade", "at": [26000.0, 0.0, 0.0]}, prop, 1.0), (0, 0))
+        non_nanite = {**prop, "nanite": False}
+        self.assertEqual(assemble.batch_sector({"group": "Trade", "at": [26000.0, 0.0, 0.0]}, non_nanite, 1.0), (1, 0))
+
 
 if __name__ == "__main__":
     unittest.main()

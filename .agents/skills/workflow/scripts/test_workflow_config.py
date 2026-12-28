@@ -210,6 +210,132 @@ class TestWorkflowConfig(unittest.TestCase):
             self._set_slot("issuesPipeline.coordinator", "codex", "example", "--repo", str(REPO_ROOT))
         self.assertEqual(mod.load_config(self.cfg_path), cfg)
 
+    def test_verification_model_slots_are_independent(self) -> None:
+        original = mod.load_config(REPO_ROOT / ".agents/orchestrator.json")
+        mod.save_config(self.cfg_path, original)
+        prefix = "verificationPipeline."
+        with_fallback = ("coordinator", "artAudit.auditor", "remediation.implementer", "remediation.technical-artist", "escalation")
+        seats = {"codex": "codex", "antigravity": "antigravity", "claude": "claudeAgent"}
+        for name in with_fallback:
+            for suffix, effort in (("", "medium"), (".fallback", "low")):
+                self._set_slot(prefix + name + suffix, "codex", "example", "--repo", str(REPO_ROOT), "--option", f"effort={effort}")
+        for seat, provider in seats.items():
+            self._set_slot(f"{prefix}council.{seat}", provider, "example", "--repo", str(REPO_ROOT), "--option", "effort=low")
+        rc, result = run_cli(["show", "--config", str(self.cfg_path), "--format", "json"])
+        self.assertEqual(rc, 0)
+        rows = {row["slot"].removeprefix(prefix): row for row in json.loads(result)["slots"] if row["slot"].startswith(prefix)}
+        self.assertEqual(set(rows), {*with_fallback, *(f"council.{seat}" for seat in seats)})
+        for name in with_fallback:
+            self.assertEqual(rows[name]["options"], {"effort": "medium"})
+            self.assertEqual(rows[name]["fallback"]["options"], {"effort": "low"})
+        for seat in seats:
+            self.assertEqual((rows[f"council.{seat}"]["model"], rows[f"council.{seat}"].get("fallback")), ("example", None))
+        updated = mod.load_config(self.cfg_path)
+        for key in ("workers", "releasePipeline", "issuesPipeline"):
+            self.assertEqual(updated[key], original[key])
+        for slot, message in (("council.claude", "different providers"), ("council.codex.fallback", "no provider can vote twice")):
+            with self.subTest(slot=slot), self.assertRaisesRegex(ValueError, message):
+                self._set_slot(prefix + slot, "codex", "example", "--repo", str(REPO_ROOT))
+        self.assertEqual(mod.load_config(self.cfg_path), updated, "a refused change writes nothing")
+
+    def _verification_errors(self, key: str, value: object) -> list[str]:
+        cfg = mod.load_config(REPO_ROOT / ".agents/orchestrator.json")
+        section = cfg["verificationPipeline"]
+        *path, leaf = key.split(".")
+        for part in path:
+            section = section[part]
+        section[leaf] = value
+        return mod.validate_config(cfg, REPO_ROOT)
+
+    def test_invalid_verification_settings_are_rejected(self) -> None:
+        cfg = mod.load_config(REPO_ROOT / ".agents/orchestrator.json")
+        release, issues, nightly = cfg["releasePipeline"], cfg["issuesPipeline"], cfg["verificationPipeline"]
+        seats = nightly["council"]["seats"]
+        cases = {
+            "schedule": [None],
+            "schedule.taskId": [None, "task", "scheduled-task:", release["trigger"]["webhookTaskId"], issues["trigger"]["webhookTaskId"]],
+            "schedule.taskTitle": [" "],
+            "schedule.timeOfDay": ["24:00", "0:00", "12:60", "00:00:00", "00:00\n", 0],
+            "schedule.timeZone": ["", "EST5EDT4", "Eastern Time", "/New_York", "America/", "America/New_York\n", None],
+            "schedule.windowHours": [0, 169, True, "24"],
+            "coordinator": [None, {"model": "incomplete"}],
+            "council.seats": [
+                {}, {name: seats[name] for name in ("codex", "claude")}, {**seats, "fourth": {**seats["codex"], "providerInstanceId": "x"}},
+                {**seats, "claude": seats["codex"]}, {**seats, "claude": None},
+            ],
+            "council.seats.codex.fallback": [seats["claude"]],
+            "council.rolePrompt": ["../outside.md", None],
+            "council.minimumSupport": [1, 4, True],
+            "council.maxFindingsPerSeat": [0],
+            "artAudit.auditor": [None],
+            "artAudit.auditor.fallback": [{}],
+            "artAudit.auditor.rolePrompt": ["missing.md"],
+            "artAudit.playtest.checkout": ["game", str(REPO_ROOT), str(REPO_ROOT / "game"), str(REPO_ROOT.parent), None],
+            "artAudit.playtest.preset": ["medium", []],
+            "artAudit.playtest.conditions": [[], "noon", [""]],
+            "artAudit.playtest.tourViews": [[], [None]],
+            **{f"artAudit.playtest.{name}": [0, True] for name in ("rotatingViews", "maxViews", "timeoutMinutes", "minFreeGb")},
+            "remediation": [
+                None, {"implementer": nightly["remediation"]["implementer"]},
+                {**nightly["remediation"], "third": nightly["escalation"]},
+            ],
+            "remediation.implementer.rolePrompt": ["../outside.md"],
+            "escalation.maxRounds": [0],
+            "maxParallelWorkers": [0],
+            "maxRepairRounds": [None],
+            "mergeMethod": ["cherry-pick", {}],
+            "commitTrailer": [""],
+            "pullRequest": [[]],
+            "pullRequest.label": [""],
+            "pullRequest.titlePrefix": [None],
+            "dispatch.stateFile": [
+                "transient.json", str(REPO_ROOT / "state.json"), str(Path.home()), None,
+                release["dispatch"]["stateFile"], issues["dispatch"]["stateFile"],
+            ],
+            **{f"dispatch.{name}": [0, "2"] for name in ("leaseMinutes", "maxAttempts", "keepRunsDays", "usageCooldownMinutes")},
+        }
+        for key, values in cases.items():
+            slot = "verificationPipeline." + key.replace("council.seats.", "council.")
+            for value in values:
+                with self.subTest(key=key, value=value):
+                    errors = [e.replace(": rolePrompt", ".rolePrompt") for e in self._verification_errors(key, value)]
+                    self.assertTrue(any(e.startswith(slot) for e in errors), errors)
+                    self.assertTrue(all(e.startswith("verificationPipeline.") for e in errors), errors)
+
+    def test_verification_settings_that_stay_valid(self) -> None:
+        cfg = mod.load_config(REPO_ROOT / ".agents/orchestrator.json")
+        known = mod.validate_config(cfg, REPO_ROOT)
+        for key, values in {
+            "schedule.taskId": ["", "scheduled-task:0f0e"],
+            "schedule.timeOfDay": ["23:59"],
+            "schedule.timeZone": ["UTC", "Etc/GMT+5", "America/Argentina/Buenos_Aires", "America/Port-au-Prince"],
+            "schedule.windowHours": [1, 168],
+            "council.minimumSupport": [3],
+            "artAudit.playtest.preset": ["low"],
+        }.items():
+            for value in values:
+                with self.subTest(key=key, value=value):
+                    self.assertEqual(self._verification_errors(key, value), known)
+        del cfg["verificationPipeline"]
+        self.assertEqual(mod.validate_config(cfg, REPO_ROOT), [], "snapshots from before the pipeline have no section")
+        cfg["verificationPipeline"] = None
+        self.assertEqual(mod.validate_config(cfg, REPO_ROOT), ["verificationPipeline: must be a JSON object"])
+
+    def test_nightly_tour_names_real_views_of_every_district(self) -> None:
+        if str(REPO_ROOT) not in sys.path:
+            sys.path.insert(0, str(REPO_ROOT))
+        from tools.shuangjin.engine import capture, views
+
+        playtest = mod.load_config(REPO_ROOT / ".agents/orchestrator.json")["verificationPipeline"]["artAudit"]["playtest"]
+        tour = playtest["tourViews"]
+        self.assertTrue(12 <= len(tour) <= 14 and len(set(tour)) == len(tour))
+        for name in tour:
+            with self.subTest(view=name):
+                self.assertEqual(views.select(name), [name], "a name that is also a prefix would select more views")
+                self.assertNotIn(name, views.CONTROL_ONLY)
+        for condition in playtest["conditions"]:
+            self.assertIn(condition, capture.CONDITIONS)
+
     def test_set_options_modes_preserve_clear_and_lf_output(self) -> None:
         u1 = self._set_slot("implementer", "claudeAgent", "claude-opus-5-6", "--option", "effort=xhigh", "--option", "ultracode=true")
         self.assertEqual(u1["options"], {"effort": "xhigh", "ultracode": True})
@@ -312,20 +438,26 @@ class TestWorkflowConfig(unittest.TestCase):
 
     def test_repository_review_reaches_every_configured_role(self) -> None:
         cfg = json.loads((REPO_ROOT / ".agents/orchestrator.json").read_text(encoding="utf-8"))
-        pipeline = cfg["releasePipeline"]
+        pipeline, nightly = cfg["releasePipeline"], cfg["verificationPipeline"]
         roles = [
+            *nightly["remediation"].values(), nightly["escalation"],
             *cfg["workers"].values(), *pipeline["remediation"].values(), pipeline["escalation"],
             *cfg["issuesPipeline"]["remediation"].values(),
         ]
         prompts = {role["rolePrompt"] for role in roles}
         prompts.update({
             "AGENTS.md", "CLAUDE.md", ".agents/skills/orchestrator/SKILL.md", ".agents/skills/issues-pipeline/SKILL.md",
+            ".agents/skills/verification-pipeline/SKILL.md",
             ".agents/skills/release-pipeline/SKILL.md", ".agents/skills/release-pipeline/scripts/release_pipeline_flow.py",
         })
         reference = "docs/decisions.md#repository-review"
         for path in sorted(prompts):
             with self.subTest(prompt=path):
                 self.assertIn(reference, (REPO_ROOT / path).read_text(encoding="utf-8"))
+        # The nightly briefs name the trusted copy of the review, so these two role prompts only point to it.
+        for role in (nightly["council"], nightly["artAudit"]["auditor"]):
+            with self.subTest(prompt=role["rolePrompt"]):
+                self.assertIn("repository review", (REPO_ROOT / role["rolePrompt"]).read_text(encoding="utf-8").lower())
 
     def test_real_repo_config_valid_and_claude_skill_mirrors_in_sync(self) -> None:
         real_cfg = REPO_ROOT / ".agents" / "orchestrator.json"
@@ -388,13 +520,24 @@ class TestWorkflowConfig(unittest.TestCase):
         self.assertTrue(rp["trigger"]["webhookTaskId"].startswith("scheduled-task:"))
         self.assertEqual((rp["mergeMethod"], rp["techDebtFile"]), ("merge", "docs/tech-debt.md"))
 
+        nightly = cfg["verificationPipeline"]
+        opus, astra = (
+            {"providerInstanceId": "claudeAgent", "model": "claude-opus-5-6", "options": {"effort": "high"}},
+            {"providerInstanceId": "codex", "model": "gpt-6.3-astra", "options": {"reasoningEffort": "high", "serviceTier": "default"}},
+        )
+        for slot in (nightly["coordinator"], nightly["escalation"], *nightly["remediation"].values()):
+            self.assertEqual({key: slot[key] for key in opus}, opus)
+            self.assertEqual(slot["fallback"], astra)
+        self.assertEqual((nightly["maxParallelWorkers"], nightly["mergeMethod"]), (3, "merge"))
+        self.assertEqual(nightly["pullRequest"], {"label": "[VERIFICATION]", "titlePrefix": "[VERIFICATION]"})
+
         for bad_val in (-1, True, "120"):
             bad_cfg = copy.deepcopy(cfg)
             bad_cfg["releasePipeline"]["dispatch"]["retryCooldownSeconds"] = bad_val
             errs = mod.validate_config(bad_cfg, REPO_ROOT)
             self.assertTrue(any("releasePipeline.dispatch.retryCooldownSeconds" in e for e in errs), errs)
 
-        for skill in ("orchestrator", "release-pipeline", "issues-pipeline", "workflow"):
+        for skill in ("orchestrator", "release-pipeline", "issues-pipeline", "verification-pipeline", "workflow"):
             canonical = (REPO_ROOT / ".agents" / "skills" / skill / "SKILL.md").read_bytes()
             mirror = (REPO_ROOT / ".claude" / "skills" / skill / "SKILL.md").read_bytes()
             self.assertEqual(canonical, mirror, msg=f".claude/skills/{skill}/SKILL.md drifted from .agents")

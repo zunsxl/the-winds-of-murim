@@ -148,9 +148,8 @@ def placed():
         yield r, np.stack([v[:, 0] + x / 100 + 225, 275 - (v[:, 1] - y / 100), v[:, 2] + z / 100], 1)
 
 
-def main():
-    c = frame.load_city()
-    S, N = bridges.SOUTH, bridges.NORTH
+def check_south_arch(c):
+    S = bridges.SOUTH
     body = S.local(dense("SM_SouthArch_Body"))
     k = (np.abs(body[:, 0]) < 4) & (body[:, 2] > -3)
     say(body[k, 2].min() >= 5.0, f"south arch: lowest stone over the 8 m channel +{body[k, 2].min():.2f} m (needs +5.00)")
@@ -176,6 +175,10 @@ def main():
     crown = next(q for q in t if q[2] == 8.0)
     crown_end = [q for q in t if q[2] == 8.0][-1]
     say(crown[0] <= -3.99 and crown_end[1] >= 3.99, f"south crown: level from {crown[0]:+.1f} to {crown_end[1]:+.1f} m")
+
+
+def check_north_crossing():
+    N = bridges.NORTH
     nd = np.vstack([N.local(dense("SM_NorthCrossing_Deck")), N.local(dense("SM_NorthCrossing_Piers"))])
     k = (np.abs(nd[:, 0]) < 4) & (nd[:, 2] > -3)
     say(nd[k, 2].min() >= 5.0, f"north crossing: lowest member over the channel +{nd[k, 2].min():.2f} m (needs +5.00)")
@@ -186,10 +189,8 @@ def main():
     z = bridges.north_deck(x)
     say(np.abs(np.gradient(z, x)).max() < .08, f"north deck: steepest grade {100 * np.abs(np.gradient(z, x)).max():.1f} %, crest +{z.max():.2f} m")
 
-    for cover in c["covers"]:
-        mesh = kit.load("Works", COVERS[cover["id"]])[1]
-        say_cover(cover, cover_faces(mesh), ground.height)
 
+def check_west_walk():
     v = dense("SM_WestWalkGallery")
     p = np.stack([v[:, 0] + 225, 275 - v[:, 1], v[:, 2] - 10.0], 1)
     p = p[(p[:, 2] > .12) & (p[:, 2] < CLEAR_ROOF - .3) & (p[:, 1] > 247) & (p[:, 1] < 265)]
@@ -200,7 +201,40 @@ def main():
     groups = np.split(posts, np.flatnonzero(np.diff(posts) > .5) + 1)
     bays = [round(float(b.min() - a.max()), 2) for a, b in zip(groups, groups[1:])]
     say(max(bays) - min(bays) < .12, f"west walk: open bays {bays} m, the gate falls at S259")
-    ways = [(t["id"], Strip(t["points"], t["width"] - (.30 if t["id"] not in ("ST-26",) else .06)), t) for t in c["streets"] if t["kind"] not in ("deck",)]
+
+
+def near_box(p, reg):
+    """The points inside the box round a region."""
+    return (p[:, 0] > reg.box[0]) & (p[:, 0] < reg.box[2]) & (p[:, 1] > reg.box[1]) & (p[:, 1] < reg.box[3])
+
+
+def in_the_ways(name, q, ways):
+    """{"mesh in way": depth} for points at walking height that stand in a way."""
+    out = {}
+    if not len(q):
+        return out
+    for sid, reg in ways:
+        w = near_box(q, reg)
+        if w.any():
+            m = reg.sdf(q[w, :2]).min()
+            if m < -.02 and "Gallery" not in name:
+                out[f"{name} in {sid}"] = round(float(m), 2)
+    return out
+
+
+def in_the_lots(name, p, lots):
+    """{"mesh in lot": depth} for points that stand inside a building."""
+    out = {}
+    for lid, reg in lots:
+        w = near_box(p, reg) & (p[:, 2] < 40)
+        if w.any() and reg.sdf(p[w, :2]).min() < -.15 and "Footing" not in name:
+            out[f"{name} in {lid}"] = round(float(reg.sdf(p[w, :2]).min()), 2)
+    return out
+
+
+def check_placed(c):
+    """Nothing placed stands in the beacon strip, the skiff channel, a way or a building."""
+    ways = [(t["id"], Strip(t["points"], t["width"] - (.30 if t["id"] not in ("ST-26",) else .06))) for t in c["streets"] if t["kind"] not in ("deck",)]
     channel = [Strip(np.array(json.loads(json.dumps(frame.load_plan()["water"]))), 8.0)]
     lots = [(l["id"], Rect(l["e"], l["s"], l["w"], l["d"], l["yaw"])) for l in c["lots"]]
     a, b = np.array([291, 259, 11.6]), np.array([151, 470, 34.0])
@@ -228,22 +262,23 @@ def main():
         q = p[k]
         if name == "SM_PavedEdges" and len(q):
             q = q[np.min([reg.sdf(q[:, :2]) for reg in parting], axis=0) > 0]
-        for sid, reg, t in ways:
-            if len(q) == 0:
-                break
-            w = (q[:, 0] > reg.box[0]) & (q[:, 0] < reg.box[2]) & (q[:, 1] > reg.box[1]) & (q[:, 1] < reg.box[3])
-            if w.any():
-                m = reg.sdf(q[w, :2]).min()
-                if m < -.02 and "Gallery" not in name:
-                    blocked[f"{name} in {sid}"] = round(float(m), 2)
-        for lid, reg in lots:
-            w = (p[:, 0] > reg.box[0]) & (p[:, 0] < reg.box[2]) & (p[:, 1] > reg.box[1]) & (p[:, 1] < reg.box[3]) & (p[:, 2] < 40)
-            if w.any() and reg.sdf(p[w, :2]).min() < -.15 and "Footing" not in name:
-                inside[f"{name} in {lid}"] = round(float(reg.sdf(p[w, :2]).min()), 2)
+        blocked.update(in_the_ways(name, q, ways))
+        inside.update(in_the_lots(name, p, lots))
     say(not sight, f"beacon strip clear by 4 m each side {sight or ''}")
     say(not boats, f"skiff channel 8 m clear {boats or ''}")
     say(not blocked, f"streets clear of walls and works {blocked or ''}")
     say(not inside, f"nothing stands inside a building {inside or ''}")
+
+
+def main():
+    c = frame.load_city()
+    check_south_arch(c)
+    check_north_crossing()
+    for cover in c["covers"]:
+        mesh = kit.load("Works", COVERS[cover["id"]])[1]
+        say_cover(cover, cover_faces(mesh), ground.height)
+    check_west_walk()
+    check_placed(c)
     over = grit_on_soil()
     say(not over, f"no grit bed comes out of the soil {[(n, round(e, 1), round(s, 1), round(h, 3)) for n, e, s, h in over[:6]] if over else ''}")
     say(len(json.loads((frame.STAGE / 'Placements/infra.json').read_text(encoding='utf-8'))["rows"]) > 200, "placement table written")

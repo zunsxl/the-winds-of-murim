@@ -61,6 +61,7 @@ class TestDccHostConcurrency(unittest.TestCase):
             active = 0
             peak = 0
             lock = threading.Lock()
+            full = threading.Event()  # set once two workers hold a slot at the same time
             errors: list[Exception] = []
 
             def worker() -> None:
@@ -70,7 +71,10 @@ class TestDccHostConcurrency(unittest.TestCase):
                         with lock:
                             active += 1
                             peak = max(peak, active)
-                        time.sleep(0.08)
+                            if active == 2:
+                                full.set()
+                        full.wait(timeout=5)  # on a busy machine the second worker can come late
+                        time.sleep(0.08)      # time for a third one to break the cap
                         with lock:
                             active -= 1
                 except Exception as exc:  # pragma: no cover - surfaced in assertion below
@@ -112,6 +116,8 @@ class TestDccHostConcurrency(unittest.TestCase):
             root = Path(tmp)
             slots_root = root / "slots"
             with (
+                # Paths set on this machine win over .env.local in dcc.main and would replace the fake ones.
+                mock.patch.dict(os.environ, {key: "" for key in ("BLENDER_BIN", "UE_EDITOR_CMD", "GAEA_SWARM")}),
                 mock.patch.object(dcc, "ROOT", root),
                 mock.patch.object(dcc, "LOCK", root / "Saved" / "dcc.lock"),
                 mock.patch.object(dcc, "QUEUE", root / "Saved" / "dcc.queue"),

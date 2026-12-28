@@ -5,6 +5,7 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Core/MurimConstants.h"
+#include "Core/MurimGameMode.h"
 #include "Engine/Engine.h"
 #include "Engine/GameInstance.h"
 #include "Engine/StaticMesh.h"
@@ -1525,6 +1526,7 @@ struct FHeroCity
 		{
 			return false;
 		}
+		AMurimGameMode::EnsureDetailSublevelLoaded(World);
 		// The editor holds a walking character up for the first second of a world.
 		for (int32 Frame = 0; Frame < 14; ++Frame)
 		{

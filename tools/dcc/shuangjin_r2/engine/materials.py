@@ -513,36 +513,26 @@ def master(family):
     return asset
 
 
-def recipe(slot, p):
-    """Family, maps and values for one slot. Missing maps fall back to flat stand-ins."""
-    new = slot.startswith('M_SJ2_')
-    name = slot.removeprefix('M_SJ2_' if new else 'M_SJ_')
-    root = core.MAPS if new else core.PINNED_STAGE / 'Textures'
-    prefix = 'T_SJ2_' if new else 'T_SJ_'
-    find = lambda tags, folder, stem: {t: folder / f'{prefix}{stem}_{t}.png' for t in tags
+def finder(prefix):
+    """find(tags, folder, stem) gives the maps that are there, by tag."""
+    return lambda tags, folder, stem: {t: folder / f'{prefix}{stem}_{t}.png' for t in tags
                                        if (folder / f'{prefix}{stem}_{t}.png').is_file()}
-    detail = dict(UseDetail=1., UseWear=1.) if new else {}
-    if new and name == p.key + '_Hair':         # a hair surface of one's own: the shared maps with values from engine.json
-        name = 'Hair'
-    if name in (p.key, p.key + '_Face'):
-        face = name.endswith('_Face')
-        maps = find(('D', 'N', 'ORM', 'MSK', 'CLS'), root / p.key, name)
-        return 'Body', maps, dict(CmPerUV=29. if face else 205., Cloth=0. if face else 1., FindSkin=0. if new or face else 1., **(dict(UseDetail=1.) if new and not face else {}))
-    if name in ('Hair', 'Fibres', 'Lash'):
-        maps = find(('DA', 'HRT', 'FLOW'), root, name)
-        if name == 'Lash':
-            return 'Strand', maps, dict(Specular=.18, Backlit=.1, Roughness=.5, StrandVary=0., AlphaBias=.05)
-        if not {'HRT', 'FLOW'} <= set(maps):
-            return 'Strand', maps, {}
-        return 'Lock', maps, dict(AlphaBias=.04)
-    if name in ('Fray', 'Straw'):
-        return 'Card', find(('DA', 'N'), root, name), dict(Glow=.09 if name == 'Straw' else .04)
-    if name in ('Eye', 'EyeWet', 'Mouth'):
-        family = dict(Eye='Eye', EyeWet='Wet', Mouth='Mouth')[name]
-        return family, find(('D', 'ORM'), root / p.key, name) or find(('D', 'ORM'), root, name), \
-            dict(UseDye=1.) if name == 'EyeWet' and new else {}
+
+
+def strands(find, root, name):
+    """Hair, the fine loose strands and lashes."""
+    maps = find(('DA', 'HRT', 'FLOW'), root, name)
+    if name == 'Lash':
+        return 'Strand', maps, dict(Specular=.18, Backlit=.1, Roughness=.5, StrandVary=0., AlphaBias=.05)
+    if not {'HRT', 'FLOW'} <= set(maps):
+        return 'Strand', maps, {}
+    return 'Lock', maps, dict(AlphaBias=.04)
+
+
+def tile_recipe(find, root, name, new):
+    """Cloth, leather, metal and the like, with the folds of the second pass."""
     kind = name if new else OLD.get(name, 'Hemp')
-    values = dict(TILES.get(kind, TILES['Hemp']), WidthM=tile_info().get(kind, {}).get('width_m', .1), **detail)
+    values = dict(TILES.get(kind, TILES['Hemp']), WidthM=tile_info().get(kind, {}).get('width_m', .1), **(dict(UseDetail=1., UseWear=1.) if new else {}))
     maps = find(('D', 'N', 'ORM'), root, name)
     if new and kind in FOLDS:
         large, slope, rub, deep, uneven = FOLDS[kind]
@@ -550,6 +540,29 @@ def recipe(slot, p):
         values.update(Fold=slope, FoldRub=rub, FoldDeep=deep, FoldUneven=uneven, FoldWidthM=tile_info()[large]['width_m'],
                       FoldEverywhere=float(large == 'Hide'))
     return 'Tile', maps, values
+
+
+def recipe(slot, p):
+    """Family, maps and values for one slot. Missing maps fall back to flat stand-ins."""
+    new = slot.startswith('M_SJ2_')
+    name = slot.removeprefix('M_SJ2_' if new else 'M_SJ_')
+    root = core.MAPS if new else core.PINNED_STAGE / 'Textures'
+    find = finder('T_SJ2_' if new else 'T_SJ_')
+    if new and name == p.key + '_Hair':         # a hair surface of one's own: the shared maps with values from engine.json
+        name = 'Hair'
+    if name in (p.key, p.key + '_Face'):
+        face = name.endswith('_Face')
+        maps = find(('D', 'N', 'ORM', 'MSK', 'CLS'), root / p.key, name)
+        return 'Body', maps, dict(CmPerUV=29. if face else 205., Cloth=0. if face else 1., FindSkin=0. if new or face else 1., **(dict(UseDetail=1.) if new and not face else {}))
+    if name in ('Hair', 'Fibres', 'Lash'):
+        return strands(find, root, name)
+    if name in ('Fray', 'Straw'):
+        return 'Card', find(('DA', 'N'), root, name), dict(Glow=.09 if name == 'Straw' else .04)
+    if name in ('Eye', 'EyeWet', 'Mouth'):
+        family = dict(Eye='Eye', EyeWet='Wet', Mouth='Mouth')[name]
+        return family, find(('D', 'ORM'), root / p.key, name) or find(('D', 'ORM'), root, name), \
+            dict(UseDye=1.) if name == 'EyeWet' and new else {}
+    return tile_recipe(find, root, name, new)
 
 
 def dress(slot, p):

@@ -64,6 +64,9 @@ CORE_FAST_TARGETS: Tuple[str, ...] = (
     ".agents/skills/release-pipeline/scripts/test_release_pipeline_gates.py",
     ".agents/skills/release-pipeline/scripts/test_release_pipeline_remediation.py",
     ".agents/skills/release-pipeline/scripts/test_release_pipeline_release.py",
+    ".agents/skills/verification-pipeline/scripts/test_verification_pipeline.py",
+    ".agents/skills/verification-pipeline/scripts/test_verification_council.py",
+    ".agents/skills/verification-pipeline/scripts/test_verification_playtest.py",
     ".agents/skills/workflow/scripts/test_workflow_config.py",
     "tools/art/verify_release_notices.py",
 )
@@ -216,6 +219,28 @@ IMPACT_RULES: Tuple[Tuple[Tuple[str, ...], Tuple[str, ...], Tuple[str, ...]], ..
         ),
         (),
     ),
+    # The nightly pipeline builds on the release pipeline's scripts and shares its git fixture.
+    (
+        (
+            ".agents/orchestrator.json",
+            ".agents/skills/verification-pipeline/",
+            ".claude/skills/verification-pipeline/",
+            ".agents/skills/release-pipeline/scripts/",
+            "tests/pipeline_git_fixture.py",
+        ),
+        (),
+        (".agents/skills/verification-pipeline/scripts",),
+    ),
+    # The nightly tour in orchestrator.json names views and conditions from these files.
+    (
+        (
+            "tools/shuangjin/engine/views.py",
+            "tools/shuangjin/engine/district_views.py",
+            "tools/shuangjin/engine/capture.py",
+        ),
+        (".agents/skills/workflow/scripts/test_workflow_config.py",),
+        (),
+    ),
     (
         (".agents/", ".claude/"),
         RELEASE_PIPELINE_TARGETS,
@@ -262,6 +287,8 @@ _LPT_SUITE_WEIGHTS: Dict[str, int] = {
     ".agents/skills/release-pipeline/scripts/test_release_pipeline_flow.py": 95,
     ".agents/skills/release-pipeline/scripts/test_release_pipeline_state.py": 45,
     ".agents/skills/release-pipeline/scripts/test_release_pipeline_release.py": 80,
+    ".agents/skills/verification-pipeline/scripts/test_verification_pipeline.py": 90,
+    ".agents/skills/verification-pipeline/scripts/test_verification_council.py": 85,
     "quality-gates/tests/test_runner_engine.py": 75,
     "quality-gates/tests/test_static_analysis_gates.py": 65,
     "quality-gates/tests/test_gates.py": 60,

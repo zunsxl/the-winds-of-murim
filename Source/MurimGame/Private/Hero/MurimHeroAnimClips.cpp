@@ -346,6 +346,9 @@ void FMurimHeroClipSet::Refuse(EMurimHeroClip Clip, const FString& Reason)
 void FMurimHeroClipSet::MeasureClip(const FMurimHeroRig& Rig, EMurimHeroClip Clip, FSampler Sampler)
 {
 	FMurimHeroClipFeet& Out = Feet[static_cast<int32>(Clip)];
+	Out.TurnDeg.Reserve(FMurimHeroClipFeet::Samples);
+	Out.Prints[0].Reserve(FMurimHeroClipFeet::Samples);
+	Out.Prints[1].Reserve(FMurimHeroClipFeet::Samples);
 	TArray<FTransform> Local = Rig.RefLocal;
 	TArray<FTransform> Component;
 	double LastTurn = 0.0;

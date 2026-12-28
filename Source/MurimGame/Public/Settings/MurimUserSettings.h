@@ -41,6 +41,9 @@ class MURIMGAME_API UMurimUserSettings : public UObject
 public:
 	static UMurimUserSettings* Get();
 
+	/** Applies saved scalability and display resolution before UGameEngine::Init() creates the window and loads the map. */
+	static void PreloadEarlyStartupSettings();
+
 	void LoadFromConfig(const FString& ConfigIniOverride = FString());
 	void SaveToConfig(const FString& ConfigIniOverride = FString());
 
@@ -145,8 +148,8 @@ private:
 
 	void SanitizeSettings();
 	void SanitizeHeroSettings();
-	void ApplyToEngineViewport();
-	void ApplyGraphicsToEngine();
+	void ApplyToEngineViewport(bool bPersistEngineSettings);
+	void ApplyGraphicsToEngine(bool bForceApply);
 	FString ResolveConfigIniPath(const FString& ConfigIniOverride) const;
 
 	UPROPERTY(Config)

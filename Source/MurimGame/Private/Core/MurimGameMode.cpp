@@ -4,7 +4,10 @@
 #include "Camera/MurimPlayerController.h"
 #include "Core/MurimConstants.h"
 #include "Core/MurimTimeWeatherSubsystem.h"
+#include "Engine/AssetManager.h"
 #include "Engine/GameInstance.h"
+#include "Engine/LevelStreaming.h"
+#include "Engine/StreamableManager.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "Framework/Application/SlateApplication.h"
@@ -39,10 +42,6 @@ void AMurimGameMode::BeginPlay()
 	}
 
 	ReturnToTitle();
-	if (ChoosePlayMode() == EMurimPlayMode::Hero && EnsureHero())
-	{
-		ApplyPlayMode(); // Loaded and hidden behind the launch cover, so the first Start has nothing left to read
-	}
 	BeginPipelineHold();
 }
 
@@ -58,6 +57,8 @@ void AMurimGameMode::BeginPipelineHold()
 	}
 	CoveredTitle = Title;
 	CoveredFrames = 0;
+	SettledFrames = 0;
+	bEverWaitedForPipelines = false;
 	PipelineHoldStartSec = FPlatformTime::Seconds();
 	Title->SetLoadingCover(true);
 	// The ticker first runs once a frame is up, so the cover is on screen before the wait starts.
@@ -70,39 +71,180 @@ bool AMurimGameMode::IsPipelineHoldOver() const
 	return IsEngineExitRequested() || FPlatformTime::Seconds() - PipelineHoldStartSec >= MaxPipelineHoldSec;
 }
 
-void AMurimGameMode::WaitForPipelines() const
+bool AMurimGameMode::WaitForPipelines() const
 {
-	// No scene is drawn in here, so the compiler gets the machine. The window keeps drawing the cover and answering
-	// Windows. r.PSOPrecaching.MinPriorityForActivePrecacheRequests limits the count to what drawing waits for.
+	bool bHadActive = false;
+	double LastSlateTickSec = FPlatformTime::Seconds();
+	// No scene is drawn in here, so the compiler gets the machine. Pump OS messages every 5 ms for responsiveness
+	// while throttling Slate redraws of the static loading cover to 10 Hz so the cover never competes with PSOs.
 	while (PipelineStateCache::NumActivePrecacheRequests() > 0 && !IsPipelineHoldOver())
 	{
+		bHadActive = true;
 		FSlateApplication::Get().PumpMessages();
-		FSlateApplication::Get().Tick();
-		FPlatformProcess::Sleep(0.03f);
+		const double NowSec = FPlatformTime::Seconds();
+		if (NowSec - LastSlateTickSec >= 0.1)
+		{
+			FSlateApplication::Get().Tick();
+			LastSlateTickSec = NowSec;
+		}
+		FPlatformProcess::Sleep(0.005f);
 	}
+	return bHadActive;
 }
 
 bool AMurimGameMode::ContinuePipelineHold(float DeltaSeconds)
 {
-	WaitForPipelines();
-	if (++CoveredFrames < CoveredWarmupFrames)
+	const bool bWaited = WaitForPipelines();
+	bEverWaitedForPipelines |= bWaited;
+	++CoveredFrames;
+	if (bWaited || PipelineStateCache::NumActivePrecacheRequests() > 0)
+	{
+		SettledFrames = 0;
+	}
+	else
+	{
+		++SettledFrames;
+	}
+	const int32 RequiredWarmupFrames = bEverWaitedForPipelines ? ColdCoveredWarmupFrames : WarmCoveredWarmupFrames;
+	if (!IsPipelineHoldOver() && (CoveredFrames < RequiredWarmupFrames || SettledFrames < RequiredSettledFrames))
 	{
 		return true;
+	}
+	LiftLoadingCover();
+	return false;
+}
+
+void AMurimGameMode::LiftLoadingCover()
+{
+	if (UMurimTitleScreenWidget* Title = CoveredTitle.Get())
+	{
+		Title->SetLoadingCover(false);
+	}
+	CoveredTitle.Reset();
+	PipelineHoldTicker.Reset();
+	UE_LOG(LogMurimGame, Display, TEXT("Launch cover lifted after %.1f s with %u pipelines still to compile"),
+	       FPlatformTime::Seconds() - PipelineHoldStartSec, PipelineStateCache::NumActivePrecacheRequests());
+	BeginDetailSublevelStream();
+	BeginHeroAsyncPreload();
+}
+
+void AMurimGameMode::CancelPipelineHold()
+{
+	if (PipelineHoldTicker.IsValid())
+	{
+		FTSTicker::RemoveTicker(PipelineHoldTicker);
+		PipelineHoldTicker.Reset();
 	}
 	if (UMurimTitleScreenWidget* Title = CoveredTitle.Get())
 	{
 		Title->SetLoadingCover(false);
 	}
-	PipelineHoldTicker.Reset();
-	UE_LOG(LogMurimGame, Display, TEXT("Launch cover lifted after %.1f s with %u pipelines still to compile"),
-	       FPlatformTime::Seconds() - PipelineHoldStartSec, PipelineStateCache::NumActivePrecacheRequests());
-	return false;
+	CoveredTitle.Reset();
+}
+
+namespace
+{
+ULevelStreaming* FindCrossingsDetailSublevel(const UWorld* World)
+{
+	if (!World)
+	{
+		return nullptr;
+	}
+	const FString TargetShortName = FPackageName::GetShortName(MurimAssetPaths::CrossingsDetailSublevel);
+	for (ULevelStreaming* Streaming : World->GetStreamingLevels())
+	{
+		if (!Streaming)
+		{
+			continue;
+		}
+		const FString PkgName = UWorld::RemovePIEPrefix(Streaming->GetWorldAssetPackageName());
+		if (PkgName == MurimAssetPaths::CrossingsDetailSublevel ||
+		    FPackageName::GetShortName(PkgName) == TargetShortName)
+		{
+			return Streaming;
+		}
+	}
+	return nullptr;
+}
+} // namespace
+
+void AMurimGameMode::BeginDetailSublevelStream()
+{
+	if (GIsAutomationTesting)
+	{
+		return;
+	}
+	if (ULevelStreaming* Streaming = FindCrossingsDetailSublevel(GetWorld()))
+	{
+		Streaming->SetShouldBeLoaded(true);
+		Streaming->SetShouldBeVisible(true);
+	}
+}
+
+void AMurimGameMode::EnsureDetailSublevelLoaded(UWorld* World)
+{
+	ULevelStreaming* Streaming = FindCrossingsDetailSublevel(World);
+	if (!Streaming || Streaming->IsLevelVisible())
+	{
+		return;
+	}
+	Streaming->SetShouldBeLoaded(true);
+	Streaming->SetShouldBeVisible(true);
+	World->FlushLevelStreaming(EFlushLevelStreamingType::Full);
+}
+
+void AMurimGameMode::BeginHeroAsyncPreload()
+{
+	if (GIsAutomationTesting || CachedHero.IsValid() || HeroPreloadHandle.IsValid() ||
+	    ChoosePlayMode() != EMurimPlayMode::Hero || !UAssetManager::IsInitialized())
+	{
+		return;
+	}
+	TArray<FSoftObjectPath> AssetPaths;
+	AMurimHeroCharacter::CollectPreloadAssetPaths(AssetPaths);
+	if (AssetPaths.IsEmpty())
+	{
+		return;
+	}
+	HeroPreloadHandle = UAssetManager::GetStreamableManager().RequestAsyncLoad(
+	    MoveTemp(AssetPaths), FStreamableDelegate::CreateUObject(this, &AMurimGameMode::OnHeroAsyncPreloadComplete),
+	    FStreamableManager::DefaultAsyncLoadPriority);
+	if (HeroPreloadHandle.IsValid() && HeroPreloadHandle->HasLoadCompleted())
+	{
+		OnHeroAsyncPreloadComplete();
+	}
+}
+
+void AMurimGameMode::OnHeroAsyncPreloadComplete()
+{
+	if (bFlushingHeroPreload || !HeroPreloadHandle.IsValid())
+	{
+		return;
+	}
+	TSharedPtr<FStreamableHandle> CompletedHandle = MoveTemp(HeroPreloadHandle);
+	if (CachedHero.IsValid() || ChoosePlayMode() != EMurimPlayMode::Hero)
+	{
+		return;
+	}
+	const bool bStillAtTitle =
+	    SessionState == EMurimGameSessionState::TitleScreen ||
+	    (SessionState == EMurimGameSessionState::SettingsModal && SettingsCaller == EMurimModalCaller::TitleScreen);
+	if (bStillAtTitle && EnsureHero())
+	{
+		ApplyPlayMode();
+	}
 }
 
 void AMurimGameMode::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
 	FTSTicker::RemoveTicker(PipelineHoldTicker);
 	PipelineHoldTicker.Reset();
+	CoveredTitle.Reset();
+	if (HeroPreloadHandle.IsValid())
+	{
+		HeroPreloadHandle->CancelHandle();
+		HeroPreloadHandle.Reset();
+	}
 	CachedGhostCamera.Reset();
 	CachedHero.Reset();
 	Super::EndPlay(EndPlayReason);
@@ -153,6 +295,14 @@ AMurimHeroCharacter* AMurimGameMode::EnsureHero()
 	UWorld* World = GetWorld();
 	if (!CachedHero.IsValid() && World)
 	{
+		// Keep any pending streamable handle alive until SpawnActor attaches strong UPROPERTY references.
+		TSharedPtr<FStreamableHandle> PinnedHandle = MoveTemp(HeroPreloadHandle);
+		if (PinnedHandle.IsValid() && PinnedHandle->IsLoadingInProgress())
+		{
+			bFlushingHeroPreload = true;
+			PinnedHandle->WaitUntilComplete();
+			bFlushingHeroPreload = false;
+		}
 		FActorSpawnParameters SpawnParams;
 		SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 		CachedHero = World->SpawnActor<AMurimHeroCharacter>(AMurimHeroCharacter::StaticClass(), FVector::ZeroVector,
@@ -284,12 +434,14 @@ uint64 ResolveForcedSeedOverride(const UGameInstance* GI)
 
 void AMurimGameMode::StartNewSession()
 {
+	CancelPipelineHold();
 	bQuitRequested = false;
 	SettingsCaller = EMurimModalCaller::None;
 	SetHudHidden(false);
 
 	if (UWorld* World = GetWorld())
 	{
+		EnsureDetailSublevelLoaded(World);
 		if (UMurimTimeWeatherSubsystem* TimeWeather = World->GetSubsystem<UMurimTimeWeatherSubsystem>())
 		{
 			TimeWeather->StartNewSession(ResolveForcedSeedOverride(GetGameInstance()));
