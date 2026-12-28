@@ -318,6 +318,14 @@ class PackageTest(unittest.TestCase):
             self.assertFalse(any(c.startswith("-ReferenceContainerGlobalFileName=") for c in runner.call_args.args[0]))
         prev_ucas.write_bytes(b"UCAS1234")
 
+        # 3b. Unlisted sibling .utoc in Content/Paks/ must also reject reference container reuse
+        rogue_utoc = self.target / package.GAME / "Content/Paks/unlisted.utoc"
+        rogue_utoc.write_bytes(b"ROGUE")
+        with patch.object(package, "run_logged", side_effect=self.cook) as runner:
+            self.assertEqual(0, package.cook(self.root / "stage-rogue-utoc", True, False, clean_cook=False))
+            self.assertFalse(any(c.startswith("-ReferenceContainerGlobalFileName=") for c in runner.call_args.args[0]))
+        rogue_utoc.unlink()
+
         # 4. Wrong clientConfig (e.g. Shipping) or --clean-cook suppresses reference container
         package.write(package.RECEIPT, dict(valid_receipt, clientConfig="Shipping"))
         with patch.object(package, "run_logged", side_effect=self.cook) as runner:

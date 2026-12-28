@@ -597,7 +597,12 @@ def _compute_compression_config_digest(project_root: Path) -> str:
         path = project_root / rel
         if path.is_file():
             try:
-                parts[rel] = hashlib.sha256(path.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
+                text = path.read_text(encoding="utf-8", errors="replace").replace("\r\n", "\n")
+                # Exclude ProjectVersion so version bumps keep reusing verified reference containers.
+                if rel == "Config/DefaultGame.ini":
+                    lines = [ln for ln in text.splitlines() if not INI_VERSION_RE.match(ln)]
+                    text = "\n".join(lines) + ("\n" if lines else "")
+                parts[rel] = hashlib.sha256(text.encode("utf-8")).hexdigest()
             except OSError:
                 return ""
     return hashlib.sha256(json.dumps(parts, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
@@ -955,7 +960,13 @@ def _is_nonufs_data_or_notice(rel_posix: str, artifact_prefix: str) -> bool:
     )
 
 
-def _cache_staged_windows(project_root: Path, stage_dir: Path, artifact_prefix: str) -> dict[str, Any]:
+def _cache_staged_windows(
+    project_root: Path,
+    stage_dir: Path,
+    artifact_prefix: str,
+    *,
+    precomputed_digests: dict[str, str] | None = None,
+) -> dict[str, Any]:
     try:
         staged_win = locate_staged_windows_root(stage_dir)
     except FileNotFoundError:
@@ -968,7 +979,8 @@ def _cache_staged_windows(project_root: Path, stage_dir: Path, artifact_prefix: 
         shutil.rmtree(cache_root)
     cache_root.mkdir(parents=True, exist_ok=True)
     manifest: dict[str, list[int]] = {}
-    cached_items: list[tuple[str, Path]] = []
+    file_digests: dict[str, str] = {}
+    missing_items: list[tuple[str, Path]] = []
     for item in sorted(staged_win.rglob("*")):
         if not item.is_file():
             continue
@@ -979,8 +991,13 @@ def _cache_staged_windows(project_root: Path, stage_dir: Path, artifact_prefix: 
         _hardlink_or_copy(item, dst)
         st = dst.stat()
         manifest[rel] = [st.st_size, st.st_mtime_ns]
-        cached_items.append((rel, dst))
-    file_digests = _hash_stage_files_parallel(cached_items)
+        cached_digest = precomputed_digests.get(rel) if precomputed_digests else None
+        if isinstance(cached_digest, str) and cached_digest:
+            file_digests[rel] = cached_digest
+        else:
+            missing_items.append((rel, dst))
+    if missing_items:
+        file_digests.update(_hash_stage_files_parallel(missing_items))
     return {"manifest": manifest, "fileDigests": file_digests}
 
 
@@ -1323,7 +1340,8 @@ def _build_uat_args(
     )
     if reference_container is not None and reference_container.is_file() and not clean_cook:
         uat_args.append(f"-ReferenceContainerGlobalFileName={reference_container}")
-    if strip_shipping_debug:
+    # UAT -nodebuginfo is a staging filter; always keep it on Shipping so local PDBs never leak into release ZIPs.
+    if client_config == "Shipping":
         uat_args.append("-nodebuginfo")
     return uat_args
 
@@ -1407,6 +1425,42 @@ def stage_release_notices(repo: Path, package_root: Path) -> None:
     shutil.copytree(tp_src, tp_dst)
 
 
+class _ChunkedSha256Accumulator:
+    """Streaming accumulator producing the exact same sha256/csha256-v1 digest as _compute_parallel_file_digest."""
+
+    def __init__(self, chunk_size: int = CHUNK_DIGEST_SIZE) -> None:
+        self._chunk_size = chunk_size
+        self._total = 0
+        self._chunk_pos = 0
+        self._current = hashlib.sha256()
+        self._digests: list[bytes] = []
+
+    def update(self, data: bytes | bytearray | memoryview) -> None:
+        view = memoryview(data).cast("B")
+        offset = 0
+        length = len(view)
+        while offset < length:
+            take = min(length - offset, self._chunk_size - self._chunk_pos)
+            self._current.update(view[offset : offset + take])
+            offset += take
+            self._chunk_pos += take
+            self._total += take
+            if self._chunk_pos == self._chunk_size:
+                self._digests.append(self._current.digest())
+                self._current = hashlib.sha256()
+                self._chunk_pos = 0
+
+    def hexdigest(self) -> str:
+        if self._total <= self._chunk_size and not self._digests:
+            return f"sha256:{self._current.hexdigest()}"
+        if self._chunk_pos > 0:
+            self._digests.append(self._current.digest())
+        elif self._total == self._chunk_size and len(self._digests) == 1:
+            return f"sha256:{self._digests[0].hex()}"
+        root = hashlib.sha256(struct.pack("<QQ", self._total, self._chunk_size) + b"".join(self._digests)).hexdigest()
+        return f"csha256-v1:{root}"
+
+
 class _StreamingSha256Writer:
     """Sequential binary file wrapper that computes SHA-256 on the fly without backward seeks."""
 
@@ -1438,14 +1492,18 @@ class _StreamingSha256Writer:
         chunk: bytes,
         prev_crc: int,
         pool: concurrent.futures.ThreadPoolExecutor,
+        entry_acc: _ChunkedSha256Accumulator | None = None,
     ) -> int:
-        """Write chunk while overlapping zlib.crc32 and hashlib.sha256 across worker threads."""
+        """Write chunk while overlapping zlib.crc32, archive SHA-256, and optional entry digest."""
         f_crc = pool.submit(zlib.crc32, chunk, prev_crc)
         f_sha = pool.submit(self._hasher.update, chunk)
+        f_entry = pool.submit(entry_acc.update, chunk) if entry_acc is not None else None
         written = self._handle.write(chunk)
         if written != len(chunk):
             raise OSError(f"Short write to release archive: wrote {written} of {len(chunk)} bytes")
         f_sha.result()
+        if f_entry is not None:
+            f_entry.result()
         self._pos += written
         return f_crc.result() & 0xFFFFFFFF
 
@@ -1471,12 +1529,17 @@ def _encode_arcname(arcname: str) -> tuple[bytes, int]:
         return arcname.encode("utf-8"), 0x0800
 
 
-def _deflate_file_entry(item: Path, arcname: str) -> dict[str, Any]:
+def _deflate_file_entry(item: Path, arcname: str, *, compute_digest: bool = False) -> dict[str, Any]:
     st = item.stat()
     dos_time, dos_date = _dos_datetime(st.st_mtime)
     name_bytes, utf8_flag = _encode_arcname(arcname)
     raw = item.read_bytes()
     crc = zlib.crc32(raw) & 0xFFFFFFFF
+    entry_digest = ""
+    if compute_digest:
+        acc = _ChunkedSha256Accumulator()
+        acc.update(raw)
+        entry_digest = acc.hexdigest()
     comp_obj = zlib.compressobj(level=1, method=zlib.DEFLATED, wbits=-15)
     compressed = comp_obj.compress(raw) + comp_obj.flush()
     return {
@@ -1490,6 +1553,7 @@ def _deflate_file_entry(item: Path, arcname: str) -> dict[str, Any]:
         "uncomp_size": len(raw),
         "ext_attr": (st.st_mode & 0xFFFF) << 16,
         "payload": compressed,
+        "entry_digest": entry_digest,
     }
 
 
@@ -1498,6 +1562,8 @@ def _stream_stored_zip_entry(
     item: Path,
     arcname: str,
     hash_pool: concurrent.futures.ThreadPoolExecutor,
+    *,
+    compute_digest: bool = False,
 ) -> dict[str, Any]:
     st = item.stat()
     dos_time, dos_date = _dos_datetime(st.st_mtime)
@@ -1559,6 +1625,7 @@ def _stream_stored_zip_entry(
     reader_thread.start()
     crc = 0
     total = 0
+    entry_acc = _ChunkedSha256Accumulator() if compute_digest else None
     try:
         while True:
             chunk = chunks_q.get()
@@ -1566,7 +1633,10 @@ def _stream_stored_zip_entry(
                 break
             if isinstance(chunk, BaseException):
                 raise chunk
-            crc = writer.write_chunk_parallel(chunk, crc, hash_pool)
+            if entry_acc is not None:
+                crc = writer.write_chunk_parallel(chunk, crc, hash_pool, entry_acc)
+            else:
+                crc = writer.write_chunk_parallel(chunk, crc, hash_pool)
             total += len(chunk)
     finally:
         stop_event.set()
@@ -1594,6 +1664,7 @@ def _stream_stored_zip_entry(
         "uncomp_size": total,
         "ext_attr": (st.st_mode & 0xFFFF) << 16,
         "offset": header_offset,
+        "entry_digest": entry_acc.hexdigest() if entry_acc is not None else "",
     }
 
 
@@ -1723,41 +1794,50 @@ def create_release_zip(
     folder_prefix: str,
     *,
     verify_fn: Callable[[Path], list[str]] | None = None,
+    entry_digests_out: dict[str, str] | None = None,
 ) -> str:
     zip_path.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp_name = tempfile.mkstemp(prefix=f".{zip_path.name}-", suffix=".tmp", dir=str(zip_path.parent))
     os.close(fd)
     tmp_path = Path(tmp_name)
-    stored_items: list[tuple[Path, str]] = []
-    deflated_items: list[tuple[Path, str]] = []
+    stored_items: list[tuple[str, Path, str]] = []
+    deflated_items: list[tuple[str, Path, str]] = []
     for item in sorted(package_root.rglob("*")):
         if not item.is_file():
             continue
         rel = item.relative_to(package_root).as_posix()
         arcname = f"{folder_prefix}/{rel}"
         if item.suffix.lower() in INCOMPRESSIBLE_EXTS:
-            stored_items.append((item, arcname))
+            stored_items.append((rel, item, arcname))
         else:
-            deflated_items.append((item, arcname))
+            deflated_items.append((rel, item, arcname))
 
+    capture_digests = entry_digests_out is not None
     deflate_workers = min(8, max(2, (os.cpu_count() or 4) // 2))
+    hash_workers = 3 if capture_digests else 2
     try:
         with tmp_path.open("wb", buffering=ZIP_BUFFER_SIZE) as raw_handle:
             writer = _StreamingSha256Writer(raw_handle)
             cd_entries: list[dict[str, Any]] = []
             with (
                 concurrent.futures.ThreadPoolExecutor(max_workers=deflate_workers) as deflate_pool,
-                concurrent.futures.ThreadPoolExecutor(max_workers=2) as hash_pool,
+                concurrent.futures.ThreadPoolExecutor(max_workers=hash_workers) as hash_pool,
             ):
                 # Compress smaller/deflatable entries in parallel while streaming multi-GiB stored containers.
                 deflate_futures = [
-                    deflate_pool.submit(_deflate_file_entry, item, arcname)
-                    for item, arcname in deflated_items
+                    (rel, deflate_pool.submit(_deflate_file_entry, item, arcname, compute_digest=capture_digests))
+                    for rel, item, arcname in deflated_items
                 ]
-                for item, arcname in stored_items:
-                    cd_entries.append(_stream_stored_zip_entry(writer, item, arcname, hash_pool))
-                for fut in deflate_futures:
-                    cd_entries.append(_write_precompressed_zip_entry(writer, fut.result()))
+                for rel, item, arcname in stored_items:
+                    ent = _stream_stored_zip_entry(writer, item, arcname, hash_pool, compute_digest=capture_digests)
+                    cd_entries.append(ent)
+                    if entry_digests_out is not None and ent.get("entry_digest"):
+                        entry_digests_out[rel] = ent["entry_digest"]
+                for rel, fut in deflate_futures:
+                    pre = fut.result()
+                    if entry_digests_out is not None and pre.get("entry_digest"):
+                        entry_digests_out[rel] = pre["entry_digest"]
+                    cd_entries.append(_write_precompressed_zip_entry(writer, pre))
             _finalize_zip64_directory(writer, cd_entries)
             writer.flush()
             sha256_hex = writer.hexdigest()
@@ -2132,6 +2212,56 @@ def _verified_stage_cache_for_reuse(
     return _verify_stage_cache(project_root / STAGE_CACHE_REL, receipt.get("stageCacheMeta"), rel_cfg["artifactPrefix"])
 
 
+def _finalize_deferred_stage_cache(
+    pending: dict[str, Any],
+    precomputed_digests: dict[str, str],
+) -> None:
+    if not pending:
+        return
+    stage_cache_meta = _cache_staged_windows(
+        pending["projectRoot"],
+        pending["stageDir"],
+        pending["artifactPrefix"],
+        precomputed_digests=precomputed_digests,
+    )
+    _save_build_receipt(
+        pending["projectRoot"],
+        pending["commitSha"],
+        pending["artifactPrefix"],
+        pending["platform"],
+        pending["clientConfig"],
+        pending["buildPlan"],
+        cook_stamp_nonce=pending["cookStampNonce"],
+        stage_cache_meta=stage_cache_meta,
+    )
+
+
+def _build_incremental_uat_kwargs(
+    project_root: Path,
+    rel_cfg: dict[str, Any],
+    build_plan: dict[str, Any],
+    verified_cache: dict[str, list[int]] | None,
+    *,
+    clean_cook: bool,
+) -> dict[str, Any]:
+    build_kwargs: dict[str, Any] = {}
+    if build_plan["skipBuild"]:
+        build_kwargs["skip_build"] = True
+    if build_plan["noCompileEditor"]:
+        build_kwargs["no_compile_editor"] = True
+    if build_plan["skipCook"]:
+        build_kwargs["skip_cook"] = True
+    if clean_cook:
+        build_kwargs["clean_cook"] = True
+    if not clean_cook and verified_cache is not None:
+        ref_container = (
+            project_root / STAGE_CACHE_REL / rel_cfg["artifactPrefix"] / "Content" / "Paks" / "global.utoc"
+        )
+        if ref_container.is_file():
+            build_kwargs["reference_container"] = ref_container
+    return build_kwargs
+
+
 def _run_incremental_build(
     repo: Path,
     project_file: Path,
@@ -2143,6 +2273,7 @@ def _run_incremental_build(
     *,
     force_build: bool,
     clean_cook: bool,
+    deferred_cache_out: dict[str, Any] | None = None,
 ) -> float:
     project_root = project_file.parent
     receipt = _load_build_receipt(project_root)
@@ -2195,21 +2326,9 @@ def _run_incremental_build(
             )
             return fast_sec
 
-    build_kwargs: dict[str, Any] = {}
-    if build_plan["skipBuild"]:
-        build_kwargs["skip_build"] = True
-    if build_plan["noCompileEditor"]:
-        build_kwargs["no_compile_editor"] = True
-    if build_plan["skipCook"]:
-        build_kwargs["skip_cook"] = True
-    if clean_cook:
-        build_kwargs["clean_cook"] = True
-    if not clean_cook and verified_cache is not None:
-        ref_container = (
-            project_root / STAGE_CACHE_REL / rel_cfg["artifactPrefix"] / "Content" / "Paks" / "global.utoc"
-        )
-        if ref_container.is_file():
-            build_kwargs["reference_container"] = ref_container
+    build_kwargs = _build_incremental_uat_kwargs(
+        project_root, rel_cfg, build_plan, verified_cache, clean_cook=clean_cook
+    )
 
     # Invalidate prior receipt before invoking UAT so a failed build/cook never leaves a stale receipt behind.
     (project_root / RELEASE_RECEIPT_REL).unlink(missing_ok=True)
@@ -2230,6 +2349,20 @@ def _run_incremental_build(
     else:
         cook_stamp_nonce = uuid.uuid4().hex
         _write_cook_stamp_nonce(project_root, cook_stamp_nonce)
+    if deferred_cache_out is not None:
+        deferred_cache_out.update(
+            {
+                "projectRoot": project_root,
+                "stageDir": stage_dir,
+                "commitSha": commit_sha,
+                "artifactPrefix": rel_cfg["artifactPrefix"],
+                "platform": rel_cfg["platform"],
+                "clientConfig": rel_cfg["clientConfig"],
+                "buildPlan": build_plan,
+                "cookStampNonce": cook_stamp_nonce,
+            }
+        )
+        return build_sec
     stage_cache_meta = _cache_staged_windows(project_root, stage_dir, rel_cfg["artifactPrefix"])
     _save_build_receipt(
         project_root,
@@ -2278,6 +2411,7 @@ def cmd_build_and_release(args: argparse.Namespace) -> int:
         else:
             project_file = repo / f"{rel_cfg['artifactPrefix']}.uproject"
 
+        pending_stage_cache: dict[str, Any] = {}
         build_sec = _run_incremental_build(
             repo,
             project_file,
@@ -2288,10 +2422,12 @@ def cmd_build_and_release(args: argparse.Namespace) -> int:
             ddc_dir,
             force_build=bool(getattr(args, "force_build", False)),
             clean_cook=bool(getattr(args, "clean_cook", False)),
+            deferred_cache_out=pending_stage_cache,
         )
 
         pkg_root = locate_staged_windows_root(stage_dir)
         stage_release_notices(repo, pkg_root)
+        zip_entry_digests: dict[str, str] = {}
         sha256_hex = create_release_zip(
             pkg_root,
             zip_path,
@@ -2299,7 +2435,10 @@ def cmd_build_and_release(args: argparse.Namespace) -> int:
             verify_fn=lambda candidate: verify_packaged_zip(
                 candidate, folder_prefix, rel_cfg["artifactPrefix"], rel_cfg["clientConfig"]
             ),
+            entry_digests_out=zip_entry_digests if pending_stage_cache else None,
         )
+        if pending_stage_cache:
+            _finalize_deferred_stage_cache(pending_stage_cache, zip_entry_digests)
         if not sha256_hex:
             sha256_hex = compute_sha256(zip_path)
         state_mod.atomic_write_text(sha256_path, f"{sha256_hex}  {zip_name}\n")

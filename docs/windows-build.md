@@ -14,8 +14,8 @@ Build-time optimizations do not change player-facing visuals, shader quality, co
 
 | Variable | Default | Effect |
 | --- | --- | --- |
-| `TWOM_SHIPPING_DEBUG_INFO` | unset (`0`) | Set to `1` to re-enable Win64 Shipping debug info / PDB generation and restore default linker COMDAT folding (`/OPT:ICF`). By default, Win64 Shipping builds set `bDeterministic = false`, `DebugInfo = DebugInfoMode.None`, `bNoLinkerDebugInfo = true`, and `/OPT:NOICF` (keeping `/OPT:REF`). |
-| `TWOM_EDITOR_DEBUG_INFO` | unset (`0`) | Set to `1` to generate Editor `/Z7` debug info and PDBs (with incremental linking on MSVC) for interactive debugging and symbolized crash stacks. Always enabled automatically when `bCodeCoverage` is active. |
+| `TWOM_SHIPPING_DEBUG_INFO` | unset (`0`) | Set to `1` to re-enable Win64 Shipping local debug info / PDB generation in `Binaries/Win64/` and restore default linker COMDAT folding (`/OPT:ICF`). UAT `-nodebuginfo` remains active on Shipping release runs so generated `.pdb` files stay local and never enter staged release ZIPs. By default, Win64 Shipping builds set `bDeterministic = false`, `DebugInfo = DebugInfoMode.None`, `bNoLinkerDebugInfo = true`, and `/OPT:NOICF` (keeping `/OPT:REF`). |
+| `TWOM_EDITOR_DEBUG_INFO` | unset (`0`) | Set to `1` to generate Editor `/Z7` debug info and PDBs (with incremental linking on MSVC) for interactive debugging and symbolized crash stacks. Always enabled automatically when `bCodeCoverage` is active. Note: UBT caches makefiles across environment-variable-only changes (`TargetMakefile.cs`), so toggling `TWOM_EDITOR_DEBUG_INFO` on an already-warm tree requires removing `Intermediate/Build/.../Makefile.ubt` (or touching `TheWindsOfMurimEditor.Target.cs`) before rebuilding. |
 | `TWOM_DISABLE_UBA_CACHE` | unset (`0`) | Set to `1` to disable the local loopback `UbaCacheService.exe` (`127.0.0.1:1347`, stored under `<ddc_dir>/UbaCache`). |
 | `TWOM_UBA_CACHE_PORT` | `1347` | Loopback port used by local `UbaCacheService.exe`. |
 | `TWOM_WIN_MIRROR_DIR` | `.env.local` | Persistent NTFS warm build mirror path (`Binaries/`, `Intermediate/`, `Saved/`, and `DerivedDataCache/` stay warm on local NTFS). |

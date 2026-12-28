@@ -161,7 +161,11 @@ def _compression_config_digest(root):
         path = root / rel
         if path.is_file():
             try:
-                parts[rel] = hashlib.sha256(path.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
+                text = path.read_text(encoding="utf-8", errors="replace").replace("\r\n", "\n")
+                if rel == "Config/DefaultGame.ini":
+                    lines = [ln for ln in text.splitlines() if not re.match(r"^\s*ProjectVersion\s*=", ln)]
+                    text = "\n".join(lines) + ("\n" if lines else "")
+                parts[rel] = hashlib.sha256(text.encode("utf-8")).hexdigest()
             except OSError:
                 return ""
     return hashlib.sha256(json.dumps(parts, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
@@ -209,12 +213,8 @@ def _verified_reference_container(target, prev_receipt, env):
         return None
     if not any(rel.lower().endswith(".ucas") for rel in expected):
         return None
-    for rel, expected_digest in expected.items():
-        if not isinstance(rel, str) or not isinstance(expected_digest, str):
-            return None
-        cand = target / rel
-        if not cand.is_file() or fast_file_digest(cand) != expected_digest:
-            return None
+    if _container_digests(target) != expected:
+        return None
     return target / global_rel
 
 

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import concurrent.futures
 import contextlib
 import hashlib
 import io
@@ -1431,13 +1432,35 @@ class TestPrAuditRelease(unittest.TestCase):
             d_ed_dbg = mod._compute_source_build_digest(self.repo, fake_uat)
         self.assertNotEqual(d_default, d_ship_dbg)
         self.assertNotEqual(d_default, d_ed_dbg)
+        # UAT -nodebuginfo is a staging filter and must ALWAYS remain active on Shipping so local PDBs never enter the ZIP.
         self.assertIn("-nodebuginfo", args_default)
-        self.assertNotIn("-nodebuginfo", args_ship_dbg)
+        self.assertIn("-nodebuginfo", args_ship_dbg)
         ubt_default = next(a for a in args_default if a.startswith("-ubtargs="))
         ubt_ship_dbg = next(a for a in args_ship_dbg if a.startswith("-ubtargs="))
         self.assertIn("-NoDebugInfo", ubt_default)
         self.assertNotIn("-NoDebugInfo", ubt_ship_dbg)
         self.assertNotIn("-NoLinkerDebugInfo", ubt_ship_dbg)
+
+        # Version bumps in DefaultGame.ini must not invalidate compressionConfigDigest (reference container reuse).
+        ini_path = self.repo / "Config" / "DefaultGame.ini"
+        orig_ini = ini_path.read_text(encoding="utf-8")
+        c_v1 = mod._compute_compression_config_digest(self.repo)
+        ini_path.write_text(orig_ini.replace("ProjectVersion=0.2.17", "ProjectVersion=0.2.18"), encoding="utf-8", newline="\n")
+        c_v2 = mod._compute_compression_config_digest(self.repo)
+        self.assertEqual(c_v1, c_v2)
+
+    def test_chunked_sha256_accumulator_matches_parallel_file_digest_across_boundaries(self) -> None:
+        with mock.patch.object(mod, "CHUNK_DIGEST_SIZE", 64):
+            for size in (0, 17, 64, 65, 128, 200):
+                p = self.root / f"blob_{size}.bin"
+                data = bytes((i * 31) % 256 for i in range(size))
+                p.write_bytes(data)
+                with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+                    parallel_digest = mod._compute_parallel_file_digest(p, pool)
+                acc = mod._ChunkedSha256Accumulator(chunk_size=64)
+                for off in range(0, size, 13):
+                    acc.update(data[off : off + 13])
+                self.assertEqual(acc.hexdigest(), parallel_digest, msg=f"size={size}")
 
     def test_uba_cache_and_warm_zen_ddc_uat_args(self) -> None:
         fake_uat = self.root / "UE" / "Engine" / "Build" / "BatchFiles" / "RunUAT.bat"
