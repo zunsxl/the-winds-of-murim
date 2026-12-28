@@ -1,4 +1,7 @@
 #include "MurimCrossingsValidator.h"
+#include "Containers/Map.h"
+#include "Containers/Set.h"
+#include "Math/UnrealMathUtility.h"
 #include "MurimCoreMath.h"
 
 namespace

@@ -1,10 +1,10 @@
+#if WITH_DEV_AUTOMATION_TESTS && (!defined(UE_BUILD_SHIPPING) || !UE_BUILD_SHIPPING)
+
 #include "Misc/AutomationTest.h"
 #include "Math/UnrealMathUtility.h"
 #include "MurimMotionModel.h"
 #include "MurimShelterGrid.h"
 #include <limits>
-
-#if WITH_DEV_AUTOMATION_TESTS && !UE_BUILD_SHIPPING
 
 namespace
 {

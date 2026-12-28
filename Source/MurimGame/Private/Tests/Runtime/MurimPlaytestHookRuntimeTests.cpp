@@ -1,4 +1,4 @@
-#if WITH_DEV_AUTOMATION_TESTS && !UE_BUILD_SHIPPING
+#if WITH_DEV_AUTOMATION_TESTS && (!defined(UE_BUILD_SHIPPING) || !UE_BUILD_SHIPPING)
 
 #include "Automation/MurimMotionPngQueue.h"
 #include "Automation/MurimPlaytestHookSubsystem.h"

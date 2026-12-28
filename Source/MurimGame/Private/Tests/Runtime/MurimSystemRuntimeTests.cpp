@@ -1,3 +1,5 @@
+#if WITH_DEV_AUTOMATION_TESTS && (!defined(UE_BUILD_SHIPPING) || !UE_BUILD_SHIPPING)
+
 #include "Automation/MurimPlaytestHookSubsystem.h"
 #include <limits>
 #include "Camera/MurimGhostCamera.h"
@@ -2346,7 +2348,6 @@ bool FMurimUpscalerHonestyT22Test::RunTest(const FString& Parameters)
 	return !HasAnyErrors();
 }
 
-#if WITH_DEV_AUTOMATION_TESTS && !UE_BUILD_SHIPPING
 // T-ENG-06 (v0.2.1): Real v2 partitioned city data + atomic rejection of bad fixtures + cooked fallback actor.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimV2DataPartitionsT06Test,
                                  "MurimGame.Runtime.T_ENG_06_V2PartitionsValidationAndFallback", GMurimSystemTestFlags)

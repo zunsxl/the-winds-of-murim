@@ -193,7 +193,7 @@ run_ue_automation_tests() {
     local win_ue_cmd
     win_ue_cmd="$(wslpath -w "${UE_EDITOR_CMD}")"
     if [[ "${USE_MIRROR}" == "1" && -n "${TWOM_WIN_MIRROR_DIR:-}" && -x "${REPO_ROOT}/tools/sync_win_mirror.sh" ]]; then
-      bash "${REPO_ROOT}/tools/sync_win_mirror.sh" push --worktree "${REPO_ROOT}" --mirror "${TWOM_WIN_MIRROR_DIR}"
+      bash "${REPO_ROOT}/tools/sync_win_mirror.sh" push --worktree "${REPO_ROOT}" --mirror "${TWOM_WIN_MIRROR_DIR}" --profile build
       require_compiled_source "$(wslpath -u "${TWOM_WIN_MIRROR_DIR}")" || return 2
       local mirror_win="${TWOM_WIN_MIRROR_DIR//\//\\}"
       local wslenv_vars="MURIM_UE_CMD:MURIM_TEST_FILTER:MURIM_UPROJECT"

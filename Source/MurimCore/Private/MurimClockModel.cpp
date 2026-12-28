@@ -1,4 +1,5 @@
 #include "MurimClockModel.h"
+#include "Math/UnrealMathUtility.h"
 #include "MurimConfigValidator.h"
 #include "MurimCoreMath.h"
 

@@ -168,6 +168,58 @@ class TestPrAuditRelease(unittest.TestCase):
             ]
         )
 
+    def _setup_origin_release_commit(self, bare_name: str, version: str = "0.2.17") -> str:
+        bare = self.root / bare_name
+        shutil.copytree(self._tpl_bare, bare)
+        subprocess.run(["git", "-C", str(self.repo), "remote", "add", "origin", str(bare)], check=True)
+        run_cli(["bump-version", "--repo", str(self.repo), "--version", version])
+        subprocess.run(["git", "-C", str(self.repo), "add", "VERSION", "Config/DefaultGame.ini"], check=True)
+        subprocess.run(["git", "-C", str(self.repo), "commit", "-m", f"v{version}"], check=True, capture_output=True)
+        subprocess.run(["git", "-C", str(self.repo), "push", "-u", "origin", "main"], check=True, capture_output=True)
+        return subprocess.check_output(["git", "-C", str(self.repo), "rev-parse", "HEAD"], text=True).strip()
+
+    def _run_build_and_release_cli(
+        self,
+        commit_sha: str,
+        pr: str,
+        version: str,
+        out_dir: Path,
+        extra_args: list[str] | None = None,
+    ) -> dict:
+        argv = [
+            "build-and-release",
+            "--config",
+            str(self.cfg_path),
+            "--repo",
+            str(self.repo),
+            "--base",
+            "main",
+            "--pr",
+            pr,
+            "--commit",
+            commit_sha,
+            "--version",
+            version,
+            "--output-dir",
+            str(out_dir),
+        ]
+        if extra_args:
+            argv.extend(extra_args)
+        return run_cli(argv)
+
+    def _invoke_shipping_uat(self, fake_uat: Path, stage_dir: Path, retry_delay_sec: float = 1.0) -> float:
+        project = self.repo / "TheWindsOfMurim.uproject"
+        return mod.run_ue_build_cook_run(
+            fake_uat,
+            project,
+            stage_dir,
+            "Win64",
+            "Shipping",
+            None,
+            max_retries=2,
+            retry_delay_sec=retry_delay_sec,
+        )
+
     def test_plan_skips_build_for_docs_only_pr_and_triggers_for_game_changes(self) -> None:
         subprocess.run(["git", "-C", str(self.repo), "tag", "v0.2.16"], check=True)
         subprocess.run(["git", "-C", str(self.repo), "checkout", "-b", "feat/docs"], check=True, capture_output=True)
@@ -239,20 +291,13 @@ class TestPrAuditRelease(unittest.TestCase):
 
     def test_build_and_release_end_to_end_mocked_uat_and_gh(self) -> None:
         # Prepare a bare origin remote so fetch/merge-base/checkout run against real git
-        bare = self.root / "origin.git"
-        shutil.copytree(self._tpl_bare, bare)
-        subprocess.run(["git", "-C", str(self.repo), "remote", "add", "origin", str(bare)], check=True)
-        run_cli(["bump-version", "--repo", str(self.repo), "--version", "0.2.17"])
-        subprocess.run(["git", "-C", str(self.repo), "add", "VERSION", "Config/DefaultGame.ini"], check=True)
-        subprocess.run(["git", "-C", str(self.repo), "commit", "-m", "v0.2.17"], check=True, capture_output=True)
-        subprocess.run(["git", "-C", str(self.repo), "push", "-u", "origin", "main"], check=True, capture_output=True)
-        commit_sha = subprocess.check_output(["git", "-C", str(self.repo), "rev-parse", "HEAD"], text=True).strip()
+        commit_sha = self._setup_origin_release_commit("origin.git", "0.2.17")
 
         fake_uat = self.root / "RunUAT.bat"
         fake_uat.write_text("@echo off\n", encoding="utf-8")
         out_dir = self.root / "out"
 
-        def fake_build(uat_path, project_file, stage_dir, platform, client_config, ddc_dir):
+        def fake_build(uat_path, project_file, stage_dir, platform, client_config, ddc_dir, **kwargs):
             win = stage_dir / "Windows"
             (win / "Engine").mkdir(parents=True)
             (win / "TheWindsOfMurim.exe").write_bytes(b"MZ-shipping")
@@ -270,27 +315,14 @@ class TestPrAuditRelease(unittest.TestCase):
         with mock.patch.dict("os.environ", {"UE_UAT": str(fake_uat)}):
             with mock.patch.object(mod, "run_ue_build_cook_run", side_effect=fake_build):
                 with mock.patch.object(mod, "publish_github_release", side_effect=fake_publish):
-                    res = run_cli(
-                        [
-                            "build-and-release",
-                            "--config",
-                            str(self.cfg_path),
-                            "--repo",
-                            str(self.repo),
-                            "--base",
-                            "main",
-                            "--pr",
-                            "58",
-                            "--commit",
+                    with mock.patch.object(mod, "compute_sha256", side_effect=AssertionError("unexpected disk re-read")):
+                        res = self._run_build_and_release_cli(
                             commit_sha,
-                            "--version",
+                            "58",
                             "0.2.17",
-                            "--title",
-                            "v0.2.17 - Repair Lantern Street galleries",
-                            "--output-dir",
-                            str(out_dir),
-                        ]
-                    )
+                            out_dir,
+                            ["--title", "v0.2.17 - Repair Lantern Street galleries"],
+                        )
 
         self.assertEqual(res["tagName"], "v0.2.17")
         self.assertEqual(res["mergeCommitSha"], commit_sha)
@@ -502,33 +534,17 @@ class TestPrAuditRelease(unittest.TestCase):
         with mock.patch.object(mod, "run_cmd", side_effect=always_locked):
             with mock.patch.object(mod.time, "sleep"):
                 with self.assertRaisesRegex(RuntimeError, "Conflicting instance"):
-                    mod.run_ue_build_cook_run(
-                        fake_uat,
-                        project,
-                        stage_dir,
-                        "Win64",
-                        "Shipping",
-                        None,
-                        max_retries=2,
-                        retry_delay_sec=1.0,
-                    )
+                    self._invoke_shipping_uat(fake_uat, stage_dir, retry_delay_sec=1.0)
         self.assertEqual(persist_attempts["count"], 3)
 
     def test_build_and_release_omits_title_and_fetches_via_gh_pr_view(self) -> None:
-        bare = self.root / "origin_notitle.git"
-        shutil.copytree(self._tpl_bare, bare)
-        subprocess.run(["git", "-C", str(self.repo), "remote", "add", "origin", str(bare)], check=True)
-        run_cli(["bump-version", "--repo", str(self.repo), "--version", "0.2.17"])
-        subprocess.run(["git", "-C", str(self.repo), "add", "VERSION", "Config/DefaultGame.ini"], check=True)
-        subprocess.run(["git", "-C", str(self.repo), "commit", "-m", "v0.2.17"], check=True, capture_output=True)
-        subprocess.run(["git", "-C", str(self.repo), "push", "-u", "origin", "main"], check=True, capture_output=True)
-        commit_sha = subprocess.check_output(["git", "-C", str(self.repo), "rev-parse", "HEAD"], text=True).strip()
+        commit_sha = self._setup_origin_release_commit("origin_notitle.git", "0.2.17")
 
         fake_uat = self.root / "RunUAT.bat"
         fake_uat.write_text("@echo off\n", encoding="utf-8")
         out_dir = self.root / "out_notitle"
 
-        def fake_build(uat_path, project_file, stage_dir, platform, client_config, ddc_dir):
+        def fake_build(uat_path, project_file, stage_dir, platform, client_config, ddc_dir, **kwargs):
             win = stage_dir / "Windows"
             (win / "Engine").mkdir(parents=True)
             (win / "TheWindsOfMurim.exe").write_bytes(b"MZ-shipping")
@@ -553,25 +569,7 @@ class TestPrAuditRelease(unittest.TestCase):
             with mock.patch.object(mod, "run_ue_build_cook_run", side_effect=fake_build):
                 with mock.patch.object(mod, "publish_github_release", side_effect=fake_publish):
                     with mock.patch.object(mod, "run_cmd", side_effect=spy_run_cmd):
-                        res = run_cli(
-                            [
-                                "build-and-release",
-                                "--config",
-                                str(self.cfg_path),
-                                "--repo",
-                                str(self.repo),
-                                "--base",
-                                "main",
-                                "--pr",
-                                "77",
-                                "--commit",
-                                commit_sha,
-                                "--version",
-                                "0.2.17",
-                                "--output-dir",
-                                str(out_dir),
-                            ]
-                        )
+                        res = self._run_build_and_release_cli(commit_sha, "77", "0.2.17", out_dir)
 
         self.assertEqual(res["tagName"], "v0.2.17")
         self.assertEqual(len(gh_view_cmds), 1)
@@ -617,16 +615,7 @@ class TestPrAuditRelease(unittest.TestCase):
 
         with mock.patch.object(subprocess, "run", side_effect=fake_subprocess_run):
             with mock.patch.object(mod.time, "sleep"):
-                mod.run_ue_build_cook_run(
-                    fake_uat,
-                    project,
-                    stage_dir,
-                    "Win64",
-                    "Shipping",
-                    None,
-                    max_retries=2,
-                    retry_delay_sec=1.0,
-                )
+                self._invoke_shipping_uat(fake_uat, stage_dir, retry_delay_sec=1.0)
 
         self.assertEqual(calls["count"], 2)
 
@@ -714,6 +703,450 @@ class TestPrAuditRelease(unittest.TestCase):
         changed = mod.get_changed_files(self.repo, base_sha, head_sha)
         self.assertIn("Source/MurimCore/MovedRule.cpp", changed)
         self.assertIn("docs/MovedRule.cpp", changed)
+
+    def test_streaming_zip_sha256_matches_disk_and_stores_shader_caches(self) -> None:
+        win_dir = self.root / "stage-streaming" / "Windows"
+        paks_dir = win_dir / "TheWindsOfMurim" / "Content" / "Paks"
+        paks_dir.mkdir(parents=True)
+        (win_dir / "Engine").mkdir(parents=True)
+
+        (win_dir / "TheWindsOfMurim.exe").write_bytes(b"MZ" + (b"ABCD1234" * 65536))
+        (paks_dir / "pakchunk0-Windows.ucas").write_bytes(b"UCAS" * 65536)
+        (paks_dir / "TheWindsOfMurim_PCD3D_SM6.upipelinecache").write_bytes(b"PSO-CACHE" * 2048)
+        (paks_dir / "ShaderArchive-Global.ushaderbytecode").write_bytes(b"SHADER-BC" * 2048)
+        (win_dir / "Engine" / "config.json").write_text('{"streaming": true}\n', encoding="utf-8", newline="\n")
+        mod.stage_release_notices(self.repo, win_dir)
+
+        prefix = "TheWindsOfMurim-v0.3.0-win64"
+        zip_path = self.root / f"{prefix}.zip"
+        streamed_sha = mod.create_release_zip(
+            win_dir,
+            zip_path,
+            prefix,
+            verify_fn=lambda cand: mod.verify_packaged_zip(cand, prefix, "TheWindsOfMurim", "Shipping"),
+        )
+        disk_sha = hashlib.sha256(zip_path.read_bytes()).hexdigest()
+        self.assertEqual(streamed_sha, disk_sha)
+        self.assertEqual(streamed_sha, mod.compute_sha256(zip_path))
+
+        with zipfile.ZipFile(zip_path, "r") as zf:
+            self.assertIsNone(zf.testzip())
+            types_by_name = {info.filename: info.compress_type for info in zf.infolist()}
+        self.assertEqual(
+            types_by_name[f"{prefix}/TheWindsOfMurim/Content/Paks/TheWindsOfMurim_PCD3D_SM6.upipelinecache"],
+            zipfile.ZIP_STORED,
+        )
+        self.assertEqual(
+            types_by_name[f"{prefix}/TheWindsOfMurim/Content/Paks/ShaderArchive-Global.ushaderbytecode"],
+            zipfile.ZIP_STORED,
+        )
+        self.assertEqual(types_by_name[f"{prefix}/TheWindsOfMurim.exe"], zipfile.ZIP_DEFLATED)
+
+    def test_sync_windows_mirror_exclusions_and_dynamic_external_actors(self) -> None:
+        ini_path = self.repo / "Config" / "DefaultGame.ini"
+        ini_path.write_text(
+            ini_path.read_text(encoding="utf-8")
+            + "\n[/Script/UnrealEd.ProjectPackagingSettings]\n"
+            + "bCookAll=False\n"
+            + '+MapsToCook=(FilePath="/Game/Maps/L_ShuangjinCrossings")\n'
+            + '+MapsToCook=(FilePath="/Game/Maps/L_ShuangjinCrossings_Detail")\n',
+            encoding="utf-8",
+            newline="\n",
+        )
+        (self.repo / "Content" / "__ExternalActors__" / "Maps" / "L_HomeValley").mkdir(parents=True)
+        (self.repo / "Content" / "__ExternalActors__" / "Maps" / "L_HomeValley" / "unused.uasset").write_bytes(b"u")
+        mirror_dir = self.root / "mirror"
+        captured_cmds: list[list[str]] = []
+
+        def fake_run(cmd: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
+            captured_cmds.append(list(cmd))
+            return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+
+        with mock.patch.object(shutil, "which", return_value="robocopy.exe"):
+            with mock.patch.object(mod, "run_cmd", side_effect=fake_run):
+                mod.sync_windows_mirror(self.repo, mirror_dir, None)
+
+        cmd1 = captured_cmds[-1]
+        self.assertIn("/XJ", cmd1)
+        self.assertIn("/MT:32", cmd1)
+        self.assertNotIn("/MT:16", cmd1)
+        xd1 = cmd1[cmd1.index("/XD") + 1 : cmd1.index("/XF")]
+        for excluded in ("ArtSource", "Staging", "docs", "tests", "output", "tools", "quality-gates", ".agents", ".claude", ".github"):
+            self.assertIn(str(self.repo / excluded), xd1)
+        self.assertIn("__ExternalActors__", xd1)
+        self.assertIn("__ExternalObjects__", xd1)
+
+        # Adding an __ExternalActors__ folder for a cooked map must keep external actors/objects
+        (self.repo / "Content" / "__ExternalActors__" / "Maps" / "L_ShuangjinCrossings").mkdir(parents=True)
+        with mock.patch.object(shutil, "which", return_value="robocopy.exe"):
+            with mock.patch.object(mod, "run_cmd", side_effect=fake_run):
+                mod.sync_windows_mirror(self.repo, mirror_dir, None)
+        cmd2 = captured_cmds[-1]
+        xd2 = cmd2[cmd2.index("/XD") + 1 : cmd2.index("/XF")]
+        self.assertNotIn("__ExternalActors__", xd2)
+        self.assertNotIn("__ExternalObjects__", xd2)
+
+        # On Windows with real robocopy, verify root tests/ is excluded while Source/*/Private/Tests is preserved
+        if os.name == "nt" and (shutil.which("robocopy.exe") or shutil.which("robocopy")):
+            shutil.rmtree(self.repo / "Content" / "__ExternalActors__" / "Maps" / "L_ShuangjinCrossings")
+            (self.repo / "tests" / "playtest").mkdir(parents=True)
+            (self.repo / "tests" / "playtest" / "skip.png").write_bytes(b"png")
+            (self.repo / "Source" / "MurimCore" / "Private" / "Tests").mkdir(parents=True)
+            (self.repo / "Source" / "MurimCore" / "Private" / "Tests" / "Keep.cpp").write_text("// keep\n", encoding="utf-8")
+            real_mirror = self.root / "real_mirror"
+            mod.sync_windows_mirror(self.repo, real_mirror, None)
+            self.assertFalse((real_mirror / "tests").exists())
+            self.assertFalse((real_mirror / "Content" / "__ExternalActors__").exists())
+            self.assertTrue((real_mirror / "Source" / "MurimCore" / "Private" / "Tests" / "Keep.cpp").is_file())
+
+    def test_prepare_merge_checkout_scoped_lfs_check_skips_or_pulls_build_paths(self) -> None:
+        commit_sha = self._setup_origin_release_commit("origin_lfs.git", "0.2.17")
+        real_run_cmd = mod.run_cmd
+        real_sub_run = subprocess.run
+
+        def fake_lfs_version(cmd: list[str], *args: object, **kwargs: object) -> subprocess.CompletedProcess[str]:
+            if len(cmd) >= 4 and cmd[3] == "lfs" and cmd[4] == "version":
+                return subprocess.CompletedProcess(cmd, 0, stdout="git-lfs/3.8.1\n", stderr="")
+            return real_sub_run(cmd, *args, **kwargs)  # type: ignore[arg-type]
+
+        for ls_output, expect_pull in (
+            ("3c42036501 * Content/A.uasset\n1ec1890591 * Build/B.spc\n", False),
+            ("3c42036501 * Content/A.uasset\n1ec1890591 - Content/Pointer.uasset\n", True),
+        ):
+            lfs_cmds: list[list[str]] = []
+
+            def spy_run_cmd(cmd: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
+                if "lfs" in cmd:
+                    lfs_cmds.append(list(cmd))
+                    if "ls-files" in cmd:
+                        return subprocess.CompletedProcess(cmd, 0, stdout=ls_output, stderr="")
+                    return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+                return real_run_cmd(cmd, **kwargs)
+
+            with mock.patch.object(subprocess, "run", side_effect=fake_lfs_version):
+                with mock.patch.object(mod, "run_cmd", side_effect=spy_run_cmd):
+                    mod.prepare_merge_checkout(self.repo, "main", commit_sha, "0.2.17")
+
+            self.assertEqual(
+                lfs_cmds[0],
+                ["git", "-C", str(self.repo), "lfs", "ls-files", "-I", mod.LFS_BUILD_INCLUDE],
+            )
+            if expect_pull:
+                self.assertEqual(
+                    lfs_cmds[1],
+                    ["git", "-C", str(self.repo), "lfs", "pull", "-I", mod.LFS_BUILD_INCLUDE],
+                )
+            else:
+                self.assertEqual(len(lfs_cmds), 1)
+
+    def test_run_ue_build_cook_run_fast_flags_iterate_mp_and_reference_container(self) -> None:
+        fake_uat = self.root / "RunUAT.bat"
+        fake_uat.write_text("@echo off\n", encoding="utf-8")
+        project = self.repo / "TheWindsOfMurim.uproject"
+        stage_dir = self.root / "stage-flags"
+        ref_pak = self.root / "global.utoc"
+        ref_pak.write_bytes(b"utoc")
+        captured: list[list[str]] = []
+
+        def capture_run(cmd: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
+            captured.append(list(cmd))
+            return subprocess.CompletedProcess(cmd, 0, stdout="OK", stderr="")
+
+        with mock.patch.object(mod, "run_cmd", side_effect=capture_run):
+            # 1. Clean Shipping cook (no prior ue.projectstore): MP cook + Shipping UBT flags
+            mod.run_ue_build_cook_run(fake_uat, project, stage_dir, "Win64", "Shipping", None, cook_process_count=3)
+            cmd_clean = captured[-1]
+            for expected_flag in (
+                "-nocompile",
+                "-nocompileuat",
+                "-ddc=InstalledZenOnly",
+                "-ini:Engine:[DevOptions.Shaders]:NumUnusedShaderCompilingThreads=0",
+                "-ini:Engine:[DevOptions.Shaders]:PercentageUnusedShaderCompilingThreads=0",
+                "-build",
+                "-ubtargs=-AllCores -EnableUHTInputCache -NoDebugInfo -NoLinkerDebugInfo",
+                "-cook",
+                "-AdditionalCookerOptions=-CookProcessCount=3",
+                "-nodebuginfo",
+            ):
+                self.assertIn(expected_flag, cmd_clean)
+            self.assertNotIn("-iterate", cmd_clean)
+
+            # 2. Development build omits Shipping debug-strip flags
+            mod.run_ue_build_cook_run(fake_uat, project, stage_dir, "Win64", "Development", None, cook_process_count=1)
+            cmd_dev = captured[-1]
+            self.assertIn("-ubtargs=-AllCores -EnableUHTInputCache", cmd_dev)
+            self.assertNotIn("-nodebuginfo", cmd_dev)
+            self.assertFalse(any(a.startswith("-AdditionalCookerOptions=-CookProcessCount=") for a in cmd_dev))
+
+            # 3. Prior Zen oplog -> -iterate (no MP worker spawn) + reference container
+            oplog = self.repo / mod.COOK_STORE_REL
+            oplog.parent.mkdir(parents=True, exist_ok=True)
+            oplog.write_text("{}\n", encoding="utf-8")
+            mod.run_ue_build_cook_run(
+                fake_uat,
+                project,
+                stage_dir,
+                "Win64",
+                "Shipping",
+                None,
+                no_compile_editor=True,
+                reference_container=ref_pak,
+            )
+            cmd_iter = captured[-1]
+            self.assertIn("-nocompileeditor", cmd_iter)
+            self.assertIn("-iterate", cmd_iter)
+            self.assertIn(f"-ReferenceContainerGlobalFileName={ref_pak}", cmd_iter)
+            self.assertFalse(any(a.startswith("-AdditionalCookerOptions=-CookProcessCount=") for a in cmd_iter))
+
+            # 4. clean_cook overrides prior oplog and reference container
+            mod.run_ue_build_cook_run(
+                fake_uat,
+                project,
+                stage_dir,
+                "Win64",
+                "Shipping",
+                None,
+                clean_cook=True,
+                cook_process_count=4,
+                reference_container=ref_pak,
+            )
+            cmd_force_clean = captured[-1]
+            self.assertNotIn("-iterate", cmd_force_clean)
+            self.assertIn("-AdditionalCookerOptions=-CookProcessCount=4", cmd_force_clean)
+            self.assertNotIn(f"-ReferenceContainerGlobalFileName={ref_pak}", cmd_force_clean)
+
+            # 5. skip_build + no_compile_editor + skip_cook
+            mod.run_ue_build_cook_run(
+                fake_uat,
+                project,
+                stage_dir,
+                "Win64",
+                "Shipping",
+                None,
+                skip_build=True,
+                no_compile_editor=True,
+                skip_cook=True,
+            )
+            cmd_skip = captured[-1]
+            self.assertIn("-skipbuild", cmd_skip)
+            self.assertIn("-nocompileeditor", cmd_skip)
+            self.assertIn("-skipcook", cmd_skip)
+            self.assertNotIn("-build", cmd_skip)
+            self.assertNotIn("-cook", cmd_skip)
+
+    def test_build_and_cook_receipt_skip_transitions_and_force_flags(self) -> None:
+        (self.repo / ".gitignore").write_text("Binaries/\nSaved/\n", encoding="utf-8", newline="\n")
+        (self.repo / "TheWindsOfMurim.uproject").write_text('{"FileVersion": 3}\n', encoding="utf-8", newline="\n")
+        (self.repo / "Content" / "Maps").mkdir(parents=True)
+        (self.repo / "Content" / "Maps" / "L_ShuangjinCrossings.umap").write_bytes(b"MAP-V1")
+        (self.repo / "Content" / "Data").mkdir(parents=True)
+        (self.repo / "Content" / "Data" / "items.json").write_text('{"v": 1}\n', encoding="utf-8", newline="\n")
+        subprocess.run(["git", "-C", str(self.repo), "add", "."], check=True)
+        subprocess.run(["git", "-C", str(self.repo), "commit", "-m", "add project and content"], check=True, capture_output=True)
+        commit1 = self._setup_origin_release_commit("origin_receipt.git", "0.2.17")
+
+        ue_build_dir = self.root / "UE_5.8" / "Engine" / "Build"
+        fake_uat = ue_build_dir / "BatchFiles" / "RunUAT.bat"
+        fake_uat.parent.mkdir(parents=True)
+        fake_uat.write_text("@echo off\n", encoding="utf-8")
+        (ue_build_dir / "Build.version").write_text('{"MajorVersion": 5, "MinorVersion": 8}\n', encoding="utf-8")
+
+        build_calls: list[dict[str, object]] = []
+
+        def fake_build(uat_path, project_file, stage_dir, platform, client_config, ddc_dir, **kwargs):
+            build_calls.append(dict(kwargs))
+            root = project_file.parent
+            bin_dir = root / "Binaries" / "Win64"
+            bin_dir.mkdir(parents=True, exist_ok=True)
+            (bin_dir / "UnrealEditor-MurimCore.dll").write_bytes(b"CORE-DLL")
+            (bin_dir / "UnrealEditor-MurimGame.dll").write_bytes(b"GAME-DLL")
+            (bin_dir / "UnrealEditor.modules").write_text(
+                json.dumps(
+                    {
+                        "Modules": {
+                            "MurimCore": "UnrealEditor-MurimCore.dll",
+                            "MurimGame": "UnrealEditor-MurimGame.dll",
+                        }
+                    }
+                ),
+                encoding="utf-8",
+            )
+            (bin_dir / "TheWindsOfMurim-Win64-Shipping.exe").write_bytes(b"SHIP-EXE")
+            oplog = root / mod.COOK_STORE_REL
+            oplog.parent.mkdir(parents=True, exist_ok=True)
+            oplog.write_text("{}\n", encoding="utf-8")
+            win = stage_dir / "Windows"
+            (win / "Engine").mkdir(parents=True)
+            (win / "TheWindsOfMurim.exe").write_bytes(b"MZ-shipping")
+            return 1.0
+
+        def run_release(sha: str, out_name: str, extra: list[str] | None = None) -> None:
+            args = ["--skip-release", *(extra or [])]
+            with mock.patch.dict("os.environ", {"UE_UAT": str(fake_uat)}):
+                with mock.patch.object(mod, "run_ue_build_cook_run", side_effect=fake_build):
+                    self._run_build_and_release_cli(sha, "90", "0.2.17", self.root / out_name, args)
+
+        # 1. Cold run: full build + cook, writes receipt
+        run_release(commit1, "out1")
+        self.assertEqual(build_calls[-1], {})
+        self.assertTrue((self.repo / mod.RELEASE_RECEIPT_REL).is_file())
+
+        # 2. NonUFS Content/Data/ change only: skips BOTH build and cook
+        subprocess.run(["git", "-C", str(self.repo), "checkout", "main"], check=True, capture_output=True)
+        (self.repo / "Content" / "Data" / "items.json").write_text('{"v": 2}\n', encoding="utf-8", newline="\n")
+        subprocess.run(["git", "-C", str(self.repo), "add", "Content/Data/items.json"], check=True)
+        subprocess.run(["git", "-C", str(self.repo), "commit", "-m", "nonufs data"], check=True, capture_output=True)
+        subprocess.run(["git", "-C", str(self.repo), "push", "origin", "main"], check=True, capture_output=True)
+        commit2 = subprocess.check_output(["git", "-C", str(self.repo), "rev-parse", "HEAD"], text=True).strip()
+        run_release(commit2, "out2")
+        self.assertEqual(build_calls[-1], {"skip_build": True, "no_compile_editor": True, "skip_cook": True})
+
+        # 3. Cooked map change (Source unchanged): skips build, re-cooks
+        subprocess.run(["git", "-C", str(self.repo), "checkout", "main"], check=True, capture_output=True)
+        (self.repo / "Content" / "Maps" / "L_ShuangjinCrossings.umap").write_bytes(b"MAP-V2")
+        subprocess.run(["git", "-C", str(self.repo), "add", "Content/Maps/L_ShuangjinCrossings.umap"], check=True)
+        subprocess.run(["git", "-C", str(self.repo), "commit", "-m", "map edit"], check=True, capture_output=True)
+        subprocess.run(["git", "-C", str(self.repo), "push", "origin", "main"], check=True, capture_output=True)
+        commit3 = subprocess.check_output(["git", "-C", str(self.repo), "rev-parse", "HEAD"], text=True).strip()
+        run_release(commit3, "out3")
+        self.assertEqual(build_calls[-1], {"skip_build": True, "no_compile_editor": True})
+
+        # 4. Target binary missing while editor DLLs match: -nocompileeditor without -skipbuild
+        (self.repo / "Binaries" / "Win64" / "TheWindsOfMurim-Win64-Shipping.exe").unlink()
+        run_release(commit3, "out4")
+        self.assertEqual(build_calls[-1], {"no_compile_editor": True, "skip_cook": True})
+
+        # 5. --force-build --clean-cook bypasses all cached skips
+        run_release(commit3, "out5", ["--force-build", "--clean-cook"])
+        self.assertEqual(build_calls[-1], {"clean_cook": True})
+
+        # 6. Dirty repo must yield empty cook digest, and incomplete UnrealEditor.modules yields empty digest
+        (self.repo / "Source" / "Dirty.cpp").write_text("// dirty\n", encoding="utf-8")
+        self.assertEqual(mod._compute_cook_inputs_digest(self.repo, commit3), "")
+        (self.repo / "Binaries" / "Win64" / "UnrealEditor.modules").write_text(
+            json.dumps({"Modules": {"MurimCore": "UnrealEditor-MurimCore.dll"}}), encoding="utf-8"
+        )
+        self.assertEqual(mod._compute_editor_modules_digest(self.repo), "")
+
+    def test_fast_nonufs_stage_refresh_updates_data_manifest_and_invalidates_on_tamper(self) -> None:
+        (self.repo / ".gitignore").write_text("Binaries/\nSaved/\n", encoding="utf-8", newline="\n")
+        (self.repo / "TheWindsOfMurim.uproject").write_text('{"FileVersion": 3}\n', encoding="utf-8", newline="\n")
+        (self.repo / "Content" / "Maps").mkdir(parents=True)
+        (self.repo / "Content" / "Maps" / "L_ShuangjinCrossings.umap").write_bytes(b"MAP-V1")
+        (self.repo / "Content" / "Data").mkdir(parents=True)
+        (self.repo / "Content" / "Data" / "a.json").write_text('{"v": 1}\n', encoding="utf-8", newline="\n")
+        subprocess.run(["git", "-C", str(self.repo), "add", "."], check=True)
+        subprocess.run(["git", "-C", str(self.repo), "commit", "-m", "stage cache base"], check=True, capture_output=True)
+        commit1 = self._setup_origin_release_commit("origin_stage_cache.git", "0.2.17")
+
+        ue_build_dir = self.root / "UE_5.8" / "Engine" / "Build"
+        fake_uat = ue_build_dir / "BatchFiles" / "RunUAT.bat"
+        fake_uat.parent.mkdir(parents=True)
+        fake_uat.write_text("@echo off\n", encoding="utf-8")
+        (ue_build_dir / "Build.version").write_text('{"MajorVersion": 5, "MinorVersion": 8}\n', encoding="utf-8")
+
+        uat_invocations: list[dict[str, object]] = []
+
+        def fake_build(uat_path, project_file, stage_dir, platform, client_config, ddc_dir, **kwargs):
+            uat_invocations.append(dict(kwargs))
+            root = project_file.parent
+            bin_dir = root / "Binaries" / "Win64"
+            bin_dir.mkdir(parents=True, exist_ok=True)
+            (bin_dir / "UnrealEditor-MurimCore.dll").write_bytes(b"CORE")
+            (bin_dir / "UnrealEditor-MurimGame.dll").write_bytes(b"GAME")
+            (bin_dir / "UnrealEditor.modules").write_text(
+                json.dumps({"Modules": {"MurimCore": "UnrealEditor-MurimCore.dll", "MurimGame": "UnrealEditor-MurimGame.dll"}}),
+                encoding="utf-8",
+            )
+            (bin_dir / "TheWindsOfMurim-Win64-Shipping.exe").write_bytes(b"SHIP-EXE")
+            oplog = root / mod.COOK_STORE_REL
+            oplog.parent.mkdir(parents=True, exist_ok=True)
+            oplog.write_text("{}\n", encoding="utf-8")
+            win = stage_dir / "Windows"
+            (win / "Engine").mkdir(parents=True)
+            (win / "TheWindsOfMurim.exe").write_bytes(b"MZ-boot")
+            paks = win / "TheWindsOfMurim" / "Content" / "Paks"
+            paks.mkdir(parents=True)
+            (paks / "global.utoc").write_bytes(b"UTOC")
+            (paks / "TheWindsOfMurim-Windows.ucas").write_bytes(b"UCAS" * 16)
+            (paks / "TheWindsOfMurim-Windows.pak").write_bytes(b"PAK")
+            data_dst = win / "TheWindsOfMurim" / "Content" / "Data"
+            shutil.copytree(root / "Content" / "Data", data_dst)
+            (win / "Manifest_NonUFSFiles_Win64.txt").write_text(
+                "TheWindsOfMurim/Binaries/Win64/TheWindsOfMurim-Win64-Shipping.exe\t2026-01-01T00:00:00.000Z\n"
+                "TheWindsOfMurim/Content/Data/a.json\t2026-01-01T00:00:00.000Z\n",
+                encoding="utf-8",
+                newline="\n",
+            )
+            return 1.0
+
+        def run_release(sha: str, out_name: str, extra: list[str] | None = None) -> Path:
+            out_dir = self.root / out_name
+            args = ["--skip-release", *(extra or [])]
+            with mock.patch.dict("os.environ", {"UE_UAT": str(fake_uat)}):
+                with mock.patch.object(mod, "run_ue_build_cook_run", side_effect=fake_build):
+                    self._run_build_and_release_cli(sha, "91", "0.2.17", out_dir, args)
+            return out_dir
+
+        # 1. Cold build populates stage cache
+        run_release(commit1, "sc_out1")
+        self.assertEqual(len(uat_invocations), 1)
+        self.assertTrue((self.repo / mod.STAGE_CACHE_REL / "TheWindsOfMurim" / "Content" / "Paks" / "global.utoc").is_file())
+
+        # 2. NonUFS Content/Data/ change (edit + add + delete) bypasses UAT via fast stage refresh and updates manifest
+        subprocess.run(["git", "-C", str(self.repo), "checkout", "main"], check=True, capture_output=True)
+        (self.repo / "Content" / "Data" / "a.json").unlink()
+        (self.repo / "Content" / "Data" / "b.json").write_text('{"v": 2}\n', encoding="utf-8", newline="\n")
+        subprocess.run(["git", "-C", str(self.repo), "add", "-A", "Content/Data"], check=True)
+        subprocess.run(["git", "-C", str(self.repo), "commit", "-m", "swap data json"], check=True, capture_output=True)
+        subprocess.run(["git", "-C", str(self.repo), "push", "origin", "main"], check=True, capture_output=True)
+        commit2 = subprocess.check_output(["git", "-C", str(self.repo), "rev-parse", "HEAD"], text=True).strip()
+        out2 = run_release(commit2, "sc_out2")
+        self.assertEqual(len(uat_invocations), 1)  # UAT skipped completely
+        zip2 = out2 / "TheWindsOfMurim-v0.2.17-win64.zip"
+        with zipfile.ZipFile(zip2, "r") as zf:
+            self.assertIsNone(zf.testzip())
+            names = set(zf.namelist())
+            self.assertIn("TheWindsOfMurim-v0.2.17-win64/TheWindsOfMurim/Content/Data/b.json", names)
+            self.assertNotIn("TheWindsOfMurim-v0.2.17-win64/TheWindsOfMurim/Content/Data/a.json", names)
+            manifest_txt = zf.read("TheWindsOfMurim-v0.2.17-win64/Manifest_NonUFSFiles_Win64.txt").decode("utf-8")
+            self.assertIn("TheWindsOfMurim/Content/Data/b.json\t", manifest_txt)
+            self.assertNotIn("TheWindsOfMurim/Content/Data/a.json", manifest_txt)
+
+        # 3. Tampering with a cached pak file invalidates stage cache and falls back to UAT with reference_container
+        cached_pak = self.repo / mod.STAGE_CACHE_REL / "TheWindsOfMurim" / "Content" / "Paks" / "TheWindsOfMurim-Windows.pak"
+        cached_pak.write_bytes(b"TAMPERED")
+        run_release(commit2, "sc_out3")
+        self.assertEqual(len(uat_invocations), 2)
+        self.assertIn("reference_container", uat_invocations[-1])
+
+    def test_uba_cache_and_warm_zen_ddc_uat_args(self) -> None:
+        fake_uat = self.root / "UE" / "Engine" / "Build" / "BatchFiles" / "RunUAT.bat"
+        fake_uat.parent.mkdir(parents=True)
+        fake_uat.write_text("@echo off\n", encoding="utf-8")
+        ddc_dir = self.root / "ddc_warm"
+        (ddc_dir / "Zen" / "cache" / "ns_ue.ddc" / "texture").mkdir(parents=True)
+        project = self.repo / "TheWindsOfMurim.uproject"
+        captured: list[list[str]] = []
+
+        def capture_run(cmd: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
+            captured.append(list(cmd))
+            return subprocess.CompletedProcess(cmd, 0, stdout="OK", stderr="")
+
+        with mock.patch.object(mod, "ensure_uba_cache_service", return_value="127.0.0.1:1347"):
+            with mock.patch.object(mod, "run_cmd", side_effect=capture_run):
+                mod.run_ue_build_cook_run(fake_uat, project, self.root / "st_uba", "Win64", "Shipping", ddc_dir)
+        cmd = captured[-1]
+        self.assertIn("-ini:Engine:[Uba.CacheProvider]:Url=127.0.0.1:1347", cmd)
+        self.assertIn("-ini:Engine:[Uba.CacheProvider]:Write=True", cmd)
+        self.assertIn(
+            "-ubtargs=-AllCores -EnableUHTInputCache -NoDebugInfo -NoLinkerDebugInfo -UBACache=127.0.0.1:1347 -UBAWriteCache",
+            cmd,
+        )
+        # Warm Zen DDC skips -CookProcessCount while supplying -AssetRegistryCacheRootFolder
+        opts = next(a for a in cmd if a.startswith("-AdditionalCookerOptions="))
+        self.assertIn("-AssetRegistryCacheRootFolder=", opts)
+        self.assertNotIn("-CookProcessCount=", opts)
 
 
 if __name__ == "__main__":

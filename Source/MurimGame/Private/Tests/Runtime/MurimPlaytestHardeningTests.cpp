@@ -1,4 +1,4 @@
-#if WITH_DEV_AUTOMATION_TESTS && !UE_BUILD_SHIPPING
+#if WITH_DEV_AUTOMATION_TESTS && (!defined(UE_BUILD_SHIPPING) || !UE_BUILD_SHIPPING)
 
 #include "Automation/MurimPlaytestHookSubsystem.h"
 #include "Automation/MurimPlaytestTelemetry.h"
@@ -19,6 +19,7 @@
 #include "HAL/FileManager.h"
 #include "Hero/MurimHeroCharacter.h"
 #include "Hero/MurimHeroMovementComponent.h"
+#include "MaterialDomain.h"
 #include "Materials/Material.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/FileHelper.h"

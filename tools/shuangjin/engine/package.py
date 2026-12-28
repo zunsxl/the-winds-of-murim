@@ -1,7 +1,8 @@
 """Win64 Development package of the city: build, cook, stage, then take the SJ views in it and compare.
 
-  python tools/shuangjin/engine/package.py build [--skip-build] [--skip-zen-store]
-                                                          --skip-build needs the source and executable of the last full build
+  python tools/shuangjin/engine/package.py build [--skip-build | --force-build] [--clean-cook] [--skip-zen-store]
+                                                          reuses the last compiled executable automatically when unchanged;
+                                                          --skip-build fails if source or binary changed; --force-build always compiles
   python tools/shuangjin/engine/package.py verify [--tar pkg.tar]
   python tools/shuangjin/engine/package.py shots [--preset low] [--views SJ] [--conditions noon,rain] [--viewport]
 
@@ -31,6 +32,7 @@ import tempfile
 import time
 import uuid
 from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -50,6 +52,7 @@ from tools.shuangjin.common.dcc import (  # noqa: E402
     env_local,
     hidden_startupinfo,
     live_editors,
+    uba_cache_endpoint,
 )
 
 NEEDED = ("Maps/L_ShuangjinCrossings", "Maps/L_ShuangjinCrossings_Detail", "Core/MPC_MurimWorldState",
@@ -117,11 +120,23 @@ def file_hash(path):
 
 def payload(root):
     """Hash the immutable Windows payload. Running the game adds logs and captures to Saved."""
-    files = {}
+    saved_prefix = f"{GAME}/Saved/"
+    items = []
     for path in (root / "Windows").rglob("*"):
+        if not path.is_file():
+            continue
         name = path.relative_to(root).as_posix()
-        if path.is_file() and not name.startswith(f"{GAME}/Saved/"):
-            files[name] = [path.stat().st_size, file_hash(path)]
+        if not name.startswith(saved_prefix):
+            items.append((name, path, path.stat().st_size))
+    if items:
+        # Hash largest files first so small files overlap with the multi-GB .ucas digest.
+        ordered = sorted(items, key=lambda row: (-row[2], row[0]))
+        workers = min(8, os.cpu_count() or 4, len(ordered))
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            digests = dict(zip((row[0] for row in ordered), pool.map(file_hash, (row[1] for row in ordered))))
+    else:
+        digests = {}
+    files = {name: [size, digests[name]] for name, _, size in sorted(items, key=lambda row: row[0])}
     for required in (EXE, PAK + ".utoc", PAK + ".ucas", PAK + ".pak"):
         if required not in files or not files[required][0]:
             raise ValueError(f"missing or empty {required}")
@@ -212,18 +227,34 @@ def check_compiled(files=None):
     if not COMPILED.is_file():
         raise ValueError("--skip-build needs a successful full build first")
     last, now = json.loads(COMPILED.read_text(encoding="utf-8")), compiled_now(files)
+    if not isinstance(last, dict):
+        raise ValueError("--skip-build needs a successful full build first")
     for key, what in (("sourceSha256", "Source"), ("projectSha256", "the project file"),
                       ("binarySha256", "the executable"), ("stagedSha256", "the staged executable")):
         if key in now and (not now[key] or last.get(key) != now[key]):
             raise ValueError(f"{what} changed since the last full build, run it without --skip-build")
 
 
-def build(skip_build, skip_zen_store=False) -> int:
-    RECEIPT.unlink(missing_ok=True)
+def _resolve_skip_build(skip_build: bool, force_build: bool) -> bool:
+    """Decide whether to pass -skipbuild to UAT, clearing COMPILED before any full build."""
+    if skip_build and force_build:
+        raise ValueError("cannot combine --skip-build and --force-build")
     if skip_build:
         check_compiled()
-    else:
-        COMPILED.unlink(missing_ok=True)  # A failed build may leave a new executable behind.
+        return True
+    if not force_build:
+        try:
+            check_compiled()
+            return True
+        except ValueError:
+            pass
+    COMPILED.unlink(missing_ok=True)  # A failed build may leave a new executable behind.
+    return False
+
+
+def build(skip_build, skip_zen_store=False, clean_cook=False, force_build=False) -> int:
+    RECEIPT.unlink(missing_ok=True)
+    effective_skip_build = _resolve_skip_build(skip_build, force_build)
     if not map_is_inspected():
         print("refusing to package: the map has not passed run.py inspect")
         return 1
@@ -232,25 +263,21 @@ def build(skip_build, skip_zen_store=False) -> int:
         return 1
     target = archive()
     facts = dict(build_facts(), sourceSha256=source_digest())
-    # UAT must not see a previous stage. Keep the old archive untouched until the candidate is complete.
+    if effective_skip_build and not skip_build:
+        print("reusing compiled executable (-skipbuild)")
+    # UAT must not see a previous stage. Keep the old archive untouched until the stage is verified.
     target.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=target.parent, prefix="sj-") as temporary:
         root = Path(temporary)
-        candidate = root / "archive"
-        code = cook(root / "stage", candidate, skip_build, skip_zen_store)
+        stage = root / "stage"
+        code = cook(stage, effective_skip_build, skip_zen_store, clean_cook, target)
         if code:
             return code
-        files = payload(candidate)
-        # Compare against the fresh stage before treating archive hashes as the source of truth.
-        staged = payload(root / "stage")
-        refuse_first_run(staged, "stage")
-        refuse_first_run(files, "archive")
-        for name in set(files) | set(staged):
-            if (name == EXE or name.startswith(f"{GAME}/Content/Paks/")) and files.get(name) != staged.get(name):
-                raise ValueError(f"staged and archived content differ: {name}")
-        check_container(env_local(), candidate)
+        files = payload(stage)
+        refuse_first_run(files, "stage")
+        check_container(env_local(), stage)
         check_sources(facts)
-        if skip_build:
+        if effective_skip_build:
             check_compiled(files)
         else:
             write(COMPILED, compiled_now(files))
@@ -262,7 +289,7 @@ def build(skip_build, skip_zen_store=False) -> int:
         if windows.exists():
             windows.rename(previous)
         try:
-            (candidate / "Windows").rename(windows)
+            (stage / "Windows").rename(windows)
         except OSError:
             if previous.exists():
                 previous.rename(windows)
@@ -272,21 +299,74 @@ def build(skip_build, skip_zen_store=False) -> int:
     return 0
 
 
-def cook(out, candidate, skip_build, skip_zen_store):
+def _warm_zen_ddc(ddc_dir: Path) -> bool:
+    ns_dir = ddc_dir / "Zen" / "cache" / "ns_ue.ddc"
+    try:
+        return ns_dir.is_dir() and any(ns_dir.iterdir())
+    except OSError:
+        return False
+
+
+def _asset_registry_cache_opt(project_file: Path, ddc_dir: Path) -> str:
+    if not ddc_dir.is_absolute():
+        return ""
+    proj_key = hashlib.sha256(str(project_file.resolve()).lower().encode("utf-8")).hexdigest()[:12]
+    ar_dir = ddc_dir / "AssetRegistry" / proj_key
+    if " " in str(ar_dir):
+        return ""
+    ar_dir.mkdir(parents=True, exist_ok=True)
+    return f"-AssetRegistryCacheRootFolder={ar_dir}"
+
+
+def cook(out, skip_build, skip_zen_store=False, clean_cook=False, target=None):
     env, log_path = env_local(), LOGS / "package.log"
     run_env = os.environ.copy()
     # Windows uppercases inherited keys. Avoid supplying the same variable twice with different casing.
     key = next((k for k in run_env if k.casefold() == "ue-localdatacachepath"), "UE-LocalDataCachePath")
     if not run_env.get(key):
         run_env[key] = env["TWOM_UE_DDC_DIR"].replace("/", "\\")
+    ddc_dir = Path(run_env[key])
+    project_file = ROOT / "TheWindsOfMurim.uproject"
     start = time.monotonic()
-    command = [env["UE_UAT"], "BuildCookRun", f"-project={ROOT / 'TheWindsOfMurim.uproject'}", "-noP4",
-               "-platform=Win64", "-clientconfig=Development", "-cook", "-stage", "-pak", "-iostore", "-unattended",
-               "-utf8output", f"-stagingdirectory={out}", "-archive", f"-archivedirectory={candidate}",
-               "-skipbuild" if skip_build else "-build"]
+    command = [
+        env["UE_UAT"], "BuildCookRun", f"-project={project_file}", "-noP4",
+        "-platform=Win64", "-clientconfig=Development", "-cook", "-stage", "-pak", "-iostore",
+        "-unattended", "-utf8output", "-nocompile", "-nocompileuat", "-nocompileeditor",
+        "-ini:Engine:[DevOptions.Shaders]:NumUnusedShaderCompilingThreads=0",
+        "-ini:Engine:[DevOptions.Shaders]:PercentageUnusedShaderCompilingThreads=0",
+        f"-stagingdirectory={out}",
+        "-skipbuild" if skip_build else "-build",
+    ]
+    if not skip_build:
+        ubt_args = ["-AllCores", "-EnableUHTInputCache"]
+        if cache_ep := uba_cache_endpoint(env.get("UE_ROOT"), ddc_dir):
+            ubt_args.extend([f"-UBACache={cache_ep}", "-UBAWriteCache"])
+            command.extend([
+                f"-ini:Engine:[Uba.CacheProvider]:Url={cache_ep}",
+                "-ini:Engine:[Uba.CacheProvider]:Write=True",
+            ])
+        command.append(f"-ubtargs={' '.join(ubt_args)}")
     if skip_zen_store:
         # The cooked output store and the derived data cache are independent in UE 5.8.
         command.extend(["-AdditionalCookerOptions=-SkipZenStore", "-ddc=InstalledNoZenLocalFallback"])
+    else:
+        command.append("-ddc=InstalledZenOnly")
+        cooker_opts = []
+        if ar_opt := _asset_registry_cache_opt(project_file, ddc_dir):
+            cooker_opts.append(ar_opt)
+        has_prior_cook = (ROOT / "Saved/Cooked/Windows/ue.projectstore").is_file()
+        if not clean_cook and has_prior_cook:
+            command.append("-iterate")
+        elif not _warm_zen_ddc(ddc_dir):
+            workers = min(4, max(2, (os.cpu_count() or 4) // 4))
+            cooker_opts.append(f"-CookProcessCount={workers}")
+        if cooker_opts:
+            command.append(f"-AdditionalCookerOptions={' '.join(cooker_opts)}")
+    if not clean_cook:
+        prev_target = archive() if target is None else target
+        prev_global_utoc = prev_target / GAME / "Content/Paks/global.utoc"
+        if prev_global_utoc.is_file():
+            command.append(f"-ReferenceContainerGlobalFileName={prev_global_utoc}")
     try:
         code = run_logged(command, log_path, ROOT, run_env)
     finally:
@@ -436,7 +516,12 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     commands = parser.add_subparsers(dest="step", required=True)
     builder = commands.add_parser("build")
-    builder.add_argument("--skip-build", action="store_true")
+    builder.add_argument("--skip-build", action="store_true",
+                         help="require and reuse the compiled executable from the last full build")
+    builder.add_argument("--force-build", action="store_true",
+                         help="always compile the game executable even when compiled.json matches")
+    builder.add_argument("--clean-cook", action="store_true",
+                         help="disable incremental cook (-iterate) and IoStore reference container reuse")
     builder.add_argument("--skip-zen-store", action="store_true",
                          help="cook to disk using the installed non-Zen cache graph and UE-LocalDataCachePath")
     commands.add_parser("verify").add_argument("--tar", type=Path)
@@ -449,7 +534,7 @@ def main() -> int:
     try:
         with Lock():  # Include validation, publication and frame collection in the shared queue.
             if args.step == "build":
-                return build(args.skip_build, args.skip_zen_store)
+                return build(args.skip_build, args.skip_zen_store, args.clean_cook, args.force_build)
             if args.step == "verify":
                 verify(args.tar)
                 return 0

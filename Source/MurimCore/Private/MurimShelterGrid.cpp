@@ -1,4 +1,5 @@
 #include "MurimShelterGrid.h"
+#include "Math/UnrealMathUtility.h"
 #include "MurimCoreMath.h"
 
 namespace

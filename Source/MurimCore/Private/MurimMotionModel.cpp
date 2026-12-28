@@ -1,4 +1,5 @@
 #include "MurimMotionModel.h"
+#include "Math/UnrealMathUtility.h"
 #include "MurimCoreMath.h"
 
 namespace
