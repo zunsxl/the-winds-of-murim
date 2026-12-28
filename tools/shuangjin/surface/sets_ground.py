@@ -18,10 +18,10 @@ def stones(t: Tile, size, keep, flat=.45, warp=.04):
     return dome * (.75 + .25 * c["rnd"][..., 0]) + .5 * tilt * (dome > 0), sat(edge * 7) * here, c["rnd"]
 
 
-def stone_tones(r):
+def stone_tones(r, pale_=.7):
     cool, warm, pale = rgb(.120, .124, .120), rgb(.185, .165, .135), rgb(.30, .285, .25)
     c = mix(cool, warm, r[..., 2])
-    c = mix(c, pale, .7 * (r[..., 3] > .86))
+    c = mix(c, pale, pale_ * (r[..., 3] > .86))
     return c * (.70 + .55 * r[..., :1])
 
 
@@ -61,7 +61,7 @@ def sediment(t: Tile):
     return silt, grain
 
 
-def aggregate(t: Tile, c, h, bed, silt, layers):
+def aggregate(t: Tile, c, h, bed, silt, layers, pale=.7):
     """Nest different sizes of stone into the same bed. Keep the highest exposed face at each point."""
     exposed = np.zeros_like(h)
     for size, keep, lift in layers:
@@ -69,7 +69,7 @@ def aggregate(t: Tile, c, h, bed, silt, layers):
         # Use local height to trim the contact with silt. Neither draw a full outline nor pile stones on one another.
         z = np.where(cover > 0, bed + lift * (dome * cover - .38 * silt - .08), h)
         top = ss(0, min(.0018, lift * .28), z - h)
-        face = stone_tones(rnd) * (1 + .089 * t.noise(size * .42, .002, .8, angle=.71)[..., None])
+        face = stone_tones(rnd, pale) * (1 + .089 * t.noise(size * .42, .002, .8, angle=.71)[..., None])
         c = mix(c, face, top)
         h = np.maximum(h, z)
         exposed = np.maximum(exposed, top)
@@ -108,9 +108,10 @@ def gravel():
     grit = t.cells(.0052, jitter=1.0)
     g = 1 - np.exp(-grit["e"] / .0010)
     h = bed + .0016 * g
-    c = mix(c, stone_tones(grit["rnd"]), .82 * g)
-    c, h, exposed = aggregate(t, c, h, bed, silt, ((.017, .80, .006), (.030, .55, .011), (.058, .20, .019)))
-    c *= (1 - .11 * silt)[..., None]
+    c = mix(c, stone_tones(grit["rnd"], .35), .82 * g)
+    c, h, exposed = aggregate(t, c, h, bed, silt, ((.014, .76, .005), (.025, .48, .009), (.044, .13, .015)), pale=.26)
+    # Grit lies bedded in soil. Pale stones as wide as the joint read as blurred blobs between dark slabs.
+    c = mix(c, rgb(.098, .080, .060), .10 + .20 * silt)
     recess = sat(t.cavity(h, .006) * .6)
     c = mix(c, rgb(.075, .062, .046), .48 * recess)
     r = sat(.864 - .078 * exposed + .061 * recess + .022 * grain)

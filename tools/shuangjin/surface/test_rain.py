@@ -380,6 +380,12 @@ class RainTests(unittest.TestCase):
         flooded = shade("Stone_Step", (.03, .035, .015), moss=1., fill=1., M1=(.5, .5, .5, 0), M2=(.5, .5, .5, 0))
         self.assertGreater(flooded["pool"], .6)
 
+    def test_moss_between_loose_stones_does_not_turn_black(self):
+        green = (.03, .035, .015)
+        dry, wet = shade("Gravel", green, wet=0., moss=1.), shade("Gravel", green, moss=1.)
+        self.assertGreater(wet["Y"], .45*dry["Y"])
+        self.assertLess(wet["Y"], .75*dry["Y"])
+
     def test_dirty_joints_do_not_become_gutters_across_a_crown(self):
         # stone.slabs paints extra red at its arrises. streets.py gives the grit below them even more.
         high = dict(fill=1., Rain=1., M1=(.5, .5, .5, .52), M2=(.5, .5, .5, .52))
@@ -458,7 +464,9 @@ class RainTests(unittest.TestCase):
                          M1=(.5, .5, .5, level), M2=(.5, .5, .5, level), fill=fill, **over)["pool"]
 
         self.assertGreater(on_flag(.5, .58), on_flag(.5, .1) + .35)
-        self.assertGreater(on_flag(.25, .1), on_flag(.75, .1) + .50)
+        # The grain leans the waterline without tearing the margin into flakes.
+        self.assertGreater(on_flag(.25, .1), on_flag(.75, .1) + .20)
+        self.assertLess(on_flag(.25, .1), on_flag(.75, .1) + .45)
         # A rubbed arris is not a foot hollow. Neither may break deep water or
         # start a bright network under cover, in dry weather or on a high crown.
         self.assertEqual(on_flag(.5, .65, red=.61), on_flag(.5, .10, red=.61))
