@@ -1,8 +1,10 @@
 # Coverage.py configuration for The Winds of Murim pure-Python codebase.
 # Measures quality-gates/, .agents/skills/*/scripts/, tests/pipeline_git_fixture.py,
-# and non-Blender / non-Unreal pure-Python modules under tools/.
+# and ALL non-Blender / non-Unreal pure-Python modules under tools/.
 # Uses coverage.py native subprocess patching (`patch = subprocess`) so CLI/runner
 # subprocesses are measured honestly without conflicting with trace_opens/sitecustomize.py.
+# Note: concise Blender-family globs keep coverage.py's serialized COVERAGE_PROCESS_CONFIG
+# well below Windows' 32,767-character environment variable limit even in deep worktrees.
 
 [run]
 parallel = True
@@ -23,13 +25,20 @@ source =
     tools/art
     tools/city
     tools/dcc
+    tools/dcc/hero/animation
+    tools/dcc/hero/character
+    tools/dcc/shuangjin_r2
+    tools/dcc/shuangjin_r2/engine
     tools/perf
     tools/terrain
     tools/ue_import
     tools/shuangjin/common
+    tools/shuangjin/dressing
     tools/shuangjin/engine
-    tools/shuangjin/survey
+    tools/shuangjin/infra
+    tools/shuangjin/nature
     tools/shuangjin/surface
+    tools/shuangjin/survey
 
 omit =
     # --- Test suites and test fixtures (note: quality-gates/gates/test_impact_gate.py is NOT omitted) ---
@@ -49,53 +58,75 @@ omit =
     # --- Retired automated playtests (DEC-171) ---
     tests/playtest/*
 
-    # --- Blender bpy-only & headless-unrunnable DCC code ---
+    # --- Blender bpy-only & headless-unrunnable DCC packages/scripts ---
     tools/dcc/shuangjin_npc/*
-    tools/dcc/shuangjin_r2/*
     tools/dcc/regions/*
-    tools/dcc/hero/*
     tools/dcc/bake_botanical_atlases.py
     tools/dcc/build_aquatic_flora.py
-    tools/dcc/build_bamboo_groves.py
-    tools/dcc/build_deciduous_trees.py
-    tools/dcc/build_foliage.py
-    tools/dcc/build_groundcover.py
-    tools/dcc/build_horizon_ring.py
-    tools/dcc/build_pine_trees.py
-    tools/dcc/build_raw3d_sculpts.py
-    tools/dcc/build_rocks.py
-    tools/dcc/build_shuangjin_*.py
-    tools/dcc/build_water_meshes.py
-    tools/dcc/build_willow_trees.py
-    tools/dcc/build_woodland_debris.py
+    tools/dcc/build_[b-z]*.py
     tools/dcc/common_fbx.py
     tools/dcc/dcc_common.py
     tools/dcc/render_contact_sheets.py
     tools/dcc/shuangjin_common.py
+    # Hero animation & character Blender/Unreal-only scripts
+    tools/dcc/hero/animation/dump_rig.py
+    tools/dcc/hero/animation/export_clips.py
+    tools/dcc/hero/character/build_rig.py
+    tools/dcc/hero/character/costume_proof.py
+    tools/dcc/hero/character/look.py
+    tools/dcc/hero/character/read_*.py
+    tools/dcc/hero/character/ue_materials.py
+    # Shuangjin R2 Blender/Unreal authoring & capture scripts (pure-Python check_gltf, check_hair,
+    # check_hair_maps, check_head, check_khronos, check_record, sheet, slot, surface_palette, engine/cameras ARE measured)
+    tools/dcc/shuangjin_r2/cast/*
+    tools/dcc/shuangjin_r2/armour.py
+    tools/dcc/shuangjin_r2/assemble.py
+    tools/dcc/shuangjin_r2/audit_r2.py
+    tools/dcc/shuangjin_r2/bake.py
+    tools/dcc/shuangjin_r2/build.py
+    tools/dcc/shuangjin_r2/check.py
+    tools/dcc/shuangjin_r2/check_seen.py
+    tools/dcc/shuangjin_r2/core.py
+    tools/dcc/shuangjin_r2/costume*.py
+    tools/dcc/shuangjin_r2/deliver.py
+    tools/dcc/shuangjin_r2/face*.py
+    tools/dcc/shuangjin_r2/garment.py
+    tools/dcc/shuangjin_r2/hair*.py
+    tools/dcc/shuangjin_r2/hands.py
+    tools/dcc/shuangjin_r2/hero*.py
+    tools/dcc/shuangjin_r2/levels_r2.py
+    tools/dcc/shuangjin_r2/pose*.py
+    tools/dcc/shuangjin_r2/rig*.py
+    tools/dcc/shuangjin_r2/strip.py
+    tools/dcc/shuangjin_r2/surface.py
+    tools/dcc/shuangjin_r2/surface_[a-oq-z]*.py
+    tools/dcc/shuangjin_r2/surface_paint.py
+    tools/dcc/shuangjin_r2/surface_parts.py
+    tools/dcc/shuangjin_r2/tiles*.py
+    tools/dcc/shuangjin_r2/views.py
+    tools/dcc/shuangjin_r2/engine/[abd-z]*.py
+    tools/dcc/shuangjin_r2/engine/capture.py
     # Shuangjin Blender 5.2 meshkit.py procedural mesh/scene builders
+    # (pure-Python dressing/night, infra/{forks,stone,turn}, nature/{atlas,memo,paving,planting,repair} ARE measured)
     tools/shuangjin/common/meshkit.py
     tools/shuangjin/common/preview.py
     tools/shuangjin/arch/*
-    tools/shuangjin/dressing/*
-    tools/shuangjin/infra/*
-    tools/shuangjin/nature/*
-    tools/shuangjin/survey/terrain.py
-    tools/shuangjin/survey/terrain_check.py
-    tools/shuangjin/survey/terrain_preview.py
+    tools/shuangjin/dressing/props/*
+    tools/shuangjin/dressing/[a-mo-z]*.py
+    tools/shuangjin/infra/[a-eg-ru-z]*.py
+    tools/shuangjin/infra/shots.py
+    tools/shuangjin/infra/stair_check.py
+    tools/shuangjin/infra/streets.py
+    tools/shuangjin/nature/[b-loqs-z]*.py
+    tools/shuangjin/nature/placement.py
+    tools/shuangjin/nature/review_bl.py
+    tools/shuangjin/nature/rocks.py
+    tools/shuangjin/survey/terrain*.py
     tools/shuangjin/surface/look_bl.py
 
     # --- Unreal Engine `import unreal` runtime-only scripts ---
-    tools/ue_import/assemble_home_valley.py
-    tools/ue_import/assemble_shuangjin.py
-    tools/ue_import/build_materials_vfx.py
-    tools/ue_import/build_shuangjin_materials_vfx.py
-    tools/ue_import/import_all_assets.py
-    tools/ue_import/import_hero_animations.py
-    tools/ue_import/import_hero_character.py
-    tools/ue_import/import_shuangjin_assets.py
+    tools/ue_import/[a-qs-z]*.py
     tools/ue_import/repair_shuangjin_connectives.py
-    tools/ue_import/shuangjin_framing.py
-    tools/ue_import/ue_common.py
     tools/shuangjin/engine/assemble.py
     tools/shuangjin/engine/axis_proof.py
     tools/shuangjin/engine/import_assets.py
@@ -112,12 +143,6 @@ omit =
     tools/shuangjin/surface/session.py
     tools/shuangjin/surface/shelter.py
     tools/shuangjin/surface/swatches.py
-
-    # --- Optional uninstalled reportlab PDF print scripts (not in requirements-ci.txt) ---
-    tools/city/print_yunchuan_micro_life.py
-    tools/city/print_yunchuan_south.py
-    tools/city/print_yunchuan_studies.py
-    tools/city/yunchuan_book.py
 
 [report]
 skip_empty = True

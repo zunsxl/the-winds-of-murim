@@ -59,6 +59,12 @@ def _verify_triplet(case: unittest.TestCase, out_dir: Path, slot: str, expected_
     case.assertEqual(d_arr.shape, (expected_px, expected_px, 4))
     case.assertEqual(n_arr.shape, (expected_px, expected_px, 3))
     case.assertEqual(orm_arr.shape, (expected_px, expected_px, 3))
+    rgb = d_arr[:, :, :3].astype(np.float32)
+    case.assertGreater(float(rgb.mean()), 5.0, f"{slot}: albedo unexpectedly near-black")
+    case.assertGreater(float(rgb.std()), 0.5, f"{slot}: albedo lacks spatial variation")
+    case.assertGreater(float(n_arr[:, :, 2].mean()), 128.0, f"{slot}: normal map Z not upward-pointing")
+    case.assertGreater(float(orm_arr[:, :, 0].mean()), 10.0, f"{slot}: AO channel collapsed")
+    case.assertGreater(float(orm_arr[:, :, 1].mean()), 5.0, f"{slot}: roughness channel collapsed")
     return d_arr
 
 
@@ -160,9 +166,19 @@ class TestSetsMineral(unittest.TestCase):
                 mock.patch.object(Image.Image, "save", _fast_png_save(Image.Image.save)),
                 contextlib.redirect_stdout(buf),
             ):
+                means: dict[str, tuple[float, float, float]] = {}
                 for slot, fn in sets_mineral.ALL.items():
                     fn()
-                    _verify_triplet(self, out_dir, slot, 32)
+                    d_arr = _verify_triplet(self, out_dir, slot, 32)
+                    means[slot] = tuple(round(float(d_arr[:, :, c].mean()), 2) for c in range(3))
+                # Distinct mineral materials must not collapse to identical palettes.
+                self.assertGreater(len(set(means.values())), len(means) // 2)
+                # Generators must be deterministic across repeat invocations.
+                first_slot = next(iter(sets_mineral.ALL))
+                first_d = np.asarray(Image.open(out_dir / f"T_{first_slot}_D.png"))
+                sets_mineral.ALL[first_slot]()
+                repeat_d = np.asarray(Image.open(out_dir / f"T_{first_slot}_D.png"))
+                self.assertTrue(np.array_equal(first_d, repeat_d))
 
 
 class TestSetsCraft(unittest.TestCase):
@@ -182,9 +198,17 @@ class TestSetsCraft(unittest.TestCase):
                 mock.patch.object(Image.Image, "save", _fast_png_save(Image.Image.save)),
                 contextlib.redirect_stdout(buf),
             ):
+                means: dict[str, tuple[float, float, float]] = {}
                 for slot, fn in sets_craft.ALL.items():
                     fn()
-                    _verify_triplet(self, out_dir, slot, 32)
+                    d_arr = _verify_triplet(self, out_dir, slot, 32)
+                    means[slot] = tuple(round(float(d_arr[:, :, c].mean()), 2) for c in range(3))
+                self.assertGreater(len(set(means.values())), len(means) // 2)
+                first_slot = next(iter(sets_craft.ALL))
+                first_d = np.asarray(Image.open(out_dir / f"T_{first_slot}_D.png"))
+                sets_craft.ALL[first_slot]()
+                repeat_d = np.asarray(Image.open(out_dir / f"T_{first_slot}_D.png"))
+                self.assertTrue(np.array_equal(first_d, repeat_d))
 
                 sets_craft.cloth(
                     "Cloth_Mended",

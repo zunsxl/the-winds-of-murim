@@ -1689,10 +1689,13 @@ def _parse_png_itxt(payload: bytes) -> Optional[Tuple[str, str]]:
     k = k_raw.decode("utf-8", "replace")
     raw_txt = sub[2]
     if rest[0] == 1:
-        try:
-            val = zlib.decompress(raw_txt).decode("utf-8", "replace")
-        except zlib.error:
+        if rest[1] != 0:
             val = ""
+        else:
+            try:
+                val = zlib.decompress(raw_txt).decode("utf-8", "replace")
+            except zlib.error:
+                val = ""
     else:
         val = raw_txt.decode("utf-8", "replace")
     return (k, val)

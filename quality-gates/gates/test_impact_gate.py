@@ -212,10 +212,10 @@ RELEASE_PIPELINE_TARGETS: Tuple[str, ...] = (
 )
 
 # Deterministic impact routing table: (path_prefixes_lower, static_targets, discover_dirs).
-# Pre-existing slow (>20s) or broken legacy suites (e.g. tools/perf/test_perf_profile.py,
-# tools/terrain/test_shuangjin_terrain.py, tools/test_phase2_tooling.py) are intentionally
-# excluded from automatic prefix routing to keep the release pipeline fast and zero-false-positive;
-# modifying any of those test files directly still triggers them via the direct rule.
+# Pre-existing slow (>5s), LFS-reading, or broken legacy suites (e.g. tools/terrain/test_shuangjin_terrain.py,
+# tools/test_phase2_tooling.py, tools/art/test_visual_fidelity.py, tools/shuangjin/nature/test_repair.py) are
+# routed exclusively under --tier nightly (NIGHTLY_IMPACT_RULES / NIGHTLY_BULK_TARGETS) per DEC-172 / DEC-174
+# and filtered out of PR mode across direct, prefix, discovery, and fallback selection.
 IMPACT_RULES: Tuple[Tuple[Tuple[str, ...], Tuple[str, ...], Tuple[str, ...]], ...] = (
     *QUALITY_GATE_FINE_RULES,
     (
@@ -391,6 +391,57 @@ IMPACT_RULES: Tuple[Tuple[Tuple[str, ...], Tuple[str, ...], Tuple[str, ...]], ..
         (),
     ),
     (
+        ("tools/dcc/hero/animation/",),
+        ("tools/dcc/hero/animation/test_animation_cov.py",),
+        (),
+    ),
+    (
+        ("tools/dcc/hero/character/",),
+        (
+            "tools/dcc/hero/character/test_clean_blend.py",
+            "tools/dcc/hero/character/test_proof_rules.py",
+            "tools/dcc/hero/character/test_character_pure_cov.py",
+        ),
+        (),
+    ),
+    (
+        (
+            "tools/dcc/shuangjin_r2/check_gltf.py",
+            "tools/dcc/shuangjin_r2/check_hair.py",
+            "tools/dcc/shuangjin_r2/check_hair_maps.py",
+            "tools/dcc/shuangjin_r2/check_head.py",
+            "tools/dcc/shuangjin_r2/check_khronos.py",
+            "tools/dcc/shuangjin_r2/check_record.py",
+            "tools/dcc/shuangjin_r2/sheet.py",
+            "tools/dcc/shuangjin_r2/slot.py",
+            "tools/dcc/shuangjin_r2/surface_palette.py",
+            "tools/dcc/shuangjin_r2/engine/cameras.py",
+        ),
+        ("tools/dcc/shuangjin_r2/test_r2_pure_cov.py",),
+        (),
+    ),
+    (
+        (
+            "tools/shuangjin/nature/atlas.py",
+            "tools/shuangjin/nature/memo.py",
+            "tools/shuangjin/nature/paving.py",
+            "tools/shuangjin/nature/planting.py",
+            "tools/shuangjin/nature/repair.py",
+        ),
+        ("tools/shuangjin/nature/test_nature_pure_cov.py",),
+        (),
+    ),
+    (
+        (
+            "tools/shuangjin/infra/forks.py",
+            "tools/shuangjin/infra/stone.py",
+            "tools/shuangjin/infra/turn.py",
+            "tools/shuangjin/dressing/night.py",
+        ),
+        ("tools/shuangjin/infra/test_infra_pure_cov.py",),
+        (),
+    ),
+    (
         (".coveragerc", "quality-gates/coverage_report.py"),
         (
             "quality-gates/tests/test_data_and_impact_gates.py",
@@ -450,6 +501,7 @@ IMPACT_RULES: Tuple[Tuple[Tuple[str, ...], Tuple[str, ...], Tuple[str, ...]], ..
             "tools/city/test_shuangjin_growth.py",
             "tools/city/test_city_cov.py",
             "tools/city/test_city_layout_cov.py",
+            "tools/city/test_city_pdf_cov.py",
         ),
         (),
     ),
@@ -575,6 +627,13 @@ NIGHTLY_BULK_TARGETS: Tuple[str, ...] = (
     "tools/terrain/test_terrain_spline.py",
     "tools/terrain/test_terrain_cov.py",
     "tools/dcc/test_dcc_host_cov.py",
+    "tools/dcc/hero/animation/test_animation_cov.py",
+    "tools/dcc/hero/character/test_clean_blend.py",
+    "tools/dcc/hero/character/test_proof_rules.py",
+    "tools/dcc/hero/character/test_character_pure_cov.py",
+    "tools/dcc/shuangjin_r2/test_r2_pure_cov.py",
+    "tools/dcc/shuangjin_r2/test_check_hair.py",
+    "tools/dcc/shuangjin_r2/test_check_head.py",
     "tools/art/test_lint_art_unit.py",
     "tools/art/test_pack_pbr_unit.py",
     "tools/art/test_generate_nano_banana.py",
@@ -585,6 +644,7 @@ NIGHTLY_BULK_TARGETS: Tuple[str, ...] = (
     "tools/city/test_shuangjin_growth.py",
     "tools/city/test_city_cov.py",
     "tools/city/test_city_layout_cov.py",
+    "tools/city/test_city_pdf_cov.py",
     "tools/city/test_shuangjin_census.py",
     "tools/city/test_shuangjin_east_rim.py",
     "tools/city/test_shuangjin_lantern_court.py",
@@ -596,6 +656,9 @@ NIGHTLY_BULK_TARGETS: Tuple[str, ...] = (
     "tools/shuangjin/common/test_dcc.py",
     "tools/shuangjin/common/test_cache_data.py",
     "tools/shuangjin/common/test_common_cov.py",
+    "tools/shuangjin/infra/test_infra_pure_cov.py",
+    "tools/shuangjin/infra/test_forks.py",
+    "tools/shuangjin/nature/test_nature_pure_cov.py",
     "tools/shuangjin/nature/test_repair.py",
     "tools/shuangjin/nature/test_cliffs.py",
     "tools/shuangjin/nature/test_planting.py",
@@ -694,6 +757,50 @@ def _matches_prefix(rel_low: str, prefix: str) -> bool:
     return rel_low == prefix or rel_low.startswith(prefix + "/") or rel_low.startswith(prefix)
 
 
+# Fast PR-eligible targets explicitly vetted as zero-LFS and <=5s.
+_PR_EXPLICIT_TARGETS: frozenset[str] = frozenset(
+    t.lower()
+    for t in (
+        *CORE_FAST_TARGETS,
+        *(target for _, static_targets, _ in IMPACT_RULES for target in static_targets),
+    )
+)
+
+# Nightly-only heavy/LFS/DCC test targets and prefixes excluded from --tier pr
+# across direct-test, prefix, discovery, and fallback selection (DEC-172 / DEC-174).
+_NIGHTLY_ONLY_TARGETS: frozenset[str] = frozenset(
+    t.lower()
+    for t in (
+        *(target for _, static_targets, _ in NIGHTLY_IMPACT_RULES for target in static_targets),
+        *NIGHTLY_BULK_TARGETS,
+    )
+    if t.lower() not in _PR_EXPLICIT_TARGETS
+)
+
+_NIGHTLY_ONLY_TEST_PREFIXES: Tuple[str, ...] = (
+    "tools/art/test_shuangjin_",
+    "tools/terrain/test_shuangjin_terrain.py",
+    "tools/test_phase2_tooling.py",
+    "tools/dcc/shuangjin_npc/",
+    "tools/dcc/regions/",
+    "tools/dcc/shuangjin_r2/",
+    "tools/shuangjin/arch/",
+    "tools/shuangjin/dressing/",
+    "tools/shuangjin/infra/",
+    "tools/shuangjin/nature/",
+)
+
+
+def _is_pr_eligible_target(rel_posix: str) -> bool:
+    """Return False for Nightly-only heavy/LFS/DCC suites so they never leak into --tier pr."""
+    low = rel_posix.lower()
+    if low in _PR_EXPLICIT_TARGETS:
+        return True
+    if low in _NIGHTLY_ONLY_TARGETS:
+        return False
+    return not any(low.startswith(pref) for pref in _NIGHTLY_ONLY_TEST_PREFIXES)
+
+
 def _norm_target_key(path: Path) -> str:
     return os.path.normcase(os.path.normpath(str(path.resolve())))
 
@@ -748,6 +855,7 @@ def select_impacted_targets(
         # Direct rule: any added/modified test_*.py or *_test.py strictly inside repo is included,
         # excluding gate implementation modules under quality-gates/gates/ (e.g., test_impact_gate.py)
         # and retired automated playtest suites under tests/playtest/ (DEC-171).
+        # Under --tier pr, Nightly-only heavy/LFS/DCC suites are filtered out uniformly below.
         name = rel.rsplit("/", 1)[-1]
         if _TEST_PY_NAME_RE.match(name) and not rel_low.startswith(("quality-gates/gates/", "tests/playtest/")):
             fp = repo_resolved / rel
@@ -804,6 +912,9 @@ def select_impacted_targets(
                                 selected.add(fp_resolved.relative_to(repo_resolved).as_posix())
                         except (OSError, ValueError):
                             continue
+
+    if tier == TIER_PR:
+        selected = {t for t in selected if _is_pr_eligible_target(t)}
 
     if active_guard:
         selected = {t for t in selected if _norm_target_key(repo_resolved / t) not in active_guard}
@@ -984,6 +1095,21 @@ def _load_coverage_helper() -> Any:
     return coverage_report
 
 
+_COVERAGE_ERROR_MARKERS: Tuple[str, ...] = (
+    "coverage.exceptions.",
+    "coverageexception",
+    "configerror",
+    "unknown patch",
+    "error in config",
+    "couldn't read",
+)
+
+
+def _looks_like_coverage_error(tail: str) -> bool:
+    low = (tail or "").lower()
+    return any(marker in low for marker in _COVERAGE_ERROR_MARKERS)
+
+
 def _execute_targets_parallel(
     repo: Path,
     targets: Sequence[str],
@@ -1012,13 +1138,57 @@ def _execute_targets_parallel(
 
     # A busy host can starve parallel suites. Re-run each timeout once, alone and with a longer limit, so
     # load is not reported as a defect. A suite that is really stuck times out again and still fails.
+    # If report-only coverage instrumentation itself errored on a suite, re-run uninstrumented so TI-2
+    # always reflects authoritative unittest outcomes.
     for i, res in enumerate(results):
         if res.status == "TIMEOUT":
             results[i] = _run_single_target(
                 repo, res.target, timeout_sec * _TIMEOUT_RETRY_MULTIPLIER, active_targets_env, **cov_kwargs
             )
             results[i].retried = True
+        elif coverage_rc is not None and res.status == "FAIL" and _looks_like_coverage_error(res.tail):
+            results[i] = _run_single_target(repo, res.target, timeout_sec, active_targets_env)
     return results
+
+
+def _run_targets_with_optional_coverage(
+    repo: Path,
+    targets: Sequence[str],
+    workers: int,
+    timeout_sec: int,
+    active_targets_env: str,
+    *,
+    coverage_enabled: bool,
+    coverage_out: Optional[Path],
+    coverage_config: Optional[Path],
+) -> Tuple[List[TargetRunResult], Optional[Dict[str, Any]]]:
+    """Run targets and collect strictly report-only coverage; coverage failures never affect TI-2."""
+    if not (coverage_enabled or coverage_out is not None):
+        return _execute_targets_parallel(repo, targets, workers, timeout_sec, active_targets_env), None
+    try:
+        cov_mod = _load_coverage_helper()
+        if not cov_mod.coverage_available():
+            results = _execute_targets_parallel(repo, targets, workers, timeout_sec, active_targets_env)
+            return results, {"available": False, "error": "coverage package is not installed"}
+        base_rc = cov_mod.resolve_rcfile(repo, coverage_config)
+        with tempfile.TemporaryDirectory(prefix="murim-ti-cov-") as cov_tmp:
+            cov_tmp_p = Path(cov_tmp)
+            temp_rc = cov_mod._build_temp_rcfile(base_rc, cov_tmp_p / ".coverage", cov_tmp_p / ".coveragerc", repo=repo)
+            ok, preflight_err = cov_mod.preflight_rcfile(repo, temp_rc)
+            if not ok:
+                results = _execute_targets_parallel(repo, targets, workers, timeout_sec, active_targets_env)
+                return results, {"available": False, "error": preflight_err}
+            results = _execute_targets_parallel(
+                repo, targets, workers, timeout_sec, active_targets_env, coverage_rc=temp_rc
+            )
+            try:
+                cov_summary = cov_mod.combine_and_summarize(repo, temp_rc, out_dir=coverage_out)
+            except Exception as exc:  # noqa: BLE001 - report-only coverage must never escape gate
+                cov_summary = {"available": False, "error": f"coverage aggregation failed: {exc}"}
+            return results, cov_summary
+    except Exception as exc:  # noqa: BLE001 - report-only coverage setup must never escape gate
+        results = _execute_targets_parallel(repo, targets, workers, timeout_sec, active_targets_env)
+        return results, {"available": False, "error": f"coverage setup failed: {exc}"}
 
 
 def _record_coverage_check(
@@ -1122,25 +1292,16 @@ def run_test_impact_gate(
     active_targets_env = os.pathsep.join(sorted(set(guard_items)))
 
     t_wall0 = time.perf_counter()
-    cov_summary: Optional[Dict[str, Any]] = None
-    cov_requested = bool(coverage_enabled or coverage_out is not None)
-    if cov_requested:
-        cov_mod = _load_coverage_helper()
-        if cov_mod.coverage_available():
-            base_rc = cov_mod.resolve_rcfile(repo, coverage_config)
-            with tempfile.TemporaryDirectory(prefix="murim-ti-cov-") as cov_tmp:
-                cov_tmp_p = Path(cov_tmp)
-                temp_rc = cov_mod._build_temp_rcfile(base_rc, cov_tmp_p / ".coverage", cov_tmp_p / ".coveragerc", repo=repo)
-                results = _execute_targets_parallel(
-                    repo, targets, workers, timeout_sec, active_targets_env, coverage_rc=temp_rc
-                )
-                cov_summary = cov_mod.combine_and_summarize(repo, temp_rc, out_dir=coverage_out)
-        else:
-            results = _execute_targets_parallel(repo, targets, workers, timeout_sec, active_targets_env)
-            cov_summary = {"available": False, "error": "coverage package is not installed"}
-    else:
-        results = _execute_targets_parallel(repo, targets, workers, timeout_sec, active_targets_env)
-
+    results, cov_summary = _run_targets_with_optional_coverage(
+        repo,
+        targets,
+        workers,
+        timeout_sec,
+        active_targets_env,
+        coverage_enabled=coverage_enabled,
+        coverage_out=coverage_out,
+        coverage_config=coverage_config,
+    )
     wall_ms = int((time.perf_counter() - t_wall0) * 1000)
 
     report.add_check(

@@ -885,6 +885,7 @@ No image file.
                 (b"iTXt", b"Comp\x00\x01\x00en\x00Title\x00" + zlib.compress(b"World")),
                 (b"iTXt", b"Watermark\x00\x01\x00en\x00\x00" + zlib.compress(b"Shutterstock Preview")),
                 (b"iTXt", b"BadComp\x00\x01\x00en\x00Title\x00bad-zlib"),
+                (b"iTXt", b"BadMethod\x00\x01\x01en\x00Title\x00" + zlib.compress(b"Ignored")),
             ]
             filtered_p = _write(
                 tdir,
@@ -910,6 +911,7 @@ No image file.
             self.assertEqual(text_map["Comp"], "World")
             self.assertEqual(text_map["Watermark"], "Shutterstock Preview")
             self.assertEqual(text_map["BadComp"], "")
+            self.assertEqual(text_map["BadMethod"], "")
 
             # Indexed + tRNS
             idx_p = _write(

@@ -510,6 +510,23 @@ def _load_coverage_summary(cov_dir: Path) -> dict[str, Any] | None:
     return data if isinstance(data, dict) else None
 
 
+def _clear_stale_coverage_summary(cov_dir: Path) -> None:
+    try:
+        (cov_dir / "coverage-summary.json").unlink(missing_ok=True)
+    except OSError:
+        return
+
+
+def _ti3_passed(ti_gate: dict[str, Any]) -> bool:
+    checks = ti_gate.get("checks")
+    if not isinstance(checks, list):
+        return False
+    return any(
+        isinstance(ch, dict) and ch.get("check_id") == "TI-3" and ch.get("status") == "PASS"
+        for ch in checks
+    )
+
+
 def run_gates(
     pipe: Verification,
     repo: Path,
@@ -528,6 +545,7 @@ def run_gates(
     )
     remaining = int(deadline - time.monotonic())
     cov_dir = Path(run["runDir"]) / "coverage"
+    _clear_stale_coverage_summary(cov_dir)
     ti_args = ["--base", run["baseSha"], "--head", "HEAD", "--tier", "nightly", "--coverage", "--coverage-out", str(cov_dir)]
     trusted_rc = flow.TRUSTED_ROOT / ".coveragerc"
     if trusted_rc.is_file():
@@ -544,9 +562,10 @@ def run_gates(
             ti_gate = _timeout_test_impact_gate(remaining)
     payload = {"gates": [*static_payload["gates"], ti_gate]}
     result = _format_gates_result(pipe, repo, payload, time.monotonic() - started)
-    cov_summary = _load_coverage_summary(cov_dir)
-    if cov_summary is not None:
-        result["coverage"] = cov_summary
+    if _ti3_passed(ti_gate):
+        cov_summary = _load_coverage_summary(cov_dir)
+        if cov_summary is not None:
+            result["coverage"] = cov_summary
     return result
 
 

@@ -1104,6 +1104,121 @@ class TestImpactGateTests(unittest.TestCase):
             self.assertEqual(rep.decision, "PASS")
             self.assertEqual(len(repo_files_calls), 1)
 
+    def test_nightly_only_tests_excluded_from_pr_even_when_directly_changed(self) -> None:
+        nightly_only = (
+            "tools/art/test_visual_fidelity.py",
+            "tools/terrain/test_shuangjin_terrain.py",
+            "tools/shuangjin/nature/test_repair.py",
+            "tools/dcc/shuangjin_r2/test_check_head.py",
+        )
+        for rel in nightly_only:
+            with self.subTest(rel=rel):
+                pr_targets = select_impacted_targets(REPO_ROOT, [rel], exclude_active=False, tier="pr")
+                self.assertNotIn(rel, pr_targets)
+                nightly = select_impacted_targets(REPO_ROOT, [rel], exclude_active=False, tier="nightly")
+                self.assertIn(rel, nightly)
+
+    def test_nightly_coverage_errors_remain_strictly_report_only(self) -> None:
+        import coverage_report as cr
+
+        if not cr.coverage_available():
+            return
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            repo = root / "mini"
+            pkg = repo / "pkg"
+            pkg.mkdir(parents=True)
+            (pkg / "mod.py").write_text("def inc(n: int) -> int:\n    return n + 1\n", encoding="utf-8")
+            (pkg / "test_mod.py").write_text(
+                "import unittest\nfrom pkg.mod import inc\n"
+                "class T(unittest.TestCase):\n"
+                "    def test_inc(self):\n"
+                "        self.assertEqual(inc(2), 3)\n",
+                encoding="utf-8",
+            )
+            valid_rc = repo / ".coveragerc"
+            valid_rc.write_text(
+                "[run]\nparallel = True\nsource = pkg\nomit = pkg/test_*.py\n[report]\nskip_empty = True\n",
+                encoding="utf-8",
+            )
+
+            # 1. Invalid .coveragerc patch option -> TI-2 PASS (authoritative unittest), TI-3 SKIP.
+            bad_rc = root / "bad.rc"
+            bad_rc.write_text("[run]\npatch = bogus_nonexistent_patch\nsource = pkg\n", encoding="utf-8")
+            rep_bad = run_test_impact_gate(
+                repo,
+                paths=["pkg/test_mod.py"],
+                tier="nightly",
+                coverage_enabled=True,
+                coverage_config=bad_rc,
+            )
+            self.assertEqual(rep_bad.decision, "PASS", rep_bad.to_markdown())
+            self.assertEqual(rep_bad.findings, [])
+            by_id = {c.check_id: c.status for c in rep_bad.checks}
+            self.assertEqual((by_id["TI-2"], by_id["TI-3"]), ("PASS", "SKIP"))
+
+            # 2. --coverage-out occupied by an existing file -> TI-2 PASS, TI-3 SKIP (no uncaught FileExistsError).
+            occupied = root / "occupied_file"
+            occupied.write_text("not a directory\n", encoding="utf-8")
+            rep_occ = run_test_impact_gate(
+                repo,
+                paths=["pkg/test_mod.py"],
+                tier="nightly",
+                coverage_enabled=True,
+                coverage_out=occupied,
+                coverage_config=valid_rc,
+            )
+            self.assertEqual(rep_occ.decision, "PASS", rep_occ.to_markdown())
+            self.assertEqual(rep_occ.findings, [])
+            by_occ = {c.check_id: c.status for c in rep_occ.checks}
+            self.assertEqual((by_occ["TI-2"], by_occ["TI-3"]), ("PASS", "SKIP"))
+
+            # 3. Malformed coverage JSON -> TI-2 PASS, TI-3 SKIP (no uncaught JSONDecodeError).
+            with mock.patch.object(cr.json, "loads", side_effect=json.JSONDecodeError("bad", "{", 1)):
+                rep_js = run_test_impact_gate(
+                    repo,
+                    paths=["pkg/test_mod.py"],
+                    tier="nightly",
+                    coverage_enabled=True,
+                    coverage_config=valid_rc,
+                )
+            self.assertEqual(rep_js.decision, "PASS", rep_js.to_markdown())
+            self.assertEqual(rep_js.findings, [])
+            by_js = {c.check_id: c.status for c in rep_js.checks}
+            self.assertEqual((by_js["TI-2"], by_js["TI-3"]), ("PASS", "SKIP"))
+
+            # 4. Ambient COVERAGE_FILE in outer env does not break combine/json aggregation.
+            out_dir = root / "clean_out"
+            with mock.patch.dict(os.environ, {"COVERAGE_FILE": str(root / "external.cov")}, clear=False):
+                rep_env = run_test_impact_gate(
+                    repo,
+                    paths=["pkg/test_mod.py"],
+                    tier="nightly",
+                    coverage_enabled=True,
+                    coverage_out=out_dir,
+                    coverage_config=valid_rc,
+                )
+            self.assertEqual(rep_env.decision, "PASS", rep_env.to_markdown())
+            by_env = {c.check_id: c for c in rep_env.checks}
+            self.assertEqual(by_env["TI-3"].status, "PASS")
+            self.assertIn("100.00%", by_env["TI-3"].evidence)
+
+            # 5. Coverage-error fallback inside _execute_targets_parallel re-runs uninstrumented.
+            calls: List[Optional[Path]] = []
+
+            def fake_run(_r: Path, target: str, _to: int, _env: str, coverage_rc: Optional[Path] = None) -> Any:
+                calls.append(coverage_rc)
+                if coverage_rc is not None:
+                    return test_impact_gate.TargetRunResult(target, "FAIL", 5, 1, "cmd", "CoverageException: bad")
+                return test_impact_gate.TargetRunResult(target, "PASS", 5, 0, "cmd")
+
+            with mock.patch.object(test_impact_gate, "_run_single_target", side_effect=fake_run):
+                fallback_res = test_impact_gate._execute_targets_parallel(
+                    repo, ["pkg/test_mod.py"], 1, 15, "", coverage_rc=valid_rc
+                )
+            self.assertEqual(fallback_res[0].status, "PASS")
+            self.assertEqual(calls, [valid_rc, None])
+
 
 if __name__ == "__main__":
     unittest.main()

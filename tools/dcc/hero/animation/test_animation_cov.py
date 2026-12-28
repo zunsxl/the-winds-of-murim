@@ -1,0 +1,1204 @@
+"""Self-contained, zero-LFS behavioral test suite for tools/dcc/hero/animation/.
+
+Exercises all 12 pure-Python animation modules (rig, bvh, retarget, arms, body,
+engine, preview, recipes, loops, moves, check, build_clips) exclusively on
+synthetic fixtures inside temporary directories.
+"""
+from __future__ import annotations
+
+import contextlib
+from dataclasses import replace
+import io
+import json
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+from unittest import mock
+
+import numpy as np
+from PIL import Image
+
+HERE = Path(__file__).resolve().parent
+if str(HERE) not in sys.path:
+    sys.path.insert(0, str(HERE))
+
+import arms  # noqa: E402
+import body  # noqa: E402
+import build_clips  # noqa: E402
+import bvh  # noqa: E402
+import check  # noqa: E402
+import engine  # noqa: E402
+import loops  # noqa: E402
+import moves  # noqa: E402
+import preview  # noqa: E402
+import recipes  # noqa: E402
+import retarget  # noqa: E402
+import rig as rig_mod  # noqa: E402
+
+
+# ---------------------------------------------------------------------------
+# Synthetic 89-joint rig, skinned mesh, and BVH capture fixtures
+# ---------------------------------------------------------------------------
+
+def _char_to_blender(pos_cm: tuple[float, float, float]) -> list[list[float]]:
+    """Build a 4x4 Blender bind matrix whose char-space head is `pos_cm` and rest is I."""
+    cx, cy, cz = pos_cm
+    m = np.eye(4)
+    m[:3, :3] = rig_mod.FROM_BLENDER.T
+    m[:3, 3] = np.array([cy, -cx, cz], float) / 100.0
+    return m.tolist()
+
+
+def _synthetic_rig_rows() -> list[dict]:
+    """Return an 89-joint Hua-Yan-proportioned skeleton with parents before children."""
+    spec: list[tuple[str, str | None, tuple[float, float, float]]] = [
+        ("root", None, (0.0, 0.0, 0.0)),
+        ("pelvis", "root", (0.0, 0.0, 89.0)),
+        ("spine_01", "pelvis", (0.0, 0.0, 96.0)),
+        ("spine_02", "spine_01", (0.0, 0.0, 104.0)),
+        ("spine_03", "spine_02", (0.0, 0.0, 112.0)),
+        ("spine_04", "spine_03", (0.0, 0.0, 121.0)),
+        ("spine_05", "spine_04", (0.0, 0.0, 129.0)),
+        ("neck_01", "spine_05", (0.0, 0.0, 136.0)),
+        ("neck_02", "neck_01", (0.0, 0.0, 141.0)),
+        ("head", "neck_02", (0.0, 0.0, 148.0)),
+    ]
+    for s, sign in (("l", 1.0), ("r", -1.0)):
+        spec += [
+            (f"clavicle_{s}", "spine_05", (0.0, sign * 4.0, 131.0)),
+            (f"upperarm_{s}", f"clavicle_{s}", (0.0, sign * 14.0, 130.0)),
+            (f"upperarm_twist_01_{s}", f"upperarm_{s}", (0.0, sign * 19.0, 122.0)),
+            (f"upperarm_twist_02_{s}", f"upperarm_{s}", (0.0, sign * 24.0, 114.0)),
+            (f"lowerarm_{s}", f"upperarm_{s}", (-1.0, sign * 29.0, 106.0)),
+            (f"lowerarm_twist_01_{s}", f"lowerarm_{s}", (0.0, sign * 34.0, 98.0)),
+            (f"lowerarm_twist_02_{s}", f"lowerarm_{s}", (0.0, sign * 39.0, 90.0)),
+            (f"hand_{s}", f"lowerarm_{s}", (0.0, sign * 44.0, 82.0)),
+            (f"thumb_01_{s}", f"hand_{s}", (2.5, sign * 46.0, 80.0)),
+            (f"thumb_02_{s}", f"thumb_01_{s}", (4.0, sign * 47.0, 78.0)),
+            (f"thumb_03_{s}", f"thumb_02_{s}", (5.5, sign * 48.0, 76.0)),
+        ]
+        for idx, finger in enumerate(("index", "middle", "ring", "pinky")):
+            fx = 2.0 - idx * 1.3
+            spec += [
+                (f"{finger}_metacarpal_{s}", f"hand_{s}", (fx, sign * 46.0, 79.0)),
+                (f"{finger}_01_{s}", f"{finger}_metacarpal_{s}", (fx, sign * 48.0, 76.0)),
+                (f"{finger}_02_{s}", f"{finger}_01_{s}", (fx, sign * 49.5, 73.0)),
+                (f"{finger}_03_{s}", f"{finger}_02_{s}", (fx, sign * 50.5, 70.5)),
+            ]
+        spec += [
+            (f"thigh_{s}", "pelvis", (0.0, sign * 9.0, 91.0)),
+            (f"thigh_twist_01_{s}", f"thigh_{s}", (1.0 / 3.0, sign * 9.0, 77.0)),
+            (f"thigh_twist_02_{s}", f"thigh_{s}", (2.0 / 3.0, sign * 9.0, 63.0)),
+            (f"calf_{s}", f"thigh_{s}", (1.0, sign * 9.0, 49.0)),
+            (f"calf_twist_01_{s}", f"calf_{s}", (2.0 / 3.0, sign * 9.0, 34.6667)),
+            (f"calf_twist_02_{s}", f"calf_{s}", (1.0 / 3.0, sign * 9.0, 20.3333)),
+            (f"foot_{s}", f"calf_{s}", (0.0, sign * 9.0, 6.0)),
+            (f"ball_{s}", f"foot_{s}", (12.0, sign * 9.5, 2.2)),
+        ]
+    spec += [
+        ("ik_foot_root", "root", (0.0, 0.0, 0.0)),
+        ("ik_foot_l", "ik_foot_root", (0.0, 9.0, 6.0)),
+        ("ik_foot_r", "ik_foot_root", (0.0, -9.0, 6.0)),
+        ("ik_hand_root", "root", (0.0, 0.0, 82.0)),
+        ("ik_hand_gun", "ik_hand_root", (0.0, -44.0, 82.0)),
+        ("ik_hand_l", "ik_hand_gun", (0.0, 44.0, 82.0)),
+        ("ik_hand_r", "ik_hand_gun", (0.0, -44.0, 82.0)),
+        ("clavicle_out_l", "spine_05", (0.0, 8.0, 131.0)),
+        ("clavicle_out_r", "spine_05", (0.0, -8.0, 131.0)),
+    ]
+    return [{"name": n, "parent": p, "m": _char_to_blender(pos)} for n, p, pos in spec]
+
+
+def _box_mesh(lo: tuple[float, float, float], hi: tuple[float, float, float]) -> tuple[np.ndarray, np.ndarray]:
+    """Closed axis-aligned box with outward-facing triangles."""
+    x0, y0, z0 = lo
+    x1, y1, z1 = hi
+    verts = np.array([
+        [x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0],
+        [x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1],
+    ], float)
+    tris = np.array([
+        [0, 2, 1], [0, 3, 2], [4, 5, 6], [4, 6, 7],
+        [0, 1, 5], [0, 5, 4], [2, 3, 7], [2, 7, 6],
+        [1, 2, 6], [1, 6, 5], [3, 0, 4], [3, 4, 7],
+    ], np.int32)
+    return verts, tris
+
+
+def _write_synthetic_mesh(path: Path, rig: rig_mod.Rig) -> None:
+    """Create a compact skinned mesh.npz covering trunk, hair, sandals, bands, forearms and hands."""
+    verts_list, tris_list, j_list, w_list, c_list, m_list = [], [], [], [], [], []
+    base = 0
+
+    def add_part(v_char: np.ndarray, tris: np.ndarray, joint_name: str, rgb: tuple[float, float, float], mat: int) -> None:
+        nonlocal base
+        n = len(v_char)
+        verts_list.append(v_char)
+        tris_list.append(tris + base)
+        j = np.zeros((n, 4), np.int32)
+        j[:, 0] = rig.index[joint_name]
+        w = np.zeros((n, 4), np.float32)
+        w[:, 0] = 1.0
+        j_list.append(j)
+        w_list.append(w)
+        c_list.append(np.tile(np.array(rgb, np.float32), (n, 1)))
+        m_list.append(np.full(n, mat, np.int32))
+        base += n
+
+    # Trunk (pelvis + upper chest) and hair behind head
+    v_pelv, t_pelv = _box_mesh((-4.5, -6.5, 85.0), (4.5, 6.5, 95.0))
+    add_part(v_pelv, t_pelv, "pelvis", (0.45, 0.35, 0.30), 0)
+    v_chest, t_chest = _box_mesh((-4.0, -6.5, 119.0), (4.0, 6.5, 128.0))
+    add_part(v_chest, t_chest, "spine_05", (0.50, 0.35, 0.30), 0)
+    v_hair, t_hair = _box_mesh((-9.0, -4.0, 127.0), (-4.0, 4.0, 134.0))
+    add_part(v_hair, t_hair, "head", (0.12, 0.12, 0.15), 1)
+
+    for s, sign in (("l", 1.0), ("r", -1.0)):
+        # Sandal sole & ankle box: z=0.2 (<1.4) for soles(), z<30 for ankle_stretch()
+        y_lo, y_hi = (7.0, 12.0) if sign > 0 else (-12.0, -7.0)
+        v_foot, t_foot = _box_mesh((-4.0, y_lo, 0.2), (17.5, y_hi, 3.5))
+        add_part(v_foot, t_foot, f"foot_{s}", (0.30, 0.22, 0.18), 2)
+
+        # Armlet band along upperarm (14..20.5 cm from shoulder toward elbow)
+        sh = rig.head[rig.index[f"upperarm_{s}"]]
+        el = rig.head[rig.index[f"lowerarm_{s}"]]
+        along = rig_mod.unit(el - sh)
+        p0, p1 = sh + along * 16.0, sh + along * 19.0
+        v_band = np.array([
+            p0 + [1.5, 0.0, 0.0], p0 + [-1.5, 0.0, 0.0], p0 + [0.0, sign * 1.5, 0.0],
+            p1 + [1.5, 0.0, 0.0], p1 + [-1.5, 0.0, 0.0], p1 + [0.0, sign * 1.5, 0.0],
+        ], float)
+        t_band = np.array([[0, 1, 3], [1, 4, 3], [1, 2, 4], [2, 5, 4]], np.int32)
+        add_part(v_band, t_band, f"upperarm_{s}", (0.75, 0.65, 0.45), 3)
+
+        # Forearm (>= 6 vertices so [::3] yields >= 2 points)
+        ha = rig.head[rig.index[f"hand_{s}"]]
+        mid = 0.5 * (el + ha)
+        v_fore, t_fore = _box_mesh((mid[0] - 1.5, mid[1] - 1.5, mid[2] - 1.5), (mid[0] + 1.5, mid[1] + 1.5, mid[2] + 1.5))
+        add_part(v_fore, t_fore, f"lowerarm_{s}", (0.80, 0.68, 0.58), 4)
+
+        # Hand (>= 10 vertices so [::5] yields >= 2 points)
+        v_hand, t_hand = _box_mesh((ha[0] - 1.5, ha[1] - 1.5, ha[2] - 1.5), (ha[0] + 1.5, ha[1] + 1.5, ha[2] + 1.5))
+        v_hand = np.vstack([v_hand, ha + [0.0, 0.0, -2.5], ha + [1.5, 0.0, -2.5]])
+        t_hand = np.vstack([t_hand, [[0, 8, 9]]])
+        add_part(v_hand, t_hand, f"hand_{s}", (0.82, 0.70, 0.60), 4)
+
+    v_all = np.vstack(verts_list)
+    v_blender = (v_all @ rig_mod.FROM_BLENDER / 100.0).astype(np.float32)
+    np.savez(
+        path,
+        names=np.array(rig.names),
+        **{
+            "BodyClean|v": v_blender,
+            "BodyClean|t": np.vstack(tris_list).astype(np.int32),
+            "BodyClean|J": np.vstack(j_list).astype(np.int32),
+            "BodyClean|W": np.vstack(w_list).astype(np.float32),
+            "BodyClean|c": np.vstack(c_list).astype(np.float32),
+            "BodyClean|m": np.concatenate(m_list).astype(np.int32),
+        },
+    )
+
+
+_BVH_HEADER = """HIERARCHY
+ROOT Hips
+{
+  OFFSET 0.0 90.0 0.0
+  CHANNELS 6 Xposition Yposition Zposition Zrotation Xrotation Yrotation
+  JOINT Spine1
+  {
+    OFFSET 0.0 26.0 0.0
+    CHANNELS 3 Zrotation Xrotation Yrotation
+    JOINT Neck
+    {
+      OFFSET 0.0 19.0 0.0
+      CHANNELS 3 Zrotation Xrotation Yrotation
+      JOINT Head
+      {
+        OFFSET 0.0 12.0 0.0
+        CHANNELS 3 Zrotation Xrotation Yrotation
+        End Site
+        {
+          OFFSET 0.0 10.0 0.0
+        }
+      }
+    }
+    JOINT LeftShoulder
+    {
+      OFFSET 5.0 15.0 0.0
+      CHANNELS 3 Zrotation Xrotation Yrotation
+      JOINT LeftArm
+      {
+        OFFSET 10.0 0.0 0.0
+        CHANNELS 3 Zrotation Xrotation Yrotation
+        JOINT LeftForeArm
+        {
+          OFFSET 15.0 -22.0 0.0
+          CHANNELS 3 Zrotation Xrotation Yrotation
+          JOINT LeftHand
+          {
+            OFFSET 15.0 -22.0 0.0
+            CHANNELS 3 Zrotation Xrotation Yrotation
+            End Site
+            {
+              OFFSET 5.0 -6.0 0.0
+            }
+          }
+        }
+      }
+    }
+    JOINT RightShoulder
+    {
+      OFFSET -5.0 15.0 0.0
+      CHANNELS 3 Zrotation Xrotation Yrotation
+      JOINT RightArm
+      {
+        OFFSET -10.0 0.0 0.0
+        CHANNELS 3 Zrotation Xrotation Yrotation
+        JOINT RightForeArm
+        {
+          OFFSET -15.0 -22.0 0.0
+          CHANNELS 3 Zrotation Xrotation Yrotation
+          JOINT RightHand
+          {
+            OFFSET -15.0 -22.0 0.0
+            CHANNELS 3 Zrotation Xrotation Yrotation
+            End Site
+            {
+              OFFSET -5.0 -6.0 0.0
+            }
+          }
+        }
+      }
+    }
+  }
+  JOINT LeftUpLeg
+  {
+    OFFSET 9.0 0.0 0.0
+    CHANNELS 3 Zrotation Xrotation Yrotation
+    JOINT LeftLeg
+    {
+      OFFSET 0.0 -42.0 0.0
+      CHANNELS 3 Zrotation Xrotation Yrotation
+      JOINT LeftFoot
+      {
+        OFFSET 0.0 -41.0 0.0
+        CHANNELS 3 Zrotation Xrotation Yrotation
+        JOINT LeftToeBase
+        {
+          OFFSET 0.0 -5.0 12.0
+          CHANNELS 3 Zrotation Xrotation Yrotation
+          End Site
+          {
+            OFFSET 0.0 0.0 6.0
+          }
+        }
+      }
+    }
+  }
+  JOINT RightUpLeg
+  {
+    OFFSET -9.0 0.0 0.0
+    CHANNELS 3 Zrotation Xrotation Yrotation
+    JOINT RightLeg
+    {
+      OFFSET 0.0 -42.0 0.0
+      CHANNELS 3 Zrotation Xrotation Yrotation
+      JOINT RightFoot
+      {
+        OFFSET 0.0 -41.0 0.0
+        CHANNELS 3 Zrotation Xrotation Yrotation
+        JOINT RightToeBase
+        {
+          OFFSET 0.0 -5.0 12.0
+          CHANNELS 3 Zrotation Xrotation Yrotation
+          End Site
+          {
+            OFFSET 0.0 0.0 6.0
+          }
+        }
+      }
+    }
+  }
+}
+"""
+
+
+def _write_synthetic_bvh(
+    path: Path,
+    fps: float,
+    frames: int,
+    speed: float = 0.0,
+    stride_hz: float = 0.0,
+    bob: float = 0.0,
+    thigh_amp: float = 0.0,
+    knee_amp: float = 0.0,
+    base_knee: float = 8.0,
+    turn_rate: float = 0.0,
+) -> None:
+    """Write a physically consistent 20-joint ASCII BVH motion file."""
+    t = np.arange(frames, dtype=float) / fps
+    # 6 root channels + 19 * 3 joint rotation channels = 63 columns
+    data = np.zeros((frames, 63), float)
+    w = 2.0 * np.pi * stride_hz * t
+    data[:, 0] = 2.0 * np.sin(w) if stride_hz else 0.4 * np.sin(0.8 * t)
+    data[:, 1] = 90.0 + bob * np.cos(2.0 * w)
+    data[:, 2] = speed * t
+    data[:, 5] = turn_rate * t
+    # Spine1 (cols 6..8): counter-twist & slight side roll
+    data[:, 6] = 2.5 * np.sin(w)
+    data[:, 8] = 6.0 * np.sin(w)
+    # Arms: LeftArm (18..20), LeftForeArm (21..23), RightArm (30..32), RightForeArm (33..35)
+    data[:, 19] = 15.0 * np.sin(w)
+    data[:, 22] = -20.0
+    data[:, 31] = -15.0 * np.sin(w)
+    data[:, 34] = -20.0
+    # Left leg: LeftUpLeg (39..41), LeftLeg (42..44), LeftFoot (45..47)
+    data[:, 40] = -thigh_amp * np.sin(w) - 4.0
+    data[:, 43] = base_knee + knee_amp * (0.5 - 0.5 * np.cos(w))
+    data[:, 46] = 10.0 * np.cos(w)
+    # Right leg: RightUpLeg (51..53), RightLeg (54..56), RightFoot (57..59)
+    data[:, 52] = thigh_amp * np.sin(w) - 4.0
+    data[:, 55] = base_knee + knee_amp * (0.5 + 0.5 * np.cos(w))
+    data[:, 58] = -10.0 * np.cos(w)
+
+    lines = [_BVH_HEADER, "MOTION\n", f"Frames: {frames}\n", f"Frame Time: {1.0 / fps:.8f}\n"]
+    lines.extend(" ".join(f"{v:.4f}" for v in row) + "\n" for row in data)
+    path.write_text("".join(lines), encoding="ascii")
+
+
+def _populate_bvh_source(src: Path) -> None:
+    """Create all synthetic BVH takes required by recipes and moves inside `src`."""
+    src.mkdir(parents=True, exist_ok=True)
+    for cal_name in set(recipes.CALIBRATION.values()):
+        _write_synthetic_bvh(src / f"{cal_name}.bvh", fps=30.0, frames=4, base_knee=8.0)
+
+    _write_synthetic_bvh(
+        src / "Male2_B3_Walk.bvh", fps=30.0, frames=56, speed=145.0, stride_hz=0.97, bob=2.2, thigh_amp=26.0, knee_amp=45.0
+    )
+    _write_synthetic_bvh(
+        src / "Male2_C3_Run.bvh", fps=15.0, frames=18, speed=380.0, stride_hz=1.3, bob=3.5, thigh_amp=34.0, knee_amp=65.0
+    )
+    _write_synthetic_bvh(
+        src / "Female1_C03_Run.bvh", fps=15.0, frames=18, speed=520.0, stride_hz=1.3, bob=4.0, thigh_amp=38.0, knee_amp=75.0
+    )
+    _write_synthetic_bvh(
+        src / "Male2_A2_Sway.bvh", fps=8.0, frames=24, speed=0.0, stride_hz=0.0, bob=0.4, base_knee=10.0
+    )
+    _write_synthetic_bvh(
+        src / "Male2_C2_RunToStand.bvh", fps=30.0, frames=65, speed=180.0, stride_hz=1.1, bob=3.0, thigh_amp=25.0, knee_amp=50.0
+    )
+    _write_synthetic_bvh(
+        src / "Male2_C1_StandToRun.bvh", fps=30.0, frames=85, speed=220.0, stride_hz=1.1, bob=2.8, thigh_amp=28.0, knee_amp=55.0
+    )
+    _write_synthetic_bvh(
+        src / "Male1_C01_StandToRun.bvh", fps=30.0, frames=76, speed=240.0, stride_hz=1.1, bob=2.8, thigh_amp=30.0, knee_amp=55.0
+    )
+    _write_synthetic_bvh(
+        src / "Male2_C16_RunTurnAround.bvh",
+        fps=30.0, frames=70, speed=200.0, stride_hz=1.1, bob=3.0, thigh_amp=28.0, knee_amp=55.0, turn_rate=40.0,
+    )
+    _write_synthetic_bvh(
+        src / "Male2_C19_RunToJumpToWalk.bvh",
+        fps=30.0, frames=24, speed=260.0, stride_hz=1.2, bob=5.0, thigh_amp=30.0, knee_amp=60.0,
+    )
+
+
+class _InlineFuture:
+    def __init__(self, value):
+        self._value = value
+
+    def result(self):
+        return self._value
+
+
+class _InlinePool:
+    """In-process replacement for ProcessPoolExecutor so CLI tests run fast and under coverage."""
+
+    def __init__(self, _max_workers, initializer=None, initargs=()):
+        if initializer is not None:
+            initializer(*initargs)
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_exc):
+        return False
+
+    def submit(self, fn, *args, **kwargs):
+        return _InlineFuture(fn(*args, **kwargs))
+
+
+_SHARED_TMP: tempfile.TemporaryDirectory | None = None
+_SHARED_ROOT: Path | None = None
+_SHARED_RIG: rig_mod.Rig | None = None
+_SHARED_BODY: preview.Body | None = None
+_SHARED_SOLES: dict | None = None
+
+
+def setUpModule() -> None:
+    global _SHARED_TMP, _SHARED_ROOT, _SHARED_RIG, _SHARED_BODY, _SHARED_SOLES
+    _SHARED_TMP = tempfile.TemporaryDirectory()
+    _SHARED_ROOT = Path(_SHARED_TMP.name)
+    rig_path = _SHARED_ROOT / "rig.json"
+    rig_path.write_text(json.dumps(_synthetic_rig_rows()), encoding="utf8")
+    _SHARED_RIG = rig_mod.Rig(rig_path)
+    mesh_path = _SHARED_ROOT / "mesh.npz"
+    _write_synthetic_mesh(mesh_path, _SHARED_RIG)
+    _SHARED_BODY = preview.Body(mesh_path, _SHARED_RIG, spacing_cm=0.55)
+    _SHARED_SOLES = engine.soles(_SHARED_RIG, _SHARED_BODY.v)
+
+
+def tearDownModule() -> None:
+    global _SHARED_TMP, _SHARED_ROOT, _SHARED_RIG, _SHARED_BODY, _SHARED_SOLES
+    if _SHARED_TMP is not None:
+        _SHARED_TMP.cleanup()
+    _SHARED_TMP = _SHARED_ROOT = _SHARED_RIG = _SHARED_BODY = _SHARED_SOLES = None
+
+
+# ---------------------------------------------------------------------------
+# 1. rig.py tests
+# ---------------------------------------------------------------------------
+
+class TestRigMathAndHierarchy(unittest.TestCase):
+    def setUp(self):
+        self.rig = _SHARED_RIG
+
+    def test_unit_about_between_log_exp_blend_twist(self):
+        # unit handles non-zero and zero vectors without NaN
+        u = rig_mod.unit(np.array([[3.0, 4.0, 0.0], [0.0, 0.0, 0.0]]))
+        np.testing.assert_allclose(u[0], [0.6, 0.8, 0.0], atol=1e-7)
+        np.testing.assert_allclose(u[1], [0.0, 0.0, 0.0], atol=1e-7)
+
+        # about produces orthogonal rotation matrices matching exact 90 deg rotation
+        rz = rig_mod.about([0.0, 0.0, 1.0], 90.0)
+        np.testing.assert_allclose(rz @ [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], atol=1e-7)
+        np.testing.assert_allclose(rz.T @ rz, np.eye(3), atol=1e-7)
+
+        # between aligns orthogonal and parallel directions (safe fallback when s <= 1e-9)
+        r_orth = rig_mod.between(np.array([1.0, 0.0, 0.0]), np.array([0.0, 0.0, 1.0]))
+        np.testing.assert_allclose(r_orth @ [1.0, 0.0, 0.0], [0.0, 0.0, 1.0], atol=1e-7)
+        r_same = rig_mod.between(np.array([0.0, 1.0, 0.0]), np.array([0.0, 1.0, 0.0]))
+        np.testing.assert_allclose(r_same, np.eye(3), atol=1e-7)
+
+        # log / exp round-trip for small (~0) and large angles
+        rots = rig_mod.about([1.0, 2.0, -1.0], np.array([0.0, 1e-8, 45.0, 135.0]))
+        rebuilt = rig_mod.exp(rig_mod.log(rots))
+        np.testing.assert_allclose(rebuilt, rots, atol=1e-6)
+
+        # blend interpolates smoothly along shortest arc
+        a = rig_mod.about([0.0, 0.0, 1.0], 0.0)
+        b = rig_mod.about([0.0, 0.0, 1.0], 80.0)
+        mid = rig_mod.blend(a, b, 0.5)
+        np.testing.assert_allclose(mid, rig_mod.about([0.0, 0.0, 1.0], 40.0), atol=1e-6)
+
+        # twist recovers exact signed angle for pure twist, zero rotation, and swing*twist
+        axis = np.array([0.0, 0.0, 1.0])
+        np.testing.assert_allclose(rig_mod.twist(rig_mod.about(axis, -37.5), axis), -37.5, atol=1e-6)
+        np.testing.assert_allclose(rig_mod.twist(np.eye(3), axis), 0.0, atol=1e-6)
+        swing_twist = rig_mod.about([1.0, 0.0, 0.0], 25.0) @ rig_mod.about(axis, 42.0)
+        self.assertAlmostEqual(float(rig_mod.twist(swing_twist, axis)), 42.0, places=3)
+
+    def test_rig_forward_mirrored_and_follow(self):
+        r = self.rig
+        self.assertEqual(len(r.names), 89)
+        self.assertAlmostEqual(r.span("thigh_l", "calf_l"), r.leg["l"][0], places=6)
+        np.testing.assert_allclose(r.offset("pelvis", "spine_01"), [0.0, 0.0, 7.0], atol=1e-5)
+
+        turn = np.broadcast_to(np.eye(3), (3, len(r.names), 3, 3)).copy()
+        turn[:, r.index["thigh_l"]] = rig_mod.about([0.0, 1.0, 0.0], -30.0)
+        pelvis = np.array([[0.0, 0.0, 89.0], [5.0, 0.0, 85.0], [10.0, 2.0, 88.0]])
+        at = r.forward(turn, pelvis)
+        # Bone length is invariant under any rotation
+        calf_len = np.linalg.norm(at[:, r.index["calf_l"]] - at[:, r.index["thigh_l"]], axis=1)
+        np.testing.assert_allclose(calf_len, r.leg["l"][0], atol=1e-5)
+        # Root stays at bind origin even as pelvis moves
+        np.testing.assert_allclose(at[:, r.index["root"]], 0.0, atol=1e-7)
+
+        # mirrored swaps left/right and is an involution (exercises _swap creation and cache)
+        mir = r.mirrored(turn)
+        np.testing.assert_allclose(mir[:, r.index["thigh_r"]], rig_mod.FLIP @ turn[:, r.index["thigh_l"]] @ rig_mod.FLIP, atol=1e-7)
+        np.testing.assert_allclose(r.mirrored(mir), turn, atol=1e-7)
+
+        # follow copies parent rotation down the chain
+        turn[:, r.index["hand_l"]] = rig_mod.about([1.0, 0.0, 0.0], 25.0)
+        r.follow(turn, "index_metacarpal_l")
+        np.testing.assert_allclose(turn[:, r.index["index_03_l"]], turn[:, r.index["hand_l"]], atol=1e-7)
+
+
+# ---------------------------------------------------------------------------
+# 2. bvh.py and retarget.py tests
+# ---------------------------------------------------------------------------
+
+class TestBvhAndRetarget(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.root = _SHARED_ROOT
+        cls.rig = _SHARED_RIG
+        cls.cal_path = cls.root / "cal.bvh"
+        cls.walk_path = cls.root / "walk.bvh"
+        _write_synthetic_bvh(cls.cal_path, fps=30.0, frames=4, base_knee=10.0)
+        _write_synthetic_bvh(cls.walk_path, fps=30.0, frames=16, speed=150.0, stride_hz=1.0, bob=2.0, thigh_amp=25.0, knee_amp=40.0)
+
+    def test_bvh_load_roundtrip_and_axis_rotations(self):
+        # Verify axis_rotation orthogonality and handedness for X, Y, Z
+        rx = bvh.axis_rotation("X", np.array([90.0]))[0]
+        ry = bvh.axis_rotation("Y", np.array([90.0]))[0]
+        rz = bvh.axis_rotation("Z", np.array([90.0]))[0]
+        np.testing.assert_allclose(rx @ [0.0, 1.0, 0.0], [0.0, 0.0, 1.0], atol=1e-7)
+        np.testing.assert_allclose(ry @ [0.0, 0.0, 1.0], [1.0, 0.0, 0.0], atol=1e-7)
+        np.testing.assert_allclose(rz @ [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], atol=1e-7)
+
+        mot = bvh.load(self.walk_path)
+        self.assertAlmostEqual(mot.fps, 30.0, places=3)
+        self.assertEqual(mot.position.shape[0], 16)
+        self.assertIn("end_1", mot.names)
+        # Forward motion along +Z in BVH maps to +X after STAND
+        travel = mot.at("Hips")[-1] - mot.at("Hips")[0]
+        self.assertGreater(travel[0], 60.0)
+        self.assertAlmostEqual(travel[2], 0.0, delta=5.0)
+        # Limb offset length preserved at every frame
+        leg_vec = mot.at("LeftFoot") - mot.at("LeftLeg")
+        np.testing.assert_allclose(np.linalg.norm(leg_vec, axis=1), 41.0, atol=1e-4)
+
+    def test_bvh_validation_errors(self):
+        # File size guard
+        with mock.patch.object(bvh, "MAX_BYTES", 32):
+            with self.assertRaisesRegex(ValueError, "larger than expected"):
+                bvh.load(self.cal_path)
+
+        # Unexpected '{' without pending joint
+        with self.assertRaisesRegex(ValueError, "Unexpected BVH block"):
+            bvh.hierarchy(["{", "MOTION"], 0)
+
+        # Too many joints guard
+        with mock.patch.object(bvh, "MAX_JOINTS", 1):
+            with self.assertRaisesRegex(ValueError, "Unexpected BVH block"):
+                bvh.load(self.cal_path)
+
+        # Unknown keyword in hierarchy
+        with self.assertRaisesRegex(ValueError, "Unexpected BVH word"):
+            bvh.hierarchy(["BOGUS", "MOTION"], 0)
+
+        # Broken motion block: wrong channel count and NaN entry
+        bad_cols = self.root / "bad_cols.bvh"
+        bad_cols.write_text(
+            "HIERARCHY\nROOT Hips\n{\n OFFSET 0 0 0\n CHANNELS 3 Xposition Yposition Zposition\n}\n"
+            "MOTION\nFrames: 1\nFrame Time: 0.033\n1.0 2.0\n",
+            encoding="ascii",
+        )
+        with self.assertRaisesRegex(ValueError, "broken motion block"):
+            bvh.load(bad_cols)
+
+        bad_nan = self.root / "bad_nan.bvh"
+        bad_nan.write_text(
+            "HIERARCHY\nROOT Hips\n{\n OFFSET 0 0 0\n CHANNELS 3 Xposition Yposition Zposition\n}\n"
+            "MOTION\nFrames: 1\nFrame Time: 0.033\n1.0 nan 3.0\n",
+            encoding="ascii",
+        )
+        with self.assertRaisesRegex(ValueError, "broken motion block"):
+            bvh.load(bad_nan)
+
+    def test_retarget_stand_spread_straight_legs_and_lean(self):
+        cal = bvh.load(self.cal_path)
+        src = bvh.load(self.walk_path)
+
+        heading = retarget.facing(cal)
+        np.testing.assert_allclose(heading[0], [1.0, 0.0, 0.0], atol=1e-5)
+
+        take_auto = retarget.retarget(self.rig, src, cal)
+        take_along = retarget.retarget(self.rig, src, cal, along=[1.0, 0.0, 0.0])
+        self.assertGreater(take_auto.scale, 0.5)
+        self.assertEqual(take_auto.turn.shape, (16, 89, 3, 3))
+        np.testing.assert_allclose(take_auto.pelvis[:, 2], take_along.pelvis[:, 2], atol=1e-4)
+        self.assertIn("thigh_l", take_auto.stand)
+        self.assertIn("l", take_auto.pitch)
+
+        # straight_legs removes calibration knee bend without mutating source take
+        orig_calf = take_auto.turn[:, self.rig.index["calf_l"]].copy()
+        straight = retarget.straight_legs(self.rig, take_auto)
+        np.testing.assert_allclose(take_auto.turn[:, self.rig.index["calf_l"]], orig_calf)
+        self.assertFalse(np.allclose(straight.turn[:, self.rig.index["calf_l"]], orig_calf))
+
+        # lean measures 0 deg upright and positive deg when pitched forward
+        id_turn = np.broadcast_to(np.eye(3), (4, 89, 3, 3)).copy()
+        np.testing.assert_allclose(retarget.lean(self.rig, id_turn), 0.0, atol=1e-5)
+        body.tilt(self.rig, id_turn, 0.0, 15.0)
+        self.assertTrue((retarget.lean(self.rig, id_turn) > 5.0).all())
+
+
+# ---------------------------------------------------------------------------
+# 3. arms.py and body.py tests
+# ---------------------------------------------------------------------------
+
+class TestArmsAndBody(unittest.TestCase):
+    def setUp(self):
+        self.rig = _SHARED_RIG
+
+    def test_arms_swing_mix_detour_and_pose(self):
+        phase = np.linspace(0.0, 1.0, 17)
+        c_walk = arms.swing(recipes.WALK_ARMS, phase)
+        c_sprint = arms.swing(recipes.SPRINT_ARMS, phase)
+        self.assertEqual(c_walk.shape, (17, 2, arms.WIDTH))
+        # Periodic closure of arm swing over [0, 1]
+        np.testing.assert_allclose(c_walk[0], c_walk[-1], atol=1e-7)
+
+        blended = arms.mix(c_walk, (c_sprint, np.linspace(0.0, 1.0, 17)))
+        np.testing.assert_allclose(blended[0], c_walk[0], atol=1e-7)
+        np.testing.assert_allclose(blended[-1], c_sprint[-1], atol=1e-7)
+
+        # past_hips reduces inward angle when elbow passes through hip height (32..92 deg)
+        mid_carry = c_walk.copy()
+        mid_carry[..., arms.ELBOW] = 62.0
+        detoured = arms.past_hips(mid_carry)
+        self.assertTrue((detoured[..., arms.INWARD] < mid_carry[..., arms.INWARD]).all())
+
+        # make_room opens hanging hands and leaves tightly bent arms mostly untouched
+        room = arms.make_room(c_walk, np.ones(17))
+        self.assertTrue((room[..., arms.INWARD] < c_walk[..., arms.INWARD]).all())
+
+        # Exercise high-forearm branch (|fore| >= 1.4 rad ~ 80.2 deg) as well as hanging arms
+        high = c_sprint.copy()
+        high[0, :, arms.FORE] = 88.0
+        turn = np.broadcast_to(np.eye(3), (17, 89, 3, 3)).copy()
+        arms.pose(self.rig, turn, high)
+        for j_name in ("clavicle_l", "upperarm_l", "lowerarm_l", "hand_l", "index_03_l", "thumb_03_r"):
+            r = turn[:, self.rig.index[j_name]]
+            np.testing.assert_allclose(np.swapaxes(r, -1, -2) @ r, np.broadcast_to(np.eye(3), r.shape), atol=1e-6)
+
+    def test_body_tree_rotate_tilt_head_arms_hands_wrists(self):
+        r = self.rig
+        turn = np.broadcast_to(np.eye(3), (6, 89, 3, 3)).copy()
+
+        # tree includes top and descendants
+        leg_tree = body.tree(r, "thigh_l")
+        self.assertIn(r.index["thigh_l"], leg_tree)
+        self.assertIn(r.index["ball_l"], leg_tree)
+
+        # rotate accepts both 2D single rotation matrix and 3D per-frame array
+        body.rotate(r, turn, "spine_05", rig_mod.about([1.0, 0.0, 0.0], 10.0))
+        np.testing.assert_allclose(body.side_lean(r, turn), 10.0, atol=1e-5)
+
+        # tilt moves trunk while preserving legs unchanged
+        legs_before = turn[:, r.index["thigh_l"]].copy()
+        body.tilt(r, turn, 5.0, 15.0, 8.0)
+        np.testing.assert_allclose(turn[:, r.index["thigh_l"]], legs_before, atol=1e-7)
+
+        # steady_head with keep=0 pulls head back toward target
+        body.steady_head(r, turn, np.eye(3), keep=0.0)
+        np.testing.assert_allclose(turn[:, r.index["head"]], np.broadcast_to(np.eye(3), (6, 3, 3)), atol=1e-5)
+
+        # body.arms exercises front!=0, elbow>0, bend!=None, and elbow=0
+        body.arms(r, turn, {"l": 12.0, "r": 12.0}, elbow=20.0, bend={"l": 8.0, "r": 8.0}, front=10.0)
+        body.arms(r, turn, {"l": 0.0, "r": 0.0}, elbow=0.0, bend=None, front=0.0)
+
+        # hands curls fingers
+        body.hands(r, turn, body.RELAXED)
+        self.assertFalse(np.allclose(turn[:, r.index["index_01_l"]], turn[:, r.index["index_metacarpal_l"]]))
+
+        # soften_wrists caps extreme wrist bend below limit
+        turn[:, r.index["hand_l"]] = turn[:, r.index["lowerarm_l"]] @ rig_mod.about([0.0, 1.0, 0.0], 75.0)
+        body.soften_wrists(r, turn, keep=1.0, limit=25.0)
+        rel = np.swapaxes(turn[:, r.index["lowerarm_l"]], -1, -2) @ turn[:, r.index["hand_l"]]
+        ang = np.degrees(np.linalg.norm(rig_mod.log(rel), axis=1))
+        self.assertTrue((ang < 25.0).all())
+
+
+# ---------------------------------------------------------------------------
+# 4. engine.py and preview.py tests
+# ---------------------------------------------------------------------------
+
+class TestEngineAndPreview(unittest.TestCase):
+    def setUp(self):
+        self.root = _SHARED_ROOT
+        self.rig = _SHARED_RIG
+        self.body = _SHARED_BODY
+        self.soles = _SHARED_SOLES
+
+    def test_soles_contact_foot_pose_hermite_track_close(self):
+        sl = self.soles["l"]
+        self.assertLess(sl.heel[0], sl.ball[0])
+        self.assertLess(sl.ball[0], sl.toe[0])
+        self.assertAlmostEqual(sl.lift, 0.2, places=3)
+
+        # Contact with spin and both negative (heel) & positive (toe bend > free) pitches
+        c = engine.Contact(
+            "l", 0.0, 1.0, (10.0, 9.5, 0.0), yaw=5.0,
+            pitch=((0.0, -15.0), (0.3, 0.0), (0.7, 30.0), (1.0, 60.0)),
+            spin=((0.0, 0.0), (0.5, 45.0), (1.0, 90.0)),
+        )
+        t = np.linspace(0.0, 1.0, 11)
+        ankle, foot, toes, ball = c.pose(sl, t)
+        self.assertEqual(ankle.shape, (11, 3))
+        # At pitch=0 (t=0.3), ball stays at contact.at XY while foot rotates by yaw+spin
+        self.assertAlmostEqual(float(ball[3, 0]), 10.0, delta=0.5)
+        self.assertAlmostEqual(float(ball[3, 1]), 9.5, delta=0.5)
+        self.assertFalse(np.allclose(foot[-1], toes[-1]))
+
+        # hermite matches boundary values and slopes
+        ht = np.array([0.0, 1e-4, 1.0 - 1e-4, 1.0])
+        hv = engine.hermite(ht, 0.0, 1.0, np.array([1.0, 2.0]), np.array([3.0, -1.0]), np.array([4.0, 5.0]), np.array([-2.0, 0.5]))
+        np.testing.assert_allclose(hv[0], [1.0, 2.0], atol=1e-7)
+        np.testing.assert_allclose(hv[-1], [4.0, 5.0], atol=1e-7)
+        np.testing.assert_allclose((hv[1] - hv[0]) / 1e-4, [3.0, -1.0], atol=1e-3)
+
+        # Track periodic and non-periodic interpolation
+        ts = np.linspace(0.0, 1.0, 9)
+        rots = np.stack([rig_mod.about([0.0, 0.0, 1.0], 20.0 * np.sin(2.0 * np.pi * ts))], 1)
+        pos = np.stack([np.sin(2.0 * np.pi * ts), np.zeros_like(ts), np.zeros_like(ts)], 1)
+        tr_p = engine.Track(ts, rots, pos, periodic=True)
+        r_out, p_out = tr_p(ts)
+        np.testing.assert_allclose(r_out, rots, atol=1e-5)
+        np.testing.assert_allclose(p_out, pos, atol=1e-5)
+
+        # close smooths and resamples periodic signal (both harmonics < Nyquist and >= Nyquist)
+        wave = np.sin(2.0 * np.pi * np.linspace(0.0, 1.0, 17))[:, None]
+        closed = engine.close(wave, harmonics=3, points=32)
+        self.assertEqual(closed.shape, (32, 1))
+        self.assertAlmostEqual(float(closed[0, 0]), 0.0, delta=1e-4)
+        closed_high = engine.close(wave, harmonics=20, points=32)
+        self.assertEqual(closed_high.shape, (32, 1))
+
+    def test_feet_step_over_solve_leg_settle_align_and_ease(self):
+        r = self.rig
+        t = np.linspace(0.0, 1.0, 61)
+        plan = [
+            engine.Contact("l", -0.2, 0.25, (0.0, 9.5, 0.0)),
+            engine.Contact("l", 0.25, 0.2505, (0.0, 9.5, 0.0)),  # < 1e-3 gap exercises continue
+            engine.Contact("l", 0.70, 1.15, (60.0, 9.5, 17.0)),
+            engine.Contact("r", 0.20, 0.65, (30.0, -9.5, 8.5)),
+            engine.Contact("r", 0.90, 1.25, (90.0, -9.5, 25.5)),
+        ]
+        # Guides intentionally dip below floor so clearance loop and heel/stairs/fade/span run
+        ankle_guide = {
+            "l": lambda x: np.stack([60.0 * x, np.full_like(x, 9.5), np.full_like(x, 1.0)], 1),
+            "r": lambda x: np.stack([60.0 * x, np.full_like(x, -9.5), np.full_like(x, 1.0)], 1),
+        }
+        foot_guide = {
+            "l": lambda x: np.broadcast_to(rig_mod.about([0.0, 1.0, 0.0], 25.0), (len(x), 3, 3)).copy(),
+            "r": lambda x: np.broadcast_to(rig_mod.about([0.0, 1.0, 0.0], 25.0), (len(x), 3, 3)).copy(),
+        }
+        stairs = {"tread": 29.5, "rise": 17.0}
+        profile = lambda x: 17.0 * np.round(x / 29.5)
+        res = engine.feet(
+            r, self.soles, plan, t, ankle_guide, foot_guide,
+            clearance=2.0, profile=profile, span=(0.05, 0.95), stairs=stairs,
+            low=(8.0, 35.0, 10.0, 4.0), fade=(0.45, 0.35), heel=(2.0, 0.45),
+        )
+        # Swinging foot lifted well above the 1.0 cm guide floor dip
+        self.assertGreater(float(res["l"][0][28, 2]), 5.0)
+
+        # Also test non-fade, non-stair flat path that needs no clearance lift
+        flat_plan = [engine.Contact("l", 0.0, 0.3, (0.0, 9.5, 0.0)), engine.Contact("l", 0.7, 1.0, (40.0, 9.5, 0.0)),
+                     engine.Contact("r", 0.2, 0.8, (20.0, -9.5, 0.0))]
+        high_guide = {
+            "l": lambda x: np.stack([40.0 * x, np.full_like(x, 9.5), np.full_like(x, 22.0)], 1),
+            "r": lambda x: np.stack([40.0 * x, np.full_like(x, -9.5), np.full_like(x, 22.0)], 1),
+        }
+        res_flat = engine.feet(r, self.soles, flat_plan, t, high_guide, foot_guide, clearance=1.0)
+        self.assertEqual(res_flat["l"][0].shape, (61, 3))
+
+        # settle lowers high pelvis so planted leg does not hyperextend (both periodic=True & False)
+        turn = np.broadcast_to(np.eye(3), (61, 89, 3, 3)).copy()
+        pelvis = np.stack([40.0 * t, np.zeros_like(t), np.full_like(t, 96.0)], 1)
+        planted = {"l": (t <= 0.3) | (t >= 0.7), "r": (t >= 0.2) & (t <= 0.8)}
+        settled, drop = engine.settle(r, turn, pelvis, res_flat, planted, 1.0 / 60.0, periodic=True)
+        self.assertGreater(float(drop.max()), 1.0)
+        _, drop_zero = engine.settle(r, turn, settled - [0.0, 0.0, 15.0], res_flat, planted, 1.0 / 60.0, periodic=False)
+        self.assertAlmostEqual(float(drop_zero.max()), 0.0, places=5)
+
+        # solve_leg with own, aim, and tight knock clamps inward knee without stretching bones
+        at = r.forward(turn, settled)
+        free = engine.airborne(flat_plan, "l", t)
+        aim_dir = np.tile([1.0, -0.5, 0.0], (61, 1))
+        aim_dir = rig_mod.unit(aim_dir)
+        engine.solve_leg(
+            r, "l", turn, at, *res_flat["l"], free,
+            own=np.full(61, 0.5), knock=engine.swing_knock(free, 1.0, 4.0), aim=(aim_dir, np.full(61, 0.5)),
+        )
+        at2 = r.forward(turn, settled)
+        np.testing.assert_allclose(np.linalg.norm(at2[:, r.index["calf_l"]] - at2[:, r.index["thigh_l"]], axis=1), r.leg["l"][0], atol=1e-4)
+
+        # align_hinges leaves every joint position unchanged
+        before_align = r.forward(turn, settled)
+        engine.align_hinges(r, turn, before_align)
+        np.testing.assert_allclose(r.forward(turn, settled), before_align, atol=1e-5)
+
+        # ease_running_ankles reduces extreme shin-foot angle in high swing (with and without running tail)
+        turn_kick = turn.copy()
+        turn_kick[:, r.index["foot_l"]] = turn_kick[:, r.index["calf_l"]] @ rig_mod.about([0.0, 1.0, 0.0], 55.0)
+        at_kick = before_align.copy()
+        at_kick[:, r.index["foot_l"], 2] = 28.0
+        engine.ease_running_ankles(r, turn_kick, at_kick, flat_plan, 60, running=turn[-20:].copy())
+        after_angle = np.degrees(np.linalg.norm(rig_mod.log(
+            turn_kick[:, r.index["calf_l"]] @ np.swapaxes(turn_kick[:, r.index["foot_l"]], -1, -2)
+        ), axis=1))
+        self.assertLess(float(after_angle[30]), 40.0)
+
+    def test_preview_body_pose_draw_sheet_and_mismatch_error(self):
+        # Mismatched joint names raises ValueError
+        bad_mesh = self.root / "bad_mesh.npz"
+        np.savez(bad_mesh, names=np.array(["wrong"] * 89))
+        with self.assertRaisesRegex(ValueError, "Mesh and rig differ"):
+            preview.Body(bad_mesh, self.rig)
+
+        # Identity turn + bind positions reproduces vertices exactly; pelvis shift moves trunk vertices
+        id_turn = np.broadcast_to(np.eye(3), (1, 89, 3, 3)).copy()
+        bind_at = self.rig.forward(id_turn, np.array([[0.0, 0.0, 89.0]]))[0]
+        np.testing.assert_allclose(self.body.pose(id_turn[0], bind_at), self.body.v, atol=1e-4)
+        shifted_at = self.rig.forward(id_turn, np.array([[0.0, 0.0, 99.0]]))[0]
+        posed = self.body.pose(id_turn[0], shifted_at)
+        self.assertAlmostEqual(float((posed[0] - self.body.v[0])[2]), 10.0, places=3)
+
+        # Draw side view with stair treads, and front view without floor
+        treads = [(-30.0, 0.0, 0.0), (0.0, 30.0, 17.0), (30.0, 60.0, 34.0)]
+        img_side = self.body.draw(self.body.v, preview.VIEWS["side"], scale=1.0, size=(80, 120), floor=True, ground=treads)
+        img_front = self.body.draw(self.body.v, preview.VIEWS["front"], scale=1.0, size=(80, 120), floor=False, ground=treads)
+        self.assertIsInstance(img_side, Image.Image)
+        self.assertEqual(img_side.size, (80, 120))
+        self.assertGreater(int(np.asarray(img_side).std()), 5)
+        self.assertEqual(img_front.size, (80, 120))
+
+        # Contact sheet saves tiled PNG
+        out_png = self.root / "sheets" / "test_sheet.png"
+        preview.sheet([[img_side, img_front]], [["side", "front"]], out_png)
+        self.assertTrue(out_png.is_file())
+        with Image.open(out_png) as saved:
+            self.assertEqual(saved.size, (160, 120))
+
+
+# ---------------------------------------------------------------------------
+# 5. End-to-end recipes, loops, moves, check, and build_clips tests
+# ---------------------------------------------------------------------------
+
+class TestFullPipelineRecipesLoopsMovesCheckAndCli(unittest.TestCase):
+    _ACTIVE_LOOPS = {"Walk": 20, "Jog": 28, "Sprint": 24, "StairUpJog": 16}
+
+    @classmethod
+    def setUpClass(cls):
+        cls.root = _SHARED_ROOT
+        cls.work = _SHARED_ROOT
+        cls.bvh_src = _SHARED_ROOT / "bvh"
+        _populate_bvh_source(cls.bvh_src)
+        selected = [
+            replace(g, frames=cls._ACTIVE_LOOPS[g.name], stride=g.stride * cls._ACTIVE_LOOPS[g.name] / g.frames)
+            if g.name in ("Jog", "Sprint")
+            else replace(g, frames=cls._ACTIVE_LOOPS[g.name])
+            for g in recipes.LOOPS
+            if g.name in cls._ACTIVE_LOOPS
+        ]
+        orig_idle = moves.Maker.idle
+
+        def _fast_idle(self, take="Male2_A2_Sway", start=1.0, seconds=1.5, harmonics=8, keep=0.16):
+            return orig_idle(self, take=take, start=start, seconds=seconds, harmonics=harmonics, keep=keep)
+
+        with (
+            mock.patch.object(build_clips, "SOURCE", cls.bvh_src),
+            mock.patch.object(recipes, "LOOPS", selected),
+            mock.patch.object(moves, "PAD", 3),
+            mock.patch.object(moves.Maker, "idle", _fast_idle),
+        ):
+            cls.studio = build_clips.Studio(cls.work)
+            cls.clips = cls.studio.clips()
+
+    def test_recipes_catalog_and_calibration(self):
+        names = [g.name for g in recipes.LOOPS]
+        self.assertEqual(len(names), 9)
+        for expected in ("Walk", "Jog", "Sprint", "StairUpWalk", "StairDownWalk", "StairUpJog", "StairDownJog", "StairUpSprint", "StairDownSprint"):
+            self.assertIn(expected, names)
+        for g in recipes.LOOPS:
+            self.assertIn(g.take.split("_")[0], recipes.CALIBRATION)
+            self.assertGreater(g.frames, 10)
+            self.assertGreater(g.stride, 50.0)
+
+    def test_loops_closure_stairs_warp_error_and_knee_lift(self):
+        # Built loops close seamlessly, match target speeds, and climb expected stair rise
+        for name, expected_frames in self._ACTIVE_LOOPS.items():
+            g = next(item for item in recipes.LOOPS if item.name == name)
+            clip = self.clips[name]
+            self.assertTrue(clip.loop)
+            self.assertEqual(len(clip.turn), expected_frames + 1)
+            np.testing.assert_allclose(clip.turn[0], clip.turn[-1], atol=1e-7)
+            np.testing.assert_allclose(clip.pelvis[0], clip.pelvis[-1], atol=1e-7)
+            expected_stride = g.stride * expected_frames / g.frames if name in ("Jog", "Sprint") else g.stride
+            self.assertAlmostEqual(clip.speed, expected_stride / (expected_frames / loops.FPS), places=4)
+            if g.stairs:
+                expected_climb = g.stairs["rise"] * g.stairs["treads"] * 2.0
+                self.assertAlmostEqual(float(clip.root[-1, 2] - clip.root[0, 2]), expected_climb, places=3)
+
+        # warp rejects inverted contact order
+        with self.assertRaisesRegex(ValueError, "Contact order differs"):
+            loops.warp((0.0, 0.8, 0.5, 0.9, 1.0), (0.0, 0.3, 0.5, 0.8, 1.0))
+
+        # Exercise optional gait.knee lift in Stride.ankle_by_path without duplicating setup
+        jog_gait = replace(next(g for g in recipes.LOOPS if g.name == "Jog"), frames=16)
+        with mock.patch.object(build_clips, "SOURCE", self.bvh_src):
+            stride = loops.Stride(self.studio.rig, self.studio.soles, jog_gait, self.studio.take)
+            stride.trunk(self.studio.take)
+        mid_t = np.array([0.66 * stride.seconds])
+        z_base = float(stride.ankle_by_path(mid_t, 0)[0, 2])
+        stride.gait = replace(jog_gait, knee=6.0)
+        z_lift = float(stride.ankle_by_path(mid_t, 0)[0, 2])
+        self.assertGreater(z_lift - z_base, 4.0)
+
+    def test_moves_catalog_kinematics_and_helpers(self):
+        expected_moves = {
+            "Idle", "IdleShift", "JogStart", "SprintStart",
+            "JogStopL", "JogStopR", "SprintStopL", "SprintStopR",
+            "JogStopAirL", "JogStopAirR", "PivotL", "PivotR",
+            "JogPivotL", "JogPivotR", "TurnL90", "TurnR90", "TurnL180", "TurnR180",
+            "JumpRise", "JumpRiseStand", "Fall", "Land",
+        }
+        self.assertTrue(expected_moves.issubset(self.clips.keys()))
+
+        # Looping moves close cleanly
+        for name in ("Idle", "Fall"):
+            c = self.clips[name]
+            self.assertTrue(c.loop)
+            np.testing.assert_allclose(c.turn[0], c.turn[-1], atol=1e-7)
+            np.testing.assert_allclose(c.pelvis[0], c.pelvis[-1], atol=1e-7)
+
+        # Turns end facing the requested angle
+        for name, deg in (("TurnL90", 90.0), ("TurnR90", -90.0), ("TurnL180", 180.0), ("TurnR180", -180.0)):
+            fore = self.clips[name].turn[-1, self.studio.rig.index["pelvis"]] @ np.array([1.0, 0.0, 0.0])
+            yaw = float(np.degrees(np.arctan2(fore[1], fore[0])))
+            diff = abs((yaw - deg + 180.0) % 360.0 - 180.0)
+            self.assertLess(diff, 15.0, f"{name} ended at {yaw:.1f} deg")
+
+        # Pivots reverse root travel direction
+        for name in ("PivotL", "PivotR", "JogPivotL", "JogPivotR"):
+            root_x = self.clips[name].root[:, 0]
+            self.assertGreater(root_x[1] - root_x[0], 0.0)
+            self.assertLess(root_x[-1] - root_x[-2], 0.0)
+
+        # Airborne clips have zero ground contacts; Land plants both feet
+        self.assertEqual(self.clips["JumpRise"].contacts, [])
+        self.assertEqual(self.clips["Fall"].contacts, [])
+        self.assertEqual({c.side for c in self.clips["Land"].contacts}, {"l", "r"})
+
+        # Single-point keys(), ramp() extrapolation outside endpoints, and capture(..., level=False)
+        const_fn = moves.keys((1.0, (3.0, 4.0)))
+        np.testing.assert_allclose(const_fn(np.array([-5.0, 0.0, 9.0])), np.tile([3.0, 4.0], (3, 1)))
+        path_fn = moves.ramp([(0.0, 100.0), (1.0, 0.0)])
+        self.assertAlmostEqual(float(path_fn(-0.5)), -50.0, places=5)
+        self.assertAlmostEqual(float(path_fn(0.5)), 37.5, places=5)
+        self.assertAlmostEqual(float(path_fn(2.0)), 50.0, places=5)
+
+        with mock.patch.object(build_clips, "SOURCE", self.bvh_src):
+            maker = moves.Maker(self.studio.rig, self.studio.soles, self.studio.take, dict(self.clips))
+            # Walk has a wrap-around contact with c.on < 0, exercising footfalls() skip branch
+            walk_falls = maker.footfalls("Walk", moves.STILL, 0.0, 0.0, cycles=(0,))
+            self.assertEqual({c.side for c in walk_falls}, {"l", "r"})
+            layer = maker.capture("Male2_C2_RunToStand", ((0.0, 10.0), (0.5, 25.0)), level=False)
+            r_cap, p_cap = layer(np.array([-0.1, 0.25, 0.6]))
+            self.assertEqual(r_cap.shape, (3, 89, 3, 3))
+            self.assertEqual(p_cap.shape, (3, 3))
+
+    def test_checker_measurements_penetration_and_all_fault_branches(self):
+        checker = self.studio.checker
+        # Measure diverse clips: Walk (loop+shape), Sprint (LONG_KICKS+ankle_stretch), StairUpJog (rising+floor), JogStopAirL (move)
+        for name in ("Walk", "Sprint", "StairUpJog", "JogStopAirL", "JogPivotL", "Idle"):
+            clip = self.clips[name]
+            at = self.studio.rig.forward(clip.turn, clip.pelvis)
+            row = build_clips.measure(self.studio, clip, clip.turn, at, hand_step=max(1, len(clip.turn) // 6))
+            self.assertEqual(row["clip"], name)
+            if name == "Walk":
+                self.assertIn("shape", row)
+                self.assertIn("hip_height_cm", row["shape"])
+            if name == "Sprint":
+                self.assertIn("swing_ankle_l_stretch", row)
+            if name in ("JogStopAirL", "JogPivotL"):
+                self.assertIn("move", row)
+
+        # hands() convenience wrapper & penetration detection (place hand inside pelvis corner < 6 cm from vertices)
+        idle = self.clips["Idle"]
+        at_pen = self.studio.rig.forward(idle.turn[:2], idle.pelvis[:2])
+        pelv_shift = idle.pelvis[0] - self.studio.rig.head[self.studio.rig.index["pelvis"]]
+        at_pen[0, self.studio.rig.index["hand_l"]] = pelv_shift + np.array([3.2, 4.8, 93.4])
+        hand_clear = checker.hands(idle.turn[:2], at_pen, [0])
+        self.assertLess(hand_clear["l"][0], 0.0)
+
+        # move() with non-overlapping windows exercises empty `apart` -> stance_cm == 0.0
+        jstop = self.clips["JogStopAirL"]
+        at_js = self.studio.rig.forward(jstop.turn, jstop.pelvis)
+        mv_no_overlap = checker.move(jstop.turn, at_js, "l", {"l": [[0.2, 0.5]], "r": [[0.6, 0.9]]})
+        self.assertEqual(mv_no_overlap["stance_cm"], 0.0)
+
+        # contact() with < 2 frames window and empty windows
+        drift, low, _ = checker.contact(idle.turn[:2], at_pen[:2], "l", [[0.1, 0.11]], floor=None)
+        self.assertIsNone(low)
+        self.assertEqual(drift, 0.0)
+
+        # Unit-test every fault branch in loop_faults, side_faults, faults, outside
+        clean_row = {
+            "clip": "Sprint", "loop": True, "closure_cm": 0.0, "closure_deg": 0.0,
+            "velocity_jump_cm_s": 5.0, "velocity_step_inside_cm_s": 5.0,
+            "speed_cm_s": 590.0, "steps_per_sec": 3.75,
+            "shape": {"open_knee_deg": [12.0, 12.0], "uneven_yaw_deg": 1.0, "uneven_track_cm": 0.5, "toe_step_at_strike_deg": [0.5, 0.5]},
+        }
+        for s in "lr":
+            clean_row.update({
+                f"drift_{s}_cm": 0.2, f"sole_low_{s}_cm": 0.0, f"knee_{s}_deg": [15.0, 90.0],
+                f"elbow_{s}_deg": [25.0, 60.0], f"knee_{s}_snap_deg": 5.0,
+                f"swing_ankle_{s}_stretch": 1.2, f"swing_low_{s}_cm": 0.0,
+            })
+        for part in ("hand", "forearm", "armlet"):
+            clean_row[f"{part}_clear_cm"] = {"l": [3.0, 0], "r": [3.0, 0]}
+        self.assertEqual(check.faults(clean_row, 590.0, 3.75), [])
+
+        bad_row = dict(clean_row)
+        bad_row.update({
+            "closure_cm": 0.5, "closure_deg": 1.0, "velocity_jump_cm_s": 80.0,
+            "speed_cm_s": 500.0, "steps_per_sec": 2.5,
+            "drift_l_cm": 3.0, "sole_low_l_cm": -2.0, "knee_l_deg": [1.0, 160.0],
+            "elbow_l_deg": [2.0, 6.0], "knee_l_snap_deg": 35.0,
+            "swing_ankle_l_stretch": 3.5, "swing_low_l_cm": -3.0,
+            "hand_clear_cm": {"l": [-0.5, 0], "r": [3.0, 0]},
+            "forearm_clear_cm": {"l": [0.1, 0], "r": [3.0, 0]},
+            "armlet_clear_cm": {"l": [0.0, 0], "r": [3.0, 0]},
+            "shape": {"open_knee_deg": [1.0, 40.0], "uneven_yaw_deg": 12.0, "uneven_track_cm": 4.0, "toe_step_at_strike_deg": [5.0, 5.0]},
+        })
+        found = set(check.faults(bad_row, 590.0, 3.75))
+        for code in (
+            "closure_cm", "closure_deg", "velocity_jump", "speed", "cadence",
+            "drift_l", "sole_low_l", "knee_l", "elbow_l", "elbow_arc_l",
+            "knee_snap_l", "swing_ankle_l", "swing_low_l", "hand_l", "forearm_l", "armlet_l",
+            "open_knee_deg", "uneven_yaw_deg", "uneven_track_cm", "toe_step_at_strike_deg",
+        ):
+            self.assertIn(code, found)
+
+        # Move fault branch
+        move_row = dict(clean_row, clip="JogStopAirL", loop=False)
+        del move_row["shape"]
+        move_row["move"] = {"hips_low_cm": 60.0, "brake_knee_deg": 20.0, "brake_step_deg": 25.0, "knee_off_foot_deg": 60.0, "stance_cm": 90.0}
+        self.assertEqual(len(check.faults(move_row, 0.0, 0.0)), 5)
+
+    def test_build_clips_quaternion_joins_jobs_and_cli(self):
+        # quaternion() across all 4 diagonal argmax cases (identity and 180 deg about X, Y, Z)
+        mats = np.stack([
+            np.eye(3),
+            rig_mod.about([1.0, 0.0, 0.0], 180.0),
+            rig_mod.about([0.0, 1.0, 0.0], 180.0),
+            rig_mod.about([0.0, 0.0, 1.0], 180.0),
+            rig_mod.about([1.0, 2.0, 3.0], 73.0),
+        ])
+        qs = build_clips.quaternion(mats)
+        np.testing.assert_allclose(np.linalg.norm(qs, axis=1), 1.0, atol=1e-7)
+        # Reconstruct rotation matrix from quaternion (x, y, z, w)
+        for m, (x, y, z, w) in zip(mats, qs):
+            rec = np.array([
+                [1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)],
+                [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)],
+                [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)],
+            ])
+            np.testing.assert_allclose(rec, m, atol=1e-6)
+
+        # joins(), facts(), treads(), and _job() error / export_error paths
+        met = build_clips.joins(self.studio, self.clips)
+        self.assertEqual(len(met), len(build_clips.JOINS_AT))
+        fact_doc = build_clips.facts(self.clips)
+        self.assertEqual(fact_doc["schemaVersion"], 1)
+        self.assertEqual(len(fact_doc["clips"]), len(self.clips))
+        self.assertEqual(len(build_clips.treads(self.clips["StairUpJog"], 0)), 51)
+
+        build_clips._start(str(self.work))
+        walk = self.clips["Walk"]
+        exp_dir = self.work / "exported"
+        exp_dir.mkdir(exist_ok=True)
+        walk_at = self.studio.rig.forward(walk.turn, walk.pelvis)
+        bad_len = exp_dir / "bad_len.npz"
+        np.savez(bad_len, turn=walk.turn[:5], at=walk_at[:5])
+        with self.assertRaisesRegex(ValueError, "should have"):
+            build_clips._job(walk, None, str(bad_len), 10)
+
+        perturbed_at = walk_at.copy()
+        perturbed_at[0, self.studio.rig.index["head"], 2] += 1.0
+        bad_err = exp_dir / "bad_err.npz"
+        np.savez(bad_err, turn=walk.turn, at=perturbed_at)
+        err_row = build_clips._job(walk, None, str(bad_err), 15)
+        self.assertGreater(err_row["export_error_cm"], 0.5)
+        self.assertIn("export_error", err_row["faults"])
+
+        # CLI main() run 1: --only StairUpJog --sheets --facts --fast (all output redirected to temp)
+        stage_dir = self.root / "stage"
+        facts_file = self.root / "HeroAnimation.json"
+        mini = {k: self.clips[k] for k in ("Idle", "StairUpJog")}
+        orig_draw = build_clips.draw
+        compact_draw = lambda st, cl, tr, at_a, p: orig_draw(st, cl, tr, at_a, p, count=2, views=("side", "front"))
+        buf1 = io.StringIO()
+        with (
+            contextlib.redirect_stdout(buf1),
+            mock.patch.object(build_clips, "SOURCE", self.bvh_src),
+            mock.patch.object(build_clips, "STAGE", stage_dir),
+            mock.patch.object(build_clips, "FACTS", facts_file),
+            mock.patch.object(build_clips, "ProcessPoolExecutor", _InlinePool),
+            mock.patch.object(build_clips, "draw", compact_draw),
+            mock.patch.object(build_clips.Studio, "clips", lambda _self: mini),
+            mock.patch.object(build_clips, "joins", lambda _s, _c: met[:2]),
+            mock.patch.object(sys, "argv", ["build_clips.py", "--work", str(self.work), "--only", "StairUpJog", "--sheets", "--facts", "--fast"]),
+        ):
+            rc1 = build_clips.main()
+        self.assertIn(rc1, (0, 1))
+        self.assertIn("StairUpJog", buf1.getvalue())
+        self.assertTrue((self.work / "poses" / "Idle.npz").is_file())
+        self.assertTrue((self.work / "sheets" / "StairUpJog.png").is_file())
+        self.assertTrue(facts_file.is_file())
+        written_facts = json.loads(facts_file.read_text(encoding="utf8"))
+        self.assertEqual(len(written_facts["clips"]), len(mini))
+
+        # Copy poses -> exported for --exported run (verifies clean rc == 0 and joints/report JSON)
+        for cname, cobj in mini.items():
+            np.savez(exp_dir / f"{cname}.npz", turn=cobj.turn, at=self.studio.rig.forward(cobj.turn, cobj.pelvis))
+
+        clean_measure = lambda *_a, **_kw: {
+            "clip": "Idle", "frames": 10, "drift_l_cm": 0.0, "drift_r_cm": 0.0,
+            "knee_l_deg": [10.0, 20.0], "knee_r_deg": [10.0, 20.0], "knee_l_snap_deg": 0.0, "knee_r_snap_deg": 0.0,
+            "hand_clear_cm": {"l": [5.0, 0], "r": [5.0, 0]}, "forearm_clear_cm": {"l": [5.0, 0], "r": [5.0, 0]},
+            "armlet_clear_cm": {"l": [5.0, 0], "r": [5.0, 0]}, "hair_clear_cm": {"l": [5.0, 0], "r": [5.0, 0]},
+            "swing_low_l_cm": 0.0, "swing_low_r_cm": 0.0, "pelvis_height_cm": [84.0, 86.0], "trunk_lean_deg": 1.0,
+            "faults": [],
+        }
+        buf2 = io.StringIO()
+        with (
+            contextlib.redirect_stdout(buf2),
+            mock.patch.object(build_clips, "SOURCE", self.bvh_src),
+            mock.patch.object(build_clips, "STAGE", stage_dir),
+            mock.patch.object(build_clips, "FACTS", facts_file),
+            mock.patch.object(build_clips, "ProcessPoolExecutor", _InlinePool),
+            mock.patch.object(build_clips, "_start", lambda _w: None),
+            mock.patch.object(build_clips, "_studio", self.studio),
+            mock.patch.object(build_clips, "Studio", lambda _w: self.studio),
+            mock.patch.object(self.studio, "clips", lambda: mini),
+            mock.patch.object(build_clips, "joins", lambda _s, _c: [{"clip": "Idle", "key": 0, "meets": "Idle", "phase": 0.0, "gap_cm": 2.5, "joint": "head"}]),
+            mock.patch.object(build_clips, "measure", clean_measure),
+            mock.patch.object(sys, "argv", ["build_clips.py", "--work", str(self.work), "--exported", "--fast"]),
+        ):
+            rc2 = build_clips.main()
+        self.assertEqual(rc2, 0)
+        self.assertIn("CLIPS 2 with faults 0", buf2.getvalue())
+        self.assertTrue((stage_dir / "joints.json").is_file())
+        self.assertTrue((stage_dir / "report.json").is_file())
+        joints_doc = json.loads((stage_dir / "joints.json").read_text(encoding="utf8"))
+        self.assertIn("StairUpJog", joints_doc["clips"])
+
+        # Oversized facts guard (> 64 KiB raises ValueError)
+        with (
+            contextlib.redirect_stdout(io.StringIO()),
+            mock.patch.object(build_clips, "SOURCE", self.bvh_src),
+            mock.patch.object(build_clips, "FACTS", facts_file),
+            mock.patch.object(build_clips, "ProcessPoolExecutor", _InlinePool),
+            mock.patch.object(build_clips, "_start", lambda _w: None),
+            mock.patch.object(build_clips, "_studio", self.studio),
+            mock.patch.object(build_clips, "Studio", lambda _w: self.studio),
+            mock.patch.object(self.studio, "clips", lambda: mini),
+            mock.patch.object(build_clips, "joins", lambda _s, _c: []),
+            mock.patch.object(build_clips, "measure", clean_measure),
+            mock.patch.object(build_clips, "facts", lambda _c: {"blob": "x" * 70000}),
+            mock.patch.object(sys, "argv", ["build_clips.py", "--work", str(self.work), "--only", "Idle", "--facts"]),
+        ):
+            with self.assertRaisesRegex(ValueError, "larger than 64 KiB"):
+                build_clips.main()
+
+
+if __name__ == "__main__":
+    unittest.main()

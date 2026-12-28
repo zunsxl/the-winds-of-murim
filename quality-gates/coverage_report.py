@@ -29,6 +29,7 @@ if __name__ == "__main__":
 _GIT_CONTEXT_ENV_KEYS = frozenset(
     {"GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_PREFIX", "GIT_COMMON_DIR", "COVERAGE_FILE"}
 )
+_COV_SUBPROC_STRIP_KEYS = _GIT_CONTEXT_ENV_KEYS | {"COVERAGE_PROCESS_START"}
 _TEST_PY_NAME_RE = re.compile(r"^(?:test_.*|.*_test)\.py$", re.IGNORECASE)
 
 CORE_COVERAGE_DIRS: Tuple[str, ...] = (
@@ -48,11 +49,27 @@ TOOLS_COVERAGE_DIRS: Tuple[str, ...] = (
     "tools/city",
     "tools/terrain",
     "tools/dcc",
+    "tools/dcc/hero/animation",
+    "tools/dcc/hero/character",
     "tools/ue_import",
     "tools/shuangjin/common",
     "tools/shuangjin/engine",
     "tools/shuangjin/survey",
     "tools/shuangjin/surface",
+)
+
+# Explicit headless suites inside mixed pure-Python/Blender directories.
+TOOLS_EXPLICIT_SUITES: Tuple[str, ...] = (
+    "tools/art/verify_release_notices.py",
+    "tools/test_phase2_tooling.py",
+    "tools/dcc/shuangjin_r2/test_r2_pure_cov.py",
+    "tools/dcc/shuangjin_r2/test_check_hair.py",
+    "tools/dcc/shuangjin_r2/test_check_head.py",
+    "tools/shuangjin/nature/test_nature_pure_cov.py",
+    "tools/shuangjin/nature/test_repair.py",
+    "tools/shuangjin/nature/test_planting.py",
+    "tools/shuangjin/infra/test_infra_pure_cov.py",
+    "tools/shuangjin/infra/test_forks.py",
 )
 
 # Dedicated tools/art suites (excludes legacy v0.2.20 city art regression sweeps
@@ -114,7 +131,7 @@ def discover_scoped_suites(repo: Path, group: str = "all") -> List[str]:
         for item in _discover_dir_tests(repo_resolved, "tools/art"):
             if not item.startswith(TOOLS_ART_PREFIX_EXCLUSION):
                 targets.append(item)
-        for extra in ("tools/art/verify_release_notices.py", "tools/test_phase2_tooling.py"):
+        for extra in TOOLS_EXPLICIT_SUITES:
             if (repo_resolved / extra).is_file():
                 targets.append(extra)
     return sorted(set(targets))
@@ -129,6 +146,10 @@ def _directory_bucket(rel_posix: str) -> str:
         return "quality-gates"
     if parts[0] == "tests":
         return "tests"
+    if parts[0] == "tools" and len(parts) >= 5 and parts[1] == "dcc" and parts[2] == "hero":
+        return "/".join(parts[:4])
+    if parts[0] == "tools" and len(parts) >= 4 and parts[1] == "dcc" and parts[2] == "shuangjin_r2":
+        return "/".join(parts[:3])
     if parts[0] == "tools" and len(parts) >= 4 and parts[1] == "shuangjin":
         return "/".join(parts[:3])
     if parts[0] == "tools" and len(parts) >= 3:
@@ -343,6 +364,56 @@ def _decode_stream(raw: Any) -> str:
     return str(raw or "")
 
 
+def _unavailable_summary(error: str) -> Dict[str, Any]:
+    return {
+        "available": False,
+        "error": error,
+        "total": {"files": 0, "statements": 0, "covered": 0, "missed": 0, "percent": 0.0},
+        "directories": [],
+        "files": [],
+    }
+
+
+def _sanitized_cov_env() -> Dict[str, str]:
+    """Build a clean environment for coverage CLI invocations (ignoring ambient COVERAGE_FILE)."""
+    return {k: v for k, v in os.environ.items() if k not in _COV_SUBPROC_STRIP_KEYS}
+
+
+def preflight_rcfile(repo: Path, rc_path: Path, timeout_sec: int = 15) -> Tuple[bool, str]:
+    """Verify coverage.py accepts rc_path and can start a trivial run before executing tests."""
+    try:
+        with tempfile.TemporaryDirectory(prefix="murim-cov-pf-") as pf_dir:
+            pf_root = Path(pf_dir)
+            pf_script = pf_root / "probe.py"
+            pf_script.write_text("x = 1\n", encoding="utf-8")
+            proc = subprocess.run(
+                [
+                    sys.executable,
+                    "-B",
+                    "-m",
+                    "coverage",
+                    "run",
+                    f"--rcfile={rc_path}",
+                    f"--data-file={(pf_root / '.cov').as_posix()}",
+                    str(pf_script),
+                ],
+                cwd=str(repo),
+                env=_sanitized_cov_env(),
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=timeout_sec,
+                check=False,
+                shell=False,
+            )
+    except (OSError, subprocess.SubprocessError) as exc:
+        return False, f"coverage preflight failed: {exc}"
+    if proc.returncode != 0:
+        return False, f"coverage preflight failed: {_extract_tail(proc.stdout, proc.stderr)}"
+    return True, ""
+
+
 def _run_suite_under_coverage(
     repo: Path,
     target_rel: str,
@@ -355,7 +426,7 @@ def _run_suite_under_coverage(
         f"--rcfile={rc_path}",
         "-m", "unittest", "discover", "-s", str(fp.parent), "-p", fp.name,
     ]
-    env = {k: v for k, v in os.environ.items() if k not in _GIT_CONTEXT_ENV_KEYS}
+    env = _sanitized_cov_env()
     existing_pp = env.get("PYTHONPATH")
     env["PYTHONPATH"] = os.pathsep.join([str(fp.parent), str(repo), *([existing_pp] if existing_pp else [])])
     env["COVERAGE_PROCESS_START"] = str(rc_path)
@@ -383,21 +454,12 @@ def combine_and_summarize(
     out_dir: Optional[Path] = None,
 ) -> Dict[str, Any]:
     """Combine parallel coverage shards and build the per-directory summary dict."""
-    subprocess.run(
-        [sys.executable, "-B", "-m", "coverage", "combine", f"--rcfile={rc_path}"],
-        cwd=str(repo),
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-        check=False,
-        shell=False,
-    )
-    with tempfile.TemporaryDirectory() as tmp:
-        json_path = Path(tmp) / "coverage.json"
-        proc = subprocess.run(
-            [sys.executable, "-B", "-m", "coverage", "json", f"--rcfile={rc_path}", "-o", str(json_path)],
+    cov_env = _sanitized_cov_env()
+    try:
+        comb = subprocess.run(
+            [sys.executable, "-B", "-m", "coverage", "combine", f"--rcfile={rc_path}"],
             cwd=str(repo),
+            env=cov_env,
             capture_output=True,
             text=True,
             encoding="utf-8",
@@ -405,24 +467,45 @@ def combine_and_summarize(
             check=False,
             shell=False,
         )
-        if proc.returncode != 0 or not json_path.is_file():
-            return {
-                "available": False,
-                "error": _extract_tail(proc.stdout, proc.stderr),
-                "total": {"files": 0, "statements": 0, "covered": 0, "missed": 0, "percent": 0.0},
-                "directories": [],
-                "files": [],
-            }
-        cov_data = json.loads(json_path.read_text(encoding="utf-8"))
+    except (OSError, subprocess.SubprocessError) as exc:
+        return _unavailable_summary(f"coverage combine failed: {exc}")
+    if comb.returncode != 0:
+        return _unavailable_summary(_extract_tail(comb.stdout, comb.stderr) or "coverage combine failed")
+
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            json_path = Path(tmp) / "coverage.json"
+            proc = subprocess.run(
+                [sys.executable, "-B", "-m", "coverage", "json", f"--rcfile={rc_path}", "-o", str(json_path)],
+                cwd=str(repo),
+                env=cov_env,
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                check=False,
+                shell=False,
+            )
+            if proc.returncode != 0 or not json_path.is_file():
+                return _unavailable_summary(_extract_tail(proc.stdout, proc.stderr))
+            cov_data = json.loads(json_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError, json.JSONDecodeError, subprocess.SubprocessError) as exc:
+        return _unavailable_summary(f"coverage json failed: {exc}")
+
+    if not isinstance(cov_data, dict):
+        return _unavailable_summary("coverage json payload was not a JSON object")
 
     summary = build_directory_summary(cov_data, repo)
     summary["available"] = True
     if out_dir is not None:
-        out_dir.mkdir(parents=True, exist_ok=True)
-        (out_dir / "coverage-summary.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
-        (out_dir / "coverage-report.txt").write_text(
-            format_directory_table(summary, show_files=True) + "\n", encoding="utf-8"
-        )
+        try:
+            out_dir.mkdir(parents=True, exist_ok=True)
+            (out_dir / "coverage-summary.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
+            (out_dir / "coverage-report.txt").write_text(
+                format_directory_table(summary, show_files=True) + "\n", encoding="utf-8"
+            )
+        except OSError as exc:
+            return _unavailable_summary(f"failed to write coverage artifacts to {out_dir}: {exc}")
     return summary
 
 

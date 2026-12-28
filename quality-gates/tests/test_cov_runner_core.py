@@ -1036,6 +1036,12 @@ class TestCoverageReportCoverage(unittest.TestCase):
             # Aggregation and formatting
             empty_sum = cr.build_directory_summary({"files": "not-dict"}, repo)
             self.assertEqual(empty_sum["total"]["percent"], 0.0)
+            self.assertEqual(cr._directory_bucket("tools/dcc/hero/animation/rig.py"), "tools/dcc/hero/animation")
+            self.assertEqual(cr._directory_bucket("tools/dcc/shuangjin_r2/engine/cameras.py"), "tools/dcc/shuangjin_r2")
+            with mock.patch.dict(os.environ, {"COVERAGE_FILE": "/ext/.cov", "COVERAGE_PROCESS_START": "/ext/.rc"}):
+                san = cr._sanitized_cov_env()
+            self.assertNotIn("COVERAGE_FILE", san)
+            self.assertNotIn("COVERAGE_PROCESS_START", san)
 
             summary = cr.build_directory_summary(_sample_cov_json(repo), repo)
             self.assertEqual(summary["total"]["files"], 8)
@@ -1135,12 +1141,55 @@ class TestCoverageReportCoverage(unittest.TestCase):
             self.assertEqual(res_err.status, "ERROR")
             self.assertEqual(res_err.returncode, 127)
 
-            # combine_and_summarize failure when coverage json exits non-zero
+            # preflight_rcfile PASS, config FAIL, and OSError
+            with mock.patch.object(
+                cr.subprocess, "run", return_value=subprocess.CompletedProcess(["py"], 0, stdout="", stderr="")
+            ):
+                self.assertEqual(cr.preflight_rcfile(repo, rcfile), (True, ""))
+            with mock.patch.object(
+                cr.subprocess, "run", return_value=subprocess.CompletedProcess(["py"], 1, stdout="", stderr="bad patch")
+            ):
+                ok_pf, err_pf = cr.preflight_rcfile(repo, rcfile)
+                self.assertFalse(ok_pf)
+                self.assertIn("bad patch", err_pf)
+            with mock.patch.object(cr.subprocess, "run", side_effect=OSError("no python")):
+                ok_os, err_os = cr.preflight_rcfile(repo, rcfile)
+                self.assertFalse(ok_os)
+                self.assertIn("no python", err_os)
+
+            # combine_and_summarize error paths: combine OSError, combine rc!=0, json rc!=0, bad JSON, non-dict, write OSError
+            with mock.patch.object(cr.subprocess, "run", side_effect=OSError("combine spawn")):
+                self.assertFalse(cr.combine_and_summarize(repo, rcfile)["available"])
+            comb_fail = subprocess.CompletedProcess(["py"], 1, stdout="", stderr="No data to combine")
+            with mock.patch.object(cr.subprocess, "run", return_value=comb_fail):
+                comb_bad = cr.combine_and_summarize(repo, rcfile)
+            self.assertFalse(comb_bad["available"])
+            self.assertIn("No data to combine", comb_bad["error"])
+
+            ok_comb = subprocess.CompletedProcess(["py"], 0, stdout="", stderr="")
             fail_json = subprocess.CompletedProcess(["py"], 1, stdout="", stderr="No data to report.")
-            with mock.patch.object(cr.subprocess, "run", return_value=fail_json):
+            with mock.patch.object(cr.subprocess, "run", side_effect=[ok_comb, fail_json]):
                 bad_sum = cr.combine_and_summarize(repo, rcfile)
             self.assertFalse(bad_sum["available"])
             self.assertIn("No data", bad_sum["error"])
+
+            def _write_json_payload(payload_text: str):
+                def _fake_run(cmd, **_kw):
+                    if "json" in cmd:
+                        Path(cmd[cmd.index("-o") + 1]).write_text(payload_text, encoding="utf-8")
+                    return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+                return _fake_run
+
+            with mock.patch.object(cr.subprocess, "run", side_effect=_write_json_payload("{bad")):
+                self.assertFalse(cr.combine_and_summarize(repo, rcfile)["available"])
+            with mock.patch.object(cr.subprocess, "run", side_effect=_write_json_payload("[1, 2]")):
+                self.assertFalse(cr.combine_and_summarize(repo, rcfile)["available"])
+            occupied = root / "occupied_out"
+            occupied.write_text("file", encoding="utf-8")
+            with mock.patch.object(cr.subprocess, "run", side_effect=_write_json_payload('{"files": {}}')):
+                occ_sum = cr.combine_and_summarize(repo, rcfile, out_dir=occupied)
+            self.assertFalse(occ_sum["available"])
+            self.assertIn("failed to write coverage artifacts", occ_sum["error"])
 
             # run_suites_with_coverage when coverage unavailable and parallel ThreadPoolExecutor path
             with mock.patch.object(cr, "coverage_available", return_value=False):
@@ -1222,6 +1271,26 @@ class TestCoverageReportCoverage(unittest.TestCase):
                 rc_unavail, _, err_unavail = _capture_cov_cli(["--repo", str(root), "--suites", "a.py"])
             self.assertEqual(rc_unavail, 2)
             self.assertIn("Coverage unavailable", err_unavail)
+
+    def test_repo_coveragerc_stays_below_windows_env_limit_and_preflights(self) -> None:
+        if not cr.coverage_available():
+            return
+        from coverage.config import read_coverage_config
+
+        with tempfile.TemporaryDirectory() as td:
+            tdp = Path(td)
+            deep_worktree = Path("C:/Users/example/.t3/worktrees/the-winds-of-murim/t3-0123456789abcdef-deep")
+            temp_rc_deep = cr._build_temp_rcfile(
+                REPO_ROOT / ".coveragerc", tdp / ".cov_deep", tdp / "deep.rc", repo=deep_worktree
+            )
+            cfg_deep = read_coverage_config(str(temp_rc_deep), warn=lambda *_a: None)
+            self.assertLess(len(cfg_deep.serialize()), 28000)
+
+            temp_rc_real = cr._build_temp_rcfile(
+                REPO_ROOT / ".coveragerc", tdp / ".cov_real", tdp / "real.rc", repo=REPO_ROOT
+            )
+            ok, err = cr.preflight_rcfile(REPO_ROOT, temp_rc_real)
+            self.assertTrue(ok, err)
 
 
 if __name__ == "__main__":

@@ -49,6 +49,8 @@ class _MemImg:
         self._arr = arr
         self.format = fmt
         self.info: Dict[str, Any] = {}
+        self.size = (int(arr.shape[1]), int(arr.shape[0]))
+        self.mode = "RGBA" if arr.ndim == 3 and arr.shape[2] == 4 else ("RGB" if arr.ndim == 3 else "L")
 
     def __enter__(self) -> "_MemImg":
         return self
@@ -2214,10 +2216,25 @@ class TestRunLintAndCli(unittest.TestCase):
             _save_png(root, d_pe.rel_path, np.zeros((16, 16), dtype=np.uint8), mode="L")
             _save_png(root, d_d.rel_path, np.full((16, 16, 3), 120, dtype=np.uint8))
             _save_png(root, d_n.rel_path, np.full((16, 16, 3), [128, 128, 255], dtype=np.uint8))
-            # 2048x2048 Detail atlas with an unfilled top gutter (non-_N/_D so LINT-ART-03 skips 4.2M pixel math)
+            # 2048x2048 Detail atlas with an unfilled top gutter (in-memory _MemImg avoids 12MB PNG write/parse)
             det_arr = np.full((2048, 2048, 3), 120, dtype=np.uint8)
             det_arr[:16, :, :] = 0
-            _save_png(root, d_aux.rel_path, det_arr, compress_level=1)
+            _save_png(root, d_aux.rel_path, np.full((16, 16, 3), 120, dtype=np.uint8))
+            real_img_open = lint_art.Image.open
+            real_inspect_png = lint_art.inspect_png
+
+            def open_with_aux(fp: Any, *args: Any, **kwargs: Any) -> Any:
+                if Path(fp).name == "T_SJ_Joinery_Aux.png":
+                    return _MemImg(det_arr)
+                return real_img_open(fp, *args, **kwargs)
+
+            def inspect_with_aux(fp: Path, *args: Any, **kwargs: Any) -> Any:
+                if fp.name == "T_SJ_Joinery_Aux.png":
+                    info = real_inspect_png(fp, *args, **kwargs)
+                    info.width = 2048
+                    info.height = 2048
+                    return info
+                return real_inspect_png(fp, *args, **kwargs)
             # T_SJ_Joinery_ORM (height 1024, width 16) + source _H
             _save_png(root, "ArtSource/Concepts_2D/Shuangjin/Detail/T_SJ_Joinery_H.png", np.full((1024, 16), 120, dtype=np.uint8), mode="L", compress_level=1)
             _save_png(root, d_orm.rel_path, np.full((1024, 16, 3), [120, 120, 0], dtype=np.uint8), compress_level=1)
@@ -2252,6 +2269,8 @@ class TestRunLintAndCli(unittest.TestCase):
             bad_aq = GateReport("AQ", "Art")
             bad_aq.add_finding("AQ-1", "HIGH", "x", "fail", "fix")
             with (
+                mock.patch.object(lint_art.Image, "open", side_effect=open_with_aux),
+                mock.patch.object(lint_art, "inspect_png", side_effect=inspect_with_aux),
                 mock.patch.object(lint_art, "load_effective_contract", return_value=(delivs, "", None)),
                 mock.patch.object(lint_art.sj, "load_catalog", return_value=catalog),
                 mock.patch.object(lint_art, "check_source_ledger", side_effect=ValueError("ledger boom")),
@@ -2296,6 +2315,8 @@ class TestRunLintAndCli(unittest.TestCase):
 
             # LINT-ART-11 with check_city_terrain succeeding so rebuilt & city_models loops execute fully
             with (
+                mock.patch.object(lint_art.Image, "open", side_effect=open_with_aux),
+                mock.patch.object(lint_art, "inspect_png", side_effect=inspect_with_aux),
                 mock.patch.object(lint_art, "load_effective_contract", return_value=(delivs, "", None)),
                 mock.patch.object(lint_art.sj, "load_catalog", return_value=catalog),
                 mock.patch.object(lint_art, "check_city_terrain", return_value=[]),
@@ -2323,6 +2344,8 @@ class TestRunLintAndCli(unittest.TestCase):
 
             # Catalog disagreement raises ValueError
             with (
+                mock.patch.object(lint_art.Image, "open", side_effect=open_with_aux),
+                mock.patch.object(lint_art, "inspect_png", side_effect=inspect_with_aux),
                 mock.patch.object(lint_art, "load_effective_contract", return_value=(delivs, "", None)),
                 mock.patch.object(lint_art.sj, "load_catalog", return_value={}),
             ):

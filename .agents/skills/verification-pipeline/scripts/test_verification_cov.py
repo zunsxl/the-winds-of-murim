@@ -667,6 +667,13 @@ class TestVerificationPipelineCoverage(unittest.TestCase):
 
         def fake_runner(_repo: Path, gates: list[str], *args: str, **_kw: Any) -> dict[str, Any]:
             seen_calls.append((list(gates), args))
+            if gates == ["test-impact"]:
+                # Verify stale coverage-summary.json was cleared before running test-impact.
+                self.assertFalse((cov_dir / "coverage-summary.json").exists())
+                (cov_dir / "coverage-summary.json").write_text(json.dumps(summary), encoding="utf-8")
+                ti_entry = _gate_entry("Test Impact")
+                ti_entry["checks"] = [{"check_id": "TI-3", "status": "PASS"}]
+                return {"gates": [ti_entry]}
             return {"gates": [_gate_entry(g) for g in gates]}
 
         trusted_dir = self.tmp / "trusted"
@@ -686,7 +693,8 @@ class TestVerificationPipelineCoverage(unittest.TestCase):
         self.assertIn("--coverage", ti_args)
         self.assertIn("--coverage-config", ti_args)
 
-        # Remaining budget < 15s returns synthetic blocked Test Impact without calling runner for test-impact.
+        # Remaining budget < 15s returns synthetic blocked Test Impact and never attaches stale coverage.
+        (cov_dir / "coverage-summary.json").write_text(json.dumps({"stale": True}), encoding="utf-8")
         with (
             mock.patch.object(flow, "run_gate_runner", side_effect=fake_runner),
             mock.patch.object(night, "merged_base", return_value=SHA_A),
@@ -694,6 +702,10 @@ class TestVerificationPipelineCoverage(unittest.TestCase):
         ):
             short_res = night.run_gates(self.pipe, self.repo, self.run, timeout_sec=10)
         self.assertEqual(short_res["gates"][-1]["decision"], "BLOCKED")
+        self.assertNotIn("coverage", short_res)
+        self.assertFalse(night._ti3_passed({"checks": "bad"}))
+        with mock.patch.object(Path, "unlink", side_effect=OSError("locked")):
+            night._clear_stale_coverage_summary(cov_dir)
 
     def test_merge_reports_prior_status_and_scoped_reverify_branches(self) -> None:
         f1 = {"check_id": "TI-1", "location": "t.py", "message": "fail", "severity": "HIGH"}
