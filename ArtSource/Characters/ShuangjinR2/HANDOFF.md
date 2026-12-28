@@ -1,6 +1,29 @@
-# Hand-off: refinement of the Shuangjin residents
+# Shuangjin refinement hand-off
 
-**Paused on 27 December 2026 at the owner's request.** The task was to refine the 15 unfinished residents of the [second pass](README.md) in line with the [character baseline](../../../docs/character-baseline.md). **3 of the 15 are accepted, 12 are left.** One of the 12, 07, has passed both reviews and lacks one small cure.
+## 28 December 2026 ? draft checkpoint
+
+Four revised residents are packed in this round. **07, 10, 13 and 14** passed two independent Blender reviews each. The earlier round accepted 01, 12 and 20. This leaves **eight of the original fifteen** awaiting acceptance. No production approval or waiver changed. Keep this study separate from the pinned first pass and the game.
+
+Read the [face review and Unreal comparison](FACES.md) alongside the [delivery table](README.md#state-of-every-person). The following changes are in source only. The previous exported models remain in the repository until the corresponding builds pass the same checks and two new independent readings.
+
+| Resident | Work to verify next |
+|---|---|
+| 02 Pilot | Rebuilt jaw, side locks, coil weights and sash tails. Inspect the cheek seam, both temples, the coil in rear views and sash clearance on steps 2 and 6. |
+| 04 Runner | Verify the dispatch, right hand, mantle and side lock under the ear together. |
+| 16 Escort | The trial closed the rear gap and measured zero leg exposure. A cheek pinch, closed-lid highlights and split scarf tails still need a clean review. Rebuild the latest cheek and lid settings. |
+| 17 Grower | The trial buried half the chest tie. Recheck the new arc against both shoulder ropes and the extended cuff in all six steps. Inspect the closed lids and preserve the uneven open smile. |
+| 19 Mender | Recheck the leaning tool case, feet, lip lining and fitted whisker roots. |
+| 21 Florist | Verify braid attachments and the temple and neck edges. |
+| 22 Attendant | The trial cleared the calves and reseated its roots. Inspect neck locks, moustache, collar and sleeves before accepting. |
+| 23 Signal keeper | Check the cape collar, sash top, ear and skin tone from both sides. |
+
+The first nine (03, 05, 06, 08, 09, 11, 15, 18 and 24) have new settings for review. Rebuild those files before claiming that their delivered roots, coat openings or faces are repaired. Water carrier 20 has additional shoulder and knot work in source. Heroine 25 remains the prior study. Her outfit, jewellery, hair ornaments and sandals stay locked.
+
+The four new deliveries use the same packed rigs as the two-reader comparisons. Each reduced FBX was checked again after correcting invalid corner normals. Poses and level measurements were compared with those before the normal repair. Long strides, overhead reaches, helper joints and production lighting remain open as described below and in the current table. Never subtract an unapproved slit from the 300 mm? stance and walk limit.
+
+## 27 December 2026 ? historical starting point
+
+The remaining sections preserve the incoming task list and decisions. Use the checkpoint above for present status.
 
 ![Eight residents before and after](previews/refined.webp)
 

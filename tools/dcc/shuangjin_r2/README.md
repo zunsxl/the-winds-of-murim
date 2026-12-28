@@ -1,11 +1,9 @@
 # Shuangjin cast, second pass
 
-> **State of 27 December 2026: work in progress, paused. Nothing here is in the game.** These are the tools and the settings of every person. The [models](../../../ArtSource/Characters/ShuangjinR2/README.md) are in the repository, finished or not, with the known faults of each.
+> **Draft study outside the game.** See the [current delivery table](../../../ArtSource/Characters/ShuangjinR2/README.md) and [hand-off](../../../ArtSource/Characters/ShuangjinR2/HANDOFF.md). The newer settings for some residents have not been accepted or packed.
 >
-> - **24 residents:** 12 are accepted (01 03 05 06 08 09 11 12 15 18 20 24), 12 are unfinished (02 04 07 10 13 14 16 17 19 21 22 23). Except for 07, the settings of the unfinished ones are newer than their models. The [hand-off](../../../ArtSource/Characters/ShuangjinR2/HANDOFF.md) says what is left for each.
-> - **Hua Yan (25):** built and checked in Blender, her locked outfit unchanged. Not tested in Unreal.
-> - **Not done:** Unreal tests of the final builds, independent reviews of the first nine, the review records and the assembled delivery.
-> - **Limits that wait for the owner.** The tools already use them, but they are not approved: hair roots up to 8 mm under the skin (standard: 1 mm), Hua Yan's locked costume without the stretch and sole limits, the hair shading, extra joints and 51 face shapes, legs that show in long strides, and the places in the walk named in `cast/09`, `cast/16` and `cast/24/seen.json`.
+> Hair roots must stay strictly below 1 mm on either side of the body. Check the entire visible area through clothing in stance and walk. Slit notes do not waive the 300 mm? limit. The [Unreal lab](engine/README.md) uses fixed study lighting.
+>
 > - **Not reproducible from here alone:** the bakes, hair solves and settled cloth live in `Saved/ShuangjinR2`. Several maps carry small paint repairs that are set in after the bake. A plain bake brings the old paint back, so run `setin_cure.py`, `setin_touch.py`, `setin_dye.py` and `setin_touch.py --edges` after it, in this order. The places stand in each `surface.json`.
 
 Brings the 24 residents and Hua Yan up to the **current baseline** ([character model minimum](../../../docs/character-model-standard.md), including its [raised floor](../../../docs/character-model-standard.md#raised-floor) and every [known limit](../../../docs/character-model-standard.md#known-limits-of-the-reference) it says a new candidate must fix) and works toward the *Phantom Blade Zero* **target baseline** ([character baseline](../../../docs/character-baseline.md), which holds the [target frames](../../../docs/character-baseline.md#target-frames) and [order of work](../../../docs/character-baseline.md#order-of-work); see [target and current baselines](../../../docs/decisions.md#target-and-current-baselines)). [Dark wuxia](../../../docs/decisions.md#character-direction) sets the look.
@@ -25,6 +23,17 @@ python -B "$t/sheet.py" out.jpg --columns 2 before.png after.png
 ```
 
 `--only` and `--skip` limit the stages. Give parallel tests their own `--folder` and `--scene`.
+
+### Check the face on the exported model
+
+```powershell
+python -B "$t/check_face_fit.py" --ids 7 10 13 14 --pitch 0.15
+python -B "$t/slot.py" blender face_views.py -- --ids 7 10 13 14 --folder faces
+```
+
+The first command casts rays through the final GLBs at rest and full blink. The second reopens packed rigs and writes matched views, camera data and hashes under `Saved/ShuangjinR2/review/faces`. Compare the performed pose against rest before changing a lid. Inspect the texture when a painted glint survives a closed blink. Review an open smile separately from closed-lip geometry.
+
+Run the full `check.py` after changing a packed rig. Keep its posed geometry for `check_seen.py`. The visibility report carries the hash of those poses. `check_record.py` reports incomplete evidence when separate model, clip or visibility measurements are missing or stale.
 
 ## Order and owners
 

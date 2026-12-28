@@ -14,37 +14,41 @@ The study covers clothing, hair, eyes, mouths, hands and work poses. The models 
 
 ## State of every person
 
-**Accepted** means that every measured check of the team passed and the coordinator accepted the pictures. For 01, 12 and 20 it also means that two reviewers, each new and without sight of any other verdict, found no serious fault. It is no approval under the [character model minimum](../../../docs/character-model-standard.md).
+**Reviewed** means the packed model passed technical checks and two independent Blender readings at ordinary viewing distance in the 28 December round. Earlier acceptance refers to the team?s 27 December record. Open production requirements remain in the [character model standard](../../../docs/character-model-standard.md).
 
-**New model** marks the eight that were built again on 27 December. For the others the model is the one from before, and "in the settings" means that repairs exist but no model has them yet.
+![Four reviewed models in the previous pose, revised pose and at rest](previews/face-study.webp)
+
+[All 25 face readings and matched Unreal evidence](FACES.md) ? [Rebuild queue](HANDOFF.md)
 
 | No. | Person | Key | State | Known faults of this build |
 |---|---|---|---|---|
-| 01 | Freight porter | `Porter` | **Accepted**, new model | None serious. One closed and one open shoe. In the test twist of the load rope, which no clip uses, the rope opens |
-| 02 | Lighter pilot | `Pilot` | Unfinished, new model | The wooden rope spike at the sash hangs from nothing: failed by both reviewers. Small: kinked straws at the right sleeve, a ragged colour edge on the left sandal. **Repaired in the settings, not built yet** |
-| 03 | Shipwright | `Shipwright` | **Accepted** | None known |
-| 04 | Den runner | `Runner` | Unfinished | A loose piece of fringe behind the hip, mantle through the right sleeve, the neckband ends on bare skin, a notch under the belt. The settings are far ahead, but the right hand is still an empty ring there |
-| 05 | Tea factor | `TeaFactor` | **Accepted** | In long strides a leg shows through the skirt |
-| 06 | Fish seller | `FishSeller` | **Accepted** | In long strides the legs show through the apron |
-| 07 | Skein dyer | `Dyer` | Unfinished, new model. **Passed two blind reviews** | The yarn skeins on the back are loops with visible corners, one reviewer sees them at 2 m. In long strides some leg shows through the skirt |
-| 08 | Dumpling cook | `Cook` | **Accepted** | In long strides a little leg shows |
-| 09 | Scales inspector | `Inspector` | **Accepted** | Painted patch with a hard edge under the nose. The leg stands in the open front slit in two steps |
-| 10 | Customs scribe | `Scribe` | Unfinished | None listed for this older build. The settings hold a better one that still fails: the left calf comes through the skirt in one walk step |
-| 11 | Yamen constable | `Constable` | **Accepted** | None known |
-| 12 | Guild broker | `Broker` | **Accepted**, new model | None serious. Small: the left sleeve bulges over its border, a band stands off the right sleeve. In long strides a leg shows |
-| 13 | Teahouse host | `TeaHost` | Unfinished, new model | A ragged strip of skin colour on the rim of the inner collar, beside the face: failed by both reviewers. **Repaired in the settings, not built yet**, together with the skirt behind the heel |
-| 14 | Lantern maker | `LanternMaker` | Unfinished | The inside of the raised left sleeve is painted as skin. **Much repaired in the settings, not built yet**: right shoulder, left cuff, tool pouch |
-| 15 | Martial instructor | `Instructor` | **Accepted** | None known |
-| 16 | Caravan escort | `Escort` | Unfinished, new model | A slot 6 cm wide stands open at the back of the under-skirt, and a small dark hole in the front slit: failed by both reviewers. **Repaired in the settings, not built yet.** The leg stands in the open front slit in the walk (983 mm², limit 300) |
-| 17 | Orchard grower | `Orchard` | Unfinished | Skin colour inside the light collar. In the settings: a new collar that is still broken at the nape, and the right carrying rope off the shoulder |
-| 18 | Weaver | `Weaver` | **Accepted** | In long strides the legs show through the skirt |
-| 19 | Pot mender | `Mender` | Unfinished, new model | A scrap of strap colour on the left toes, **repaired in the settings, not built yet**. The tool case leans off the apron. This build has seen no reviewer |
-| 20 | Water carrier | `WaterCarrier` | **Accepted**, new model | None serious. Two crumbs of cloth colour on the neck, old sculpted cords on the front of the left shoulder |
-| 21 | Offering florist | `Florist` | Unfinished | **Fails the hair check:** two roots of the braid stand 1.1 and 1.3 mm off the skin (allowed: under 1 mm). **Repaired in the settings, not built yet** |
-| 22 | Temple attendant | `Attendant` | Unfinished | The hanging sleeves cut through both arm bands, pale scraps at the tip of the right sleeve, a hard painted patch under the nose. All cured in the settings, but there both calves come through the under-skirt in the walk and a dark tuft of hair stands off the neck |
-| 23 | Signal keeper | `SignalKeeper` | Unfinished | The leather cord runs through the rolled collar. Skin colour on the cape collar. **Repaired in the settings, not built yet** |
-| 24 | Headland watchman | `Watchman` | **Accepted** | The leg stands in the open front slit in one step. In a long stride some of the coat lies over the lowest scales |
+| 01 | Freight porter | `Porter` | Accepted on 27 December | None serious. One closed and one open shoe. In the test twist of the load rope, which no clip uses, the rope opens |
+| 02 | Lighter pilot | `Pilot` | Previous delivery, settings ahead | The wooden rope spike at the sash hangs from nothing: failed by both reviewers. Small: kinked straws at the right sleeve, a ragged colour edge on the left sandal. **Repaired in the settings, not built yet** |
+| 03 | Shipwright | `Shipwright` | Previous delivery, settings ahead | None known |
+| 04 | Den runner | `Runner` | Previous delivery, settings ahead | A loose piece of fringe behind the hip, mantle through the right sleeve, the neckband ends on bare skin, a notch under the belt. The settings are far ahead, but the right hand is still an empty ring there |
+| 05 | Tea factor | `TeaFactor` | Previous delivery, settings ahead | In long strides a leg shows through the skirt |
+| 06 | Fish seller | `FishSeller` | Previous delivery, settings ahead | In long strides the legs show through the apron |
+| 07 | Skein dyer | `Dyer` | **Reviewed** | Rounded hanks and separated paddles. Close up, the bindings pinch and the fingers compress the silk. The long stride exposes trousers |
+| 08 | Dumpling cook | `Cook` | Previous delivery, settings ahead | In long strides a little leg shows |
+| 09 | Scales inspector | `Inspector` | Previous delivery, settings ahead | Painted patch with a hard edge under the nose. The leg stands in the open front slit in two steps |
+| 10 | Customs scribe | `Scribe` | **Reviewed** | The calf clears the coat on all six steps. A stiff shoulder, limited pleat motion and a narrow painted band inside the left collar remain |
+| 11 | Yamen constable | `Constable` | Previous delivery, settings ahead | None known |
+| 12 | Guild broker | `Broker` | Accepted on 27 December | None serious. Small: the left sleeve bulges over its border, a band stands off the right sleeve. In long strides a leg shows |
+| 13 | Teahouse host | `TeaHost` | **Reviewed** | Balanced eyelids and gaze, repaired collar and hem, thumbs on the rim and fingers underneath. Close up, the left cuff puckers and temple locks look too even |
+| 14 | Lantern maker | `LanternMaker` | **Reviewed** | Restored brow coverage, repaired shoulder and cuff and seated the tool pouch. A wrist mark and blunt knot roots remain up close. Long right stride exposes trousers |
+| 15 | Martial instructor | `Instructor` | Previous delivery, settings ahead | None known |
+| 16 | Caravan escort | `Escort` | Previous delivery, settings ahead | A slot 6 cm wide stands open at the back of the under-skirt, and a small dark hole in the front slit: failed by both reviewers. **Repaired in the settings, not built yet.** The leg stands in the open front slit in the walk (983 mm², limit 300) |
+| 17 | Orchard grower | `Orchard` | Previous delivery, settings ahead | Skin colour inside the light collar. In the settings: a new collar that is still broken at the nape, and the right carrying rope off the shoulder |
+| 18 | Weaver | `Weaver` | Previous delivery, settings ahead | In long strides the legs show through the skirt |
+| 19 | Pot mender | `Mender` | Previous delivery, settings ahead | A scrap of strap colour on the left toes, **repaired in the settings, not built yet**. The tool case leans off the apron. This build has seen no reviewer |
+| 20 | Water carrier | `WaterCarrier` | Previous delivery, settings ahead | None serious. Two crumbs of cloth colour on the neck, old sculpted cords on the front of the left shoulder |
+| 21 | Offering florist | `Florist` | Previous delivery, settings ahead | **Fails the hair check:** two roots of the braid stand 1.1 and 1.3 mm off the skin (allowed: under 1 mm). **Repaired in the settings, not built yet** |
+| 22 | Temple attendant | `Attendant` | Previous delivery, settings ahead | The hanging sleeves cut through both arm bands, pale scraps at the tip of the right sleeve, a hard painted patch under the nose. All cured in the settings, but there both calves come through the under-skirt in the walk and a dark tuft of hair stands off the neck |
+| 23 | Signal keeper | `SignalKeeper` | Previous delivery, settings ahead | The leather cord runs through the rolled collar. Skin colour on the cape collar. **Repaired in the settings, not built yet** |
+| 24 | Headland watchman | `Watchman` | Previous delivery, settings ahead | The leg stands in the open front slit in one step. In a long stride some of the coat lies over the lowest scales |
 | 25 | Hua Yan | `HuaYan` | Built, reviews open | An older build showed dark spots at the inner eye corners in Unreal when her head turns. The cause is unknown, and this build has not been opened there |
+
+Earlier cast study, before the 28 December changes
 
 ![Faces of all 24 residents](previews/faces.webp)
 
@@ -52,7 +56,7 @@ The study covers clothing, hair, eyes, mouths, hands and work poses. The models 
 
 These builds go past limits that only the owner can waive.
 
-- **Hair roots** lie up to 8 mm under the skin (allowed: 1 mm). None of the first nine goes deeper than 6.0 mm. The eight new models keep the limit, at most 0.93 mm.
+- **Hair roots** must stay under 1 mm on both sides of the body. The four reviewed revisions meet this limit. Other deliveries include deeper roots, including Hua Yan?s separate hair cards.
 - **Extra joints:** 91 to 106 instead of 89, for hanging cloth and cords.
 - **Hair shading** of our own instead of the engine's hair model.
 - **Hua Yan's locked outfit** stretches more than allowed in the crouch and the reach, and her left sandal stands 1.9 mm off the ground. Both come from the approved source.
@@ -71,9 +75,9 @@ Names follow `SK_SJ2_<No.>_<Key>`. Fetch them with Git LFS, about 8 GB in all. `
 | [Tools](../../../tools/dcc/shuangjin_r2/README.md) | The scripts and the settings of every person |
 
 - The clips are test clips: standing, walking, raising the arms. The watchman and Hua Yan also have a short acting clip.
-- The settings under `tools/` are newer than the models of 02, 04, 10, 13, 14, 16, 17, 19, 21, 22 and 23. Those of 01, 07, 12 and 20 match their models.
+- The [hand-off](HANDOFF.md) distinguishes settings ahead of their packed models from reviewed deliveries.
 - Cloth settles a little differently on another computer. To prove a rebuild equal, build on the computer that built the model. The [hand-off](HANDOFF.md#before-a-delivery) lists which one that was.
-- 05, 10, 17, 18, 21 and 23 were built before the hair step had a fixed order. Building them again can cut skin and cloth differently at single places.
+- Some earlier builds predate the fixed order of hair operations. Rebuilding them can shift individual skin and cloth cuts.
 - In Hua Yan's `.blend` only leftover folder names were wiped after the checks. Her report carries the new hash.
 
 ## Rights
