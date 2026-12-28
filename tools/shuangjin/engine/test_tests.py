@@ -28,7 +28,7 @@ class AutomationRun(unittest.TestCase):
             source.write_text("\n".join(f'IMPLEMENT_SIMPLE_AUTOMATION_TEST(F{i}, "{n}",\n  Flags)' for i, n in enumerate(NAMES))
                               + '\nIMPLEMENT_SIMPLE_AUTOMATION_TEST(FS, "MurimTools.Sheet",\n  Flags | EAutomationTestFlags::NonNullRHI)')
 
-            def editor(cmd, cwd, stdin, stdout, stderr, check):
+            def editor(cmd, cwd, stdin, stdout, stderr, check, **_kwargs):
                 stdout.write(text)
                 return SimpleNamespace(returncode=code)
 
@@ -39,9 +39,17 @@ class AutomationRun(unittest.TestCase):
                 return runner.main(), out.getvalue()
 
     def test_a_complete_run_passes(self):
+        import os
+        import subprocess
+
         code, text = self.run_with(log())
         self.assertEqual(code, 0, text)
         self.assertIn("3 passed, 0 failed, exit 0", text)
+        if os.name == "nt":
+            self.assertEqual(
+                self.editor.call_args.kwargs["creationflags"],
+                subprocess.BELOW_NORMAL_PRIORITY_CLASS | subprocess.CREATE_NO_WINDOW,
+            )
 
     def test_source_that_was_never_compiled_cannot_pass(self):
         code, text = self.run_with(log(), stale=["Source changed since the editor modules were compiled"])

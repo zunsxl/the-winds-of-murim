@@ -397,10 +397,10 @@ def motion(names):
         for suffix in ("clip.json", "route.json"):
             (HOOK_OUT / f"XC-{name}.{suffix}").unlink(missing_ok=True)
     code = launch([MAP, "-game", f"-PlaytestScript={path.relative_to(ROOT).as_posix()}", "-ForceSeed=20260101",
-                   "-MurimPlaytestIni=Saved/Playtest/crossings_motion.ini", "-RenderOffscreen", "-Windowed", "-ResX=1280",
-                   "-ResY=720", "-ForceRes", "-nosound", "-unattended", "-usefixedtimestep", "-fps=30", "-Deterministic",
-                   "-devlog", "-stdout", "-FullStdOutLogOutput"], "capture-motion.log", {},
-                  success="Playtest script finished: PASS")
+                   "-MurimPlaytestIni=Saved/Playtest/crossings_motion.ini", "-RenderOffscreen", "-MurimNoCursorWarp",
+                   "-Windowed", "-ResX=1280", "-ResY=720", "-ForceRes", "-nosound", "-nosplash", "-unattended",
+                   "-usefixedtimestep", "-fps=30", "-Deterministic", "-devlog", "-stdout", "-FullStdOutLogOutput"],
+                  "capture-motion.log", {}, success="Playtest script finished: PASS")
     if code:
         print("Motion script failed. Its frames stay in", HOOK_OUT)
         return code
@@ -637,10 +637,10 @@ def capture(views, conditions, preset, extra, prepend_scripts=()):
     write(ROOT / "Saved/Crossings/build.json", build)
     run_id = uuid.uuid4().hex
     code = launch([MAP, "-game", source, "-ForceSeed=20260101",
-                   f"-MurimPlaytestIni=Saved/Playtest/crossings_{preset}.ini", "-RenderOffscreen", "-Windowed",
-                   f"-ResX={width}", f"-ResY={height}", "-ForceRes", "-nosound", "-unattended", "-usefixedtimestep",
-                   "-fps=30", "-Deterministic", "-devlog", "-stdout", "-FullStdOutLogOutput",
-                   f"-PlaytestRunId={run_id}", *extra],
+                   f"-MurimPlaytestIni=Saved/Playtest/crossings_{preset}.ini", "-RenderOffscreen",
+                   "-MurimNoCursorWarp", "-Windowed", f"-ResX={width}", f"-ResY={height}", "-ForceRes", "-nosound",
+                   "-nosplash", "-unattended", "-usefixedtimestep", "-fps=30", "-Deterministic", "-devlog", "-stdout",
+                   "-FullStdOutLogOutput", f"-PlaytestRunId={run_id}", *extra],
                   f"capture-{preset}.log", {}, success="Playtest script finished: PASS")
     folder.mkdir(parents=True, exist_ok=True)
     if code or build != build_facts():

@@ -209,13 +209,22 @@ def launch(args: list[str], log_name: str, env: dict[str, str], success: str = "
         strip_editor_litter()
 
 
+def background_subprocess_kwargs() -> dict[str, int]:
+    """Return Windows creationflags so background engine launches never flash a console window."""
+    if os.name != "nt":
+        return {}
+    flags = getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0) | getattr(subprocess, "CREATE_NO_WINDOW", 0)
+    return {"creationflags": flags} if flags else {}
+
+
 def run_editor(args: list[str], log_name: str, env: dict[str, str], success: str) -> int:
     log_path = LOGS / log_name
     cmd = [sys.executable, str(ROOT / "tools/shuangjin/common/dcc.py"), "ue", *args]
     failed, done = [], not success
     with log_path.open("w", encoding="utf-8", errors="replace") as log, subprocess.Popen(
             cmd, cwd=ROOT, env={**os.environ, **env}, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace") as proc:
+            stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace",
+            **background_subprocess_kwargs()) as proc:
         for line in proc.stdout:
             log.write(line)
             if any(mark in line for mark in ERROR_MARKS):

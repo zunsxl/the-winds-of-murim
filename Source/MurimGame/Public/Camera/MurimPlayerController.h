@@ -41,6 +41,12 @@ public:
 
 	/** Exposed for deterministic T-ENG-03/04/10 tests & playtest harness. */
 	void SimulateApplicationFocusChanged(bool bIsFocused);
+	/** True when an OS focus-loss event should be ignored (rendering offscreen). */
+	static bool ShouldIgnoreOsApplicationActivationChange(bool bIsFocused, bool bRenderingOffScreen);
+#if !UE_BUILD_SHIPPING
+	/** Test helper verifying offscreen OS focus isolation without mutating global Slate state. */
+	void SimulateOsApplicationFocusChangedForTest(bool bIsFocused, bool bRenderingOffScreen);
+#endif
 	void InjectSyntheticKeyAxis(int32 Forward, int32 Right, int32 Up, bool bShift = false, bool bAlt = false);
 	void InjectSyntheticMouseLook(const FVector2D& RawCounts);
 	void InjectSyntheticWheelSteps(float Steps);
@@ -97,6 +103,7 @@ private:
 	void TickHero();
 	void TickGhostCamera(float DeltaTime);
 
+	void HandleOsApplicationActivationChanged(bool bIsFocused);
 	void HandleApplicationActivationChanged(bool bIsFocused);
 	void HandleViewportResized(FViewport* InViewport, uint32 ResizeFlags);
 

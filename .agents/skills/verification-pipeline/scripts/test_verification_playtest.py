@@ -817,6 +817,43 @@ class AuditTests(TempCase):
         self.assertIn("immediately while the playtest runs", brief)
         self.assertIn("`skipped`", brief)
 
+    def test_background_launch_flags_and_nosplash_walk(self) -> None:
+        import os
+
+        if os.name == "nt":
+            self.assertEqual(
+                vp._windows_background_kwargs(),
+                {"creationflags": subprocess.BELOW_NORMAL_PRIORITY_CLASS | subprocess.CREATE_NO_WINDOW},
+            )
+            with mock.patch.object(vp.subprocess, "Popen") as popen:
+                popen.return_value.wait.return_value = 0
+                code, _ = vp.run_logged(["echo"], self.tmp, self.tmp / "run.log", vp.Clock(1))
+            self.assertEqual(code, 0)
+            self.assertEqual(
+                popen.call_args.kwargs["creationflags"],
+                subprocess.BELOW_NORMAL_PRIORITY_CLASS | subprocess.CREATE_NO_WINDOW,
+            )
+        else:
+            self.assertEqual(vp._windows_background_kwargs(), {})
+
+        self.write(self.checkout / "Content/Data/HeroMovement.json", json.dumps(HERO))
+        self.write(self.checkout / "Content/Data/HeroCamera.json", json.dumps(CAMERA))
+        seen_args: list[list[str]] = []
+
+        def fake_launch(_game: Any, _name: str, command: list[str], _log: str) -> tuple[str, list[dict[str, Any]]]:
+            seen_args.append(json.loads(command[command.index("-c") + 2]))
+            return DONE, []
+
+        with (
+            mock.patch.object(vp, "launch", side_effect=fake_launch),
+            mock.patch.object(vp, "_collect_walk", return_value=([], [], {})),
+        ):
+            vp.play_walk(self.game)
+        self.assertEqual(len(seen_args), 1)
+        self.assertIn("-RenderOffscreen", seen_args[0])
+        self.assertIn("-MurimNoCursorWarp", seen_args[0])
+        self.assertIn("-nosplash", seen_args[0])
+
 
 if __name__ == "__main__":
     unittest.main()
