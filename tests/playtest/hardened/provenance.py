@@ -15,6 +15,7 @@ from tests.playtest.hardened.image_metrics import compute_sha256
 
 SHA256_HEX_RE = re.compile(r"^[0-9a-f]{64}$")
 CITY_MAP_REL = "Content/Maps/L_ShuangjinCrossings.umap"
+CITY_DETAIL_MAP_REL = "Content/Maps/L_ShuangjinCrossings_Detail.umap"
 CITY_ASSET_FOLDERS: Tuple[str, ...] = (
     "Shuangjin",
     "Core",
@@ -103,6 +104,9 @@ def compute_content_digests(repo_root: Path) -> Optional[Dict[str, str]]:
         return None
 
     paths: List[Path] = [map_path, uproject_path, *(p for p in config_dir.rglob("*.ini") if p.is_file())]
+    detail_path = repo_root / CITY_DETAIL_MAP_REL
+    if detail_path.is_file():
+        paths.append(detail_path)
     for folder in CITY_ASSET_FOLDERS:
         root_folder = repo_root / "Content" / folder
         if root_folder.is_dir():

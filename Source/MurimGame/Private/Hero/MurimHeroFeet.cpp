@@ -1121,7 +1121,10 @@ void FMurimHeroFeet::Stand(FFoot& Foot) const
 	Foot.Goal.UnderToesCm = Foot.Goal.UnderHeelCm = FMurimHeroFootGoal::NoGround;
 	Foot.Goal.Load = 1.0;
 	Foot.ExtraLiftCm = Foot.ExtraLiftSpeed = 0.0;
-	Foot.bSettled &= !Foot.Search.bLooking; // Down before it had found its place, so it steps once more
+	// Down before it had found its place, so it steps once more. The same goes for one that came down too deep before
+	// she was at rest, because only then does it look for a place on the ledge.
+	const bool bKeeps = Foot.bOnLedge || IsFitForRest(Foot.Goal.Print.BallCm, Foot.bOnGround);
+	Foot.bSettled &= bKeeps && !Foot.Search.bLooking;
 	Foot.bHeld = Foot.bKnown = Foot.bMakesRoom = Foot.Search.bLooking = false;
 }
 

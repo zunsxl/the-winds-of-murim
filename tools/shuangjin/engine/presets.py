@@ -275,6 +275,57 @@ def last_sweep(build):
     return None
 
 
+def clear_raw(names):
+    """Remove what an earlier run left in the hook's folder, so that only new frames can be judged."""
+    for name in names:
+        raw = capture.HOOK_OUT / name
+        raw.unlink(missing_ok=True)
+        if raw.suffix == ".png":
+            raw.with_suffix(".meta.json").unlink(missing_ok=True)
+
+
+def play(path, run_id, sweep, log_name):
+    # RequestQuit can exit with status zero even when an in-game graphics assertion failed.
+    return launch([capture.MAP, "-game", f"-PlaytestScript={path.relative_to(ROOT).as_posix()}", "-ForceSeed=20260101",
+                   f"-PlaytestRunId={run_id}",
+                   f"-MurimPlaytestIni=Saved/Playtest/crossings_{sweep.stem}.ini", "-RenderOffscreen",
+                   "-MurimNoCursorWarp", "-Windowed", f"-ResX={SIZE[0]}", f"-ResY={SIZE[1]}", "-ForceRes", "-nosound",
+                   "-nosplash", "-unattended", "-usefixedtimestep", "-fps=30", "-Deterministic", "-devlog", "-stdout",
+                   "-FullStdOutLogOutput"],
+                  log_name, {}, success="Playtest script finished: PASS")
+
+
+def check_run(measurements, span, log_name, build):
+    """Faults of the run itself: the control's length, the map, the game's own assertions and the build under it."""
+    faults = []
+    if span:
+        measurements.update(presetSweepFrames=span)
+        if not measurements["elapsedFrames"] or abs(measurements["elapsedFrames"] / span - 1) > .05:
+            faults.append(f"control spans {measurements['elapsedFrames']} frames against {span} in PT-35, no fair comparison")
+    log_path = LOGS / log_name
+    log = log_path.read_text(encoding="utf-8", errors="replace") if log_path.is_file() else ""
+    loaded = any(line.endswith(f"Load map complete {capture.MAP}") for line in log.splitlines())
+    if not loaded or "Playtest script finished: FAIL" in log or "Playtest script finished: PASS" not in log:
+        faults.append("map load or in-game assertions failed")
+    if capture.build_facts() != build:
+        faults.append("build changed during the preset check")
+    return faults
+
+
+def publish(folder, sweep, report, build):
+    """Move the accepted frames to their folder, each with its record, then write the report and the board."""
+    folder.mkdir(parents=True, exist_ok=True)
+    moved = []
+    for index, preset in ((SETTLED, "Low"), *enumerate(sweep.order)):
+        for view in SUBJECTS:
+            raw = capture.HOOK_OUT / frame(index, view, sweep)
+            moved.append(raw.replace(folder / raw.name))
+            capture.record(moved[-1], raw.with_suffix(".meta.json"), view, "noon", preset.lower(), build)
+    capture.write(folder / sweep.report, report)
+    capture.sheet(moved, ROOT / f"Saved/Previews/engine/{sweep.stem}.jpg", columns=len(SUBJECTS), width=800)
+    return moved
+
+
 def main(argv=()) -> int:
     from tools.shuangjin.engine.audit_evidence import BUILD_KEYS
 
@@ -307,33 +358,12 @@ def main(argv=()) -> int:
     plan = script(sweep, max(0, (span or 0) - VISIT_FRAMES * (len(sweep.order) - 1)))
     capture.write(path, plan)
     run_id = uuid.uuid4().hex
-    for name in plan["evidence"]:
-        raw = capture.HOOK_OUT / name
-        raw.unlink(missing_ok=True)
-        if raw.suffix == ".png":
-            raw.with_suffix(".meta.json").unlink(missing_ok=True)
-    # RequestQuit can exit with status zero even when an in-game graphics assertion failed.
-    code = launch([capture.MAP, "-game", f"-PlaytestScript={path.relative_to(ROOT).as_posix()}", "-ForceSeed=20260101",
-                   f"-PlaytestRunId={run_id}",
-                   f"-MurimPlaytestIni=Saved/Playtest/crossings_{sweep.stem}.ini", "-RenderOffscreen",
-                   "-MurimNoCursorWarp", "-Windowed", f"-ResX={SIZE[0]}", f"-ResY={SIZE[1]}", "-ForceRes", "-nosound",
-                   "-nosplash", "-unattended", "-usefixedtimestep", "-fps=30", "-Deterministic", "-devlog", "-stdout",
-                   "-FullStdOutLogOutput"],
-                  log_name, {}, success="Playtest script finished: PASS")
+    clear_raw(plan["evidence"])
+    code = play(path, run_id, sweep, log_name)
     measurements = dict(schemaVersion=1, checkId=sweep.check, runId=run_id, build=build, exitCode=code,
                         evidence=evidence)
     faults = validate(run_id, sweep, measurements=measurements)
-    if span:
-        measurements.update(presetSweepFrames=span)
-        if not measurements["elapsedFrames"] or abs(measurements["elapsedFrames"] / span - 1) > .05:
-            faults.append(f"control spans {measurements['elapsedFrames']} frames against {span} in PT-35, no fair comparison")
-    log_path = LOGS / log_name
-    log = log_path.read_text(encoding="utf-8", errors="replace") if log_path.is_file() else ""
-    loaded = any(line.endswith(f"Load map complete {capture.MAP}") for line in log.splitlines())
-    if not loaded or "Playtest script finished: FAIL" in log or "Playtest script finished: PASS" not in log:
-        faults.append("map load or in-game assertions failed")
-    if capture.build_facts() != build:
-        faults.append("build changed during the preset check")
+    faults += check_run(measurements, span, log_name, build)
     if code or faults:
         failure = ROOT / f"Saved/Crossings/{sweep.stem}-failure-{run_id}.json"
         capture.write(failure, dict(measurements, status="FAIL", faults=faults))
@@ -345,15 +375,7 @@ def main(argv=()) -> int:
     report = read_evidence(capture.HOOK_OUT / sweep.report, run_id, sweep)
     status = "DIAGNOSTIC" if sweep.diagnostic or args.diagnostic else "PASS"
     report.update(measurements, status=status)
-    folder.mkdir(parents=True, exist_ok=True)
-    moved = []
-    for index, preset in ((SETTLED, "Low"), *enumerate(sweep.order)):
-        for view in SUBJECTS:
-            raw = capture.HOOK_OUT / frame(index, view, sweep)
-            moved.append(raw.replace(folder / raw.name))
-            capture.record(moved[-1], raw.with_suffix(".meta.json"), view, "noon", preset.lower(), build)
-    capture.write(folder / sweep.report, report)
-    capture.sheet(moved, ROOT / f"Saved/Previews/engine/{sweep.stem}.jpg", columns=len(SUBJECTS), width=800)
+    moved = publish(folder, sweep, report, build)
     print(f"{sweep.check} {status}: {len(moved)} frames, game exit {code}. Report in {folder / sweep.report}")
     return 0
 
