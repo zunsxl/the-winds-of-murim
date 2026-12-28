@@ -1,0 +1,4 @@
+*.tsv -text
+*-first.md -text whitespace=cr-at-eol
+*-assessment.md -text whitespace=cr-at-eol
+**/*__*.json -text
