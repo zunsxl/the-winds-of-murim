@@ -99,18 +99,23 @@ def timber_dark():
 def timber_worn():
     t = Tile("Timber_Worn", 2048, (1.2, 2.4))
     g = grain(t, 171, 3)
-    split, shoulder = checking(t, g, 107)
+    split, shoulder = checking(t, g, 150)
     # Open, sun-grey early wood between the denser, warmer ribs. Handling polishes the latter first.
     air = t.noise(.22, .04, 1.05, stretch=3)
-    silver = sat(.48 + .108 * g["ribbon"] + .088 * air + .082 * g["fib"])
-    grain_height = .00016 * g["late"] + .000048 * g["fib"] - .000115 * g["pores"]
-    h = grain_height * (.62 + .57 * silver) + .00021 * g["curl"] - .00078 * shoulder - .0004 * g["shake"]
+    silver = sat(.55 + .055 * g["ribbon"] + .045 * air + .085 * g["fib"])
+    grain_height = .00052 * g["late"] + .00015 * g["fib"] - .00029 * g["pores"]
+    h = grain_height * (.62 + .57 * silver) + .00021 * g["curl"] - .0024 * shoulder - .0004 * g["shake"]
     h += .00022 * t.noise(.16, .032, 1.3, stretch=3)
-    c = mix(rgb(.118, .073, .041), rgb(.179, .163, .138), silver)
-    c = mix(c, rgb(.067, .042, .026), sat(.39 * g["late"] + .27 * g["pores"] + .60 * g["core"]))
-    c *= 1 - .48 * split[..., None]
+    c = mix(rgb(.112, .083, .058), rgb(.181, .165, .142), silver)
+    c = mix(c, rgb(.067, .042, .026), sat(.50 * g["late"] + .33 * g["pores"] + .60 * g["core"]))
+    c *= 1 - .64 * split[..., None]
     rough = .724 + .14 * silver - .092 * g["late"] + .06 * g["pores"] + .12 * split + .019 * g["fib"]
-    save(t, c, h - .0027 * split, sat(rough), normal=t.normal(h), ao=t.ao(h, (.003, .010), 1.2) * (1 - .45 * split))
+    # Walls of a check steeper than about 16 degrees catch a lamp hung behind the board. Round them off there.
+    n = t.normal(h)
+    lean = .29 * np.tanh(n[..., :2] / n[..., 2:] / .29)
+    n = np.dstack([lean, np.ones_like(h)])
+    n /= np.linalg.norm(n, axis=-1, keepdims=True)
+    save(t, c, h - .0027 * split, sat(rough), normal=n, ao=t.ao(h, (.003, .010), 1.2) * (1 - .45 * split))
 
 
 def timber_pale():

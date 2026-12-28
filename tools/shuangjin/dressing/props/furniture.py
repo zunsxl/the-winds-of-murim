@@ -10,10 +10,10 @@ from tools.shuangjin.dressing.kit import *  # noqa: F403
 F = "Furniture"
 
 
-def _pin(m, x, y, z, mat, r=.009, inward=False):
-    """Proud end of a drawbore pin on the outside face of a joint."""
+def _pin(m, x, y, z, mat, r=.009, inward=False, n=None):
+    """Proud end of a drawbore pin on the outside face of a joint. n: sides, for pins met at reading distance."""
     s = math.copysign(1, y) * (-1 if inward else 1)
-    m.cylinder((x, y - s * .006, z), (x, y + s * .003, z), r, r * .86, 5 if r < .008 else 7, mat, color=(.31, .72, 0, 1))
+    m.cylinder((x, y - s * .006, z), (x, y + s * .003, z), r, r * .86, n or (5 if r < .008 else 7), mat, color=(.31, .72, 0, 1))
 
 
 def _knee(m, x, y, z, mat, run=.145, drop=.065):
@@ -43,27 +43,28 @@ def _key(m, x, y, z, mat):
     m.add(vertices, faces, mat, color=HAND, grain=(1, 0, 0))
 
 
-def _panel(m, x, y, z, w, h, relief=.022):
-    """Beaded bolection, mitred around eight corners. Continuous highlights follow the stepped rebate."""
+def _panel(m, x, y, z, w, h, relief=.022, back=.018):
+    """Raised field in a bolection moulding, w by h over all and mitred square at the four corners.
+    y is the face of the field. The moulding laps the field's edges and returns `back` behind its face, onto the board it stands on."""
+    lap = .003
+    m.box((x, y + back / 2, z), (w - 2 * lap, back, h - 2 * lap), WORN, 0, 0, IN, (0, 0, 1))
     vertices, faces, colours, uv = [], [], [], []
     previous = None
     depth = 0.
-    for inset, rise, wear in ((0., -.006, .13), (.004, .46, .18), (.014, .5, .25), (.020, 1., .66),
-                              (.031, 1., .49), (.036, .8, .34), (.040, -.004, .11)):
+    for inset, out, wear in ((0., -back, .10), (0., .32 * relief, .14), (.004, .46 * relief, .18), (.014, .5 * relief, .25),
+                             (.020, relief, .66), (.031, relief, .49), (.036, .8 * relief, .34), (.040, -.004, .11)):
         a, b = w / 2 - inset, h / 2 - inset
-        corner = .06 - .58 * inset
-        outline = [(-a + corner, -b), (a - corner, -b), (a, -b + corner), (a, b - corner),
-                   (a - corner, b), (-a + corner, b), (-a, b - corner), (-a, -b + corner)]
+        outline = [(-a, -b), (a, -b), (a, b), (-a, b)]
         offset = len(vertices)
-        yy = y - (rise * relief if rise > 0 else rise)
+        yy = y - out
         vertices.extend((x + u, yy, z + v) for u, v in outline)
         colours.extend((.28 - .3 * wear, wear, 0, 1) for _ in outline)
         if previous:
             step = math.hypot(inset - last, yy - py)
-            for i in range(8):
-                j = (i + 1) % 8
+            for i in range(4):
+                j = (i + 1) % 4
                 p, q = offset + i, offset + j
-                faces.append((p - 8, q - 8, q, p))
+                faces.append((p - 4, q - 4, q, p))
                 a0, a1 = math.dist(previous[i], previous[j]) / 2, math.dist(outline[i], outline[j]) / 2
                 uv.append([(depth, -a0), (depth, a0), (depth + step, a1), (depth + step, -a1)])
             depth += step
@@ -234,9 +235,8 @@ def _(m):
         leg(m, x, .24, 0, .935, .07, mat=DARK)
     for z, h in ((.07, .1), (.88, .09)):
         m.beam((-.8, -.24, z), (.8, -.24, z), .045, h, DARK, .006, IN)
-    for i, x in enumerate((-.56, 0, .56)):
+    for x in (-.56, 0, .56):
         m.box((x, -.222, .475), (.5, .018, .74), WORN, 0, .003, IN)
-        m.box((x, -.236, .475), (.36, .018, .56), WORN, 0, .012, IN)
     for s in (-1, 1):
         m.box((s * .84, 0, .47), (.02, .44, .8), WORN, 0, .003, IN)
     planks(m, (0, .03, .42), (1.62, .44, .02), 3, "x", WORN, handled=True)
@@ -264,10 +264,10 @@ def _(m):
     for x in (-.54, -.41):
         _pin(m, x, .245, .383, DARK, .005)
     for x in (-.56, 0., .56):
-        _panel(m, x, -.245, .475, .354, .554, .014)
+        _panel(m, x, -.245, .4775, .36, .56, .014, .016)      # even margins to the stiles and to both rails
     for x in (-.84, -.28, .28, .84):
         for z in (.073, .88):
-            _pin(m, x, -.275, z, WORN, .011)
+            _pin(m, x, -.275, z, WORN, .011, n=12)
     m.top(-.84, -.26, .84, .26, .985)
     m.top(-.74, -.1, .74, .2, .43)
 
@@ -299,8 +299,6 @@ def _(m):
     """High counter with a turned rail and a paper-passing gap."""
     planks(m, (0, 0, 1.12), (1.6, .6, .05), 2, "x", DARK, col=HAND, b=.01, handled=True)
     m.box((0, -.2, .55), (1.5, .03, 1.08), DARK, 0, .004, IN)
-    for x in (-.55, 0, .55):
-        m.box((x, -.222, .56), (.44, .02, .84), WORN, 0, .014, IN)
     for s in (-1, 1):
         m.box((s * .74, 0, .55), (.04, .46, 1.08), DARK, 0, .006, IN)
     for i in range(13):
@@ -309,17 +307,18 @@ def _(m):
             continue
         m.cylinder((x, -.2, 1.145), (x, -.2, 1.72), .014, .014, 7, WORN, color=IN, rings=2, bulge=.35)
     m.beam((-.76, -.2, 1.74), (.76, -.2, 1.74), .04, .045, DARK, .006, HAND)
-    for x in (-.55, 0, .55):
-        _panel(m, x, -.232, .56, .43, .83)
-        # A short upper light divided off from the long panel by a pair of through-tenons.
-        m.box((x, -.24, .744), (.37, .023, .043), DARK, 0, .005, HAND)
+    # Three equal lights between four stiles. An 18 mm margin runs all round each moulding.
+    pitch, wide = .748 * 2 / 3, .41
+    for x in (-pitch, 0, pitch):
+        _panel(m, x, -.232, .559, wide, .837)
+        # A short upper light divided off from the long panel by a rail, pinned where it meets the moulding.
+        m.box((x, -.24, .744), (wide - .074, .023, .043), DARK, 0, .005, HAND)
         for s in (-1, 1):
-            _pin(m, x + s * .15, -.2515, .744, WORN, .0075)
-            m.beam((x + s * .043, -.236, .764), (x + s * .163, -.236, .935), .023, .017, DARK, .003, IN)
-    for x in (-.748, -.275, .275, .748):
+            _pin(m, x + s * .142, -.2515, .744, WORN, .0075, n=12)
+    for x in (-1.5 * pitch, -.5 * pitch, .5 * pitch, 1.5 * pitch):
         m.box((x, -.23, .564), (.053, .045, 1.042), DARK, 0, .006, IN)
         for z in (.087, 1.031):
-            _pin(m, x, -.2525, z, WORN, .011)
+            _pin(m, x, -.2525, z, WORN, .011, n=12)
     for z in (.087, 1.031):
         m.box((0, -.227, z), (1.494, .042, .071), DARK, 0, .007, IN)
     m.box((0, -.241, 1.084), (1.556, .043, .036), DARK, 0, .006, HAND)

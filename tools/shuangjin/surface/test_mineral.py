@@ -29,6 +29,14 @@ class MineralTests(unittest.TestCase):
                 low, high = np.quantile(h, (.25, .75))
                 self.assertLess(rough[h >= high].mean(), rough[h <= low].mean() - 4)
 
+    def test_dressed_stone_and_trodden_earth_have_no_grain(self):
+        # Torn, slate-like relief once ran the same way through every slab. Compare slopes a centimetre wide along both axes.
+        for slot in ("Stone_Paver", "Stone_Step", "Stone_Pale", "Earth"):
+            with self.subTest(slot=slot):
+                n = [np.asarray(channel(slot, "N", c).resize((256, 256), Image.BOX), float).ravel() for c in "RG"]
+                low, high = np.linalg.eigvalsh(np.cov(n))
+                self.assertLess(high / low, 1.5)
+
     def test_plaster_loss_tracks_the_fraction_requested_by_the_shader(self):
         # The shader compares ORM blue against a loss threshold only on worn and dirty parts of the wall.
         for slot in ("Plaster_Lime", "Plaster_Damp"):

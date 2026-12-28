@@ -16,6 +16,12 @@ class WoodcraftTests(unittest.TestCase):
                 self.assertGreater(y.std(), .06 * y.mean())
                 self.assertGreater(np.abs(np.diff(y, axis=1)).mean(), 1.8 * np.abs(np.diff(y, axis=0)).mean())
 
+    def test_weathered_board_greys_evenly(self):
+        # Orange patches as wide as a hand once repeated along every wall. Fine warm fibres are welcome.
+        a = maps.tile("Timber_Worn_D")
+        warmth = maps.blocks(a[..., 0] - a[..., 2], 64)
+        self.assertLess(warmth.std(), .010)
+
     def test_worn_board_does_not_light_up_from_behind(self):
         # Tangent-space direction to the lamp from the D3 teller front. Deep checks used to
         # direct the lamp across the back of the panel and turn every fibre gold.

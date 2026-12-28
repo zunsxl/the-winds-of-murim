@@ -569,20 +569,15 @@ f1 *= 1.25*smoothstep(.35, .75, spell);
 f2 *= 1.25*smoothstep(.35, .75, 1. - spell);
 float2 ring = dir*(f1 + f2)*Rain*saturate(1.3 - dist/2600.)*(1. - smoothstep(2000., 2600., dist));
 float2 shiver = (De.rg*2. - 1.)*.10*Wind*(1. - smoothstep(240., 520., dist));
-// Small crossing wakes between impacts. Wave trains 14 and 23 cm apart,
-// moving about 28 cm/s through shallow water, well below the ring slopes.
-// Fade before foreshortening turns them into stripes. Both repeat in 120 s.
-float2 crest = float2(dot(P.xy, float2(.39, .22)), dot(P.xy, float2(.12, -.24)));
-float2 ripple = sin(crest + 5.*M2.rg - float2(246., 144.)*(Phase*6.2831853/120.));
-float2 wake = float2(.013, .007)*ripple.x + float2(.004, -.008)*ripple.y;
-wake *= Rain*(.44 + .56*Wind)*(1. - smoothstep(450., 1230., dist));
+// A puddle a few millimetres deep lies still between drops. Do not add a running wave here: seen from
+// standing height its crests line up as evenly spaced bars across the paving.
 alb = lerp(alb, alb*.52, pool);
 // The shallow edge turns smooth before it turns to mirror. Half smooth and half mirror it is too rough for the scene's own
 // reflection and shows the open sky instead, a white rim round every pool.
 rough = lerp(rough, .045 + .05*Rain, smoothstep(0., .45, pool));
 // Reflect the same sky across a basin. Both gravity and the expanding rings live in world space, even
 // where adjacent stones tilt or their UV islands run in opposite directions.
-float3 waterN = normalize(mul((MaterialFloat3x3)Parameters.TangentToWorld, float3(ring*.85 + shiver + wake, 1.)));
+float3 waterN = normalize(mul((MaterialFloat3x3)Parameters.TangentToWorld, float3(ring*.85 + shiver, 1.)));
 nt = lerp(nt, waterN, pool);
 nt.xy += ring*.18*film*(1. - pool);
 spec = lerp(spec, .255, smoothstep(.40, 1., pool));

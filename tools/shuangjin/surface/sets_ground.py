@@ -55,8 +55,8 @@ def blades(t: Tile, count, length, width, palette, lay=1.0, lean=None):
 
 def sediment(t: Tile):
     """A bed of loose fines and harder scoured patches. Small stones sit deeper where the fines collect."""
-    flow = t.noise(.15, .017, 1.05, stretch=2.95, angle=.24)
-    grain = t.noise(.033, .004, .70, stretch=2.2, angle=.33)
+    flow = t.noise(.15, .017, 1.05, stretch=1.35, angle=.24)
+    grain = t.noise(.033, .004, .70)
     silt = ss(-.32, 1.16, flow + .45 * t.noise(.32, .04, 1.2) + .19 * grain)
     return silt, grain
 

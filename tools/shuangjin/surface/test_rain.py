@@ -472,23 +472,24 @@ class RainTests(unittest.TestCase):
                 self.assertTrue(np.all(np.diff(path) >= -1.e-9))
                 self.assertLess(max(np.diff(path)), .07)
 
-    def test_small_wakes_cross_flag_boundaries_and_stop_in_the_distance(self):
+    def test_a_puddle_lies_still_between_drops_and_carries_no_bars(self):
         def water(slot="Stone_Paver", **over):
             args = dict(fill=1., Rain=1., Wind=.85, P=(7631., 649., 1032.), dist=450.,
-                        M1=(.5, .5, .5, .1), M2=(.22, .3, .5, .2))
-            return shade(slot, STONE, **{**args, **over})
+                        M1=(.5, .5, .5, .1), M2=(.22, .3, .5, .2), De=(.5, .5, .5))
+            v = shade(slot, STONE, **{**args, **over})
+            self.assertGreater(v["pool"], .5)
+            return v["nt"].data/np.linalg.norm(v["nt"].data)
 
-        a = water()["wake"].data
-        self.assertGreater(np.linalg.norm(a), .002)
-        np.testing.assert_allclose(water("Gravel")["wake"].data, a)
-        np.testing.assert_allclose(water(Phase=120.)["wake"].data, a, atol=1.e-6)
-        np.testing.assert_array_equal(water(Rain=0.)["wake"].data, 0.)
-        np.testing.assert_array_equal(water(dist=1230.)["wake"].data, 0.)
-        for values in (dict(expo=0.), dict(fill=0.)):
-            np.testing.assert_allclose(water(**values)["nt"].data, (0., 0., 1.))
-        track = np.array([water(Phase=k/30.)["wake"].data for k in range(121)])
-        self.assertLess(np.max(np.linalg.norm(track, axis=1)), .020)
-        self.assertGreater(np.std(track), .005)
+        for slot in ("Stone_Paver", "Gravel"):
+            with self.subTest(slot=slot):
+                still = water(slot)
+                for k in range(0, 121, 5):                                  # no drop here (R.r = 0): nothing may move
+                    np.testing.assert_allclose(water(slot, Phase=k/30.), still, atol=1.e-6)
+                walk = [water(slot, P=(7631. + 3.*k*np.cos(a), 649. + 3.*k*np.sin(a), 1032.))
+                        for a in (0., .51, 1.57, 2.03) for k in range(16)]   # nor may the slope swing across the floor
+                self.assertLess(np.ptp(walk, axis=0).max(), 1.e-6)
+        rings = np.array([water(R=(.95, .55, .45, .22), Phase=k/30.) for k in range(60)])
+        self.assertGreater(np.ptp(rings, axis=0)[:2].max(), .01)            # a landing drop still does
 
     def test_ripple_detail_fades_before_its_texture_sample_stops(self):
         drop = dict(fill=1., M1=(0., .2, .5, .05), M2=(.5, .5, .5, .05),
