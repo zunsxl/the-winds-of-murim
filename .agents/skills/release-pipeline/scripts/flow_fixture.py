@@ -65,11 +65,13 @@ class FakeGitHub:
         self.comments: list[tuple[int, str]] = []
         self.statuses: list[dict[str, str]] = []
         self.dispatched: list[str] = []
+        self.pull_responses: dict[int, list[dict[str, Any]]] = {}
 
     def open_pr(self, number: int, branch: str, **overrides: Any) -> dict[str, Any]:
         self.prs[number] = {
             "number": number, "url": f"https://github.com/zunsxl/the-winds-of-murim/pull/{number}", "headRefName": branch,
             "baseRefName": "main", "isDraft": False, "author": {"login": "zunsxl"}, "isCrossRepository": False,
+            "mergeable": "MERGEABLE",
             "createdAt": f"2026-12-26T{number % 24:02d}:00:00Z", "updatedAt": "2026-12-26T00:00:00Z", "state": "OPEN", **overrides,
         }
         return self.prs[number]
@@ -97,19 +99,26 @@ class FakeGitHub:
     def merge(self, number: int) -> None:
         self.prs[number]["state"] = "MERGED"
 
-    def __call__(self, *args: str) -> str:
-        if args[:2] == ("pr", "list"):
-            return json.dumps([{**p, "headRefOid": self.head(p)} for p in self.prs.values() if p["state"] == "OPEN"])
-        if args[:2] == ("pr", "view"):
-            pr = self.prs[int(args[2])]
-            oid = {"oid": "f" * 40} if pr["state"] == "MERGED" else None
-            return json.dumps({**pr, "headRefOid": self.head(pr), "mergeCommit": oid})
-        if args[:2] == ("workflow", "run"):
-            self.dispatched.append(next((a for a in args if a.startswith("pr=")), "queue"))
-            return ""
-        if args == ("api", "user"):
-            return json.dumps({"id": 7, "login": "zunsxl"})
-        path = next(a for a in args if a.startswith("repos/"))
+    def _pull_payload(self, number: int) -> dict[str, Any]:
+        queued = self.pull_responses.get(number)
+        if queued:
+            return queued.pop(0)
+        pr = self.prs[number]
+        repo = "zunsxl/the-winds-of-murim"
+        mergeable = {"MERGEABLE": True, "CONFLICTING": False}.get(pr.get("mergeable"))
+        state = "dirty" if mergeable is False else ("clean" if mergeable is True else "unknown")
+        return {
+            "number": number, "state": pr["state"].lower(), "draft": pr["isDraft"],
+            "mergeable": mergeable, "mergeable_state": state,
+            "user": {"login": pr["author"]["login"]},
+            "base": {"ref": pr["baseRefName"], "repo": {"full_name": repo}},
+            "head": {
+                "ref": pr["headRefName"], "sha": self.head(pr),
+                "repo": {"full_name": "other/fork" if pr["isCrossRepository"] else repo},
+            },
+        }
+
+    def _repo_api(self, args: tuple[str, ...], path: str) -> str:
         if "/statuses" in path:
             sha = re.search(r"[0-9a-f]{40}", path).group(0)
             if "POST" not in args:
@@ -123,10 +132,27 @@ class FakeGitHub:
             return git(self.origin, "rev-parse", "main") + "\n"
         if "/commits/" in path:
             return git(self.origin, "log", "-1", "--format=%B", path.rsplit("/", 1)[1])
+        pull_match = re.search(r"/pulls/(\d+)$", path)
+        if pull_match:
+            return json.dumps(self._pull_payload(int(pull_match.group(1))))
         name = re.search(r"artifacts\?name=([^&]+)", path)
         if name:
             return json.dumps({"artifacts": [a for a in self.artifacts if a["name"] == name.group(1)]})
         raise AssertionError(f"Unexpected gh call: {args}")
+
+    def __call__(self, *args: str) -> str:
+        if args[:2] == ("pr", "list"):
+            return json.dumps([{**p, "headRefOid": self.head(p)} for p in self.prs.values() if p["state"] == "OPEN"])
+        if args[:2] == ("pr", "view"):
+            pr = self.prs[int(args[2])]
+            oid = {"oid": "f" * 40} if pr["state"] == "MERGED" else None
+            return json.dumps({**pr, "headRefOid": self.head(pr), "mergeCommit": oid})
+        if args[:2] == ("workflow", "run"):
+            self.dispatched.append(next((a for a in args if a.startswith("pr=")), "queue"))
+            return ""
+        if args == ("api", "user"):
+            return json.dumps({"id": 7, "login": "zunsxl"})
+        return self._repo_api(args, next(a for a in args if a.startswith("repos/")))
 
     def run_cmd(self, cmd: list[str], binary: bool = False, timeout: int = 30) -> bytes:
         match = re.search(r"artifacts/(\d+)/zip", cmd[2])
