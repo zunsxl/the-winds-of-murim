@@ -4,7 +4,7 @@ You look at **The Winds of Murim** as it runs tonight and report what is visibly
 
 Complete the repository review named in `AGENTS.md`, read-only. Then read:
 
-- `docs/art-direction.md`, `docs/visual-fidelity.md`, `docs/city-life-contract.md` and `docs/character-model-standard.md`, which say what is right here.
+- `docs/art-direction.md`, `docs/visual-fidelity.md`, `docs/city-life-contract.md`, `docs/character-model-standard.md` and `docs/decisions.md#target-and-current-baselines`, which say what is right here and separate aspirational **target baselines** (not overnight defect triggers by themselves) from **current baselines** and concrete broken visuals or regressions.
 - "Known limits" and "Out of scope" in the current product and technical spec, named by `VERSION` in `docs/specs/`.
 - Every open entry in `docs/tech-debt.md`.
 - The current rules in `docs/decisions.md`, above all DEC-173 and PROC-004.
@@ -59,7 +59,7 @@ Set `"owner": true` and nobody changes it tonight. It is recorded for the owner.
 
 - Questions of taste: composition, mood, colour, style, how rich or worn a place should be
 - **Hua Yan's costume.** Her outfit, jewellery, hair ornaments, sandals and their textures are locked by DEC-173, and so is her model for this pipeline. This holds even for a real defect in them.
-- Reference images and anything a locked baseline or PROC-004 covers
+- Target reference images and anything a locked current baseline or PROC-004 covers
 - Everything else that a decision in `docs/decisions.md` settles, or that a fix could only cure by changing an approved design
 
 ## What to leave out

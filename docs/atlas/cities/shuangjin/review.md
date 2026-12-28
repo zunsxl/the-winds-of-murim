@@ -2,7 +2,9 @@
 
 [City design](README.md) · [Architecture](architecture.md) · [World lighting standard](../../../visual-fidelity.md#required-visual-checks)
 
-**Review records.** [Art review 1](../../../reviews/v0.2.21-claude/art-review-1.md) · [Art review 2](../../../reviews/v0.2.21-claude/art-review-2.md) · [Form review, provisional](../../../reviews/v0.2.21-claude/form-review.md) · [Next reviews](../../../reviews/v0.2.21-claude/README.md) · [Acceptance checklist](../../../specs/v0.2.21-technical-spec.md#release-acceptance-checklist)
+**Review records.** [Art review 1](../../../reviews/v0.2.21-claude/art-review-1.md) · [Art review 2](../../../reviews/v0.2.21-claude/art-review-2.md) · [Form review, provisional](../../../reviews/v0.2.21-claude/form-review.md) · [v0.2.22 atmosphere](../../../reviews/v0.2.22-atmosphere/README.md) · [Crossing and return](../../../reviews/shuangjin-crossing-return/README.md) · [Next reviews](../../../reviews/v0.2.21-claude/README.md) · [Acceptance checklist](../../../specs/v0.2.21-technical-spec.md#release-acceptance-checklist)
+
+**Target vs. current baseline.** Views SJ-01–SJ-05 and the *Phantom Blade Zero* rain street view define the **target baseline** lighting and capture acceptance route ([Target and current baselines](../../../decisions.md#target-and-current-baselines)). **No current visual baseline is locked yet**: every review above leaves Stages A–B open and Stage C deferred.
 
 **Shuangjin canal streets.** Use the [Phantom Blade Zero rain street](../../../references/visual-fidelity/street.webp) for the balance of cool sky, dark eaves and warm shelter. Keep the traveller, route past the cart, bridge arch and open counter legible as light and weather change.
 

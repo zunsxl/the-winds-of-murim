@@ -398,6 +398,38 @@ def wait_foreign_editors() -> bool:
     return True
 
 
+def hidden_startupinfo():
+    """Return a Windows STARTUPINFO configured to keep background windows hidden."""
+    if os.name != "nt":
+        return None
+    info = subprocess.STARTUPINFO()
+    info.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+    info.wShowWindow = 0  # SW_HIDE
+    return info
+
+
+def background_creationflags(*, no_window: bool = True) -> int:
+    """Return Windows process flags for low-priority background execution without console popups."""
+    if os.name != "nt":
+        return 0
+    flags = getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0)
+    if no_window:
+        flags |= getattr(subprocess, "CREATE_NO_WINDOW", 0)
+    return flags
+
+
+def _output_is_tty() -> bool:
+    for stream in (sys.stdout, sys.stderr):
+        isatty = getattr(stream, "isatty", None)
+        if callable(isatty):
+            try:
+                if isatty():
+                    return True
+            except (OSError, ValueError):
+                pass
+    return False
+
+
 def run_child(cmd: list[str], cwd: Path, env: dict[str, str]) -> int:
     """Run tool below normal priority; on 64-bit Windows stop it if the launcher stops."""
     if os.name != "nt" or ctypes.sizeof(ctypes.c_void_p) != 8:
@@ -421,12 +453,20 @@ def run_child(cmd: list[str], cwd: Path, env: dict[str, str]) -> int:
             kernel.CloseHandle(group)
             group = None
     try:
+        headless_io = not _output_is_tty()
+        popen_kwargs: dict[str, object] = {
+            "creationflags": background_creationflags(no_window=headless_io),
+        }
+        if headless_io:
+            info = hidden_startupinfo()
+            if info is not None:
+                popen_kwargs["startupinfo"] = info
         proc = subprocess.Popen(
             cmd,
             cwd=cwd,
             env=env,
             stdin=subprocess.DEVNULL,
-            creationflags=subprocess.BELOW_NORMAL_PRIORITY_CLASS,
+            **popen_kwargs,
         )
         if group:
             kernel.AssignProcessToJobObject(group, int(proc._handle))
