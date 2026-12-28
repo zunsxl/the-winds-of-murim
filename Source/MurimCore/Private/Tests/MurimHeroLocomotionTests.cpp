@@ -1,9 +1,9 @@
+#if WITH_DEV_AUTOMATION_TESTS && (!defined(UE_BUILD_SHIPPING) || !UE_BUILD_SHIPPING)
+
 #include "Misc/AutomationTest.h"
 #include "MurimCoreMath.h"
 #include "MurimHeroLocomotionModel.h"
 #include <limits>
-
-#if WITH_DEV_AUTOMATION_TESTS && !UE_BUILD_SHIPPING
 
 namespace
 {
@@ -195,6 +195,57 @@ bool FMurimHeroGaitChangeTest::RunTest(const FString& Parameters)
 	return !HasAnyErrors();
 }
 
+// T-CORE-21: Turning while changing gait must not brake or accelerate a second time on top of the ease.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroCornerGaitTest, "MurimCore.Hero.T_CORE_21_GaitChangeInATurn",
+                                 GMurimHeroMoveTestFlags)
+bool FMurimHeroCornerGaitTest::RunTest(const FString& Parameters)
+{
+	for (const double Dt : TimeSteps)
+	{
+		for (const EMurimHeroGait Fast : {EMurimHeroGait::Jog, EMurimHeroGait::Sprint})
+		{
+			for (const double Turn : {-180.0, -90.0, 45.0, 90.0, 180.0})
+			{
+				FFlatRun Run(Dt);
+				Run.Run(GaitIntent(Fast), 1.0);
+				const FMurimHeroIntent Walk = GaitIntent(EMurimHeroGait::Walk, Turn);
+				const double Start = Run.Model.GetMotion().SpeedCmPerSec;
+				const double End = Run.Model.GetSetSpeedCmPerSec(EMurimHeroGait::Walk);
+				const double Duration = Run.Model.GetConfig().GaitChangeSec;
+				const FString Case = At(*FString::Printf(TEXT("T-CORE-21 from %.0f turning %.0f"), Start, Turn), Dt);
+				double Last = Start;
+				double Peak = 0.0;
+				for (int32 Step = 0; Step < FMath::RoundToInt32(Duration / Dt); ++Step)
+				{
+					Run.Step(Walk);
+					const FMurimHeroMotion& Motion = Run.Model.GetMotion();
+					if (Step == 0)
+					{
+						TestTrue(Case + TEXT(": turns at once"), AngleApart(Motion.FacingYawDeg, 0.0) > 0.0);
+					}
+					Peak = FMath::Max(Peak, FMath::Abs(Last - Motion.SpeedCmPerSec) / Dt);
+					Last = Motion.SpeedCmPerSec;
+				}
+				TestTrue(Case + TEXT(": reaches walk speed on time"), Near(Last, End, 1.0));
+				TestTrue(Case + TEXT(": eases into the walk"), Peak <= 1.55 * (Start - End) / Duration);
+			}
+			FFlatRun Leaving(Dt);
+			Leaving.Run(GaitIntent(EMurimHeroGait::Walk), 1.0);
+			Leaving.Run(GaitIntent(EMurimHeroGait::Walk, 180.0), 0.2);
+			const double From = Leaving.Model.GetMotion().SpeedCmPerSec;
+			const double To = Leaving.Model.GetSetSpeedCmPerSec(Fast);
+			const double Duration = Leaving.Model.GetConfig().GaitChangeSec;
+			const double Before = Leaving.TravelCm;
+			TestTrue(At(TEXT("T-CORE-21 already slowed for the turn"), Dt),
+			         From < 0.9 * Leaving.Model.GetConfig().WalkSpeedCmPerSec);
+			Leaving.Run(GaitIntent(Fast, Leaving.Model.GetMotion().FacingYawDeg), Duration);
+			TestTrue(At(TEXT("T-CORE-21 eases out of the corner from the reduced speed"), Dt),
+			         Near(Leaving.TravelCm - Before, 0.5 * (From + To) * Duration, 0.1));
+		}
+	}
+	return !HasAnyErrors();
+}
+
 // T-CORE-22: Start, stop and reverse times are within 50 ms for every gait, over the distances in the baseline.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroStartStopTest, "MurimCore.Hero.T_CORE_22_StartStopReverse",
                                  GMurimHeroMoveTestFlags)
@@ -237,6 +288,18 @@ bool FMurimHeroStartStopTest::RunTest(const FString& Parameters)
 			TestEqual(TEXT("T-CORE-22 stays put"), Run.Pos.X, Rested);
 			TestEqual(TEXT("T-CORE-22 idle"), static_cast<int32>(Run.Model.GetMotion().Phase),
 			          static_cast<int32>(EMurimHeroPhase::Idle));
+			if (Row.Gait == EMurimHeroGait::Walk)
+			{
+				FFlatRun Corner(Dt);
+				Corner.Run(Go, 1.0);
+				Corner.Run(GaitIntent(Row.Gait, 180.0), 0.2);
+				const double Entry = Corner.Model.GetMotion().SpeedCmPerSec;
+				const double BrakeSec = C.WalkStopSec * Entry / Set;
+				const double Before = Corner.TravelCm;
+				Corner.Run(FMurimHeroIntent{}, C.WalkStopSec + Dt);
+				TestTrue(At(TEXT("T-CORE-22 brakes from the speed in the corner"), Dt),
+				         Near(Corner.TravelCm - Before, 0.5 * Entry * BrakeSec, 0.1));
+			}
 			if (Row.ReverseSec > 0.0)
 			{
 				FFlatRun Back(Dt);
@@ -328,6 +391,80 @@ bool FMurimHeroTorsoTest::RunTest(const FString& Parameters)
 			const double Legs = MurimCoreMath::ShortestAngleDeltaDeg(0.0, M.FacingYawDeg);
 			TestTrue(At(*FString::Printf(TEXT("T-CORE-23 torso %.1f, legs %.1f for %.0f"), Torso, Legs, Turn), Dt),
 			         Torso * Turn > 0.0 && FMath::Abs(Torso) > FMath::Abs(Legs) + 1.0);
+		}
+	}
+	return !HasAnyErrors();
+}
+
+// T-CORE-23: A new pivot tells the pose which way to plant even while the torso is unwinding the previous turn.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroPivotSideTest, "MurimCore.Hero.T_CORE_23_PivotAfterOppositeTurn",
+                                 GMurimHeroMoveTestFlags)
+bool FMurimHeroPivotSideTest::RunTest(const FString& Parameters)
+{
+	for (const double Dt : TimeSteps)
+	{
+		for (const EMurimHeroGait Gait : {EMurimHeroGait::Jog, EMurimHeroGait::Sprint})
+		{
+			for (const double Sign : {-1.0, 1.0})
+			{
+				FFlatRun Run(Dt);
+				Run.Run(GaitIntent(Gait), 1.0);
+				Run.Run(GaitIntent(Gait, -90.0 * Sign), 0.1);
+				const double Before = Run.Model.GetMotion().FacingYawDeg;
+				const FMurimHeroIntent Back = GaitIntent(Gait, Before + Sign * 135.0);
+				const FString Case = At(*FString::Printf(TEXT("T-CORE-23 gait %d pivot %.0f after the other turn"),
+				                                         static_cast<int32>(Gait), Sign * 135.0),
+				                        Dt);
+				Run.Step(Back);
+				const FMurimHeroMotion& Motion = Run.Model.GetMotion();
+				TestTrue(Case + TEXT(": tells the pose at once"),
+				         Motion.Phase == EMurimHeroPhase::Pivot && Motion.PivotTurnSign == Sign);
+				Run.Run(Back, 0.2);
+				const double Turn = MurimCoreMath::ShortestAngleDeltaDeg(Before, Motion.FacingYawDeg);
+				TestTrue(Case + TEXT(": hips follow the plant"), Motion.PivotTurnSign == Sign && Sign * Turn > 0.0);
+				Run.Run(Back, 0.6);
+				TestEqual(Case + TEXT(": clears the sign on exit"), Motion.PivotTurnSign, 0.0);
+			}
+		}
+	}
+	return !HasAnyErrors();
+}
+
+// T-CORE-23: A sharp corner costs a walk part of its pace for a moment. The turn itself begins on the first step.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroCornerPaceTest, "MurimCore.Hero.T_CORE_23_SlowsRoundACornerAtAWalk",
+                                 GMurimHeroMoveTestFlags)
+bool FMurimHeroCornerPaceTest::RunTest(const FString& Parameters)
+{
+	for (const double Dt : TimeSteps)
+	{
+		for (const double Turn : {-180.0, -90.0, 20.0, 90.0, 180.0})
+		{
+			FFlatRun Run(Dt);
+			Run.Run(GaitIntent(EMurimHeroGait::Walk), 1.0);
+			const double Set = Run.Model.GetSetSpeedCmPerSec(EMurimHeroGait::Walk);
+			Run.Step(GaitIntent(EMurimHeroGait::Walk, Turn));
+			const double First = AngleApart(Run.Model.GetMotion().FacingYawDeg, 0.0);
+			double Slowest = Set;
+			double HardestStop = 0.0;
+			double Before = Run.Model.GetMotion().SpeedCmPerSec;
+			for (double Time = Dt; Time < 0.8; Time += Dt)
+			{
+				Run.Step(GaitIntent(EMurimHeroGait::Walk, Turn));
+				const double Now = Run.Model.GetMotion().SpeedCmPerSec;
+				HardestStop = FMath::Max(HardestStop, FMath::Abs(Now - Before) / Dt);
+				Slowest = FMath::Min(Slowest, Now);
+				Before = Now;
+			}
+			const FString Case = At(
+			    *FString::Printf(TEXT("T-CORE-23 a walk turned %.0f: %.1f deg on the first step, %.0f cm/s at least"),
+			                     Turn, First, Slowest),
+			    Dt);
+			const bool bSharp = FMath::Abs(Turn) > 60.0;
+			TestTrue(Case + TEXT(": answers at once"), First > 0.0);
+			TestTrue(Case + TEXT(": slows for a sharp corner and only there"),
+			         bSharp ? Slowest < 0.9 * Set && Slowest >= 0.55 * Set : Slowest >= Set - 0.01);
+			TestTrue(Case + TEXT(": without a jerk"), HardestStop <= 3.01 * Set);
+			TestTrue(Case + TEXT(": is back at its pace"), Near(Before, Set, 1.0));
 		}
 	}
 	return !HasAnyErrors();
@@ -721,6 +858,45 @@ bool FMurimHeroTimeStepTest::RunTest(const FString& Parameters)
 	return !HasAnyErrors();
 }
 
+// T-CORE-26: Turning back during a pivot must not cost an extra frame of braking or change the planting foot.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroPivotCancelTest, "MurimCore.Hero.T_CORE_26_InterruptedTurnsAtEveryTimeStep",
+                                 GMurimHeroMoveTestFlags)
+bool FMurimHeroPivotCancelTest::RunTest(const FString& Parameters)
+{
+	using EGait = EMurimHeroGait;
+	const struct
+	{
+		EGait Start, Turn, Finish;
+		double YawDeg, HoldSec;
+	} Cases[] = {{EGait::Jog, EGait::Jog, EGait::Jog, 180.0, 5.0 / 30.0},
+	             {EGait::Sprint, EGait::Jog, EGait::Sprint, -180.0, 0.2},
+	             {EGait::Sprint, EGait::Sprint, EGait::Sprint, 135.0, 7.0 / 30.0},
+	             {EGait::Sprint, EGait::Sprint, EGait::Sprint, -135.0, 0.4},
+	             {EGait::Walk, EGait::Walk, EGait::Idle, -105.0, 0.8}};
+	for (const auto& Row : Cases)
+	{
+		const auto AtRate = [&Row](double Dt)
+		{
+			FFlatRun Run(Dt);
+			Run.Run(GaitIntent(Row.Start), 1.0);
+			Run.Run(GaitIntent(Row.Turn, Row.YawDeg), Row.HoldSec);
+			Run.Run(Row.Finish == EGait::Idle ? FMurimHeroIntent{} : GaitIntent(Row.Finish), 1.0);
+			return Run;
+		};
+		const FFlatRun Reference = AtRate(TimeSteps[0]);
+		for (int32 Idx = 1; Idx < UE_ARRAY_COUNT(TimeSteps); ++Idx)
+		{
+			const FFlatRun Run = AtRate(TimeSteps[Idx]);
+			const double Gap = Size2D(FMurimVec2{Run.Pos.X - Reference.Pos.X, Run.Pos.Y - Reference.Pos.Y});
+			const FString Case =
+			    At(*FString::Printf(TEXT("T-CORE-26 %.0f degrees for %.3f s"), Row.YawDeg, Row.HoldSec), Run.Dt);
+			TestTrue(Case + FString::Printf(TEXT(": %.3f cm apart"), Gap), Gap < 2.0);
+			TestTrue(Case + TEXT(": same steps"), Near(Run.Strides, Reference.Strides, 0.05));
+		}
+	}
+	return !HasAnyErrors();
+}
+
 // T-CORE-26: The walk toggle survives stairs, a jump and a reset. A wall stops the legs and lets go at once.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroWalkToggleTest, "MurimCore.Hero.T_CORE_26_WalkToggleResetAndWalls",
                                  GMurimHeroMoveTestFlags)
@@ -828,7 +1004,7 @@ bool FMurimHeroContractsT26Test::RunTest(const FString& Parameters)
 			for (int32 F = 0; F < 30; ++F)
 			{
 				PivotM.Step(Dt, RunFwd, FMurimHeroGround{});
-				PivotM.CommitResolved(PivotM.GetMotion().VelocityCmPerSec, 0.0, Dt);
+				PivotM.CommitResolved(PivotM.GetStepVelocity(), 0.0, Dt);
 			}
 			FMurimHeroIntent Turn = GaitIntent(EMurimHeroGait::Jog, TargetYawDeg);
 			return PivotM.Step(Dt, Turn, FMurimHeroGround{}).Phase;

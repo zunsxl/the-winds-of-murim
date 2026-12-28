@@ -1,3 +1,5 @@
+#if WITH_DEV_AUTOMATION_TESTS && (!defined(UE_BUILD_SHIPPING) || !UE_BUILD_SHIPPING)
+
 #include "Automation/MurimPlaytestHookSubsystem.h"
 #include "Blueprint/WidgetTree.h"
 #include "Camera/MurimGhostCamera.h"
@@ -31,6 +33,7 @@
 #include "Misc/FileHelper.h"
 #include "Misc/Guid.h"
 #include "Misc/Paths.h"
+#include "UObject/Package.h"
 #include "RenderingThread.h"
 #include "Settings/MurimUserSettings.h"
 #include "Slate/WidgetRenderer.h"
@@ -1688,3 +1691,5 @@ bool FMurimUiWidgetsMatrixAndEventsTest::RunTest(const FString& Parameters)
 
 	return !HasAnyErrors();
 }
+
+#endif // WITH_DEV_AUTOMATION_TESTS && !UE_BUILD_SHIPPING

@@ -470,18 +470,14 @@ void AMurimBerthActor::ApplyMotionPose(const FMurimMotionModel& MotionModel, dou
 	}
 	const double PrevHeaveCm = LastHeaveCm;
 	const FVector RootLoc = GetActorLocation();
-	const double YawDeg = static_cast<double>(GetActorRotation().Yaw);
-	MotionModel.EvaluateBerthPose(
-		PhaseSec,
-		RootLoc.X,
-		RootLoc.Y,
-		YawDeg,
-		static_cast<double>(HalfLengthCm),
-		static_cast<double>(HalfBeamCm),
-		WaterSettingIndex,
-		LastHeaveCm,
-		LastPitchDeg,
-		LastRollDeg);
+	FMurimBerthPlacement Berth;
+	Berth.RootXCm = RootLoc.X;
+	Berth.RootYCm = RootLoc.Y;
+	Berth.YawDeg = static_cast<double>(GetActorRotation().Yaw);
+	Berth.HalfLengthCm = static_cast<double>(HalfLengthCm);
+	Berth.HalfBeamCm = static_cast<double>(HalfBeamCm);
+	Berth.SettingIndex = WaterSettingIndex;
+	MotionModel.EvaluateBerthPose(PhaseSec, Berth, LastHeaveCm, LastPitchDeg, LastRollDeg);
 
 	if (bHasLastPhase)
 	{

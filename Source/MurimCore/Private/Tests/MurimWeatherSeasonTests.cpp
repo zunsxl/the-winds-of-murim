@@ -1,9 +1,9 @@
+#if WITH_DEV_AUTOMATION_TESTS && (!defined(UE_BUILD_SHIPPING) || !UE_BUILD_SHIPPING)
+
 #include "Misc/AutomationTest.h"
 #include "Math/UnrealMathUtility.h"
 #include "MurimClockModel.h"
 #include "MurimWeatherSeasonModel.h"
-
-#if WITH_DEV_AUTOMATION_TESTS && !UE_BUILD_SHIPPING
 
 namespace
 {

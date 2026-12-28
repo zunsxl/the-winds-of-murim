@@ -17,7 +17,13 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT))
-from tools.shuangjin.common.dcc import Lock, background_creationflags, env_local  # noqa: E402
+from tools.shuangjin.common.dcc import (  # noqa: E402
+    Lock,
+    background_creationflags,
+    env_local,
+    resolve_ddc_dir,
+    uba_cache_endpoint,
+)
 from tools.shuangjin.engine import compiled  # noqa: E402
 
 
@@ -57,7 +63,8 @@ def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--fresh", action="store_true", help="give every source file the present time, so all compile")
     args = parser.parse_args(argv)
-    batch = Path(env_local()["UE_ROOT"]) / "Engine/Build/BatchFiles/Build.bat"
+    env = env_local()
+    batch = Path(env["UE_ROOT"]) / "Engine/Build/BatchFiles/Build.bat"
     receipt = ROOT / compiled.RECEIPT
     last = receipt.with_name("editor_build_last.json")  # the last proven pair, kept while no receipt is valid
     with Lock():
@@ -75,8 +82,14 @@ def main(argv=None) -> int:
         before = compiled.identity(ROOT)
         flags = background_creationflags(no_window=True)
         run_kwargs = {"creationflags": flags} if flags else {}
-        done = subprocess.run([str(batch), "TheWindsOfMurimEditor", "Win64", "Development",
-                               f"-Project={ROOT / 'TheWindsOfMurim.uproject'}", "-WaitMutex", "-NoHotReload"],
+        cmd = [
+            str(batch), "TheWindsOfMurimEditor", "Win64", "Development",
+            f"-Project={ROOT / 'TheWindsOfMurim.uproject'}", "-WaitMutex", "-NoHotReload",
+            "-AllCores", "-EnableUHTInputCache",
+        ]
+        if cache_ep := uba_cache_endpoint(env.get("UE_ROOT"), resolve_ddc_dir(env, ROOT)):
+            cmd.extend([f"-UBACache={cache_ep}", "-UBAWriteCache"])
+        done = subprocess.run(cmd,
                               stdin=subprocess.DEVNULL, capture_output=True, text=True, errors="replace", check=False,
                               **run_kwargs)
         for line in done.stdout.splitlines():

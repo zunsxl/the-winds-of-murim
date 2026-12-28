@@ -1,0 +1,60 @@
+name: PR Conflict Trigger
+
+# GitHub skips `pull_request` workflows on PRs that conflict with main.
+# This lightweight trigger NEVER checks out PR code: it reads mergeability from GitHub's API using
+# main's trusted scripts and wakes the T3 dispatcher so a remediation worker resolves the merge
+# conflicts before deterministic quality gates run.
+# Runbook: .agents/skills/release-pipeline/SKILL.md
+
+on:
+  pull_request_target:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: pr-conflict-trigger-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+env:
+  FLOW: trusted/.agents/skills/release-pipeline/scripts/release_pipeline_flow.py
+
+jobs:
+  check-conflict:
+    name: Detect conflicts and wake T3
+    if: >-
+      github.repository == 'zunsxl/the-winds-of-murim' &&
+      !github.event.pull_request.draft &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.user.login == 'zunsxl'
+    runs-on: ubuntu-latest
+    # T3 refuses webhooks while it restarts. The wake-up script keeps trying for about two hours.
+    timeout-minutes: 180
+    steps:
+      - name: Check out main's rules
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          path: trusted
+          persist-credentials: false
+          sparse-checkout: .agents
+          sparse-checkout-cone-mode: false
+
+      - name: Check whether the PR conflicts with main
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: python3 -B "$FLOW" check-conflict --pr "$PR" --head-sha "$HEAD_SHA"
+
+      - name: Wake the T3 dispatcher
+        if: steps.check.outputs.conflict == 'true'
+        env:
+          T3_WEBHOOK_URL: ${{ secrets.T3_RELEASE_PIPELINE_WEBHOOK_URL || secrets.T3_PR_AUDIT_WEBHOOK_URL }}
+          T3_WEBHOOK_SECRET: ${{ secrets.T3_RELEASE_PIPELINE_WEBHOOK_SECRET || secrets.T3_PR_AUDIT_WEBHOOK_SECRET }}
+          PR: ${{ github.event.pull_request.number }}
+        run: python3 -B "$FLOW" notify --pr "$PR"

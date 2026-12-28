@@ -63,10 +63,7 @@
 		},
 		{
 			"Name": "AdvancedRenamer",
-			"Enabled": true,
-			"TargetAllowList": [
-				"Editor"
-			]
+			"Enabled": false
 		},
 		{
 			"Name": "AnimationData",
@@ -84,10 +81,7 @@
 		},
 		{
 			"Name": "AnimatorKit",
-			"Enabled": true,
-			"TargetAllowList": [
-				"Editor"
-			]
+			"Enabled": false
 		},
 		{
 			"Name": "AssetManagerEditor",
@@ -98,17 +92,11 @@
 		},
 		{
 			"Name": "AudioCapture",
-			"Enabled": true,
-			"TargetAllowList": [
-				"Editor"
-			]
+			"Enabled": false
 		},
 		{
 			"Name": "AutomatedPerfTestTools",
-			"Enabled": true,
-			"TargetAllowList": [
-				"Editor"
-			]
+			"Enabled": false
 		},
 		{
 			"Name": "AutomationUtils",
@@ -126,73 +114,43 @@
 		},
 		{
 			"Name": "BlendSpaceMotionAnalysis",
-			"Enabled": true,
-			"TargetAllowList": [
-				"Editor"
-			]
+			"Enabled": false
 		},
 		{
 			"Name": "BlueprintHeaderView",
-			"Enabled": true,
-			"TargetAllowList": [
-				"Editor"
-			]
+			"Enabled": false
 		},
 		{
 			"Name": "CLionSourceCodeAccess",
-			"Enabled": true,
-			"TargetAllowList": [
-				"Editor"
-			]
+			"Enabled": false
 		},
 		{
 			"Name": "Cascade",
-			"Enabled": true,
-			"TargetAllowList": [
-				"Editor"
-			]
+			"Enabled": false
 		},
 		{
 			"Name": "ChangelistReview",
-			"Enabled": true,
-			"TargetAllowList": [
-				"Editor"
-			]
+			"Enabled": false
 		},
 		{
 			"Name": "ChaosEditor",
-			"Enabled": true,
-			"TargetAllowList": [
-				"Editor"
-			]
+			"Enabled": false
 		},
 		{
 			"Name": "ChaosInsights",
-			"Enabled": true,
-			"TargetAllowList": [
-				"Editor"
-			]
+			"Enabled": false
 		},
 		{
 			"Name": "ChaosSolverPlugin",
-			"Enabled": true,
-			"TargetAllowList": [
-				"Editor"
-			]
+			"Enabled": false
 		},
 		{
 			"Name": "CmdLinkServer",
-			"Enabled": true,
-			"TargetAllowList": [
-				"Editor"
-			]
+			"Enabled": false
 		},
 		{
 			"Name": "CodeLiteSourceCodeAccess",
-			"Enabled": true,
-			"TargetAllowList": [
-				"Editor"
-			]
+			"Enabled": false
 		},
 		{
 			"Name": "ColorGrading",
@@ -217,31 +175,19 @@
 		},
 		{
 			"Name": "ControlRig",
-			"Enabled": true,
-			"TargetAllowList": [
-				"Editor"
-			]
+			"Enabled": false
 		},
 		{
 			"Name": "ControlRigModules",
-			"Enabled": true,
-			"TargetAllowList": [
-				"Editor"
-			]
+			"Enabled": false
 		},
 		{
 			"Name": "ControlRigPhysics",
-			"Enabled": true,
-			"TargetAllowList": [
-				"Editor"
-			]
+			"Enabled": false
 		},
 		{
 			"Name": "ControlRigSpline",
-			"Enabled": true,
-			"TargetAllowList": [
-				"Editor"
-			]
+			"Enabled": false
 		},
 		{
 			"Name": "CryptoKeys",
@@ -252,17 +198,11 @@
 		},
 		{
 			"Name": "CurveEditorTools",
-			"Enabled": true,
-			"TargetAllowList": [
-				"Editor"
-			]
+			"Enabled": false
 		},
 		{
 			"Name": "Dataflow",
-			"Enabled": true,
-			"TargetAllowList": [
-				"Editor"
-			]
+			"Enabled": false
 		},
 		{
 			"Name": "DerivedDataBuildController",
@@ -273,10 +213,7 @@
 		},
 		{
 			"Name": "EaseCurveTool",
-			"Enabled": true,
-			"TargetAllowList": [
-				"Editor"
-			]
+			"Enabled": false
 		},
 		{
 			"Name": "EditorDataStorage",
@@ -287,17 +224,11 @@
 		},
 		{
 			"Name": "EditorDebugTools",
-			"Enabled": true,
-			"TargetAllowList": [
-				"Editor"
-			]
+			"Enabled": false
 		},
 		{
 			"Name": "EditorPerformance",
-			"Enabled": true,
-			"TargetAllowList": [
-				"Editor"
-			]
+			"Enabled": false
 		},
 		{
 			"Name": "EditorScriptingUtilities",
@@ -315,10 +246,7 @@
 		},
 		{
 			"Name": "EditorTelemetry",
-			"Enabled": true,
-			"TargetAllowList": [
-				"Editor"
-			]
+			"Enabled": false
 		},
 		{
 			"Name": "EngineAssetDefinitions",
@@ -329,17 +257,11 @@
 		},
 		{
 			"Name": "FunctionalTestingEditor",
-			"Enabled": true,
-			"TargetAllowList": [
-				"Editor"
-			]
+			"Enabled": false
 		},
 		{
 			"Name": "GPUReshape",
-			"Enabled": true,
-			"TargetAllowList": [
-				"Editor"
-			]
+			"Enabled": false
 		},
 		{
 			"Name": "GameplayTagsEditor",
@@ -350,31 +272,19 @@
 		},
 		{
 			"Name": "GeometryCache",
-			"Enabled": true,
-			"TargetAllowList": [
-				"Editor"
-			]
+			"Enabled": false
 		},
 		{
 			"Name": "GeometryMode",
-			"Enabled": true,
-			"TargetAllowList": [
-				"Editor"
-			]
+			"Enabled": false
 		},
 		{
 			"Name": "GitSourceControl",
-			"Enabled": true,
-			"TargetAllowList": [
-				"Editor"
-			]
+			"Enabled": false
 		},
 		{
 			"Name": "HttpInsights",
-			"Enabled": true,
-			"TargetAllowList": [
-				"Editor"
-			]
+			"Enabled": false
 		},
 		{
 			"Name": "Interchange",
@@ -392,10 +302,7 @@
 		},
 		{
 			"Name": "InterchangeAxfAssets",
-			"Enabled": true,
-			"TargetAllowList": [
-				"Editor"
-			]
+			"Enabled": false
 		},
 		{
 			"Name": "InterchangeEditor",
@@ -406,115 +313,67 @@
 		},
 		{
 			"Name": "InterchangeTests",
-			"Enabled": true,
-			"TargetAllowList": [
-				"Editor"
-			]
+			"Enabled": false
 		},
 		{
 			"Name": "IoStoreInsights",
-			"Enabled": true,
-			"TargetAllowList": [
-				"Editor"
-			]
+			"Enabled": false
 		},
 		{
 			"Name": "KDevelopSourceCodeAccess",
-			"Enabled": true,
-			"TargetAllowList": [
-				"Editor"
-			]
+			"Enabled": false
 		},
 		{
 			"Name": "LevelSequenceEditor",
-			"Enabled": true,
-			"TargetAllowList": [
-				"Editor"
-			]
+			"Enabled": false
 		},
 		{
 			"Name": "LevelSequenceNavigatorBridge",
-			"Enabled": true,
-			"TargetAllowList": [
-				"Editor"
-			]
+			"Enabled": false
 		},
 		{
 			"Name": "LightMixer",
-			"Enabled": true,
-			"TargetAllowList": [
-				"Editor"
-			]
+			"Enabled": false
 		},
 		{
 			"Name": "MacGraphicsSwitching",
-			"Enabled": true,
-			"TargetAllowList": [
-				"Editor"
-			]
+			"Enabled": false
 		},
 		{
 			"Name": "MassInsights",
-			"Enabled": true,
-			"TargetAllowList": [
-				"Editor"
-			]
+			"Enabled": false
 		},
 		{
 			"Name": "MaterialAnalyzer",
-			"Enabled": true,
-			"TargetAllowList": [
-				"Editor"
-			]
+			"Enabled": false
 		},
 		{
 			"Name": "MaterialAssetWizard",
-			"Enabled": true,
-			"TargetAllowList": [
-				"Editor"
-			]
+			"Enabled": false
 		},
 		{
 			"Name": "MediaPlayerEditor",
-			"Enabled": true,
-			"TargetAllowList": [
-				"Editor"
-			]
+			"Enabled": false
 		},
 		{
 			"Name": "MeshPainting",
-			"Enabled": true,
-			"TargetAllowList": [
-				"Editor"
-			]
+			"Enabled": false
 		},
 		{
 			"Name": "MobileLauncherProfileWizard",
-			"Enabled": true,
-			"TargetAllowList": [
-				"Editor"
-			]
+			"Enabled": false
 		},
 		{
 			"Name": "N10XSourceCodeAccess",
-			"Enabled": true,
-			"TargetAllowList": [
-				"Editor"
-			]
+			"Enabled": false
 		},
 		{
 			"Name": "NiagaraInsights",
-			"Enabled": true,
-			"TargetAllowList": [
-				"Editor"
-			]
+			"Enabled": false
 		},
 		{
 			"Name": "NiagaraPreviewContent",
-			"Enabled": true,
-			"TargetAllowList": [
-				"Editor"
-			]
+			"Enabled": false
 		},
 		{
 			"Name": "NullSourceCodeAccess",
@@ -525,10 +384,7 @@
 		},
 		{
 			"Name": "ObjectMixer",
-			"Enabled": true,
-			"TargetAllowList": [
-				"Editor"
-			]
+			"Enabled": false
 		},
 		{
 			"Name": "PCG",
@@ -539,31 +395,19 @@
 		},
 		{
 			"Name": "PerforceSourceControl",
-			"Enabled": true,
-			"TargetAllowList": [
-				"Editor"
-			]
+			"Enabled": false
 		},
 		{
 			"Name": "PixWinPlugin",
-			"Enabled": true,
-			"TargetAllowList": [
-				"Editor"
-			]
+			"Enabled": false
 		},
 		{
 			"Name": "PlasticSourceControl",
-			"Enabled": true,
-			"TargetAllowList": [
-				"Editor"
-			]
+			"Enabled": false
 		},
 		{
 			"Name": "PluginBrowser",
-			"Enabled": true,
-			"TargetAllowList": [
-				"Editor"
-			]
+			"Enabled": false
 		},
 		{
 			"Name": "PluginUtils",
@@ -574,10 +418,7 @@
 		},
 		{
 			"Name": "PortableObjectFileDataSource",
-			"Enabled": true,
-			"TargetAllowList": [
-				"Editor"
-			]
+			"Enabled": false
 		},
 		{
 			"Name": "ProceduralMeshComponent",
@@ -588,10 +429,7 @@
 		},
 		{
 			"Name": "ProjectLauncher",
-			"Enabled": true,
-			"TargetAllowList": [
-				"Editor"
-			]
+			"Enabled": false
 		},
 		{
 			"Name": "PropertyAccessEditor",
@@ -609,66 +447,39 @@
 		},
 		{
 			"Name": "RenderDocPlugin",
-			"Enabled": true,
-			"TargetAllowList": [
-				"Editor"
-			]
+			"Enabled": false
 		},
 		{
 			"Name": "RenderGraphInsights",
-			"Enabled": true,
-			"TargetAllowList": [
-				"Editor"
-			]
+			"Enabled": false
 		},
 		{
 			"Name": "RenderTraceInsights",
-			"Enabled": true,
-			"TargetAllowList": [
-				"Editor"
-			]
+			"Enabled": false
 		},
 		{
 			"Name": "RiderSourceCodeAccess",
-			"Enabled": true,
-			"TargetAllowList": [
-				"Editor"
-			]
+			"Enabled": false
 		},
 		{
 			"Name": "RigVM",
-			"Enabled": true,
-			"TargetAllowList": [
-				"Editor"
-			]
+			"Enabled": false
 		},
 		{
 			"Name": "SequenceNavigator",
-			"Enabled": true,
-			"TargetAllowList": [
-				"Editor"
-			]
+			"Enabled": false
 		},
 		{
 			"Name": "SequenceValidator",
-			"Enabled": true,
-			"TargetAllowList": [
-				"Editor"
-			]
+			"Enabled": false
 		},
 		{
 			"Name": "SequencerAnimTools",
-			"Enabled": true,
-			"TargetAllowList": [
-				"Editor"
-			]
+			"Enabled": false
 		},
 		{
 			"Name": "SkeletalMeshModelingTools",
-			"Enabled": true,
-			"TargetAllowList": [
-				"Editor"
-			]
+			"Enabled": false
 		},
 		{
 			"Name": "SkeletalReduction",
@@ -679,45 +490,27 @@
 		},
 		{
 			"Name": "SpeedTreeImporter",
-			"Enabled": true,
-			"TargetAllowList": [
-				"Editor"
-			]
+			"Enabled": false
 		},
 		{
 			"Name": "SubversionSourceControl",
-			"Enabled": true,
-			"TargetAllowList": [
-				"Editor"
-			]
+			"Enabled": false
 		},
 		{
 			"Name": "ToolPresets",
-			"Enabled": true,
-			"TargetAllowList": [
-				"Editor"
-			]
+			"Enabled": false
 		},
 		{
 			"Name": "TweeningUtils",
-			"Enabled": true,
-			"TargetAllowList": [
-				"Editor"
-			]
+			"Enabled": false
 		},
 		{
 			"Name": "UMGWidgetPreview",
-			"Enabled": true,
-			"TargetAllowList": [
-				"Editor"
-			]
+			"Enabled": false
 		},
 		{
 			"Name": "UVEditor",
-			"Enabled": true,
-			"TargetAllowList": [
-				"Editor"
-			]
+			"Enabled": false
 		},
 		{
 			"Name": "UbaController",
@@ -728,17 +521,11 @@
 		},
 		{
 			"Name": "VariantManagerContent",
-			"Enabled": true,
-			"TargetAllowList": [
-				"Editor"
-			]
+			"Enabled": false
 		},
 		{
 			"Name": "VisualStudioCodeSourceCodeAccess",
-			"Enabled": true,
-			"TargetAllowList": [
-				"Editor"
-			]
+			"Enabled": false
 		},
 		{
 			"Name": "VisualStudioSourceCodeAccess",
@@ -756,17 +543,11 @@
 		},
 		{
 			"Name": "XCodeSourceCodeAccess",
-			"Enabled": true,
-			"TargetAllowList": [
-				"Editor"
-			]
+			"Enabled": false
 		},
 		{
 			"Name": "XGEController",
-			"Enabled": true,
-			"TargetAllowList": [
-				"Editor"
-			]
+			"Enabled": false
 		},
 		{
 			"Name": "AISupport",
@@ -940,6 +721,10 @@
 			"Enabled": false
 		},
 		{
+			"Name": "HairStrands",
+			"Enabled": false
+		},
+		{
 			"Name": "IKRig",
 			"Enabled": false
 		},
@@ -981,6 +766,10 @@
 		},
 		{
 			"Name": "MediaPlate",
+			"Enabled": false
+		},
+		{
+			"Name": "MeshModelingToolsetExp",
 			"Enabled": false
 		},
 		{

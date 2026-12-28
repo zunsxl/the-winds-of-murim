@@ -2121,9 +2121,15 @@ void UMurimTimeWeatherSubsystem::Tick(float DeltaTime)
 
 	const FMurimWorldEnvironmentSnapshot& EnvSnap = WeatherModel.GetSnapshot();
 	const bool bRainAllowed = ClockModel.GetSeason() != EMurimSeason::Winter;
-	MotionModel.StepLive(static_cast<int64>(ClockModel.GetTotalTicks()), ClockModel.GetSubTickAlpha(),
-	                     static_cast<double>(DeltaTime), EnvSnap.RainIntensity, EnvSnap.WindGustStrength, bRainAllowed,
-	                     ClockModel.IsPaused());
+	FMurimMotionStepInput MotionInput;
+	MotionInput.TotalTicks = static_cast<int64>(ClockModel.GetTotalTicks());
+	MotionInput.SubTickAlpha = ClockModel.GetSubTickAlpha();
+	MotionInput.LiveDeltaSec = static_cast<double>(DeltaTime);
+	MotionInput.RainIntensity = EnvSnap.RainIntensity;
+	MotionInput.WindGust = EnvSnap.WindGustStrength;
+	MotionInput.bRainAllowedInSeason = bRainAllowed;
+	MotionInput.bPaused = ClockModel.IsPaused();
+	MotionModel.StepLive(MotionInput);
 
 	if (!ClockModel.IsPaused())
 	{

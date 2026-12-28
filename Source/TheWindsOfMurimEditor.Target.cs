@@ -1,3 +1,4 @@
+using System;
 using UnrealBuildTool;
 using System.Collections.Generic;
 
@@ -11,11 +12,24 @@ public class TheWindsOfMurimEditorTarget : TargetRules
         CppStandard = CppStandardVersion.Cpp20;
         bWarningsAsErrors = true;
         bOverrideBuildEnvironment = true;
+        bUseAdaptiveUnityBuild = false;
 
         if (Target.Platform == UnrealTargetPlatform.Win64)
         {
             // MSVC 14.52 emits C4864 in UE 5.8's Core/Public/Misc/Attribute.h; suppress only C4864 while keeping bWarningsAsErrors = true.
             AdditionalCompilerArguments = "/wd4864";
+            WindowsPlatform.bWriteSarif = false;
+            bDisableDebugInfoForGeneratedCode = true;
+
+            if (!bCodeCoverage && Environment.GetEnvironmentVariable("TWOM_EDITOR_DEBUG_INFO") != "1")
+            {
+                DebugInfo = DebugInfoMode.None;
+                WindowsPlatform.bNoLinkerDebugInfo = true;
+            }
+            else if (!WindowsPlatform.Compiler.IsClang())
+            {
+                bUseIncrementalLinking = true;
+            }
 
             if (WindowsPlatform.Compiler.IsClang())
             {

@@ -100,7 +100,7 @@ TIME_WEATHER_WORLD_SUITES: tuple[str, ...] = (
     "Murim.Runtime.HeroCamera",
 )
 HERO_ALL_SUITES: tuple[str, ...] = (
-    "Murim.Core.Hero",
+    "MurimCore.Hero",
     "Murim.Runtime.Hero",
     "Murim.Runtime.HeroAnim",
     "Murim.Runtime.HeroCamera",
@@ -174,11 +174,13 @@ def _is_full_suite_fallback(path: str, lower: str, base: str) -> bool:
 
 def _cpp_filters_for_core(lower: str) -> tuple[str, ...] | None:
     if "herocamera" in lower:
-        return ("Murim.Core.HeroCamera", "Murim.Runtime.Hero", "Murim.Runtime.HeroCamera", *NON_HERO_WORLD_SUITES)
+        return ("MurimCore.HeroCamera", "Murim.Runtime.Hero", "Murim.Runtime.HeroCamera", *NON_HERO_WORLD_SUITES)
     if "herolocomotion" in lower or "hero" in lower:
         # Runtime suites outside the Hero prefix, such as PlaytestHardening, also drive the hero movement component.
         return (*HERO_ALL_SUITES, "MurimGame.Runtime")
-    if "clock" in lower or "weather" in lower or "season" in lower or "district" in lower or "murimrng" in lower:
+    if "murimrng" in lower:
+        return ("MurimCore.Rng", *TIME_WEATHER_WORLD_SUITES)
+    if "clock" in lower or "weather" in lower or "season" in lower or "district" in lower:
         return TIME_WEATHER_WORLD_SUITES
     if "ghostcamera" in lower:
         return ("MurimCore.GhostCamera", *NON_HERO_WORLD_SUITES)
@@ -194,10 +196,10 @@ def _cpp_filters_for_game(lower: str) -> tuple[str, ...] | None:
         if "herosurface" in lower or "heroaniminstance" in lower:
             return HERO_WORLD_SUITES
         if "heroanim" in lower:
-            return ("Murim.Core.Hero", "Murim.Runtime.HeroAnim")
+            return ("MurimCore.Hero", "Murim.Runtime.HeroAnim")
         if "herocamera" in lower:
             return (
-                "Murim.Core.HeroCamera",
+                "MurimCore.HeroCamera",
                 "Murim.Runtime.Hero",
                 "Murim.Runtime.HeroCamera",
                 "MurimGame.Crossings",
@@ -205,7 +207,7 @@ def _cpp_filters_for_game(lower: str) -> tuple[str, ...] | None:
             )
         if "heromovement" in lower or "herostairprobe" in lower:
             return (
-                "Murim.Core.Hero",
+                "MurimCore.Hero",
                 "Murim.Runtime.Hero",
                 "Murim.Runtime.HeroCamera",
                 "MurimGame.Crossings",
@@ -236,11 +238,11 @@ def _cpp_filters_for_content(path: str) -> tuple[str, ...] | None:
     if path.startswith("Content/UI/") or path == "Content/Data/UIThemeConfig.json":
         return ("MurimGame.UI", "MurimGame.Crossings", "MurimGame.Integration", "MurimGame.Runtime")
     if path == "Content/Data/HeroCamera.json":
-        return ("Murim.Core.HeroCamera", "Murim.Runtime.HeroCamera", "MurimGame.Runtime.Hero")
+        return ("MurimCore.HeroCamera", "Murim.Runtime.HeroCamera", "MurimGame.Runtime.Hero")
     if path == "Content/Data/HeroAnimation.json":
-        return ("Murim.Core.Hero", "Murim.Runtime.HeroAnim")
+        return ("MurimCore.Hero", "Murim.Runtime.HeroAnim")
     if path == "Content/Data/HeroMovement.json":
-        return ("Murim.Core.Hero", "Murim.Runtime.Hero", "MurimGame.Runtime.Hero")
+        return ("MurimCore.Hero", "Murim.Runtime.Hero", "MurimGame.Runtime.Hero")
     if path.startswith("Content/Data/Hero") and path.endswith(".json"):
         return HERO_ALL_SUITES
     if path.startswith("Content/Data/Crossings/"):
@@ -256,7 +258,14 @@ def _cpp_filters_for_content(path: str) -> tuple[str, ...] | None:
     if path.startswith("Content/Maps/"):
         return ("MurimGame.Crossings", "MurimGame.Integration", "MurimGame.Runtime")
     if path.startswith("Content/Shuangjin/Meshes/"):
-        return ("Murim.Runtime.Hero", "Murim.Runtime.HeroAnim", "Murim.Runtime.HeroCamera", "MurimGame.Crossings", "MurimGame.Integration")
+        return (
+            "Murim.Runtime.Hero",
+            "Murim.Runtime.HeroAnim",
+            "Murim.Runtime.HeroCamera",
+            "MurimGame.Crossings",
+            "MurimGame.Integration",
+            "MurimGame.Runtime",
+        )
     if path.startswith("Content/Shuangjin/"):
         return ("MurimGame.Crossings", "MurimGame.Integration")
     if path.startswith("Content/VFX/Crossings/"):

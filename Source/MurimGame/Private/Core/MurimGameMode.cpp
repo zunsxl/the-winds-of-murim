@@ -26,6 +26,7 @@
 #include "Settings/MurimUserSettings.h"
 #include "UI/MurimTitleScreenWidget.h"
 #include "UI/MurimUISubsystem.h"
+#include "UObject/Package.h"
 #include "World/MurimDoorRegistrySubsystem.h"
 
 namespace

@@ -5,6 +5,7 @@ import contextlib
 import hashlib
 import io
 import json
+import os
 import tarfile
 import tempfile
 import unittest
@@ -61,18 +62,25 @@ class PackageTest(unittest.TestCase):
     def cook(self, command, log, cwd, env):
         self.assertEqual(self.root, cwd)
         self.assertIn(f"-project={self.root / 'TheWindsOfMurim.uproject'}", command)
-        candidate = next(Path(c.split("=", 1)[1]) for c in command if c.startswith("-archivedirectory="))
+        self.assertNotIn("-archive", command)
+        self.assertFalse(any(c.startswith("-archivedirectory=") for c in command))
+        for flag in ("-nocompile", "-nocompileuat", "-nocompileeditor",
+                     "-ini:Engine:[DevOptions.Shaders]:NumUnusedShaderCompilingThreads=0",
+                     "-ini:Engine:[DevOptions.Shaders]:PercentageUnusedShaderCompilingThreads=0"):
+            self.assertIn(flag, command)
         staged = next(Path(c.split("=", 1)[1]) for c in command if c.startswith("-stagingdirectory="))
-        self.assertFalse(candidate.exists())
         self.assertFalse(staged.exists())
         self.fill(staged)
-        self.fill(candidate)
         built = self.root / "Binaries/Win64/TheWindsOfMurim.exe"
         if "-build" in command:
+            self.assertNotIn("-skipbuild", command)
+            self.assertIn("-ubtargs=-AllCores -EnableUHTInputCache", command)
             built.parent.mkdir(parents=True, exist_ok=True)
             built.write_bytes(self.binary)
-        for tree in (staged, candidate):
-            (tree / package.EXE).write_bytes(built.read_bytes() if built.is_file() else b"{}")
+        else:
+            self.assertIn("-skipbuild", command)
+            self.assertFalse(any(c.startswith("-ubtargs=") for c in command))
+        (staged / package.EXE).write_bytes(built.read_bytes() if built.is_file() else b"{}")
         log.write_text("BUILD SUCCESSFUL\nAutomationTool exiting with ExitCode=0 (Success)")
         return 0
 
@@ -123,9 +131,55 @@ class PackageTest(unittest.TestCase):
         self.make_package()
         with patch.object(package, "run_logged", return_value=1):
             (self.logs / "package.log").write_text("error C2143")
-            self.assertNotEqual(package.build(False), 0)
+            self.assertNotEqual(package.build(False, force_build=True), 0)
         with self.assertRaisesRegex(ValueError, "full build"):
             self.repackage()
+        # A failed build triggered by a Source change also clears COMPILED even if Source is later reverted.
+        self.make_package()
+        self.code.write_bytes(b"int rain = 2;\n")
+        with patch.object(package, "run_logged", return_value=1):
+            (self.logs / "package.log").write_text("error C2143")
+            self.assertNotEqual(package.build(False), 0)
+        self.code.write_bytes(b"int rain = 1;\r\n")
+        with self.assertRaisesRegex(ValueError, "full build"):
+            self.repackage()
+
+    def test_auto_skip_build_reuses_matching_binary_and_rebuilds_on_change_or_force(self):
+        with patch.object(package, "run_logged", side_effect=self.cook) as runner, \
+                patch.object(package.subprocess, "run", side_effect=self.listing):
+            self.assertEqual(0, package.build(False))
+            self.assertIn("-build", runner.call_args.args[0])
+            self.assertIn("-ubtargs=-AllCores -EnableUHTInputCache", runner.call_args.args[0])
+
+            # Unchanged source + binary automatically reuses compiled.json via -skipbuild.
+            self.assertEqual(0, package.build(False))
+            self.assertIn("-skipbuild", runner.call_args.args[0])
+            self.assertNotIn("-build", runner.call_args.args[0])
+            self.assertTrue(package.verify()["packaged"])
+
+            # --force-build always invokes a full -build even when compiled.json matches.
+            self.assertEqual(0, package.build(False, force_build=True))
+            self.assertIn("-build", runner.call_args.args[0])
+
+            # Editing Source automatically drops out of -skipbuild and recompiles.
+            self.code.write_bytes(b"int rain = 2;\n")
+            self.assertEqual(0, package.build(False))
+            self.assertIn("-build", runner.call_args.args[0])
+            self.assertTrue(package.verify()["packaged"])
+
+            # Next build with unchanged updated Source reuses the newly compiled binary.
+            self.assertEqual(0, package.build(False))
+            self.assertIn("-skipbuild", runner.call_args.args[0])
+
+            # Corrupt compiled.json fails strict --skip-build, while auto mode safely rebuilds.
+            package.COMPILED.write_text("null", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "full build"):
+                package.build(True)
+            self.assertEqual(0, package.build(False))
+            self.assertIn("-build", runner.call_args.args[0])
+
+        with self.assertRaisesRegex(ValueError, "cannot combine"):
+            package.build(True, force_build=True)
 
     def test_packaged_control_that_was_not_applied_is_rejected(self):
         self.make_package()
@@ -141,10 +195,12 @@ class PackageTest(unittest.TestCase):
         inherited = {"UE-LOCALDATACACHEPATH": "D:/Isolated Cache", "OTHER": "keep"}
         with patch.object(package.os, "environ", inherited), \
                 patch.object(package, "run_logged", side_effect=self.cook) as runner:
-            self.assertEqual(0, package.cook(self.root / "stage", self.target, False, True))
+            self.assertEqual(0, package.cook(self.root / "stage", False, True))
         command, _, _, environment = runner.call_args.args
         self.assertIn("-AdditionalCookerOptions=-SkipZenStore", command)
         self.assertIn("-ddc=InstalledNoZenLocalFallback", command)
+        self.assertNotIn("-ddc=InstalledZenOnly", command)
+        self.assertNotIn("-iterate", command)
         self.assertEqual({"UE-LOCALDATACACHEPATH": "D:/Isolated Cache", "OTHER": "keep"}, environment)
         self.assertIsNot(environment, inherited)
 
@@ -159,11 +215,179 @@ class PackageTest(unittest.TestCase):
         local = {"TWOM_UE_DDC_DIR": "D:/Shared Cache", "UE_UAT": "uat"}
         with patch.object(package.os, "environ", {}), patch.object(package, "env_local", return_value=local), \
                 patch.object(package, "run_logged", side_effect=self.cook) as runner:
-            self.assertEqual(0, package.cook(self.root / "stage", self.target, False, False))
+            self.assertEqual(0, package.cook(self.root / "stage", False, False))
             self.assertEqual({}, package.os.environ)
         command, _, _, environment = runner.call_args.args
-        self.assertFalse(any(c.startswith(("-ddc=", "-AdditionalCookerOptions=")) for c in command))
+        self.assertIn("-ddc=InstalledZenOnly", command)
+        self.assertNotIn("-iterate", command)
+        self.assertTrue(any(c.startswith("-AdditionalCookerOptions=-CookProcessCount=") for c in command))
         self.assertEqual({"UE-LocalDataCachePath": r"D:\Shared Cache"}, environment)
+
+    def test_zen_cook_uses_iterate_when_warm_and_multiprocess_when_clean(self):
+        projectstore = self.root / "Saved/Cooked/Windows/ue.projectstore"
+        ddc_dir = self.root / "ddc"
+        ddc_dir.mkdir(parents=True, exist_ok=True)
+        local_env = {"TWOM_UE_DDC_DIR": str(ddc_dir), "UE_ROOT": "ue", "UE_UAT": "uat"}
+        with patch.object(package.os, "environ", {}):
+            for cpus, expected_workers in ((4, 2), (16, 4), (32, 4)):
+                with self.subTest(cpus=cpus), patch.object(package.os, "cpu_count", return_value=cpus), \
+                        patch.object(package, "env_local", return_value=local_env), \
+                        patch.object(package, "run_logged", side_effect=self.cook) as runner:
+                    self.assertEqual(0, package.cook(self.root / f"stage-clean-{cpus}", True, False, clean_cook=False))
+                    command = runner.call_args.args[0]
+                    self.assertIn("-ddc=InstalledZenOnly", command)
+                    self.assertNotIn("-iterate", command)
+                    opts = next(c for c in command if c.startswith("-AdditionalCookerOptions="))
+                    self.assertIn(f"-CookProcessCount={expected_workers}", opts)
+                    self.assertIn("-AssetRegistryCacheRootFolder=", opts)
+
+            # Warm Zen DDC skips CookWorker process spawn overhead on clean cook while keeping AssetRegistry cache
+            zen_bucket = ddc_dir / "Zen" / "cache" / "ns_ue.ddc" / "texture"
+            zen_bucket.mkdir(parents=True, exist_ok=True)
+            with patch.object(package.os, "cpu_count", return_value=16), \
+                    patch.object(package, "env_local", return_value=local_env), \
+                    patch.object(package, "run_logged", side_effect=self.cook) as runner:
+                self.assertEqual(0, package.cook(self.root / "stage-warm-zen", True, False, clean_cook=False))
+                command = runner.call_args.args[0]
+                self.assertIn("-ddc=InstalledZenOnly", command)
+                self.assertNotIn("-iterate", command)
+                self.assertFalse(any("-CookProcessCount=" in c for c in command))
+                self.assertTrue(any("-AssetRegistryCacheRootFolder=" in c for c in command))
+
+            projectstore.parent.mkdir(parents=True, exist_ok=True)
+            projectstore.write_bytes(b"{}")
+            with patch.object(package, "env_local", return_value=local_env), \
+                    patch.object(package, "run_logged", side_effect=self.cook) as runner:
+                self.assertEqual(0, package.cook(self.root / "stage-warm", True, False, clean_cook=False))
+                command = runner.call_args.args[0]
+                self.assertIn("-ddc=InstalledZenOnly", command)
+                self.assertIn("-iterate", command)
+                self.assertFalse(any("-CookProcessCount=" in c for c in command))
+
+            # Cold Zen DDC with explicit --clean-cook uses multiprocess workers
+            zen_bucket.rmdir()
+            with patch.object(package.os, "cpu_count", return_value=12), \
+                    patch.object(package, "env_local", return_value=local_env), \
+                    patch.object(package, "run_logged", side_effect=self.cook) as runner:
+                self.assertEqual(0, package.cook(self.root / "stage-forced-clean", True, False, clean_cook=True))
+                command = runner.call_args.args[0]
+                self.assertIn("-ddc=InstalledZenOnly", command)
+                self.assertNotIn("-iterate", command)
+                self.assertTrue(any("-CookProcessCount=3" in c for c in command))
+
+    def test_cook_forwards_uba_cache_endpoint_when_available(self):
+        with patch.object(package, "uba_cache_endpoint", return_value="127.0.0.1:1347"), \
+                patch.object(package, "run_logged", return_value=0) as runner:
+            (self.logs / "package.log").write_text("BUILD SUCCESSFUL\nAutomationTool exiting with ExitCode=0 (Success)")
+            self.assertEqual(0, package.cook(self.root / "stage-uba", False, False))
+        command = runner.call_args.args[0]
+        self.assertIn("-ini:Engine:[Uba.CacheProvider]:Url=127.0.0.1:1347", command)
+        self.assertIn("-ini:Engine:[Uba.CacheProvider]:Write=True", command)
+        self.assertIn("-ubtargs=-AllCores -EnableUHTInputCache -UBACache=127.0.0.1:1347 -UBAWriteCache", command)
+
+    def test_reference_container_requires_verified_receipt_and_rejects_tamper_or_clean(self):
+        # 1. Without a verified receipt, an existing global.utoc must NOT be passed as reference container
+        prev_global_utoc = self.target / package.GAME / "Content/Paks/global.utoc"
+        prev_global_utoc.parent.mkdir(parents=True, exist_ok=True)
+        prev_global_utoc.write_bytes(b"utoc")
+        prev_ucas = self.target / (package.PAK + ".ucas")
+        prev_ucas.write_bytes(b"UCAS1234")
+        with patch.object(package, "run_logged", side_effect=self.cook) as runner:
+            self.assertEqual(0, package.cook(self.root / "stage-no-receipt", True, False, clean_cook=False))
+            self.assertFalse(any(c.startswith("-ReferenceContainerGlobalFileName=") for c in runner.call_args.args[0]))
+
+        # 2. Verified matching Development receipt passes -ReferenceContainerGlobalFileName
+        valid_receipt = {
+            "packaged": True,
+            "clientConfig": "Development",
+            "engineBuildVersionSha256": "",
+            "compressionConfigDigest": package._compression_config_digest(self.root),
+            "containerDigests": package._container_digests(self.target),
+        }
+        package.write(package.RECEIPT, valid_receipt)
+        with patch.object(package, "run_logged", side_effect=self.cook) as runner:
+            self.assertEqual(0, package.cook(self.root / "stage-with-ref", True, False, clean_cook=False))
+            self.assertIn(f"-ReferenceContainerGlobalFileName={prev_global_utoc}", runner.call_args.args[0])
+
+        # 3. Same-size preserved-mtime .ucas tampering suppresses reference container
+        st = prev_ucas.stat()
+        prev_ucas.write_bytes(b"UCAS9999")
+        os.utime(prev_ucas, ns=(st.st_atime_ns, st.st_mtime_ns))
+        with patch.object(package, "run_logged", side_effect=self.cook) as runner:
+            self.assertEqual(0, package.cook(self.root / "stage-tampered", True, False, clean_cook=False))
+            self.assertFalse(any(c.startswith("-ReferenceContainerGlobalFileName=") for c in runner.call_args.args[0]))
+        prev_ucas.write_bytes(b"UCAS1234")
+
+        # 3b. Unlisted sibling .utoc in Content/Paks/ must also reject reference container reuse
+        rogue_utoc = self.target / package.GAME / "Content/Paks/unlisted.utoc"
+        rogue_utoc.write_bytes(b"ROGUE")
+        with patch.object(package, "run_logged", side_effect=self.cook) as runner:
+            self.assertEqual(0, package.cook(self.root / "stage-rogue-utoc", True, False, clean_cook=False))
+            self.assertFalse(any(c.startswith("-ReferenceContainerGlobalFileName=") for c in runner.call_args.args[0]))
+        rogue_utoc.unlink()
+
+        # 4. Wrong clientConfig (e.g. Shipping) or --clean-cook suppresses reference container
+        package.write(package.RECEIPT, dict(valid_receipt, clientConfig="Shipping"))
+        with patch.object(package, "run_logged", side_effect=self.cook) as runner:
+            self.assertEqual(0, package.cook(self.root / "stage-wrong-cfg", True, False, clean_cook=False))
+            self.assertFalse(any(c.startswith("-ReferenceContainerGlobalFileName=") for c in runner.call_args.args[0]))
+
+        package.write(package.RECEIPT, valid_receipt)
+        with patch.object(package, "run_logged", side_effect=self.cook) as runner:
+            self.assertEqual(0, package.cook(self.root / "stage-clean-no-ref", True, False, clean_cook=True))
+            self.assertFalse(any(c.startswith("-ReferenceContainerGlobalFileName=") for c in runner.call_args.args[0]))
+
+    def test_cook_clears_release_receipt_and_compiled_binds_engine_and_build_settings(self):
+        rel_receipt = self.root / "Saved/Crossings/release_build_receipt.json"
+        rel_stamp = self.root / "Saved/Crossings/release_cook_stamp.json"
+        rel_receipt.parent.mkdir(parents=True, exist_ok=True)
+        rel_receipt.write_text("{}\n", encoding="utf-8")
+        rel_stamp.write_text("{}\n", encoding="utf-8")
+        self.make_package()
+        self.assertFalse(rel_receipt.exists())
+        self.assertFalse(rel_stamp.exists())
+
+        # Changing TWOM_EDITOR_DEBUG_INFO invalidates compiled.json for --skip-build
+        with patch.dict(package.os.environ, {"TWOM_EDITOR_DEBUG_INFO": "1"}):
+            with self.assertRaisesRegex(ValueError, "build settings"):
+                self.repackage(skip_build=True)
+
+    def test_parallel_payload_matches_sequential_hashes_and_enforces_integrity(self):
+        extra_city = self.root / "Content/Data/Crossings/Lamps.json"
+        extra_city.write_bytes(b'{"lamps": 1}')
+        stage = self.root / "stage_parallel"
+        self.fill(stage)
+        (stage / (package.PAK + ".ucas")).write_bytes(b"chunk" * 4096)
+        (stage / (package.GAME + "/Content/Data/Crossings/Lamps.json")).write_bytes(extra_city.read_bytes())
+        (stage / "Windows/Engine/Binaries/Win64/helper.dll").parent.mkdir(parents=True, exist_ok=True)
+        (stage / "Windows/Engine/Binaries/Win64/helper.dll").write_bytes(b"MZ" + b"0" * 512)
+        saved_log = stage / (package.GAME + "/Saved/Logs/ignored.log")
+        saved_log.parent.mkdir(parents=True, exist_ok=True)
+        saved_log.write_bytes(b"ignore me")
+
+        files = package.payload(stage)
+        self.assertEqual(list(files.keys()), sorted(files.keys()))
+        self.assertNotIn(package.GAME + "/Saved/Logs/ignored.log", files)
+        for name, row in files.items():
+            path = stage / name
+            self.assertEqual(row, [path.stat().st_size, package.file_hash(path)])
+
+        (stage / (package.GAME + "/Content/Data/Crossings/Lamps.json")).write_bytes(b'{"lamps": 2}')
+        with self.assertRaisesRegex(ValueError, "archived city data"):
+            package.payload(stage)
+        (stage / (package.GAME + "/Content/Data/Crossings/Lamps.json")).write_bytes(extra_city.read_bytes())
+
+        (stage / (package.PAK + ".pak")).write_bytes(b"")
+        with self.assertRaisesRegex(ValueError, "missing or empty"):
+            package.payload(stage)
+
+    def test_build_cli_passes_new_flags(self):
+        with patch.object(package, "Lock", contextlib.nullcontext), \
+                patch.object(package, "build", return_value=0) as builder, \
+                patch.object(package.sys, "argv",
+                             ["package.py", "build", "--force-build", "--clean-cook", "--skip-zen-store"]):
+            self.assertEqual(0, package.main())
+        builder.assert_called_once_with(False, True, True, True)
 
     def test_failed_or_truncated_cook_cannot_reuse_previous_package(self):
         self.make_package()
@@ -251,18 +475,17 @@ class PackageTest(unittest.TestCase):
             bundle.add(self.target / "Windows", "Windows")
         with self.assertRaisesRegex(ValueError, "unexpected"):
             package.verify(bundle_path)
-        for tree in ("stage", "archive"):
-            def played(staged, candidate, *args):
+        for content in (path.read_bytes(), b"other bytes"):
+            def played(staged, *args):
                 self.fill(staged)
-                self.fill(candidate)
-                stray = (staged if tree == "stage" else candidate) / path.relative_to(self.target)
+                stray = staged / path.relative_to(self.target)
                 stray.parent.mkdir(parents=True)
-                stray.write_bytes(path.read_bytes() if tree == "stage" else b"other bytes")
+                stray.write_bytes(content)
                 return 0
 
-            with self.subTest(tree=tree), patch.object(package, "cook", side_effect=played), \
+            with self.subTest(content=content), patch.object(package, "cook", side_effect=played), \
                     patch.object(package.subprocess, "run", side_effect=self.listing), \
-                    self.assertRaisesRegex(ValueError, f"{tree} contains a first-run file"):
+                    self.assertRaisesRegex(ValueError, "stage contains a first-run file"):
                 package.build(False)
             self.assertFalse(package.RECEIPT.exists())
 
@@ -273,17 +496,34 @@ class PackageTest(unittest.TestCase):
         self.assertFalse(path.exists())
         package.verify()
 
-    def test_success_exit_cannot_publish_a_partial_copy_of_the_stage(self):
-        def partial(staged, candidate, *args):
+    def test_success_exit_cannot_publish_a_partial_stage_and_rolls_back_swap_errors(self):
+        def partial(staged, *args):
             self.fill(staged)
-            self.fill(candidate)
-            (candidate / (package.PAK + ".ucas")).write_bytes(b"{")
+            (staged / (package.PAK + ".ucas")).write_bytes(b"")
             return 0
 
-        with patch.object(package, "cook", side_effect=partial), self.assertRaisesRegex(ValueError, "staged"):
+        with patch.object(package, "cook", side_effect=partial), self.assertRaisesRegex(ValueError, "missing or empty"):
             package.build(False)
         self.assertFalse(package.RECEIPT.exists())
         self.assertFalse(self.target.exists())
+
+        self.make_package()
+        marker = self.target / package.EXE
+        original_bytes = marker.read_bytes()
+        real_rename = Path.rename
+
+        def failing_swap(src, dst):
+            if src.parent.name == "stage" and dst == self.target / "Windows":
+                raise OSError("simulated swap failure")
+            return real_rename(src, dst)
+
+        with patch.object(package, "run_logged", side_effect=self.cook), \
+                patch.object(package.subprocess, "run", side_effect=self.listing), \
+                patch.object(Path, "rename", autospec=True, side_effect=failing_swap), \
+                self.assertRaisesRegex(OSError, "simulated swap failure"):
+            package.build(False)
+        self.assertFalse(package.RECEIPT.exists())
+        self.assertEqual(marker.read_bytes(), original_bytes)
 
     def test_same_map_with_new_assets_blocks_cook_verification_and_shots(self):
         original = dict(self.facts)

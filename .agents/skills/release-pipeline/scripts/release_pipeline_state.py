@@ -39,7 +39,7 @@ DEFAULT_COMMIT_TRAILER = "Release-Pipeline: release-pipeline"
 LEGACY_COMMIT_TRAILERS = ("Audit-Pipeline: pr-audit",)
 DEFAULT_STATE_FILE = "~/.t3/murim-release-pipeline.json"
 DEFAULT_TRUSTED_ROOT_DIR = "~/.t3/murim-trusted-release-pipeline"
-FINAL_STATUSES = frozenset({"merged", "held"})
+FINAL_STATUSES = frozenset({"merged", "resolved", "held"})
 BLOCKERS_HEADING = "## Unresolved Blockers"
 ADVISORY_HEADING = "## Advisory & Tech Debt"
 

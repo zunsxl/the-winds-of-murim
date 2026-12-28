@@ -1,4 +1,6 @@
 #include "Automation/MurimPlaytestHookSubsystem.h"
+
+#if !UE_BUILD_SHIPPING
 #include "Algo/Sort.h"
 #include "Async/TaskGraphInterfaces.h"
 #include "Blueprint/WidgetLayoutLibrary.h"
@@ -34,6 +36,7 @@
 #include "ShaderCompiler.h"
 #include "Engine/TextureRenderTarget2D.h"
 #include "Engine/World.h"
+#include "TextureResource.h"
 #include "EngineUtils.h"
 #include "Framework/Application/SlateApplication.h"
 #include "HAL/FileManager.h"
@@ -81,8 +84,6 @@
 #include "Widgets/Layout/SBox.h"
 #include "Widgets/SOverlay.h"
 #include "Widgets/SWindow.h"
-
-#if !UE_BUILD_SHIPPING
 #include "Algo/AllOf.h"
 #include "Automation/MurimAtmosphereProbe.h"
 #include "Automation/MurimMotionPngQueue.h"
