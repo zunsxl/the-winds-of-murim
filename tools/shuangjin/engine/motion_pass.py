@@ -494,10 +494,10 @@ def record(folder, name, plan, preset, encoding, estimate, *, diagnostic, packag
         shutil.copyfile(path, folder / "script.json")
     args = [f"-PlaytestScript={path.relative_to(game).as_posix()}",
             f"-PlaytestRunId={stem}", "-PlaytestFrameMetadata", f"-ForceSeed={SEED}",
-            f"-MurimPlaytestIni=Saved/Playtest/{stem}.ini", "-RenderOffscreen", "-Windowed",
-            f"-ResX={width}", f"-ResY={height}", "-ForceRes", "-nosound", "-unattended", "-usefixedtimestep",
-            f"-fps={FPS}", "-Deterministic", "-devlog", "-stdout", "-FullStdOutLogOutput", *encoding,
-            *plan.get("viewFlags", ())]
+            f"-MurimPlaytestIni=Saved/Playtest/{stem}.ini", "-RenderOffscreen", "-MurimNoCursorWarp", "-Windowed",
+            f"-ResX={width}", f"-ResY={height}", "-ForceRes", "-nosound", "-nosplash", "-unattended",
+            "-usefixedtimestep", f"-fps={FPS}", "-Deterministic", "-devlog", "-stdout", "-FullStdOutLogOutput",
+            *encoding, *plan.get("viewFlags", ())]
     if not packaged:
         args[:0] = [world, "-game"]
     valley = {"valleySha256": valley_digest()} if world == VALLEY_MAP else {}

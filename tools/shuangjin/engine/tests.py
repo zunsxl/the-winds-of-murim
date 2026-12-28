@@ -17,7 +17,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from compiled import stale  # noqa: E402
-from run import ERROR_MARKS, strip_editor_litter  # noqa: E402
+from run import ERROR_MARKS, background_subprocess_kwargs, strip_editor_litter  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[3]
 
@@ -69,7 +69,7 @@ def main() -> int:
     try:
         with log.open("w", encoding="utf-8", errors="replace") as out:
             code = subprocess.run(cmd, cwd=ROOT, stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT,
-                                  check=False).returncode
+                                  check=False, **background_subprocess_kwargs()).returncode
     finally:
         strip_editor_litter()
     text = log.read_text(encoding="utf-8", errors="replace")
