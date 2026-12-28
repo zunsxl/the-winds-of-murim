@@ -36,7 +36,8 @@ enum class EMurimHeroClip : uint8
 	TurnR90,
 	TurnL180,
 	TurnR180,
-	JumpRise,
+	JumpRunL, // One long stride through the air, off the left foot and down on the right one
+	JumpRunR,
 	JumpRiseStand,
 	Fall,
 	Land,

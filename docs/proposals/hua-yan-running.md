@@ -1,6 +1,6 @@
 # How Hua Yan runs
 
-Movement study · 27 December 2026 · v0.3.0 at `6f3584e4b` · Proposed direction
+Movement study · 27 December 2026 · v0.3.0 at `6f3584e4b` · Proposed direction · Built on 28 December 2026, see the [record](../reviews/v0.3.0/running-rework.md)
 
 ## Lead reference · Sword and Fairy
 

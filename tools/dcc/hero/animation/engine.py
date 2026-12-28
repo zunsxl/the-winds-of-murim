@@ -170,17 +170,22 @@ def ease_running_ankles(rig: Rig, turn: np.ndarray, at: np.ndarray, contacts: li
                 leaving = 1. - (1. - np.clip((t - c.off) * fps / 4., 0., 1.)) ** 3
                 landing = np.clip((c.on - t) * fps / 4., 0., 1.)
                 free = np.minimum(free, np.maximum(leaving, landing * landing * (3. - 2. * landing)))
-        delta = log(turn[:, calf] @ np.swapaxes(turn[:, foot], -1, -2))
-        angle = np.degrees(np.linalg.norm(delta, axis=1))
-        share = (angle - shorten(angle, 20., 25.)) / np.maximum(angle, 1e-6)
-        follow = exp(delta * (share * free)[:, None])
-        for joint in (foot, ball):
-            turn[:, joint] = follow @ turn[:, joint]
-            if running is not None:
-                # The end of each start shares the loop's footfalls. Ease into the matching swing.
+        def follow_shin(least, most, weight):
+            delta = log(turn[:, calf] @ np.swapaxes(turn[:, foot], -1, -2))
+            angle = np.degrees(np.linalg.norm(delta, axis=1))
+            share = (angle - shorten(angle, least, most)) / np.maximum(angle, 1e-6)
+            follow = exp(delta * (share * weight)[:, None])
+            for joint in (foot, ball):
+                turn[:, joint] = follow @ turn[:, joint]
+        follow_shin(20., 25., free)
+        if running is not None:
+            # The end of each start shares the loop's footfalls. Ease into the matching swing, as far as her own shin allows.
+            for joint in (foot, ball):
                 tail = turn[-len(running):, joint]
                 catch = np.minimum(1., np.linspace(0., 4., len(tail)))
                 tail[:] = blend(tail, running[:, joint], catch * catch * (3. - 2. * catch) * free[-len(tail):])
+            late = np.clip((np.arange(len(turn)) - len(turn) + len(running)) / (len(running) - 1.), 0., 1.)
+            follow_shin(28., 36., free * (1. - np.clip((late - .5) / .4, 0., 1.)))  # by the end she is in the loop's own pose
 
 
 def align_hinges(rig: Rig, turn: np.ndarray, at: np.ndarray) -> None:

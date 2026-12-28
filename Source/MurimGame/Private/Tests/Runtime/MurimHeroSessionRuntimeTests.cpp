@@ -420,8 +420,7 @@ bool FMurimHeroSessionEdgesTest::RunTest(const FString& Parameters)
 	}
 	TestTrue(TEXT("Hero detects door target ahead"), Hero->GetDoorTargetInfo().bHasTarget);
 	TestTrue(TEXT("TriggerInteractDoor opens door in front of hero"), Controller.TriggerInteractDoor());
-	TestEqual(TEXT("Door target state switched to Open"),
-	          static_cast<uint8>(Door->GetDoorModel().GetTargetState()),
+	TestEqual(TEXT("Door target state switched to Open"), static_cast<uint8>(Door->GetDoorModel().GetTargetState()),
 	          static_cast<uint8>(EMurimDoorTargetState::Open));
 
 	return !HasAnyErrors();
@@ -430,14 +429,15 @@ bool FMurimHeroSessionEdgesTest::RunTest(const FString& Parameters)
 #if !UE_BUILD_SHIPPING
 namespace
 {
-/** Runs the steps to their end, with one world tick after each hook tick as in the game. True when all of them passed. */
+/** Runs the steps to their end, with one world tick after each hook tick as in the game. True when all of them passed.
+ */
 bool RunHookSteps(FAutomationTestBase& Test, const FHeroSession& Session, const FString& Steps)
 {
 	const UGameInstance* Game = Session.Scope.World->GetGameInstance();
 	UMurimPlaytestHookSubsystem* Hooks = Game ? Game->GetSubsystem<UMurimPlaytestHookSubsystem>() : nullptr;
 	const FString Path = FPaths::ProjectSavedDir() / TEXT("Automation/T_ENG_56.json");
-	const FString Body = FString::Printf(
-	    TEXT("{\"schemaVersion\":1,\"id\":\"T-ENG-56\",\"kind\":\"Assert\",\"steps\":[%s]}"), *Steps);
+	const FString Body =
+	    FString::Printf(TEXT("{\"schemaVersion\":1,\"id\":\"T-ENG-56\",\"kind\":\"Assert\",\"steps\":[%s]}"), *Steps);
 	if (!Test.TestNotNull(TEXT("Playtest hook"), Hooks) || !FFileHelper::SaveStringToFile(Body, *Path))
 	{
 		return false;
@@ -495,9 +495,10 @@ bool FMurimHeroPlaytestHookTest::RunTest(const FString& Parameters)
 	const double YawBefore = Hero->GetHeroCamera()->GetInputYawDeg();
 	const FVector Start = Hero->GetActorLocation();
 	TestTrue(TEXT("Keys and look reach the hero"),
-	         RunHookSteps(*this, Session,
-	                      TEXT("{\"op\":\"inject_look\",\"x\":100,\"y\":0},{\"op\":\"inject_key\",\"forward\":1,\"alt\":true},"
-	                           "{\"op\":\"wait_frames\",\"frames\":60}")));
+	         RunHookSteps(
+	             *this, Session,
+	             TEXT("{\"op\":\"inject_look\",\"x\":100,\"y\":0},{\"op\":\"inject_key\",\"forward\":1,\"alt\":true},"
+	                  "{\"op\":\"wait_frames\",\"frames\":60}")));
 	TestTrue(TEXT("The look turned the view"),
 	         FMath::IsNearlyEqual(Hero->GetHeroCamera()->GetInputYawDeg() - YawBefore, 14.0, 0.01));
 	TestTrue(TEXT("The hero moved"), FVector::Dist2D(Start, Hero->GetActorLocation()) > 50.0);

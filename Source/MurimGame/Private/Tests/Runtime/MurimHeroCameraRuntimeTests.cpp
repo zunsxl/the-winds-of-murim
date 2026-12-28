@@ -1600,16 +1600,15 @@ bool FMurimHeroCameraStairFrameT45Test::RunTest(const FString& Parameters)
 				const double MostStepCm = LongestMoveCm * FMath::Max(1.0, 60.0 / Fps);
 				for (const double Way : {1.0, -1.0})
 				{
-					// Orthogonal 7-run matrix across both flights, all 3 gaits, both dirs, 30/60/120 fps, and all knee/end branches.
-					const bool bRun =
-					    bMedian
-					        ? ((Fps == 30 && Gait.Key == EMurimHeroGait::Walk && Way < 0.0) ||
-					           (Fps == 60 && ((Gait.Key == EMurimHeroGait::Jog && Way > 0.0) ||
-					                          (Gait.Key == EMurimHeroGait::Sprint && Way < 0.0))) ||
-					           (Fps == 120 && Gait.Key == EMurimHeroGait::Jog && Way > 0.0))
-					        : ((Fps == 60 && ((Gait.Key == EMurimHeroGait::Walk && Way < 0.0) ||
-					                          (Gait.Key == EMurimHeroGait::Jog && Way > 0.0))) ||
-					           (Fps == 120 && Gait.Key == EMurimHeroGait::Sprint && Way > 0.0));
+					// Orthogonal 7-run matrix across both flights, all 3 gaits, both dirs, 30/60/120 fps, and all
+					// knee/end branches.
+					const bool bRun = bMedian ? ((Fps == 30 && Gait.Key == EMurimHeroGait::Walk && Way < 0.0) ||
+					                             (Fps == 60 && ((Gait.Key == EMurimHeroGait::Jog && Way > 0.0) ||
+					                                            (Gait.Key == EMurimHeroGait::Sprint && Way < 0.0))) ||
+					                             (Fps == 120 && Gait.Key == EMurimHeroGait::Jog && Way > 0.0))
+					                          : ((Fps == 60 && ((Gait.Key == EMurimHeroGait::Walk && Way < 0.0) ||
+					                                            (Gait.Key == EMurimHeroGait::Jog && Way > 0.0))) ||
+					                             (Fps == 120 && Gait.Key == EMurimHeroGait::Sprint && Way > 0.0));
 					if (!bRun)
 					{
 						continue;
@@ -1716,8 +1715,8 @@ bool FMurimHeroCameraStairJumpT45Test::RunTest(const FString& Parameters)
 	Stairs.Build(Steep);
 	for (const EMurimHeroGait Gait : {EMurimHeroGait::Jog, EMurimHeroGait::Sprint})
 	{
-		const TArray<double> JumpPositions = (Gait == EMurimHeroGait::Jog) ? TArray<double>{-100.0, 330.0}
-		                                                                   : TArray<double>{-200.0, 150.0};
+		const TArray<double> JumpPositions =
+		    (Gait == EMurimHeroGait::Jog) ? TArray<double>{-100.0, 330.0} : TArray<double>{-200.0, 150.0};
 		for (const double AtX : JumpPositions)
 		{
 			const FStairWalk::FSeen Seen = Stairs.Take(Steep, Gait, 1.0, 60, 0.0, AtX);
@@ -2110,9 +2109,9 @@ bool FMurimHeroCameraClutterT46Test::RunTest(const FString& Parameters)
 				FVector SurfaceOffset(0.0, 0.0, 140.0);
 				if (UStaticMeshComponent* ProbePost = AddCityPiece(ReportSet.Scope.World, TEXT("Street/SM_Lamp_Post")))
 				{
-					if (const TOptional<FVector> Surface = FindSolid(ReportSet.Scope.World, ProbePost,
-					                                                 FVector(1500.0, 0.0, 140.0),
-					                                                 FVector(-1500.0, 0.0, 140.0)))
+					if (const TOptional<FVector> Surface =
+					        FindSolid(ReportSet.Scope.World, ProbePost, FVector(1500.0, 0.0, 140.0),
+					                  FVector(-1500.0, 0.0, 140.0)))
 					{
 						SurfaceOffset = *Surface;
 					}

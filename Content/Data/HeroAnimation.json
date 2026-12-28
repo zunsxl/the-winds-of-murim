@@ -232,8 +232,7 @@
         [0.32, 1.0]
       ],
       "right": [
-        [0.12, 0.448],
-        [0.632, 1.0]
+        [0.128, 1.0]
       ]
     },
     {
@@ -244,8 +243,7 @@
       "speedCmPerSec": 590.0,
       "strideCm": 73.75,
       "left": [
-        [0.12, 0.448],
-        [0.632, 1.0]
+        [0.128, 1.0]
       ],
       "right": [
         [0.0, 0.148],
@@ -409,10 +407,20 @@
       ]
     },
     {
-      "name": "JumpRise",
-      "asset": "A_HuaYan_JumpRise",
+      "name": "JumpRunL",
+      "asset": "A_HuaYan_JumpRunL",
       "loop": false,
-      "durationSec": 0.3333,
+      "durationSec": 0.6667,
+      "speedCmPerSec": 0.0,
+      "strideCm": 0.0,
+      "left": [],
+      "right": []
+    },
+    {
+      "name": "JumpRunR",
+      "asset": "A_HuaYan_JumpRunR",
+      "loop": false,
+      "durationSec": 0.6667,
       "speedCmPerSec": 0.0,
       "strideCm": 0.0,
       "left": [],

@@ -5,6 +5,7 @@
 #include "Animation/AttributesRuntime.h"
 #include "BoneContainer.h"
 #include "CollisionQueryParams.h"
+#include "Components/PrimitiveComponent.h"
 #include "Core/MurimConstants.h"
 #include "Engine/HitResult.h"
 #include "Engine/SkeletalMesh.h"
@@ -71,10 +72,24 @@ bool FMurimHeroWorldFloor::FindTop(const FVector& AtCm, double UpCm, double Down
 	return true;
 }
 
-double FMurimHeroWorldFloor::ClearLength(const FVector& FromCm, const FVector& ToCm) const
+double FMurimHeroWorldFloor::ClearLength(const FVector& FromCm, const FVector& ToCm, double RadiusCm) const
 {
+	const double Whole = FVector::Dist(FromCm, ToCm);
+	const UPrimitiveComponent* const Body = Hero ? Cast<UPrimitiveComponent>(Hero->GetRootComponent()) : nullptr;
+	if (!World || !Body)
+	{
+		return Whole;
+	}
+	// The hulls and not the drawn triangles, and by the rules her body moves by: a shut door or a lamp post stops her
+	// as well as a wall.
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(MurimHeroWalls), false, Hero);
+	FCollisionResponseParams Rules;
+	Body->InitSweepCollisionParams(Params, Rules);
+	const FCollisionShape Ball = FCollisionShape::MakeSphere(static_cast<float>(RadiusCm));
 	FHitResult Hit;
-	return Trace(FromCm, ToCm, Hit) ? Hit.Distance : FVector::Dist(FromCm, ToCm);
+	const bool bMeets = World->SweepSingleByChannel(Hit, FromCm, ToCm, FQuat::Identity, Body->GetCollisionObjectType(),
+	                                                Ball, Params, Rules);
+	return bMeets && !Hit.bStartPenetrating ? FMath::Min(Whole, Hit.Distance + RadiusCm) : Whole;
 }
 
 void FMurimHeroAnimProxy::Prepare(const USkeletalMesh* Mesh, const TArray<TObjectPtr<UAnimSequence>>& Sequences,

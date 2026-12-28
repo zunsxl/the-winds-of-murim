@@ -10,12 +10,15 @@ constexpr double GMaxTurnAheadDeg = 60.0;
 constexpr double GMaxLeadDeg = 50.0;
 constexpr double GReportFloorCm = 40.0;
 constexpr double GRiseHalfLifeSec = 0.06;
+constexpr double GSlowCmPerSec = 60.0;
 constexpr double GFastestTurnDegPerSec = 1300.0; // Nothing in the movement model turns her faster on purpose
 } // namespace
 
 void FMurimHeroAnimCore::Prepare(const FMurimHeroRig& InRig, FMurimHeroClipSet::FSampler Sampler)
 {
 	Director.Reset();
+	Lean.Reset();
+	GiveWay.Reset();
 	Feet.Reset();
 	Poser.Init(InRig);
 	Clips.Measure(InRig, Sampler);
@@ -73,6 +76,7 @@ void FMurimHeroAnimCore::ReadPlace(const FMurimHeroFrame& Frame)
 	RiseCmPerSec = Input.bSnap ? 0.0 : FMath::Lerp(Rise, RiseCmPerSec, FMath::Pow(0.5, Frame.Dt / GRiseHalfLifeSec));
 	bFresh = false;
 	Input.Dt = FMath::Clamp(Frame.Dt, 0.0, GLongestStepSec);
+	Input.bStalled = Frame.Dt > GLongestStepSec;
 }
 
 /** The feet as they stood after the last frame, seen the way she faces now. Nothing after a teleport. */
@@ -81,10 +85,13 @@ FMurimHeroStance FMurimHeroAnimCore::StanceNow(double FacingYawDeg) const
 	FMurimHeroStance Stance;
 	for (int32 Side = 0; Side < 2 && !Input.bSnap; ++Side)
 	{
-		const FVector Off =
-		    MurimHeroMath::YawQuat(-FacingYawDeg).RotateVector(Feet.Goal(Side).Print.BallCm - LastRootCm);
+		const FMurimHeroFootGoal& Goal = Feet.Goal(Side);
+		// In the air the clip alone has the foot, and the goal only follows it.
+		const FVector& Ball = Goal.Hold > 0.0 ? Goal.Print.BallCm : Poser.GetResult().Prints[Side].BallCm;
+		const FVector Off = MurimHeroMath::YawQuat(-FacingYawDeg).RotateVector(Ball - LastRootCm);
 		Stance.AtCm[Side] = FVector2D(Off.X, Off.Y);
-		Stance.bStands[Side] = Feet.Goal(Side).bPlanted;
+		Stance.bStands[Side] = Goal.bPlanted;
+		Stance.LiftCm[Side] = Goal.bPlanted || Goal.Hold < 1.0 ? 0.0 : Goal.LiftCm;
 	}
 	return Stance;
 }
@@ -147,15 +154,21 @@ void FMurimHeroAnimCore::Update(const FMurimHeroFrame& Frame, const IMurimHeroFl
 	if (Input.bSnap)
 	{
 		Director.Reset();
+		Lean.Reset();
+		GiveWay.Reset();
 		Feet.Reset();
 	}
 	FMurimHeroMotion Motion = Frame.Motion;
 	const double LeadDeg = FRotator::NormalizeAxis(Motion.TorsoYawDeg - Motion.FacingYawDeg);
+	const double GoalDeg = Motion.FacingYawDeg + Motion.TurnLeftDeg;
 	Motion.FacingYawDeg = SteadyFacing(Motion.FacingYawDeg, Input.Dt);
 	Motion.TorsoYawDeg = Motion.FacingYawDeg + LeadDeg;
 	Input.Score = Director.Step(Clips, Motion, Input.Dt, Frame.bHop, StanceNow(Motion.FacingYawDeg));
+	Input.Lean = Lean.Step(Clips, Motion, Input.Score, Input.Dt);
 	Input.FacingYawDeg = Motion.FacingYawDeg;
 	Input.TorsoLeadDeg = FMath::Clamp(LeadDeg, -GMaxLeadDeg, GMaxLeadDeg);
+	Input.TurnLeftDeg =
+	    Motion.TurnLeftDeg + FRotator::NormalizeAxis(GoalDeg - Motion.TurnLeftDeg - Motion.FacingYawDeg);
 	Input.SpeedCmPerSec = Motion.SpeedCmPerSec;
 	Input.VelocityCmPerSec = FVector(Motion.VelocityCmPerSec.X, Motion.VelocityCmPerSec.Y, RiseCmPerSec);
 	Input.WindCmPerSec2 = Frame.WindCmPerSec2;
@@ -163,6 +176,11 @@ void FMurimHeroAnimCore::Update(const FMurimHeroFrame& Frame, const IMurimHeroFl
 	if (!Input.bUseFeet)
 	{
 		return;
+	}
+	if (!Input.bSnap)
+	{
+		const double Rise = FMath::Clamp(RiseCmPerSec / FMath::Max(Motion.SpeedCmPerSec, GSlowCmPerSec), -1.2, 1.2);
+		GiveWay.Step(Poser.GetResult().Reach, {LastRootCm, Motion.FacingYawDeg, Rise, Input.Dt}, Floor, Input.Lean);
 	}
 	Feet.Step(ForFeet(Motion, LeadDeg), Input.Score, Floor);
 	Input.Goals[0] = Feet.Goal(0);

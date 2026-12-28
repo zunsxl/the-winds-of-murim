@@ -799,8 +799,27 @@ bool FMurimHeroStrideTest::RunTest(const FString& Parameters)
 			const double Gained = Half.GetMotion().Stride01 - Before;
 			Strides += Gained < 0.0 ? Gained + 1.0 : Gained;
 		}
+		// In the steps of 190 cm/s, 85 cm long, and not in those of a jog in slow motion.
 		TestTrue(At(*FString::Printf(TEXT("T-CORE-26 %.2f strides at half the ground"), Strides), Dt),
-		         Near(Strides, 3.75, 0.2));
+		         Near(Strides, 5.6, 0.2));
+		TestTrue(At(*FString::Printf(TEXT("T-CORE-26 %.2f steps a second of %.1f cm along a wall"),
+		                             Half.GetMotion().StepsPerSec, Half.GetMotion().StepLengthCm),
+		            Dt),
+		         Near(Half.GetMotion().StepLengthCm, 84.7, 0.5) && Near(Half.GetMotion().StepsPerSec, 2.24, 0.03));
+		Half.Step(Dt, Go, FMurimHeroGround{});
+		Half.CommitResolved(FMurimVec2{0.5 * Half.GetStepVelocity().X, 0.5 * Half.GetStepVelocity().Y}, 0.0, Dt);
+		const double Slid = Half.GetMotion().StepLengthCm;
+		double Fastest = 0.0;
+		for (double Time = 0.0; Time < 0.5; Time += Dt)
+		{
+			Half.Step(Dt, Go, FMurimHeroGround{});
+			Half.CommitResolved(Half.GetStepVelocity(), 0.0, Dt);
+			Fastest = FMath::Max(Fastest, Half.GetMotion().StepsPerSec);
+		}
+		TestTrue(At(*FString::Printf(TEXT("T-CORE-26 %.2f steps a second where the wall ends"), Fastest), Dt),
+		         Fastest <= 3.0 * 1.15 + 0.01);
+		TestTrue(At(TEXT("T-CORE-26 past the wall the steps are a jog's again"), Dt),
+		         Slid < 90.0 && Near(Half.GetMotion().StepLengthCm, 380.0 / 3.0, 0.1));
 
 		for (const EMurimHeroGait Gait : {EMurimHeroGait::Walk, EMurimHeroGait::Jog, EMurimHeroGait::Sprint})
 		{
@@ -949,6 +968,117 @@ bool FMurimHeroWalkToggleTest::RunTest(const FString& Parameters)
 	return !HasAnyErrors();
 }
 
+// T-CORE-26: She sees a wall and pulls up in front of it with one ordinary stop. With the key held she stays there.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroPullsUpTest, "MurimCore.Hero.T_CORE_26_PullsUpInFrontOfAWall",
+                                 GMurimHeroMoveTestFlags)
+bool FMurimHeroPullsUpTest::RunTest(const FString& Parameters)
+{
+	for (const double Dt : {1.0 / 30.0, 1.0 / 60.0, 1.0 / 120.0, 1.0 / 144.0})
+	{
+		for (const EMurimHeroGait Gait : {EMurimHeroGait::Walk, EMurimHeroGait::Jog, EMurimHeroGait::Sprint})
+		{
+			for (double WallX = 6.0; WallX < 900.0; WallX += WallX < 100.0 ? 3.0 : 17.0)
+			{
+				FFlatRun Run(Dt);
+				const FMurimHeroIntent Go = GaitIntent(Gait);
+				const FString Case = FString::Printf(TEXT("T-CORE-26 gait %d, a wall at %.0f cm, 1/%d s: "),
+				                                     static_cast<int32>(Gait), WallX, FMath::RoundToInt32(1.0 / Dt));
+				int32 Stops = 0;
+				double Hardest = 0.0;
+				EMurimHeroPhase Last = EMurimHeroPhase::Idle;
+				const auto Press = [&](const FMurimHeroIntent& Intent)
+				{
+					const double Before = Run.Model.GetMotion().SpeedCmPerSec;
+					Run.Ground.WallAheadCm = WallX - Run.Pos.X;
+					Run.Step(Intent);
+					const FMurimHeroMotion& M = Run.Model.GetMotion();
+					Stops += M.Phase == EMurimHeroPhase::Stop && Last != EMurimHeroPhase::Stop ? 1 : 0;
+					Hardest = FMath::Max(Hardest, Before - M.SpeedCmPerSec);
+					Last = M.Phase;
+				};
+				for (double Time = 0.0; Time < (Gait == EMurimHeroGait::Walk ? 8.0 : 4.0); Time += Dt)
+				{
+					Press(Go);
+				}
+				const double LeftCm = WallX - Run.Pos.X;
+				const FMurimHeroMotion& M = Run.Model.GetMotion();
+				TestTrue(Case + FString::Printf(TEXT("%.1f cm left"), LeftCm), LeftCm > 3.9 && LeftCm < 29.1);
+				TestTrue(Case + TEXT("stands"), M.Phase == EMurimHeroPhase::Idle && M.SpeedCmPerSec == 0.0);
+				TestTrue(Case + FString::Printf(TEXT("%d stops"), Stops), Stops <= 1);
+				TestTrue(Case + FString::Printf(TEXT("loses %.0f cm/s in a step"), Hardest),
+				         Hardest <= 590.0 / 0.25 * Dt * 1.05);
+				Press(GaitIntent(Gait, 90.0));
+				TestTrue(Case + TEXT("goes when the key points another way"),
+				         M.SpeedCmPerSec > 0.0 || M.Phase == EMurimHeroPhase::Pivot);
+			}
+			// Once she stands there, a camera that swings to and fro does not make her lunge at it.
+			for (const double RoomCm : {8.0, 12.0, 18.0, 24.0})
+			{
+				FFlatRun Run(Dt);
+				const double WallX = RoomCm;
+				const FString Case = FString::Printf(TEXT("T-CORE-26 gait %d, stands %.0f cm from a wall, 1/%d s: "),
+				                                     static_cast<int32>(Gait), RoomCm, FMath::RoundToInt32(1.0 / Dt));
+				double Fastest = 0.0;
+				for (double Time = 0.0; Time < 6.0; Time += Dt)
+				{
+					const double SwingDeg = Time < 0.5 ? 0.0 : 22.0 * MurimCoreMath::LutSinDeg(115.0 * (Time - 0.5));
+					Run.Ground.WallAheadCm = (WallX - Run.Pos.X) / MurimCoreMath::LutCosDeg(SwingDeg);
+					Run.Step(GaitIntent(Gait, SwingDeg));
+					Fastest = FMath::Max(Fastest, Run.Model.GetMotion().SpeedCmPerSec);
+				}
+				TestTrue(Case + FString::Printf(TEXT("moves at %.0f cm/s"), Fastest), Fastest == 0.0);
+			}
+			// Out of a stand beside it she turns on the spot and does not set off once she faces it.
+			for (const double TurnDeg : {30.0, 45.0, 90.0, 150.0})
+			{
+				FFlatRun Run(Dt);
+				const FString Case =
+				    FString::Printf(TEXT("T-CORE-26 gait %d, turns %.0f degrees to a wall 20 cm away, 1/%d s: "),
+				                    static_cast<int32>(Gait), TurnDeg, FMath::RoundToInt32(1.0 / Dt));
+				double Fastest = 0.0;
+				for (double Time = 0.0; Time < 2.0; Time += Dt)
+				{
+					Run.Ground.WallAheadCm = 20.0 - Run.Pos.Y * MurimCoreMath::LutSinDeg(TurnDeg) -
+					                         Run.Pos.X * MurimCoreMath::LutCosDeg(TurnDeg);
+					Run.Step(GaitIntent(Gait, TurnDeg));
+					Fastest = FMath::Max(Fastest, Run.Model.GetMotion().SpeedCmPerSec);
+				}
+				const FMurimHeroMotion& M = Run.Model.GetMotion();
+				TestTrue(Case + FString::Printf(TEXT("%.0f cm/s at most"), Fastest), Fastest <= 41.0);
+				TestTrue(Case + FString::Printf(TEXT("stands at %.0f degrees"), M.FacingYawDeg),
+				         M.Phase == EMurimHeroPhase::Idle && AngleApart(M.FacingYawDeg, TurnDeg) <= 10.0);
+			}
+			// Beside a wall she turns to it out of a run, and stands before she has touched it.
+			for (double ToWallCm = 10.0; ToWallCm < 200.0; ToWallCm += 4.0)
+			{
+				FFlatRun Run(Dt);
+				Run.Run(GaitIntent(Gait, 90.0), 1.0);
+				const double WallX = Run.Pos.X + ToWallCm;
+				const FString Case = FString::Printf(TEXT("T-CORE-26 gait %d, a wall %.0f cm beside her, 1/%d s: "),
+				                                     static_cast<int32>(Gait), ToWallCm, FMath::RoundToInt32(1.0 / Dt));
+				int32 Stops = 0;
+				double Fastest = 0.0;
+				EMurimHeroPhase Last = EMurimHeroPhase::Steady;
+				for (double Time = 0.0; Time < 3.0; Time += Dt)
+				{
+					Run.Ground.WallAheadCm = WallX - Run.Pos.X;
+					Run.Step(GaitIntent(Gait));
+					const FMurimHeroMotion& M = Run.Model.GetMotion();
+					Stops += M.Phase == EMurimHeroPhase::Stop && Last != EMurimHeroPhase::Stop ? 1 : 0;
+					Fastest = WallX - Run.Pos.X < 0.0 ? FMath::Max(Fastest, M.SpeedCmPerSec) : Fastest;
+					Last = M.Phase;
+				}
+				const FMurimHeroMotion& M = Run.Model.GetMotion();
+				TestTrue(Case + FString::Printf(TEXT("stands facing it, by %.0f degrees"), M.FacingYawDeg),
+				         M.Phase == EMurimHeroPhase::Idle && AngleApart(M.FacingYawDeg, 0.0) <= 10.0);
+				TestTrue(Case + FString::Printf(TEXT("%d stops"), Stops), Stops <= 2);
+				TestTrue(Case + FString::Printf(TEXT("goes on into it at %.0f cm/s"), Fastest), Fastest <= 60.0);
+			}
+		}
+	}
+	return !HasAnyErrors();
+}
+
 // T-CORE-26: Full contract & edge coverage for all 12 FMurimHeroLocomotionModel public methods and uncovered branches.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroContractsT26Test, "MurimCore.Hero.T_CORE_26_ContractsAndEdges",
                                  GMurimHeroMoveTestFlags)
@@ -967,8 +1097,8 @@ bool FMurimHeroContractsT26Test::RunTest(const FString& Parameters)
 	TestEqual(TEXT("T-CORE-26 Config ctor stores WalkSpeed"), Model.GetConfig().WalkSpeedCmPerSec, 160.0);
 	TestTrue(TEXT("T-CORE-26 Exact JumpSpeed 4*H/T == 400"), Near(Model.GetJumpSpeedCmPerSec(), 400.0, 1e-6));
 	TestTrue(TEXT("T-CORE-26 Exact Gravity 8*H/T^2 == 1000"), Near(Model.GetGravityCmPerSec2(), 1000.0, 1e-6));
-	TestEqual(TEXT("T-CORE-26 GetSetSpeed(Walk) reflects custom config"), Model.GetSetSpeedCmPerSec(EMurimHeroGait::Walk),
-	          160.0);
+	TestEqual(TEXT("T-CORE-26 GetSetSpeed(Walk) reflects custom config"),
+	          Model.GetSetSpeedCmPerSec(EMurimHeroGait::Walk), 160.0);
 	TestEqual(TEXT("T-CORE-26 GetSetSpeed(Idle) == 0"), Model.GetSetSpeedCmPerSec(EMurimHeroGait::Idle), 0.0);
 
 	// Configure updates live including JumpAirTimeSec < 0.05 floor guard
@@ -995,7 +1125,8 @@ bool FMurimHeroContractsT26Test::RunTest(const FString& Parameters)
 	TestEqual(TEXT("T-CORE-26 Zero-jump ctor stores JumpHeightCm == 0"), ZeroJumpCtor.GetConfig().JumpHeightCm, 0.0);
 	TestEqual(TEXT("T-CORE-26 Zero-jump ctor gives 0 Gravity"), ZeroJumpCtor.GetGravityCmPerSec2(), 0.0);
 
-	// PivotMinAngleDeg boundary: 119 deg turns smoothly (no pivot), 120.5 deg (just above 120 deg) and 130 deg enter Pivot
+	// PivotMinAngleDeg boundary: 119 deg turns smoothly (no pivot), 120.5 deg (just above 120 deg) and 130 deg enter
+	// Pivot
 	{
 		const auto CheckAnglePivot = [&](double TargetYawDeg) -> EMurimHeroPhase
 		{
@@ -1098,7 +1229,8 @@ bool FMurimHeroContractsT26Test::RunTest(const FString& Parameters)
 		St.Step(Dt, GaitIntent(EMurimHeroGait::Jog), G);
 		TestTrue(TEXT("T-CORE-25 Valid tread 25 cm accepted"),
 		         St.GetMotion().bStairs && Near(St.GetMotion().TreadDepthCm, 25.0, 1e-6));
-		TestEqual(TEXT("T-CORE-25 GetSetSpeed(Idle) on stairs == 0"), St.GetSetSpeedCmPerSec(EMurimHeroGait::Idle), 0.0);
+		TestEqual(TEXT("T-CORE-25 GetSetSpeed(Idle) on stairs == 0"), St.GetSetSpeedCmPerSec(EMurimHeroGait::Idle),
+		          0.0);
 
 		// 8% noise filter: 26.5 is +6% <= 8% -> stays 25.0; 28.0 is +12% > 8% -> updates to 28.0
 		G.TreadDepthCm = 26.5;
@@ -1111,10 +1243,10 @@ bool FMurimHeroContractsT26Test::RunTest(const FString& Parameters)
 		// Wide tread (100 cm): stair speed capped at flat speed (140 / 380 / 590)
 		G.TreadDepthCm = 100.0;
 		St.Step(Dt, GaitIntent(EMurimHeroGait::Sprint), G);
-		TestEqual(TEXT("T-CORE-25 Wide tread Walk capped to flat 140"),
-		          St.GetSetSpeedCmPerSec(EMurimHeroGait::Walk), 140.0);
-		TestEqual(TEXT("T-CORE-25 Wide tread Jog capped to flat 380"),
-		          St.GetSetSpeedCmPerSec(EMurimHeroGait::Jog), 380.0);
+		TestEqual(TEXT("T-CORE-25 Wide tread Walk capped to flat 140"), St.GetSetSpeedCmPerSec(EMurimHeroGait::Walk),
+		          140.0);
+		TestEqual(TEXT("T-CORE-25 Wide tread Jog capped to flat 380"), St.GetSetSpeedCmPerSec(EMurimHeroGait::Jog),
+		          380.0);
 		TestEqual(TEXT("T-CORE-25 Wide tread Sprint capped to flat 590"),
 		          St.GetSetSpeedCmPerSec(EMurimHeroGait::Sprint), 590.0);
 	}
@@ -1200,7 +1332,8 @@ bool FMurimHeroContractsT26Test::RunTest(const FString& Parameters)
 		         Near(Barely.Model.GetMotion().Stride01, 0.0, 1e-6) && Barely.Model.GetMotion().bPlantLeft);
 	}
 
-	// 7. CommitResolved edges (NaN/Inf/dt<=0, air deflection, Share>1.05, HeldShare 0.4 / FreeShare 0.6) & CommitLanding
+	// 7. CommitResolved edges (NaN/Inf/dt<=0, air deflection, Share>1.05, HeldShare 0.4 / FreeShare 0.6) &
+	// CommitLanding
 	{
 		FMurimHeroLocomotionModel Com;
 		const FMurimHeroIntent Jog = GaitIntent(EMurimHeroGait::Jog);
@@ -1286,8 +1419,8 @@ bool FMurimHeroContractsT26Test::RunTest(const FString& Parameters)
 		const FMurimVec2 VFree = Hold.GetStepVelocity();
 		Hold.CommitResolved(FMurimVec2{0.7 * VFree.X, 0.7 * VFree.Y}, 0.0, Dt);
 		Hold.Step(Dt, Sprint, FMurimHeroGround{});
-		TestEqual(TEXT("T-CORE-26 Share>0.6 releases held state into Start"), static_cast<int32>(Hold.GetMotion().Phase),
-		          static_cast<int32>(EMurimHeroPhase::Start));
+		TestEqual(TEXT("T-CORE-26 Share>0.6 releases held state into Start"),
+		          static_cast<int32>(Hold.GetMotion().Phase), static_cast<int32>(EMurimHeroPhase::Start));
 	}
 
 	// 8. GetMotion().PhaseAlpha across Idle, Start, Steady, Stop, Pivot, Rise, Fall

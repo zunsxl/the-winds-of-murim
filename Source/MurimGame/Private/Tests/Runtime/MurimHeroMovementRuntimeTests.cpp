@@ -15,6 +15,7 @@
 #include "Engine/World.h"
 #include "GameFramework/DamageType.h"
 #include "GameFramework/PlayerController.h"
+#include "Hero/MurimHeroAnimProxy.h"
 #include "Hero/MurimHeroCameraComponent.h"
 #include "Hero/MurimHeroCharacter.h"
 #include "Hero/MurimHeroMovementComponent.h"
@@ -488,8 +489,7 @@ bool FMurimHeroFurnitureTest::RunTest(const FString& Parameters)
 					{
 						continue;
 					}
-					const int32 TargetGait =
-					    Dt > 0.02 ? (Idx % UE_ARRAY_COUNT(HeroGaits)) : (Idx == 2 ? 1 : 2);
+					const int32 TargetGait = Dt > 0.02 ? (Idx % UE_ARRAY_COUNT(HeroGaits)) : (Idx == 2 ? 1 : 2);
 					if (GaitIdx != TargetGait)
 					{
 						continue;
@@ -569,6 +569,59 @@ bool FMurimHeroFurnitureTest::RunTest(const FString& Parameters)
 			TestTrue(Case + FString::Printf(TEXT(": %.1f cm toward the pocket"), IntoPocket), IntoPocket < 1.0);
 		}
 	}
+	return !HasAnyErrors();
+}
+
+// T-ENG-48: What stops her body is what her feet, knees, hands and face look out for. Where she stands at a wall or a
+// shut door, the look ahead has to find it as near as her body does.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroSeesWallsTest, "Murim.Runtime.HeroLegs.SeesWhatStopsHerBody",
+                                 GMurimHeroWorldTestFlags)
+bool FMurimHeroSeesWallsTest::RunTest(const FString& Parameters)
+{
+	constexpr double BodyCm = 34.0;
+	constexpr double BallCm = 6.0;
+	constexpr double AheadCm = 300.0;
+	FHeroWorld W(*this, HeroTimeSteps[0]);
+	W.AddBox(FVector(AheadCm, -1800.0, FloorZ + 100.0), FVector(10.0, 100.0, 100.0));
+	W.AddMesh(TEXT("Street/SM_Lamp_Post"), FVector(AheadCm, -1200.0, FloorZ));
+	W.AddMesh(TEXT("Furniture/SM_Cabinet_Tall"), FVector(AheadCm, -600.0, FloorZ));
+	W.AddDoor(EMurimDoorVariant::SingleHinged, FVector(AheadCm, 520.0, FloorZ), 90.0, 160.0, 1);
+	const auto ClearCm = [&W](const FVector& AtCm)
+	{
+		const FVector From = AtCm + FVector(0.0, 0.0, 60.0);
+		return FMurimHeroWorldFloor(W.World, W.Hero, false).ClearLength(From, From + FVector(200.0, 0.0, 0.0), BallCm);
+	};
+	const TPair<const TCHAR*, double> Lanes[] = {{TEXT("a wall"), -1800.0}, {TEXT("a shut door"), 600.0}};
+	for (const TPair<const TCHAR*, double>& Lane : Lanes)
+	{
+		// She pulls up in front of it by herself, so only a jump brings her body right against it.
+		W.Place(0.0, Lane.Value, 0.0);
+		W.Run(GoYaw(0.0), 1.5);
+		const double Short = ClearCm(W.Feet());
+		TestTrue(FString::Printf(TEXT("%s: she pulls up %.1f cm short of it"), Lane.Key, Short - BodyCm),
+		         Short > BodyCm && Short < BodyCm + 25.0);
+		FMurimHeroIntent Jump = GoYaw(0.0);
+		Jump.bJumpPressed = true;
+		W.Step(Jump);
+		W.Run(GoYaw(0.0), 1.2);
+		const double Clear = ClearCm(W.Feet());
+		const FString Said = FString::Printf(
+		    TEXT("%s stops her after %.0f cm, and it is clear for %.1f cm ahead of her"), Lane.Key, W.Feet().X, Clear);
+		AddInfo(Said);
+		TestTrue(Said, W.Feet().X < AheadCm && FMath::Abs(Clear - BodyCm) < 3.0);
+	}
+	// She finds her way round a slim piece, but sees it as she comes.
+	for (const TPair<const TCHAR*, double>& Lane : {TPair<const TCHAR*, double>(TEXT("a lamp post"), -1200.0),
+	                                                TPair<const TCHAR*, double>(TEXT("a cabinet"), -600.0)})
+	{
+		const double Clear = ClearCm(FVector(AheadCm - 100.0, Lane.Value, FloorZ));
+		const FString Said = FString::Printf(TEXT("%s a metre ahead: it is clear for %.1f cm"), Lane.Key, Clear);
+		AddInfo(Said);
+		TestTrue(Said, Clear > 40.0 && Clear < 100.0);
+	}
+	TestTrue(TEXT("On open ground nothing is in the way"), ClearCm(FVector(0.0, 1800.0, FloorZ)) > 199.9);
+	// A look that begins inside something says nothing about what is ahead of her.
+	TestTrue(TEXT("From inside a wall nothing is in the way"), ClearCm(FVector(AheadCm, -1800.0, FloorZ)) > 199.9);
 	return !HasAnyErrors();
 }
 
@@ -663,9 +716,9 @@ bool FMurimHeroOffFurnitureTest::RunTest(const FString& Parameters)
 					{
 						continue;
 					}
-					const FString Case = Label(
-					    *FString::Printf(TEXT("T-ENG-38 dropped on %s, %.0f %.0f aside"), Pieces[Idx], Aside.X, Aside.Y),
-					    Dt, EMurimHeroGait::Idle);
+					const FString Case = Label(*FString::Printf(TEXT("T-ENG-38 dropped on %s, %.0f %.0f aside"),
+					                                            Pieces[Idx], Aside.X, Aside.Y),
+					                           Dt, EMurimHeroGait::Idle);
 					Drop(Case, FVector2D(0.0, Y) + Aside, FMurimHeroIntent{});
 				}
 				if ((bCanonicalDt && Idx % 2 == 0) || !bCanonicalDt)
@@ -804,17 +857,15 @@ bool FMurimHeroFlightsTest::RunTest(const FString& Parameters)
 				{
 					// At 60 Hz, cover all 6 (Walk/Jog/Sprint x up/down) on the indoor warehouse flight (AC-006)
 					// plus orthogonal coverage on the open-air flight and 30/120 Hz timesteps.
-					const bool bRun =
-					    bCanonicalDt
-					        ? ((FlightIdx == 0 && ((Gait == EMurimHeroGait::Walk && bUp) ||
-					                               Gait == EMurimHeroGait::Jog ||
-					                               (Gait == EMurimHeroGait::Sprint && !bUp))) ||
-					           FlightIdx == 1)
-					        : (Dt > 0.02
-					               ? ((FlightIdx == 0 && Gait == EMurimHeroGait::Jog && bUp) ||
-					                  (FlightIdx == 1 && Gait == EMurimHeroGait::Sprint && !bUp))
-					               : ((FlightIdx == 0 && Gait == EMurimHeroGait::Sprint && !bUp) ||
-					                  (FlightIdx == 1 && Gait == EMurimHeroGait::Jog && bUp)));
+					const bool bRun = bCanonicalDt
+					                      ? ((FlightIdx == 0 &&
+					                          ((Gait == EMurimHeroGait::Walk && bUp) || Gait == EMurimHeroGait::Jog ||
+					                           (Gait == EMurimHeroGait::Sprint && !bUp))) ||
+					                         FlightIdx == 1)
+					                      : (Dt > 0.02 ? ((FlightIdx == 0 && Gait == EMurimHeroGait::Jog && bUp) ||
+					                                      (FlightIdx == 1 && Gait == EMurimHeroGait::Sprint && !bUp))
+					                                   : ((FlightIdx == 0 && Gait == EMurimHeroGait::Sprint && !bUp) ||
+					                                      (FlightIdx == 1 && Gait == EMurimHeroGait::Jog && bUp)));
 					if (!bRun)
 					{
 						continue;
@@ -944,8 +995,8 @@ bool FMurimHeroDrawnBodyTest::RunTest(const FString& Parameters)
 				}
 				for (const bool bUp : {true, false})
 				{
-					const bool bPreferredUp = bCanonicalDt ? ((FlightIdx + GaitIdx) % 2 == 0)
-					                                       : ((FlightIdx + DtShift + 1) % 2 == 0);
+					const bool bPreferredUp =
+					    bCanonicalDt ? ((FlightIdx + GaitIdx) % 2 == 0) : ((FlightIdx + DtShift + 1) % 2 == 0);
 					if (bUp != bPreferredUp)
 					{
 						continue;
@@ -1274,9 +1325,9 @@ bool FMurimHeroLedgeRestTest::RunTest(const FString& Parameters)
 				}
 				for (int32 StopIdx = 0; StopIdx < UE_ARRAY_COUNT(Stops); ++StopIdx)
 				{
-					const int32 TargetStop =
-					    bCanonicalDt ? ((Row * 2 + GaitIdx) % UE_ARRAY_COUNT(Stops))
-					                 : ((Row * 2 + (DtShift == 0 ? 1 : 4)) % UE_ARRAY_COUNT(Stops));
+					const int32 TargetStop = bCanonicalDt
+					                             ? ((Row * 2 + GaitIdx) % UE_ARRAY_COUNT(Stops))
+					                             : ((Row * 2 + (DtShift == 0 ? 1 : 4)) % UE_ARRAY_COUNT(Stops));
 					if (StopIdx != TargetStop)
 					{
 						continue;
@@ -1514,8 +1565,9 @@ bool FMurimHeroDoorsTest::RunTest(const FString& Parameters)
 		{
 			const EMurimDoorVariant Variant = Variants[VarIdx];
 			if (!bCanonicalDt &&
-			    (Dt > 0.02 ? (Variant != EMurimDoorVariant::SingleHinged && Variant != EMurimDoorVariant::SlidingLattice)
-			               : (Variant != EMurimDoorVariant::DoubleHinged && Variant != EMurimDoorVariant::CourtyardGate)))
+			    (Dt > 0.02
+			         ? (Variant != EMurimDoorVariant::SingleHinged && Variant != EMurimDoorVariant::SlidingLattice)
+			         : (Variant != EMurimDoorVariant::DoubleHinged && Variant != EMurimDoorVariant::CourtyardGate)))
 			{
 				continue;
 			}
@@ -1525,8 +1577,7 @@ bool FMurimHeroDoorsTest::RunTest(const FString& Parameters)
 				{
 					continue;
 				}
-				if (bCanonicalDt && Variant != EMurimDoorVariant::SingleHinged &&
-				    Hinge != ((VarIdx % 2 == 0) ? 1 : -1))
+				if (bCanonicalDt && Variant != EMurimDoorVariant::SingleHinged && Hinge != ((VarIdx % 2 == 0) ? 1 : -1))
 				{
 					continue;
 				}
@@ -1824,6 +1875,177 @@ bool FMurimHeroPauseTest::RunTest(const FString& Parameters)
 		W.Place(1800.0, 0.0, 0.0);
 		W.Run(GoYaw(0.0), 1.2);
 		TestTrue(TEXT("T-ENG-41 stands at a wall"), W.SpeedCmPerSec < 1.0 && W.Motion().Phase == EMurimHeroPhase::Idle);
+	}
+	return !HasAnyErrors();
+}
+
+// T-ENG-41: At every angle she runs along a wall the way she faces, or stands in front of it. She once slid sideways
+// along it at angles that were too square to turn her and too flat to stop her.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroWallAnglesTest, "Murim.Runtime.Hero.T_ENG_41_WallAtEveryAngle",
+                                 GMurimHeroWorldTestFlags)
+bool FMurimHeroWallAnglesTest::RunTest(const FString& Parameters)
+{
+	FHeroWorld W(*this, HeroTimeSteps[0]);
+	constexpr double FaceX = 1980.0;
+	W.AddBox(FVector(FaceX + 20.0, 0.0, FloorZ + 150.0), FVector(20.0, 4000.0, 150.0));
+	double LongestSec = 0.0;
+	double WorstDeg = 0.0;
+	const auto Watch = [&](double YawDeg, EMurimHeroGait Gait, double Seconds)
+	{
+		double AsideSec = LongestSec = WorstDeg = 0.0;
+		for (double Time = 0.0; Time < Seconds; Time += W.Dt)
+		{
+			W.Step(GoYaw(YawDeg, Gait));
+			const double GoesDeg = FMath::RadiansToDegrees(FMath::Atan2(W.MovedCm.Y, W.MovedCm.X));
+			const double OffDeg = FMath::Abs(FMath::FindDeltaAngleDegrees(GoesDeg, W.Motion().FacingYawDeg));
+			const bool bAside = W.SpeedCmPerSec > 30.0 && OffDeg > 20.0;
+			AsideSec = bAside ? AsideSec + W.Dt : 0.0;
+			LongestSec = FMath::Max(LongestSec, AsideSec);
+			WorstDeg = bAside ? FMath::Max(WorstDeg, OffDeg) : WorstDeg;
+		}
+	};
+	const auto Stands = [&W]() { return W.SpeedCmPerSec < 1.0 && W.Motion().Phase == EMurimHeroPhase::Idle; };
+	// Posts that stand out from the wall. She goes round them without a stop.
+	const TPair<double, double> Posts[] = {{-3300.0, 5.0}, {-2500.0, 11.0}, {-1700.0, 20.0}};
+	for (const TPair<double, double>& Post : Posts)
+	{
+		W.AddBox(FVector(FaceX, Post.Key, FloorZ + 150.0), FVector(Post.Value, 15.0, 150.0));
+		for (const double Dt : HeroTimeSteps)
+		{
+			W.Dt = Dt;
+			for (const EMurimHeroGait Gait : {EMurimHeroGait::Walk, EMurimHeroGait::Jog, EMurimHeroGait::Sprint})
+			{
+				for (int32 Run = 0; Run < 21; ++Run)
+				{
+					const double IntoDeg = 30.0 + 15.0 * (Run % 3);
+					W.Place(FaceX - 80.0, Post.Key - 260.0 - 17.0 * (Run / 3), 90.0);
+					double IdleSec = 0.0;
+					for (double Time = 0.0; Time < 4.0 && W.Hero->GetFeetCm().Y < Post.Key + 80.0; Time += W.Dt)
+					{
+						W.Step(GoYaw(90.0 - IntoDeg, Gait));
+						IdleSec += Time > 0.2 && W.Motion().Phase == EMurimHeroPhase::Idle ? W.Dt : 0.0;
+					}
+					const FString Case = Label(
+					    *FString::Printf(TEXT("T-ENG-41 a post %.0f cm out, run %d"), Post.Value, Run), Dt, Gait);
+					TestTrue(Case + FString::Printf(TEXT(": %.0f cm past it"), W.Hero->GetFeetCm().Y - Post.Key),
+					         W.Hero->GetFeetCm().Y >= Post.Key + 80.0);
+					TestTrue(Case + FString::Printf(TEXT(": stands for %.2f s"), IdleSec), IdleSec <= 0.0);
+				}
+			}
+		}
+	}
+	// A post by itself stops her only where her middle would hit it.
+	W.AddBox(FVector(-3000.0, -2000.0, FloorZ + 150.0), FVector(15.0, 15.0, 150.0));
+	for (const double Dt : HeroTimeSteps)
+	{
+		W.Dt = Dt;
+		for (const EMurimHeroGait Gait : {EMurimHeroGait::Walk, EMurimHeroGait::Jog, EMurimHeroGait::Sprint})
+		{
+			for (double AsideCm = -52.0; AsideCm < 53.0; AsideCm += 4.0)
+			{
+				W.Place(-3300.0, -2000.0 + AsideCm, 0.0);
+				Watch(0.0, Gait, Gait == EMurimHeroGait::Walk ? 3.4 : 1.8);
+				const bool bPassed = W.Hero->GetFeetCm().X > -2950.0;
+				const FString Case =
+				    Label(*FString::Printf(TEXT("T-ENG-41 a post met %.0f cm aside"), AsideCm), Dt, Gait);
+				TestTrue(Case + FString::Printf(TEXT(": %.0f cm past it"), W.Hero->GetFeetCm().X + 3000.0),
+				         FMath::Abs(AsideCm) < 13.0   ? Stands()
+				         : FMath::Abs(AsideCm) > 19.0 ? bPassed
+				                                      : bPassed || Stands());
+				TestTrue(Case + FString::Printf(TEXT(": goes %.0f degrees aside for %.3f s"), WorstDeg, LongestSec),
+				         LongestSec <= 0.05 + 1.0e-6);
+			}
+		}
+	}
+	// She stands at the wall while the camera swings a little to either side.
+	for (const double Dt : HeroTimeSteps)
+	{
+		W.Dt = Dt;
+		for (const TPair<double, double>& Swing : {TPair<double, double>{0.0, 24.0}, TPair<double, double>{8.0, 20.0}})
+		{
+			W.Place(FaceX - 200.0, 0.0, Swing.Key);
+			Watch(Swing.Key, EMurimHeroGait::Sprint, 1.2);
+			double Fastest = 0.0;
+			for (double Time = 0.0; Time < 6.0; Time += W.Dt)
+			{
+				const double YawDeg = Swing.Key + Swing.Value * FMath::Sin(UE_DOUBLE_TWO_PI * Time / 1.5);
+				W.Step(GoYaw(YawDeg, EMurimHeroGait::Sprint));
+				Fastest = FMath::Max(Fastest, W.SpeedCmPerSec);
+			}
+			TestTrue(Label(*FString::Printf(TEXT("T-ENG-41 the camera swings by %.0f: up to %.0f cm/s"), Swing.Value,
+			                                Fastest),
+			               Dt, EMurimHeroGait::Sprint),
+			         Fastest < 1.0);
+		}
+	}
+	// A second wall 20 m along the first one leans back over her way.
+	constexpr double CornerY = 2000.0;
+	const FRotator Leans(0.0, 131.0, 0.0);
+	W.AddBox(FVector(FaceX, CornerY, FloorZ + 150.0) + Leans.RotateVector(FVector(1400.0, -20.0, 0.0)),
+	         FVector(1500.0, 20.0, 150.0), Leans);
+	for (const double Dt : HeroTimeSteps)
+	{
+		W.Dt = Dt;
+		for (const EMurimHeroGait Gait : {EMurimHeroGait::Jog, EMurimHeroGait::Sprint})
+		{
+			for (double YawDeg = 26.0; YawDeg < 86.0; YawDeg += 6.0)
+			{
+				W.Place(FaceX - 60.0, CornerY - 450.0, 90.0);
+				Watch(YawDeg, Gait, 1.6);
+				const bool bGoesOn =
+				    W.SpeedCmPerSec > 0.95 * W.SetSpeed(Gait) && FMath::Abs(W.Motion().FacingYawDeg - Leans.Yaw) < 3.0;
+				const FString Case =
+				    Label(*FString::Printf(TEXT("T-ENG-41 into a corner at %.0f degrees"), YawDeg), Dt, Gait);
+				TestTrue(
+				    Case + FString::Printf(TEXT(": %.0f cm/s, facing %.0f"), W.SpeedCmPerSec, W.Motion().FacingYawDeg),
+				    YawDeg < 62.0 ? Stands() : bGoesOn || (YawDeg < 67.0 && Stands()));
+				TestTrue(Case + FString::Printf(TEXT(": goes %.0f degrees aside for %.3f s"), WorstDeg, LongestSec),
+				         LongestSec <= 0.05 + 1.0e-6);
+			}
+		}
+		for (const EMurimHeroGait Gait : {EMurimHeroGait::Walk, EMurimHeroGait::Jog, EMurimHeroGait::Sprint})
+		{
+			for (double YawDeg = -87.0; YawDeg < 88.0; YawDeg += 3.0)
+			{
+				const double Ahead = FMath::Cos(FMath::DegreesToRadians(YawDeg));
+				const double RunCm = Gait == EMurimHeroGait::Walk ? 60.0 : 260.0;
+				W.Place(FaceX - 35.0 - RunCm * Ahead, 0.0, YawDeg);
+				Watch(YawDeg, Gait, 1.4);
+				const bool bRuns = W.SpeedCmPerSec > 0.95 * W.SetSpeed(Gait) &&
+				                   FMath::Abs(FMath::Abs(W.Motion().FacingYawDeg) - 90.0) < 3.0;
+				const FString Case = Label(*FString::Printf(TEXT("T-ENG-41 a wall at %.0f degrees"), YawDeg), Dt, Gait);
+				// Met nearly square on it stops her, and at a slant she runs along it. In between either will do.
+				const double AsideDeg = FMath::Abs(YawDeg);
+				TestTrue(
+				    Case + FString::Printf(TEXT(": %.0f cm/s, facing %.0f"), W.SpeedCmPerSec, W.Motion().FacingYawDeg),
+				    AsideDeg <= 21.0 ? Stands() : bRuns || (AsideDeg < 27.0 && Stands()));
+				TestTrue(Case + FString::Printf(TEXT(": goes %.0f degrees aside for %.3f s"), WorstDeg, LongestSec),
+				         LongestSec <= 0.05 + 1.0e-6);
+			}
+		}
+	}
+	// A shut door is a wall as well.
+	constexpr double DoorX = -1200.0;
+	W.AddDoor(EMurimDoorVariant::SingleHinged, FVector(DoorX, -80.0, FloorZ), 90.0, 160.0, 1);
+	for (const double Dt : HeroTimeSteps)
+	{
+		W.Dt = Dt;
+		for (const EMurimHeroGait Gait : {EMurimHeroGait::Walk, EMurimHeroGait::Jog, EMurimHeroGait::Sprint})
+		{
+			for (double YawDeg = -72.0; YawDeg < 73.0; YawDeg += 9.0)
+			{
+				const double Rad = FMath::DegreesToRadians(YawDeg);
+				const double RunCm = Gait == EMurimHeroGait::Walk ? 60.0 : 260.0;
+				W.Place(DoorX - 35.0 - RunCm * FMath::Cos(Rad), -RunCm * FMath::Sin(Rad), YawDeg);
+				Watch(YawDeg, Gait, 1.4);
+				const FString Case =
+				    Label(*FString::Printf(TEXT("T-ENG-41 a shut door at %.0f degrees"), YawDeg), Dt, Gait);
+				TestTrue(Case + FString::Printf(TEXT(": %.0f cm/s"), W.SpeedCmPerSec),
+				         FMath::Abs(YawDeg) <= 21.0 ? Stands() : W.SpeedCmPerSec > 0.95 * W.SetSpeed(Gait));
+				TestTrue(Case + FString::Printf(TEXT(": goes %.0f degrees aside for %.3f s"), WorstDeg, LongestSec),
+				         LongestSec <= 0.05 + 1.0e-6);
+			}
+		}
 	}
 	return !HasAnyErrors();
 }
@@ -2131,6 +2353,25 @@ bool FMurimHeroCityWalkTest::RunTest(const FString& Parameters)
 		}
 	}
 
+	// A gutter 8 cm deep before the silk shop D2-011. The side of the slab behind it leans in under its top.
+	for (const EMurimHeroGait Gait : HeroGaits)
+	{
+		for (const double AsideCm : {-12.0, 0.0, 32.0})
+		{
+			constexpr double AcrossDeg = 122.0;
+			const FVector From = FVector(-6149.0, -871.0, 403.0) + FRotator(0.0, 212.0, 0.0).Vector() * AsideCm;
+			City.Start(From, AcrossDeg);
+			for (double Time = 0.0; Time < 4.0 && FVector::Dist2D(City.Hero->GetFeetCm(), From) < 320.0; Time += City.Dt)
+			{
+				City.Step(GoYaw(AcrossDeg, Gait));
+			}
+			TestTrue(Label(*FString::Printf(TEXT("T-ENG-39 over a gutter, %.0f aside: %.3f s snagged at %s"), AsideCm,
+			                                City.LongestSnagSec, *City.SnagAt.ToCompactString()),
+			               City.Dt, Gait),
+			         City.LongestSnagSec <= 0.1 + 1.0e-6);
+		}
+	}
+
 	// Setting off from representative flights (treads, indoors, slits) at every time step.
 	constexpr int32 StartFlights[] = {0, 4, 12};
 	for (const double Dt : HeroTimeSteps)
@@ -2173,9 +2414,8 @@ bool FMurimHeroCityWalkTest::RunTest(const FString& Parameters)
 	// Covers all 3 walks, both directions (out & back), and both Jog & Sprint orthogonally.
 	// Use 30 Hz step for the long cross-city routes (30/60/120 Hz stair cadence is verified above).
 	City.Dt = 1.0 / 30.0;
-	const FCityWalkPlan WalkPlans[] = {{0, false, EMurimHeroGait::Sprint},
-	                                   {1, false, EMurimHeroGait::Jog},
-	                                   {2, true, EMurimHeroGait::Sprint}};
+	const FCityWalkPlan WalkPlans[] = {
+	    {0, false, EMurimHeroGait::Sprint}, {1, false, EMurimHeroGait::Jog}, {2, true, EMurimHeroGait::Sprint}};
 	for (const FCityWalkPlan& Plan : WalkPlans)
 	{
 		TArray<FVector> Way = Walks[Plan.Walk];
@@ -2187,16 +2427,16 @@ bool FMurimHeroCityWalkTest::RunTest(const FString& Parameters)
 		City.Start(Way[0], FMath::RadiansToDegrees(FMath::Atan2(First.Y, First.X)));
 		const int32 Rescues = City.Hero->GetRescueCount();
 		const bool bArrived = City.Follow(Way, Plan.Gait);
-		const FString Case = Label(*FString::Printf(TEXT("T-ENG-39 %s %s"), WalkNames[Plan.Walk],
-		                                            Plan.bBack ? TEXT("back") : TEXT("out")),
-		                           City.Dt, Plan.Gait);
+		const FString Case = Label(
+		    *FString::Printf(TEXT("T-ENG-39 %s %s"), WalkNames[Plan.Walk], Plan.bBack ? TEXT("back") : TEXT("out")),
+		    City.Dt, Plan.Gait);
 		TestTrue(Case + FString::Printf(TEXT(": arrives, last at %s"), *City.Hero->GetFeetCm().ToCompactString()),
 		         bArrived && City.Hero->GetRescueCount() == Rescues);
 		TestTrue(Case + FString::Printf(TEXT(": longest snag %.3f s at %s"), City.LongestSnagSec,
 		                                *City.SnagAt.ToCompactString()),
 		         City.LongestSnagSec <= 0.1 + 1.0e-6);
-		TestTrue(Case + FString::Printf(TEXT(": %.3f s in the air from %s"), City.AirSec,
-		                                *City.AirAt.ToCompactString()),
+		TestTrue(Case +
+		             FString::Printf(TEXT(": %.3f s in the air from %s"), City.AirSec, *City.AirAt.ToCompactString()),
 		         City.AirSec == 0.0);
 	}
 	City.Dt = 1.0 / 60.0;
