@@ -527,7 +527,9 @@ def take_prop(rig, body, tail, row, held, rng=None):
     open_hand.rig = rig.twin()
     prop['frame'] = grip_frame(open_hand, prop, prop['field'])
     out = reach_arm(rig, body, tail, row, prop)
-    out['grip'] = grasp(body.skins[tail], prop['field'].moved(rig.world()[rig.ids['hand_' + tail]] @ prop['frame']), prop, rng)
+    # The other wrist carries the tray. A supporting arm that falls short cannot move it.
+    contact = other['field'].moved(m) if prop['grip'] == 'tray' else field.moved(rig.world()[rig.ids['hand_' + tail]] @ prop['frame'])
+    out['grip'] = grasp(body.skins[tail], contact, prop, rng)
     return out
 
 
@@ -568,6 +570,8 @@ def solve(rig, body, held, spec, key, after=None):
     """Pose the rig and close the hands. Works on numbers alone, so it also runs without Blender."""
     for name, prop in held.items():
         if 'on' not in prop:
+            if prop['grip'] == 'tray':
+                prop['field'] = hands.tray_field(prop['parts'])
             prop['frame'] = grip_frame(body.skins[prop['hand']], prop, prop['field'])
     for name, prop in held.items():
         if 'on' in prop:
@@ -728,6 +732,8 @@ def grasp(skin, field, prop, rng=None):
         else:
             angles[digit], _ = hands.close(skin, digit, field, a, np.array(last[digit], dtype='d'))
     out = hands.report(skin, field)
+    if prop['grip'] == 'tray':
+        out['tray_support_mm'] = hands.tray_support(skin, field)
     out['angles'] = {k: np.round(v, 0).astype(int).tolist() for k, v in angles.items()}
     return out
 

@@ -148,6 +148,12 @@ def areas(p, head, q, hair):
         for spot in face.get('mend', ()):
             seen = fc.turned(q, spot.get('turn', 0.))
             x, y, radius = spot['at']
+            if 'seal' in spot:
+                # A tunnel is selected in three dimensions. A disc projected
+                # onto the frontmost skin would test the cheek in front of it.
+                distance = np.linalg.norm(seen - (x, y, spot['seal']), axis=1)
+                out[distance < radius + MARGIN] = 'mended'
+                continue
             near = np.linalg.norm(seen[:, :2] - (x, y), axis=1) < radius + MARGIN
             if near.any():
                 out[near & (seen[:, 2] < seen[near, 2].min() + spot.get('depth', 2. * radius) + MARGIN)] = 'mended'

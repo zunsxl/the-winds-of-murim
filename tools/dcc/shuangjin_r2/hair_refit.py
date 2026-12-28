@@ -14,6 +14,31 @@ import numpy as np
 NEAR = .05          # mm between the place of a root in the table and in the groom
 
 
+def seat(data, nearest):
+    """Bring the first row of a short, misseated card to the settled face.
+
+    The solver works on the earlier clay. A new lip or cheek can move the
+    nearest skin triangle. Move the row rigidly, leaving its width, UVs and
+    all later rows intact. Refit large gaps and folds by hand.
+    """
+    points, roots = data['p'].copy(), data['root'].copy()
+    moved = 0
+    start = 0
+    for k, (rows, rails) in enumerate(data['size']):
+        edge = points[start:start+rails]
+        start += rows*rails
+        picks = [nearest(v) - v for v in edge]
+        delta = min(picks, key=np.linalg.norm)
+        gap = np.linalg.norm(delta)
+        if gap <= .90 or gap > 2.:
+            continue
+        move = delta * (1. - .55/gap)
+        edge += move
+        roots[k] += move
+        moved += 1
+    return {**data, 'p': points, 'root': roots} if moved else None
+
+
 def rewrite(path, change):
     """Correct the groom file. The new groom, or None when it needed nothing."""
     with np.load(path) as f:
