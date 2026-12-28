@@ -10,11 +10,6 @@ Take the contrast between intimate shelter and open distance from *Phantom Blade
 
 For the [Radiant Celestial Courts](art-direction.md#garden-of-immortals), judge the floating garden and Rime Peak together. The peach canopy and pavilion roofs should stand out at the same exposure as the snow. Keep detail in the waterfalls as they pass into cloud. Check that gold trim reads as metal and that soft light at a doorway leaves the threshold visible.
 
-**Target baseline vs. current baseline.** See [Target and current baselines](decisions.md#target-and-current-baselines).
-
-- **Target baseline:** The two *Phantom Blade Zero* reference views ([street.webp](references/visual-fidelity/street.webp), [field.webp](references/visual-fidelity/field.webp); [ART-RULE-001](decisions.md#art-sourcing-rules)), the [world art guide](art-direction.md), the [Garden of Immortals](art-direction.md#garden-of-immortals) lighting target, and the Stages A–C outcomes below.
-- **Current baseline:** **No packaged build has locked a current visual baseline under this standard yet.** `L_ShuangjinCrossings` reviews ([`v0.2.21-claude`](reviews/v0.2.21-claude/README.md), [`v0.2.22-atmosphere`](reviews/v0.2.22-atmosphere/README.md), [`shuangjin-crossing-return`](reviews/shuangjin-crossing-return/README.md)) all leave Stages A–B open and Stage C deferred. Starting captures of the current build act as matched before/after controls only; legacy `v0.2.20` `L_Shuangjin` and `Home Valley` stay off the cook list as comparison controls; nightly verification runs under [DEC-174](decisions.md#nightly-verification) promote no current baseline.
-
 ## How agents should use this guide
 
 For a character or costume change, pair these scene checks with the [character model minimum](character-model-standard.md) (the current non-regression baseline) and the *Phantom Blade Zero* [character target baseline](character-model-standard.md#target). Inspect the same character under neutral light and on the playable route. If a face, hairline or grip fails in either view, isolate the cause and repeat both views after repair.
@@ -58,6 +53,11 @@ The two screenshots are supplied visual references. Never ship them, use them as
 ## Required visual checks
 
 **Review each location in stages.** Agree on the stage, views and controls before the first capture. A failed required view stops that stage for that location. Missing required evidence is **blocked**. Future locations and later-stage checks are **deferred**, with the dependency recorded. They neither pass nor hold up unrelated milestones. No packaged build has cleared this standard yet.
+
+**Target baseline vs. current baseline.** See [Target and current baselines](decisions.md#target-and-current-baselines).
+
+- **Target baseline:** The two *Phantom Blade Zero* reference views ([street.webp](references/visual-fidelity/street.webp), [field.webp](references/visual-fidelity/field.webp); [ART-RULE-001](decisions.md#art-sourcing-rules)), the [world art guide](art-direction.md), the [Garden of Immortals](art-direction.md#garden-of-immortals) lighting target, and the Stages A–C outcomes below.
+- **Current baseline:** **No packaged build has locked a current visual baseline under this standard yet.** `L_ShuangjinCrossings` reviews ([`v0.2.21-claude`](reviews/v0.2.21-claude/README.md), [`v0.2.22-atmosphere`](reviews/v0.2.22-atmosphere/README.md), [`shuangjin-crossing-return`](reviews/shuangjin-crossing-return/README.md)) all leave Stages A–B open and Stage C deferred. Starting captures of the current build act as matched before/after controls only; legacy `v0.2.20` `L_Shuangjin` and `Home Valley` stay off the cook list as comparison controls; nightly verification runs under [DEC-174](decisions.md#nightly-verification) promote no current baseline.
 
 | Stage | Required work | What a pass permits |
 |---|---|---|

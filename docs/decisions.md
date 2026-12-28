@@ -112,7 +112,7 @@ The guide sits on an unmerged branch and calls this decision DEC-167. That numbe
 
 For each affected location or shared system, identify the views, stage, owner, controls and protected routes in the paired specs. Apply the checks at both DEC-161 presets. A regression in a protected view or a failed required check stops the affected stage. Missing required evidence blocks it. Record future dependencies separately. Apply PROC-004 and any required district review before integration or current-baseline promotion. Only explicit owner approval can change or waive these requirements.
 
-This decision approves no implementation, new asset, replacement map or current baseline. DEC-165 still protects the existing city, tests and findings. Proposed layouts, example shots, engine settings, numerical image targets and schedules remain trials. Existing construction limits, required capture conditions and verification procedures remain in force.
+This decision approves no implementation, new asset, replacement map or baseline. DEC-165 still protects the existing city, tests and findings. Proposed layouts, example shots, engine settings, numerical image targets and schedules remain trials. Existing construction limits, required capture conditions and verification procedures remain in force.
 
 ## Flight feel
 

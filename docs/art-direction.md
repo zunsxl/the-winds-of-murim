@@ -10,8 +10,6 @@
 
 Judge the world at shoulder height, with a 2–6 m view of the character. Carry the same identity into furnished rooms, rooftop routes and continental vistas. The [lighting standard](visual-fidelity.md) defines the stages of visual review.
 
-**Target baseline vs. current baseline.** This guide defines the **target baseline** for Yunchuan: the two *Phantom Blade Zero* grounded reference views ([ART-RULE-001](decisions.md#art-sourcing-rules)), the Garden of Immortals ([DEC-166](decisions.md#yunchuan-atlas)), Dark wuxia ([DEC-169](decisions.md#character-direction)), the Hollow Sun ([DEC-168](decisions.md#the-vermillion-deep)), and three-stage cultivation. No world or city build has locked a packaged **current visual baseline** yet; [visual fidelity](visual-fidelity.md) tracks matched build controls and open reviews. For human characters, the [character model minimum](character-model-standard.md) and [character baseline](character-baseline.md) separate the *Phantom Blade Zero* target baseline from the current non-regression baseline (`98285c04b` plus the 27 December 2026 raised floor). See [Target and current baselines](decisions.md#target-and-current-baselines).
-
 ### Production requirements
 
 Use the two views below to judge relationships between shapes, light and movement. Carry those relationships across the entire walk, including the unplanned turn back. The [research and adoption map](proposals/phantom-blade-zero.md#what-is-binding) explains the choices.
@@ -20,6 +18,8 @@ Use the two views below to judge relationships between shapes, light and movemen
 - **Keep colour local.** In rain, leave shadow cool enough to separate wet stone from dry timber. Reserve warmth for a place someone uses. In open country, let grazing light catch a narrow strip of grain or water while the shaded earth keeps its own colour. Preserve the difference at neutral noon and when turning away from the light.
 - **Let the place explain itself.** Tie the skyline, an ordinary building bay and a hand-sized detail to the same local work or custom. A port hoist, a loading recess and a rope-polished sill tell one story. Give each region its own evidence. Its identity must survive an unlit landmark, a change of season and the return approach.
 - **Keep movement connected.** Show a gust arriving across exposed surfaces, then the delayed response of heavier cloth and reeds. Let walls break the gust and shelter stop the rain. In combat, protect the space around the weapon and the next foothold through the same changes of light and weather.
+
+**Target baseline vs. current baseline.** This guide defines the **target baseline** for Yunchuan: the two *Phantom Blade Zero* grounded reference views ([ART-RULE-001](decisions.md#art-sourcing-rules)), the Garden of Immortals ([DEC-166](decisions.md#yunchuan-atlas)), Dark wuxia ([DEC-169](decisions.md#character-direction)), the Hollow Sun ([DEC-168](decisions.md#the-vermillion-deep)), and three-stage cultivation. No world or city build has locked a packaged **current visual baseline** yet; [visual fidelity](visual-fidelity.md) tracks matched build controls and open reviews. For human characters, the [character model minimum](character-model-standard.md) and [character baseline](character-baseline.md) separate the *Phantom Blade Zero* target baseline from the current non-regression baseline (`98285c04b` plus the 27 December 2026 raised floor). See [Target and current baselines](decisions.md#target-and-current-baselines).
 
 ## 2. Visual thesis
 
