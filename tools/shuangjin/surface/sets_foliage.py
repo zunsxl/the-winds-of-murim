@@ -386,7 +386,8 @@ def leaf_willow():
             pts[:, 0] = w * .5 + (pts[:, 0] - w * .5) * np.sin(3 * np.pi * t) ** 2
             pts[:, 1] = 1 + (h - 2) * t
         elif x0 != .5:
-            pts[:, 0] += (.5 - x0) * w * (1 - ss(0, .30, t))
+            # A short end needs its whole length to part, or its first leaves stand out sideways.
+            pts[:, 0] += (.5 - x0) * w * (1 - ss(0, .30 if h > w else 1, t))
         a.stem(pts, 2.5, 1.8, rgb(.095, .080, .036))
         for i in a.rng.permutation(leaves):
             f = .03 + .97 * i / leaves

@@ -515,7 +515,7 @@ def willow_one(name, trunk, limbs, r=.34, moss=.7, strands=1500, seed=0):
     lean = noise3(P * .7, 77)[:, None] * np.array([.09, .05, 0])
     seg, k, n = .35, 0, len(P)
     cell = rng.integers(0, 4, n)
-    turn = (rng.integers(0, 4, n) - 1.5)[:, None] * .035
+    turn = (rng.integers(0, 4, n) - 1.5)[:, None] * .18  # a strand seen edge on turns its face again within a few links
     half = .21 * rng.uniform(.75, 1.15, (n, 1))
     count = np.maximum(1, np.round(want / seg)).astype(int) * (want > .15)
     side = unit(side - axis * np.sum(side * axis, 1, keepdims=True))

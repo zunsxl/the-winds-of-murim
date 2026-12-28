@@ -24,11 +24,13 @@ def _gather(P, crowns):
 def _bank(P):
     """Pull the outer roots into a convex bank. The upper shoots still reach out over its lip."""
     edge = np.minimum(1., np.linalg.norm(P[:, :2] / [1.15, 1.0], axis=1))
-    return np.column_stack([-.46 * edge[:, None] * P[:, :2], -.03 - .32 * edge ** 1.35])
+    # A longer pull lays the shoots of a wide patch over and leaves the ground between its tufts bare.
+    pull = np.minimum(.46 * edge, .08 / np.maximum(np.linalg.norm(P[:, :2], axis=1), 1e-6))
+    return np.column_stack([-pull[:, None] * P[:, :2], -.03 - .32 * edge ** 1.35])
 
 
 def tufts(m, P, cells, mat, size, *, lean=.35, bend=.25, scale=(.7, 1.2), rows=2, fold=0.0, age=(.2, .8), wind=1.0,
-          out=None, joint=False, bank=False, margin=None):
+          out=None, joint=False, bank=False, margin=None, taper=.86, sink=0.):
     """Upright cards rooted at P, leaning away from the clump, with vertical-biased normals."""
     rng, n = m.np, len(P)
     yaw = np.zeros(n) if joint else rng.random(n) * 6.28
@@ -45,7 +47,7 @@ def tufts(m, P, cells, mat, size, *, lean=.35, bend=.25, scale=(.7, 1.2), rows=2
     N = unit(away * .42 + np.array([0, 0, 1.0]))
     bow = bend * (rng.uniform(.35, 1.05, n) + .47 * g)
     if margin is not None:
-        shoot = axis * sz[:, 1:] + margin * sz[:, 1:] * .42
+        shoot = axis * sz[:, 1:] + margin * sz[:, 1:] * .10
         axis = unit(shoot)
         length = np.linalg.norm(shoot, axis=1)
         bow *= sz[:, 1] / length
@@ -53,7 +55,7 @@ def tufts(m, P, cells, mat, size, *, lean=.35, bend=.25, scale=(.7, 1.2), rows=2
     # Central fans can spread at the soil. Taper the lower, buried section of the outlying ones.
     root_width = .06 if joint else 1.
     if bank and not fold:
-        root_width = 1 - .86 * smooth(.18, .62, np.linalg.norm(P[:, :2], axis=1))[:, None]
+        root_width = 1 - taper * smooth(.18, .62, np.linalg.norm(P[:, :2], axis=1))[:, None]
     # Cut away the empty corners of the atlas without moving the stem or stretching the image.
     trim = None
     if mat == "Grass_Blade" and rows == 2:
@@ -63,8 +65,13 @@ def tufts(m, P, cells, mat, size, *, lean=.35, bend=.25, scale=(.7, 1.2), rows=2
             trim = (.18, .24, .52)
         elif cells == A.GRASS["weed"]:
             trim = (1., 1., .24)
-    m.cards(P - [0, 0, .02], axis, side, sz, R, mat, c0, c1, bend=bow, rows=rows, fold=fold,
-            normals=N, nblend=.82, flip=False, rooted=True, camber=.18, root_offset=_bank(P) if bank else 0.,
+    offset = _bank(P) if bank else 0.
+    base = P - [0, 0, .02]
+    if sink:                 # lower a share of the bank with the whole card, or falling ground shows it stretched into a reed
+        drop = offset[:, 2:] * sink * [0, 0, 1]
+        base, offset = base + drop, offset - drop
+    m.cards(base, axis, side, sz, R, mat, c0, c1, bend=bow, rows=rows, fold=fold,
+            normals=N, nblend=.82, flip=False, rooted=True, camber=.18, root_offset=offset,
             root_width=root_width, trim=trim)
 
 
@@ -144,10 +151,11 @@ def grass():
         edge = smooth(.55, .90, np.linalg.norm(P[:, :2] / [R, R * .8], axis=1))
         P = P + (_gather(P, P[::9]) - P) * (1 - edge[:, None])
         margin = P / [R, R * .8, 1]
-        tufts(m, margin * 1.15, A.GRASS["tall"] + A.GRASS["short"], "Grass_Blade", (.44, .58), age=(.2, 1),
-              scale=(.5, 1.25), out=out_dir, wind=.8, bank=True, margin=margin)
+        tufts(m, margin * 1.22, A.GRASS["tall"] + A.GRASS["short"], "Grass_Blade", (.48, .56), age=(.2, 1), lean=.5,
+              scale=(.5, 1.25), out=out_dir, wind=.8, bank=True, margin=margin, taper=.3,
+              sink=.25)
         weeds = _scatter(m.np, 9, 1, .8)
-        tufts(m, weeds * 1.15, A.GRASS["weed"], "Grass_Blade", (.26, .26), lean=.6, age=(.1, .5), wind=.3, bank=True, margin=weeds)
+        tufts(m, weeds * 1.22, A.GRASS["weed"], "Grass_Blade", (.26, .26), lean=.6, age=(.1, .5), wind=.3, bank=True, margin=weeds)
         out.append(m)
     return out
 
@@ -201,7 +209,9 @@ def joints():
         across = np.stack([0 * centres, rng.choice([-1, 1], k), 0 * centres], 1)
         tufts(m, np.stack([centres, 0 * centres, 0 * centres], 1), A.GRASS["short"], "Grass_Blade", (.09, h * 1.1),
               age=(.2, .9), wind=.35, out=across, joint=True)
-        cushion(m, L * .8, .05, .012, 16, 4, bumps=.4)
+        # A strip along the whole run reads as a plank on open gravel. Give each tussock its own cushion.
+        for c in centres:
+            cushion(m, run * rng.uniform(.14, .20), rng.uniform(.036, .05), .012, 7, 5, bumps=.4, at=(c, 0, 0))
         out.append(m)
     return out
 
