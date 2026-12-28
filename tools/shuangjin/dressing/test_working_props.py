@@ -1,4 +1,4 @@
-﻿"""Construction checks on the actual builders. No cache, placements or Blender required."""
+"""Construction checks on the actual builders. No cache, placements or Blender required."""
 from collections import Counter
 import unittest
 
