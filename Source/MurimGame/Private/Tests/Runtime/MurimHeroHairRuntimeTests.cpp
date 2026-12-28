@@ -13,7 +13,11 @@ constexpr double Rates[] = {30.0, 60.0, 120.0, 240.0};
 constexpr double MostTurnDegPerSec = 1100.0;     // Of one joint against the one above
 constexpr double MostChangeDegPerSec2 = 26000.0; // How fast that may change, over a step of the hair or longer
 constexpr double MostInsideCm = 2.0;             // As in HairOnBody. The strands reach 3 to 4 cm around a joint
-constexpr double MostBendDeg = 45.0;             // Of one joint beyond its comb, as in HairAtStarts
+// Upright at a sprint the ends of her hair stream 19.7 cm behind their comb. The lead reference has hair as the largest
+// moving shape in the picture. Hers is longer and heavier and stays lower.
+constexpr double LeastTrailCm = 16.0;
+constexpr double MostTrailCm = 22.0;
+constexpr double MostBendDeg = 45.0; // Of one joint beyond its comb, as in HairAtStarts
 
 struct FJoint
 {
@@ -128,9 +132,10 @@ struct FBody
 	double Lean = 0.0; // Of the chest. The hips take half of it, and the head stays level
 	double Twist = 0.0;
 	double HeadTwist = 0.0;
-	double Arms = 0.0; // The left one ahead, the right one behind
-	double Rise = 0.0; // Of the whole body off the ground
-	double Dip = 0.0;  // Of the hips and all they carry
+	double Arms = 0.0;    // The left one ahead, the right one behind
+	double LetDown = 0.0; // Both arms, from where the reference pose spreads them toward her sides
+	double Rise = 0.0;    // Of the whole body off the ground
+	double Dip = 0.0;     // Of the hips and all they carry
 };
 
 double Over(double Sec, double From, double Lasts)
@@ -153,7 +158,8 @@ enum class EMove : uint8
 const TCHAR* const MoveNames[] = {
     TEXT("start"),     TEXT("stop"), TEXT("corner to the right"), TEXT("corner to the left"),
     TEXT("turn back"), TEXT("jump"), TEXT("arms swinging past")};
-constexpr double EventSec = 1.5; // The start is at 0.3 s, and by now she runs steadily
+constexpr double EventSec = 1.5;    // The start is at 0.3 s, and by now she runs steadily
+constexpr double LowArmsDeg = 25.0; // Leaves them some 10 degrees off her sides and all but straight, as she runs
 
 FBody BodyAt(EMove Move, bool bSprint, double Sec)
 {
@@ -186,7 +192,8 @@ FBody BodyAt(EMove Move, bool bSprint, double Sec)
 		const bool bBack = Move == EMove::TurnBack;
 		const double Way = Move == EMove::CornerLeft ? -1.0 : 1.0;
 		const double Whole = (bBack ? 180.0 : 90.0) * Way;
-		const double Lasts = bBack ? 0.36 : 0.26;
+		// At its fastest 600 degrees a second at a jog and 520 at a sprint. The movement model turns her no faster.
+		const double Lasts = bBack ? 0.36 : bSprint ? 0.26 : 0.225;
 		// The chest is a little ahead of the feet, and the head ahead of the chest.
 		Body.Facing = Whole * Over(Since, 0.0, Lasts);
 		Body.Twist += Whole * Over(Since, -0.04, Lasts) - Body.Facing;
@@ -210,7 +217,11 @@ void PoseAt(const FMurimHeroRig& Rig, const FBody& Body, TArray<FTransform>& Out
 	OutComponent = Rig.RefComponent;
 	const auto Turned = [](double Twist, double Lean)
 	{ return MurimHeroMath::YawQuat(Twist) * FQuat(FVector::RightVector, FMath::DegreesToRadians(Lean)); };
-	const auto Arm = [&](double Swing) { return Turned(Body.Twist, Body.Lean - Swing); };
+	const auto Arm = [&](double Swing, double Way)
+	{
+		return Turned(Body.Twist, Body.Lean - Swing) *
+		       FQuat(FVector::ForwardVector, FMath::DegreesToRadians(Body.LetDown * Way));
+	};
 	struct FSet
 	{
 		const TCHAR* Bone;
@@ -221,8 +232,8 @@ void PoseAt(const FMurimHeroRig& Rig, const FBody& Body, TArray<FTransform>& Out
 	                     {TEXT("spine_05"), Turned(Body.Twist, Body.Lean)},
 	                     {TEXT("neck_01"), Turned(0.5 * (Body.Twist + Body.HeadTwist), 0.6 * Body.Lean)},
 	                     {TEXT("head"), Turned(Body.HeadTwist, 0.0)},
-	                     {TEXT("upperarm_l"), Arm(Body.Arms)},
-	                     {TEXT("upperarm_r"), Arm(-Body.Arms)}};
+	                     {TEXT("upperarm_l"), Arm(Body.Arms, 1.0)},
+	                     {TEXT("upperarm_r"), Arm(-Body.Arms, -1.0)}};
 	for (int32 Bone = 0; Bone < Rig.Num(); ++Bone)
 	{
 		const int32 Parent = Rig.Parents[Bone];
@@ -252,7 +263,10 @@ public:
 	void Step(const FBody& Body, double Dt)
 	{
 		PoseAt(Rig, Body, Local, Pose);
-		PlaceCm += MurimHeroMath::YawQuat(Body.Facing).GetForwardVector() * (Body.Speed * Dt);
+		// By the mean of the frame, as the movement model does it. By its end every rate would take another way.
+		PlaceCm += MurimHeroMath::YawQuat(0.5 * (Body.Facing + Last.Facing)).GetForwardVector() *
+		           (0.5 * (Body.Speed + Last.Speed) * Dt);
+		Last = Body;
 		FMurimHeroHairInput Input;
 		Input.Dt = Dt;
 		Input.ComponentToWorld =
@@ -263,6 +277,7 @@ public:
 	const FMurimHeroRig& Rig;
 	FMurimHeroHair Hair;
 	FVector PlaceCm = FVector::ZeroVector;
+	FBody Last;
 	TArray<FTransform> Local;
 	TArray<FTransform> Pose;
 };
@@ -450,8 +465,10 @@ bool FMurimHeroHairSmoothTest::RunTest(const FString&)
 {
 	using namespace MurimHeroHairTests;
 	const FMurimHeroRig Rig = MakeRig();
-	for (int32 Move = 0; Move < static_cast<int32>(EMove::Count); ++Move)
+	for (int32 Case = 0; Case < 2 * static_cast<int32>(EMove::Count); ++Case)
 	{
+		const int32 Move = Case / 2;
+		const bool bLowArms = Case % 2 != 0;
 		for (const bool bSprint : {false, true})
 		{
 			for (const double Fps : Rates)
@@ -462,12 +479,15 @@ bool FMurimHeroHairSmoothTest::RunTest(const FString&)
 				FShapeLog Shape(Rig);
 				for (int32 Frame = 0; Frame * Dt < 3.0; ++Frame)
 				{
-					Play.Step(BodyAt(static_cast<EMove>(Move), bSprint, Frame * Dt), Frame == 0 ? 0.0 : Dt);
+					FBody Body = BodyAt(static_cast<EMove>(Move), bSprint, Frame * Dt);
+					Body.LetDown = bLowArms ? LowArmsDeg : 0.0;
+					Play.Step(Body, Frame == 0 ? 0.0 : Dt);
 					Turns.Add(Play.Pose, Frame * Dt, Dt);
 					Shape.Add(Play.Pose, Frame * Dt);
 				}
-				const FString What = FString::Printf(TEXT("%s, %s at %.0f fps"), bSprint ? TEXT("Sprint") : TEXT("Jog"),
-				                                     MoveNames[Move], Fps);
+				const FString What =
+				    FString::Printf(TEXT("%s, %s%s at %.0f fps"), bSprint ? TEXT("Sprint") : TEXT("Jog"),
+				                    MoveNames[Move], bLowArms ? TEXT(", arms low") : TEXT(""), Fps);
 				AddInfo(FString::Printf(TEXT("%s: a joint turns %.0f degrees/s at most (%s), changes by %.0f a second "
 				                             "(%s), %.1f cm inside her (%s), corner %.0f degrees beyond the comb"),
 				                        *What, Turns.Fastest, *Turns.FastestWhere, Turns.Hardest, *Turns.HardestWhere,
@@ -561,7 +581,7 @@ bool FMurimHeroHairRestTest::RunTest(const FString&)
 		AddInfo(
 		    FString::Printf(TEXT("Upright%s: trails %.1f cm, comes %.1f cm ahead of its comb, rests %.2f cm off it"),
 		                    *At, -Behind, Forward, Left));
-		TestTrue(TEXT("It trails as she speeds up") + At, Behind < -1.5 && Behind > -9.0);
+		TestTrue(TEXT("It trails as she speeds up") + At, Behind < -LeastTrailCm && Behind > -MostTrailCm);
 		TestTrue(TEXT("It hardly passes its place after the stop") + At, Forward < 2.0);
 		TestTrue(TEXT("It comes back to its place") + At, Left < 0.3);
 
@@ -579,6 +599,55 @@ bool FMurimHeroHairRestTest::RunTest(const FString&)
 			AddInfo(
 			    FString::Printf(TEXT("Stop%s: a second after it a joint still turns %.2f degrees/s"), *At, Restless));
 			TestTrue(TEXT("It hangs still after a stop") + At, Restless < 6.0);
+		}
+	}
+	return true;
+}
+
+/** T-ENG-50: put down out of a corner or a reversal, her hair hangs as if she had always stood there. */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroHairSetDownTest, "Murim.Runtime.HeroHair.SetDownAfresh",
+                                 MurimHeroHairTests::Flags)
+bool FMurimHeroHairSetDownTest::RunTest(const FString&)
+{
+	using namespace MurimHeroHairTests;
+	const FMurimHeroRig Rig = MakeRig();
+	for (const EMove Move : {EMove::CornerRight, EMove::CornerLeft, EMove::TurnBack})
+	{
+		for (const double Fps : Rates)
+		{
+			for (const double Since : {0.05, 0.1, 0.2}) // The turn is on its way, and the hair flies
+			{
+				const double Dt = 1.0 / Fps;
+				FPlay Play(Rig);
+				const int32 Snap = FMath::RoundToInt32((EventSec + Since) * Fps);
+				for (int32 Frame = 0; Frame < Snap; ++Frame)
+				{
+					Play.Step(BodyAt(Move, true, Frame * Dt), Frame == 0 ? 0.0 : Dt);
+				}
+				FBody Standing;
+				Standing.Facing = 40.0;
+				FPlay Fresh(Rig);
+				double AtOnce = 0.0;
+				double Later = 0.0;
+				for (int32 Frame = 0; Frame * Dt < 0.5; ++Frame)
+				{
+					for (FPlay* Each : {&Play, &Fresh})
+					{
+						Each->Last = Standing;
+						Each->Step(Standing, Frame == 0 ? 0.0 : Dt);
+					}
+					for (int32 Bone = 0; Bone < Rig.Num(); ++Bone)
+					{
+						const double Off = FVector::Dist(Play.Pose[Bone].GetLocation(), Fresh.Pose[Bone].GetLocation());
+						(Frame == 0 ? AtOnce : Later) = FMath::Max(Frame == 0 ? AtOnce : Later, Off);
+					}
+				}
+				const FString What = FString::Printf(
+				    TEXT("Set down %.2f s into a %s at %.0f fps: %.3f cm from a fresh pose, %.3f later"), Since,
+				    MoveNames[static_cast<int32>(Move)], Fps, AtOnce, Later);
+				AddInfo(What);
+				TestTrue(What, AtOnce < 0.01 && Later < 0.01);
+			}
 		}
 	}
 	return true;
@@ -631,6 +700,7 @@ bool FMurimHeroHairSameTest::RunTest(const FString&)
 	Play.Step(Leaning, 0.0);
 	FBody Standing = Leaning;
 	Standing.Speed = 0.0;
+	Play.Last = Standing;
 	FTurnLog Turns(Rig);
 	FShapeLog Shape(Rig);
 	for (int32 Frame = 0; Frame < 60; ++Frame)

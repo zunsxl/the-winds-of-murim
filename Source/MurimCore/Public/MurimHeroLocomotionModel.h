@@ -21,7 +21,12 @@ public:
 	/** Stands the hero still, facing this way, and forgets held or buffered input. The walk toggle is kept. */
 	void Reset(double FacingYawDeg);
 
-	const FMurimHeroMotion& Step(double DeltaSeconds, const FMurimHeroIntent& Intent, const FMurimHeroGround& Ground);
+	/**
+	 * GoesOnCm is the free way in the direction she already moves, which is another one than that of Ground.WallAheadCm
+	 * while she runs along a wall and the key points at it. Below zero it is not known, and WallAheadCm stands for it.
+	 */
+	const FMurimHeroMotion& Step(double DeltaSeconds, const FMurimHeroIntent& Intent, const FMurimHeroGround& Ground,
+	                             double GoesOnCm = -1.0);
 	/** Reports the velocity the world allowed, so the stride follows ground really covered. */
 	void CommitResolved(const FMurimVec2& VelocityCmPerSec, double VerticalCmPerSec, double DeltaSeconds);
 
@@ -101,6 +106,12 @@ private:
 	void ReadContact(bool bGrounded);
 	/** She pulls up in front of a wall with an ordinary stop. She does not run into it and stop there. */
 	void ReadWall(double WallAheadCm, double DeltaSeconds);
+	double StoppingCm(double DeltaSeconds) const;
+	double OffKeyDeg() const;
+	double NeedsCm(double NearCm, bool bCameRound, double DeltaSeconds) const;
+	bool MayStopForWall() const;
+	/** Still this far from facing the wall, she stops first and turns to it afterwards. */
+	bool StopsBesideWall(double OffDeg);
 	void LeaveGround(bool bJumped);
 	void Land();
 	void ChooseDriveAfterLanding();
@@ -190,7 +201,12 @@ private:
 	bool bLandedInCommit = false;
 
 	FMurimVec2 StepTravelCm;
-	double RoomCm = 0.0;       // Free way that is left for a stop
+	double RoomCm = 0.0;       // Free way to the wall ahead of the key. It says when to stop
+	double StopRoomCm = 0.0;   // Free way that is left for the stop itself, the way she moves
+	double BesideCm = 0.0;     // Within this of a wall beside her she stops before she turns to it
+	double StoppedAtCm = 0.0;  // The room when a stop for a wall began
+	bool bTurnsIn = false;     // Beside a wall with room enough she comes round to it at speed
+	bool bStoodBeside = false; // She stopped for a wall beside her and only comes round to it now
 	bool bAtWall = false;      // The key still points at a wall she has stopped for
 	bool bFacesWall = false;   // And she has come round to it
 	bool bTurnsAtWall = false; // Close to it, and not yet facing it

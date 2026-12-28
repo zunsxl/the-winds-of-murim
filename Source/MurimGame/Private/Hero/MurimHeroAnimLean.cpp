@@ -30,6 +30,14 @@ constexpr double GMovingCmPerSec = 120.0; // From rest the clip of the start lea
 // pushed at all. Until she gains speed she takes back most of it.
 constexpr double GTurnsUprightDeg = 9.0;
 constexpr double GPushesCmPerSec = 160.0;
+// Out of a sharp corner at a run she drives on for a moment, although she never lost her speed.
+constexpr double GCornerJogDeg = 6.5; // An upright jog has more to add than a sprint
+constexpr double GCornerSprintDeg = 3.5;
+constexpr double GCornerDeg = 60.0;       // From here on a turn is a corner
+constexpr double GCornerDegPerSec = 90.0; // Slower than this it is a bend in the road
+constexpr double GCornerSec = 0.23;
+constexpr double GCornerFadeSec = 0.2;
+constexpr double GCornerCmPerSec = 300.0; // At a run only
 
 void Follow(double& InOutDeg, double& InOutSpeed, double WantedDeg, double HalfLifeSec, double Dt)
 {
@@ -69,6 +77,29 @@ double FMurimHeroLean::WantedSideDeg(const FMurimHeroMotion& Motion, double Dt) 
 	return Most * Pull / FMath::Sqrt(Pull * Pull + GHalfwayCmPerSec2 * GHalfwayCmPerSec2);
 }
 
+/** Forward, once she has come round a sharp corner at a run. Added to what a change of pace asks for. */
+double FMurimHeroLean::WantedOutOfCornerDeg(const FMurimHeroMotion& Motion, const FMurimHeroScore& Score, double Dt)
+{
+	const bool bRuns = bKnown && Score.bPaces && !bOnTreads && Motion.Phase != EMurimHeroPhase::Pivot &&
+	                   FMath::Min(Motion.SpeedCmPerSec, LastCmPerSec) >= GCornerCmPerSec;
+	const double WayDeg = MurimHeroMath::YawOf(FVector(Motion.VelocityCmPerSec.X, Motion.VelocityCmPerSec.Y, 0.0));
+	const double Turned = bRuns ? FRotator::NormalizeAxis(WayDeg - LastWayDeg) : 0.0;
+	CornerSec = bRuns ? CornerSec + Dt : 1.0e6;
+	if (FMath::Abs(Turned) < GCornerDegPerSec * Dt)
+	{
+		CornerDeg = 0.0;
+	}
+	else
+	{
+		const double Before = CornerDeg * Turned < 0.0 ? 0.0 : CornerDeg;
+		CornerDeg = Before + Turned;
+		CornerSec = FMath::Abs(Before) < GCornerDeg && FMath::Abs(CornerDeg) >= GCornerDeg ? 0.0 : CornerSec;
+	}
+	const double Most = FMath::GetMappedRangeValueClamped(
+	    FVector2D(GJogCmPerSec, GSprintCmPerSec), FVector2D(GCornerJogDeg, GCornerSprintDeg), Motion.SpeedCmPerSec);
+	return Most * (1.0 - MurimHeroMath::Ease((CornerSec - GCornerSec) / GCornerFadeSec));
+}
+
 /** For a change of pace within the loops. Starts, stops and pivots have a lean of their own, which can come too early.
  */
 double FMurimHeroLean::WantedForwardDeg(const FMurimHeroClipSet& Clips, const FMurimHeroMotion& Motion,
@@ -102,7 +133,9 @@ const FMurimHeroLeanNow& FMurimHeroLean::Step(const FMurimHeroClipSet& Clips, co
 		const double Side = Score.bLeans ? WantedSideDeg(Motion, Dt) : 0.0;
 		Follow(Now.SideDeg, SideSpeed, Side, GSideHalfLifeSec, Dt);
 		Follow(Now.ArmsDeg, ArmsSpeed, Side, GArmsHalfLifeSec, Dt);
-		const double Forward = bKnown ? WantedForwardDeg(Clips, Motion, Score, Dt) : 0.0;
+		const double Drives = WantedOutOfCornerDeg(Motion, Score, Dt);
+		const double Forward =
+		    bKnown ? FMath::Min(WantedForwardDeg(Clips, Motion, Score, Dt) + Drives, GMostForwardDeg) : 0.0;
 		Follow(Now.ForwardDeg, ForwardSpeed, Forward, GForwardHalfLifeSec, Dt);
 	}
 	LastWayDeg = MurimHeroMath::YawOf(FVector(Motion.VelocityCmPerSec.X, Motion.VelocityCmPerSec.Y, 0.0));

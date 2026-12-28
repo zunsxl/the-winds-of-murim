@@ -4,24 +4,36 @@ namespace
 {
 constexpr double GHairGravityCmPerSec2 = 980.0;
 constexpr double GCarriedShare = 0.9; // Of the weight of hair that lies on her back
-constexpr double GAirPerSec = 0.25;   // Drag, per unit of speed through the air
+constexpr double GAirPerSec = 4.5;    // Drag, per unit of speed through the air. About 30 degrees off at a sprint
 constexpr double GBodyShare = 0.2;    // How much of the body's own change of speed the hair feels
 constexpr double GMaxBodyPull = 300.0;
-constexpr double GMaxPull = 520.0;
+constexpr double GMaxPull = 3400.0;
 constexpr double GStiffness = 75.0;     // Per second squared, toward the combed shape
-constexpr double GDampingPerSec = 20.0; // Over critical, so it follows softly and hardly swings through
-constexpr double GSpringyCm = 14.0;     // As far off as this the pull home is twice as strong, and it grows from there
-constexpr double GBendStiffness = 1800.0; // Against one joint bending alone. A push on the end moves the whole lock
-constexpr double GBendDampingPerSec = 80.0;
-constexpr double GMoveShare = 0.1;          // How much of a lean, a nod or a stride the ends are left behind by
-constexpr double GTurnShare = 0.8;          // And of a turn to another heading
-constexpr double GTurningDegPerSec = 200.0; // From here on all her yaw is a turn, the twist of the chest too
+constexpr double GDampingPerSec = 17.0; // Over critical, so it follows softly and hardly swings through
+constexpr double GSpringyCm =
+    40.0; // As far off as this, or as its distance from the root, the pull home is twice as strong
+constexpr double GBendStiffness = 4000.0;    // Against one joint bending alone. A push on the end moves the whole lock
+constexpr double GBendDampingPerSec = 320.0; // Streaming locks meet her arms in a turn and must not flick there
+constexpr double GMoveShare = 0.1;           // How much of a lean, a nod or a stride the ends are left behind by
+constexpr double GTurnShare = 1.1;           // And of a turn to another heading
+constexpr double GTurningDegPerSec = 200.0;  // From here on all her yaw is a turn, the twist of the chest too
 constexpr double GTurnFadeSec = 0.03;
-constexpr double GMostTrailCm = 24.0;   // No end is left behind further than this
-constexpr double GSideBySideCm = 13.0;  // Strands combed closer than this belong to one mass
-constexpr double GSideStiffness = 60.0; // Between them
-constexpr double GSideDampingPerSec = 4.0;
-constexpr double GNearCm = 12.0;         // Of her body, where the hair begins to make way
+// The stride turns her back from side to side, and the air takes the streaming ends along, a little late.
+constexpr double GSwayShare = 4.0;
+constexpr double GMostSwayPull = 2700.0; // As at a sprint
+constexpr double GFlingShare = 8.0;      // Of the pull that throws the hair outward as she whips round
+constexpr double GFaceShare = 0.1;       // Of it and of the wave, for the short locks beside her face
+constexpr double GHeadwindShare = 0.3;   // Of the air that would blow hair over her shoulders as she turns back
+constexpr double GWaveSec = 0.05;        // A wave needs about this long for each half of a lock
+constexpr double GPulseShare = 1.6;      // How much of the bounce of her head the streaming hair feels
+constexpr double GPulseSec = 0.05;
+constexpr double GFlingFadeSec = 0.1;
+constexpr double GMostFling = 6000.0;
+constexpr double GMostTrailCm = 50.0;    // No end is left behind further than this
+constexpr double GSideBySideCm = 13.0;   // Strands combed closer than this belong to one mass
+constexpr double GSideStiffness = 300.0; // Between them
+constexpr double GSideDampingPerSec = 16.0;
+constexpr double GNearCm = 18.0;         // Of her body, where the hair begins to make way
 constexpr double GApproachPerSec = 24.0; // It may close this share of the distance left in a second
 constexpr double GMostPushCmPerSec = 260.0;
 constexpr double GTouchSoftness = 0.05; // Caught between two parts of her it yields to both a little
@@ -247,6 +259,7 @@ void FMurimHeroHair::Init(const FMurimHeroRig& Rig)
 			FPoint& Point = Chain.Points[Index];
 			Point.Depth = static_cast<double>(Index) / (Chain.Points.Num() - 1);
 			Point.LengthCm = Index == 0 ? 0.0 : FVector::Dist(Point.RestCm, Chain.Points[Index - 1].RestCm);
+			Point.ReachCm = Index == 0 ? 0.0 : Chain.Points[Index - 1].ReachCm + Point.LengthCm;
 		}
 		FindRooms(Chain);
 		FindGive(Chain);
@@ -419,6 +432,14 @@ void FMurimHeroHair::LieOnBack(FChain& Chain, const FTransform& ChestNow, const 
  */
 void FMurimHeroHair::SetDown(const FVector& Pull)
 {
+	// Nothing of the run or the turn before may blow on it while it settles.
+	Owed = 0.0;
+	Turning = 0.0;
+	Spin = 0.0;
+	HeadRise = 0.0;
+	Wave[0] = Wave[1] = Wave[2] = FVector::ZeroVector;
+	AirPull = FVector::ZeroVector;
+	LastSpeed = FVector::ZeroVector;
 	for (FChain& Chain : Chains)
 	{
 		for (FPoint& Point : Chain.Points)
@@ -431,7 +452,7 @@ void FMurimHeroHair::SetDown(const FVector& Pull)
 	for (int32 Index = 0; Index < GSetDownSteps; ++Index)
 	{
 		Place(1.0);
-		Substep(Pull, 0.0);
+		Substep(Pull, 0.0, 0.0);
 	}
 	for (FChain& Chain : Chains)
 	{
@@ -442,9 +463,6 @@ void FMurimHeroHair::SetDown(const FVector& Pull)
 			Point.ShownCm = Point.RestCm + Point.OffCm;
 		}
 	}
-	Owed = 0.0;
-	Turning = 0.0;
-	LastSpeed = FVector::ZeroVector;
 	bSettled = true;
 }
 
@@ -456,8 +474,18 @@ void FMurimHeroHair::FindLoads(const FVector& Pull)
 		{
 			// It hangs from its root, so the ends feel the most.
 			const FVector Sag = FMath::Lerp(HeadSag, BackSag, Point.BackShare);
-			const double Stretch = Point.OffCm.SizeSquared() / FMath::Square(GSpringyCm);
-			Point.Load = (Pull + Sag) * Point.Depth - Point.OffCm * (GStiffness * Stretch);
+			// By its own distance from the root. A short link that may go as far as the ends would flip over.
+			const double Stretch =
+			    Point.OffCm.SizeSquared() / FMath::Square(FMath::Clamp(Point.ReachCm, 1.0, GSpringyCm));
+			const FVector Waved = Point.Depth < 0.5 ? FMath::Lerp(Wave[0], Wave[1], 2.0 * Point.Depth)
+			                                        : FMath::Lerp(Wave[1], Wave[2], 2.0 * Point.Depth - 1.0);
+			// Outward from where it hangs just now, so the ends still come round last.
+			const double Reach = FVector::Dist2D(Point.CombCm, Shoulders.HeadCm);
+			const FVector Fling = (Point.CombCm + Point.OffCm - Shoulders.HeadCm).GetSafeNormal2D() *
+			                      FMath::Min(Reach * Spin * Spin * GFlingShare, GMostFling);
+			const FVector Lively =
+			    (Fling + Waved * (1.0 - MurimHeroMath::Ease(Turning))) * (Chain.bBehind ? 1.0 : GFaceShare);
+			Point.Load = (Pull + Sag + Lively) * Point.Depth - Point.OffCm * (GStiffness * Stretch);
 		}
 	}
 	for (const FLink& Link : Links)
@@ -468,6 +496,27 @@ void FMurimHeroHair::FindLoads(const FVector& Pull)
 		A.Load += Toward;
 		B.Load -= Toward;
 	}
+}
+
+FVector FMurimHeroHair::FindSway() const
+{
+	const FVector Along = AirPull.GetSafeNormal2D();
+	const FVector Back = -Shoulders.Ahead.GetSafeNormal2D();
+	const double Behind = FVector::DotProduct(Back, Along); // Hair in front of her, as in a reversal, does not sway
+	return (Back - Along * Behind) * (FMath::Min(AirPull.Size2D(), GMostSwayPull) * GSwayShare *
+	                                  FMath::Max(0.0, Behind) * (1.0 - MurimHeroMath::Ease(Turning)));
+}
+
+void FMurimHeroHair::RunDown()
+{
+	const double Rise = (Shoulders.HeadCm.Z - LastShoulders.HeadCm.Z) / StepSec;
+	HeadRise += (Rise - HeadRise) * FMath::Min(1.0, StepSec / GPulseSec);
+	const double Streams = FMath::Min(1.0, AirPull.Size2D() / GMostSwayPull); // Standing she may nod and it hangs still
+	const double Bounce = (HeadRise - Rise) / GPulseSec * GPulseShare * Streams;
+	Wave[0] = FindSway() + FVector::UpVector * Bounce;
+	const double Share = FMath::Min(1.0, StepSec / GWaveSec);
+	Wave[1] += (Wave[0] - Wave[1]) * Share;
+	Wave[2] += (Wave[1] - Wave[2]) * Share;
 }
 
 void FMurimHeroHair::Swing(FChain& Chain) const
@@ -604,16 +653,19 @@ void FMurimHeroHair::Move(FChain& Chain)
 	}
 }
 
-void FMurimHeroHair::Substep(const FVector& Pull, double TurnedRad)
+void FMurimHeroHair::Substep(const FVector& Pull, double TurnedRad, double TurnRate)
 {
 	// A turn to another heading leaves the ends behind the most, chest first. The twist of a stride hardly does.
 	const double Twisted = FMath::Asin(FMath::Clamp(
 	    FVector::CrossProduct(LastShoulders.Ahead.GetSafeNormal2D(), Shoulders.Ahead.GetSafeNormal2D()).Z, -1.0, 1.0));
-	const double Rate = FMath::Min(1.0, FMath::Abs(FMath::RadiansToDegrees(TurnedRad)) / (StepSec * GTurningDegPerSec));
+	const double Rate = FMath::Min(1.0, FMath::RadiansToDegrees(TurnRate) / GTurningDegPerSec);
 	Turning += (Rate - Turning) * FMath::Min(1.0, StepSec / GTurnFadeSec);
 	const double Share = GMoveShare + (GTurnShare - GMoveShare) * MurimHeroMath::Ease(Turning);
 	const FVector About = FVector::UpVector * ((TurnedRad * Share + Twisted * (Share - GMoveShare)) / StepSec);
-	FindLoads(Pull);
+	Spin += (TurnRate * MurimHeroMath::Ease(Turning) - Spin) * FMath::Min(1.0, StepSec / GFlingFadeSec);
+	RunDown();
+	const double Forward = FMath::Max(0.0, FVector::DotProduct(AirPull, Shoulders.Ahead));
+	FindLoads(Pull - Shoulders.Ahead * (Forward * (1.0 - GHeadwindShare)));
 	for (FChain& Chain : Chains)
 	{
 		for (int32 Index = 1; Index < Chain.Points.Num(); ++Index)
@@ -656,7 +708,9 @@ FVector FMurimHeroHair::FindPull(const FMurimHeroHairInput& Input)
 	Pull.Z = FMath::Clamp(Pull.Z, -200.0, 200.0); // A step up is not a leap
 	Pull = Pull.GetClampedToMaxSize(GMaxBodyPull);
 	LastSpeed = Speed;
-	Pull += Input.WindCmPerSec2 - FVector(Speed.X, Speed.Y, Speed.Z * 0.5) * GAirPerSec;
+	const FVector Air = FVector(Speed.X, Speed.Y, Speed.Z * 0.5) * -GAirPerSec;
+	AirPull = Input.ComponentToWorld.GetRotation().UnrotateVector(Air);
+	Pull += Input.WindCmPerSec2 + Air;
 	return Input.ComponentToWorld.GetRotation().UnrotateVector(Pull).GetClampedToMaxSize(GMaxPull);
 }
 
@@ -725,7 +779,9 @@ void FMurimHeroHair::Step(const FMurimHeroRig& Rig, const FMurimHeroHairInput& I
 void FMurimHeroHair::CatchUp(const FMurimHeroHairInput& Input)
 {
 	const FVector Pull = FindPull(Input);
+	const FVector LastAir = AirPull;
 	const double Turned = FRotator::NormalizeAxis(Input.ComponentToWorld.Rotator().Yaw - LastToWorld.Rotator().Yaw);
+	const double TurnRate = FMath::DegreesToRadians(FMath::Abs(Turned)) / SinceSec;
 	LastToWorld = Input.ComponentToWorld;
 	SinceSec = 0.0;
 	const int32 Due = FMath::Max(1, FMath::FloorToInt32(Owed / StepSec + 1.0e-4));
@@ -737,7 +793,10 @@ void FMurimHeroHair::CatchUp(const FMurimHeroHairInput& Input)
 	for (int32 Index = 0; Index < Steps; ++Index)
 	{
 		Place(Covered * (Index + 1) / Steps);
-		Substep(Pull, TurnedRad);
+		// The pull is known in the frame she ends up in. While she is still coming round it has another side of her.
+		const FQuat StillToTurn(FVector::UpVector, TurnedRad * (Steps - Covered * (Index + 0.5)));
+		AirPull = StillToTurn.RotateVector(LastAir);
+		Substep(StillToTurn.RotateVector(Pull), TurnedRad, TurnRate);
 	}
 	TakeOver(Covered);
 }
