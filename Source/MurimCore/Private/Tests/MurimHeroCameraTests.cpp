@@ -1,5 +1,6 @@
 #include "Misc/AutomationTest.h"
 #include "MurimHeroCameraModel.h"
+#include <limits>
 
 #if WITH_DEV_AUTOMATION_TESTS && !UE_BUILD_SHIPPING
 
@@ -146,7 +147,7 @@ FString AtStep(const TCHAR* What, double Dt)
 } // namespace MurimHeroCameraTest
 
 // T-CORE-27: The framing table of docs/camera-baseline.md, measured by projecting a 168 cm hero.
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroCameraFramingT27Test, "Murim.Core.HeroCamera.T_CORE_27_Framing",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroCameraFramingT27Test, "MurimCore.HeroCamera.T_CORE_27_Framing",
                                  MurimHeroCameraTest::Flags)
 
 bool FMurimHeroCameraFramingT27Test::RunTest(const FString& Parameters)
@@ -213,7 +214,7 @@ bool FMurimHeroCameraFramingT27Test::RunTest(const FString& Parameters)
 }
 
 // T-CORE-28: The player is in charge. Look input lands whole on its own frame and nothing else turns the view.
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroCameraControlT28Test, "Murim.Core.HeroCamera.T_CORE_28_Control",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroCameraControlT28Test, "MurimCore.HeroCamera.T_CORE_28_Control",
                                  MurimHeroCameraTest::Flags)
 
 bool FMurimHeroCameraControlT28Test::RunTest(const FString& Parameters)
@@ -269,7 +270,7 @@ bool FMurimHeroCameraControlT28Test::RunTest(const FString& Parameters)
 }
 
 // T-CORE-28: Recentring, when asked for, waits, turns gently and gives way to the mouse.
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroCameraRecenterT28Test, "Murim.Core.HeroCamera.T_CORE_28_MouseWins",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroCameraRecenterT28Test, "MurimCore.HeroCamera.T_CORE_28_MouseWins",
                                  MurimHeroCameraTest::Flags)
 
 bool FMurimHeroCameraRecenterT28Test::RunTest(const FString& Parameters)
@@ -315,7 +316,7 @@ bool FMurimHeroCameraRecenterT28Test::RunTest(const FString& Parameters)
 }
 
 // T-CORE-29: Changes of distance take 0.6 to 0.8 s, wait before reversing, and do not pump with stop and start.
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroCameraPumpingT29Test, "Murim.Core.HeroCamera.T_CORE_29_DistanceAndPumping",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroCameraPumpingT29Test, "MurimCore.HeroCamera.T_CORE_29_DistanceAndPumping",
                                  MurimHeroCameraTest::Flags)
 
 namespace MurimHeroCameraTest
@@ -476,7 +477,7 @@ bool FMurimHeroCameraPumpingT29Test::RunTest(const FString& Parameters)
 }
 
 // T-CORE-30: Walls, the fade, the 6 m limit, stairs and the shoulder.
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroCameraWallsT30Test, "Murim.Core.HeroCamera.T_CORE_30_WallsAndFade",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroCameraWallsT30Test, "MurimCore.HeroCamera.T_CORE_30_WallsAndFade",
                                  MurimHeroCameraTest::Flags)
 
 bool FMurimHeroCameraWallsT30Test::RunTest(const FString& Parameters)
@@ -532,7 +533,7 @@ bool FMurimHeroCameraWallsT30Test::RunTest(const FString& Parameters)
 }
 
 // T-CORE-30: Never past 6 m, trailing, offset and the longest setting included. Stairs and the shoulder stay smooth.
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroCameraLimitsT30Test, "Murim.Core.HeroCamera.T_CORE_30_LimitStairShoulder",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroCameraLimitsT30Test, "MurimCore.HeroCamera.T_CORE_30_LimitStairShoulder",
                                  MurimHeroCameraTest::Flags)
 
 bool FMurimHeroCameraLimitsT30Test::RunTest(const FString& Parameters)
@@ -698,7 +699,7 @@ FTurnResult TurnBesideWall(const FTurnCase& Case, double Dt)
 } // namespace MurimHeroCameraTest
 
 // T-CORE-30: A lens at rest in clutter waits and glides out by 40 cm at most, and glides back. Never in one step.
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroCameraNudgeT30Test, "Murim.Core.HeroCamera.T_CORE_30_OutOfClutter",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroCameraNudgeT30Test, "MurimCore.HeroCamera.T_CORE_30_OutOfClutter",
                                  MurimHeroCameraTest::Flags)
 
 bool FMurimHeroCameraNudgeT30Test::RunTest(const FString& Parameters)
@@ -753,7 +754,7 @@ bool FMurimHeroCameraNudgeT30Test::RunTest(const FString& Parameters)
 // T-CORE-30: The view turns beside a wall while the lens is out of its place. It never passes her or the wall, and the
 // move is never given back in one frame.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroCameraNudgeWallsT30Test,
-                                 "Murim.Core.HeroCamera.T_CORE_30_ClutterBesideWalls", MurimHeroCameraTest::Flags)
+                                 "MurimCore.HeroCamera.T_CORE_30_ClutterBesideWalls", MurimHeroCameraTest::Flags)
 
 bool FMurimHeroCameraNudgeWallsT30Test::RunTest(const FString& Parameters)
 {
@@ -790,7 +791,7 @@ bool FMurimHeroCameraNudgeWallsT30Test::RunTest(const FString& Parameters)
 // T-CORE-30: Close up, the view is raised and centred, and that alone can free the way over a counter or past a post.
 // It must not take it back while the usual way is blocked, or it would go in and out for ever. Once that is free, the
 // usual framing returns.
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroCameraLoopT30Test, "Murim.Core.HeroCamera.T_CORE_30_NoPumpingAtRest",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroCameraLoopT30Test, "MurimCore.HeroCamera.T_CORE_30_NoPumpingAtRest",
                                  MurimHeroCameraTest::Flags)
 
 bool FMurimHeroCameraLoopT30Test::RunTest(const FString& Parameters)
@@ -930,7 +931,7 @@ struct FLowWall
 
 // T-CORE-30: "Never pump" (docs/camera-baseline.md) while she moves on beside what she sees over, and while the view
 // turns before it. Looking up and level again, or changing the shoulder, brings the usual framing back.
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroCameraMovingT30Test, "Murim.Core.HeroCamera.T_CORE_30_NoPumpingOnTheMove",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroCameraMovingT30Test, "MurimCore.HeroCamera.T_CORE_30_NoPumpingOnTheMove",
                                  MurimHeroCameraTest::Flags)
 
 bool FMurimHeroCameraMovingT30Test::RunTest(const FString& Parameters)
@@ -1070,7 +1071,7 @@ FStairView TakeStairs(const FFlight& Flight, EMurimHeroGait Gait, double Way, do
 // T-CORE-30: "Raise the follow point and shorten the distance smoothly" on the way down (docs/camera-baseline.md,
 // Walls), and keep her in the picture: her head no lower than its middle, her knees in it, the treads behind her off
 // the lens.
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroCameraStairFrameT30Test, "Murim.Core.HeroCamera.T_CORE_30_FramedOnStairs",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroCameraStairFrameT30Test, "MurimCore.HeroCamera.T_CORE_30_FramedOnStairs",
                                  MurimHeroCameraTest::Flags)
 
 bool FMurimHeroCameraStairFrameT30Test::RunTest(const FString& Parameters)
@@ -1118,7 +1119,7 @@ bool FMurimHeroCameraStairFrameT30Test::RunTest(const FString& Parameters)
 }
 
 // T-CORE-30: A player who tilts the view down on a flight gets the distance back that the treads then leave.
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroCameraStairTiltT30Test, "Murim.Core.HeroCamera.T_CORE_30_TiltedOnStairs",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroCameraStairTiltT30Test, "MurimCore.HeroCamera.T_CORE_30_TiltedOnStairs",
                                  MurimHeroCameraTest::Flags)
 
 bool FMurimHeroCameraStairTiltT30Test::RunTest(const FString& Parameters)
@@ -1150,7 +1151,7 @@ bool FMurimHeroCameraStairTiltT30Test::RunTest(const FString& Parameters)
 
 // T-CORE-30: A post brushes the lens while the view comes nearer by itself. Once that is over, the view goes out again
 // without the wait and the ease that follow a wall.
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroCameraBrushT30Test, "Murim.Core.HeroCamera.T_CORE_30_BrushIsNoWall",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroCameraBrushT30Test, "MurimCore.HeroCamera.T_CORE_30_BrushIsNoWall",
                                  MurimHeroCameraTest::Flags)
 
 bool FMurimHeroCameraBrushT30Test::RunTest(const FString& Parameters)
@@ -1184,7 +1185,7 @@ bool FMurimHeroCameraBrushT30Test::RunTest(const FString& Parameters)
 
 // T-CORE-31: The lens takes the same path at 1/30, 1/60 and 1/120 s, within 2 cm.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroCameraTimeStepT31Test,
-                                 "Murim.Core.HeroCamera.T_CORE_31_SamePathAtAnyFrameRate", MurimHeroCameraTest::Flags)
+                                 "MurimCore.HeroCamera.T_CORE_31_SamePathAtAnyFrameRate", MurimHeroCameraTest::Flags)
 
 namespace MurimHeroCameraTest
 {
@@ -1258,6 +1259,370 @@ bool FMurimHeroCameraTimeStepT31Test::RunTest(const FString& Parameters)
 		    AtStep(*FString::Printf(TEXT("Within 2 cm of 1/120 s: %.3f cm, at %.2f s"), Worst, WorstAt / 30.0), Dt),
 		    Worst <= 2.0);
 	}
+	return !HasAnyErrors();
+}
+
+// T-CORE-31: Full contract & edge coverage for all 11 FMurimHeroCameraModel public methods and uncovered branches.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroCameraContractsT31Test,
+                                 "MurimCore.HeroCamera.T_CORE_31_ContractsAndEdges", MurimHeroCameraTest::Flags)
+
+bool FMurimHeroCameraContractsT31Test::RunTest(const FString& Parameters)
+{
+	using namespace MurimHeroCameraTest;
+	const double Nan = std::numeric_limits<double>::quiet_NaN();
+	const double Inf = std::numeric_limits<double>::infinity();
+
+	// 1. Custom config ctor, GetConfig, Configure re-clamping existing Options, SetOptions clamps & NaN/Inf fallbacks
+	FMurimHeroCameraConfig CustomCfg;
+	CustomCfg.FovDeg = 80.0;
+	CustomCfg.Explore.DistanceCm = 320.0;
+	FMurimHeroCameraModel Cam(CustomCfg);
+	TestEqual(TEXT("T-CORE-31 Ctor config FovDeg"), Cam.GetConfig().FovDeg, 80.0);
+	TestEqual(TEXT("T-CORE-31 Ctor config Explore.DistanceCm"), Cam.GetConfig().Explore.DistanceCm, 320.0);
+
+	FMurimHeroCameraOptions WideOpt;
+	WideOpt.FovDeg = 90.0;
+	WideOpt.DistanceScale = 1.20;
+	WideOpt.Sensitivity = 2.0;
+	Cam.SetOptions(WideOpt);
+	TestEqual(TEXT("T-CORE-31 SetOptions stores FovDeg 90"), Cam.GetOptions().FovDeg, 90.0);
+
+	FMurimHeroCameraConfig NarrowCfg;
+	NarrowCfg.MinFovDeg = 70.0;
+	NarrowCfg.MaxFovDeg = 80.0;
+	NarrowCfg.MinDistanceScale = 0.90;
+	NarrowCfg.MaxDistanceScale = 1.10;
+	Cam.Configure(NarrowCfg);
+	TestEqual(TEXT("T-CORE-31 Configure updates GetConfig MaxFovDeg"), Cam.GetConfig().MaxFovDeg, 80.0);
+	TestEqual(TEXT("T-CORE-31 Configure re-clamps Options.FovDeg to 80"), Cam.GetOptions().FovDeg, 80.0);
+	TestEqual(TEXT("T-CORE-31 Configure re-clamps Options.DistanceScale to 1.10"), Cam.GetOptions().DistanceScale, 1.10);
+	TestEqual(TEXT("T-CORE-31 Configure updates Pose.FovDeg"), Cam.GetPose().FovDeg, 80.0);
+
+	// Distinct boundary config (max-lag / max-sprint-distance) and inverted-range edge config via Configure and ctor
+	FMurimHeroCameraConfig MaxLagCfg;
+	MaxLagCfg.FollowLateralLagSec = 0.20;
+	MaxLagCfg.Sprint.DistanceCm = 500.0;
+	MaxLagCfg.FovDeg = 68.0;
+	Cam.Configure(MaxLagCfg);
+	TestEqual(TEXT("T-CORE-31 Boundary Configure updates GetConfig FollowLateralLagSec"),
+	          Cam.GetConfig().FollowLateralLagSec, 0.20);
+	TestEqual(TEXT("T-CORE-31 Boundary Configure updates GetConfig Sprint.DistanceCm"),
+	          Cam.GetConfig().Sprint.DistanceCm, 500.0);
+	TestEqual(TEXT("T-CORE-31 Boundary Configure updates GetConfig FovDeg"), Cam.GetConfig().FovDeg, 68.0);
+
+	FMurimHeroCameraConfig InvertedRangeCfg;
+	InvertedRangeCfg.MinFovDeg = 95.0;
+	InvertedRangeCfg.MaxFovDeg = 60.0;
+	FMurimHeroCameraModel InvertedCtorCam(InvertedRangeCfg);
+	TestEqual(TEXT("T-CORE-31 Inverted-range ctor stores GetConfig MinFovDeg"), InvertedCtorCam.GetConfig().MinFovDeg,
+	          95.0);
+	TestEqual(TEXT("T-CORE-31 Inverted-range ctor stores GetConfig MaxFovDeg"), InvertedCtorCam.GetConfig().MaxFovDeg,
+	          60.0);
+	InvertedCtorCam.Configure(MaxLagCfg);
+	InvertedCtorCam.Configure(InvertedRangeCfg);
+	TestTrue(TEXT("T-CORE-31 Inverted-range Configure keeps finite clamped Options.FovDeg"),
+	         FMath::IsFinite(InvertedCtorCam.GetOptions().FovDeg) &&
+	             InvertedCtorCam.GetOptions().FovDeg == 95.0);
+
+	// SetOptions lower/upper/NaN/Inf clamps
+	FMurimHeroCameraModel OptCam;
+	FMurimHeroCameraOptions LowOpt;
+	LowOpt.FovDeg = 10.0;
+	LowOpt.DistanceScale = 0.1;
+	LowOpt.Sensitivity = -5.0;
+	OptCam.SetOptions(LowOpt);
+	TestEqual(TEXT("T-CORE-31 SetOptions lower clamp FovDeg"), OptCam.GetOptions().FovDeg, 65.0);
+	TestEqual(TEXT("T-CORE-31 SetOptions lower clamp DistanceScale"), OptCam.GetOptions().DistanceScale, 0.85);
+	TestEqual(TEXT("T-CORE-31 SetOptions lower clamp Sensitivity"), OptCam.GetOptions().Sensitivity, 0.01);
+
+	FMurimHeroCameraOptions HighOpt;
+	HighOpt.FovDeg = 200.0;
+	HighOpt.DistanceScale = 5.0;
+	HighOpt.Sensitivity = 99.0;
+	OptCam.SetOptions(HighOpt);
+	TestEqual(TEXT("T-CORE-31 SetOptions upper clamp FovDeg"), OptCam.GetOptions().FovDeg, 95.0);
+	TestEqual(TEXT("T-CORE-31 SetOptions upper clamp DistanceScale"), OptCam.GetOptions().DistanceScale, 1.25);
+	TestEqual(TEXT("T-CORE-31 SetOptions upper clamp Sensitivity"), OptCam.GetOptions().Sensitivity, 10.0);
+
+	FMurimHeroCameraOptions NanOpt;
+	NanOpt.FovDeg = Nan;
+	NanOpt.DistanceScale = Nan;
+	NanOpt.Sensitivity = Inf;
+	OptCam.SetOptions(NanOpt);
+	TestEqual(TEXT("T-CORE-31 SetOptions NaN FovDeg fallback"), OptCam.GetOptions().FovDeg, 75.0);
+	TestEqual(TEXT("T-CORE-31 SetOptions NaN DistanceScale fallback"), OptCam.GetOptions().DistanceScale, 1.0);
+	TestEqual(TEXT("T-CORE-31 SetOptions Inf Sensitivity fallback"), OptCam.GetOptions().Sensitivity, 1.0);
+
+	// 2. Step !bPlaced lazy snap, Snap wrap/NaN/state clear
+	{
+		FMurimHeroCameraModel Lazy;
+		FMurimHeroCameraInput LazyIn;
+		LazyIn.FeetCm = FMurimVec3{500.0, -300.0, 100.0};
+		const FMurimHeroCameraPose& P = Lazy.Step(1.0 / 60.0, LazyIn);
+		CheckNear(*this, TEXT("T-CORE-31 Lazy snap X"), P.FollowPointCm.X, 500.0, Tiny);
+		CheckNear(*this, TEXT("T-CORE-31 Lazy snap Y"), P.FollowPointCm.Y, -300.0, Tiny);
+		CheckNear(*this, TEXT("T-CORE-31 Lazy snap Z"), P.FollowPointCm.Z, 240.0, Tiny);
+
+		Lazy.Snap(FMurimVec3{0.0, 0.0, 0.0}, -90.0);
+		CheckNear(*this, TEXT("T-CORE-31 Snap wraps negative yaw -90 -> 270"), Lazy.GetPose().YawDeg, 270.0, Tiny);
+		Lazy.Snap(FMurimVec3{0.0, 0.0, 0.0}, 450.0);
+		CheckNear(*this, TEXT("T-CORE-31 Snap wraps overflow yaw 450 -> 90"), Lazy.GetPose().YawDeg, 90.0, Tiny);
+		Lazy.Snap(FMurimVec3{0.0, 0.0, 0.0}, Nan);
+		CheckNear(*this, TEXT("T-CORE-31 Snap NaN yaw -> 0"), Lazy.GetPose().YawDeg, 0.0, Tiny);
+	}
+
+	// 3. Step dt<=0, NaN, >0.25 clamp, NaN mouse/Space inputs, SideRoom < ProbeRadius
+	{
+		FMurimHeroCameraModel DtA;
+		FMurimHeroCameraModel DtB;
+		FMurimHeroCameraInput In;
+		DtA.Snap(In.FeetCm, 0.0);
+		DtB.Snap(In.FeetCm, 0.0);
+		DtA.Step(1.0 / 60.0, In);
+		DtB.Step(1.0 / 60.0, In);
+		In.Motion.Gait = EMurimHeroGait::Sprint;
+		In.Motion.Phase = EMurimHeroPhase::Steady;
+		// dt <= 0 and NaN do not advance distance and stay finite
+		const double DistBefore = DtA.GetPose().DistanceCm;
+		DtA.Step(0.0, In);
+		DtA.Step(-0.1, In);
+		DtA.Step(Nan, In);
+		TestEqual(TEXT("T-CORE-31 dt<=0/NaN leaves DistanceCm unchanged"), DtA.GetPose().DistanceCm, DistBefore);
+		// dt > 0.25 clamps identically to 0.25
+		DtA.Step(1.0, In);
+		DtB.Step(0.25, In);
+		CheckNear(*this, TEXT("T-CORE-31 dt>0.25 clamps to 0.25"), DtA.GetPose().DistanceCm, DtB.GetPose().DistanceCm,
+		          Tiny);
+
+		// NaN mouse/SideRoom/ClutterNudge stay finite
+		FMurimHeroCameraInput NanIn;
+		NanIn.MouseDeltaXCounts = Nan;
+		NanIn.MouseDeltaYCounts = Nan;
+		NanIn.Space.SideRoomCm = Nan;
+		NanIn.Space.ClutterNudgeCm = Nan;
+		const FMurimHeroCameraPose& NanPose = DtA.Step(1.0 / 60.0, NanIn);
+		TestTrue(TEXT("T-CORE-31 NaN inputs produce finite pose"),
+		         FMath::IsFinite(NanPose.YawDeg) && FMath::IsFinite(NanPose.PitchDeg) &&
+		             FMath::IsFinite(NanPose.SideOffsetCm) && FMath::IsFinite(NanPose.NudgeCm));
+
+		// SideRoomCm < ProbeRadiusCm (10 < 18) clamps FittingOffset to 0
+		FMurimHeroCameraModel Tight;
+		FMurimHeroCameraInput TightIn;
+		Tight.Snap(TightIn.FeetCm, 0.0);
+		TightIn.Space.SideRoomCm = 10.0;
+		Tight.Step(1.0 / 60.0, TightIn);
+		CheckNear(*this, TEXT("T-CORE-31 SideRoom < ProbeRadius clamps SideOffset to 0"), Tight.GetPose().SideOffsetCm,
+		          0.0, Tiny);
+	}
+
+	// 4. StepRecenter: bFacingViewer (>120 deg) suppression + MouseDeltaYCounts!=0 wait reset
+	{
+		FMurimHeroCameraModel Rec;
+		FMurimHeroCameraOptions RecOpt;
+		RecOpt.bRecenter = true;
+		Rec.SetOptions(RecOpt);
+		FMurimHeroCameraInput RecIn;
+		RecIn.Motion.FacingYawDeg = 180.0; // 180 deg > FacingViewerDeg (120)
+		RecIn.Motion.SpeedCmPerSec = 380.0;
+		Rec.Snap(RecIn.FeetCm, 0.0);
+		for (int32 i = 0; i < 200; ++i)
+		{
+			Rec.Step(1.0 / 60.0, RecIn);
+			Rec.CommitResolved(1e6, -1.0);
+		}
+		TestFalse(TEXT("T-CORE-31 bFacingViewer suppresses recenter"), Rec.GetPose().bAutoTurning);
+		CheckNear(*this, TEXT("T-CORE-31 bFacingViewer keeps Yaw == 0"), Rec.GetPose().YawDeg, 0.0, Tiny);
+		// Stopping (Speed <= 1) lifts bFacingViewer suppression
+		RecIn.Motion.SpeedCmPerSec = 0.0;
+		for (int32 i = 0; i < 20; ++i)
+		{
+			Rec.Step(1.0 / 60.0, RecIn);
+			Rec.CommitResolved(1e6, -1.0);
+		}
+		TestTrue(TEXT("T-CORE-31 Standing hero allows recenter"), Rec.GetPose().bAutoTurning);
+
+		// MouseDeltaYCounts != 0 resets SinceLookSec wait timer
+		Rec.Snap(RecIn.FeetCm, 0.0);
+		RecIn.Motion.FacingYawDeg = 90.0;
+		RecIn.Motion.SpeedCmPerSec = 380.0;
+		for (int32 i = 0; i < 60; ++i) // 1.0 s
+		{
+			Rec.Step(1.0 / 60.0, RecIn);
+			Rec.CommitResolved(1e6, -1.0);
+		}
+		RecIn.MouseDeltaYCounts = 1.0;
+		Rec.Step(1.0 / 60.0, RecIn);
+		Rec.CommitResolved(1e6, -1.0);
+		RecIn.MouseDeltaYCounts = 0.0;
+		for (int32 i = 0; i < 60; ++i) // +1.0 s (only 1.0 s since Y look < 1.5 s)
+		{
+			Rec.Step(1.0 / 60.0, RecIn);
+			Rec.CommitResolved(1e6, -1.0);
+		}
+		TestFalse(TEXT("T-CORE-31 MouseDeltaYCounts reset recenter wait"), Rec.GetPose().bAutoTurning);
+		for (int32 i = 0; i < 45; ++i) // +0.75 s (1.75 s > 1.5 s)
+		{
+			Rec.Step(1.0 / 60.0, RecIn);
+			Rec.CommitResolved(1e6, -1.0);
+		}
+		TestTrue(TEXT("T-CORE-31 Recenter starts after wait post MouseDeltaY"), Rec.GetPose().bAutoTurning);
+	}
+
+	// 5. MaxTrailCm, MaxVerticalLagCm, and MatchVelocity Steady > Speed rescale
+	{
+		FMurimHeroCameraModel Lag;
+		FMurimHeroCameraInput LagIn;
+		LagIn.Motion.bGrounded = false;
+		Lag.Snap(LagIn.FeetCm, 0.0);
+		Lag.Step(1.0 / 60.0, LagIn);
+		LagIn.FeetCm = FMurimVec3{500.0, 0.0, 500.0};
+		const FMurimHeroCameraPose& P = Lag.Step(1.0 / 60.0, LagIn);
+		const double LateralLag = FMath::Abs(P.FollowPointCm.X - 500.0);
+		const double VertLag = FMath::Abs((P.FollowPointCm.Z - 140.0) - 500.0);
+		CheckNear(*this, TEXT("T-CORE-31 MaxTrailCm caps lateral lag at 100 cm"), LateralLag, 100.0, 1e-3);
+		CheckNear(*this, TEXT("T-CORE-31 MaxVerticalLagCm caps vertical lag at 60 cm"), VertLag, 60.0, 1e-3);
+
+		// MatchVelocity Steady > Speed rescale: cruise at 590 cm/s then stop dead on 1 frame
+		FMurimHeroCameraModel Vel;
+		FMurimHeroCameraInput VelIn;
+		Vel.Snap(VelIn.FeetCm, 0.0);
+		for (int32 i = 0; i < 30; ++i)
+		{
+			VelIn.FeetCm.X += 590.0 / 60.0;
+			Vel.Step(1.0 / 60.0, VelIn);
+		}
+		const FMurimHeroCameraPose& StoppedPose = Vel.Step(1.0 / 60.0, VelIn);
+		TestTrue(TEXT("T-CORE-31 Sudden stop rescales SteadyVel cleanly"), FMath::IsFinite(StoppedPose.FollowPointCm.X));
+	}
+
+	// 6. CommitResolved edges, AsksUsualView lifecycle, SuddenlyClearCm re-wait, OpacityAt vertical clamps, LimitNudge clamps
+	{
+		FRig Rig(1.0 / 60.0);
+		Rig.Run(0.5);
+		TestFalse(TEXT("T-CORE-31 AsksUsualView false in open"), Rig.Model.AsksUsualView());
+
+		// Proposal vs CommitResolved diff
+		Rig.Model.Step(1.0 / 60.0, Rig.Input);
+		TestFalse(TEXT("T-CORE-31 Step proposal bPulledIn is false"), Rig.Model.GetPose().bPulledIn);
+		const FMurimHeroCameraPose& Pulled = Rig.Model.CommitResolved(90.0, 90.0);
+		TestTrue(TEXT("T-CORE-31 CommitResolved sets bPulledIn true"), Pulled.bPulledIn);
+
+		// Close view raises AsksUsualView true, clearing naturally or via Snap returns it to false
+		Rig.ClearCm = 90.0;
+		Rig.Run(0.5);
+		TestTrue(TEXT("T-CORE-31 AsksUsualView true when close-up raised"), Rig.Model.AsksUsualView());
+		Rig.ClearCm = 1.0e6;
+		Rig.Run(4.0);
+		TestFalse(TEXT("T-CORE-31 AsksUsualView clears after wall opens back up"), Rig.Model.AsksUsualView());
+		Rig.ClearCm = 90.0;
+		Rig.Run(0.5);
+		TestTrue(TEXT("T-CORE-31 AsksUsualView re-engages on second close-up"), Rig.Model.AsksUsualView());
+		// Snap clears closeness/bHeld/nudge while keeping options
+		Rig.Model.Snap(Rig.Input.FeetCm, 0.0);
+		TestFalse(TEXT("T-CORE-31 Snap clears AsksUsualView"), Rig.Model.AsksUsualView());
+		TestFalse(TEXT("T-CORE-31 Snap clears bPulledIn"), Rig.Model.GetPose().bPulledIn);
+
+		// Negative and NaN ClearDistanceCm clamp to 0 -> HeroOpacity == 0.0; NaN UsualClearCm safe
+		Rig.Model.Step(1.0 / 60.0, Rig.Input);
+		const FMurimHeroCameraPose& NegClear = Rig.Model.CommitResolved(-50.0, Nan);
+		TestEqual(TEXT("T-CORE-31 Clear<0 clamps to 0 with HeroOpacity==0"), NegClear.HeroOpacity, 0.0);
+		Rig.Model.Step(1.0 / 60.0, Rig.Input);
+		const FMurimHeroCameraPose& NanClear = Rig.Model.CommitResolved(Nan, Nan);
+		TestEqual(TEXT("T-CORE-31 Clear=NaN clamps to 0 with HeroOpacity==0"), NanClear.HeroOpacity, 0.0);
+
+		// SuddenlyClearCm re-wait branch: pull to 100, ease to 120 past ReturnSec (0.70 s), then clear to 1e6 -> must re-wait 0.20 s
+		FRig ReWait(1.0 / 60.0);
+		ReWait.Run(0.5);
+		ReWait.ClearCm = 100.0;
+		ReWait.Step();
+		ReWait.ClearCm = 120.0;
+		ReWait.Run(0.70);
+		CheckNear(*this, TEXT("T-CORE-31 Reached 120 cm intermediate wall"),
+		          Gap(ReWait.Pose().WallLensCm, ReWait.Pose().FollowPointCm), 120.0, 0.5);
+		TestTrue(TEXT("T-CORE-31 Still held at 120 cm"), ReWait.Pose().bPulledIn);
+		ReWait.ClearCm = 1e6;
+		ReWait.Run(0.15); // inside 0.20 s re-wait
+		CheckNear(*this, TEXT("T-CORE-31 SuddenlyClearCm triggers fresh wait at 120 cm"),
+		          Gap(ReWait.Pose().WallLensCm, ReWait.Pose().FollowPointCm), 120.0, 0.5);
+		ReWait.Run(0.80);
+		TestFalse(TEXT("T-CORE-31 Returns to open after re-wait"), ReWait.Pose().bPulledIn);
+
+		// OpacityAt vertical clamps: Height < 0 (looking steep up, LensCm.Z < 0) and Height > 168 (looking steep down)
+		FMurimHeroCameraModel OpCam;
+		FMurimHeroCameraInput OpIn;
+		OpCam.Snap(OpIn.FeetCm, 0.0);
+		OpIn.MouseDeltaYCounts = -400.0; // +50 deg up -> at 300 cm reach, LensCm.Z ~ -90 cm (Height < 0)
+		OpCam.Step(1.0 / 60.0, OpIn);
+		const FMurimHeroCameraPose& BelowFar = OpCam.CommitResolved(300.0, -1.0);
+		TestTrue(TEXT("T-CORE-31 OpacityAt Height<0 lens below feet"), BelowFar.LensCm.Z < 0.0);
+		TestEqual(TEXT("T-CORE-31 OpacityAt Height<0 far == 1"), BelowFar.HeroOpacity, 1.0);
+
+		OpCam.Snap(OpIn.FeetCm, 0.0);
+		OpIn.MouseDeltaYCounts = 900.0; // -70 deg down -> at 50 cm reach, LensCm.Z ~ 187 cm (Height > 168)
+		OpCam.Step(1.0 / 60.0, OpIn);
+		const FMurimHeroCameraPose& AboveClose = OpCam.CommitResolved(50.0, -1.0);
+		TestTrue(TEXT("T-CORE-31 OpacityAt Height>168 lens above head"), AboveClose.LensCm.Z > 168.0);
+		TestEqual(TEXT("T-CORE-31 OpacityAt Height>168 close == 0"), AboveClose.HeroOpacity, 0.0);
+
+		OpCam.Snap(OpIn.FeetCm, 0.0);
+		OpIn.MouseDeltaYCounts = 900.0; // -70 deg down -> at 250 cm reach, LensCm.Z > 168 and Gap > 100
+		OpCam.Step(1.0 / 60.0, OpIn);
+		const FMurimHeroCameraPose& AboveFar = OpCam.CommitResolved(250.0, -1.0);
+		TestEqual(TEXT("T-CORE-31 OpacityAt Height>168 far == 1"), AboveFar.HeroOpacity, 1.0);
+
+		// LimitNudge outward clamp (NudgeNowCm > Outward) & inward clamp (-Inward)
+		FRig OutNudge(1.0 / 60.0);
+		OutNudge.Run(0.5);
+		OutNudge.Input.Space.ClutterNudgeCm = 40.0;
+		OutNudge.Run(0.8);
+		CheckNear(*this, TEXT("T-CORE-31 Outward nudge built to +40"), OutNudge.Pose().NudgeCm, 40.0, 0.5);
+		const double ReachNow = Gap(OutNudge.Pose().FollowPointCm, OutNudge.Pose().WallLensCm);
+		OutNudge.ClearCm = ReachNow + 10.0; // only 10 cm outward room past wall lens
+		OutNudge.Step();
+		CheckNear(*this, TEXT("T-CORE-31 LimitNudge clamps outward NudgeCm to 10"), OutNudge.Pose().NudgeCm, 10.0, 0.5);
+
+		FRig InNudge(1.0 / 60.0);
+		InNudge.Run(0.5);
+		InNudge.Input.Space.ClutterNudgeCm = -40.0;
+		InNudge.Run(0.8);
+		CheckNear(*this, TEXT("T-CORE-31 Inward nudge built to -40"), InNudge.Pose().NudgeCm, -40.0, 0.5);
+		InNudge.ClearCm = 160.0; // near CloseDistanceCm=150 -> Inward <= ~10 cm
+		InNudge.Step();
+		TestTrue(TEXT("T-CORE-31 LimitNudge clamps inward NudgeCm near CloseDistanceCm"),
+		         InNudge.Pose().NudgeCm >= -15.0 && InNudge.Pose().NudgeCm <= 0.0);
+	}
+
+	// 7. StairDistance direct contract: default, NaN fallback, flat Closing<0.05 -> 600, steep -> 150, StairLiftCm > 0
+	{
+		FMurimHeroCameraModel StairCam;
+		StairCam.Snap(FMurimVec3{0.0, 0.0, 0.0}, 0.0);
+		FMurimHeroCameraSpace DefSpace;
+		const double DefDist = StairCam.StairDistance(DefSpace);
+		TestTrue(TEXT("T-CORE-31 StairDistance default in (180, 260)"), DefDist > 180.0 && DefDist < 260.0);
+
+		FMurimHeroCameraSpace NanSpace;
+		NanSpace.StairTan = Nan;
+		NanSpace.StairLiftCm = Nan;
+		CheckNear(*this, TEXT("T-CORE-31 StairDistance NaN matches default"), StairCam.StairDistance(NanSpace), DefDist,
+		          Tiny);
+
+		FMurimHeroCameraSpace FlatSpace;
+		FlatSpace.StairTan = 0.0; // Closing < 0.05 -> clamped to 0.05 -> clamped to MaxDistanceCm (600)
+		TestEqual(TEXT("T-CORE-31 StairDistance flat Closing<0.05 clamps to 600"), StairCam.StairDistance(FlatSpace),
+		          600.0);
+
+		FMurimHeroCameraSpace SteepSpace;
+		SteepSpace.StairTan = 2.0; // clamps to LeastStairCm (150)
+		TestEqual(TEXT("T-CORE-31 StairDistance steep clamps to 150"), StairCam.StairDistance(SteepSpace), 150.0);
+
+		FMurimHeroCameraSpace LiftedSpace;
+		LiftedSpace.StairTan = 0.60;
+		LiftedSpace.StairLiftCm = 20.0;
+		const double LiftedDist = StairCam.StairDistance(LiftedSpace);
+		TestTrue(TEXT("T-CORE-31 StairDistance shrinks with positive StairLiftCm"),
+		         LiftedDist >= 150.0 && LiftedDist < DefDist - 20.0);
+	}
+
 	return !HasAnyErrors();
 }
 

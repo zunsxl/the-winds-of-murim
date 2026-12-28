@@ -27,6 +27,14 @@ public:
 	                                                 UMaterialInterface* PrimaryMaterial,
 	                                                 UMaterialInterface* SecondaryMaterial, int32 MaxParticles);
 
+	/** Builds multiple temp/editor Niagara systems and dispatches their compilation concurrently across worker threads. */
+	UFUNCTION(BlueprintCallable, Category = "Murim|Editor|VFX")
+	static TArray<UNiagaraSystem*> BuildWeatherNiagaraSystemsBatch(const TArray<FString>& PackagePaths,
+	                                                               const TArray<FString>& SystemKinds,
+	                                                               UMaterialInterface* PrimaryMaterial,
+	                                                               UMaterialInterface* SecondaryMaterial,
+	                                                               const TArray<int32>& MaxParticlesList);
+
 	/** One bank wall batch. Bake the exact ordered source list for matching the placed actor on load. */
 	UFUNCTION(BlueprintCallable, Category = "Murim|Editor|VFX")
 	static UNiagaraSystem* BuildCrossingsBankRunoff(UMaterialInterface* Material, const TArray<FVector>& OutletsCm);

@@ -12,7 +12,7 @@ The boatman aims at a strip of daylight. A three-storey sail loft rises on his r
 
 [Open the measured plan](../../index.html#LW) · [Passenger crossing](../../index.html#journey/LW/SJ/water) · [Theatre drawing](theatre.svg) · [Field guide](../../README.md) · [Art direction](../../../art-direction.md)
 
-**Design proposal.** Keep the east-facing port on the mainland across the open delta. Start with [the landing and Tide Stage](#first-blockout). The plan covers 844 × 800 m from E−70 S−60. East and south are local metres. Heights use estuary water at +0. There are 226 working and residential footprints in the eight districts and three more on the approaches.
+**Target design proposal · unbuilt; no in-engine current baseline exists yet** ([Target and current baselines](../../../decisions.md#target-and-current-baselines)). Keep the east-facing port on the mainland across the open delta. Start with [the landing and Tide Stage](#first-blockout). The plan covers 844 × 800 m from E−70 S−60. East and south are local metres. Heights use estuary water at +0. There are 226 working and residential footprints in the eight districts and three more on the approaches.
 
 ![The south face of a six-bay timber theatre with a hanging paper screen, a clear central opening and a sheltered entrance in the west wing](theatre.svg)
 

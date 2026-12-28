@@ -108,9 +108,6 @@
 #include "Misc/App.h"
 #include "RenderUtils.h"
 #include "SceneViewExtension.h"
-#if WITH_DEV_AUTOMATION_TESTS
-#include "Misc/AutomationTest.h"
-#endif
 #include "Subsystems/WorldSubsystem.h"
 
 namespace
@@ -2038,7 +2035,7 @@ bool ShouldResetWallAnchorAfterStepOp(const FString& Op)
 	    TEXT("wait_ready"),           TEXT("audit_materials"),      TEXT("sample_telemetry"),
 	    TEXT("perf_window_begin"),    TEXT("begin_perf_window"),    TEXT("perf_window_end"),
 	    TEXT("end_perf_window"),      TEXT("reset_soak_baseline"),  TEXT("measure_air"),
-	    TEXT("wait_frames"),
+	    TEXT("wait_frames"),          TEXT("exec_console"),
 	};
 	for (const TCHAR* StallOp : StallOps)
 	{
@@ -3965,6 +3962,17 @@ void AppendPerfSummaryToJson(FJsonObject& Target, const UMurimPlaytestHookSubsys
 	Target.SetNumberField(TEXT("totalReportedAssetResidencyMiB"), Perf.TotalReportedAssetResidencyMiB);
 	MurimPlaytestTelemetry::AppendWallPerfSummaryToJson(Target, Perf.Wall);
 }
+
+/** Engine-reported process RAM at the moment the telemetry is written. */
+void AppendPlatformMemoryToJson(FJsonObject& Target)
+{
+	const FPlatformMemoryStats Stats = FPlatformMemory::GetStats();
+	constexpr double BytesPerMiB = 1024.0 * 1024.0;
+	Target.SetNumberField(TEXT("usedPhysicalMiB"), static_cast<double>(Stats.UsedPhysical) / BytesPerMiB);
+	Target.SetNumberField(TEXT("peakPhysicalMiB"), static_cast<double>(Stats.PeakUsedPhysical) / BytesPerMiB);
+	Target.SetNumberField(TEXT("usedVirtualMiB"), static_cast<double>(Stats.UsedVirtual) / BytesPerMiB);
+	Target.SetNumberField(TEXT("peakVirtualMiB"), static_cast<double>(Stats.PeakUsedVirtual) / BytesPerMiB);
+}
 } // namespace
 
 namespace
@@ -4157,6 +4165,7 @@ FString UMurimPlaytestHookSubsystem::BuildSanitizedTelemetryJson(const FString& 
 
 	const FMurimPerfSummary Perf = BuildPerfSummary();
 	AppendPerfSummaryToJson(*Root, Perf);
+	AppendPlatformMemoryToJson(*Root);
 
 	TArray<TSharedPtr<FJsonValue>> WindowsJson;
 	for (const FMurimPerfWindowRecord& WinRec : RecordedPerfWindows)
@@ -5354,7 +5363,43 @@ bool UMurimPlaytestHookSubsystem::DispatchEvidenceStep(const FMurimPlaytestStep&
 	{
 		return HandleAuditCoverageStep(Step, TW);
 	}
+	if (Step.Op == TEXT("exec_console"))
+	{
+		return HandleExecConsoleStep(Step);
+	}
 	return DispatchDiagnosticStep(Step);
+}
+
+bool UMurimPlaytestHookSubsystem::HandleExecConsoleStep(const FMurimPlaytestStep& Step)
+{
+	UWorld* World = GetWorld();
+	if (!GEngine || !World)
+	{
+		RecordAssertionResult(Step.Op, false, TEXT("engine or world unavailable"));
+		return true;
+	}
+	// Exact, case-sensitive allow-list; every command is a literal so script input never reaches the console.
+	bool bRan = false;
+	if (Step.Target.Equals(TEXT("memreport -full"), ESearchCase::CaseSensitive))
+	{
+		bRan = GEngine->Exec(World, TEXT("memreport -full"));
+	}
+	else if (Step.Target.Equals(TEXT("rhi.DumpMemory"), ESearchCase::CaseSensitive))
+	{
+		bRan = GEngine->Exec(World, TEXT("rhi.DumpMemory"));
+	}
+	else if (Step.Target.Equals(TEXT("stat streaming"), ESearchCase::CaseSensitive))
+	{
+		bRan = GEngine->Exec(World, TEXT("stat streaming"));
+	}
+	else
+	{
+		UE_LOG(LogMurimGame, Warning, TEXT("exec_console rejected a command outside the diagnostic allow-list."));
+		RecordAssertionResult(Step.Op, false, TEXT("command not allow-listed"));
+		return true;
+	}
+	RecordAssertionResult(Step.Op + TEXT(" ") + Step.Target, bRan, bRan ? TEXT("ok") : TEXT("console command failed"));
+	return true;
 }
 
 bool UMurimPlaytestHookSubsystem::DispatchDiagnosticStep(const FMurimPlaytestStep& Step)
@@ -6160,142 +6205,32 @@ UMurimTimeWeatherSubsystem* UMurimPlaytestHookSubsystem::ResolveTimeWeather() co
 }
 
 #if WITH_DEV_AUTOMATION_TESTS
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimMotionPngTest, "MurimGame.Crossings.MotionPng",
-                                 EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext |
-                                     EAutomationTestFlags::CommandletContext | EAutomationTestFlags::ProductFilter)
-
-bool FMurimMotionPngTest::RunTest(const FString& Parameters)
+int32 UMurimPlaytestHookSubsystem::MatchGraphicsPresetForTest(const Scalability::FQualityLevels& Actual,
+                                                              float RenderScale, float ScreenPercentage)
 {
-	const FString Dir = FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("Automation"), FGuid::NewGuid().ToString());
-	if (!TestTrue(TEXT("Unique test directory"), IFileManager::Get().MakeDirectory(*Dir, true)))
-	{
-		return false;
-	}
-	const FIntPoint Size(97, 61);
-	auto Pixels = [Size](int32 Index)
-	{
-		TArray<FColor> Bitmap;
-		for (int32 I = 0; I < Size.X * Size.Y; ++I)
-		{
-			Bitmap.Add(FColor(uint8(I), uint8(I / Size.X), uint8(Index)));
-		}
-		return Bitmap;
-	};
-	auto Path = [&Dir](int32 I) { return FPaths::Combine(Dir, FString::Printf(TEXT("frame_%06d.png"), I)); };
-	auto Meta = [](int32 I) { return FString::Printf(TEXT("{\"frameIndex\":%d}"), I); };
-	constexpr int32 Frames = 2 * FMurimMotionPngQueue::MaxPending + 1;
-	FMurimMotionPngQueue Queue;
-	for (int32 I = 0; I < Frames; ++I)
-	{
-		TestTrue(TEXT("Within exact frame limit"), Queue.BeginRequest(I, Frames, 70 + 2 * I, Path(I)));
-		Queue.Submit(Meta(I), Size, Pixels(I));
-	}
-	TestTrue(TEXT("More than two queue depths drain"), Queue.Finish(Frames, true).IsEmpty());
-	FMurimMotionPngQueue Duplicate;
-	Duplicate.BeginRequest(0, 1, 1, Path(0));
-	Duplicate.Submit(Meta(Frames), Size, Pixels(Frames));
-	TestFalse(TEXT("Existing evidence is protected"), Duplicate.Finish(1, true).IsEmpty());
-	FMurimMotionPngQueue Incomplete;
-	Incomplete.BeginRequest(0, 1, 1, Path(Frames));
-	Incomplete.Submit(Meta(Frames), Size, Pixels(Frames));
-	TestFalse(TEXT("Missing record_end fails after draining"), Incomplete.Finish(1, false).IsEmpty());
-	for (int32 I = 0; I <= Frames; ++I)
-	{
-		const FString Filename = Path(I);
-		const FString Sidecar = FPaths::ChangeExtension(Filename, TEXT("meta.json"));
-		TArray64<uint8> Expected;
-		const TArray<FColor> Source = Pixels(I);
-		FImageUtils::PNGCompressImageArray(Size.X, Size.Y, Source, Expected);
-		TArray64<uint8> Actual;
-		FString Json;
-		TestTrue(TEXT("Identical PNG bytes"),
-		         !Expected.IsEmpty() && FFileHelper::LoadFileToArray(Actual, *Filename) && Actual == Expected);
-		TestTrue(TEXT("Matching metadata"), FFileHelper::LoadFileToString(Json, *Sidecar) && Json == Meta(I));
-		IFileManager::Get().Delete(*Filename);
-		IFileManager::Get().Delete(*Sidecar);
-	}
-	TestTrue(TEXT("No partial files remain"), IFileManager::Get().DeleteDirectory(*Dir));
-	return !HasAnyErrors();
+	return MatchGraphicsPreset(Actual, RenderScale, ScreenPercentage);
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimMotionPngIntegrityTest, "MurimGame.Crossings.MotionPngIntegrity",
-                                 EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext |
-                                     EAutomationTestFlags::CommandletContext | EAutomationTestFlags::ProductFilter)
-
-bool FMurimMotionPngIntegrityTest::RunTest(const FString& Parameters)
+const TCHAR* UMurimPlaytestHookSubsystem::CaptureMethodForTest(bool bUiOnly, bool bSceneCapture, bool bOffscreen)
 {
-	const FString Dir = FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("Automation"), FGuid::NewGuid().ToString());
-	const FString Path = FPaths::Combine(Dir, TEXT("frame_000000.png"));
-	const FString Sidecar = FPaths::ChangeExtension(Path, TEXT("meta.json"));
-	const FString Part = Sidecar + TEXT(".part");
-	const TArray<FColor> Pixels{FColor::White};
-	FMurimMotionPngQueue Missing;
-	TestTrue(TEXT("First request"), Missing.BeginRequest(0, 1, 10, Path));
-	TestTrue(TEXT("Exact callback"), Missing.MatchesRequest(0, 10, Path, Path));
-	TestFalse(TEXT("Late callback"), Missing.MatchesRequest(0, 11, Path, Path));
-	TestFalse(TEXT("Wrong frame"), Missing.MatchesRequest(1, 10, Path, Path));
-	TestFalse(TEXT("Pending path changed"), Missing.MatchesRequest(0, 10, Sidecar, Path));
-	TestFalse(TEXT("Request replaced"), Missing.MatchesRequest(0, 10, Path, Sidecar));
-	Missing.RejectViewport();
-	TestFalse(TEXT("A failed take releases its request"), Missing.HasRequest());
-	TestFalse(TEXT("No frames after a failure"), Missing.BeginRequest(0, 1, 12, Path));
-	TestTrue(TEXT("First cause is kept"), Missing.Finish(1, true).Contains(TEXT("viewport")));
-	FMurimMotionPngQueue Capped;
-	Capped.BeginRequest(0, 1, 10, Path);
-	Capped.Submit(FString(TEXT("{}")), FIntPoint(1, 1), Pixels);
-	TestFalse(TEXT("Additional sample rejected"), Capped.BeginRequest(1, 1, 11, Path));
-	TestFalse(TEXT("Truncation fails"), Capped.Finish(1, true).IsEmpty());
-	if (!TestTrue(TEXT("Unique test directory"), IFileManager::Get().MakeDirectory(*Dir, true)))
-	{
-		return false;
-	}
-	{
-		FMurimMotionPngQueue Abandoned;
-		Abandoned.BeginRequest(0, 1, 10, Path);
-		Abandoned.Submit(FString(TEXT("{}")), FIntPoint(1, 1), Pixels);
-	}
-	TestFalse(TEXT("An abandoned encode is joined and never published"), IFileManager::Get().FileExists(*Path));
-	TestTrue(TEXT("Blocked sidecar"), FFileHelper::SaveStringToFile(TEXT("occupied"), *Part));
-	FMurimMotionPngQueue Blocked;
-	Blocked.BeginRequest(0, 1, 10, Path);
-	Blocked.Submit(FString(TEXT("{}")), FIntPoint(1, 1), Pixels);
-	TestFalse(TEXT("Publication failed"), Blocked.Finish(1, true).IsEmpty());
-	TestFalse(TEXT("No unpaired PNG"), IFileManager::Get().FileExists(*Path));
-	TestFalse(TEXT("No final sidecar"), IFileManager::Get().FileExists(*Sidecar));
-	FString Existing;
-	TestTrue(TEXT("Original file preserved"),
-	         FFileHelper::LoadFileToString(Existing, *Part) && Existing == TEXT("occupied"));
-	IFileManager::Get().Delete(*Part);
-	TestTrue(TEXT("No other files remain"), IFileManager::Get().DeleteDirectory(*Dir));
-	return !HasAnyErrors();
+	return CaptureMethod(bUiOnly, bSceneCapture, bOffscreen);
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimCaptureMetadataTest, "MurimGame.Crossings.CaptureMetadata",
-                                 EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext |
-                                     EAutomationTestFlags::CommandletContext | EAutomationTestFlags::ProductFilter)
-
-bool FMurimCaptureMetadataTest::RunTest(const FString& Parameters)
+bool UMurimPlaytestHookSubsystem::BuildCaptureMetaJsonForTest(const FString& PngPath, FIntPoint ExpectedSize,
+                                                              bool bOffscreenUiOnly, FString& OutMetaJson) const
 {
-	for (int32 Level = 0; Level <= 4; ++Level)
-	{
-		Scalability::FQualityLevels Levels(false);
-		Levels.SetFromSingleQualityLevel(Level);
-		Levels.ResolutionQuality = 100.0f;
-		TestEqual(TEXT("Independent scale preserves the preset"), MatchGraphicsPreset(Levels, 100.0f, 100.0f), Level);
-		TestEqual(TEXT("Scale cvar mismatch is visible"), MatchGraphicsPreset(Levels, 100.0f, 75.0f), INDEX_NONE);
-		Levels.ResolutionQuality = 75.0f;
-		TestEqual(TEXT("Scale group mismatch is visible"), MatchGraphicsPreset(Levels, 100.0f, 100.0f), INDEX_NONE);
-		Levels.ShadowQuality = (Level + 1) % 5;
-		TestEqual(TEXT("Mixed groups are never the requested preset"), MatchGraphicsPreset(Levels, 75.0f, 75.0f),
-		          INDEX_NONE);
-	}
-	TestEqual(TEXT("Normal viewport"), FString(CaptureMethod(false, false, false)), FString(TEXT("playerViewport")));
-	TestEqual(TEXT("Offscreen viewport"), FString(CaptureMethod(false, false, true)),
-	          FString(TEXT("offscreenViewport")));
-	TestEqual(TEXT("Fallback takes precedence"), FString(CaptureMethod(false, true, true)),
-	          FString(TEXT("sceneCapture")));
-	TestEqual(TEXT("UI-only capture"), FString(CaptureMethod(true, true, false)), FString(TEXT("uiOnly")));
-	return !HasAnyErrors();
+	return BuildCaptureMetaJson(PngPath, ExpectedSize.X, ExpectedSize.Y, bOffscreenUiOnly, OutMetaJson);
+}
+
+bool UMurimPlaytestHookSubsystem::WriteCaptureMetaSidecarForTest(const FString& PngPath, FIntPoint ExpectedSize,
+                                                                 bool bOffscreenUiOnly) const
+{
+	return WriteCaptureMetaSidecar(PngPath, ExpectedSize.X, ExpectedSize.Y, bOffscreenUiOnly);
+}
+
+UMurimPlaytestHookSubsystem::FMurimPerfSummary UMurimPlaytestHookSubsystem::BuildPerfSummaryForTest() const
+{
+	return BuildPerfSummary();
 }
 #endif
 #endif

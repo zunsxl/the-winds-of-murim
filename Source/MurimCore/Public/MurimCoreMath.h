@@ -9,6 +9,7 @@
  */
 namespace MurimCoreMath
 {
+	/** Clamps Value to [MinValue, MaxValue]; returns MinValue when Value is NaN and MaxValue/MinValue for +/-Inf. */
 	MURIMCORE_API double Clamp(double Value, double MinValue, double MaxValue);
 	MURIMCORE_API double Lerp(double A, double B, double Alpha);
 	MURIMCORE_API double Smoothstep01(double T);

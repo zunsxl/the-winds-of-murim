@@ -16,6 +16,11 @@ class UMurimTimeWeatherSubsystem;
 class USceneCaptureComponent2D;
 class UTextureRenderTarget2D;
 
+namespace Scalability
+{
+struct FQualityLevels;
+}
+
 #if !UE_BUILD_SHIPPING
 struct FMurimPlaytestStep
 {
@@ -227,6 +232,16 @@ public:
 
 	FString BuildSanitizedTelemetryJson(const FString& CheckId) const;
 	bool WriteSanitizedJsonArtifact(const FString& Filename, const FString& JsonContent) const;
+
+#if WITH_DEV_AUTOMATION_TESTS
+	static int32 MatchGraphicsPresetForTest(const Scalability::FQualityLevels& Actual, float RenderScale,
+	                                        float ScreenPercentage);
+	static const TCHAR* CaptureMethodForTest(bool bUiOnly, bool bSceneCapture, bool bOffscreen);
+	bool BuildCaptureMetaJsonForTest(const FString& PngPath, FIntPoint ExpectedSize, bool bOffscreenUiOnly,
+	                                 FString& OutMetaJson) const;
+	bool WriteCaptureMetaSidecarForTest(const FString& PngPath, FIntPoint ExpectedSize, bool bOffscreenUiOnly) const;
+	FMurimPerfSummary BuildPerfSummaryForTest() const;
+#endif
 #endif
 
 private:
@@ -299,6 +314,8 @@ private:
 	bool HandleRecordEndStep(const FMurimPlaytestStep& Step, const UMurimTimeWeatherSubsystem* TW);
 	bool HandleSampleContactStep(const FMurimPlaytestStep& Step, const UMurimTimeWeatherSubsystem* TW);
 	bool HandleAuditCoverageStep(const FMurimPlaytestStep& Step, const UMurimTimeWeatherSubsystem* TW);
+	/** Soak diagnostics: runs one exact allow-listed console command (memreport -full, rhi.DumpMemory, stat streaming). */
+	bool HandleExecConsoleStep(const FMurimPlaytestStep& Step);
 	FString AppendArtifactContextMetadata(FJsonObject& Root, const UMurimTimeWeatherSubsystem* TW) const;
 	void TryCaptureCompanionPassTimeState(const FString& OutPath);
 	bool TriggerCaptureToPath(const FString& OutPath, const FString& FailureTag);

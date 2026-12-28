@@ -83,7 +83,7 @@ void UMurimHeroAnimInstance::LoadClips()
 			UAnimSequence* LoadedClip = FindObject<UAnimSequence>(nullptr, *ObjectPath);
 			if (!LoadedClip && FPackageName::DoesPackageExist(Package))
 			{
-				LoadedClip = LoadObject<UAnimSequence>(nullptr, *ObjectPath);
+				LoadedClip = TSoftObjectPtr<UAnimSequence>(FSoftObjectPath(ObjectPath)).LoadSynchronous();
 			}
 			Clips[Index] = LoadedClip;
 		}
