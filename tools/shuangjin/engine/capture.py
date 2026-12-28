@@ -445,6 +445,9 @@ def city_inputs():
     """Hash the imported city and shared runtime assets once per build snapshot, independent of checkout location."""
     city = f"Content/{MAP.removeprefix('/Game/')}.umap"
     paths = [ROOT / city, ROOT / "TheWindsOfMurim.uproject", *(ROOT / "Config").rglob("*.ini")]
+    detail = ROOT / f"Content/{MAP.removeprefix('/Game/')}_Detail.umap"  # the streaming sublevel with the small props
+    if detail.is_file():
+        paths.append(detail)
     for folder in ("Shuangjin", "Core", "Materials", "UI", "VFX", "Data",
                    "Environment/Lighting", "Environment/Shuangjin/Motion"):
         base = ROOT / "Content" / folder

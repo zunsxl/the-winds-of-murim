@@ -209,6 +209,27 @@ class Checker:
             worst = max(worst, float((length / rest).max()))
         return worst
 
+    def contact(self, turn, world, side: str, windows, floor) -> tuple[float, float | None, float]:
+        """How far a planted ball drifts, the lowest point of the sole while planted, and the lowest point in the whole clip."""
+        n, sole = len(turn) - 1, self.soles[side]
+        ankle, ball = (world[:, self.rig.index[f"{k}_{side}"]] for k in ("foot", "ball"))
+        foot, toes = turn[:, self.rig.index[f"foot_{side}"]], turn[:, self.rig.index[f"ball_{side}"]]
+        pad = ball + toes @ (np.array([sole.ball[0], sole.ball[1], sole.lift]) - sole.ball)
+        tip = ball + toes @ (sole.toe - sole.ball)
+        heel = ankle + foot @ (sole.heel - sole.ankle)
+        every = np.minimum(np.minimum(pad[:, 2], tip[:, 2]), heel[:, 2])
+        drift, low = 0., 9.
+        for w0, w1 in windows:
+            frames = np.arange(int(np.ceil(w0 * n - 1e-6)), int(np.floor(w1 * n + 1e-6)) + 1)
+            if len(frames) < 2:
+                continue
+            ground = floor(side, w0) if floor else 0.
+            # The ball of the foot is the contact that has to stay still. Compare with its place while flat.
+            spot = np.median(pad[frames], 0)
+            drift = max(drift, float(np.linalg.norm(pad[frames][:, :2] - spot[:2], axis=1).max()))
+            low = min(low, float(every[frames].min()) - ground)
+        return drift, low if low < 9 else None, float(every.min())
+
     def measure(self, name, turn, at, root, planted, fps=60, loop=False, speed=0., stride=0., steps_per_sec=0., floor=None,
                 hand_step=3, rising=False) -> dict:
         """`planted` maps each side to frame windows as shares of the clip. `floor` gives the floor under a contact."""
@@ -226,7 +247,7 @@ class Checker:
                 row["stride_cm"], row["speed_cm_s"], row["steps_per_sec"] = stride, stride / (n / fps), 2. * fps / n
         world = at + root[:, None]
         for s in "lr":
-            hip, knee, ankle, ball = (world[:, rig.index[f"{k}_{s}"]] for k in ("thigh", "calf", "foot", "ball"))
+            hip, knee, ankle = (world[:, rig.index[f"{k}_{s}"]] for k in ("thigh", "calf", "foot"))
             flex = angle(knee - hip, ankle - knee)
             row[f"knee_{s}_deg"] = [float(flex.min()), float(flex.max())]
             row[f"knee_{s}_snap_deg"] = float(np.abs(np.diff(flex, 2)).max())
@@ -235,24 +256,9 @@ class Checker:
             row[f"elbow_{s}_deg"] = [float(bend.min()), float(bend.max())]
             if name in LONG_KICKS:
                 row[f"swing_ankle_{s}_stretch"] = self.ankle_stretch(turn, at, s, planted[s])
-            sole = self.soles[s]
-            foot, toes = turn[:, rig.index[f"foot_{s}"]], turn[:, rig.index[f"ball_{s}"]]
-            pad = ball + toes @ (np.array([sole.ball[0], sole.ball[1], sole.lift]) - sole.ball)
-            tip = ball + toes @ (sole.toe - sole.ball)
-            heel = ankle + foot @ (sole.heel - sole.ankle)
-            drift, low = 0., 9.
-            every = np.minimum(np.minimum(pad[:, 2], tip[:, 2]), heel[:, 2])
-            row[f"swing_low_{s}_cm"] = 0. if floor and rising else float(min(every.min(), 0.))
-            for w0, w1 in planted[s]:
-                frames = np.arange(int(np.ceil(w0 * n - 1e-6)), int(np.floor(w1 * n + 1e-6)) + 1)
-                if len(frames) < 2:
-                    continue
-                ground = floor(s, w0) if floor else 0.
-                # The ball of the foot is the contact that has to stay still. Compare with its place while flat.
-                spot = np.median(pad[frames], 0)
-                drift = max(drift, float(np.linalg.norm(pad[frames][:, :2] - spot[:2], axis=1).max()))
-                low = min(low, float(np.minimum(np.minimum(pad[frames, 2], tip[frames, 2]), heel[frames, 2]).min()) - ground)
-            row[f"drift_{s}_cm"], row[f"sole_low_{s}_cm"] = drift, low if low < 9 else None
+            drift, low, lowest = self.contact(turn, world, s, planted[s], floor)
+            row[f"swing_low_{s}_cm"] = 0. if floor and rising else min(lowest, 0.)
+            row[f"drift_{s}_cm"], row[f"sole_low_{s}_cm"] = drift, low
         for part, sides in self.arms(turn, at, range(0, n + 1, hand_step)).items():
             row[f"{part}_clear_cm"] = {s: [round(d, 2), f] for s, (d, f) in sides.items()}
         row["head_height_cm"] = [float(k) for k in (at[:, rig.index["head"], 2].min(), at[:, rig.index["head"], 2].max())]
@@ -268,39 +274,45 @@ class Checker:
                 for k, v in row.items()}
 
 
-def faults(row: dict, speed: float, cadence: float) -> list[str]:
+def loop_faults(row: dict, speed: float, cadence: float) -> list[str]:
+    """Where a loop does not close, or misses the speed and cadence asked of it."""
+    out = [key for key in ("closure_cm", "closure_deg") if row[key] > LIMITS[key]]
+    if row["velocity_jump_cm_s"] > max(LIMITS["velocity_cm_s"], 1.1 * row["velocity_step_inside_cm_s"]):
+        out.append("velocity_jump")
+    if speed and abs(row["speed_cm_s"] / speed - 1) > LIMITS["speed_share"]:
+        out.append("speed")
+    if cadence and abs(row["steps_per_sec"] / cadence - 1) > LIMITS["cadence_share"]:
+        out.append("cadence")
+    return out
+
+
+def side_faults(row: dict, s: str) -> list[str]:
+    """What the arm and leg of one side get wrong."""
     out = []
-    if row["loop"]:
-        for key, limit in (("closure_cm", "closure_cm"), ("closure_deg", "closure_deg")):
-            if row[key] > LIMITS[limit]:
-                out.append(key)
-        if row["velocity_jump_cm_s"] > max(LIMITS["velocity_cm_s"], 1.1 * row["velocity_step_inside_cm_s"]):
-            out.append("velocity_jump")
-        if speed and abs(row["speed_cm_s"] / speed - 1) > LIMITS["speed_share"]:
-            out.append("speed")
-        if cadence and abs(row["steps_per_sec"] / cadence - 1) > LIMITS["cadence_share"]:
-            out.append("cadence")
+    if row[f"drift_{s}_cm"] > LIMITS["drift_cm"]:
+        out.append(f"drift_{s}")
+    if row[f"sole_low_{s}_cm"] is not None and row[f"sole_low_{s}_cm"] < LIMITS["sole_low_cm"]:
+        out.append(f"sole_low_{s}")
+    for joint in ("knee", "elbow"):
+        low, high = row[f"{joint}_{s}_deg"]
+        if low < LIMITS[f"{joint}_min_deg"] or high > LIMITS[f"{joint}_max_deg"]:
+            out.append(f"{joint}_{s}")
+    # During a stride the forearm must fold and open, even with the elbow held near the ribs.
+    if "shape" in row and np.ptp(row[f"elbow_{s}_deg"]) < LIMITS["elbow_arc_min_deg"]:
+        out.append(f"elbow_arc_{s}")
+    if row[f"knee_{s}_snap_deg"] > LIMITS["knee_snap_deg"]:
+        out.append(f"knee_snap_{s}")
+    if row["clip"] in LONG_KICKS and row[f"swing_ankle_{s}_stretch"] > LIMITS["swing_ankle_stretch"]:
+        out.append(f"swing_ankle_{s}")
+    if row[f"swing_low_{s}_cm"] < LIMITS["swing_low_cm"]:
+        out.append(f"swing_low_{s}")
+    return out + [f"{part}_{s}" for part in ("hand", "forearm", "armlet") if row[f"{part}_clear_cm"][s][0] < LIMITS["hand_clear_cm"]]
+
+
+def faults(row: dict, speed: float, cadence: float) -> list[str]:
+    out = loop_faults(row, speed, cadence) if row["loop"] else []
     for s in "lr":
-        if row[f"drift_{s}_cm"] > LIMITS["drift_cm"]:
-            out.append(f"drift_{s}")
-        if row[f"sole_low_{s}_cm"] is not None and row[f"sole_low_{s}_cm"] < LIMITS["sole_low_cm"]:
-            out.append(f"sole_low_{s}")
-        for joint in ("knee", "elbow"):
-            low, high = row[f"{joint}_{s}_deg"]
-            if low < LIMITS[f"{joint}_min_deg"] or high > LIMITS[f"{joint}_max_deg"]:
-                out.append(f"{joint}_{s}")
-        # During a stride the forearm must fold and open, even with the elbow held near the ribs.
-        if "shape" in row and np.ptp(row[f"elbow_{s}_deg"]) < LIMITS["elbow_arc_min_deg"]:
-            out.append(f"elbow_arc_{s}")
-        if row[f"knee_{s}_snap_deg"] > LIMITS["knee_snap_deg"]:
-            out.append(f"knee_snap_{s}")
-        if row["clip"] in LONG_KICKS and row[f"swing_ankle_{s}_stretch"] > LIMITS["swing_ankle_stretch"]:
-            out.append(f"swing_ankle_{s}")
-        if row[f"swing_low_{s}_cm"] < LIMITS["swing_low_cm"]:
-            out.append(f"swing_low_{s}")
-        for part in ("hand", "forearm", "armlet"):
-            if row[f"{part}_clear_cm"][s][0] < LIMITS["hand_clear_cm"]:
-                out.append(f"{part}_{s}")
+        out += side_faults(row, s)
     if "shape" in row:
         out += outside(row["shape"], {**SHAPE[""], **SHAPE.get(row["clip"], {})})
     if "move" in row:

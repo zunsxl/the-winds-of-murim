@@ -271,6 +271,20 @@ double ReadRow(const TArray<double>& Row, double Time01)
 	const int32 Low = FMath::Min(FMath::FloorToInt32(At), Row.Num() - 2);
 	return FMath::Lerp(Row[Low], Row[Low + 1], At - Low);
 }
+
+/** Turns every print by the way the hips face at that moment, so that forward is the same in all clips. */
+void FaceForward(const FMurimHeroRig& Rig, FMurimHeroClipFeet& Out)
+{
+	for (int32 Sample = 0; Sample < FMurimHeroClipFeet::Samples; ++Sample)
+	{
+		const double Back = -Rig.ForwardYawDeg - (Out.TurnDeg.IsEmpty() ? 0.0 : Out.TurnDeg[Sample]);
+		for (TArray<FMurimHeroPrint>& Row : Out.Prints)
+		{
+			Row[Sample].BallCm = MurimHeroMath::YawQuat(Back).RotateVector(Row[Sample].BallCm);
+			Row[Sample].YawDeg = FRotator::NormalizeAxis(Row[Sample].YawDeg + Back);
+		}
+	}
+}
 } // namespace
 
 FMurimHeroPrint FMurimHeroClipFeet::PrintAt(int32 Side, double Time01) const
@@ -399,15 +413,7 @@ void FMurimHeroClipSet::MeasureClip(const FMurimHeroRig& Rig, EMurimHeroClip Cli
 	{
 		Out.TurnDeg.Reset();
 	}
-	for (int32 Sample = 0; Sample < FMurimHeroClipFeet::Samples; ++Sample)
-	{
-		const double Back = -Rig.ForwardYawDeg - (Out.TurnDeg.IsEmpty() ? 0.0 : Out.TurnDeg[Sample]);
-		for (TArray<FMurimHeroPrint>& Row : Out.Prints)
-		{
-			Row[Sample].BallCm = MurimHeroMath::YawQuat(Back).RotateVector(Row[Sample].BallCm);
-			Row[Sample].YawDeg = FRotator::NormalizeAxis(Row[Sample].YawDeg + Back);
-		}
-	}
+	FaceForward(Rig, Out);
 	Out.bMeasured = true;
 	if (Fact(Clip).bLoop && Fact(Clip).StrideCm > 1.0)
 	{

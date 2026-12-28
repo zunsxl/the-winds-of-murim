@@ -194,29 +194,74 @@ def _parse_kv_overrides(pairs: Sequence[str]) -> Dict[str, str]:
     return out
 
 
+def _shared_city_tokens(unreal, city: Tuple[str, ...]) -> List[str] | None:
+    """The editor's command line without any step's -SJ flags, or None when a flag these steps need is missing."""
+    tokens = str(unreal.SystemLibrary.get_command_line() or "").split()
+    missing = [flag for flag in city if flag.startswith("-SJ") and flag not in tokens]
+    if missing:
+        unreal.log_error(f"[UE-STEPS] Missing Shuangjin editor flags: {missing}")
+        return None
+    all_sj_flags = {
+        flag
+        for _, _, step_flags in CITY_STEPS.values()
+        for flag in step_flags
+        if flag.startswith("-SJ")
+    }
+    return [tok for tok in tokens if tok not in all_sj_flags]
+
+
+def _run_city_step(
+    unreal,
+    script_path: Path,
+    entry: Tuple[str, str, str, Tuple[str, ...]],
+    current_map: str,
+    shared_tokens: List[str] | None,
+) -> int:
+    """Run one city step on its own map. `shared_tokens` is None for a single step, which keeps the real command line."""
+    action, _, target_map, step_flags = entry
+    # Switch map cleanly inside the warm session when transitioning Template -> L_Shuangjin
+    if target_map and current_map and target_map != current_map:
+        level_sub = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
+        if not level_sub.load_level(target_map):
+            unreal.log_error(f"[UE-STEPS] Failed to load map {target_map} for step {action}")
+            return 1
+    orig_get_cmdline = unreal.SystemLibrary.get_command_line
+    try:
+        if shared_tokens is not None:
+            scoped_cmdline = " ".join([*shared_tokens, *step_flags])
+            unreal.SystemLibrary.get_command_line = lambda: scoped_cmdline
+        # Material and assembly scripts dispatch in their __main__ guards.
+        # Executing their module body by import alone silently skips them.
+        runpy.run_path(str(script_path), run_name="__main__")
+    finally:
+        unreal.SystemLibrary.get_command_line = orig_get_cmdline
+    return 0
+
+
+def _run_module_step(unreal, spec, label: str) -> int:
+    """Import one valley step and call its main(), if it has one."""
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    main_fn = getattr(module, "main", None)
+    rc = main_fn() if callable(main_fn) else 0
+    if isinstance(rc, int) and rc != 0:
+        unreal.log_error(f"[UE-STEPS] Step {label} returned exit code {rc}")
+        return rc
+    return 0
+
+
 def _run_inside_unreal(repo_root: Path, steps_csv: str) -> int:
     import unreal  # type: ignore
 
     scripts = resolve_step_scripts(repo_root, steps_csv)
     city_entries = _resolve_city_entries(repo_root, steps_csv, scripts)
-    city = _city_launch(repo_root, steps_csv, scripts)
-    orig_get_cmdline = None
-    base_tokens_no_step_sj: List[str] = []
+    shared_tokens: List[str] | None = None
     if city_entries:
-        orig_get_cmdline = unreal.SystemLibrary.get_command_line
-        base_cmdline = str(orig_get_cmdline() or "")
-        args = base_cmdline.split()
-        missing = [flag for flag in city if flag.startswith("-SJ") and flag not in args]
-        if missing:
-            unreal.log_error(f"[UE-STEPS] Missing Shuangjin editor flags: {missing}")
+        shared_tokens = _shared_city_tokens(unreal, _city_launch(repo_root, steps_csv, scripts))
+        if shared_tokens is None:
             return 1
-        all_sj_flags = {
-            flag
-            for _, _, step_flags in CITY_STEPS.values()
-            for flag in step_flags
-            if flag.startswith("-SJ")
-        }
-        base_tokens_no_step_sj = [tok for tok in base_cmdline.split() if tok not in all_sj_flags]
+        if len(city_entries) == 1:
+            shared_tokens = None
     current_map = city_entries[0][2] if city_entries else ""
     t_total = time.monotonic()
     for idx, script_path in enumerate(scripts, start=1):
@@ -230,42 +275,24 @@ def _run_inside_unreal(repo_root: Path, steps_csv: str) -> int:
         if spec is None or spec.loader is None:
             unreal.log_error(f"[UE-STEPS] Could not load module spec for {label}")
             return 1
-        module = importlib.util.module_from_spec(spec)
         prev_argv = sys.argv
         try:
             sys.argv = [str(script_path)]
             if city_entries:
-                action, _, target_map, step_flags = city_entries[idx - 1]
-                # Switch map cleanly inside the warm session when transitioning Template -> L_Shuangjin
-                if target_map and current_map and target_map != current_map:
-                    level_sub = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
-                    if not level_sub.load_level(target_map):
-                        unreal.log_error(f"[UE-STEPS] Failed to load map {target_map} for step {action}")
-                        return 1
-                    current_map = target_map
-                if len(city_entries) > 1:
-                    scoped_cmdline = " ".join([*base_tokens_no_step_sj, *step_flags])
-                    unreal.SystemLibrary.get_command_line = lambda _c=scoped_cmdline: _c
-                # Material and assembly scripts dispatch in their __main__ guards.
-                # Executing their module body by import alone silently skips them.
-                runpy.run_path(str(script_path), run_name="__main__")
+                entry = city_entries[idx - 1]
+                # Note the new map first: a step may leave through SystemExit(0) after it was loaded.
+                loaded_map, current_map = current_map, entry[2] or current_map
+                rc = _run_city_step(unreal, script_path, entry, loaded_map, shared_tokens)
             else:
-                spec.loader.exec_module(module)
-                main_fn = getattr(module, "main", None)
-                if callable(main_fn):
-                    rc = main_fn()
-                    if isinstance(rc, int) and rc != 0:
-                        unreal.log_error(f"[UE-STEPS] Step {label} returned exit code {rc}")
-                        return rc
+                rc = _run_module_step(unreal, spec, label)
         except SystemExit as exc:
-            code = exc.code if isinstance(exc.code, int) else (0 if exc.code is None else 1)
-            if code != 0:
-                unreal.log_error(f"[UE-STEPS] Step {label} exited with code {code}")
-                return code
+            rc = exc.code if isinstance(exc.code, int) else (0 if exc.code is None else 1)
+            if rc != 0:
+                unreal.log_error(f"[UE-STEPS] Step {label} exited with code {rc}")
         finally:
-            if orig_get_cmdline is not None:
-                unreal.SystemLibrary.get_command_line = orig_get_cmdline
             sys.argv = prev_argv
+        if rc != 0:
+            return rc
         unreal.log(f"[UE-STEPS] ({idx}/{len(scripts)}) Completed {label} in {time.monotonic() - t0:.1f}s")
     unreal.log(f"[UE-STEPS] SUCCESS: All {len(scripts)} step(s) finished in {time.monotonic() - t_total:.1f}s")
     return 0
@@ -445,22 +472,51 @@ def _resolve_sync_mirror_script(repo_root: Path) -> Path:
     return repo_root / "tools" / "sync_win_mirror.sh"
 
 
-def _run_launcher(args: argparse.Namespace) -> int:
-    repo_root = args.repo_root.resolve() if args.repo_root else Path(__file__).resolve().parents[2]
-    scripts = resolve_step_scripts(repo_root, args.steps)
-    cold_registry = bool(
+def _wants_cold_registry(args: argparse.Namespace) -> bool:
+    return bool(
         getattr(args, "cold_asset_registry", False)
         or (os.environ.get("TWOM_COLD_ASSET_REGISTRY") or "").strip().lower() in ("1", "true", "yes")
     )
+
+
+def _machine_settings(repo_root: Path, use_mirror: bool) -> Tuple[str, str, str, bool]:
+    """Editor, mirror folder, cache folder and mirror switch, from the environment first and then .env.local."""
+    env_local = _load_env_local(repo_root)
+    ue_cmd, mirror_dir, ddc_dir = (
+        os.environ.get(key) or env_local.get(key, "")
+        for key in ("UE_EDITOR_CMD", "TWOM_WIN_MIRROR_DIR", "TWOM_UE_DDC_DIR")
+    )
+    wanted = use_mirror or "1" in (os.environ.get("TWOM_USE_WIN_MIRROR"), env_local.get("TWOM_USE_WIN_MIRROR"))
+    return ue_cmd, mirror_dir, ddc_dir, bool(wanted)
+
+
+def _sync_mirror(repo_root: Path, action: str, mirror_dir: str, *extra: str) -> int:
+    script = _resolve_sync_mirror_script(repo_root)
+    return subprocess.run(
+        [_resolve_bash_bin(), str(script), action, "--worktree", str(repo_root), "--mirror", mirror_dir, *extra],
+        stdin=subprocess.DEVNULL,
+        check=False,
+    ).returncode
+
+
+def _python_script_arg(steps_csv: str, rel_steps: str, root_win: str, *, windows: bool, single_city: bool) -> str:
+    """Single city step enters the script directly; chained city steps run through run_ue_steps.py --in-unreal
+    so multiple Shuangjin actions share ONE warm UnrealEditor-Cmd boot cleanly."""
+    if single_city:
+        # UE interprets backslash escapes in -ExecutePythonScript (e.g. a tab before tools).
+        return ((PureWindowsPath if windows else Path)(root_win) / rel_steps).as_posix()
+    return f"tools/ue_import/run_ue_steps.py --in-unreal --steps {steps_csv}"
+
+
+def _run_launcher(args: argparse.Namespace) -> int:
+    repo_root = args.repo_root.resolve() if args.repo_root else Path(__file__).resolve().parents[2]
+    scripts = resolve_step_scripts(repo_root, args.steps)
+    cold_registry = _wants_cold_registry(args)
     city = _city_launch(repo_root, args.steps, scripts, cold_asset_registry=cold_registry)
     chained_city = bool(city and len(scripts) > 1)
     if city and args.nullrhi:
         raise ValueError("Shuangjin editor steps require an active RHI")
-    env_local = _load_env_local(repo_root)
-    ue_cmd = os.environ.get("UE_EDITOR_CMD") or env_local.get("UE_EDITOR_CMD", "")
-    mirror_dir = os.environ.get("TWOM_WIN_MIRROR_DIR") or env_local.get("TWOM_WIN_MIRROR_DIR", "")
-    ddc_dir = os.environ.get("TWOM_UE_DDC_DIR") or env_local.get("TWOM_UE_DDC_DIR", "")
-    use_mirror = bool(args.use_mirror or os.environ.get("TWOM_USE_WIN_MIRROR") == "1" or env_local.get("TWOM_USE_WIN_MIRROR") == "1")
+    ue_cmd, mirror_dir, ddc_dir, use_mirror = _machine_settings(repo_root, args.use_mirror)
 
     step_env: Dict[str, str] = compute_diff_scoped_import_env(repo_root, args.diff_base) if args.diff_base else {}
     step_env.update(_parse_kv_overrides(args.env))
@@ -492,27 +548,22 @@ def _run_launcher(args: argparse.Namespace) -> int:
         return 2
 
     if use_mirror and mirror_dir:
-        rc_push = subprocess.run(
-            [_resolve_bash_bin(), str(sync_script), "push", "--worktree", str(repo_root), "--mirror", mirror_dir],
-            stdin=subprocess.DEVNULL,
-            check=False,
-        ).returncode
+        rc_push = _sync_mirror(repo_root, "push", mirror_dir)
         if rc_push != 0:
             return rc_push
         project_root_win = _to_win_path(mirror_dir)
     else:
         project_root_win = _to_win_path(str(repo_root))
 
-    run_env = _prepare_ue_run_env(step_env, ddc_dir, ue_cmd.lower().endswith(".exe"))
-    # Single city step enters the script directly; chained city steps run through run_ue_steps.py --in-unreal
-    # so multiple Shuangjin actions share ONE warm UnrealEditor-Cmd boot cleanly.
-    if city and not chained_city:
-        path_type = PureWindowsPath if ue_cmd.lower().endswith(".exe") else Path
-        # UE interprets backslash escapes in -ExecutePythonScript (e.g. a tab before tools).
-        exec_arg = (path_type(project_root_win) / rel_steps).as_posix()
-    else:
-        raw_steps_arg = args.steps if chained_city else rel_steps
-        exec_arg = f"tools/ue_import/run_ue_steps.py --in-unreal --steps {raw_steps_arg}"
+    windows = ue_cmd.lower().endswith(".exe")
+    run_env = _prepare_ue_run_env(step_env, ddc_dir, windows)
+    exec_arg = _python_script_arg(
+        args.steps if chained_city else rel_steps,
+        rel_steps,
+        project_root_win,
+        windows=windows,
+        single_city=bool(city) and not chained_city,
+    )
     rc = _invoke_ue_process(
         ue_cmd,
         project_root_win,
@@ -525,11 +576,7 @@ def _run_launcher(args: argparse.Namespace) -> int:
     if rc != 0:
         return rc
     if use_mirror and mirror_dir and args.pull_paths:
-        return subprocess.run(
-            [_resolve_bash_bin(), str(sync_script), "pull", "--worktree", str(repo_root), "--mirror", mirror_dir, "--paths", args.pull_paths],
-            stdin=subprocess.DEVNULL,
-            check=False,
-        ).returncode
+        return _sync_mirror(repo_root, "pull", mirror_dir, "--paths", args.pull_paths)
     return 0
 
 
