@@ -363,6 +363,10 @@ FMurimConfigValidationResult MurimConfigValidator::ValidateHeroCameraConfig(FMur
 	RequireFiniteRange(C.CloseFollowHeightCm, 120.0, 170.0, TEXT("HeroCamera.CloseFollowHeightCm"), Result);
 	RequireFiniteRange(C.FadeStartCm, 50.0, 150.0, TEXT("HeroCamera.FadeStartCm"), Result);
 	RequireFiniteRange(C.FadeEndCm, 20.0, 90.0, TEXT("HeroCamera.FadeEndCm"), Result);
+	if (C.FadeEndCm >= C.FadeStartCm)
+	{
+		FailWithWarning(Result, TEXT("HeroCamera.FadeEndCm"));
+	}
 	RequireFiniteRange(C.FollowLateralLagSec, 0.0, 0.2, TEXT("HeroCamera.FollowLateralLagSec"), Result);
 	RequireFiniteRange(C.FollowVerticalLagSec, 0.0, 0.4, TEXT("HeroCamera.FollowVerticalLagSec"), Result);
 	RequireFiniteRange(C.RecenterWaitSec, 1.5, 5.0, TEXT("HeroCamera.RecenterWaitSec"), Result);

@@ -20,7 +20,7 @@ enum class EMurimCityData : uint8
 };
 
 /**
- * Bounded UTF-8 JSON loader for Content/Data/*.json (<= 64 KiB, schemaVersion == 1, finite values).
+ * Bounded UTF-8 JSON loader for Content/Data JSON files (<= 64 KiB, schemaVersion == 1, finite values).
  * Logs a single structured warning without local paths on error and falls back to compiled defaults.
  */
 UCLASS()

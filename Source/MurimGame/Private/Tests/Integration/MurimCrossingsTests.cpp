@@ -29,6 +29,9 @@
 #include "NiagaraSystem.h"
 #include "MurimCrossingsValidator.h"
 #include "Scalability.h"
+#if WITH_EDITOR
+#include "StaticMeshCompiler.h"
+#endif
 #include "Tests/MurimCityDataScope.h"
 #include "World/MurimDoorActor.h"
 #include "World/MurimDoorRegistrySubsystem.h"
@@ -88,6 +91,12 @@ struct FScopedCrossingsWorld
 		    GEngine->LoadMap(*Context, FURL(nullptr, MurimAssetPaths::CrossingsMap, TRAVEL_Absolute), nullptr, Error);
 		FWorldDelegates::OnWorldInitializedActors.Remove(Handle);
 		World = bLoaded ? Context->World() : nullptr;
+#if WITH_EDITOR
+		if (World)
+		{
+			FStaticMeshCompilingManager::Get().FinishAllCompilation();
+		}
+#endif
 		return World != nullptr;
 	}
 
@@ -369,18 +378,62 @@ bool FMurimCrossingsAtmosphereTest::RunTest(const FString& Parameters)
 	}
 
 	const FString Scratch = FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("Automation"), TEXT("BadAtmosphere.json"));
-	const TCHAR* const BadFiles[] = {TEXT("{\"schemaVersion\":1,\"states\":{\"base\":{},\"day\":{\"sunLuxx\":4}}}"),
-	                                 TEXT("{\"schemaVersion\":1,\"states\":{\"base\":{},\"noon\":{\"sunLux\":4}}}"),
-	                                 TEXT("{\"schemaVersion\":1,\"states\":{\"base\":{},\"day\":{\"sunLux\":900}}}"),
-	                                 TEXT("{\"schemaVersion\":1,\"states\":{\"base\":{\"shadowGain\":[1,1]}}}"),
-	                                 TEXT("{\"schemaVersion\":1,\"states\":{\"base\":{\"shadowLift\":[0,0,0.020000001]}}}"),
-	                                 TEXT("{\"schemaVersion\":1,\"states\":{\"base\":{},\"day\":{\"evMin\":3,\"evMax\":1}}}"),
-	                                 TEXT("{\"schemaVersion\":1,\"morning\":[0.4,0.3],\"states\":{\"base\":{}}}"),
-	                                 TEXT("{\"schemaVersion\":2,\"states\":{\"base\":{}}}"),
-	                                 TEXT("{\"schemaVersion\":1,\"states\":{\"base\":{},\"rain\":3}}"),
-	                                 TEXT("{\"schemaVersion\":1,\"morning\":0.3,\"states\":{\"base\":{}}}"),
-	                                 TEXT("{\"schemaVersion\":1,\"mornings\":[0.3,0.4],\"states\":{\"base\":{}}}"),
-	                                 TEXT("{\"schemaVersion\":1,\"states\":{}}")};
+	const FString MissingPath =
+	    FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("Automation"), TEXT("MissingAtmosphere_T33.json"));
+	IFileManager::Get().Delete(*MissingPath, false, true);
+	TestFalse(TEXT("A missing profile file is rejected"), FProfile::LoadFromFile(MissingPath, Profile, Error));
+	TestFalse(TEXT("A missing profile stays inactive"), Profile.bActive);
+	TestFalse(TEXT("A missing profile populates error detail"), Error.IsEmpty());
+
+	// Empty and oversized (> 64 KiB cap) files must be rejected whole.
+	FFileHelper::SaveStringToFile(TEXT(""), *Scratch);
+	TestFalse(TEXT("An empty profile file is rejected"), FProfile::LoadFromFile(Scratch, Profile, Error));
+	TestFalse(TEXT("An empty profile stays inactive"), Profile.bActive);
+	{
+		FString Oversized = TEXT("{\"schemaVersion\":1,\"states\":{\"base\":{}}}");
+		Oversized.Reserve(static_cast<int32>(MurimConfigLimits::MaxJsonFileBytes) + 128);
+		while (Oversized.Len() <= static_cast<int32>(MurimConfigLimits::MaxJsonFileBytes) + 64)
+		{
+			Oversized += TEXT("                                                                ");
+		}
+		FFileHelper::SaveStringToFile(Oversized, *Scratch);
+		TestFalse(TEXT("An oversized profile file is rejected"), FProfile::LoadFromFile(Scratch, Profile, Error));
+		TestFalse(TEXT("An oversized profile stays inactive"), Profile.bActive);
+	}
+
+	const TCHAR* const BadFiles[] = {
+	    TEXT("{not valid json"),
+	    TEXT("{\"schemaVersion\":1,\"states\":{\"base\":{},\"day\":{\"sunLuxx\":4}}}"),
+	    TEXT("{\"schemaVersion\":1,\"states\":{\"base\":{},\"noon\":{\"sunLux\":4}}}"),
+	    TEXT("{\"schemaVersion\":1,\"states\":{\"base\":{},\"day\":{\"sunLux\":900}}}"),
+	    TEXT("{\"schemaVersion\":1,\"states\":{\"base\":{},\"day\":{\"sunLux\":-0.001}}}"),
+	    TEXT("{\"schemaVersion\":1,\"states\":{\"base\":{\"sunSourceAngleDeg\":0.09}}}"),
+	    TEXT("{\"schemaVersion\":1,\"states\":{\"base\":{\"fogFalloff\":0.0005}}}"),
+	    TEXT("{\"schemaVersion\":1,\"states\":{\"base\":{\"fogSunExponent\":1.99}}}"),
+	    TEXT("{\"schemaVersion\":1,\"states\":{\"base\":{\"volumeDistanceCm\":2999}}}"),
+	    TEXT("{\"schemaVersion\":1,\"states\":{\"base\":{\"shadowGain\":[0.49,1,1]}}}"),
+	    TEXT("{\"schemaVersion\":1,\"states\":{\"base\":{\"shadowGain\":[1,1]}}}"),
+	    TEXT("{\"schemaVersion\":1,\"states\":{\"base\":{\"shadowGain\":[1,1,1,1]}}}"),
+	    TEXT("{\"schemaVersion\":1,\"states\":{\"base\":{\"shadowLift\":[0,0,0.020000001]}}}"),
+	    TEXT("{\"schemaVersion\":1,\"states\":{\"base\":{\"sunLux\":\"5\"}}}"),
+	    TEXT("{\"schemaVersion\":1,\"states\":{\"base\":{\"sunLux\":true}}}"),
+	    TEXT("{\"schemaVersion\":1,\"states\":{\"base\":{\"sunLux\":null}}}"),
+	    TEXT("{\"schemaVersion\":1,\"states\":{\"base\":{\"sunColor\":1.0}}}"),
+	    TEXT("{\"schemaVersion\":1,\"states\":{\"base\":{\"sunColor\":[1,\"bad\",1]}}}"),
+	    TEXT("{\"schemaVersion\":1,\"states\":{\"base\":{},\"day\":{\"evMin\":3,\"evMax\":1}}}"),
+	    TEXT("{\"schemaVersion\":1,\"morning\":[0.4,0.3],\"states\":{\"base\":{}}}"),
+	    TEXT("{\"schemaVersion\":1,\"morning\":[0.259,0.35],\"states\":{\"base\":{}}}"),
+	    TEXT("{\"schemaVersion\":1,\"morning\":[0.30,0.451],\"states\":{\"base\":{}}}"),
+	    TEXT("{\"schemaVersion\":1,\"morning\":[0.32,0.32],\"states\":{\"base\":{}}}"),
+	    TEXT("{\"schemaVersion\":1,\"morning\":[0.30],\"states\":{\"base\":{}}}"),
+	    TEXT("{\"schemaVersion\":1,\"morning\":[0.28,0.34,0.40],\"states\":{\"base\":{}}}"),
+	    TEXT("{\"schemaVersion\":1,\"morning\":[\"bad\",0.34],\"states\":{\"base\":{}}}"),
+	    TEXT("{\"schemaVersion\":2,\"states\":{\"base\":{}}}"),
+	    TEXT("{\"schemaVersion\":1,\"states\":{\"base\":{},\"rain\":3}}"),
+	    TEXT("{\"schemaVersion\":1,\"states\":{\"base\":[]}}"),
+	    TEXT("{\"schemaVersion\":1,\"morning\":0.3,\"states\":{\"base\":{}}}"),
+	    TEXT("{\"schemaVersion\":1,\"mornings\":[0.3,0.4],\"states\":{\"base\":{}}}"),
+	    TEXT("{\"schemaVersion\":1,\"states\":{}}")};
 	// Every faulty file below differs from this one by a single mistake.
 	FFileHelper::SaveStringToFile(TEXT("{\"schemaVersion\":1,\"states\":{\"base\":{}}}"), *Scratch);
 	TestTrue(TEXT("The smallest valid profile loads"), FProfile::LoadFromFile(Scratch, Profile, Error));
@@ -389,6 +442,103 @@ bool FMurimCrossingsAtmosphereTest::RunTest(const FString& Parameters)
 	FFileHelper::SaveStringToFile(TEXT("{\"schemaVersion\":1,\"states\":{\"base\":{\"shadowLift\":[0,0.01,0.02]}}}"), *Scratch);
 	TestTrue(TEXT("Shadow lift accepts both inclusive endpoints"), FProfile::LoadFromFile(Scratch, Profile, Error));
 	TestEqual(TEXT("Maximum blue lift survives parsing"), Profile.States[0][0].ShadowLift[2], 0.02f);
+
+	// Valid morning boundaries (0.26..0.45 inclusive) and interior values.
+	FFileHelper::SaveStringToFile(TEXT("{\"schemaVersion\":1,\"morning\":[0.26,0.45],\"states\":{\"base\":{}}}"),
+	                              *Scratch);
+	TestTrue(TEXT("Morning accepts exact inclusive bounds 0.26..0.45"), FProfile::LoadFromFile(Scratch, Profile, Error));
+	TestEqual(TEXT("MorningStart parses 0.26"), Profile.MorningStart, 0.26f, 1e-6f);
+	TestEqual(TEXT("MorningEnd parses 0.45"), Profile.MorningEnd, 0.45f, 1e-6f);
+	FFileHelper::SaveStringToFile(TEXT("{\"schemaVersion\":1,\"morning\":[0.30,0.38],\"states\":{\"base\":{}}}"),
+	                              *Scratch);
+	TestTrue(TEXT("Morning accepts interior bounds 0.30..0.38"), FProfile::LoadFromFile(Scratch, Profile, Error));
+	TestEqual(TEXT("MorningStart parses 0.30"), Profile.MorningStart, 0.30f, 1e-6f);
+	TestEqual(TEXT("MorningEnd parses 0.38"), Profile.MorningEnd, 0.38f, 1e-6f);
+
+	// 4-tier override precedence: base < phase < weather < phase.weather, plus Evaluate blend/clamp edge cases.
+	const TCHAR* const LayeredJson =
+	    TEXT("{\"schemaVersion\":1,\"states\":{")
+	    TEXT("\"base\":{\"sunLux\":10.0,\"fogDensity\":0.01,\"bloom\":0.2,\"saturation\":0.8},")
+	    TEXT("\"dawn\":{\"sunLux\":6.0,\"fogDensity\":0.02,\"bloom\":0.4},")
+	    TEXT("\"dusk\":{\"sunLux\":4.0},")
+	    TEXT("\"night\":{\"sunLux\":0.0},")
+	    TEXT("\"mist\":{\"fogDensity\":0.03,\"bloom\":0.5},")
+	    TEXT("\"rain\":{\"fogDensity\":0.05,\"bloom\":0.6},")
+	    TEXT("\"snow\":{\"fogDensity\":0.08,\"bloom\":0.7},")
+	    TEXT("\"dawn.rain\":{\"bloom\":0.9}")
+	    TEXT("}}");
+	FFileHelper::SaveStringToFile(LayeredJson, *Scratch);
+	FProfile Layered;
+	TestTrue(TEXT("Layered 4-tier profile loads"), FProfile::LoadFromFile(Scratch, Layered, Error));
+	const int32 DayIdx = static_cast<int32>(FProfile::EPhase::Day);
+	const int32 DawnIdx = static_cast<int32>(FProfile::EPhase::Dawn);
+	const int32 ClearIdx = static_cast<int32>(FProfile::EWeather::Clear);
+	const int32 MistIdx = static_cast<int32>(FProfile::EWeather::Mist);
+	const int32 SnowIdx = static_cast<int32>(FProfile::EWeather::Snow);
+	TestEqual(TEXT("Tier 1 base applies to day.clear sunLux"), Layered.States[DayIdx][ClearIdx].SunLux, 10.0f, 1e-5f);
+	TestEqual(TEXT("Tier 2 phase overrides base sunLux"), Layered.States[DawnIdx][ClearIdx].SunLux, 6.0f, 1e-5f);
+	TestEqual(TEXT("Tier 2 phase overrides base bloom"), Layered.States[DawnIdx][ClearIdx].Bloom, 0.4f, 1e-5f);
+	TestEqual(TEXT("Tier 3 weather overrides phase fogDensity"), Layered.States[DawnIdx][Rain].FogDensity, 0.05f, 1e-5f);
+	TestEqual(TEXT("Tier 4 phase.weather overrides weather bloom"), Layered.States[DawnIdx][Rain].Bloom, 0.9f, 1e-5f);
+	TestEqual(TEXT("Unoverridden base field survives all 4 tiers"), Layered.States[DawnIdx][Rain].Saturation, 0.8f,
+	          1e-5f);
+
+	// Evaluate: Rain + Snow > 1.0 normalization.
+	{
+		FMurimMpcParameterSnapshot BothFall;
+		BothFall.CloudCoverage = 0.5f;
+		BothFall.RainIntensity = 0.8f;
+		BothFall.SnowIntensity = 0.8f;
+		const FMurimAirState Norm = Layered.Evaluate(Noon, BothFall);
+		TestEqual(TEXT("Rain+Snow>1 normalizes fogDensity to 50/50 Rain/Snow"), Norm.FogDensity,
+		          0.5f * (Layered.States[DayIdx][Rain].FogDensity + Layered.States[DayIdx][SnowIdx].FogDensity), 1e-5f);
+		TestEqual(TEXT("Rain+Snow>1 normalizes bloom to 50/50 Rain/Snow"), Norm.Bloom,
+		          0.5f * (Layered.States[DayIdx][Rain].Bloom + Layered.States[DayIdx][SnowIdx].Bloom), 1e-5f);
+	}
+	// Evaluate: CloudCoverage, RainIntensity, and SnowIntensity clamping.
+	{
+		FMurimMpcParameterSnapshot LowClamp;
+		LowClamp.CloudCoverage = -0.5f;
+		LowClamp.RainIntensity = -0.3f;
+		LowClamp.SnowIntensity = -0.2f;
+		TestEqual(TEXT("Negative cloud/rain/snow clamp to pure Clear"), Layered.Evaluate(Noon, LowClamp).FogDensity,
+		          Layered.States[DayIdx][ClearIdx].FogDensity, 1e-5f);
+		FMurimMpcParameterSnapshot HighCloud;
+		HighCloud.CloudCoverage = 1.5f;
+		TestEqual(TEXT("CloudCoverage > 1 clamps to pure Mist"), Layered.Evaluate(Noon, HighCloud).FogDensity,
+		          Layered.States[DayIdx][MistIdx].FogDensity, 1e-5f);
+		FMurimMpcParameterSnapshot HighSnow;
+		HighSnow.SnowIntensity = 2.0f;
+		TestEqual(TEXT("SnowIntensity > 1 clamps to pure Snow"), Layered.Evaluate(Noon, HighSnow).FogDensity,
+		          Layered.States[DayIdx][SnowIdx].FogDensity, 1e-5f);
+		FMurimMpcParameterSnapshot MistSnow;
+		MistSnow.CloudCoverage = 1.0f;
+		MistSnow.SnowIntensity = 0.4f;
+		TestEqual(TEXT("Partial snow with overcast blends Mist and Snow"), Layered.Evaluate(Noon, MistSnow).FogDensity,
+		          0.6f * Layered.States[DayIdx][MistIdx].FogDensity + 0.4f * Layered.States[DayIdx][SnowIdx].FogDensity,
+		          1e-5f);
+	}
+	// Evaluate: Zero phase weights and multi-phase + multi-weather blends.
+	{
+		const FMurimPhaseWeights ZeroPhase{0.0f, 0.0f, 0.0f, 0.0f};
+		FMurimMpcParameterSnapshot Dry;
+		const FMurimAirState ZeroAir = Layered.Evaluate(ZeroPhase, Dry);
+		TestEqual(TEXT("Zero phase weights produce zero sunLux"), ZeroAir.SunLux, 0.0f, 1e-6f);
+		TestEqual(TEXT("Zero phase weights produce zero fogDensity"), ZeroAir.FogDensity, 0.0f, 1e-6f);
+
+		const FMurimPhaseWeights EqualPhases{0.25f, 0.25f, 0.25f, 0.25f};
+		TestEqual(TEXT("Equal 4-phase Clear blend averages sunLux"), Layered.Evaluate(EqualPhases, Dry).SunLux,
+		          0.25f * (10.0f + 6.0f + 4.0f + 0.0f), 1e-5f);
+
+		const FMurimPhaseWeights DawnNight{0.0f, 0.4f, 0.0f, 0.6f};
+		FMurimMpcParameterSnapshot Sleet;
+		Sleet.RainIntensity = 0.5f;
+		Sleet.SnowIntensity = 0.5f;
+		const float ExpectedBloom = 0.4f * (0.5f * 0.9f + 0.5f * 0.7f) + 0.6f * (0.5f * 0.6f + 0.5f * 0.7f);
+		TestEqual(TEXT("Multi-phase Rain+Snow blend computes exact weighted bloom"),
+		          Layered.Evaluate(DawnNight, Sleet).Bloom, ExpectedBloom, 1e-5f);
+	}
+
 	for (const TCHAR* Text : BadFiles)
 	{
 		FFileHelper::SaveStringToFile(Text, *Scratch);

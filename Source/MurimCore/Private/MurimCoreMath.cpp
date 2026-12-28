@@ -61,6 +61,10 @@ constexpr double GSineLut256[GLutSize] = {
 
 double MurimCoreMath::Clamp(double Value, double MinValue, double MaxValue)
 {
+	if (FMath::IsNaN(Value))
+	{
+		return MinValue;
+	}
 	if (Value < MinValue)
 	{
 		return MinValue;
@@ -250,7 +254,7 @@ void MurimCoreMath::DirectionToYawPitchDeg(const FMurimVec3& Dir, double& OutYaw
 FMurimVec2 MurimCoreMath::Normalize2D(double X, double Y, double FallbackX, double FallbackY)
 {
 	const double LenSq = X * X + Y * Y;
-	if (LenSq <= 1e-12)
+	if (!IsFiniteDouble(LenSq) || LenSq <= 1e-12)
 	{
 		return FMurimVec2{FallbackX, FallbackY};
 	}
@@ -261,7 +265,7 @@ FMurimVec2 MurimCoreMath::Normalize2D(double X, double Y, double FallbackX, doub
 FMurimVec3 MurimCoreMath::Normalize3D(double X, double Y, double Z, double FallbackZ)
 {
 	const double LenSq = X * X + Y * Y + Z * Z;
-	if (LenSq <= 1e-12)
+	if (!IsFiniteDouble(LenSq) || LenSq <= 1e-12)
 	{
 		return FMurimVec3{0.0, 0.0, FallbackZ};
 	}
