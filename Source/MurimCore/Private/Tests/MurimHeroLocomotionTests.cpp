@@ -332,6 +332,46 @@ bool FMurimHeroTorsoTest::RunTest(const FString& Parameters)
 	return !HasAnyErrors();
 }
 
+// T-CORE-23: A sharp corner costs a walk part of its pace for a moment. The turn itself begins on the first step.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroCornerPaceTest, "Murim.Core.Hero.T_CORE_23_SlowsRoundACornerAtAWalk",
+                                 GMurimHeroMoveTestFlags)
+bool FMurimHeroCornerPaceTest::RunTest(const FString& Parameters)
+{
+	for (const double Dt : TimeSteps)
+	{
+		for (const double Turn : {-180.0, -90.0, 20.0, 90.0, 180.0})
+		{
+			FFlatRun Run(Dt);
+			Run.Run(GaitIntent(EMurimHeroGait::Walk), 1.0);
+			const double Set = Run.Model.GetSetSpeedCmPerSec(EMurimHeroGait::Walk);
+			Run.Step(GaitIntent(EMurimHeroGait::Walk, Turn));
+			const double First = AngleApart(Run.Model.GetMotion().FacingYawDeg, 0.0);
+			double Slowest = Set;
+			double HardestStop = 0.0;
+			double Before = Run.Model.GetMotion().SpeedCmPerSec;
+			for (double Time = Dt; Time < 0.8; Time += Dt)
+			{
+				Run.Step(GaitIntent(EMurimHeroGait::Walk, Turn));
+				const double Now = Run.Model.GetMotion().SpeedCmPerSec;
+				HardestStop = FMath::Max(HardestStop, FMath::Abs(Now - Before) / Dt);
+				Slowest = FMath::Min(Slowest, Now);
+				Before = Now;
+			}
+			const FString Case = At(
+			    *FString::Printf(TEXT("T-CORE-23 a walk turned %.0f: %.1f deg on the first step, %.0f cm/s at least"),
+			                     Turn, First, Slowest),
+			    Dt);
+			const bool bSharp = FMath::Abs(Turn) > 60.0;
+			TestTrue(Case + TEXT(": answers at once"), First > 0.0);
+			TestTrue(Case + TEXT(": slows for a sharp corner and only there"),
+			         bSharp ? Slowest < 0.9 * Set && Slowest >= 0.55 * Set : Slowest >= Set - 0.01);
+			TestTrue(Case + TEXT(": without a jerk"), HardestStop <= 3.01 * Set);
+			TestTrue(Case + TEXT(": is back at its pace"), Near(Before, Set, 1.0));
+		}
+	}
+	return !HasAnyErrors();
+}
+
 // T-CORE-23: A reversed key while starting, stopping or already pivoting always ends with the hero going that way.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroReverseKeyTest, "Murim.Core.Hero.T_CORE_23_ReversedKeyIsNeverLost",
                                  GMurimHeroMoveTestFlags)

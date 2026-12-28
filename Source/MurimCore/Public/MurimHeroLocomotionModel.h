@@ -117,6 +117,8 @@ private:
 
 	void StepGround(double DeltaSeconds);
 	double SliceSeconds(double RemainingSec) const;
+	bool TurnsAtAWalk() const;
+	void StepTurnPace(double DeltaSeconds);
 	void Integrate(double DeltaSeconds);
 	void FinishSlice();
 	void TurnLegs(double DeltaSeconds);
@@ -151,6 +153,7 @@ private:
 	double TravelYawDeg = 0.0; // Where the body goes. The legs face the same way except while pivoting or landing
 	double FacingYawDeg = 0.0;
 	double TorsoLeadDeg = 0.0;
+	double TurnPace = 1.0; // Of the set speed, while she walks round a sharp corner
 
 	bool bWantsMove = false;
 	double WantedYawDeg = 0.0;

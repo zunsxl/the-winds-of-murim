@@ -23,6 +23,11 @@ constexpr double PivotCancelDeg = 75.0;     // The player has gone back to the o
 constexpr double PivotFaceBrakeShare = 0.5; // The hips start round this far into the braking
 constexpr double PivotFaceDriveShare = 0.3; // and are round this far into the drive
 constexpr double SameSpeedCmPerSec = 2.0;
+constexpr double SlowsInTurn = 0.4;  // Share of a walk's pace that a sharp turn costs for a moment
+constexpr double EasyTurnDeg = 30.0; // Left to turn. Up to here she keeps her pace
+constexpr double SharpTurnDeg = 90.0;
+constexpr double SlowsForTurnPerSec = 3.0;
+constexpr double LeavesTurnPerSec = 2.0;
 constexpr double SameTreadShare = 0.08; // Smaller changes of a measured tread are noise
 constexpr double ShortHopSec = 0.08;    // Leaving the ground for less than this needs no landing
 constexpr double HeldShare = 0.4;       // Below this share of the wanted speed the way is blocked
@@ -306,6 +311,8 @@ void FMurimHeroLocomotionModel::LeaveGround(bool bJumped)
 	if (Drive != EDrive::Air)
 	{
 		const FMurimVec2 Direction = DirectionOf(TravelYawDeg);
+		SpeedCmPerSec *= TurnPace; // She flies on as fast as she went
+		TurnPace = 1.0;
 		AirVelocity = FMurimVec2{Direction.X * SpeedCmPerSec, Direction.Y * SpeedCmPerSec};
 		TakeOffSpeed = SpeedCmPerSec;
 		if (!bJumped)
@@ -579,15 +586,37 @@ double FMurimHeroLocomotionModel::SliceSeconds(double RemainingSec) const
 		if (TurnSec > 1.0e-6)
 		{
 			Seconds = FMath::Min(Seconds, TurnSec);
-			Seconds = Ramp.GetRemainingSec() > TinySec ? FMath::Min(Seconds, TurnSliceSec) : Seconds;
+			const bool bChangesPace = Ramp.GetRemainingSec() > TinySec || TurnsAtAWalk() || TurnPace < 1.0;
+			Seconds = bChangesPace ? FMath::Min(Seconds, TurnSliceSec) : Seconds;
 		}
 	}
 	return Seconds;
 }
 
+bool FMurimHeroLocomotionModel::TurnsAtAWalk() const
+{
+	return bWantsMove && Drive == EDrive::Steady && WantedGait == EMurimHeroGait::Walk && !bStairs;
+}
+
+/** Nobody walks round a sharp corner at full pace. The turn itself starts at once, only the way ahead gets shorter. */
+void FMurimHeroLocomotionModel::StepTurnPace(double DeltaSeconds)
+{
+	double Wanted = 1.0;
+	if (TurnsAtAWalk())
+	{
+		const double LeftDeg = FMath::Abs(MurimCoreMath::ShortestAngleDeltaDeg(TravelYawDeg, WantedYawDeg));
+		Wanted -= SlowsInTurn * MurimCoreMath::Smoothstep01((LeftDeg - EasyTurnDeg) / (SharpTurnDeg - EasyTurnDeg));
+	}
+	const double PerSec = Wanted < TurnPace ? SlowsForTurnPerSec : LeavesTurnPerSec;
+	TurnPace = MurimCoreMath::MoveTowards(TurnPace, Wanted, PerSec * DeltaSeconds);
+}
+
 void FMurimHeroLocomotionModel::Integrate(double DeltaSeconds)
 {
-	const double Distance = Ramp.DistanceTo(Ramp.ElapsedSec + DeltaSeconds) - Ramp.DistanceTo(Ramp.ElapsedSec);
+	const double ByRamp = Ramp.DistanceTo(Ramp.ElapsedSec + DeltaSeconds) - Ramp.DistanceTo(Ramp.ElapsedSec);
+	const double PaceBefore = TurnPace;
+	StepTurnPace(DeltaSeconds);
+	const double Distance = ByRamp * 0.5 * (PaceBefore + TurnPace);
 	const double FromYaw = TravelYawDeg;
 	TurnLegs(DeltaSeconds);
 	const double Turned = MurimCoreMath::ShortestAngleDeltaDeg(FromYaw, TravelYawDeg);
@@ -595,7 +624,7 @@ void FMurimHeroLocomotionModel::Integrate(double DeltaSeconds)
 	const double Chord = Distance * ChordShare(Turned);
 	StepTravelCm.X += Along.X * Chord;
 	StepTravelCm.Y += Along.Y * Chord;
-	StepStride += bSettling ? Distance * SettlePerCm : StrideForDistance(Distance, Distance / DeltaSeconds);
+	StepStride += bSettling ? ByRamp * SettlePerCm : StrideForDistance(Distance, Distance / DeltaSeconds);
 
 	Ramp.ElapsedSec += DeltaSeconds;
 	SpeedCmPerSec = Ramp.GetSpeed();
@@ -823,7 +852,7 @@ void FMurimHeroLocomotionModel::Publish(double DeltaSeconds)
 {
 	const bool bAir = Drive == EDrive::Air;
 	const bool bStill = !bAir && IsStanding();
-	const double Speed = bStill ? 0.0 : SpeedCmPerSec;
+	const double Speed = bStill ? 0.0 : bAir ? SpeedCmPerSec : SpeedCmPerSec * TurnPace;
 	const FMurimVec2 Direction = DirectionOf(TravelYawDeg);
 	const EMurimHeroPhase Phase = CurrentPhase();
 	Motion.PhaseTimeSec = Phase == Motion.Phase ? Motion.PhaseTimeSec + DeltaSeconds : 0.0;

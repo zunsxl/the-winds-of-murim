@@ -10,9 +10,12 @@ struct FMurimHeroFootGoal
 	FMurimHeroPrint Print; // Only the ball and the yaw are used. The clip supplies the lean
 	FVector Normal = FVector::UpVector;
 	double LiftCm = 0.0;
-	double Load = 1.0;    // How far the hips must come down for this foot. A foot in mid swing asks for nothing
-	double Hold = 0.0;    // 0 leaves the foot to the clip, as in the air. 1 is fully placed
-	double StaySec = 0.0; // How much longer a planted foot means to stand
+	FVector RollCm =
+	    FVector::ZeroVector; // Of a sole that rolls over its heel or its toes, on top of that. The place stays the same
+	double TipDeg = 0.0;     // Of a step that no clip has: the heel comes up first and the toes come down last
+	double Load = 1.0;       // How far the hips must come down for this foot. A foot in mid swing asks for nothing
+	double Hold = 0.0;       // 0 leaves the foot to the clip, as in the air. 1 is fully placed
+	double StaySec = 0.0;    // How much longer a planted foot means to stand
 	FVector LandCm = FVector::ZeroVector; // Where a swinging foot comes down, and how soon
 	double LandSec = -1.0;                // Negative when it is not on its way down
 	// Height of the ground the foot in the air is over just now: under its ball and toes, and under its heel. World.
@@ -45,7 +48,12 @@ struct FMurimHeroFeetInput
 	double Dt = 0.0;
 	FVector RootCm = FVector::ZeroVector; // The hero's feet
 	double FacingYawDeg = 0.0;
+	double LeadDeg = 40.0;   // How much further she is known to turn. Her torso shows it
+	bool bGoesRound = false; // A walk, whose turns take more than one step
 	FVector2D VelocityCmPerSec = FVector2D::ZeroVector;
+	double SlowsFromCmPerSec = 0.0; // She slows down to a walk: from this, to that, for so long by now
+	double SlowsToCmPerSec = 0.0;
+	double SlowsSec = -1.0;
 	double StopLeftSec = -1.0;     // Time until a stop is complete, or negative when not stopping
 	FMurimHeroPrint PosedPrint[2]; // Where the last pose left each foot
 	bool bOutOfReach[2] = {false, false};
@@ -106,6 +114,8 @@ private:
 		double CatchLength = 0.2;
 		double CatchArcCm = 0.0;
 		double CatchFromCm = 0.0;
+		double CatchTipDeg = 0.0;
+		double Coast = 0.0;                   // Share of the body's speed it keeps as such a step begins
 		FVector HeldCm = FVector::ZeroVector; // Chosen foothold on broken ground
 		FVector HeldAimCm = FVector::ZeroVector;
 		bool bHeld = false;
@@ -143,6 +153,7 @@ private:
 		double ClosingCmPerSec = 0.0;           // How fast that runs out
 		double ExtraLiftCm = 0.0;
 		double ExtraLiftSpeed = 0.0;
+		double ExtraShare = 1.0; // Of that, what the end of the swing leaves
 		double LastOverCm = 0.0; // Above the ground under it, one step ago
 		double ArcCm = 0.0;      // Height from the clip or the quick step, without what the ground adds
 		double ArcOffsetCm = 0.0;
@@ -175,12 +186,21 @@ private:
 	/** Took its step at rest already, and she has not moved since. */
 	bool HasSettled(const FFoot& Foot, const FVector& AimCm) const;
 	bool ShouldLetGo(FFoot& Foot, const FMurimHeroFeetInput& Input, int32 Side) const;
+	FVector StrikesAt(const FFoot& Foot, const FMurimHeroFeetInput& Input, const FMurimHeroFootPlan& Plan) const;
+	double LowEnoughCm(const FMurimHeroFootPlan& Plan, double WentCm) const;
 	bool FinishStrike(FFoot& Foot, const FMurimHeroFeetInput& Input, int32 Side, const IMurimHeroFloor& Floor) const;
 	void StepAir(FFoot& Foot, const FMurimHeroFeetInput& Input, int32 Side) const;
 	void StepPlanted(FFoot& Foot, const FMurimHeroFeetInput& Input, const FMurimHeroFootPlan& Plan) const;
 	double ReachIn(double Sec) const;
 	FHold Retarget(FFoot& Foot, const FHold& Found, double LeftSec) const;
-	void Travel(FFoot& Foot, const FHold& Hold, const FVector2D& ByClip, double LeftSec, double Dt) const;
+	/** Gives back the share of the way that was left which the foot has gone. */
+	double Travel(FFoot& Foot, const FHold& Hold, const FVector2D& ByClip, double LeftSec, double Dt) const;
+	void SwingRound(FFoot& Foot, const FMurimHeroFeetInput& Input) const;
+	void BeginSwing(FFoot& Foot) const;
+	FHold ChooseLanding(FFoot& Foot, const FMurimHeroFeetInput& Input, const FMurimHeroFootPlan& Plan,
+	                    const IMurimHeroFloor& Floor) const;
+	void SwingAside(FFoot& Foot, const FMurimHeroFootPlan& Plan, const FHold& Hold, double FacingYawDeg,
+	                double Left) const;
 	void StepSwing(FFoot& Foot, const FMurimHeroFeetInput& Input, const FMurimHeroFootPlan& Plan,
 	               const IMurimHeroFloor& Floor) const;
 	static bool IsThere(const FMurimHeroPrint& Print, const FHold& Hold, double YawDeg);
@@ -201,6 +221,9 @@ private:
 	void RaiseOverGround(FFoot& Foot, double Share, double Dt) const;
 	bool IsAskedToMove(int32 Side, double FacingYawDeg) const;
 	double ErrorAtRest(const FMurimHeroFeetInput& Input, const FMurimHeroFootPlan& Plan, int32 Side);
+	void Roll(FFoot& Foot, const FMurimHeroFootPlan& Plan, const FMurimHeroFeetInput& Input) const;
+	int32 FootToMove(const FMurimHeroFeetInput& Input, const FMurimHeroScore& Score, const IMurimHeroFloor& Floor);
+	void TipOver(FFoot& Foot, const FVector& Aim, const IMurimHeroFloor& Floor) const;
 	void Correct(const FMurimHeroFeetInput& Input, const FMurimHeroScore& Score, const IMurimHeroFloor& Floor);
 	void Stand(FFoot& Foot) const;
 	void BeginCatch(FFoot& Foot, const FVector& ToCm, double StaySec) const;
@@ -210,6 +233,7 @@ private:
 	void LiftTo(FFoot& Foot, const FMurimHeroFootPlan& Plan, bool bChanged, double Dt) const;
 	/** Normal is the ground the foot last stood on. Uphill the whole step moves ahead, or the hips would have to dive.
 	 */
+	double BendDeg(const FMurimHeroFeetInput& Input, const FMurimHeroFootPlan& Plan) const;
 	FVector AimFor(const FMurimHeroFeetInput& Input, const FMurimHeroFootPlan& Plan,
 	               const FVector& Normal = FVector::UpVector) const;
 	FVector OnTheWay(const FVector& AimCm, const IMurimHeroFloor& Floor) const;
@@ -253,6 +277,8 @@ private:
 	double StillSec = 0.0;  // For how long nothing has moved the body at rest
 	bool bSettling = false; // At rest or about to be
 	bool bStopBegins = false;
+	bool bTurnsOnBall = false;
+	bool bComesToRest = false;             // Within her own step, without a clip for it
 	FVector OtherCm = FVector::ZeroVector; // Where the foot stands that is not being placed
 	double OutwardSign = 1.0;              // To the right for the right foot
 };
@@ -274,9 +300,19 @@ struct FMurimHeroLegSolve
 	{
 		return Leg.LengthCm() * 0.993;
 	}
+	static double StraightCm(const FMurimHeroLeg& Leg)
+	{
+		return Leg.LengthCm() * 0.9995;
+	}
 	/** Leans the heel up until the ankle is this near the hip. False when even that is too far. */
 	static bool LeanToReach(const FMurimHeroLeg& Leg, const FVector& HipCm, const FVector& Normal, double ReachCm,
 	                        FMurimHeroPrint& InOutPrint);
+	/**
+	 * The same for a foot out to the side. There a heel that comes up helps only so far, because the ankle goes forward
+	 * over the toes too. So it goes up step by step until it reaches.
+	 */
+	static bool LeanBesideHer(const FMurimHeroLeg& Leg, const FVector& HipCm, const FVector& Normal, double ReachCm,
+	                          FMurimHeroPrint& InOutPrint);
 	/** Moves thigh, calf and foot in component space, then everything that hangs from them. */
 	static void Apply(const FMurimHeroRig& Rig, const FMurimHeroLeg& Leg, const FTransform& FootTarget,
 	                  const TArray<FTransform>& Local, TArray<FTransform>& InOutComponent);

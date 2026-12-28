@@ -28,6 +28,10 @@ enum class EMurimHeroClip : uint8
 	SprintStopR,
 	PivotL,
 	PivotR,
+	JogStopAirL, // For a foot that is in the air when she stops. It begins with a tenth of a second of the jog
+	JogStopAirR,
+	JogPivotL, // A reversal out of a jog, which has less to catch than the one out of a sprint
+	JogPivotR,
 	TurnL90,
 	TurnR90,
 	TurnL180,
@@ -63,7 +67,7 @@ struct FMurimHeroClipFact
 /** One foot of a loop, measured from the clip. Distances are along the way the hero faces. */
 struct FMurimHeroStep
 {
-	static constexpr int32 Points = 17;
+	static constexpr int32 Points = 33;
 
 	double Strike = 0.0; // 0 to 1
 	double Lift = 0.5;   // After Strike, and may pass 1
@@ -72,6 +76,14 @@ struct FMurimHeroStep
 	double TravelCm = 0.0;                            // Ground covered in one stride
 	TStaticArray<double, Points> Reach{InPlace, 0.0}; // Share of the way to the next strike through the swing
 	TStaticArray<double, Points> ArcCm{InPlace, 0.0}; // Height over the straight line between lift and strike
+	// How far the foot swings off that line, ahead and to the right, and turns away from an even turn, on its way.
+	TStaticArray<FVector2D, Points> AsideCm{InPlace, FVector2D::ZeroVector};
+	TStaticArray<double, Points> AsideDeg{InPlace, 0.0};
+	// How far a sole that rolls from heel to toes is ahead of its place and over the ground, through the contact. In
+	// the swing only what is below the ground.
+	TStaticArray<FVector2D, Points> StandRollCm{InPlace, FVector2D::ZeroVector};
+	TStaticArray<double, Points> SwingRollCm{InPlace, 0.0};
+	bool bLevel = false; // The clip walks on level ground. The curves above are for that
 };
 
 /** Where the feet are through a clip, measured once when it loads. The hero faces +X here. */
@@ -81,11 +93,16 @@ struct FMurimHeroClipFeet
 
 	bool bMeasured = false;
 	TArray<FMurimHeroPrint> Prints[2];
-	TArray<double> TurnDeg; // How far the clip itself has turned the hips. Empty when it does not turn them
+	TArray<double> TurnDeg;    // How far the clip itself has turned the hips. Empty when it does not turn them
+	TArray<double> HipsCm;     // Their height
+	double LowHipsCm = 0.0;    // At its least
+	TArray<double> ReachCm[2]; // From hip to ankle
 	FMurimHeroStep Steps[2];
 
 	FMurimHeroPrint PrintAt(int32 Side, double Time01) const;
 	double TurnAt(double Time01) const;
+	double HipsAt(double Time01) const;
+	double ReachAt(int32 Side, double Time01) const;
 };
 
 /** Clip facts, what is loaded, and what to play when a clip is missing. */

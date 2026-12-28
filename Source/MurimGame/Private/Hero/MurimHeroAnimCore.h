@@ -59,10 +59,18 @@ private:
 	FMurimHeroPoseInput Input;
 	/** The way she faces, without a jump when the movement model changes its mind in one step. */
 	double SteadyFacing(double FacingYawDeg, double Dt);
+	void ReadPlace(const FMurimHeroFrame& Frame);
+	FMurimHeroStance StanceNow(double FacingYawDeg) const;
+	void WatchSlowing(const FMurimHeroMotion& Motion, bool bWalksOn, FMurimHeroFeetInput& Ground);
+	FMurimHeroFeetInput ForFeet(const FMurimHeroMotion& Motion, double LeadDeg);
 
 	FVector LastRootCm = FVector::ZeroVector;
 	double RiseCmPerSec = 0.0; // Of the ground under her, evened out over the steps of a flight
 	double LastFacingDeg = 0.0;
+	double LastLeadDeg = 0.0;
+	double LastSpeed = 0.0;
+	double SlowsFrom = 0.0;
+	double SlowsSec = -1.0;
 	double FacingCarryDeg = 0.0;
 	double FacingCarrySpeed = 0.0;
 	bool bFresh = true;

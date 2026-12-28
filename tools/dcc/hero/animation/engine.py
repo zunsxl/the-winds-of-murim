@@ -34,10 +34,24 @@ class Contact:
     at: tuple                  # world position of the toe joint over the flat foot: x, y, floor height
     yaw: float = 0.            # degrees away from the bind toe-out, positive to her left
     pitch: tuple = ((0., 0.), (.55, 0.), (1., 45.))   # (share of the contact, degrees)
+    bend: tuple = (24., TOE_BEND)   # the ball stays down until the sandal has bent this far, and the most it bends
+    spin: tuple | None = None       # degrees the foot turns on its ball while it stands, as (share of the contact, degrees)
 
     def curve(self):
         u, p = np.array(self.pitch, float).T
         return PchipInterpolator(self.on + u * (self.off - self.on), p)
+
+    def pose(self, sole, t: np.ndarray):
+        """Ankle, foot, toes and toe joint at these times."""
+        pitch = self.curve()(t)
+        if self.spin is None:
+            return foot_pose(sole, self, pitch)
+        u, d = np.array(self.spin, float).T
+        turned = about((0., 0., 1.), PchipInterpolator(self.on + u * (self.off - self.on), d)(t))
+        ankle, foot, toes, ball = foot_pose(sole, self, pitch)
+        pivot = np.asarray(self.at, float) * [1., 1., 0.]  # the toe joint of the flat foot, which stays where it is
+        swing = lambda p: pivot + np.einsum("fij,fj->fi", turned, p - pivot)
+        return swing(ankle), turned @ foot, turned @ toes, swing(ball)
 
 
 def soles(rig: Rig, vertices: np.ndarray) -> dict[str, Sole]:
@@ -59,7 +73,8 @@ def foot_pose(sole: Sole, contact: Contact, pitch: np.ndarray):
     axis = np.array([0., 1., 0.])
     back = about(axis, np.minimum(pitch, 0.))
     up = np.maximum(pitch, 0.)
-    bend = np.where(up < 24., up, 24. + (TOE_BEND - 24.) * (1. - np.exp(-(up - 24.) / (TOE_BEND - 24.))))
+    free, most = contact.bend
+    bend = np.where(up < free, up, free + (most - free) * (1. - np.exp(-(up - free) / (most - free))))
     tip = about(axis, up - bend)
     foot = about(axis, up)
     mul = lambda r, v: np.einsum("fij,j->fi", r, v)
@@ -159,10 +174,12 @@ def align_hinges(rig: Rig, turn: np.ndarray, at: np.ndarray) -> None:
 
 
 def solve_leg(rig: Rig, side: str, turn: np.ndarray, at: np.ndarray, ankle: np.ndarray, foot: np.ndarray, toes: np.ndarray,
-              free: np.ndarray, swing=(.88, .985), own=None, knock=None):
+              free: np.ndarray, swing=(.88, .985), own=None, knock=None, planted=(.985, REACH), aim=None):
     """Two-bone IK. The knee points where the captured thigh faces. A swinging leg (free = 1) never reaches full length.
 
+    `swing` and `planted` hold the share of the leg length where a leg begins to resist stretching and the most it reaches.
     `own` is the share of each frame's own captured knee direction, used where a move has to meet another clip exactly.
+    `aim` is a level direction per frame for the knee to point in, and how far it is followed. A fast turn needs it.
     `knock` is the most a knee may fall inward of the line from hip to ankle, in degrees, as one number or one per frame. Hip,
     ankle and sole do not move."""
     hip = at[:, rig.index[f"thigh_{side}"]]
@@ -171,7 +188,7 @@ def solve_leg(rig: Rig, side: str, turn: np.ndarray, at: np.ndarray, ankle: np.n
     way = ankle - hip
     far = np.linalg.norm(way, axis=1)
     full = a + b
-    reach = (1. - free) * shorten(far, .985 * full, REACH * full) + free * shorten(far, swing[0] * full, swing[1] * full)
+    reach = (1. - free) * shorten(far, planted[0] * full, planted[1] * full) + free * shorten(far, swing[0] * full, swing[1] * full)
     line = way / far[:, None]
     ankle = hip + line * reach[:, None]
     # Where the knee points, fixed in the thigh. Averaged over every bent frame, because a straight knee is only noise.
@@ -188,6 +205,9 @@ def solve_leg(rig: Rig, side: str, turn: np.ndarray, at: np.ndarray, ankle: np.n
         pole = unit(pole * (1. - share) + share * bent / np.maximum(size, 1e-6))
     pole = between(chain, line) @ pole[..., None]
     pole = pole[..., 0]
+    if aim is not None:
+        way, share = aim
+        pole = unit(pole * (1. - share)[:, None] + way * share[:, None])
     pole = unit(pole - (pole * line).sum(1, keepdims=True) * line)
     if knock is not None:
         outward = np.array([0., 1. if side == "l" else -1., 0.])
@@ -242,9 +262,12 @@ def step_over(sole: Sole, landing: Contact, stairs: dict, low, s: np.ndarray, an
 
 
 def feet(rig: Rig, soles_: dict, plan: list[Contact], t: np.ndarray, ankle_guide: dict, foot_guide: dict,
-         clearance: float = 1.2, profile=None, span=(-1e9, 1e9), stairs=None, low=None):
+         clearance: float = 1.2, profile=None, span=(-1e9, 1e9), stairs=None, low=None, fade=None, heel=(0., 0.)):
     """World ankle, foot turn and toe turn for both feet. Guides are callables giving the captured swing in the world.
 
+    `fade` holds the share of a swing over which the foot leaves its last footprint for the captured path, and the share over
+    which it comes down on the next one. Without it both take the whole swing, which lifts a long step on its way.
+    `heel` keeps an arriving heel off the floor: by its first number, or by its second times the way still to go if that is less.
     Outside `span` a swinging foot stays on its guide, so a move leaves and rejoins its neighbours on their own path."""
     result = {}
     for side in "lr":
@@ -256,20 +279,20 @@ def feet(rig: Rig, soles_: dict, plan: list[Contact], t: np.ndarray, ankle_guide
         for c in steps:
             m = (t >= c.on - 1e-9) & (t <= c.off + 1e-9)
             if m.any():
-                ankle[m], foot[m], toes[m], _ = foot_pose(sole, c, c.curve()(t[m]))
+                ankle[m], foot[m], toes[m], _ = c.pose(sole, t[m])
         for a, b in zip(steps, steps[1:]):
             first, last = max(a.off, span[0]), min(b.on, span[1])
             m = (t > first + 1e-9) & (t < last - 1e-9)
             if not m.any() or b.on - a.off < 1e-3:
                 continue
-            ca, cb, e = a.curve(), b.curve(), 2e-3
-            def edge(contact, curve, inside, sign):
-                p0, r0, toe0, _ = foot_pose(sole, contact, curve(np.array([inside, inside + sign * e])))
+            e = 2e-3
+            def edge(contact, inside, sign):
+                p0, r0, toe0, _ = contact.pose(sole, np.array([inside, inside + sign * e]))
                 v = (p0[1] - p0[0]) / (sign * e)
                 w = log(r0[1] @ r0[0].T) / (sign * e)
                 return p0[0], v, r0[0], w, toe0[0]
-            pa, va, ra, wa, ta = edge(a, ca, a.off, -1.)
-            pb, vb, rb, wb, tb = edge(b, cb, b.on, 1.)
+            pa, va, ra, wa, ta = edge(a, a.off, -1.)
+            pb, vb, rb, wb, tb = edge(b, b.on, 1.)
             guide = ankle_guide[side]
             err0, err1 = pa - guide(np.array([a.off]))[0], pb - guide(np.array([b.on]))[0]
             dv0, dv1 = va - rate(guide, a.off), vb - rate(guide, b.on)
@@ -277,7 +300,11 @@ def feet(rig: Rig, soles_: dict, plan: list[Contact], t: np.ndarray, ankle_guide
                 err0, dv0 = 0. * err0, 0. * dv0
             if last < b.on:
                 err1, dv1 = 0. * err1, 0. * dv1
-            ankle[m] += hermite(t[m], first, last, err0, dv0, err1, dv1)
+            if fade is None:
+                ankle[m] += hermite(t[m], first, last, err0, dv0, err1, dv1)
+            else:
+                ankle[m] += (hermite(t[m], first, first + fade[0] * (last - first), err0, dv0, 0. * err0, 0. * dv0)
+                             + hermite(t[m], last - fade[1] * (last - first), last, 0. * err1, 0. * dv1, err1, dv1))
             # Rotation error is measured in the world and faded across the swing the same way.
             g = foot_guide[side]
             g0, g1 = g(np.array([a.off]))[0], g(np.array([b.on]))[0]
@@ -317,6 +344,13 @@ def feet(rig: Rig, soles_: dict, plan: list[Contact], t: np.ndarray, ankle_guide
                 wide = np.maximum.reduce([np.roll(np.pad(need, 3), k)[3:-3] for k in (-2, -1, 0, 1, 2)])
                 kernel = np.array([1., 4., 7., 4., 1.]) / 17.
                 ankle[m, 2] += np.convolve(np.pad(np.maximum(wide, 0.), 2), kernel, "valid") * window ** .25
+            if heel[0]:
+                # Not smoothed: a heel that drops only over its last centimetres lands, one that glides in skims the floor.
+                low_heel = ankle[m] + np.einsum("fij,j->fi", foot[m], sole.heel - sole.ankle)
+                to_go = np.linalg.norm(ankle[m][:, :2] - pb[:2], axis=1)
+                need = b.at[2] + np.minimum(heel[0], heel[1] * to_go) - low_heel[:, 2]
+                late = np.clip((s - .5) / .2, 0., 1.)
+                ankle[m, 2] += .5 * (need + np.sqrt(need ** 2 + .15)) * late * late * (3. - 2. * late) * np.clip(to_go / 4., 0., 1.)
         result[side] = (ankle, foot, toes)
     return result
 

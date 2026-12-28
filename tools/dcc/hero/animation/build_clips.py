@@ -116,6 +116,10 @@ JOINS_AT = [("JogStopL", 0, "Jog", 0., 0.), ("JogStopR", 0, "Jog", .5, 0.), ("Sp
             ("PivotL", -1, "Sprint", 0., -180.), ("PivotR", -1, "Sprint", .5, 180.), ("JogStart", 26, "Jog", .65, 0.),
             ("JogStart", -1, "Jog", 0., 0.), ("SprintStart", 33, "Sprint", .25, 0.), ("SprintStart", -1, "Sprint", 0., 0.),
             ("JumpRise", -1, "Fall", 0., 0.), ("JumpRiseStand", -1, "Fall", 0., 0.)]
+JOINS_AT += [("JogStopAirL", 0, "Jog", .675, 0.), ("JogStopAirR", 0, "Jog", .175, 0.), ("JogStopAirL", 6, "Jog", .825, 0.),
+             ("JogStopAirR", 6, "Jog", .325, 0.), ("JogPivotL", 0, "Jog", .75, 0.), ("JogPivotR", 0, "Jog", .25, 0.),
+             ("JogPivotL", -1, "Jog", 0., -180.), ("JogPivotR", -1, "Jog", .5, 180.), ("JogStopAirL", -1, "Idle", 0., 0.),
+             ("JogStopAirR", -1, "Idle", 0., 0.)]
 JOINS_AT += [(k, key, "Idle", 0., yaw) for k, key, yaw in (
     ("JogStopL", -1, 0.), ("JogStopR", -1, 0.), ("SprintStopL", -1, 0.), ("SprintStopR", -1, 0.), ("Land", -1, 0.), ("IdleShift", 0, 0.),
     ("IdleShift", -1, 0.), ("JogStart", 0, 0.), ("SprintStart", 0, 0.), ("TurnL90", -1, 90.), ("TurnR90", -1, -90.),
