@@ -1,6 +1,6 @@
 # Shuangjin · Working surfaces
 
-[Brief](../../specs/v0.2.22.md#follow-up-study--working-surfaces) · [Controls](../../specs/v0.2.22-technical-spec.md#follow-up-study--working-surfaces) · [Independent readings](readings.md) · [Earlier findings](../shuangjin-crossing-return/closing.md)
+[Handoff and next steps](handoff.md) · [Brief](../../specs/v0.2.22.md#follow-up-study--working-surfaces) · [Controls](../../specs/v0.2.22-technical-spec.md#follow-up-study--working-surfaces) · [Independent readings](readings.md) · [Earlier findings](../shuangjin-crossing-return/closing.md)
 
 **Source study only.** The new art is in the generators and exports. The Unreal packages still show the starting city. The session ended before import, shader compilation, new captures or independent review of the revision. Stages A and B remain open, Stage C is deferred and there is no new approved baseline.
 
