@@ -408,6 +408,36 @@ bool FMurimWeatherContractsT05Test::RunTest(const FString& Parameters)
 	TestTrue(TEXT("T-CORE-05 Overflow InitTOD clamped <= 0.999999999"),
 	         BadCtor.GetSnapshot().TimeOfDay01 <= 0.999999999 && BadCtor.GetSnapshot().TimeOfDay01 >= 0.999999);
 
+	// Invalid Configure with bad SchemaVersion + NaN TOD falls back to defaults & finite TOD
+	BadCtor.Configure(BadCfg, 0ULL, std::numeric_limits<double>::quiet_NaN());
+	TestEqual(TEXT("T-CORE-05 Invalid Configure restores InitialClearTicks == 7200"),
+	          BadCtor.GetConfig().InitialClearTicks, 7200);
+	TestTrue(TEXT("T-CORE-05 Invalid Configure NaN TOD clamped finite"),
+	         FMath::IsFinite(BadCtor.GetSnapshot().TimeOfDay01) && BadCtor.GetSnapshot().TimeOfDay01 >= 0.0);
+
+	// Boundary Configure with negative TOD clamps to 0.0 while preserving custom valid MinHoldTicks
+	FMurimWeatherConfig NegTodCfg;
+	NegTodCfg.MinHoldTicks = 1800;
+	BadCtor.Configure(NegTodCfg, 42ULL, -0.25);
+	TestEqual(TEXT("T-CORE-05 Negative-TOD Configure preserves MinHoldTicks == 1800"), BadCtor.GetConfig().MinHoldTicks,
+	          1800);
+	TestEqual(TEXT("T-CORE-05 Negative-TOD Configure clamps TimeOfDay01 to 0.0"), BadCtor.GetSnapshot().TimeOfDay01,
+	          0.0);
+
+	// ResetToSessionStart edge cases: negative TOD clamps to 0.0, overflow/NaN TOD clamps safely & clears dirty weather
+	BadCtor.ForceWeatherImmediate(EMurimWeatherState::Rain);
+	BadCtor.ResetToSessionStart(0ULL, -1.0);
+	TestEqual(TEXT("T-CORE-05 ResetToSessionStart(0, -1.0) clears weather to Clear"),
+	          static_cast<uint8>(BadCtor.GetCurrentWeather()), static_cast<uint8>(EMurimWeatherState::Clear));
+	TestEqual(TEXT("T-CORE-05 ResetToSessionStart(0, -1.0) clamps TimeOfDay01 to 0.0"),
+	          BadCtor.GetSnapshot().TimeOfDay01, 0.0);
+	BadCtor.ForceWeatherImmediate(EMurimWeatherState::Snow);
+	BadCtor.ResetToSessionStart(99999ULL, 2.5);
+	TestEqual(TEXT("T-CORE-05 ResetToSessionStart(99999, 2.5) clears Snow to Clear"),
+	          static_cast<uint8>(BadCtor.GetCurrentWeather()), static_cast<uint8>(EMurimWeatherState::Clear));
+	TestTrue(TEXT("T-CORE-05 ResetToSessionStart(99999, 2.5) clamps TimeOfDay01 <= 0.999999999"),
+	         BadCtor.GetSnapshot().TimeOfDay01 <= 0.999999999 && BadCtor.GetSnapshot().TimeOfDay01 >= 0.999999);
+
 	// 2. ConfigureForTitleScreen: sets paused=true, resets dirty state, snaps ambient curves to clock TOD
 	FMurimClockModel TitleClock;
 	TitleClock.ConfigureForTitleScreen();
@@ -495,36 +525,32 @@ bool FMurimWeatherContractsT05Test::RunTest(const FString& Parameters)
 		TestEqual(TEXT("T-CORE-06 Year 1 Spring has zero FrostLevel"), Y1Model.GetSnapshot().FrostLevel, 0.0);
 	}
 
-	// Exact PuddleMinWetness (0.25) inclusive boundary: Rain from Wetness=0 reaches exact 0.25 at tick 200 -> PuddleFill > 0
+	// Exact PuddleMinWetness (0.25) inclusive boundary: Rain from Wetness=0 reaches bit-exact 0.25 at tick 64
+	// using a binary-exact power-of-two step (1/256 = 0.00390625) so Wetness == 0.25 with zero float rounding error.
 	{
 		FMurimClockModel PuddleClock;
 		FMurimWeatherConfig PuddleCfg;
-		PuddleCfg.WetnessGainRainPerTick = 0.00125; // exact 200 ticks -> 0.250000
+		PuddleCfg.WetnessGainRainPerTick = 0.00390625; // exact 2^-8; 64 ticks == exact 0.25 in IEEE-754 double
 		PuddleCfg.PuddleMinWetness = 0.25;
+		PuddleCfg.WeatherBlendTicks = 1; // RainIntensity == 1.0 on tick 1 while Wetness starts from 0.0
 		PuddleCfg.InitialClearTicks = 100000;
 		PuddleCfg.MinHoldTicks = 100000;
 		PuddleCfg.MaxHoldTicks = 100000;
 		FMurimWeatherSeasonModel PuddleModel(PuddleCfg, 20260101ULL);
-		PuddleModel.ForceWeatherImmediate(EMurimWeatherState::Rain);
-		PuddleModel.SyncAfterClockOverride(PuddleClock);
-		// Reset wetness/puddles to exact 0 via Clear then blend immediately to Rain with 0 wetness
-		PuddleModel.ForceWeatherImmediate(EMurimWeatherState::Clear);
 		PuddleModel.ForceWeatherTransition(EMurimWeatherState::Rain);
-		// Fast blend (WeatherBlendTicks = 1) so RainIntensity == 1.0 on tick 1 while Wetness starts from 0.0
-		PuddleCfg.WeatherBlendTicks = 1;
-		PuddleModel.Configure(PuddleCfg, 20260101ULL);
-		PuddleModel.ForceWeatherTransition(EMurimWeatherState::Rain);
-		for (int32 T = 1; T <= 199; ++T)
+		for (int32 T = 1; T <= 63; ++T)
 		{
 			PuddleClock.AdvanceByTicks(1ULL);
 			PuddleModel.Update(PuddleClock, 1ULL);
 		}
-		TestEqual(TEXT("T-CORE-11 At tick 199 (Wetness < 0.25), PuddleFill is still 0"),
+		TestEqual(TEXT("T-CORE-11 At tick 63 (Wetness < 0.25), PuddleFill is still 0"),
 		          PuddleModel.GetSnapshot().PuddleFill, 0.0);
 		PuddleClock.AdvanceByTicks(1ULL);
 		PuddleModel.Update(PuddleClock, 1ULL);
-		TestTrue(TEXT("T-CORE-11 At tick 200 (exact Wetness == PuddleMinWetness 0.25), PuddleFill begins rising"),
-		         PuddleModel.GetSnapshot().Wetness >= 0.25 - 1e-12 && PuddleModel.GetSnapshot().PuddleFill > 0.0);
+		TestEqual(TEXT("T-CORE-11 At tick 64, Wetness equals exact 0.25"), PuddleModel.GetSnapshot().Wetness, 0.25,
+		          0.0);
+		TestTrue(TEXT("T-CORE-11 At exact Wetness == PuddleMinWetness (0.25), PuddleFill begins rising"),
+		         PuddleModel.GetSnapshot().PuddleFill > 0.0);
 	}
 
 	// 4. AdvanceForPassTime(0), non-multiple remainder (250 & 37), Update underflow guard & paused with Ticks > 0

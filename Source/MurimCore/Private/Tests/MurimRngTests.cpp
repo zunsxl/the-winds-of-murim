@@ -52,7 +52,7 @@ bool FMurimRngSplitMixGoldenTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("State wraps to exact 0ULL"), MaxRng.GetState(), uint64(0ULL));
 	TestEqual(TEXT("Zero post-increment state hashes to 0ULL"), ZeroStateDraw, uint64(0ULL));
 
-	// 4. Reset rewinds deterministically and distinct seeds diverge immediately.
+	// 4. Reset rewinds deterministically on default, 0ULL, and UINT64_MAX seeds; distinct seeds diverge immediately.
 	DefaultRng.Reset(20260101ULL);
 	FMurimRng FreshRng(20260101ULL);
 	TestEqual(TEXT("Reset restores exact state"), DefaultRng.GetState(), FreshRng.GetState());
@@ -60,6 +60,11 @@ bool FMurimRngSplitMixGoldenTest::RunTest(const FString& Parameters)
 	{
 		TestEqual(TEXT("Reset replays identical stream"), DefaultRng.NextUInt64(), FreshRng.NextUInt64());
 	}
+	DefaultRng.Reset(0ULL);
+	TestEqual(TEXT("Reset(0ULL) matches fresh zero-seeded RNG"), DefaultRng.NextUInt64(), FMurimRng(0ULL).NextUInt64());
+	DefaultRng.Reset(MaxU64);
+	TestEqual(TEXT("Reset(UINT64_MAX) matches fresh max-seeded RNG"), DefaultRng.NextUInt64(),
+	          FMurimRng(MaxU64).NextUInt64());
 
 	FMurimRng SeedA(1ULL);
 	FMurimRng SeedB(2ULL);
@@ -103,13 +108,19 @@ bool FMurimRngDoubleAndIntRangeTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("NextDouble01 spans lower quartile"), bSawLow);
 	TestTrue(TEXT("NextDouble01 spans upper quartile"), bSawHigh);
 
-	// Determinism replay on default seed.
+	// Determinism replay on default seed, plus UINT64_MAX & exact zero-hash edge cases.
 	FMurimRng DblReplayA(20260101ULL);
 	FMurimRng DblReplayB(20260101ULL);
 	for (int32 Step = 0; Step < 16; ++Step)
 	{
 		TestEqual(TEXT("NextDouble01 deterministic replay"), DblReplayA.NextDouble01(), DblReplayB.NextDouble01(), 0.0);
 	}
+	FMurimRng ZeroHashDblRng(0ULL - MurimRngTests::GSplitMixIncrement);
+	TestEqual(TEXT("NextDouble01 zero-hash state yields exact 0.0"), ZeroHashDblRng.NextDouble01(), 0.0, 0.0);
+	FMurimRng MaxSeedDblRng(std::numeric_limits<uint64>::max());
+	const double MaxSeedVal = MaxSeedDblRng.NextDouble01();
+	TestTrue(TEXT("NextDouble01 UINT64_MAX seed finite and in [0, 1)"),
+	         FMath::IsFinite(MaxSeedVal) && MaxSeedVal >= 0.0 && MaxSeedVal < 1.0);
 
 	// 2. NextIntRange degenerate (Min == Max) and inverted (Max < Min) return MinInclusive without advancing state.
 	FMurimRng EdgeRng(20260101ULL);

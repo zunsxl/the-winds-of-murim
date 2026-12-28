@@ -815,8 +815,11 @@ bool FMurimHeroContractsT26Test::RunTest(const FString& Parameters)
 	GuardCfg.JumpAirTimeSec = 0.5;
 	Model.Configure(GuardCfg);
 	TestEqual(TEXT("T-CORE-26 Zero JumpHeightCm gives 0 Gravity"), Model.GetGravityCmPerSec2(), 0.0);
+	FMurimHeroLocomotionModel ZeroJumpCtor(GuardCfg);
+	TestEqual(TEXT("T-CORE-26 Zero-jump ctor stores JumpHeightCm == 0"), ZeroJumpCtor.GetConfig().JumpHeightCm, 0.0);
+	TestEqual(TEXT("T-CORE-26 Zero-jump ctor gives 0 Gravity"), ZeroJumpCtor.GetGravityCmPerSec2(), 0.0);
 
-	// PivotMinAngleDeg boundary: 119 deg turns smoothly (no pivot), exact 120 deg and 130 deg enter Pivot
+	// PivotMinAngleDeg boundary: 119 deg turns smoothly (no pivot), 120.5 deg (just above 120 deg) and 130 deg enter Pivot
 	{
 		const auto CheckAnglePivot = [&](double TargetYawDeg) -> EMurimHeroPhase
 		{

@@ -1298,6 +1298,32 @@ bool FMurimHeroCameraContractsT31Test::RunTest(const FString& Parameters)
 	TestEqual(TEXT("T-CORE-31 Configure re-clamps Options.DistanceScale to 1.10"), Cam.GetOptions().DistanceScale, 1.10);
 	TestEqual(TEXT("T-CORE-31 Configure updates Pose.FovDeg"), Cam.GetPose().FovDeg, 80.0);
 
+	// Distinct boundary config (max-lag / max-sprint-distance) and inverted-range edge config via Configure and ctor
+	FMurimHeroCameraConfig MaxLagCfg;
+	MaxLagCfg.FollowLateralLagSec = 0.20;
+	MaxLagCfg.Sprint.DistanceCm = 500.0;
+	MaxLagCfg.FovDeg = 68.0;
+	Cam.Configure(MaxLagCfg);
+	TestEqual(TEXT("T-CORE-31 Boundary Configure updates GetConfig FollowLateralLagSec"),
+	          Cam.GetConfig().FollowLateralLagSec, 0.20);
+	TestEqual(TEXT("T-CORE-31 Boundary Configure updates GetConfig Sprint.DistanceCm"),
+	          Cam.GetConfig().Sprint.DistanceCm, 500.0);
+	TestEqual(TEXT("T-CORE-31 Boundary Configure updates GetConfig FovDeg"), Cam.GetConfig().FovDeg, 68.0);
+
+	FMurimHeroCameraConfig InvertedRangeCfg;
+	InvertedRangeCfg.MinFovDeg = 95.0;
+	InvertedRangeCfg.MaxFovDeg = 60.0;
+	FMurimHeroCameraModel InvertedCtorCam(InvertedRangeCfg);
+	TestEqual(TEXT("T-CORE-31 Inverted-range ctor stores GetConfig MinFovDeg"), InvertedCtorCam.GetConfig().MinFovDeg,
+	          95.0);
+	TestEqual(TEXT("T-CORE-31 Inverted-range ctor stores GetConfig MaxFovDeg"), InvertedCtorCam.GetConfig().MaxFovDeg,
+	          60.0);
+	InvertedCtorCam.Configure(MaxLagCfg);
+	InvertedCtorCam.Configure(InvertedRangeCfg);
+	TestTrue(TEXT("T-CORE-31 Inverted-range Configure keeps finite clamped Options.FovDeg"),
+	         FMath::IsFinite(InvertedCtorCam.GetOptions().FovDeg) &&
+	             InvertedCtorCam.GetOptions().FovDeg == 95.0);
+
 	// SetOptions lower/upper/NaN/Inf clamps
 	FMurimHeroCameraModel OptCam;
 	FMurimHeroCameraOptions LowOpt;
@@ -1481,10 +1507,16 @@ bool FMurimHeroCameraContractsT31Test::RunTest(const FString& Parameters)
 		const FMurimHeroCameraPose& Pulled = Rig.Model.CommitResolved(90.0, 90.0);
 		TestTrue(TEXT("T-CORE-31 CommitResolved sets bPulledIn true"), Pulled.bPulledIn);
 
-		// Close view raises AsksUsualView true, clearing returns it to false
+		// Close view raises AsksUsualView true, clearing naturally or via Snap returns it to false
 		Rig.ClearCm = 90.0;
 		Rig.Run(0.5);
 		TestTrue(TEXT("T-CORE-31 AsksUsualView true when close-up raised"), Rig.Model.AsksUsualView());
+		Rig.ClearCm = 1.0e6;
+		Rig.Run(4.0);
+		TestFalse(TEXT("T-CORE-31 AsksUsualView clears after wall opens back up"), Rig.Model.AsksUsualView());
+		Rig.ClearCm = 90.0;
+		Rig.Run(0.5);
+		TestTrue(TEXT("T-CORE-31 AsksUsualView re-engages on second close-up"), Rig.Model.AsksUsualView());
 		// Snap clears closeness/bHeld/nudge while keeping options
 		Rig.Model.Snap(Rig.Input.FeetCm, 0.0);
 		TestFalse(TEXT("T-CORE-31 Snap clears AsksUsualView"), Rig.Model.AsksUsualView());

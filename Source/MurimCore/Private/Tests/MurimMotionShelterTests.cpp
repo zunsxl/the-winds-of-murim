@@ -191,7 +191,7 @@ bool FMurimMotionContractsT18Test::RunTest(const FString& Parameters)
 	TestEqual(TEXT("T-CORE-18 Config ctor preserves RopeSagCm"), CustomModel.GetConfig().RopeSagCm, 24.0);
 	TestEqual(TEXT("T-CORE-18 Config ctor starts zero PhaseSec"), CustomModel.GetSnapshot().PhaseSec, 0.0);
 
-	// Advance state, then Configure with invalid config -> resets both config and snapshot
+	// Advance state, then Configure with valid custom config and 2 distinct invalid configs -> validates & resets state
 	CustomModel.StepLive(100, 0.5, 0.05, 0.9, 0.8, true, false);
 	FMurimMotionConfig BadSchemaCfg;
 	BadSchemaCfg.SchemaVersion = 2;
@@ -202,6 +202,25 @@ bool FMurimMotionContractsT18Test::RunTest(const FString& Parameters)
 	TestEqual(TEXT("T-CORE-18 Configure resets PhaseSec"), CustomModel.GetSnapshot().PhaseSec, 0.0);
 	TestEqual(TEXT("T-CORE-18 Configure resets Runoff01"), CustomModel.GetSnapshot().Runoff01, 0.0);
 	TestEqual(TEXT("T-CORE-18 Configure resets Gust012[0]"), CustomModel.GetSnapshot().Gust012[0], 0.0);
+
+	// Happy-path Configure applies valid custom config cleanly
+	CustomModel.Configure(CustomCfg);
+	TestEqual(TEXT("T-CORE-18 Valid Configure applies CycleSec == 60"), CustomModel.GetConfig().CycleSec, 60.0);
+	TestEqual(TEXT("T-CORE-18 Valid Configure applies RopeSagCm == 24"), CustomModel.GetConfig().RopeSagCm, 24.0);
+
+	// Second distinct invalid Configure (non-finite RopeSagCm) falls back to compiled defaults
+	FMurimMotionConfig NanRopeCfg = CustomCfg;
+	NanRopeCfg.RopeSagCm = std::numeric_limits<double>::quiet_NaN();
+	CustomModel.Configure(NanRopeCfg);
+	TestEqual(TEXT("T-CORE-18 NaN RopeSagCm Configure falls back RopeSagCm == 18"), CustomModel.GetConfig().RopeSagCm,
+	          18.0);
+	TestEqual(TEXT("T-CORE-18 NaN RopeSagCm Configure falls back CycleSec == 120"), CustomModel.GetConfig().CycleSec,
+	          120.0);
+
+	// Idempotent Reset on clean default state preserves zero snapshot
+	CustomModel.Reset();
+	TestEqual(TEXT("T-CORE-18 Idempotent Reset keeps PhaseSec == 0"), CustomModel.GetSnapshot().PhaseSec, 0.0);
+	TestEqual(TEXT("T-CORE-18 Idempotent Reset keeps Runoff01 == 0"), CustomModel.GetSnapshot().Runoff01, 0.0);
 
 	// Invalid config via config ctor also resets cleanly
 	FMurimMotionModel BadCtorModel(BadSchemaCfg);
@@ -632,13 +651,16 @@ bool FMurimShelterGridContractsT18Test::RunTest(const FString& Parameters)
 		          FMurimShelterGrid::QueryRawArrays(Boxes, MixedCells, OnlyBadIndices, 0.0, 0.0, 500.0));
 	}
 
-	// 6. Reset clears a built grid completely
+	// 6. Reset clears a built grid completely and is idempotent on an already-empty grid
 	Grid.Reset();
 	TestFalse(TEXT("T-CORE-18 Reset invalidates grid"), Grid.IsValidCompleteGrid());
 	TestTrue(TEXT("T-CORE-18 Reset clears Boxes"), Grid.GetBoxes().IsEmpty());
 	TestTrue(TEXT("T-CORE-18 Reset clears Cells"), Grid.GetCells().IsEmpty());
 	TestTrue(TEXT("T-CORE-18 Reset clears Indices"), Grid.GetIndices().IsEmpty());
 	TestFalse(TEXT("T-CORE-18 Post-reset IsPointSheltered false"), Grid.IsPointSheltered(0.0, 0.0, 500.0));
+	Grid.Reset();
+	TestFalse(TEXT("T-CORE-18 Idempotent Reset on empty grid remains invalid"), Grid.IsValidCompleteGrid());
+	TestTrue(TEXT("T-CORE-18 Idempotent Reset keeps Boxes empty"), Grid.GetBoxes().IsEmpty());
 
 	return !HasAnyErrors();
 }

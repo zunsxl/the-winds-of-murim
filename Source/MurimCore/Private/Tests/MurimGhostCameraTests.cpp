@@ -299,6 +299,22 @@ bool FMurimGhostCameraContractsTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("T-CORE-09 Invalid WheelStepFactor resets GetCameraConfig WheelStepFactor"),
 	          CustomModel.GetCameraConfig().WheelStepFactor, 1.20);
 
+	// Second distinct invalid BoundsConfig edge case (NaN SoftClampMarginCm falls back to default 800)
+	FMurimShuangjinBoundsConfig NanBounds;
+	NanBounds.SoftClampMarginCm = Nan;
+	CustomModel.Configure(CustomCam, NanBounds);
+	TestEqual(TEXT("T-CORE-09 NaN SoftClampMarginCm falls back GetBoundsConfig margin to 800"),
+	          CustomModel.GetBoundsConfig().SoftClampMarginCm, 800.0);
+	TestEqual(TEXT("T-CORE-09 Valid CamConfig preserved alongside fallback BoundsConfig"),
+	          CustomModel.GetCameraConfig().DefaultBaseFlightSpeedCmPerSec, 900.0);
+
+	// Invalid-args constructor falls back both CamConfig and BoundsConfig to defaults
+	FMurimGhostCameraModel BadCtorModel(BadCam, NanBounds);
+	TestEqual(TEXT("T-CORE-09 Invalid ctor CamConfig falls back to 600"),
+	          BadCtorModel.GetCameraConfig().DefaultBaseFlightSpeedCmPerSec, 600.0);
+	TestEqual(TEXT("T-CORE-09 Invalid ctor BoundsConfig falls back to 800"),
+	          BadCtorModel.GetBoundsConfig().SoftClampMarginCm, 800.0);
+
 	// CommitResolvedPose happy path + 2 distinct edge cases (out-of-bounds clamp, NaN/yaw-wrap & transition cancel)
 	CustomModel.RequestHomeTransition();
 	CustomModel.CommitResolvedPose(FMurimVec3{1000.0, 2000.0, 800.0}, 120.0, -15.0, true);
@@ -569,9 +585,15 @@ bool FMurimGhostCameraContractsTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("T-CORE-09 Sub-threshold noise keeps HomeTransition active"), WrapHome.GetPose().bInHomeTransition);
 	const double MidYaw = WrapHome.GetPose().YawDeg;
 	TestTrue(TEXT("T-CORE-09 HomeTransition yaw wraps shortest path 350->12"), MidYaw >= 350.0 || MidYaw <= 12.0);
-	// ResetMotion cancels active HomeTransition
+	// ResetMotion cancels active HomeTransition and is idempotent at rest while preserving pose
+	const FMurimVec3 PreResetPos = WrapHome.GetPose().PositionCm;
 	WrapHome.ResetMotion();
 	TestFalse(TEXT("T-CORE-13 ResetMotion cancels active HomeTransition"), WrapHome.GetPose().bInHomeTransition);
+	WrapHome.ResetMotion();
+	TestFalse(TEXT("T-CORE-13 Idempotent ResetMotion at rest stays non-transitioning"),
+	          WrapHome.GetPose().bInHomeTransition);
+	TestEqual(TEXT("T-CORE-13 Idempotent ResetMotion preserves Position X"), WrapHome.GetPose().PositionCm.X,
+	          PreResetPos.X);
 
 	// 9. EvaluateTitleDrift: full 48s period, negative time, NaN time, and OutPitchDeg check
 	FMurimVec3 Pos0, Pos48, PosNeg12, Pos36, PosNan;

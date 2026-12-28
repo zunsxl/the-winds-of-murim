@@ -155,6 +155,12 @@ bool FMurimDistrictContractsT16Test::RunTest(const FString& Parameters)
 	TestEqual(TEXT("T-CORE-16 Invalid Configure falls back to 150 cm"), CustomModel.GetConfig().DistrictHysteresisCm,
 	          150.0);
 
+	FMurimDistrictsConfig NegHystCfg = FMurimDistrictsConfig::MakeCompiledDefaults();
+	NegHystCfg.DistrictHysteresisCm = -50.0;
+	CustomModel.Configure(NegHystCfg);
+	TestEqual(TEXT("T-CORE-16 Negative hysteresis Configure falls back to 150 cm"),
+	          CustomModel.GetConfig().DistrictHysteresisCm, 150.0);
+
 	// 3. Exact +-150 cm X-axis and Y-axis hysteresis boundaries
 	FMurimDistrictModel Hyst;
 	// X-axis: D1 [-25500, -8000] <-> D2 [-8000, 6500]
@@ -522,8 +528,23 @@ bool FMurimDoorContractsT17Test::RunTest(const FString& Parameters)
 	TestTrue(TEXT("T-CORE-17 Invalid Configure restores default 165 cm slide"),
 	         FMath::IsNearlyEqual(Single.GetCurrentSlideOffsetCm(), 165.0, 1e-6));
 
-	// Invalid enum variant in ctor & Configure falls back to Variants[0] (SingleHinged: 105 deg yaw, 0 cm slide)
+	// Second distinct invalid Configure (ClearWidthCm out of range + out-of-range variant) resets cleanly
 	const EMurimDoorVariant BadVariant = static_cast<EMurimDoorVariant>(99);
+	FMurimDoorConfig BadWidthCfg;
+	BadWidthCfg.Variants[0].ClearWidthCm = 10.0;
+	Single.Configure(BadVariant, BadWidthCfg);
+	TestEqual(TEXT("T-CORE-17 Out-of-range Configure variant stored"), static_cast<uint8>(Single.GetVariant()),
+	          static_cast<uint8>(99));
+	TestTrue(TEXT("T-CORE-17 Out-of-range Configure resets to Closed"), Single.IsFullyClosed());
+	Single.SetTargetState(EMurimDoorTargetState::Open);
+	for (int32 S = 0; S < 10; ++S)
+	{
+		Single.Step(0.10, false);
+	}
+	TestTrue(TEXT("T-CORE-17 Invalid ClearWidth Configure falls back to 105 deg yaw"),
+	         FMath::IsNearlyEqual(Single.GetCurrentYawOffsetDeg(), 105.0, 1e-6));
+
+	// Invalid enum variant in ctor falls back to Variants[0] (SingleHinged: 105 deg yaw, 0 cm slide)
 	FMurimDoorConfig BadCtorCfg;
 	BadCtorCfg.Variants[0].ClearWidthCm = 100.0; // invalid < 160 -> resets to defaults
 	FMurimDoorStateModel BadEnumDoor(BadVariant, BadCtorCfg);

@@ -113,7 +113,7 @@ struct FMurimScopedSettingsAndCvarGuard
 	FMurimHeroUserSettings SavedHero;
 	bool bHasSavedUserSettings = false;
 	bool bSavedPlaytestIniIsolated = false;
-	FString SavedPlaytestIniRelativePath;
+	FString SavedGameUserSettingsIni;
 	bool bSavedScreenMessages = true;
 	uint32 SavedResX = 0;
 	uint32 SavedResY = 0;
@@ -126,7 +126,7 @@ struct FMurimScopedSettingsAndCvarGuard
 	{
 #if !UE_BUILD_SHIPPING
 		bSavedPlaytestIniIsolated = UMurimUserSettings::IsPlaytestIniIsolated();
-		SavedPlaytestIniRelativePath = UMurimUserSettings::GetPlaytestIniRelativePath();
+		SavedGameUserSettingsIni = GGameUserSettingsIni;
 #endif
 		if (const UMurimUserSettings* Settings = UMurimUserSettings::Get())
 		{
@@ -190,14 +190,9 @@ struct FMurimScopedSettingsAndCvarGuard
 				UMurimUserSettings::ClearPlaytestIniOverrideForTest();
 			}
 		}
-		else if (!SavedPlaytestIniRelativePath.IsEmpty() &&
-		         UMurimUserSettings::GetPlaytestIniRelativePath() != SavedPlaytestIniRelativePath)
+		else if (!SavedGameUserSettingsIni.IsEmpty() && GGameUserSettingsIni != SavedGameUserSettingsIni)
 		{
-			FString ResolvedPriorIni;
-			if (UMurimUserSettings::ValidatePlaytestIniRelativePath(SavedPlaytestIniRelativePath, ResolvedPriorIni))
-			{
-				UMurimUserSettings::SetPlaytestIniOverrideForTest(ResolvedPriorIni);
-			}
+			UMurimUserSettings::SetPlaytestIniOverrideForTest(SavedGameUserSettingsIni);
 		}
 #endif
 		if (bHasSavedUserSettings)

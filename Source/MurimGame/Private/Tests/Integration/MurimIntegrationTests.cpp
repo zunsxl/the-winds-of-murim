@@ -2784,6 +2784,13 @@ void VerifyLandscapeSamplersShared(FAutomationTestBase& Test, const TCHAR* TestT
 			                              TestTag, CompiledSamplers),
 			              CompiledSamplers <= 14);
 		}
+		else if (!FApp::CanEverRender())
+		{
+			Test.AddInfo(FString::Printf(
+			    TEXT("%s M_MurimShuangjinLandscape compiled-sampler check skipped headless (-nullrhi); authored "
+			         "sampler limit (%d <= 14) still enforced."),
+			    TestTag, EstimatedSamplers));
+		}
 	}
 }
 #endif
