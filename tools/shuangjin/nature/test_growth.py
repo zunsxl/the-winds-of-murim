@@ -125,7 +125,7 @@ class GroundTests(unittest.TestCase):
                 if m.name.startswith("SM_Grass_Patch"):
                     # The large patch plants the edge of the shore path from nearly two metres away. Trimmed to 3 m it left the
                     # path bare. Its size gives it no distance field, see import_assets.distance_field_scale.
-                    self.assertLessEqual(np.ptp(np.vstack(m.v), axis=0).max(), 3.75 if m.name.endswith("B") else 3.0)
+                    self.assertLessEqual(np.ptp(np.vstack(m.v), axis=0).max(), 4.3 if m.name.endswith("B") else 3.0)
 
     def test_open_ground_grass_has_slender_blades_and_reaches_its_margin(self):
         # Radius that holds 95 % of the clump: that of the first city, and the most the clumps beside the orchard rill allow.

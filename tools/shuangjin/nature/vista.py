@@ -87,8 +87,7 @@ def buttress(u, v, rng, sides=6):
 
 
 # Joint sets of the high rock: direction (east, south, up), spacing and depth in metres.
-JOINTS = (((.86, .31, .16), 390, 104), ((-.35, .88, .14), 450, 112), ((.62, -.60, .15), 235, 46), ((-.86, -.30, .10), 158, 20),
-          ((.24, .88, .10), 118, 10))
+JOINTS = (((.86, .31, .16), 390, 66), ((-.35, .88, .14), 450, 70), ((.62, -.60, .15), 235, 30), ((-.86, -.30, .10), 158, 14))
 
 
 def folds(q):
@@ -112,12 +111,9 @@ def strata(e, s, h, on):
     return on * (20 * hold * np.sin(t) + folds(q))
 
 
-def _massif(crests, x, y, dx=0., dy=0., foot=.9):
+def _massif(crests, x, y, dx=0., dy=0., foot=.9, power=.80):
     """Height of one group of crests, each with three lower shoulders that lean on it and have faces of their own."""
     ridge = np.zeros_like(x, dtype=float)
-    # Both groups face the city across the line of the crest, so the notches run mostly east and west.
-    cut = lambda ew, sn, seed: np.clip(1 - np.abs(noise3(p2(x / ew + .4 * y / sn, y / sn, seed), seed)) / .34, 0, 1)  # noqa: E731
-    notch = cut(520, 96, 191) + .4 * cut(260, 45, 192)
     for k, (ce, cs, width, length, rise, skew) in enumerate(crests):
         rng = np.random.default_rng((1660, len(crests), k))
         v = (y + dy - cs) / length
@@ -128,9 +124,7 @@ def _massif(crests, x, y, dx=0., dy=0., foot=.9):
             # A shoulder is little steeper than the crest it leans on. Scaled down whole it stood out as a needle.
             t = np.clip(tall - .74 * steep * buttress(u - pu, v - pv, rng), 0, 1)
             # Steep in the rock and slack in the scree. The foot runs out into the woods farther in some places than others.
-            # The crest itself is a short horn, broken by notches that cut right through it. Seen against the sky it is all there is.
-            horn = .040 * np.exp((t - tall) / .07) - .058 * smooth(tall - .42, tall - .10, t) * notch
-            ridge = np.maximum(ridge, rise * np.maximum(t + horn, 0) ** (1.04 + foot * smooth(.52, .04, t)))
+            ridge = np.maximum(ridge, rise * t ** (power + foot * smooth(.42, .04, t)))
     return ridge
 
 
@@ -161,8 +155,12 @@ def coastal_spurs(e, s, h, land, r):
         # along the contour but hardly down a steep face, and hangs from the crest like the folds of a curtain.
         bare = _massif(crests, x, y)
         q = lambda a, b, c: np.stack([x / a, y / b, bare / c], -1)  # noqa: E731
-        ridge = _massif(crests, x, y, 40 * fbm3(q(340, 390, 230), 3, 163), 42 * fbm3(q(480, 360, 260), 3, 164), .9 + .8 * fbm3(q(210, 230, 170), 2, 166))
-        keep[use] = np.maximum(h[use], ridge * weight[use] * (.95 + .07 * ridged3(q(195, 250, 160), 2, 165)))
+        # Only the summits keep the noise of the plan. There is no face above them to hang from, and it breaks the skyline.
+        top = smooth(.60, .86, _massif([(*c[:4], 1., c[5]) for c in crests], x, y))
+        bend = lambda a, b, c, seed: fbm3(q(a, b, c), 3, seed) * (1 - top) + fbm3(p2(x / a, y / b), 3, seed) * top  # noqa: E731
+        ridge = _massif(crests, x, y, 88 * bend(340, 390, 230, 163), 96 * bend(480, 360, 260, 164), .9 + .8 * fbm3(q(210, 230, 170), 2, 166))
+        ribs = ridged3(q(195, 250, 160), 2, 165) * .4 * (1 - top) + ridged3(p2(x / 195, y / 250), 3, 165) * top
+        keep[use] = np.maximum(h[use], ridge * weight[use] * (.90 + .17 * ribs))
     return keep
 
 
@@ -614,7 +612,8 @@ def weather_crags(v, col, weight, peak):
     rough = fbm3(beds / [190, 170, 130], 2, 303)
     face = noise3(beds / [130, 120, 84], 304)
     chip = ridged3(beds / [96, 90, 78], 1, 305)
-    relief = 9 * np.tanh(2.7 * rough) + 7 * np.tanh(2.8 * face) + 15 * (chip - .60)
+    grain = ridged3(beds / [40, 36, 30], 2, 306)                            # small breaks. They show on the skyline, hardly on a face
+    relief = 9 * np.tanh(2.7 * rough) + 7 * np.tanh(2.8 * face) + 15 * (chip - .60) + 22 * (grain - .60)
     # Give the pointed eastern summit one broken shoulder. Keep the high point of every tile fixed.
     head = peak[2] - v[:, 2]
     ledge = (x > 0) * np.exp(-((head - 51) / 56) ** 2) * smooth(62, -35, v[:, 1] - peak[1])

@@ -236,9 +236,10 @@ def _skirt(m, K, vigour, h, width, each):
            age=rng.uniform(.15, .8, n), segs=2, depth=_drop(P))
 
 
-# Which draw of each clump to use. Chosen on the city's own placements for leaf in the first metre beside the paths and least on them.
-STAND = {"SM_Grass_Tall_A": 16, "SM_Grass_Tall_B": 12, "SM_Grass_Mid_A": 24, "SM_Grass_Mid_B": 16, "SM_Grass_Short_A": 18, "SM_Grass_Short_B": 5,
-         "SM_Grass_Turf_A": 8, "SM_Grass_Turf_B": 4, "SM_Grass_Patch_A": 10, "SM_Grass_Patch_B": 0}
+# Which draw of each clump to use. Chosen on the city's own placements for leaf along the margin of the shore path as its two survey
+# cameras see it, and least of it over the flags.
+STAND = {"SM_Grass_Tall_A": 16, "SM_Grass_Tall_B": 12, "SM_Grass_Mid_A": 76, "SM_Grass_Mid_B": 100, "SM_Grass_Short_A": 123, "SM_Grass_Short_B": 157,
+         "SM_Grass_Turf_A": 8, "SM_Grass_Turf_B": 4, "SM_Grass_Patch_A": 10, "SM_Grass_Patch_B": 24}
 
 
 def grass():
@@ -260,7 +261,7 @@ def grass():
             ("SM_Grass_Turf_A", 1.24, 1.12, .16, 58, 1, .0062, 120, G["short"], (.29, .19), 0, 5, .62),
             ("SM_Grass_Turf_B", 1.18, 1.06, .20, 54, 1, .0064, 112, G["short"], (.30, .24), 0, 5, .62),
             ("SM_Grass_Patch_A", 1.17, 1.06, .44, 54, 2, .0080, 128, G["short"], (.42, .46), 4, 6, .50),
-            ("SM_Grass_Patch_B", 1.36, 1.24, .46, 66, 2, .0080, 144, G["short"], (.42, .46), 5, 6, .22)):
+            ("SM_Grass_Patch_B", 1.52, 1.40, .46, 66, 2, .0080, 144, G["short"], (.42, .46), 5, 6, .22)):
         m = Flora(name, STAND.get(name, 0))
         sward(m, rx, ry, h, crowns, each, width=width, fans=fans, cells=cells, fan=fan, seeds=seeds, reach=1.16, power=.52, gap=1.3, fade=fade)
         tufts(m, _scatter(m.np, weeds, rx * .8, ry * .8), G["weed"], "Grass_Blade", (.10 + .08 * h, .09 + .08 * h), lean=.7, age=(.1, .5), wind=.35, bank=True)
