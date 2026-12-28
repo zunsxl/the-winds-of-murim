@@ -228,5 +228,50 @@ class TestDccCacheResolution(unittest.TestCase):
                 self.assertEqual(ue_env[ddc_keys[0]], str(preset_ddc))
 
 
+class TestDccBackgroundCreationFlags(unittest.TestCase):
+    def test_background_creationflags_and_tty_handling(self) -> None:
+        if os.name == "nt":
+            import subprocess
+
+            self.assertEqual(
+                dcc.background_creationflags(no_window=True),
+                subprocess.BELOW_NORMAL_PRIORITY_CLASS | subprocess.CREATE_NO_WINDOW,
+            )
+            self.assertEqual(
+                dcc.background_creationflags(no_window=False),
+                subprocess.BELOW_NORMAL_PRIORITY_CLASS,
+            )
+            with (
+                mock.patch.object(dcc, "_output_is_tty", return_value=False),
+                mock.patch.object(dcc.subprocess, "Popen") as popen,
+            ):
+                popen.return_value._handle = 0
+                popen.return_value.wait.return_value = 0
+                with mock.patch("ctypes.WinDLL") as windll:
+                    windll.return_value.CreateJobObjectW.return_value = 0
+                    self.assertEqual(dcc.run_child(["echo"], REPO_ROOT, {}), 0)
+                self.assertEqual(
+                    popen.call_args.kwargs["creationflags"],
+                    subprocess.BELOW_NORMAL_PRIORITY_CLASS | subprocess.CREATE_NO_WINDOW,
+                )
+                self.assertEqual(popen.call_args.kwargs["startupinfo"].wShowWindow, 0)
+            with (
+                mock.patch.object(dcc, "_output_is_tty", return_value=True),
+                mock.patch.object(dcc.subprocess, "Popen") as popen,
+            ):
+                popen.return_value._handle = 0
+                popen.return_value.wait.return_value = 0
+                with mock.patch("ctypes.WinDLL") as windll:
+                    windll.return_value.CreateJobObjectW.return_value = 0
+                    self.assertEqual(dcc.run_child(["echo"], REPO_ROOT, {}), 0)
+                self.assertEqual(
+                    popen.call_args.kwargs["creationflags"],
+                    subprocess.BELOW_NORMAL_PRIORITY_CLASS,
+                )
+                self.assertNotIn("startupinfo", popen.call_args.kwargs)
+        else:
+            self.assertEqual(dcc.background_creationflags(no_window=True), 0)
+
+
 if __name__ == "__main__":
     unittest.main()

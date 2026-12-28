@@ -1477,5 +1477,81 @@ class TestShuangjinShelterPoses(unittest.TestCase):
                     self.assertAlmostEqual(eye["pitch"], math.degrees(math.atan2(dz, math.hypot(dx, dy))), delta=0.05)
 
 
+class TestPlaytestBackgroundLaunch(unittest.TestCase):
+    def test_single_and_batch_default_offscreen_and_allow_visible_opt_out(self) -> None:
+        import json
+        import os
+        import subprocess
+        import tempfile
+        from unittest import mock
+
+        playtest_dir = str(Path(__file__).resolve().parents[1])
+        if playtest_dir not in sys.path:
+            sys.path.insert(0, playtest_dir)
+        import run_playtests  # noqa: E402
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            exe = root / "TheWindsOfMurim.exe"
+            exe.write_bytes(b"exe")
+            script = root / "PT-01.json"
+            data = {"id": "PT-01", "kind": "Assert", "resolution": [1920, 1080], "evidence": []}
+            script.write_text(json.dumps(data), encoding="utf-8")
+            caps = root / "caps"
+            caps.mkdir()
+
+            seen_cmds: list[list[str]] = []
+
+            def fake_run(cmd, **_kwargs):
+                seen_cmds.append(list(cmd))
+                return 0
+
+            with (
+                mock.patch.object(run_playtests, "REPO_ROOT", root),
+                mock.patch.object(run_playtests, "_run_ue_process_with_heartbeat", side_effect=fake_run),
+                mock.patch.object(run_playtests, "verify_evidence", return_value=(True, [])),
+            ):
+                ok, _ = run_playtests.run_single_playtest(exe, script, data, caps, caps)
+                self.assertTrue(ok)
+                self.assertIn("-RenderOffscreen", seen_cmds[-1])
+                self.assertIn("-MurimNoCursorWarp", seen_cmds[-1])
+                self.assertIn("-nosplash", seen_cmds[-1])
+
+                ok_vis, _ = run_playtests.run_single_playtest(exe, script, data, caps, caps, offscreen=False)
+                self.assertTrue(ok_vis)
+                self.assertNotIn("-RenderOffscreen", seen_cmds[-1])
+                self.assertNotIn("-MurimNoCursorWarp", seen_cmds[-1])
+                self.assertIn("-nosplash", seen_cmds[-1])
+
+                res = run_playtests.run_playtest_batch(exe, [(script, data)], "bg_test", False, caps, caps)
+                self.assertTrue(res["PT-01"][0])
+                self.assertIn("-RenderOffscreen", seen_cmds[-1])
+                self.assertIn("-MurimNoCursorWarp", seen_cmds[-1])
+                self.assertIn("-nosplash", seen_cmds[-1])
+
+                res_vis = run_playtests.run_playtest_batch(
+                    exe, [(script, data)], "bg_test_vis", False, caps, caps, offscreen=False
+                )
+                self.assertTrue(res_vis["PT-01"][0])
+                self.assertNotIn("-RenderOffscreen", seen_cmds[-1])
+                self.assertNotIn("-MurimNoCursorWarp", seen_cmds[-1])
+                self.assertIn("-nosplash", seen_cmds[-1])
+
+            with mock.patch.object(run_playtests.subprocess, "Popen") as popen:
+                popen.return_value.poll.return_value = 0
+                rc = run_playtests._run_ue_process_with_heartbeat(
+                    [str(exe)], cwd=root, timeout_sec=10, label="PT-BG"
+                )
+                self.assertEqual(rc, 0)
+                if os.name == "nt":
+                    self.assertEqual(
+                        popen.call_args.kwargs["creationflags"],
+                        subprocess.BELOW_NORMAL_PRIORITY_CLASS | subprocess.CREATE_NO_WINDOW,
+                    )
+                    self.assertEqual(popen.call_args.kwargs["startupinfo"].wShowWindow, 0)
+                else:
+                    self.assertNotIn("creationflags", popen.call_args.kwargs)
+
+
 if __name__ == "__main__":
     unittest.main()

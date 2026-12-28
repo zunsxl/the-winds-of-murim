@@ -17,7 +17,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT))
-from tools.shuangjin.common.dcc import Lock, env_local  # noqa: E402
+from tools.shuangjin.common.dcc import Lock, background_creationflags, env_local  # noqa: E402
 from tools.shuangjin.engine import compiled  # noqa: E402
 
 
@@ -73,9 +73,12 @@ def main(argv=None) -> int:
             if touched:
                 print(f"touched {len(touched)} changed source file(s)")
         before = compiled.identity(ROOT)
+        flags = background_creationflags(no_window=True)
+        run_kwargs = {"creationflags": flags} if flags else {}
         done = subprocess.run([str(batch), "TheWindsOfMurimEditor", "Win64", "Development",
                                f"-Project={ROOT / 'TheWindsOfMurim.uproject'}", "-WaitMutex", "-NoHotReload"],
-                              stdin=subprocess.DEVNULL, capture_output=True, text=True, errors="replace", check=False)
+                              stdin=subprocess.DEVNULL, capture_output=True, text=True, errors="replace", check=False,
+                              **run_kwargs)
         for line in done.stdout.splitlines():
             if any(mark in line for mark in ("error", "warning", "Result:", "Total execution", "fatal")):
                 print(line)

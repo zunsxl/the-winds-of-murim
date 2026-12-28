@@ -129,6 +129,13 @@ def _ddc_env(cwd: Path, extra_env: dict[str, str] | None = None) -> dict[str, st
     return env
 
 
+def _windows_background_kwargs() -> dict[str, int]:
+    if os.name != "nt":
+        return {}
+    flags = getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0) | getattr(subprocess, "CREATE_NO_WINDOW", 0)
+    return {"creationflags": flags} if flags else {}
+
+
 def run_logged(
     command: list[str], cwd: Path, log: Path, clock: Clock, extra_env: dict[str, str] | None = None
 ) -> tuple[int, str]:
@@ -139,7 +146,7 @@ def run_logged(
     with log.open("wb") as out:
         proc = subprocess.Popen(
             command, cwd=cwd, stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT, env=env,
-            start_new_session=os.name != "nt",
+            start_new_session=os.name != "nt", **_windows_background_kwargs(),
         )
         try:
             code = proc.wait(timeout=limit)
@@ -926,9 +933,10 @@ def play_walk(game: Game) -> tuple[list[dict[str, Any]], list[dict[str, Any]], d
     _, width, height = PRESETS[game.preset]
     arguments = [
         GAME_MAP, "-game", f"-PlaytestScript={script.relative_to(game.checkout).as_posix()}", "-ForceSeed=20260101",
-        "-MurimPlaytestIni=Saved/Playtest/verification_walk.ini", "-RenderOffscreen", "-Windowed", f"-ResX={width}",
-        f"-ResY={height}", "-ForceRes", "-nosound", "-unattended", "-usefixedtimestep", f"-fps={FPS}", "-Deterministic",
-        "-devlog", "-stdout", "-FullStdOutLogOutput", f"-PlaytestRunId={uuid.uuid4().hex}",
+        "-MurimPlaytestIni=Saved/Playtest/verification_walk.ini", "-RenderOffscreen", "-MurimNoCursorWarp",
+        "-Windowed", f"-ResX={width}", f"-ResY={height}", "-ForceRes", "-nosound", "-nosplash", "-unattended",
+        "-usefixedtimestep", f"-fps={FPS}", "-Deterministic", "-devlog", "-stdout", "-FullStdOutLogOutput",
+        f"-PlaytestRunId={uuid.uuid4().hex}",
     ]
     log, findings = launch(game, "walk", python("-c", LAUNCH, json.dumps(arguments), "walk.log", SCRIPT_PASS), "walk.log")
     findings += log_findings(log, game.checkout)

@@ -287,6 +287,9 @@ class CapturePrependScriptTests(unittest.TestCase):
         code, launched = self._run_capture()
         self.assertEqual(code, 0)
         self.assertIn("-PlaytestScript=Saved/Crossings/scripts/run_0.json", launched[0])
+        self.assertIn("-RenderOffscreen", launched[0])
+        self.assertIn("-MurimNoCursorWarp", launched[0])
+        self.assertIn("-nosplash", launched[0])
         self.assertFalse((self.root / "Saved/Crossings/scripts/batch.json").exists())
 
     def test_cli_prepend_script_forwarding_and_resume_guard(self):
