@@ -61,7 +61,14 @@ class Studio:
         done = {g.name: loops.build(self.rig, self.soles, g, self.take) for g in recipes.LOOPS}
         moves.everything(moves.Maker(self.rig, self.soles, self.take, done))
         for clip in done.values():  # last, because the clips are made from one another
-            engine.align_hinges(self.rig, clip.turn, self.rig.forward(clip.turn, clip.pelvis))
+            at = self.rig.forward(clip.turn, clip.pelvis)
+            engine.align_hinges(self.rig, clip.turn, at)
+            if clip.name in engine.LONG_KICKS:
+                running = done["Sprint"].turn if clip.name == "SprintStart" else None
+                if clip.name == "JogStart":
+                    jog = done["Jog"].turn
+                    running = jog[len(jog) // 2:]  # the last half-stride, from the right foot down
+                engine.ease_running_ankles(self.rig, clip.turn, at, clip.contacts, loops.FPS, running)
             for side in "lr":
                 spread(self.rig, clip.turn, side)
             if clip.loop:
@@ -116,6 +123,10 @@ JOINS_AT = [("JogStopL", 0, "Jog", 0., 0.), ("JogStopR", 0, "Jog", .5, 0.), ("Sp
             ("PivotL", -1, "Sprint", 0., -180.), ("PivotR", -1, "Sprint", .5, 180.), ("JogStart", 26, "Jog", .65, 0.),
             ("JogStart", -1, "Jog", 0., 0.), ("SprintStart", 33, "Sprint", .25, 0.), ("SprintStart", -1, "Sprint", 0., 0.),
             ("JumpRise", -1, "Fall", 0., 0.), ("JumpRiseStand", -1, "Fall", 0., 0.)]
+JOINS_AT += [("JogStopAirL", 0, "Jog", .675, 0.), ("JogStopAirR", 0, "Jog", .175, 0.), ("JogStopAirL", 6, "Jog", .825, 0.),
+             ("JogStopAirR", 6, "Jog", .325, 0.), ("JogPivotL", 0, "Jog", .75, 0.), ("JogPivotR", 0, "Jog", .25, 0.),
+             ("JogPivotL", -1, "Jog", 0., -180.), ("JogPivotR", -1, "Jog", .5, 180.), ("JogStopAirL", -1, "Idle", 0., 0.),
+             ("JogStopAirR", -1, "Idle", 0., 0.)]
 JOINS_AT += [(k, key, "Idle", 0., yaw) for k, key, yaw in (
     ("JogStopL", -1, 0.), ("JogStopR", -1, 0.), ("SprintStopL", -1, 0.), ("SprintStopR", -1, 0.), ("Land", -1, 0.), ("IdleShift", 0, 0.),
     ("IdleShift", -1, 0.), ("JogStart", 0, 0.), ("SprintStart", 0, 0.), ("TurnL90", -1, 90.), ("TurnR90", -1, -90.),

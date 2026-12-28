@@ -18,7 +18,7 @@
   "gaitChangeSec": 0.3,
   "pivotMinAngleDeg": 120.0,
   "sprintReverseSec": 0.65,
-  "walkTurnDegPerSec": 540.0,
+  "walkTurnDegPerSec": 260.0,
   "jogTurnDegPerSec": 480.0,
   "sprintTurnDegPerSec": 300.0,
   "torsoLeadSec": 0.1,

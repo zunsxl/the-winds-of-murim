@@ -442,7 +442,7 @@ UTexture2D* UMurimUIStyleHelper::ResolveTexture(const FString& AssetPath)
 	{
 		return nullptr;
 	}
-	UTexture2D* Loaded = LoadObject<UTexture2D>(nullptr, *AssetPath);
+	UTexture2D* Loaded = TSoftObjectPtr<UTexture2D>(FSoftObjectPath(AssetPath)).LoadSynchronous();
 	if (Loaded)
 	{
 		CachedTextures.Add(AssetPath, Loaded);
@@ -465,7 +465,7 @@ UFont* UMurimUIStyleHelper::ResolveFontAsset(const FString& AssetPath)
 	UFontFace* FaceAsset = nullptr;
 	if (FPackageName::DoesPackageExist(PackageName))
 	{
-		UObject* Loaded = LoadObject<UObject>(nullptr, *AssetPath);
+		UObject* Loaded = TSoftObjectPtr<UObject>(FSoftObjectPath(AssetPath)).LoadSynchronous();
 		if (UFont* FontAsset = Cast<UFont>(Loaded))
 		{
 			if (HasValidCompositeFont(FontAsset))
@@ -489,7 +489,7 @@ UFont* UMurimUIStyleHelper::ResolveFontAsset(const FString& AssetPath)
 				TEXT("%s.%s"),
 				*SiblingPackage,
 				*FPackageName::GetLongPackageAssetName(SiblingPackage));
-			FaceAsset = LoadObject<UFontFace>(nullptr, *SiblingObjectPath);
+			FaceAsset = TSoftObjectPtr<UFontFace>(FSoftObjectPath(SiblingObjectPath)).LoadSynchronous();
 		}
 	}
 

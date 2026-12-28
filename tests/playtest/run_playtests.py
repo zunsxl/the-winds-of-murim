@@ -2294,6 +2294,21 @@ def partition_scripts_for_batching(
 HEARTBEAT_INTERVAL_SEC = 30.0
 
 
+def _windows_background_popen_kwargs(*, hide_window: bool = True) -> Dict[str, object]:
+    if os.name != "nt":
+        return {}
+    kwargs: Dict[str, object] = {}
+    flags = getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0) | getattr(subprocess, "CREATE_NO_WINDOW", 0)
+    if flags:
+        kwargs["creationflags"] = flags
+    if hide_window:
+        info = subprocess.STARTUPINFO()
+        info.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+        info.wShowWindow = 0  # SW_HIDE
+        kwargs["startupinfo"] = info
+    return kwargs
+
+
 def _run_ue_process_with_heartbeat(
     cmd: Sequence[str],
     *,
@@ -2301,6 +2316,7 @@ def _run_ue_process_with_heartbeat(
     timeout_sec: float,
     label: str,
     heartbeat_sec: float = HEARTBEAT_INTERVAL_SEC,
+    hide_window: bool = True,
 ) -> int:
     """Launch UE5 non-interactively and emit flushed heartbeat lines so upstream monitors never see silent stalls."""
     start = time.monotonic()
@@ -2311,6 +2327,7 @@ def _run_ue_process_with_heartbeat(
         stdin=subprocess.DEVNULL,
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
+        **_windows_background_popen_kwargs(hide_window=hide_window),
     )
     last_beat = start
     try:
@@ -2354,6 +2371,7 @@ def run_single_playtest(
     strict_baseline: bool = False,
     manifest_entries: Optional[Dict[str, Dict[str, object]]] = None,
     clip_codec: str = "h264",
+    offscreen: bool = True,
 ) -> Tuple[bool, str]:
     res = script_data.get("resolution", [1920, 1080])
     res_x = int(res[0]) if isinstance(res, list) and len(res) == 2 else 1920
@@ -2374,8 +2392,11 @@ def run_single_playtest(
         f"-ResX={res_x}",
         f"-ResY={res_y}",
         "-nosound",
+        "-nosplash",
         "-unattended",
     ]
+    if offscreen:
+        cmd.extend(["-RenderOffscreen", "-MurimNoCursorWarp"])
     if script_id in FIXED_60HZ_CLIP_SCRIPT_IDS:
         cmd.extend(["-usefixedtimestep", "-fps=60", "-Deterministic"])
     elif str(script_data.get("kind", "")) == "Capture":
@@ -2386,6 +2407,7 @@ def run_single_playtest(
         cwd=run_cwd,
         timeout_sec=_compute_script_timeout_sec(script_data),
         label=script_id,
+        hide_window=offscreen,
     )
     if rc != 0:
         return False, f"Process exited with code {rc}"
@@ -2423,6 +2445,7 @@ def run_playtest_batch(
     strict_baseline: bool = False,
     manifest_entries: Optional[Dict[str, Dict[str, object]]] = None,
     clip_codec: str = "h264",
+    offscreen: bool = True,
 ) -> Dict[str, Tuple[bool, str]]:
     """Run multiple compatible 1080p scripts in one UE5 process with automatic per-script fallback."""
     packaged_captures_dir = _resolve_packaged_captures_dir(exe_path)
@@ -2456,8 +2479,11 @@ def run_playtest_batch(
         f"-ResX={batch_w}",
         f"-ResY={batch_h}",
         "-nosound",
+        "-nosplash",
         "-unattended",
     ]
+    if offscreen:
+        cmd.extend(["-RenderOffscreen", "-MurimNoCursorWarp"])
     if deterministic_capture:
         cmd.extend(["-usefixedtimestep", "-fps=30", "-Deterministic"])
 
@@ -2467,6 +2493,7 @@ def run_playtest_batch(
         cwd=run_cwd,
         timeout_sec=max(300, 120 * len(batch_items)),
         label=f"batch:{batch_label} ({len(batch_items)} scripts)",
+        hide_window=offscreen,
     )
 
     if batch_rc == 0 and packaged_captures_dir is not None and packaged_captures_dir.resolve() != captures_dir.resolve():
@@ -2502,12 +2529,24 @@ def run_playtest_batch(
             strict_baseline=strict_baseline,
             manifest_entries=manifest_entries,
             clip_codec=clip_codec,
+            offscreen=offscreen,
         )
     return results
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
+    raw_argv = list(sys.argv[1:] if argv is None else argv)
+    if "--hardened" in raw_argv:
+        from hardened.pipeline import main as hardened_main  # local package import
+
+        return hardened_main([arg for arg in raw_argv if arg != "--hardened"])
+
     parser = argparse.ArgumentParser(description="Run The Winds of Murim v0.2.2 PT-01..PT-30 playtests.")
+    parser.add_argument(
+        "--hardened",
+        action="store_true",
+        help="Delegate all remaining arguments to tests/playtest/hardened/pipeline.py.",
+    )
     parser.add_argument("--filter", default=None, help="Regex filter for playtest IDs (e.g. 'PT-03|PT-08')")
     parser.add_argument("--exe", default=None, help="Path to packaged Win64 Test/Development executable")
     parser.add_argument("--scripts-dir", type=Path, default=DEFAULT_SCRIPTS_DIR)
@@ -2574,6 +2613,11 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         "--nightly-clips",
         action="store_true",
         help="Use lossless FFV1/MKV roundtrip clip encoding (nightly certification mode).",
+    )
+    parser.add_argument(
+        "--visible",
+        action="store_true",
+        help="Open a visible desktop game window instead of rendering offscreen in the background.",
     )
     args = parser.parse_args(argv)
 
@@ -2673,6 +2717,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             return 1
 
     args.captures_dir.mkdir(parents=True, exist_ok=True)
+    offscreen = not bool(args.visible)
     results_map: Dict[str, Tuple[bool, str]] = {}
     if args.no_batch or len(parsed_scripts) <= 1:
         for sp, data in parsed_scripts:
@@ -2686,6 +2731,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                 strict_baseline=strict_baseline,
                 manifest_entries=manifest_entries,
                 clip_codec=effective_clip_codec,
+                offscreen=offscreen,
             )
     else:
         isolated, capture_batch, other_batch = partition_scripts_for_batching(parsed_scripts)
@@ -2700,6 +2746,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                 strict_baseline=strict_baseline,
                 manifest_entries=manifest_entries,
                 clip_codec=effective_clip_codec,
+                offscreen=offscreen,
             )
         if len(capture_batch) > 1:
             results_map.update(
@@ -2714,6 +2761,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                     strict_baseline=strict_baseline,
                     manifest_entries=manifest_entries,
                     clip_codec=effective_clip_codec,
+                    offscreen=offscreen,
                 )
             )
         else:
@@ -2728,6 +2776,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                     strict_baseline=strict_baseline,
                     manifest_entries=manifest_entries,
                     clip_codec=effective_clip_codec,
+                    offscreen=offscreen,
                 )
         if len(other_batch) > 1:
             results_map.update(
@@ -2742,6 +2791,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                     strict_baseline=strict_baseline,
                     manifest_entries=manifest_entries,
                     clip_codec=effective_clip_codec,
+                    offscreen=offscreen,
                 )
             )
         else:
@@ -2756,6 +2806,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                     strict_baseline=strict_baseline,
                     manifest_entries=manifest_entries,
                     clip_codec=effective_clip_codec,
+                    offscreen=offscreen,
                 )
 
     failures = 0

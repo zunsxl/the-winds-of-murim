@@ -17,7 +17,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT))
-from tools.shuangjin.common.dcc import Lock, env_local  # noqa: E402
+from tools.shuangjin.common.dcc import Lock, background_creationflags, env_local  # noqa: E402
 from tools.shuangjin.engine import compiled  # noqa: E402
 
 
@@ -32,6 +32,15 @@ def free_locked_modules():
             aside.parent.mkdir(parents=True, exist_ok=True)
             module.rename(aside)
             print(f"moved locked {module.name} aside")
+
+
+def touch_changed_sources(root: Path, last: Path) -> list[Path]:
+    """Give only changed Source/ files the present time so UBT recompiles them without a cold --fresh build."""
+    changed = compiled.changed_source_files(root, receipt_path=last)
+    for path in changed:
+        if path.is_file():
+            os.utime(path)
+    return changed
 
 
 def compiler_skipped(last, after) -> bool:
@@ -59,10 +68,17 @@ def main(argv=None) -> int:
             for path in (ROOT / "Source").rglob("*"):
                 if path.is_file():
                     os.utime(path)
+        elif last.is_file():
+            touched = touch_changed_sources(ROOT, last)
+            if touched:
+                print(f"touched {len(touched)} changed source file(s)")
         before = compiled.identity(ROOT)
+        flags = background_creationflags(no_window=True)
+        run_kwargs = {"creationflags": flags} if flags else {}
         done = subprocess.run([str(batch), "TheWindsOfMurimEditor", "Win64", "Development",
                                f"-Project={ROOT / 'TheWindsOfMurim.uproject'}", "-WaitMutex", "-NoHotReload"],
-                              stdin=subprocess.DEVNULL, capture_output=True, text=True, errors="replace", check=False)
+                              stdin=subprocess.DEVNULL, capture_output=True, text=True, errors="replace", check=False,
+                              **run_kwargs)
         for line in done.stdout.splitlines():
             if any(mark in line for mark in ("error", "warning", "Result:", "Total execution", "fatal")):
                 print(line)
@@ -81,7 +97,7 @@ def main(argv=None) -> int:
             return 1
         receipt.parent.mkdir(parents=True, exist_ok=True)
         temporary = receipt.with_suffix(".new")
-        temporary.write_text(json.dumps(after, indent=1) + "\n", encoding="utf-8")
+        temporary.write_text(json.dumps(after, indent=1) + "\n", encoding="utf-8", newline="\n")
         os.replace(temporary, receipt)
         print(f"receipt {receipt.relative_to(ROOT).as_posix()}")
     return 0

@@ -274,7 +274,12 @@ class TestWorkflowConfig(unittest.TestCase):
             "artAudit.playtest.preset": ["medium", []],
             "artAudit.playtest.conditions": [[], "noon", [""]],
             "artAudit.playtest.tourViews": [[], [None]],
-            **{f"artAudit.playtest.{name}": [0, True] for name in ("rotatingViews", "maxViews", "timeoutMinutes", "minFreeGb")},
+            **{f"artAudit.playtest.{name}": [0, True] for name in ("rotatingViews", "maxViews", "diffScopedMaxViews", "timeoutMinutes", "minFreeGb")},
+            "timeouts": [None, [], "fast", {"": 5}],
+            **{f"timeouts.{name}": [0, -1, True, "5", None] for name in ("startupMinutes", "gatesMinutes", "playtestMinutes", "pollSeconds")},
+            "cache": [None, [], "fast"],
+            **{f"cache.{name}": ["cache", "", str(REPO_ROOT), str(REPO_ROOT / "cache"), str(REPO_ROOT.parent), str(REPO_ROOT / "VERSION"), None] for name in ("gateCacheDir", "ddcDir")},
+            "cache.warmBuildSeed": ["yes", 1, 0, None],
             "remediation": [
                 None, {"implementer": nightly["remediation"]["implementer"]},
                 {**nightly["remediation"], "third": nightly["escalation"]},
@@ -312,10 +317,18 @@ class TestWorkflowConfig(unittest.TestCase):
             "schedule.windowHours": [1, 168],
             "council.minimumSupport": [3],
             "artAudit.playtest.preset": ["low"],
+            "artAudit.playtest.diffScopedMaxViews": [1, 10],
+            "timeouts.gatesMinutes": [1, 15],
+            "cache.warmBuildSeed": [True, False],
         }.items():
             for value in values:
                 with self.subTest(key=key, value=value):
                     self.assertEqual(self._verification_errors(key, value), known)
+        older = copy.deepcopy(cfg)
+        del older["verificationPipeline"]["artAudit"]["playtest"]["diffScopedMaxViews"]
+        del older["verificationPipeline"]["timeouts"]
+        del older["verificationPipeline"]["cache"]
+        self.assertEqual(mod.validate_config(older, REPO_ROOT), [], "older snapshots without optional timeouts/cache stay valid")
         del cfg["verificationPipeline"]
         self.assertEqual(mod.validate_config(cfg, REPO_ROOT), [], "snapshots from before the pipeline have no section")
         cfg["verificationPipeline"] = None
@@ -530,6 +543,39 @@ class TestWorkflowConfig(unittest.TestCase):
             self.assertEqual(slot["fallback"], astra)
         self.assertEqual((nightly["maxParallelWorkers"], nightly["mergeMethod"]), (3, "merge"))
         self.assertEqual(nightly["pullRequest"], {"label": "[VERIFICATION]", "titlePrefix": "[VERIFICATION]"})
+        playtest = nightly["artAudit"]["playtest"]
+        self.assertEqual(
+            (playtest["rotatingViews"], playtest["maxViews"], playtest["diffScopedMaxViews"], playtest["timeoutMinutes"]),
+            (2, 18, 10, 20),
+        )
+        self.assertEqual(
+            nightly["timeouts"],
+            {
+                "startupMinutes": 2,
+                "gatesMinutes": 6,
+                "councilReviewMinutes": 6,
+                "councilVoteMinutes": 4,
+                "playtestMinutes": 10,
+                "fullPlaytestMinutes": 20,
+                "artAuditMinutes": 5,
+                "fixWorkerMinutes": 10,
+                "repairWorkerMinutes": 6,
+                "reverifyMinutes": 8,
+                "fullReverifyMinutes": 16,
+                "pollSeconds": 2,
+                "waitSliceSeconds": 60,
+                "workerPauseSeconds": 30,
+            },
+        )
+        self.assertEqual(
+            nightly["cache"],
+            {
+                "gateCacheDir": "~/.t3/murim-gate-cache",
+                "ddcDir": "~/.t3/murim-ue-ddc",
+                "warmBuildSeed": True,
+            },
+        )
+        self.assertNotIn(b"\r\n", real_cfg.read_bytes())
 
         for bad_val in (-1, True, "120"):
             bad_cfg = copy.deepcopy(cfg)

@@ -121,6 +121,7 @@ private:
 	void SetDown();
 	/** Acceleration every point feels in component space: air and the body speeding up. Notes the two sags as well. */
 	FVector FindPull(const FMurimHeroRig& Rig, const FMurimHeroHairInput& Input, const TArray<FTransform>& Component);
+	void ClearShoulder(FChain& Chain) const;
 	void Substep(const FVector& Pull, double RestAlpha, double RestShare);
 	void Swing(FChain& Chain, const FVector& Pull, double RestAlpha, double RestShare) const;
 	void KeepTogether();

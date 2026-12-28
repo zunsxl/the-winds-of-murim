@@ -42,6 +42,10 @@ WISPS = {
     "Incense": (VFX + "T_VFX_MistWisp_D", (.62, .64, .68), .16, 48),
     "Dust": (VFX + "T_VFX_SunlitMote_D", (.70, .66, .58), .10, 64),
 }
+# Local rain splash ripples: (builder kind, MI suffix, source MI, overrides, particles).
+SPLASH = {
+    "Splash": ("SJ_Splash", "RainRipple", VFX + "MI_VFX_RainRipple", {}, 96),
+}
 RETIRED_ENGINE_ASSETS = (
     "M_CityLeaves", "M_CityPetals", "M_CityAutumnLeaves", "M_CitySpringBlossomPetals",
     "M_CityChimney", "M_CityCooking", "M_CityIncense", "M_CityDust", "M_CityNothing",
@@ -216,11 +220,11 @@ def built(name, recipe, make):
     return system
 
 
-def weather_material():
-    """Keep the sprite animation, but clip precipitation against this map's baked roof heights."""
+def _retarget_shelter_material(source, dest_name):
+    """Duplicate a shared shelter-clipped material and retarget it from T_Shuangjin_Mask_InteriorDry to T_SJ_Shelter."""
     from tools.shuangjin.surface import shelter
 
-    path = f"{FALLBACKS}/M_CityWeatherSprites"
+    path = f"{FALLBACKS}/{dest_name}"
     roof = load(f"{shelter.TEX}/{shelter.NAME}")
     # The legacy material projects through ShelterBoundsMinMax and decodes a coverage bit and two height bytes.
     # T_SJ_Shelter is a square centred at the world origin. Its red channel is signed world Z in centimetres.
@@ -229,7 +233,7 @@ def weather_material():
         "Shuangjin exposure": f"if (any(abs(P.xy) >= {shelter.SPAN / 2})) return 1.;\n"
                               "return smoothstep(0., 2., P.z - DryMask.r);",
     }
-    master = load(path) if exists(path) else assets.duplicate_asset(MOTION + "M_SJ_WeatherSprites", path)
+    master = load(path) if exists(path) else assets.duplicate_asset(source, path)
     if master is None:
         raise RuntimeError(f"Could not create {path}")
     nodes = edit.get_material_expressions(master)
@@ -251,9 +255,26 @@ def weather_material():
         if matches[0].get_editor_property("code") != code:
             props(matches[0], code=code)
             changed = True
+    return master, path, nodes, changed
+
+
+def weather_material():
+    """Keep the sprite animation, but clip precipitation against this map's baked roof heights."""
+    master, path, nodes, changed = _retarget_shelter_material(MOTION + "M_SJ_WeatherSprites", "M_CityWeatherSprites")
     if rain_glint(master, nodes) or changed:
         edit.recompile_material(master)
         rain_glint(master, edit.get_material_expressions(master), verify=True)
+        if edit.get_statistics(master).num_pixel_shader_instructions <= 0:
+            raise RuntimeError(f"{path}: no compiled shader")
+        save(master)
+    return master
+
+
+def splash_material():
+    """Duplicate M_VFX_RainSplashRipple and clip splash ripples against T_SJ_Shelter."""
+    master, path, _, changed = _retarget_shelter_material(VFX + "M_VFX_RainSplashRipple", "M_CityRainSplashRipple")
+    if changed:
+        edit.recompile_material(master)
         if edit.get_statistics(master).num_pixel_shader_instructions <= 0:
             raise RuntimeError(f"{path}: no compiled shader")
         save(master)
@@ -442,4 +463,10 @@ def build_all():
         for name, (texture, tint, opacity, count) in WISPS.items():
             out[name] = built(name, (WISPS[name], wisp_master.get_path_name()),
                               lambda: ("SJ_" + name, lit_instance(name, wisp_master, texture, tint, opacity), None, count))
+    if SPLASH:
+        splash = splash_material()
+        for name, (kind, mi_name, source, values, count) in SPLASH.items():
+            out[name] = built(name, (SPLASH[name], splash.get_path_name()),
+                              lambda k=kind, m=mi_name, s=source, v=values, c=count: (
+                                  k, tuned(m, s, v, splash), None, c))
     return out

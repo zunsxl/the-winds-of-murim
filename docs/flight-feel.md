@@ -1,12 +1,21 @@
 # Flight look and feel
 
-**A weightless leap** · 26 December 2026 · Direction approved in [DEC-170](decisions.md#flight-feel), numbers on trial · [**Play the sketch**](references/flight-feel/index.html) · [Flight baseline](flight-baseline.md) · [Movement baseline](movement-baseline.md) · [Camera baseline](camera-baseline.md) · [Decisions](#decisions-for-the-owner) · [Evidence](#evidence-and-limits)
+**Approved target look-and-feel baseline** · A weightless leap · 26 December 2026 · Direction approved in [DEC-170](decisions.md#flight-feel); numbers remain [DEC-167](decisions.md#visual-production-contract) trials and two decisions remain open · [Target and current baselines](decisions.md#target-and-current-baselines) · [Current baseline](#current-baseline) · [**Play the sketch**](references/flight-feel/index.html) · [Flight baseline](flight-baseline.md) · [Movement baseline](movement-baseline.md) · [Camera baseline](camera-baseline.md) · [Decisions](#decisions-for-the-owner) · [Evidence](#evidence-and-limits)
 
-Use this file to brief how flying should look on screen and feel under the hand. Stages, costs, ranges and unlocks are in the [flight baseline](flight-baseline.md) and are left out here.
+Use this file as the **approved target look-and-feel baseline** for how flying should look on screen and feel under the hand. [DEC-170](decisions.md#flight-feel) approved the weightless-leap direction; the numbers below remain [DEC-167](decisions.md#visual-production-contract) trials until a paired version spec adopts them, and two [owner decisions](#decisions-for-the-owner) stay open. Stages, costs, ranges and unlocks are in the [flight baseline](flight-baseline.md) and are left out here. Follow [Target and current baselines](decisions.md#target-and-current-baselines) to keep approved targets separate from verified floors.
 
 **Quick in the hand, slow in the air, firm on the ground.** The hero answers a key at once, then seems to forget gravity for a moment at the top, then lands with real weight. The filmmakers of *Crouching Tiger, Hidden Dragon* put it best in their commentary: ["It's not flying, it's weightless leap"][cthd]. They add that the body is "more like on the moon".
 
 **Floating belongs at the top of the leap and nowhere else.** One reviewer of *Where Winds Meet* calls every movement in it ["floaty and weightless"][xda], from walking to fighting, and lists it as a fault. The same review says its double and triple jumps "do feel great to use". Another enjoys the ["floaty feel, though in a good way"][keen]. The air can float. The feet and the controls cannot.
+
+## Current baseline
+
+**No in-engine flight current baseline exists yet.** Both v0.4.0 (*qinggong*) and P2-2 flight are unimplemented (see [flight baseline](flight-baseline.md#current-baseline)).
+
+Two related artifacts exist in the repository today:
+
+- **Offline browser feel sketch:** [docs/references/flight-feel/index.html](references/flight-feel/index.html) runs a box figure over v0.2.21 surveyed Shuangjin roofs at 120 Hz, with no playtest on record. It is a feel prototype only, not an in-engine non-regression floor.
+- **v0.3.0 on-foot jump forgiveness and landing:** Ground jumps in v0.3.0 already implement the `0.15 s` jump buffer, `0.10 s` coyote window and `0.16 s` non-locking landing (`Content/Data/HeroMovement.json`, editor-verified and unpacked; see [movement current baseline](movement-baseline.md#current-baseline)).
 
 ## Feel it first
 

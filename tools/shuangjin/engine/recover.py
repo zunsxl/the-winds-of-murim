@@ -60,13 +60,17 @@ def check_batch(source, preset):
     require(log_path.stat().st_mtime_ns >= batch.stat().st_mtime_ns, "stale launch log")
     log = log_path.read_text(encoding="utf-8", errors="replace")
     _, width, height = capture.PRESETS[preset]
-    command = (f"LogInit: Command Line: {capture.MAP} -game -PlaytestBatch=Saved/Crossings/scripts/batch.json "
-               f"-ForceSeed=20260101 -MurimPlaytestIni=Saved/Playtest/crossings_{preset}.ini -RenderOffscreen "
-               f"-Windowed -ResX={width} -ResY={height} -ForceRes -nosound -unattended -usefixedtimestep "
-               "-fps=30 -Deterministic -devlog -stdout -FullStdOutLogOutput")
+    prefix = (f"LogInit: Command Line: {capture.MAP} -game -PlaytestBatch=Saved/Crossings/scripts/batch.json "
+              f"-ForceSeed=20260101 -MurimPlaytestIni=Saved/Playtest/crossings_{preset}.ini -RenderOffscreen")
+    middle = f" -Windowed -ResX={width} -ResY={height} -ForceRes -nosound"
+    suffix = " -unattended -usefixedtimestep -fps=30 -Deterministic -devlog -stdout -FullStdOutLogOutput"
     lines = [line for line in log.splitlines() if line.startswith("LogInit: Command Line:")]
     require(len(lines) == 1 and f"Load map complete {capture.MAP}" in log, "wrong launch or map")
-    launch = re.fullmatch(re.escape(command) + r"(?: -PlaytestRunId=([a-f0-9]{32}))?", lines[0])
+    launch = re.fullmatch(
+        re.escape(prefix) + r"(?: -MurimNoCursorWarp)?" + re.escape(middle) + r"(?: -nosplash)?"
+        + re.escape(suffix) + r"(?: -PlaytestRunId=([a-f0-9]{32}))?",
+        lines[0],
+    )
     require(launch, "unexpected launch arguments")
     require(not any(mark in log for mark in (*ERROR_MARKS, "Playtest script finished: FAIL")), "run error")
     return candidates[0], batch.stat().st_mtime_ns, log_path.stat().st_mtime_ns, launch.group(1)

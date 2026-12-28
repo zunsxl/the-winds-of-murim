@@ -117,7 +117,11 @@ class TestDccHostConcurrency(unittest.TestCase):
             slots_root = root / "slots"
             with (
                 # Paths set on this machine win over .env.local in dcc.main and would replace the fake ones.
-                mock.patch.dict(os.environ, {key: "" for key in ("BLENDER_BIN", "UE_EDITOR_CMD", "GAEA_SWARM")}),
+                mock.patch.dict(
+                    os.environ,
+                    {key: "" for key in ("BLENDER_BIN", "UE_EDITOR_CMD", "GAEA_SWARM",
+                                         "TWOM_UE_DDC_DIR", "UE-LocalDataCachePath")},
+                ),
                 mock.patch.object(dcc, "ROOT", root),
                 mock.patch.object(dcc, "LOCK", root / "Saved" / "dcc.lock"),
                 mock.patch.object(dcc, "QUEUE", root / "Saved" / "dcc.queue"),
@@ -137,6 +141,136 @@ class TestDccHostConcurrency(unittest.TestCase):
                 self.assertEqual(ue_cmd[0], "UnrealEditor-Cmd.exe")
                 self.assertTrue(ue_cmd[1].endswith("TheWindsOfMurim.uproject"))
                 self.assertEqual(ue_env["UE-LocalDataCachePath"], "E:\\DDC")
+
+
+class TestDccCacheResolution(unittest.TestCase):
+    def test_resolve_ddc_dir_precedence(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            fake_home = root / "home"
+            base_env = {"USERPROFILE": str(fake_home), "HOME": str(fake_home)}
+            env_local_ddc = root / "local-ddc"
+            env_twom_ddc = root / "env-twom-ddc"
+            env_ue_ddc = root / "env-ue-ddc"
+
+            with mock.patch.dict(os.environ, base_env, clear=True):
+                # 4) Default fallback when nothing is configured.
+                self.assertEqual(dcc.resolve_ddc_dir({}, root), fake_home / ".t3" / "murim-ue-ddc")
+
+                # 3) orchestrator.json verificationPipeline.cache.ddcDir overrides default (with ~ expansion).
+                cfg_path = root / ".agents" / "orchestrator.json"
+                cfg_path.parent.mkdir(parents=True)
+                cfg_path.write_text(
+                    json.dumps({"verificationPipeline": {"cache": {"ddcDir": "~/.t3/custom-ddc"}}}),
+                    encoding="utf-8",
+                )
+                self.assertEqual(dcc.resolve_ddc_dir({}, root), fake_home / ".t3" / "custom-ddc")
+
+                # 2b) .env.local TWOM_UE_DDC_DIR overrides orchestrator.json.
+                self.assertEqual(dcc.resolve_ddc_dir({"TWOM_UE_DDC_DIR": env_local_ddc.as_posix()}, root), env_local_ddc)
+
+            # 2a) Process env TWOM_UE_DDC_DIR overrides .env.local.
+            with mock.patch.dict(os.environ, {**base_env, "TWOM_UE_DDC_DIR": env_twom_ddc.as_posix()}, clear=True):
+                self.assertEqual(dcc.resolve_ddc_dir({"TWOM_UE_DDC_DIR": env_local_ddc.as_posix()}, root), env_twom_ddc)
+
+            # 1) Process env UE-LocalDataCachePath overrides TWOM_UE_DDC_DIR (case-insensitively).
+            with mock.patch.dict(
+                os.environ,
+                {**base_env, "UE-LOCALDATACACHEPATH": env_ue_ddc.as_posix(), "TWOM_UE_DDC_DIR": env_twom_ddc.as_posix()},
+                clear=True,
+            ):
+                self.assertEqual(dcc.resolve_ddc_dir({"TWOM_UE_DDC_DIR": env_local_ddc.as_posix()}, root), env_ue_ddc)
+
+    def test_main_ue_creates_configured_fallback_and_preserves_process_env(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            fake_home = root / "home"
+            base_env = {"USERPROFILE": str(fake_home), "HOME": str(fake_home)}
+            slots_root = root / "slots"
+            cfg_ddc = root / "shared-ddc"
+            preset_ddc = root / "preset-ddc"
+            cfg_path = root / ".agents" / "orchestrator.json"
+            cfg_path.parent.mkdir(parents=True)
+            cfg_path.write_text(
+                json.dumps({"verificationPipeline": {"cache": {"ddcDir": cfg_ddc.as_posix()}}}),
+                encoding="utf-8",
+            )
+            with (
+                mock.patch.dict(os.environ, base_env, clear=True),
+                mock.patch.object(dcc, "ROOT", root),
+                mock.patch.object(dcc, "LOCK", root / "Saved" / "dcc.lock"),
+                mock.patch.object(dcc, "QUEUE", root / "Saved" / "dcc.queue"),
+                mock.patch.object(dcc, "env_local", return_value={"UE_EDITOR_CMD": "UnrealEditor-Cmd.exe"}),
+                mock.patch.object(dcc, "host_slots_dir", return_value=slots_root),
+                mock.patch.object(dcc, "live_tool_count", return_value=0),
+                mock.patch.object(dcc, "run_child", return_value=0) as runner,
+            ):
+                self.assertEqual(dcc.main(["ue", "-nullrhi"]), 0)
+                self.assertTrue(cfg_ddc.is_dir())
+                ue_env = runner.call_args.args[2]
+                expected = str(cfg_ddc).replace("/", "\\") if os.name == "nt" else str(cfg_ddc)
+                self.assertEqual(ue_env["UE-LocalDataCachePath"], expected)
+
+            with (
+                mock.patch.dict(os.environ, {**base_env, "UE-LocalDataCachePath": str(preset_ddc)}, clear=True),
+                mock.patch.object(dcc, "ROOT", root),
+                mock.patch.object(dcc, "LOCK", root / "Saved" / "dcc.lock"),
+                mock.patch.object(dcc, "QUEUE", root / "Saved" / "dcc.queue"),
+                mock.patch.object(dcc, "env_local", return_value={"UE_EDITOR_CMD": "UnrealEditor-Cmd.exe"}),
+                mock.patch.object(dcc, "host_slots_dir", return_value=slots_root),
+                mock.patch.object(dcc, "live_tool_count", return_value=0),
+                mock.patch.object(dcc, "run_child", return_value=0) as runner,
+            ):
+                self.assertEqual(dcc.main(["ue", "-nullrhi"]), 0)
+                ue_env = runner.call_args.args[2]
+                ddc_keys = [k for k in ue_env if k.casefold() == "ue-localdatacachepath"]
+                self.assertEqual(len(ddc_keys), 1)
+                self.assertEqual(ue_env[ddc_keys[0]], str(preset_ddc))
+
+
+class TestDccBackgroundCreationFlags(unittest.TestCase):
+    def test_background_creationflags_and_tty_handling(self) -> None:
+        if os.name == "nt":
+            import subprocess
+
+            self.assertEqual(
+                dcc.background_creationflags(no_window=True),
+                subprocess.BELOW_NORMAL_PRIORITY_CLASS | subprocess.CREATE_NO_WINDOW,
+            )
+            self.assertEqual(
+                dcc.background_creationflags(no_window=False),
+                subprocess.BELOW_NORMAL_PRIORITY_CLASS,
+            )
+            with (
+                mock.patch.object(dcc, "_output_is_tty", return_value=False),
+                mock.patch.object(dcc.subprocess, "Popen") as popen,
+            ):
+                popen.return_value._handle = 0
+                popen.return_value.wait.return_value = 0
+                with mock.patch("ctypes.WinDLL") as windll:
+                    windll.return_value.CreateJobObjectW.return_value = 0
+                    self.assertEqual(dcc.run_child(["echo"], REPO_ROOT, {}), 0)
+                self.assertEqual(
+                    popen.call_args.kwargs["creationflags"],
+                    subprocess.BELOW_NORMAL_PRIORITY_CLASS | subprocess.CREATE_NO_WINDOW,
+                )
+                self.assertEqual(popen.call_args.kwargs["startupinfo"].wShowWindow, 0)
+            with (
+                mock.patch.object(dcc, "_output_is_tty", return_value=True),
+                mock.patch.object(dcc.subprocess, "Popen") as popen,
+            ):
+                popen.return_value._handle = 0
+                popen.return_value.wait.return_value = 0
+                with mock.patch("ctypes.WinDLL") as windll:
+                    windll.return_value.CreateJobObjectW.return_value = 0
+                    self.assertEqual(dcc.run_child(["echo"], REPO_ROOT, {}), 0)
+                self.assertEqual(
+                    popen.call_args.kwargs["creationflags"],
+                    subprocess.BELOW_NORMAL_PRIORITY_CLASS,
+                )
+                self.assertNotIn("startupinfo", popen.call_args.kwargs)
+        else:
+            self.assertEqual(dcc.background_creationflags(no_window=True), 0)
 
 
 if __name__ == "__main__":

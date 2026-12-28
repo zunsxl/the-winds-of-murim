@@ -356,6 +356,7 @@ class PackageTest(unittest.TestCase):
         self.assertIn("-PlaytestScript=Saved/Crossings/noon.json", command)
         self.assertNotIn(package.MAP, command)
         self.assertIn("-ForceSeed=20260101", command)
+        self.assertIn("-nosplash", command)
         self.assertIn("-Deterministic", command)
         run_id = next(c.split("=", 1)[1] for c in command if c.startswith("-PlaytestRunId="))
         label = "packaged-low" if "-RenderOffscreen" in command else "packaged-viewport-low"
@@ -466,7 +467,8 @@ class PackageTest(unittest.TestCase):
             self.assertEqual(command[0], str(self.target / package.EXE))
             self.assertNotIn("-game", command)
             self.assertNotIn(package.MAP, command)
-            for flag in ("-RenderOffscreen", "-PlaytestFrameMetadata", "-PlaytestAsyncPng", "-fps=30"):
+            for flag in ("-RenderOffscreen", "-MurimNoCursorWarp", "-nosplash", "-PlaytestFrameMetadata",
+                         "-PlaytestAsyncPng", "-fps=30"):
                 self.assertIn(flag, command)
             script = game / next(c.split("=", 1)[1] for c in command if c.startswith("-PlaytestScript="))
             plan = motion_pass.read(script)

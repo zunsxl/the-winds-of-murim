@@ -96,7 +96,11 @@ class GateTest(FlowCase):
         self.assertEqual(self.gate(sha, code=1)["result"], "findings")
 
     def test_a_device_without_the_test_packages_gets_its_own_environment(self) -> None:
-        ready, built = {sys.executable: False}, []
+        ready, built, probes = {sys.executable: False}, [], []
+
+        def fake_has_packages(python: str, pins: dict[str, str]) -> bool:
+            probes.append(python)
+            return "fonttools" in pins and ready.get(python, False)
 
         def fake_run(command: list[str], **_kwargs: Any) -> Any:
             built.append(command[1:3])
@@ -110,16 +114,118 @@ class GateTest(FlowCase):
 
         with (
             mock.patch.object(flow, "gate_python", REAL_GATE_PYTHON),
-            mock.patch.object(flow, "has_packages", lambda python, pins: "fonttools" in pins and ready.get(python, False)),
+            mock.patch.object(flow, "has_packages", fake_has_packages),
             mock.patch.object(state_mod, "DEFAULT_STATE_FILE", str(self.root / "state.json")),
             mock.patch.object(flow.subprocess, "run", fake_run),
         ):
-            first, second = flow.gate_python(), flow.gate_python()
+            first = flow.gate_python()
+            probes_after_first = len(probes)
+            second = flow.gate_python()
+            self.assertEqual(len(probes), probes_after_first, "second call hits cache without probing")
+            Path(first).unlink()
             ready[sys.executable] = True
             self.assertEqual(flow.gate_python(), sys.executable)
         self.assertEqual(first, second)
         self.assertIn("murim-gates-python", first)
         self.assertEqual(built, [["-m", "venv"], ["-m", "pip"]], "built once, then reused")
+
+    def test_gate_python_caches_in_memory_and_on_disk_and_invalidates(self) -> None:
+        trusted = self.root / "trusted-cache-test"
+        reqs = trusted / "quality-gates" / "requirements-ci.txt"
+        reqs.parent.mkdir(parents=True)
+        reqs.write_text("fonttools==4.69.1\n", encoding="utf-8")
+        probes: list[str] = []
+
+        def fake_has_packages(python: str, pins: dict[str, str]) -> bool:
+            probes.append(python)
+            return "fonttools" in pins
+
+        with (
+            mock.patch.object(flow, "gate_python", REAL_GATE_PYTHON),
+            mock.patch.object(flow, "TRUSTED_ROOT", trusted),
+            mock.patch.object(flow, "has_packages", fake_has_packages),
+            mock.patch.object(state_mod, "DEFAULT_STATE_FILE", str(self.root / "state.json")),
+        ):
+            self.assertEqual(flow.gate_python(), sys.executable)
+            self.assertEqual(len(probes), 1)
+            # In-process hit avoids subprocess probe
+            self.assertEqual(flow.gate_python(), sys.executable)
+            self.assertEqual(len(probes), 1)
+            # Clearing in-process cache still hits resolved.json on disk without probing
+            flow._GATE_PYTHON_CACHE.clear()
+            self.assertTrue((self.root / "murim-gates-python" / "resolved.json").is_file())
+            self.assertEqual(flow.gate_python(), sys.executable)
+            self.assertEqual(len(probes), 1)
+            # Changing requirements-ci.txt invalidates both caches and re-probes
+            reqs.write_text("fonttools==4.69.1\nnumpy==2.5.5\n", encoding="utf-8")
+            self.assertEqual(flow.gate_python(), sys.executable)
+            self.assertEqual(len(probes), 2)
+            # Changing sys.executable mtime invalidates caches and re-probes
+            with mock.patch.object(flow, "_gate_python_exe_mtime_ns", return_value=123456789):
+                self.assertEqual(flow.gate_python(), sys.executable)
+                self.assertEqual(len(probes), 3)
+
+    def test_default_gate_cache_dir_precedence(self) -> None:
+        with mock.patch.dict("os.environ", {"MURIM_GATE_CACHE_DIR": str(self.root / "override-cache")}):
+            self.assertEqual(flow.default_gate_cache_dir(self.pipe), self.root / "override-cache")
+        os.environ.pop("MURIM_GATE_CACHE_DIR", None)
+        self.assertEqual(flow.default_gate_cache_dir(self.pipe), self.pipe.state_path.parent / "murim-gate-cache")
+        with mock.patch.object(state_mod, "DEFAULT_STATE_FILE", str(self.root / "fallback" / "state.json")):
+            self.assertEqual(flow.default_gate_cache_dir(), self.root / "fallback" / "murim-gate-cache")
+
+    def test_run_gate_runner_forwards_cache_fail_fast_and_clamped_timeout(self) -> None:
+        recorded: list[tuple[list[str], int]] = []
+
+        def fake_run(command: list[str], **kwargs: Any) -> Any:
+            recorded.append((list(command), kwargs["timeout"]))
+            return mock.Mock(returncode=0, stdout='{"gates": []}', stderr="")
+
+        cache_dir = self.root / "custom-cache"
+        with mock.patch.object(flow.subprocess, "run", fake_run):
+            flow.run_gate_runner(
+                self.work, ["repo-hygiene"], "--paths", "tools/calc.py",
+                cache_dir=cache_dir, timeout_sec=100, fail_fast=True,
+            )
+            flow.run_gate_runner(
+                self.work, ["repo-hygiene"], "--paths", "tools/calc.py",
+                timeout_sec=20,
+            )
+            with mock.patch.dict("os.environ", {"MURIM_GATE_CACHE_DIR": str(self.root / "env-cache")}):
+                flow.run_gate_runner(self.work, ["repo-hygiene"], "--paths", "tools/calc.py", timeout_sec=600)
+            flow.run_all_gates(self.pipe, self.work, "HEAD", timeout_sec=180)
+
+        cmd0, to0 = recorded[0]
+        self.assertEqual(to0, 100)
+        self.assertEqual(cmd0[cmd0.index("--test-timeout") + 1], "75")
+        self.assertEqual(cmd0[cmd0.index("--cache-dir") + 1], str(cache_dir))
+        self.assertIn("--fail-fast", cmd0)
+
+        cmd1, to1 = recorded[1]
+        self.assertEqual(to1, 20)
+        self.assertEqual(cmd1[cmd1.index("--test-timeout") + 1], "15")
+        self.assertNotIn("--cache-dir", cmd1)
+        self.assertNotIn("--fail-fast", cmd1)
+
+        cmd2, to2 = recorded[2]
+        self.assertEqual(to2, 600)
+        self.assertEqual(cmd2[cmd2.index("--test-timeout") + 1], "240")
+        self.assertEqual(cmd2[cmd2.index("--cache-dir") + 1], str(self.root / "env-cache"))
+
+        cmd3, to3 = recorded[3]
+        self.assertEqual(to3, 180)
+        self.assertEqual(cmd3[cmd3.index("--test-timeout") + 1], "135")
+        self.assertEqual(cmd3[cmd3.index("--cache-dir") + 1], str(self.pipe.state_path.parent / "murim-gate-cache"))
+
+    def test_run_gate_runner_warm_cache_hits_on_repeat_run(self) -> None:
+        cache_dir = self.root / "warm-cache"
+        gates = ["repo-hygiene", "security-privacy", "python-quality"]
+        cold = flow.run_gate_runner(self.work, gates, "--paths", "tools/calc.py", cache_dir=cache_dir)
+        warm = flow.run_gate_runner(self.work, gates, "--paths", "tools/calc.py", cache_dir=cache_dir)
+        self.assertEqual([g["decision"] for g in cold["gates"]], ["PASS"] * len(gates))
+        self.assertEqual([g["decision"] for g in warm["gates"]], ["PASS"] * len(gates))
+        self.assertEqual([g["cache_hit"] for g in cold["gates"]], [False] * len(gates))
+        self.assertEqual([g["cache_hit"] for g in warm["gates"]], [True] * len(gates))
+        self.assertTrue(list(cache_dir.glob("twom-gate-*.json")))
 
     def test_a_broken_runner_is_reported_as_an_error_not_as_clean(self) -> None:
         sha = self.push_change({"tools/calc.py": GOOD_CODE + "\n"})

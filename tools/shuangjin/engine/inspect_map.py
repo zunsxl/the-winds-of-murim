@@ -92,19 +92,23 @@ def saved_places(comp):
         yield place.translation.to_tuple(), (turn.x, turn.y, turn.z, turn.w), place.scale3d.to_tuple()
 
 
+def _check_shelter_material(parent, roof, label, expect):
+    taps = [node.get_editor_property("texture") for node in ue.MaterialEditingLibrary.get_material_expressions(parent)
+            if isinstance(node, ue.MaterialExpressionTextureSample)]
+    expect(f"{label} does not read the new roof heights", roof in taps)
+    expect(f"{label} still reads the inspection city's roof mask",
+           not any(t and t.get_name() == "T_Shuangjin_Mask_InteriorDry" for t in taps))
+    expect(f"{label} material still sets unused Niagara ribbon usage",
+           not parent.get_editor_property("used_with_niagara_ribbons"))
+
+
 def check_precipitation(actors, expect):
     """Check saved bindings without calling the builder or mutating a material."""
     from tools.shuangjin.surface import shelter
 
     parent = load(f"{FALLBACKS}/M_CityWeatherSprites")
     roof = load(f"{shelter.TEX}/{shelter.NAME}")
-    taps = [node.get_editor_property("texture") for node in ue.MaterialEditingLibrary.get_material_expressions(parent)
-            if isinstance(node, ue.MaterialExpressionTextureSample)]
-    expect("city precipitation does not read the new roof heights", roof in taps)
-    expect("city precipitation still reads the inspection city's roof mask",
-           not any(t and t.get_name() == "T_Shuangjin_Mask_InteriorDry" for t in taps))
-    expect("city weather material still sets unused Niagara ribbon usage",
-           not parent.get_editor_property("used_with_niagara_ribbons"))
+    _check_shelter_material(parent, roof, "city precipitation", expect)
     for kind, tag in (("RainPrecipitation", "MurimRainVfx"), ("SnowPrecipitation", "MurimSnowVfx"),
                       ("ValleyMist", "MurimValleyMist"), ("SunlitMotes", "MurimSunlitMotesVfx"),
                       ("Fireflies", "MurimFirefliesVfx")):
@@ -115,6 +119,16 @@ def check_precipitation(actors, expect):
         emitters = [a for a in actors if a.actor_has_tag(tag)]
         expect(f"{kind} does not use the city system",
                len(emitters) == 1 and emitters[0].niagara_component.get_asset() == system)
+    splash_parent = load(f"{FALLBACKS}/M_CityRainSplashRipple")
+    _check_shelter_material(splash_parent, roof, "city splash ripple", expect)
+    splash_instance = load(f"{FALLBACKS}/MI_CityRainRipple")
+    expect("MI_CityRainRipple does not use M_CityRainSplashRipple",
+           splash_instance.get_editor_property("parent") == splash_parent)
+    splash_system = load(f"{FALLBACKS}/NS_CitySplash")
+    splashes = [a for a in actors if a.actor_has_tag("SJ_Splash")]
+    expect("no SJ_Splash actors in map", bool(splashes))
+    expect("SJ_Splash does not use NS_CitySplash",
+           bool(splashes) and all(a.niagara_component.get_asset() == splash_system for a in splashes))
 
 
 def check_runoff(rows, expect):
