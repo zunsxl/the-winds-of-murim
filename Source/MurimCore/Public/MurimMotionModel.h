@@ -23,6 +23,29 @@ struct MURIMCORE_API FMurimMotionSnapshot
 	double Gust012[3] = {0.0, 0.0, 0.0};
 };
 
+/** One live frame of clock and weather state fed to FMurimMotionModel::StepLive. */
+struct MURIMCORE_API FMurimMotionStepInput
+{
+	int64 TotalTicks = 0;
+	double SubTickAlpha = 0.0;
+	double LiveDeltaSec = 0.0;
+	double RainIntensity = 0.0;
+	double WindGust = 0.0;
+	bool bRainAllowedInSeason = true;
+	bool bPaused = false;
+};
+
+/** World placement, half extents and water setting of a berthed hull for FMurimMotionModel::EvaluateBerthPose. */
+struct MURIMCORE_API FMurimBerthPlacement
+{
+	double RootXCm = 0.0;
+	double RootYCm = 0.0;
+	double YawDeg = 0.0;
+	double HalfLengthCm = 0.0;
+	double HalfBeamCm = 0.0;
+	int32 SettingIndex = 0;
+};
+
 /**
  * Pure deterministic v0.2.2 Shuangjin motion model (16 categories, T-CORE-18, §2.4).
  * Drives periodic phase, 0/3/6-tick gust lag buffer, runoff decay, bounded
@@ -42,8 +65,7 @@ public:
 	void Configure(const FMurimMotionConfig& InConfig);
 	void Reset();
 
-	void StepLive(int64 TotalTicks, double SubTickAlpha, double LiveDeltaSec, double CurrentRainIntensity,
-	              double CurrentWindGust, bool bRainAllowedInSeason, bool bPaused);
+	void StepLive(const FMurimMotionStepInput& Input);
 
 	void OnPassTimeSkip(int64 DestTotalTicks, double DestRainIntensity, double DestWindGust, bool bRainAllowedInSeason);
 
@@ -58,8 +80,7 @@ public:
 
 	double EvaluateWaveHeightCm(double PhaseSec, double WorldXCm, double WorldYCm, int32 SettingIndex) const;
 
-	void EvaluateBerthPose(double PhaseSec, double RootXCm, double RootYCm, double YawDeg, double HalfLengthCm,
-	                       double HalfBeamCm, int32 SettingIndex, double& OutHeaveCm, double& OutPitchDeg,
+	void EvaluateBerthPose(double PhaseSec, const FMurimBerthPlacement& Berth, double& OutHeaveCm, double& OutPitchDeg,
 	                       double& OutRollDeg) const;
 
 	double EvaluateMooringSagCm(double S01) const;
@@ -69,6 +90,8 @@ public:
 private:
 	void PushGustSample(double Gust);
 	void RefreshGustOutputs();
+	void AdvanceGustHistory(int64 SafeTicks, double SafeGust);
+	void AdvanceRunoff(double RainIntensity, double LiveDeltaSec);
 
 	FMurimMotionConfig Config;
 	FMurimMotionSnapshot Snapshot;

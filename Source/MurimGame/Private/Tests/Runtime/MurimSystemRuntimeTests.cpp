@@ -1170,9 +1170,9 @@ bool FMurimEightVfxAndConfigCompatT13Test::RunTest(const FString& Parameters)
 			TestTrue(TEXT("T-ENG-13 Complete grid shelters interior box center"),
 			         TW->GetShelterGrid().IsPointSheltered(Cx, Cy, Cz));
 			TestFalse(TEXT("T-ENG-13 4608-entry cell grid returns exposed"),
-			          FMurimShelterGrid::QueryRawArrays(GridBoxes, ShortCells, TW->GetShelterBoxIndices(), Cx, Cy, Cz));
+			          FMurimShelterGrid::QueryRawArrays(GridBoxes, ShortCells, TW->GetShelterBoxIndices(), FMurimVec3{Cx, Cy, Cz}));
 			TestFalse(TEXT("T-ENG-13 Empty cell grid returns exposed"),
-			          FMurimShelterGrid::QueryRawArrays(GridBoxes, TArray<int32>{}, TArray<int32>{}, Cx, Cy, Cz));
+			          FMurimShelterGrid::QueryRawArrays(GridBoxes, TArray<int32>{}, TArray<int32>{}, FMurimVec3{Cx, Cy, Cz}));
 		}
 	}
 	// In v0.2.2 (ARCH-003), RainWithRipples is verified via in-memory /Temp/ GPUComputeSim builder output

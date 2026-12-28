@@ -75,6 +75,14 @@ namespace
 		}
 		return true;
 	}
+
+	/** Inclusive bounds test. A NaN coordinate fails every comparison and stays exposed. */
+	bool IsPointInCoverBox(const FMurimCoverBox& B, const FMurimVec3& P)
+	{
+		return P.X >= B.MinXCm && P.X <= B.MaxXCm
+			&& P.Y >= B.MinYCm && P.Y <= B.MaxYCm
+			&& P.Z >= B.FloorZCm && P.Z <= B.RoofZCm;
+	}
 }
 
 void FMurimShelterGrid::Reset()
@@ -148,20 +156,18 @@ bool FMurimShelterGrid::QueryRawArrays(
 	const TArray<FMurimCoverBox>& InBoxes,
 	const TArray<int32>& InCells,
 	const TArray<int32>& InIndices,
-	double XCm,
-	double YCm,
-	double ZCm)
+	const FMurimVec3& PointCm)
 {
 	if (InCells.Num() < PrefixOffsetCount || InBoxes.IsEmpty())
 	{
 		return false;
 	}
-	if (XCm < DomainMinXCm || XCm > DomainMaxXCm || YCm < DomainMinYCm || YCm > DomainMaxYCm)
+	if (PointCm.X < DomainMinXCm || PointCm.X > DomainMaxXCm || PointCm.Y < DomainMinYCm || PointCm.Y > DomainMaxYCm)
 	{
 		return false;
 	}
-	const int32 Col = FMath::Clamp(FloorDivCell(XCm, DomainMinXCm, CellSizeCm), 0, GridCols - 1);
-	const int32 Row = FMath::Clamp(FloorDivCell(YCm, DomainMinYCm, CellSizeCm), 0, GridRows - 1);
+	const int32 Col = FMath::Clamp(FloorDivCell(PointCm.X, DomainMinXCm, CellSizeCm), 0, GridCols - 1);
+	const int32 Row = FMath::Clamp(FloorDivCell(PointCm.Y, DomainMinYCm, CellSizeCm), 0, GridRows - 1);
 	const int32 CellIdx = Row * GridCols + Col;
 	const int32 Begin = InCells[CellIdx];
 	const int32 End = InCells[CellIdx + 1];
@@ -176,10 +182,7 @@ bool FMurimShelterGrid::QueryRawArrays(
 		{
 			continue;
 		}
-		const FMurimCoverBox& B = InBoxes[BoxIdx];
-		if (XCm >= B.MinXCm && XCm <= B.MaxXCm
-			&& YCm >= B.MinYCm && YCm <= B.MaxYCm
-			&& ZCm >= B.FloorZCm && ZCm <= B.RoofZCm)
+		if (IsPointInCoverBox(InBoxes[BoxIdx], PointCm))
 		{
 			return true;
 		}
@@ -189,7 +192,7 @@ bool FMurimShelterGrid::QueryRawArrays(
 
 bool FMurimShelterGrid::IsPointSheltered(double XCm, double YCm, double ZCm) const
 {
-	return QueryRawArrays(Boxes, Cells, Indices, XCm, YCm, ZCm);
+	return QueryRawArrays(Boxes, Cells, Indices, FMurimVec3{XCm, YCm, ZCm});
 }
 
 bool FMurimShelterGrid::IsSegmentSheltered(const FMurimVec3& StartCm, const FMurimVec3& EndCm) const
