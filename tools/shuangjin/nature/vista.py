@@ -83,7 +83,23 @@ def buttress(u, v, rng, sides=6):
     a = (np.arange(sides) + rng.uniform(-.34, .34, sides)) * 2 * math.pi / sides + rng.random() * 2 * math.pi
     c = rng.uniform(.84, 1.10, sides)
     d = np.max([(u * math.cos(t) + v * math.sin(t)) / k for t, k in zip(a, c)], axis=0)
-    return .80 * d + .20 * np.hypot(u, v)
+    return .92 * d + .08 * np.hypot(u, v)
+
+
+# Joint sets of the high rock: direction (east, south, up), spacing and depth in metres.
+JOINTS = (((.86, .31, .16), 390, 104), ((-.35, .88, .14), 450, 112), ((.62, -.60, .15), 235, 46), ((-.86, -.30, .10), 158, 20),
+          ((.24, .88, .10), 118, 10))
+
+
+def folds(q):
+    """Relief made of flat pieces. Every joint set folds the rock to and fro like a paper fan and the sum of them breaks it into
+    planes that meet along straight creases. Smooth noise of the same size rounds every summit into a dome."""
+    q = q + 46 * np.stack([noise3(q / 760, k) for k in (184, 185, 186)], -1)
+    out = 0.
+    for k, (way, gap, deep) in enumerate(JOINTS):
+        t = q @ np.array(way) / gap + .37 * k
+        out = out + deep * (.5 - 2 * np.abs(t - np.floor(t) - .5))
+    return out
 
 
 def strata(e, s, h, on):
@@ -93,28 +109,28 @@ def strata(e, s, h, on):
     fault = 40 * noise3(q / [330, 360, 210], 171)
     t = (h + .17 * e - .24 * s + fault) / 168 * 2 * math.pi
     hold = smooth(-.35, .30, noise3(q / [520, 460, 210], 173))              # a ledge runs out, then another begins
-    # Broad blocks between joints: sharp crests where two planes meet, and whole blocks standing proud of the next.
-    edge = np.abs(noise3(q / [330, 300, 230], 176)) + .45 * np.abs(noise3(q / [170, 160, 120], 177))
-    bent = q + 38 * np.stack([noise3(q / 240, k) for k in (178, 179, 180)], -1)
-    near, block = np.zeros_like(h), np.zeros_like(h)
-    some = on > 0
-    near[some], block[some] = cells3(bent[some] / [190, 180, 135], 181)
-    return on * (22 * hold * np.sin(t) + 20 * np.tanh(2.2 * noise3(q / [230, 210, 150], 175)) + 105 * (.30 - edge) + 58 * (block - .5) - 26 * near)
+    return on * (20 * hold * np.sin(t) + folds(q))
 
 
 def _massif(crests, x, y, dx=0., dy=0., foot=.9):
     """Height of one group of crests, each with three lower shoulders that lean on it and have faces of their own."""
     ridge = np.zeros_like(x, dtype=float)
+    # Both groups face the city across the line of the crest, so the notches run mostly east and west.
+    cut = lambda ew, sn, seed: np.clip(1 - np.abs(noise3(p2(x / ew + .4 * y / sn, y / sn, seed), seed)) / .34, 0, 1)  # noqa: E731
+    notch = cut(520, 96, 191) + .4 * cut(260, 45, 192)
     for k, (ce, cs, width, length, rise, skew) in enumerate(crests):
         rng = np.random.default_rng((1660, len(crests), k))
         v = (y + dy - cs) / length
         u = (x + dx - ce + skew * (y + dy - cs)) / width
-        parts = [(0., 0., 1., 1.)] + [(.52 * math.cos(a), .52 * math.sin(a), rng.uniform(.42, .60), rng.uniform(.56, .80))
+        parts = [(0., 0., 1., 1.)] + [(.52 * math.cos(a), .52 * math.sin(a), rng.uniform(1.0, 1.35), rng.uniform(.60, .74))
                                       for a in rng.random() * 6.28 + np.arange(3) * 2.1 + rng.uniform(-.5, .5, 3)]
-        for pu, pv, size, tall in parts:
-            t = np.clip(1 - .74 * buttress((u - pu) / size, (v - pv) / size, rng), 0, 1)
+        for pu, pv, steep, tall in parts:
+            # A shoulder is little steeper than the crest it leans on. Scaled down whole it stood out as a needle.
+            t = np.clip(tall - .74 * steep * buttress(u - pu, v - pv, rng), 0, 1)
             # Steep in the rock and slack in the scree. The foot runs out into the woods farther in some places than others.
-            ridge = np.maximum(ridge, rise * tall * t ** (.74 + foot * smooth(.52, .04, t)))
+            # The crest itself is a short horn, broken by notches that cut right through it. Seen against the sky it is all there is.
+            horn = .040 * np.exp((t - tall) / .07) - .058 * smooth(tall - .42, tall - .10, t) * notch
+            ridge = np.maximum(ridge, rise * np.maximum(t + horn, 0) ** (1.04 + foot * smooth(.52, .04, t)))
     return ridge
 
 
@@ -145,7 +161,7 @@ def coastal_spurs(e, s, h, land, r):
         # along the contour but hardly down a steep face, and hangs from the crest like the folds of a curtain.
         bare = _massif(crests, x, y)
         q = lambda a, b, c: np.stack([x / a, y / b, bare / c], -1)  # noqa: E731
-        ridge = _massif(crests, x, y, 74 * fbm3(q(340, 390, 230), 3, 163), 80 * fbm3(q(480, 360, 260), 3, 164), .9 + .8 * fbm3(q(210, 230, 170), 2, 166))
+        ridge = _massif(crests, x, y, 40 * fbm3(q(340, 390, 230), 3, 163), 42 * fbm3(q(480, 360, 260), 3, 164), .9 + .8 * fbm3(q(210, 230, 170), 2, 166))
         keep[use] = np.maximum(h[use], ridge * weight[use] * (.95 + .07 * ridged3(q(195, 250, 160), 2, 165)))
     return keep
 
@@ -477,8 +493,10 @@ def on_faces(face, R):
 
 def ease_faces(H, on):
     """Even out the steep faces across their slope. A row climbs far more than a column is wide there, so every small bump
-    would draw a rib straight down. The crest is taken in too, or its highest cell would stand over the flanks as a needle."""
-    return H + on * (gaussian_filter1d(H, 1.3, axis=1, mode="wrap") - H)
+    would draw a rib straight down. The crest is taken in too, and a little along the fall line, or a sharp crest that runs
+    askew to the rows would come out as a row of needles."""
+    even = gaussian_filter1d(gaussian_filter1d(H, .9, axis=1, mode="wrap"), .62, axis=0)
+    return H + on * (even - H)
 
 
 def sample(land, R, th, lift, turn):
@@ -582,7 +600,7 @@ def rock_planes(v, across, away):
     q = v @ np.array([[1, 0, .17], [0, 1, .24], [0, 0, 1]]).T
     bed = noise3(q / [420, 380, 92], 311)
     ledge = smooth(1.15, .70, fall)
-    return np.stack([.42 - .30 * side - .30 * bed, .42 + .22 * side + .25 * bed, .50 + .34 * ledge, 0 * bed], 1)
+    return np.stack([.42 - .42 * side - .28 * bed, .42 + .31 * side + .24 * bed, .50 + .34 * ledge, 0 * bed], 1)
 
 
 def weather_crags(v, col, weight, peak):
@@ -596,7 +614,7 @@ def weather_crags(v, col, weight, peak):
     rough = fbm3(beds / [190, 170, 130], 2, 303)
     face = noise3(beds / [130, 120, 84], 304)
     chip = ridged3(beds / [96, 90, 78], 1, 305)
-    relief = 14 * np.tanh(2.7 * rough) + 10 * np.tanh(2.8 * face) + 15 * (chip - .60)
+    relief = 9 * np.tanh(2.7 * rough) + 7 * np.tanh(2.8 * face) + 15 * (chip - .60)
     # Give the pointed eastern summit one broken shoulder. Keep the high point of every tile fixed.
     head = peak[2] - v[:, 2]
     ledge = (x > 0) * np.exp(-((head - 51) / 56) ** 2) * smooth(62, -35, v[:, 1] - peak[1])

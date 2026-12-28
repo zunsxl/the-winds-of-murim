@@ -30,7 +30,7 @@ def _bank(P):
 
 
 def tufts(m, P, cells, mat, size, *, lean=.35, bend=.25, scale=(.7, 1.2), rows=2, fold=0.0, age=(.2, .8), wind=1.0,
-          out=None, joint=False, bank=False, margin=None, taper=.86, sink=0., root=0.):
+          out=None, joint=False, bank=False, margin=None, taper=.86, sink=0., root=0., foot=1.):
     """Upright cards rooted at P, leaning away from the clump, with vertical-biased normals."""
     rng, n = m.np, len(P)
     yaw = np.zeros(n) if joint else rng.random(n) * 6.28
@@ -53,7 +53,7 @@ def tufts(m, P, cells, mat, size, *, lean=.35, bend=.25, scale=(.7, 1.2), rows=2
         bow *= sz[:, 1] / length
         sz[:, 1] = length
     # Central fans can spread at the soil. Taper the lower, buried section of the outlying ones.
-    root_width = .06 if joint else 1.
+    root_width = .06 if joint else foot
     if bank and not fold:
         root_width = 1 - taper * smooth(.18, .62, np.linalg.norm(P[:, :2], axis=1))[:, None]
     # Cut away the empty corners of the atlas without moving the stem or stretching the image.
@@ -213,12 +213,27 @@ def sward(m, rx, ry, h, crowns, each, *, width, fans=0, cells=None, fan=(.3, .3)
         foot = K[at] + way * (rng.uniform(.02, .16, len(at)) * h * vigour[at])[:, None]
         for c, d, size in zip(foot, way, np.asarray(fan) * (vigour[at] * rng.uniform(.75, 1.2, len(at)))[:, None].clip(.36, 1.2)):
             tufts(m, c[None], cells, "Grass_Blade", tuple(size), rows=3 if size[1] > .20 else 2, bend=.40, lean=.95, scale=(.85, 1.12), age=(.15, .75),
-                  out=d[None], wind=math.sqrt(min(1, size[1] / FULL_SWAY)), root=float(_drop(c)), sink=.35)
+                  out=d[None], wind=math.sqrt(min(1, size[1] / FULL_SWAY)), root=float(_drop(c)), sink=.35, foot=.75)
     if seeds:
         at = K[np.argsort(r)[rng.permutation(max(seeds * 2, k // 2))[:seeds]]]
         for c in at:
             tufts(m, c[None], A.GRASS["seed"], "Grass_Blade", (.15 + .10 * h, h * rng.uniform(1.0, 1.4)), rows=3, lean=.22, bend=.12, age=(.6, 1),
                   wind=math.sqrt(min(1, h * 1.2 / FULL_SWAY)), root=float(_drop(c)), sink=.35)
+    if h > .4:
+        _skirt(m, K, vigour, h, width, 2)
+
+
+def _skirt(m, K, vigour, h, width, each):
+    """Short tillers lying out from the foot of every tussock. The fine cards end on a level cut, which snow and wet soil draw as
+    a hard line under the leaf, so something low has to cross it."""
+    of = np.repeat(np.arange(len(K)), each)
+    n, rng = len(of), m.np
+    turn = rng.random(len(K))[of] * 6.28 + np.arange(n) * 2.4 + rng.normal(size=n) * .4
+    d = np.stack([np.cos(turn), np.sin(turn), 0 * turn], 1)
+    P = K[of] + d * (rng.uniform(.10, .24, n) * h * vigour[of])[:, None]
+    length = h * vigour[of] * rng.uniform(.24, .55, n)
+    shoots(m, P, d, length, width * rng.uniform(.55, .95, n), lean=rng.uniform(.35, 1.0, n), droop=rng.uniform(.3, .9, n),
+           age=rng.uniform(.15, .8, n), segs=2, depth=_drop(P))
 
 
 # Which draw of each clump to use. Chosen on the city's own placements for leaf in the first metre beside the paths and least on them.
@@ -244,11 +259,11 @@ def grass():
     for name, rx, ry, h, crowns, each, width, fans, cells, fan, seeds, weeds, fade in (
             ("SM_Grass_Turf_A", 1.24, 1.12, .16, 58, 1, .0062, 120, G["short"], (.29, .19), 0, 5, .62),
             ("SM_Grass_Turf_B", 1.18, 1.06, .20, 54, 1, .0064, 112, G["short"], (.30, .24), 0, 5, .62),
-            ("SM_Grass_Patch_A", 1.17, 1.06, .44, 54, 2, .0092, 128, G["short"], (.48, .46), 4, 6, .50),
-            ("SM_Grass_Patch_B", 1.36, 1.24, .46, 66, 2, .0092, 168, G["short"], (.48, .46), 5, 6, .22)):
+            ("SM_Grass_Patch_A", 1.17, 1.06, .44, 54, 2, .0080, 128, G["short"], (.42, .46), 4, 6, .50),
+            ("SM_Grass_Patch_B", 1.36, 1.24, .46, 66, 2, .0080, 144, G["short"], (.42, .46), 5, 6, .22)):
         m = Flora(name, STAND.get(name, 0))
         sward(m, rx, ry, h, crowns, each, width=width, fans=fans, cells=cells, fan=fan, seeds=seeds, reach=1.16, power=.52, gap=1.3, fade=fade)
-        tufts(m, _scatter(m.np, weeds, rx * .8, ry * .8), G["weed"], "Grass_Blade", (.15 + .1 * h, .13 + .1 * h), lean=.7, age=(.1, .5), wind=.35, bank=True)
+        tufts(m, _scatter(m.np, weeds, rx * .8, ry * .8), G["weed"], "Grass_Blade", (.10 + .08 * h, .09 + .08 * h), lean=.7, age=(.1, .5), wind=.35, bank=True)
         out.append(m)
     return out
 

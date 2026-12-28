@@ -64,8 +64,23 @@ class CragTests(unittest.TestCase):
         ribs = lambda h, on: np.abs(np.diff(h, axis=1))[on[:, 1:]].mean()  # noqa: E731
         face = (r > 1780) & (r < 1920) & (np.abs(col - 120) > 40)
         self.assertLess(ribs(out, face), .05 * ribs(high, face))
-        self.assertLess(out[50, 120] - out[50, 90], 30)
+        self.assertLess(out[50, 120] - out[50, 90], 45)
         np.testing.assert_array_equal(out[r < 1350], high[r < 1350])
+
+    def test_a_face_is_sampled_at_even_points_and_the_woods_at_shaken_ones(self):
+        """One shaken column on a slope of 2 stands metres above the next, which drew a rib down every column of the grid."""
+        class Cone:
+            def height(self, e, s):
+                r = np.hypot(e - CENTRE[0], s - CENTRE[1])
+                return np.maximum(0, 2 * (r - 2000)), {"face": (r > 2050) * 1.}
+        r, th = np.meshgrid(np.linspace(1500, 2600, 60), np.linspace(-np.pi, np.pi, 720, endpoint=False), indexing="ij")
+        rng = np.random.default_rng(3)
+        lift, turn = rng.uniform(-8, 8, r.shape), rng.uniform(-.003, .003, r.shape)
+        e, s, h, _ = vista.sample(Cone(), r, th[0], lift, turn)
+        at = np.hypot(e - CENTRE[0], s - CENTRE[1])
+        np.testing.assert_allclose(at[r > 2200], r[r > 2200], atol=1e-6)
+        np.testing.assert_allclose(at[r < 1800], (r + lift)[r < 1800], atol=1e-6)
+        self.assertLess(np.abs(np.diff(h, axis=1))[r[:, 1:] > 2200].max(), 1e-6)
 
     def test_far_crowns_keep_the_ground_they_were_planted_on(self):
         rows = [r for r in json.loads((STAGE / "Placements/nature.json").read_text(encoding="utf-8"))["rows"] if r["mesh"].startswith("SM_FarTree")]

@@ -69,6 +69,17 @@ class WoodTests(unittest.TestCase):
         uv = np.asarray(m.fuv[-6:], np.float16)
         self.assertTrue((uv[:, 1, 0] > uv[:, 0, 0]).all())
 
+    def test_bamboo_sprays_play_at_eye_level_and_hold_at_the_cane(self):
+        for m in trees.bamboo():
+            v, c = np.vstack(m.v), np.vstack(m.c)
+            cards = np.array([f for f, j in zip(m.faces, m.fmat) if m.slots[j] == "Leaf_Bamboo" and len(f) == 4])
+            cards = cards[np.linalg.norm(v[cards[:, 1]] - v[cards[:, 0]], axis=1) > .1]                 # not the modelled stems
+            tips = cards[~np.isin(cards[:, 3], cards[:, 0])][:, 2:]
+            low = tips[v[tips][:, :, 2].max(1) < 3.5]
+            self.assertGreater(len(low), 20, m.name)
+            self.assertGreater(c[low, 0].min(), .6, m.name)                                             # squared in the shader
+            np.testing.assert_array_equal(np.vstack(m.c)[cards[~np.isin(cards[:, 0], cards[:, 3])][:, 0], 0], 0)
+
     def test_bamboo_keeps_the_node_bands_together_within_the_tree_budget(self):
         for m in trees.bamboo():
             self.assertLessEqual(m.triangles, 62000, m.name)
@@ -112,16 +123,23 @@ class GroundTests(unittest.TestCase):
                     self.assertLessEqual(np.abs(v[:, :, 0]).max(), paving.LENGTH[m.name] / 2)
                     self.assertLessEqual(np.abs(v[:, :, 1]).max(), paving.SPREAD)
                 if m.name.startswith("SM_Grass_Patch"):
-                    self.assertLessEqual(np.ptp(np.vstack(m.v), axis=0).max(), 3.0)
+                    # The large patch plants the edge of the shore path from nearly two metres away. Trimmed to 3 m it left the
+                    # path bare. Its size gives it no distance field, see import_assets.distance_field_scale.
+                    self.assertLessEqual(np.ptp(np.vstack(m.v), axis=0).max(), 3.75 if m.name.endswith("B") else 3.0)
 
     def test_open_ground_grass_has_slender_blades_and_reaches_its_margin(self):
-        reach = {"SM_Grass_Tall_A": 2., "SM_Grass_Tall_B": 2.2, "SM_Grass_Mid_A": 1.5, "SM_Grass_Mid_B": 1.6, "SM_Grass_Short_A": .9,
-                 "SM_Grass_Short_B": 1.2, "SM_Grass_Turf_A": 2.6, "SM_Grass_Turf_B": 2.4, "SM_Grass_Patch_A": 2.6, "SM_Grass_Patch_B": 2.6}
+        # Radius that holds 95 % of the clump: that of the first city, and the most the clumps beside the orchard rill allow.
+        reach = {"SM_Grass_Tall_A": (.463, .788), "SM_Grass_Tall_B": (.640, 1.635), "SM_Grass_Mid_A": (.368, .418), "SM_Grass_Mid_B": (.532, .607),
+                 "SM_Grass_Short_A": (.377, .387), "SM_Grass_Short_B": (.579, .695), "SM_Grass_Turf_A": (1.234, 1.465),
+                 "SM_Grass_Turf_B": (1.216, 1.222), "SM_Grass_Patch_A": (1.344, 3.2), "SM_Grass_Patch_B": (1.704, 1.891)}
         for m in undergrowth.grass():
             with self.subTest(mesh=m.name):
                 v, c = np.vstack(m.v), np.vstack(m.c)
-                self.assertGreaterEqual(np.ptp(v, axis=0)[:2].max(), reach[m.name])
-                self.assertLessEqual(m.triangles, 1400)
+                first, most = reach[m.name]
+                spread = np.percentile(np.hypot(v[:, 0], v[:, 1]), 95)
+                self.assertGreater(spread, .85 * first)
+                self.assertLess(spread, most)
+                self.assertLessEqual(m.triangles, 2250)
                 # Single blades are far narrower than the fans and weeds.
                 foot = np.array([f[:2] for f in m.faces])
                 wide = np.linalg.norm(v[foot[:, 0]] - v[foot[:, 1]], axis=1)
