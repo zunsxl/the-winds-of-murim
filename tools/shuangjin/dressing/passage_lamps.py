@@ -20,8 +20,8 @@ def placements():
         rows.append(dict(row, room=room, cone=cone))
 
     # Mount in lot metres (east, south, height, yaw), cone in world degrees.
-    # The newel stands just inside the flight. Bring the spill south over the first approach.
-    bracket("D3-02_StairFoot", (12.455, -3.20, 3.86, 90), [140, -76, 9], 4.32, 415, south_shift=.15)
+    # Throw light across the newel onto the floor beyond it, visible from the approach.
+    bracket("D3-02_StairFoot", (12.455, -3.20, 3.86, 90), [0, -75, 21], 66.35, 415, south_shift=.15)
     bracket("D4-01_Landing", (5.127, -4.92, 11.80, 90), [-180, -80, 16], 17.23, 277)
     bracket("D2-01_Storage", (-6.80, .835, 3.03, 180), [-90, -83, 29], 11.55, 360)
     return meshes, rows

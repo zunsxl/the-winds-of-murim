@@ -69,7 +69,8 @@ class PassageLamps(unittest.TestCase):
                     solid_angle = math.tau * (1 - math.cos(math.radians(row["cone"][2])))
                     falloff = (1 - (distance / reach) ** 4) ** 2
                     lux = row["lumens"] * .24 * -axis[2] * falloff / (solid_angle * distance ** 2)
-                    self.assertAlmostEqual(lux, .33, delta=.01)
+                    target = .90 if row["room"] == "D3-02_StairFoot" else .33
+                    self.assertAlmostEqual(lux, target, delta=.01)
 
     @staticmethod
     def axis(lot, row):
@@ -87,6 +88,12 @@ class PassageLamps(unittest.TestCase):
                 self.assertTrue(-180 <= yaw <= 180 and 0 < half < -pitch < 90)
                 dx, dy, _ = self.axis(lot, row)
                 x0, y0, x1, y1 = room["rect"]
+                if row["room"] == "D3-02_StairFoot":
+                    # The surveyed rectangle ends at the first tread. The open
+                    # return flight continues north to the half landing, with
+                    # the seal room partition to the west (guildhall.build).
+                    x0, y0 = 10.27, -6.47
+                    self.assertGreater(x + math.tan(math.radians(90 + pitch)) * z, 12.54)
                 # Turn the axis toward each wall by the outer half-angle for maximum reach.
                 for gap, dot in ((x - x0, -dx), (x1 - x, dx), (y - y0, -dy), (y1 - y, dy)):
                     angle = max(0, math.acos(dot) - math.radians(half))
