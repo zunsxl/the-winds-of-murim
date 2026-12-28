@@ -59,7 +59,8 @@ def _make_issue(repo: str = "zunsxl/the-winds-of-murim", number: int = 301, **ov
 
 class TestIssuesPipelineCoverage(unittest.TestCase):
     def setUp(self) -> None:
-        self.tmp = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        # Match the resolved production ROOT; CI temp paths can use 8.3 short names (RUNNER~1).
+        self.tmp = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
         self.trusted = self.tmp / "trusted"
         (self.trusted / ".agents").mkdir(parents=True)
         self.state_path = self.tmp / "outside" / "issues.sqlite3"

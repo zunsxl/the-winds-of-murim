@@ -14,9 +14,12 @@ from typing import Any, Sequence
 ART_FOLDERS = ("ArtSource/", "Staging/", "Content/", "docs/references/", "docs/atlas/")
 DISTRICT_RE = re.compile(r"(?<![A-Za-z0-9])D([1-6])(?![0-9])")
 INSPECT_TOOL_RE = re.compile(r"^tools/shuangjin/engine/(?:inspect_map|tables|run|assemble)\.py$")
-STILLS_TOOL_RE = re.compile(r"^tools/shuangjin/engine/(?:capture|views|district_views)\.py$")
+STILLS_TOOL_RE = re.compile(
+    r"^tools/shuangjin/engine/(?:capture|views|district_views|presets|recover|audit_evidence)\.py$"
+)
 VISUAL_CPP_RE = re.compile(
-    r"^Source/MurimGame/(?:Public|Private)/(?:Core/Murim(?:TimeWeather|AtmosphereProfile)|World/|Rendering)"
+    r"^Source/MurimGame/(?:Public|Private)/"
+    r"(?:Core/Murim(?:TimeWeather|AtmosphereProfile)|Settings/MurimUserSettings\.(?:h|cpp)$|World/|Rendering)"
 )
 RAIN_SENSITIVE_RE = re.compile(
     r"(?:rain|weather|shelter|cover|water|atmosphere|material|wet|puddle|snow|mist|sky|fog|cloud|lamp|light|vfx)",
@@ -84,9 +87,13 @@ KNOWN_CONTENT_PREFIXES = (
 STILLS_CONFIG_FILES = frozenset({"Config/DefaultEngine.ini", "Config/DefaultScalability.ini"})
 
 # Transitive test-suite groups derived from the Source/ #include, direct-caller, JSON, and /Game/ asset graph.
+# MurimCrossingsTests.cpp also registers tests outside the MurimGame namespace.
+BOOT_SUITES = ("Murim.Boot", "Murim.Crossings")
+CROSSINGS_SUITES = ("MurimGame.Crossings", *BOOT_SUITES)
+INTEGRATION_SUITES = ("MurimGame.Integration", *BOOT_SUITES)
+WORLD_SUITES = ("MurimGame.Crossings", *INTEGRATION_SUITES)
 NON_HERO_WORLD_SUITES: tuple[str, ...] = (
-    "MurimGame.Crossings",
-    "MurimGame.Integration",
+    *WORLD_SUITES,
     "MurimGame.Runtime",
     "MurimGame.UI",
     "MurimGame.VfxAssets",
@@ -108,7 +115,7 @@ HERO_ALL_SUITES: tuple[str, ...] = (
 )
 HERO_WORLD_SUITES: tuple[str, ...] = (
     *HERO_ALL_SUITES,
-    "MurimGame.Crossings",
+    *CROSSINGS_SUITES,
     "MurimGame.Runtime",
 )
 DOOR_SUITES: tuple[str, ...] = (
@@ -193,16 +200,12 @@ def _cpp_filters_for_core(lower: str) -> tuple[str, ...] | None:
 
 def _cpp_filters_for_game(lower: str) -> tuple[str, ...] | None:
     if "/hero/" in lower:
-        if "herosurface" in lower or "heroaniminstance" in lower:
-            return HERO_WORLD_SUITES
-        if "heroanim" in lower:
-            return ("MurimCore.Hero", "Murim.Runtime.HeroAnim")
         if "herocamera" in lower:
             return (
                 "MurimCore.HeroCamera",
                 "Murim.Runtime.Hero",
                 "Murim.Runtime.HeroCamera",
-                "MurimGame.Crossings",
+                *CROSSINGS_SUITES,
                 "MurimGame.Runtime",
             )
         if "heromovement" in lower or "herostairprobe" in lower:
@@ -210,7 +213,7 @@ def _cpp_filters_for_game(lower: str) -> tuple[str, ...] | None:
                 "MurimCore.Hero",
                 "Murim.Runtime.Hero",
                 "Murim.Runtime.HeroCamera",
-                "MurimGame.Crossings",
+                *CROSSINGS_SUITES,
                 "MurimGame.Runtime",
             )
         return HERO_WORLD_SUITES
@@ -223,20 +226,20 @@ def _cpp_filters_for_game(lower: str) -> tuple[str, ...] | None:
             return NON_HERO_WORLD_SUITES
         return None
     if "/ui/" in lower:
-        return ("MurimGame.UI", "MurimGame.Crossings", "MurimGame.Integration", "MurimGame.Runtime")
+        return ("MurimGame.UI", *WORLD_SUITES, "MurimGame.Runtime")
     if "/automation/" in lower:
         return NON_HERO_WORLD_SUITES
     if "murimatmosphereprofile" in lower:
         return ("Murim.Runtime.HeroCamera", *NON_HERO_WORLD_SUITES)
     if "crossings" in lower:
-        return ("MurimCore.City", "MurimGame.Crossings", "MurimGame.Integration", "MurimGame.Runtime")
+        return ("MurimCore.City", *WORLD_SUITES, "MurimGame.Runtime")
     return None
 
 
 def _cpp_filters_for_content(path: str) -> tuple[str, ...] | None:
     """Map Content/ data and Unreal assets to every C++ test suite that loads or audits them."""
     if path.startswith("Content/UI/") or path == "Content/Data/UIThemeConfig.json":
-        return ("MurimGame.UI", "MurimGame.Crossings", "MurimGame.Integration", "MurimGame.Runtime")
+        return ("MurimGame.UI", *WORLD_SUITES, "MurimGame.Runtime")
     if path == "Content/Data/HeroCamera.json":
         return ("MurimCore.HeroCamera", "Murim.Runtime.HeroCamera", "MurimGame.Runtime.Hero")
     if path == "Content/Data/HeroAnimation.json":
@@ -246,32 +249,31 @@ def _cpp_filters_for_content(path: str) -> tuple[str, ...] | None:
     if path.startswith("Content/Data/Hero") and path.endswith(".json"):
         return HERO_ALL_SUITES
     if path.startswith("Content/Data/Crossings/"):
-        return ("MurimCore.City", "MurimGame.Crossings", "MurimGame.Integration", "MurimGame.Runtime", "MurimGame.VfxAssets")
+        return ("MurimCore.City", *WORLD_SUITES, "MurimGame.Runtime", "MurimGame.VfxAssets")
     if path.startswith("Content/Characters/HuaYan/"):
         return ("Murim.Runtime.Hero", "Murim.Runtime.HeroAnim", "Murim.Runtime.HeroCamera")
     if path.startswith("Content/Characters/"):
-        return ("MurimGame.Integration",)
+        return INTEGRATION_SUITES
     if path.startswith("Content/Core/"):
-        return ("MurimGame.Integration", "MurimGame.Runtime", "MurimGame.VfxAssets")
+        return (*INTEGRATION_SUITES, "MurimGame.Runtime", "MurimGame.VfxAssets")
     if path.startswith(("Content/Environment/", "Content/Materials/")):
-        return ("MurimGame.Integration",)
+        return INTEGRATION_SUITES
     if path.startswith("Content/Maps/"):
-        return ("MurimGame.Crossings", "MurimGame.Integration", "MurimGame.Runtime")
+        return (*WORLD_SUITES, "MurimGame.Runtime")
     if path.startswith("Content/Shuangjin/Meshes/"):
         return (
             "Murim.Runtime.Hero",
             "Murim.Runtime.HeroAnim",
             "Murim.Runtime.HeroCamera",
-            "MurimGame.Crossings",
-            "MurimGame.Integration",
+            *WORLD_SUITES,
             "MurimGame.Runtime",
         )
     if path.startswith("Content/Shuangjin/"):
-        return ("MurimGame.Crossings", "MurimGame.Integration")
+        return WORLD_SUITES
     if path.startswith("Content/VFX/Crossings/"):
-        return ("MurimGame.Crossings", "MurimGame.Integration", "MurimGame.VfxAssets")
+        return (*WORLD_SUITES, "MurimGame.VfxAssets")
     if path.startswith("Content/VFX/"):
-        return ("MurimGame.Integration", "MurimGame.VfxAssets")
+        return (*INTEGRATION_SUITES, "MurimGame.VfxAssets")
     return None
 
 
@@ -337,20 +339,29 @@ def _stills_impact(path: str) -> tuple[bool, bool]:
     return False, False
 
 
-def _choose_stills_conditions(
-    needs_stills: bool,
-    global_visual: bool,
-    stills_paths: list[str],
-    configured: list[str],
-    quick: bool,
-) -> list[str]:
-    if not needs_stills or not configured:
-        return []
-    if quick:
-        return configured[:1]
-    if global_visual or any(RAIN_SENSITIVE_RE.search(path) for path in stills_paths):
-        return list(configured)
-    return configured[:1]
+def _low_parity_sensitive(path: str) -> bool:
+    # Config, global content and the standard stills tools already set global_visual.
+    base = path.rsplit("/", 1)[-1]
+    return (
+        path == "tools/shuangjin/engine/presets.py"
+        or base in ("DefaultScalability.ini", "DefaultEngine.ini", "Atmosphere.json")
+        or "MurimUserSettings" in path
+        or "MurimAtmosphereProfile" in path
+    )
+
+
+def _stills_scope(paths: list[str], quick: bool) -> tuple[bool, bool, bool, bool]:
+    stills_paths = []
+    global_visual = False
+    for path in paths:
+        triggers_stills, is_global = _stills_impact(path)
+        if triggers_stills:
+            stills_paths.append(path)
+            global_visual = global_visual or is_global
+    expanded = bool(stills_paths) and not quick
+    low = expanded and (global_visual or any(_low_parity_sensitive(path) for path in paths))
+    lighting = expanded and (global_visual or any(RAIN_SENSITIVE_RE.search(path) for path in stills_paths))
+    return bool(stills_paths), global_visual, low, lighting
 
 
 def _build_domains(
@@ -406,11 +417,25 @@ def is_heavy_cpp_scope(scope: dict[str, Any] | None) -> bool:
     return not tokens or bool(tokens & HEAVY_CPP_TOKENS)
 
 
+def needs_extended_playtest_budget(scope: dict[str, Any] | None) -> bool:
+    """True when the playtest runs heavy C++ tests, Low-preset parity, or combined walk + extra lighting."""
+    if not scope:
+        return True
+    if scope.get("quick"):
+        return False
+    return (
+        is_heavy_cpp_scope(scope)
+        or bool(scope.get("needsLowPreset"))
+        or (bool(scope.get("needsWalk")) and bool(scope.get("extraLightingConditions")))
+    )
+
+
 def analyze_diff_scope(
     changed_files: Sequence[str] | None,
     *,
     quick: bool = False,
     configured_conditions: Sequence[str] = ("noon", "rain"),
+    configured_lighting_conditions: Sequence[str] = ("dawn", "night"),
 ) -> dict[str, Any]:
     """Classify a set of changed repository paths into exact playtest and art-audit requirements."""
     configured = list(configured_conditions)
@@ -427,6 +452,8 @@ def analyze_diff_scope(
             "needsArtAudit": True,
             "globalVisualChange": True,
             "stillsConditions": configured[:1 if quick else None],
+            "needsLowPreset": not quick,
+            "extraLightingConditions": [] if quick else list(configured_lighting_conditions),
             "changedDistricts": [],
             "artFiles": [],
             "domains": ["full"],
@@ -438,17 +465,10 @@ def analyze_diff_scope(
     needs_inspect = any(_needs_inspect(path) for path in paths)
     needs_walk = any(_needs_walk(path) for path in paths)
 
-    stills_paths: list[str] = []
-    global_visual = False
-    for path in paths:
-        triggers_stills, is_global = _stills_impact(path)
-        if triggers_stills:
-            stills_paths.append(path)
-            global_visual = global_visual or is_global
-    needs_stills = bool(stills_paths)
+    needs_stills, global_visual, needs_low, extra_lighting = _stills_scope(paths, quick)
 
     districts = changed_districts(paths)
-    stills_conditions = _choose_stills_conditions(needs_stills, global_visual, stills_paths, configured, quick)
+    stills_conditions = configured if extra_lighting else configured[:1]
     needs_playtest = needs_build or needs_cpp or needs_inspect or needs_walk or needs_stills
     art_files = [path for path in paths if path.startswith(ART_FOLDERS)]
     needs_art_audit = needs_walk or needs_stills or bool(art_files)
@@ -478,7 +498,9 @@ def analyze_diff_scope(
         "needsStills": needs_stills,
         "needsArtAudit": needs_art_audit,
         "globalVisualChange": global_visual,
-        "stillsConditions": stills_conditions,
+        "stillsConditions": stills_conditions if needs_stills else [],
+        "needsLowPreset": needs_low,
+        "extraLightingConditions": list(configured_lighting_conditions) if extra_lighting else [],
         "changedDistricts": districts,
         "artFiles": art_files,
         "domains": domains,

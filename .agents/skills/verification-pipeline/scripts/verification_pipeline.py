@@ -362,8 +362,12 @@ def cmd_attach(args: argparse.Namespace) -> int:
 
 def make_context(pipe: Verification, repo: Path, run: dict[str, Any]) -> dict[str, Any]:
     changed = flow.git_paths(repo, "diff", "--name-only", "--no-renames", "-z", run["baseSha"], run["headSha"])
-    conditions = pipe.night["artAudit"]["playtest"].get("conditions", ("noon", "rain"))
-    diff_scope = scope_mod.analyze_diff_scope(changed, configured_conditions=conditions)
+    pt_cfg = pipe.night["artAudit"]["playtest"]
+    conditions = pt_cfg.get("conditions", ("noon", "rain"))
+    lighting_conds = pt_cfg.get("lightingConditions", ("dawn", "night"))
+    diff_scope = scope_mod.analyze_diff_scope(
+        changed, configured_conditions=conditions, configured_lighting_conditions=lighting_conds
+    )
     return {
         "runId": run["runId"], "baseSha": run["baseSha"], "headSha": run["headSha"], "trustedSha": run["trustedSha"],
         "trustedRoot": str(flow.TRUSTED_ROOT), "repo": str(repo), "runDir": run["runDir"],
@@ -788,8 +792,8 @@ def _run_scope(run_dir: Path | None, *, for_check: bool = False) -> dict[str, An
 
 def stage_timeout_minutes(pipe: Verification, stage: str, run_dir: Path | None = None) -> int:
     if stage == "playtest":
-        heavy = scope_mod.is_heavy_cpp_scope(_run_scope(run_dir))
-        return int(pipe.timeouts["fullPlaytestMinutes" if heavy else "playtestMinutes"])
+        extended = scope_mod.needs_extended_playtest_budget(_run_scope(run_dir))
+        return int(pipe.timeouts["fullPlaytestMinutes" if extended else "playtestMinutes"])
     if stage == "check":
         heavy = scope_mod.is_heavy_cpp_scope(_run_scope(run_dir, for_check=True))
         return int(pipe.timeouts["fullReverifyMinutes" if heavy else "reverifyMinutes"])
