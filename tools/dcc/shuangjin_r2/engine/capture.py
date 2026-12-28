@@ -167,8 +167,8 @@ def cross(marks, sun=520., shade=40.):
 
 
 def digest(paths):
-    return hashlib.sha256(''.join(f'{p.name}{p.stat().st_size}{int(p.stat().st_mtime)}' for p in sorted(paths, key=lambda p: p.name)
-                                  if p.is_file()).encode()).hexdigest()[:20]
+    files = ''.join(guest.source_stamp(p) for p in sorted(paths) if p.is_file())
+    return hashlib.sha256(files.encode()).hexdigest()[:20]
 
 
 def python(*args):
@@ -181,7 +181,7 @@ def arguments():
     ap.add_argument('--source', choices=('pinned', 'r2'), default='pinned')
     ap.add_argument('--sets', nargs='+', choices=(*SETS, 'all'), default=['look'])
     ap.add_argument('--states', nargs='+', choices=STATES, default=list(STATES))
-    ap.add_argument('--scenes', type=Path, default=core.SCENES, help='Working scenes for people without a delivery')
+    ap.add_argument('--scenes', type=Path, default=guest.RIGS, help='Folder of numbered scenes that use the working maps')
     ap.add_argument('--stage', type=Path, default=core.STAGE, help='Delivered FBX, LOD1 and LOD2 folders')
     ap.add_argument('--act', type=int, nargs='*', default=[], help='People who perform the acting clip of face_act.py')
     ap.add_argument('--meter', action='store_true', help='Find the locked exposure of each light again')
@@ -231,7 +231,7 @@ def import_people(args, sets, label, known, fresh):
             *(lab.OUT / 'levels').glob(f'*/{stem}.fbx'), *FBX.glob(f'*{stem}*'), *guest.textures(i, args.source).glob('*.png'),
             HERE / 'people.py', HERE / 'guest.py', core.CAST / f'{i:02d}' / 'engine.json',
             lab.OUT / 'maps' / 'people' / f'{i:02d}.json']) + fresh['masters']
-    job = dict(people=people, label=label, stage=str(core.STAGE))
+    job = dict(people=people, label=label, stage=str(core.STAGE), maps=str(core.MAPS))
     steps = ['materials', 'stage'] if known.get('masters') != fresh['masters'] else []
     if steps or any(known.get(k) != v for k, v in fresh.items() if k.startswith('person')):
         lab.launch(steps + ['people'], job, f'import_{label}')
@@ -243,6 +243,7 @@ def import_people(args, sets, label, known, fresh):
 def main():
     args = arguments()
     core.STAGE = args.stage.resolve()
+    core.MAPS = core.STAGE / 'Textures' if args.scenes.resolve() == guest.RIGS else core.WORK / 'maps'
     sets = ['meter'] if args.meter else SETS if 'all' in args.sets else args.sets
     label = args.label or f'{args.source}_' + '_'.join(f'{i:02d}' for i in args.ids)
     known = json.loads(STAMPS.read_text(encoding='utf-8')) if STAMPS.exists() and not args.force else {}

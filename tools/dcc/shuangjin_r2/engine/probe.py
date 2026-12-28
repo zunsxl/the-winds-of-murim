@@ -6,6 +6,7 @@ import unreal as ue
 CVARS = ('r.Substrate', 'r.Substrate.ProjectGBufferFormat', 'r.Substrate.ProjectClosuresPerPixel',
          'r.Substrate.BytesPerPixel', 'r.Substrate.Glints', 'r.DynamicGlobalIlluminationMethod',
          'r.ReflectionMethod', 'r.Shadow.Virtual.Enable', 'r.AntiAliasingMethod', 'r.ScreenPercentage',
+         'r.Lumen.DiffuseIndirect.Allow', 'r.Lumen.Reflections.Allow', 'r.SSR.Quality', 'r.VolumetricFog', 'r.SSS.Scale',
          'r.AmbientOcclusionLevels', 'r.Lumen.HardwareRayTracing', 'r.Lumen.Reflections.DownsampleFactor',
          'r.Lumen.ScreenProbeGather.DownsampleFactor', 'r.SSS.Quality', 'r.SSS.Burley.Quality', 'r.SSS.HalfRes',
          'r.AnisotropicMaterials', 'r.Tonemapper.Sharpen', 'r.BloomQuality', 'r.GenerateMeshDistanceFields',

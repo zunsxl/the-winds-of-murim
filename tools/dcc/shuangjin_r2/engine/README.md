@@ -1,10 +1,12 @@
 # Unreal look development for the Shuangjin cast
 
-A character passes or fails here, in Unreal with the game's own Epic settings. Global illumination, reflections and virtual shadows are on, and skin, hair, eyes and cloth use their own shading.
+Use this isolated Unreal project to compare models under repeatable light. It copies the game's renderer and scalability settings. The lab's fixed lighting and exposure differ from the current city. A visible fault here needs a repair. The [character model minimum](../../../../docs/character-model-standard.md#matched-views) still requires review under the game's lighting.
 
 ## Run it
 
-Set `MURIM_BLENDER` and `MURIM_UNREAL` first. `DIR` holds the working scenes as `<NN>.blend`, and `OUT` the delivered `FBX`, `LOD1`, `LOD2` and `Clips`. Leave both out once people stand in `Staging/Characters/ShuangjinR2`. Every command skips steps whose inputs did not change, waits for its turn and for free video memory, and can run in the background.
+Set `MURIM_BLENDER` and `MURIM_UNREAL` first. With `--source r2` the default inputs are the packed rigs in `ArtSource/Characters/ShuangjinR2/rig` and the meshes, clips and textures in `Staging/Characters/ShuangjinR2`. Fetch the reference rig, textures and portrait too. The lab samples each person's skin on the reference.
+
+For a working build supply both `--scenes DIR` and `--stage OUT`. The lab then reads `<NN>.blend` from `DIR`, textures from `Saved/ShuangjinR2/maps` and `FBX`, `LOD1`, `LOD2` and `Clips` from `OUT`. Every command skips steps whose inputs did not change and waits for a slot and free video memory.
 
 ```powershell
 $c = "tools/dcc/shuangjin_r2/engine/capture.py"
@@ -52,12 +54,12 @@ Pictures are PNG files at native size in `Saved/ShuangjinR2/engine/shots/<source
 
 ## Light and exposure
 
-Sun, sky, rain, moon, exposure limits and tone are the values of the two-crossing city, the game's default map. They come from the copy in `tools/shuangjin/surface/swatches.py`, because the profile itself lives in the game's Content. Lanterns have the strength and colour of the city's threshold lamps. Exposure is locked per light, so clothes never change the picture. Depth of field, bloom, sharpening and vignette are off.
+The lab uses fixed values from the earlier `tools/shuangjin/surface/swatches.py` study. The [current city profile](../../../../Content/Data/Crossings/Atmosphere.json) has different sun, moon, sky and exposure settings. For example, the lab's day sky intensity is 1 and the city's is 2.02. The lab uses a wetness parameter for rain, an explicit sky capture and steady lanterns at night. Exposure is locked per light. Depth of field, bloom, sharpening and vignette are off.
 
-| Light | Locked EV | What the game's own meter picks | Grey card shows |
+| Light | Locked EV | Lab meter | Grey card shows |
 |---|---|---|---|
 | Noon | 0.2 | 0.2 | 199, 193, 183 |
-| Open shade | −1.3 up close, 0.2 in `shoulder` | −0.05, held at 0.2 by the game's limit | 128, 130, 134 |
+| Open shade | −1.3 up close, 0.2 in `shoulder` | −0.05, held at 0.2 by the lab's limit | 128, 130, 134 |
 | Rain | 0.0 | 0.0 | 133, 134, 133 |
 | Night lamplight | −1.85 | −1.85 | 246, 223, 179 |
 

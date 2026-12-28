@@ -279,7 +279,7 @@ def main():
     ap.add_argument('--pinned', action='store_true')
     ap.add_argument('--mesh', action='store_true')
     ap.add_argument('--act', action='store_true')
-    ap.add_argument('--scenes', type=Path, default=core.SCENES)
+    ap.add_argument('--scenes', type=Path, default=guest.RIGS)
     args = ap.parse_args(sys.argv[sys.argv.index('--') + 1:])
     for i in args.ids:
         source = 'pinned' if args.pinned else 'r2'
