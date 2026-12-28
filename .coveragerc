@@ -1,0 +1,131 @@
+# Coverage.py configuration for The Winds of Murim pure-Python codebase.
+# Measures quality-gates/, .agents/skills/*/scripts/, tests/pipeline_git_fixture.py,
+# and non-Blender / non-Unreal pure-Python modules under tools/.
+# Uses coverage.py native subprocess patching (`patch = subprocess`) so CLI/runner
+# subprocesses are measured honestly without conflicting with trace_opens/sitecustomize.py.
+
+[run]
+parallel = True
+patch = subprocess
+disable_warnings =
+    module-not-imported
+    no-data-collected
+
+source =
+    quality-gates
+    .agents/skills/issues-pipeline/scripts
+    .agents/skills/release-pipeline/scripts
+    .agents/skills/release-pipeline/scripts/trace_opens
+    .agents/skills/verification-pipeline/scripts
+    .agents/skills/workflow/scripts
+    tests
+    tools
+    tools/art
+    tools/city
+    tools/dcc
+    tools/perf
+    tools/terrain
+    tools/ue_import
+    tools/shuangjin/common
+    tools/shuangjin/engine
+    tools/shuangjin/survey
+    tools/shuangjin/surface
+
+omit =
+    # --- Test suites and test fixtures (note: quality-gates/gates/test_impact_gate.py is NOT omitted) ---
+    quality-gates/tests/*
+    .agents/skills/*/scripts/test_*.py
+    .agents/skills/*/scripts/*_test.py
+    .agents/skills/release-pipeline/scripts/flow_fixture.py
+    .agents/skills/verification-pipeline/scripts/night_fixture.py
+    tests/test_*.py
+    tests/*_test.py
+    tools/test_*.py
+    tools/*/test_*.py
+    tools/*/*/test_*.py
+    tools/*/*/*/test_*.py
+    tools/*/*/*/*/test_*.py
+
+    # --- Retired automated playtests (DEC-171) ---
+    tests/playtest/*
+
+    # --- Blender bpy-only & headless-unrunnable DCC code ---
+    tools/dcc/shuangjin_npc/*
+    tools/dcc/shuangjin_r2/*
+    tools/dcc/regions/*
+    tools/dcc/hero/*
+    tools/dcc/bake_botanical_atlases.py
+    tools/dcc/build_aquatic_flora.py
+    tools/dcc/build_bamboo_groves.py
+    tools/dcc/build_deciduous_trees.py
+    tools/dcc/build_foliage.py
+    tools/dcc/build_groundcover.py
+    tools/dcc/build_horizon_ring.py
+    tools/dcc/build_pine_trees.py
+    tools/dcc/build_raw3d_sculpts.py
+    tools/dcc/build_rocks.py
+    tools/dcc/build_shuangjin_*.py
+    tools/dcc/build_water_meshes.py
+    tools/dcc/build_willow_trees.py
+    tools/dcc/build_woodland_debris.py
+    tools/dcc/common_fbx.py
+    tools/dcc/dcc_common.py
+    tools/dcc/render_contact_sheets.py
+    tools/dcc/shuangjin_common.py
+    # Shuangjin Blender 5.2 meshkit.py procedural mesh/scene builders
+    tools/shuangjin/common/meshkit.py
+    tools/shuangjin/common/preview.py
+    tools/shuangjin/arch/*
+    tools/shuangjin/dressing/*
+    tools/shuangjin/infra/*
+    tools/shuangjin/nature/*
+    tools/shuangjin/survey/terrain.py
+    tools/shuangjin/survey/terrain_check.py
+    tools/shuangjin/survey/terrain_preview.py
+    tools/shuangjin/surface/look_bl.py
+
+    # --- Unreal Engine `import unreal` runtime-only scripts ---
+    tools/ue_import/assemble_home_valley.py
+    tools/ue_import/assemble_shuangjin.py
+    tools/ue_import/build_materials_vfx.py
+    tools/ue_import/build_shuangjin_materials_vfx.py
+    tools/ue_import/import_all_assets.py
+    tools/ue_import/import_hero_animations.py
+    tools/ue_import/import_hero_character.py
+    tools/ue_import/import_shuangjin_assets.py
+    tools/ue_import/repair_shuangjin_connectives.py
+    tools/ue_import/shuangjin_framing.py
+    tools/ue_import/ue_common.py
+    tools/shuangjin/engine/assemble.py
+    tools/shuangjin/engine/axis_proof.py
+    tools/shuangjin/engine/import_assets.py
+    tools/shuangjin/engine/inspect_map.py
+    tools/shuangjin/engine/particles.py
+    tools/shuangjin/engine/relight.py
+    tools/shuangjin/engine/session.py
+    tools/shuangjin/engine/sky_material.py
+    tools/shuangjin/engine/traversal.py
+    tools/shuangjin/engine/ue_util.py
+    tools/shuangjin/surface/build_materials.py
+    tools/shuangjin/surface/city_shots.py
+    tools/shuangjin/surface/import_textures.py
+    tools/shuangjin/surface/session.py
+    tools/shuangjin/surface/shelter.py
+    tools/shuangjin/surface/swatches.py
+
+    # --- Optional uninstalled reportlab PDF print scripts (not in requirements-ci.txt) ---
+    tools/city/print_yunchuan_micro_life.py
+    tools/city/print_yunchuan_south.py
+    tools/city/print_yunchuan_studies.py
+    tools/city/yunchuan_book.py
+
+[report]
+skip_empty = True
+show_missing = True
+precision = 2
+exclude_also =
+    pragma: no cover
+    if TYPE_CHECKING:
+    if __name__ == .__main__.:
+    raise NotImplementedError
+    @abstractmethod

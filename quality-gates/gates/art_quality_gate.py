@@ -1679,6 +1679,25 @@ def _unfilter_png(raw: bytes, width: int, height: int, bpp: int) -> List[bytearr
     return rows
 
 
+def _parse_png_itxt(payload: bytes) -> Optional[Tuple[str, str]]:
+    k_raw, sep, rest = payload.partition(b"\x00")
+    if not sep or len(rest) < 2:
+        return None
+    sub = rest[2:].split(b"\x00", 2)
+    if len(sub) != 3:
+        return None
+    k = k_raw.decode("utf-8", "replace")
+    raw_txt = sub[2]
+    if rest[0] == 1:
+        try:
+            val = zlib.decompress(raw_txt).decode("utf-8", "replace")
+        except zlib.error:
+            val = ""
+    else:
+        val = raw_txt.decode("utf-8", "replace")
+    return (k, val)
+
+
 def inspect_png(
     path: Path,
     need_pixels: bool = False,
@@ -1745,19 +1764,9 @@ def inspect_png(
                         val = ""
                     info.text_chunks.append((k.decode("latin-1", "replace"), val))
         elif ctype == b"iTXt":
-            parts = payload.split(b"\x00", 5)
-            if len(parts) == 6:
-                k = parts[0].decode("utf-8", "replace")
-                comp_flag = parts[1][:1]
-                raw_txt = parts[5]
-                if comp_flag == b"\x01":
-                    try:
-                        val = zlib.decompress(raw_txt).decode("utf-8", "replace")
-                    except zlib.error:
-                        val = ""
-                else:
-                    val = raw_txt.decode("utf-8", "replace")
-                info.text_chunks.append((k, val))
+            parsed_itxt = _parse_png_itxt(payload)
+            if parsed_itxt is not None:
+                info.text_chunks.append(parsed_itxt)
         elif ctype == b"IDAT":
             idat_parts.append(payload)
         elif ctype == b"IEND":

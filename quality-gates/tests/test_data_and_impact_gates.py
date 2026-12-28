@@ -623,12 +623,14 @@ class TestImpactGateTests(unittest.TestCase):
         self.assertEqual(
             agents_targets,
             [
+                ".agents/skills/release-pipeline/scripts/test_release_pipeline_cov.py",
                 ".agents/skills/release-pipeline/scripts/test_release_pipeline_flow.py",
                 ".agents/skills/release-pipeline/scripts/test_release_pipeline_gates.py",
                 ".agents/skills/release-pipeline/scripts/test_release_pipeline_release.py",
                 ".agents/skills/release-pipeline/scripts/test_release_pipeline_remediation.py",
                 ".agents/skills/release-pipeline/scripts/test_release_pipeline_state.py",
                 ".agents/skills/workflow/scripts/test_workflow_config.py",
+                ".agents/skills/workflow/scripts/test_workflow_config_cov.py",
             ],
         )
 
@@ -690,6 +692,7 @@ class TestImpactGateTests(unittest.TestCase):
             self.assertEqual(
                 targets,
                 [
+                    "quality-gates/tests/test_cov_hygiene_data_gates.py",
                     "quality-gates/tests/test_data_and_impact_gates.py",
                     "quality-gates/tests/test_runner_engine.py",
                 ],
@@ -700,6 +703,7 @@ class TestImpactGateTests(unittest.TestCase):
         self.assertEqual(
             select_impacted_targets(REPO_ROOT, ["quality-gates/gates/repo_hygiene_gate.py"], exclude_active=False),
             [
+                "quality-gates/tests/test_cov_hygiene_data_gates.py",
                 "quality-gates/tests/test_repo_and_config_gates.py",
                 "quality-gates/tests/test_runner_engine.py",
             ],
@@ -707,6 +711,7 @@ class TestImpactGateTests(unittest.TestCase):
         self.assertEqual(
             select_impacted_targets(REPO_ROOT, ["quality-gates/gates/config_integrity_gate.py"], exclude_active=False),
             [
+                "quality-gates/tests/test_cov_hygiene_data_gates.py",
                 "quality-gates/tests/test_repo_and_config_gates.py",
                 "quality-gates/tests/test_runner_engine.py",
             ],
@@ -714,6 +719,7 @@ class TestImpactGateTests(unittest.TestCase):
         self.assertEqual(
             select_impacted_targets(REPO_ROOT, ["quality-gates/gates/data_integrity_gate.py"], exclude_active=False),
             [
+                "quality-gates/tests/test_cov_hygiene_data_gates.py",
                 "quality-gates/tests/test_data_and_impact_gates.py",
                 "quality-gates/tests/test_runner_engine.py",
             ],
@@ -721,6 +727,7 @@ class TestImpactGateTests(unittest.TestCase):
         self.assertEqual(
             select_impacted_targets(REPO_ROOT, ["quality-gates/gates/ue5_cpp_safety_gate.py"], exclude_active=False),
             [
+                "quality-gates/tests/test_cov_static_gates.py",
                 "quality-gates/tests/test_runner_engine.py",
                 "quality-gates/tests/test_static_analysis_gates.py",
             ],
@@ -728,6 +735,7 @@ class TestImpactGateTests(unittest.TestCase):
         self.assertEqual(
             select_impacted_targets(REPO_ROOT, ["quality-gates/gates/python_quality_gate.py"], exclude_active=False),
             [
+                "quality-gates/tests/test_cov_static_gates.py",
                 "quality-gates/tests/test_runner_engine.py",
                 "quality-gates/tests/test_static_analysis_gates.py",
             ],
@@ -735,6 +743,7 @@ class TestImpactGateTests(unittest.TestCase):
         self.assertEqual(
             select_impacted_targets(REPO_ROOT, ["quality-gates/gates/art_quality_gate.py"], exclude_active=False),
             [
+                "quality-gates/tests/test_cov_specs_art_gates.py",
                 "quality-gates/tests/test_gates.py",
                 "quality-gates/tests/test_sj022_gates.py",
             ],
@@ -742,6 +751,7 @@ class TestImpactGateTests(unittest.TestCase):
         self.assertEqual(
             select_impacted_targets(REPO_ROOT, ["quality-gates/gates/security_privacy_gate.py"], exclude_active=False),
             [
+                "quality-gates/tests/test_cov_static_gates.py",
                 "quality-gates/tests/test_gates.py",
                 "quality-gates/tests/test_runner_engine.py",
                 "quality-gates/tests/test_sj022_gates.py",
@@ -750,6 +760,7 @@ class TestImpactGateTests(unittest.TestCase):
         self.assertEqual(
             select_impacted_targets(REPO_ROOT, ["quality-gates/gates/correctness_maintainability_gate.py"], exclude_active=False),
             [
+                "quality-gates/tests/test_cov_hygiene_data_gates.py",
                 "quality-gates/tests/test_gates.py",
                 "quality-gates/tests/test_runner_engine.py",
                 "quality-gates/tests/test_sj022_gates.py",
@@ -758,6 +769,7 @@ class TestImpactGateTests(unittest.TestCase):
         self.assertEqual(
             select_impacted_targets(REPO_ROOT, ["quality-gates/gates/code_quality_gate.py"], exclude_active=False),
             [
+                "quality-gates/tests/test_cov_static_gates.py",
                 "quality-gates/tests/test_gates.py",
                 "quality-gates/tests/test_runner_engine.py",
             ],
@@ -783,12 +795,14 @@ class TestImpactGateTests(unittest.TestCase):
         self.assertEqual(
             wf_targets,
             [
+                ".agents/skills/release-pipeline/scripts/test_release_pipeline_cov.py",
                 ".agents/skills/release-pipeline/scripts/test_release_pipeline_flow.py",
                 ".agents/skills/release-pipeline/scripts/test_release_pipeline_gates.py",
                 ".agents/skills/release-pipeline/scripts/test_release_pipeline_release.py",
                 ".agents/skills/release-pipeline/scripts/test_release_pipeline_remediation.py",
                 ".agents/skills/release-pipeline/scripts/test_release_pipeline_state.py",
                 ".agents/skills/workflow/scripts/test_workflow_config.py",
+                ".agents/skills/workflow/scripts/test_workflow_config_cov.py",
             ],
         )
 
