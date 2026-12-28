@@ -9,6 +9,7 @@ class UBorder;
 class UImage;
 class USizeBox;
 class UTextBlock;
+class UVerticalBox;
 
 /**
  * Ink-and-paper Title Screen overlay (ART-011) presenting Start, Settings, and Quit
@@ -40,7 +41,7 @@ public:
 	FString GetWordmarkTitleText() const;
 
 	/** Opaque launch cover over the title and the city while the first drawing pipelines compile. */
-	void SetLoadingCover(bool bShown);
+	void SetLoadingCover(bool bShown, bool bShowColdMessage = true);
 
 	float GetOverlayCoverageFraction() const { return 0.18f; }
 
@@ -55,8 +56,14 @@ protected:
 	virtual void NativeDestruct() override;
 
 private:
+	void BuildTitleButtons(UMurimUIStyleHelper* Helper, UVerticalBox* Stack);
+	void ApplyWordmarkStyles(UMurimUIStyleHelper* Helper, const FMurimUIThemeConfig& Theme);
+
 	UPROPERTY()
 	TObjectPtr<UBorder> LoadingCover = nullptr;
+
+	UPROPERTY()
+	TObjectPtr<UTextBlock> LoadingCoverText = nullptr;
 
 	UFUNCTION()
 	void HandleStartClicked();
@@ -69,6 +76,9 @@ private:
 
 	UPROPERTY()
 	TObjectPtr<UBorder> TitlePanelBorder = nullptr;
+
+	UPROPERTY()
+	TObjectPtr<UVerticalBox> WordmarkContainer = nullptr;
 
 	UPROPERTY()
 	TObjectPtr<UImage> WordmarkImage = nullptr;
