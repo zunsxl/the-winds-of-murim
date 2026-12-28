@@ -44,7 +44,7 @@ SLOTS = {
     "Stone_Paver": s("Ground", (2.0, 2.0), DrainDepth=0, Slab=1.0, Runs=.1, Porous=.92, Macro=.17, MossBase=0, grime=(.46, .45, .42), wear=(1.22, 1.21, 1.18), WearRough=-.24),
     "Stone_Step": s("Ground", (1.6, 1.6), TreadScour=.62, Slab=.8, Runs=.1, Streak=.03, Porous=.90, MossBase=0, grime=(.46, .45, .41), wear=(1.16, 1.15, 1.12), WearRough=-.28, PuddleGain=.6),
     "Earth": s("Ground", (2.5, 2.5), Film=0.1, Spec=.28, Porous=.95, Macro=.22, wear=(1.18, 1.14, 1.08), PuddleGain=.62, Detail=.4, vista=(.085, .078, .052)),
-    "Gravel": s("Ground", (1.6, 1.6), DrainDepth=0, Film=0.35, Spec=.38, Porous=.6, Macro=.15, PuddleGain=1., Detail=.3, vista=(.115, .110, .098)),
+    "Gravel": s("Ground", (1.6, 1.6), DrainDepth=0, Film=0.22, Spec=.38, Porous=.82, Macro=.15, PuddleGain=1., Detail=.3, vista=(.115, .110, .098)),
     "Turf": s("Ground", (1.8, 1.8), Film=0.0, Spec=.03, Porous=.80, Macro=.26, Hue=.07, MossGain=.3, PuddleGain=.12, Detail=0, Tide=.8, vista=(.062, .072, .032), Season=.45),
     "Mud_Tidal": s("Ground", (3.0, 3.0), Film=0.9, Porous=.7, Macro=.2, MossGain=.6, PuddleGain=1.3, Tide=.25, Detail=.2, vista=(.070, .066, .054)),
     "Moss": s("Ground", (.8, .8), Film=0.0, Spec=.03, Porous=.8, Macro=.25, Hue=.07, MossGain=.2, PuddleGain=0, Tide=.5, Detail=0, vista=(.026, .037, .020), Season=.12),
@@ -80,7 +80,7 @@ SLOTS = {
     "Leaf_Bamboo": s("Leaf", (1, 1), PinRoot=1, SwayCm=5, Gloss=.20, Season=.15, Fall=0.0, Flutter=1.6, Through=.9),
     "Leaf_Persimmon": s("Leaf", (1, 1), PinRoot=1, SwayCm=16, Gloss=.34, Season=.85, Fall=.92, Flutter=.9, Through=1.0),
     "Leaf_Maple": s("Leaf", (1, 1), PinRoot=1, SwayCm=16, Gloss=.18, Season=1.0, Fall=.9, Flutter=1.2, Through=.95),
-    "Grass_Blade": s("Leaf", (1, 1), SwayCm=7, Gloss=.05, Season=.45, Fall=0.0, Flutter=1.2, Through=.9),
+    "Grass_Blade": s("Leaf", (1, 1), SwayCm=7, Gloss=.05, Season=.45, Fall=0.0, Flutter=1.2, Through=.9, Stand=1),
     "Reed": s("Leaf", (1, 1), SwayCm=12, Gloss=.05, Season=.6, Fall=0.0, Flutter=1.0, Through=.9),
     "Water": s("Water", (1, 1)),
 }

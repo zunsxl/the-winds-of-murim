@@ -209,17 +209,22 @@ def joints():
         across = np.stack([0 * centres, rng.choice([-1, 1], k), 0 * centres], 1)
         tufts(m, np.stack([centres, 0 * centres, 0 * centres], 1), A.GRASS["short"], "Grass_Blade", (.09, h * 1.1),
               age=(.2, .9), wind=.35, out=across, joint=True)
-        # A strip along the whole run reads as a plank on open gravel. Give each tussock its own cushion.
+        # A strip along the whole run reads as a plank on open gravel. Give each tussock its own low mound. Its sides run out
+        # into the bed, or falling ground shows the corners of the grid like a cut card, or a steep rim like a pot.
         for c in centres:
-            cushion(m, run * rng.uniform(.14, .20), rng.uniform(.036, .05), .012, 7, 5, bumps=.4, at=(c, 0, 0))
+            cushion(m, rng.uniform(.10, .13), rng.uniform(.07, .085), .012, 7, 5, bumps=.4, at=(c, 0, 0), sunk=.03)
         out.append(m)
     return out
 
 
-def cushion(m, w, d, h, nx=14, ny=10, bumps=1.0, at=(0, 0, 0), mat="Moss"):
+def cushion(m, w, d, h, nx=14, ny=10, bumps=1.0, at=(0, 0, 0), mat="Moss", sunk=0.):
     x, y = np.meshgrid(np.linspace(-1, 1, nx), np.linspace(-1, 1, ny))
+    if sunk:                 # bend the square grid into a ragged disc
+        x, y = x * np.sqrt(1 - y ** 2 / 2), y * np.sqrt(1 - x ** 2 / 2)
     r = np.sqrt(x ** 2 + y ** 2) * (1 + .3 * noise3(p2(x * 1.5, y * 1.5, m.np.random() * 9), 3))
     z = np.sqrt(np.maximum(0, 1 - np.clip(r, 0, 1) ** 2)) * h * (1 + bumps * .8 * noise3(p2(x * w * 14, y * d * 14, 2), 5)) - .012
+    if sunk:
+        z -= sunk * np.hypot(x, y) ** 1.4
     v = np.stack([x * w / 2, y * d / 2, z], -1).reshape(-1, 3) + np.asarray(at)
     i = np.arange(nx * ny).reshape(ny, nx)
     q = np.stack([i[:-1, :-1], i[:-1, 1:], i[1:, 1:], i[1:, :-1]], -1).reshape(-1, 4)

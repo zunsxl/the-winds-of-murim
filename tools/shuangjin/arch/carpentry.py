@@ -29,6 +29,7 @@ SPLICES = {
     "D3-35": -2.58, "D4-24": -.95, "D4-48": -1.11,
     "D5-05": -2.29, "D5-10": -2.40, "D6-28": 1.70, "D6-30": 3.62,
 }
+SCARF = 1.5     # rise of the cut over its run across the face
 
 
 def _cut(p, heights):
@@ -41,10 +42,10 @@ def _cut(p, heights):
     return p[i, a] + (p[i + 1, a] - p[i, a]) * t[..., None]
 
 
-def _shaft(m, p, mat, col):
-    # Keep grain vertical across a sloping shoulder.
+def _shaft(m, p, mat, col, cut=(0., 0.)):
+    # Keep grain vertical across a sloping shoulder. A new piece comes from another part of the log.
     u = np.cumsum(np.linalg.norm(np.diff(p, axis=1), axis=2), axis=1)
-    uv = np.stack([np.column_stack([np.zeros(len(p)), u]), p[..., 2]], -1)
+    uv = np.stack([np.column_stack([np.zeros(len(p)), u]), p[..., 2]], -1) + cut
     sheet(m, p, mat, col, uv)
 
 
@@ -82,25 +83,33 @@ class Carpentry:
             rub = .64 * np.exp(-((z - hand + dx * .55) / .21) ** 2)
             rub += load * np.exp(-((z - cart + dx * .29) / .085) ** 2)
             rub += .31 * np.exp(-((z - base - .19) / .13) ** 2)
-            wear = np.clip(.05 + toward * rub + .06 * np.sin(z * 3.5 + dy * 12), 0, .92)
+            wear = np.clip((.17 if fresh else .05) + toward * rub + .06 * np.sin(z * 3.5 + dy * 12), 0, .92)
             dirt = (.26 if fresh else patina) + .52 * np.exp(-(z - base) / .13) - .20 * wear
             dirt += .32 * np.exp(-((z - zt) / .31) ** 2)
             return np.stack([dirt, wear, 0 * z, 0 * z], -1)
 
         if square and abs(SPLICES.get(self.site, np.inf) - x) < .04:
-            # A shallow V at the splice catches light. Its centre is recessed
-            # into the post, leaving the original bearing on the stone intact.
+            # The new foot is the same timber as the post, a little paler. A long
+            # scarf with a dark, open V says repair. A paler wood behind a bare
+            # edge reads as a break in the texture. The V is recessed into the
+            # post, leaving the original bearing on the stone intact.
             h = r.uniform(.80, .97)
             seam = _cut(p, [h])[0]
-            seam[:, 2] += (seam[:, 0] - x) * side * .94
-            bevel = np.array([0, 0, .008])
+            rise = (seam[:, 0] - x) * side * SCARF
+            seam[:, 2] += rise
+            bevel, lip = np.array([0, 0, .008]), np.array([0, 0, .022])
             groove = seam.copy()
-            groove[:, :2] += ([x, y] - groove[:, :2]) * .044
-            foot = np.vstack((p[levels < h - .165], [seam - bevel, groove]))
-            p = np.vstack(([groove, seam + bevel], p[levels > h + .165]))
-            _shaft(self.fittings, foot, WORN, finish(foot, True))
+            groove[:, :2] += ([x, y] - groove[:, :2]) * .075
+            clear = np.abs(rise).max() + .03
+            foot = np.vstack((p[levels < h - clear], [seam - lip, seam - bevel, groove]))
+            p = np.vstack(([groove, seam + bevel, seam + lip], p[levels > h + clear]))
+            old, new = finish(p), finish(foot, True)
+            old[:2, :, :2] = new[-2:, :, :2] = .95, 0
+            _shaft(self.fittings, foot, mat, new, (.41, .87))
+            _shaft(m, p, mat, old)
             self._key(foot[-2], h)
-        _shaft(m, p, mat, finish(p))
+        else:
+            _shaft(m, p, mat, finish(p))
         if abs(x) < self.width / 2 - .45 and zt > 3.5:
             self._bearing(p[-1, :-1].mean(0), square)
 
@@ -109,7 +118,7 @@ class Carpentry:
         front = seam[1]
         for u in (-.063, .063):
             x, y = front[0] + u, front[1]
-            z = h + .12 * np.sign(u)
+            z = h + .17 * np.sign(u)
             self.fittings.box((x, y, z), (.043, .036, .043), DARK, 0, .004, (.35, .32, 0, 0))
 
     def _bearing(self, top, square):
