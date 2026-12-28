@@ -38,7 +38,7 @@ constexpr double HeroTimeSteps[] = {1.0 / 30.0, 1.0 / 60.0, 1.0 / 120.0};
 constexpr EMurimHeroGait HeroGaits[] = {EMurimHeroGait::Walk, EMurimHeroGait::Jog, EMurimHeroGait::Sprint};
 constexpr double FloorZ = 200.0; // Dry ground in the city's own bounds, whose water lies at 0
 
-void FinishStaticMeshCompilation(UStaticMesh* Mesh = nullptr)
+void FinishHeroMoveStaticMeshCompilation(UStaticMesh* Mesh = nullptr)
 {
 #if WITH_EDITOR
 	if (Mesh)
@@ -124,7 +124,7 @@ struct FHeroWorld
 		{
 			return nullptr;
 		}
-		FinishStaticMeshCompilation(Mesh);
+		FinishHeroMoveStaticMeshCompilation(Mesh);
 		AStaticMeshActor* Actor = World->SpawnActor<AStaticMeshActor>(AtCm, FRotator(0.0, YawDeg, 0.0));
 		Actor->SetMobility(EComponentMobility::Movable);
 		Actor->GetStaticMeshComponent()->SetStaticMesh(Mesh);
@@ -159,7 +159,25 @@ struct FHeroWorld
 		Hero->SetIntent(Intent);
 		World->GetSubsystem<UMurimDoorRegistrySubsystem>()->StepAllDoors(static_cast<float>(Dt), false,
 		                                                                 Hero->GetDoorBody());
-		TickWorld(Dt);
+		if (bUseWorldTick)
+		{
+			TickWorld(Dt);
+		}
+		else
+		{
+			++GFrameCounter;
+			if (UMurimHeroMovementComponent* Body = Hero->GetHeroMovement())
+			{
+				if (Body->IsComponentTickEnabled())
+				{
+					Body->TickComponent(static_cast<float>(Dt), LEVELTICK_All, &Body->PrimaryComponentTick);
+				}
+			}
+			if (Hero->IsActorTickEnabled())
+			{
+				Hero->Tick(static_cast<float>(Dt));
+			}
+		}
 		MovedCm = Hero->GetFeetCm() - Before;
 		SpeedCmPerSec = MovedCm.Size2D() / Dt;
 	}
@@ -224,6 +242,7 @@ struct FHeroWorld
 	double SpeedCmPerSec = 0.0;
 	FVector SlowAt = FVector::ZeroVector;
 	bool bFinished = false;
+	bool bUseWorldTick = false;
 };
 
 FString Label(const TCHAR* What, double Dt, EMurimHeroGait Gait)
@@ -240,6 +259,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroFlatGroundTest, "Murim.Runtime.Hero.T
 bool FMurimHeroFlatGroundTest::RunTest(const FString& Parameters)
 {
 	FHeroWorld W(*this, HeroTimeSteps[0]);
+	W.bUseWorldTick = true; // Verify full UWorld::Tick prerequisite ordering end-to-end.
 	for (const double Dt : HeroTimeSteps)
 	{
 		W.Dt = Dt;
@@ -1734,6 +1754,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroPauseTest, "Murim.Runtime.Hero.T_ENG_
 bool FMurimHeroPauseTest::RunTest(const FString& Parameters)
 {
 	FHeroWorld W(*this, HeroTimeSteps[0]);
+	W.bUseWorldTick = true; // Pause freeze verifies engine tick gating end-to-end.
 	W.AddBox(FVector(4000.0, 0.0, FloorZ + 450.0), FVector(200.0, 200.0, 450.0));
 	W.AddBox(FVector(2000.0, 0.0, FloorZ + 150.0), FVector(20.0, 1500.0, 150.0));
 	for (const double Dt : HeroTimeSteps)
@@ -1839,7 +1860,7 @@ struct FHeroCity
 			return false;
 		}
 		AMurimGameMode::EnsureDetailSublevelLoaded(World);
-		FinishStaticMeshCompilation();
+		FinishHeroMoveStaticMeshCompilation();
 		// The editor holds a walking character up for the first second of a world.
 		for (int32 Frame = 0; Frame < 14; ++Frame)
 		{

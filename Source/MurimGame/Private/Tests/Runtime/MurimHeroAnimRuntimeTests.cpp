@@ -188,6 +188,17 @@ public:
 	explicit FCodeKit(double ForwardYawDeg, double InStrikeDeg = 0.0)
 	    : Rig(MakeRig(ForwardYawDeg)), StrikeDeg(InStrikeDeg)
 	{
+		Spine01Bone = Rig.Names.IndexOfByKey(FName(TEXT("spine_01")));
+		UpperArmLBone = Rig.Names.IndexOfByKey(FName(TEXT("upperarm_l")));
+		UpperArmRBone = Rig.Names.IndexOfByKey(FName(TEXT("upperarm_r")));
+		NonHairBones.Reserve(Rig.Num());
+		for (int32 Bone = 0; Bone < Rig.Num(); ++Bone)
+		{
+			if (!Rig.Names[Bone].ToString().StartsWith(TEXT("hair_")))
+			{
+				NonHairBones.Add(Bone);
+			}
+		}
 	}
 	virtual const FMurimHeroRig& GetRig() const override
 	{
@@ -283,20 +294,23 @@ private:
 		const FQuat Face = MurimHeroMath::YawQuat(Rig.ForwardYawDeg);
 		const FVector Side = Face.GetRightVector();
 		TArray<FTransform> Component;
+		Component.SetNumUninitialized(Rig.Num());
 		OutLocal = Rig.RefLocal;
-		for (int32 Bone = 0; Bone < Rig.Num(); ++Bone)
+		for (const int32 Bone : NonHairBones)
 		{
-			Component.Add(Bone == 0 ? OutLocal[0] : OutLocal[Bone] * Component[Rig.Parents[Bone]]);
-			const FString Name = Rig.Names[Bone].ToString();
-			const double Pitch = Name == TEXT("spine_01")     ? LeanDeg
-			                     : Name == TEXT("upperarm_l") ? -ArmDeg
-			                     : Name == TEXT("upperarm_r") ? ArmDeg
-			                                                  : 0.0;
+			Component[Bone] = Bone == 0 ? OutLocal[0] : OutLocal[Bone] * Component[Rig.Parents[Bone]];
+			const double Pitch = Bone == Spine01Bone     ? LeanDeg
+			                     : Bone == UpperArmLBone ? -ArmDeg
+			                     : Bone == UpperArmRBone ? ArmDeg
+			                                             : 0.0;
 			if (Bone == Rig.Pelvis)
 			{
 				Component[Bone].AddToTranslation(FVector(0.0, 0.0, -PelvisDrop));
 			}
-			Component[Bone].SetRotation(FQuat(Side, FMath::DegreesToRadians(Pitch)) * Component[Bone].GetRotation());
+			if (Pitch != 0.0)
+			{
+				Component[Bone].SetRotation(FQuat(Side, FMath::DegreesToRadians(Pitch)) * Component[Bone].GetRotation());
+			}
 		}
 		for (int32 Leg = 0; Leg < 2; ++Leg)
 		{
@@ -307,14 +321,21 @@ private:
 			FMurimHeroLegSolve::Apply(Rig, Rig.Legs[Leg], Rig.Legs[Leg].FootOf(Prints[Leg], FVector::UpVector),
 			                          OutLocal, Component);
 		}
-		for (int32 Bone = 1; Bone < Rig.Num(); ++Bone)
+		for (const int32 Bone : NonHairBones)
 		{
-			OutLocal[Bone] = Component[Bone].GetRelativeTransform(Component[Rig.Parents[Bone]]);
+			if (Bone > 0)
+			{
+				OutLocal[Bone] = Component[Bone].GetRelativeTransform(Component[Rig.Parents[Bone]]);
+			}
 		}
 	}
 
 	FMurimHeroRig Rig;
 	double StrikeDeg;
+	int32 Spine01Bone = INDEX_NONE;
+	int32 UpperArmLBone = INDEX_NONE;
+	int32 UpperArmRBone = INDEX_NONE;
+	TArray<int32> NonHairBones;
 };
 
 /** The clips every bench uses unless a test brings its own. */
@@ -345,7 +366,7 @@ const IHeroKit& HeroKit()
 	return GHeroKit ? *GHeroKit : static_cast<const IHeroKit&>(DefaultCodeKit());
 }
 
-void FinishStaticMeshCompilation(UStaticMesh* Mesh = nullptr)
+void FinishHeroAnimStaticMeshCompilation(UStaticMesh* Mesh = nullptr)
 {
 #if WITH_EDITOR
 	if (Mesh)
@@ -807,6 +828,11 @@ public:
 			             [this](EMurimHeroClip Clip, double At, TArray<FTransform>& Out) { Kit.Sample(Clip, At, Out); });
 		}
 		Model.Reset(0.0);
+		bIsHairBone.SetNumZeroed(Rig.Num());
+		for (int32 Bone = 0; Bone < Rig.Num(); ++Bone)
+		{
+			bIsHairBone[Bone] = Rig.Names[Bone].ToString().StartsWith(TEXT("hair_")) ? 1 : 0;
+		}
 	}
 
 	void Step(double Dt)
@@ -841,9 +867,12 @@ public:
 		Frame.bHop = bHop;
 		Frame.Dt = Dt;
 		Core.Update(Frame, Stone ? *Stone : static_cast<const IMurimHeroFloor&>(Floor));
-		const TArray<FTransform> Before = Core.GetPoser().GetLocal();
+		if (Dt > 0.0)
+		{
+			PushTurnHistory(Core.GetPoser().GetLocal(), Dt);
+		}
 		Core.Evaluate([this](EMurimHeroClip Clip, double At, TArray<FTransform>& Out) { Kit.Sample(Clip, At, Out); });
-		Measure(Before, Dt);
+		Measure(Dt);
 	}
 
 	FMurimHeroFootReport Report(int32 Side) const
@@ -881,7 +910,8 @@ public:
 		WorstStretchCm = 0.0;
 		WorstKneeBackCm = 0.0;
 		Frames = 0;
-		History.Reset();
+		HistoryHead = 0;
+		HistoryCount = 0;
 	}
 
 	/** The body as it is drawn: joints through the component's own transform. */
@@ -952,10 +982,33 @@ public:
 	double WorstKneeBackCm = 0.0;
 	int32 Frames = 0;
 	int32 Posed = 0; // The first pose has nothing to be compared with
-	TArray<TArray<FTransform>> History;
+	static constexpr int32 MaxTurnHistory = 8;
+	TArray<FQuat> HistoryRing[MaxTurnHistory];
+	int32 HistoryHead = 0;
+	int32 HistoryCount = 0;
+	TArray<uint8> bIsHairBone;
 
 private:
-	void Measure(const TArray<FTransform>& Before, double Dt)
+	void PushTurnHistory(const TArray<FTransform>& Before, double Dt)
+	{
+		const int32 Span = FMath::Clamp(FMath::RoundToInt32(1.0 / (30.0 * Dt)), 1, MaxTurnHistory);
+		if (HistoryCount >= Span)
+		{
+			const int32 Drop = HistoryCount - Span + 1;
+			HistoryHead = (HistoryHead + Drop) % MaxTurnHistory;
+			HistoryCount -= Drop;
+		}
+		const int32 WriteIdx = (HistoryHead + HistoryCount) % MaxTurnHistory;
+		TArray<FQuat>& Slot = HistoryRing[WriteIdx];
+		Slot.SetNumUninitialized(Before.Num(), EAllowShrinking::No);
+		for (int32 Bone = 0; Bone < Before.Num(); ++Bone)
+		{
+			Slot[Bone] = Before[Bone].GetRotation();
+		}
+		++HistoryCount;
+	}
+
+	void Measure(double Dt)
 	{
 		++Frames;
 		const FMurimHeroPoseResult& Result = Core.GetResult();
@@ -983,29 +1036,35 @@ private:
 		             World.TransformPosition(Component[Rig.Legs[1].Thigh].GetLocation()), Core.GetInput().FacingYawDeg);
 		if (Dt > 0.0)
 		{
-			MeasureTurns(Before, Dt);
+			MeasureTurns(Dt);
 		}
 		++Posed;
 	}
 
 	/** The furthest any joint turns in a thirtieth of a second, so that the limit means the same at every frame rate.
 	 */
-	void MeasureTurns(const TArray<FTransform>& Before, double Dt)
+	void MeasureTurns(double Dt)
 	{
-		const int32 Span = FMath::Max(1, FMath::RoundToInt32(1.0 / (30.0 * Dt)));
-		History.Add(Before);
-		if (History.Num() > Span)
+		if (HistoryCount <= 0 || Posed < HistoryCount)
 		{
-			History.RemoveAt(0, History.Num() - Span, EAllowShrinking::No);
+			return;
 		}
-		for (int32 Bone = 1; Bone < Rig.Num() && Posed >= History.Num();
-		     ++Bone) // The root only makes up for the component
+		const TArray<FQuat>& Oldest = HistoryRing[HistoryHead];
+		const TArray<FTransform>& Current = Core.GetPoser().GetLocal();
+		if (Oldest.Num() < Rig.Num() || Current.Num() < Rig.Num())
 		{
-			const double Turn = FMath::RadiansToDegrees(
-			    History[0][Bone].GetRotation().AngularDistance(Core.GetPoser().GetLocal()[Bone].GetRotation()));
-			const double Speed = Turn / (History.Num() * Dt);
-			if (Speed > WorstTurnDegPerSec &&
-			    !Rig.Names[Bone].ToString().StartsWith(TEXT("hair_"))) // See the hair test
+			return;
+		}
+		const double InvWindowSec = 1.0 / (HistoryCount * Dt);
+		for (int32 Bone = 1; Bone < Rig.Num(); ++Bone) // The root only makes up for the component
+		{
+			if (bIsHairBone[Bone])
+			{
+				continue; // See the hair test
+			}
+			const double Turn = FMath::RadiansToDegrees(Oldest[Bone].AngularDistance(Current[Bone].GetRotation()));
+			const double Speed = Turn * InvWindowSec;
+			if (Speed > WorstTurnDegPerSec)
 			{
 				WorstTurnDegPerSec = Speed;
 				WorstBone = Rig.Names[Bone];
@@ -4516,7 +4575,7 @@ public:
 	void AddBox(const FVector& TopCentre, const FVector& Size, double PitchDeg = 0.0)
 	{
 		UStaticMesh* Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
-		FinishStaticMeshCompilation(Cube);
+		FinishHeroAnimStaticMeshCompilation(Cube);
 		AStaticMeshActor* Box = Scope.World->SpawnActor<AStaticMeshActor>();
 		Box->SetMobility(EComponentMobility::Movable);
 		Box->GetStaticMeshComponent()->SetStaticMesh(Cube);
@@ -4602,7 +4661,7 @@ public:
 		{
 			return false;
 		}
-		FinishStaticMeshCompilation(Piece);
+		FinishHeroAnimStaticMeshCompilation(Piece);
 		AStaticMeshActor* Placed = Scope.World->SpawnActor<AStaticMeshActor>();
 		Placed->SetMobility(EComponentMobility::Movable);
 		Placed->GetStaticMeshComponent()->SetStaticMesh(Piece);

@@ -1456,6 +1456,17 @@ struct FStairWalk
 		Set.Scope.World->Tick(ELevelTick::LEVELTICK_All, static_cast<float>(Seconds));
 	}
 
+	/** Step the hero body and camera directly in the engine's order after Init() has verified UWorld::Tick. */
+	void StepHero(double Seconds)
+	{
+		++GFrameCounter;
+		if (UMurimHeroMovementComponent* Body = Set.Hero->GetHeroMovement())
+		{
+			Body->TickComponent(static_cast<float>(Seconds), LEVELTICK_All, &Body->PrimaryComponentTick);
+		}
+		Set.Hero->Tick(static_cast<float>(Seconds));
+	}
+
 	/** Down the picture, 0 at its top, for a height above the feet as the body is drawn. */
 	double DownThePicture(double HeightCm) const
 	{
@@ -1513,7 +1524,7 @@ struct FStairWalk
 			Go.bJumpPressed = Set.Hero->GetFeetCm().X >= JumpAtX;
 			JumpAtX = Go.bJumpPressed ? 1e9 : JumpAtX;
 			Set.Hero->SetIntent(Go);
-			Tick(1.0 / Fps);
+			StepHero(1.0 / Fps);
 			Seen.AirSec += Set.Hero->GetMotion().bGrounded ? 0.0 : 1.0 / Fps;
 			const FMurimHeroCameraPose& Pose = Set.Camera->GetPose();
 			const double X = Set.Hero->GetFeetCm().X;

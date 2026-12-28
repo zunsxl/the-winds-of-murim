@@ -107,7 +107,7 @@ constexpr EAutomationTestFlags GMurimIntegrationTestFlags =
     EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext |
     EAutomationTestFlags::CommandletContext | EAutomationTestFlags::ProductFilter;
 
-void FinishStaticMeshCompilation(UStaticMesh* Mesh = nullptr)
+void FinishIntegrationStaticMeshCompilation(UStaticMesh* Mesh = nullptr)
 {
 #if WITH_EDITOR
 	if (Mesh)
@@ -217,7 +217,7 @@ struct FMurimScopedShuangjinWorld
 			ActiveWorldType = World->WorldType;
 			bActivePlayInEditorWorld = GIsPlayInEditorWorld;
 			World->AddToRoot();
-			FinishStaticMeshCompilation();
+			FinishIntegrationStaticMeshCompilation();
 		}
 		return World != nullptr;
 	}
@@ -1462,7 +1462,7 @@ void VerifyUncroppedWaterMeshesT16(FAutomationTestBase& Test)
 		Test.TestNotNull(FString::Printf(TEXT("T-ENG-16 Loaded %s"), WaterMeshPath), WaterMesh);
 		if (WaterMesh)
 		{
-			FinishStaticMeshCompilation(WaterMesh);
+			FinishIntegrationStaticMeshCompilation(WaterMesh);
 			const FVector Ext = WaterMesh->GetBounds().BoxExtent;
 			const double SpanCm = FMath::Max(Ext.X, Ext.Y) * 2.0;
 			Test.TestTrue(FString::Printf(TEXT("T-ENG-16 %s XY span >= 17000 cm (got %.1f)"), WaterMeshPath, SpanCm),
@@ -1654,7 +1654,7 @@ void VerifySingleMeshSlotAuditT16(FAutomationTestBase& Test, const FMurimMeshSlo
 	{
 		return;
 	}
-	FinishStaticMeshCompilation(Mesh);
+	FinishIntegrationStaticMeshCompilation(Mesh);
 	const TArray<FStaticMaterial>& Mats = Mesh->GetStaticMaterials();
 	if (Entry.MaxMaterials == 2)
 	{
@@ -2379,7 +2379,7 @@ void VerifyCustomCollisionAndUv1ParityT16(FAutomationTestBase& Test)
 		{
 			continue;
 		}
-		FinishStaticMeshCompilation(Mesh);
+		FinishIntegrationStaticMeshCompilation(Mesh);
 		const UBodySetup* Body = Mesh->GetBodySetup();
 		if (Spec.bRequireCollision)
 		{
@@ -2676,7 +2676,7 @@ void VerifyCustomCollisionAndUv1ParityT16(FAutomationTestBase& Test)
 		{
 			continue;
 		}
-		FinishStaticMeshCompilation(Mesh);
+		FinishIntegrationStaticMeshCompilation(Mesh);
 		const FString AssetPathStr(Entry.AssetPath);
 		const bool bAuditNaniteOn = AssetPathStr.Contains(TEXT("SM_Conn_MarketArcade_09")) ||
 		                            AssetPathStr.Contains(TEXT("SM_Conn_MarketArcade_10")) ||
@@ -4335,7 +4335,7 @@ bool FMurimShuangjinWorkingDoorsRuntimeAuditT24Test::RunTest(const FString& Para
 		if (OccluderWall && OccluderWall->GetStaticMeshComponent())
 		{
 			UStaticMesh* CubeMesh = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
-			FinishStaticMeshCompilation(CubeMesh);
+			FinishIntegrationStaticMeshCompilation(CubeMesh);
 			OccluderWall->GetStaticMeshComponent()->SetMobility(EComponentMobility::Movable);
 			OccluderWall->GetStaticMeshComponent()->SetStaticMesh(CubeMesh);
 			OccluderWall->GetStaticMeshComponent()->SetCollisionProfileName(TEXT("BlockAll"));
@@ -4461,7 +4461,7 @@ bool FMurimShuangjinWorkingDoorsRuntimeAuditT24Test::RunTest(const FString& Para
 		if (BackWall && BackWall->GetStaticMeshComponent())
 		{
 			UStaticMesh* CubeMesh = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
-			FinishStaticMeshCompilation(CubeMesh);
+			FinishIntegrationStaticMeshCompilation(CubeMesh);
 			BackWall->GetStaticMeshComponent()->SetMobility(EComponentMobility::Movable);
 			BackWall->GetStaticMeshComponent()->SetStaticMesh(CubeMesh);
 			BackWall->GetStaticMeshComponent()->SetCollisionProfileName(TEXT("BlockAll"));
@@ -5784,7 +5784,7 @@ AStaticMeshActor* SpawnTemporaryOccluderCubeT29(UWorld* World, const FVector& Lo
 	if (Wall && Wall->GetStaticMeshComponent())
 	{
 		UStaticMesh* CubeMesh = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
-		FinishStaticMeshCompilation(CubeMesh);
+		FinishIntegrationStaticMeshCompilation(CubeMesh);
 		Wall->GetStaticMeshComponent()->SetMobility(EComponentMobility::Movable);
 		Wall->GetStaticMeshComponent()->SetStaticMesh(CubeMesh);
 		Wall->GetStaticMeshComponent()->SetCollisionProfileName(TEXT("BlockAll"));
