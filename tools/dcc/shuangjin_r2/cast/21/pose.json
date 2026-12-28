@@ -6,10 +6,10 @@
       "front": [0, 1, 0],
       "point": 26,
       "bone": "pelvis",
-      "to": {"at": [0.268, -0.019, 1.142], "axis": [0.1, -0.04, 1], "front": [1, 0, 0]},
-      "carry": "lowerarm_l"
+      "to": {"at": [0.2075, -0.08, 1.113], "axis": [-0.03, -0.02, 1], "front": [1, 0, 0]}
     }
   },
+  "dent": {"air": 0.0005, "deep": 0.03, "hold": [1.03, 1.08]},
   "props": {
     "stem": {
       "real": true, "hand": "r",
@@ -22,17 +22,17 @@
   },
   "clear": [0, 1, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83],
   "weight": {"leg": "l", "share": 0.7, "bend": 3},
-  "load": [{"kg": 5, "bone": "pelvis", "at": [0.27, -0.02, 1.0]}],
-  "hips": {"turn": -3, "list": 6},
+  "load": [{"kg": 5, "bone": "pelvis", "at": [0.21, -0.07, 0.96]}],
+  "hips": {"turn": -3, "list": 6, "shift": [0.0239, -0.0848]},
   "spine": {"pitch": 0, "lean": -5, "turn": -2},
   "head": {"turn": 2, "nod": 2, "tilt": -1.7},
   "feet": {"l": {"out": 12, "at": [-0.01, -0.02]}, "r": {"out": 20, "at": [-0.03, -0.05]}},
   "arms": {
     "l": {
-      "at": [0.387, -0.103, 1.096],
-      "fingers": [-0.082, -0.311, -0.947],
-      "palm": [-0.967, 0.255, 0],
-      "press": [-0.967, 0.255, 0],
+      "at": [0.325, -0.105, 0.986],
+      "fingers": [0.05, -0.53, -0.85],
+      "palm": [-0.91, -0.38, 0.17],
+      "press": [-1, 0, 0],
       "touch": {
         "last": {
           "index": [70, 84, 50, 3],
@@ -41,9 +41,10 @@
           "pinky": [74, 84, 48, -7]
         }
       },
-      "open": "rest",
-      "elbow": [0.3, 1, 0],
-      "shoulder": [2, 0]
+      "open": "around",
+      "elbow": [1, 1, 0],
+      "shoulder": [1, -4],
+      "worn": true
     },
     "r": {
       "at": [-0.165, -0.43, 1.25],
@@ -54,5 +55,5 @@
       "clear": true
     }
   },
-  "clips": {"walk": {"step": 0.46, "hold": ["l", "r"]}, "raise": ["r"]}
+  "clips": {"idle": {"on_hips": ["l"]}, "walk": {"step": 0.46, "hold": ["l", "r"], "on_hips": ["l"]}, "raise": ["r"]}
 }

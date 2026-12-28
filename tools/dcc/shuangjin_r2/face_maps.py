@@ -292,6 +292,8 @@ def open_eyes(i, sheet, chart):
         orm[:, 1] += (92. - orm[:, 1])*step(-.35, .45, rim)
         if clean:
             orm[:, 1] += (138. - orm[:, 1])*crease(x, y)
+        for cx, cy, wide, high in core.settings(i, 'face').get('dry', ()):     # wet paint left outside lids that were narrowed
+            orm[:, 1] += (138. - orm[:, 1]).clip(0.)*step(1.25, .85, np.hypot((x - cx)/wide, (y - cy)/high))
         near = rim > -8.
         orm[near, 2] = 0.
         return orm

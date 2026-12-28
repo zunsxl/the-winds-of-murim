@@ -1162,11 +1162,6 @@
    "spread": 12
   },
   {
-   "kind": "lower_tops",
-   "name": "Scarf knot tail",
-   "top": 1.566
-  },
-  {
    "kind": "slip",
    "name": "Travel coat body",
    "on": [
@@ -1571,6 +1566,15 @@
    "on": "Travel mantle"
   },
   {
+   "kind": "gather_tails",
+   "name": "Scarf knot"
+  },
+  {
+   "kind": "lap_under",
+   "name": "Ochre scarf",
+   "under": "Scarf knot"
+  },
+  {
    "kind": "corners_back",
    "names": [
     "Under panel front left",
@@ -1824,6 +1828,23 @@
    "move": [
     -0.023,
     0.002,
+    0.0
+   ]
+  },
+  {
+   "kind": "shift",
+   "names": [
+    "Coat front right"
+   ],
+   "at": [
+    0.028,
+    -0.209,
+    0.497
+   ],
+   "reach": 0.082,
+   "move": [
+    0.004,
+    -0.001,
     0.0
    ]
   },

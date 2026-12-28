@@ -1,7 +1,7 @@
 """Calmer dyes and wear for the new garments and props, as "finish" in surface.json says.
 
-Run alone it cures two marks of the first sculpt, between setin_cure.py and setin_dye.py: a dent in the skin of the
-neck, and pale kerchief paint on the hair along the front edge of the kerchief.
+Run alone it cures marks of the first sculpt, between setin_cure.py and setin_dye.py: a dent in the skin of the neck,
+and pale or red kerchief paint on the hair along the edge of the kerchief, in front, over the ears and behind.
     python -B cast/21/surface.py Saved/ShuangjinR2/surface/cured
 """
 from pathlib import Path
@@ -12,6 +12,8 @@ from setin_dye import dress  # noqa: E402,F401  called by surface.apply
 
 DENT, REACH = (-.0412, .0052, 1.4242), .0100     # bind pose, metres
 FRONT = ((-.075, .075), (-.09, -.015), (1.615, 1.680))       # where the kerchief meets the hair
+BEHIND = ((-.115, .100), (.018, .115), (1.495, 1.590))
+EAR = ((-.100, -.055), (-.060, .018), (1.560, 1.615))
 
 
 def smooth_neck(folder):
@@ -47,7 +49,8 @@ def hair_to_the_edge(folder):
     p = core.person(21)
     info = labels(21, 4096)
     texel, P, names = info['texel'], info['P'], [str(n) for n in info['names']]
-    here = (info['label'] == names.index('hair')) & np.all([(P[:, k] > a) & (P[:, k] < b) for k, (a, b) in enumerate(FRONT)], 0)
+    here = np.any([np.all([(P[:, k] > a) & (P[:, k] < b) for k, (a, b) in enumerate(box)], 0) for box in (FRONT, BEHIND, EAR)], 0)
+    here &= info['label'] == names.index('hair')
     for tag in ('D', 'ORM'):
         path = folder / p.key / core.map_path(p, tag).name
         image = Image.open(path)

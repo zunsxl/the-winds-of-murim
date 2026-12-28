@@ -676,9 +676,25 @@
    "kind": "back_on"
   },
   {
-   "kind": "reseat",
+   "kind": "hang_tin",
    "group": "belt_l",
-   "gap": 0.002
+   "sash": "Silk sash",
+   "cord": "Sash cord",
+   "before": [
+    "Silk jacket",
+    "Jacket facing",
+    "Full skirt",
+    "Sash cord tail",
+    "Sash cord tassel"
+   ],
+   "at": -0.022,
+   "beside": 0.008,
+   "gap": 0.011,
+   "drop": 0.08,
+   "carried": {
+    "pelvis": 0.6,
+    "spine_01": 0.4
+   }
   },
   {
    "kind": "sling",

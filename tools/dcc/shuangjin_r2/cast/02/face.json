@@ -9,5 +9,11 @@
   "mend": [
     {"at": [41.9, 140.7, 7.4], "seal": 103.4}
   ],
+  "marks": [
+    {"do": "heal", "view": 60, "at": [174, 95.5, 21, 3.6], "turn": 35, "soft": 0.4, "skin": true},
+    {"do": "dull", "view": 60, "at": [176.5, 153, 7, 40], "turn": 28, "reach": 7},
+    {"do": "dull", "view": 60, "at": [176.5, 153, 7, 40], "turn": 28, "reach": 5},
+    {"do": "dull", "view": 60, "at": [204, 137, 13, 20], "turn": 28, "reach": 7}
+  ],
   "pores": 0.55
 }

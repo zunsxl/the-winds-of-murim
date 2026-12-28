@@ -1,4 +1,19 @@
 {
+  "no_aux": [
+    "Sash cord"
+  ],
+  "gear": {
+    "share": {
+      "thigh_l": 0.0,
+      "thigh_r": 0.0
+    },
+    "carried_by": {
+      "belt_l": {
+        "pelvis": 0.6,
+        "spine_01": 0.4
+      }
+    }
+  },
   "tails": {
     "Jacket facing": {
       "on": [
@@ -30,6 +45,12 @@
       "rounds": 0
     },
     "Caddy cord hanger": {
+      "on": [
+        "Equipment"
+      ],
+      "rounds": 0
+    },
+    "Caddy cord tie": {
       "on": [
         "Equipment"
       ],

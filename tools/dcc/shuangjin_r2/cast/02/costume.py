@@ -274,12 +274,13 @@ def calm_straw(w, name, widest=.16, pose='stance'):
     print(f'CALM STRAW {name}: {len(p)} bundles, half of the points by {1000. * np.median(moved):.0f} mm, {int((moved.max(axis=(1, 2)) > .010).sum())} bundles by more than 10, at most {1000. * moved.max():.0f} mm', flush=True)
 
 
-def tidy_straw(w, name, on, out=(), turn=(195., 240.), high=(1.15, 1.28), kink=28., clear=.004, pose='stance'):
+def tidy_straw(w, name, on, out=(), turn=(195., 240.), high=(1.15, 1.28), kink=28., clear=.004, broad=9., fine=(), pose='stance'):
     """Take single bundles out of a straw cape, and let others run in one line that jump aside in a sharp bend where a sleeve pushed them.
 
     out: a place on each bundle that goes, in the pose. turn, high: degrees round the body and heights in the pose between
     which the roots of bundles lie that are laid straight, those over the right sleeve. kink: from which
-    bend on. on: what lies under them.
+    bend on. on: what lies under them. broad: metres a bundle there is wide at most. The straws of one that fans out farther look as thick as twigs.
+    fine: a place on each bundle that lies flat and takes the densest straws of the sheet, for one that is twisted and shows few and thick ones.
     """
     b, piece = w.body, w.named(name)[0]
     table = g.dense(piece.w)
@@ -303,10 +304,28 @@ def tidy_straw(w, name, on, out=(), turn=(195., 240.), high=(1.15, 1.28), kink=2
     lift = n[np.arange(len(some)), most] * need[np.arange(len(some)), most][:, None]
     new = new + lift[:, None] * np.minimum(t / np.maximum(t[most], .25)[:, None], 1.)[:, :, None]          # it leans out as a whole
     p[some] += (new - line[some])[:, :, None]
+    there = (side > turn[0]) & (side < turn[1]) & (line[:, 0, 2] > high[0]) & (line[:, 0, 2] < high[1])
+    wide = np.linalg.norm(p[:, :, 2] - p[:, :, 0], axis=2)
+    fan = np.where(there[:, None], np.minimum(broad / np.maximum(wide, 1e-6), 1.), 1.)[:, :, None, None]
+    middle = p.mean(axis=2, keepdims=True)
+    p = middle + (p - middle) * fan
+    flat = [int(np.linalg.norm(p - np.asarray(q), axis=3).reshape(len(p), -1).min(axis=1).argmin()) for q in fine]
+    for k in flat:
+        mid, across = p[k].mean(axis=1), p[k][:, 2] - p[k][:, 0]
+        mid = mid[:1] + fit @ (np.linalg.pinv(fit) @ (mid - mid[:1]))
+        along, size = g.unit(np.gradient(mid, axis=0)), np.linalg.norm(across, axis=1).clip(.07, .115)
+        across = across.mean(axis=0)
+        across = g.unit(across - (along @ across)[:, None] * along) * size[:, None]
+        new = mid[:, None] + across[:, None] * np.array((-.5, 0., .5))[None, :, None]
+        _, n, _, d = skin.nearest(new.reshape(-1, 3))
+        p[k] = new + (n * np.where(d > -.03, clear - d, 0.).clip(0.)[:, None]).reshape(5, 3, 3)
     piece.v, piece.near = b.unpose(p.reshape(-1, 3), table, pose), None
+    first = np.where(piece.faces < 0, piece.faces[:, :1], piece.faces)[:, 0] // 15
+    for k in flat:                                              # the first of the eight columns of the sheet is the densest
+        piece.uv[first == k, :, 0] -= np.floor(np.median(piece.uv[first == k, :, 0]) * 8.) / 8.
     keep = ~np.isin(np.where(piece.faces < 0, piece.faces[:, :1], piece.faces)[:, 0] // 15, gone)
     piece.faces, piece.uv = piece.faces[keep], piece.uv[keep]
-    print(f'TIDY STRAW {name}: {len(gone)} bundles out, {len(some)} laid in one line', flush=True)
+    print(f'TIDY STRAW {name}: {len(gone)} bundles out, {len(some)} laid in one line, {int((fan < 1.).any(axis=(1, 2, 3)).sum())} made narrower', flush=True)
 
 
 def _joined(parts):
@@ -328,7 +347,7 @@ def _on_sash(v, loop, hip, turn, down, into, tilt):
     return (v - top) @ (np.eye(3) + np.sin(q) * k + (1. - np.cos(q)) * k @ k).T + top - out * into - [0., 0., down], out, across
 
 
-def _sash_strap(loop, sash, hip, out, across, wide=.013, thick=.0022, colour='3B2A1F', seed=79):
+def _sash_strap(loop, sash, hip, out, across, wide=.016, thick=.0022, colour='5E432C', seed=79):
     """A strap that is tucked behind the upper edge of the sash, runs down its face, through the eye of the loop and back up on itself.
     loop: points of the hanger's loop, sash: points of the sash, all in the bind pose."""
     middle, high = loop.mean(axis=0), loop[:, 2].max()
@@ -357,9 +376,9 @@ def _sash_strap(loop, sash, hip, out, across, wide=.013, thick=.0022, colour='3B
     return g.sheet('Fid strap', 'Leather', p, u, v, g.paint(p, colour, seed), thick, .0003, wear=.35, out=np.repeat(n[:, None], cols, axis=1), kind='strap')
 
 
-def hang_on_sash(w, group, sash, loop='Turned belt loop', turn=3., down=.022, into=.042, tilt=-3.):
+def hang_on_sash(w, group, sash, loop='Turned belt loop', turn=3., down=.060, into=.034, tilt=-7.):
     """Hang a splicing fid with its loop flat on the sash, on a strap that comes from behind the sash's upper edge. It rested on the tips of
-    the straw, 4 cm off the sash, and nothing held it. The numbers keep it clear of skirt, coil and sash tail in the stance and in all six steps
+    the straw, 4 cm off the sash, and nothing held it. It hangs so low that loop and strap show between the straw and the coil. The numbers keep it clear of skirt, coil and sash tail in the stance and in all six steps
     of the walk, as one stiff thing on the hips: rig.json, "gear".
     """
     import core
@@ -413,5 +432,46 @@ def at_sash(w, name, sash, new, near=.05, fade=.20, pose='stance'):
     print(f'AT SASH {new}: {int(over.sum())} of {len(over)} bundles', flush=True)
 
 
+def mend_edge(w, name, start, rows=7, passes=6):
+    """Lay a pulled inner edge of a collar piece back on its line. One point of it had caught on what is left of the old collar, 6 cm in
+    front of the neck, and drew a fold with a slit under her chin.
+
+    start: share of the way round from which the edge runs straight to its end. rows: how many rows below follow it.
+    """
+    b, piece = w.body, w.named(name)[0]
+    table = g.dense(piece.w)
+    v = b.move(piece.v, table, 'stance')
+    high, wide = piece.notes['grid'][:2]
+    face, first, last = high * wide, round(start * (wide - 1)), wide - 1
+    p = v[:face].reshape(-1, wide, 3)
+    new, t = p.copy(), np.linspace(0., 1., last - first + 1)[:, None]
+    move = np.zeros((wide, 3))
+    move[first:last + 1] = p[0, first] * (1. - t) + p[0, last] * t - p[0, first:last + 1]
+    for r in range(rows):
+        new[r] += move * np.cos(.5 * np.pi * r / rows) ** 2
+    for _ in range(passes):
+        q = np.pad(new, ((1, 1), (1, 1), (0, 0)), 'edge')
+        mean = .25 * (q[:-2, 1:-1] + q[2:, 1:-1] + q[1:-1, :-2] + q[1:-1, 2:])
+        new[1:rows + 2, first - 2:last] += .5 * (mean - new)[1:rows + 2, first - 2:last]
+    move = (new - p).reshape(-1, 3)
+    move = np.concatenate((move, move))                                       # the lining goes with the side that is seen, the rim with both
+    move = np.concatenate((move, move[_close(v[2 * face:], v[:2 * face])[1][:, 0]]))
+    piece.v, piece.near = b.unpose(v + move, table, 'stance'), None
+    print(f'MEND EDGE {name}: {int((np.linalg.norm(move, axis=1) > 1e-4).sum())} points, at most {1000. * np.linalg.norm(move, axis=1).max():.0f} mm', flush=True)
+    # The piece runs lower there now. What is left of the old collar under it must not stand out of it.
+    front = _triangles(piece)
+    front = front[(front < face).all(axis=1)]
+    clay = b.move(b.v, b.w, 'stance')
+    moved = new.reshape(-1, 3)[np.linalg.norm(move[:face], axis=1) > 1e-4]
+    near = np.flatnonzero((np.abs(clay - moved.mean(axis=0)) < np.abs(moved - moved.mean(axis=0)).max(axis=0) + .04).all(axis=1))
+    co, _, _, d = g.Skin(new.reshape(-1, 3), front).nearest(clay[near])
+    rim = np.linalg.norm(co[:, None] - new[0][None], axis=2).min(axis=1)
+    out = np.zeros(len(b.v), bool)
+    out[near] = (d > -.002) & (d < .015) & (rim > .004)
+    lost = out[b.tri].any(axis=1) & ~b.gone & ~b.face
+    b.gone = b.gone | lost
+    print(f'MEND EDGE {name} clay: {int(lost.sum())} triangles go', flush=True)
+
+
 # One step for several people: folds that start under the belt.
-OWN = {'tidy_straw': tidy_straw, 'tuck_top': core.hook(16, 'costume').tuck_top, 'hang_on_sash': hang_on_sash, 'calm_straw': calm_straw, 'comb_straw': comb_straw, 'at_sash': at_sash, 'pulled_folds': core.hook(16, 'costume').pulled_folds, 'over': over, 'armpit': armpit}
+OWN = {'mend_edge': mend_edge, 'tidy_straw': tidy_straw, 'tuck_top': core.hook(16, 'costume').tuck_top, 'hang_on_sash': hang_on_sash, 'calm_straw': calm_straw, 'comb_straw': comb_straw, 'at_sash': at_sash, 'pulled_folds': core.hook(16, 'costume').pulled_folds, 'over': over, 'armpit': armpit}

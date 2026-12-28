@@ -1138,13 +1138,19 @@
    "sash": "Wine sash"
   },
   {
-   "kind": "hang_free",
+   "kind": "hang_low",
    "names": [
     "Robe",
     "Under skirt"
    ],
-   "much": 0.5,
-   "out": 0.045
+   "knee": 0.45,
+   "hem": 0.4,
+   "out": 0.065
+  },
+  {
+   "kind": "room_pleat",
+   "under": "Under skirt",
+   "over": "Robe"
   },
   {
    "kind": "rest_ends",
@@ -1158,6 +1164,10 @@
    "kind": "hook_on",
    "group": "belt_l",
    "on": "Wine sash"
+  },
+  {
+   "kind": "plumb_case",
+   "group": "belt_l"
   },
   {
    "kind": "loop_over",

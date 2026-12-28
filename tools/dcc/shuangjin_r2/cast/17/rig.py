@@ -1,4 +1,4 @@
-"""Seat the orchard carrier's chest cord and turned cuff once the load and hands have settled."""
+"""Seat the orchard carrier's chest cord and turned cuff once the load and hands have settled, and round the web of the left thumb."""
 import numpy as np
 
 import garment as g
@@ -52,7 +52,44 @@ def _cuff(v):
     return v
 
 
+def _web(body, count, at=(.6138, -.1396, 1.0996), reach=.016):
+    """Let the root of the left forefinger go with the hand. The thumb held a few points of it and drew them out into a sharp tip.
+
+    at: the tip in the bind pose. reach: metres round it in which the weights pass evenly from the skin on one side to that on the other.
+    """
+    gap = np.linalg.norm(body.v - at, axis=1)
+    edges = np.concatenate((body.tri, np.roll(body.tri, -1, axis=1))).reshape(2, -1).T
+    edges = np.unique(np.sort(edges, axis=1), axis=0)
+    a, b = np.concatenate((edges, edges[:, ::-1])).T
+    mine = np.zeros(len(gap), bool)
+    mine[np.argmin(gap)] = True
+    while True:                                                 # only the skin that hangs together there, not the thumb beside it
+        more = mine.copy()
+        more[b[mine[a]]] = True
+        more &= gap < reach
+        if (more == mine).all():
+            break
+        mine = more
+    rows = np.flatnonzero(mine)
+    table = np.zeros((len(gap), count))
+    np.add.at(table, (np.arange(len(gap))[:, None], body.ids), body.w)
+    own = np.full(len(gap), -1)
+    own[rows] = np.arange(len(rows))
+    keep = own[a] >= 0
+    a, b = a[keep], b[keep]
+    lay, rim = np.zeros((len(rows), len(rows))), np.zeros((len(rows), count))
+    np.add.at(lay, (own[a], own[a]), 1.)
+    inside = own[b] >= 0
+    np.add.at(lay, (own[a[inside]], own[b[inside]]), -1.)
+    np.add.at(rim, own[a[~inside]], table[b[~inside]])
+    ids, w = g.limit(np.linalg.solve(lay, rim))
+    body.ids[rows], body.w[rows] = 0, 0.
+    body.ids[rows, :4], body.w[rows, :4] = ids, w / 1024.
+    print(f'WEB 17: {len(rows)} points of the left hand', flush=True)
+
+
 def weigh(ctx, rig, parts):
+    _web(next(p for p in parts if p.name == 'Body'), len(rig.names))
     cloth = next(p for p in parts if p.name == 'Garments')
     names = names_of(cloth)
     stance = rig.world()

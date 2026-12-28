@@ -1,4 +1,5 @@
 {
+  "folds": {"Short jacket": false},
   "rich": 0.2,
   "skin": {"age": 0.2, "veins": 0.35, "work": 0.45, "soil": 0.2, "tone": [0, -3, -3.5]},
   "garments": {
@@ -29,7 +30,8 @@
   },
   "touch": [
     {"calm": "skin", "keep": 0.12, "at": [-0.6488, -0.0831, 1.2577], "r": 0.023},
-    {"calm": "skin", "keep": 0.12, "at": [0.6537, -0.0701, 1.2601], "r": 0.021}
+    {"calm": "skin", "keep": 0.12, "at": [0.6537, -0.0701, 1.2601], "r": 0.021},
+    {"become": "skin", "only": ["hair", "head"], "hair": 1, "from": 12, "rim": 0.004, "fade": [1.493, 1.484], "at": [0.064, -0.048, 1.478], "r": 0.024}
   ],
   "finish": {
     "dyes": {

@@ -655,6 +655,50 @@ def lower_tops(w, name, top):
             print(f'LOWER TOPS {piece.name}: {int(high.sum())} points', flush=True)
 
 
+def gather_tails(w, name):
+    """Gather the two tails in the loop at the nape. Ease each pleat into the hanging cloth before turning its hem."""
+    knot = w.named(name)[0]
+    middle = knot.v.mean(axis=0)
+    # The rig hangs both tails from spine_05. Seat the loop with them as the head turns.
+    g.rigid(knot, np.eye(len(w.body.names))[w.body.col['spine_05']])
+    for k in range(2):
+        piece = w.named(f'{name} tail {k + 1}')[0]
+        rows, cols, _ = piece.notes['grid']
+        size = rows * cols
+        uv = np.empty((len(piece.v), 2))
+        uv[piece.faces] = piece.uv
+        u, v = uv[:size].reshape(rows, cols, 2).transpose(2, 0, 1)
+        p = piece.near[:size].reshape(rows, cols, 3).copy()
+        # The first two pinned rows fan out into a free row about seven centimetres down.
+        end = 5
+        t = (v[:end] - v[0]) / (v[end] - v[0])
+        across = .5 - (u[0] - u[0, 0]) / np.ptp(u[0])
+        root = middle + np.stack((.014 * across, .0017 * np.cos(2. * np.pi * across), np.zeros(cols)), axis=1)
+        root += [.002 * k, .003 - .009 * k, -.006 - .003 * k]
+        p[:end] = g.lerp(root, p[end], t[..., None])
+        p[:end, :, 0] += .006 * np.sin(t * np.pi) * across
+        p[:end, :, 1] = g.lerp(root[:, 1], p[end, :, 1], 1. - (1. - t) ** 3)
+        p[:end, :, 1] += .006 * np.sin(t * np.pi)
+        if k == 0:
+            p[:, :, 1] += .007 * g.step(.15, .09, v) * g.step(.025, .055, v)
+        hem = g.sheet(piece.name, piece.tile, p, u, v, piece.dye[:size], hem=.0008, out=[0., 1., 0.])
+        piece.v, piece.faces, piece.near, piece.uv = hem.v, hem.faces, hem.near, hem.uv
+
+
+def lap_under(w, name, under, pose='stance'):
+    """Bring the place where the weave of a wound cloth ends and begins again under the knot. It stood open beside it, as a straight
+    edge between a light and a dark patch. Only the weave moves."""
+    b, piece, knot = w.body, w.named(name)[0], w.named(under)[0]
+    rows, cols, _ = piece.notes['ring']
+    size = rows * cols
+    p = b.move(piece.v[:size], g.dense(piece.w)[:size], pose).reshape(rows, cols, 3).mean(axis=0)
+    at = b.move(knot.v, g.dense(knot.w), pose).mean(axis=0)
+    first = int(np.argmin(np.linalg.norm(p - at, axis=1)))
+    cell = np.arange(len(piece.faces)) % cols
+    piece.uv[cell < first, :, 0] += piece.uv[..., 0].max() - piece.uv[..., 0].min()
+    print(f'LAP {name}: at column {first} of {cols}, {1000. * np.linalg.norm(p[first] - at):.0f} mm from {under}', flush=True)
+
+
 def even_scarf(w, name, columns, passes=14, sink=0., lift=.004, pose='stance'):
     """Take the corners out of a wound cloth: its middle line runs round the neck in one curve, and its folds go along.
 
@@ -759,4 +803,4 @@ def dye_like(w, names, like, low, high):
         print(f'DYE LIKE {name}: {int((k > .5).sum())} points like {like}', flush=True)
 
 
-OWN = {'edge_back': edge_back, 'beside_gear': beside_gear, 'dye_like': dye_like, 'tuck_top': tuck_top, 'lie_off': lie_off, 'round_belt': round_belt, 'tassel_cord': tassel_cord, 'calm_hem': calm_hem, 'edge_in': edge_in, 'lay_flat': lay_flat, 'keep_under': keep_under, 'throat_cloth': throat_cloth, 'unpinch': unpinch, 'out_of_sleeve': out_of_sleeve, 'rope_out': rope_out, 'lower_tops': lower_tops, 'even_scarf': even_scarf, 'pulled_folds': pulled_folds, 'shift': shift, 'flatten_hip': flatten_hip, 'over_boot': over_boot, 'line_alike': line_alike, 'remember_hang': remember_hang, 'hang_again': hang_again, 'draw_in': draw_in, 'corners_back': corners_back}
+OWN = {'edge_back': edge_back, 'beside_gear': beside_gear, 'dye_like': dye_like, 'tuck_top': tuck_top, 'lie_off': lie_off, 'round_belt': round_belt, 'tassel_cord': tassel_cord, 'calm_hem': calm_hem, 'edge_in': edge_in, 'lay_flat': lay_flat, 'keep_under': keep_under, 'throat_cloth': throat_cloth, 'unpinch': unpinch, 'out_of_sleeve': out_of_sleeve, 'rope_out': rope_out, 'lower_tops': lower_tops, 'gather_tails': gather_tails, 'lap_under': lap_under, 'even_scarf': even_scarf, 'pulled_folds': pulled_folds, 'shift': shift, 'flatten_hip': flatten_hip, 'over_boot': over_boot, 'line_alike': line_alike, 'remember_hang': remember_hang, 'hang_again': hang_again, 'draw_in': draw_in, 'corners_back': corners_back}

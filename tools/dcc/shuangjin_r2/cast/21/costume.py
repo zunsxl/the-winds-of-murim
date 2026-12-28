@@ -67,6 +67,27 @@ def flatten(w, at, radius=.022, passes=90):
     b.reshape(v)
 
 
+def drop_slivers(w, at, radius=.012, thin=.0003):
+    """Take away triangles without a surface at some places of the old body. They stood on the torn web beside the braid and turned the light
+    of their points over in the FBX file. The build comes to it last, when the points stand where they stay.
+
+    at: the places, bind pose. radius: metres around them. thin: height in metres below which a triangle is a sliver.
+    """
+    b, at = w.body, np.asarray(at, 'd')
+    usual = b.conceal
+
+    def conceal(*a, **k):
+        usual(*a, **k)
+        face = np.flatnonzero((np.linalg.norm(b.v[:, None] - at, axis=2).min(axis=1) < radius)[b.tri].any(axis=1) & ~b.gone)
+        p = b.v[b.tri[face]]
+        long = np.linalg.norm(p - np.roll(p, 1, axis=1), axis=2).max(axis=1)
+        high = np.linalg.norm(np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0]), axis=1) / np.maximum(long, 1e-9)
+        b.gone[face[high < thin]] = True
+        print(f'DROP SLIVERS: {int((high < thin).sum())} of {len(face)} triangles went, heights in mm {np.round(1000. * np.sort(high)[:6], 2).tolist()}', flush=True)
+
+    b.conceal = conceal
+
+
 def raise_hem(w, name, much, start=70., full=140.):
     """Lift the hem of a skirt behind, evenly on both sides, so that a lifted heel stays free.
 
@@ -337,6 +358,25 @@ def lean_leaves(w, group, on, basket, gap=.012, reach=.05, pose='stance'):
     print(f'LEAN {group}: {len(turned)} leaves turned by {[int(a) for a in turned]} degrees', flush=True)
 
 
+def lean_flower(w, islands, to, degrees):
+    """Lean one flower of a prop as a whole about the foot of its stalk, out of the way of an arm.
+
+    islands: its pieces by their pinned numbers, the stalk first. to: [x, y], where it leans to, in the bind pose.
+    """
+    import pose_props
+    gear = w.ctx.gear
+    found, v = pose_props.find(w.ctx, islands), core.vertices(gear)
+    stalk = v[found[islands[0]]]
+    foot, much = stalk[np.argmin(stalk[:, 2])], np.radians(degrees)
+    axis = g.unit(np.array([-to[1], to[0], 0.]))
+    rows = np.concatenate([found[k] for k in islands])
+    d = v[rows] - foot
+    v[rows] = foot + d * np.cos(much) + np.cross(axis, d) * np.sin(much) + np.outer(d @ axis, axis) * (1. - np.cos(much))
+    gear.data.vertices.foreach_set('co', v.astype('f').ravel())
+    gear.data.update()
+    print(f'LEAN FLOWER: {len(rows)} points about {foot.round(3).tolist()}, by at most {1000. * np.linalg.norm(v[rows] - foot - d, axis=1).max():.0f} mm', flush=True)
+
+
 def bring_back(w, places, radius):
     """Close a cut beside the foot of a braid: hair_on() took away a few faces of the neck too many there, and one looked into it.
     places: [x, y, z] in the bind pose. radius: metres round each of them."""
@@ -347,4 +387,4 @@ def bring_back(w, places, radius):
     b.gone[mine] = False
 
 
-OWN = {'hang': hang, 'soft_seams': soft_seams, 'unfold': unfold, 'fresh_weave': fresh_weave, 'clear_scraps': clear_scraps, 'heal': heal, 'lean_leaves': lean_leaves, 'bring_back': bring_back, 'straight_back': straight_back, 'flatten': flatten, 'raise_hem': raise_hem, 'free_hem': free_hem, 'hug': hug, 'slim_inside': slim_inside, 'hide_rim': hide_rim}
+OWN = {'hang': hang, 'soft_seams': soft_seams, 'unfold': unfold, 'fresh_weave': fresh_weave, 'clear_scraps': clear_scraps, 'heal': heal, 'lean_leaves': lean_leaves, 'lean_flower': lean_flower, 'bring_back': bring_back, 'straight_back': straight_back, 'flatten': flatten, 'drop_slivers': drop_slivers, 'raise_hem': raise_hem, 'free_hem': free_hem, 'hug': hug, 'slim_inside': slim_inside, 'hide_rim': hide_rim}

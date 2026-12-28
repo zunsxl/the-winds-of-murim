@@ -1,63 +1,102 @@
 # Shuangjin character handoff
 
-[PR #105](https://github.com/zunsxl/the-winds-of-murim/pull/105) · Draft · 28 December 2026 · Model revision [`78326ead4`](https://github.com/zunsxl/the-winds-of-murim/commit/78326ead4c0a48294b27805783e76b73ae43c6ff)
+[PR #105](https://github.com/zunsxl/the-winds-of-murim/pull/105) · Draft · 28 December 2026
 
-**Start with 16 and 17.** Both trial builds passed 311 automated checks. Reviewers still saw a pinched cheek and split scarf on 16 and a missing section of the chest tie on 17. Rebuild from the committed settings, then inspect those areas in motion before sending either model for another review.
+**All 24 residents are rebuilt or confirmed, and no rebuild is open.** Of the 24, 22 passed a full build and two independent blind readings in the rounds of 28 December. 01 and 12 keep their accepted delivery of 27 December. Hua Yan (25) is unchanged. All are still separate from the game, and production approval stays open.
 
-Of the **15 residents** in the [incoming handoff](https://github.com/zunsxl/the-winds-of-murim/blob/3c5ae5b418cbb4562c0fac1fa5c22258056ba91a/ArtSource/Characters/ShuangjinR2/HANDOFF.md), **seven have passed interim review and eight remain open**. The earlier round accepted 01, 12 and 20. This round delivered 07, 10, 13 and 14. All are still separate from the game. Production approval remains open.
-
-[What changed](#what-changed) · [Eight open residents](#eight-open-residents) · [Rest of the cast](#rest-of-the-cast) · [How to resume](#how-to-resume) · [Before a delivery](#before-a-delivery)
+[What changed](#what-changed) · [Questions for the owner](#questions-for-the-owner) · [What to improve first](#what-to-improve-first) · [Unreal](#unreal) · [How to resume](#how-to-resume) · [Before a delivery](#before-a-delivery)
 
 ## What changed
 
-Each of the four revisions below has a [packed rig](rig/), [exported models, textures and clips](../../../Staging/Characters/ShuangjinR2/), a [check report](checks/) and a row in [the clothing measurements](seen.json). Two independent reviewers passed each packed model in Blender at ordinary viewing distance.
+Every row has a [packed rig](rig/), [exported models, textures and clips](../../../Staging/Characters/ShuangjinR2/), a [check report](checks/) and a row in [the clothing measurements](seen.json). The [delivery table](README.md#state-of-every-person) lists what is still visible on each model.
 
-| Resident | Delivered repair | Watch in future reviews |
-|---|---|---|
-| 07 · Skein dyer | Rounded the four yarn loops, separated the paddles and checked both grips. | The binding cords pinch up close. The thumbs compress the yarn by 1.43 and 1.81 mm. |
-| 10 · Customs scribe | Cleared the calf through all six walk steps and revised the coat and sash. | The shoulder and pleats move stiffly. The ledger obscures his face during part of the raised-arm test. |
-| 13 · Teahouse host | Reduced head roll from 3° to 0.35°, fitted the eyelids, balanced the shading and repaired the collar, hem and tray grip. | The left cuff puckers and the temple locks look too uniform up close. Preserve the smile and dimple. |
-| 14 · Lantern maker | Restored brow coverage and refitted the shoulder, rolled cuff and tool pouch. | Check the wrist crease, bun and little finger on the handle. The long right stride exposes trousers. |
+| Resident | Delivered repair |
+|---|---|
+| 02 · Lighter pilot | The rope spike hangs from the sash. The hat strap ends cleanly at the jaw, and the red sash no longer meets the tunic. |
+| 03 · Shipwright | The hide apron bends in one broad fold instead of a slit. The tool roll hangs in two whole loops, both sash tails lie on the hide, and the hole under the strap knot is closed. |
+| 04 · Den runner | The right hand holds the dispatch inside the coat. Side lock, hood lining, mantle, hip fringe and belt are repaired. |
+| 05 · Tea factor | The tin hangs from a wooden loop round the sash instead of from nothing. The torn silk at the right armpit is closed and the split earlobe is whole. |
+| 06 · Fish seller | The mouth lining is covered. The cords run whole round both sleeves, an old hole in the crook of the left sleeve is closed, and the jacket skirt stays behind the sash end. |
+| 08 · Dumpling cook | The layered skin at the mouth corner is gone, and the sash ends lie on the apron. |
+| 09 · Scales inspector | The coat slits stay closed in the walk. The belt tail lies whole on the coat, and the moustache is joined as in the approved portrait. |
+| 11 · Yamen constable | Both eyes open equally. The front cord and its tassels lie on the coat in every step. |
+| 15 · Martial instructor | The sash end follows the coat instead of sinking into it. The white ear stud of the approved design stays. |
+| 16 · Caravan escort | The slit in the under-skirt is closed, so its exception is gone. The front panels no longer pass through each other in the walk. The cheek pinch and the scarf joins are repaired. |
+| 17 · Orchard grower | The chest tie runs from the knot to both shoulder straps, the right cuff is whole, and both lids close without pale strips. |
+| 18 · Weaver | The right cuff is a closed ring. The apron patch lies on the cloth, and the sewing kit hooks over the sash. |
+| 19 · Pot mender | The whisker roots, the mouth lining and the strap colour on the toes are repaired. |
+| 20 · Water carrier | Skin replaces the dark cloth colour that was painted beside the right collar, and the hair at the knot has strands instead of a flat patch. |
+| 21 · Offering florist | The braid roots meet the limit. The basket rests on the hip and is carried by the arm. |
+| 22 · Temple attendant | Both calves stay behind the under-skirt, the rear slit is clean, and the sleeves clear the arm bands. The bell cord ends in a full tassel. |
+| 23 · Signal keeper | The cord no longer cuts the rolled collar. The left sleeve stays under the cape, and the left hand keeps the horn. |
+| 24 · Headland watchman | The front slit is covered, so its exception is gone. The rear shoulder strap is whole, the red cord lies on the plates, and the thigh plates keep their outlines. |
 
-The [face review](FACES.md) covers **all 25 incoming models**. Compare the posed and level views before changing anatomy. On 13, the eye line dropped roughly 22 pixels in the original work pose and four at rest. Other faces showed different causes, including exposed mouth lining after fitting beards and old eye highlights painted onto closing lids.
+07, 10, 13 and 14 were delivered earlier on 28 December, as the [face review](FACES.md#reviewed-files) records. **01 and 12** borrow clothing steps from 16 and 22. Those steps and their own are the same as when both were packed, so neither needed a rebuild.
 
-The tools now check supporting hands, bind clothing measurements to their posed geometry, flag missing evidence and enforce the root limit in both directions. The reduced-level exporter repairs invalid corner normals. The four delivered sets passed 315, 315, 315 and 319 checks respectively. All 32 rig, mesh and clip hashes matched. The checkpoint also passed 53 focused Python tests and all nine local PR gates.
+The largest visible leg in the stance or the walk is now 230 mm² (06), against a limit of 300, and **no slit exception is left**. Every packed resident keeps the hair roots under 1 mm in both directions.
 
-### Unreal and the target
+### How the readings went
 
-The isolated [Unreal lab](../../../tools/dcc/shuangjin_r2/engine/README.md) captured 191 host frames and 101 scribe frames, including pinned controls. Both Epic and Low selected LOD0 throughout. The captures predate the LOD1 and LOD2 normal repair. Full detail was unchanged. Narrow bands of painted cloth remain inside both left collar profiles, and both outfits lose contrast in shade at 6 m.
+Two reviewers who were new to the resident read each build. They saw the candidate pictures first, wrote down their reading, and only then opened the earlier model, the pinned cast and the numbers. One FAIL sent a build back, and 12 builds of nine residents went back this way: 24 four times, and 05, 06, 09, 11, 18, 21, 22 and 23 once each. In all, 53 reviewers took part. Some limits of these readings:
 
-Next, reimport the final reduced meshes and verify actual LOD transitions. Check the remaining models in motion under city lighting. Record facial acting separately because the host and scribe clips exercise body motion only. Hair grouping, cloth response under load and finger definition remain behind the [Phantom Blade Zero target frames](../../../docs/character-baseline.md#target-frames). Use those frames for comparison only.
+- One of the two readers of 02 had looked at every candidate picture first but had not written the unaided reading down before opening the controls.
+- The final build of 15 had one new reader. The two before had passed the same outline, and only the ear stud changed afterwards.
+- One reader of 18 saw general team scores for several residents through a search. The reader did not know which resident the packet showed.
+- No reader saw movement between the six steps, long strides, raised arms or an open mouth.
 
-## Eight open residents
+## Questions for the owner
 
-**The repository still contains the earlier exports for every row below.** Settings and trial findings describe work in progress. A successful trial or local geometry probe does not establish that the packed model contains a repair.
+1. **Which rule decides on small faults?** The "Close look" row of the [character model minimum](../../../docs/character-model-standard.md#raised-floor) fails a model for one visible fault. This round followed the decision of 27 December, under which faults pass when both readers call them close-up only. Two readers noticed the conflict. We recommend writing the decision into the standard.
+2. **Were these ornaments meant to go?** Readers missed them against the pinned first pass. All were gone before this round, and the [design briefs](../../../tools/dcc/shuangjin_r2/cast/briefs.md) do not mention them.
 
-| Priority | Resident | Work remaining and how to verify it |
-|---|---|---|
-| 1 | 16 · Caravan escort | The trial cleared the legs but sharpened a cheek pinch. Rebuild the cheek and lid edits. Check the right cheek at 330° and in three-quarter view, then blink. Repair the jagged scarf joins at the nape and inspect 150° and 180°. Recheck the small gap at step 1 from 160°. The scarf prototype remained local. |
-| 2 | 17 · Orchard grower | Rebuild the new chest tie and cuff. Trace the rope from the knot to both shoulder straps at 0°, 330° and all six front walk views. Verify the right cuff covers the skin fleck and that both closed lids lose the pale strips. Keep the asymmetric smile. |
-| 3 | 02 · Lighter pilot | Inspect the repaired jaw beside the hat strap for a colour seam. Check both temples for exposed smooth patches, the shoulder coil for a kink and the red sash for tunic overlap on steps 2 and 6. |
-| 4 | 22 · Temple attendant | The trial cleared the calves and reseated moustache roots. Review the mouth at both oblique angles, the neck locks against the collar and the sleeves against the arm bands. |
-| 5 | 19 · Pot mender | Recheck the whisker roots and mouth lining. Follow the case against the apron through the walk and inspect both toes for stray strap colour. |
-| 6 | 04 · Den runner | Confirm the right hand visibly holds the dispatch inside the coat. Check the side lock by the ear, hood lining, mantle, hip fringe and belt. |
-| 7 | 21 · Offering florist | Verify the braid roots on the exported body. Check the neck edge, right sleeve and temple seams from front and side. |
-| 8 | 23 · Signal keeper | Check the cape collar and cord, waist layers, left ear edge and under-eye paint. Preserve the squint and freckles. |
+| Resident | Missing against the pinned first pass |
+|---|---|
+| 03 | Brass chest buttons, strap buckle, shoulder loop, sleeve patches, knife and case at the left hip, chips on the apron |
+| 05 | White inner collar, woven skirt pattern, dark tassel and ribbon, grey in the hair |
+| 09 | Bronze strap buckle, metal clasps and side vent, bright collar toggle, knotted waist tie, wristbands. The brief still asks for a side vent and a woven cloud border |
+| 18 | Patterned hem border and two embroidered bands on the skirt |
+| 20 | Lacing on the vest shoulders, laced opening and toggles at the shirt front, flap at the back of the shirt, third sash tail |
+| 24 | Belt buckle and studs, hip pouch and flat case, round chest button, second chest strap, wide sash, rivets along the armour hem |
 
-## Rest of the cast
+3. The items under [Not approved yet](README.md#not-approved-yet) stay open.
 
-- **01 and 12** retain their earlier accepted deliveries. Recheck shared clothing operations when rebuilding them. The earlier twist and long-stride findings remain in the [per-person record](README.md#state-of-every-person).
-- **20** retains its earlier accepted delivery. The new shoulder paint and hair coverage at the knot still need a matched rebuild and Unreal comparison.
-- **03, 05, 06, 08, 09, 11, 15, 18 and 24** established the raised floor in the earlier round. Their new settings still need rebuilt exports and independent readings. Prioritize the short eyelids on 11 and 24, the lips on 06, 08 and 09, and the coat openings on 09 and 24.
-- **25 · Hua Yan** remains unchanged. The face audit found no isolated droop. The older Unreal eye-corner issue is unresolved. Of 567 separate hair cards, 347 have roots at least 1 mm deep, reaching 5.843 mm. The local repair trial lacked lock and export proof. Preserve the approved costume, jewellery, hair ornaments, sandals and locked textures.
+## What to improve first
+
+- **15:** the staff sinks 4 to 5 cm into the floor in the walk.
+- **24:** the crouch stretches 0.188 % of the surface, against a limit of 0.2. **03:** raised arms stretch 0.381 %, against 0.4.
+- **21:** a small angular step in the outline of the left jaw is new.
+- **05:** from the side, the cord of the tin leans about 30°.
+- **Long strides** have no limit, but 18 (5,634 mm²), 06 (4,426), 22 (3,170), 24 (2,972) and 05 (2,563) show much trouser there. No game clip uses these poses yet.
+- **Shared code:** `hair.py` (`settle`) can drag skin that lies beside a clay lock. `costume_shell.py` (`_outline`) lets the neck plane cut a raised sleeve; 18 works around it. Helper bones at hanging ends swing them into the cloth in the walk unless `no_aux` names them in `rig.json`.
+
+## Unreal
+
+All 24 residents went through the isolated [Unreal lab](../../../tools/dcc/shuangjin_r2/engine/README.md) with their final full and reduced meshes and their delivered clips.
+
+![All 24 residents walking in the shade light of the Unreal lab](previews/lab-walk.webp)
+
+| Check | Result for all 24 |
+|---|---|
+| Joints against Blender, bind pose, stance and the middle of every clip | At most 0.044 mm (limit 1) |
+| Level switches while walking up from 9.5 to 3.5 m, at 7.9 and 4.9 m | Each changes the picture less than the largest ordinary step does |
+| Walk and raised arms, looked at in stills | Layers keep their order and loads stay carried |
+
+The run also found a fault in the lab itself: `export.py` kept the last pose of one clip when it sampled the next. It now returns to the stance first. The delivered acting clip of 24 was right.
+
+In the raised-arm test, which no game scene uses, props turn stiffly with the hand. The bell of 22 swings outward, and the ledger of 10 covers the face.
+
+The lab uses fixed study lighting. Still open: the look under the lights of the city, facial acting beyond the clip of 24, and motion judged by eye. Hair grouping, cloth under load and finger definition remain behind the [Phantom Blade Zero target frames](../../../docs/character-baseline.md#target-frames).
+
+The older question about dark spots at Hua Yan's inner eye corners is also open. She did not take part in this round.
 
 ## How to resume
 
-1. Check out `t3/refine-unfinished-character-models` and fetch the Git LFS assets for both Shuangjin passes. Read the [delivery table](README.md#state-of-every-person), [face findings](FACES.md) and [tool instructions](../../../tools/dcc/shuangjin_r2/README.md#run-it). The old 27 December task list is historical.
-2. Work in [the resident's source folder](../../../tools/dcc/shuangjin_r2/cast/). Check shared hooks before editing them. Residents 01 and 12 use operations from 16, 12 also uses 22, and 20 uses 16 and 07.
-3. Use Blender 5.2.5 for residents and route Blender and Unreal through `slot.py` in the background. Keep each trial in its own working folder. Rebuild maps, hair and cloth from source if the local caches are missing. Follow the [post-bake paint order](../../../tools/dcc/shuangjin_r2/README.md) before exporting.
-4. Reopen the packed rig. Inspect the full walk from three sides, compare the silhouette against both previous and pinned versions, then inspect face, hair, hands, closures and hems. Use [the face commands](../../../tools/dcc/shuangjin_r2/README.md#check-the-face-on-the-exported-model) for matching views and full blinks.
-5. Give **two new independent reviewers** the same candidate views first. Record unaided readings before revealing identifiers, controls and measurements. Keep known faults and earlier verdicts out of the blind packets. A fault visible at 2 m sends the build back. Both reviewers must agree that any remaining small defect is close-only.
+1. Check out `t3/refine-unfinished-character-models` and fetch the Git LFS assets for both Shuangjin passes. Read the [delivery table](README.md#state-of-every-person), [face findings](FACES.md) and [tool instructions](../../../tools/dcc/shuangjin_r2/README.md#run-it).
+2. Work in [the resident's source folder](../../../tools/dcc/shuangjin_r2/cast/). Check shared hooks before editing them. 01, 07 and 14 use steps from 16, 02 as well. 10 uses 22, 12 uses 16 and 22, 13 uses 21 and 22, 18 uses 22, 20 uses 07 and 16, 21 uses 07, 13 and 22, and 22 uses 13, 16 and 21.
+3. **Start from the delivered textures.** They are the maps the builds used. `keep_packed.py <NN> --copy` puts them in place, and only new paint needs a bake. The [tool instructions](../../../tools/dcc/shuangjin_r2/README.md) name the steps after a bake.
+4. Use Blender 5.2.5 for residents and route Blender and Unreal through `slot.py`. Keep each trial in its own working folder.
+5. Reopen the packed rig. Inspect the full walk from three sides **at native size**: a reduced contact sheet hid a cut strap and a bitten belt tail in this round. Measure every hanging end against the cloth under it in the stance and all six steps.
+6. Give **two new independent reviewers** the same candidate views first. Record unaided readings before revealing identifiers, controls and measurements. Keep known faults and earlier verdicts out of the blind packets. A fault visible at 2 m sends the build back. Both reviewers must agree that any remaining small defect is close-only.
 
 ## Before a delivery
 
@@ -71,4 +110,4 @@ Next, reimport the final reduced meshes and verify actual LOD transitions. Check
 
 ### Evidence available locally
 
-Git ignores `Saved/ShuangjinR2/`. On the machine used for this round, `pr105/builds/` contains trial outputs, `pr105/views/` and `pr105/packets/` contain review images, and `engine/after/` contains Unreal captures and records. Some jobs stopped before completion. Match hashes and check report status before reusing anything. A fresh checkout has the packed deliveries, [comparison images](FACES.md), source settings and committed reports.
+Git ignores `Saved/ShuangjinR2/`. On the machine used for this round, `team/accepted/` holds every accepted build with its settings and checks, `blind/` the packets the reviewers saw, `team/LEDGER.md` every verdict, and `engine/` the Unreal captures and records. A fresh checkout has the packed deliveries, [comparison images](FACES.md), source settings and committed reports.

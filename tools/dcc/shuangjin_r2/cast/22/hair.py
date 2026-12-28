@@ -87,7 +87,9 @@ ROBE = (
 NEAR = .05
 SEATED = crc32(repr((MOVES, LEAN, WIDE, GONE, ROOT, HIGH, BACK)).encode())
 COLLAR = (70., -52., 13., 38., 2.5)   # outer edge, highest tip, variation, drop towards the back and clearance, in mm
-MARK = crc32(repr(COLLAR).encode(), SEATED)
+# free(): depth and height of the tip under which a lock counts as long, and height of the root that parts the crown from the nape, in mm.
+LOOSE = (150., -60., 30.)
+MARK = crc32(repr((COLLAR, LOOSE)).encode(), SEATED)
 
 
 def lean(p, n):
@@ -223,6 +225,20 @@ def trim(data):
     return {**data, 'p': p, 'n': n, 'fitted': np.array(MARK)}
 
 
+def free(data):
+    """The long hair bends over the collar with the neck and the robe beneath. A lock that lies on the head takes its hold from the skin next to it, or from its
+    root where the skin is farther than 14 mm. These locks cross that distance at the collar, so each went from the neck back to the head there,
+    and in his bowed stance that was a sharp step across the whole fall. From the crown they now share the bones by height, and from
+    the nape they follow the form beneath all the way, so that their roots stay. See hair.skin()."""
+    back, low, crown = LOOSE
+    size, p, tags = data['size'], data['p'], data['tag'].copy()
+    ends = np.cumsum(size.prod(1))
+    tips = np.array([p[end-rails:end].mean(0) for end, rails in zip(ends, size[:, 1])])
+    long = (data['root'][:, 1] > back) & (tips[:, 1] > back) & (tips[:, 2] < low) & (tags == 0)
+    tags[long] = np.where(data['root'][long, 2] > crown, 1, 3)
+    return {**data, 'tag': tags}
+
+
 def _fade(start, end, value):
     t = np.clip((value-start)/(end-start), 0., 1.)
     return t*t*(3.-2.*t)
@@ -236,7 +252,7 @@ def fitted(data):
         return None
     elif int(data['fitted']) != SEATED:
         raise ValueError('22: the groom file holds other moves than this table. Delete hair/groom/22.npz, the hair stage solves it again')
-    return trim(data)
+    return free(trim(data))
 
 
 def sunk(v):
@@ -248,6 +264,15 @@ def sunk(v):
     y = (t[i, j]*(1.-a)+t[i+1, j]*a)*(1.-b)+(t[i, j+1]*(1.-a)+t[i+1, j+1]*a)*b
     soft = np.clip((-56.-v[:, 2])/16., 0., 1.)
     return np.where((v[:, 1] > 120.) & (v[:, 2] < -56.), -np.maximum(v[:, 1]-(y-DEEP), 0.)*soft*soft*(3.-2.*soft), 0.)
+
+
+def tucked(v):
+    """How far points of the clay (mm from the nose) move towards the neck so that they go down inside the collar. Behind his left ear they lay up to
+    8 mm outside it, and their torn edge hung over the wine cloth below the short locks. It begins under the lowest root."""
+    middle, much, turn = np.array([0., 165.]), 10.5, np.degrees(np.arctan2(v[:, 0], v[:, 1]-165.))      # degrees from straight behind to his left
+    out = v[:, :2]-middle
+    share = _fade(-42., -55., v[:, 2])*_fade(20., 38., turn)*_fade(106., 92., turn)
+    return -out/np.maximum(np.linalg.norm(out, axis=1), 1.)[:, None]*(much*share)[:, None]
 
 
 def sink(ctx, data):
@@ -262,10 +287,11 @@ def sink(ctx, data):
         tree.insert(Vector(q), k)
     tree.balance()
     here = (core.vertices(ctx.body)-data['nose'])*1000.
-    mine = np.flatnonzero((here[:, 2] < -56.) & (here[:, 1] > 120.))
+    mine = np.flatnonzero((here[:, 2] < -42.) & (here[:, 1] > 120.))
     mine = mine[[tree.find(Vector(here[k]))[2] < .3 for k in mine]]
     shift = np.zeros_like(here)
-    shift[mine, 1] = sunk(here[mine])*.001
+    shift[mine, :2] = tucked(here[mine])*.001
+    shift[mine, 1] += sunk(here[mine]+shift[mine]*1000.)*.001
     mesh = ctx.body.data
     if mesh.shape_keys:
         for block in mesh.shape_keys.key_blocks:
@@ -274,7 +300,7 @@ def sink(ctx, data):
             block.data.foreach_set('co', (co.reshape(-1, 3)+shift).astype('f').ravel())
     mesh.vertices.foreach_set('co', (core.vertices(ctx.body)+shift).astype('f').ravel())
     mesh.update()
-    far = -shift[:, 1]*1000.
+    far = np.linalg.norm(shift, axis=1)*1000.
     print(f'HAIR 22 clay under the robe: {int((far > .1).sum())} of {len(mine)} points, {far.max():.1f} mm at most', flush=True)
 
 

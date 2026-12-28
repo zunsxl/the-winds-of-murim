@@ -1086,6 +1086,135 @@ def hang_free(w, names, much=.2, out=.03, high=.55, over=.6):
     print(f'HANG FREE {", ".join(names)}: {much:.0%} of the hold on the shins stays behind, the hem is {1000. * out:.0f} mm wider there', flush=True)
 
 
+def hang_low(w, names, knee=.45, hem=.4, top=.5, out=.065, high=.55, over=.6):
+    """hang_free() for a robe that nearly reaches the ground: the hold on the shins falls towards the hem. With one hold for the whole height
+    the cloth over a raised heel turned up and under as a ball.
+
+    knee, hem: share of the hold on the shins that stays from `top` upwards, and at the hem. The others as in hang_free().
+    """
+    b, first = w.body, w.named(names[0])[0]
+    middle, floor = np.median(first.v, axis=0), first.v[:, 2].min()
+    for piece in w.named(names):
+        table = g.dense(piece.w)
+        way = g.unit((piece.v - middle) * [1., 1., 0.])
+        behind = g.step(-over, over, way[:, 1])
+        less = (1. - hem - (knee - hem) * np.clip((piece.v[:, 2] - floor) / (top - floor), 0., 1.)) * behind
+        for side in 'lr':
+            shin = [k for k, n in enumerate(b.names) if n.startswith('calf') and n.endswith('_' + side)]
+            table[:, b.col['thigh_' + side]] += less * table[:, shin].sum(axis=1)
+            table[:, shin] *= (1. - less)[:, None]
+        piece.w = table
+        piece.v = piece.v + way * (out * behind * np.clip((high - piece.v[:, 2]) / (high - floor), 0., 1.) ** 1.3)[:, None]
+        if piece.near is not None:
+            piece.near = piece.v[:len(piece.near)].copy()
+    print(f'HANG LOW {", ".join(names)}: {knee:.0%} of the hold on the shins stays behind, {hem:.0%} at the hem, which is {1000. * out:.0f} mm wider there', flush=True)
+
+
+def room_pleat(w, under, over, room=.007, columns=7, near=.05, pose='stance'):
+    """Give the pleat in the rear slit of a robe room inside the pleat of the skirt under it. Both were cut along the same line, and in the steps
+    in which the slit opens the side of the lower pleat stood before that of the robe, as a dark wedge that ended in the closed cloth.
+
+    Each side of the lower pleat goes out as one, by what it lacks in this pose at its height, so that it lies `room` metres beside the middle of
+    the upper one. near: metres of the skirt beside the slit over which that fades out. columns: points of one side of a pleat, see
+    _fold() in costume_cloth.py. Call it when the hang of both is done.
+    """
+    b, low, top = w.body, w.named(under)[0], w.named(over)[0]
+    x, table = b.move(low.v, low.w, pose), g.dense(low.w)
+
+    def pleat(piece, x):
+        """Its points by row, from one edge in and out to the other: the outer face of the cloth, then the inner one."""
+        rows, cols, ring = piece.notes['grid']
+        many = (len(x) - 2 * rows * cols - len(ring) + 2) // (4 * columns + 2)
+        return x[len(x) - 4 * columns * many:].reshape(2, many, 2 * columns, 3)
+
+    middle = pleat(top, b.move(top.v, top.w, pose)).mean(axis=0)
+    middle = (middle[:, :columns] + middle[:, ::-1][:, :columns]) / 2.
+    if abs(np.diff(middle[:, 0, 2])).max() > .10 or abs(np.diff(middle[:, 0, 0])).max() > .02:
+        raise ValueError(f'{over}: these are not the points of its pleat')
+    middle = middle[np.argsort(middle[:, 0, 2])]
+    c, high, deep = middle.mean(axis=1), middle[:, 0, 2], np.ptp(middle[:, :, 1], axis=1) > .05       # a shallow pleat has no direction
+    slope = np.interp(high, high[deep], [np.polyfit(q[:, 1], q[:, 0], 1)[0] for q in middle[deep]])
+    at = lambda q, a: np.interp(q[..., 2], high, a)
+    off = lambda q: q[..., 0] - at(q, c[:, 0]) - at(q, slope) * (q[..., 1] - at(q, c[:, 1]))
+    mine, move, most = pleat(low, x), np.zeros(len(x)), []
+    own = np.stack([table[:, [b.col[part + tail] for part in ('thigh_', 'calf_')]].sum(axis=1) for tail in 'lr'], axis=1)
+    lean = (own[:, 0] - own[:, 1]) / np.maximum(own.sum(axis=1), 1e-9)      # 1 the left leg, -1 the right one, 0 at the bottom of the pleat
+    behind = x[:, 1] > middle[:, :, 1].min() - .15
+    for half in (slice(0, columns), slice(columns, None)):
+        side = np.sign(off(mine[:, :, half]).mean() - off(mine).mean())
+        rows = mine[:, :, half].mean(axis=(0, 2))
+        walls = side * off(mine[:, :, half])
+        rows[:, 0] = np.maximum(room - walls[:, :, slice(1, -2) if half.start == 0 else slice(2, -1)].min(axis=(0, 2)), 0.)
+        rows = rows[np.argsort(rows[:, 2])]
+        lack = np.convolve(np.pad(rows[:, 0], 1, mode='edge'), (.25, .5, .25), 'valid') * g.step(high[-1], high[-1] - .12, rows[:, 2])
+        much = np.interp(x[:, 2], rows[:, 2], lack) * np.clip(4. * side * lean, 0., 1.) * g.step(near, .012, side * off(x)) * behind
+        move += side * much
+        most.append(1000. * much.max())
+    low.v = b.unpose(x + move[:, None] * [1., 0., 0.], low.w, pose)
+    if low.near is not None:
+        low.near = low.v[:len(low.near)].copy()
+    print(f'ROOM PLEAT {under}: its sides go out by at most {most[0]:.1f} and {most[1]:.1f} mm, for {1000. * room:.0f} mm beside the pleat of {over}', flush=True)
+
+
+def plumb_case(w, group, gap=.002, drop=.035, thick=1.4):
+    """Let the incense case hang plumb below its ring. hook_on() swung it out with its lid as one stiff piece, and its foot stood off the robe.
+    It turns upright about its own middle, its back `gap` metres off the clothes, and `drop` metres lower, so that the two cords that
+    hold it are seen between the ring and the case. The lid hangs upright from its own cord. Call it after hook_on().
+
+    thick: how much thicker the cords get. Both are tubes of five rings of six points, and the first ring stays at the ring of the belt.
+    They take the one weight of the case, or the rig stage would let them bend and part the case from its ring.
+    """
+    import core
+    import strip
+    b, gear = w.body, w.ctx.gear
+    pick = lambda *names: strip.pick(w.ctx, [f'{group}/{n}' for n in names])
+    v = core.vertices(gear)
+    case, cords, lid, tie = pick('Incense case'), np.flatnonzero(pick('Case suspension')), pick('Hanging cap', 'Cap rim'), pick('Lid cord')
+    if len(cords) != 60:
+        raise ValueError(f'{w.p.i:02d}: the cords of the case have {len(cords)} points, not 60')
+
+    def upright(q):
+        """The turn that sets the long or the short axis of a round piece upright, whichever is nearer to it."""
+        axes = np.linalg.eigh(np.cov((q - q.mean(axis=0)).T))[1].T
+        a = axes[np.argmax(abs(axes[:, 2]))]
+        a = a * np.sign(a[2])
+        x = np.cross(a, (0., 0., 1.))
+        k = np.array([[0., -x[2], x[1]], [x[2], 0., -x[0]], [-x[1], x[0], 0.]])
+        return np.eye(3) + k + k @ k / (1. + a[2]), np.degrees(np.arccos(min(a[2], 1.)))
+
+    eye, middle = v[pick('Sling ring')].mean(axis=0), v[case].mean(axis=0)
+    way = g.unit((middle - eye) * [1., 1., 0.])
+    side = np.cross((0., 0., 1.), way)
+    turn, lean = upright(v[case])
+    body = (v[pick('Incense case', 'Case ferrule')] - middle) @ turn.T
+    wide, tall = np.linalg.norm(body[:, :2], axis=1).max(), abs(body[:, 2]).max()
+    z, x = np.meshgrid(np.linspace(-tall, tall, 21), np.linspace(-.95, .95, 9) * wide, indexing='ij')
+    at = eye + way * .4 + side * x.ravel()[:, None]
+    at[:, 2] = middle[2] - drop + z.ravel()
+    hit, _ = b.outer('trunk').ray(at, np.repeat(-way[None], len(at), axis=0), .6)
+    far = np.nanmax((hit - eye) @ way + np.sqrt(wide ** 2 - x.ravel() ** 2)) + gap
+    goal = eye + way * far
+    goal[2] = middle[2] - drop
+    out = v.copy()
+    with_it = case | pick('Case ferrule', 'Unlit incense', 'Joss stem', 'Paper band') | lid | tie
+    with_it[cords.reshape(2, 5, 6)[:, 1:].ravel()] = True
+    out[with_it] = goal + (v[with_it] - middle) @ turn.T
+    rings = out[cords].reshape(10, 6, 3)
+    out[cords] = (rings.mean(axis=1, keepdims=True) + thick * (rings - rings.mean(axis=1, keepdims=True))).reshape(-1, 3)
+    end = out[tie][np.argsort(out[tie][:, 2])[:6]].mean(axis=0)
+    level, tilt = upright(out[pick('Cap rim')])
+    out[lid] = end + (out[lid] - end) @ level.T
+    gear.data.vertices.foreach_set('co', out.astype('f').ravel())
+    gear.data.update()
+    one = g.weights_of(gear, b.names)[case].mean(axis=0)
+    for bone in gear.vertex_groups:
+        bone.remove(cords.tolist())
+    for k in np.flatnonzero(one > .004):
+        (gear.vertex_groups.get(b.names[k]) or gear.vertex_groups.new(name=b.names[k])).add(cords.tolist(), float(one[k]), 'REPLACE')
+    print(f'PLUMB CASE {group}: it leaned {lean:.0f} degrees and its lid {tilt:.0f}, now upright, {1000. * drop:.0f} mm lower and '
+          f'{1000. * ((middle - eye) @ way - far):.0f} mm nearer to the robe', flush=True)
+
+
 def rest_ends(w, names, on, gap=.005, reach=.03, soft=10, pose='stance'):
     """Lay the hanging ends of a sash clear on the cloth behind them, in the pose. A fold of that cloth stood through the edge of one.
 
@@ -1249,4 +1378,4 @@ def write_body(w):
     print('WRITE BODY: the mesh has the hair again', flush=True)
 
 
-OWN = {'hang': hang, 'gathers': gathers, 'clear_lining': clear_lining, 'soft_seams': soft_seams, 'hug_sash': hug_sash, 'unfold': unfold, 'thin_lining': thin_lining, 'fresh_weave': fresh_weave, 'heal_robe': heal_robe, 'hang_free': hang_free, 'rest_ends': rest_ends, 'slim_cuff': slim_cuff, 'loop_over': loop_over, 'end_stitches': end_stitches, 'write_body': write_body, 'under_hem': under_hem, 'sew_edge': sew_edge, 'bind_band': bind_band, 'round_mouth': round_mouth, 'straight_armholes': straight_armholes, 'round_folds': round_folds, 'drop_cuff': drop_cuff, 'hide_rim': hide_rim, 'slim_under': slim_under, 'wrist_cuff': wrist_cuff, 'lay_trims': lay_trims}
+OWN = {'hang': hang, 'gathers': gathers, 'clear_lining': clear_lining, 'soft_seams': soft_seams, 'hug_sash': hug_sash, 'unfold': unfold, 'thin_lining': thin_lining, 'fresh_weave': fresh_weave, 'heal_robe': heal_robe, 'hang_free': hang_free, 'hang_low': hang_low, 'plumb_case': plumb_case, 'room_pleat': room_pleat, 'rest_ends': rest_ends, 'slim_cuff': slim_cuff, 'loop_over': loop_over, 'end_stitches': end_stitches, 'write_body': write_body, 'under_hem': under_hem, 'sew_edge': sew_edge, 'bind_band': bind_band, 'round_mouth': round_mouth, 'straight_armholes': straight_armholes, 'round_folds': round_folds, 'drop_cuff': drop_cuff, 'hide_rim': hide_rim, 'slim_under': slim_under, 'wrist_cuff': wrist_cuff, 'lay_trims': lay_trims}

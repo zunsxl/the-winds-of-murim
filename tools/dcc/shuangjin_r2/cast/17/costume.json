@@ -1377,6 +1377,16 @@
    "name": "Field jacket"
   },
   {
+   "kind": "unwind",
+   "name": "Field jacket",
+   "at": [-0.29, 0.022, 1.14]
+  },
+  {
+   "kind": "unwind",
+   "name": "Field jacket",
+   "at": [0.29, 0.02, 1.14]
+  },
+  {
    "kind": "even_weave",
    "name": "Field jacket"
   },

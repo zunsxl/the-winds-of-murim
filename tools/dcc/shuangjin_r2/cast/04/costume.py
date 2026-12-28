@@ -30,15 +30,18 @@ def wider_hem(w, name, side, low, high, much, turn):
             print(f'WIDER HEM {piece.name}: by at most {1000. * np.linalg.norm(move, axis=1).max():.0f} mm', flush=True)
 
 
-def shift(w, names, at, reach, move):
+def shift(w, names, at, reach, move, hang=0.):
     """Move one small place of some pieces together, so that their order stays, and let that fade out over `reach` metres: a corner
     of the coat under the belt, or a fold of the mantle back into the sleeve that it came through.
-    at: its middle, move: [x, y, z] metres, both in the bind pose.
+    at: its middle, move: [x, y, z] metres, both in the bind pose. hang: 0 to 1, how far what lies below follows, as cloth does that
+    falls from a raised hand. At 0 it goes back under the hand at once.
     """
     for piece in w.pieces:
         if piece.name.removesuffix(' fray') not in names:
             continue
-        k = g.step(reach, .35 * reach, np.linalg.norm(piece.v - np.asarray(at), axis=1))[:, None]
+        far = piece.v - np.asarray(at)
+        far[:, 2] *= np.where(far[:, 2] < 0., 1. - hang, 1.)
+        k = g.step(reach, .35 * reach, np.linalg.norm(far, axis=1))[:, None]
         way = np.asarray(move, 'd')
         piece.v = piece.v + k * way
         if piece.near is not None:
@@ -297,6 +300,35 @@ def _close_top(w, name, on, top, deep, off, only):
     print(f'CLOSE TOP {name}: by at most {1000. * np.linalg.norm(first, axis=1).max():.0f} mm', flush=True)
 
 
+def taper_hips(w, names, on, top=1.044, low=.93, turn=(-172., -148., -48., -26.), hold=.12):
+    """Let a coat widen slowly from the belt to the hip. Close_top() brings in its upper edge, but the cloth right under it stood out
+    3 to 4 cm like a shelf, and the hip looked like a box.
+
+    What a panel stands off the waist cloth `on` shrinks to the share `hold` at the height top and is whole again at low, so
+    folds and the order of the panels stay. turn: [a, b, c, d] degrees round the body, 0 in front and 90 at the left: from a to b
+    this begins and from c to d it ends. The hip under it has to give way afterwards: settle().
+    """
+    waist = w.named(on)[0].v
+    skin, level = _surface(w, [on]), .5 * (waist[:, 2].min() + waist[:, 2].max())
+    for name in names:
+        piece = w.named(name)[0]
+        size = piece.notes['grid'][0] * piece.notes['grid'][1]
+        mid = .5 * (piece.v[:size] + piece.v[size:2 * size])    # face and back go together, or the cloth would get thin
+        near = np.flatnonzero(mid[:, 2] > low)
+        p = mid[near]
+        way, inner = _outside(w, skin, np.c_[p[:, :2], np.full(len(p), level)], .2)     # minus: the waist lies further in
+        at = np.degrees(np.arctan2(p[:, 0], -p[:, 1]))
+        much = np.minimum(np.nan_to_num(inner), 0.) * (1. - hold) * g.step(low, top, p[:, 2])
+        much *= g.step(turn[0], turn[1], at) * g.step(turn[3], turn[2], at)
+        move = np.zeros_like(mid)
+        move[near] = way * much[:, None]
+        move = _all_sides(piece, move)
+        piece.v = piece.v + move
+        if piece.near is not None:
+            piece.near = piece.near + move
+        print(f'TAPER HIPS {name}: by at most {-1000. * much.min(initial=0.):.0f} mm', flush=True)
+
+
 def cord_on(w, name, on, radius=.0042, sides=8, back=-.06):
     """Lay the turns of a belt rope on what is under them. They kept the place of cloth that lies further in now and hung free of the waist.
     A rope spans a hollow, so each turn is evened outwards. back: only rings behind this y, so that the knot in front stays.
@@ -492,4 +524,4 @@ def cord_out(w, names, on, gap=(.002, .012), near=.02, pose='stance'):
 
 # Steps that several people use.
 shared = core.hook(16, 'costume')
-OWN = {'edge_in_hand': edge_in_hand, 'keep_under': shared.keep_under, 'calm_band': calm_band, 'close_top': close_top, 'cord_on': cord_on, 'hanger_straps': hanger_straps, 'unpinch': shared.unpinch, 'pipe_out': pipe_out, 'lie_over': lie_over, 'full_width': full_width, 'cord_out': cord_out, 'lower_tops': shared.lower_tops, 'lay_flat_round': lay_flat_round, 'pulled_folds': shared.pulled_folds, 'lay_flat': shared.lay_flat, 'line_alike': shared.line_alike, 'out_of_sleeve': shared.out_of_sleeve, 'wider_hem': wider_hem, 'shift': shift}
+OWN = {'edge_in_hand': edge_in_hand, 'keep_under': shared.keep_under, 'calm_band': calm_band, 'close_top': close_top, 'taper_hips': taper_hips, 'cord_on': cord_on, 'hanger_straps': hanger_straps, 'unpinch': shared.unpinch, 'pipe_out': pipe_out, 'lie_over': lie_over, 'full_width': full_width, 'cord_out': cord_out, 'lower_tops': shared.lower_tops, 'lay_flat_round': lay_flat_round, 'pulled_folds': shared.pulled_folds, 'lay_flat': shared.lay_flat, 'line_alike': shared.line_alike, 'out_of_sleeve': shared.out_of_sleeve, 'wider_hem': wider_hem, 'shift': shift}

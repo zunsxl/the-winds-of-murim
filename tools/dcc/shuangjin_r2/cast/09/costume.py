@@ -67,6 +67,14 @@ def pleat(piece, left, right, front):
     return g.spread(lining, g.lerp(piece.w[right, None], piece.w[left, None], t[None, :, None]))
 
 
+CALM = .2           # how much less of the calf the cloth left of the rear slit takes
+
+
+def lap_of(z):
+    """How far each edge of the rear slit keeps from the middle, metres. At its upper end they close, where a short gap stood open."""
+    return .007 * g.step(.72, .56, z) - .004 * g.step(.90, .82, z) * g.step(.60, .72, z)
+
+
 def dress(w):
     """Keep the brocade on the coat as the weight shifts between legs, leaving room for the returning calf."""
     b = w.body
@@ -84,14 +92,19 @@ def dress(w):
             own = piece.w[:, b.col['thigh_l']] + piece.w[:, b.col['calf_l']] > .48
         move = np.zeros_like(piece.v)
         if name == 'Coat back':
-            # The rear slit lay over the right calf. Bring it between the feet, easing both halves to the side vent.
+            # The rear slit lay over the right calf. Bring it between the feet, all of it, so that it runs straight. The cloth eases into
+            # this under the belt and towards the side vents.
             seam = np.where(own, -.064, -.040)
-            spread = np.where(own, .018, -.018) * g.step(.871, .753, z)
-            move[:, 0] = g.step(.246, .026, abs(x - seam)) * (.052 * g.step(.835, .652, z) + spread)
+            spread = np.where(own, 1., -1.) * lap_of(z)
+            move[:, 0] = g.step(.246, .026, abs(x - seam)) * (.052 * g.step(1.05, .885, z) + spread)
         elif name == 'Coat front':
-            move[:, 0] = g.step(.175, .02, abs(x)) * g.step(.79, .65, z) * np.where(own, .006, -.006)
+            move[:, 0] = g.step(.175, .02, abs(x)) * np.where(own, 1., -1.) * (.001 * g.step(.79, .65, z) - .003 * g.step(.88, .80, z) * g.step(.56, .68, z))
         across = x + move[:, 0] - .003
         move[:, 1] = g.lerp(-.052, .080, back) * g.step(.755, .307, z) * g.step(.272, .030, abs(across))
+        if name == 'Coat side right':
+            # Its rear edge goes along with the rear panel, or the seam between them stands open.
+            follow = g.step(.02, .10, y) * g.step(.246, .026, abs(x + .040))
+            move[:, 0] += follow * (.052 * g.step(1.05, .885, z) - lap_of(z))
         if name == 'Coat side left':
             lap = g.step(.037, .11, y) * g.step(.96, .70, z)
             move += lap[:, None] * [.0025, .005, 0.]
@@ -104,6 +117,8 @@ def dress(w):
         share = g.lerp(np.clip(.5 + .5 * across / span, 0., 1.), np.where(own, 1. - other, other), g.step(.72, .64, z))
         leg = g.step(1.04, .69, z)
         shin = g.step(g.lerp(.66, .69, back), g.lerp(.105, .254, back), z)
+        # Left of the rear slit the hem lags behind the calf, or its corner flicks up into a point.
+        shin = shin * (1. - CALM * back * own * g.step(.17, .05, abs(across)))
         table = np.zeros((len(z), len(b.names)))
         table[:, b.col['pelvis']] = 1. - leg
         for tail, side in zip('lr', (share, 1. - share)):
@@ -112,6 +127,61 @@ def dress(w):
         piece.w = table
         if vent and name == piece.name:
             w.add(pleat(piece, left, right, name == 'Coat front'))
+    tail_on_coat(w)
+
+
+def tail_on_coat(w, name='Belt tongue', gap=.0022, high=1.035, reach=.055):
+    """Let the hanging end of the belt lie on the coat with its whole width. It turned with the left thigh alone while the coat under it
+    follows both legs, so the coat came through it below the sash. gap: metres between the two. high: above this it lies on the sash.
+    """
+    tail = w.named(name)[0]
+    cloth = [q for q in w.pieces if q.name in ('Coat front', 'Coat side left', 'Coat side right')]
+    tri, base = [], 0
+    for q in cloth:
+        tri.append(np.concatenate((q.faces[:, :3], q.faces[q.faces[:, 3] >= 0][:, [0, 2, 3]])) + base)
+        base += len(q.v)
+    skin = g.Skin(np.concatenate([q.v for q in cloth]), np.concatenate(tri), np.concatenate([g.dense(q.w) for q in cloth]))
+    cols = 4
+    rows = (len(tail.v) + 4 - 2 * cols) // (2 * cols + 2)
+    size = rows * cols
+    ring = np.r_[np.arange(cols), np.arange(1, rows) * cols + cols - 1, (rows - 1) * cols + np.arange(cols - 2, -1, -1),
+                 np.arange(rows - 2, 0, -1) * cols]
+    under = tail.v[size:2 * size].reshape(rows, cols, 3)
+    out = tail.v[:size].reshape(rows, cols, 3) - under
+    n = g.unit(out.mean(axis=1))
+    lift = np.zeros(rows)
+    for _ in range(4):
+        # Points between the corners count, too: the coat is round and the tail is flat.
+        s = np.linspace(0., rows - 1., 6 * rows)
+        k = np.minimum(s.astype(int), rows - 2)
+        f = (s - k)[:, None, None]
+        p = under + (n * lift[:, None])[:, None]
+        p = g.lerp(p[k], p[k + 1], f)
+        across = np.linspace(0., cols - 1., 10)
+        c = np.minimum(across.astype(int), cols - 2)
+        p = g.lerp(p[:, c], p[:, c + 1], (across - c)[None, :, None])
+        way = np.repeat(n[k][:, None], len(across), axis=1)
+        hit, _ = skin.ray((p + way * reach).reshape(-1, 3), -way.reshape(-1, 3), 2. * reach)
+        high_over = g.dot(p.reshape(-1, 3) - hit, way.reshape(-1, 3)).reshape(len(s), -1)
+        short = gap - np.min(np.where(np.isfinite(high_over), high_over, 9.), axis=1)
+        short = np.where((p[..., 2].mean(axis=1) < high) & (short > -1.), short, np.where(p[..., 2].mean(axis=1) < high, -9., 0.))
+        rise = np.array([short[abs(s - r) <= 1.].max() for r in range(rows)])
+        rise = np.where(rise < -1., 0., np.maximum(rise, -.008))          # it may also sink on to the coat, where it stood off
+        lift += rise
+        # No kinks: a row rises with its neighbours.
+        for _ in range(3):
+            q = np.pad(lift, 1, 'edge')
+            lift = np.maximum(lift, .25 * q[:-2] + .5 * q[1:-1] + .25 * q[2:])
+        if abs(rise).max() < 1e-4:
+            break
+    row = np.concatenate((np.repeat(np.arange(rows), cols), np.repeat(np.arange(rows), cols), ring // cols))
+    move = (n * lift[:, None])[row]
+    tail.v = tail.v + move
+    if tail.near is not None:
+        tail.near = tail.near + move
+    z = tail.v[:, 2]
+    tail.w = g.lerp(g.dense(tail.w), skin.weigh(tail.v), g.step(high + .012, high - .012, z)[:, None])
+    print(f'TAIL ON COAT {name}: up by at most {1000. * lift.max():.1f}, down by {-1000. * lift.min():.1f} mm', flush=True)
 
 
 OWN = {'slit_at_rest': slit_at_rest}

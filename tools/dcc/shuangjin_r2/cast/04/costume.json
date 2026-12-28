@@ -954,6 +954,16 @@
    }
   },
   {
+   "kind": "taper_hips",
+   "names": [
+    "Tail back left",
+    "Tail back right",
+    "Tail front right"
+   ],
+   "on": "Waist cloth",
+   "hold": 0.16
+  },
+  {
    "kind": "keep_under",
    "under": "Tail back left",
    "over": "Tail back right"
@@ -1053,7 +1063,8 @@
     -0.018,
     -0.095,
     0
-   ]
+   ],
+   "hang": 0.7
   },
   {
    "kind": "line_alike",

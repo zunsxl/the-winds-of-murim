@@ -1016,8 +1016,8 @@
   {
    "kind": "hang_tools",
    "group": "belt_r",
-   "facing": -11,
-   "tilt": 13.2
+   "facing": -18,
+   "tilt": 9
   },
   {
    "kind": "under_scarf",

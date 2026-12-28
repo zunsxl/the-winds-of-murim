@@ -6,7 +6,6 @@
   "lash_count": 38,
   "lash_curl": 0.85,
   "marks": [
-    {"do": "clean", "at": [25.7, 136.7, 3.6, 4.3], "amount": 0.85, "soft": 0.4, "view": -60},
     {"do": "heal", "at": [80, 70, 26, 11], "amount": 0.4},
     {"do": "heal", "at": [80, 88, 24, 7], "amount": 0.35}
   ],

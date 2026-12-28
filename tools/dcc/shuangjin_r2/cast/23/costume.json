@@ -867,6 +867,11 @@
    "hem": 0.0004
   },
   {
+   "kind": "lift_off",
+   "name": "Weather cape",
+   "on": "Smock body"
+  },
+  {
    "kind": "torn_holes",
    "name": "Weather cape",
    "holes": [
@@ -1181,6 +1186,20 @@
    "only": [-0.3, 0.04, 1.262, 0.075]
   },
   {
+   "kind": "even_out",
+   "name": "Smock body",
+   "most": 0.0012,
+   "rounds": 16,
+   "only": [-0.13, 0.05, 1.21, 0.075]
+  },
+  {
+   "kind": "even_out",
+   "name": "Smock body",
+   "most": 0.0012,
+   "rounds": 16,
+   "only": [0.095, 0.05, 1.2, 0.075]
+  },
+  {
    "kind": "tuck_top",
    "names": [
     "Smock front right",
@@ -1212,6 +1231,27 @@
    "over": "Smock back right"
   },
   {
+   "kind": "seat_hem",
+   "names": [
+    "Smock front right",
+    "Smock front left",
+    "Smock back left",
+    "Smock back right"
+   ],
+   "sash": "Waist cloth",
+   "belt": "Hide belt",
+   "skins": [
+    "Smock body",
+    "Trouser leg_l",
+    "Trouser leg_r"
+   ]
+  },
+  {
+   "kind": "keep_under",
+   "under": "Smock back left",
+   "over": "Smock front left"
+  },
+  {
    "kind": "settle",
    "on": [
     "Smock front right",
@@ -1223,6 +1263,51 @@
     "Smock body",
     "Trouser leg_l",
     "Trouser leg_r"
+   ]
+  },
+  {
+   "kind": "drop_clay",
+   "at": [
+    [-0.007, 0.107, 1.177],
+    [0.134, 0.047, 1.277],
+    [0.069, -0.138, 1.032]
+   ]
+  },
+  {
+   "kind": "run_on",
+   "name": "Cape lace",
+   "by": [
+    0.014,
+    0.022
+   ]
+  },
+  {
+   "kind": "lay_cords",
+   "names": [
+    "Horn ring thong end"
+   ],
+   "gap": 0.004,
+   "bend": 20,
+   "on": [
+    "Hide belt",
+    "Waist cloth",
+    "Smock front right",
+    "Smock front left",
+    "Smock back left",
+    "Smock back right"
+   ]
+  },
+  {
+   "kind": "lay_cords",
+   "names": [
+    "Cape lace knot end",
+    "Weather cape tie end"
+   ],
+   "on": [
+    "Smock body",
+    "Weather cape",
+    "Weather cape rolled edge",
+    "Cape throat flap"
    ]
   }
  ],

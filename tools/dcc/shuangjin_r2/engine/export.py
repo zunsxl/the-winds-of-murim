@@ -180,6 +180,7 @@ def sample(ctx):
     halfway = dict(Bind=dict(frame=0, joints={b.name: flip(arm.matrix_world @ b.head_local) for b in arm.data.bones}))
     read = lambda: {b.name: (b.location.copy(), b.matrix_basis.to_quaternion(), b.scale.copy()) for b in arm.pose.bones}
     arm.data.pose_position = 'POSE'
+    stand = {b.name: b.matrix_basis.copy() for b in arm.pose.bones}
     found['Bind'] = [{b.name: (Vector(), Quaternion(), Vector((1., 1., 1.))) for b in arm.pose.bones}] * 2, {}
     found['Stand'] = [read()] * 2, {}
     data = arm.animation_data
@@ -187,7 +188,11 @@ def sample(ctx):
     for action in list(bpy.data.actions):
         if not action.slots or not any(s.target_id_type in ('OBJECT', 'UNSPECIFIED') for s in action.slots):
             continue
-        arm.animation_data_create().action = action
+        # A clip that keys only some joints, such as the acting clip, must not keep the end of the clip before it.
+        arm.animation_data_create().action = None
+        for bone in arm.pose.bones:
+            bone.matrix_basis = stand[bone.name]
+        arm.animation_data.action = action
         arm.animation_data.action_slot = action.slots[0]
         first, last = (int(round(v)) for v in action.frame_range)
         if last <= first:

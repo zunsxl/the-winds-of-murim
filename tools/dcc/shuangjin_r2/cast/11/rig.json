@@ -5,17 +5,22 @@
   "tails": {
     "Oxblood cord tail": {
       "on": [
-        "Coat front left"
+        "Coat front left",
+        "Coat front right"
       ],
       "rounds": 4
     },
     "Oxblood cord tassel": {
       "on": [
-        "Coat front left"
+        "Coat front left",
+        "Coat front right"
       ],
       "rounds": 1
     }
   },
+  "no_aux": [
+    "Oxblood cord"
+  ],
   "ease": {
     "Hide yoke": 0.2
   },

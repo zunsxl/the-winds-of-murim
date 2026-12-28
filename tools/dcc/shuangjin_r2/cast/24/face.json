@@ -3,6 +3,7 @@
   "iris_tile": 0,
   "sclera_tile": 0,
   "settle_lips": true,
+  "blink_corner": 0.054,
   "aperture": [
     {"wide": 1.174, "high": 1.034, "across": -0.6},
     {"wide": 0.902, "high": 0.977}

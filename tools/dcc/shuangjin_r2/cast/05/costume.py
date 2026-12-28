@@ -24,7 +24,6 @@ def sling(w, name, group, colour, radius=.0019, ribs=4, seed=21):
     high = np.linspace(along.min(), along.max(), 14)
     seen = np.array([far[abs(along - h) < .008].max(initial=0.) for h in high])
     wide = np.interp(high, high[seen > 0.], seen[seen > 0.])
-    hang = v[loop][np.argmin(v[loop] @ way)]
     top = c + way * (along.max() + .016)
     for k in range(ribs):
         turn = 2. * np.pi * (k + .5) / ribs
@@ -34,9 +33,101 @@ def sling(w, name, group, colour, radius=.0019, ribs=4, seed=21):
         path = g.curve(path, 30)
         piece = g.tube(f'{name} rib {k + 1}', 'Rope', path, radius, colour, 6, seed=seed + k, kind='cord')
         w.add(g.rigid(piece, share))
-    path = g.curve([top, (top + hang) / 2. + (0., -.004, 0.), hang], 8)
+    # Two turns round the lower bar of the loop, and from its front straight down to the knot.
+    foot = v[loop] @ way
+    bar = v[loop][foot < foot.min() + .008]
+    middle = bar.mean(axis=0)
+    across = np.linalg.eigh(np.cov((bar - middle).T))[1][:, 2]
+    out = g.unit(np.cross(across, way))
+    thick = radius * 1.2
+    deep, high = (abs((bar - middle) @ k).max() + thick for k in (out, way))
+    for k in (-1., 1.):
+        turn = np.linspace(0., 2. * np.pi, 16, endpoint=False)[:, None]
+        ring = middle + across * thick * k + np.cos(turn) * out * deep + np.sin(turn) * way * high
+        w.add(g.rigid(g.tube(f'{name} tie', 'Rope', ring, thick, colour, 6, closed=True, seed=seed + 7, kind='cord'), share))
+    ahead = out * np.sign(out @ (middle - w.spine(middle[2:3])[0]))
+    path = np.linspace(middle + .8 * ahead * deep - .6 * way * high, top, 8)
     w.add(g.rigid(g.tube(f'{name} hanger', 'Rope', path, radius * 1.5, colour, 6, seed=seed, kind='cord'), share))
     costume_ties.thong(w, f'{name} knot', top, g.unit(top - w.spine(top[2])), way, share, colour, radius, .008, (.045, .035), seed, 'Rope')
+
+
+def _posed(w, pose, names):
+    """These garments as they are worn in a pose, as one surface."""
+    points, faces, base = [], [], 0
+    for piece in [p for p in w.pieces if p.name in names]:
+        ids = np.asarray(piece.faces)
+        faces.append(np.concatenate((ids[:, :3], ids[ids[:, 3] >= 0][:, [0, 2, 3]])) + base)
+        points.append(w.body.move(piece.v, g.dense(piece.w), pose))
+        base += len(piece.v)
+    return np.concatenate(points), np.concatenate(faces)
+
+
+def hang_tin(w, group, sash, cord, before, at, drop, carried, beside=0., room=.0035, above=.004, below=.012, gap=.003, pose='stance'):
+    """Draw the belt loop of the hanging tin over the sash, between the knot and the edge of the jacket, and hang the tin plumb below it,
+    close to the clothes. The loop stood open in front of the jacket and nothing held it, and the tin leaned.
+
+    All is laid in the pose in which she is seen. cord: what goes round the sash, the loop goes over it. before: the garments in front of
+    which the tin hangs. at: metres beside the middle of the body, bind pose. drop: metres from the foot of the loop to the top of the lid. beside: metres that the tin hangs beside it.
+    carried: joints that carry loop and tin as one. room: metres the loop gets deeper on either side, so that the sash goes through.
+    above, below: metres it is longer than the sash is high. gap: metres from tin to clothes.
+    """
+    b, gear = w.body, w.ctx.gear
+    v = core.vertices(gear)
+    pick = lambda *names: strip.pick(w.ctx, [f'{group}/{n}' for n in names])
+    every, loop, own = pick('*'), pick('Turned belt loop'), pick('Turned belt loop', 'Peened stud')
+    one = np.array([carried.get(n, 0.) for n in b.names])
+    one = one / one.sum()
+    # The outer side of the sash where the loop goes.
+    band, _ = _posed(w, pose, [sash])
+    middle = b.move(w.spine(np.array([w.named(sash)[0].v[:, 2].mean()])) + [at, 0., 0.], one[None], pose)[0]
+    near = band[(abs(band[:, 0] - middle[0]) < .02) & (band[:, 1] < middle[1])]
+    low, high = near[:, 2].min(), near[:, 2].max()
+    face = [near[abs(near[:, 2] - z) < .012, 1].min() for z in (low + .012, high - .012)]
+    up = g.unit(np.array([0., face[1] - face[0], high - low - .024]))
+    side = np.array([1., 0., 0.])
+    out = np.cross(side, up)                                             # to the front
+    start = np.array([middle[0], .5 * (face[0] + face[1]), .5 * (low + high)])
+    lies, _ = _posed(w, pose, [sash, cord])
+    lies = lies[(abs(lies[:, 0] - middle[0]) < .016) & (lies[:, 1] < middle[1])]
+    far = ((lies - start) @ out).max()
+    # The loop in its own axes: through it, across, along.
+    q = v[loop]
+    c = q.mean(axis=0)
+    thin, wide, long = np.linalg.eigh(np.cov((q - c).T))[1].T
+    long, thin = long * np.sign(long[2]), thin * np.sign((v[pick('Peened stud')].mean(axis=0) - c) @ thin)
+    x, y, z = ((v[own] - c) @ k for k in (thin, np.cross(long, thin), long))
+    ahead = loop[own] & (x > .0038)                                      # the bar that lies on the sash
+    x = x + room * np.clip(x / .004, -1., 1.)
+    x = x - x[ahead].min() + far + .0008
+    z = np.interp(z, (z.min(), z.max()), (low - below, high + above)) - start[2]
+    new = v.copy()
+    new[own] = start + x[:, None] * out + y[:, None] * side + z[:, None] * up
+    foot = new[loop][:, 2].min()
+    # The tin with its cords, turned upright.
+    tin = every & ~own
+    lid, can = (v[pick(n)].mean(axis=0) for n in ('Shouldered tea lid', 'Lacquer sample caddy'))
+    way = g.unit(lid - can)
+    turn = g.unit(np.cross(way, (0., 0., 1.)))
+    angle = np.arccos(np.clip(way[2], -1., 1.))
+    t = v[tin] - can
+    t = t * np.cos(angle) + np.cross(turn, t) * np.sin(angle) + np.outer(t @ turn, turn) * (1. - np.cos(angle))
+    top = t[:, 2].max()
+    t = t + [middle[0] + beside, start[1] - .2, foot - drop - top]
+    cloth = g.Skin(*_posed(w, pose, before))
+    hit, _ = cloth.ray(t, np.tile((0., 1., 0.), (len(t), 1)), .5)
+    t[:, 1] += np.nanmin(hit[:, 1] - t[:, 1]) - gap
+    new[tin] = t
+    v[every] = b.unpose(new[every], np.tile(one, (int(every.sum()), 1)), pose)
+    gear.data.vertices.foreach_set('co', v.astype('f').ravel())
+    ids = np.flatnonzero(every).tolist()
+    for slot in gear.vertex_groups:
+        if slot.name in b.names:
+            slot.remove(ids)
+    for name, much in carried.items():
+        (gear.vertex_groups.get(name) or gear.vertex_groups.new(name=name)).add(ids, much / sum(carried.values()), 'REPLACE')
+    gear.data.update()
+    print(f'HANG TIN {group}: loop {1000. * (high - low + above + below):.0f} mm round {sash}, tin turned upright by {np.degrees(angle):.1f} degrees, '
+          f'{1000. * drop:.0f} mm below the loop, {1000. * (start[1] - far - t[:, 1].mean()):.0f} mm in front of the sash', flush=True)
 
 
 def square_corners(w, name, high=.062, wide=.062, reach=.060):
@@ -252,4 +343,4 @@ def slim_ankles(w, low, high, much=.004):
     b.reshape(v)
 
 
-OWN = {'sling': sling, 'square_corners': square_corners, 'hold_in': hold_in, 'built_corners': built_corners, 'slim_ankles': slim_ankles}
+OWN = {'sling': sling, 'hang_tin': hang_tin, 'square_corners': square_corners, 'hold_in': hold_in, 'built_corners': built_corners, 'slim_ankles': slim_ankles}

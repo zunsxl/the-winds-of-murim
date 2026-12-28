@@ -2,6 +2,7 @@
   "iris": [103, 69, 34],
   "iris_tile": 3,
   "sclera_tile": 0,
+  "blink_corner": 0.054,
   "aperture": [
     {"wide": 0.908, "high": 1.032, "down": 0.46},
     {"wide": 1.17, "high": 0.955, "down": -0.69, "across": 0.6}
@@ -13,6 +14,8 @@
     {"do": "mirror", "at": [88, 55.5, 37, 14], "turn": 8, "axis": 128.3},
     {"do": "skin", "at": [166, 76, 18, 11], "turn": -4, "soft": 0.2},
     {"do": "heal", "at": [167, 70.5, 21, 5.6], "turn": -4, "amount": 0.28, "soft": 0.55},
+    {"do": "heal", "at": [167, 71, 15, 4], "turn": -4, "amount": 0.7, "soft": 0.5},
+    {"do": "flat", "at": [167, 70.5, 15, 4], "turn": -4, "amount": 0.6, "soft": 0.5},
     {"do": "even", "amount": 0.57, "hue": 0.55},
     {"do": "clean", "at": [116.5, 74.5, 3.4, 5], "turn": -9, "amount": 0.7, "soft": 0.55, "skin": true},
     {"do": "flat", "at": [116.5, 74.5, 3.4, 5], "turn": -9, "amount": 0.76, "soft": 0.55},
