@@ -6,6 +6,7 @@
   "lash_count": 38,
   "lash_curl": 0.85,
   "mend": [
+    {"turn": -75, "at": [21, 121, 9], "steps": 5},
     {"turn": -75, "at": [2, 134, 11], "steps": 5},
     {"turn": -75, "at": [0, 134, 5], "purse": true},
     {"turn": -75, "at": [5, 138, 5], "purse": true},

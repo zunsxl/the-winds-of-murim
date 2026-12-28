@@ -126,6 +126,79 @@ def shift_gear(w, group, by):
     print(f'SHIFT {group}: {int(pick.sum())} points by {1000. * np.linalg.norm(by):.0f} mm', flush=True)
 
 
+def round_skeins(w, group, rows=17, sides=6):
+    """Round each closed loop without moving the turns at the bar or the narrow waist under the ties."""
+    import bmesh
+    import strip
+
+    mesh = w.ctx.gear.data
+    # The pinned hanks are grids of rings, in path order. Split only the long edges,
+    # keeping the wrap, dye and skin weights on both sides of each UV seam.
+    at = np.flatnonzero(strip.pick(w.ctx, [group])).reshape(-1, rows, sides)
+    points = core.vertices(w.ctx.gear)[at]
+    run = np.roll(points, -1, axis=1) - points
+    size = np.linalg.norm(run, axis=-1, keepdims=True)
+    direction = g.unit(run)
+    tangent = g.unit(direction + np.roll(direction, 1, axis=1))
+
+    # Sample each cubic Hermite segment at one and two thirds. Tangents scaled by chord length
+    # keep a long hanging side from pulling the short turn beside it out of shape.
+    def between(t):
+        bend = (1. - t) * tangent - t * np.roll(tangent, -1, axis=1)
+        return points + t * t * (3. - 2. * t) * run + t * (1. - t) * size * bend
+
+    before = np.roll(between(2. / 3.), 1, axis=1)
+    after = between(1. / 3.)
+    bm = bmesh.new()
+    try:
+        bm.from_mesh(mesh)
+        bm.verts.ensure_lookup_table()
+        edges = [bm.edges.get((bm.verts[a], bm.verts[b])) for a, b in zip(at.ravel(), np.roll(at, -1, axis=1).ravel())]
+        if not edges or None in edges:
+            raise ValueError(f'Expected closed {rows} by {sides} loops for {group}')
+        bmesh.ops.subdivide_edges(bm, edges=edges, cuts=2, use_grid_fill=True)
+        bm.verts.index_update()
+        bm.verts.ensure_lookup_table()
+        # Each old point now has one new neighbour in each direction along the yarn.
+        count = len(mesh.vertices)
+        for index, along, a, b in zip(at.ravel(), tangent.reshape(-1, 3), before.reshape(-1, 3), after.reshape(-1, 3)):
+            v = bm.verts[index]
+            near = [e.other_vert(v) for e in v.link_edges if e.other_vert(v).index >= count]
+            left, right = sorted(near, key=lambda q: (q.co - v.co).dot(along))
+            left.co, right.co = a, b
+        bm.to_mesh(mesh)
+    finally:
+        bm.free()
+    mesh.update()
+
+
+def tilt_paddles(w, height, tilt, spread):
+    """Fan the two paddles about the lash so the broad ends rest clear of each other and the yarn."""
+    import pose_props
+    from pose_rig import turn
+    import strip
+
+    gear = w.ctx.gear
+    v = core.vertices(gear)
+    islands = pose_props.islands(gear)
+
+    def pair(name):
+        # The two shafts and their bands occur in the same order in the pinned mesh.
+        first, second = np.unique(islands[strip.pick(w.ctx, ['back/' + name])])
+        return first, second
+
+    for shaft, band, angle in zip(pair('Stirring paddle'), pair('Madder stain'), (spread, -spread)):
+        wood = v[islands == shaft]
+        centre = wood.mean(axis=0)
+        axis = np.linalg.svd(wood - centre, full_matrices=False)[2][0]
+        pivot = centre + axis * ((height - centre[2]) / axis[2])
+        move = (islands == shaft) | (islands == band)
+        rotation = turn((1, 0, 0), tilt) @ turn((0, 1, 0), angle)
+        v[move] = pivot + (v[move] - pivot) @ rotation.T
+    gear.data.vertices.foreach_set('co', v.astype('f').ravel())
+    gear.data.update()
+
+
 def round_hem(w, name, top, low, passes):
     """Let a skirt's hem pass from one leg to the other in a bow. Its weights follow a leg from one column on, and there the hem had a
     corner with a notch in the long step. top, low: heights in the bind pose between which this sets in."""
@@ -188,4 +261,5 @@ def lash(w, name, prop, across, behind, pole, colour, radius=.0027, rise=.0095, 
     print(f'LASH {name}: {2 * turns} turns round {prop}', flush=True)
 
 
-OWN = {'lash': lash, 'round_hem': round_hem, 'lay_rope': lay_rope, 'calm_hem': core.hook(16, 'costume').calm_hem, 'shift_gear': shift_gear, 'pulled': pulled, 'order': order}
+OWN = {'lash': lash, 'round_skeins': round_skeins, 'tilt_paddles': tilt_paddles, 'round_hem': round_hem, 'lay_rope': lay_rope,
+       'calm_hem': core.hook(16, 'costume').calm_hem, 'shift_gear': shift_gear, 'pulled': pulled, 'order': order}

@@ -9,6 +9,15 @@
    ],
    "rounds": 2,
    "swing": 0.75
+  },
+  "Oxblood cord tail": {
+   "on": ["Right tasset backing"],
+   "rounds": 4,
+   "swing": 0.813
+  },
+  "Oxblood cord tassel": {
+   "on": ["Oxblood cord tail"],
+   "rounds": 1
   }
  },
  "aux": [
@@ -66,9 +75,11 @@
   "Under coat right back": 0.15,
   "Coat left back": 0.15,
   "Coat right back": 0.15,
-  "Coat left front": 0.15,
-  "Coat right front": 0.15,
-  "Under coat left front": 0.15,
-  "Under coat right front": 0.15
+  "Coat left front": 0,
+  "Coat right front": 0,
+  "Under coat left front": 0,
+  "Under coat right front": 0,
+  "Under coat left front fray": 0,
+  "Under coat right front fray": 0
  }
 }

@@ -921,7 +921,8 @@
   {
    "kind": "hook_on",
    "group": "belt_r",
-   "on": "Sash"
+   "on": "Sash",
+   "turn": 19
   },
   {
    "kind": "slim_legs",
@@ -1011,6 +1012,12 @@
     0,
     -0.011
    ]
+  },
+  {
+   "kind": "hang_tools",
+   "group": "belt_r",
+   "facing": -11,
+   "tilt": 13.2
   },
   {
    "kind": "under_scarf",

@@ -2,7 +2,14 @@
   "iris": [90, 53, 30],
   "iris_tile": 0,
   "sclera_tile": 0,
+  "upper_lid": [1.55, 2.65],
+  "mend": [
+    {"turn": -50, "at": [93.6, 116.8, 13.45], "purse": true}
+  ],
   "marks": [
+    {"do": "clean", "at": [92.5, 116.2, 10, 13], "soft": 0.43, "amount": 0.77, "view": -50},
+    {"do": "flat", "at": [92.5, 116.2, 10, 13], "soft": 0.43, "amount": 0.74, "view": -50},
+    {"do": "skin", "at": [172, 63, 23, 8], "turn": -3, "soft": 0.26},
     {"do": "clean", "at": [133, 193.5, 18, 7]},
     {"do": "mirror", "at": [170, 49, 38, 17], "turn": -18, "axis": 127.2},
     {"do": "cover", "poly": [[87,117],[95,117],[95,137],[87,137]], "all": true, "keep": 0.2, "view": -100},

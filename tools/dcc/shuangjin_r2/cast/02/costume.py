@@ -377,8 +377,8 @@ def hang_on_sash(w, group, sash, loop='Turned belt loop', turn=3., down=.022, in
 
 
 def at_sash(w, name, sash, new, near=.05, fade=.20, pose='stance'):
-    """Bundles of straw that hang over the sash become a piece of their own: the roots move with the cape, what lies on the sash
-    moves with the sash. Rig keeps the cape's bundles stiff, and then the sash would run through these in every step.
+    """Bundles of straw that hang over the sash become a piece of their own. Their roots follow the cape across the chest and
+    their tips follow the sash. Rig keeps the cape's other bundles stiff.
 
     new: the name of that piece, for rig.json. near: metres in front of the sash that still count. fade: height above it over which
     the bundles change over.
@@ -396,10 +396,12 @@ def at_sash(w, name, sash, new, near=.05, fade=.20, pose='stance'):
     k = np.repeat(k.reshape(-1, 3).mean(axis=1), 3)[:, None]
     goal = np.repeat(skin.weigh(p[mine]).reshape(-1, 3, table.shape[1]).mean(axis=1), 3, axis=0)
     root = np.repeat(table[mine].reshape(-1, one, table.shape[1])[:, :3].mean(axis=1), one, axis=0)
-    # What is rooted on an arm that hangs in front of the sash was pulled long between both: it goes with the sash as a whole.
-    arm = root @ np.array([n.startswith(('upperarm', 'lowerarm')) for n in b.names], 'd') > .6
-    whole = np.repeat(goal.reshape(-1, one, table.shape[1])[:, -3:].mean(axis=1), one, axis=0)
-    changed = np.where(arm[:, None], whole, g.lerp(root, goal, k))
+    # A lowered arm can be the nearest surface at the root. Give its share to the chest so the arm can swing past the straw.
+    arm = np.array([n.startswith(('upperarm', 'lowerarm')) for n in b.names])
+    root[:, b.col['spine_03']] += root[:, arm].sum(axis=1)
+    root[:, arm] = 0.
+    # Undo the pose with the same four weights per point that will put the straw back on the sash.
+    changed = g.dense(g.lerp(root, goal, k))
     place = np.cumsum(mine) - 1
     of = mine[piece.faces[:, 0]]
     own = g.Piece(new, piece.tile, b.unpose(p[mine], changed, pose), np.where(piece.faces[of] < 0, -1, place[piece.faces[of]]), piece.uv[of],

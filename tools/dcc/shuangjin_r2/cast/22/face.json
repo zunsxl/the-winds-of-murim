@@ -1,4 +1,5 @@
 {
+  "settle_lips": true,
   "iris": [108, 65, 36],
   "iris_tile": 6,
   "sclera_tile": 1,

@@ -118,6 +118,16 @@ def shift(w, names, at, reach, move):
         print(f'SHIFT {piece.name}: {int((k > .5).sum())} points', flush=True)
 
 
+def flatten_hip(w, at, reach, move):
+    """Press the old sculpted fold under the coat at the right hip. Distances are in metres in the bind pose.
+
+    The two sides of the fold have opposing normals. Move them together so its tip stays under the belt.
+    """
+    b = w.body
+    weight = g.step(reach, .4 * reach, np.linalg.norm(b.v - at, axis=1))
+    b.reshape(b.v + weight[:, None] * np.asarray(move))
+
+
 def _finer(a, most):
     """Row or column numbers that halve every gap wider than `most` metres. a: metres along that way."""
     at = np.arange(len(a), dtype='d')
@@ -749,4 +759,4 @@ def dye_like(w, names, like, low, high):
         print(f'DYE LIKE {name}: {int((k > .5).sum())} points like {like}', flush=True)
 
 
-OWN = {'edge_back': edge_back, 'beside_gear': beside_gear, 'dye_like': dye_like, 'tuck_top': tuck_top, 'lie_off': lie_off, 'round_belt': round_belt, 'tassel_cord': tassel_cord, 'calm_hem': calm_hem, 'edge_in': edge_in, 'lay_flat': lay_flat, 'keep_under': keep_under, 'throat_cloth': throat_cloth, 'unpinch': unpinch, 'out_of_sleeve': out_of_sleeve, 'rope_out': rope_out, 'lower_tops': lower_tops, 'even_scarf': even_scarf, 'pulled_folds': pulled_folds, 'shift': shift, 'over_boot': over_boot, 'line_alike': line_alike, 'remember_hang': remember_hang, 'hang_again': hang_again, 'draw_in': draw_in, 'corners_back': corners_back}
+OWN = {'edge_back': edge_back, 'beside_gear': beside_gear, 'dye_like': dye_like, 'tuck_top': tuck_top, 'lie_off': lie_off, 'round_belt': round_belt, 'tassel_cord': tassel_cord, 'calm_hem': calm_hem, 'edge_in': edge_in, 'lay_flat': lay_flat, 'keep_under': keep_under, 'throat_cloth': throat_cloth, 'unpinch': unpinch, 'out_of_sleeve': out_of_sleeve, 'rope_out': rope_out, 'lower_tops': lower_tops, 'even_scarf': even_scarf, 'pulled_folds': pulled_folds, 'shift': shift, 'flatten_hip': flatten_hip, 'over_boot': over_boot, 'line_alike': line_alike, 'remember_hang': remember_hang, 'hang_again': hang_again, 'draw_in': draw_in, 'corners_back': corners_back}

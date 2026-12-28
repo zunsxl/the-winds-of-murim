@@ -1,4 +1,6 @@
 {
+ "deepest": 0.5,
+ "fit_roots": true,
  "dye": "40342b", "grey": 0.02,
  "masses": [
   {"name": "nape", "gate": {"light": 100, "chroma": 44}, "take": [{"side": "left", "poly": [[176, 52],[200, 47],[226, 44],[226, 20],[212, -12],[200, -30],[188, -32],[180, -10],[178, 20]]}], "drop": [{"side": "back", "poly": [[40, -70],[41, 0],[46, 30],[51, 50],[80, 50],[80, -70]], "depth": [150, 260]}, {"side": "back", "poly": [[-69, -70],[-69, 50],[-98, 50],[-98, -70]], "depth": [150, 260]}], "goal": [{"side": "left", "poly": [[172, 42],[200, 38],[230, 33],[230, 90],[172, 90]]}], "sink": 2.0, "taper": 12, "fair": 8, "ledge": 14, "fade": 20, "layers": [{"kind": "base", "count": 80, "ragged": 20, "rise": 14, "width": [8, 12], "length": [54, 90], "lift": [-0.4, 0.5]}, {"kind": "lock", "count": 105, "ragged": 34, "rise": 14, "width": [4, 7], "length": [40, 81], "lift": [0.3, 1.6]}, {"kind": "fly", "count": 34, "width": [3, 4], "length": [30, 70], "lift": [1, 2.4], "bow": [0, 3], "under": 8, "tuck": -5}], "hairline": [{"count": 220, "length": [6, 15], "fall": [0, 0.1, -1.8], "shift": [-16, 4], "up": [0.1, 0.9]}, {"count": 300, "length": [12, 26], "up": [0.2, 1.5], "shift": [-7, 12]}]},

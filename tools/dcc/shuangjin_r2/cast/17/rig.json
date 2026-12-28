@@ -1,5 +1,22 @@
 {
+  "no_aux": [
+    "Sash knot tail"
+  ],
   "tails": {
+    "Sash knot tail 1": {
+      "on": [
+        "Work apron",
+        "Jacket skirt left front"
+      ],
+      "rounds": 5
+    },
+    "Sash knot tail 2": {
+      "on": [
+        "Work apron",
+        "Jacket skirt left front"
+      ],
+      "rounds": 5
+    },
     "Left load rope hitch": {
       "on": [
         "Equipment"

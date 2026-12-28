@@ -94,6 +94,20 @@ def raise_hem(w, name, much, start=70., full=140.):
     print(f'RAISE HEM {name}: {1000. * much:.0f} mm behind', flush=True)
 
 
+def free_hem(w, name, back, lift, front):
+    """Give the calves room in a full step. Spread the back from the knees down and the front only below the apron.
+
+    The pleats, lining and turned edge share the same movement. All distances are in metres.
+    """
+    skirt = w.named(name)[0]
+    y, z = skirt.near[:, 1:].T
+    behind = g.step(.025, .145, y) * g.step(.65, .36, z)
+    ahead = g.step(-.025, -.145, y) * g.step(.45, .28, z)
+    move = np.c_[np.zeros(len(y)), back * behind - front * ahead, lift * behind]
+    skirt.v += move
+    skirt.near += move
+
+
 def hug(w, name, leg, gap, reach=.05, whole=False):
     """Draw the upper end of a wrap in to the trouser leg inside it, all the way round, and out where the leg comes through.
 
@@ -333,4 +347,4 @@ def bring_back(w, places, radius):
     b.gone[mine] = False
 
 
-OWN = {'hang': hang, 'soft_seams': soft_seams, 'unfold': unfold, 'fresh_weave': fresh_weave, 'clear_scraps': clear_scraps, 'heal': heal, 'lean_leaves': lean_leaves, 'bring_back': bring_back, 'straight_back': straight_back, 'flatten': flatten, 'raise_hem': raise_hem, 'hug': hug, 'slim_inside': slim_inside, 'hide_rim': hide_rim}
+OWN = {'hang': hang, 'soft_seams': soft_seams, 'unfold': unfold, 'fresh_weave': fresh_weave, 'clear_scraps': clear_scraps, 'heal': heal, 'lean_leaves': lean_leaves, 'bring_back': bring_back, 'straight_back': straight_back, 'flatten': flatten, 'raise_hem': raise_hem, 'free_hem': free_hem, 'hug': hug, 'slim_inside': slim_inside, 'hide_rim': hide_rim}

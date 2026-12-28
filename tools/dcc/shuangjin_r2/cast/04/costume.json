@@ -600,11 +600,6 @@
   },
   {
    "kind": "reseat",
-   "group": "belt_r",
-   "inward": 0.018
-  },
-  {
-   "kind": "reseat",
    "group": "hip_l"
   },
   {
@@ -1038,6 +1033,26 @@
    "on": [
     "Tail front right",
     "Tail front left"
+   ]
+  },
+  {
+   "kind": "shift",
+   "names": [
+    "Hooded mantle",
+    "Hooded mantle rolled edge",
+    "Hooded mantle tie",
+    "Hooded mantle tie end"
+   ],
+   "at": [
+    0.052,
+    -0.128,
+    1.178
+   ],
+   "reach": 0.145,
+   "move": [
+    -0.018,
+    -0.095,
+    0
    ]
   },
   {

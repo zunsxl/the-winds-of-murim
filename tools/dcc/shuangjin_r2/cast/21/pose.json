@@ -25,7 +25,7 @@
   "load": [{"kg": 5, "bone": "pelvis", "at": [0.27, -0.02, 1.0]}],
   "hips": {"turn": -3, "list": 6},
   "spine": {"pitch": 0, "lean": -5, "turn": -2},
-  "head": {"turn": 2, "nod": 2, "tilt": -4},
+  "head": {"turn": 2, "nod": 2, "tilt": -1.7},
   "feet": {"l": {"out": 12, "at": [-0.01, -0.02]}, "r": {"out": 20, "at": [-0.03, -0.05]}},
   "arms": {
     "l": {

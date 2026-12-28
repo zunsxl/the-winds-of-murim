@@ -2,12 +2,19 @@
   "iris": [102, 62, 34],
   "iris_tile": 0,
   "sclera_tile": 1,
+  "aperture": [
+    {"wide": 1.066, "high": 1.045},
+    {"wide": 0.929, "high": 0.963}
+  ],
   "mend": [
+    {"at": [174.5, 175.7, 7.6], "steps": 4, "level": true},
     {"turn": 45, "at": [173, 70, 9], "steps": 6}
   ],
-  "lips": [79, 166],
+  "lips": [84, 166],
+  "settle_lips": true,
   "beard_deep": 52,
   "marks": [
+    {"do": "heal", "at": [174.5, 175.7, 4.8, 4.2], "amount": 0.6, "soft": 0.43},
     {"do": "heal", "at": [116, 21, 12, 16], "amount": 0.75},
     {"do": "dull", "at": [68, 33, 36, 15], "turn": -14, "reach": 2.5, "above": 3, "amount": 0.7},
     {"do": "dull", "at": [184, 33, 36, 15], "turn": 14, "reach": 2.5, "above": 3, "amount": 0.7},

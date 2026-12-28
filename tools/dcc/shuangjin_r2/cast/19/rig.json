@@ -1,4 +1,9 @@
 {
+ "gear": {
+  "share": {
+   "thigh_r": 0.32
+  }
+ },
  "aux": [
   {
    "name": "beard",

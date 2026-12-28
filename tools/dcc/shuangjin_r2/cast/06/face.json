@@ -2,7 +2,15 @@
   "iris": [93, 54, 31],
   "iris_tile": 6,
   "sclera_tile": 1,
+  "lips": [91, 155],
+  "settle_lips": true,
+  "aperture": [
+    {"wide": 0.947, "high": 0.96},
+    {"wide": 1.055, "high": 1.087}
+  ],
+  "mend": [{"turn": 70, "at": [212.4, 82.5, 8.8], "steps": 5}],
   "marks": [
+    {"do": "even", "amount": 0.42, "hue": 0.46},
     {"do": "tint", "at": [150, 50, 30, 20], "to": [150, 92, 74], "amount": 0.65, "pale": true, "soft": 0.7, "skin": true, "view": 80},
     {"do": "tint", "at": [128, 217, 26, 14], "to": [140, 86, 69], "amount": 0.5, "pale": true, "soft": 0.7, "skin": true, "view": 80},
     {"do": "clean", "at": [42, 160, 26, 15], "turn": 48, "soft": 0.4, "view": -80},

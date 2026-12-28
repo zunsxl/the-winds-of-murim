@@ -34,6 +34,21 @@ def press_limb(w, side, along, most=1.06, joints=('lowerarm', 'hand')):
 hang_free = core.hook(22, 'costume').hang_free      # the attendant's robe hangs the same way
 
 
+def hang_pleats(w, names, much, out, offset):
+    """Centre the deep back pleat between the moving calves, including the frayed edge.
+
+    The fold hangs 18 mm to the left in bind space. Move only its lower end across,
+    fading into the neighbouring pleats and leaving the waist and front in place.
+    """
+    hang_free(w, names, much=much, out=out)
+    for piece in w.named(names):
+        x, y, z = piece.v.T
+        fall = g.step(.43, .245, z) * g.step(0., .07, y) * g.step(.155, .035, abs(x - .018))
+        piece.v[:, 0] += offset * fall
+        if piece.near is not None:
+            piece.near = piece.v[:len(piece.near)].copy()
+
+
 def seat_rim(w, band, side, over=.030, lift=.0010, joints=('lowerarm', 'hand')):
     """Lay the edge of a limb band that is nearer to the hand down on to the sleeve. It stood off it, and one looked into the band.
 
@@ -117,4 +132,4 @@ def line_mouth(w, name, at, way, colour, back=.008, inset=.0006, bulge=.004, dar
     print(f'LINE MOUTH {name}: {2000. * size.min():.0f} to {2000. * size.max():.0f} mm wide', flush=True)
 
 
-OWN = {'hang_free': hang_free, 'seat_rim': seat_rim, 'line_mouth': line_mouth, 'press_limb': press_limb, 'smooth_rim': smooth_rim, 'even_weave': even_weave, 'pulled': partial(pulled, wide_soft=True), 'order': order}
+OWN = {'hang_pleats': hang_pleats, 'seat_rim': seat_rim, 'line_mouth': line_mouth, 'press_limb': press_limb, 'smooth_rim': smooth_rim, 'even_weave': even_weave, 'pulled': partial(pulled, wide_soft=True), 'order': order}

@@ -144,6 +144,43 @@ def under_scarf(w, name, scarf, along=(), deep=.007, reach=.028, behind=.03, pos
         _place(piece, v)
 
 
+def hang_tools(w, group, facing, tilt):
+    """Pivot the tool roll on its sling ring. The roll, pockets and tools hang as one, clear of the folded belt."""
+    import core
+    import strip
+
+    def pick(*labels):
+        return strip.pick(w.ctx, [f'{group}/{label}' for label in labels])
+
+    b, gear = w.body, w.ctx.gear
+    v = core.vertices(gear)
+    weights = g.weights_of(gear, b.names)
+    p = b.move(v, weights, 'stance')
+    roll = p[pick('Leather tool roll')]
+    ring = p[pick('Sling ring')]
+    pockets = p[pick('Tool pocket')]
+    if not len(roll) or not len(ring) or not len(pockets):
+        raise ValueError(f'Expected a tool roll, ring and pockets on {group}')
+    pivot = ring.mean(axis=0)
+    # Longest and thinnest directions of the hide, with the pocket side facing out.
+    up, _, out = np.linalg.svd(roll - roll.mean(axis=0), full_matrices=False)[2]
+    up *= np.sign(up[2])
+    out *= np.sign(out @ (pockets.mean(axis=0) - roll.mean(axis=0)))
+    old = np.stack((np.cross(up, out), up, out))
+
+    # Measure the hang on the wearer stooped over his work. A vertical roll in
+    # the bind pose would swing out in front when he bends.
+    a, t = np.radians([facing, tilt])
+    front, vertical = np.array([np.sin(a), -np.cos(a), 0.]), np.array([0., 0., 1.])
+    new = np.stack((np.cross(vertical, front), np.cos(t) * vertical - np.sin(t) * front,
+                    np.cos(t) * front + np.sin(t) * vertical))
+    swing = pick('*') & ~pick('Belt keeper', 'Turned tab', 'Peened stud', 'Ring lashing', 'Sling ring')
+    goal = pivot + (p[swing] - pivot) @ old.T @ new
+    v[swing] = b.unpose(goal, weights[swing], 'stance')
+    gear.data.vertices.foreach_set('co', v.astype('f').ravel())
+    gear.data.update()
+
+
 def shift_gear(w, group, by):
     """Move old equipment by a few millimetres, where two pieces of it stand in each other. by: metres [x, y, z] in the bind pose."""
     import core
@@ -157,4 +194,5 @@ def shift_gear(w, group, by):
     print(f'SHIFT {group}: {int(pick.sum())} points by {1000. * np.linalg.norm(by):.0f} mm', flush=True)
 
 
-OWN = {'under_scarf': under_scarf, 'cut_slivers': cut_slivers, 'shift_gear': shift_gear, 'order': order, 'even_weave': even_weave}
+OWN = {'under_scarf': under_scarf, 'cut_slivers': cut_slivers, 'shift_gear': shift_gear, 'hang_tools': hang_tools,
+       'order': order, 'even_weave': even_weave}

@@ -6,9 +6,15 @@
   "lash_count": 38,
   "lash_curl": 0.85,
   "mend": [
-    {"turn": 45, "at": [158, 70, 9], "steps": 8}
+    {"turn": 45, "at": [158, 70, 9], "steps": 8},
+    {"turn": -50, "at": [72.5, 77, 10], "steps": 4, "level": true},
+    {"turn": -50, "at": [70.2, 161, 12], "steps": 4, "level": true}
   ],
   "marks": [
+    {"do": "heal", "at": [72, 78, 5.5, 16], "turn": 11, "amount": 0.64, "soft": 0.48, "view": -50, "skin": true},
+    {"do": "flat", "at": [72, 78, 5.5, 16], "turn": 11, "amount": 0.58, "view": -50},
+    {"do": "clean", "at": [70, 161, 5.8, 20], "turn": -12, "amount": 0.7, "soft": 0.55, "view": -50, "skin": true},
+    {"do": "flat", "at": [70, 161, 5.8, 20], "turn": -12, "amount": 0.56, "soft": 0.55, "view": -50},
     {"do": "clean", "at": [201, 65.5, 6, 6.5]},
     {"do": "clean", "at": [196, 168, 12, 3.2], "turn": -45}
   ],

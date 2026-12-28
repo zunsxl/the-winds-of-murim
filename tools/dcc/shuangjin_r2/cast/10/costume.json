@@ -1198,12 +1198,14 @@
    "name": "Over-vest"
   },
   {
-   "kind": "hang_free",
+   "kind": "hang_pleats",
    "names": [
     "Pleated skirt",
     "Pleated skirt fray"
    ],
-   "much": 0.45
+   "much": 0.52,
+   "out": 0.043,
+   "offset": -0.019
   },
   {
    "kind": "seat_rim",

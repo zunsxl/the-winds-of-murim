@@ -1,10 +1,10 @@
 """22: the ends of his long hair lie against the back, and their roots fit the neck and the back as the costume stage leaves them.
 
-Four steps on the untouched solve: lean() lays the ends on the robe, three single hairs that still stood out and nine
+On the untouched solve: lean() lays the ends on the robe, three single hairs that still stood out and nine
 that grew upwards from the old clay go (GONE), rise() roots the
 short locks above the collar, because sink() lays the old clay under the robe there, and the root rows
 in MOVES go onto the skin that stays, .7 mm deep. The robe is cut under the hair, and the old skin and cloth there go, so some roots lost
-their hold and others lay too deep.
+their hold and others lay too deep. trim() then tapers the locks by his left ear and gives the long hair room over the collar.
 
 A card is told by the place of its root after lean() and by its number of rows. The mesh and the groom file both change, because the detail
 levels and check.py read that file again. A new solve writes a file without the mark 'fitted', and the next build does it all again.
@@ -28,6 +28,12 @@ MOVES = (
     ((26.85, 204.35, -33.5), 17, {0: (0.2, 0.4, 0.1), 1: (0, 0.2, 0)}),
     ((-24.66, 206.86, -35.43), 22, {0: (-0.1, 0.3, 0.1)}),
     ((-29.23, 205.05, -36.74), 20, {0: (-0.2, 0.4, 0.1)}),
+    # Moustache over the fitted lip. Keep both rails close to the final skin.
+    ((11.97, 21.53, -29.85), 13, {0: ((.30, -.44, .07), (.32, -.51, .14), (.24, -.56, .15))}),
+    ((6.82, 18.82, -30.54), 4, {0: (.17, -.57, .16)}),
+    ((11.96, 21.24, -31.58), 6, {0: (.44, -.68, .17)}),
+    ((2.83, 17.68, -34.05), 4, {0: ((0., -.49, -.05), (-.10, .10, .56))}),
+    ((1.39, 17.55, -32.27), 4, {0: (-.01, -.47, .10)}),
 )
 # lean(): below TOP the hair is at most WIDE (depth below the nose, half width) and moves forward by LEAN (rows by height, columns from right to left).
 TOP, WIDE = -55.0, ((62.0, 100.0, 125.0, 150.0, 210.0), (120.0, 102.0, 84.0, 66.0, 56.0))
@@ -79,7 +85,9 @@ ROBE = (
     (220.7, 221.1, 221.2, 221.2, 221.6, 221.8, 221.8, 222, 221.8, 221.3, 221.3, 220.7, 219.6),
 )
 NEAR = .05
-MARK = crc32(repr((MOVES, LEAN, WIDE, GONE, ROOT, HIGH, BACK)).encode())
+SEATED = crc32(repr((MOVES, LEAN, WIDE, GONE, ROOT, HIGH, BACK)).encode())
+COLLAR = (70., -52., 13., 38., 2.5)   # outer edge, highest tip, variation, drop towards the back and clearance, in mm
+MARK = crc32(repr(COLLAR).encode(), SEATED)
 
 
 def lean(p, n):
@@ -181,13 +189,54 @@ def leaned(data):
     return data
 
 
+def trim(data):
+    """The outside locks curved away from the left shoulder. Finish them at staggered heights above the collar.
+
+    Keep the full map from root to tip on each shorter card. Behind the neck the longer locks cross the raised edge of the
+    collar and settle back onto the robe. The scalp, beard and all first rows stay in place.
+    """
+    edge, top, variation, drop, room = COLLAR
+    size, p, n = data['size'], data['p'].copy(), data['n'].copy()
+    start = np.r_[0, np.cumsum(size.prod(1))]
+    tips = np.array([p[end-rails:end].mean(0) for end, rails in zip(start[1:], size[:, 1])])
+    outside = (tips[:, 0] > edge) & (tips[:, 1] > 153.) & (tips[:, 2] < -72.) & (data['tag'] == 0)
+    for k in np.flatnonzero(outside):
+        rows, rails = size[k]
+        points, normals = (grid[start[k]:start[k+1]].reshape(rows, rails, 3) for grid in (p, n))
+        z = points.mean(1)[:, 2]
+        end = top - variation*data['rank'][k] - drop*np.clip((74.-tips[k, 0])/9., 0., 1.)
+        lower = np.flatnonzero(z < end)
+        if not len(lower) or lower[0] < 2:
+            continue
+        j = lower[0]
+        last = j-1 + (z[j-1]-end)/(z[j-1]-z[j])
+        along = np.linspace(0., last, rows)
+        a = np.minimum(along.astype(int), rows-2)
+        t = (along-a)[:, None, None]
+        for grid in (points, normals):
+            grid[:] = (1.-t)*grid[a] + t*grid[a+1]
+        normals /= np.linalg.norm(normals, axis=2, keepdims=True)
+        middle = points.mean(1, keepdims=True)
+        points[:] = middle + (points-middle)*(1.-.58*_fade(.67, 1., along/last))[:, None, None]
+    _, y, z = p.T
+    y += room*_fade(180., 205., y)*_fade(-52., -86., z)*_fade(-154., -106., z)
+    return {**data, 'p': p, 'n': n, 'fitted': np.array(MARK)}
+
+
+def _fade(start, end, value):
+    t = np.clip((value-start)/(end-start), 0., 1.)
+    return t*t*(3.-2.*t)
+
+
 def fitted(data):
-    """The groom with these rows moved, or None when that is done."""
-    if 'fitted' in data:
-        if int(data['fitted']) != MARK:
-            raise ValueError('22: the groom file holds other moves than this table. Delete hair/groom/22.npz, the hair stage solves it again')
+    """Fit a fresh solve, or trim the earlier groom once without moving its roots again."""
+    if 'fitted' not in data:
+        data = hair_refit.moved(leaned(data), MOVES, '22', SEATED)
+    elif int(data['fitted']) == MARK:
         return None
-    return hair_refit.moved(leaned(data), MOVES, '22', MARK)
+    elif int(data['fitted']) != SEATED:
+        raise ValueError('22: the groom file holds other moves than this table. Delete hair/groom/22.npz, the hair stage solves it again')
+    return trim(data)
 
 
 def sunk(v):

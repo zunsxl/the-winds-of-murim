@@ -1,4 +1,6 @@
 {
+ "deepest": 0.8,
+ "fit_roots": true,
  "dye": "443c37", "tone": 0.2, "scalp": 0.18, "grey": 0.03,
  "masses": [
   {"name": "nape", "gate": {"light": 90, "chroma": 44},

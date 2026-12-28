@@ -1,9 +1,15 @@
 {
  "cover": 2.0,
  "ease": {
-  "Coat back": 0.2,
-  "Coat front": 0.2,
-  "Coat back border": 0.2,
-  "Coat front border": 0.2
+  "Coat back": 0,
+  "Coat front": 0,
+  "Coat side left": 0,
+  "Coat side right": 0,
+  "Coat back border": 0,
+  "Coat front border": 0,
+  "Coat side left border": 0,
+  "Coat side right border": 0,
+  "Coat front pleat": 0,
+  "Coat back pleat": 0
  }
 }
