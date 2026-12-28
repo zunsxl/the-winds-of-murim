@@ -13,8 +13,14 @@ from tools.shuangjin.common.frame import STAGE  # noqa: E402
 from tools.shuangjin.surface.slots import EXTRA_SETS, NO_TEXTURE, SHARED, SLOTS  # noqa: E402
 
 DEST = "/Game/Shuangjin/Textures"
-REVISION = "4"
+REVISION = "5"
 EAL = ue.EditorAssetLibrary
+# Broad tiled walls, roofs, and natural ground cap at 1K; hero pavers, steps, dark/worn timber, and foliage stay 2K.
+CAP_1K = frozenset({
+    "Plaster_Core", "Plaster_Damp", "Plaster_Lime", "Mud_Tidal", "Earth", "Turf",
+    "Gravel", "Rock_Cliff", "Tile_Roof", "Rubble_Wall", "Stone_Rubble", "Stone_Ashlar",
+})
+NO_ALPHA_DIFFUSE = frozenset({"T_Paper_Lantern_D", "T_Paper_Lantern_Red_D", "T_Paper_Plain_D"})
 
 
 def wanted():
@@ -30,11 +36,17 @@ def wanted():
         yield f"T_SJ_{name}", kind.lower().rstrip("s").replace("mask", "mask")
 
 
-def settings(tex, kind):
+def settings(tex, kind, name=""):
     cs = ue.TextureCompressionSettings
+    no_alpha = name in NO_ALPHA_DIFFUSE
+    compression = cs.TC_DEFAULT if no_alpha else {
+        "colour": cs.TC_BC7, "cutout": cs.TC_BC7, "normal": cs.TC_NORMALMAP, "mask": cs.TC_MASKS, "bc7": cs.TC_BC7,
+    }[kind]
+    slot = name.removeprefix("T_").rsplit("_", 1)[0] if name.startswith("T_") else ""
     tex.set_editor_property("srgb", kind in ("colour", "cutout"))
-    tex.set_editor_property("compression_settings", {"colour": cs.TC_BC7, "cutout": cs.TC_BC7, "normal": cs.TC_NORMALMAP,
-                                                     "mask": cs.TC_MASKS, "bc7": cs.TC_BC7}[kind])
+    tex.set_editor_property("compression_settings", compression)
+    tex.set_editor_property("compression_no_alpha", no_alpha)
+    tex.set_editor_property("max_texture_size", 1024 if slot in CAP_1K else 0)
     tex.set_editor_property("lod_group", ue.TextureGroup.TEXTUREGROUP_WORLD_NORMAL_MAP if kind == "normal" else
                             ue.TextureGroup.TEXTUREGROUP_WORLD)
     tex.set_editor_property("virtual_texture_streaming", False)
@@ -62,14 +74,14 @@ def main():
         if hasattr(ue, "TextureFactory"):
             task.set_editor_property("factory", ue.TextureFactory())
         tasks.append(task)
-        meta[path] = (key, kind)
+        meta[path] = (key, kind, name)
     if tasks:
         ue.AssetToolsHelpers.get_asset_tools().import_asset_tasks(tasks)
-    for path, (key, kind) in meta.items():
+    for path, (key, kind, name) in meta.items():
         tex = EAL.load_asset(path)
         if not isinstance(tex, ue.Texture2D):
             raise RuntimeError(f"Import failed: {path}")
-        settings(tex, kind)
+        settings(tex, kind, name)
         EAL.set_metadata_tag(tex, "SJSource", key)
         if not EAL.save_loaded_asset(tex, only_if_is_dirty=False):
             raise RuntimeError(f"Save failed: {path}")

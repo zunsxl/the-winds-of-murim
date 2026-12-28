@@ -199,7 +199,7 @@ def assign_materials_to_static_mesh(
 class TextureSpec:
     rel_src: str
     dest_pkg: str
-    compression: str  # Default | Normalmap | Masks | Grayscale | UserInterface2D | EditorIcon
+    compression: str  # Default | Normalmap | Masks | Grayscale | BC7 | UserInterface2D | EditorIcon
     srgb: bool
     mipmaps: bool
     group: str  # World | Effects | UI | ColorLookupTable
@@ -275,7 +275,7 @@ def _ui_tex(rel_src: str, dest_pkg: str) -> TextureSpec:
     return TextureSpec(
         rel_src=rel_src,
         dest_pkg=dest_pkg,
-        compression="UserInterface2D",
+        compression="BC7",
         srgb=True,
         mipmaps=False,
         group="UI",
@@ -728,6 +728,7 @@ def _compression_enum(name: str):
         "Normalmap": ("TC_NORMALMAP",),
         "Masks": ("TC_MASKS",),
         "Grayscale": ("TC_GRAYSCALE",),
+        "BC7": ("TC_BC7",),
         "UserInterface2D": ("TC_EDITOR_ICON", "TC_USER_INTERFACE2D"),
         "EditorIcon": ("TC_EDITOR_ICON", "TC_USER_INTERFACE2D"),
     }

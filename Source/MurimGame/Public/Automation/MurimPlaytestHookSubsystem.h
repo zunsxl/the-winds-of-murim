@@ -242,6 +242,8 @@ private:
 	bool HandleRecordEndStep(const FMurimPlaytestStep& Step, const UMurimTimeWeatherSubsystem* TW);
 	bool HandleSampleContactStep(const FMurimPlaytestStep& Step, const UMurimTimeWeatherSubsystem* TW);
 	bool HandleAuditCoverageStep(const FMurimPlaytestStep& Step, const UMurimTimeWeatherSubsystem* TW);
+	/** Soak diagnostics: runs one exact allow-listed console command (memreport -full, rhi.DumpMemory, stat streaming). */
+	bool HandleExecConsoleStep(const FMurimPlaytestStep& Step);
 	FString AppendArtifactContextMetadata(FJsonObject& Root, const UMurimTimeWeatherSubsystem* TW) const;
 	void TryCaptureCompanionPassTimeState(const FString& OutPath);
 	bool TriggerCaptureToPath(const FString& OutPath, const FString& FailureTag);

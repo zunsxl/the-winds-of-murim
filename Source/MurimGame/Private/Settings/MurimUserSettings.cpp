@@ -103,8 +103,9 @@ namespace
 			}
 		}
 
-		// Subtract UE 5.8's fixed +16 MiB Nanite root-page overhead and keep Epic VRAM headroom comfortable.
-		static constexpr int32 NanitePoolMiBByQuality[5] = {240, 384, 480, 512, 768};
+		// Low, Medium, High, Epic, Cine. UE 5.8 adds a fixed +16 MiB Nanite root-page overhead on top of these
+		// pools; the memory footprint audit trimmed them to keep resident VRAM inside the streamed working set.
+		static constexpr int32 NanitePoolMiBByQuality[5] = {192, 224, 256, 256, 384};
 		SetTypedIntCVar(TEXT("r.Nanite.Streaming.StreamingPoolSize"), NanitePoolMiBByQuality[QualityLevel], bForceApply);
 		SetTypedFloatCVar(TEXT("r.ScreenPercentage"), EffectiveScale, bForceApply);
 		SetTypedFloatCVar(TEXT("r.Tonemapper.Sharpen"), Sharpness, bForceApply);
