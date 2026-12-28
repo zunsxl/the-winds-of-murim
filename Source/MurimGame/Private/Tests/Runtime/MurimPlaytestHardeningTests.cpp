@@ -1,0 +1,556 @@
+#if WITH_DEV_AUTOMATION_TESTS && !UE_BUILD_SHIPPING
+
+#include "Automation/MurimPlaytestHookSubsystem.h"
+#include "Automation/MurimPlaytestTelemetry.h"
+#include "Camera/MurimGhostCamera.h"
+#include "Camera/MurimPlayerController.h"
+#include "Components/BoxComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Core/MurimGameMode.h"
+#include "Core/MurimTimeWeatherSubsystem.h"
+#include "Dom/JsonObject.h"
+#include "Dom/JsonValue.h"
+#include "Engine/Engine.h"
+#include "Engine/GameInstance.h"
+#include "Engine/SkeletalMesh.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/StaticMeshActor.h"
+#include "HAL/FileManager.h"
+#include "Hero/MurimHeroCharacter.h"
+#include "Hero/MurimHeroMovementComponent.h"
+#include "Materials/Material.h"
+#include "Misc/AutomationTest.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Guid.h"
+#include "Misc/Paths.h"
+#include "Serialization/JsonReader.h"
+#include "Serialization/JsonSerializer.h"
+#include "Settings/MurimUserSettings.h"
+#include "Tests/Runtime/MurimTestWorldHelper.h"
+#include "UObject/Package.h"
+
+namespace
+{
+constexpr EAutomationTestFlags GMurimHardeningTestFlags =
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext |
+    EAutomationTestFlags::CommandletContext | EAutomationTestFlags::ProductFilter;
+
+struct FHardeningSession
+{
+	FMurimScopedTestWorld Scope{false, AMurimGameMode::StaticClass()};
+	AMurimGameMode* Mode = nullptr;
+	AMurimPlayerController* Controller = nullptr;
+	UMurimTimeWeatherSubsystem* TimeWeather = nullptr;
+
+	FHardeningSession()
+	{
+		if (!Scope.World)
+		{
+			return;
+		}
+		FActorSpawnParameters SpawnParams;
+		SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		Controller = Scope.World->SpawnActor<AMurimPlayerController>(
+		    AMurimPlayerController::StaticClass(), FVector::ZeroVector, FRotator::ZeroRotator, SpawnParams);
+		if (Controller)
+		{
+			Controller->SetAsLocalPlayerController();
+		}
+		Scope.World->InitializeActorsForPlay(FURL());
+		Scope.World->BeginPlay();
+		Mode = Scope.World->GetAuthGameMode<AMurimGameMode>();
+		TimeWeather = Scope.World->GetSubsystem<UMurimTimeWeatherSubsystem>();
+	}
+
+	bool IsReady() const
+	{
+		return Scope.World && Mode && Controller && TimeWeather && Mode->GetGhostCamera();
+	}
+};
+
+bool ParseJsonObjectString(const FString& RawJson, TSharedPtr<FJsonObject>& OutObj)
+{
+	const TSharedRef<TJsonReader<>> Reader = TJsonReaderFactory<>::Create(RawJson);
+	return FJsonSerializer::Deserialize(Reader, OutObj) && OutObj.IsValid();
+}
+
+bool RunHardeningScript(FAutomationTestBase& Test, const FHardeningSession& Session, const FString& ScriptBody,
+                        int32 MaxTicks = 400)
+{
+	const UGameInstance* GI = Session.Scope.World ? Session.Scope.World->GetGameInstance() : nullptr;
+	UMurimPlaytestHookSubsystem* Hooks = GI ? GI->GetSubsystem<UMurimPlaytestHookSubsystem>() : nullptr;
+	if (!Test.TestNotNull(TEXT("PlaytestHookSubsystem exists"), Hooks))
+	{
+		return false;
+	}
+	const FString ScriptPath =
+	    FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("Automation"),
+	                    FString::Printf(TEXT("Hardening_%s.json"), *FGuid::NewGuid().ToString(EGuidFormats::Digits)));
+	if (!Test.TestTrue(TEXT("Saved temporary script JSON"), FFileHelper::SaveStringToFile(ScriptBody, *ScriptPath)))
+	{
+		return false;
+	}
+	const bool bLoaded = Hooks->LoadPlaytestScriptFromFile(ScriptPath);
+	IFileManager::Get().Delete(*ScriptPath);
+	if (!bLoaded)
+	{
+		return false;
+	}
+
+	constexpr float Dt = 1.0f / 60.0f;
+	for (int32 Frame = 0; Frame < MaxTicks && Hooks->IsScriptRunning(); ++Frame)
+	{
+		Hooks->Tick(Dt);
+		Session.Controller->PlayerTick(Dt);
+		++GFrameCounter;
+		Session.Scope.World->Tick(LEVELTICK_All, Dt);
+	}
+	return !Hooks->IsScriptRunning() && Hooks->DidScriptPass();
+}
+} // namespace
+
+// Wall-clock hitch (>33ms), uncapped frame count (>4096), anchor reset, reservoir percentiles, and memory growth math.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimWallClockHitchAndMemoryTest,
+                                 "MurimGame.Runtime.PlaytestHardening.WallClockHitchAndMemoryMath",
+                                 GMurimHardeningTestFlags)
+
+bool FMurimWallClockHitchAndMemoryTest::RunTest(const FString& Parameters)
+{
+	FMurimWallPerfAccum Accum;
+	Accum.Reset();
+
+	double ClockSec = 100.0;
+	Accum.RecordWallTick(ClockSec); // Initial anchor frame only
+	TestEqual(TEXT("Initial anchor tick does not add a frame interval"), Accum.WallFrameCount, 0);
+
+	constexpr int32 NormalFrames = 4990;
+	constexpr int32 HitchFrames = 10;
+	for (int32 Idx = 0; Idx < NormalFrames; ++Idx)
+	{
+		ClockSec += 0.010; // 10.0 ms
+		Accum.RecordWallTick(ClockSec);
+	}
+	// Intentional screenshot/wait stall of 500ms must NOT count as a hitch when anchor resets.
+	Accum.ResetWallAnchor();
+	ClockSec += 0.500;
+	Accum.RecordWallTick(ClockSec); // Re-anchor cleanly
+	for (int32 Idx = 0; Idx < HitchFrames; ++Idx)
+	{
+		ClockSec += 0.040; // 40.0 ms (> 33ms hitch threshold)
+		Accum.RecordWallTick(ClockSec);
+	}
+
+	TestTrue(TEXT("ShouldSampleMemory is true before baseline"), Accum.ShouldSampleMemory(100.0));
+	double MemClockSec = 100.0;
+	for (int32 SampleIdx = 0; SampleIdx < 140; ++SampleIdx)
+	{
+		UMurimPlaytestHookSubsystem::FMurimMemorySample Sample;
+		Sample.UsedPhysicalMiB = (SampleIdx == 0) ? 1000.0 : ((SampleIdx == 50) ? 1200.0 : 1040.0);
+		Sample.PeakUsedPhysicalMiB = 1250.0;
+		Sample.UsedVirtualMiB = 2000.0;
+		Sample.AssetVramMiB = (SampleIdx == 0) ? 500.0 : 525.0;
+		Sample.RenderTargetMiB = 128.0;
+		Accum.RecordMemorySample(MemClockSec, Sample);
+		if (SampleIdx == 0)
+		{
+			TestFalse(TEXT("ShouldSampleMemory false before 5s interval"), Accum.ShouldSampleMemory(MemClockSec + 2.5));
+			TestTrue(TEXT("ShouldSampleMemory true at 5s interval"), Accum.ShouldSampleMemory(MemClockSec + 5.0));
+		}
+		MemClockSec += 5.0;
+	}
+
+	const FMurimWallPerfSummary Summary = Accum.BuildSummary();
+	TestEqual(TEXT("Total wall frame count exceeds 4096 without capping"), Summary.WallFrameCount,
+	          NormalFrames + HitchFrames);
+	TestEqual(TEXT("Exact hitch count excludes intentional anchor-reset stall"), Summary.HitchCount33ms, HitchFrames);
+	TestTrue(TEXT("Peak wall frame ms is 40ms, not 500ms stall"), FMath::IsNearlyEqual(Summary.PeakWallFrameMs, 40.0, 0.05));
+	TestTrue(TEXT("Wall duration matches exact streaming sum (50.3s)"),
+	         FMath::IsNearlyEqual(Summary.WallDurationSec, 50.3, 0.05));
+	TestTrue(TEXT("Mean wall frame ms matches exact streaming average"),
+	         FMath::IsNearlyEqual(Summary.MeanWallFrameMs, 50300.0 / 5000.0, 0.05));
+	TestTrue(TEXT("Hitches per minute computed from wall duration"),
+	         FMath::IsNearlyEqual(Summary.HitchesPerMinute, (10.0 / 50.3) * 60.0, 0.1));
+	TestTrue(TEXT("Percentiles are monotonically ordered"),
+	         Summary.P50WallFrameMs <= Summary.P95WallFrameMs && Summary.P95WallFrameMs <= Summary.P99WallFrameMs &&
+	             Summary.P99WallFrameMs <= Summary.PeakWallFrameMs);
+
+	TestEqual(TEXT("Memory sample array is bounded at MaxMemorySamples (128)"), Summary.MemorySamples.Num(),
+	          FMurimWallPerfAccum::MaxMemorySamples);
+	TestTrue(TEXT("Memory baseline preserved"), FMath::IsNearlyEqual(Summary.MemoryBaselineMiB, 1000.0, 1e-3));
+	TestTrue(TEXT("Memory end preserved"), FMath::IsNearlyEqual(Summary.MemoryEndMiB, 1040.0, 1e-3));
+	TestTrue(TEXT("Memory peak preserved"), FMath::IsNearlyEqual(Summary.MemoryPeakMiB, 1200.0, 1e-3));
+	TestTrue(TEXT("Memory net growth pct is +4.0%"), FMath::IsNearlyEqual(Summary.MemoryNetGrowthPct, 4.0, 1e-3));
+	TestTrue(TEXT("VRAM net growth pct is +5.0%"), FMath::IsNearlyEqual(Summary.VramNetGrowthPct, 5.0, 1e-3));
+	TestTrue(TEXT("First memory sample retains baseline"),
+	         FMath::IsNearlyEqual(Summary.MemorySamples[0].UsedPhysicalMiB, 1000.0, 1e-3));
+	TestTrue(TEXT("Last memory sample retains final reading"),
+	         FMath::IsNearlyEqual(Summary.MemorySamples.Last().UsedPhysicalMiB, 1040.0, 1e-3));
+
+	TSharedRef<FJsonObject> JsonObj = MakeShared<FJsonObject>();
+	MurimPlaytestTelemetry::AppendWallPerfSummaryToJson(*JsonObj, Summary);
+	TestTrue(TEXT("JSON has wallFrameCount"), JsonObj->HasField(TEXT("wallFrameCount")));
+	TestTrue(TEXT("JSON has hitchCount33ms"), JsonObj->HasField(TEXT("hitchCount33ms")));
+	TestTrue(TEXT("JSON has memoryNetGrowthPct"), JsonObj->HasField(TEXT("memoryNetGrowthPct")));
+	TestTrue(TEXT("JSON has memorySamples"), JsonObj->HasField(TEXT("memorySamples")));
+	return !HasAnyErrors();
+}
+
+// Live stuck-player watchdog: healthy travel, discrete 3s stuck windows, anchor resets, and modal/idle clearing.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroWatchdogMathTest,
+                                 "MurimGame.Runtime.PlaytestHardening.HeroStuckWatchdogMath",
+                                 GMurimHardeningTestFlags)
+
+bool FMurimHeroWatchdogMathTest::RunTest(const FString& Parameters)
+{
+	FMurimHeroWatchdog Watchdog;
+	Watchdog.Reset();
+
+	// Moving smoothly at 50 cm/s while input held must never trigger stuck events.
+	Watchdog.SetMoveInputHeld(true);
+	double T = 10.0;
+	FVector Pos(0.0, 0.0, 200.0);
+	for (int32 Step = 0; Step <= 50; ++Step)
+	{
+		const bool bStuck = Watchdog.Update(T, true, Pos);
+		TestFalse(TEXT("Progressing hero is not stuck"), bStuck);
+		T += 0.1;
+		Pos.X += 5.0;
+	}
+	TestEqual(TEXT("Zero stuck events while progressing"), Watchdog.StuckEventCount, 0);
+	TestTrue(TEXT("Total travel tracks 2D distance (~250 cm)"), FMath::IsNearlyEqual(Watchdog.TotalTravelCm, 250.0, 1.0));
+
+	// Blocked hero moving < 15 cm across 3.0s triggers discrete stuck windows.
+	const FVector StuckPos = Pos;
+	TestFalse(TEXT("Anchor established at stall start"), Watchdog.Update(T, true, StuckPos));
+	TestFalse(TEXT("Not stuck at 2.9s"), Watchdog.Update(T + 2.9, true, StuckPos + FVector(10.0, 0.0, 0.0)));
+	TestTrue(TEXT("First stuck window triggers at >= 3.0s"),
+	         Watchdog.Update(T + 3.05, true, StuckPos + FVector(12.0, 0.0, 0.0)));
+	TestEqual(TEXT("Stuck count incremented to 1"), Watchdog.StuckEventCount, 1);
+
+	// Anchor advanced, so +1.5s is not a second event yet; +3.1s triggers the second discrete event.
+	TestFalse(TEXT("No duplicate event within next 3s window"),
+	          Watchdog.Update(T + 4.55, true, StuckPos + FVector(12.0, 0.0, 0.0)));
+	TestTrue(TEXT("Second discrete stuck event after another 3s"),
+	         Watchdog.Update(T + 6.10, true, StuckPos + FVector(12.0, 0.0, 0.0)));
+	TestEqual(TEXT("Stuck count incremented to 2"), Watchdog.StuckEventCount, 2);
+
+	// ResetAnchor (e.g. screenshot pause) prevents false trigger; leaving LiveCity clears held input.
+	Watchdog.ResetAnchor();
+	TestFalse(TEXT("Re-anchored after ResetAnchor"), Watchdog.Update(T + 20.0, true, StuckPos));
+	TestFalse(TEXT("Leaving LiveCity clears move input"), Watchdog.Update(T + 20.1, false, StuckPos));
+	TestFalse(TEXT("Move input stays cleared when returning to LiveCity"), Watchdog.bMoveInputHeld);
+	TestFalse(TEXT("Standing idle for 10s without input never triggers stuck"), Watchdog.Update(T + 35.0, true, StuckPos));
+	TestEqual(TEXT("Stuck count remains 2"), Watchdog.StuckEventCount, 2);
+	return !HasAnyErrors();
+}
+
+// Offscreen OS focus loss isolation vs explicit SimulateApplicationFocusChanged + cursor-warp suppression predicate.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimOffscreenFocusIsolationTest,
+                                 "MurimGame.Runtime.PlaytestHardening.OffscreenFocusIsolation",
+                                 GMurimHardeningTestFlags)
+
+bool FMurimOffscreenFocusIsolationTest::RunTest(const FString& Parameters)
+{
+	TestFalse(TEXT("Cursor warp allowed only when interactive non-offscreen without flag"),
+	          MurimPlaytestTelemetry::ShouldSuppressCursorWarp(false, false, false));
+	TestTrue(TEXT("Cursor warp suppressed when script running"),
+	         MurimPlaytestTelemetry::ShouldSuppressCursorWarp(true, false, false));
+	TestTrue(TEXT("Cursor warp suppressed when rendering offscreen"),
+	         MurimPlaytestTelemetry::ShouldSuppressCursorWarp(false, true, false));
+	TestTrue(TEXT("Cursor warp suppressed when -MurimNoCursorWarp is set"),
+	         MurimPlaytestTelemetry::ShouldSuppressCursorWarp(false, false, true));
+
+	TestTrue(TEXT("OS focus loss ignored when rendering offscreen"),
+	         AMurimPlayerController::ShouldIgnoreOsApplicationActivationChange(false, true));
+	TestFalse(TEXT("OS focus loss honored when rendering onscreen"),
+	          AMurimPlayerController::ShouldIgnoreOsApplicationActivationChange(false, false));
+	TestFalse(TEXT("OS focus gain always honored"),
+	          AMurimPlayerController::ShouldIgnoreOsApplicationActivationChange(true, true));
+
+	FHardeningSession Session;
+	if (!TestTrue(TEXT("Session ready"), Session.IsReady()))
+	{
+		return false;
+	}
+	Session.Mode->StartNewSession();
+	TestEqual(TEXT("Started in LiveCity"), static_cast<uint8>(Session.Mode->GetSessionState()),
+	          static_cast<uint8>(EMurimGameSessionState::LiveCity));
+
+	// Offscreen OS focus loss must NOT pause game or drop bWindowFocused.
+	Session.Controller->SimulateOsApplicationFocusChangedForTest(false, /*bRenderingOffScreen=*/true);
+	TestTrue(TEXT("Offscreen OS focus loss keeps window focused"), Session.Controller->IsWindowFocused());
+	TestEqual(TEXT("Offscreen OS focus loss keeps LiveCity active"),
+	          static_cast<uint8>(Session.Mode->GetSessionState()),
+	          static_cast<uint8>(EMurimGameSessionState::LiveCity));
+	TestFalse(TEXT("Offscreen OS focus loss does not pause simulation"), Session.TimeWeather->IsPaused());
+
+	// Onscreen OS focus loss still pauses as normal.
+	Session.Controller->SimulateOsApplicationFocusChangedForTest(false, /*bRenderingOffScreen=*/false);
+	TestFalse(TEXT("Onscreen OS focus loss clears bWindowFocused"), Session.Controller->IsWindowFocused());
+	TestEqual(TEXT("Onscreen OS focus loss opens PauseMenu"), static_cast<uint8>(Session.Mode->GetSessionState()),
+	          static_cast<uint8>(EMurimGameSessionState::PauseMenu));
+
+	// Restore, then verify explicit SimulateApplicationFocusChanged still works directly (T-ENG-03/04/10 parity).
+	Session.Controller->SimulateApplicationFocusChanged(true);
+	Session.Mode->ClosePauseMenu();
+	TestTrue(TEXT("Restored LiveCity"), Session.Mode->GetSessionState() == EMurimGameSessionState::LiveCity);
+
+	Session.Controller->SimulateApplicationFocusChanged(false);
+	TestFalse(TEXT("SimulateApplicationFocusChanged(false) clears focus"), Session.Controller->IsWindowFocused());
+	TestEqual(TEXT("SimulateApplicationFocusChanged(false) opens PauseMenu"),
+	          static_cast<uint8>(Session.Mode->GetSessionState()),
+	          static_cast<uint8>(EMurimGameSessionState::PauseMenu));
+	return !HasAnyErrors();
+}
+
+// Material audit helper: detects nullptr/DefaultMaterial/WorldGridMaterial, ignores hidden actors, sanitizes names.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimMaterialAuditHelperTest,
+                                 "MurimGame.Runtime.PlaytestHardening.MaterialAuditHelper",
+                                 GMurimHardeningTestFlags)
+
+bool FMurimMaterialAuditHelperTest::RunTest(const FString& Parameters)
+{
+	const UMaterialInterface* DefaultMat = GEngine ? UMaterial::GetDefaultMaterial(MD_Surface) : nullptr;
+	FString MatName;
+	TestTrue(TEXT("nullptr flagged as missing material"),
+	         MurimPlaytestTelemetry::IsMissingOrDefaultMaterial(nullptr, DefaultMat, MatName));
+	TestEqual(TEXT("nullptr reports 'nullptr'"), MatName, FString(TEXT("nullptr")));
+
+	if (DefaultMat)
+	{
+		TestTrue(TEXT("DefaultSurfaceMaterial flagged as missing"),
+		         MurimPlaytestTelemetry::IsMissingOrDefaultMaterial(DefaultMat, DefaultMat, MatName));
+	}
+
+	UMaterial* GridMat = NewObject<UMaterial>(GetTransientPackage(), TEXT("WorldGridMaterial_TestDummy"));
+	UMaterial* ValidMat = NewObject<UMaterial>(GetTransientPackage(), TEXT("M_MurimValidSurface_TestDummy"));
+	TestTrue(TEXT("WorldGridMaterial name flagged as missing"),
+	         MurimPlaytestTelemetry::IsMissingOrDefaultMaterial(GridMat, DefaultMat, MatName));
+	TestFalse(TEXT("Valid custom material passes"),
+	          MurimPlaytestTelemetry::IsMissingOrDefaultMaterial(ValidMat, DefaultMat, MatName));
+
+	const FString Sanitized =
+	    MurimPlaytestTelemetry::FormatSanitizedMaterialFinding(TEXT("Actor:A/B"), TEXT("Mesh\\Comp"), 2, TEXT("Grid"));
+	TestFalse(TEXT("Sanitized entry contains no slashes or colons"),
+	          Sanitized.Contains(TEXT("/")) || Sanitized.Contains(TEXT("\\")) || Sanitized.Contains(TEXT(":")));
+	TestTrue(TEXT("Sanitized entry preserves slot format"), Sanitized.EndsWith(TEXT("[2]=Grid")));
+
+	FMurimScopedTestWorld TestWorld(true);
+	UWorld* World = TestWorld.World;
+	UStaticMesh* Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
+	if (!TestNotNull(TEXT("World valid"), World) || !TestNotNull(TEXT("Engine Cube loaded"), Cube))
+	{
+		return false;
+	}
+
+	AStaticMeshActor* VisibleMesh = World->SpawnActor<AStaticMeshActor>();
+	if (!TestNotNull(TEXT("Spawned visible StaticMeshActor"), VisibleMesh))
+	{
+		return false;
+	}
+	UStaticMeshComponent* MeshComp = VisibleMesh->GetStaticMeshComponent();
+	MeshComp->SetStaticMesh(Cube);
+	MeshComp->SetMaterial(0, GridMat);
+
+	AStaticMeshActor* HiddenMesh = World->SpawnActor<AStaticMeshActor>();
+	if (HiddenMesh)
+	{
+		HiddenMesh->GetStaticMeshComponent()->SetStaticMesh(Cube);
+		HiddenMesh->GetStaticMeshComponent()->SetMaterial(0, GridMat);
+		HiddenMesh->SetActorHiddenInGame(true);
+	}
+
+	const FMurimMaterialAuditResult BadAudit = MurimPlaytestTelemetry::AuditWorldMaterials(*World);
+	TestEqual(TEXT("Audit counts only visible broken mesh"), BadAudit.MissingCount, 1);
+	TestEqual(TEXT("Audit records 1 missing entry"), BadAudit.MissingEntries.Num(), 1);
+
+	MeshComp->SetMaterial(0, ValidMat);
+	const FMurimMaterialAuditResult CleanAudit = MurimPlaytestTelemetry::AuditWorldMaterials(*World);
+	TestEqual(TEXT("Valid material clears missing count"), CleanAudit.MissingCount, 0);
+	TestEqual(TEXT("Hidden broken mesh ignored"), CleanAudit.MissingEntries.Num(), 0);
+	return !HasAnyErrors();
+}
+
+// End-to-end JSON opcodes & header flags (deterministic, enforceEpicPreset, assert_hero, assert_session_state, etc.).
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimPlaytestHardeningOpcodesTest,
+                                 "MurimGame.Runtime.PlaytestHardening.OpcodesAndHeaderFlags",
+                                 GMurimHardeningTestFlags)
+
+bool FMurimPlaytestHardeningOpcodesTest::RunTest(const FString& Parameters)
+{
+	FHardeningSession Session;
+	if (!TestTrue(TEXT("Session ready"), Session.IsReady()))
+	{
+		return false;
+	}
+	const UGameInstance* GI = Session.Scope.World->GetGameInstance();
+	UMurimPlaytestHookSubsystem* Hooks = GI ? GI->GetSubsystem<UMurimPlaytestHookSubsystem>() : nullptr;
+	if (!TestNotNull(TEXT("PlaytestHookSubsystem exists"), Hooks))
+	{
+		return false;
+	}
+
+	// Ground slab at Hua Yan's configured start feet so she can stand, walk, and jump cleanly.
+	const FMurimVec3 StartFeet = FMurimHeroMovementConfig{}.StartFeetCm;
+	AActor* Ground = Session.Scope.World->SpawnActor<AActor>();
+	UBoxComponent* Slab = NewObject<UBoxComponent>(Ground);
+	Slab->SetBoxExtent(FVector(4000.0, 4000.0, 50.0));
+	Slab->SetCollisionProfileName(TEXT("BlockAll"));
+	Ground->SetRootComponent(Slab);
+	Slab->RegisterComponent();
+	Ground->SetActorLocation(FVector(StartFeet.X, StartFeet.Y, StartFeet.Z - 50.0));
+
+	// 1) Header flag combinations: deterministic & enforceEpicPreset.
+	UMurimUserSettings* Settings = UMurimUserSettings::Get();
+	const FMurimDisplayGraphicsSettings SavedSettings =
+	    Settings ? Settings->GetDisplayGraphicsSettings() : FMurimDisplayGraphicsSettings{};
+	const FString TempSettingsIni = FPaths::ProjectSavedDir() / TEXT("Automation/HardeningHeaderTest.ini");
+	if (Settings)
+	{
+		FMurimDisplayGraphicsSettings LowSettings = SavedSettings;
+		LowSettings.GraphicsQualityPreset = EMurimGraphicsQualityPreset::Low;
+		Settings->ApplyDisplayAndGraphicsSettings(LowSettings, TempSettingsIni);
+	}
+	const FString SweepHeaderScript =
+	    TEXT("{\"schemaVersion\":1,\"id\":\"HARDEN-HDR\",\"kind\":\"Capture\",\"deterministic\":true,"
+	         "\"enforceEpicPreset\":false,\"steps\":[{\"op\":\"assert_session_state\",\"target\":\"TitleScreen\"}]}");
+	TestTrue(TEXT("Capture script with enforceEpicPreset=false succeeds"),
+	         RunHardeningScript(*this, Session, SweepHeaderScript));
+	TestTrue(TEXT("Deterministic capture enabled"), Hooks->IsDeterministicCaptureEnabled());
+	TestFalse(TEXT("enforceEpicPreset=false respected"), Hooks->ShouldEnforceEpicPreset());
+	if (Settings)
+	{
+		TestEqual(TEXT("Low preset was NOT silently overridden to Epic"),
+		          static_cast<uint8>(Settings->GetGraphicsQualityPreset()),
+		          static_cast<uint8>(EMurimGraphicsQualityPreset::Low));
+	}
+
+	const FString LegacyCaptureScript =
+	    TEXT("{\"schemaVersion\":1,\"id\":\"HARDEN-LEG\",\"kind\":\"Capture\","
+	         "\"steps\":[{\"op\":\"assert_session_state\",\"target\":\"TitleScreen\"}]}");
+	TestTrue(TEXT("Legacy Capture script defaults enforceEpicPreset=true"),
+	         RunHardeningScript(*this, Session, LegacyCaptureScript));
+	TestTrue(TEXT("Legacy Capture enables determinism"), Hooks->IsDeterministicCaptureEnabled());
+	TestTrue(TEXT("Legacy Capture enforces Epic preset by default"), Hooks->ShouldEnforceEpicPreset());
+	if (Settings)
+	{
+		Settings->ApplyDisplayAndGraphicsSettings(SavedSettings);
+	}
+	IFileManager::Get().Delete(*TempSettingsIni);
+
+	// 2) Full critical-path opcodes + telemetry + material audit artifact.
+	Session.Mode->StartNewSession();
+	Session.Mode->SetPlayMode(EMurimPlayMode::Hero);
+	AMurimHeroCharacter* Hero = Session.Mode->GetHero();
+	if (TestNotNull(TEXT("Hero spawned"), Hero) && Hero->GetMesh() && !Hero->GetMesh()->GetSkeletalMeshAsset())
+	{
+		Hero->GetMesh()->SetSkeletalMeshAsset(NewObject<USkeletalMesh>(Hero, TEXT("SK_HardeningTestStub")));
+	}
+	Session.Mode->ReturnToTitle();
+
+	const FString TelFilename =
+	    FString::Printf(TEXT("harden_tel_%s.json"), *FGuid::NewGuid().ToString(EGuidFormats::Digits));
+	const FString MatFilename =
+	    FString::Printf(TEXT("harden_mat_%s.json"), *FGuid::NewGuid().ToString(EGuidFormats::Digits));
+	const FString FullScript = FString::Printf(
+	    TEXT("{\"schemaVersion\":1,\"id\":\"HARDEN-PATH\",\"kind\":\"Assert\",\"deterministic\":true,\"steps\":["
+	         "{\"op\":\"assert_session_state\",\"target\":\"TitleScreen\"},"
+	         "{\"op\":\"start_session\"},"
+	         "{\"op\":\"assert_session_state\",\"target\":\"LiveCity\"},"
+	         "{\"op\":\"set_play_mode\",\"target\":\"hero\"},"
+	         "{\"op\":\"reset_soak_baseline\"},"
+	         "{\"op\":\"perf_window_begin\",\"target\":\"critical_path\"},"
+	         "{\"op\":\"assert_hero\",\"output\":\"checkpoint\"},"
+	         "{\"op\":\"hero_shoulder_swap\"},"
+	         "{\"op\":\"inject_key\",\"forward\":1},"
+	         "{\"op\":\"wait_seconds\",\"durationSec\":0.6},"
+	         "{\"op\":\"inject_key\",\"forward\":0,\"right\":0},"
+	         "{\"op\":\"assert_hero\",\"minValue\":40.0,\"speed\":0,\"requireGrounded\":true},"
+	         "{\"op\":\"hero_jump\"},"
+	         "{\"op\":\"wait_frames\",\"frames\":3},"
+	         "{\"op\":\"assert_hero\",\"requireGrounded\":false},"
+	         "{\"op\":\"open_pass_time\"},"
+	         "{\"op\":\"assert_session_state\",\"target\":\"PassTimeModal\"},"
+	         "{\"op\":\"close_pass_time\"},"
+	         "{\"op\":\"assert_session_state\",\"target\":\"LiveCity\"},"
+	         "{\"op\":\"open_pause_menu\"},"
+	         "{\"op\":\"assert_session_state\",\"target\":\"PauseMenu\"},"
+	         "{\"op\":\"open_settings_modal\"},"
+	         "{\"op\":\"assert_session_state\",\"target\":\"SettingsModal\"},"
+	         "{\"op\":\"close_settings_modal\"},"
+	         "{\"op\":\"assert_session_state\",\"target\":\"PauseMenu\"},"
+	         "{\"op\":\"close_pause_menu\"},"
+	         "{\"op\":\"assert_session_state\",\"target\":\"LiveCity\"},"
+	         "{\"op\":\"audit_materials\",\"flag\":true,\"output\":\"%s\"},"
+	         "{\"op\":\"perf_window_end\"},"
+	         "{\"op\":\"sample_telemetry\",\"target\":\"HARDEN-PATH\",\"output\":\"%s\"},"
+	         "{\"op\":\"return_to_title\"},"
+	         "{\"op\":\"assert_session_state\",\"target\":\"TitleScreen\"}"
+	         "]}"),
+	    *MatFilename, *TelFilename);
+
+	TestTrue(TEXT("Full hardened opcode script passes"), RunHardeningScript(*this, Session, FullScript, 600));
+	TestEqual(TEXT("Zero stuck events during critical path"), Hooks->GetHeroStuckEventCount(), 0);
+	TestEqual(TEXT("Zero missing materials reported"), Hooks->GetLastMissingMaterialCount(), 0);
+
+	// 3) Verify emitted JSON telemetry & material audit schemas.
+	const FString OutDir = FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("PlaytestCaptures"));
+	const FString TelPath = FPaths::Combine(OutDir, TelFilename);
+	const FString MatPath = FPaths::Combine(OutDir, MatFilename);
+	FString TelRaw;
+	FString MatRaw;
+	TSharedPtr<FJsonObject> TelJson;
+	TSharedPtr<FJsonObject> MatJson;
+	if (TestTrue(TEXT("Telemetry JSON file written"), FFileHelper::LoadFileToString(TelRaw, *TelPath)) &&
+	    TestTrue(TEXT("Telemetry JSON valid"), ParseJsonObjectString(TelRaw, TelJson)))
+	{
+		for (const TCHAR* Key : {TEXT("wallFrameCount"), TEXT("wallDurationSec"), TEXT("meanWallFrameMs"),
+		                         TEXT("p50WallFrameMs"), TEXT("p95WallFrameMs"), TEXT("p99WallFrameMs"),
+		                         TEXT("peakWallFrameMs"), TEXT("hitchCount33ms"), TEXT("hitchesPerMinute"),
+		                         TEXT("memoryBaselineMiB"), TEXT("memoryEndMiB"), TEXT("memoryPeakMiB"),
+		                         TEXT("memoryNetGrowthPct"), TEXT("vramBaselineMiB"), TEXT("vramEndMiB"),
+		                         TEXT("vramNetGrowthPct"), TEXT("memorySamples"), TEXT("sessionState"),
+		                         TEXT("playMode"), TEXT("stuckEventCount"), TEXT("hero"), TEXT("missingMaterialCount"),
+		                         TEXT("missingMaterials"), TEXT("assertions")})
+		{
+			TestTrue(FString::Printf(TEXT("Telemetry JSON contains %s"), Key), TelJson->HasField(Key));
+		}
+		const TSharedPtr<FJsonObject>* HeroObj = nullptr;
+		if (TestTrue(TEXT("Telemetry hero is an object"), TelJson->TryGetObjectField(TEXT("hero"), HeroObj) && HeroObj))
+		{
+			TestTrue(TEXT("hero.active"), (*HeroObj)->GetBoolField(TEXT("active")));
+			TestTrue(TEXT("hero.hasBody"), (*HeroObj)->GetBoolField(TEXT("hasBody")));
+			TestTrue(TEXT("hero.totalTravelCm > 40"), (*HeroObj)->GetNumberField(TEXT("totalTravelCm")) > 40.0);
+		}
+		const TArray<TSharedPtr<FJsonValue>>* WinArr = nullptr;
+		if (TestTrue(TEXT("Telemetry windows array present"),
+		             TelJson->TryGetArrayField(TEXT("windows"), WinArr) && WinArr && WinArr->Num() == 1))
+		{
+			const TSharedPtr<FJsonObject>* WinObj = nullptr;
+			if (TestTrue(TEXT("Window 0 is object"), (*WinArr)[0]->TryGetObject(WinObj) && WinObj))
+			{
+				TestTrue(TEXT("Window 0 has wallFrameCount"), (*WinObj)->HasField(TEXT("wallFrameCount")));
+				TestTrue(TEXT("Window 0 has memorySamples"), (*WinObj)->HasField(TEXT("memorySamples")));
+				TestTrue(TEXT("Window 0 recorded wall frames"), (*WinObj)->GetNumberField(TEXT("wallFrameCount")) > 0);
+			}
+		}
+	}
+	if (TestTrue(TEXT("Material audit JSON written"), FFileHelper::LoadFileToString(MatRaw, *MatPath)) &&
+	    TestTrue(TEXT("Material audit JSON valid"), ParseJsonObjectString(MatRaw, MatJson)))
+	{
+		TestEqual(TEXT("Material audit JSON missingMaterialCount == 0"),
+		          static_cast<int32>(MatJson->GetNumberField(TEXT("missingMaterialCount"))), 0);
+	}
+	IFileManager::Get().Delete(*TelPath);
+	IFileManager::Get().Delete(*MatPath);
+
+	// 4) Negative assertion check: mismatched session state fails the script cleanly.
+	const FString BadStateScript =
+	    TEXT("{\"schemaVersion\":1,\"id\":\"HARDEN-NEG\",\"kind\":\"Assert\","
+	         "\"steps\":[{\"op\":\"assert_session_state\",\"target\":\"PauseMenu\"}]}");
+	TestFalse(TEXT("Mismatched assert_session_state fails script"), RunHardeningScript(*this, Session, BadStateScript));
+	return !HasAnyErrors();
+}
+
+#endif // WITH_DEV_AUTOMATION_TESTS && !UE_BUILD_SHIPPING
