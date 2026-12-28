@@ -1,0 +1,4 @@
+# The disclosure order is verified against these exact bytes.
+*-first.md -text whitespace=cr-at-eol
+*-assessment.md -text whitespace=cr-at-eol
+*-key.tsv -text whitespace=cr-at-eol

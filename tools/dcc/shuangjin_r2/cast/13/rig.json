@@ -3,6 +3,21 @@
   "Pleated skirt": {
    "front": 0.2,
    "back": 0
+  },
+  "Quilted jacket": 0.25
+ },
+ "tails": {
+  "Left cuff": {
+   "on": [
+    "Quilted jacket"
+   ],
+   "rounds": 14
+  },
+  "Right cuff": {
+   "on": [
+    "Quilted jacket"
+   ],
+   "rounds": 14
   }
  }
 }

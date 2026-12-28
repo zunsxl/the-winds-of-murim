@@ -761,6 +761,34 @@
    "gap": 0.004
   },
   {
+   "kind": "round_skeins",
+   "group": "back/Dyed silk hank"
+  },
+  {
+   "kind": "shift_gear",
+   "group": "back/Stirring paddle",
+   "by": [
+    0,
+    0.014,
+    0
+   ]
+  },
+  {
+   "kind": "shift_gear",
+   "group": "back/Madder stain",
+   "by": [
+    0,
+    0.014,
+    0
+   ]
+  },
+  {
+   "kind": "tilt_paddles",
+   "height": 1.2205,
+   "tilt": 4.8,
+   "spread": 0.35
+  },
+  {
    "kind": "rope",
    "name": "Yoke rope",
    "points": [
@@ -841,6 +869,235 @@
    "inner": 1.0,
    "front": 2.0,
    "sides": "r"
+  },
+  {
+   "kind": "pulled",
+   "name": "Wrap dress body",
+   "along": [
+    "Wrap dress body seam",
+    "Left sleeve turn",
+    "Right sleeve turn"
+   ],
+   "over": [
+    "Ochre sash",
+    "Yoke rope",
+    "Dress collar"
+   ],
+   "pulls": [
+    {
+     "at": [
+      0.115,
+      0.095,
+      1.245
+     ],
+     "to": [
+      -0.03,
+      0.085,
+      1.33
+     ],
+     "count": 3,
+     "base": 0.05,
+     "spread": 0.13,
+     "high": 0.013,
+     "wide": 0.018,
+     "seed": 3
+    },
+    {
+     "at": [
+      -0.115,
+      0.095,
+      1.245
+     ],
+     "to": [
+      0.03,
+      0.085,
+      1.33
+     ],
+     "count": 3,
+     "base": 0.05,
+     "spread": 0.13,
+     "high": 0.013,
+     "wide": 0.018,
+     "seed": 6
+    },
+    {
+     "at": [
+      0.09,
+      -0.1,
+      1.1
+     ],
+     "to": [
+      0.1,
+      -0.13,
+      1.22
+     ],
+     "count": 3,
+     "base": 0.09,
+     "spread": 0.09,
+     "high": 0.014,
+     "wide": 0.017,
+     "seed": 13
+    },
+    {
+     "at": [
+      -0.09,
+      -0.1,
+      1.1
+     ],
+     "to": [
+      -0.1,
+      -0.12,
+      1.2
+     ],
+     "count": 3,
+     "base": 0.09,
+     "spread": 0.09,
+     "high": 0.014,
+     "wide": 0.017,
+     "seed": 14
+    },
+    {
+     "at": [
+      0.19,
+      0.07,
+      1.25
+     ],
+     "to": [
+      0.3,
+      0.03,
+      1.3
+     ],
+     "count": 3,
+     "base": 0.03,
+     "spread": 0.12,
+     "high": 0.0077,
+     "wide": 0.018,
+     "seed": 21
+    },
+    {
+     "at": [
+      -0.19,
+      0.07,
+      1.25
+     ],
+     "to": [
+      -0.3,
+      0.03,
+      1.3
+     ],
+     "count": 3,
+     "base": 0.03,
+     "spread": 0.12,
+     "high": 0.0077,
+     "wide": 0.018,
+     "seed": 22
+    }
+   ],
+   "most": 0.02
+  },
+  {
+   "kind": "settle",
+   "on": [
+    "Wrap dress body"
+   ],
+   "reach": 0.015,
+   "arms": true
+  },
+  {
+   "kind": "lay_rope",
+   "name": "Yoke rope",
+   "on": [
+    "Wrap dress body",
+    "Dress collar"
+   ],
+   "low": 1.3,
+   "high": 1.4,
+   "sides": 8
+  },
+  {
+   "kind": "calm_hem",
+   "names": [
+    "Wrap dress skirt"
+   ],
+   "top": 0.72,
+   "low": 0.49,
+   "passes": 10
+  },
+  {
+   "kind": "round_hem",
+   "name": "Wrap dress skirt",
+   "top": 0.72,
+   "low": 0.52,
+   "passes": 30
+  },
+  {
+   "kind": "order",
+   "names": [
+    "Wrap dress skirt",
+    "Stained apron"
+   ],
+   "on": [
+    "Ochre sash"
+   ],
+   "inward": true,
+   "gap": 0.004,
+   "below": 0.04
+  },
+  {
+   "kind": "order",
+   "names": [
+    "Wrap dress skirt"
+   ],
+   "on": [
+    "Stained apron"
+   ],
+   "inward": true,
+   "gap": 0.0035,
+   "below": 0.05
+  },
+  {
+   "kind": "order",
+   "names": [
+    "Sash knot tail 1"
+   ],
+   "on": [
+    "Stained apron",
+    "Wrap dress skirt"
+   ],
+   "gap": 0.008,
+   "along": [
+    "Sash knot tail 1 fray"
+   ]
+  },
+  {
+   "kind": "order",
+   "names": [
+    "Sash knot tail 2"
+   ],
+   "on": [
+    "Stained apron",
+    "Wrap dress skirt"
+   ],
+   "gap": 0.009,
+   "along": [
+    "Sash knot tail 2 fray"
+   ]
+  },
+  {
+   "kind": "lash",
+   "name": "Stick lashing",
+   "prop": "back/Dyer's carrying bar",
+   "across": [
+    0.004,
+    0.0342
+   ],
+   "behind": 0.1708,
+   "pole": [
+    0.1285,
+    1.2205,
+    0.0125
+   ],
+   "colour": "7A6A48"
   }
  ],
  "stance": {

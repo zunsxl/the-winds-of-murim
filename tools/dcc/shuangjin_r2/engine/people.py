@@ -157,7 +157,7 @@ def import_mesh(who):
 
 
 def stamp(*files):
-    return ' '.join(f'{f.name}:{f.stat().st_size}:{int(f.stat().st_mtime)}' for f in files)
+    return ' '.join(guest.source_stamp(f) for f in files)
 
 
 def import_clip(who, mesh, path):

@@ -2,7 +2,7 @@
   "weight": {"leg": "l", "share": 0.78, "bend": 4},
   "hips": {"turn": -5, "list": 4, "pitch": 0},
   "spine": {"pitch": 3, "lean": 2, "turn": 4},
-  "head": {"turn": -10, "nod": 9, "tilt": 4},
+  "head": {"turn": -10, "nod": 8, "tilt": 1.2},
   "feet": {"l": {"out": 9, "at": [-0.01, 0.01]}, "r": {"out": 19, "at": [0, -0.045]}},
   "props": {
     "tally": {"hand": "l", "grip": "flat", "piece": "tally", "kg": 0.35, "fit": {"front": [1, 0, 0]}},

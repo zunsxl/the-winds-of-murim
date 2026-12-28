@@ -45,7 +45,7 @@ class HallChecks:
             self.assertGreaterEqual(end, 11.8)
 
     def test_room_side_retaining_strips(self):
-        for panel, axis, origin, expected in ((self.hall, 0, -5, 60), *((leaf, 1, 0, 62) for leaf in self.leaves)):
+        for panel, axis, origin, expected in ((self.hall, 0, -5, 90), *((leaf, 1, 0, 62) for leaf in self.leaves)):
             timber = panel["Timber_Dark"]
             self.assertNotIn("Paper_Plain", list(panel))
             paper = panel["Paper_Window"][:, :, axis].max() - origin

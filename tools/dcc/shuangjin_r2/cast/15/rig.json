@@ -1,4 +1,15 @@
 {
+  "no_aux": [
+    "Sash knot tail"
+  ],
+  "tails": {
+    "Sash knot tail 1": {
+      "on": [
+        "Coat front left"
+      ],
+      "rounds": 5
+    }
+  },
   "ease": {
     "Coat back left": 0.1,
     "Coat back right": 0.1,

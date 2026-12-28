@@ -1,6 +1,9 @@
 {
- "cover": 2.5,
+ "no_aux": ["Slate knot"],
+ "cover": 2.0,
+ "stress": {"overhead": 1.0},
  "ease": {
+  "Hide apron": 0.45,
   "Jacket skirt left": 0.3,
   "Jacket skirt right": 0.3
  },

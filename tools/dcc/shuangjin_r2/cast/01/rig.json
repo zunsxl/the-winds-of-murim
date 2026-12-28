@@ -3,5 +3,33 @@
     "Left shoulder pad": 0.2,
     "Right shoulder pad": 0.2
   },
-  "cover": 2.5
+  "cover": 2.5,
+  "tails": {
+    "Left load end": {
+      "on": [
+        "cloth",
+        "Equipment"
+      ],
+      "rounds": 12
+    },
+    "Left chest rope hitch": {
+      "on": [
+        "Equipment"
+      ],
+      "rounds": 0
+    },
+    "Right load end": {
+      "on": [
+        "cloth",
+        "Equipment"
+      ],
+      "rounds": 12
+    },
+    "Right chest rope hitch": {
+      "on": [
+        "Equipment"
+      ],
+      "rounds": 0
+    }
+  }
 }

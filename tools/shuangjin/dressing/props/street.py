@@ -36,27 +36,51 @@ def _(m):
     m.cylinder((-.6, .15, .46), (.6, .15, .46), .03, .03, 8, IRON, color=OUT)
     planks(m, (0, .1, .615), (.86, 1.6, .03), 6, "y", WORN, gap=.01, mats=(WORN, WORN, WORN, PALE, WORN, WORN), col=OUT)
     for y in (.8, .1, -.6):
-        m.beam((-.4, y, .57), (.4, y, .57), .05, .05, DARK, .006, OUT)
+        m.beam((-.4, y, .576), (.4, y, .576), .05, .056, DARK, .006, OUT)
     m.beam((0, -.75, .56), (0, -.95, 0), .05, .05, WORN, .006, OUT, up=(1, 0, 0))
     for s in (-1, 1):
         for y in (.86, -.66):
             m.beam((s * .4, y, .6), (s * .4, y, .9), .035, .035, WORN, .004, OUT, up=(0, 1, 0))
         m.beam((s * .4, .86, .88), (s * .4, -.66, .88), .03, .035, WORN, .004, OUT)
     rope(m, smooth([(-.4, .6, .9), (-.44, .5, .72), (-.42, .35, .62), (-.44, .2, .75), (-.4, .1, .9)], 5), .009, per=3)
+    # Oak axle boxes and iron keepers take the load under the shafts. A stretcher anchors the parking leg.
+    bearings = Prop("Handcart_Bearings")
+    bearings.box((0, -.685, .578), (.745, .083, .052), DARK, 0, .005, OUT)
+    bearings.box((0, -.73, .556), (.084, .128, .067), WORN, 0, .009, OUT)
+    for s in (-1, 1):
+        x = s * .353
+        bearings.box((x, .15, .504), (.103, .172, .152), DARK, 0, .011, OUT)
+        bearings.box((x, .15, .43), (.115, .187, .016), IRON, 0, .003, OUT)
+        for y in (.083, .217):
+            bearings.cylinder((x, y, .413), (x, y, .437), .013, .014, 7, IRON, color=OUT)
+        bearings.cylinder((s * .399, .15, .46), (s * .458, .15, .46), .049, .056, 12, WORN, color=OUT)
+        # Both ferrules follow the taper and the rise of the shaft.
+        grip = np.array([s * .34, -1.35, .62])
+        axis = np.array([-s * .01, -.27, .015])
+        for a, b in ((.15, .23), (.84, .92)):
+            bearings.cylinder(grip + a * axis, grip + b * axis, .0285 - .004 * a, .0285 - .004 * b, 10, DARK, color=(.1, .65, 0, 0))
+    m.merge(bearings)
     m.top(-.36, -.6, .36, .82, .632)
 
 
 @prop("Handcart_Loaded", S, hull=[((0, .1, .7), (1.2, 1.7, 1.4))], tone=OUT)
 def _(m):
-    """The same cart with four tea chests roped down, bound for the scales."""
+    """Two lower chests with a third spanning their cleats, bound for the scales."""
     REG["Handcart"]["fn"](m)
     m.tops = []
-    for y, z, a in ((.5, .632, 90), (-.02, .632, 90), (.24, 1.12, 88)):
+    for y, z, a in ((.5, .632, 90), (-.15, .632, 90), (.175, 1.12, 88)):
         q = Prop("q")
         q.rng, q.tone = m.rng, OUT
         tea_chest(q, b=0)
         m.merge(q, (0, y, z), a)
     rope(m, smooth([(-.42, .3, .62), (-.33, .28, 1.1), (-.26, .26, 1.63), (.26, .24, 1.63), (.33, .22, 1.1), (.42, .2, .62)], 5), .011, per=3)
+    for y in (-.036, .386):
+        m.box((0, y, 1.106), (.452, .065, .03), WORN, 0, .004, OUT)
+    # A crowned rubbing block prevents the tensioned rope from cutting the lid.
+    profile = ((-.271, 1.617), (-.195, 1.655), (-.104, 1.684), (0., 1.686),
+               (.104, 1.684), (.195, 1.655), (.271, 1.617))
+    m.sweep([(x, z - 1.58) for x, z in profile] + [(.271, 0.), (-.271, 0.)],
+            [(0, .208, 1.58), (0, .292, 1.58)], DARK, color=(.35, .58, 0, 0))
 
 
 @prop("Carry_Pole", S, tone=OUT)
@@ -252,6 +276,34 @@ def _(m):
     blind(m, 1.25, .42, roll=.055)
 
 
+def slats_rolled(m, W, R, axis, slats=16):
+    """The rolled part of a blind: slats side by side round the roll, each cut from its own length of cane, and the turns
+    inside showing at the ends. One closed skin would read as a single thick culm."""
+    turn = 2 * math.pi / slats
+    way = [(R * r * math.cos(turn * (i + t)), R * r * math.sin(turn * (i + t))) for i in range(slats) for t, r in ((.03, .955), (.27, .997), (.73, .997))]
+    n, wide = len(way), R * turn / 3
+    ring = np.array([[(x, a, axis(x) + b) for a, b in way] for x in (-W / 2, W / 2)])
+    cut = [(m.rng.uniform(0, 1.2), m.rng.uniform(0, 2.0), (.1 + .3 * m.rng.random(), .15, 0, .4)) for _ in range(slats)]
+    f, uv = [], []
+    for i in range(n):
+        j, k = (i + 1) % n, i // 3
+        u, v = cut[k][0] + wide * (i % 3), cut[k][1]
+        f.append((i, j, n + j, n + i))
+        uv.append(np.array([[u, v], [u + wide, v], [u + wide, v + W], [u, v + W]]))
+    m.add(ring.reshape(-1, 3), f, BAMBOO, uvs=uv, color=np.array([cut[i // 3][2] for i in range(n)] * 2))
+    for s, row in ((-1, ring[0]), (1, ring[1])):
+        c = np.array([s * W / 2, 0, axis(s * W / 2)])
+        inner = [c + (row[1::3] - c) * q - (s * d, 0, 0) for q, d in ((.80, .0), (.74, .007), (.40, .007), (.34, .0))]
+        v = np.vstack([row, *inner])
+        g = [(n + a * slats + i, n + a * slats + (i + 1) % slats, n + (a + 1) * slats + (i + 1) % slats, n + (a + 1) * slats + i) for a in range(3) for i in range(slats)]
+        for i in range(slats):
+            a, b, e, nx = 3 * i, 3 * i + 1, 3 * i + 2, (3 * i + 3) % n
+            g += [(a, b, n + i), (b, e, n + (i + 1) % slats, n + i), (e, nx, n + (i + 1) % slats)]
+        g.append(tuple(n + 3 * slats + i for i in range(slats)))
+        dark = np.vstack([np.tile((.2, .15, 0, .4), (n + slats, 1)), np.tile((.75, .0, 0, .8), (2 * slats, 1)), np.tile((.3, .1, 0, .6), (slats, 1))])
+        m.add(v, g if s > 0 else [q[::-1] for q in g], BAMBOO, color=dark)
+
+
 def blind(m, W, H, roll=0.0):
     n = int(H / .021)
     m.beam((-W / 2 - .03, 0, -.015), (W / 2 + .03, 0, -.015), .03, .03, BAMBOO, .004, OUT)
@@ -264,9 +316,10 @@ def blind(m, W, H, roll=0.0):
             cord(m, [(x, y, -.02), (x, y, -.036 - n * .021)], .0025, ROPE, 3)
     z = -.036 - n * .021
     if roll:
-        m.sweep([(roll * (1 + .06 * (i % 2)) * math.cos(a), roll * (1 + .06 * (i % 2)) * math.sin(a)) for i, a in enumerate(np.linspace(0, 6.283, 17)[:-1])], [(-W / 2, 0, z - roll), (W / 2, 0, z - roll - .03)], BAMBOO, color=OUT)
+        axis = lambda x: z - roll - .03 * (x / W + .5)  # rolled by hand, so one end hangs lower
+        slats_rolled(m, W, roll * 1.06, axis)
         for x in (-W * .4, W * .4):
-            torus(m, (x, 0, z - roll - .015), roll + .008, .005, ROPE, axis="x", n=12, k=4)
+            torus(m, (x, 0, axis(x)), roll * 1.06, .004, ROPE, axis="x", n=20, k=4)  # drawn tight: a loose one shades the end
     else:
         m.beam((-W / 2, 0, z), (W / 2, 0, z), .02, .035, WORN, .004, OUT)
 
@@ -305,6 +358,12 @@ def _(m):
         m.box((s * .36, 0, .4), (.07, .86, .07), WORN, 0, .008, OUT)
         for y in (-1, 1):
             m.beam((s * .42, y * .38, 0), (s * .36, y * .32, .37), .045, .045, WORN, .005, OUT, up=(1, 0, 0))
+    # The basket foot and the low ring of a drying tray sit on two flush crossrails.
+    # Their tenons pass through the side rails and end just proud of the outer face.
+    for side in (-1, 1):
+        m.box((0, side * .105, .416), (.662, .088, .038), WORN, 0, .004, (.24, .46, .01, 0))
+        for end in (-1, 1):
+            m.box((end * .355, side * .105, .415), (.086, .043, .022), WORN, 0, .002, (.49, .21, .01, 0))
     m.top(-.4, -.4, .4, .4, .435)
 
 
@@ -542,6 +601,13 @@ def _(m):
         weave(q, [(.17, 0), (.21, .1), (.2, .32), (.13, .42)], 14, 5, band=.022)
         weave(q, [(.12, .42), (.06, .3)], 10, 2, base=False, rim=0)
         m.merge(q, (x, y, z), a)
+    # Two bamboo runners bridge the open mouths of the bottom traps under the third pot.
+    for s in (-1, 1):
+        y = .067 * s
+        m.box((0, y, .421), (.928, .034, .025), BAMBOO, 0, .003, OUT)
+        for x in (-.217, .217):
+            cord(m, [(x, y - .023, .414), (x, y - .015, .435), (x - .005, y + .016, .435),
+                     (x - .005, y + .022, .416), (x, y, .402)], .005, CANE, 4)
 
 
 @prop("Rain_Barrel", S, hull="box", tone=OUT)

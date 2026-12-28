@@ -36,7 +36,7 @@ def shoe(m: Mesh, x, y, z, r, kind="drum", yaw=0.0):
     return .18
 
 
-def column(m: Mesh, x, y, z0, z1, r=.16, shoe_kind="drum", mat=DARK, hull=True, **kw):
+def column(m: Mesh, x, y, z0, z1, r=.16, shoe_kind="drum", mat=DARK, hull=True, *, shaft=sheet, **kw):
     """Round column with entasis on a stone shoe."""
     h = shoe(m, x, y, z0, r, kw.get("shoe", shoe_kind))
     z = np.array([0, .12, .45, 1.0, 1.7, 2.6, 3.6, 5, 7, 9]) + z0 + h
@@ -49,12 +49,12 @@ def column(m: Mesh, x, y, z0, z1, r=.16, shoe_kind="drum", mat=DARK, hull=True, 
     P = np.concatenate([P, P[:, :1]], 1)
     col = np.zeros((len(z), 15, 4))
     col[..., 0], col[..., 1] = .18, (.08 + .35 * np.exp(-((z - z0 - 1.15) / .5) ** 2))[:, None]
-    sheet(m, P, mat, col)
+    shaft(m, P, mat, col)
     if hull:
         m.hull_box((x, y, (z0 + z1) / 2), (r * 1.8, r * 1.8, z1 - z0), 0)
 
 
-def post(m: Mesh, x, y, z0, z1, s=.22, yaw=0.0, shoe_kind="square", mat=DARK, hull=False, **kw):
+def post(m: Mesh, x, y, z0, z1, s=.22, yaw=0.0, shoe_kind="square", mat=DARK, hull=False, *, shaft=sheet, **kw):
     """Square chamfered post."""
     h = shoe(m, x, y, z0, s * .5, kw.get("shoe", shoe_kind), yaw)
     z = np.array([0, .15, .5, 1.1, 1.8, 2.8, 4, 6]) + z0 + h
@@ -68,7 +68,7 @@ def post(m: Mesh, x, y, z0, z1, s=.22, yaw=0.0, shoe_kind="square", mat=DARK, hu
     P = np.stack([np.column_stack([q + [x, y] + lean * (v - z0), np.full(9, v)]) for v in z])
     col = np.zeros((len(z), 9, 4))
     col[..., 0], col[..., 1] = .18, (.10 + .25 * np.exp(-((z - z0 - 1.1) / .5) ** 2))[:, None]
-    sheet(m, P, mat, col)
+    shaft(m, P, mat, col)
     if hull:
         m.hull_box((x, y, (z0 + z1) / 2), (s, s, z1 - z0), yaw)
 
@@ -234,7 +234,23 @@ def paper_tone(m):
     return m.rng.random(), float(m.rng.random() < .4)
 
 
-def lattice(m: Mesh, x, y, z, w, h, yaw=0.0, pattern="grid", paper=True, skirt=0.0, mat=DARK, frame=.055, thick=.05, tilt=None, color=DRY, *, retainers=False, sheet_tone=None):
+def upright(m, centre, width, depth, levels, mat, color, bevel=.003, rotation=None):
+    """Chamfered vertical board, cut at the heights where hands and feet reach it."""
+    x, y, b = width / 2, depth / 2, bevel
+    edge = [(-x + b, -y), (x - b, -y), (x, -y + b), (x, y - b),
+            (x - b, y), (-x + b, y), (-x, y - b), (-x, -y + b)]
+    ring = np.array(edge + edge[:1])
+    p = np.stack(np.broadcast_arrays(ring[:, 0], ring[:, 1], np.array(levels)[:, None]), -1)
+    if rotation is not None:
+        p = p @ rotation.T
+    ids = sheet(m, p + centre, mat, color)
+    for start, sign in ((ids.start, -1), (ids.stop - len(ring), 1)):
+        m.faces.append(tuple(range(start, start + 8))[::sign])
+        m.fuv.append(ring[:-1][::sign])
+        m.fmat.append(m.slot(mat))
+
+
+def lattice(m: Mesh, x, y, z, w, h, yaw=0.0, pattern="grid", paper=True, skirt=0.0, mat=DARK, frame=.055, thick=.05, tilt=None, color=DRY, *, retainers=False, sheet_tone=None, grip=0):
     """Framed lattice light. x, y, z is the bottom centre on the panel's middle plane. skirt: height of a timber lower panel.
     sheet_tone: (dirt 0..1, 1 where nobody is home) of the paper. The material keeps a pane with 1 dark at night, so one window or door
     shares one pair, see paper_tone(). Without it the panel stands alone and draws its own."""
@@ -253,7 +269,18 @@ def lattice(m: Mesh, x, y, z, w, h, yaw=0.0, pattern="grid", paper=True, skirt=0
 
     k = frame / 2
     for s in (-1, 1):
-        bar(s * (w / 2 - k), 0, s * (w / 2 - k), h, frame, thick, 0, .006)
+        a = s * (w / 2 - k)
+        if s == grip:
+            # Only the leading stile carries the pull. One offset, like the
+            # uncut stile, keeps the lattice and any patched paper unchanged.
+            cuts = [q - z for q in (.145, .42, .78, .95, 1.07, 1.24, 1.43) if z + .06 < q < z + h - .06]
+            upright(m, at(a, 0), frame, thick, [0, *cuts, h], mat, color, .006, rot)
+            dz = m.v[-1][:, 2]
+            touch = np.exp(-((dz - 1.07) / .176) ** 2)
+            m.c[-1][:, 0] -= .12 * touch
+            m.c[-1][:, 1] += .40 * touch + .28 * np.exp(-((dz - .17) / .12) ** 2)
+        else:
+            bar(a, 0, a, h, frame, thick, 0, .006)
     for b in [k, h - k] + ([skirt] if skirt else []):
         bar(-w / 2 + frame, b, w / 2 - frame, b, frame, thick * .92, 0, .006)
     if skirt:
@@ -391,7 +418,7 @@ def _tread(m, c, w, dep, thick, yaw, mat, wear, color, solid=False):
     P = np.stack([np.stack([xs, np.full(7, a), b - dip * (1 if j > 1 else .4)], 1) for j, (a, b) in enumerate(prof)])
     col = np.tile(np.asarray(color, float), (5, 7, 1))
     col[..., 1] = np.clip(.12 + dip / max(wear, 1e-6) * .75 * np.array([.1, .7, 1, 1, .45])[:, None], 0, 1)
-    sheet(m, P @ r.T + np.asarray(c), mat, col, np.stack(np.broadcast_arrays(np.cumsum([0, thick, .02, .02, dep])[:, None], xs[None, :]), -1))
+    ids = sheet(m, P @ r.T + np.asarray(c), mat, col, np.stack(np.broadcast_arrays(np.cumsum([0, thick, .02, .02, dep])[:, None], xs[None, :]), -1))
     for s in (-1, 1):
         q = np.array([[s * w / 2, prof[k][0], prof[k][1]] for k in range(5)] + [[s * w / 2, dep, -thick]]) @ r.T + np.asarray(c)
         m.add(q, [tuple(range(6))[::1 if s < 0 else -1]], mat, color=color)
@@ -399,23 +426,31 @@ def _tread(m, c, w, dep, thick, yaw, mat, wear, color, solid=False):
         k = w / 2
         v = np.array([[-k, 0, -thick], [k, 0, -thick], [k, dep, -thick], [-k, dep, -thick], [-k, dep, 0], [k, dep, 0]]) @ r.T + np.asarray(c)
         m.add(v, [(3, 2, 1, 0), (2, 3, 4, 5)], mat, color=color)
+    return ids
 
 
-def stair(m: Mesh, x, y, z0, z1, yaw=0.0, w=2.0, going=.26, rise=.175, mat=DARK, closed=True, rail="", hull=True):
-    """Timber flight. x, y middle of the foot, climbs toward local +y. rail: any of 'L' 'R' seen going up. Returns its run."""
+def stair(m: Mesh, x, y, z0, z1, yaw=0.0, w=2.0, going=.26, rise=.175, mat=DARK, closed=True, rail="", hull=True, *, joints=None):
+    """Timber flight. x, y middle of the foot, climbs toward local +y. rail: any of 'L' 'R' seen going up. Returns its run.
+    If supplied, joints collects the vertex ranges for each tread and the riser standing on its back edge."""
     n = max(1, round((z1 - z0) / rise))
     h, r = (z1 - z0) / n, rz(yaw)
     if h > MAX_RISE + 1e-9:
         raise ValueError(f"Timber stair needs more than {n} risers for {z1 - z0:g} m")
     run = going * (n - 1)
     at = lambda a, b, c: np.array([x, y, z0], float) + r @ np.array([a, b, c], float)
+    previous = None
     for i in range(n - 1):
         # Ease out the worn hollow before the landing. Each next tread can
         # recover only the headroom left by this rise, including board lift.
         wear = min(.010, max(0.0, (n - i - 1) * (MAX_RISE - h - .0001) - BOARD_LIFT))
-        _tread(m, at(0, i * going - .028, (i + 1) * h), w - .1, going + .05, .045, yaw, WORN, wear, (.2, 0, 0, 1))
-        m.box(at(0, i * going + .012, (i + .5) * h - .02), (w - .1, .018, h - .03), mat, yaw, 0, (.35, .1, 0, 1))
-    m.box(at(0, run + .012, (n - .5) * h - .03), (w - .1, .018, h - .04), mat, yaw, 0, (.35, .1, 0, 1))
+        tread = _tread(m, at(0, i * going - .028, (i + 1) * h), w - .1, going + .05, .045, yaw, WORN, wear, (.2, 0, 0, 1))
+        riser = m.box(at(0, i * going + .012, (i + .5) * h - .02), (w - .1, .018, h - .03), mat, yaw, 0, (.35, .1, 0, 1))
+        if joints is not None and previous is not None:
+            joints.append((previous, riser))
+        previous = tread
+    last = m.box(at(0, run + .012, (n - .5) * h - .03), (w - .1, .018, h - .04), mat, yaw, 0, (.35, .1, 0, 1))
+    if joints is not None and previous is not None:
+        joints.append((previous, last))
     slope = h / going
     for s in (-1, 1):
         poly = [(-.06, 0), (.16, 0), (run + going * .4, run * slope - .02), (run + going * .4, run * slope + h + .0), (run + .0, run * slope + h + .06), (-.06, h + .06)]
@@ -644,7 +679,7 @@ def gable_infill(m: Mesh, roof, gable, z0=None, out="plaster", inn="plaster", th
                 m.beam(pt(q(s), zc), pt(q(1 - s), zc), .075, .17, DARK, .01, DRY)
 
 
-def counter(m: Mesh, p0, p1, z=0.0, h=.95, depth=.62, mat=DARK, hull=True):
+def counter(m: Mesh, p0, p1, z=0.0, h=.95, depth=.62, mat=DARK, hull=True, *, dressed=False):
     """Sales counter between two posts. The customer stands on the right of p0 -> p1. Cabinet and slab are let into the posts."""
     p0, p1 = np.asarray(p0, float)[:2], np.asarray(p1, float)[:2]
     L = float(np.linalg.norm(p1 - p0))
@@ -660,7 +695,14 @@ def counter(m: Mesh, p0, p1, z=0.0, h=.95, depth=.62, mat=DARK, hull=True):
     col = np.zeros(P.shape[:2] + (4,))
     col[..., 0], col[..., 1], col[..., 3] = .15, .55, 1
     col[1:3, 1:-1, 1] = .9
-    sheet(m, P @ r.T + [mid[0], mid[1], z], WORN, col)
+    uv = None
+    if dressed:
+        # Run the grain along the long board and roll the texture over its lip.
+        u = np.vstack([np.zeros(len(xs)), np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=2), axis=0)])
+        uv = np.stack([-u, P[..., 0]], -1)
+        col[..., 0] = np.array([.42, .19, .11, .17, .16, .22, .41])[:, None]
+        col[..., 1] = .10 + np.outer([.15, .76, .93, .66, .86, .38, .12], [.16, .58, 1, .57, .88, .39, .18])
+    sheet(m, P @ r.T + [mid[0], mid[1], z], WORN, col, uv)
     m.box((mid[0], mid[1], z + h - .036), (L + .076, depth - .004, .05), WORN, yaw, .004, (.2, .4, 0, 1))
     m.box((mid[0], mid[1], z + (h - .06) / 2), (L + .05, depth - .16, h - .06), mat, yaw, .008, (.3, .1, 0, 1))
     c = mid + n * (depth / 2 - .072)

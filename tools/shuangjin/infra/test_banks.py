@@ -45,5 +45,21 @@ class QuayStairTests(unittest.TestCase):
         np.testing.assert_allclose(cap[beyond], quay.top(u[beyond]))
 
 
+    def test_grit_behind_the_quay_stones_meets_the_paved_grit_and_never_the_top(self):
+        quay = self.runs[10]
+        top = quay.top
+        m = kit.Mesh("bed")
+        banks.bedding(m, quay, top, 0., quay.len, 350)
+        p = np.vstack(m.v)
+        self.assertEqual(m.slots, ["Gravel"])
+        n = np.array([np.cross(p[f[1]] - p[f[0]], p[f[2]] - p[f[0]]) for f in m.faces])
+        flat = p.reshape(8, -1, 3)[1:-1]
+        u = np.linspace(0., quay.len, flat.shape[1])
+        below = np.array([float(top(a)) for a in u]) - flat[:, :, 2]
+        self.assertGreater(below.min(), .005)  # no lip to trip on, no grit on the stones
+        self.assertLess(below.max(), .050)
+        self.assertGreater(n[:, 2].min(), -1e-9)  # faces up
+
+
 if __name__ == "__main__":
     unittest.main()

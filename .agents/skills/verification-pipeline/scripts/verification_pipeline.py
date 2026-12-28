@@ -499,6 +499,34 @@ def _timeout_test_impact_gate(seconds: int) -> dict[str, Any]:
     }
 
 
+def _load_coverage_summary(cov_dir: Path) -> dict[str, Any] | None:
+    summary_path = cov_dir / "coverage-summary.json"
+    if not summary_path.is_file():
+        return None
+    try:
+        data = state_mod.load_json(summary_path)
+    except (OSError, ValueError, json.JSONDecodeError):
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def _clear_stale_coverage_summary(cov_dir: Path) -> None:
+    try:
+        (cov_dir / "coverage-summary.json").unlink(missing_ok=True)
+    except OSError:
+        return
+
+
+def _ti3_passed(ti_gate: dict[str, Any]) -> bool:
+    checks = ti_gate.get("checks")
+    if not isinstance(checks, list):
+        return False
+    return any(
+        isinstance(ch, dict) and ch.get("check_id") == "TI-3" and ch.get("status") == "PASS"
+        for ch in checks
+    )
+
+
 def run_gates(
     pipe: Verification,
     repo: Path,
@@ -506,7 +534,7 @@ def run_gates(
     *,
     timeout_sec: int | None = None,
 ) -> dict[str, Any]:
-    """Run all static/data gates first (preserving results) then impacted tests under one shared deadline."""
+    """Run all static/data gates first (preserving results) then nightly-tier impacted tests with report-only coverage."""
     started = time.monotonic()
     limit = timeout_sec if timeout_sec is not None else pipe.timeouts["gatesMinutes"] * 60
     deadline = started + limit
@@ -516,18 +544,29 @@ def run_gates(
         cache_dir=cache_dir, timeout_sec=limit,
     )
     remaining = int(deadline - time.monotonic())
+    cov_dir = Path(run["runDir"]) / "coverage"
+    _clear_stale_coverage_summary(cov_dir)
+    ti_args = ["--base", run["baseSha"], "--head", "HEAD", "--tier", "nightly", "--coverage", "--coverage-out", str(cov_dir)]
+    trusted_rc = flow.TRUSTED_ROOT / ".coveragerc"
+    if trusted_rc.is_file():
+        ti_args.extend(["--coverage-config", str(trusted_rc)])
     if remaining < 15:
         ti_gate = _timeout_test_impact_gate(limit)
     else:
         try:
             ti_gate = flow.run_gate_runner(
-                repo, ["test-impact"], "--base", run["baseSha"], "--head", "HEAD",
+                repo, ["test-impact"], *ti_args,
                 cache_dir=cache_dir, timeout_sec=remaining,
             )["gates"][0]
         except subprocess.TimeoutExpired:
             ti_gate = _timeout_test_impact_gate(remaining)
     payload = {"gates": [*static_payload["gates"], ti_gate]}
-    return _format_gates_result(pipe, repo, payload, time.monotonic() - started)
+    result = _format_gates_result(pipe, repo, payload, time.monotonic() - started)
+    if _ti3_passed(ti_gate):
+        cov_summary = _load_coverage_summary(cov_dir)
+        if cov_summary is not None:
+            result["coverage"] = cov_summary
+    return result
 
 
 def _merge_test_impact_reports(reports: list[dict[str, Any]]) -> dict[str, Any]:
@@ -595,7 +634,7 @@ def run_scoped_reverify_gates(pipe: Verification, repo: Path, run: dict[str, Any
         else:
             try:
                 diff_ti = flow.run_gate_runner(
-                    repo, ["test-impact"], "--base", run["headSha"], "--head", "HEAD",
+                    repo, ["test-impact"], "--base", run["headSha"], "--head", "HEAD", "--tier", "nightly",
                     cache_dir=cache_dir, timeout_sec=remaining,
                 )["gates"][0]
                 ti_reports.append(diff_ti)
@@ -617,7 +656,7 @@ def run_scoped_reverify_gates(pipe: Verification, repo: Path, run: dict[str, Any
         else:
             try:
                 rerun_ti = flow.run_gate_runner(
-                    repo, ["test-impact"], "--paths", *remaining_failed,
+                    repo, ["test-impact"], "--paths", *remaining_failed, "--tier", "nightly",
                     cache_dir=cache_dir, timeout_sec=remaining,
                 )["gates"][0]
                 ti_reports.append(rerun_ti)
@@ -1358,7 +1397,7 @@ def fast_fail_edits(pipe: Verification, repo: Path, run: dict[str, Any], touched
     if not problems:
         try:
             ti_payload = flow.run_gate_runner(
-                repo, ["test-impact"], "--paths", *existing,
+                repo, ["test-impact"], "--paths", *existing, "--tier", "nightly",
                 cache_dir=cache_dir, timeout_sec=limit,
             )
         except subprocess.TimeoutExpired:

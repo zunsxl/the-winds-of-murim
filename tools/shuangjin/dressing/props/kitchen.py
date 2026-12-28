@@ -444,13 +444,30 @@ def _(m):
     m.lathe([(.02, .03), (.024, .05), (.01, .07), (.009, .36), (.014, .38), (.001, .4)], (0, 0, 0), BRONZE, 10, HAND)
     m.cylinder((-.2, 0, .325), (.2, 0, .395), .006, .006, 7, BRONZE, color=HAND)
     for x, z in ((-.2, .325), (.2, .395)):
+        torus(m, (x, 0, z - .008), .0068, .002, BRONZE, axis="y", n=12, k=5, col=HAND)
         for k in range(3):
             a = 2 * math.pi * k / 3
-            cord(m, [(x, 0, z), (x + .07 * math.cos(a), .07 * math.sin(a), z - .24)], .0012, BRONZE, 3)
+            cord(m, [(x, 0, z - .0145), (x + .075 * math.cos(a), .075 * math.sin(a), z - .238)], .0017, BRONZE, 5)
         pot(m, [(.02, 0), (.055, .006), (.078, .022)], (x, 0, z - .26), BRONZE, .002, 14, 2)
-    m.box((-.2, 0, .098), (.06, .05, .05), PLAIN, 12, .004, IN)
+        torus(m, (x, 0, z - .238), .075, .002, BRONZE, n=24, k=5, col=HAND)
+    m.box((-.2, 0, .092), (.06, .05, .05), PLAIN, 12, .007, IN)
+    # The fold is tucked under a narrow binding. Its underside bears on the left pan.
+    m.box((-.2, 0, .117), (.047, .016, .004), PLAIN, 12, .001, (.18, .38, 0, 1))
+    m.box((-.2, 0, .094), (.003, .052, .053), DARK, 12, .001, HAND)
     for i, r in enumerate((.02, .016, .013, .01)):
         m.lathe([(r, 0), (r, r * 1.5), (r * .4, r * 1.7), (r * .5, r * 2.2), (.001, r * 2.3)], (.25 + .0 * i, -.09 + .05 * i, 0), BRONZE, 9, HAND)
+    m.lathe([(.039, .029), (.038, .034), (.029, .038), (.025, .053), (.018, .061)], (0, 0, 0), BRONZE, 16, HAND)
+    # A transverse pin sits in the fork above the column. The pointer hangs just clear of the front of the scale.
+    m.cylinder((0, -.014, .36), (0, .014, .36), .005, .005, 8, BRONZE, caps=False, color=HAND)
+    for s in (-1, 1):
+        m.beam((0, s * .005, .304), (0, s * .014, .36), .015, .008, BRONZE, .002, HAND, up=(0, 1, 0))
+        m.cylinder((0, s * .011, .36), (0, s * .02, .36), .018, .014, 14, BRONZE, color=HAND)
+        m.cylinder((0, s * .02, .36), (0, s * .024, .36), .0075, .006, 10, DARK, color=HAND)
+        m.box((s * .11, 0, .034), (.016, .122, .014), BRONZE, 0, .003, HAND)
+    m.cylinder((0, -.02, .36), (.019, -.024, .25), .004, .001, 8, BRONZE, color=HAND)
+    m.box((0, -.011, .258), (.078, .016, .023), DARK, 0, .003, IN)
+    for i in range(-3, 4):
+        m.box((i * .01, -.019, .26), (.002, .002, .017 if not i else .009), BRONZE, 0, 0, HAND)
 
 
 @prop("Grain_Measures", T)

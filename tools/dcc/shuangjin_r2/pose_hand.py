@@ -94,6 +94,12 @@ GRIPS = {
                   'pinky': (-22, -4, -2, -7), 'thumb': (6, 0, 4, 6)},
         'last': {'index': (30, 34, 20, 3), 'middle': (30, 34, 20, 0), 'ring': (30, 34, 20, -3),
                  'pinky': (30, 34, 20, -7)}},
+    # A raised rim. The palm slopes down, four fingers lift the base and the thumb curls down over the brass.
+    'tray': {
+        'at': (1.4943, -.3146, .5004), 'axis': (-.2331, .3126, .9209), 'front': (.932, -.1985, .3033), 'seat': None,
+        'wrap': {'index': ((-16, 1, 2, 4), (1, 4, 3, 4)), 'middle': ((-11, 2, 2, 1), (7, 5, 4, 1)),
+                 'ring': ((-7, 3, 2, -2), (11, 6, 4, -2)), 'pinky': ((-2, 4, 2, -6), (15, 7, 5, -6)),
+                 'thumb': ((23, -22, 9, 18), (31, -18, 14, 18), .0004)}},
     # A strap or rope on the bent fingers, thumb over it.
     'hook': {
         'at': (1.2, 0., .42), 'axis': (0., 1., 0.), 'seat': (0., 0., -1.), 'against': ('index_01', 'middle_01', 'ring_01'),
@@ -210,6 +216,38 @@ class Shape:
 
     def moved(self, m):
         return Shape(self.skin, None, m @ self.m)
+
+
+def tray_field(parts):
+    """Keep the hollow inside the lip and the narrow brass rim where the thumbs come down."""
+    points, triangles = [], []
+    for part in parts:
+        if part.name in ('Tray', 'Tray rim'):
+            start = len(points)
+            points.extend(part.verts)
+            for face in part.faces:
+                triangles.extend((start + face[0], start + a, start + b) for a, b in zip(face[1:], face[2:]))
+    return Shape(np.asarray(points, 'd'), np.asarray(triangles, 'i'))
+
+
+def tray_support(skin, field):
+    """Check each hand, including the one supporting a tray bound to the other wrist."""
+    v = (skin.posed() - field.m[:3, 3]) @ field.m[:3, :3]
+    # A sloping thumb triangle can nick the brass even when its corners clear it.
+    if field.skin.tree.overlap(Surface(v, skin.triangles).tree):
+        raise ValueError(f'Hand {skin.tail} cuts through the tray')
+    d = field.skin.distance(v)
+    z = field.skin.points[:, 2]
+    above, below = v[:, 2] >= z.max(), v[:, 2] <= z.min()
+    gaps = {}
+    for digit in DIGITS:
+        tip = skin.part(digit + '_03')
+        side = above if digit == 'thumb' else below
+        gaps[digit] = float(d[tip][side[tip]].min(initial=field.skin.reach))
+    mm = {digit: round(1000. * value, 3) for digit, value in gaps.items()}
+    if d.min() < 0. or gaps['thumb'] > .0008 or sum(gaps[k] <= .0008 for k in DIGITS[1:]) < 3:
+        raise ValueError(f'Tray grip {skin.tail} needs a thumb over the rim and three fingers beneath the base, gaps in mm {mm}')
+    return mm
 
 
 class Union:

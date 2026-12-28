@@ -441,6 +441,153 @@
    ]
   },
   {
+   "kind": "press",
+   "region": "arm",
+   "side": "l",
+   "low": -0.04,
+   "high": 0.25,
+   "depth": 0.011,
+   "soft": 0.03,
+   "passes": 3
+  },
+  {
+   "kind": "press",
+   "region": "arm",
+   "side": "r",
+   "low": -0.04,
+   "high": 0.25,
+   "depth": 0.011,
+   "soft": 0.03,
+   "passes": 3
+  },
+  {
+   "kind": "hair_off",
+   "below": 1.386,
+   "grow": 3,
+   "passes": 240,
+   "sink": 0.004
+  },
+  {
+   "kind": "shell",
+   "name": "Field jacket",
+   "low": 0.975,
+   "sleeves": 0.332,
+   "neck": [
+    0.066,
+    0.012
+   ],
+   "rise": [
+    0.025,
+    0.026
+   ],
+   "edge": 0.009,
+   "even": 10,
+   "passes": 22,
+   "opening": [
+    [
+     1.19,
+     0.01,
+     0.01
+    ],
+    [
+     1.2,
+     0.003,
+     0.014
+    ],
+    [
+     1.25,
+     -0.036,
+     0.04
+    ],
+    [
+     1.29,
+     -0.058,
+     0.054
+    ],
+    [
+     1.33,
+     -0.067,
+     0.063
+    ],
+    [
+     1.42,
+     -0.069,
+     0.066
+    ]
+   ],
+   "ease": 0.003,
+   "sleeve_ease": 0.003,
+   "thick": 0.0034,
+   "colour": "3B4230",
+   "tile": "Hemp",
+   "wrinkle": 0.002,
+   "fade": "4C4F40",
+   "wear": 0.45,
+   "tidy": true,
+   "creases": [
+    0.013,
+    {
+     "pitch": 0.055,
+     "base": 0.25,
+     "elbow": 5,
+     "crook": 0.03,
+     "outside": 0.1,
+     "cuff": [
+      0.332,
+      9
+     ]
+    }
+   ],
+   "seed": 63
+  },
+  {
+   "kind": "collar",
+   "name": "Jacket collar",
+   "on": "Field jacket",
+   "to": [
+    [
+     "front",
+     -0.035,
+     1.15
+    ],
+    [
+     "front",
+     -0.075,
+     1.09
+    ],
+    [
+     "front",
+     -0.082,
+     1.06
+    ]
+   ],
+   "wide": 0.048,
+   "columns": 6,
+   "spacing": 0.012,
+   "tuck": 0.03,
+   "colour": "343A2B",
+   "tile": "Hemp",
+   "wear": 0.4
+  },
+  {
+   "kind": "piping",
+   "name": "Left sleeve hem",
+   "on": "Field jacket",
+   "part": "arm_l",
+   "radius": 0.0036,
+   "colour": "343A2B",
+   "tile": "Hemp"
+  },
+  {
+   "kind": "piping",
+   "name": "Right sleeve hem",
+   "on": "Field jacket",
+   "part": "arm_r",
+   "radius": 0.0036,
+   "colour": "343A2B",
+   "tile": "Hemp"
+  },
+  {
    "kind": "sash",
    "name": "Sash",
    "hold": 0.005,
@@ -567,6 +714,9 @@
   {
    "kind": "rope",
    "name": "Right load rope",
+   "spacing": 0.013,
+   "gap": 0.00065,
+   "calm": 0.0,
    "points": [
     [
      "prop",
@@ -584,7 +734,7 @@
     ],
     [
      "top",
-     -0.115,
+     -0.137,
      0.01
     ],
     [
@@ -616,7 +766,7 @@
    "points": [
     [
      "front",
-     0.108,
+     0.116,
      1.165
     ],
     [
@@ -626,7 +776,7 @@
     ],
     [
      "front",
-     -0.108,
+     -0.116,
      1.165
     ]
    ],
@@ -704,6 +854,557 @@
    "much": 0.015,
    "inner": 1.0,
    "front": 0.0
+  },
+  {
+   "kind": "aside"
+  },
+  {
+   "kind": "strap",
+   "name": "Inner collar",
+   "points": [
+    [
+     "neck",
+     -88,
+     1.29
+    ],
+    [
+     "neck",
+     -104,
+     1.313
+    ],
+    [
+     "neck",
+     -126,
+     1.335
+    ],
+    [
+     "neck",
+     -155,
+     1.348
+    ],
+    [
+     "neck",
+     180,
+     1.352
+    ],
+    [
+     "neck",
+     155,
+     1.348
+    ],
+    [
+     "neck",
+     126,
+     1.335
+    ],
+    [
+     "neck",
+     104,
+     1.313
+    ],
+    [
+     "neck",
+     88,
+     1.29
+    ]
+   ],
+   "wide": 0.043,
+   "thick": 0.0024,
+   "gap": 0.0012,
+   "spacing": 0.009,
+   "columns": 5,
+   "tile": "Linen",
+   "colour": "6E6656",
+   "zone": "neck",
+   "hold": true,
+   "calm": 1.0,
+   "wear": 0.2,
+   "seed": 120
+  },
+  {
+   "kind": "back_on"
+  },
+  {
+   "kind": "slip",
+   "name": "Inner collar",
+   "on": [
+    "Jacket collar",
+    "Field jacket"
+   ],
+   "keep": 0.05,
+   "whole": true
+  },
+  {
+   "kind": "hair_on",
+   "over": "Field jacket",
+   "flat": -0.03
+  },
+  {
+   "kind": "pulled",
+   "name": "Field jacket",
+   "along": [
+    "Left sleeve hem",
+    "Right sleeve hem"
+   ],
+   "over": [
+    "Left load rope",
+    "Right load rope",
+    "Chest tie",
+    "Sash"
+   ],
+   "most": 0.02,
+   "pulls": [
+    {
+     "at": [
+      0.14,
+      0.08,
+      1.185
+     ],
+     "to": [
+      -0.01,
+      0.11,
+      1.27
+     ],
+     "count": 3,
+     "base": 0.05,
+     "spread": 0.14,
+     "high": 0.0153,
+     "wide": 0.014,
+     "seed": 3
+    },
+    {
+     "at": [
+      -0.14,
+      0.08,
+      1.185
+     ],
+     "to": [
+      0.01,
+      0.11,
+      1.27
+     ],
+     "count": 3,
+     "base": 0.05,
+     "spread": 0.14,
+     "high": 0.0153,
+     "wide": 0.014,
+     "seed": 53
+    },
+    {
+     "at": [
+      0,
+      0.085,
+      1.09
+     ],
+     "to": [
+      0.01,
+      0.107,
+      1.21
+     ],
+     "count": 5,
+     "base": 0.18,
+     "spread": 0.2,
+     "high": 0.0117,
+     "wide": 0.012,
+     "seed": 8
+    },
+    {
+     "at": [
+      0.095,
+      0.115,
+      1.17
+     ],
+     "to": [
+      0.02,
+      0.11,
+      1.115
+     ],
+     "count": 2,
+     "base": 0.03,
+     "spread": 0.05,
+     "high": 0.0099,
+     "wide": 0.011,
+     "seed": 12
+    },
+    {
+     "at": [
+      -0.095,
+      0.115,
+      1.17
+     ],
+     "to": [
+      -0.02,
+      0.11,
+      1.115
+     ],
+     "count": 2,
+     "base": 0.03,
+     "spread": 0.05,
+     "high": 0.0099,
+     "wide": 0.011,
+     "seed": 62
+    },
+    {
+     "at": [
+      0.18,
+      0.05,
+      1.19
+     ],
+     "to": [
+      0.34,
+      0.05,
+      1.24
+     ],
+     "count": 3,
+     "base": 0.03,
+     "spread": 0.12,
+     "high": 0.0153,
+     "wide": 0.014,
+     "seed": 21
+    },
+    {
+     "at": [
+      -0.18,
+      0.05,
+      1.19
+     ],
+     "to": [
+      -0.34,
+      0.05,
+      1.24
+     ],
+     "count": 3,
+     "base": 0.03,
+     "spread": 0.12,
+     "high": 0.0153,
+     "wide": 0.014,
+     "seed": 71
+    },
+    {
+     "at": [
+      0.18,
+      -0.05,
+      1.19
+     ],
+     "to": [
+      0.34,
+      -0.06,
+      1.22
+     ],
+     "count": 3,
+     "base": 0.03,
+     "spread": 0.12,
+     "high": 0.0144,
+     "wide": 0.014,
+     "seed": 23
+    },
+    {
+     "at": [
+      -0.18,
+      -0.05,
+      1.19
+     ],
+     "to": [
+      -0.34,
+      -0.06,
+      1.22
+     ],
+     "count": 3,
+     "base": 0.03,
+     "spread": 0.12,
+     "high": 0.0144,
+     "wide": 0.014,
+     "seed": 73
+    },
+    {
+     "at": [
+      0.385,
+      -0.07,
+      1.18
+     ],
+     "to": [
+      0.33,
+      0.02,
+      1.26
+     ],
+     "count": 4,
+     "base": 0.07,
+     "spread": 0.13,
+     "high": 0.0144,
+     "wide": 0.012,
+     "seed": 31
+    },
+    {
+     "at": [
+      -0.385,
+      -0.07,
+      1.18
+     ],
+     "to": [
+      -0.33,
+      0.02,
+      1.26
+     ],
+     "count": 4,
+     "base": 0.07,
+     "spread": 0.13,
+     "high": 0.0144,
+     "wide": 0.012,
+     "seed": 81
+    },
+    {
+     "at": [
+      0.385,
+      -0.07,
+      1.15
+     ],
+     "to": [
+      0.34,
+      0.03,
+      1.09
+     ],
+     "count": 4,
+     "base": 0.07,
+     "spread": 0.13,
+     "high": 0.0144,
+     "wide": 0.012,
+     "seed": 33
+    },
+    {
+     "at": [
+      -0.385,
+      -0.07,
+      1.15
+     ],
+     "to": [
+      -0.34,
+      0.03,
+      1.09
+     ],
+     "count": 4,
+     "base": 0.07,
+     "spread": 0.13,
+     "high": 0.0144,
+     "wide": 0.012,
+     "seed": 83
+    },
+    {
+     "at": [
+      0.2,
+      0.03,
+      1.32
+     ],
+     "to": [
+      0.36,
+      -0.05,
+      1.21
+     ],
+     "count": 2,
+     "base": 0.05,
+     "spread": 0.06,
+     "high": 0.0117,
+     "wide": 0.015,
+     "seed": 35
+    },
+    {
+     "at": [
+      -0.2,
+      0.03,
+      1.32
+     ],
+     "to": [
+      -0.36,
+      -0.05,
+      1.21
+     ],
+     "count": 2,
+     "base": 0.05,
+     "spread": 0.06,
+     "high": 0.0117,
+     "wide": 0.015,
+     "seed": 85
+    },
+    {
+     "at": [
+      0.11,
+      -0.1,
+      1.1
+     ],
+     "to": [
+      0.12,
+      -0.09,
+      1.22
+     ],
+     "count": 3,
+     "base": 0.07,
+     "spread": 0.09,
+     "high": 0.0108,
+     "wide": 0.012,
+     "seed": 25
+    },
+    {
+     "at": [
+      -0.11,
+      -0.1,
+      1.1
+     ],
+     "to": [
+      -0.12,
+      -0.09,
+      1.22
+     ],
+     "count": 3,
+     "base": 0.07,
+     "spread": 0.09,
+     "high": 0.0108,
+     "wide": 0.012,
+     "seed": 75
+    },
+    {
+     "at": [
+      0.09,
+      -0.11,
+      1.29
+     ],
+     "to": [
+      0.13,
+      -0.07,
+      1.2
+     ],
+     "count": 2,
+     "base": 0.03,
+     "spread": 0.05,
+     "high": 0.009,
+     "wide": 0.011,
+     "seed": 27
+    },
+    {
+     "at": [
+      -0.09,
+      -0.11,
+      1.29
+     ],
+     "to": [
+      -0.13,
+      -0.07,
+      1.2
+     ],
+     "count": 2,
+     "base": 0.03,
+     "spread": 0.05,
+     "high": 0.009,
+     "wide": 0.011,
+     "seed": 77
+    }
+   ],
+   "shade": 0.4,
+   "still": [
+    "Jacket collar"
+   ]
+  },
+  {
+   "kind": "settle",
+   "on": [
+    "Field jacket"
+   ],
+   "arms": true,
+   "reach": 0.014,
+   "gap": 0.002
+  },
+  {
+   "kind": "order",
+   "names": [
+    "Work apron"
+   ],
+   "on": [
+    "Jacket skirt left front",
+    "Jacket skirt right front"
+   ],
+   "gap": 0.004,
+   "along": [
+    "Work apron fray",
+    "Apron patch",
+    "Apron patch stitches",
+    "Apron corner patch",
+    "Apron corner patch stitches"
+   ]
+  },
+  {
+   "kind": "order",
+   "names": [
+    "Sash knot tail 1",
+    "Sash knot tail 2"
+   ],
+   "on": [
+    "Work apron",
+    "Jacket skirt left front"
+   ],
+   "gap": 0.005,
+   "along": [
+    "Sash knot tail 1 fray",
+    "Sash knot tail 2 fray"
+   ]
+  },
+  {
+   "kind": "order",
+   "names": [
+    "Jacket skirt right front",
+    "Jacket skirt left front",
+    "Jacket skirt left back",
+    "Jacket skirt right back",
+    "Work apron"
+   ],
+   "on": [
+    "Sash"
+   ],
+   "inward": true,
+   "gap": 0.004,
+   "below": 0.05
+  },
+  {
+   "kind": "settle",
+   "on": [
+    "Jacket skirt left front",
+    "Jacket skirt right front",
+    "Jacket skirt left back",
+    "Jacket skirt right back"
+   ],
+   "reach": 0.02,
+   "gap": 0.002
+  },
+  {
+   "kind": "lay_sleeves",
+   "name": "Field jacket"
+  },
+  {
+   "kind": "unwind",
+   "name": "Field jacket",
+   "at": [-0.29, 0.022, 1.14]
+  },
+  {
+   "kind": "unwind",
+   "name": "Field jacket",
+   "at": [0.29, 0.02, 1.14]
+  },
+  {
+   "kind": "even_weave",
+   "name": "Field jacket"
+  },
+  {
+   "kind": "cuff_ring",
+   "name": "cuff hem l",
+   "side": "l",
+   "at": [
+    0.4979,
+    -0.053,
+    1.1345
+   ],
+   "up": [
+    -0.8462,
+    0.379,
+    0.3745
+   ],
+   "colour": "7C735F"
   }
  ],
  "strip": [

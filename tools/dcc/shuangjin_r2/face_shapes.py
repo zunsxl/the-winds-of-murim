@@ -216,7 +216,8 @@ class Face:
     def blink(self, side):
         edge, partner, across = self.rim_gap(side)
         upper = np.arange(fe.COUNT) <= fe.SPAN
-        margin = across*np.where(upper, .89, .13)[:, None]
+        meet = self.work.settings.get('blink_corner', 0.)*step(.26, .025, fe.T)
+        margin = across*(np.where(upper, .89, .13) + meet)[:, None]
         out = self.lid(side, margin, swell=.45)
         # Near the temple the skin lies deeper than the globe. A closed lid has to pass over it.
         eye, (rim, _, gap) = self.eyes[side], self.space[side]

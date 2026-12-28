@@ -623,12 +623,14 @@ class TestImpactGateTests(unittest.TestCase):
         self.assertEqual(
             agents_targets,
             [
+                ".agents/skills/release-pipeline/scripts/test_release_pipeline_cov.py",
                 ".agents/skills/release-pipeline/scripts/test_release_pipeline_flow.py",
                 ".agents/skills/release-pipeline/scripts/test_release_pipeline_gates.py",
                 ".agents/skills/release-pipeline/scripts/test_release_pipeline_release.py",
                 ".agents/skills/release-pipeline/scripts/test_release_pipeline_remediation.py",
                 ".agents/skills/release-pipeline/scripts/test_release_pipeline_state.py",
                 ".agents/skills/workflow/scripts/test_workflow_config.py",
+                ".agents/skills/workflow/scripts/test_workflow_config_cov.py",
             ],
         )
 
@@ -690,6 +692,7 @@ class TestImpactGateTests(unittest.TestCase):
             self.assertEqual(
                 targets,
                 [
+                    "quality-gates/tests/test_cov_hygiene_data_gates.py",
                     "quality-gates/tests/test_data_and_impact_gates.py",
                     "quality-gates/tests/test_runner_engine.py",
                 ],
@@ -700,6 +703,7 @@ class TestImpactGateTests(unittest.TestCase):
         self.assertEqual(
             select_impacted_targets(REPO_ROOT, ["quality-gates/gates/repo_hygiene_gate.py"], exclude_active=False),
             [
+                "quality-gates/tests/test_cov_hygiene_data_gates.py",
                 "quality-gates/tests/test_repo_and_config_gates.py",
                 "quality-gates/tests/test_runner_engine.py",
             ],
@@ -707,6 +711,7 @@ class TestImpactGateTests(unittest.TestCase):
         self.assertEqual(
             select_impacted_targets(REPO_ROOT, ["quality-gates/gates/config_integrity_gate.py"], exclude_active=False),
             [
+                "quality-gates/tests/test_cov_hygiene_data_gates.py",
                 "quality-gates/tests/test_repo_and_config_gates.py",
                 "quality-gates/tests/test_runner_engine.py",
             ],
@@ -714,6 +719,7 @@ class TestImpactGateTests(unittest.TestCase):
         self.assertEqual(
             select_impacted_targets(REPO_ROOT, ["quality-gates/gates/data_integrity_gate.py"], exclude_active=False),
             [
+                "quality-gates/tests/test_cov_hygiene_data_gates.py",
                 "quality-gates/tests/test_data_and_impact_gates.py",
                 "quality-gates/tests/test_runner_engine.py",
             ],
@@ -721,6 +727,7 @@ class TestImpactGateTests(unittest.TestCase):
         self.assertEqual(
             select_impacted_targets(REPO_ROOT, ["quality-gates/gates/ue5_cpp_safety_gate.py"], exclude_active=False),
             [
+                "quality-gates/tests/test_cov_static_gates.py",
                 "quality-gates/tests/test_runner_engine.py",
                 "quality-gates/tests/test_static_analysis_gates.py",
             ],
@@ -728,6 +735,7 @@ class TestImpactGateTests(unittest.TestCase):
         self.assertEqual(
             select_impacted_targets(REPO_ROOT, ["quality-gates/gates/python_quality_gate.py"], exclude_active=False),
             [
+                "quality-gates/tests/test_cov_static_gates.py",
                 "quality-gates/tests/test_runner_engine.py",
                 "quality-gates/tests/test_static_analysis_gates.py",
             ],
@@ -735,35 +743,42 @@ class TestImpactGateTests(unittest.TestCase):
         self.assertEqual(
             select_impacted_targets(REPO_ROOT, ["quality-gates/gates/art_quality_gate.py"], exclude_active=False),
             [
+                "quality-gates/tests/test_cov_specs_art_gates.py",
                 "quality-gates/tests/test_gates.py",
-                "quality-gates/tests/test_sj022_gates.py",
             ],
+        )
+        self.assertIn(
+            "quality-gates/tests/test_sj022_gates.py",
+            select_impacted_targets(
+                REPO_ROOT, ["quality-gates/gates/art_quality_gate.py"], exclude_active=False, tier="nightly"
+            ),
         )
         self.assertEqual(
             select_impacted_targets(REPO_ROOT, ["quality-gates/gates/security_privacy_gate.py"], exclude_active=False),
             [
+                "quality-gates/tests/test_cov_static_gates.py",
                 "quality-gates/tests/test_gates.py",
                 "quality-gates/tests/test_runner_engine.py",
-                "quality-gates/tests/test_sj022_gates.py",
             ],
         )
         self.assertEqual(
             select_impacted_targets(REPO_ROOT, ["quality-gates/gates/correctness_maintainability_gate.py"], exclude_active=False),
             [
+                "quality-gates/tests/test_cov_hygiene_data_gates.py",
                 "quality-gates/tests/test_gates.py",
                 "quality-gates/tests/test_runner_engine.py",
-                "quality-gates/tests/test_sj022_gates.py",
             ],
         )
         self.assertEqual(
             select_impacted_targets(REPO_ROOT, ["quality-gates/gates/code_quality_gate.py"], exclude_active=False),
             [
+                "quality-gates/tests/test_cov_static_gates.py",
                 "quality-gates/tests/test_gates.py",
                 "quality-gates/tests/test_runner_engine.py",
             ],
         )
 
-        # Core shared engine edits still run ALL quality-gates/tests/test_*.py suites
+        # Core shared engine edits run all PR-eligible quality-gates/tests/test_*.py suites (excluding heavy Nightly-only suites)
         for core_path in (
             "quality-gates/run_gates.py",
             "quality-gates/gates/common.py",
@@ -772,9 +787,11 @@ class TestImpactGateTests(unittest.TestCase):
         ):
             core_targets = select_impacted_targets(REPO_ROOT, [core_path], exclude_active=False)
             self.assertIn("quality-gates/tests/test_gates.py", core_targets, core_path)
-            self.assertIn("quality-gates/tests/test_sj022_gates.py", core_targets, core_path)
+            self.assertNotIn("quality-gates/tests/test_sj022_gates.py", core_targets, core_path)
             self.assertIn("quality-gates/tests/test_runner_engine.py", core_targets, core_path)
             self.assertIn(".agents/skills/release-pipeline/scripts/test_release_pipeline_gates.py", core_targets, core_path)
+            nightly_core = select_impacted_targets(REPO_ROOT, [core_path], exclude_active=False, tier="nightly")
+            self.assertIn("quality-gates/tests/test_sj022_gates.py", nightly_core, core_path)
 
         # Edits to the PR gates workflow run every release pipeline suite
         wf_targets = select_impacted_targets(
@@ -783,12 +800,14 @@ class TestImpactGateTests(unittest.TestCase):
         self.assertEqual(
             wf_targets,
             [
+                ".agents/skills/release-pipeline/scripts/test_release_pipeline_cov.py",
                 ".agents/skills/release-pipeline/scripts/test_release_pipeline_flow.py",
                 ".agents/skills/release-pipeline/scripts/test_release_pipeline_gates.py",
                 ".agents/skills/release-pipeline/scripts/test_release_pipeline_release.py",
                 ".agents/skills/release-pipeline/scripts/test_release_pipeline_remediation.py",
                 ".agents/skills/release-pipeline/scripts/test_release_pipeline_state.py",
                 ".agents/skills/workflow/scripts/test_workflow_config.py",
+                ".agents/skills/workflow/scripts/test_workflow_config_cov.py",
             ],
         )
 
@@ -1089,6 +1108,187 @@ class TestImpactGateTests(unittest.TestCase):
             rep = run_test_impact_gate(repo, paths=["scripts/test_guard_case.py"], dry_run=True, ctx=_SpyCtx())
             self.assertEqual(rep.decision, "PASS")
             self.assertEqual(len(repo_files_calls), 1)
+
+    def test_nightly_only_tests_excluded_from_pr_even_when_directly_changed(self) -> None:
+        nightly_only = (
+            "quality-gates/tests/test_coverage_integration_nightly.py",
+            "quality-gates/tests/test_sj022_gates.py",
+            "tools/art/test_visual_fidelity.py",
+            "tools/terrain/test_shuangjin_terrain.py",
+            "tools/shuangjin/nature/test_repair.py",
+            "tools/dcc/shuangjin_r2/test_check_head.py",
+        )
+        for rel in nightly_only:
+            with self.subTest(rel=rel):
+                pr_targets = select_impacted_targets(REPO_ROOT, [rel], exclude_active=False, tier="pr")
+                self.assertNotIn(rel, pr_targets)
+                nightly = select_impacted_targets(REPO_ROOT, [rel], exclude_active=False, tier="nightly")
+                self.assertIn(rel, nightly)
+
+        rep_defer = run_test_impact_gate(
+            REPO_ROOT,
+            paths=["quality-gates/tests/test_sj022_gates.py"],
+            tier="pr",
+        )
+        self.assertEqual(rep_defer.decision, "PASS", rep_defer.to_markdown())
+        self.assertEqual(rep_defer.checks[0].status, "SKIP")
+        self.assertIn("deferred to --tier nightly: quality-gates/tests/test_sj022_gates.py", rep_defer.checks[0].evidence)
+
+    def test_nightly_coverage_errors_remain_strictly_report_only(self) -> None:
+        import coverage_report as cr
+
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            repo = root / "mini"
+            pkg = repo / "pkg"
+            pkg.mkdir(parents=True)
+            (pkg / "test_mod.py").write_text("import unittest\n", encoding="utf-8")
+            valid_rc = repo / ".coveragerc"
+            valid_rc.write_text("[run]\nparallel = True\nsource = pkg\n", encoding="utf-8")
+
+            def ok_target(_r: Path, target: str, _to: int, _env: str, coverage_rc: Optional[Path] = None) -> Any:
+                return test_impact_gate.TargetRunResult(target, "PASS", 5, 0, "cmd")
+
+            # 1. Preflight failure -> runs uninstrumented, TI-2 PASS, TI-3 SKIP.
+            pf_cov_rcs: List[Optional[Path]] = []
+
+            def track_ok(_r: Path, target: str, _to: int, _env: str, coverage_rc: Optional[Path] = None) -> Any:
+                pf_cov_rcs.append(coverage_rc)
+                return test_impact_gate.TargetRunResult(target, "PASS", 5, 0, "cmd")
+
+            with (
+                mock.patch.object(cr, "coverage_available", return_value=True),
+                mock.patch.object(cr, "preflight_rcfile", return_value=(False, "bad patch config")),
+                mock.patch.object(test_impact_gate, "_run_single_target", side_effect=track_ok),
+            ):
+                rep_bad = run_test_impact_gate(
+                    repo, paths=["pkg/test_mod.py"], tier="nightly", coverage_enabled=True, coverage_config=valid_rc
+                )
+            self.assertEqual(rep_bad.decision, "PASS", rep_bad.to_markdown())
+            self.assertEqual(rep_bad.findings, [])
+            self.assertEqual(pf_cov_rcs, [None])
+            by_bad = {c.check_id: c for c in rep_bad.checks}
+            self.assertEqual((by_bad["TI-2"].status, by_bad["TI-3"].status), ("PASS", "SKIP"))
+            self.assertIn("bad patch config", by_bad["TI-3"].evidence)
+
+            # 2. Aggregation exception (e.g. FileExistsError/JSONDecodeError) -> TI-2 PASS, TI-3 SKIP.
+            with (
+                mock.patch.object(cr, "coverage_available", return_value=True),
+                mock.patch.object(cr, "preflight_rcfile", return_value=(True, "")),
+                mock.patch.object(cr, "combine_and_summarize", side_effect=FileExistsError("occupied")),
+                mock.patch.object(test_impact_gate, "_run_single_target", side_effect=ok_target),
+            ):
+                rep_agg = run_test_impact_gate(
+                    repo, paths=["pkg/test_mod.py"], tier="nightly", coverage_enabled=True, coverage_config=valid_rc
+                )
+            self.assertEqual(rep_agg.decision, "PASS", rep_agg.to_markdown())
+            self.assertEqual(rep_agg.findings, [])
+            by_agg = {c.check_id: c for c in rep_agg.checks}
+            self.assertEqual((by_agg["TI-2"].status, by_agg["TI-3"].status), ("PASS", "SKIP"))
+            self.assertIn("coverage aggregation failed", by_agg["TI-3"].evidence)
+
+            # 3. Coverage-error fallback inside _execute_targets_parallel re-runs uninstrumented.
+            calls: List[Optional[Path]] = []
+
+            def fake_run(_r: Path, target: str, _to: int, _env: str, coverage_rc: Optional[Path] = None) -> Any:
+                calls.append(coverage_rc)
+                if coverage_rc is not None:
+                    return test_impact_gate.TargetRunResult(target, "FAIL", 5, 1, "cmd", "CoverageException: bad")
+                return test_impact_gate.TargetRunResult(target, "PASS", 5, 0, "cmd")
+
+            with mock.patch.object(test_impact_gate, "_run_single_target", side_effect=fake_run):
+                fallback_res = test_impact_gate._execute_targets_parallel(
+                    repo, ["pkg/test_mod.py"], 1, 15, "", coverage_rc=valid_rc
+                )
+            self.assertEqual(fallback_res[0].status, "PASS")
+            self.assertTrue(fallback_res[0].uninstrumented_fallback)
+            self.assertEqual(calls, [valid_rc, None])
+
+            # 4. Instrumented TIMEOUT retries WITHOUT coverage (coverage_rc=None), preserving TI-2 PASS & TI-3 SKIP.
+            timeout_calls: List[Tuple[int, Optional[Path]]] = []
+
+            def fake_timeout(_r: Path, target: str, timeout_s: int, _env: str, coverage_rc: Optional[Path] = None) -> Any:
+                timeout_calls.append((timeout_s, coverage_rc))
+                if coverage_rc is not None:
+                    return test_impact_gate.TargetRunResult(target, "TIMEOUT", 2000, -1, "cmd", "Timed out")
+                return test_impact_gate.TargetRunResult(target, "PASS", 500, 0, "cmd")
+
+            with (
+                mock.patch.object(cr, "coverage_available", return_value=True),
+                mock.patch.object(cr, "preflight_rcfile", return_value=(True, "")),
+                mock.patch.object(test_impact_gate, "_run_single_target", side_effect=fake_timeout),
+            ):
+                rep_to = run_test_impact_gate(
+                    repo,
+                    paths=["pkg/test_mod.py"],
+                    timeout_sec=2,
+                    tier="nightly",
+                    coverage_enabled=True,
+                    coverage_config=valid_rc,
+                )
+            self.assertEqual(rep_to.decision, "PASS", rep_to.to_markdown())
+            self.assertEqual(rep_to.findings, [])
+            self.assertEqual(len(timeout_calls), 2)
+            self.assertIsNotNone(timeout_calls[0][1])
+            self.assertEqual(timeout_calls[1], (6, None))
+            by_to = {c.check_id: c for c in rep_to.checks}
+            self.assertEqual((by_to["TI-2"].status, by_to["TI-3"].status), ("PASS", "SKIP"))
+            self.assertIn("coverage incomplete", by_to["TI-3"].evidence)
+
+            # 5. Temp-dir cleanup failure after execution reaches __exit__ and preserves first results without double-running.
+            exec_count = 0
+            exit_reached = False
+            orig_temp_dir = tempfile.TemporaryDirectory
+            real_exec = test_impact_gate._execute_targets_parallel
+
+            def count_exec(*args: Any, **kwargs: Any) -> Any:
+                nonlocal exec_count
+                exec_count += 1
+                return real_exec(*args, **kwargs)
+
+            class _FailExitTempDir:
+                def __init__(self, *args: Any, **kwargs: Any) -> None:
+                    self._fail_on_exit = kwargs.get("prefix") == "murim-ti-cov-"
+                    self._inner = orig_temp_dir(*args, **kwargs)
+
+                def __enter__(self) -> str:
+                    return self._inner.__enter__()
+
+                def __exit__(self, exc_type: Any, exc: Any, tb: Any) -> bool:
+                    nonlocal exit_reached
+                    self._inner.__exit__(exc_type, exc, tb)
+                    if self._fail_on_exit:
+                        exit_reached = True
+                        raise PermissionError("simulated locked temp cleanup")
+                    return False
+
+            ok_summary = {
+                "available": True,
+                "total": {"files": 1, "statements": 2, "covered": 2, "missed": 0, "percent": 100.0},
+                "directories": [],
+                "files": [],
+            }
+            with (
+                mock.patch.object(cr, "coverage_available", return_value=True),
+                mock.patch.object(cr, "preflight_rcfile", return_value=(True, "")),
+                mock.patch.object(cr, "combine_and_summarize", return_value=ok_summary),
+                mock.patch.object(test_impact_gate, "_run_single_target", side_effect=ok_target),
+                mock.patch.object(test_impact_gate, "_execute_targets_parallel", side_effect=count_exec),
+                mock.patch.object(test_impact_gate.tempfile, "TemporaryDirectory", _FailExitTempDir),
+            ):
+                rep_cl = run_test_impact_gate(
+                    repo,
+                    paths=["pkg/test_mod.py"],
+                    tier="nightly",
+                    coverage_enabled=True,
+                    coverage_config=valid_rc,
+                )
+            self.assertTrue(exit_reached)
+            self.assertEqual(exec_count, 1)
+            self.assertEqual(rep_cl.decision, "PASS", rep_cl.to_markdown())
+            self.assertEqual(rep_cl.findings, [])
+            by_cl = {c.check_id: c for c in rep_cl.checks}
+            self.assertEqual((by_cl["TI-2"].status, by_cl["TI-3"].status), ("PASS", "PASS"))
 
 
 if __name__ == "__main__":

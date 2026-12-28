@@ -25,6 +25,7 @@ BACKUP = ROOT / "Saved/Crossings/replaced"
 COLLISION_TRIANGLES = 12000  # kept in the fallback of walkable streets, stairs, bridges, and terrain
 COLLISION_TRIANGLES_QUAY = 6000  # quay aprons and boat slips with stone joints
 COLLISION_TRIANGLES_CLIFF = 3000  # non-walkable cliff faces need far fewer complex triangles
+COLLISION_TRIANGLES_SEABED = 1500  # completely submerged terrain tiles (max_z <= 0 m) below hero water-return trigger
 HULL_FALLBACK_TRIANGLES = {
     "Houses": 8000,
     "Landmarks": 12000,
@@ -97,14 +98,16 @@ def nanite(row):
 def distance_field_scale(row):
     """Voxel density against the default of one per 5 cm. A scale of 1 or less caps an axis at 128 voxels.
 
-    A 15 m house then resolves about 11 cm, enough for a 20 cm wall. Going above 1 doubles the cap but takes a minute
-    and 14 MB per house, so only long thin city pieces do that. Meshes excluded from distance-field indirect lighting
-    (Vista, small plants <= 3 m, small wares <= 0.7 m) skip SDF generation completely.
+    A 15 m house then resolves about 11 cm, enough for a 20 cm wall. Bridges and long retaining walls take 1.01
+    so their large spans keep the 256-voxel cap for Lumen/DFAO indirect-lighting accuracy. Meshes excluded from
+    distance-field indirect lighting (Vista, small plants <= 3 m, small wares <= 0.7 m) skip SDF generation. So does
+    grass of any size: a field this coarse makes a solid lump of it, and in rain and snow the lump and the soil below
+    turned black.
     """
     size = max(b - a for a, b in zip(row["min"], row["max"]))
     if row["group"] == "Vista":
         return 0.0
-    if row["group"] == "Plants" and size <= 3.0:
+    if row["group"] == "Plants" and (size <= 3.0 or set(row["slots"]) == {"Grass_Blade"}):
         return 0.0
     if size <= 0.7:
         return 0.0
@@ -146,6 +149,8 @@ def fallback_share(row):
         name = row.get("name", "")
         if row["group"] == "Rocks":
             cap = COLLISION_TRIANGLES_CLIFF
+        elif row["group"] == "Terrain" and "max" in row and row["max"][2] <= 0.0:
+            cap = COLLISION_TRIANGLES_SEABED
         elif row["group"] == "Quays" and "Steps" not in name:
             cap = COLLISION_TRIANGLES_QUAY
         else:

@@ -472,7 +472,7 @@ Four residents represent each of Shuangjin’s six districts. The local review i
 
 ## Shuangjin residents, second pass · Work in progress
 
-**Candidate under [ART-RULE-005](../docs/decisions.md#art-sourcing-rules). Does not replace the pinned current baseline above;** its 9 team-accepted residents supply the evidence for the [raised floor](../docs/character-model-standard.md#raised-floor) added to the current baseline on 27 December 2026, while *Phantom Blade Zero* stays the [target baseline](../docs/character-baseline.md#target-frames). On 27 December 2026 the owner asked for all 25 models to be added, finished and unfinished: 9 residents accepted by the team, 15 with [known faults](Characters/ShuangjinR2/README.md#state-of-every-person), and Hua Yan. No independent review, no Unreal test, not in the game.
+**Candidate under [ART-RULE-005](../docs/decisions.md#art-sourcing-rules).** The [first pass](Characters/Shuangjin/README.md) stays pinned. Nine residents from the second pass established the [raised floor](../docs/character-model-standard.md#raised-floor) of the current baseline on 27 December 2026. *Phantom Blade Zero* remains the [target baseline](../docs/character-baseline.md#target-frames). The owner requested all 24 residents and Hua Yan in this study, including unfinished work. The [per-person record](Characters/ShuangjinR2/README.md#state-of-every-person) tracks later repairs, independent reviews, isolated Unreal checks and open issues. The study stays outside the game.
 
 | Record | Entry |
 |---|---|
@@ -1004,3 +1004,7 @@ Python `3.12.3` / fontTools `4.69.1` inspection confirmed static fonts (no `fvar
 | `MurimDisplay-LICENSE.txt` | Copyright 2020 The Kaisei Project Authors | `6c5445d4febbf6d84025b874a85c51e7e4bfa7495279eccdb4c317a6de857b46` |
 
 `Build/Notices/ThirdPartyNotices/Murim{Body,Display}-OFL-1.1.txt` are byte copies of those sidecars. `Build/Notices/NOTICES.txt` combines both complete texts (LF line endings) with UE 5.8's `NOTICES.txt` credit and `Freetype2.14.1_License.TXT` from `Engine/Source/ThirdParty/Licenses/`. `ARCH-001` stages the notices for players; `ARCH-007` verifies the final Win64 Shipping ZIP with `T-TOOL-06`. Source checks do not certify that ZIP.
+
+## Shuangjin · Working surfaces
+
+The [working study](../docs/reviews/shuangjin-working-surfaces/README.md) extends ART-034 through ART-042 with original procedural models, material recipes and weather responses in [the city tools](../tools/shuangjin/). Its [185 mesh sources](../docs/reviews/shuangjin-working-surfaces/meshes.tsv) and [113 texture sources](../docs/reviews/shuangjin-working-surfaces/textures.tsv) use the existing survey and project assets under the same terms. The approved reference images guided visual review only. The Unreal packages still represent the starting city.

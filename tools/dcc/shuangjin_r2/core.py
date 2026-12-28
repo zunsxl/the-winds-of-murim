@@ -170,10 +170,11 @@ def corners(mesh):
 
 def keeping(cut):
     """The light keeps falling as on the whole faces: Blender works custom normals out again from the new triangles."""
-    import numpy as np
-
     @functools.wraps(cut)
     def triangles(objects):
+        # The Unreal lab imports the roster and paths without Blender's NumPy.
+        import numpy as np
+
         for obj in objects:
             mesh = obj.data
             if all(f.loop_total == 3 for f in mesh.polygons):

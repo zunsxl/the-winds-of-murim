@@ -522,6 +522,27 @@
    ]
   },
   {
+   "kind": "pulled_folds",
+   "names": [
+    "Jacket skirt front right",
+    "Jacket skirt front left",
+    "Jacket skirt back left",
+    "Jacket skirt back right"
+   ],
+   "depth": 0.014,
+   "every": 0.052,
+   "length": [
+    0.1,
+    0.28
+   ],
+   "seed": 11,
+   "begin": 0.015,
+   "slope": 0.55,
+   "most": 0.012,
+   "thick": 0.0034,
+   "hem": 0.0013
+  },
+  {
    "kind": "yoke",
    "name": "Left shoulder pad",
    "sag": 0,
@@ -569,8 +590,8 @@
    "kind": "yoke",
    "name": "Right shoulder pad",
    "sag": 0,
-   "inner": 0.088,
-   "drop": 0.19,
+   "inner": 0.1,
+   "drop": 0.18,
    "base": 0.002,
    "open_at": [
     222,
@@ -665,6 +686,18 @@
    "thread": "8E8470"
   },
   {
+   "kind": "sink",
+   "places": [
+    [
+     -0.116,
+     -0.133,
+     1.078
+    ]
+   ],
+   "radius": 0.02,
+   "deep": 0.01
+  },
+  {
    "kind": "reseat",
    "group": "back",
    "gap": 0.006
@@ -716,9 +749,9 @@
      "prop",
      "back/Corner stile",
      [
-      -0.8,
       -1,
-      -0.8
+      -0.75,
+      -0.72
      ]
     ]
    ],
@@ -778,9 +811,9 @@
      "prop",
      "back/Corner stile",
      [
-      0.8,
-      -1,
-      -0.8
+      1,
+      -0.75,
+      -0.72
      ]
     ]
    ],
@@ -798,6 +831,21 @@
     0.1
    ],
    "seed": 18
+  },
+  {
+   "kind": "rope_over",
+   "upper": "Left chest rope",
+   "lower": "Right chest rope"
+  },
+  {
+   "kind": "load_end",
+   "name": "Left chest rope",
+   "new": "Left load end"
+  },
+  {
+   "kind": "load_end",
+   "name": "Right chest rope",
+   "new": "Right load end"
   },
   {
    "kind": "settle",
@@ -839,6 +887,69 @@
    "inner": 1.0,
    "front": 0.0,
    "sides": "r"
+  },
+  {
+   "kind": "blunt",
+   "at": [
+    -0.4907,
+    -0.0268,
+    1.3051
+   ],
+   "rings": 4,
+   "passes": 60
+  },
+  {
+   "kind": "tuck_top",
+   "names": [
+    "Jacket skirt front right",
+    "Jacket skirt front left",
+    "Jacket skirt back left",
+    "Jacket skirt back right"
+   ],
+   "sash": "Rust sash"
+  },
+  {
+   "kind": "calm_hem",
+   "names": [
+    "Jacket skirt front right",
+    "Jacket skirt front left"
+   ],
+   "top": 0.8,
+   "low": 0.64,
+   "sewn": [
+    "Hem patch",
+    "Hem patch stitches"
+   ]
+  },
+  {
+   "kind": "keep_under",
+   "under": "Jacket skirt back left",
+   "over": "Jacket skirt front left"
+  },
+  {
+   "kind": "keep_under",
+   "under": "Jacket skirt front right",
+   "over": "Jacket skirt front left"
+  },
+  {
+   "kind": "keep_under",
+   "under": "Jacket skirt front right",
+   "over": "Jacket skirt back right"
+  },
+  {
+   "kind": "settle",
+   "on": [
+    "Jacket skirt front right",
+    "Jacket skirt front left",
+    "Jacket skirt back left",
+    "Jacket skirt back right"
+   ],
+   "reach": 0.03
+  },
+  {
+   "kind": "rope_round",
+   "rope": "back/Double belly rope",
+   "posts": "back/Corner stile"
   }
  ],
  "stance": {

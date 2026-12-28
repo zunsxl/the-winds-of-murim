@@ -1,4 +1,5 @@
 # Packages the impacted test suites import on GitHub's runners. The gates themselves need only Python.
+coverage==7.18.1
 fonttools==4.69.1
 numpy==2.5.5
 pillow==13.0.0

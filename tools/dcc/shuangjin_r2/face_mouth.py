@@ -41,7 +41,12 @@ def contact(i, settings, t):
     """Chart points of the closed lips from 0, the chart's left corner, to 1.
 
     "lips" in face.json moves the ends of the cut, for a corner that lies buried under a moustache.
+    A parted smile may need its own measured upper edge opposite the lower one.
     """
+    if 'upper_lip' in settings:
+        edge = np.array(settings['upper_lip'], 'd')
+        x = edge[0, 0] + (edge[-1, 0] - edge[0, 0])*t
+        return x, np.interp(x, *edge.T)
     left, right, heights = fc.LIPS[i][:3]
     a, b = settings['lips'] if 'lips' in settings else (left, right)
     x = a + (b - a)*t
@@ -128,6 +133,32 @@ def lining(front, loop, n, edge, i):
     end[:] = end.mean(0) + (0., 0., 4.)
     rows.append(end)
     return np.stack(rows)
+
+
+def settle(shift, lips, kin):
+    """Keep a closed mouth together when fitting a sculpted moustache.
+
+    Nearest-surface transfers can put the upper and lower lip on opposite
+    sides of a fold. Give the seam and its turn one displacement, sampled
+    from both lips. Fade into the cheek and down the inner lining. Teeth,
+    gums and tongue keep their own anchors.
+    """
+    edge = shift[lips]
+    cover = edge[SEAM:SEAM+3].mean(0)
+    cover = (cover + cover[-np.arange(COUNT)])*.5
+    for _ in range(2):
+        cover = .5*cover + .25*(np.roll(cover, -1, 0) + np.roll(cover, 1, 0))
+    blend = np.array((1., 1., .93, .68, .34, .1, 0., 0.))[:, None, None]
+    shift[lips] = edge + (cover - edge)*blend
+    # A paint seam may have split a lip edge. Keep each inserted point on it.
+    moving = set(lips.ravel())
+    for child, a, b, share in kin:
+        child, a, b = int(child), int(a), int(b)
+        if min(child, a, b) >= 0 and (a in moving or b in moving):
+            shift[child] = (1. - share)*shift[a] + share*shift[b]
+            moving.add(child)
+    follow = np.array((1., 1., .95, .72, .38, .12, 0., 0.))[:, None, None]
+    return (cover*follow).reshape(-1, 3)
 
 
 def arch(widths, half, reach):

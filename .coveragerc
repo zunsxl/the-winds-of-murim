@@ -1,0 +1,283 @@
+# Coverage.py configuration for The Winds of Murim pure-Python codebase.
+# Measures quality-gates/, .agents/skills/*/scripts/, tests/pipeline_git_fixture.py,
+# and scoped standalone headless pure-Python modules under tools/ (Phase 1: 200 files).
+# Excludes retired automated playtests (DEC-171), Blender bpy/bmesh/mathutils scripts,
+# Unreal Engine `import unreal` / UE lab-launcher scripts, and deferred plain-Python
+# 3D procedural `meshkit` asset-authoring builders tracked for Phase 2 in docs/tech-debt.md.
+#
+# Uses coverage.py native subprocess patching (`patch = subprocess`) so CLI/runner
+# subprocesses are measured honestly without conflicting with trace_opens/sitecustomize.py.
+# Coarse test/playtest/package directories live under [run] omit so COVERAGE_PROCESS_CONFIG
+# stays compact; every individual file exclusion is explicitly enumerated under [report] omit
+# (zero letter-range wildcards).
+
+[run]
+parallel = True
+patch = subprocess
+disable_warnings =
+    module-not-imported
+    no-data-collected
+
+source =
+    quality-gates
+    .agents/skills/issues-pipeline/scripts
+    .agents/skills/release-pipeline/scripts
+    .agents/skills/release-pipeline/scripts/trace_opens
+    .agents/skills/verification-pipeline/scripts
+    .agents/skills/workflow/scripts
+    tests
+    tools
+    tools/art
+    tools/city
+    tools/dcc
+    tools/dcc/hero/animation
+    tools/dcc/hero/character
+    tools/dcc/shuangjin_r2
+    tools/dcc/shuangjin_r2/engine
+    tools/perf
+    tools/terrain
+    tools/ue_import
+    tools/shuangjin/common
+    tools/shuangjin/dressing
+    tools/shuangjin/engine
+    tools/shuangjin/infra
+    tools/shuangjin/nature
+    tools/shuangjin/surface
+    tools/shuangjin/survey
+
+omit =
+    # --- Test suites and test fixtures (note: quality-gates/gates/test_impact_gate.py is NOT omitted) ---
+    quality-gates/tests/*
+    .agents/skills/*/scripts/test_*.py
+    .agents/skills/*/scripts/*_test.py
+    .agents/skills/release-pipeline/scripts/flow_fixture.py
+    .agents/skills/verification-pipeline/scripts/night_fixture.py
+    tests/test_*.py
+    tests/*_test.py
+    tools/test_*.py
+    tools/*/test_*.py
+    tools/*/*/test_*.py
+    tools/*/*/*/test_*.py
+    tools/*/*/*/*/test_*.py
+
+    # --- Retired automated playtests (DEC-171) ---
+    tests/playtest/*
+
+    # --- All-Blender DCC packages ---
+    tools/dcc/shuangjin_npc/*
+    tools/dcc/regions/*
+    tools/dcc/shuangjin_r2/cast/*
+
+    # --- Deferred plain-Python 3D procedural meshkit asset builders (Phase 2; tracked in docs/tech-debt.md) ---
+    tools/shuangjin/arch/*
+    tools/shuangjin/dressing/props/*
+
+[report]
+skip_empty = True
+show_missing = True
+precision = 2
+exclude_also =
+    pragma: no cover
+    if TYPE_CHECKING:
+    if __name__ == .__main__.:
+    raise NotImplementedError
+    @abstractmethod
+
+omit =
+    # --- Explicit Blender bpy / bmesh / mathutils DCC scripts ---
+    tools/dcc/bake_botanical_atlases.py
+    tools/dcc/build_aquatic_flora.py
+    tools/dcc/build_bamboo_groves.py
+    tools/dcc/build_deciduous_trees.py
+    tools/dcc/build_foliage.py
+    tools/dcc/build_groundcover.py
+    tools/dcc/build_horizon_ring.py
+    tools/dcc/build_pine_trees.py
+    tools/dcc/build_raw3d_sculpts.py
+    tools/dcc/build_rocks.py
+    tools/dcc/build_shuangjin_connectives.py
+    tools/dcc/build_shuangjin_details.py
+    tools/dcc/build_shuangjin_doors.py
+    tools/dcc/build_shuangjin_doors_props.py
+    tools/dcc/build_shuangjin_interiors.py
+    tools/dcc/build_shuangjin_kits.py
+    tools/dcc/build_shuangjin_landmarks.py
+    tools/dcc/build_shuangjin_scenes.py
+    tools/dcc/build_shuangjin_vessels.py
+    tools/dcc/build_shuangjin_world_infra.py
+    tools/dcc/build_water_meshes.py
+    tools/dcc/build_willow_trees.py
+    tools/dcc/build_woodland_debris.py
+    tools/dcc/common_fbx.py
+    tools/dcc/dcc_common.py
+    tools/dcc/hero/animation/dump_rig.py
+    tools/dcc/hero/animation/export_clips.py
+    tools/dcc/hero/character/build_rig.py
+    tools/dcc/hero/character/costume_proof.py
+    tools/dcc/hero/character/look.py
+    tools/dcc/hero/character/read_game_asset.py
+    tools/dcc/hero/character/read_source.py
+    tools/dcc/hero/character/ue_materials.py
+    tools/dcc/render_contact_sheets.py
+    tools/dcc/shuangjin_common.py
+    tools/dcc/shuangjin_r2/armour.py
+    tools/dcc/shuangjin_r2/build.py
+    tools/dcc/shuangjin_r2/check.py
+    tools/dcc/shuangjin_r2/core.py
+    tools/dcc/shuangjin_r2/costume.py
+    tools/dcc/shuangjin_r2/costume_armour.py
+    tools/dcc/shuangjin_r2/costume_catalog.py
+    tools/dcc/shuangjin_r2/costume_cloth.py
+    tools/dcc/shuangjin_r2/costume_layers.py
+    tools/dcc/shuangjin_r2/costume_neck.py
+    tools/dcc/shuangjin_r2/costume_quilt.py
+    tools/dcc/shuangjin_r2/costume_rim.py
+    tools/dcc/shuangjin_r2/costume_robe.py
+    tools/dcc/shuangjin_r2/costume_seams.py
+    tools/dcc/shuangjin_r2/costume_shell.py
+    tools/dcc/shuangjin_r2/costume_ties.py
+    tools/dcc/shuangjin_r2/deliver.py
+    tools/dcc/shuangjin_r2/engine/capture.py
+    tools/dcc/shuangjin_r2/engine/export.py
+    tools/dcc/shuangjin_r2/engine/levels.py
+    tools/dcc/shuangjin_r2/face.py
+    tools/dcc/shuangjin_r2/face_act.py
+    tools/dcc/shuangjin_r2/face_eyes.py
+    tools/dcc/shuangjin_r2/face_keys.py
+    tools/dcc/shuangjin_r2/face_marks.py
+    tools/dcc/shuangjin_r2/face_materials.py
+    tools/dcc/shuangjin_r2/face_mesh.py
+    tools/dcc/shuangjin_r2/face_mouth.py
+    tools/dcc/shuangjin_r2/face_shapes.py
+    tools/dcc/shuangjin_r2/garment.py
+    tools/dcc/shuangjin_r2/hair.py
+    tools/dcc/shuangjin_r2/hair_mesh.py
+    tools/dcc/shuangjin_r2/hair_refit.py
+    tools/dcc/shuangjin_r2/hands.py
+    tools/dcc/shuangjin_r2/hero_act.py
+    tools/dcc/shuangjin_r2/hero_build.py
+    tools/dcc/shuangjin_r2/hero_check.py
+    tools/dcc/shuangjin_r2/hero_deliver.py
+    tools/dcc/shuangjin_r2/hero_dump.py
+    tools/dcc/shuangjin_r2/hero_ease.py
+    tools/dcc/shuangjin_r2/hero_face.py
+    tools/dcc/shuangjin_r2/hero_hair.py
+    tools/dcc/shuangjin_r2/hero_levels.py
+    tools/dcc/shuangjin_r2/hero_lock.py
+    tools/dcc/shuangjin_r2/hero_pose.py
+    tools/dcc/shuangjin_r2/hero_views.py
+    tools/dcc/shuangjin_r2/levels_r2.py
+    tools/dcc/shuangjin_r2/pose.py
+    tools/dcc/shuangjin_r2/pose_clips.py
+    tools/dcc/shuangjin_r2/pose_hand.py
+    tools/dcc/shuangjin_r2/pose_props.py
+    tools/dcc/shuangjin_r2/pose_rig.py
+    tools/dcc/shuangjin_r2/rig.py
+    tools/dcc/shuangjin_r2/rig_arms.py
+    tools/dcc/shuangjin_r2/rig_aux.py
+    tools/dcc/shuangjin_r2/rig_fit.py
+    tools/dcc/shuangjin_r2/rig_gear.py
+    tools/dcc/shuangjin_r2/rig_loose.py
+    tools/dcc/shuangjin_r2/rig_skin.py
+    tools/dcc/shuangjin_r2/rig_weights.py
+    tools/dcc/shuangjin_r2/strip.py
+    tools/dcc/shuangjin_r2/surface.py
+    tools/dcc/shuangjin_r2/surface_mesh.py
+    tools/dcc/shuangjin_r2/surface_views.py
+    tools/dcc/shuangjin_r2/views.py
+    tools/shuangjin/common/meshkit.py
+    tools/shuangjin/common/preview.py
+    tools/shuangjin/dressing/build_props.py
+    tools/shuangjin/dressing/plates.py
+    tools/shuangjin/dressing/review.py
+    tools/shuangjin/infra/audit.py
+    tools/shuangjin/infra/export.py
+    tools/shuangjin/infra/shots.py
+    tools/shuangjin/infra/stair_check.py
+    tools/shuangjin/nature/creeper_bl.py
+    tools/shuangjin/nature/export_bl.py
+    tools/shuangjin/nature/review_bl.py
+    tools/shuangjin/nature/verify_bl.py
+    tools/shuangjin/surface/look_bl.py
+    tools/shuangjin/survey/terrain.py
+    tools/shuangjin/survey/terrain_check.py
+    tools/shuangjin/survey/terrain_preview.py
+
+    # --- Deferred plain-Python 3D procedural meshkit asset builders & viewers (Phase 2; tracked in docs/tech-debt.md) ---
+    tools/shuangjin/dressing/build.py
+    tools/shuangjin/dressing/compose.py
+    tools/shuangjin/dressing/infill.py
+    tools/shuangjin/dressing/kit.py
+    tools/shuangjin/dressing/lampfit.py
+    tools/shuangjin/dressing/landmark_rooms.py
+    tools/shuangjin/dressing/library.py
+    tools/shuangjin/dressing/lights.py
+    tools/shuangjin/dressing/lines.py
+    tools/shuangjin/dressing/quick.py
+    tools/shuangjin/dressing/recipes.py
+    tools/shuangjin/dressing/rooms.py
+    tools/shuangjin/dressing/sheet.py
+    tools/shuangjin/dressing/shells.py
+    tools/shuangjin/dressing/sites.py
+    tools/shuangjin/dressing/streets.py
+    tools/shuangjin/dressing/verify.py
+    tools/shuangjin/dressing/verify_streets.py
+    tools/shuangjin/dressing/view.py
+    tools/shuangjin/dressing/view_street.py
+    tools/shuangjin/dressing/vignettes.py
+    tools/shuangjin/infra/banks.py
+    tools/shuangjin/infra/boats.py
+    tools/shuangjin/infra/bridges.py
+    tools/shuangjin/infra/build.py
+    tools/shuangjin/infra/kit.py
+    tools/shuangjin/infra/paved_edges.py
+    tools/shuangjin/infra/streets.py
+    tools/shuangjin/infra/walls.py
+    tools/shuangjin/infra/works.py
+    tools/shuangjin/nature/build.py
+    tools/shuangjin/nature/cliffs.py
+    tools/shuangjin/nature/geo.py
+    tools/shuangjin/nature/rocks.py
+    tools/shuangjin/nature/stage.py
+    tools/shuangjin/nature/trees.py
+    tools/shuangjin/nature/undergrowth.py
+    tools/shuangjin/nature/vista.py
+
+    # --- Explicit Unreal Engine `import unreal` & UE lab-launcher scripts ---
+    tools/dcc/shuangjin_r2/engine/graph.py
+    tools/dcc/shuangjin_r2/engine/lab.py
+    tools/dcc/shuangjin_r2/engine/materials.py
+    tools/dcc/shuangjin_r2/engine/people.py
+    tools/dcc/shuangjin_r2/engine/probe.py
+    tools/dcc/shuangjin_r2/engine/session.py
+    tools/dcc/shuangjin_r2/engine/shoot.py
+    tools/dcc/shuangjin_r2/engine/skyproof.py
+    tools/dcc/shuangjin_r2/engine/stage.py
+    tools/dcc/shuangjin_r2/engine/verify.py
+    tools/shuangjin/engine/assemble.py
+    tools/shuangjin/engine/axis_proof.py
+    tools/shuangjin/engine/import_assets.py
+    tools/shuangjin/engine/inspect_map.py
+    tools/shuangjin/engine/particles.py
+    tools/shuangjin/engine/relight.py
+    tools/shuangjin/engine/session.py
+    tools/shuangjin/engine/sky_material.py
+    tools/shuangjin/engine/traversal.py
+    tools/shuangjin/engine/ue_util.py
+    tools/shuangjin/surface/build_materials.py
+    tools/shuangjin/surface/city_shots.py
+    tools/shuangjin/surface/import_textures.py
+    tools/shuangjin/surface/session.py
+    tools/shuangjin/surface/shelter.py
+    tools/shuangjin/surface/swatches.py
+    tools/ue_import/assemble_home_valley.py
+    tools/ue_import/assemble_shuangjin.py
+    tools/ue_import/build_materials_vfx.py
+    tools/ue_import/build_shuangjin_materials_vfx.py
+    tools/ue_import/import_all_assets.py
+    tools/ue_import/import_hero_animations.py
+    tools/ue_import/import_hero_character.py
+    tools/ue_import/import_shuangjin_assets.py
+    tools/ue_import/repair_shuangjin_connectives.py
+    tools/ue_import/shuangjin_framing.py
+    tools/ue_import/ue_common.py

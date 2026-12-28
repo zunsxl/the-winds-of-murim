@@ -9,7 +9,7 @@ import numpy as np
 from scipy.spatial import cKDTree
 
 from tools.shuangjin.nature import atlas as A
-from tools.shuangjin.nature.geo import Flora, fbm3, noise3, smooth, unit
+from tools.shuangjin.nature.geo import Flora, fbm3, frames, noise3, smooth, unit
 
 
 class Skeleton:
@@ -123,6 +123,8 @@ class Grown:
         for i in range(1, n):
             flex[i] = flex[par[i]] + (self.dist[i] - self.dist[par[i]]) * min(1.0, .035 / self.r[i])
         self.sway = np.clip(flex / max(np.percentile(flex, 97), 1e-6), 0, 1) ** 1.2 * .8 * sway
+        self.joints = np.column_stack([self.P, self.sway])
+        self.resampled = {}
         self.chains = []
         done = np.zeros(n, bool)
         for i in range(n):
@@ -138,8 +140,25 @@ class Grown:
             if len(ch) > 1:
                 self.chains.append(ch)
 
+    def bind(self, ids, run, stations, path, sway):
+        """Keep branch junctions and leaf anchors on the rendered wood after resampling."""
+        shaft = np.column_stack([path, sway])
+        self.joints[ids] = np.column_stack([np.interp(run, stations, q) for q in shaft.T])
+        for i, a, b in zip(ids[1:], run, run[1:]):
+            self.resampled[i] = (a, b, stations, shaft)
 
-BARK = 0.0
+    def attachment(self, i, t):
+        """Position and sway along the twig leading to node i. Growth still uses the original skeleton."""
+        if i not in self.resampled:
+            a, b = self.joints[self.par[i]], self.joints[i]
+        else:
+            lo, hi, stations, shaft = self.resampled[i]
+            at = lo + (hi - lo) * t
+            j = min(len(stations) - 1, max(1, int(np.searchsorted(stations, at))))
+            a, b = shaft[j - 1], shaft[j]
+            t = (at - stations[j - 1]) / (stations[j] - stations[j - 1])
+        return a + (b - a) * t
+
 
 
 def bark_paint(m: Flora, ids, path, sides, seed, moss):
@@ -153,6 +172,24 @@ def bark_paint(m: Flora, ids, path, sides, seed, moss):
     c[:, 1] = np.clip(.2 + .6 * noise3(v * 2.3, seed + 3), 0, 1)
 
 
+def forks(g, ids, run, path, s, sides):
+    """The trunk thickens below the branch, with the strongest rib on the side bearing its weight."""
+    right, up, _ = frames(path, bisect=True)
+    angle = np.linspace(0, 2 * math.pi, sides + 1)
+    ribs = np.zeros((len(s), len(angle)))
+    for i, node in enumerate(ids[:-1]):
+        for child in g.kids[node]:
+            if child == ids[i + 1] or g.r[child] < .045:
+                continue
+            d = g.P[child] - g.P[node]
+            j = int(np.searchsorted(s, run[i]))
+            axis = math.atan2(d @ up[j], d @ right[j])
+            extent = g.r[node] + .4 * g.r[child]
+            shoulder = np.exp(-((s - run[i] + .6 * extent) / (1.55 * extent)) ** 2)
+            ribs += .20 * g.r[child] / g.r[node] * shoulder[:, None] * np.maximum(0, np.cos(angle - axis)) ** 6
+    return ribs
+
+
 def wood(m: Flora, g: Grown, *, flare=1.0, lobes=5, ridge=.05, detail=1.0, moss=.6, roots=0, root_len=1.6,
          ground=None, skip_below=0.0, mat="Bark", trunk_sides=26):
     """Skin the skeleton. The trunk carries a flared, buttressed foot and furrowed burls."""
@@ -160,36 +197,42 @@ def wood(m: Flora, g: Grown, *, flare=1.0, lobes=5, ridge=.05, detail=1.0, moss=
     phase = m.np.random(4) * 6.28
     for ci, ch in enumerate(g.chains):
         ids = np.array(ch)
-        path, rad = g.P[ids].copy(), g.r[ids].copy()
+        path, rad, sw = g.joints[ids, :3], g.r[ids], g.joints[ids, 3]
         if ci:  # start inside the parent limb with a collar
             rad[0] = rad[1]
         if rad.max() < skip_below:
             continue
         big = rad.max()
         fat = big > .1
+        sides = trunk_sides if ci == 0 else 14 if big > .16 else 9 if big > .07 else 6 if big > .03 else 4 if big > .014 else 3
+        ribs = 0
         if fat and len(path) > 2:
             run = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(path, axis=0), axis=1))])
             ring = (.13 if ci == 0 else .2) / detail
-            n = int(run[-1] / ring) + 2
-            s = np.linspace(0, run[-1], n)
-            path2 = curve(path, ring)
-            s2 = np.linspace(0, run[-1], len(path2))
-            rad2, sw = np.interp(s2, run, rad), np.interp(s2, run, g.sway[ids])
-            path, rad = path2, rad2
-        else:
-            if len(path) > 5 and big < .03:  # fine twigs need fewer rings
-                keep = np.unique(np.concatenate([[0, 1], np.arange(3, len(path) - 1, 2), [len(path) - 1]]))
-                path, rad, ids = path[keep], rad[keep], ids[keep]
-            sw = g.sway[ids]
-        sides = trunk_sides if ci == 0 else 14 if big > .16 else 9 if big > .07 else 6 if big > .03 else 4 if big > .014 else 3
+            path = curve(path, ring)
+            s = np.linspace(0, run[-1], len(path))
+            rad, sw = np.interp(s, run, rad), np.interp(s, run, sw)
+            # Old wood rounds off abrupt bends and loses girth gradually between heavy limbs.
+            thick = smooth(.045, .19, rad)
+            for _ in range(3):
+                path[1:-1] += .23 * thick[1:-1, None] * np.diff(path, 2, axis=0)
+                rad[1:-1] += .23 * thick[1:-1] * np.diff(rad, 2)
+            rad *= 1 - .07 * thick * smooth(0, min(2 * big + 1, run[-1]), s)
+            ribs = forks(g, ids, run, path, s, sides)
+            g.bind(ids, run, s, path, sw)
+        elif len(path) > 5 and big < .03:  # fine twigs need fewer rings
+            run = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(path, axis=0), axis=1))])
+            keep = np.unique(np.concatenate([[0, 1], np.arange(3, len(path) - 1, 2), [len(path) - 1]]))
+            path, rad, sw = path[keep], rad[keep], sw[keep]
+            g.bind(ids, run, run[keep], path, sw)
         if ci and len(path) > 2:  # swollen collar where a limb leaves the wood
             d = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(path, axis=0), axis=1))])
             R = g.r[ch[0]]
             rad = np.minimum(rad * (1 + .75 * np.exp(-d / (.9 * R + rad[0]))), np.maximum(R * .97, rad))
         rad[-1] *= .55
 
-        def shape(k, a, path=path, rad=rad, ci=ci, fat=fat):
-            mul = np.ones_like(a)
+        def shape(k, a, path=path, rad=rad, ci=ci, fat=fat, ribs=ribs):
+            mul = np.ones_like(a) + ribs
             if fat:
                 c = np.stack([np.cos(a), np.sin(a), path[k, 2] * .55 + 0 * a], -1)
                 mul = mul + .16 * noise3(c * np.array([1.6, 1.6, 1.0]) + ci * 3.1, seed)
@@ -204,7 +247,8 @@ def wood(m: Flora, g: Grown, *, flare=1.0, lobes=5, ridge=.05, detail=1.0, moss=
                 mul = mul + flute + f * (.22 + 1.0 * b ** 2 * (.5 + .7 * b2))
             return mul
 
-        tid = m.tube(path, rad, sides, mat, np.stack([sw, 0 * sw, 0 * sw, 0 * sw], 1), shape=shape if fat or ci == 0 else None)
+        tid = m.tube(path, rad, sides, mat, np.stack([sw, 0 * sw, 0 * sw, 0 * sw], 1), shape=shape if fat or ci == 0 else None,
+                     metric=True)
         bark_paint(m, tid, path, sides, seed + 1, moss)
     if roots:
         base_r = g.r[0]
@@ -219,7 +263,7 @@ def wood(m: Flora, g: Grown, *, flare=1.0, lobes=5, ridge=.05, detail=1.0, moss=
             z = base_r * 1.1 * np.exp(-t * 5.5) - t ** 2 * .16 + gz + .03 * np.sin(t * 9 + i)
             r = base_r * (.44 * (1 - t) ** 1.2 + .05)
             q = np.stack([x, y, z], 1)
-            rid = m.tube(q, r, 8, mat, np.zeros((len(q), 4)))
+            rid = m.tube(q, r, 8, mat, np.zeros((len(q), 4)), metric=True)
             bark_paint(m, rid, q, 8, seed + 1, moss + .2)
 
 
@@ -240,9 +284,10 @@ def leaf_sites(g: Grown, rng, rmax, per_m, tip_n=3, deadfrac=.06):
             k += tip_n
         for _ in range(k):
             t = rng.random() if g.kids[i] else .4 + .6 * rng.random()
-            pos.append(a + (b - a) * t)
+            joint = g.attachment(i, t)
+            pos.append(joint[:3])
             d.append((b - a) / max(L, 1e-6))
-            s.append(g.sway[g.par[i]] + (g.sway[i] - g.sway[g.par[i]]) * t)
+            s.append(joint[3])
             node.append(i)
     return np.array(pos), np.array(d), np.array(s), np.array(node)
 
@@ -267,7 +312,7 @@ def crown_depth(P, k=14, reach=1.1):
 
 
 def spray(m: Flora, P, D, S, N, cells, mat, size, *, lift=.25, spread=.9, droop=.18, fold=.12, rows=2, edge=None,
-          edgefrac=.3, up_bias=.0, age=(.15, .75), nblend=.6, scale=(.75, 1.2), flat=0.0, depth=None):
+          edgefrac=.3, up_bias=.0, age=(.15, .75), nblend=.6, scale=(.75, 1.2), flat=0.0, depth=None, pinned=False):
     rng, n = m.np, len(P)
     r = unit(np.cross(D, rng.normal(size=(n, 3))))
     axis = unit(D * (1 - spread * .5) + r * spread + np.array([0, 0, lift]) + N * .35)
@@ -286,17 +331,18 @@ def spray(m: Flora, P, D, S, N, cells, mat, size, *, lift=.25, spread=.9, droop=
     sz = sz * rng.uniform(*scale, (n, 1))
     clump = np.clip(.5 + .8 * noise3(P * .55, 31), 0, 1)
     g = np.clip(age[0] + (age[1] - age[0]) * (clump * .6 + .4 * rng.random(n)), 0, 1)
-    c0 = np.stack([S, g, dep, 0 * S], 1)
-    c1 = np.stack([np.clip(S + .2, 0, 1), g, dep * .85, 0 * S], 1)
+    c0 = np.stack([0 * S if pinned else S, g, dep, 0 * S], 1)
+    # A pinned spray hangs from a cane that stands still, so its tip plays as freely beside the path as high in the crown.
+    c1 = np.stack([.62 + .38 * S if pinned else np.clip(S + .2, 0, 1), g, dep * .85, 0 * S], 1)
     flipu = rng.random(n) < .5
     R = np.where(flipu[:, None], R[:, [2, 1, 0, 3]], R)
-    m.cards(P, axis, side, sz, R, mat, c0, c1, bend=droop, fold=fold, rows=rows, normals=N, nblend=nblend)
+    m.cards(P, axis, side, sz, R, mat, c0, c1, bend=droop, fold=fold, rows=rows, normals=N, nblend=nblend, camber=.15)
 
 
 # Where the main tuft begins on each bamboo spray of the atlas: across the card and up it, both from 0 to 1.
 TUFTS = np.array([(.49, .61), (.50, .61), (.52, .61), (.42, .61), (.48, .62), (.50, .62), (.40, .60), (.38, .60),
                   (.51, .43), (.51, .43), (.59, .42), (.48, .43)])
-BLADE = (.6127, .084)  # a corner of solid green in the same atlas
+BLADE = (.621, .040)  # solid green near the base of the blade, where flutter is quiet
 
 
 def on_card(grid, s, t):
@@ -325,10 +371,13 @@ def spray_stems(m: Flora, n, rows=2, radii=(.005, .0035), apart=.3):
         across = 1 - across if flipped[i] else across
         s, t = .5 + (across - .5) * np.array([0, .25, 1]), np.array([0, .5, 1]) * up
         c = on_card(colour[i], s, t)
+        # The wind shader squares the painted weight. Interpolate that displacement on the spray.
         c[0, 0] = 0
+        c[1:, 0] = np.sqrt(on_card(colour[i, :, :, :1] ** 2, s[1:], t[1:])[:, 0])
         m.tube(on_card(cards[i], s, t), np.linspace(*radii, 3), 3, "Leaf_Bamboo", c, uvo=(0, 0), cap=False)
-        m.nrm.append((m.count - 9, np.repeat(on_card(normal[i], s, t), 3, 0)))
-        m.fuv[-6:] = [np.asarray(uv) * .05 + BLADE for uv in m.fuv[-6:]]
+        m.nrm.append((m.count - 9, np.repeat(unit(on_card(normal[i], s, t)), 3, 0)))
+        # Keep the three facets distinct when U is stored at half precision.
+        m.fuv[-6:] = [np.asarray(uv) * (.08, .04) + BLADE for uv in m.fuv[-6:]]
 
 
 def trunk_hull(m: Flora, g: Grown, height=4.0, step=1.5):
@@ -466,24 +515,32 @@ def willow_one(name, trunk, limbs, r=.34, moss=.7, strands=1500, seed=0):
     total = np.maximum(want, .3)
     lean = noise3(P * .7, 77)[:, None] * np.array([.09, .05, 0])
     seg, k, n = .35, 0, len(P)
-    cell, tail = rng.integers(0, 4, n), rng.integers(0, 4, n)
-    w = .42 * rng.uniform(.75, 1.15, n)
+    cell = rng.integers(0, 4, n)
+    turn = (rng.integers(0, 4, n) - 1.5)[:, None] * .18  # a strand seen edge on turns its face again within a few links
+    half = .21 * rng.uniform(.75, 1.15, (n, 1))
     count = np.maximum(1, np.round(want / seg)).astype(int) * (want > .15)
-    phase = rng.integers(0, 3, n)
-    while (count > k).any():  # one 0.35 m link of the strand cell at a time, so the hang curves smoothly
+    side = unit(side - axis * np.sum(side * axis, 1, keepdims=True))
+    flex = (1 - S) * (.18 + .79 * smooth(.25, 2.25, total))
+    while (count > k).any():
+        # Share the rim and wind weight between links. The whole strand uses one atlas column,
+        # including its tuft, so the seasonal mask cannot leave a disconnected end hanging.
         act, last = count > k, count == k + 1
-        j = (k + phase) % 3
+        j = k % 3
         R = strand[cell]
         dv = (R[:, 3] - R[:, 1]) / 3
         R = np.stack([R[:, 0], R[:, 1] + dv * j, R[:, 2], R[:, 1] + dv * (j + 1)], 1)
-        R = np.where(last[:, None], end[tail], R)
+        x0, y0, x1, y1 = np.where(last[:, None], end[cell], R)[act].T
+        uv = np.stack([x0, y0, x1, y0, x1, y1, x0, y1], 1).reshape(-1, 4, 2)
         nxt = unit(axis * .66 + np.array([0, 0, -.62]) + lean * .3 + rng.normal(size=(n, 3)) * .035)
-        s0, s1 = (np.clip(S * .7 + .45 * (k + q) * seg / total, 0, 1) for q in (0, 1))
-        c0, c1 = (np.stack([q, clump, dep, 0 * q], 1)[act] for q in (s0, s1))
-        m.cards(base[act], unit(axis + nxt)[act], side[act], np.stack([w, np.full(n, seg * 1.02)], 1)[act], R[act], "Leaf_Willow",
-                c0, c1, rows=1, normals=N0[act], nblend=.7, flip=False)
-        base = base + unit(axis + nxt) * seg
-        axis, k = nxt, k + 1
+        tip = base + unit(axis + nxt) * seg
+        across = unit(side - nxt * np.sum(side * nxt, 1, keepdims=True) + turn * np.cross(nxt, side))
+        v = np.stack([base - side * half, base + side * half, tip + across * half, tip - across * half], 1)[act]
+        normal = [unit(.7 * N0 + .3 * np.cross(a, b)) for a, b in ((side, axis), (across, nxt))]
+        paint = [np.stack([S + flex * q / np.maximum(1, count), clump, dep, 0 * S], 1) for q in (k, k + 1)]
+        cols = np.stack(paint, 1)[act][:, [0, 0, 1, 1]]
+        nrms = np.stack(normal, 1)[act][:, [0, 0, 1, 1]]
+        m.raw(v.reshape(-1, 3), np.arange(4 * len(v)).reshape(-1, 4), "Leaf_Willow", uv, cols.reshape(-1, 4), nrms.reshape(-1, 3))
+        base, side, axis, k = tip, across, nxt, k + 1
     trunk_hull(m, g, 3.0)
     m.grown, m.crown = g, float(np.percentile(np.linalg.norm(g.P[:, :2], axis=1), 96))
     return m
@@ -526,7 +583,8 @@ def pine_one(name, trunk, limbs, pads, *, r=.34, seed=0, lat=(1.0, .7, .2)):
     axis = unit(np.cross(up[k], rng.normal(size=(k.sum(), 3))))
     size = np.full((k.sum(), 2), .33) * rng.uniform(.8, 1.2, (k.sum(), 1))
     gcol = np.stack([S[k], .1 + .5 * rng.random(k.sum()), dep[k], 0 * S[k]], 1)
-    m.cards(P[k] + up[k] * .06 - axis * size[:, 1:] / 2, axis, np.cross(axis, up[k]), size,
+    # These sprays radiate from the centre of the cell. Seat that centre directly on the twig.
+    m.cards(P[k] - axis * size[:, 1:] / 2, axis, np.cross(axis, up[k]), size,
             np.array(A.PINE["radial"])[rng.integers(0, 4, k.sum())], "Leaf_Pine", gcol, gcol, rows=1, normals=N[k], nblend=.7)
     trunk_hull(m, g, 3.0)
     m.grown, m.crown = g, float(np.percentile(np.linalg.norm(g.P[:, :2], axis=1), 96))
@@ -567,11 +625,19 @@ def fruit(m: Flora, P, S, n, rad=.046):
         c = lambda k, j: (.006 + .026 * j / 8, .006 + .026 * k / 4)  # ripe skin patch in the persimmon atlas
         uv = [np.array([c(k, j), c(k + 1, j), c(k + 1, j + 1), c(k, j + 1)]) for k in range(4) for j in range(8)]
         ring = np.array(v)
-        m.raw(v, f, "Leaf_Persimmon", uv, (s, .15, .1, 0), unit(ring - q))
-        top = q + np.array([0, 0, .5 * rr])
-        cv = [top] + [top + np.array([math.cos(t) * rr * (.95 if k % 2 == 0 else .4), math.sin(t) * rr * (.95 if k % 2 == 0 else .4), .15 * rr]) for k, t in enumerate(ang)]
-        m.raw(cv, [(0, 1 + j, 1 + (j + 1) % 8) for j in range(8)], "Bark", [np.zeros((3, 2))] * 8, (s, .1, .4, 0))
-        m.tube([top, P[i]], [.0035, .004], 3, "Bark", (s, 0, 0, 0), cap=False)
+        ids = m.raw(v, f, "Leaf_Persimmon", uv, (s, .15, .1, 0), unit(ring - q))
+        for cap in (np.arange(8), np.arange(39, 31, -1)):
+            m.faces.append(tuple((ids.start + cap).tolist()))
+            m.fuv.append(.019 + (ring[cap, :2] - q[:2]) * (.012 / rr))
+            m.fmat.append(m.slot("Leaf_Persimmon"))
+        # A dry, folded calyx cups the fruit. The stalk inherits the branch weight at its upper end.
+        top = q + np.array([0, 0, .62 * rr])
+        span = np.where(np.arange(8) % 2, .43, .88)
+        edge = np.stack([np.cos(ang) * span, np.sin(ang) * span, .75 - .37 * span], 1)
+        cv = np.vstack([top, q + rr * edge])
+        fan = np.array([(0, 1 + j, 1 + (j + 1) % 8) for j in range(8)])
+        m.raw(cv, fan, "Bark", cv[fan, :2] - q[:2], (s, .1, .4, 0))
+        m.tube([top, P[i]], [.0035, .004], 3, "Bark", [(s, 0, 0, 0), (S[i], 0, 0, 0)], cap=False)
 
 
 def persimmon():
@@ -705,6 +771,7 @@ def bamboo():
     out = []
     for i, (n, culms, H, R) in enumerate((("A", 17, 8.5, .95), ("B", 11, 6.8, .7), ("C", 24, 9.6, 1.6))):
         m = Flora(f"SM_Tree_Bamboo_{n}")
+        m.smooth_deg = 65.0  # round the six-sided canes while keeping the cut ends sharp
         rng = m.np
         Pp, Dd, Ss = [], [], []
         for c in range(culms):
@@ -718,16 +785,32 @@ def bamboo():
             path = b + np.array([0, 0, 1.0]) * (h * (t - .12 * t ** 3))[:, None] + lean * (t ** 2.3)[:, None]
             path[:, 2] -= (np.linalg.norm(lean[:2]) * .28 * t ** 4)
             rad = r0 * (1 - .82 * t ** 1.4)
-            pts, rs, sw = [], [], []
+            # The three raised nodes on sets_timber.bamboo, in metres down the image.
+            # UV0 runs up the culm. Unreal reverses V before dividing by the .90 m repeat.
+            node = np.arange(nodes + 1) + c % 3
+            band = 1 - np.take([.743, .462, .143], node % 3) + .90 * (node // 3)
+            pts, rs, along = [], [], []
             for k in range(nodes):
                 d = path[k + 1] - path[k]
-                for f, q in ((0, 1.16), (.05, .98), (.95, 1.0)):
+                # Retain every branch junction and the raised node band at eye level.
+                # High in the crown the cane needs just a taper between the twigs.
+                bands = [(0, 1.16 if t[k] < .68 else 1.0)]
+                if t[k] < .68:
+                    bands.append((.05, .98))
+                if t[k] < .38 or k == nodes - 1:
+                    bands.append((.95, 1.0))
+                for f, q in bands:
                     pts.append(path[k] + d * f)
                     rs.append(rad[k] * q)
-                    sw.append(t[k] ** 1.7 * .85)
-            pts, rs, sw = np.array(pts), np.array(rs), np.array(sw)
-            col = np.stack([.12 + .5 * dead + 0 * sw, .1 + 0 * sw, np.clip(.5 - pts[:, 2] * .4, 0, .7), 0 * sw], 1)
-            m.tube(pts, rs, 6, "Bamboo", col)
+                    along.append(band[k] + f * (band[k + 1] - band[k]))
+            pts, rs = np.array(pts), np.array(rs)
+            z = pts[:, 2]
+            damp = 1 - smooth(.08, .94, z)
+            mottling = noise3(pts * 2, seed=14)
+            soil = np.clip(.09 + .46 * dead + damp * (.45 + .23 * mottling), 0, 1)
+            moss = damp * np.clip(.36 + .46 * mottling, 0, .7)
+            col = np.stack([soil, .11 + .24 * dead + .12 * damp, moss, 0 * z], 1)
+            m.tube(pts, rs, 6, "Bamboo", col, metric=True, along=along)
             if dead:
                 continue
             for k in range(int(nodes * .28), nodes):
@@ -746,8 +829,8 @@ def bamboo():
                         Ss.append(min(1, s0 + .12 * f))
         P, D, S = np.array(Pp), np.array(Dd), np.array(Ss)
         N = unit((P - np.array([.4, .1, 0])) * np.array([1, 1, 0]) + np.array([0, 0, 1.2]))
-        spray(m, P, D, S, N, A.BAMBOO["full"], "Leaf_Bamboo", (.68, .68), edge=(A.BAMBOO["edge"], (.52, .52)), lift=-.05, spread=.6, droop=.35, fold=.08,
-              age=(.1, .7), nblend=.5)
+        spray(m, P, D, S, N, A.BAMBOO["full"], "Leaf_Bamboo", (.68, .68), edge=(A.BAMBOO["edge"], (.52, .52)), lift=-.05, spread=.6, droop=.35, fold=0,
+              age=(.1, .7), nblend=.5, pinned=True)
         spray_stems(m, len(P))
         for k in range(culms // 2):  # sheathed shoots and stubs at the foot
             a, rr = rng.random() * 6.28, R * (.4 + .8 * rng.random())

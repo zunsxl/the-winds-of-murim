@@ -5,7 +5,7 @@
 check.py writes the posed points of the finished figure to ART/seen/<asset>.npz. This reads every one of them, looks from eight
 sides at eye height (8 degrees down) and writes ART/seen.json beside the other reports. It needs numpy and scipy, so not Blender's Python.
 The measure is Costume's gaps.py: trousers or skin, never an arm, up to 12 mm in front of a garment, at least 9 mm inside its
-edge, and the whole spot that hangs together with it. A leg in an open slit does not count.
+edge, and the whole spot that hangs together with it. Slit annotations explain the measurement without reducing it.
 Seen is the figure from the floor to 1.24 m. Ends of sashes are measured apart, because a leg may swing past them.
 
 What covers is not a list of names. Until 27 December 2026 it was one, and pleats, wrapped skirts, gores and everything of 06 and 22
@@ -21,15 +21,16 @@ outer one is decided once, in the stance, and holds in every pose, because in a 
 
 Declared places, like cast/<NN>/head.json for the head: cast/<NN>/seen.json is a list of
     {"pose": "step_4", "view_degrees": 45, "piece": ["Trouser leg_r"], "through": ["Under panel front left"], "limit_mm2": 900, "why": "..."}
-for a place that somebody has looked at and accepted. It holds only for that pose, that view and its two neighbours, those pieces,
-and only while it stays under its own limit. Everything else on the figure counts against LIMIT as before. The report always gives
-the full number, and beside it what is declared, with the reason. An entry that finds nothing any more is only a note.
+for a place that somebody has examined. A note covers that pose, view and its two neighbours, and the named pieces.
+The report shows both the full area and the remainder outside those places. The raised floor uses the full area.
+Only the owner can approve a slit. The existing coordinator notes carry no such approval.
 
 Rows for the table: ROWS. Stance and walk have a limit. The long strides are only reported until the owner has decided.
 """
 import argparse
 from concurrent.futures import ProcessPoolExecutor
 from functools import lru_cache
+import hashlib
 import json
 from pathlib import Path
 import sys
@@ -327,13 +328,19 @@ def accepted(i, rows):
     return out
 
 
+def within_limit(row):
+    """Compare the full area with the raised floor, including any annotated slits."""
+    return row['stance_walk']['mm2'] <= LIMIT
+
+
 def measure(f, folder=None, workers=2):
     d = np.load(f)
     poses = [k[3:] for k in d.files if k.startswith('at_')]
     with ProcessPoolExecutor(workers) as pool:
         rows = list(pool.map(look, [(str(f), p, s, folder) for p in poses for s in SIDES]))
     parts = {'stance_walk': [r for r in rows if not r['pose'].startswith('stride')], 'strides': [r for r in rows if r['pose'].startswith('stride')]}
-    out = {'asset': Path(f).stem, 'limit_mm2': LIMIT}
+    out = {'asset': Path(f).stem, 'limit_mm2': LIMIT,
+           'seen_sha256': hashlib.sha256(Path(f).read_bytes()).hexdigest()}
     for k, some in parts.items():
         out[k] = {**worst(some, 'cloth'), 'ends_of_sashes': worst(some, 'ends')}
         out[k].pop('counts_mm2')
@@ -351,7 +358,7 @@ def measure(f, folder=None, workers=2):
         raise SystemExit(f'NO DATA for {out["asset"]}: nothing on this figure covers the legs')
     if known := accepted(int(d['i']), rows):
         out['declared'] = known
-    out['passed'] = out['stance_walk']['counts_mm2'] <= LIMIT
+    out['passed'] = within_limit(out)
     return out
 
 

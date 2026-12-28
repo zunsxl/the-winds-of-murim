@@ -52,6 +52,11 @@
    ]
   }
  },
+ "gear": {
+  "share": {
+   "thigh_l": 0.3
+  }
+ },
  "ease": {
   "Under skirt": {
    "front": 1.0,

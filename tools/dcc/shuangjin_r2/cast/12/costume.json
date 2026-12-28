@@ -640,6 +640,112 @@
    ]
   },
   {
+   "kind": "make_collar",
+   "rows": [
+    {
+     "kind": "shell",
+     "whole": true,
+     "name": "Robe body",
+     "margin": 0.02,
+     "calm": "stance",
+     "low": 1.045,
+     "sleeves": 0.14,
+     "neck": [
+      0.068,
+      0.006
+     ],
+     "edge": 0.0125,
+     "even": 10,
+     "passes": 30,
+     "opening": [
+      [
+       1.225,
+       -0.02,
+       -0.02
+      ],
+      [
+       1.235,
+       -0.024,
+       -0.016
+      ],
+      [
+       1.3,
+       -0.048,
+       -0.016
+      ],
+      [
+       1.36,
+       -0.068,
+       -0.002
+      ],
+      [
+       1.42,
+       -0.078,
+       0.016
+      ],
+      [
+       1.48,
+       -0.078,
+       0.024
+      ]
+     ],
+     "ease": 0.005,
+     "sleeve_ease": 0.002,
+     "thick": 0.0034,
+     "colour": "2E2028",
+     "tile": "Damask",
+     "wrinkle": 0.002,
+     "wear": 0.12
+    },
+    {
+     "kind": "clear_under",
+     "on": "Robe body"
+    },
+    {
+     "kind": "collar",
+     "name": "Robe neckband",
+     "on": "Robe body",
+     "to": [
+      [
+       "front",
+       -0.085,
+       1.17
+      ],
+      [
+       "front",
+       -0.1,
+       1.14
+      ],
+      [
+       "front",
+       -0.105,
+       1.129
+      ]
+     ],
+     "wide": 0.03,
+     "tuck": 0.03,
+     "colour": "1E191B",
+     "tile": "Silk",
+     "wear": 0.12,
+     "columns": 7,
+     "reach": 0.012,
+     "lift": 0.0016
+    },
+    {
+     "kind": "edge_band",
+     "name": "Gold neck edge",
+     "on": "Robe neckband",
+     "side": "left",
+     "start": 0.002,
+     "trim": 0.03,
+     "wide": 0.012,
+     "colour": "7C6132",
+     "tile": "Brocade",
+     "fine": 3.0
+    }
+   ]
+  },
+  {
    "kind": "shell",
    "whole": true,
    "name": "Robe body",
@@ -651,7 +757,7 @@
     0.068,
     0.006
    ],
-   "edge": 0.0125,
+   "edge": 0.0092,
    "even": 10,
    "passes": 30,
    "opening": [
@@ -691,54 +797,65 @@
    "thick": 0.0034,
    "colour": "2E2028",
    "tile": "Damask",
-   "wrinkle": 0.002,
+   "wrinkle": 0.0012,
    "wear": 0.12
+  },
+  {
+   "kind": "hang",
+   "on": "Robe body",
+   "waist": 1.132,
+   "band": 0.92,
+   "ample": [
+    1.08,
+    1.03
+   ],
+   "sleeve_ample": [
+    0.96,
+    1.05
+   ],
+   "bend": 0.6,
+   "ease": 4,
+   "arm": [
+    [
+     0.0,
+     0.055
+    ],
+    [
+     0.1,
+     0.05
+    ],
+    [
+     0.26,
+     0.042
+    ],
+    [
+     0.52,
+     0.036
+    ]
+   ],
+   "collar": [
+    0.042,
+    [
+     -0.085,
+     1.17
+    ],
+    [
+     -0.1,
+     1.14
+    ],
+    [
+     -0.105,
+     1.129
+    ]
+   ]
   },
   {
    "kind": "clear_under",
    "on": "Robe body"
   },
   {
-   "kind": "collar",
-   "name": "Robe neckband",
-   "on": "Robe body",
-   "to": [
-    [
-     "front",
-     -0.085,
-     1.17
-    ],
-    [
-     "front",
-     -0.1,
-     1.14
-    ],
-    [
-     "front",
-     -0.105,
-     1.129
-    ]
-   ],
-   "wide": 0.03,
-   "tuck": 0.03,
-   "colour": "1E191B",
-   "tile": "Silk",
-   "wear": 0.12,
-   "columns": 7,
-   "reach": 0.012,
-   "lift": 0.0016
-  },
-  {
-   "kind": "edge_band",
-   "name": "Gold neck edge",
-   "on": "Robe neckband",
-   "side": "left",
-   "start": 0.002,
-   "trim": 0.03,
-   "wide": 0.012,
-   "colour": "7C6132",
-   "tile": "Brocade",
-   "fine": 3.0
+   "kind": "lay_collar",
+   "on": "Robe body"
   },
   {
    "kind": "wrap_skirt",
@@ -768,6 +885,21 @@
     "tile": "Brocade",
     "colour": "7C6132"
    }
+  },
+  {
+   "kind": "gathers",
+   "name": "Robe",
+   "depth": 0.015,
+   "every": 0.06,
+   "length": [
+    0.1,
+    0.34
+   ],
+   "begin": 0.028,
+   "seed": 32,
+   "most": 0.0155,
+   "thick": 0.0034,
+   "hem": 0.001
   },
   {
    "kind": "level_hem",
@@ -861,7 +993,8 @@
    ],
    "name": "Left sleeve",
    "side": "l",
-   "seed": 41
+   "seed": 41,
+   "pose": "stance"
   },
   {
    "kind": "hanging_sleeve",
@@ -905,7 +1038,46 @@
    ],
    "name": "Right sleeve",
    "side": "r",
-   "seed": 42
+   "seed": 42,
+   "pose": "stance"
+  },
+  {
+   "kind": "round_mouth",
+   "sleeve": "Left sleeve",
+   "trims": {
+    "facing": [
+     0.0,
+     0.04,
+     0.0022
+    ],
+    "gold edge": [
+     0.004,
+     0.013,
+     0.004
+    ]
+   },
+   "room": 0.011,
+   "rows": 13,
+   "higher": 0.0015
+  },
+  {
+   "kind": "round_mouth",
+   "sleeve": "Right sleeve",
+   "trims": {
+    "facing": [
+     0.0,
+     0.04,
+     0.0022
+    ],
+    "gold edge": [
+     0.004,
+     0.013,
+     0.004
+    ]
+   },
+   "room": 0.011,
+   "rows": 13,
+   "higher": 0.0015
   },
   {
    "kind": "sleeve_band",
@@ -926,6 +1098,18 @@
    "seed": 62
   },
   {
+   "kind": "bind_band",
+   "band": "Left sleeve band",
+   "sleeve": "Left sleeve",
+   "on": "Robe body"
+  },
+  {
+   "kind": "bind_band",
+   "band": "Right sleeve band",
+   "sleeve": "Right sleeve",
+   "on": "Robe body"
+  },
+  {
    "kind": "sash",
    "name": "Copper sash",
    "z": 1.085,
@@ -937,6 +1121,16 @@
    "depth": 0.0065,
    "thick": 0.0035,
    "seed": 5
+  },
+  {
+   "kind": "under_sash",
+   "name": [
+    "Robe",
+    "Robe front facing",
+    "Robe front gold",
+    "Under skirt"
+   ],
+   "sash": "Copper sash"
   },
   {
    "kind": "cord",
@@ -954,6 +1148,49 @@
    "knot": 0.012
   },
   {
+   "kind": "bare_wrists"
+  },
+  {
+   "kind": "slim_under",
+   "sleeve": "Left sleeve under sleeve",
+   "side": "l",
+   "share": 0.74
+  },
+  {
+   "kind": "slim_under",
+   "sleeve": "Right sleeve under sleeve",
+   "side": "r",
+   "share": 0.74
+  },
+  {
+   "kind": "wrist_cuff",
+   "name": "Left wrist cuff",
+   "side": "l",
+   "sleeve": "Left sleeve under sleeve",
+   "colour": "8A8270",
+   "start": 0.138,
+   "end": 0.188,
+   "most": [
+    0.034,
+    0.029
+   ],
+   "seed": 71
+  },
+  {
+   "kind": "wrist_cuff",
+   "name": "Right wrist cuff",
+   "side": "r",
+   "sleeve": "Right sleeve under sleeve",
+   "colour": "8A8270",
+   "start": 0.149,
+   "end": 0.199,
+   "most": [
+    0.034,
+    0.029
+   ],
+   "seed": 72
+  },
+  {
    "kind": "hook_on",
    "group": "belt_l",
    "on": "Copper sash"
@@ -968,6 +1205,19 @@
    "piece": "belt_l/Turned leather",
    "rivet": "belt_l/Peened stud",
    "much": 0.0018
+  },
+  {
+   "kind": "unfold",
+   "on": "Robe body",
+   "waist": 1.19
+  },
+  {
+   "kind": "clear_lining",
+   "sleeve": "Left sleeve"
+  },
+  {
+   "kind": "clear_lining",
+   "sleeve": "Right sleeve"
   }
  ],
  "stance": {

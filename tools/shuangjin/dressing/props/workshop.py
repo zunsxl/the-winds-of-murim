@@ -110,9 +110,20 @@ def _(m):
     rope(m, smooth([P[0][i] for i in range(0, n + 1, 3)], 3), .01, per=3)
     for i in range(1, n, 3):
         p = np.asarray(P[0][i])
-        m.cylinder(p + (-.045, 0, 0), p + (.045, 0, 0), .024, .02, 7, WORN, color=HAND)
+        m.cylinder(p + (-.045, 0, 0), p + (.045, 0, 0), .016, .015, 7, WORN, color=HAND, rings=3, bulge=.62)
     for i in range(0, n + 1, 2):
         blob(m, P[-1][i], .018, "Ceramic_Brown", 5)
+    # The clay sinkers share a footrope. A few doubled meshes and a free end show where the mender stopped.
+    cord(m, P[-1], .007, ROPE, 4)
+    for i in (0, n):
+        edge = np.array([row[i] for row in P[1:]])
+        edge[:, 0] += -.004 if i else .004
+        edge[:, 1] += .004
+        cord(m, edge, .006, ROPE, 4)
+    repair = [P[k][i] for k, i in ((5, 5), (6, 6), (7, 6), (8, 7), (9, 6), (10, 6), (11, 5), (12, 5))]
+    cord(m, np.array(repair) + (0., .004, 0.), .006, ROPE, 4, (.38, .55, 0, m.tone[3]))
+    x, y, z = repair[-1]
+    cord(m, [(x, y, z), (x - .02, y - .018, z - .023), (x - .012, y - .033, z - .089)], .005, ROPE, 4)
 
 
 @prop("Net_Heap", T, hull="box", tone=OUT)
@@ -125,12 +136,28 @@ def _(m):
             q = k / R
             P.append([((.62 - .13 * lay) * q * (1 + .16 * math.sin(3 * a + lay)) * math.cos(a), (.46 - .1 * lay) * q * (1 + .2 * math.sin(2 * a + 1)) * math.sin(a),
                        (.3 + .05 * lay) * (1 - q ** 2) + .035 * math.sin(7 * a + 5 * q + lay) * (1 - q) + .012) for a in (2 * math.pi * (i + .5 * (k % 2)) / C for i in range(C + 1))])
+        # A folded section turns back across the coil while the weighted perimeter lies flat.
+        for k in range(3, R - 1):
+            fold = math.sin(math.pi * (k - 2) / (R - 3))
+            P[k] = [(x + .042 * fold * math.sin(9 * y), y + .037 * fold * math.cos(7 * x + lay),
+                     z + .024 * fold * math.sin(15 * x - 6 * y)) for x, y, z in P[k]]
         netting(m, P[1:], .0045)
     m.grid([[((.56 * q) * (1 + .16 * math.sin(3 * a)) * math.cos(a), .42 * q * (1 + .2 * math.sin(2 * a + 1)) * math.sin(a), .27 * (1 - q ** 2) + .005) for a in np.linspace(0, 2 * math.pi, 20)] for q in (1, .75, .5, .25, .02)], ROPE, (.55, .1, .1, 0))
+    floats = []
     for i in range(9):
         a = i * .8 + .3
         m.cylinder((.5 * math.cos(a), .38 * math.sin(a), .09), (.56 * math.cos(a + .1), .42 * math.sin(a + .1), .07), .026, .022, 7, WORN, color=HAND)
-    m.box((.05, -.1, .325), (.2, .024, .006), BAMBOO, 25, .002, HAND)
+        floats.extend([(.5 * math.cos(a), .38 * math.sin(a), .09), (.58 * math.cos(a + .35), .39 * math.sin(a + .35), .055)])
+    cord(m, floats, .009, ROPE, 4)
+    needle = Prop("Net_Needle")
+    for s in (-1, 1):
+        needle.beam((-.14, 0, 0), (-.083, s * .021, 0), .012, .008, BAMBOO, .002, HAND)
+        needle.beam((-.083, s * .021, 0), (.138, s * .016, 0), .013, .009, BAMBOO, .002, HAND)
+    needle.box((.004, 0, 0), (.132, .04, .009), BAMBOO, 0, .002, HAND)
+    for x in np.linspace(-.042, .037, 7):
+        cord(needle, [(x, -.022, -.006), (x, -.026, .007), (x + .004, .024, .007), (x + .004, .024, -.006)], .0045, ROPE, 4, OUT)
+    m.merge(needle, (.013, -.076, .365), -18)
+    cord(m, [(.025, -.088, .37), (.058, -.149, .343), (.205, -.214, .24), (.352, -.278, .127)], .005)
 
 
 @prop("Net_Floats", T, mount="wall")
@@ -353,6 +380,42 @@ def _(m):
 
 
 # -- weaving and dye -------------------------------------------------------------------------------------------------------------
+def _loom_drive(m, width):
+    """A treadle axle, two grooved pulleys and the joints carrying the cloth and beater."""
+    m.cylinder((-.65, .62, .05), (.65, .62, .05), .016, .016, 10, PALE, color=HAND)
+    m.cylinder((-.65, -.02, 1.66), (.65, -.02, 1.66), .021, .021, 10, WORN, color=IN)
+    for s in (-1, 1):
+        x = s * width
+        m.box((x, .62, .09), (.068, .094, .14), WORN, 0, .008, IN)
+        m.box((x, -.654, .42), (.078, .164, .11), WORN, 0, .007, IN)
+        m.box((x, .21, 1.626), (.077, .104, .13), WORN, 0, .008, IN)
+        for y, z, r in ((.21, 1.6, .026), (-.02, 1.66, .027), (.62, .05, .023), (-.6, .42, .082), (1., .94, .086)):
+            m.cylinder((s * .64, y, z), (s * .669, y, z), r, .85 * r, 12, PALE, color=HAND)
+        # Each pair of heddle cords comes up over the wheel at the same lateral station.
+        x = s * .4
+        m.cylinder((x - .017, .21, 1.6), (x + .017, .21, 1.6), .086, .086, 22, WORN, color=HAND)
+        for side in (-1, 1):
+            m.cylinder((x + side * .009, .21, 1.6), (x + side * .017, .21, 1.6), .093, .091, 22, PALE, color=IN)
+            m.cylinder((x + side * .015, .21, 1.6), (x + side * .026, .21, 1.6), .034, .032, 10, PALE, color=HAND)
+        torus(m, (x, .21, 1.6), .09, .004, ROPE, "x", 12, 5, .5)
+        # Pegs at the timber joints frame the warp when seen from behind.
+        for y, z in ((.51, 1.66), (1.088, .8), (1.088, .30)):
+            m.cylinder((s * .61, y - .018, z), (s * .61, y - .0005, z), .011, .009, 8, PALE, color=HAND)
+
+
+def _shuttle(m):
+    """A tapered boat with a bobbin in the opening. A short free weft runs back to the cloth."""
+    boat = Prop("Shuttle")
+    for s in (-1, 1):
+        for side in (-1, 1):
+            boat.beam((s * .122, 0, .01), (s * .073, side * .023, .01), .012, .02, PALE, .003, HAND)
+        boat.box((0, .023 * s, .012), (.15, .01, .024), PALE, 0, .003, HAND)
+    boat.cylinder((-.096, 0, .012), (.096, 0, .012), .005, .005, 8, BAMBOO, color=HAND)
+    boat.cylinder((-.061, 0, .012), (.061, 0, .012), .012, .012, 12, FLAX, color=IN, rings=4, bulge=.15)
+    m.merge(boat, (.2, -.5, .908), 8)
+    cord(m, [(.2, -.5, .931), (.191, -.468, .934), (.15, -.428, .912), (.088, -.413, .912), (.06, -.36, .91)], .0016, FLAX)
+
+
 @prop("Loom", FU, hull=[((0, .1, .75), (1.4, 2.1, 1.5))])
 def _(m):
     """Treadle floor loom facing -y: warp opened by two heddles, reed swung forward, cloth on the breast beam."""
@@ -363,13 +426,17 @@ def _(m):
         m.beam((s * W, -.72, .8), (s * W, 1.05, .8), .055, .08, WORN, .008, IN)
         m.beam((s * W, -.72, .14), (s * W, 1.05, .14), .05, .07, WORN, .008, IN)
         m.beam((s * W, -.1, 1.7), (s * W, .62, 1.7), .05, .06, WORN, .008, IN)
-    for y, z in ((-.72, .3), (1.05, .3), (.25, 1.66)):
+    for y, z in ((-.72, .3), (1.05, .3), (.48, 1.66)):
         m.beam((-W, y, z), (W, y, z), .05, .07, WORN, .008, IN)
     m.cylinder((-W - .06, -.74, .86), (W + .06, -.74, .86), .04, .04, 10, WORN, color=HAND)
     m.cylinder((-W - .06, -.6, .42), (W + .06, -.6, .42), .075, .075, 12, OCHRE, color=IN)
     m.cylinder((-W - .06, 1.0, .94), (W + .06, 1.0, .94), .085, .085, 12, FLAX, color=IN)
     ww = .5
-    m.grid([[((c / 6 - .5) * 2 * ww, y, z) for c in range(7)] for y, z in ((-.62, .35), (-.795, .8), (-.78, .892), (-.7, .905), (-.36, .91))], OCHRE, IN, .003)
+    cloth = ((-.62, .35), (-.795, .8), (-.78, .892), (-.7, .905), (-.36, .91))
+    m.grid([[((c / 6 - .5) * 2 * ww, y, z) for c in range(7)] for y, z in cloth], OCHRE, IN, .003)
+    for s in (-1, 1):
+        for x in (.448, .476, .485):
+            cord(m, [(s * x, y, z) for y, z in cloth], .004 if x == .448 else .002, FLAX)
     for i in range(46):
         x = -ww + 2 * ww * (i + .5) / 46
         up = .07 if i % 2 else -.05
@@ -382,9 +449,10 @@ def _(m):
             x = -ww + 2 * ww * (i + .5) / 46
             m.sweep([(-.0012, 0), (.0012, 0), (0, .002)], [(x, y, .73 + dz), (x, y, 1.09 + dz)], FLAX, color=IN, caps=False, up=(0, 1, 0))
         for x in (-.4, .4):
-            cord(m, [(x, y, 1.11 + dz), (x, y, 1.62)], .004)
-            cord(m, [(x, y, .71 + dz), (x * .3, y - .1, .16 - dz)], .004)
-    m.cylinder((-.56, .21, 1.6), (.56, .21, 1.6), .018, .018, 8, PALE, color=HAND)
+            cord(m, [(x, y, 1.11 + dz), (x, y, 1.6)], .004)
+            treadle = (-.1 if k else .1) + x * .0375
+            cord(m, [(x, y, .71 + dz), (treadle, y - .1, .068 if k else .116)], .004)
+    m.cylinder((-.65, .21, 1.6), (.65, .21, 1.6), .018, .018, 10, PALE, color=HAND)
     for x in (-.1, .1):
         m.beam((x, .62, .05), (x, -.35, .1 + (.05 if x > 0 else -.02)), .09, .024, WORN, .005, (.4, .8, 0, 1))
     for s in (-1, 1):
@@ -394,10 +462,13 @@ def _(m):
     for i in range(56):
         x = -ww + 2 * ww * i / 55
         m.box((x, -.19, .92), (.002, .008, .09), BAMBOO, 0, 0, IN)
-    m.box((.2, -.5, .918), (.24, .035, .022), PALE, 8, .009, HAND)
+    _loom_drive(m, W)
+    _shuttle(m)
     m.beam((-.68, -1.0, .46), (.68, -1.0, .46), .24, .04, WORN, .01, (.1, .9, 0, 1), up=(0, 0, 1))
     for s in (-1, 1):
         m.beam((s * .55, -1.0, 0), (s * .55, -1.0, .44), .05, .05, WORN, .006, IN, up=(0, 1, 0))
+        m.box((s * .55, -1., .426), (.074, .204, .039), WORN, 0, .005, IN)
+    m.box((0., -1., .19), (1.145, .032, .044), WORN, 0, .005, HAND)
 
 
 @prop("Spinning_Wheel", FU, hull="box")
@@ -499,8 +570,21 @@ def lantern_profile(R, H, n=9, neck=.42):
     return [(R * (neck + (1 - neck) * math.sin(math.pi * (.08 + .84 * k / (n - 1))) ** .7), -H / 2 + H * k / (n - 1)) for k in range(n)]
 
 
-def lantern_body(m, c, R, H, paper=FL, ribs=9, n=20, bare=False, arc=1.0, hang_h=.14, tassel=None, cap=DARK):
-    """Bamboo hoops, paper drawn in between them, turned caps and a bail."""
+def hoop(m, c, r, thick, n, slot=BAMBOO, color=None):
+    """A split-cane hoop on the paper. Only its outer two faces show, so n sides cost 4n triangles; the grain runs round it."""
+    a = 2 * math.pi * np.arange(n) / n
+    v = [np.stack([c[0] + q * np.cos(a), c[1] + q * np.sin(a), np.full(n, c[2] + z)], 1) for q, z in ((r - thick * 1.2, -thick), (r + thick * .6, 0), (r - thick * 1.2, thick))]
+    f = [(k * n + i, k * n + (i + 1) % n, (k + 1) * n + (i + 1) % n, (k + 1) * n + i) for k in range(2) for i in range(n)]
+    step, wide = 2 * math.pi * r / n, 2.06 * thick
+    uv = [np.array([[k * wide, i * step], [k * wide, (i + 1) * step], [(k + 1) * wide, (i + 1) * step], [(k + 1) * wide, i * step]]) for k in range(2) for i in range(n)]
+    m.add(np.vstack(v), f, slot, uvs=uv, color=m.tone if color is None else color)
+
+
+def lantern_body(m, c, R, H, paper=FL, ribs=9, n=None, bare=False, arc=1.0, hang_h=.14, tassel=None, cap=DARK):
+    """Bamboo hoops, paper drawn in between them, turned caps and a bail. A hanging lantern, met at arm's length, gets enough
+    sides to look round; bench work and stock pass their own smaller n."""
+    fine_round = n is None
+    n = n or (28 if R < .12 else 36)
     c = np.asarray(c, float)
     prof = lantern_profile(R, H, ribs)
     if not bare:
@@ -515,15 +599,21 @@ def lantern_body(m, c, R, H, paper=FL, ribs=9, n=20, bare=False, arc=1.0, hang_h
             v = [c + (r * math.cos(2 * math.pi * i / n), r * math.sin(2 * math.pi * i / n), z) for r, z in fine for i in range(k + 1)]
             f = [(a * (k + 1) + i, a * (k + 1) + i + 1, (a + 1) * (k + 1) + i + 1, (a + 1) * (k + 1) + i) for a in range(len(fine) - 1) for i in range(k)]
             m.add(v, f + [tuple(reversed(q)) for q in f], PLAIN, color=IN)
-    for r, z in prof:
-        torus(m, c + (0, 0, z), r + .001, max(.002, R * .014), BAMBOO, n=n, k=3)
+    for i, (r, z) in enumerate(prof):
+        if fine_round:
+            # Bare cane shows only where it binds the paper to the caps. The hoops between are pasted under the skin: they read
+            # as darker ribs against the flame, and bare cane there would catch the lamp and outshine the paper.
+            end = i in (0, len(prof) - 1)
+            hoop(m, c + (0, 0, z), r + .001, max(.002, R * .014), n, BAMBOO if end else paper, None if end else (.9, *IN[1:]))
+        else:
+            torus(m, c + (0, 0, z), r + .001, max(.002, R * .014), BAMBOO, n=n, k=3)
     if bare:
         for i in range(12):
             a = 2 * math.pi * i / 12
             m.sweep([(-.004, -.0015), (.004, -.0015), (.004, .0015), (-.004, .0015)], [c + ((r + .003) * math.cos(a), (r + .003) * math.sin(a), z) for r, z in prof], BAMBOO, color=IN, up=(math.cos(a), math.sin(a), .001))
     r = prof[0][0]
     for s in (-1, 1):
-        m.lathe([(r * 1.04, -.012), (r * 1.1, 0), (r * 1.04, .012), (r * .8, .014), (.001 if s < 0 else r * .5, .014)] if s > 0 else [(.001, -.014), (r * .8, -.014), (r * 1.04, -.012), (r * 1.1, 0), (r * 1.04, .012)], c + (0, 0, s * H / 2), cap, 14, IN)
+        m.lathe([(r * 1.04, -.012), (r * 1.1, 0), (r * 1.04, .012), (r * .8, .014), (.001 if s < 0 else r * .5, .014)] if s > 0 else [(.001, -.014), (r * .8, -.014), (r * 1.04, -.012), (r * 1.1, 0), (r * 1.04, .012)], c + (0, 0, s * H / 2), cap, n if fine_round else 14, IN)
     if hang_h:
         t = c + (0, 0, H / 2)
         cord(m, smooth([t + (-r * .8, 0, 0), t + (-r * .5, 0, hang_h * .6), t + (0, 0, hang_h), t + (r * .5, 0, hang_h * .6), t + (r * .8, 0, 0)], 3), max(.0025, R * .012), IRON, 4)
@@ -582,8 +672,8 @@ def _(m):
     """On the bench: a frame on its turning stand, papered two thirds round, the loose sheet ready."""
     m.box((0, 0, .015), (.26, .26, .03), DARK, 0, .006, IN)
     m.cylinder((0, 0, .03), (0, 0, .62), .012, .01, 7, WORN, color=IN)
-    lantern_body(m, (0, 0, .33), .2, .4, ribs=9, bare=True, hang_h=0)
-    lantern_body(m, (0, 0, .33), .2, .4, ribs=9, arc=.62, hang_h=0)
+    lantern_body(m, (0, 0, .33), .2, .4, ribs=9, n=20, bare=True, hang_h=0)
+    lantern_body(m, (0, 0, .33), .2, .4, ribs=9, n=20, arc=.62, hang_h=0)
     m.grid([[(.24 + .3 * c / 5, -.16 + .2 * r / 4, .012 + .009 * math.sin(c + r)) for c in range(6)] for r in range(5)], PLAIN, IN, .001)
     pot(m, [(.04, 0), (.055, .02), (.05, .06)], (-.26, -.1, 0), CELADON, .004, 12, 3)
     disc(m, (-.26, -.1, .05), .045, FLAX, n=9)
@@ -908,13 +998,20 @@ def _(m):
     for z in (.32, 1.25):
         y = -.42 + .36 * z / 1.5
         m.beam((-.85, y, z), (.85, y, z), .05, .07, DARK, .006, HAND)
+    m.box((0, -.46, .017), (1.66, .076, .0125), DARK, 0, .003, IN)
+    m.box((0, -.492, .039), (1.656, .013, .043), DARK, 0, .003, HAND)
     for i in range(8):
-        if i == 5:
-            continue
         x = -.68 + i * .194
-        staff(m, (x, -.47, .02), (x * .97, -.05, 1.86 + .05 * (i % 3)), wrap=FLAX if i == 3 else (INDIGO if i == 6 else None), mat=PALE if i % 3 else WORN)
+        h = 1.86 + .05 * (i % 3)
+        if i != 5:
+            staff(m, (x, -.47, .02), (x * .97, -.05, h), wrap=FLAX if i == 3 else (INDIGO if i == 6 else None), mat=PALE if i % 3 else WORN)
         for z in (.32, 1.25):
-            m.box((x + .097, -.42 + .36 * z / 1.5 - .045, z + .005), (.016, .06, .03), DARK, 0, .004, IN)
+            back = -.42 + .36 * z / 1.5
+            rest = -.47 + .42 * (z - .02) / (h - .02) + .012
+            m.box((x, (back + rest) / 2, z), (.075, back - rest, .05), DARK, 0, .004, HAND)
+            m.box((x + .097, back - .045, z + .005), (.016, .06, .03), DARK, 0, .004, IN)
+            if i == 5:
+                m.box((x, rest, z), (.038, .004, .027), WORN, 0, .001, HAND)
 
 
 STEEL = (.120, .410, .024)                       # centre and size, in metres of texture, of a patch of Iron without rust

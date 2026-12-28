@@ -11,9 +11,7 @@ The rule is in "Technical checks" of docs/character-model-standard.md: the neare
 under 1 mm from the body, no card is reversed and no card has a warning. Distance is measured to the Body mesh in the
 bind pose. **max_root_mm counts both directions**, as in the first pass. Two more numbers tell them apart:
 floating_roots stand 1 mm or more off the skin, where a gap can be seen. sunk_roots lie 1 mm or more under it. hair_groom.py
-sinks roots on purpose. How deep they may lie is audit_r2.UNDER_SKIN, 8 mm. The standard allows 1 mm and the
-owner has not approved 8 mm yet.
-sunk_roots are counted and printed whatever that limit is.
+sinks roots on purpose. Both directions must stay strictly below 1 mm.
 
 Warnings, with the limits of the first pass's hair_check.py:
 floating-root  the first two rows stand off the skin by more than 4 mm
@@ -37,7 +35,7 @@ start on card  a root may lie within 3 mm of another card, if that card leads to
                as floating-root whatever its distance is
 scalp-gap      only when both ends lie above the neck, the joint neck_01. Tips may rest on her back
 stretched      from 40 mm
-sunk roots     at most audit_r2.HER_ROOTS, 6 mm, and never more than UNDER_SKIN allows
+sunk roots     subject to the common limit even where the study used a deeper root
 Only cards with the slot M_SJ2_HuaYan_Hair are measured. Her fine loose strands belong to the locked source (M_SJ_Damask).
 """
 import argparse
@@ -65,7 +63,8 @@ HER_SLOT, HER_SURFACE = 'M_SJ2_HuaYan_Hair', 'M_SJ_HuaYan_Body'
 OWN = {'why': 'Her hair hangs to the waist in locks, and strands leave a lock along its whole length. The rule of the residents '
               'wants every card to start on the skin. The standard asks models outside the resident pipeline for a documented '
               'check with the same visible result: no root in the air, no gap at the scalp, no torn card.',
-       'set_by': 'the coordinator, 26 December 2026', 'start_on_card_mm': 3., 'stretched_mm': 40., 'sunk_mm': audit_r2.HER_ROOTS,
+       'set_by': 'the coordinator, 26 December 2026', 'start_on_card_mm': 3., 'stretched_mm': 40.,
+       'sunk_mm': audit_r2.under_skin(core.stem(audit_r2.HERO)),
        'surface': 'skin and moulded hair (bun and front)', 'scalp_gap': 'only when both ends lie above the neck'}
 SAME = .0005                                    # repair_uv moves a corner by .0001, and rails and rows lie further apart
 

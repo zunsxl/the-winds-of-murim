@@ -1,4 +1,5 @@
 {
+ "deepest": 0.8,
  "dye": "5e6164", "grey": 0.28, "scalp": 0.2,
  "masses": [
   {"name": "bun", "gate": {"light": 175, "chroma": 42},

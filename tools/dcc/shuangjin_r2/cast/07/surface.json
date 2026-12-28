@@ -21,5 +21,43 @@
   "street": 0.4,
   "equipment": {
     "Dyed silk hank": {"slot": "Hemp", "wear": 0.15}
+  },
+  "touch": [
+    {"calm": "scarf", "keep": 0.18},
+    {"become": "skin", "only": ["hair", "trousers", "skin"], "fade": [1.51, 1.49], "at": [0.094, -0.033, 1.488], "r": 0.04},
+    {"become": "scarf", "hair": 1, "only": ["scarf"], "from": 20, "at": [-0.0879, 0.001, 1.5085], "r": 0.016},
+    {"become": "skin", "hair": 1, "nape": 1, "only": ["hair", "head", "skin"], "from": 60, "at": [-0.0842, -0.0145, 1.5112], "r": 0.0095}
+  ],
+  "finish": {
+    "dyes": {
+      "313F57": "2C3544",
+      "283345": "232A36",
+      "6E5A2C": "614D2B",
+      "51452D": "403829",
+      "6F6756": "5B5446",
+      "6F7F96": "5A6471",
+      "343F52": "2C3440",
+      "2D394A": "282F3A",
+      "7A715E": "2A303A"
+    },
+    "mute": {
+      "back/Dyed silk hank": [0.85, 0.62],
+      "back/Yoke sling": [0.75, 0.45],
+      "Stained apron": [0.84, 0.55]
+    },
+    "wear": [
+      {"kind": "run", "at": [-0.02, -0.18, 0.93], "r": 0.085, "long": 0.3, "much": 0.72, "dye": "262D39", "on": ["Stained apron"]},
+      {"kind": "run", "at": [-0.13, -0.08, 0.44], "r": 0.055, "long": 0.18, "much": 0.0, "dye": "2A313D", "on": ["Trouser leg_r"]},
+      {"kind": "stain", "at": [0.16, -0.08, 0.38], "r": 0.05, "much": 0.0, "dye": "2A313D", "on": ["Trouser leg_l"]},
+      {"kind": "stain", "at": [0.23, -0.01, 0.3], "r": 0.022, "much": 0.0, "dye": "2A313D", "on": ["Trouser leg_l"]},
+      {"kind": "run", "at": [0.14, 0.17, 0.86], "r": 0.1, "long": 0.34, "wet": 1, "much": 0.7, "on": ["Wrap dress skirt"]},
+      {"kind": "run", "at": [-0.04, 0.12, 0.84], "r": 0.09, "long": 0.3, "wet": 1, "much": 0.7, "on": ["Wrap dress skirt"]},
+      {"kind": "stain", "at": [-0.42, -0.02, 1.28], "r": 0.12, "wet": 1, "much": 0.7, "on": ["Wrap dress body", "Right sleeve turn"]},
+      {"kind": "stain", "at": [0.42, -0.02, 1.2], "r": 0.12, "wet": 1, "much": 0.7, "on": ["Wrap dress body", "Left sleeve turn"]},
+      {"kind": "rub", "at": [0.14, -0.08, 1.36, 0.0, -0.14, 1.12], "r": 0.032, "much": 0.7, "on": ["Wrap dress body"]},
+      {"kind": "ground", "top": 0.42, "much": 0.55, "dye": "5A4F3E"},
+      {"kind": "hem", "high": 0.055, "much": 0.75, "on": ["Wrap dress skirt", "Stained apron"], "dye": "3D372E"},
+      {"kind": "sun", "low": 1.1, "much": 0.22, "on": ["Wrap dress body", "scarf", "dress"]}
+    ]
   }
 }
