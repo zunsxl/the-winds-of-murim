@@ -56,6 +56,8 @@ public:
 	double GetClearOpeningCm() const { return ClearOpeningCm; }
 	int32 GetHingeSign() const { return HingeSign; }
 	const FMurimDoorStateModel& GetDoorModel() const { return DoorModel; }
+	bool AreLeavesBlockingPawns() const { return bLeavesBlockPawns; }
+	bool NeedsStep() const { return DoorModel.IsMoving() || !bLeavesBlockPawns; }
 	FString GetPromptVerb() const { return FString(DoorModel.GetPromptVerb()); }
 	UBoxComponent* GetInteractHitBox() const { return InteractHitBox; }
 	UBoxComponent* GetClearanceZone() const { return ClearanceZone; }
@@ -74,6 +76,7 @@ private:
 	/** True if the body stands where a leaf still has to pass, or if bOnlyTouching, where a leaf is now. */
 	bool IsBodyInLeafPath(const FMurimDoorBody& Body, bool bOnlyTouching) const;
 	void SetLeavesBlockPawns(bool bBlock);
+	void NotifyRegistryActive();
 
 	UPROPERTY(VisibleAnywhere, Category = "Murim|Door")
 	TObjectPtr<USceneComponent> DoorRoot = nullptr;
@@ -120,4 +123,5 @@ private:
 	FMurimDoorStateModel DoorModel;
 	bool bNudgeAttemptedThisClose = false;
 	bool bLeavesBlockPawns = true;
+	bool bLeafTransformsSynced = false;
 };

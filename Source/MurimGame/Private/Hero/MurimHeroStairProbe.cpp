@@ -1,12 +1,17 @@
 #include "Hero/MurimHeroStairProbe.h"
 #include "Engine/HitResult.h"
 #include "Engine/World.h"
+#include "GameFramework/Actor.h"
 
 namespace
 {
 constexpr double TraceUpCm = 80.0;
 constexpr double TraceDownCm = 95.0;
-constexpr double CoarseCm = 25.0;     // Shorter than any tread, so no flight slips between two looks
+constexpr double CoarseCm = 25.0; // Shorter than any tread, so no flight slips between two looks
+constexpr int32 CoarseStep = 5;   // CoarseCm / SampleCm (25 / 5), so coarse samples land on exact fine indices
+constexpr double IdleSpeedCmPerSec = 1.0;
+constexpr double IdleDistSqCm = 0.5 * 0.5;
+constexpr double IdleDirDot = 0.999;
 constexpr double EdgeShare = 0.6;     // A riser shows at least this share of its height between two samples
 constexpr int32 RefineSteps = 4;      // 5 cm halved four times
 constexpr double MinGoodShare = 0.5;  // At least this much of a flight has to look like regular treads
@@ -36,6 +41,17 @@ void FMurimHeroStairProbe::Reset()
 	Reading = FMurimHeroStairReading{};
 	RiserCount = 0;
 	SinceFlightCm = 1.0e3;
+	bHasCachedQuery = false;
+	LastQueryWorld.Reset();
+	LastQueryIgnored.Reset();
+}
+
+bool FMurimHeroStairProbe::CanReuseCachedQuery(const FQuery& Query) const
+{
+	return bHasCachedQuery && Query.World && Query.SpeedCmPerSec < IdleSpeedCmPerSec &&
+	       LastQueryWorld.Get() == Query.World && LastQueryIgnored.Get() == Query.Ignored &&
+	       FVector::DistSquared(Query.FeetCm, LastQueryFeetCm) < IdleDistSqCm &&
+	       FVector2D::DotProduct(Query.Direction, LastQueryDir) > IdleDirDot;
 }
 
 bool FMurimHeroStairProbe::SampleHeight(const FQuery& Query, double AlongCm, double& OutZ) const
@@ -52,28 +68,32 @@ bool FMurimHeroStairProbe::SampleHeight(const FQuery& Query, double AlongCm, dou
 	return true;
 }
 
-/** A few looks that settle most frames, on level paving. */
-bool FMurimHeroStairProbe::IsGroundUneven(const FQuery& Query) const
+/** A few looks that settle most frames, on level paving. Writes coarse indices so SampleGround can reuse them. */
+bool FMurimHeroStairProbe::IsGroundUneven(const FQuery& Query)
 {
+	static_assert(CoarseStep * SampleCm == CoarseCm);
 	double Low = TNumericLimits<double>::Max();
 	double High = -Low;
-	for (double Along = 5.0 - BackCm; Along <= SampleCount * SampleCm - BackCm; Along += CoarseCm)
+	for (int32 Idx = 1; Idx < SampleCount; Idx += CoarseStep)
 	{
-		double Z = 0.0;
-		if (SampleHeight(Query, Along, Z))
+		Found[Idx] = SampleHeight(Query, Idx * SampleCm - BackCm, Heights[Idx]);
+		if (Found[Idx])
 		{
-			Low = FMath::Min(Low, Z);
-			High = FMath::Max(High, Z);
+			Low = FMath::Min(Low, Heights[Idx]);
+			High = FMath::Max(High, Heights[Idx]);
 		}
 	}
 	return High - Low >= 2.0 * EdgeShare * Config.StairMinRiseCm;
 }
 
-void FMurimHeroStairProbe::SampleGround(const FQuery& Query)
+void FMurimHeroStairProbe::SampleGround(const FQuery& Query, bool bReuseCoarse)
 {
 	for (int32 Idx = 0; Idx < SampleCount; ++Idx)
 	{
-		Found[Idx] = SampleHeight(Query, Idx * SampleCm - BackCm, Heights[Idx]);
+		if (!bReuseCoarse || (Idx % CoarseStep) != 1)
+		{
+			Found[Idx] = SampleHeight(Query, Idx * SampleCm - BackCm, Heights[Idx]);
+		}
 	}
 	// Her foot spans a slit between two stones, so one sample that fell into it is no ground. A deeper gap is a real
 	// one.
@@ -322,11 +342,15 @@ void FMurimHeroStairProbe::CarryOn(const FQuery& Query)
 
 const FMurimHeroStairReading& FMurimHeroStairProbe::Probe(const FQuery& Query)
 {
+	if (CanReuseCachedQuery(Query))
+	{
+		return Reading;
+	}
 	FMurimHeroStairReading Now;
 	bool bFound = false;
 	if (Query.World && IsGroundUneven(Query))
 	{
-		SampleGround(Query);
+		SampleGround(Query, true);
 		FindRisers(Query);
 		bFound = FitFlight(Query, Now) && (Reading.bStairs || Now.Treads >= PlainTreads || GoesOnBeside(Query));
 	}
@@ -340,5 +364,13 @@ const FMurimHeroStairReading& FMurimHeroStairProbe::Probe(const FQuery& Query)
 		CarryOn(Query);
 	}
 	LastFeetCm = Query.FeetCm;
+	bHasCachedQuery = Query.World != nullptr && Query.SpeedCmPerSec < IdleSpeedCmPerSec;
+	if (bHasCachedQuery)
+	{
+		LastQueryFeetCm = Query.FeetCm;
+		LastQueryDir = Query.Direction;
+		LastQueryWorld = Query.World;
+		LastQueryIgnored = Query.Ignored;
+	}
 	return Reading;
 }

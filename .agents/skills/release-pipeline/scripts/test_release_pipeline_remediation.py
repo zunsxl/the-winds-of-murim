@@ -157,6 +157,45 @@ class RemediationTest(FlowCase):
                 self.assertIn("not merged", self.github.comments[0][1])
                 self.assertEqual(self.run_flow("next")["waiting"], [{"pr": 5, "reason": "held"}])
 
+    def start_conflict(self) -> tuple[str, str]:
+        self.push_change({"tools/calc.py": GOOD_CODE + "\nPR = 1\n", "tools/unused.py": "OLD = 1\n"})
+        self.move_main({
+            "tools/calc.py": GOOD_CODE + "\nMAIN = 1\n", "quality-gates/limits.py": "LIMIT = 1\n", "docs/note.md": "note\n",
+        })
+        sha, token, _ = self.start_remediation(flow.conflict_findings(["tools/calc.py"]))
+        return sha, token
+
+    def test_a_conflict_worker_cannot_stage_a_change_of_the_rules(self) -> None:
+        sha, token = self.start_conflict()
+        write(self.work, "tools/calc.py", GOOD_CODE + "\nPR = 1\nMAIN = 1\n")
+        write(self.work, "quality-gates/limits.py", "LIMIT = 99\n")
+        write(self.work, "quality-gates/extra.py", "EXTRA = 1\n")
+        write(self.work, "tools/helper.py", "HELPER = 1\n")
+        git(self.work, "rm", "-q", "tools/unused.py")
+        git(self.work, "add", ".")
+        result = self.verify(sha, token)
+        self.assertEqual((result["status"], result["undoneEdits"]), ("ready", ["quality-gates/extra.py", "quality-gates/limits.py"]), result)
+        head = result["expectedHeadSha"]
+        self.assertEqual(git(self.origin, "show", f"{head}:quality-gates/limits.py"), "LIMIT = 1", "main's own change stays")
+        self.assertEqual(git(self.origin, "show", f"{head}:docs/note.md"), "note")
+        self.assertEqual(
+            git(self.origin, "ls-tree", "-r", "--name-only", head, "quality-gates", "tools").splitlines(),
+            ["quality-gates/limits.py", "tools/calc.py", "tools/helper.py", "tools/test_calc.py"],
+        )
+
+    def test_a_staged_security_problem_is_never_pushed(self) -> None:
+        unsafe = "import os\n\n\ndef run(name: str) -> None:\n    os.system(name)\n"
+        for name in ("tools/calc.py", "tools/helper.py"):
+            with self.subTest(name=name):
+                self.setUp()
+                sha, token = self.start_conflict()
+                write(self.work, "tools/calc.py", GOOD_CODE + "\nPR = 1\nMAIN = 1\n")
+                write(self.work, name, unsafe)
+                git(self.work, "add", ".")
+                result = self.verify(sha, token)
+                self.assertEqual(result["status"], "unsafe", result)
+                self.assertEqual(self.github.head(self.github.prs[5]), sha)
+
     def test_a_conflicting_file_can_be_kept_as_it_stands_on_purpose(self) -> None:
         self.push_change({"art/a.png": b"\x89PNG\0pr"})
         self.move_main({"art/a.png": b"\x89PNG\0main"})

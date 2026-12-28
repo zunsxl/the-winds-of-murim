@@ -81,6 +81,8 @@ private:
 	FQuat FallTurn(int32 Bone, double FacingDeg) const;
 	void LevelHead(FTransform& Head, double YawDeg, double SpeedCmPerSec) const;
 	void PlaceFeet(const FMurimHeroPoseInput& Input);
+	void MarkFeetDirty();
+	void WriteFinalLocal();
 	/** How far the hips go to stand over her feet, where a rim or a flight keeps those from their usual place. */
 	FVector WantedShiftCm(const FMurimHeroPoseInput& Input, const FMurimHeroPrint (&Wanted)[2]) const;
 	void ShiftHips(const FMurimHeroPoseInput& Input, const FMurimHeroPrint (&Wanted)[2]);
@@ -113,6 +115,8 @@ private:
 	TArray<FCarry> Carries;
 	TArray<FTransform> Component;
 	TArray<FTransform> FinalLocal;
+	TArray<uint8> BaseDirtyBones; // Head + hair bones that always need local recomputation from component space
+	TArray<uint8> DirtyBones;     // Per-frame union of BaseDirtyBones plus spine lead, fall limbs, pelvis and legs
 	FMurimHeroPoseResult Result;
 	double LastDt = 1.0 / 60.0;
 	double PelvisCm = 0.0;

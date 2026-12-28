@@ -38,6 +38,7 @@ inline constexpr const TCHAR* MpcSJMotion = TEXT("/Game/Core/MPC_SJMotion.MPC_SJ
 inline constexpr const TCHAR* HomeValleyMap = TEXT("/Game/Maps/L_HomeValley");
 inline constexpr const TCHAR* ShuangjinMap = TEXT("/Game/Maps/L_Shuangjin");
 inline constexpr const TCHAR* CrossingsMap = TEXT("/Game/Maps/L_ShuangjinCrossings");
+inline constexpr const TCHAR* CrossingsDetailSublevel = TEXT("/Game/Maps/L_ShuangjinCrossings_Detail");
 inline constexpr const TCHAR* ValleyMistVfx = TEXT("/Game/VFX/NS_ValleyMist.NS_ValleyMist");
 inline constexpr const TCHAR* RainVfx = TEXT("/Game/VFX/NS_RainPrecipitation.NS_RainPrecipitation");
 inline constexpr const TCHAR* SnowVfx = TEXT("/Game/VFX/NS_SnowPrecipitation.NS_SnowPrecipitation");

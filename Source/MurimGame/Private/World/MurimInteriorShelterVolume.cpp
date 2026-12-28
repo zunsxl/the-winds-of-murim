@@ -13,7 +13,7 @@ AMurimInteriorShelterVolume::AMurimInteriorShelterVolume()
 	RootComponent = ShelterBoxComponent;
 
 	ShelterBoxComponent->SetCollisionProfileName(MurimCollisionProfiles::GetInteriorShelterProfileName());
-	ShelterBoxComponent->SetGenerateOverlapEvents(true);
+	ShelterBoxComponent->SetGenerateOverlapEvents(false);
 	ShelterBoxComponent->CanCharacterStepUpOn = ECB_No;
 	ShelterBoxComponent->SetHiddenInGame(true);
 	ShelterBoxComponent->SetBoxExtent(FVector(400.0, 400.0, 200.0));
@@ -51,7 +51,14 @@ void AMurimInteriorShelterVolume::ConfigureShelterBox(const FString& InBuildingI
 	SetActorLocation(BoxCenterCm);
 	if (ShelterBoxComponent)
 	{
-		ShelterBoxComponent->SetBoxExtent(BoxExtentCm.ComponentMax(FVector(10.0, 10.0, 10.0)), true);
+		ShelterBoxComponent->SetBoxExtent(BoxExtentCm.ComponentMax(FVector(10.0, 10.0, 10.0)), false);
+	}
+	if (UWorld* World = GetWorld())
+	{
+		if (UMurimTimeWeatherSubsystem* TW = World->GetSubsystem<UMurimTimeWeatherSubsystem>())
+		{
+			TW->RegisterShelterVolume(this);
+		}
 	}
 }
 

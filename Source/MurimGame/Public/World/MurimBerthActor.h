@@ -109,9 +109,20 @@ public:
 	FVector RigRootLocalCm = FVector(0.0, 0.0, 112.0);
 
 private:
+	struct FMooringLineVisualCache
+	{
+		bool bValid = false;
+		bool bUsedMotionModel = false;
+		FVector LastStartWorldCm = FVector::ZeroVector;
+		FVector LastEndWorldCm = FVector::ZeroVector;
+	};
+
 	void RebuildStationaryEnvelope(double MaxHeaveCm);
 	void EnsureMooringLineInstances(UInstancedStaticMeshComponent* LineMesh);
-	void UpdateMooringLineVisual(UInstancedStaticMeshComponent* LineMesh, bool bLineB, const FMurimMotionModel* MotionModel);
+	void RebuildMooringSegmentTransforms(bool bLineB, const FVector& Start, const FVector& End,
+	                                     const FMurimMotionModel* MotionModel);
+	void UpdateMooringLineVisual(UInstancedStaticMeshComponent* LineMesh, bool bLineB,
+	                             const FMurimMotionModel* MotionModel, bool bForceUpdate = false);
 	void UpdateWaterDisturbanceVisual(double PhaseSec);
 
 	UPROPERTY(VisibleAnywhere, Category = "Murim|Berth")
@@ -172,5 +183,6 @@ private:
 	bool bHasLastPhase = false;
 	float LastVerticalSpeedCmPerSec = 0.0f;
 	float LastWaterDisturbanceIntensity = 0.25f;
+	FMooringLineVisualCache MooringLineCache[2];
 	TArray<FTransform> ScratchSegmentTransforms;
 };

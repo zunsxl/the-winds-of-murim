@@ -17,12 +17,18 @@ MOTION = "/Game/Environment/Shuangjin/Motion/"
 VFX = "/Game/VFX/"
 # system: (builder kind, shared material instance, parameters, second material, particles)
 FALLING = {
-    "RainPrecipitation": ("RainWithRipples", MOTION + "MI_SJ_Weather_Rain",
+    "RainPrecipitation": ("RainOnly", MOTION + "MI_SJ_Weather_Rain",
                           {"NearFadeStartCm": 400.0, "NearFadeEndCm": 780.0, "SpriteSizeScale": .30, "OpacityScale": .36,
-                           "AlphaBoost": 1.0}, "Nothing", 11000),
+                           "AlphaBoost": 1.0}, None, 11000),
     "SnowPrecipitation": ("Snow", MOTION + "MI_SJ_Weather_Snow",
                           {"NearFadeStartCm": 250.0, "NearFadeEndCm": 800.0, "SpriteSizeScale": .20, "OpacityScale": .62,
                            "AlphaBoost": 1.0}, None, 12000),
+}
+# Ambient weather systems reparented to M_CityWeatherSprites so Crossings never loads duplicate M_SJ_WeatherSprites.
+AMBIENT = {
+    "ValleyMist": ("Mist", MOTION + "MI_SJ_Weather_Mist", {}, 500),
+    "SunlitMotes": ("SunlitMotes", MOTION + "MI_SJ_Weather_SunlitMote", {}, 900),
+    "Fireflies": ("Fireflies", MOTION + "MI_SJ_Weather_Firefly", {}, 450),
 }
 # system: (builder kind, texture, tint, particles). Cut-out sprites on a 2 x 2 sheet.
 LEAVES = {
@@ -36,6 +42,11 @@ WISPS = {
     "Incense": (VFX + "T_VFX_MistWisp_D", (.62, .64, .68), .16, 48),
     "Dust": (VFX + "T_VFX_SunlitMote_D", (.70, .66, .58), .10, 64),
 }
+RETIRED_ENGINE_ASSETS = (
+    "M_CityLeaves", "M_CityPetals", "M_CityAutumnLeaves", "M_CitySpringBlossomPetals",
+    "M_CityChimney", "M_CityCooking", "M_CityIncense", "M_CityDust", "M_CityNothing",
+    "MI_CityRain", "NS_CityLeaves", "NS_CityPetals", "NS_CityRain", "M_StandIn",
+)
 edit = ue.MaterialEditingLibrary
 
 # RainStreaks already travels and aligns with the gust. Trim along its long
@@ -66,79 +77,66 @@ body *= 1.0 - 0.84 * smoothstep(1800.0, 7200.0, gap);
 return SourceAlpha * body;"""
 
 
-def rain_glint(master, nodes, *, verify=False):
-    """Wrap the two existing outputs once. Code edits reuse the original connections."""
-    opacity = ue.MaterialProperty.MP_OPACITY
-    emission = ue.MaterialProperty.MP_EMISSIVE_COLOR
-    alpha = edit.get_material_property_input_node(master, opacity)
-    light = edit.get_material_property_input_node(master, emission)
-    if not alpha or not light:
-        raise RuntimeError("Missing precipitation opacity or emissive input")
+def rain_source(nodes, cls, parameter=None):
+    for node in nodes:
+        if isinstance(node, cls) and (not parameter or str(node.get_editor_property("parameter_name")) == parameter):
+            return node
+    raise RuntimeError(f"Missing rain input: {parameter or cls.__name__}")
 
-    def source(cls, parameter=None):
-        for node in nodes:
-            if isinstance(node, cls) and (not parameter or str(node.get_editor_property("parameter_name")) == parameter):
-                return node
-        raise RuntimeError(f"Missing rain input: {parameter or cls.__name__}")
 
-    def upstream(root):
-        # Opacity and emission can both be multiplies. Follow the actual connections.
-        todo, seen = [root], set()
-        while todo:
-            node = todo.pop()
-            if node and node not in seen:
-                seen.add(node)
-                todo.extend(edit.get_inputs_for_material_expression(master, node))
-        return seen
+def upstream(master, root):
+    """Every node that feeds this one. Opacity and emission can both be multiplies, so follow the connections."""
+    todo, seen = [root], set()
+    while todo:
+        node = todo.pop()
+        if node and node not in seen:
+            seen.add(node)
+            todo.extend(edit.get_inputs_for_material_expression(master, node))
+    return seen
 
-    def check_sources(coverage, radiance):
-        mask, glow = upstream(coverage), upstream(radiance)
-        clips = {n.get_editor_property("description") for n in mask if isinstance(n, ue.MaterialExpressionCustom)}
-        fade = source(ue.MaterialExpressionDepthFade)
-        boost = source(ue.MaterialExpressionScalarParameter, "EmissiveBoost")
-        if (not {fade, sources["UseRain"], sources["DropAge"], sources["DropZ"]} <= mask
-                or not {"Roof footprint", "Shuangjin exposure"} <= clips
-                or fade in glow or not {boost, sources["DropSeed"]} <= glow):
-            raise RuntimeError("Broken rain source inputs")
 
-    sources = {
-        "UseRain": source(ue.MaterialExpressionScalarParameter, "UseRainMPC"),
-        "StripUV": source(ue.MaterialExpressionTextureCoordinate),
-        "DropSeed": source(ue.MaterialExpressionParticleRandom),
-        "DropAge": source(ue.MaterialExpressionParticleRelativeTime),
-        "DropZ": source(ue.MaterialExpressionPixelDepth),
-    }
+def check_rain_sources(master, nodes, sources, coverage, radiance):
+    """The alpha must still carry the roof clip and depth fade, and the light its boost and seed."""
+    mask, glow = upstream(master, coverage), upstream(master, radiance)
+    clips = {n.get_editor_property("description") for n in mask if isinstance(n, ue.MaterialExpressionCustom)}
+    fade = rain_source(nodes, ue.MaterialExpressionDepthFade)
+    boost = rain_source(nodes, ue.MaterialExpressionScalarParameter, "EmissiveBoost")
+    if (not {fade, sources["UseRain"], sources["DropAge"], sources["DropZ"]} <= mask
+            or not {"Roof footprint", "Shuangjin exposure"} <= clips
+            or fade in glow or not {boost, sources["DropSeed"]} <= glow):
+        raise RuntimeError("Broken rain source inputs")
+
+
+def check_rain_outputs(master, field, installed):
+    """One glint node drives both material properties through its two typed outputs."""
+    opacity, emission = ue.MaterialProperty.MP_OPACITY, ue.MaterialProperty.MP_EMISSIVE_COLOR
+    if (installed != [field] or edit.get_material_property_input_node(master, emission) != field
+            or edit.get_material_property_input_node_output_name(master, emission) != "DropLight"
+            or edit.get_material_property_input_node_output_name(master, opacity) not in ("", "return")):
+        raise RuntimeError("Duplicated or disconnected rain glint")
+    extra = field.get_editor_property("additional_outputs")
+    if (field.get_editor_property("output_type") != ue.CustomMaterialOutputType.CMOT_FLOAT1
+            or len(extra) != 1 or str(extra[0].get_editor_property("output_name")) != "DropLight"
+            or extra[0].get_editor_property("output_type") != ue.CustomMaterialOutputType.CMOT_FLOAT3):
+        raise RuntimeError("Broken rain glint outputs")
+
+
+def check_rain_inputs(master, nodes, field, sources):
+    """The pins keep their order, and the only scene depth in the graph feeds the last one."""
     names = ("SourceAlpha", "SourceLight", *sources, "BackdropZ")
     depth = [n for n in nodes if isinstance(n, ue.MaterialExpressionSceneDepth)]
-    installed = [n for n in nodes if isinstance(n, ue.MaterialExpressionCustom)
-                 and n.get_editor_property("description") == RAIN_NODE]
-    if installed:
-        if (installed != [alpha] or light != alpha
-                or edit.get_material_property_input_node_output_name(master, emission) != "DropLight"
-                or edit.get_material_property_input_node_output_name(master, opacity) not in ("", "return")):
-            raise RuntimeError("Duplicated or disconnected rain glint")
-        extra = alpha.get_editor_property("additional_outputs")
-        if (alpha.get_editor_property("output_type") != ue.CustomMaterialOutputType.CMOT_FLOAT1
-                or len(extra) != 1 or str(extra[0].get_editor_property("output_name")) != "DropLight"
-                or extra[0].get_editor_property("output_type") != ue.CustomMaterialOutputType.CMOT_FLOAT3):
-            raise RuntimeError("Broken rain glint outputs")
-        pins = tuple(str(pin.get_editor_property("input_name")) for pin in alpha.get_editor_property("inputs"))
-        inputs = list(edit.get_inputs_for_material_expression(master, alpha))
-        if (pins != names or len(inputs) != len(names) or not all(inputs)
-                or inputs[2:-1] != list(sources.values()) or alpha in inputs
-                or depth != [inputs[-1]] or any(edit.get_inputs_for_material_expression(master, inputs[-1]))):
-            raise RuntimeError("Broken rain glint inputs")
-        check_sources(inputs[0], inputs[1])
-        if alpha.get_editor_property("code") == RAIN_CODE:
-            return False
-        if verify:
-            raise RuntimeError("Stale rain glint code")
-        props(alpha, code=RAIN_CODE)
-        return True
+    pins = tuple(str(pin.get_editor_property("input_name")) for pin in field.get_editor_property("inputs"))
+    inputs = list(edit.get_inputs_for_material_expression(master, field))
+    if (pins != names or len(inputs) != len(names) or not all(inputs)
+            or inputs[2:-1] != list(sources.values()) or field in inputs
+            or depth != [inputs[-1]] or any(edit.get_inputs_for_material_expression(master, inputs[-1]))):
+        raise RuntimeError("Broken rain glint inputs")
+    check_rain_sources(master, nodes, sources, inputs[0], inputs[1])
 
-    if verify or depth or alpha == light:
-        raise RuntimeError("Missing or unrecognised rain glint")
-    check_sources(alpha, light)
+
+def install_rain_glint(master, alpha, light, sources):
+    """Put the glint node between the existing opacity and emissive inputs and the material."""
+    opacity, emission = ue.MaterialProperty.MP_OPACITY, ue.MaterialProperty.MP_EMISSIVE_COLOR
     backdrop = edit.create_material_expression(master, ue.MaterialExpressionSceneDepth, 860, 460)
     if not backdrop:
         raise RuntimeError("Cannot create rain backdrop depth")
@@ -146,7 +144,7 @@ def rain_glint(master, nodes, *, verify=False):
     labels = {"SourceAlpha": edit.get_material_property_input_node_output_name(master, opacity),
               "SourceLight": edit.get_material_property_input_node_output_name(master, emission)}
     pins = []
-    for name in names:
+    for name in connections:
         pin = ue.CustomInput()
         props(pin, input_name=name)
         pins.append(pin)
@@ -163,12 +161,43 @@ def rain_glint(master, nodes, *, verify=False):
     if not (edit.connect_material_property(field, "", opacity)
             and edit.connect_material_property(field, "DropLight", emission)):
         raise RuntimeError("Cannot connect rain outputs")
+
+
+def rain_glint(master, nodes, *, verify=False):
+    """Wrap the two existing outputs once. Code edits reuse the original connections. True when the graph changed."""
+    alpha = edit.get_material_property_input_node(master, ue.MaterialProperty.MP_OPACITY)
+    light = edit.get_material_property_input_node(master, ue.MaterialProperty.MP_EMISSIVE_COLOR)
+    if not alpha or not light:
+        raise RuntimeError("Missing precipitation opacity or emissive input")
+    sources = {
+        "UseRain": rain_source(nodes, ue.MaterialExpressionScalarParameter, "UseRainMPC"),
+        "StripUV": rain_source(nodes, ue.MaterialExpressionTextureCoordinate),
+        "DropSeed": rain_source(nodes, ue.MaterialExpressionParticleRandom),
+        "DropAge": rain_source(nodes, ue.MaterialExpressionParticleRelativeTime),
+        "DropZ": rain_source(nodes, ue.MaterialExpressionPixelDepth),
+    }
+    installed = [n for n in nodes if isinstance(n, ue.MaterialExpressionCustom)
+                 and n.get_editor_property("description") == RAIN_NODE]
+    if installed:
+        check_rain_outputs(master, alpha, installed)
+        check_rain_inputs(master, nodes, alpha, sources)
+        if alpha.get_editor_property("code") == RAIN_CODE:
+            return False
+        if verify:
+            raise RuntimeError("Stale rain glint code")
+        props(alpha, code=RAIN_CODE)
+        return True
+
+    if verify or alpha == light or any(isinstance(n, ue.MaterialExpressionSceneDepth) for n in nodes):
+        raise RuntimeError("Missing or unrecognised rain glint")
+    check_rain_sources(master, nodes, sources, alpha, light)
+    install_rain_glint(master, alpha, light, sources)
     return True
 
 
 def built(name, recipe, make):
     """Rebuild a system only when its recipe changes. make() returns (primary material, second material)."""
-    path, digest = f"{FALLBACKS}/NS_City{name}", hashlib.sha256(json.dumps(["r3", recipe]).encode()).hexdigest()[:16]
+    path, digest = f"{FALLBACKS}/NS_City{name}", hashlib.sha256(json.dumps(["r4", recipe]).encode()).hexdigest()[:16]
     if exists(path) and assets.get_metadata_tag(load(path), "SJXSource") == digest:
         return load(path)
     kind, first, second, count = make()
@@ -205,6 +234,10 @@ def weather_material():
     changed = taps[0].get_editor_property("texture") != roof
     if changed:
         props(taps[0], texture=roof, sampler_type=ue.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR)
+    # Crossings spawns zero ribbon systems; clearing ribbon usage drops half of its vertex-factory PSO permutations.
+    if master.get_editor_property("used_with_niagara_ribbons") is True:
+        props(master, used_with_niagara_ribbons=False)
+        changed = True
     for name, code in kernels.items():
         matches = [n for n in nodes if isinstance(n, ue.MaterialExpressionCustom) and n.get_editor_property("description") == name]
         if len(matches) != 1:
@@ -238,11 +271,10 @@ def tuned(name, source, values, parent):
     return material
 
 
-def lit(name, texture, tint, opacity=None, *, folder=FALLBACKS, particle_light=False):
-    """opacity None makes a cut-out sprite from a 2 x 2 sheet, a number a soft one with that strength."""
+def _build_lit_sprite(name, texture, soft, *, folder=FALLBACKS, tint=None, opacity=None, particle_light=False):
+    """Shared graph builder for fixed-constant (`lit`) and parameterized (`lit_master`) sprite materials."""
     mat = create(folder, "M_City" + name, ue.Material, ue.MaterialFactoryNew())
     edit.delete_all_material_expressions(mat)
-    soft = opacity is not None
     props(mat, blend_mode=ue.BlendMode.BLEND_TRANSLUCENT if soft else ue.BlendMode.BLEND_MASKED, two_sided=True,
           shading_model=ue.MaterialShadingModel.MSM_DEFAULT_LIT)
     if soft:
@@ -264,7 +296,11 @@ def lit(name, texture, tint, opacity=None, *, folder=FALLBACKS, particle_light=F
 
     sample = ue.MaterialExpressionTextureSampleParameter2D if soft else ue.MaterialExpressionTextureSampleParameterSubUV
     sprite = node(sample, -600, 0, parameter_name="Sprite", texture=load(texture))
-    shade = node(ue.MaterialExpressionConstant3Vector, -600, 250, constant=ue.LinearColor(*tint, 1))
+    if tint is None:
+        shade = node(ue.MaterialExpressionVectorParameter, -600, 250, parameter_name="Tint",
+                     default_value=ue.LinearColor(1.0, 1.0, 1.0, 1.0))
+    else:
+        shade = node(ue.MaterialExpressionConstant3Vector, -600, 250, constant=ue.LinearColor(*tint, 1))
     colour = shade if soft else times(sprite, "RGB", shade, "", 60)
     edit.connect_material_property(colour, "", ue.MaterialProperty.MP_BASE_COLOR)
     edit.connect_material_property(node(ue.MaterialExpressionConstant, -150, 260, r=.9), "", ue.MaterialProperty.MP_ROUGHNESS)
@@ -272,7 +308,10 @@ def lit(name, texture, tint, opacity=None, *, folder=FALLBACKS, particle_light=F
         life = node(ue.MaterialExpressionParticleColor, -600, 420)
         if particle_light and not edit.connect_material_property(life, "RGB", ue.MaterialProperty.MP_EMISSIVE_COLOR):
             raise RuntimeError("Cannot bind runoff glints")
-        strength = node(ue.MaterialExpressionConstant, -600, 560, r=opacity)
+        if opacity is None:
+            strength = node(ue.MaterialExpressionScalarParameter, -600, 560, parameter_name="Opacity", default_value=.25)
+        else:
+            strength = node(ue.MaterialExpressionConstant, -600, 560, r=opacity)
         fade = times(times(sprite, "A", life, "A", 380), "", strength, "", 480)
         edit.connect_material_property(fade, "", ue.MaterialProperty.MP_OPACITY)
     else:
@@ -280,6 +319,12 @@ def lit(name, texture, tint, opacity=None, *, folder=FALLBACKS, particle_light=F
     edit.recompile_material(mat)
     save(mat)
     return mat
+
+
+def lit(name, texture, tint, opacity=None, *, folder=FALLBACKS, particle_light=False):
+    """opacity None makes a cut-out sprite from a 2 x 2 sheet, a number a soft one with that strength."""
+    return _build_lit_sprite(name, texture, opacity is not None, folder=folder, tint=tint,
+                             opacity=opacity, particle_light=particle_light)
 
 
 RUNOFF_FOLDER = "/Game/VFX/Crossings"
@@ -337,20 +382,38 @@ def bank_runoff(rows, batch_cm, limit):
     return system
 
 
-def nothing():
-    """The builder always adds ripples at the foot of its box, which hangs in the air above low ground. Draw none."""
-    if exists(f"{FALLBACKS}/M_CityNothing"):
-        return load(f"{FALLBACKS}/M_CityNothing")
-    mat = create(FALLBACKS, "M_CityNothing", ue.Material, ue.MaterialFactoryNew())
-    edit.delete_all_material_expressions(mat)
-    props(mat, blend_mode=ue.BlendMode.BLEND_MASKED, shading_model=ue.MaterialShadingModel.MSM_UNLIT)
-    edit.set_material_usage(mat, ue.MaterialUsage.MATUSAGE_NIAGARA_SPRITES)
-    zero = edit.create_material_expression(mat, ue.MaterialExpressionConstant, -200, 0)
-    props(zero, r=0.0)
-    edit.connect_material_property(zero, "", ue.MaterialProperty.MP_OPACITY_MASK)
-    edit.recompile_material(mat)
-    save(mat)
-    return mat
+def lit_master(name, default_texture, soft, *, folder=FALLBACKS):
+    """Shared parameterized sprite master so multiple leaf/wisp systems reuse one shader & PSO set."""
+    return _build_lit_sprite(name, default_texture, soft, folder=folder)
+
+
+def lit_instance(name, parent, texture, tint, opacity=None):
+    """Parameter instance of M_CityLeafSprite or M_CityWispSprite."""
+    mi = create(FALLBACKS, "MI_City" + name, ue.MaterialInstanceConstant, ue.MaterialInstanceConstantFactoryNew())
+    edit.set_material_instance_parent(mi, parent)
+    edit.set_material_instance_texture_parameter_value(mi, "Sprite", load(texture))
+    edit.set_material_instance_vector_parameter_value(mi, "Tint", ue.LinearColor(*tint, 1.0))
+    if opacity is not None:
+        edit.set_material_instance_scalar_parameter_value(mi, "Opacity", float(opacity))
+    edit.update_material_instance(mi)
+    save(mi)
+    return mi
+
+
+def cleanup_retired():
+    """Remove unused legacy/duplicate assets under Content/Shuangjin/Engine after assembly saves."""
+    removed = []
+    for name in RETIRED_ENGINE_ASSETS:
+        path = f"{FALLBACKS}/{name}"
+        if exists(path) and assets.delete_asset(path):
+            removed.append(name)
+    for asset_path in list(assets.list_assets(FALLBACKS, recursive=False, include_folder=False)):
+        pkg = asset_path.partition(".")[0]
+        if pkg.rsplit("/", 1)[-1].startswith("MI_StandIn_") and assets.delete_asset(pkg):
+            removed.append(pkg.rsplit("/", 1)[-1])
+    if removed:
+        log(f"removed {len(removed)} retired engine assets: {', '.join(removed[:12])}")
+    return removed
 
 
 def build_all():
@@ -359,9 +422,18 @@ def build_all():
     weather = weather_material()
     for name, (kind, source, values, second, count) in FALLING.items():
         out[name] = built(name, (FALLING[name], weather.get_path_name()),
-                          lambda: (kind, tuned(name, source, values, weather), nothing() if second else None, count))
-    for name, (kind, texture, tint, count) in LEAVES.items():
-        out[name] = built(name, LEAVES[name], lambda: (kind, lit(name, texture, tint), None, count))
-    for name, (texture, tint, opacity, count) in WISPS.items():
-        out[name] = built(name, WISPS[name], lambda: ("SJ_" + name, lit(name, texture, tint, opacity), None, count))
+                          lambda: (kind, tuned(name, source, values, weather), None, count))
+    for name, (kind, source, values, count) in AMBIENT.items():
+        out[name] = built(name, (AMBIENT[name], weather.get_path_name()),
+                          lambda: (kind, tuned(name, source, values, weather), None, count))
+    if LEAVES:
+        leaf_master = lit_master("LeafSprite", VFX + "T_VFX_BlossomPetal_D", soft=False)
+        for name, (kind, texture, tint, count) in LEAVES.items():
+            out[name] = built(name, (LEAVES[name], leaf_master.get_path_name()),
+                              lambda: (kind, lit_instance(name, leaf_master, texture, tint), None, count))
+    if WISPS:
+        wisp_master = lit_master("WispSprite", VFX + "T_VFX_MistWisp_D", soft=True)
+        for name, (texture, tint, opacity, count) in WISPS.items():
+            out[name] = built(name, (WISPS[name], wisp_master.get_path_name()),
+                              lambda: ("SJ_" + name, lit_instance(name, wisp_master, texture, tint, opacity), None, count))
     return out

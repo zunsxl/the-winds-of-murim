@@ -38,6 +38,19 @@ def game(metres, height=160., pitch=-3., aside=75., width=GAME_FRAME[0]):
                 size=[width, GAME_FRAME[1]], metres=metres)
 
 
+def hair_view(name, i, marks):
+    """The three views of the hair. Brims, a tall knot or a long beard change the frame."""
+    tall, (nx, ny, nz) = marks['height_cm'], marks['nose']
+    turn, lift = HAIR[name]
+    if i in MIRROR and name != 'hair_back' and not (name == 'hair_side' and i in POLE):
+        turn = -turn
+    lift = {'hair': -3., 'hair_side': -1., 'hair_back': 1.}[name] if i in BRIMS else lift
+    low = nz - (22.4 if i in (3, 19) else 20.3 if i == 25 else 15.2 if i in (9, 14, 22, 24) else 12.5)
+    top = tall + 3.6
+    return orbit((nx, ny - 10.5, (low + top) / 2), 2., turn, lift, (1440, 1440),
+                 max((top - low) / 100., .555 if i in BRIMS else 0.))
+
+
 def view(name, i, marks):
     """One named view of person i. `marks` are the landmarks measured by export.py."""
     tall, (nx, ny, nz) = marks['height_cm'], marks['nose']
@@ -51,14 +64,7 @@ def view(name, i, marks):
     if name == 'eyes':
         return orbit((nx, ny - 2., nz + 3.6), 2., 0., 0., (1600, 800), tall * .00072)
     if name in HAIR:
-        turn, lift = HAIR[name]
-        if i in MIRROR and name != 'hair_back' and not (name == 'hair_side' and i in POLE):
-            turn = -turn
-        lift = {'hair': -3., 'hair_side': -1., 'hair_back': 1.}[name] if i in BRIMS else lift
-        low = nz - (22.4 if i in (3, 19) else 20.3 if i == 25 else 15.2 if i in (9, 14, 22, 24) else 12.5)
-        top = tall + 3.6
-        return orbit((nx, ny - 10.5, (low + top) / 2), 2., turn, lift, square,
-                     max((top - low) / 100., .555 if i in BRIMS else 0.))
+        return hair_view(name, i, marks)
     if name in ('hand_l', 'hand_r'):
         return orbit(marks[name], 2., 35. if name == 'hand_l' else -35., 6., square, .34)
     if name in ('torso', 'torso_back', 'legs'):

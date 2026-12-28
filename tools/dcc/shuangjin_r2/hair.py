@@ -174,26 +174,9 @@ def settle(ctx, data):
     return int(shift.any(1).sum())
 
 
-def close_locks(mesh, new, weld, moved):
-    """Clay locks that shrank to a point: drop their collapsed faces and close the skin.
-
-    A lock can touch the skin along several closed lines, and one line can pass through a
-    point twice. Every simple loop gets its own centre, because one for all would leave
-    edges with four faces.
-    """
-    import bmesh
-    shut = np.flatnonzero(weld >= 0)
-    ends = KDTree(len(shut))
-    for k, co in enumerate(new[shut]):
-        ends.insert(co, k)
-    ends.balance()
-    bm = bmesh.new()
-    bm.from_mesh(mesh)
-    # Sets of Blender's things have another order in every run, for it follows their places in memory. So every walk goes by number.
-    lock = {v for v in bm.verts if moved[v.index] and ends.find(v.co)[2] < 2e-5}
-    by = lambda things: sorted(things, key=lambda q: q.index)
-    faces = by({f for v in lock for f in v.link_faces})
-    # Around a skin vertex, faces that share an edge to the lock belong to the same pass of a line.
+def _fans(lock, faces, by):
+    """Faces with one point in a lock, as {face: (that point, its two sides)}, and the faces at every side. Around a skin vertex, faces
+    that share an edge to the lock belong to the same pass of a line."""
     joined = {}
 
     def pass_of(key):
@@ -214,6 +197,11 @@ def close_locks(mesh, new, weld, moved):
             fans[f] = inner[0].vert, sides
             for side in sides:
                 meet.setdefault(side, []).append(f)
+    return fans, meet
+
+
+def _shut(bm, fans, meet):
+    """Close every loop round a centre of its own. Returns the new faces by their corners."""
     made = {}
     for part in simple_loops(fans, meet):
         centre = None
@@ -227,6 +215,30 @@ def close_locks(mesh, new, weld, moved):
         for f, verts in twins[:len(twins) % 2]:
             for old, loop in zip(f.loops, bm.faces.new(verts, f).loops):
                 loop.copy_from(old)
+    return made
+
+
+def close_locks(mesh, new, weld, moved):
+    """Clay locks that shrank to a point: drop their collapsed faces and close the skin.
+
+    A lock can touch the skin along several closed lines, and one line can pass through a
+    point twice. Every simple loop gets its own centre, because one for all would leave
+    edges with four faces.
+    """
+    import bmesh
+    shut = np.flatnonzero(weld >= 0)
+    ends = KDTree(len(shut))
+    for k, co in enumerate(new[shut]):
+        ends.insert(co, k)
+    ends.balance()
+    bm = bmesh.new()
+    bm.from_mesh(mesh)
+    # Sets of Blender's things have another order in every run, for it follows their places in memory. So every walk goes by number.
+    lock = {v for v in bm.verts if moved[v.index] and ends.find(v.co)[2] < 2e-5}
+    by = lambda things: sorted(things, key=lambda q: q.index)
+    faces = by({f for v in lock for f in v.link_faces})
+    fans, meet = _fans(lock, faces, by)
+    made = _shut(bm, fans, meet)
     rim = {v for key in made for v in key} | {v for f in faces for v in f.verts if v not in lock}
     bmesh.ops.delete(bm, geom=list(lock), context='VERTS')
     bmesh.ops.delete(bm, geom=list({e for v in rim for e in v.link_edges if not e.link_faces}), context='EDGES')

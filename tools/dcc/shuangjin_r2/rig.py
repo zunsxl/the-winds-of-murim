@@ -90,17 +90,20 @@ def sleeve_of_leg(rig, v, pull):
     return len(np.unique(around)) > 20
 
 
-def settle(rig, parts, poses, steps, lifted, rules, say=None):
-    """Repair the weights of body, garments and equipment together. Numbers only, so it also runs without Blender."""
-    solid = [p for p in parts if p.name in skins.SOLID]
+def as_one(solid):
+    """The parts joined: where each begins, all points, all triangles."""
     base = np.cumsum([0] + [len(p.v) for p in solid])
-    v = np.concatenate([p.v for p in solid])
-    tri = np.concatenate([p.tri + b for p, b in zip(solid, base)])
-    before = np.concatenate([p.posed(poses['stance']) for p in solid]) if 'stance' in poses else v
-    full = skins.dense(np.concatenate([p.ids for p in solid]), np.concatenate([p.w for p in solid]), len(rig.names)).astype('f')
-    kinds = np.concatenate([weights.kinds_of(p) for p in solid])
-    names = np.concatenate([weights.names_of(p) for p in solid])
-    # Fingers, face and toes are finished work.
+    return base, np.concatenate([p.v for p in solid]), np.concatenate([p.tri + b for p, b in zip(solid, base)])
+
+
+def leg_pull(rig, joints, table):
+    """How much each leg holds of every point, left and right."""
+    legs = [np.array([rig.names[j].startswith(('thigh', 'calf')) and rig.names[j].endswith(t) for j in joints]) for t in ('_l', '_r')]
+    return np.stack([table[:, k].sum(axis=1) for k in legs], axis=1)
+
+
+def free_share(rig, v, full, names, rules):
+    """How far every point may change, 0 to 1. Fingers, face and toes are finished work, and rig.json names pieces to keep or to ease."""
     fixed = np.array([n.startswith((*DIGITS, 'hand', 'head', 'ball', 'foot')) for n in rig.names])
     hold = np.clip(1. - 1.6 * full[:, fixed].sum(axis=1), 0., 1.)
     hold[np.isin(names, rules.get('keep', []) + [q for s in rules.get('sleeves', []) for q in s['pieces']])] = 0.
@@ -111,6 +114,11 @@ def settle(rig, parts, poses, steps, lifted, rules, say=None):
             ahead = np.clip((.5 * (y.min() + y.max()) - y) / .06 + .5, 0., 1.)
             much = much.get('back', 1.) + (much.get('front', 1.) - much.get('back', 1.)) * ahead
         hold[mine] *= much
+    return hold
+
+
+def tasks(poses, steps, lifted, rules):
+    """The poses that the weights have to serve: [(joints, how much it counts, what a layer that comes through costs)]."""
     # "stress" in rig.json: {pose: how much it counts}, with "steps" for the walk. For cloth that stretches in one pose only.
     stress = rules.get('stress', {})
     scale = {'overhead': .3, 'crouch': 1.5, 'rest': 0., 'flexed': 0., **stress}
@@ -121,6 +129,59 @@ def settle(rig, parts, poses, steps, lifted, rules, say=None):
     work += [(m, stress.get('steps', .7), cover) for m in steps.values()]
     if rules.get('lifts'):
         work.append((lifted, 1., cover))
+    return work
+
+
+def firm_points(rig, v, piece, skin, pull):
+    """Skin and trouser legs take on no joint they did not have, so one leg never drags the other."""
+    firm = skin.copy()
+    for n in np.unique(piece[~skin]):
+        mine = np.flatnonzero(piece == n)
+        firm[mine] = sleeve_of_leg(rig, v[mine], pull[mine])
+    return firm
+
+
+def tie(z, piece, skirt):
+    """Whatever hangs is tied or tucked in along its upper edge. There it stays with the waist: (rows, share that stays free)."""
+    for n in np.unique(piece[skirt]):
+        mine = skirt[piece[skirt] == n]
+        u = np.clip((np.quantile(z[mine], .99) - z[mine] - TIED[0]) / TIED[1], 0., 1.)
+        yield mine, u * u * (3. - 2. * u)
+
+
+def off_the_shin(rig, v, table, joints, much):
+    """In front cloth falls over the shin. Behind a bent knee it hangs from the thigh, or the shin would fold it up. Changes table."""
+    for tail in ('_l', '_r'):
+        thigh, calf = (np.flatnonzero(joints == rig.ids[n + tail]) for n in ('thigh', 'calf'))
+        if len(thigh) and len(calf):
+            behind = np.clip((v[:, 1:2] - rig.at('calf' + tail)[1]) / .12 + .5, 0., 1.)
+            lift = (1. - SHIN) * behind * much[0][:, None] * much[1][:, None] * table[:, calf]
+            table[:, thigh] += lift
+            table[:, calf] -= lift
+
+
+def hand_back(solid, base, ids, w, riders, before, stance):
+    """Give every part its own rows of the new weights."""
+    for part, a, b in zip(solid, base, base[1:]):
+        part.ids, part.w = ids[a:b].astype('i'), w[a:b]
+        if riders.on_gear[a:b].any():
+            # In the stance a cord stays where Costume has tied it, whatever carries it now.
+            kept = {k: part.notes.pop(k, None) for k in ('fast', 'stance')}
+            part.notes.update(fast=riders.on_gear[a:b], stance=before[a:b])
+            rig_gear.back_to_bind(part, stance)
+            del part.notes['fast'], part.notes['stance']
+            part.notes.update({k: q for k, q in kept.items() if q is not None}, moved=True)
+
+
+def settle(rig, parts, poses, steps, lifted, rules, say=None):
+    """Repair the weights of body, garments and equipment together. Numbers only, so it also runs without Blender."""
+    solid = [p for p in parts if p.name in skins.SOLID]
+    base, v, tri = as_one(solid)
+    before = np.concatenate([p.posed(poses['stance']) for p in solid]) if 'stance' in poses else v
+    full = skins.dense(np.concatenate([p.ids for p in solid]), np.concatenate([p.w for p in solid]), len(rig.names)).astype('f')
+    kinds, names = (np.concatenate([of(p) for p in solid]) for of in (weights.kinds_of, weights.names_of))
+    hold = free_share(rig, v, full, names, rules)
+    work = tasks(poses, steps, lifted, rules)
     # Gear that is fixed together has its weights already (rig_gear.py).
     hold[np.concatenate([p.notes.get('fast', np.zeros(len(p.v), bool)) for p in solid])] = 0.
     # Loose bits of first-pass gear ride on the cloth too. Its long pieces were bound with care and stay,
@@ -138,22 +199,12 @@ def settle(rig, parts, poses, steps, lifted, rules, say=None):
     has = lambda *starts: np.array([rig.names[j].startswith(starts) for j in joints])
     hung = [n for n, rule in rig.follow.items() if len(rule) > 2]
     arms, low = has('clavicle', 'upperarm', 'lowerarm', *hung), has('pelvis', 'thigh', 'calf', *(set(rig.follow) - set(hung)))
-    legs = [np.array([rig.names[j].startswith(('thigh', 'calf')) and rig.names[j].endswith(t) for j in joints]) for t in ('_l', '_r')]
-    pull = np.stack([table[:, k].sum(axis=1) for k in legs], axis=1)
-    # Skin and trouser legs take on no joint they did not have, so one leg never drags the other.
-    firm = skin.copy()
-    for n in np.unique(names[used][~skin]):
-        mine = np.flatnonzero(names[used] == n)
-        firm[mine] = sleeve_of_leg(rig, v[used[mine]], pull[mine])
+    firm = firm_points(rig, v[used], names[used], skin, leg_pull(rig, joints, table))
     # The skin of the legs is sound, so the cloth does the giving way.
     hold[used] *= 1. - .85 * skin * np.clip(table[:, has('thigh', 'calf')].sum(axis=1), 0., 1.)
     skirt = np.flatnonzero((table[:, low].sum(axis=1) > .6) & ~firm & (hold[used] > 0.))
-    # Whatever hangs is tied or tucked in along its upper edge. There it stays with the waist.
-    for n in np.unique(names[used[skirt]]):
-        mine = skirt[names[used[skirt]] == n]
-        z = graph.v[mine, 2]
-        u = np.clip((np.quantile(z, .99) - z - TIED[0]) / TIED[1], 0., 1.)
-        hold[used[mine]] *= u * u * (3. - 2. * u)
+    for mine, u in tie(graph.v[:, 2], names[used], skirt):
+        hold[used[mine]] *= u
     pairs = [(k, twin[0]) for k, j in enumerate(joints) if low[k] and rig.names[j].endswith('_l')
              and len(twin := np.flatnonzero(joints == rig.ids[rig.names[j][:-1] + 'r']))]
     piece = np.unique(names[used], return_inverse=True)[1]
@@ -161,14 +212,7 @@ def settle(rig, parts, poses, steps, lifted, rules, say=None):
     hangs = np.zeros(len(used))
     hangs[skirt] = 1.
     table = fitting.widen(graph.v, piece, table, np.ones(len(used), 'f'), (hangs * hold[used]).astype('f'), EVEN, 1.)
-    # In front it falls over the shin. Behind a bent knee it hangs from the thigh, or the shin would fold it up.
-    for tail in ('_l', '_r'):
-        thigh, calf = (np.flatnonzero(joints == rig.ids[n + tail]) for n in ('thigh', 'calf'))
-        if len(thigh) and len(calf):
-            behind = np.clip((graph.v[:, 1:2] - rig.at('calf' + tail)[1]) / .12 + .5, 0., 1.)
-            lift = (1. - SHIN) * behind * hangs[:, None] * hold[used][:, None] * table[:, calf]
-            table[:, thigh] += lift
-            table[:, calf] -= lift
+    off_the_shin(rig, graph.v, table, joints, (hangs, hold[used]))
     weights.round_skirt(graph, table, skirt, pairs, trunk(rig), hold[used])
     for rows in weights.trunk_only(table, names[used], kinds[used], arms):
         hold[used[rows]] = 0.
@@ -186,15 +230,7 @@ def settle(rig, parts, poses, steps, lifted, rules, say=None):
     rig_gear.on_belts(v, full, cloth & (kinds != 'skin'), belts, np.array([n.startswith(rig_gear.LEGS) or n in rig.follow for n in rig.names]),
                       np.isin(rig.names, ('pelvis', 'spine_01', 'spine_02')))
     ids, w = skins.sparse(full)
-    for part, a, b in zip(solid, base, base[1:]):
-        part.ids, part.w = ids[a:b].astype('i'), w[a:b]
-        if riders.on_gear[a:b].any():
-            # In the stance a cord stays where Costume has tied it, whatever carries it now.
-            kept = {k: part.notes.pop(k, None) for k in ('fast', 'stance')}
-            part.notes.update(fast=riders.on_gear[a:b], stance=before[a:b])
-            rig_gear.back_to_bind(part, poses['stance'])
-            del part.notes['fast'], part.notes['stance']
-            part.notes.update({k: q for k, q in kept.items() if q is not None}, moved=True)
+    hand_back(solid, base, ids, w, riders, before, poses.get('stance'))
 
 
 class Few:
@@ -365,6 +401,48 @@ def turn_out(obj):
     return int(bad.sum())
 
 
+def place(part):
+    """Write the points of a part into its mesh."""
+    part.obj.data.vertices.foreach_set('co', part.v.astype('f').ravel())
+    part.obj.data.update()
+
+
+def with_panels(ctx, rig, parts, panels):
+    """The rig with a bone for every panel. The parts keep their joints under the new numbers."""
+    turns, moves, names = rig.turns, rig.moves, rig.names
+    make_skirts(ctx.arm, panels)
+    rig = Rig.of(ctx.arm)
+    old, new = [rig.ids[n] for n in names], [rig.ids[b[0]] for b in panels]
+    rig.turns[old], rig.moves[old] = turns, moves
+    for part in parts:
+        part.ids = np.array(old + new, 'i')[part.ids]
+    rig.write(ctx.arm)
+    return rig
+
+
+def report_shift(ctx, parts, was, stance):
+    """Costume has seen the clothes in the stance as they were. What the weights push far from there is wrong, such as a loose strand."""
+    for part in parts:
+        if part.name in was:
+            far, piece = 1000. * np.linalg.norm(part.posed(stance) - was[part.name], axis=1), weights.names_of(part)
+            most = {str(n): round(float(far[piece == n].max())) for n in np.unique(piece[far > SHIFT])}
+            print('SHIFT', f'{ctx.p.i:02d}', f'moved more than {SHIFT:.0f} mm in the stance:', most or 'nothing')
+
+
+def finish_twists(ctx, rig, parts):
+    """Spread clothes over the twist joints and tidy what is not solid. Twist joints of the legs that nothing uses get a share too."""
+    for part in parts:
+        if part.name == 'Garments':
+            share_twists(ctx, rig, part)
+        elif part.name not in skins.SOLID:
+            tidy(ctx, rig, part)
+    idle = [n for k, n in enumerate(rig.names) if '_twist_' in n and n.startswith(('thigh', 'calf')) and
+            not any((part.w[part.ids == k] > 0.).any() for part in parts)]
+    for part in parts:
+        if idle and part.name == 'Garments':
+            share_twists(ctx, rig, part, idle)
+
+
 def apply(ctx):
     start = time.time()
     if ctx.object('Equipment') is not None:
@@ -380,43 +458,20 @@ def apply(ctx):
     panels += [b for part in parts if part.name == 'Garments' for b in skirts(rig, part, rules, len(panels))]
     panels += [b for part in parts if part.name == 'Garments' for b in sleeves(rig, part, rules, len(panels), draped)]
     if panels:
-        turns, moves, names = rig.turns, rig.moves, rig.names
-        make_skirts(ctx.arm, panels)
-        rig = Rig.of(ctx.arm)
-        old, new = [rig.ids[n] for n in names], [rig.ids[b[0]] for b in panels]
-        rig.turns[old], rig.moves[old] = turns, moves
-        for part in parts:
-            part.ids = np.array(old + new, 'i')[part.ids]
-        rig.write(ctx.arm)
+        rig = with_panels(ctx, rig, parts, panels)
     stance = rig.world().copy()
     for part in parts:
         if 'fast' in part.notes and rig_gear.back_to_bind(part, stance):
-            part.obj.data.vertices.foreach_set('co', part.v.astype('f').ravel())
-            part.obj.data.update()
+            place(part)
     poses = skins.exercises(ctx, rig, stance)
     was = {part.name: part.posed(stance) for part in parts if part.name == 'Garments'}
     settle(rig, parts, poses, paces(ctx), raised(ctx, rig, rules.get('lifts', '')), rules)
     for part in parts:
         if part.notes.pop('moved', False):
-            part.obj.data.vertices.foreach_set('co', part.v.astype('f').ravel())
-            part.obj.data.update()
-    # Costume has seen the clothes in the stance as they were. What the weights push far from there is wrong, such as a loose strand.
-    for part in parts:
-        if part.name in was:
-            far, piece = 1000. * np.linalg.norm(part.posed(stance) - was[part.name], axis=1), weights.names_of(part)
-            most = {str(n): round(float(far[piece == n].max())) for n in np.unique(piece[far > SHIFT])}
-            print('SHIFT', f'{ctx.p.i:02d}', f'moved more than {SHIFT:.0f} mm in the stance:', most or 'nothing')
+            place(part)
+    report_shift(ctx, parts, was, stance)
     buried = bury(ctx, rig, parts, poses)
-    for part in parts:
-        if part.name == 'Garments':
-            share_twists(ctx, rig, part)
-        elif part.name not in skins.SOLID:
-            tidy(ctx, rig, part)
-    idle = [n for k, n in enumerate(rig.names) if '_twist_' in n and n.startswith(('thigh', 'calf')) and
-            not any((part.w[part.ids == k] > 0.).any() for part in parts)]
-    for part in parts:
-        if idle and part.name == 'Garments':
-            share_twists(ctx, rig, part, idle)
+    finish_twists(ctx, rig, parts)
     for row in rules.get('on_edge', []):
         on_edge(next(p for p in parts if p.name == row.get('part', 'Body')), len(rig.names), **row)
     if hook is not None and hasattr(hook, 'weigh'):

@@ -51,6 +51,82 @@ STAMPS = lab.OUT / 'stamps.json'
 FBX = lab.OUT / 'fbx'
 
 
+def light_shots(add, i, sets, states, guide, kinds):
+    """The sets that are taken in every light. guide: Hua Yan's first pass guides face, hair and finish only."""
+    for state in states:
+        if 'look' in sets and not guide:
+            for kind in kinds:
+                add(f'portrait_{state}_{kind}', i, 'portrait', state, kind)
+        if 'shoulder' in sets and not guide:
+            for view in ('shoulder_2m', 'shoulder_6m'):
+                add(f'{view}_{state}', i, view, state)
+        if 'close' in sets:
+            add(f'face_{state}_{kinds[0]}', i, 'face', state)
+            for view in HAIR if guide else (*HAIR, 'hand_l', 'hand_r', 'torso'):
+                add(f'{view}_{state}', i, view, state)
+        if 'turn' in sets:           # the person turns, or the wall would hide them
+            for a in range(0, 360, 30 if state == 'shade' else 90):
+                add(f'turn_{state}/{a:03d}', i, 'turn_0', state, spin=float(a))
+    if 'low' in sets:
+        for state in states:
+            add(f'low_{state}', i, 'shoulder_2m', state, preset='Low', level=None, size=[1920, 1080])
+
+
+def close_shots(add, i, sets, source, guide):
+    """Close angles for which one light is enough."""
+    if 'close' in sets:
+        for view in ('face_34', 'face_l', 'face_r', 'eyes', *(() if guide else ('torso_back', 'legs'))):
+            add(f'{view}_shade', i, view, 'shade')
+    if 'hair' in sets:
+        for behind in ('sky', 'timber'):
+            for view in HAIR:
+                add(f'{view}_shade_{behind}', i, view, 'shade', behind=behind)
+    if 'bald' in sets and source == 'r2':            # a low sun swings from one side of the face to the other
+        for view in ('face', 'face_34', 'face_l', 'face_r'):
+            for k in range(9):
+                add(f'bald/{view}_{k}', i, view, 'noon', who='bare', hide=['M_SJ2_Hair'], turn=-52. + 22.5 * k, pitch=-25.)
+    if 'bind' in sets:
+        for name, view in (('bind_front', 'turn_0'), ('bind_portrait', 'portrait')):
+            add(name, i, view, 'shade', clip='Bind', at=0.)
+
+
+def round_shots(add, i, sets):
+    """The figure in clay from all sides, and a light that swings round the head."""
+    if 'clay' in sets:
+        for a in range(0, 360, 30):
+            add(f'clay/{a:03d}', i, 'turn_0', 'noon', 'clay', spin=float(a))
+    if 'light' in sets:
+        for state, view in (('noon', 'portrait'), ('night', 'portrait')):
+            for k in range(25):
+                add(f'light_{state}/{k:03d}', i, view, state, turn=-84. + 7. * k, size=[960, 960],
+                    hold=60 if k == 0 else 16)
+
+
+def distance_shots(add, i, sets):
+    """Detail levels by distance."""
+    if 'lod' in sets:
+        for metres in DISTANCES:
+            for level in range(3):
+                add(f'lod/{metres:g}m_{level}', i, f'game_{metres:g}', 'shade', level=level, hold=40, away=True)
+    if 'approach' in sets:           # a player walks up at 1.5 m a second, 15 pictures a second
+        for k in range(61):
+            metres = round(9.5 - .1 * k, 2)
+            add(f'approach/{k:03d}', i, f'game_{metres}', 'shade', level=cameras.level(metres), away=True,
+                hold=40 if k == 0 else 10)
+
+
+def moving_shots(add, i, sets, guide, marks):
+    """The clips, and the walk out of the sun and back. marks: what export.py measured of this person."""
+    if 'clip' in sets:
+        for name, frames in marks.get('frames', {}).items():
+            view, size = ('turn_30', [720, 1080]) if name in ('Walk', 'Raise', 'Crouch') else ('hair' if guide else 'portrait', [960, 960])
+            for k in range(0, frames, 2):
+                add(f'clip_{name}/{k:04d}', i, view, 'shade', clip=name, at=k / 30., size=size, hold=30 if k == 0 else 10)
+    if 'walk' in sets and marks.get('pace'):
+        for k, step in enumerate(cross(marks)):
+            add(f'walk/{k:03d}', i, 'walk', 'shade', clip='Walk', hold=40 if k == 0 else 10, **step)
+
+
 def shots(ids, source, sets, states, marks):
     """The full list, ordered so the preset, the light and the cast change as seldom as possible."""
     out = []
@@ -63,62 +139,11 @@ def shots(ids, source, sets, states, marks):
         # The first pass as it was delivered, and under the new surfaces for comparison. The candidate has only its own.
         guide = i == guest.HUA_YAN.i             # she guides face, hair and finish only, so no pictures of her body
         kinds = ('new',) if source != 'pinned' else ('plain',) if guide else ('plain', 'new')
-        for state in states:
-            if 'look' in sets and not guide:
-                for kind in kinds:
-                    add(f'portrait_{state}_{kind}', i, 'portrait', state, kind)
-            if 'shoulder' in sets and not guide:
-                for view in ('shoulder_2m', 'shoulder_6m'):
-                    add(f'{view}_{state}', i, view, state)
-            if 'close' in sets:
-                add(f'face_{state}_{kinds[0]}', i, 'face', state)
-                for view in HAIR if guide else (*HAIR, 'hand_l', 'hand_r', 'torso'):
-                    add(f'{view}_{state}', i, view, state)
-            if 'turn' in sets:           # the person turns, or the wall would hide them
-                for a in range(0, 360, 30 if state == 'shade' else 90):
-                    add(f'turn_{state}/{a:03d}', i, 'turn_0', state, spin=float(a))
-        if 'close' in sets:
-            for view in ('face_34', 'face_l', 'face_r', 'eyes', *(() if guide else ('torso_back', 'legs'))):
-                add(f'{view}_shade', i, view, 'shade')
-        if 'hair' in sets:
-            for behind in ('sky', 'timber'):
-                for view in HAIR:
-                    add(f'{view}_shade_{behind}', i, view, 'shade', behind=behind)
-        if 'bald' in sets and source == 'r2':            # a low sun swings from one side of the face to the other
-            for view in ('face', 'face_34', 'face_l', 'face_r'):
-                for k in range(9):
-                    add(f'bald/{view}_{k}', i, view, 'noon', who='bare', hide=['M_SJ2_Hair'], turn=-52. + 22.5 * k, pitch=-25.)
-        if 'bind' in sets:
-            for name, view in (('bind_front', 'turn_0'), ('bind_portrait', 'portrait')):
-                add(name, i, view, 'shade', clip='Bind', at=0.)
-        if 'clay' in sets:
-            for a in range(0, 360, 30):
-                add(f'clay/{a:03d}', i, 'turn_0', 'noon', 'clay', spin=float(a))
-        if 'light' in sets:
-            for state, view in (('noon', 'portrait'), ('night', 'portrait')):
-                for k in range(25):
-                    add(f'light_{state}/{k:03d}', i, view, state, turn=-84. + 7. * k, size=[960, 960],
-                        hold=60 if k == 0 else 16)
-        if 'lod' in sets:
-            for metres in DISTANCES:
-                for level in range(3):
-                    add(f'lod/{metres:g}m_{level}', i, f'game_{metres:g}', 'shade', level=level, hold=40, away=True)
-        if 'approach' in sets:           # a player walks up at 1.5 m a second, 15 pictures a second
-            for k in range(61):
-                metres = round(9.5 - .1 * k, 2)
-                add(f'approach/{k:03d}', i, f'game_{metres}', 'shade', level=cameras.level(metres), away=True,
-                    hold=40 if k == 0 else 10)
-        if 'clip' in sets:
-            for name, frames in marks[i].get('frames', {}).items():
-                view, size = ('turn_30', [720, 1080]) if name in ('Walk', 'Raise', 'Crouch') else ('hair' if guide else 'portrait', [960, 960])
-                for k in range(0, frames, 2):
-                    add(f'clip_{name}/{k:04d}', i, view, 'shade', clip=name, at=k / 30., size=size, hold=30 if k == 0 else 10)
-        if 'walk' in sets and marks[i].get('pace'):
-            for k, step in enumerate(cross(marks[i])):
-                add(f'walk/{k:03d}', i, 'walk', 'shade', clip='Walk', hold=40 if k == 0 else 10, **step)
-        if 'low' in sets:
-            for state in states:
-                add(f'low_{state}', i, 'shoulder_2m', state, preset='Low', level=None, size=[1920, 1080])
+        light_shots(add, i, sets, states, guide, kinds)
+        close_shots(add, i, sets, source, guide)
+        round_shots(add, i, sets)
+        distance_shots(add, i, sets)
+        moving_shots(add, i, sets, guide, marks[i])
     if 'meter' in sets:
         for state in states:
             low, high = cameras.METER[state]
@@ -150,7 +175,7 @@ def python(*args):
     subprocess.run([sys.executable, '-B', *map(str, args)], cwd=core.ROOT, check=True)
 
 
-def main():
+def arguments():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--ids', type=int, nargs='+', default=[10, 19, 24])
     ap.add_argument('--source', choices=('pinned', 'r2'), default='pinned')
@@ -163,14 +188,11 @@ def main():
     ap.add_argument('--prepare', action='store_true', help='Export and import only, without pictures')
     ap.add_argument('--label', help='Name of the record. The default is the source and the ids')
     ap.add_argument('--force', action='store_true', help='Rebuild the masters and import again')
-    args = ap.parse_args()
-    core.STAGE = args.stage.resolve()
-    sets = ['meter'] if args.meter else SETS if 'all' in args.sets else args.sets
-    label = args.label or f'{args.source}_' + '_'.join(f'{i:02d}' for i in args.ids)
-    known = json.loads(STAMPS.read_text(encoding='utf-8')) if STAMPS.exists() and not args.force else {}
-    fresh = {}
+    return ap.parse_args()
 
-    python(HERE / 'maps.py', '--ids', *args.ids)
+
+def export_poses(args, known, fresh):
+    """Export the poses of everybody whose scene changed. known: the stamps of the last run. fresh takes the new ones."""
     stale = []
     for i in args.ids:
         stem = guest.stem(i, args.source)
@@ -183,17 +205,22 @@ def main():
         if ids:
             python(HERE.parent / 'slot.py', 'blender', HERE / 'export.py', '--', '--ids', *ids, *extra, *more)
 
-    if args.source == 'r2' and {'lod', 'approach'} & {*sets}:
-        thin = []
-        for i in args.ids:
-            name = guest.stem(i, 'r2')
-            key, stamp = f'levels {name}', digest([guest.scene(i, 'r2', args.scenes), HERE.parent / 'levels_r2.py'])
-            fresh[key] = stamp
-            if not (core.STAGE / 'FBX' / f'{name}.fbx').is_file() and known.get(key) != stamp:
-                thin.append(i)
-        if thin:
-            python(HERE.parent / 'slot.py', 'blender', HERE / 'levels.py', '--', '--ids', *thin, '--scenes', args.scenes.resolve())
 
+def thin_levels(args, known, fresh):
+    """Make the detail levels of people without a delivery."""
+    thin = []
+    for i in args.ids:
+        name = guest.stem(i, 'r2')
+        key, stamp = f'levels {name}', digest([guest.scene(i, 'r2', args.scenes), HERE.parent / 'levels_r2.py'])
+        fresh[key] = stamp
+        if not (core.STAGE / 'FBX' / f'{name}.fbx').is_file() and known.get(key) != stamp:
+            thin.append(i)
+    if thin:
+        python(HERE.parent / 'slot.py', 'blender', HERE / 'levels.py', '--', '--ids', *thin, '--scenes', args.scenes.resolve())
+
+
+def import_people(args, sets, label, known, fresh):
+    """Import and bind whatever changed, and write the stamps. Returns the job for the lab."""
     tiles = list(core.MAPS.glob('T_SJ2_*')) + [core.MAPS / 'tiles.json']
     fresh['masters'] = digest([HERE / 'materials.py', HERE / 'graph.py', HERE / 'stage.py', *tiles, *(lab.OUT / 'maps').glob('T_*')])
     people = [[i, args.source] for i in args.ids] + [[i, 'bare'] for i in args.ids if args.source == 'r2' and {'bald', 'group'} & {*sets}]
@@ -210,6 +237,22 @@ def main():
         lab.launch(steps + ['people'], job, f'import_{label}')
     known = json.loads(STAMPS.read_text(encoding='utf-8')) if STAMPS.exists() else {}      # another run may have added some
     STAMPS.write_text(json.dumps({**known, **fresh}, indent=1), encoding='utf-8')
+    return job
+
+
+def main():
+    args = arguments()
+    core.STAGE = args.stage.resolve()
+    sets = ['meter'] if args.meter else SETS if 'all' in args.sets else args.sets
+    label = args.label or f'{args.source}_' + '_'.join(f'{i:02d}' for i in args.ids)
+    known = json.loads(STAMPS.read_text(encoding='utf-8')) if STAMPS.exists() and not args.force else {}
+    fresh = {}
+
+    python(HERE / 'maps.py', '--ids', *args.ids)
+    export_poses(args, known, fresh)
+    if args.source == 'r2' and {'lod', 'approach'} & {*sets}:
+        thin_levels(args, known, fresh)
+    job = import_people(args, sets, label, known, fresh)
     if args.prepare:
         return
 

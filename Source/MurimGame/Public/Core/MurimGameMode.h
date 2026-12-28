@@ -9,6 +9,7 @@
 class AMurimGhostCamera;
 class AMurimHeroCharacter;
 class UMurimTitleScreenWidget;
+struct FStreamableHandle;
 
 DECLARE_MULTICAST_DELEGATE_OneParam(FOnMurimSessionStateChanged, EMurimGameSessionState);
 DECLARE_MULTICAST_DELEGATE_OneParam(FOnMurimHudVisibilityChanged, bool);
@@ -65,6 +66,8 @@ public:
 	void ReturnHeroToStart();
 	/** The view in use: hero, free camera or title drift. False before any camera exists. */
 	bool GetViewPose(FMurimViewPose& OutPose) const;
+	/** Synchronously loads and makes visible the Crossings detail sublevel if present and not yet visible. */
+	static void EnsureDetailSublevelLoaded(UWorld* World);
 
 	FOnMurimSessionStateChanged& OnSessionStateChanged() { return SessionStateChangedDelegate; }
 	FOnMurimHudVisibilityChanged& OnHudVisibilityChanged() { return HudVisibilityChangedDelegate; }
@@ -78,8 +81,13 @@ private:
 	 */
 	void BeginPipelineHold();
 	bool ContinuePipelineHold(float DeltaSeconds);
-	void WaitForPipelines() const;
+	bool WaitForPipelines() const;
 	bool IsPipelineHoldOver() const;
+	void LiftLoadingCover();
+	void CancelPipelineHold();
+	void BeginDetailSublevelStream();
+	void BeginHeroAsyncPreload();
+	void OnHeroAsyncPreloadComplete();
 	AMurimGhostCamera* EnsureGhostCamera();
 	AMurimHeroCharacter* EnsureHero();
 	EMurimPlayMode ChoosePlayMode() const;
@@ -91,16 +99,24 @@ private:
 
 	/** A slow machine still reaches the title. The rest compiles behind it. */
 	static constexpr double MaxPipelineHoldSec = 60.0;
-	/** Frames drawn behind the cover. Meshes join the scene in them and ask for the last pipelines. */
-	static constexpr int32 CoveredWarmupFrames = 12;
+	/** Minimum rendered frames behind the cover when PSOs were already warm/precompiled via bundled .spc. */
+	static constexpr int32 WarmCoveredWarmupFrames = 2;
+	/** Minimum rendered frames behind the cover when cold PSO compilation ran (GPU->CPU Nanite readback margin). */
+	static constexpr int32 ColdCoveredWarmupFrames = 4;
+	/** Consecutive zero-active-PSO frames required before lifting the cover (guarantees cold-launch foliage PSOs). */
+	static constexpr int32 RequiredSettledFrames = 2;
 
 	TWeakObjectPtr<UMurimTitleScreenWidget> CoveredTitle;
 	double PipelineHoldStartSec = 0.0;
 	int32 CoveredFrames = 0;
+	int32 SettledFrames = 0;
+	bool bEverWaitedForPipelines = false;
 	FTSTicker::FDelegateHandle PipelineHoldTicker;
+	TSharedPtr<FStreamableHandle> HeroPreloadHandle;
+	bool bFlushingHeroPreload = false;
 	TWeakObjectPtr<AMurimGhostCamera> CachedGhostCamera;
 	TWeakObjectPtr<AMurimHeroCharacter> CachedHero;
-	bool bHeroPlaced = false; // She is loaded behind the launch cover, before any session has put her anywhere
+	bool bHeroPlaced = false; // She is preloaded asynchronously on the title screen before any session places her
 	TOptional<EMurimPlayMode> RequestedPlayMode;
 	EMurimPlayMode PlayMode = EMurimPlayMode::Inspection;
 	EMurimGameSessionState SessionState = EMurimGameSessionState::TitleScreen;

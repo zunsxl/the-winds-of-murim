@@ -415,18 +415,13 @@ void UMurimUIStyleHelper::PreloadThemeAssets()
 	CachedDisplayFont = ResolveFontAsset(Theme.DisplayFontPath);
 	CachedBodyFont = ResolveFontAsset(Theme.BodyFontPath);
 
-	const FString TexturePaths[] = {
-		Theme.TitleWordmarkPath, Theme.TitlePanelPath, Theme.PrimaryButtonFramePath,
-		Theme.HudBarFramePath, Theme.SunMoonDialBgPath, Theme.SunMoonDialNeedlePath,
-		Theme.SeasonSpringIconPath, Theme.SeasonSummerIconPath, Theme.SeasonAutumnIconPath, Theme.SeasonWinterIconPath,
-		Theme.WeatherClearIconPath, Theme.WeatherMistIconPath, Theme.WeatherRainIconPath, Theme.WeatherSnowIconPath,
-		Theme.ReticleIdlePath, Theme.ReticleTargetPath, Theme.InteractPromptFramePath, Theme.PassTimeDialPath,
-		Theme.CompassRibbonFramePath, Theme.CompassTicksPath, Theme.CompassCenterMarkPath,
-		Theme.ModalFramePath, Theme.DividerLinePath, Theme.KeycapBadgePath, Theme.CursorDefaultPath,
-		Theme.StateIdlePath, Theme.StateHoverPath, Theme.StatePressedPath, Theme.StateSelectedPath, Theme.StateDisabledPath,
-		Theme.CheckboxOffPath, Theme.CheckboxOnPath, Theme.DropdownArrowPath, Theme.SliderTrackPath, Theme.SliderThumbPath
+	// Preload only Title Screen and Cursor textures at startup; HUD and modal textures load lazily via ResolveTexture().
+	const FString StartupTexturePaths[] = {
+		Theme.TitleWordmarkPath, Theme.TitlePanelPath, Theme.PrimaryButtonFramePath, Theme.DividerLinePath,
+		Theme.CursorDefaultPath, Theme.StateIdlePath, Theme.StateHoverPath, Theme.StatePressedPath,
+		Theme.StateDisabledPath
 	};
-	for (const FString& Path : TexturePaths)
+	for (const FString& Path : StartupTexturePaths)
 	{
 		ResolveTexture(Path);
 	}

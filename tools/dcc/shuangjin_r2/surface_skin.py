@@ -163,6 +163,41 @@ def shins(mesh, P):
     return out
 
 
+def relief(h, P, r, drift, dorsal, c, vein, height):
+    """Veins, tendons and knuckles of one hand. Adds to the colour c, the veins and the height in place."""
+    d = np.where(h.near, h.veins(), 99.)
+    show = smooth(.05, .6, h.back) * smooth(.86 * h.reach, .42 * h.reach, h.x) * (.6 + .4 * np.tanh(1.4 * drift))
+    show *= np.where(h.x < 0, smooth(-200., -90., h.x) * .75, 1.) * r['veins']
+    np.maximum(vein, np.exp(-(d / 4.2)**2) * show, out=vein)
+    height += .78 * np.exp(-(d / 3.1)**2) * show
+    cord = np.zeros(len(P))
+    for n, head in enumerate(h.heads):
+        root = h.wrist + h.across * (.006 - .004 * n)
+        d, t = segment(P, root + h.along * .012, head)
+        cord = np.maximum(cord, np.exp(-(d / 13.)**2 - ((h.y - ((root + (head - root) * t[:, None] - h.wrist) @ h.across)
+                                                        * 1000.) / 2.9)**2) * smooth(.05, .5, t))
+        bump = np.exp(-(np.linalg.norm(P - head, axis=1) * 1000. / 10.5)**2)
+        height += np.where(h.near, 1.15 * bump * smooth(.2, .8, h.back), 0.)
+    height += np.where(h.near, (.35 + .75 * r['age']) * cord * smooth(.1, .6, h.back), 0.)
+    c[:, 0] += np.where(h.near, 1.1 * cord * dorsal * (.4 + r['age']), 0.)
+
+
+def stained(c, stains, legs, arms, cloud, drift, speck, grit, palm, tip, crease, nail, tone):
+    """Dye that work left in the skin. legs, arms: the place of each texel along the limb, see "up" above."""
+    for stain in stains:
+        # Dye sinks into dry skin: strongest at the fingertips, patchy at its upper end.
+        at = legs if stain.get('on', 'arms') == 'legs' else arms
+        up = stain.get('up', 0.)
+        shore = at + .13 * cloud + .05 * drift + .03 * speck
+        soak = smooth(up + .16, up - .30, shore) * (.62 + .38 * smooth(up, up - 1.6, at)) * (1. - .35 * palm)
+        hold = np.clip(soak * (1. + .10 * drift + .05 * grit) + .30 * soak * np.maximum(crease, .8 * tip) - .30 * soak * nail, 0, 1)
+        dyed = lab(hexed(stain['dye']).astype('d')) + (c - tone) * (.85, .25, .25) + (9., 0., 0.)
+        w = stain.get('power', .6) * hold
+        # The hue turns sooner than the light, or blue on skin goes mauve.
+        c += np.stack((w, 1. - (1. - w)**2.2, 1. - (1. - w)**2.2), 1) * (dyed - c)
+    return c
+
+
 def limbs(p, mesh, atlas, k, ao, uv, yarn, rules, cuff):
     """Paint for the skin texels `k`. `cuff` is the distance to the nearest garment in millimetres."""
     r = {'age': .4, 'veins': .4, 'work': .5, 'soil': .25, 'tone': (0., 0., 0.), 'tones': {}, 'stains': (), **rules}
@@ -229,21 +264,7 @@ def limbs(p, mesh, atlas, k, ao, uv, yarn, rules, cuff):
     height = np.zeros(len(k))
     vein = np.zeros(len(k))
     for h in hands:
-        d = np.where(h.near, h.veins(), 99.)
-        show = smooth(.05, .6, h.back) * smooth(.86 * h.reach, .42 * h.reach, h.x) * (.6 + .4 * np.tanh(1.4 * drift))
-        show *= np.where(h.x < 0, smooth(-200., -90., h.x) * .75, 1.) * r['veins']
-        vein = np.maximum(vein, np.exp(-(d / 4.2)**2) * show)
-        height += .78 * np.exp(-(d / 3.1)**2) * show
-        cord = np.zeros(len(k))
-        for n, head in enumerate(h.heads):
-            root = h.wrist + h.across * (.006 - .004 * n)
-            d, t = segment(P, root + h.along * .012, head)
-            cord = np.maximum(cord, np.exp(-(d / 13.)**2 - ((h.y - ((root + (head - root) * t[:, None] - h.wrist) @ h.across)
-                                                            * 1000.) / 2.9)**2) * smooth(.05, .5, t))
-            bump = np.exp(-(np.linalg.norm(P - head, axis=1) * 1000. / 10.5)**2)
-            height += np.where(h.near, 1.15 * bump * smooth(.2, .8, h.back), 0.)
-        height += np.where(h.near, (.35 + .75 * r['age']) * cord * smooth(.1, .6, h.back), 0.)
-        c[:, 0] += np.where(h.near, 1.1 * cord * dorsal * (.4 + r['age']), 0.)
+        relief(h, P, r, drift, dorsal, c, vein, height)
     c += vein[:, None] * np.array([-.7, -1.9, -2.0])
     # Mottled blood, dry skin over the knuckles, sun spots.
     c += np.stack((1.1 * cloud + .55 * speck, .9 * drift + .35 * speck, .5 * cloud), 1) * (.55 + .5 * r['age'])
@@ -262,17 +283,7 @@ def limbs(p, mesh, atlas, k, ao, uv, yarn, rules, cuff):
     crease = smooth(2.5, 8., -fine[:, 0]) * (1. - nail)
     c[:, 0] -= r['soil'] * (4.5 * crease + 3. * tip * smooth(-.4, .8, cloud))
     c[:, 1:] *= 1. - .30 * (r['soil'] * crease)[:, None]
-    for stain in r['stains']:
-        # Dye sinks into dry skin: strongest at the fingertips, patchy at its upper end.
-        at = leg if stain.get('on', 'arms') == 'legs' else np.where(arm, along, 9.)
-        up = stain.get('up', 0.)
-        shore = at + .13 * cloud + .05 * drift + .03 * speck
-        soak = smooth(up + .16, up - .30, shore) * (.62 + .38 * smooth(up, up - 1.6, at)) * (1. - .35 * palm)
-        hold = np.clip(soak * (1. + .10 * drift + .05 * grit) + .30 * soak * np.maximum(crease, .8 * tip) - .30 * soak * nail, 0, 1)
-        dyed = lab(hexed(stain['dye']).astype('d')) + (c - tone) * (.85, .25, .25) + (9., 0., 0.)
-        w = stain.get('power', .6) * hold
-        # The hue turns sooner than the light, or blue on skin goes mauve.
-        c += np.stack((w, 1. - (1. - w)**2.2, 1. - (1. - w)**2.2), 1) * (dyed - c)
+    c = stained(c, r['stains'], leg, np.where(arm, along, 9.), cloud, drift, speck, grit, palm, tip, crease, nail, tone)
     colour = from_lab(c).astype('f')
     dust = r['soil'] * foot * (.35 + .65 * smooth(.085, .0, P[:, 2] + .012 * cloud)) * (.6 + .4 * np.tanh(drift + grit))
     colour = mix(colour, (DUST * .8).astype('f'), np.clip(1.15 * dust, 0, .8)) * (1. - .30 * smooth(.6, .15, ao))[:, None]

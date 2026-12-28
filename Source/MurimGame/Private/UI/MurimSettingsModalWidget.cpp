@@ -910,24 +910,8 @@ void UMurimSettingsModalWidget::NativeDestruct()
 	Super::NativeDestruct();
 }
 
-void UMurimSettingsModalWidget::RefreshFromSettings()
+void UMurimSettingsModalWidget::RefreshDisplayAndGraphicsRows()
 {
-	UMurimUserSettings* Settings = UMurimUserSettings::Get();
-	if (!Settings)
-	{
-		return;
-	}
-	bSuppressUiCallbacks = true;
-	const FMurimDisplayGraphicsSettings DG = Settings->GetDisplayGraphicsSettings();
-	PendingWindowMode = DG.WindowMode;
-	PendingWidth = DG.Width;
-	PendingHeight = DG.Height;
-	bPendingVSync = DG.bVSyncEnabled;
-	PendingQualityPreset = DG.GraphicsQualityPreset;
-	PendingUpscalerMode = DG.UpscalerMode;
-	PendingRenderScalePct = DG.RenderScalePct;
-	PendingUpscalerSharpness = DG.UpscalerSharpness;
-
 	if (WindowModeCombo)
 	{
 		WindowModeCombo->SetSelectedOption(WindowModeToLabel(PendingWindowMode));
@@ -955,8 +939,10 @@ void UMurimSettingsModalWidget::RefreshFromSettings()
 		UpscalerModeCombo->SetSelectedOption(UpLabel);
 	}
 	SyncCameraToggleUi(VSyncCheckbox, VSyncStatusText, bPendingVSync);
+}
 
-	const FMurimCameraUserSettings Cam = Settings->GetCameraUserSettings();
+void UMurimSettingsModalWidget::RefreshCameraRows(const FMurimCameraUserSettings& Cam)
+{
 	if (SensitivitySlider)
 	{
 		SensitivitySlider->SetValue(Cam.MouseLookSensitivity);
@@ -975,6 +961,28 @@ void UMurimSettingsModalWidget::RefreshFromSettings()
 		BaseFlightSpeedValueText->SetText(
 		    FText::FromString(FString::Printf(TEXT("%d cm/s"), FMath::RoundToInt(Cam.BaseFlightSpeedCmPerSec))));
 	}
+}
+
+void UMurimSettingsModalWidget::RefreshFromSettings()
+{
+	UMurimUserSettings* Settings = UMurimUserSettings::Get();
+	if (!Settings)
+	{
+		return;
+	}
+	bSuppressUiCallbacks = true;
+	const FMurimDisplayGraphicsSettings DG = Settings->GetDisplayGraphicsSettings();
+	PendingWindowMode = DG.WindowMode;
+	PendingWidth = DG.Width;
+	PendingHeight = DG.Height;
+	bPendingVSync = DG.bVSyncEnabled;
+	PendingQualityPreset = DG.GraphicsQualityPreset;
+	PendingUpscalerMode = DG.UpscalerMode;
+	PendingRenderScalePct = DG.RenderScalePct;
+	PendingUpscalerSharpness = DG.UpscalerSharpness;
+
+	RefreshDisplayAndGraphicsRows();
+	RefreshCameraRows(Settings->GetCameraUserSettings());
 
 	bSuppressUiCallbacks = false;
 	RefreshHeroRows();
@@ -1619,6 +1627,76 @@ void ApplyCheckboxPreviewState(UMurimUIStyleHelper* Helper, UCheckBox* Box, UTex
 }
 } // namespace
 
+void UMurimSettingsModalWidget::PreviewTabs(UMurimUIStyleHelper* Helper, EMurimControlState State)
+{
+	const EMurimControlState OtherTabState =
+	    (State == EMurimControlState::Disabled) ? EMurimControlState::Disabled : EMurimControlState::Idle;
+	const struct
+	{
+		EMurimSettingsTab TabId;
+		FMurimInkButtonRefs* Btn;
+	} Tabs[] = {
+	    {EMurimSettingsTab::Display, &TabDisplayBtn},
+	    {EMurimSettingsTab::Graphics, &TabGraphicsBtn},
+	    {EMurimSettingsTab::Camera, &TabCameraBtn},
+	    {EMurimSettingsTab::ControlsReference, &TabControlsBtn},
+	};
+	for (const auto& Entry : Tabs)
+	{
+		Helper->ApplyInkButtonVisualState(*Entry.Btn, (Entry.TabId == ActiveTab) ? State : OtherTabState, false,
+		                                  true);
+	}
+}
+
+void UMurimSettingsModalWidget::PreviewCheckboxes(UMurimUIStyleHelper* Helper, EMurimControlState State)
+{
+	ApplyCheckboxPreviewState(Helper, VSyncCheckbox, VSyncStatusText, State);
+	ApplyCheckboxPreviewState(Helper, InvertLookYCheckbox, InvertLookYStatusText, State);
+	ApplyCheckboxPreviewState(Helper, HeroRecenterCheckbox, HeroRecenterStatusText, State);
+	ApplyCheckboxPreviewState(Helper, HeroLeftShoulderCheckbox, HeroLeftShoulderStatusText, State);
+	ApplyCheckboxPreviewState(Helper, HeroMotionBlurCheckbox, HeroMotionBlurStatusText, State);
+	ApplyCheckboxPreviewState(Helper, HeroSprintToggleCheckbox, HeroSprintToggleStatusText, State);
+}
+
+void UMurimSettingsModalWidget::PreviewDropdowns(UMurimUIStyleHelper* Helper, EMurimControlState State)
+{
+	const bool bEnabled = (State != EMurimControlState::Disabled);
+	UComboBoxString* Combos[] = {WindowModeCombo, ResolutionCombo, QualityPresetCombo, UpscalerModeCombo};
+	const FComboBoxStyle ComboStyle = Helper->BuildComboBoxStyleForState(State);
+	for (UComboBoxString* Combo : Combos)
+	{
+		if (Combo)
+		{
+			Combo->SetWidgetStyle(ComboStyle);
+			Combo->SetIsEnabled(bEnabled);
+		}
+	}
+}
+
+void UMurimSettingsModalWidget::PreviewSliders(UMurimUIStyleHelper* Helper, EMurimControlState State)
+{
+	const bool bEnabled = (State != EMurimControlState::Disabled);
+	const FSliderStyle SliderStyle = Helper->BuildSliderStyleForState(State);
+	for (USlider* Slider : GetSliders())
+	{
+		if (Slider)
+		{
+			Slider->SetWidgetStyle(SliderStyle);
+			Slider->SetIsEnabled(bEnabled);
+		}
+	}
+	const FLinearColor ValueColor = Helper->GetControlVisualSpec(State).TextColor;
+	UTextBlock* ValueTexts[] = {SensitivityValueText,       BaseFlightSpeedValueText, RenderScaleValueText,
+	                            UpscalerSharpnessValueText, HeroFovValueText,         HeroDistanceValueText};
+	for (UTextBlock* ValueText : ValueTexts)
+	{
+		if (ValueText)
+		{
+			ValueText->SetColorAndOpacity(FSlateColor(ValueColor));
+		}
+	}
+}
+
 void UMurimSettingsModalWidget::SetPlaytestControlPreviewState(EMurimControlType ControlType, EMurimControlState State)
 {
 	UMurimUIStyleHelper* Helper = GetStyleHelper();
@@ -1626,79 +1704,26 @@ void UMurimSettingsModalWidget::SetPlaytestControlPreviewState(EMurimControlType
 	{
 		return;
 	}
-	const bool bEnabled = (State != EMurimControlState::Disabled);
-	if (ControlType == EMurimControlType::ActionButton)
+	switch (ControlType)
 	{
+	case EMurimControlType::ActionButton:
 		Helper->ApplyInkButtonVisualState(BackBtn, State, false, true);
 		Helper->ApplyInkButtonVisualState(ApplyBtn, State, false, true);
-		return;
-	}
-	if (ControlType == EMurimControlType::TabButton)
-	{
-		const EMurimControlState OtherTabState =
-		    (State == EMurimControlState::Disabled) ? EMurimControlState::Disabled : EMurimControlState::Idle;
-		const struct
-		{
-			EMurimSettingsTab TabId;
-			FMurimInkButtonRefs* Btn;
-		} Tabs[] = {
-		    {EMurimSettingsTab::Display, &TabDisplayBtn},
-		    {EMurimSettingsTab::Graphics, &TabGraphicsBtn},
-		    {EMurimSettingsTab::Camera, &TabCameraBtn},
-		    {EMurimSettingsTab::ControlsReference, &TabControlsBtn},
-		};
-		for (const auto& Entry : Tabs)
-		{
-			Helper->ApplyInkButtonVisualState(*Entry.Btn, (Entry.TabId == ActiveTab) ? State : OtherTabState, false,
-			                                  true);
-		}
-		return;
-	}
-	if (ControlType == EMurimControlType::CheckboxToggle)
-	{
-		ApplyCheckboxPreviewState(Helper, VSyncCheckbox, VSyncStatusText, State);
-		ApplyCheckboxPreviewState(Helper, InvertLookYCheckbox, InvertLookYStatusText, State);
-		ApplyCheckboxPreviewState(Helper, HeroRecenterCheckbox, HeroRecenterStatusText, State);
-		ApplyCheckboxPreviewState(Helper, HeroLeftShoulderCheckbox, HeroLeftShoulderStatusText, State);
-		ApplyCheckboxPreviewState(Helper, HeroMotionBlurCheckbox, HeroMotionBlurStatusText, State);
-		ApplyCheckboxPreviewState(Helper, HeroSprintToggleCheckbox, HeroSprintToggleStatusText, State);
-		return;
-	}
-	if (ControlType == EMurimControlType::Dropdown)
-	{
-		UComboBoxString* Combos[] = {WindowModeCombo, ResolutionCombo, QualityPresetCombo, UpscalerModeCombo};
-		const FComboBoxStyle ComboStyle = Helper->BuildComboBoxStyleForState(State);
-		for (UComboBoxString* Combo : Combos)
-		{
-			if (Combo)
-			{
-				Combo->SetWidgetStyle(ComboStyle);
-				Combo->SetIsEnabled(bEnabled);
-			}
-		}
-		return;
-	}
-	if (ControlType == EMurimControlType::Slider)
-	{
-		const FSliderStyle SliderStyle = Helper->BuildSliderStyleForState(State);
-		for (USlider* Slider : GetSliders())
-		{
-			if (Slider)
-			{
-				Slider->SetWidgetStyle(SliderStyle);
-				Slider->SetIsEnabled(bEnabled);
-			}
-		}
-		const FLinearColor ValueColor = Helper->GetControlVisualSpec(State).TextColor;
-		UTextBlock* ValueTexts[] = {SensitivityValueText,       BaseFlightSpeedValueText, RenderScaleValueText,
-		                            UpscalerSharpnessValueText, HeroFovValueText,         HeroDistanceValueText};
-		for (UTextBlock* ValueText : ValueTexts)
-		{
-			if (ValueText)
-			{
-				ValueText->SetColorAndOpacity(FSlateColor(ValueColor));
-			}
-		}
+		break;
+	case EMurimControlType::TabButton:
+		PreviewTabs(Helper, State);
+		break;
+	case EMurimControlType::CheckboxToggle:
+		PreviewCheckboxes(Helper, State);
+		break;
+	case EMurimControlType::Dropdown:
+		PreviewDropdowns(Helper, State);
+		break;
+	case EMurimControlType::Slider:
+		PreviewSliders(Helper, State);
+		break;
+	default:
+		break;
 	}
 }
 #endif

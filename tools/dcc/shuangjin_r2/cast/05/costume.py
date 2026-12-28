@@ -120,6 +120,36 @@ def hold_in(w, sash, deep=.006, soft=.010, reach=.045):
     b.reshape(v)
 
 
+def _new_rim(piece, made, v, n, move, loop, corners, skin):
+    """Make the turned rim of a shell anew where its edge moved: lip, back and the facing inside, as shell() does.
+
+    loop: the edge that moved, by `move`. corners: the points of the two square corners, where the facing is narrower.
+    """
+    base, t = len(v), made['thick']
+    for r in made['loops']:
+        m = len(r)
+        if r is loop:
+            away = g.unit(np.cross(np.roll(v[r], -1, 0) - np.roll(v[r], 1, 0), n[r]))
+            tips = np.array(corners)
+            deep = np.minimum(.013, .002 + .6 * np.linalg.norm(v[r][:, None] - tips[None], axis=2).min(axis=1))
+            close, side, _, _ = skin.nearest(v[r] - away * deep[:, None])
+            new = np.concatenate((v[r] + away * t * .45 - n[r] * t * .5, v[r] - n[r] * t, close - side * (t + .003)))
+            changed = np.tile(np.linalg.norm(move[r], axis=1) > .0002, 3)
+            piece.v[base:base + 3 * m][changed] = new[changed]
+        base += 3 * m
+
+
+def _down_the_edge(grid, row, step, lines, c, low, skin):
+    """Rows of the facing from this row down to the hem beside the line of the silk's edge, and their weights. step: 1 for its first end, -1 for its last."""
+    s = 1. if grid[row, 1, 0] > c[0] else -1.
+    shift = grid[row] - lines[s](grid[row, :, 2])
+    count_ = int(np.ceil((grid[row, 1, 2] - low) / .012))
+    z = np.linspace(grid[row, 1, 2], low, count_ + 1)[1:]
+    new = lines[s](z)[:, None] + shift[None] * [1., 1., 0.]
+    own = skin.weigh(lines[s](z))[:, None].repeat(grid.shape[1], axis=1)
+    return (new[::-1], own[::-1]) if step == 1 else (new, own)
+
+
 def built_corners(w, name, facing, colour, stitch, tile='Silk', high=.12, wide=.10, thick=.0028, seed=74):
     """Build the lower front corners of an open jacket and of the facing along it, in place of what the draping left there.
 
@@ -174,19 +204,8 @@ def built_corners(w, name, facing, colour, stitch, tile='Silk', high=.12, wide=.
     n = b.vertex_normals(v, tri)
     move = v - start
     piece.v = piece.v + move[made['owner']]
-    # Its turned rim is made anew: lip, back and the facing inside, as shell() does.
-    skin, base, t = g.Skin(v, tri, made['w']), len(v), made['thick']
-    for r in made['loops']:
-        m = len(r)
-        if r is q:
-            away = g.unit(np.cross(np.roll(v[r], -1, 0) - np.roll(v[r], 1, 0), n[r]))
-            tips = np.array([lines[s](low) for s in lines])
-            deep = np.minimum(.013, .002 + .6 * np.linalg.norm(v[r][:, None] - tips[None], axis=2).min(axis=1))
-            close, side, _, _ = skin.nearest(v[r] - away * deep[:, None])
-            new = np.concatenate((v[r] + away * t * .45 - n[r] * t * .5, v[r] - n[r] * t, close - side * (t + .003)))
-            changed = np.tile(np.linalg.norm(move[r], axis=1) > .0002, 3)
-            piece.v[base:base + 3 * m][changed] = new[changed]
-        base += 3 * m
+    skin = g.Skin(v, tri, made['w'])
+    _new_rim(piece, made, v, n, move, q, [lines[s](low) for s in lines], skin)
     made.update(n=n, skin=skin)
     # The facing: above it stays, below it goes on beside the same line.
     height = grid[:, 1, 2]
@@ -194,15 +213,7 @@ def built_corners(w, name, facing, colour, stitch, tile='Silk', high=.12, wide=.
     middle = int(np.argmax(height))
     keep = np.flatnonzero((height > top) | (np.arange(rows) > middle - 3) & (np.arange(rows) < middle + 3))
     first, last = keep.min(), keep.max()
-    ends = []
-    for row, step in ((first, 1), (last, -1)):
-        s = 1. if grid[row, 1, 0] > c[0] else -1.
-        shift = grid[row] - lines[s](grid[row, :, 2])
-        count_ = int(np.ceil((height[row] - low) / .012))
-        z = np.linspace(height[row], low, count_ + 1)[1:]
-        new = lines[s](z)[:, None] + shift[None] * [1., 1., 0.]
-        own = skin.weigh(lines[s](z))[:, None].repeat(cols, axis=1)
-        ends.append((new[::-1], own[::-1]) if step == 1 else (new, own))
+    ends = [_down_the_edge(grid, row, step, lines, c, low, skin) for row, step in ((first, 1), (last, -1))]
     p = np.concatenate((ends[0][0], grid[first:last + 1], ends[1][0]))
     share = np.concatenate((ends[0][1], table[first:last + 1], ends[1][1]))
     one, two = len(ends[0][0]), len(p) - len(ends[1][0])

@@ -484,6 +484,65 @@ def _gate_cache_options(
     return opts
 
 
+# Gates that need nothing but the scope: the repository, the diff or paths, and the decisions log.
+_SCOPED_GATES = {
+    "config-integrity": "run_config_integrity_gate",
+    "ue5-cpp-safety": "run_ue5_cpp_safety_gate",
+    "python-quality": "run_python_quality_gate",
+    "data-integrity": "run_data_integrity_gate",
+}
+
+
+def _missing_spec(gate: str, prefix: str, message: str) -> GateReport:
+    report = GateReport(gate=gate, target="(none)", _finding_prefix=prefix)
+    report.add_blocked(message)
+    return report
+
+
+def _dispatch_spec_gate(
+    gate_name: str,
+    *,
+    args: argparse.Namespace,
+    scope: Dict[str, Any],
+    spec: Optional[Path],
+    product_spec: Optional[Path],
+    art_dir: Optional[Path],
+) -> Optional[GateReport]:
+    """Run a gate that judges a spec file. None means that `gate_name` is not one of them."""
+    repo, decisions = scope["repo"], scope["decisions_path"]
+    if gate_name in ("product-spec", "art-inventory"):
+        target = product_spec or spec
+        is_product = gate_name == "product-spec"
+        if target is None:
+            return _missing_spec(
+                "Product Spec" if is_product else "Art Inventory",
+                "PS" if is_product else "AI",
+                f"`--spec <path>` (or `--product-spec <path>`) is required for `{gate_name}`.",
+            )
+        return _get_gate_fn("run_product_spec_gate" if is_product else "run_art_inventory_gate")(target, repo, decisions)
+
+    if gate_name == "art-quality":
+        if spec is None:
+            return _missing_spec("Art Quality", "AQ", "`--spec <tech-spec-or-contract-path>` is required for `art-quality`.")
+        return _get_gate_fn("run_art_quality_gate")(
+            **scope, spec_path=spec, art_dir=art_dir, art_ids=args.art_ids, require_imported=args.require_imported
+        )
+
+    if gate_name == "requirements-architecture":
+        if spec is None:
+            return _missing_spec(
+                "Requirements & Architecture", "RA", "`--spec <tech-spec-path>` is required for `requirements-architecture`."
+            )
+        return _get_gate_fn("run_requirements_architecture_gate")(
+            tech_spec_path=spec,
+            product_spec_path=product_spec,
+            repo=repo,
+            decisions_path=decisions,
+            check_git=not args.no_git,
+        )
+    return None
+
+
 def _dispatch_gate(
     gate_name: str,
     *,
@@ -496,136 +555,27 @@ def _dispatch_gate(
     ctx: "ScanContext",
     explicit_jobs: int = 0,
 ) -> GateReport:
+    scope: Dict[str, Any] = {
+        "repo": repo, "base": args.base, "head": args.head, "paths": args.paths, "decisions_path": decisions,
+    }
+    if gate_name in _SCOPED_GATES:
+        return _get_gate_fn(_SCOPED_GATES[gate_name])(**scope, ctx=ctx)
+
     if gate_name == "repo-hygiene":
-        return _get_gate_fn("run_repo_hygiene_gate")(
-            repo=repo,
-            base=args.base,
-            head=args.head,
-            paths=args.paths,
-            decisions_path=decisions,
-            check_mergeability=not args.no_merge_check,
-            ctx=ctx,
-        )
-
-    if gate_name == "config-integrity":
-        return _get_gate_fn("run_config_integrity_gate")(
-            repo=repo,
-            base=args.base,
-            head=args.head,
-            paths=args.paths,
-            decisions_path=decisions,
-            ctx=ctx,
-        )
-
-    if gate_name == "ue5-cpp-safety":
-        return _get_gate_fn("run_ue5_cpp_safety_gate")(
-            repo=repo,
-            base=args.base,
-            head=args.head,
-            paths=args.paths,
-            decisions_path=decisions,
-            ctx=ctx,
-        )
-
-    if gate_name == "python-quality":
-        return _get_gate_fn("run_python_quality_gate")(
-            repo=repo,
-            base=args.base,
-            head=args.head,
-            paths=args.paths,
-            decisions_path=decisions,
-            ctx=ctx,
-        )
-
-    if gate_name == "data-integrity":
-        return _get_gate_fn("run_data_integrity_gate")(
-            repo=repo,
-            base=args.base,
-            head=args.head,
-            paths=args.paths,
-            decisions_path=decisions,
-            ctx=ctx,
-        )
+        return _get_gate_fn("run_repo_hygiene_gate")(**scope, check_mergeability=not args.no_merge_check, ctx=ctx)
 
     if gate_name == "test-impact":
-        ti_kwargs: Dict[str, Any] = {
-            "repo": repo,
-            "base": args.base,
-            "head": args.head,
-            "paths": args.paths,
-            "decisions_path": decisions,
-            "timeout_sec": args.test_timeout,
-            "dry_run": args.dry_run,
-            "ctx": ctx,
-        }
-        if explicit_jobs > 0:
-            ti_kwargs["max_workers"] = explicit_jobs
-        return _get_gate_fn("run_test_impact_gate")(**ti_kwargs)
-
-    if gate_name == "product-spec":
-        ps_target = product_spec or spec
-        if ps_target is None:
-            r = GateReport(gate="Product Spec", target="(none)", _finding_prefix="PS")
-            r.add_blocked("`--spec <path>` (or `--product-spec <path>`) is required for `product-spec`.")
-            return r
-        return _get_gate_fn("run_product_spec_gate")(ps_target, repo, decisions)
-
-    if gate_name == "art-inventory":
-        ai_target = product_spec or spec
-        if ai_target is None:
-            r = GateReport(gate="Art Inventory", target="(none)", _finding_prefix="AI")
-            r.add_blocked("`--spec <path>` (or `--product-spec <path>`) is required for `art-inventory`.")
-            return r
-        return _get_gate_fn("run_art_inventory_gate")(ai_target, repo, decisions)
-
-    if gate_name == "art-quality":
-        if spec is None:
-            r = GateReport(gate="Art Quality", target="(none)", _finding_prefix="AQ")
-            r.add_blocked("`--spec <tech-spec-or-contract-path>` is required for `art-quality`.")
-            return r
-        return _get_gate_fn("run_art_quality_gate")(
-            spec_path=spec,
-            repo=repo,
-            art_dir=art_dir,
-            base=args.base,
-            head=args.head,
-            paths=args.paths,
-            art_ids=args.art_ids,
-            decisions_path=decisions,
-            require_imported=args.require_imported,
-        )
-
-    if gate_name == "requirements-architecture":
-        if spec is None:
-            r = GateReport(gate="Requirements & Architecture", target="(none)", _finding_prefix="RA")
-            r.add_blocked("`--spec <tech-spec-path>` is required for `requirements-architecture`.")
-            return r
-        return _get_gate_fn("run_requirements_architecture_gate")(
-            tech_spec_path=spec,
-            product_spec_path=product_spec,
-            repo=repo,
-            decisions_path=decisions,
-            check_git=not args.no_git,
+        workers = {"max_workers": explicit_jobs} if explicit_jobs > 0 else {}
+        return _get_gate_fn("run_test_impact_gate")(
+            **scope, timeout_sec=args.test_timeout, dry_run=args.dry_run, ctx=ctx, **workers
         )
 
     if gate_name == "security-privacy":
-        return _get_gate_fn("run_security_privacy_gate")(
-            repo=repo,
-            spec_path=spec,
-            base=args.base,
-            head=args.head,
-            paths=args.paths,
-            decisions_path=decisions,
-            ctx=ctx,
-        )
+        return _get_gate_fn("run_security_privacy_gate")(**scope, spec_path=spec, ctx=ctx)
 
     if gate_name == "code-quality":
         return _get_gate_fn("run_code_quality_gate")(
-            repo=repo,
-            base=args.base,
-            head=args.head,
-            paths=args.paths,
-            decisions_path=decisions,
+            **scope,
             max_fn_lines=args.max_fn_lines,
             max_nesting=args.max_nesting,
             max_params=args.max_params,
@@ -637,19 +587,20 @@ def _dispatch_gate(
 
     if gate_name == "correctness-maintainability":
         return _get_gate_fn("run_correctness_maintainability_gate")(
-            repo=repo,
-            base=args.base,
-            head=args.head,
-            paths=args.paths,
+            **scope,
             spec_path=spec,
-            decisions_path=decisions,
             run_tests=args.run_tests,
             suite=args.suite,
             test_filter=args.test_filter,
             ctx=ctx,
         )
 
-    raise ValueError(f"Unsupported gate: {gate_name}")
+    report = _dispatch_spec_gate(
+        gate_name, args=args, scope=scope, spec=spec, product_spec=product_spec, art_dir=art_dir
+    )
+    if report is None:
+        raise ValueError(f"Unsupported gate: {gate_name}")
+    return report
 
 
 def _run_batch(
@@ -797,14 +748,19 @@ def _print_listing(args: argparse.Namespace) -> None:
             print(f"- `{name}` ({mode})  {', '.join(gates)}")
 
 
-def main(argv: Optional[List[str]] = None) -> int:
-    total_t0 = time.perf_counter()
-    for _stream in (sys.stdout, sys.stderr):
-        if hasattr(_stream, "reconfigure"):
+def _tolerate_console_encoding() -> None:
+    """Print a character that the console cannot show as an escape instead of failing."""
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
             try:
-                _stream.reconfigure(errors="backslashreplace")
+                stream.reconfigure(errors="backslashreplace")
             except (OSError, ValueError):
                 pass
+
+
+def main(argv: Optional[List[str]] = None) -> int:
+    total_t0 = time.perf_counter()
+    _tolerate_console_encoding()
     parser = build_parser()
     args = parser.parse_args(argv)
 

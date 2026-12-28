@@ -5,6 +5,7 @@
 #include "UI/MurimBaseWidget.h"
 #include "MurimReticlePromptWidget.generated.h"
 
+class AMurimGameMode;
 class AMurimGhostCamera;
 class UBorder;
 class UImage;
@@ -38,6 +39,11 @@ protected:
 
 private:
 	void RefreshVisualState();
+	AMurimGameMode* ResolveGameModeCached();
+	void RefreshMark();
+
+	UPROPERTY()
+	TObjectPtr<UBorder> ReticleHalo = nullptr;
 
 	UPROPERTY()
 	TObjectPtr<UImage> ReticleImage = nullptr;
@@ -57,6 +63,7 @@ private:
 	UPROPERTY()
 	TObjectPtr<UTextBlock> PromptVerbText = nullptr;
 
+	TWeakObjectPtr<AMurimGameMode> CachedGameMode;
 	TWeakObjectPtr<AMurimGhostCamera> CachedGhostCamera;
 	bool bHeroView = false;
 	FMurimDoorTargetInfo CurrentTargetInfo;

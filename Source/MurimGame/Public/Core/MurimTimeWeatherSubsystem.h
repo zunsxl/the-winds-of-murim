@@ -9,11 +9,13 @@
 #include "MurimShelterGrid.h"
 #include "MurimWeatherSeasonModel.h"
 #include "Subsystems/WorldSubsystem.h"
+#include "UObject/ObjectKey.h"
 #include "MurimTimeWeatherSubsystem.generated.h"
 
 class ADirectionalLight;
 class AExponentialHeightFog;
 class AMurimBerthActor;
+class AMurimGameMode;
 class AMurimGhostCamera;
 class UMurimDoorRegistrySubsystem;
 class AMurimInteriorShelterVolume;
@@ -298,6 +300,21 @@ private:
 		Splash
 	};
 
+	/** What the city's local effects depend on. They are only updated when it has visibly changed. */
+	struct FLocalVfxInputs
+	{
+		EMurimSeason Season = EMurimSeason::Spring;
+		float SimSpeed = -1.0f;
+		float Rain = -1.0f;
+		float Runoff = -1.0f;
+		float Urban = -1.0f;
+		float Wind = -1.0f;
+		float SunlitMote = -1.0f;
+		FVector WindVec = FVector::ZeroVector;
+
+		bool LooksLike(const FLocalVfxInputs& Other) const;
+	};
+
 	struct FLocalVfxEntry
 	{
 		TWeakObjectPtr<UNiagaraComponent> Comp;
@@ -306,25 +323,31 @@ private:
 	};
 
 	void BuildShelterRoofBoxesArray();
-	void RefreshSnapshotsAndOutputs();
+	void ConfigureTitleScreenModels();
+	void HandleUserSettingsChanged();
+	void RefreshSnapshotsAndOutputs(bool bForceImmediate = true);
+	void RefreshTickOutputs(bool bForceImmediate);
 	void ResetCachedSceneBindings(bool bResetDirtyCounter);
 	void RefreshShuangjinCityWorldFlag();
 	void BindWorldActor(AActor* Actor);
+	bool TryBindTaggedEnvironmentActor(AActor* Actor);
 	bool TryBindSceneEnvironmentActor(AActor* Actor);
 	bool TryBindLocalVfxActor(AActor* Actor);
 	static bool TryResolveLocalVfxKind(const FString& NameStr, ESJLocalVfxKind& OutKind);
 	void BindTaggedLightActor(AActor* Actor);
 	void PushShelterRoofBoxesToVfx(UNiagaraComponent* Comp) const;
+	/** Back to the first district under the open sky. The caller refreshes the outputs. */
+	void ResetPlaceAndView();
 	void BuildMpcSnapshot();
 	void PushSnapshotToMpc();
 	void PushMotionSnapshotToMpc();
 	void StepRegisteredBerths(bool bForceAll = false);
-	void UpdateLightingAndVfx();
+	void UpdateLightingAndVfx(bool bForceImmediate = false);
 	void UpdateUrbanAndLowTierLighting(float UrbanLightWeight);
 	void UpdateCameraShelterAndDistrict();
 	void UpdateFrustumTrackedVfxLocations();
 	/** Applies the map's own air and light profile. Returns false when the map uses the shared drivers. */
-	bool DriveAtmosphereProfile();
+	bool DriveAtmosphereProfile(bool bForceImmediate = false);
 	/** Eases the indoor exposure offset toward the camera's place. Does nothing once it has arrived. */
 	void StepIndoorExposure(float DeltaTime);
 	FLinearColor ComputeRoomLampLux(const AMurimInteriorShelterVolume& Room, const FVector& EyeCm) const;
@@ -347,6 +370,8 @@ private:
 	void UpdateLocalVfxSystems(float SimSpeed, const FVector& WindVec);
 	float ComputeLocalVfxSpawnRate(ESJLocalVfxKind Kind) const;
 	void DeactivateInactiveWeatherVfx() const;
+	AMurimGameMode* ResolveGameModeCached();
+	UMurimDoorRegistrySubsystem* ResolveDoorRegistryCached();
 	AMurimGhostCamera* ResolveGhostCameraCached();
 	/** The view in use. Falls back to the free camera in a world without the game mode. */
 	bool ResolveViewPose(FMurimViewPose& OutPose);
@@ -426,6 +451,7 @@ private:
 	TObjectPtr<UMaterialParameterCollectionInstance> CachedSJMotionMpcInstance = nullptr;
 
 	TArray<TWeakObjectPtr<AMurimBerthActor>> CachedBerths;
+	TSet<FObjectKey> CachedBerthKeys;
 
 	struct FLocalFogCacheState
 	{
@@ -433,6 +459,12 @@ private:
 		float RadialExtinction = 0.0f;
 		float HeightExtinction = 0.0f;
 		FLinearColor Albedo = FLinearColor::Black;
+	};
+
+	struct FCachedShelterVolumeEntry
+	{
+		TWeakObjectPtr<AMurimInteriorShelterVolume> Volume;
+		FBox WorldBounds = FBox(ForceInit);
 	};
 
 	float EvaluateCachedShelterSuppression(const FVector& WorldPointCm);
@@ -443,13 +475,16 @@ private:
 	TWeakObjectPtr<APostProcessVolume> CachedPostProcessVolume;
 	TWeakObjectPtr<AExponentialHeightFog> CachedHeightFog;
 	TWeakObjectPtr<USkyAtmosphereComponent> CachedSkyAtmosphere;
+	TWeakObjectPtr<AMurimGameMode> CachedGameMode;
+	TWeakObjectPtr<UMurimDoorRegistrySubsystem> CachedDoorRegistry;
 	TWeakObjectPtr<AMurimGhostCamera> CachedGhostCamera;
 	TWeakObjectPtr<AActor> CachedCanopyShaftsActor;
 	TWeakObjectPtr<UNiagaraComponent> CachedVfxComps[VfxSlotCount];
 	FVfxPushCache CachedVfxState[VfxSlotCount];
 	TArray<FFlameVfxEntry> CachedFlameVfxComps;
 	TArray<FLocalVfxEntry> CachedLocalVfxComps;
-	TArray<TWeakObjectPtr<AMurimInteriorShelterVolume>> CachedShelterVolumes;
+	TArray<FCachedShelterVolumeEntry> CachedShelterVolumes;
+	TSet<FObjectKey> CachedShelterVolumeKeys;
 	TArray<TWeakObjectPtr<ULocalFogVolumeComponent>> CachedLocalFogVolumes;
 	TArray<FCachedLightEntry> CachedUrbanLights;
 	TArray<FCachedLightEntry> CachedLowTierFillLights;
@@ -479,16 +514,10 @@ private:
 	float LastFlameUrbanWeight = -1.0f;
 	FVector LastFlameWindVec = FVector::ZeroVector;
 	bool bHasAppliedLocalVfx = false;
-	float LastLocalVfxSimSpeed = -1.0f;
-	float LastLocalVfxRain = -1.0f;
-	float LastLocalVfxRunoff = -1.0f;
-	float LastLocalVfxUrban = -1.0f;
-	float LastLocalVfxWind = -1.0f;
-	float LastLocalVfxSunlitMote = -1.0f;
-	EMurimSeason LastLocalVfxSeason = EMurimSeason::Spring;
-	FVector LastLocalVfxWindVec = FVector::ZeroVector;
+	FLocalVfxInputs LastLocalVfxInputs;
 	uint32 BerthStepCounter = 0;
 	bool bOutputsUpToDate = false;
+	bool bWorldBindingsResolved = false;
 	FDelegateHandle FocusDeactivatedHandle;
 	FDelegateHandle SettingsChangedHandle;
 	FOnMurimTimeWeatherChanged TimeWeatherChangedDelegate;

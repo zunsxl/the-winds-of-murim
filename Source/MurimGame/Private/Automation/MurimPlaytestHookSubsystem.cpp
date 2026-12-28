@@ -11,6 +11,7 @@
 #include "Components/Border.h"
 #include "Components/SceneCaptureComponent2D.h"
 #include "Components/ScrollBox.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Core/MurimConfigFileLoader.h"
 #include "Core/MurimConstants.h"
 #include "Core/MurimGameMode.h"
@@ -37,6 +38,8 @@
 #include "Framework/Application/SlateApplication.h"
 #include "HAL/FileManager.h"
 #include "HAL/PlatformTime.h"
+#include "Hero/MurimHeroCameraComponent.h"
+#include "Hero/MurimHeroCharacter.h"
 #include "ImageUtils.h"
 #include "Layout/ArrangedChildren.h"
 #include "Kismet/KismetRenderingLibrary.h"
@@ -674,14 +677,57 @@ void EnqueueRtFrameSample(const UMurimPlaytestHookSubsystem* Subsystem)
 	    });
 }
 
+void EnsureRtTrackerRegistered(const UMurimPlaytestHookSubsystem* Subsystem)
+{
+	if (!Subsystem)
+	{
+		return;
+	}
+	FRtTrackerRegistration& Entry = GetRtTrackerRegistry().FindOrAdd(Subsystem);
+	if (Entry.Tracker.IsValid() && Entry.EndFrameHandle.IsValid())
+	{
+		return;
+	}
+	TSharedPtr<FRtCpuTracker, ESPMode::ThreadSafe> Tracker = MakeShared<FRtCpuTracker, ESPMode::ThreadSafe>();
+	TWeakPtr<FRtCpuTracker, ESPMode::ThreadSafe> WeakTracker = Tracker;
+	Entry.Tracker = Tracker;
+	Entry.EndFrameHandle = FCoreDelegates::OnEndFrameRT.AddLambda(
+	    [WeakTracker]()
+	    {
+		    if (const TSharedPtr<FRtCpuTracker, ESPMode::ThreadSafe> Pinned = WeakTracker.Pin())
+		    {
+			    Pinned->OnEndFrameRT();
+		    }
+	    });
+}
+
+void UnregisterRtTracker(const UMurimPlaytestHookSubsystem* Subsystem)
+{
+	FRtTrackerRegistration Removed;
+	if (!GetRtTrackerRegistry().RemoveAndCopyValue(Subsystem, Removed))
+	{
+		return;
+	}
+	if (Removed.EndFrameHandle.IsValid())
+	{
+		FCoreDelegates::OnEndFrameRT.Remove(Removed.EndFrameHandle);
+		if (IsInGameThread() && GIsThreadedRendering)
+		{
+			FlushRenderingCommands();
+		}
+	}
+	Removed.Tracker.Reset();
+}
+
 void ResetRtCpuSampling(const UMurimPlaytestHookSubsystem* Subsystem)
 {
-	if (IsInGameThread() && GIsThreadedRendering)
-	{
-		FlushRenderingCommands();
-	}
+	EnsureRtTrackerRegistered(Subsystem);
 	if (const TSharedPtr<FRtCpuTracker, ESPMode::ThreadSafe> Tracker = FindRtTracker(Subsystem))
 	{
+		if (IsInGameThread() && GIsThreadedRendering)
+		{
+			FlushRenderingCommands();
+		}
 		Tracker->Reset();
 	}
 }
@@ -710,22 +756,7 @@ void UMurimPlaytestHookSubsystem::Initialize(FSubsystemCollectionBase& Collectio
 {
 	Super::Initialize(Collection);
 #if !UE_BUILD_SHIPPING
-	TSharedPtr<FRtCpuTracker, ESPMode::ThreadSafe> Tracker = MakeShared<FRtCpuTracker, ESPMode::ThreadSafe>();
-	TWeakPtr<FRtCpuTracker, ESPMode::ThreadSafe> WeakTracker = Tracker;
-	FRtTrackerRegistration& Entry = GetRtTrackerRegistry().FindOrAdd(this);
-	if (Entry.EndFrameHandle.IsValid())
-	{
-		FCoreDelegates::OnEndFrameRT.Remove(Entry.EndFrameHandle);
-	}
-	Entry.Tracker = Tracker;
-	Entry.EndFrameHandle = FCoreDelegates::OnEndFrameRT.AddLambda(
-	    [WeakTracker]()
-	    {
-		    if (const TSharedPtr<FRtCpuTracker, ESPMode::ThreadSafe> Pinned = WeakTracker.Pin())
-		    {
-			    Pinned->OnEndFrameRT();
-		    }
-	    });
+	// Defer OnEndFrameRT registration until a playtest script or perf window actually starts.
 	ParseCommandLineFlags();
 	RegisterConsoleCommands();
 #endif
@@ -734,19 +765,7 @@ void UMurimPlaytestHookSubsystem::Initialize(FSubsystemCollectionBase& Collectio
 void UMurimPlaytestHookSubsystem::Deinitialize()
 {
 #if !UE_BUILD_SHIPPING
-	FRtTrackerRegistration Removed;
-	if (GetRtTrackerRegistry().RemoveAndCopyValue(this, Removed))
-	{
-		if (Removed.EndFrameHandle.IsValid())
-		{
-			FCoreDelegates::OnEndFrameRT.Remove(Removed.EndFrameHandle);
-		}
-	}
-	if (IsInGameThread() && GIsThreadedRendering)
-	{
-		FlushRenderingCommands();
-	}
-	Removed.Tracker.Reset();
+	UnregisterRtTracker(this);
 	if (bWaitingForScreenshot && FScreenshotRequest::IsScreenshotRequested())
 	{
 		FScreenshotRequest::Reset();
@@ -1752,6 +1771,10 @@ bool UMurimPlaytestHookSubsystem::LoadPlaytestScriptFromFile(const FString& Rela
 	FramesSinceVisualOverride = 0;
 
 	bScriptRunning = Steps.Num() > 0;
+	if (bScriptRunning)
+	{
+		EnsureRtTrackerRegistered(this);
+	}
 	RemainingWaitFrames = bScriptRunning ? InitialWarmupFrames : 0;
 	return bScriptRunning;
 }
@@ -2264,6 +2287,18 @@ void ResetModalPreviewFlags(FPlaytestExtraState& Extra)
 	Extra.bExplicitCursorOverride = false;
 	Extra.bInControlStatePreview = false;
 }
+
+/** Gives the running session to the "hero" or to the free "inspection" camera. The title belongs to neither. */
+bool ChoosePlayMode(AMurimGameMode& Mode, const FString& Target)
+{
+	const bool bHero = Target == TEXT("hero");
+	if (!bHero && Target != TEXT("inspection"))
+	{
+		return false;
+	}
+	Mode.SetPlayMode(bHero ? EMurimPlayMode::Hero : EMurimPlayMode::Inspection);
+	return Mode.IsHeroActive() == bHero;
+}
 } // namespace
 
 bool UMurimPlaytestHookSubsystem::DispatchSessionStep(const FMurimPlaytestStep& Step, AMurimGameMode* GM)
@@ -2287,6 +2322,13 @@ bool UMurimPlaytestHookSubsystem::DispatchSessionStep(const FMurimPlaytestStep& 
 		{
 			ResetNiagaraDeterminism(true);
 		}
+		FramesSinceVisualOverride = 0;
+		return true;
+	}
+	if (Step.Op == TEXT("set_play_mode"))
+	{
+		RecordAssertionResult(Step.Op, ChoosePlayMode(*GM, Step.Target), Step.Target);
+		Extra.bPrecipitationSettledForPose = false;
 		FramesSinceVisualOverride = 0;
 		return true;
 	}
@@ -2418,6 +2460,7 @@ bool UMurimPlaytestHookSubsystem::DispatchCameraStep(const FMurimPlaytestStep& S
 	}
 	if (Step.Op == TEXT("set_camera_pose"))
 	{
+		AMurimGameMode::EnsureDetailSublevelLoaded(GetWorld());
 		GetExtraState(this).bPrecipitationSettledForPose = false;
 		GhostCamera->SetCameraPoseForPlaytest(Step.X, Step.Y, Step.Z, Step.YawDeg, Step.PitchDeg);
 		AMurimPlayerController* PC = ResolvePlayerController();
@@ -2535,6 +2578,10 @@ bool UMurimPlaytestHookSubsystem::DispatchControllerInputStep(const FMurimPlayte
 	}
 	if (Step.Op == TEXT("inject_key"))
 	{
+		if (PC->GetControlledHero() && PC->IsWalkToggled() != Step.bAlt)
+		{
+			PC->InjectHeroWalkToggle(); // On foot Alt switches between jog and walk, so "alt" asks for the walk
+		}
 		PC->InjectSyntheticKeyAxis(Step.Forward, Step.Right, Step.Up, Step.bFlag, Step.bAlt);
 		return true;
 	}
@@ -3353,6 +3400,7 @@ void UMurimPlaytestHookSubsystem::FinalizeScriptRun(bool bAllPassed)
 	}
 	if (!bBatchModeActive)
 	{
+		UnregisterRtTracker(this);
 		return;
 	}
 	bAllBatchScriptsPassed = bAllBatchScriptsPassed && bAllPassed;
@@ -3806,6 +3854,7 @@ void UMurimPlaytestHookSubsystem::BeginPerfWindow(const FString& WindowName)
 	{
 		EndPerfWindow();
 	}
+	EnsureRtTrackerRegistered(this);
 	if (IsInGameThread() && GIsThreadedRendering && FindRtTracker(this).IsValid())
 	{
 		FlushRenderingCommands();
@@ -4103,6 +4152,41 @@ void AppendInspectionActorPose(FJsonObject& Root, const AMurimGhostCamera* Ghost
 	Root.SetObjectField(TEXT("actorPose"), Actor);
 	// A ghost camera is not a playable character with a shoulder rig.
 	Root.SetField(TEXT("shoulderDistanceCm"), MakeShared<FJsonValueNull>());
+}
+
+// Where the body stands and how it moves, so that a scripted walk can prove that the hero walked.
+void AppendHeroPose(FJsonObject& Root, const AMurimHeroCharacter& Hero)
+{
+	const FVector Feet = Hero.GetFeetCm();
+	const FMurimHeroMotion& Motion = Hero.GetMotion();
+	const TSharedRef<FJsonObject> Actor = MakeShared<FJsonObject>();
+	Actor->SetStringField(TEXT("kind"), TEXT("hero"));
+	Actor->SetNumberField(TEXT("xCm"), Feet.X);
+	Actor->SetNumberField(TEXT("yCm"), Feet.Y);
+	Actor->SetNumberField(TEXT("zCm"), Feet.Z);
+	Actor->SetNumberField(TEXT("yawDeg"), Motion.FacingYawDeg);
+	Actor->SetNumberField(TEXT("speedCmPerSec"), Motion.SpeedCmPerSec);
+	Actor->SetBoolField(TEXT("grounded"), Motion.bGrounded);
+	Actor->SetBoolField(TEXT("hasBody"), Hero.GetMesh() && Hero.GetMesh()->GetSkeletalMeshAsset());
+	Actor->SetNumberField(TEXT("rescues"), Hero.GetRescueCount());
+	Root.SetObjectField(TEXT("actorPose"), Actor);
+	Root.SetNumberField(TEXT("shoulderDistanceCm"), Hero.GetHeroCamera()->GetPose().DistanceCm);
+}
+
+void AppendViewerPose(FJsonObject& Root, const AMurimGameMode* Mode, const AMurimGhostCamera* Ghost,
+                      const AMurimPlayerController* PC)
+{
+	const AMurimHeroCharacter* const Hero = Mode && Mode->IsHeroActive() ? Mode->GetHero() : nullptr;
+	// The parked free camera says nothing about a picture taken over the hero's shoulder.
+	Root.SetObjectField(TEXT("cameraPose"), BuildMetaCameraPoseObject(Hero ? nullptr : Ghost, PC));
+	if (Hero)
+	{
+		AppendHeroPose(Root, *Hero);
+	}
+	else
+	{
+		AppendInspectionActorPose(Root, Ghost);
+	}
 }
 
 TArray<TSharedPtr<FJsonValue>> DirectionJson(const FVector& Direction)
@@ -4654,8 +4738,7 @@ bool UMurimPlaytestHookSubsystem::BuildCaptureMetaJson(const FString& PngPath, i
 	AppendCaptureDimensions(*Root, ExpectedW, ExpectedH, bOffscreenUiOnly || bSceneCapture);
 	AMurimGhostCamera* const Ghost = ResolveGhostCamera();
 	AMurimPlayerController* const PC = ResolvePlayerController();
-	Root->SetObjectField(TEXT("cameraPose"), BuildMetaCameraPoseObject(Ghost, PC));
-	AppendInspectionActorPose(*Root, Ghost);
+	AppendViewerPose(*Root, ResolveGameMode(), Ghost, PC);
 
 	const FMurimLensProbeResult LensProbe = MeasureCaptureLensOcclusion(GetWorld(), Ghost, PC);
 	Root->SetBoolField(TEXT("lensBlocked"), LensProbe.bLensBlocked);

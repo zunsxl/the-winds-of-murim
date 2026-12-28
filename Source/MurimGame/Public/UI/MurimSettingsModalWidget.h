@@ -140,6 +140,12 @@ protected:
 	virtual void NativeDestruct() override;
 
 private:
+#if !UE_BUILD_SHIPPING
+	void PreviewTabs(UMurimUIStyleHelper* Helper, EMurimControlState State);
+	void PreviewCheckboxes(UMurimUIStyleHelper* Helper, EMurimControlState State);
+	void PreviewDropdowns(UMurimUIStyleHelper* Helper, EMurimControlState State);
+	void PreviewSliders(UMurimUIStyleHelper* Helper, EMurimControlState State);
+#endif
 	void BuildTabsRow(UVerticalBox* RootStack, UMurimUIStyleHelper* Helper, int32 BodyPt);
 	void BuildModalFooter(UVerticalBox* RootStack, UMurimUIStyleHelper* Helper, int32 BodyPt);
 	void BuildDisplayTab(UWidgetSwitcher* Switcher, UMurimUIStyleHelper* Helper, int32 BodyPt);
@@ -161,6 +167,8 @@ private:
 	void UpdateGraphicsControlStates();
 	FMurimDisplayGraphicsSettings BuildPendingDisplayGraphics() const;
 	void SyncCameraToggleUi(UCheckBox* Box, UTextBlock* Label, bool bEnabled);
+	void RefreshDisplayAndGraphicsRows();
+	void RefreshCameraRows(const FMurimCameraUserSettings& Cam);
 	void RefreshHeroRows();
 	void SaveHeroSetting(TFunctionRef<void(FMurimHeroUserSettings&)> Change);
 	TArray<USlider*> GetSliders() const;

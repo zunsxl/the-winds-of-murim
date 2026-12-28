@@ -130,6 +130,28 @@ def weld(xyz, uv):
     return at[order], rank[same.ravel()]
 
 
+def judge(xyz, gaps, rows, against, buried, neck):
+    """(names of the faults in the run of one card from root to tip, gap at its root, widest gap). rows: its points, root first."""
+    warnings = []
+    line = np.array([xyz[r].mean(axis=0) for r in rows]) * 1000.
+    step = np.linalg.norm(np.diff(line, axis=0), axis=1)
+    way = np.diff(line, axis=0) / np.maximum(step, 1e-9)[:, None]
+    turn = np.degrees(np.arccos(np.einsum('ij,ij->i', way[:-1], way[1:]).clip(-1., 1.)))
+    near = np.array([gaps[r].min() for r in rows])
+    root = gaps[rows[0]][np.abs(gaps[rows[0]]).argmin()]
+    if neck is None and near[:2].min() > 4.:
+        warnings.append('floating-root')
+    if len(near) > 2 and max(near[0], near[-1]) < 4. and near[1:-1].max() > 12. and (neck is None or min(line[0, 1], line[-1, 1]) > 1000. * neck):
+        warnings.append('scalp-gap')
+    if not buried and np.mean([gaps[r].max() < -10. for r in rows]) > .4:
+        warnings.append('clipping')
+    if step.max() > (20. if neck is None else OWN['stretched_mm']) and step.max() > 2.5 * np.median(step):
+        warnings.append('stretched')
+    if turn.max(initial=0.) > 125. or against:
+        warnings.append('fold')
+    return warnings, root, near.max()
+
+
 def card(xyz, uv, normals, gaps, ids, tri, flat, at, ordered, neck=None):
     """Measure one card. ids are its points in file order, tri its triangles, flat their corners on the map, at its rows from
     grid(), ordered whether the file writes roots first. neck is the height of the neck in metres, for Hua Yan's rules only.
@@ -156,25 +178,10 @@ def card(xyz, uv, normals, gaps, ids, tri, flat, at, ordered, neck=None):
         return dict(result, root_mm=round(float(gaps[best]), 3), max_gap_mm=round(float(gaps[ids].max()), 3), at=np.round(xyz[best], 3).tolist(),
                     warnings=sorted({*warnings, 'unreadable', *(['fold'] if against else [])}))
     rows = [ids[r] for r in at][::side or 1]
-    line = np.array([xyz[r].mean(axis=0) for r in rows]) * 1000.
-    step = np.linalg.norm(np.diff(line, axis=0), axis=1)
-    way = np.diff(line, axis=0) / np.maximum(step, 1e-9)[:, None]
-    turn = np.degrees(np.arccos(np.einsum('ij,ij->i', way[:-1], way[1:]).clip(-1., 1.)))
-    near = np.array([gaps[r].min() for r in rows])
-    root = gaps[rows[0]][np.abs(gaps[rows[0]]).argmin()]
     if neck is not None:
         result['root'] = xyz[rows[0]]
-    elif near[:2].min() > 4.:
-        warnings.append('floating-root')
-    if len(near) > 2 and max(near[0], near[-1]) < 4. and near[1:-1].max() > 12. and (neck is None or min(line[0, 1], line[-1, 1]) > 1000. * neck):
-        warnings.append('scalp-gap')
-    if 'buried' not in warnings and np.mean([gaps[r].max() < -10. for r in rows]) > .4:
-        warnings.append('clipping')
-    if step.max() > (20. if neck is None else OWN['stretched_mm']) and step.max() > 2.5 * np.median(step):
-        warnings.append('stretched')
-    if turn.max(initial=0.) > 125. or against:
-        warnings.append('fold')
-    return dict(result, root_mm=round(float(root), 3), max_gap_mm=round(float(near.max()), 3), warnings=sorted(set(warnings)),
+    more, root, widest = judge(xyz, gaps, rows, against, 'buried' in warnings, neck)
+    return dict(result, root_mm=round(float(root), 3), max_gap_mm=round(float(widest), 3), warnings=sorted({*warnings, *more}),
                 at=np.round(xyz[rows[0]].mean(axis=0), 3).tolist())
 
 

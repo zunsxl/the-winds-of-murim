@@ -21,8 +21,9 @@
 
 namespace
 {
-void BuildReticleOverlaySection(UWidgetTree* WidgetTree, UMurimUIStyleHelper* Helper, UVerticalBox* CenterStack,
-                                TObjectPtr<UImage>& OutReticleImage, TObjectPtr<UTextBlock>& OutFallbackSymbol)
+/** Builds the mark in the middle of the view and returns the halo behind it. */
+UBorder* BuildReticleOverlaySection(UWidgetTree* WidgetTree, UMurimUIStyleHelper* Helper, UVerticalBox* CenterStack,
+                                    TObjectPtr<UImage>& OutReticleImage, TObjectPtr<UTextBlock>& OutFallbackSymbol)
 {
 	USizeBox* ReticleSizer = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("ReticleSizer"));
 	ReticleSizer->SetWidthOverride(40.0f);
@@ -66,6 +67,12 @@ void BuildReticleOverlaySection(UWidgetTree* WidgetTree, UMurimUIStyleHelper* He
 		SymSlot->SetHorizontalAlignment(HAlign_Center);
 		SymSlot->SetVerticalAlignment(VAlign_Center);
 	}
+	return ContrastHalo;
+}
+
+ESlateVisibility ShownIf(bool bShown)
+{
+	return bShown ? ESlateVisibility::SelfHitTestInvisible : ESlateVisibility::Collapsed;
 }
 } // namespace
 
@@ -93,7 +100,7 @@ void UMurimReticlePromptWidget::BuildWidgetTree()
 		CenterSlot->SetAutoSize(true);
 	}
 
-	BuildReticleOverlaySection(WidgetTree, Helper, CenterStack, ReticleImage, ReticleFallbackSymbol);
+	ReticleHalo = BuildReticleOverlaySection(WidgetTree, Helper, CenterStack, ReticleImage, ReticleFallbackSymbol);
 
 	PromptFrameBorder = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("DoorPromptFrame"));
 	PromptFrameBorder->SetPadding(FMargin(12.0f, 6.0f));
@@ -182,10 +189,22 @@ void UMurimReticlePromptWidget::SetDoorTargetInfo(const FMurimDoorTargetInfo& Ta
 	}
 }
 
+AMurimGameMode* UMurimReticlePromptWidget::ResolveGameModeCached()
+{
+	if (CachedGameMode.IsValid())
+	{
+		return CachedGameMode.Get();
+	}
+	if (const UWorld* World = GetWorld())
+	{
+		CachedGameMode = World->GetAuthGameMode<AMurimGameMode>();
+	}
+	return CachedGameMode.Get();
+}
+
 void UMurimReticlePromptWidget::SyncFromWorld()
 {
-	const UWorld* HeroWorld = GetWorld();
-	const AMurimGameMode* HeroMode = HeroWorld ? HeroWorld->GetAuthGameMode<AMurimGameMode>() : nullptr;
+	const AMurimGameMode* HeroMode = ResolveGameModeCached();
 	const bool bHeroNow = HeroMode && HeroMode->IsHeroActive();
 	if (bHeroNow != bHeroView)
 	{
@@ -194,18 +213,15 @@ void UMurimReticlePromptWidget::SyncFromWorld()
 	}
 	if (bHeroNow)
 	{
-		SetDoorTargetInfo(HeroMode->GetHero()->GetDoorTargetInfo());
+		if (const AMurimHeroCharacter* Hero = HeroMode->GetHero())
+		{
+			SetDoorTargetInfo(Hero->GetDoorTargetInfo());
+		}
 		return;
 	}
-	if (!CachedGhostCamera.IsValid())
+	if (!CachedGhostCamera.IsValid() && HeroMode)
 	{
-		if (UWorld* World = GetWorld())
-		{
-			if (const AMurimGameMode* GM = World->GetAuthGameMode<AMurimGameMode>())
-			{
-				CachedGhostCamera = GM->GetGhostCamera();
-			}
-		}
+		CachedGhostCamera = HeroMode->GetGhostCamera();
 	}
 	if (const AMurimGhostCamera* GhostCamera = CachedGhostCamera.Get())
 	{
@@ -217,7 +233,7 @@ void UMurimReticlePromptWidget::SyncFromWorld()
 	}
 }
 
-void UMurimReticlePromptWidget::RefreshVisualState()
+void UMurimReticlePromptWidget::RefreshMark()
 {
 	UMurimUIStyleHelper* Helper = GetStyleHelper();
 	const FMurimUIThemeConfig& Theme = Helper->GetTheme();
@@ -227,24 +243,31 @@ void UMurimReticlePromptWidget::RefreshVisualState()
 	const bool bHasTex = Helper->ResolveTexture(TexPath) != nullptr;
 	const FLinearColor IdleTint =
 	    FLinearColor(Theme.BrightIvoryHighlight.R, Theme.BrightIvoryHighlight.G, Theme.BrightIvoryHighlight.B, 1.0f);
+	const FLinearColor Tint = bTarget ? Theme.BronzeGoldHighlight : IdleTint;
 
+	if (ReticleHalo)
+	{
+		ReticleHalo->SetVisibility(ShownIf(bShowMark));
+	}
 	if (ReticleImage)
 	{
-		ReticleImage->SetBrush(
-		    Helper->MakeImageBrush(TexPath, FVector2D(36.0, 36.0), bTarget ? Theme.BronzeGoldHighlight : IdleTint));
-		ReticleImage->SetVisibility(bHasTex && bShowMark ? ESlateVisibility::SelfHitTestInvisible : ESlateVisibility::Collapsed);
+		ReticleImage->SetBrush(Helper->MakeImageBrush(TexPath, FVector2D(36.0, 36.0), Tint));
+		ReticleImage->SetVisibility(ShownIf(bShowMark && bHasTex));
 	}
 	if (ReticleFallbackSymbol)
 	{
 		ReticleFallbackSymbol->SetText(FText::FromString(bTarget ? TEXT("[\u25C6]") : TEXT("\u25C7")));
-		ReticleFallbackSymbol->SetColorAndOpacity(FSlateColor(bTarget ? Theme.BronzeGoldHighlight : IdleTint));
-		ReticleFallbackSymbol->SetVisibility(bHasTex || !bShowMark ? ESlateVisibility::Collapsed
-		                                             : ESlateVisibility::SelfHitTestInvisible);
+		ReticleFallbackSymbol->SetColorAndOpacity(FSlateColor(Tint));
+		ReticleFallbackSymbol->SetVisibility(ShownIf(bShowMark && !bHasTex));
 	}
+}
+
+void UMurimReticlePromptWidget::RefreshVisualState()
+{
+	RefreshMark();
 	if (PromptFrameBorder)
 	{
-		PromptFrameBorder->SetVisibility(bTarget ? ESlateVisibility::SelfHitTestInvisible
-		                                         : ESlateVisibility::Collapsed);
+		PromptFrameBorder->SetVisibility(ShownIf(CurrentTargetInfo.bHasTarget));
 	}
 	if (PromptVerbText)
 	{

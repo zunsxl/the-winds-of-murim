@@ -89,13 +89,10 @@ def _(m):
     m.top(-.3, -.35, .35, .35, 1.62)
 
 
-def bale(m, c, size, mat, yaw=0.0, mark=None, tag=False):
-    """One corded cloth bale: pressed flat above and below, bulging between the cords, the end sewn shut, the owner's mark brushed on."""
+def _bale_body(m, c, r, size, ties, mat):
+    """The cloth itself: a rounded block that swells between the cords. c: middle of its foot, r: how it is turned."""
     w, d, h = size
-    r, c = rot_z(yaw), np.asarray(c, float)
     long_ = w >= d
-    L = max(w, d)
-    ties = (-.27, .27) if L > 1 else (0.0,)
     n, k = 26, 7
     P = lambda q, e: math.copysign(abs(q) ** e, q)  # noqa: E731
     rows = []
@@ -115,6 +112,12 @@ def bale(m, c, size, mat, yaw=0.0, mark=None, tag=False):
     f = [(i * n + j, i * n + (j + 1) % n, (i + 1) * n + (j + 1) % n, (i + 1) * n + j) for i in range(k) for j in range(n)]
     f += [tuple(range(n))[::-1], tuple(range(k * n, (k + 1) * n))]
     m.add(v, f, mat, color=_rub(m))
+
+
+def _bale_cords(m, c, r, size, ties):
+    """A ring round each tie and one cord lengthwise over the top."""
+    w, d, h = size
+    long_ = w >= d
     loops = []
     for q in ties:
         a, e = (w * q, d / 2 * 1.0) if long_ else (d * q, w / 2 * 1.0)
@@ -125,27 +128,52 @@ def bale(m, c, size, mat, yaw=0.0, mark=None, tag=False):
     loops += [[p if long_ else (p[1], p[0], p[2]) for p in q] for q in ring_]
     for q in loops:
         cord(m, [c + r @ np.array(p) for p in q], .009, k=4)
+
+
+def _bale_mark(m, c, r, size, ties, yaw, sg):
+    """The owner's mark, brushed on the broad side that shows: sg is 1 or -1."""
+    w, d, h = size
+    long_, L = w >= d, max(w, d)
+    e = (d if long_ else w) / 2 * 1.015 + .006
+    for (a, z, wa, wz) in ((-.10, .55, .030, .22), (.0, .66, .20, .030), (.0, .40, .16, .026), (.09, .52, .028, .20)):
+        p = np.array([(ties[0] + ties[-1]) * L / 2 + a, sg * e, h * z])
+        if len(ties) == 1:
+            p[0] += .17 * L
+        s_ = (wa, .004, wz * h / .44)
+        m.box(c + r @ (p if long_ else np.array([p[1], p[0], p[2]])), s_ if long_ else (s_[1], s_[0], s_[2]), INK, yaw + 0, 0, OUT)
+
+
+def _bale_tag(m, c, r, size, ties, yaw):
+    """The slip that the customs tied on, with its red stamp."""
+    w, d, h = size
+    long_, L = w >= d, max(w, d)
+    p = np.array([ties[0] * L + .05, -(d if long_ else w) / 2 * 1.03 - .004, h * .60])
+    p = p if long_ else np.array([p[1], p[0], p[2]])
+    m.box(c + r @ p, (.07, .004, .10) if long_ else (.004, .07, .10), PLAIN, yaw, 0, OUT)
+    q = p + (np.array([0, -.004, .012]) if long_ else np.array([-.004, 0, .012]))
+    m.box(c + r @ q, (.026, .003, .026) if long_ else (.003, .026, .026), CINNABAR, yaw, 0, OUT)
+
+
+def bale(m, c, size, mat, yaw=0.0, mark=None, tag=False):
+    """One corded cloth bale: pressed flat above and below, bulging between the cords, the end sewn shut, the owner's mark brushed on."""
+    w, d, h = size
+    r, c = rot_z(yaw), np.asarray(c, float)
+    long_ = w >= d
+    L = max(w, d)
+    ties = (-.27, .27) if L > 1 else (0.0,)
+    _bale_body(m, c, r, size, ties, mat)
+    _bale_cords(m, c, r, size, ties)
+    e = max(w, d) / 2
     for sg in (-1, 1):                                             # sewn ends: a ridge of overcast stitches
         for i in range(5):
             z, off = h * (.2 + .15 * i), .012 * (-1) ** i
             p = np.array([sg * (e + .004), (off - (d if long_ else w) * .30 * 0) + (d if long_ else w) * .22, z])
             p = p if long_ else np.array([p[1], p[0], p[2]])
             m.box(c + r @ p, (.010, .045, .012) if long_ else (.045, .010, .012), ROPE, yaw, 0, OUT)
-    if mark:                                                       # brushed on the broad side that shows
-        sg = mark
-        e = (d if long_ else w) / 2 * 1.015 + .006
-        for (a, z, wa, wz) in ((-.10, .55, .030, .22), (.0, .66, .20, .030), (.0, .40, .16, .026), (.09, .52, .028, .20)):
-            p = np.array([(ties[0] + ties[-1]) * L / 2 + a, sg * e, h * z])
-            if len(ties) == 1:
-                p[0] += .17 * L
-            s_ = (wa, .004, wz * h / .44)
-            m.box(c + r @ (p if long_ else np.array([p[1], p[0], p[2]])), s_ if long_ else (s_[1], s_[0], s_[2]), INK, yaw + 0, 0, OUT)
+    if mark:
+        _bale_mark(m, c, r, size, ties, yaw, mark)
     if tag:
-        p = np.array([ties[0] * L + .05, -(d if long_ else w) / 2 * 1.03 - .004, h * .60])
-        p = p if long_ else np.array([p[1], p[0], p[2]])
-        m.box(c + r @ p, (.07, .004, .10) if long_ else (.004, .07, .10), PLAIN, yaw, 0, OUT)
-        q = p + (np.array([0, -.004, .012]) if long_ else np.array([-.004, 0, .012]))
-        m.box(c + r @ q, (.026, .003, .026) if long_ else (.003, .026, .026), CINNABAR, yaw, 0, OUT)
+        _bale_tag(m, c, r, size, ties, yaw)
 
 
 @prop("Bales_Stack", T, hull=[((0, 0, .75), (2.1, 1.3, 1.5))], tone=OUT)
