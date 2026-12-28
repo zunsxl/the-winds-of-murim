@@ -2507,7 +2507,18 @@ def run_playtest_batch(
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
+    raw_argv = list(sys.argv[1:] if argv is None else argv)
+    if "--hardened" in raw_argv:
+        from hardened.pipeline import main as hardened_main  # local package import
+
+        return hardened_main([arg for arg in raw_argv if arg != "--hardened"])
+
     parser = argparse.ArgumentParser(description="Run The Winds of Murim v0.2.2 PT-01..PT-30 playtests.")
+    parser.add_argument(
+        "--hardened",
+        action="store_true",
+        help="Delegate all remaining arguments to tests/playtest/hardened/pipeline.py.",
+    )
     parser.add_argument("--filter", default=None, help="Regex filter for playtest IDs (e.g. 'PT-03|PT-08')")
     parser.add_argument("--exe", default=None, help="Path to packaged Win64 Test/Development executable")
     parser.add_argument("--scripts-dir", type=Path, default=DEFAULT_SCRIPTS_DIR)
