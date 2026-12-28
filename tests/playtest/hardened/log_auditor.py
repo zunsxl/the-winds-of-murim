@@ -22,9 +22,9 @@ CRASH_RE = re.compile(
     r"=== Critical error: ===|\bLog\w+:\s*Fatal:|^\w+:\s*Fatal:",
     re.IGNORECASE,
 )
-ENSURE_RE = re.compile(r"Ensure condition failed", re.IGNORECASE)
+ENSURE_RE = re.compile(r"Ensure condition failed|=== Handled ensure: ===", re.IGNORECASE)
 FATAL_LOG_RE = re.compile(
-    r"\bLog\w+:\s*Error:|Playtest assertion failed:|City atmosphere rejected|"
+    r"(?:\bLog\w+|^\w+):\s*Error:|Playtest assertion failed:|City atmosphere rejected|"
     r"Hero mesh .* is not here yet|Rejected invalid -MurimPlaytestIni",
     re.IGNORECASE,
 )
@@ -233,14 +233,41 @@ def audit_log_file(
     )
 
 
+def _safe_nonneg_int(value: object) -> Tuple[int, bool]:
+    if isinstance(value, int) and not isinstance(value, bool) and value >= 0:
+        return value, True
+    return 0, False
+
+
 def summarize_log_audits(audits: Sequence[Tuple[str, Dict[str, object]]]) -> Dict[str, object]:
-    """Aggregate crash/ensure/fatal/material counts across multiple audited runs."""
+    """Aggregate crash/ensure/fatal/material counts safely across audited runs without failing on malformed dicts."""
+    keys = (
+        ("crashCount", "totalCrashes"),
+        ("ensureCount", "totalEnsures"),
+        ("fatalLogCount", "totalFatalLogs"),
+        ("missingMaterialCount", "totalMissingMaterials"),
+        ("stuckWarningCount", "totalStuckWarnings"),
+    )
+    totals = {out_key: 0 for _, out_key in keys}
+    passed_runs = 0
+    invalid_audits = 0
+    for _, audit in audits:
+        if not isinstance(audit, dict):
+            invalid_audits += 1
+            continue
+        if audit.get("passed") is True:
+            passed_runs += 1
+        audit_bad = False
+        for src_key, out_key in keys:
+            val, ok = _safe_nonneg_int(audit.get(src_key, 0))
+            totals[out_key] += val
+            if not ok:
+                audit_bad = True
+        if audit_bad:
+            invalid_audits += 1
     return {
         "totalRuns": len(audits),
-        "passedRuns": sum(1 for _, a in audits if a.get("passed") is True),
-        "totalCrashes": sum(int(a.get("crashCount", 0)) for _, a in audits),
-        "totalEnsures": sum(int(a.get("ensureCount", 0)) for _, a in audits),
-        "totalFatalLogs": sum(int(a.get("fatalLogCount", 0)) for _, a in audits),
-        "totalMissingMaterials": sum(int(a.get("missingMaterialCount", 0)) for _, a in audits),
-        "totalStuckWarnings": sum(int(a.get("stuckWarningCount", 0)) for _, a in audits),
+        "passedRuns": passed_runs,
+        "invalidAuditCount": invalid_audits,
+        **totals,
     }

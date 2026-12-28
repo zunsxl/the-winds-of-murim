@@ -70,8 +70,10 @@ from tests.playtest.hardened.scenarios import (  # noqa: E402
 
 SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
 MAX_MANIFEST_BYTES = 65536
+MAX_CERTIFIED_BUDGET_SEC = 300.0
+MEAN_FRAME_CONSISTENCY_TOL_MS = 0.25
 GPU_CONTENDER_PREFIXES = ("thewindsofmurim", "unrealeditor")
-WEATHER_NAME_BY_CODE: Dict[int, str] = {0: "Clear", 1: "Mist", 2: "Rain", 3: "Snow"}
+WEATHER_NAME_BY_CODE: Dict[int, str] = {0: "Clear", 1: "OvercastMist", 2: "Rain", 3: "Snow"}
 REQUIRED_ISOLATION_FLAGS: Tuple[str, ...] = ("-RenderOffscreen", "-MurimNoCursorWarp", "-unattended")
 
 
@@ -423,16 +425,21 @@ def _round_opt(val: Optional[float], ndigits: int = 3) -> Optional[float]:
     return round(val, ndigits) if val is not None else None
 
 
+def _pick_int(primary: Dict[str, object], fallback: Dict[str, object], key: str) -> Optional[int]:
+    val = _get_strict_int(primary, key)
+    return val if val is not None else _get_strict_int(fallback, key)
+
+
 def _check_resolution_pair(
     win: Dict[str, object],
     telemetry: Dict[str, object],
     expected_resolution: Tuple[int, int],
 ) -> Tuple[Optional[List[int]], Optional[List[int]], List[str]]:
     reasons: List[str] = []
-    vw = _get_strict_int(win, "viewportWidth") or _get_strict_int(telemetry, "viewportWidth")
-    vh = _get_strict_int(win, "viewportHeight") or _get_strict_int(telemetry, "viewportHeight")
-    bw = _get_strict_int(win, "backbufferWidth") or _get_strict_int(telemetry, "backbufferWidth")
-    bh = _get_strict_int(win, "backbufferHeight") or _get_strict_int(telemetry, "backbufferHeight")
+    vw = _pick_int(win, telemetry, "viewportWidth")
+    vh = _pick_int(win, telemetry, "viewportHeight")
+    bw = _pick_int(win, telemetry, "backbufferWidth")
+    bh = _pick_int(win, telemetry, "backbufferHeight")
     vp = [vw, vh] if (vw is not None and vh is not None) else None
     bb = [bw, bh] if (bw is not None and bh is not None) else None
     exp = [int(expected_resolution[0]), int(expected_resolution[1])]
@@ -502,6 +509,14 @@ def _evaluate_perf_and_memory(
         reasons.append(f"missing or non-positive meanWallFrameMs ({mean_ms!r})")
     elif mean_ms > thresholds.max_mean_frame_ms:
         reasons.append(f"meanWallFrameMs={mean_ms:.2f}ms > {thresholds.max_mean_frame_ms:.1f}ms")
+    if wall_frames is not None and wall_frames > 0 and wall_dur is not None and wall_dur > 0.0:
+        implied_mean = (wall_dur * 1000.0) / wall_frames
+        if implied_mean > thresholds.max_mean_frame_ms:
+            reasons.append(f"recomputed meanWallFrameMs={implied_mean:.2f}ms > {thresholds.max_mean_frame_ms:.1f}ms")
+        elif mean_ms is not None and abs(implied_mean - mean_ms) > MEAN_FRAME_CONSISTENCY_TOL_MS:
+            reasons.append(
+                f"meanWallFrameMs={mean_ms:.3f}ms inconsistent with wallDurationSec/wallFrameCount ({implied_mean:.3f}ms)"
+            )
 
     if hitch_count is None or hitch_count < 0:
         reasons.append(f"missing or negative hitchCount33ms ({hitch_count!r})")
@@ -1047,7 +1062,12 @@ def evaluate_critical_path_run_artifacts(
     log_audit = audit_log_file(log_path, exit_code=exit_code, timed_out=timed_out, repo_root=repo_root)
     tel_doc, tel_err = _load_json_dict(run_dir / f"{check_id}-telemetry.json")
     mat_doc, mat_err = _load_json_dict(run_dir / f"{check_id}-materials.json")
-    material_audit = validate_material_audit_dict(mat_doc, expected_check_id=check_id, missing_error=mat_err)
+    material_audit = validate_material_audit_dict(
+        mat_doc,
+        expected_check_id=check_id,
+        required_run_id_prefix=f"{check_id}_",
+        missing_error=mat_err,
+    )
 
     reasons: List[str] = []
     if not log_audit["passed"]:
@@ -1097,7 +1117,12 @@ def evaluate_soak_artifacts(
     log_audit = audit_log_file(log_path, exit_code=exit_code, timed_out=timed_out, repo_root=repo_root)
     tel_doc, tel_err = _load_json_dict(soak_dir / "HP-SOAK-telemetry.json")
     mat_doc, mat_err = _load_json_dict(soak_dir / "HP-SOAK-materials.json")
-    material_audit = validate_material_audit_dict(mat_doc, expected_check_id="HP-SOAK", missing_error=mat_err)
+    material_audit = validate_material_audit_dict(
+        mat_doc,
+        expected_check_id="HP-SOAK",
+        required_run_id_prefix="HP-SOAK_",
+        missing_error=mat_err,
+    )
 
     reasons: List[str] = []
     if not log_audit["passed"]:
@@ -1231,11 +1256,16 @@ def _evaluate_critical_criteria(
             "consecutive critical-path runs executed"
         )
     for run in critical_runs:
-        perf_reasons = [str(x) for x in run["performance"]["reasons"]]
-        if any("memory" in x.lower() for x in perf_reasons):
-            memory_ok = False
-        if any("memory" not in x.lower() for x in perf_reasons):
+        perf_obj = run.get("performance")
+        perf_reasons = [str(x) for x in perf_obj["reasons"]] if isinstance(perf_obj, dict) else ["missing performance"]
+        if not isinstance(perf_obj, dict) or perf_obj.get("wallDurationSec") is None:
             perf_ok = False
+            memory_ok = False
+        else:
+            if any("memory" in x.lower() for x in perf_reasons):
+                memory_ok = False
+            if any("memory" not in x.lower() for x in perf_reasons):
+                perf_ok = False
         if not run["passed"]:
             failures.extend(f"{run['checkId']}: {msg}" for msg in run["reasons"])
     return stability_ok, perf_ok, memory_ok, failures, incomplete_reasons
@@ -1262,13 +1292,17 @@ def _evaluate_soak_criteria(
     if bool(soak_result.get("passed")):
         return True, True, True, True, []
     soak_reasons = [str(x) for x in soak_result.get("reasons", [])]
-    mem_ok = not any("memory" in x.lower() for x in soak_reasons)
-    perf_ok = not any(
-        any(tok in x.lower() for tok in ("frame", "hitch", "duration", "resolution"))
-        for x in soak_reasons
+    perf_obj = soak_result.get("performance")
+    missing_perf = not isinstance(perf_obj, dict) or perf_obj.get("wallDurationSec") is None
+    mem_ok = (not missing_perf) and (not any("memory" in x.lower() for x in soak_reasons))
+    perf_ok = (not missing_perf) and (
+        not any(
+            any(tok in x.lower() for tok in ("frame", "hitch", "duration", "resolution", "window", "elapsed"))
+            for x in soak_reasons
+        )
     )
     stab_ok = not any(
-        any(tok in x.lower() for tok in ("log", "hero", "material", "provenance", "payload"))
+        any(tok in x.lower() for tok in ("log", "hero", "material", "provenance", "payload", "verdict"))
         for x in soak_reasons
     )
     return False, stab_ok, perf_ok, mem_ok, [f"soak: {msg}" for msg in soak_reasons]
@@ -1311,7 +1345,9 @@ def _derive_host_input_isolation(
     }
 
 
-def _scope_for_mode(mode: str) -> str:
+def _scope_for_mode(mode: str, *, update_baselines: bool = False) -> str:
+    if mode == "sweep" and update_baselines:
+        return "baseline_seed_only"
     return {
         "pipeline": "full_pipeline",
         "soak": "soak_only",
@@ -1360,6 +1396,7 @@ def _build_pipeline_report(
     mode: str,
     total_elapsed_sec: float,
     soak_seconds: int,
+    update_baselines: bool,
     thresholds: HardenedThresholds,
     critical_runs: List[Dict[str, object]],
     sweep_result: Optional[Dict[str, object]],
@@ -1367,19 +1404,24 @@ def _build_pipeline_report(
     enforce_budget: bool,
     build_provenance: Dict[str, object],
     launched_commands: Sequence[Tuple[str, ...]],
+    extra_failures: Sequence[str] = (),
 ) -> Dict[str, object]:
     """Assemble the single machine-readable pass/fail/incomplete JSON report."""
     crit_stab, crit_perf, crit_mem, failures, incomplete_reasons = _evaluate_critical_criteria(
         critical_runs, thresholds
     )
+    failures.extend(extra_failures)
     failures.extend(check_build_provenance_consistency(build_provenance, live_execution=(mode != "verify-only")))
 
     diff_artifacts: List[str] = []
     sweep_ok: Optional[bool] = None
     if sweep_result is not None:
-        sweep_ok = bool(sweep_result["passed"])
         diff_artifacts.extend(str(p) for p in sweep_result.get("diffArtifacts", []))
-        if not sweep_ok:
+        if update_baselines and mode == "sweep":
+            sweep_ok = None if bool(sweep_result["passed"]) else False
+        else:
+            sweep_ok = bool(sweep_result["passed"])
+        if not bool(sweep_result["passed"]):
             failures.extend(f"sweep: {msg}" for msg in sweep_result.get("reasons", []))
 
     soak_ok, soak_stab, soak_perf, soak_mem, soak_failures = _evaluate_soak_criteria(soak_result)
@@ -1389,7 +1431,7 @@ def _build_pipeline_report(
     perf_ok = _combine_opt_bool(crit_perf, soak_perf)
     memory_ok = _combine_opt_bool(crit_mem, soak_mem)
 
-    if not critical_runs and sweep_result is None and soak_result is None:
+    if not critical_runs and sweep_result is None and soak_result is None and not extra_failures:
         failures.append("no playtest, capture sweep, or soak artifacts were evaluated")
 
     if mode in ("pipeline", "verify-only") and (critical_runs or sweep_result is not None or soak_result is not None):
@@ -1404,9 +1446,17 @@ def _build_pipeline_report(
                 "incomplete certification: missing validated 300s soak report (pass --soak-report)"
             )
 
-    budget_ok: Optional[bool] = (total_elapsed_sec < thresholds.budget_sec) if enforce_budget else None
-    if budget_ok is False:
-        failures.append(f"speed budget exceeded: {total_elapsed_sec:.1f}s >= {thresholds.budget_sec:.1f}s")
+    budget_ok: Optional[bool] = None
+    if enforce_budget:
+        if thresholds.budget_sec <= 0.0 or thresholds.budget_sec > MAX_CERTIFIED_BUDGET_SEC:
+            budget_ok = False
+            failures.append(
+                f"budgetSec={thresholds.budget_sec} exceeds certified range (0, {MAX_CERTIFIED_BUDGET_SEC:.1f}]s"
+            )
+        else:
+            budget_ok = total_elapsed_sec < thresholds.budget_sec
+            if not budget_ok:
+                failures.append(f"speed budget exceeded: {total_elapsed_sec:.1f}s >= {thresholds.budget_sec:.1f}s")
 
     if failures:
         status = "FAIL"
@@ -1430,9 +1480,10 @@ def _build_pipeline_report(
     return {
         "schemaVersion": HARDENED_SCHEMA_VERSION,
         "mode": mode,
-        "scope": _scope_for_mode(mode),
+        "scope": _scope_for_mode(mode, update_baselines=update_baselines),
         "status": status,
         "passed": all_passed,
+        "baselineSeeded": bool(mode == "sweep" and update_baselines and sweep_result is not None and sweep_result["passed"]),
         "hostInputIsolated": host_isolated,
         "hostInputIsolation": host_isolation_detail,
         "timestampUtc": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
@@ -1715,8 +1766,13 @@ def run_pipeline(
     critical_runs: List[Dict[str, object]] = []
     sweep_result: Optional[Dict[str, object]] = None
     soak_result: Optional[Dict[str, object]] = None
+    extra_failures: List[str] = []
 
-    if mode == "verify-only":
+    if update_baselines and mode != "sweep":
+        extra_failures.append(
+            "--update-baselines is prohibited outside standalone --mode sweep (cannot certify while overwriting baselines)"
+        )
+    elif mode == "verify-only":
         critical_runs, sweep_result, soak_result = _run_verify_only_stage(
             out_dir,
             baselines_dir,
@@ -1751,7 +1807,7 @@ def run_pipeline(
                 baselines_dir,
                 preset=preset,
                 resolution=resolution,
-                update_baselines=update_baselines,
+                update_baselines=(update_baselines and mode == "sweep"),
                 thresholds=thresholds,
                 waypoints=waypoints,
                 build_provenance=build_provenance,
@@ -1784,6 +1840,7 @@ def run_pipeline(
         mode=mode,
         total_elapsed_sec=time.monotonic() - started,
         soak_seconds=soak_seconds,
+        update_baselines=update_baselines,
         thresholds=thresholds,
         critical_runs=critical_runs,
         sweep_result=sweep_result,
@@ -1791,6 +1848,7 @@ def run_pipeline(
         enforce_budget=enforce_budget,
         build_provenance=build_provenance,
         launched_commands=launched_commands,
+        extra_failures=extra_failures,
     )
     sanitized = _write_sanitized_report(report_path, report, repo_root)
     return (0 if sanitized["passed"] else 1), sanitized
@@ -1834,6 +1892,12 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         return 2
     if args.width < 640 or args.height < 360:
         print("ERROR: --width/--height must be >= 640x360", file=sys.stderr)
+        return 2
+    if args.update_baselines and args.mode != "sweep":
+        print("ERROR: --update-baselines is only allowed in standalone --mode sweep", file=sys.stderr)
+        return 2
+    if args.budget_sec <= 0.0 or args.budget_sec > MAX_CERTIFIED_BUDGET_SEC:
+        print(f"ERROR: --budget-sec must be in (0, {MAX_CERTIFIED_BUDGET_SEC:.0f}]", file=sys.stderr)
         return 2
 
     exe_path: Optional[Path] = None
