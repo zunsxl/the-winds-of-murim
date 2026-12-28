@@ -114,6 +114,24 @@ class GroundTests(unittest.TestCase):
                 if m.name.startswith("SM_Grass_Patch"):
                     self.assertLessEqual(np.ptp(np.vstack(m.v), axis=0).max(), 3.0)
 
+    def test_open_ground_grass_has_slender_blades_and_reaches_its_margin(self):
+        reach = {"SM_Grass_Tall_A": 2., "SM_Grass_Tall_B": 2.2, "SM_Grass_Mid_A": 1.5, "SM_Grass_Mid_B": 1.6, "SM_Grass_Short_A": .9,
+                 "SM_Grass_Short_B": 1.2, "SM_Grass_Turf_A": 2.6, "SM_Grass_Turf_B": 2.4, "SM_Grass_Patch_A": 2.6, "SM_Grass_Patch_B": 2.6}
+        for m in undergrowth.grass():
+            with self.subTest(mesh=m.name):
+                v, c = np.vstack(m.v), np.vstack(m.c)
+                self.assertGreaterEqual(np.ptp(v, axis=0)[:2].max(), reach[m.name])
+                self.assertLessEqual(m.triangles, 1400)
+                # Single blades are far narrower than the fans and weeds.
+                foot = np.array([f[:2] for f in m.faces])
+                wide = np.linalg.norm(v[foot[:, 0]] - v[foot[:, 1]], axis=1)
+                blade = wide < .02
+                self.assertGreater(blade.mean(), .3)
+                self.assertLess(np.percentile(wide[blade], 95), .013)
+                # What stands higher moves more, and the squared weight follows the height, so a blade bends from its root.
+                up = v[:, 2] > .03
+                self.assertGreater(np.corrcoef(c[up, 0] ** 2, v[up, 2])[0, 1], .5)
+
     def test_fern_stems_share_a_compact_crown(self):
         for m in undergrowth.ferns():
             if not m.name.startswith("SM_Fern"):

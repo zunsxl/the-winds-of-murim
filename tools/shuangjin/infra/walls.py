@@ -707,7 +707,8 @@ def climb_foot(m, r):
 
     The garden stands 17 cm above the lower bank there and the step runs on past the wall to the kerb. A stone laid along
     it only underlines the notch, so fill the notch: fieldstones pitched from the lip down to the lower ground, widest
-    against the wall end and dying out both along the wall and before the kerb."""
+    against the wall end and dying out both along the wall and before the kerb. The top row laps over the lip, or its edge
+    would still show as a ruled line from the garden side."""
     from tools.shuangjin.survey import ground
 
     a, tip = r.a[-2:, :2]
@@ -725,16 +726,22 @@ def climb_foot(m, r):
     def bed(u, out):
         """The pitched surface. It hangs a little between the lip and the lower ground, like settled stone."""
         low = np.array([grade(np.array([i]), np.array([max(o, .06)]))[0] for i, o in zip(u, out)])
-        high = np.where(u >= 0, np.interp(u, line, lip) + .012, low + (lip[0] + .012 - low) * np.clip(1 - u / back, 0, 1) ** 1.3)
+        high = np.where(u >= 0, np.interp(u, line, lip) + .012, low + np.minimum(lip[0] + .012 - low, .21) * np.clip(1 - u / back, 0, 1) ** 1.3)
         t = np.clip(out / reach(u), 0, 1)
-        return np.maximum(low + .010, high + (low + .010 - high) * t ** .82)
+        lap = np.where(out < 0, grade(line, 0 * line - .12)[np.abs(line[:, None] - u).argmin(0)] + .030, 0)
+        return np.maximum(np.maximum(low + .010, high + .018 * (1 - t) + (low + .010 - high) * t ** .82), lap)
 
     rng = np.random.default_rng(2424)
-    stones = []
-    for q in st.voronoi_cells(tail - back, .70, .150, rng, 1.2, .42, .16):
-        q = q + [back, -.095]
+    stones, beds = [], []
+    for q in st.voronoi_cells(tail - back, .80, .150, rng, 1.2, .42, .16):
+        q = q + [back, -.20]
+        if back < q[:, 0].mean() < tail:
+            beds.append(q)
+    # The mosaic stops short of the kerb. One small stone, laid across the last of the step, takes its sharp tip.
+    beds.append(np.array([[.485, -.045], [.550, -.052], [.587, -.004], [.597, .046], [.550, .068], [.490, .040]]))
+    for q in beds:
         u, out = q.mean(0)
-        if not back < u < tail or not -.07 < out < reach(u):
+        if not (-.13 if u > .07 else -.03 if u > -.15 else .04) < out < reach(u):
             continue
         # Stones of the outer row keep their own shape there. A trimmed edge would draw the same hard line again.
         q = st.resample(st.shrink(q, rng.uniform(.002, .006)), 10)

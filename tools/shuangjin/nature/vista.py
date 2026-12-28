@@ -11,7 +11,7 @@ import zlib
 from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
-from scipy.ndimage import binary_dilation, map_coordinates
+from scipy.ndimage import binary_dilation, gaussian_filter1d, map_coordinates
 
 from tools.shuangjin.common.frame import CENTRE, load_city, world_bl
 from tools.shuangjin.nature.geo import CACHE, Flora, _hash, cells2, fbm3, noise3, p2, ridged3, smooth, unit
@@ -89,14 +89,33 @@ def buttress(u, v, rng, sides=6):
 def strata(e, s, h, on):
     """Tilted beds across the high rock: ledges that cut the fall line, broken by faults. on is 0..1."""
     q = np.stack([e, s, h], -1)
-    fault = 34 * noise3(q / [230, 260, 150], 171) + 15 * noise3(q / [90, 84, 60], 172)
-    out = np.zeros_like(h)
-    for bed, depth, seed in ((132.0, .82, 173), (52.0, .42, 174)):
-        t = (h + .17 * e - .24 * s + fault) / bed * 2 * math.pi
-        hold = smooth(-.35, .30, noise3(q / [3.1 * bed, 2.7 * bed, 1.2 * bed], seed))     # a ledge runs out, then another begins
-        out = out + depth * hold * bed / (2 * math.pi) * np.sin(t)
-    block = 18 * np.tanh(2.2 * noise3(q / [128, 104, 80], 175)) + 5 * np.tanh(2. * noise3(q / [62, 66, 44], 176))
-    return on * (out + block)
+    # A row of the grid climbs some 40 m on these faces. Anything smaller would come out as ribs down the fall line.
+    fault = 40 * noise3(q / [330, 360, 210], 171)
+    t = (h + .17 * e - .24 * s + fault) / 168 * 2 * math.pi
+    hold = smooth(-.35, .30, noise3(q / [520, 460, 210], 173))              # a ledge runs out, then another begins
+    # Broad blocks between joints: sharp crests where two planes meet, and whole blocks standing proud of the next.
+    edge = np.abs(noise3(q / [330, 300, 230], 176)) + .45 * np.abs(noise3(q / [170, 160, 120], 177))
+    bent = q + 38 * np.stack([noise3(q / 240, k) for k in (178, 179, 180)], -1)
+    near, block = np.zeros_like(h), np.zeros_like(h)
+    some = on > 0
+    near[some], block[some] = cells3(bent[some] / [190, 180, 135], 181)
+    return on * (22 * hold * np.sin(t) + 20 * np.tanh(2.2 * noise3(q / [230, 210, 150], 175)) + 105 * (.30 - edge) + 58 * (block - .5) - 26 * near)
+
+
+def _massif(crests, x, y, dx=0., dy=0., foot=.9):
+    """Height of one group of crests, each with three lower shoulders that lean on it and have faces of their own."""
+    ridge = np.zeros_like(x, dtype=float)
+    for k, (ce, cs, width, length, rise, skew) in enumerate(crests):
+        rng = np.random.default_rng((1660, len(crests), k))
+        v = (y + dy - cs) / length
+        u = (x + dx - ce + skew * (y + dy - cs)) / width
+        parts = [(0., 0., 1., 1.)] + [(.52 * math.cos(a), .52 * math.sin(a), rng.uniform(.42, .60), rng.uniform(.56, .80))
+                                      for a in rng.random() * 6.28 + np.arange(3) * 2.1 + rng.uniform(-.5, .5, 3)]
+        for pu, pv, size, tall in parts:
+            t = np.clip(1 - .74 * buttress((u - pu) / size, (v - pv) / size, rng), 0, 1)
+            # Steep in the rock and slack in the scree. The foot runs out into the woods farther in some places than others.
+            ridge = np.maximum(ridge, rise * tall * t ** (.74 + foot * smooth(.52, .04, t)))
+    return ridge
 
 
 def coastal_spurs(e, s, h, land, r):
@@ -122,23 +141,12 @@ def coastal_spurs(e, s, h, land, r):
         if not use.any():
             continue
         x, y = e[use], s[use]
-        dx = 60 * fbm3(p2(x / 340, y / 390), 2, 163)
-        dy = 66 * fbm3(p2(x / 480, y / 360), 2, 164)
-        ribs = ridged3(p2(x / 195, y / 250), 3, 165)
-        foot = .9 + .8 * fbm3(p2(x / 210, y / 230), 3, 166)
-        ridge = np.zeros_like(x, dtype=float)
-        for k, (ce, cs, width, length, rise, skew) in enumerate(crests):
-            rng = np.random.default_rng((1660, len(crests), k))
-            v = (y + dy - cs) / length
-            u = (x + dx - ce + skew * (y + dy - cs)) / width
-            # The crest itself, then three lower shoulders that lean on it, each with faces of its own.
-            parts = [(0., 0., 1., 1.)] + [(.52 * math.cos(a), .52 * math.sin(a), rng.uniform(.42, .60), rng.uniform(.56, .80))
-                                          for a in rng.random() * 6.28 + np.arange(3) * 2.1 + rng.uniform(-.5, .5, 3)]
-            for pu, pv, size, tall in parts:
-                t = np.clip(1 - .74 * buttress((u - pu) / size, (v - pv) / size, rng), 0, 1)
-                # Steep in the rock and slack in the scree. The foot runs out into the woods farther in some places than others.
-                ridge = np.maximum(ridge, rise * tall * t ** (.74 + foot * smooth(.52, .04, t)))
-        keep[use] = np.maximum(h[use], ridge * weight[use] * (.95 + .07 * ribs))
+        # First the plain masses, then the same again bent by noise that knows the height. Noise drawn in plan alone changes
+        # along the contour but hardly down a steep face, and hangs from the crest like the folds of a curtain.
+        bare = _massif(crests, x, y)
+        q = lambda a, b, c: np.stack([x / a, y / b, bare / c], -1)  # noqa: E731
+        ridge = _massif(crests, x, y, 74 * fbm3(q(340, 390, 230), 3, 163), 80 * fbm3(q(480, 360, 260), 3, 164), .9 + .8 * fbm3(q(210, 230, 170), 2, 166))
+        keep[use] = np.maximum(h[use], ridge * weight[use] * (.95 + .07 * ridged3(q(195, 250, 160), 2, 165)))
     return keep
 
 
@@ -288,17 +296,18 @@ class Land:
         r0 = np.hypot(e - CENTRE[0], s - CENTRE[1])
         hx = (self.base(e + q, s)[0] - h0) / q
         hy = (self.base(e, s + q)[0] - h0) / q
-        quiet = 1 - .72 * beacon_ridges(e, s)[1]    # broad, calm outlines behind the beacon
+        isles = beacon_ridges(e, s)[1]
+        quiet = 1 - .72 * isles                     # broad, calm outlines behind the beacon
         relief = smooth(20, 130, h0) * quiet
         # Past the last planted crowns the slopes are free to change. Gullies wander there and leave the steep faces to the rock.
-        free = smooth(1350, 1500, r0) * quiet
+        free = smooth(1350, 1500, r0) * (1 - isles)
         steep = smooth(.62, 1.15, np.hypot(hx, hy))
         bend = free * 70
         ge = e + bend * noise3(np.stack([e / 260, s / 260, h0 / 140], -1), 86)
         gs = s + bend * noise3(np.stack([e / 260, s / 260, h0 / 140], -1), 87)
         h = h0 + gullies(ge, gs, hx, hy, 340.0, 38.0, 4, 81) * relief * (.35 + .65 * smooth(60, 420, h0)) * (.42 + .58 * smooth(1600, 4600, r0)) \
-            * (1 - .72 * free * steep)
-        h = h + relief * 9 * fbm3(np.stack([e / 90, s / 90, free * h0 / 90], -1), 3, 82)
+            * (1 - .92 * free * steep)
+        h = h + relief * (1 - .9 * free * steep) * 9 * fbm3(np.stack([e / 90, s / 90, free * h0 / 90], -1), 3, 82)
         h = h + strata(e, s, h, free * steep * smooth(150, 330, h0))
         fields = self.field_mask(e, s, h0, land)
         steps = np.floor(h / .9 + .5 * noise3(p2(e / 130, s / 130), 83)) * .9
@@ -309,6 +318,8 @@ class Land:
         dy = np.maximum(np.maximum(self.ext[1] - s, s - self.ext[3]), 0)
         out = np.hypot(dx, dy)
         forest = smooth(14, 40, h) * (1 - fields) * smooth(-.35, .1, fbm3(p2(e / 210, s / 210), 3, 84) + .25)
+        face = free * smooth(.95, 1.45, np.hypot(hx, hy) + .22 * noise3(np.stack([e / 190, s / 190, h / 120], -1), 88))
+        forest = forest * (1 - smooth(.25, .75, face))                        # no wood hangs on a rock face
         crown_ = np.zeros_like(h)
         if detail:
             size = 9.5 + 14 * smooth(1000, 3800, r)
@@ -329,7 +340,7 @@ class Land:
             form = self.rim(ce, cs, 12.0) - broad                     # a sea cliff in the border, without its ledges, runs out longer
             h = broad + (h - broad) * smooth(0, 260, out) + form * (1 - smooth(0, 1, out / (30 + 5 * np.abs(form)))) \
                 + (self.edge(ce, cs) - broad - form) * (1 - smooth(0, 14, out))
-        return h, dict(forest=forest, crown=crown_, fields=fields, land=land, road=road, out=out, r=r)
+        return h, dict(forest=forest, crown=crown_, fields=fields, land=land, road=road, out=out, r=r, face=face)
 
     def rim(self, ce, cs, sigma=30.0):
         """Survey edge height smoothed along the border, sigma in metres."""
@@ -458,6 +469,45 @@ def seen_from_town(H, R):
     return np.stack([see, np.roll(see, 14, 1), np.roll(see, -14, 1), np.roll(see, 28, 1), np.roll(see, -28, 1)]).any(0)
 
 
+def on_faces(face, R):
+    """Weight 0..1 of the rock faces of the polar grid and the crest above them. Planted ground gets none."""
+    about = gaussian_filter1d(gaussian_filter1d(face, 9, axis=1, mode="wrap"), 2.5, axis=0) * smooth(1350, 1500, R)
+    return smooth(0, .22, about)
+
+
+def ease_faces(H, on):
+    """Even out the steep faces across their slope. A row climbs far more than a column is wide there, so every small bump
+    would draw a rib straight down. The crest is taken in too, or its highest cell would stand over the flanks as a needle."""
+    return H + on * (gaussian_filter1d(H, 1.3, axis=1, mode="wrap") - H)
+
+
+def sample(land, R, th, lift, turn):
+    """Heights and masks at the shaken points of the grid: (e, s, h, masks). A rock face is sampled again at even points,
+    because there a shaken point stands well above or below its neighbours and the face comes out ribbed."""
+    def at(q, t):
+        return CENTRE[0] + q * np.cos(t), CENTRE[1] + q * np.sin(t)
+
+    def heights(e, s):
+        with ThreadPoolExecutor(10) as ex:
+            parts = list(ex.map(lambda k: land.height(e[k:k + step], s[k:k + step]), range(0, len(e), step)))
+        return np.concatenate([h for h, _ in parts]), {k: np.concatenate([m[k] for _, m in parts]) for k in parts[0][1]}
+
+    step = 12
+    E, S = at(R + lift, th + turn)
+    H, M = heights(E, S)
+    on = on_faces(M["face"], R)
+    rock = on > 0
+    if rock.any():
+        step = 30000
+        e, s = at(R + lift * (1 - on), th + turn * (1 - on))
+        E[rock], S[rock] = e[rock], s[rock]
+        h, m = heights(E[rock], S[rock])
+        H[rock] = h
+        for k in M:
+            M[k][rock] = m[k]
+    return E, S, ease_faces(H, on), M
+
+
 def polar():
     """Height field on the polar grid: arrays (rows, cols) of e, s, h and masks, with a visibility flag."""
     land = Land()
@@ -482,13 +532,11 @@ def polar():
     lift = rng.uniform(-.42, .42, R.shape) * gap * smooth(700, 1100, R)
     turn = rng.uniform(-.42, .42, R.shape) * (2 * math.pi / nc) * smooth(700, 1100, R)
     lift[[0, *marks]], turn[[0, *marks]] = 0, 0
-    Q = R + lift
-    E, S = CENTRE[0] + Q * np.cos(th + turn), CENTRE[1] + Q * np.sin(th + turn)
-    slabs = [slice(a, a + 12) for a in range(0, len(R), 12)]
-    with ThreadPoolExecutor(10) as ex:
-        parts = list(ex.map(lambda q: land.height(E[q], S[q]), slabs))
-    H = np.vstack([h for h, _ in parts])
-    M = {k: np.vstack([m[k] for _, m in parts]) for k in parts[0][1]}
+    E, S, H, M = sample(land, R, th, lift, turn)
+    # The way each broad plane falls, for its paint: downhill across the city's bearing and away from the city.
+    broad = gaussian_filter1d(gaussian_filter1d(H, 9, axis=1, mode="wrap"), 1.5, axis=0)
+    M["across"] = -(np.roll(broad, -1, 1) - np.roll(broad, 1, 1)) * nc / (4 * math.pi * R)
+    M["away"] = -np.gradient(broad, axis=0) / np.maximum(np.gradient(R, axis=0), 1e-3)
     for mark, a, b in zip(marks, COLUMNS, COLUMNS[1:]):            # the finer side of a seam follows the straight edge of the coarser
         if a != b:
             for G in (E, S, H):
@@ -526,28 +574,36 @@ def crag_weight(v):
     return np.maximum(east, west) * smooth(520, 645, z)
 
 
+def rock_planes(v, across, away):
+    """Vertex paint of the high faces. The town sees them against the light and through haze, where shading hardly tells one
+    plane from the next, so the paint does: by the way each plane falls, with damp dark beds and growth on the ledges."""
+    fall = np.hypot(across, away)
+    side = np.tanh(2.2 * (.88 * across - .30 * away) / np.maximum(fall, 1e-6))
+    q = v @ np.array([[1, 0, .17], [0, 1, .24], [0, 0, 1]]).T
+    bed = noise3(q / [420, 380, 92], 311)
+    ledge = smooth(1.15, .70, fall)
+    return np.stack([.42 - .30 * side - .30 * bed, .42 + .22 * side + .25 * bed, .50 + .34 * ledge, 0 * bed], 1)
+
+
 def weather_crags(v, col, weight, peak):
-    """Short ledges cut across the gullies. Follow the same tilted beds with the weathering of the exposed rock."""
+    """Broad ledges cut across the gullies, along the same tilted beds as the paint."""
     # The far shore is nearly twice as distant. Keep its fractures broad enough to survive the crossing.
     scale = np.where(v[:, 0] < 0, 1.45, 1.)
     p = v / scale[:, None]
     x, y, z = p.T
     warp = noise3(p / [200, 176, 128], 302)
     beds = np.stack([x, y + .22 * z + 26 * warp, z + .16 * x + .28 * y + 18 * warp], 1)
-    rough = fbm3(beds / [150, 100, 74], 3, 303)
-    face = noise3(beds / [78, 70, 36], 304)
-    chip = ridged3(beds / [34, 30, 26], 2, 305)
+    rough = fbm3(beds / [190, 170, 130], 2, 303)
+    face = noise3(beds / [130, 120, 84], 304)
+    chip = ridged3(beds / [96, 90, 78], 1, 305)
     relief = 14 * np.tanh(2.7 * rough) + 10 * np.tanh(2.8 * face) + 15 * (chip - .60)
     # Give the pointed eastern summit one broken shoulder. Keep the high point of every tile fixed.
     head = peak[2] - v[:, 2]
     ledge = (x > 0) * np.exp(-((head - 51) / 56) ** 2) * smooth(62, -35, v[:, 1] - peak[1])
     offset = np.clip(relief * scale + 17 * ledge, -25 * scale, 28 * scale) * weight
-    v[:, 2] += np.minimum(head * .73, offset) * smooth(0, 16, head)
+    # Nothing beside the summit may drop away from it either, or the fixed point is left standing as a needle.
+    v[:, 2] += np.clip(offset, -.45 * head, .73 * head) * smooth(0, 16, head)
 
-    block = fbm3(beds / [115, 191, 71], 3, 303)
-    joint = smooth(-.13, .54, noise3(beds / [74, 120, 52], 307))
-    stone = np.stack([.45 - .40 * block + .17 * joint, .26 + .40 * block - .17 * joint, .59 + .09 * block + .11 * joint], 1)
-    col[:, :3] += weight[:, None] * (np.clip(stone, .02, .93) - col[:, :3])
     return v, col
 
 
@@ -649,7 +705,7 @@ def terrain():
             v = np.stack([x.ravel()[used], y.ravel()[used], fh[used]], 1)
             m = Flora(f"SM_Vista_{band}_{k + 1:02d}")
             m.smooth_deg = 180
-            pick = {n: P[n][sub].ravel()[used] for n in ("forest", "crown", "fields", "land", "road")}
+            pick = {n: P[n][sub].ravel()[used] for n in ("forest", "crown", "fields", "land", "road", "face", "across", "away")}
             slope = np.abs(gx[sub]).ravel()[used]
             nse = fbm3(np.stack([v[:, 0] / 170, v[:, 1] / 170, v[:, 2] / 120 * (bi > 0)], 1), 3, 91)
             valley = np.clip(.45 + .8 * nse, 0, 1)
@@ -658,11 +714,13 @@ def terrain():
             tint, body = np.floor(pick["crown"] / 10) / 9, np.mod(pick["crown"], 10) - 1
             col[:, 0] = np.where(has, .62 - .5 * np.clip(body, 0, 1) + .15 * valley, col[:, 0])
             col[:, 1] = np.where(has, .06 + .42 * tint + .15 * nse, col[:, 1])
+            wall = smooth(.25, .75, pick["face"])                      # the rock is painted plane by plane, not cell by cell
+            col += wall[:, None] * (rock_planes(v, pick["across"], pick["away"]) - col)
             col = np.clip(col, 0, 1)
             fo, ro = pick["forest"][q].mean(1), slope[q].mean(1)
             z = v[q][:, :, 2].mean(1)
             crag = noise3(np.stack([v[q][:, 0, 0] / 60, v[q][:, 0, 1] / 60, z / 40], 1), 92)
-            kind = np.where(z < .9, 3, np.where((ro > 1.05) & (crag > .1) & (z > 40), 2, np.where(fo > .3, 0, 1)))
+            kind = np.where(z < .9, 3, np.where((ro > 1.05) & (crag > .1) & (z > 40) & (wall[q].max(1) <= 0) | (wall[q].mean(1) > .5), 2, np.where(fo > .3, 0, 1)))
             seam = rock_seams(q, kind, v[:, 2])
             # The slots repeat every few metres, far below a pixel here, and beat against the grid when laid flat. Each cell
             # takes its own piece of the sheet, measured along the slope so nothing stretches down a steep face.
