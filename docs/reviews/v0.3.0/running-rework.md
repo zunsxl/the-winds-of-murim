@@ -77,7 +77,23 @@ The blind comparison of round 1 set the rework against version A. The Art Review
 
 In round 2 the pairs set the repaired version against the one of round 1. Both preferred the newer one in the sprint reversal and at a wall post. Both preferred the older one for how the braking foot lands at the end of a sprint, which was changed again after that.
 
-Six separate code readings went over the pose, steering and clip tools. The last one asked for two repairs, at posts that stand out from a wall and at a 25° limit that really ended at 23°. Both are done and tested. No further reading has seen them, nor the last two fixes in the table below.
+Six separate code readings went over the pose, steering and clip tools. The last one asked for two repairs, at posts that stand out from a wall and at a 25° limit that really ended at 23°. Both are done and tested. A [seventh reading](#seventh-code-reading) has since covered them and the last two fixes in the table below. It asks for changes that are still open.
+
+## Seventh code reading
+
+Done on 28 December 2026 by a separate Claude Opus 5.6 worker at high effort, on this branch merged with `main` at `8a083140a`. It read the code and ran nothing in the engine. The figures for the first two findings come from a small script that repeats the wall and stop rules at one flat wall. **Verdict: changes needed. None of the findings is fixed yet.**
+
+| Finding | Where | Suggested repair |
+|---|---|---|
+| **High.** She runs along a wall and the camera turns into it, to within 23° of square. The room is measured towards the wall although she still travels beside it, so the stop is cut short. With 4 cm to the wall the script stops her in 0.03 s from a jog and in one frame from a sprint, where the baseline has 0.20 and 0.25 s | `MurimHeroLocomotionModel.cpp`, `BeginStop`; `MurimHeroMovementComponent.cpp`, `WallAheadCm` | Measure the room along her velocity too and use that for the length of the stop. Extend `T-ENG-41`, whose camera swing only starts from standing |
+| **Medium.** The 23° limit has no margin while she runs. A mouse that trembles by 0.3° at the limit made the script switch 16 times in 2 s between stopping and going | `IsSquareOn` | Ask for about 18° before a wall counts as square while she already runs along one |
+| **Medium.** `main` has replaced both Crossings maps and many meshes since the game run, among them the house at the gutter. The gutter test uses fixed coordinates and never checks that a gutter is there | `T-ENG-39` | Run the hero tests on the merged city. Check the 8 cm drop first |
+| **Low.** `ResetMotion` leaves `bStandsAtWall`, `AlongKept` and `AlongKeptSec` set | `MurimHeroMovementComponent.cpp` | Clear all three. Do it before the 18° margin above, which relies on them |
+| **Low.** The gutter is tested at 60 fps and in one direction only | `T-ENG-39` | Add 30 and 120 fps and the way back |
+| **Low.** Without a landing place, `CatchHer` tests the raw aim at her own level. At a rim that could shorten a step. Not reproduced | `MurimHeroFeet.cpp` | Use the ground that was found there |
+| **Low.** The city test ignores a failed load of the detail level | `MurimHeroMovementRuntimeTests.cpp` | Fail the test there |
+
+It found the gutter rule sound against the source of Unreal 5.8, and no unsafe sharing between the game thread and the animation worker.
 
 ## What the notes led to
 
@@ -113,4 +129,5 @@ Six separate code readings went over the pose, steering and clip tools. The last
 - Running straight at the middle of a house post stops her as a wall does. A little to one side she goes round it, as she does with street posts and furniture.
 - A door opened at the last moment, while she already runs at it on a slant, is missed: she has turned along the leaf. From 70 cm away she always gets through.
 - 242 of 243 automated tests pass. `T-ENG-38` fails with and without the rework and waits for the owner in the [debt list](../../tech-debt.md).
+- After the run, `main` at `8a083140a` was merged in. The merged editor target compiles. The tests, the game run and the films were not repeated on it, and the city has changed since.
 - No package was built. This record does not replace the [current baseline](../../movement-baseline.md#current-baseline). That is for the owner to decide.
