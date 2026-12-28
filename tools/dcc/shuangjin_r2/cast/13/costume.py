@@ -1,4 +1,4 @@
-"""An old cord out of sight under the tea host's apron, a step only she needs."""
+"""The tea host's fitted sleeves, jacket and pleated skirt."""
 import numpy as np
 
 import core
@@ -389,7 +389,40 @@ def part_cuffs(w, outer, inner, over=.0010, apart=.0018, near=.008, deep=.016, p
     print(f'PART CUFFS {outer}: the inner edge moved by at most {first:.1f} mm, the turned side by {second:.1f}', flush=True)
 
 
+def free_pleats(w, name, across, ease):
+    """Open two pressed folds behind the right knee where their edges narrowed below the cloth thickness.
+
+    Keep the weights and restore the lining at the original thickness. At the hem, move both centre folds
+    across between the calves and give the back fold room to turn over its lip. Dimensions are in metres.
+    """
+    skirt = w.named(name)[0]
+    rows, cols, _ = skirt.notes['ring']
+    sides = skirt.v[:2 * rows * cols].reshape(2, rows, cols, 3)
+    centre = sides.mean(axis=0)
+    half = .5 * (sides[0] - sides[1])
+    x, y, z = np.moveaxis(centre, -1, 0)
+    knee = g.step(-.185, -.135, x) * g.step(-.022, -.045, x) * g.step(.075, .115, y) * g.step(.18, .068, abs(z - .515))
+    for _ in range(3):
+        move = .25 * (np.roll(centre, -1, 1) + np.roll(centre, 1, 1) - 2. * centre)
+        # At most 2 mm per pass, so the deep tuck in the middle keeps its shape.
+        amount = knee * np.minimum(1., .002 / np.maximum(np.linalg.norm(move, axis=2), 1e-9))
+        centre += move * amount[:, :, None]
+    along = np.roll(centre, -1, 1) - np.roll(centre, 1, 1)
+    normal = g.unit(np.cross(along, np.gradient(centre, axis=0)))
+    if (normal * half).sum() < 0.:
+        normal *= -1.
+    half += knee[:, :, None] * (normal * np.linalg.norm(half, axis=2, keepdims=True) - half)
+    sides[0], sides[1] = centre + half, centre - half
+    # The cloth, lining and two rim rows share the same columns.
+    apex = np.argmax(centre[-1, :, 1])
+    fold = skirt.v.reshape(-1, cols, 3)[:, apex]
+    fold[:, 1] += ease * g.step(.31, .25, fold[:, 2])
+    x, y, z = skirt.v.T
+    x += across * g.step(.47, .265, z) * g.step(.13, .03, abs(x + .006)) * g.step(.01, .082, abs(y))
+    skirt.near = skirt.v.copy()
+
+
 heal = core.hook(21, 'costume').heal                     # and so does the florist's jacket
 
 
-OWN = {'hang': hang, 'slim_under': slim_under, 'wrist_cuff': wrist_cuff, 'unfold': unfold, 'hang_free': hang_free, 'heal': heal, 'turned_cuff': turned_cuff, 'part_cuffs': part_cuffs, 'dull_folds': dull_folds, 'keep_stitches': keep_stitches, 'lay_stitches': lay_stitches, 'clear_hands': clear_hands, 'bare_arms': bare_arms, 'under_sleeve': under_sleeve, 'press_behind': press_behind}
+OWN = {'hang': hang, 'slim_under': slim_under, 'wrist_cuff': wrist_cuff, 'unfold': unfold, 'hang_free': hang_free, 'free_pleats': free_pleats, 'heal': heal, 'turned_cuff': turned_cuff, 'part_cuffs': part_cuffs, 'dull_folds': dull_folds, 'keep_stitches': keep_stitches, 'lay_stitches': lay_stitches, 'clear_hands': clear_hands, 'bare_arms': bare_arms, 'under_sleeve': under_sleeve, 'press_behind': press_behind}

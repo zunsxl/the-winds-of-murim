@@ -1062,6 +1062,12 @@
     "Pleated skirt"
    ],
    "much": 0.5
+  },
+  {
+   "kind": "free_pleats",
+   "name": "Pleated skirt",
+   "across": 0.012,
+   "ease": 0.004
   }
  ],
  "stance": {
