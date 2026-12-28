@@ -30,7 +30,7 @@ def _bank(P):
 
 
 def tufts(m, P, cells, mat, size, *, lean=.35, bend=.25, scale=(.7, 1.2), rows=2, fold=0.0, age=(.2, .8), wind=1.0,
-          out=None, joint=False, bank=False, margin=None, taper=.86, sink=0.):
+          out=None, joint=False, bank=False, margin=None, taper=.86, sink=0., root=0.):
     """Upright cards rooted at P, leaning away from the clump, with vertical-biased normals."""
     rng, n = m.np, len(P)
     yaw = np.zeros(n) if joint else rng.random(n) * 6.28
@@ -65,7 +65,7 @@ def tufts(m, P, cells, mat, size, *, lean=.35, bend=.25, scale=(.7, 1.2), rows=2
             trim = (.18, .24, .52)
         elif cells == A.GRASS["weed"]:
             trim = (1., 1., .24)
-    offset = _bank(P) if bank else 0.
+    offset = _bank(P) if bank else np.array([0, 0, -root]) if root else 0.
     base = P - [0, 0, .02]
     if sink:                 # lower a share of the bank with the whole card, or falling ground shows it stretched into a reed
         drop = offset[:, 2:] * sink * [0, 0, 1]
@@ -112,50 +112,129 @@ def blades(m, P, h, w, rect, mat, wind=1.0, segs=3, lean=.5, root_width=1.0, ban
     m.raw(V.reshape(-1, 3), q, mat, U[:, loc].reshape(-1, 4, 2), C.reshape(-1, 4), N.reshape(-1, 3))
 
 
+def shoots(m, P, d, h, w, *, lean, droop, age, segs=4, depth=.05):
+    """Slender blades for the open ground, each one a continuous arch from a root of its own.
+
+    P (n, 3) where a blade leaves the soil, d (n, 3) the way it leans, h (n,) length, w (n,) width at the base. lean is the
+    angle at the soil and droop what the tip adds to it, both in radians. The root goes straight down by depth, so on falling
+    ground the blade grows out of the bank and never hangs over it, and it keeps its whole length above the soil."""
+    n = len(P)
+    R = np.array(A.GRASS["blade"])[m.np.integers(0, 4, n)]
+    side = np.stack([-d[:, 1], d[:, 0], 0 * d[:, 0]], 1)
+    sweep, twist = m.np.normal(size=n) * .16, m.np.uniform(-.9, .9, n)
+    # Follow the turning angle along the blade in fine steps. A few straight rows of a parabola looked folded.
+    fine = np.linspace(0, 1, 25)
+    mid = (fine[1:] + fine[:-1]) / 2
+    turn = lean[:, None] + droop[:, None] * mid ** 1.5
+    out = np.concatenate([np.zeros((n, 1)), np.cumsum(np.sin(turn), 1)], 1) / 24
+    up = np.concatenate([np.zeros((n, 1)), np.cumsum(np.cos(turn), 1)], 1) / 24
+    knots = np.linspace(0, 1, segs + 1) ** .86
+    # The wind weight is squared in the shader. Held in proportion to height, it bends the blade like a rod fixed in the ground.
+    flex = np.sqrt(np.minimum(1, h / FULL_SWAY))
+    V, C, U, N = [], [], [], []
+    for t in knots:
+        a = lean + droop * t ** 1.5
+        at = lambda q: np.array([np.interp(t, fine, row) for row in q])  # noqa: E731
+        c = P + d * (h * at(out))[:, None] + side * (h * sweep * t ** 2)[:, None]
+        c[:, 2] += h * at(up) - (depth if t == 0 else 0)
+        edge = side * np.cos(twist * t)[:, None] + d * np.sin(twist * t)[:, None]
+        half = .5 * w * (1 - .80 * t ** 2.2)
+        span = .5 * (1 - .76 * t ** 1.2)                     # the blade in the sheet narrows too
+        face = d * -np.cos(a)[:, None] + np.array([0, 0, 1.0]) * np.sin(a)[:, None]
+        for q in (-1, 1):
+            V.append(c + edge * (q * half)[:, None])
+            C.append(np.stack([flex * t, age, (.31 + .11 * age) * (1 - t), 0 * age], 1))
+            U.append(np.stack([R[:, 0] + (R[:, 2] - R[:, 0]) * (.5 + q * span), R[:, 1] + (R[:, 3] - R[:, 1]) * t], 1))
+            N.append(unit(face * .34 + edge * (q * .12) + np.array([0, 0, 1.0])))
+    V, C, U, N = (np.stack(a, 1) for a in (V, C, U, N))
+    loc = np.array([(2 * j, 2 * j + 1, 2 * j + 3, 2 * j + 2) for j in range(segs)])
+    q = (np.arange(n)[:, None, None] * V.shape[1] + loc[None]).reshape(-1, 4)
+    m.raw(V.reshape(-1, 3), q, "Grass_Blade", U[:, loc].reshape(-1, 4, 2), C.reshape(-1, 4), N.reshape(-1, 3))
+
+
+FULL_SWAY = .70             # blades this long, in metres, carry the whole SwayCm of their material
+
+
+def sward(m, rx, ry, h, crowns, each, *, width, fans=0, cells=None, fan=(.3, .3), seeds=0, reach=1.35, power=.62, gap=None):
+    """Tillers in small stands. They thin out, shorten and lie lower towards a ragged margin that has no line to it.
+
+    rx, ry is the body of the clump, reach how far its last seedlings stray, in bodies. fans are cards of fine leaf that
+    fill the heart of it, and never stand at the edge."""
+    rng = m.np
+    a, r = rng.random(crowns) * 2 * math.pi, rng.random(crowns) ** power
+    # The outline has its own bays and tongues, or every clump would end on the same oval.
+    tongue = 1 + .30 * noise3(p2(np.cos(a) * 1.3, np.sin(a) * 1.3, 3.7 * h), 17) + .16 * rng.normal(size=crowns)
+    r = r * np.clip(tongue, .55, 1.3)
+    stray = rng.random(crowns) < .30
+    r = np.where(stray, rng.uniform(.8, reach, crowns), np.minimum(r, 1.08))
+    K = np.stack([np.cos(a) * r * rx, np.sin(a) * r * ry, 0 * a], 1)
+    if gap is not None:                                       # bare places inside a wide patch
+        keep = noise3(K * gap + 4, 5) > -.30
+        K, r, stray = K[keep], r[keep], stray[keep]
+    k = len(K)
+    vigour = np.clip(1.06 - .62 * smooth(.30, 1.25, r) + .16 * rng.normal(size=k), .24, 1.25)
+    old = np.clip(.30 + .30 * noise3(K * 2.7, 42) + .18 * rng.normal(size=k), 0, 1)
+    count = np.maximum(3, np.rint(each * rng.uniform(.6, 1.4, k) * np.where(stray, .55, 1)).astype(int))
+    of = np.repeat(np.arange(k), count)
+    n = len(of)
+    # Every tiller opens like a hand from its own foot. Leaning them all away from the middle of the clump ties them in sheaves.
+    spread = unit(rng.normal(size=(n, 3)) * [1, 1, 0])
+    P = K[of] + spread * (rng.random(n) * (.015 + .11 * h))[:, None]
+    away = unit(spread + K[of] / max(rx, ry) * .45 + [.18, 0, 0])
+    length = h * vigour[of] * np.clip(rng.lognormal(.02, .36, n), .36, 1.7)
+    # The middle blades stand, the outer ones arch over, and a few old ones lie along the soil about the foot.
+    lean = rng.uniform(.06, .92, n) + .12 * np.minimum(1, r[of])
+    droop = rng.uniform(.35, 1.25, n) + np.where(rng.random(n) < .30, rng.uniform(.3, .8, n), 0)
+    dead = rng.random(n) < .10
+    lean, droop = np.where(dead, rng.uniform(.95, 1.25, n), lean), np.where(dead, rng.uniform(.15, .40, n), droop)
+    length = np.where(dead, length * .62, length)
+    age = np.where(dead, 1., np.clip(old[of] + .13 * rng.normal(size=n), 0, 1))
+    depth = .035 + .22 * np.minimum(1.4, np.linalg.norm(P[:, :2], axis=1)) ** 1.25
+    wide = width * rng.uniform(.62, 1.22, n) * (.72 + .28 * np.minimum(1, length / h))
+    long = length > .30
+    for some, segs in ((long, 4), (~long, 3)):
+        if some.any():
+            shoots(m, P[some], away[some], length[some], wide[some], lean=lean[some], droop=droop[some], age=age[some], segs=segs, depth=depth[some])
+    if fans:
+        # Fine leaf stands in the same tussocks as the blades. Three or four cards open from one root like a palm, because a
+        # single card on its own shows as a flat sheaf.
+        order = np.argsort(r + .30 * rng.random(k))[:max(1, round(fans / 3.4))]
+        at = order[np.sort(np.arange(fans) % len(order))]
+        turn = np.arange(fans) * 2.25 + rng.normal(size=fans) * .5
+        way = np.stack([np.cos(turn), np.sin(turn), 0 * turn], 1)
+        foot = K[at] + way * (rng.uniform(.01, .10, fans) * h)[:, None]
+        for c, d, size in zip(foot, way, np.asarray(fan) * vigour[at, None].clip(.55, 1.1)):
+            tufts(m, c[None], cells, "Grass_Blade", tuple(size), rows=3 if size[1] > .24 else 2, bend=.34, lean=.85, scale=(.72, 1.18), age=(.15, .75),
+                  out=d[None], wind=math.sqrt(min(1, size[1] / FULL_SWAY)), root=.035 + .22 * min(1.4, float(np.hypot(*c[:2]))) ** 1.25)
+    if seeds:
+        at = K[np.argsort(r)[rng.permutation(max(seeds * 2, k // 2))[:seeds]]]
+        for c in at:
+            tufts(m, c[None], A.GRASS["seed"], "Grass_Blade", (.15 + .10 * h, h * rng.uniform(1.0, 1.4)), rows=3, lean=.22, bend=.12, age=(.6, 1),
+                  wind=math.sqrt(min(1, h * 1.2 / FULL_SWAY)), root=.035 + .22 * min(1.4, float(np.hypot(*c[:2]))) ** 1.25)
+
+
 def grass():
     out = []
-    for name, n, r, cells, size, nb, bh, age in (
-            ("SM_Grass_Tall_A", 14, .34, A.GRASS["tall"], (.39, .65), 60, .5, (.2, .8)),
-            ("SM_Grass_Tall_B", 20, .5, A.GRASS["tall"][:2] + A.GRASS["tall"], (.41, .81), 70, .62, (.4, 1)),
-            ("SM_Grass_Mid_A", 14, .32, A.GRASS["short"] + A.GRASS["tall"][2:], (.33, .37), 60, .3, (.1, .7)),
-            ("SM_Grass_Mid_B", 18, .48, A.GRASS["short"], (.37, .36), 80, .28, (.2, .8)),
-            ("SM_Grass_Short_A", 12, .34, A.GRASS["short"], (.26, .19), 70, .14, (.1, .6)),
-            ("SM_Grass_Short_B", 18, .55, A.GRASS["short"], (.28, .215), 90, .16, (.2, .8))):
+    G = A.GRASS
+    for name, rx, h, crowns, each, width, fans, cells, fan, seeds, reach in (
+            ("SM_Grass_Tall_A", .32, .58, 18, 5, .0078, 20, G["tall"], (.38, .62), 3, 1.8),
+            ("SM_Grass_Tall_B", .47, .70, 22, 5, .0082, 26, G["tall"], (.42, .74), 4, 1.6),
+            ("SM_Grass_Mid_A", .31, .36, 20, 4, .0066, 20, G["short"] + G["tall"][2:], (.30, .37), 0, 1.9),
+            ("SM_Grass_Mid_B", .46, .32, 24, 4, .0064, 26, G["short"], (.32, .33), 0, 1.6),
+            ("SM_Grass_Short_A", .34, .18, 22, 4, .0054, 18, G["short"], (.23, .19), 0, 1.5),
+            ("SM_Grass_Short_B", .55, .20, 28, 4, .0056, 28, G["short"], (.25, .21), 0, 1.35)):
         m = Flora(name)
-        P = _scatter(m.np, n, r, r * .85)
-        crowns = P[::4]
-        tufts(m, _gather(P, crowns), cells, "Grass_Blade", size, age=age, wind=min(1, size[1] * 1.5), bank=True)
-        blades(m, _gather(_scatter(m.np, nb, r * 1.15, r), crowns), bh, .011, A.GRASS["blade"], "Grass_Blade", wind=min(1, bh * 1.6), bank=True)
-        if "Tall" in name:
-            tufts(m, _scatter(m.np, 5, r * .7, r * .7), A.GRASS["seed"], "Grass_Blade", (.2, size[1] * 1.15), lean=.25, bend=.15, age=(.6, 1), bank=True)
+        sward(m, rx, rx * .86, h, crowns, each, width=width, fans=fans, cells=cells, fan=fan, seeds=seeds, reach=reach)
         out.append(m)
-    # Short turf beside paths. Spend some of the single blades on a second row for each fan so the
-    # grass keeps its leaf area above the ground where the outer roots tuck into the bank.
-    for name, n, nb, h in (("SM_Grass_Turf_A", 90, 69, .15), ("SM_Grass_Turf_B", 80, 63, .20)):
+    # Short turf that closes the ground beside paths, and a broad meadow patch that keeps open slopes covered with few instances.
+    for name, rx, ry, h, crowns, each, width, fans, cells, fan, seeds, weeds in (
+            ("SM_Grass_Turf_A", 1.20, 1.10, .16, 50, 2, .0058, 104, G["short"], (.29, .19), 0, 5),
+            ("SM_Grass_Turf_B", 1.20, 1.10, .20, 48, 2, .0060, 96, G["short"], (.30, .24), 0, 5),
+            ("SM_Grass_Patch_A", 1.24, 1.04, .46, 48, 2, .0078, 88, G["tall"] + G["short"], (.40, .52), 4, 6),
+            ("SM_Grass_Patch_B", 1.26, 1.16, .46, 54, 2, .0078, 100, G["tall"] + G["short"], (.41, .52), 4, 6)):
         m = Flora(name)
-        P = _scatter(m.np, n, 1.3, 1.15, .55)
-        P = P[noise3(P * 1.4 + 2, 5) > -.3]
-        crowns = P[::6]
-        tufts(m, _gather(P, crowns), A.GRASS["short"], "Grass_Blade", (.3, h * 1.25), age=(.15, .85), scale=(.6, 1.25), bank=True, bend=.1, wind=.25,
-              out=unit(m.np.normal(size=(len(P), 3)) * np.array([1, 1, 0]) + [.3, 0, 0]))
-        blades(m, _gather(_scatter(m.np, nb, 1.35, 1.2, .55), crowns), h, .011, A.GRASS["blade"], "Grass_Blade", wind=.25, segs=2, bank=True)
-        tufts(m, _scatter(m.np, 5, 1.1, 1.0), A.GRASS["weed"], "Grass_Blade", (.17, .15), lean=.8, age=(.1, .5), wind=.15, bank=True)
-        out.append(m)
-    # a broad meadow patch keeps open slopes covered with few instances
-    for name, n, R in (("SM_Grass_Patch_A", 95, 1.5), ("SM_Grass_Patch_B", 120, 1.8)):
-        m = Flora(name)
-        P = _scatter(m.np, n, R, R * .8, .55)
-        keep = noise3(P * 1.1 + 4, 3) > -.28
-        P = P[keep]
-        out_dir = unit(m.np.normal(size=(len(P), 3)) * np.array([1, 1, 0]) + np.array([.5, .1, 0]))
-        edge = smooth(.55, .90, np.linalg.norm(P[:, :2] / [R, R * .8], axis=1))
-        P = P + (_gather(P, P[::9]) - P) * (1 - edge[:, None])
-        margin = P / [R, R * .8, 1]
-        tufts(m, margin * 1.22, A.GRASS["tall"] + A.GRASS["short"], "Grass_Blade", (.48, .56), age=(.2, 1), lean=.5,
-              scale=(.5, 1.25), out=out_dir, wind=.8, bank=True, margin=margin, taper=.3,
-              sink=.25)
-        weeds = _scatter(m.np, 9, 1, .8)
-        tufts(m, weeds * 1.22, A.GRASS["weed"], "Grass_Blade", (.26, .26), lean=.6, age=(.1, .5), wind=.3, bank=True, margin=weeds)
+        sward(m, rx, ry, h, crowns, each, width=width, fans=fans, cells=cells, fan=fan, seeds=seeds, reach=1.16, power=.52, gap=1.3)
+        tufts(m, _scatter(m.np, weeds, rx * .8, ry * .8), G["weed"], "Grass_Blade", (.15 + .1 * h, .13 + .1 * h), lean=.7, age=(.1, .5), wind=.35, bank=True)
         out.append(m)
     return out
 
@@ -209,17 +288,22 @@ def joints():
         across = np.stack([0 * centres, rng.choice([-1, 1], k), 0 * centres], 1)
         tufts(m, np.stack([centres, 0 * centres, 0 * centres], 1), A.GRASS["short"], "Grass_Blade", (.09, h * 1.1),
               age=(.2, .9), wind=.35, out=across, joint=True)
-        # A strip along the whole run reads as a plank on open gravel. Give each tussock its own cushion.
+        # A strip along the whole run reads as a plank on open gravel. Give each tussock its own low mound. Its sides run out
+        # into the bed, or falling ground shows the corners of the grid like a cut card, or a steep rim like a pot.
         for c in centres:
-            cushion(m, run * rng.uniform(.14, .20), rng.uniform(.036, .05), .012, 7, 5, bumps=.4, at=(c, 0, 0))
+            cushion(m, rng.uniform(.10, .13), rng.uniform(.07, .085), .012, 7, 5, bumps=.4, at=(c, 0, 0), sunk=.03)
         out.append(m)
     return out
 
 
-def cushion(m, w, d, h, nx=14, ny=10, bumps=1.0, at=(0, 0, 0), mat="Moss"):
+def cushion(m, w, d, h, nx=14, ny=10, bumps=1.0, at=(0, 0, 0), mat="Moss", sunk=0.):
     x, y = np.meshgrid(np.linspace(-1, 1, nx), np.linspace(-1, 1, ny))
+    if sunk:                 # bend the square grid into a ragged disc
+        x, y = x * np.sqrt(1 - y ** 2 / 2), y * np.sqrt(1 - x ** 2 / 2)
     r = np.sqrt(x ** 2 + y ** 2) * (1 + .3 * noise3(p2(x * 1.5, y * 1.5, m.np.random() * 9), 3))
     z = np.sqrt(np.maximum(0, 1 - np.clip(r, 0, 1) ** 2)) * h * (1 + bumps * .8 * noise3(p2(x * w * 14, y * d * 14, 2), 5)) - .012
+    if sunk:
+        z -= sunk * np.hypot(x, y) ** 1.4
     v = np.stack([x * w / 2, y * d / 2, z], -1).reshape(-1, 3) + np.asarray(at)
     i = np.arange(nx * ny).reshape(ny, nx)
     q = np.stack([i[:-1, :-1], i[:-1, 1:], i[1:, 1:], i[1:, :-1]], -1).reshape(-1, 4)

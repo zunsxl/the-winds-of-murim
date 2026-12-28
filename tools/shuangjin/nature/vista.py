@@ -58,6 +58,47 @@ def beacon_ridges(e, s):
     return out, on
 
 
+def cells3(p, seed=0, jitter=.85):
+    """Worley cells in space: (distance to the nearest centre, its hash 0..1).
+
+    A pattern drawn in plan hangs down a steep face in stripes. One cut out of space keeps its shape at any slope."""
+    p = np.asarray(p, float)
+    i = np.floor(p).astype(np.int64)
+    f1, best = np.full(p.shape[:-1], 9.0), np.zeros(p.shape[:-1], np.int64)
+    for dx in (-1, 0, 1):
+        for dy in (-1, 0, 1):
+            for dz in (-1, 0, 1):
+                j = i + (dx, dy, dz)
+                h = _hash(j[..., 0], j[..., 1], j[..., 2], seed)
+                at = np.stack([h & 0x3FF, (h >> 10) & 0x3FF, (h >> 20) & 0x3FF], -1) / 1024.0
+                d = np.linalg.norm(j + .5 + (at - .5) * jitter - p, axis=-1)
+                near = d < f1
+                f1, best = np.where(near, d, f1), np.where(near, h, best)
+    return f1, (_hash(best, best * 0 + 3, best * 0 + 5, seed) & 0xFFFF) / 65536.0
+
+
+def buttress(u, v, rng, sides=6):
+    """Distance from a crest measured by the planes of a broken pyramid, 1 at the unit ellipse. Real rock parts along a few
+    joints, so a mountain shows large faces that catch the light one by one and not the round flank of a cone."""
+    a = (np.arange(sides) + rng.uniform(-.34, .34, sides)) * 2 * math.pi / sides + rng.random() * 2 * math.pi
+    c = rng.uniform(.84, 1.10, sides)
+    d = np.max([(u * math.cos(t) + v * math.sin(t)) / k for t, k in zip(a, c)], axis=0)
+    return .80 * d + .20 * np.hypot(u, v)
+
+
+def strata(e, s, h, on):
+    """Tilted beds across the high rock: ledges that cut the fall line, broken by faults. on is 0..1."""
+    q = np.stack([e, s, h], -1)
+    fault = 34 * noise3(q / [230, 260, 150], 171) + 15 * noise3(q / [90, 84, 60], 172)
+    out = np.zeros_like(h)
+    for bed, depth, seed in ((132.0, .82, 173), (52.0, .42, 174)):
+        t = (h + .17 * e - .24 * s + fault) / bed * 2 * math.pi
+        hold = smooth(-.35, .30, noise3(q / [3.1 * bed, 2.7 * bed, 1.2 * bed], seed))     # a ledge runs out, then another begins
+        out = out + depth * hold * bed / (2 * math.pi) * np.sin(t)
+    block = 18 * np.tanh(2.2 * noise3(q / [128, 104, 80], 175)) + 5 * np.tanh(2. * noise3(q / [62, 66, 44], 176))
+    return on * (out + block)
+
+
 def coastal_spurs(e, s, h, land, r):
     """Branching escarpments above the east road and on the distant shore beyond Lantern Ward."""
     # East, south, radii, crest height in plan metres, and the drift of the spine across its fall line.
@@ -81,15 +122,23 @@ def coastal_spurs(e, s, h, land, r):
         if not use.any():
             continue
         x, y = e[use], s[use]
-        dx = 95 * fbm3(p2(x / 340, y / 390), 3, 163)
-        dy = 105 * fbm3(p2(x / 480, y / 360), 3, 164)
+        dx = 60 * fbm3(p2(x / 340, y / 390), 2, 163)
+        dy = 66 * fbm3(p2(x / 480, y / 360), 2, 164)
         ribs = ridged3(p2(x / 195, y / 250), 3, 165)
+        foot = .9 + .8 * fbm3(p2(x / 210, y / 230), 3, 166)
         ridge = np.zeros_like(x, dtype=float)
-        for ce, cs, width, length, rise, skew in crests:
-            u = y + dy - cs
-            d = np.hypot((x + dx - ce + skew * u) / width, u / length)
-            ridge = np.maximum(ridge, rise * np.clip(1 - .74 * d, 0, 1) ** .72)
-        keep[use] = np.maximum(h[use], ridge * weight[use] * (.87 + .2 * ribs))
+        for k, (ce, cs, width, length, rise, skew) in enumerate(crests):
+            rng = np.random.default_rng((1660, len(crests), k))
+            v = (y + dy - cs) / length
+            u = (x + dx - ce + skew * (y + dy - cs)) / width
+            # The crest itself, then three lower shoulders that lean on it, each with faces of its own.
+            parts = [(0., 0., 1., 1.)] + [(.52 * math.cos(a), .52 * math.sin(a), rng.uniform(.42, .60), rng.uniform(.56, .80))
+                                          for a in rng.random() * 6.28 + np.arange(3) * 2.1 + rng.uniform(-.5, .5, 3)]
+            for pu, pv, size, tall in parts:
+                t = np.clip(1 - .74 * buttress((u - pu) / size, (v - pv) / size, rng), 0, 1)
+                # Steep in the rock and slack in the scree. The foot runs out into the woods farther in some places than others.
+                ridge = np.maximum(ridge, rise * tall * t ** (.74 + foot * smooth(.52, .04, t)))
+        keep[use] = np.maximum(h[use], ridge * weight[use] * (.95 + .07 * ribs))
     return keep
 
 
@@ -241,8 +290,16 @@ class Land:
         hy = (self.base(e, s + q)[0] - h0) / q
         quiet = 1 - .72 * beacon_ridges(e, s)[1]    # broad, calm outlines behind the beacon
         relief = smooth(20, 130, h0) * quiet
-        h = h0 + gullies(e, s, hx, hy, 340.0, 38.0, 4, 81) * relief * (.35 + .65 * smooth(60, 420, h0)) * (.42 + .58 * smooth(1600, 4600, r0))
-        h = h + relief * 9 * fbm3(p2(e / 90, s / 90), 3, 82)
+        # Past the last planted crowns the slopes are free to change. Gullies wander there and leave the steep faces to the rock.
+        free = smooth(1350, 1500, r0) * quiet
+        steep = smooth(.62, 1.15, np.hypot(hx, hy))
+        bend = free * 70
+        ge = e + bend * noise3(np.stack([e / 260, s / 260, h0 / 140], -1), 86)
+        gs = s + bend * noise3(np.stack([e / 260, s / 260, h0 / 140], -1), 87)
+        h = h0 + gullies(ge, gs, hx, hy, 340.0, 38.0, 4, 81) * relief * (.35 + .65 * smooth(60, 420, h0)) * (.42 + .58 * smooth(1600, 4600, r0)) \
+            * (1 - .72 * free * steep)
+        h = h + relief * 9 * fbm3(np.stack([e / 90, s / 90, free * h0 / 90], -1), 3, 82)
+        h = h + strata(e, s, h, free * steep * smooth(150, 330, h0))
         fields = self.field_mask(e, s, h0, land)
         steps = np.floor(h / .9 + .5 * noise3(p2(e / 130, s / 130), 83)) * .9
         h = h + (steps - h) * fields
@@ -256,6 +313,10 @@ class Land:
         if detail:
             size = 9.5 + 14 * smooth(1000, 3800, r)
             f1, _, k, _, _, _ = cells2(e / size, s / size, 85)
+            f3, k3 = f1.copy(), k.copy()
+            on = free > 0
+            f3[on], k3[on] = cells3(np.stack([e, s, h], -1)[on] / size[on][:, None], 85)
+            f1, k = f1 + (f3 - f1) * free, np.where(free > .5, k3, k)
             crown = np.sqrt(np.maximum(0, 1 - (f1 / .75) ** 2)) * (.55 + .9 * k)
             crown_ = np.where(forest > .2, 1 + crown + 0 * k, 0) + np.where(forest > .2, np.floor(k * 9) * 10, 0)
             h = h + quiet * forest * smooth(30, 160, out) * crown * (6.5 + 1.5 * smooth(1200, 3500, r))
@@ -590,7 +651,7 @@ def terrain():
             m.smooth_deg = 180
             pick = {n: P[n][sub].ravel()[used] for n in ("forest", "crown", "fields", "land", "road")}
             slope = np.abs(gx[sub]).ravel()[used]
-            nse = fbm3(np.stack([v[:, 0] / 170, v[:, 1] / 170, 0 * v[:, 0]], 1), 3, 91)
+            nse = fbm3(np.stack([v[:, 0] / 170, v[:, 1] / 170, v[:, 2] / 120 * (bi > 0)], 1), 3, 91)
             valley = np.clip(.45 + .8 * nse, 0, 1)
             col = np.stack([np.clip(.25 + .35 * valley * pick["forest"], 0, 1), np.clip(.15 + .5 * pick["fields"] + .3 * nse, 0, 1), np.clip(.35 + .5 * pick["forest"], 0, 1), 0 * nse], 1)
             has = pick["crown"] > .5                                  # dark gaps between crowns, a shift of tint from tree to tree
@@ -624,22 +685,32 @@ def terrain():
 
 def far_trees():
     """Hillside crowns past the branching trees: a dark ragged core of many small lobes under a skin of large leaf sprays,
-    so the outline breaks up like foliage. About 700 triangles, no visible stem."""
+    so the outline breaks up like foliage. The four differ in height by half and two carry a younger neighbour, or a wooded
+    crest runs level like a hedge. About 1100 triangles, no visible stem."""
     from tools.shuangjin.nature import atlas as A
     out = []
-    spec = (("A", 9, 2.7, 5.6, 2.3, "Leaf_Broad", 0), ("B", 8, 1.9, 7.4, 3.4, "Leaf_Broad", 0), ("C", 10, 3.3, 4.6, 1.8, "Leaf_Maple", 0), ("D", 7, 2.3, 7.6, 2.8, "Leaf_Pine", 1))
-    for n, lobes, wide, mid, half, leaf, tiers in spec:
+    # name, lobes, width, middle and half height of the crown, leaf, pine tiers, lobes of the neighbour, and the spacing the
+    # hills were planted with, which stays as it was
+    spec = (("A", 9, 2.6, 6.2, 2.5, "Leaf_Broad", 0, 3, 3.3), ("B", 8, 2.1, 9.4, 4.0, "Leaf_Broad", 0, 0, 2.5),
+            ("C", 10, 3.3, 4.2, 1.7, "Leaf_Maple", 0, 4, 3.9), ("D", 7, 2.4, 8.8, 3.9, "Leaf_Pine", 1, 0, 2.9))
+    for n, lobes, wide, mid, half, leaf, tiers, young, spacing in spec:
         m = Flora(f"SM_FarTree_{n}")
         rng = m.np
         d, q = cube_sphere(3)
         P, N = [], []
         m.tube([(0, 0, -.8), (.15, 0, mid * .5), (.1, .1, mid + half * .5)], [.3, .2, .08], 4, "Bark", (0, .2, .2, 0), cap=False)
+        way = rng.random() * 6.28
         for k in range(lobes):
-            t = (k + .5) / lobes
+            t = (k + .5) / (lobes - young)
             z = mid + half * (1.7 * t - .85)
             a = k * 2.4 + rng.random()
             r = wide * (.62 if tiers else .58) * math.sqrt(max(.08, 1 - ((z - mid) / (half * 1.15)) ** 2)) * (1.1 - .75 * t if tiers else 1) * rng.uniform(.6, 1.15)
             c = np.array([math.cos(a) * r, math.sin(a) * r, z])
+            if k >= lobes - young:                                # a lower crown at its side
+                j = k - lobes + young
+                c = np.array([math.cos(way + .5 * j) * (wide * .95 + .5 * j), math.sin(way + .5 * j) * (wide * .95 + .5 * j), mid * (.46 + .20 * (j % 2))])
+            else:                                                 # and the tall one leans a little off its stem
+                c[:2] += np.array([math.cos(way), math.sin(way)]) * .22 * wide * t
             sz = np.array([1, 1, .42 if tiers else .72]) * rng.uniform(.85, 1.35) * wide * .42
             w = d * (1 + .7 * noise3(d * 1.9 + k * 7.1, 11) + .25 * noise3(d * 4.7 + k, 12))[:, None] * sz
             v = w + c
@@ -659,7 +730,7 @@ def far_trees():
         c0 = np.stack([.15 + 0 * g, g, dep, 0 * g], 1)
         m.cards(P - ax * size * .3, ax, np.cross(ax, rng.normal(size=(k, 3))), np.full((k, 2), size) * rng.uniform(.75, 1.25, (k, 1)), np.array(cells)[rng.integers(0, len(cells), k)],
                 leaf, c0, c0 + [.2, 0, 0, 0], rows=1, normals=N, nblend=.85)
-        m.meta = {"group": "Vista", "collision": "none", "crown": wide + .6}
+        m.meta = {"group": "Vista", "collision": "none", "crown": spacing}
         out.append(m)
     return out
 
