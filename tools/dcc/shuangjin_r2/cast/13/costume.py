@@ -182,23 +182,14 @@ def under_sleeve(w, name, side, colour, low=.03, end=.006, seed=46):
     _under_sleeve(w, name, side, colour, one + low, one + two + end, seed)
 
 
-def turned_cuff(w, name, on, inside=(), wide=.058, lift=.0026, thick=.0024, deep=.026, room=.006, back=.012, rows=9, columns=72, even=10, waves=3, yields=.003, stiff=5, pose='stance'):
-    """Make a turned cuff again as one ring that goes round the end of the sleeve: from inside round the edge and back over the cloth.
+def _ring(a):
+    """The middle of both neighbours round a ring, for rows of rings."""
+    return .5 * (np.roll(a, 1, 1) + np.roll(a, -1, 1))
 
-    It is laid out on the sleeve itself, by the way from its edge, so it bends with it and its upper border lies on the cloth all round.
-    on: the garment it belongs to. inside: names of the pieces that have to fit into it, the sleeve makes room for them. wide, deep: metres outside and inside. lift: room to the cloth. even: rounds that smooth it.
-    room: metres by which the sleeve may be widened for what is
-    inside, the cuff goes round the rest. back: metres by which the end of the sleeve is drawn back between both sides of the cuff.
-    yields: metres by which what is inside may give way.
-    waves: how often the front border may rise and fall. stiff: rounds that let neighbours go together.
-    """
-    b, made, old = w.body, w.shells[on], w.named(name)[0]
-    robe = core.hook(22, 'costume')
-    table, side = g.dense(made['w']), np.sign(old.v[:, 0].mean())
-    v, tri = made['v'], made['tri']
-    x = b.move(v, table, pose)
-    loop = min((q for q in made['loops'] if v[q][:, 0].mean() * side > .3), key=len)
-    # The way from the edge along the cloth, and the place round it, for every point near.
+
+def _unrolled(x, tri, loop, mean, wide):
+    """The end of a sleeve laid out by the way from its edge. Gives that way for every point, the points near the edge, the way evened
+    out, the angle round the sleeve of those near points and the length of the edge."""
     e = g.edges_of(tri)
     long = np.linalg.norm(x[e[:, 0]] - x[e[:, 1]], axis=1)
     way = np.full(len(x), 9.)
@@ -206,7 +197,6 @@ def turned_cuff(w, name, on, inside=(), wide=.058, lift=.0026, thick=.0024, deep
     for _ in range(60):
         for i, j in ((0, 1), (1, 0)):
             np.minimum.at(way, e[:, i], way[e[:, j]] + long)
-    mean = robe._means(tri, len(x))
     run = g.lengths(np.r_[x[loop], x[loop[:1]]])
     around = 2. * np.pi * run[:-1] / run[-1]
     near = np.flatnonzero(way < wide + .05)
@@ -222,13 +212,13 @@ def turned_cuff(w, name, on, inside=(), wide=.058, lift=.0026, thick=.0024, deep
     for _ in range(6):
         calm[near] = .5 * calm[near] + .5 * mean(calm)[near]
         calm[loop] = 0.
-    turn = np.arctan2(place[near][:, 1], place[near][:, 0])
-    size = run[-1] / (2. * np.pi)
-    skin = g.Skin(x, tri, table)
-    n = b.vertex_normals(x, tri)
-    sunk = 0.
-    need, held = np.zeros(len(x)), made['thick'] + 2. * lift + thick + .001
-    for q in w.named(list(inside)) if inside else ():
+    return way, near, calm, np.arctan2(place[near][:, 1], place[near][:, 0]), run[-1]
+
+
+def _room_needed(pieces, b, skin, tri, way, mean, held, wide, room, pose):
+    """How far the end of a sleeve has to give way to the pieces inside it, for every point. held: metres that cloth and cuff take up."""
+    need = np.zeros(len(way))
+    for q in pieces:
         y = b.move(q.v, g.dense(q.w), pose)
         co, m, face, d = skin.nearest(y)
         beside = np.linalg.norm(y - co - m * g.dot(y - co, m)[:, None], axis=1) > .002
@@ -237,7 +227,125 @@ def turned_cuff(w, name, on, inside=(), wide=.058, lift=.0026, thick=.0024, deep
             np.maximum.at(need, tri[face][:, k], much)
     for k in range(60):
         need = np.maximum(need, .985 * mean(need)) if k < 20 else .5 * need + .5 * mean(need)
-    x = x + n * (need * g.step(wide + .045, wide + .01, way))[:, None]
+    return need
+
+
+def _outer_side(on_cloth, at, skin, high, even, wide):
+    """The outer side of a turned cuff, one ring for every way from the edge in `at`, and the normals of the cloth under it."""
+    p, m = (np.stack(q) for q in zip(*(on_cloth(s) for s in at)))
+    for _ in range(even):
+        for much in (.5, -.52, .5, -.52):                         # evens the outline and keeps its width
+            p = p + much * (_ring(p) - p)
+        p[1:-1] = .5 * p[1:-1] + .25 * (p[:-2] + p[2:])
+        p = g.lie(p, skin, high, 2)
+    _, up, _, d = skin.nearest(p.reshape(-1, 3))
+    over = np.maximum(d - high, 0.).reshape(p.shape[:2]) * g.step(.45, 1., at / wide)[:, None]
+    p = p - up.reshape(p.shape) * over[..., None]
+    return g.lie(p, skin, high, 3), m
+
+
+def _inner_side(on_cloth, first, normal, cloth, high, deep):
+    """Round the edge and in. first, normal: the first ring of the outer side. cloth: thickness of the sleeve. Gives the three inner rings,
+    the lip, the way out of the sleeve, and the cloth with its normals where the inner rings lie."""
+    out = g.unit(on_cloth(.0)[0] - on_cloth(.012)[0])
+    for _ in range(12):
+        out = g.unit(out + _ring(out[None])[0])
+    lip = first - normal * (high + cloth / 2.)
+    lip = lip + out * .003
+    within = [on_cloth(s) for s in (deep, .5 * deep, .003)]
+    inner = np.stack([a - c * (cloth + high) for a, c in within])
+    for _ in range(4):
+        for much in (.5, -.52):
+            inner = inner + much * (_ring(inner) - inner)
+    return inner, lip, out, within
+
+
+def _calm_front(whole, share, waves):
+    """Make the front border of a cuff a calm curve. Towards the back it takes the form of the cloth. share: how far back each outer ring lies."""
+    wave = np.fft.rfft(whole, axis=1)
+    calm = np.fft.irfft(wave * (np.arange(wave.shape[1]) <= waves)[None, :, None], whole.shape[1], axis=1)
+    keep = np.r_[g.step(.0, 1., np.zeros(4)), g.step(.15, .8, share)][:, None, None]
+    return g.lerp(calm, whole, keep)
+
+
+def _go_round(whole, pieces, b, way_out, thick, pose):
+    """Let both sides of a cuff go round the pieces that lie inside it. way_out: the normals of the cloth at every ring."""
+    f, y, k = [], [], 0
+    for q in pieces:
+        y.append(b.move(q.v, g.dense(q.w), pose))
+        f += [q.faces[:, :3] + k, q.faces[q.faces[:, 3] >= 0][:, [0, 2, 3]] + k]
+        k += len(q.v)
+    core_ = g.Skin(np.concatenate(y), np.concatenate(f))
+    asked = np.repeat(np.array([.0030] * 3 + [.0045] + [.0030 + thick + .0012] * (len(whole) - 4)), whole.shape[1])
+    for _ in range(4):
+        _, c, _, d = core_.nearest(whole.reshape(-1, 3))
+        facing = g.dot(c, way_out.reshape(-1, 3)) > .2
+        off = np.where((d < asked) & (d > -.014) & facing, asked - d, 0.).reshape(whole.shape[:2])
+        wide = off
+        for _ in range(10):
+            wide = np.maximum(off, .5 * wide + .5 * _ring(wide[..., None])[..., 0])
+        wide = np.maximum(wide, .9 * np.maximum(np.r_[wide[1:], wide[-1:]], np.r_[wide[:1], wide[:-1]]))
+        whole = whole + way_out * wide[..., None]
+    return whole
+
+
+def _yield_inside(pieces, b, robe, ends, away, most, pose):
+    """Where the pieces inside a cuff still touch its lip, they give way a little. ends, away: points of the lip and their normals. most: metres."""
+    for q in pieces:
+        hold = g.dense(q.w)
+        y = b.move(q.v, hold, pose)
+        far = np.linalg.norm(y[:, None] - ends[None], axis=2)
+        k = far.argmin(axis=1)
+        less = np.where(far.min(axis=1) < .009, np.clip(g.dot(y - ends[k], away[k]) + .0035, 0., most), 0.)
+        corner = np.sort(np.where(q.faces < 0, q.faces[:, :1], q.faces), axis=1)
+        mean = robe._means(np.concatenate((corner[:, :3], corner[:, 1:])), len(y))
+        for _ in range(8):
+            less = np.maximum(less, .93 * mean(less))
+        q.v = b.unpose(y - away[k] * less[:, None], hold, pose)
+        if q.near is not None:
+            q.near = q.v[:len(q.near)].copy()
+
+
+def _tuck_end(x, near, way, p, m, out, back, wide, thick):
+    """Draw the end of a sleeve back between both sides of its cuff, and what lies under the outer side in under it. Changes x.
+
+    p: all rings of the cuff, three inner ones, the lip and the outer side. m: the normals of the cloth under the outer side.
+    """
+    lip, (rows, columns) = p[3], (len(p) - 3, p.shape[1])
+    far = np.array([np.argmin(np.linalg.norm(lip - q, axis=1)) for q in x[near]])
+    x[near] -= out[far] * (back * g.step(2.2 * back, 0., way[near]))[:, None]
+    f = g.grid_faces(rows, columns, 0, True, False)
+    outer = g.Skin(p[3:].reshape(-1, 3), np.concatenate((f[:, :3], f[:, [0, 2, 3]])))
+    sign = np.sign(np.median(g.dot(outer.nearest(p[6:-1].reshape(-1, 3))[1], np.concatenate((m[:1], m))[3:-1].reshape(-1, 3))))
+    below = np.flatnonzero(way < wide - .004)
+    for _ in range(4):
+        _, c, _, d = outer.nearest(x[below])
+        c, d = c * sign, d * sign
+        low = np.where(abs(d) < .03, np.maximum(d + thick / 2. + .0024, 0.), 0.) * g.step(wide - .004, wide - .014, way[below])
+        x[below] -= c * low[:, None]
+
+
+def turned_cuff(w, name, on, inside=(), wide=.058, lift=.0026, thick=.0024, deep=.026, room=.006, back=.012, rows=9, columns=72, even=10, waves=3, yields=.003, stiff=5, pose='stance'):
+    """Make a turned cuff again as one ring that goes round the end of the sleeve: from inside round the edge and back over the cloth.
+
+    It is laid out on the sleeve itself, by the way from its edge, so it bends with it and its upper border lies on the cloth all round.
+    on: the garment it belongs to. inside: names of the pieces that have to fit into it, the sleeve makes room for them. wide, deep: metres outside and inside. lift: room to the cloth. even: rounds that smooth it.
+    room: metres by which the sleeve may be widened for what is
+    inside, the cuff goes round the rest. back: metres by which the end of the sleeve is drawn back between both sides of the cuff.
+    yields: metres by which what is inside may give way.
+    waves: how often the front border may rise and fall. stiff: rounds that let neighbours go together.
+    """
+    b, made, old = w.body, w.shells[on], w.named(name)[0]
+    robe, inside = core.hook(22, 'costume'), w.named(list(inside)) if inside else []
+    table, side = g.dense(made['w']), np.sign(old.v[:, 0].mean())
+    v, tri = made['v'], made['tri']
+    x = b.move(v, table, pose)
+    loop = min((q for q in made['loops'] if v[q][:, 0].mean() * side > .3), key=len)
+    mean = robe._means(tri, len(x))
+    way, near, calm, turn, length = _unrolled(x, tri, loop, mean, wide)
+    size = length / (2. * np.pi)
+    need = _room_needed(inside, b, g.Skin(x, tri, table), tri, way, mean, made['thick'] + 2. * lift + thick + .001, wide, room, pose)
+    x = x + b.vertex_normals(x, tri) * (need * g.step(wide + .045, wide + .01, way))[:, None]
     skin, n = g.Skin(x, tri, table), b.vertex_normals(x, tri)
     at = np.linspace(.003, wide, rows - 1)
     round_ = np.linspace(-np.pi, np.pi, columns, endpoint=False)
@@ -249,87 +357,19 @@ def turned_cuff(w, name, on, inside=(), wide=.058, lift=.0026, thick=.0024, deep
         k /= k.sum(axis=1, keepdims=True)
         return k @ x[near], g.unit(k @ n[near])
 
-    p, m = (np.stack(q) for q in zip(*(on_cloth(s) for s in at)))
-    ring = lambda a: .5 * (np.roll(a, 1, 1) + np.roll(a, -1, 1))
     high = lift + thick / 2.
-    for _ in range(even):
-        for much in (.5, -.52, .5, -.52):                         # evens the outline and keeps its width
-            p = p + much * (ring(p) - p)
-        p[1:-1] = .5 * p[1:-1] + .25 * (p[:-2] + p[2:])
-        p = g.lie(p, skin, high, 2)
-    co, up, _, d = skin.nearest(p.reshape(-1, 3))
-    over = np.maximum(d - high, 0.).reshape(p.shape[:2]) * g.step(.45, 1., at / wide)[:, None]
-    p = p - up.reshape(p.shape) * over[..., None]
-    p = g.lie(p, skin, high, 3)
-    # Round the edge and in.
-    first, second = on_cloth(.0)[0], on_cloth(.012)[0]
-    out = g.unit(first - second)
-    for _ in range(12):
-        out = g.unit(out + ring(out[None])[0])
-    lip = p[0] - m[0] * (high + made['thick'] / 2.)
-    lip = lip + out * .003
-    within = [on_cloth(s) for s in (deep, .5 * deep, .003)]
-    inner = np.stack([a - c * (made['thick'] + high) for a, c in within])
-    for _ in range(4):
-        for much in (.5, -.52):
-            inner = inner + much * (ring(inner) - inner)
-    # The front border is a calm curve. Towards the back the cuff takes the form of the cloth.
-    whole = np.concatenate((inner, lip[None], p))
-    wave = np.fft.rfft(whole, axis=1)
-    calm_ = np.fft.irfft(wave * (np.arange(wave.shape[1]) <= waves)[None, :, None], columns, axis=1)
-    keep_ = np.r_[g.step(.0, 1., np.zeros(4)), g.step(.15, .8, at / wide)][:, None, None]
-    whole = g.lerp(calm_, whole, keep_)
-    inner, lip, p = whole[:3], whole[3], whole[4:]
-    under = np.flatnonzero(at > back + .006)[0]
+    p, m = _outer_side(on_cloth, at, skin, high, even, wide)
+    inner, lip, out, within = _inner_side(on_cloth, p[0], m[0], made['thick'], high, deep)
+    p = _calm_front(np.concatenate((inner, lip[None], p)), at / wide, waves)      # three inner rings, the lip, the outer side
+    under = 4 + np.flatnonzero(at > back + .006)[0]
     p[under:] = g.lie(p[under:], skin, high, 3)
-    if inside:                                                    # both sides go round what lies inside
-        f, y, k = [], [], 0
-        for q in w.named(list(inside)):
-            y.append(b.move(q.v, g.dense(q.w), pose))
-            f += [q.faces[:, :3] + k, q.faces[q.faces[:, 3] >= 0][:, [0, 2, 3]] + k]
-            k += len(q.v)
-        core_ = g.Skin(np.concatenate(y), np.concatenate(f))
-        whole = np.concatenate((inner, lip[None], p))
-        start, asked = whole, np.array([.0030] * 3 + [.0045] + [.0030 + thick + .0012] * len(p))
-        way_out = np.concatenate((np.stack([c for _, c in within]), m[:1], m))
-        for _ in range(4):
-            co, c, _, d = core_.nearest(whole.reshape(-1, 3))
-            face_ = g.dot(c, way_out.reshape(-1, 3)) > .2
-            off = np.where((d < np.repeat(asked, columns)) & (d > -.014) & face_, np.repeat(asked, columns) - d, 0.).reshape(whole.shape[:2])
-            wide_ = off
-            for _ in range(10):
-                wide_ = np.maximum(off, .5 * wide_ + .5 * ring(wide_[..., None])[..., 0])
-            wide_ = np.maximum(wide_, .9 * np.maximum(np.r_[wide_[1:], wide_[-1:]], np.r_[wide_[:1], wide_[:-1]]))
-            whole = whole + way_out * wide_[..., None]
-        sunk = np.linalg.norm(whole - start, axis=2).max()
-        inner, lip, p = whole[:3], whole[3], whole[4:]
-        ends, away = np.concatenate((lip[None], p[:4])).reshape(-1, 3), np.concatenate((m[:1], m[:4])).reshape(-1, 3)
-        for q in w.named(list(inside)):                           # where they still touch, the inner piece yields a little
-            hold = g.dense(q.w)
-            y = b.move(q.v, hold, pose)
-            far = np.linalg.norm(y[:, None] - ends[None], axis=2)
-            k = far.argmin(axis=1)
-            less = np.where(far.min(axis=1) < .009, np.clip(g.dot(y - ends[k], away[k]) + .0035, 0., yields), 0.)
-            corner = np.sort(np.where(q.faces < 0, q.faces[:, :1], q.faces), axis=1)
-            next_ = robe._means(np.concatenate((corner[:, :3], corner[:, 1:])), len(y))
-            for _ in range(8):
-                less = np.maximum(less, .93 * next_(less))
-            q.v = b.unpose(y - away[k] * less[:, None], hold, pose)
-            if q.near is not None:
-                q.near = q.v[:len(q.near)].copy()
-    p = np.concatenate((inner, lip[None], p))
-    # The end of the sleeve goes back between the two, and what lies inside goes under them.
-    far = np.array([np.argmin(np.linalg.norm(lip - q, axis=1)) for q in x[near]])
-    x[near] -= out[far] * (back * g.step(2.2 * back, 0., way[near]))[:, None]
-    f = g.grid_faces(rows, columns, 0, True, False)               # and under the outer side all along
-    outer = g.Skin(p[3:].reshape(-1, 3), np.concatenate((f[:, :3], f[:, [0, 2, 3]])))
-    sign = np.sign(np.median(g.dot(outer.nearest(p[6:-1].reshape(-1, 3))[1], np.concatenate((m[:1], m))[3:-1].reshape(-1, 3))))
-    below = np.flatnonzero(way < wide - .004)
-    for _ in range(4):
-        co, c, _, d = outer.nearest(x[below])
-        c, d = c * sign, d * sign
-        low = np.where(abs(d) < .03, np.maximum(d + thick / 2. + .0024, 0.), 0.) * g.step(wide - .004, wide - .014, way[below])
-        x[below] -= c * low[:, None]
+    sunk = 0.
+    if inside:
+        start, way_out = p, np.concatenate((np.stack([c for _, c in within]), m[:1], m))
+        p = _go_round(p, inside, b, way_out, thick, pose)
+        sunk = np.linalg.norm(p - start, axis=2).max()
+        _yield_inside(inside, b, robe, p[3:8].reshape(-1, 3), way_out[3:8].reshape(-1, 3), yields, pose)
+    _tuck_end(x, near, way, p, m, out, back, wide, thick)
     robe._follow(w, on, b.unpose(x, table, pose) - made['v'])
     dye = np.tile(old.dye.mean(axis=0) * [1., 1., 1., 0.], (len(p) * columns, 1))
     dye[:, :3] *= (1. + .05 * g.noise(p.reshape(-1, 3), .03, 71))[:, None]
@@ -337,13 +377,13 @@ def turned_cuff(w, name, on, inside=(), wide=.058, lift=.0026, thick=.0024, deep
     ties = skin.weigh(p.reshape(-1, 3)).reshape(len(p), columns, -1)
     ties[:3] = np.stack([skin.weigh(a) for a, _ in within])
     for _ in range(stiff):
-        ties = .5 * ties + .5 * ring(ties)
+        ties = .5 * ties + .5 * _ring(ties)
     g.spread_ring(new, ties)
     new.v = b.unpose(new.v, g.dense(new.w), pose)
     new.near = new.v.copy()
     w.pieces[next(k for k, q in enumerate(w.pieces) if q is old)] = new
     off = skin.nearest(p[-1])[3]
-    print(f'TURNED CUFF {name}: its upper border lies {1000. * off.min():.1f} to {1000. * off.max():.1f} mm over the cloth, {100. * run[-1]:.0f} cm round, the sleeve made {1000. * need.max():.0f} mm of room, the cuff {1000. * sunk:.0f} more', flush=True)
+    print(f'TURNED CUFF {name}: its upper border lies {1000. * off.min():.1f} to {1000. * off.max():.1f} mm over the cloth, {100. * length:.0f} cm round, the sleeve made {1000. * need.max():.0f} mm of room, the cuff {1000. * sunk:.0f} more', flush=True)
 
 
 def part_cuffs(w, outer, inner, over=.0010, apart=.0018, near=.008, deep=.016, pose='stance'):

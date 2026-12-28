@@ -1061,6 +1061,8 @@ class TestCheckKhronos(unittest.TestCase):
 # =============================================================================
 
 class TestCheckRecord(unittest.TestCase):
+    GLB, POSES = 'a' * 64, 'b' * 64       # hashes of the measured GLB and of its posed points
+
     def _make_check_report(self, asset_name: str, *, passed: bool, full: bool = True) -> dict:
         poses = {
             name: {
@@ -1086,12 +1088,18 @@ class TestCheckRecord(unittest.TestCase):
                 'fbx': {'parts': {}},
                 'faults': ['synthetic failure'],
             }
+        clips = ('Idle', 'Walk', 'Raise')
+        measured = [f'rig/{asset_name}.blend', f'GLB/{asset_name}.glb',
+                    *(f'{folder}/{asset_name}.fbx' for folder in ('FBX', 'LOD1', 'LOD2')),
+                    *(f'Clips/A_{asset_name}_{clip}.fbx' for clip in clips)]
         return {
             'asset': asset_name,
             'passed': passed,
+            'sha256': dict.fromkeys(measured, self.GLB),
             'made_with': {'built_with': 'Blender 5.2', 'role': 'render station'},
             'limits': {'LOD1 outline, mm': {'limit': 3.0}, 'LOD2 outline, mm': {'limit': 7.2}},
             'native': {
+                'seen_sha256': self.POSES,
                 'poses': poses,
                 'layers_without': ['collar'],
                 'opposite_leg': 0.005,
@@ -1119,8 +1127,8 @@ class TestCheckRecord(unittest.TestCase):
                     'in_the_air': [],
                 },
                 'fold_border': 0,
-                'loose_parts': [{'fault': True, 'mm': 4.5}],
-                'clips': {'Idle': {'lowest_foot_mm': -0.5, 'most_stretched_percent': 0.12}},
+                'loose_parts': [{'fault': False, 'mm': 0.5}],
+                'clips': {clip: {'lowest_foot_mm': -0.5, 'most_stretched_percent': 0.12} for clip in clips},
                 'parts': {'Body': {'triangles': 12000}},
                 'retarget': {'check': {'wrist_difference_mm': 1.25}},
                 'open_edges': {'Body': {'intended': 'covered by tunic', 'edges': 16, 'mm': 250.0}},
@@ -1137,62 +1145,68 @@ class TestCheckRecord(unittest.TestCase):
                     'eyes_open_percent': 3.5, 'triangles': 1800,
                 },
             },
-            'clip_files': {'Idle': {'joint_error_mm': 0.3, 'face_curve_error': 0.002}},
+            'clip_files': {clip: {'joint_error_mm': 0.3, 'face_curve_error': 0.002} for clip in clips},
             'glb': {'parts': {'Body': {'bounds_error_mm': 0.05}}},
+            'gltf': {'joints': 89},
             'fbx': {'parts': {'Body': {'bounds_error_mm': 0.06, 'turned_normals': {'area_percent': 0.05, 'spot_cm2': 0.01}}}},
             'faults': [],
         }
 
+    def _hair(self, asset_name: str, **changes) -> dict:
+        return {'asset': asset_name, 'sha256': self.GLB, 'floating_roots': 0, 'sunk_roots': 0, 'max_floating_mm': 0.3, 'max_sunk_mm': 0.7,
+                'reversed_normals': 0, 'warnings': {}, 'max_influences': 4, **changes}
+
+    def _seen(self, asset_name: str, whole: int, beside_slit: int, **changes) -> dict:
+        """A visibility report with a declared slit of 40 mm2 in the walk and one of 20 mm2 in the stride."""
+        return {
+            'asset': asset_name,
+            'seen_sha256': self.POSES,
+            'passed': True,
+            'stance_walk': {'mm2': whole, 'counts_mm2': beside_slit, 'pose': 'walk', 'view_degrees': 45,
+                            'piece': 'leg', 'through': 'robe', 'at': [0.1, 0.2, 0.3]},
+            'strides': {'mm2': 40, 'pose': 'stride_l', 'view_degrees': 90,
+                        'piece': 'calf', 'through': 'hem', 'at': [0.0, 0.1, 0.4]},
+            'declared': [
+                {'mm2': 40, 'limit_mm2': 50, 'over_its_limit': False, 'pose': 'walk', 'view_degrees': 45, 'why': 'slit'},
+                {'mm2': 20, 'limit_mm2': 40, 'over_its_limit': False, 'pose': 'stride_l', 'view_degrees': 90, 'why': 'vent'},
+            ],
+            **changes,
+        }
+
     def test_generates_checks_markdown_with_all_optional_reports(self):
+        """02 meets every limit. 03 fails its checks. 04 shows too much leg, which a declared slit does not excuse. 05 lacks evidence."""
+        pilot, shipwright, runner, factor = names = (
+            'SK_SJ2_02_Pilot', 'SK_SJ2_03_Shipwright', 'SK_SJ2_04_Runner', 'SK_SJ2_05_TeaFactor')
         with tempfile.TemporaryDirectory() as td:
             base = Path(td)
             art, here = base / 'art', base / 'here'
             (art / 'checks').mkdir(parents=True)
             here.mkdir()
-            (art / 'checks' / 'SK_SJ2_02_Pilot.json').write_text(
-                json.dumps(self._make_check_report('SK_SJ2_02_Pilot.glb', passed=True, full=True)),
-                encoding='utf-8',
-            )
-            (art / 'checks' / 'SK_SJ2_03_Shipwright.json').write_text(
-                json.dumps(self._make_check_report('SK_SJ2_03_Shipwright.glb', passed=False, full=False)),
-                encoding='utf-8',
-            )
+            for name in names:
+                (art / 'checks' / f'{name}.json').write_text(
+                    json.dumps(self._make_check_report(name, passed=name != shipwright, full=name != shipwright)),
+                    encoding='utf-8',
+                )
             (art / 'khronos.json').write_text(json.dumps({
-                'files': [
-                    {'file': 'SK_SJ2_02_Pilot.glb', 'errors': 0, 'warnings': 0},
-                    {'file': 'SK_SJ2_03_Shipwright.glb', 'errors': 1, 'warnings': 2},
-                ],
+                'files': [{'file': f'{name}.glb', 'sha256': self.GLB, 'errors': int(name == shipwright), 'warnings': 2 * (name == shipwright)}
+                          for name in names],
             }), encoding='utf-8')
             (art / 'head.json').write_text(json.dumps({
-                'residents': [
-                    {'asset': 'SK_SJ2_02_Pilot', 'faults': []},
-                    {'asset': 'SK_SJ2_03_Shipwright', 'faults': ['jaw moved']},
-                ],
+                'residents': [{'asset': name, 'sha256': self.GLB, 'faults': ['jaw moved'] if name == shipwright else []} for name in names],
             }), encoding='utf-8')
             (art / 'hair.json').write_text(json.dumps({
-                'residents': [
-                    {'asset': 'SK_SJ2_02_Pilot', 'floating_roots': 0, 'reversed_normals': 0, 'warnings': {}},
-                    {'asset': 'SK_SJ2_03_Shipwright', 'floating_roots': 2, 'reversed_normals': 1, 'warnings': {'fold': 1}},
+                'residents': [              # none for 05
+                    self._hair(pilot),
+                    self._hair(shipwright, floating_roots=2, max_floating_mm=1.4, reversed_normals=1, warnings={'fold': 1}),
+                    self._hair(runner),
                 ],
             }), encoding='utf-8')
             (art / 'seen.json').write_text(json.dumps({
                 'residents': [
-                    {
-                        'asset': 'SK_SJ2_02_Pilot',
-                        'stance_walk': {'mm2': 350, 'counts_mm2': 310, 'pose': 'walk', 'view_degrees': 45,
-                                        'piece': 'leg', 'through': 'robe', 'at': [0.1, 0.2, 0.3]},
-                        'strides': {'mm2': 40, 'pose': 'stride_l', 'view_degrees': 90,
-                                    'piece': 'calf', 'through': 'hem', 'at': [0.0, 0.1, 0.4]},
-                        'declared': [
-                            {'mm2': 40, 'limit_mm2': 50, 'over_its_limit': False, 'pose': 'walk', 'view_degrees': 45, 'why': 'slit'},
-                            {'mm2': 20, 'limit_mm2': 40, 'over_its_limit': False, 'pose': 'stride_l', 'view_degrees': 90, 'why': 'vent'},
-                        ],
-                    },
-                    {
-                        'asset': 'SK_SJ2_03_Shipwright',
-                        'stance_walk': {'mm2': 0},
-                        'strides': {'mm2': 0},
-                    },
+                    self._seen(pilot, 290, 250),
+                    {'asset': shipwright, 'stance_walk': {'mm2': 0}, 'strides': {'mm2': 0}, 'passed': True},
+                    self._seen(runner, 350, 310),
+                    self._seen(factor, 290, 250, seen_sha256='c' * 64),     # of other poses
                 ],
             }), encoding='utf-8')
             (here / 'notes.json').write_text(json.dumps({'02': ['Verified hem slit']}), encoding='utf-8')
@@ -1203,24 +1217,37 @@ class TestCheckRecord(unittest.TestCase):
             md = (here / 'CHECKS.md').read_text(encoding='utf-8')
             self.assertIn('**PASS**', md)
             self.assertIn('**FAIL**', md)
+            self.assertIn('| **Result** | | **PASS** | **FAIL** | **FAIL** | **INCOMPLETE** |', md)
             self.assertIn('Without it 310', md)
             self.assertIn('declared 20 of 40', md)
             self.assertIn('covered by tunic', md)
-            self.assertIn('- Fault: synthetic failure', md)
             self.assertIn('- Verified hem slit', md)
             self.assertIn('0 / 0', md)
             self.assertIn('1 / 2', md)
+            # What each person is told: no reason at all for 02, and exactly the ones that hold for the others.
+            told = dict(part.split('**', 1) for part in md.split('## Faults and notes')[1].split('\n**')[1:])
+            told = {i: [line for line in text.splitlines() if line] for i, text in told.items()}
+            self.assertEqual(told['02'], ['- Verified hem slit'])
+            self.assertEqual(told['03'][:2], ['- synthetic failure', '- native or exported model'])
+            self.assertIn('- animation clips', told['03'])
+            self.assertEqual(told['04'], ['- cloth visibility'])
+            self.assertEqual(told['05'], ['- hair for this GLB', '- cloth visibility for these poses'])
+            visible = next(line for line in md.splitlines() if line.startswith('| Leg or skin seen through cloth, stance and walk'))
+            _, _, _, first, _, third, *_ = visible.split('|')
+            self.assertNotIn('**FAIL**', first)
+            self.assertIn('350 **FAIL**', third)
 
             # Second run with only 1 arg and no optional reports exercises else-{} fallbacks
             art_min = base / 'art_min'
             (art_min / 'checks').mkdir(parents=True)
             (art_min / 'checks' / 'SK_SJ2_02_Pilot.json').write_text(
-                json.dumps(self._make_check_report('SK_SJ2_02_Pilot.glb', passed=True, full=False)),
+                json.dumps(self._make_check_report('SK_SJ2_02_Pilot', passed=True, full=False)),
                 encoding='utf-8',
             )
             with mock.patch.object(sys, 'argv', ['check_record.py', str(art_min)]), contextlib.redirect_stdout(io.StringIO()):
                 runpy.run_path(str(R2_DIR / 'check_record.py'), run_name='__main__')
             self.assertTrue((art_min / 'CHECKS.md').is_file())
+            self.assertIn('| **Result** | | **FAIL** |', (art_min / 'CHECKS.md').read_text(encoding='utf-8'))      # its own check names a fault
 
 
 # =============================================================================
@@ -1398,7 +1425,16 @@ class TestSlot(unittest.TestCase):
             with mock.patch.object(slot.ctypes, 'WinDLL', return_value=fake_k), \
                     mock.patch.object(slot.subprocess, 'Popen', return_value=fake_proc) as popen:
                 self.assertEqual(slot.run(['cmd', '/c', 'echo']), 0)
-            self.assertEqual(popen.call_args.kwargs['creationflags'], slot.subprocess.BELOW_NORMAL_PRIORITY_CLASS)
+            # Below normal priority, no console and no window. The job reads nothing and writes where this process writes.
+            popen.assert_called_once()
+            self.assertEqual(popen.call_args.args, (['cmd', '/c', 'echo'],))
+            asked = dict(popen.call_args.kwargs)
+            self.assertEqual(asked.pop('creationflags'), slot.subprocess.BELOW_NORMAL_PRIORITY_CLASS | slot.subprocess.CREATE_NO_WINDOW)
+            window = asked.pop('startupinfo')
+            self.assertIsInstance(window, slot.subprocess.STARTUPINFO)
+            self.assertEqual(window.dwFlags, slot.subprocess.STARTF_USESHOWWINDOW)
+            self.assertEqual(window.wShowWindow, slot.subprocess.SW_HIDE)
+            self.assertEqual(asked, {'stdin': slot.subprocess.DEVNULL, 'stdout': sys.stdout, 'stderr': sys.stderr})
             fake_k.CloseHandle.assert_called_with(111)
 
             fake_k.AssignProcessToJobObject.return_value = 0

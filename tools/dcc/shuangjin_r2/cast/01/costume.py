@@ -93,45 +93,6 @@ def rope_round(w, rope, posts, radius=.0062):
     print(f'ROPE ROUND {rope}: {len(pick)} points', flush=True)
 
 
-def tuck_top(w, names, sash, deep=.07, slope=.60, inside=.003, seen=.020):
-    """Bring the upper edge of skirt panels in under the sash, where it stood out beyond it like a shelf. deep: metres below the lower edge
-    of the sash in which this fades. slope: metres that a panel may go outwards per metre down. inside: metres behind the sash's outer side.
-    """
-    b = w.body
-    c = b.joint('pelvis') * [1., 1., 0.]
-    band = w.named(sash)[0].v - c
-    turn = lambda q: np.arctan2(q[:, 0], -q[:, 1])
-    far = lambda q: np.hypot(q[:, 0], q[:, 1])
-    at = np.linspace(-np.pi, np.pi, 121)
-    edge, rim = [], []
-    for a in at:                                                              # lower edge of the sash and its reach there, all round
-        near = np.abs((turn(band) - a + np.pi) % (2. * np.pi) - np.pi) < .09
-        low = np.percentile(band[near, 2], 3.)
-        edge.append(low)
-        rim.append(np.percentile(far(band[near & (band[:, 2] < low + seen)]), 85.))
-    smooth = lambda e: np.convolve(np.pad(e[:-1], 6, 'wrap'), np.ones(7) / 7., 'same')[6:-6]
-    edge, rim = (np.r_[e, e[0]] for e in (smooth(np.array(edge)), smooth(np.array(rim))))
-    for name in names:
-        piece = w.named(name)[0]
-        rows, cols, ring = piece.notes['grid']
-        size = rows * cols
-        q = .5 * (piece.v[:size] + piece.v[size:2 * size]) - c
-        a, r = turn(q), far(q)
-        down = np.interp(a, at, edge) - q[:, 2]
-        may = np.interp(a, at, rim) - inside + slope * np.maximum(down, 0.)
-        less = np.maximum(r - may, 0.) * g.step(deep, .4 * deep, down)
-        less = less.reshape(rows, cols)
-        for _ in range(3):
-            wide = np.pad(less, 1, 'edge')
-            less = .5 * less + .125 * (wide[:-2, 1:-1] + wide[2:, 1:-1] + wide[1:-1, :-2] + wide[1:-1, 2:])
-        move = -q * [1., 1., 0.] / np.maximum(r, 1e-6)[:, None] * less.reshape(-1, 1)
-        move = np.concatenate((move, move, move[ring]))
-        piece.v = piece.v + move
-        if piece.near is not None:
-            piece.near = piece.near + move
-        print(f'TUCK TOP {name}: by at most {1000. * less.max():.0f} mm', flush=True)
-
-
 def blunt(w, at, rings=2, passes=30):
     """Draw a thorn of the old sculpt back to the edge it grows from. at: its tip, bind pose. rings: how many rings of points round
     the tip give way, the outer ones least.
@@ -157,5 +118,6 @@ def blunt(w, at, rings=2, passes=30):
     print(f'BLUNT: tip at {b.v[tip].round(3).tolist()}, {int((ring <= rings).sum())} points, by at most {1000. * far.max():.0f} mm', flush=True)
 
 
-# One step for several people: folds that start under the belt.
-OWN = {'rope_over': rope_over, 'rope_round': rope_round, 'tuck_top': tuck_top, 'keep_under': core.hook(16, 'costume').keep_under, 'calm_hem': core.hook(16, 'costume').calm_hem, 'pulled_folds': core.hook(16, 'costume').pulled_folds, 'load_end': load_end, 'blunt': blunt}
+# Steps for several people: folds that start under the belt, and skirt panels that end under the sash.
+shared = core.hook(16, 'costume')
+OWN = {'rope_over': rope_over, 'rope_round': rope_round, 'tuck_top': shared.tuck_top, 'keep_under': shared.keep_under, 'calm_hem': shared.calm_hem, 'pulled_folds': shared.pulled_folds, 'load_end': load_end, 'blunt': blunt}

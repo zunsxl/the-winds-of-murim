@@ -955,6 +955,40 @@ class Groom:
             card['rows'], card['root'] = len(card['p']), card['p'][0].mean(0)
         return card['p'], card['n'], gap
 
+    @staticmethod
+    def bridges(row):
+        """Whether a card leaves the skin between two ends that lie on it. row: its least distance in every row."""
+        return len(row) > 2 and max(row[0], row[-1]) < 4. and row[1:-1].max() > 12.
+
+    @staticmethod
+    def turned_over(p, n):
+        """Whether a square of a card, or one half of it, faces against its own normals."""
+        a, b, c, d = p[:-1, :-1], p[:-1, 1:], p[1:, 1:], p[1:, :-1]
+        na, nb, nc, nd = n[:-1, :-1], n[:-1, 1:], n[1:, 1:], n[1:, :-1]
+        # hair.py turns each square by the mean of its normals. No half of it may then face against its own,
+        # whichever diagonal an exporter cuts along.
+        way_up = np.sign((np.cross(b-a, c-a)*(na+nb+nc+nd)).sum(2))
+        halves = ((a, b, c, na+nb+nc), (a, c, d, na+nc+nd), (a, b, d, na+nb+nd), (b, c, d, nb+nc+nd))
+        return min(((np.cross(q-o, r-o)*m).sum(2)*way_up).min() for o, q, r, m in halves) <= 0.
+
+    @classmethod
+    def fault(cls, p, n, gap, fine, own):
+        """The first rule of the standard that a card breaks, or None. fine: a hair of the hairline. own: the person sets how deep roots go."""
+        root = gap[0]
+        # Right at an edge the sign of a distance is a guess. A fine hair is never sunk on purpose, so there any distance counts.
+        if np.abs(root).min() > .95 and (root.max() > 0. or fine):
+            return 'off the skin'
+        if own and np.abs(root).min() > 1.5:
+            return 'too deep'
+        if gap.max() < -.2 or (gap.max(1) < -10.).mean() > .4:
+            return 'buried'
+        if cls.bridges(gap.min(1)):
+            return 'bridging'
+        way = unit(np.diff(p.mean(1), axis=0))
+        if (way[1:]*way[:-1]).sum(1).min(initial=1.) < -.5 or cls.turned_over(p, n):
+            return 'folded'
+        return None
+
     def sound(self):
         """Leave out cards that fail the standard: a root off the skin, a card under the skin, across a gap, or folded on itself."""
         exact = core.first_pass('hair_check').proximity
@@ -968,13 +1002,10 @@ class Groom:
         own = 'deepest' in self.spec
         deepest, enough = (self.spec['deepest'], self.spec['deepest']+.1) if own else (5.5, 6.)
 
-        def bridge(row):
-            return len(row) > 2 and max(row[0], row[-1]) < 4. and row[1:-1].max() > 12.
-
         for card, gap in zip(self.cards, gaps):
             p, n = card['p'], card['n']
             gap = gap.reshape(p.shape[:2])
-            if card['tag'] and bridge(gap.min(1)) and gap[-1].min() > -2.:
+            if card['tag'] and self.bridges(gap.min(1)) and gap[-1].min() > -2.:
                 # The tip of a free lock, tail or beard hangs clear of the skin or cloth under it.
                 away = self.skin.read(p[-1:].mean(1))['n'][None]
                 p += away*((6.-gap[-1].min())*ease((np.linspace(0., 1., len(p))-.55)/.45))[:, None, None]
@@ -989,21 +1020,7 @@ class Groom:
                 if np.abs(root).min() <= enough:
                     break
                 gap[0] = root
-            way = unit(np.diff(p.mean(1), axis=0))
-            a, b, c, d = p[:-1, :-1], p[:-1, 1:], p[1:, 1:], p[1:, :-1]
-            na, nb, nc, nd = n[:-1, :-1], n[:-1, 1:], n[1:, 1:], n[1:, :-1]
-            # hair.py turns each square by the mean of its normals. No half of it may then face against its own,
-            # whichever diagonal an exporter cuts along.
-            way_up = np.sign((np.cross(b-a, c-a)*(na+nb+nc+nd)).sum(2))
-            halves = ((a, b, c, na+nb+nc), (a, c, d, na+nc+nd), (a, b, d, na+nb+nd), (b, c, d, nb+nc+nd))
-            against = min(((np.cross(q-o, r-o)*m).sum(2)*way_up).min() for o, q, r, m in halves) <= 0.
-            root = gap[0]
-            # Right at an edge the sign of a distance is a guess. A fine hair is never sunk on purpose, so there any distance counts.
-            fault = ('off the skin' if np.abs(root).min() > .95 and (root.max() > 0. or card['layer'] == LAYERS.index('hairline')) else
-                     'too deep' if own and np.abs(root).min() > 1.5 else
-                     'buried' if gap.max() < -.2 or (gap.max(1) < -10.).mean() > .4 else
-                     'bridging' if bridge(gap.min(1)) else
-                     'folded' if (way[1:]*way[:-1]).sum(1).min(initial=1.) < -.5 or against else None)
+            fault = self.fault(p, n, gap, card['layer'] == LAYERS.index('hairline'), own)
             if fault:
                 lost[fault] += 1
             else:

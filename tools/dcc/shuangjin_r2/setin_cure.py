@@ -17,6 +17,7 @@ The new paint is the garment's own, from the nearest plain place beyond its stit
 Relief stays as it was. Nothing outside the places changes, and the tool proves it.
 """
 import argparse
+from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
@@ -28,6 +29,31 @@ from scipy.spatial import cKDTree
 import core
 import surface_palette as palette
 from setin_dye import ease, labels, padded, palette_linear, palette_srgb
+
+
+@dataclass
+class Texels:
+    """The covered texels of a body map: where each lies in the bind pose, which way it looks and which garment it belongs to."""
+    P: np.ndarray
+    N: np.ndarray
+    at: np.ndarray          # its number in the whole map
+    label: np.ndarray       # its garment, a number in names
+    names: list
+    size: int
+
+    def of(self, *names):
+        """The texels of these garments. Not everybody has a head, skin or hair in this map. Any other unknown name is a slip and raises."""
+        return np.isin(self.label, [self.names.index(n) for n in names if n in self.names or n not in ('head', 'skin', 'hair')])
+
+    def lower(self, small):
+        """The same places in a map of `small` texels a side."""
+        row, col = np.divmod(self.at, self.size)
+        return row * small // self.size * small + col * small // self.size
+
+
+def texels(i, size):
+    info = labels(i, size)
+    return Texels(info['P'].astype('d'), info['N'], info['texel'], info['label'].astype('i'), [str(n) for n in info['names']], size)
 
 
 def inside(P, N, row):
@@ -58,88 +84,107 @@ def touching(P, at, good):
     return at[(far[group] < .0015) & (np.bincount(group)[group] > 12)]
 
 
-def cure(i, base, out):
-    p, rows = core.person(i), core.settings(i, 'surface').get('cures', [])
-    out.mkdir(parents=True, exist_ok=True)
-    names = [f.name for f in sorted(base.glob('*.png'))]
-    open_ = lambda tag: Image.open(base / core.map_path(p, tag).name)
-    images = {t: open_(t) for t in ('D', 'ORM', 'MSK', 'CLS')}
-    size, small = images['D'].width, images['MSK'].width
-    info = labels(i, size)
-    P, N, texel, title = info['P'].astype('d'), info['N'], info['texel'], [str(n) for n in info['names']]
-    row_, col = np.divmod(texel, size)
-    low = row_ * small // size * small + col * small // size          # the same place in the smaller masks
-    flat = {t: np.asarray(im).reshape(-1, len(im.getbands())).copy() for t, im in images.items()}
-    big = {t: flat[t][texel] for t in ('D', 'ORM')}
-    mask = np.asarray(images['MSK'].convert('RGB')).reshape(-1, 3)[low]
-    label = info['label'].astype('i').copy()
-    skin, hair = [title.index(n) for n in ('head', 'skin') if n in title], title.index('hair') if 'hair' in title else -1
-    moved, new, soft = np.zeros(len(texel), bool), np.zeros(len(texel), bool), {t: flat[t][low].copy() for t in ('MSK', 'CLS')}
-    for row in [r for r in rows if 'face' not in r]:
-        place = inside(P, N, row)
-        bare = np.isin(label, skin)
-        if 'shade' in row:
-            at = np.flatnonzero(place & ~bare & (label != hair))
-            depth = ease(row['r'], .7 * row['r'], np.linalg.norm(P[at] - np.array(row['at'][:3]), axis=1))[:, None]
-            big['D'][at] = np.rint(palette_srgb(palette_linear(big['D'][at]) * (1. - (1. - row['shade']) * depth)) * 255.)
-            moved[at] = True
-            print(f"  {i:02d} shade at {row['at']}: {len(at)} texels", flush=True)
-            continue
-        if 'cloth' in row:
-            named = [title.index(n) for n in row.get('over', ())]
-            other = np.isin(label, named) if named else bare & (mask[:, 2] < 60)
-            wrong, good = place & other, label == title.index(row['cloth'])
-        else:
-            wrong, good = place & ~bare & (label != hair), bare & (mask[:, 2] < 8)
-        at, good = touching(P, np.flatnonzero(wrong), good & ~wrong), np.flatnonzero(good & ~wrong)
-        good = good[np.linalg.norm(P[good] - P[at].mean(0), axis=1) < .12] if len(at) else good
-        if not len(at) or len(good) < 50:
-            print(f'  {i:02d} {row} found {len(at)} texels and {len(good)} to copy from: skipped')
-            continue
-        d = cKDTree(P[good]).query(P[at], workers=2)[0]
-        if 'cloth' in row:
-            # A piece of plain cloth is moved here whole, from beyond the stitched edge of the same garment.
-            edge = cKDTree(P[label != title.index(row['cloth'])])
-            for clear in (.011, .008, .004, 0.):
-                plain = good[edge.query(P[good], distance_upper_bound=.02, workers=2)[0] > clear]
-                if len(plain) > max(4 * len(at), 400):
-                    break
-            middle = plain[np.linalg.norm(P[plain] - P[at].mean(0), axis=1).argmin()]
-            shift = P[plain[cKDTree(P[plain]).query(P[middle], k=min(len(plain), 2 * len(at)))[1]]].mean(0) - P[at].mean(0)
-            pick = plain[cKDTree(P[plain]).query(P[at] + shift, workers=2)[1]]
-            k = None
-        else:
-            sure = good[cKDTree(P[~bare]).query(P[good], distance_upper_bound=.01, workers=2)[0] > .0015]
-            k = sure[cKDTree(P[sure]).query(P[at], k=24, workers=2)[1]]
-            pick = k[:, 0]
-        for t in big:
-            old = big[t][at].copy()
-            big[t][at] = big[t][pick] if k is None else big[t][k].astype('f').mean(1).round().astype('u1')
-            if t == 'ORM':      # keep the real hollows
-                big[t][at, 0] = np.minimum(big[t][at, 0], np.maximum(old[:, 0], 70))
-        soft['MSK'][at], soft['CLS'][at] = soft['MSK'][pick], soft['CLS'][pick]
-        label[at] = label[pick]                  # a later place sees what this one did
-        moved[at] = new[at] = True
-        print(f"  {i:02d} {row.get('cloth', 'skin')} at {row['at']}: {len(at)} texels, farthest {1000 * d.max():.1f} mm from good paint", flush=True)
-    for t in ('D', 'ORM'):
-        save(images[t], big[t], moved, texel, size, out / core.map_path(p, t).name)
-    # The masks are half as large: a texel changes with the majority of its four.
+def darken(i, b, paint, row):
+    """"shade": the cloth in the place gets darker. Returns its texels."""
+    at = np.flatnonzero(inside(b.P, b.N, row) & ~b.of('head', 'skin', 'hair'))
+    depth = ease(row['r'], .7 * row['r'], np.linalg.norm(b.P[at] - np.array(row['at'][:3]), axis=1))[:, None]
+    paint['D'][at] = np.rint(palette_srgb(palette_linear(paint['D'][at]) * (1. - (1. - row['shade']) * depth)) * 255.)
+    print(f"  {i:02d} shade at {row['at']}: {len(at)} texels", flush=True)
+    return at
+
+
+def wrong_and_good(b, blue, row):
+    """The texels in the place that have the wrong paint, and all that have the right one. blue: the hair mask."""
+    place, bare = inside(b.P, b.N, row), b.of('head', 'skin')
+    if 'cloth' not in row:
+        return place & ~bare & ~b.of('hair'), bare & (blue < 8)
+    other = b.of(*row['over']) if row.get('over') else bare & (blue < 60)
+    return place & other, b.of(row['cloth'])
+
+
+def from_cloth(b, at, good, name):
+    """Where the paint of each texel comes from: a piece of plain cloth is moved here whole, from beyond the stitched edge of the same garment."""
+    P = b.P
+    edge = cKDTree(P[~b.of(name)])
+    for clear in (.011, .008, .004, 0.):
+        plain = good[edge.query(P[good], distance_upper_bound=.02, workers=2)[0] > clear]
+        if len(plain) > max(4 * len(at), 400):
+            break
+    middle = plain[np.linalg.norm(P[plain] - P[at].mean(0), axis=1).argmin()]
+    shift = P[plain[cKDTree(P[plain]).query(P[middle], k=min(len(plain), 2 * len(at)))[1]]].mean(0) - P[at].mean(0)
+    return plain[cKDTree(P[plain]).query(P[at] + shift, workers=2)[1]]
+
+
+def from_skin(b, at, good):
+    """The 24 nearest texels of skin for each, the nearest first, none of them right beside cloth."""
+    sure = good[cKDTree(b.P[~b.of('head', 'skin')]).query(b.P[good], distance_upper_bound=.01, workers=2)[0] > .0015]
+    return sure[cKDTree(b.P[sure]).query(b.P[at], k=24, workers=2)[1]]
+
+
+def mend(i, b, paint, soft, blue, row):
+    """"cloth" and "skin": new paint, masks and labels for one place. Returns its texels, none when it was skipped."""
+    P = b.P
+    wrong, good = wrong_and_good(b, blue, row)
+    at, good = touching(P, np.flatnonzero(wrong), good & ~wrong), np.flatnonzero(good & ~wrong)
+    good = good[np.linalg.norm(P[good] - P[at].mean(0), axis=1) < .12] if len(at) else good
+    if not len(at) or len(good) < 50:
+        print(f'  {i:02d} {row} found {len(at)} texels and {len(good)} to copy from: skipped')
+        return at[:0]
+    d = cKDTree(P[good]).query(P[at], workers=2)[0]
+    many = None if 'cloth' in row else from_skin(b, at, good)
+    pick = from_cloth(b, at, good, row['cloth']) if many is None else many[:, 0]
+    hollow = np.maximum(paint['ORM'][at, 0], 70)
+    for a in paint.values():
+        a[at] = a[pick] if many is None else a[many].astype('f').mean(1).round().astype('u1')
+    paint['ORM'][at, 0] = np.minimum(paint['ORM'][at, 0], hollow)       # keep the real hollows
+    for a in soft.values():
+        a[at] = a[pick]
+    b.label[at] = b.label[pick]                 # a later place sees what this one did
+    print(f"  {i:02d} {row.get('cloth', 'skin')} at {row['at']}: {len(at)} texels, farthest {1000 * d.max():.1f} mm from good paint", flush=True)
+    return at
+
+
+def thin_out(whole, soft, new, low, small):
+    """The masks are half as large: a texel changes with the majority of its four."""
     many, hit = np.bincount(low, minlength=small * small), np.bincount(low[new], minlength=small * small)
     change = np.flatnonzero((hit > 0) & (hit * 2 >= many))
     first = np.zeros(small * small, 'q')
     first[low[new]] = np.flatnonzero(new)
-    for t in ('MSK', 'CLS'):
-        a = flat[t].copy()
-        a[change] = soft[t][first[change]]
-        Image.fromarray(a.reshape(small, small, -1).squeeze(), images[t].mode).save(out / core.map_path(p, t).name, compress_level=3)
-    done = [on_face(i, p, base, out, [r for r in rows if 'face' in r])] if any('face' in r for r in rows) else []
+    a = whole.copy()
+    a[change] = soft[first[change]]
+    return a.reshape(small, small, -1).squeeze()
+
+
+def cure(i, base, out):
+    p, rows = core.person(i), core.settings(i, 'surface').get('cures', [])
+    out.mkdir(parents=True, exist_ok=True)
+    names = [f.name for f in sorted(base.glob('*.png'))]
+    file = {t: core.map_path(p, t).name for t in ('D', 'ORM', 'MSK', 'CLS')}
+    images = {t: Image.open(base / name) for t, name in file.items()}
+    size, small = images['D'].width, images['MSK'].width
+    b = texels(i, size)
+    low = b.lower(small)
+    flat = {t: np.asarray(im).reshape(-1, len(im.getbands())).copy() for t, im in images.items()}
+    paint, soft = {t: flat[t][b.at] for t in ('D', 'ORM')}, {t: flat[t][low] for t in ('MSK', 'CLS')}
+    blue = np.asarray(images['MSK'].convert('RGB')).reshape(-1, 3)[low, 2]
+    moved, new = np.zeros(len(b.at), bool), np.zeros(len(b.at), bool)
+    for row in [r for r in rows if 'face' not in r]:
+        if 'shade' in row:
+            moved[darken(i, b, paint, row)] = True
+        else:
+            at = mend(i, b, paint, soft, blue, row)
+            moved[at] = new[at] = True
+    for t in paint:
+        save(images[t], paint[t], moved, b.at, size, out / file[t])
+    for t in soft:
+        Image.fromarray(thin_out(flat[t], soft[t], new, low, small), images[t].mode).save(out / file[t], compress_level=3)
+    face = [r for r in rows if 'face' in r]
+    done = on_face(i, p, base, out, face) if face else None
     for name in names:
-        if name in done:
-            continue
-        if not (out / name).is_file() or name not in {core.map_path(p, t).name for t in images}:
+        if name != done and (name not in file.values() or not (out / name).is_file()):
             (out / name).write_bytes((base / name).read_bytes())
-    now = np.asarray(Image.open(out / core.map_path(p, 'D').name)).reshape(size * size, -1)[texel]
-    assert np.array_equal(now[~moved], flat['D'][texel][~moved]), 'something outside the places changed'
+    now = np.asarray(Image.open(out / file['D'])).reshape(size * size, -1)[b.at]
+    assert np.array_equal(now[~moved], flat['D'][b.at][~moved]), 'something outside the places changed'
     print(f'{i:02d} cured {moved.sum()} texels in {len(rows)} places', flush=True)
 
 

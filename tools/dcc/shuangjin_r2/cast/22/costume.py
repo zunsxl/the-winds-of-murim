@@ -336,6 +336,128 @@ def _by_place(w, v, tri):
     return np.where(sleeve, 1 + (v[tri].mean(axis=1)[:, 0] > 0.), 0)
 
 
+def _cut_lengths(b, v, e, sleeve, ample, sleeve_ample):
+    """The cut of a garment: the length of every edge in the bind pose, a little ample across and along the trunk and the sleeves."""
+    d = v[e[:, 1]] - v[e[:, 0]]
+    flat = np.stack((np.hypot(d[:, 0], d[:, 1]) * ample[0], d[:, 2] * ample[1]), axis=1)
+    bones = np.array([g.unit(b.joint(f'hand_{q}') - b.joint(f'upperarm_{q}')) for q in 'rl'])[(v[e[:, 0], 0] > 0.).astype(int)]
+    down = g.dot(d, bones)
+    round_ = np.linalg.norm(d - down[:, None] * bones, axis=1)
+    return g.lerp(np.linalg.norm(flat, axis=1), np.hypot(round_ * sleeve_ample[0], down * sleeve_ample[1]), sleeve[e].mean(axis=1))
+
+
+def _slim_form(w, v, x, tri, sleeve, mean, arm, sink, top, even, pose):
+    """The form hang() lays the cloth on: the garment itself, evened out, sunk in on the trunk and drawn in round the bones of the arm."""
+    b = w.body
+    form = x.copy()
+    for _ in range(even):
+        form += .6 * (mean(form) - form)
+    n = b.vertex_normals(form, tri)
+    form = form - n * g.lerp(sink, top, g.step(.3, .9, n[:, 2]))[:, None]
+    _draw_in_arms(b, v, form, sleeve, arm, pose)
+    bare = _bare(w)
+    own = b.tri[bare[b.tri].all(axis=1) & ~b.gone & (b.arm[b.tri] > .5).all(axis=1)]
+    arms = g.Skin(b.move(b.v, b.w, pose), own) if len(own) else None
+    for k in range(4):
+        form += .5 * (mean(form) - form)
+        if arms and k > 1:                                        # the bare arm in a sleeve is not to come through
+            form = np.where((sleeve > .3)[:, None], g.clear(form, arms, .006, .04, 1), form)
+    return form
+
+
+def _draw_in_arms(b, v, form, sleeve, rows, pose):
+    """Draw both sleeves of the form in to the radius that rows gives, metres down the arm and radius. Changes form."""
+    for side, sign in (('l', 1.), ('r', -1.)):
+        own = np.eye(len(b.names))
+        joints = [b.move(b.joint(f'{q}_{side}')[None], own[[b.col[f'{q}_{side}']]], pose)[0] for q in ('upperarm', 'lowerarm', 'hand')]
+        k = np.flatnonzero((v[:, 0] * sign > 0.) & (sleeve > 0.))
+        a, c, h = joints
+        one, two = np.linalg.norm(c - a), np.linalg.norm(h - c)
+        best = None
+        for p, q, long, base in ((a, c, one, 0.), (c, h, two, one)):
+            way = (q - p) / long
+            at = np.clip((form[k] - p) @ way, 0., long)
+            near = p + at[:, None] * way
+            far = np.linalg.norm(form[k] - near, axis=1)
+            best = (far, near, at + base) if best is None else tuple(np.where((far < best[0]).reshape((-1,) + (1,) * (np.ndim(o) - 1)), m, o) for m, o in zip((far, near, at + base), best))
+        far, near, at = best
+        size = np.minimum(np.interp(at, rows[:, 0], rows[:, 1]), far - .004)
+        goal = near + (form[k] - near) * (size / np.maximum(far, 1e-9))[:, None]
+        form[k] += (goal - form[k]) * sleeve[k][:, None]
+
+
+def _held_edges(w, made, x, s, e, hold, collar, band, cuff):
+    """What holds a garment, as hang() reads it, and where that goes: 1 along the collar, the lower edge and the ends of the sleeves,
+    0 further in. s: metres down the arm of every point."""
+    b, v = w.body, made['v']
+    goal, held = x.copy(), np.zeros(len(v))
+    for q in made['loops']:
+        end = abs(np.median(s[q] - made['ends'](v[q]))) < .04
+        if end and band is None:
+            continue
+        if end:                                                   # the band gathers the sleeve to an even oval
+            goal[q] = _oval(x[q], band)
+        gap = np.array([np.linalg.norm(v[q] - p, axis=1) for p in v])
+        near, first = gap.min(axis=1), gap.argmin(axis=1)
+        reach = cuff * 1.35 if end else hold
+        share = g.step(reach, .75 * reach if end else .25 * reach, near)
+        if collar and not end and np.ptp(v[q, 2]) > .1:
+            share = np.maximum(share, _collar_share(w, v, q, near, collar))
+        if end:                                                   # what lies under the cuff goes along with its edge, without folds
+            flat = np.where((near < 2. * reach)[:, None], _flat(x, e, near < 1.6 * reach), x)
+            goal = np.where((near > 0.)[:, None], g.lerp(goal, flat + (goal[q] - x[q])[first], share[:, None]), goal)
+        held = np.maximum(held, share)
+    return goal, held
+
+
+def _oval(p, band):
+    """The end of a sleeve, gathered by a band to an even oval of that share of its width."""
+    c = p.mean(axis=0)
+    axis = np.linalg.svd(p - c)[2]
+    u, z = (p - c) @ axis[0], (p - c) @ axis[1]
+    a = np.arctan2(z, u)
+    r = np.hypot(u, z)
+    fit = np.stack([np.ones(len(a)), np.cos(2 * a), np.sin(2 * a)], axis=1)
+    r = fit @ np.linalg.lstsq(fit, r, rcond=None)[0] * band
+    return c + r[:, None] * (np.cos(a)[:, None] * axis[0] + np.sin(a)[:, None] * axis[1])
+
+
+def _collar_share(w, v, q, near, collar):
+    """How much a collar holds of the cloth below it, round the opening q and on to the places in front."""
+    low = v[q[np.argmin(v[q, 2])]]
+    line = np.array([[low[0], low[2]], *collar[1:]])
+    line = np.concatenate([g.lerp(p, c, np.linspace(0., 1., 24)[:, None]) for p, c in zip(line, line[1:])])
+    run = np.array([np.linalg.norm(line - p, axis=1).min() for p in v[:, [0, 2]]])
+    run[v[:, 1] > w.spine(v[:, 2])[:, 1]] = 9.            # in front only
+    return g.step(collar[0] + .035, collar[0], np.minimum(near, run))
+
+
+def _held_places(w, v, held, sleeve, mean, rounds, waist, fixed):
+    """What stays besides the edges: the cloth over the neck, all below the sash and round the fixed places."""
+    b = w.body
+    under = b.tree(b.sound()).nearest(v)[2]                        # over the neck, which no garment may move, the cloth stays
+    neck = np.maximum(b.neck, b.head)[b.tri[b.sound()][under]].max(axis=1)
+    near = g.step(.30, .55, neck)
+    for _ in range(rounds):
+        near = np.maximum(near, mean(near[:, None])[:, 0])
+    held = np.maximum(held, near)
+    if waist:
+        held = np.maximum(held, g.step(waist + .018, waist - .006, v[:, 2]) * (1. - sleeve))
+    for *p, r in fixed:
+        held = np.maximum(held, g.step(r, .5 * r, np.linalg.norm(v - np.array(p), axis=1)))
+    return held
+
+
+def _folds(v, tri):
+    """Pairs of points across every edge, which keep a fold round, and how far apart they were cut."""
+    a = np.concatenate((tri[:, [0, 1, 2]], tri[:, [1, 2, 0]], tri[:, [2, 0, 1]]))
+    code = np.sort(a[:, :2], axis=1) @ np.array([1, 1 << 32])
+    order = np.argsort(code, kind='stable')
+    same = np.flatnonzero(code[order][1:] == code[order][:-1])
+    f = np.stack((a[order][same, 2], a[order][same + 1, 2]), axis=1)
+    return f, np.linalg.norm(v[f[:, 0]] - v[f[:, 1]], axis=1)
+
+
 def hang(w, on, arm=((0., .058), (.10, .052), (.26, .043), (.52, .036)), sink=.006, top=.014, ample=(1.05, 1.0), sleeve_ample=(1., 1.), hold=.045, collar=None, waist=None, band=None, cuff=.012, seconds=1.6,
          stiff=3e-7, bend=2.0, pull=9.8, pose='stance', ease=6, seed=5, fixed=(), below=.004, leave=None):
     """Let a cut garment hang by its own weight instead of standing round the old sculpted sleeve.
@@ -359,95 +481,13 @@ def hang(w, on, arm=((0., .058), (.10, .052), (.26, .043), (.52, .036)), sink=.0
     e = g.edges_of(tri)
     s, turn, _ = _arm(w, v)
     sleeve = g.step(.35, .75, table @ b.reach)
-    # The cut: lengths in the bind pose, a little ample across and along the trunk.
-    d = v[e[:, 1]] - v[e[:, 0]]
-    flat = np.stack((np.hypot(d[:, 0], d[:, 1]) * ample[0], d[:, 2] * ample[1]), axis=1)
-    bones = np.array([g.unit(b.joint(f'hand_{q}') - b.joint(f'upperarm_{q}')) for q in 'rl'])[(v[e[:, 0], 0] > 0.).astype(int)]
-    down = g.dot(d, bones)
-    round_ = np.linalg.norm(d - down[:, None] * bones, axis=1)
-    rest = g.lerp(np.linalg.norm(flat, axis=1), np.hypot(round_ * sleeve_ample[0], down * sleeve_ample[1]), sleeve[e].mean(axis=1))
-    # The form: the garment itself, evened out, sunk in on the trunk and drawn in round the bones of the arm.
+    rest = _cut_lengths(b, v, e, sleeve, ample, sleeve_ample)
     count = np.maximum(np.bincount(e.ravel(), minlength=len(v)), 1)[:, None]
     mean = lambda a: np.stack([np.bincount(e[:, 0], a[e[:, 1], k], len(a)) + np.bincount(e[:, 1], a[e[:, 0], k], len(a)) for k in range(a.shape[1])], axis=1) / count
-    form = x.copy()
-    even = max(4, int(30 * (.0125 / np.median(rest)) ** 2))
-    for _ in range(even):
-        form += .6 * (mean(form) - form)
-    n = b.vertex_normals(form, tri)
-    form = form - n * g.lerp(sink, top, g.step(.3, .9, n[:, 2]))[:, None]
-    rows = np.array(arm)
-    for side, sign in (('l', 1.), ('r', -1.)):
-        own = np.eye(len(b.names))
-        joints = [b.move(b.joint(f'{q}_{side}')[None], own[[b.col[f'{q}_{side}']]], pose)[0] for q in ('upperarm', 'lowerarm', 'hand')]
-        k = np.flatnonzero((v[:, 0] * sign > 0.) & (sleeve > 0.))
-        a, c, h = joints
-        one, two = np.linalg.norm(c - a), np.linalg.norm(h - c)
-        best = None
-        for p, q, long, base in ((a, c, one, 0.), (c, h, two, one)):
-            way = (q - p) / long
-            at = np.clip((form[k] - p) @ way, 0., long)
-            near = p + at[:, None] * way
-            far = np.linalg.norm(form[k] - near, axis=1)
-            best = (far, near, at + base) if best is None else tuple(np.where((far < best[0]).reshape((-1,) + (1,) * (np.ndim(o) - 1)), m, o) for m, o in zip((far, near, at + base), best))
-        far, near, at = best
-        size = np.minimum(np.interp(at, rows[:, 0], rows[:, 1]), far - .004)
-        goal = near + (form[k] - near) * (size / np.maximum(far, 1e-9))[:, None]
-        form[k] += (goal - form[k]) * sleeve[k][:, None]
-    bare = _bare(w)
-    own = b.tri[bare[b.tri].all(axis=1) & ~b.gone & (b.arm[b.tri] > .5).all(axis=1)]
-    arms = g.Skin(b.move(b.v, b.w, pose), own) if len(own) else None
-    for k in range(4):
-        form += .5 * (mean(form) - form)
-        if arms and k > 1:                                        # the bare arm in a sleeve is not to come through
-            form = np.where((sleeve > .3)[:, None], g.clear(form, arms, .006, .04, 1), form)
-    # What is held: 1 along the collar, the lower edge and the ends of the sleeves, 0 further in.
-    goal, held = x.copy(), np.zeros(len(v))
-    for q in made['loops']:
-        end = abs(np.median(s[q] - made['ends'](v[q]))) < .04
-        if end and band is None:
-            continue
-        if end:                                                   # the band gathers the sleeve to an even oval
-            p = x[q]
-            c = p.mean(axis=0)
-            axis = np.linalg.svd(p - c)[2]
-            u, z = (p - c) @ axis[0], (p - c) @ axis[1]
-            a = np.arctan2(z, u)
-            r = np.hypot(u, z)
-            fit = np.stack([np.ones(len(a)), np.cos(2 * a), np.sin(2 * a)], axis=1)
-            r = fit @ np.linalg.lstsq(fit, r, rcond=None)[0] * band
-            goal[q] = c + r[:, None] * (np.cos(a)[:, None] * axis[0] + np.sin(a)[:, None] * axis[1])
-        gap = np.array([np.linalg.norm(v[q] - p, axis=1) for p in v])
-        near, first = gap.min(axis=1), gap.argmin(axis=1)
-        reach = cuff * 1.35 if end else hold
-        share = g.step(reach, .75 * reach if end else .25 * reach, near)
-        if collar and not end and np.ptp(v[q, 2]) > .1:
-            low = v[q[np.argmin(v[q, 2])]]
-            line = np.array([[low[0], low[2]], *collar[1:]])
-            line = np.concatenate([g.lerp(p, c, np.linspace(0., 1., 24)[:, None]) for p, c in zip(line, line[1:])])
-            run = np.array([np.linalg.norm(line - p, axis=1).min() for p in v[:, [0, 2]]])
-            run[v[:, 1] > w.spine(v[:, 2])[:, 1]] = 9.            # in front only
-            share = np.maximum(share, g.step(collar[0] + .035, collar[0], np.minimum(near, run)))
-        if end:                                                   # what lies under the cuff goes along with its edge, without folds
-            flat = np.where((near < 2. * reach)[:, None], _flat(x, e, near < 1.6 * reach), x)
-            goal = np.where((near > 0.)[:, None], g.lerp(goal, flat + (goal[q] - x[q])[first], share[:, None]), goal)
-        held = np.maximum(held, share)
-    under = b.tree(b.sound()).nearest(v)[2]                        # over the neck, which no garment may move, the cloth stays
-    neck = np.maximum(b.neck, b.head)[b.tri[b.sound()][under]].max(axis=1)
-    near = g.step(.30, .55, neck)
-    for _ in range(int(3 * (.0125 / np.median(rest)) ** 2) + 1):
-        near = np.maximum(near, mean(near[:, None])[:, 0])
-    held = np.maximum(held, near)
-    if waist:
-        held = np.maximum(held, g.step(waist + .018, waist - .006, v[:, 2]) * (1. - sleeve))
-    for *p, r in fixed:
-        held = np.maximum(held, g.step(r, .5 * r, np.linalg.norm(v - np.array(p), axis=1)))
-    # Pairs of points across every edge keep a fold round.
-    a = np.concatenate((tri[:, [0, 1, 2]], tri[:, [1, 2, 0]], tri[:, [2, 0, 1]]))
-    code = np.sort(a[:, :2], axis=1) @ np.array([1, 1 << 32])
-    order = np.argsort(code, kind='stable')
-    same = np.flatnonzero(code[order][1:] == code[order][:-1])
-    f = np.stack((a[order][same, 2], a[order][same + 1, 2]), axis=1)
-    wide = np.linalg.norm(v[f[:, 0]] - v[f[:, 1]], axis=1)
+    form = _slim_form(w, v, x, tri, sleeve, mean, np.array(arm), sink, top, max(4, int(30 * (.0125 / np.median(rest)) ** 2)), pose)
+    goal, held = _held_edges(w, made, x, s, e, hold, collar, band, cuff)
+    held = _held_places(w, v, held, sleeve, mean, int(3 * (.0125 / np.median(rest)) ** 2) + 1, waist, fixed)
+    f, wide = _folds(v, tri)
     links, size, give = np.concatenate((e, f)), np.concatenate((rest, wide * min(1.01, sleeve_ample[0] + .02))), np.concatenate((np.full(len(e), stiff), np.full(len(f), 2e-4 / bend)))
     free = _free(held)
     skin = g.Skin(form, tri)

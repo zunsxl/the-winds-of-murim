@@ -257,6 +257,31 @@ def redye(name, slot, P, N, dye, rule, say=None):
     return out
 
 
+def lay_legs(ctx, legs):
+    """Move trouser legs to a quiet place of the fold tile. Goes before dress(), which marks the garments as finished.
+
+    legs: {name: (U of its seam, scale along U, slant of V, lowest V)}, in tens of centimetres. A hollow of the tile used to
+    end at the seam and looked like a dark patch with a hard edge.
+    """
+    from surface import pieces
+    obj = ctx.object('Garments')
+    if 'finish' in obj.data:
+        return
+    mesh = obj.data
+    names, piece = pieces(obj)
+    corner = np.empty(len(mesh.loops), 'i')
+    mesh.loops.foreach_get('vertex_index', corner)
+    at = np.empty(2 * len(mesh.loops), 'f')
+    layer = mesh.uv_layers['Detail'].uv
+    layer.foreach_get('vector', at)
+    at = at.reshape(-1, 2)
+    for name, (u, scale, slant, v) in legs.items():
+        k = np.flatnonzero(piece[corner] == names.index(name))
+        run, low = at[k, 0] - at[k, 0].min(), at[k, 1].min()
+        at[k] = np.stack((u + run * scale, v + at[k, 1] - low + run * slant), 1)
+    layer.foreach_set('vector', at.ravel())
+
+
 def dress(ctx):
     """For cast/<NN>/surface.py: regrade and wear every new garment and prop, after the lift and the road dust."""
     from surface import loops, pieces
@@ -321,21 +346,8 @@ def padded(values, texel, size, fill=0):
     return out.reshape(size, size)[tuple(near)]
 
 
-def maps(i, base, out):
-    from PIL import Image
-    from scipy import ndimage as ndi
-    p, conf = core.person(i), core.settings(i, 'surface')
-    rule, garments = conf.get('finish', {}), conf['garments']
-    read = lambda tag, face=False: Image.open(base / core.map_path(p, tag, face).name)
-    first, orm = read('D'), read('ORM')
-    size = first.width
-    D, O = np.asarray(first.convert('RGB')), np.asarray(orm.convert('RGB'))
-    info = labels(i, size)
-    names, label, texel = [str(n) for n in info['names']], info['label'].astype('i'), info['texel']
-    mask = np.asarray(read('MSK').convert('RGB').resize((size, size), Image.BILINEAR)).reshape(-1, 3)[texel].max(1)
-    sure = np.asarray(read('MSK').convert('RGB').resize((size, size), Image.NEAREST)).reshape(-1, 3)[texel].max(1)
-    metal = O.reshape(-1, 3)[texel, 2]
-    colour = palette_linear(D.reshape(-1, 3)[texel])
+def claim_slivers(names, garments, info, label, mask, colour):
+    """Give slivers of cloth that the labels count as skin back to the garment beside them. Changes `label`."""
     # Cures by hand gave some slivers to the cloth beside them, which the labels do not know. The mask alone does not
     # tell them from skin, because it is empty on some chests: their paint must not look like skin either.
     bare = np.isin(label, [n for n, name in enumerate(names) if name not in garments])
@@ -348,8 +360,17 @@ def maps(i, base, out):
         known = np.flatnonzero(~bare)[::3]
         far, k = cKDTree(info['P'][known]).query(info['P'][lost], distance_upper_bound=.006, workers=2)
         label[lost[np.isfinite(far)]] = label[known[k[np.isfinite(far)]]]
-    new, dull = colour.copy(), np.zeros(len(texel))
-    free = (np.maximum(mask, sure) < 128) & (metal < 90)
+
+
+def old_dye(g, conf):
+    """The dye of a garment of the body map as the bake shows it, after the lift."""
+    return palette.lifted(palette.linear(g['dye']), g['material'], {**conf, **g})
+
+
+def dye_body(names, conf, info, label, free, colour):
+    """Regrade and wear every garment of the body map on its free texels. Returns the linear colours and the change of roughness."""
+    rule, garments = conf.get('finish', {}), conf['garments']
+    new, dull = colour.copy(), np.zeros(len(colour))
     for n, name in enumerate(names):
         if name not in garments or garments[name]['material'] in ('iron', 'bronze'):
             continue
@@ -358,9 +379,8 @@ def maps(i, base, out):
             continue
         g = garments[name]
         deep = DEPTH.get(g['material'], .72)
-        old = palette.lifted(palette.linear(g['dye']), g['material'], {**conf, **g})
+        old = now = old_dye(g, conf)
         pair = own_pair(rule, name, old)
-        now = old
         if pair:
             old, now = map(palette.linear, pair)
             new[at] = regrade(new[at] / deep, old, now) * deep
@@ -368,6 +388,49 @@ def maps(i, base, out):
         if marks:
             done, worn, rough = wear(info['P'][at], info['N'][at], new[at] / deep, marks, now)
             new[at], dull[at] = done * deep, rough + .10 * np.maximum(worn, 0.)
+    return new, dull
+
+
+def dye_brow(names, conf, info, F, skin):
+    """Regrade the brow of a hat or scarf that lies in the face map. Returns the texels in a row and how many of them are cloth."""
+    from PIL import Image
+    rule, garments = conf.get('finish', {}), conf['garments']
+    wide = F.shape[0]
+    where = padded(info['face_label'], info['face_texel'], int(info['face_size']))
+    where = np.asarray(Image.fromarray(where.astype('i4'), 'I').resize((wide, wide), Image.NEAREST)).ravel()
+    red = np.asarray(skin.convert('RGB').resize((wide, wide), Image.BILINEAR)).reshape(-1, 3)
+    line, many = F.reshape(-1, 3).copy(), 0
+    for name in names:
+        at = np.flatnonzero((where == names.index(name)) & (red.max(1) < 6)) if name in garments else ()
+        if len(at):
+            g = garments[name]
+            deep = DEPTH.get(g['material'], .72)
+            pair = own_pair(rule, name, old_dye(g, conf))
+            if not pair or g['material'] in ('iron', 'bronze', 'timber'):
+                continue
+            old, now = map(palette.linear, pair)
+            line[at] = np.rint(palette_srgb(regrade(palette_linear(line[at]) / deep, old, now) * deep) * 255.)
+            many += len(at)
+    return line, many
+
+
+def maps(i, base, out):
+    from PIL import Image
+    p, conf = core.person(i), core.settings(i, 'surface')
+    garments = conf['garments']
+    read = lambda tag, face=False: Image.open(base / core.map_path(p, tag, face).name)
+    first, orm = read('D'), read('ORM')
+    size = first.width
+    D, O = np.asarray(first.convert('RGB')), np.asarray(orm.convert('RGB'))
+    info = labels(i, size)
+    names, label, texel = [str(n) for n in info['names']], info['label'].astype('i'), info['texel']
+    mask = np.asarray(read('MSK').convert('RGB').resize((size, size), Image.BILINEAR)).reshape(-1, 3)[texel].max(1)
+    sure = np.asarray(read('MSK').convert('RGB').resize((size, size), Image.NEAREST)).reshape(-1, 3)[texel].max(1)
+    metal = O.reshape(-1, 3)[texel, 2]
+    colour = palette_linear(D.reshape(-1, 3)[texel])
+    claim_slivers(names, garments, info, label, mask, colour)
+    free = (np.maximum(mask, sure) < 128) & (metal < 90)
+    new, dull = dye_body(names, conf, info, label, free, colour)
     out.mkdir(parents=True, exist_ok=True)
     moved = np.zeros(len(texel), bool)
     moved[(np.abs(new - colour).max(1) > 1e-6)] = True
@@ -381,25 +444,9 @@ def maps(i, base, out):
     level[polished, 1] = np.clip(level[polished, 1] + dull[polished] * 255., 40, 248).astype('u1')
     put(orm, O, level, polished, texel, size, out / core.map_path(p, 'ORM').name)
     report = [f'{i:02d} D: {moved.sum() / len(texel):.1%} of the body moved, ORM {polished.sum() / len(texel):.1%}']
-    # The brow of a hat or scarf that lies in the face map.
     face = read('D', True)
     F = np.asarray(face.convert('RGB'))
-    wide, small = F.shape[0], int(info['face_size'])
-    where = padded(info['face_label'], info['face_texel'], small)
-    where = np.asarray(Image.fromarray(where.astype('i4'), 'I').resize((wide, wide), Image.NEAREST)).ravel()
-    red = np.asarray(read('MSK', True).convert('RGB').resize((wide, wide), Image.BILINEAR)).reshape(-1, 3)
-    line, many = F.reshape(-1, 3).copy(), 0
-    for name in names:
-        at = np.flatnonzero((where == names.index(name)) & (red.max(1) < 6)) if name in garments else ()
-        if len(at):
-            g = garments[name]
-            deep = DEPTH.get(g['material'], .72)
-            pair = own_pair(rule, name, palette.lifted(palette.linear(g['dye']), g['material'], {**conf, **g}))
-            if not pair or g['material'] in ('iron', 'bronze', 'timber'):
-                continue
-            old, now = map(palette.linear, pair)
-            line[at] = np.rint(palette_srgb(regrade(palette_linear(line[at]) / deep, old, now) * deep) * 255.)
-            many += len(at)
+    line, many = dye_brow(names, conf, info, F, read('MSK', True))
     keep = np.asarray(face).copy()
     keep[..., :3] = line.reshape(F.shape)
     Image.fromarray(keep, face.mode).save(out / core.map_path(p, 'D', True).name, compress_level=3) if many else \

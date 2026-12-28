@@ -170,31 +170,15 @@ def change(number, path, whole=False):
     print(f'HAIR {number:02d} {moved} locks come out from under the cloth, {int(gone.sum())} left out', flush=True)
 
 
-def lay(ctx, data):
-    """Lay the hair again from a changed list, on the same way as hair.apply."""
-    import bpy
-    import hair
-    obj = ctx.object('Hair')
-    old, new = obj.data, hair.mesh_of(ctx, data, 0, ctx.name('Hair')+'_new')
-    obj.vertex_groups.clear()
-    for group in new.vertex_groups:
-        obj.vertex_groups.new(name=group.name)
-    obj.data = new.data
-    bpy.data.objects.remove(new, do_unlink=True)
-    name = old.name
-    bpy.data.meshes.remove(old)
-    obj.data.name = name
-    hair.follow(ctx, obj)
-
-
 def under_cloth(ctx, *more):
     """Change the groom file when it is a fresh solve, and lay the hair from it."""
     import hair
+    import hair_refit
     path = hair.GROOM / f'{ctx.p.i:02d}.npz'
     subprocess.run([str(hair.PYTHON), '-B', str(HERE), str(ctx.p.i), str(path), *more], check=True)
     with np.load(path) as f:
         data = {k: f[k] for k in f.files}
-    lay(ctx, data)
+    hair_refit.lay(ctx, data)
 
 
 def apply(ctx):

@@ -1,6 +1,7 @@
 """Small corrections to a solved groom that one person needs. For cast/<NN>/hair.py.
 
 lay_again(ctx, change)      corrects the groom file and lays the hair again from it. Runs in Blender.
+lay(ctx, data)              only lays the hair again, from a groom that is in the file already. Runs in Blender.
 rewrite(path, change)       only the file.
 moved(data, moves, ...)     moves single rows of cards, told by the place of their root and their number of rows.
 
@@ -51,14 +52,10 @@ def rewrite(path, change):
     return data
 
 
-def lay_again(ctx, change):
-    """Correct the groom file and lay the hair again from it, on the same way as before, so nothing of the old list is left over.
-    The new groom, or None when it needed nothing."""
+def lay(ctx, data):
+    """Lay the hair again from a changed groom, on the same way as hair.apply, so nothing of the old list is left over."""
     import bpy
     import hair
-    data = rewrite(hair.GROOM / f'{ctx.p.i:02d}.npz', change)
-    if data is None:
-        return None
     obj = ctx.object('Hair')
     old, new = obj.data, hair.mesh_of(ctx, data, 0, ctx.name('Hair')+'_new')
     obj.vertex_groups.clear()
@@ -70,6 +67,14 @@ def lay_again(ctx, change):
     bpy.data.meshes.remove(old)
     obj.data.name = name
     hair.follow(ctx, obj)
+
+
+def lay_again(ctx, change):
+    """Correct the groom file and lay the hair again from it. The new groom, or None when it needed nothing."""
+    import hair
+    data = rewrite(hair.GROOM / f'{ctx.p.i:02d}.npz', change)
+    if data is not None:
+        lay(ctx, data)
     return data
 
 
