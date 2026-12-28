@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import importlib
+import math
 import sys
 import unittest
 from pathlib import Path
@@ -85,12 +86,20 @@ class AssembleWave2Tests(unittest.TestCase):
         self.assertFalse(mod.in_title_frustum((-60000.0, 4000.0, 0.0), (-58000.0, 6000.0, 2000.0), cams))
         # Directly ahead of camera: inside frustum.
         self.assertTrue(mod.in_title_frustum((-10000.0, 4000.0, 0.0), (-9000.0, 5000.0, 1200.0), cams))
-        self.assertEqual(mod.TITLE_FRUSTUM_HFOV_DEG, 78.0)
-        self.assertEqual(mod.TITLE_FRUSTUM_VFOV_DEG, 50.0)
+        # Derived from supported desktop aspect bounds [1.55, 2.45] (21:9 ultrawide + 16:10) with margin.
+        base_hfov_rad = math.radians(mod.TITLE_CAMERA_BASE_FOV_DEG)
+        base_vfov_rad = 2.0 * math.atan(math.tan(0.5 * base_hfov_rad) / (16.0 / 9.0))
+        required_21x9_hfov_deg = math.degrees(2.0 * math.atan(math.tan(0.5 * base_vfov_rad) * mod.MAX_SUPPORTED_ASPECT))
+        required_16x10_vfov_deg = math.degrees(2.0 * math.atan(math.tan(0.5 * base_hfov_rad) / mod.MIN_SUPPORTED_ASPECT))
+        self.assertGreater(mod.TITLE_FRUSTUM_HFOV_DEG, required_21x9_hfov_deg)
+        self.assertGreater(mod.TITLE_FRUSTUM_VFOV_DEG, required_16x10_vfov_deg)
+        self.assertGreaterEqual(mod.OCCLUDER_GRID_W, 590)
         self.assertEqual(mod.TITLE_FRUSTUM_MARGIN_CM, 300.0)
         self.assertEqual(mod.DETAIL_CULL_MARGIN_CM, 200.0)
-        # Tall tower strictly outside right (+Y, south) edge of frustum casts a 09:00 AM shadow toward (-X, -Y) into view.
-        lo, hi = (-15000.0, 36000.0, 0.0), (-14000.0, 37000.0, 18000.0)
+        # Ultrawide 21:9 edge placement (~44 deg off-axis from Title camera): strictly inside 96-deg frustum.
+        self.assertTrue(mod.in_title_frustum((-15500.0, 14300.0, 400.0), (-15300.0, 14500.0, 700.0), cams, cast_shadow=False))
+        # Tall tower strictly outside right (+Y, south) edge of 96-deg frustum casts a 09:00 AM shadow toward (-X, -Y) into view.
+        lo, hi = (-15000.0, 45000.0, 0.0), (-14000.0, 46000.0, 22000.0)
         self.assertFalse(mod.in_title_frustum(lo, hi, cams, cast_shadow=False))
         self.assertTrue(mod.in_title_frustum(lo, hi, cams, cast_shadow=True))
 
@@ -122,6 +131,16 @@ class AssembleWave2Tests(unittest.TestCase):
         for grp, mesh in (("Bridges", "SM_Bridge"), ("Vista", "SM_Vista")):
             row = {"group": grp, "mesh": mesh, "at": [-5000.0, 5000.0, 500.0], "yaw": 0.0}
             self.assertFalse(mod.is_detail_placement(row, stock[mesh], self.seg, view))
+        # Offscreen tall shadow caster whose 09:00 AM shadow enters the Title view must NOT be falsely screen-occluded.
+        shadow_wall_info = {"group": "Walls", "min": [-2.0, -2.0, 0.0], "max": [2.0, 2.0, 220.0], "slots": []}
+        shadow_wall = {"group": "Walls", "mesh": "SM_TallShadowWall", "at": [-14500.0, 45500.0, 0.0], "yaw": 0.0}
+        self.assertFalse(mod._in_title_frustum_direct(*mod._world_aabb(shadow_wall, shadow_wall_info), view.cams))
+        self.assertTrue(mod._shadow_in_title_frustum(*mod._world_aabb(shadow_wall, shadow_wall_info), view.cams))
+        self.assertFalse(mod.is_detail_placement(shadow_wall, shadow_wall_info, self.seg, view))
+        # Non-zero pitch/roll placements fall back safely to conservative AABB occlusion rather than yaw-only FBX transforms.
+        tilted_hidden = {"group": "Houses", "mesh": "SM_HiddenHouse", "at": [-5000.0, 5000.0, 500.0],
+                         "yaw": 0.0, "pitch": 15.0, "roll": 5.0}
+        self.assertTrue(mod.is_detail_placement(tilted_hidden, stock["SM_HiddenHouse"], self.seg, view))
 
     def test_door_classification_frustum_backfacing_and_occlusion(self):
         mod = self.mod

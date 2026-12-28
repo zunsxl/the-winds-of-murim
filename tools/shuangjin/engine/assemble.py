@@ -35,12 +35,18 @@ COMPONENTS_PER_OWNER_DETAIL = 16
 DETAIL_CULL_MARGIN_CM = 200.0  # 2 m safety margin beyond GPU EndCullDistance across the Title camera drift segment.
 DEFAULT_TITLE_SEGMENT = ((-25500.0, 4700.0, 650.0), (-23300.0, 8100.0, 900.0))
 DEFAULT_TITLE_TARGET = (-7500.0, 4300.0, 1300.0)
-TITLE_FRUSTUM_HFOV_DEG = 78.0  # Conservative 78x50 FOV covers 16:9 (75x47) across all 5 drift samples with margin.
-TITLE_FRUSTUM_VFOV_DEG = 50.0
+MAX_SUPPORTED_ASPECT = 2.45  # Matches UMurimUserSettings::IsSupportedDesktopAspect upper bound (21:9 ultrawide).
+MIN_SUPPORTED_ASPECT = 1.55  # Matches UMurimUserSettings::IsSupportedDesktopAspect lower bound (16:10).
+TITLE_CAMERA_BASE_FOV_DEG = 75.0
+# Derive conservative Title FOVs across all supported aspects [1.55, 2.45]:
+# - Under UE's default MaintainYFOV (BaseEngine.ini), 75 deg at 16:9 widens to 93.2 deg HFOV at 2.45 -> use 96 deg.
+# - Under MaintainXFOV at 1.55 aspect, 75 deg HFOV opens to 52.9 deg VFOV -> use 54 deg.
+TITLE_FRUSTUM_HFOV_DEG = 96.0
+TITLE_FRUSTUM_VFOV_DEG = 54.0
 TITLE_FRUSTUM_MARGIN_CM = 300.0  # 3 m bounding-sphere safety margin outside the frustum.
 TITLE_SUN_DIR = (0.5566, 0.6167, 0.5566)  # 09:00 AM Spring Day 1 sun direction (toward sun) from MurimWeatherSeasonModel.
 TITLE_SHADOW_REACH_CM = 40000.0  # Directional shadow projection reach for frustum shadow retention.
-OCCLUDER_GRID_W, OCCLUDER_GRID_H = 480, 300
+OCCLUDER_GRID_W, OCCLUDER_GRID_H = 600, 324
 OCCLUDER_TERRAIN_CELL_M = 4.0
 OCCLUDER_CANDIDATE_XY_CM = 100.0
 OCCLUDER_CANDIDATE_Z_CM = 80.0
@@ -270,20 +276,30 @@ def _sphere_in_frustum(center, radius, cam):
     return abs(y) - radius * cam["inv_cos_v"] <= z * cam["tan_v"]
 
 
-def in_title_frustum(lo, hi, cams, margin_cm=TITLE_FRUSTUM_MARGIN_CM, cast_shadow=True):
-    """True if expanded bounding sphere or its 09:00 AM ground shadow intersects any Title frustum."""
+def _in_title_frustum_direct(lo, hi, cams, margin_cm=TITLE_FRUSTUM_MARGIN_CM):
     cx, cy, cz = 0.5 * (lo[0] + hi[0]), 0.5 * (lo[1] + hi[1]), 0.5 * (lo[2] + hi[2])
     radius = 0.5 * math.dist(lo, hi) + margin_cm
-    if any(_sphere_in_frustum((cx, cy, cz), radius, cam) for cam in cams):
-        return True
-    if not cast_shadow or hi[2] <= 100.0:
+    return any(_sphere_in_frustum((cx, cy, cz), radius, cam) for cam in cams)
+
+
+def _shadow_in_title_frustum(lo, hi, cams, margin_cm=TITLE_FRUSTUM_MARGIN_CM):
+    if hi[2] <= 100.0:
         return False
+    cx, cy, cz = 0.5 * (lo[0] + hi[0]), 0.5 * (lo[1] + hi[1]), 0.5 * (lo[2] + hi[2])
+    radius = 0.5 * math.dist(lo, hi) + margin_cm
     t_max = min(TITLE_SHADOW_REACH_CM, hi[2] / TITLE_SUN_DIR[2])
     sx = cx - t_max * TITLE_SUN_DIR[0]
     sy = cy - t_max * TITLE_SUN_DIR[1]
     sz = max(0.0, cz - t_max * TITLE_SUN_DIR[2])
     mid = (0.5 * (cx + sx), 0.5 * (cy + sy), 0.5 * (cz + sz))
     return any(_sphere_in_frustum(mid, radius + 0.5 * t_max, cam) for cam in cams)
+
+
+def in_title_frustum(lo, hi, cams, margin_cm=TITLE_FRUSTUM_MARGIN_CM, cast_shadow=True):
+    """True if expanded bounding sphere or its 09:00 AM ground shadow intersects any Title frustum."""
+    if _in_title_frustum_direct(lo, hi, cams, margin_cm=margin_cm):
+        return True
+    return bool(cast_shadow and _shadow_in_title_frustum(lo, hi, cams, margin_cm=margin_cm))
 
 
 def _unpack_fbx_array(data, ppos, allowed):
@@ -654,6 +670,8 @@ class TitleVisibility:
         grp, name = row["group"], row.get("mesh", "")
         if grp in NEVER_OCCLUDE_GROUPS or not self.buffers:
             return False
+        if abs(float(row.get("roll", 0.0))) > 1e-6 or abs(float(row.get("pitch", 0.0))) > 1e-6:
+            return all(buf.aabb_occluded(lo, hi) for buf in self.buffers)
         scale = row.get("scale", 1)
         sx, sy, sz = scale if isinstance(scale, list) else (float(scale),) * 3
         ax, ay, az = row["at"]
@@ -737,8 +755,9 @@ def is_detail_placement(row, info, segment, title_view=None):
     cast_shadow = bool(row.get("shadow", True))
     if grp == "Vista" and name.startswith("SM_FarTree_") and math.hypot(row["at"][0], row["at"][1]) > 20000:
         cast_shadow = False
-    if not in_title_frustum(lo, hi, title_view.cams, cast_shadow=cast_shadow):
-        return True
+    if not _in_title_frustum_direct(lo, hi, title_view.cams):
+        # Retain off-screen shadow casters without screen-space occlusion testing (their AABB is offscreen by definition).
+        return not (cast_shadow and _shadow_in_title_frustum(lo, hi, title_view.cams))
     return title_view.is_placement_occluded(row, info, lo, hi)
 
 

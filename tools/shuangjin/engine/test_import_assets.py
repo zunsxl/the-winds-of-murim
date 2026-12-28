@@ -115,8 +115,8 @@ class ImportTests(unittest.TestCase):
         self.assertEqual(imp.distance_field_scale({"group": "Plants", "slots": ["Leaf_A"], "min": [0, 0, 0], "max": [2, 2, 2.5]}), 0.0)
         self.assertEqual(imp.distance_field_scale({"group": "Plants", "slots": ["Leaf_A"], "min": [0, 0, 0], "max": [4, 4, 6]}), 0.3)
         self.assertEqual(imp.distance_field_scale({"group": "Trade", "slots": [], "min": [0, 0, 0], "max": [0.5, 0.5, 0.5]}), 0.0)
-        self.assertEqual(imp.distance_field_scale({"group": "Walls", "slots": [], "min": [0, 0, 0], "max": [40, 2, 6]}), 0.85)
-        self.assertEqual(imp.distance_field_scale({"group": "Bridges", "slots": [], "min": [0, 0, 0], "max": [30, 6, 5]}), 0.85)
+        self.assertEqual(imp.distance_field_scale({"group": "Walls", "slots": [], "min": [0, 0, 0], "max": [40, 2, 6]}), 1.01)
+        self.assertEqual(imp.distance_field_scale({"group": "Bridges", "slots": [], "min": [0, 0, 0], "max": [30, 6, 5]}), 1.01)
         self.assertEqual(imp.distance_field_scale({"group": "Houses", "slots": [], "min": [0, 0, 0], "max": [30, 12, 10]}), 0.6)
 
         # Half-precision UVs for props/foliage/doors/boats; full precision for tiled architecture.

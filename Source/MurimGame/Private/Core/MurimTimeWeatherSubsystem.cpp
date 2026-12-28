@@ -2572,6 +2572,7 @@ void UMurimTimeWeatherSubsystem::RegisterShelterVolume(AMurimInteriorShelterVolu
 	}
 	CachedShelterVolumeKeys.Add(Key);
 	CachedShelterVolumes.Add(FCachedShelterVolumeEntry{Volume, Bounds});
+	bHasCheckedCameraShelter = false;
 }
 
 void UMurimTimeWeatherSubsystem::UnregisterShelterVolume(AMurimInteriorShelterVolume* Volume)
@@ -2582,7 +2583,24 @@ void UMurimTimeWeatherSubsystem::UnregisterShelterVolume(AMurimInteriorShelterVo
 	}
 	CachedShelterVolumes.RemoveAll([Volume](const FCachedShelterVolumeEntry& Entry)
 	                               { return !Entry.Volume.IsValid() || Entry.Volume.Get() == Volume; });
+	bHasCheckedCameraShelter = false;
 }
+
+#if !UE_BUILD_SHIPPING
+void UMurimTimeWeatherSubsystem::ResetShelterDataForDeferredTest()
+{
+	if (PendingShelterBuild.IsValid())
+	{
+		PendingShelterBuild.Wait();
+		PendingShelterBuild.Reset();
+	}
+	bShelterDataReady = false;
+	ShelterGrid = FMurimShelterGrid();
+	ShelterRoofBoxArray.Reset();
+	OpenAirBuildingIds.Reset();
+	ShelterBoundsMinMaxCm = FVector4f(0.0f, 0.0f, 0.0f, 0.0f);
+}
+#endif
 
 void UMurimTimeWeatherSubsystem::RegisterBerthActor(AMurimBerthActor* Berth)
 {

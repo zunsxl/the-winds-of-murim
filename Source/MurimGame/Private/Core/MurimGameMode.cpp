@@ -21,6 +21,7 @@
 #include "Misc/CommandLine.h"
 #include "Misc/PackageName.h"
 #include "Misc/Parse.h"
+#include "MurimGameModule.h"
 #include "PipelineStateCache.h"
 #include "Settings/MurimUserSettings.h"
 #include "UI/MurimTitleScreenWidget.h"
@@ -29,6 +30,10 @@
 
 namespace
 {
+#if !UE_BUILD_SHIPPING
+bool GForceDetailLoadFailureForTest = false;
+#endif
+
 bool HasPendingStartupPipelines()
 {
 	return PipelineStateCache::NumActivePrecacheRequests() > 0;
@@ -36,10 +41,7 @@ bool HasPendingStartupPipelines()
 
 void ResumeBootGcIfPaused()
 {
-	if (!GIsEditor && !GIsAutomationTesting && GEngine && GEngine->IsGarbageCollectionPaused())
-	{
-		GEngine->ResumeGarbageCollection();
-	}
+	MurimBootGc::ReleasePause();
 }
 } // namespace
 
@@ -250,18 +252,33 @@ void AMurimGameMode::BeginDetailSublevelStream()
 	}
 }
 
-void AMurimGameMode::EnsureDetailSublevelLoaded(UWorld* World)
+bool AMurimGameMode::EnsureDetailSublevelLoaded(UWorld* World)
 {
 	if (!World)
 	{
-		return;
+		return false;
 	}
+	const FString MapPackage = UWorld::RemovePIEPrefix(World->GetOutermost()->GetName());
+	const bool bRequiresDetail = (MapPackage == MurimAssetPaths::CrossingsMap);
+#if !UE_BUILD_SHIPPING
+	if (bRequiresDetail && GForceDetailLoadFailureForTest)
+	{
+		UE_LOG(LogMurimGame, Warning, TEXT("Forced Detail sublevel readiness failure for test on %s"), *MapPackage);
+		return false;
+	}
+#endif
 	TArray<ULevelStreaming*> Sublevels;
 	CollectCrossingsStreamingSublevels(World, Sublevels);
+	if (bRequiresDetail && Sublevels.IsEmpty())
+	{
+		UE_LOG(LogMurimGame, Error, TEXT("Cannot enter LiveCity: required Detail streaming sublevel missing from %s"),
+		       *MapPackage);
+		return false;
+	}
 	bool bNeedFlush = false;
 	for (ULevelStreaming* Streaming : Sublevels)
 	{
-		if (!Streaming->IsLevelVisible())
+		if (!Streaming->IsLevelLoaded() || !Streaming->IsLevelVisible())
 		{
 			Streaming->SetShouldBeLoaded(true);
 			Streaming->SetShouldBeVisible(true);
@@ -272,7 +289,24 @@ void AMurimGameMode::EnsureDetailSublevelLoaded(UWorld* World)
 	{
 		World->FlushLevelStreaming(EFlushLevelStreamingType::Full);
 	}
+	for (const ULevelStreaming* Streaming : Sublevels)
+	{
+		if (!Streaming->IsLevelLoaded() || !Streaming->IsLevelVisible())
+		{
+			UE_LOG(LogMurimGame, Error, TEXT("Detail streaming sublevel '%s' failed to become loaded and visible"),
+			       *Streaming->GetWorldAssetPackageName());
+			return false;
+		}
+	}
+	return true;
 }
+
+#if !UE_BUILD_SHIPPING
+void AMurimGameMode::SetForceDetailLoadFailureForTest(bool bForceFailure)
+{
+	GForceDetailLoadFailureForTest = bForceFailure;
+}
+#endif
 
 void AMurimGameMode::BeginHeroAsyncPreload()
 {
@@ -557,7 +591,12 @@ void AMurimGameMode::StartNewSession()
 
 	if (UWorld* World = GetWorld())
 	{
-		EnsureDetailSublevelLoaded(World);
+		if (!EnsureDetailSublevelLoaded(World))
+		{
+			UE_LOG(LogMurimGame, Error, TEXT("Aborting StartNewSession: Detail sublevel is not ready."));
+			ReturnToTitle();
+			return;
+		}
 		if (UMurimTimeWeatherSubsystem* TimeWeather = World->GetSubsystem<UMurimTimeWeatherSubsystem>())
 		{
 			TimeWeather->StartNewSession(ResolveForcedSeedOverride(GetGameInstance()));

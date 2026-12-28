@@ -66,8 +66,11 @@ public:
 	void ReturnHeroToStart();
 	/** The view in use: hero, free camera or title drift. False before any camera exists. */
 	bool GetViewPose(FMurimViewPose& OutPose) const;
-	/** Synchronously loads and makes visible all Crossings dynamic streaming sublevels if present. */
-	static void EnsureDetailSublevelLoaded(UWorld* World);
+	/** Synchronously loads, flushes, and verifies required Crossings Detail sublevel readiness. Returns false if Crossings Detail fails to become loaded and visible. */
+	static bool EnsureDetailSublevelLoaded(UWorld* World);
+#if !UE_BUILD_SHIPPING
+	static void SetForceDetailLoadFailureForTest(bool bForceFailure);
+#endif
 
 	FOnMurimSessionStateChanged& OnSessionStateChanged() { return SessionStateChangedDelegate; }
 	FOnMurimHudVisibilityChanged& OnHudVisibilityChanged() { return HudVisibilityChangedDelegate; }

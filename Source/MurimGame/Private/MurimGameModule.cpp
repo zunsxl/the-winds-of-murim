@@ -1,4 +1,4 @@
-#include "CoreMinimal.h"
+#include "MurimGameModule.h"
 #include "Core/MurimConstants.h"
 #include "Engine/AssetManager.h"
 #include "Engine/Engine.h"
@@ -15,6 +15,8 @@
 
 namespace
 {
+bool GBootGcPauseOwned = false;
+
 bool IsPackagedRenderableBoot()
 {
 	return !GIsEditor && !IsRunningCommandlet() && !GIsAutomationTesting && FApp::CanEverRender();
@@ -62,6 +64,39 @@ void CollectTitleBootPreloadPaths(TArray<FSoftObjectPath>& OutPaths)
 }
 } // namespace
 
+namespace MurimBootGc
+{
+bool AcquirePause()
+{
+	if (!IsInGameThread() || GBootGcPauseOwned || !GEngine || GEngine->IsGarbageCollectionPaused())
+	{
+		return false;
+	}
+	GEngine->PauseGarbageCollection();
+	GBootGcPauseOwned = true;
+	return true;
+}
+
+bool ReleasePause()
+{
+	if (!IsInGameThread() || !GBootGcPauseOwned)
+	{
+		return false;
+	}
+	GBootGcPauseOwned = false;
+	if (GEngine && GEngine->IsGarbageCollectionPaused())
+	{
+		GEngine->ResumeGarbageCollection();
+	}
+	return true;
+}
+
+bool IsPauseOwned()
+{
+	return IsInGameThread() && GBootGcPauseOwned;
+}
+} // namespace MurimBootGc
+
 class FMurimGameModule : public FDefaultGameModuleImpl
 {
 public:
@@ -95,14 +130,7 @@ public:
 			BootPreloadHandle->CancelHandle();
 			BootPreloadHandle.Reset();
 		}
-		if (bPausedBootGc)
-		{
-			bPausedBootGc = false;
-			if (GEngine && GEngine->IsGarbageCollectionPaused())
-			{
-				GEngine->ResumeGarbageCollection();
-			}
-		}
+		MurimBootGc::ReleasePause();
 		FDefaultGameModuleImpl::ShutdownModule();
 	}
 
@@ -140,18 +168,13 @@ private:
 		}
 
 		// Skip redundant synchronous CollectGarbage + FlushRenderingCommands in UEngine::LoadMap() when
-		// transitioning off the empty boot world (/Temp/Untitled_0); resumed in AMurimGameMode::BeginPipelineHold/LiftLoadingCover.
-		if (GEngine && !GEngine->IsGarbageCollectionPaused())
-		{
-			GEngine->PauseGarbageCollection();
-			bPausedBootGc = true;
-		}
+		// transitioning off the empty boot world (/Temp/Untitled_0); resumed cleanly via MurimBootGc::ReleasePause().
+		MurimBootGc::AcquirePause();
 	}
 
 	FDelegateHandle PostEngineInitHandle;
 	FDelegateHandle EngineLoopInitCompleteHandle;
 	TSharedPtr<FStreamableHandle> BootPreloadHandle;
-	bool bPausedBootGc = false;
 };
 
 IMPLEMENT_PRIMARY_GAME_MODULE(FMurimGameModule, MurimGame, "MurimGame");

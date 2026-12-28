@@ -143,16 +143,30 @@ public:
 	}
 	const TArray<FVector4f>& GetShelterRoofBoxesFloat4() const
 	{
+		if (!bShelterDataReady)
+		{
+			const_cast<UMurimTimeWeatherSubsystem*>(this)->EnsureShelterDataReady();
+		}
 		return ShelterRoofBoxArray;
 	}
 	const TArray<int32>& GetShelterCellOffsets() const
 	{
+		if (!bShelterDataReady)
+		{
+			const_cast<UMurimTimeWeatherSubsystem*>(this)->EnsureShelterDataReady();
+		}
 		return ShelterGrid.GetCells();
 	}
 	const TArray<int32>& GetShelterBoxIndices() const
 	{
+		if (!bShelterDataReady)
+		{
+			const_cast<UMurimTimeWeatherSubsystem*>(this)->EnsureShelterDataReady();
+		}
 		return ShelterGrid.GetIndices();
 	}
+	/** Test seam: clears shelter readiness so automation can exercise BeginAsyncShelterGridPreload() and teardown. */
+	void ResetShelterDataForDeferredTest();
 	int32 GetRegisteredBerthCount() const
 	{
 		return CachedBerths.Num();
