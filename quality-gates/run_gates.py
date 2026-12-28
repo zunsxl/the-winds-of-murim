@@ -193,6 +193,10 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--no-merge-check", action="store_true", help="Skip git merge-tree mergeability preflight in repo-hygiene")
     parser.add_argument("--dry-run", action="store_true", help="Select impacted test suites in test-impact without executing them")
     parser.add_argument("--test-timeout", type=int, default=60, help="Per-suite timeout in seconds for test-impact (default: 60)")
+    parser.add_argument("--tier", choices=("pr", "nightly"), default="pr", help="Test routing tier for test-impact (default: pr)")
+    parser.add_argument("--coverage", action="store_true", help="Collect report-only coverage.py metrics in test-impact (Nightly)")
+    parser.add_argument("--coverage-out", default=None, type=Path, help="Output directory for report-only coverage summary files")
+    parser.add_argument("--coverage-config", default=None, type=Path, help="Optional .coveragerc path for test-impact coverage")
     parser.add_argument("--run-tools", action="store_true", help="Run clang-format --dry-run --Werror in code-quality")
     parser.add_argument("--run-tests", action="store_true", help="Run focused tests (tools/verify-all.sh or UE Automation via UE_EDITOR_CMD) in correctness-maintainability")
     parser.add_argument("--suite", default=None, help="Focused suite name when using --run-tests with tools/verify-all.sh")
@@ -565,9 +569,19 @@ def _dispatch_gate(
         return _get_gate_fn("run_repo_hygiene_gate")(**scope, check_mergeability=not args.no_merge_check, ctx=ctx)
 
     if gate_name == "test-impact":
-        workers = {"max_workers": explicit_jobs} if explicit_jobs > 0 else {}
+        ti_extra: Dict[str, Any] = {}
+        if explicit_jobs > 0:
+            ti_extra["max_workers"] = explicit_jobs
+        if getattr(args, "tier", "pr") != "pr":
+            ti_extra["tier"] = args.tier
+        if getattr(args, "coverage", False) or getattr(args, "coverage_out", None) is not None:
+            ti_extra["coverage_enabled"] = True
+            if args.coverage_out is not None:
+                ti_extra["coverage_out"] = _resolve_opt(args.coverage_out)
+            if getattr(args, "coverage_config", None) is not None:
+                ti_extra["coverage_config"] = _resolve_opt(args.coverage_config)
         return _get_gate_fn("run_test_impact_gate")(
-            **scope, timeout_sec=args.test_timeout, dry_run=args.dry_run, ctx=ctx, **workers
+            **scope, timeout_sec=args.test_timeout, dry_run=args.dry_run, ctx=ctx, **ti_extra
         )
 
     if gate_name == "security-privacy":
