@@ -16,21 +16,33 @@ RECEIPT = "Saved/Crossings/editor_build.json"
 BUILD = "run tools/shuangjin/engine/build_cpp.py"
 
 
-def source_digest(root=ROOT) -> str:
-    """Compact path-to-SHA map of Source, including untracked files. Line endings do not count."""
-    hashes = {}
-    for path in (root / "Source").rglob("*"):
-        if path.is_file():
-            content = path.read_bytes().replace(b"\r\n", b"\n")
-            hashes[path.relative_to(root).as_posix()] = hashlib.sha256(content).hexdigest()
+def source_file_hashes(root=ROOT) -> dict[str, str]:
+    """Per-file SHA-256 map of Source, including untracked files. Line endings do not count."""
+    root_path = Path(root)
+    hashes: dict[str, str] = {}
+    source_dir = root_path / "Source"
+    if source_dir.is_dir():
+        for path in sorted(source_dir.rglob("*")):
+            if path.is_file():
+                content = path.read_bytes().replace(b"\r\n", b"\n")
+                hashes[path.relative_to(root_path).as_posix()] = hashlib.sha256(content).hexdigest()
     if not hashes:
         raise ValueError("missing project Source files")
+    return hashes
+
+
+def _digest_from_hashes(hashes: dict[str, str]) -> str:
     return hashlib.sha256(json.dumps(hashes, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+
+
+def source_digest(root=ROOT) -> str:
+    """Compact path-to-SHA map of Source, including untracked files. Line endings do not count."""
+    return _digest_from_hashes(source_file_hashes(root))
 
 
 def game_modules(root=ROOT) -> str:
     """One hash over every project module the build lists. The clock, weather and camera models live in MurimCore."""
-    folder = root / "Binaries/Win64"
+    folder = Path(root) / "Binaries/Win64"
     try:
         listed = json.loads((folder / "UnrealEditor.modules").read_text(encoding="utf-8"))["Modules"]
         hashes = {name: hashlib.sha256((folder / file).read_bytes()).hexdigest() for name, file in listed.items()}
@@ -43,9 +55,35 @@ def game_modules(root=ROOT) -> str:
 
 def identity(root=ROOT) -> dict:
     """The compiler's inputs and its result. The project file lists the modules and plugins."""
-    project = (root / "TheWindsOfMurim.uproject").read_bytes().replace(b"\r\n", b"\n")
-    return dict(sourceSha256=source_digest(root), projectSha256=hashlib.sha256(project).hexdigest(),
-                modulesSha256=game_modules(root))
+    root_path = Path(root)
+    files = source_file_hashes(root_path)
+    project = (root_path / "TheWindsOfMurim.uproject").read_bytes().replace(b"\r\n", b"\n")
+    return dict(sourceSha256=_digest_from_hashes(files), projectSha256=hashlib.sha256(project).hexdigest(),
+                modulesSha256=game_modules(root_path), sourceFiles=files)
+
+
+def changed_source_files(root=ROOT, receipt_path=None) -> list[Path]:
+    """Existing Source/ files whose content hash differs from the previous receipt (or is new)."""
+    root_path = Path(root)
+    if receipt_path is None:
+        primary = root_path / RECEIPT
+        target = primary if primary.is_file() else primary.with_name("editor_build_last.json")
+    else:
+        target = Path(receipt_path)
+    try:
+        receipt = json.loads(target.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    if not isinstance(receipt, dict):
+        return []
+    previous = receipt.get("sourceFiles")
+    if not isinstance(previous, dict):
+        return []
+    try:
+        current = source_file_hashes(root_path)
+    except ValueError:
+        return []
+    return [root_path / rel for rel, digest in sorted(current.items()) if previous.get(rel) != digest]
 
 
 def stale(root=ROOT) -> str:

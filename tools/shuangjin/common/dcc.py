@@ -12,6 +12,7 @@ Never wrap this in a shell timeout.
 """
 from __future__ import annotations
 
+import contextlib
 import ctypes
 from ctypes import wintypes
 import json
@@ -94,6 +95,31 @@ def host_tool_limit(hostname: str | None = None, root: Path | None = None) -> in
 def host_slots_dir() -> Path:
     override = os.environ.get("TWOM_DCC_SLOTS_DIR", "").strip()
     return Path(override) if override else (Path.home() / ".t3" / "murim-dcc-slots")
+
+
+def resolve_ddc_dir(env: dict[str, str] | None = None, root: Path | None = None) -> Path:
+    """Resolve the shared Unreal Derived Data Cache directory with deterministic fallback."""
+    for key, value in os.environ.items():
+        if key.casefold() == "ue-localdatacachepath" and value.strip():
+            return Path(value.strip()).expanduser()
+
+    raw_override = os.environ.get("TWOM_UE_DDC_DIR", "").strip()
+    if not raw_override and env:
+        raw_override = str(env.get("TWOM_UE_DDC_DIR", "")).strip()
+    if raw_override:
+        return Path(raw_override).expanduser()
+
+    cfg_path = (root or ROOT) / ".agents" / "orchestrator.json"
+    if cfg_path.is_file():
+        try:
+            cfg = json.loads(cfg_path.read_text(encoding="utf-8"))
+            ddc_cfg = ((cfg.get("verificationPipeline") or {}).get("cache") or {}).get("ddcDir")
+            if isinstance(ddc_cfg, str) and ddc_cfg.strip():
+                return Path(ddc_cfg.strip()).expanduser()
+        except (OSError, ValueError, TypeError, AttributeError):
+            pass
+
+    return Path.home() / ".t3" / "murim-ue-ddc"
 
 
 if os.name == "nt":
@@ -444,8 +470,15 @@ def main(argv: list[str]) -> int:
         print("[dcc] UE_EDITOR_CMD is not configured in .env.local or environment", file=sys.stderr)
         return 2
     cmd = [ue_bin, str(ROOT / "TheWindsOfMurim.uproject"), *argv[1:]]
-    if env.get("TWOM_UE_DDC_DIR"):
-        run_env["UE-LocalDataCachePath"] = env["TWOM_UE_DDC_DIR"].replace("/", "\\")
+    ddc_path = resolve_ddc_dir(env, ROOT)
+    with contextlib.suppress(OSError):
+        ddc_path.mkdir(parents=True, exist_ok=True)
+    existing_ddc = next((k for k in run_env if k.casefold() == "ue-localdatacachepath" and run_env[k].strip()), None)
+    if existing_ddc is None:
+        for stale_key in [k for k in run_env if k.casefold() == "ue-localdatacachepath"]:
+            run_env.pop(stale_key, None)
+        ddc_str = str(ddc_path)
+        run_env["UE-LocalDataCachePath"] = ddc_str.replace("/", "\\") if os.name == "nt" else ddc_str
     # Lock the checkout first so build_cpp.py/package.py and same-checkout UE runs never collide
     # while holding a machine-wide slot, then claim a host-wide concurrency slot.
     with Lock(), HostSlot(kind="ue"):
