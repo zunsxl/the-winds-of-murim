@@ -204,6 +204,7 @@ IMPACT_RULES: Tuple[Tuple[Tuple[str, ...], Tuple[str, ...], Tuple[str, ...]], ..
             ".agents/skills/release-pipeline/",
             ".claude/skills/release-pipeline/",
             ".github/workflows/pr-quality-gates.yml",
+            ".github/workflows/pr-conflict-trigger.yml",
         ),
         RELEASE_PIPELINE_TARGETS,
         (),

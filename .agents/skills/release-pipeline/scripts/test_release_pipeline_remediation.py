@@ -332,6 +332,66 @@ class RemediationTest(FlowCase):
         self.run_flow("prepare", *lease, code=2)
         self.assertEqual(self.github.head(self.github.prs[5]), sha)
 
+    def test_conflict_first_resolves_and_pushes_before_running_gates(self) -> None:
+        sha = self.push_change({"tools/calc.py": GOOD_CODE + "\nPR = 1\n", "tools/check.py": TUPLE_ASSERT})
+        main_sha = self.move_main({"tools/calc.py": GOOD_CODE + "\nMAIN = 1\n", "docs/note.md": "note\n"})
+        self.github.open_pr(5, BRANCH, mergeable="CONFLICTING")
+        step = self.run_flow("next")
+        self.assertEqual(step["action"], "remediate")
+        token = step["leaseToken"]
+        self.run_flow("attach", "--pr", "5", "--lease-token", token, "--thread-id", "thread-1", "--device", "DESKTOP")
+        plan = self.run_flow("prepare", "--pr", "5", "--lease-token", token, "--head-sha", sha, "--repo", str(self.work))
+        self.assertTrue(plan["conflictOnly"])
+        self.assertEqual(plan["conflicts"], ["tools/calc.py"])
+        self.assertEqual([w["files"] for w in plan["workers"]], [["tools/calc.py"]])
+        self.assertIn("escalation", plan["workers"][0]["title"])
+
+        write(self.work, "tools/calc.py", GOOD_CODE + "\nPR = 1\nMAIN = 1\n")
+        with mock.patch.object(flow, "rerun_gates", side_effect=AssertionError("gates run on GitHub after conflict resolution")):
+            result = self.verify(sha, token)
+        self.assertEqual(result["status"], "gates_needed", result)
+        self.assertEqual(result["conflictsResolved"], ["tools/calc.py"])
+        new_head = result["expectedHeadSha"]
+        self.assertNotEqual(new_head, sha)
+        self.assertEqual(self.github.head(self.github.prs[5]), new_head)
+        self.assertEqual(git(self.origin, "merge-base", new_head, "main"), main_sha)
+        self.assertNotIn(TRAILER, git(self.origin, "log", "-1", "--format=%B", new_head), "findings pass is not spent yet")
+
+        finished = self.finish(sha, token, "resolved")
+        self.assertEqual(finished["outcome"], "resolved")
+        self.assertIn("conflicts resolved", self.github.comments[0][1])
+        self.assertEqual(self.github.statuses[-1]["state"], "success")
+        self.assertIn("resolved:", self.github.statuses[-1]["description"])
+
+        # Now the PR is clean against main and its normal deterministic quality gates catch the lint issue.
+        self.github.prs[5]["mergeable"] = "MERGEABLE"
+        gate_report = self.gate(new_head, "--event", "pull_request", code=1)
+        self.assertEqual(gate_report["result"], "findings")
+        self.assertIn("PY-3", [f["check"] for f in gate_report["findings"]])
+        self.github.add_report(5, gate_report["findings"])
+        next_step = self.run_flow("next")
+        self.assertEqual((next_step["action"], next_step["headSha"]), ("remediate", new_head))
+
+    def test_conflict_first_works_on_another_device_without_gate_artifact(self) -> None:
+        sha = self.push_change({"tools/calc.py": GOOD_CODE + "\nPR = 1\n"})
+        self.move_main({"tools/calc.py": GOOD_CODE + "\nMAIN = 1\n"})
+        self.github.open_pr(5, BRANCH, mergeable="CONFLICTING")
+        step = self.run_flow("next")
+        token = step["leaseToken"]
+        self.run_flow("attach", "--pr", "5", "--lease-token", token, "--thread-id", "t", "--device", "LAPTOP", "--environment-id", "e")
+        self.home = self.config_path
+        self.on_device("laptop")
+
+        plan = self.run_flow("prepare", "--pr", "5", "--lease-token", token, "--head-sha", sha, "--repo", str(self.work))
+        self.assertTrue(plan["conflictOnly"])
+        self.assertEqual(plan["conflicts"], ["tools/calc.py"])
+        write(self.work, "tools/calc.py", GOOD_CODE + "\nPR = 1\nMAIN = 1\n")
+        result = self.verify(sha, token)
+        self.assertEqual(result["status"], "gates_needed")
+        self.assertEqual(self.finish(sha, token, "resolved")["outcome"], "resolved")
+        self.back_home()
+        self.assertEqual(self.run_flow("threads"), {"threads": []})
+
     def test_a_replacement_thread_can_start_after_a_crash_and_the_old_one_is_locked_out(self) -> None:
         self.push_change({"tools/check.py": TUPLE_ASSERT})
         sha, token, _ = self.start_remediation([finding("tools/check.py")])

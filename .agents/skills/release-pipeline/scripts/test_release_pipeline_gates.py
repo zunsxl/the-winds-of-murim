@@ -48,13 +48,15 @@ class GateTest(FlowCase):
         self.assertEqual(report["baseSha"], main_sha)
         self.assertEqual([f["check"] for f in report["findings"]], ["TI-2"], "main's change breaks this PR's test")
 
-    def test_a_conflict_is_a_finding(self) -> None:
-        sha = self.push_change({"tools/calc.py": "PR = 1\n"})
+    def test_a_conflict_skips_deterministic_gates_until_resolved(self) -> None:
+        sha = self.push_change({"tools/calc.py": "PR = 1\n", "tools/check.py": TUPLE_ASSERT})
         self.move_main({"tools/calc.py": "MAIN = 1\n"})
-        report = self.gate(sha, code=1)
+        with mock.patch.object(flow, "run_gates_on_pointers", side_effect=AssertionError("gates must not run before conflicts resolve")):
+            report = self.gate(sha, code=1)
+        self.assertTrue(report["conflictOnly"])
         self.assertEqual(report["conflicts"], ["tools/calc.py"])
-        self.assertEqual([f["check"] for f in report["findings"]].count("CONFLICT"), 1)
-        self.assertFalse([f for f in report["findings"] if "has merge conflicts" in f["message"]])
+        self.assertEqual(report["gates"], [])
+        self.assertEqual([f["check"] for f in report["findings"]], ["CONFLICT"])
 
     def test_the_pipelines_own_push_is_not_checked_twice(self) -> None:
         sha = self.push_change({"tools/check.py": TUPLE_ASSERT}, message=f"fix\n\n{TRAILER}")

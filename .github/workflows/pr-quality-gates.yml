@@ -1,17 +1,18 @@
 name: PR Quality Gates
 
 # Every PR to main is checked here, on GitHub's runners. No T3 thread opens for this.
+# When a PR conflicts with main, pr-conflict-trigger.yml wakes T3 first so an escalation worker
+# resolves the conflicts and pushes before these deterministic gates run.
 # When the gates finish, a signed webhook wakes the T3 dispatcher, which merges a clean PR
-# or opens one remediation thread for findings and conflicts with main. Rules and scripts always come from main, never from the PR.
+# or opens one remediation thread for findings. Rules and scripts always come from main, never from the PR.
 # Runbook: .agents/skills/release-pipeline/SKILL.md
 
 on:
   pull_request:
     branches: [main]
     types: [opened, synchronize, reopened, ready_for_review]
-  # GitHub runs nothing for a PR that conflicts with main. The sweep starts its gates and wakes T3 for PRs
-  # that got stuck. It runs when main moves, on a manual run without a PR number, and on a schedule that
-  # GitHub may delay by an hour or more.
+  # Backstop sweep: wakes T3 for PRs that start conflicting after main moves, starts gates that were
+  # skipped, and re-wakes T3 for stranded PRs. Runs when main moves, on manual dispatch, and on a schedule.
   push:
     branches: [main]
   schedule:
