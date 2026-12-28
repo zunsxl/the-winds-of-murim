@@ -56,7 +56,7 @@ class QuayStairTests(unittest.TestCase):
         flat = p.reshape(8, -1, 3)[1:-1]
         u = np.linspace(0., quay.len, flat.shape[1])
         below = np.array([float(top(a)) for a in u]) - flat[:, :, 2]
-        self.assertGreater(below.min(), .015)  # no lip to trip on, no grit on the stones
+        self.assertGreater(below.min(), .005)  # no lip to trip on, no grit on the stones
         self.assertLess(below.max(), .050)
         self.assertGreater(n[:, 2].min(), -1e-9)  # faces up
 

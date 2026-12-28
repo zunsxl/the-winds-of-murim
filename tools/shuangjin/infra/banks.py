@@ -95,12 +95,12 @@ def haul_quay_top(r, u):
 
 
 def bedding(m, r, top, start, end, seed):
-    """Rammed grit under and behind the quay stones, level with the grit between the pavers. It closes the joints of the
-    stones and the gap behind them, where the paving is cut to its own outline and left a dark wedge under the arris."""
+    """Rammed grit in the joints of the quay stones and banked up behind them, down to the level of the grit between the
+    pavers. The paving is cut to its own outline and left a dark wedge there, so the stones looked like thin sheets."""
     back = .07 - .62  # landward edge of the coping laid in quays()
-    # (landward offset, depth below the stone): over the face, the joint, then a hand past the landward arris. The paved
-    # grit lies 33 mm below the stone and the pavers 17 mm, so the pavers cover this wherever they reach it.
-    line = ((.045, .150), (.045, .030), (-.10, .023), (back + .05, .025), (back - .010, .028), (back - .060, .033), (back - .110, .040), (back - .112, .150))
+    # (landward offset, depth below the stone): over the face, the joint, then a hand past the landward arris. The pavers lie
+    # 17 mm below the stone and their grit 33 mm, so this buries only the pavers' first fingers.
+    line = ((.045, .150), (.045, .024), (-.10, .012), (back + .05, .011), (back - .012, .012), (back - .040, .021), (back - .110, .040), (back - .112, .150))
     u = np.linspace(start, end, max(3, int((end - start) / .16)) + 1)
     p, tone, uv = [], [], []
     for k, (o, d) in enumerate(line):

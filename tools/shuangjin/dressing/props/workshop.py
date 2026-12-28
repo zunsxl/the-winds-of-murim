@@ -570,14 +570,14 @@ def lantern_profile(R, H, n=9, neck=.42):
     return [(R * (neck + (1 - neck) * math.sin(math.pi * (.08 + .84 * k / (n - 1))) ** .7), -H / 2 + H * k / (n - 1)) for k in range(n)]
 
 
-def hoop(m, c, r, thick, n):
-    """A split-cane hoop glued to the paper. Only its outer two faces show, so n sides cost 4n triangles; the grain runs round it."""
+def hoop(m, c, r, thick, n, slot=BAMBOO, color=None):
+    """A split-cane hoop on the paper. Only its outer two faces show, so n sides cost 4n triangles; the grain runs round it."""
     a = 2 * math.pi * np.arange(n) / n
     v = [np.stack([c[0] + q * np.cos(a), c[1] + q * np.sin(a), np.full(n, c[2] + z)], 1) for q, z in ((r - thick * 1.2, -thick), (r + thick * .6, 0), (r - thick * 1.2, thick))]
     f = [(k * n + i, k * n + (i + 1) % n, (k + 1) * n + (i + 1) % n, (k + 1) * n + i) for k in range(2) for i in range(n)]
     step, wide = 2 * math.pi * r / n, 2.06 * thick
     uv = [np.array([[k * wide, i * step], [k * wide, (i + 1) * step], [(k + 1) * wide, (i + 1) * step], [(k + 1) * wide, i * step]]) for k in range(2) for i in range(n)]
-    m.add(np.vstack(v), f, BAMBOO, uvs=uv, color=m.tone)
+    m.add(np.vstack(v), f, slot, uvs=uv, color=m.tone if color is None else color)
 
 
 def lantern_body(m, c, R, H, paper=FL, ribs=9, n=None, bare=False, arc=1.0, hang_h=.14, tassel=None, cap=DARK):
@@ -599,9 +599,12 @@ def lantern_body(m, c, R, H, paper=FL, ribs=9, n=None, bare=False, arc=1.0, hang
             v = [c + (r * math.cos(2 * math.pi * i / n), r * math.sin(2 * math.pi * i / n), z) for r, z in fine for i in range(k + 1)]
             f = [(a * (k + 1) + i, a * (k + 1) + i + 1, (a + 1) * (k + 1) + i + 1, (a + 1) * (k + 1) + i) for a in range(len(fine) - 1) for i in range(k)]
             m.add(v, f + [tuple(reversed(q)) for q in f], PLAIN, color=IN)
-    for r, z in prof:
+    for i, (r, z) in enumerate(prof):
         if fine_round:
-            hoop(m, c + (0, 0, z), r + .001, max(.002, R * .014), n)
+            # Bare cane shows only where it binds the paper to the caps. The hoops between are pasted under the skin: they read
+            # as darker ribs against the flame, and bare cane there would catch the lamp and outshine the paper.
+            end = i in (0, len(prof) - 1)
+            hoop(m, c + (0, 0, z), r + .001, max(.002, R * .014), n, BAMBOO if end else paper, None if end else (.9, *IN[1:]))
         else:
             torus(m, c + (0, 0, z), r + .001, max(.002, R * .014), BAMBOO, n=n, k=3)
     if bare:
