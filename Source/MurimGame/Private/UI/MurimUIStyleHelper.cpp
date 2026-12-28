@@ -363,6 +363,20 @@ namespace
 		}
 		return false;
 	}
+	UFontFace* LoadSiblingFontFace(const FString& PackageName)
+	{
+		const FString SiblingPackage = PackageName + TEXT("_Face");
+		const FString SiblingObjectPath = FString::Printf(
+			TEXT("%s.%s"),
+			*SiblingPackage,
+			*FPackageName::GetLongPackageAssetName(SiblingPackage));
+		const TSoftObjectPtr<UFontFace> SoftFace{FSoftObjectPath(SiblingObjectPath)};
+		if (UFontFace* Loaded = SoftFace.Get())
+		{
+			return Loaded;
+		}
+		return FPackageName::DoesPackageExist(SiblingPackage) ? SoftFace.LoadSynchronous() : nullptr;
+	}
 }
 
 bool UMurimUIStyleHelper::LoadThemeConfig(const FString& OverrideFullPath)
@@ -412,7 +426,9 @@ bool UMurimUIStyleHelper::LoadThemeConfig(const FString& OverrideFullPath)
 void UMurimUIStyleHelper::PreloadThemeAssets()
 {
 	CachedTextures.Reset();
-	CachedDisplayFont = ResolveFontAsset(Theme.DisplayFontPath);
+	// Defer MurimDisplay (4.3 MB CJK face) until first display-font use or post-cover async preload.
+	CachedDisplayFont = nullptr;
+	bDisplayFontResolveAttempted = false;
 	CachedBodyFont = ResolveFontAsset(Theme.BodyFontPath);
 
 	// Preload only Title Screen and Cursor textures at startup; HUD and modal textures load lazily via ResolveTexture().
@@ -437,12 +453,17 @@ UTexture2D* UMurimUIStyleHelper::ResolveTexture(const FString& AssetPath)
 	{
 		return Existing->Get();
 	}
-	const FString PackageName = FPackageName::ObjectPathToPackageName(FString(AssetPath));
-	if (PackageName.IsEmpty() || !FPackageName::DoesPackageExist(PackageName))
+	const TSoftObjectPtr<UTexture2D> SoftTex{FSoftObjectPath(AssetPath)};
+	UTexture2D* Loaded = SoftTex.Get();
+	if (!Loaded)
 	{
-		return nullptr;
+		const FString PackageName = FPackageName::ObjectPathToPackageName(FString(AssetPath));
+		if (PackageName.IsEmpty() || !FPackageName::DoesPackageExist(PackageName))
+		{
+			return nullptr;
+		}
+		Loaded = SoftTex.LoadSynchronous();
 	}
-	UTexture2D* Loaded = TSoftObjectPtr<UTexture2D>(FSoftObjectPath(AssetPath)).LoadSynchronous();
 	if (Loaded)
 	{
 		CachedTextures.Add(AssetPath, Loaded);
@@ -463,9 +484,14 @@ UFont* UMurimUIStyleHelper::ResolveFontAsset(const FString& AssetPath)
 	}
 
 	UFontFace* FaceAsset = nullptr;
-	if (FPackageName::DoesPackageExist(PackageName))
+	const TSoftObjectPtr<UObject> SoftFont{FSoftObjectPath(AssetPath)};
+	UObject* Loaded = SoftFont.Get();
+	if (!Loaded && FPackageName::DoesPackageExist(PackageName))
 	{
-		UObject* Loaded = TSoftObjectPtr<UObject>(FSoftObjectPath(AssetPath)).LoadSynchronous();
+		Loaded = SoftFont.LoadSynchronous();
+	}
+	if (Loaded)
+	{
 		if (UFont* FontAsset = Cast<UFont>(Loaded))
 		{
 			if (HasValidCompositeFont(FontAsset))
@@ -482,15 +508,7 @@ UFont* UMurimUIStyleHelper::ResolveFontAsset(const FString& AssetPath)
 	// Imported UFont assets may be missing or have a null-face CompositeFont; resolve the sibling *_Face UFontFace.
 	if (!FaceAsset)
 	{
-		const FString SiblingPackage = PackageName + TEXT("_Face");
-		if (FPackageName::DoesPackageExist(SiblingPackage))
-		{
-			const FString SiblingObjectPath = FString::Printf(
-				TEXT("%s.%s"),
-				*SiblingPackage,
-				*FPackageName::GetLongPackageAssetName(SiblingPackage));
-			FaceAsset = TSoftObjectPtr<UFontFace>(FSoftObjectPath(SiblingObjectPath)).LoadSynchronous();
-		}
+		FaceAsset = LoadSiblingFontFace(PackageName);
 	}
 
 	if (!HasValidFontFaceData(FaceAsset))
@@ -510,8 +528,21 @@ UFont* UMurimUIStyleHelper::ResolveFontAsset(const FString& AssetPath)
 	return Wrapper;
 }
 
+void UMurimUIStyleHelper::EnsureDisplayFontLoaded()
+{
+	if (!CachedDisplayFont && !bDisplayFontResolveAttempted)
+	{
+		bDisplayFontResolveAttempted = true;
+		CachedDisplayFont = ResolveFontAsset(Theme.DisplayFontPath);
+	}
+}
+
 FSlateFontInfo UMurimUIStyleHelper::BuildDisplayFontInfo(int32 PointSize) const
 {
+	if (!CachedDisplayFont && !bDisplayFontResolveAttempted)
+	{
+		const_cast<UMurimUIStyleHelper*>(this)->EnsureDisplayFontLoaded();
+	}
 	const float ClampedPt = static_cast<float>(FMath::Clamp(PointSize, 10, 72));
 	if (CachedDisplayFont)
 	{

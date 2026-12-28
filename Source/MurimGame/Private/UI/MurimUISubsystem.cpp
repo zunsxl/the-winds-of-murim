@@ -9,10 +9,6 @@
 #include "Engine/GameInstance.h"
 #include "Engine/GameViewportClient.h"
 #include "Engine/World.h"
-#include "Fonts/FontCache.h"
-#include "Framework/Application/SlateApplication.h"
-#include "Misc/App.h"
-#include "Rendering/SlateRenderer.h"
 #include "UI/MurimBaseWidget.h"
 #include "UI/MurimCompassWidget.h"
 #include "UI/MurimCursorWidget.h"
@@ -33,6 +29,14 @@ void SetWidgetShown(UWidget* Widget, bool bVisible, ESlateVisibility ShownVis)
 		Widget->SetVisibility(bVisible ? ShownVis : ESlateVisibility::Collapsed);
 	}
 }
+
+bool IsTitleOnlyVisibilityAlreadyActive(EMurimGameSessionState PrevState, EMurimGameSessionState NewState,
+                                        bool bUnchangedHud, const UMurimTitleScreenWidget* TitleWidget,
+                                        bool bHasOtherWidgets)
+{
+	return PrevState == EMurimGameSessionState::TitleScreen && NewState == EMurimGameSessionState::TitleScreen &&
+	       bUnchangedHud && TitleWidget && TitleWidget->GetVisibility() == ESlateVisibility::Visible && !bHasOtherWidgets;
+}
 } // namespace
 
 bool UMurimUISubsystem::ShouldCreateSubsystem(UObject* Outer) const
@@ -44,16 +48,8 @@ void UMurimUISubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
 	Super::Initialize(Collection);
 
-	// Consume any deferred PreInit font-cache flush (e.g. localization culture init) while the font cache is empty
-	// and RenderThread is idle, preventing a Frame 0 FlushRenderingCommands() stall and double font load.
-	if (!GIsEditor && !GIsAutomationTesting && FApp::CanEverRender() && FSlateApplication::IsInitialized())
-	{
-		if (FSlateRenderer* Renderer = FSlateApplication::Get().GetRenderer())
-		{
-			Renderer->GetFontCache()->ConditionalFlushCache();
-		}
-	}
-
+	// The PreInit culture-change FontCache flush is consumed before LoadMap in FMurimGameModule::HandlePostEngineInit()
+	// while the RenderThread is idle, avoiding a late FlushRenderingCommands() stall here.
 	StyleHelper = NewObject<UMurimUIStyleHelper>(this, TEXT("MurimUIStyleHelper"));
 	StyleHelper->LoadThemeConfig();
 }
@@ -464,18 +460,23 @@ void UMurimUISubsystem::UpdateInkFadeVisual()
 
 void UMurimUISubsystem::HandleSessionStateChanged(EMurimGameSessionState NewState)
 {
+	const EMurimGameSessionState PrevState = CachedSessionState;
+	const bool bPrevHudHidden = bCachedHudHidden;
 	CachedSessionState = NewState;
 	EnsureWidgetsForSessionState(NewState);
 	if (AMurimGameMode* GM = CachedGameMode.Get())
 	{
 		bCachedHudHidden = GM->IsHudHidden();
-		if (CompassWidget && GM->GetGhostCamera())
+		if (AMurimGhostCamera* GhostCamera = GM->GetGhostCamera())
 		{
-			CompassWidget->SetGhostCamera(GM->GetGhostCamera());
-		}
-		if (ReticlePromptWidget && GM->GetGhostCamera())
-		{
-			ReticlePromptWidget->SetGhostCamera(GM->GetGhostCamera());
+			if (CompassWidget)
+			{
+				CompassWidget->SetGhostCamera(GhostCamera);
+			}
+			if (ReticlePromptWidget)
+			{
+				ReticlePromptWidget->SetGhostCamera(GhostCamera);
+			}
 		}
 	}
 	if (NewState == EMurimGameSessionState::SettingsModal && SettingsModalWidget)
@@ -490,13 +491,17 @@ void UMurimUISubsystem::HandleSessionStateChanged(EMurimGameSessionState NewStat
 	if (NewState == EMurimGameSessionState::LiveCity)
 	{
 		bCursorPreviewVisible = false;
-		if (CursorPreviewWidget)
-		{
-			CursorPreviewWidget->SetVisibility(ESlateVisibility::Collapsed);
-		}
+		SetWidgetShown(CursorPreviewWidget, false, ESlateVisibility::HitTestInvisible);
 	}
 #endif
-	RefreshAllWidgetVisibility();
+	// Skip duplicate visibility pass on boot when EnsureUiInitialized() already displayed the Title Screen.
+	const bool bHasOtherWidgets = (HudBarWidget != nullptr) || (PauseMenuWidget != nullptr) ||
+	                              (PassTimeModalWidget != nullptr) || (SettingsModalWidget != nullptr);
+	if (!bUiInitialized || !IsTitleOnlyVisibilityAlreadyActive(PrevState, NewState, bCachedHudHidden == bPrevHudHidden,
+	                                                           TitleScreenWidget, bHasOtherWidgets))
+	{
+		RefreshAllWidgetVisibility();
+	}
 }
 
 void UMurimUISubsystem::HandleHudVisibilityChanged(bool bInHidden)

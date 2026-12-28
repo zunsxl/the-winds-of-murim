@@ -41,18 +41,18 @@ void UMurimTitleScreenWidget::BuildWidgetTree()
 	UVerticalBox* Stack = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("TitleStack"));
 	TitlePanelBorder->SetContent(Stack);
 
+	WordmarkContainer =
+	    WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("TitleWordmarkContainer"));
+	if (UVerticalBoxSlot* ContainerSlot = Stack->AddChildToVerticalBox(WordmarkContainer))
+	{
+		ContainerSlot->SetHorizontalAlignment(HAlign_Center);
+	}
+
 	WordmarkImage = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass(), TEXT("TitleWordmarkImage"));
-	if (UVerticalBoxSlot* ImgSlot = Stack->AddChildToVerticalBox(WordmarkImage))
+	if (UVerticalBoxSlot* ImgSlot = WordmarkContainer->AddChildToVerticalBox(WordmarkImage))
 	{
 		ImgSlot->SetHorizontalAlignment(HAlign_Center);
 		ImgSlot->SetPadding(FMargin(0.0f, 0.0f, 0.0f, 8.0f));
-	}
-
-	WordmarkFallbackText = Helper->ConstructStyledText(WidgetTree, TEXT("TitleWordmarkText"), TEXT("THE WINDS OF MURIM"), Helper->GetTheme().DisplayTitlePt, true);
-	if (UVerticalBoxSlot* TextSlot = Stack->AddChildToVerticalBox(WordmarkFallbackText))
-	{
-		TextSlot->SetHorizontalAlignment(HAlign_Center);
-		TextSlot->SetPadding(FMargin(0.0f, 0.0f, 0.0f, 12.0f));
 	}
 
 	UImage* DividerPtr = nullptr;
@@ -64,6 +64,21 @@ void UMurimTitleScreenWidget::BuildWidgetTree()
 		DivSlot->SetPadding(FMargin(0.0f, 0.0f, 0.0f, 20.0f));
 	}
 
+	BuildTitleButtons(Helper, Stack);
+
+	LoadingCover = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("TitleLoadingCover"));
+	LoadingCover->SetHorizontalAlignment(HAlign_Center);
+	LoadingCover->SetVerticalAlignment(VAlign_Center);
+	LoadingCover->SetVisibility(ESlateVisibility::Collapsed);
+	if (UCanvasPanelSlot* CoverSlot = RootCanvas->AddChildToCanvas(LoadingCover))
+	{
+		CoverSlot->SetAnchors(FAnchors(0.0f, 0.0f, 1.0f, 1.0f));
+		CoverSlot->SetOffsets(FMargin(0.0f));
+	}
+}
+
+void UMurimTitleScreenWidget::BuildTitleButtons(UMurimUIStyleHelper* Helper, UVerticalBox* Stack)
+{
 	const int32 BtnPt = Helper->GetTheme().BodyHudPt + 2;
 	StartBtn = Helper->ConstructInkButton(WidgetTree, TEXT("TitleStartButton"), TEXT("Start"), BtnPt);
 	SettingsBtn = Helper->ConstructInkButton(WidgetTree, TEXT("TitleSettingsButton"), TEXT("Settings"), BtnPt);
@@ -77,17 +92,34 @@ void UMurimTitleScreenWidget::BuildWidgetTree()
 			BtnSlot->SetPadding(FMargin(0.0f, 6.0f));
 		}
 	}
+}
 
-	LoadingCover = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("TitleLoadingCover"));
-	LoadingCover->SetHorizontalAlignment(HAlign_Center);
-	LoadingCover->SetVerticalAlignment(VAlign_Center);
-	LoadingCover->SetVisibility(ESlateVisibility::Collapsed);
-	LoadingCover->SetContent(Helper->ConstructStyledText(WidgetTree, TEXT("TitleLoadingText"),
-	    TEXT("Preparing the city. The first launch takes the longest."), BtnPt, true));
-	if (UCanvasPanelSlot* CoverSlot = RootCanvas->AddChildToCanvas(LoadingCover))
+void UMurimTitleScreenWidget::ApplyWordmarkStyles(UMurimUIStyleHelper* Helper, const FMurimUIThemeConfig& Theme)
+{
+	const bool bHasWordmarkTex = Helper->ResolveTexture(Theme.TitleWordmarkPath) != nullptr;
+	if (WordmarkImage)
 	{
-		CoverSlot->SetAnchors(FAnchors(0.0f, 0.0f, 1.0f, 1.0f));
-		CoverSlot->SetOffsets(FMargin(0.0f));
+		WordmarkImage->SetBrush(
+		    Helper->MakeImageBrush(Theme.TitleWordmarkPath, FVector2D(360.0, 90.0), FLinearColor::White));
+		WordmarkImage->SetVisibility(bHasWordmarkTex ? ESlateVisibility::SelfHitTestInvisible
+		                                             : ESlateVisibility::Collapsed);
+	}
+	if (!bHasWordmarkTex && !WordmarkFallbackText && WordmarkContainer && WidgetTree)
+	{
+		WordmarkFallbackText = Helper->ConstructStyledText(WidgetTree, TEXT("TitleWordmarkText"),
+		                                                   TEXT("THE WINDS OF MURIM"), Theme.DisplayTitlePt, true);
+		if (UVerticalBoxSlot* TextSlot = WordmarkContainer->AddChildToVerticalBox(WordmarkFallbackText))
+		{
+			TextSlot->SetHorizontalAlignment(HAlign_Center);
+			TextSlot->SetPadding(FMargin(0.0f, 0.0f, 0.0f, 12.0f));
+		}
+	}
+	if (WordmarkFallbackText)
+	{
+		WordmarkFallbackText->SetFont(Helper->BuildDisplayFontInfo(Theme.DisplayTitlePt));
+		WordmarkFallbackText->SetColorAndOpacity(FSlateColor(Theme.BrightIvoryHighlight));
+		WordmarkFallbackText->SetVisibility(bHasWordmarkTex ? ESlateVisibility::Collapsed
+		                                                    : ESlateVisibility::SelfHitTestInvisible);
 	}
 }
 
@@ -104,21 +136,15 @@ void UMurimTitleScreenWidget::ApplyThemeStyles()
 			Theme.BronzeGold,
 			2.0f));
 	}
-	const bool bHasWordmarkTex = Helper->ResolveTexture(Theme.TitleWordmarkPath) != nullptr;
-	if (WordmarkImage)
-	{
-		WordmarkImage->SetBrush(Helper->MakeImageBrush(Theme.TitleWordmarkPath, FVector2D(360.0, 90.0), FLinearColor::White));
-		WordmarkImage->SetVisibility(bHasWordmarkTex ? ESlateVisibility::SelfHitTestInvisible : ESlateVisibility::Collapsed);
-	}
-	if (WordmarkFallbackText)
-	{
-		WordmarkFallbackText->SetFont(Helper->BuildDisplayFontInfo(Theme.DisplayTitlePt));
-		WordmarkFallbackText->SetColorAndOpacity(FSlateColor(Theme.BrightIvoryHighlight));
-		WordmarkFallbackText->SetVisibility(bHasWordmarkTex ? ESlateVisibility::Collapsed : ESlateVisibility::SelfHitTestInvisible);
-	}
+	ApplyWordmarkStyles(Helper, Theme);
 	if (LoadingCover)
 	{
 		LoadingCover->SetBrushColor(FLinearColor(Theme.PressedInk.R, Theme.PressedInk.G, Theme.PressedInk.B, 1.0f));
+	}
+	if (LoadingCoverText)
+	{
+		LoadingCoverText->SetFont(Helper->BuildDisplayFontInfo(Theme.BodyHudPt + 2));
+		LoadingCoverText->SetColorAndOpacity(FSlateColor(Theme.WarmIvoryText));
 	}
 	if (DividerImage)
 	{
@@ -169,12 +195,28 @@ FString UMurimTitleScreenWidget::GetWordmarkTitleText() const
 	return WordmarkFallbackText ? WordmarkFallbackText->GetText().ToString() : TEXT("THE WINDS OF MURIM");
 }
 
-void UMurimTitleScreenWidget::SetLoadingCover(bool bShown)
+void UMurimTitleScreenWidget::SetLoadingCover(bool bShown, bool bShowColdMessage)
 {
-	if (LoadingCover)
+	if (!LoadingCover)
 	{
-		LoadingCover->SetVisibility(bShown ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+		return;
 	}
+	if (bShown && bShowColdMessage && !LoadingCoverText)
+	{
+		if (UMurimUIStyleHelper* Helper = GetStyleHelper(); Helper && WidgetTree)
+		{
+			LoadingCoverText = Helper->ConstructStyledText(
+			    WidgetTree, TEXT("TitleLoadingText"), TEXT("Preparing the city. The first launch takes the longest."),
+			    Helper->GetTheme().BodyHudPt + 2, true);
+			LoadingCover->SetContent(LoadingCoverText);
+		}
+	}
+	if (LoadingCoverText)
+	{
+		LoadingCoverText->SetVisibility(bShowColdMessage ? ESlateVisibility::SelfHitTestInvisible
+		                                                 : ESlateVisibility::Collapsed);
+	}
+	LoadingCover->SetVisibility(bShown ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
 }
 
 void UMurimTitleScreenWidget::ClickStart()
