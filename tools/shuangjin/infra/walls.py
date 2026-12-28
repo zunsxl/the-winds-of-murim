@@ -5,6 +5,7 @@ import json
 from concurrent.futures import ProcessPoolExecutor
 
 from tools.shuangjin.arch import roofs
+from tools.shuangjin.infra import bank_stone, drying, practice
 from tools.shuangjin.infra.kit import *  # noqa: F401,F403
 
 CELL = 60.0
@@ -58,10 +59,11 @@ class Run:
 
 
 def face(m, r, z0, z1, rng, style="ashlar", out=0.0, batter=.04, color=(.28, .05, .15, 0), size=None, seed=None, u0=0.0, u1=None, inside=None, detail=True,
-         thick=None, ext=(0.0, 0.0), lens=(.45, 1.1)):
+         thick=None, ext=(0.0, 0.0), lens=(.45, 1.1), finish=None):
     """Stone face between z0(u) and z1(u) (callables of arc length), laid on a closed core.
 
-    thick is how far the core runs behind the line. By default 0.28 m, or 0.04 m for the faces of a two-sided wall, whose cores meet in the middle."""
+    thick is how far the core runs behind the line. By default 0.28 m, or 0.04 m for the faces of a two-sided wall, whose cores meet in the middle.
+    For ashlar, an optional finish gets each block's original outline, modelled points and colours before weathering."""
     u1 = r.len if u1 is None else u1
     ln = u1 - u0
     if ln < .12:
@@ -80,6 +82,8 @@ def face(m, r, z0, z1, rng, style="ashlar", out=0.0, batter=.04, color=(.28, .05
         jut = rng.uniform(-.008, .012, (len(o), 1))
         p = r.at(o[..., 0] + u0, lift_(o[..., 0], o[..., 1]) + jut, o[..., 1])
         st.blocks(m, p[:, ::-1], depth=.14, mat="Stone_Ashlar", profile=st.ROUNDED if detail else ((0, .02), (.014, .001)), dome=.012, rough=.009, color=color, vary=.12, joint_moss=.35, seed=seed, core=detail)
+        if finish:
+            finish(cells, m.v[-1].reshape(len(cells), -1, 3), m.c[-1].reshape(len(cells), -1, 4))
     else:
         sz = size or .40
         zmin = min(lo(u) for u in np.linspace(0, ln, 30))
@@ -147,8 +151,9 @@ def end_face(m, r, z0, z1, rng, u, out0, out1, style="ashlar", size=None, color=
     face(m, e, lambda _: z0, lambda _: z1, rng, style, .05, .0, size=size or ((.26, .38) if style == "ashlar" else .34), color=color, thick=.16)
 
 
-def coping(m, r, z, rng, width=.40, thick=.13, over=.05, mat="Stone_Ashlar", u0=0.0, u1=None, color=(.28, .2, .2, 0), lens=(.6, 1.3), fitted=False):
-    """Cap stones, top at z(u). Loose-laid on a garden wall, fitted to one line on the plinth of a building."""
+def coping(m, r, z, rng, width=.40, thick=.13, over=.05, mat="Stone_Ashlar", u0=0.0, u1=None, color=(.28, .2, .2, 0), lens=(.6, 1.3),
+           fitted=False, big=(.015, .035)):
+    """Loose or fitted caps, top at z(u). Return the laid stones so a face can follow their joints."""
     u1 = r.len if u1 is None else u1
     quads, u = [], u0
     while u < u1 - .03:
@@ -169,8 +174,9 @@ def coping(m, r, z, rng, width=.40, thick=.13, over=.05, mat="Stone_Ashlar", u0=
         if nr[2] < 0:
             q = q[:, ::-1]
         st.slabs(m, q, thick, mat, (2, 1), arris=(.006 if fitted else .014,), drop=(.005 if fitted else .012, 0), color=color, vary=.12, seed=int(rng.integers(1e6)),
-                 rough=.003 if fitted else .007, chip=(0, .003) if fitted else (0, .012), broken=0 if fitted else .22, big=(.015, .035), closed=True)
+                 rough=.003 if fitted else .007, chip=(0, .003) if fitted else (0, .012), broken=0 if fitted else .22, big=big, closed=True)
         # A corner broken off a narrow cap by more than that reads as a stone that has slipped back.
+        return m.v[-1].reshape(len(quads), -1, 3)
 
 
 def district_of(c):
@@ -696,6 +702,34 @@ def _masonry(m, r, rng, tall, near, ashlar, ends, trim):
     cap_wall(m, r, rng, CAP - .04 if ashlar else CAP, .14, OVER, stone, loose, not ashlar, trim=trim)
 
 
+def climb_foot(m, r):
+    """Dress the short earth step from the end of RW-242 towards the ST-38 verge with two bedded stones."""
+    from tools.shuangjin.survey import ground
+
+    a, tip = r.a[-2:, :2]
+    axis = Axis(*tip, *(tip - a))
+    along = (tip - a) / np.linalg.norm(tip - a)
+    left = np.array([along[1], -along[0]])
+    # The last 0.57 m of the garden contour dies out before the kerb. Follow both banks of the cut down to that point.
+    ends = np.stack([tip, tip + .57 * along])
+    high = ground.height(*(ends - .032 * left).T)
+    low = ground.height(*(ends + .048 * left).T)
+    # Work from the buried heel up the face, along the crown and back down. The toe narrows into the soil.
+    u = np.array([[-.035, -.034, .290, .272], [.266, .284, .569, .558]])
+    out = np.array([[.046, .024, .018, .041], [.033, .012, .004, .026]])
+    z = np.interp(u, [0, .57], low) - .085
+    z[:, 1:3] = np.interp(u[:, 1:3], [0, .57], high) + [[.012, .020], [.010, .021]]
+
+    def bed(points):
+        # Set the heels into the bank, leaving only the worn front arris above the soil.
+        points[:, 2] -= .016 * np.clip(-axis.local(points)[:, 1] / .070, 0, 1)
+        return points
+
+    st.slabs(m, axis(u, out, z), [.15, .08], "Stone_Rubble", (2, 1), arris=(.006, .017), drop=(.008, .001),
+             chip=(.002, .010), broken=.14, big=(.012, .022), wobble=.003, rough=.005, dome=.004,
+             color=(.20, .09, .13, 0), seed=242, closed=True, deform=bed)
+
+
 def retaining_chunk(job):
     key, items, joins = job
     c = frame.load_city()
@@ -727,6 +761,9 @@ def retaining_chunk(job):
             m.hull_points(pts)
     if not m.v:
         return None
+    for row, bank, _ in items:
+        if row["id"] == "RW-242" and np.linalg.norm(bank.a[-1, :2] - row["line"][-1][:2]) < .01:
+            climb_foot(m, bank)
     st.tint(m, 0, weather(True, .35, 17, grime=.25))
     save(m.name, "Walls", m, collision="hulls")
     return m.name
@@ -814,6 +851,53 @@ def _coat_colour(q2, h, T, depth, f, seed, shelter_h, skim=None, scuffs=(), rubs
     return c
 
 
+def _flake_lime(skin, rings, cuts):
+    """Nibble the cut sides of the skim behind the gallery seat. Retain every shared grid vertex.
+
+    The new points lie between the cut and the centre of its own piece. Subdivide only where
+    a fan has room and a clean winding. Each entry in profiles also controls the exposed lip.
+    """
+    samples, faces, profiles = list(skin), [], {}
+    for ring in rings:
+        pairs = list(zip(ring, ring[1:] + ring[:1]))
+        exposed = [pair for pair in pairs if pair in cuts]
+        centre = skin[ring].mean(axis=0)
+        u, v = (skin[ring, :2] - centre[:2]).T
+        twice = u * np.roll(v, -1) - v * np.roll(u, -1)
+        if len(exposed) != 1 or twice.min() < 2.e-5:
+            faces.append(ring)
+            continue
+        a, b = exposed[0]
+        span = np.linalg.norm(skin[b, :2] - skin[a, :2])
+        if span < .040:
+            faces.append(ring)
+            continue
+        hub = len(samples)
+        samples.append(centre)
+        profile = [(0., a)]
+        for t in np.linspace(0, 1, int(span / .017) + 1)[1:-1]:
+            point = skin[a] + t * (skin[b] - skin[a])
+            grit = .5 + .5 * math.sin(point[:2] @ [387., 239.])
+            point += (.03 + .39 * grit ** 2) * (centre - point)
+            profile.append((t, len(samples)))
+            samples.append(point)
+        profile.append((1., b))
+        profiles[a, b] = profile
+        faces.extend([[hub, i, j] for i, j in pairs if (i, j) != (a, b)])
+        faces.extend([[hub, i, j] for (_, i), (_, j) in zip(profile, profile[1:])])
+    # Two faces must agree on the back of a break, including its depth. Use
+    # the outside bisector and stop short of a quarter of the shorter side.
+    outward = np.zeros_like(skin[:, :2])
+    limit = np.full(len(skin), .008)
+    for a, b in cuts:
+        du, dv = skin[b, :2] - skin[a, :2]
+        length = max(1.e-9, math.hypot(du, dv))
+        outward[[a, b]] += np.array([dv, -du]) / length
+        limit[[a, b]] = np.minimum(limit[[a, b]], .22 * length)
+    back = skin[:, :2] + outward * (limit / np.maximum(np.linalg.norm(outward, axis=1), 1.))[:, None]
+    return np.array(samples), faces, profiles, back
+
+
 def _broken_edge(m, pt, ln, z0, top, mat, pieces, edges, grid, want, chips, joint, shelter):
     """The cut pieces along the outline of a fallen patch, and the thickness of the coat there.
 
@@ -822,24 +906,45 @@ def _broken_edge(m, pt, ln, z0, top, mat, pieces, edges, grid, want, chips, join
     mix = lambda k, a: a[k[0]] + (a[k[1]] - a[k[0]]) * k[2]  # noqa: E731
     points = sorted({k for ring in pieces for k in ring})
     number = {k: i for i, k in enumerate(points)}
-    rings = [[number[k] for k in (ring if want else ring[::-1])] for ring in pieces]
-    flat = np.array([mix(k, uv) for k in points])
-    m.add(np.array([mix(k, pos) for k in points]), rings, mat, color=np.array([mix(k, col) for k in points]), uvs=[flat[k] for k in rings])
+    rings = [[number[k] for k in ring] for ring in pieces]
+    skin = np.column_stack([[mix(k, a) for k in points] for a in (uv, pos, col)])
+    profiles = {}
+    if joint is not None:
+        skin, rings, profiles, bed = _flake_lime(skin, rings, {(number[a], number[b]) for a, b in edges})
+    if not want:
+        rings = [ring[::-1] for ring in rings]
+    m.add(skin[:, 2:5], rings, mat, color=skin[:, 5:], uvs=[skin[k, :2] for k in rings])
     # The coat is two layers thick and breaks at a slope, so the edge catches light and hides the bricks' ends.
-    lip = []
+    lip, tint = [], []
     for a, b in edges:
         p, d = mix(a, uv), mix(b, uv)
         into = np.array([-(d - p)[1], (d - p)[0]])
         node = np.array([k[0] if chips.ravel()[k[0]] >= 0 else k[1] for k in (a, b)])
         into *= np.sign(into @ (uv[node].mean(0) - (p + d) / 2)) / max(np.linalg.norm(into), 1e-9)
-        back = [np.clip(k + into * w, (0, z0), (ln, top)) for k, w in ((d, .009 + .006 * math.sin(d @ [91., 47.])), (p, .009 + .006 * math.sin(p @ [91., 47.])))]
         # Carry the feathered edge back to the mortar bed between the new courses.
-        depth = -.035 if joint is not None and (joint.ravel()[node] >= 0).any() else -.027
+        if joint is not None:
+            back = np.clip(bed[[number[b], number[a]]], (0, z0), (ln, top))
+            depth = -.035
+        else:
+            back = [np.clip(k + into * w, (0, z0), (ln, top)) for k, w in ((d, .009 + .006 * math.sin(d @ [91., 47.])), (p, .009 + .006 * math.sin(p @ [91., 47.])))]
+            depth = -.027
         quad = [mix(a, pos), mix(b, pos), *(pt(np.array(k[0]), np.array(depth), np.array(k[1])) for k in back)]
         inner = pt(np.array((p + d)[0] / 2 + into[0]), np.array(.4), np.array((p + d)[1] / 2 + into[1])) - (quad[0] + quad[1]) / 2
-        lip += quad if np.cross(quad[1] - quad[0], quad[2] - quad[0]) @ inner > 0 else quad[::-1]
+        forward = np.cross(quad[1] - quad[0], quad[2] - quad[0]) @ inner > 0
+        profile = profiles.get((number[a], number[b]))
+        if not profile:
+            lip += quad if forward else quad[::-1]
+            tint.extend([(.22, .55, .04, shelter)] * 4)
+            continue
+        # A pale cut edge, then the damper bedding coat. Split both exactly at the chipped outline.
+        for (s, i), (t, j) in zip(profile, profile[1:]):
+            base = [quad[3] + k * (quad[2] - quad[3]) for k in (s, t)]
+            band = [skin[i, 2:5], skin[j, 2:5], base[1], base[0]]
+            lip += band if forward else band[::-1]
+            shade = [(.10, .63, .01, shelter)] * 2 + [(.40, .16, .10, shelter)] * 2
+            tint += shade if forward else shade[::-1]
     if lip:
-        m.add(np.array(lip), np.arange(len(lip)).reshape(-1, 4), "Plaster_Damp", color=(.22, .55, .04, shelter))
+        m.add(np.array(lip), np.arange(len(lip)).reshape(-1, 4), "Plaster_Damp", color=np.array(tint))
 
 
 def _bricks_showing(pt, ln, z0, z1, hmax, bad, joint, rng, seed, sound, size):
@@ -897,7 +1002,8 @@ def plaster(m, pt, ln, z0, z1, rng, seed, decay=.35, shelter_h=.35, scuffs=(), m
     """Limewash over brick. pt(u, out, z) -> points. Fallen patches are real holes that show modelled brick.
 
     sound keeps the coat whole. The bricks behind it still draw their random numbers, so the rest of the wall is
-    cut exactly as before. rubs are bands (u0, u1, z, half height, strength) grazed by passing loads."""
+    cut exactly as before. rubs are bands (u0, u1, z, half height, strength) grazed by passing loads.
+    Returns the face indices of complete cells on the coat, excluding the chipped boundary."""
     nu = max(2, int(ln / cell) + 1)
     us = np.linspace(0, ln, nu)
     hmax = max(z1(u) for u in (0, ln * .5, ln)) - z0
@@ -949,6 +1055,7 @@ def plaster(m, pt, ln, z0, z1, rng, seed, decay=.35, shelter_h=.35, scuffs=(), m
     fa = fa if want else fa[:, ::-1]
     uv = q2.reshape(-1, 2)
     used, inv = np.unique(fa, return_inverse=True)
+    full_cells = range(len(m.faces), len(m.faces) + len(fa))
     m.add(P_.reshape(-1, 3)[used], inv.reshape(-1, 4), mat, color=np.clip(c.reshape(-1, 4)[used], 0, 1), uvs=[uv[k] for k in fa])
     if pieces:
         grid = uv, P_.reshape(-1, 3), np.clip(c.reshape(-1, 4), 0, 1)
@@ -960,6 +1067,7 @@ def plaster(m, pt, ln, z0, z1, rng, seed, decay=.35, shelter_h=.35, scuffs=(), m
         for (quads, sizes), tint, grid, moss in ((old, (.35, .1, .12, 0), (1, 1), .35), (relaid, (.16, .23, .02, .72), (0, 0), .04)):
             if quads:
                 _lay_bricks(m, quads, sizes, tint, grid, moss, want, seed, (bl - .012, bh - .010))
+    return full_cells
 
 
 def pierced(m, ax, ln, half, z0, z1, hole=None, mat="Plaster_Damp", color=(.6, 0, .1, 0)):
@@ -1102,7 +1210,10 @@ def _screen_hulls(m, ax, ln, thick, lo, top, hole):
 
 def screen(m, a, b, foot, top, rng, thick=.34, base=.65, decay=.3, seed=1, scuffs=((), ()), cap=tile_cap, faces=(1, -1), base_style="ashlar",
            ends=True, hole=None, window=None, sound=(), rubs=((), ()), limit=15., parapet=False, inset=0., gate_end=False):
-    """Free-standing plastered wall on a stone base with a tiled coping. foot is a callable or number; top one level per call."""
+    """Free-standing plastered wall on a stone base with a tiled coping. Return the full cells of each coat by side.
+
+    foot is a callable or number. top sets one level per call.
+    """
     a, b = np.array(a, float), np.array(b, float)
     ln = float(np.linalg.norm(b - a))
     fz = foot if callable(foot) else (lambda u: foot)
@@ -1112,6 +1223,7 @@ def screen(m, a, b, foot, top, rng, thick=.34, base=.65, decay=.3, seed=1, scuff
         bed = window[2] - .12
     # The survey height includes the curled ridge ends. A fitted stone coping sits lower on the solid parapet.
     head = top - .105 if parapet else min(top - .34, limit - .62) if cap else top
+    coats = {}
     for i, f in enumerate(faces):
         p, q = (a, b) if f > 0 else (b, a)
         r = Run([[*p, bed, lo], [*q, bed, lo]])
@@ -1120,8 +1232,9 @@ def screen(m, a, b, foot, top, rng, thick=.34, base=.65, decay=.3, seed=1, scuff
         coping(m, r, lambda u: bed + .012, rng, .18, .12, thick / 2 + .06 - inset, "Stone_Ashlar", lens=(.7, 1.3), fitted=True)
         if window:
             continue
-        plaster(m, lambda u, o, z, r=r: r.at(u, thick / 2 + o, z), ln, bed, lambda u: head, rng, seed * 10 + i, decay, scuffs=scuffs[i] if len(scuffs) > i else (),
-                hole=hole and ((hole[0] if f > 0 else ln - hole[0]), *hole[1:]), sound=f in sound, rubs=rubs[f < 0])
+        coats[f] = plaster(m, lambda u, o, z, r=r: r.at(u, thick / 2 + o, z), ln, bed, lambda u: head, rng, seed * 10 + i,
+                            decay, scuffs=scuffs[i] if len(scuffs) > i else (),
+                            hole=hole and ((hole[0] if f > 0 else ln - hole[0]), *hole[1:]), sound=f in sound, rubs=rubs[f < 0])
     ax = Axis(*a, *(b - a))
     if window:
         water_window(m, ax, ln, lo, bed, head, top, thick, window, rng, seed, decay, rubs, end_rebate=.012 if gate_end else 0., bench=gate_end)
@@ -1140,6 +1253,7 @@ def screen(m, a, b, foot, top, rng, thick=.34, base=.65, decay=.3, seed=1, scuff
         cap(m, a, b, head, thick, seed)
     if not window:  # water_window() brings its own
         _screen_hulls(m, ax, ln, thick, lo, top, hole)
+    return coats
 
 
 def stepped_screen(m, line, rng, tops, thick, seed, ground_, piece=6.5, holes=None, window=None, special=None, **kw):
@@ -1471,7 +1585,7 @@ def _landward(b, line, height, off):
     return Run([[*e, 0, 0], [*a, 0, 0]]), lambda u: float(height(*(e + (a - e) * np.clip(u / b.w, 0, 1) - b.out * off)))
 
 
-def _beacon_length(m, b, height, rng):
+def _beacon_length(m, b, height, rng, caps):
     """Beside the beacon strip the garden wall stands on the lower step itself, with no ledge."""
     t1 = b.top
     top = (14.3, 13.6, 13.9)[b.i % 3]
@@ -1485,7 +1599,11 @@ def _beacon_length(m, b, height, rng):
     # drawn, unused, so the buttresses and the planted walls after it keep their stones.
     own = np.random.default_rng(7000 + b.i)
     face(Mesh("unused"), r3, lambda u: g(u) - .4, lambda u: t1 - .1, rng, "rubble", .2, .02, size=.5)
-    face(m, r3, lambda u: g(u) - .4, lambda u: t1 - .1, own, "ashlar", .2, .02, size=(.30, .44), lens=(1.3, 2.6))
+
+    def finish(cells, points, colours):
+        bank_stone.facing(points, colours, cells, caps, r3, t1, height)
+
+    face(m, r3, lambda u: g(u) - .4, lambda u: t1 - .1, own, "ashlar", .2, .02, size=(.30, .44), lens=(1.3, 2.6), finish=finish)
 
 
 def _planted_length(m, b, height, rng, last):
@@ -1526,9 +1644,10 @@ def _lane_length(m, b, bays, rng, last):
         _blind_bay(m, b, style, deep, rng, bench=i % 4 == 1)
     else:
         face(m, r, lambda u: b.foot(u) - .4, lambda u: t1 - .15, rng, style, 0, .045, thick=deep)
-    coping(m, r, lambda u: t1, rng, (.95 if close else .52) + (.26 if bay else 0), .16, .10 + (.26 if bay else 0), lens=(.7, 1.4))
+    caps = coping(m, r, lambda u: t1, rng, (.95 if close else .52) + (.26 if bay else 0), .16, .10 + (.26 if bay else 0), lens=(.7, 1.4))
     if not bay:
         _bank_drain(m, b)
+    return caps
 
 
 def bank_wall(c, height):
@@ -1554,14 +1673,14 @@ def bank_wall(c, height):
             parts.append(Mesh(f"SM_BankWall_{'ABCDE'[len(parts)]}"))
             m = parts[-1]
         b = Length(i, w, main, d, out, lane, step1[i % 6])
-        _lane_length(m, b, bays, rng, last)
+        caps = _lane_length(m, b, bays, rng, last)
         last = (b.r, b.top)
         if i == bays - 1 and i in SHELTERED:
             rest_bay = m, b.r, b.foot(w / 2)
         elif i == 11:  # the blind bay facing the end of the tile racks
             load_bay = m, b.r, b.foot(w / 2)
         if b.close:
-            _beacon_length(m, b, height, rng)
+            _beacon_length(m, b, height, rng, caps)
         else:
             plants.append([*b.plan(b.u0 + w / 2, LEDGE * .62), b.top - .06, w - .8])
             last2 = _planted_length(m, b, height, rng, last2)
@@ -1809,27 +1928,27 @@ def court_cap(m, a, b, head, thick, seed):
         m.cylinder(ax(x, -.29, rail), ax(x, -.50, rail + .066), .026, .038, 10, "Timber_Dark", color=worn)
 
 
+def court_walls():
+    """Three tile-coped walls. The south wall faces the practice yard."""
+    m = Mesh("SM_CourtWalls")
+    rng = np.random.default_rng(271)
+    arcs = [(3.2, 10.2, r, 28, 118 + 8 * k, .012) for k, r in enumerate((1.55, 1.68, 1.80, 1.93))] + \
+           [(4.1, 10.0, r, 40, 105, .010) for r in (1.35, 1.46, 1.62)] + [(7.6, 10.1, r, 60, 150, .012) for r in (1.2, 1.31, 1.5, 1.74)]
+    # The wall runs west. Its return coat faces north into the yard.
+    coats = screen(m, (300, 271), (289, 271), 10.0, 13.0, rng, .34, .62, .42, seed=960, scuffs=((), arcs), limit=13., cap=court_cap)
+    screen(m, (282.1, 247), (289.4, 247), 10.0, 13.0, rng, .34, .62, .30, seed=962, limit=13.)
+    screen(m, (295.6, 247), (300, 247), 10.0, 12.7, rng, .34, .62, .22, seed=963, limit=13.)
+    practice.score(m, coats[-1], practice.strikes(rng))
+    st.tint(m, 0, weather(False, .12, 47, grime=.1))
+    return m
+
+
 def screens(c, height):
     names = [slip_screen(c, height)]
     gr = lambda p: float(height(*p))  # noqa: E731
     W = {w["id"]: np.array(w["line"], float) for w in c["walls"]}
 
-    # court walls: three metres, tile coped, one scuffed by practice
-    m = Mesh("SM_CourtWalls")
-    rng = np.random.default_rng(271)
-    arcs = [(3.2, 10.2, r, 28, 118 + 8 * k, .012) for k, r in enumerate((1.55, 1.68, 1.80, 1.93))] + \
-           [(4.1, 10.0, r, 40, 105, .010) for r in (1.35, 1.46, 1.62)] + [(7.6, 10.1, r, 60, 150, .012) for r in (1.2, 1.31, 1.5, 1.74)]
-    # the practice face looks north into the yard: that is the right-hand face walking east, so run it west
-    screen(m, (300, 271), (289, 271), 10.0, 13.0, rng, .34, .62, .42, seed=960, scuffs=((), arcs), limit=13., cap=court_cap)
-    screen(m, (282.1, 247), (289.4, 247), 10.0, 13.0, rng, .34, .62, .30, seed=962, limit=13.)
-    screen(m, (295.6, 247), (300, 247), 10.0, 12.7, rng, .34, .62, .22, seed=963, limit=13.)
-    # chopped notches at blade height in the scuffed wall
-    for k in range(26):
-        e, z = 291.2 + rng.random() * 6.5, 10.9 + rng.random() * 1.15
-        a = rng.uniform(-.9, .9)
-        p = P(e, 271 - .172, z)
-        m.box(p, (rng.uniform(.10, .34), .012, .012), "Plaster_Damp", np.array([[math.cos(a), 0, -math.sin(a)], [0, 1, 0], [math.sin(a), 0, math.cos(a)]]), .003, (.5, .8, 0, 0))
-    st.tint(m, 0, weather(False, .12, 47, grime=.1))
+    m = court_walls()
     save(m.name, "Walls", m, collision="hulls")
     names.append(m.name)
 
@@ -1939,39 +2058,43 @@ def packing_shade(m, ax, gap, first, arms):
 
 def drying_shelf(m, ax, bay, xa, xb, z, rng):
     """Two shelf boards under the tile pent. Finished stacks leave room for the next firing."""
+    hands = np.random.default_rng(6571 + bay)  # keep every draw for the stock and the lane
     # Each letter is one place on the shelf, from the south end. The upper board in bay 3 is cleared.
     # R = standing row, F = flat stack, A = turned towards the lane.
     layout = (("RRR.AFF", "FF.RRRR"), ("FF.AARR", "RAR.FFR"), ("RRAFF.R", "......."),
               ("AR.RRFR", "RFF.RAA"), (".FFFRRR", "ARRR.FF"), ("RAAF.RR", "FRR..RR"), ("RFFRR.A", ".RRRFRR"))
     for level, pattern in enumerate(layout[bay]):
         h = z + level * .62
-        m.beam(ax(xa, .28, h), ax(xb, .28, h), .42, .035, "Timber_Worn", .006, (.3, .2, 0, .9))
+        pitch = (xb - xa - .36) / len(pattern)
+        place = pattern.index("F") if "F" in pattern else 3
+        drying.board(m, ax, xa, xb, h, xa + .18 + (place + .5) * pitch)
         bed = h + .0175
         for j, kind in enumerate(pattern):
-            x = xa + .18 + (j + .5) * (xb - xa - .36) / len(pattern)
+            x = xa + .18 + (j + .5) * pitch
             if kind == ".":
                 continue
             if kind == "F":
                 for k in range(rng.integers(3, 10)):
-                    m.box(ax(x + rng.uniform(-.007, .007), .28, bed + .009 + k * .018),
-                          (.23, .22, .018), "Tile_Roof", ax.r @ rot_z(rng.uniform(-6, 6)),
-                          .003, (rng.uniform(.06, .3), .42, .02, .6))
+                    drying.stacked(m, ax(x + rng.uniform(-.007, .007), .28, bed + .009 + k * .018),
+                                   ax.r @ rot_z(rng.uniform(-6, 6)), (rng.uniform(.06, .3), .42, .02, .6), hands)
                 continue
             # Stand on a full edge in a comb of low wood spacers. Turn about the vertical so no corner floats.
             angle = rng.uniform(46, 62) if kind == "A" else 0
             orient = ax.r @ rot_z(angle)
             offsets = (-.106, .106) if kind == "A" else np.linspace(-.155, .155, rng.integers(5, 8))
+            # One mould per batch. Adjacent rows need not face the same way.
+            hollow = hands.choice((-1, 1)) * hands.uniform(.016, .025)
             for offset in offsets:
                 centre = ax(x + offset, .28, bed)
-                m.box(centre + .115 * st.UP, (.018, .22, .23), "Tile_Roof", orient, .004,
-                      (rng.uniform(.05, .28), .35, 0, .65))
+                drying.standing(m, centre, orient, (rng.uniform(.05, .28), .35, 0, .65), hands, hollow,
+                                kind == "A" or (bay, level, j) in drying.DRIPS)
                 for side in (-1, 1):
                     m.box(centre + side * .015 * orient[:, 0] + .012 * st.UP, (.012, .15, .024),
                           "Timber_Worn", orient, color=(.2, .15, .05, .6))
     # Twin standards bedded in the coping, with short bearers under the upper board.
     for x in (xa + .077, xb - .077):
         m.box(ax(x, .16, z + .26), (.09, .10, .72), "Timber_Dark", ax.r, .006, (.21, .05, .03, .7))
-        m.box(ax(x, .28, z + .565), (.085, .40, .075), "Timber_Worn", ax.r, .004, (.23, .12, .04, .6))
+        drying.bearer(m, ax, x, z, bay == 1 and x > xa + .1, hands)
         m.beam(ax(x, .17, z + .33), ax(x, .405, z + .55), .055, .055, "Timber_Dark", .005, (.22, .12, 0, .7))
     if bay == 1:
         # The front of this repaired bearer is lashed up to the board. Four turns, crossed on the lane side.

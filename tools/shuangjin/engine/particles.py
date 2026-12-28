@@ -74,6 +74,12 @@ DropLight *= 0.22 + 0.45 * flash * core;
 // Both depths are view-space cm. Never sample scene colour or add light.
 float gap = max(BackdropZ - DropZ, 0.0);
 body *= 1.0 - 0.84 * smoothstep(1800.0, 7200.0, gap);
+// Give a drop crossing a nearby wall a distinct bead, without brightening
+// the long tail, a distant silhouette or the open sky. Keep the roof clip
+// and the two ends of the existing opacity ramp exact.
+float backed = 1.0 - smoothstep(900.0, 2600.0, gap);
+float bead = backed * core * (0.68 + 0.30 * flash);
+SourceAlpha += SourceAlpha * (1.0 - SourceAlpha) * bead;
 return SourceAlpha * body;"""
 
 

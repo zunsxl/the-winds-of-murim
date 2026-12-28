@@ -457,6 +457,107 @@ def meeting(col, seam, kd):
     return col + seam[:, None] * (np.array(ROCK_EDGE[kd], float) - col) if kd in ROCK_EDGE else col
 
 
+def crag_weight(v):
+    """The high folds over the east road and the two summits beyond Lantern Ward, in city-centred Blender metres."""
+    x, y, z = v.T
+    east = smooth(2250, 2520, x) * smooth(-15, -125, y) * smooth(3890, 3590, np.hypot(x, y))
+    west = smooth(-4500, -5050, x) * smooth(15, 110, abs(y)) * smooth(2600, 2100, abs(y))
+    return np.maximum(east, west) * smooth(520, 645, z)
+
+
+def weather_crags(v, col, weight, peak):
+    """Short ledges cut across the gullies. Follow the same tilted beds with the weathering of the exposed rock."""
+    # The far shore is nearly twice as distant. Keep its fractures broad enough to survive the crossing.
+    scale = np.where(v[:, 0] < 0, 1.45, 1.)
+    p = v / scale[:, None]
+    x, y, z = p.T
+    warp = noise3(p / [200, 176, 128], 302)
+    beds = np.stack([x, y + .22 * z + 26 * warp, z + .16 * x + .28 * y + 18 * warp], 1)
+    rough = fbm3(beds / [150, 100, 74], 3, 303)
+    face = noise3(beds / [78, 70, 36], 304)
+    chip = ridged3(beds / [34, 30, 26], 2, 305)
+    relief = 14 * np.tanh(2.7 * rough) + 10 * np.tanh(2.8 * face) + 15 * (chip - .60)
+    # Give the pointed eastern summit one broken shoulder. Keep the high point of every tile fixed.
+    head = peak[2] - v[:, 2]
+    ledge = (x > 0) * np.exp(-((head - 51) / 56) ** 2) * smooth(62, -35, v[:, 1] - peak[1])
+    offset = np.clip(relief * scale + 17 * ledge, -25 * scale, 28 * scale) * weight
+    v[:, 2] += np.minimum(head * .73, offset) * smooth(0, 16, head)
+
+    block = fbm3(beds / [115, 191, 71], 3, 303)
+    joint = smooth(-.13, .54, noise3(beds / [74, 120, 52], 307))
+    stone = np.stack([.45 - .40 * block + .17 * joint, .26 + .40 * block - .17 * joint, .59 + .09 * block + .11 * joint], 1)
+    col[:, :3] += weight[:, None] * (np.clip(stone, .02, .93) - col[:, :3])
+    return v, col
+
+
+def split_crags(q, uv, kind, fine):
+    """Give the upper rock a half step in each direction. Share edge midpoints even where the material changes."""
+    a, b = q, np.roll(q, -1, axis=1)
+    cut = fine[a] & fine[b]
+    high = cut.any(1)
+    a, b, cut = a[high], b[high], cut[high]
+    ends = np.stack([a[cut], b[cut]], 1)
+    edges, which = np.unique(np.sort(ends, axis=1), axis=0, return_inverse=True)
+    mid = b.copy()
+    mid[cut] = len(fine) + which
+    centre = np.broadcast_to((len(fine) + len(edges) + np.arange(len(a)))[:, None], a.shape)
+
+    def expand(values):
+        return np.concatenate([values, values[edges].mean(1), values[a].mean(1)])
+
+    def fan(start, middle, centre, end):
+        # An edge at the limit of the cut stays whole. An interior edge has a second triangle from midpoint to end.
+        first = np.stack([start, middle, centre], 2).reshape(-1, 3, *start.shape[2:])
+        second = np.stack([middle[cut], end[cut], centre[cut]], 1)
+        return np.concatenate([first, second])
+
+    triangles = fan(a, mid, centre, b)
+    u = uv[high]
+    other = np.roll(u, -1, axis=1)
+    tex = fan(u, np.where(cut[:, :, None], (u + other) * .5, other), np.broadcast_to(u.mean(1)[:, None], u.shape), other)
+    slot = np.concatenate([np.repeat(kind[high], 4), np.repeat(kind[high], cut.sum(1))])
+    return expand, [(q[~high], uv[~high], kind[~high]), (triangles, tex, slot)]
+
+
+def land_normals(v, batches):
+    vn = np.zeros_like(v)
+    for f, _, _ in batches:
+        if f.shape[1] == 4:
+            fn = np.cross(v[f[:, 2]] - v[f[:, 0]], v[f[:, 3]] - v[f[:, 1]])
+        else:
+            fn = np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]])
+        for i in f.T:
+            np.add.at(vn, i, fn)
+    return unit(vn)
+
+
+def land_tile(m, v, q, uv, kind, col, seam):
+    batches = [(q, uv, kind)]
+    vn = land_normals(v, batches)
+    if (vn[:, 2] < 0).mean() > .5:
+        raise RuntimeError("vista faces point down")
+    w = crag_weight(v)
+    w[np.bincount(q.ravel(), minlength=len(v)) < 4] = 0         # freeze both sector seams and the rims of hidden slopes
+    if w.any():
+        peak = v[v[:, 2].argmax()].copy()
+        fine = w > .55
+        fine[q[(v[q, 2] < 520).any(1)]] = False                 # do not divide a cell that meets the wooded foothills
+        expand, batches = split_crags(q, uv, kind, fine)
+        v, col, seam, vn, w = (expand(a) for a in (v, col, seam, vn, w))
+        on = w > 0
+        v[on], col[on] = weather_crags(v[on], col[on], w[on], peak)
+        # The broad slope carries the light. Only a fraction of the small fractures reaches the shading normal.
+        t = .27 * w[on, None]
+        vn[on] = unit(unit(vn[on]) * (1 - t) + land_normals(v, batches)[on] * t)
+
+    for kd, slot in ((0, "Moss"), (1, "Turf"), (2, "Rock_Cliff"), (3, "Mud_Tidal")):
+        for faces, tex, material in batches:
+            use = material == kd
+            if use.any():
+                ids, index = np.unique(faces[use], return_inverse=True)
+                m.raw(v[ids], index.reshape(-1, faces.shape[1]), slot, tex[use], meeting(col, seam, kd)[ids], vn[ids])
+
+
 def terrain():
     P = polar()
     E, S, H = P["E"], P["S"], P["H"]
@@ -513,28 +614,7 @@ def terrain():
             spin = (pick_ >> 20) / 4096.0 * 2 * math.pi
             cu, su = np.cos(spin)[:, None], np.sin(spin)[:, None]
             uv = np.stack([u * cu - w * su, u * su + w * cu], -1) * .05 + np.stack([pick_ & 0x3FF, (pick_ >> 10) & 0x3FF], -1)[:, None] / 1024.0
-            for kd, slot in ((0, "Moss"), (1, "Turf"), (2, "Rock_Cliff"), (3, "Mud_Tidal")):
-                f = kind == kd
-                if f.any():
-                    u2, i2 = np.unique(q[f], return_inverse=True)
-                    # share vertices inside one slot; normals are supplied so slot borders stay smooth
-                    m.raw(v[u2], i2.reshape(-1, 4), slot, uv[f], meeting(col, seam, kd)[u2], None)
-            allv = v
-            fn = np.cross(allv[q[:, 2]] - allv[q[:, 0]], allv[q[:, 3]] - allv[q[:, 1]])
-            vn = np.zeros_like(allv)
-            for j in range(4):
-                np.add.at(vn, q[:, j], fn)
-            vn = unit(vn)
-            if (vn[:, 2] < 0).mean() > .5:
-                raise RuntimeError("vista faces point down")
-            base = 0
-            m.nrm = []
-            for kd in range(4):
-                f = kind == kd
-                if f.any():
-                    u2 = np.unique(q[f])
-                    m.nrm.append((base, vn[u2]))
-                    base += len(u2)
+            land_tile(m, v, q, uv, kind, col, seam)
             m.meta = {"group": "Vista", "collision": "none", "inPlace": True, "vista": True}
             out.append(m)
         start = stop

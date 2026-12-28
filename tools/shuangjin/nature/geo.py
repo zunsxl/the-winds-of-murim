@@ -107,10 +107,15 @@ def cells2(x, y, seed=0, jitter=.85):
     return f1, f2, (a & 0xFFFF) / 65536.0, (a >> 16) / 65536.0, ox, oy
 
 
-def frames(path):
+def frames(path, bisect=False):
     """Parallel-transported (right, up, tangent) along a polyline."""
     path = np.asarray(path, float)
-    t = unit(np.gradient(path, axis=0) if len(path) > 2 else np.repeat(path[1:2] - path[:1], len(path), 0))
+    if bisect:
+        # Unequal lengths at a tight elbow must not turn a ring inside out.
+        segment = unit(np.diff(path, axis=0))
+        t = unit(np.vstack([segment[:1], segment[:-1] + segment[1:], segment[-1:]]))
+    else:
+        t = unit(np.gradient(path, axis=0) if len(path) > 2 else np.repeat(path[1:2] - path[:1], len(path), 0))
     r = np.zeros_like(path)
     a = np.array([1.0, 0, 0]) if abs(t[0][0]) < .9 else np.array([0, 1.0, 0])
     r[0] = unit(a - t[0] * (a @ t[0]))
@@ -151,20 +156,30 @@ class Flora(Mesh):
         for b, n in getattr(other, "nrm", []):
             self.nrm.append((base + b, n @ r.T))
 
-    def tube(self, path, radii, sides, mat, color, uvo=None, shape=None, cap=True):
-        """Tapered tube with transported frame. shape(k_index_array, angle_array) multiplies the radius."""
+    def tube(self, path, radii, sides, mat, color, uvo=None, shape=None, cap=True, metric=False, along=None):
+        """Tapered tube. shape(k_index_array, angle_array) scales the radius. along sets the V at each ring."""
         path, radii = np.asarray(path, float), np.asarray(radii, float)
         n = len(path)
-        r, u, _ = frames(path)
+        r, u, _ = frames(path, bisect=metric)
         ang = np.linspace(0, 2 * math.pi, sides + 1)
         mul = np.ones((n, sides + 1)) if shape is None else shape(np.repeat(np.arange(n)[:, None], sides + 1, 1), np.repeat(ang[None], n, 0))
         mul[:, -1] = mul[:, 0]
         rr = radii[:, None] * mul
         v = path[:, None] + r[:, None] * (rr * np.cos(ang))[..., None] + u[:, None] * (rr * np.sin(ang))[..., None]
-        run = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(path, axis=0), axis=1))])
-        circ = max(2 * math.pi * float(np.median(radii)), .02)
         o = self.np.random(2) * 5 if uvo is None else uvo
-        uv = np.stack(np.broadcast_arrays(ang / (2 * math.pi) * circ + o[0], (run + o[1])[:, None]), -1)
+        if metric:
+            # Each ring is its own girth. Centre the taper so the grain can follow both sides of a flared trunk.
+            run = np.r_[0, np.cumsum(np.linalg.norm(np.diff(v[:, :-1], axis=0), axis=2).mean(1))]
+            width = np.linalg.norm(np.diff(v, axis=1), axis=2)
+            across = np.column_stack([np.zeros(n), np.cumsum(width, axis=1)])
+            across -= across[:, -1:] * .5
+            o = (o[0] % 1, o[1])  # half-precision UVs still separate the sides of the thinnest twigs
+        else:
+            run = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(path, axis=0), axis=1))])
+            circ = max(2 * math.pi * float(np.median(radii)), .02)
+            across = ang / (2 * math.pi) * circ
+        height = run + o[1] if along is None else np.asarray(along, float)
+        uv = np.stack(np.broadcast_arrays(across + o[0], height[:, None]), -1)
         # weld the seam in position, keep it in UV
         w = sides
         vid = np.arange(n * w).reshape(n, w)
@@ -184,9 +199,11 @@ class Flora(Mesh):
         return ids
 
     def cards(self, base, axis, side, size, rects, mat, color0, color1, bend=0.0, fold=0.0, rows=2, normals=None,
-              nblend=.65, flip=True):
+              nblend=.65, flip=True, rooted=False, camber=0.0, root_offset=0.0, root_width=1.0, trim=None):
         """Leaf sprays. base (n,3) stem points, axis (n,3) growth, side (n,3), size (n,2) width/height in metres,
-        rects (n,4) atlas u0 v0 u1 v1 with the stem at v0. bend droops the tip, fold lifts the two edges."""
+        rects (n,4) atlas u0 v0 u1 v1 with the stem at v0. bend droops the tip, fold lifts the two edges.
+        Rooted cards have a level base, which can be narrowed or set deeper without moving the upper rows.
+        trim gives the fraction of each row occupied by the cutout, shared by the mesh and its UVs."""
         base, axis, n = np.asarray(base, float), unit(axis), len(base)
         if n == 0:
             return
@@ -201,17 +218,25 @@ class Flora(Mesh):
         bend = np.broadcast_to(np.asarray(bend, float), (n,))
         P, C, U, N = [], [], [], []
         dz = np.array([0, 0, -1.0])
-        for t in vs:
-            for s in us:
-                x = (s - .5) * size[:, :1]
+        for row, t in enumerate(vs):
+            for s in (us if trim is None else .5 + (us - .5) * trim[row]):
+                x = (s - .5) * size[:, :1] * (root_width if t == 0 else 1)
                 y = t * size[:, 1:2]
                 p = base + side * x + axis * y + dz * (bend * t * t * size[:, 1])[:, None]
                 if fold:
                     p = p + up * (abs(s - .5) * 2 * fold * size[:, :1])
+                if rooted:
+                    # A tilted card otherwise holds one side of its root band in the air.
+                    spine = base[:, 2] + axis[:, 2] * y[:, 0] - bend * t * t * size[:, 1]
+                    p[:, 2] = spine + t * (p[:, 2] - spine)
+                    if t == 0:
+                        p += root_offset
                 P.append(p)
                 C.append(color0 + (color1 - color0) * t)
                 U.append(np.stack([rects[:, 0] + (rects[:, 2] - rects[:, 0]) * s, rects[:, 1] + (rects[:, 3] - rects[:, 1]) * t], -1))
                 nn = up if normals is None else unit(up * (1 - nblend) + normals * nblend)
+                if camber:
+                    nn = unit(nn + side * (camber * (1 - 2 * s)) + axis * ((t - .5) * bend)[:, None])
                 N.append(nn)
         k = len(P)
         P, C, U, N = (np.stack(a, 1) for a in (P, C, U, N))

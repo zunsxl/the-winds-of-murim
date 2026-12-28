@@ -6,6 +6,8 @@ import sys
 import unittest
 from unittest.mock import Mock, patch
 
+from tools.shuangjin.surface.test_rain import HLSL, run, translate
+
 
 class Node:
     def __init__(self, **values):
@@ -206,6 +208,27 @@ class WeatherTests(unittest.TestCase):
         self.assertIn("float gap = max(BackdropZ - DropZ, 0.0);", code)
         self.assertIn("smoothstep(1800.0, 7200.0, gap)", code)
         p.ue.MurimVfxBuilderLibrary.build_weather_niagara_system.assert_not_called()
+
+    def test_rain_bead_needs_a_nearby_surface_and_a_visible_head(self):
+        # Execute the installed expression, starting after the existing fall, flash and roof mask.
+        code = self.particles.RAIN_CODE
+        bead = translate(code[code.index("float backed"):code.index("return SourceAlpha * body;")], False, False)
+
+        def alpha(source, gap, core=1., flash=1.):
+            values = dict(HLSL, SourceAlpha=source, gap=gap, core=core, flash=flash)
+            run(bead, values)
+            return values["SourceAlpha"]
+
+        for source in (0., .05, .22, .9, 1.):
+            self.assertEqual(alpha(source, 18000), source)  # sky
+            self.assertEqual(alpha(source, 200, 0.), source)  # tail
+            self.assertLessEqual(alpha(source, 200), 1.)
+            self.assertLessEqual(alpha(source, 200), 2. * source)
+        self.assertEqual(alpha(0., 200), 0.)  # clipped under an eave
+        self.assertGreater(alpha(.15, 200, flash=0.), .15)
+        self.assertGreater(alpha(.15, 200), alpha(.15, 200, flash=0.))
+        self.assertGreater(alpha(.15, 200), alpha(.15, 1800))
+        self.assertGreater(alpha(.15, 1800), alpha(.15, 3000))
 
     def test_old_or_damaged_graph_cannot_be_saved_again(self):
         p = self.particles

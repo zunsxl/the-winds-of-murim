@@ -10,6 +10,58 @@ from tools.shuangjin.dressing.kit import *  # noqa: F403
 T, FU = "Trade", "Furniture"
 
 
+def _impression(m, centre, size, yaw=0., upright=False, dry=False):
+    """The same vermilion mark on the test leaf, freight tag and released tally. No written characters."""
+    strips = [(0, 0, 12, 1), (0, 1, 1, 12), (1, 11, 12, 12), (11, 1, 12, 11),
+              (2, 3, 3, 10), (3, 9, 6, 10), (5, 5, 6, 9), (3, 5, 5, 6),
+              (7, 2, 8, 10), (8, 6, 10, 7), (9, 7, 10, 10), (3, 2, 6, 3)]
+    if dry:
+        strips[:2] = [(0, 0, 8, 1), (0, 4, 1, 12), (.2, 1, 1, 2)]
+    vertices, faces = [], []
+    for a, b, c, d in strips:
+        faces.append(tuple(range(len(vertices), len(vertices) + 4)))
+        vertices.extend((x - 6, y - 6, 0.) for x, y in ((a, b), (c, b), (c, d), (a, d)))
+    v = (np.array(vertices) * (size / 12)) @ rot_z(yaw).T
+    if upright:
+        v = v[:, (0, 2, 1)]
+    m.add(v + centre, faces, CINNABAR, color=m.tone)
+
+
+def _chest_joints(m, w, d, h, z0, slack, tag, bands, detail):
+    """End rails carry the loose boards. Pegs go through the slats into the corner posts."""
+    q = Prop("TeaChest_Joints")
+    q.tone = m.tone
+    for s in (-1, 1):
+        q.box((s * (w / 2 - .029), 0, z0 + h - .023), (.032, d - .036, .026), DARK, color=m.tone)
+        q.box((s * (w / 2 - .1), 0, z0 + .01325), (.036, d - .018, .004), DARK, 0, 0, m.tone)
+        for side in (-1, 1):
+            x = side * (w / 2 - .029)
+            # On returns the back sits against the wall. The unbanded chest lies face down.
+            proud = (not slack or s < 0) if bands else s > 0
+            for k in range(5) if detail and proud else ():
+                z = z0 + .03 + (h - .06) * (k + .5) / 5
+                y = s * d / 2
+                q.cylinder((x, y - s * .007, z), (x, y + s * .002, z), .0065, .005, 5, DARK, color=m.tone)
+            if bands and (not slack or s < 0):
+                x = side * w * .27
+                q.box((x, s * (d / 2 - .002), z0 + .0225), (.046, .015, .022), CANE, color=m.tone)
+    if tag:
+        # Loop the tie through the paper and back round the band. On a return the cut tie stays on the side.
+        x, y, z = w * .27, -d / 2 - (.012 if slack else 0.), z0 + h * .73
+        for side in (-1, 1) if detail else ():
+            xx = x + side * .013
+            cord(q, [(xx, -d / 2 + .004, z + .024), (xx, y - .009, z + .017),
+                     (x + side * .008, y - .018, z), (xx, -d / 2 + .004, z - .011)], .004, OCHRE, 5)
+        eye = (x - .06, y - .009, z0 + h * .5 + .04)
+        if detail:
+            cord(q, [(x - .014, y - .016, z), (x - .033, y - .015, z + .001), eye,
+                     (x - .06, y - .003, eye[2] + .002), (x - .02, y - .005, z)], .0023, OCHRE, 5)
+            q.cylinder(eye, (eye[0], eye[1] + .006, eye[2]), .0055, .005, 8, OCHRE, color=m.tone)
+        else:
+            q.beam((x, y - .01, z), eye, .007, .007, OCHRE, color=m.tone)
+    m.merge(q)
+
+
 # -- the recurring object: a slatted tea chest, double cane band, crossed cord and an ochre tie -------------------------
 def tea_chest(m, w=.62, d=.46, h=.46, lid=True, fill=None, slack=False, z0=0.0, tag=True, bands=True, b=.003):
     t = .016
@@ -37,7 +89,15 @@ def tea_chest(m, w=.62, d=.46, h=.46, lid=True, fill=None, slack=False, z0=0.0, 
             band = [(x + dx, -d / 2 - .004 - off, z0 + .012), (x + dx, -d / 2 - .004 - off, z0 + h + .004), (x + dx, d / 2 + .004, z0 + h + .004), (x + dx, d / 2 + .004, z0 + .012)]
             if slack:
                 band = smooth([(x + dx, -d / 2 - .005, z0 + .012), (x + dx * 2, -d / 2 - .03, z0 + h * .5), (x + dx * 4, -d / 2 - .06, z0 + h * .32), (x + dx * 6, -d / 2 - .11, z0 + .03)], 4)
-            m.sweep([(-.008, -.0025), (.008, -.0025), (.008, .0025), (-.008, .0025)], band, CANE, color=(.15, .4, 0, m.tone[3]))
+            profile = [(-.008, -.0025), (.008, -.0025), (.008, .0025), (-.008, .0025)]
+            if fill:
+                # The removed lid has freed both pairs. The short ends turn back over the rim.
+                for s in (-1, 1):
+                    band = [(x + dx, s * (d / 2 + .004), z0 + .012), (x + dx, s * (d / 2 + .004), z0 + h - .014),
+                            (x + dx, s * (d / 2 - .028), z0 + h - .014), (x + dx, s * (d / 2 - .035), z0 + h - .071)]
+                    m.sweep(profile, band, CANE, color=(.15, .4, 0, m.tone[3]))
+            else:
+                m.sweep(profile, band, CANE, color=(.15, .4, 0, m.tone[3]))
     if lid and not slack and b:                                    # crossed cord on the lid with a square knot
         z = z0 + h + .012
         for s in (-1, 1):
@@ -50,11 +110,12 @@ def tea_chest(m, w=.62, d=.46, h=.46, lid=True, fill=None, slack=False, z0=0.0, 
             m.sweep([(-.011, -.0012), (.011, -.0012), (.011, .0012), (-.011, .0012)],
                     smooth([(x + q * .3, -d / 2 - .018 - off, z0 + h * .72), (x + q, -d / 2 - .024 - off, z0 + h * .72 - l * .5), (x + q * 1.8, -d / 2 - .018 - off, z0 + h * .72 - l)], 3), OCHRE, color=m.tone, up=(0, 1, 0))
         m.box((x - .06, -d / 2 - .006 - off, z0 + h * .5), (.06, .002, .1), PLAIN, 0, 0, m.tone)
-        m.box((x - .06, -d / 2 - .0075 - off, z0 + h * .47), (.022, .001, .022), CINNABAR, 0, 0, m.tone)
+        _impression(m, (x - .06, -d / 2 - .00765 - off, z0 + h * .47), .034, 5, upright=True, dry=slack)
     if fill:
         dry = (.7, .1, 0, 1)
         g = [[(-w / 2 + .03 + (w - .06) * k / 9, -d / 2 + .03 + (d - .06) * r / 7, z0 + h * .76 + .07 * math.sin(math.pi * k / 9) * math.sin(math.pi * r / 7) + m.rng.uniform(-.008, .008)) for k in range(10)] for r in range(8)]
         m.grid(g, fill, dry)
+    _chest_joints(m, w, d, h, z0, slack, tag, bands, b)
 
 
 def _rub(m):
@@ -92,7 +153,14 @@ def _(m):
 def _(m):
     """Opened at the counter: lid against the side, tea heaped, a scoop standing in it."""
     tea_chest(m, lid=False, fill="Moss")
-    m.box((.36, 0, .25), (.018, .46, .46), WORN, _ry(-9), .003, m.tone)
+    for i in (-1, 0, 1):
+        m.box((.36, .154 * i, .25), (.018, .152, .46), WORN, _ry(-9), .003, m.tone)
+    # Two small lugs take the lower edge. Battens across the back hold the three boards together.
+    for s in (-1, 1):
+        m.box((.349, s * .132, .021), (.098, .034, .018), DARK, 0, .003, m.tone)
+        m.beam((.306, s * .132, .08), (.356, s * .132, .024), .023, .018, DARK, .003, m.tone)
+    for z in (-.14, .118):
+        m.box(np.array((.36, 0, .25)) + _ry(-9) @ (-.013, 0, z), (.013, .419, .035), DARK, _ry(-9), .003, m.tone)
     m.cylinder((.05, .02, .38), (.13, .07, .56), .009, .012, 7, PALE, color=HAND)
     m.box((.045, .015, .385), (.08, .06, .012), PALE, _ry(40), .003, HAND)
 
@@ -113,12 +181,23 @@ def _(m):
     z = .0
     for k in range(9):
         c = _rub(m)
-        m.box((m.rng.uniform(-.012, .012), m.rng.uniform(-.01, .01), z + .009), (.62, .44, .015), WORN, m.rng.uniform(-1.2, 1.2), .003, c)
+        x, y, angle = m.rng.uniform(-.012, .012), m.rng.uniform(-.01, .01), m.rng.uniform(-1.2, 1.2)
+        if k == 8:
+            for j in range(5):
+                p = np.array((x, y, z + .00775)) + rot_z(angle) @ (0, (j - 2) * .089, 0)
+                m.box(p, (.62, .084, .0175), WORN, angle, .003, c)
+        else:
+            t = .0175 if k else .015
+            m.box((x, y, z + .0165 - t / 2), (.62, .44, t), WORN, angle, .003, c)
         z += .0175
     for x in (-.17, .17):
         for dx in (-.012, .012):
             m.sweep([(-.008, -.0025), (.008, -.0025), (.008, .0025), (-.008, .0025)], [(x + dx, -.232, 0), (x + dx, -.232, z + .003), (x + dx, .232, z + .003), (x + dx, .232, 0)], CANE, color=m.tone)
     m.box((.17, -.24, .09), (.045, .012, .03), OCHRE, 0, .004, m.tone)
+    for s in (-1, 1):
+        m.box((s * .17, 0, .1575), (.057, .398, .004), CANE, 0, .001, m.tone)
+        m.beam((.17 + s * .008, -.242, .087), (.17 + s * .028, -.237, .026 + .011 * s),
+               .016, .003, OCHRE, color=m.tone, up=(0, 1, 0))
     m.top(-.26, -.18, .26, .18, z + .006)
 
 
@@ -136,22 +215,58 @@ def _(m):
 
 @prop("TeaPacket_Stack", T)
 def _(m):
-    """Paper packets tied for customers, four high."""
+    """Paper packets tied for customers. The end folds are visible from behind the counter."""
     for i, (x, y, z) in enumerate(((-.12, 0, 0), (.02, .01, 0), (.16, -.01, 0), (-.05, .0, .072), (.1, .01, .072), (.02, 0, .144))):
         yaw = m.rng.uniform(-8, 8)
         m.box((x, y, z + .036), (.125, .125, .07), PLAIN, yaw, .008, IN)
         for a in (yaw, yaw + 90):
             m.box((x, y, z + .036), (.005, .131, .076), ROPE, a, 0, IN)
         m.box((x + .02, y - .066, z + .036), (.028, .002, .036), CINNABAR if i == 5 else OCHRE, yaw, 0, IN)
+        folds = Prop("Packet_Folds")
+        for side in (-1, 1):
+            p = [(-.055, .017), (.055, .017), (.024, -.006), (-.024, -.006)]
+            for s in (-1, 1):
+                vertices = [(a, side * (.0635 + .0007 * s), .036 + s * (b + .010)) for a, b in p]
+                face = (0, 1, 2, 3) if s == side else (3, 2, 1, 0)
+                folds.add(vertices, [face], PLAIN, color=(.27 if s < 0 else .15, .12, 0, 1))
+        folds.box((.013, .063, .039), (.016, .003, .021), OCHRE if i != 5 else CINNABAR, 0, 0, HAND)
+        folds.box((.017, -.063, .036), (.021, .007, .03), PLAIN, 0, 0, IN)
+        m.merge(folds, (x, y, z), yaw)
 
 
 @prop("TeaCaddy_Row", T)
 def _(m):
+    """A run ordered by tally. The second cover has slid aside, its paper seal torn at the shoulder."""
     for i, h in enumerate((.26, .22, .26, .2)):
         x = -.33 + i * .22
-        pot(m, [(.065, 0), (.088, .03), (.092, h * .6), (.07, h * .86), (.045, h * .92), (.046, h)], (x, 0, 0), CELADON if i % 2 else BROWN, n=14)
-        m.lathe([(.05, 0), (.054, .02), (.02, .032), (.001, .034)], (x, 0, h), WORN, 12, HAND)
-        m.box((x, -.091, h * .42), (.06, .004, .08), PLAIN, 0, 0, IN)
+        ctrl = [(.065, 0), (.088, .03), (.092, h * .6), (.07, h * .86), (.045, h * .92), (.046, h)]
+        pot(m, ctrl, (x, 0, 0), CELADON if i % 2 else BROWN, n=14)
+        shift = .032 if i == 1 else 0.
+        m.lathe([(.001, 0), (.05, 0), (.054, .003), (.054, .011), (.05, .015), (.016, .02), (.012, .025),
+                 (.016, .029), (.015, .033), (.001, .034)], (x + shift, 0, h + (.002 if shift else 0.)), WORN, 18, HAND)
+        # A curved paper label. Short pieces of the same clay glaze mark the count along its lower edge.
+        def label_y(u):
+            return -.093 + max(0., abs(u) - .014) * .19
+
+        label = [[(x + u, label_y(u), h * .42 + v) for u in (-.03, -.014, .014, .03)] for v in (-.04, .04)]
+        m.grid(label, PLAIN, IN, .0025)
+        for j in range(i + 1):
+            a = -.028 + .003 * j
+            m.grid([[(x + u, label_y(u) - .0004, h * .42 + v) for u in (a, a + .0015)]
+                    for v in (-.03, -.011)], BROWN, IN)
+        neck = smooth([(r, 0, z) for r, z in ctrl], 4)
+        shoulder = [(-.092, h * .55)]
+        shoulder += [(-min(.093, r + .001), z) for r, _, z in neck if h * .60 <= z <= h * .86]
+        if shift:
+            shoulder += [(-.061, h * .90), (-.070, h * .925)]
+        else:
+            shoulder += [(-r - .001, z) for r, _, z in neck if z > h * .86]
+            shoulder += [(-.055, h + .003), (-.055, h + .013),
+                         (-.047, h + .016), (-.026, h + .0195)]
+        m.grid([[(x + u, y, z) for u in (-.008, .008)] for y, z in shoulder], PLAIN, IN, .0011)
+        if not shift:
+            # The merchant sees the tail on the far side of the same seal.
+            m.grid([[(x + u, -y, z) for u in (.008, -.008)] for y, z in shoulder[3:]], PLAIN, IN, .0011)
 
 
 # -- jars -----------------------------------------------------------------------------------------------------------
@@ -160,6 +275,9 @@ def _(m):
     pot(m, [(.19, 0), (.27, .1), (.37, .38), (.36, .6), (.3, .72), (.33, .77)], mat=BROWN, t=.02, n=24, glaze=(CELADON, .3))
     disc(m, (0, 0, .64), .32, "Water")
     planks(m, (.1, 0, .782), (.42, .62, .02), 3, "y", WORN)
+    # Two cleats on the underside keep the loose boards together while the cover is pushed aside.
+    for y in (-.112, .112):
+        m.box((.089, y, .764), (.354, .036, .021), WORN, 0, .004, (.21, .5, .01, 0))
 
 
 @prop("Jar_Lidded", T, hull="box")
@@ -215,6 +333,15 @@ def _(m):
 @prop("Basket_Round", T, hull="box", tone=OUT)
 def _(m):
     weave(m, [(.2, 0), (.25, .08), (.29, .3)], 22, 9)
+    # Bent ear grips folded down against the weave, with the ends tucked beneath the rim.
+    for a in (-.89, math.pi - .89):
+        def bend(t, r, z):
+            return (r * math.cos(a + t), r * math.sin(a + t), z)
+        grip = [(-.19, .276, .254), (-.22, .285, .232), (-.19, .282, .18), (-.1, .278, .154),
+                (.1, .278, .154), (.19, .282, .18), (.22, .285, .232), (.19, .276, .254)]
+        cord(m, [bend(*p) for p in grip], .009, BAMBOO, 6, (.21, .66, .03, 0))
+        for s in (-1, 1):
+            cord(m, [bend(s * .19, r, z) for r, z in ((.269, .264), (.286, .264), (.286, .23), (.269, .23))], .006, CANE, 4)
 
 
 @prop("Basket_Tall", T, hull="box", tone=OUT)
@@ -450,6 +577,14 @@ def _(m):
             m.box((sx * (w / 2 - .06), sy * (d / 2 + .009), h / 2), (.07, .018, h), WORN, 0, .003, _rub(m))
     planks(m, (0, 0, h), (w, d + .03, .02), 4, "x", WORN, b=.003, mats=(WORN, WORN, PALE, WORN))
     rope(m, smooth([(-.4, 0, .3), (-.46, 0, .26), (-.45, 0, .2), (-.4, 0, .18)], 5), .012, per=3)
+    # Bottom boards, paired lid cleats and a diagonal on each face of the shipping case.
+    planks(m, (0, 0, .046), (.787, d + .009, .025), 4, "y", WORN, b=0)
+    for s in (-1, 1):
+        m.box((s * .365, 0, .474), (.041, .524, .039), WORN, color=m.tone)
+        m.beam((-.315, s * .281, .076), (.315, s * .281, .46), .018, .049, WORN, .003, m.tone)
+        for x, z in ((-.277, .099), (.277, .437)):
+            m.cylinder((x, s * .285, z), (x, s * .292, z), .009, .007, 7, PALE, color=m.tone)
+        m.box((s * .378, 0, .242), (.024, .065, .324), PALE if s == -1 else WORN, color=m.tone)
     m.top(-.36, -.24, .36, .24, h + .012)
 
 
@@ -477,7 +612,37 @@ def _(m):
     disc(m, (0, 0, .25), .27, "Water")
 
 
-def staves(m, r1, r0, h, n, mat=WORN, hoop=BAMBOO, z=0.0, c=(0, 0), wall=.02):
+def _bucket_stave(m, centre, size, mat, rot, tone):
+    """Keep the bevelled end grain. Silt wicks up each stave to a different height below the lower hoop."""
+    q = Prop("Stave")
+    q.box(centre, size, mat, rot, .003)
+    v = list(q.v[0])
+    # Flare the upper ends with the pail so the seams still close at the waterline.
+    for p in v:
+        if p[2] > .2:
+            p += math.copysign(.004, (p - centre) @ rot[:, 0]) * rot[:, 0] + .0018 * rot[:, 1]
+    colours = [(.62, .12, .02, 0) if p[2] < .01 else (tone[0], tone[1] + .13, .01, 0) for p in v]
+    faces, cuts = [], {}
+    for f in q.faces:
+        if np.ptp([v[k][2] for k in f]) < .2:
+            faces.append(f)
+            continue
+        # Each pair of adjoining faces shares both cuts. Keep the grain continuous across them.
+        i = next(i for i in range(4) if v[f[i]][2] < .01 and v[f[(i + 1) % 4]][2] < .01)
+        a, b, c, d = f[i:] + f[:i]
+        for lo, hi in ((a, d), (b, c)):
+            if lo in cuts:
+                continue
+            t = .072 + .024 * math.sin(44 * v[lo][0] + 17 * v[lo][1])
+            cuts[lo] = len(v)
+            v.extend(v[lo] + h * (v[hi] - v[lo]) for h in (t, t + .067))
+            colours.extend([(.47, .17, .025, 0), (.105, tone[1], .015, 0)])
+        u, w = cuts[a], cuts[b]
+        faces.extend(((a, b, w, u), (u, w, w + 1, u + 1), (u + 1, w + 1, c, d)))
+    m.add(v, faces, mat, color=colours, grain=rot[:, 2])
+
+
+def staves(m, r1, r0, h, n, mat=WORN, hoop=BAMBOO, z=0.0, c=(0, 0), wall=.02, wick=False):
     for i in range(n):
         a = 360 * i / n + m.rng.uniform(-.5, .5)
         w = 2 * math.pi * r1 / n * .985
@@ -488,7 +653,12 @@ def staves(m, r1, r0, h, n, mat=WORN, hoop=BAMBOO, z=0.0, c=(0, 0), wall=.02):
         up = np.array([0, 0, 1.0]) * math.cos(lean) + u * math.sin(lean)
         rot = np.stack([s, np.cross(up, s), up], 1)
         hh = h + m.rng.uniform(-.004, .006)
-        m.box(np.array([c[0], c[1], z + hh / 2]) + u * ((r0 + r1) / 2 - wall / 2), (w * (r0 + r1) / 2 / r1, wall, hh), mat, rot, .003, _rub(m), (0, 0, 1))
+        centre = np.array([c[0], c[1], z + hh / 2]) + u * ((r0 + r1) / 2 - wall / 2)
+        size = (w * (r0 + r1) / 2 / r1, wall, hh)
+        if wick:
+            _bucket_stave(m, centre, size, mat, rot, _rub(m))
+        else:
+            m.box(centre, size, mat, rot, .003, _rub(m), (0, 0, 1))
     for q in (.2, .78):
         torus(m, (c[0], c[1], z + h * q), r0 + (r1 - r0) * q + .004, .008, hoop, n=22, k=5)
     m.cylinder((c[0], c[1], z + .03), (c[0], c[1], z + .05), r0 - wall * .6, None, 16, mat, color=m.tone)
@@ -496,11 +666,26 @@ def staves(m, r1, r0, h, n, mat=WORN, hoop=BAMBOO, z=0.0, c=(0, 0), wall=.02):
 
 @prop("Bucket", T, tone=OUT)
 def _(m):
-    staves(m, .15, .125, .26, 11, wall=.014)
+    staves(m, .15, .125, .26, 11, wall=.014, wick=True)
     disc(m, (0, 0, .19), .13, "Water")
     for s in (-1, 1):
         m.box((s * .142, 0, .3), (.016, .045, .13), WORN, 0, .004, m.tone)
-    m.cylinder((-.15, 0, .345), (.15, 0, .345), .012, .012, 7, WORN, color=(.1, .8, 0, 0))
+    # The handle ears extend under the upper hoop and the grip is worn smooth in the middle.
+    m.cylinder((-.15, 0, .345), (.15, 0, .345), .012, .012, 7, WORN, color=(.1, .8, 0, 0), rings=4, bulge=.26)
+    m.c[-1][:, 1] = .85 - 4 * np.abs(m.v[-1][:, 0])
+    for s in (-1, 1):
+        m.box((s * .141, 0, .229), (.013, .041, .066), WORN, color=m.tone)
+        for z in (.248, .345):
+            m.cylinder((s * .146, 0, z), (s * .153, 0, z), .008, .007, 6, WORN, color=(.53, .21, 0, 0))
+    # Split cane overlaps at each hoop joint. Narrow bindings hold down the cut ends.
+    for z, r, a in ((.052, .134, 3.86), (.2028, .1485, -.73)):
+        arc = [(r * math.cos(u), r * math.sin(u), z) for u in np.linspace(a - .31, a + .31, 7)]
+        m.sweep([(-.005, -.01), (-.005, .01), (-.01, .009), (-.01, -.008)], arc, BAMBOO, color=(.36, .41, 0, 0))
+        for u in (a - .2, a + .2):
+            path = [((r + x) * math.cos(u), (r + x) * math.sin(u), z + h)
+                    for x, h in ((-.004, .009), (.008, .012), (.012, .006), (.012, -.006), (.007, -.012), (-.004, -.008))]
+            m.sweep([(-.004, -.002), (.004, -.002), (.004, .002), (-.004, .002)], path, BAMBOO,
+                    up=(math.cos(u), math.sin(u), 0), color=(.15, .55, 0, 0))
 
 
 @prop("Barrel", T, hull="box", tone=OUT)
@@ -631,17 +816,40 @@ def _(m):
 
 
 # -- office ---------------------------------------------------------------------------------------------------------------
+def _follow_sheet(m, xs, heights):
+    """Take the last impression onto its actual piecewise-linear paper, including the curl at the binding."""
+    v = m.v[-1]
+    v[:, 2] = np.interp(v[:, 0], xs, heights) + .00058
+
+
 @prop("Ledger_Open", FU)
 def _(m):
     """Open account book: curled pages, two columns of marks, brush across the gutter."""
     for s in (-1, 1):
-        m.grid([[(s * .0 + s * .19 * k / 6, -.14 + .28 * r / 3, .012 + .022 * math.sin(math.pi * (k / 6) ** .7) * (1 if s > 0 else .8)) for k in (range(7) if s > 0 else range(6, -1, -1))] for r in range(4)], PLAIN, IN, .008)
+        xs = np.linspace(min(0, s * .19), max(0, s * .19), 7)
+        heights = .012 + .022 * np.sin(math.pi * (np.abs(xs) / .19) ** .7) * (1 if s > 0 else .8)
+        m.grid([[(x, y, z) for x, z in zip(xs, heights)] for y in np.linspace(-.14, .14, 4)], PLAIN, IN, .008)
         for c in range(6):
             for r in range(m.rng.randint(4, 8)):
                 q = (c + .8) / 6.6
-                glyph(m, (s * .19 * q, .12 - r * .026, .0145 + .022 * math.sin(math.pi * q ** .7) * (1 if s > 0 else .8)), .016)
+                glyph(m, (s * .19 * q, .112 - r * .026, 0), .016)
+                _follow_sheet(m, xs, heights)
+        # The entries run short of the ruled foot of the left page. Totals are still being entered on the right.
+        for y in (.128, -.084, -.116):
+            m.grid([[(x, y + v, z + .00048) for x, z in zip(xs, heights)] for v in (0, .0013)], INK, IN)
+        for c in range(6 if s < 0 else 2):
+            glyph(m, (s * .19 * (c + .8) / 6.6, -.1, 0), .014)
+            _follow_sheet(m, xs, heights)
     m.box((0, 0, .004), (.41, .3, .008), INDIGO, 0, .002, IN)
     brush(m, (.05, -.06, .05), (.17, .1, .044))
+    for f in (.29, .78):
+        x, y, z = .05 + .12 * f, -.06 + .16 * f, .05 - .006 * f
+        page = np.interp(x, xs, heights)
+        m.cylinder((x, y, page - .003), (x, y, z - .004), .011, .008, 10, BAMBOO, color=HAND)
+        for s in (-1, 1):
+            u, v = x - s * .0056, y + s * .0042
+            m.cylinder((u, v, z - .008), (u, v, z + .001), .003, .0023, 7, BAMBOO, color=HAND)
+    m.cylinder((.10, .00667, .0475), (.106, .01467, .0472), .006, .006, 10, INK, color=HAND)
 
 
 def brush(m, tip, end, r=.005):
@@ -669,16 +877,25 @@ def _(m):
 @prop("Scroll_Open", FU)
 def _(m):
     """Half-unrolled tally held by two weights."""
-    g = [[(x, -.13 + .26 * r / 2, .003 + .002 * math.sin(x * 20)) for x in np.linspace(-.26, .3, 12)] for r in range(3)]
+    inner = np.linspace(-.26, .3, 12)
+    xs = np.r_[-.277, -.266, inner, .307, .315]
+    heights = np.r_[.009, .0068, .003 + .002 * np.sin(inner * 20), .004, .01]
+    g = [[(x, y, z) for x, z in zip(xs, heights)] for y in (-.13, 0, .13)]
     m.grid(g, PLAIN, IN, .002)
     scroll(m, (-.29, 0, .024), .27, .024, PLAIN, 90)
     scroll(m, (.32, 0, .016), .27, .014, PLAIN, 90)
     for i in range(9):
         for k in range(m.rng.randint(3, 6)):
-            glyph(m, (-.2 + i * .05, .1 - k * .034, .0068), .02)
-    m.box((.22, -.08, .0065), (.045, .045, .001), CINNABAR, 4, 0, IN)
+            glyph(m, (-.181 + i * .048, .094 - k * .034, 0.), .018)
+            _follow_sheet(m, xs, heights)
+    _impression(m, (.22, -.08, 0.), .044, 4)
+    _follow_sheet(m, xs, heights)
+    for y in (-.113, .113):
+        m.grid([[(x, y + v, z + .00048) for x, z in zip(xs[2:-2], heights[2:-2])] for v in (0, .0016)], INK, IN)
     for x in (-.24, .27):
-        m.box((x * .92, .09, .014), (.03, .06, .02), "Stone_Ashlar", 8, .005, HAND)
+        z = np.interp(x * .92, xs, heights)
+        m.box((x * .92, .09, z + .0095), (.03, .06, .02), "Stone_Ashlar", 8, .005, HAND)
+        m.box((x * .92, .09, z + .02), (.012, .04, .005), DARK, 8, .002, HAND)
 
 
 @prop("Scroll_Jar", FU)
@@ -741,8 +958,18 @@ def _(m):
     m.lathe([(.001, .03), (.03, .03), (.036, .045), (.034, .05)], (.11, .02, 0), CELADON, 12, IN)
     disc(m, (.11, .02, .046), .03, CINNABAR)
     leaves_of_paper(m, (.0, -.16, 0), .24, .15, 3)
-    m.box((-.04, -.16, .0082), (.03, .03, .001), CINNABAR, 0, 0, IN)
-    m.box((.03, -.15, .0082), (.03, .03, .001), CINNABAR, 7, 0, IN)
+    _impression(m, (-.04, -.16, .00796), .033, dry=True)
+    _impression(m, (.03, -.15, .00796), .033, 7)
+    for y in (-.008, .07):
+        m.box((-.027, y, .039), (.214, .011, .023), DARK, 0, .003, HAND)
+    for x in (-.127, -.075, -.026, .029, .077):
+        m.box((x, .03, .037), (.009, .071, .018), DARK, 0, .003, IN)
+    for i, (x, h, s) in enumerate(((-.1, .07, .03), (-.05, .05, .024), (0., .085, .034), (.055, .06, .026))):
+        stone = "Stone_Pale" if i % 2 else CELADON
+        m.box((x, .03, .029 + h), (s + .002, s + .002, .007), stone, 10 * i, .002, HAND)
+        m.box((x, .03, .023 + h), (s + .001, s + .001, .003), DARK, 10 * i, .001, HAND)
+    # A trace of wet paste transferred to the rest.
+    m.box((.047, -.008, .0513), (.013, .005, .0018), CINNABAR, 11, 0, IN)
 
 
 @prop("Tallies_Wall", FU, mount="wall")
@@ -762,11 +989,35 @@ def _(m):
 
 @prop("Tally_Bundle", FU)
 def _(m):
-    for i in range(14):
-        a, q = i * 2.4, .013 * math.sqrt(i)
-        m.box((q * math.cos(a) * 1.3, m.rng.uniform(-.01, .01), .034 + q * math.sin(a) * .8), (.02, .24, .006), BAMBOO, 0, .001, HAND)
+    """Fourteen split slips, packed tightly at the two ties and fanned at the cut ends."""
+    extent = [.013 * math.sqrt(i) * math.cos(i * 2.4) * 1.3 for i in range(14)]
+    # Keep the cut ends in their original positions. Sorting across the four rows
+    # lets them fan out from the bindings without crossing neighbouring slips.
+    packed = sorted(((j - (count - 1) / 2) * .021, .0365 + (row - 1.5) * .015)
+                    for row, count in enumerate((3, 4, 4, 3)) for j in range(count))
+    slots = dict(zip(sorted(extent), packed))
+    section = ((-.008, -.0075), (.008, -.0075), (.01, -.0055), (.01, .0055),
+               (.008, .0075), (-.008, .0075), (-.01, .0055), (-.01, -.0055))
+    n = len(section)
+    for tip in extent:
+        x, z = slots[tip]
+        y = m.rng.uniform(-.01, .01)
+        v, f = [], [tuple(reversed(range(n)))]
+        for k, (xx, yy) in enumerate(((tip, y - .12), (x, -.061), (x, .061), (tip, y + .12))):
+            v.extend((xx + a, yy, z + b) for a, b in section)
+            if k:
+                for a in range(n):
+                    u, w = n * k + a, n * k + (a + 1) % n
+                    f.append((u - n, w - n, w, u))
+        f.append(tuple(range(3 * n, 4 * n)))
+        m.add(v, f, BAMBOO, color=HAND, grain=(0, 1, 0))
+    for count, x in enumerate((-.021, 0, .021), 1):
+        for tick in range(count):
+            m.box((x, .041 - tick * .006, .0665), (.014, .002, .0015), BAMBOO, 4, 0, (.75, .03, 0, 1))
     for y in (-.06, .06):
         torus(m, (0, y, .034), .05, .005, OCHRE, axis="y", n=12, k=4)
+    m.box((.02, -.06, .076), (.022, .019, .016), OCHRE, 15, .003, HAND)
+    cord(m, [(.023, -.06, .081), (.041, -.073, .079), (.055, -.082, .064), (.057, -.091, .041)], .004, OCHRE)
 
 
 @prop("Abacus", FU)
@@ -883,8 +1134,14 @@ def _(m):
         m.box((-.17 + i * .0485, 0, .021), (.036, .25, .01), BAMBOO, 0, .002, HAND)
     for s in (-1, 1):
         m.box((s * .205, 0, .024), (.012, .28, .02), DARK, 0, .003, HAND)
+        m.box((0, s * .131, .024), (.4, .012, .019), DARK, 0, .002, HAND)
+    # The fourth cup has been moved and inverted. Its ring breaks at the gap between the two slats.
+    for turn in (0, math.pi):
+        m.grid([[(.14525 + r * math.cos(a), -.021 + r * math.sin(a), .0266)
+                 for a in np.linspace(turn - 1.18, turn + 1.18, 10)]
+                for r in (.0335, .029)], BAMBOO, (.85, .56, 0, 1))
     teapot(m, (-.08, .03, .026))
-    for i, (x, y) in enumerate(((.06, .07), (.15, .05), (.07, -.05), (.155, -.06))):
+    for i, (x, y) in enumerate(((.06, .07), (.15, .055), (.07, -.05), (.155, -.086))):
         if i == 3:
             m.lathe([(.034, 0), (.03, .022), (.014, .036), (.013, .042), (.001, .042)], (x, y, .026), CELADON, 11, IN)
         else:
@@ -896,7 +1153,20 @@ def teapot(m, c, s=1.0, mat=BROWN):
     c = np.asarray(c, float)
     pot(m, [(.04 * s, 0), (.066 * s, .02 * s), (.07 * s, .055 * s), (.045 * s, .088 * s), (.036 * s, .092 * s)], c, mat, .004, 16, 3)
     m.lathe([(.04 * s, .09 * s), (.036 * s, .1 * s), (.012 * s, .107 * s), (.008 * s, .112 * s), (.013 * s, .122 * s), (.001, .126 * s)], c, mat, 12, HAND)
-    m.cylinder(c + np.array([.055, 0, .04]) * s, c + np.array([.115, 0, .088]) * s, .013 * s, .007 * s, 8, mat, color=m.tone)
+    # A drawn spout, pinched at the bend and turning back down inside the lip.
+    neck = [(.058, .04, .015, .18), (.079, .047, .012, .56), (.093, .063, .009, .93),
+            (.105, .08, .007, .85), (.117, .089, .0075, .39), (.121, .09, .008, .21),
+            (.121, .09, .005, .21), (.117, .089, .0045, .39), (.105, .08, .004, .85),
+            (.093, .063, .006, .93), (.079, .047, .008, .56), (.058, .04, .011, .18)]
+    v, f = [], []
+    for i, (x, z, r, tilt) in enumerate(neck):
+        for j in range(10):
+            a = j * math.pi / 5
+            v.append((x - r * math.sin(a) * math.sin(tilt), r * math.cos(a), z + r * math.sin(a) * math.cos(tilt)))
+            if i:
+                p, q = i * 10 + j, i * 10 + (j + 1) % 10
+                f.append((p - 10, q - 10, q, p))
+    m.add(c + np.asarray(v) * s, f, mat, color=m.tone)
     torus(m, c + np.array([-.072, 0, .055]) * s, .028 * s, .0055 * s, mat, axis="y", n=10, k=5, arc=.62, start=1.2)
 
 
@@ -959,12 +1229,22 @@ def _(m):
 @prop("Bottles_Shelf", T)
 def _(m):
     x = -.3
+    ends = Prop("Bottle_Ties")
     for i in range(6):
         h, r = m.rng.uniform(.18, .29), m.rng.uniform(.035, .05)
         x += r
-        pot(m, [(r * .8, 0), (r, h * .12), (r * .95, h * .5), (r * .35, h * .72), (r * .3, h * .95), (r * .42, h)], (x, m.rng.uniform(-.03, .03), 0), (CELADON, BROWN, BROWN)[i % 3], .004, 11, 3)
-        m.lathe([(r * .36, h), (r * .3, h + .018), (.001, h + .02)], (x, m.rng.uniform(0, 0), 0), OCHRE if i == 2 else FLAX, 8, IN) if i % 2 == 0 else None
+        y = m.rng.uniform(-.03, .03)
+        pot(m, [(r * .8, 0), (r, h * .12), (r * .95, h * .5), (r * .35, h * .72), (r * .3, h * .95), (r * .42, h)],
+            (x, y, 0), (CELADON, BROWN, BROWN)[i % 3], .004, 11, 3)
+        if i % 2 == 0:
+            cloth = OCHRE if i == 2 else FLAX
+            fold = m.rng.uniform(.004, .01)
+            m.lathe([(r * .25, h - .009), (r * .35, h), (r * .5, h + .003), (r * .44, h + fold),
+                     (r * .34, h + .016), (r * .18, h + .02), (.001, h + .02)], (x, y, 0), cloth, 12, IN)
+            torus(ends, (x, y, h - .012), .36 * r, .0028, cloth, n=12, k=4)
+            ends.beam((x, y - .34 * r, h - .012), (x + .008, y - .49 * r, h - .042), .008, .003, cloth, color=IN, up=(0, 1, 0))
         x += r + m.rng.uniform(.01, .03)
+    m.merge(ends)
 
 
 @prop("Bolts_Shelf", T)

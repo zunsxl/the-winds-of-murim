@@ -10,7 +10,7 @@ import math
 import numpy as np
 
 from tools.shuangjin.arch import joinery as jn, roofs
-from tools.shuangjin.arch.landmarks import kit
+from tools.shuangjin.arch.landmarks import freight, kit
 from tools.shuangjin.arch.landmarks.base import Landmark
 
 IN = (.12, .08, 0, 1)
@@ -182,7 +182,8 @@ def build() -> Landmark:
         jn.balustrade(n, (*a, Z2), (*b, Z2), h=1.0)
         n.beam((*a, Z2 - .3), (*b, Z2 - .3), .2, .4, "Timber_Dark", .015, DRY)
     # stair along the west wall
-    jn.stair(n, -10.6, -2.9, 0, Z2, 0, w=2.0, going=going, rise=Z2 / nr)
+    stair_joints = []
+    jn.stair(n, -10.6, -2.9, 0, Z2, 0, w=2.0, going=going, rise=Z2 / nr, joints=stair_joints)
     from tools.shuangjin.arch.landmarks.teahouse import slope_rail
     slope_rail(n, (-9.58, -2.9, 0), (-9.58, st[3], Z2 - Z2 / nr))
     jn.balustrade(n, (-9.5, -3.05, Z2), (-9.5, 3.7, Z2), h=1.0), jn.balustrade(n, (-11.6, -3.05, Z2), (-9.5, -3.05, Z2), h=1.0)
@@ -228,6 +229,7 @@ def build() -> Landmark:
     kit.finish(m, dry, base=g, seed=21, damp=.6, moss=.6, age=1.6, foot=.95, loss=1.0)
     kit.finish(t, dry, base=-9, seed=22)
     kit.finish(n, [(-20, 20, -20, 20, 20)], base=-1, seed=23, traffic=ways, age=1.2)
+    freight.finish(n, stair_joints)
     kit.finish(f, [(-20, 20, -20, 20, 20)], base=-3, seed=24)
 
     W = "window"

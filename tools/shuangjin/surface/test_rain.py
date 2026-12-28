@@ -181,6 +181,7 @@ def shade(slot, albedo, wet=1., expo=1., fill=0., normal=(0, 0, 1), moss=0., rou
     n = np.asarray(normal, float)/np.linalg.norm(normal)
     v = dict(M1=Vec([.5]*4), M2=Vec([.5]*4), De=Vec([.5]*3), S=Vec([.5]*3), R=Vec([0, .5, .5, 0]), VC=Vec([.14, .14, 0, 0]))
     v.update(HLSL, alb=Vec(np.array(albedo, float)), nt=Vec([0., 0., 1.]), Ng=Vec(n), up=max(n[2], 0.), TTW=frame(n), H=.5, ao=1., rough=rough,
+             P=Vec([0., 0., 0.]),
              expo=expo, thread=.3, mk=moss, damp=0., laid=0., levelGround=1., dist=800., Wet=wet, Puddle=fill, Rain=0., Phase=0., Wind=0.,
              Porous=p["Porous"], Spec=p["Spec"], Film=p.get("Film", 1), Metal=p.get("Metal", 0), PuddleGain=p["PuddleGain"], DrainDepth=p.get("DrainDepth", .34),
              Slab=p.get("Slab", 0), laidStone=min(p.get("Slab", 0)*1.2, 1))
@@ -353,6 +354,26 @@ class RainTests(unittest.TestCase):
         self.assertGreater(bark_post["film"], 0.0)
         self.assertLess(bark_post["rough"], .70)
 
+    def test_moss_survives_in_pits_and_wears_away_on_tread_faces(self):
+        text = kernel()[2]
+        mask = translate(text[text.index("float bedAt ="):text.index("float3 mcol =")], True, False)
+
+        def cover(traffic, height=.5, occlusion=1., normal=1., slab=.96, grain=.5, distance=100., spores=.61):
+            values = dict(HLSL, VC=Vec([.5, traffic, spores]), M2=Vec([.5, .5, .65]),
+                          H=height, ao=occlusion, laidStone=slab, up=normal, mo=spores,
+                          De=Vec([.5, .5, grain]), dist=distance, step=lambda edge, x: float(x >= edge))
+            run(mask, values)
+            return values["mk"]
+
+        self.assertGreater(cover(.04), cover(.67) + .4)
+        self.assertLess(cover(.67), .03)
+        self.assertGreater(cover(.67, height=.18, occlusion=.75), .7)
+        self.assertEqual(cover(.07, normal=.2), cover(.94, normal=.2))
+        self.assertEqual(cover(.07, slab=0.), cover(.94, slab=0.))
+        self.assertGreater(cover(.20, grain=.94), cover(.20, grain=.05))
+        self.assertEqual(cover(.20, grain=.94, distance=500.), cover(.20, grain=.05, distance=500.))
+        self.assertEqual(cover(.12, height=0., occlusion=0., spores=0.), 0.)
+
     def test_moss_takes_the_rain_with_the_stone(self):
         dry, wet = shade("Stone_Step", (.03, .035, .015), wet=0., moss=1.), shade("Stone_Step", (.03, .035, .015), moss=1.)
         self.assertLess(wet["Y"], .5*dry["Y"])
@@ -430,6 +451,57 @@ class RainTests(unittest.TestCase):
                 self.assertLess(grit["rough"], .15)
             if level > .5:
                 self.assertEqual(grit["pool"], 0.)
+
+    def test_water_finds_a_worn_hollow_before_a_high_vein(self):
+        def on_flag(height, wear, level=.405, red=.16, fill=1., **over):
+            return shade("Stone_Paver", STONE, H=height, VC=(red, wear, .04, 0),
+                         M1=(.5, .5, .5, level), M2=(.5, .5, .5, level), fill=fill, **over)["pool"]
+
+        self.assertGreater(on_flag(.5, .58), on_flag(.5, .1) + .35)
+        self.assertGreater(on_flag(.25, .1), on_flag(.75, .1) + .50)
+        # A rubbed arris is not a foot hollow. Neither may break deep water or
+        # start a bright network under cover, in dry weather or on a high crown.
+        self.assertEqual(on_flag(.5, .65, red=.61), on_flag(.5, .10, red=.61))
+        for wear in (.1, .63):
+            for height in (.25, .75):
+                self.assertEqual(on_flag(height, wear, level=.12), 1.)
+                self.assertEqual(on_flag(height, wear, level=.69), 0.)
+                self.assertEqual(on_flag(height, wear, level=.12, fill=0.), 0.)
+                self.assertEqual(on_flag(height, wear, level=.12, expo=0.), 0.)
+                path = [on_flag(height, wear, level=.30, fill=t) for t in np.linspace(0., 1., 101)]
+                self.assertTrue(np.all(np.diff(path) >= -1.e-9))
+                self.assertLess(max(np.diff(path)), .07)
+
+    def test_small_wakes_cross_flag_boundaries_and_stop_in_the_distance(self):
+        def water(slot="Stone_Paver", **over):
+            args = dict(fill=1., Rain=1., Wind=.85, P=(7631., 649., 1032.), dist=450.,
+                        M1=(.5, .5, .5, .1), M2=(.22, .3, .5, .2))
+            return shade(slot, STONE, **{**args, **over})
+
+        a = water()["wake"].data
+        self.assertGreater(np.linalg.norm(a), .002)
+        np.testing.assert_allclose(water("Gravel")["wake"].data, a)
+        np.testing.assert_allclose(water(Phase=120.)["wake"].data, a, atol=1.e-6)
+        np.testing.assert_array_equal(water(Rain=0.)["wake"].data, 0.)
+        np.testing.assert_array_equal(water(dist=1230.)["wake"].data, 0.)
+        for values in (dict(expo=0.), dict(fill=0.)):
+            np.testing.assert_allclose(water(**values)["nt"].data, (0., 0., 1.))
+        track = np.array([water(Phase=k/30.)["wake"].data for k in range(121)])
+        self.assertLess(np.max(np.linalg.norm(track, axis=1)), .020)
+        self.assertGreater(np.std(track), .005)
+
+    def test_ripple_detail_fades_before_its_texture_sample_stops(self):
+        drop = dict(fill=1., M1=(0., .2, .5, .05), M2=(.5, .5, .5, .05),
+                    R=(.95, .55, .45, .22), De=(.73, .66, .32), Wind=.9, Rain=1.)
+
+        def motion(name, dist):
+            v = shade("Stone_Paver", STONE, dist=dist, **drop)
+            return np.linalg.norm(v[name].data)
+
+        for name, limit in (("shiver", 520.), ("ring", 2600.)):
+            self.assertGreater(motion(name, .4*limit), .01)
+            self.assertLess(motion(name, limit - 1.), 1.e-5)
+            self.assertEqual(motion(name, limit), 0.)
 
     def test_a_drowned_bevel_is_part_of_the_pool(self):
         low = dict(fill=1., M1=(.5, .5, .5, .05), M2=(.5, .5, .5, .05))
@@ -527,6 +599,15 @@ class RidgeTests(unittest.TestCase):
                     rock = self.rock("Rock_Cliff", 740, up, snow, clump=patch)
                     for slot in ("Moss", "Turf"):
                         np.testing.assert_allclose(self.rock(slot, 740, up, snow, clump=patch), rock, atol=1.e-6)
+
+    def test_woodland_grain_loses_contrast_on_the_high_face(self):
+        def contrast(height):
+            lo, hi = (self.rock("Rock_Cliff", height, .10, clump=patch) @ LUMA for patch in (.05, .95))
+            return (hi - lo)/(hi + lo)
+
+        self.assertGreater(contrast(250), .4)
+        self.assertLess(contrast(700), .20)
+        self.assertGreater(contrast(700), .03)
 
     def test_moss_keeps_to_shelves_and_the_foothills_keep_their_own_tone(self):
         face = self.rock("Moss", 800, .04)

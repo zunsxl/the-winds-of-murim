@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 
 from tools.shuangjin.infra.kit import *  # noqa: F401,F403
-from tools.shuangjin.infra import bridges
+from tools.shuangjin.infra import bridges, patina
 from tools.shuangjin.infra.walls import Run, coping, face, guard_rail, lanefoot
 
 HAUL = dict(at=(52.1, 294.2), width=7.2, top=2., bottom=-.8, run=4.76, risers=17)
@@ -218,10 +218,13 @@ def haul_steps(height):
             tt = top if q is p or q == p else (lambda u, L=r.len: top(L - u))
             face(m, r, lambda u: -1.6, lambda u: float(tt(u)) - .12, rng, "ashlar", o, .02, size=(.3, .4))
         r = Run([[*p[0], 0, 0], [*p[1], 0, 0]])
-        coping(m, r, top, rng, .50, .16, .25, "Stone_Step", color=(.4, .3, .4, 0))
+        # The heavy wharf caps retain their original deeper breaks and collision.
+        coping(m, r, top, rng, .50, .16, .25, "Stone_Step", color=(.4, .3, .4, 0), big=(.02, .06))
         for x, zt in ((.2, 2.0), (5.2, .5)):
             pile(m, ax(x, side * (w + .62), 0), -2.0, zt + .85, .16, rng, rope_at=zt + .45)
     st.tint(m, 0, weather(True, .3, 71))
+    path = np.array([ax(x, 0, 0)[:2] for x in (-.3, HAUL["run"] + 1.)]) * [1, -1] + frame.CENTRE
+    patina.finish(m, frame.load_city(), (path, w, False))
     save(m.name, "Quays", m, collision="complex")
     return m.name
 

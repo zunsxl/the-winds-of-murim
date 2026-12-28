@@ -110,9 +110,20 @@ def _(m):
     rope(m, smooth([P[0][i] for i in range(0, n + 1, 3)], 3), .01, per=3)
     for i in range(1, n, 3):
         p = np.asarray(P[0][i])
-        m.cylinder(p + (-.045, 0, 0), p + (.045, 0, 0), .024, .02, 7, WORN, color=HAND)
+        m.cylinder(p + (-.045, 0, 0), p + (.045, 0, 0), .016, .015, 7, WORN, color=HAND, rings=3, bulge=.62)
     for i in range(0, n + 1, 2):
         blob(m, P[-1][i], .018, "Ceramic_Brown", 5)
+    # The clay sinkers share a footrope. A few doubled meshes and a free end show where the mender stopped.
+    cord(m, P[-1], .007, ROPE, 4)
+    for i in (0, n):
+        edge = np.array([row[i] for row in P[1:]])
+        edge[:, 0] += -.004 if i else .004
+        edge[:, 1] += .004
+        cord(m, edge, .006, ROPE, 4)
+    repair = [P[k][i] for k, i in ((5, 5), (6, 6), (7, 6), (8, 7), (9, 6), (10, 6), (11, 5), (12, 5))]
+    cord(m, np.array(repair) + (0., .004, 0.), .006, ROPE, 4, (.38, .55, 0, m.tone[3]))
+    x, y, z = repair[-1]
+    cord(m, [(x, y, z), (x - .02, y - .018, z - .023), (x - .012, y - .033, z - .089)], .005, ROPE, 4)
 
 
 @prop("Net_Heap", T, hull="box", tone=OUT)
@@ -125,12 +136,28 @@ def _(m):
             q = k / R
             P.append([((.62 - .13 * lay) * q * (1 + .16 * math.sin(3 * a + lay)) * math.cos(a), (.46 - .1 * lay) * q * (1 + .2 * math.sin(2 * a + 1)) * math.sin(a),
                        (.3 + .05 * lay) * (1 - q ** 2) + .035 * math.sin(7 * a + 5 * q + lay) * (1 - q) + .012) for a in (2 * math.pi * (i + .5 * (k % 2)) / C for i in range(C + 1))])
+        # A folded section turns back across the coil while the weighted perimeter lies flat.
+        for k in range(3, R - 1):
+            fold = math.sin(math.pi * (k - 2) / (R - 3))
+            P[k] = [(x + .042 * fold * math.sin(9 * y), y + .037 * fold * math.cos(7 * x + lay),
+                     z + .024 * fold * math.sin(15 * x - 6 * y)) for x, y, z in P[k]]
         netting(m, P[1:], .0045)
     m.grid([[((.56 * q) * (1 + .16 * math.sin(3 * a)) * math.cos(a), .42 * q * (1 + .2 * math.sin(2 * a + 1)) * math.sin(a), .27 * (1 - q ** 2) + .005) for a in np.linspace(0, 2 * math.pi, 20)] for q in (1, .75, .5, .25, .02)], ROPE, (.55, .1, .1, 0))
+    floats = []
     for i in range(9):
         a = i * .8 + .3
         m.cylinder((.5 * math.cos(a), .38 * math.sin(a), .09), (.56 * math.cos(a + .1), .42 * math.sin(a + .1), .07), .026, .022, 7, WORN, color=HAND)
-    m.box((.05, -.1, .325), (.2, .024, .006), BAMBOO, 25, .002, HAND)
+        floats.extend([(.5 * math.cos(a), .38 * math.sin(a), .09), (.58 * math.cos(a + .35), .39 * math.sin(a + .35), .055)])
+    cord(m, floats, .009, ROPE, 4)
+    needle = Prop("Net_Needle")
+    for s in (-1, 1):
+        needle.beam((-.14, 0, 0), (-.083, s * .021, 0), .012, .008, BAMBOO, .002, HAND)
+        needle.beam((-.083, s * .021, 0), (.138, s * .016, 0), .013, .009, BAMBOO, .002, HAND)
+    needle.box((.004, 0, 0), (.132, .04, .009), BAMBOO, 0, .002, HAND)
+    for x in np.linspace(-.042, .037, 7):
+        cord(needle, [(x, -.022, -.006), (x, -.026, .007), (x + .004, .024, .007), (x + .004, .024, -.006)], .0045, ROPE, 4, OUT)
+    m.merge(needle, (.013, -.076, .365), -18)
+    cord(m, [(.025, -.088, .37), (.058, -.149, .343), (.205, -.214, .24), (.352, -.278, .127)], .005)
 
 
 @prop("Net_Floats", T, mount="wall")
@@ -353,6 +380,42 @@ def _(m):
 
 
 # -- weaving and dye -------------------------------------------------------------------------------------------------------------
+def _loom_drive(m, width):
+    """A treadle axle, two grooved pulleys and the joints carrying the cloth and beater."""
+    m.cylinder((-.65, .62, .05), (.65, .62, .05), .016, .016, 10, PALE, color=HAND)
+    m.cylinder((-.65, -.02, 1.66), (.65, -.02, 1.66), .021, .021, 10, WORN, color=IN)
+    for s in (-1, 1):
+        x = s * width
+        m.box((x, .62, .09), (.068, .094, .14), WORN, 0, .008, IN)
+        m.box((x, -.654, .42), (.078, .164, .11), WORN, 0, .007, IN)
+        m.box((x, .21, 1.626), (.077, .104, .13), WORN, 0, .008, IN)
+        for y, z, r in ((.21, 1.6, .026), (-.02, 1.66, .027), (.62, .05, .023), (-.6, .42, .082), (1., .94, .086)):
+            m.cylinder((s * .64, y, z), (s * .669, y, z), r, .85 * r, 12, PALE, color=HAND)
+        # Each pair of heddle cords comes up over the wheel at the same lateral station.
+        x = s * .4
+        m.cylinder((x - .017, .21, 1.6), (x + .017, .21, 1.6), .086, .086, 22, WORN, color=HAND)
+        for side in (-1, 1):
+            m.cylinder((x + side * .009, .21, 1.6), (x + side * .017, .21, 1.6), .093, .091, 22, PALE, color=IN)
+            m.cylinder((x + side * .015, .21, 1.6), (x + side * .026, .21, 1.6), .034, .032, 10, PALE, color=HAND)
+        torus(m, (x, .21, 1.6), .09, .004, ROPE, "x", 12, 5, .5)
+        # Pegs at the timber joints frame the warp when seen from behind.
+        for y, z in ((.51, 1.66), (1.088, .8), (1.088, .30)):
+            m.cylinder((s * .61, y - .018, z), (s * .61, y - .0005, z), .011, .009, 8, PALE, color=HAND)
+
+
+def _shuttle(m):
+    """A tapered boat with a bobbin in the opening. A short free weft runs back to the cloth."""
+    boat = Prop("Shuttle")
+    for s in (-1, 1):
+        for side in (-1, 1):
+            boat.beam((s * .122, 0, .01), (s * .073, side * .023, .01), .012, .02, PALE, .003, HAND)
+        boat.box((0, .023 * s, .012), (.15, .01, .024), PALE, 0, .003, HAND)
+    boat.cylinder((-.096, 0, .012), (.096, 0, .012), .005, .005, 8, BAMBOO, color=HAND)
+    boat.cylinder((-.061, 0, .012), (.061, 0, .012), .012, .012, 12, FLAX, color=IN, rings=4, bulge=.15)
+    m.merge(boat, (.2, -.5, .908), 8)
+    cord(m, [(.2, -.5, .931), (.191, -.468, .934), (.15, -.428, .912), (.088, -.413, .912), (.06, -.36, .91)], .0016, FLAX)
+
+
 @prop("Loom", FU, hull=[((0, .1, .75), (1.4, 2.1, 1.5))])
 def _(m):
     """Treadle floor loom facing -y: warp opened by two heddles, reed swung forward, cloth on the breast beam."""
@@ -363,13 +426,17 @@ def _(m):
         m.beam((s * W, -.72, .8), (s * W, 1.05, .8), .055, .08, WORN, .008, IN)
         m.beam((s * W, -.72, .14), (s * W, 1.05, .14), .05, .07, WORN, .008, IN)
         m.beam((s * W, -.1, 1.7), (s * W, .62, 1.7), .05, .06, WORN, .008, IN)
-    for y, z in ((-.72, .3), (1.05, .3), (.25, 1.66)):
+    for y, z in ((-.72, .3), (1.05, .3), (.48, 1.66)):
         m.beam((-W, y, z), (W, y, z), .05, .07, WORN, .008, IN)
     m.cylinder((-W - .06, -.74, .86), (W + .06, -.74, .86), .04, .04, 10, WORN, color=HAND)
     m.cylinder((-W - .06, -.6, .42), (W + .06, -.6, .42), .075, .075, 12, OCHRE, color=IN)
     m.cylinder((-W - .06, 1.0, .94), (W + .06, 1.0, .94), .085, .085, 12, FLAX, color=IN)
     ww = .5
-    m.grid([[((c / 6 - .5) * 2 * ww, y, z) for c in range(7)] for y, z in ((-.62, .35), (-.795, .8), (-.78, .892), (-.7, .905), (-.36, .91))], OCHRE, IN, .003)
+    cloth = ((-.62, .35), (-.795, .8), (-.78, .892), (-.7, .905), (-.36, .91))
+    m.grid([[((c / 6 - .5) * 2 * ww, y, z) for c in range(7)] for y, z in cloth], OCHRE, IN, .003)
+    for s in (-1, 1):
+        for x in (.448, .476, .485):
+            cord(m, [(s * x, y, z) for y, z in cloth], .004 if x == .448 else .002, FLAX)
     for i in range(46):
         x = -ww + 2 * ww * (i + .5) / 46
         up = .07 if i % 2 else -.05
@@ -382,9 +449,10 @@ def _(m):
             x = -ww + 2 * ww * (i + .5) / 46
             m.sweep([(-.0012, 0), (.0012, 0), (0, .002)], [(x, y, .73 + dz), (x, y, 1.09 + dz)], FLAX, color=IN, caps=False, up=(0, 1, 0))
         for x in (-.4, .4):
-            cord(m, [(x, y, 1.11 + dz), (x, y, 1.62)], .004)
-            cord(m, [(x, y, .71 + dz), (x * .3, y - .1, .16 - dz)], .004)
-    m.cylinder((-.56, .21, 1.6), (.56, .21, 1.6), .018, .018, 8, PALE, color=HAND)
+            cord(m, [(x, y, 1.11 + dz), (x, y, 1.6)], .004)
+            treadle = (-.1 if k else .1) + x * .0375
+            cord(m, [(x, y, .71 + dz), (treadle, y - .1, .068 if k else .116)], .004)
+    m.cylinder((-.65, .21, 1.6), (.65, .21, 1.6), .018, .018, 10, PALE, color=HAND)
     for x in (-.1, .1):
         m.beam((x, .62, .05), (x, -.35, .1 + (.05 if x > 0 else -.02)), .09, .024, WORN, .005, (.4, .8, 0, 1))
     for s in (-1, 1):
@@ -394,10 +462,13 @@ def _(m):
     for i in range(56):
         x = -ww + 2 * ww * i / 55
         m.box((x, -.19, .92), (.002, .008, .09), BAMBOO, 0, 0, IN)
-    m.box((.2, -.5, .918), (.24, .035, .022), PALE, 8, .009, HAND)
+    _loom_drive(m, W)
+    _shuttle(m)
     m.beam((-.68, -1.0, .46), (.68, -1.0, .46), .24, .04, WORN, .01, (.1, .9, 0, 1), up=(0, 0, 1))
     for s in (-1, 1):
         m.beam((s * .55, -1.0, 0), (s * .55, -1.0, .44), .05, .05, WORN, .006, IN, up=(0, 1, 0))
+        m.box((s * .55, -1., .426), (.074, .204, .039), WORN, 0, .005, IN)
+    m.box((0., -1., .19), (1.145, .032, .044), WORN, 0, .005, HAND)
 
 
 @prop("Spinning_Wheel", FU, hull="box")
@@ -908,13 +979,20 @@ def _(m):
     for z in (.32, 1.25):
         y = -.42 + .36 * z / 1.5
         m.beam((-.85, y, z), (.85, y, z), .05, .07, DARK, .006, HAND)
+    m.box((0, -.46, .017), (1.66, .076, .0125), DARK, 0, .003, IN)
+    m.box((0, -.492, .039), (1.656, .013, .043), DARK, 0, .003, HAND)
     for i in range(8):
-        if i == 5:
-            continue
         x = -.68 + i * .194
-        staff(m, (x, -.47, .02), (x * .97, -.05, 1.86 + .05 * (i % 3)), wrap=FLAX if i == 3 else (INDIGO if i == 6 else None), mat=PALE if i % 3 else WORN)
+        h = 1.86 + .05 * (i % 3)
+        if i != 5:
+            staff(m, (x, -.47, .02), (x * .97, -.05, h), wrap=FLAX if i == 3 else (INDIGO if i == 6 else None), mat=PALE if i % 3 else WORN)
         for z in (.32, 1.25):
-            m.box((x + .097, -.42 + .36 * z / 1.5 - .045, z + .005), (.016, .06, .03), DARK, 0, .004, IN)
+            back = -.42 + .36 * z / 1.5
+            rest = -.47 + .42 * (z - .02) / (h - .02) + .012
+            m.box((x, (back + rest) / 2, z), (.075, back - rest, .05), DARK, 0, .004, HAND)
+            m.box((x + .097, back - .045, z + .005), (.016, .06, .03), DARK, 0, .004, IN)
+            if i == 5:
+                m.box((x, rest, z), (.038, .004, .027), WORN, 0, .001, HAND)
 
 
 STEEL = (.120, .410, .024)                       # centre and size, in metres of texture, of a patch of Iron without rust

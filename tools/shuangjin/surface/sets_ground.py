@@ -53,50 +53,68 @@ def blades(t: Tile, count, length, width, palette, lay=1.0, lean=None):
     return z, col, z > 0, alongs
 
 
+def sediment(t: Tile):
+    """A bed of loose fines and harder scoured patches. Small stones sit deeper where the fines collect."""
+    flow = t.noise(.15, .017, 1.05, stretch=2.95, angle=.24)
+    grain = t.noise(.033, .004, .70, stretch=2.2, angle=.33)
+    silt = ss(-.32, 1.16, flow + .45 * t.noise(.32, .04, 1.2) + .19 * grain)
+    return silt, grain
+
+
+def aggregate(t: Tile, c, h, bed, silt, layers):
+    """Nest different sizes of stone into the same bed. Keep the highest exposed face at each point."""
+    exposed = np.zeros_like(h)
+    for size, keep, lift in layers:
+        dome, cover, rnd = stones(t, size, keep, .56)
+        # Use local height to trim the contact with silt. Neither draw a full outline nor pile stones on one another.
+        z = np.where(cover > 0, bed + lift * (dome * cover - .38 * silt - .08), h)
+        top = ss(0, min(.0018, lift * .28), z - h)
+        face = stone_tones(rnd) * (1 + .089 * t.noise(size * .42, .002, .8, angle=.71)[..., None])
+        c = mix(c, face, top)
+        h = np.maximum(h, z)
+        exposed = np.maximum(exposed, top)
+    return c, h, exposed
+
+
 def earth():
     t = Tile("Earth", 2048, (2.5, 2.5))
-    crack, net = map_cracks(t, .11, .0020, .4, .008)
-    p1, m1, r1 = stones(t, .055, .13)
-    p2, m2, r2 = stones(t, .020, .22)
+    crack, _ = map_cracks(t, .11, .0020, .4, .008)
+    silt, grain = sediment(t)
+    trod = ss(-.44, .86, t.noise(.39, .06, 1.4) + .48 * silt)
     crumb = t.cells(.010, jitter=1.0)
-    crumbs = (1 - np.exp(-crumb["e"] / .0016)) * (crumb["rnd"][..., 0] > .45) * ss(-.3, 1.0, t.noise(.22, .03, 1.1))
-    trod = ss(-.4, .8, t.noise(.5, .06, 1.4))
-    base = .010 * t.noise(.6, .05, 1.7) + .0009 * t.noise(.04, .004, 1.0)
-    h = base + .0024 * crumbs * (1 - .6 * trod) - .0030 * crack + .0002 * t.noise(.006, .0025, .4)
-    h = np.maximum(h, h - .002 + .011 * p1 * m1)
-    h = np.maximum(h, h - .001 + .0055 * p2 * m2)
-    c = mix(rgb(.092, .066, .044), rgb(.165, .125, .086), sat(.45 + .17 * t.noise(.5, .006, .85) + .18 * (trod - .5)))
-    c = c * (1 + .30 * (crumb["rnd"][..., 1:2] - .5) * crumbs[..., None])
-    z, sc, on, _ = blades(t, 1500, (.012, .05), (.0011, .0026), np.array([[.27, .20, .11], [.17, .12, .07]], np.float32), .6)
-    c = mix(c, sc, .85 * on)
-    h += .0009 * z
-    c = mix(c, stone_tones(r1) * .92, m1)
-    c = mix(c, stone_tones(r2) * .92, m2)
-    c = c * (1 - .55 * crack[..., None])
-    damp = ss(.3, 1.7, t.noise(.7, .02, 1.1))
-    c = c * (1 - .28 * damp[..., None])
-    save(t, c, h, sat(.93 - .08 * trod - .06 * damp - .08 * m1), ao=t.ao(h, (.004, .014), 1.0))
+    crumbs = (1 - np.exp(-crumb["e"] / .0016)) * (crumb["rnd"][..., 0] > .45) * ss(-.3, 1, grain)
+    fine = t.noise(.006, .0025, .4)
+    bed = .010 * t.noise(.6, .05, 1.7) + .0012 * grain * (1 - .38 * trod) - .0022 * trod
+    h = bed + .0024 * crumbs * (1 - .6 * trod) + .00024 * fine
+    c = mix(rgb(.092, .066, .044), rgb(.165, .125, .086),
+            sat(.46 + .15 * t.noise(.45, .007, .85) + .12 * grain + .14 * (trod - .5)))
+    c *= 1 + .36 * (crumb["rnd"][..., 1:2] - .5) * crumbs[..., None]
+    z, straw, on, _ = blades(t, 1500, (.012, .05), (.0011, .0026), np.array([[.27, .20, .11], [.17, .12, .07]], np.float32), .6)
+    c = mix(c, straw, .85 * on)
+    c, h, exposed = aggregate(t, c, h + .0009 * z, bed, silt + .72 * trod, ((.055, .11, .009), (.020, .20, .0048)))
+    crack *= 1 - exposed
+    h -= .0028 * crack
+    damp = ss(.25, 1.75, .74 * t.noise(.40, .02, 1.1) + .56 * silt)
+    c *= (1 - .26 * damp - .50 * crack + .048 * fine)[..., None]
+    r = sat(.937 - .076 * trod - .056 * damp - .074 * exposed + .018 * grain)
+    save(t, c, h, r, ao=t.ao(h, (.004, .014), 1.0))
 
 
 def gravel():
     t = Tile("Gravel", 2048, (1.6, 1.6))
-    silt = .0012 * t.noise(.03, .003, 1.0)
+    silt, grain = sediment(t)
+    bed = .0010 * grain + .0025 * silt
     c = mix(rgb(.082, .066, .048), rgb(.125, .102, .076), norm01(t.noise(.1, .004, .8)))
-    h, ao = silt.copy(), 1
     grit = t.cells(.0052, jitter=1.0)
     g = 1 - np.exp(-grit["e"] / .0010)
-    h += .0016 * g
-    c = mix(c, stone_tones(grit["rnd"]), .8 * g)
-    for size, keep, lift in ((.017, .80, .0075), (.030, .55, .014), (.058, .20, .025)):
-        d, m, r = stones(t, size, keep, .55)
-        z = lift * d + silt + .0003 * t.noise(.012, .002, .8)
-        on = (z > h + .0008) & (m > .3)
-        vein = 1 + .10 * t.noise(size * .5, .002, .8, angle=.7)[..., None]
-        c = np.where(on[..., None], stone_tones(r) * vein, c)
-        h = np.where(on, z, h)
-    c = c * (1 - .25 * ss(0, 1.8, t.noise(.4, .03, 1.1))[..., None])
-    c = mix(c, rgb(.075, .062, .046), .55 * sat(t.cavity(h, .006) * .6))
-    save(t, c, h, sat(.84 + .04 * t.noise(.01, .002, .5)), ao=t.ao(h, (.004, .012), 1.0), nstrength=.85)
+    h = bed + .0016 * g
+    c = mix(c, stone_tones(grit["rnd"]), .82 * g)
+    c, h, exposed = aggregate(t, c, h, bed, silt, ((.017, .80, .006), (.030, .55, .011), (.058, .20, .019)))
+    c *= (1 - .11 * silt)[..., None]
+    recess = sat(t.cavity(h, .006) * .6)
+    c = mix(c, rgb(.075, .062, .046), .48 * recess)
+    r = sat(.864 - .078 * exposed + .061 * recess + .022 * grain)
+    save(t, c, h, r, ao=t.ao(h, (.004, .012), .9), nstrength=.72)
 
 
 def turf():

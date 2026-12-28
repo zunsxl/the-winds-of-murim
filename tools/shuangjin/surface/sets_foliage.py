@@ -17,6 +17,8 @@ class Atlas:
     def __init__(self, name):
         self.name = name
         self.rng = np.random.default_rng(zlib.crc32(name.encode()))
+        # A second generator keeps changes in wear independent of the stem positions and atlas layout.
+        self.wear = np.random.default_rng(zlib.crc32((name + "_age").encode()))
         self.c = np.zeros((PX, PX, 3), np.float32)
         self.a = np.zeros((PX, PX), np.float32)
         self.n = np.zeros((PX, PX, 2), np.float32)
@@ -94,6 +96,13 @@ class Atlas:
         half = wd * prof(kk)
         if serrate:
             half = half * (1 - serrate * np.abs(((kk * 17) % 1) - .3))
+        weather = wd > 4 and (veins > 0 or prof in (blade, lance, pinna))
+        if weather:
+            age, mark = self.wear.random(2)
+            if age > .62 and wd > 9 and veins:
+                flank = q > 0 if mark > .5 else q < 0
+                bite = np.exp(-((kk - .27 - .55 * mark) / .045) ** 2)
+                half *= 1 - .32 * bite * flank
         end = np.minimum(s, ln - s)
         inside = np.minimum(half - np.abs(q), end + 1.0)
         rel = q / np.maximum(half, 1)
@@ -107,6 +116,14 @@ class Atlas:
             f = self.spots(dx, dy)
             c = mix(c, blotch, .85 * ss(.5, 1.0, .55 * f + .9 * np.abs(rel) * kk + .25))
             c = mix(c, blotch * .35, .8 * ss(1.55, 1.9, f))
+        if weather:
+            grain = self.cloud[(ix[0] + int(age * 631)) % 1024, (ix[1] + int(mark * 439)) % 1024]
+            margin = sat(np.abs(rel))
+            dry = ss(.73, 1.04, kk * .68 + margin * .23 + grain * .09 + age * .26) * age
+            c *= (1 + grain * .055 + .13 * (kk - .4))[..., None]
+            c = mix(c, rgb(.175, .112, .043), .63 * dry)
+            rough = rough + .19 * dry + .025 * grain
+            trans = trans * (1 - .38 * dry)
         tx, ty = self.rng.normal(0, .22, 2) if tilt is None else tilt
         ns = fold * np.sign(q) * (.35 + .65 * np.abs(np.clip(rel, -1, 1))) + .07 * np.cos(ph * 6.283) * (veins > 0) * np.abs(rel)
         nx, ny = tx - sa * ns + ca * curl * (kk - .4), ty + ca * ns + sa * curl * (kk - .4)
@@ -144,6 +161,10 @@ def lance(k):
 
 def blade(k):
     return np.minimum(1, k * 14 + .35) * np.maximum(1 - k, 0) ** .62
+
+
+def pinna(k):
+    return (.44 + .56 * ss(0, .15, k)) * np.maximum(1 - k, 0) ** .65
 
 
 def twig(a: Atlas, x, y, ang, ln, curve, n=14, wob=.05):
@@ -194,7 +215,7 @@ def spray(a: Atlas, size, nodes, sides, draw, bark, spread=.95, curve=None, reac
 def simple_species(name, size, ratio, prof, greens, turned, bark, turn_rate, veins, rough, spread, full=(5, 3), sparse=(4, 1), small=True):
     a = Atlas(name)
 
-    def draw_scaled(cell, k=1.0):
+    def draw_scaled(cell, k=1.0, fallen=False):
         def draw(x, y, an, sc):
             ln = cell * size * sc * k
             pick = greens[a.rng.integers(len(greens))]
@@ -203,6 +224,11 @@ def simple_species(name, size, ratio, prof, greens, turned, bark, turn_rate, vei
                 bl = turned[a.rng.integers(len(turned))]
                 if a.rng.random() < .35:
                     pick, bl = bl, pick * .8
+            if fallen:
+                # Loose leaves in the drift retain a little olive between dry ochre and dark russet.
+                pick = mix(pick, turned[a.wear.integers(len(turned))] * rgb(.62, .76, .95), .75)
+                if bl is not None:
+                    bl = bl * .68
             st = ln * .13                                             # petiole
             a.stem([(x, y), (x + np.cos(an) * st, y + np.sin(an) * st)], cell * .0028, cell * .0022, pick * .9 + bark * .3)
             a.leaf(x + np.cos(an) * st, y + np.sin(an) * st, an, ln, ln * ratio * a.rng.uniform(.82, 1.08), prof, pick,
@@ -218,7 +244,7 @@ def simple_species(name, size, ratio, prof, greens, turned, bark, turn_rate, vei
     if small:
         for i in range(4):
             w, _ = a.cell(3, i)
-            spray(a, size * 1.7, i, 0, draw_scaled(w, 1.7), bark, spread * .8, bare=.05, reach=.88)
+            spray(a, size * 1.7, i, 0, draw_scaled(w, 1.7, fallen=i > 0), bark, spread * .8, bare=.05, reach=.88)
     return a
 
 
@@ -353,8 +379,15 @@ def leaf_willow():
     greens = np.array([[.075, .105, .034], [.090, .122, .042], [.060, .088, .030], [.110, .128, .046]], np.float32)
 
     def strand(w, h, ln, leaves, x0=.5):
-        pts = twig(a, w * x0, 1, np.pi / 2 + a.rng.normal(0, .04), ln, a.rng.normal(0, .12), 40, .022)
-        a.stem(pts, 2.4, 1.0, rgb(.095, .080, .036))
+        pts = np.array(twig(a, w * x0, 1, np.pi / 2 + a.rng.normal(0, .04), ln, a.rng.normal(0, .12), 40, .022))
+        t = np.linspace(0, 1, len(pts))
+        if x0 == .5 and h > w:
+            # The centre line must meet itself, or the short end, at all three cuts on the hanging ribbon.
+            pts[:, 0] = w * .5 + (pts[:, 0] - w * .5) * np.sin(3 * np.pi * t) ** 2
+            pts[:, 1] = 1 + (h - 2) * t
+        elif x0 != .5:
+            pts[:, 0] += (.5 - x0) * w * (1 - ss(0, .30, t))
+        a.stem(pts, 2.5, 1.8, rgb(.095, .080, .036))
         for i in a.rng.permutation(leaves):
             f = .03 + .97 * i / leaves
             m = max(1, int(f * 40))
@@ -442,15 +475,26 @@ def leaf_pine():
 
 def tuft(a, n, height, width, spread, greens, lean=.5, heads=0, dry=.12):
     w, h = a.w, a.h
+    # A few shoots share each crown. Older outer blades bend apart, leaving sky between the fans.
+    fans = a.wear.uniform(-.62, .62, 4) * spread
     for i in range(n):
-        x = w * .5 + a.rng.normal(0, w * .045)
-        side = np.clip(a.rng.normal(0, spread), -1.15, 1.15) * .85
-        ln = h * height * a.rng.uniform(.55, 1.0) * (1 - .25 * min(1, abs(side)))
+        fan = fans[i % len(fans)]
+        x = w * (.5 + .09 * fan) + a.rng.normal(0, w * .025)
+        side = np.clip(fan + a.rng.normal(0, spread * .66), -1.15, 1.15) * .85
+        ln = h * height * a.rng.uniform(.52, 1.0) * (1 - .26 * min(1, abs(side)))
         c = greens[a.rng.integers(len(greens))]
-        if a.rng.random() < dry:
-            c = rgb(.125, .102, .050)
-        a.leaf(x, 1, np.pi / 2 - side * .55, ln, width * a.rng.uniform(.7, 1.15), blade, c, bend=-side * lean * a.rng.uniform(.5, 1.2),
-               veins=0, rough=.55, fold=.55, trans=.7)
+        old = a.rng.random() < dry + .10 * abs(side)
+        if old:
+            c = rgb(.138, .104, .043)
+        arc = -side * lean * a.rng.uniform(.55, 1.25) * (1.4 if old else 1)
+        # The longest outer blades otherwise hit the side of the cell halfway along their arc.
+        tilt = side * .45
+        room = (w - x if side > 0 else x) * a.wear.uniform(.8, .95)
+        reach = ln * abs(np.sin(tilt) - arc * np.cos(tilt))
+        fit = min(1., room / max(1., reach)) ** .55
+        tilt, arc, ln = tilt * fit, arc * fit, ln * fit
+        a.leaf(x, 1, np.pi / 2 - tilt, ln, width * a.rng.uniform(.66, 1.12), blade, c, bend=arc,
+               veins=0, rough=.68 if old else .54, fold=.46, trans=.55 if old else .72)
     for _ in range(heads):
         side = a.rng.normal(0, spread * .7)
         pts = twig(a, w * .5 + a.rng.normal(0, 8), 1, np.pi / 2 - side * .35, h * a.rng.uniform(.72, .88), -side * .5, 18, .012)
@@ -483,18 +527,25 @@ def grass_blade():
     for j in range(4):
         a.leaf(w * (j + .5) / 4, 1, np.pi / 2, h * .965, w * (.092 + .01 * (j % 2)), blade, GRASS[j], bend=0, veins=0, rough=.55, fold=.6)
     w, h = a.cell(3, 1)
-    main = twig(a, w * .5, 2, np.pi / 2, h * .93, .12, 34, .008)
-    for i in range(33, 3, -1):
-        f = i / 34
-        ln = w * .44 * np.sin(np.pi * min(1, .15 + f * .85)) ** .7 * (1.08 - f * .35)
+    # Stagger the pinnae and leave the lower stalk bare. Uneven tips keep gaps between leaflets at a distance.
+    main = twig(a, w * .5, 2, np.pi / 2, h * .94, .11, 22, .009)
+    for i in range(21, 2, -1):
+        f = i / 22
+        ln = w * .455 * np.sin(np.pi * (.04 + .96 * f)) ** .63 * (1.13 - .34 * f)
         for sg in (-1, 1):
-            an = heading(main, i) + sg * 1.18
-            a.leaf(*main[i], an, ln, max(5.0, ln * .085), lambda k: np.maximum(1 - k, 0) ** .55, GRASS[i % 3] * rgb(.8, .95, 1), bend=sg * .10, veins=0, rough=.6, serrate=.6, fold=.4)
-    a.stem(main, 3, 1.2, rgb(.085, .070, .032))
+            an = heading(main, i) + sg * (1.36 - .46 * f + a.wear.normal(0, .045))
+            reach = ln * a.wear.uniform(.82, 1.045)
+            if a.wear.random() < .09:
+                reach *= .46
+            start = np.array(main[i]) * .80 + np.array(main[i + sg]) * .20
+            a.leaf(*start, an, reach, max(3.8, reach * .078), pinna, GRASS[i % 3] * rgb(.88, .98, .92),
+                   bend=sg * .07, veins=0, rough=.57, serrate=.42, fold=.38)
+    a.stem(main, 4.4, 1.8, rgb(.085, .070, .032))
     w, h = a.cell(3, 2)
     for i in range(11):
-        an = np.pi / 2 + (i - 5) * .27 + a.rng.normal(0, .08)
+        an = np.pi / 2 + (i - 5) * .23 + a.rng.normal(0, .08)
         ln = h * a.rng.uniform(.5, .85) * (1 - .035 * abs(i - 5))
+        ln = min(ln, w * .46 / (.97 * abs(np.cos(an)) + .13 * abs(np.sin(an))))
         st = ln * .35
         a.stem([(w * .5, 3), (w * .5 + np.cos(an) * st, 3 + np.sin(an) * st)], 2.4, 2, rgb(.10, .085, .035))
         a.leaf(w * .5 + np.cos(an) * st, 3 + np.sin(an) * st, an, ln * .62, ln * .13, oval, GRASS[i % 4] * rgb(.85, 1, .95), veins=6, rough=.55, curl=.4)

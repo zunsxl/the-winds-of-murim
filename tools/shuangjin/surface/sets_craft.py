@@ -5,7 +5,7 @@ import numpy as np
 
 from tools.shuangjin.surface.sets_ground import stones
 from tools.shuangjin.surface.sets_mineral import map_cracks, pits
-from tools.shuangjin.surface.tex import Tile, mix, norm01, rgb, sat, save, ss
+from tools.shuangjin.surface.tex import Tile, mix, rgb, sat, save, ss
 
 
 # -- paper ------------------------------------------------------------------------------------------------------
@@ -34,7 +34,11 @@ def paper(name, size, base, aged, dye=None, sheets=0, ribs=0.0, tears=0, px=1024
     age = ss(-.6, 1.9, t.noise(.30, .012, 1.1)) if not calm else sat(.35 + .12 * t.noise(.40, .10, 1.8))
     cockle = t.noise(.10, .02, 1.6)
     h = .0010 * cockle + .00010 * fib + .00004 * pulp
-    thick = .55 + .06 * pulp - (.12 if calm else .22) * fib - (.05 if calm else .16) * age
+    # The window diffuses broad daylight. Oiled paper and stationery keep their denser, more varied pulp.
+    if calm:
+        thick = .55 + .06 * pulp - .12 * fib - .05 * age
+    else:
+        thick = .50 + .10 * pulp - .22 * fib - .16 * age
     c = mix(base, aged, sat(.15 + .65 * age + .04 * pulp))
     c = c * (1 - .16 * fib[..., None])
     if dye is not None:
@@ -68,15 +72,21 @@ def paper(name, size, base, aged, dye=None, sheets=0, ribs=0.0, tears=0, px=1024
     if tears:
         cut = np.zeros_like(h)
         for _ in range(tears):
-            cu, cv, r = *(t.rng.random(2) * t.size), t.rng.uniform(.008, .026)
-            ix, x, y = t.window(cu, cv, r * 1.7, r * 1.7)
-            a = np.arctan2(y, x)
-            p = t.rng.uniform(0, 6.28, 4)
-            rad = r * (.62 + .22 * np.sin(2 * a + p[0]) + .16 * np.sin(5 * a + p[1]) + .10 * np.sin(11 * a + p[2]))
-            cut[ix] = np.maximum(cut[ix], sat((rad - np.hypot(x, y)) / t.dx + .5))
-        edge = sat(t.blur(cut, .0022) * 2) * (1 - cut)
-        c = mix(c, c * .62, edge)
-        h += .0011 * edge
+            # Thin ragged slits in pasted paper. The opaque screen shades alpha as a tear, so
+            # round holes become a repeating pattern of black dots as soon as the room lights up.
+            cu, cv = t.rng.random(2) * t.size
+            length = t.rng.uniform(.006, .019)
+            width = t.rng.uniform(.0012, .0023)
+            ix, x, y = t.window(cu, cv, length * 1.25, length * 1.25)
+            a = t.rng.uniform(0, 2 * np.pi)
+            along = (x * np.cos(a) + y * np.sin(a)) / length
+            across = x * np.sin(a) - y * np.cos(a)
+            bend = width * (.57 * np.sin(along * 6) + .31 * np.sin(along * 17))
+            half = width * sat(1 - np.abs(along)) ** .63
+            cut[ix] = np.maximum(cut[ix], sat(.5 + (half - np.abs(across - bend)) / t.dx) * sat(half / t.dx))
+        edge = sat(t.blur(cut, .0013) * 1.55) * (1 - cut)
+        c = mix(c, c * .76, edge)
+        h += .00027 * edge
         alpha = 1 - cut
     alpha = np.ones_like(h) if alpha is None else alpha
     save(t, c, h, sat(.78 - .20 * age * (dye is None) + .05 * fib), alpha=alpha, metal=sat(thick), ao=np.ones_like(h))
@@ -99,35 +109,51 @@ def paper_plain():
 
 
 # -- cloth ------------------------------------------------------------------------------------------------------
-def weave(t: Tile, n, slub=.25, gap=.16):
-    """Plain weave of n x n threads with uneven spinning. Returns height 0..1, thread shade, open gaps."""
-    x = t.u / t.size[0] * n + .22 * t.noise(.05, .008, 1.2)
-    y = t.v / t.size[1] * n + .22 * t.noise(.05, .008, 1.2)
-    ix, iy = np.floor(x).astype(int), np.floor(y).astype(int)
+def weave(t: Tile, n, paired=False, twill=False):
+    """Slubs follow individual yarns. Broad tension variations move both sets of threads together."""
+    x = t.u / t.size[0] * n + .29 * t.noise(.059, .014, 1.15, stretch=1.8)
+    y = t.v / t.size[1] * n + .29 * t.noise(.059, .014, 1.15, stretch=1.8, angle=np.pi / 2)
+    ix, iy = np.floor(x).astype(np.int32), np.floor(y).astype(np.int32)
     fx, fy = x - ix - .5, y - iy - .5
-    wx = 1 + slub * (t.rng.standard_normal(n)[ix % n] * .6 + t.noise(.02, .004, .7, stretch=14))
-    wy = 1 + slub * (t.rng.standard_normal(n)[iy % n] * .6 + t.noise(.02, .004, .7, stretch=.07))
-    over = (ix + iy) % 2 == 0
-    a = np.sqrt(np.maximum(1 - (fx / (.5 * np.clip(wx, .6, 1.3))) ** 2, 0)) * (.55 + .45 * np.where(over, np.cos(np.pi * fy), -.3))
-    b = np.sqrt(np.maximum(1 - (fy / (.5 * np.clip(wy, .6, 1.3))) ** 2, 0)) * (.55 + .45 * np.where(~over, np.cos(np.pi * fx), -.3))
-    hi = np.maximum(a, b).astype(np.float32)
-    ra, rb = t.rng.random(n), t.rng.random(n)
-    shade = np.where(a > b, ra[ix % n], rb[iy % n]).astype(np.float32)
-    return hi, shade, ss(gap + .1, gap, hi), a > b
+    # Indigo is a denser twill, sail canvas has doubled ends and picks. Plain cloth alternates every yarn.
+    if paired:
+        over = (ix // 2 + iy // 2) % 2 == 0
+    elif twill:
+        over = (ix + iy) % 4 < 2
+    else:
+        over = (ix + iy) % 2 == 0
+
+    def yarn(f, index, angle):
+        bulk = t.rng.standard_normal(n).astype(np.float32)[index % n]
+        thick = t.noise(.007, .002, .8, stretch=11, angle=angle)
+        radius = np.clip(.493 + .062 * bulk + .055 * thick, .35, .60)
+        crown = np.sqrt(sat(1 - (f / radius) ** 2))
+        shade = sat(.48 + .175 * bulk + .13 * thick)
+        return crown, shade
+
+    warp, warp_tone = yarn(fx, ix, 0)
+    weft, weft_tone = yarn(fy, iy, np.pi / 2)
+    warp *= np.where(over, .62 + .38 * np.cos(np.pi * fy), .42)
+    weft *= np.where(over, .42, .62 + .38 * np.cos(np.pi * fx))
+    hi = np.maximum(warp, weft).astype(np.float32)
+    shade = np.where(warp > weft, warp_tone, weft_tone)
+    return hi, shade, ss(.31, .10, hi)
 
 
 def cloth(name, size, n, c0, c1, fade=.35, mend=0, dirt=.25, tail=None):
     t = Tile(name, 1024, size)
-    hi, shade, gap, warpish = weave(t, n)
+    hi, shade, gap = weave(t, n, paired=name == "Cloth_Sail", twill=name == "Cloth_Indigo")
     pitch = size[0] / n
     fuzz = t.noise(.0035, .0012, .3)
-    worn = sat(.5 + .22 * t.noise(.12, .012, .9) + .12 * t.noise(.02, .004, .6))
-    c = mix(c0, c1, sat(.18 + .40 * shade + fade * (worn - .3) + .06 * fuzz))
-    c = c * (.62 + .45 * hi[..., None])
+    # Groups of unevenly drawn yarns and soft compression folds carry the dye beyond the first mips.
+    draw = t.noise(.031, .007, .85, stretch=5)
+    worn = sat(.50 + .18 * t.noise(.13, .025, 1.1) + .095 * draw)
+    crease = ss(.15, .01, t.ridged(.094, .027, 1.4, stretch=2.1, angle=.42)) * ss(-.18, 1.65, draw)
+    c = mix(c0, c1, sat(.18 + .37 * shade + fade * (worn - .3) + .052 * fuzz))
+    c *= .694 + .322 * hi[..., None] - .125 * gap[..., None]
     c = mix(c, c * rgb(.60, .52, .42), dirt * ss(.2, 1.7, t.noise(.16, .010, .9)))
-    crease = .35 * ss(.09, .0, t.ridged(.09, .02, 1.7)) * ss(0, 2, t.noise(.1, .03, 1.2))
-    c = c * (1 + .10 * crease[..., None])
-    h = pitch * .28 * hi + .0014 * t.noise(.16, .03, 1.7) + .0008 * crease + pitch * .03 * fuzz
+    c *= 1 + .065 * crease[..., None]
+    h = pitch * (.157 * hi + .014 * fuzz) + .0011 * t.noise(.16, .036, 1.7) + .00033 * crease
     for _ in range(mend):                                        # darned patch with running stitch
         cu, cv = t.rng.random(2) * t.size
         a, wa, wb = t.rng.normal(0, .12), t.rng.uniform(.035, .06), t.rng.uniform(.03, .055)
@@ -141,7 +167,8 @@ def cloth(name, size, n, c0, c1, fade=.35, mend=0, dirt=.25, tail=None):
         c[ix] = mix(c[ix], c[ix] * tone, inside)
         c[ix] = mix(c[ix], rgb(.34, .30, .22), .8 * st)
         h[ix] += .0005 * inside + .0006 * st
-    save(t, c, h, sat(.86 + .05 * fuzz * .5 - .04 * worn), ao=sat(.55 + .5 * hi) * (1 - .5 * gap))
+    rough = .89 + .019 * fuzz - .075 * worn + .025 * gap
+    save(t, c, h, sat(rough), ao=sat(.70 + .34 * hi) * (1 - .37 * gap))
 
 
 def cloth_flax():
@@ -162,46 +189,52 @@ def cloth_sail():
 
 def rope():
     t = Tile("Rope", 1024, (.10, .20))
-    n, k = 3, 4
-    x = t.u / t.size[0] * n + t.v / t.size[1] * k + .05 * t.noise(.05, .01, 1.2)
-    i = np.floor(x)
-    f = (x - i - .5) * 2
-    dome = np.sqrt(np.maximum(1 - (f * .96) ** 2, 0))
-    y = x * 7 - t.v / t.size[1] * 34                               # yarns laid against the strand
+    # Three laid strands. At close range some lines already model this lay in the mesh.
+    x = t.u / t.size[0] * 3 + t.v / t.size[1] * 4 + .047 * t.noise(.051, .012, 1.2)
+    f = (x - np.floor(x) - .5) * 2
+    dome = np.sqrt(1 - (f * .952) ** 2)
+    y = x * 7 - t.v / t.size[1] * 34 + .068 * t.noise(.016, .004, .85)
     g = (y - np.floor(y) - .5) * 2
-    yarn = np.sqrt(np.maximum(1 - (g * .9) ** 2, 0))
-    fib = t.noise(.0018, .0006, .5, stretch=5, angle=-.5)
-    h = .0060 * dome + .0011 * yarn * dome + .00025 * fib
-    c = mix(rgb(.120, .082, .046), rgb(.295, .220, .130), sat(.15 + .5 * dome * yarn + .10 * fib + .2 * (np.floor(y) % 3) / 3))
-    hair = fibres(t, 160, (.008, .03), (.0002, .0003))
-    c = mix(c, rgb(.36, .29, .19), .5 * hair)
-    c = c * (1 - .3 * ss(.2, 1.6, t.noise(.06, .006, .9))[..., None])
-    save(t, c, h, np.full_like(h, .92), ao=sat(.35 + .7 * dome) * (.7 + .3 * yarn), nstrength=.8)
+    yarn = np.sqrt(1 - (g * .922) ** 2)
+    fibre = t.noise(.002, .0008, .5, stretch=7, angle=-.5)
+    polished = sat(.4 + .2 * t.noise(.052, .014, 1.1, stretch=1.5) + .26 * dome)
+    hair = fibres(t, 120, (.008, .03), (.0002, .0003))
+    h = .0034 * dome + .00046 * yarn * dome + .000069 * fibre + .000038 * hair
+    c = mix(rgb(.088, .055, .030), rgb(.301, .219, .128), sat(.18 + .46 * dome * yarn + .10 * fibre + .14 * polished))
+    c = mix(c, rgb(.350, .286, .174), .53 * hair)
+    c *= 1 - .20 * ss(.2, 1.6, t.noise(.065, .011, .96))[..., None]
+    save(t, c, h, sat(.95 - .102 * polished + .025 * fibre), ao=sat(.41 + .65 * dome) * (.71 + .29 * yarn), nstrength=.75)
 
 
 def wicker():
+    """Flattened cane passes over alternate stakes. The wall behind modelled bands uses this tile too."""
     t = Tile("Wicker", 1024, (.32, .32))
-    n, m = 16, 20                                                 # stakes across, weavers up
-    x, y = t.u / t.size[0] * n, t.v / t.size[1] * m
+    n, m = 16, 20
+    x = t.u / t.size[0] * n + .20 * t.noise(.132, .052, 1.3, stretch=2)
+    y = t.v / t.size[1] * m + .15 * t.noise(.138, .052, 1.3, stretch=2, angle=np.pi / 2)
     ix, iy = np.floor(x).astype(int), np.floor(y).astype(int)
     fx, fy = x - ix - .5, y - iy - .5
-    over = (ix // 1 + iy) % 2 == 0
-    wide = .44 + .03 * t.rng.standard_normal(m)[iy % m]
-    skew = .05 * np.sin(x * 2 * np.pi / 4 + t.rng.random(m)[iy % m] * 6)
-    weft_in = ss(wide, wide - .06, np.abs(fy + skew))
-    weft = weft_in * (.55 + .45 * np.where(over, np.cos(np.pi * fx), -np.cos(np.pi * fx))) * (1 - .35 * (fy / .5) ** 2)
-    stake = ss(.30, .24, np.abs(fx)) * (.5 - .32 * np.where(over, np.cos(np.pi * fy), -np.cos(np.pi * fy))) * (1 - .6 * (fx / .3) ** 2)
+    over = (ix + iy) % 2 == 0
+    # The widths and earth tones follow each strip around the weave.
+    wide = .433 + .025 * t.rng.standard_normal(m)[iy % m]
+    narrow = .331 + .026 * t.rng.standard_normal(n)[ix % n]
+    weft = ss(wide, wide - .12, np.abs(fy)) * (.55 + .36 * np.where(over, 1, -1) * np.cos(np.pi * fx))
+    stake = ss(narrow, narrow - .105, np.abs(fx)) * (.56 - .33 * np.where(over, 1, -1) * np.cos(np.pi * fy))
+    weft *= 1 - .24 * (fy / wide) ** 2
+    stake *= 1 - .38 * (fx / narrow) ** 2
     top = weft > stake
-    hi = np.maximum(weft, stake)
-    gu, gv = t.noise(.004, .0009, .3, stretch=.04), t.noise(.004, .0009, .3, stretch=30)
+    hi = np.maximum(weft, stake).astype(np.float32)
+    gu = t.noise(.005, .0013, .4, stretch=15, angle=np.pi / 2)
+    gv = t.noise(.005, .0013, .4, stretch=15)
     g = np.where(top, gu, gv)
-    tone = np.where(top, t.rng.random(m)[iy % m], t.rng.random(n)[ix % n] * .5)
-    c = mix(rgb(.135, .080, .036), rgb(.300, .205, .100), sat(.15 + .65 * tone + .10 * g))
-    c = c * (.45 + .65 * sat(hi * 1.3)[..., None])
-    c = mix(c, rgb(.012, .009, .006), ss(.10, .02, hi))
-    c = c * (1 - .28 * ss(.1, 1.6, t.noise(.14, .008, .9))[..., None])
-    h = .0046 * hi + .00010 * g
-    save(t, c, h, sat(.66 + .05 * g * .5 + .2 * ss(.1, .02, hi)), ao=sat(.25 + .85 * hi))
+    tone = np.where(top, t.rng.random(m)[iy % m], t.rng.random(n)[ix % n] * .64).astype(np.float32)
+    c = mix(rgb(.131, .079, .038), rgb(.295, .198, .098), sat(.18 + .55 * tone + .10 * g))
+    c *= (.62 + .43 * hi[..., None])
+    valley = ss(.39, .045, hi)
+    c = mix(c, rgb(.035, .020, .012), .72 * valley)
+    c *= 1 - .16 * ss(.1, 1.6, t.noise(.14, .008, .9))[..., None]
+    h = .00225 * hi + .00005 * g
+    save(t, c, h, sat(.73 - .11 * hi + .027 * g + .15 * valley), ao=sat(.42 + .71 * hi), nstrength=.73)
 
 
 def straw():
@@ -214,50 +247,59 @@ def straw():
     x = t.u / t.size[0] * n + .22 * t.noise(.16, .03, 1.4, stretch=3)
     y = t.v / t.size[1] * ties + .03 * t.noise(.10, .02, 1.4)
     ix, iy = np.floor(x).astype(int), np.floor(y).astype(int)
-    side, off = np.abs(x - ix - .5), np.abs(y - iy - .5) * t.size[1] / ties                               # rush widths, metres
-    crown = np.sqrt(np.maximum(1 - (side / .49) ** 2.6, 0))
+    side, off = np.abs(x - ix - .5), np.abs(y - iy - .5) * t.size[1] / ties                               # distance from rush and tie centres
     rush = t.rng.random((n, 4)).astype(np.float32)[ix % n]
+    crown = np.sqrt(sat(1 - (side / (.454 + .065 * rush[..., 3])) ** 2.5))
     fib = t.noise(.0022, .0008, .4, stretch=30)
     tone = sat(.12 + .62 * rush[..., 0] + .09 * fib + .10 * t.noise(.035, .012, 1.2, stretch=9))
     c = mix(rgb(.225, .165, .080), rgb(.350, .275, .148), tone)
     c = mix(c, rgb(.200, .160, .098), .5 * ss(.86, .90, rush[..., 1])[..., None])                         # a darker stalk here and there
-    tie = 1 - ss(.0010, .0034, np.abs(off - .0036))               # two threads, 7 mm apart
+    slack = .00047 * t.noise(.059, .021, .9)
+    tie = 1 - ss(.0010, .0034, np.abs(off - .0036 - slack))               # two threads, 7 mm apart
     over = ((ix + (y - iy > .5)) % 2 == 0) * tie                  # each passes over one rush and under the next
     under = tie - over
     c = c * (.46 + .58 * crown[..., None]) * (1 - .30 * under[..., None])
     c = mix(c, rgb(.165, .122, .066), .75 * over[..., None])
     c = c * (1 - .06 * ss(0, 1.7, t.noise(.3, .05, 1.4))[..., None])                                      # handled, never blotched
-    h = .0019 * crown * (1 - .35 * tie) + .0007 * over + .00008 * fib + .0010 * t.noise(.2, .05, 1.5)
-    save(t, c, h, sat(.66 + .10 * (1 - crown) + .04 * rush[..., 2]), ao=sat(.48 + .56 * crown), nstrength=.8)
+    h = .00135 * crown * (1 - .32 * tie) + .00059 * over + .000054 * fib + .00072 * t.noise(.2, .05, 1.5)
+    save(t, c, h, sat(.66 + .10 * (1 - crown) + .04 * rush[..., 2]), ao=sat(.48 + .56 * crown), nstrength=.72)
 
 
 # -- metal ------------------------------------------------------------------------------------------------------
 def iron():
     t = Tile("Iron", 1024, (.50, .50))
-    c0 = t.cells(.030, jitter=.9, edge=False)
-    ham = (c0["d"] / .030) ** 2
-    pit, _ = pits(t, .009, .0021, .45)
-    scale = ss(.2, .9, t.noise(.05, .004, .8))
-    rust = ss(.3, 2.2, t.noise(.06, .002, .55) + .5 * t.cavity(.0008 * ham - .0009 * pit, .006))
-    fine = t.noise(.004, .001, .5)
-    h = .0011 * ham - .0008 * pit + .00016 * scale + .0003 * rust * (.5 + fine * .5) + .00004 * fine
-    metal = mix(rgb(.105, .102, .100), rgb(.175, .172, .168), sat(.4 + .25 * fine * .5 - .35 * scale))
-    ox = mix(rgb(.070, .034, .020), rgb(.125, .062, .032), sat(.5 + .25 * t.noise(.012, .002, .7)))
-    c = mix(metal, ox, .85 * rust)
-    save(t, c, h, sat(.44 + .10 * scale + .42 * rust + .04 * fine), metal=sat(.92 - 1.0 * rust))
+    strike = t.cells(.028, jitter=.95, edge=False)
+    hammer = t.blur((strike["d"] / .028) ** 2, .0014)
+    pit, _ = pits(t, .009, .00155, .38)
+    scale = ss(.13, 1.04, t.noise(.047, .006, .85))
+    file_mark = t.noise(.0038, .0012, .45, stretch=12, angle=.26)
+    # Broad hammer hollows retain the dark scale. A few pits hold oxide after the file passes over them.
+    h = .00075 * hammer - .00042 * pit + .00008 * scale
+    low = t.cavity(h, .006)
+    rust = ss(.56, 2.0, .78 * t.noise(.052, .003, .64) + .48 * low + .20 * scale)
+    bright = sat(.58 - .28 * scale - .16 * low + .105 * file_mark)
+    metal = mix(rgb(.079, .076, .072), rgb(.196, .187, .170), bright)
+    oxide = mix(rgb(.057, .027, .016), rgb(.135, .059, .025), sat(.5 + .22 * t.noise(.012, .003, .7)))
+    c = mix(metal, oxide, .91 * rust)
+    h += .000105 * rust + .000027 * file_mark * bright
+    rough = .56 - .17 * bright + .065 * scale + .32 * rust
+    save(t, c, h, sat(rough), metal=sat(.95 - .096 * scale - .935 * rust))
 
 
 def bronze():
     t = Tile("Bronze", 1024, (.50, .50))
-    fine = t.noise(.005, .001, .6)
-    pit, _ = pits(t, .012, .0016, .30)
-    low = t.noise(.12, .006, .9)
-    brown = ss(-1.0, .9, low)
-    verd = ss(.5, 2.2, .8 * t.noise(.04, .002, .5, stretch=1.8) + .5 * low + .35 * pit)
-    h = .0005 * t.noise(.1, .02, 1.5) - .0006 * pit + .00025 * verd * (1 + fine) + .00003 * fine
-    c = mix(rgb(.40, .275, .130), rgb(.130, .078, .040), .85 * brown)
-    c = mix(c, mix(rgb(.095, .165, .135), rgb(.170, .235, .190), sat(.5 + .3 * fine)), .80 * verd)
-    save(t, c, h, sat(.34 + .16 * brown + .40 * verd + .04 * fine), metal=sat(1 - .30 * brown - 1.0 * verd))
+    pit, _ = pits(t, .011, .0015, .30)
+    fine = t.noise(.005, .0015, .5, stretch=7, angle=-.34)
+    h = .00042 * t.noise(.086, .022, 1.6) - .00036 * pit
+    # Burnished ribs remain golden. Copper salts gather in the brown skin and settle into casting pits.
+    age = .76 * t.noise(.114, .014, .96) + .46 * t.noise(.038, .005, .68)
+    brown = ss(-1.20, 1.04, age + .14 * t.cavity(h, .008))
+    verd = ss(.92, 2.20, .72 * t.noise(.029, .003, .58, stretch=1.4) + .60 * age + .58 * pit)
+    c = mix(rgb(.371, .255, .119), rgb(.135, .076, .038), .88 * brown)
+    c = mix(c, mix(rgb(.061, .112, .094), rgb(.136, .187, .142), sat(.5 + .21 * fine)), .89 * verd)
+    h += .00012 * verd + .000021 * fine
+    rough = .36 + .16 * brown + .33 * verd + .03 * fine
+    save(t, c, h, sat(rough), metal=sat(1 - .31 * brown - .94 * verd))
 
 
 # -- glaze and lacquer -----------------------------------------------------------------------------------------
@@ -265,31 +307,34 @@ def ceramic_celadon():
     t = Tile("Ceramic_Celadon", 1024, (.30, .30))
     cr, _ = map_cracks(t, .024, .0004, -2.0, .003)
     cr2, _ = map_cracks(t, .009, .0003, .1, .001)
-    throw = t.noise(.03, .006, .8, stretch=.06)
-    # One glaze, one colour. It only breathes a little with its thickness and the potter's turning. Wide drift in this tile would
-    # wrap round a jar as patches, because the shape is about as big as the tile.
-    pool = .5 + .045 * t.noise(.16, .06, 1.8) + .06 * throw
+    # U runs around the jar. Under glassy glaze the throwing rings remain broad and shallow.
+    throw = t.noise(.012, .004, 1.1, stretch=14, angle=np.pi / 2)
+    pool = .50 + .055 * t.noise(.16, .06, 1.8) + .05 * throw
     c = mix(rgb(.185, .272, .212), rgb(.310, .382, .310), sat(pool))
-    c = mix(c, rgb(.150, .125, .080), .34 * cr + .16 * cr2)
+    c = mix(c, rgb(.150, .125, .080), .28 * cr + .14 * cr2)
     pin, _ = pits(t, .014, .0007, .4)
-    c = mix(c, rgb(.13, .10, .06), .7 * pin)
-    h = .00004 * throw + .00006 * t.noise(.05, .01, 1.5) - .00005 * cr - .0002 * pin
-    save(t, c, h, sat(.14 + .05 * cr + .05 * ss(0, 1.5, t.noise(.08, .003, .7)) + .3 * pin))
+    c = mix(c, rgb(.13, .10, .06), .6 * pin)
+    h = .000024 * throw + .000055 * t.noise(.05, .01, 1.5) - .000032 * cr - .000085 * pin
+    save(t, c, h, sat(.16 + .05 * cr + .05 * ss(0, 1.5, t.noise(.08, .003, .7)) + .3 * pin))
 
 
 def ceramic_brown():
     t = Tile("Ceramic_Brown", 1024, (.60, .60))
-    throw = t.noise(.030, .006, .7, stretch=.04)
-    run = t.noise(.045, .006, .9, stretch=5)
-    ash = ss(.2, 1.4, .7 * run + .6 * t.noise(.22, .03, 1.2))
-    speck, _ = pits(t, .008, .0014, .35)
-    c = mix(rgb(.070, .034, .019), rgb(.145, .075, .036), sat(.45 + .22 * run + .14 * throw))
-    c = mix(c, rgb(.215, .170, .085), .55 * ash)
-    c = mix(c, rgb(.020, .013, .010), .7 * speck)
-    bare = ss(1.4, 1.9, t.noise(.10, .006, .9))
-    c = mix(c, rgb(.155, .100, .066), bare)
-    h = .00016 * throw + .00012 * run * .5 + .00025 * ash - .0003 * bare
-    save(t, c, h, sat(.26 + .12 * ash + .42 * bare + .04 * t.noise(.01, .002, .6)))
+    # Thin iron glaze over thrown stoneware. Keep the clay continuous around the body of the jar.
+    # A little ash melts into the glaze. The few exposed flecks are dry and rough.
+    throw = t.noise(.018, .005, .9, stretch=13, angle=np.pi / 2)
+    firing = t.noise(.14, .03, 1.1)
+    depth = sat(.51 + .13 * firing + .10 * throw)
+    ash = ss(1.45, 2.25, .88 * t.noise(.022, .003, .7) + .36 * firing)
+    grit, _ = pits(t, .011, .0011, .38)
+    dry = ss(1.78, 2.62, t.noise(.032, .005, .8) - .32 * firing)
+    c = mix(rgb(.090, .040, .021), rgb(.151, .082, .040), depth)
+    c = mix(c, rgb(.171, .109, .058), .46 * ash)
+    c = mix(c, rgb(.047, .025, .016), .75 * grit)
+    c = mix(c, rgb(.149, .093, .056), .65 * dry)
+    h = .000065 * throw + .000095 * firing + .00006 * ash - .000105 * dry - .00014 * grit
+    rough = .35 - .087 * depth + .08 * ash + .30 * dry + .19 * grit + .018 * t.noise(.011, .003, .65)
+    save(t, c, h, sat(rough))
 
 
 def lacquer_cinnabar():

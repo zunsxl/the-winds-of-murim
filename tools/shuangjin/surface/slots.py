@@ -28,7 +28,7 @@ def s(master, size, **p):
 SLOTS = {
     # timber: V along the grain
     "Timber_Dark": s("Surface", (1.2, 2.4), Cover=4, Relief=.35, Runs=.25, Porous=.55, wear=(1.9, 1.75, 1.6), WearRough=-.16, Streak=.10, grime=(.42, .37, .32)),
-    "Timber_Worn": s("Surface", (1.2, 2.4), Cover=4, Runs=.25, Porous=.8, wear=(1.3, 1.26, 1.2), Streak=.2),
+    "Timber_Worn": s("Surface", (1.2, 2.4), Cover=4, Runs=.25, Porous=.8, wear=(1.3, 1.26, 1.2), Streak=.2, FreshGrain=1.0),
     "Timber_Pale": s("Surface", (.8, 1.6), Cover=4, Runs=.25, Porous=.7, wear=(.86, .80, .72), Streak=.12),
     "Timber_Lacquer": s("Surface", (.8, 1.6), Cover=4, Runs=.25, Porous=.1, wear=(2.6, 2.4, 2.2), WearRough=.22, MossGain=.4, Detail=.15, Streak=.08),
     # walls
@@ -73,15 +73,15 @@ SLOTS = {
     "Paper_Lantern": s("Lantern", (.32, .32), Glow=.62, tint=(1.0, .62, .30)),
     "Paper_Lantern_Red": s("Lantern", (.32, .32), Glow=.60, tint=(1.0, .125, .040)),
     "Ember": s("Ember", (.40, .40), Glow=5.0, tint=(1.0, .26, .045)),
-    # leaves: atlas UV
-    "Leaf_Broad": s("Leaf", (1, 1), Gloss=.30, Season=.12, Fall=0.0, Flutter=1.0, Through=1.0),
-    "Leaf_Willow": s("Leaf", (1, 1), Gloss=.16, Season=.75, Fall=.9, Flutter=1.4, Through=.85),
-    "Leaf_Pine": s("Leaf", (1, 1), Gloss=.18, Season=.05, Fall=0.0, Flutter=.3, Through=.5),
-    "Leaf_Bamboo": s("Leaf", (1, 1), Gloss=.20, Season=.15, Fall=0.0, Flutter=1.6, Through=.9),
-    "Leaf_Persimmon": s("Leaf", (1, 1), Gloss=.34, Season=.85, Fall=.92, Flutter=.9, Through=1.0),
-    "Leaf_Maple": s("Leaf", (1, 1), Gloss=.18, Season=1.0, Fall=.9, Flutter=1.2, Through=.95),
-    "Grass_Blade": s("Leaf", (1, 1), Gloss=.05, Season=.45, Fall=0.0, Flutter=1.2, Through=.9),
-    "Reed": s("Leaf", (1, 1), Gloss=.05, Season=.6, Fall=0.0, Flutter=1.0, Through=.9),
+    # Leaves use atlas UVs. Tree attachments follow Bark. Flexible stems pin the roots at weight zero.
+    "Leaf_Broad": s("Leaf", (1, 1), PinRoot=1, SwayCm=16, Gloss=.30, Season=.12, Fall=0.0, Flutter=1.0, Through=1.0),
+    "Leaf_Willow": s("Leaf", (1, 1), SwayCm=16, Gloss=.16, Season=.75, Fall=.9, Flutter=.15, Through=.85),
+    "Leaf_Pine": s("Leaf", (1, 1), PinRoot=1, SwayCm=16, Gloss=.18, Season=.05, Fall=0.0, Flutter=.3, Through=.5),
+    "Leaf_Bamboo": s("Leaf", (1, 1), PinRoot=1, SwayCm=5, Gloss=.20, Season=.15, Fall=0.0, Flutter=1.6, Through=.9),
+    "Leaf_Persimmon": s("Leaf", (1, 1), PinRoot=1, SwayCm=16, Gloss=.34, Season=.85, Fall=.92, Flutter=.9, Through=1.0),
+    "Leaf_Maple": s("Leaf", (1, 1), PinRoot=1, SwayCm=16, Gloss=.18, Season=1.0, Fall=.9, Flutter=1.2, Through=.95),
+    "Grass_Blade": s("Leaf", (1, 1), SwayCm=7, Gloss=.05, Season=.45, Fall=0.0, Flutter=1.2, Through=.9),
+    "Reed": s("Leaf", (1, 1), SwayCm=12, Gloss=.05, Season=.6, Fall=0.0, Flutter=1.0, Through=.9),
     "Water": s("Water", (1, 1)),
 }
 # Instances outside the slot list. Ground_Blend goes on slot Earth of group Terrain: vertex G gravel, B turf, earth the rest.

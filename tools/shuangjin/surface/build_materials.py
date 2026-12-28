@@ -325,6 +325,14 @@ float rub = saturate(wear*1.7 - (1. - H)*.8);
 alb = lerp(alb, alb*WearTint, rub);
 rough = lerp(rough, rough + WearRough, saturate(wear*1.2));
 nt.xy *= 1. - .45*wear;
+#if SJ_JOINERY
+// A rounded edge worn through the dark surface exposes the lighter fibres.
+// Keep the broad face, dirty ends and burnished floorboards in their old finish.
+float bare = FreshGrain*smoothstep(.90, .99, wear)*(1. - smoothstep(.012, .090, VC.r));
+bare *= 1. - smoothstep(.965, .999, abs(Ng.z));
+float3 grain = (alb*1.35 + float3(.14, .092, .044))*(.82 + .30*H);
+alb = lerp(alb, min(grain, float3(.52, .42, .33)), bare);
+#endif
 
 // Grime: a soft film with faint runs in it on walls, silt in hollows on floors. Paint decides how much.
 #if SJ_CORE
@@ -369,6 +377,22 @@ dirt *= 1. - .55*trod;                                               // feet kee
 #endif
 alb = lerp(alb, alb*GrimeTint, dirt);
 rough = lerp(rough, max(rough, .82), dirt*.6*(1. - metal));
+#if SJ_CORE
+// Repeated wetting carries salts to the edge of a drying patch. At a house, use the
+// worn lime near its own floor. Raised courtyard walls already mark the damp foot in B.
+// Fine threads enter only from a painted ledge. Keep intact panels and repairs quiet.
+float lowCoat = (1. - smoothstep(14., 84., P.z - Origin.z))*step(1., dot(Origin, Origin));
+float wick = max(1.85*VC.b, lowCoat*smoothstep(.07, .33, VC.g));
+wick = saturate(max(wick, .82*run));
+float coat = upright*(1. - gone)*(1. - room)*(1. - saturate(Dry))*smoothstep(.09, .30, wick);
+float stain = wick + .25*(M2.g - .5) + .24*(M2.b - .5) + .15*(ORM.b - .5);
+float wash = coat*smoothstep(.39, .79, stain);
+float chalk = coat*saturate(1. - abs(stain - .43)*6.)*smoothstep(.25, .8, M2.r + .34*(S.b - .5));
+chalk *= 1. - .75*Wet*expo;                                         // darkens and dissolves in a shower
+alb *= lerp(float3(1., 1., 1.), float3(.73, .72, .65), wash);
+alb = lerp(alb, float3(.54, .52, .46), .30*chalk);
+rough = lerp(rough, .94, .44*chalk);
+#endif
 #if SJ_GROUND
 // Silt washes off the lane and stays in joints and pits. Vertex R rises toward every joint and in every gutter.
 float silt = laidStone*(1. - .85*trod)*smoothstep(.24, .62, VC.r + (M2.b - .5)*.22 + (.5 - H)*.26);
@@ -387,7 +411,19 @@ rough += scuff*.10;
 // Moss: hollows and joints first.
 float mo = saturate(VC.b + MossBase*expo*smoothstep(.45, .95, M1.b*.55 + M2.r*.45)*2.)*MossGain;
 float bedAt = M2.b*.42 + (1. - H)*.50 + saturate(1. - ao)*.35;        // where a spore would find water
+#if SJ_GROUND
+// On dressed stone the sole scours high grains bare while small colonies
+// survive in pits. Scuffing has little reach in the low, shaded pores.
+float treadFace = laidStone*smoothstep(.78, .98, up);
+float pore = saturate((.64 - H)*.94 + (1. - ao)*1.9);
+float tuftGrain = (M2.r - .5)*.085 + (De.b - .5)*saturate(1. - dist/500.)*.38;
+float scrub = smoothstep(.12, .56, VC.g)*(1. - .62*pore);
+bedAt += treadFace*(tuftGrain + .11*pore - .052 - .20*scrub);
+#endif
 float mk = smoothstep(1.02 - mo*1.08, 1.24 - mo*1.08, bedAt)*step(.02, mo);
+#if SJ_GROUND
+mk *= 1. - treadFace*scrub*.38;
+#endif
 float3 mcol = lerp(float3(.017, .022, .010), float3(.052, .057, .024), saturate(M2.b*.8 + H*.3));
 alb = lerp(alb, mcol*(.7 + .5*M2.g), mk*.92);
 rough = lerp(rough, .95, mk);
@@ -497,12 +533,18 @@ float level = catchment*PuddleGain;
 // Dirt and level affect basin depth. Neither can create a pool under a roof or on a vertical face.
 float basin = M1.a*.66 + M2.a*.22 + H*.05;
 // A shallower hollow interrupts the broad pool. Keep the same world-space height
-// on the laid flags and the grit between them. Leave cut drains at their own depth.
-basin += .10*(M2.g - .5)*(1. - smoothstep(0., .34, DrainDepth));
+// on the laid flags and the grit between them. Raise the bed a little to compensate
+// for the dished path below. Leave cut drains at their own depth.
+float plain = 1. - smoothstep(0., .34, DrainDepth);
+basin += (.034 + .135*(M2.g - .5) + .052*(M2.b - .5))*plain;
 // Only a cut drain should collect a ribbon of water. Grime on the edge of every slab and the gravel beneath
 // it also paint R above .42, even at the top of a crown. Let those take water from the basin alone.
 float gutter = smoothstep(.42, .58, VC.r)*DrainDepth;
-float nudge = .02*laid;
+// A dished walking line collects the first skin. Raised veins interrupt its
+// shallow margin. On an arris the grit, bevel and stone must share a waterline.
+float flag = plain*laidStone*smoothstep(.988, .999, up)*(1. - smoothstep(.24, .44, VC.r));
+float dish = smoothstep(.18, .58, VC.g);
+float nudge = .02*laid*(1. - plain) + flag*(.055*laid + .058*dish + .115*(.5 - H));
 float deepness = Puddle*.50*level + gutter + nudge - basin - .06;
 deepness = min(deepness, Puddle*1.5 - .06);                          // no rain, no pools, whatever the lean
 float pool = catchment*smoothstep(.0, .13, deepness)*(1. - mk*.2);
@@ -518,22 +560,29 @@ pool = max(pool, drowned*(1. - mk*.2));
 // The map of drops repeats every metre. The basin's own slow noise staggers them and picks which fall, or every
 // flagstone shows the same marks at the same moment.
 float stagger = 2.4*M1.r;
-float spell = .5 + .5*sin((M1.g*1.6 + M1.a*2.2 + Phase*.11)*6.28318);
+float spell = .5 + .5*sin((M1.g*1.6 + M1.a*2.2 + Phase*(13./120.))*6.2831853);
 float t1 = frac(Phase*1.25 + R.a + stagger), t2 = frac(Phase*1.25 + R.a + .53 + stagger);
 float2 dir = R.gb*2. - 1.;
 float f1 = saturate(.25 + .75*Rain - t1)*R.r*sin(clamp((t1 - 1. + R.r)*9., 0., 3.)*3.14159);
 float f2 = saturate(.15 + .60*Rain - t2)*R.r*sin(clamp((t2 - 1. + R.r)*9., 0., 3.)*3.14159);
 f1 *= 1.25*smoothstep(.35, .75, spell);
 f2 *= 1.25*smoothstep(.35, .75, 1. - spell);
-float2 ring = dir*(f1 + f2)*Rain*saturate(1.3 - dist/2600.);
-float2 shiver = (De.rg*2. - 1.)*.10*Wind*saturate(1. - dist/900.);
+float2 ring = dir*(f1 + f2)*Rain*saturate(1.3 - dist/2600.)*(1. - smoothstep(2000., 2600., dist));
+float2 shiver = (De.rg*2. - 1.)*.10*Wind*(1. - smoothstep(240., 520., dist));
+// Small crossing wakes between impacts. Wave trains 14 and 23 cm apart,
+// moving about 28 cm/s through shallow water, well below the ring slopes.
+// Fade before foreshortening turns them into stripes. Both repeat in 120 s.
+float2 crest = float2(dot(P.xy, float2(.39, .22)), dot(P.xy, float2(.12, -.24)));
+float2 ripple = sin(crest + 5.*M2.rg - float2(246., 144.)*(Phase*6.2831853/120.));
+float2 wake = float2(.013, .007)*ripple.x + float2(.004, -.008)*ripple.y;
+wake *= Rain*(.44 + .56*Wind)*(1. - smoothstep(450., 1230., dist));
 alb = lerp(alb, alb*.52, pool);
 // The shallow edge turns smooth before it turns to mirror. Half smooth and half mirror it is too rough for the scene's own
 // reflection and shows the open sky instead, a white rim round every pool.
 rough = lerp(rough, .045 + .05*Rain, smoothstep(0., .45, pool));
 // Reflect the same sky across a basin. Both gravity and the expanding rings live in world space, even
 // where adjacent stones tilt or their UV islands run in opposite directions.
-float3 waterN = normalize(mul((MaterialFloat3x3)Parameters.TangentToWorld, float3(ring*.85 + shiver, 1.)));
+float3 waterN = normalize(mul((MaterialFloat3x3)Parameters.TangentToWorld, float3(ring*.85 + shiver + wake, 1.)));
 nt = lerp(nt, waterN, pool);
 nt.xy += ring*.18*film*(1. - pool);
 spec = lerp(spec, .255, smoothstep(.40, 1., pool));
@@ -571,7 +620,11 @@ float clump = V.r*.55 + V.b*.45;
 // Above the wooded foothills, one face can span tens of metres. Blend the existing moss and cliff
 // tones along the continuous slope and rock grain. A slot boundary is not a break in the rock.
 float highland = smoothstep(26000., 52000., P.z);
+// The top-down canopy map stretches into stripes on the high faces. Keep
+// the full woodland variation on the foothills and let the rock carry its form.
+clump = lerp(clump, .5, .80*highland);
 float outcrop = smoothstep(.30, .91, 1. - up + .48*(clump - .5) + .35*(.65 - VC.b));
+outcrop = lerp(outcrop, .68, .16*highland*(1. - smoothstep(.14, .63, up)));
 float3 ridgeTone = lerp(float3(.026, .037, .020), float3(.100, .104, .098), outcrop);
 float3 land = lerp(Vista, ridgeTone, highland)*lerp(.55, 1.45, smoothstep(.15, .85, clump))*(1. - .45*VC.r)*(1. + .35*VC.g);
 land = lerp(land, land*float3(.78, 1.08, .70), VC.b*.6);
@@ -669,7 +722,7 @@ def soil(g, uv0, ins):
     ins["Detail"] = g.code("Tooth of soil", 1, {"T": (k, "OTurf")}, "return .35*(1. - T);")
 
 
-def surface(g, ground=False, core=False, sway=None, season=False, sheet=False, blend=False):
+def surface(g, ground=False, core=False, sway=None, season=False, sheet=False, blend=False, joinery=False):
     """The shared opaque response. Returns the kernel node with its extra outputs."""
     uv0, size = g.node("TextureCoordinate"), g.node("VectorParameter", parameter_name="TileMetres", default_value=ue.LinearColor(1, 1, 0, 0))
     uv = g.code("UV in tiles", 2, {"UV": uv0, "Size": (size, "RGB")}, "return UV/Size.xy;")
@@ -736,7 +789,9 @@ def surface(g, ground=False, core=False, sway=None, season=False, sheet=False, b
     elif sway:                                                    # these vertices use R (bark) or B (cloth) for the wind
         ins["VC"] = g.code("Age without the wind channel", 4, {"C": ins["VC"]},
                            "return float4(0., C.gba);" if sway == "r" else "return float4(C.rg, 0., C.a);")
-    code = (f"#define SJ_CORE {int(core)}\n#define SJ_GROUND {int(ground)}\n#define SJ_SEASON {int(season)}\n"
+    if joinery:
+        ins["FreshGrain"] = g.scalar("FreshGrain", 0)
+    code = (f"#define SJ_JOINERY {int(joinery)}\n#define SJ_CORE {int(core)}\n#define SJ_GROUND {int(ground)}\n#define SJ_SEASON {int(season)}\n"
             f"#define SJ_FIBRE {int(sway == 'b')}\n#define SJ_FIBRE_PARAM {int(sway == 'rb')}\n") + SURFACE
     k = g.code("Surface, age and weather", 3, ins, code, dict(ORough=1, ONormal=3, OAO=1, OMetal=1, OSpec=1, OWet=1))
     for src, prop in ((k, "BASE_COLOR"), ((k, "ORough"), "ROUGHNESS"), ((k, "ONormal"), "NORMAL"), ((k, "OAO"), "AMBIENT_OCCLUSION"),
@@ -747,7 +802,7 @@ def surface(g, ground=False, core=False, sway=None, season=False, sheet=False, b
     return k
 
 
-def wind(g, channel, flutter=False):
+def wind(g, channel, leaf_uv=None):
     vc = g.node("VertexColor")
     if channel == "rb":
         weight = g.code("Wind weight channel", 1, {"R": (vc, "R"), "B": (vc, "B"), "UseB": g.scalar("WindChannelB", 0)},
@@ -758,11 +813,15 @@ def wind(g, channel, flutter=False):
            "Sway": g.scalar("SwayCm", 12), "Wind": g.mpc("WindStrength"), "WindDir": g.mpc("WindDirection"), "Gust": g.mpc("Gust012", MOTION),
            "Phase": g.mpc("PhaseSec", MOTION)}
     code = WIND
-    if flutter:
-        ins.update(Flutter=g.scalar("Flutter", 1), Id=(vc, "G"), VN=g.node("VertexNormalWS"))
+    if leaf_uv is not None:
+        ins.update(Flutter=g.scalar("Flutter", 1), Id=(vc, "G"), VN=g.node("VertexNormalWS"),
+                   UV=leaf_uv, PinRoot=g.scalar("PinRoot", 0))
         code += """
+// Upright sprigs occupy one atlas row. A twig may sway, but leaf flutter
+// starts above the join. Long grass and linked willow strands span rows.
+float freeTip = lerp(1., smoothstep(.045, .90, 1. - frac(UV.y*4.)), PinRoot);
 float q = T*(372./120.) + Id*44. + dot(P, float3(.041, .037, .053));
-o += VN*Flutter*Weight*reach*(1. - saturate(Shelter))*(.9*sin(q) + .5*sin(q*1.7 + 1.3));
+o += VN*Flutter*freeTip*Weight*reach*(1. - saturate(Shelter))*(.9*sin(q) + .5*sin(q*(632./372.) + 1.3));
 """
     k = g.code("Wind", 3, ins, code + "return o;")
     g.out(k, "WORLD_POSITION_OFFSET")
@@ -771,7 +830,7 @@ o += VN*Flutter*Weight*reach*(1. - saturate(Shelter))*(.9*sin(q) + .5*sin(q*1.7 
 # -- masters ----------------------------------------------------------------------------------------------------
 def m_surface():
     g = Graph("M_SJ_Surface")
-    surface(g)
+    surface(g, joinery=True)
     return g.finish()
 
 
@@ -861,7 +920,7 @@ def m_leaf():
                       ((k, "OAlpha"), "OPACITY_MASK"), ((k, "ONormal"), "NORMAL")):
         g.out(src, prop)
     g.out((k, "OSpec"), "SPECULAR")
-    wind(g, "r", True)
+    wind(g, "r", leaf_uv=uv)
     return g.finish()
 
 
@@ -900,7 +959,10 @@ OGlow *= .75;
 #endif
 // A real lamp burns a hand's breadth behind a lantern skin. Its light is already in the glow, so little may pass here.
 #if LANTERN_KIND
-OThrough = c*pass_*.05;
+// A pasted lantern has a liner under the oiled outer leaf. Both layers
+// attenuate the nearby point source along the thicker fibres and hoops.
+// Keep the authored emission and the light that falls on the timber.
+OThrough = c*pass_*pass_*.011;
 #else
 OThrough = c*pass_*.28;
 // Render the 5 tiny procedural paper tears as dark ink/shadow instead of opacity-mask cutout,
@@ -982,6 +1044,15 @@ WATER_UV = {
     "RainA": "return P.xy/100.;",
     "RainB": "return float2(P.x*.8 - P.y*.6, P.x*.6 + P.y*.8)/143. + float2(.37, .11);",
 }
+HEAVE_PHASE = """
+float2 turns = Phase/float2(4., 2.5) + float2(dot(P.xy, float2(.00055, .00025)), dot(P.xy, float2(-.00030, .00065)));
+float amp = lerp(HeaveCm, OpenHeaveCm, smoothstep(26000., 60000., length(P.xy)));
+"""
+HEAVE = HEAVE_PHASE + """
+return float3(0., 0., amp*clamp(dot(sin(turns*6.2831853), float2(.7, .3)), -1., 1.));
+"""
+
+
 WATER = """
 float dist = distance(P, Cam);
 float3 V = normalize(Cam - P);
@@ -997,6 +1068,14 @@ float rough_ = breeze*lerp(.30, 1.15, paw);
 float fade = 1./(1. + dist/3600.);
 float2 slope = (a*.55*lerp(.35, 1., fade) + b*.60 + s*.60*(1. - .4*fade))*rough_*WaveGain;
 slope += s2*.05;
+// The sheet already heaves. Reflect the sky from the same moving slopes,
+// especially beyond the last visible ripples. Attenuate each train as its
+// projected wavelength approaches two pixels. P.xy is unchanged by heave.
+""" + HEAVE_PHASE + """
+float2 resolved = 1. - smoothstep(.20, .52, fwidth(turns));
+float2 tilt = -6.2831853*amp*float2(.7, .3)*cos(turns*6.2831853)*resolved;
+slope += tilt.x*float2(.00055, .00025) + tilt.y*float2(-.00030, .00065);
+
 
 float bed = max(Bed - Pix, 0.)*saturate(abs(V.z) + .12);          // rough vertical depth at this pixel, cm
 float edge = min(bed, Near);
@@ -1063,13 +1142,6 @@ OScatter = Scatter*.01*lerp(.5, 1., body)*lerp(1., 1.15, Rain);
 OBehind = lerp(float3(.62, .64, .58), float3(.40, .44, .40), body)*(1. - OAlpha);
 return lerp(float3(.0015, .0035, .003), float3(.42, .43, .39), OAlpha);
 """
-HEAVE = """
-float2 turns = Phase/float2(4., 2.5) + float2(dot(P.xy, float2(.00055, .00025)), dot(P.xy, float2(-.00030, .00065)));
-float amp = lerp(HeaveCm, OpenHeaveCm, smoothstep(26000., 60000., length(P.xy)));
-return float3(0., 0., amp*clamp(dot(sin(turns*6.2831853), float2(.7, .3)), -1., 1.));
-"""
-
-
 def m_water():
     g = Graph("M_SJ_Water", usage=("MATUSAGE_INSTANCED_STATIC_MESHES",), tangent_space_normal=False, blend_mode=ue.BlendMode.BLEND_OPAQUE,
               shading_model=ue.MaterialShadingModel.MSM_SINGLE_LAYER_WATER)
@@ -1089,6 +1161,8 @@ def m_water():
            "Bed": g.node("SceneDepthWithoutWater"), "Pix": g.node("PixelDepth"), "Near": g.node("DistanceToNearestSurface"),
            "Absorb": g.colour("AbsorbPerMetre", (.80, .59, .61)), "Scatter": g.colour("ScatterPerMetre", (.0185, .0245, .0225)),
            "WaveGain": g.scalar("WaveGain", 1), "FoamGain": g.scalar("FoamGain", 1)}
+    heave = {"HeaveCm": g.scalar("HeaveCm", 3), "OpenHeaveCm": g.scalar("OpenHeaveCm", 12)}
+    ins.update(heave)
     k = g.code("Estuary", 3, ins, WATER, dict(OAlpha=1, ORough=1, ONormal=3, OAbsorb=3, OScatter=3, OBehind=3, OSpec=1))
     out = g.node("SingleLayerWaterMaterialOutput")
     g.wire((k, "OScatter"), out, "ScatteringCoefficients")
@@ -1098,7 +1172,7 @@ def m_water():
     for src, prop in ((k, "BASE_COLOR"), ((k, "OAlpha"), "OPACITY"), ((k, "ORough"), "ROUGHNESS"), ((k, "ONormal"), "NORMAL"),
                       ((k, "OSpec"), "SPECULAR")):
         g.out(src, prop)
-    g.out(g.code("Heave", 3, {"P": g.world(False), "Phase": phase, "HeaveCm": g.scalar("HeaveCm", 3), "OpenHeaveCm": g.scalar("OpenHeaveCm", 12)}, HEAVE),
+    g.out(g.code("Heave", 3, {"P": g.world(False), "Phase": phase, **heave}, HEAVE),
           "WORLD_POSITION_OFFSET")
     return g.finish()
 

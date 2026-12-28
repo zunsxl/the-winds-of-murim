@@ -10,21 +10,82 @@ from tools.shuangjin.dressing.kit import *  # noqa: F403
 F = "Furniture"
 
 
+def _pin(m, x, y, z, mat, r=.009, inward=False):
+    """Proud end of a drawbore pin on the outside face of a joint."""
+    s = math.copysign(1, y) * (-1 if inward else 1)
+    m.cylinder((x, y - s * .006, z), (x, y + s * .003, z), r, r * .86, 5 if r < .008 else 7, mat, color=(.31, .72, 0, 1))
+
+
+def _knee(m, x, y, z, mat, run=.145, drop=.065):
+    """A scalloped return cut out of the apron, shouldered into a leg on the long side."""
+    cuts = ((-.04, 1), (.15, 1), (.21, .69), (.31, .53), (.48, .46), (.64, .46), (.69, .23), (.93, .16), (1., .055))
+    if run < .12:
+        cuts = (cuts[0], cuts[1], cuts[3], cuts[5], cuts[6], cuts[-1])
+    vertices, faces, colours = [], [(3, 2, 1, 0)], []
+    for i, (u, v) in enumerate(cuts):
+        xx = x - math.copysign(run, x) * u
+        vertices.extend((xx, y + a, z + b) for a, b in ((-.012, .008), (.012, .008), (.012, -drop * v), (-.012, -drop * v)))
+        colours.extend((IN, IN, (.12, .39, 0, 1), (.12, .39, 0, 1)))
+        if i:
+            for j in range(4):
+                a, b = 4 * i + j, 4 * i + (j + 1) % 4
+                faces.append((a - 4, b - 4, b, a))
+    faces.append(tuple(range(len(vertices) - 4, len(vertices))))
+    m.add(vertices, faces, mat, color=colours, grain=(1, 0, 0))
+
+
+def _key(m, x, y, z, mat):
+    """Butterfly let into a split board, wide ends across the check."""
+    ends = [(-.055, -.025), (0, -.012), (.055, -.025), (.055, .025), (0, .012), (-.055, .025)]
+    vertices = [(x + a, y + b, z + c) for b in (.005, -.002) for a, c in ends]
+    faces = [(0, 5, 4, 1), (1, 4, 3, 2), (6, 7, 10, 11), (7, 8, 9, 10)]
+    faces += [(j, (j + 1) % 6, (j + 1) % 6 + 6, j + 6) for j in range(6)]
+    m.add(vertices, faces, mat, color=HAND, grain=(1, 0, 0))
+
+
+def _panel(m, x, y, z, w, h, relief=.022):
+    """Beaded bolection, mitred around eight corners. Continuous highlights follow the stepped rebate."""
+    vertices, faces, colours, uv = [], [], [], []
+    previous = None
+    depth = 0.
+    for inset, rise, wear in ((0., -.006, .13), (.004, .46, .18), (.014, .5, .25), (.020, 1., .66),
+                              (.031, 1., .49), (.036, .8, .34), (.040, -.004, .11)):
+        a, b = w / 2 - inset, h / 2 - inset
+        corner = .06 - .58 * inset
+        outline = [(-a + corner, -b), (a - corner, -b), (a, -b + corner), (a, b - corner),
+                   (a - corner, b), (-a + corner, b), (-a, b - corner), (-a, -b + corner)]
+        offset = len(vertices)
+        yy = y - (rise * relief if rise > 0 else rise)
+        vertices.extend((x + u, yy, z + v) for u, v in outline)
+        colours.extend((.28 - .3 * wear, wear, 0, 1) for _ in outline)
+        if previous:
+            step = math.hypot(inset - last, yy - py)
+            for i in range(8):
+                j = (i + 1) % 8
+                p, q = offset + i, offset + j
+                faces.append((p - 8, q - 8, q, p))
+                a0, a1 = math.dist(previous[i], previous[j]) / 2, math.dist(outline[i], outline[j]) / 2
+                uv.append([(depth, -a0), (depth, a0), (depth + step, a1), (depth + step, -a1)])
+            depth += step
+        previous, last, py = outline, inset, yy
+    m.add(vertices, faces, DARK, uvs=uv, color=colours)
+
+
 def table(m, w, d, h, t=.03, leg_t=.055, n=3, mat=WORN, apron=.07, low_rail=None, splay=.0, bread=True, inset=.03):
     """Plank top with breadboard ends, aprons with shaped spandrels, tapered legs, pegs at the joints."""
     if bread:
-        planks(m, (0, 0, h - t / 2), (w - .12, d, t), n, "x", mat, col=HAND)
+        planks(m, (0, 0, h - t / 2), (w - .12, d, t), n, "x", mat, col=HAND, handled=True)
         for s in (-1, 1):
-            m.box((s * (w / 2 - .029), 0, h - t / 2), (.058, d + .004, t * 1.02), mat, 0, .007, HAND)
+            m.box((s * (w / 2 - .036), 0, h - t / 2), (.072, d + .004, t * 1.02), mat, 0, .007, HAND)
     else:
         planks(m, (0, 0, h - t / 2), (w, d, t), n, "x", mat, col=HAND)
     four_legs(m, w, d, 0, h - t, leg_t, inset, splay, mat)
-    rails(m, w, d, h - t - apron / 2 - .004, .022, apron, inset, leg_t, mat)
+    rails(m, w, d, h - t - apron / 2 + .004, .032, apron, inset, leg_t, mat)
     ax, ay = w / 2 - inset - leg_t, d / 2 - inset - leg_t / 2
-    for sx in (-1, 1):                                      # cloud-ended spandrel under each corner of the long sides
+    for sx in (-1, 1):
         for sy in (-1, 1):
-            for k, (l, z) in enumerate(((.13, .018), (.07, .042))):
-                m.box((sx * (ax - l / 2), sy * ay, h - t - apron - z), (l, .02, .03), mat, 0, .008, m.tone)
+            _knee(m, sx * ax, sy * ay, h - t - apron + .004, mat, min(.15, w * .25))
+            _pin(m, sx * (ax + leg_t / 2), sy * (ay + leg_t / 2), h - t - apron / 2, mat, .16 * leg_t)
     if low_rail:
         rails(m, w, d, low_rail, .026, .034, inset, leg_t, mat)
     m.top(-w / 2 + .04, -d / 2 + .04, w / 2 - .04, d / 2 - .04, h)
@@ -71,6 +132,8 @@ def _(m):
 def _(m):
     table(m, .82, .82, .74, leg_t=.048, mat=DARK, low_rail=.16)
     planks(m, (0, 0, .19), (.68, .68, .016), 5, "x", DARK)
+    for s in (-1, 1):
+        m.box((s * .333, 0, .168), (.048, .709, .035), DARK, 0, .004, HAND)
 
 
 @prop("Table_Long", F, hull="box")
@@ -81,12 +144,18 @@ def _(m):
 @prop("Table_Work", F, hull="box")
 def _(m):
     """Heavy bench: thick slab, dog holes, one replaced pale board, shelf below."""
-    planks(m, (0, 0, .78), (1.7, .7, .07), 3, "x", WORN, b=.01, col=(.3, .6, 0, 1), mats=(WORN, PALE, WORN))
+    planks(m, (0, 0, .78), (1.7, .7, .07), 3, "x", WORN, b=.01, col=(.3, .6, 0, 1), mats=(WORN, PALE, WORN), handled=True)
     four_legs(m, 1.7, .7, 0, .745, .09, .06, .015, DARK)
     rails(m, 1.7, .7, .24, .04, .06, .06, .09, DARK)
     planks(m, (0, 0, .285), (1.45, .5, .02), 4, "x", WORN, gap=.012)
     for x in (-.6, -.3):
         m.cylinder((x, -.24, .80), (x, -.24, .86), .012, .014, 8, PALE, color=HAND)
+        m.cylinder((x, -.24, .842), (x, -.24, .855), .019, .018, 10, DARK, color=HAND)
+    rails(m, 1.7, .7, .707, .052, .084, .06, .09, DARK)
+    for s in (-1, 1):
+        m.box((s * .716, 0, .254), (.074, .519, .05), DARK, 0, .005, HAND)
+        for z in (.24, .70):
+            _pin(m, s * .748, -.293, z, PALE, .013)
     m.top(-.8, -.3, .8, .3, .815)
     m.top(-.6, -.2, .6, .2, .295)
 
@@ -100,12 +169,14 @@ def _(m):
 def _(m):
     table(m, .46, .46, .78, t=.024, leg_t=.036, n=2, mat=DARK, low_rail=.14, inset=.015)
     planks(m, (0, 0, .165), (.36, .36, .014), 3, "x", DARK)
+    for s in (-1, 1):
+        m.box((s * .174, 0, .148), (.039, .394, .027), DARK, 0, .004, HAND)
 
 
 @prop("Desk", F, hull="box")
 def _(m):
     """Scholar's desk with upturned ends and two drawers."""
-    planks(m, (0, 0, .8), (1.5, .68, .032), 2, "x", DARK, gap=.002, col=HAND)
+    planks(m, (0, 0, .8), (1.5, .68, .032), 2, "x", DARK, gap=.002, col=HAND, handled=True)
     for s in (-1, 1):
         m.sweep([(-.34, -.016), (.34, -.016), (.34, .016), (-.34, .016)], smooth([(s * .72, 0, .8), (s * .79, 0, .812), (s * .83, 0, .85)], 3), DARK, color=HAND)
     four_legs(m, 1.44, .64, 0, .785, .055, .03, 0, DARK)
@@ -114,6 +185,19 @@ def _(m):
         m.box((x, -.27, .72), (.5, .022, .098), WORN, 0, .006, HAND)
         ring_pull(m, x, -.281, .725)
     rails(m, 1.44, .64, .1, .03, .035, .03, .055, DARK, "y")
+    for x in (-.34, .34):
+        m.cylinder((x, -.28, .725), (x, -.297, .725), .008, .007, 9, BRONZE, color=HAND)
+        m.cylinder((x, -.294, .725), (x, -.3, .725), .011, .008, 9, BRONZE, color=HAND)
+        for y in (-.263, .263):
+            _knee(m, math.copysign(.635, x), y, .655, DARK)
+            _pin(m, math.copysign(.6625, x), math.copysign(.29, y), .705, WORN)
+    for z in (.662, .778):
+        m.box((0, -.27, z), (1.29, .03, .019), DARK, 0, .004, HAND)
+        m.box((0, .273, z), (1.29, .021, .022), DARK, 0, .004, IN)
+    for x in (-.57, -.19, .19, .57):
+        m.box((x, .272, .72), (.034, .016, .10), DARK, 0, .003, IN)
+        _pin(m, x, .28, .72, WORN, .006)
+    m.box((0, -.267, .72), (.073, .039, .108), DARK, 0, .006, IN)
     m.top(-.68, -.28, .68, .28, .816)
 
 
@@ -143,7 +227,7 @@ def _(m):
 @prop("Counter_Shop", F, hull="box")
 def _(m):
     """Panelled counter. The shopper's side is polished where hands and parcels cross it."""
-    planks(m, (0, 0, .96), (1.8, .62, .05), 2, "x", WORN, col=(.15, .8, 0, 1), b=.01)
+    planks(m, (0, 0, .96), (1.8, .62, .05), 2, "x", WORN, col=(.15, .8, 0, 1), b=.01, handled=True)
     for x in (-.84, -.28, .28, .84):
         leg(m, x, -.24, 0, .935, .07, mat=DARK)
     for x in (-.84, .84):
@@ -155,7 +239,35 @@ def _(m):
         m.box((x, -.236, .475), (.36, .018, .56), WORN, 0, .012, IN)
     for s in (-1, 1):
         m.box((s * .84, 0, .47), (.02, .44, .8), WORN, 0, .003, IN)
-    planks(m, (0, .03, .42), (1.62, .44, .02), 3, "x", WORN)
+    planks(m, (0, .03, .42), (1.62, .44, .02), 3, "x", WORN, handled=True)
+    # The inner edge of the shelf bears on four side runners. Two knees tie them back into the front stiles.
+    for s in (-1, 1):
+        m.box((s * .81, .018, .383), (.052, .456, .062), DARK, 0, .006, IN)
+        m.box((s * .81, .005, .909), (.054, .494, .06), DARK, 0, .005, IN)
+        m.box((s * .28, -.003, .384), (.046, .448, .060), DARK, 0, .005, IN)
+        m.beam((s * .28, -.217, .167), (s * .28, .156, .37), .037, .047, DARK, .005, IN)
+        m.box((s * .28, -.202, .485), (.049, .026, .736), DARK, 0, .004, IN)
+        for z in (.172, .38, .79):
+            _pin(m, s * .28, -.189, z, WORN, inward=True)
+        for z in (.38, .9):
+            _pin(m, s * .84, .275, z, WORN)
+    m.box((0, .218, .382), (1.675, .045, .059), DARK, 0, .005, HAND)
+    m.box((0, .241, .904), (1.676, .046, .071), DARK, 0, .005, IN)
+    m.box((0, -.201, .765), (1.66, .032, .051), DARK, 0, .004, IN)
+    for x in (-.28, .28):
+        m.box((x, .24, .382), (.032, .011, .033), WORN, 0, .002, HAND)
+    # A replacement strip beside the tenon where a package bruised the runner.
+    scarf = [(-.568, .367), (-.403, .367), (-.381, .399), (-.549, .399)]
+    m.add([(x, y, z) for y in (.237, .245) for x, z in scarf],
+          [(0, 1, 2, 3), (7, 6, 5, 4), (0, 4, 5, 1), (1, 5, 6, 2), (2, 6, 7, 3), (3, 7, 4, 0)],
+          WORN, color=HAND, grain=(1, 0, 0))
+    for x in (-.54, -.41):
+        _pin(m, x, .245, .383, DARK, .005)
+    for x in (-.56, 0., .56):
+        _panel(m, x, -.245, .475, .354, .554, .014)
+    for x in (-.84, -.28, .28, .84):
+        for z in (.073, .88):
+            _pin(m, x, -.275, z, WORN, .011)
     m.top(-.84, -.26, .84, .26, .985)
     m.top(-.74, -.1, .74, .2, .43)
 
@@ -185,7 +297,7 @@ def _(m):
 @prop("Counter_Teller", F, hull="box")
 def _(m):
     """High counter with a turned rail and a paper-passing gap."""
-    planks(m, (0, 0, 1.12), (1.6, .6, .05), 2, "x", DARK, col=HAND, b=.01)
+    planks(m, (0, 0, 1.12), (1.6, .6, .05), 2, "x", DARK, col=HAND, b=.01, handled=True)
     m.box((0, -.2, .55), (1.5, .03, 1.08), DARK, 0, .004, IN)
     for x in (-.55, 0, .55):
         m.box((x, -.222, .56), (.44, .02, .84), WORN, 0, .014, IN)
@@ -197,16 +309,38 @@ def _(m):
             continue
         m.cylinder((x, -.2, 1.145), (x, -.2, 1.72), .014, .014, 7, WORN, color=IN, rings=2, bulge=.35)
     m.beam((-.76, -.2, 1.74), (.76, -.2, 1.74), .04, .045, DARK, .006, HAND)
+    for x in (-.55, 0, .55):
+        _panel(m, x, -.232, .56, .43, .83)
+        # A short upper light divided off from the long panel by a pair of through-tenons.
+        m.box((x, -.24, .744), (.37, .023, .043), DARK, 0, .005, HAND)
+        for s in (-1, 1):
+            _pin(m, x + s * .15, -.2515, .744, WORN, .0075)
+            m.beam((x + s * .043, -.236, .764), (x + s * .163, -.236, .935), .023, .017, DARK, .003, IN)
+    for x in (-.748, -.275, .275, .748):
+        m.box((x, -.23, .564), (.053, .045, 1.042), DARK, 0, .006, IN)
+        for z in (.087, 1.031):
+            _pin(m, x, -.2525, z, WORN, .011)
+    for z in (.087, 1.031):
+        m.box((0, -.227, z), (1.494, .042, .071), DARK, 0, .007, IN)
+    m.box((0, -.241, 1.084), (1.556, .043, .036), DARK, 0, .006, HAND)
+    # The old split stops under the rail. The key spans the grain, away from the other two sound panels.
+    for a, b in (((.043, .171), (.036, .265)), ((.036, .265), (.038, .414)), ((.038, .414), (.029, .486))):
+        m.beam((a[0], -.232, a[1]), (b[0], -.232, b[1]), .003, .002, DARK, color=(.6, .04, 0, 1))
+    _key(m, .037, -.232, .363, DARK)
     m.top(-.7, -.12, .7, .24, 1.145)
 
 
 # -- seats ------------------------------------------------------------------------------------------------------------
 @prop("Stool_Square", F, hull="box")
 def _(m):
-    planks(m, (0, 0, .455), (.36, .36, .03), 2, "x", WORN, col=(.1, .8, 0, 1), b=.008)
+    planks(m, (0, 0, .455), (.36, .36, .03), 2, "x", WORN, col=(.1, .8, 0, 1), b=.008, handled=True)
     four_legs(m, .36, .36, 0, .44, .038, .02, .02)
-    rails(m, .36, .36, .405, .018, .045, .02, .038)
+    rails(m, .36, .36, .413, .021, .062, .02, .038)
     rails(m, .38, .38, .14, .02, .024, .02, .038)
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            _pin(m, sx * .142, sy * .161, .41, WORN, .006)
+            _pin(m, sx * .154, sy * .171, .14, WORN, .005)
     m.top(-.15, -.15, .15, .15, .47)
 
 
@@ -225,32 +359,58 @@ def _(m):
 @prop("Stool_Work", F, hull="box")
 def _(m):
     """Three-legged workman's stool with an adzed seat."""
-    m.lathe([(.001, .33), (.15, .335), (.17, .35), (.165, .375), (.1, .372), (.001, .366)], (0, 0, 0), WORN, 14, (.35, .8, 0, 1))
+    m.lathe([(.001, .33), (.109, .333), (.15, .335), (.165, .344), (.17, .35), (.168, .366),
+             (.165, .375), (.1, .372), (.001, .366)], (0, 0, 0), WORN, 14, (.35, .8, 0, 1))
+    m.c[-1][m.v[-1][:, 2] <= .35] = (.21, .23, 0, 1)
+    rungs = []
     for i in range(3):
         a = 2 * math.pi * i / 3 + .4
-        m.cylinder((.2 * math.cos(a), .2 * math.sin(a), 0), (.09 * math.cos(a), .09 * math.sin(a), .345), .017, .022, 8, WORN, color=IN)
+        u, v = math.cos(a), math.sin(a)
+        m.cylinder((.2 * u, .2 * v, 0), (.09 * u, .09 * v, .345), .017, .022, 8, WORN, color=IN)
+        m.cylinder((.104 * u, .104 * v, .3), (.09 * u, .09 * v, .34), .025, .033, 7, WORN, color=(.28, .2, 0, 1))
+        m.cylinder((.082 * u, .082 * v, .363), (.082 * u, .082 * v, .373), .014, .012, 6, WORN, color=(.5, .26, 0, 1))
+        rungs.append((.156 * u, .156 * v, .138))
+    for p, q in zip(rungs, rungs[1:] + rungs[:1]):
+        m.cylinder(p, q, .011, .011, 6, WORN, caps=False, color=HAND, rings=2, bulge=-.2)
     m.top(-.1, -.1, .1, .1, .372)
+
+
+def _bench_frame(m, x, y, z, t, lower, mat):
+    """Bearers under the slab and a wedged tenon on each end of the long stretcher."""
+    for s in (-1, 1):
+        m.box((s * x, 0, z - .018), (t * 1.46, 2 * y + t * 1.28, .045), mat, 0, .006, IN)
+        m.box((s * (x + .048), 0, lower), (.04, .023, .036), mat, color=HAND)
+        # Tapered key driven from above, the narrow end visible beneath the stretcher.
+        m.sweep([(-.006, -.009), (.006, -.009), (.006, .009), (-.006, .009)],
+                [(s * (x + .054), 0, lower - .03), (s * (x + .054), 0, lower + .039)],
+                WORN, color=HAND, scale=lambda t: .62 + .38 * t)
+        m.box((0, s * y, z - .018), (2 * x, .022, .048), mat, color=IN)
+        for side in (-1, 1):
+            _knee(m, side * (x - .35 * t), s * y, z - .041, mat, .113, .05)
+            _pin(m, side * (x + .004), s * (y + .64 * t), z - .021, WORN, .007)
 
 
 @prop("Bench", F, hull="box")
 def _(m):
-    planks(m, (0, 0, .455), (1.15, .27, .045), 1, "x", WORN, b=.01, col=(.12, .85, 0, 1))
+    planks(m, (0, 0, .455), (1.15, .27, .045), 1, "x", WORN, b=.01, col=(.12, .85, 0, 1), handled=True)
     for sx in (-1, 1):
         for sy in (-1, 1):
             leg(m, sx * .42, sy * .075, 0, .433, .045, splay=(sx * .06, sy * .07))
         m.beam((sx * .445, -.11, .2), (sx * .445, .11, .2), .025, .035, WORN, .004, IN)
     m.beam((-.44, 0, .2), (.44, 0, .2), .025, .04, WORN, .004, IN)
+    _bench_frame(m, .42, .075, .433, .045, .2, WORN)
     m.top(-.5, -.11, .5, .11, .478)
 
 
 @prop("Bench_Long", F, hull="box")
 def _(m):
-    planks(m, (0, 0, .44), (1.9, .32, .055), 1, "x", WORN, b=.012, col=(.15, .85, 0, 1))
+    planks(m, (0, 0, .44), (1.9, .32, .055), 1, "x", WORN, b=.012, col=(.15, .85, 0, 1), handled=True)
     for sx in (-1, 1):
         for sy in (-1, 1):
             leg(m, sx * .74, sy * .1, 0, .413, .06, splay=(sx * .05, sy * .05), mat=DARK)
         m.beam((sx * .755, -.13, .18), (sx * .755, .13, .18), .03, .045, DARK, .004, IN)
     m.beam((-.75, 0, .18), (.75, 0, .18), .03, .05, DARK, .004, IN)
+    _bench_frame(m, .74, .1, .413, .06, .18, DARK)
     m.top(-.85, -.13, .85, .13, .468)
 
 
@@ -546,6 +706,13 @@ def shelving(m, w, d, h, tiers, mat=WORN, back=False, brace=True):
     elif brace:
         for s in (-1, 1):
             m.beam((-s * (w / 2 - .04), d / 2 - .008, tiers[0]), (s * (w / 2 - .04), d / 2 - .008 - .009 * (s > 0), h - .06), .016, .03, mat, .002, IN, up=(0, 1, 0))
+        for z in tiers:
+            for s in (-1, 1):
+                x = s * (w / 2 - .044)
+                y = -d / 2 + .02
+                _knee(m, x, y, z - .05, mat, .094, .054)
+                _pin(m, x - s * .021, y - .011, z - .036, mat, .006)
+            m.box((0, d / 2 - .046, z - .032), (w - .048, .025, .032), mat, color=IN)
 
 
 @prop("Shelf_Tall", F, hull="box")

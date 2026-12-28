@@ -66,6 +66,8 @@ class Face:
 
 
 class _Base:
+    dressed_verges = False
+
     def __init__(self, seed, row, course, age, moss, tiers, exposed):
         self.seed, self.row, self.course, self.age, self.moss = seed, row, course, age, moss
         self.tiers, self.exposed = tiers, exposed
@@ -127,6 +129,21 @@ class _Base:
         sv = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(P[:, k // 2], axis=0), axis=1))])
         uv = np.stack(np.broadcast_arrays(su[None, :], sv[:, None]), -1)
         sheet(m, P, mat, col, uv)
+        if self.dressed_verges and slipping:
+            # At a grazing angle the barrel sides sit clear of the flat pans.
+            # Turn the clay down to the bedding. Keep the courses and the entire
+            # upper surface intact, using the same offset on each return.
+            off = m.fuv[-1][2] - uv[-1, -1]
+            # Each return belongs to a single tile. Bridging the lips here
+            # would turn faces inside out wherever one course laps the next.
+            sides = np.arange(4 * n).reshape(n, 4)[:, [0, 1, 3, 2]]
+            for edge, sign in ((0, -1), (-1, 1)):
+                pts = P[:, edge]
+                flank = np.stack([pts - [0, 0, .051], pts], 1)
+                tint = np.stack([col[:, edge] + [.15, -.06, 0, 0], col[:, edge]], 1)
+                coords = np.stack([uv[:, edge] + [sign * .051, 0], uv[:, edge]], 1)
+                quads = sides[:, ::-sign]
+                emit(m, flank, quads, mat, coords.reshape(-1, 2)[quads] + off, tint)
 
     def _tiles(self, m, f: Face):
         L = f.u1 - f.u0
@@ -287,7 +304,20 @@ class _Base:
             col = (.4, .2, .18, .25)
             for r0, r1 in zip(ring, ring[1:] + ring[:1]):
                 s = np.stack([r0, r1], 1)
-                sheet(m, s if sgn > 0 else s[:, ::-1], "Timber_Dark", col)
+                if self.dressed_verges and r0 is ring[0]:
+                    # Cut a shallow quirk above a weathered bead, stopping both
+                    # before the board ends. No point stands proud of the verge.
+                    t = np.array([0, .12, .16, .22, .25, .74, .79, .85, .91, 1])
+                    cut = np.array([0, 0, .011, .011, .004, .004, .014, .014, .001, 0])
+                    stop = np.minimum(1, np.minimum(d - d[0], d[-1] - d) * 1.5)
+                    s = r0[:, None] + (r1 - r0)[:, None] * t[None, :, None]
+                    s -= out * (stop[:, None] * cut)[..., None]
+                    c = np.tile(col, (len(d), len(t), 1))
+                    c[..., 0] += .16 * np.exp(-d[:, None] / 1.1) + 9 * cut
+                    c[..., 1] = [.05, .26, .14, .08, .25, .21, .05, .02, .51, .36]
+                    sheet(m, s[:, ::sgn], "Timber_Dark", c[:, ::sgn])
+                else:
+                    sheet(m, s if sgn > 0 else s[:, ::-1], "Timber_Dark", col)
             cap = np.stack([ring[0][0], ring[1][0], ring[2][0], ring[3][0]])
             m.add(cap, [(0, 1, 2, 3) if sgn < 0 else (3, 2, 1, 0)], "Timber_Dark", color=col)
         else:  # corbelled plaster band under the verge
@@ -374,8 +404,9 @@ class _Base:
 class Roof(_Base):
     def __init__(self, x0, x1, y0, y1, z, form="gable", axis="x", over=.9, pitch=30.0, curve=.34, lift=None, sag=.04,
                  gable_in=None, row=.32, course=.40, age=.5, moss=.45, exposed=False, tiers=1, ridge_kind="cap", ridge_h=.32,
-                 verge=None, seed=0):
+                 verge=None, seed=0, *, dressed_verges=False):
         super().__init__(seed, row, course, age, moss, tiers, exposed)
+        self.dressed_verges = dressed_verges
         o = {k: float(over if np.isscalar(over) else over.get(k, .9)) for k in "NSEW"}
         vg = dict(verge or {})
         self.axis, self.form = axis, form
