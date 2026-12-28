@@ -1,6 +1,6 @@
 # Shuangjin interior lighting
 
-[ART-042 brief](../../specs/v0.2.22.md#follow-up-study--interior-lighting) Â· [Technical checks](../../specs/v0.2.22-technical-spec.md#follow-up-study--interior-lighting) Â· [Rebuild](../../../tools/shuangjin/engine/README.md#interior-lighting) Â· [Previous study](../shuangjin-working-surfaces/README.md)
+[ART-042 brief](../../specs/v0.2.22.md#follow-up-study--interior-lighting) · [Technical checks](../../specs/v0.2.22-technical-spec.md#follow-up-study--interior-lighting) · [Rebuild](../../../tools/shuangjin/engine/README.md#interior-lighting) · [Previous study](../shuangjin-working-surfaces/README.md)
 
 **Stage B lighting study.** Keep a working surface and the next step visible when the sun leaves a room. Preserve cool intervals outside, the difference between open and closed shops, and the existing hour at which lamps go out. [DEC-167](../../decisions.md#visual-production-contract) governs the comparison. The earlier Stage A and B findings stay open. There is no accepted current city baseline to replace. Stage C remains deferred to packaged shoulder play and combat.
 
@@ -28,7 +28,7 @@ The [room survey](../../../tools/shuangjin/dressing/shells.py) and the staged fu
 | Total | 205 | 797 | 97 | 576 | 477 |
 
 - Use existing wick or fire positions for 41 oil lamps, 24 floor lamps, 14 ranges, three clay stoves, two braziers and two candle pairs. Place six more oil dishes on closed chest lids in occupied sleeping rooms. Add five mounted lanterns at the freight stair, rack aisle, Guildhall stair and inn landing. No new model, door, collision or navigation surface.
-- Aim window light inward from the surveyed openings. Bound the spread by walls and adjoining storeys. Keep daylight independent of the lamp circuit, with a softer response to rain and a lower level at night. Keep practicals out of closed lots. Leave the unlit beacon, exposure, profile, field of view and street-light schedule alone.
+- Aim window light inward from the surveyed openings. Bound the spread by walls and adjoining storeys. Keep daylight independent of the lamp circuit, with a softer response to rain and a lower level at night. If the Crossings atmosphere profile fails validation, the shared fallback leaves these window lights off. Keep practicals out of closed lots. Leave the unlit beacon, exposure, profile, field of view and street-light schedule alone.
 - A room assignment does not prove a readable route. Seven rooms have no dedicated source in this count. The Slip and QuayDoor at D1-01, D2-20_R3, the Customs strongroom, Guildhall gate and teahouse Wings and Linen depend on adjoining light or open access. Check their entrances in motion. Of the 92 small fixture pools, 34 alone reach less than a quarter of the floor at the existing 0.05 lux test level. That calculation excludes sky, neighbouring light and indirect light. Keep those rooms in the next sweep.
 
 ## Reproduction
@@ -44,7 +44,7 @@ foreach ($preset in 'epic','low') {
 }
 ```
 
-Epic is 2560 Ã— 1440 and Low is 1920 Ã— 1080. Both use the offscreen Unreal editor viewport at 100% scale with a 75Â° horizontal field of view. The frame metadata records pose, weather, clock, lamp weight, adaptation and exposure. A `registered` starting frame has a dirty flag from adding the study cameras. Check the identical starting game module, map, atmosphere and city input digests against the clean controls. An `unpaired` frame shows only the revised state. Median, 90th percentile and percentage at or below eight in grayscale describe the full frame. Use these to locate dark views, never to grant visual acceptance.
+Epic is 2560 × 1440 and Low is 1920 × 1080. Both use the offscreen Unreal editor viewport at 100% scale with a 75° horizontal field of view. The frame metadata records pose, weather, clock, lamp weight, adaptation and exposure. A `registered` starting frame has a dirty flag from adding the study cameras. Check the identical starting game module, map, atmosphere and city input digests against the clean controls. An `unpaired` frame shows only the revised state. Median, 90th percentile and percentage at or below eight in grayscale describe the full frame. Use these to locate dark views, never to grant visual acceptance.
 
 
 ## What changed on screen
@@ -55,7 +55,7 @@ Both presets produced 62 audited Stage B editor stills, including 46 matched sta
 |---|---|---|---|
 | Warehouse stair at night | The black flight now has a handrail, tread edges and a visible landing. Near-black area on the climb falls from 98.5% to 1.0%. | On the descent the same measure falls from 100% to 0.6%. The boards and rails remain distinct. | Technical Artist to follow the light through both turns with its source behind the player. |
 | Warehouse by day | The near treads read in clear and rainy light. The far patch still leaves an interval in the middle of the descent. | Original stair detail largely survives. The landing is still hard to read past the rail. | Rendering owner to check the middle flight at fixed exposure, then repeat with adaptation. |
-| Work and sleep | Desk papers, brazier tools and the guest bed separate from their surrounds. The watch table reads at noon. D1 loft and the far side of D5-42 stay very dark at night. | The table and stair improvements carry over. The return can favour the floor over the work at the dye vats. | Technical Artist to inspect the vat rims, shelving and upper sleeping-room exits from the reverse angle. |
+| Work and sleep | Desk papers, brazier tools and the guest bed separate from their surrounds. The watch table reads at noon. D1 loft and the far side of D5-42 stay very dark at night. | The table and stair improvements carry over. The return can favour the floor over the work at the dye vats. | Technical Artist to inspect the vat rims, shelving and upper sleeping-room exits from the reverse angle. Soften the curved edge on the D6-02 floor and check contact under the table. |
 | Closed practice room | Pools on the floor give some footing, but the equipment and way through remain hard to identify. | The same problem remains under the cooler openings. | Lighting owner to check light from the second opening against the staff rack and exit. Preserve the closed night state. |
 | Protected controls | The hall opens onto a cooler lane and SJ-05 retains separate dark eaves. The grey hall floor still needs review. | The warm shop and teahouse interiors remain separated from cool exits. | Retain earlier Stage A and B findings. Verify the post and crossing in motion. |
 
@@ -77,7 +77,7 @@ The saved map reloaded with 618 practical lights, 1,053 window components, 32 sh
 
 - Crossings integration checks passed, including delayed Detail startup, clock and rain response, independent lamp controls, and restoring intensity and shadows after rebinding at noon.
 - The assembly, containment, fixture support and reproducibility suites ran against staged data. One legacy dressing test requires the intermediate room and street caches and was skipped. The new tests read the published tables directly.
-- The [fixed exposure controls](fixed.tsv) cover SJ-03, SJ-04 and SJ-05 on both presets. The rain comparison isolates emission, spill and bloom at âˆ’2.91 EV. The noon comparison forces the lamps on and off at 0 EV. The evidence audit returned READY for all 70 controls. On the sampled rain views the wall and floor pool goes away with spill while the cool lane remains. Removing bloom leaves the route visible. Reproduce with `python tools/shuangjin/engine/round.py --only lamps`.
+- The [fixed exposure controls](fixed.tsv) cover SJ-03, SJ-04 and SJ-05 on both presets. The rain comparison isolates emission, spill and bloom at −2.91 EV. The noon comparison forces the lamps on and off at 0 EV. The evidence audit returned READY for all 70 controls. On the sampled rain views the wall and floor pool goes away with spill while the cool lane remains. Removing bloom leaves the route visible. Reproduce with `python tools/shuangjin/engine/round.py --only lamps`.
 
 ## Guildhall follow-up
 
