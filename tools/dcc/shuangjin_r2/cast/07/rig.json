@@ -1,3 +1,22 @@
 {
- "cover": 2.5
+ "cover": 2.5,
+ "no_aux": [
+  "Sash knot tail"
+ ],
+ "tails": {
+  "Sash knot tail 1": {
+   "on": [
+    "Stained apron",
+    "Wrap dress skirt"
+   ],
+   "rounds": 5
+  },
+  "Sash knot tail 2": {
+   "on": [
+    "Stained apron",
+    "Wrap dress skirt"
+   ],
+   "rounds": 5
+  }
+ }
 }

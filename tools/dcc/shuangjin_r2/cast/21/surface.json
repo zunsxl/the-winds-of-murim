@@ -26,5 +26,36 @@
   "equipment": {
     "Offering blossom": {"slot": "Linen", "dye": "7A3F47"},
     "Pollen": {"dye": "6E5A30"}
+  },
+  "touch": [
+    {"calm": "skin", "keep": 0.12, "at": [-0.6488, -0.0831, 1.2577], "r": 0.023},
+    {"calm": "skin", "keep": 0.12, "at": [0.6537, -0.0701, 1.2601], "r": 0.021}
+  ],
+  "finish": {
+    "dyes": {
+      "69423E": "4F3A38",
+      "756A58": "63594B",
+      "8B7F68": "706755",
+      "7B5A55": "5B4845",
+      "34403C": "2E3734",
+      "293733": "28312E",
+      "464734": "383A2D",
+      "563233": "412E30",
+      "4E3640": "3A2F33",
+      "736A56": "5E5647",
+      "706149": "5B5040"
+    },
+    "wear": [
+      {"kind": "run", "at": [0.08, -0.17, 0.92], "r": 0.1, "long": 0.36, "wet": 1, "much": 0.85, "on": ["Over apron", "Under apron"]},
+      {"kind": "run", "at": [-0.05, -0.19, 0.8], "r": 0.045, "long": 0.18, "wet": 1, "much": 0.8, "on": ["Over apron", "Under apron"]},
+      {"kind": "stain", "at": [-0.08, -0.18, 0.9], "r": 0.03, "much": 0.65, "dye": "23291A", "on": ["Over apron"]},
+      {"kind": "stain", "at": [-0.42, -0.04, 1.24], "r": 0.07, "much": 0.65, "dye": "33372A", "on": ["Short jacket", "Right sleeve turn"]},
+      {"kind": "stain", "at": [0.36, -0.06, 1.22], "r": 0.045, "much": 0.6, "dye": "6A5A33", "on": ["Short jacket", "Left sleeve turn"]},
+      {"kind": "rub", "at": [0.16, -0.04, 1.02, 0.17, -0.02, 0.84], "r": 0.07, "much": 0.8, "on": ["Gathered skirt", "Sash", "Short jacket"]},
+      {"kind": "rub", "at": [0.36, 0.05, 1.22], "r": 0.075, "much": 0.65, "on": ["Short jacket"]},
+      {"kind": "ground", "top": 0.44, "much": 0.62, "dye": "544736"},
+      {"kind": "hem", "high": 0.06, "much": 0.8, "on": ["Gathered skirt", "Over apron", "Under apron"], "dye": "352E24"},
+      {"kind": "sun", "low": 1.2, "much": 0.3, "on": ["Short jacket", "jacket", "kerchief"]}
+    ]
   }
 }

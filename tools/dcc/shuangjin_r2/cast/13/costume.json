@@ -706,6 +706,103 @@
    }
   },
   {
+   "kind": "keep_stitches",
+   "on": "Quilted jacket"
+  },
+  {
+   "kind": "hang",
+   "on": "Quilted jacket",
+   "waist": 1.157,
+   "band": 0.9,
+   "cuff": 0.066,
+   "ample": [
+    1.03,
+    1.0
+   ],
+   "sleeve_ample": [
+    0.82,
+    0.99
+   ],
+   "bend": 3.0,
+   "arm": [
+    [
+     0.0,
+     0.056
+    ],
+    [
+     0.1,
+     0.052
+    ],
+    [
+     0.26,
+     0.046
+    ],
+    [
+     0.4,
+     0.04
+    ],
+    [
+     0.52,
+     0.038
+    ]
+   ],
+   "top": 0.012,
+   "ease": 4,
+   "below": 0.012,
+   "collar": [
+    0.046,
+    [
+     -0.07,
+     1.21
+    ],
+    [
+     -0.106,
+     1.13
+    ],
+    [
+     -0.114,
+     1.09
+    ]
+   ]
+  },
+  {
+   "kind": "clear_hands",
+   "on": "Quilted jacket"
+  },
+  {
+   "kind": "dull_folds",
+   "on": "Quilted jacket",
+   "sharp": 32
+  },
+  {
+   "kind": "unfold",
+   "on": "Quilted jacket",
+   "waist": 1.21
+  },
+  {
+   "kind": "heal",
+   "on": "Quilted jacket",
+   "waist": 1.165,
+   "places": [
+    [
+     0.156,
+     -0.015,
+     1.192,
+     0.034
+    ],
+    [
+     0.104,
+     0.023,
+     1.174,
+     0.022
+    ]
+   ]
+  },
+  {
+   "kind": "lay_stitches",
+   "on": "Quilted jacket"
+  },
+  {
    "kind": "collar",
    "name": "Flax collar",
    "on": "Quilted jacket",
@@ -753,6 +850,90 @@
    "tile": "Linen",
    "columns": 6,
    "lift": 0.004
+  },
+  {
+   "kind": "bare_arms"
+  },
+  {
+   "kind": "under_sleeve",
+   "name": "Left under sleeve",
+   "side": "l",
+   "colour": "857B66",
+   "low": 0.122,
+   "seed": 46
+  },
+  {
+   "kind": "under_sleeve",
+   "name": "Right under sleeve",
+   "side": "r",
+   "colour": "857B66",
+   "low": 0.095,
+   "seed": 47
+  },
+  {
+   "kind": "slim_under",
+   "sleeve": "Left under sleeve",
+   "side": "l",
+   "share": 0.72
+  },
+  {
+   "kind": "slim_under",
+   "sleeve": "Right under sleeve",
+   "side": "r",
+   "share": 0.72
+  },
+  {
+   "kind": "wrist_cuff",
+   "name": "Left wrist cuff",
+   "side": "l",
+   "sleeve": "Left under sleeve",
+   "colour": "857B66",
+   "start": 0.132,
+   "end": 0.182,
+   "most": [
+    0.036,
+    0.031
+   ],
+   "gap": 0.003,
+   "seed": 71
+  },
+  {
+   "kind": "wrist_cuff",
+   "name": "Right wrist cuff",
+   "side": "r",
+   "sleeve": "Right under sleeve",
+   "colour": "857B66",
+   "start": 0.136,
+   "end": 0.186,
+   "most": [
+    0.036,
+    0.031
+   ],
+   "gap": 0.003,
+   "seed": 72
+  },
+  {
+   "kind": "turned_cuff",
+   "name": "Left cuff",
+   "on": "Quilted jacket",
+   "inside": [
+    "Left wrist cuff",
+    "Left under sleeve"
+   ]
+  },
+  {
+   "kind": "turned_cuff",
+   "name": "Right cuff",
+   "on": "Quilted jacket",
+   "inside": [
+    "Right wrist cuff",
+    "Right under sleeve"
+   ]
+  },
+  {
+   "kind": "part_cuffs",
+   "outer": "Left cuff",
+   "inner": "Left wrist cuff"
   },
   {
    "kind": "coat",
@@ -874,6 +1055,13 @@
    ],
    "radius": 0.035,
    "deep": 0.008
+  },
+  {
+   "kind": "hang_free",
+   "names": [
+    "Pleated skirt"
+   ],
+   "much": 0.5
   }
  ],
  "stance": {

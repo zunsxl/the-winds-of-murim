@@ -11,5 +11,13 @@
  "cover": 3.5,
  "no_aux": [
   "Oxblood cord"
- ]
+ ],
+ "tails": {
+  "Knife strap": {
+   "on": [
+    "Equipment"
+   ],
+   "rounds": 0
+  }
+ }
 }

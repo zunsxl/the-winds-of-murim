@@ -602,7 +602,7 @@
     0.07,
     0.008
    ],
-   "edge": 0.0125,
+   "edge": 0.0092,
    "even": 10,
    "passes": 24,
    "opening": [
@@ -637,9 +637,48 @@
    "thick": 0.0034,
    "colour": "857A63",
    "tile": "Linen",
-   "wrinkle": 0.0025,
+   "wrinkle": 0.0012,
    "wear": 0.15,
    "fade": "9A8F77"
+  },
+  {
+   "kind": "straight_armholes",
+   "name": "Robe body"
+  },
+  {
+   "kind": "hang",
+   "on": "Robe body",
+   "waist": 1.134,
+   "band": 0.9,
+   "ample": [
+    1.12,
+    1.04
+   ],
+   "sleeve_ample": [
+    0.95,
+    1.08
+   ],
+   "bend": 0.3,
+   "ease": 3,
+   "collar": [
+    0.062,
+    [
+     -0.076,
+     1.2
+    ],
+    [
+     -0.104,
+     1.13
+    ],
+    [
+     -0.108,
+     1.115
+    ]
+   ]
+  },
+  {
+   "kind": "soft_seams",
+   "on": "Robe body"
   },
   {
    "kind": "straight_armholes",
@@ -648,7 +687,8 @@
   },
   {
    "kind": "clear_under",
-   "on": "Robe body"
+   "on": "Robe body",
+   "rim": 0.05
   },
   {
    "kind": "collar",
@@ -680,7 +720,62 @@
   },
   {
    "kind": "hair_on",
-   "over": "Robe body"
+   "over": "Robe body",
+   "flat": -0.03
+  },
+  {
+   "kind": "write_body"
+  },
+  {
+   "kind": "keep_here",
+   "radius": 0.045,
+   "places": [
+    [
+     -0.05,
+     0.067,
+     1.516
+    ],
+    [
+     0.0,
+     0.067,
+     1.516
+    ],
+    [
+     0.05,
+     0.067,
+     1.516
+    ],
+    [
+     -0.05,
+     0.074,
+     1.476
+    ],
+    [
+     0.0,
+     0.074,
+     1.476
+    ],
+    [
+     0.05,
+     0.074,
+     1.476
+    ],
+    [
+     -0.05,
+     0.079,
+     1.441
+    ],
+    [
+     0.0,
+     0.079,
+     1.441
+    ],
+    [
+     0.05,
+     0.079,
+     1.441
+    ]
+   ]
   },
   {
    "kind": "wrap_skirt",
@@ -707,6 +802,21 @@
    "fade": "9A8F77",
    "dirt": "5E5442",
    "dirt_high": 0.1
+  },
+  {
+   "kind": "gathers",
+   "name": "Robe",
+   "depth": 0.017,
+   "every": 0.064,
+   "length": [
+    0.12,
+    0.38
+   ],
+   "begin": 0.012,
+   "seed": 31,
+   "most": 0.0155,
+   "thick": 0.0034,
+   "hem": 0.0012
   },
   {
    "kind": "level_hem",
@@ -853,8 +963,7 @@
    "stubborn": true
   },
   {
-   "kind": "lay_trims",
-   "pose": "stance",
+   "kind": "round_mouth",
    "sleeve": "Left sleeve",
    "trims": {
     "facing": [
@@ -867,7 +976,33 @@
      0.013,
      0.004
     ]
-   }
+   },
+   "room": 0.014,
+   "rows": 13,
+   "soft": 25,
+   "sink": 0.003,
+   "higher": 0.0015
+  },
+  {
+   "kind": "round_mouth",
+   "sleeve": "Right sleeve",
+   "trims": {
+    "facing": [
+     0.0,
+     0.04,
+     0.0022
+    ],
+    "gold edge": [
+     0.004,
+     0.013,
+     0.004
+    ]
+   },
+   "room": 0.018,
+   "rows": 15,
+   "soft": 160,
+   "sink": 0.004,
+   "higher": 0.002
   },
   {
    "kind": "sleeve_band",
@@ -886,6 +1021,18 @@
    "colour": "3E2225",
    "trim": "5B3A36",
    "seed": 62
+  },
+  {
+   "kind": "bind_band",
+   "band": "Left sleeve band",
+   "sleeve": "Left sleeve",
+   "on": "Robe body"
+  },
+  {
+   "kind": "bind_band",
+   "band": "Right sleeve band",
+   "sleeve": "Right sleeve",
+   "on": "Robe body"
   },
   {
    "kind": "sash",
@@ -961,27 +1108,6 @@
    "seed": 72
   },
   {
-   "kind": "hide_rim",
-   "on": [
-    "Robe body"
-   ],
-   "box": [
-    [
-     -0.12,
-     0.12
-    ],
-    [
-     0.02,
-     0.14
-    ],
-    [
-     1.33,
-     1.5
-    ]
-   ],
-   "strip": "6B665E"
-  },
-  {
    "kind": "round_belt",
    "group": "belt_l",
    "turn": 14.0
@@ -989,6 +1115,125 @@
   {
    "kind": "reseat",
    "group": "belt_l"
+  },
+  {
+   "kind": "slim_cuff",
+   "cuffs": [
+    "Left wrist cuff",
+    "Right wrist cuff"
+   ],
+   "spare": {
+    "Right wrist cuff": [
+     128,
+     40
+    ]
+   }
+  },
+  {
+   "kind": "under_hem",
+   "names": [
+    "Robe",
+    "Under skirt"
+   ],
+   "sash": "Wine sash"
+  },
+  {
+   "kind": "hang_free",
+   "names": [
+    "Robe",
+    "Under skirt"
+   ],
+   "much": 0.3,
+   "out": 0.045
+  },
+  {
+   "kind": "rest_ends",
+   "names": [
+    "Sash knot tail 1",
+    "Sash knot tail 2"
+   ],
+   "on": "Robe"
+  },
+  {
+   "kind": "hook_on",
+   "group": "belt_l",
+   "on": "Wine sash"
+  },
+  {
+   "kind": "loop_over",
+   "name": "Wine sash loop",
+   "sash": "Wine sash",
+   "plate": "belt_l/Belt keeper",
+   "colour": "3A2418"
+  },
+  {
+   "kind": "unfold",
+   "on": "Robe body",
+   "waist": 1.19,
+   "thread": "A2957A",
+   "strong": true
+  },
+  {
+   "kind": "heal_robe",
+   "on": "Robe body",
+   "waist": 1.19
+  },
+  {
+   "kind": "end_stitches",
+   "on": "Robe body",
+   "below": 1.272
+  },
+  {
+   "kind": "fresh_weave",
+   "on": "Robe body"
+  },
+  {
+   "kind": "thin_lining",
+   "sleeve": "Left sleeve"
+  },
+  {
+   "kind": "clear_lining",
+   "sleeve": "Left sleeve"
+  },
+  {
+   "kind": "thin_lining",
+   "sleeve": "Right sleeve"
+  },
+  {
+   "kind": "clear_lining",
+   "sleeve": "Right sleeve"
+  },
+  {
+   "kind": "sew_edge",
+   "sleeve": "Left sleeve",
+   "trims": {
+    "facing": [
+     0.0,
+     0.04,
+     0.0022
+    ],
+    "gold edge": [
+     0.004,
+     0.013,
+     0.004
+    ]
+   }
+  },
+  {
+   "kind": "sew_edge",
+   "sleeve": "Right sleeve",
+   "trims": {
+    "facing": [
+     0.0,
+     0.04,
+     0.0022
+    ],
+    "gold edge": [
+     0.004,
+     0.013,
+     0.004
+    ]
+   }
   }
  ],
  "stance": {

@@ -507,7 +507,7 @@
     0.064,
     0.006
    ],
-   "edge": 0.0098,
+   "edge": 0.0085,
    "even": 10,
    "passes": 22,
    "opening": [
@@ -544,29 +544,98 @@
    "colour": "6B4542",
    "tile": "Linen",
    "fade": "876058",
-   "wrinkle": 0.0025,
-   "creases": [
-    0.024,
-    {
-     "pitch": 0.058,
-     "base": 0.4,
-     "elbow": 4,
-     "crook": 0.036,
-     "outside": 0.75,
-     "cuff": [
-      0.235,
-      12
-     ],
-     "waist": [
-      1.1,
-      9,
-      0.19
-     ]
-    }
-   ],
+   "wrinkle": 0.0012,
    "seams": [
     "9A7468",
     0.4
+   ]
+  },
+  {
+   "kind": "hang",
+   "on": "Short jacket",
+   "waist": 1.106,
+   "band": 0.95,
+   "cuff": 0.036,
+   "ample": [
+    1.12,
+    1.04
+   ],
+   "sleeve_ample": [
+    0.9,
+    1.0
+   ],
+   "bend": 0.25,
+   "ease": 3,
+   "leave": 0.1,
+   "arm": [
+    [
+     0.0,
+     0.053
+    ],
+    [
+     0.1,
+     0.048
+    ],
+    [
+     0.26,
+     0.041
+    ],
+    [
+     0.52,
+     0.034
+    ]
+   ],
+   "collar": [
+    0.046,
+    [
+     -0.062,
+     1.14
+    ],
+    [
+     -0.088,
+     1.095
+    ],
+    [
+     -0.092,
+     1.082
+    ]
+   ]
+  },
+  {
+   "kind": "soft_seams",
+   "on": "Short jacket"
+  },
+  {
+   "kind": "unfold",
+   "on": "Short jacket",
+   "waist": 1.16,
+   "thread": "9A7468"
+  },
+  {
+   "kind": "heal",
+   "on": "Short jacket",
+   "waist": 1.16,
+   "cuff": 0.012,
+   "bent": 0.45,
+   "places": [
+    [
+     -0.151,
+     -0.024,
+     1.334,
+     0.016
+    ],
+    [
+     -0.189,
+     0.027,
+     1.186,
+     0.026
+    ],
+    [
+     -0.107,
+     0.074,
+     1.234,
+     0.036
+    ]
    ]
   },
   {
@@ -621,6 +690,26 @@
    "over": "Short jacket"
   },
   {
+   "kind": "clear_scraps",
+   "on": "Short jacket",
+   "rim": 0.045
+  },
+  {
+   "kind": "bring_back",
+   "places": [
+    [
+     -0.047,
+     0.021,
+     1.422
+    ]
+   ],
+   "radius": 0.02
+  },
+  {
+   "kind": "fresh_weave",
+   "on": "Short jacket"
+  },
+  {
    "kind": "sash",
    "name": "Sash",
    "z": 1.07,
@@ -669,9 +758,13 @@
    "sash": "Sash"
   },
   {
-   "kind": "bend_clear",
+   "kind": "lean_leaves",
    "group": "back/Bouquet greens",
-   "on": "Short jacket"
+   "on": "Short jacket",
+   "basket": [
+    "back/Bent cane rim",
+    "back/Lip binding"
+   ]
   },
   {
    "kind": "slip",
@@ -840,6 +933,17 @@
     ]
    ],
    "radius": 0.04
+  },
+  {
+   "kind": "keep_here",
+   "places": [
+    [
+     -0.047,
+     0.021,
+     1.422
+    ]
+   ],
+   "radius": 0.022
   },
   {
    "kind": "sink",

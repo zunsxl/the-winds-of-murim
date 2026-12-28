@@ -161,13 +161,14 @@ def outermost(parts, poses, count=900, near=.004):
     return {n: np.unique(np.concatenate(q)) for n, q in out.items()}
 
 
-def held(obj, names, level, edge=()):
+def held(obj, names, level, edge=(), always=False):
     """Guard for the gear: a tool in the hand stands out from the figure, so every collapsed corner of it shows in the outline.
-    `edge`: points of other gear that make the outline of the figure. In LOD1 they never move."""
+    `edge`: points of other gear that make the outline of the figure. In LOD1 they never move. In LOD2 they stay only for a person whose
+    cast/<NN>/rig.json says "hold_outline": true (`always`), such as 23 with the flag poles on the back."""
     ids, w = skins.table(obj, names)
     hand = np.array([n.startswith('hand') for n in names])
     out = np.where(np.where(hand[ids], w, 0.).sum(axis=1) > .5, 1. / .55 if level == 1 else 1., 0.)
-    if level == 1 and len(edge):
+    if (level == 1 or always) and len(edge):
         out[edge] = 1. / .55
         print('OUTLINE', obj.name, len(edge), 'of', len(out), 'points stay', flush=True)
     return out
@@ -452,7 +453,7 @@ def generate(i, level, scenes):
             if part == 'Body':
                 reduce_skin(ctx, obj, level, ratio, source[part], poses=(rig.names, bent))
             elif part == 'Equipment':
-                owner, guard = piece_of(obj, source[part].tri), held(obj, names, level, edge.get('Equipment', ()))
+                owner, guard = piece_of(obj, source[part].tri), held(obj, names, level, edge.get('Equipment', ()), ctx.settings('rig').get('hold_outline', False))
                 if level == 1:
                     whole = whole_gear(ctx, obj, source[part].tri)
                     share = float(whole[source[part].tri[:, 0]].mean())

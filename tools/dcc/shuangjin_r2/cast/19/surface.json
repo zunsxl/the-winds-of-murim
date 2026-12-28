@@ -22,5 +22,40 @@
   "reserved": {
     "hair": {"auto": false, "seeds": ["back -0.05 1.5 0.05 1.5", "back 0.0 1.48", "left 0.06 1.5 0.08 1.49", "right 0.06 1.5 0.08 1.49", "left -0.01 1.51", "right -0.01 1.51", "right -0.03 1.522 -0.045 1.515 -0.05 1.505", "left -0.045 1.52 -0.04 1.505", "left 0.03 1.505", "right 0.03 1.505", "back -0.03 1.497 0.03 1.497", "right 0.05 1.502 0.06 1.5"]},
     "skin": {"seeds": ["front -0.6 1.285 -0.65 1.28", "front 0.56 1.285 0.62 1.28", "back 0.6 1.285 0.65 1.28", "back -0.6 1.285 -0.65 1.28", "front -0.16 0.16 -0.15 0.09", "front 0.15 0.16 0.15 0.09", "back 0.16 0.15 0.16 0.06", "back -0.16 0.15 -0.16 0.06", "left 0.05 0.13 0.08 0.05", "right 0.05 0.13 0.08 0.05", "front -0.25 0.025 -0.21 0.025", "front 0.25 0.025 0.215 0.025", "at -0.519 -0.045 1.313 -0.523 -0.037 1.312 -0.529 -0.017 1.303 -0.527 -0.006 1.292 -0.522 -0.001 1.278 -0.501 0.002 1.259 -0.494 0.0 1.253"]}
+  },
+  "cures": [
+    {"skin": 1, "at": [0.1879, 0.0354, 0.176, 0.179, 0.014, 0.179], "r": 0.015, "below": 0.188}
+  ],
+  "touch": [
+    {"plain": "skin", "new": 1, "at": [0.1879, 0.0354, 0.176, 0.179, 0.014, 0.179], "r": 0.023},
+    {"become": "skin", "only": ["straps"], "rim": 0.006, "at": [0.2262, -0.106, 0.046, 0.254, -0.089, 0.0412], "r": 0.0122, "below": 0.0502, "facing": [0, -0.3, 1], "least": 0.3}
+  ],
+  "finish": {
+    "dyes": {
+      "64332F": "472F2B",
+      "5F322F": "442E2B",
+      "4E4A45": "433F3A",
+      "5C5441": "4C4637",
+      "8E8470": "726A5A",
+      "7C725F": "655D4E",
+      "523F2D": "46382B",
+      "6B5840": "55493A"
+    },
+    "wear": [
+      {"kind": "run", "at": [-0.05, -0.28, 0.74], "r": 0.05, "long": 0.22, "much": 0.42, "dye": "625A4A", "on": ["Hide apron"]},
+      {"kind": "stain", "at": [0.1, -0.27, 0.8], "r": 0.035, "much": 0.4, "dye": "625A4A", "on": ["Hide apron"]},
+      {"kind": "stain", "at": [0.05, -0.3, 0.58], "r": 0.03, "much": 0.4, "dye": "625A4A", "on": ["Hide apron"]},
+      {"kind": "stain", "at": [-0.16, -0.09, 0.44], "r": 0.07, "much": 0.42, "dye": "625C4F", "on": ["Trouser leg_r"]},
+      {"kind": "stain", "at": [0.17, -0.09, 0.44], "r": 0.07, "much": 0.42, "dye": "625C4F", "on": ["Trouser leg_l"]},
+      {"kind": "grease", "at": [-0.12, -0.2, 0.86, 0.14, -0.18, 0.86], "r": 0.05, "much": 0.8, "on": ["Hide apron", "Sash"]},
+      {"kind": "rub", "at": [-0.36, 0.06, 1.28], "r": 0.085, "much": 0.8, "on": ["Padded jacket"]},
+      {"kind": "rub", "at": [0.36, 0.06, 1.26], "r": 0.085, "much": 0.8, "on": ["Padded jacket"]},
+      {"kind": "rub", "at": [0.02, 0.22, 0.74], "r": 0.14, "much": 0.6, "on": ["Jacket skirt"]},
+      {"kind": "grease", "at": [-0.5, -0.05, 1.29], "r": 0.09, "much": 0.8, "on": ["Padded jacket", "Right sleeve binding", "cuffs", "cuff hem r"]},
+      {"kind": "grease", "at": [0.5, -0.05, 1.27], "r": 0.09, "much": 0.8, "on": ["Padded jacket", "Left sleeve binding", "cuffs", "cuff hem l"]},
+      {"kind": "ground", "top": 0.46, "much": 0.6, "dye": "5E5140"},
+      {"kind": "hem", "high": 0.055, "much": 0.8, "on": ["Jacket skirt", "Hide apron", "Sash knot tail", "Under layer"], "dye": "3A3128"},
+      {"kind": "sun", "low": 1.2, "much": 0.55, "on": ["Padded jacket", "jacket", "cap"]}
+    ]
   }
 }

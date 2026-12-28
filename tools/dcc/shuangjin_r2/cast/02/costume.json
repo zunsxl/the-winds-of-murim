@@ -641,8 +641,31 @@
    "name": "Straw cape"
   },
   {
+   "kind": "pulled_folds",
+   "names": [
+    "Tunic front right",
+    "Tunic front left",
+    "Tunic back left",
+    "Tunic back right"
+   ],
+   "depth": 0.013,
+   "every": 0.054,
+   "length": [
+    0.1,
+    0.28
+   ],
+   "seed": 23,
+   "begin": 0.046,
+   "slope": 0.55,
+   "most": 0.012,
+   "thick": 0.003,
+   "hem": 0.0011
+  },
+  {
    "kind": "reseat",
-   "group": "belt_l"
+   "group": "belt_l",
+   "gap": 0.0015,
+   "inward": 0.003
   },
   {
    "kind": "clear_neck",
@@ -664,6 +687,19 @@
     70
    ],
    "bare": false
+  },
+  {
+   "kind": "settle",
+   "on": [
+    "Tunic front right",
+    "Tunic front left",
+    "Tunic back left",
+    "Tunic back right"
+   ],
+   "pieces": [
+    "Trouser leg_l",
+    "Trouser leg_r"
+   ]
   },
   {
    "kind": "aside"
@@ -758,7 +794,12 @@
    ],
    "radius": 0.12,
    "passes": 80,
-   "lumps": 0.08
+   "lumps": 0.08,
+   "also": [
+    "walk",
+    "reach",
+    "overhead"
+   ]
   },
   {
    "kind": "armpit",
@@ -770,13 +811,23 @@
    ],
    "radius": 0.12,
    "passes": 80,
-   "lumps": 0.08
+   "lumps": 0.08,
+   "also": [
+    "walk",
+    "reach",
+    "overhead"
+   ]
+  },
+  {
+   "kind": "comb_straw",
+   "name": "Straw cape",
+   "on": "Cape base"
   },
   {
    "kind": "over",
    "name": "Straw cape",
    "on": "Madder sash",
-   "gap": 0.005,
+   "gap": 0.01,
    "reach": 0.045,
    "hang": 0.2,
    "beneath": [
@@ -788,6 +839,58 @@
    "name": "Madder knot tail",
    "on": "Tunic front",
    "gap": 0.007
+  },
+  {
+   "kind": "calm_straw",
+   "name": "Straw cape"
+  },
+  {
+   "kind": "tidy_straw",
+   "name": "Straw cape",
+   "on": [
+    "Cape base"
+   ],
+   "out": [
+    [
+     -0.034,
+     0.228,
+     1.39
+    ],
+    [
+     -0.193,
+     0.217,
+     1.017
+    ]
+   ]
+  },
+  {
+   "kind": "at_sash",
+   "name": "Straw cape",
+   "sash": "Madder sash",
+   "new": "Straw at sash"
+  },
+  {
+   "kind": "tuck_top",
+   "names": [
+    "Tunic front right"
+   ],
+   "sash": "Madder sash",
+   "inside": 0.012
+  },
+  {
+   "kind": "settle",
+   "on": [
+    "Tunic front right"
+   ],
+   "pieces": [
+    "Trouser leg_r"
+   ],
+   "reach": 0.03
+  },
+  {
+   "kind": "hang_on_sash",
+   "group": "belt_l",
+   "sash": "Madder sash"
   }
  ],
  "stance": {

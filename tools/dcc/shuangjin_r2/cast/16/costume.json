@@ -605,7 +605,7 @@
   {
    "kind": "shell",
    "name": "Travel coat body",
-   "low": 1.02,
+   "low": 1.06,
    "sleeves": 0.235,
    "neck": [
     0.072,
@@ -649,7 +649,24 @@
    "tile": "Hemp",
    "wrinkle": 0.003,
    "fade": "525F66",
-   "wear": 0.25
+   "wear": 0.25,
+   "creases": [
+    0.022,
+    {
+     "pitch": 0.066,
+     "base": 0.5,
+     "armpit": 4,
+     "cuff": [
+      0.235,
+      9
+     ],
+     "waist": [
+      1.135,
+      8,
+      0.16
+     ]
+    }
+   ]
   },
   {
    "kind": "collar",
@@ -722,9 +739,9 @@
      "Under panel back right"
     ]
    ],
-   "top": 1.035,
+   "top": 1.052,
    "colour": "24272C",
-   "length": 0.715,
+   "length": 0.732,
    "seed": 15,
    "spacing": 0.0305,
    "tile": "Linen",
@@ -767,10 +784,10 @@
      "Coat back right"
     ]
    ],
-   "top": 1.045,
+   "top": 1.062,
    "colour": "39454C",
    "lining": "2E363B",
-   "length": 0.6,
+   "length": 0.617,
    "seed": 21,
    "spacing": 0.024,
    "tile": "Hemp",
@@ -788,6 +805,41 @@
    "dirt": "5A5443",
    "dirt_high": 0.16,
    "torn": 0.003
+  },
+  {
+   "kind": "pulled_folds",
+   "names": [
+    "Coat front right",
+    "Coat front left",
+    "Coat back left",
+    "Coat back right"
+   ],
+   "depth": 0.017,
+   "every": 0.058,
+   "length": [
+    0.12,
+    0.34
+   ],
+   "seed": 7,
+   "begin": 0.019,
+   "slope": 0.55,
+   "thick": 0.0034,
+   "hem": 0.0012
+  },
+  {
+   "kind": "pulled_folds",
+   "names": [
+    "Under panel front right",
+    "Under panel front left",
+    "Under panel back left",
+    "Under panel back right"
+   ],
+   "depth": 0.0,
+   "begin": 0.009,
+   "slope": 0.5,
+   "most": 0.035,
+   "thick": 0.0026,
+   "hem": 0.0008
   },
   {
    "kind": "open_slit",
@@ -833,7 +885,7 @@
    "wide": 0.095,
    "colour": "2B2724",
    "seed": 5,
-   "folds": 2.8,
+   "folds": 3.4,
    "depth": 0.006
   },
   {
@@ -883,6 +935,14 @@
    "spacing": 0.012
   },
   {
+   "kind": "rope_out",
+   "name": "Front sword strap",
+   "on": [
+    "Coat back left",
+    "Coat front left"
+   ]
+  },
+  {
    "kind": "rope",
    "name": "Rear sword strap",
    "points": [
@@ -907,6 +967,14 @@
    "turns": 2,
    "seed": 72,
    "spacing": 0.012
+  },
+  {
+   "kind": "rope_out",
+   "name": "Rear sword strap",
+   "on": [
+    "Coat back left",
+    "Coat front left"
+   ]
   },
   {
    "kind": "mantle",
@@ -961,22 +1029,95 @@
    "dirt": "4A443A",
    "hem": 0.001,
    "thick": 0.0028,
-   "gathers": 13,
+   "gathers": 12,
    "full": [
     0.007,
     0.022
    ],
    "bunch": 0.0,
-   "calm": 0.25,
+   "calm": 0.6,
    "creases": 0.004,
    "mass": 0.7,
-   "bend": 0.14,
+   "bend": 0.5,
    "soften": 45,
    "roll": 0.01,
    "ties": [
     0.085,
     0.065
    ]
+  },
+  {
+   "kind": "pulled_folds",
+   "names": [
+    "Travel mantle"
+   ],
+   "depth": 0.014,
+   "every": 0.06,
+   "length": [
+    0.1,
+    0.3
+   ],
+   "begin": 0.0,
+   "lap": 0.0,
+   "seed": 40,
+   "thick": 0.0028,
+   "hem": 0.001
+  },
+  {
+   "kind": "unpinch",
+   "name": "Travel mantle",
+   "on": "Travel coat body",
+   "sharp": 65.0,
+   "spread": 1,
+   "rounds": 12,
+   "elbow": 0.018
+  },
+  {
+   "kind": "out_of_sleeve",
+   "name": "Travel mantle",
+   "on": "Travel coat body"
+  },
+  {
+   "kind": "lay_flat",
+   "name": "Travel mantle",
+   "at": [
+    0.379,
+    -0.019,
+    1.429
+   ],
+   "reach": 0.06,
+   "rounds": 16,
+   "axes": [
+    0,
+    1,
+    2
+   ],
+   "pose": "stance"
+  },
+  {
+   "kind": "lay_flat",
+   "name": "Travel mantle",
+   "at": [
+    -0.067,
+    0.155,
+    1.3
+   ],
+   "reach": 0.075,
+   "rounds": 24,
+   "axes": [
+    0,
+    1,
+    2
+   ],
+   "pose": "stance"
+  },
+  {
+   "kind": "rope_out",
+   "name": "Travel mantle tie end",
+   "on": [
+    "Travel mantle"
+   ],
+   "sides": 6
   },
   {
    "kind": "scarf",
@@ -992,6 +1133,11 @@
    "fade": "93734A"
   },
   {
+   "kind": "even_scarf",
+   "name": "Ochre scarf",
+   "columns": 60
+  },
+  {
    "kind": "knot",
    "name": "Scarf knot",
    "at": [
@@ -1005,14 +1151,20 @@
     0.2
    ],
    "wide": 0.055,
-   "size": 0.022,
+   "size": 0.019,
    "seed": 63,
    "torn": 0.01,
    "fray": [
     "worn",
     0.03
    ],
-   "fade": "93734A"
+   "fade": "93734A",
+   "spread": 12
+  },
+  {
+   "kind": "lower_tops",
+   "name": "Scarf knot tail",
+   "top": 1.566
   },
   {
    "kind": "slip",
@@ -1117,12 +1269,32 @@
    "much": 0.006
   },
   {
+   "kind": "keep_under",
+   "under": "Coat front right",
+   "over": "Coat back right"
+  },
+  {
+   "kind": "keep_under",
+   "under": "Coat back left",
+   "over": "Coat front left"
+  },
+  {
+   "kind": "keep_under",
+   "under": "Coat back left",
+   "over": "Coat back right"
+  },
+  {
    "kind": "aside"
   },
   {
    "kind": "strap",
    "name": "Right neckband",
    "points": [
+    [
+     "neck",
+     -128,
+     1.538
+    ],
     [
      "neck",
      -100,
@@ -1280,6 +1452,270 @@
     1.19
    ],
    "reach": 0.14
+  },
+  {
+   "kind": "sink",
+   "places": [
+    [
+     -0.047,
+     -0.088,
+     1.448
+    ]
+   ],
+   "radius": 0.027,
+   "deep": 0.009
+  },
+  {
+   "kind": "shift",
+   "names": [
+    "Right neckband"
+   ],
+   "at": [
+    -0.07,
+    -0.006,
+    1.563
+   ],
+   "reach": 0.045,
+   "move": [
+    -0.004,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "kind": "shift",
+   "names": [
+    "Right neckband"
+   ],
+   "at": [
+    -0.044,
+    -0.085,
+    1.496
+   ],
+   "reach": 0.05,
+   "move": [
+    -0.003,
+    -0.005,
+    0.0
+   ]
+  },
+  {
+   "kind": "shift",
+   "names": [
+    "Coat front right",
+    "Under panel front right",
+    "Travel coat body"
+   ],
+   "at": [
+    -0.158,
+    -0.008,
+    1.036
+   ],
+   "reach": 0.034,
+   "move": [
+    0.012,
+    0.002,
+    0.0
+   ]
+  },
+  {
+   "kind": "lay_flat",
+   "name": "Right neckband",
+   "at": [
+    -0.04,
+    -0.0695,
+    1.546
+   ],
+   "reach": 0.022,
+   "rounds": 10,
+   "axes": [
+    0,
+    1,
+    2
+   ],
+   "pose": "stance"
+  },
+  {
+   "kind": "throat_cloth",
+   "name": "Throat cloth",
+   "across": [
+    -0.064,
+    0.02
+   ],
+   "high": [
+    1.507,
+    1.5335
+   ]
+  },
+  {
+   "kind": "edge_in",
+   "name": "Crossed collar",
+   "on": [
+    "Left neckband",
+    "Right neckband",
+    "Travel coat body"
+   ],
+   "side": 1,
+   "high": [
+    1.355,
+    1.49
+   ],
+   "over": 0.01
+  },
+  {
+   "kind": "lie_off",
+   "names": [
+    "Scarf knot tail 1",
+    "Scarf knot tail 2"
+   ],
+   "on": "Travel mantle"
+  },
+  {
+   "kind": "corners_back",
+   "names": [
+    "Under panel front left",
+    "Under panel front right"
+   ],
+   "much": 0.08,
+   "low": 0.55,
+   "reach": 0.13
+  },
+  {
+   "kind": "round_belt",
+   "names": [
+    "Front sword strap",
+    "Rear sword strap"
+   ],
+   "belt": "Hide belt"
+  },
+  {
+   "kind": "tassel_cord",
+   "silk": "back/Looped guild silk",
+   "eye": "back/Cord eye"
+  },
+  {
+   "kind": "tuck_top",
+   "names": [
+    "Coat front right"
+   ],
+   "sash": "Waist cloth",
+   "inside": 0.012
+  },
+  {
+   "kind": "lay_flat",
+   "name": "Coat front right",
+   "at": [
+    -0.135,
+    -0.09,
+    1.032
+   ],
+   "reach": 0.07,
+   "rounds": 18,
+   "axes": [
+    0,
+    1,
+    2
+   ],
+   "pose": "stance"
+  },
+  {
+   "kind": "tuck_top",
+   "names": [
+    "Coat front right"
+   ],
+   "sash": "Waist cloth",
+   "inside": 0.012
+  },
+  {
+   "kind": "beside_gear",
+   "names": [
+    "Coat front left",
+    "Coat back left"
+   ],
+   "gear": [
+    "back/Lacquered scabbard",
+    "back/Scabbard ridge",
+    "back/Rounded chape",
+    "back/Bright lip",
+    "back/Throat",
+    "back/Guard seat",
+    "back/Returning wing",
+    "back/Quillon stop"
+   ]
+  },
+  {
+   "kind": "shift",
+   "names": [
+    "Under panel back left"
+   ],
+   "at": [
+    0.01,
+    0.185,
+    0.32
+   ],
+   "reach": 0.13,
+   "move": [
+    -0.018,
+    -0.047,
+    0.0
+   ]
+  },
+  {
+   "kind": "lay_flat",
+   "name": "Under panel back left",
+   "at": [
+    0.05,
+    0.17,
+    0.42
+   ],
+   "reach": 0.1,
+   "rounds": 8,
+   "axes": [
+    1
+   ],
+   "pose": "stance"
+  },
+  {
+   "kind": "keep_under",
+   "under": "Under panel front right",
+   "over": "Coat front right",
+   "gap": 0.01
+  },
+  {
+   "kind": "shift",
+   "names": [
+    "Coat front left"
+   ],
+   "at": [
+    0.011,
+    -0.19,
+    0.85
+   ],
+   "reach": 0.07,
+   "move": [
+    0.0,
+    0.006,
+    0.0
+   ]
+  },
+  {
+   "kind": "edge_back",
+   "name": "Coat front right",
+   "much": 0.006,
+   "high": 0.875,
+   "low": 0.855,
+   "reach": 0.07,
+   "fade": 0.03
+  },
+  {
+   "kind": "dye_like",
+   "names": [
+    "Trouser leg_l",
+    "Trouser leg_r"
+   ],
+   "like": "Coat front right",
+   "low": 0.74,
+   "high": 0.8
   }
  ],
  "stance": {

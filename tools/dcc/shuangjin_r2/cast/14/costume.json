@@ -851,7 +851,7 @@
     0.068,
     0.012
    ],
-   "edge": 0.0116,
+   "edge": 0.009,
    "even": 10,
    "passes": 44,
    "opening": [
@@ -1102,25 +1102,29 @@
    "colour": "5E4B33",
    "zone": "trunk",
    "seed": 91,
-   "thread": "8E7E5E"
+   "thread": "8E7E5E",
+   "cell": 0.006,
+   "lift": 0.0032
   },
   {
    "kind": "patch",
    "name": "Back patch",
    "at": [
     "back",
-    0.075,
-    1.25
+    0.068,
+    1.14
    ],
    "size": [
-    0.1,
-    0.085
+    0.09,
+    0.08
    ],
-   "turn": -7,
+   "turn": -4,
    "colour": "4A2F22",
    "zone": "trunk",
    "seed": 92,
-   "thread": "8E7E5E"
+   "thread": "8E7E5E",
+   "cell": 0.006,
+   "lift": 0.0032
   },
   {
    "kind": "patch",
@@ -1207,6 +1211,12 @@
    "kind": "hook_on",
    "group": "belt_r",
    "on": "Russet sash"
+  },
+  {
+   "kind": "lay_case",
+   "group": "belt_r",
+   "inward": 0.018,
+   "tilt": 16
   },
   {
    "kind": "tuck_edge",
@@ -1630,6 +1640,409 @@
     ]
    ],
    "radius": 0.028
+  },
+  {
+   "kind": "even_band",
+   "name": "Coat collar",
+   "passes": 60
+  },
+  {
+   "kind": "clean_collar",
+   "name": "Work coat body",
+   "under": "Coat collar",
+   "hidden": 0.028
+  },
+  {
+   "kind": "cut_cloth",
+   "on": "Right neckband",
+   "places": [
+    [
+     -0.054,
+     -0.059,
+     1.365
+    ]
+   ],
+   "radius": 0.014
+  },
+  {
+   "kind": "pulled",
+   "name": "Work coat body",
+   "along": [
+    "Left sleeve hem",
+    "Right sleeve hem",
+    "Chest patch",
+    "Chest patch stitches",
+    "Back patch",
+    "Back patch stitches"
+   ],
+   "over": [
+    "Cross-belt",
+    "Russet sash",
+    "Back patch",
+    "Chest patch"
+   ],
+   "pulls": [
+    {
+     "at": [
+      0.095,
+      0.1,
+      1.07
+     ],
+     "to": [
+      0.17,
+      0.095,
+      1.225
+     ],
+     "count": 3,
+     "base": 0.06,
+     "spread": 0.1,
+     "high": 0.01,
+     "wide": 0.02,
+     "seed": 3
+    },
+    {
+     "at": [
+      0.17,
+      0.115,
+      1.29
+     ],
+     "to": [
+      0.0,
+      0.125,
+      1.33
+     ],
+     "count": 3,
+     "base": 0.03,
+     "spread": 0.12,
+     "high": 0.009,
+     "wide": 0.02,
+     "seed": 9
+    },
+    {
+     "at": [
+      -0.13,
+      0.115,
+      1.24
+     ],
+     "to": [
+      0.02,
+      0.13,
+      1.34
+     ],
+     "count": 3,
+     "base": 0.05,
+     "spread": 0.13,
+     "high": 0.01,
+     "wide": 0.02,
+     "seed": 16
+    },
+    {
+     "at": [
+      -0.03,
+      0.115,
+      1.065
+     ],
+     "to": [
+      -0.04,
+      0.135,
+      1.19
+     ],
+     "count": 4,
+     "base": 0.13,
+     "spread": 0.16,
+     "high": 0.009,
+     "wide": 0.018,
+     "seed": 8
+    },
+    {
+     "at": [
+      0.07,
+      -0.11,
+      1.07
+     ],
+     "to": [
+      0.13,
+      -0.075,
+      1.22
+     ],
+     "count": 3,
+     "base": 0.08,
+     "spread": 0.1,
+     "high": 0.01,
+     "wide": 0.0152,
+     "seed": 13
+    },
+    {
+     "at": [
+      -0.05,
+      -0.12,
+      1.065
+     ],
+     "to": [
+      -0.08,
+      -0.11,
+      1.17
+     ],
+     "count": 3,
+     "base": 0.08,
+     "spread": 0.08,
+     "high": 0.009,
+     "wide": 0.0136,
+     "seed": 14
+    },
+    {
+     "at": [
+      -0.165,
+      0.09,
+      1.26
+     ],
+     "to": [
+      -0.235,
+      0.06,
+      1.3
+     ],
+     "count": 2,
+     "base": 0.04,
+     "spread": 0.06,
+     "high": 0.008,
+     "wide": 0.012,
+     "seed": 22
+    },
+    {
+     "at": [
+      -0.165,
+      -0.05,
+      1.27
+     ],
+     "to": [
+      -0.235,
+      -0.055,
+      1.3
+     ],
+     "count": 2,
+     "base": 0.04,
+     "spread": 0.06,
+     "high": 0.008,
+     "wide": 0.012,
+     "seed": 23
+    }
+   ],
+   "most": 0.014,
+   "shade": 0.4,
+   "still": [
+    "Coat collar",
+    "Right neckband",
+    "Left neckband"
+   ]
+  },
+  {
+   "kind": "cuff_takes_in",
+   "name": "Right linen cuff",
+   "coat": "Work coat body",
+   "along": [
+    "Right sleeve hem"
+   ],
+   "side": "r"
+  },
+  {
+   "kind": "settle",
+   "on": [
+    "Right linen cuff"
+   ],
+   "arms": true,
+   "reach": 0.008,
+   "gap": 0.0005,
+   "passes": 2
+  },
+  {
+   "kind": "calm_hem",
+   "names": [
+    "Long apron"
+   ],
+   "top": 0.6,
+   "low": 0.44,
+   "sewn": [
+    "Apron patch",
+    "Apron patch stitches"
+   ],
+   "passes": 2
+  },
+  {
+   "kind": "order",
+   "names": [
+    "Coat skirt front left"
+   ],
+   "on": [
+    "Coat skirt back left"
+   ],
+   "gap": 0.005
+  },
+  {
+   "kind": "order",
+   "names": [
+    "Coat skirt back right"
+   ],
+   "on": [
+    "Coat skirt front right"
+   ],
+   "gap": 0.005
+  },
+  {
+   "kind": "order",
+   "names": [
+    "Long apron"
+   ],
+   "on": [
+    "Coat skirt front left",
+    "Coat skirt front right"
+   ],
+   "gap": 0.004,
+   "along": [
+    "Long apron fray",
+    "Apron patch",
+    "Apron patch stitches"
+   ]
+  },
+  {
+   "kind": "order",
+   "names": [
+    "Russet knot tail 1",
+    "Russet knot tail 2"
+   ],
+   "on": [
+    "Long apron",
+    "Coat skirt front left"
+   ],
+   "gap": 0.011,
+   "along": [
+    "Russet knot tail 1 fray",
+    "Russet knot tail 2 fray"
+   ]
+  },
+  {
+   "kind": "order",
+   "names": [
+    "Coat skirt front right",
+    "Coat skirt back left"
+   ],
+   "on": [
+    "Russet sash"
+   ],
+   "inward": true,
+   "gap": 0.017,
+   "below": 0.05,
+   "slope": 0.35
+  },
+  {
+   "kind": "order",
+   "names": [
+    "Coat skirt front left",
+    "Coat skirt back right"
+   ],
+   "on": [
+    "Russet sash"
+   ],
+   "inward": true,
+   "gap": 0.009,
+   "below": 0.05,
+   "slope": 0.35
+  },
+  {
+   "kind": "order",
+   "names": [
+    "Long apron"
+   ],
+   "on": [
+    "Russet sash"
+   ],
+   "inward": true,
+   "gap": 0.004,
+   "below": 0.05
+  },
+  {
+   "kind": "slip",
+   "name": "Work coat body",
+   "on": [
+    "Coat skirt front right",
+    "Coat skirt front left",
+    "Coat skirt back left",
+    "Coat skirt back right"
+   ],
+   "gap": 0.003,
+   "keep": 1.0
+  },
+  {
+   "kind": "soft_weights",
+   "name": "Work coat body",
+   "reach": 0.045,
+   "near": [
+    0.22,
+    0.08,
+    1.24,
+    0.19
+   ],
+   "hold": false
+  },
+  {
+   "kind": "even_weave",
+   "name": "Work coat body"
+  },
+  {
+   "kind": "cut_slivers",
+   "name": "Work coat body",
+   "places": [
+    [
+     -0.07,
+     -0.062,
+     1.369
+    ],
+    [
+     -0.069,
+     -0.066,
+     1.365
+    ],
+    [
+     -0.072,
+     -0.056,
+     1.378
+    ],
+    [
+     -0.066,
+     -0.07,
+     1.355
+    ]
+   ],
+   "radius": 0.009
+  },
+  {
+   "kind": "take_sculpt",
+   "places": [
+    [
+     -0.052,
+     -0.061,
+     1.365
+    ],
+    [
+     -0.055,
+     -0.061,
+     1.363
+    ],
+    [
+     -0.056,
+     -0.057,
+     1.363
+    ]
+   ],
+   "radius": 0.007
+  },
+  {
+   "kind": "tuck_legs",
+   "legs": [
+    "Trouser leg_l",
+    "Trouser leg_r"
+   ],
+   "bands": [],
+   "high": 0.33
   }
  ],
  "stance": {

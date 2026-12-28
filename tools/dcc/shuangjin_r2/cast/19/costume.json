@@ -808,12 +808,12 @@
    "colour": "45423D",
    "tails": [
     0.31,
-    0.23
+    0.2
    ],
    "wide": 0.062,
    "size": 0.03,
    "seed": 26,
-   "spread": 26,
+   "spread": 13,
    "torn": 0.012,
    "fray": [
     "worn",
@@ -897,7 +897,7 @@
   },
   {
    "kind": "patch",
-   "name": "Apron patch",
+   "name": "Hide apron patch",
    "at": [
     "polar",
     -14,
@@ -907,15 +907,16 @@
     0.085,
     0.07
    ],
-   "turn": -10,
+   "turn": 0,
    "colour": "4A3A2C",
    "tile": "Leather",
    "zone": "trunk",
    "seed": 94,
    "thread": "7A6A4C",
-   "lift": 0.0016,
-   "cell": 0.015,
-   "straight": false
+   "lift": 0.0028,
+   "cell": 0.006,
+   "straight": false,
+   "on": "Hide apron"
   },
   {
    "kind": "hook_on",
@@ -930,6 +931,94 @@
    "inner": 1.0,
    "front": 0.0,
    "sides": "l"
+  },
+  {
+   "kind": "order",
+   "names": [
+    "Sash knot tail 1"
+   ],
+   "on": [
+    "Hide apron"
+   ],
+   "gap": 0.011,
+   "along": [
+    "Sash knot tail 1 fray"
+   ]
+  },
+  {
+   "kind": "order",
+   "names": [
+    "Sash knot tail 2"
+   ],
+   "on": [
+    "Hide apron"
+   ],
+   "gap": 0.016,
+   "along": [
+    "Sash knot tail 2 fray"
+   ]
+  },
+  {
+   "kind": "order",
+   "names": [
+    "Jacket skirt left front"
+   ],
+   "on": [
+    "Sash"
+   ],
+   "inward": true,
+   "gap": 0.01,
+   "slope": 0.22,
+   "along": [
+    "Jacket skirt left front stitches"
+   ]
+  },
+  {
+   "kind": "even_weave",
+   "name": "Padded jacket"
+  },
+  {
+   "kind": "cut_slivers",
+   "name": "Padded jacket",
+   "places": [
+    [
+     -0.077,
+     0.031,
+     1.43
+    ],
+    [
+     -0.081,
+     0.025,
+     1.428
+    ],
+    [
+     -0.082,
+     0.016,
+     1.426
+    ],
+    [
+     -0.075,
+     0.031,
+     1.432
+    ]
+   ]
+  },
+  {
+   "kind": "shift_gear",
+   "group": "belt_r/Burnisher",
+   "by": [
+    0,
+    0,
+    -0.011
+   ]
+  },
+  {
+   "kind": "under_scarf",
+   "name": "Padded jacket",
+   "scarf": "Working cloth",
+   "along": [
+    "Padded jacket stitches"
+   ]
   }
  ],
  "stance": {

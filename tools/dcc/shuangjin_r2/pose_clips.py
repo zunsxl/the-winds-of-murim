@@ -7,8 +7,9 @@ starts and ends on the same pose. Feet are solved by IK, so they stay planted.
 
 cast/<NN>/pose.json may set "clips": {"walk": {"step": .5, "hold": true}, "raise": ["r"]}. A held prop stays in
 its hand. "hold" keeps arms as they stand during the walk, for loads, long tools and hands that rest on something: true
-for both, ["r"] for one. "raise" names the arms that rise, never one that holds something worn. "act": true adds the acting
-clip of face_act.py when the person is delivered.
+for both, ["r"] for one. "on_hips": ["l"] lets a held hand go with the hips instead of the chest, for a hand that rests on
+a sword at the belt; "idle": {"on_hips": ["l"]} does the same there. Nobody has it unless pose.json says so. "raise" names the
+arms that rise, never one that holds something worn. "act": true adds the acting clip of face_act.py when the person is delivered.
 """
 import bpy
 import numpy as np
@@ -81,9 +82,38 @@ class Stand:
         return float(np.linalg.norm(goal - end))
 
 
-def idle(stand, t):
-    """One breath, and the weight eased from one leg towards the other and back."""
+def _limb(w, tail):
+    """Where shoulder, elbow and wrist of an arm are now, and how they are turned."""
+    return [(w.posed(k + '_' + tail).copy(), w.rotation(k + '_' + tail).copy()) for k in ('upperarm', 'lowerarm', 'hand')]
+
+
+def _reach(w, tail, limb, goal, hand):
+    """Bring the wrist of an arm to a place and its hand to an angle, with the elbow on its old side. limb: from _limb()."""
+    (shoulder, upper), (elbow, lower), (wrist, _) = limb
+    start = w.posed('upperarm_' + tail)
+    middle, end = maths.limb(start, goal, np.linalg.norm(elbow - shoulder), np.linalg.norm(wrist - elbow), elbow - .5 * (shoulder + wrist))
+    w.aim('upperarm_' + tail, maths.between(elbow - shoulder, middle - start) @ upper)
+    w.aim('lowerarm_' + tail, maths.between(wrist - elbow, end - middle) @ lower)
+    w.aim('hand_' + tail, hand)
+
+
+def _at_hips(w, tails):
+    """These arms as they are now, and the way back to the hips, for _with_hips()."""
+    return [(tail, _limb(w, tail), np.linalg.inv(w.world()[w.ids['pelvis']])) for tail in tails]
+
+
+def _with_hips(w, arms):
+    """Give each hand of _at_hips() the place and angle to the hips again that it had then."""
+    for tail, limb, back in arms:
+        moved = w.world()[w.ids['pelvis']] @ back
+        wrist, hand = limb[2]
+        _reach(w, tail, limb, moved[:3, :3] @ wrist + moved[:3, 3], moved[:3, :3] @ hand)
+
+
+def idle(stand, t, on_hips=()):
+    """One breath, and the weight eased from one leg towards the other and back. on_hips: as in walk()."""
     w = stand.start()
+    arms = _at_hips(w, on_hips)
     ease, breath = np.sin(2 * np.pi * t), .5 - .5 * np.cos(4 * np.pi * t)
     w.set('pelvis', move=w.moves[w.ids['pelvis']] + (.012 * ease, 0., -.002 * ease * ease))
     bend(w, 'pelvis', (0., 1., 0.), .7 * ease)
@@ -96,17 +126,20 @@ def idle(stand, t):
     bend(w, 'neck_01', (1., 0., 0.), .7 * breath)
     for tail in 'lr':
         stand.plant(tail)
+    _with_hips(w, arms)
     lag(w, stand.helpers, t, .8)
     return w
 
 
-def walk(stand, t, step=.46, hold=False):
+def walk(stand, t, step=.46, hold=False, on_hips=()):
     """A walk on the spot at an easy pace. The planted foot slides back as the ground would.
 
-    hold: True keeps both arms as they stand, ["r"] only the right one, the other swings.
+    hold: True keeps both arms as they stand, ["r"] only the right one, the other swings. on_hips: arms among them whose hand keeps its
+    place and angle to the pelvis.
     """
     still = 'lr' if hold is True else hold or ''
     w = stand.start()
+    arms = _at_hips(w, on_hips)
     middle = .5 * (stand.legs['l'][1][2] + stand.legs['r'][1][2])
     long = sum(stand.legs['l'][4:])
     level = .5 * (w.posed('thigh_l') + w.posed('thigh_r'))[2] - middle[2]
@@ -134,6 +167,7 @@ def walk(stand, t, step=.46, hold=False):
         if tail not in still:
             bend(w, 'upperarm_' + tail, (1., 0., 0.), side * 13. * swing)
             bend(w, 'lowerarm_' + tail, (1., 0., 0.), -5. + side * 5. * swing)
+    _with_hips(w, arms)
     lag(w, stand.helpers, 2. * t, 4.)
     return w
 
@@ -168,14 +202,11 @@ def lift_both(stand, t, height=.16):
     w = stand.start()
     s = .5 - .5 * np.cos(2 * np.pi * t)
     s = s * s * (3. - 2. * s)
-    arms = {tail: [(w.posed(k + '_' + tail).copy(), w.rotation(k + '_' + tail).copy()) for k in ('upperarm', 'lowerarm', 'hand')] for tail in 'lr'}
-    for tail, ((shoulder, upper), (elbow, lower), (wrist, hand)) in arms.items():
+    for tail in 'lr':
+        limb = _limb(w, tail)
+        wrist, hand = limb[2]
         bend(w, 'clavicle_' + tail, (0., 1., 0.), -maths.SIDES[tail] * 4. * s)
-        start, goal = w.posed('upperarm_' + tail), wrist + s * np.array((0., -.02, height))
-        middle, end = maths.limb(start, goal, np.linalg.norm(elbow - shoulder), np.linalg.norm(wrist - elbow), elbow - .5 * (shoulder + wrist))
-        w.aim('upperarm_' + tail, maths.between(elbow - shoulder, middle - start) @ upper)
-        w.aim('lowerarm_' + tail, maths.between(wrist - elbow, end - middle) @ lower)
-        w.aim('hand_' + tail, hand)
+        _reach(w, tail, limb, wrist + s * np.array((0., -.02, height)), hand)
     bend(w, 'head', (1., 0., 0.), -3. * s)
     lag(w, stand.helpers, t, 1.5)
     return w
@@ -212,7 +243,7 @@ def make(ctx):
     stand = Stand(ctx)
     ctx.scene.render.fps, ctx.scene.render.fps_base = FPS, 1.
     stem = ctx.arm.children[0].name.rsplit('_', 1)[0] if ctx.arm.children else ctx.p.stem
-    out = [record(ctx, f'A_{stem}_Idle', 120, lambda t: idle(stand, t)),
+    out = [record(ctx, f'A_{stem}_Idle', 120, lambda t: idle(stand, t, **asked.get('idle', {}))),
            record(ctx, f'A_{stem}_Walk', 34, lambda t: walk(stand, t, **asked.get('walk', {}))),
            record(ctx, f'A_{stem}_Raise', 75, lambda t: raised(stand, t, asked.get('raise', 'lr')))]
     stand.start().write(ctx.arm)

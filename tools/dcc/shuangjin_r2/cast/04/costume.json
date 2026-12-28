@@ -374,7 +374,7 @@
   {
    "kind": "shell",
    "name": "Tunic body",
-   "low": 1.01,
+   "low": 1.035,
    "sleeves": 0.245,
    "neck": [
     0.064,
@@ -448,7 +448,8 @@
    "on": "Tunic body",
    "part": "arm_l",
    "colour": "24403C",
-   "tile": "Linen"
+   "tile": "Linen",
+   "radius": 0.0058
   },
   {
    "kind": "piping",
@@ -456,7 +457,8 @@
    "on": "Tunic body",
    "part": "arm_r",
    "colour": "24403C",
-   "tile": "Linen"
+   "tile": "Linen",
+   "radius": 0.0058
   },
   {
    "kind": "coat",
@@ -534,6 +536,26 @@
    ]
   },
   {
+   "kind": "pulled_folds",
+   "names": [
+    "Tail front right",
+    "Tail front left",
+    "Tail back left",
+    "Tail back right"
+   ],
+   "depth": 0.014,
+   "every": 0.06,
+   "length": [
+    0.12,
+    0.32
+   ],
+   "seed": 31,
+   "begin": 0.009,
+   "slope": 0.6,
+   "thick": 0.0032,
+   "hem": 0.001
+  },
+  {
    "kind": "sash",
    "name": "Waist cloth",
    "hold": 0.005,
@@ -560,8 +582,26 @@
    "knot": 0.015
   },
   {
+   "kind": "shift",
+   "names": [
+    "Tail front right"
+   ],
+   "at": [
+    -0.095,
+    -0.139,
+    1.008
+   ],
+   "reach": 0.06,
+   "move": [
+    0.0113,
+    0.0139,
+    0.0
+   ]
+  },
+  {
    "kind": "reseat",
-   "group": "belt_r"
+   "group": "belt_r",
+   "inward": 0.018
   },
   {
    "kind": "reseat",
@@ -820,23 +860,157 @@
    ]
   },
   {
+   "kind": "press",
+   "region": "trunk",
+   "low": 1.03,
+   "high": 1.18,
+   "depth": 0.012,
+   "passes": 60,
+   "soft": 0.02
+  },
+  {
    "kind": "shift",
    "names": [
-    "Tail back right",
-    "Tail front right",
-    "Tunic body"
+    "Under collar"
    ],
    "at": [
-    -0.144,
-    -0.038,
-    1.022
+    -0.0209,
+    -0.0278,
+    1.4072
    ],
-   "reach": 0.059,
+   "reach": 0.018,
    "move": [
-    0.031,
-    0.012,
-    0.007
+    -0.0017,
+    -0.0018,
+    0.0
    ]
+  },
+  {
+   "kind": "lay_flat_round",
+   "name": "Lowered hood",
+   "at": [
+    0.106,
+    -0.052,
+    1.36
+   ],
+   "reach": 0.034,
+   "rounds": 12
+  },
+  {
+   "kind": "lay_flat_round",
+   "name": "Lowered hood",
+   "at": [
+    0.114,
+    -0.03,
+    1.377
+   ],
+   "reach": 0.034,
+   "rounds": 12
+  },
+  {
+   "kind": "shift",
+   "names": [
+    "Tail back right"
+   ],
+   "at": [
+    -0.01,
+    0.1,
+    1.063
+   ],
+   "reach": 0.042,
+   "move": [
+    0.0,
+    -0.018,
+    -0.02
+   ]
+  },
+  {
+   "kind": "lower_tops",
+   "name": "Tail back right",
+   "top": 1.049
+  },
+  {
+   "kind": "lay_flat_round",
+   "name": "Lowered hood",
+   "at": [
+    0.108,
+    -0.008,
+    1.43
+   ],
+   "reach": 0.045,
+   "rounds": 16
+  },
+  {
+   "kind": "full_width",
+   "name": "Tail back right",
+   "back": "Tail back left",
+   "front": "Tail front right"
+  },
+  {
+   "kind": "close_top",
+   "names": [
+    "Tail back left",
+    "Tail back right",
+    "Tail front right"
+   ],
+   "on": "Waist cloth",
+   "only": {
+    "Tail front right": 0.1
+   }
+  },
+  {
+   "kind": "keep_under",
+   "under": "Tail back left",
+   "over": "Tail back right"
+  },
+  {
+   "kind": "keep_under",
+   "under": "Tail back right",
+   "over": "Tail front right"
+  },
+  {
+   "kind": "settle",
+   "on": [
+    "Tail back left",
+    "Tail back right",
+    "Tail front right"
+   ],
+   "pieces": [
+    "Trouser leg_l",
+    "Trouser leg_r"
+   ],
+   "reach": 0.05
+  },
+  {
+   "kind": "cord_on",
+   "name": "Oxblood cord",
+   "on": [
+    "Waist cloth",
+    "Tail back right",
+    "Tail back left",
+    "Tail front right",
+    "Tail front left"
+   ]
+  },
+  {
+   "kind": "hanger_straps",
+   "group": "hip_l",
+   "rope": "Oxblood cord",
+   "on": [
+    "Waist cloth",
+    "Tail front left",
+    "Tail back left"
+   ]
+  },
+  {
+   "kind": "lie_over",
+   "name": "Lowered hood",
+   "on": "Hooded mantle"
+  },
+  {
+   "kind": "pipe_out",
+   "name": "Right sleeve hem",
+   "on": "Tunic body"
   },
   {
    "kind": "shift",
@@ -854,6 +1028,37 @@
     0.0,
     0.0
    ]
+  },
+  {
+   "kind": "cord_out",
+   "names": [
+    "Oxblood cord tail",
+    "Oxblood cord tassel"
+   ],
+   "on": [
+    "Tail front right",
+    "Tail front left"
+   ]
+  },
+  {
+   "kind": "line_alike",
+   "name": "Tail front left",
+   "at": [
+    -0.055,
+    -0.2,
+    0.635
+   ],
+   "reach": 0.13
+  },
+  {
+   "kind": "line_alike",
+   "name": "Tail front left",
+   "at": [
+    -0.035,
+    -0.214,
+    0.54
+   ],
+   "reach": 0.05
   }
  ],
  "stance": {

@@ -17,11 +17,9 @@ Costume cuts away skin that clothes cover. Those open edges are intended. `open_
 the other open surfaces, and `open_body_edge` proves that nobody sees into one.
 """
 import argparse
-import getpass
 import hashlib
 import json
 from pathlib import Path
-import re
 import sys
 
 import bpy
@@ -29,6 +27,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import check_gltf  # noqa: E402
+import check_names  # noqa: E402
 import check_seen  # noqa: E402
 import core  # noqa: E402
 import deliver  # noqa: E402
@@ -867,32 +866,6 @@ def clip(name, want, sheet):
     return out
 
 
-# A drive with two folders behind it, or anybody's home folder. One folder alone turns up by chance in packed pictures.
-FOLDER = re.compile(rb'[A-Za-z]:[\\/]+(?:[\w .()+-]{2,80}[\\/]+){2}|[\\/](?:Users|home)[\\/]+[\w .-]{2,}')
-
-
-def private(path):
-    """How many places in a file name a folder of some computer or the person who made it. The places stay unprinted."""
-    raw, name = path.read_bytes(), getpass.getuser().encode()
-    return sum(len(FOLDER.findall(q)) for q in wordy(raw)) + (raw.count(name) if len(name) > 5 else 0)
-
-
-def wordy(raw):
-    """The pieces of a file that can hold a folder's name. In a GLB all but the numbers of its meshes: on 02 twelve bytes of a mesh read like a drive."""
-    if raw[:4] != b'glTF':
-        return [raw]
-    size = int.from_bytes(raw[12:16], 'little')
-    doc, start, numbers = json.loads(raw[20:20 + size]), 28 + size, []
-    for k in {a['bufferView'] for a in doc.get('accessors', []) if 'bufferView' in a} - {q.get('bufferView') for q in doc.get('images', [])}:
-        view = doc['bufferViews'][k]
-        numbers.append((start + view.get('byteOffset', 0), start + view.get('byteOffset', 0) + view['byteLength']))
-    out, at = [], 0
-    for low, high in sorted(numbers):
-        out.append(raw[at:low])
-        at = max(at, high)
-    return [*out, raw[at:]]
-
-
 def person(i, only, sheet):
     p = core.person(i)
     stem = core.stem(p)
@@ -927,7 +900,7 @@ def person(i, only, sheet):
         report['clip_files'] = {name.rsplit('_', 1)[-1]: clip(name, want, sheet) for name, want in moves.items()}
     files = [path, core.STAGE / 'GLB' / f'{stem}.glb', *(core.STAGE / k / f'{stem}.fbx' for k in ('FBX', 'LOD1', 'LOD2'))]
     told = {f'{f.parent.name}/{f.name}': n for f in [*files[1:], *sorted((core.STAGE / 'Clips').glob(f'A_{stem}_*.fbx'))]
-            if f.is_file() and (n := private(f))}
+            if f.is_file() and (n := check_names.private(f))}
     sheet.true('exports name no folder and no user', not told, str(told) if told else '')
     report['sha256'] = {f.relative_to(core.ROOT).as_posix(): hashlib.sha256(f.read_bytes()).hexdigest()
                         for f in files if f.is_file()}

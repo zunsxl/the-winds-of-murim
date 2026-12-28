@@ -1,4 +1,47 @@
 {
-  "aux": [{"name": "beard", "part": "Hair", "below": 1.375, "front": true, "bones": 2, "from": 0.1, "parent": "head"}],
-  "ease": {"Hide apron": 0.35}
+ "aux": [
+  {
+   "name": "beard",
+   "part": "Hair",
+   "below": 1.375,
+   "front": true,
+   "bones": 2,
+   "from": 0.1,
+   "parent": "head"
+  }
+ ],
+ "ease": {
+  "Hide apron": 0.35
+ },
+ "tails": {
+  "Sash knot tail 1": {
+   "on": [
+    "Hide apron",
+    "Jacket skirt left front"
+   ],
+   "rounds": 5
+  },
+  "Sash knot tail 2": {
+   "on": [
+    "Hide apron",
+    "Jacket skirt left front"
+   ],
+   "rounds": 5
+  },
+  "Left sleeve binding": {
+   "on": [
+    "Padded jacket"
+   ],
+   "rounds": 6
+  },
+  "Right sleeve binding": {
+   "on": [
+    "Padded jacket"
+   ],
+   "rounds": 6
+  }
+ },
+ "no_aux": [
+  "Sash knot tail"
+ ]
 }
