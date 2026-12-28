@@ -239,6 +239,51 @@ class TestTilesAndMaterialPipeline(unittest.TestCase):
                 self.assertEqual(float(orm[..., 2].max()), 0.0)
                 np.testing.assert_array_equal(d[..., 0], d[..., 1])
 
+        # Exact weave predicate, Voronoi cell, and material physical ordering & deterministic invariants
+        # (catches arithmetic/comparison operator mutations inside tiles.py).
+        self.assertTrue(tiles.plain(0, 0) and not tiles.plain(1, 0) and tiles.plain(1, 1))
+        self.assertFalse(tiles.twill(0, 0))
+        self.assertTrue(tiles.twill(1, 0) and tiles.twill(2, 0) and tiles.twill(3, 0))
+        self.assertFalse(tiles.twill(4, 0) or tiles.twill(1, 5))
+
+        c_edge, c_owner = tiles.cells(tiles.Field('CellCheck', 32, 0.16), 8)
+        self.assertGreaterEqual(float(c_edge.min()), 0.0)
+        self.assertLess(float(c_edge.min()), 0.08)
+        self.assertGreater(float(c_edge.max()), 0.35)
+        self.assertGreater(len(np.unique(c_owner)), 20)
+
+        # Roughness physical ordering: Hemp > Linen > Leather > Lacquer.
+        self.assertGreater(self.table['Hemp']['mean_rough'], self.table['Linen']['mean_rough'])
+        self.assertGreater(self.table['Linen']['mean_rough'], self.table['Leather']['mean_rough'])
+        self.assertGreater(self.table['Leather']['mean_rough'], self.table['Lacquer']['mean_rough'])
+
+        # Timber grain runs vertically along V (smoother vertically than horizontally).
+        t_d = np.asarray(Image.open(self.maps_dir / 'T_SJ2_Timber_D.png'), dtype=np.float32) / 255.0
+        self.assertLess(float(np.abs(np.diff(t_d, axis=0)).mean()), float(np.abs(np.diff(t_d, axis=1)).mean()))
+
+        # Tight deterministic summary invariants per generator at fixed seed/size (48x48).
+        expected_stats = {
+            'Hemp': ((0.83839, 0.01551), (0.18923, 0.03389), (0.87063, 0.01759), 0.99039),
+            'Linen': ((0.87424, 0.00998), (0.08858, 0.01746), (0.78262, 0.01663), 0.99253),
+            'Quilt': ((0.86554, 0.02952), (1.37238, 0.61046), (0.81782, 0.01497), 0.90552),
+            'Leather': ((0.79660, 0.03549), (0.00909, 0.07098), (0.51731, 0.03548), 0.86202),
+            'Lacquer': ((0.91456, 0.01765), (0.02208, 0.07112), (0.33019, 0.04701), 0.99056),
+            'Iron': ((0.74644, 0.04741), (0.08576, 0.05860), (0.48020, 0.07230), 0.99610),
+            'Bronze': ((0.80085, 0.08675), (-0.00719, 0.05028), (0.43654, 0.07354), 0.96994),
+            'Timber': ((0.79033, 0.06625), (0.04892, 0.07261), (0.57532, 0.04930), 0.99345),
+            'Rope': ((0.80581, 0.08489), (1.26053, 0.42633), (0.84764, 0.02165), 0.94038),
+        }
+        for name, (exp_d, exp_h, exp_r, exp_ao) in expected_stats.items():
+            fn, width, _ = tiles.TILES[name]
+            d_g, h_g, r_g, _, ao_g = fn(tiles.Field(name, 48, width))
+            self.assertAlmostEqual(float(np.mean(d_g)), exp_d[0], places=4, msg=f'{name} d mean')
+            self.assertAlmostEqual(float(np.std(d_g)), exp_d[1], places=4, msg=f'{name} d std')
+            self.assertAlmostEqual(float(np.mean(h_g)), exp_h[0], places=4, msg=f'{name} h mean')
+            self.assertAlmostEqual(float(np.std(h_g)), exp_h[1], places=4, msg=f'{name} h std')
+            self.assertAlmostEqual(float(np.mean(r_g)), exp_r[0], places=4, msg=f'{name} r mean')
+            self.assertAlmostEqual(float(np.std(r_g)), exp_r[1], places=4, msg=f'{name} r std')
+            self.assertAlmostEqual(float(np.mean(ao_g)), exp_ao, places=4, msg=f'{name} ao mean')
+
     def test_tiles_main_merges_existing_json_and_cli_error(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             m_dir = Path(td)

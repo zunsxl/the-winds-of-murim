@@ -1,13 +1,15 @@
 # Coverage.py configuration for The Winds of Murim pure-Python codebase.
 # Measures quality-gates/, .agents/skills/*/scripts/, tests/pipeline_git_fixture.py,
-# and all standalone headless pure-Python modules under tools/.
+# and scoped standalone headless pure-Python modules under tools/ (Phase 1: 200 files).
+# Excludes retired automated playtests (DEC-171), Blender bpy/bmesh/mathutils scripts,
+# Unreal Engine `import unreal` / UE lab-launcher scripts, and deferred plain-Python
+# 3D procedural `meshkit` asset-authoring builders tracked for Phase 2 in docs/tech-debt.md.
 #
 # Uses coverage.py native subprocess patching (`patch = subprocess`) so CLI/runner
 # subprocesses are measured honestly without conflicting with trace_opens/sitecustomize.py.
-# Coarse test/playtest/all-Blender package directories live under [run] omit so
-# COVERAGE_PROCESS_CONFIG stays compact; every individual Blender bpy/bmesh/mathutils,
-# Blender meshkit 3D procedural geometry/asset builder, and Unreal Engine `import unreal`
-# script is explicitly enumerated under [report] omit (zero letter-range wildcards).
+# Coarse test/playtest/package directories live under [run] omit so COVERAGE_PROCESS_CONFIG
+# stays compact; every individual file exclusion is explicitly enumerated under [report] omit
+# (zero letter-range wildcards).
 
 [run]
 parallel = True
@@ -61,10 +63,12 @@ omit =
     # --- Retired automated playtests (DEC-171) ---
     tests/playtest/*
 
-    # --- All-Blender DCC & 3D procedural meshkit asset-authoring packages ---
+    # --- All-Blender DCC packages ---
     tools/dcc/shuangjin_npc/*
     tools/dcc/regions/*
     tools/dcc/shuangjin_r2/cast/*
+
+    # --- Deferred plain-Python 3D procedural meshkit asset builders (Phase 2; tracked in docs/tech-debt.md) ---
     tools/shuangjin/arch/*
     tools/shuangjin/dressing/props/*
 
@@ -199,7 +203,7 @@ omit =
     tools/shuangjin/survey/terrain_check.py
     tools/shuangjin/survey/terrain_preview.py
 
-    # --- Explicit Blender meshkit 3D procedural geometry & scene asset-authoring builders ---
+    # --- Deferred plain-Python 3D procedural meshkit asset builders & viewers (Phase 2; tracked in docs/tech-debt.md) ---
     tools/shuangjin/dressing/build.py
     tools/shuangjin/dressing/compose.py
     tools/shuangjin/dressing/infill.py

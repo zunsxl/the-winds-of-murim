@@ -638,6 +638,16 @@ NIGHTLY_IMPACT_RULES: Tuple[Tuple[Tuple[str, ...], Tuple[str, ...], Tuple[str, .
         (),
     ),
     (
+        (
+            "quality-gates/coverage_report.py",
+            "quality-gates/gates/test_impact_gate.py",
+            ".coveragerc",
+            "quality-gates/tests/test_coverage_integration_nightly.py",
+        ),
+        ("quality-gates/tests/test_coverage_integration_nightly.py",),
+        (),
+    ),
+    (
         ("source/murimcore/", "source/murimgame/", "content/data/"),
         (".agents/skills/verification-pipeline/scripts/test_verification_scope.py",),
         (),
@@ -728,6 +738,7 @@ NIGHTLY_IMPACT_RULES: Tuple[Tuple[Tuple[str, ...], Tuple[str, ...], Tuple[str, .
 
 # Extra bulk targets run in unscoped full-repo `--tier nightly` mode.
 NIGHTLY_BULK_TARGETS: Tuple[str, ...] = (
+    "quality-gates/tests/test_coverage_integration_nightly.py",
     "quality-gates/tests/test_sj022_gates.py",
     "tools/perf/test_perf_profile.py",
     "tools/perf/test_perf_cov.py",

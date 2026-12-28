@@ -999,17 +999,16 @@ class TestCaptureAndPackage(unittest.TestCase):
             real_rename = Path.rename
 
             def failing_rename(self_path: Path, dst: Path):
-                if self_path.parent.name == "archive" and self_path.name == "Windows":
+                if self_path.parent.name == "stage" and self_path.name == "Windows":
                     raise OSError("swap failed")
                 return real_rename(self_path, dst)
 
-            def fake_cook(stage_dir: Path, cand_dir: Path, *_a: object) -> int:
-                for tree in (stage_dir, cand_dir):
-                    for rel in (package.EXE, package.PAK + ".utoc", package.PAK + ".ucas", package.PAK + ".pak",
-                                package.GAME + "/Content/Data/Crossings/Atmosphere.json"):
-                        fp = tree / rel
-                        fp.parent.mkdir(parents=True, exist_ok=True)
-                        fp.write_bytes(b"{}")
+            def fake_cook(stage_dir: Path, *_a: object) -> int:
+                for rel in (package.EXE, package.PAK + ".utoc", package.PAK + ".ucas", package.PAK + ".pak",
+                            package.GAME + "/Content/Data/Crossings/Atmosphere.json"):
+                    fp = stage_dir / rel
+                    fp.parent.mkdir(parents=True, exist_ok=True)
+                    fp.write_bytes(b"{}")
                 return 0
 
             (root / "Content" / "Data" / "Crossings").mkdir(parents=True)
@@ -1044,7 +1043,7 @@ class TestCaptureAndPackage(unittest.TestCase):
             with mock.patch.object(sys, "argv", ["package.py", "build", "--skip-zen-store"]), \
                     mock.patch.object(package, "build", return_value=0) as bld:
                 self.assertEqual(package.main(), 0)
-                bld.assert_called_once_with(False, True)
+                bld.assert_called_once_with(False, True, False, False)
             with mock.patch.object(sys, "argv", ["package.py", "verify"]), \
                     mock.patch.object(package, "verify") as vfy:
                 self.assertEqual(package.main(), 0)
