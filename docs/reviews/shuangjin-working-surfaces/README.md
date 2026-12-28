@@ -1,23 +1,52 @@
 # Shuangjin · Working surfaces
 
-[Handoff and next steps](handoff.md) · [Brief](../../specs/v0.2.22.md#follow-up-study--working-surfaces) · [Controls](../../specs/v0.2.22-technical-spec.md#follow-up-study--working-surfaces) · [Independent readings](readings.md) · [Earlier findings](../shuangjin-crossing-return/closing.md)
+[Handoff and open work](handoff.md) · [Brief](../../specs/v0.2.22.md#follow-up-study--working-surfaces) · [Controls](../../specs/v0.2.22-technical-spec.md#follow-up-study--working-surfaces) · [Independent readings](readings.md) · [Rendering causes](rendering-causes.md) · [Earlier findings](../shuangjin-crossing-return/closing.md)
 
-**Source study only.** The new art is in the generators and exports. The Unreal packages still show the starting city. The session ended before import, shader compilation, new captures or independent review of the revision. Stages A and B remain open, Stage C is deferred and there is no new approved baseline.
+**The new art is in the game's Unreal packages. It has no visual sign-off.** Both independent reviewers failed Stages A and B on Epic and Low for the first revised build, `5eb1a654f`. A second round of art fixes followed and has **not** been reviewed. The study was closed at the owner's request before the final captures and the second blind review. Stage C is deferred and there is no new approved baseline.
 
-## Starting city
+## Builds
 
-The control is `ad3ab72d210300b47487f7c20780c22117908208` on Crossings and its detail level. The local archive under `Saved/Patina/before` holds 1,348 registered stills and indexes 24 walks with 18,632 frames. Unreal Editor game captures used native Epic 2560 × 1440 and Low 1920 × 1080 at 100% scale. The time series use 30 Hz. The two readers each received a separate anonymous order of 80 stills and eight complete walks. Their [timeline and hashes](readings.tsv) record when the keys were released.
+| Build | Commit | What exists |
+|---|---|---|
+| Original city | `ad3ab72d210300b47487f7c20780c22117908208` | 1,348 registered stills, 24 walks, two sealed reviews |
+| First revision | `5eb1a654f` | The same stills and walks, two sealed reviews, gate walks repeated 25 times |
+| Shipped revision | `0241b7269` | Gameplay checks and 44 spot stills. The full capture was stopped. No independent review |
 
-Both readers found the falling rain difficult to distinguish and the sheltered work unclear. They could follow the signal more easily than the water beside it. In the Low rain walk the façade appears suddenly between gate frames 590 and 591. The Epic rain walk and the later Low neutral walk without haze showed an intact façade at the same turn. The cause remains open. The remaining weather and air controls were stopped at wrap-up.
+Later commits on the branch change no city content, game source or configuration. Captures use the Unreal editor at Epic 2560 × 1440 and Low 1920 × 1080, 100% scale and 30 Hz. They are local files and are not in the repository.
 
-## Changes ready for import
+## What changed
 
-- The [mesh inventory](meshes.tsv) covers joinery, doors, warehouse and Customs risers, the practice wall, a tea seller’s balance, work tools, plants, the D6 bank joint and three distant ridges. The two stair repairs close 42 small gaps below risers without moving the treads.
-- The [texture inventory](textures.tsv) covers mineral, timber, craft and plant maps. The material sources address wear, damp lime, moss in stone pores, wet reflections, paper transmission, leaf motion and rain against nearby surfaces.
-- The [group totals](groups.tsv) count unique source triangles and the change multiplied by placement count. Unique triangles increased by 141,854. This is not a frame-time measurement. Source checks found unchanged slot and collision contracts and matching vertex sets on 2,786 simple collision hulls. The city texture checker passed for 48 slots, two extras and six shared maps.
+- The [mesh inventory](meshes.tsv) lists 225 changed models: joinery, doors, stair risers, the practice wall, the tea ledge at D4-10, work tools, quay grit, lanterns, plants, the D6 bank joint and the distant ridges.
+- The [texture inventory](textures.tsv) lists 114 maps. Material work covers wear, damp lime, moss, broken pools, lamp paper, leaf motion, window water and visible rain.
+- The [group totals](groups.tsv) show 201,188 more triangles across unique models and about 28.7 million more across all placed copies. Grass accounts for most of that. **Frame time was not measured.**
+- All 2,820 simple collision hulls on the changed models kept their vertex sets. The study changed no level, placement, gameplay, lighting profile or configuration file. The two maps differ from the original only through `main`.
 
-No level, placement, character, gameplay, simulation, lighting profile or configuration files changed. Private regeneration of the original dressing produced different outdoor rows and two extra lights. Those results were excluded. The original cargo sweep still reported an 18.3 cm lift on D5-05_R2. The warehouse pinch and existing leaf placement warning remain open.
+## Checks on the shipped revision
 
-## Verification still required
+| Check | Result |
+|---|---|
+| Saved map inspection after reload | Pass |
+| Walking routes | 32 of 32 pass |
+| Loaded cargo routes | 37 of 39 pass. `D5-05_R2` already failed in the original city. `gallery-to-well-branch` also fails on `main` without this art |
+| Foot contact, 21,503 samples | Simple collision unchanged since `00eea73a0`. One visible stair edge at D2-12 moved by 3.9 cm |
+| Shoulder views | Captured on both presets in six conditions, with the figure grounded |
+| Spot stills at noon and in rain | Checked by the coordinator. This is not an independent review |
 
-Import only the listed FBXs and changed maps through the existing city tools. Rebuild the affected material masters, the city rain material and the shelter mask. Check the saved assets after reload, including contact, traversal, cargo and shoulder controls. Keep the same levels, cameras and weather. Repeat the paired captures and both anonymous reviews on that build before judging visual gains or approving the work.
+## What the first review found
+
+Both reviewers confirmed that the hall front no longer goes missing at the Low gate turn. They also saw gains in joinery, the practice wall, the D6 bank joint, pools and grass.
+
+| Failure on `5eb1a654f` | After the second fix round |
+|---|---|
+| Coarse eaves on the reverse turn, smooth strips on the Low roof in `SJ-03-centre` | **Open.** Caused by the smaller Nanite pool on `main`, with or without this art. See [Rendering causes](rendering-causes.md) |
+| Coarse mountain in the moon opening on the reverse turn | **Open.** Also in the original. The pool is not the cause |
+| Grey hall floor on Epic at night | **Open.** Cause unproven. By day the floor is grey because of a smaller distance-field atlas on `main`, and this art adds to it |
+| Falling rain, pools, water beside the signal | Reworked, unreviewed |
+| Plaster and stone at hand height, D4-10 tea ledge, lamp paper | Reworked, unreviewed. Paper still nears white from about 6 m |
+| Grass, distant ridges, D6 bank joint, snow on plants | Reworked, unreviewed. Bamboo canes stay rigid |
+| Warehouse stairs almost black in Epic rain | **Open.** Needs light, which the study may not add |
+| Scale figure lost against the hall door jamb | **Open** |
+| Lantern Street seems to end at a wall at noon | **Open** |
+| Epic dawn haze hides the coast | **Open** |
+
+The reviewers also asked for evidence that was never captured: plant movement in wind, repeated night starts in the hall, and walks at dawn, at night and in snow.
