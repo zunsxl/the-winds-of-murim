@@ -5,6 +5,8 @@ public class MurimGame : ModuleRules
     public MurimGame(ReadOnlyTargetRules Target) : base(Target)
     {
         PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
+        PrivatePCHHeaderFile = "Private/MurimGamePrivatePCH.h";
+        bUseUnity = false;
         CppStandard = CppStandardVersion.Cpp20;
         bWarningsAsErrors = true;
 

@@ -1,4 +1,5 @@
 #include "Hero/MurimHeroAnimProxy.h"
+#include "Animation/AnimNodeBase.h"
 #include "Animation/AnimSequence.h"
 #include "Animation/AnimationPoseData.h"
 #include "Animation/AttributesRuntime.h"
