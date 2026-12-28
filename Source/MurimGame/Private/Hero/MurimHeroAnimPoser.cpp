@@ -138,6 +138,174 @@ bool CarriesThroughFlight(const FMurimHeroScore& Score)
 	const EMurimHeroClip Clip = Score.SampleCount > 0 ? Score.Samples[0].Clip : EMurimHeroClip::Count;
 	return Score.bSprints && Clip != EMurimHeroClip::SprintStopL && Clip != EMurimHeroClip::SprintStopR;
 }
+
+void TurnBone(FTransform& InOutBone, const FQuat& Turn)
+{
+	InOutBone.SetRotation((Turn * InOutBone.GetRotation()).GetNormalized());
+}
+
+/** How much of the mix belongs to a clip that joins the ones before it. */
+struct FMixShare
+{
+	float Legs = 0.0f;
+	float Upper = 0.0f; // Of the spine and all it carries
+	bool bArms = true;
+};
+
+void BlendIn(const FMurimHeroRig& Rig, const TArray<FTransform>& Clip, const FMixShare& Share, TArray<FTransform>& Out)
+{
+	for (int32 Bone = 0; Bone < Rig.Num(); ++Bone)
+	{
+		if (Share.bArms || !Rig.InArms[Bone])
+		{
+			Out[Bone].BlendWith(Clip[Bone], Rig.OverHips[Bone] ? Share.Upper : Share.Legs);
+		}
+	}
+}
+
+void EaseFall(const FMurimHeroPoseInput& Input, double& InOutLife, double& InOutSec)
+{
+	const double Most = Input.Dt * GFallFadePerSec;
+	InOutLife = Input.bSnap ? Input.Score.FallLife : InOutLife;
+	InOutLife += FMath::Clamp(Input.Score.FallLife - InOutLife, -Most, Most);
+	InOutSec = Input.Score.FallLife > 0.0 ? Input.Score.FallSec : InOutSec + Input.Dt;
+}
+
+/** What one bone of her trunk hands on to the next as the pose goes up from the hips. */
+struct FTrunkTurn
+{
+	FQuat HipsLean = FQuat::Identity;
+	FQuat HipsAsInClip = FQuat::Identity;
+	FQuat Below = FQuat::Identity; // The lean of the bone under this one
+	double LeadStepDeg = 0.0;      // Each bone's part of the lead
+	int32 Next = 0;                // Of the bones that share the lead
+	bool bLeans = false;
+};
+
+/** Hips and thighs of a trunk that leans. False for any other bone. */
+bool LeanHips(const FMurimHeroRig& Rig, int32 Bone, const FQuat& LocalTurn, FTrunkTurn& Trunk, FTransform& InOutBone)
+{
+	if (!Trunk.bLeans)
+	{
+		return false;
+	}
+	if (Bone == Rig.Pelvis)
+	{
+		Trunk.HipsAsInClip = InOutBone.GetRotation();
+		Trunk.Below = Trunk.HipsLean;
+		TurnBone(InOutBone, Trunk.Below);
+		return true;
+	}
+	if (Bone == Rig.Legs[0].Thigh || Bone == Rig.Legs[1].Thigh)
+	{
+		// The leg moves with its hip joint and stays as upright as in the clip. The foot belongs to the ground.
+		InOutBone.SetRotation((Trunk.HipsAsInClip * LocalTurn).GetNormalized());
+		return true;
+	}
+	return false;
+}
+
+/** Spine and neck, which share the lead and the lean. False for any other bone and when there is nothing to share. */
+bool TurnSpine(const FMurimHeroRig& Rig, int32 Bone, TFunctionRef<FQuat(double)> LeanBy, FTrunkTurn& Trunk,
+               FTransform& InOutBone)
+{
+	if (Trunk.Next >= Rig.Lead.Num() || Bone != Rig.Lead[Trunk.Next])
+	{
+		return false;
+	}
+	const int32 Link = Trunk.Next++;
+	if (Trunk.LeadStepDeg == 0.0 && !Trunk.bLeans)
+	{
+		return false;
+	}
+	const FQuat Here = Trunk.bLeans ? LeanBy(Rig.LeadLeanShare[Link]) : FQuat::Identity;
+	TurnBone(InOutBone, Here * MurimHeroMath::YawQuat(Trunk.LeadStepDeg) * Trunk.Below.Inverse());
+	Trunk.Below = Here;
+	return true;
+}
+
+/** The side whose upper arm this bone is, on a rig whose chest is known. */
+int32 UpperArmSide(const FMurimHeroRig& Rig, int32 Bone)
+{
+	if (Rig.Chest == INDEX_NONE)
+	{
+		return INDEX_NONE;
+	}
+	return Bone == Rig.UpperArms[0] ? 0 : Bone == Rig.UpperArms[1] ? 1 : INDEX_NONE;
+}
+
+/** Where a foot should stand, in component space: from its place in the clip to its goal, as far as that holds it. */
+FMurimHeroPrint WantedPrint(const FMurimHeroPoseInput& Input, int32 Side, const FMurimHeroPrint& InClip,
+                            double& InOutFlatDeg)
+{
+	const FMurimHeroFootGoal& Goal = Input.Goals[Side];
+	const double ComponentYaw = MurimHeroMath::YawOf(Input.ComponentToWorld.GetRotation().GetForwardVector());
+	FMurimHeroPrint Print = InClip;
+	const double ClipZ = Print.BallCm.Z;
+	FVector Ball = Input.ComponentToWorld.InverseTransformPosition(Goal.Print.BallCm);
+	Ball += Input.ComponentToWorld.InverseTransformVectorNoScale(Goal.RollCm);
+	Ball.Z += Goal.LiftCm;
+	// StepAir lets a planted foot rise before it follows the body, so the clip's sideways pull starts late as well.
+	const bool bPushingOff = Input.Score.Feet[Side].bAir && Goal.PushesOff();
+	// Both end gently, or the leg would swing on with a jerk as the clip gets all of it.
+	const double Held = Input.Score.Feet[Side].bAir ? MurimHeroMath::Ease(Goal.Hold) : Goal.Hold;
+	const double Grip = bPushingOff ? 1.0 - FMath::Square(MurimHeroMath::Ease(1.0 - Goal.Hold)) : Held;
+	const double Height = FMath::Lerp(Print.BallCm.Z, Ball.Z, Held);
+	Print.BallCm = FMath::Lerp(Print.BallCm, Ball, Grip);
+	Print.BallCm.Z = Height;
+	Print.BallCm += Input.ComponentToWorld.InverseTransformVectorNoScale(Goal.HeldBackCm); // In the air as well
+	const double Yaw = Goal.Print.YawDeg - ComponentYaw;
+	Print.YawDeg += FRotator::NormalizeAxis(Yaw - Print.YawDeg) * Grip;
+	// The heel of a foot in the air is no guide to how it stands.
+	const bool bStands = Goal.bPlanted || (Goal.LandSec >= 0.0 && Goal.LandSec < GFlatAheadSec);
+	const double InAir = MurimHeroMath::Ease((ClipZ - Goal.LiftCm - GInAirFromCm) / (GInAirCm - GInAirFromCm));
+	const double Flat = bStands && !Input.Score.bOnTreads ? -Print.PitchDeg * InAir * Goal.Hold : 0.0;
+	const double MostFlat = GFlatDegPerSec * Input.Dt;
+	InOutFlatDeg = Input.bSnap ? Flat : FMath::Clamp(Flat, InOutFlatDeg - MostFlat, InOutFlatDeg + MostFlat);
+	Print.PitchDeg += InOutFlatDeg + Goal.TipDeg * Goal.Hold;
+	if (Goal.bPlanted)
+	{
+		Print.RollDeg *= 0.25;
+	}
+	return Print;
+}
+
+/** The swing may ask for more fold than a knee has, or to pass over the hip on a steep climb. Pass so much lower. */
+double FoldUnderHipCm(const FMurimHeroLeg& Leg, const FVector& Hip, const FVector& Ankle)
+{
+	const double Least = FMurimHeroLegSolve::MinReachCm(Leg);
+	const double Under = FMath::Sqrt(FMath::Max(0.0, Least * Least - FVector::DistSquared2D(Hip, Ankle)));
+	return FMath::Max(0.0, Ankle.Z - (Hip.Z - FMath::Max(Under, GAnkleUnderHipCm)));
+}
+
+/** With the toes pointing down, the outside of the sandal extends past the flat sole probe. */
+void ClearHangingToes(const FMurimHeroPoseInput& Input, const FMurimHeroFootGoal& Goal, double& InOutHangCm,
+                      FMurimHeroPrint& InOutPrint)
+{
+	const bool bHangs =
+	    InOutPrint.PitchDeg < -60.0 && Goal.UnderToesCm > FMurimHeroFootGoal::NoGround && Goal.Hold >= 1.0;
+	const double Needs = bHangs ? GHangingToeCm * MurimHeroMath::Ease((-InOutPrint.PitchDeg - 60.0) / 32.0) : 0.0;
+	InOutHangCm = Input.bSnap ? Needs : FMath::Min(Needs, InOutHangCm + GHangsCmPerSec * Input.Dt);
+	if (bHangs)
+	{
+		const double Ground = Goal.UnderToesCm - Input.ComponentToWorld.GetLocation().Z;
+		InOutPrint.BallCm.Z = FMath::Max(InOutPrint.BallCm.Z, Ground + InOutHangCm);
+	}
+}
+
+/**
+ * Over the ground it is above now. On the way down that is still the upper step, not the one it is aimed at.
+ * On the way up the lifted foot can run out of room under the hip. Without a tread below the toes,
+ * lower the assumed ground by the same amount so the toes stay in their swing.
+ */
+double GroundUnderToesCm(const FMurimHeroPoseInput& Input, const FMurimHeroFootGoal& Goal, double WantedCm,
+                         double FoldCm)
+{
+	const double BodyZ = Input.ComponentToWorld.GetLocation().Z;
+	const bool bClimbing = Input.Score.bOnTreads && Goal.LandSec >= 0.0 && Goal.LandCm.Z > BodyZ + GHeelStepCm;
+	const double LowerCm = bClimbing && Goal.UnderToesCm == FMurimHeroFootGoal::NoGround ? FoldCm : 0.0;
+	return FMath::Max(WantedCm - Goal.LiftCm - LowerCm, Goal.UnderToesCm - BodyZ);
+}
 } // namespace
 
 void FMurimHeroPoser::Init(const FMurimHeroRig& InRig)
@@ -221,13 +389,7 @@ void FMurimHeroPoser::Mix(const FMurimHeroClipSet& Clips, const FMurimHeroScore&
 		const float UpperShare = static_cast<float>(Sample.UpperWeight / FMath::Max(UpperTotal, UE_SMALL_NUMBER));
 		Trunk = FQuat::Slerp(Trunk, Rig.TurnOf(Rig.TrunkFoot(), Scratch), UpperShare);
 		bMixed = true;
-		for (int32 Bone = 0; Bone < Rig.Num(); ++Bone)
-		{
-			if (!Sample.bNotArms || !Rig.InArms[Bone])
-			{
-				Out[Bone].BlendWith(Scratch[Bone], Rig.OverHips[Bone] ? UpperShare : Share);
-			}
-		}
+		BlendIn(Rig, Scratch, FMixShare{Share, UpperShare, !Sample.bNotArms}, Out);
 	}
 	// The hips go over with the legs. What stands on them must not tip along with them.
 	if (const int32 Bone = Rig.TrunkFoot(); bMixed && Bone != INDEX_NONE)
@@ -490,14 +652,12 @@ void FMurimHeroPoser::Compose(const FMurimHeroPoseInput& Input)
 	Posed[0] *= FTransform(MurimHeroMath::YawQuat(FRotator::NormalizeAxis(Facing - Rig.ForwardYawDeg)));
 	EaseLead(Input);
 	const FQuat Face = MurimHeroMath::YawQuat(Facing);
-	const bool bLeans = Rig.IsUsable() && !Input.Lean.IsNone();
-	FQuat HipsAsInClip = FQuat::Identity;
-	FQuat Below = FQuat::Identity; // The lean of the bone under this one
-	const double SpineStep = Rig.Lead.IsEmpty() ? 0.0 : LeadDeg / Rig.Lead.Num();
-	FallNow = Input.bSnap ? Input.Score.FallLife : FallNow;
-	FallNow += FMath::Clamp(Input.Score.FallLife - FallNow, -Input.Dt * GFallFadePerSec, Input.Dt * GFallFadePerSec);
-	FallSec = Input.Score.FallLife > 0.0 ? Input.Score.FallSec : FallSec + Input.Dt;
-	int32 Next = 0;
+	const auto LeanBy = [&Input, &Face](double Share) { return LeanTurn(Input.Lean, Face, Share); };
+	FTrunkTurn Trunk;
+	Trunk.bLeans = Rig.IsUsable() && !Input.Lean.IsNone();
+	Trunk.HipsLean = LeanBy(FMurimHeroRig::HipsLeanShare);
+	Trunk.LeadStepDeg = Rig.Lead.IsEmpty() ? 0.0 : LeadDeg / Rig.Lead.Num();
+	EaseFall(Input, FallNow, FallSec);
 	for (int32 Bone = 0; Bone < Rig.Num(); ++Bone)
 	{
 		const int32 Parent = Rig.Parents[Bone];
@@ -507,49 +667,23 @@ void FMurimHeroPoser::Compose(const FMurimHeroPoseInput& Input)
 			const FQuat Turn = FallTurn(Bone, Facing);
 			if (!Turn.IsIdentity(0.0))
 			{
-				Component[Bone].SetRotation((Turn * Component[Bone].GetRotation()).GetNormalized());
+				TurnBone(Component[Bone], Turn);
 				DirtyBones[Bone] = 1;
 			}
 		}
-		if (bLeans && Bone == Rig.Pelvis)
+		if (LeanHips(Rig, Bone, Posed[Bone].GetRotation(), Trunk, Component[Bone]) ||
+		    TurnSpine(Rig, Bone, LeanBy, Trunk, Component[Bone]))
 		{
-			HipsAsInClip = Component[Bone].GetRotation();
-			Below = LeanTurn(Input.Lean, Face, FMurimHeroRig::HipsLeanShare);
-			Component[Bone].SetRotation((Below * HipsAsInClip).GetNormalized());
 			DirtyBones[Bone] = 1;
 		}
-		else if (bLeans && (Bone == Rig.Legs[0].Thigh || Bone == Rig.Legs[1].Thigh))
+		if (const int32 Side = UpperArmSide(Rig, Bone); Trunk.bLeans && Side != INDEX_NONE)
 		{
-			// The leg moves with its hip joint and stays as upright as in the clip. The foot belongs to the ground.
-			Component[Bone].SetRotation((HipsAsInClip * Posed[Bone].GetRotation()).GetNormalized());
+			TurnBone(Component[Bone], ArmTurn(Input.Lean, Side));
 			DirtyBones[Bone] = 1;
-		}
-		if (Next < Rig.Lead.Num() && Bone == Rig.Lead[Next])
-		{
-			if (SpineStep != 0.0 || bLeans)
-			{
-				const FQuat Here = bLeans ? LeanTurn(Input.Lean, Face, Rig.LeadLeanShare[Next]) : FQuat::Identity;
-				Component[Bone].SetRotation(
-				    (Here * MurimHeroMath::YawQuat(SpineStep) * Below.Inverse() * Component[Bone].GetRotation())
-				        .GetNormalized());
-				DirtyBones[Bone] = 1;
-				Below = Here;
-			}
-			++Next;
-		}
-		for (int32 Side = 0; Side < 2; ++Side)
-		{
-			if (bLeans && Bone == Rig.UpperArms[Side] && Rig.Chest != INDEX_NONE)
-			{
-				Component[Bone].SetRotation(
-				    (ArmTurn(Input.Lean, Side) * Component[Bone].GetRotation()).GetNormalized());
-				DirtyBones[Bone] = 1;
-			}
 		}
 		if (Bone == Rig.Head)
 		{
-			Component[Bone].SetRotation(
-			    (MurimHeroMath::YawQuat(LookDeg) * Below.Inverse() * Component[Bone].GetRotation()).GetNormalized());
+			TurnBone(Component[Bone], MurimHeroMath::YawQuat(LookDeg) * Trunk.Below.Inverse());
 			LevelHead(Component[Bone], Facing + LeadDeg + LookDeg);
 		}
 	}
@@ -823,38 +957,11 @@ void FMurimHeroPoser::PlaceFeet(const FMurimHeroPoseInput& Input)
 		OwnReachCm[Side] = ClipReachCm[Side] * OnLevel(Input);
 	}
 	const FQuat ToComponent = Input.ComponentToWorld.GetRotation().Inverse();
-	const double ComponentYaw = MurimHeroMath::YawOf(Input.ComponentToWorld.GetRotation().GetForwardVector());
 	for (int32 Side = 0; Side < 2; ++Side)
 	{
 		const FMurimHeroFootGoal& Goal = Input.Goals[Side];
-		FMurimHeroPrint Print = Rig.Legs[Side].PrintOf(Component[Rig.Legs[Side].Foot], FVector::UpVector);
-		const double ClipZ = Print.BallCm.Z;
-		FVector Ball = Input.ComponentToWorld.InverseTransformPosition(Goal.Print.BallCm);
-		Ball += Input.ComponentToWorld.InverseTransformVectorNoScale(Goal.RollCm);
-		Ball.Z += Goal.LiftCm;
-		// StepAir lets a planted foot rise before it follows the body, so the clip's sideways pull starts late as well.
-		const bool bPushingOff = Input.Score.Feet[Side].bAir && Goal.PushesOff();
-		// Both end gently, or the leg would swing on with a jerk as the clip gets all of it.
-		const double Held = Input.Score.Feet[Side].bAir ? MurimHeroMath::Ease(Goal.Hold) : Goal.Hold;
-		const double Grip = bPushingOff ? 1.0 - FMath::Square(MurimHeroMath::Ease(1.0 - Goal.Hold)) : Held;
-		const double Height = FMath::Lerp(Print.BallCm.Z, Ball.Z, Held);
-		Print.BallCm = FMath::Lerp(Print.BallCm, Ball, Grip);
-		Print.BallCm.Z = Height;
-		Print.BallCm += Input.ComponentToWorld.InverseTransformVectorNoScale(Goal.HeldBackCm); // In the air as well
-		const double Yaw = Goal.Print.YawDeg - ComponentYaw;
-		Print.YawDeg += FRotator::NormalizeAxis(Yaw - Print.YawDeg) * Grip;
-		// The heel of a foot in the air is no guide to how it stands.
-		const bool bStands = Goal.bPlanted || (Goal.LandSec >= 0.0 && Goal.LandSec < GFlatAheadSec);
-		const double InAir = MurimHeroMath::Ease((ClipZ - Goal.LiftCm - GInAirFromCm) / (GInAirCm - GInAirFromCm));
-		const double Flat = bStands && !Input.Score.bOnTreads ? -Print.PitchDeg * InAir * Goal.Hold : 0.0;
-		const double MostFlat = GFlatDegPerSec * Input.Dt;
-		FlatDeg[Side] = Input.bSnap ? Flat : FMath::Clamp(Flat, FlatDeg[Side] - MostFlat, FlatDeg[Side] + MostFlat);
-		Print.PitchDeg += FlatDeg[Side] + Goal.TipDeg * Goal.Hold;
-		if (Goal.bPlanted)
-		{
-			Print.RollDeg *= 0.25;
-		}
-		Wanted[Side] = Print;
+		const FMurimHeroPrint InClip = Rig.Legs[Side].PrintOf(Component[Rig.Legs[Side].Foot], FVector::UpVector);
+		Wanted[Side] = WantedPrint(Input, Side, InClip, FlatDeg[Side]);
 		Normals[Side] = FMath::Lerp(FVector::UpVector, ToComponent.RotateVector(Goal.Normal), Goal.Hold)
 		                    .GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector);
 	}
@@ -1303,10 +1410,7 @@ void FMurimHeroPoser::SolveLeg(const FMurimHeroPoseInput& Input, int32 Side, con
 	double FoldCm = 0.0;
 	if (!Goal.bPlanted)
 	{
-		// The swing may ask for more fold than a knee has, or to pass over the hip on a steep climb. Pass lower.
-		const double Least = FMurimHeroLegSolve::MinReachCm(Leg);
-		const double Under = FMath::Sqrt(FMath::Max(0.0, Least * Least - FVector::DistSquared2D(Hip, Ankle)));
-		FoldCm = FMath::Max(0.0, Ankle.Z - (Hip.Z - FMath::Max(Under, GAnkleUnderHipCm)));
+		FoldCm = FoldUnderHipCm(Leg, Hip, Ankle);
 		Print.BallCm.Z -= FoldCm;
 		// Comes in after the lift and is gone again before the strike, so it never moves a foot at either end.
 		Softness[Side] = FMath::Min(1.0 - Goal.Load, Softness[Side] + Input.Dt * GSoftenPerSec);
@@ -1331,16 +1435,7 @@ void FMurimHeroPoser::SolveLeg(const FMurimHeroPoseInput& Input, int32 Side, con
 		BendForStrike(Input, Side, Normal, Print);
 		BrakeKnee(Input, Side, Normal, Input.Score.Feet[Side].bAir ? -UE_BIG_NUMBER : Wanted.BallCm.Z - Goal.LiftCm,
 		          Print);
-		// With the toes pointing down, the outside of the sandal extends past the flat sole probe.
-		const bool bHangs =
-		    Print.PitchDeg < -60.0 && Goal.UnderToesCm > FMurimHeroFootGoal::NoGround && Goal.Hold >= 1.0;
-		const double Needs = bHangs ? GHangingToeCm * MurimHeroMath::Ease((-Print.PitchDeg - 60.0) / 32.0) : 0.0;
-		HangCm[Side] = Input.bSnap ? Needs : FMath::Min(Needs, HangCm[Side] + GHangsCmPerSec * Input.Dt);
-		if (bHangs)
-		{
-			const double Ground = Goal.UnderToesCm - Input.ComponentToWorld.GetLocation().Z;
-			Print.BallCm.Z = FMath::Max(Print.BallCm.Z, Ground + HangCm[Side]);
-		}
+		ClearHangingToes(Input, Goal, HangCm[Side], Print);
 	}
 	const FMurimHeroPrint Meant = Print;
 	const FVector Off = Leg.FootOf(Print, Normal).GetLocation() - Hip;
@@ -1355,15 +1450,7 @@ void FMurimHeroPoser::SolveLeg(const FMurimHeroPoseInput& Input, int32 Side, con
 	                      ? 0.0
 	                      : (KneeAt(Leg, ReachSq) - KneeAt(Leg, LastReachSq[Side])) / Input.Dt;
 	LastReachSq[Side] = ReachSq;
-
-	// Over the ground it is above now. On the way down that is still the upper step, not the one it is aimed at.
-	// On the way up the lifted foot can run out of room under the hip. Without a tread below the toes,
-	// lower the assumed ground by the same amount so the toes stay in their swing.
-	const double BodyZ = Input.ComponentToWorld.GetLocation().Z;
-	const bool bClimbing = Input.Score.bOnTreads && Goal.LandSec >= 0.0 && Goal.LandCm.Z > BodyZ + GHeelStepCm;
-	const double LowerCm = bClimbing && Goal.UnderToesCm == FMurimHeroFootGoal::NoGround ? FoldCm : 0.0;
-	const double GroundZ = FMath::Max(Wanted.BallCm.Z - Goal.LiftCm - LowerCm, Goal.UnderToesCm - BodyZ);
-	LevelToes(Input, Side, Print.BallCm.Z - GroundZ, Normal);
+	LevelToes(Input, Side, Print.BallCm.Z - GroundUnderToesCm(Input, Goal, Wanted.BallCm.Z, FoldCm), Normal);
 	ReportLeg(Input, Side, Meant, Normal);
 }
 

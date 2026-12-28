@@ -79,6 +79,15 @@ def mirror(rig: Rig, take: Take) -> Take:
                 side(take.pitch, lambda k: k), side(take.ball, lambda k: k @ FLIP), take.scale)
 
 
+def planted_frames(plan: list[Contact], side: str, t: np.ndarray) -> np.ndarray:
+    """Mark each frame covered by a contact of this foot, including both endpoints."""
+    planted = np.zeros(t.shape, dtype=bool)
+    for contact in plan:
+        if contact.side == side:
+            planted |= (t >= contact.on - 1e-6) & (t <= contact.off + 1e-6)
+    return planted
+
+
 class Maker:
     def __init__(self, rig: Rig, soles, takes, loops: dict[str, Finished]):
         self.rig, self.soles, self.takes, self.done = rig, soles, takes, loops
@@ -240,8 +249,8 @@ class Maker:
             track = Track(t, turn[:, [rig.index[f"foot_{s}"]]], at[:, rig.index[f"foot_{s}"]])
             guide[s] = lambda x, k=track: k(np.asarray(x, float))[1]
             facing[s] = lambda x, k=track: k(np.asarray(x, float))[0][:, 0]
-        planted = {s: np.any([(t >= c.on - 1e-6) & (t <= c.off + 1e-6) for c in plan if c.side == s] or [0. * t > 1.], 0) for s in "lr"}
         if plan:
+            planted = {s: planted_frames(plan, s, t) for s in "lr"}
             target = engine.feet(rig, self.soles, plan, t, guide, facing, lift, None, (enter, frames / FPS))
             toe = {s: turn[:, rig.index[f"ball_{s}"]].copy() for s in "lr"}
             # Within a few frames of either end the leg keeps the neighbour's own reach and toe bend.

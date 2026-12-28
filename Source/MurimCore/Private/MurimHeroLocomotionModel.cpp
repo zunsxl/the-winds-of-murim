@@ -104,6 +104,40 @@ FMurimVec2 MoveTowards2D(const FMurimVec2& From, const FMurimVec2& To, double Ma
 	const double Share = MaxDelta / Distance;
 	return FMurimVec2{From.X + Gap.X * Share, From.Y + Gap.Y * Share};
 }
+
+/** In a run at a set speed, and near enough to facing it, that a wall ahead has to stop her before she is round. */
+bool RunsAtWall(bool bSteady, double SpeedCmPerSec, double OffDeg)
+{
+	return bSteady && SpeedCmPerSec > 2.0 * WallTurnSpeed && OffDeg < WallTurnMaxDeg;
+}
+
+double RoomBefore(double WallAheadCm)
+{
+	return FMath::IsFinite(WallAheadCm) ? FMath::Max(0.0, WallAheadCm - WallGapCm) : NoWallCm;
+}
+
+/** Free way to a wall she has yet to come round to. */
+struct FTurningRoom
+{
+	double GoesCm = 0.0; // The way she goes
+	double KeyCm = 0.0;  // By the key alone
+};
+
+/** TurnDeg: how far she comes round in the step before her. */
+FTurningRoom RoomWhileTurning(double RoomCm, double StopRoomCm, double OffDeg, double TurnDeg, bool bTurnsIn)
+{
+	if (OffDeg >= WallTurnMaxDeg)
+	{
+		return FTurningRoom{RoomCm, RoomCm};
+	}
+	// Not yet round, she comes nearer to the wall more slowly. In the step before her she comes round a little more.
+	const double ThenDeg = FMath::Max(0.0, OffDeg - TurnDeg);
+	const double KeyCm = RoomCm / MurimCoreMath::LutCosDeg(ThenDeg);
+	// A key that points at it aslant makes that too much. All but round, the way she goes leads to the same wall.
+	const double GoesCm = StopRoomCm * MurimCoreMath::LutCosDeg(OffDeg) / MurimCoreMath::LutCosDeg(ThenDeg);
+	const bool bSameWall = OffDeg < WallBesideMinDeg || bTurnsIn;
+	return FTurningRoom{bSameWall ? FMath::Min(KeyCm, GoesCm) : KeyCm, KeyCm};
+}
 } // namespace
 
 double FMurimHeroLocomotionModel::FRamp::SpeedAt(double TimeSec) const
@@ -386,15 +420,15 @@ bool FMurimHeroLocomotionModel::MayStopForWall() const
 
 void FMurimHeroLocomotionModel::ReadWall(double WallAheadCm, double DeltaSeconds)
 {
-	RoomCm = FMath::IsFinite(WallAheadCm) ? FMath::Max(0.0, WallAheadCm - WallGapCm) : NoWallCm;
+	RoomCm = RoomBefore(WallAheadCm);
 	const double OffDeg = OffKeyDeg();
 	const bool bAimed = OffDeg <= (bFacesWall ? WallKeepDeg : WallAimDeg);
 	const bool bBeside = StopsBesideWall(OffDeg);
-	const bool bRuns =
-	    bBeside || (Drive == EDrive::Steady && SpeedCmPerSec > 2.0 * WallTurnSpeed && OffDeg < WallTurnMaxDeg);
+	const bool bRuns = bBeside || RunsAtWall(Drive == EDrive::Steady, SpeedCmPerSec, OffDeg);
 	const bool bStops = Drive == EDrive::Stop && bAtWall;
 	const bool bCameRound = bTurnsAtWall; // On the spot, so she does not set off now that she faces it
-	bStoodBeside = bBeside || (bStoodBeside && bWantsMove && RoomCm < WallLeaveCm);
+	bStoodBeside &= bWantsMove && RoomCm < WallLeaveCm;
+	bStoodBeside |= bBeside;
 	const double NearCm = bStoodBeside ? WallLeaveCm : WallRoomCm;
 	bTurnsAtWall = !bAimed && RoomCm < NearCm;
 	if (!MayStopForWall() || !(bAimed || bRuns || bStops))
@@ -402,21 +436,12 @@ void FMurimHeroLocomotionModel::ReadWall(double WallAheadCm, double DeltaSeconds
 		bAtWall = bFacesWall = false;
 		return;
 	}
-	double KeyRoomCm = RoomCm;
-	if (OffDeg < WallTurnMaxDeg)
-	{
-		// Not yet round, she comes nearer to the wall more slowly. In the step before her she comes round a little
-		// more.
-		const double ThenDeg = FMath::Max(0.0, OffDeg - TurnRate(SpeedCmPerSec) * DeltaSeconds);
-		RoomCm /= MurimCoreMath::LutCosDeg(ThenDeg);
-		// A key that points at it aslant makes that too much. All but round, the way she goes leads to the same wall.
-		KeyRoomCm = RoomCm;
-		const double GoesCm = StopRoomCm * MurimCoreMath::LutCosDeg(OffDeg) / MurimCoreMath::LutCosDeg(ThenDeg);
-		RoomCm = OffDeg < WallBesideMinDeg || bTurnsIn ? FMath::Min(RoomCm, GoesCm) : RoomCm;
-	}
+	const double TurnDeg = TurnRate(SpeedCmPerSec) * DeltaSeconds;
+	const FTurningRoom Room = RoomWhileTurning(RoomCm, StopRoomCm, OffDeg, TurnDeg, bTurnsIn);
+	RoomCm = Room.GoesCm;
 	const bool bWasAtWall = bAtWall;
 	bAtWall = bBeside || RoomCm < NeedsCm(NearCm, bCameRound, DeltaSeconds);
-	StoppedAtCm = bWasAtWall ? StoppedAtCm : KeyRoomCm;
+	StoppedAtCm = bWasAtWall ? StoppedAtCm : Room.KeyCm;
 	bFacesWall = bAtWall && bAimed;
 	if (bAtWall)
 	{
