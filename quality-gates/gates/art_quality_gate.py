@@ -31,10 +31,12 @@ import sys
 import zlib
 from dataclasses import dataclass, field, replace
 from pathlib import Path
-from typing import Dict, Iterable, List, Optional, Sequence, Set, Tuple
+from typing import Callable, Dict, Iterable, List, Optional, Sequence, Set, Tuple
 
 from .common import (
     GateReport,
+    Section,
+    TableRow,
     find_section,
     git_changed_files,
     git_rev_parse,
@@ -287,7 +289,8 @@ def _parse_import_clause(text: str, base_import: Dict[str, object]) -> Dict[str,
     return imp
 
 
-def _apply_texture_clauses(rule: TextureRule, text: str, default_seamless_wrap: bool) -> None:
+def _apply_format_clauses(rule: TextureRule, text: str) -> None:
+    """Read dimensions, channels, bit depth, and tiling direction."""
     dm = DIM_RE.search(text)
     if dm:
         rule.width = int(dm.group(1))
@@ -309,15 +312,9 @@ def _apply_texture_clauses(rule: TextureRule, text: str, default_seamless_wrap: 
     elif re.search(r"\bseamless\b", text, re.IGNORECASE):
         rule.seamless_4way = True
 
-    # Pixel & alpha rules
-    bot_hex_m = re.search(r"bottom\s+row\s+(?:is\s+)?(?:exactly\s+)?`?#([0-9A-Fa-f]{6})`?", text, re.IGNORECASE)
-    if bot_hex_m:
-        rule.exact_bottom_hex = bot_hex_m.group(1).upper()
 
-    top_hex_m = re.search(r"top\s+row\s+(?:is\s+)?(?:exactly\s+)?`?#([0-9A-Fa-f]{6})`?", text, re.IGNORECASE)
-    if top_hex_m:
-        rule.exact_top_hex = top_hex_m.group(1).upper()
-
+def _apply_transparent_region_clauses(rule: TextureRule, text: str) -> None:
+    """Read where a texture must be transparent: top band, side fade, ring, and canvas margin."""
     top_trans_m = re.search(r"top\s+(\d+(?:\.\d+)?)\s*%\s+fully\s+transparent\b", text, re.IGNORECASE)
     if top_trans_m:
         rule.top_transparent_pct = float(top_trans_m.group(1))
@@ -348,10 +345,6 @@ def _apply_texture_clauses(rule: TextureRule, text: str, default_seamless_wrap: 
         if ring_scale_m and float(ring_scale_m.group(1)) > 0:
             rule.ring_vertical_scale = float(ring_scale_m.group(1))
 
-    max_alpha_m = re.search(r"\balpha\s+(?:at\s+most|≤|<=)\s*(\d(?:\.\d+)?)", text, re.IGNORECASE)
-    if max_alpha_m and 0.0 < float(max_alpha_m.group(1)) <= 1.0:
-        rule.max_alpha = float(max_alpha_m.group(1))
-
     margin_m = re.search(
         r"outer\s+(\d{1,3})\s*(?:px|pixels?)(?:\s+of\s+the\s+canvas)?\s+(?:are|is)\s+fully\s+transparent"
         r"|\b0\s+on\s+the\s+outer\s+(\d{1,3})\s*(?:px|pixels?)",
@@ -360,6 +353,13 @@ def _apply_texture_clauses(rule: TextureRule, text: str, default_seamless_wrap: 
     )
     if margin_m:
         rule.margin_px = int(margin_m.group(1) or margin_m.group(2))
+
+
+def _apply_alpha_clauses(rule: TextureRule, text: str) -> None:
+    """Read alpha ceiling, cutout, and botanical fill rules. Needs ``rule.channels`` to be set."""
+    max_alpha_m = re.search(r"\balpha\s+(?:at\s+most|≤|<=)\s*(\d(?:\.\d+)?)", text, re.IGNORECASE)
+    if max_alpha_m and 0.0 < float(max_alpha_m.group(1)) <= 1.0:
+        rule.max_alpha = float(max_alpha_m.group(1))
 
     if rule.channels == "RGBA" and re.search(
         r"alpha\s*(?:=|is)|transparent|cut-?out|translucent|fading|fade|ring|aura",
@@ -385,19 +385,26 @@ def _apply_texture_clauses(rule: TextureRule, text: str, default_seamless_wrap: 
     if gap_m:
         rule.min_sky_gap_pct = float(gap_m.group(1))
 
+
+def _apply_texture_clauses(rule: TextureRule, text: str, default_seamless_wrap: bool) -> None:
+    _apply_format_clauses(rule, text)
+
+    bot_hex_m = re.search(r"bottom\s+row\s+(?:is\s+)?(?:exactly\s+)?`?#([0-9A-Fa-f]{6})`?", text, re.IGNORECASE)
+    if bot_hex_m:
+        rule.exact_bottom_hex = bot_hex_m.group(1).upper()
+
+    top_hex_m = re.search(r"top\s+row\s+(?:is\s+)?(?:exactly\s+)?`?#([0-9A-Fa-f]{6})`?", text, re.IGNORECASE)
+    if top_hex_m:
+        rule.exact_top_hex = top_hex_m.group(1).upper()
+
+    _apply_transparent_region_clauses(rule, text)
+    _apply_alpha_clauses(rule, text)
     rule.import_settings = _parse_import_clause(text, rule.import_settings)
 
     # Apply common default wrap policy if wrap wasn't explicitly set in this clause/subsection
     if default_seamless_wrap and "address_x" not in rule.import_settings:
-        if rule.seamless_4way:
-            rule.import_settings["address_x"] = "Wrap"
-            rule.import_settings["address_y"] = "Wrap"
-        elif rule.seamless_lr:
-            rule.import_settings["address_x"] = "Wrap"
-            rule.import_settings["address_y"] = "Clamp"
-        else:
-            rule.import_settings["address_x"] = "Clamp"
-            rule.import_settings["address_y"] = "Clamp"
+        rule.import_settings["address_x"] = "Wrap" if rule.seamless_4way or rule.seamless_lr else "Clamp"
+        rule.import_settings["address_y"] = "Wrap" if rule.seamless_4way else "Clamp"
 
 
 def _parse_model_metrics(rule: ModelRule, row_map: Dict[str, str], full_row_text: str) -> None:
@@ -1182,67 +1189,468 @@ def _expand_sj0216_contract(text: str, parent_spec_path: Optional[Path] = None) 
     return _expand_sj_v3_contract("SJ0216", _SJ0214_MESH_FAMILIES, 807, 1048, parent_spec_path)
 
 
+# Closed inventories expanded straight from (mesh families, expected models, expected total).
+_CLOSED_V3_RECIPES: Dict[
+    str, Tuple[Tuple[Tuple[str, str, int, int, Tuple[float, float, float], int, str], ...], int, int]
+] = {
+    "SJ0217": (_SJ0217_MESH_FAMILIES, 810, 1051),
+    "SJ0218A": (_SJ0218A_MESH_FAMILIES, 861, 1102),
+    "SJ0218B": (_SJ0218B_MESH_FAMILIES, 928, 1169),
+    "SJ0218C": (_SJ0217_MESH_FAMILIES + _SJ0218C_DISTRICT_MODELS, 867, 1108),
+    "SJ0219": (_SJ0219_MESH_FAMILIES, 979, 1220),
+    "SJ0220": (_SJ0219_MESH_FAMILIES + _SJ0218C_DISTRICT_MODELS, 1036, 1277),
+}
+
+_CLOSED_RECIPE_EXPANDERS: Dict[str, Callable[[str], ParsedArtContract]] = {
+    "SJ021": _expand_sj021_contract,
+    "SJ022": _expand_sj022_contract,
+    "SJ0212": _expand_sj0212_contract,
+    "SJ0213": _expand_sj0213_contract,
+    "SJ0214": _expand_sj0214_contract,
+    "SJ0216": _expand_sj0216_contract,
+}
+
+_NO_ASSET_FILE_RE = re.compile(r"\bno\s+(?:image|asset)\s+file\b", re.IGNORECASE)
+
+
+def _expand_closed_inventory(recipe: str, text: str) -> ParsedArtContract:
+    expander = _CLOSED_RECIPE_EXPANDERS.get(recipe)
+    if expander is not None:
+        return expander(text)
+    if recipe in _CLOSED_V3_RECIPES:
+        families, expected_models, expected_total = _CLOSED_V3_RECIPES[recipe]
+        return _expand_sj_v3_contract(recipe, families, expected_models, expected_total)
+    raise ValueError(f"Unknown closed inventory recipe: {recipe}")
+
+
+@dataclass
+class _ContractDefaults:
+    """Rules stated in the contract preamble that every ART-NNN subsection starts from."""
+
+    texture: TextureRule
+    tile: Optional[TextureRule]
+    sprite: Optional[TextureRule]
+    model: ModelRule
+    seamless_wrap: bool
+    companion_albedo: bool
+
+
+@dataclass
+class _ArtSection:
+    """One ART-NNN subsection while its deliverables are read."""
+
+    parsed: ParsedArtContract
+    defaults: _ContractDefaults
+    seen_paths: Set[str]
+    art_id: str
+    section: Section
+    dest: str
+    texture_base: TextureRule
+    as_texture_clause: str
+    albedo_rule: TextureRule
+    below_m: Optional[float]
+    below_pct: Optional[float]
+
+    def add(self, deliverable: ArtDeliverable) -> bool:
+        """Append a deliverable unless its path is already contracted."""
+        if deliverable.rel_path in self.seen_paths:
+            return False
+        self.seen_paths.add(deliverable.rel_path)
+        self.parsed.deliverables.append(deliverable)
+        return True
+
+    def texture_defaults(self, seg_text: str, header_keys: Iterable[str]) -> TextureRule:
+        """Pick sprite, seamless-tile, or plain texture defaults for one deliverable."""
+        sprite, tile = self.defaults.sprite, self.defaults.tile
+        if sprite is not None and (
+            SPRITE_SEG_RE.search(seg_text) or any("pivot" in k or "canvas" in k for k in header_keys)
+        ):
+            return sprite.clone_format()
+        if tile is not None and re.search(r"\bseamless\b(?!\s+left[- ]right)", seg_text, re.IGNORECASE):
+            base = tile.clone_format()
+            if self.as_texture_clause:
+                base.import_settings = _parse_import_clause(self.as_texture_clause, base.import_settings)
+            return base
+        return self.texture_base.clone_format()
+
+    def model_deliverable(
+        self, rel_path: str, line_no: int, row_map: Dict[str, str], row_text: str
+    ) -> ArtDeliverable:
+        filename = Path(rel_path).name
+        rule = _build_model_rule(
+            self.defaults.model, rel_path, filename, row_text, (self.section.title, self.below_m, self.below_pct)
+        )
+        _parse_model_metrics(rule, row_map, row_text)
+        _apply_skeletal(rule, filename, row_text)
+        return ArtDeliverable(
+            art_id=self.art_id,
+            kind="model",
+            rel_path=rel_path,
+            filename=filename,
+            source_line=line_no,
+            model_rule=rule,
+        )
+
+
+def _split_contract_sections(text: str) -> Tuple[List[Section], str]:
+    """Return the ART-NNN subsections of the contract and the preamble before the first one."""
+    sections = parse_sections(text)
+    contract_sec = find_section(sections, r"\bart\s+delivery\s+contracts?\b", r"\basset\s+pipeline\b", r"\bart\s+contracts?\b")
+    lines = text.splitlines()
+    if contract_sec is None:
+        subsecs = [s for s in sections if ART_ID_RE.search(s.title)]
+        first_sub_line = subsecs[0].start_line if subsecs else 1
+        return subsecs, "\n".join(lines[: max(0, first_sub_line - 1)])
+
+    subsecs = [
+        s
+        for s in sections
+        if s.start_line > contract_sec.start_line
+        and s.end_line <= contract_sec.end_line
+        and ART_ID_RE.search(s.title)
+    ]
+    first_sub_line = subsecs[0].start_line if subsecs else contract_sec.end_line + 1
+    preamble = "\n".join(
+        line for idx, line in enumerate(lines, start=1) if contract_sec.start_line < idx < first_sub_line
+    )
+    return subsecs, preamble
+
+
+def _parse_common_model_rule(preamble: str) -> ModelRule:
+    rule = ModelRule()
+    tol_m = re.search(r"±\s*(\d+(?:\.\d+)?)\s*%", preamble)
+    if tol_m:
+        rule.height_tol_pct = float(tol_m.group(1))
+    if re.search(r"\bY-up\b", preamble) and not re.search(r"\bZ-up\b", preamble):
+        rule.up_axis = "Y"
+    pre_mats = _parse_max_materials(preamble)
+    if pre_mats is not None:
+        rule.max_materials = pre_mats
+        rule.one_material = pre_mats == 1
+    rule.require_uv1 = _parse_require_uv1(preamble, default=False)
+    rule.import_settings = {k: v for k, v in _parse_import_clause(preamble, {}).items() if k == "nanite"}
+    if re.search(r"materials\s+not\s+imported|import\s+materials\s+off", preamble, re.IGNORECASE):
+        rule.import_settings["import_materials"] = False
+    return rule
+
+
+def _parse_contract_defaults(preamble: str) -> _ContractDefaults:
+    # A strictly 2D contract states seamless-tile and sprite rules separately; keep their
+    # import settings apart instead of reading one mixed set from the whole preamble.
+    generic_text, tile_text, sprite_text = _split_rule_paragraphs(preamble)
+    class_mode = bool(tile_text or sprite_text)
+
+    common = TextureRule()
+    bd_m = re.search(r"(\d+)\s*[-\s]?bits?\s+per\s+channel", preamble, re.IGNORECASE)
+    common.bit_depth = int(bd_m.group(1)) if bd_m else 8
+    common.srgb = True
+    common.import_settings = _parse_import_clause(generic_text if class_mode else preamble, {})
+
+    tile: Optional[TextureRule] = None
+    if tile_text:
+        tile = common.clone_format()
+        _apply_texture_clauses(tile, tile_text, False)
+        tile.seamless_4way = True
+
+    sprite: Optional[TextureRule] = None
+    if sprite_text:
+        sprite = common.clone_format()
+        _apply_texture_clauses(sprite, sprite_text, False)
+        sprite.is_sprite = True
+        sprite.channels = "RGBA"
+        sprite.require_alpha_variation = True
+
+    return _ContractDefaults(
+        texture=common,
+        tile=tile,
+        sprite=sprite,
+        model=_parse_common_model_rule(preamble),
+        seamless_wrap=bool(re.search(r"address\s+Wrap\s+for\s+seamless", preamble, re.IGNORECASE)),
+        companion_albedo=bool(re.search(r"<model>_albedo\.png", preamble, re.IGNORECASE)),
+    )
+
+
+def _parse_section_dest(body: str) -> str:
+    dest_m = re.search(
+        r"^\s*-\s*(?:\*{0,2}(?:Destination(?:\s+path)?|Path)\s*:?\*{0,2}\s*:?\s*)`([^`]+)`",
+        body,
+        re.IGNORECASE | re.MULTILINE,
+    )
+    cand = _norm_rel(dest_m.group(1)) if dest_m else ""
+    return "" if cand.endswith((".png", ".fbx", ".ttf", ".otf")) or "..." in cand else cand
+
+
+def _parse_below_origin(body: str) -> Tuple[Optional[float], Optional[float]]:
+    """Return the (metres, percent of height) a model must extend below its origin."""
+    abs_m = re.search(
+        r"(?:extend|extends|continue|continues)\s+(\d+(?:\.\d+)?)\s*m\s+below\s+the\s+origin",
+        body,
+        re.IGNORECASE,
+    )
+    pct_m = re.search(
+        r"below\s+the\s+origin\s+by\s+(?:at\s+least\s+)?(\d+(?:\.\d+)?)\s*%",
+        body,
+        re.IGNORECASE,
+    )
+    return float(abs_m.group(1)) if abs_m else None, float(pct_m.group(1)) if pct_m else None
+
+
+def _open_art_section(
+    parsed: ParsedArtContract, defaults: _ContractDefaults, seen_paths: Set[str], art_id: str, sub: Section
+) -> _ArtSection:
+    """Read the subsection-level destination, Unreal folder, and import overrides."""
+    ue_dir_m = re.search(
+        r"^\s*-\s*\*{0,2}(?:Unreal|UE|Content)\s*(?:asset\s*|package\s*)?(?:path|folder)\s*:?\*{0,2}\s*:?\s*`(/Game/[^`]+?)/?`",
+        sub.body,
+        re.IGNORECASE | re.MULTILINE,
+    )
+    if ue_dir_m:
+        parsed.ue_dirs[art_id] = ue_dir_m.group(1).rstrip("/")
+
+    texture_base = defaults.texture.clone_format()
+    # The bullet may wrap onto indented continuation lines.
+    imp_line_m = re.search(
+        r"^\s*-\s*\*{0,2}Import[^:\n]*:\*{0,2}\s*(.+(?:\n[ \t]+\S.*)*)",
+        sub.body,
+        re.IGNORECASE | re.MULTILINE,
+    )
+    if imp_line_m:
+        texture_base.import_settings = _parse_import_clause(
+            " ".join(imp_line_m.group(1).split()), texture_base.import_settings
+        )
+    # Prose form: "... import as textures (type Default, mipmaps on, Trilinear)".
+    as_tex_m = re.search(r"\bimport(?:ed|s)?\s+as\s+textures?\s*\(([^)]*)\)", sub.body, re.IGNORECASE)
+    as_texture_clause = " ".join(as_tex_m.group(1).split()) if as_tex_m else ""
+    if as_texture_clause:
+        texture_base.import_settings = _parse_import_clause(as_texture_clause, texture_base.import_settings)
+
+    # Subsection-level albedo spec (e.g., "albedo 2048 × 2048 RGBA" or "albedo RGB")
+    albedo_rule = texture_base.clone_format()
+    alb_line_m = re.search(r"\balbedo\b([^\n.]*)", sub.body, re.IGNORECASE)
+    if alb_line_m:
+        _apply_texture_clauses(albedo_rule, alb_line_m.group(1), defaults.seamless_wrap)
+
+    below_m, below_pct = _parse_below_origin(sub.body)
+    return _ArtSection(
+        parsed=parsed,
+        defaults=defaults,
+        seen_paths=seen_paths,
+        art_id=art_id,
+        section=sub,
+        dest=_parse_section_dest(sub.body),
+        texture_base=texture_base,
+        as_texture_clause=as_texture_clause,
+        albedo_rule=albedo_rule,
+        below_m=below_m,
+        below_pct=below_pct,
+    )
+
+
+def _is_font_section(body: str) -> bool:
+    return bool(
+        re.search(r"\.(?:ttf|otf)\b", body, re.IGNORECASE) and re.search(r"\btypeface\b|\bfont\b", body, re.IGNORECASE)
+    )
+
+
+def _read_font_section(ctx: _ArtSection) -> None:
+    body = ctx.section.body
+    rule = FontRule()
+    rule.exact_count = 1 if re.search(r"exactly\s+one\b", body, re.IGNORECASE) else None
+    rule.static_only = bool(re.search(r"\bstatic\s*\(non-variable\)|\bnon-variable\b", body, re.IGNORECASE))
+    uni_m = re.search(r"U\+([0-9A-Fa-f]{4,6})\s*[–\-]\s*U\+([0-9A-Fa-f]{4,6})", body)
+    if uni_m:
+        rule.unicode_min = int(uni_m.group(1), 16)
+        rule.unicode_max = int(uni_m.group(2), 16)
+    lic_m = re.search(r"`<[^>]+>(-LICENSE\.txt)`|(-LICENSE\.txt)", body)
+    if lic_m:
+        rule.license_suffix = lic_m.group(1) or lic_m.group(2)
+    ctx.add(
+        ArtDeliverable(
+            art_id=ctx.art_id,
+            kind="font",
+            rel_path=ctx.dest or ctx.parsed.base_dir or "ArtSource/UI/Fonts",
+            filename="*.ttf|*.otf",
+            source_line=ctx.section.start_line,
+            font_rule=rule,
+        )
+    )
+
+
+def _place_beside_model(raw_tok: str, rel_path: str, row_models: Sequence[ArtDeliverable]) -> str:
+    """Put a bare `<model>_albedo.png` token next to the model listed in the same row."""
+    if "/" in _norm_rel(raw_tok):
+        return rel_path
+    filename = Path(rel_path).name
+    for md in row_models:
+        model_path = Path(md.rel_path)
+        if filename == f"{model_path.stem}_albedo.png":
+            parent = model_path.parent.as_posix()
+            return f"{parent}/{filename}" if parent != "." else rel_path
+    return rel_path
+
+
+def _row_texture_rule(
+    ctx: _ArtSection, seg: str, row_map: Dict[str, str], prev_rule: Optional[TextureRule]
+) -> TextureRule:
+    wrap = ctx.defaults.seamless_wrap
+    if prev_rule is not None and re.search(r"\bsame(?:\s+format|\s+rules)?\b", seg, re.IGNORECASE):
+        rule = prev_rule.clone_format()
+    else:
+        rule = ctx.texture_defaults(seg, row_map.keys())
+    _apply_texture_clauses(rule, seg, wrap)
+    if rule.is_sprite:
+        _apply_sprite_metrics(rule, row_map, seg)
+    # If multiple tokens existed and seg lacked dimensions, check row-level Size column
+    if rule.width is None and "size" in row_map:
+        _apply_texture_clauses(rule, row_map["size"], wrap)
+    return rule
+
+
+def _add_companion_albedos(
+    ctx: _ArtSection, row_map: Dict[str, str], row_models: Sequence[ArtDeliverable], row_textures: Set[str]
+) -> int:
+    """Synthesize the `<model>_albedo.png` deliverables that common model rules require."""
+    albedo_cell = next((v for k, v in row_map.items() if "albedo" in k), "")
+    added = 0
+    for md in row_models:
+        stem = Path(md.rel_path).stem
+        parent = Path(md.rel_path).parent.as_posix()
+        alb_rel = f"{parent}/{stem}_albedo.png" if parent != "." else f"{stem}_albedo.png"
+        if alb_rel in row_textures:
+            continue
+        rule = ctx.albedo_rule.clone_format()
+        if albedo_cell:
+            _apply_texture_clauses(rule, albedo_cell, ctx.defaults.seamless_wrap)
+        added += ctx.add(
+            ArtDeliverable(
+                art_id=ctx.art_id,
+                kind="texture",
+                rel_path=alb_rel,
+                filename=f"{stem}_albedo.png",
+                source_line=md.source_line,
+                texture_rule=rule,
+                companion_of=md.rel_path,
+            )
+        )
+    return added
+
+
+def _read_table_row(
+    ctx: _ArtSection, row: TableRow, prev_rule: Optional[TextureRule]
+) -> Tuple[int, Optional[TextureRule]]:
+    """Add one table row's deliverables. Returns (number added, last texture rule for "same" rows)."""
+    row_text = " | ".join(row.cells)
+    if _NO_ASSET_FILE_RE.search(row_text):
+        ctx.parsed.skipped_non_file_items.append(f"{ctx.art_id}: line {row.line_no}")
+        return 0, prev_rule
+
+    tokens = list(ASSET_TOKEN_RE.finditer(row_text))
+    # Each file's rules run from its own token up to the next one.
+    seg_ends = [tm.start() for tm in tokens[1:]] + [len(row_text)]
+    row_models: List[ArtDeliverable] = []
+    row_textures: Set[str] = set()
+    added = 0
+    for tm, seg_end in zip(tokens, seg_ends):
+        rel_path = _resolve_rel_path(tm.group(1), ctx.dest, ctx.parsed.base_dir)
+        ext = Path(rel_path).suffix.lower()
+        if ext in TEXTURE_EXTS:
+            rel_path = _place_beside_model(tm.group(1), rel_path, row_models)
+            seg = row_text if len(tokens) == 1 else row_text[tm.end() : seg_end]
+            rule = _row_texture_rule(ctx, seg, row.by_header, prev_rule)
+            prev_rule = rule.clone_format()
+            row_textures.add(rel_path)
+            added += ctx.add(
+                ArtDeliverable(
+                    art_id=ctx.art_id,
+                    kind="texture",
+                    rel_path=rel_path,
+                    filename=Path(rel_path).name,
+                    source_line=row.line_no,
+                    texture_rule=rule,
+                )
+            )
+        elif ext in MODEL_EXTS:
+            model = ctx.model_deliverable(rel_path, row.line_no, row.by_header, row_text)
+            if ctx.add(model):
+                row_models.append(model)
+                added += 1
+
+    if ctx.defaults.companion_albedo:
+        added += _add_companion_albedos(ctx, row.by_header, row_models, row_textures)
+    return added, prev_rule
+
+
+def _read_section_bullets(ctx: _ArtSection, table_lines: Set[int]) -> None:
+    """Read the non-table bullet format (e.g., ART-001 in v0.1.0-technical-spec.md or VALID_TECH_SPEC)."""
+    sub = ctx.section
+    numbered = [
+        (line_no, line)
+        for line_no, line in enumerate(sub.body.splitlines(), start=sub.start_line + 1)
+        if line_no not in table_lines
+    ]
+    text = "\n".join(line for _, line in numbered)
+    if _NO_ASSET_FILE_RE.search(text) and not ASSET_TOKEN_RE.search(text):
+        ctx.parsed.skipped_non_file_items.append(f"{ctx.art_id}: line {sub.start_line}")
+        return
+
+    section_rule = ctx.texture_defaults(text, ())
+    _apply_texture_clauses(section_rule, text, ctx.defaults.seamless_wrap)
+    if section_rule.is_sprite:
+        _apply_sprite_metrics(section_rule, {}, text)
+
+    for line_no, line in numbered:
+        if _NO_ASSET_FILE_RE.search(line):
+            continue
+        for tm in ASSET_TOKEN_RE.finditer(line):
+            if "..." in tm.group(1):
+                continue
+            rel_path = _resolve_rel_path(tm.group(1), ctx.dest, ctx.parsed.base_dir)
+            ext = Path(rel_path).suffix.lower()
+            if ext in TEXTURE_EXTS:
+                rule = section_rule.clone_format()
+                _apply_texture_clauses(rule, line, ctx.defaults.seamless_wrap)
+                ctx.add(
+                    ArtDeliverable(
+                        art_id=ctx.art_id,
+                        kind="texture",
+                        rel_path=rel_path,
+                        filename=Path(rel_path).name,
+                        source_line=line_no,
+                        texture_rule=rule,
+                    )
+                )
+            elif ext in MODEL_EXTS:
+                ctx.add(ctx.model_deliverable(rel_path, line_no, {}, line))
+
+
+def _read_art_section(ctx: _ArtSection) -> None:
+    sub = ctx.section
+    if _is_font_section(sub.body):
+        _read_font_section(ctx)
+        return
+    table_lines: Set[int] = set()
+    added = 0
+    for tbl in parse_tables(sub.body, start_line_offset=sub.start_line + 1):
+        prev_rule: Optional[TextureRule] = None
+        for row in tbl.rows:
+            table_lines.add(row.line_no)
+            row_added, prev_rule = _read_table_row(ctx, row, prev_rule)
+            added += row_added
+    if added == 0:
+        _read_section_bullets(ctx, table_lines)
+
+
 def parse_art_contract(text: str) -> ParsedArtContract:
     """Parse art delivery contracts from a technical spec or standalone contract markdown."""
     closed_m = _CLOSED_INVENTORY_RE.search(text)
     if closed_m:
-        recipe = closed_m.group(1)
-        if recipe == "SJ021":
-            return _expand_sj021_contract(text)
-        if recipe == "SJ022":
-            return _expand_sj022_contract(text)
-        if recipe == "SJ0212":
-            return _expand_sj0212_contract(text)
-        if recipe == "SJ0213":
-            return _expand_sj0213_contract(text)
-        if recipe == "SJ0214":
-            return _expand_sj0214_contract(text)
-        if recipe == "SJ0216":
-            return _expand_sj0216_contract(text)
-        if recipe == "SJ0217":
-            return _expand_sj_v3_contract(recipe, _SJ0217_MESH_FAMILIES, 810, 1051)
-        if recipe == "SJ0218A":
-            return _expand_sj_v3_contract(recipe, _SJ0218A_MESH_FAMILIES, 861, 1102)
-        if recipe == "SJ0218B":
-            return _expand_sj_v3_contract(recipe, _SJ0218B_MESH_FAMILIES, 928, 1169)
-        if recipe == "SJ0218C":
-            return _expand_sj_v3_contract(recipe, _SJ0217_MESH_FAMILIES + _SJ0218C_DISTRICT_MODELS, 867, 1108)
-        if recipe == "SJ0220":
-            return _expand_sj_v3_contract(recipe, _SJ0219_MESH_FAMILIES + _SJ0218C_DISTRICT_MODELS, 1036, 1277)
-        if recipe == "SJ0219":
-            return _expand_sj_v3_contract(recipe, _SJ0219_MESH_FAMILIES, 979, 1220)
-        raise ValueError(f"Unknown closed inventory recipe: {recipe}")
+        return _expand_closed_inventory(closed_m.group(1), text)
 
-    sections = parse_sections(text)
-    contract_sec = find_section(sections, r"\bart\s+delivery\s+contracts?\b", r"\basset\s+pipeline\b", r"\bart\s+contracts?\b")
-
-    if contract_sec is not None:
-        subsecs = [
-            s
-            for s in sections
-            if s.start_line > contract_sec.start_line
-            and s.end_line <= contract_sec.end_line
-            and ART_ID_RE.search(s.title)
-        ]
-        first_sub_line = subsecs[0].start_line if subsecs else contract_sec.end_line + 1
-        preamble_lines = [
-            line
-            for idx, line in enumerate(text.splitlines(), start=1)
-            if contract_sec.start_line < idx < first_sub_line
-        ]
-        preamble = "\n".join(preamble_lines)
-    else:
-        subsecs = [s for s in sections if ART_ID_RE.search(s.title)]
-        first_sub_line = subsecs[0].start_line if subsecs else 1
-        preamble = "\n".join(text.splitlines()[: max(0, first_sub_line - 1)])
-
+    subsecs, preamble = _split_contract_sections(text)
     parsed = ParsedArtContract()
-
-    # Base dir from preamble
     base_m = re.search(r"under\s+`((?:ArtSource|Staging)(?:/[^`]*)?)`", preamble, re.IGNORECASE)
     if base_m:
         parsed.base_dir = _norm_rel(base_m.group(1))
-
     parsed.require_art_readme_credits = bool(re.search(r"ART_README", preamble, re.IGNORECASE))
     parsed.forbid_models = bool(
         re.search(
@@ -1252,343 +1660,12 @@ def parse_art_contract(text: str) -> ParsedArtContract:
         )
     )
 
-    # A strictly 2D contract states seamless-tile and sprite rules separately; keep their
-    # import settings apart instead of reading one mixed set from the whole preamble.
-    generic_text, tile_text, sprite_text = _split_rule_paragraphs(preamble)
-    class_mode = bool(tile_text or sprite_text)
-
-    # Common texture defaults
-    common_tex = TextureRule()
-    common_bd_m = re.search(r"(\d+)\s*[-\s]?bits?\s+per\s+channel", preamble, re.IGNORECASE)
-    common_tex.bit_depth = int(common_bd_m.group(1)) if common_bd_m else 8
-    common_tex.srgb = True
-    common_tex.import_settings = _parse_import_clause(generic_text if class_mode else preamble, {})
-    default_seamless_wrap = bool(re.search(r"address\s+Wrap\s+for\s+seamless", preamble, re.IGNORECASE))
-
-    tile_tex: Optional[TextureRule] = None
-    if tile_text:
-        tile_tex = common_tex.clone_format()
-        _apply_texture_clauses(tile_tex, tile_text, False)
-        tile_tex.seamless_4way = True
-
-    sprite_tex: Optional[TextureRule] = None
-    if sprite_text:
-        sprite_tex = common_tex.clone_format()
-        _apply_texture_clauses(sprite_tex, sprite_text, False)
-        sprite_tex.is_sprite = True
-        sprite_tex.channels = "RGBA"
-        sprite_tex.require_alpha_variation = True
-
-    # Common model defaults
-    common_model = ModelRule()
-    if re.search(r"±\s*(\d+(?:\.\d+)?)\s*%", preamble):
-        common_model.height_tol_pct = float(re.search(r"±\s*(\d+(?:\.\d+)?)\s*%", preamble).group(1))
-    if re.search(r"\bY-up\b", preamble) and not re.search(r"\bZ-up\b", preamble):
-        common_model.up_axis = "Y"
-    pre_mats = _parse_max_materials(preamble)
-    if pre_mats is not None:
-        common_model.max_materials = pre_mats
-        common_model.one_material = (pre_mats == 1)
-    common_model.require_uv1 = _parse_require_uv1(preamble, default=False)
-    model_imp: Dict[str, object] = {k: v for k, v in _parse_import_clause(preamble, {}).items() if k == "nanite"}
-    if re.search(r"materials\s+not\s+imported|import\s+materials\s+off", preamble, re.IGNORECASE):
-        model_imp["import_materials"] = False
-    common_model.import_settings = model_imp
-    require_companion_albedo = bool(re.search(r"<model>_albedo\.png", preamble, re.IGNORECASE))
-
+    defaults = _parse_contract_defaults(preamble)
     seen_paths: Set[str] = set()
-
     for sub in subsecs:
         art_m = ART_ID_RE.search(sub.title)
-        if not art_m:
-            continue
-        art_id = art_m.group(1)
-
-        # Subsection destination
-        sub_dest = ""
-        dest_m = re.search(
-            r"^\s*-\s*(?:\*{0,2}(?:Destination(?:\s+path)?|Path)\s*:?\*{0,2}\s*:?\s*)`([^`]+)`",
-            sub.body,
-            re.IGNORECASE | re.MULTILINE,
-        )
-        if dest_m:
-            cand = _norm_rel(dest_m.group(1))
-            if not cand.endswith((".png", ".fbx", ".ttf", ".otf")) and "..." not in cand:
-                sub_dest = cand
-
-        ue_dir_m = re.search(
-            r"^\s*-\s*\*{0,2}(?:Unreal|UE|Content)\s*(?:asset\s*|package\s*)?(?:path|folder)\s*:?\*{0,2}\s*:?\s*`(/Game/[^`]+?)/?`",
-            sub.body,
-            re.IGNORECASE | re.MULTILINE,
-        )
-        if ue_dir_m:
-            parsed.ue_dirs[art_id] = ue_dir_m.group(1).rstrip("/")
-
-        # Subsection-level import overrides
-        sub_tex_base = common_tex.clone_format()
-        # The bullet may wrap onto indented continuation lines.
-        imp_line_m = re.search(
-            r"^\s*-\s*\*{0,2}Import[^:\n]*:\*{0,2}\s*(.+(?:\n[ \t]+\S.*)*)",
-            sub.body,
-            re.IGNORECASE | re.MULTILINE,
-        )
-        if imp_line_m:
-            sub_tex_base.import_settings = _parse_import_clause(
-                " ".join(imp_line_m.group(1).split()), sub_tex_base.import_settings
-            )
-        # Prose form: "... import as textures (type Default, mipmaps on, Trilinear)".
-        as_tex_m = re.search(r"\bimport(?:ed|s)?\s+as\s+textures?\s*\(([^)]*)\)", sub.body, re.IGNORECASE)
-        sub_as_tex_clause = " ".join(as_tex_m.group(1).split()) if as_tex_m else ""
-        if sub_as_tex_clause:
-            sub_tex_base.import_settings = _parse_import_clause(sub_as_tex_clause, sub_tex_base.import_settings)
-
-        def _base_for(seg_text: str, header_keys: Iterable[str]) -> TextureRule:
-            """Pick sprite, seamless-tile, or plain texture defaults for one deliverable."""
-            if sprite_tex is not None and (
-                SPRITE_SEG_RE.search(seg_text) or any("pivot" in k or "canvas" in k for k in header_keys)
-            ):
-                return sprite_tex.clone_format()
-            if tile_tex is not None and re.search(r"\bseamless\b(?!\s+left[- ]right)", seg_text, re.IGNORECASE):
-                base = tile_tex.clone_format()
-                if sub_as_tex_clause:
-                    base.import_settings = _parse_import_clause(sub_as_tex_clause, base.import_settings)
-                return base
-            return sub_tex_base.clone_format()
-
-        # Subsection-level albedo spec (e.g., "albedo 2048 × 2048 RGBA" or "albedo RGB")
-        sub_albedo_rule = sub_tex_base.clone_format()
-        alb_line_m = re.search(r"\balbedo\b([^\n.]*)", sub.body, re.IGNORECASE)
-        if alb_line_m:
-            _apply_texture_clauses(sub_albedo_rule, alb_line_m.group(1), default_seamless_wrap)
-
-        # Subsection-level below-origin model spec
-        sub_below_m: Optional[float] = None
-        sub_below_pct: Optional[float] = None
-        bm_abs = re.search(
-            r"(?:extend|extends|continue|continues)\s+(\d+(?:\.\d+)?)\s*m\s+below\s+the\s+origin",
-            sub.body,
-            re.IGNORECASE,
-        )
-        if bm_abs:
-            sub_below_m = float(bm_abs.group(1))
-        bm_pct = re.search(
-            r"below\s+the\s+origin\s+by\s+(?:at\s+least\s+)?(\d+(?:\.\d+)?)\s*%",
-            sub.body,
-            re.IGNORECASE,
-        )
-        if bm_pct:
-            sub_below_pct = float(bm_pct.group(1))
-
-        # Check font typeface subsection
-        if re.search(r"\.(?:ttf|otf)\b", sub.body, re.IGNORECASE) and re.search(r"\btypeface\b|\bfont\b", sub.body, re.IGNORECASE):
-            f_rule = FontRule()
-            f_rule.exact_count = 1 if re.search(r"exactly\s+one\b", sub.body, re.IGNORECASE) else None
-            f_rule.static_only = bool(re.search(r"\bstatic\s*\(non-variable\)|\bnon-variable\b", sub.body, re.IGNORECASE))
-            uni_m = re.search(r"U\+([0-9A-Fa-f]{4,6})\s*[–\-]\s*U\+([0-9A-Fa-f]{4,6})", sub.body)
-            if uni_m:
-                f_rule.unicode_min = int(uni_m.group(1), 16)
-                f_rule.unicode_max = int(uni_m.group(2), 16)
-            lic_m = re.search(r"`<[^>]+>(-LICENSE\.txt)`|(-LICENSE\.txt)", sub.body)
-            if lic_m:
-                f_rule.license_suffix = lic_m.group(1) or lic_m.group(2)
-            font_dir = sub_dest or parsed.base_dir or "ArtSource/UI/Fonts"
-            if font_dir not in seen_paths:
-                seen_paths.add(font_dir)
-                parsed.deliverables.append(
-                    ArtDeliverable(
-                        art_id=art_id,
-                        kind="font",
-                        rel_path=font_dir,
-                        filename="*.ttf|*.otf",
-                        source_line=sub.start_line,
-                        font_rule=f_rule,
-                    )
-                )
-            continue
-
-        # Parse tables in subsection
-        tables = parse_tables(sub.body, start_line_offset=sub.start_line + 1)
-        table_lines_used: Set[int] = set()
-        emitted_in_sub = 0
-
-        for tbl in tables:
-            prev_tex_rule: Optional[TextureRule] = None
-            for row in tbl.rows:
-                table_lines_used.add(row.line_no)
-                full_row_text = " | ".join(row.cells)
-                if re.search(r"\bno\s+(?:image|asset)\s+file\b", full_row_text, re.IGNORECASE):
-                    parsed.skipped_non_file_items.append(f"{art_id}: line {row.line_no}")
-                    continue
-
-                # Find asset file tokens across row
-                tok_matches = list(ASSET_TOKEN_RE.finditer(full_row_text))
-                if not tok_matches:
-                    continue
-
-                row_albedo_cell = next((v for k, v in row.by_header.items() if "albedo" in k), "")
-                row_models: List[ArtDeliverable] = []
-                row_textures: Set[str] = set()
-
-                for idx, tm in enumerate(tok_matches):
-                    raw_tok = tm.group(1)
-                    rel_path = _resolve_rel_path(raw_tok, sub_dest, parsed.base_dir)
-                    ext = Path(rel_path).suffix.lower()
-                    filename = Path(rel_path).name
-                    if ext in TEXTURE_EXTS and "/" not in _norm_rel(raw_tok) and row_models:
-                        for md in row_models:
-                            if filename == f"{Path(md.rel_path).stem}_albedo.png":
-                                m_parent = Path(md.rel_path).parent.as_posix()
-                                if m_parent != ".":
-                                    rel_path = f"{m_parent}/{filename}"
-                                break
-
-                    # Determine slice of row text belonging to this token
-                    if len(tok_matches) == 1:
-                        seg = full_row_text
-                    else:
-                        start_pos = tm.end()
-                        end_pos = tok_matches[idx + 1].start() if idx + 1 < len(tok_matches) else len(full_row_text)
-                        seg = full_row_text[start_pos:end_pos]
-                        # Include trailing cell columns after the last token if helpful for single-file trailing notes
-                        if idx == len(tok_matches) - 1 and "|" in seg:
-                            pass
-
-                    if ext in TEXTURE_EXTS:
-                        t_rule = _base_for(seg, row.by_header.keys())
-                        if re.search(r"\bsame(?:\s+format|\s+rules)?\b", seg, re.IGNORECASE) and prev_tex_rule is not None:
-                            t_rule = prev_tex_rule.clone_format()
-                        _apply_texture_clauses(t_rule, seg, default_seamless_wrap)
-                        if t_rule.is_sprite:
-                            _apply_sprite_metrics(t_rule, row.by_header, seg)
-                        # If multiple tokens existed and seg lacked dimensions, check row-level Size column
-                        if t_rule.width is None and "size" in row.by_header:
-                            _apply_texture_clauses(t_rule, row.by_header["size"], default_seamless_wrap)
-                        prev_tex_rule = t_rule.clone_format()
-                        row_textures.add(rel_path)
-                        if rel_path not in seen_paths:
-                            seen_paths.add(rel_path)
-                            parsed.deliverables.append(
-                                ArtDeliverable(
-                                    art_id=art_id,
-                                    kind="texture",
-                                    rel_path=rel_path,
-                                    filename=filename,
-                                    source_line=row.line_no,
-                                    texture_rule=t_rule,
-                                )
-                            )
-                            emitted_in_sub += 1
-
-                    elif ext in MODEL_EXTS:
-                        m_rule = _build_model_rule(
-                            common_model,
-                            rel_path,
-                            filename,
-                            full_row_text,
-                            (sub.title, sub_below_m, sub_below_pct),
-                        )
-                        _parse_model_metrics(m_rule, row.by_header, full_row_text)
-                        _apply_skeletal(m_rule, filename, full_row_text)
-                        if rel_path not in seen_paths:
-                            seen_paths.add(rel_path)
-                            d = ArtDeliverable(
-                                art_id=art_id,
-                                kind="model",
-                                rel_path=rel_path,
-                                filename=filename,
-                                source_line=row.line_no,
-                                model_rule=m_rule,
-                            )
-                            parsed.deliverables.append(d)
-                            row_models.append(d)
-                            emitted_in_sub += 1
-
-                # Synthesize companion <model>_albedo.png if common model rules require it
-                if require_companion_albedo:
-                    for md in row_models:
-                        stem = Path(md.rel_path).stem
-                        parent = Path(md.rel_path).parent.as_posix()
-                        alb_rel = f"{parent}/{stem}_albedo.png" if parent != "." else f"{stem}_albedo.png"
-                        if alb_rel not in row_textures and alb_rel not in seen_paths:
-                            seen_paths.add(alb_rel)
-                            alb_rule = sub_albedo_rule.clone_format()
-                            if row_albedo_cell:
-                                _apply_texture_clauses(alb_rule, row_albedo_cell, default_seamless_wrap)
-                            parsed.deliverables.append(
-                                ArtDeliverable(
-                                    art_id=art_id,
-                                    kind="texture",
-                                    rel_path=alb_rel,
-                                    filename=f"{stem}_albedo.png",
-                                    source_line=md.source_line,
-                                    texture_rule=alb_rule,
-                                    companion_of=md.rel_path,
-                                )
-                            )
-                            emitted_in_sub += 1
-
-        # Non-table bullet format (e.g., ART-001 in v0.1.0-technical-spec.md or VALID_TECH_SPEC)
-        if emitted_in_sub == 0:
-            non_table_lines = [
-                (offset, line)
-                for offset, line in enumerate(sub.body.splitlines(), start=sub.start_line + 1)
-                if offset not in table_lines_used
-            ]
-            non_table_text = "\n".join(line for _, line in non_table_lines)
-            if re.search(r"\bno\s+(?:image|asset)\s+file\b", non_table_text, re.IGNORECASE) and not ASSET_TOKEN_RE.search(non_table_text):
-                parsed.skipped_non_file_items.append(f"{art_id}: line {sub.start_line}")
-                continue
-
-            sub_tex = _base_for(non_table_text, ())
-            _apply_texture_clauses(sub_tex, non_table_text, default_seamless_wrap)
-            if sub_tex.is_sprite:
-                _apply_sprite_metrics(sub_tex, {}, non_table_text)
-
-            for offset, line in non_table_lines:
-                if re.search(r"\bno\s+(?:image|asset)\s+file\b", line, re.IGNORECASE):
-                    continue
-                for tm in ASSET_TOKEN_RE.finditer(line):
-                    raw_tok = tm.group(1)
-                    if "..." in raw_tok:
-                        continue
-                    rel_path = _resolve_rel_path(raw_tok, sub_dest, parsed.base_dir)
-                    ext = Path(rel_path).suffix.lower()
-                    filename = Path(rel_path).name
-                    if ext in TEXTURE_EXTS and rel_path not in seen_paths:
-                        seen_paths.add(rel_path)
-                        t_rule = sub_tex.clone_format()
-                        _apply_texture_clauses(t_rule, line, default_seamless_wrap)
-                        parsed.deliverables.append(
-                            ArtDeliverable(
-                                art_id=art_id,
-                                kind="texture",
-                                rel_path=rel_path,
-                                filename=filename,
-                                source_line=offset,
-                                texture_rule=t_rule,
-                            )
-                        )
-                    elif ext in MODEL_EXTS and rel_path not in seen_paths:
-                        seen_paths.add(rel_path)
-                        m_rule = _build_model_rule(
-                            common_model,
-                            rel_path,
-                            filename,
-                            line,
-                            (sub.title, sub_below_m, sub_below_pct),
-                        )
-                        _parse_model_metrics(m_rule, {}, line)
-                        _apply_skeletal(m_rule, filename, line)
-                        parsed.deliverables.append(
-                            ArtDeliverable(
-                                art_id=art_id,
-                                kind="model",
-                                rel_path=rel_path,
-                                filename=filename,
-                                source_line=offset,
-                                model_rule=m_rule,
-                            )
-                        )
+        if art_m:
+            _read_art_section(_open_art_section(parsed, defaults, seen_paths, art_m.group(1), sub))
 
     for d in parsed.deliverables:
         d.ue_package_dir = parsed.ue_dirs.get(d.art_id, "")
@@ -1679,6 +1756,119 @@ def _unfilter_png(raw: bytes, width: int, height: int, bpp: int) -> List[bytearr
     return rows
 
 
+def _parse_png_itxt(payload: bytes) -> Optional[Tuple[str, str]]:
+    k_raw, sep, rest = payload.partition(b"\x00")
+    if not sep or len(rest) < 2:
+        return None
+    sub = rest[2:].split(b"\x00", 2)
+    if len(sub) != 3:
+        return None
+    k = k_raw.decode("utf-8", "replace")
+    raw_txt = sub[2]
+    if rest[0] == 1:
+        if rest[1] != 0:
+            val = ""
+        else:
+            try:
+                val = zlib.decompress(raw_txt).decode("utf-8", "replace")
+            except zlib.error:
+                val = ""
+    else:
+        val = raw_txt.decode("utf-8", "replace")
+    return (k, val)
+
+
+def _parse_png_ztxt(payload: bytes) -> Optional[Tuple[str, str]]:
+    k, sep, rest = payload.partition(b"\x00")
+    if not sep or not rest or rest[0] != 0:
+        return None
+    try:
+        val = zlib.decompress(rest[1:]).decode("latin-1", "replace")
+    except zlib.error:
+        val = ""
+    return (k.decode("latin-1", "replace"), val)
+
+
+def _parse_png_text(payload: bytes) -> Optional[Tuple[str, str]]:
+    k, sep, v = payload.partition(b"\x00")
+    return (k.decode("latin-1", "replace"), v.decode("latin-1", "replace")) if sep else None
+
+
+_PNG_TEXT_PARSERS: Dict[bytes, Callable[[bytes], Optional[Tuple[str, str]]]] = {
+    b"tEXt": _parse_png_text,
+    b"zTXt": _parse_png_ztxt,
+    b"iTXt": _parse_png_itxt,
+}
+
+
+def _read_png_header(info: PngInfo, payload: bytes) -> None:
+    if len(payload) != 13:
+        raise ValueError("Invalid IHDR length.")
+    info.width, info.height, info.bit_depth, info.color_type, _, _, info.interlace = struct.unpack(">IIBBBBB", payload)
+    info.channels = PNG_COLOR_CHANNELS.get(info.color_type, f"Unknown({info.color_type})")
+
+
+def _read_png_metadata(info: PngInfo, ctype: bytes, payload: bytes) -> None:
+    """Record colour-space, transparency, and text chunks; ignore every other ancillary chunk."""
+    if ctype == b"sRGB":
+        info.has_srgb = True
+    elif ctype == b"gAMA" and len(payload) == 4:
+        g_int = struct.unpack(">I", payload)[0]
+        if g_int > 0:
+            info.gamma = g_int / 100000.0
+    elif ctype == b"tRNS":
+        info.has_trns = True
+    elif ctype in _PNG_TEXT_PARSERS:
+        entry = _PNG_TEXT_PARSERS[ctype](payload)
+        if entry is not None:
+            info.text_chunks.append(entry)
+
+
+def _read_png_chunks(data: bytes, info: PngInfo) -> bytes:
+    """Fill ``info`` from the chunk stream and return the joined IDAT data. Raises ValueError if malformed."""
+    pos = 8
+    n = len(data)
+    ihdr_seen = False
+    iend_seen = False
+    idat_parts: List[bytes] = []
+    while pos + 8 <= n and not iend_seen:
+        length, ctype = struct.unpack(">I4s", data[pos : pos + 8])
+        pos += 8
+        if pos + length + 4 > n:
+            raise ValueError(f"Truncated PNG chunk `{ctype.decode('latin-1', 'replace')}`.")
+        payload = data[pos : pos + length]
+        pos += length
+        crc_read = struct.unpack(">I", data[pos : pos + 4])[0]
+        pos += 4
+        if (zlib.crc32(ctype + payload) & 0xFFFFFFFF) != crc_read:
+            raise ValueError(f"CRC mismatch in PNG chunk `{ctype.decode('latin-1', 'replace')}`.")
+
+        if ctype == b"IHDR":
+            _read_png_header(info, payload)
+            ihdr_seen = True
+        elif ctype == b"IDAT":
+            idat_parts.append(payload)
+        elif ctype == b"IEND":
+            iend_seen = True
+        else:
+            _read_png_metadata(info, ctype, payload)
+
+    if not ihdr_seen or not iend_seen or not idat_parts:
+        raise ValueError("Missing required PNG IHDR, IDAT, or IEND chunk.")
+    return b"".join(idat_parts)
+
+
+def _png_decode_bpp(info: PngInfo, allow_grayscale_pixels: bool) -> Optional[int]:
+    """Return bytes per pixel for formats whose scanlines can be decoded, else None."""
+    if info.interlace != 0:
+        return None
+    if info.bit_depth == 8 and info.color_type in (2, 6):
+        return 3 if info.color_type == 2 else 4
+    if allow_grayscale_pixels and info.color_type == 0 and info.bit_depth in (8, 16):
+        return info.bit_depth // 8
+    return None
+
+
 def inspect_png(
     path: Path,
     need_pixels: bool = False,
@@ -1693,99 +1883,26 @@ def inspect_png(
     if len(data) < 8 or data[:8] != PNG_SIG:
         return PngInfo(valid=False, error="Invalid PNG file signature.")
 
-    pos = 8
-    n = len(data)
-    ihdr_seen = False
-    iend_seen = False
-    idat_parts: List[bytes] = []
     info = PngInfo(valid=False)
-
-    while pos + 8 <= n:
-        length, ctype = struct.unpack(">I4s", data[pos : pos + 8])
-        pos += 8
-        if pos + length + 4 > n:
-            return PngInfo(valid=False, error=f"Truncated PNG chunk `{ctype.decode('latin-1', 'replace')}`.")
-        payload = data[pos : pos + length]
-        pos += length
-        crc_read = struct.unpack(">I", data[pos : pos + 4])[0]
-        pos += 4
-        if (zlib.crc32(ctype + payload) & 0xFFFFFFFF) != crc_read:
-            return PngInfo(valid=False, error=f"CRC mismatch in PNG chunk `{ctype.decode('latin-1', 'replace')}`.")
-
-        if ctype == b"IHDR":
-            if length != 13:
-                return PngInfo(valid=False, error="Invalid IHDR length.")
-            w, h, bd, ct, comp, filt, interlace = struct.unpack(">IIBBBBB", payload)
-            info.width = w
-            info.height = h
-            info.bit_depth = bd
-            info.color_type = ct
-            info.interlace = interlace
-            info.channels = PNG_COLOR_CHANNELS.get(ct, f"Unknown({ct})")
-            ihdr_seen = True
-        elif ctype == b"sRGB":
-            info.has_srgb = True
-        elif ctype == b"gAMA" and length == 4:
-            g_int = struct.unpack(">I", payload)[0]
-            if g_int > 0:
-                info.gamma = g_int / 100000.0
-        elif ctype == b"tRNS":
-            info.has_trns = True
-        elif ctype == b"tEXt":
-            if b"\x00" in payload:
-                k, v = payload.split(b"\x00", 1)
-                info.text_chunks.append((k.decode("latin-1", "replace"), v.decode("latin-1", "replace")))
-        elif ctype == b"zTXt":
-            if b"\x00" in payload:
-                k, rest = payload.split(b"\x00", 1)
-                if len(rest) >= 1 and rest[0] == 0:
-                    try:
-                        val = zlib.decompress(rest[1:]).decode("latin-1", "replace")
-                    except zlib.error:
-                        val = ""
-                    info.text_chunks.append((k.decode("latin-1", "replace"), val))
-        elif ctype == b"iTXt":
-            parts = payload.split(b"\x00", 5)
-            if len(parts) == 6:
-                k = parts[0].decode("utf-8", "replace")
-                comp_flag = parts[1][:1]
-                raw_txt = parts[5]
-                if comp_flag == b"\x01":
-                    try:
-                        val = zlib.decompress(raw_txt).decode("utf-8", "replace")
-                    except zlib.error:
-                        val = ""
-                else:
-                    val = raw_txt.decode("utf-8", "replace")
-                info.text_chunks.append((k, val))
-        elif ctype == b"IDAT":
-            idat_parts.append(payload)
-        elif ctype == b"IEND":
-            iend_seen = True
-            break
-
-    if not ihdr_seen or not iend_seen or not idat_parts:
-        return PngInfo(valid=False, error="Missing required PNG IHDR, IDAT, or IEND chunk.")
+    try:
+        idat = _read_png_chunks(data, info)
+    except ValueError as exc:
+        return PngInfo(valid=False, error=str(exc))
 
     if info.color_type == 3 and info.has_trns:
         info.channels = "Indexed+tRNS"
 
     try:
-        raw_pixels = zlib.decompress(b"".join(idat_parts))
+        raw_pixels = zlib.decompress(idat)
     except zlib.error as exc:
         return PngInfo(valid=False, error=f"Corrupt PNG IDAT stream: {exc}")
 
-    if need_pixels and info.interlace == 0:
-        bpp_opt: Optional[int] = None
-        if info.bit_depth == 8 and info.color_type in (2, 6):
-            bpp_opt = 3 if info.color_type == 2 else 4
-        elif allow_grayscale_pixels and info.color_type == 0 and info.bit_depth in (8, 16):
-            bpp_opt = 2 if info.bit_depth == 16 else 1
-        if bpp_opt is not None:
-            try:
-                info.rows = _unfilter_png(raw_pixels, info.width, info.height, bpp_opt)
-            except ValueError as exc:
-                return PngInfo(valid=False, error=str(exc))
+    bpp = _png_decode_bpp(info, allow_grayscale_pixels) if need_pixels else None
+    if bpp is not None:
+        try:
+            info.rows = _unfilter_png(raw_pixels, info.width, info.height, bpp)
+        except ValueError as exc:
+            return PngInfo(valid=False, error=str(exc))
 
     info.valid = True
     return info
@@ -1951,6 +2068,18 @@ def _extract_fbx_uv_layer(uv_node: _FbxNode) -> Tuple[List[Tuple[float, float]],
     return pairs, uv_idx, mapping
 
 
+def _append_corner_uvs(
+    slot_uvs: Dict[int, List[Tuple[float, float]]],
+    slot: int,
+    pairs: List[Tuple[float, float]],
+    indices: Iterable[int],
+) -> None:
+    """Add the UV pairs named by ``indices`` to a material slot, skipping out-of-range indices."""
+    found = [pairs[idx] for idx in indices if 0 <= idx < len(pairs)]
+    if found:
+        slot_uvs.setdefault(slot, []).extend(found)
+
+
 def _map_fbx_uv0_slots(
     polys: List[Tuple[int, ...]],
     poly_slots: List[int],
@@ -1962,47 +2091,33 @@ def _map_fbx_uv0_slots(
     if not pairs:
         return slot_uvs
     if not polys:
-        slot_uvs.setdefault(0, []).extend(pairs)
+        slot_uvs[0] = list(pairs)
         return slot_uvs
 
+    slots = poly_slots + [0] * (len(polys) - len(poly_slots))
     total_corners = sum(len(p) for p in polys)
     if mapping == "ByVertice":
-        for p_idx, poly in enumerate(polys):
-            slot = poly_slots[p_idx] if p_idx < len(poly_slots) else 0
-            for vi in poly:
-                idx = uv_idx[vi] if (uv_idx is not None and 0 <= vi < len(uv_idx)) else vi
-                if 0 <= idx < len(pairs):
-                    slot_uvs.setdefault(slot, []).append(pairs[idx])
+        for slot, poly in zip(slots, polys):
+            corners = [uv_idx[vi] if (uv_idx is not None and 0 <= vi < len(uv_idx)) else vi for vi in poly]
+            _append_corner_uvs(slot_uvs, slot, pairs, corners)
         return slot_uvs
 
-    if uv_idx is not None and len(uv_idx) >= total_corners:
+    has_corner_index = uv_idx is not None and len(uv_idx) >= total_corners
+    if has_corner_index or len(pairs) >= total_corners:
+        # One UV per polygon corner, in polygon order: through UVIndex when present, else direct.
+        corner_indices: Sequence[int] = uv_idx if has_corner_index and uv_idx is not None else range(total_corners)
         cursor = 0
-        for p_idx, poly in enumerate(polys):
-            slot = poly_slots[p_idx] if p_idx < len(poly_slots) else 0
-            for c in range(cursor, cursor + len(poly)):
-                idx = uv_idx[c]
-                if 0 <= idx < len(pairs):
-                    slot_uvs.setdefault(slot, []).append(pairs[idx])
-            cursor += len(poly)
-        return slot_uvs
-
-    if len(pairs) >= total_corners:
-        cursor = 0
-        for p_idx, poly in enumerate(polys):
-            slot = poly_slots[p_idx] if p_idx < len(poly_slots) else 0
-            slot_uvs.setdefault(slot, []).extend(pairs[cursor : cursor + len(poly)])
+        for slot, poly in zip(slots, polys):
+            _append_corner_uvs(slot_uvs, slot, pairs, corner_indices[cursor : cursor + len(poly)])
             cursor += len(poly)
         return slot_uvs
 
     if len(pairs) == num_verts:
-        for p_idx, poly in enumerate(polys):
-            slot = poly_slots[p_idx] if p_idx < len(poly_slots) else 0
-            for vi in poly:
-                if 0 <= vi < len(pairs):
-                    slot_uvs.setdefault(slot, []).append(pairs[vi])
+        for slot, poly in zip(slots, polys):
+            _append_corner_uvs(slot_uvs, slot, pairs, poly)
         return slot_uvs
 
-    slot_uvs.setdefault(poly_slots[0] if poly_slots else 0, []).extend(pairs)
+    slot_uvs[poly_slots[0] if poly_slots else 0] = list(pairs)
     return slot_uvs
 
 
@@ -2034,6 +2149,85 @@ def _resolve_fbx_material_names(top_nodes: List[_FbxNode], render_model_ids: Set
     return connected if connected else ordered_names
 
 
+_FbxUvLayer = Tuple[List[Tuple[float, float]], Optional[List[int]], str]
+
+
+def _fbx_array(node: _FbxNode) -> Optional[list]:
+    """Return a node's first property when it is an array."""
+    return node.props[0] if node.props and isinstance(node.props[0], list) else None
+
+
+def _fbx_label(value: object) -> str:
+    """Return an FBX string property without its null-separated class suffix."""
+    return str(value).split("\x00", 1)[0].strip()
+
+
+def _read_fbx_polygons(raw_indices: list, info: FbxInfo) -> List[Tuple[int, ...]]:
+    """Split PolygonVertexIndex (each polygon ends on a complemented index) and count triangles."""
+    polys: List[Tuple[int, ...]] = []
+    cur_poly: List[int] = []
+    for idx in raw_indices:
+        iv = int(idx)
+        if iv >= 0:
+            cur_poly.append(iv)
+            continue
+        cur_poly.append(~iv)
+        polys.append(tuple(cur_poly))
+        if len(cur_poly) == 3:
+            info.triangle_count += 1
+        elif len(cur_poly) > 3:
+            info.non_tri_polygon_count += 1
+            info.triangle_count += len(cur_poly) - 2
+        cur_poly = []
+    return polys
+
+
+def _read_fbx_normals(layer: _FbxNode, info: FbxInfo, all_normals: List[Tuple[float, float, float]]) -> None:
+    for c in layer.children:
+        raw_n = _fbx_array(c) if c.name == "Normals" else None
+        if raw_n is None or len(raw_n) < 3:
+            continue
+        info.has_normals = True
+        for i in range(0, len(raw_n) - 2, 3):
+            nx, ny, nz = float(raw_n[i]), float(raw_n[i + 1]), float(raw_n[i + 2])
+            nlen = math.sqrt(nx * nx + ny * ny + nz * nz)
+            if nlen > 1e-6:
+                all_normals.append((nx / nlen, ny / nlen, nz / nlen))
+
+
+def _is_wind_weight_layer(layer: _FbxNode) -> bool:
+    return any(c.name == "Name" and c.props and "windweights" in _fbx_label(c.props[0]).lower() for c in layer.children)
+
+
+def _assign_poly_slots(material_layers: List[_FbxNode], poly_count: int) -> List[int]:
+    """Return the material slot of every polygon."""
+    mapping = "AllSame"
+    raw_mats: List[int] = []
+    for layer in material_layers:
+        for c in layer.children:
+            slots = _fbx_array(c)
+            if c.name == "MappingInformationType" and c.props:
+                mapping = _fbx_label(c.props[0])
+            elif c.name == "Materials" and slots is not None:
+                raw_mats = [int(v) for v in slots]
+    if mapping == "ByPolygon" and len(raw_mats) >= poly_count:
+        return raw_mats[:poly_count]
+    return [raw_mats[0] if raw_mats else 0] * poly_count
+
+
+def _select_uv_layers(uv_layers: List[Tuple[int, _FbxUvLayer]]) -> Tuple[Optional[_FbxUvLayer], Optional[_FbxUvLayer]]:
+    """Pick UV0 and UV1 by layer index, falling back to file order when an index is absent."""
+    uv0 = next((uv for idx, uv in uv_layers if idx == 0), None)
+    uv1 = next((uv for idx, uv in uv_layers if idx == 1), None)
+    if uv0 is None and uv_layers:
+        uv0 = uv_layers[0][1]
+        if uv1 is None and len(uv_layers) > 1:
+            uv1 = uv_layers[1][1]
+    elif uv1 is None and len(uv_layers) > 1:
+        uv1 = next((uv for idx, uv in uv_layers if idx != 0), None)
+    return uv0, uv1
+
+
 def _parse_fbx_geometry(
     obj: _FbxNode,
     scale_to_m: float,
@@ -2042,81 +2236,137 @@ def _parse_fbx_geometry(
     all_normals: List[Tuple[float, float, float]],
 ) -> Tuple[Dict[int, List[Tuple[float, float]]], List[Tuple[float, float]]]:
     """Extract geometry bounds, polygons, material slot mapping, UV0 (per-slot), and UV1."""
-    geom_verts: List[Tuple[float, float, float]] = []
+    num_verts = 0
     polys: List[Tuple[int, ...]] = []
-    mat_mapping = "AllSame"
-    raw_mats: List[int] = []
-    uv_layers: List[Tuple[int, Tuple[List[Tuple[float, float]], Optional[List[int]], str]]] = []
+    material_layers: List[_FbxNode] = []
+    uv_layers: List[Tuple[int, _FbxUvLayer]] = []
 
     for sub in obj.children:
-        if sub.name == "Vertices" and sub.props and isinstance(sub.props[0], list):
-            raw_v = sub.props[0]
-            for i in range(0, len(raw_v) - 2, 3):
-                pt = (float(raw_v[i]) * scale_to_m, float(raw_v[i + 1]) * scale_to_m, float(raw_v[i + 2]) * scale_to_m)
-                geom_verts.append(pt)
-                all_verts.append(pt)
-        elif sub.name == "PolygonVertexIndex" and sub.props and isinstance(sub.props[0], list):
-            cur_poly: List[int] = []
-            for idx in sub.props[0]:
-                iv = int(idx)
-                if iv < 0:
-                    cur_poly.append(~iv)
-                    polys.append(tuple(cur_poly))
-                    if len(cur_poly) == 3:
-                        info.triangle_count += 1
-                    elif len(cur_poly) > 3:
-                        info.non_tri_polygon_count += 1
-                        info.triangle_count += len(cur_poly) - 2
-                    cur_poly = []
-                else:
-                    cur_poly.append(iv)
+        raw = _fbx_array(sub)
+        if sub.name == "Vertices" and raw is not None:
+            verts = [
+                (float(raw[i]) * scale_to_m, float(raw[i + 1]) * scale_to_m, float(raw[i + 2]) * scale_to_m)
+                for i in range(0, len(raw) - 2, 3)
+            ]
+            num_verts += len(verts)
+            all_verts.extend(verts)
+        elif sub.name == "PolygonVertexIndex" and raw is not None:
+            polys.extend(_read_fbx_polygons(raw, info))
         elif sub.name == "LayerElementNormal":
-            for c in sub.children:
-                if c.name == "Normals" and c.props and isinstance(c.props[0], list) and len(c.props[0]) >= 3:
-                    info.has_normals = True
-                    raw_n = c.props[0]
-                    for i in range(0, len(raw_n) - 2, 3):
-                        nx, ny, nz = float(raw_n[i]), float(raw_n[i + 1]), float(raw_n[i + 2])
-                        nlen = math.sqrt(nx * nx + ny * ny + nz * nz)
-                        if nlen > 1e-6:
-                            all_normals.append((nx / nlen, ny / nlen, nz / nlen))
+            _read_fbx_normals(sub, info, all_normals)
         elif sub.name == "LayerElementColor":
-            for c in sub.children:
-                if c.name == "Name" and c.props and "windweights" in str(c.props[0]).split("\x00", 1)[0].strip().lower():
-                    info.has_wind_weights = True
+            info.has_wind_weights = info.has_wind_weights or _is_wind_weight_layer(sub)
         elif sub.name == "LayerElementMaterial":
-            for c in sub.children:
-                if c.name == "MappingInformationType" and c.props:
-                    mat_mapping = str(c.props[0]).split("\x00", 1)[0].strip()
-                elif c.name == "Materials" and c.props and isinstance(c.props[0], list):
-                    raw_mats = [int(v) for v in c.props[0]]
+            material_layers.append(sub)
         elif sub.name == "LayerElementUV":
             uv_parsed = _extract_fbx_uv_layer(sub)
             if uv_parsed[0]:
-                layer_idx = int(sub.props[0]) if (sub.props and isinstance(sub.props[0], int)) else len(uv_layers)
-                uv_layers.append((layer_idx, uv_parsed))
+                has_index = bool(sub.props) and isinstance(sub.props[0], int)
+                uv_layers.append((int(sub.props[0]) if has_index else len(uv_layers), uv_parsed))
 
-    poly_slots: List[int] = []
-    if polys:
-        if mat_mapping == "ByPolygon" and len(raw_mats) >= len(polys):
-            poly_slots = [raw_mats[i] for i in range(len(polys))]
-        elif raw_mats:
-            poly_slots = [raw_mats[0]] * len(polys)
-        else:
-            poly_slots = [0] * len(polys)
+    poly_slots = _assign_poly_slots(material_layers, len(polys))
+    uv0_data, uv1_data = _select_uv_layers(uv_layers)
+    slot_uv0s = _map_fbx_uv0_slots(polys, poly_slots, num_verts, uv0_data) if uv0_data else {}
+    return slot_uv0s, uv1_data[0] if uv1_data else []
 
-    uv0_data = next((parsed_uv for layer_idx, parsed_uv in uv_layers if layer_idx == 0), None)
-    uv1_data = next((parsed_uv for layer_idx, parsed_uv in uv_layers if layer_idx == 1), None)
-    if uv0_data is None and uv_layers:
-        uv0_data = uv_layers[0][1]
-        if uv1_data is None and len(uv_layers) > 1:
-            uv1_data = uv_layers[1][1]
-    elif uv1_data is None and len(uv_layers) > 1:
-        uv1_data = next((parsed_uv for layer_idx, parsed_uv in uv_layers if layer_idx != 0), None)
 
-    slot_uv0s = _map_fbx_uv0_slots(polys, poly_slots, len(geom_verts), uv0_data) if uv0_data else {}
-    uv1_pairs = uv1_data[0] if uv1_data else []
-    return slot_uv0s, uv1_pairs
+_FBX_COLLISION_NAME_RE = re.compile(r"^(?:UCX|UBX|UCP|USP)_", re.IGNORECASE)
+_FBX_RIG_OBJECTS = {"Deformer", "AnimationStack", "AnimationLayer", "AnimationCurve", "AnimationCurveNode"}
+
+
+@dataclass
+class _FbxScene:
+    """Render geometry gathered across every mesh of one FBX file."""
+
+    verts: List[Tuple[float, float, float]] = field(default_factory=list)
+    normals: List[Tuple[float, float, float]] = field(default_factory=list)
+    slot_uv0s: Dict[int, List[Tuple[float, float]]] = field(default_factory=dict)
+    uv1s: List[Tuple[float, float]] = field(default_factory=list)
+    model_ids: Set[int] = field(default_factory=set)
+
+
+def _fbx_children(nodes: Iterable[_FbxNode], name: str) -> Iterable[_FbxNode]:
+    """Yield the children of every node called ``name``."""
+    for node in nodes:
+        if node.name == name:
+            yield from node.children
+
+
+def _read_fbx_global_settings(top_nodes: List[_FbxNode], info: FbxInfo) -> None:
+    for pnode in _fbx_children(_fbx_children(top_nodes, "GlobalSettings"), "Properties70"):
+        if pnode.name != "P" or len(pnode.props) < 5:
+            continue
+        pname = str(pnode.props[0])
+        try:
+            if pname == "UnitScaleFactor":
+                info.unit_scale_factor = float(pnode.props[4])
+            elif pname == "UpAxis":
+                info.up_axis = int(pnode.props[4])
+        except (TypeError, ValueError):
+            continue  # keep the FBX default for an unreadable value
+
+
+def _read_fbx_mesh(obj: _FbxNode, scale_to_m: float, info: FbxInfo, scene: _FbxScene) -> None:
+    geom_name = next((p for p in obj.props if isinstance(p, str) and p != "Mesh"), "")
+    if _FBX_COLLISION_NAME_RE.match(_fbx_label(geom_name)):
+        return
+    info.mesh_count += 1
+    slot_uv0s, uv1_pairs = _parse_fbx_geometry(obj, scale_to_m, info, scene.verts, scene.normals)
+    for s_idx, pts in slot_uv0s.items():
+        scene.slot_uv0s.setdefault(s_idx, []).extend(pts)
+    scene.uv1s.extend(uv1_pairs)
+
+
+def _read_fbx_model(obj: _FbxNode, info: FbxInfo, scene: _FbxScene) -> None:
+    """Record a Model/NodeAttribute node: render model IDs, cameras, lights, and bones."""
+    if obj.name == "Model" and obj.props and isinstance(obj.props[0], int):
+        m_name = next((p for p in obj.props if isinstance(p, str)), "")
+        if not _FBX_COLLISION_NAME_RE.match(_fbx_label(m_name)):
+            scene.model_ids.add(int(obj.props[0]))
+    p_joined = " ".join(str(p) for p in obj.props)
+    if re.search(r"\bCamera\b", p_joined):
+        info.has_camera = True
+    if re.search(r"\bLight\b", p_joined):
+        info.has_light = True
+    if re.search(r"\b(?:LimbNode|Skeleton)\b", p_joined):
+        info.has_rig_or_anim = True
+
+
+def _set_fbx_vertex_bounds(info: FbxInfo, verts: List[Tuple[float, float, float]], up: int) -> None:
+    if not verts:
+        return
+    if any(not (math.isfinite(v[0]) and math.isfinite(v[1]) and math.isfinite(v[2])) for v in verts):
+        info.has_nonfinite_verts = True
+        return
+    h0, h1 = [a for a in (0, 1, 2) if a != up]
+    xs = [v[0] for v in verts]
+    ys = [v[1] for v in verts]
+    zs = [v[2] for v in verts]
+    info.bbox_min_m = (min(xs), min(ys), min(zs))
+    info.bbox_max_m = (max(xs), max(ys), max(zs))
+    info.min_up_m = info.bbox_min_m[up]
+    info.max_up_m = info.bbox_max_m[up]
+    info.max_radius_m = max(math.hypot(v[h0], v[h1]) for v in verts)
+
+
+def _uv_bounds(pts: List[Tuple[float, float]]) -> Tuple[Tuple[float, float], Tuple[float, float]]:
+    us = [uv[0] for uv in pts]
+    vs = [uv[1] for uv in pts]
+    return (min(us), min(vs)), (max(us), max(vs))
+
+
+def _set_fbx_uv_bounds(info: FbxInfo, scene: _FbxScene) -> None:
+    info.has_uv0 = bool(scene.slot_uv0s)
+    flat_uv0: List[Tuple[float, float]] = []
+    for s_idx, pts in scene.slot_uv0s.items():
+        if pts:
+            info.uv0_bounds_by_slot[s_idx] = _uv_bounds(pts)
+            flat_uv0.extend(pts)
+    if flat_uv0:
+        info.uv_min, info.uv_max = _uv_bounds(flat_uv0)
+    if scene.uv1s:
+        info.has_uv1 = True
+        info.uv1_min, info.uv1_max = _uv_bounds(scene.uv1s)
 
 
 def inspect_fbx(path: Path) -> FbxInfo:
@@ -2143,105 +2393,25 @@ def inspect_fbx(path: Path) -> FbxInfo:
     except Exception as exc:
         return FbxInfo(valid=False, is_binary=True, version=version, error=f"Failed parsing FBX binary tree: {exc}")
 
-    # Extract GlobalSettings
-    for node in top_nodes:
-        if node.name == "GlobalSettings":
-            for child in node.children:
-                if child.name == "Properties70":
-                    for pnode in child.children:
-                        if pnode.name == "P" and len(pnode.props) >= 5:
-                            pname = str(pnode.props[0])
-                            if pname == "UnitScaleFactor":
-                                try:
-                                    info.unit_scale_factor = float(pnode.props[4])
-                                except (TypeError, ValueError):
-                                    pass
-                            elif pname == "UpAxis":
-                                try:
-                                    info.up_axis = int(pnode.props[4])
-                                except (TypeError, ValueError):
-                                    pass
-
+    _read_fbx_global_settings(top_nodes, info)
     scale_to_m = info.unit_scale_factor / 100.0 if info.unit_scale_factor > 0 else 1.0
-    all_verts: List[Tuple[float, float, float]] = []
-    all_slot_uv0s: Dict[int, List[Tuple[float, float]]] = {}
-    all_uv1s: List[Tuple[float, float]] = []
-    all_normals: List[Tuple[float, float, float]] = []
-    render_model_ids: Set[int] = set()
+    scene = _FbxScene()
+    for obj in _fbx_children(top_nodes, "Objects"):
+        if obj.name == "Geometry" and any(isinstance(p, str) and "Mesh" in p for p in obj.props):
+            _read_fbx_mesh(obj, scale_to_m, info, scene)
+        elif obj.name == "Material":
+            info.material_count += 1
+        elif obj.name in _FBX_RIG_OBJECTS:
+            info.has_rig_or_anim = True
+        elif obj.name in ("Model", "NodeAttribute"):
+            _read_fbx_model(obj, info, scene)
 
-    for node in top_nodes:
-        if node.name != "Objects":
-            continue
-        for obj in node.children:
-            if obj.name == "Geometry" and any(isinstance(p, str) and "Mesh" in p for p in obj.props):
-                geom_name = next((p for p in obj.props if isinstance(p, str) and p != "Mesh"), "")
-                geom_base = geom_name.split("\x00", 1)[0].strip()
-                if re.match(r"^(?:UCX|UBX|UCP|USP)_", geom_base, re.IGNORECASE):
-                    continue
-                info.mesh_count += 1
-                slot_uv0s, uv1_pairs = _parse_fbx_geometry(obj, scale_to_m, info, all_verts, all_normals)
-                for s_idx, pts in slot_uv0s.items():
-                    all_slot_uv0s.setdefault(s_idx, []).extend(pts)
-                all_uv1s.extend(uv1_pairs)
-            elif obj.name == "Material":
-                info.material_count += 1
-            elif obj.name in ("Deformer", "AnimationStack", "AnimationLayer", "AnimationCurve", "AnimationCurveNode"):
-                info.has_rig_or_anim = True
-            elif obj.name in ("Model", "NodeAttribute"):
-                if obj.name == "Model" and obj.props and isinstance(obj.props[0], int):
-                    m_name = next((p for p in obj.props if isinstance(p, str)), "")
-                    if not re.match(r"^(?:UCX|UBX|UCP|USP)_", m_name.split("\x00", 1)[0].strip(), re.IGNORECASE):
-                        render_model_ids.add(int(obj.props[0]))
-                p_joined = " ".join(str(p) for p in obj.props)
-                if re.search(r"\bCamera\b", p_joined):
-                    info.has_camera = True
-                if re.search(r"\bLight\b", p_joined):
-                    info.has_light = True
-                if re.search(r"\b(?:LimbNode|Skeleton)\b", p_joined):
-                    info.has_rig_or_anim = True
-
-    info.material_names = _resolve_fbx_material_names(top_nodes, render_model_ids)
-
-    if all_verts:
-        if any(not (math.isfinite(v[0]) and math.isfinite(v[1]) and math.isfinite(v[2])) for v in all_verts):
-            info.has_nonfinite_verts = True
-        else:
-            up = info.up_axis if info.up_axis in (0, 1, 2) else 1
-            horiz = [a for a in (0, 1, 2) if a != up]
-            xs = [v[0] for v in all_verts]
-            ys = [v[1] for v in all_verts]
-            zs = [v[2] for v in all_verts]
-            ups = [v[up] for v in all_verts]
-            radii = [math.hypot(v[horiz[0]], v[horiz[1]]) for v in all_verts]
-            info.bbox_min_m = (min(xs), min(ys), min(zs))
-            info.bbox_max_m = (max(xs), max(ys), max(zs))
-            info.min_up_m = min(ups)
-            info.max_up_m = max(ups)
-            info.max_radius_m = max(radii)
-    if all_normals:
-        up = info.up_axis if info.up_axis in (0, 1, 2) else 1
-        info.mean_normal_up = sum(n[up] for n in all_normals) / len(all_normals)
-    if all_slot_uv0s:
-        info.has_uv0 = True
-        flat_uv0: List[Tuple[float, float]] = []
-        for s_idx, pts in all_slot_uv0s.items():
-            if not pts:
-                continue
-            us = [uv[0] for uv in pts]
-            vs = [uv[1] for uv in pts]
-            info.uv0_bounds_by_slot[s_idx] = ((min(us), min(vs)), (max(us), max(vs)))
-            flat_uv0.extend(pts)
-        if flat_uv0:
-            us = [uv[0] for uv in flat_uv0]
-            vs = [uv[1] for uv in flat_uv0]
-            info.uv_min = (min(us), min(vs))
-            info.uv_max = (max(us), max(vs))
-    if all_uv1s:
-        info.has_uv1 = True
-        u1s = [uv[0] for uv in all_uv1s]
-        v1s = [uv[1] for uv in all_uv1s]
-        info.uv1_min = (min(u1s), min(v1s))
-        info.uv1_max = (max(u1s), max(v1s))
+    info.material_names = _resolve_fbx_material_names(top_nodes, scene.model_ids)
+    up = info.up_axis if info.up_axis in (0, 1, 2) else 1
+    _set_fbx_vertex_bounds(info, scene.verts, up)
+    if scene.normals:
+        info.mean_normal_up = sum(n[up] for n in scene.normals) / len(scene.normals)
+    _set_fbx_uv_bounds(info, scene)
 
     info.valid = True
     return info
@@ -2260,6 +2430,46 @@ class FontInfo:
             if not any(a <= cp <= b for a, b in self.intervals):
                 missing.append(cp)
         return missing
+
+
+def _read_cmap_format4(data: bytes, sub_off: int) -> List[Tuple[int, int]]:
+    seg_count = struct.unpack_from(">H", data, sub_off + 6)[0] // 2
+    end_pos = sub_off + 14
+    start_pos = end_pos + seg_count * 2 + 2
+    if start_pos + seg_count * 2 > len(data):
+        return []
+    ends = struct.unpack_from(f">{seg_count}H", data, end_pos)
+    starts = struct.unpack_from(f">{seg_count}H", data, start_pos)
+    return [(s, e) for s, e in zip(starts, ends) if not (s == 0xFFFF and e == 0xFFFF)]
+
+
+def _read_cmap_format12(data: bytes, sub_off: int) -> List[Tuple[int, int]]:
+    num_groups = struct.unpack_from(">I", data, sub_off + 12)[0]
+    grp_off = sub_off + 16
+    in_file = min(num_groups, (len(data) - grp_off) // 12)
+    groups = (struct.unpack_from(">III", data, grp_off + g * 12) for g in range(in_file))
+    return [(s_cp, e_cp) for s_cp, e_cp, _ in groups]
+
+
+def _read_cmap_intervals(data: bytes, cmap_off: int) -> List[Tuple[int, int]]:
+    """Return the codepoint ranges of every format 4 and format 12 `cmap` subtable."""
+    intervals: List[Tuple[int, int]] = []
+    if cmap_off + 4 > len(data):
+        return intervals
+    num_sub = struct.unpack_from(">HH", data, cmap_off)[1]
+    for i in range(num_sub):
+        rec_off = cmap_off + 4 + i * 8
+        if rec_off + 8 > len(data):
+            break
+        sub_off = cmap_off + struct.unpack_from(">HHI", data, rec_off)[2]
+        if sub_off + 4 > len(data):
+            continue
+        fmt = struct.unpack_from(">H", data, sub_off)[0]
+        if fmt == 4 and sub_off + 14 <= len(data):
+            intervals.extend(_read_cmap_format4(data, sub_off))
+        elif fmt == 12 and sub_off + 16 <= len(data):
+            intervals.extend(_read_cmap_format12(data, sub_off))
+    return intervals
 
 
 def inspect_font(path: Path) -> FontInfo:
@@ -2283,45 +2493,8 @@ def inspect_font(path: Path) -> FontInfo:
         tag, _, offset, length = struct.unpack_from(">4sIII", data, 12 + i * 16)
         tables[tag] = (offset, length)
 
-    is_variable = b"fvar" in tables
-    intervals: List[Tuple[int, int]] = []
-
-    if b"cmap" in tables:
-        cmap_off, cmap_len = tables[b"cmap"]
-        if cmap_off + 4 <= len(data):
-            _, num_sub = struct.unpack_from(">HH", data, cmap_off)
-            for i in range(num_sub):
-                rec_off = cmap_off + 4 + i * 8
-                if rec_off + 8 > len(data):
-                    break
-                _, _, sub_rel = struct.unpack_from(">HHI", data, rec_off)
-                sub_off = cmap_off + sub_rel
-                if sub_off + 4 > len(data):
-                    continue
-                fmt = struct.unpack_from(">H", data, sub_off)[0]
-                if fmt == 4 and sub_off + 14 <= len(data):
-                    seg_count_x2 = struct.unpack_from(">H", data, sub_off + 6)[0]
-                    seg_count = seg_count_x2 // 2
-                    end_pos = sub_off + 14
-                    start_pos = end_pos + seg_count * 2 + 2
-                    if start_pos + seg_count * 2 <= len(data):
-                        ends = struct.unpack_from(f">{seg_count}H", data, end_pos)
-                        starts = struct.unpack_from(f">{seg_count}H", data, start_pos)
-                        for s, e in zip(starts, ends):
-                            if s == 0xFFFF and e == 0xFFFF:
-                                continue
-                            intervals.append((s, e))
-                elif fmt == 12 and sub_off + 16 <= len(data):
-                    num_groups = struct.unpack_from(">I", data, sub_off + 12)[0]
-                    grp_off = sub_off + 16
-                    for g in range(num_groups):
-                        if grp_off + 12 > len(data):
-                            break
-                        s_cp, e_cp, _ = struct.unpack_from(">III", data, grp_off)
-                        grp_off += 12
-                        intervals.append((s_cp, e_cp))
-
-    return FontInfo(valid=True, is_variable=is_variable, intervals=intervals)
+    intervals = _read_cmap_intervals(data, tables[b"cmap"][0]) if b"cmap" in tables else []
+    return FontInfo(valid=True, is_variable=b"fvar" in tables, intervals=intervals)
 
 
 # ---------------------------------------------------------------------------
@@ -2422,6 +2595,240 @@ def compute_alpha_fill_and_sky_gap(alpha_rows: Sequence[bytes], width: int, heig
     return opaque_fill_pct, sky_gap_pct
 
 
+@dataclass
+class _PixelCheck:
+    """Decoded pixels of one texture plus where its AQ-4 findings go."""
+
+    report: GateReport
+    d: ArtDeliverable
+    rule: TextureRule
+    rows: List[bytearray]
+    width: int
+    height: int
+    bpp: int
+    alpha_rows: List[bytes] = field(default_factory=list)
+    min_alpha: int = 255
+    max_alpha: int = 255
+    fails: int = 0
+    warnings: int = 0
+
+    def fail(self, message: str, remediation: str) -> None:
+        self.fails += 1
+        self.report.add_finding("AQ-4", "HIGH", self.d.rel_path, f"`{self.d.art_id}` {message}", remediation)
+
+    def warn(self, message: str, remediation: str) -> None:
+        self.warnings += 1
+        self.report.add_finding("AQ-4", "MEDIUM", self.d.rel_path, f"`{self.d.art_id}` {message}", remediation)
+
+
+def _mismatched_row_pixels(px: _PixelCheck, row: bytearray, want_hex: str) -> List[Tuple[int, int, int]]:
+    exp_rgb = tuple(int(want_hex[i : i + 2], 16) for i in (0, 2, 4))
+    colors = ((row[p], row[p + 1], row[p + 2]) for p in range(0, px.width * px.bpp, px.bpp))
+    return [rgb for rgb in colors if rgb != exp_rgb]
+
+
+def _check_exact_edge_rows(px: _PixelCheck) -> None:
+    bottom_hex, top_hex = px.rule.exact_bottom_hex, px.rule.exact_top_hex
+    if bottom_hex is not None:
+        bad = _mismatched_row_pixels(px, px.rows[px.height - 1], bottom_hex)
+        if bad:
+            first_got = "#{:02X}{:02X}{:02X}".format(*bad[0])
+            px.fail(
+                f"bottom row has {len(bad)}/{px.width} pixel(s) not matching `#{bottom_hex}` (e.g. `{first_got}`).",
+                f"Set every pixel on the bottom row of `{px.d.filename}` to `#{bottom_hex}`.",
+            )
+    if top_hex is not None:
+        bad = _mismatched_row_pixels(px, px.rows[0], top_hex)
+        if bad:
+            px.fail(
+                f"top row has {len(bad)}/{px.width} pixel(s) not matching `#{top_hex}`.",
+                f"Set every pixel on the top row of `{px.d.filename}` to `#{top_hex}`.",
+            )
+
+
+def _check_alpha_presence(px: _PixelCheck) -> None:
+    if px.max_alpha == 0:
+        px.fail(
+            "RGBA texture is completely transparent (all alpha values are 0).",
+            f"Export `{px.d.filename}` with visible content in the alpha channel.",
+        )
+    elif px.rule.require_alpha_variation and px.min_alpha == 255:
+        px.fail(
+            "requires alpha transparency/cutout, but every pixel has alpha 255 (fully opaque).",
+            f"Author the contracted alpha channel in `{px.d.filename}`.",
+        )
+
+
+def _check_botanical_fill(px: _PixelCheck) -> None:
+    lo, hi, min_gap = px.rule.opaque_fill_min_pct, px.rule.opaque_fill_max_pct, px.rule.min_sky_gap_pct
+    if (lo is None or hi is None) and min_gap is None:
+        return
+    fill_pct, sky_gap_pct = compute_alpha_fill_and_sky_gap(px.alpha_rows, px.width, px.height)
+    if lo is not None and hi is not None and (fill_pct < lo - 1e-6 or fill_pct > hi + 1e-6):
+        px.fail(
+            f"botanical opaque fill {fill_pct:.1f}% is outside airy window [{lo:g}%, {hi:g}%].",
+            f"Adjust `{px.d.filename}` silhouette density into [{lo:g}%, {hi:g}%].",
+        )
+    if min_gap is not None and sky_gap_pct < min_gap - 1e-6:
+        px.fail(
+            f"botanical interior sky-gap perforations {sky_gap_pct:.1f}% < {min_gap:g}% minimum.",
+            f"Preserve open interior sky-gap perforations (>= {min_gap:g}%) in `{px.d.filename}`.",
+        )
+
+
+def _check_top_band(px: _PixelCheck) -> None:
+    pct = px.rule.top_transparent_pct
+    if pct is None:
+        return
+    band_rows = int(math.floor(px.height * (pct / 100.0)))
+    non_zero = sum(px.width - px.alpha_rows[y].count(0) for y in range(band_rows))
+    if non_zero:
+        px.fail(
+            f"top {pct:g}% band ({band_rows} rows) contains {non_zero} non-transparent pixel(s).",
+            f"Keep the top {pct:g}% of `{px.d.filename}` at alpha 0.",
+        )
+
+
+def _check_side_fade(px: _PixelCheck) -> None:
+    pct, width_px = px.rule.outer_lr_fade_pct, px.rule.outer_lr_fade_px
+    if pct is None and width_px is None:
+        return
+    fade_desc = f"{pct:g}%" if pct is not None else f"{width_px} px"
+    edge_non_zero = sum((ar[0] != 0) + (ar[-1] != 0) for ar in px.alpha_rows)
+    if edge_non_zero:
+        px.fail(
+            f"left/right outer edges contain {edge_non_zero} non-zero alpha pixel(s) (must fade to alpha 0).",
+            f"Fade the outer {fade_desc} on both left and right edges to alpha 0.",
+        )
+
+
+def _check_ring(px: _PixelCheck) -> None:
+    inner, outer = px.rule.ring_inner_transparent_pct, px.rule.ring_outer_transparent_pct
+    if inner is None or outer is None:
+        return
+    cx = px.width / 2.0
+    cy = px.height / 2.0
+    r_in = (inner / 100.0) * px.width
+    r_out = (outer / 100.0) * px.width
+    v_scale = px.rule.ring_vertical_scale or 1.0  # < 1 for a ring seen obliquely (an ellipse)
+    bad_ring = 0
+    for y, ar in enumerate(px.alpha_rows):
+        if max(ar) == 0:
+            continue
+        dy = ((y + 0.5) - cy) / v_scale
+        for x, alpha in enumerate(ar):
+            if alpha != 0 and not r_in <= math.hypot((x + 0.5) - cx, dy) <= r_out:
+                bad_ring += 1
+    if bad_ring:
+        px.fail(
+            f"radial foam ring has {bad_ring} non-transparent pixel(s) inside {inner:g}% or outside {outer:g}% width radius.",
+            "Clear alpha to 0 inside the inner radius and outside the outer radius.",
+        )
+
+
+def _check_margin(px: _PixelCheck) -> None:
+    margin = px.rule.margin_px
+    if not margin:
+        return
+    w, h = px.width, px.height
+    m = min(margin, w // 2, h // 2)
+    bad_margin = 0
+    for y, ar in enumerate(px.alpha_rows):
+        if y < m or y >= h - m:
+            bad_margin += w - ar.count(0)
+        else:
+            bad_margin += (m - ar[:m].count(0)) + (m - ar[w - m :].count(0))
+    if bad_margin:
+        px.fail(
+            f"outer {margin} px of the canvas contains {bad_margin} non-transparent pixel(s).",
+            f"Keep the outer {margin} px of `{px.d.filename}` at alpha 0.",
+        )
+
+
+def _check_alpha_ceiling(px: _PixelCheck) -> None:
+    ceiling = px.rule.max_alpha
+    if ceiling is not None and px.max_alpha > int(math.ceil(ceiling * 255.0)):
+        px.fail(
+            f"maximum alpha is {px.max_alpha / 255.0:.2f} (contract allows at most {ceiling:.2f}).",
+            f"Lower the opacity of `{px.d.filename}` to at most {ceiling:.2f} everywhere.",
+        )
+
+
+def _check_sprite_pivot(px: _PixelCheck) -> None:
+    if px.rule.pivot_px is None:
+        return
+    pivot_x, pivot_y = px.rule.pivot_px
+    w, h = px.width, px.height
+    if not (0 <= pivot_x <= w and 0 <= pivot_y <= h):
+        px.fail(
+            f"contract pivot ({pivot_x}, {pivot_y}) lies outside the {w}x{h} canvas.",
+            "Correct the pivot or canvas size in the art contract.",
+        )
+        return
+    top_row = next((y for y, ar in enumerate(px.alpha_rows) if max(ar) >= OPAQUE_ALPHA), None)
+    _check_sprite_top(px, top_row, (pivot_x, pivot_y))
+    # The subject must stand on its pivot. Not checked for translucent sprites (shadows).
+    if px.rule.max_alpha is not None or top_row is None:
+        return
+    row_px = h - 1 - min(pivot_y, h - 1)  # image row (from the top) containing the pivot
+    r = PIVOT_CONTACT_RADIUS_PX
+    x0, x1 = max(0, pivot_x - r), min(w, pivot_x + r + 1)
+    if not any(max(ar[x0:x1]) >= OPAQUE_ALPHA for ar in px.alpha_rows[max(0, row_px - r) : row_px + r + 1]):
+        px.warn(
+            f"has no opaque pixel within {r} px of its pivot ({pivot_x}, {pivot_y}).",
+            f"Place the subject's ground-contact centre on the pivot in `{px.d.filename}`.",
+        )
+
+
+def _check_sprite_top(px: _PixelCheck, top_row: Optional[int], pivot: Tuple[int, int]) -> None:
+    lo, hi = px.rule.top_px_min, px.rule.top_px_max
+    if lo is None or hi is None:
+        return
+    if top_row is None:
+        px.fail(
+            "sprite has no opaque pixels (alpha >= 0.5), so its height cannot be measured.",
+            f"Paint `{px.d.filename}` with an opaque subject on a transparent background.",
+        )
+        return
+    top_px = (px.height - top_row) - pivot[1]
+    if not lo <= top_px <= hi:
+        px.fail(
+            f"highest opaque pixel is {top_px} px above the pivot row (contract requires {lo}-{hi} px).",
+            f"Repaint or reposition `{px.d.filename}` so the subject's top lies "
+            f"{lo}-{hi} px above the pivot at ({pivot[0]}, {pivot[1]}).",
+        )
+
+
+def _check_seams(px: _PixelCheck) -> None:
+    """Seamless edge continuity (MEDIUM warning)."""
+    seams = (
+        (px.rule.seamless_4way or px.rule.seamless_lr, True, "left-right", "left and right"),
+        (px.rule.seamless_4way, False, "top-bottom", "top and bottom"),
+    )
+    for required, vertical_seam, name, edges in seams:
+        if not required:
+            continue
+        edge, interior = _mean_edge_diff(px.rows, px.bpp, vertical_seam=vertical_seam)
+        if edge > 64.0 and edge > (2.5 * interior + 24.0):
+            px.warn(
+                f"{name} seam discontinuity detected (edge mean diff={edge:.1f} vs interior={interior:.1f}).",
+                f"Make `{px.d.filename}` tile cleanly across its {edges} edges.",
+            )
+
+
+# Alpha rules in reporting order.
+_ALPHA_CHECKS: Tuple[Callable[[_PixelCheck], None], ...] = (
+    _check_alpha_presence,
+    _check_botanical_fill,
+    _check_top_band,
+    _check_side_fade,
+    _check_ring,
+    _check_margin,
+    _check_alpha_ceiling,
+    _check_sprite_pivot,
+)
+
+
 def _check_texture_pixels(
     report: GateReport,
     d: ArtDeliverable,
@@ -2430,280 +2837,18 @@ def _check_texture_pixels(
     """Return (aq4_failures, aq4_seam_warnings)."""
     rule = d.texture_rule
     assert rule is not None
-    rows = png.rows
-    if rows is None or not rows:
+    if not png.rows:
         return 0, 0
-    w, h = png.width, png.height
-    bpp = 4 if png.color_type == 6 else 3
-    aq4_fail = 0
-    aq4_warn = 0
-
-    # Exact bottom/top row hex check
-    if rule.exact_bottom_hex is not None:
-        exp_rgb = tuple(int(rule.exact_bottom_hex[i : i + 2], 16) for i in (0, 2, 4))
-        bot = rows[h - 1]
-        bad_px = 0
-        first_got: Optional[str] = None
-        for x in range(w):
-            p = x * bpp
-            rgb = (bot[p], bot[p + 1], bot[p + 2])
-            if rgb != exp_rgb:
-                bad_px += 1
-                if first_got is None:
-                    first_got = f"#{rgb[0]:02X}{rgb[1]:02X}{rgb[2]:02X}"
-        if bad_px:
-            aq4_fail += 1
-            report.add_finding(
-                "AQ-4",
-                "HIGH",
-                d.rel_path,
-                f"`{d.art_id}` bottom row has {bad_px}/{w} pixel(s) not matching `#{rule.exact_bottom_hex}` (e.g. `{first_got}`).",
-                f"Set every pixel on the bottom row of `{d.filename}` to `#{rule.exact_bottom_hex}`.",
-            )
-
-    if rule.exact_top_hex is not None:
-        exp_rgb = tuple(int(rule.exact_top_hex[i : i + 2], 16) for i in (0, 2, 4))
-        top = rows[0]
-        bad_px = sum(
-            1 for x in range(w) if (top[x * bpp], top[x * bpp + 1], top[x * bpp + 2]) != exp_rgb
-        )
-        if bad_px:
-            aq4_fail += 1
-            report.add_finding(
-                "AQ-4",
-                "HIGH",
-                d.rel_path,
-                f"`{d.art_id}` top row has {bad_px}/{w} pixel(s) not matching `#{rule.exact_top_hex}`.",
-                f"Set every pixel on the top row of `{d.filename}` to `#{rule.exact_top_hex}`.",
-            )
-
-    # Alpha checks
-    if bpp == 4:
-        alpha_rows = [bytes(row[3::4]) for row in rows]
-        min_a = min(min(ar) for ar in alpha_rows)
-        max_a = max(max(ar) for ar in alpha_rows)
-
-        if max_a == 0:
-            aq4_fail += 1
-            report.add_finding(
-                "AQ-4",
-                "HIGH",
-                d.rel_path,
-                f"`{d.art_id}` RGBA texture is completely transparent (all alpha values are 0).",
-                f"Export `{d.filename}` with visible content in the alpha channel.",
-            )
-        elif rule.require_alpha_variation and min_a == 255:
-            aq4_fail += 1
-            report.add_finding(
-                "AQ-4",
-                "HIGH",
-                d.rel_path,
-                f"`{d.art_id}` requires alpha transparency/cutout, but every pixel has alpha 255 (fully opaque).",
-                f"Author the contracted alpha channel in `{d.filename}`.",
-            )
-
-        if (
-            rule.opaque_fill_min_pct is not None and rule.opaque_fill_max_pct is not None
-        ) or rule.min_sky_gap_pct is not None:
-            fill_pct, sky_gap_pct = compute_alpha_fill_and_sky_gap(alpha_rows, w, h)
-            if rule.opaque_fill_min_pct is not None and rule.opaque_fill_max_pct is not None:
-                if fill_pct < rule.opaque_fill_min_pct - 1e-6 or fill_pct > rule.opaque_fill_max_pct + 1e-6:
-                    aq4_fail += 1
-                    report.add_finding(
-                        "AQ-4",
-                        "HIGH",
-                        d.rel_path,
-                        f"`{d.art_id}` botanical opaque fill {fill_pct:.1f}% is outside airy window [{rule.opaque_fill_min_pct:g}%, {rule.opaque_fill_max_pct:g}%].",
-                        f"Adjust `{d.filename}` silhouette density into [{rule.opaque_fill_min_pct:g}%, {rule.opaque_fill_max_pct:g}%].",
-                    )
-            if rule.min_sky_gap_pct is not None and sky_gap_pct < rule.min_sky_gap_pct - 1e-6:
-                aq4_fail += 1
-                report.add_finding(
-                    "AQ-4",
-                    "HIGH",
-                    d.rel_path,
-                    f"`{d.art_id}` botanical interior sky-gap perforations {sky_gap_pct:.1f}% < {rule.min_sky_gap_pct:g}% minimum.",
-                    f"Preserve open interior sky-gap perforations (>= {rule.min_sky_gap_pct:g}%) in `{d.filename}`.",
-                )
-
-        if rule.top_transparent_pct is not None:
-            band_rows = int(math.floor(h * (rule.top_transparent_pct / 100.0)))
-            non_zero = 0
-            for y in range(band_rows):
-                row = rows[y]
-                for x in range(w):
-                    if row[x * 4 + 3] != 0:
-                        non_zero += 1
-            if non_zero:
-                aq4_fail += 1
-                report.add_finding(
-                    "AQ-4",
-                    "HIGH",
-                    d.rel_path,
-                    f"`{d.art_id}` top {rule.top_transparent_pct:g}% band ({band_rows} rows) contains {non_zero} non-transparent pixel(s).",
-                    f"Keep the top {rule.top_transparent_pct:g}% of `{d.filename}` at alpha 0.",
-                )
-
-        if rule.outer_lr_fade_pct is not None or rule.outer_lr_fade_px is not None:
-            fade_desc = (
-                f"{rule.outer_lr_fade_pct:g}%" if rule.outer_lr_fade_pct is not None else f"{rule.outer_lr_fade_px} px"
-            )
-            edge_non_zero = 0
-            for y in range(h):
-                row = rows[y]
-                if row[3] != 0:
-                    edge_non_zero += 1
-                if row[(w - 1) * 4 + 3] != 0:
-                    edge_non_zero += 1
-            if edge_non_zero:
-                aq4_fail += 1
-                report.add_finding(
-                    "AQ-4",
-                    "HIGH",
-                    d.rel_path,
-                    f"`{d.art_id}` left/right outer edges contain {edge_non_zero} non-zero alpha pixel(s) (must fade to alpha 0).",
-                    f"Fade the outer {fade_desc} on both left and right edges to alpha 0.",
-                )
-
-        if rule.ring_inner_transparent_pct is not None and rule.ring_outer_transparent_pct is not None:
-            cx = w / 2.0
-            cy = h / 2.0
-            r_in = (rule.ring_inner_transparent_pct / 100.0) * w
-            r_out = (rule.ring_outer_transparent_pct / 100.0) * w
-            v_scale = rule.ring_vertical_scale or 1.0  # < 1 for a ring seen obliquely (an ellipse)
-            bad_ring = 0
-            for y in range(h):
-                row = rows[y]
-                if max(alpha_rows[y]) == 0:
-                    continue
-                dy = ((y + 0.5) - cy) / v_scale
-                for x in range(w):
-                    dx = (x + 0.5) - cx
-                    dist = math.hypot(dx, dy)
-                    if (dist < r_in or dist > r_out) and row[x * 4 + 3] != 0:
-                        bad_ring += 1
-            if bad_ring:
-                aq4_fail += 1
-                report.add_finding(
-                    "AQ-4",
-                    "HIGH",
-                    d.rel_path,
-                    f"`{d.art_id}` radial foam ring has {bad_ring} non-transparent pixel(s) inside {rule.ring_inner_transparent_pct:g}% or outside {rule.ring_outer_transparent_pct:g}% width radius.",
-                    "Clear alpha to 0 inside the inner radius and outside the outer radius.",
-                )
-
-        # ---- 2D sprite rules: transparent margin, alpha ceiling, pivot contact, and "Top" range
-        if rule.margin_px:
-            m = min(rule.margin_px, w // 2, h // 2)
-            bad_margin = 0
-            for y in range(h):
-                ar = alpha_rows[y]
-                if y < m or y >= h - m:
-                    bad_margin += w - ar.count(0)
-                else:
-                    bad_margin += (m - ar[:m].count(0)) + (m - ar[w - m :].count(0))
-            if bad_margin:
-                aq4_fail += 1
-                report.add_finding(
-                    "AQ-4",
-                    "HIGH",
-                    d.rel_path,
-                    f"`{d.art_id}` outer {rule.margin_px} px of the canvas contains {bad_margin} non-transparent pixel(s).",
-                    f"Keep the outer {rule.margin_px} px of `{d.filename}` at alpha 0.",
-                )
-
-        if rule.max_alpha is not None:
-            limit = int(math.ceil(rule.max_alpha * 255.0))
-            if max_a > limit:
-                aq4_fail += 1
-                report.add_finding(
-                    "AQ-4",
-                    "HIGH",
-                    d.rel_path,
-                    f"`{d.art_id}` maximum alpha is {max_a / 255.0:.2f} (contract allows at most {rule.max_alpha:.2f}).",
-                    f"Lower the opacity of `{d.filename}` to at most {rule.max_alpha:.2f} everywhere.",
-                )
-
-        if rule.pivot_px is not None:
-            px, py = rule.pivot_px
-            if not (0 <= px <= w and 0 <= py <= h):
-                aq4_fail += 1
-                report.add_finding(
-                    "AQ-4",
-                    "HIGH",
-                    d.rel_path,
-                    f"`{d.art_id}` contract pivot ({px}, {py}) lies outside the {w}x{h} canvas.",
-                    "Correct the pivot or canvas size in the art contract.",
-                )
-            else:
-                top_row = next((y for y in range(h) if max(alpha_rows[y]) >= OPAQUE_ALPHA), None)
-                if rule.top_px_min is not None and rule.top_px_max is not None:
-                    if top_row is None:
-                        aq4_fail += 1
-                        report.add_finding(
-                            "AQ-4",
-                            "HIGH",
-                            d.rel_path,
-                            f"`{d.art_id}` sprite has no opaque pixels (alpha >= 0.5), so its height cannot be measured.",
-                            f"Paint `{d.filename}` with an opaque subject on a transparent background.",
-                        )
-                    else:
-                        top_px = (h - top_row) - py
-                        if not (rule.top_px_min <= top_px <= rule.top_px_max):
-                            aq4_fail += 1
-                            report.add_finding(
-                                "AQ-4",
-                                "HIGH",
-                                d.rel_path,
-                                f"`{d.art_id}` highest opaque pixel is {top_px} px above the pivot row "
-                                f"(contract requires {rule.top_px_min}-{rule.top_px_max} px).",
-                                f"Repaint or reposition `{d.filename}` so the subject's top lies "
-                                f"{rule.top_px_min}-{rule.top_px_max} px above the pivot at ({px}, {py}).",
-                            )
-                # The subject must stand on its pivot. Not checked for translucent sprites (shadows).
-                if rule.max_alpha is None and top_row is not None:
-                    row_px = h - 1 - min(py, h - 1)  # image row (from the top) containing the pivot
-                    r = PIVOT_CONTACT_RADIUS_PX
-                    x0, x1 = max(0, px - r), min(w, px + r + 1)
-                    touches = any(
-                        max(alpha_rows[y][x0:x1]) >= OPAQUE_ALPHA
-                        for y in range(max(0, row_px - r), min(h, row_px + r + 1))
-                    )
-                    if not touches:
-                        aq4_warn += 1
-                        report.add_finding(
-                            "AQ-4",
-                            "MEDIUM",
-                            d.rel_path,
-                            f"`{d.art_id}` has no opaque pixel within {r} px of its pivot ({px}, {py}).",
-                            f"Place the subject's ground-contact centre on the pivot in `{d.filename}`.",
-                        )
-
-    # Seamless edge continuity check (MEDIUM warning)
-    if rule.seamless_4way or rule.seamless_lr:
-        lr_edge, lr_int = _mean_edge_diff(rows, bpp, vertical_seam=True)
-        if lr_edge > 64.0 and lr_edge > (2.5 * lr_int + 24.0):
-            aq4_warn += 1
-            report.add_finding(
-                "AQ-4",
-                "MEDIUM",
-                d.rel_path,
-                f"`{d.art_id}` left-right seam discontinuity detected (edge mean diff={lr_edge:.1f} vs interior={lr_int:.1f}).",
-                f"Make `{d.filename}` tile cleanly across its left and right edges.",
-            )
-    if rule.seamless_4way:
-        tb_edge, tb_int = _mean_edge_diff(rows, bpp, vertical_seam=False)
-        if tb_edge > 64.0 and tb_edge > (2.5 * tb_int + 24.0):
-            aq4_warn += 1
-            report.add_finding(
-                "AQ-4",
-                "MEDIUM",
-                d.rel_path,
-                f"`{d.art_id}` top-bottom seam discontinuity detected (edge mean diff={tb_edge:.1f} vs interior={tb_int:.1f}).",
-                f"Make `{d.filename}` tile cleanly across its top and bottom edges.",
-            )
-
-    return aq4_fail, aq4_warn
+    px = _PixelCheck(report, d, rule, png.rows, png.width, png.height, 4 if png.color_type == 6 else 3)
+    _check_exact_edge_rows(px)
+    if px.bpp == 4:
+        px.alpha_rows = [bytes(row[3::4]) for row in px.rows]
+        px.min_alpha = min(min(ar) for ar in px.alpha_rows)
+        px.max_alpha = max(max(ar) for ar in px.alpha_rows)
+        for check in _ALPHA_CHECKS:
+            check(px)
+    _check_seams(px)
+    return px.fails, px.warnings
 
 
 # ---------------------------------------------------------------------------
@@ -3000,6 +3145,652 @@ def _check_fbx_uv_rules(report: GateReport, d: ArtDeliverable, m_rule: ModelRule
     return fails
 
 
+_FOLIAGE_PATH_RE = re.compile(
+    r"(?:^|/|_)(?:foliage|tree|pine|bamboo|groundcover|grass|bush|shrub|fern|reed|leaf|leaves)(?:$|/|_|[0-9])",
+    re.IGNORECASE,
+)
+
+
+@dataclass
+class _ArtGateRun:
+    """State shared by the AQ-2 .. AQ-8 checks of one gate run."""
+
+    report: GateReport
+    contract: ParsedArtContract
+    repo: Path
+    art_dir: Optional[Path]
+    deliverables: List[ArtDeliverable]
+    explicit_files: List[Path]
+    resolved_assets: Dict[str, Path] = field(default_factory=dict)
+    font_files_by_id: Dict[str, List[Path]] = field(default_factory=dict)
+    png_cache: Dict[str, PngInfo] = field(default_factory=dict)
+
+    def supplied(self, kind: str) -> List[ArtDeliverable]:
+        return [d for d in self.deliverables if d.kind == kind and d.rel_path in self.resolved_assets]
+
+
+@dataclass
+class _Tally:
+    """Adds one deliverable's findings under a check ID and counts the ones that fail the check."""
+
+    report: GateReport
+    check_id: str
+    fails: int = 0
+
+    def fail(self, d: ArtDeliverable, message: str, remediation: str, severity: str = "HIGH", location: str = "") -> None:
+        self.fails += 1
+        self.report.add_finding(self.check_id, severity, location or d.rel_path, f"`{d.art_id}` {message}", remediation)
+
+    @property
+    def status(self) -> str:
+        return "PASS" if self.fails == 0 else "FAIL"
+
+
+def _is_art_file(path: Path) -> bool:
+    return path.suffix.lower() in (ALL_ART_EXTS | MODEL_SCAN_EXTS)
+
+
+def _rel_to(path: Path, root: Path) -> Optional[str]:
+    try:
+        return path.relative_to(root).as_posix()
+    except ValueError:
+        return None
+
+
+def _block_contract(report: GateReport, reason: str, evidence: str) -> None:
+    report.add_blocked(reason)
+    report.add_check("AQ-1", "Art delivery contract parsed", "BLOCKED", evidence)
+
+
+def _changed_art_paths(
+    report: GateReport, contract: ParsedArtContract, repo: Path, base: Optional[str], head: Optional[str]
+) -> List[str]:
+    """Return art files changed in the contract's trees. When empty, the report already says why."""
+    if not (base and head):
+        _block_contract(report, "Both --base and --head are required for git diff mode.", "Missing --base or --head")
+        return []
+    if not is_git_repo(repo):
+        _block_contract(report, f"Not a git repository: {repo}", f"Not a git repository: {repo}")
+        return []
+    if not git_rev_parse(repo, base) or not git_rev_parse(repo, head):
+        _block_contract(
+            report, f"Invalid git revision(s): base={base}, head={head}", f"Invalid git revision(s): {base}, {head}"
+        )
+        return []
+    changed = git_changed_files(repo, base, head)
+    if changed is None:
+        _block_contract(report, f"Failed to compute git diff {base}...{head}", f"Failed git diff {base}...{head}")
+        return []
+
+    rel_paths = [d.rel_path.strip("/") for d in contract.deliverables]
+    contract_roots = {rel.split("/", 1)[0] for rel in rel_paths if "/" in rel}
+    if not contract_roots and contract.base_dir:
+        contract_roots = {root for root in [contract.base_dir.strip("/").split("/", 1)[0]] if root}
+    changed_art = [
+        r
+        for r in changed
+        if (repo / r).is_file()
+        and _is_art_file(Path(r))
+        and (not contract_roots or Path(r).as_posix().lstrip("/").split("/", 1)[0] in contract_roots)
+    ]
+    if not changed_art:
+        report.notes.append(f"No contracted-tree art files changed in {base}...{head}.")
+        report.add_check("AQ-1", "Art delivery contract parsed", "SKIP", f"No art files changed in {base}...{head}")
+    return changed_art
+
+
+def _expand_explicit_paths(repo: Path, paths: Sequence[str]) -> List[Path]:
+    """Resolve explicit files, and every art file below explicit directories."""
+    files: List[Path] = []
+    for p_str in paths:
+        p = Path(p_str)
+        full_p = p if p.is_absolute() else (repo / p)
+        if full_p.is_file():
+            files.append(full_p.resolve())
+        elif full_p.is_dir():
+            for dirpath, _, filenames in os.walk(full_p):
+                found = (Path(dirpath) / fn for fn in sorted(filenames))
+                files.extend(fp.resolve() for fp in found if _is_art_file(fp))
+    return files
+
+
+def _select_deliverables(
+    contract: ParsedArtContract, repo: Path, art_ids: Optional[Sequence[str]], explicit_files: List[Path]
+) -> List[ArtDeliverable]:
+    """Filter the contract by --art-id and by the explicit (or git-diff) files."""
+    deliverables = list(contract.deliverables)
+    if art_ids:
+        wanted = {aid.strip().upper() for aid in art_ids if aid.strip()}
+        deliverables = [d for d in deliverables if d.art_id.upper() in wanted]
+    if not explicit_files:
+        return deliverables
+    root = repo.resolve()
+    rels = {_rel_to(fp, root) or fp.as_posix() for fp in explicit_files}
+    return [
+        d
+        for d in deliverables
+        if d.rel_path in rels
+        or (d.kind == "font" and any(r.startswith(d.rel_path.rstrip("/") + "/") for r in rels))
+    ]
+
+
+# ------------------------------------------------------------------
+# AQ-2: Supplied file presence, naming, path containment & uncontracted checks
+# ------------------------------------------------------------------
+
+def _check_supplied_fonts(run: _ArtGateRun, tally: _Tally, d: ArtDeliverable) -> None:
+    fdir = _resolve_supplied_path(run.repo, run.art_dir, d.rel_path)
+    if not fdir.is_dir():
+        tally.fail(
+            d,
+            f"font destination directory is missing: `{d.rel_path}`.",
+            f"Supply the contracted static `.ttf`/`.otf` font inside `{d.rel_path}`.",
+        )
+        return
+    found_fonts = sorted(fp for fp in fdir.iterdir() if fp.is_file() and fp.suffix.lower() in FONT_EXTS)
+    if not found_fonts:
+        tally.fail(
+            d,
+            f"has no `.ttf` or `.otf` font file in `{d.rel_path}`.",
+            f"Supply one static `.ttf` or `.otf` file in `{d.rel_path}`.",
+        )
+        return
+    if d.font_rule and d.font_rule.exact_count is not None and len(found_fonts) != d.font_rule.exact_count:
+        tally.fail(
+            d,
+            f"requires exactly {d.font_rule.exact_count} font file, found {len(found_fonts)}.",
+            f"Keep only the single contracted typeface file in `{d.rel_path}`.",
+        )
+    run.font_files_by_id[d.art_id] = found_fonts
+
+
+def _check_supplied_file(run: _ArtGateRun, tally: _Tally, d: ArtDeliverable, art_root: Path) -> None:
+    fpath = _resolve_supplied_path(run.repo, run.art_dir, d.rel_path)
+    if not fpath.is_file():
+        tally.fail(
+            d,
+            f"missing companion albedo `{d.rel_path}` for `{d.companion_of}`."
+            if d.companion_of
+            else f"missing contracted deliverable `{d.rel_path}`.",
+            f"Supply `{d.rel_path}` matching the contract.",
+        )
+    elif _rel_to(fpath.resolve(), art_root) is None:
+        tally.fail(
+            d,
+            "resolved path escapes repository/art root.",
+            "Keep all supplied art files strictly inside the repository art tree.",
+            severity="CRITICAL",
+        )
+    elif fpath.stat().st_size == 0:
+        tally.fail(
+            d,
+            f"supplied file `{d.filename}` is empty (0 bytes).",
+            f"Replace `{d.filename}` with a valid exported asset.",
+        )
+    else:
+        run.resolved_assets[d.rel_path] = fpath
+
+
+def _check_uncontracted_files(run: _ArtGateRun, tally: _Tally) -> None:
+    """Flag explicitly supplied art files that no deliverable names."""
+    root = run.repo.resolve()
+    contracted = {d.rel_path for d in run.contract.deliverables if d.kind != "font"}
+    font_dirs = {d.rel_path.rstrip("/") for d in run.contract.deliverables if d.kind == "font"}
+    for fp in run.explicit_files:
+        if run.contract.forbid_models and fp.suffix.lower() in MODEL_SCAN_EXTS:
+            continue  # reported under AQ-5
+        rel = _rel_to(fp, root) or fp.as_posix()
+        in_font_dir = fp.suffix.lower() in FONT_EXTS and any(rel.startswith(fd + "/") for fd in font_dirs)
+        if rel in contracted or in_font_dir:
+            continue
+        tally.fails += 1
+        run.report.add_finding(
+            "AQ-2",
+            "HIGH",
+            rel,
+            f"Supplied art file `{rel}` does not match any deliverable in the art contract.",
+            "Rename/move the file to its contracted path or remove the uncontracted asset.",
+        )
+
+
+def _check_supplied_files(run: _ArtGateRun) -> None:
+    tally = _Tally(run.report, "AQ-2")
+    art_root = (run.art_dir if run.art_dir is not None else run.repo).resolve()
+    for d in run.deliverables:
+        if d.kind == "font":
+            _check_supplied_fonts(run, tally, d)
+        else:
+            _check_supplied_file(run, tally, d, art_root)
+    _check_uncontracted_files(run, tally)
+    present = len(run.resolved_assets) + sum(len(v) for v in run.font_files_by_id.values())
+    run.report.add_check(
+        "AQ-2",
+        "Supplied file presence, naming, and path containment",
+        tally.status,
+        f"{present} present, {tally.fails} issue(s)",
+    )
+
+
+# ------------------------------------------------------------------
+# AQ-3 & AQ-4: Texture format, dimensions, channels, pixels, and seams
+# ------------------------------------------------------------------
+
+def _check_png_format(tally: _Tally, d: ArtDeliverable, rule: TextureRule, png: PngInfo) -> None:
+    has_size = rule.width is not None and rule.height is not None
+    if has_size and (png.width, png.height) != (rule.width, rule.height):
+        tally.fail(
+            d,
+            f"dimensions are {png.width}x{png.height} (contract requires {rule.width}x{rule.height}).",
+            f"Resize or re-export `{d.filename}` at exactly {rule.width}x{rule.height}.",
+        )
+    if rule.bit_depth is not None and png.bit_depth != rule.bit_depth:
+        tally.fail(
+            d,
+            f"bit depth is {png.bit_depth}-bit (contract requires {rule.bit_depth}-bit per channel).",
+            f"Export `{d.filename}` at {rule.bit_depth} bits per channel.",
+        )
+    if rule.channels is not None and png.channels != rule.channels:
+        tally.fail(
+            d,
+            f"channel format is `{png.channels}` (contract requires `{rule.channels}`).",
+            f"Re-export `{d.filename}` as `{rule.channels}` PNG.",
+        )
+    if rule.srgb and not png.has_srgb and png.gamma is not None and abs(png.gamma - 0.45455) > 0.05:
+        tally.report.add_finding(
+            "AQ-3",
+            "MEDIUM",
+            d.rel_path,
+            f"`{d.art_id}` PNG embeds non-sRGB gamma `{png.gamma:.5f}` without an `sRGB` chunk.",
+            f"Export `{d.filename}` in standard sRGB color space.",
+        )
+
+
+def _check_textures(run: _ArtGateRun) -> None:
+    format_check = "PNG validity, dimensions, bit depth, and channels"
+    pixel_check = "Pixel, alpha, sprite, and seamless texture contract rules"
+    textures = run.supplied("texture")
+    if not textures:
+        run.report.add_check("AQ-3", format_check, "SKIP", "No supplied textures to check")
+        run.report.add_check("AQ-4", pixel_check, "SKIP", "No supplied textures to check")
+        return
+
+    tally = _Tally(run.report, "AQ-3")
+    aq4_fail = 0
+    aq4_warn = 0
+    for d in textures:
+        rule = d.texture_rule
+        assert rule is not None
+        png = inspect_png(run.resolved_assets[d.rel_path], need_pixels=rule.needs_pixels())
+        run.png_cache[d.rel_path] = png
+        if not png.valid:
+            tally.fail(
+                d,
+                f"invalid PNG `{d.filename}`: {png.error}",
+                f"Re-export `{d.filename}` as a valid PNG.",
+                severity="CRITICAL",
+            )
+            continue
+        _check_png_format(tally, d, rule, png)
+        fails, warnings = _check_texture_pixels(run.report, d, png)
+        aq4_fail += fails
+        aq4_warn += warnings
+
+    run.report.add_check(
+        "AQ-3", format_check, tally.status, f"Checked {len(textures)} PNG(s); {tally.fails} error(s)"
+    )
+    run.report.add_check(
+        "AQ-4",
+        pixel_check,
+        "PASS" if aq4_fail == 0 else "FAIL",
+        f"Checked {len(textures)} PNG(s); {aq4_fail} error(s), {aq4_warn} warning(s)",
+    )
+
+
+# ------------------------------------------------------------------
+# AQ-5: 3D FBX model rules
+# ------------------------------------------------------------------
+
+def _check_no_models(run: _ArtGateRun) -> None:
+    """Strictly 2D contract: no 3D model file may exist anywhere in the art tree."""
+    scan_root = run.art_dir
+    if scan_root is None and run.contract.base_dir:
+        scan_root = run.repo / run.contract.base_dir
+    stray: Set[Path] = {fp for fp in run.explicit_files if fp.suffix.lower() in MODEL_SCAN_EXTS}
+    if scan_root is not None and scan_root.is_dir():
+        for dirpath, _, filenames in os.walk(scan_root):
+            stray.update(
+                (Path(dirpath) / fn).resolve() for fn in filenames if Path(fn).suffix.lower() in MODEL_SCAN_EXTS
+            )
+    root = run.repo.resolve()
+    for fp in sorted(stray):
+        run.report.add_finding(
+            "AQ-5",
+            "HIGH",
+            _rel_to(fp, root) or fp.name,
+            f"3D model file `{fp.name}` supplied, but the art contract accepts no 3D model files (strictly 2D art).",
+            "Remove the model file and deliver the item as the contracted 2D tile or sprite.",
+        )
+    run.report.add_check(
+        "AQ-5",
+        "No 3D model files (strictly 2D art contract)",
+        "FAIL" if stray else "PASS",
+        f"{len(stray)} model file(s) found",
+    )
+
+
+def _check_fbx_topology(tally: _Tally, d: ArtDeliverable, rule: ModelRule, fbx: FbxInfo) -> None:
+    want_axis = {"X": 0, "Y": 1, "Z": 2}.get(rule.up_axis.upper(), 2)
+    if fbx.up_axis != want_axis:
+        tally.fail(
+            d,
+            f"FBX UpAxis is `{fbx.up_axis}` (contract requires {rule.up_axis}-up `{want_axis}`).",
+            f"Re-export `{d.filename}` {rule.up_axis}-up (Unreal Engine is Z-up, X-forward, centimeters).",
+        )
+    if rule.one_mesh and fbx.mesh_count != 1:
+        tally.fail(
+            d,
+            f"FBX contains {fbx.mesh_count} mesh(es) (contract requires 1).",
+            f"Combine or clean `{d.filename}` to contain a single mesh.",
+        )
+    max_mats = rule.max_materials if rule.max_materials is not None else (1 if rule.one_material else None)
+    if max_mats is not None and fbx.material_count > max_mats:
+        tally.fail(
+            d,
+            f"FBX defines {fbx.material_count} material slot(s) (contract allows at most {max_mats}).",
+            f"Assign at most {max_mats} material slot(s) in `{d.filename}`.",
+        )
+    if rule.triangulated and fbx.non_tri_polygon_count > 0:
+        tally.fail(
+            d,
+            f"FBX contains {fbx.non_tri_polygon_count} non-triangular polygon(s).",
+            f"Triangulate `{d.filename}` before export.",
+        )
+    if rule.max_triangles is not None and fbx.triangle_count > rule.max_triangles:
+        tally.fail(
+            d,
+            f"FBX triangle count is {fbx.triangle_count} (exceeds max {rule.max_triangles}).",
+            f"Decimate `{d.filename}` to at most {rule.max_triangles} triangles.",
+        )
+
+
+def _check_fbx_normals(tally: _Tally, d: ArtDeliverable, rule: ModelRule, fbx: FbxInfo) -> None:
+    if not fbx.has_normals:
+        if rule.require_normals:
+            tally.fail(
+                d,
+                "FBX is missing vertex normals (`LayerElementNormal`).",
+                f"Export vertex normals in `{d.filename}`.",
+            )
+        return
+    is_foliage = fbx.has_wind_weights or bool(_FOLIAGE_PATH_RE.search(d.rel_path))
+    if is_foliage and fbx.mean_normal_up is not None and fbx.mean_normal_up < -0.15:
+        tally.fail(
+            d,
+            f"foliage FBX has predominantly downward-pointing vertex normals (mean up-axis normal = {fbx.mean_normal_up:.3f} < -0.15).",
+            f"Flip/recompute leaf-card normals in `{d.filename}` to point outward/upward (+up-axis) so foliage catches direct sunlight instead of dark SkyLight shadows.",
+        )
+
+
+def _check_fbx_forbidden_nodes(tally: _Tally, d: ArtDeliverable, rule: ModelRule, fbx: FbxInfo) -> None:
+    if not rule.no_rig_anim_cam_light:
+        return
+    if fbx.has_rig_or_anim and not rule.allow_rig:
+        tally.fail(
+            d,
+            "static mesh FBX contains rig/deformer/animation nodes (forbidden by contract).",
+            f"Remove rigs, bones, and animation from `{d.filename}`, or contract it as a skeletal mesh (`SK_`).",
+        )
+    if fbx.has_camera or fbx.has_light:
+        tally.fail(
+            d,
+            "FBX contains embedded cameras or lights (forbidden by contract).",
+            f"Strip cameras and lights from `{d.filename}`.",
+        )
+
+
+def _check_fbx_span(tally: _Tally, d: ArtDeliverable, rule: ModelRule, fbx: FbxInfo) -> None:
+    if rule.max_span_xyz_m is None:
+        return
+    if fbx.has_nonfinite_verts or fbx.bbox_min_m is None or fbx.bbox_max_m is None:
+        tally.fail(
+            d,
+            "FBX has missing or non-finite render vertex bounds.",
+            f"Re-export `{d.filename}` with finite render geometry vertices.",
+        )
+        return
+    for axis_name, lo, hi, ceil_m in zip("XYZ", fbx.bbox_min_m, fbx.bbox_max_m, rule.max_span_xyz_m):
+        if hi - lo > ceil_m + 1e-4:
+            tally.fail(
+                d,
+                f"FBX {axis_name} span is {hi - lo:.4f} m (exceeds max {ceil_m:.4f} m).",
+                f"Fit `{d.filename}` render geometry within {axis_name} span <= {ceil_m:.4f} m.",
+            )
+
+
+def _check_fbx_height(tally: _Tally, d: ArtDeliverable, rule: ModelRule, fbx: FbxInfo) -> None:
+    if rule.height_m is None or fbx.max_up_m is None:
+        return
+    if rule.height_m == 0.0 and rule.height_tol_pct == 0.0:
+        if abs(fbx.max_up_m) > 1e-4 or (fbx.min_up_m is not None and abs(fbx.min_up_m) > 1e-4):
+            tally.fail(
+                d,
+                f"flat datum mesh Z range [{fbx.min_up_m or 0.0:.4f}, {fbx.max_up_m:.4f}] m deviates from 0.0 m datum.",
+                f"Place all pre-displacement vertices of `{d.filename}` at Z=0.0 m within 0.0001 m.",
+            )
+        return
+    tol = rule.height_m * (rule.height_tol_pct / 100.0)
+    if abs(fbx.max_up_m - rule.height_m) > tol + 1e-4:
+        tally.fail(
+            d,
+            f"FBX height above origin is {fbx.max_up_m:.2f} m (contract requires {rule.height_m:.2f} m ±{rule.height_tol_pct:g}%).",
+            f"Scale `{d.filename}` so height from origin upward matches {rule.height_m:.2f} m ±{rule.height_tol_pct:g}%.",
+        )
+
+
+def _check_fbx_footprint(tally: _Tally, d: ArtDeliverable, rule: ModelRule, fbx: FbxInfo) -> None:
+    """Check horizontal radius and the depth required below the pivot."""
+    if rule.max_radius_m is not None and fbx.max_radius_m is not None and fbx.max_radius_m > rule.max_radius_m + 1e-4:
+        tally.fail(
+            d,
+            f"FBX horizontal radius is {fbx.max_radius_m:.2f} m (exceeds max {rule.max_radius_m:.2f} m).",
+            f"Keep horizontal geometry of `{d.filename}` within radius {rule.max_radius_m:.2f} m of the pivot.",
+        )
+    if fbx.min_up_m is None:
+        return
+    req_below = rule.below_origin_m
+    if req_below is None and rule.below_origin_pct is not None and rule.height_m is not None:
+        req_below = rule.height_m * (rule.below_origin_pct / 100.0)
+    if req_below is not None and (-fbx.min_up_m) + 1e-4 < req_below:
+        tally.fail(
+            d,
+            f"FBX extends only {-fbx.min_up_m:.2f} m below origin (contract requires at least {req_below:.2f} m).",
+            f"Extend geometry at least {req_below:.2f} m below the pivot plane in `{d.filename}`.",
+        )
+
+
+def _check_models(run: _ArtGateRun) -> None:
+    if run.contract.forbid_models:
+        _check_no_models(run)
+        return
+    description = "FBX binary, topology, UVs, bounds, and forbidden elements"
+    models = run.supplied("model")
+    if not models:
+        run.report.add_check("AQ-5", description, "SKIP", "No supplied FBX models to check")
+        return
+    tally = _Tally(run.report, "AQ-5")
+    for d in models:
+        rule = d.model_rule
+        assert rule is not None
+        fbx = inspect_fbx(run.resolved_assets[d.rel_path])
+        if not fbx.valid:
+            tally.fail(
+                d,
+                f"invalid FBX `{d.filename}`: {fbx.error}",
+                f"Export `{d.filename}` as a valid binary FBX.",
+            )
+            continue
+        _check_fbx_topology(tally, d, rule, fbx)
+        _check_fbx_normals(tally, d, rule, fbx)
+        tally.fails += _check_fbx_uv_rules(run.report, d, rule, fbx)
+        _check_fbx_forbidden_nodes(tally, d, rule, fbx)
+        _check_fbx_span(tally, d, rule, fbx)
+        _check_fbx_height(tally, d, rule, fbx)
+        _check_fbx_footprint(tally, d, rule, fbx)
+    run.report.add_check(
+        "AQ-5", description, tally.status, f"Checked {len(models)} FBX model(s); {tally.fails} error(s)"
+    )
+
+
+# ------------------------------------------------------------------
+# AQ-6: Font rules (static, Unicode coverage, license sidecar)
+# ------------------------------------------------------------------
+
+def _check_font_file(tally: _Tally, d: ArtDeliverable, rule: FontRule, fp: Path) -> None:
+    font_dir = d.rel_path.rstrip("/")
+    rel_fp = f"{font_dir}/{fp.name}"
+    finfo = inspect_font(fp)
+    if not finfo.valid:
+        tally.fail(
+            d,
+            f"invalid font `{fp.name}`: {finfo.error}",
+            f"Supply a valid static `.ttf` or `.otf` file for `{d.art_id}`.",
+            location=rel_fp,
+        )
+        return
+
+    if rule.static_only and finfo.is_variable:
+        tally.fail(
+            d,
+            f"font `{fp.name}` is a variable font (`fvar` table present); contract requires static.",
+            f"Replace `{fp.name}` with a static (non-variable) font file.",
+            location=rel_fp,
+        )
+
+    if rule.unicode_min is not None and rule.unicode_max is not None:
+        missing = finfo.missing_codepoints(rule.unicode_min, rule.unicode_max)
+        if missing:
+            sample = ", ".join(f"U+{cp:04X}" for cp in missing[:5])
+            tally.fail(
+                d,
+                f"font `{fp.name}` is missing {len(missing)} glyph(s) in U+{rule.unicode_min:04X}–U+{rule.unicode_max:04X} (e.g. {sample}).",
+                "Choose a font covering the full required Unicode range.",
+                location=rel_fp,
+            )
+
+    if rule.license_suffix:
+        lic_path = fp.parent / f"{fp.stem}{rule.license_suffix}"
+        if not lic_path.is_file() or lic_path.stat().st_size == 0:
+            tally.fail(
+                d,
+                f"missing non-empty license file `{lic_path.name}` beside `{fp.name}`.",
+                f"Commit the font's license text as `{lic_path.name}`.",
+                location=f"{font_dir}/{lic_path.name}",
+            )
+
+
+def _check_fonts(run: _ArtGateRun) -> None:
+    description = "Font validity, static requirement, Unicode range, and license sidecar"
+    fonts = [d for d in run.deliverables if d.kind == "font" and d.art_id in run.font_files_by_id]
+    if not fonts:
+        run.report.add_check("AQ-6", description, "SKIP", "No supplied fonts to check")
+        return
+    tally = _Tally(run.report, "AQ-6")
+    for d in fonts:
+        rule = d.font_rule
+        assert rule is not None
+        for fp in run.font_files_by_id[d.art_id]:
+            _check_font_file(tally, d, rule, fp)
+    checked = sum(len(v) for v in run.font_files_by_id.values())
+    run.report.add_check("AQ-6", description, tally.status, f"Checked {checked} font(s); {tally.fails} error(s)")
+
+
+# ------------------------------------------------------------------
+# AQ-7: Unreal import readiness (naming, power-of-two/max size, imported .uasset)
+# ------------------------------------------------------------------
+
+def _check_import_readiness(run: _ArtGateRun, require_imported: bool) -> None:
+    description = "Unreal import readiness (naming, mips, size, imported asset)"
+    checked = 0
+    fails = 0
+    for d in run.deliverables:
+        if d.kind not in ("texture", "model") or d.rel_path not in run.resolved_assets:
+            continue
+        asset_file = run.resolved_assets[d.rel_path]
+        png = run.png_cache.get(d.rel_path)
+        if d.kind == "texture" and png is None:
+            png = inspect_png(asset_file)
+        checked += 1
+        fails += _check_ue_import(run.report, d, asset_file, run.repo, require_imported, png)
+
+    if checked == 0:
+        run.report.add_check("AQ-7", description, "SKIP", "No supplied textures or models")
+        return
+    scope = " incl. imported .uasset" if require_imported else ""
+    run.report.add_check(
+        "AQ-7",
+        description,
+        "PASS" if fails == 0 else "FAIL",
+        f"Checked {checked} asset(s){scope}; {fails} blocking issue(s)",
+    )
+
+
+# ------------------------------------------------------------------
+# AQ-8: Sourcing hygiene & ART_README credits
+# ------------------------------------------------------------------
+
+def _uncredited_art_ids(run: _ArtGateRun) -> List[str]:
+    art_readme = run.repo / "ArtSource" / "ART_README.md"
+    if not run.contract.require_art_readme_credits or not art_readme.is_file():
+        return []
+    readme_txt = art_readme.read_text(encoding="utf-8", errors="replace")
+    supplied_ids = {
+        d.art_id for d in run.deliverables if d.rel_path in run.resolved_assets or d.art_id in run.font_files_by_id
+    }
+    return sorted(aid for aid in supplied_ids if aid not in readme_txt)
+
+
+def _check_sourcing(run: _ArtGateRun) -> None:
+    tally = _Tally(run.report, "AQ-8")
+    for d in run.deliverables:
+        if "docs/references/" in d.rel_path:
+            tally.fail(
+                d,
+                "attempts to ship from `docs/references/` (forbidden by standing rules).",
+                "Move shipping source art under `ArtSource/` and import it into `Content/`.",
+                severity="CRITICAL",
+            )
+
+    for rel_path, png in run.png_cache.items():
+        for k, v in png.text_chunks:
+            wm = WATERMARK_TEXT_RE.search(f"{k}: {v}")
+            if wm:
+                tally.fails += 1
+                run.report.add_finding(
+                    "AQ-8",
+                    "CRITICAL",
+                    rel_path,
+                    f"PNG metadata chunk `{k}` contains watermarked/stock preview marker (`{wm.group(0)}`).",
+                    "Replace with clean licensed/authorized production art.",
+                )
+
+    uncredited = _uncredited_art_ids(run)
+    for aid in uncredited:
+        run.report.add_finding(
+            "AQ-8",
+            "MEDIUM",
+            "ArtSource/ART_README.md",
+            f"Supplied family `{aid}` has no credit/license entry in `ArtSource/ART_README.md`.",
+            f"Add a credit and license row for `{aid}` in `ArtSource/ART_README.md`.",
+        )
+
+    run.report.add_check(
+        "AQ-8",
+        "Sourcing hygiene and ART_README credit coverage",
+        tally.status,
+        f"{tally.fails} critical sourcing issue(s), {len(uncredited)} credit warning(s)",
+    )
+
+
 def run_art_quality_gate(
     spec_path: Path,
     repo: Path,
@@ -3018,8 +3809,7 @@ def run_art_quality_gate(
     )
 
     if not spec_path.is_file():
-        report.add_blocked(f"Art contract spec not found: {spec_path}")
-        report.add_check("AQ-1", "Art delivery contract parsed", "BLOCKED", f"Missing file: {spec_path}")
+        _block_contract(report, f"Art contract spec not found: {spec_path}", f"Missing file: {spec_path}")
         return report
 
     if decisions_path is None:
@@ -3028,91 +3818,19 @@ def run_art_quality_gate(
             decisions_path = candidate
     waivers = load_waivers(decisions_path)
 
-    text = spec_path.read_text(encoding="utf-8", errors="replace")
-    contract = parse_art_contract(text)
+    contract = parse_art_contract(spec_path.read_text(encoding="utf-8", errors="replace"))
 
     if (base or head) and not paths:
-        if not (base and head):
-            report.add_blocked("Both --base and --head are required for git diff mode.")
-            report.add_check("AQ-1", "Art delivery contract parsed", "BLOCKED", "Missing --base or --head")
+        paths = _changed_art_paths(report, contract, repo, base, head)
+        if not paths:
             return report
-        if not is_git_repo(repo):
-            report.add_blocked(f"Not a git repository: {repo}")
-            report.add_check("AQ-1", "Art delivery contract parsed", "BLOCKED", f"Not a git repository: {repo}")
-            return report
-        if not git_rev_parse(repo, base) or not git_rev_parse(repo, head):
-            report.add_blocked(f"Invalid git revision(s): base={base}, head={head}")
-            report.add_check("AQ-1", "Art delivery contract parsed", "BLOCKED", f"Invalid git revision(s): {base}, {head}")
-            return report
-        changed = git_changed_files(repo, base, head)
-        if changed is None:
-            report.add_blocked(f"Failed to compute git diff {base}...{head}")
-            report.add_check("AQ-1", "Art delivery contract parsed", "BLOCKED", f"Failed git diff {base}...{head}")
-            return report
-        contract_roots = {
-            d.rel_path.strip("/").split("/", 1)[0]
-            for d in contract.deliverables
-            if "/" in d.rel_path.strip("/")
-        }
-        if not contract_roots and contract.base_dir:
-            base_root = contract.base_dir.strip("/").split("/", 1)[0]
-            if base_root:
-                contract_roots.add(base_root)
-        changed_art = [
-            r
-            for r in changed
-            if (repo / r).is_file()
-            and Path(r).suffix.lower() in (ALL_ART_EXTS | MODEL_SCAN_EXTS)
-            and (not contract_roots or Path(r).as_posix().lstrip("/").split("/", 1)[0] in contract_roots)
-        ]
-        if not changed_art:
-            report.notes.append(f"No contracted-tree art files changed in {base}...{head}.")
-            report.add_check("AQ-1", "Art delivery contract parsed", "SKIP", f"No art files changed in {base}...{head}")
-            return report
-        paths = changed_art
 
-    if not contract.deliverables:
-        report.add_blocked("No contracted art deliverables found matching the spec/filter.")
-        report.add_check("AQ-1", "Art delivery contract parsed", "BLOCKED", "0 deliverables extracted")
-        return report
-
-    deliverables = list(contract.deliverables)
-    if art_ids:
-        wanted = {aid.strip().upper() for aid in art_ids if aid.strip()}
-        deliverables = [d for d in deliverables if d.art_id.upper() in wanted]
-
-    # Filter deliverables when explicit --paths (or git-diff paths) are supplied
-    explicit_files: List[Path] = []
-    if paths:
-        for p_str in paths:
-            p = Path(p_str)
-            full_p = p if p.is_absolute() else (repo / p)
-            if full_p.is_file():
-                explicit_files.append(full_p.resolve())
-            elif full_p.is_dir():
-                for dirpath, _, filenames in os.walk(full_p):
-                    for fn in sorted(filenames):
-                        fp = Path(dirpath) / fn
-                        if fp.suffix.lower() in ALL_ART_EXTS | MODEL_SCAN_EXTS:
-                            explicit_files.append(fp.resolve())
-
-        if explicit_files:
-            explicit_rels: Set[str] = set()
-            for fp in explicit_files:
-                try:
-                    explicit_rels.add(fp.relative_to(repo.resolve()).as_posix())
-                except ValueError:
-                    explicit_rels.add(fp.as_posix())
-            deliverables = [
-                d
-                for d in deliverables
-                if d.rel_path in explicit_rels
-                or (d.kind == "font" and any(r.startswith(d.rel_path.rstrip("/") + "/") for r in explicit_rels))
-            ]
-
-    if not deliverables and not explicit_files:
-        report.add_blocked("No contracted art deliverables found matching the spec/filter.")
-        report.add_check("AQ-1", "Art delivery contract parsed", "BLOCKED", "0 deliverables extracted")
+    explicit_files = _expand_explicit_paths(repo, paths or ())
+    deliverables = _select_deliverables(contract, repo, art_ids, explicit_files)
+    if not contract.deliverables or not (deliverables or explicit_files):
+        _block_contract(
+            report, "No contracted art deliverables found matching the spec/filter.", "0 deliverables extracted"
+        )
         return report
 
     report.add_check(
@@ -3122,595 +3840,13 @@ def run_art_quality_gate(
         f"{len(deliverables)} contracted deliverable(s) ({len(contract.skipped_non_file_items)} non-file item(s) skipped)",
     )
 
-    # ------------------------------------------------------------------
-    # AQ-2: Supplied file presence, naming, path containment & uncontracted checks
-    # ------------------------------------------------------------------
-    aq2_fail = 0
-    resolved_assets: Dict[str, Path] = {}
-    font_files_by_id: Dict[str, List[Path]] = {}
-
-    repo_resolved = repo.resolve()
-    art_root_resolved = art_dir.resolve() if art_dir is not None else repo_resolved
-
-    for d in deliverables:
-        if d.kind == "font":
-            fdir = _resolve_supplied_path(repo, art_dir, d.rel_path)
-            if not fdir.is_dir():
-                aq2_fail += 1
-                report.add_finding(
-                    "AQ-2",
-                    "HIGH",
-                    d.rel_path,
-                    f"`{d.art_id}` font destination directory is missing: `{d.rel_path}`.",
-                    f"Supply the contracted static `.ttf`/`.otf` font inside `{d.rel_path}`.",
-                )
-                continue
-            found_fonts = sorted(
-                fp for fp in fdir.iterdir() if fp.is_file() and fp.suffix.lower() in FONT_EXTS
-            )
-            if not found_fonts:
-                aq2_fail += 1
-                report.add_finding(
-                    "AQ-2",
-                    "HIGH",
-                    d.rel_path,
-                    f"`{d.art_id}` has no `.ttf` or `.otf` font file in `{d.rel_path}`.",
-                    f"Supply one static `.ttf` or `.otf` file in `{d.rel_path}`.",
-                )
-                continue
-            if d.font_rule and d.font_rule.exact_count is not None and len(found_fonts) != d.font_rule.exact_count:
-                aq2_fail += 1
-                report.add_finding(
-                    "AQ-2",
-                    "HIGH",
-                    d.rel_path,
-                    f"`{d.art_id}` requires exactly {d.font_rule.exact_count} font file, found {len(found_fonts)}.",
-                    f"Keep only the single contracted typeface file in `{d.rel_path}`.",
-                )
-            font_files_by_id[d.art_id] = found_fonts
-            continue
-
-        fpath = _resolve_supplied_path(repo, art_dir, d.rel_path)
-        if not fpath.is_file():
-            aq2_fail += 1
-            msg = (
-                f"`{d.art_id}` missing companion albedo `{d.rel_path}` for `{d.companion_of}`."
-                if d.companion_of
-                else f"`{d.art_id}` missing contracted deliverable `{d.rel_path}`."
-            )
-            report.add_finding("AQ-2", "HIGH", d.rel_path, msg, f"Supply `{d.rel_path}` matching the contract.")
-            continue
-
-        # Path containment check
-        try:
-            fpath_res = fpath.resolve()
-            if art_dir is not None:
-                fpath_res.relative_to(art_root_resolved)
-            else:
-                fpath_res.relative_to(repo_resolved)
-        except ValueError:
-            aq2_fail += 1
-            report.add_finding(
-                "AQ-2",
-                "CRITICAL",
-                d.rel_path,
-                f"`{d.art_id}` resolved path escapes repository/art root.",
-                "Keep all supplied art files strictly inside the repository art tree.",
-            )
-            continue
-
-        if fpath.stat().st_size == 0:
-            aq2_fail += 1
-            report.add_finding(
-                "AQ-2",
-                "HIGH",
-                d.rel_path,
-                f"`{d.art_id}` supplied file `{d.filename}` is empty (0 bytes).",
-                f"Replace `{d.filename}` with a valid exported asset.",
-            )
-            continue
-
-        resolved_assets[d.rel_path] = fpath
-
-    # Flag uncontracted art files when --paths was explicitly given
-    if explicit_files:
-        contracted_set = {d.rel_path for d in contract.deliverables if d.kind != "font"}
-        font_dirs = {d.rel_path.rstrip("/") for d in contract.deliverables if d.kind == "font"}
-        for fp in explicit_files:
-            try:
-                rel = fp.relative_to(repo_resolved).as_posix()
-            except ValueError:
-                rel = fp.as_posix()
-            in_font_dir = fp.suffix.lower() in FONT_EXTS and any(
-                rel.startswith(fd + "/") for fd in font_dirs
-            )
-            if contract.forbid_models and fp.suffix.lower() in MODEL_SCAN_EXTS:
-                continue  # reported under AQ-5
-            if rel not in contracted_set and not in_font_dir:
-                aq2_fail += 1
-                report.add_finding(
-                    "AQ-2",
-                    "HIGH",
-                    rel,
-                    f"Supplied art file `{rel}` does not match any deliverable in the art contract.",
-                    "Rename/move the file to its contracted path or remove the uncontracted asset.",
-                )
-
-    report.add_check(
-        "AQ-2",
-        "Supplied file presence, naming, and path containment",
-        "PASS" if aq2_fail == 0 else "FAIL",
-        f"{len(resolved_assets) + sum(len(v) for v in font_files_by_id.values())} present, {aq2_fail} issue(s)",
-    )
-
-    # ------------------------------------------------------------------
-    # AQ-3 & AQ-4: Texture format, dimensions, channels, pixels, and seams
-    # ------------------------------------------------------------------
-    tex_deliverables = [d for d in deliverables if d.kind == "texture" and d.rel_path in resolved_assets]
-    aq3_fail = 0
-    aq4_fail = 0
-    aq4_warn = 0
-    png_cache: Dict[str, PngInfo] = {}
-
-    if not tex_deliverables:
-        report.add_check("AQ-3", "PNG validity, dimensions, bit depth, and channels", "SKIP", "No supplied textures to check")
-        report.add_check("AQ-4", "Pixel, alpha, sprite, and seamless texture contract rules", "SKIP", "No supplied textures to check")
-    else:
-        for d in tex_deliverables:
-            rule = d.texture_rule
-            assert rule is not None
-            png = inspect_png(resolved_assets[d.rel_path], need_pixels=rule.needs_pixels())
-            png_cache[d.rel_path] = png
-            if not png.valid:
-                aq3_fail += 1
-                report.add_finding(
-                    "AQ-3",
-                    "CRITICAL",
-                    d.rel_path,
-                    f"`{d.art_id}` invalid PNG `{d.filename}`: {png.error}",
-                    f"Re-export `{d.filename}` as a valid PNG.",
-                )
-                continue
-
-            if rule.width is not None and rule.height is not None:
-                if (png.width, png.height) != (rule.width, rule.height):
-                    aq3_fail += 1
-                    report.add_finding(
-                        "AQ-3",
-                        "HIGH",
-                        d.rel_path,
-                        f"`{d.art_id}` dimensions are {png.width}x{png.height} (contract requires {rule.width}x{rule.height}).",
-                        f"Resize or re-export `{d.filename}` at exactly {rule.width}x{rule.height}.",
-                    )
-
-            if rule.bit_depth is not None and png.bit_depth != rule.bit_depth:
-                aq3_fail += 1
-                report.add_finding(
-                    "AQ-3",
-                    "HIGH",
-                    d.rel_path,
-                    f"`{d.art_id}` bit depth is {png.bit_depth}-bit (contract requires {rule.bit_depth}-bit per channel).",
-                    f"Export `{d.filename}` at {rule.bit_depth} bits per channel.",
-                )
-
-            if rule.channels is not None and png.channels != rule.channels:
-                aq3_fail += 1
-                report.add_finding(
-                    "AQ-3",
-                    "HIGH",
-                    d.rel_path,
-                    f"`{d.art_id}` channel format is `{png.channels}` (contract requires `{rule.channels}`).",
-                    f"Re-export `{d.filename}` as `{rule.channels}` PNG.",
-                )
-
-            if rule.srgb and not png.has_srgb and png.gamma is not None and abs(png.gamma - 0.45455) > 0.05:
-                report.add_finding(
-                    "AQ-3",
-                    "MEDIUM",
-                    d.rel_path,
-                    f"`{d.art_id}` PNG embeds non-sRGB gamma `{png.gamma:.5f}` without an `sRGB` chunk.",
-                    f"Export `{d.filename}` in standard sRGB color space.",
-                )
-
-            f4, w4 = _check_texture_pixels(report, d, png)
-            aq4_fail += f4
-            aq4_warn += w4
-
-        report.add_check(
-            "AQ-3",
-            "PNG validity, dimensions, bit depth, and channels",
-            "PASS" if aq3_fail == 0 else "FAIL",
-            f"Checked {len(tex_deliverables)} PNG(s); {aq3_fail} error(s)",
-        )
-        report.add_check(
-            "AQ-4",
-            "Pixel, alpha, sprite, and seamless texture contract rules",
-            "PASS" if aq4_fail == 0 else "FAIL",
-            f"Checked {len(tex_deliverables)} PNG(s); {aq4_fail} error(s), {aq4_warn} warning(s)",
-        )
-
-    # ------------------------------------------------------------------
-    # AQ-5: 3D FBX model rules
-    # ------------------------------------------------------------------
-    model_deliverables = [d for d in deliverables if d.kind == "model" and d.rel_path in resolved_assets]
-    aq5_fail = 0
-    if contract.forbid_models:
-        # Strictly 2D contract: no 3D model file may exist anywhere in the art tree.
-        scan_root = art_dir if art_dir is not None else (repo / contract.base_dir if contract.base_dir else None)
-        stray: Set[Path] = {fp for fp in explicit_files if fp.suffix.lower() in MODEL_SCAN_EXTS}
-        if scan_root is not None and scan_root.is_dir():
-            for dirpath, _, filenames in os.walk(scan_root):
-                for fn in filenames:
-                    if Path(fn).suffix.lower() in MODEL_SCAN_EXTS:
-                        stray.add((Path(dirpath) / fn).resolve())
-        for fp in sorted(stray):
-            try:
-                rel = fp.relative_to(repo_resolved).as_posix()
-            except ValueError:
-                rel = fp.name
-            aq5_fail += 1
-            report.add_finding(
-                "AQ-5",
-                "HIGH",
-                rel,
-                f"3D model file `{fp.name}` supplied, but the art contract accepts no 3D model files (strictly 2D art).",
-                "Remove the model file and deliver the item as the contracted 2D tile or sprite.",
-            )
-        report.add_check(
-            "AQ-5",
-            "No 3D model files (strictly 2D art contract)",
-            "PASS" if aq5_fail == 0 else "FAIL",
-            f"{len(stray)} model file(s) found",
-        )
-    elif not model_deliverables:
-        report.add_check("AQ-5", "FBX binary, topology, UVs, bounds, and forbidden elements", "SKIP", "No supplied FBX models to check")
-    else:
-        for d in model_deliverables:
-            m_rule = d.model_rule
-            assert m_rule is not None
-            fbx = inspect_fbx(resolved_assets[d.rel_path])
-            if not fbx.valid:
-                aq5_fail += 1
-                report.add_finding(
-                    "AQ-5",
-                    "HIGH",
-                    d.rel_path,
-                    f"`{d.art_id}` invalid FBX `{d.filename}`: {fbx.error}",
-                    f"Export `{d.filename}` as a valid binary FBX.",
-                )
-                continue
-
-            want_axis = {"X": 0, "Y": 1, "Z": 2}.get(m_rule.up_axis.upper(), 2)
-            if fbx.up_axis != want_axis:
-                aq5_fail += 1
-                report.add_finding(
-                    "AQ-5",
-                    "HIGH",
-                    d.rel_path,
-                    f"`{d.art_id}` FBX UpAxis is `{fbx.up_axis}` (contract requires {m_rule.up_axis}-up `{want_axis}`).",
-                    f"Re-export `{d.filename}` {m_rule.up_axis}-up (Unreal Engine is Z-up, X-forward, centimeters).",
-                )
-
-            if m_rule.one_mesh and fbx.mesh_count != 1:
-                aq5_fail += 1
-                report.add_finding(
-                    "AQ-5",
-                    "HIGH",
-                    d.rel_path,
-                    f"`{d.art_id}` FBX contains {fbx.mesh_count} mesh(es) (contract requires 1).",
-                    f"Combine or clean `{d.filename}` to contain a single mesh.",
-                )
-
-            max_mats = m_rule.max_materials if m_rule.max_materials is not None else (1 if m_rule.one_material else None)
-            if max_mats is not None and fbx.material_count > max_mats:
-                aq5_fail += 1
-                report.add_finding(
-                    "AQ-5",
-                    "HIGH",
-                    d.rel_path,
-                    f"`{d.art_id}` FBX defines {fbx.material_count} material slot(s) (contract allows at most {max_mats}).",
-                    f"Assign at most {max_mats} material slot(s) in `{d.filename}`.",
-                )
-
-            if m_rule.triangulated and fbx.non_tri_polygon_count > 0:
-                aq5_fail += 1
-                report.add_finding(
-                    "AQ-5",
-                    "HIGH",
-                    d.rel_path,
-                    f"`{d.art_id}` FBX contains {fbx.non_tri_polygon_count} non-triangular polygon(s).",
-                    f"Triangulate `{d.filename}` before export.",
-                )
-
-            if m_rule.max_triangles is not None and fbx.triangle_count > m_rule.max_triangles:
-                aq5_fail += 1
-                report.add_finding(
-                    "AQ-5",
-                    "HIGH",
-                    d.rel_path,
-                    f"`{d.art_id}` FBX triangle count is {fbx.triangle_count} (exceeds max {m_rule.max_triangles}).",
-                    f"Decimate `{d.filename}` to at most {m_rule.max_triangles} triangles.",
-                )
-
-            if m_rule.require_normals and not fbx.has_normals:
-                aq5_fail += 1
-                report.add_finding(
-                    "AQ-5",
-                    "HIGH",
-                    d.rel_path,
-                    f"`{d.art_id}` FBX is missing vertex normals (`LayerElementNormal`).",
-                    f"Export vertex normals in `{d.filename}`.",
-                )
-            elif (
-                fbx.has_normals
-                and fbx.mean_normal_up is not None
-                and fbx.mean_normal_up < -0.15
-                and (
-                    fbx.has_wind_weights
-                    or bool(
-                        re.search(
-                            r"(?:^|/|_)(?:foliage|tree|pine|bamboo|groundcover|grass|bush|shrub|fern|reed|leaf|leaves)(?:$|/|_|[0-9])",
-                            d.rel_path,
-                            re.IGNORECASE,
-                        )
-                    )
-                )
-            ):
-                aq5_fail += 1
-                report.add_finding(
-                    "AQ-5",
-                    "HIGH",
-                    d.rel_path,
-                    f"`{d.art_id}` foliage FBX has predominantly downward-pointing vertex normals (mean up-axis normal = {fbx.mean_normal_up:.3f} < -0.15).",
-                    f"Flip/recompute leaf-card normals in `{d.filename}` to point outward/upward (+up-axis) so foliage catches direct sunlight instead of dark SkyLight shadows.",
-                )
-
-            aq5_fail += _check_fbx_uv_rules(report, d, m_rule, fbx)
-
-            if m_rule.no_rig_anim_cam_light:
-                if fbx.has_rig_or_anim and not m_rule.allow_rig:
-                    aq5_fail += 1
-                    report.add_finding(
-                        "AQ-5",
-                        "HIGH",
-                        d.rel_path,
-                        f"`{d.art_id}` static mesh FBX contains rig/deformer/animation nodes (forbidden by contract).",
-                        f"Remove rigs, bones, and animation from `{d.filename}`, or contract it as a skeletal mesh (`SK_`).",
-                    )
-                if fbx.has_camera or fbx.has_light:
-                    aq5_fail += 1
-                    report.add_finding(
-                        "AQ-5",
-                        "HIGH",
-                        d.rel_path,
-                        f"`{d.art_id}` FBX contains embedded cameras or lights (forbidden by contract).",
-                        f"Strip cameras and lights from `{d.filename}`.",
-                    )
-
-            if m_rule.max_span_xyz_m is not None:
-                if fbx.has_nonfinite_verts or fbx.bbox_min_m is None or fbx.bbox_max_m is None:
-                    aq5_fail += 1
-                    report.add_finding(
-                        "AQ-5",
-                        "HIGH",
-                        d.rel_path,
-                        f"`{d.art_id}` FBX has missing or non-finite render vertex bounds.",
-                        f"Re-export `{d.filename}` with finite render geometry vertices.",
-                    )
-                else:
-                    spans = (
-                        fbx.bbox_max_m[0] - fbx.bbox_min_m[0],
-                        fbx.bbox_max_m[1] - fbx.bbox_min_m[1],
-                        fbx.bbox_max_m[2] - fbx.bbox_min_m[2],
-                    )
-                    for axis_idx, axis_name in ((0, "X"), (1, "Y"), (2, "Z")):
-                        ceil_m = m_rule.max_span_xyz_m[axis_idx]
-                        if spans[axis_idx] > ceil_m + 1e-4:
-                            aq5_fail += 1
-                            report.add_finding(
-                                "AQ-5",
-                                "HIGH",
-                                d.rel_path,
-                                f"`{d.art_id}` FBX {axis_name} span is {spans[axis_idx]:.4f} m (exceeds max {ceil_m:.4f} m).",
-                                f"Fit `{d.filename}` render geometry within {axis_name} span <= {ceil_m:.4f} m.",
-                            )
-
-            if m_rule.height_m is not None and fbx.max_up_m is not None:
-                tol = m_rule.height_m * (m_rule.height_tol_pct / 100.0)
-                if m_rule.height_m == 0.0 and m_rule.height_tol_pct == 0.0:
-                    if abs(fbx.max_up_m) > 1e-4 or (fbx.min_up_m is not None and abs(fbx.min_up_m) > 1e-4):
-                        aq5_fail += 1
-                        report.add_finding(
-                            "AQ-5",
-                            "HIGH",
-                            d.rel_path,
-                            f"`{d.art_id}` flat datum mesh Z range [{fbx.min_up_m or 0.0:.4f}, {fbx.max_up_m:.4f}] m deviates from 0.0 m datum.",
-                            f"Place all pre-displacement vertices of `{d.filename}` at Z=0.0 m within 0.0001 m.",
-                        )
-                elif abs(fbx.max_up_m - m_rule.height_m) > tol + 1e-4:
-                    aq5_fail += 1
-                    report.add_finding(
-                        "AQ-5",
-                        "HIGH",
-                        d.rel_path,
-                        f"`{d.art_id}` FBX height above origin is {fbx.max_up_m:.2f} m (contract requires {m_rule.height_m:.2f} m ±{m_rule.height_tol_pct:g}%).",
-                        f"Scale `{d.filename}` so height from origin upward matches {m_rule.height_m:.2f} m ±{m_rule.height_tol_pct:g}%.",
-                    )
-
-            if m_rule.max_radius_m is not None and fbx.max_radius_m is not None:
-                if fbx.max_radius_m > m_rule.max_radius_m + 1e-4:
-                    aq5_fail += 1
-                    report.add_finding(
-                        "AQ-5",
-                        "HIGH",
-                        d.rel_path,
-                        f"`{d.art_id}` FBX horizontal radius is {fbx.max_radius_m:.2f} m (exceeds max {m_rule.max_radius_m:.2f} m).",
-                        f"Keep horizontal geometry of `{d.filename}` within radius {m_rule.max_radius_m:.2f} m of the pivot.",
-                    )
-
-            if fbx.min_up_m is not None:
-                req_below = m_rule.below_origin_m
-                if req_below is None and m_rule.below_origin_pct is not None and m_rule.height_m is not None:
-                    req_below = m_rule.height_m * (m_rule.below_origin_pct / 100.0)
-                if req_below is not None and (-fbx.min_up_m) + 1e-4 < req_below:
-                    aq5_fail += 1
-                    report.add_finding(
-                        "AQ-5",
-                        "HIGH",
-                        d.rel_path,
-                        f"`{d.art_id}` FBX extends only {-fbx.min_up_m:.2f} m below origin (contract requires at least {req_below:.2f} m).",
-                        f"Extend geometry at least {req_below:.2f} m below the pivot plane in `{d.filename}`.",
-                    )
-
-        report.add_check(
-            "AQ-5",
-            "FBX binary, topology, UVs, bounds, and forbidden elements",
-            "PASS" if aq5_fail == 0 else "FAIL",
-            f"Checked {len(model_deliverables)} FBX model(s); {aq5_fail} error(s)",
-        )
-
-    # ------------------------------------------------------------------
-    # AQ-6: Font rules (static, Unicode coverage, license sidecar)
-    # ------------------------------------------------------------------
-    font_deliverables = [d for d in deliverables if d.kind == "font" and d.art_id in font_files_by_id]
-    aq6_fail = 0
-    if not font_deliverables:
-        report.add_check("AQ-6", "Font validity, static requirement, Unicode range, and license sidecar", "SKIP", "No supplied fonts to check")
-    else:
-        for d in font_deliverables:
-            f_rule = d.font_rule
-            assert f_rule is not None
-            for fp in font_files_by_id[d.art_id]:
-                rel_fp = f"{d.rel_path.rstrip('/')}/{fp.name}"
-                finfo = inspect_font(fp)
-                if not finfo.valid:
-                    aq6_fail += 1
-                    report.add_finding(
-                        "AQ-6",
-                        "HIGH",
-                        rel_fp,
-                        f"`{d.art_id}` invalid font `{fp.name}`: {finfo.error}",
-                        f"Supply a valid static `.ttf` or `.otf` file for `{d.art_id}`.",
-                    )
-                    continue
-
-                if f_rule.static_only and finfo.is_variable:
-                    aq6_fail += 1
-                    report.add_finding(
-                        "AQ-6",
-                        "HIGH",
-                        rel_fp,
-                        f"`{d.art_id}` font `{fp.name}` is a variable font (`fvar` table present); contract requires static.",
-                        f"Replace `{fp.name}` with a static (non-variable) font file.",
-                    )
-
-                if f_rule.unicode_min is not None and f_rule.unicode_max is not None:
-                    missing = finfo.missing_codepoints(f_rule.unicode_min, f_rule.unicode_max)
-                    if missing:
-                        aq6_fail += 1
-                        sample = ", ".join(f"U+{cp:04X}" for cp in missing[:5])
-                        report.add_finding(
-                            "AQ-6",
-                            "HIGH",
-                            rel_fp,
-                            f"`{d.art_id}` font `{fp.name}` is missing {len(missing)} glyph(s) in U+{f_rule.unicode_min:04X}–U+{f_rule.unicode_max:04X} (e.g. {sample}).",
-                            "Choose a font covering the full required Unicode range.",
-                        )
-
-                if f_rule.license_suffix:
-                    lic_path = fp.parent / f"{fp.stem}{f_rule.license_suffix}"
-                    if not lic_path.is_file() or lic_path.stat().st_size == 0:
-                        aq6_fail += 1
-                        report.add_finding(
-                            "AQ-6",
-                            "HIGH",
-                            f"{d.rel_path.rstrip('/')}/{lic_path.name}",
-                            f"`{d.art_id}` missing non-empty license file `{lic_path.name}` beside `{fp.name}`.",
-                            f"Commit the font's license text as `{lic_path.name}`.",
-                        )
-
-        report.add_check(
-            "AQ-6",
-            "Font validity, static requirement, Unicode range, and license sidecar",
-            "PASS" if aq6_fail == 0 else "FAIL",
-            f"Checked {sum(len(v) for v in font_files_by_id.values())} font(s); {aq6_fail} error(s)",
-        )
-
-    # ------------------------------------------------------------------
-    # AQ-7: Unreal import readiness (naming, power-of-two/max size, imported .uasset)
-    # ------------------------------------------------------------------
-    import_checked = 0
-    aq7_fail = 0
-    for d in deliverables:
-        if d.kind in ("texture", "model") and d.rel_path in resolved_assets:
-            png = png_cache.get(d.rel_path)
-            if d.kind == "texture" and png is None:
-                png = inspect_png(resolved_assets[d.rel_path])
-            import_checked += 1
-            aq7_fail += _check_ue_import(report, d, resolved_assets[d.rel_path], repo, require_imported, png)
-
-    if import_checked == 0:
-        report.add_check("AQ-7", "Unreal import readiness (naming, mips, size, imported asset)", "SKIP", "No supplied textures or models")
-    else:
-        report.add_check(
-            "AQ-7",
-            "Unreal import readiness (naming, mips, size, imported asset)",
-            "PASS" if aq7_fail == 0 else "FAIL",
-            f"Checked {import_checked} asset(s){' incl. imported .uasset' if require_imported else ''}; {aq7_fail} blocking issue(s)",
-        )
-
-    # ------------------------------------------------------------------
-    # AQ-8: Sourcing hygiene & ART_README credits
-    # ------------------------------------------------------------------
-    aq8_fail = 0
-    aq8_warn = 0
-
-    for d in deliverables:
-        if "docs/references/" in d.rel_path:
-            aq8_fail += 1
-            report.add_finding(
-                "AQ-8",
-                "CRITICAL",
-                d.rel_path,
-                f"`{d.art_id}` attempts to ship from `docs/references/` (forbidden by standing rules).",
-                "Move shipping source art under `ArtSource/` and import it into `Content/`.",
-            )
-
-    for rel_path, png in png_cache.items():
-        for k, v in png.text_chunks:
-            combined = f"{k}: {v}"
-            wm = WATERMARK_TEXT_RE.search(combined)
-            if wm:
-                aq8_fail += 1
-                report.add_finding(
-                    "AQ-8",
-                    "CRITICAL",
-                    rel_path,
-                    f"PNG metadata chunk `{k}` contains watermarked/stock preview marker (`{wm.group(0)}`).",
-                    "Replace with clean licensed/authorized production art.",
-                )
-
-    art_readme = repo / "ArtSource" / "ART_README.md"
-    if contract.require_art_readme_credits and art_readme.is_file():
-        readme_txt = art_readme.read_text(encoding="utf-8", errors="replace")
-        supplied_ids = sorted({d.art_id for d in deliverables if d.rel_path in resolved_assets or d.art_id in font_files_by_id})
-        for aid in supplied_ids:
-            if aid not in readme_txt:
-                aq8_warn += 1
-                report.add_finding(
-                    "AQ-8",
-                    "MEDIUM",
-                    "ArtSource/ART_README.md",
-                    f"Supplied family `{aid}` has no credit/license entry in `ArtSource/ART_README.md`.",
-                    f"Add a credit and license row for `{aid}` in `ArtSource/ART_README.md`.",
-                )
-
-    report.add_check(
-        "AQ-8",
-        "Sourcing hygiene and ART_README credit coverage",
-        "PASS" if aq8_fail == 0 else "FAIL",
-        f"{aq8_fail} critical sourcing issue(s), {aq8_warn} credit warning(s)",
-    )
+    run = _ArtGateRun(report, contract, repo, art_dir, deliverables, explicit_files)
+    _check_supplied_files(run)
+    _check_textures(run)
+    _check_models(run)
+    _check_fonts(run)
+    _check_import_readiness(run, require_imported)
+    _check_sourcing(run)
 
     report.apply_waivers(waivers)
     return report

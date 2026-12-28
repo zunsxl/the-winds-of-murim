@@ -1353,6 +1353,56 @@ def import_meshes(specs: List[MeshSpec], force_reimport: bool = False) -> List[s
     return errors
 
 
+_FONT_POLICY_TEXT = {"LAZY_LOAD": "LazyLoad", "INLINE": "Inline", "STREAM": "Stream"}
+
+
+def _apply_font_loading_policy(font_face, font_asset, policy_name: str = "LAZY_LOAD") -> None:
+    """Apply EFontLoadingPolicy onto both UFontFace and its parent UFont CompositeFont."""
+    if hasattr(unreal, "FontLoadingPolicy"):
+        font_face.set_editor_property("loading_policy", _get_enum(unreal.FontLoadingPolicy, policy_name))
+    face_obj_path = font_face.get_path_name()
+    policy_token = _FONT_POLICY_TEXT[policy_name]
+    try:
+        comp = font_asset.get_editor_property("composite_font")
+        comp_str = (
+            f'(DefaultTypeface=(Fonts=((Name="Regular",'
+            f'Font=(Hinting=AutoLight,LoadingPolicy={policy_token},'
+            f'FontFaceAsset=FontFace\'\'{face_obj_path}\'\')))))'
+        )
+        comp.import_text(comp_str)
+        font_asset.set_editor_property("composite_font", comp)
+    except Exception as exc:  # noqa: BLE001
+        unreal.log_warning(f"[ARCH-004] CompositeFont import_text note on {font_asset.get_path_name()}: {exc}")
+
+
+def update_font_loading_policy(
+    specs: Optional[List[FontSpec]] = None,
+    policy_name: str = "LAZY_LOAD",
+) -> List[str]:
+    """Update existing UI FontFace and UFont assets in-place to the requested EFontLoadingPolicy."""
+    if specs is None:
+        _, _, specs = build_manifests(include_ui=True)
+    errors: List[str] = []
+    for spec in specs:
+        face_path = f"{spec.dest_pkg}/{spec.asset_name}_Face"
+        font_path = f"{spec.dest_pkg}/{spec.asset_name}"
+        font_face = unreal.EditorAssetLibrary.load_asset(face_path)
+        font_asset = unreal.EditorAssetLibrary.load_asset(font_path)
+        if not font_face or not isinstance(font_face, unreal.FontFace):
+            errors.append(f"Missing FontFace asset: {face_path}")
+            continue
+        if not font_asset or not isinstance(font_asset, unreal.Font):
+            errors.append(f"Missing UFont asset: {font_path}")
+            continue
+        _apply_font_loading_policy(font_face, font_asset, policy_name=policy_name)
+        if not unreal.EditorAssetLibrary.save_loaded_asset(font_face, only_if_is_dirty=False):
+            errors.append(f"Failed to save FontFace: {face_path}")
+        if not unreal.EditorAssetLibrary.save_loaded_asset(font_asset, only_if_is_dirty=False):
+            errors.append(f"Failed to save UFont: {font_path}")
+    unreal.log(f"[B2-1] Updated {len(specs)} UI font(s) to LoadingPolicy={policy_name} ({len(errors)} error(s)).")
+    return errors
+
+
 def import_fonts(specs: List[FontSpec]) -> List[str]:
     """Import static TTF fonts into /Game/UI/Fonts as UFontFace + runtime UFont."""
     errors: List[str] = []
@@ -1386,10 +1436,6 @@ def import_fonts(specs: List[FontSpec]) -> List[str]:
 
         if hasattr(unreal, "FontHinting"):
             font_face.set_editor_property("hinting", _get_enum(unreal.FontHinting, "AUTO_LIGHT", "DEFAULT"))
-        if hasattr(unreal, "FontLoadingPolicy"):
-            font_face.set_editor_property("loading_policy", _get_enum(unreal.FontLoadingPolicy, "INLINE", "LAZY_LOAD"))
-        if not unreal.EditorAssetLibrary.save_loaded_asset(font_face, only_if_is_dirty=False):
-            errors.append(f"Failed to save FontFace: {face_path}")
 
         font_asset = unreal.EditorAssetLibrary.load_asset(font_path)
         if font_asset is None or not isinstance(font_asset, unreal.Font):
@@ -1404,20 +1450,10 @@ def import_fonts(specs: List[FontSpec]) -> List[str]:
 
         font_asset.set_editor_property("font_cache_type", _get_enum(unreal.FontCacheType, "RUNTIME"))
         font_asset.set_editor_property("legacy_font_size", 16)
+        _apply_font_loading_policy(font_face, font_asset, policy_name="LAZY_LOAD")
 
-        face_obj_path = font_face.get_path_name()
-        try:
-            comp = font_asset.get_editor_property("composite_font")
-            comp_str = (
-                f'(DefaultTypeface=(Fonts=((Name="Regular",'
-                f'Font=(Hinting=AutoLight,LoadingPolicy=Inline,'
-                f'FontFaceAsset=FontFace\'\'{face_obj_path}\'\')))))'
-            )
-            comp.import_text(comp_str)
-            font_asset.set_editor_property("composite_font", comp)
-        except Exception as exc:  # noqa: BLE001
-            unreal.log_warning(f"[ARCH-004] CompositeFont import_text note on {font_path}: {exc}")
-
+        if not unreal.EditorAssetLibrary.save_loaded_asset(font_face, only_if_is_dirty=False):
+            errors.append(f"Failed to save FontFace: {face_path}")
         if not unreal.EditorAssetLibrary.save_loaded_asset(font_asset, only_if_is_dirty=False):
             errors.append(f"Failed to save UFont: {font_path}")
 
@@ -1489,6 +1525,8 @@ def main() -> int:
     if unreal is None:
         print("ERROR: import_all_assets.py must be executed inside UnrealEditor-Cmd.", file=sys.stderr)
         return 2
+    if _flag_enabled("--update-font-policy", "MURIM_UPDATE_FONT_POLICY"):
+        return 1 if update_font_loading_policy() else 0
     meshes_only = _flag_enabled("--meshes-only", "MURIM_MESHES_ONLY")
     textures_only = _flag_enabled("--textures-only", "MURIM_TEXTURES_ONLY")
     keep_existing_meshes = _flag_enabled("--keep-existing-meshes", "MURIM_KEEP_EXISTING_MESHES")

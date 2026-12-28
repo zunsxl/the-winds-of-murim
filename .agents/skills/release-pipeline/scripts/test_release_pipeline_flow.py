@@ -71,6 +71,52 @@ class WebhookTest(FlowCase):
         self.notify("", code=2)
 
 
+class ConflictTriggerTest(FlowCase):
+    def rest_pr(self, sha: str, **overrides: Any) -> dict[str, Any]:
+        repo = "zunsxl/the-winds-of-murim"
+        return {
+            "number": 5, "state": "open", "draft": False, "mergeable": False, "mergeable_state": "dirty",
+            "user": {"login": "zunsxl"},
+            "base": {"ref": "main", "repo": {"full_name": repo}},
+            "head": {"ref": BRANCH, "sha": sha, "repo": {"full_name": repo}},
+            **overrides,
+        }
+
+    def test_check_conflict_polls_until_mergeable_is_known(self) -> None:
+        sha = self.push_change({"tools/calc.py": GOOD_CODE + "\n"})
+        self.github.open_pr(5, BRANCH, mergeable="CONFLICTING")
+        self.github.pull_responses[5] = [
+            self.rest_pr(sha, mergeable=None, mergeable_state="unknown"),
+            self.rest_pr(sha, mergeable=False, mergeable_state="dirty"),
+        ]
+        output = self.root / "output"
+        with mock.patch.dict("os.environ", {"GITHUB_OUTPUT": str(output)}), mock.patch.object(flow.time, "sleep") as sleep:
+            result = self.run_flow("check-conflict", "--pr", "5", "--head-sha", sha)
+        self.assertEqual(result, {"conflict": True, "pr": 5, "headSha": sha})
+        self.assertEqual(output.read_text(encoding="utf-8"), "conflict=true\n")
+        self.assertEqual(sleep.call_count, 1)
+
+    def test_check_conflict_ignores_mergeable_draft_fork_moved_and_foreign_prs(self) -> None:
+        sha = self.push_change({"tools/calc.py": GOOD_CODE + "\n"})
+        self.github.open_pr(5, BRANCH)
+        cases = [
+            ("mergeable", self.rest_pr(sha, mergeable=True, mergeable_state="clean"), "mergeable"),
+            ("draft", self.rest_pr(sha, draft=True), "draft"),
+            ("fork", self.rest_pr(sha, head={"ref": BRANCH, "sha": sha, "repo": {"full_name": "someone/fork"}}), "fork"),
+            ("author", self.rest_pr(sha, user={"login": "stranger"}), "author_not_allowed"),
+            ("closed", self.rest_pr(sha, state="closed"), "closed"),
+            ("moved", self.rest_pr("b" * 40), "moved"),
+        ]
+        for label, payload, expected_reason in cases:
+            with self.subTest(label=label):
+                output = self.root / f"out-{label}"
+                self.github.pull_responses[5] = [payload]
+                with mock.patch.dict("os.environ", {"GITHUB_OUTPUT": str(output)}):
+                    result = self.run_flow("check-conflict", "--pr", "5", "--head-sha", sha)
+                self.assertEqual(result, {"conflict": False, "pr": 5, "reason": expected_reason})
+                self.assertEqual(output.read_text(encoding="utf-8"), "conflict=false\n")
+
+
 class SweepTest(FlowCase):
     def test_it_starts_skipped_gates_and_wakes_t3_for_stranded_prs_only(self) -> None:
         self.push_change({"tools/calc.py": GOOD_CODE + "\n"})
@@ -88,6 +134,22 @@ class SweepTest(FlowCase):
                 self.assertEqual(result, {"gatesStarted": [5], "dispatcherWokenFor": woken})
                 self.assertEqual(wake.called, bool(woken))
         self.assertEqual(self.github.dispatched, ["pr=5"] * 5)
+
+    def test_sweep_wakes_t3_for_conflicting_prs_without_starting_gates(self) -> None:
+        sha = self.push_change({"tools/calc.py": GOOD_CODE + "\n"})
+        held_sha = self.push_change({"tools/calc.py": GOOD_CODE + "\n\n"}, branch="feat/held")
+        self.github.open_pr(5, BRANCH, mergeable="CONFLICTING", updatedAt="2026-12-26T11:40:00Z")
+        self.github.open_pr(6, "feat/held", mergeable="CONFLICTING", updatedAt="2026-12-26T11:40:00Z")
+        self.github.statuses.append({
+            "sha": held_sha, "state": "failure", "context": flow.STATUS_CONTEXT, "description": "held: unresolved [deadbeef]",
+        })
+        self.assertNotEqual(sha, held_sha)
+        noon = state_mod.parse_iso_utc("2026-12-26T12:00:00Z")
+        with mock.patch.object(flow, "wake_dispatcher") as wake, mock.patch.object(state_mod, "utc_now", return_value=noon):
+            result = self.run_flow("sweep")
+        self.assertEqual(result, {"gatesStarted": [], "dispatcherWokenFor": [5]})
+        wake.assert_called_once()
+        self.assertEqual(self.github.dispatched, [])
 
 
 class NextTest(FlowCase):
@@ -263,6 +325,26 @@ class NextTest(FlowCase):
         self.assertIn("fixing gate findings on DESKTOP", self.github.statuses[-1]["description"])
         self.assertEqual({s["state"] for s in self.github.statuses}, {"pending"})
 
+    def test_a_conflicting_pr_dispatches_conflict_resolution_before_gates_run(self) -> None:
+        sha = self.push_change({"tools/calc.py": GOOD_CODE + "\nPR = 1\n"})
+        self.move_main({"tools/calc.py": GOOD_CODE + "\nMAIN = 1\n"})
+        self.github.open_pr(5, BRANCH, mergeable="CONFLICTING")
+        step = self.run_flow("next")
+        self.assertEqual(step["action"], "remediate")
+        self.assertEqual(step["launch"]["title"], "Resolve conflicts on PR #5: merge conflicts with main")
+        self.assertIn("so its quality gates can run", step["launch"]["message"])
+        saved = state_mod.load_json(self.pipe.session_dir(5, sha) / "report.json")
+        self.assertTrue(saved["conflictOnly"])
+
+        spent_sha = self.push_change({"tools/calc.py": GOOD_CODE + "\nPR = 2\n"}, branch="feat/spent", message=f"fix\n\n{TRAILER}")
+        self.github.open_pr(6, "feat/spent", mergeable="CONFLICTING")
+        self.run_flow("attach", "--pr", "5", "--lease-token", step["leaseToken"], "--thread-id", "t", "--device", "DESKTOP")
+        spent_step = self.run_flow("next")
+        self.assertEqual(spent_step["action"], "remediate")
+        self.assertEqual(spent_step["launch"]["title"], "Fix PR #6: gate findings")
+        saved_spent = state_mod.load_json(self.pipe.session_dir(6, spent_sha) / "report.json")
+        self.assertFalse(saved_spent["conflictOnly"])
+
     def test_the_t3_side_only_runs_from_a_trusted_snapshot(self) -> None:
         with mock.patch.object(flow, "TRUSTED_ROOT", self.root):
             self.run_flow("next", code=2)
@@ -318,6 +400,7 @@ class ContractTest(unittest.TestCase):
     skill = (SCRIPTS_DIR.parent / "SKILL.md").read_text(encoding="utf-8")
     dispatch = (SCRIPTS_DIR.parent / "DISPATCH.md").read_text(encoding="utf-8")
     workflow = (REPO_ROOT / ".github/workflows" / flow.WORKFLOW_FILE).read_text(encoding="utf-8")
+    conflict_workflow = (REPO_ROOT / ".github/workflows" / flow.CONFLICT_TRIGGER_WORKFLOW_FILE).read_text(encoding="utf-8")
 
     def test_every_documented_command_parses(self) -> None:
         commands = re.findall(r"python -B \$flowScript ([^\r\n`]+)", self.skill + self.dispatch)
@@ -345,6 +428,19 @@ class ContractTest(unittest.TestCase):
         self.assertIn(f"name: {flow.REPORT_PREFIX}${{{{ steps.pr.outputs.sha }}}}", gates)
         config = json.loads((REPO_ROOT / ".agents/orchestrator.json").read_text(encoding="utf-8"))
         self.assertEqual(config["releasePipeline"]["trigger"]["workflow"], f".github/workflows/{flow.WORKFLOW_FILE}")
+
+    def test_the_conflict_trigger_workflow_never_checks_out_pr_code(self) -> None:
+        self.assertIn("pull_request_target:", self.conflict_workflow)
+        self.assertNotIn("contents: write", self.conflict_workflow)
+        self.assertIn("contents: read", self.conflict_workflow)
+        self.assertIn("pull-requests: read", self.conflict_workflow)
+        checkouts = re.findall(r"uses: actions/checkout@v4\n\s+with:\n\s+ref: (.+)\n\s+path: (.+)", self.conflict_workflow)
+        self.assertEqual(checkouts, [("main", "trusted")])
+        self.assertNotIn("path: pr\n", self.conflict_workflow)
+        self.assertIn("github.event.pull_request.head.repo.full_name == github.repository", self.conflict_workflow)
+        self.assertIn("!github.event.pull_request.draft", self.conflict_workflow)
+        self.assertIn("check-conflict --pr", self.conflict_workflow)
+        self.assertIn("notify --pr", self.conflict_workflow)
 
     def test_the_runbooks_keep_the_owners_rules(self) -> None:
         self.assertIn("docs/decisions.md#repository-review", self.skill)

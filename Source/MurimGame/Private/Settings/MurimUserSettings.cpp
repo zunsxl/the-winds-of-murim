@@ -446,46 +446,55 @@ namespace
 		return false;
 	}
 #endif
+	void ResolveEarlyStartupConfig(
+		FEarlyStartupSettings& OutEarly,
+		FIntPoint& OutTargetSize,
+		EWindowMode::Type& OutEngineMode)
+	{
+#if !UE_BUILD_SHIPPING
+		if (!UMurimUserSettings::IsPlaytestIniIsolated())
+		{
+			UMurimUserSettings::ConfigurePlaytestIniFromCommandLine();
+		}
+#endif
+
+		FString IniPath = GGameUserSettingsIni;
+#if !UE_BUILD_SHIPPING
+		if (UMurimUserSettings::IsPlaytestIniIsolated())
+		{
+			IniPath = GetPlaytestIniState().ResolvedPath;
+		}
+#endif
+
+		OutEarly = FEarlyStartupSettings{};
+		ReadEarlyStartupSettingsFromConfig(IniPath, OutEarly);
+#if !UE_BUILD_SHIPPING
+		if (UMurimUserSettings::IsPlaytestIniIsolated())
+		{
+			ApplyPlaytestCliResolutionOverride(IniPath, OutEarly.WindowMode, OutEarly.Width, OutEarly.Height);
+		}
+#endif
+
+		OutTargetSize = QueryNativeDisplayResolution();
+		OutEngineMode = EWindowMode::WindowedFullscreen;
+		if (OutEarly.WindowMode != EMurimWindowModeOption::BorderlessWindowed)
+		{
+			const FIntPoint Clamped = UMurimUserSettings::ClampWindowResolution(FIntPoint(OutEarly.Width, OutEarly.Height));
+			if (IsSupportedDesktopAspect(Clamped))
+			{
+				OutTargetSize = Clamped;
+				OutEngineMode = ToEngineWindowMode(OutEarly.WindowMode);
+			}
+		}
+	}
 }
 
 void UMurimUserSettings::PreloadEarlyStartupSettings()
 {
-#if !UE_BUILD_SHIPPING
-	if (!IsPlaytestIniIsolated())
-	{
-		ConfigurePlaytestIniFromCommandLine();
-	}
-#endif
-
-	FString IniPath = GGameUserSettingsIni;
-#if !UE_BUILD_SHIPPING
-	if (IsPlaytestIniIsolated())
-	{
-		IniPath = GetPlaytestIniState().ResolvedPath;
-	}
-#endif
-
 	FEarlyStartupSettings Early;
-	ReadEarlyStartupSettingsFromConfig(IniPath, Early);
-#if !UE_BUILD_SHIPPING
-	if (IsPlaytestIniIsolated())
-	{
-		ApplyPlaytestCliResolutionOverride(IniPath, Early.WindowMode, Early.Width, Early.Height);
-	}
-#endif
-
-	const FIntPoint Native = QueryNativeDisplayResolution();
-	FIntPoint TargetSize = Native;
+	FIntPoint TargetSize = FIntPoint::ZeroValue;
 	EWindowMode::Type TargetEngineMode = EWindowMode::WindowedFullscreen;
-	if (Early.WindowMode != EMurimWindowModeOption::BorderlessWindowed)
-	{
-		const FIntPoint Clamped = ClampWindowResolution(FIntPoint(Early.Width, Early.Height));
-		if (IsSupportedDesktopAspect(Clamped))
-		{
-			TargetSize = Clamped;
-			TargetEngineMode = ToEngineWindowMode(Early.WindowMode);
-		}
-	}
+	ResolveEarlyStartupConfig(Early, TargetSize, TargetEngineMode);
 
 	if (GSystemResolution.ResX != TargetSize.X
 		|| GSystemResolution.ResY != TargetSize.Y
@@ -497,6 +506,41 @@ void UMurimUserSettings::PreloadEarlyStartupSettings()
 	ApplyScalabilityAndGraphicsCVars(Early.QualityLevel, Early.RenderScalePct, Early.Sharpness, false);
 	SetTypedIntCVar(TEXT("r.VSync"), Early.bVSyncEnabled ? 1 : 0, false);
 	IConsoleManager::Get().CallAllConsoleVariableSinks();
+}
+
+void UMurimUserSettings::SyncToEngineUserSettings(UGameUserSettings* EngineSettings, bool bApplyGraphicsCVars)
+{
+	if (!EngineSettings)
+	{
+		return;
+	}
+
+	FEarlyStartupSettings Early;
+	FIntPoint TargetSize = FIntPoint::ZeroValue;
+	EWindowMode::Type TargetEngineMode = EWindowMode::WindowedFullscreen;
+	ResolveEarlyStartupConfig(Early, TargetSize, TargetEngineMode);
+
+	if (EngineSettings->GetScreenResolution() != TargetSize || EngineSettings->GetFullscreenMode() != TargetEngineMode)
+	{
+		EngineSettings->SetScreenResolution(TargetSize);
+		EngineSettings->SetFullscreenMode(TargetEngineMode);
+		EngineSettings->ConfirmVideoMode();
+	}
+	EngineSettings->SetVSyncEnabled(Early.bVSyncEnabled);
+
+	// Assign ScalabilityQuality after SetScreenResolution/SetFullscreenMode so UpdateResolutionQuality()
+	// does not overwrite the saved RenderScalePct.
+	Scalability::FQualityLevels Levels = Scalability::GetQualityLevels();
+	Levels.SetFromSingleQualityLevel(Early.QualityLevel);
+	Levels.ResolutionQuality = Early.RenderScalePct;
+	EngineSettings->ScalabilityQuality = Levels;
+
+	if (bApplyGraphicsCVars)
+	{
+		ApplyScalabilityAndGraphicsCVars(Early.QualityLevel, Early.RenderScalePct, Early.Sharpness, false);
+		SetTypedIntCVar(TEXT("r.VSync"), Early.bVSyncEnabled ? 1 : 0, false);
+		IConsoleManager::Get().CallAllConsoleVariableSinks();
+	}
 }
 
 bool UMurimUserSettings::ValidateAndApplyOnLaunch(

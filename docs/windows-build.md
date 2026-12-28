@@ -6,8 +6,8 @@ This guide documents the Windows (Win64) Unreal Engine 5.8 build, cook, staging,
 
 Build-time optimizations do not change player-facing visuals, shader quality, compression quality, or Shipping security:
 
-- **Rendering & shaders**: DX12 SM6 (`PCD3D_SM6`) only; legacy D3D11 SM5 is disabled (`-D3D11TargetedShaderFormats=PCD3D_SM5`). Bundled stable PSO cache (`.spc`) and `Build/Windows/FileOpenOrder/GameOpenOrder.log` ordering remain enabled.
-- **Compression**: Oodle Texture RDO (`bFinalUsesRDO=true`, `FinalRDOLambda=20`, `FinalEffortLevel=Normal`, `CookUsesSpeed=Final`) and Shipping IoStore Oodle Mermaid Level 4 (`PackageCompressionLevel_TestShipping=4`) remain unchanged. `PackageCompressionLevel_DebugDevelopment=1` applies only to Debug/Development builds; `bPackageCompressionEnableDDC=True` caches compressed chunks losslessly.
+- **Rendering & shaders**: DX12 SM6 (`PCD3D_SM6`) only; legacy D3D11 SM5 is disabled (`-D3D11TargetedShaderFormats=PCD3D_SM5`). `Build/Windows/FileOpenOrder/GameOpenOrder.log` ordering remains enabled. Runtime PSO precaching replaces replay of the bundled stable PSO cache: `r.ShaderPipelineCache.Enabled=0`, stable shader keys are no longer cooked, and the `.spc` in `Build/Windows/PipelineCaches/` stays as an inactive fallback.
+- **Compression**: Oodle Texture RDO (`bFinalUsesRDO=true`, `FinalRDOLambda=20`, `FinalEffortLevel=Normal`, `CookUsesSpeed=Final`) and Shipping IoStore compression Level 4 (`PackageCompressionLevel_TestShipping=4`) remain unchanged. IoStore containers use Oodle Selkie with 256 KB blocks (`PackageCompressionMethod=Selkie`, `PackageAdditionalCompressionOptions=-compressionblocksize=256KB`) for faster loading; the codec is lossless. `PackageCompressionLevel_DebugDevelopment=1` applies only to Debug/Development builds; `bPackageCompressionEnableDDC=True` caches compressed chunks losslessly.
 - **Shipping safety**: `bWarningsAsErrors = true`, `bUseLoggingInShipping = false`, `bUseChecksInShipping = false`, zero `.pdb` files in Shipping release ZIPs, and T-TOOL-06 third-party notices (`Build/Notices/`) remain enforced.
 
 ## Environment Variables

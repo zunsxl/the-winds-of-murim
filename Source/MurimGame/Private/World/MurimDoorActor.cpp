@@ -268,6 +268,11 @@ bool TryParseVariantTag(const AActor* Actor, EMurimDoorVariant& OutVariant)
 	}
 	return false;
 }
+bool HasBakedDoorMetadata(const UStaticMeshComponent* PrimaryMesh, double ClearOpeningCm, int32 HingeSign)
+{
+	return PrimaryMesh && PrimaryMesh->GetStaticMesh() != nullptr && ClearOpeningCm > 0.0 &&
+	       (HingeSign == 1 || HingeSign == -1);
+}
 } // namespace
 
 AMurimDoorActor::AMurimDoorActor()
@@ -343,30 +348,28 @@ void AMurimDoorActor::BeginPlay()
 
 void AMurimDoorActor::ResolveVariantFromMetadata()
 {
-	const FMurimDoorInstanceSpec* Spec =
-	    !DoorId.IsEmpty() ? GetCachedShuangjinDoorSpecs().Find(DoorId) : nullptr;
-	if (Spec)
+	EMurimDoorVariant TagVariant = DoorVariant;
+	const bool bHasVariantTag = TryParseVariantTag(this, TagVariant);
+	if (bHasVariantTag && HasBakedDoorMetadata(PrimaryLeafMesh, ClearOpeningCm, HingeSign))
+	{
+		// Crossings doors baked by assemble.py carry variant tag, opening width, hinge/slide sign, and leaf mesh;
+		// skip loading and SHA-256 verifying all SJ_Doors_*.json pages on boot.
+		DoorVariant = TagVariant;
+	}
+	else if (const FMurimDoorInstanceSpec* Spec =
+	             !DoorId.IsEmpty() ? GetCachedShuangjinDoorSpecs().Find(DoorId) : nullptr)
 	{
 		DoorVariant = Spec->Variant;
-		if (ClearOpeningCm <= 0.0 && Spec->ClearOpeningCm > 0.0)
-		{
-			ClearOpeningCm = Spec->ClearOpeningCm;
-		}
+		ClearOpeningCm = (ClearOpeningCm <= 0.0 && Spec->ClearOpeningCm > 0.0) ? Spec->ClearOpeningCm : ClearOpeningCm;
 		HingeSign = ResolveHingeSignForMetadata(DoorVariant, HingeSign, GetActorLocation(), *Spec);
 	}
-	else
+	else if (bHasVariantTag)
 	{
-		EMurimDoorVariant TagVariant = DoorVariant;
-		if (TryParseVariantTag(this, TagVariant))
-		{
-			DoorVariant = TagVariant;
-		}
+		DoorVariant = TagVariant;
 	}
 
-	const bool bPaired =
-	    (DoorVariant == EMurimDoorVariant::DoubleHinged || DoorVariant == EMurimDoorVariant::CourtyardGate);
-	if (bPaired && PrimaryLeafMesh && SecondaryLeafMesh && PrimaryLeafMesh->GetStaticMesh() != nullptr &&
-	    SecondaryLeafMesh->GetStaticMesh() == nullptr)
+	if (IsPaired() && PrimaryLeafMesh && SecondaryLeafMesh && PrimaryLeafMesh->GetStaticMesh() &&
+	    !SecondaryLeafMesh->GetStaticMesh())
 	{
 		SecondaryLeafMesh->SetStaticMesh(PrimaryLeafMesh->GetStaticMesh());
 		SecondaryLeafMesh->SetRelativeScale3D(FVector(1.0, 1.0, 1.0));

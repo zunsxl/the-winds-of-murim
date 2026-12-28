@@ -61,11 +61,64 @@ class UseNativeGitOnWindowsTest(unittest.TestCase):
 
     def test_custom_layouts_and_git_exec_path_are_left_alone(self) -> None:
         elsewhere = self.git_root.parent / "Other" / "mingw64" / "libexec" / "git-core"
+        other_native = elsewhere.parent.parent / "bin" / "git.exe"
+        other_native.parent.mkdir(parents=True)
+        other_native.touch()
         self.assertEqual(self.path_during_and_after(str(elsewhere)), ("original", "original"))
         self.assertEqual(
-            self.path_during_and_after(str(self.exec_path), {"GIT_EXEC_PATH": str(self.exec_path)}),
+            self.path_during_and_after(str(self.git_root / "mingw64" / "custom" / "git-core")),
             ("original", "original"),
         )
+        (self.native_bin / "git.exe").unlink()
+        self.assertEqual(self.path_during_and_after(str(self.exec_path)), ("original", "original"))
+        (self.native_bin / "git.exe").touch()
+
+        class Case(unittest.TestCase):
+            pass
+
+        with mock.patch.dict(os.environ, {"PATH": "original", "GIT_EXEC_PATH": str(self.exec_path)}):
+            with (
+                mock.patch.object(fixture.shutil, "which", return_value=str(self.launcher)),
+                mock.patch.object(fixture.subprocess, "check_output") as probe_mock,
+            ):
+                fixture.use_native_git_on_windows(Case)
+                probe_mock.assert_not_called()
+            self.assertEqual(os.environ["PATH"], "original")
+
+    def test_non_windows_missing_launcher_and_non_cmd_launcher_return_early(self) -> None:
+        class Case(unittest.TestCase):
+            pass
+
+        with mock.patch.dict(os.environ, {"PATH": "original"}):
+            os.environ.pop("GIT_EXEC_PATH", None)
+            with mock.patch.object(fixture.os, "name", "posix"), mock.patch.object(fixture.shutil, "which") as which_mock:
+                fixture.use_native_git_on_windows(Case)
+                which_mock.assert_not_called()
+            self.assertEqual(os.environ["PATH"], "original")
+
+            for candidate in (None, "relative/cmd/git.exe", str(self.git_root / "bin" / "git.exe")):
+                with self.subTest(launcher=candidate):
+                    with (
+                        mock.patch.object(fixture.shutil, "which", return_value=candidate),
+                        mock.patch.object(fixture.subprocess, "check_output") as probe_mock,
+                    ):
+                        fixture.use_native_git_on_windows(Case)
+                        probe_mock.assert_not_called()
+                    self.assertEqual(os.environ["PATH"], "original")
+
+    def test_probe_uses_30_second_timeout(self) -> None:
+        class Case(unittest.TestCase):
+            pass
+
+        with mock.patch.dict(os.environ, {"PATH": "original"}):
+            os.environ.pop("GIT_EXEC_PATH", None)
+            with (
+                mock.patch.object(fixture.shutil, "which", return_value=str(self.launcher)),
+                mock.patch.object(fixture.subprocess, "check_output", return_value=f"{self.exec_path}\n") as probe_mock,
+            ):
+                fixture.use_native_git_on_windows(Case)
+                probe_mock.assert_called_once_with([str(self.launcher), "--exec-path"], text=True, timeout=30)
+            Case.doClassCleanups()
 
 
 if __name__ == "__main__":
