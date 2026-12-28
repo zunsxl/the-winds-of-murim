@@ -61,7 +61,14 @@ class Studio:
         done = {g.name: loops.build(self.rig, self.soles, g, self.take) for g in recipes.LOOPS}
         moves.everything(moves.Maker(self.rig, self.soles, self.take, done))
         for clip in done.values():  # last, because the clips are made from one another
-            engine.align_hinges(self.rig, clip.turn, self.rig.forward(clip.turn, clip.pelvis))
+            at = self.rig.forward(clip.turn, clip.pelvis)
+            engine.align_hinges(self.rig, clip.turn, at)
+            if clip.name in engine.LONG_KICKS:
+                running = done["Sprint"].turn if clip.name == "SprintStart" else None
+                if clip.name == "JogStart":
+                    jog = done["Jog"].turn
+                    running = jog[len(jog) // 2:]  # the last half-stride, from the right foot down
+                engine.ease_running_ankles(self.rig, clip.turn, at, clip.contacts, loops.FPS, running)
             for side in "lr":
                 spread(self.rig, clip.turn, side)
             if clip.loop:

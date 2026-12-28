@@ -17,3 +17,10 @@ python tools/ue_import/import_hero_animations.py
 ```
 
 The fourth command measures the transforms read back from the FBX files. It writes `report.json` and `joints.json` beside them and draws a contact sheet of every clip in `WORK/sheets`. It needs NumPy, SciPy and Pillow. It fails if any clip breaks a limit in [check.py](../../../tools/dcc/hero/animation/check.py).
+
+The running clips let each forearm open on the backswing. Each stride loop needs at least 8° of elbow travel per
+side. Check the last key before each foot strike against the strike itself. The toe hinge may turn at most 3° in
+that interval, including across a loop boundary. For the high kicks listed in `engine.LONG_KICKS`, also measure
+the swinging ankle on the skinned mesh. Below 30 cm, a triangle edge longer than 0.5 mm at rest may stretch to
+at most twice that length. This check covers the authored swing. Contact with a particular step and the pose
+after foot placement still need checking in Unreal.

@@ -9,18 +9,19 @@ from __future__ import annotations
 import numpy as np
 from scipy.spatial import cKDTree
 
+from engine import LONG_KICKS
 from rig import Rig, log, unit
 
 LIMITS = {"drift_cm": 1.5, "sole_low_cm": -.8, "swing_low_cm": -1.5, "closure_cm": .05, "closure_deg": .1, "velocity_cm_s": 25., "knee_min_deg": 3.,
-          "elbow_min_deg": 5., "knee_max_deg": 150., "elbow_max_deg": 140., "hand_clear_cm": .4, "speed_share": .03,
-          "cadence_share": .05, "knee_snap_deg": 22.}
+          "elbow_min_deg": 5., "elbow_arc_min_deg": 8., "knee_max_deg": 150., "elbow_max_deg": 140., "hand_clear_cm": .4, "speed_share": .03,
+          "cadence_share": .05, "knee_snap_deg": 22., "swing_ankle_stretch": 2.}
 
 # How a loop has to look, as (least, most). Angles in degrees, lengths in centimetres, phases as shares of the stride from
 # the strike of the same foot. Both feet have to pass. The walk is judged most closely: a crouched, lunging or lopsided one
 # met every limit above.
 WALKING = {"tilt_deg_s": (0., 45.), "uneven_knee_deg": (0., 4.), "uneven_thigh_deg": (0., 2.2), "uneven_foot_deg": (0., 4.)}
 SHAPE = {
-    "": {"open_knee_deg": (3., 32.), "uneven_yaw_deg": (0., 8.), "uneven_track_cm": (0., 2.)},
+    "": {"open_knee_deg": (3., 32.), "uneven_yaw_deg": (0., 8.), "uneven_track_cm": (0., 2.), "toe_step_at_strike_deg": (0., 3.)},
     "Walk": {**WALKING,
              "strike_knee_deg": (4., 12.), "loading_knee_deg": (14., 25.), "stance_knee_deg": (4., 12.), "swing_knee_deg": (52., 70.),
              "thigh_fore_deg": (24., 36.), "toes_up_strike_deg": (15., 25.), "toes_up_most_deg": (15., 27.), "heel_rise": (.33, .43),
@@ -139,7 +140,12 @@ class Checker:
             # A heel that comes in low glides over the floor, which moves under it by the length of a stride in a cycle.
             to_go = c["along"][-1] + grid[-1] * stride - c["along"] - grid * stride
             late = (grid > .8) & (to_go > 5.)
-            one[s] = {"open_knee_deg": c["knee"][down].min(), "strike_knee_deg": c["knee"][0], "loading_knee_deg": c["knee"][5:20].max(),
+            # The toe must already be bending as the ball lands. Compare its hinge, independent of the ankle.
+            strike = 0 if s == "l" else (n + 1) // 2
+            keys = [(strike - 1) % n, strike]
+            hinge = np.swapaxes(turn[keys, rig.index[f"foot_{s}"]], -1, -2) @ turn[keys, rig.index[f"ball_{s}"]]
+            one[s] = {"toe_step_at_strike_deg": np.degrees(np.linalg.norm(log(hinge[0].T @ hinge[1]))),
+                      "open_knee_deg": c["knee"][down].min(), "strike_knee_deg": c["knee"][0], "loading_knee_deg": c["knee"][5:20].max(),
                       "stance_knee_deg": c["knee"][30:43].min(), "swing_knee_deg": c["knee"][55:].max(), "thigh_fore_deg": c["thigh"].max(),
                       "toes_up_strike_deg": c["foot"][0], "toes_up_most_deg": c["foot"].max(), "heel_rise": grid[lifted[0]] if len(lifted) else 1.,
                       "ball_lift_cm": np.ptp(c["pad"][down & (grid > .12)]), "heel_room_cm": c["heel"][late].min(),
@@ -184,6 +190,25 @@ class Checker:
                  "stance_cm": apart.max() if len(apart) else 0.}
         return {k: round(float(v), 3) for k, v in found.items()}
 
+    def ankle_stretch(self, turn, at, side: str, contacts) -> float:
+        """Largest stretch in the swinging ankle. Use the same edges over 0.5 mm as the sandal weight check."""
+        v = self.body.v
+        here = (v[:, 2] < 30.) & (v[:, 1] * (1. if side == "l" else -1.) > 0.)
+        tri = self.body.tri[here[self.body.tri].all(1)]
+        ends = np.concatenate([tri[:, [0, 1]], tri[:, [1, 2]], tri[:, [2, 0]]])
+        rest = np.linalg.norm(v[ends[:, 0]] - v[ends[:, 1]], axis=1)
+        ends, rest = ends[rest > .05], rest[rest > .05]
+        phase = np.linspace(0., 1., len(turn))
+        free = np.ones(len(turn), bool)
+        for a, b in contacts:
+            free &= (phase < a - 1e-6) | (phase > b + 1e-6)
+        worst = 1.
+        for key in np.flatnonzero(free):
+            posed = self.body.pose(turn[key], at[key])
+            length = np.linalg.norm(posed[ends[:, 0]] - posed[ends[:, 1]], axis=1)
+            worst = max(worst, float((length / rest).max()))
+        return worst
+
     def measure(self, name, turn, at, root, planted, fps=60, loop=False, speed=0., stride=0., steps_per_sec=0., floor=None,
                 hand_step=3, rising=False) -> dict:
         """`planted` maps each side to frame windows as shares of the clip. `floor` gives the floor under a contact."""
@@ -208,6 +233,8 @@ class Checker:
             arm = [world[:, rig.index[f"{k}_{s}"]] for k in ("upperarm", "lowerarm", "hand")]
             bend = angle(arm[1] - arm[0], arm[2] - arm[1])
             row[f"elbow_{s}_deg"] = [float(bend.min()), float(bend.max())]
+            if name in LONG_KICKS:
+                row[f"swing_ankle_{s}_stretch"] = self.ankle_stretch(turn, at, s, planted[s])
             sole = self.soles[s]
             foot, toes = turn[:, rig.index[f"foot_{s}"]], turn[:, rig.index[f"ball_{s}"]]
             pad = ball + toes @ (np.array([sole.ball[0], sole.ball[1], sole.lift]) - sole.ball)
@@ -262,8 +289,13 @@ def faults(row: dict, speed: float, cadence: float) -> list[str]:
             low, high = row[f"{joint}_{s}_deg"]
             if low < LIMITS[f"{joint}_min_deg"] or high > LIMITS[f"{joint}_max_deg"]:
                 out.append(f"{joint}_{s}")
+        # During a stride the forearm must fold and open, even with the elbow held near the ribs.
+        if "shape" in row and np.ptp(row[f"elbow_{s}_deg"]) < LIMITS["elbow_arc_min_deg"]:
+            out.append(f"elbow_arc_{s}")
         if row[f"knee_{s}_snap_deg"] > LIMITS["knee_snap_deg"]:
             out.append(f"knee_snap_{s}")
+        if row["clip"] in LONG_KICKS and row[f"swing_ankle_{s}_stretch"] > LIMITS["swing_ankle_stretch"]:
+            out.append(f"swing_ankle_{s}")
         if row[f"swing_low_{s}_cm"] < LIMITS["swing_low_cm"]:
             out.append(f"swing_low_{s}")
         for part in ("hand", "forearm", "armlet"):

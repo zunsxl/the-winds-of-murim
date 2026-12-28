@@ -12,8 +12,9 @@ SQUARE = (3.13, 1.83)
 # Elbows near the ribs, forearms level when she runs and hanging when she walks. The right arm wears the armlet, which needs
 # room beside the ribs as the arm comes forward.
 WALK_ARMS = Swing((-.5, 16.), (21., 11.), (11.5, -1.3), (-4., 12.5), palm=25., curl=SOFT, shoulder=-2., uneven=(.5, 0., 2., 1.5, 5., 1.))
-JOG_ARMS = Swing((-8., 22.), (100., 2.), (9., -1.5), (4., 13.), curl=SOFT, uneven=(1., -2., -3., 4.7, 0., 0.))
-SPRINT_ARMS = Swing((-8., 32.), (107., 0.), (10., -.5), (4., 13.), palm=6., curl=LOOSE, uneven=(1., -2., -3., 5., 0., 0.))
+# Fold each forearm a little as it comes forward. On the way back it still clears the rising thigh.
+JOG_ARMS = Swing((-8., 22.), (103., 6.), (9., -1.5), (4., 13.), curl=SOFT, uneven=(1., -2., -3., 4.7, 0., 0.))
+SPRINT_ARMS = Swing((-8., 32.), (113., 6.), (10., -.5), (4., 13.), palm=6., curl=LOOSE, uneven=(1., -2., -3., 5., 0., 0.))
 # Uphill the knees rise towards the hands, so the arms work a little further forward. The forearms open to the sides on their
 # way back, which shows the open hands from behind and keeps them off the hips.
 CLIMB_WALK_ARMS = Swing((1., 14.), (26., 9.), (11.7, -1.), (-6., 11.), palm=20., curl=OPEN, shoulder=-2., uneven=(.5, 0., 2., 2.3, 2., 0.))

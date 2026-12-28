@@ -12,6 +12,8 @@ from scipy.interpolate import CubicSpline, PchipInterpolator
 
 from rig import Rig, about, between, blend, exp, log, unit
 
+# These clips drive a high swing from a planted toe. Check the same set again after the FBX round trip.
+LONG_KICKS = frozenset({"Sprint", "JogStart", "SprintStart", "SprintStopL", "SprintStopR", "PivotL", "PivotR"})
 TOE_BEND = 38.      # degrees the sandal bends at the ball before the foot rolls on to the toe tip
 REACH = .996      # of the full leg length. Keeps every knee off its stop
 
@@ -147,6 +149,38 @@ def shorten(far: np.ndarray, soft: float, limit: float) -> np.ndarray:
 def swing_knock(free: np.ndarray, least: float, planted: float = 30.) -> np.ndarray:
     """Knee limit that closes to `least` as a foot leaves the ground and lets a planted leg be."""
     return least + (planted - least) * (1. - free) ** 6
+
+
+def ease_running_ankles(rig: Rig, turn: np.ndarray, at: np.ndarray, contacts: list[Contact],
+                        fps: int, running: np.ndarray | None = None) -> None:
+    """Keep a running kick from folding the sandal back against the shin.
+
+    The turn that leaves the planted toe can overshoot the captured swing. Follow the shin through the kick,
+    keeping the bend at the ball. Leave the support and landing poses alone.
+    """
+    t = np.arange(len(turn)) / fps
+    for side in "lr":
+        calf, foot, ball = (rig.index[f"{k}_{side}"] for k in ("calf", "foot", "ball"))
+        # Leave the last two centimetres above the resting ankle alone. At 20 cm the toes clear the floor.
+        lift = np.clip((at[:, foot, 2] - 11.5) / 8.5, 0., 1.)
+        free = lift * lift * (3. - 2. * lift)
+        for c in contacts:
+            if c.side == side:
+                # Spread both transitions over four keys. Release quickly after toe-off and settle into landing.
+                leaving = 1. - (1. - np.clip((t - c.off) * fps / 4., 0., 1.)) ** 3
+                landing = np.clip((c.on - t) * fps / 4., 0., 1.)
+                free = np.minimum(free, np.maximum(leaving, landing * landing * (3. - 2. * landing)))
+        delta = log(turn[:, calf] @ np.swapaxes(turn[:, foot], -1, -2))
+        angle = np.degrees(np.linalg.norm(delta, axis=1))
+        share = (angle - shorten(angle, 20., 25.)) / np.maximum(angle, 1e-6)
+        follow = exp(delta * (share * free)[:, None])
+        for joint in (foot, ball):
+            turn[:, joint] = follow @ turn[:, joint]
+            if running is not None:
+                # The end of each start shares the loop's footfalls. Ease into the matching swing.
+                tail = turn[-len(running):, joint]
+                catch = np.minimum(1., np.linspace(0., 4., len(tail)))
+                tail[:] = blend(tail, running[:, joint], catch * catch * (3. - 2. * catch) * free[-len(tail):])
 
 
 def align_hinges(rig: Rig, turn: np.ndarray, at: np.ndarray) -> None:
@@ -351,6 +385,10 @@ def feet(rig: Rig, soles_: dict, plan: list[Contact], t: np.ndarray, ankle_guide
                 need = b.at[2] + np.minimum(heel[0], heel[1] * to_go) - low_heel[:, 2]
                 late = np.clip((s - .5) / .2, 0., 1.)
                 ankle[m, 2] += .5 * (need + np.sqrt(need ** 2 + .15)) * late * late * (3. - 2. * late) * np.clip(to_go / 4., 0., 1.)
+            if stairs:
+                # A stair strike lands on a bent sandal. Ease into that bend with the foot, after checking
+                # clearance with the longer, unbent toes, so her ankle and knee keep their paths.
+                toes[m] = toes[m] @ exp(near[:, None] * log(rb.T @ tb))
         result[side] = (ankle, foot, toes)
     return result
 
