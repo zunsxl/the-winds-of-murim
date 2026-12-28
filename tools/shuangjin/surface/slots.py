@@ -77,10 +77,10 @@ SLOTS = {
     "Leaf_Broad": s("Leaf", (1, 1), PinRoot=1, SwayCm=16, Gloss=.30, Season=.12, Fall=0.0, Flutter=1.0, Through=1.0),
     "Leaf_Willow": s("Leaf", (1, 1), SwayCm=16, Gloss=.16, Season=.75, Fall=.9, Flutter=.15, Through=.85),
     "Leaf_Pine": s("Leaf", (1, 1), PinRoot=1, SwayCm=16, Gloss=.18, Season=.05, Fall=0.0, Flutter=.3, Through=.5),
-    "Leaf_Bamboo": s("Leaf", (1, 1), PinRoot=1, SwayCm=5, Gloss=.20, Season=.15, Fall=0.0, Flutter=1.6, Through=.9),
+    "Leaf_Bamboo": s("Leaf", (1, 1), PinRoot=1, SwayCm=9, Supple=1, Gloss=.20, Season=.15, Fall=0.0, Flutter=1.6, Through=.9),
     "Leaf_Persimmon": s("Leaf", (1, 1), PinRoot=1, SwayCm=16, Gloss=.34, Season=.85, Fall=.92, Flutter=.9, Through=1.0),
     "Leaf_Maple": s("Leaf", (1, 1), PinRoot=1, SwayCm=16, Gloss=.18, Season=1.0, Fall=.9, Flutter=1.2, Through=.95),
-    "Grass_Blade": s("Leaf", (1, 1), SwayCm=7, Gloss=.05, Season=.45, Fall=0.0, Flutter=1.2, Through=.9, Stand=1),
+    "Grass_Blade": s("Leaf", (1, 1), SwayCm=30, Supple=1, Gloss=.05, Season=.45, Fall=0.0, Flutter=1.2, Through=.9, Stand=1),
     "Reed": s("Leaf", (1, 1), SwayCm=12, Gloss=.05, Season=.6, Fall=0.0, Flutter=1.0, Through=.9),
     "Water": s("Water", (1, 1)),
 }

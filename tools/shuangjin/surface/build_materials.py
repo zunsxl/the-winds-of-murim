@@ -812,7 +812,9 @@ def wind(g, channel, leaf_uv=None):
     code = WIND
     if leaf_uv is not None:
         ins.update(Flutter=g.scalar("Flutter", 1), Id=(vc, "G"), VN=g.node("VertexNormalWS"),
-                   UV=leaf_uv, PinRoot=g.scalar("PinRoot", 0))
+                   UV=leaf_uv, PinRoot=g.scalar("PinRoot", 0), Supple=g.scalar("Supple", 0))
+        # A blade answers the lightest air and is already laid over in a strong one. Wood needs the strong one.
+        code = code.replace("float travel", "reach = pow(reach, 1. - .5*Supple);\nfloat travel", 1)
         code += """
 // Upright sprigs occupy one atlas row. A twig may sway, but leaf flutter
 // starts above the join. Long grass and linked willow strands span rows.
