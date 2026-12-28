@@ -30,7 +30,7 @@ def texture_revision(name):
 
 
 def wanted():
-    """(asset name, kind). Kinds: colour, cutout, normal, mask, bc7."""
+    """(asset name, kind). Kinds: colour, cutout, normal, mask, bc7, table."""
     for slot, row in SLOTS.items():
         if slot not in NO_TEXTURE:
             yield f"T_{slot}_D", "cutout" if row["master"] in ("Leaf", "Paper") else "colour"
@@ -47,6 +47,7 @@ def settings(tex, kind, name=""):
     no_alpha = name in NO_ALPHA_DIFFUSE
     compression = cs.TC_DEFAULT if no_alpha else {
         "colour": cs.TC_BC7, "cutout": cs.TC_BC7, "normal": cs.TC_NORMALMAP, "mask": cs.TC_MASKS, "bc7": cs.TC_BC7,
+        "table": cs.TC_VECTOR_DISPLACEMENTMAP,
     }[kind]
     slot = name.removeprefix("T_").rsplit("_", 1)[0] if name.startswith("T_") else ""
     tex.set_editor_property("srgb", kind in ("colour", "cutout"))
@@ -56,6 +57,10 @@ def settings(tex, kind, name=""):
     tex.set_editor_property("lod_group", ue.TextureGroup.TEXTUREGROUP_WORLD_NORMAL_MAP if kind == "normal" else
                             ue.TextureGroup.TEXTUREGROUP_WORLD)
     tex.set_editor_property("virtual_texture_streaming", False)
+    if kind == "table":                                           # numbers, read cell by cell
+        tex.set_editor_property("mip_gen_settings", ue.TextureMipGenSettings.TMGS_NO_MIPMAPS)
+        tex.set_editor_property("filter", ue.TextureFilter.TF_NEAREST)
+        tex.set_editor_property("never_stream", True)
     if kind == "cutout":                                          # hold leaf coverage as the mips shrink
         v = ue.Vector4()
         v.import_text("(X=0.0,Y=0.0,Z=0.0,W=0.4)")

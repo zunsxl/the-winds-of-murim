@@ -10,6 +10,7 @@ from pathlib import Path
 import unreal as ue
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from tools.shuangjin.surface import lamps  # noqa: E402
 from tools.shuangjin.surface.slots import CORE_SIZE, EXTRA, SLOTS, s as slot_spec  # noqa: E402
 
 MAT, TEX = "/Game/Shuangjin/Materials", "/Game/Shuangjin/Textures"
@@ -727,8 +728,46 @@ def soil(g, uv0, ins):
     ins["Detail"] = g.code("Tooth of soil", 1, {"T": (k, "OTurf")}, "return .35*(1. - T);")
 
 
+# The spill lamp of a lantern hangs in the open beside it, and light falls off with the square of the distance: a blind, a cap or
+# a tassel a hand's breadth away would outshine the paper that is meant to light it. T_SJ_Lamps tells where the lamp is, and such
+# a thing takes no more light than it would get LampReach away.
+LAMPLIT = """
+#if !defined(LUMEN_CARD_CAPTURE)
+[branch] if (Reach > 0. && Urban > .001) {
+    const float cell = LAMP_SPAN/LAMP_PX;
+    int2 at = clamp(int2((P.xy/LAMP_SPAN + .5)*LAMP_PX), 0, LAMP_PX - 1);
+    float4 q = round(Lamps.Load(int3(at, 0))*255.);
+    float3 lamp = float3((at + .5)*cell - LAMP_SPAN*.5 + (q.xy - 128.)*LAMP_STEP, (q.z*256. + q.w)*LAMP_RISE + LAMP_FLOOR);
+    float gap = saturate(distance(P, lamp)/Reach);
+    float shade = dot(C, float3(.35, .5, .15));
+    // A blind can hang 4 cm from the lamp. Below .0018 a colour has too few steps left in the 8-bit buffer, and rounding each
+    // channel by itself turns it red or green. Stop there, let all wood share one brown near that level, and dither the steps.
+    float hold = lerp(1., max(gap*gap, min(.0018/max(shade, .02), 1.)), smoothstep(.0, .30, Urban));
+    C *= hold;
+    float faint = (1. - smoothstep(.002, .006, shade*hold))*saturate((1. - hold)*4.);
+    float grain = InterleavedGradientNoise(Parameters.SvPosition.xy, View.StateFrameIndexMod8) - .5;
+    C = max(lerp(C, shade*hold*float3(1.18, .96, .70), faint) + grain*faint*.0003, 0.);
+    OSpec = Spec*hold;
+    return C;
+}
+#endif
+OSpec = Spec;
+return C;
+"""
+
+
+def lamplit(g, k):
+    """The colour and the sheen of a kernel, held back beside a street lantern where the slot sets LampReach (cm)."""
+    code = LAMPLIT
+    for name, value in lamps.SHADER.items():
+        code = code.replace(name, f"{value}")
+    return g.code("Beside a lantern", 3, {"C": k, "Spec": (k, "OSpec"), "P": g.world(), "Reach": g.scalar("LampReach", 0),
+                                          "Urban": g.mpc("UrbanLightWeight"), "Lamps": g.tex("", "T_SJ_Lamps", None, "LINEAR_COLOR", False, obj=True)},
+                  code, dict(OSpec=1))
+
+
 def surface(g, ground=False, core=False, sway=None, season=False, sheet=False, blend=False, joinery=False):
-    """The shared opaque response. Returns the kernel node with its extra outputs."""
+    """The shared opaque response. Returns the colour node and the kernel node with its extra outputs."""
     uv0, size = g.node("TextureCoordinate"), g.node("VectorParameter", parameter_name="TileMetres", default_value=ue.LinearColor(1, 1, 0, 0))
     uv = g.code("UV in tiles", 2, {"UV": uv0, "Size": (size, "RGB")}, "return UV/Size.xy;")
     P, VN = g.world(), g.node("VertexNormalWS")
@@ -799,12 +838,13 @@ def surface(g, ground=False, core=False, sway=None, season=False, sheet=False, b
     code = (f"#define SJ_JOINERY {int(joinery)}\n#define SJ_CORE {int(core)}\n#define SJ_GROUND {int(ground)}\n#define SJ_SEASON {int(season)}\n"
             f"#define SJ_FIBRE {int(sway == 'b')}\n#define SJ_FIBRE_PARAM {int(sway == 'rb')}\n") + SURFACE
     k = g.code("Surface, age and weather", 3, ins, code, dict(ORough=1, ONormal=3, OAO=1, OMetal=1, OSpec=1, OWet=1))
-    for src, prop in ((k, "BASE_COLOR"), ((k, "ORough"), "ROUGHNESS"), ((k, "ONormal"), "NORMAL"), ((k, "OAO"), "AMBIENT_OCCLUSION"),
-                      ((k, "OMetal"), "METALLIC"), ((k, "OSpec"), "SPECULAR")):
+    base = k if ground or core else lamplit(g, k)
+    for src, prop in ((base, "BASE_COLOR"), ((k, "ORough"), "ROUGHNESS"), ((k, "ONormal"), "NORMAL"), ((k, "OAO"), "AMBIENT_OCCLUSION"),
+                      ((k, "OMetal"), "METALLIC"), ((base, "OSpec"), "SPECULAR")):
         g.out(src, prop)
     if sway:
         wind(g, sway)
-    return k
+    return base, k
 
 
 def wind(g, channel, leaf_uv=None):
@@ -866,8 +906,8 @@ def m_bark():
 def m_cloth():
     g = Graph("M_SJ_Cloth", two_sided=True, shading_model=ue.MaterialShadingModel.MSM_TWO_SIDED_FOLIAGE,
               max_world_position_offset_displacement=40.0)
-    k = surface(g, sway="b", sheet=True)
-    through = g.code("Light through the weave", 3, {"C": k, "W": (k, "OWet"), "Through": g.scalar("Through", .3)}, "return C*Through*(1. - .35*W);")
+    base, k = surface(g, sway="b", sheet=True)
+    through = g.code("Light through the weave", 3, {"C": base, "W": (k, "OWet"), "Through": g.scalar("Through", .3)}, "return C*Through*(1. - .35*W);")
     g.out(through, "SUBSURFACE_COLOR")
     return g.finish()
 
@@ -987,13 +1027,19 @@ ODay *= 1. - tear*.85;
 #endif
 #if LANTERN_KIND
 // The lamp that stands for the flame also strikes the outside of the skin, and its light there is many times the glow of the
-// paper. An eye held close would adapt to it and see the fibres. Take that light back within arm's reach of a lit lantern.
-// From the street the skin keeps all of it.
-float held = (1. - smoothstep(180., 650., distance(P, Cam)))*smoothstep(.0, .75, Urban)*(1. - saturate(VC.b));
+// paper: it shows the pulp as a dark web at night and burns it white in rain. An eye held close would adapt to it and see the
+// flame through the sheet. Near a lit lantern take that light back and let the paper glow by itself.
+// The lamps burn at half weight in a rainy dusk, so ask only whether they are lit. From the street the skin keeps all of it.
+float alight = smoothstep(.0, .30, Urban)*(1. - saturate(VC.b));
+float held = (1. - smoothstep(330., 650., distance(P, Cam)))*alight;
 #if defined(LUMEN_CARD_CAPTURE)
 held = 0.;                                                           // the room still gets its bounce
 #endif
-float skin = lerp(1., .002 + .018*pass_*pass_, held);
+float calm = lerp(.66, saturate(ORM.b*1.5), .45);                    // fibre and pulp stay quiet, the hoops carry dirt and stay dark
+float heart = lerp(.05, 1., pow(facing, 2.3))*lerp(1.10, .75, saturate(VN.z*.5 + .5));
+float3 amber = lerp(float3(1., .74, .48), float3(1., 1., 1.), saturate(heart)); // a slanting look goes through more oil and pulp
+OGlow = lerp(OGlow, Tint*tone*amber*alight*flick*heart*Glow*NearGlow*lerp(.35, 1.1, calm)*(1. - .62*dirt), held);
+float skin = pow(.003, held);                                        // even steps for the eye on the way in
 c *= skin;
 OThrough *= skin;
 OSpec = .5*skin;                                                     // the sheen of the oil outshines a skin this dark
@@ -1018,7 +1064,9 @@ def paper(name, lantern):
            "VC": g.rgba(g.node("VertexColor")), "Dry": g.dry(), "Wet": g.mpc("Wetness"), "Urban": g.mpc("UrbanLightWeight"),
            "Phase": g.mpc("PhaseSec", MOTION), "P": P, "VN": g.node("VertexNormalWS"), "Cam": g.node("CameraPositionWS"),
            "Tint": g.colour("GlowTint", (1, .6, .27)), "Glow": g.scalar("Glow", .4)}
-    if not lantern:
+    if lantern:
+        ins["NearGlow"] = g.scalar("NearGlow", 6.5)
+    else:
         ins["Vacant"] = g.vacant()
     ins.update(SunDir=g.mpc("SunDirection"), Cloud=g.mpc("CloudCoverage"), Rain=g.mpc("RainIntensity"), Daylight=g.scalar("Daylight", 0))
     k = g.code("Paper", 3, ins, PAPER.replace("LANTERN_KIND", "1" if lantern else "0"), dict(ORough=1, OGlow=3, OThrough=3, ONormal=3, ODay=3, **(dict(OSpec=1) if lantern else {})))
