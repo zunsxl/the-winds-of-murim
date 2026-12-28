@@ -19,16 +19,31 @@ from tools.shuangjin.common.preview import TONES
 from ue_util import (CITY, FALLBACKS, MATERIALS, MESHES, ROOT, STAGE, assets, create, disk_file, exists, load, log,
                      props, save)
 
-REVISION = 7  # raise when the settings below change, so every mesh is rebuilt
+REVISION = 8  # raise when the settings below change, so every mesh is rebuilt
 LEDGER = ROOT / "Saved/Crossings/imported.json"
 BACKUP = ROOT / "Saved/Crossings/replaced"
-COLLISION_TRIANGLES = 15000  # kept in the fallback of a walkable complex-collision mesh
-COLLISION_TRIANGLES_CLIFF = 4000  # non-walkable cliff faces need far fewer complex triangles
+COLLISION_TRIANGLES = 12000  # kept in the fallback of walkable streets, stairs, bridges, and terrain
+COLLISION_TRIANGLES_QUAY = 6000  # quay aprons and boat slips with stone joints
+COLLISION_TRIANGLES_CLIFF = 3000  # non-walkable cliff faces need far fewer complex triangles
+HULL_FALLBACK_TRIANGLES = {
+    "Houses": 8000,
+    "Landmarks": 12000,
+    "Rocks": 3000,
+    "Streets": 10000,
+    "Quays": 6000,
+    "Works": 6000,
+    "Furniture": 2000,
+    "Trade": 2000,
+    "Street": 2000,
+    "Plants": 2000,
+}
+HULL_FALLBACK_LANDMARK_WALKABLE = 24000  # walkable indoor and shell stair flights on landmarks (check_stairs.py)
+HULL_FALLBACK_DEFAULT = 2000
 BATCH_MESHES, BATCH_TRIANGLES = 48, 3_000_000
 LEAFY = ("Leaf_", "Grass_", "Reed")
 HALF_UV_GROUPS = frozenset({"Furniture", "Trade", "Street", "Plants", "Doors", "Boats"})
-# Flat door leaves always block camera lenses by hull and never need drawn-triangle clutter or foot traces.
-SIMPLE_ONLY_GROUPS = frozenset({"Doors"})
+# Flat door leaves and vertical retaining/compound walls rely on authored hulls and never need complex TriMesh data.
+SIMPLE_ONLY_GROUPS = frozenset({"Doors", "Walls"})
 
 
 def selection(key):
@@ -110,19 +125,39 @@ def full_precision_uvs(row):
 def simple_collision_only(row):
     """True when authored convex hulls answer every runtime trace so Chaos can skip cooking a TriMesh BVH.
 
-    Clutter (Furniture/Trade/Street/Plants) and walkable Structure (Houses/Walls/Landmarks/Rocks/Streets/Works/Quays)
-    keep complex TriMesh data so MurimHeroCameraComponent::IsClutterDrawnAt, IsClosedFurniture and MurimHeroFeet read
-    drawn triangles accurately.
+    Clutter (Furniture/Trade/Street/Plants) and walkable Structure (Houses/Landmarks interiors+shells/Rocks/Streets/
+    Works/Quays) keep complex TriMesh data so MurimHeroCameraComponent::IsClutterDrawnAt, IsClosedFurniture,
+    MurimHeroStairProbe and MurimHeroFeet read drawn triangles accurately. Doors, vertical walls, and high landmark
+    roofs use authored convex hulls only.
     """
-    return row["collision"] == "hulls" and row["group"] in SIMPLE_ONLY_GROUPS
+    if row["collision"] != "hulls":
+        return False
+    if row["group"] in SIMPLE_ONLY_GROUPS:
+        return True
+    return row["group"] == "Landmarks" and row.get("name", "").endswith("_Roof")
 
 
 def fallback_share(row):
-    """Fraction of triangles retained in the Nanite fallback mesh for complex-collision assets."""
-    if row["collision"] != "complex":
+    """Fraction of triangles retained in the Nanite fallback mesh for complex and hull-traced assets."""
+    if row["collision"] == "none" or simple_collision_only(row):
         return 0.0
-    cap = COLLISION_TRIANGLES_CLIFF if row["group"] == "Rocks" else COLLISION_TRIANGLES
-    return min(1.0, cap / row["triangles"])
+    triangles = max(1, row["triangles"])
+    if row["collision"] == "complex":
+        name = row.get("name", "")
+        if row["group"] == "Rocks":
+            cap = COLLISION_TRIANGLES_CLIFF
+        elif row["group"] == "Quays" and "Steps" not in name:
+            cap = COLLISION_TRIANGLES_QUAY
+        else:
+            cap = COLLISION_TRIANGLES
+        return min(1.0, cap / triangles)
+    if row["collision"] == "hulls":
+        if row["group"] == "Landmarks" and row.get("name", "").endswith(("_Interior", "_Shell")):
+            cap = HULL_FALLBACK_LANDMARK_WALKABLE
+        else:
+            cap = HULL_FALLBACK_TRIANGLES.get(row["group"], HULL_FALLBACK_DEFAULT)
+        return min(1.0, cap / triangles)
+    return 0.0
 
 
 def signature(row, source):

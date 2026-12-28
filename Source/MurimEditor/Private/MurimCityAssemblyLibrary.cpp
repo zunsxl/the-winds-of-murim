@@ -124,15 +124,36 @@ UInstancedStaticMeshComponent* AddInstanceComponentToActor(AActor* Owner, UScene
 	}
 	return Batch;
 }
+struct FMurimFallbackChoice
+{
+	ENaniteFallbackTarget Target = ENaniteFallbackTarget::Auto;
+	float Percent = 1.0f;
+};
+
+FMurimFallbackChoice ResolveNaniteFallback(const FMurimMeshSetup& Setup)
+{
+	if (Setup.bNanite && (Setup.bDisableCollision || Setup.bSimpleCollisionOnly))
+	{
+		// Nothing collides against or rasterises the fallback of these meshes, so keep it minimal
+		// (0.0 = no triangles beyond the builder's root cluster) instead of a dead full-detail copy.
+		return {ENaniteFallbackTarget::PercentTriangles, 0.0f};
+	}
+	if (Setup.FallbackShare > 0.0f)
+	{
+		return {ENaniteFallbackTarget::PercentTriangles, FMath::Clamp(Setup.FallbackShare, 0.0f, 1.0f)};
+	}
+	return {};
+}
+
 bool ApplyMeshRenderSettings(UStaticMesh& Mesh, const FMurimMeshSetup& Setup)
 {
 	const float TargetDfScale = FMath::Max(0.0f, Setup.DistanceFieldScale);
 	const bool bTargetTwoSidedDf = Setup.bFoliage && TargetDfScale > 0.0f;
 	const ENaniteShapePreservation TargetPreservation =
 	    Setup.bFoliage ? ENaniteShapePreservation::PreserveArea : ENaniteShapePreservation::None;
-	const ENaniteFallbackTarget TargetFallback =
-	    Setup.FallbackShare > 0.0f ? ENaniteFallbackTarget::PercentTriangles : ENaniteFallbackTarget::Auto;
-	const float TargetFallbackPercent = Setup.FallbackShare > 0.0f ? FMath::Min(Setup.FallbackShare, 1.0f) : 1.0f;
+	const FMurimFallbackChoice Fallback = ResolveNaniteFallback(Setup);
+	const ENaniteFallbackTarget TargetFallback = Fallback.Target;
+	const float TargetFallbackPercent = Fallback.Percent;
 
 	FMeshBuildSettings& Build = Mesh.GetSourceModel(0).BuildSettings;
 	FMeshNaniteSettings Nanite = Mesh.GetNaniteSettings();

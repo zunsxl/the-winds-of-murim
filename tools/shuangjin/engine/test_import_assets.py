@@ -123,16 +123,46 @@ class ImportTests(unittest.TestCase):
         for grp in ("Houses", "Walls", "Landmarks", "Streets", "Terrain", "Bridges", "Quays", "Vista"):
             self.assertTrue(imp.full_precision_uvs({"group": grp}))
 
-        # Only flat door leaves omit complex TriMesh; clutter (Plants/Street/Trade/Furniture) and Structures keep drawn triangles.
-        self.assertTrue(imp.simple_collision_only({"group": "Doors", "collision": "hulls", "min": [0, 0, 0], "max": [1, 0.1, 2]}))
-        for grp in ("Plants", "Rocks", "Trade", "Street", "Furniture", "Houses", "Walls"):
+        # Doors, vertical Walls, and high Landmark roofs omit complex TriMesh; walkable structures & clutter keep drawn triangles.
+        for grp in ("Doors", "Walls"):
+            self.assertTrue(imp.simple_collision_only({"group": grp, "collision": "hulls", "min": [0, 0, 0], "max": [1, 0.1, 2]}))
+        self.assertTrue(imp.simple_collision_only({"group": "Landmarks", "name": "SM_GrandTeahouse_Roof", "collision": "hulls"}))
+        self.assertFalse(imp.simple_collision_only({"group": "Landmarks", "name": "SM_GrandTeahouse_Interior", "collision": "hulls"}))
+        self.assertFalse(imp.simple_collision_only({"group": "Landmarks", "name": "SM_BlackMarketDen_Shell", "collision": "hulls"}))
+        for grp in ("Plants", "Rocks", "Trade", "Street", "Furniture", "Houses"):
             self.assertFalse(imp.simple_collision_only({"group": grp, "collision": "hulls", "min": [0, 0, 0], "max": [1, 1, 1]}))
         self.assertFalse(imp.simple_collision_only({"group": "Doors", "collision": "none", "min": [0, 0, 0], "max": [1, 0.1, 2]}))
 
-        # Cliff-face Rocks cap complex fallback triangles lower than walkable Streets.
-        self.assertAlmostEqual(imp.fallback_share({"group": "Rocks", "collision": "complex", "triangles": 80000}), 0.05)
-        self.assertAlmostEqual(imp.fallback_share({"group": "Streets", "collision": "complex", "triangles": 60000}), 0.25)
-        self.assertEqual(imp.fallback_share({"group": "Houses", "collision": "hulls", "triangles": 100000}), 0.0)
+        # Fallback triangle caps: 0.0 for collision-free and simple-only meshes, bounded caps for complex and hull groups.
+        self.assertEqual(imp.fallback_share({"group": "Vista", "collision": "none", "triangles": 40000}), 0.0)
+        self.assertEqual(imp.fallback_share({"group": "Doors", "collision": "hulls", "triangles": 4000}), 0.0)
+        self.assertEqual(imp.fallback_share({"group": "Walls", "collision": "hulls", "triangles": 80000}), 0.0)
+        self.assertEqual(imp.fallback_share({"group": "Landmarks", "name": "SM_GrandTeahouse_Roof", "collision": "hulls", "triangles": 260000}), 0.0)
+        self.assertAlmostEqual(imp.fallback_share({"group": "Rocks", "collision": "complex", "triangles": 60000}), 0.05)
+        self.assertAlmostEqual(imp.fallback_share({"group": "Terrain", "collision": "complex", "triangles": 60000}), 0.2)
+        self.assertAlmostEqual(imp.fallback_share({"group": "Streets", "name": "SM_Paving_01_01", "collision": "complex", "triangles": 60000}), 0.2)
+        self.assertAlmostEqual(imp.fallback_share({"group": "Streets", "name": "SM_Stair_ST01", "collision": "complex", "triangles": 60000}), 0.2)
+        self.assertAlmostEqual(imp.fallback_share({"group": "Quays", "name": "SM_Quay_BK06_00", "collision": "complex", "triangles": 60000}), 0.1)
+        self.assertAlmostEqual(imp.fallback_share({"group": "Quays", "name": "SM_HaulSteps", "collision": "complex", "triangles": 60000}), 0.2)
+        for grp in ("Bridges", "Works"):
+            self.assertAlmostEqual(imp.fallback_share({"group": grp, "collision": "complex", "triangles": 60000}), 0.2)
+        for grp, cap in (("Houses", 8000), ("Landmarks", 12000), ("Rocks", 3000),
+                         ("Streets", 10000), ("Quays", 6000), ("Works", 6000),
+                         ("Furniture", 2000), ("Trade", 2000), ("Street", 2000), ("Plants", 2000)):
+            with self.subTest(hulls_group=grp):
+                self.assertAlmostEqual(
+                    imp.fallback_share({"group": grp, "collision": "hulls", "triangles": 50000}), cap / 50000)
+                self.assertEqual(imp.fallback_share({"group": grp, "collision": "hulls", "triangles": cap // 2}), 1.0)
+        for name in ("SM_GrandTeahouse_Interior", "SM_BlackMarketDen_Shell", "SM_SignalTower_Shell"):
+            with self.subTest(landmark_walkable=name):
+                self.assertAlmostEqual(
+                    imp.fallback_share({"group": "Landmarks", "name": name,
+                                        "collision": "hulls", "triangles": 160000}), 24000 / 160000)
+        self.assertAlmostEqual(
+            imp.fallback_share({"group": "Landmarks", "name": "SM_GrandTeahouse_Fixtures",
+                                "collision": "hulls", "triangles": 40000}), 12000 / 40000)
+        self.assertEqual(imp.fallback_share({"group": "Houses", "collision": "hulls", "triangles": 0}), 1.0)
+        self.assertEqual(imp.fallback_share({"group": "Houses", "collision": "hulls", "triangles": -10}), 1.0)
 
     def test_reconfigure_mode_updates_existing_assets_in_place_without_fbx_import(self):
         os.environ["SJX_RECONFIGURE"] = "1"

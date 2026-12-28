@@ -2038,7 +2038,7 @@ bool ShouldResetWallAnchorAfterStepOp(const FString& Op)
 	    TEXT("wait_ready"),           TEXT("audit_materials"),      TEXT("sample_telemetry"),
 	    TEXT("perf_window_begin"),    TEXT("begin_perf_window"),    TEXT("perf_window_end"),
 	    TEXT("end_perf_window"),      TEXT("reset_soak_baseline"),  TEXT("measure_air"),
-	    TEXT("wait_frames"),
+	    TEXT("wait_frames"),          TEXT("exec_console"),
 	};
 	for (const TCHAR* StallOp : StallOps)
 	{
@@ -3965,6 +3965,17 @@ void AppendPerfSummaryToJson(FJsonObject& Target, const UMurimPlaytestHookSubsys
 	Target.SetNumberField(TEXT("totalReportedAssetResidencyMiB"), Perf.TotalReportedAssetResidencyMiB);
 	MurimPlaytestTelemetry::AppendWallPerfSummaryToJson(Target, Perf.Wall);
 }
+
+/** Engine-reported process RAM at the moment the telemetry is written. */
+void AppendPlatformMemoryToJson(FJsonObject& Target)
+{
+	const FPlatformMemoryStats Stats = FPlatformMemory::GetStats();
+	constexpr double BytesPerMiB = 1024.0 * 1024.0;
+	Target.SetNumberField(TEXT("usedPhysicalMiB"), static_cast<double>(Stats.UsedPhysical) / BytesPerMiB);
+	Target.SetNumberField(TEXT("peakPhysicalMiB"), static_cast<double>(Stats.PeakUsedPhysical) / BytesPerMiB);
+	Target.SetNumberField(TEXT("usedVirtualMiB"), static_cast<double>(Stats.UsedVirtual) / BytesPerMiB);
+	Target.SetNumberField(TEXT("peakVirtualMiB"), static_cast<double>(Stats.PeakUsedVirtual) / BytesPerMiB);
+}
 } // namespace
 
 namespace
@@ -4157,6 +4168,7 @@ FString UMurimPlaytestHookSubsystem::BuildSanitizedTelemetryJson(const FString& 
 
 	const FMurimPerfSummary Perf = BuildPerfSummary();
 	AppendPerfSummaryToJson(*Root, Perf);
+	AppendPlatformMemoryToJson(*Root);
 
 	TArray<TSharedPtr<FJsonValue>> WindowsJson;
 	for (const FMurimPerfWindowRecord& WinRec : RecordedPerfWindows)
@@ -5354,7 +5366,43 @@ bool UMurimPlaytestHookSubsystem::DispatchEvidenceStep(const FMurimPlaytestStep&
 	{
 		return HandleAuditCoverageStep(Step, TW);
 	}
+	if (Step.Op == TEXT("exec_console"))
+	{
+		return HandleExecConsoleStep(Step);
+	}
 	return DispatchDiagnosticStep(Step);
+}
+
+bool UMurimPlaytestHookSubsystem::HandleExecConsoleStep(const FMurimPlaytestStep& Step)
+{
+	UWorld* World = GetWorld();
+	if (!GEngine || !World)
+	{
+		RecordAssertionResult(Step.Op, false, TEXT("engine or world unavailable"));
+		return true;
+	}
+	// Exact, case-sensitive allow-list; every command is a literal so script input never reaches the console.
+	bool bRan = false;
+	if (Step.Target.Equals(TEXT("memreport -full"), ESearchCase::CaseSensitive))
+	{
+		bRan = GEngine->Exec(World, TEXT("memreport -full"));
+	}
+	else if (Step.Target.Equals(TEXT("rhi.DumpMemory"), ESearchCase::CaseSensitive))
+	{
+		bRan = GEngine->Exec(World, TEXT("rhi.DumpMemory"));
+	}
+	else if (Step.Target.Equals(TEXT("stat streaming"), ESearchCase::CaseSensitive))
+	{
+		bRan = GEngine->Exec(World, TEXT("stat streaming"));
+	}
+	else
+	{
+		UE_LOG(LogMurimGame, Warning, TEXT("exec_console rejected a command outside the diagnostic allow-list."));
+		RecordAssertionResult(Step.Op, false, TEXT("command not allow-listed"));
+		return true;
+	}
+	RecordAssertionResult(Step.Op + TEXT(" ") + Step.Target, bRan, bRan ? TEXT("ok") : TEXT("console command failed"));
+	return true;
 }
 
 bool UMurimPlaytestHookSubsystem::DispatchDiagnosticStep(const FMurimPlaytestStep& Step)
