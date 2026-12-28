@@ -1,4 +1,18 @@
 {
+  "props": {
+    "dispatch": {
+      "hand": "r",
+      "grip": "power",
+      "islands": [27, 28, 29, 30, 31, 32, 33, 34, 35],
+      "axis": {"island": 27, "ring": 16},
+      "front": [-0.64, -0.76, 0],
+      "roll": 153,
+      "grip_at": 0.043,
+      "real": true,
+      "kg": 0.16
+    }
+  },
+  "clear": [25, 26, 36, 37],
   "weight": {"leg": "r", "share": 0.82, "bend": 1.5},
   "hips": {"turn": 10, "list": 5},
   "spine": {"pitch": 2, "lean": -2.5, "turn": 9},
@@ -6,17 +20,14 @@
   "feet": {"l": {"out": 6, "at": [-0.06, -0.085]}, "r": {"out": 24, "at": [0.05, 0.03]}},
   "arms": {
     "r": {
-      "at": [-0.063, -0.158, 1.135],
-      "fingers": [0.79, 0.56, 0.23],
-      "palm": [-0.61, 0.73, 0.32],
-      "press": [-0.61, 0.73, 0.32],
-      "touch": {"last": {"index": [45, 52, 32, 3], "middle": [45, 52, 32, 0], "ring": [45, 52, 32, -3], "pinky": [45, 52, 32, -7]}, "first": {"thumb": [-12, -4, 0, 34]}},
-      "open": "rest",
+      "at": [-0.07, -0.178, 1.151],
+      "axis": [0.4, -0.08, 1],
+      "face": [-0.5, 0.8, 0.22],
       "elbow": [-0.7, 0.2, -0.8],
       "shoulder": [1, 6],
       "order": 1
     },
     "l": {"hang": {"out": 12, "forward": -8, "bend": 20, "in": 3, "turn": 22}, "shape": "easy"}
   },
-  "clips": {"walk": {"step": 0.62, "hold": ["r"]}}
+  "clips": {"walk": {"step": 0.62, "hold": ["r"]}, "raise": ["l"]}
 }

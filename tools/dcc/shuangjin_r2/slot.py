@@ -238,7 +238,12 @@ def run(command):
             k.CloseHandle(group)
         raise ctypes.WinError(ctypes.get_last_error())
     try:
-        job = subprocess.Popen(command, creationflags=subprocess.BELOW_NORMAL_PRIORITY_CLASS)
+        hidden = subprocess.STARTUPINFO()
+        hidden.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+        hidden.wShowWindow = subprocess.SW_HIDE
+        flags = subprocess.BELOW_NORMAL_PRIORITY_CLASS | subprocess.CREATE_NO_WINDOW
+        job = subprocess.Popen(command, creationflags=flags, startupinfo=hidden,
+                               stdin=subprocess.DEVNULL, stdout=sys.stdout, stderr=sys.stderr)
         if not k.AssignProcessToJobObject(group, int(job._handle)):
             print('The job will not stop with this process', flush=True)
         return job.wait()

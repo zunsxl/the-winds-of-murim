@@ -2,6 +2,12 @@
   "iris": [100, 62, 38],
   "iris_tile": 0,
   "sclera_tile": 0,
+  "settle_lips": true,
+  "blink_corner": 0.054,
+  "aperture": [
+    {"wide": 1.174, "high": 1.034, "across": -0.6},
+    {"wide": 0.902, "high": 0.977}
+  ],
   "brow_reach": 1.7,
   "cheek_reach": 2.2,
   "throat": 1.0,
@@ -10,6 +16,7 @@
   "enamel": [0.60, 0.52, 0.45],
   "act": {"teeth": 0.7, "lip": 0.6},
   "marks": [
+    {"do": "heal", "at": [52.6, 68.5, 4.1, 6], "turn": 10, "amount": 0.56, "soft": 0.46, "skin": true},
     {"do": "tint", "at": [140, 66, 48, 58], "to": [190, 131, 105], "amount": 0.6, "pale": true, "soft": 0.7, "skin": true, "view": 70},
     {"do": "clean", "at": [127.5, 34, 9, 4], "soft": 0.35, "view": 80},
     {"do": "cover", "poly": [[193,53],[200,52],[206,55.5],[211,60.5],[218,63],[214,68],[201,71],[193,77],[186,77],[186,64]], "view": 100},

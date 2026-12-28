@@ -110,6 +110,38 @@ def divide(hit):
     return np.concatenate(rows), np.vstack(out)
 
 
+def seal(head, skin, spot):
+    """Replace a narrow tunnel with two independent patches, e.g. at 02's jaw.
+
+    Select the throat in 3D so a nearby lock or cord stays intact. Each rim
+    keeps its winding, material and UV wedges. The two centres have separate
+    normals and weights, even if a face shape pulls on one side only.
+    """
+    x, y, radius = spot['at']
+    q = fc.turned(head.to_chart(skin.v), spot.get('turn', 0.))
+    inside = np.linalg.norm(q - (x, y, spot['seal']), axis=1) < radius
+    drop = inside[skin.tri].any(1)
+    cut = np.flatnonzero(drop)
+    rims = outline(skin.tri[cut])
+    if len(rims) != 2 or len(np.unique(np.concatenate(rims))) != sum(map(len, rims)):
+        raise ValueError('Expected two disjoint rims on the tunnel through the skin')
+    edges = {(a, b): (j, k) for j in cut for k, (a, b) in enumerate(zip(skin.tri[j], np.roll(skin.tri[j], -1)))}
+    tris, paint, slots = [], [], []
+    for rim in rims:
+        centre = skin.v[rim].mean(0)
+        around = skin.v[rim] - centre
+        faces = np.cross(around, np.roll(around, -1, 0))
+        if np.any(faces @ faces.sum(0) <= 0.):
+            raise ValueError('The rim would fold across its centre')
+        top = skin.add(centre[None], skin.w[rim].mean(0, keepdims=True))[0]
+        for a, b in zip(rim, np.roll(rim, -1)):
+            j, k = edges[a, b]
+            tris.append((a, b, top))
+            paint.append(np.roll(skin.uv[j], -k, axis=0))
+            slots.append(skin.mat[j])
+    skin.replace(drop, np.asarray(tris), np.asarray(paint), np.asarray(slots))
+
+
 def mend(head, skin, spots):
     """Close pits and smooth splinters. Each spot is a place on the chart, seen from its own angle.
 
@@ -117,11 +149,16 @@ def mend(head, skin, spots):
     the vertices of the spot are smoothed for a number of `steps`. With `level` they only move along
     the line of sight, so that the paint keeps its place.
     """
+    for spot in spots:
+        if 'seal' in spot:
+            seal(head, skin, spot)
     edges = np.unique(np.sort(np.stack((skin.tri, np.roll(skin.tri, -1, 1)), -1).reshape(-1, 2), 1), axis=0)
     a, b = np.vstack((edges, edges[:, ::-1])).T
     count = np.maximum(np.bincount(a, minlength=len(skin.v)), 1)[:, None]
     lead = np.arange(len(skin.v))
     for spot in spots:
+        if 'seal' in spot:
+            continue
         turn = spot.get('turn', 0.)
         q = fc.turned(head.to_chart(skin.v), turn)
         x, y, radius = spot['at']
@@ -494,10 +531,12 @@ def _span(points, n, m, seams):
     return faces
 
 
-def open_loop(head, skin, rings, depth, box, window=(-14., 26.), level=None, pitch=3.4, clear=1.6):
+def open_loop(head, skin, rings, depth, box, window=(-14., 26.), level=None, pitch=3.4, clear=1.6, form=None):
     """Swap the skin around a slit for rings and stitch it to the old surface.
 
     rings: (rows, count, 2) chart points from the rim of the opening outwards.
+    form: optional fitted positions on the same chart. The paint and weights still
+    come from rings. The last row must stay fixed where it joins the old skin.
     depth(front, rings, base) returns the depth of every ring point.
     Returns the vertex numbers of the rings.
     """
@@ -558,7 +597,11 @@ def open_loop(head, skin, rings, depth, box, window=(-14., 26.), level=None, pit
             break
         fill = np.vstack((fill, extra))
     fill_depth, fill_w = front.surface(fill, .15) if len(fill) else (np.zeros(0), np.zeros((0, skin.w.shape[1])))
-    q = np.column_stack((flat, depth(front, rings, base.reshape(rows, count)).ravel()))
+    if form is None:
+        form = rings
+    elif rings.shape != form.shape or not np.array_equal(rings[-1], form[-1]):
+        raise ValueError('The fitted rings must keep the join to the surrounding skin')
+    q = np.column_stack((form.reshape(-1, 2), depth(front, form, base.reshape(rows, count)).ravel()))
     ring_ids = skin.add(head.to_world(q), weights).reshape(rows, count)
     fill_ids = skin.add(head.to_world(np.column_stack((fill, fill_depth))), fill_w)
     strip = strips(rows, count)

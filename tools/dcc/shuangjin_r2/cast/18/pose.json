@@ -27,7 +27,7 @@
   "weight": {"leg": "r", "share": 0.62, "bend": 4},
   "hips": {"turn": 3, "list": 2.5},
   "spine": {"pitch": 7, "lean": -1, "turn": -2},
-  "head": {"turn": 1, "nod": -4, "tilt": -2},
+  "head": {"turn": 1, "nod": -4, "tilt": 0.7},
   "feet": {"l": {"out": 16, "at": [0.02, -0.06]}, "r": {"out": 14, "at": [0, 0.01]}},
   "arms": {
     "r": {

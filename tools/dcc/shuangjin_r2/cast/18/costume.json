@@ -692,6 +692,8 @@
   {
    "kind": "patch",
    "name": "Long apron darn",
+   "lift": 0.0014,
+   "cell": 0.005,
    "on": "Long apron",
    "at": [
     "polar",
@@ -700,7 +702,7 @@
    ],
    "size": [
     0.06,
-    0.052
+    0.092
    ],
    "turn": -5,
    "colour": "57525C",
@@ -708,7 +710,7 @@
    "thread": "A79F90"
   },
   {
-   "kind": "shell",
+   "kind": "shell_whole",
    "whole": true,
    "name": "Crossed jacket",
    "low": 0.955,
@@ -911,8 +913,51 @@
    ]
   },
   {
-   "kind": "reseat",
-   "group": "belt_r"
+   "kind": "hook_on",
+   "group": "belt_r",
+   "on": "Sash"
+  },
+  {
+   "kind": "loop_over",
+   "name": "Pouch loop",
+   "sash": "Sash",
+   "plate": "belt_r/Belt keeper",
+   "colour": "3A2C22"
+  },
+  {
+   "kind": "swing_out",
+   "group": "belt_r",
+   "ring": "Sling ring",
+   "stay": [
+    "Belt keeper",
+    "Sling ring",
+    "Ring lashing",
+    "Turned tab",
+    "Peened stud"
+   ],
+   "much": 5
+  },
+  {
+   "kind": "tuck_edge",
+   "name": "Crossed jacket",
+   "under": "Ash collar"
+  },
+  {
+   "kind": "line_cuffs",
+   "name": "Crossed jacket",
+   "colour": "6A6460"
+  },
+  {
+   "kind": "slip",
+   "name": [
+    "Jacket skirt front left",
+    "Jacket skirt back right"
+   ],
+   "on": [
+    "Sash"
+   ],
+   "gap": 0.0015,
+   "keep": 1.0
   },
   {
    "kind": "slip",

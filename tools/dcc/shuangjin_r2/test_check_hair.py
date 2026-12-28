@@ -256,6 +256,14 @@ class HuaYan(unittest.TestCase):
                 self.assertEqual('stretched' in measure(card)[0]['warnings'], resident)
                 self.assertEqual('stretched' in measure(card, neck=1.4)[0]['warnings'], her)
 
+    def test_the_standard_applies_on_both_sides_of_the_skin(self):
+        good = dict(reversed_normals=0, warnings={}, max_influences=4)
+        for who in (core.PEOPLE[0], check_hair.audit_r2.HERO):
+            for gap, depth, clean in ((.999, .999, True), (1., 0., False), (0., 1., False), (0., 5.5, False)):
+                with self.subTest(asset=who.key, gap=gap, depth=depth):
+                    row = dict(good, asset=core.stem(who), max_floating_mm=gap, max_sunk_mm=depth)
+                    self.assertEqual(check_hair.clean(row), clean)
+
     def test_depth_of_the_roots(self):
         good = dict(max_floating_mm=0., reversed_normals=0, warnings={}, max_influences=4)
         her, other = core.stem(check_hair.audit_r2.HERO), core.stem(core.PEOPLE[0])

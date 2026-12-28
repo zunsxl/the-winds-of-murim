@@ -408,7 +408,23 @@ def _skein(size=1.):
             r = (.0088 - .0012 * inside + .0055 * loose) * (0. if k == 0 else 1.)
             a = tau * k / (count - 1) + tau * 1.9 * np.clip(u, -.045, wide + .045) / wide
             points.append(tuple(centre(u) + np.array((r * cos(a), r * sin(a) * (1. + loose), 0.))))
-        m.tube(f'Silk strand {k}', 'silk:2F3E57' if k % 3 else 'silk:3B4C66', points, .0049, 6)
+        # The two ties hold a dense twist. Beyond them the wet fibres divide
+        # into unequal, tapering locks. Keep every ring inside the grip intact.
+        dye = 'silk:2F3E57' if k % 3 else 'silk:3B4C66'
+        radii = np.full(len(points), .0049)
+        radii[:5] = (.0011, .0025, .0036, .0041, .0046)
+        radii[-5:] = radii[:5][::-1]
+        m.tube(f'Silk strand {k}', dye, points, radii, 6)
+        for side in (-1, 1):
+            path = np.asarray(points[::side])
+            for j in range(2):
+                angle = k * 2.4 + side * 1.7 + j * pi
+                splay = np.array((0., cos(angle), sin(angle)))
+                hang = .009 + .006 * sin(3.1 * k + j * 1.9 + side)
+                tip = path[-1] + (hang, 0., side * .002)
+                lock = [path[-3], path[-2] + .0022 * splay,
+                        path[-1] + .003 * splay, tip + .004 * splay]
+                m.tube(f'Silk end {k} {side} {j}', dye, lock, (.0014, .0016, .0012, .00042), 5)
     for u, name in ((-.052, 'Near tie'), (wide + .052, 'Far tie')):
         c = centre(u)
         m.ring(name, 'cord:7D7358', tuple(c), .0146, .0014, 18, 5, rot=(0., (-.7 if u < 0. else .7), 0.))

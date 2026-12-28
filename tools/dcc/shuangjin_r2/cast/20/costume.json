@@ -447,6 +447,52 @@
    "even": true
   },
   {
+   "kind": "calm_sculpt",
+   "at": [
+    0.13,
+    0.165,
+    1.36
+   ],
+   "reach": 0.19,
+   "passes": 500,
+   "arms": 0.6
+  },
+  {
+   "kind": "calm_sculpt",
+   "at": [
+    -0.02,
+    0.16,
+    1.41
+   ],
+   "reach": 0.1,
+   "passes": 500,
+   "arms": 0.6
+  },
+  {
+   "kind": "calm_sculpt",
+   "at": [
+    -0.085,
+    0.145,
+    1.475
+   ],
+   "reach": 0.08,
+   "passes": 900,
+   "arms": 0.95,
+   "neck": 0.58
+  },
+  {
+   "kind": "calm_sculpt",
+   "at": [
+    0.105,
+    0.14,
+    1.45
+   ],
+   "reach": 0.12,
+   "passes": 900,
+   "arms": 0.95,
+   "neck": 0.58
+  },
+  {
    "kind": "press",
    "region": "trunk",
    "low": 0.95,
@@ -484,7 +530,7 @@
    ],
    "at": [
     0.178,
-    0.236
+    0.25
    ],
    "colour": "2E2722",
    "tile": "Linen",
@@ -506,7 +552,7 @@
    ],
    "at": [
     0.178,
-    0.236
+    0.25
    ],
    "colour": "2E2722",
    "tile": "Linen",
@@ -551,14 +597,14 @@
    "lining": "5C5444",
    "length": 0.322,
    "seed": 11,
-   "spacing": 0.0145,
+   "spacing": 0.0125,
    "tile": "Hemp",
    "thick": 0.0024,
    "hem": 0.0009,
    "fall": 0.06,
-   "wave": 0.015,
-   "folds": 0.09,
-   "tucks": 0.005,
+   "wave": 0.02,
+   "folds": 0.07,
+   "tucks": 0.011,
    "frames": 30,
    "crease": [
     0.05,
@@ -674,7 +720,8 @@
    "kind": "rope",
    "name": "Barrel rope",
    "over": [
-    "Shoulder pad"
+    "Shoulder pad",
+    "Ink sash"
    ],
    "points": [
     [
@@ -768,6 +815,114 @@
    "inner": 1.0,
    "front": 0.2,
    "sides": "l"
+  },
+  {
+   "kind": "calm_hem",
+   "names": [
+    "Shirt tail front right",
+    "Shirt tail front left"
+   ],
+   "top": 0.84,
+   "low": 0.69,
+   "passes": 4
+  },
+  {
+   "kind": "order",
+   "names": [
+    "Shirt tail back right"
+   ],
+   "on": [
+    "Shirt tail front right"
+   ],
+   "gap": 0.003
+  },
+  {
+   "kind": "order",
+   "names": [
+    "Shirt tail front left"
+   ],
+   "on": [
+    "Shirt tail back left",
+    "Shirt tail front right"
+   ],
+   "gap": 0.003
+  },
+  {
+   "kind": "order",
+   "names": [
+    "Shirt tail front right",
+    "Shirt tail front left",
+    "Shirt tail back left",
+    "Shirt tail back right"
+   ],
+   "on": [
+    "Ink sash"
+   ],
+   "inward": true,
+   "gap": 0.006,
+   "slope": 0.3,
+   "below": 0.05
+  },
+  {
+   "kind": "settle",
+   "on": [
+    "Shirt tail front right",
+    "Shirt tail front left",
+    "Shirt tail back left",
+    "Shirt tail back right"
+   ],
+   "reach": 0.02,
+   "gap": 0.002
+  },
+  {
+   "kind": "settle",
+   "on": [
+    "Left wrap top",
+    "Right wrap top"
+   ],
+   "reach": 0.012,
+   "gap": 0.001
+  },
+  {
+   "kind": "tuck_legs",
+   "legs": [
+    "Trouser leg_l",
+    "Trouser leg_r"
+   ],
+   "bands": [
+    "Left wrap top",
+    "Right wrap top"
+   ],
+   "high": 0.33
+  },
+  {
+   "kind": "fresh_normals",
+   "places": [
+    [
+     0.13,
+     0.165,
+     1.36,
+     0.21
+    ],
+    [
+     -0.02,
+     0.16,
+     1.41,
+     0.12
+    ],
+    [
+     -0.085,
+     0.145,
+     1.475,
+     0.1
+    ],
+    [
+     0.105,
+     0.14,
+     1.45,
+     0.14
+    ]
+   ]
   }
  ],
  "stance": {

@@ -228,6 +228,7 @@ def throat(sheet, cheek, amount, collar=0.):
 
 def open_eyes(i, sheet, chart):
     """Turn the painted eye into the wet edge of the lids. The eyeball itself is a mesh now."""
+    clean = core.settings(i, 'face').get('upper_lid')
     tones = []
     for side in range(2):
         lx, ly, rx, ry = fc.LANDMARKS[i][side]
@@ -248,18 +249,40 @@ def open_eyes(i, sheet, chart):
             tone[ids] = tones[side]
         return best, top_, low_, tone
 
+    def crease(x, y):
+        """Remove painted pupil and glints that would travel with a closing lid."""
+        weight = np.zeros(len(x))
+        for side, width in enumerate(clean):
+            if not width:
+                continue
+            lx, ly, rx, ry = fc.LANDMARKS[i][side]
+            near = (x > lx - 3) & (x < rx + 3) & (abs(y - (ly + ry)/2) < 16)
+            t, _, top, low, _, _ = fc.contours(i, side, x[near], y[near])
+            # Taper at both corners. Keep the lower rim and the fold above
+            # the lid intact, including on a narrow or strongly sloped eye.
+            weight[near] = (step(-.025, .06, t)*step(1.025, .94, t)*step(.25, 1.8, low)*
+                            step(-width-1., -width+.4, top)*step(1.4, .15, top))
+        return weight
+
     def colour(rgb, x, y, d):
         rim, top, low, tone = place(x, y)
         wet = tone*[1.05, .80, .74]
         inner = tone*[.72, .44, .40]
         target = wet + (inner - wet)*step(.5, 2.6, low)[:, None]*step(.3, 1.4, top)[:, None]
         target += (tone*[.50, .34, .31] - target)*step(2.2, .2, top)[:, None]*step(.6, 2., low)[:, None]
-        return rgb + (target - rgb)*step(-.35, .45, rim)[:, None]
+        result = rgb + (target - rgb)*step(-.35, .45, rim)[:, None]
+        if clean:
+            tint = tone*(.41 + .17*step(-.2, -3., top))[:, None]*[1., .84, .79]
+            result += (tint - result)*crease(x, y)[:, None]
+        return result
     sheet.edit('D', colour)
 
     def flat(n, x, y, d):
         rim = place(x, y)[0]
-        return n + ([127.5, 127.5, 255.] - n)*step(-.6, .5, rim)[:, None]
+        weight = step(-.6, .5, rim)
+        if clean:
+            weight = np.maximum(weight, .94*crease(x, y))
+        return n + ([127.5, 127.5, 255.] - n)*weight[:, None]
     sheet.edit('N', flat)
 
     def gloss(orm, x, y, d):
@@ -267,6 +290,10 @@ def open_eyes(i, sheet, chart):
         orm = orm.copy()
         orm[:, 1] += (80. - orm[:, 1])*step(-1.7, -.5, rim)*.55
         orm[:, 1] += (92. - orm[:, 1])*step(-.35, .45, rim)
+        if clean:
+            orm[:, 1] += (138. - orm[:, 1])*crease(x, y)
+        for cx, cy, wide, high in core.settings(i, 'face').get('dry', ()):     # wet paint left outside lids that were narrowed
+            orm[:, 1] += (138. - orm[:, 1]).clip(0.)*step(1.25, .85, np.hypot((x - cx)/wide, (y - cy)/high))
         near = rim > -8.
         orm[near, 2] = 0.
         return orm
@@ -277,6 +304,8 @@ def open_eyes(i, sheet, chart):
         m = m.copy()
         m[:, 0] += (255. - m[:, 0])*inside
         m[:, 1] *= 1. - inside
+        if clean:
+            m += ([255., 0., 0.] - m)*crease(x, y)[:, None]
         return m
     sheet.edit('MSK', mask)
 

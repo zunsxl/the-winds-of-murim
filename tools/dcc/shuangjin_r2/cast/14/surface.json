@@ -29,5 +29,46 @@
     "Oiled pleats": {"slot": "Linen", "dye": "62291D"},
     "Silk skirt": {"dye": "4E2018"},
     "Split thread": {"dye": "4E2018"}
+  },
+  "cures": [
+    {"cloth": "sleeves", "at": [0.452, 0.012, 1.18], "r": 0.072}
+  ],
+  "touch": [
+    {"plain": "cuffs", "quiet": 1, "at": [0.4308, 0.114, 1.155, 0.43, 0.1165, 1.208], "r": 0.019},
+    {"plain": "cuffs", "quiet": 1, "at": [0.43, 0.1165, 1.208, 0.4266, 0.09, 1.2536], "r": 0.019},
+    {"calm": "skin", "keep": 0.12, "at": [-0.6641, -0.0966, 1.1853], "r": 0.018},
+    {"calm": "skin", "keep": 0.12, "at": [-0.6759, -0.0875, 1.1995], "r": 0.014},
+    {"calm": "skin", "keep": 0.12, "at": [0.6634, -0.0827, 1.141], "r": 0.022},
+    {"become": "cuffs", "only": ["sleeves"], "flat": 1, "weave": 1, "rim": 0.012, "at": [0.4129, 0.0573, 1.2025, 0.2854, 0.1149, 1.2367], "r": 0.125}
+  ],
+  "finish": {
+    "dyes": {
+      "4A3928": "3B3129",
+      "51402C": "403529",
+      "5C3225": "46302A",
+      "654E30": "524532",
+      "8C826D": "736A59",
+      "857B66": "6E6555",
+      "7C735F": "685F50",
+      "412F21": "382B21"
+    },
+    "pieces": {
+      "back/Oiled pleats": ["62291D", "522A21"]
+    },
+    "wear": [
+      {"kind": "stain", "at": [0, 0, 9], "r": 0.001, "much": 0.0, "on": ["Long apron"]},
+      {"kind": "stain", "at": [0, 0, 9], "r": 0.001, "much": 0.0, "on": ["Long apron"]},
+      {"kind": "stain", "at": [0, 0, 9], "r": 0.001, "much": 0.0, "on": ["Long apron"]},
+      {"kind": "stain", "at": [0, 0, 9], "r": 0.001, "much": 0.0, "on": ["Long apron"]},
+      {"kind": "stain", "at": [0, 0, 9], "r": 0.001, "much": 0.0, "on": ["Long apron"]},
+      {"kind": "stain", "at": [0, 0, 9], "r": 0.001, "much": 0.0, "on": ["Long apron"]},
+      {"kind": "grease", "at": [-0.1, -0.18, 0.98, 0.12, -0.17, 0.98], "r": 0.05, "much": 0.8, "on": ["Long apron", "Russet sash"]},
+      {"kind": "rub", "at": [0.14, 0.1, 1.36, -0.1, 0.13, 1.08], "r": 0.035, "much": 0.7, "on": ["Work coat body"]},
+      {"kind": "rub", "at": [-0.38, 0.07, 1.24], "r": 0.075, "much": 0.75, "on": ["Work coat body", "sleeves"]},
+      {"kind": "rub", "at": [0.02, 0.15, 0.8], "r": 0.12, "much": 0.5, "on": ["Coat skirt back"]},
+      {"kind": "ground", "top": 0.46, "much": 0.6, "dye": "5E503D"},
+      {"kind": "hem", "high": 0.055, "much": 0.75, "on": ["Long apron", "Coat skirt", "Russet knot tail"], "dye": "3B3328"},
+      {"kind": "sun", "low": 1.2, "much": 0.45, "on": ["Work coat body", "coat", "Coat collar"]}
+    ]
   }
 }

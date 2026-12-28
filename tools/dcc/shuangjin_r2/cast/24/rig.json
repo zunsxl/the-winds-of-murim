@@ -1,4 +1,5 @@
 {
+ "no_aux": ["Oxblood cord", "Belt tongue", "Weather mantle"],
  "gear": {
   "parent": "pelvis"
  },
@@ -11,18 +12,6 @@
    "swing": 0.75
   }
  },
- "aux": [
-  {
-   "name": "mantle",
-   "pieces": [
-    "Weather mantle"
-   ],
-   "chains": 3,
-   "bones": 1,
-   "from": 0.25,
-   "parent": "spine_05"
-  }
- ],
  "skirts": [
   {
    "name": "tasset_l",
@@ -69,6 +58,7 @@
   "Coat left front": 0.15,
   "Coat right front": 0.15,
   "Under coat left front": 0.15,
-  "Under coat right front": 0.15
+  "Under coat right front": 0.15,
+  "Under coat front fold": 0
  }
 }

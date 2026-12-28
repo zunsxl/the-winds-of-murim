@@ -1,4 +1,6 @@
 {
+ "deepest": 0.55,
+ "fit_roots": true,
  "dye": "a19b92", "grey": 0.5, "scalp": 0.3,
  "masses": [
   {"name": "brush", "gate": {"light": 210, "chroma": 30},

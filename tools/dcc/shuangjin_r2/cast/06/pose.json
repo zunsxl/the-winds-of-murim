@@ -3,7 +3,7 @@
   "load": [{"kg": 9, "bone": "spine_03", "at": [0, 0.27, 1.12]}],
   "hips": {"turn": 2, "list": 1.5, "pitch": -8},
   "spine": {"pitch": -7, "lean": 1, "turn": 3},
-  "head": {"turn": 8, "nod": 3, "tilt": 9},
+  "head": {"turn": 8, "nod": 3, "tilt": 5.5},
   "feet": {"l": {"out": 17, "at": [-0.005, -0.01]}, "r": {"out": 20, "at": [0.005, -0.02]}},
   "arms": {
     "r": {

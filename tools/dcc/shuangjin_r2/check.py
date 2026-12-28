@@ -17,11 +17,9 @@ Costume cuts away skin that clothes cover. Those open edges are intended. `open_
 the other open surfaces, and `open_body_edge` proves that nobody sees into one.
 """
 import argparse
-import getpass
 import hashlib
 import json
 from pathlib import Path
-import re
 import sys
 
 import bpy
@@ -29,6 +27,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import check_gltf  # noqa: E402
+import check_names  # noqa: E402
 import check_seen  # noqa: E402
 import core  # noqa: E402
 import deliver  # noqa: E402
@@ -287,12 +286,14 @@ def surfaces_at_hand(rig, parts, mine):
     return prop, rest
 
 
-def gripped(rig, parts, skin, tail, prop, how, sheet):
-    """Contact of the closing digits with the prop. how: the row of this hand in `grips`."""
-    mine, row = 1 + (tail == 'r'), {}
+def gripped(rig, parts, skin, tail, prop, how, sheet, carrier=None):
+    """Measure the grip against the actual prop, including a second supporting hand."""
+    carrier = carrier or tail
+    mine, row = 1 + (carrier == 'r'), {}
     bound = [part.ids[marked(part.obj) == mine][part.w[marked(part.obj) == mine] > 0.]
              for part in parts if part.name in ('Garments', 'Equipment')]
-    sheet.true(f'grip {tail}: prop rigid on the hand', {rig.ids['hand_' + tail]} == set(np.concatenate(bound).tolist()))
+    where = 'the hand' if carrier == tail else f'hand_{carrier}'
+    sheet.true(f'grip {tail}: prop rigid on {where}', {rig.ids['hand_' + carrier]} == set(np.concatenate(bound).tolist()))
     sheet.true(f'grip {tail}: prop in the hand', bool(prop))
     if prop:
         found = hands.report(skin, hands.Union(prop))
@@ -314,6 +315,7 @@ def grips(ctx, rig, parts, sheet):
     """Contact of every closing digit with the prop in that hand, on the posed skin."""
     asked = json.loads(ctx.arm.get('grips', '{}'))
     rests = json.loads(ctx.arm.get('rests', '[]'))
+    pose = ctx.settings('pose')
     lookup = {p.name: p for p in parts}
     body, out = lookup['Body'], {}
     ids, w = body.ids[:, :4], body.w[:, :4]
@@ -321,6 +323,14 @@ def grips(ctx, rig, parts, sheet):
         skin = hands.Skin(rig, tail, body.v, ids, w, body.tri)
         prop, rest = surfaces_at_hand(rig, parts, 1 + (tail == 'r'))
         row = gripped(rig, parts, skin, tail, prop, asked[tail], sheet) if tail in asked else {}
+        hold = pose.get('arms', {}).get(tail, {}).get('hold', {})
+        if 'prop' in hold:
+            carrier = pose['props'][hold['prop']]['hand']
+            shared, _ = surfaces_at_hand(rig, parts, 1 + (carrier == 'r'))
+            grip = hold.get('grip', 'pinch')
+            how = {'grip': grip, 'free': set(hands.GRIPS[grip].get('free', {})) | set(hold.get('free', {}))}
+            row = gripped(rig, parts, skin, tail, shared, how, sheet, carrier)
+            row['carried_by'] = carrier
         # The finger patches are open, so this counts depths up to 7 mm, half a finger.
         thumb = skin.posed(skin.part('thumb_02', 'thumb_03'))
         through = max(-float(skin.field(d + '_02', d + '_03').distance(thumb).min()) for d in ('index', 'middle', 'ring'))
@@ -541,8 +551,10 @@ def native(ctx, sheet):
     out['layers_without'] = sorted(loose)
     out['poses'] = skins.motion(rig, solid, poses, without=loose)
     figure = {p.name: p for p in solid}
-    check_seen.write(core.ART / 'seen' / f'{core.stem(ctx.p)}.npz', ctx.p.i, rig.names, figure['Body'], figure['Garments'],
+    figure_file = core.ART / 'seen' / f'{core.stem(ctx.p)}.npz'
+    check_seen.write(figure_file, ctx.p.i, rig.names, figure['Body'], figure['Garments'],
                      {k: poses[k] for k in poses if k in ('stance', 'walk') or k.startswith(('step_', 'stride_'))}, sewn_on(ctx, figure['Body']))
+    out['seen_sha256'] = hashlib.sha256(figure_file.read_bytes()).hexdigest()
     carried(ctx, rig, parts, solid, stance, poses, sheet, out)
     out['loose_parts'] = rig_loose.loose(solid, poses)
     sheet.most('loose parts of gear and clothes', sum(q['fault'] for q in out['loose_parts']), 0, ours=True)
@@ -884,6 +896,8 @@ def clip(name, want, sheet):
     bpy.ops.import_scene.fbx(filepath=str(path))
     arm = next(o for o in bpy.data.objects if o.type == 'ARMATURE')
     start = int(round(min(a.frame_range[0] for a in bpy.data.actions)))
+    missing = {joint for joints in want['joints'].values() for joint in joints if joint not in arm.pose.bones}
+    sheet.true(f'{label}: all sampled joints present', not missing, ', '.join(sorted(missing)))
     worst = 0.
     for frame, joints in want['joints'].items():
         scene.frame_set(start + frame)
@@ -904,32 +918,6 @@ def clip(name, want, sheet):
         sheet.true(f'{label}: face curves', set(want['faces']) <= set(blocks), f'{len(blocks)} of {len(want["faces"])}')
         sheet.most(f'{label}: face curve error', out['face_curve_error'], .01, ours=True)
     return out
-
-
-# A drive with two folders behind it, or anybody's home folder. One folder alone turns up by chance in packed pictures.
-FOLDER = re.compile(rb'[A-Za-z]:[\\/]+(?:[\w .()+-]{2,80}[\\/]+){2}|[\\/](?:Users|home)[\\/]+[\w .-]{2,}')
-
-
-def private(path):
-    """How many places in a file name a folder of some computer or the person who made it. The places stay unprinted."""
-    raw, name = path.read_bytes(), getpass.getuser().encode()
-    return sum(len(FOLDER.findall(q)) for q in wordy(raw)) + (raw.count(name) if len(name) > 5 else 0)
-
-
-def wordy(raw):
-    """The pieces of a file that can hold a folder's name. In a GLB all but the numbers of its meshes: on 02 twelve bytes of a mesh read like a drive."""
-    if raw[:4] != b'glTF':
-        return [raw]
-    size = int.from_bytes(raw[12:16], 'little')
-    doc, start, numbers = json.loads(raw[20:20 + size]), 28 + size, []
-    for k in {a['bufferView'] for a in doc.get('accessors', []) if 'bufferView' in a} - {q.get('bufferView') for q in doc.get('images', [])}:
-        view = doc['bufferViews'][k]
-        numbers.append((start + view.get('byteOffset', 0), start + view.get('byteOffset', 0) + view['byteLength']))
-    out, at = [], 0
-    for low, high in sorted(numbers):
-        out.append(raw[at:low])
-        at = max(at, high)
-    return [*out, raw[at:]]
 
 
 def person(i, only, sheet):
@@ -965,9 +953,14 @@ def person(i, only, sheet):
     if 'clips' in only:
         report['clip_files'] = {name.rsplit('_', 1)[-1]: clip(name, want, sheet) for name, want in moves.items()}
     files = [path, core.STAGE / 'GLB' / f'{stem}.glb', *(core.STAGE / k / f'{stem}.fbx' for k in ('FBX', 'LOD1', 'LOD2'))]
-    told = {f'{f.parent.name}/{f.name}': n for f in [*files[1:], *sorted((core.STAGE / 'Clips').glob(f'A_{stem}_*.fbx'))]
-            if f.is_file() and (n := private(f))}
+    clips = sorted((core.STAGE / 'Clips').glob(f'A_{stem}_*.fbx'))
+    told = {f'{f.parent.name}/{f.name}': n for f in [*files[1:], *clips]
+            if f.is_file() and (n := check_names.private(f))}
     sheet.true('exports name no folder and no user', not told, str(told) if told else '')
+    if 'clips' in only:
+        found = {f.stem for f in clips}
+        sheet.true('clips match the scene actions', found == set(moves), str(sorted(found ^ set(moves))))
+        files.extend(f for f in clips if f.stem in moves)
     report['sha256'] = {f.relative_to(core.ROOT).as_posix(): hashlib.sha256(f.read_bytes()).hexdigest()
                         for f in files if f.is_file()}
     return report
@@ -1004,6 +997,24 @@ def main():
         path = core.ART / 'checks' / f'{report["asset"]}.json'
         # A partial run renews its own sections and keeps the others.
         old = json.loads(path.read_text(encoding='utf-8')) if path.is_file() and set(args.only) != set(SECTIONS) else {}
+        if old:
+            # A partial check can reuse a result only for the exact file that
+            # produced it. In particular a levels-only run must retain clips.
+            for name, expected in old['sha256'].items():
+                src = Path(name)
+                section = {'FBX': 'fbx', 'GLB': 'glb', 'LOD1': 'levels', 'LOD2': 'levels',
+                           'Clips': 'clips', 'rig': 'native'}[src.parent.name]
+                if section in args.only and section != 'native':
+                    continue
+                base = core.ART if section == 'native' else core.STAGE
+                current = base / src.parent.name / src.name
+                relative = current.relative_to(core.ROOT).as_posix()
+                digest = report['sha256'].get(relative)
+                if not digest and current.is_file():
+                    digest = hashlib.sha256(current.read_bytes()).hexdigest()
+                if digest != expected:
+                    raise ValueError(f'{src.name} changed since the last check. Run all sections together.')
+                report['sha256'][relative] = expected
         limits = {k: v for k, v in old.get('limits', {}).items()} | sheet.rows
         report = {**old, **report, 'limits': limits, 'faults': [k for k, v in limits.items() if not v['ok']]}
         report['passed'] = not report['faults']

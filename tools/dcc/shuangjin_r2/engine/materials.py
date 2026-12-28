@@ -18,6 +18,7 @@ import unreal as ue
 
 from graph import ASSET, EDIT, TOOLS, Graph, Wire, create, props, save
 import core
+import guest
 
 BASE = '/Game/SJ2/Surfaces'
 TEX = '/Game/SJ2/Textures'
@@ -66,7 +67,7 @@ def ingest(source, name=None):
     name = name or source.stem
     tag = name.rsplit('_', 1)[1]
     path = f'{TEX}/{name}'
-    stamp = f'2-{source.stat().st_size}-{int(source.stat().st_mtime)}'      # Raise the 2 when the settings below change.
+    stamp = f'2-{guest.source_stamp(source)}'      # Raise the 2 when the settings below change.
     if ASSET.does_asset_exist(path):
         tex = ASSET.load_asset(path)
         if ASSET.get_metadata_tag(tex, 'SJ2Stamp') == stamp:

@@ -106,7 +106,11 @@ def measure(i, settings):
     for side in range(2):
         _, _, _, _, u, v = fc.contours(i, side, np.zeros(1), np.zeros(1))
         iris = fc.LIDS[i][2]*1.055
-        eyes.append(Eye(i, side, np.array((-u[0], -v[0]))*iris, iris*settings.get('iris_size', .955),
+        centre = np.array((-u[0], -v[0]))*iris
+        if 'aperture' in settings:
+            fit = settings['aperture'][side]
+            centre += (fit.get('across', 0.), fit.get('down', 0.))
+        eyes.append(Eye(i, side, centre, iris*settings.get('iris_size', .955),
                         radius, fold=fc.LIDS[i][1]))
     return eyes
 
@@ -123,6 +127,34 @@ def rows(eye, reach=1.):
 
 
 THICK = 1.15                                # units of lid in front of the globe
+
+
+def fitted(rings, loop, fit):
+    """Reseat the painted lid without scaling the globe, iris or tear duct.
+
+    Width changes about the midpoint between the corners. Height changes
+    about the line joining them, so a sloping eye keeps its original slant.
+    The inner two rows travel together. The movement falls to zero at the
+    socket, leaving the brow, temple and cheek in place.
+    """
+    temple, inner = loop[[0, SPAN]]
+    offset = loop - (temple + T[:, None]*(inner - temple))
+    offset[:, 0] = loop[:, 0] - (temple[0] + inner[0])*.5
+    delta = offset*(fit.get('wide', 1.) - 1., fit.get('high', 1.) - 1.)
+    delta += (fit.get('across', 0.), fit.get('down', 0.))
+    gap = np.linalg.norm(rings - rings[LIP], axis=2)
+    gap[:LIP] = 0.
+    changed = rings + delta*step(1., 0., gap/gap[-1])[..., None]
+    # A fold at a corner can be invisible head-on and open up on a blink.
+    tri = strips(len(rings), COUNT)
+
+    def area(points):
+        a, b, c = points.reshape(-1, 2)[tri].transpose(1, 0, 2)
+        return (b[:, 0]-a[:, 0])*(c[:, 1]-a[:, 1]) - (b[:, 1]-a[:, 1])*(c[:, 0]-a[:, 0])
+
+    if (area(changed)*area(rings) <= 0.).any():
+        raise ValueError('Lid adjustment folds the skin between the wet edge and socket')
+    return changed
 
 
 def cut(head, skin, eye, settings):
@@ -170,7 +202,8 @@ def cut(head, skin, eye, settings):
         hold = eye.front(rings) - .10 - .9*step(EDGE, LIP, np.arange(len(rings)))[:, None]
         return np.minimum(out, hold)
 
-    ids = open_loop(head, skin, rings, depth, (*low, *high), window=settings.get('window', (-16., 30.)))
+    form = fitted(rings, loop, settings['aperture'][eye.side]) if 'aperture' in settings else rings
+    ids = open_loop(head, skin, rings, depth, (*low, *high), window=settings.get('window', (-16., 30.)), form=form)
     lining(head, skin, eye, ids, loop, n)
     return ids
 

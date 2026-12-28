@@ -16,7 +16,7 @@ This file separates the **target baseline** — what we want our characters to r
 
 ## Where we stand
 
-This comparison measures the gap between our **current baseline** models and the *Phantom Blade Zero* **target baseline**. **Examined:** 03, 05, 06, 08, 09, 11, 15, 18 and 24 of the [second pass](../ArtSource/Characters/ShuangjinR2/README.md), the residents whose pictures were accepted by 27 December 2026. The other 15 are in the repository too and [listed with their open faults](../ArtSource/Characters/ShuangjinR2/README.md#state-of-every-person).
+This comparison measures the gap between the **current baseline** and the *Phantom Blade Zero* **target baseline**. The scores and measurements below describe the nine [second-pass residents](../ArtSource/Characters/ShuangjinR2/README.md) whose pictures were accepted by 27 December 2026 (03, 05, 06, 08, 09, 11, 15, 18 and 24). The [per-person record](../ArtSource/Characters/ShuangjinR2/README.md#state-of-every-person) covers the other 15, Hua Yan and subsequent refinements. Those later studies leave the pins, floor and historical scores unchanged.
 
 ![The nine finished residents, front and back](../ArtSource/Characters/ShuangjinR2/previews/finished.webp)
 

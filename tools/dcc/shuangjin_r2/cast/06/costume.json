@@ -474,6 +474,10 @@
    ]
   },
   {
+   "kind": "fair_seam",
+   "shell": "Smock body"
+  },
+  {
    "kind": "collar",
    "name": "Smock collar",
    "on": "Smock body",
@@ -840,6 +844,63 @@
    ],
    "radius": 0.045,
    "deep": 0.0045
+  },
+  {
+   "kind": "tuck_edge",
+   "name": "Smock body",
+   "at": [
+    -0.061,
+    0.082,
+    1.535
+   ],
+   "radius": 0.022,
+   "top": 1.525
+  },
+  {
+   "kind": "let_down",
+   "name": "Smock body",
+   "side": "l",
+   "at": [
+    0.35,
+    -0.015,
+    1.125
+   ],
+   "reach": [
+    0.075,
+    0.06,
+    0.085
+   ],
+   "much": 0.022,
+   "start": 0.225
+  },
+  {
+   "kind": "let_down",
+   "name": "Smock body",
+   "side": "l",
+   "at": [
+    0.39,
+    -0.035,
+    1.2
+   ],
+   "reach": [
+    0.05,
+    0.045,
+    0.05
+   ],
+   "much": 0.02,
+   "start": 0.225
+  },
+  {
+   "kind": "cord_round",
+   "band": "Left sleeve cord",
+   "on": "Smock body",
+   "side": "l"
+  },
+  {
+   "kind": "cord_round",
+   "band": "Right sleeve cord",
+   "on": "Smock body",
+   "side": "r"
   }
  ],
  "stance": {

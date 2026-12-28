@@ -2,18 +2,28 @@
 
     python -B check_record.py [folder with checks/ and khronos.json] [folder for CHECKS.md, with notes.json {"24": ["..."]}]
 """
-import json, sys, time; from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parent)); import core
-ART = Path(sys.argv[1]) if len(sys.argv) > 1 else core.ART; HERE = Path(sys.argv[2]) if len(sys.argv) > 2 else ART; files = sorted((ART/'checks').glob('SK_SJ2_*.json')); D = {f.stem[7:9]: (f, json.loads(f.read_text())) for f in files}
+import json, sys
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import core
+import check_status
+ART = Path(sys.argv[1]) if len(sys.argv) > 1 else core.ART
+HERE = Path(sys.argv[2]) if len(sys.argv) > 2 else ART
+# Hua Yan has separate mesh, material and lock reports in hero_deliver.
+files = sorted((ART/'checks').glob('SK_SJ2_*.json'))
+D = {f.stem[7:9]: (f, json.loads(f.read_text(encoding='utf-8'))) for f in files if not f.stem.endswith('_HuaYan')}
 KH = {r['file'][7:9]: r for r in json.loads((ART/'khronos.json').read_text(encoding='utf8'))['files']} if (ART/'khronos.json').is_file() else {}
 OTHER = lambda n: {r['asset'][7:9]: r for r in json.loads((ART/f'{n}.json').read_text(encoding='utf8'))['residents']} if (ART/f'{n}.json').is_file() else {}
 HEAD, CARDS, SEEN = OTHER('head'), OTHER('hair'), OTHER('seen')
+results = {i: check_status.result(d, CARDS.get(i), HEAD.get(i), SEEN.get(i), KH.get(i)) for i, (_, d) in D.items()}
+
+
 def seen(k, limit):
     """The worst single view of check_seen.py: mm2, whether it is over the limit, pose, side, what shows through what, and where."""
     def show(d):
         whole = SEEN[Path(d['asset']).name[7:9]]; r = whole[k]; counts = r.get('counts_mm2', r['mm2'])
         known = '; '.join(f"declared {q['mm2']} of {q['limit_mm2']}, {q['pose']} from {q['view_degrees']}: {q['why']}" for q in whole.get('declared', []) if q['mm2'] and not q['over_its_limit'] and q['pose'].startswith('stride') == (k == 'strides'))
-        return f"{r['mm2']}{' **FAIL**' if limit and counts > limit else ''}" + (f' [{known}. Without it {counts}]' if known and 'counts_mm2' in r else f' [{known}]' if known else '') + (f" ({r['pose']} from {r['view_degrees']} degrees, {r['piece']} through {r['through']} at {', '.join(f'{x:.2f}' for x in r['at'])})" if r['mm2'] else '')
+        return f"{r['mm2']}{' **FAIL**' if limit and r['mm2'] > limit else ''}" + (f' [{known}. Without it {counts}]' if known and 'counts_mm2' in r else f' [{known}]' if known else '') + (f" ({r['pose']} from {r['view_degrees']} degrees, {r['piece']} through {r['through']} at {', '.join(f'{x:.2f}' for x in r['at'])})" if r['mm2'] else '')
     return show
 notes = json.loads((HERE/'notes.json').read_text(encoding='utf8')) if (HERE/'notes.json').is_file() else {}
 N = lambda d: d['native']; calm = lambda d: {k: v for k, v in N(d)['poses'].items() if k != 'overhead'}; hands = lambda d: N(d).get('hands', {})
@@ -33,7 +43,7 @@ ROWS = [('Stretched, stance, %', '0.2', pose('stance')), ('Stretched, walk pose 
  *[(f'LOD{n}, stretched in these poses, %', 'report', lambda d, n=n: max(v['stretched_percent'] for v in d['levels'][f'LOD{n}']['poses'].values())) for n in (1, 2)],
  ('LOD1 / LOD2, eyeball seen more than in full, %', '10 (team)', lambda d: ' / '.join(f"{d['levels'][k]['eyes_open_percent']:g}" for k in ('LOD1', 'LOD2'))), ('LOD1, eyeball seen with Blink at 1, right / left, mm2', '1 more than full, at most 5 (team)', lambda d: ' / '.join(f'{v:g}' for v in d['levels']['LOD1']['eyeballs_mm2']['level']['blink'])), ('Khronos validator, errors / warnings', '0 / 0', lambda d: (lambda k: f"{k['errors']} / {k['warnings']}")(KH[Path(d['asset']).name[7:9]])),
  ('Head against the first pass, faults', '0', lambda d: len(HEAD[Path(d['asset']).name[7:9]]['faults'])),
- ('Hair cards: floating / reversed / warnings', '0 / 0 / 0', lambda d: (lambda r: f"{r['floating_roots']} / {r['reversed_normals']} / {sum(r['warnings'].values())}")(CARDS[Path(d['asset']).name[7:9]])),
+ ('Hair cards, floating / sunk / reversed / warnings', '0 / 0 / 0 / 0', lambda d: (lambda r: f"{r['floating_roots']} / {r['sunk_roots']} / {r['reversed_normals']} / {sum(r['warnings'].values())}")(CARDS[Path(d['asset']).name[7:9]])),
  ('Leg or skin seen through cloth, stance and walk, mm2', '300 (team)', seen('stance_walk', 300)), ('Leg or skin seen through cloth, long strides, mm2', 'report', seen('strides', None)),
  ('Triangles, full', '-', lambda d: sum(v['triangles'] for v in N(d)['parts'].values())), ('Triangles, LOD1', '-', lambda d: d['levels']['LOD1']['triangles']), ('Triangles, LOD2', '-', lambda d: d['levels']['LOD2']['triangles']),
  ('Shared skeleton, wrists, mm', '5', lambda d: N(d)['retarget']['check']['wrist_difference_mm'])]
@@ -41,10 +51,10 @@ def cell(f, d):
     try: v = f(d)
     except (KeyError, ValueError, TypeError): return '-'
     return f'{v:.3f}'.rstrip('0').rstrip('.') if isinstance(v, float) else str(v)
-out = ['# Measured checks per person', '', 'Written by `check_record.py` from the reports of `check.py`. Do not edit by hand: notes belong in `notes.json`.', '', 'A check passes only when every limit holds. Limits come from `docs/character-model-standard.md`. Those marked "team" are our own, because the standard names no number there. Rows marked "report" have no limit. Stretch is a share of body and clothes together.', '',
- '| Check | Limit | ' + ' | '.join(D) + ' |', '|---|---|' + '---|' * len(D), '| **Result** | | ' + ' | '.join('**PASS**' if d['passed'] else '**FAIL**' for _, d in D.values()) + ' |', '| Blender, computer | | ' + ' | '.join((lambda m: f"{m.get('built_with') or 'unknown'}, {m.get('role') or 'unknown'}")(d.get('made_with', {})) for _, d in D.values()) + ' |', '| Checked | | ' + ' | '.join(time.strftime('%d %b %H:%M', time.localtime(f.stat().st_mtime)) for f, _ in D.values()) + ' |']
-out += [f'| {n} | {lim} | ' + ' | '.join(cell(f, d) for _, d in D.values()) + ' |' for n, lim, f in ROWS] + ['', '## Open surfaces, all intended', '', 'Costume cuts away the skin that clothes cover. No cut shows from outside beyond the limit above.', '', '| Part | Why | ' + ' | '.join(f'{i}, edges / m' for i in D) + ' |', '|---|---|' + '---|' * len(D)]
+out = ['# Measured checks per person', '', 'This report covers the 24 resident roles. Hua Yan has a separate delivery report. Missing or mismatched checks are incomplete. Record visual reviews separately.', '', 'A check passes only when every limit holds. Limits come from `docs/character-model-standard.md`. Those marked "team" are our own, because the standard names no number there. Rows marked "report" have no limit. Stretch is a share of body and clothes together.', '',
+ '| Check | Limit | ' + ' | '.join(D) + ' |', '|---|---|' + '---|' * len(D), '| **Result** | | ' + ' | '.join(f'**{status}**' for status, _ in results.values()) + ' |', '| Blender, computer | | ' + ' | '.join((lambda m: f"{m.get('built_with') or 'unknown'}, {m.get('role') or 'unknown'}")(d.get('made_with', {})) for _, d in D.values()) + ' |']
+out += [f'| {n} | {lim} | ' + ' | '.join(cell(f, d) for _, d in D.values()) + ' |' for n, lim, f in ROWS] + ['', '## Open surfaces', '', 'Costume cuts away the skin that clothes cover. The checks above measure any exposed edges.', '', '| Part | Why | ' + ' | '.join(f'{i}, edges / m' for i in D) + ' |', '|---|---|' + '---|' * len(D)]
 WHY = {n: r['intended'] for _, d in D.values() for n, r in N(d).get('open_edges', {}).items()}
 out += [f'| {n} | {w} | ' + ' | '.join((lambda r: f"{r['edges']} / {r['mm'] / 1000.:.1f}" if r else '-')(N(d).get('open_edges', {}).get(n)) for _, d in D.values()) + ' |' for n, w in WHY.items()] + ['', '## Faults and notes', '']
-for i, (_, d) in D.items(): out += [f'**{i}**', ''] + [f'- Fault: {x}' for x in d['faults']] + [f'- {x}' for x in notes.get(i, [])] + ['']
+for i, (_, d) in D.items(): out += [f'**{i}**', ''] + [f'- {x}' for x in [*d['faults'], *results[i][1]]] + [f'- {x}' for x in notes.get(i, [])] + ['']
 (HERE/'CHECKS.md').write_text('\n'.join(out), encoding='utf8', newline='\n'); print('\n'.join(out))
