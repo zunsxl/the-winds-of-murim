@@ -19,5 +19,13 @@
   },
   "gear": {
     "parent": "pelvis"
+  },
+  "tails": {
+    "Left cuff lining": {
+      "on": [
+        "cuff hem l"
+      ],
+      "rounds": 14
+    }
   }
 }

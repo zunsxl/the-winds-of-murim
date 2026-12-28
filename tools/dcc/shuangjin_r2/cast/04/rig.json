@@ -6,10 +6,22 @@
   "Tail front left": 0.3,
   "Tail front right": 0.3,
   "Tail back left": 0.12,
-  "Tail back right": 0.12
+  "Tail back right": 0.12,
+  "Hooded mantle": {
+   "front": 0.05,
+   "back": 0.28
+  }
  },
  "cover": 3.5,
  "no_aux": [
   "Oxblood cord"
- ]
+ ],
+ "tails": {
+  "Knife strap": {
+   "on": [
+    "Equipment"
+   ],
+   "rounds": 0
+  }
+ }
 }

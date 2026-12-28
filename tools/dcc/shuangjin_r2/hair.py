@@ -164,6 +164,18 @@ def settle(ctx, data):
         if found:
             _, k, point = min(found, key=lambda q: q[0])
             shift[j] = share(old[near[k]], np.array(point)) @ step[near[k]]
+    work = ctx.notes.get('face')
+    if work and work.settings.get('settle_lips'):
+        import face_keys
+        import face_mouth
+        lining = face_mouth.settle(shift, work.mouth, work.skin.kin)
+        mouth = ctx.object('Mouth')
+        points = core.vertices(mouth)
+        if len(lining) != (work.parts['mouth']['kind'] == 0).sum():
+            raise ValueError('Mouth lining rows changed since the beard fit')
+        points[:len(lining)] += lining
+        mouth.data.vertices.foreach_set('co', points.astype('f').ravel())
+        face_keys.sync(mouth)
     if mesh.shape_keys:
         for block in mesh.shape_keys.key_blocks:
             block.data.foreach_set('co', (_co(block)+shift).astype('f').ravel())
@@ -560,6 +572,23 @@ def apply(ctx):
         return
     before = crowded(ctx.body.data)
     moved = settle(ctx, data)
+    if core.settings(ctx.p.i, 'hair').get('fit_roots'):
+        import hair_refit
+        mesh = ctx.body.data
+        mesh.calc_loop_triangles()
+        tree = BVHTree.FromPolygons(core.vertices(ctx.body).tolist(),
+                                    [t.vertices[:] for t in mesh.loop_triangles], all_triangles=True)
+        nose = data['nose']
+
+        def nearest(point):
+            hit = tree.find_nearest(Vector(nose + point*.001))[0]
+            return (np.array(hit) - nose)*1000.
+
+        fitted = hair_refit.rewrite(GROOM / f'{ctx.p.i:02d}.npz', lambda d: hair_refit.seat(d, nearest))
+        if fitted is not None:
+            count = np.count_nonzero((fitted['root'] != data['root']).any(1))
+            print(f'HAIR {ctx.p.i:02d} seated {count} roots on the shaped skin', flush=True)
+            data = fitted
     retire(ctx)
     obj = mesh_of(ctx, data, 0, ctx.name('Hair'))
     ctx.link(obj)

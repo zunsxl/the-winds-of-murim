@@ -437,6 +437,7 @@ def _get_expected_trusted_blobs(repo_dir: Path, expected_sha: str) -> dict[str, 
                 ".agents",
                 "quality-gates",
                 "docs/decisions.md",
+                ".coveragerc",
             ]
         )
     except (RuntimeError, subprocess.TimeoutExpired):
@@ -636,24 +637,25 @@ def cmd_export_trusted(args: argparse.Namespace) -> int:
         cache_hit = not force and verify_trusted_cache(dest, sha, repo_dir)
         if not cache_hit:
             archive_paths = [".agents", "quality-gates"]
-            decisions_tree = str(
-                run_cmd(
-                    [
-                        "git",
-                        "-C",
-                        str(repo_dir),
-                        "-c",
-                        "core.quotepath=false",
-                        "ls-tree",
-                        "-z",
-                        sha,
-                        "--",
-                        "docs/decisions.md",
-                    ]
+            for optional_rel in ("docs/decisions.md", ".coveragerc"):
+                optional_tree = str(
+                    run_cmd(
+                        [
+                            "git",
+                            "-C",
+                            str(repo_dir),
+                            "-c",
+                            "core.quotepath=false",
+                            "ls-tree",
+                            "-z",
+                            sha,
+                            "--",
+                            optional_rel,
+                        ]
+                    )
                 )
-            )
-            if decisions_tree.strip():
-                archive_paths.append("docs/decisions.md")
+                if optional_tree.strip():
+                    archive_paths.append(optional_rel)
             archive_bytes = run_cmd(
                 ["git", "-C", str(repo_dir), "archive", "--format=tar", sha, "--", *archive_paths],
                 binary=True,

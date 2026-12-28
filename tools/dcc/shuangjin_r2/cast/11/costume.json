@@ -1267,6 +1267,20 @@
    "much": 0.019,
    "inner": 1.0,
    "sides": "l"
+  },
+  {
+   "kind": "ease_vent",
+   "names": [
+    "Coat back left",
+    "Coat back right",
+    "Coat side left",
+    "Coat side right"
+   ],
+   "lining": "Vent lining back",
+   "back": 0.026,
+   "lift": 0.014,
+   "rise": 0.036,
+   "inset": 0.02
   }
  ],
  "strip": [

@@ -23,6 +23,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import core  # noqa: E402
 import deliver  # noqa: E402
+import lod_normals  # noqa: E402
 import rig_gear  # noqa: E402
 import rig_skin as skins  # noqa: E402
 import rig_weights as weights  # noqa: E402
@@ -161,13 +162,14 @@ def outermost(parts, poses, count=900, near=.004):
     return {n: np.unique(np.concatenate(q)) for n, q in out.items()}
 
 
-def held(obj, names, level, edge=()):
+def held(obj, names, level, edge=(), always=False):
     """Guard for the gear: a tool in the hand stands out from the figure, so every collapsed corner of it shows in the outline.
-    `edge`: points of other gear that make the outline of the figure. In LOD1 they never move."""
+    `edge`: points of other gear that make the outline of the figure. In LOD1 they never move. In LOD2 they stay only for a person whose
+    cast/<NN>/rig.json says "hold_outline": true (`always`), such as 23 with the flag poles on the back."""
     ids, w = skins.table(obj, names)
     hand = np.array([n.startswith('hand') for n in names])
     out = np.where(np.where(hand[ids], w, 0.).sum(axis=1) > .5, 1. / .55 if level == 1 else 1., 0.)
-    if level == 1 and len(edge):
+    if (level == 1 or always) and len(edge):
         out[edge] = 1. / .55
         print('OUTLINE', obj.name, len(edge), 'of', len(out), 'points stay', flush=True)
     return out
@@ -452,7 +454,7 @@ def generate(i, level, scenes):
             if part == 'Body':
                 reduce_skin(ctx, obj, level, ratio, source[part], poses=(rig.names, bent))
             elif part == 'Equipment':
-                owner, guard = piece_of(obj, source[part].tri), held(obj, names, level, edge.get('Equipment', ()))
+                owner, guard = piece_of(obj, source[part].tri), held(obj, names, level, edge.get('Equipment', ()), ctx.settings('rig').get('hold_outline', False))
                 if level == 1:
                     whole = whole_gear(ctx, obj, source[part].tri)
                     share = float(whole[source[part].tri[:, 0]].mean())
@@ -475,11 +477,12 @@ def generate(i, level, scenes):
     deliver.ready(ctx)
     after = {o.name.rsplit('_', 1)[-1]: count(o) for o in deliver.parts(ctx)}
     dest = deliver.fbx(ctx, core.STAGE / f'LOD{level}' / f'{core.stem(ctx.p)}.fbx')
+    repaired = lod_normals.repair(dest)
     now = core.vertices(ctx.object('Body'))
     drift = max(np.abs(now.min(axis=0) - low).max(), np.abs(now.max(axis=0) - high).max())
     row = {'triangles': sum(after.values()), 'retained_percent': round(100. * sum(after.values()) / sum(before.values()), 1),
            'parts': after, 'body_bounds_change_mm': round(1000. * float(drift), 3), 'file': dest.name,
-           'made_by_owner': sorted(ready)}
+           'made_by_owner': sorted(ready), 'repaired_corner_normals': repaired}
     print('LEVEL', f'{i:02d}', level, row, flush=True)
     return ctx, row
 

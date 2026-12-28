@@ -943,6 +943,7 @@
    "radius": 0.052,
    "deep": 0.0045
   },
+  {"kind": "sink", "places": [[-0.299, -0.044, 1.266]], "radius": 0.036, "deep": 0.006},
   {
    "kind": "keep_here",
    "places": [

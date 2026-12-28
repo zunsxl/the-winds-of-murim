@@ -19,5 +19,32 @@
     "hair": {"auto": false, "seeds": ["front 0.0 1.722", "front -0.06 1.69 -0.04 1.71", "front 0.06 1.69 0.04 1.71", "front 0.0 1.53 0.0 1.44", "back 0.0 1.72 0.0 1.44", "back 0.05 1.7 0.05 1.45", "back -0.05 1.7 -0.05 1.45", "left 0.0 1.71 0.05 1.7 0.08 1.5 0.099 1.447", "right 0.0 1.71 0.05 1.7 0.08 1.5 0.098 1.447", "left -0.084 1.465", "right -0.084 1.465", "back 0.02 1.72"]},
     "skin": {"seeds": ["front -0.66 1.31 -0.68 1.3", "front 0.66 1.31 0.68 1.3", "back 0.66 1.31", "back -0.66 1.31"]}
   },
-  "street": 0.1
+  "street": 0.1,
+  "cures": [
+    {"cloth": "shirt", "over": ["collar"], "at": [-0.0612, -0.0312, 1.4772], "r": 0.0065}
+  ],
+  "finish": {
+    "dyes": {
+      "857A63": "706756",
+      "502A2F": "3E292C",
+      "683D38": "533934",
+      "8A816B": "726A59",
+      "493526": "3B2E25",
+      "432A28": "382A28",
+      "6F6650": "5E5645"
+    },
+    "wear": [
+      {"kind": "run", "at": [-0.62, -0.08, 1.12], "r": 0.075, "long": 0.24, "much": 0.55, "dye": "453C30", "on": ["Right sleeve"]},
+      {"kind": "run", "at": [0.58, -0.07, 1.0], "r": 0.06, "long": 0.2, "much": 0.5, "dye": "453C30", "on": ["Left sleeve"]},
+      {"kind": "stain", "at": [-0.5, -0.06, 0.98], "r": 0.018, "much": 0.6, "dye": "847B69", "on": ["Right sleeve"]},
+      {"kind": "rub", "at": [0.15, -0.14, 0.96, 0.17, -0.12, 0.72], "r": 0.035, "much": 0.0, "on": ["Robe"]},
+      {"kind": "rub", "at": [-0.15, -0.14, 0.96, -0.17, -0.12, 0.72], "r": 0.035, "much": 0.0, "on": ["Robe"]},
+      {"kind": "grease", "at": [-0.1, -0.15, 1.13, 0.1, -0.15, 1.13], "r": 0.05, "much": 0.7, "on": ["Wine sash", "Robe"]},
+      {"kind": "grease", "at": [0, -0.14, 1.3, 0, -0.16, 1.18], "r": 0.05, "much": 0.55, "on": ["Wine collar"]},
+      {"kind": "ground", "top": 0.25, "much": 0.4, "not": ["Robe", "robe"], "dye": "514435"},
+      {"kind": "hem", "high": 0.115, "much": 0.42, "on": ["Robe"], "dye": "51443A"},
+      {"kind": "hem", "high": 0.06, "much": 0.8, "on": ["Robe", "Under skirt", "Sash knot tail"], "dye": "3E362B"},
+      {"kind": "sun", "low": 1.35, "much": 0.3, "on": ["Robe body", "Right sleeve", "Left sleeve", "robe"]}
+    ]
+  }
 }

@@ -1,42 +1,57 @@
 # Shuangjin residents and Hua Yan, second pass
 
-> **Work in progress, 27 December 2026.** All 25 models are here at the owner's request, finished or not. **9 of the 24 residents are accepted, 15 are unfinished.** None is in the game, none of these builds has been tested in Unreal, no independent reviewer has seen them, and open owner-only exceptions remain unwaived ([Not approved yet](#not-approved-yet)). The [first pass](../Shuangjin/README.md) stays the **pinned current baseline** comparison cast ([target and current baselines](../../../docs/decisions.md#target-and-current-baselines)); the 9 accepted residents here supply the evidence for the [raised floor](../../../docs/character-model-standard.md#raised-floor) added to the current baseline on 27 December 2026.
+> **Work in progress.** These 24 residents and Hua Yan are a separate art study. The [first pass](../Shuangjin/README.md) remains the pinned comparison cast. The nine residents accepted on 27 December supply the [raised floor](../../../docs/character-model-standard.md#raised-floor) of the current baseline. The [character baseline](../../../docs/character-baseline.md) measures the gap to the *Phantom Blade Zero* target. [Open approvals](#not-approved-yet) stay open.
+
+The [hand-off](HANDOFF.md) records each build and the scope of its reviews.
 
 ![All 24 residents, front](previews/cast.webp)
 
-The same residents and Hua Yan, better built: new skirts, coats, aprons, sashes and armour, hair cards, eyes and mouths that move, hands that hold, and a stance per trade. The [character baseline](../../../docs/character-baseline.md) holds the *Phantom Blade Zero* **target baseline** and measures the gap these builds still have to close.
+Eight repairs of 28 December, each earlier model on the left:
+
+![Rope spike, hide apron, hanging tin, belt tail, front slit, cuff, basket and armour before and after](previews/repairs.webp)
+
+The [first refinement](previews/refined.webp) of 27 December stands beside its earlier models too.
+
+The study covers clothing, hair, eyes, mouths, hands and work poses. The models remain outside the game.
 
 ## State of every person
 
-**Accepted** means that every measured check of the team passed and the coordinator accepted the pictures. It is no approval under the [character model minimum](../../../docs/character-model-standard.md).
+**Reviewed** means the packed model passed the technical checks and two independent blind readings in Blender on 28 December. A fault that shows at 2 m sent a build back. What both readers saw only up close is listed as known. 01 and 12 keep the team's acceptance of 27 December. Open production requirements remain in the [character model standard](../../../docs/character-model-standard.md).
 
-| No. | Person | Key | State | Known faults of this build |
-|---|---|---|---|---|
-| 01 | Freight porter | `Porter` | Unfinished | A spot of linen colour on the skin of the chest, left. Skin colour on the left shoe |
-| 02 | Lighter pilot | `Pilot` | Unfinished | Part of the red sash lies over the straw in front. With raised arms a strip of old cloth shows in the right armpit |
-| 03 | Shipwright | `Shipwright` | **Accepted** | None known |
-| 04 | Den runner | `Runner` | Unfinished | A loose piece of fringe behind the hip, mantle through the right sleeve, the neckband ends on bare skin, a notch under the belt. **Repaired in the settings, not built yet** |
-| 05 | Tea factor | `TeaFactor` | **Accepted** | In long strides a leg shows through the skirt |
-| 06 | Fish seller | `FishSeller` | **Accepted** | In long strides the legs show through the apron |
-| 07 | Skein dyer | `Dyer` | Unfinished | A small notch in the painted edge of the inner collar. **Repaired in the maps, not built yet** |
-| 08 | Dumpling cook | `Cook` | **Accepted** | In long strides a little leg shows |
-| 09 | Scales inspector | `Inspector` | **Accepted** | Painted patch with a hard edge under the nose. The leg stands in the open front slit in two steps |
-| 10 | Customs scribe | `Scribe` | Unfinished | None known. The pictures of this build still need the close look |
-| 11 | Yamen constable | `Constable` | **Accepted** | None known |
-| 12 | Guild broker | `Broker` | Unfinished | Brown lining shows through the left sleeve in two places. The sleeves bulge over the trim of both arm bands |
-| 13 | Teahouse host | `TeaHost` | Unfinished | A scrap of old cord, 1 cm, beside the towel at the left hip. **Repaired in the settings, not built yet** |
-| 14 | Lantern maker | `LanternMaker` | Unfinished | The inside of the raised left sleeve is painted as skin |
-| 15 | Martial instructor | `Instructor` | **Accepted** | None known |
-| 16 | Caravan escort | `Escort` | Unfinished | **Fails one check:** the left thumb stops 2.6 mm above the pommel. The left elbow comes through the back of the mantle, old scarf shows at the neck, a bit of the coat shows under the belt |
-| 17 | Orchard grower | `Orchard` | Unfinished | Skin colour inside the light collar |
-| 18 | Weaver | `Weaver` | **Accepted** | In long strides the legs show through the skirt |
-| 19 | Pot mender | `Mender` | Unfinished | The apron comes through the left sash end. A tip of the jacket skirt stands over the sash |
-| 20 | Water carrier | `WaterCarrier` | Unfinished | Skin colour inside the shirt opening. **Repaired in the maps, not built yet** |
-| 21 | Offering florist | `Florist` | Unfinished | **Fails the hair check:** two roots of the braid stand 1.1 and 1.3 mm off the skin (allowed: under 1 mm). **Repaired in the settings, not built yet** |
-| 22 | Temple attendant | `Attendant` | Unfinished | The hanging sleeves cut through both arm bands, pale scraps at the tip of the right sleeve, a hard painted patch under the nose |
-| 23 | Signal keeper | `SignalKeeper` | Unfinished | The leather cord runs through the rolled collar. **Repaired in the settings, not built yet**. Skin colour on the cape collar |
-| 24 | Headland watchman | `Watchman` | **Accepted** | The leg stands in the open front slit in one step. In a long stride some of the coat lies over the lowest scales |
-| 25 | Hua Yan | `HuaYan` | Built, reviews open | An older build showed dark spots at the inner eye corners in Unreal when her head turns. The cause is unknown, and this build has not been opened there |
+[Face readings and measurements](FACES.md) · [Repairs, open questions and how to resume](HANDOFF.md)
+
+The leg column counts every slit in full. The limit in the stance and the walk is 300 mm². Long strides are a stress pose without a limit, and no clip uses them.
+
+| No. | Person | Key | State | Leg seen in stance and walk / long strides, mm² | Known faults of this build |
+|---|---|---|---|---|---|
+| 01 | Freight porter | `Porter` | Accepted on 27 December | 0 / 4 | None serious. One closed and one open shoe. In the test twist of the load rope, which no clip uses, the rope opens |
+| 02 | Lighter pilot | `Pilot` | **Reviewed** | 0 / 108 | Close up: slivers of cape lining at the shoulder, a facet in the collar, the inside of one cuff |
+| 03 | Shipwright | `Shipwright` | **Reviewed** | 7 / 1,251 | Raised arms stretch 0.381 % of the surface (limit 0.4). The hammer face touches the right thigh in step 4. Close up: a dark wedge between apron and coat from the left, a black gap between trouser and leg wrap, a ragged undershirt edge |
+| 04 | Den runner | `Runner` | **Reviewed** | 29 / 0 | Close up: the held cape panel bulges, the green lining shows in the elbow crease, a small pinch in the hem. The side panels change their order in steps 4 and 5 |
+| 05 | Tea factor | `TeaFactor` | **Reviewed** | 0 / 2,563 | From the side the cord of the hanging tin leans about 30°, because the tin rests on her skirt. Close up: cut medallions at the right side seam, a stiff left cuff corner, flat tassels, a bare spot at the bun |
+| 06 | Fish seller | `FishSeller` | **Reviewed** | 230 / 4,426 | Close up: a jagged edge on the tan chest stain and a dark hollow line along the right cuff |
+| 07 | Skein dyer | `Dyer` | **Reviewed** | 76 / 916 | Rounded hanks and separated paddles. Close up, the bindings pinch and the fingers compress the silk |
+| 08 | Dumpling cook | `Cook` | **Reviewed** | 0 / 781 | Close up: a crumpled corner at the apron hem and blunt sling ends |
+| 09 | Scales inspector | `Inspector` | **Reviewed** | 4 / 0 | The far rear hem corner kicks up in step 1 and the rear vent starts with a small notch. Close up: a few loose strands under the nose, a sawtooth right inner cuff, a belt tail that starts blunt |
+| 10 | Customs scribe | `Scribe` | **Reviewed** | 0 / 0 | The calf clears the coat on all six steps. A stiff shoulder, limited pleat motion and a narrow painted band inside the left collar remain |
+| 11 | Yamen constable | `Constable` | **Reviewed** | 34 / 0 | Close up: a glint at the outer corner of the closed left eye, a dark strip at the left wrist, strap stubs |
+| 12 | Guild broker | `Broker` | Accepted on 27 December | 0 / 1,834 | None serious. Small: the left sleeve bulges over its border, a band stands off the right sleeve |
+| 13 | Teahouse host | `TeaHost` | **Reviewed** | 0 / 7 | Balanced eyelids and gaze, repaired collar and hem, thumbs on the rim and fingers underneath. Close up, the left cuff puckers and temple locks look too even |
+| 14 | Lantern maker | `LanternMaker` | **Reviewed** | 0 / 738 | Restored brow coverage, repaired shoulder and cuff and seated the tool pouch. A wrist mark and blunt knot roots remain up close |
+| 15 | Martial instructor | `Instructor` | **Reviewed** | 0 / 0 | The staff sinks 4 to 5 cm into the floor in the walk. Close up: side panels kink at the thigh, grey smudges on the linen, a dark wedge behind the knee patch, hair colour on the band |
+| 16 | Caravan escort | `Escort` | **Reviewed** | 0 / 610 | The slit is closed and no exception is left. Close up: a small step in the cream collar, tags of the under-panel, old neck and hairline edges |
+| 17 | Orchard grower | `Orchard` | **Reviewed** | 0 / 65 | Close up: the end of the forearm shows inside one cuff, a notch in the red collar, small gaps in the sash |
+| 18 | Weaver | `Weaver` | **Reviewed** | 38 / 5,634 | Close up: a small slit between sash and sash tail, a sawtooth inner collar, a hard shadow edge at the left jaw, an open slot under the left cuff |
+| 19 | Pot mender | `Mender` | **Reviewed** | 0 / 202 | The tool case swings 22 to 23° in steps 3 and 4. Close up: a rounded glossy spot on the apron |
+| 20 | Water carrier | `WaterCarrier` | **Reviewed** | 0 / 619 | The left hand presses 24.2 mm into the clothes in the walk (team limit 25). Close up: the new skin beside the right collar is slightly more orange than the neck, the lower sash edge looks torn, wood grain runs across the staves at the back |
+| 21 | Offering florist | `Florist` | **Reviewed** | 0 / 421 | A small angular step in the outline of the left jaw, the first thing to improve |
+| 22 | Temple attendant | `Attendant` | **Reviewed** | 0 / 3,170 | The left hand hovers. Close up: a dark underside of the back hair and a ragged inner collar |
+| 23 | Signal keeper | `SignalKeeper` | **Reviewed** | 0 / 0 | The hood reads as a rolled collar. Close up: the rope bends sharply at the left waist and the lower rail stands off the back |
+| 24 | Headland watchman | `Watchman` | **Reviewed** | 144 / 2,972 | A few thigh plates run into each other in step 1, and corners of the under-skirt show edge-on below the hem. Close up: a bitten elbow edge on the left arm guard, a colour step in the belt |
+
+**25 · Hua Yan** (`HuaYan`) is built and unchanged. Her reviews are open. An older build showed dark spots at the inner eye corners in Unreal when her head turns. The cause is unknown, and this build has not been opened there.
+
+Earlier cast study, before the 28 December changes
 
 ![Faces of all 24 residents](previews/faces.webp)
 
@@ -44,11 +59,12 @@ The same residents and Hua Yan, better built: new skirts, coats, aprons, sashes 
 
 These builds go past limits that only the owner can waive.
 
-- **Hair roots** lie up to 8 mm under the skin (allowed: 1 mm). None of the accepted nine goes deeper than 6.0 mm.
-- **Extra joints:** 91 to 106 instead of 89, for hanging cloth and cords.
+- **Hair roots** must stay under 1 mm on both sides of the body. All 24 residents meet this limit. Hua Yan’s separate hair cards do not.
+- **Extra joints:** 15 residents have 90 to 99 instead of 89, for hanging cloth and cords.
 - **Hair shading** of our own instead of the engine's hair model.
 - **Hua Yan's locked outfit** stretches more than allowed in the crouch and the reach, and her left sandal stands 1.9 mm off the ground. Both come from the approved source.
-- **Legs that show** in long strides, and the open slits of 09, 16 and 24 in the walk.
+- **Legs that show** in long strides: 18 with 5,634 mm², 06 with 4,426, 22 with 3,170, 24 with 2,972 and 05 with 2,563. The open slits of 09, 16 and 24 are closed, and no exception for the stance or the walk is left.
+- **Small faults:** the written standard fails a model for one visible fault. This round used the decision of 27 December. See the [questions for the owner](HANDOFF.md#questions-for-the-owner).
 
 ## Files
 
@@ -63,8 +79,9 @@ Names follow `SK_SJ2_<No.>_<Key>`. Fetch them with Git LFS, about 8 GB in all. `
 | [Tools](../../../tools/dcc/shuangjin_r2/README.md) | The scripts and the settings of every person |
 
 - The clips are test clips: standing, walking, raising the arms. The watchman and Hua Yan also have a short acting clip.
-- The settings under `tools/` are newer than some models, because repairs marked "not built yet" are already in them.
-- 05, 07, 10, 16, 17, 18, 21 and 23 were built before the hair step had a fixed order. Building them again can cut skin and cloth differently at single places.
+- The settings of all 24 residents match their packed models.
+- Cloth settles a little differently on another computer. To prove a rebuild equal, build on the computer that built the model. See the [delivery checks](HANDOFF.md#before-a-delivery) for how to verify the rebuild.
+- Some earlier builds predate the fixed order of hair operations. Rebuilding them can shift individual skin and cloth cuts.
 - In Hua Yan's `.blend` only leftover folder names were wiped after the checks. Her report carries the new hash.
 
 ## Rights

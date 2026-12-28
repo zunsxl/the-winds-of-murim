@@ -6,7 +6,19 @@
   "lash_count": 38,
   "lash_curl": 0.85,
   "pores": 0.55,
+  "aperture": [
+    {"wide": 1.015, "high": 0.983, "down": 0.24},
+    {"wide": 0.986, "high": 1.046, "down": -0.44}
+  ],
   "marks": [
+    {"do": "skin", "at": [81, 85, 22, 11.5], "turn": 4, "soft": 0.18},
+    {"do": "skin", "at": [168, 86, 22, 11.5], "turn": -4, "soft": 0.18},
+    {"do": "heal", "at": [79, 76.8, 20.5, 3.8], "turn": -5, "amount": 0.27, "soft": 0.56},
+    {"do": "heal", "at": [66.5, 81.5, 9, 4.5], "turn": -22, "amount": 0.24, "soft": 0.55},
+    {"do": "heal", "at": [165, 149, 7.8, 17], "turn": -20, "amount": 0.34, "soft": 0.52, "skin": true},
+    {"do": "heal", "at": [169, 160.5, 4.8, 9], "turn": -6, "amount": 0.25, "soft": 0.55, "skin": true},
+    {"do": "heal", "at": [86, 156.5, 5.8, 5.2], "amount": 0.22, "soft": 0.66, "skin": true},
+    {"do": "flat", "at": [166.5, 150, 7, 18], "turn": -18, "amount": 0.34, "soft": 0.45},
     {"do": "clean", "at": [158, 116, 42, 15], "turn": 6, "from": "left", "amount": 0.95, "soft": 0.35, "skin": true, "view": 80},
     {"do": "clean", "at": [126, 152, 17, 30], "amount": 0.95, "soft": 0.5, "skin": true, "view": -80}
   ]

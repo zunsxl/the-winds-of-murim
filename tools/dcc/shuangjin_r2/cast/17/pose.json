@@ -26,11 +26,11 @@
     },
     "l": {
       "hold": {
-        "pieces": ["Left load rope"],
+        "pieces": ["Left load rope", "Chest tie"],
         "islands": [85, 86, 87],
         "grip": "power",
         "along": [0, 0, 1],
-        "pull": 0.028
+        "pull": 0.048
       },
       "at": [0.1, -0.27, 1.2],
       "face": [-0.25, 0.93, 0.15],

@@ -1,10 +1,18 @@
 """The cast with Hua Yan (25), whom the first pass keeps beside its roster of 24. She stands for the standard beside
 featured people. Used by the command line, by Blender and by the lab editor."""
+import hashlib
 from types import SimpleNamespace
 
 import core
 
 HUA_YAN = SimpleNamespace(i=25, key='HuaYan', role='Hua Yan', height=1.6801, stem='SK_HuaYan_Shuangjin')
+RIGS = core.ART / 'rig'
+
+
+def source_stamp(path):
+    """Distinguish a local bake from a delivered file even if their names, sizes and dates match."""
+    stat = path.stat()
+    return hashlib.sha256(f'{path.resolve()}\0{stat.st_size}\0{stat.st_mtime_ns}'.encode()).hexdigest()
 
 
 def person(i):
@@ -24,6 +32,8 @@ def stem(i, source):
 def scene(i, source, scenes):
     """The Blender file behind a person."""
     if source != 'pinned':
+        if scenes.resolve() == RIGS:
+            return RIGS / f'{stem(i, source)}.blend'
         return scenes / f'{i:02d}.blend'
     folder = 'HuaYan' if i == HUA_YAN.i else 'rig'
     return core.PINNED_ART / folder / f'{person(i).stem}.blend'
@@ -37,5 +47,7 @@ def delivery(i, source):
 
 def textures(i, source):
     if source != 'pinned':
-        return core.WORK / 'hero' / 'maps' if i == HUA_YAN.i else core.MAPS / person(i).key
+        if i == HUA_YAN.i and core.MAPS == core.WORK / 'maps':
+            return core.WORK / 'hero' / 'maps'
+        return core.MAPS / person(i).key
     return core.PINNED_STAGE / ('HuaYan/Textures' if i == HUA_YAN.i else f'Textures/{person(i).key}')

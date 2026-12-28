@@ -29,6 +29,7 @@ def work():
     (LAB / 'Saved' / 'SJ2Stage.umap').unlink(missing_ok=True)       # the last session's empty level would block a new one
     job = json.loads(Path(os.environ['SJ2_JOB']).read_text(encoding='utf-8'))
     core.STAGE = Path(job.get('stage', core.STAGE))                  # where the delivered files are
+    core.MAPS = Path(job.get('maps', core.MAPS))                    # use the same maps the capture command checked
     for name in job['steps']:
         start = time.monotonic()
         ue.log(f'SJ2_STEP {name}')

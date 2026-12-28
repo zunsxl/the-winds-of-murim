@@ -144,7 +144,7 @@ def collect(builds):
                 places.setdefault(place, []).append((who, file))
                 if place.parent.name in (*MESHES, 'rig', 'Clips'):
                     measured[place] = said.get(f'{file.parent.name}/{file.name}')
-                    if measured[place] is None and place.parent.name != 'Clips':
+                    if measured[place] is None:
                         faults.append((who, f'{file.parent.name}/{file.name} was not measured'))
     return places, measured, faults, seen
 

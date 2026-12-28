@@ -147,7 +147,7 @@ def launch(steps, job=None, label=None, timeout=1500):
     ticket.write_text(json.dumps(job, indent=1), encoding='utf-8')
     log = OUT / f'lab_{label}.log'
     command = [sys.executable, '-B', str(HERE.parent / 'slot.py'), 'unreal', str(PROJECT),
-               f'-ExecutePythonScript={HERE / "session.py"}', '-RenderOffscreen', '-unattended', '-NoSplash',
+               f'-ExecutePythonScript={HERE / "session.py"}', '-RenderOffscreen', '-MurimNoCursorWarp', '-unattended', '-NoSplash',
                '-NoSound', '-NoP4', '-NoAnalytics', '-NoRestore', '-NoLiveCoding', '-NoCrashDialog',
                '-dx12', '-sm6', '-NoLogTimes', '-stdout', '-FullStdOutLogOutput']
     code, seconds, peak = watch(command, log, dict(os.environ, SJ2_JOB=str(ticket)), timeout)

@@ -1,8 +1,13 @@
 """The florist's jacket hangs straight from her shoulder blades to the sash. A step only she needs."""
 import numpy as np
 
+import core
 import costume_rim
 import garment as g
+
+import strip
+
+hang, soft_seams, unfold, fresh_weave = (getattr(core.hook(22, 'costume'), k) for k in ('hang', 'soft_seams', 'unfold', 'fresh_weave'))      # the attendant's robe is made the same way
 
 
 def straight_back(w, low, blades, slack=.014, off=0.):
@@ -62,6 +67,27 @@ def flatten(w, at, radius=.022, passes=90):
     b.reshape(v)
 
 
+def drop_slivers(w, at, radius=.012, thin=.0003):
+    """Take away triangles without a surface at some places of the old body. They stood on the torn web beside the braid and turned the light
+    of their points over in the FBX file. The build comes to it last, when the points stand where they stay.
+
+    at: the places, bind pose. radius: metres around them. thin: height in metres below which a triangle is a sliver.
+    """
+    b, at = w.body, np.asarray(at, 'd')
+    usual = b.conceal
+
+    def conceal(*a, **k):
+        usual(*a, **k)
+        face = np.flatnonzero((np.linalg.norm(b.v[:, None] - at, axis=2).min(axis=1) < radius)[b.tri].any(axis=1) & ~b.gone)
+        p = b.v[b.tri[face]]
+        long = np.linalg.norm(p - np.roll(p, 1, axis=1), axis=2).max(axis=1)
+        high = np.linalg.norm(np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0]), axis=1) / np.maximum(long, 1e-9)
+        b.gone[face[high < thin]] = True
+        print(f'DROP SLIVERS: {int((high < thin).sum())} of {len(face)} triangles went, heights in mm {np.round(1000. * np.sort(high)[:6], 2).tolist()}', flush=True)
+
+    b.conceal = conceal
+
+
 def raise_hem(w, name, much, start=70., full=140.):
     """Lift the hem of a skirt behind, evenly on both sides, so that a lifted heel stays free.
 
@@ -87,6 +113,20 @@ def raise_hem(w, name, much, start=70., full=140.):
             if piece.near is not None:
                 piece.near = piece.near + move
     print(f'RAISE HEM {name}: {1000. * much:.0f} mm behind', flush=True)
+
+
+def free_hem(w, name, back, lift, front):
+    """Give the calves room in a full step. Spread the back from the knees down and the front only below the apron.
+
+    The pleats, lining and turned edge share the same movement. All distances are in metres.
+    """
+    skirt = w.named(name)[0]
+    y, z = skirt.near[:, 1:].T
+    behind = g.step(.025, .145, y) * g.step(.65, .36, z)
+    ahead = g.step(-.025, -.145, y) * g.step(.45, .28, z)
+    move = np.c_[np.zeros(len(y)), back * behind - front * ahead, lift * behind]
+    skirt.v += move
+    skirt.near += move
 
 
 def hug(w, name, leg, gap, reach=.05, whole=False):
@@ -187,4 +227,164 @@ def _strip(w, name, b, edge, skin, deep, colour):
     print(f'HAIR END: a strip along {len(edge)} edges, {1000. * high.min():.0f} to {1000. * high.max():.0f} mm high', flush=True)
 
 
-OWN = {'straight_back': straight_back, 'flatten': flatten, 'raise_hem': raise_hem, 'hug': hug, 'slim_inside': slim_inside, 'hide_rim': hide_rim}
+def clear_scraps(w, on, rim=.03, arms=.10, deep=.014):
+    """After hair_on(): drop what is left of the old jacket under the new one, and sink what has to stay in the sleeves. Beside the foot
+    of the braid a strip of it stood over the new shoulder like a flap, and in the sleeves it came through as tears and specks.
+
+    Hair and skin stay. rim: metres that stay along the edges. arms: metres down the arm from which the old sleeve stays, because one looks
+    in there, see hang(). deep: metres it then lies below the new cloth at least.
+    """
+    from costume_robe import _along
+    from costume_shell import _arm
+    b, made = w.body, w.shells[on]
+    co, _, _, off = made['skin'].nearest(b.v)
+    sleeve = (b.arm > .28) & (_arm(w, b.v)[0] > arms)
+    under = (off < .020) & (off > -.09) & ~w.hair & ~w.bare & ~b.head & ~sleeve
+    edge = made['v'][np.concatenate(made['loops'])]
+    under[under] = np.array([np.linalg.norm(edge - q, axis=1).min() for q in co[under]]) > rim
+    old = under[b.tri].any(axis=1) & ~(w.bare | b.head)[b.tri].any(axis=1) & ~b.gone      # also where it hangs on the hair
+    b.gone |= old
+    v, moved = b.v.copy(), 0
+    for side, sign in (('l', 1.), ('r', -1.)):
+        mine = np.flatnonzero((b.arm > .28) & (b.v[:, 0] * sign > 0.) & ~w.bare & ~w.hair & ~b.head & (_arm(w, b.v)[0] > .5 * arms) & (off > -deep) & (off < .03))
+        axis = _along(b, side, b.v[mine])[1]
+        far = np.linalg.norm(b.v[mine] - axis, axis=1)
+        v[mine] = axis + (b.v[mine] - axis) * (np.maximum(far - (off[mine] + deep), .6 * far) / np.maximum(far, 1e-9))[:, None]
+        moved += len(mine)
+    b.reshape(v)
+    print(f'CLEAR SCRAPS {on}: {int(old.sum())} triangles of the old jacket went, {moved} points of its sleeves sunk', flush=True)
+
+
+def heal(w, on, waist, places=(), radius=.020, least=.15, edge=.03, cuff=None, bent=None, rounds=400, turns=4, pose='stance'):
+    """Lay the last small folds of a hung garment out anew, as a tight skin between the smooth cloth round them. unfold() could not free them,
+    and its last sewing had turned some over again. The stitches keep their line: each goes on to the new cloth as one stiff piece.
+
+    waist: height in the pose above which this is done on the trunk. places: [x, y, z, radius], bind pose, dents to be laid out as well. radius: metres
+    round a turned face. least: as in unfold(). edge: metres from the edges in which cloth stays,
+    cuff: the same at the ends of the sleeves, which are then healed at any height. bent: least on the sleeves, where a fold can cross itself without turning over.
+    """
+    from costume_shell import _arm
+    robe = core.hook(22, 'costume')
+    b, made = w.body, w.shells[on]
+    v, tri = made['v'], made['tri']
+    mean, table = robe._means(tri, len(v)), g.dense(made['w'])
+    arm = _arm(w, v)[0]
+    ends = [abs(np.median(arm[q] - made['ends'](v[q]))) < .04 for q in made['loops']]
+    may = np.ones(len(v), bool)
+    for q, end in zip(made['loops'], ends):
+        may &= np.array([np.linalg.norm(v[q] - p, axis=1).min() for p in v]) > (cuff if end and cuff else edge)
+    sleeve = (table @ b.reach)[tri].mean(axis=1) > .6
+    limit = np.where(sleeve, bent or least, least)
+    way = lambda q: g.unit(np.cross(q[tri[:, 1]] - q[tri[:, 0]], q[tri[:, 2]] - q[tri[:, 0]]))
+    threads = [p for p in w.pieces if p.name.startswith(f'{on} seam')]
+    lie = [b.move(p.v, g.dense(p.w), pose).reshape(-1, 4, 3) for p in threads]
+    x = b.move(v, table, pose)
+    y, free = x.copy(), np.zeros(len(v), bool)
+    for *p, r in places:
+        free |= np.linalg.norm(v - np.array(p), axis=1) < r
+
+    def turned(q):
+        s = q.copy()
+        for _ in range(60):
+            s += .6 * (mean(s) - s)
+        return np.flatnonzero((g.dot(way(q), way(s)) < limit) & may[tri].any(axis=1) & (sleeve & (cuff is not None) | (q[tri].mean(axis=1)[:, 2] > waist)))
+
+    first = len(turned(y))
+    for turn in range(turns):
+        bad = turned(y)
+        if turn and not len(bad):
+            break
+        for p in y[tri[bad]].mean(axis=1):
+            free |= np.linalg.norm(y - p, axis=1) < radius + .006 * turn
+        free &= may
+        for _ in range(rounds):
+            y[free] = mean(y)[free]
+    robe._follow(w, on, b.unpose(y, table, pose) - v)
+    skin = g.Skin(y, tri, table)
+    for piece, q in zip(threads, lie):
+        middle = q.mean(axis=1)
+        at, n, _, _ = skin.nearest(middle)
+        ties = np.repeat(g.dense(skin.weigh(at)), 4, axis=0)
+        piece.v, piece.w, piece.near = b.unpose((q + (at + n * .0011 - middle)[:, None]).reshape(-1, 3), ties, pose), ties, None
+    print(f'HEAL {on}: {first} turned faces, {len(turned(y))} left, {int(free.sum())} points laid out anew, moved by at most {1000. * np.linalg.norm(y - x, axis=1).max():.0f} mm', flush=True)
+
+
+def lean_leaves(w, group, on, basket, gap=.012, reach=.05, pose='stance'):
+    """Lean the leaves of a prop that would stand in a sleeve out of it. Every leaf turns whole about its foot, so it keeps its length and its
+    form, and by the smallest turn that brings all of it clear.
+
+    group: the leaves. on: the garment, one that shell() made. basket: pieces they may not run into either. gap: metres of air to the cloth.
+    """
+    b, gear = w.body, w.ctx.gear
+    v, table, tri = core.vertices(gear), g.weights_of(gear, b.names), strip.triangles(gear.data)
+    x = b.move(v, table, pose)
+    label = strip.islands(len(v), tri)
+    cloth = g.Skin(b.move(w.shells[on]['v'], w.shells[on]['w'], pose), w.shells[on]['tri'])
+    cane = g.Skin(x, tri[strip.pick(w.ctx, basket)[tri].all(axis=1)])
+
+    def room(p, own):
+        """Air round a leaf, between its corners too: to the cloth beyond what is asked, and to the basket above the foot."""
+        q = np.concatenate((p, p[own].mean(axis=1), *(.5 * (p[own] + p[np.roll(own, 1, axis=1)])).transpose(1, 0, 2)))
+        off = cloth.nearest(q)[3]
+        far = np.linalg.norm(q - p[np.argmin(p[:, 2])], axis=1) > .04
+        return np.where(off > -reach, off, reach).min() - gap, abs(cane.nearest(q[far])[3]).min()
+
+    turned = []
+    for k in np.unique(label[strip.pick(w.ctx, [group])]):
+        rows = np.flatnonzero(label == k)
+        own = np.searchsorted(rows, tri[label[tri[:, 0]] == k])
+        p = x[rows]
+        foot = p[np.argmin(p[:, 2])]
+        air, cane_air = room(p, own)
+        if air >= 0.:
+            continue
+        for much in np.radians(np.arange(3., 91., 3.)):
+            tries = []
+            for a in np.radians(np.arange(0., 360., 15.)):
+                axis = np.array([np.cos(a), np.sin(a), 0.])
+                d = p - foot
+                q = foot + d * np.cos(much) + np.cross(axis, d) * np.sin(much) + np.outer(d @ axis, axis) * (1. - np.cos(much))
+                one, two = room(q, own)
+                tries.append((min(one, two - min(cane_air, .003)), a, q))
+            best = max(tries, key=lambda t: t[0])
+            if best[0] >= 0.:
+                x[rows] = best[2]
+                turned.append(np.degrees(much))
+                break
+        else:
+            raise ValueError(f'{w.p.i:02d} leaf {k} of {group} finds no free place')
+    gear.data.vertices.foreach_set('co', b.unpose(x, table, pose).astype('f').ravel())
+    gear.data.update()
+    print(f'LEAN {group}: {len(turned)} leaves turned by {[int(a) for a in turned]} degrees', flush=True)
+
+
+def lean_flower(w, islands, to, degrees):
+    """Lean one flower of a prop as a whole about the foot of its stalk, out of the way of an arm.
+
+    islands: its pieces by their pinned numbers, the stalk first. to: [x, y], where it leans to, in the bind pose.
+    """
+    import pose_props
+    gear = w.ctx.gear
+    found, v = pose_props.find(w.ctx, islands), core.vertices(gear)
+    stalk = v[found[islands[0]]]
+    foot, much = stalk[np.argmin(stalk[:, 2])], np.radians(degrees)
+    axis = g.unit(np.array([-to[1], to[0], 0.]))
+    rows = np.concatenate([found[k] for k in islands])
+    d = v[rows] - foot
+    v[rows] = foot + d * np.cos(much) + np.cross(axis, d) * np.sin(much) + np.outer(d @ axis, axis) * (1. - np.cos(much))
+    gear.data.vertices.foreach_set('co', v.astype('f').ravel())
+    gear.data.update()
+    print(f'LEAN FLOWER: {len(rows)} points about {foot.round(3).tolist()}, by at most {1000. * np.linalg.norm(v[rows] - foot - d, axis=1).max():.0f} mm', flush=True)
+
+
+def bring_back(w, places, radius):
+    """Close a cut beside the foot of a braid: hair_on() took away a few faces of the neck too many there, and one looked into it.
+    places: [x, y, z] in the bind pose. radius: metres round each of them."""
+    b = w.body
+    middle = b.v[b.tri].mean(axis=1)
+    mine = np.min([np.linalg.norm(middle - np.asarray(q), axis=1) for q in places], axis=0) < radius
+    print(f'BRING BACK: {int((mine & b.gone).sum())} triangles', flush=True)
+    b.gone[mine] = False
+
+
+OWN = {'hang': hang, 'soft_seams': soft_seams, 'unfold': unfold, 'fresh_weave': fresh_weave, 'clear_scraps': clear_scraps, 'heal': heal, 'lean_leaves': lean_leaves, 'lean_flower': lean_flower, 'bring_back': bring_back, 'straight_back': straight_back, 'flatten': flatten, 'drop_slivers': drop_slivers, 'raise_hem': raise_hem, 'free_hem': free_hem, 'hug': hug, 'slim_inside': slim_inside, 'hide_rim': hide_rim}

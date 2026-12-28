@@ -6,16 +6,11 @@
     "palm": 1.05
   },
   "cuffs": {
-    "both": {
+    "l": {
       "garment": "cuffs",
       "width": 0.018,
-      "thick": 0.0028
-    },
-    "l": {
+      "thick": 0.0028,
       "at": 0.2
-    },
-    "r": {
-      "at": 0.18
     }
   }
 }

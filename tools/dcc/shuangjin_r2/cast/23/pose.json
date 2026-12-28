@@ -31,7 +31,7 @@
       "shoulder": [1, 0]
     }
   },
-  "clips": {"walk": {"step": 0.54, "hold": ["l", "r"]}, "raise": ["r"]},
+  "clips": {"idle": {"on_hips": ["l"]}, "walk": {"step": 0.54, "hold": ["l", "r"], "on_hips": ["l"]}, "raise": ["r"]},
   "hung": {
     "horn": {
       "islands": [39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 76, 77],

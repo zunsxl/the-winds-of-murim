@@ -472,7 +472,7 @@ Four residents represent each of Shuangjin’s six districts. The local review i
 
 ## Shuangjin residents, second pass · Work in progress
 
-**Candidate under [ART-RULE-005](../docs/decisions.md#art-sourcing-rules). Does not replace the pinned current baseline above;** its 9 team-accepted residents supply the evidence for the [raised floor](../docs/character-model-standard.md#raised-floor) added to the current baseline on 27 December 2026, while *Phantom Blade Zero* stays the [target baseline](../docs/character-baseline.md#target-frames). On 27 December 2026 the owner asked for all 25 models to be added, finished and unfinished: 9 residents accepted by the team, 15 with [known faults](Characters/ShuangjinR2/README.md#state-of-every-person), and Hua Yan. No independent review, no Unreal test, not in the game.
+**Candidate under [ART-RULE-005](../docs/decisions.md#art-sourcing-rules).** The [first pass](Characters/Shuangjin/README.md) stays pinned. Nine residents from the second pass established the [raised floor](../docs/character-model-standard.md#raised-floor) of the current baseline on 27 December 2026. *Phantom Blade Zero* remains the [target baseline](../docs/character-baseline.md#target-frames). The owner requested all 24 residents and Hua Yan in this study, including unfinished work. The [per-person record](Characters/ShuangjinR2/README.md#state-of-every-person) tracks later repairs, independent reviews, isolated Unreal checks and open issues. The study stays outside the game.
 
 | Record | Entry |
 |---|---|

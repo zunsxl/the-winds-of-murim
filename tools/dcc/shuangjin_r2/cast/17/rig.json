@@ -1,5 +1,22 @@
 {
+  "no_aux": [
+    "Sash knot tail"
+  ],
   "tails": {
+    "Sash knot tail 1": {
+      "on": [
+        "Work apron",
+        "Jacket skirt left front"
+      ],
+      "rounds": 5
+    },
+    "Sash knot tail 2": {
+      "on": [
+        "Work apron",
+        "Jacket skirt left front"
+      ],
+      "rounds": 5
+    },
     "Left load rope hitch": {
       "on": [
         "Equipment"
@@ -11,10 +28,24 @@
         "Equipment"
       ],
       "rounds": 0
+    },
+    "Chest tie": {
+      "on": [
+        "Left load rope",
+        "Right load rope"
+      ],
+      "rounds": 20
     }
   },
   "ease": {
-    "Work apron": 0.4
+    "Work apron": 0.4,
+    "Field jacket": 0.3
   },
-  "cover": 2.5
+  "cover": 2.5,
+  "keep": [
+    "Left sleeve hem",
+    "Right sleeve hem",
+    "Left linen cuff",
+    "Right linen cuff"
+  ]
 }
