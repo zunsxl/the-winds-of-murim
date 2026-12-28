@@ -209,7 +209,7 @@ def pulled(w, name, pulls, along=(), over=(), pose='stance', shade=.20, most=.01
     print(f'PULLED {name}: {(abs(high) > 3e-4).sum()} points, {1000. * high.max():.1f} mm up, {1000. * -high.min():.1f} mm down', flush=True)
 
 
-def _relax(p, corner, tri, v, drawn, real, true, mask, part_, rounds, whole=False):
+def relax(p, corner, tri, v, drawn, real, true, mask, part_, rounds, whole=False):
     """The points p of a weave with one region laid out again, as rigid as possible. Its rim stays. None where it has no inside."""
     region, p = np.flatnonzero(mask), p.copy()
     rim = np.zeros(len(p), bool)
@@ -332,7 +332,7 @@ def even_weave(w, name, least=.5, most=2., rings=(4, 7, 2), rounds=60, near=None
         spots += 1
         for width in rings:
             part_ = grown(one, width)
-            q = _relax(p, corner, tri, v, drawn, real, true, part_ & (real > 1e-9), part_, rounds, whole)
+            q = relax(p, corner, tri, v, drawn, real, true, part_ & (real > 1e-9), part_, rounds, whole)
             if q is None:
                 continue
             now, wide2, fine2, _ = scale(q)

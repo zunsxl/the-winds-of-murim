@@ -79,6 +79,7 @@ Older rules that still hold: Hua Yan's costume, jewellery and textures are locke
 
 - Build each resident once more from the final tools and compare every point with the accepted model. Cloth settles a little differently on another computer. 07, 16 and 20 were built on the workstation of this checkout, 01, 02, 12, 13 and 19 on the second computer.
 - Search all files for names and folders. The repository is public.
+- Run the [quality gates](../../../quality-gates/README.md). Steps that several residents share belong in `costume_press.py` or `costume_cloth.py`, not in each folder.
 - Update [the table of every person](README.md#state-of-every-person).
 
 ## What is not in the repository

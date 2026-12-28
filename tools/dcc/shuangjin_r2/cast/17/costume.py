@@ -4,7 +4,7 @@ from functools import partial
 import numpy as np
 
 import costume_shell as shell
-from costume_press import even_weave, order, pulled
+from costume_press import even_weave, order, pulled, relax
 import garment as g
 
 
@@ -87,7 +87,7 @@ def lay_sleeves(w, name, rounds=40):
         # Relax it: every triangle finds its true size, neighbours stay together, the seam stays open.
         key = np.concatenate((t.reshape(-1, 1), q.reshape(-1, 2).round(6)), axis=1)
         _, first, ids = np.unique(key, axis=0, return_index=True, return_inverse=True)
-        p = _relax(q.reshape(-1, 2)[first], ids.reshape(-1, 3), t, v, np.full(len(t), side), real[own], 1., real[own] > 1e-9, np.ones(len(t), bool), rounds)
+        p = relax(q.reshape(-1, 2)[first], ids.reshape(-1, 3), t, v, np.full(len(t), side), real[own], 1., real[own] > 1e-9, np.ones(len(t), bool), rounds, whole=True)
         new[own] = q
         best = mean_off(new, own)
         if p is not None:
