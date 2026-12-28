@@ -1,10 +1,10 @@
 # Shuangjin residents and Hua Yan, second pass
 
-> **Work in progress, 27 December 2026.** All 25 models are here at the owner's request, finished or not. **9 of the 24 residents are accepted, 15 are unfinished.** None is in the game, none of these builds has been tested in Unreal, and no independent reviewer has seen them. The [first pass](../Shuangjin/README.md) stays the reference.
+> **Work in progress, 27 December 2026.** All 25 models are here at the owner's request, finished or not. **9 of the 24 residents are accepted, 15 are unfinished.** None is in the game, none of these builds has been tested in Unreal, no independent reviewer has seen them, and open owner-only exceptions remain unwaived ([Not approved yet](#not-approved-yet)). The [first pass](../Shuangjin/README.md) stays the **pinned current baseline** comparison cast ([target and current baselines](../../../docs/decisions.md#target-and-current-baselines)); the 9 accepted residents here supply the evidence for the [raised floor](../../../docs/character-model-standard.md#raised-floor) added to the current baseline on 27 December 2026.
 
 ![All 24 residents, front](previews/cast.webp)
 
-The same residents and Hua Yan, better built: new skirts, coats, aprons, sashes and armour, hair cards, eyes and mouths that move, hands that hold, and a stance per trade. The [character baseline](../../../docs/character-baseline.md) says how good the finished ones are and what they still lack.
+The same residents and Hua Yan, better built: new skirts, coats, aprons, sashes and armour, hair cards, eyes and mouths that move, hands that hold, and a stance per trade. The [character baseline](../../../docs/character-baseline.md) holds the *Phantom Blade Zero* **target baseline** and measures the gap these builds still have to close.
 
 ## State of every person
 

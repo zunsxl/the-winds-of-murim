@@ -6,6 +6,8 @@
 
 **A · [The Hollow Sun](../south/mingdu-city.png)** is the selected visual direction for [the Vermillion Deep](../south/README.md). Study the [wide view](../south/sea-realms.png), [open rings](../south/index.html#accord) and [light around the pearl](../south/mingdu.png). The sea demons are non-humanoid. The creatures in the paintings are exploratory. No species or distribution has been selected. The [southern comparison](../south/directions.html) keeps B and C for reference.
 
+The 20 selections below (along with the Hollow Sun above) are **target visual directions** for unbuilt locations; none has an in-engine current baseline yet ([Target and current baselines](../../decisions.md#target-and-current-baselines)).
+
 ## Selected directions
 
 Each of these 20 destinations has one visual direction. The first stop anchors the composition. The second shows how the same idea can carry from the centre into the surroundings or back again.

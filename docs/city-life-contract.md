@@ -4,6 +4,8 @@ Use this contract for one surveyed district or complete street. Establish terrai
 
 Start the creative brief with the [micro-life study](atlas/micro-life/README.md) for the area and its connecting routes. Choose the work a player can follow, what survives after closing and where the street should fall quiet. Use the survey below to place and verify those decisions in the district.
 
+**Target baseline vs. current baseline.** This contract defines the **target baseline** for surveyed district craft, occupation and ordinary routes under [DEC-133](decisions.md#city--region-expansion-governance-standing) and [DEC-167](decisions.md#visual-production-contract). **No district has locked a current craft benchmark yet**: [district exceptions](reviews/district-exceptions.json) records zero street receipts (`streetReceipts`), three exceptions ineligible for benchmark status and seven open findings. Previously verified routes remain protected non-regression controls only until independent district acceptance and [PROC-004](decisions.md#standing-rules) promote a current baseline. See [Target and current baselines](decisions.md#target-and-current-baselines).
+
 ## Ordinary routes and working edges
 
 Under [DEC-167](decisions.md#visual-production-contract), each zone must communicate its purpose on the least legible approach, through an ordinary room and across a working connection to a neighbour. Choose these views from the survey before dressing the most attractive street. In the craft dossier, link each to the existing route, lot or room and camera IDs, its intended task, the cue at risk and its owner. Use the existing plan and design schemas.
