@@ -460,6 +460,16 @@ bool FMurimWeatherContractsT05Test::RunTest(const FString& Parameters)
 	TestTrue(TEXT("T-CORE-05 Night TitleScreen snaps FireflyWeight > 0.9"),
 	         TitleModel.GetSnapshot().FireflyWeight > 0.9);
 
+	FMurimClockModel MidnightTitleClock = MakeClockAt(1, 3, 1, 0); // 00:00 Winter, tick 0
+	TitleModel.ForceWeatherImmediate(EMurimWeatherState::Snow);
+	TitleModel.ConfigureForTitleScreen(MidnightTitleClock);
+	TestEqual(TEXT("T-CORE-05 Winter midnight TitleScreen resets Snow to Clear"),
+	          static_cast<uint8>(TitleModel.GetCurrentWeather()), static_cast<uint8>(EMurimWeatherState::Clear));
+	TestTrue(TEXT("T-CORE-05 Winter midnight TitleScreen sets bSimulationPaused"),
+	         TitleModel.GetSnapshot().bSimulationPaused);
+	TestEqual(TEXT("T-CORE-05 Winter midnight TitleScreen snaps TimeOfDay01 == 0.0"),
+	          TitleModel.GetSnapshot().TimeOfDay01, 0.0, 0.0);
+
 	// 3. GetDisplayWeather, IsBlending, GetBlendTickCounter, GetHoldTicksRemaining, ForceWeatherTransition (mid-blend & same-state)
 	FMurimClockModel BlendClock;
 	FMurimWeatherSeasonModel BlendModel;

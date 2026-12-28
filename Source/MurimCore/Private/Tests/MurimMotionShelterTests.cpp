@@ -222,10 +222,17 @@ bool FMurimMotionContractsT18Test::RunTest(const FString& Parameters)
 	TestEqual(TEXT("T-CORE-18 Idempotent Reset keeps PhaseSec == 0"), CustomModel.GetSnapshot().PhaseSec, 0.0);
 	TestEqual(TEXT("T-CORE-18 Idempotent Reset keeps Runoff01 == 0"), CustomModel.GetSnapshot().Runoff01, 0.0);
 
-	// Invalid config via config ctor also resets cleanly
+	// Invalid configs via config ctor (bad schema + non-finite RopeSagCm) also reset cleanly
 	FMurimMotionModel BadCtorModel(BadSchemaCfg);
-	TestEqual(TEXT("T-CORE-18 Invalid config ctor falls back RopeSagCm == 18"), BadCtorModel.GetConfig().RopeSagCm,
-	          18.0);
+	TestEqual(TEXT("T-CORE-18 Invalid schema config ctor falls back RopeSagCm == 18"),
+	          BadCtorModel.GetConfig().RopeSagCm, 18.0);
+	FMurimMotionModel NanCtorModel(NanRopeCfg);
+	TestEqual(TEXT("T-CORE-18 NaN RopeSagCm config ctor falls back RopeSagCm == 18"),
+	          NanCtorModel.GetConfig().RopeSagCm, 18.0);
+	TestEqual(TEXT("T-CORE-18 NaN RopeSagCm config ctor falls back CycleSec == 120"),
+	          NanCtorModel.GetConfig().CycleSec, 120.0);
+	TestEqual(TEXT("T-CORE-18 NaN RopeSagCm config ctor starts zero PhaseSec"), NanCtorModel.GetSnapshot().PhaseSec,
+	          0.0);
 
 	// 2. StepLive edge cases: TotalTicks<0, SubTickAlpha OOB/NaN, Phase>=CycleSec wrap, LiveDeltaSec<=0/NaN,
 	//    bRainAllowedInSeason==false, SafeTicks<=LastProcessedTick, DeltaTicks>7, non-zero Rain decay floor

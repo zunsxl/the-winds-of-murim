@@ -2773,7 +2773,14 @@ void VerifyLandscapeSamplersShared(FAutomationTestBase& Test, const TCHAR* TestT
 
 	if (FMaterialResource* Res = LandMat->GetMaterialResource(GMaxRHIShaderPlatform))
 	{
-		if (FApp::CanEverRender() && !Res->IsGameThreadShaderMapComplete())
+		if (!FApp::CanEverRender())
+		{
+			Test.AddInfo(FString::Printf(
+			    TEXT("%s M_MurimShuangjinLandscape compiled-sampler precompile skipped headless (-nullrhi); authored "
+			         "sampler limit (%d <= 14) still enforced."),
+			    TestTag, EstimatedSamplers));
+		}
+		else if (!Res->IsGameThreadShaderMapComplete())
 		{
 			LandMat->CacheShaders(EMaterialShaderPrecompileMode::Synchronous);
 		}
@@ -2783,13 +2790,6 @@ void VerifyLandscapeSamplersShared(FAutomationTestBase& Test, const TCHAR* TestT
 			Test.TestTrue(FString::Printf(TEXT("%s M_MurimShuangjinLandscape compiled samplers <= 14 (got %d)"),
 			                              TestTag, CompiledSamplers),
 			              CompiledSamplers <= 14);
-		}
-		else if (!FApp::CanEverRender())
-		{
-			Test.AddInfo(FString::Printf(
-			    TEXT("%s M_MurimShuangjinLandscape compiled-sampler check skipped headless (-nullrhi); authored "
-			         "sampler limit (%d <= 14) still enforced."),
-			    TestTag, EstimatedSamplers));
 		}
 	}
 }
