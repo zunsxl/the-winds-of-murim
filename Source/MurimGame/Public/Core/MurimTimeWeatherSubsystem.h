@@ -165,8 +165,14 @@ public:
 		}
 		return ShelterGrid.GetIndices();
 	}
-	/** Test seam: clears shelter readiness so automation can exercise BeginAsyncShelterGridPreload() and teardown. */
+	/** Test seam: clears shelter readiness so automation can exercise BeginAsyncShelterGridPreloadForTest() and teardown. */
 	void ResetShelterDataForDeferredTest();
+	/** Test seam: dispatches the real GThreadPool shelter preload worker even when GIsAutomationTesting is true. */
+	void BeginAsyncShelterGridPreloadForTest();
+	bool HasPendingShelterBuildForTest() const
+	{
+		return PendingShelterBuild.IsValid();
+	}
 	int32 GetRegisteredBerthCount() const
 	{
 		return CachedBerths.Num();
@@ -382,6 +388,7 @@ private:
 	bool ShouldLoadCrossingsOpenAirIds() const;
 	void LoadAndBuildShelterDataSync();
 	void EnsureShelterDataReady();
+	void DispatchAsyncShelterGridPreload();
 	void TryPopulateSheltersFromFallbackActor();
 	void BuildShelterRoofBoxesArray();
 	void ConfigureTitleScreenModels();

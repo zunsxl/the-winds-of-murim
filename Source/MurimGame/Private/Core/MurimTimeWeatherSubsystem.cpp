@@ -1310,7 +1310,16 @@ void UMurimTimeWeatherSubsystem::LoadAndBuildShelterDataSync()
 
 void UMurimTimeWeatherSubsystem::BeginAsyncShelterGridPreload()
 {
-	if (bShelterDataReady || PendingShelterBuild.IsValid() || GIsAutomationTesting)
+	if (GIsAutomationTesting)
+	{
+		return;
+	}
+	DispatchAsyncShelterGridPreload();
+}
+
+void UMurimTimeWeatherSubsystem::DispatchAsyncShelterGridPreload()
+{
+	if (bShelterDataReady || PendingShelterBuild.IsValid())
 	{
 		return;
 	}
@@ -2599,6 +2608,11 @@ void UMurimTimeWeatherSubsystem::ResetShelterDataForDeferredTest()
 	ShelterRoofBoxArray.Reset();
 	OpenAirBuildingIds.Reset();
 	ShelterBoundsMinMaxCm = FVector4f(0.0f, 0.0f, 0.0f, 0.0f);
+}
+
+void UMurimTimeWeatherSubsystem::BeginAsyncShelterGridPreloadForTest()
+{
+	DispatchAsyncShelterGridPreload();
 }
 #endif
 

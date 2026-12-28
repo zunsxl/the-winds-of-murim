@@ -1177,16 +1177,22 @@ bool FMurimCrossingsDeferredBootTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Streamed practical lights bound"), Weather->GetShadowCastingUrbanLightCount() > 0);
 	TestNotNull(TEXT("Hero spawned for LiveCity"), Mode->GetHero());
 
-	// 3. Production async shelter preload path completes cleanly, and teardown during an in-flight build is safe.
+	// 3. Production async shelter preload path genuinely dispatches a TFuture, consumes it on demand, and tears down cleanly in flight.
 	Weather->ResetShelterDataForDeferredTest();
-	Weather->BeginAsyncShelterGridPreload();
+	Weather->BeginAsyncShelterGridPreloadForTest();
+	TestTrue(TEXT("Async shelter preload dispatches a live background future"),
+	         Weather->HasPendingShelterBuildForTest());
 	TestTrue(TEXT("Async shelter preload populates roof boxes on demand"),
 	         Weather->GetShelterRoofBoxesFloat4().Num() > 0);
 	TestEqual(TEXT("Async shelter preload populates prefix grid"), Weather->GetShelterCellOffsets().Num(),
 	          MurimConfigLimits::ShelterGridPrefixCount);
+	TestFalse(TEXT("Consuming async shelter data clears the pending future"),
+	          Weather->HasPendingShelterBuildForTest());
 	Weather->ResetShelterDataForDeferredTest();
-	Weather->BeginAsyncShelterGridPreload();
-	return true; // ~FScopedCrossingsWorld tears down the world while PendingShelterBuild may still be in flight.
+	Weather->BeginAsyncShelterGridPreloadForTest();
+	TestTrue(TEXT("Second async shelter preload is in flight before world teardown"),
+	         Weather->HasPendingShelterBuildForTest());
+	return true; // ~FScopedCrossingsWorld tears down the world while PendingShelterBuild is genuinely in flight.
 }
 
 #endif
