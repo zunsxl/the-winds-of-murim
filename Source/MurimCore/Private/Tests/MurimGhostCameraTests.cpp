@@ -284,10 +284,37 @@ bool FMurimGhostCameraContractsTest::RunTest(const FString& Parameters)
 	FMurimShuangjinBoundsConfig BadBounds;
 	BadBounds.PlayableMaxXCm = -30000.0;
 	CustomModel.Configure(BadCam, BadBounds);
-	TestEqual(TEXT("T-CORE-09 Invalid CamConfig falls back to 600"),
+	TestEqual(TEXT("T-CORE-09 Invalid SchemaVersion CamConfig falls back to 600"),
 	          CustomModel.GetCameraConfig().DefaultBaseFlightSpeedCmPerSec, 600.0);
 	TestEqual(TEXT("T-CORE-09 Invalid BoundsConfig falls back to 800 margin"),
 	          CustomModel.GetBoundsConfig().SoftClampMarginCm, 800.0);
+
+	// Second distinct invalid CamConfig edge case (bad FovDeg & WheelStepFactor reset GetCameraConfig to defaults)
+	FMurimGhostCameraConfig BadCam2;
+	BadCam2.FovDeg = 10.0;
+	BadCam2.WheelStepFactor = 0.5;
+	CustomModel.Configure(BadCam2, CustomBounds);
+	TestEqual(TEXT("T-CORE-09 Invalid FovDeg resets GetCameraConfig FovDeg to default 75"),
+	          CustomModel.GetCameraConfig().FovDeg, 75.0);
+	TestEqual(TEXT("T-CORE-09 Invalid WheelStepFactor resets GetCameraConfig WheelStepFactor"),
+	          CustomModel.GetCameraConfig().WheelStepFactor, 1.20);
+
+	// CommitResolvedPose happy path + 2 distinct edge cases (out-of-bounds clamp, NaN/yaw-wrap & transition cancel)
+	CustomModel.RequestHomeTransition();
+	CustomModel.CommitResolvedPose(FMurimVec3{1000.0, 2000.0, 800.0}, 120.0, -15.0, true);
+	TestTrue(TEXT("T-CORE-09 CommitResolvedPose preserves active transition"), CustomModel.GetPose().bInHomeTransition);
+	TestEqual(TEXT("T-CORE-09 CommitResolvedPose sets Position X"), CustomModel.GetPose().PositionCm.X, 1000.0);
+	CustomModel.CommitResolvedPose(FMurimVec3{999999.0, -999999.0, -500.0}, -90.0, 120.0, false);
+	TestFalse(TEXT("T-CORE-09 CommitResolvedPose clears HomeTransition"), CustomModel.GetPose().bInHomeTransition);
+	TestEqual(TEXT("T-CORE-09 CommitResolvedPose clamps X to PlayableMaxX"), CustomModel.GetPose().PositionCm.X,
+	          CustomBounds.PlayableMaxXCm);
+	TestEqual(TEXT("T-CORE-09 CommitResolvedPose wraps -90 -> 270"), CustomModel.GetPose().YawDeg, 270.0);
+	TestEqual(TEXT("T-CORE-09 CommitResolvedPose clamps Pitch to MaxPitchDeg"), CustomModel.GetPose().PitchDeg,
+	          CustomModel.GetCameraConfig().MaxPitchDeg);
+	CustomModel.CommitResolvedPose(FMurimVec3{Nan, Nan, Nan}, Nan, Nan, false);
+	TestTrue(TEXT("T-CORE-09 CommitResolvedPose NaN stays finite"),
+	         FMath::IsFinite(CustomModel.GetPose().PositionCm.X) && FMath::IsFinite(CustomModel.GetPose().YawDeg) &&
+	             FMath::IsFinite(CustomModel.GetPose().PitchDeg));
 
 	// 2. SnapToHome speed clamps [<300, >1800] & transition/velocity clear
 	FMurimGhostCameraModel Cam;

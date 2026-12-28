@@ -360,7 +360,8 @@ bool FMurimWeatherPassTimeT15Test::RunTest(const FString& Parameters)
 		TestEqual(TEXT("T-CORE-15 EC-13 Rain cleared on Winter entry"), Weather.GetSnapshot().RainIntensity, 0.0);
 	}
 
-	// 4. Worst-case 273,600-tick NextSeason (Winter Day 1 00:00 -> Year 2 Spring Day 1 08:00)
+	// 4. Worst-case 273,600-tick NextSeason (Winter Day 1 00:00 -> Year 2 Spring Day 1 08:00).
+	// Wall-clock < 2 ms timing check intentionally omitted per DEC-161 (retired perf gates) & RC-1 (no clock in Core).
 	{
 		FMurimClockModel WorstClock;
 		WorstClock.AdvanceByTicks(3ULL * 6ULL * 43200ULL - 14400ULL);
@@ -484,6 +485,47 @@ bool FMurimWeatherContractsT05Test::RunTest(const FString& Parameters)
 	TestTrue(TEXT("T-CORE-05 Same-state ForceWeatherTransition enters blend"), BlendModel.IsBlending());
 	BlendModel.AdvanceForPassTime(BlendClock, 1800ULL);
 	TestFalse(TEXT("T-CORE-05 Same-state blend finishes cleanly"), BlendModel.IsBlending());
+
+	// Year 1 Spring Day 1 frost invariant (FrostLevel == 0.0 in Year 1; only melts in Year >= 2 Spring)
+	{
+		FMurimClockModel Y1Clock;
+		FMurimWeatherSeasonModel Y1Model(FMurimWeatherConfig{}, 20260101ULL);
+		Y1Clock.AdvanceByTicks(100ULL);
+		Y1Model.Update(Y1Clock, 100ULL);
+		TestEqual(TEXT("T-CORE-06 Year 1 Spring has zero FrostLevel"), Y1Model.GetSnapshot().FrostLevel, 0.0);
+	}
+
+	// Exact PuddleMinWetness (0.25) inclusive boundary: Rain from Wetness=0 reaches exact 0.25 at tick 200 -> PuddleFill > 0
+	{
+		FMurimClockModel PuddleClock;
+		FMurimWeatherConfig PuddleCfg;
+		PuddleCfg.WetnessGainRainPerTick = 0.00125; // exact 200 ticks -> 0.250000
+		PuddleCfg.PuddleMinWetness = 0.25;
+		PuddleCfg.InitialClearTicks = 100000;
+		PuddleCfg.MinHoldTicks = 100000;
+		PuddleCfg.MaxHoldTicks = 100000;
+		FMurimWeatherSeasonModel PuddleModel(PuddleCfg, 20260101ULL);
+		PuddleModel.ForceWeatherImmediate(EMurimWeatherState::Rain);
+		PuddleModel.SyncAfterClockOverride(PuddleClock);
+		// Reset wetness/puddles to exact 0 via Clear then blend immediately to Rain with 0 wetness
+		PuddleModel.ForceWeatherImmediate(EMurimWeatherState::Clear);
+		PuddleModel.ForceWeatherTransition(EMurimWeatherState::Rain);
+		// Fast blend (WeatherBlendTicks = 1) so RainIntensity == 1.0 on tick 1 while Wetness starts from 0.0
+		PuddleCfg.WeatherBlendTicks = 1;
+		PuddleModel.Configure(PuddleCfg, 20260101ULL);
+		PuddleModel.ForceWeatherTransition(EMurimWeatherState::Rain);
+		for (int32 T = 1; T <= 199; ++T)
+		{
+			PuddleClock.AdvanceByTicks(1ULL);
+			PuddleModel.Update(PuddleClock, 1ULL);
+		}
+		TestEqual(TEXT("T-CORE-11 At tick 199 (Wetness < 0.25), PuddleFill is still 0"),
+		          PuddleModel.GetSnapshot().PuddleFill, 0.0);
+		PuddleClock.AdvanceByTicks(1ULL);
+		PuddleModel.Update(PuddleClock, 1ULL);
+		TestTrue(TEXT("T-CORE-11 At tick 200 (exact Wetness == PuddleMinWetness 0.25), PuddleFill begins rising"),
+		         PuddleModel.GetSnapshot().Wetness >= 0.25 - 1e-12 && PuddleModel.GetSnapshot().PuddleFill > 0.0);
+	}
 
 	// 4. AdvanceForPassTime(0), non-multiple remainder (250 & 37), Update underflow guard & paused with Ticks > 0
 	FMurimClockModel PtClock;

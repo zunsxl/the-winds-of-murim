@@ -35,7 +35,7 @@ bool FMurimCoreMathScalarTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Clamp collapsed range equal"), MurimCoreMath::Clamp(3.0, 3.0, 3.0), 3.0);
 	TestEqual(TEXT("Clamp collapsed range above"), MurimCoreMath::Clamp(5.0, 3.0, 3.0), 3.0);
 	TestEqual(TEXT("Clamp NaN returns MinValue"), MurimCoreMath::Clamp(QuietNaN, 2.0, 10.0), 2.0);
-	TestEqual(TEXT("Clamp +Inf returns MinValue"), MurimCoreMath::Clamp(PosInf, 2.0, 10.0), 2.0);
+	TestEqual(TEXT("Clamp +Inf returns MaxValue"), MurimCoreMath::Clamp(PosInf, 2.0, 10.0), 10.0);
 	TestEqual(TEXT("Clamp -Inf returns MinValue"), MurimCoreMath::Clamp(NegInf, 2.0, 10.0), 2.0);
 	TestEqual(TEXT("Clamp inverted Min>Max value below Min"), MurimCoreMath::Clamp(5.0, 10.0, 2.0), 10.0);
 	TestEqual(TEXT("Clamp inverted Min>Max value equal Min"), MurimCoreMath::Clamp(10.0, 10.0, 2.0), 2.0);
@@ -66,7 +66,7 @@ bool FMurimCoreMathScalarTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Smoothstep01(-0.5) clamps to 0"), MurimCoreMath::Smoothstep01(-0.5), 0.0);
 	TestEqual(TEXT("Smoothstep01(1.5) clamps to 1"), MurimCoreMath::Smoothstep01(1.5), 1.0);
 	TestEqual(TEXT("Smoothstep01(NaN) == 0"), MurimCoreMath::Smoothstep01(QuietNaN), 0.0);
-	TestEqual(TEXT("Smoothstep01(+Inf) == 0"), MurimCoreMath::Smoothstep01(PosInf), 0.0);
+	TestEqual(TEXT("Smoothstep01(+Inf) == 1"), MurimCoreMath::Smoothstep01(PosInf), 1.0);
 	TestEqual(TEXT("Smoothstep01(-Inf) == 0"), MurimCoreMath::Smoothstep01(NegInf), 0.0);
 
 	// 4. Smootherstep01: exact quintic values, comparison with Smoothstep01, out-of-range, non-finite.
@@ -83,7 +83,7 @@ bool FMurimCoreMathScalarTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Smootherstep01(-1.0) clamps to 0"), MurimCoreMath::Smootherstep01(-1.0), 0.0);
 	TestEqual(TEXT("Smootherstep01(2.0) clamps to 1"), MurimCoreMath::Smootherstep01(2.0), 1.0);
 	TestEqual(TEXT("Smootherstep01(NaN) == 0"), MurimCoreMath::Smootherstep01(QuietNaN), 0.0);
-	TestEqual(TEXT("Smootherstep01(+Inf) == 0"), MurimCoreMath::Smootherstep01(PosInf), 0.0);
+	TestEqual(TEXT("Smootherstep01(+Inf) == 1"), MurimCoreMath::Smootherstep01(PosInf), 1.0);
 	TestEqual(TEXT("Smootherstep01(-Inf) == 0"), MurimCoreMath::Smootherstep01(NegInf), 0.0);
 
 	// 5. RationalDampAlpha: dt/(dt+tau), dt<=0, tau<=0, huge dt.

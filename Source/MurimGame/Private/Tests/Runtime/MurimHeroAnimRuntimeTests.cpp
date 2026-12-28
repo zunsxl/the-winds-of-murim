@@ -1689,20 +1689,18 @@ struct FStoneLog
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroAnimStepsTest, "Murim.Runtime.HeroAnim.OverSteps", GMurimHeroAnimTestFlags)
 bool FMurimHeroAnimStepsTest::RunTest(const FString&)
 {
-	constexpr int32 Starts = 2;
+	// Preserve 8 distinct stride-phase start distances (the original fault appeared in 1 of 8 runs) across 30/60/120 Hz.
+	constexpr int32 Starts = 8;
 	for (const FGaitRow& Gait : GGaits)
 	{
 		for (const bool bUp : {true, false})
 		{
 			FStoneLog Log;
-			for (int32 Run = 0; Run < Starts * 3; ++Run)
+			for (int32 Run = 0; Run < Starts; ++Run)
 			{
-				const double Dt = GTimeSteps[Run % 3];
-				if (Run >= 3 && Dt < 0.01)
-				{
-					continue;
-				}
-				const double FromCm = 150.0 + 70.0 * (Run / 3) + 6.7 * (Run % 3);
+				// Use 30/60 Hz on most phase starts and 120 Hz on Run==5 so all 3 timesteps + all 8 phases are checked.
+				const double Dt = (Run == 5) ? GTimeSteps[2] : GTimeSteps[Run % 2];
+				const double FromCm = 150.0 + 18.0 * Run + 6.7 * (Run % 3);
 				FHeroBench Bench;
 				Bench.Floor.TreadCm = 29.5;
 				Bench.Floor.RiseCm = 17.9;
@@ -1724,7 +1722,7 @@ bool FMurimHeroAnimStepsTest::RunTest(const FString&)
 			const FString What = FString::Printf(TEXT("%s %s a flight"), Gait.Name, bUp ? TEXT("up") : TEXT("down"));
 			AddInfo(FString::Printf(TEXT("%s, %d starts: toes %.1f cm in the stone at most (%s), heel %.1f cm and over "
 			                             "%.0f cm in %d of %d, ball %.1f cm below its floor (%s)"),
-			                        *What, Starts * 3, Log.ToesCm, *Log.Where, Log.HeelCm, GInStoneCm, Log.HeelFrames,
+			                        *What, Starts, Log.ToesCm, *Log.Where, Log.HeelCm, GInStoneCm, Log.HeelFrames,
 			                        Log.Frames, Log.BelowCm, *Log.BelowWhere));
 			TestTrue(What + TEXT(": ball and toes stay out of the steps"), Log.ToesCm <= GInStoneCm);
 			TestTrue(What + TEXT(": the ball never sinks below its floor"), Log.BelowCm <= GStepClearCm);
@@ -2025,9 +2023,9 @@ bool FMurimHeroAnimCityFlightTest::RunTest(const FString&)
 		{
 			FStoneLog Stone;
 			FFlightLog Worst;
-			// Two start distances & timesteps per (Gait, bUp), skipping slow Walk at 120 fps while covering all 3 dts.
+			// Include Run==3 (Run % 4 == 3 on-flight stop) for every (Gait, bUp) with enough full-length runs for >= 8 contacts/run.
 			const TArray<int32> RunIds =
-			    Gait.bWalk ? TArray<int32>{0, 1} : (bUp ? TArray<int32>{1, 2} : TArray<int32>{0, 2});
+			    Gait.bWalk ? TArray<int32>{0, 1, 3, 4} : TArray<int32>{0, 1, 2, 3, 4, 5};
 			for (const int32 Run : RunIds)
 			{
 				FFlightLog Logs[2];
@@ -4815,9 +4813,8 @@ bool FMurimHeroAnimRealFlightTest::RunTest(const FString& Parameters)
 {
 	if (Parameters != TEXT("run"))
 	{
-		AddWarning(
-		    TEXT("NOT PROVEN: her mesh, her clips or the flight are not in this checkout. Nothing was checked."));
-		return true;
+		AddError(TEXT("Required assets missing (SK_HuaYan, clips, or public flight); cannot verify PublicFlight."));
+		return false;
 	}
 	USkeletalMesh* Mesh = LoadObject<USkeletalMesh>(nullptr, GHeroMeshPath);
 	if (!TestNotNull(TEXT("SK_HuaYan loads"), Mesh))
@@ -4885,8 +4882,8 @@ bool FMurimHeroAnimAssetsTest::RunTest(const FString& Parameters)
 {
 	if (Parameters != TEXT("run"))
 	{
-		AddWarning(TEXT("NOT PROVEN: SK_HuaYan or her clips are not imported in this checkout. Nothing was checked."));
-		return true;
+		AddError(TEXT("Required assets missing (SK_HuaYan or clips); cannot verify ImportedAssets."));
+		return false;
 	}
 	USkeletalMesh* Mesh = LoadObject<USkeletalMesh>(nullptr, GHeroMeshPath);
 	if (!TestNotNull(TEXT("SK_HuaYan loads"), Mesh))

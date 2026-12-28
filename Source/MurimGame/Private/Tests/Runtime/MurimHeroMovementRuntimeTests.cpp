@@ -482,7 +482,7 @@ bool FMurimHeroFurnitureTest::RunTest(const FString& Parameters)
 					double Slow = 0.0;
 					double LongestSlow = 0.0;
 					W.Run(GoYaw(0.0, Gait), 0.4);
-					const double Seconds = FMath::Max(1.6, 480.0 / W.SetSpeed(Gait));
+					const double Seconds = FMath::Max(2.0, 480.0 / W.SetSpeed(Gait));
 					for (double Time = 0.0; Time < Seconds; Time += Dt)
 					{
 						W.Step(GoYaw(0.0, Gait));
@@ -782,15 +782,14 @@ bool FMurimHeroFlightsTest::RunTest(const FString& Parameters)
 				                          : C.StairSprintTreadsPerStep * C.StairSprintStepsPerSec);
 				for (const bool bUp : {true, false})
 				{
-					// Orthogonal (Dt, Flight, Gait, bUp) coverage across both flights, all 3 gaits, both dirs, and 3 dts.
+					// At 60 Hz, cover all 6 (Walk/Jog/Sprint x up/down) on the indoor warehouse flight (AC-006)
+					// plus orthogonal coverage on the open-air flight and 30/120 Hz timesteps.
 					const bool bRun =
 					    bCanonicalDt
 					        ? ((FlightIdx == 0 && ((Gait == EMurimHeroGait::Walk && bUp) ||
 					                               Gait == EMurimHeroGait::Jog ||
 					                               (Gait == EMurimHeroGait::Sprint && !bUp))) ||
-					           (FlightIdx == 1 && ((Gait == EMurimHeroGait::Walk && !bUp) ||
-					                               (Gait == EMurimHeroGait::Jog && bUp) ||
-					                               Gait == EMurimHeroGait::Sprint)))
+					           FlightIdx == 1)
 					        : (Dt > 0.02
 					               ? ((FlightIdx == 0 && Gait == EMurimHeroGait::Jog && bUp) ||
 					                  (FlightIdx == 1 && Gait == EMurimHeroGait::Sprint && !bUp))
@@ -1990,21 +1989,37 @@ bool FMurimHeroCityWalkTest::RunTest(const FString& Parameters)
 	{
 		const FCityFlight& Flight = Flights[FlightIdx];
 		const FVector Up = FRotator(0.0, Flight.YawDeg, 0.0).Vector();
-		// Orthogonal 13 alternating climbs: visits all 13 city flights (7 up, 6 down) while covering Walk, Jog, and
-		// Sprint across major stairs, indoor flights, slits, and porches.
-		const bool bUp = (FlightIdx % 2 == 0);
-		EMurimHeroGait Gait = EMurimHeroGait::Jog;
-		if (Flight.RunCm > 200.0)
+		// AC-006: cover all 6 (Walk/Jog/Sprint x up/down) on real indoor flight #4 (warehouse), plus orthogonal
+		// coverage across all other 12 city flights (covering Walk, Jog, Sprint, up & down, slits, and porches).
+		TArray<TPair<EMurimHeroGait, bool>> Passes;
+		if (FlightIdx == 4)
 		{
-			Gait = FlightIdx == 1 ? EMurimHeroGait::Walk
-			                      : ((FlightIdx % 3 == 0) ? EMurimHeroGait::Jog : EMurimHeroGait::Sprint);
+			for (const EMurimHeroGait G : HeroGaits)
+			{
+				Passes.Add(TPair<EMurimHeroGait, bool>(G, true));
+				Passes.Add(TPair<EMurimHeroGait, bool>(G, false));
+			}
 		}
 		else
 		{
-			const int32 Slot = FlightIdx % 3;
-			Gait = Slot == 0 ? EMurimHeroGait::Walk : (Slot == 1 ? EMurimHeroGait::Jog : EMurimHeroGait::Sprint);
+			const bool bUp = (FlightIdx % 2 == 0);
+			EMurimHeroGait G = EMurimHeroGait::Jog;
+			if (Flight.RunCm > 200.0)
+			{
+				G = FlightIdx == 1 ? EMurimHeroGait::Walk
+				                   : ((FlightIdx % 3 == 0) ? EMurimHeroGait::Jog : EMurimHeroGait::Sprint);
+			}
+			else
+			{
+				const int32 Slot = FlightIdx % 3;
+				G = Slot == 0 ? EMurimHeroGait::Walk : (Slot == 1 ? EMurimHeroGait::Jog : EMurimHeroGait::Sprint);
+			}
+			Passes.Add(TPair<EMurimHeroGait, bool>(G, bUp));
 		}
+		for (const TPair<EMurimHeroGait, bool>& Pass : Passes)
 		{
+			const EMurimHeroGait Gait = Pass.Key;
+			const bool bUp = Pass.Value;
 			{
 				const FVector Foot = Flight.FootCm - Up * 70.0;
 				const FVector Head = Flight.FootCm + Up * (Flight.RunCm + 50.0) + FVector(0.0, 0.0, Flight.ClimbCm);

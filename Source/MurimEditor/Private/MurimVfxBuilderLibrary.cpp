@@ -26,6 +26,7 @@
 #include "NiagaraSystemFactoryNew.h"
 #include "NiagaraTypes.h"
 #include "UObject/Package.h"
+#include "UObject/StrongObjectPtr.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogMurimVfxBuilder, Log, All);
 
@@ -2317,9 +2318,19 @@ TArray<UNiagaraSystem*> UMurimVfxBuilderLibrary::BuildWeatherNiagaraSystemsBatch
     const TArray<FString>& PackagePaths, const TArray<FString>& SystemKinds, UMaterialInterface* PrimaryMaterial,
     UMaterialInterface* SecondaryMaterial, const TArray<int32>& MaxParticlesList)
 {
-	const int32 Count = FMath::Min3(PackagePaths.Num(), SystemKinds.Num(), MaxParticlesList.Num());
 	TArray<UNiagaraSystem*> Systems;
+	if (PackagePaths.Num() != SystemKinds.Num() || PackagePaths.Num() != MaxParticlesList.Num())
+	{
+		UE_LOG(LogMurimVfxBuilder, Warning,
+		       TEXT("BuildWeatherNiagaraSystemsBatch aborted: mismatched array lengths (%d, %d, %d)."),
+		       PackagePaths.Num(), SystemKinds.Num(), MaxParticlesList.Num());
+		return Systems;
+	}
+
+	const int32 Count = PackagePaths.Num();
 	Systems.SetNumZeroed(Count);
+	TArray<TStrongObjectPtr<UNiagaraSystem>> PinnedSystems;
+	PinnedSystems.SetNum(Count);
 	TArray<FString> PkgNames;
 	PkgNames.SetNum(Count);
 
@@ -2330,7 +2341,9 @@ TArray<UNiagaraSystem*> UMurimVfxBuilderLibrary::BuildWeatherNiagaraSystemsBatch
 		UNiagaraSystem* System = ConstructWeatherNiagaraSystemUncompiled(Req, PkgNames[Idx]);
 		if (System)
 		{
-			System->RequestCompile(/*bForce=*/false);
+			const bool bForceCompile = PkgNames[Idx].StartsWith(TEXT("/Game/"));
+			System->RequestCompile(bForceCompile);
+			PinnedSystems[Idx] = TStrongObjectPtr<UNiagaraSystem>(System);
 			Systems[Idx] = System;
 		}
 	}
@@ -2338,7 +2351,7 @@ TArray<UNiagaraSystem*> UMurimVfxBuilderLibrary::BuildWeatherNiagaraSystemsBatch
 	TArray<UPackage*> PackagesToSave;
 	for (int32 Idx = 0; Idx < Count; ++Idx)
 	{
-		if (UNiagaraSystem* System = Systems[Idx])
+		if (UNiagaraSystem* System = PinnedSystems[Idx].Get())
 		{
 			System->WaitForCompilationComplete(false, false);
 			System->MarkPackageDirty();

@@ -1661,7 +1661,7 @@ bool FMurimHeroCameraStairAsideT45Test::RunTest(const FString& Parameters)
 	Stairs.Build(Steep);
 	Stairs.Build(Gentle);
 	constexpr int32 Fps = 60;
-	for (const double AsideDeg : {0.0, -60.0})
+	for (const double AsideDeg : {0.0, 30.0, 45.0, 60.0, -30.0, -45.0, -60.0})
 	{
 		double Distances[2] = {};
 		for (const bool bAfterGentle : {true, false})

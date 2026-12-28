@@ -219,7 +219,10 @@ bool FMurimDistrictContractsT16Test::RunTest(const FString& Parameters)
 	TestEqual(TEXT("T-CORE-16 Shared D1/D2 border resolves to D1"),
 	          static_cast<uint8>(DefaultModel.ResolveDistrictStateless(-8000.0, 0.0)),
 	          static_cast<uint8>(EMurimDistrictId::D1_TwinFordWharves));
-	// Exact outer corners of playable rect
+	// Exact outer corners of playable rect + D6 MinX boundary where nearest-centroid fallback would pick D1
+	TestEqual(TEXT("T-CORE-16 D6 exact MinXCm boundary resolves inclusively to D6 (not D1 fallback)"),
+	          static_cast<uint8>(DefaultModel.ResolveDistrictStateless(-25500.0, 16001.0)),
+	          static_cast<uint8>(EMurimDistrictId::D6_HarborShrine));
 	TestEqual(TEXT("T-CORE-16 SW corner -> D1"),
 	          static_cast<uint8>(DefaultModel.ResolveDistrictStateless(-25500.0, -28000.0)),
 	          static_cast<uint8>(EMurimDistrictId::D1_TwinFordWharves));
@@ -490,7 +493,15 @@ bool FMurimDoorContractsT17Test::RunTest(const FString& Parameters)
 	Single.Configure(EMurimDoorVariant::SlidingLattice, CustomDoorCfg);
 	TestEqual(TEXT("T-CORE-17 Configure switches variant to SlidingLattice"), static_cast<uint8>(Single.GetVariant()),
 	          static_cast<uint8>(EMurimDoorVariant::SlidingLattice));
+	TestEqual(TEXT("T-CORE-17 Configure resets GetTargetState to Closed"), static_cast<uint8>(Single.GetTargetState()),
+	          static_cast<uint8>(EMurimDoorTargetState::Closed));
 	TestTrue(TEXT("T-CORE-17 Configure resets open door to Closed"), Single.IsFullyClosed());
+	Single.SetTargetState(EMurimDoorTargetState::Open);
+	TestEqual(TEXT("T-CORE-17 SetTargetState(Open) reflected by GetTargetState"),
+	          static_cast<uint8>(Single.GetTargetState()), static_cast<uint8>(EMurimDoorTargetState::Open));
+	Single.Toggle();
+	TestEqual(TEXT("T-CORE-17 Toggle(Open->Closed) reflected by GetTargetState"),
+	          static_cast<uint8>(Single.GetTargetState()), static_cast<uint8>(EMurimDoorTargetState::Closed));
 	Single.SetTargetState(EMurimDoorTargetState::Open);
 	for (int32 S = 0; S < 10; ++S)
 	{

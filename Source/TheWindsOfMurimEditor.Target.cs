@@ -26,7 +26,7 @@ public class TheWindsOfMurimEditorTarget : TargetRules
                 }
                 // Launcher UE 5.8 Core is built with MSVC (extern "C" Win32 imports), while Clang compiles
                 // MinimalWindowsApi.h with C++-mangled Windows:: imports. Map those inline Win32 helpers to kernel32.
-                AdditionalLinkerArguments = string.Join(" ", new string[]
+                AdditionalLinkerArguments += " " + string.Join(" ", new string[]
                 {
                     "/ALTERNATENAME:__imp_?DeleteCriticalSection@Windows@@YAXPEAU_RTL_CRITICAL_SECTION@@@Z=__imp_DeleteCriticalSection",
                     "/ALTERNATENAME:__imp_?EnterCriticalSection@Windows@@YAXPEAU_RTL_CRITICAL_SECTION@@@Z=__imp_EnterCriticalSection",

@@ -61,7 +61,7 @@ constexpr double GSineLut256[GLutSize] = {
 
 double MurimCoreMath::Clamp(double Value, double MinValue, double MaxValue)
 {
-	if (!IsFiniteDouble(Value))
+	if (FMath::IsNaN(Value))
 	{
 		return MinValue;
 	}

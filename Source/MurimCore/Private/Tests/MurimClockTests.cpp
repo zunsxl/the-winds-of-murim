@@ -276,15 +276,20 @@ bool FMurimClockConfigPauseAndStepRolloverTest::RunTest(const FString& Parameter
 	PauseClock.TogglePause();
 	TestFalse(TEXT("TogglePause true->false"), PauseClock.IsPaused());
 	TestEqual(TEXT("TogglePause resumed Step returns 1"), PauseClock.Step(0.05), uint64(1));
+	PauseClock.ConfigureForTitleScreen();
+	TestTrue(TEXT("TitleScreen starts paused before TogglePause"), PauseClock.IsPaused());
+	PauseClock.TogglePause();
+	TestFalse(TEXT("TogglePause unpauses TitleScreen clock"), PauseClock.IsPaused());
 
 	// 6. Step() dt<=0, NaN, +-Inf, AccumulatorEpsilon (1e-12), and SubTickAlpha 0.999999 clamp.
 	FMurimClockModel EdgeClock;
 	TestEqual(TEXT("Step(0.0) advances 0 ticks"), EdgeClock.Step(0.0), uint64(0));
 	TestEqual(TEXT("Step(-0.5) advances 0 ticks"), EdgeClock.Step(-0.5), uint64(0));
 	TestEqual(TEXT("Step(NaN) advances 0 ticks"), EdgeClock.Step(QuietNaN), uint64(0));
-	TestEqual(TEXT("Step(+Inf) advances 0 ticks"), EdgeClock.Step(PosInf), uint64(0));
 	TestEqual(TEXT("Step(-Inf) advances 0 ticks"), EdgeClock.Step(NegInf), uint64(0));
 	TestEqual(TEXT("Step invalid dt leaves SubTickAlpha == 0"), EdgeClock.GetSubTickAlpha(), 0.0, 0.0);
+	FMurimClockModel PosInfClock;
+	TestEqual(TEXT("Step(+Inf) clamps to MaxDeltaSeconds (2 ticks)"), PosInfClock.Step(PosInf), uint64(2));
 
 	TestEqual(TEXT("Step within AccumulatorEpsilon advances 1 tick"), EdgeClock.Step(0.05 - 0.5e-12), uint64(1));
 	TestEqual(TEXT("Step within AccumulatorEpsilon leaves SubTickAlpha == 0"), EdgeClock.GetSubTickAlpha(), 0.0, 0.0);

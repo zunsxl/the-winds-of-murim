@@ -807,7 +807,36 @@ bool FMurimHeroContractsT26Test::RunTest(const FString& Parameters)
 	         Near(Model.GetGravityCmPerSec2(), 160000.0, 1e-6));
 	GuardCfg.JumpAirTimeSec = -1.0;
 	Model.Configure(GuardCfg);
-	TestTrue(TEXT("T-CORE-26 Negative JumpAirTimeSec guarded"), Near(Model.GetJumpSpeedCmPerSec(), 4000.0, 1e-6));
+	TestTrue(TEXT("T-CORE-26 Negative JumpAirTimeSec guarded on JumpSpeed"),
+	         Near(Model.GetJumpSpeedCmPerSec(), 4000.0, 1e-6));
+	TestTrue(TEXT("T-CORE-26 Negative JumpAirTimeSec guarded on Gravity"),
+	         Near(Model.GetGravityCmPerSec2(), 160000.0, 1e-6));
+	GuardCfg.JumpHeightCm = 0.0;
+	GuardCfg.JumpAirTimeSec = 0.5;
+	Model.Configure(GuardCfg);
+	TestEqual(TEXT("T-CORE-26 Zero JumpHeightCm gives 0 Gravity"), Model.GetGravityCmPerSec2(), 0.0);
+
+	// PivotMinAngleDeg boundary: 119 deg turns smoothly (no pivot), exact 120 deg and 130 deg enter Pivot
+	{
+		const auto CheckAnglePivot = [&](double TargetYawDeg) -> EMurimHeroPhase
+		{
+			FMurimHeroLocomotionModel PivotM;
+			FMurimHeroIntent RunFwd = GaitIntent(EMurimHeroGait::Jog, 0.0);
+			for (int32 F = 0; F < 30; ++F)
+			{
+				PivotM.Step(Dt, RunFwd, FMurimHeroGround{});
+				PivotM.CommitResolved(PivotM.GetMotion().VelocityCmPerSec, 0.0, Dt);
+			}
+			FMurimHeroIntent Turn = GaitIntent(EMurimHeroGait::Jog, TargetYawDeg);
+			return PivotM.Step(Dt, Turn, FMurimHeroGround{}).Phase;
+		};
+		TestNotEqual(TEXT("T-CORE-23 119 deg (< PivotMinAngleDeg) does not trigger Pivot"),
+		             static_cast<uint8>(CheckAnglePivot(119.0)), static_cast<uint8>(EMurimHeroPhase::Pivot));
+		TestEqual(TEXT("T-CORE-23 120.5 deg (>= PivotMinAngleDeg) triggers Pivot"),
+		          static_cast<uint8>(CheckAnglePivot(120.5)), static_cast<uint8>(EMurimHeroPhase::Pivot));
+		TestEqual(TEXT("T-CORE-23 130 deg (> PivotMinAngleDeg) triggers Pivot"),
+		          static_cast<uint8>(CheckAnglePivot(130.0)), static_cast<uint8>(EMurimHeroPhase::Pivot));
+	}
 
 	// 2. Reset: yaw wrap (540, -270, NaN), mid-air/pivot/buffer reset preserving walk toggle
 	{
