@@ -10,8 +10,12 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from tests.playtest.hardened import provenance
-from tools.shuangjin.engine import capture, run
+ENGINE = Path(__file__).resolve().parent
+# unittest discovery puts this folder on the path, where tests.py hides the repository's `tests` namespace package.
+with patch.object(sys, "path", [str(ENGINE.parents[2]), *(p for p in sys.path if Path(p).resolve() != ENGINE)]):
+    from tests.playtest.hardened import provenance
+sys.modules.pop("tests", None)  # discovery of the whole folder imports tests.py under this name
+from tools.shuangjin.engine import capture, run  # noqa: E402
 
 MESH = "Content/Shuangjin/Meshes/Houses/SM_House_D1_01.uasset"
 SHELTER = "Content/Shuangjin/Textures/T_SJ_Shelter.uasset"
