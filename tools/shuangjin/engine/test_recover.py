@@ -385,6 +385,20 @@ class RecoveryTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "weather"):
                     recover.check_still(*args)
 
+    def test_check_batch_accepts_nosplash_and_rejects_unexpected_flags(self):
+        log = self.source / "capture-epic.log"
+        original = log.read_text()
+        with_flags = original.replace("-RenderOffscreen -Windowed", "-RenderOffscreen -MurimNoCursorWarp -Windowed")
+        with_flags = with_flags.replace("-nosound -unattended", "-nosound -nosplash -unattended")
+        self.assertNotEqual(with_flags, original)
+        log.write_text(with_flags)
+        views, _, _, run_id = recover.check_batch(self.source, "epic")
+        self.assertEqual(views, (self.view,))
+        self.assertEqual(run_id, self.run_id)
+        log.write_text(with_flags.replace("-nosplash", "-unexpectedflag"))
+        with self.assertRaisesRegex(ValueError, "unexpected launch arguments"):
+            recover.check_batch(self.source, "epic")
+
 
 if __name__ == "__main__":
     unittest.main()

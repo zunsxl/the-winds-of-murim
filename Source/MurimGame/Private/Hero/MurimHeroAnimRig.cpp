@@ -110,6 +110,16 @@ double FMurimHeroLeg::ToePitchDeg(const FQuat& BallBone, const FVector& Normal) 
 	return Toes.PitchDeg;
 }
 
+FQuat FMurimHeroRig::TurnOf(int32 Bone, const TArray<FTransform>& Local) const
+{
+	FQuat Turn = FQuat::Identity;
+	for (int32 At = Bone; At != INDEX_NONE; At = Parents[At])
+	{
+		Turn = Local[At].GetRotation() * Turn;
+	}
+	return Turn;
+}
+
 void FMurimHeroRig::ToComponent(const TArray<FTransform>& Local, TArray<FTransform>& OutComponent) const
 {
 	OutComponent.SetNum(Num(), EAllowShrinking::No);
@@ -168,9 +178,12 @@ bool FMurimHeroRig::Build(const TArray<FName>& InNames, const TArray<int32>& InP
 		}
 	}
 	UnderPelvis.Init(false, Num());
+	OverHips.Init(false, Num());
 	for (int32 Bone = 0; Bone < Num(); ++Bone)
 	{
 		UnderPelvis[Bone] = Bone == Pelvis || (Parents[Bone] != INDEX_NONE && UnderPelvis[Parents[Bone]]);
+		OverHips[Bone] =
+		    (!Lead.IsEmpty() && Bone == Lead[0]) || (Parents[Bone] != INDEX_NONE && OverHips[Parents[Bone]]);
 	}
 	if (!bUsable)
 	{

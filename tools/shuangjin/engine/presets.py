@@ -315,9 +315,10 @@ def main(argv=()) -> int:
     # RequestQuit can exit with status zero even when an in-game graphics assertion failed.
     code = launch([capture.MAP, "-game", f"-PlaytestScript={path.relative_to(ROOT).as_posix()}", "-ForceSeed=20260101",
                    f"-PlaytestRunId={run_id}",
-                   f"-MurimPlaytestIni=Saved/Playtest/crossings_{sweep.stem}.ini", "-RenderOffscreen", "-Windowed",
-                   f"-ResX={SIZE[0]}", f"-ResY={SIZE[1]}", "-ForceRes", "-nosound", "-unattended", "-usefixedtimestep",
-                   "-fps=30", "-Deterministic", "-devlog", "-stdout", "-FullStdOutLogOutput"],
+                   f"-MurimPlaytestIni=Saved/Playtest/crossings_{sweep.stem}.ini", "-RenderOffscreen",
+                   "-MurimNoCursorWarp", "-Windowed", f"-ResX={SIZE[0]}", f"-ResY={SIZE[1]}", "-ForceRes", "-nosound",
+                   "-nosplash", "-unattended", "-usefixedtimestep", "-fps=30", "-Deterministic", "-devlog", "-stdout",
+                   "-FullStdOutLogOutput"],
                   log_name, {}, success="Playtest script finished: PASS")
     measurements = dict(schemaVersion=1, checkId=sweep.check, runId=run_id, build=build, exitCode=code,
                         evidence=evidence)

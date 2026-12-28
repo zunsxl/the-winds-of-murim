@@ -1,6 +1,7 @@
 """Run one packaged district sweep in a dedicated staging directory with build binding and quarantine."""
 
 from datetime import datetime, timezone
+import os
 import shutil
 import subprocess
 from pathlib import Path
@@ -66,7 +67,22 @@ def quarantine_attempt(run, source, check_id, reason, crash_logs=(), save=None):
     return bucket
 
 
-def launch(stage, run, checks, revision, sha, load, save):
+def _background_run_kwargs(*, hide_window=True):
+    if os.name != "nt":
+        return {}
+    kwargs = {}
+    flags = getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0) | getattr(subprocess, "CREATE_NO_WINDOW", 0)
+    if flags:
+        kwargs["creationflags"] = flags
+    if hide_window:
+        info = subprocess.STARTUPINFO()
+        info.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+        info.wShowWindow = 0
+        kwargs["startupinfo"] = info
+    return kwargs
+
+
+def launch(stage, run, checks, revision, sha, load, save, *, offscreen=True):
     stage = stage.resolve()
     project = stage / "TheWindsOfMurim"
     exe = project / "Binaries/Win64/TheWindsOfMurim.exe"
@@ -102,13 +118,23 @@ def launch(stage, run, checks, revision, sha, load, save):
             f"-ResX={width}",
             f"-ResY={height}",
             "-nosound",
+            "-nosplash",
             "-unattended",
             "-usefixedtimestep",
             "-fps=30",
             "-Deterministic",
         ]
+        if offscreen:
+            cmd.extend(["-RenderOffscreen", "-MurimNoCursorWarp"])
         try:
-            subprocess.run(cmd, cwd=stage, check=True, timeout=8 * 3600)
+            subprocess.run(
+                cmd,
+                cwd=stage,
+                stdin=subprocess.DEVNULL,
+                check=True,
+                timeout=8 * 3600,
+                **_background_run_kwargs(hide_window=offscreen),
+            )
         except Exception as exc:
             logs = list(crash_dir.rglob("*.log")) if crash_dir.is_dir() else []
             qdir = quarantine_attempt(run, source, check["id"], exc, crash_logs=logs, save=save)

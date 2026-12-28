@@ -145,6 +145,11 @@ class ScopeClassifierTests(unittest.TestCase):
                 True, False, False, False,
             ),
             (
+                "Source/MurimCore/Private/MurimHeroLocomotionModel.cpp",
+                ("Murim.Core.Hero", "Murim.Runtime.Hero", "Murim.Runtime.HeroAnim", "Murim.Runtime.HeroCamera", "MurimGame.Runtime"),
+                True, True, False, True,
+            ),
+            (
                 "Content/Data/HeroCamera.json",
                 ("Murim.Core.HeroCamera", "Murim.Runtime.HeroCamera", "MurimGame.Runtime.Hero"),
                 False, True, False, False,

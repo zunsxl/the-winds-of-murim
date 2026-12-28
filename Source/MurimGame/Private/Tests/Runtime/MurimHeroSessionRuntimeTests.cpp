@@ -2,6 +2,7 @@
 
 #include "Automation/MurimPlaytestHookSubsystem.h"
 #include "Blueprint/WidgetTree.h"
+#include "Camera/CameraTypes.h"
 #include "Camera/MurimGhostCamera.h"
 #include "Camera/MurimPlayerController.h"
 #include "Components/BoxComponent.h"
@@ -9,6 +10,7 @@
 #include "Core/MurimConfigFileLoader.h"
 #include "Core/MurimGameMode.h"
 #include "EnhancedInputSubsystems.h"
+#include "GameFramework/DamageType.h"
 #include "HAL/FileManager.h"
 #include "Hero/MurimHeroCameraComponent.h"
 #include "Hero/MurimHeroCharacter.h"
@@ -16,18 +18,23 @@
 #include "Misc/AutomationTest.h"
 #include "Misc/ConfigCacheIni.h"
 #include "Misc/FileHelper.h"
+#include "Misc/Guid.h"
 #include "Misc/PackageName.h"
 #include "Misc/Paths.h"
+#include "Misc/ScopeExit.h"
 #include "MurimConfigValidator.h"
 #include "Settings/MurimUserSettings.h"
 #include "Tests/Runtime/MurimTestWorldHelper.h"
 #include "UI/MurimReticlePromptWidget.h"
 #include "UI/MurimUISubsystem.h"
+#include "World/MurimDoorActor.h"
+#include "World/MurimDoorRegistrySubsystem.h"
 
 namespace
 {
 constexpr EAutomationTestFlags GMurimHeroSessionFlags =
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter;
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext |
+    EAutomationTestFlags::CommandletContext | EAutomationTestFlags::ProductFilter;
 
 struct FHeroSession
 {
@@ -204,6 +211,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroInputTest, "MurimGame.Runtime.Hero.T_
                                  GMurimHeroSessionFlags)
 bool FMurimHeroInputTest::RunTest(const FString& Parameters)
 {
+	FMurimScopedSettingsAndCvarGuard SettingsGuard;
 	FHeroSession Session;
 	if (!TestTrue(TEXT("World, mode and controller"), Session.IsReady()))
 	{
@@ -299,9 +307,123 @@ bool FMurimHeroInputTest::RunTest(const FString& Parameters)
 		Hold(-1);
 		TestTrue(TEXT("Turning back with a frame between the keys keeps the sprint"), Controller.IsSprintToggled());
 		Settings->SetHeroUserSettings(Before, TempIni);
+		if (GConfig)
+		{
+			GConfig->UnloadFile(TempIni);
+		}
+		IFileManager::Get().Delete(*TempIni, false, true);
 	}
 	Mode.ReturnToTitle();
 	TestFalse(TEXT("The title ends walk and sprint"), Controller.IsWalkToggled() || Controller.IsSprintToggled());
+	return !HasAnyErrors();
+}
+
+// T-ENG-54 / T-ENG-55: Hero preload asset paths, FellOutOfWorld rescue, InteractWithDoor, GetCameraView, and PassTime
+// freeze/unfreeze + controller jump/shoulder/return-home routing.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroSessionEdgesTest, "MurimGame.Runtime.Hero.T_ENG_54_HeroSessionEdges",
+                                 GMurimHeroSessionFlags)
+bool FMurimHeroSessionEdgesTest::RunTest(const FString& Parameters)
+{
+	FMurimScopedSettingsAndCvarGuard SettingsGuard;
+	const FString TempIni = FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("Automation"),
+	                                        FString::Printf(TEXT("HeroEdges_%s.ini"), *FGuid::NewGuid().ToString()));
+#if !UE_BUILD_SHIPPING
+	UMurimUserSettings::SetPlaytestIniOverrideForTest(TempIni);
+#endif
+	ON_SCOPE_EXIT
+	{
+#if !UE_BUILD_SHIPPING
+		UMurimUserSettings::ClearPlaytestIniOverrideForTest();
+#endif
+		if (GConfig)
+		{
+			GConfig->UnloadFile(TempIni);
+		}
+		IFileManager::Get().Delete(*TempIni, false, true);
+	};
+
+	FHeroSession Session;
+	if (!TestTrue(TEXT("Hero edges session ready"), Session.IsReady()))
+	{
+		return false;
+	}
+	AMurimGameMode& Mode = *Session.Mode;
+	AMurimPlayerController& Controller = *Session.Controller;
+
+	TArray<FSoftObjectPath> PreloadPaths;
+	AMurimHeroCharacter::CollectPreloadAssetPaths(PreloadPaths);
+	TestTrue(TEXT("CollectPreloadAssetPaths returns HuaYan assets"), !PreloadPaths.IsEmpty());
+
+	const FMurimVec3 StartFeet = FMurimHeroMovementConfig{}.StartFeetCm;
+	AActor* Floor = Session.Scope.World->SpawnActor<AActor>();
+	UBoxComponent* Slab = NewObject<UBoxComponent>(Floor);
+	Slab->SetBoxExtent(FVector(3000.0, 3000.0, 50.0));
+	Slab->SetCollisionProfileName(TEXT("BlockAll"));
+	Floor->SetRootComponent(Slab);
+	Slab->RegisterComponent();
+	Floor->SetActorLocation(FVector(StartFeet.X, StartFeet.Y, StartFeet.Z - 50.0));
+
+	Mode.SetPlayMode(EMurimPlayMode::Hero);
+	Mode.StartNewSession();
+	AMurimHeroCharacter* Hero = Mode.GetHero();
+	if (!TestNotNull(TEXT("Hero spawned"), Hero))
+	{
+		return false;
+	}
+
+	// Idempotent SetPlayMode and PassTime modal freeze/unfreeze.
+	Mode.SetPlayMode(EMurimPlayMode::Hero);
+	Mode.OpenPassTimeModal();
+	TestEqual(TEXT("PassTimeModal freezes hero"), Hero->CustomTimeDilation, 0.0f);
+	Mode.ClosePassTimeModal();
+	TestEqual(TEXT("Closing PassTimeModal unfreezes hero"), Hero->CustomTimeDilation, 1.0f);
+
+	// GetCameraView populates FMinimalViewInfo cleanly.
+	FMinimalViewInfo CamView;
+	Hero->GetHeroCamera()->GetCameraView(1.0f / 60.0f, CamView);
+	TestTrue(TEXT("Hero GetCameraView reports valid FOV"), CamView.FOV >= 60.0f && CamView.FOV <= 100.0f);
+
+	// Controller jump, shoulder swap, and ReturnHome while hero is active.
+	Controller.InjectHeroJump();
+	Controller.InjectHeroShoulderSwap();
+	Controller.PlayerTick(1.0f / 60.0f);
+	Hero->SetActorLocation(FVector(StartFeet.X + 400.0, StartFeet.Y, StartFeet.Z + 100.0));
+	Controller.TriggerReturnHome();
+	TestTrue(TEXT("TriggerReturnHome returns hero near start XY"),
+	         FVector::Dist2D(Hero->GetFeetCm(), FVector(StartFeet.X, StartFeet.Y, StartFeet.Z)) < 50.0);
+
+	// FellOutOfWorld rescues hero instead of destroying the actor.
+	const int32 RescuesBefore = Hero->GetRescueCount();
+	Hero->FellOutOfWorld(*GetDefault<UDamageType>());
+	TestTrue(TEXT("Hero remains valid after FellOutOfWorld"), IsValid(Hero));
+	TestEqual(TEXT("FellOutOfWorld incremented rescue count"), Hero->GetRescueCount(), RescuesBefore + 1);
+
+	// Hero InteractWithDoor: false when no door, true when door placed directly ahead within reach.
+	TestFalse(TEXT("InteractWithDoor returns false without nearby door"), Controller.TriggerInteractDoor());
+	const FVector HeroFeet = Hero->GetFeetCm();
+	const FVector Forward = FRotator(0.0, Hero->GetMotion().FacingYawDeg, 0.0).Vector();
+	AMurimDoorActor* Door = Session.Scope.World->SpawnActor<AMurimDoorActor>();
+	FMurimDoorInstanceSpec DoorSpec;
+	DoorSpec.DoorId = TEXT("Hero_Door_01");
+	DoorSpec.BuildingId = TEXT("Hero_Bld");
+	DoorSpec.Variant = EMurimDoorVariant::SingleHinged;
+	const FVector Right(-Forward.Y, Forward.X, 0.0);
+	DoorSpec.LocationCm = HeroFeet + Forward * 120.0 - Right * 85.0;
+	DoorSpec.YawDeg = static_cast<float>(Right.Rotation().Yaw);
+	Door->InitializeFromSpec(DoorSpec);
+	// Shift hero slightly (> PoseDirtyMoveCm) so RefreshDoorTarget re-traces after spawning the door.
+	Hero->AddActorWorldOffset(Forward * 10.0);
+	for (int32 Frame = 0; Frame < 4; ++Frame)
+	{
+		++GFrameCounter;
+		Session.Scope.World->Tick(LEVELTICK_All, 1.0f / 60.0f);
+	}
+	TestTrue(TEXT("Hero detects door target ahead"), Hero->GetDoorTargetInfo().bHasTarget);
+	TestTrue(TEXT("TriggerInteractDoor opens door in front of hero"), Controller.TriggerInteractDoor());
+	TestEqual(TEXT("Door target state switched to Open"),
+	          static_cast<uint8>(Door->GetDoorModel().GetTargetState()),
+	          static_cast<uint8>(EMurimDoorTargetState::Open));
+
 	return !HasAnyErrors();
 }
 

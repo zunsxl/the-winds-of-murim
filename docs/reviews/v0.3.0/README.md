@@ -8,6 +8,9 @@ Three readings under [PROC-004](../../decisions.md#standing-rules), each on Epic
 | 2 | 27 December 2026 | 232 | [Accept with notes](designer-2.md) | [Accept with notes](art-reviewer-2.md) |
 | 3, changed views only | 27 December 2026 | 132 | [Accept with notes](designer-3.md) | [Accept with notes](art-reviewer-3.md) |
 
+The [PR 106 movement study](movement-106.md) records later changes to Hua Yan's stride, turns,
+contact timing and jump release. It leaves the three review rounds and their open findings in force.
+
 ## What became of the notes
 
 | Note | Outcome |

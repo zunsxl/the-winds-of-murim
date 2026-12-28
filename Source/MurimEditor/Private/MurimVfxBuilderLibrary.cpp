@@ -26,6 +26,7 @@
 #include "NiagaraSystemFactoryNew.h"
 #include "NiagaraTypes.h"
 #include "UObject/Package.h"
+#include "UObject/StrongObjectPtr.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogMurimVfxBuilder, Log, All);
 
@@ -2237,6 +2238,58 @@ void CompileAndMarkDirty(UNiagaraSystem* System)
 	System->WaitForCompilationComplete(false, false);
 	System->MarkPackageDirty();
 }
+
+struct FWeatherNiagaraBuildRequest
+{
+	FString PackagePath;
+	FString SystemKind;
+	UMaterialInterface* PrimaryMaterial = nullptr;
+	UMaterialInterface* SecondaryMaterial = nullptr;
+	int32 MaxParticles = 128;
+};
+
+UNiagaraSystem* ConstructWeatherNiagaraSystemUncompiled(const FWeatherNiagaraBuildRequest& Req, FString& OutPkgName)
+{
+	const EMurimWeatherVfxKind Kind = ParseVfxKind(Req.SystemKind);
+	if (Kind == EMurimWeatherVfxKind::Invalid)
+	{
+		UE_LOG(LogMurimVfxBuilder, Error, TEXT("Unsupported SystemKind '%s'."), *Req.SystemKind);
+		return nullptr;
+	}
+	if (IsShuangjinLocalKind(Kind) && (!Req.PrimaryMaterial || Req.MaxParticles <= 0))
+	{
+		UE_LOG(LogMurimVfxBuilder, Error,
+		       TEXT("SJ local SystemKind '%s' requires a valid PrimaryMaterial and positive MaxParticles."),
+		       *Req.SystemKind);
+		return nullptr;
+	}
+
+	UNiagaraSystem* System = CreateFreshSystemPackage(Req.PackagePath, OutPkgName);
+	UNiagaraEmitter* MinimalTemplate = LoadMinimalTemplateEmitter();
+	if (!System || !MinimalTemplate)
+	{
+		UE_LOG(LogMurimVfxBuilder, Warning,
+		       TEXT("BuildWeatherNiagaraSystem aborted (System=%d, MinimalTemplate=%d, Path=%s)."),
+		       System != nullptr ? 1 : 0, MinimalTemplate != nullptr ? 1 : 0, *Req.PackagePath);
+		return nullptr;
+	}
+
+	const int32 ClampedMax = FMath::Clamp(Req.MaxParticles, 16, 12000);
+	{
+		TUniquePtr<FNiagaraExternalEditContext> ContextPtr = MakeUnique<FNiagaraExternalEditContext>(System);
+		RegisterMurimUserParameters(System, *ContextPtr);
+		FEmitterBuild Build{System, MinimalTemplate, ContextPtr};
+		CreatePostModules(Kind, ClampedMax, Build);
+		BuildWeatherEmitters(Build, Kind, ClampedMax, Req.PrimaryMaterial, Req.SecondaryMaterial);
+
+		for (const FText& Err : ContextPtr->Errors)
+		{
+			UE_LOG(LogMurimVfxBuilder, Warning, TEXT("Niagara edit context issue on '%s': %s"), *OutPkgName,
+			       *Err.ToString());
+		}
+	}
+	return System;
+}
 } // namespace
 
 UNiagaraSystem* UMurimVfxBuilderLibrary::BuildWeatherNiagaraSystem(const FString& PackagePath,
@@ -2245,44 +2298,12 @@ UNiagaraSystem* UMurimVfxBuilderLibrary::BuildWeatherNiagaraSystem(const FString
                                                                    UMaterialInterface* SecondaryMaterial,
                                                                    int32 MaxParticles)
 {
-	const EMurimWeatherVfxKind Kind = ParseVfxKind(SystemKind);
-	if (Kind == EMurimWeatherVfxKind::Invalid)
-	{
-		UE_LOG(LogMurimVfxBuilder, Error, TEXT("Unsupported SystemKind '%s'."), *SystemKind);
-		return nullptr;
-	}
-	if (IsShuangjinLocalKind(Kind) && (!PrimaryMaterial || MaxParticles <= 0))
-	{
-		UE_LOG(LogMurimVfxBuilder, Error,
-		       TEXT("SJ local SystemKind '%s' requires a valid PrimaryMaterial and positive MaxParticles."),
-		       *SystemKind);
-		return nullptr;
-	}
-
 	FString PkgName;
-	UNiagaraSystem* System = CreateFreshSystemPackage(PackagePath, PkgName);
-	UNiagaraEmitter* MinimalTemplate = LoadMinimalTemplateEmitter();
-	if (!System || !MinimalTemplate)
+	const FWeatherNiagaraBuildRequest Req{PackagePath, SystemKind, PrimaryMaterial, SecondaryMaterial, MaxParticles};
+	UNiagaraSystem* System = ConstructWeatherNiagaraSystemUncompiled(Req, PkgName);
+	if (!System)
 	{
-		UE_LOG(LogMurimVfxBuilder, Warning,
-		       TEXT("BuildWeatherNiagaraSystem aborted (System=%d, MinimalTemplate=%d, Path=%s)."),
-		       System != nullptr ? 1 : 0, MinimalTemplate != nullptr ? 1 : 0, *PackagePath);
 		return nullptr;
-	}
-
-	const int32 ClampedMax = FMath::Clamp(MaxParticles, 16, 12000);
-	{
-		TUniquePtr<FNiagaraExternalEditContext> ContextPtr = MakeUnique<FNiagaraExternalEditContext>(System);
-		RegisterMurimUserParameters(System, *ContextPtr);
-		FEmitterBuild Build{System, MinimalTemplate, ContextPtr};
-		CreatePostModules(Kind, ClampedMax, Build);
-		BuildWeatherEmitters(Build, Kind, ClampedMax, PrimaryMaterial, SecondaryMaterial);
-
-		for (const FText& Err : ContextPtr->Errors)
-		{
-			UE_LOG(LogMurimVfxBuilder, Warning, TEXT("Niagara edit context issue on '%s': %s"), *PkgName,
-			       *Err.ToString());
-		}
 	}
 
 	CompileAndMarkDirty(System);
@@ -2291,6 +2312,60 @@ UNiagaraSystem* UMurimVfxBuilderLibrary::BuildWeatherNiagaraSystem(const FString
 		UEditorLoadingAndSavingUtils::SavePackages({System->GetOutermost()}, /*bOnlyDirty=*/false);
 	}
 	return System;
+}
+
+TArray<UNiagaraSystem*> UMurimVfxBuilderLibrary::BuildWeatherNiagaraSystemsBatch(
+    const TArray<FString>& PackagePaths, const TArray<FString>& SystemKinds, UMaterialInterface* PrimaryMaterial,
+    UMaterialInterface* SecondaryMaterial, const TArray<int32>& MaxParticlesList)
+{
+	TArray<UNiagaraSystem*> Systems;
+	if (PackagePaths.Num() != SystemKinds.Num() || PackagePaths.Num() != MaxParticlesList.Num())
+	{
+		UE_LOG(LogMurimVfxBuilder, Warning,
+		       TEXT("BuildWeatherNiagaraSystemsBatch aborted: mismatched array lengths (%d, %d, %d)."),
+		       PackagePaths.Num(), SystemKinds.Num(), MaxParticlesList.Num());
+		return Systems;
+	}
+
+	const int32 Count = PackagePaths.Num();
+	Systems.SetNumZeroed(Count);
+	TArray<TStrongObjectPtr<UNiagaraSystem>> PinnedSystems;
+	PinnedSystems.SetNum(Count);
+	TArray<FString> PkgNames;
+	PkgNames.SetNum(Count);
+
+	for (int32 Idx = 0; Idx < Count; ++Idx)
+	{
+		const FWeatherNiagaraBuildRequest Req{PackagePaths[Idx], SystemKinds[Idx], PrimaryMaterial, SecondaryMaterial,
+		                                      MaxParticlesList[Idx]};
+		UNiagaraSystem* System = ConstructWeatherNiagaraSystemUncompiled(Req, PkgNames[Idx]);
+		if (System)
+		{
+			const bool bForceCompile = PkgNames[Idx].StartsWith(TEXT("/Game/"));
+			System->RequestCompile(bForceCompile);
+			PinnedSystems[Idx] = TStrongObjectPtr<UNiagaraSystem>(System);
+			Systems[Idx] = System;
+		}
+	}
+
+	TArray<UPackage*> PackagesToSave;
+	for (int32 Idx = 0; Idx < Count; ++Idx)
+	{
+		if (UNiagaraSystem* System = PinnedSystems[Idx].Get())
+		{
+			System->WaitForCompilationComplete(false, false);
+			System->MarkPackageDirty();
+			if (GEditor && PkgNames[Idx].StartsWith(TEXT("/Game/")))
+			{
+				PackagesToSave.Add(System->GetOutermost());
+			}
+		}
+	}
+	if (GEditor && !PackagesToSave.IsEmpty())
+	{
+		UEditorLoadingAndSavingUtils::SavePackages(PackagesToSave, /*bOnlyDirty=*/false);
+	}
+	return Systems;
 }
 
 UNiagaraSystem* UMurimVfxBuilderLibrary::BuildCrossingsBankRunoff(UMaterialInterface* Material,

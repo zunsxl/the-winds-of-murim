@@ -2,19 +2,30 @@
 #include "Camera/MurimPlayerController.h"
 #include "Components/BoxComponent.h"
 #include "Core/MurimCollisionChannels.h"
+#include "Core/MurimConstants.h"
 #include "Core/MurimGameMode.h"
 #include "Core/MurimTimeWeatherSubsystem.h"
 #include "Engine/World.h"
+#include "HAL/FileManager.h"
+#include "Hero/MurimHeroCharacter.h"
 #include "Misc/AutomationTest.h"
+#include "Misc/ConfigCacheIni.h"
+#include "Misc/Guid.h"
+#include "Misc/Paths.h"
+#include "Settings/MurimUserSettings.h"
+#include "Tests/MurimCityDataScope.h"
 #include "Tests/Runtime/MurimTestWorldHelper.h"
+#include "UnrealClient.h"
 #include "World/MurimDoorActor.h"
+#include "World/MurimDoorRegistrySubsystem.h"
 
 #if WITH_DEV_AUTOMATION_TESTS && !UE_BUILD_SHIPPING
 
 namespace
 {
 constexpr EAutomationTestFlags GMurimCameraTestFlags =
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter;
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext |
+    EAutomationTestFlags::CommandletContext | EAutomationTestFlags::ProductFilter;
 
 AActor* SpawnWallBlocker(UWorld* World, const FVector& CenterCm, const FVector& ExtentCm)
 {
@@ -439,6 +450,279 @@ bool FMurimFocusLossAndPauseT04Test::RunTest(const FString& Parameters)
 	TestTrue(TEXT("T-ENG-04 Live OS focus loss auto-pauses clock"), TW->IsPaused());
 	TestFalse(TEXT("T-ENG-04 Window focus cleared on focus loss"), PC->IsWindowFocused());
 
+	return !HasAnyErrors();
+}
+
+// T-ENG-03: Ghost camera Dijkstra tie-breaks, logical air-link junctions, LoS pruning, NudgeClearOfClosingDoor
+// 4-direction fallback, StepPlaytestRouteTowards, penetrating depenetration, and wall-occluded door targeting.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimGhostCameraRoutingNudgeAndSweepTest,
+                                 "MurimGame.Runtime.T_ENG_03_GhostCameraAirLinksNudgeAndPlaytestRoute",
+                                 GMurimCameraTestFlags)
+
+bool FMurimGhostCameraRoutingNudgeAndSweepTest::RunTest(const FString& Parameters)
+{
+	FMurimScopedTestWorld TestWorld(false, AMurimGameMode::StaticClass());
+	UWorld* World = TestWorld.World;
+	if (!TestNotNull(TEXT("Test world created"), World))
+	{
+		return false;
+	}
+
+	FActorSpawnParameters SpawnParams;
+	SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	AMurimGhostCamera* GhostCam = World->SpawnActor<AMurimGhostCamera>(
+	    AMurimGhostCamera::StaticClass(), FVector::ZeroVector, FRotator::ZeroRotator, SpawnParams);
+	if (!TestNotNull(TEXT("GhostCamera spawned"), GhostCam))
+	{
+		return false;
+	}
+
+	// 1. Live LoadBakedAirLinks (without calling SetAirLinksForTest) + Dijkstra logical junctions & tie-breaking.
+	SpawnWallBlocker(World, FVector(1000.0, 0.0, 1000.0), FVector(40.0, 1000.0, 1000.0));
+	{
+		const FMurimScopedCityData CityData(EMurimCityData::InspectionCity);
+		GhostCam->SetCameraPoseForPlaytest(1500.0, 0.0, 400.0, 0.0, 0.0);
+		GhostCam->RequestHomeTransition();
+		TestTrue(TEXT("Real baked air links planned a Home path"), GhostCam->GetPlannedHomePathCm().Num() >= 2);
+		GhostCam->ResetCameraMotion();
+	}
+
+	// Two equal-length symmetric air-link branches sharing a logical junction hub to exercise Dijkstra TieId +
+	// ConnectLogicalAirJunctions + PrunePathByLineOfSight + long-frame multi-corner StepHomeRoute + paused hold.
+	TArray<FMurimAirLinkSpec> SymmetricLinks;
+	{
+		FMurimAirLinkSpec EntryA;
+		EntryA.Id = TEXT("LNK_A_Entry");
+		EntryA.FromNode = TEXT("START_HUB");
+		EntryA.ToNode = TEXT("MID_HUB");
+		EntryA.PointsCm = {FVector(1500.0, 1400.0, 400.0), FVector(1500.0, 1400.0, 2600.0),
+		                   FVector(1500.0, 1400.0, 4000.0)};
+		SymmetricLinks.Add(EntryA);
+
+		FMurimAirLinkSpec EntryB;
+		EntryB.Id = TEXT("LNK_B_Entry");
+		EntryB.FromNode = TEXT("START_HUB");
+		EntryB.ToNode = TEXT("MID_HUB");
+		EntryB.PointsCm = {FVector(1500.0, -1400.0, 400.0), FVector(1500.0, -1400.0, 4000.0)};
+		SymmetricLinks.Add(EntryB);
+
+		FMurimAirLinkSpec ExitToHome;
+		ExitToHome.Id = TEXT("LNK_C_Exit");
+		ExitToHome.FromNode = TEXT("MID_HUB");
+		ExitToHome.ToNode = TEXT("HOME_HUB");
+		ExitToHome.PointsCm = {FVector(1500.0, 1400.0, 4000.0), FVector(-17200.0, -1800.0, 4000.0),
+		                       FVector(-17200.0, -1800.0, 390.0)};
+		SymmetricLinks.Add(ExitToHome);
+	}
+	GhostCam->SetAirLinksForTest(SymmetricLinks);
+	GhostCam->SetCameraPoseForPlaytest(1500.0, 0.0, 400.0, 90.0, -10.0);
+	GhostCam->RequestHomeTransition();
+	TestTrue(TEXT("Symmetric air links planned multi-segment route"), GhostCam->GetPlannedHomePathCm().Num() >= 3);
+
+	// Paused StepHomeRoute must hold position and remain active.
+	FMurimGhostCameraInput PausedInput;
+	PausedInput.bPaused = true;
+	const FMurimVec3 PausedBefore = GhostCam->GetPose().PositionCm;
+	GhostCam->StepCamera(0.05f, PausedInput);
+	TestTrue(TEXT("Paused StepHomeRoute preserves position"),
+	         FMath::IsNearlyEqual(GhostCam->GetPose().PositionCm.X, PausedBefore.X, 1e-3));
+
+	// Large-frame StepHomeRoute crosses multiple turns cleanly.
+	for (int32 Step = 0; Step < 12; ++Step)
+	{
+		GhostCam->StepCamera(0.10f, FMurimGhostCameraInput{});
+	}
+	TestFalse(TEXT("Multi-segment Home route completed"), GhostCam->GetPose().bInHomeTransition);
+
+	// Disconnected air-link graph falls back cleanly without crashing.
+	GhostCam->SetAirLinksForTest({});
+	GhostCam->SetCameraPoseForPlaytest(1500.0, 0.0, 400.0, 0.0, 0.0);
+	GhostCam->RequestHomeTransition();
+	TestEqual(TEXT("Empty air links fall back to 2-point direct route"), GhostCam->GetPlannedHomePathCm().Num(), 2);
+	GhostCam->ResetCameraMotion();
+
+	// 2. NudgeClearOfClosingDoor: unobstructed normal, -normal fallback, +lateral fallback, fully boxed failure, and
+	// title/non-positive distance rejection.
+	GhostCam->SetTitleDriftMode(true, 0.0);
+	TestFalse(TEXT("Nudge rejected in TitleDriftMode"),
+	          GhostCam->NudgeClearOfClosingDoor(FVector(1.0, 0.0, 0.0), FVector(0.0, 1.0, 0.0), 80.0));
+	GhostCam->SetCameraPoseForPlaytest(-5000.0, 5000.0, 400.0, 0.0, 0.0);
+	TestFalse(TEXT("Nudge rejected for non-positive distance"),
+	          GhostCam->NudgeClearOfClosingDoor(FVector(1.0, 0.0, 0.0), FVector(0.0, 1.0, 0.0), 0.0));
+
+	TestTrue(TEXT("Unobstructed Nudge succeeds along +X"),
+	         GhostCam->NudgeClearOfClosingDoor(FVector(1.0, 0.0, 0.0), FVector(0.0, 1.0, 0.0), 80.0));
+	TestTrue(TEXT("Camera nudged +80 cm along X"),
+	         FMath::IsNearlyEqual(GhostCam->GetPose().PositionCm.X, -4920.0, 2.0));
+
+	// Box in +X and -X -> must fall back to +Y lateral tangent.
+	const FVector BoxOrigin(-6000.0, 6000.0, 400.0);
+	SpawnWallBlocker(World, BoxOrigin + FVector(65.0, 0.0, 0.0), FVector(15.0, 200.0, 200.0));
+	SpawnWallBlocker(World, BoxOrigin + FVector(-65.0, 0.0, 0.0), FVector(15.0, 200.0, 200.0));
+	GhostCam->SetCameraPoseForPlaytest(BoxOrigin.X, BoxOrigin.Y, BoxOrigin.Z, 0.0, 0.0);
+	TestTrue(TEXT("Nudge falls back to lateral +Y when +/-X blocked"),
+	         GhostCam->NudgeClearOfClosingDoor(FVector(1.0, 0.0, 0.0), FVector(0.0, 1.0, 0.0), 80.0));
+	TestTrue(TEXT("Camera nudged +80 cm along lateral +Y"),
+	         FMath::IsNearlyEqual(GhostCam->GetPose().PositionCm.Y, BoxOrigin.Y + 80.0, 2.0));
+
+	// Box in all 4 directions -> Nudge returns false.
+	SpawnWallBlocker(World, BoxOrigin + FVector(0.0, 65.0, 0.0), FVector(200.0, 15.0, 200.0));
+	SpawnWallBlocker(World, BoxOrigin + FVector(0.0, -65.0, 0.0), FVector(200.0, 15.0, 200.0));
+	GhostCam->SetCameraPoseForPlaytest(BoxOrigin.X, BoxOrigin.Y, BoxOrigin.Z, 0.0, 0.0);
+	TestFalse(TEXT("Fully boxed camera cannot nudge clear"),
+	          GhostCam->NudgeClearOfClosingDoor(FVector(1.0, 0.0, 0.0), FVector(0.0, 1.0, 0.0), 80.0));
+
+	// 3. StepPlaytestRouteTowards: normal turn, bKeepFacing=true, blocked wall, zero distance, and title mode.
+	GhostCam->SetCameraPoseForPlaytest(-8000.0, -8000.0, 400.0, 0.0, 0.0);
+	bool bHit = false;
+	TestTrue(TEXT("StepPlaytestRouteTowards advances unobstructed"),
+	         GhostCam->StepPlaytestRouteTowards(FVector(-8000.0, -7600.0, 400.0), 600.0, 0.05, bHit, false));
+	TestFalse(TEXT("No blocking hit on clear route"), bHit);
+	TestTrue(TEXT("Auto-facing turned toward +Y (~90 deg)"),
+	         FMath::IsNearlyEqual(GhostCam->GetPose().YawDeg, 90.0, 5.0));
+
+	const double KeptYaw = GhostCam->GetPose().YawDeg;
+	TestTrue(TEXT("StepPlaytestRouteTowards bKeepFacing=true preserves yaw"),
+	         GhostCam->StepPlaytestRouteTowards(FVector(-7600.0, -7600.0, 400.0), 600.0, 0.05, bHit, true));
+	TestTrue(TEXT("Yaw preserved with bKeepFacing=true"),
+	         FMath::IsNearlyEqual(GhostCam->GetPose().YawDeg, KeptYaw, 0.1));
+
+	// Zero-distance target returns false.
+	const FMurimVec3 CurP = GhostCam->GetPose().PositionCm;
+	TestFalse(TEXT("Zero-distance StepPlaytestRouteTowards returns false"),
+	          GhostCam->StepPlaytestRouteTowards(FVector(CurP.X, CurP.Y, CurP.Z), 600.0, 0.05, bHit, false));
+
+	// Blocked route reports OutHadBlockingHit=true.
+	SpawnWallBlocker(World, FVector(-8000.0, -4000.0, 400.0), FVector(200.0, 30.0, 200.0));
+	GhostCam->SetCameraPoseForPlaytest(-8000.0, -4080.0, 400.0, 90.0, 0.0);
+	GhostCam->StepPlaytestRouteTowards(FVector(-8000.0, -3900.0, 400.0), 2000.0, 0.10, bHit, false);
+	TestTrue(TEXT("Blocked StepPlaytestRouteTowards reports blocking hit"), bHit);
+
+	// 4. ResolveSweepChunk penetrating-start depenetration.
+	SpawnWallBlocker(World, FVector(-10000.0, -10000.0, 400.0), FVector(50.0, 200.0, 200.0));
+	GhostCam->SetCameraPoseForPlaytest(-10040.0, -10000.0, 400.0, 0.0, 0.0); // Overlapping wall face at X=-10050
+	FMurimGhostCameraInput DepenInput;
+	DepenInput.ForwardAxis = 1;
+	DepenInput.SavedBaseFlightSpeedCmPerSec = 600.0;
+	GhostCam->StepCamera(0.05f, DepenInput);
+	TestTrue(TEXT("Penetrating start pushed cleanly outside wall"),
+	         GhostCam->GetPose().PositionCm.X <= -10040.0 + 1.0);
+
+	// 5. RefreshDoorInteractTarget: visible door targeted, wall-occluded door rejected, OpenStorefront door ignored.
+	AMurimDoorActor* VisDoor = World->SpawnActor<AMurimDoorActor>();
+	FMurimDoorInstanceSpec VisSpec;
+	VisSpec.DoorId = TEXT("T03_VisDoor");
+	VisSpec.BuildingId = TEXT("T03_Bld");
+	VisSpec.Variant = EMurimDoorVariant::SingleHinged;
+	VisSpec.LocationCm = FVector(3000.0, 3000.0, 200.0);
+	VisSpec.YawDeg = 90.0f;
+	VisDoor->InitializeFromSpec(VisSpec);
+	GhostCam->SetCameraPoseForPlaytest(2850.0, 3085.0, 320.0, 0.0, 0.0);
+	TestTrue(TEXT("Unoccluded door within reach is targeted"),
+	         GhostCam->GetDoorTargetInfo().bHasTarget && GhostCam->GetTargetDoorActor() == VisDoor);
+
+	// Place occluding wall between camera and door -> target must clear.
+	AActor* Occluder = SpawnWallBlocker(World, FVector(2920.0, 3085.0, 320.0), FVector(10.0, 200.0, 200.0));
+	GhostCam->SetCameraPoseForPlaytest(2850.0, 3085.0, 320.0, 0.0, 0.0);
+	TestFalse(TEXT("Wall-occluded door is not targeted"), GhostCam->GetDoorTargetInfo().bHasTarget);
+	Occluder->Destroy();
+
+	// Tagging door as OpenStorefront suppresses interaction targeting.
+	VisDoor->Tags.Add(MurimSceneTags::OpenStorefront);
+	GhostCam->SetCameraPoseForPlaytest(2850.0, 3085.0, 320.0, 0.0, 0.0);
+	TestFalse(TEXT("OpenStorefront-tagged door is ignored"), GhostCam->GetDoorTargetInfo().bHasTarget);
+
+	return !HasAnyErrors();
+}
+
+// T-ENG-03 / T-ENG-04: PlayerController Enhanced Input contexts, live speed propagation, TriggerInteractDoor, and
+// viewport resize guard.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimPlayerControllerPropagationAndActionsTest,
+                                 "MurimGame.Runtime.T_ENG_03_PlayerControllerActionsAndSettingsPropagation",
+                                 GMurimCameraTestFlags)
+
+bool FMurimPlayerControllerPropagationAndActionsTest::RunTest(const FString& Parameters)
+{
+	FMurimScopedSettingsAndCvarGuard SettingsGuard;
+	const FString TempIni = FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("Automation"),
+	                                        FString::Printf(TEXT("PCProp_%s.ini"), *FGuid::NewGuid().ToString()));
+
+	FMurimScopedTestWorld TestWorld(false, AMurimGameMode::StaticClass());
+	UWorld* World = TestWorld.World;
+	if (!TestNotNull(TEXT("Test world created"), World))
+	{
+		return false;
+	}
+	FActorSpawnParameters SpawnParams;
+	SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	AMurimPlayerController* PC = World->SpawnActor<AMurimPlayerController>(
+	    AMurimPlayerController::StaticClass(), FVector::ZeroVector, FRotator::ZeroRotator, SpawnParams);
+	if (!TestNotNull(TEXT("PlayerController spawned"), PC))
+	{
+		return false;
+	}
+	PC->SetAsLocalPlayerController();
+	World->InitializeActorsForPlay(FURL());
+	World->BeginPlay();
+
+	AMurimGameMode* GM = World->GetAuthGameMode<AMurimGameMode>();
+	if (!TestNotNull(TEXT("GameMode valid"), GM))
+	{
+		return false;
+	}
+
+	// Verify programmatic input contexts and registered action count.
+	TestNotNull(TEXT("LiveCityMappingContext created"), PC->GetLiveCityMappingContext());
+	TestNotNull(TEXT("HeroMappingContext created"), PC->GetHeroMappingContext());
+	TestNotNull(TEXT("ModalUiMappingContext created"), PC->GetModalUiMappingContext());
+	TestEqual(TEXT("16 programmatic Enhanced Input actions registered"), PC->GetRegisteredActions().Num(), 16);
+
+	GM->StartNewSession();
+	AMurimGhostCamera* GhostCam = GM->GetGhostCamera();
+	if (!TestNotNull(TEXT("GhostCamera valid"), GhostCam))
+	{
+		return false;
+	}
+	PC->SetGhostCamera(GhostCam);
+	PC->SetInputModeState(EMurimGameSessionState::LiveCity);
+
+	// Live speed propagation via HandleUserSettingsChanged without disturbing camera position.
+	const FMurimVec3 PoseBefore = GhostCam->GetPose().PositionCm;
+	UMurimUserSettings* Settings = UMurimUserSettings::Get();
+	if (TestNotNull(TEXT("Settings valid"), Settings))
+	{
+		Settings->SetCameraSettingsImmediate(1.2f, false, 1150.0f, TempIni);
+		TestTrue(TEXT("Live base flight speed propagated to GhostCamera"),
+		         FMath::IsNearlyEqual(GhostCam->GetPose().ActiveSessionSpeedCmPerSec, 1150.0, 1.0));
+		TestTrue(TEXT("Camera position undisturbed by speed setting update"),
+		         FMath::IsNearlyEqual(GhostCam->GetPose().PositionCm.X, PoseBefore.X, 1e-2));
+	}
+
+	// TriggerInteractDoor toggles targeted door in LiveCity and returns false when unfocused or no door targeted.
+	TestFalse(TEXT("TriggerInteractDoor returns false with no door targeted"), PC->TriggerInteractDoor());
+	AMurimDoorActor* Door = World->SpawnActor<AMurimDoorActor>();
+	FMurimDoorInstanceSpec DoorSpec;
+	DoorSpec.DoorId = TEXT("PC_Door_01");
+	DoorSpec.BuildingId = TEXT("PC_Bld");
+	DoorSpec.Variant = EMurimDoorVariant::SingleHinged;
+	DoorSpec.LocationCm = FVector(5000.0, 5000.0, 200.0);
+	DoorSpec.YawDeg = 90.0f;
+	Door->InitializeFromSpec(DoorSpec);
+	GhostCam->SetCameraPoseForPlaytest(4850.0, 5085.0, 320.0, 0.0, 0.0);
+	TestTrue(TEXT("TriggerInteractDoor toggles targeted door"), PC->TriggerInteractDoor());
+	TestEqual(TEXT("Door target state is now Open"), static_cast<uint8>(Door->GetDoorModel().GetTargetState()),
+	          static_cast<uint8>(EMurimDoorTargetState::Open));
+
+	// ViewportResizedEvent null-viewport guard clears Alt walk-key hold safely.
+	FViewport::ViewportResizedEvent.Broadcast(nullptr, 0);
+	TestEqual(TEXT("SessionState remains LiveCity after null ViewportResizedEvent"),
+	          static_cast<uint8>(PC->GetSessionState()), static_cast<uint8>(EMurimGameSessionState::LiveCity));
+
+	if (GConfig)
+	{
+		GConfig->UnloadFile(TempIni);
+	}
+	IFileManager::Get().Delete(*TempIni, false, true);
 	return !HasAnyErrors();
 }
 

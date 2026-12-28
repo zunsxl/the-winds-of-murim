@@ -1,5 +1,8 @@
+#include "Containers/Set.h"
+#include "Math/UnrealMathUtility.h"
 #include "Misc/AutomationTest.h"
 #include "MurimCityV3Validator.h"
+#include <limits>
 
 #if WITH_DEV_AUTOMATION_TESTS && !UE_BUILD_SHIPPING
 namespace
@@ -340,6 +343,248 @@ bool FMurimCityV3T19Test::RunTest(const FString& Parameters)
 
 	// 5. Reject city-wide and D1-D6 census / cover cap violations.
 	VerifyCountRejectionsT19(*this, Summary, Lots, Doors, Corridors);
+
+	return !HasAnyErrors();
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimCityV3EdgeAndBoundaryTest,
+                                 "MurimCore.City.V3ValidatorEdgeAndBoundaryBranches", GMurimV3CoreTestFlags)
+
+bool FMurimCityV3EdgeAndBoundaryTest::RunTest(const FString& Parameters)
+{
+	const double QuietNaN = std::numeric_limits<double>::quiet_NaN();
+	const double PosInf = std::numeric_limits<double>::infinity();
+
+	// 1. Direct IsValidSha256Hex: valid boundary chars, empty, len 63/65, uppercase, non-hex ASCII boundaries.
+	const FString ValidSha(TEXT("0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"));
+	TestTrue(TEXT("IsValidSha256Hex accepts 64 lowercase hex chars covering 0/9/a/f"),
+	         MurimCityV3Validator::IsValidSha256Hex(ValidSha));
+	TestFalse(TEXT("IsValidSha256Hex rejects empty string"), MurimCityV3Validator::IsValidSha256Hex(TEXT("")));
+	TestFalse(TEXT("IsValidSha256Hex rejects length 63"),
+	          MurimCityV3Validator::IsValidSha256Hex(ValidSha.Left(63)));
+	TestFalse(TEXT("IsValidSha256Hex rejects length 65"),
+	          MurimCityV3Validator::IsValidSha256Hex(ValidSha + TEXT("0")));
+
+	const TCHAR BadHexChars[] = {TEXT('A'), TEXT('F'), TEXT('/'), TEXT(':'), TEXT('`'), TEXT('g')};
+	for (const TCHAR BadCh : BadHexChars)
+	{
+		FString BadFirst = ValidSha;
+		BadFirst[0] = BadCh;
+		TestFalse(*FString::Printf(TEXT("IsValidSha256Hex rejects char 0x%02X at index 0"),
+		                           static_cast<uint32>(BadCh)),
+		          MurimCityV3Validator::IsValidSha256Hex(BadFirst));
+
+		FString BadLast = ValidSha;
+		BadLast[63] = BadCh;
+		TestFalse(*FString::Printf(TEXT("IsValidSha256Hex rejects char 0x%02X at index 63"),
+		                           static_cast<uint32>(BadCh)),
+		          MurimCityV3Validator::IsValidSha256Hex(BadLast));
+	}
+
+	// 2. ValidatePageEnvelope: min valid 1, max valid 65536, <=0, >65536, schema != 3, multi-error accumulation.
+	const FMurimConfigValidationResult MinPageOk = MurimCityV3Validator::ValidatePageEnvelope(1, 3, ValidSha);
+	TestTrue(TEXT("ValidatePageEnvelope accepts PageByteSize == 1"), MinPageOk.bValid);
+	TestEqual(TEXT("ValidatePageEnvelope valid emits 0 warnings"), MinPageOk.Warnings.Num(), 0);
+	TestTrue(TEXT("ValidatePageEnvelope accepts PageByteSize == 65536"),
+	         MurimCityV3Validator::ValidatePageEnvelope(65536, 3, ValidSha).bValid);
+	TestFalse(TEXT("ValidatePageEnvelope rejects PageByteSize == 0"),
+	          MurimCityV3Validator::ValidatePageEnvelope(0, 3, ValidSha).bValid);
+	TestFalse(TEXT("ValidatePageEnvelope rejects PageByteSize == -10"),
+	          MurimCityV3Validator::ValidatePageEnvelope(-10, 3, ValidSha).bValid);
+	TestFalse(TEXT("ValidatePageEnvelope rejects PageByteSize == 65537"),
+	          MurimCityV3Validator::ValidatePageEnvelope(65537, 3, ValidSha).bValid);
+	TestFalse(TEXT("ValidatePageEnvelope rejects SchemaVersion == 4"),
+	          MurimCityV3Validator::ValidatePageEnvelope(1024, 4, ValidSha).bValid);
+	const FMurimConfigValidationResult MultiErr = MurimCityV3Validator::ValidatePageEnvelope(0, 2, TEXT("bad"));
+	TestFalse(TEXT("ValidatePageEnvelope multi-error fails"), MultiErr.bValid);
+	TestEqual(TEXT("ValidatePageEnvelope accumulates all 3 errors"), MultiErr.Warnings.Num(), 3);
+
+	// 3. Direct IsDoorTargetingOpenStorefrontPrimaryBay: separated PUB_ vs _Sp_01 operands and negative cases.
+	TSet<FString> SfIds;
+	SfIds.Add(TEXT("BLD_SF_01"));
+	const TSet<FString> EmptySfIds;
+
+	FMurimV3DoorRecord PubOnly{TEXT("D1"), TEXT("BLD_SF_01"), TEXT("PUB_Lane"), TEXT("BLD_SF_01_Hall")};
+	FMurimV3DoorRecord Sp01Only{TEXT("D2"), TEXT("BLD_SF_01"), TEXT("INT_Vestibule"), TEXT("BLD_SF_01_Sp_01")};
+	FMurimV3DoorRecord InteriorSf{TEXT("D3"), TEXT("BLD_SF_01"), TEXT("BLD_SF_01_Sp_01"), TEXT("BLD_SF_01_Sp_02")};
+	FMurimV3DoorRecord NonSfPub{TEXT("D4"), TEXT("BLD_CLOSED_01"), TEXT("PUB_Street"), TEXT("BLD_CLOSED_01_Sp_01")};
+	FMurimV3DoorRecord PartialMatch{TEXT("D5"), TEXT("BLD_SF_01"), TEXT("X_PUB_Street"), TEXT("BLD_SF_01_Sp_01_Back")};
+
+	TestTrue(TEXT("OpenStorefront door with PUB_ FromSpace only returns true"),
+	         MurimCityV3Validator::IsDoorTargetingOpenStorefrontPrimaryBay(PubOnly, SfIds));
+	TestTrue(TEXT("OpenStorefront door with _Sp_01 ToSpace only returns true"),
+	         MurimCityV3Validator::IsDoorTargetingOpenStorefrontPrimaryBay(Sp01Only, SfIds));
+	TestFalse(TEXT("OpenStorefront interior door returns false"),
+	          MurimCityV3Validator::IsDoorTargetingOpenStorefrontPrimaryBay(InteriorSf, SfIds));
+	TestFalse(TEXT("Non-storefront door with PUB_/_Sp_01 returns false"),
+	          MurimCityV3Validator::IsDoorTargetingOpenStorefrontPrimaryBay(NonSfPub, SfIds));
+	TestFalse(TEXT("Empty storefront set always returns false"),
+	          MurimCityV3Validator::IsDoorTargetingOpenStorefrontPrimaryBay(PubOnly, EmptySfIds));
+	TestFalse(TEXT("Non-prefix PUB_ and non-suffix _Sp_01 returns false"),
+	          MurimCityV3Validator::IsDoorTargetingOpenStorefrontPrimaryBay(PartialMatch, SfIds));
+
+	// Build valid baseline fixture for dataset edge tests.
+	FMurimV3DatasetSummary Summary;
+	TArray<FMurimV3LotRecord> Lots;
+	TArray<FMurimV3DoorRecord> Doors;
+	TArray<FMurimV3CorridorSpanRecord> Corridors;
+	BuildValidV3Fixture(Summary, Lots, Doors, Corridors);
+
+	// 4. Empty dataset & schema / motion / cover=0 summary rejections.
+	FMurimV3DatasetSummary ZeroSummary;
+	ZeroSummary.SchemaVersion = 2;
+	ZeroSummary.MotionCategoryCount = 15;
+	ZeroSummary.CoverBoxCount = 0;
+	const FMurimConfigValidationResult EmptyRes =
+	    MurimCityV3Validator::ValidateDataset(ZeroSummary, {}, {}, {});
+	TestFalse(TEXT("Empty dataset rejected"), EmptyRes.bValid);
+	TestTrue(TEXT("Wrong SchemaVersion reported"),
+	         EmptyRes.Warnings.ContainsByPredicate([](const FString& W) { return W.Contains(TEXT("SchemaVersion")); }));
+	TestTrue(TEXT("Wrong MotionCategoryCount reported"),
+	         EmptyRes.Warnings.ContainsByPredicate(
+	             [](const FString& W) { return W.Contains(TEXT("MotionCategoryCount")); }));
+	TestTrue(TEXT("Zero CoverBoxCount reported"),
+	         EmptyRes.Warnings.ContainsByPredicate([](const FString& W) { return W.Contains(TEXT("CoverBoxCount")); }));
+
+	// 5. IsAxisAligned90Deg exact 0.5 deg boundaries, 90% threshold, and ModularCount == 0.
+	auto TestUniformYaw = [&](double YawDeg) -> bool
+	{
+		TArray<FMurimV3LotRecord> MutLots = Lots;
+		for (FMurimV3LotRecord& Lot : MutLots)
+		{
+			Lot.YawDeg = YawDeg;
+		}
+		return MurimCityV3Validator::ValidateDataset(Summary, MutLots, Doors, Corridors).bValid;
+	};
+	TestFalse(TEXT("Yaw 0.49 deg treated as axis-aligned and rejected"), TestUniformYaw(0.49));
+	TestTrue(TEXT("Yaw 0.50 deg treated as non-axis and accepted"), TestUniformYaw(0.50));
+	TestFalse(TEXT("Yaw 89.51 deg treated as axis-aligned (90-Mod90 < 0.5) and rejected"), TestUniformYaw(89.51));
+	TestTrue(TEXT("Yaw 89.50 deg treated as non-axis (90-Mod90 == 0.5) and accepted"), TestUniformYaw(89.50));
+	TestFalse(TEXT("Yaw -0.49 deg wraps to 359.51 axis-aligned and rejected"), TestUniformYaw(-0.49));
+
+	// Exact 90% boundary: static_cast<int32>(463 * 0.9) == 416.
+	TArray<FMurimV3LotRecord> Exact90Lots = Lots;
+	for (int32 i = 0; i < 47; ++i)
+	{
+		Exact90Lots[i].YawDeg = 0.0; // 416 non-axis remaining
+	}
+	TestTrue(TEXT("416/463 non-axis modular lots meets 90% threshold"),
+	         MurimCityV3Validator::ValidateDataset(Summary, Exact90Lots, Doors, Corridors).bValid);
+	Exact90Lots[47].YawDeg = 0.0; // 415 non-axis remaining -> below 416
+	TestFalse(TEXT("415/463 non-axis modular lots fails 90% threshold"),
+	          MurimCityV3Validator::ValidateDataset(Summary, Exact90Lots, Doors, Corridors).bValid);
+
+	// ModularCount == 0 skips axis-aligned yaw check.
+	TArray<FMurimV3LotRecord> NonModularLots = Lots;
+	for (FMurimV3LotRecord& Lot : NonModularLots)
+	{
+		Lot.bModular = false;
+		Lot.YawDeg = 0.0;
+	}
+	TestTrue(TEXT("ModularCount == 0 bypasses modular yaw ratio check"),
+	         MurimCityV3Validator::ValidateDataset(Summary, NonModularLots, Doors, Corridors).bValid);
+
+	// 6. Invalid Lot.DistrictId, empty Lot.Id, unknown Door.BuildingId, empty Door.DoorId.
+	TArray<FMurimV3LotRecord> BadDistrictLot = Lots;
+	BadDistrictLot[0].DistrictId = EMurimDistrictId::Count;
+	TestFalse(TEXT("Invalid Lot.DistrictId rejected"),
+	          MurimCityV3Validator::ValidateDataset(Summary, BadDistrictLot, Doors, Corridors).bValid);
+
+	TArray<FMurimV3LotRecord> EmptyLotId = Lots;
+	EmptyLotId[0].Id.Empty();
+	TestFalse(TEXT("Empty Lot.Id rejected"),
+	          MurimCityV3Validator::ValidateDataset(Summary, EmptyLotId, Doors, Corridors).bValid);
+
+	TArray<FMurimV3DoorRecord> UnknownBldDoors = Doors;
+	UnknownBldDoors[0].BuildingId = TEXT("BLD_UNKNOWN_999");
+	const FMurimConfigValidationResult UnknownBldRes =
+	    MurimCityV3Validator::ValidateDataset(Summary, Lots, UnknownBldDoors, Corridors);
+	TestFalse(TEXT("Door referencing unknown building rejected"), UnknownBldRes.bValid);
+	TestTrue(TEXT("Unknown building warning emitted"),
+	         UnknownBldRes.Warnings.ContainsByPredicate(
+	             [](const FString& W) { return W.Contains(TEXT("Unknown building")); }));
+
+	TArray<FMurimV3DoorRecord> EmptyDoorId = Doors;
+	EmptyDoorId[0].DoorId.Empty();
+	TestFalse(TEXT("Empty Door.DoorId rejected"),
+	          MurimCityV3Validator::ValidateDataset(Summary, Lots, EmptyDoorId, Corridors).bValid);
+
+	// 7. Corridor edge cases: invalid/NaN length, no lots, HalfLength<100 clamp, leading/interior/trailing exact
+	// 1500/3500 bounds, tie-sort & overlapping containment merge.
+	auto AddCorridorTest = [&](const TArray<FMurimV3LotRecord>& TestLots, const FString& CorrId,
+	                           double TotalLengthCm) -> FMurimConfigValidationResult
+	{
+		TArray<FMurimV3CorridorSpanRecord> TestCorrs = Corridors;
+		TestCorrs.Add(FMurimV3CorridorSpanRecord{CorrId, TotalLengthCm});
+		return MurimCityV3Validator::ValidateDataset(Summary, TestLots, Doors, TestCorrs);
+	};
+
+	TestFalse(TEXT("Corridor TotalLengthCm == 0 rejected"), AddCorridorTest(Lots, TEXT("CORR_Zero"), 0.0).bValid);
+	TestFalse(TEXT("Corridor TotalLengthCm < 0 rejected"), AddCorridorTest(Lots, TEXT("CORR_Neg"), -100.0).bValid);
+	TestFalse(TEXT("Corridor TotalLengthCm NaN rejected"), AddCorridorTest(Lots, TEXT("CORR_NaN"), QuietNaN).bValid);
+	TestFalse(TEXT("Corridor TotalLengthCm +Inf rejected"), AddCorridorTest(Lots, TEXT("CORR_Inf"), PosInf).bValid);
+	const FMurimConfigValidationResult EmptyCorrRes = AddCorridorTest(Lots, TEXT("CORR_NoLots"), 1000.0);
+	TestFalse(TEXT("Corridor with no lots rejected"), EmptyCorrRes.bValid);
+	TestTrue(TEXT("Corridor no-lots warning emitted"),
+	         EmptyCorrRes.Warnings.ContainsByPredicate([](const FString& W) { return W.Contains(TEXT("has no lots")); }));
+
+	// Non-finite lot CorridorProjCm / HalfLengthCm excluded from corridor spans -> corridor reports no lots.
+	TArray<FMurimV3LotRecord> NanSpanLots = Lots;
+	NanSpanLots[0].StreetCorridorId = TEXT("CORR_NanSpan");
+	NanSpanLots[0].CorridorProjCm = QuietNaN;
+	NanSpanLots[1].StreetCorridorId = TEXT("CORR_NanSpan");
+	NanSpanLots[1].HalfLengthCm = PosInf;
+	TestFalse(TEXT("Corridor whose lots have non-finite spans rejected"),
+	          AddCorridorTest(NanSpanLots, TEXT("CORR_NanSpan"), 1000.0).bValid);
+
+	// Leading gap exact boundary 3500.0 (pass) vs 3500.1 (fail).
+	TArray<FMurimV3LotRecord> LeadLots = Lots;
+	LeadLots[0].StreetCorridorId = TEXT("CORR_Lead");
+	LeadLots[0].HalfLengthCm = 200.0;
+	LeadLots[0].CorridorProjCm = 3700.0; // Span [3500, 3900], leading gap = 3500.0
+	TestTrue(TEXT("Corridor leading gap exact 3500.0 accepted"),
+	         AddCorridorTest(LeadLots, TEXT("CORR_Lead"), 3900.0).bValid);
+	LeadLots[0].CorridorProjCm = 3700.1; // Span [3500.1, 3900.1], leading gap = 3500.1
+	TestFalse(TEXT("Corridor leading gap 3500.1 rejected"),
+	          AddCorridorTest(LeadLots, TEXT("CORR_Lead"), 3900.1).bValid);
+
+	// Interior gap + HalfLengthCm < 100 clamp + exact D3 1500.0 boundary vs 1500.1 rejection.
+	TArray<FMurimV3LotRecord> InteriorLots = Lots;
+	InteriorLots[0].StreetCorridorId = TEXT("LNK_D3_Interior");
+	InteriorLots[0].HalfLengthCm = 10.0; // Clamped up to 100.0 -> span [0, 200]
+	InteriorLots[0].CorridorProjCm = 100.0;
+	InteriorLots[1].StreetCorridorId = TEXT("LNK_D3_Interior");
+	InteriorLots[1].HalfLengthCm = 10.0; // Clamped up to 100.0 -> span [1700, 1900], gap = 1500.0
+	InteriorLots[1].CorridorProjCm = 1800.0;
+	TestTrue(TEXT("D3 interior gap exact 1500.0 with HalfLength<100 clamp accepted"),
+	         AddCorridorTest(InteriorLots, TEXT("LNK_D3_Interior"), 1900.0).bValid);
+	InteriorLots[1].CorridorProjCm = 1800.1; // Gap = 1500.1 > 1500.0
+	TestFalse(TEXT("D3 interior gap 1500.1 rejected"),
+	          AddCorridorTest(InteriorLots, TEXT("LNK_D3_Interior"), 1900.1).bValid);
+
+	// Overlapping spans with equal Start tie-sort and shorter span contained inside wider span.
+	TArray<FMurimV3LotRecord> OverlapLots = Lots;
+	OverlapLots[0].StreetCorridorId = TEXT("LNK_D3_Overlap");
+	OverlapLots[0].CorridorProjCm = 500.0;
+	OverlapLots[0].HalfLengthCm = 500.0; // Span [0, 1000]
+	OverlapLots[1].StreetCorridorId = TEXT("LNK_D3_Overlap");
+	OverlapLots[1].CorridorProjCm = 200.0;
+	OverlapLots[1].HalfLengthCm = 200.0; // Span [0, 400] (same Key 0, smaller Value)
+	OverlapLots[2].StreetCorridorId = TEXT("LNK_D3_Overlap");
+	OverlapLots[2].CorridorProjCm = 2500.0;
+	OverlapLots[2].HalfLengthCm = 100.0; // Span [2400, 2600] -> gap from merged 1000 is 1400 <= 1500
+	TestTrue(TEXT("Overlapping contained spans preserve outer CurEnd and tie-sort cleanly"),
+	         AddCorridorTest(OverlapLots, TEXT("LNK_D3_Overlap"), 2600.0).bValid);
+
+	// Trailing gap exact 3500.0 vs 3500.1.
+	TArray<FMurimV3LotRecord> TrailLots = Lots;
+	TrailLots[0].StreetCorridorId = TEXT("CORR_Trail");
+	TrailLots[0].CorridorProjCm = 100.0;
+	TrailLots[0].HalfLengthCm = 100.0; // Span [0, 200]
+	TestTrue(TEXT("Corridor trailing gap exact 3500.0 accepted"),
+	         AddCorridorTest(TrailLots, TEXT("CORR_Trail"), 3700.0).bValid);
+	TestFalse(TEXT("Corridor trailing gap 3500.1 rejected"),
+	          AddCorridorTest(TrailLots, TEXT("CORR_Trail"), 3700.1).bValid);
 
 	return !HasAnyErrors();
 }

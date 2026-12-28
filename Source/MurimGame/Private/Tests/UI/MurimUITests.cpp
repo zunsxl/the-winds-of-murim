@@ -5,10 +5,12 @@
 #include "Components/Border.h"
 #include "Components/Button.h"
 #include "Components/CanvasPanelSlot.h"
+#include "Components/CheckBox.h"
 #include "Components/ComboBoxString.h"
 #include "Components/Image.h"
 #include "Components/ScrollBox.h"
 #include "Components/SizeBox.h"
+#include "Components/Slider.h"
 #include "Components/TextBlock.h"
 #include "Components/VerticalBoxSlot.h"
 #include "Core/MurimConfigFileLoader.h"
@@ -24,8 +26,10 @@
 #include "Layout/ArrangedChildren.h"
 #include "Misc/App.h"
 #include "Misc/AutomationTest.h"
+#include "Misc/ConfigCacheIni.h"
 #include "Tests/MurimCityDataScope.h"
 #include "Misc/FileHelper.h"
+#include "Misc/Guid.h"
 #include "Misc/Paths.h"
 #include "RenderingThread.h"
 #include "Settings/MurimUserSettings.h"
@@ -749,6 +753,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimSettingsPassTimeAndStatesT11Test,
 
 bool FMurimSettingsPassTimeAndStatesT11Test::RunTest(const FString& Parameters)
 {
+	FMurimScopedSettingsAndCvarGuard SettingsGuard;
 	const FString TempIni = FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("Tests/T_ENG_11_Settings.ini"));
 	IFileManager::Get().Delete(*TempIni, false, true);
 
@@ -898,6 +903,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimGraphicsAndUiAspectsT18Test,
 
 bool FMurimGraphicsAndUiAspectsT18Test::RunTest(const FString& Parameters)
 {
+	FMurimScopedSettingsAndCvarGuard SettingsGuard;
 	const FString TempIni = FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("Tests/T_ENG_18_Settings.ini"));
 	IFileManager::Get().Delete(*TempIni, false, true);
 
@@ -1014,6 +1020,671 @@ bool FMurimRenderUiPreviewSheetTest::RunTest(const FString& Parameters)
 	TArray64<uint8> PngBytes;
 	FImageUtils::PNGCompressImageArray(SheetW, SheetH, SheetPixels, PngBytes);
 	TestTrue(TEXT("Preview PNG compressed non-empty"), PngBytes.Num() > 0);
-	return PngBytes.Num() > 0 && FFileHelper::SaveArrayToFile(PngBytes, *OutPath);
+	const bool bSaved = PngBytes.Num() > 0 && FFileHelper::SaveArrayToFile(PngBytes, *OutPath);
+	TestTrue(TEXT("Preview PNG written to disk"), bSaved);
+	IFileManager::Get().Delete(*OutPath, false, true);
+	return bSaved && !HasAnyErrors();
+}
+
+// T-ENG-11 / T-ENG-18: Headless UMurimUISubsystem playtest routes + full 6x5 control preview state matrix.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimUiPlaytestRoutesAndPreviewMatrixTest,
+                                 "MurimGame.UI.PlaytestRoutesAndControlPreviewMatrix", GMurimUiTestFlags)
+
+bool FMurimUiPlaytestRoutesAndPreviewMatrixTest::RunTest(const FString& Parameters)
+{
+	FMurimScopedSettingsAndCvarGuard SettingsGuard;
+	const FString TempIni = FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("Automation"),
+	                                        FString::Printf(TEXT("UiRoutes_%s.ini"), *FGuid::NewGuid().ToString()));
+	UMurimUserSettings::SetPlaytestIniOverrideForTest(TempIni);
+
+	FMurimUiTestRig Setup;
+	if (!TestTrue(TEXT("UI routes test rig initialized"), Setup.Init()))
+	{
+		UMurimUserSettings::ClearPlaytestIniOverrideForTest();
+		IFileManager::Get().Delete(*TempIni, false, true);
+		return false;
+	}
+
+	UMurimSettingsModalWidget* Modal = Setup.UI->GetSettingsModalWidget();
+	UMurimPassTimeModalWidget* PassTime = Setup.UI->GetPassTimeModalWidget();
+	UMurimPauseMenuWidget* PauseMenu = Setup.UI->GetPauseMenuWidget();
+	UMurimTitleScreenWidget* Title = Setup.UI->GetTitleScreenWidget();
+	if (!TestNotNull(TEXT("SettingsModal valid"), Modal) || !TestNotNull(TEXT("PassTime valid"), PassTime) ||
+	    !TestNotNull(TEXT("PauseMenu valid"), PauseMenu) || !TestNotNull(TEXT("Title valid"), Title))
+	{
+		UMurimUserSettings::ClearPlaytestIniOverrideForTest();
+		IFileManager::Get().Delete(*TempIni, false, true);
+		return false;
+	}
+	Modal->SetConfigIniOverride(TempIni);
+
+	// 1. HandlePlaytestUiStep: open settings, select all 4 tabs (including Controls aliases & invalid tab).
+	FMurimPlaytestStep Step;
+	Step.Op = TEXT("ui_open_settings");
+	TestTrue(TEXT("ui_open_settings from TitleScreen"), Setup.UI->HandlePlaytestUiStep(Step));
+	TestEqual(TEXT("Session entered SettingsModal"), static_cast<uint8>(Setup.GM->GetSessionState()),
+	          static_cast<uint8>(EMurimGameSessionState::SettingsModal));
+
+	const TPair<const TCHAR*, EMurimSettingsTab> TabCases[] = {
+	    {TEXT("Display"), EMurimSettingsTab::Display},
+	    {TEXT("Graphics"), EMurimSettingsTab::Graphics},
+	    {TEXT("Camera"), EMurimSettingsTab::Camera},
+	    {TEXT("Controls"), EMurimSettingsTab::ControlsReference},
+	    {TEXT("ControlsReference"), EMurimSettingsTab::ControlsReference},
+	    {TEXT("Controls Reference"), EMurimSettingsTab::ControlsReference},
+	    {TEXT("Controls_Reference"), EMurimSettingsTab::ControlsReference},
+	};
+	for (const auto& TabCase : TabCases)
+	{
+		FMurimPlaytestStep TabStep;
+		TabStep.Op = TEXT("ui_select_settings_tab");
+		TabStep.TabName = TabCase.Key;
+		TestTrue(FString::Printf(TEXT("ui_select_settings_tab %s"), TabCase.Key),
+		         Setup.UI->HandlePlaytestUiStep(TabStep));
+		TestEqual(TEXT("Active tab updated"), static_cast<uint8>(Modal->GetActiveTab()),
+		          static_cast<uint8>(TabCase.Value));
+	}
+	{
+		FMurimPlaytestStep BadTab;
+		BadTab.Op = TEXT("ui_select_settings_tab");
+		BadTab.Target = TEXT("NonexistentTab");
+		TestFalse(TEXT("Unknown settings tab rejected"), Setup.UI->HandlePlaytestUiStep(BadTab));
+	}
+
+	// 2. HandlePlaytestSettingsStep & HandlePlaytestGraphicsPresetStep.
+	{
+		FMurimPlaytestStep WinStep;
+		WinStep.Op = TEXT("ui_set_window_mode");
+		WinStep.Speed = static_cast<int32>(EMurimWindowModeOption::Windowed);
+		TestTrue(TEXT("ui_set_window_mode Windowed"), Setup.UI->HandlePlaytestUiStep(WinStep));
+
+		FMurimPlaytestStep ResStep;
+		ResStep.Op = TEXT("ui_set_resolution");
+		ResStep.Width = 1600;
+		ResStep.Height = 900;
+		TestTrue(TEXT("ui_set_resolution 1600x900"), Setup.UI->HandlePlaytestUiStep(ResStep));
+
+		FMurimPlaytestStep VSyncStep;
+		VSyncStep.Op = TEXT("ui_set_vsync");
+		VSyncStep.bFlag = false;
+		TestTrue(TEXT("ui_set_vsync false"), Setup.UI->HandlePlaytestUiStep(VSyncStep));
+
+		FMurimPlaytestStep InvStep;
+		InvStep.Op = TEXT("ui_set_invert_look_y");
+		InvStep.bFlag = true;
+		TestTrue(TEXT("ui_set_invert_look_y true"), Setup.UI->HandlePlaytestUiStep(InvStep));
+
+		FMurimPlaytestStep SensStep;
+		SensStep.Op = TEXT("ui_set_sensitivity");
+		SensStep.Sensitivity = 1.6f;
+		TestTrue(TEXT("ui_set_sensitivity 1.6"), Setup.UI->HandlePlaytestUiStep(SensStep));
+
+		FMurimPlaytestStep SpeedStep;
+		SpeedStep.Op = TEXT("ui_set_base_flight_speed");
+		SpeedStep.FlightSpeedCmPerSec = 1050.0f;
+		TestTrue(TEXT("ui_set_base_flight_speed 1050"), Setup.UI->HandlePlaytestUiStep(SpeedStep));
+
+		const TCHAR* PresetNames[] = {TEXT("Low"), TEXT("Medium"), TEXT("High"), TEXT("Epic"), TEXT("Cinematic")};
+		for (const TCHAR* PresetName : PresetNames)
+		{
+			FMurimPlaytestStep GfxStep;
+			GfxStep.Op = TEXT("ui_set_graphics_preset");
+			GfxStep.Target = PresetName;
+			GfxStep.bHasRenderScale = true;
+			GfxStep.RenderScalePct = 85.0f;
+			GfxStep.bHasSharpness = true;
+			GfxStep.Sharpness = 0.45f;
+			GfxStep.bFlag = (FString(PresetName) == TEXT("High"));
+			TestTrue(FString::Printf(TEXT("ui_set_graphics_preset %s"), PresetName),
+			         Setup.UI->HandlePlaytestUiStep(GfxStep));
+		}
+	}
+
+	// 3. HandlePlaytestAssertUi across all supported targets.
+	{
+		Modal->SelectTab(EMurimSettingsTab::Display);
+		Modal->SetPendingWindowMode(EMurimWindowModeOption::Windowed);
+		Modal->SetPendingVSync(!UMurimUserSettings::Get()->IsVSyncEnabled());
+
+		FMurimPlaytestStep AssertApply;
+		AssertApply.Op = TEXT("assert_ui");
+		AssertApply.Target = TEXT("apply_enabled");
+		AssertApply.bFlag = true;
+		TestTrue(TEXT("assert_ui apply_enabled=true"), Setup.UI->HandlePlaytestUiStep(AssertApply));
+
+		FMurimPlaytestStep AssertRes;
+		AssertRes.Op = TEXT("assert_ui");
+		AssertRes.Target = TEXT("resolution_enabled");
+		AssertRes.bFlag = true;
+		TestTrue(TEXT("assert_ui resolution_enabled=true"), Setup.UI->HandlePlaytestUiStep(AssertRes));
+
+		FMurimPlaytestStep AssertTabName;
+		AssertTabName.Op = TEXT("assert_ui");
+		AssertTabName.Target = TEXT("settings_tab");
+		AssertTabName.TabName = TEXT("Display");
+		TestTrue(TEXT("assert_ui settings_tab by name"), Setup.UI->HandlePlaytestUiStep(AssertTabName));
+
+		FMurimPlaytestStep AssertTabIdx;
+		AssertTabIdx.Op = TEXT("assert_ui");
+		AssertTabIdx.Target = TEXT("settings_tab");
+		AssertTabIdx.Speed = static_cast<int32>(EMurimSettingsTab::Display);
+		TestTrue(TEXT("assert_ui settings_tab by index"), Setup.UI->HandlePlaytestUiStep(AssertTabIdx));
+
+		FMurimPlaytestStep AssertUnknown;
+		AssertUnknown.Op = TEXT("assert_ui");
+		AssertUnknown.Target = TEXT("unknown_ui_check");
+		TestFalse(TEXT("assert_ui unknown target returns false"), Setup.UI->HandlePlaytestUiStep(AssertUnknown));
+	}
+
+	// 4. HandlePlaytestControlPreview: ALL 6 control types x ALL 5 states + "all" + colon form + invalid inputs.
+	{
+		const TPair<const TCHAR*, EMurimControlType> Types[] = {
+		    {TEXT("ActionButton"), EMurimControlType::ActionButton},
+		    {TEXT("PassTimePreset"), EMurimControlType::PassTimePreset},
+		    {TEXT("TabButton"), EMurimControlType::TabButton},
+		    {TEXT("CheckboxToggle"), EMurimControlType::CheckboxToggle},
+		    {TEXT("Dropdown"), EMurimControlType::Dropdown},
+		    {TEXT("Slider"), EMurimControlType::Slider},
+		};
+		const TPair<const TCHAR*, EMurimControlState> States[] = {
+		    {TEXT("Idle"), EMurimControlState::Idle},         {TEXT("Hover"), EMurimControlState::Hover},
+		    {TEXT("Pressed"), EMurimControlState::Pressed},   {TEXT("Selected"), EMurimControlState::Selected},
+		    {TEXT("Disabled"), EMurimControlState::Disabled},
+		};
+		for (const auto& TypeEntry : Types)
+		{
+			for (const auto& StateEntry : States)
+			{
+				FMurimPlaytestStep PrevStep;
+				PrevStep.Op = TEXT("ui_set_control_preview_state");
+				PrevStep.ControlType = TypeEntry.Key;
+				PrevStep.StateName = StateEntry.Key;
+				TestTrue(FString::Printf(TEXT("Control preview %s:%s"), TypeEntry.Key, StateEntry.Key),
+				         Setup.UI->HandlePlaytestUiStep(PrevStep));
+				TestEqual(TEXT("Previewed state stored"),
+				          static_cast<uint8>(Setup.UI->GetPreviewedControlState(TypeEntry.Value)),
+				          static_cast<uint8>(StateEntry.Value));
+			}
+		}
+
+		FMurimPlaytestStep ColonStep;
+		ColonStep.Op = TEXT("ui_set_control_preview_state");
+		ColonStep.Target = TEXT("checkbox:Hover");
+		TestTrue(TEXT("Control preview colon syntax checkbox:Hover"), Setup.UI->HandlePlaytestUiStep(ColonStep));
+
+		FMurimPlaytestStep AllStep;
+		AllStep.Op = TEXT("ui_set_control_preview_state");
+		AllStep.ControlType = TEXT("all");
+		AllStep.StateName = TEXT("Idle");
+		TestTrue(TEXT("Control preview all -> Idle"), Setup.UI->HandlePlaytestUiStep(AllStep));
+
+		FMurimPlaytestStep BadState;
+		BadState.Op = TEXT("ui_set_control_preview_state");
+		BadState.ControlType = TEXT("Slider");
+		BadState.StateName = TEXT("Bogus");
+		TestFalse(TEXT("Invalid control preview state rejected"), Setup.UI->HandlePlaytestUiStep(BadState));
+
+		FMurimPlaytestStep BadType;
+		BadType.Op = TEXT("ui_set_control_preview_state");
+		BadType.ControlType = TEXT("BogusWidget");
+		BadType.StateName = TEXT("Idle");
+		TestFalse(TEXT("Invalid control preview type rejected"), Setup.UI->HandlePlaytestUiStep(BadType));
+	}
+
+	// 5. HandlePlaytestCursorPreview: show Default + hide/none/off + assert_ui cursor_preview.
+	{
+		FMurimPlaytestStep ShowCur;
+		ShowCur.Op = TEXT("ui_show_cursor_preview");
+		ShowCur.CursorState = TEXT("Default");
+		ShowCur.X = 500.0;
+		ShowCur.Y = 300.0;
+		TestTrue(TEXT("Show cursor preview"), Setup.UI->HandlePlaytestUiStep(ShowCur));
+		TestTrue(TEXT("IsCursorPreviewVisible true"), Setup.UI->IsCursorPreviewVisible());
+		TestNotNull(TEXT("CursorPreviewWidget created"), Setup.UI->GetCursorPreviewWidget());
+		TestEqual(TEXT("Previewed cursor state Default"), static_cast<uint8>(Setup.UI->GetPreviewedCursorState()),
+		          static_cast<uint8>(EMurimCursorVisualState::Default));
+
+		FMurimPlaytestStep AssertCur;
+		AssertCur.Op = TEXT("assert_ui");
+		AssertCur.Target = TEXT("cursor_preview");
+		AssertCur.bFlag = true;
+		TestTrue(TEXT("assert_ui cursor_preview=true"), Setup.UI->HandlePlaytestUiStep(AssertCur));
+
+		for (const TCHAR* HideTok : {TEXT("hide"), TEXT("none"), TEXT("off")})
+		{
+			FMurimPlaytestStep HideCur;
+			HideCur.Op = TEXT("ui_show_cursor_preview");
+			HideCur.CursorState = HideTok;
+			TestTrue(FString::Printf(TEXT("Hide cursor preview via %s"), HideTok),
+			         Setup.UI->HandlePlaytestUiStep(HideCur));
+			TestFalse(TEXT("IsCursorPreviewVisible false"), Setup.UI->IsCursorPreviewVisible());
+		}
+	}
+
+	// 6. Close settings, test PassTime routes, and click all 11 HandlePlaytestUiClick targets.
+	{
+		FMurimPlaytestStep CloseSettings;
+		CloseSettings.Op = TEXT("ui_close_settings");
+		TestTrue(TEXT("ui_close_settings returns to TitleScreen"), Setup.UI->HandlePlaytestUiStep(CloseSettings));
+		TestEqual(TEXT("Back at TitleScreen"), static_cast<uint8>(Setup.GM->GetSessionState()),
+		          static_cast<uint8>(EMurimGameSessionState::TitleScreen));
+
+		auto Click = [&Setup](const TCHAR* Target) -> bool
+		{
+			FMurimPlaytestStep S;
+			S.Op = TEXT("ui_click");
+			S.Target = Target;
+			return Setup.UI->HandlePlaytestUiStep(S);
+		};
+
+		TestTrue(TEXT("ui_click title_settings"), Click(TEXT("title_settings")));
+		TestTrue(TEXT("ui_click apply"), Click(TEXT("apply")));
+		TestTrue(TEXT("ui_click back"), Click(TEXT("back")));
+		TestTrue(TEXT("ui_click start"), Click(TEXT("start")));
+		TestEqual(TEXT("Session LiveCity after start"), static_cast<uint8>(Setup.GM->GetSessionState()),
+		          static_cast<uint8>(EMurimGameSessionState::LiveCity));
+
+		FMurimPlaytestStep AssertHud;
+		AssertHud.Op = TEXT("assert_ui");
+		AssertHud.Target = TEXT("hud_visible");
+		AssertHud.bFlag = true;
+		TestTrue(TEXT("assert_ui hud_visible=true"), Setup.UI->HandlePlaytestUiStep(AssertHud));
+		FMurimPlaytestStep AssertRet;
+		AssertRet.Op = TEXT("assert_ui");
+		AssertRet.Target = TEXT("reticle_visible");
+		AssertRet.bFlag = true;
+		TestTrue(TEXT("assert_ui reticle_visible=true"), Setup.UI->HandlePlaytestUiStep(AssertRet));
+
+		FMurimPlaytestStep OpenPass;
+		OpenPass.Op = TEXT("ui_open_pass_time");
+		TestTrue(TEXT("ui_open_pass_time"), Setup.UI->HandlePlaytestUiStep(OpenPass));
+		const TCHAR* PassPresets[] = {TEXT("CustomHours"), TEXT("NextDawn"),   TEXT("NextDay"),   TEXT("NextDusk"),
+		                              TEXT("NextNight"),   TEXT("PlusOneDay"), TEXT("NextSeason")};
+		for (const TCHAR* PresetStr : PassPresets)
+		{
+			FMurimPlaytestStep SelectPass;
+			SelectPass.Op = TEXT("ui_select_pass_time");
+			SelectPass.Target = PresetStr;
+			SelectPass.Speed = 3;
+			TestTrue(FString::Printf(TEXT("ui_select_pass_time %s"), PresetStr),
+			         Setup.UI->HandlePlaytestUiStep(SelectPass));
+		}
+		FMurimPlaytestStep BadPass;
+		BadPass.Op = TEXT("ui_select_pass_time");
+		BadPass.Target = TEXT("UnknownPreset");
+		TestFalse(TEXT("Unknown pass time preset rejected"), Setup.UI->HandlePlaytestUiStep(BadPass));
+
+		TestTrue(TEXT("ui_click pass_time_cancel"), Click(TEXT("pass_time_cancel")));
+		TestTrue(TEXT("Re-open pass time"), Setup.UI->HandlePlaytestUiStep(OpenPass));
+		TestTrue(TEXT("ui_click pass_time_confirm"), Click(TEXT("pass_time_confirm")));
+		Setup.UI->Tick(0.25f);
+		Setup.UI->Tick(0.30f);
+		TestFalse(TEXT("PassTime fade finished"), Setup.UI->IsPassTimeFadeActive());
+
+		Setup.GM->OpenPauseMenu();
+		TestTrue(TEXT("ui_click pause_settings"), Click(TEXT("pause_settings")));
+		TestTrue(TEXT("ui_click back from pause settings"), Click(TEXT("back")));
+		TestTrue(TEXT("ui_click resume"), Click(TEXT("resume")));
+		Setup.GM->OpenPauseMenu();
+		TestTrue(TEXT("ui_click pause_quit"), Click(TEXT("pause_quit")));
+		TestTrue(TEXT("pause_quit marked WasQuitRequested"), Setup.GM->WasQuitRequested());
+		TestTrue(TEXT("ui_click return_to_title"), Click(TEXT("return_to_title")));
+		TestTrue(TEXT("ui_click title_quit"), Click(TEXT("title_quit")));
+		TestFalse(TEXT("Unknown ui_click target returns false"), Click(TEXT("nonexistent_btn")));
+	}
+
+	UMurimUserSettings::ClearPlaytestIniOverrideForTest();
+	IFileManager::Get().Delete(*TempIni, false, true);
+	return !HasAnyErrors();
 }
 #endif
+
+// T-ENG-11 / T-ENG-18: SettingsModal UMG delegate callbacks + UMurimUIStyleHelper fallback & style builders.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimSettingsDelegatesAndStyleHelperTest,
+                                 "MurimGame.UI.SettingsModalDelegatesAndStyleHelperFallbacks", GMurimUiTestFlags)
+
+bool FMurimSettingsDelegatesAndStyleHelperTest::RunTest(const FString& Parameters)
+{
+	FMurimScopedSettingsAndCvarGuard SettingsGuard;
+	const FString TempIni = FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("Automation"),
+	                                        FString::Printf(TEXT("UiDel_%s.ini"), *FGuid::NewGuid().ToString()));
+	FMurimUiTestRig Setup;
+	if (!TestTrue(TEXT("Settings delegates rig initialized"), Setup.Init()))
+	{
+		return false;
+	}
+
+	UMurimSettingsModalWidget* Modal = Setup.UI->GetSettingsModalWidget();
+	if (!TestNotNull(TEXT("SettingsModalWidget valid"), Modal) || !Modal->WidgetTree)
+	{
+		return false;
+	}
+	Modal->SetConfigIniOverride(TempIni);
+	Setup.GM->OpenSettingsModal(EMurimModalCaller::TitleScreen);
+	// Keep Slate widget alive so NativeConstruct() stays bound until test teardown.
+	const TSharedRef<SWidget> KeptModalWidget = Modal->TakeWidget();
+
+	// Tab button OnClicked delegates.
+	if (UButton* GraphicsTabBtn = Modal->GetTabGraphicsButtonRefs().Button)
+	{
+		GraphicsTabBtn->OnClicked.Broadcast();
+		TestEqual(TEXT("Graphics tab clicked"), static_cast<uint8>(Modal->GetActiveTab()),
+		          static_cast<uint8>(EMurimSettingsTab::Graphics));
+		TestEqual(TEXT("Active tab control state Selected"),
+		          static_cast<uint8>(Modal->GetTabControlState(EMurimSettingsTab::Graphics)),
+		          static_cast<uint8>(EMurimControlState::Selected));
+		TestEqual(TEXT("Inactive tab control state Idle"),
+		          static_cast<uint8>(Modal->GetTabControlState(EMurimSettingsTab::Display)),
+		          static_cast<uint8>(EMurimControlState::Idle));
+	}
+	if (UButton* CamTabBtn = Modal->GetTabCameraButtonRefs().Button)
+	{
+		CamTabBtn->OnClicked.Broadcast();
+		TestEqual(TEXT("Camera tab clicked"), static_cast<uint8>(Modal->GetActiveTab()),
+		          static_cast<uint8>(EMurimSettingsTab::Camera));
+	}
+	if (UButton* CtrlTabBtn = Modal->GetTabControlsButtonRefs().Button)
+	{
+		CtrlTabBtn->OnClicked.Broadcast();
+		TestEqual(TEXT("Controls tab clicked"), static_cast<uint8>(Modal->GetActiveTab()),
+		          static_cast<uint8>(EMurimSettingsTab::ControlsReference));
+	}
+	if (UButton* DispTabBtn = Modal->GetTabDisplayButtonRefs().Button)
+	{
+		DispTabBtn->OnClicked.Broadcast();
+		TestEqual(TEXT("Display tab clicked"), static_cast<uint8>(Modal->GetActiveTab()),
+		          static_cast<uint8>(EMurimSettingsTab::Display));
+	}
+
+	// Display & Graphics delegates: ComboBox OnSelectionChanged, OnGenerateWidgetEvent, CheckBox, Sliders.
+	if (UComboBoxString* WinCombo = Cast<UComboBoxString>(Modal->GetWindowModeWidget()))
+	{
+		WinCombo->OnSelectionChanged.Broadcast(TEXT("Windowed"), ESelectInfo::OnMouseClick);
+		TestEqual(TEXT("Resolution control state Idle in Windowed"),
+		          static_cast<uint8>(Modal->GetResolutionControlState()), static_cast<uint8>(EMurimControlState::Idle));
+		WinCombo->OnSelectionChanged.Broadcast(TEXT("Fullscreen"), ESelectInfo::OnMouseClick);
+		WinCombo->OnSelectionChanged.Broadcast(TEXT("Borderless Windowed"), ESelectInfo::OnMouseClick);
+		TestEqual(TEXT("Resolution control state Disabled in Borderless"),
+		          static_cast<uint8>(Modal->GetResolutionControlState()),
+		          static_cast<uint8>(EMurimControlState::Disabled));
+		if (WinCombo->OnGenerateWidgetEvent.IsBound())
+		{
+			UWidget* GenItem = WinCombo->OnGenerateWidgetEvent.Execute(TEXT("1920 x 1080"));
+			const UTextBlock* GenText = Cast<UTextBlock>(GenItem);
+			TestTrue(TEXT("HandleGenerateDropdownItem returns styled UTextBlock"),
+			         GenText && GenText->GetText().ToString() == TEXT("1920 x 1080"));
+		}
+	}
+	if (UComboBoxString* ResCombo = Cast<UComboBoxString>(Modal->WidgetTree->FindWidget(TEXT("ResolutionCombo"))))
+	{
+		ResCombo->OnSelectionChanged.Broadcast(TEXT("1600 x 900"), ESelectInfo::OnMouseClick);
+	}
+	if (UCheckBox* VSyncBox = Cast<UCheckBox>(Modal->GetVSyncWidget()))
+	{
+		VSyncBox->OnCheckStateChanged.Broadcast(false);
+		TestEqual(TEXT("VSync status readout OFF"), Modal->GetVSyncStatusText(), FString(TEXT("OFF")));
+		TestEqual(TEXT("Apply control state Idle when dirty"), static_cast<uint8>(Modal->GetApplyControlState()),
+		          static_cast<uint8>(EMurimControlState::Idle));
+		VSyncBox->OnCheckStateChanged.Broadcast(true);
+		TestEqual(TEXT("VSync status readout ON"), Modal->GetVSyncStatusText(), FString(TEXT("ON")));
+	}
+	if (UComboBoxString* PresetCombo = Cast<UComboBoxString>(Modal->WidgetTree->FindWidget(TEXT("QualityPresetCombo"))))
+	{
+		PresetCombo->OnSelectionChanged.Broadcast(TEXT("Low"), ESelectInfo::OnMouseClick);
+		PresetCombo->OnSelectionChanged.Broadcast(TEXT("Medium"), ESelectInfo::OnMouseClick);
+		PresetCombo->OnSelectionChanged.Broadcast(TEXT("Epic"), ESelectInfo::OnMouseClick);
+		PresetCombo->OnSelectionChanged.Broadcast(TEXT("Cinematic"), ESelectInfo::OnMouseClick);
+		PresetCombo->OnSelectionChanged.Broadcast(TEXT("High"), ESelectInfo::OnMouseClick);
+	}
+	if (UComboBoxString* UpscalerCombo =
+	        Cast<UComboBoxString>(Modal->WidgetTree->FindWidget(TEXT("UpscalerModeCombo"))))
+	{
+		UpscalerCombo->OnSelectionChanged.Broadcast(TEXT("TSR"), ESelectInfo::OnMouseClick);
+	}
+	Modal->SetPendingUpscalerMode(EMurimUpscalerMode::DLAA);
+	const bool bDlaaSupported = UMurimUserSettings::IsUpscalerModeSupported(EMurimUpscalerMode::DLAA);
+	TestEqual(TEXT("RenderScale disabled when DLAA supported, else falls back to TSR"),
+	          Modal->IsRenderScaleSliderEnabled(), !bDlaaSupported);
+	TestFalse(TEXT("Static RenderScaleSliderEnabled is false for DLAA"),
+	          UMurimUserSettings::IsRenderScaleSliderEnabled(EMurimUpscalerMode::DLAA));
+	Modal->SetPendingUpscalerMode(EMurimUpscalerMode::TSR);
+	TestTrue(TEXT("RenderScale enabled for TSR"), Modal->IsRenderScaleSliderEnabled());
+
+	if (USlider* ScaleSlider = Cast<USlider>(Modal->WidgetTree->FindWidget(TEXT("RenderScaleRow_Slider"))))
+	{
+		ScaleSlider->OnValueChanged.Broadcast(80.0f);
+		TestEqual(TEXT("RenderScale readout 80%"), Modal->GetRenderScaleReadoutText(), FString(TEXT("80%")));
+	}
+	if (USlider* SharpSlider = Cast<USlider>(Modal->WidgetTree->FindWidget(TEXT("SharpnessRow_Slider"))))
+	{
+		SharpSlider->OnValueChanged.Broadcast(0.65f);
+		TestEqual(TEXT("Sharpness readout 0.65"), Modal->GetSharpnessReadoutText(), FString(TEXT("0.65")));
+	}
+
+	// Camera & Hero delegates.
+	if (USlider* SensSlider = Cast<USlider>(Modal->WidgetTree->FindWidget(TEXT("SensitivityRow_Slider"))))
+	{
+		SensSlider->OnValueChanged.Broadcast(1.50f);
+		TestEqual(TEXT("Sensitivity readout 1.50"), Modal->GetSensitivityReadoutText(), FString(TEXT("1.50")));
+	}
+	if (UCheckBox* InvBox = Cast<UCheckBox>(Modal->GetInvertLookYWidget()))
+	{
+		InvBox->OnCheckStateChanged.Broadcast(true);
+		TestEqual(TEXT("InvertLookY status ON"), Modal->GetInvertLookYStatusText(), FString(TEXT("ON")));
+		InvBox->OnCheckStateChanged.Broadcast(false);
+		TestEqual(TEXT("InvertLookY status OFF"), Modal->GetInvertLookYStatusText(), FString(TEXT("OFF")));
+	}
+	if (USlider* SpeedSlider = Cast<USlider>(Modal->GetBaseFlightSpeedWidget()))
+	{
+		SpeedSlider->OnValueChanged.Broadcast(950.0f);
+		TestEqual(TEXT("BaseFlightSpeed readout 950 cm/s"), Modal->GetBaseFlightSpeedReadoutText(),
+		          FString(TEXT("950 cm/s")));
+	}
+	const TArray<const UWidget*> HeroWidgets = Modal->GetHeroSettingWidgets();
+	for (const UWidget* HeroW : HeroWidgets)
+	{
+		if (USlider* Slider = const_cast<USlider*>(Cast<USlider>(HeroW)))
+		{
+			Slider->OnValueChanged.Broadcast(Slider->GetMinValue());
+		}
+		else if (UCheckBox* Check = const_cast<UCheckBox*>(Cast<UCheckBox>(HeroW)))
+		{
+			Check->OnCheckStateChanged.Broadcast(true);
+			Check->OnCheckStateChanged.Broadcast(false);
+		}
+	}
+	TestNotNull(TEXT("Settings divider sizer exists"), Modal->GetDividerSizeBox());
+	Modal->ClickBack();
+	TestEqual(TEXT("ClickBack returned to TitleScreen"), static_cast<uint8>(Setup.GM->GetSessionState()),
+	          static_cast<uint8>(EMurimGameSessionState::TitleScreen));
+
+	// UMurimUIStyleHelper negative LoadThemeConfig fallbacks, brush builders, and 6x5 IsStateApplicable matrix.
+	UMurimUIStyleHelper* Helper = NewObject<UMurimUIStyleHelper>();
+	const FString BadThemePath = FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("Automation"),
+	                                             FString::Printf(TEXT("BadTheme_%s.json"), *FGuid::NewGuid().ToString()));
+	TestFalse(TEXT("Missing theme file falls back cleanly"), Helper->LoadThemeConfig(BadThemePath));
+	TestFalse(TEXT("DidLoadFromDisk false on missing theme"), Helper->DidLoadFromDisk());
+
+	FFileHelper::SaveStringToFile(TEXT("{\"schemaVersion\":99}"), *BadThemePath);
+	TestFalse(TEXT("Wrong schemaVersion theme falls back cleanly"), Helper->LoadThemeConfig(BadThemePath));
+
+	FFileHelper::SaveStringToFile(TEXT("{\"schemaVersion\":1,\"palette\":{\"panelSlateHex\":\"BAD\"}}"), *BadThemePath);
+	TestFalse(TEXT("Malformed palette theme falls back cleanly"), Helper->LoadThemeConfig(BadThemePath));
+	IFileManager::Get().Delete(*BadThemePath, false, true);
+
+	// Fallback brushes on missing texture paths.
+	const FSlateBrush FallbackNine = Helper->MakeNineSliceBrush(
+	    TEXT("/Game/UI/Textures/DoesNotExist_9Slice"), FMargin(0.1f), FLinearColor::Black, FLinearColor::White, 2.0f);
+	TestEqual(TEXT("Missing 9-slice falls back to RoundedBox"), static_cast<uint8>(FallbackNine.DrawAs),
+	          static_cast<uint8>(ESlateBrushDrawType::RoundedBox));
+	const FSlateBrush FallbackImg =
+	    Helper->MakeImageBrush(TEXT("/Game/UI/Textures/DoesNotExist_Img"), FVector2D(32.0, 32.0), FLinearColor::White);
+	TestEqual(TEXT("Missing image falls back to RoundedBox"), static_cast<uint8>(FallbackImg.DrawAs),
+	          static_cast<uint8>(ESlateBrushDrawType::RoundedBox));
+	TestTrue(TEXT("Display font clamped size >= 10"), Helper->BuildDisplayFontInfo(4).Size >= 10.0f);
+	TestTrue(TEXT("Body font clamped size <= 48"), Helper->BuildBodyFontInfo(99).Size <= 48.0f);
+
+	// IsStateApplicable across all 6 control types x 5 states.
+	for (int32 TypeIdx = 0; TypeIdx < 6; ++TypeIdx)
+	{
+		const EMurimControlType CtrlType = static_cast<EMurimControlType>(TypeIdx);
+		TestTrue(TEXT("Idle always applicable"),
+		         UMurimUIStyleHelper::IsStateApplicable(CtrlType, EMurimControlState::Idle));
+		TestTrue(TEXT("Hover always applicable"),
+		         UMurimUIStyleHelper::IsStateApplicable(CtrlType, EMurimControlState::Hover));
+		TestTrue(TEXT("Pressed always applicable"),
+		         UMurimUIStyleHelper::IsStateApplicable(CtrlType, EMurimControlState::Pressed));
+	}
+	TestFalse(TEXT("Slider has no Selected state"),
+	          UMurimUIStyleHelper::IsStateApplicable(EMurimControlType::Slider, EMurimControlState::Selected));
+	TestFalse(TEXT("TabButton has no Disabled state"),
+	          UMurimUIStyleHelper::IsStateApplicable(EMurimControlType::TabButton, EMurimControlState::Disabled));
+	TestTrue(TEXT("ActionButton has Disabled state"),
+	         UMurimUIStyleHelper::IsStateApplicable(EMurimControlType::ActionButton, EMurimControlState::Disabled));
+
+	if (GConfig)
+	{
+		GConfig->UnloadFile(TempIni);
+	}
+	IFileManager::Get().Delete(*TempIni, false, true);
+	return !HasAnyErrors();
+}
+
+// T-ENG-07 / T-ENG-11: HudBar 4x4x4 display matrix, PassTime all presets, Cursor, Title/Pause, and BaseWidget mouse events.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimUiWidgetsMatrixAndEventsTest,
+                                 "MurimGame.UI.HudMatrixPassTimeCursorAndBaseWidgetEvents", GMurimUiTestFlags)
+
+bool FMurimUiWidgetsMatrixAndEventsTest::RunTest(const FString& Parameters)
+{
+	FMurimUiTestRig Setup;
+	if (!TestTrue(TEXT("Widgets matrix rig initialized"), Setup.Init()))
+	{
+		return false;
+	}
+	Setup.GM->StartNewSession();
+
+	UMurimHudBarWidget* Hud = Setup.UI->GetHudBarWidget();
+	UMurimPassTimeModalWidget* PassTime = Setup.UI->GetPassTimeModalWidget();
+	UMurimCursorWidget* Cursor = Setup.UI->GetCursorWidget();
+	UMurimTitleScreenWidget* Title = Setup.UI->GetTitleScreenWidget();
+	UMurimPauseMenuWidget* PauseMenu = Setup.UI->GetPauseMenuWidget();
+	UMurimReticlePromptWidget* Reticle = Setup.UI->GetReticlePromptWidget();
+	if (!TestNotNull(TEXT("Hud valid"), Hud) || !TestNotNull(TEXT("PassTime valid"), PassTime) ||
+	    !TestNotNull(TEXT("Cursor valid"), Cursor) || !TestNotNull(TEXT("Title valid"), Title) ||
+	    !TestNotNull(TEXT("PauseMenu valid"), PauseMenu) || !TestNotNull(TEXT("Reticle valid"), Reticle))
+	{
+		return false;
+	}
+
+#if !UE_BUILD_SHIPPING
+	// 1. HudBar 4 seasons x 4 weather states x 4 day phases.
+	const EMurimSeason Seasons[4] = {EMurimSeason::Spring, EMurimSeason::Summer, EMurimSeason::Autumn,
+	                                 EMurimSeason::Winter};
+	const EMurimWeatherState Weathers[4] = {EMurimWeatherState::Clear, EMurimWeatherState::OvercastMist,
+	                                        EMurimWeatherState::Rain, EMurimWeatherState::Snow};
+	const TCHAR* WeatherLabels[4] = {TEXT("Clear"), TEXT("Overcast / Valley Mist"), TEXT("Rain"), TEXT("Snow")};
+	const int32 PhaseTicks[4] = {10800, 21600, 34200, 39600};
+	for (int32 S = 0; S < 4; ++S)
+	{
+		for (int32 W = 0; W < 4; ++W)
+		{
+			Setup.TW->ForceClockState(2, Seasons[S], S + 1, PhaseTicks[W]);
+			Setup.TW->ForceWeather(Weathers[W], true);
+			Hud->RefreshFromTimeWeather();
+			// Cross-season guard: non-winter rejects Snow (-> Clear), winter rejects Rain (-> Overcast / Valley Mist).
+			const TCHAR* ExpectedLabel = (S != 3 && W == 3)   ? WeatherLabels[0]
+			                             : (S == 3 && W == 2) ? WeatherLabels[1]
+			                                                  : WeatherLabels[W];
+			TestEqual(TEXT("HudBar weather label matches"), Hud->GetWeatherText(), FString(ExpectedLabel));
+			TestFalse(TEXT("HudBar season icon path non-empty"), Hud->GetSeasonIconPath().IsEmpty());
+			TestFalse(TEXT("HudBar weather icon path non-empty"), Hud->GetWeatherIconPath().IsEmpty());
+		}
+	}
+	TestEqual(TEXT("HudBar GetYearText"), Hud->GetYearText(), FString(TEXT("Year 2")));
+	TestEqual(TEXT("HudBar GetDayText"), Hud->GetDayText(), FString(TEXT("Day 4")));
+	TestTrue(TEXT("HudBar padding positive"), Hud->GetHudBarPadding().Left > 0.0f);
+#endif
+
+	// 2. PassTime modal: all preset handlers, custom hours increment/decrement, readouts, cancel & confirm.
+	Setup.GM->OpenPassTimeModal();
+	const TSharedRef<SWidget> KeptPassTimeWidget = PassTime->TakeWidget();
+	PassTime->HandleNextDawn();
+	TestEqual(TEXT("Selected NextDawn"), static_cast<uint8>(PassTime->GetSelectedPreset()),
+	          static_cast<uint8>(EMurimPassTimePreset::NextDawn));
+	PassTime->HandleNextDay();
+	TestEqual(TEXT("Selected NextDay"), static_cast<uint8>(PassTime->GetSelectedPreset()),
+	          static_cast<uint8>(EMurimPassTimePreset::NextDay));
+	PassTime->HandleNextDusk();
+	TestEqual(TEXT("Selected NextDusk"), static_cast<uint8>(PassTime->GetSelectedPreset()),
+	          static_cast<uint8>(EMurimPassTimePreset::NextDusk));
+	PassTime->HandleNextNight();
+	TestEqual(TEXT("Selected NextNight"), static_cast<uint8>(PassTime->GetSelectedPreset()),
+	          static_cast<uint8>(EMurimPassTimePreset::NextNight));
+	PassTime->HandlePlusOneDay();
+	TestEqual(TEXT("Selected PlusOneDay"), static_cast<uint8>(PassTime->GetSelectedPreset()),
+	          static_cast<uint8>(EMurimPassTimePreset::PlusOneDay));
+	PassTime->HandleNextSeason();
+	TestEqual(TEXT("Selected NextSeason"), static_cast<uint8>(PassTime->GetSelectedPreset()),
+	          static_cast<uint8>(EMurimPassTimePreset::NextSeason));
+	PassTime->HandleSelectCustomHours();
+	PassTime->HandleIncreaseHours();
+	const int32 AfterInc = PassTime->GetSelectedCustomHours();
+	PassTime->HandleDecreaseHours();
+	TestEqual(TEXT("Decrease hours decrements by 1"), PassTime->GetSelectedCustomHours(), FMath::Max(1, AfterInc - 1));
+	PassTime->SelectCustomHours(0);
+	TestEqual(TEXT("Custom hours clamp >= 1"), PassTime->GetSelectedCustomHours(), 1);
+	TestFalse(TEXT("PassTime current readout populated"), PassTime->GetCurrentReadoutText().IsEmpty());
+	TestTrue(TEXT("PassTime preview readout starts with Advances to:"),
+	         PassTime->GetPreviewReadoutText().StartsWith(TEXT("Advances to:")));
+	for (int32 PIdx = 0; PIdx <= static_cast<int32>(EMurimPassTimePreset::NextSeason); ++PIdx)
+	{
+		const FMurimInkButtonRefs& Refs = PassTime->GetPresetButtonRefs(static_cast<EMurimPassTimePreset>(PIdx));
+		TestNotNull(TEXT("Preset button refs valid"), Refs.Button.Get());
+	}
+	PassTime->ClickCancel();
+	TestEqual(TEXT("Cancel returns to LiveCity"), static_cast<uint8>(Setup.GM->GetSessionState()),
+	          static_cast<uint8>(EMurimGameSessionState::LiveCity));
+
+	// 3. CursorWidget & TitleScreen / PauseMenu accessors.
+	Cursor->BindToPlayerController(Setup.PC);
+	Cursor->SetCursorState(EMurimCursorVisualState::Default);
+	TestEqual(TEXT("Cursor state Default"), static_cast<uint8>(Cursor->GetCursorState()),
+	          static_cast<uint8>(EMurimCursorVisualState::Default));
+	TestTrue(TEXT("Cursor hotspot positive"), Cursor->GetCurrentHotspotNormalized().X > 0.0);
+	TestFalse(TEXT("Cursor texture path non-empty"), Cursor->GetCurrentTexturePath().IsEmpty());
+
+	Title->SetLoadingCover(true);
+	Title->SetLoadingCover(false);
+	TestFalse(TEXT("Title wordmark text non-empty"), Title->GetWordmarkTitleText().IsEmpty());
+	TestTrue(TEXT("Title coverage fraction < 0.35"), Title->GetOverlayCoverageFraction() < 0.35f);
+	TestNotNull(TEXT("Title divider sizer valid"), Title->GetDividerSizeBox());
+	TestNotNull(TEXT("PauseMenu divider sizer valid"), PauseMenu->GetDividerSizeBox());
+
+	// 4. UMurimBaseWidget simulated mouse events: modal consumes clicks & wheel; non-consuming HUD passes through.
+	const FPointerEvent DummyMouse;
+	TestTrue(TEXT("Modal consumes simulated MouseDown"), PassTime->HandleSimulatedMouseDown(DummyMouse).IsEventHandled());
+	TestTrue(TEXT("Modal consumes simulated MouseWheel"),
+	         PassTime->HandleSimulatedMouseWheel(DummyMouse).IsEventHandled());
+	PassTime->HandleSimulatedMouseEnter(DummyMouse);
+	PassTime->HandleSimulatedMouseLeave(DummyMouse);
+
+	TestFalse(TEXT("HUD badge passes through simulated MouseDown"),
+	          Hud->HandleSimulatedMouseDown(DummyMouse).IsEventHandled());
+	TestFalse(TEXT("HUD badge passes through simulated MouseWheel"),
+	          Hud->HandleSimulatedMouseWheel(DummyMouse).IsEventHandled());
+	Hud->HandleSimulatedMouseEnter(DummyMouse);
+	Hud->HandleSimulatedMouseLeave(DummyMouse);
+
+	// 5. Reticle targeted vs animating vs cleared.
+	FMurimDoorTargetInfo AnimDoor;
+	AnimDoor.bHasTarget = true;
+	AnimDoor.DoorId = TEXT("Door_Anim");
+	AnimDoor.bIsAnimating = true;
+	AnimDoor.PromptVerb = TEXT("Close Door");
+	Reticle->SetDoorTargetInfo(AnimDoor);
+	TestTrue(TEXT("Reticle reports active door target"), Reticle->HasActiveDoorTarget());
+	Reticle->SetDoorTargetInfo(FMurimDoorTargetInfo{});
+	TestFalse(TEXT("Reticle clears door target"), Reticle->HasActiveDoorTarget());
+
+	return !HasAnyErrors();
+}

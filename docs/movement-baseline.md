@@ -1,12 +1,22 @@
 # Movement baseline
 
-**Drawn from Phantom Blade Zero** · 26 December 2026 · Proposed, awaiting owner approval · [Flight baseline](flight-baseline.md) · [Camera baseline](camera-baseline.md) · [Starting values](#starting-values-for-murim) · [Checks](#checks) · [Decisions needed](#decisions-for-the-owner) · [Evidence](#evidence-and-limits)
+**Target baseline** · Drawn from *Phantom Blade Zero* · 26 December 2026 · Standing feel adoption and remaining decisions proposed, awaiting owner approval; v0.3.0 on-foot trials implemented under [DEC-173](decisions.md#playable-hero) · [Target and current baselines](decisions.md#target-and-current-baselines) · [Current baseline](#current-baseline) · [Flight baseline](flight-baseline.md) · [Camera baseline](camera-baseline.md) · [Starting values](#starting-values-for-murim) · [Checks](#checks) · [Decisions needed](#decisions-for-the-owner) · [Evidence](#evidence-and-limits)
 
-Use this file to brief hero movement for v0.3.0 (on foot), v0.4.0 (*qinggong*) and v0.6.0 (combat). It records what *Phantom Blade Zero* (PBZ) does, what Murim should keep, and a first set of values to try.
+Use this file as the **target baseline** for hero movement in v0.3.0 (on foot), v0.4.0 (*qinggong*) and v0.6.0 (combat). It records what *Phantom Blade Zero* (PBZ) does, what Murim should keep, and a first set of values to try, alongside the verified [current baseline](#current-baseline) built so far. Follow [Target and current baselines](decisions.md#target-and-current-baselines) to keep aspirational goals separate from the non-regression floor.
 
 **Take the response and the weight. Leave the traversal.** Reviewers praise how quickly PBZ moves from an attack into a guard or dodge. In the one sprint we could measure, the feet stay planted and the stop finishes with the body. Reviewers also describe an acrobat halted by small rocks, invisible walls and marked climbing spots. Murim promises roofs, courts and rooms that all work, so its movement has to follow general rules.
 
-**What binds.** Current rules win over everything here. [Art direction](art-direction.md#10-combat-traversal-and-motion) already requires a visible weight shift, a planted foot, a clear recovery and control through the exchange. The [character standard](character-model-standard.md#production-review) rejects foot slide. The numbers below are trials, in the same way that [DEC-167](decisions.md#visual-production-contract) treats proposed visual targets. Each becomes a requirement only when a [paired version spec](decisions.md#standing-rules) adopts it.
+**What binds.** Current rules win over everything here. [Art direction](art-direction.md#10-combat-traversal-and-motion) already requires a visible weight shift, a planted foot, a clear recovery and control through the exchange. The [character standard](character-model-standard.md#production-review) rejects foot slide. The numbers below are trials, in the same way that [DEC-167](decisions.md#visual-production-contract) treats proposed visual targets. Each becomes a requirement only when a [paired version spec](decisions.md#standing-rules) adopts it. Under [DEC-173](decisions.md#playable-hero), the [v0.3.0 spec](specs/v0.3.0.md) adopts the v0.3.0 on-foot numbers as trials for its own checks while leaving standing PBZ-feel adoption and the remaining [owner decisions](#decisions-for-the-owner) open.
+
+## Current baseline
+
+**v0.3.0 · On foot (current editor-verified non-regression floor; trial status, unpacked).** Implemented under [DEC-173](decisions.md#playable-hero) and specified in the [v0.3.0 product spec](specs/v0.3.0.md) and [technical spec](specs/v0.3.0-technical-spec.md), using `Content/Data/HeroMovement.json` and `Content/Data/HeroAnimation.json` (27 clips).
+
+- **Verified working state:** 1.68 m Hua Yan (`34 cm` capsule radius, `90 cm` half-height); walk, jog and sprint at `1.4`, `3.8` and `5.9 m/s` (`1.9`, `3.0` and `3.75 steps/s`); starts in `0.20`, `0.25` and `0.38 s`; planted stops without a braking skid in `0.18`, `0.20` and `0.25 s`; `0.3 s` gait change; `0.65 s` sprint reversal pivot (`≥120°`; `0.47 s` for jog reversal); `0.45 m` step-up (`48°` walkable slope); `1`, `2` and `3`-tread stairs (`2.0`, `3.0` and `3.75 steps/s`); `0.55 m` / `0.67 s` jump (`0.15 s` buffer, `0.10 s` coyote, `0.16 s` non-locking landing); `3.5 m` hero-traced doors with waiting leaves (`EC-3`); furniture steering (`EC-2`); ledge step-back (`EC-7`); water rescue to last safe ground (`EC-4`); separate `IMC_Hero` keybinds (`Q` swaps shoulder, `Home` returns to start; keys fixed).
+- **Verification:** All 155/155 headless automated `Murim` tests passed (including `T-CORE-21`–`T-CORE-26`, `T-ENG-36`–`T-ENG-41` and `T-ENG-47`–`T-ENG-55`), and Round 2–3 [PROC-004 editor captures](reviews/v0.3.0/README.md) (Round 3 on changed views only) received "Accept with notes" from both the Designer and the independent Art Reviewer on Epic and Low.
+- **Known limits:** **No packaged Win64 build exists yet**, no current visual baseline is locked, and every number stays a [DEC-167](decisions.md#visual-production-contract) trial. In Round 2 the Designer provisionally marked movement as a whole behind the target (no PBZ movement clip is listed in the character standard yet). An occasional 1–2 frame early foot lift appears when sprinting up stairs; 1 of 8 jog jumps slips `3.2 cm` at push-off at 120 fps (`3 cm` limit); keys cannot be rebound yet.
+
+**v0.4.0 (*qinggong*) and v0.6.0 (combat).** **No in-engine current baseline exists yet.** The sections below for those milestones remain target baseline proposals and trial values.
 
 ## What Phantom Blade Zero does
 
@@ -70,7 +80,7 @@ S-GAME credits the smoothness to [cutting recovery short and recording several v
 
 ## Starting values for Murim
 
-Values assume a hero 1.68 m tall, the height of [Hua Yan](../ArtSource/ART_README.md). She is a scale reference only and is not yet in the project. Scale speeds and distances by height for another hero. **PBZ** means the value follows evidence above. **Murim** means we chose it to fit this world and PBZ says nothing useful.
+Values assume a hero 1.68 m tall, the height of [Hua Yan](../ArtSource/ART_README.md), who is now the playable v0.3.0 hero under [DEC-173](decisions.md#playable-hero). Scale speeds and distances by height for another hero. **PBZ** means the value follows evidence above. **Murim** means we chose it to fit this world and PBZ says nothing useful.
 
 ### v0.3.0 · On foot
 
@@ -139,25 +149,27 @@ Rooms limit all of this. An ordinary room is about 4 m on its short side, so one
 
 ## Controls
 
-Murim uses [mouse and keyboard only](vision.md#out-of-scope--deferred) for now. PBZ's layout is a useful reference because action players will already know it. The inspection camera currently holds several of the same keys, so give the hero a separate input context.
+Murim uses [mouse and keyboard only](vision.md#out-of-scope--deferred) for now. PBZ's layout is a useful reference because action players will already know it. In v0.3.0, the hero uses a separate input context (`IMC_Hero`) alongside the inspection camera (`IMC_LiveCity`), with F9 switching between them in development builds.
 
-| Action | PBZ default | Murim today | Suggestion |
-|---|---|---|---|
-| Move, look | WASD, mouse | Same, as flight | Keep |
-| Sprint | Hold Left Shift | Shift multiplies flight speed | Shift, with a hold or toggle setting |
-| Evade | Tap Left Shift | None | Decide at v0.6.0. Sharing the key means either a delay to tell tap from hold, or a step before every sprint |
-| Walk | Left Alt toggle | Alt slows flight | Alt toggle |
-| Jump, *qinggong* | Space | Fly up | Space |
-| Crouch | C | Fly down | C, if stealth is in scope |
-| Interact | E | E, doors | Keep |
-| Light, heavy, guard | Left mouse, F, right mouse | None | Free to use |
-| Lock on | Middle mouse | None | Middle mouse |
+| Action | PBZ default | v0.3.0 (`IMC_Hero`) | Inspection (`IMC_LiveCity`) | Target / notes |
+|---|---|---|---|---|
+| Move, look | WASD, mouse | WASD, mouse | WASD, mouse (flight) | Keep |
+| Sprint | Hold Left Shift | Shift (hold or toggle setting) | Shift (multiplies flight speed) | Keep |
+| Evade | Tap Left Shift | None | None | Decide at v0.6.0. Sharing the key means either a delay to tell tap from hold, or a step before every sprint |
+| Walk | Left Alt toggle | Alt toggle (survives doors, stairs, jumps) | Alt (slows flight) | Keep |
+| Jump, *qinggong* | Space | Space (ground jump) | Space (fly up) | Extend to *qinggong* at v0.4.0 |
+| Crouch | C | None | C (fly down) | C, if stealth is in scope |
+| Interact | E | E (hero-traced doors) | E (doors) | Keep |
+| Swap shoulder | None | Q | None | Implemented in v0.3.0 |
+| Return to start | None | Home | Home | Implemented in v0.3.0 |
+| Light, heavy, guard | Left mouse, F, right mouse | None | None | Free to use at v0.6.0 |
+| Lock on | Middle mouse | None | None | Middle mouse at v0.6.0 |
 
-PBZ lets players rebind most keys but locks WASD. Murim's keys are fixed today. See [decision 6](#decisions-for-the-owner).
+PBZ lets players rebind most keys but locks WASD. Murim's keys remain fixed in v0.3.0. See [decision 6](#decisions-for-the-owner).
 
 ## Checks
 
-Run each one scripted under [PROC-002](decisions.md#standing-rules) and give it a test ID in the version spec. Record the build, preset, time step, hero height and start pose. Test at fixed steps of 1/30, 1/60 and 1/120 s.
+Verify each check with deterministic automated tests under [PROC-002](decisions.md#standing-rules) and give it a test ID in the version spec; [DEC-171](decisions.md#automated-playtests-retired) retired automated packaged playtests as PR and release gates. For v0.3.0 on-foot movement, `T-CORE-21`–`T-CORE-26`, `T-ENG-36`–`T-ENG-41` and `T-ENG-47`–`T-ENG-55` enforce the current floor ([technical spec](specs/v0.3.0-technical-spec.md#test-plan)). Record the build, preset, time step, hero height and start pose. Test at fixed steps of 1/30, 1/60 and 1/120 s.
 
 | Check | Pass when |
 |---|---|
@@ -177,14 +189,14 @@ Mark evade and deflect as **DEFERRED** at v0.3.0 and name combat as the dependen
 
 ## Decisions for the owner
 
-1. **Does PBZ guide how Murim feels, or only how it looks?** Current rules adopt it for composition, light, material and silhouette. The older combat decision named other games. This file assumes feel as well, and needs your approval as a standing decision.
-2. **Which moves ship in v0.3.0?** The roadmap says "on foot". The retired roadmap listed walk, run, jump, stairs, doors, safe landings and rest spots. Recommended: walk, jog, sprint, stairs, doors and a small jump. Leave crouch until something uses stealth.
-3. **Who is the v0.3.0 hero, and where do the animations come from?** Hua Yan is not imported, the project skeleton does not exist yet and there are no gameplay clips. Nothing here can be tested until this is settled.
-4. **What happens at an edge?** v0.3.0 already has quays, terraces, open water and a map boundary. Recommended: the hero can fall, always lands or surfaces alive, and returns to the last safe ground from water.
-5. **How do doors work for a running hero?** They start shut and take 0.45–0.75 s to open with E. Recommended: E while running opens the door in time to pass without stopping.
-6. **Should players be able to rebind keys?** v0.2.0 fixed them. Recommended: yes, all of them, with hold and toggle for sprint.
-7. **May a sprint stop use one short skid?** PBZ's lasts about 0.25 H, or 0.4 m for our hero. The character standard rejects foot slide without exception. Recommended: allow it for the braking foot only.
-8. **Can an ordinary hero climb a waist-high wall before learning *qinggong*?** Recommended: yes, slowly and with hands. *Qinggong* then makes it fast.
+1. **Does PBZ guide how Murim feels, or only how it looks?** Current rules adopt it for composition, light, material and silhouette. The older combat decision named other games. This file assumes feel as well, and needs your approval as a standing decision. *(Open. [DEC-173](decisions.md#playable-hero) used these trial numbers to start v0.3.0 without adopting PBZ feel as a standing rule.)*
+2. **Which moves ship in v0.3.0?** The roadmap says "on foot". The retired roadmap listed walk, run, jump, stairs, doors, safe landings and rest spots. Recommended: walk, jog, sprint, stairs, doors and a small jump. Leave crouch until something uses stealth. *(Open. The recommended set minus crouch is implemented as a trial in v0.3.0.)*
+3. **Who is the v0.3.0 hero, and where do the animations come from?** *(Hero identity settled for v0.3.0 by [DEC-173](decisions.md#playable-hero): Hua Yan is the playable hero, with her game rig and 27 locomotion clips imported under `/Game/Characters/HuaYan`. Finished animation and visual approval remain open.)*
+4. **What happens at an edge?** v0.3.0 already has quays, terraces, open water and a map boundary. Recommended: the hero can fall, always lands or surfaces alive, and returns to the last safe ground from water. *(Open. Implemented as a trial in v0.3.0 with ledge step-back, `EC-7`, and water rescue, `EC-4`.)*
+5. **How do doors work for a running hero?** They start shut and take 0.45–0.75 s to open with E. Recommended: E while running opens the door in time to pass without stopping. *(Open. Implemented as a trial in v0.3.0 with `3.5 m` hero-traced reach and waiting leaves, `EC-3`.)*
+6. **Should players be able to rebind keys?** v0.2.0 fixed them. Recommended: yes, all of them, with hold and toggle for sprint. *(Open; key rebinding is not built in v0.3.0, while sprint hold/toggle is.)*
+7. **May a sprint stop use one short skid?** PBZ's lasts about 0.25 H, or 0.4 m for our hero. The character standard rejects foot slide without exception. Recommended: allow it for the braking foot only. *(Open; built without a braking skid in v0.3.0 pending decision.)*
+8. **Can an ordinary hero climb a waist-high wall before learning *qinggong*?** Recommended: yes, slowly and with hands. *Qinggong* then makes it fast. *(Open; not built in v0.3.0.)*
 
 ## Evidence and limits
 

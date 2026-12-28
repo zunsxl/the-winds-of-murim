@@ -104,7 +104,7 @@ void AMurimPlayerController::BeginPlay()
 	if (FSlateApplication::IsInitialized())
 	{
 		FSlateApplication::Get().OnApplicationActivationStateChanged().AddUObject(
-		    this, &AMurimPlayerController::HandleApplicationActivationChanged);
+		    this, &AMurimPlayerController::HandleOsApplicationActivationChanged);
 	}
 	FViewport::ViewportResizedEvent.AddUObject(this, &AMurimPlayerController::HandleViewportResized);
 }
@@ -351,7 +351,8 @@ void AMurimPlayerController::SetInputModeState(EMurimGameSessionState NewState)
 	SetShowMouseCursor(!bLive);
 	if (GetLocalPlayer())
 	{
-		if (bLive)
+		const bool bOffscreen = FSlateApplication::IsInitialized() && FSlateApplication::Get().IsRenderingOffScreen();
+		if (bLive && !bOffscreen)
 		{
 			FInputModeGameOnly GameOnly;
 			SetInputMode(GameOnly);
@@ -412,6 +413,22 @@ void AMurimPlayerController::SimulateApplicationFocusChanged(bool bIsFocused)
 {
 	HandleApplicationActivationChanged(bIsFocused);
 }
+
+bool AMurimPlayerController::ShouldIgnoreOsApplicationActivationChange(bool bIsFocused, bool bRenderingOffScreen)
+{
+	return !bIsFocused && bRenderingOffScreen;
+}
+
+#if !UE_BUILD_SHIPPING
+void AMurimPlayerController::SimulateOsApplicationFocusChangedForTest(bool bIsFocused, bool bRenderingOffScreen)
+{
+	if (ShouldIgnoreOsApplicationActivationChange(bIsFocused, bRenderingOffScreen))
+	{
+		return;
+	}
+	HandleApplicationActivationChanged(bIsFocused);
+}
+#endif
 
 void AMurimPlayerController::InjectSyntheticKeyAxis(int32 Forward, int32 Right, int32 Up, bool bShift, bool bAlt)
 {
@@ -584,6 +601,17 @@ void AMurimPlayerController::TickGhostCamera(float DeltaTime)
 	PendingWheelSteps = 0.0;
 
 	GhostCamera->StepCamera(DeltaTime, CamInput);
+}
+
+void AMurimPlayerController::HandleOsApplicationActivationChanged(bool bIsFocused)
+{
+	const bool bRenderingOffScreen =
+	    FSlateApplication::IsInitialized() && FSlateApplication::Get().IsRenderingOffScreen();
+	if (ShouldIgnoreOsApplicationActivationChange(bIsFocused, bRenderingOffScreen))
+	{
+		return;
+	}
+	HandleApplicationActivationChanged(bIsFocused);
 }
 
 void AMurimPlayerController::HandleApplicationActivationChanged(bool bIsFocused)

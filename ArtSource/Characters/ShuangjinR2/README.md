@@ -1,16 +1,16 @@
 # Shuangjin residents and Hua Yan, second pass
 
-> **Work in progress, paused on 27 December 2026.** All 25 models are here, finished or not. **12 of the 24 residents are accepted, 12 are unfinished.** The three accepted last (01, 12, 20) each passed two independent blind reviews in Blender, the first nine none. 07 passed both reviews too and has one small point open. None is in the game and none of these builds has been tested in Unreal. The [first pass](../Shuangjin/README.md) stays the reference.
+> **Work in progress.** These 24 residents and Hua Yan are a separate art study. The [first pass](../Shuangjin/README.md) remains the pinned comparison cast. The nine residents accepted on 27 December supply the [raised floor](../../../docs/character-model-standard.md#raised-floor) of the current baseline. The [character baseline](../../../docs/character-baseline.md) measures the gap to the *Phantom Blade Zero* target. [Open approvals](#not-approved-yet) stay open.
 
-**Taking over? Start with the [hand-off](HANDOFF.md).**
+The [hand-off](HANDOFF.md) records each build and the scope of its reviews.
 
 ![All 24 residents, front](previews/cast.webp)
 
-This picture is older than the eight models below, which were built again in the refinement of 27 December. Upper row before it, lower row now:
+The eight pairs below document the first refinement on 27 December, with each earlier model above its revision.
 
-![Eight residents before and after the refinement](previews/refined.webp)
+![Eight residents before and after the first refinement](previews/refined.webp)
 
-The same residents and Hua Yan, better built: new skirts, coats, aprons, sashes and armour, hair cards, eyes and mouths that move, hands that hold, and a stance per trade. The [character baseline](../../../docs/character-baseline.md) says how good the finished ones are and what they still lack.
+The study covers clothing, hair, eyes, mouths, hands and work poses. The models remain outside the game.
 
 ## State of every person
 

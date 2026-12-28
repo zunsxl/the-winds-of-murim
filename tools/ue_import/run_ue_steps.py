@@ -331,6 +331,22 @@ def _city_completion(flags: Tuple[str, ...]) -> bytes:
     return b"[SJ10] Saved "
 
 
+def _windows_background_kwargs(*, piped: bool) -> Dict[str, int]:
+    if os.name != "nt":
+        return {}
+    flags = getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0)
+    interactive = False
+    if not piped:
+        for stream in (sys.stdout, sys.stderr):
+            try:
+                interactive = interactive or bool(stream and stream.isatty())
+            except (AttributeError, OSError, ValueError):
+                pass
+    if piped or not interactive:
+        flags |= getattr(subprocess, "CREATE_NO_WINDOW", 0)
+    return {"creationflags": flags} if flags else {}
+
+
 def _run_editor(
     cmd: List[str],
     env: Dict[str, str],
@@ -340,13 +356,21 @@ def _run_editor(
     chained_city: bool = False,
 ) -> int:
     if not city:
-        return subprocess.run(cmd, cwd=cwd, stdin=subprocess.DEVNULL, env=env, check=False).returncode
+        return subprocess.run(
+            cmd,
+            cwd=cwd,
+            stdin=subprocess.DEVNULL,
+            env=env,
+            check=False,
+            **_windows_background_kwargs(piped=False),
+        ).returncode
     # UE can exit with code 0 after a Python exception. Preserve the live log
     # while checking the actual child output, never a prior editor log on disk.
     marker = b"[UE-STEPS] SUCCESS:" if chained_city else _city_completion(city)
     complete = failed = False
     with subprocess.Popen(cmd, cwd=cwd, env=env, stdin=subprocess.DEVNULL,
-                          stdout=subprocess.PIPE, stderr=subprocess.STDOUT) as editor:
+                          stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                          **_windows_background_kwargs(piped=True)) as editor:
         assert editor.stdout is not None
         for line in editor.stdout:
             if hasattr(sys.stdout, "buffer"):

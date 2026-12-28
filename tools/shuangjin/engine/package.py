@@ -44,7 +44,13 @@ from compiled import stale  # noqa: E402
 from recover import check_still  # noqa: E402
 from run import ERROR_MARKS, LOGS, map_is_inspected, strip_editor_litter  # noqa: E402
 from views import select  # noqa: E402
-from tools.shuangjin.common.dcc import Lock, env_local, live_editors  # noqa: E402
+from tools.shuangjin.common.dcc import (  # noqa: E402
+    Lock,
+    background_creationflags,
+    env_local,
+    hidden_startupinfo,
+    live_editors,
+)
 
 NEEDED = ("Maps/L_ShuangjinCrossings", "Maps/L_ShuangjinCrossings_Detail", "Core/MPC_MurimWorldState",
           "Shuangjin/Engine/NS_CityRainPrecipitation", "Shuangjin/Textures/T_SJ_Shelter")
@@ -75,8 +81,17 @@ def run_logged(command, log_path, cwd, env=None) -> int:
         if live_editors():
             print("another editor is running, try again later")
             return 1
+        flags = background_creationflags(no_window=True)
+        run_kwargs = {"creationflags": flags} if flags else {}
+        is_visible_game = (
+            bool(command)
+            and str(command[0]).lower().endswith("thewindsofmurim.exe")
+            and "-RenderOffscreen" not in command
+        )
+        if not is_visible_game and (info := hidden_startupinfo()) is not None:
+            run_kwargs["startupinfo"] = info
         return subprocess.run(command, cwd=cwd, env=env, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT,
-                              check=False).returncode
+                              check=False, **run_kwargs).returncode
 
 
 def check_container(env, root):
@@ -84,8 +99,10 @@ def check_container(env, root):
     listing = ROOT / "Saved/Crossings/container.csv"
     listing.unlink(missing_ok=True)
     tool = Path(env["UE_ROOT"]) / "Engine/Binaries/Win64/UnrealPak.exe"
+    flags = background_creationflags(no_window=True)
+    run_kwargs = {"creationflags": flags} if flags else {}
     subprocess.run([str(tool), f"-ListContainer={root / (PAK + '.utoc')}", f"-csv={listing}"],
-                   stdin=subprocess.DEVNULL, capture_output=True, check=True)
+                   stdin=subprocess.DEVNULL, capture_output=True, check=True, **run_kwargs)
     packed = listing.read_text(encoding="utf-8", errors="replace").replace("\\", "/")
     gaps = [name for name in NEEDED if f"/Content/{name}." not in packed]
     if gaps or "/Content/Maps/L_Shuangjin." in packed:
@@ -393,10 +410,10 @@ def shots(views, conditions, preset, viewport=False) -> int:
         command = [str(exe), f"-PlaytestScript={page.relative_to(game).as_posix()}", "-ForceSeed=20260101",
                    f"-PlaytestRunId={run_id}", f"-MurimPlaytestIni=Saved/Playtest/{label}_{run_id}.ini",
                    "-Windowed", f"-ResX={width}",
-                   f"-ResY={height}", "-ForceRes", "-nosound", "-unattended", "-usefixedtimestep", "-fps=30",
-                   "-Deterministic", "-devlog", "-stdout", "-FullStdOutLogOutput"]
+                   f"-ResY={height}", "-ForceRes", "-nosound", "-nosplash", "-unattended", "-usefixedtimestep",
+                   "-fps=30", "-Deterministic", "-devlog", "-stdout", "-FullStdOutLogOutput"]
         if not viewport:
-            command.append("-RenderOffscreen")
+            command.extend(["-RenderOffscreen", "-MurimNoCursorWarp"])
         if code := run_playtest(command, log, game):
             return code
         check_sources(facts)  # Once per game launch, before accepting any of its frames.

@@ -176,7 +176,8 @@ def _cpp_filters_for_core(lower: str) -> tuple[str, ...] | None:
     if "herocamera" in lower:
         return ("Murim.Core.HeroCamera", "Murim.Runtime.Hero", "Murim.Runtime.HeroCamera", *NON_HERO_WORLD_SUITES)
     if "herolocomotion" in lower or "hero" in lower:
-        return HERO_ALL_SUITES
+        # Runtime suites outside the Hero prefix, such as PlaytestHardening, also drive the hero movement component.
+        return (*HERO_ALL_SUITES, "MurimGame.Runtime")
     if "clock" in lower or "weather" in lower or "season" in lower or "district" in lower or "murimrng" in lower:
         return TIME_WEATHER_WORLD_SUITES
     if "ghostcamera" in lower:

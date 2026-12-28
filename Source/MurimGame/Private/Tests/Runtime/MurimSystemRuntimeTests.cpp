@@ -1,4 +1,5 @@
 #include "Automation/MurimPlaytestHookSubsystem.h"
+#include <limits>
 #include "Camera/MurimGhostCamera.h"
 #include "Components/BoxComponent.h"
 #include "Components/DirectionalLightComponent.h"
@@ -7,8 +8,10 @@
 #include "Components/LightComponent.h"
 #include "Components/LocalFogVolumeComponent.h"
 #include "Components/PointLightComponent.h"
+#include "Components/SkyAtmosphereComponent.h"
 #include "Components/SkyLightComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Core/MurimAtmosphereProfile.h"
 #include "Core/MurimConfigFileLoader.h"
 #include "Core/MurimConstants.h"
 #include "Core/MurimTimeWeatherSubsystem.h"
@@ -26,12 +29,17 @@
 #include "Engine/StaticMeshSocket.h"
 #include "HAL/FileManager.h"
 #include "HAL/IConsoleManager.h"
+#include "Materials/Material.h"
 #include "Materials/MaterialInterface.h"
 #include "Misc/AutomationTest.h"
-#include "Tests/MurimCityDataScope.h"
+#include "Misc/ConfigCacheIni.h"
+#include "Misc/CoreDelegates.h"
 #include "Misc/FileHelper.h"
+#include "Misc/Guid.h"
 #include "Misc/PackageName.h"
 #include "Misc/Paths.h"
+#include "Misc/ScopeExit.h"
+#include "Tests/MurimCityDataScope.h"
 #include "MurimCityV3Validator.h"
 #include "MurimClockModel.h"
 #include "MurimWeatherSeasonModel.h"
@@ -60,6 +68,7 @@
 #include "Core/MurimGameMode.h"
 #include "Modules/ModuleManager.h"
 #include "Tests/Runtime/MurimTestWorldHelper.h"
+#include "UObject/Package.h"
 #include "UObject/StructOnScope.h"
 #include "UObject/UnrealType.h"
 #include "World/MurimInteriorShelterVolume.h"
@@ -69,6 +78,215 @@ namespace
 constexpr EAutomationTestFlags GMurimSystemTestFlags =
     EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext |
     EAutomationTestFlags::CommandletContext | EAutomationTestFlags::ProductFilter;
+
+#if WITH_EDITOR
+// Process-lifetime cache for in-memory /Temp/ Niagara systems so T_ENG_13, T_ENG_16, and T_ENG_30
+// share compiled recipes without repeating ~15 identical Niagara compiles per run.
+TMap<FString, TWeakObjectPtr<UNiagaraSystem>>& GetTempNiagaraSystemCache()
+{
+	static TMap<FString, TWeakObjectPtr<UNiagaraSystem>> Cache;
+	static bool bBoundPreExit = false;
+	if (!bBoundPreExit)
+	{
+		bBoundPreExit = true;
+		FCoreDelegates::OnPreExit.AddStatic([]()
+		{
+			for (auto& Pair : Cache)
+			{
+				if (UNiagaraSystem* Sys = Pair.Value.Get())
+				{
+					Sys->RemoveFromRoot();
+				}
+			}
+			Cache.Empty();
+		});
+	}
+	return Cache;
+}
+
+void PrewarmStandardTempNiagaraSystems(UClass* BuilderClass, UMaterialInterface* TestMat)
+{
+	if (!BuilderClass || !TestMat)
+	{
+		return;
+	}
+	UFunction* BatchFn = BuilderClass->FindFunctionByName(TEXT("BuildWeatherNiagaraSystemsBatch"));
+	if (!BatchFn || !BatchFn->GetReturnProperty())
+	{
+		return;
+	}
+	struct FPrewarmEntry
+	{
+		const TCHAR* Kind;
+		int32 MaxParticles;
+	};
+	static const FPrewarmEntry Entries[] = {
+	    {TEXT("Mist"), 128},
+	    {TEXT("RainWithRipples"), 128},
+	    {TEXT("RainWithRipples"), 5000},
+	    {TEXT("Snow"), 128},
+	    {TEXT("AutumnLeaves2x2SubUV"), 128},
+	    {TEXT("BlossomPetals2x2SubUV"), 128},
+	    {TEXT("SunlitMotes"), 128},
+	    {TEXT("Fireflies"), 128},
+	    {TEXT("WindGustStreaks"), 128},
+	    {TEXT("SJ_Floaters"), 128},
+	    {TEXT("SJ_Chimney"), 128},
+	    {TEXT("SJ_Cooking"), 128},
+	    {TEXT("SJ_Incense"), 128},
+	    {TEXT("SJ_Dust"), 128},
+	    {TEXT("SJ_Drip"), 128},
+	    {TEXT("SJ_Drain"), 128},
+	    {TEXT("SJ_Splash"), 128},
+	};
+	TMap<FString, TWeakObjectPtr<UNiagaraSystem>>& Cache = GetTempNiagaraSystemCache();
+	TArray<FString> PackagePaths;
+	TArray<FString> SystemKinds;
+	TArray<int32> MaxParticlesList;
+	TArray<FString> Keys;
+	for (const FPrewarmEntry& Entry : Entries)
+	{
+		const FString Key = FString::Printf(TEXT("%s_%d"), Entry.Kind, Entry.MaxParticles);
+		if (const TWeakObjectPtr<UNiagaraSystem>* Existing = Cache.Find(Key))
+		{
+			if (Existing->IsValid())
+			{
+				continue;
+			}
+		}
+		Keys.Add(Key);
+		PackagePaths.Add(FString::Printf(TEXT("/Temp/MurimCachedVfx/%s"), *Key));
+		SystemKinds.Add(Entry.Kind);
+		MaxParticlesList.Add(Entry.MaxParticles);
+	}
+	if (Keys.IsEmpty())
+	{
+		return;
+	}
+
+	FStructOnScope Params(BatchFn);
+	if (const FArrayProperty* Prop = CastField<FArrayProperty>(BatchFn->FindPropertyByName(TEXT("PackagePaths"))))
+	{
+		*Prop->ContainerPtrToValuePtr<TArray<FString>>(Params.GetStructMemory()) = PackagePaths;
+	}
+	if (const FArrayProperty* Prop = CastField<FArrayProperty>(BatchFn->FindPropertyByName(TEXT("SystemKinds"))))
+	{
+		*Prop->ContainerPtrToValuePtr<TArray<FString>>(Params.GetStructMemory()) = SystemKinds;
+	}
+	if (const FObjectPropertyBase* Prop =
+	        CastField<FObjectPropertyBase>(BatchFn->FindPropertyByName(TEXT("PrimaryMaterial"))))
+	{
+		Prop->SetObjectPropertyValue_InContainer(Params.GetStructMemory(), TestMat);
+	}
+	if (const FObjectPropertyBase* Prop =
+	        CastField<FObjectPropertyBase>(BatchFn->FindPropertyByName(TEXT("SecondaryMaterial"))))
+	{
+		Prop->SetObjectPropertyValue_InContainer(Params.GetStructMemory(), TestMat);
+	}
+	if (const FArrayProperty* Prop = CastField<FArrayProperty>(BatchFn->FindPropertyByName(TEXT("MaxParticlesList"))))
+	{
+		*Prop->ContainerPtrToValuePtr<TArray<int32>>(Params.GetStructMemory()) = MaxParticlesList;
+	}
+
+	BuilderClass->GetDefaultObject()->ProcessEvent(BatchFn, Params.GetStructMemory());
+	if (const FArrayProperty* RetProp = CastField<FArrayProperty>(BatchFn->GetReturnProperty()))
+	{
+		const TArray<UNiagaraSystem*>& Built =
+		    *RetProp->ContainerPtrToValuePtr<TArray<UNiagaraSystem*>>(Params.GetStructMemory());
+		const int32 Count = FMath::Min(Built.Num(), Keys.Num());
+		for (int32 Idx = 0; Idx < Count; ++Idx)
+		{
+			if (UNiagaraSystem* Sys = Built[Idx])
+			{
+				Sys->AddToRoot();
+				Cache.Add(Keys[Idx], Sys);
+			}
+		}
+	}
+}
+
+UNiagaraSystem* GetOrBuildCachedTempNiagaraSystem(FAutomationTestBase& Test, const FString& SystemKind,
+                                                  int32 MaxParticles, bool bAllowCache = true)
+{
+	const FString Key = FString::Printf(TEXT("%s_%d"), *SystemKind, MaxParticles);
+	if (bAllowCache)
+	{
+		if (const TWeakObjectPtr<UNiagaraSystem>* Found = GetTempNiagaraSystemCache().Find(Key))
+		{
+			if (UNiagaraSystem* Existing = Found->Get())
+			{
+				return Existing;
+			}
+		}
+	}
+
+	FModuleManager::Get().LoadModule(TEXT("MurimEditor"));
+	UClass* BuilderClass = LoadObject<UClass>(nullptr, TEXT("/Script/MurimEditor.MurimVfxBuilderLibrary"));
+	if (!BuilderClass)
+	{
+		Test.AddError(TEXT("Failed to load /Script/MurimEditor.MurimVfxBuilderLibrary"));
+		return nullptr;
+	}
+	UMaterialInterface* TestMat = LoadObject<UMaterialInterface>(
+	    nullptr, TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
+
+	if (bAllowCache && GetTempNiagaraSystemCache().IsEmpty())
+	{
+		PrewarmStandardTempNiagaraSystems(BuilderClass, TestMat);
+		if (const TWeakObjectPtr<UNiagaraSystem>* Found = GetTempNiagaraSystemCache().Find(Key))
+		{
+			if (UNiagaraSystem* Existing = Found->Get())
+			{
+				return Existing;
+			}
+		}
+	}
+
+	UFunction* BuildFn = BuilderClass->FindFunctionByName(TEXT("BuildWeatherNiagaraSystem"));
+	if (!BuildFn || !BuildFn->GetReturnProperty())
+	{
+		Test.AddError(TEXT("Missing BuildWeatherNiagaraSystem UFunction"));
+		return nullptr;
+	}
+
+	FStructOnScope FuncParams(BuildFn);
+	const FString PackagePath = FString::Printf(TEXT("/Temp/MurimCachedVfx/%s_%d"), *SystemKind, MaxParticles);
+	if (const FStrProperty* PkgProp = CastField<FStrProperty>(BuildFn->FindPropertyByName(TEXT("PackagePath"))))
+	{
+		PkgProp->SetPropertyValue_InContainer(FuncParams.GetStructMemory(), PackagePath);
+	}
+	if (const FStrProperty* KindProp = CastField<FStrProperty>(BuildFn->FindPropertyByName(TEXT("SystemKind"))))
+	{
+		KindProp->SetPropertyValue_InContainer(FuncParams.GetStructMemory(), SystemKind);
+	}
+	if (const FObjectPropertyBase* MatProp =
+	        CastField<FObjectPropertyBase>(BuildFn->FindPropertyByName(TEXT("PrimaryMaterial"))))
+	{
+		MatProp->SetObjectPropertyValue_InContainer(FuncParams.GetStructMemory(), TestMat);
+	}
+	if (const FObjectPropertyBase* SecMatProp =
+	        CastField<FObjectPropertyBase>(BuildFn->FindPropertyByName(TEXT("SecondaryMaterial"))))
+	{
+		SecMatProp->SetObjectPropertyValue_InContainer(FuncParams.GetStructMemory(), TestMat);
+	}
+	if (const FIntProperty* MaxProp = CastField<FIntProperty>(BuildFn->FindPropertyByName(TEXT("MaxParticles"))))
+	{
+		MaxProp->SetPropertyValue_InContainer(FuncParams.GetStructMemory(), MaxParticles);
+	}
+	BuilderClass->GetDefaultObject()->ProcessEvent(BuildFn, FuncParams.GetStructMemory());
+	UNiagaraSystem* Built = nullptr;
+	if (const FObjectPropertyBase* RetProp = CastField<FObjectPropertyBase>(BuildFn->GetReturnProperty()))
+	{
+		Built = Cast<UNiagaraSystem>(RetProp->GetObjectPropertyValue_InContainer(FuncParams.GetStructMemory()));
+	}
+	if (bAllowCache && Built)
+	{
+		Built->AddToRoot();
+		GetTempNiagaraSystemCache().Add(Key, Built);
+	}
+	return Built;
+}
+#endif
 
 bool IsRealRhiActive()
 {
@@ -499,6 +717,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimUserSettingsT05Test,
 
 bool FMurimUserSettingsT05Test::RunTest(const FString& Parameters)
 {
+	FMurimScopedSettingsAndCvarGuard SettingsGuard;
 	const FString TempIni = FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("Tests/T_ENG_05_UserSettings.ini"));
 	IFileManager::Get().Delete(*TempIni, false, true);
 
@@ -593,9 +812,17 @@ bool FMurimUserSettingsT05Test::RunTest(const FString& Parameters)
 	UMurimUserSettings::ClearPlaytestIniOverrideForTest();
 	TestFalse(TEXT("T-ENG-05 Cleared playtest ini override"), UMurimUserSettings::IsPlaytestIniIsolated());
 	TestEqual(TEXT("T-ENG-05 Restored GGameUserSettingsIni"), GGameUserSettingsIni, SavedOrigEngineIni);
+	if (GConfig)
+	{
+		GConfig->UnloadFile(IsolatedFull);
+	}
 	IFileManager::Get().Delete(*IsolatedFull, false, true);
 #endif
 
+	if (GConfig)
+	{
+		GConfig->UnloadFile(TempIni);
+	}
 	IFileManager::Get().Delete(*TempIni, false, true);
 	return true;
 }
@@ -949,176 +1176,152 @@ bool FMurimEightVfxAndConfigCompatT13Test::RunTest(const FString& Parameters)
 	// In v0.2.2 (ARCH-003), RainWithRipples is verified via in-memory /Temp/ GPUComputeSim builder output
 	// (retiring T-ENG-13's legacy on-disk CPUSim/GPUComputeSim split check on NS_RainPrecipitation so Runtime
 	// passes cleanly both pre-import in ARCH-003 and post-import in ARCH-009).
-	if (RainComp)
-	{
-		TestTrue(TEXT("T-ENG-13 RainVfx component bound cleanly"), IsValid(RainComp));
-	}
+	TestTrue(TEXT("T-ENG-13 RainVfx component bound cleanly"),
+	         IsValid(RainComp) && TW->GetBoundVfxComponent(MurimSceneTags::RainVfx) == RainComp);
 
 #if WITH_EDITOR
 	// Verify executable MurimShelterGridKill module compiles into Spawn + Update graphs on CPU & GPU outdoor systems.
-	if (UClass* BuilderClass = FindObject<UClass>(nullptr, TEXT("/Script/MurimEditor.MurimVfxBuilderLibrary")))
 	{
-		if (UFunction* BuildFn = BuilderClass->FindFunctionByName(TEXT("BuildWeatherNiagaraSystem")))
-		{
-			UMaterialInterface* TestMat = LoadObject<UMaterialInterface>(
-			    nullptr, TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
-			struct FBuildOutdoorParams
-			{
-				FString PackagePath;
-				FString SystemKind;
-				UMaterialInterface* PrimaryMaterial = nullptr;
-				UMaterialInterface* SecondaryMaterial = nullptr;
-				int32 MaxParticles = 128;
-				UNiagaraSystem* ReturnValue = nullptr;
-			};
-			const TCHAR* OutdoorKinds[5] = {TEXT("RainWithRipples"), TEXT("Snow"), TEXT("AutumnLeaves2x2SubUV"),
-			                                TEXT("BlossomPetals2x2SubUV"), TEXT("WindGustStreaks")};
-			// Build a 1-box shelter grid covering [-10000..10000] x [-10000..10000] x [-5000..5000] for covered
-			// control.
-			FMurimShelterGrid TestGrid;
-			TArray<FMurimCoverBox> CoverBoxes;
-			FMurimCoverBox BigRoof;
-			BigRoof.MinXCm = -10000.0;
-			BigRoof.MaxXCm = 10000.0;
-			BigRoof.MinYCm = -10000.0;
-			BigRoof.MaxYCm = 10000.0;
-			BigRoof.FloorZCm = -5000.0;
-			BigRoof.RoofZCm = 5000.0;
-			CoverBoxes.Add(BigRoof);
-			FString GridBuildErr;
-			TestGrid.Build(CoverBoxes, GridBuildErr);
-			TArray<FVector4f> CoverFloat4;
-			CoverFloat4.Add(FVector4f(-10000.0f, -10000.0f, 10000.0f, 10000.0f));
-			CoverFloat4.Add(FVector4f(-5000.0f, 5000.0f, 0.0f, 0.0f));
+		const TCHAR* OutdoorKinds[5] = {TEXT("RainWithRipples"), TEXT("Snow"), TEXT("AutumnLeaves2x2SubUV"),
+		                                TEXT("BlossomPetals2x2SubUV"), TEXT("WindGustStreaks")};
+		// Build a 1-box shelter grid covering [-10000..10000] x [-10000..10000] x [-5000..5000] for covered
+		// control.
+		FMurimShelterGrid TestGrid;
+		TArray<FMurimCoverBox> CoverBoxes;
+		FMurimCoverBox BigRoof;
+		BigRoof.MinXCm = -10000.0;
+		BigRoof.MaxXCm = 10000.0;
+		BigRoof.MinYCm = -10000.0;
+		BigRoof.MaxYCm = 10000.0;
+		BigRoof.FloorZCm = -5000.0;
+		BigRoof.RoofZCm = 5000.0;
+		CoverBoxes.Add(BigRoof);
+		FString GridBuildErr;
+		TestGrid.Build(CoverBoxes, GridBuildErr);
+		TArray<FVector4f> CoverFloat4;
+		CoverFloat4.Add(FVector4f(-10000.0f, -10000.0f, 10000.0f, 10000.0f));
+		CoverFloat4.Add(FVector4f(-5000.0f, 5000.0f, 0.0f, 0.0f));
 
-			for (const TCHAR* Kind : OutdoorKinds)
+		for (const TCHAR* Kind : OutdoorKinds)
+		{
+			UNiagaraSystem* BuiltSys = GetOrBuildCachedTempNiagaraSystem(*this, Kind, 128);
+			TestNotNull(FString::Printf(TEXT("T-ENG-13 Built outdoor system %s"), Kind), BuiltSys);
+			if (!BuiltSys)
 			{
-				FBuildOutdoorParams Params;
-				Params.PackagePath = FString::Printf(TEXT("/Temp/T_ENG_13_Shelter_%s"), Kind);
-				Params.SystemKind = Kind;
-				Params.PrimaryMaterial = TestMat;
-				Params.SecondaryMaterial = TestMat;
-				Params.MaxParticles = 128;
-				BuilderClass->GetDefaultObject()->ProcessEvent(BuildFn, &Params);
-				UNiagaraSystem* BuiltSys = Params.ReturnValue;
-				TestNotNull(FString::Printf(TEXT("T-ENG-13 Built outdoor system %s"), Kind), BuiltSys);
-				if (!BuiltSys)
+				continue;
+			}
+			bool bHasScratchPadShelter = false;
+			for (const UNiagaraScript* Scratch : BuiltSys->ScratchPadScripts)
+			{
+				if (Scratch && Scratch->GetName().StartsWith(TEXT("MurimShelterGridKill")))
+				{
+					bHasScratchPadShelter = true;
+					break;
+				}
+			}
+			TestTrue(FString::Printf(TEXT("T-ENG-13 %s embeds executable MurimShelterGridKill scratchpad"), Kind),
+			         bHasScratchPadShelter);
+
+			for (const FNiagaraEmitterHandle& Handle : BuiltSys->GetEmitterHandles())
+			{
+				const FVersionedNiagaraEmitterData* EData = Handle.GetEmitterData();
+				if (!EData)
 				{
 					continue;
 				}
-				bool bHasScratchPadShelter = false;
-				for (const UNiagaraScript* Scratch : BuiltSys->ScratchPadScripts)
+				const UNiagaraScript* SpawnScript = EData->SpawnScriptProps.Script;
+				const UNiagaraScript* UpdateScript = EData->UpdateScriptProps.Script;
+				const UNiagaraScript* GpuScript = EData->GetGPUComputeScript();
+				auto HasShelterDIs = [](const UNiagaraScript* Script) -> bool
 				{
-					if (Scratch && Scratch->GetName().StartsWith(TEXT("MurimShelterGridKill")))
+					bool bCells = false, bIndices = false, bBoxes = false;
+					for (const FNiagaraScriptDataInterfaceCompileInfo& DI :
+					     Script->GetVMExecutableData().DataInterfaceInfo)
 					{
-						bHasScratchPadShelter = true;
-						break;
+						const FString N = DI.Name.ToString();
+						bCells |= N.Contains(TEXT("ShelterCells"));
+						bIndices |= N.Contains(TEXT("ShelterIndices"));
+						bBoxes |= N.Contains(TEXT("ShelterRoofBoxes"));
 					}
-				}
-				TestTrue(FString::Printf(TEXT("T-ENG-13 %s embeds executable MurimShelterGridKill scratchpad"), Kind),
-				         bHasScratchPadShelter);
-
-				for (const FNiagaraEmitterHandle& Handle : BuiltSys->GetEmitterHandles())
+					return bCells && bIndices && bBoxes;
+				};
+				TestTrue(FString::Printf(TEXT("T-ENG-13 %s::%s uses GPUComputeSim with FixedBounds"), Kind,
+				                         *Handle.GetName().ToString()),
+				         EData->SimTarget == ENiagaraSimTarget::GPUComputeSim &&
+				             EData->CalculateBoundsMode == ENiagaraEmitterCalculateBoundMode::Fixed);
+				if (EData->SimTarget == ENiagaraSimTarget::GPUComputeSim && GpuScript)
 				{
-					const FVersionedNiagaraEmitterData* EData = Handle.GetEmitterData();
-					if (!EData)
-					{
-						continue;
-					}
-					const UNiagaraScript* SpawnScript = EData->SpawnScriptProps.Script;
-					const UNiagaraScript* UpdateScript = EData->UpdateScriptProps.Script;
-					const UNiagaraScript* GpuScript = EData->GetGPUComputeScript();
-					auto HasShelterDIs = [](const UNiagaraScript* Script) -> bool
-					{
-						bool bCells = false, bIndices = false, bBoxes = false;
-						for (const FNiagaraScriptDataInterfaceCompileInfo& DI :
-						     Script->GetVMExecutableData().DataInterfaceInfo)
-						{
-							const FString N = DI.Name.ToString();
-							bCells |= N.Contains(TEXT("ShelterCells"));
-							bIndices |= N.Contains(TEXT("ShelterIndices"));
-							bBoxes |= N.Contains(TEXT("ShelterRoofBoxes"));
-						}
-						return bCells && bIndices && bBoxes;
-					};
-					TestTrue(FString::Printf(TEXT("T-ENG-13 %s::%s uses GPUComputeSim with FixedBounds"), Kind,
+					TestTrue(FString::Printf(TEXT("T-ENG-13 %s::%s GPU script compiled without error"), Kind,
 					                         *Handle.GetName().ToString()),
-					         EData->SimTarget == ENiagaraSimTarget::GPUComputeSim &&
-					             EData->CalculateBoundsMode == ENiagaraEmitterCalculateBoundMode::Fixed);
-					if (EData->SimTarget == ENiagaraSimTarget::GPUComputeSim && GpuScript)
-					{
-						TestTrue(FString::Printf(TEXT("T-ENG-13 %s::%s GPU script compiled without error"), Kind,
-						                         *Handle.GetName().ToString()),
-						         GpuScript->GetLastCompileStatus() != ENiagaraScriptCompileStatus::NCS_Error);
-						TestTrue(FString::Printf(TEXT("T-ENG-13 %s::%s GPU script executes shelter grid DIs"), Kind,
-						                         *Handle.GetName().ToString()),
-						         HasShelterDIs(GpuScript));
-					}
-					else if (SpawnScript && UpdateScript)
-					{
-						TestTrue(FString::Printf(TEXT("T-ENG-13 %s::%s CPU Spawn+Update compiled without error"), Kind,
-						                         *Handle.GetName().ToString()),
-						         SpawnScript->GetLastCompileStatus() != ENiagaraScriptCompileStatus::NCS_Error &&
-						             UpdateScript->GetLastCompileStatus() != ENiagaraScriptCompileStatus::NCS_Error);
-						TestTrue(FString::Printf(TEXT("T-ENG-13 %s::%s SpawnScript executes shelter grid DIs"), Kind,
-						                         *Handle.GetName().ToString()),
-						         HasShelterDIs(SpawnScript));
-						TestTrue(FString::Printf(TEXT("T-ENG-13 %s::%s UpdateScript executes shelter grid DIs"), Kind,
-						                         *Handle.GetName().ToString()),
-						         HasShelterDIs(UpdateScript));
-					}
+					         GpuScript->GetLastCompileStatus() != ENiagaraScriptCompileStatus::NCS_Error);
+					TestTrue(FString::Printf(TEXT("T-ENG-13 %s::%s GPU script executes shelter grid DIs"), Kind,
+					                         *Handle.GetName().ToString()),
+					         HasShelterDIs(GpuScript));
 				}
-
-				if (IsRealRhiActive())
+				else if (SpawnScript && UpdateScript)
 				{
-					auto CountLiveParticles = [&](bool bCovered, bool& bOutCaptured) -> int32
-					{
-						AActor* ProbeHost = World->SpawnActor<AActor>(FVector::ZeroVector, FRotator::ZeroRotator);
-						USceneComponent* ProbeRoot = NewObject<USceneComponent>(ProbeHost);
-						ProbeRoot->RegisterComponent();
-						ProbeHost->SetRootComponent(ProbeRoot);
-						UNiagaraComponent* ProbeComp = NewObject<UNiagaraComponent>(ProbeHost);
-						ProbeComp->SetupAttachment(ProbeRoot);
-						ProbeComp->SetAsset(BuiltSys);
-						ProbeComp->SetForceSolo(true);
-						ProbeComp->SetAutoDestroy(false);
-						ProbeComp->RegisterComponent();
-						ProbeComp->SetVariableFloat(MurimNiagaraParams::SpawnRateScale, 2.0f);
-						ProbeComp->SetVariableFloat(MurimNiagaraParams::SimulationSpeed, 1.0f);
-						ProbeComp->SetVariableVec3(MurimNiagaraParams::WindVector, FVector(1.0, 0.25, 0.0));
-						if (bCovered && TestGrid.IsValidCompleteGrid())
-						{
-							UNiagaraDataInterfaceArrayFunctionLibrary::SetNiagaraArrayVector4(
-							    ProbeComp, MurimNiagaraParams::ShelterRoofBoxes, MakeArrayView(CoverFloat4));
-							UNiagaraDataInterfaceArrayFunctionLibrary::SetNiagaraArrayInt32(
-							    ProbeComp, MurimNiagaraParams::ShelterCells, TestGrid.GetCells());
-							UNiagaraDataInterfaceArrayFunctionLibrary::SetNiagaraArrayInt32(
-							    ProbeComp, MurimNiagaraParams::ShelterIndices, TestGrid.GetIndices());
-						}
-						ProbeComp->Activate(true);
-						ProbeComp->AdvanceSimulation(30, 0.05f);
-						const int32 TotalLive =
-						    ReadSimulatedNiagaraParticleCount(World, ProbeComp, nullptr, &bOutCaptured);
-						ProbeHost->Destroy();
-						return TotalLive;
-					};
-
-					bool bExposedCaptured = false;
-					bool bCoveredCaptured = false;
-					const int32 ExposedLive = CountLiveParticles(/*bCovered=*/false, bExposedCaptured);
-					const int32 CoveredLive = CountLiveParticles(/*bCovered=*/true, bCoveredCaptured);
-					TestTrue(
-					    FString::Printf(TEXT("T-ENG-13 Real-RHI %s exposed GPU sim-cache capture succeeded"), Kind),
-					    bExposedCaptured);
-					TestTrue(
-					    FString::Printf(TEXT("T-ENG-13 Real-RHI %s covered GPU sim-cache capture succeeded"), Kind),
-					    bCoveredCaptured);
-					TestTrue(FString::Printf(TEXT("T-ENG-13 Real-RHI %s exposed spawns live particles (%d > 0)"), Kind,
-					                         ExposedLive),
-					         ExposedLive > 0);
-					TestEqual(FString::Printf(TEXT("T-ENG-13 Real-RHI %s covered by shelter kills particles"), Kind),
-					          CoveredLive, 0);
+					TestTrue(FString::Printf(TEXT("T-ENG-13 %s::%s CPU Spawn+Update compiled without error"), Kind,
+					                         *Handle.GetName().ToString()),
+					         SpawnScript->GetLastCompileStatus() != ENiagaraScriptCompileStatus::NCS_Error &&
+					             UpdateScript->GetLastCompileStatus() != ENiagaraScriptCompileStatus::NCS_Error);
+					TestTrue(FString::Printf(TEXT("T-ENG-13 %s::%s SpawnScript executes shelter grid DIs"), Kind,
+					                         *Handle.GetName().ToString()),
+					         HasShelterDIs(SpawnScript));
+					TestTrue(FString::Printf(TEXT("T-ENG-13 %s::%s UpdateScript executes shelter grid DIs"), Kind,
+					                         *Handle.GetName().ToString()),
+					         HasShelterDIs(UpdateScript));
 				}
+			}
+
+			if (IsRealRhiActive())
+			{
+				auto CountLiveParticles = [&](bool bCovered, bool& bOutCaptured) -> int32
+				{
+					AActor* ProbeHost = World->SpawnActor<AActor>(FVector::ZeroVector, FRotator::ZeroRotator);
+					USceneComponent* ProbeRoot = NewObject<USceneComponent>(ProbeHost);
+					ProbeRoot->RegisterComponent();
+					ProbeHost->SetRootComponent(ProbeRoot);
+					UNiagaraComponent* ProbeComp = NewObject<UNiagaraComponent>(ProbeHost);
+					ProbeComp->SetupAttachment(ProbeRoot);
+					ProbeComp->SetAsset(BuiltSys);
+					ProbeComp->SetForceSolo(true);
+					ProbeComp->SetAutoDestroy(false);
+					ProbeComp->RegisterComponent();
+					ProbeComp->SetVariableFloat(MurimNiagaraParams::SpawnRateScale, 2.0f);
+					ProbeComp->SetVariableFloat(MurimNiagaraParams::SimulationSpeed, 1.0f);
+					ProbeComp->SetVariableVec3(MurimNiagaraParams::WindVector, FVector(1.0, 0.25, 0.0));
+					if (bCovered && TestGrid.IsValidCompleteGrid())
+					{
+						UNiagaraDataInterfaceArrayFunctionLibrary::SetNiagaraArrayVector4(
+						    ProbeComp, MurimNiagaraParams::ShelterRoofBoxes, MakeArrayView(CoverFloat4));
+						UNiagaraDataInterfaceArrayFunctionLibrary::SetNiagaraArrayInt32(
+						    ProbeComp, MurimNiagaraParams::ShelterCells, TestGrid.GetCells());
+						UNiagaraDataInterfaceArrayFunctionLibrary::SetNiagaraArrayInt32(
+						    ProbeComp, MurimNiagaraParams::ShelterIndices, TestGrid.GetIndices());
+					}
+					ProbeComp->Activate(true);
+					ProbeComp->AdvanceSimulation(30, 0.05f);
+					const int32 TotalLive =
+					    ReadSimulatedNiagaraParticleCount(World, ProbeComp, nullptr, &bOutCaptured);
+					ProbeHost->Destroy();
+					return TotalLive;
+				};
+
+				bool bExposedCaptured = false;
+				bool bCoveredCaptured = false;
+				const int32 ExposedLive = CountLiveParticles(/*bCovered=*/false, bExposedCaptured);
+				const int32 CoveredLive = CountLiveParticles(/*bCovered=*/true, bCoveredCaptured);
+				TestTrue(
+				    FString::Printf(TEXT("T-ENG-13 Real-RHI %s exposed GPU sim-cache capture succeeded"), Kind),
+				    bExposedCaptured);
+				TestTrue(
+				    FString::Printf(TEXT("T-ENG-13 Real-RHI %s covered GPU sim-cache capture succeeded"), Kind),
+				    bCoveredCaptured);
+				TestTrue(FString::Printf(TEXT("T-ENG-13 Real-RHI %s exposed spawns live particles (%d > 0)"), Kind,
+				                         ExposedLive),
+				         ExposedLive > 0);
+				TestEqual(FString::Printf(TEXT("T-ENG-13 Real-RHI %s covered by shelter kills particles"), Kind),
+				          CoveredLive, 0);
 			}
 		}
 	}
@@ -1319,6 +1522,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimLightingShaftsLocalFogT14Test,
 bool FMurimLightingShaftsLocalFogT14Test::RunTest(const FString& Parameters)
 {
 #if !UE_BUILD_SHIPPING
+	FMurimScopedSettingsAndCvarGuard SettingsGuard;
 	FMurimScopedTestWorld TestWorld(true);
 	UWorld* World = TestWorld.World;
 	if (!World)
@@ -1567,6 +1771,10 @@ bool FMurimLightingShaftsLocalFogT14Test::RunTest(const FString& Parameters)
 		FMurimDisplayGraphicsSettings RestoreDG = Settings->GetDisplayGraphicsSettings();
 		RestoreDG.GraphicsQualityPreset = PrevPreset;
 		Settings->ApplyDisplayAndGraphicsSettings(RestoreDG, TempIniPath);
+		if (GConfig)
+		{
+			GConfig->UnloadFile(TempIniPath);
+		}
 		IFileManager::Get().Delete(*TempIniPath, false, true);
 	}
 
@@ -1597,48 +1805,10 @@ bool FMurimLightingShaftsLocalFogT14Test::RunTest(const FString& Parameters)
 namespace
 {
 #if WITH_EDITOR
-UNiagaraSystem* InvokeBuildNiagaraSystemT16(FAutomationTestBase& Test, const FString& PackagePath,
+UNiagaraSystem* InvokeBuildNiagaraSystemT16(FAutomationTestBase& Test, const FString& /*PackagePath*/,
                                             const FString& SystemKind, int32 MaxParticles)
 {
-	FModuleManager::Get().LoadModule(TEXT("MurimEditor"));
-	UClass* BuilderClass = LoadObject<UClass>(nullptr, TEXT("/Script/MurimEditor.MurimVfxBuilderLibrary"));
-	if (!BuilderClass)
-	{
-		Test.AddError(TEXT("T-ENG-16 Failed to load /Script/MurimEditor.MurimVfxBuilderLibrary"));
-		return nullptr;
-	}
-	UFunction* BuildFn = BuilderClass->FindFunctionByName(TEXT("BuildWeatherNiagaraSystem"));
-	if (!BuildFn || !BuildFn->GetReturnProperty())
-	{
-		Test.AddError(TEXT("T-ENG-16 Missing BuildWeatherNiagaraSystem UFunction"));
-		return nullptr;
-	}
-	FStructOnScope FuncParams(BuildFn);
-	if (const FStrProperty* PkgProp = CastField<FStrProperty>(BuildFn->FindPropertyByName(TEXT("PackagePath"))))
-	{
-		PkgProp->SetPropertyValue_InContainer(FuncParams.GetStructMemory(), PackagePath);
-	}
-	if (const FStrProperty* KindProp = CastField<FStrProperty>(BuildFn->FindPropertyByName(TEXT("SystemKind"))))
-	{
-		KindProp->SetPropertyValue_InContainer(FuncParams.GetStructMemory(), SystemKind);
-	}
-	if (const FObjectPropertyBase* MatProp =
-	        CastField<FObjectPropertyBase>(BuildFn->FindPropertyByName(TEXT("PrimaryMaterial"))))
-	{
-		UMaterialInterface* DefMat =
-		    LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/EngineMaterials/DefaultMaterial.DefaultMaterial"));
-		MatProp->SetObjectPropertyValue_InContainer(FuncParams.GetStructMemory(), DefMat);
-	}
-	if (const FIntProperty* MaxProp = CastField<FIntProperty>(BuildFn->FindPropertyByName(TEXT("MaxParticles"))))
-	{
-		MaxProp->SetPropertyValue_InContainer(FuncParams.GetStructMemory(), MaxParticles);
-	}
-	BuilderClass->GetDefaultObject()->ProcessEvent(BuildFn, FuncParams.GetStructMemory());
-	if (const FObjectPropertyBase* RetProp = CastField<FObjectPropertyBase>(BuildFn->GetReturnProperty()))
-	{
-		return Cast<UNiagaraSystem>(RetProp->GetObjectPropertyValue_InContainer(FuncParams.GetStructMemory()));
-	}
-	return nullptr;
+	return GetOrBuildCachedTempNiagaraSystem(Test, SystemKind, MaxParticles, true);
 }
 
 UNiagaraComponent* SpawnSoloNiagaraT16(UWorld* World, UNiagaraSystem* Sys, float SpawnScale, int32 Ticks)
@@ -1760,7 +1930,7 @@ bool VerifySubUvAndCurlSystemT16(FAutomationTestBase& Test, UWorld* World, const
 bool VerifyWindRibbonSystemT16(FAutomationTestBase& Test, UWorld* World)
 {
 	UNiagaraSystem* Sys =
-	    InvokeBuildNiagaraSystemT16(Test, TEXT("/Temp/T_ENG_16/NS_WindGustStreaks"), TEXT("WindGustStreaks"), 180);
+	    InvokeBuildNiagaraSystemT16(Test, TEXT("/Temp/T_ENG_16/NS_WindGustStreaks"), TEXT("WindGustStreaks"), 128);
 	Test.TestNotNull(TEXT("T-ENG-16 Built WindGustStreaks"), Sys);
 	if (!Sys)
 	{
@@ -1876,7 +2046,7 @@ bool VerifyRainSplashHeadroomT16(FAutomationTestBase& Test, UWorld* World)
 bool VerifyRainSplashSystemT16(FAutomationTestBase& Test, UWorld* World)
 {
 	UNiagaraSystem* Sys =
-	    InvokeBuildNiagaraSystemT16(Test, TEXT("/Temp/T_ENG_16/NS_RainPrecipitation"), TEXT("RainWithRipples"), 300);
+	    InvokeBuildNiagaraSystemT16(Test, TEXT("/Temp/T_ENG_16/NS_RainPrecipitation"), TEXT("RainWithRipples"), 128);
 	Test.TestNotNull(TEXT("T-ENG-16 Built RainWithRipples"), Sys);
 	if (!Sys)
 	{
@@ -1960,7 +2130,8 @@ bool VerifyCanopyShaftsAndMoonT16(FAutomationTestBase& Test, UWorld* World)
 	TW->StartNewSession();
 
 #if !UE_BUILD_SHIPPING
-	const int32 TestTicks[] = {620, 1200, 1860};
+	const int32 TestTicks[] = {14400, 21600, 28800};
+	int32 VerifiedCount = 0;
 	for (int32 TickVal : TestTicks)
 	{
 		TW->ForceClockState(1, EMurimSeason::Spring, 1, TickVal);
@@ -1968,13 +2139,17 @@ bool VerifyCanopyShaftsAndMoonT16(FAutomationTestBase& Test, UWorld* World)
 		const FMurimWorldEnvironmentSnapshot& Snap = TW->GetEnvironmentSnapshot();
 		const FVector SunDir(Snap.SunDirection.X, Snap.SunDirection.Y, Snap.SunDirection.Z);
 		const FVector TargetDir = (-SunDir).GetSafeNormal();
+		Test.TestTrue(*FString::Printf(TEXT("T-ENG-16 Sun above horizon at daytime tick %d"), TickVal),
+		              SunDir.Z > 0.05 && TargetDir.SizeSquared() > 0.5);
 		if (SunDir.Z > 0.05 && TargetDir.SizeSquared() > 0.5)
 		{
 			const double Dot = FVector::DotProduct(CanopyActor->GetActorForwardVector().GetSafeNormal(), TargetDir);
 			Test.TestTrue(*FString::Printf(TEXT("T-ENG-16 CanopyShafts aligns within 0.5 deg at tick %d"), TickVal),
 			              Dot >= FMath::Cos(FMath::DegreesToRadians(0.5)));
+			++VerifiedCount;
 		}
 	}
+	Test.TestEqual(TEXT("T-ENG-16 All 3 daytime ticks verified CanopyShafts alignment"), VerifiedCount, 3);
 #endif
 	const UDirectionalLightComponent* MoonComp = Cast<UDirectionalLightComponent>(MoonActor->GetLightComponent());
 	Test.TestTrue(TEXT("T-ENG-16 MurimMoon LightSourceAngle == 1.8 deg"),
@@ -2014,6 +2189,10 @@ bool VerifyLowTierPresetAndShelterArrayT16(FAutomationTestBase& Test, UWorld* Wo
 	                  TW->GetShelterCellOffsets().Num() == MurimConfigLimits::ShelterGridPrefixCount &&
 	                  TW->GetShelterRoofBoxesFloat4().Num() >= 480);
 #endif
+	if (GConfig)
+	{
+		GConfig->UnloadFile(TempIniPath);
+	}
 	IFileManager::Get().Delete(*TempIniPath);
 	return true;
 }
@@ -2053,6 +2232,7 @@ bool VerifyPlaytestBatchQueueT16(FAutomationTestBase& Test, UWorld* World)
 	IFileManager::Get().Delete(*ScriptA);
 	IFileManager::Get().Delete(*ScriptB);
 	IFileManager::Get().Delete(*ManifestPath);
+	IFileManager::Get().DeleteDirectory(*BaseDir, false, true);
 	return bLoaded;
 #else
 	return true;
@@ -2061,10 +2241,11 @@ bool VerifyPlaytestBatchQueueT16(FAutomationTestBase& Test, UWorld* World)
 } // namespace
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimSystemT16Test, "MurimGame.Runtime.T_ENG_16_PhaseARuntimeAndNiagaraBuilders",
-                                 EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+                                 GMurimSystemTestFlags)
 
 bool FMurimSystemT16Test::RunTest(const FString& Parameters)
 {
+	FMurimScopedSettingsAndCvarGuard SettingsGuard;
 	FMurimScopedTestWorld TestWorld(false, AMurimGameMode::StaticClass());
 	UWorld* World = TestWorld.World;
 	TestNotNull(TEXT("T-ENG-16 Test world initialized"), World);
@@ -2092,6 +2273,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimUpscalerHonestyT22Test, "MurimGame.Runtim
 
 bool FMurimUpscalerHonestyT22Test::RunTest(const FString& Parameters)
 {
+	FMurimScopedSettingsAndCvarGuard SettingsGuard;
 	const TArray<EMurimUpscalerMode> AvailableModes = UMurimUserSettings::QueryAvailableUpscalerModes();
 	TestEqual(TEXT("T-ENG-22 Exactly one vetted upscaler mode available"), AvailableModes.Num(), 1);
 	if (AvailableModes.Num() == 1)
@@ -2156,6 +2338,10 @@ bool FMurimUpscalerHonestyT22Test::RunTest(const FString& Parameters)
 		         FMath::IsNearlyEqual(PctVar->GetFloat(), 85.0f, 0.5f));
 	}
 
+	if (GConfig)
+	{
+		GConfig->UnloadFile(TempIni);
+	}
 	IFileManager::Get().Delete(*TempIni, false, true);
 	return !HasAnyErrors();
 }
@@ -2322,51 +2508,18 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimVfxBuilderSJRecipesT16Test,
 
 bool FMurimVfxBuilderSJRecipesT16Test::RunTest(const FString& Parameters)
 {
-	UClass* BuilderClass = FindObject<UClass>(nullptr, TEXT("/Script/MurimEditor.MurimVfxBuilderLibrary"));
-	UFunction* BuildFn = BuilderClass ? BuilderClass->FindFunctionByName(TEXT("BuildWeatherNiagaraSystem")) : nullptr;
-	if (!TestNotNull(TEXT("T-ENG-16 MurimVfxBuilderLibrary::BuildWeatherNiagaraSystem found"), BuildFn))
-	{
-		return false;
-	}
-
-	UMaterialInterface* DefaultMat =
-	    LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
-	if (!TestNotNull(TEXT("T-ENG-16 BasicShapeMaterial loaded as pre-import fixture"), DefaultMat))
-	{
-		return false;
-	}
-
-	struct FBuildParams
-	{
-		FString PackagePath;
-		FString SystemKind;
-		UMaterialInterface* PrimaryMaterial = nullptr;
-		UMaterialInterface* SecondaryMaterial = nullptr;
-		int32 MaxParticles = 128;
-		UNiagaraSystem* ReturnValue = nullptr;
-	};
-
 	const TCHAR* SJKinds[8] = {TEXT("SJ_Floaters"), TEXT("SJ_Chimney"), TEXT("SJ_Cooking"), TEXT("SJ_Incense"),
 	                           TEXT("SJ_Dust"),     TEXT("SJ_Drip"),    TEXT("SJ_Drain"),   TEXT("SJ_Splash")};
-	FMurimScopedTestWorld LiveWorldScope;
-	UWorld* LiveWorld = LiveWorldScope.World;
 	TSet<FName> DistinctEmitterNames;
 	for (const TCHAR* Kind : SJKinds)
 	{
-		FBuildParams Params;
-		Params.PackagePath = FString::Printf(TEXT("/Temp/Test_%s"), Kind);
-		Params.SystemKind = Kind;
-		Params.PrimaryMaterial = DefaultMat;
-		Params.SecondaryMaterial = nullptr;
-		Params.MaxParticles = 128;
-		BuilderClass->GetDefaultObject()->ProcessEvent(BuildFn, &Params);
-		TestNotNull(FString::Printf(TEXT("T-ENG-16 Built NiagaraSystem for %s"), Kind), Params.ReturnValue);
-		if (Params.ReturnValue)
+		UNiagaraSystem* BuiltSys = GetOrBuildCachedTempNiagaraSystem(*this, Kind, 128, true);
+		TestNotNull(FString::Printf(TEXT("T-ENG-16 Built NiagaraSystem for %s"), Kind), BuiltSys);
+		if (BuiltSys)
 		{
-			TestTrue(FString::Printf(TEXT("T-ENG-16 %s has >= 1 emitter"), Kind),
-			         Params.ReturnValue->GetNumEmitters() >= 1);
+			TestTrue(FString::Printf(TEXT("T-ENG-16 %s has >= 1 emitter"), Kind), BuiltSys->GetNumEmitters() >= 1);
 			bool bHasContainment = false;
-			for (const UNiagaraScript* Scratch : Params.ReturnValue->ScratchPadScripts)
+			for (const UNiagaraScript* Scratch : BuiltSys->ScratchPadScripts)
 			{
 				if (Scratch && Scratch->GetName().StartsWith(TEXT("MurimSourceContainment")))
 				{
@@ -2376,9 +2529,9 @@ bool FMurimVfxBuilderSJRecipesT16Test::RunTest(const FString& Parameters)
 			}
 			TestTrue(FString::Printf(TEXT("T-ENG-16 %s embeds executable MurimSourceContainment module"), Kind),
 			         bHasContainment);
-			if (Params.ReturnValue->GetNumEmitters() >= 1)
+			if (BuiltSys->GetNumEmitters() >= 1)
 			{
-				const FNiagaraEmitterHandle& H = Params.ReturnValue->GetEmitterHandle(0);
+				const FNiagaraEmitterHandle& H = BuiltSys->GetEmitterHandle(0);
 				DistinctEmitterNames.Add(H.GetName());
 				if (const FVersionedNiagaraEmitterData* EData = H.GetEmitterData())
 				{
@@ -2400,7 +2553,7 @@ bool FMurimVfxBuilderSJRecipesT16Test::RunTest(const FString& Parameters)
 #endif
 				}
 			}
-			const FNiagaraParameterStore& Exposed = Params.ReturnValue->GetExposedParameters();
+			const FNiagaraParameterStore& Exposed = BuiltSys->GetExposedParameters();
 			const FNiagaraVariable LocVar(FNiagaraTypeDefinition(UNiagaraDataInterfaceArrayPosition::StaticClass()),
 			                              MurimNiagaraParams::SourceLocations);
 			const FNiagaraVariable ExtVar(FNiagaraTypeDefinition(UNiagaraDataInterfaceArrayFloat3::StaticClass()),
@@ -2413,15 +2566,10 @@ bool FMurimVfxBuilderSJRecipesT16Test::RunTest(const FString& Parameters)
 	}
 	TestEqual(TEXT("T-ENG-16 All 8 SJ kinds produce distinct emitter names"), DistinctEmitterNames.Num(), 8);
 
-	// Unknown kind must be rejected (returns nullptr).
+	// Unknown kind must be rejected (returns nullptr) and never cached.
 	AddExpectedError(TEXT("Unsupported SystemKind"), EAutomationExpectedErrorFlags::Contains, 1);
-	FBuildParams BadParams;
-	BadParams.PackagePath = TEXT("/Temp/Test_SJ_Unknown");
-	BadParams.SystemKind = TEXT("SJ_UnknownInvalidKind");
-	BadParams.PrimaryMaterial = DefaultMat;
-	BadParams.MaxParticles = 64;
-	BuilderClass->GetDefaultObject()->ProcessEvent(BuildFn, &BadParams);
-	TestNull(TEXT("T-ENG-16 Unknown SystemKind rejected cleanly"), BadParams.ReturnValue);
+	UNiagaraSystem* BadSys = GetOrBuildCachedTempNiagaraSystem(*this, TEXT("SJ_UnknownInvalidKind"), 64, false);
+	TestNull(TEXT("T-ENG-16 Unknown SystemKind rejected cleanly"), BadSys);
 
 	return !HasAnyErrors();
 }
@@ -2717,6 +2865,7 @@ bool FMurimFollowRouteBeforeRecordEndPT21Test::RunTest(const FString& Parameters
 	IFileManager::Get().Delete(*TraceFullPath, false, true);
 	IFileManager::Get().Delete(*ClipFullPath, false, true);
 	IFileManager::Get().DeleteDirectory(*FPaths::Combine(OutDir, TEXT("PT21_Unit_Clip_frames")), false, true);
+	IFileManager::Get().DeleteDirectory(*BaseDir, false, true);
 	return !HasAnyErrors();
 }
 
@@ -2746,10 +2895,9 @@ bool FMurimV3RuntimeAndGpuVfxT30Test::RunTest(const FString& Parameters)
 	         UMurimConfigFileLoader::LoadShuangjinOpenStorefrontBuildingIds(LiveOpenStorefronts) &&
 	             LiveOpenStorefronts.Num() >= 110);
 	FString SampleOpenSfId;
-	for (const FString& Id : LiveOpenStorefronts)
+	if (!LiveOpenStorefronts.IsEmpty())
 	{
-		SampleOpenSfId = Id;
-		break;
+		SampleOpenSfId = *LiveOpenStorefronts.CreateConstIterator();
 	}
 	AMurimDoorActor* RejectedSfDoor = World->SpawnActor<AMurimDoorActor>();
 	FMurimDoorInstanceSpec SfSpec;
@@ -2817,123 +2965,107 @@ bool FMurimV3RuntimeAndGpuVfxT30Test::RunTest(const FString& Parameters)
 	// Verify Spring/Winter floater suppression via spawned SJ_Floaters components (zero 1-per-district cap: 48 batches,
 	// 192 sites).
 #if WITH_EDITOR
-	if (UClass* BuilderClass = FindObject<UClass>(nullptr, TEXT("/Script/MurimEditor.MurimVfxBuilderLibrary")))
 	{
-		if (UFunction* BuildFn = BuilderClass->FindFunctionByName(TEXT("BuildWeatherNiagaraSystem")))
+		const TCHAR* GpuKinds[] = {TEXT("Mist"),
+		                           TEXT("RainWithRipples"),
+		                           TEXT("Snow"),
+		                           TEXT("AutumnLeaves2x2SubUV"),
+		                           TEXT("BlossomPetals2x2SubUV"),
+		                           TEXT("SunlitMotes"),
+		                           TEXT("Fireflies"),
+		                           TEXT("WindGustStreaks"),
+		                           TEXT("SJ_Floaters"),
+		                           TEXT("SJ_Chimney"),
+		                           TEXT("SJ_Cooking"),
+		                           TEXT("SJ_Incense"),
+		                           TEXT("SJ_Dust"),
+		                           TEXT("SJ_Drip"),
+		                           TEXT("SJ_Drain"),
+		                           TEXT("SJ_Splash")};
+		UNiagaraSystem* FloaterSys = nullptr;
+		for (const TCHAR* Kind : GpuKinds)
 		{
-			UMaterialInterface* TestMat = LoadObject<UMaterialInterface>(
-			    nullptr, TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
-			struct FBuildParams
+			UNiagaraSystem* BuiltSys = GetOrBuildCachedTempNiagaraSystem(*this, Kind, 128, true);
+			TestNotNull(FString::Printf(TEXT("T-ENG-30 In-memory %s built"), Kind), BuiltSys);
+			if (BuiltSys && BuiltSys->GetEmitterHandles().Num() > 0)
 			{
-				FString PackagePath;
-				FString SystemKind;
-				UMaterialInterface* PrimaryMaterial = nullptr;
-				UMaterialInterface* SecondaryMaterial = nullptr;
-				int32 MaxParticles = 128;
-				UNiagaraSystem* ReturnValue = nullptr;
-			};
-			const TCHAR* GpuKinds[] = {TEXT("Mist"),
-			                           TEXT("RainWithRipples"),
-			                           TEXT("Snow"),
-			                           TEXT("AutumnLeaves2x2SubUV"),
-			                           TEXT("BlossomPetals2x2SubUV"),
-			                           TEXT("SunlitMotes"),
-			                           TEXT("Fireflies"),
-			                           TEXT("WindGustStreaks"),
-			                           TEXT("SJ_Floaters"),
-			                           TEXT("SJ_Chimney"),
-			                           TEXT("SJ_Cooking"),
-			                           TEXT("SJ_Incense"),
-			                           TEXT("SJ_Dust"),
-			                           TEXT("SJ_Drip"),
-			                           TEXT("SJ_Drain"),
-			                           TEXT("SJ_Splash")};
-			UNiagaraSystem* FloaterSys = nullptr;
-			for (const TCHAR* Kind : GpuKinds)
-			{
-				FBuildParams P{FString::Printf(TEXT("/Temp/T_ENG_30/%s"), Kind), Kind, TestMat, TestMat, 128, nullptr};
-				BuilderClass->GetDefaultObject()->ProcessEvent(BuildFn, &P);
-				TestNotNull(FString::Printf(TEXT("T-ENG-30 In-memory %s built"), Kind), P.ReturnValue);
-				if (P.ReturnValue && P.ReturnValue->GetEmitterHandles().Num() > 0)
+				for (int32 EmIdx = 0; EmIdx < BuiltSys->GetEmitterHandles().Num(); ++EmIdx)
 				{
-					for (int32 EmIdx = 0; EmIdx < P.ReturnValue->GetEmitterHandles().Num(); ++EmIdx)
-					{
-						const FVersionedNiagaraEmitterData* EData =
-						    P.ReturnValue->GetEmitterHandles()[EmIdx].GetEmitterData();
-						TestTrue(FString::Printf(TEXT("T-ENG-30 %s Emitter[%d] is GPUComputeSim with FixedBounds"),
-						                         Kind, EmIdx),
-						         EData && EData->SimTarget == ENiagaraSimTarget::GPUComputeSim &&
-						             EData->CalculateBoundsMode == ENiagaraEmitterCalculateBoundMode::Fixed);
-					}
-					if (FString(Kind).Equals(TEXT("SJ_Floaters")))
-					{
-						FloaterSys = P.ReturnValue;
-					}
+					const FVersionedNiagaraEmitterData* EData =
+					    BuiltSys->GetEmitterHandles()[EmIdx].GetEmitterData();
+					TestTrue(FString::Printf(TEXT("T-ENG-30 %s Emitter[%d] is GPUComputeSim with FixedBounds"),
+					                         Kind, EmIdx),
+					         EData && EData->SimTarget == ENiagaraSimTarget::GPUComputeSim &&
+					             EData->CalculateBoundsMode == ENiagaraEmitterCalculateBoundMode::Fixed);
+				}
+				if (FString(Kind).Equals(TEXT("SJ_Floaters")))
+				{
+					FloaterSys = BuiltSys;
 				}
 			}
-			if (FloaterSys)
+		}
+		if (FloaterSys)
+		{
+			TArray<AActor*> BatchActors;
+			for (int32 BatchIdx = 0; BatchIdx < 12; ++BatchIdx)
 			{
-				TArray<AActor*> BatchActors;
-				for (int32 BatchIdx = 0; BatchIdx < 12; ++BatchIdx)
-				{
-					AActor* BatchActor = World->SpawnActor<AActor>();
-					BatchActor->Tags.Add(TEXT("SJ_Floaters"));
-					UNiagaraComponent* Comp = NewObject<UNiagaraComponent>(BatchActor);
-					BatchActor->SetRootComponent(Comp);
-					Comp->SetAsset(FloaterSys);
-					Comp->bAutoActivate = false;
-					Comp->RegisterComponent();
-					BatchActors.Add(BatchActor);
-				}
-				TW->ResolveWorldBindings();
-				TestEqual(TEXT("T-ENG-30 Zero 1-per-district cap: all 12 batched SJ_Floaters components bound"),
-				          TW->GetBoundLocalVfxCount(), 12);
+				AActor* BatchActor = World->SpawnActor<AActor>();
+				BatchActor->Tags.Add(TEXT("SJ_Floaters"));
+				UNiagaraComponent* Comp = NewObject<UNiagaraComponent>(BatchActor);
+				BatchActor->SetRootComponent(Comp);
+				Comp->SetAsset(FloaterSys);
+				Comp->bAutoActivate = false;
+				Comp->RegisterComponent();
+				BatchActors.Add(BatchActor);
+			}
+			TW->ResolveWorldBindings();
+			TestEqual(TEXT("T-ENG-30 Zero 1-per-district cap: all 12 batched SJ_Floaters components bound"),
+			          TW->GetBoundLocalVfxCount(), 12);
 
-				TArray<FVector> SitesLoc;
-				TArray<FVector> SitesExt;
-				for (int32 s = 0; s < 16; ++s)
-				{
-					SitesLoc.Add(FVector(-15000.0 + s * 400.0, 0.0, 200.0));
-					SitesExt.Add(FVector(200.0, 200.0, 120.0));
-				}
-				for (int32 BatchIdx = 0; BatchIdx < 12; ++BatchIdx)
-				{
-					TW->UploadBatchedLocalVfxSites(TW->GetBoundLocalVfxComponent(BatchIdx), SitesLoc, SitesExt);
-				}
-				TestTrue(TEXT("T-ENG-30 <= 48 batches drive >= 180 total active sites (192)"),
-				         TW->GetBatchedLocalVfxComponentCount() <= 48 && TW->GetTotalBatchedLocalVfxSiteCount() >= 180);
+			TArray<FVector> SitesLoc;
+			TArray<FVector> SitesExt;
+			for (int32 s = 0; s < 16; ++s)
+			{
+				SitesLoc.Add(FVector(-15000.0 + s * 400.0, 0.0, 200.0));
+				SitesExt.Add(FVector(200.0, 200.0, 120.0));
+			}
+			for (int32 BatchIdx = 0; BatchIdx < 12; ++BatchIdx)
+			{
+				TW->UploadBatchedLocalVfxSites(TW->GetBoundLocalVfxComponent(BatchIdx), SitesLoc, SitesExt);
+			}
+			TestTrue(TEXT("T-ENG-30 <= 48 batches drive >= 180 total active sites (192)"),
+			         TW->GetBatchedLocalVfxComponentCount() <= 48 && TW->GetTotalBatchedLocalVfxSiteCount() >= 180);
 
-				const uint64 UploadsBeforeTick = TW->GetLocalVfxArrayUploadCount();
-				TW->ForceClockState(1, EMurimSeason::Spring, 2, 21600);
-				TW->ForceWeather(EMurimWeatherState::Clear, true);
-				for (int32 i = 0; i < 10; ++i)
-				{
-					TW->Tick(0.05f);
-				}
-				const FNiagaraVariable SpawnVar(FNiagaraTypeDefinition::GetFloatDef(),
-				                                MurimNiagaraParams::SpawnRateScale);
-				for (int32 BatchIdx = 0; BatchIdx < 12; ++BatchIdx)
-				{
-					const float Rate = TW->GetBoundLocalVfxComponent(BatchIdx)
-					                       ->GetOverrideParameters()
-					                       .GetParameterValueOrDefault<float>(SpawnVar, -1.0f);
-					TestEqual(TEXT("T-ENG-30 Spring SJ_Floaters SpawnRateScale == 0.0"), Rate, 0.0f);
-				}
-				TW->ForceClockState(1, EMurimSeason::Winter, 2, 21600);
+			const uint64 UploadsBeforeTick = TW->GetLocalVfxArrayUploadCount();
+			TW->ForceClockState(1, EMurimSeason::Spring, 2, 21600);
+			TW->ForceWeather(EMurimWeatherState::Clear, true);
+			for (int32 i = 0; i < 10; ++i)
+			{
 				TW->Tick(0.05f);
-				const float WinterRate =
-				    TW->GetBoundLocalVfxComponent(0)->GetOverrideParameters().GetParameterValueOrDefault<float>(
-				        SpawnVar, -1.0f);
-				TestEqual(TEXT("T-ENG-30 Winter SJ_Floaters SpawnRateScale == 0.0"), WinterRate, 0.0f);
-				TestEqual(TEXT("T-ENG-30 Zero User.SourceLocations/Extents uploads during Tick"),
-				          TW->GetLocalVfxArrayUploadCount(), UploadsBeforeTick);
+			}
+			const FNiagaraVariable SpawnVar(FNiagaraTypeDefinition::GetFloatDef(),
+			                                MurimNiagaraParams::SpawnRateScale);
+			for (int32 BatchIdx = 0; BatchIdx < 12; ++BatchIdx)
+			{
+				const float Rate = TW->GetBoundLocalVfxComponent(BatchIdx)
+				                       ->GetOverrideParameters()
+				                       .GetParameterValueOrDefault<float>(SpawnVar, -1.0f);
+				TestEqual(TEXT("T-ENG-30 Spring SJ_Floaters SpawnRateScale == 0.0"), Rate, 0.0f);
+			}
+			TW->ForceClockState(1, EMurimSeason::Winter, 2, 21600);
+			TW->Tick(0.05f);
+			const float WinterRate =
+			    TW->GetBoundLocalVfxComponent(0)->GetOverrideParameters().GetParameterValueOrDefault<float>(
+			        SpawnVar, -1.0f);
+			TestEqual(TEXT("T-ENG-30 Winter SJ_Floaters SpawnRateScale == 0.0"), WinterRate, 0.0f);
+			TestEqual(TEXT("T-ENG-30 Zero User.SourceLocations/Extents uploads during Tick"),
+			          TW->GetLocalVfxArrayUploadCount(), UploadsBeforeTick);
 
-				for (AActor* BA : BatchActors)
+			for (AActor* BA : BatchActors)
+			{
+				if (IsValid(BA))
 				{
-					if (IsValid(BA))
-					{
-						BA->Destroy();
-					}
+					BA->Destroy();
 				}
 			}
 		}
@@ -3057,6 +3189,1224 @@ bool FMurimWithinBoundsAssertPT04Test::RunTest(const FString& Parameters)
 
 	IFileManager::Get().Delete(*PassScriptPath, false, true);
 	IFileManager::Get().Delete(*FailScriptPath, false, true);
+	IFileManager::Get().DeleteDirectory(*BaseDir, false, true);
+	return !HasAnyErrors();
+}
+
+namespace
+{
+// Compact FIPS 180-4 SHA-256 helper for constructing valid-digest temp v2/v3 partition fixtures in tests.
+FString ComputeTestSha256Hex(const uint8* Data, int32 Length)
+{
+	static constexpr uint32 K[64] = {
+	    0x428a2f98u, 0x71374491u, 0xb5c0fbcfu, 0xe9b5dba5u, 0x3956c25bu, 0x59f111f1u, 0x923f82a4u, 0xab1c5ed5u,
+	    0xd807aa98u, 0x12835b01u, 0x243185beu, 0x550c7dc3u, 0x72be5d74u, 0x80deb1feu, 0x9bdc06a7u, 0xc19bf174u,
+	    0xe49b69c1u, 0xefbe4786u, 0x0fc19dc6u, 0x240ca1ccu, 0x2de92c6fu, 0x4a7484aau, 0x5cb0a9dcu, 0x76f988dau,
+	    0x983e5152u, 0xa831c66du, 0xb00327c8u, 0xbf597fc7u, 0xc6e00bf3u, 0xd5a79147u, 0x06ca6351u, 0x14292967u,
+	    0x27b70a85u, 0x2e1b2138u, 0x4d2c6dfcu, 0x53380d13u, 0x650a7354u, 0x766a0abbu, 0x81c2c92eu, 0x92722c85u,
+	    0xa2bfe8a1u, 0xa81a664bu, 0xc24b8b70u, 0xc76c51a3u, 0xd192e819u, 0xd6990624u, 0xf40e3585u, 0x106aa070u,
+	    0x19a4c116u, 0x1e376c08u, 0x2748774cu, 0x34b0bcb5u, 0x391c0cb3u, 0x4ed8aa4au, 0x5b9cca4fu, 0x682e6ff3u,
+	    0x748f82eeu, 0x78a5636fu, 0x84c87814u, 0x8cc70208u, 0x90befffau, 0xa4506cebu, 0xbef9a3f7u, 0xc67178f2u};
+	auto RotR = [](uint32 V, uint32 B) -> uint32 { return (V >> B) | (V << (32u - B)); };
+
+	const uint64 BitLen = static_cast<uint64>(Length) * 8ull;
+	TArray<uint8> Padded;
+	Padded.Reserve(Length + 72);
+	Padded.Append(Data, Length);
+	Padded.Add(0x80u);
+	while ((Padded.Num() % 64) != 56)
+	{
+		Padded.Add(0x00u);
+	}
+	for (int32 Shift = 56; Shift >= 0; Shift -= 8)
+	{
+		Padded.Add(static_cast<uint8>((BitLen >> Shift) & 0xFFu));
+	}
+
+	uint32 H[8] = {0x6a09e667u, 0xbb67ae85u, 0x3c6ef372u, 0xa54ff53au,
+	               0x510e527fu, 0x9b05688cu, 0x1f83d9abu, 0x5be0cd19u};
+	for (int32 Off = 0; Off < Padded.Num(); Off += 64)
+	{
+		const uint8* Block = Padded.GetData() + Off;
+		uint32 W[64];
+		for (int32 i = 0; i < 16; ++i)
+		{
+			const uint8* P = Block + i * 4;
+			W[i] = (static_cast<uint32>(P[0]) << 24) | (static_cast<uint32>(P[1]) << 16) |
+			       (static_cast<uint32>(P[2]) << 8) | static_cast<uint32>(P[3]);
+		}
+		for (int32 i = 16; i < 64; ++i)
+		{
+			const uint32 S0 = RotR(W[i - 15], 7) ^ RotR(W[i - 15], 18) ^ (W[i - 15] >> 3);
+			const uint32 S1 = RotR(W[i - 2], 17) ^ RotR(W[i - 2], 19) ^ (W[i - 2] >> 10);
+			W[i] = W[i - 16] + S0 + W[i - 7] + S1;
+		}
+		uint32 a = H[0], b = H[1], c = H[2], d = H[3], e = H[4], f = H[5], g = H[6], h = H[7];
+		for (int32 i = 0; i < 64; ++i)
+		{
+			const uint32 S1 = RotR(e, 6) ^ RotR(e, 11) ^ RotR(e, 25);
+			const uint32 Ch = (e & f) ^ ((~e) & g);
+			const uint32 T1 = h + S1 + Ch + K[i] + W[i];
+			const uint32 S0 = RotR(a, 2) ^ RotR(a, 13) ^ RotR(a, 22);
+			const uint32 Maj = (a & b) ^ (a & c) ^ (b & c);
+			const uint32 T2 = S0 + Maj;
+			h = g;
+			g = f;
+			f = e;
+			e = d + T1;
+			d = c;
+			c = b;
+			b = a;
+			a = T1 + T2;
+		}
+		H[0] += a;
+		H[1] += b;
+		H[2] += c;
+		H[3] += d;
+		H[4] += e;
+		H[5] += f;
+		H[6] += g;
+		H[7] += h;
+	}
+	FString Hex;
+	Hex.Reserve(64);
+	for (int32 i = 0; i < 8; ++i)
+	{
+		Hex += FString::Printf(TEXT("%08x"), H[i]);
+	}
+	return Hex;
+}
+
+FString SaveUtf8AndHash(const FString& Path, const FString& Text)
+{
+	FTCHARToUTF8 Utf8(*Text);
+	TArray<uint8> Bytes;
+	Bytes.Append(reinterpret_cast<const uint8*>(Utf8.Get()), Utf8.Length());
+	FFileHelper::SaveArrayToFile(Bytes, *Path);
+	return ComputeTestSha256Hex(Bytes.GetData(), Bytes.Num());
+}
+
+struct FScopedNamedGameWorld
+{
+	UWorld* World = nullptr;
+
+	explicit FScopedNamedGameWorld(const TCHAR* MapName)
+	{
+		static int32 WorldSeq = 0;
+		UPackage* Pkg = CreatePackage(*FString::Printf(TEXT("/Temp/MurimSysNamed_%d/%s"), WorldSeq++, MapName));
+		World = UWorld::CreateWorld(EWorldType::Game, false, FName(MapName), Pkg);
+		if (World && GEngine)
+		{
+			FWorldContext& WorldContext = GEngine->CreateNewWorldContext(EWorldType::Game);
+			WorldContext.SetCurrentWorld(World);
+		}
+	}
+
+	~FScopedNamedGameWorld()
+	{
+		if (World)
+		{
+			World->EndPlay(EEndPlayReason::Quit);
+			if (GEngine)
+			{
+				GEngine->DestroyWorldContext(World);
+			}
+			World->DestroyWorld(false);
+			World = nullptr;
+		}
+	}
+
+	FScopedNamedGameWorld(const FScopedNamedGameWorld&) = delete;
+	FScopedNamedGameWorld& operator=(const FScopedNamedGameWorld&) = delete;
+};
+} // namespace
+
+// T-ENG-06: Comprehensive MurimConfigFileLoader matrix — city scoping, v1 parsers, v2/v3 partition row validation,
+// and negative/boundary/schema paths across all loaders.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimConfigLoaderComprehensiveMatrixT06Test,
+                                 "MurimGame.Runtime.T_ENG_06_ConfigFileLoaderComprehensiveMatrix",
+                                 GMurimSystemTestFlags)
+
+bool FMurimConfigLoaderComprehensiveMatrixT06Test::RunTest(const FString& Parameters)
+{
+	const FMurimScopedCityData OrigCityScope(EMurimCityData::Crossings);
+	const FString FixDir = FPaths::Combine(
+	    FPaths::ProjectSavedDir(), TEXT("Automation"),
+	    FString::Printf(TEXT("ConfigMatrix_%s"), *FGuid::NewGuid().ToString()));
+	IFileManager::Get().MakeDirectory(*FixDir, true);
+	ON_SCOPE_EXIT
+	{
+		IFileManager::Get().DeleteDirectory(*FixDir, false, true);
+	};
+
+	// 1. City data selection & path resolution (Crossings vs InspectionCity + SelectCityDataForWorld).
+	UMurimConfigFileLoader::SetActiveCityData(EMurimCityData::Crossings);
+	UMurimConfigFileLoader::SelectCityDataForWorld(nullptr);
+	TestEqual(TEXT("SelectCityDataForWorld(nullptr) preserves Crossings"),
+	          static_cast<uint8>(UMurimConfigFileLoader::GetActiveCityData()),
+	          static_cast<uint8>(EMurimCityData::Crossings));
+	TestTrue(TEXT("Crossings resolves ShuangjinBuildings into Crossings folder"),
+	         UMurimConfigFileLoader::ResolveDataFilePath(MurimDataFiles::ShuangjinBuildings)
+	             .Contains(MurimDataFiles::CrossingsFolder));
+	TestFalse(TEXT("Shared ClockConfig stays outside Crossings folder"),
+	          UMurimConfigFileLoader::ResolveDataFilePath(MurimDataFiles::ClockConfig)
+	              .Contains(MurimDataFiles::CrossingsFolder));
+
+	{
+		FScopedNamedGameWorld ShuangjinW(TEXT("L_Shuangjin"));
+		UMurimConfigFileLoader::SelectCityDataForWorld(ShuangjinW.World);
+		TestEqual(TEXT("L_Shuangjin selects InspectionCity"),
+		          static_cast<uint8>(UMurimConfigFileLoader::GetActiveCityData()),
+		          static_cast<uint8>(EMurimCityData::InspectionCity));
+		TestFalse(TEXT("InspectionCity resolves ShuangjinBuildings outside Crossings folder"),
+		          UMurimConfigFileLoader::ResolveDataFilePath(MurimDataFiles::ShuangjinBuildings)
+		              .Contains(MurimDataFiles::CrossingsFolder));
+	}
+	{
+		FScopedNamedGameWorld CrossingsW(TEXT("L_ShuangjinCrossings"));
+		UMurimConfigFileLoader::SelectCityDataForWorld(CrossingsW.World);
+		TestEqual(TEXT("L_ShuangjinCrossings selects Crossings"),
+		          static_cast<uint8>(UMurimConfigFileLoader::GetActiveCityData()),
+		          static_cast<uint8>(EMurimCityData::Crossings));
+	}
+	{
+		FScopedNamedGameWorld HomeW(TEXT("L_HomeValley"));
+		UMurimConfigFileLoader::SelectCityDataForWorld(HomeW.World);
+		TestEqual(TEXT("L_HomeValley selects InspectionCity"),
+		          static_cast<uint8>(UMurimConfigFileLoader::GetActiveCityData()),
+		          static_cast<uint8>(EMurimCityData::InspectionCity));
+	}
+
+	// 2. Live Crossings loaders: LoadCrossingsLots + LoadShuangjinAirLinks.
+	UMurimConfigFileLoader::SetActiveCityData(EMurimCityData::Crossings);
+	TArray<FMurimCrossingsLot> LiveLots;
+	TestTrue(TEXT("Live Crossings LoadCrossingsLots succeeds"), UMurimConfigFileLoader::LoadCrossingsLots(LiveLots));
+	TestTrue(TEXT("Live Crossings lots non-empty"), LiveLots.Num() > 10);
+	TArray<FMurimAirLinkSpec> LiveLinks;
+	TestTrue(TEXT("Live Crossings LoadShuangjinAirLinks succeeds"),
+	         UMurimConfigFileLoader::LoadShuangjinAirLinks(LiveLinks));
+	TestTrue(TEXT("Live Crossings air links non-empty"), !LiveLinks.IsEmpty());
+	for (int32 i = 1; i < LiveLinks.Num(); ++i)
+	{
+		TestTrue(TEXT("AirLinks sorted by Id"), LiveLinks[i - 1].Id <= LiveLinks[i].Id);
+	}
+
+	// 3. v1 buildings & doors parsers (valid + negative branches).
+	const FString V1BldOk = FixDir / TEXT("v1_bld_ok.json");
+	FFileHelper::SaveStringToFile(
+	    TEXT("{\"schemaVersion\":1,\"buildings\":[{\"id\":\"B_V1\",\"districtId\":\"D1_TwinFordWharves\","
+		     "\"shelterBox\":{\"minXCm\":-30000,\"minYCm\":-30000,\"maxXCm\":1000,\"maxYCm\":1000,"
+		     "\"floorZCm\":100,\"roofZCm\":500}}]}"),
+	    *V1BldOk);
+	TArray<FMurimBuildingShelterSpec> V1Specs;
+	FVector4f V1Bounds;
+	TestTrue(TEXT("Valid v1 ShuangjinBuildings loads"),
+	         UMurimConfigFileLoader::LoadShuangjinBuildingsConfig(V1Specs, V1Bounds, V1BldOk));
+	TestEqual(TEXT("v1 parsed 1 building"), V1Specs.Num(), 1);
+	TestTrue(TEXT("v1 GrowShelterBounds expanded MinX to -30000"), V1Bounds.X <= -29999.0f);
+
+	const FString V1BldBad = FixDir / TEXT("v1_bld_bad.json");
+	const TCHAR* BadV1Blds[] = {
+	    TEXT("{\"schemaVersion\":1}"),
+	    TEXT("{\"schemaVersion\":1,\"buildings\":[42]}"),
+	    TEXT("{\"schemaVersion\":1,\"buildings\":[{\"id\":\"B1\",\"districtId\":\"D9_Bad\","
+		     "\"shelterBox\":{\"minXCm\":0,\"minYCm\":0,\"maxXCm\":100,\"maxYCm\":100,\"floorZCm\":0,\"roofZCm\":400}}]}"),
+	    TEXT("{\"schemaVersion\":1,\"buildings\":[{\"id\":\"B1\",\"districtId\":\"D2_CanalMarket\","
+		     "\"shelterBox\":{\"minXCm\":100,\"minYCm\":0,\"maxXCm\":50,\"maxYCm\":100,\"floorZCm\":0,\"roofZCm\":400}}]}"),
+	};
+	for (const TCHAR* Body : BadV1Blds)
+	{
+		FFileHelper::SaveStringToFile(Body, *V1BldBad);
+		TestFalse(TEXT("Malformed v1 buildings rejected"),
+		          UMurimConfigFileLoader::LoadShuangjinBuildingsConfig(V1Specs, V1Bounds, V1BldBad));
+	}
+
+	const FString V1DoorsOk = FixDir / TEXT("v1_doors_ok.json");
+	FFileHelper::SaveStringToFile(
+	    TEXT("{\"schemaVersion\":1,\"doors\":["
+		     "{\"doorId\":\"D_1\",\"buildingId\":\"B1\",\"variant\":\"SingleHinged\",\"initialState\":\"Closed\","
+		     "\"locationCm\":[0,0,200],\"yawDeg\":0,\"hingeSign\":-1},"
+		     "{\"doorId\":\"D_2\",\"buildingId\":\"B1\",\"variant\":\"DoubleHinged\",\"initialState\":\"Open\","
+		     "\"locationCm\":[100,0,200],\"yawDeg\":90,\"clearOpeningCm\":240},"
+		     "{\"doorId\":\"D_3\",\"buildingId\":\"B1\",\"variant\":\"SlidingLattice\",\"initialState\":\"Closed\","
+		     "\"locationCm\":[200,0,200],\"yawDeg\":180},"
+		     "{\"doorId\":\"D_4\",\"buildingId\":\"B1\",\"variant\":\"CourtyardGate\",\"initialState\":\"Open\","
+		     "\"locationCm\":[300,0,200],\"yawDeg\":270}]}"),
+	    *V1DoorsOk);
+	TArray<FMurimDoorInstanceSpec> V1Doors;
+	TestTrue(TEXT("Valid v1 doors loads all 4 variants & both states"),
+	         UMurimConfigFileLoader::LoadShuangjinDoorsConfig(V1Doors, V1DoorsOk));
+	TestEqual(TEXT("v1 doors count == 4"), V1Doors.Num(), 4);
+	if (V1Doors.Num() == 4)
+	{
+		TestEqual(TEXT("v1 door 0 hingeSign == -1"), V1Doors[0].HingeSign, -1);
+		TestEqual(TEXT("v1 door 1 clearOpeningCm == 240"), V1Doors[1].ClearOpeningCm, 240.0);
+	}
+
+	const FString V1DoorsBad = FixDir / TEXT("v1_doors_bad.json");
+	const TCHAR* BadV1Doors[] = {
+	    TEXT("{\"schemaVersion\":1}"),
+	    TEXT("{\"schemaVersion\":1,\"doors\":[123]}"),
+	    TEXT("{\"schemaVersion\":1,\"doors\":[{\"doorId\":\"D1\",\"buildingId\":\"B1\",\"variant\":\"Trapdoor\","
+		     "\"initialState\":\"Closed\",\"locationCm\":[0,0,0],\"yawDeg\":0}]}"),
+	    TEXT("{\"schemaVersion\":1,\"doors\":[{\"doorId\":\"D1\",\"buildingId\":\"B1\",\"variant\":\"SingleHinged\","
+		     "\"initialState\":\"Ajar\",\"locationCm\":[0,0,0],\"yawDeg\":0}]}"),
+	};
+	for (const TCHAR* Body : BadV1Doors)
+	{
+		FFileHelper::SaveStringToFile(Body, *V1DoorsBad);
+		TestFalse(TEXT("Malformed v1 doors rejected"),
+		          UMurimConfigFileLoader::LoadShuangjinDoorsConfig(V1Doors, V1DoorsBad));
+	}
+
+	// 4. Valid-SHA256 v3 synthetic partition set covering Cover, Links, Lots, Connectives, Stalls, and Doors + row rejections.
+	const FString PartDir = FixDir / TEXT("V3Ok");
+	IFileManager::Get().MakeDirectory(*PartDir, true);
+	const FString CoverSha = SaveUtf8AndHash(
+	    PartDir / TEXT("SJ_Cover_D1_01.json"),
+	    TEXT("{\"schemaVersion\":3,\"revision\":1,\"kind\":\"Cover\",\"district\":1,\"page\":1,\"rows\":["
+		     "{\"id\":\"COV_A\",\"boxCm\":[0,0,100,400,400,600]}]}"));
+	const FString LinksSha = SaveUtf8AndHash(
+	    PartDir / TEXT("SJ_Links_D1_01.json"),
+	    TEXT("{\"schemaVersion\":3,\"revision\":1,\"kind\":\"Links\",\"district\":1,\"page\":1,\"rows\":["
+		     "{\"id\":\"L_Z\",\"kind\":\"air\",\"from\":\"A\",\"to\":\"B\",\"pointsCm\":[[0,0,300],[500,0,300]]},"
+		     "{\"id\":\"L_G\",\"kind\":\"ground\",\"pointsCm\":[[0,0,0],[100,0,0]]},"
+		     "{\"id\":\"L_A\",\"kind\":\"air\",\"from\":\"B\",\"to\":\"C\",\"pointsCm\":[[500,0,300],[900,0,300]]}]}"));
+	const FString LotsSha = SaveUtf8AndHash(
+	    PartDir / TEXT("SJ_Lots_D1_01.json"),
+	    TEXT("{\"schemaVersion\":3,\"revision\":1,\"kind\":\"Lots\",\"district\":1,\"page\":1,\"rows\":["
+		     "{\"id\":\"LOT_LM\",\"districtId\":\"D3_GuildCustoms\",\"kind\":\"Landmark\",\"apertureKind\":\"OpenStorefront\","
+		     "\"centerCm\":[100,200,50],\"yawDeg\":45,\"storeys\":2,\"footprintCm\":[[-100,-100],[100,-100],[100,100],[-100,100]]},"
+		     "{\"id\":\"LOT_OA\",\"districtId\":\"D4_LanternTeahouse\",\"kind\":\"OpenAir\","
+		     "\"centerCm\":[400,500,50],\"yawDeg\":0,\"storeys\":1,\"footprintCm\":[[-80,-60],[80,-60],[80,60],[-80,60]]}]}"));
+	const FString ConnSha = SaveUtf8AndHash(
+	    PartDir / TEXT("SJ_Connectives_D1_01.json"),
+	    TEXT("{\"schemaVersion\":3,\"revision\":1,\"kind\":\"Connectives\",\"district\":1,\"page\":1,\"rows\":["
+		     "{\"id\":\"CN_1\",\"districtId\":\"D5_TerracedResidential\",\"design\":\"Arch_01\",\"subfamily\":\"Bridge\","
+		     "\"centerCm\":[10,20,30],\"yawDeg\":15,\"headroomClearCm\":320}]}"));
+	const FString StallsSha = SaveUtf8AndHash(
+	    PartDir / TEXT("SJ_Stalls_D1_01.json"),
+	    TEXT("{\"schemaVersion\":3,\"revision\":1,\"kind\":\"Stalls\",\"district\":1,\"page\":1,\"rows\":["
+		     "{\"id\":\"ST_1\",\"districtId\":\"D6_HarborShrine\",\"hubId\":\"HUB_1\",\"design\":\"TeaStall\","
+		     "\"centerCm\":[50,60,70],\"yawDeg\":90,\"steamSource\":true,\"walkLaneClearCm\":240}]}"));
+	const FString RootV3Path = PartDir / TEXT("ShuangjinBuildings.json");
+	SaveUtf8AndHash(
+	    RootV3Path,
+	    FString::Printf(
+	        TEXT("{\"schemaVersion\":3,\"revision\":1,\"parts\":["
+		         "{\"kind\":\"Cover\",\"district\":1,\"page\":1,\"count\":1,\"sha256\":\"%s\"},"
+		         "{\"kind\":\"Links\",\"district\":1,\"page\":1,\"count\":3,\"sha256\":\"%s\"},"
+		         "{\"kind\":\"Lots\",\"district\":1,\"page\":1,\"count\":2,\"sha256\":\"%s\"},"
+		         "{\"kind\":\"Connectives\",\"district\":1,\"page\":1,\"count\":1,\"sha256\":\"%s\"},"
+		         "{\"kind\":\"Stalls\",\"district\":1,\"page\":1,\"count\":1,\"sha256\":\"%s\"}]}"),
+	        *CoverSha, *LinksSha, *LotsSha, *ConnSha, *StallsSha));
+
+	TArray<FMurimBuildingShelterSpec> TempCover;
+	TestTrue(TEXT("Synthetic v3 Cover loads"),
+	         UMurimConfigFileLoader::LoadShuangjinBuildingsConfig(TempCover, V1Bounds, RootV3Path));
+	TestEqual(TEXT("Synthetic v3 Cover count == 1"), TempCover.Num(), 1);
+
+	TArray<FMurimAirLinkSpec> TempLinks;
+	TestTrue(TEXT("Synthetic v3 AirLinks loads & skips ground link"),
+	         UMurimConfigFileLoader::LoadShuangjinAirLinks(TempLinks, RootV3Path));
+	TestEqual(TEXT("Synthetic v3 AirLinks count == 2"), TempLinks.Num(), 2);
+	if (TempLinks.Num() == 2)
+	{
+		TestEqual(TEXT("Synthetic v3 AirLinks sorted first == L_A"), TempLinks[0].Id, FString(TEXT("L_A")));
+	}
+
+	TSet<FString> TempOpenSf;
+	TestTrue(TEXT("Synthetic v3 OpenStorefront IDs loads"),
+	         UMurimConfigFileLoader::LoadShuangjinOpenStorefrontBuildingIds(TempOpenSf, RootV3Path));
+	TestTrue(TEXT("Synthetic v3 OpenStorefront contains LOT_LM"), TempOpenSf.Contains(TEXT("LOT_LM")));
+
+	TArray<FMurimConnectiveSpec> TempConn;
+	TestTrue(TEXT("Synthetic v3 Connectives loads"),
+	         UMurimConfigFileLoader::LoadShuangjinConnectivesConfig(TempConn, RootV3Path));
+	TestEqual(TEXT("Synthetic v3 Connectives count == 1"), TempConn.Num(), 1);
+
+	TArray<FMurimStallSpec> TempStalls;
+	TestTrue(TEXT("Synthetic v3 Stalls loads"),
+	         UMurimConfigFileLoader::LoadShuangjinStallsConfig(TempStalls, RootV3Path));
+	TestEqual(TEXT("Synthetic v3 Stalls count == 1"), TempStalls.Num(), 1);
+
+	TArray<FMurimCrossingsLot> TempLots;
+	TestTrue(TEXT("Synthetic v3 Lots loads"), UMurimConfigFileLoader::LoadCrossingsLots(TempLots, RootV3Path));
+	TestEqual(TEXT("Synthetic v3 Lots count == 2"), TempLots.Num(), 2);
+	if (TempLots.Num() == 2)
+	{
+		TestTrue(TEXT("Lot 0 bLandmark"), TempLots[0].bLandmark);
+		TestTrue(TEXT("Lot 1 bOpenAir"), TempLots[1].bOpenAir);
+	}
+
+	// Valid & invalid v2 Doors partition (exact hingeSign +1/-1 requirement).
+	const FString DoorsDir = FixDir / TEXT("V2Doors");
+	IFileManager::Get().MakeDirectory(*DoorsDir, true);
+	const FString DoorPageSha = SaveUtf8AndHash(
+	    DoorsDir / TEXT("SJ_Doors_D1_01.json"),
+	    TEXT("{\"schemaVersion\":2,\"revision\":1,\"kind\":\"Doors\",\"district\":1,\"page\":1,\"rows\":["
+		     "{\"doorId\":\"VD_1\",\"buildingId\":\"B1\",\"variant\":\"SingleHinged\",\"initialState\":\"Closed\","
+		     "\"locationCm\":[0,0,200],\"yawDeg\":0,\"hingeSign\":-1},"
+		     "{\"doorId\":\"VD_2\",\"buildingId\":\"B1\",\"variant\":\"DoubleHinged\",\"initialState\":\"Closed\","
+		     "\"locationCm\":[100,0,200],\"yawDeg\":0}]}"));
+	const FString DoorRootPath = DoorsDir / TEXT("ShuangjinDoors.json");
+	SaveUtf8AndHash(
+	    DoorRootPath,
+	    FString::Printf(
+	        TEXT("{\"schemaVersion\":2,\"revision\":1,\"parts\":["
+		         "{\"kind\":\"Doors\",\"district\":1,\"page\":1,\"count\":2,\"sha256\":\"%s\"}]}"),
+	        *DoorPageSha));
+	TArray<FMurimDoorInstanceSpec> V2Doors;
+	TestTrue(TEXT("Valid v2 Doors partition loads"),
+	         UMurimConfigFileLoader::LoadShuangjinDoorsConfig(V2Doors, DoorRootPath));
+	TestEqual(TEXT("v2 Doors count == 2"), V2Doors.Num(), 2);
+
+	const FString BadHingeSha = SaveUtf8AndHash(
+	    DoorsDir / TEXT("SJ_Doors_D1_01.json"),
+	    TEXT("{\"schemaVersion\":2,\"revision\":1,\"kind\":\"Doors\",\"district\":1,\"page\":1,\"rows\":["
+		     "{\"doorId\":\"VD_1\",\"buildingId\":\"B1\",\"variant\":\"SingleHinged\",\"initialState\":\"Closed\","
+		     "\"locationCm\":[0,0,200],\"yawDeg\":0,\"hingeSign\":2}]}"));
+	SaveUtf8AndHash(
+	    DoorRootPath,
+	    FString::Printf(
+	        TEXT("{\"schemaVersion\":2,\"revision\":1,\"parts\":["
+		         "{\"kind\":\"Doors\",\"district\":1,\"page\":1,\"count\":1,\"sha256\":\"%s\"}]}"),
+	        *BadHingeSha));
+	TestFalse(TEXT("v2 Door with hingeSign=2 rejected"),
+	          UMurimConfigFileLoader::LoadShuangjinDoorsConfig(V2Doors, DoorRootPath));
+
+	// Row-level partition rejections with valid SHA-256 digests.
+	const FString BadPartDir = FixDir / TEXT("V3BadRows");
+	IFileManager::Get().MakeDirectory(*BadPartDir, true);
+	const FString BadRoot = BadPartDir / TEXT("Root.json");
+	auto WriteSinglePartRoot = [&BadPartDir, &BadRoot](const TCHAR* Kind, int32 Count, const FString& PageJson,
+	                                                   int32 RootRev = 1)
+	{
+		const FString PagePath = BadPartDir / FString::Printf(TEXT("SJ_%s_D1_01.json"), Kind);
+		const FString Sha = SaveUtf8AndHash(PagePath, PageJson);
+		SaveUtf8AndHash(
+		    BadRoot,
+		    FString::Printf(
+		        TEXT("{\"schemaVersion\":3,\"revision\":%d,\"parts\":["
+			         "{\"kind\":\"%s\",\"district\":1,\"page\":1,\"count\":%d,\"sha256\":\"%s\"}]}"),
+		        RootRev, Kind, Count, *Sha));
+	};
+
+	// Duplicate IDs & count mismatch & header revision mismatch.
+	WriteSinglePartRoot(
+	    TEXT("Cover"), 2,
+	    TEXT("{\"schemaVersion\":3,\"revision\":1,\"kind\":\"Cover\",\"district\":1,\"page\":1,\"rows\":["
+		     "{\"id\":\"DUP\",\"boxCm\":[0,0,0,100,100,300]},{\"id\":\"DUP\",\"boxCm\":[200,0,0,300,100,300]}]}"));
+	TestFalse(TEXT("Duplicate row ID rejected"),
+	          UMurimConfigFileLoader::LoadShuangjinBuildingsConfig(TempCover, V1Bounds, BadRoot));
+
+	WriteSinglePartRoot(
+	    TEXT("Cover"), 2,
+	    TEXT("{\"schemaVersion\":3,\"revision\":1,\"kind\":\"Cover\",\"district\":1,\"page\":1,\"rows\":["
+		     "{\"id\":\"ONLY1\",\"boxCm\":[0,0,0,100,100,300]}]}"));
+	TestFalse(TEXT("Row count mismatch rejected"),
+	          UMurimConfigFileLoader::LoadShuangjinBuildingsConfig(TempCover, V1Bounds, BadRoot));
+
+	WriteSinglePartRoot(
+	    TEXT("Cover"), 1,
+	    TEXT("{\"schemaVersion\":3,\"revision\":2,\"kind\":\"Cover\",\"district\":1,\"page\":1,\"rows\":["
+		     "{\"id\":\"REV\",\"boxCm\":[0,0,0,100,100,300]}]}"),
+	    /*RootRev=*/1);
+	TestFalse(TEXT("Page revision mismatch rejected"),
+	          UMurimConfigFileLoader::LoadShuangjinBuildingsConfig(TempCover, V1Bounds, BadRoot));
+
+	WriteSinglePartRoot(
+	    TEXT("Cover"), 1,
+	    TEXT("{\"schemaVersion\":3,\"revision\":1,\"kind\":\"Cover\",\"district\":1,\"page\":1,\"rows\":["
+		     "{\"id\":\"TALL\",\"boxCm\":[0,0,0,100,100,9000]}]}"));
+	TestFalse(TEXT("Cover roof > 6000 rejected"),
+	          UMurimConfigFileLoader::LoadShuangjinBuildingsConfig(TempCover, V1Bounds, BadRoot));
+
+	WriteSinglePartRoot(
+	    TEXT("Links"), 1,
+	    TEXT("{\"schemaVersion\":3,\"revision\":1,\"kind\":\"Links\",\"district\":1,\"page\":1,\"rows\":["
+		     "{\"id\":\"BAD_L\",\"kind\":\"air\",\"pointsCm\":[[0,0,300]]}]}"));
+	TestFalse(TEXT("AirLink with <2 points rejected"),
+	          UMurimConfigFileLoader::LoadShuangjinAirLinks(TempLinks, BadRoot));
+
+	WriteSinglePartRoot(
+	    TEXT("Connectives"), 1,
+	    TEXT("{\"schemaVersion\":3,\"revision\":1,\"kind\":\"Connectives\",\"district\":1,\"page\":1,\"rows\":["
+		     "{\"id\":\"BAD_C\",\"districtId\":\"D1_TwinFordWharves\"}]}"));
+	TestFalse(TEXT("Connective missing required fields rejected"),
+	          UMurimConfigFileLoader::LoadShuangjinConnectivesConfig(TempConn, BadRoot));
+
+	WriteSinglePartRoot(
+	    TEXT("Stalls"), 1,
+	    TEXT("{\"schemaVersion\":3,\"revision\":1,\"kind\":\"Stalls\",\"district\":1,\"page\":1,\"rows\":["
+		     "{\"id\":\"BAD_S\",\"districtId\":\"D1_TwinFordWharves\",\"hubId\":\"H1\",\"design\":\"D\"}]}"));
+	TestFalse(TEXT("Stall missing steamSource rejected"),
+	          UMurimConfigFileLoader::LoadShuangjinStallsConfig(TempStalls, BadRoot));
+
+	WriteSinglePartRoot(
+	    TEXT("Lots"), 1,
+	    TEXT("{\"schemaVersion\":3,\"revision\":1,\"kind\":\"Lots\",\"district\":1,\"page\":1,\"rows\":["
+		     "{\"id\":\"BAD_LOT\",\"districtId\":\"D1_TwinFordWharves\",\"kind\":\"Room\","
+		     "\"centerCm\":[0,0,0],\"yawDeg\":0,\"storeys\":1,\"footprintCm\":[[0,0],[1,1]]}]}"));
+	TestFalse(TEXT("CrossingsLot with bad footprintCm rejected"),
+	          UMurimConfigFileLoader::LoadCrossingsLots(TempLots, BadRoot));
+
+	// 5. Negative / empty / missing / wrong-schema / malformed paths across remaining single-file loaders.
+	const FString EmptyFile = FixDir / TEXT("empty.json");
+	FFileHelper::SaveStringToFile(TEXT(""), *EmptyFile);
+	const FString MissingFile = FixDir / TEXT("does_not_exist.json");
+	const FString BadSchemaFile = FixDir / TEXT("bad_schema.json");
+	FFileHelper::SaveStringToFile(TEXT("{\"schemaVersion\":99}"), *BadSchemaFile);
+	const FString IncompleteV1 = FixDir / TEXT("incomplete_v1.json");
+	FFileHelper::SaveStringToFile(TEXT("{\"schemaVersion\":1}"), *IncompleteV1);
+
+	FMurimShuangjinBoundsConfig BoundsOut;
+	TestFalse(TEXT("Bounds empty file rejected"),
+	          UMurimConfigFileLoader::LoadShuangjinBoundsConfig(BoundsOut, EmptyFile));
+	TestFalse(TEXT("Bounds missing file rejected"),
+	          UMurimConfigFileLoader::LoadShuangjinBoundsConfig(BoundsOut, MissingFile));
+	TestFalse(TEXT("Bounds bad schema rejected"),
+	          UMurimConfigFileLoader::LoadShuangjinBoundsConfig(BoundsOut, BadSchemaFile));
+	TestFalse(TEXT("Bounds incomplete fields rejected"),
+	          UMurimConfigFileLoader::LoadShuangjinBoundsConfig(BoundsOut, IncompleteV1));
+
+	FMurimHeroMovementConfig HeroMoveOut;
+	TestFalse(TEXT("HeroMovement incomplete fields rejected"),
+	          UMurimConfigFileLoader::LoadHeroMovementConfig(HeroMoveOut, IncompleteV1));
+	FMurimHeroCameraConfig HeroCamOut;
+	TestFalse(TEXT("HeroCamera incomplete fields rejected"),
+	          UMurimConfigFileLoader::LoadHeroCameraConfig(HeroCamOut, IncompleteV1));
+	FMurimDistrictsConfig DistOut;
+	TestFalse(TEXT("Districts incomplete fields rejected"),
+	          UMurimConfigFileLoader::LoadShuangjinDistrictsConfig(DistOut, IncompleteV1));
+	FMurimMotionConfig MotionOut;
+	TestFalse(TEXT("Motion incomplete fields rejected"),
+	          UMurimConfigFileLoader::LoadShuangjinMotionConfig(MotionOut, IncompleteV1));
+
+	const FString BadMotionRange = FixDir / TEXT("bad_motion_range.json");
+	FFileHelper::SaveStringToFile(
+	    TEXT("{\"schemaVersion\":1,\"cycleSec\":-5.0,\"wavePeriodsSec\":[1,2],\"waveWeights\":[0.5,0.5],"
+		     "\"speedCmSec\":[1,1,1,1,1,1],\"amplitudeCm\":[1,1,1,1,1,1],\"gustLagSec\":[0,1,2],"
+		     "\"ropeSagCm\":18,\"runoffDecaySec\":10}"),
+	    *BadMotionRange);
+	TestFalse(TEXT("Motion invalid cycleSec rejected"),
+	          UMurimConfigFileLoader::LoadShuangjinMotionConfig(MotionOut, BadMotionRange));
+
+	const FString BadClockFrac = FixDir / TEXT("bad_clock_frac.json");
+	FFileHelper::SaveStringToFile(TEXT("{\"schemaVersion\":1.5}"), *BadClockFrac);
+	FMurimClockConfig ClockOut;
+	TestFalse(TEXT("Fractional schemaVersion rejected"),
+	          UMurimConfigFileLoader::LoadClockConfig(ClockOut, BadClockFrac));
+
+	const FString BadWeatherMarkov = FixDir / TEXT("bad_weather_markov.json");
+	FFileHelper::SaveStringToFile(
+	    TEXT("{\"schemaVersion\":1,\"defaultWorldSeed\":-5,\"markovTransitions\":[[[1,0,0,0]]]}"), *BadWeatherMarkov);
+	FMurimWeatherConfig WeatherOut;
+	TestFalse(TEXT("Weather negative seed / short markov rejected"),
+	          UMurimConfigFileLoader::LoadWeatherConfig(WeatherOut, BadWeatherMarkov));
+
+	return !HasAnyErrors();
+}
+
+// T-ENG-05: UMurimUserSettings edge cases — PreloadEarlyStartupSettings, NaN/Inf sanitization, pending-change checks,
+// Fullscreen unsupported-res fallback, RememberHeroShoulder, and ValidatePlaytestIniRelativePath exhaustive matrix.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimUserSettingsEdgeCasesT05Test,
+                                 "MurimGame.Runtime.T_ENG_05_UserSettingsEdgeCasesAndStartupPreload",
+                                 GMurimSystemTestFlags)
+
+bool FMurimUserSettingsEdgeCasesT05Test::RunTest(const FString& Parameters)
+{
+	FMurimScopedSettingsAndCvarGuard SettingsGuard;
+	const FString RunId = FGuid::NewGuid().ToString();
+	const FString TempIni =
+	    FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("Automation"), FString::Printf(TEXT("SettingsEdge_%s.ini"), *RunId));
+	const FString PreloadIni =
+	    FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("Automation"), FString::Printf(TEXT("PreloadEdge_%s.ini"), *RunId));
+
+	ON_SCOPE_EXIT
+	{
+		UMurimUserSettings::ClearPlaytestIniOverrideForTest();
+		if (GConfig)
+		{
+			GConfig->UnloadFile(TempIni);
+			GConfig->UnloadFile(PreloadIni);
+		}
+		IFileManager::Get().Delete(*TempIni, false, true);
+		IFileManager::Get().Delete(*PreloadIni, false, true);
+	};
+
+	// 1. PreloadEarlyStartupSettings across Windowed/Named, Fullscreen/Numeric, and Borderless/Invalid presets.
+	UMurimUserSettings::SetPlaytestIniOverrideForTest(PreloadIni);
+	auto RunPreloadWithIni = [&PreloadIni](const TCHAR* IniBody)
+	{
+		FFileHelper::SaveStringToFile(IniBody, *PreloadIni);
+		if (GConfig)
+		{
+			GConfig->UnloadFile(PreloadIni);
+			GConfig->LoadFile(PreloadIni);
+		}
+		UMurimUserSettings::PreloadEarlyStartupSettings();
+	};
+
+	RunPreloadWithIni(TEXT("[/Script/MurimGame.MurimUserSettings]\n"
+	                       "WindowMode=Windowed\n"
+	                       "ResolutionWidth=1600\n"
+	                       "ResolutionHeight=900\n"
+	                       "bVSyncEnabled=False\n"
+	                       "GraphicsQualityPreset=Medium\n"
+	                       "RenderScalePct=80.0\n"
+	                       "UpscalerSharpness=0.50\n"));
+	TestEqual(TEXT("Preload Medium sets scalability level 1"), Scalability::GetQualityLevels().ViewDistanceQuality, 1);
+	if (const IConsoleVariable* Pct = IConsoleManager::Get().FindConsoleVariable(TEXT("r.ScreenPercentage")))
+	{
+		TestTrue(TEXT("Preload sets r.ScreenPercentage == 80"), FMath::IsNearlyEqual(Pct->GetFloat(), 80.0f, 0.5f));
+	}
+	if (const IConsoleVariable* Sharp = IConsoleManager::Get().FindConsoleVariable(TEXT("r.Tonemapper.Sharpen")))
+	{
+		TestTrue(TEXT("Preload sets r.Tonemapper.Sharpen == 0.50"), FMath::IsNearlyEqual(Sharp->GetFloat(), 0.50f, 0.01f));
+	}
+	if (const IConsoleVariable* VSync = IConsoleManager::Get().FindConsoleVariable(TEXT("r.VSync")))
+	{
+		TestEqual(TEXT("Preload sets r.VSync == 0"), VSync->GetInt(), 0);
+	}
+
+	RunPreloadWithIni(TEXT("[/Script/MurimGame.MurimUserSettings]\n"
+	                       "WindowMode=0\n"
+	                       "ResolutionWidth=1920\n"
+	                       "ResolutionHeight=1080\n"
+	                       "bVSyncEnabled=True\n"
+	                       "GraphicsQualityPreset=3\n"
+	                       "RenderScalePct=120.0\n"
+	                       "UpscalerSharpness=2.5\n"));
+	TestEqual(TEXT("Preload numeric Epic sets scalability level 3"), Scalability::GetQualityLevels().ViewDistanceQuality, 3);
+
+	RunPreloadWithIni(TEXT("[/Script/MurimGame.MurimUserSettings]\n"
+	                       "WindowMode=BorderlessWindowed\n"
+	                       "GraphicsQualityPreset=UnknownTier\n"));
+	TestEqual(TEXT("Preload invalid preset falls back to High (2)"), Scalability::GetQualityLevels().ViewDistanceQuality, 2);
+
+	// 2. NormalizeEnumConfigKey numeric valid & invalid string.
+	UMurimUserSettings* Obj = NewObject<UMurimUserSettings>();
+	FFileHelper::SaveStringToFile(TEXT("[/Script/MurimGame.MurimUserSettings]\n"
+	                                   "GraphicsQualityPreset=3\n"
+	                                   "UpscalerMode=0\n"),
+	                              *TempIni);
+	Obj->LoadFromConfig(TempIni);
+	TestEqual(TEXT("Numeric GraphicsQualityPreset=3 loads as Epic"),
+	          static_cast<uint8>(Obj->GetGraphicsQualityPreset()),
+	          static_cast<uint8>(EMurimGraphicsQualityPreset::Epic));
+	TestEqual(TEXT("Numeric UpscalerMode=0 loads as TSR"), static_cast<uint8>(Obj->GetUpscalerMode()),
+	          static_cast<uint8>(EMurimUpscalerMode::TSR));
+
+	FFileHelper::SaveStringToFile(TEXT("[/Script/MurimGame.MurimUserSettings]\n"
+	                                   "GraphicsQualityPreset=UltraMega\n"),
+	                              *TempIni);
+	Obj->LoadFromConfig(TempIni);
+	TestEqual(TEXT("Unknown preset string falls back to High"), static_cast<uint8>(Obj->GetGraphicsQualityPreset()),
+	          static_cast<uint8>(EMurimGraphicsQualityPreset::High));
+
+	// 3. SanitizeSettings with NaN / Inf / OOB floats & Hero settings.
+	const float NanF = std::numeric_limits<float>::quiet_NaN();
+	const float InfF = std::numeric_limits<float>::infinity();
+	FMurimDisplayGraphicsSettings NanDg;
+	NanDg.WindowMode = EMurimWindowModeOption::Windowed;
+	NanDg.Width = 640;
+	NanDg.Height = 360;
+	NanDg.GraphicsQualityPreset = static_cast<EMurimGraphicsQualityPreset>(99);
+	NanDg.UpscalerMode = EMurimUpscalerMode::TSR;
+	NanDg.RenderScalePct = NanF;
+	NanDg.UpscalerSharpness = InfF;
+	Obj->ApplyDisplayAndGraphicsSettings(NanDg, TempIni);
+	TestEqual(TEXT("Windowed 640x360 clamps width to 1280"), Obj->GetResolutionWidth(), 1280);
+	TestEqual(TEXT("Windowed 640x360 clamps height to 720"), Obj->GetResolutionHeight(), 720);
+	TestEqual(TEXT("OOB preset sanitized to High"), static_cast<uint8>(Obj->GetGraphicsQualityPreset()),
+	          static_cast<uint8>(EMurimGraphicsQualityPreset::High));
+	TestTrue(TEXT("NaN RenderScale sanitized to 100"), FMath::IsNearlyEqual(Obj->GetRenderScalePct(), 100.0f, 0.1f));
+	TestTrue(TEXT("Inf Sharpness sanitized to 0.35"), FMath::IsNearlyEqual(Obj->GetUpscalerSharpness(), 0.35f, 1e-3f));
+
+	Obj->SetCameraSettingsImmediate(NanF, false, -InfF, TempIni);
+	TestTrue(TEXT("NaN Sensitivity sanitized to 1.0"), FMath::IsNearlyEqual(Obj->GetMouseLookSensitivity(), 1.0f, 1e-3f));
+	TestTrue(TEXT("NegInf FlightSpeed sanitized to 600"),
+	         FMath::IsNearlyEqual(Obj->GetBaseFlightSpeedCmPerSec(), 600.0f, 0.1f));
+
+	FMurimHeroUserSettings NanHero;
+	NanHero.FovDeg = NanF;
+	NanHero.DistanceScale = 99.0f;
+	Obj->SetHeroUserSettings(NanHero, TempIni);
+	const FMurimHeroUserSettings CleanedHero = Obj->GetHeroUserSettings();
+	TestTrue(TEXT("NaN HeroFov sanitized to 75"), FMath::IsNearlyEqual(CleanedHero.FovDeg, 75.0f, 0.1f));
+	TestTrue(TEXT("OOB HeroDistanceScale clamped to 1.25"),
+	         FMath::IsNearlyEqual(CleanedHero.DistanceScale, MurimHeroSettingLimits::MaxDistanceScale, 1e-3f));
+
+	// 4. Fullscreen unsupported-resolution fallback in ApplyDisplayAndGraphicsSettings.
+	FMurimDisplayGraphicsSettings BadFs = Obj->GetDisplayGraphicsSettings();
+	BadFs.WindowMode = EMurimWindowModeOption::Fullscreen;
+	BadFs.Width = 99999;
+	BadFs.Height = 56249;
+	TestFalse(TEXT("Unsupported Fullscreen resolution returns false and falls back"),
+	          Obj->ApplyDisplayAndGraphicsSettings(BadFs, TempIni));
+	TestTrue(TEXT("DidLastLaunchFallback true after unsupported Fullscreen"), Obj->DidLastLaunchFallback());
+	TestEqual(TEXT("Fallback switched to BorderlessWindowed"), static_cast<uint8>(Obj->GetWindowMode()),
+	          static_cast<uint8>(EMurimWindowModeOption::BorderlessWindowed));
+
+	// 5. HasPendingDisplayChanges & HasPendingDisplayOrGraphicsChanges.
+	TestFalse(TEXT("Borderless ignores pending resolution change"),
+	          Obj->HasPendingDisplayChanges(EMurimWindowModeOption::BorderlessWindowed, 1280, 720, Obj->IsVSyncEnabled()));
+	TestTrue(TEXT("Borderless detects VSync toggle"),
+	         Obj->HasPendingDisplayChanges(EMurimWindowModeOption::BorderlessWindowed, Obj->GetResolutionWidth(),
+	                                       Obj->GetResolutionHeight(), !Obj->IsVSyncEnabled()));
+	Obj->ApplyDisplaySettings(EMurimWindowModeOption::Windowed, 1600, 900, true, TempIni);
+	TestFalse(TEXT("Windowed matching display has no pending change"),
+	          Obj->HasPendingDisplayChanges(EMurimWindowModeOption::Windowed, 1600, 900, true));
+	TestTrue(TEXT("Windowed width change detected"),
+	         Obj->HasPendingDisplayChanges(EMurimWindowModeOption::Windowed, 1280, 720, true));
+
+	FMurimDisplayGraphicsSettings Pending = Obj->GetDisplayGraphicsSettings();
+	TestFalse(TEXT("Matching display+graphics has no pending change"), Obj->HasPendingDisplayOrGraphicsChanges(Pending));
+	Pending.UpscalerSharpness += 0.001f;
+	TestFalse(TEXT("Sub-epsilon sharpness diff ignored"), Obj->HasPendingDisplayOrGraphicsChanges(Pending));
+	Pending.UpscalerSharpness += 0.05f;
+	TestTrue(TEXT("Sharpness diff detected"), Obj->HasPendingDisplayOrGraphicsChanges(Pending));
+	Pending = Obj->GetDisplayGraphicsSettings();
+	Pending.UpscalerMode = EMurimUpscalerMode::DLAA;
+	Pending.RenderScalePct = 60.0f;
+	TestTrue(TEXT("DLAA upscaler change detected"), Obj->HasPendingDisplayOrGraphicsChanges(Pending));
+
+	// 6. Static helpers: dropdown/slider enablement, min window limits, display capabilities, 16x9 resolutions.
+	TestFalse(TEXT("Resolution dropdown disabled in Borderless"),
+	          UMurimUserSettings::IsResolutionDropdownEnabled(EMurimWindowModeOption::BorderlessWindowed));
+	TestTrue(TEXT("Resolution dropdown enabled in Windowed"),
+	         UMurimUserSettings::IsResolutionDropdownEnabled(EMurimWindowModeOption::Windowed));
+	TestFalse(TEXT("RenderScale disabled for DLAA"),
+	          UMurimUserSettings::IsRenderScaleSliderEnabled(EMurimUpscalerMode::DLAA));
+	TestTrue(TEXT("RenderScale enabled for TSR"), UMurimUserSettings::IsRenderScaleSliderEnabled(EMurimUpscalerMode::TSR));
+
+	const FWindowSizeLimits Limits = UMurimUserSettings::BuildMinWindowSizeLimits();
+	TestTrue(TEXT("MinWindowWidth == 1280"),
+	         Limits.GetMinWidth().IsSet() && FMath::IsNearlyEqual(Limits.GetMinWidth().GetValue(), 1280.0f, 0.5f));
+	TestTrue(TEXT("MinWindowHeight == 720"),
+	         Limits.GetMinHeight().IsSet() && FMath::IsNearlyEqual(Limits.GetMinHeight().GetValue(), 720.0f, 0.5f));
+
+	TArray<FIntPoint> AvailRes;
+	FIntPoint NativeRes;
+	UMurimUserSettings::QueryDisplayCapabilities(AvailRes, NativeRes);
+	TestTrue(TEXT("QueryDisplayCapabilities returns non-empty list & valid native"),
+	         !AvailRes.IsEmpty() && NativeRes.X >= 1280 && NativeRes.Y >= 720);
+	const TArray<FIntPoint> Res16x9 = UMurimUserSettings::BuildSupported16x9Resolutions({}, FIntPoint(1920, 1080));
+	TestTrue(TEXT("BuildSupported16x9Resolutions returns non-empty sorted list"), !Res16x9.IsEmpty());
+
+	// 7. RememberHeroShoulder + GetHeroCameraOptions (isolated to PreloadIni).
+	UMurimUserSettings::RememberHeroShoulder(true);
+	TestTrue(TEXT("RememberHeroShoulder(true) persisted"), UMurimUserSettings::GetHeroCameraOptions().bLeftShoulder);
+	UMurimUserSettings::RememberHeroShoulder(true); // Idempotent no-op.
+	UMurimUserSettings::RememberHeroShoulder(false);
+	TestFalse(TEXT("RememberHeroShoulder(false) persisted"), UMurimUserSettings::GetHeroCameraOptions().bLeftShoulder);
+
+	// 8. ValidatePlaytestIniRelativePath exhaustive matrix & CLI no-flag branch.
+	FString Resolved;
+	TestFalse(TEXT("Reject empty path"), UMurimUserSettings::ValidatePlaytestIniRelativePath(TEXT(""), Resolved));
+	TestFalse(TEXT("Reject special chars"),
+	          UMurimUserSettings::ValidatePlaytestIniRelativePath(TEXT("Saved/Playtest/a$b.ini"), Resolved));
+	TestFalse(TEXT("Reject spaces"),
+	          UMurimUserSettings::ValidatePlaytestIniRelativePath(TEXT("Saved/Playtest/a b.ini"), Resolved));
+	TestFalse(TEXT("Reject double slash"),
+	          UMurimUserSettings::ValidatePlaytestIniRelativePath(TEXT("Saved/Playtest//a.ini"), Resolved));
+	TestFalse(TEXT("Reject dot segment"),
+	          UMurimUserSettings::ValidatePlaytestIniRelativePath(TEXT("Saved/Playtest/./a.ini"), Resolved));
+	TestFalse(TEXT("Reject wrong case prefix"),
+	          UMurimUserSettings::ValidatePlaytestIniRelativePath(TEXT("saved/playtest/a.ini"), Resolved));
+	TestFalse(TEXT("Reject 2-segment path"),
+	          UMurimUserSettings::ValidatePlaytestIniRelativePath(TEXT("Saved/Playtest.ini"), Resolved));
+	TestTrue(TEXT("Accept nested path with backslash normalization"),
+	         UMurimUserSettings::ValidatePlaytestIniRelativePath(TEXT("Saved\\Playtest\\Sub\\Run_01-a.ini"), Resolved));
+	TestFalse(TEXT("CLI without -MurimPlaytestIni returns false"),
+	          UMurimUserSettings::ConfigurePlaytestIniFromCommandLine(TEXT("-NoRelevantFlag")));
+	TestFalse(TEXT("GetPlaytestIniRelativePath non-empty while isolated"),
+	          UMurimUserSettings::GetPlaytestIniRelativePath().IsEmpty());
+
+	return !HasAnyErrors();
+}
+
+// T-ENG-33 / T-ENG-02: FMurimAtmosphereProfile unit validation + live synthetic Crossings atmosphere, indoor light,
+// Low-tier occlusion/LetSkyThroughLeaves, Epic city shadows/translucency grid, lamp shadow refresh, fair-weather props,
+// and all 8 SJ_* local VFX spawn curves.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimAtmosphereAndCrossingsLightingT33Test,
+                                 "MurimGame.Runtime.T_ENG_33_AtmosphereProfileAndCrossingsIndoorLighting",
+                                 GMurimSystemTestFlags)
+
+bool FMurimAtmosphereAndCrossingsLightingT33Test::RunTest(const FString& Parameters)
+{
+	FMurimScopedSettingsAndCvarGuard SettingsGuard;
+	const FMurimScopedCityData CityScope(EMurimCityData::Crossings);
+
+	const FString FixDir = FPaths::Combine(
+	    FPaths::ProjectSavedDir(), TEXT("Automation"),
+	    FString::Printf(TEXT("AtmoMatrix_%s"), *FGuid::NewGuid().ToString()));
+	IFileManager::Get().MakeDirectory(*FixDir, true);
+	ON_SCOPE_EXIT
+	{
+		IFileManager::Get().DeleteDirectory(*FixDir, false, true);
+	};
+
+	// 1. Direct FMurimAtmosphereProfile::LoadFromFile unit matrix (avoids subsystem fallback warning).
+	FMurimAtmosphereProfile Loaded;
+	FString Err;
+	const FString RealAtmoPath = UMurimConfigFileLoader::ResolveDataFilePath(MurimDataFiles::Atmosphere);
+	TestTrue(TEXT("Shipped Crossings Atmosphere.json loads cleanly"),
+	         FMurimAtmosphereProfile::LoadFromFile(RealAtmoPath, Loaded, Err));
+	TestTrue(TEXT("Loaded profile bActive"), Loaded.bActive);
+
+	FMurimMpcParameterSnapshot EvalMpc;
+	EvalMpc.CloudCoverage = 0.8f;
+	EvalMpc.RainIntensity = 0.7f;
+	EvalMpc.SnowIntensity = 0.7f; // Rain+Snow > 1.0 exercises PerFall normalization
+	const FMurimAirState EvalAir = Loaded.Evaluate(FMurimPhaseWeights{0.5f, 0.2f, 0.2f, 0.1f}, EvalMpc);
+	TestTrue(TEXT("Evaluated air state has finite positive fog density"),
+	         FMath::IsFinite(EvalAir.FogDensity) && EvalAir.FogDensity > 0.0f);
+
+	const TCHAR* BadAtmoBodies[] = {
+	    TEXT("{\"schemaVersion\":2,\"states\":{\"base\":{}}}"),
+	    TEXT("{\"schemaVersion\":1,\"unknownTop\":1,\"states\":{\"base\":{}}}"),
+	    TEXT("{\"schemaVersion\":1,\"states\":{\"base\":{},\"midnight\":{}}}"),
+	    TEXT("{\"schemaVersion\":1,\"states\":{\"day\":{}}}"),
+	    TEXT("{\"schemaVersion\":1,\"morning\":[0.40,0.30],\"states\":{\"base\":{}}}"),
+	    TEXT("{\"schemaVersion\":1,\"states\":{\"base\":{\"bogusKey\":1.0}}}"),
+	    TEXT("{\"schemaVersion\":1,\"states\":{\"base\":{\"sunLux\":999.0}}}"),
+	    TEXT("{\"schemaVersion\":1,\"states\":{\"base\":{\"sunColor\":[1.0,1.0]}}}"),
+	    TEXT("{\"schemaVersion\":1,\"states\":{\"base\":{\"evMin\":4.0,\"evMax\":1.0}}}"),
+	};
+	const FString BadAtmoFile = FixDir / TEXT("bad_atmo.json");
+	FMurimAtmosphereProfile BadOut;
+	TestFalse(TEXT("Missing atmosphere file rejected"),
+	          FMurimAtmosphereProfile::LoadFromFile(FixDir / TEXT("missing.json"), BadOut, Err));
+	for (const TCHAR* Body : BadAtmoBodies)
+	{
+		FFileHelper::SaveStringToFile(Body, *BadAtmoFile);
+		TestFalse(TEXT("Malformed atmosphere profile rejected"),
+		          FMurimAtmosphereProfile::LoadFromFile(BadAtmoFile, BadOut, Err));
+		TestFalse(TEXT("Rejected profile keeps bActive == false"), BadOut.bActive);
+	}
+
+	// 2. Synthetic L_ShuangjinCrossings world -> activates live AtmosphereProfile + OpenAirBuildingIds.
+	FScopedNamedGameWorld CrossingsWorld(TEXT("L_ShuangjinCrossings"));
+	UWorld* World = CrossingsWorld.World;
+	UMurimTimeWeatherSubsystem* TW = World ? World->GetSubsystem<UMurimTimeWeatherSubsystem>() : nullptr;
+	if (!TestNotNull(TEXT("Crossings TimeWeatherSubsystem valid"), TW))
+	{
+		return false;
+	}
+	TestTrue(TEXT("Crossings synthetic world activated AtmosphereProfile"), TW->GetAtmosphereProfile().bActive);
+
+	// Check OpenAirBuildingIds loaded from Crossings lots.
+	FString SampleOpenAirId;
+	TArray<FMurimCrossingsLot> CrossingsLots;
+	if (UMurimConfigFileLoader::LoadCrossingsLots(CrossingsLots))
+	{
+		for (const FMurimCrossingsLot& Lot : CrossingsLots)
+		{
+			if (Lot.bOpenAir)
+			{
+				SampleOpenAirId = Lot.Id;
+				break;
+			}
+		}
+	}
+	if (!SampleOpenAirId.IsEmpty())
+	{
+		TestTrue(TEXT("IsOpenAirBuilding true for Crossings open-air lot"), TW->IsOpenAirBuilding(SampleOpenAirId));
+	}
+	TestFalse(TEXT("IsOpenAirBuilding false for unknown ID"), TW->IsOpenAirBuilding(TEXT("NotAnOpenAirLot")));
+
+	// Spawn scene environment actors for DriveAtmosphereProfile, indoor bounce, LetSkyThroughLeaves, fair-weather, & local VFX.
+	FActorSpawnParameters SpawnParams;
+	SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+
+	ADirectionalLight* SunActor = World->SpawnActor<ADirectionalLight>(FVector::ZeroVector, FRotator::ZeroRotator, SpawnParams);
+	SunActor->Tags.Add(MurimSceneTags::SunLight);
+	SunActor->GetLightComponent()->SetMobility(EComponentMobility::Movable);
+
+	ADirectionalLight* MoonActor = World->SpawnActor<ADirectionalLight>(FVector::ZeroVector, FRotator::ZeroRotator, SpawnParams);
+	MoonActor->Tags.Add(MurimSceneTags::MoonLight);
+	MoonActor->GetLightComponent()->SetMobility(EComponentMobility::Movable);
+
+	ASkyLight* SkyActor = World->SpawnActor<ASkyLight>(FVector::ZeroVector, FRotator::ZeroRotator, SpawnParams);
+	SkyActor->GetLightComponent()->SetMobility(EComponentMobility::Movable);
+
+	ASkyAtmosphere* SkyAtmoActor = World->SpawnActor<ASkyAtmosphere>(FVector::ZeroVector, FRotator::ZeroRotator, SpawnParams);
+	TestNotNull(TEXT("SkyAtmosphere spawned"), SkyAtmoActor);
+
+	APostProcessVolume* PpvActor = World->SpawnActor<APostProcessVolume>(FVector::ZeroVector, FRotator::ZeroRotator, SpawnParams);
+	PpvActor->bUnbound = true;
+	PpvActor->bEnabled = true;
+
+	AExponentialHeightFog* FogActor = World->SpawnActor<AExponentialHeightFog>(FVector::ZeroVector, FRotator::ZeroRotator, SpawnParams);
+	FogActor->Tags.Add(MurimSceneTags::HeightFog);
+
+	AActor* LocalFogActor = World->SpawnActor<AActor>(FVector::ZeroVector, FRotator::ZeroRotator, SpawnParams);
+	LocalFogActor->Tags.Add(MurimSceneTags::LocalFog);
+	ULocalFogVolumeComponent* LocalFogComp = NewObject<ULocalFogVolumeComponent>(LocalFogActor, TEXT("AtmoLocalFog"));
+	LocalFogComp->RegisterComponent();
+	LocalFogActor->SetRootComponent(LocalFogComp);
+
+	AMurimGhostCamera* GhostCam = World->SpawnActor<AMurimGhostCamera>(FVector::ZeroVector, FRotator::ZeroRotator, SpawnParams);
+	AMurimInteriorShelterVolume* RoomVol =
+	    World->SpawnActor<AMurimInteriorShelterVolume>(FVector(2000.0, 2000.0, 300.0), FRotator::ZeroRotator, SpawnParams);
+	RoomVol->ConfigureShelterBox(TEXT("Crossings_Room_01"), FVector(2000.0, 2000.0, 300.0), FVector(500.0, 500.0, 300.0), 1.0f);
+
+	AMurimInteriorShelterVolume* OpenAirVol = nullptr;
+	if (!SampleOpenAirId.IsEmpty())
+	{
+		OpenAirVol = World->SpawnActor<AMurimInteriorShelterVolume>(FVector(6000.0, 2000.0, 300.0),
+		                                                            FRotator::ZeroRotator, SpawnParams);
+		OpenAirVol->ConfigureShelterBox(SampleOpenAirId, FVector(6000.0, 2000.0, 300.0), FVector(400.0, 400.0, 250.0), 1.0f);
+	}
+
+	const FVector RoomLampPos(2100.0, 2000.0, 320.0);
+	APointLight* RoomLamp = World->SpawnActor<APointLight>(RoomLampPos, FRotator::ZeroRotator, SpawnParams);
+	RoomLamp->Tags.Add(MurimSceneTags::UrbanLight);
+	UPointLightComponent* RoomLampComp = Cast<UPointLightComponent>(RoomLamp->GetLightComponent());
+	RoomLampComp->SetMobility(EComponentMobility::Movable);
+	RoomLampComp->SetIntensity(1500.0f);
+	RoomLampComp->SetAttenuationRadius(800.0f);
+	RoomLampComp->bUseTemperature = true;
+	RoomLampComp->Temperature = 2700.0f;
+
+	// Second lamp on upper storey (>250 cm above eye) exercises the storey filter in ComputeRoomLampLux.
+	APointLight* HighLamp = World->SpawnActor<APointLight>(FVector(2100.0, 2000.0, 900.0), FRotator::ZeroRotator, SpawnParams);
+	HighLamp->Tags.Add(MurimSceneTags::UrbanLight);
+	HighLamp->GetLightComponent()->SetMobility(EComponentMobility::Movable);
+	HighLamp->GetLightComponent()->SetIntensity(800.0f);
+
+	// Foliage ISM with MI_Leaf_* material for LetSkyThroughLeaves(true/false).
+	AActor* FoliageActor = World->SpawnActor<AActor>(FVector::ZeroVector, FRotator::ZeroRotator, SpawnParams);
+	UInstancedStaticMeshComponent* LeafIsm = NewObject<UInstancedStaticMeshComponent>(FoliageActor, TEXT("LeafCrownIsm"));
+	if (UStaticMesh* CubeMesh = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")))
+	{
+		LeafIsm->SetStaticMesh(CubeMesh);
+	}
+	UMaterial* LeafMat = NewObject<UMaterial>(
+	    GetTransientPackage(),
+	    MakeUniqueObjectName(GetTransientPackage(), UMaterial::StaticClass(), TEXT("MI_Leaf_Test")), RF_Transient);
+	LeafIsm->SetMaterial(0, LeafMat);
+	LeafIsm->bAffectDistanceFieldLighting = true;
+	LeafIsm->RegisterComponent();
+	FoliageActor->SetRootComponent(LeafIsm);
+
+	// Fair-weather prop actor for UpdateFairWeatherProps hysteresis.
+	AActor* FairProp = World->SpawnActor<AActor>(FVector::ZeroVector, FRotator::ZeroRotator, SpawnParams);
+	FairProp->Tags.Add(MurimSceneTags::FairWeather);
+
+	// All 8 SJ_* local VFX components for ComputeLocalVfxSpawnRate & DeactivateInactiveWeatherVfx.
+	UNiagaraComponent* SJChimney = SpawnTaggedVfxActor(World, FName(TEXT("SJ_Chimney")), FVector::ZeroVector, TEXT("Atmo_Chimney"));
+	UNiagaraComponent* SJIncense = SpawnTaggedVfxActor(World, FName(TEXT("SJ_Incense")), FVector::ZeroVector, TEXT("Atmo_Incense"));
+	UNiagaraComponent* SJDust = SpawnTaggedVfxActor(World, FName(TEXT("SJ_Dust")), FVector::ZeroVector, TEXT("Atmo_Dust"));
+	UNiagaraComponent* SJFloaters = SpawnTaggedVfxActor(World, FName(TEXT("SJ_Floaters")), FVector::ZeroVector, TEXT("Atmo_Floaters"));
+	UNiagaraComponent* SJCooking = SpawnTaggedVfxActor(World, FName(TEXT("SJ_Cooking")), FVector::ZeroVector, TEXT("Atmo_Cooking"));
+	UNiagaraComponent* SJDrip = SpawnTaggedVfxActor(World, FName(TEXT("SJ_Drip")), FVector::ZeroVector, TEXT("Atmo_Drip"));
+	UNiagaraComponent* SJDrain = SpawnTaggedVfxActor(World, FName(TEXT("SJ_Drain")), FVector::ZeroVector, TEXT("Atmo_Drain"));
+	UNiagaraComponent* SJSplash = SpawnTaggedVfxActor(World, FName(TEXT("SJ_Splash")), FVector::ZeroVector, TEXT("Atmo_Splash"));
+
+	World->InitializeActorsForPlay(FURL());
+	World->BeginPlay();
+	TW->StartNewSession();
+	TW->SetPaused(false);
+
+	// 3. DriveAtmosphereProfile across Day/Dawn/Dusk/Night and Clear/Mist/Rain/Snow + FairWeather hysteresis + Local VFX rates.
+	GhostCam->SetCameraPoseForPlaytest(0.0, 0.0, 300.0, 0.0, 0.0);
+	TW->ForceClockState(1, EMurimSeason::Autumn, 2, 10800); // Dawn
+	TW->ForceWeather(EMurimWeatherState::Clear, true);
+	TestFalse(TEXT("Fair-weather prop visible in Clear weather"), FairProp->IsHidden());
+	TestTrue(TEXT("Autumn Clear SJ_Floaters > 0"),
+	         ReadVfxFloatParam(SJFloaters, MurimNiagaraParams::SpawnRateScale) > 0.5f);
+	TestTrue(TEXT("SJ_Chimney active"), ReadVfxFloatParam(SJChimney, MurimNiagaraParams::SpawnRateScale) > 0.4f);
+	TestTrue(TEXT("SJ_Incense active"), ReadVfxFloatParam(SJIncense, MurimNiagaraParams::SpawnRateScale) > 0.6f);
+	TestTrue(TEXT("SJ_Dust active in Clear"), ReadVfxFloatParam(SJDust, MurimNiagaraParams::SpawnRateScale) >= 0.35f);
+	TestTrue(TEXT("SJ_Cooking active"), ReadVfxFloatParam(SJCooking, MurimNiagaraParams::SpawnRateScale) > 0.3f);
+
+	TW->ForceClockState(1, EMurimSeason::Autumn, 2, 21600); // Day Rain
+	TW->ForceWeather(EMurimWeatherState::Rain, true);
+	TestTrue(TEXT("Fair-weather prop hidden in Rain"), FairProp->IsHidden());
+	TestFalse(TEXT("Fair-weather prop collision disabled in Rain"), FairProp->GetActorEnableCollision());
+	TestTrue(TEXT("SJ_Dust damped to 0.15 in Rain"),
+	         FMath::IsNearlyEqual(ReadVfxFloatParam(SJDust, MurimNiagaraParams::SpawnRateScale), 0.15f, 1e-3f));
+	TestTrue(TEXT("SJ_Drip/Drain/Splash active in Rain"),
+	         ReadVfxFloatParam(SJDrip, MurimNiagaraParams::SpawnRateScale) > 0.5f &&
+	             ReadVfxFloatParam(SJDrain, MurimNiagaraParams::SpawnRateScale) > 0.5f &&
+	             ReadVfxFloatParam(SJSplash, MurimNiagaraParams::SpawnRateScale) > 0.5f);
+
+	TW->ForceClockState(1, EMurimSeason::Winter, 2, 34200); // Dusk Mist -> Clear -> Snow
+	TW->ForceWeather(EMurimWeatherState::OvercastMist, true);
+	TestFalse(TEXT("Fair-weather prop restored in OvercastMist (Fall < 0.02)"), FairProp->IsHidden());
+	TestTrue(TEXT("Fair-weather prop collision re-enabled"), FairProp->GetActorEnableCollision());
+
+	TW->ForceClockState(1, EMurimSeason::Winter, 2, 41400); // Night Snow
+	TW->ForceWeather(EMurimWeatherState::Snow, true);
+	TestTrue(TEXT("Fair-weather prop hidden in Snow"), FairProp->IsHidden());
+	TestTrue(TEXT("Winter Night SJ_Chimney boosted"),
+	         ReadVfxFloatParam(SJChimney, MurimNiagaraParams::SpawnRateScale) >= 0.9f);
+	TestEqual(TEXT("Winter SJ_Splash zeroed"), ReadVfxFloatParam(SJSplash, MurimNiagaraParams::SpawnRateScale), 0.0f);
+
+	// 4. OpenAir shelter volume keeps camera sheltered from rain without indoor exposure adaptation.
+	if (OpenAirVol)
+	{
+		GhostCam->SetCameraPoseForPlaytest(6000.0, 2000.0, 300.0, 0.0, 0.0);
+		TW->Tick(0.1f);
+		TestTrue(TEXT("Camera under open-air shelter reports IsCameraSheltered"), TW->IsCameraSheltered());
+	}
+
+	// 5. Low-tier indoor room bounce, UseCitySkyOcclusion, LetSkyThroughLeaves(true), UseCityShadows(Tier 1),
+	//    and StepLampShadowRefresh + EndLampShadowRefresh.
+	IConsoleVariable* LumenVar = IConsoleManager::Get().FindConsoleVariable(TEXT("r.Lumen.DiffuseIndirect.Allow"));
+	if (LumenVar)
+	{
+		LumenVar->Set(0, ECVF_SetByCode);
+	}
+	GhostCam->SetCameraPoseForPlaytest(2000.0, 2000.0, 300.0, 0.0, 0.0);
+	TW->ForceClockState(1, EMurimSeason::Spring, 2, 21600);
+	TW->ForceWeather(EMurimWeatherState::Clear, true);
+	for (int32 i = 0; i < 4; ++i)
+	{
+		TW->Tick(0.6f); // Adapts IndoorExposure01 to 1.0 & crosses 1.8s LampShadowAge
+	}
+	TestTrue(TEXT("Low-tier Crossings LetSkyThroughLeaves disabled DF lighting on MI_Leaf_ ISM"),
+	         !LeafIsm->bAffectDistanceFieldLighting);
+	TW->Tick(0.05f); // Triggers EndLampShadowRefresh on the following tick
+
+	// 6. Switch to Epic tier: LetSkyThroughLeaves(false) restores DF lighting, UseCityShadows(Tier 2), UseCityTranslucencyGrid.
+	if (LumenVar)
+	{
+		LumenVar->Set(1, ECVF_SetByCode);
+	}
+	Scalability::FQualityLevels EpicQ = Scalability::GetQualityLevels();
+	EpicQ.SetFromSingleQualityLevel(3);
+	Scalability::SetQualityLevels(EpicQ);
+	IConsoleVariable* GridVar = IConsoleManager::Get().FindConsoleVariable(TEXT("r.Lumen.TranslucencyVolume.GridPixelSize"));
+	IConsoleVariable* VolVar = IConsoleManager::Get().FindConsoleVariable(TEXT("r.Lumen.TranslucencyVolume.Enable"));
+	if (VolVar)
+	{
+		VolVar->Set(1, ECVF_SetByCode);
+	}
+	if (GridVar)
+	{
+		GridVar->Unset(ECVF_SetByCode);
+		GridVar->Unset(ECVF_SetByGameSetting);
+		GridVar->Set(48, ECVF_SetByScalability);
+	}
+	TW->ForceClockState(1, EMurimSeason::Spring, 2, 21600);
+	TW->Tick(0.1f);
+	TestTrue(TEXT("Epic tier restores DF lighting on MI_Leaf_ ISM"),
+	         static_cast<bool>(LeafIsm->bAffectDistanceFieldLighting));
+	if (GridVar && (GridVar->GetFlags() & ECVF_SetByMask) == ECVF_SetByScalability)
+	{
+		TestEqual(TEXT("UseCityTranslucencyGrid snapped 48 px -> 32 px on Epic"), GridVar->GetInt(), 32);
+	}
+
+	// 7. Lamp test weights, FindUrbanLightAt, ShelterVolume update/unregister, PassTime presets, Pause/Focus/Seed/Title.
+	TW->SetLampTestWeights(0.8f, 0.4f);
+	float ReadEmission = -1.0f;
+	float ReadSpill = -1.0f;
+	const bool bReadLamp = TW->ReadLampTestWeights(ReadEmission, ReadSpill);
+	TestTrue(TEXT("ReadLampTestWeights reports Spill == 0.4"), FMath::IsNearlyEqual(ReadSpill, 0.4f, 1e-3f));
+	if (bReadLamp)
+	{
+		TestTrue(TEXT("ReadLampTestWeights reports Emission == 0.8"), FMath::IsNearlyEqual(ReadEmission, 0.8f, 1e-3f));
+	}
+	TestEqual(TEXT("FindUrbanLightAt locates RoomLamp"), TW->FindUrbanLightAt(RoomLampPos),
+	          static_cast<const ULightComponent*>(RoomLampComp));
+	TestNull(TEXT("FindUrbanLightAt returns nullptr at empty spot"),
+	         TW->FindUrbanLightAt(FVector(-99999.0, -99999.0, 0.0)));
+	TW->SetLampTestWeights(TOptional<float>(), TOptional<float>());
+
+	// Update existing shelter volume then unregister.
+	TW->RegisterShelterVolume(RoomVol);
+	TW->UnregisterShelterVolume(RoomVol);
+
+	// PreviewPassTimeDeltaTicks across all 7 presets + ExecutePassTime.
+	for (int32 PIdx = 0; PIdx <= static_cast<int32>(EMurimPassTimePreset::NextSeason); ++PIdx)
+	{
+		const uint64 Delta = TW->PreviewPassTimeDeltaTicks(static_cast<EMurimPassTimePreset>(PIdx), 2);
+		TestTrue(FString::Printf(TEXT("PreviewPassTimeDeltaTicks preset %d > 0"), PIdx), Delta > 0ULL);
+	}
+	const int32 TickBeforePass = TW->GetTickInDay();
+	TW->ExecutePassTime(EMurimPassTimePreset::CustomHours, 2);
+	TestNotEqual(TEXT("ExecutePassTime advanced tick"), TW->GetTickInDay(), TickBeforePass);
+
+	// TogglePause, HandleApplicationFocusLost, SetForcedSeed/ClearForcedSeed, RebuildShelterGridFromShelters, EnterTitleScreen.
+	TW->TogglePause();
+	TestTrue(TEXT("TogglePause paused simulation"), TW->IsPaused());
+	TW->TogglePause();
+	TestFalse(TEXT("Second TogglePause resumed simulation"), TW->IsPaused());
+	TW->HandleApplicationFocusLost();
+	TestTrue(TEXT("HandleApplicationFocusLost paused simulation"), TW->IsPaused());
+	TW->SetPaused(false);
+
+	TW->SetForcedSeed(987654321ULL);
+	TW->StartNewSession();
+	TW->ClearForcedSeed();
+
+	TArray<FMurimBuildingShelterSpec> CustomShelters;
+	FMurimBuildingShelterSpec CustomBox;
+	CustomBox.Id = TEXT("CUSTOM_01");
+	CustomBox.MinXCm = -500.0f;
+	CustomBox.MaxXCm = 500.0f;
+	CustomBox.MinYCm = -500.0f;
+	CustomBox.MaxYCm = 500.0f;
+	CustomBox.FloorZCm = 0.0f;
+	CustomBox.RoofZCm = 400.0f;
+	CustomShelters.Add(CustomBox);
+	TestTrue(TEXT("RebuildShelterGridFromShelters succeeds"), TW->RebuildShelterGridFromShelters(CustomShelters));
+
+	TW->EnterTitleScreen();
+	TestTrue(TEXT("EnterTitleScreen sets IsTitleScreenMode"), TW->IsTitleScreenMode());
+	TW->TogglePause(); // No-op on title screen
+	TW->HandleApplicationFocusLost(); // No-op on title screen
+
+	return !HasAnyErrors();
+}
+
+// T-ENG-04 / T-ENG-07: AMurimGameMode full session/modal/pass-time/HUD/play-mode/quit lifecycle transitions.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimGameModeLifecycleT04Test,
+                                 "MurimGame.Runtime.T_ENG_04_GameModeLifecycleAndTransitions", GMurimSystemTestFlags)
+
+bool FMurimGameModeLifecycleT04Test::RunTest(const FString& Parameters)
+{
+	FMurimScopedSettingsAndCvarGuard SettingsGuard;
+	const FString TempIni = FPaths::Combine(
+	    FPaths::ProjectSavedDir(), TEXT("Automation"),
+	    FString::Printf(TEXT("GMLifecycle_%s.ini"), *FGuid::NewGuid().ToString()));
+	UMurimUserSettings::SetPlaytestIniOverrideForTest(TempIni);
+	ON_SCOPE_EXIT
+	{
+		UMurimUserSettings::ClearPlaytestIniOverrideForTest();
+		if (GConfig)
+		{
+			GConfig->UnloadFile(TempIni);
+		}
+		IFileManager::Get().Delete(*TempIni, false, true);
+	};
+
+	// Static GetPlayModeForMap matrix.
+	TestEqual(TEXT("CrossingsMap defaults to Hero"),
+	          static_cast<uint8>(AMurimGameMode::GetPlayModeForMap(MurimAssetPaths::CrossingsMap)),
+	          static_cast<uint8>(EMurimPlayMode::Hero));
+	TestEqual(TEXT("ShuangjinMap defaults to Inspection"),
+	          static_cast<uint8>(AMurimGameMode::GetPlayModeForMap(MurimAssetPaths::ShuangjinMap)),
+	          static_cast<uint8>(EMurimPlayMode::Inspection));
+	TestEqual(TEXT("HomeValleyMap defaults to Inspection"),
+	          static_cast<uint8>(AMurimGameMode::GetPlayModeForMap(MurimAssetPaths::HomeValleyMap)),
+	          static_cast<uint8>(EMurimPlayMode::Inspection));
+
+	FMurimScopedTestWorld Scope(false, AMurimGameMode::StaticClass());
+	UWorld* World = Scope.World;
+	if (!TestNotNull(TEXT("Test world created"), World))
+	{
+		return false;
+	}
+	FActorSpawnParameters SpawnParams;
+	SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	AMurimPlayerController* PC = World->SpawnActor<AMurimPlayerController>(
+	    AMurimPlayerController::StaticClass(), FVector::ZeroVector, FRotator::ZeroRotator, SpawnParams);
+	if (!TestNotNull(TEXT("PlayerController spawned"), PC))
+	{
+		return false;
+	}
+	PC->SetAsLocalPlayerController();
+	World->InitializeActorsForPlay(FURL());
+	World->BeginPlay();
+
+	AMurimGameMode* GM = World->GetAuthGameMode<AMurimGameMode>();
+	UMurimTimeWeatherSubsystem* TW = World->GetSubsystem<UMurimTimeWeatherSubsystem>();
+	if (!TestNotNull(TEXT("GameMode valid"), GM) || !TestNotNull(TEXT("TimeWeather valid"), TW))
+	{
+		return false;
+	}
+
+	// TitleScreen state & Escape no-op & OpenSettingsModal(None) inference.
+	TestEqual(TEXT("Initial state is TitleScreen"), static_cast<uint8>(GM->GetSessionState()),
+	          static_cast<uint8>(EMurimGameSessionState::TitleScreen));
+	GM->HandleEscapePressed();
+	TestEqual(TEXT("Escape on TitleScreen is no-op"), static_cast<uint8>(GM->GetSessionState()),
+	          static_cast<uint8>(EMurimGameSessionState::TitleScreen));
+	GM->CloseSettingsModal(); // Safe no-op outside SettingsModal
+
+	GM->OpenSettingsModal(EMurimModalCaller::None);
+	TestEqual(TEXT("Settings opened from TitleScreen infers TitleScreen caller"),
+	          static_cast<uint8>(GM->GetSettingsCaller()), static_cast<uint8>(EMurimModalCaller::TitleScreen));
+	GM->HandleEscapePressed();
+	TestEqual(TEXT("Escape from Title Settings returns to TitleScreen"), static_cast<uint8>(GM->GetSessionState()),
+	          static_cast<uint8>(EMurimGameSessionState::TitleScreen));
+
+	// StartNewSession -> LiveCity, ViewPose, HUD toggle, PassTime toggle & Escape handling.
+	GM->StartNewSession();
+	TestEqual(TEXT("StartNewSession enters LiveCity"), static_cast<uint8>(GM->GetSessionState()),
+	          static_cast<uint8>(EMurimGameSessionState::LiveCity));
+	FMurimViewPose GhostPose;
+	TestTrue(TEXT("GetViewPose succeeds for GhostCamera"), GM->GetViewPose(GhostPose));
+
+	GM->ToggleHudVisibility();
+	TestTrue(TEXT("ToggleHudVisibility hides HUD in LiveCity"), GM->IsHudHidden());
+	GM->ToggleHudVisibility();
+	TestFalse(TEXT("Second ToggleHudVisibility restores HUD"), GM->IsHudHidden());
+
+	GM->HandlePassTimeTogglePressed();
+	TestEqual(TEXT("PassTime toggle opens PassTimeModal"), static_cast<uint8>(GM->GetSessionState()),
+	          static_cast<uint8>(EMurimGameSessionState::PassTimeModal));
+	GM->HandlePassTimeTogglePressed();
+	TestEqual(TEXT("Second PassTime toggle closes PassTimeModal"), static_cast<uint8>(GM->GetSessionState()),
+	          static_cast<uint8>(EMurimGameSessionState::LiveCity));
+
+	// RequestPassTimeJump with unbound delegate commits immediately (clear UMurimUISubsystem's fade listener first).
+	GM->OnPassTimeFadeRequested().Clear();
+	GM->OpenPassTimeModal();
+	const int32 TickBeforeUnbound = TW->GetTickInDay();
+	GM->RequestPassTimeJump(EMurimPassTimePreset::CustomHours, 1);
+	TestEqual(TEXT("Unbound RequestPassTimeJump returns to LiveCity"), static_cast<uint8>(GM->GetSessionState()),
+	          static_cast<uint8>(EMurimGameSessionState::LiveCity));
+	TestNotEqual(TEXT("Unbound RequestPassTimeJump advanced clock"), TW->GetTickInDay(), TickBeforeUnbound);
+
+	// RequestPassTimeJump with bound fade delegate defers until CommitPassTimeJump.
+	int32 FadeBroadcasts = 0;
+	const FDelegateHandle FadeHandle = GM->OnPassTimeFadeRequested().AddLambda(
+	    [&FadeBroadcasts](EMurimPassTimePreset, int32) { ++FadeBroadcasts; });
+	GM->OpenPassTimeModal();
+	GM->RequestPassTimeJump(EMurimPassTimePreset::CustomHours, 1);
+	TestEqual(TEXT("Bound fade delegate received broadcast"), FadeBroadcasts, 1);
+	TestEqual(TEXT("Session stays in PassTimeModal until CommitPassTimeJump"), static_cast<uint8>(GM->GetSessionState()),
+	          static_cast<uint8>(EMurimGameSessionState::PassTimeModal));
+	GM->CommitPassTimeJump(EMurimPassTimePreset::CustomHours, 1);
+	TestEqual(TEXT("CommitPassTimeJump returns to LiveCity"), static_cast<uint8>(GM->GetSessionState()),
+	          static_cast<uint8>(EMurimGameSessionState::LiveCity));
+	GM->OnPassTimeFadeRequested().Remove(FadeHandle);
+
+	// Escape chain: LiveCity -> PauseMenu -> Settings(None -> PauseMenu) -> PauseMenu -> LiveCity.
+	GM->HandleEscapePressed();
+	TestEqual(TEXT("Escape in LiveCity opens PauseMenu"), static_cast<uint8>(GM->GetSessionState()),
+	          static_cast<uint8>(EMurimGameSessionState::PauseMenu));
+	GM->OpenSettingsModal(EMurimModalCaller::None);
+	TestEqual(TEXT("Settings opened from Pause infers PauseMenu caller"), static_cast<uint8>(GM->GetSettingsCaller()),
+	          static_cast<uint8>(EMurimModalCaller::PauseMenu));
+	GM->HandleEscapePressed();
+	TestEqual(TEXT("Escape from Pause Settings returns to PauseMenu"), static_cast<uint8>(GM->GetSessionState()),
+	          static_cast<uint8>(EMurimGameSessionState::PauseMenu));
+	GM->HandleEscapePressed();
+	TestEqual(TEXT("Escape from PauseMenu returns to LiveCity"), static_cast<uint8>(GM->GetSessionState()),
+	          static_cast<uint8>(EMurimGameSessionState::LiveCity));
+
+	// TogglePlayMode + ReturnHeroToStart + GetViewPose(Hero) + EnsureDetailSublevelLoaded + RequestQuit.
+	GM->TogglePlayMode();
+	TestTrue(TEXT("TogglePlayMode activates Hero"), GM->IsHeroActive());
+	GM->ReturnHeroToStart();
+	FMurimViewPose HeroPose;
+	TestTrue(TEXT("GetViewPose succeeds for Hero"), GM->GetViewPose(HeroPose));
+	AMurimGameMode::EnsureDetailSublevelLoaded(World);
+
+	int32 QuitBroadcasts = 0;
+	const FDelegateHandle QuitHandle = GM->OnQuitRequested().AddLambda([&QuitBroadcasts]() { ++QuitBroadcasts; });
+	GM->RequestQuit();
+	TestTrue(TEXT("RequestQuit sets WasQuitRequested"), GM->WasQuitRequested());
+	TestEqual(TEXT("RequestQuit broadcasts delegate"), QuitBroadcasts, 1);
+	GM->OnQuitRequested().Remove(QuitHandle);
+
 	return !HasAnyErrors();
 }
 #endif

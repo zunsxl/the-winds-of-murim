@@ -6,7 +6,7 @@ therefore match exactly while her bone lengths, palms and soles stay her own.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 import numpy as np
 
@@ -31,6 +31,7 @@ class Take:
     pitch: dict = field(default_factory=dict)   # side to foot pitch in degrees, positive with the heel up
     ball: dict = field(default_factory=dict)    # side to toe joint position
     scale: float = 1.
+    stand: dict = field(default_factory=dict)   # leg joint to the turn that gave her the performer's own stand
 
 
 def level(v: np.ndarray) -> np.ndarray:
@@ -127,7 +128,8 @@ def retarget(rig: Rig, source: bvh.Motion, cal: bvh.Motion, along=None) -> Take:
     place = lambda p: ((p - source.position[0, 0] * [1, 1, 0]) @ to_x.T - [0, 0, floor]) * scale + [0, 0, ball]
     middle = .5 * (rig.head[rig.index["thigh_l"]] + rig.head[rig.index["thigh_r"]]) - rig.head[rig.index["pelvis"]]
     hips_mid = place(.5 * (source.at("LeftUpLeg") + source.at("RightUpLeg")))
-    take = Take(source.fps, turn, hips_mid - np.einsum("fij,j->fi", hips, middle), scale=scale)
+    take = Take(source.fps, turn, hips_mid - np.einsum("fij,j->fi", hips, middle), scale=scale,
+                stand={k: v for k, v in matched.items() if k.startswith(("thigh", "calf"))})
     for side, name in NAMES.items():
         take.ankle[side] = place(source.at(name + "Foot"))
         take.ball[side] = place(source.at(name + "ToeBase"))
@@ -135,6 +137,15 @@ def retarget(rig: Rig, source: bvh.Motion, cal: bvh.Motion, along=None) -> Take:
         tip = np.einsum("fij,j->fi", turn[:, rig.index[f"foot_{side}"]], flat)
         take.pitch[side] = -np.degrees(np.arcsin(np.clip(tip[:, 2], -1, 1)))
     return take
+
+
+def straight_legs(rig: Rig, take: Take) -> Take:
+    """The take with its legs measured from her own straight stand. The captured joint centres leave every performer 8 to 13
+    degrees of knee bend when he stands upright, and that bend would otherwise be added to every pose."""
+    turn = take.turn.copy()
+    for bone, r in take.stand.items():
+        turn[:, rig.index[bone]] = turn[:, rig.index[bone]] @ r.T
+    return replace(take, turn=turn)
 
 
 def lean(rig: Rig, turn: np.ndarray) -> np.ndarray:
