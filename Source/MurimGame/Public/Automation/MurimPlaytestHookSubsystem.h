@@ -216,6 +216,10 @@ public:
 	{
 		return FMath::Max(0, BatchScriptQueue.Num() - BatchScriptIndex);
 	}
+	int32 GetCompletedBatchCount() const
+	{
+		return CompletedBatchScripts;
+	}
 	bool DidAllBatchScriptsPass() const
 	{
 		return bAllBatchScriptsPassed;
@@ -242,6 +246,11 @@ public:
 	                                 FString& OutMetaJson) const;
 	bool WriteCaptureMetaSidecarForTest(const FString& PngPath, FIntPoint ExpectedSize, bool bOffscreenUiOnly) const;
 	FMurimPerfSummary BuildPerfSummaryForTest() const;
+	void TriggerScreenshotCallbackForTest(const FString& OutPath, FIntPoint Size, const TArray<FColor>& InBitmap,
+	                                      bool bWriteSidecar = false);
+	bool SimulateScreenshotTimeoutForTest(const FString& OutPath, int32 TimeoutFrames, bool bHasViewport);
+	void SeedDirtyCaptureWaitStateForTest();
+	bool IsCaptureWaitStateCleanForTest() const;
 #endif
 #endif
 
@@ -302,6 +311,7 @@ private:
 	void FlushActiveRouteTraceArtifact(bool bCompleted) const;
 	/** Diagnosis for the capture scripts: one named layer of the picture on or off, and a scale figure. */
 	bool DispatchDiagnosticStep(const FMurimPlaytestStep& Step);
+	bool HandleMeasureAirStep(const FMurimPlaytestStep& Step);
 	bool ShowDiagnosticLayer(const FString& Layer, bool bShow);
 	bool PlaceScaleFigure(const FMurimPlaytestStep& Step);
 	bool PlaceShadowStaff(const FMurimPlaytestStep& Step);
@@ -323,9 +333,13 @@ private:
 	bool HandleCaptureMotionPair(const FMurimPlaytestStep& Step, const FString& OutDir, const FString& SafeName);
 	void HandleSampleTelemetry(const FMurimPlaytestStep& Step);
 	bool UpdateScreenshotWait();
+	bool UpdateScreenshotWaitInternal(bool bHasViewport);
 	bool RequestPlaytestScreenshot(const FString& OutPath, bool bWaitAfterCapture = true, bool bWriteSidecar = true);
 	void HandleScreenshotCaptured(int32 InWidth, int32 InHeight, const TArray<FColor>& InBitmap);
+	void SaveCapturedScreenshotPng(int32 InWidth, int32 InHeight, const TArray<FColor>& InBitmap, bool bWriteSidecar);
 	void HandleMotionScreenshot(int32 Width, int32 Height, const TArray<FColor>& Pixels, bool bWriteSidecar);
+	void RestoreDiagnosticOverrides();
+	void FinishBatchOrAdvance(bool bAllPassed);
 	void UnbindScreenshotDelegate();
 	void ResetCaptureState();
 	void ApplyCaptureCursorHidden(bool bHide);
@@ -441,6 +455,8 @@ private:
 	                                     bool bWriteSidecar = true);
 	bool CaptureUiWidgetOffscreenToPng(const FString& OutPath, int32 TargetW, int32 TargetH);
 	void AppendCaptureDimensions(FJsonObject& Root, int32 ExpectedW, int32 ExpectedH, bool bAuxiliary) const;
+	void AppendCaptureOverridesAndExtras(FJsonObject& Root, const FString& CleanPngName, int32 ExpectedW,
+	                                     int32 ExpectedH, bool bOffscreenUiOnly) const;
 	bool WriteCaptureMetaSidecar(const FString& PngPath, int32 ExpectedW, int32 ExpectedH, bool bOffscreenUiOnly) const;
 	bool BuildCaptureMetaJson(const FString& PngPath, int32 ExpectedW, int32 ExpectedH, bool bOffscreenUiOnly,
 	                          FString& MetaJson) const;
@@ -471,6 +487,7 @@ private:
 	TArray<FMurimPlaytestStep> Steps;
 	TArray<FString> BatchScriptQueue;
 	int32 BatchScriptIndex = 0;
+	int32 CompletedBatchScripts = 0;
 	bool bBatchModeActive = false;
 	bool bAllBatchScriptsPassed = true;
 	TArray<FString> AssertionLogLines;
@@ -508,6 +525,11 @@ private:
 	TWeakObjectPtr<AActor> ShadowStaff;
 	int32 StaffLiftCm = 0;
 	int32 RenderWaitPolls = 0;
+	int32 RenderWaitPostFlushFrames = 0;
+	bool bRenderWaitTextureFlushed = false;
+	bool bDiagnosticLayersAltered = false;
+	bool bEngineMessagesAltered = false;
+	bool bSavedEngineMessagesEnabled = true;
 	bool bRouteFollowingActive = false;
 	FString ActiveRouteId;
 	FString ActiveRouteOutputName;

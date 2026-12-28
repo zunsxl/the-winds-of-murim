@@ -274,6 +274,8 @@ class TestWorkflowConfig(unittest.TestCase):
             "artAudit.playtest.preset": ["medium", []],
             "artAudit.playtest.conditions": [[], "noon", [""]],
             "artAudit.playtest.tourViews": [[], [None]],
+            **{f"artAudit.playtest.{name}": [None, [], "night", [" "], ["noon", 1]]
+               for name in ("lightingViews", "lightingConditions", "rotatingConditions", "lowParityViews", "lowParityConditions")},
             **{f"artAudit.playtest.{name}": [0, True] for name in ("rotatingViews", "maxViews", "diffScopedMaxViews", "timeoutMinutes", "minFreeGb")},
             "timeouts": [None, [], "fast", {"": 5}],
             **{f"timeouts.{name}": [0, -1, True, "5", None] for name in ("startupMinutes", "gatesMinutes", "playtestMinutes", "pollSeconds")},
@@ -325,7 +327,8 @@ class TestWorkflowConfig(unittest.TestCase):
                 with self.subTest(key=key, value=value):
                     self.assertEqual(self._verification_errors(key, value), known)
         older = copy.deepcopy(cfg)
-        del older["verificationPipeline"]["artAudit"]["playtest"]["diffScopedMaxViews"]
+        for key in ("diffScopedMaxViews", "lightingViews", "lightingConditions", "rotatingConditions", "lowParityViews", "lowParityConditions"):
+            del older["verificationPipeline"]["artAudit"]["playtest"][key]
         del older["verificationPipeline"]["timeouts"]
         del older["verificationPipeline"]["cache"]
         self.assertEqual(mod.validate_config(older, REPO_ROOT), [], "older snapshots without optional timeouts/cache stay valid")
@@ -342,12 +345,13 @@ class TestWorkflowConfig(unittest.TestCase):
         playtest = mod.load_config(REPO_ROOT / ".agents/orchestrator.json")["verificationPipeline"]["artAudit"]["playtest"]
         tour = playtest["tourViews"]
         self.assertTrue(12 <= len(tour) <= 14 and len(set(tour)) == len(tour))
-        for name in tour:
+        for name in (*tour, *playtest["lightingViews"], *playtest["lowParityViews"]):
             with self.subTest(view=name):
                 self.assertEqual(views.select(name), [name], "a name that is also a prefix would select more views")
                 self.assertNotIn(name, views.CONTROL_ONLY)
-        for condition in playtest["conditions"]:
-            self.assertIn(condition, capture.CONDITIONS)
+        for key in ("conditions", "lightingConditions", "rotatingConditions", "lowParityConditions"):
+            for condition in playtest[key]:
+                self.assertIn(condition, capture.CONDITIONS)
 
     def test_set_options_modes_preserve_clear_and_lf_output(self) -> None:
         u1 = self._set_slot("implementer", "claudeAgent", "claude-opus-5-6", "--option", "effort=xhigh", "--option", "ultracode=true")

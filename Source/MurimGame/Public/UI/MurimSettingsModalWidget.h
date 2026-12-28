@@ -35,6 +35,7 @@ public:
 	{
 		ConfigIniOverride = InIniPath;
 	}
+	virtual void ReleaseSlateResources(bool bReleaseChildren) override;
 	void RefreshFromSettings();
 
 	void SelectTab(EMurimSettingsTab Tab);
@@ -365,6 +366,9 @@ private:
 
 	UPROPERTY()
 	FMurimInkButtonRefs BackBtn;
+
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UTextBlock>> GeneratedDropdownItems;
 
 	TArray<FIntPoint> SupportedResolutions;
 	TArray<EMurimUpscalerMode> AvailableUpscalers;

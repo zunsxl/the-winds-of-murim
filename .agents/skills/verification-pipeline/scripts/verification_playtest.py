@@ -42,6 +42,7 @@ for _folder in (SCRIPT_DIR, RELEASE_SCRIPTS):
 import release_pipeline_flow as flow  # noqa: E402
 import release_pipeline_state as state_mod  # noqa: E402
 import verification_scope as scope_mod  # noqa: E402
+import verification_visual_checks as visual_checks  # noqa: E402
 
 SCHEMA = 1
 GATE = "playtest"
@@ -64,11 +65,17 @@ SHOTS = Path("Saved/PlaytestCaptures")
 GAME_LOGS = Path("Saved/Crossings/logs")
 PRESETS = {"epic": ("Epic", 2560, 1440), "low": ("Low", 1920, 1080)}
 SCRIPT_PASS, SCRIPT_FAIL = "Playtest script finished: PASS", "Playtest script finished: FAIL"
+BATCH_FINISH_RE = re.compile(r"Playtest batch finished:\s*(PASS|FAIL)\s*\((\d+)/(\d+)\)")
+TRACEBACK_RE = re.compile(r"Traceback \(most recent call last\):")
+SJX_NONZERO_EXIT_RE = re.compile(r"\[SJX\] FAILED exit=(?!0\b)(-?\d+)\b")
+WAIT_READY_RE = re.compile(r"Playtest assertion failed: wait_ready\b")
 QUICK_TOUR, QUICK_CHANGED = 4, 3
 VIEWS_PER_DISTRICT = 3
 STALLED_MINUTES = 25
 MAX_LOG_FINDINGS = 20
 MAX_QUOTED = 600
+EXPECTED_FOV_DEG = 75.0
+FOV_TOLERANCE_DEG = 0.5
 
 
 class HostProblem(RuntimeError):
@@ -349,8 +356,7 @@ RULES_ERROR_RE = re.compile(
 FATAL_RE = re.compile(r"Fatal error[:!]|Unhandled Exception|(?<!Playtest )Assertion failed:|=== Critical error: ===", re.IGNORECASE)
 # What a healthy run of the city prints. Matched before the rules below.
 HARMLESS = re.compile(
-    r"LogEditorDataStorageUI: |LogConsoleManager: Warning: Setting the console variable|"
-    r"Playtest assertion failed: wait_ready "  # The host was still building shaders. The launch is repeated instead.
+    r"LogEditorDataStorageUI: |LogConsoleManager: Warning: Setting the console variable"
 )
 # Pattern, check, severity, what it means, what to do. The first match decides.
 LOG_RULES: tuple[tuple[re.Pattern[str], str, str, str, str], ...] = tuple(
@@ -358,6 +364,9 @@ LOG_RULES: tuple[tuple[re.Pattern[str], str, str, str, str], ...] = tuple(
     for pattern, check, severity, message, fix in (
         (r"Ensure condition failed", "PT-ENSURE", "HIGH", "The game broke one of its own rules",
          "Find why the condition does not hold and fix the cause. Do not remove the check."),
+        (r"Playtest assertion failed: wait_ready\b", "PT-READY", "HIGH",
+         "The game took pictures before shaders, meshes, or streaming settled",
+         "Inspect why render asset compilation or streaming did not complete within wait_ready."),
         (r"Playtest assertion failed: ", "PT-ASSERT", "HIGH", "A check inside the running game failed",
          "Find what the playtest step expected and restore it."),
         (r"City atmosphere rejected", "PT-ATMOSPHERE", "HIGH", "The city's lighting file was refused, so the old lighting shows",
@@ -471,6 +480,8 @@ class Game:
         self.extra_env: dict[str, str] = dict(extra_env or {})
         self.logs: list[str] = []
         self.minutes: dict[str, float] = {}
+        self.last_run_id: str | None = None
+        self.last_exit_code: int | None = None
 
     def run(self, name: str, command: list[str]) -> tuple[int, str]:
         started = time.monotonic()
@@ -529,10 +540,70 @@ def rules_findings(game: Game) -> list[dict[str, Any]]:
                 "Correct the module rules, the plugin list or the project file.") for line in list(named)[:3]]
 
 
-def judge_launch(game: Game, name: str, log: str, code: int) -> None:
-    """Raise when the game did not run to its end. A failed check inside a finished run is not judged here."""
-    # A long tour is several scripts, so one that passed does not prove that the game lived to the end.
-    if (SCRIPT_PASS in log or SCRIPT_FAIL in log) and not FATAL_RE.search(log):
+def _planned_batch_scripts(checkout: Path) -> int | None:
+    """Return the exact script count written to Saved/Crossings/scripts/batch.json for the active launch."""
+    batch_file = checkout / "Saved/Crossings/scripts/batch.json"
+    if not batch_file.is_file():
+        return None
+    with contextlib.suppress(OSError, ValueError):
+        data = json.loads(batch_file.read_text(encoding="utf-8-sig"))
+        scripts = data.get("scripts") if isinstance(data, dict) else None
+        if isinstance(scripts, list) and scripts:
+            return len(scripts)
+    return None
+
+
+def _batch_summary_mismatch(log: str, required: int) -> str | None:
+    if required <= 1:
+        return None
+    matches = BATCH_FINISH_RE.findall(log)
+    if not matches:
+        return None
+    _, done_s, total_s = matches[-1]
+    done, total = int(done_s), int(total_s)
+    if done < total or total != required:
+        return f"Playtest batch summary reported {done}/{total} scripts (expected {required}/{required})"
+    return None
+
+
+def judge_launch(
+    game: Game,
+    name: str,
+    log: str,
+    code: int,
+    *,
+    expected_scripts: int | None = None,
+    output: str = "",
+    allow_capture_exit: bool = False,
+) -> None:
+    """Raise when the game or capture wrapper did not run every expected script cleanly to its end."""
+    if TRACEBACK_RE.search(output):
+        raise BrokenCommit(
+            f"The capture runner raised an unhandled exception during {name}.",
+            [finding(
+                "PT-CAPTURE", "CRITICAL", f"{ENGINE}/capture.py",
+                f"Python traceback during {name}: {quote(output[-400:], game.checkout)}",
+                "Inspect the runner log and fix the unhandled exception.",
+            )],
+        )
+    planned = _planned_batch_scripts(game.checkout)
+    required = max(1, expected_scripts) if expected_scripts is not None else (planned if (planned and planned > 1) else 1)
+    completed = log.count(SCRIPT_PASS) + log.count(SCRIPT_FAIL)
+    summary_err = _batch_summary_mismatch(log, required)
+    if completed >= required and not summary_err and not FATAL_RE.search(log):
+        if match := SJX_NONZERO_EXIT_RE.search(output):
+            ue_code = int(match.group(1))
+            raise BrokenCommit(
+                f"Unreal exited with code {ue_code} after finishing {name}.",
+                crash_findings(log, game.checkout, f"Unreal exited with code {ue_code} during {name} teardown"),
+            )
+        if code != 0 and not allow_capture_exit and SCRIPT_FAIL not in log:
+            if "[SJX] FAILED exit=0 " in output and log_findings(log, game.checkout):
+                return
+            raise BrokenCommit(
+                f"The game exited with code {code} after finishing {name}.",
+                crash_findings(log, game.checkout, f"Unreal exited with code {code} during {name} teardown"),
+            )
         return
     if fault := HOST_FAULTS.search(log):
         raise HostProblem(f"The game stopped on a limit of this host: {quote(fault[0], game.checkout)}")
@@ -540,30 +611,61 @@ def judge_launch(game: Game, name: str, log: str, code: int) -> None:
         raise HostProblem(f"Unreal did not start for {name}. Exit code {code}.")
     if f"Load map complete {GAME_MAP}" not in log:
         raise BrokenCommit("The game does not reach the city.", crash_findings(log, game.checkout, "The game does not load the city"))
+    if summary_err and not FATAL_RE.search(log):
+        raise BrokenCommit(summary_err, crash_findings(log, game.checkout, summary_err))
+    if 0 < completed < required and not FATAL_RE.search(log):
+        raise BrokenCommit(
+            f"Only {completed} of {required} playtest scripts finished.",
+            crash_findings(log, game.checkout, f"The playtest batch stopped after {completed} of {required} scripts"),
+        )
     raise BrokenCommit("The game stops before its end.", crash_findings(log, game.checkout, "The game stopped while it was played"))
 
 
-def launch(game: Game, name: str, command: list[str], log_name: str) -> tuple[str, list[dict[str, Any]]]:
+def launch(
+    game: Game,
+    name: str,
+    command: list[str],
+    log_name: str,
+    *,
+    expected_scripts: int | None = None,
+    allow_capture_exit: bool = False,
+    cmd_for_run_id: Callable[[str], list[str]] | None = None,
+    before_retry: Callable[[], None] | None = None,
+) -> tuple[str, list[dict[str, Any]]]:
     """Run the game once more if it dies or was still building shaders. Only a fault that repeats blames the commit."""
     crash: BrokenCommit | None = None
+    batch_file = game.checkout / "Saved/Crossings/scripts/batch.json"
     for attempt in (1, 2):
         (game.checkout / GAME_LOGS / log_name).unlink(missing_ok=True)
+        batch_file.unlink(missing_ok=True)
+        if attempt == 2 and before_retry is not None:
+            before_retry()
+        if cmd_for_run_id is not None:
+            attempt_run_id = uuid.uuid4().hex
+            attempt_cmd = cmd_for_run_id(attempt_run_id)
+            game.last_run_id = attempt_run_id
+        else:
+            attempt_cmd = command
         try:
-            code, output = game.run(name, command)
+            code, output = game.run(name, attempt_cmd)
         except TimeUp:
             judge_timeout(game, game.keep_log(log_name))
             raise
+        game.last_exit_code = code
         log = game.keep_log(log_name)
         if "refusing to" in output and not log:
             raise HostProblem(f"The capture tools refused to start: {quote(output, game.checkout)}")
         try:
-            judge_launch(game, name, log, code)
+            judge_launch(
+                game, name, log, code,
+                expected_scripts=expected_scripts, output=output, allow_capture_exit=allow_capture_exit,
+            )
         except BrokenCommit as exc:
             if attempt == 2:
                 raise
             crash = exc
             continue
-        if attempt == 1 and "Playtest assertion failed: wait_ready" in log:
+        if attempt == 1 and WAIT_READY_RE.search(log):
             continue
         break
     once = [{**f, "severity": "HIGH", "message": f"Only the first of two runs: {f['message']}"} for f in crash.findings] if crash else []
@@ -696,14 +798,102 @@ def list_views(game: Game) -> dict[str, list[str]]:
     return known
 
 
+def pick_extra_lighting_plan(
+    cfg: dict[str, Any],
+    known: dict[str, list[str]],
+    day: int,
+    quick: bool,
+    scope: dict[str, Any] | None = None,
+) -> list[dict[str, Any]]:
+    """Anchor lighting views across dawn, night, and a nightly rotating weather/time condition."""
+    if quick:
+        return []
+    effective = scope or {}
+    extra_conds = list(effective.get("extraLightingConditions") or [])
+    if not extra_conds:
+        return []
+    names = {*known["walk"], *known["studies"]}
+    views = [view for view in cfg.get("lightingViews", []) if view in names]
+    if not views:
+        return []
+    rotating = [cond for cond in cfg.get("rotatingConditions", []) if isinstance(cond, str) and cond.strip()]
+    if rotating:
+        pick = rotating[day % len(rotating)]
+        if pick not in extra_conds:
+            extra_conds.append(pick)
+    return [{"views": views, "conditions": extra_conds}]
+
+
+def pick_low_parity_plan(
+    cfg: dict[str, Any],
+    known: dict[str, list[str]],
+    quick: bool,
+    scope: dict[str, Any] | None = None,
+) -> tuple[list[str], list[str]]:
+    """Compact Low-preset (1920x1080) anchor views for DEC-161 preset parity verification."""
+    if quick or cfg.get("preset") != "epic" or not (scope or {}).get("needsLowPreset", False):
+        return [], []
+    names = {*known["walk"], *known["studies"]}
+    views = [view for view in cfg.get("lowParityViews", []) if view in names]
+    conditions = [cond for cond in cfg.get("lowParityConditions", []) if isinstance(cond, str) and cond.strip()]
+    return (views, conditions) if (views and conditions) else ([], [])
+
+
+def _expected_still_pairs(
+    views: list[str], conditions: list[str], extra_plan: list[dict[str, Any]] = ()
+) -> list[tuple[str, str]]:
+    pairs: list[tuple[str, str]] = []
+    seen: set[tuple[str, str]] = set()
+    groups = [{"views": views, "conditions": conditions}, *extra_plan]
+    for group in groups:
+        for cond in group.get("conditions", ()):
+            for view in group.get("views", ()):
+                pair = (view, cond)
+                if pair not in seen:
+                    seen.add(pair)
+                    pairs.append(pair)
+    return pairs
+
+
 def _clear_stills(
-    game: Game, views: list[str], conditions: list[str]
+    game: Game, views: list[str], conditions: list[str], *, preset: str | None = None, extra_plan: list[dict[str, Any]] = ()
 ) -> tuple[dict[tuple[str, str], Path], dict[tuple[str, str], Path]]:
-    ready = {(v, c): game.checkout / SHOTS / "crossings" / game.preset / f"{v}__{c}.png" for v in views for c in conditions}
-    raw = {(v, c): game.checkout / SHOTS / f"XC-{game.preset}-{v}__{c}.png" for v in views for c in conditions}
+    active_preset = preset or game.preset
+    pairs = _expected_still_pairs(views, conditions, extra_plan)
+    ready = {(v, c): game.checkout / SHOTS / "crossings" / active_preset / f"{v}__{c}.png" for v, c in pairs}
+    raw = {(v, c): game.checkout / SHOTS / f"XC-{active_preset}-{v}__{c}.png" for v, c in pairs}
     for path in (*ready.values(), *raw.values()):
         path.unlink(missing_ok=True)
+        for suffix in (".json", ".meta.json"):
+            path.with_suffix(suffix).unlink(missing_ok=True)
     return ready, raw
+
+
+def _read_sidecar_json(picture: Path) -> dict[str, Any] | None:
+    side = picture.with_suffix(".json")
+    if not side.is_file():
+        return None
+    try:
+        parsed = json.loads(side.read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError):
+        return None
+    return parsed if isinstance(parsed, dict) else None
+
+
+def _batch_script_count_findings(checkout: Path, log: str) -> list[dict[str, Any]]:
+    planned = _planned_batch_scripts(checkout)
+    if planned is None or planned <= 1:
+        return []
+    completed = log.count(SCRIPT_PASS) + log.count(SCRIPT_FAIL)
+    if completed < planned:
+        return [finding(
+            "PT-BATCH", "HIGH", HOOK_CPP,
+            f"Only {completed} of {planned} scripts in PlaytestBatch finished.",
+            "Inspect the engine log to find which script aborted early.",
+        )]
+    if mismatch := _batch_summary_mismatch(log, planned):
+        return [finding("PT-BATCH", "HIGH", HOOK_CPP, f"{mismatch}.", "Inspect the engine log for partial batch completion.")]
+    return []
 
 
 def _collect_stills(
@@ -712,35 +902,111 @@ def _collect_stills(
     raw: dict[tuple[str, str], Path],
     folder: str,
     log_name: str,
+    *,
+    preset: str | None = None,
+    expected_run_id: str | None = None,
+    analyzed: list[dict[str, Any]] | None = None,
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    active_preset = preset or game.preset
     refused = dict(re.findall(r"^XC-\w+?-(\S+)\.png: (.+)$", read_text(game.out / "logs" / f"{log_name}.log"), re.MULTILINE))
     captures: list[dict[str, Any]] = []
     findings: list[dict[str, Any]] = []
-    for (view, condition), source in ready.items():
+    for (view, condition), promoted_path in ready.items():
         name = f"{view}__{condition}"
-        source = source if source.is_file() else raw[view, condition]
+        promoted = promoted_path.is_file()
+        source = promoted_path if promoted else raw[view, condition]
         if not source.is_file():
-            findings.append(finding("PT-PICTURE", "MEDIUM", f"{ENGINE}/views.py", f"The game took no picture of {name}.",
+            findings.append(finding("PT-PICTURE", "HIGH", f"{ENGINE}/views.py", f"The game took no picture of {name} ({active_preset}).",
                                     "Run capture.py with this view and condition and follow its message."))
             continue
         kept = keep_picture(source, game.out / folder / f"{name}.png")
-        captures.append({"file": str(kept), "view": view, "condition": condition, "preset": game.preset})
-        findings += picture_findings(kept, name)
-        if name in refused and "black frame" not in refused[name]:
-            findings.append(finding("PT-PICTURE", "MEDIUM", f"{ENGINE}/views.py",
-                                    f"The capture check refuses {name}: {quote(refused[name], game.checkout)}",
-                                    "Find out whether the camera, a door or the weather is wrong.", [str(kept)]))
+        captures.append({"file": str(kept), "view": view, "condition": condition, "preset": active_preset})
+        pic_findings, stats = _inspect_picture(kept, f"{active_preset}:{name}")
+        findings += pic_findings
+        meta = _read_sidecar_json(kept)
+        if not promoted:
+            if name in refused:
+                if "black frame" not in refused[name]:
+                    findings.append(finding("PT-PICTURE", "HIGH", f"{ENGINE}/views.py",
+                                            f"The capture check refuses {name} ({active_preset}): {quote(refused[name], game.checkout)}",
+                                            "Find out whether the camera, a door or the weather is wrong.", [str(kept)]))
+            else:
+                findings.append(finding("PT-CAPTURE", "HIGH", f"{ENGINE}/capture.py",
+                                        f"capture.py did not validate or promote {name} ({active_preset}); raw fallback is unverified.",
+                                        "Check capture.py logs for early exit, batch abort, or build drift.", [str(kept)]))
+        findings += visual_checks.check_sidecar_integrity(
+            meta, name=f"{active_preset}:{name}", file=str(kept), preset=active_preset,
+            make_finding_fn=flow.make_finding, expected_run_id=expected_run_id,
+        )
+        if analyzed is not None:
+            analyzed.append({"file": str(kept), "view": view, "condition": condition, "preset": active_preset,
+                             "stats": stats, "meta": meta})
     return captures, findings
 
 
-def take_stills(game: Game, views: list[str], conditions: list[str], folder: str = "stills") -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+def capture_supports_flag(checkout: Path, flag: str) -> bool:
+    """True when this checkout's capture.py advertises a given CLI option."""
+    capture_py = checkout / ENGINE / "capture.py"
+    return capture_py.is_file() and flag in read_text(capture_py)
+
+
+def _write_extra_plan_file(checkout: Path, extra_plan: list[dict[str, Any]]) -> Path:
+    path = checkout / "Saved/Crossings/scripts/verification_extra_plan.json"
+    flow.write_json(path, extra_plan)
+    return path
+
+
+def _unexplained_capture_exit_findings(
+    game: Game, folder: str, log: str, existing_findings: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    if game.last_exit_code in (0, None) or SCRIPT_FAIL in log or existing_findings:
+        return []
+    return [finding(
+        "PT-CAPTURE", "HIGH", f"{ENGINE}/capture.py",
+        f"capture.py exited with code {game.last_exit_code} during {folder} without recording a specific still failure.",
+        f"Inspect logs/{folder}.log to find why capture.py returned non-zero.",
+    )]
+
+
+def take_stills(
+    game: Game,
+    views: list[str],
+    conditions: list[str],
+    folder: str = "stills",
+    *,
+    preset: str | None = None,
+    extra_plan: list[dict[str, Any]] = (),
+    analyzed: list[dict[str, Any]] | None = None,
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     """Captures and findings. Pictures that the capture tool rejects are kept too, because they show the defect."""
-    ready, raw = _clear_stills(game, views, conditions)
-    command = python(f"{ENGINE}/capture.py", "--views", ",".join(views), "--conditions", ",".join(conditions), "--preset", game.preset)
-    log, findings = launch(game, folder, command, f"capture-{game.preset}.log")
-    findings += log_findings(log, game.checkout)
-    captures, still_findings = _collect_stills(game, ready, raw, folder, folder)
-    return captures, findings + still_findings
+    active_preset = preset or game.preset
+    use_extra = list(extra_plan) if (extra_plan and capture_supports_flag(game.checkout, "--extra-plan")) else []
+    ready, raw = _clear_stills(game, views, conditions, preset=active_preset, extra_plan=use_extra)
+    base_command = python(f"{ENGINE}/capture.py", "--views", ",".join(views), "--conditions", ",".join(conditions), "--preset", active_preset)
+    if use_extra:
+        plan_path = _write_extra_plan_file(game.checkout, use_extra)
+        base_command += ["--extra-plan", plan_path.relative_to(game.checkout).as_posix()]
+    supports_run_id = capture_supports_flag(game.checkout, "--run-id")
+    initial_run_id = uuid.uuid4().hex if supports_run_id else None
+    command = [*base_command, "--run-id", initial_run_id] if initial_run_id else list(base_command)
+    game.last_run_id, game.last_exit_code = None, None
+    log, findings = launch(
+        game,
+        folder,
+        command,
+        f"capture-{active_preset}.log",
+        allow_capture_exit=True,
+        cmd_for_run_id=(lambda rid: [*base_command, "--run-id", rid]) if supports_run_id else None,
+        before_retry=lambda: _clear_stills(game, views, conditions, preset=active_preset, extra_plan=use_extra),
+    )
+    active_run_id = (game.last_run_id or initial_run_id) if supports_run_id else None
+    batch_findings = _batch_script_count_findings(game.checkout, log)
+    log_errs = log_findings(log, game.checkout)
+    captures, still_findings = _collect_stills(
+        game, ready, raw, folder, folder, preset=active_preset, expected_run_id=active_run_id, analyzed=analyzed
+    )
+    exit_findings = _unexplained_capture_exit_findings(game, folder, log, batch_findings + log_errs + still_findings)
+    return captures, findings + batch_findings + log_errs + still_findings + exit_findings
 
 
 def keep_picture(source: Path, target: Path) -> Path:
@@ -752,38 +1018,42 @@ def keep_picture(source: Path, target: Path) -> Path:
     return Path(shutil.move(source, target))
 
 
-def picture_findings(path: Path, name: str) -> list[dict[str, Any]]:
-    """A picture that holds nothing. Everything finer is for the art auditor."""
-    from PIL import Image, ImageStat
+def _inspect_picture(path: Path, name: str) -> tuple[list[dict[str, Any]], dict[str, Any] | None]:
+    """Run picture_findings (honoring unit-test mocks) and collect visual stats when readable."""
+    if picture_findings is not _DEFAULT_PICTURE_FINDINGS:
+        return picture_findings(path, name), None
+    stats, found = visual_checks.evaluate_image_findings(path, name, flow.make_finding)
+    return found, stats
 
-    try:
-        with Image.open(path) as image:
-            stats = ImageStat.Stat(image.convert("L"))
-    except OSError:
-        return [finding("PT-PICTURE", "HIGH", "", f"The picture {name} cannot be read.", "Take it again.", [str(path)])]
-    if stats.mean[0] >= 2.0 and stats.stddev[0] >= 1.5:
-        return []
-    kind = "black" if stats.mean[0] < 2.0 else "one flat colour"
-    return [finding("PT-BLACK", "HIGH", "", f"The game shows {kind} instead of {name}.",
-                    "Check that the lights, the camera and the materials of this place load.", [str(path)])]
+
+def picture_findings(path: Path, name: str) -> list[dict[str, Any]]:
+    """Detect unreadable, black/crushed, flat, blown-whiteout, or missing-magenta-shader pictures."""
+    _, found = visual_checks.evaluate_image_findings(path, name, flow.make_finding)
+    return found
+
+
+_DEFAULT_PICTURE_FINDINGS = picture_findings
 
 
 def contact_sheets(captures: list[dict[str, Any]], folder: Path) -> list[str]:
-    """One small overview for each kind of picture. Defects are judged on the pictures themselves."""
+    """One small overview per (preset, condition). Defects are judged on the pictures themselves."""
     from PIL import Image, ImageDraw
 
     sheets = []
-    for condition in dict.fromkeys(shot["condition"] for shot in captures):
-        shots = [shot for shot in captures if shot["condition"] == condition]
+    groups = list(dict.fromkeys((shot.get("preset", "epic"), shot["condition"]) for shot in captures))
+    for preset, condition in groups:
+        shots = [shot for shot in captures if shot.get("preset", "epic") == preset and shot["condition"] == condition]
         board = Image.new("RGB", (4 * 640, 360 * math.ceil(len(shots) / 4)))
         for index, shot in enumerate(shots):
             with Image.open(shot["file"]) as image:
                 tile = image.convert("RGB").resize((640, 360))
-            ImageDraw.Draw(tile).text((8, 6), shot["view"], fill=(255, 240, 120))
+            label = f"{shot['view']} [{preset}]" if preset != "epic" else shot["view"]
+            ImageDraw.Draw(tile).text((8, 6), label, fill=(255, 240, 120))
             board.paste(tile, (index % 4 * 640, index // 4 * 360))
         folder.mkdir(parents=True, exist_ok=True)
-        board.save(folder / f"sheet-{condition}.jpg", quality=88)
-        sheets.append(str(folder / f"sheet-{condition}.jpg"))
+        filename = f"sheet-{condition}.jpg" if preset == "epic" else f"sheet-{preset}-{condition}.jpg"
+        board.save(folder / filename, quality=88)
+        sheets.append(str(folder / filename))
     return sheets
 
 
@@ -795,8 +1065,23 @@ FPS = 30
 SHOT_FRAMES = 7  # The hook holds the script this long for a picture. She keeps moving meanwhile.
 # Street ST-06 from the start on the wharf, 3 m wide and checked by tools/shuangjin/engine/traversal.py. Centimetres.
 STREET = ((-16500.0, -1600.0), (-12700.0, -1800.0), (-10500.0, 1000.0))
+D2_14_STREET = (-10694.0, 1727.0)
+D2_14_DOOR = (-11229.0, 1635.0)
+D2_14_APPROACH = (-10980.0, 1678.0)
+D2_14_INSIDE = (-11480.0, 1545.0)
+D2_14_DOOR_ID = "D2-14_Door_01"
+BRIDGE_APPROACH = ((-11300.0, 4000.0), (-8000.0, 4300.0), (-6300.0, 5000.0))
+BRIDGE_MID = (-5996.0, 5913.0)
+BRIDGE_CROWN = (-5637.0, 6990.0)
+BRIDGE_DESCENT = (-6050.0, 5750.0)
 GAITS = {"walk": {"alt": True}, "jog": {}, "sprint": {"flag": True}}
 STUCK_SHARE, STUCK_MIN_CM = 0.35, 150.0
+MIN_JUMP_LIFT_CM = 10.0
+MIN_STAIR_CLIMB_CM = 250.0
+MIN_STAIR_DESCENT_CM = 70.0
+MAX_HOME_OFFSET_CM = 200.0
+MIN_RESUME_MOVE_CM = 80.0
+MAX_ROOM_DISTANCE_CM = 325.0
 
 
 class Walk:
@@ -828,8 +1113,11 @@ class Walk:
         self.do("inject_look", x=round(turn / self.per_count, 3), y=round(pitch / self.per_count, 3))
         self.yaw = yaw
 
-    def shoot(self, name: str, what: str) -> None:
-        self.shots.append({"name": name, "what": what, "x": self.x, "y": self.y})
+    def shoot(self, name: str, what: str, **checks: Any) -> None:
+        shot: dict[str, Any] = {"name": name, "what": what, "x": self.x, "y": self.y}
+        if checks:
+            shot["checks"] = checks
+        self.shots.append(shot)
         self.do("capture_screenshot", output=f"XC-walk-{name}.png")
         self.advance(SHOT_FRAMES)
 
@@ -837,78 +1125,203 @@ class Walk:
         self.do("inject_key", forward=1, **GAITS[gait])
         self.speed = float(self.hero[f"{gait}SpeedCmPerSec"])
 
-    def stop(self) -> None:
+    def stop(self, frames: int = 20) -> None:
         self.do("inject_key", forward=0)
         self.speed = 0.0
-        self.wait(FPS)
+        self.wait(frames)
 
     def aim(self, corner: tuple[float, float]) -> None:
         self.look(math.degrees(math.atan2(corner[1] - self.y, corner[0] - self.x)))
 
     def until(self, corner: tuple[float, float], short_cm: float = 0.0) -> None:
+        if self.speed <= 0:
+            return
         left = math.dist((self.x, self.y), corner) - short_cm
-        self.wait(int(left / self.speed * FPS))
+        self.wait(max(0, int(left / self.speed * FPS)))
+
+    def reset_to_start(self) -> None:
+        self.x, self.y = (float(v) for v in self.hero["startFeetCm"][:2])
+        self.yaw, self.speed = float(self.hero["startYawDeg"]), 0.0
+
+
+def _walk_locomotion_and_camera(walk: Walk) -> None:
+    """Exercise walk, jump + walk-toggle persistence, jog, corner turn, sprint, shoulder swap, 180 pivot, and orbits."""
+    first, second, _ = STREET
+    walk.aim(first)
+    walk.go("walk")
+    walk.wait(2 * FPS)
+    walk.shoot("03-walk", "Walking along the wharf with HUD",
+               session="LiveCity", hudHidden=False, expectWalkToggled=True, minSpeed=80.0, maxSpeed=200.0)
+    walk.do("hero_jump")
+    walk.wait(7)
+    walk.shoot("04-jump", "Mid-air jump while walk-toggled",
+               session="LiveCity", hudHidden=False, expectAirborne=True, expectWalkToggled=True, skipMovedCheck=True)
+    walk.wait(22)
+    walk.shoot("05-land", "Landed cleanly with walk toggle preserved",
+               session="LiveCity", hudHidden=False, expectLanded=True, expectWalkToggled=True, skipMovedCheck=True)
+    walk.do("toggle_hud")
+    walk.go("jog")
+    walk.until(first, 500)
+    walk.shoot("06-jog", "Jogging along wharf without HUD",
+               session="LiveCity", hudHidden=True, expectWalkToggled=False, minSpeed=240.0)
+    walk.until(first)
+    walk.aim(second)
+    walk.wait(8)
+    walk.shoot("07-turn", "Turning corner onto street ST-06", session="LiveCity", hudHidden=True)
+    walk.wait(2 * FPS)
+    walk.shoot("08-street", "Jogging up street ST-06", session="LiveCity", hudHidden=True, minSpeed=240.0)
+    walk.go("sprint")
+    walk.wait(2 * FPS)
+    walk.shoot("09-sprint", "Sprinting along ST-06 at locked 75 deg FOV",
+               session="LiveCity", hudHidden=True, minSpeed=430.0, shoulder="right", recordYaw="sprint")
+    walk.do("hero_shoulder_swap")
+    walk.wait(18)
+    walk.shoot("10-shoulder", "Left-shoulder camera swap while moving",
+               session="LiveCity", hudHidden=True, shoulder="left")
+    walk.do("hero_shoulder_swap")
+    walk.until(second, 300)
+    heading = walk.yaw
+    walk.look(heading + 180)
+    walk.wait(10)
+    walk.shoot("11-pivot", "180-degree sprint reversal pivot",
+               session="LiveCity", hudHidden=True, expectPivot=True, skipMovedCheck=True)
+    walk.wait(20)
+    walk.look(heading)
+    walk.stop()
+    walk.shoot("12-stand", "Stopped cleanly after reversal",
+               session="LiveCity", hudHidden=True, maxSpeed=35.0, skipMovedCheck=True)
+    walk.look(heading + 180)
+    walk.wait(20)
+    walk.shoot("13-front", "Front camera orbit on Hua Yan", session="LiveCity", hudHidden=True, maxSpeed=35.0)
+    walk.look(heading + 90)
+    walk.wait(20)
+    walk.shoot("14-side", "Side profile camera orbit on Hua Yan", session="LiveCity", hudHidden=True, maxSpeed=35.0)
+
+
+def _walk_weather_door_and_interior(walk: Walk) -> None:
+    """Transition live weather to rainy dusk, open shop D2-14, verify indoor shelter and Room camera, and exit."""
+    _, second, third = STREET
+    walk.aim(second)
+    walk.go("jog")
+    walk.until(second)
+    walk.aim(third)
+    walk.go("sprint")
+    walk.until(third)
+    walk.aim(D2_14_STREET)
+    walk.go("jog")
+    walk.until(D2_14_STREET)
+    walk.stop()
+    rain_dusk = {"year": 1, "season": 0, "day": 3, "tickInDay": 33300, "speed": 1, "flag": False}
+    walk.do("force_clock", **rain_dusk)
+    walk.do("force_weather", speed=2, flag=True)
+    walk.wait(45)
+    walk.do("wait_ready")
+    walk.aim(D2_14_DOOR)
+    walk.wait(10)
+    walk.shoot("15-rain-outside", "Live rainy dusk outside shop D2-14",
+               session="LiveCity", hudHidden=True, expectWeather="Rain", expectSheltered=False, skipMovedCheck=True)
+    walk.go("walk")
+    walk.until(D2_14_APPROACH)
+    walk.stop()
+    walk.do("interact_door")
+    walk.do("wait_seconds", durationSec=1.0)
+    walk.do("assert_state", target="door_fully_open", output=D2_14_DOOR_ID, flag=True)
+    walk.aim(D2_14_INSIDE)
+    walk.go("walk")
+    walk.until(D2_14_INSIDE)
+    walk.stop(25)
+    walk.shoot("16-interior", "Inside furnished shop D2-14 sheltered from rain",
+               session="LiveCity", hudHidden=True, expectWeather="Rain", expectSheltered=True,
+               expectOpenDoor=D2_14_DOOR_ID, expectRoomCamera=True, skipMovedCheck=True)
+    walk.aim(D2_14_STREET)
+    walk.go("walk")
+    walk.until(D2_14_STREET)
+    walk.stop()
+    walk.shoot("17-exit-rain", "Exited shop D2-14 back into rain",
+               session="LiveCity", hudHidden=True, expectWeather="Rain", expectSheltered=False,
+               stairRole="base", skipMovedCheck=True)
+
+
+def _walk_stairs_home_and_modals(walk: Walk) -> None:
+    """Recover clear dawn, climb/descend South Arch stairs, return home, cycle all modals, and prove post-modal resume."""
+    dawn = {"year": 1, "season": 0, "day": 3, "tickInDay": 13050, "speed": 1, "flag": False}
+    walk.do("force_clock", **dawn)
+    walk.do("force_weather", speed=0, flag=True)
+    walk.go("sprint")
+    for corner in BRIDGE_APPROACH:
+        walk.aim(corner)
+        walk.until(corner)
+    walk.go("jog")
+    walk.aim(BRIDGE_CROWN)
+    walk.until(BRIDGE_MID)
+    walk.shoot("18-stairs-up", "Climbing South Arch bridge stairs",
+               session="LiveCity", hudHidden=True, expectWeather="Clear", stairRole="climb")
+    walk.until(BRIDGE_CROWN)
+    walk.stop()
+    walk.shoot("19-bridge-crown", "Standing at South Arch bridge crown",
+               session="LiveCity", hudHidden=True, stairRole="crown")
+    walk.aim(BRIDGE_APPROACH[-1])
+    walk.go("jog")
+    walk.until(BRIDGE_DESCENT)
+    walk.shoot("20-stairs-down", "Descending South Arch bridge stairs",
+               session="LiveCity", hudHidden=True, stairRole="descent")
+    walk.stop()
+    walk.do("return_home")
+    walk.reset_to_start()
+    walk.wait(25)
+    walk.shoot("21-home", "Returned to wharf start via Home key",
+               session="LiveCity", hudHidden=True, expectHome=True, skipMovedCheck=True)
+    walk.do("toggle_hud")
+    walk.do("open_pause_menu")
+    walk.do("assert_session_state", target="PauseMenu")
+    walk.wait(20)
+    walk.shoot("22-pause", "Pause menu", session="PauseMenu", live=False)
+    walk.do("open_settings_modal")
+    walk.do("assert_session_state", target="SettingsModal")
+    walk.wait(20)
+    walk.shoot("23-settings", "Settings modal", session="SettingsModal", live=False)
+    walk.do("close_settings_modal")
+    walk.do("close_pause_menu")
+    walk.do("assert_session_state", target="LiveCity")
+    walk.do("open_pass_time")
+    walk.do("assert_session_state", target="PassTimeModal")
+    walk.wait(20)
+    walk.shoot("24-passtime", "Pass Time modal", session="PassTimeModal", live=False)
+    walk.do("close_pass_time")
+    walk.do("assert_session_state", target="LiveCity")
+    walk.aim(STREET[0])
+    walk.go("jog")
+    walk.wait(int(1.2 * FPS))
+    walk.stop()
+    walk.shoot("25-resumed", "Controls and locomotion resumed cleanly after modals",
+               session="LiveCity", hudHidden=False, expectResumed=True, skipMovedCheck=True)
 
 
 def walk_steps(hero: dict[str, Any], camera: dict[str, Any], preset: str) -> Walk:
-    """Title, start, walk, jog, turn, sprint, stop, a look at her from the front and from the side, then the menus."""
+    """Full live gameplay tour: title, material audit, gaits, jump, shoulder swap, pivot, rain door/interior, stairs, home, modals."""
     walk = Walk(hero, camera)
     noon = {"year": 1, "season": 0, "day": 3, "tickInDay": 21600, "speed": 1, "flag": False}
     walk.do("ui_set_graphics_preset", target=PRESETS[preset][0], upscaler="TSR", renderScale=100.0, sharpness=0.35)
     walk.do("show_layer", target="engine_messages", flag=False)
+    walk.do("assert_session_state", target="TitleScreen")
     walk.do("wait_ready")
-    walk.do("wait_frames", frames=90)
-    walk.shoot("01-title", "Title screen")
+    walk.do("wait_frames", frames=60)
+    walk.shoot("01-title", "Title screen", session="TitleScreen", live=False)
     walk.do("start_session")
+    walk.do("assert_session_state", target="LiveCity")
     walk.do("set_play_mode", target="hero")
     walk.do("force_weather", speed=0, flag=True)
-    for frames in (180, 90):
+    for frames in (150, 60):
         walk.do("force_clock", **noon)
         walk.do("wait_frames", frames=frames)
         walk.do("wait_ready")
-    walk.shoot("02-start", "She stands at the start, with the HUD")
-    first, second, third = STREET
-    walk.aim(first)
-    walk.go("walk")
-    walk.wait(3 * FPS)
-    walk.shoot("03-walk", "She walks along the wharf, with the HUD")
-    walk.do("toggle_hud")
-    walk.go("jog")
-    walk.until(first, 500)
-    walk.shoot("04-jog", "She jogs")
-    walk.until(first)
-    walk.aim(second)
-    walk.wait(8)
-    walk.shoot("05-turn", "She turns a corner at a jog")
-    walk.wait(4 * FPS)
-    walk.shoot("06-street", "She jogs up the street")
-    walk.go("sprint")
-    walk.wait(2 * FPS)
-    walk.shoot("07-sprint", "She sprints")
-    walk.until(second, 100)
-    walk.stop()
-    walk.shoot("08-stand", "She has stopped")
-    heading = walk.yaw
-    walk.look(heading + 180)
-    walk.wait(FPS)
-    walk.shoot("09-front", "The view goes round to her face")
-    walk.look(heading + 90)
-    walk.wait(FPS)
-    walk.shoot("10-side", "Her side")
-    walk.aim(third)
-    walk.go("jog")
-    walk.until(third, 1200)
-    walk.shoot("11-lane", "She jogs down the lane to the market")
-    walk.until(third, 300)
-    walk.stop()
-    walk.shoot("12-end", "She stands at the end of the walk")
-    walk.do("toggle_hud")
-    walk.do("open_pause_menu")
-    walk.wait(FPS)
-    walk.shoot("13-pause", "Pause menu")
-    walk.do("open_settings_modal")
-    walk.wait(FPS)
-    walk.shoot("14-settings", "Settings")
+    walk.do("audit_materials", flag=True)
+    walk.shoot("02-start", "Hua Yan at wharf start with HUD",
+               session="LiveCity", hudHidden=False, checkMaterials=True, maxSpeed=35.0)
+    _walk_locomotion_and_camera(walk)
+    _walk_weather_door_and_interior(walk)
+    _walk_stairs_home_and_modals(walk)
+    walk.do("assert_hero", minValue=5000.0, speed=0, requireGrounded=True)
     walk.do("quit_app")
     return walk
 
@@ -932,89 +1345,480 @@ def _prepare_walk(game: Game) -> tuple[Walk, Path]:
     return walk, script
 
 
-def _collect_walk(game: Game, walk: Walk) -> tuple[list[dict[str, Any]], list[dict[str, Any]], dict[str, Any]]:
+def _collect_walk(
+    game: Game,
+    walk: Walk,
+    *,
+    expected_run_id: str | None = None,
+    analyzed: list[dict[str, Any]] | None = None,
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]], dict[str, Any]]:
     captures, findings, records = [], [], []
     for shot in walk.shots:
         source = game.checkout / SHOTS / f"XC-walk-{shot['name']}.png"
         if not source.is_file():
-            findings.append(finding("PT-PICTURE", "MEDIUM", HOOK_CPP, f"The walk took no picture {shot['name']}.",
+            findings.append(finding("PT-PICTURE", "HIGH", HOOK_CPP, f"The walk took no picture {shot['name']}.",
                                     "Run the walk again and follow the log."))
             continue
         kept = keep_picture(source, game.out / "walk" / f"{shot['name']}.png")
         captures.append({"file": str(kept), "view": f"walk-{shot['name']}", "condition": "walk", "preset": game.preset, "what": shot["what"]})
-        findings += picture_findings(kept, f"walk-{shot['name']}")
-        side = kept.with_suffix(".json")
-        records.append({**shot, "file": str(kept), "meta": json.loads(side.read_text(encoding="utf-8-sig")) if side.is_file() else {}})
-    measured, problems = judge_walk(records)
+        pic_findings, stats = _inspect_picture(kept, f"walk-{shot['name']}")
+        findings += pic_findings
+        meta = _read_sidecar_json(kept)
+        checks = shot.get("checks") or {}
+        findings += visual_checks.check_sidecar_integrity(
+            meta, name=f"walk-{shot['name']}", file=str(kept), preset=game.preset,
+            make_finding_fn=flow.make_finding, expected_run_id=expected_run_id,
+            check_lens=bool(checks.get("live", True)),
+        )
+        if analyzed is not None:
+            analyzed.append({"file": str(kept), "view": f"walk-{shot['name']}", "condition": "walk",
+                             "preset": game.preset, "stats": stats, "meta": meta})
+        records.append({**shot, "file": str(kept), "meta": meta or {}})
+    start_feet = tuple(float(v) for v in walk.hero["startFeetCm"][:2])
+    measured, problems = judge_walk(records, start_feet_cm=start_feet)
     return captures, findings + problems, measured
 
 
-def play_walk(game: Game) -> tuple[list[dict[str, Any]], list[dict[str, Any]], dict[str, Any]]:
+def _clear_walk_outputs(checkout: Path) -> None:
+    for old in (checkout / SHOTS).glob("XC-walk-*"):
+        old.unlink(missing_ok=True)
+
+
+def play_walk(
+    game: Game, *, analyzed: list[dict[str, Any]] | None = None
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]], dict[str, Any]]:
     """Captures, findings and the measured walk."""
     walk, script = _prepare_walk(game)
     _, width, height = PRESETS[game.preset]
-    arguments = [
+    base_args = [
         GAME_MAP, "-game", f"-PlaytestScript={script.relative_to(game.checkout).as_posix()}", "-ForceSeed=20260101",
         "-MurimPlaytestIni=Saved/Playtest/verification_walk.ini", "-RenderOffscreen", "-MurimNoCursorWarp",
         "-Windowed", f"-ResX={width}", f"-ResY={height}", "-ForceRes", "-nosound", "-nosplash", "-unattended",
         "-usefixedtimestep", f"-fps={FPS}", "-Deterministic", "-devlog", "-stdout", "-FullStdOutLogOutput",
-        f"-PlaytestRunId={uuid.uuid4().hex}",
     ]
-    log, findings = launch(game, "walk", python("-c", LAUNCH, json.dumps(arguments), "walk.log", SCRIPT_PASS), "walk.log")
+    initial_run_id = uuid.uuid4().hex
+    cmd_builder = lambda rid: python("-c", LAUNCH, json.dumps([*base_args, f"-PlaytestRunId={rid}"]), "walk.log", SCRIPT_PASS)
+    game.last_run_id, game.last_exit_code = None, None
+    log, findings = launch(
+        game, "walk", cmd_builder(initial_run_id), "walk.log",
+        cmd_for_run_id=cmd_builder,
+        before_retry=lambda: _clear_walk_outputs(game.checkout),
+    )
+    active_run_id = game.last_run_id or initial_run_id
     findings += log_findings(log, game.checkout)
-    captures, walk_findings, measured = _collect_walk(game, walk)
+    captures, walk_findings, measured = _collect_walk(game, walk, expected_run_id=active_run_id, analyzed=analyzed)
     return captures, findings + walk_findings, measured
 
 
 def capture_supports_prepend(checkout: Path) -> bool:
     """True when this checkout's capture.py supports --prepend-script for combined single-launch batches."""
-    capture_py = checkout / ENGINE / "capture.py"
-    return capture_py.is_file() and "--prepend-script" in read_text(capture_py)
+    return capture_supports_flag(checkout, "--prepend-script")
 
 
 def play_walk_and_stills(
-    game: Game, views: list[str], conditions: list[str], folder: str = "stills"
+    game: Game,
+    views: list[str],
+    conditions: list[str],
+    folder: str = "stills",
+    *,
+    extra_plan: list[dict[str, Any]] = (),
+    analyzed: list[dict[str, Any]] | None = None,
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]], dict[str, Any]]:
-    """Run the hero walk and city stills in one single Unreal launch via capture.py --prepend-script."""
+    """Run the hero walk, primary city stills, and extra lighting anchors in one single Unreal launch."""
     walk, script = _prepare_walk(game)
-    ready, raw = _clear_stills(game, views, conditions)
-    command = python(
+    use_extra = list(extra_plan) if (extra_plan and capture_supports_flag(game.checkout, "--extra-plan")) else []
+    ready, raw = _clear_stills(game, views, conditions, extra_plan=use_extra)
+    base_command = python(
         f"{ENGINE}/capture.py",
         "--views", ",".join(views),
         "--conditions", ",".join(conditions),
         "--preset", game.preset,
         "--prepend-script", script.relative_to(game.checkout).as_posix(),
     )
-    log, findings = launch(game, "walk-and-stills", command, f"capture-{game.preset}.log")
-    findings += log_findings(log, game.checkout)
-    walk_captures, walk_findings, measured = _collect_walk(game, walk)
-    still_captures, still_findings = _collect_stills(game, ready, raw, folder, "walk-and-stills")
-    return walk_captures + still_captures, findings + walk_findings + still_findings, measured
+    if use_extra:
+        plan_path = _write_extra_plan_file(game.checkout, use_extra)
+        base_command += ["--extra-plan", plan_path.relative_to(game.checkout).as_posix()]
+    supports_run_id = capture_supports_flag(game.checkout, "--run-id")
+    initial_run_id = uuid.uuid4().hex if supports_run_id else None
+    command = [*base_command, "--run-id", initial_run_id] if initial_run_id else list(base_command)
+    game.last_run_id, game.last_exit_code = None, None
+
+    def _reset_combined_outputs() -> None:
+        _clear_walk_outputs(game.checkout)
+        _clear_stills(game, views, conditions, extra_plan=use_extra)
+
+    log, findings = launch(
+        game,
+        "walk-and-stills",
+        command,
+        f"capture-{game.preset}.log",
+        allow_capture_exit=True,
+        cmd_for_run_id=(lambda rid: [*base_command, "--run-id", rid]) if supports_run_id else None,
+        before_retry=_reset_combined_outputs,
+    )
+    active_run_id = (game.last_run_id or initial_run_id) if supports_run_id else None
+    batch_findings = _batch_script_count_findings(game.checkout, log)
+    log_errs = log_findings(log, game.checkout)
+    walk_captures, walk_findings, measured = _collect_walk(
+        game, walk, expected_run_id=active_run_id, analyzed=analyzed
+    )
+    still_captures, still_findings = _collect_stills(
+        game, ready, raw, folder, "walk-and-stills", expected_run_id=active_run_id, analyzed=analyzed
+    )
+    exit_findings = _unexplained_capture_exit_findings(
+        game, "walk-and-stills", log, batch_findings + log_errs + walk_findings + still_findings
+    )
+    return walk_captures + still_captures, findings + batch_findings + log_errs + walk_findings + still_findings + exit_findings, measured
 
 
 _DEFAULT_PLAY_WALK = play_walk
 _DEFAULT_TAKE_STILLS = take_stills
 
 
-def judge_walk(records: list[dict[str, Any]]) -> tuple[dict[str, Any], list[dict[str, Any]]]:
-    """Compare where she stood in each picture with where her keys should have taken her."""
-    steps, findings, before = [], [], None
+def _is_finite_num(value: Any) -> bool:
+    return type(value) in (int, float) and math.isfinite(value)
+
+
+def _angle_diff_deg(a: float, b: float) -> float:
+    return abs(((a - b + 180.0) % 360.0) - 180.0)
+
+
+def _check_ui_and_frame_id(
+    record: dict[str, Any], prev_frame_id: int | None
+) -> tuple[int | None, list[dict[str, Any]]]:
+    name, file, meta = record["name"], record["file"], record["meta"]
+    checks = record.get("checks") or {}
+    found: list[dict[str, Any]] = []
+    frame_id = meta.get("frameId")
+    if type(frame_id) is not int:
+        found.append(finding(
+            "PT-META", "HIGH", HOOK_CPP,
+            f"Missing or non-integer frameId in walk capture {name} (got {frame_id!r}).",
+            "Ensure every walk capture sidecar records a valid integer frameId.", [file],
+        ))
+    else:
+        if prev_frame_id is not None and frame_id <= prev_frame_id:
+            found.append(finding(
+                "PT-FROZEN", "HIGH", HOOK_CPP,
+                f"Walk frameId did not advance on {name} ({frame_id} <= {prev_frame_id}).",
+                "Ensure the game advances live frames between every walk capture.", [file],
+            ))
+        prev_frame_id = frame_id
+    want_session = checks.get("session")
+    actual_session = meta.get("sessionState")
+    if want_session and actual_session != want_session:
+        found.append(finding(
+            "PT-UI", "HIGH", "Source/MurimGame/Private/UI/",
+            f"Expected sessionState {want_session!r} in {name}, got {actual_session!r}.",
+            "Verify menu/modal state transitions and session state reporting.", [file],
+        ))
+    want_hud = checks.get("hudHidden")
+    actual_hud = meta.get("hudHidden")
+    if want_hud is not None and actual_hud is not want_hud:
+        found.append(finding(
+            "PT-UI", "HIGH", "Source/MurimGame/Private/UI/",
+            f"Expected hudHidden={want_hud} in {name}, got {actual_hud!r}.",
+            "Verify HUD visibility toggle handling and sidecar reporting.", [file],
+        ))
+    if checks.get("checkMaterials"):
+        missing_mats = meta.get("missingMaterialCount")
+        if type(missing_mats) is not int or missing_mats != 0:
+            found.append(finding(
+                "PT-MATERIAL", "HIGH", "",
+                f"World material audit failed or did not run at {name} (missingMaterialCount={missing_mats!r}, expected 0).",
+                "Ensure audit_materials runs cleanly and repair every missing or default material slot.", [file],
+            ))
+    return prev_frame_id, found
+
+
+def _check_pivot_reversal(
+    name: str, file: str, body: dict[str, Any], state: dict[str, Any]
+) -> list[dict[str, Any]]:
+    yaw = body.get("yawDeg")
+    phase = body.get("phase")
+    sprint_yaw = state.get("sprintYawDeg")
+    if not _is_finite_num(yaw) or not isinstance(phase, str) or not phase:
+        return [finding(
+            "PT-WALK", "HIGH", HERO_CPP,
+            f"Missing hero yaw or movement phase during reversal pivot in {name} (yawDeg={yaw!r}, phase={phase!r}).",
+            "Ensure actorPose.yawDeg and actorPose.phase are emitted during sprint reversal.", [file],
+        )]
+    if sprint_yaw is None:
+        return [finding(
+            "PT-WALK", "HIGH", HERO_CPP,
+            f"Missing sprint heading anchor before reversal pivot in {name}.",
+            "Ensure 09-sprint records a valid actorPose.yawDeg prior to 11-pivot.", [file],
+        )]
+    turned = _angle_diff_deg(float(yaw), float(sprint_yaw))
+    if phase != "Pivot" and turned < 120.0:
+        return [finding(
+            "PT-WALK", "HIGH", HERO_CPP,
+            f"180-degree sprint reversal did not trigger in {name} (phase={phase!r}, turned={turned:.1f} deg).",
+            "Check 180-degree sprint pivot detection and yaw turn rate.", [file],
+        )]
+    return []
+
+
+def _check_scenario_invariants(
+    step: dict[str, Any],
+    before: dict[str, Any] | None,
+    record: dict[str, Any],
+    body: dict[str, Any],
+    state: dict[str, Any],
+) -> list[dict[str, Any]]:
+    name, file, meta = step["name"], record["file"], record["meta"]
+    checks = record.get("checks") or {}
+    found: list[dict[str, Any]] = []
+    if checks.get("recordYaw") == "sprint" and _is_finite_num(body.get("yawDeg")):
+        state["sprintYawDeg"] = float(body["yawDeg"])
+    if checks.get("expectAirborne"):
+        prev_z = before["feetCm"][2] if before else step["feetCm"][2]
+        if step["grounded"] or step["feetCm"][2] < prev_z + MIN_JUMP_LIFT_CM:
+            found.append(finding(
+                "PT-JUMP", "HIGH", HERO_CPP,
+                f"Jump did not lift Hua Yan airborne in {name} (grounded={step['grounded']}, z={step['feetCm'][2]}, prevZ={prev_z}).",
+                "Check hero jump input, upward impulse, and ground-leave detection.", [file],
+            ))
+    if checks.get("expectLanded") and not step["grounded"]:
+        found.append(finding("PT-JUMP", "HIGH", HERO_CPP, f"Hua Yan did not land cleanly by {name}.",
+                             "Check jump gravity, air time, and landing detection.", [file]))
+    want_walk = checks.get("expectWalkToggled")
+    if want_walk is not None and body.get("walkToggled") is not want_walk:
+        found.append(finding("PT-WALK", "HIGH", HERO_CPP,
+                             f"Walk toggle state mismatch in {name}: expected {want_walk}, got {body.get('walkToggled')!r}.",
+                             "Ensure Alt walk toggle survives jumps and toggles cleanly.", [file]))
+    if (min_spd := checks.get("minSpeed")) is not None and step["speedCmPerSec"] < min_spd:
+        found.append(finding("PT-WALK", "HIGH", HERO_CPP,
+                             f"Hua Yan moved too slowly in {name} ({step['speedCmPerSec']} < {min_spd} cm/s).",
+                             "Check gait speed acceleration and collision clearance.", [file]))
+    if (max_spd := checks.get("maxSpeed")) is not None and step["speedCmPerSec"] > max_spd:
+        found.append(finding("PT-WALK", "HIGH", HERO_CPP,
+                             f"Hua Yan failed to stop or cap speed in {name} ({step['speedCmPerSec']} > {max_spd} cm/s).",
+                             "Check stop deceleration and gait speed ceiling.", [file]))
+    if checks.get("expectPivot"):
+        found += _check_pivot_reversal(name, file, body, state)
+    found += _check_camera_weather_door_invariants(step, record, body, meta, state)
+    return found
+
+
+def _check_camera_invariants(
+    name: str, file: str, checks: dict[str, Any], body: dict[str, Any], meta: dict[str, Any]
+) -> list[dict[str, Any]]:
+    found: list[dict[str, Any]] = []
+    cam_pose = meta.get("cameraPose") if isinstance(meta.get("cameraPose"), dict) else {}
+    fov = cam_pose.get("fovDeg")
+    if not _is_finite_num(fov) or abs(float(fov) - EXPECTED_FOV_DEG) > FOV_TOLERANCE_DEG:
+        found.append(finding("PT-CAMERA", "HIGH", HERO_CAMERA_CPP,
+                             f"Camera FOV missing or drifted to {fov!r} deg in {name} (DEC-170 locks {EXPECTED_FOV_DEG:.0f} deg).",
+                             "Ensure cameraPose.fovDeg is reported and locked at 75 deg across all movement states.", [file]))
+    want_side = checks.get("shoulder")
+    if want_side in ("right", "left"):
+        side_offset = body.get("shoulderSideOffsetCm")
+        if not _is_finite_num(side_offset):
+            found.append(finding("PT-CAMERA", "HIGH", HERO_CAMERA_CPP,
+                                 f"Missing or non-finite shoulderSideOffsetCm in {name} (got {side_offset!r}).",
+                                 "Ensure HeroCameraComponent reports shoulderSideOffsetCm.", [file]))
+        elif want_side == "right" and float(side_offset) <= 0:
+            found.append(finding("PT-CAMERA", "HIGH", HERO_CAMERA_CPP,
+                                 f"Expected right-shoulder offset > 0 in {name}, got {side_offset:.1f} cm.",
+                                 "Check default shoulder side initialization.", [file]))
+        elif want_side == "left" and float(side_offset) >= 0:
+            found.append(finding("PT-CAMERA", "HIGH", HERO_CAMERA_CPP,
+                                 f"Shoulder swap (Q) did not move lens to left shoulder in {name} (offset={side_offset:.1f} cm).",
+                                 "Check hero_shoulder_swap input and shoulder easing.", [file]))
+    if checks.get("expectRoomCamera"):
+        shoulder_dist = meta.get("shoulderDistanceCm")
+        if not _is_finite_num(shoulder_dist) or float(shoulder_dist) > MAX_ROOM_DISTANCE_CM:
+            found.append(finding("PT-CAMERA", "HIGH", HERO_CAMERA_CPP,
+                                 f"Room camera did not pull in indoors at {name} (shoulderDistanceCm={shoulder_dist!r} > {MAX_ROOM_DISTANCE_CM}).",
+                                 "Check indoor Room framing distance (250 cm) in HeroCamera.json and MurimHeroCameraComponent.", [file]))
+    return found
+
+
+def _check_world_and_home_invariants(
+    step: dict[str, Any], file: str, checks: dict[str, Any], meta: dict[str, Any], state: dict[str, Any]
+) -> list[dict[str, Any]]:
+    name, found = step["name"], []
+    want_weather = checks.get("expectWeather")
+    weather = meta.get("weather") if isinstance(meta.get("weather"), dict) else {}
+    if want_weather and weather.get("state") != want_weather:
+        found.append(finding("PT-LIGHTING", "HIGH", "Content/Data/Crossings/Atmosphere.json",
+                             f"Live weather state was {weather.get('state')!r} instead of {want_weather!r} in {name}.",
+                             "Verify live weather transition on the playable hero.", [file]))
+    want_shelter = checks.get("expectSheltered")
+    if want_shelter is not None and meta.get("sheltered") is not want_shelter:
+        found.append(finding("PT-SHELTER", "HIGH", "Source/MurimGame/Private/World/",
+                             f"Expected sheltered={want_shelter} in {name}, got {meta.get('sheltered')!r}.",
+                             "Check interior shelter volume / shelter mask at D2-14.", [file]))
+    want_door = checks.get("expectOpenDoor")
+    if want_door:
+        open_doors = meta.get("openDoors")
+        opened = [d for d in open_doors if isinstance(d, dict) and d.get("id") == want_door and d.get("open") == 1] if isinstance(open_doors, list) else []
+        if not opened:
+            found.append(finding("PT-DOOR", "HIGH", "Source/MurimGame/Private/World/MurimDoorActor.cpp",
+                                 f"Door {want_door} was not confirmed fully open in {name} (openDoors={open_doors!r}).",
+                                 "Check player door reach trace, interact_door handling, and openDoors reporting.", [file]))
+    if checks.get("expectHome"):
+        if not state.get("startFeetCm"):
+            found.append(finding("PT-HOME", "HIGH", HERO_CPP, f"Missing startFeetCm anchor for return_home check in {name}.",
+                                 "Provide startFeetCm from HeroMovement.json.", [file]))
+        else:
+            home_dist = math.dist(step["feetCm"][:2], state["startFeetCm"])
+            if home_dist > MAX_HOME_OFFSET_CM:
+                found.append(finding("PT-HOME", "HIGH", HERO_CPP,
+                                     f"return_home left Hua Yan {home_dist:.0f} cm from wharf start in {name}.",
+                                     "Check Home key teleport destination and floor snap.", [file]))
+        state["homeFeetCm"] = step["feetCm"][:2]
+    if checks.get("expectResumed"):
+        anchor = state.get("homeFeetCm") or state.get("startFeetCm")
+        if not anchor:
+            found.append(finding("PT-RESUME", "HIGH", HERO_CPP,
+                                 f"Cannot verify post-modal resume in {name}: both 21-home and startFeetCm anchors are missing.",
+                                 "Ensure 21-home captured cleanly before opening modals.", [file]))
+        else:
+            resumed_dist = math.dist(step["feetCm"][:2], anchor)
+            if resumed_dist < MIN_RESUME_MOVE_CM:
+                found.append(finding("PT-RESUME", "HIGH", HERO_CPP,
+                                     f"Hua Yan moved only {resumed_dist:.0f} cm after closing Pause/Settings/PassTime modals in {name}.",
+                                     "Verify input and movement simulation resume cleanly after modal close (EC-6).", [file]))
+    return found
+
+
+def _check_camera_weather_door_invariants(
+    step: dict[str, Any],
+    record: dict[str, Any],
+    body: dict[str, Any],
+    meta: dict[str, Any],
+    state: dict[str, Any],
+) -> list[dict[str, Any]]:
+    checks = record.get("checks") or {}
+    return _check_camera_invariants(step["name"], record["file"], checks, body, meta) + _check_world_and_home_invariants(
+        step, record["file"], checks, meta, state
+    )
+
+
+def _check_stairs_summary(state: dict[str, Any]) -> list[dict[str, Any]]:
+    found: list[dict[str, Any]] = []
+    roles = state.get("expectedStairRoles") or set()
+    base_z, crown_z, down_z = state.get("stairBaseZ"), state.get("stairCrownZ"), state.get("stairDownZ")
+    crown_file = state.get("stairCrownFile") or ""
+    down_file = state.get("stairDownFile") or ""
+    if {"base", "crown"} <= roles:
+        if base_z is None or crown_z is None:
+            found.append(finding(
+                "PT-STAIRS", "HIGH", HERO_CPP,
+                "Missing stair base or bridge-crown elevation telemetry for South Arch bridge climb.",
+                "Ensure 17-exit-rain and 19-bridge-crown capture valid hero coordinates.",
+                [crown_file] if crown_file else None,
+            ))
+        elif (crown_z - base_z) < MIN_STAIR_CLIMB_CM:
+            found.append(finding(
+                "PT-STAIRS", "HIGH", HERO_CPP,
+                f"Hua Yan gained only {crown_z - base_z:.1f} cm climbing South Arch bridge stairs (expected >= {MIN_STAIR_CLIMB_CM:.0f} cm).",
+                "Check stair step-up height and South Arch collision along LNK_ST-58a.", [crown_file] if crown_file else None,
+            ))
+    if {"crown", "descent"} <= roles:
+        if crown_z is None or down_z is None:
+            found.append(finding(
+                "PT-STAIRS", "HIGH", HERO_CPP,
+                "Missing bridge-crown or descent elevation telemetry for South Arch bridge descent.",
+                "Ensure 19-bridge-crown and 20-stairs-down capture valid hero coordinates.",
+                [down_file] if down_file else None,
+            ))
+        elif (crown_z - down_z) < MIN_STAIR_DESCENT_CM:
+            found.append(finding(
+                "PT-STAIRS", "HIGH", HERO_CPP,
+                f"Hua Yan descended only {crown_z - down_z:.1f} cm going down South Arch stairs (expected >= {MIN_STAIR_DESCENT_CM:.0f} cm).",
+                "Check stair descent snapping and collision along LNK_ST-58a.", [down_file] if down_file else None,
+            ))
+    if ({"climb", "descent"} & roles) and not state.get("everOnStairs"):
+        found.append(finding(
+            "PT-STAIRS", "HIGH", HERO_CPP,
+            "Hero stair probe never reported onStairs=true during South Arch bridge stair climb or descent.",
+            "Check MurimHeroStairProbe thresholds and South Arch tread geometry.", [crown_file] if crown_file else None,
+        ))
+    return found
+
+
+def _parse_hero_step(record: dict[str, Any], body: dict[str, Any]) -> tuple[dict[str, Any] | None, dict[str, Any] | None]:
+    coords = [body.get(key) for key in ("xCm", "yCm", "zCm")]
+    speed, grounded, rescues, has_body = (
+        body.get("speedCmPerSec"), body.get("grounded"), body.get("rescues"), body.get("hasBody")
+    )
+    if (
+        not all(_is_finite_num(v) for v in coords)
+        or not _is_finite_num(speed)
+        or not isinstance(grounded, bool)
+        or type(rescues) is not int
+        or not isinstance(has_body, bool)
+    ):
+        return None, finding(
+            "PT-META", "HIGH", HOOK_CPP,
+            f"Malformed or incomplete actorPose telemetry in walk shot {record['name']}.",
+            "Ensure actorPose emits finite xCm/yCm/zCm/speedCmPerSec and boolean grounded/hasBody plus int rescues.",
+            [record["file"]],
+        )
+    stuck_raw = body.get("stuckEvents")
+    stuck_events = stuck_raw if type(stuck_raw) is int else 0
+    return {
+        "name": record["name"], "feetCm": [round(float(v), 1) for v in coords],
+        "speedCmPerSec": round(float(speed), 1), "grounded": grounded, "rescues": rescues,
+        "stuckEvents": stuck_events,
+        "offPlanCm": round(math.dist((float(coords[0]), float(coords[1])), (record["x"], record["y"]))),
+        "movedCm": 0, "plannedCm": 0,
+    }, None
+
+
+def _record_stair_state(
+    state: dict[str, Any], role: Any, step: dict[str, Any], file: str, body: dict[str, Any]
+) -> None:
+    if role == "base":
+        state["stairBaseZ"] = step["feetCm"][2]
+    elif role == "crown":
+        state["stairCrownZ"], state["stairCrownFile"] = step["feetCm"][2], file
+    elif role == "descent":
+        state["stairDownZ"], state["stairDownFile"] = step["feetCm"][2], file
+    if role in ("climb", "descent") and body.get("onStairs") is True:
+        state["everOnStairs"] = True
+
+
+def judge_walk(
+    records: list[dict[str, Any]], *, start_feet_cm: tuple[float, float] | None = None
+) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+    """Compare where she stood in each picture with where her keys and gameplay actions should have taken her."""
+    steps, findings, before, prev_frame_id = [], [], None, None
+    expected_stair_roles = {
+        str(role) for r in records if (role := (r.get("checks") or {}).get("stairRole"))
+    }
+    state: dict[str, Any] = {
+        "startFeetCm": start_feet_cm, "expectedStairRoles": expected_stair_roles, "everOnStairs": False,
+    }
     for record in records:
-        body = record["meta"].get("actorPose") or {}
-        if body.get("kind") != "hero":
+        prev_frame_id, ui_findings = _check_ui_and_frame_id(record, prev_frame_id)
+        findings += ui_findings
+        checks = record.get("checks") or {}
+        if not checks.get("live", True):
             continue
-        step = {
-            "name": record["name"], "feetCm": [round(body[key], 1) for key in ("xCm", "yCm", "zCm")],
-            "speedCmPerSec": round(body["speedCmPerSec"], 1), "grounded": body["grounded"], "rescues": body["rescues"],
-            "offPlanCm": round(math.dist((body["xCm"], body["yCm"]), (record["x"], record["y"]))),
-            "movedCm": 0, "plannedCm": 0,
-        }
-        if before:
+        body = record["meta"].get("actorPose") if isinstance(record.get("meta"), dict) else None
+        if not isinstance(body, dict) or body.get("kind") != "hero":
+            findings.append(finding("PT-WALK", "HIGH", HOOK_CPP,
+                                    f"Expected playable hero in live shot {record['name']}, got actorPose.kind={body.get('kind') if isinstance(body, dict) else None!r}.",
+                                    "Ensure the session stays in Hero mode throughout the live walk.", [record["file"]]))
+            continue
+        step, parse_err = _parse_hero_step(record, body)
+        if parse_err is not None or step is None:
+            if parse_err is not None:
+                findings.append(parse_err)
+            continue
+        if before and not checks.get("skipMovedCheck"):
             step["movedCm"] = round(math.dist(step["feetCm"][:2], before["step"]["feetCm"][:2]))
             step["plannedCm"] = round(math.dist((record["x"], record["y"]), (before["x"], before["y"])))
-        findings += step_findings(step, before["step"] if before else None, record["file"], body, record["meta"])
+        _record_stair_state(state, checks.get("stairRole"), step, record["file"], body)
+        findings += step_findings(step, before["step"] if before else None, record["file"], body, record["meta"], checks=checks)
+        findings += _check_scenario_invariants(step, before["step"] if before else None, record, body, state)
         before = {"step": step, "x": record["x"], "y": record["y"]}
         steps.append(step)
+    findings += _check_stairs_summary(state)
     if not steps:
         findings.append(finding("PT-WALK", "HIGH", HOOK_CPP, "The player never controlled Hua Yan in the city.",
                                 "Check that a session on this map gives the hero to the player."))
@@ -1023,21 +1827,33 @@ def judge_walk(records: list[dict[str, Any]]) -> tuple[dict[str, Any], list[dict
 
 
 def step_findings(
-    step: dict[str, Any], before: dict[str, Any] | None, file: str, body: dict[str, Any], meta: dict[str, Any]
+    step: dict[str, Any],
+    before: dict[str, Any] | None,
+    file: str,
+    body: dict[str, Any],
+    meta: dict[str, Any],
+    *,
+    checks: dict[str, Any] | None = None,
 ) -> list[dict[str, Any]]:
     """What one picture of the walk proves to be wrong."""
     name, found = step["name"], []
+    expect_airborne = bool((checks or {}).get("expectAirborne"))
     if step["rescues"] > (before["rescues"] if before else 0):
         found.append(finding("PT-FALL", "HIGH", HERO_CPP, f"Hua Yan fell out of the street and was put back before {name}.",
                              "Check the collision of the ground along ST-06 and her movement on it.", [file]))
-    elif not step["grounded"]:
+    elif not step["grounded"] and not expect_airborne:
         found.append(finding("PT-FALL", "MEDIUM", HERO_CPP, f"Hua Yan does not stand on the ground in {name}, though she never jumped.",
                              "Check the collision of the ground and her step handling at this place.", [file]))
     if step["plannedCm"] >= STUCK_MIN_CM and step["movedCm"] < STUCK_SHARE * step["plannedCm"]:
         found.append(finding(
             "PT-STUCK", "HIGH", HERO_CPP, f"Hua Yan is stuck. She moved {step['movedCm']} of {step['plannedCm']} cm before {name}, "
             f"near {step['feetCm']}.", "Find what blocks her there or why her keys no longer move her.", [file]))
-    if not body["hasBody"]:
+    prev_stuck = before.get("stuckEvents", 0) if before else 0
+    if step.get("stuckEvents", 0) > prev_stuck:
+        found.append(finding("PT-STUCK", "HIGH", HERO_CPP,
+                             f"Hero watchdog recorded {step['stuckEvents'] - prev_stuck} new stuck event(s) by {name} near {step['feetCm']}.",
+                             "Find what stalled Hua Yan while movement input was held.", [file]))
+    if not body.get("hasBody"):
         found.append(finding("PT-ASSET", "HIGH", "", f"Hua Yan has no body in {name}.", "Restore her mesh. Do not change it.", [file]))
     if meta.get("nearPlaneHitDistanceCm") == 0:
         found.append(finding("PT-CAMERA", "MEDIUM", HERO_CAMERA_CPP, f"The shoulder camera is inside something solid in {name}.",
@@ -1071,7 +1887,10 @@ def _resolve_scope(
     if scope is not None:
         return dict(scope)
     settings = playtest_cfg(cfg)
-    return scope_mod.analyze_diff_scope(changed, quick=quick, configured_conditions=settings["conditions"])
+    lighting_conds = settings.get("lightingConditions", ("dawn", "night"))
+    return scope_mod.analyze_diff_scope(
+        changed, quick=quick, configured_conditions=settings["conditions"], configured_lighting_conditions=lighting_conds
+    )
 
 
 def _playtest_timeout(
@@ -1081,11 +1900,12 @@ def _playtest_timeout(
     timeouts = night.get("timeouts") if isinstance(night, dict) else None
     base = float(settings["timeoutMinutes"])
     if isinstance(timeouts, dict):
-        heavy = scope_mod.is_heavy_cpp_scope(scope)
         if quick:
+            heavy = scope_mod.is_heavy_cpp_scope(scope)
             key = "fullReverifyMinutes" if (heavy and timeouts.get("fullReverifyMinutes")) else "reverifyMinutes"
         else:
-            key = "fullPlaytestMinutes" if (heavy and timeouts.get("fullPlaytestMinutes")) else "playtestMinutes"
+            extended = scope_mod.needs_extended_playtest_budget(scope)
+            key = "fullPlaytestMinutes" if (extended and timeouts.get("fullPlaytestMinutes")) else "playtestMinutes"
         if timeouts.get(key):
             return min(base, float(timeouts[key]))
     return base
@@ -1105,6 +1925,44 @@ def _wire_ddc_env(cfg: dict[str, Any], checkout: Path, env_file: Path, game: Gam
         game.extra_env["UE-LocalDataCachePath"] = str(ddc).replace("/", "\\") if os.name == "nt" else str(ddc)
 
 
+def _call_walk(game: Game, analyzed: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], list[dict[str, Any]], dict[str, Any]]:
+    if play_walk is _DEFAULT_PLAY_WALK:
+        return play_walk(game, analyzed=analyzed)
+    return play_walk(game)
+
+
+def _call_stills(
+    game: Game,
+    views: list[str],
+    conditions: list[str],
+    folder: str,
+    *,
+    preset: str | None,
+    extra_plan: list[dict[str, Any]],
+    analyzed: list[dict[str, Any]],
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    if take_stills is _DEFAULT_TAKE_STILLS:
+        return take_stills(game, views, conditions, folder, preset=preset, extra_plan=extra_plan, analyzed=analyzed)
+    if preset and preset != game.preset:
+        return take_stills(game, views, conditions, folder)
+    return take_stills(game, views, conditions)
+
+
+def _call_combined(
+    game: Game,
+    views: list[str],
+    conditions: list[str],
+    extra_plan: list[dict[str, Any]],
+    analyzed: list[dict[str, Any]],
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]], dict[str, Any]]:
+    if play_walk_and_stills is _DEFAULT_PLAY_WALK_AND_STILLS:
+        return play_walk_and_stills(game, views, conditions, extra_plan=extra_plan, analyzed=analyzed)
+    return play_walk_and_stills(game, views, conditions)
+
+
+_DEFAULT_PLAY_WALK_AND_STILLS = play_walk_and_stills
+
+
 def _run_visual_steps(
     game: Game,
     settings: dict[str, Any],
@@ -1116,34 +1974,56 @@ def _run_visual_steps(
     needs_walk = bool(scope.get("needsWalk", True))
     needs_inspect = bool(scope.get("needsInspect", True))
     needs_stills = bool(scope.get("needsStills", True))
+    today = dt.date.today().toordinal()
     views: list[str] = []
     conditions = list(scope.get("stillsConditions") or [])
+    extra_plan: list[dict[str, Any]] = []
+    low_views: list[str] = []
+    low_conditions: list[str] = []
     if needs_stills:
         known = list_views(game)
-        views = pick_views(settings, known, changed, dt.date.today().toordinal(), quick, scope=scope)
+        views = pick_views(settings, known, changed, today, quick, scope=scope)
         if not conditions:
             conditions = list(settings["conditions"])[:1 if quick else None]
-    if needs_walk and needs_stills and views and conditions and _can_combine_walk_stills(game.checkout):
-        # capture.py requires an up-to-date inspection stamp; inspect_map() reuses the last pass while its inputs are the same.
-        refused = inspect_map(game)
-        result["findings"] += refused
-        if not refused:
-            captures, findings, result["walk"] = play_walk_and_stills(game, views, conditions)
+        extra_plan = pick_extra_lighting_plan(settings, known, today, quick, scope=scope)
+        low_views, low_conditions = pick_low_parity_plan(settings, known, quick, scope=scope)
+
+    analyzed: list[dict[str, Any]] = []
+    map_refused: list[dict[str, Any]] = []
+    try:
+        if needs_walk and needs_stills and views and conditions and _can_combine_walk_stills(game.checkout):
+            # capture.py requires an up-to-date inspection stamp; inspect_map() reuses the last pass while its inputs are the same.
+            map_refused = inspect_map(game)
+            result["findings"] += map_refused
+            if not map_refused:
+                captures, findings, result["walk"] = _call_combined(game, views, conditions, extra_plan, analyzed)
+            else:
+                captures, findings, result["walk"] = _call_walk(game, analyzed)
+            result["captures"] += captures
+            result["findings"] += findings
         else:
-            captures, findings, result["walk"] = play_walk(game)
-        result["captures"] += captures
-        result["findings"] += findings
-        return
-    if needs_walk:
-        captures, findings, result["walk"] = play_walk(game)
-        result["captures"] += captures
-        result["findings"] += findings
-    refused = inspect_map(game) if (needs_inspect or needs_stills) else []
-    result["findings"] += refused
-    if needs_stills and not refused and views and conditions:
-        captures, findings = take_stills(game, views, conditions)
-        result["captures"] += captures
-        result["findings"] += findings
+            if needs_walk:
+                captures, findings, result["walk"] = _call_walk(game, analyzed)
+                result["captures"] += captures
+                result["findings"] += findings
+            map_refused = inspect_map(game) if (needs_inspect or needs_stills) else []
+            result["findings"] += map_refused
+            if needs_stills and not map_refused and views and conditions:
+                captures, findings = _call_stills(
+                    game, views, conditions, "stills", preset=None, extra_plan=extra_plan, analyzed=analyzed
+                )
+                result["captures"] += captures
+                result["findings"] += findings
+
+        if needs_stills and not map_refused and low_views and low_conditions:
+            low_captures, low_findings = _call_stills(
+                game, low_views, low_conditions, "stills-low", preset="low", extra_plan=[], analyzed=analyzed
+            )
+            result["captures"] += low_captures
+            result["findings"] += low_findings
+    finally:
+        if analyzed:
+            result["findings"] += visual_checks.cross_frame_findings(analyzed, flow.make_finding)
 
 
 def play_commit(
@@ -1310,7 +2190,9 @@ def _format_scope_lines(scope: dict[str, Any], timeouts: dict[str, Any]) -> str:
         f"- Diff scope: {scope.get('reason', 'Full scope.')}",
         f"- Scope flags: playtest={scope.get('needsPlaytest', True)}, walk={scope.get('needsWalk', True)}, "
         f"stills={scope.get('needsStills', True)}, districts={scope.get('changedDistricts') or 'all'}, "
-        f"conditions={scope.get('stillsConditions') or 'none'}",
+        f"conditions={scope.get('stillsConditions') or 'none'}, "
+        f"extraLighting={scope.get('extraLightingConditions') or 'none'}, "
+        f"lowParity={bool(scope.get('needsLowPreset', False))}",
     ]
     if audit_minutes := timeouts.get("artAuditMinutes"):
         lines.append(f"- Strict time budget: finish and submit within {audit_minutes} minutes after the playtest ends.")

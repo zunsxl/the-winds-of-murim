@@ -814,9 +814,13 @@ bool UMurimUISubsystem::HandlePlaytestControlPreview(const FMurimPlaytestStep& S
 
 bool UMurimUISubsystem::HandlePlaytestGraphicsPresetStep(const FMurimPlaytestStep& Step)
 {
-	UMurimSettingsModalWidget* Settings = GetSettingsModalWidget();
-	if (!Settings || !CachedGameMode.IsValid() ||
+	if (!CachedGameMode.IsValid() ||
 	    CachedGameMode->GetSessionState() != EMurimGameSessionState::SettingsModal)
+	{
+		return false;
+	}
+	UMurimSettingsModalWidget* Settings = GetSettingsModalWidget();
+	if (!Settings)
 	{
 		return false;
 	}
@@ -853,8 +857,36 @@ bool UMurimUISubsystem::HandlePlaytestGraphicsPresetStep(const FMurimPlaytestSte
 	return true;
 }
 
+namespace
+{
+bool IsPlaytestSettingsOp(const FString& Op)
+{
+	static const TCHAR* const SettingsOps[] = {
+	    TEXT("ui_select_settings_tab"), TEXT("ui_close_settings"),    TEXT("ui_set_window_mode"),
+	    TEXT("ui_set_resolution"),      TEXT("ui_set_vsync"),         TEXT("ui_set_invert_look_y"),
+	    TEXT("ui_set_sensitivity"),     TEXT("ui_set_base_flight_speed"),
+	};
+	for (const TCHAR* Candidate : SettingsOps)
+	{
+		if (Op == Candidate)
+		{
+			return true;
+		}
+	}
+	return false;
+}
+} // namespace
+
 bool UMurimUISubsystem::HandlePlaytestSettingsStep(const FMurimPlaytestStep& Step)
 {
+	if (Step.Op == TEXT("ui_set_graphics_preset"))
+	{
+		return HandlePlaytestGraphicsPresetStep(Step);
+	}
+	if (!IsPlaytestSettingsOp(Step.Op))
+	{
+		return false;
+	}
 	UMurimSettingsModalWidget* Settings = GetSettingsModalWidget();
 	if (!Settings)
 	{
@@ -862,55 +894,46 @@ bool UMurimUISubsystem::HandlePlaytestSettingsStep(const FMurimPlaytestStep& Ste
 	}
 	if (Step.Op == TEXT("ui_select_settings_tab"))
 	{
-		const FString RawTab = !Step.TabName.IsEmpty() ? Step.TabName : Step.Target;
 		EMurimSettingsTab ParsedTab = EMurimSettingsTab::Display;
-		if (!TryParseSettingsTabName(RawTab, ParsedTab))
+		if (!TryParseSettingsTabName(!Step.TabName.IsEmpty() ? Step.TabName : Step.Target, ParsedTab))
 		{
 			return false;
 		}
-		SettingsModalWidget->SelectTab(ParsedTab);
-		return true;
+		Settings->SelectTab(ParsedTab);
 	}
-	if (Step.Op == TEXT("ui_close_settings"))
+	else if (Step.Op == TEXT("ui_close_settings"))
 	{
-		SettingsModalWidget->ClickBack();
-		return true;
+		Settings->ClickBack();
 	}
-	if (Step.Op == TEXT("ui_set_window_mode"))
+	else if (Step.Op == TEXT("ui_set_window_mode"))
 	{
-		SettingsModalWidget->SetPendingWindowMode(static_cast<EMurimWindowModeOption>(FMath::Clamp(Step.Speed, 0, 2)));
-		return true;
+		Settings->SetPendingWindowMode(static_cast<EMurimWindowModeOption>(FMath::Clamp(Step.Speed, 0, 2)));
 	}
-	if (Step.Op == TEXT("ui_set_resolution"))
+	else if (Step.Op == TEXT("ui_set_resolution"))
 	{
-		SettingsModalWidget->SetPendingResolution(Step.Width, Step.Height);
-		return true;
+		Settings->SetPendingResolution(Step.Width, Step.Height);
 	}
-	if (Step.Op == TEXT("ui_set_vsync"))
+	else if (Step.Op == TEXT("ui_set_vsync"))
 	{
-		SettingsModalWidget->SetPendingVSync(Step.bFlag);
-		return true;
+		Settings->SetPendingVSync(Step.bFlag);
 	}
-	if (Step.Op == TEXT("ui_set_invert_look_y"))
+	else if (Step.Op == TEXT("ui_set_invert_look_y"))
 	{
-		SettingsModalWidget->SetInvertLookY(Step.bFlag);
-		return true;
+		Settings->SetInvertLookY(Step.bFlag);
 	}
-	if (Step.Op == TEXT("ui_set_sensitivity"))
+	else if (Step.Op == TEXT("ui_set_sensitivity"))
 	{
-		SettingsModalWidget->SetMouseLookSensitivity(Step.Sensitivity);
-		return true;
+		Settings->SetMouseLookSensitivity(Step.Sensitivity);
 	}
-	if (Step.Op == TEXT("ui_set_base_flight_speed"))
+	else if (Step.Op == TEXT("ui_set_base_flight_speed"))
 	{
-		SettingsModalWidget->SetBaseFlightSpeedCmPerSec(Step.FlightSpeedCmPerSec);
-		return true;
+		Settings->SetBaseFlightSpeedCmPerSec(Step.FlightSpeedCmPerSec);
 	}
-	if (Step.Op == TEXT("ui_set_graphics_preset"))
+	else
 	{
-		return HandlePlaytestGraphicsPresetStep(Step);
+		return false;
 	}
-	return false;
+	return true;
 }
 
 bool UMurimUISubsystem::HandlePlaytestUiStep(const FMurimPlaytestStep& Step)

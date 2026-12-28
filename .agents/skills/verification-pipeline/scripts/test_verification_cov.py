@@ -134,14 +134,28 @@ class TestVerificationScopeCoverage(unittest.TestCase):
         world_unknown = scope_mod.analyze_diff_scope(["Source/MurimGame/Private/World/MurimUnmappedWorld.cpp"])
         self.assertEqual(world_unknown["cppTestFilter"], "Murim")
 
+        # stage_timeout_minutes grants fullPlaytestMinutes for global visual and Low-parity scopes.
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            root = Path(tmp_dir)
+            pipe = _make_pipe(root)
+            run_dir = root / "timeout-run"
+            run_dir.mkdir()
+            for changed_files, expected_min in (
+                (["Content/Data/Crossings/Atmosphere.json"], 20),
+                (["Source/MurimGame/Private/Core/MurimUserSettings.cpp"], 20),
+                (["Source/MurimGame/Private/UI/MurimHudBarWidget.cpp"], 10),
+            ):
+                flow.write_json(run_dir / "context.json", {"scope": scope_mod.analyze_diff_scope(changed_files)})
+                self.assertEqual(night.stage_timeout_minutes(pipe, "playtest", run_dir), expected_min)
+
         hero_extra = scope_mod.analyze_diff_scope(["Content/Data/HeroExtra.json"])
         self.assertEqual(hero_extra["cppTestFilter"], "+".join(scope_mod.HERO_ALL_SUITES))
 
         npc_char = scope_mod.analyze_diff_scope(["Content/Characters/Shuangjin/SK_Guard.uasset"])
-        self.assertEqual(npc_char["cppTestFilter"], "MurimGame.Integration")
+        self.assertEqual(npc_char["cppTestFilter"], "MurimGame.Integration+Murim.Boot+Murim.Crossings")
 
         sj_tex = scope_mod.analyze_diff_scope(["Content/Shuangjin/Textures/T_Wall.uasset"])
-        self.assertEqual(sj_tex["cppTestFilter"], "MurimGame.Crossings+MurimGame.Integration")
+        self.assertEqual(sj_tex["cppTestFilter"], "MurimGame.Crossings+MurimGame.Integration+Murim.Boot+Murim.Crossings")
 
         no_conds = scope_mod.analyze_diff_scope(
             ["Content/Maps/L_ShuangjinCrossings.umap"], configured_conditions=()

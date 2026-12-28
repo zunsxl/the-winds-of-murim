@@ -910,6 +910,22 @@ void UMurimSettingsModalWidget::NativeDestruct()
 	Super::NativeDestruct();
 }
 
+void UMurimSettingsModalWidget::ReleaseSlateResources(bool bReleaseChildren)
+{
+	Super::ReleaseSlateResources(bReleaseChildren);
+	if (bReleaseChildren)
+	{
+		for (TObjectPtr<UTextBlock>& Item : GeneratedDropdownItems)
+		{
+			if (Item)
+			{
+				Item->ReleaseSlateResources(true);
+			}
+		}
+		GeneratedDropdownItems.Reset();
+	}
+}
+
 void UMurimSettingsModalWidget::RefreshDisplayAndGraphicsRows()
 {
 	if (WindowModeCombo)
@@ -1598,11 +1614,24 @@ void UMurimSettingsModalWidget::HandleHeroSprintToggleChanged(bool bIsChecked)
 
 UWidget* UMurimSettingsModalWidget::HandleGenerateDropdownItem(FString Item)
 {
+	// Keep generated UTextBlocks GC-rooted while their STextBlocks live inside UComboBoxString
+	// (UTextBlock::SynchronizeProperties passes a raw &StrikeBrush pointer to STextBlock).
+	GeneratedDropdownItems.RemoveAll(
+	    [](const TObjectPtr<UTextBlock>& Existing)
+	    {
+		    if (!Existing)
+		    {
+			    return true;
+		    }
+		    const TSharedPtr<SWidget> Cached = Existing->GetCachedWidget();
+		    return !Cached.IsValid() || (!Cached->IsParentValid() && Cached.GetSharedReferenceCount() <= 2);
+	    });
 	UMurimUIStyleHelper* Helper = GetStyleHelper();
 	UTextBlock* ItemText = NewObject<UTextBlock>(this);
 	ItemText->SetText(FText::FromString(Item));
 	ItemText->SetFont(Helper->BuildBodyFontInfo(Helper->GetTheme().BodySmallPt));
 	ItemText->SetColorAndOpacity(FSlateColor(Helper->GetTheme().WarmIvoryText));
+	GeneratedDropdownItems.Add(ItemText);
 	return ItemText;
 }
 

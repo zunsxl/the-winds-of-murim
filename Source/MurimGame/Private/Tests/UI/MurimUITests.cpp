@@ -33,6 +33,7 @@
 #include "Misc/FileHelper.h"
 #include "Misc/Guid.h"
 #include "Misc/Paths.h"
+#include "UObject/GarbageCollection.h"
 #include "UObject/Package.h"
 #include "RenderingThread.h"
 #include "Settings/MurimUserSettings.h"
@@ -1689,6 +1690,66 @@ bool FMurimUiWidgetsMatrixAndEventsTest::RunTest(const FString& Parameters)
 	Reticle->SetDoorTargetInfo(FMurimDoorTargetInfo{});
 	TestFalse(TEXT("Reticle clears door target"), Reticle->HasActiveDoorTarget());
 
+	return !HasAnyErrors();
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimSettingsDropdownSurvivesGCTest, "MurimGame.UI.SettingsDropdownSurvivesGC",
+                                 GMurimUiTestFlags)
+
+bool FMurimSettingsDropdownSurvivesGCTest::RunTest(const FString& Parameters)
+{
+	(void)Parameters;
+	FMurimUiTestRig Setup;
+	if (!TestTrue(TEXT("Test rig initialized"), Setup.Init()))
+	{
+		return false;
+	}
+
+	const UMurimUISubsystem* ConstUI = Setup.UI;
+	FMurimPlaytestStep UnrelatedStep;
+	UnrelatedStep.Op = TEXT("start_session");
+	TestFalse(TEXT("Unrelated playtest step returns false"), Setup.UI->HandlePlaytestUiStep(UnrelatedStep));
+	TestNull(TEXT("Unrelated playtest step does not eagerly construct SettingsModal"), ConstUI->GetSettingsModalWidget());
+
+	FMurimPlaytestStep PresetOutsideModal;
+	PresetOutsideModal.Op = TEXT("ui_set_graphics_preset");
+	PresetOutsideModal.Target = TEXT("Epic");
+	TestFalse(TEXT("ui_set_graphics_preset outside SettingsModal returns false"),
+	          Setup.UI->HandlePlaytestUiStep(PresetOutsideModal));
+	TestNull(TEXT("ui_set_graphics_preset outside SettingsModal does not construct SettingsModal"),
+	         ConstUI->GetSettingsModalWidget());
+
+	UMurimSettingsModalWidget* Modal = Setup.UI->GetSettingsModalWidget();
+	if (!TestNotNull(TEXT("Settings modal created on demand"), Modal))
+	{
+		return false;
+	}
+	TSharedRef<SWidget> SlateRoot = Modal->TakeWidget();
+	UComboBoxString* WinCombo = Cast<UComboBoxString>(Modal->GetWindowModeWidget());
+	if (!TestNotNull(TEXT("WindowModeCombo valid"), WinCombo) ||
+	    !TestTrue(TEXT("OnGenerateWidgetEvent bound"), WinCombo->OnGenerateWidgetEvent.IsBound()))
+	{
+		return false;
+	}
+	TWeakObjectPtr<UWidget> GeneratedItem(WinCombo->OnGenerateWidgetEvent.Execute(TEXT("Windowed")));
+	TestTrue(TEXT("Generated dropdown item valid before GC"), GeneratedItem.IsValid());
+
+	CollectGarbage(GARBAGE_COLLECTION_KEEPFLAGS);
+
+	TestTrue(TEXT("Generated dropdown UTextBlock stays GC-rooted after CollectGarbage"), GeneratedItem.IsValid());
+	SlateRoot->SlatePrepass(1.0f);
+	Modal->ReleaseSlateResources(false);
+	CollectGarbage(GARBAGE_COLLECTION_KEEPFLAGS);
+	TestTrue(TEXT("ReleaseSlateResources(false) does not unroot active dropdown items"), GeneratedItem.IsValid());
+
+	TWeakObjectPtr<UWidget> SecondItem(WinCombo->OnGenerateWidgetEvent.Execute(TEXT("Fullscreen")));
+	CollectGarbage(GARBAGE_COLLECTION_KEEPFLAGS);
+	TestFalse(TEXT("Subsequent generate prunes un-taken dropdown item"), GeneratedItem.IsValid());
+	TestTrue(TEXT("Newly generated dropdown item stays rooted"), SecondItem.IsValid());
+
+	Modal->ReleaseSlateResources(true);
+	CollectGarbage(GARBAGE_COLLECTION_KEEPFLAGS);
+	TestFalse(TEXT("ReleaseSlateResources(true) unroots and cleans retained dropdown items"), SecondItem.IsValid());
 	return !HasAnyErrors();
 }
 

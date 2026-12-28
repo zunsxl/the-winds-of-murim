@@ -22,10 +22,12 @@ import argparse
 import hashlib
 import json
 import math
+import re
 import shutil
 import subprocess
 import sys
 import uuid
+from collections.abc import Sequence
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -89,6 +91,7 @@ MAX_VIEWS_PER_SCRIPT = 60
 # other 3200 ticks are for shaders that still compile on a cold or slow machine.
 SESSION_TICKS, VIEW_TICKS, WET_TICKS, DOOR_TICKS, FIRST_TICKS = 4000, 184, 49, 41, 105
 MAX_SCRIPT_BYTES = 65000  # the loader caps a script at 64 KiB
+RUN_ID_RE = re.compile(r"[0-9a-f]{32}")
 
 
 def shot_name(view, condition, preset):
@@ -612,55 +615,113 @@ def _normalize_prepend_scripts(prepend_scripts) -> list[str]:
     return normalized
 
 
-def capture(views, conditions, preset, extra, prepend_scripts=()):
-    label, width, height = PRESETS[preset]
-    frozen = lamp_trials(conditions)
-    folder = SHOTS / preset
-    if extra:
-        # Never replace an adaptive image with a diagnostic of the same name.
-        tag = hashlib.sha256(json.dumps(extra).encode()).hexdigest()[:12]
-        folder = SHOTS / "diagnostics" / tag / preset
+def _valid_condition(condition: object) -> bool:
+    if not isinstance(condition, str) or not condition:
+        return False
+    base, sep, control = condition.partition("-")
+    return base in CONDITIONS and (not sep or control in CONTROLS)
+
+
+def _validate_extra_plan(extra_plan: object) -> list[dict[str, list[str]]]:
+    if isinstance(extra_plan, (str, bytes, dict)) or not isinstance(extra_plan, Sequence):
+        raise ValueError("extra_plan must be a list of {views, conditions} groups")
+    validated: list[dict[str, list[str]]] = []
+    for index, group in enumerate(extra_plan):
+        if not isinstance(group, dict):
+            raise ValueError(f"extra_plan[{index}] must be an object with views and conditions")
+        raw_views, raw_conditions = group.get("views"), group.get("conditions")
+        if isinstance(raw_views, (str, bytes)) or not isinstance(raw_views, Sequence) or not raw_views:
+            raise ValueError(f"extra_plan[{index}].views must be a non-empty list of view names")
+        if isinstance(raw_conditions, (str, bytes)) or not isinstance(raw_conditions, Sequence) or not raw_conditions:
+            raise ValueError(f"extra_plan[{index}].conditions must be a non-empty list of conditions")
+        resolved_views: list[str] = []
+        for raw_view in raw_views:
+            if not isinstance(raw_view, str) or not raw_view.strip():
+                raise ValueError(f"extra_plan[{index}].views must contain non-empty strings")
+            try:
+                chosen = select(raw_view.strip())
+            except SystemExit as exc:
+                raise ValueError(str(exc)) from exc
+            for view_name in chosen:
+                if view_name not in resolved_views:
+                    resolved_views.append(view_name)
+        resolved_conditions: list[str] = []
+        for raw_cond in raw_conditions:
+            if not _valid_condition(raw_cond):
+                raise ValueError(
+                    f"extra_plan[{index}]: unknown condition {raw_cond!r}. "
+                    f"Known: {', '.join(CONDITIONS)}, each with -{', -'.join(CONTROLS)}"
+                )
+            if raw_cond not in resolved_conditions:
+                resolved_conditions.append(raw_cond)
+        validated.append({"views": resolved_views, "conditions": resolved_conditions})
+    return validated
+
+
+def _load_extra_plan(parser: argparse.ArgumentParser, raw_path: str) -> list[dict[str, list[str]]]:
+    if not raw_path:
+        return []
+    candidate = Path(raw_path)
+    if not candidate.is_file() and not candidate.is_absolute():
+        alt = ROOT / raw_path
+        if alt.is_file():
+            candidate = alt
+    try:
+        data = json.loads(candidate.read_text(encoding="utf-8-sig"))
+    except (OSError, json.JSONDecodeError) as exc:
+        parser.error(f"invalid --extra-plan {raw_path}: {exc}")
+    try:
+        return _validate_extra_plan(data)
+    except ValueError as exc:
+        parser.error(f"invalid --extra-plan {raw_path}: {exc}")
+
+
+def _plan_groups(views, conditions, extra_plan=()) -> list[tuple[list[str], list[str]]]:
+    """Build ordered, deduplicated (views, conditions) groups across primary and extra_plan."""
+    raw_groups = [(list(dict.fromkeys(views)), list(dict.fromkeys(conditions)))]
+    for group in _validate_extra_plan(extra_plan):
+        raw_groups.append((group["views"], group["conditions"]))
+    seen: set[tuple[str, str]] = set()
+    planned: list[tuple[list[str], list[str]]] = []
+    for group_views, group_conditions in raw_groups:
+        buckets: dict[tuple[str, ...], list[str]] = {}
+        for cond in group_conditions:
+            fresh = tuple(v for v in group_views if (v, cond) not in seen)
+            if not fresh:
+                continue
+            for v in fresh:
+                seen.add((v, cond))
+            buckets.setdefault(fresh, []).append(cond)
+        for view_tuple, cond_list in buckets.items():
+            planned.append((list(view_tuple), cond_list))
+    return planned
+
+
+def _write_capture_scripts(planned, preset, frozen):
     paths, script_ids = [], {}
-    for index, (some, batch) in enumerate(split_batches(views, conditions, preset, frozen)):
-        path = ROOT / f"Saved/Crossings/scripts/run_{index}.json"
-        write(path, script(f"XC-run-{index}", some, batch, preset, frozen=frozen))
-        paths.append(path.relative_to(ROOT).as_posix())
-        script_ids.update({(v, c): f"XC-run-{index}" for c in batch for v in some})
-    expected = [(v, c) for c in conditions for v in views]
-    for view, condition in expected:
-        raw = HOOK_OUT / shot_name(view, condition, preset)
-        raw.unlink(missing_ok=True)
-        raw.with_suffix(".meta.json").unlink(missing_ok=True)
-    batch_paths = [*_normalize_prepend_scripts(prepend_scripts), *paths]
-    source = f"-PlaytestScript={batch_paths[0]}"
-    if len(batch_paths) > 1:
-        write(ROOT / "Saved/Crossings/scripts/batch.json", {"schemaVersion": 1, "scripts": batch_paths})
-        source = "-PlaytestBatch=Saved/Crossings/scripts/batch.json"
-    build = build_facts()
-    write(ROOT / "Saved/Crossings/build.json", build)
-    run_id = uuid.uuid4().hex
-    code = launch([MAP, "-game", source, "-ForceSeed=20260101",
-                   f"-MurimPlaytestIni=Saved/Playtest/crossings_{preset}.ini", "-RenderOffscreen",
-                   "-MurimNoCursorWarp", "-Windowed", f"-ResX={width}", f"-ResY={height}", "-ForceRes", "-nosound",
-                   "-nosplash", "-unattended", "-usefixedtimestep", "-fps=30", "-Deterministic", "-devlog", "-stdout",
-                   "-FullStdOutLogOutput", f"-PlaytestRunId={run_id}", *extra],
-                  f"capture-{preset}.log", {}, success="Playtest script finished: PASS")
-    folder.mkdir(parents=True, exist_ok=True)
-    if code or build != build_facts():
-        print("Capture failed or build changed during the run. Raw evidence remains in", HOOK_OUT)
-        return code or 1
-    log = (ROOT / f"Saved/Crossings/logs/capture-{preset}.log").read_text(encoding="utf-8", errors="replace")
-    if "Playtest script finished: FAIL" in log or f"Load map complete {MAP}" not in log:
-        print("Incorrect map or failed in-game assertion. Raw evidence remains in", HOOK_OUT)
-        return 1
+    index = 0
+    for group_views, group_conditions in planned:
+        for some, batch in split_batches(group_views, group_conditions, preset, frozen):
+            path = ROOT / f"Saved/Crossings/scripts/run_{index}.json"
+            write(path, script(f"XC-run-{index}", some, batch, preset, frozen=frozen))
+            paths.append(path.relative_to(ROOT).as_posix())
+            script_ids.update({(v, c): f"XC-run-{index}" for c in batch for v in some})
+            index += 1
+    expected = [(v, c) for group_views, group_conditions in planned for c in group_conditions for v in group_views]
+    return paths, script_ids, expected
+
+
+def _promote_stills(expected, script_ids, preset, label, width, height, run_id, extra, frozen, build, folder):
     from recover import check_still
+
     done, receivers = [], {}
     for view, condition in expected:
         taken = HOOK_OUT / shot_name(view, condition, preset)
         meta = taken.with_suffix(".meta.json")
         try:
             game = json.loads(meta.read_text(encoding="utf-8-sig"))
-            check_still(taken, game, script_ids[view, condition], view, condition, label, width, height, editor_run=run_id)
+            check_still(taken, game, script_ids[view, condition], view, condition, label, width, height,
+                        editor_run=run_id)
             check_diagnostics(game, condition, extra, receivers, frozen=frozen)
             if "openDoors" in game:
                 check_doors(game, view)
@@ -671,14 +732,72 @@ def capture(views, conditions, preset, extra, prepend_scripts=()):
             continue
         done.append(taken.replace(folder / f"{view}__{condition}.png"))
         record(done[-1], meta, view, condition, preset, build, extra)
+    return done
+
+
+def capture(views, conditions, preset, extra, prepend_scripts=(), extra_plan=(), run_id=None):
+    if run_id is not None and (not isinstance(run_id, str) or not RUN_ID_RE.fullmatch(run_id)):
+        raise ValueError("run_id must be 32 lowercase hexadecimal characters")
+    label, width, height = PRESETS[preset]
+    planned = _plan_groups(views, conditions, extra_plan)
+    all_conditions = list(dict.fromkeys(c for _, group_conditions in planned for c in group_conditions))
+    frozen = lamp_trials(all_conditions)
+    folder = SHOTS / preset
+    if extra:
+        # Never replace an adaptive image with a diagnostic of the same name.
+        tag = hashlib.sha256(json.dumps(extra).encode()).hexdigest()[:12]
+        folder = SHOTS / "diagnostics" / tag / preset
+    paths, script_ids, expected = _write_capture_scripts(planned, preset, frozen)
+    for view, condition in expected:
+        raw = HOOK_OUT / shot_name(view, condition, preset)
+        raw.unlink(missing_ok=True)
+        raw.with_suffix(".meta.json").unlink(missing_ok=True)
+        (folder / f"{view}__{condition}.png").unlink(missing_ok=True)
+        (folder / f"{view}__{condition}.json").unlink(missing_ok=True)
+    batch_file = ROOT / "Saved/Crossings/scripts/batch.json"
+    batch_file.unlink(missing_ok=True)
+    prepended = _normalize_prepend_scripts(prepend_scripts)
+    batch_paths = [*prepended, *paths]
+    source = f"-PlaytestScript={batch_paths[0]}"
+    if len(batch_paths) > 1:
+        write(batch_file, {"schemaVersion": 1, "scripts": batch_paths})
+        source = "-PlaytestBatch=Saved/Crossings/scripts/batch.json"
+    build = build_facts()
+    write(ROOT / "Saved/Crossings/build.json", build)
+    active_run_id = run_id or uuid.uuid4().hex
+    code = launch([MAP, "-game", source, "-ForceSeed=20260101",
+                   f"-MurimPlaytestIni=Saved/Playtest/crossings_{preset}.ini", "-RenderOffscreen",
+                   "-MurimNoCursorWarp", "-Windowed", f"-ResX={width}", f"-ResY={height}", "-ForceRes", "-nosound",
+                   "-nosplash", "-unattended", "-usefixedtimestep", "-fps=30", "-Deterministic", "-devlog", "-stdout",
+                   "-FullStdOutLogOutput", f"-PlaytestRunId={active_run_id}", *extra],
+                  f"capture-{preset}.log", {}, success="Playtest script finished: PASS")
+    folder.mkdir(parents=True, exist_ok=True)
+    if code or build != build_facts():
+        print("Capture failed or build changed during the run. Raw evidence remains in", HOOK_OUT)
+        return code or 1
+    log = (ROOT / f"Saved/Crossings/logs/capture-{preset}.log").read_text(encoding="utf-8", errors="replace")
+    completed_scripts = log.count("Playtest script finished: PASS") + log.count("Playtest script finished: FAIL")
+    if f"Load map complete {MAP}" not in log or (len(batch_paths) > 1 and completed_scripts < len(batch_paths)):
+        print(
+            f"Incorrect map or incomplete batch ({completed_scripts} of {len(batch_paths)} scripts completed). "
+            f"Raw evidence remains in {HOOK_OUT}"
+        )
+        return 1
+    had_script_failure = "Playtest script finished: FAIL" in log
+    if had_script_failure and not prepended:
+        print("Incorrect map or failed in-game assertion. Raw evidence remains in", HOOK_OUT)
+        return 1
+    done = _promote_stills(expected, script_ids, preset, label, width, height, active_run_id, extra, frozen, build, folder)
     print(f"{len(done)} of {len(expected)} captures in {folder.relative_to(ROOT)}")
     if frozen:
         if done and len(done) == len(expected):
             # Keep each view in one column for the five-pose matrix. A failed image would shift every later row.
             tag = "-".join(sorted(frozen))
-            sheet(done, folder.parent / f"sheet-lamps-{tag}-{preset}.jpg", columns=min(5, len(views)))
+            sheet(done, folder.parent / f"sheet-lamps-{tag}-{preset}.jpg", columns=max(1, min(5, len(views))))
     elif done:
         sheet(done, folder.parent / f"sheet-{preset}.jpg")
+    if had_script_failure:
+        return 1
     return code or (0 if len(done) == len(expected) else 1)
 
 
@@ -739,19 +858,26 @@ def arguments():
     parser.add_argument("--write-scripts", action="store_true")
     parser.add_argument("--prepend-script", default="",
                         help="playtest script path (or comma-separated paths) to run first in the same batch launch")
+    parser.add_argument("--extra-plan", default="",
+                        help="JSON file listing additional {views, conditions} capture groups for the same batch")
+    parser.add_argument("--run-id", default="",
+                        help="32 lowercase hex run ID to bind -PlaytestRunId and sidecar validation")
     args = parser.parse_args()
     if args.preset == "both" and not args.resume:
         parser.error("--preset both needs --resume")
     if args.prepend_script and args.resume:
         parser.error("--prepend-script cannot be combined with --resume")
+    if args.extra_plan and args.resume:
+        parser.error("--extra-plan cannot be combined with --resume")
+    if args.run_id and not RUN_ID_RE.fullmatch(args.run_id):
+        parser.error("--run-id must be 32 lowercase hexadecimal characters")
     return parser, args
 
 
 def lighting(parser, args):
     """(conditions, extra engine arguments) that the command line asks for."""
     conditions = [c for c in args.conditions.split(",") if c]
-    unknown = [c for c in conditions if c.partition("-")[0] not in CONDITIONS
-               or ("-" in c and c.partition("-")[2] not in CONTROLS)]
+    unknown = [c for c in conditions if not _valid_condition(c)]
     if unknown:
         parser.error(f"unknown condition {unknown}. Known: {', '.join(CONDITIONS)}, each with -{', -'.join(CONTROLS)}")
     if not conditions or len(set(conditions)) != len(conditions):
@@ -790,9 +916,15 @@ def main():
             parser.error("lamp comparisons share a held clock, take them without --resume")
         return resume(select(args.views), conditions, list(PRESETS) if args.preset == "both" else [args.preset], extra)
     prepend = [p.strip() for p in args.prepend_script.split(",") if p.strip()]
+    extra_plan = _load_extra_plan(parser, args.extra_plan)
+    kwargs = {}
     if prepend:
-        return capture(select(args.views), conditions, args.preset, extra, prepend_scripts=prepend)
-    return capture(select(args.views), conditions, args.preset, extra)
+        kwargs["prepend_scripts"] = prepend
+    if extra_plan:
+        kwargs["extra_plan"] = extra_plan
+    if args.run_id:
+        kwargs["run_id"] = args.run_id
+    return capture(select(args.views), conditions, args.preset, extra, **kwargs)
 
 
 if __name__ == "__main__":

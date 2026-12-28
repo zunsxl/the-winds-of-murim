@@ -361,6 +361,30 @@
           "shrine",
           "tower"
         ],
+        "lightingViews": [
+          "overview-north",
+          "SJ-01-arch",
+          "SJ-05-street",
+          "teahouse-interior"
+        ],
+        "lightingConditions": [
+          "dawn",
+          "night"
+        ],
+        "rotatingConditions": [
+          "snow",
+          "mist",
+          "dusk"
+        ],
+        "lowParityViews": [
+          "overview-north",
+          "SJ-05-street",
+          "teahouse-interior"
+        ],
+        "lowParityConditions": [
+          "noon",
+          "rain"
+        ],
         "rotatingViews": 2,
         "maxViews": 18,
         "diffScopedMaxViews": 10,
