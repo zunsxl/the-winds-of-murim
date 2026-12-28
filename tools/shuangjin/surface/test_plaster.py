@@ -11,6 +11,7 @@ import numpy as np
 from tools.shuangjin.arch.joinery import skin
 from tools.shuangjin.common.meshkit import Mesh
 from tools.shuangjin.infra import kit, walls
+from tools.shuangjin.surface.test_rain import HLSL, Vec, run, translate
 
 
 def shader(materials, master):
@@ -85,6 +86,31 @@ class PlasterRunoff(unittest.TestCase):
         t = np.clip((np.linspace(0, 1, 4096) - .42) / (.95 - .42), 0, 1)
         self.assertAlmostEqual((t * t * (3 - 2 * t)).mean(), .315, places=3)
         self.assertIn("float wet = saturate(Wet*hit);", self.code)
+
+    def test_a_salt_edge_needs_an_exposed_source_and_intact_lime(self):
+        start = self.code.index("float lowCoat =")
+        code = translate(self.code[start:self.code.index("#endif", start)], False, False)
+
+        def coat(z=12., wear=.5, damp=0., origin=(120., -160., 800.), **over):
+            v = dict(HLSL, step=lambda edge, x: float(x >= edge),
+                     VC=Vec([.2, wear, damp, 0.]), P=Vec([0., 0., z + origin[2]]), Origin=Vec(origin),
+                     M2=Vec([.9, .5, .5, .5]), ORM=Vec([.9, .8, .5]), S=Vec([.5, .5, .5]), upright=1.,
+                     gone=0., room=0., Dry=0., expo=1., Wet=0., run=0., rough=.8, alb=Vec([.32, .30, .28]))
+            v.update(over)
+            run(code, v)
+            return v
+
+        # A damp exterior and a wet, world-space court wall have different datums.
+        self.assertGreater(coat()["wash"], .90)
+        self.assertGreater(coat(z=1080., damp=.52, origin=(0., 0., 0.))["wash"], .90)
+        for case in (dict(z=120.), dict(wear=0.), dict(room=1.), dict(Dry=1.), dict(gone=1.),
+                     dict(origin=(0., 0., 0.)), dict(upright=0.)):
+            np.testing.assert_array_equal(coat(**case)["alb"].data, [.32, .30, .28])
+        # Only the drying boundary brightens. It fades during a fresh shower.
+        dry, wet = (coat(z=200., damp=.23, Wet=rain) for rain in (0., 1.))
+        self.assertGreater(dry["chalk"], .8)
+        self.assertGreater(dry["rough"], wet["rough"])
+        self.assertGreater(dry["alb"].x, wet["alb"].x)
 
     def test_non_plaster_retains_the_original_tile_and_rain_response(self):
         for master in ("Surface", "Ground", "Blend"):

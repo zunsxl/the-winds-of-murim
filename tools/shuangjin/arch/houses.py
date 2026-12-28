@@ -11,6 +11,7 @@ import random
 import numpy as np
 
 from tools.shuangjin.arch import joinery as jn
+from tools.shuangjin.arch.carpentry import FRONTAGES, Carpentry
 from tools.shuangjin.arch.geo import Fast, rz, sheet
 from tools.shuangjin.arch.roofs import Roof, Skirt
 from tools.shuangjin.arch.weather import finish
@@ -40,6 +41,7 @@ class House:
         self.door_side = lot["door"]
         side = MAP[self.door_side]
         self.W, self.D = (lot["w"], lot["d"]) if self.door_side in "NS" else (lot["d"], lot["w"])
+        self.craft = Carpentry(lot["id"], self.W) if lot["id"] in FRONTAGES else None
         self.eave = {c: min(float(lot["eaves"][s]), TRIM.get(lot["id"], {}).get(s, 9.0)) for c, s in side.items()}
         self.grade = {c: float(lot["grade"][s]) - lot["floor"] for c, s in side.items()}
         self.low = float(lot["gradeMin"]) - lot["floor"]
@@ -130,10 +132,11 @@ class House:
         if key in self.posts:
             return
         self.posts.add(key)
+        shaft = self.craft.shaft if self.craft and not z0 and s >= .25 and abs(y - self.y0) < .01 else sheet
         if round_:
-            jn.column(self.m, x, y, z0, z1, s * .62, shoe_kind="drum" if shoe is None else shoe, mat=mat)
+            jn.column(self.m, x, y, z0, z1, s * .62, shoe_kind="drum" if shoe is None else shoe, mat=mat, shaft=shaft)
         else:
-            jn.post(self.m, x, y, z0, z1, s, 0, shoe_kind=shoe, mat=mat)
+            jn.post(self.m, x, y, z0, z1, s, 0, shoe_kind=shoe, mat=mat, shaft=shaft)
 
     def note(self, kind, c, width, nrm, sill, head, storey, paper=True):
         side = "S" if nrm[1] < -.5 else "N" if nrm[1] > .5 else "E" if nrm[0] > .5 else "W"
@@ -189,6 +192,8 @@ class House:
         """Bring the posts of a long side wall without any opening out through the lime."""
         p, q = np.array(p, float), np.array(q, float)
         if self.smooth and np.linalg.norm(q - p) > 5 and all(b[1] == "solid" for b in bays):
+            if self.craft and not storey and self.mside in ("plaster", "damp"):
+                self.craft.header(p, q, len(bays), zt)
             for i in range(1, len(bays)):
                 c = p + (q - p) * i / len(bays)
                 self.post(c[0], c[1], z0, zt - .01, "square" if storey == 0 else None)
@@ -258,6 +263,8 @@ class House:
                 q = at(e)
                 m.box((q[0], q[1], z0 + (h + .1) / 2), (.11, .19, h + .1), "Timber_Dark", yaw, .012, (.2, .4, 0, 0))
             bar(j0 - .11, j1 + .11, z0 + h + .075, .21, .15)
+            if self.craft and not storey and n[1] < -.5:
+                self.craft.jambs(at(c), w, h)
             q = at(c)
             m.box((q[0], q[1], z0 - .045), (w + .2, .30, .10), "Stone_Step" if storey == 0 else "Timber_Worn", yaw, .02, (.2, .8, 0, 0))
             for u, v in ((a, j0 - .11), (j1 + .11, b)):
@@ -300,7 +307,9 @@ class House:
             return
         if kind == "counter":
             h = 2.55
-            jn.counter(m, at(a) - n * .16, at(b) - n * .16, z0, .95)
+            jn.counter(m, at(a) - n * .16, at(b) - n * .16, z0, .95, dressed=bool(self.craft))
+            if self.craft and not storey and n[1] < -.5:
+                self.craft.counter(at(mid), L)
             bar(a, b, z0 + h + .09, .2, .18)
             k = max(1, round(L / 1.05))
             for i in range(k):
@@ -435,6 +444,8 @@ class House:
             jn.awning_sash(m, q[0], q[1], zs + .03, lw - slack, hgt, yaw, sash[3], pat, True, sheet_tone=tone)
         if o.get("hood") and not dry:
             q0, q1 = at(max(u - .2, a - .1)), at(min(v + .2, b + .1))       # never past the post into the next bay
+            if self.craft and self.lot["id"] == "D5-33" and n[0] < -.5 and not storey:
+                self.craft.orchard_hood(at(u - .05), at(v + .05), zs, zh)
             for q in (at(u - .05), at(v + .05)):
                 jn.corbel(m, *(q + n * .08), zh + .22, yaw, .42, .34, .07, style=self.brace)
             lo_, hi_ = np.minimum(q0, q1), np.maximum(q0, q1)
@@ -526,7 +537,8 @@ class House:
                              lift={"gable": rng.uniform(.05, .14)}.get(self.form, rng.uniform(.20, .32)), sag=.02 + .07 * self.age * rng.random(), row=.325, course=.41,
                              age=self.age, moss=.25 + .55 * self.damp + .1 * rng.random(), exposed=self.exposed, tiers=2 if fam in ("civic", "gallery") else 1,
                              ridge_kind={"civic": rng.choice(["curl", "owl"]), "gallery": "curl"}.get(fam, rng.choice(["cap", "cap", "curl"])),
-                             ridge_h=rng.uniform(.24, .32) + (.08 if fam == "civic" else 0), seed=self.lot["id"])
+                             ridge_h=rng.uniform(.24, .32) + (.08 if fam == "civic" else 0), seed=self.lot["id"],
+                             dressed_verges=self.lot["id"] in ("D5-33", "D6-30"))
             if not cap or self.lot["floor"] + self.roof.ridge_z + .3 <= cap:
                 break
             pitch -= 1.5
@@ -546,6 +558,8 @@ class House:
             self.annex()
         self.base()
         self.flues()
+        if self.craft:
+            self.craft.finish(self.m)
         self.rooms_out = self.describe()
         grade = min(self.grade.values())
         finish(self.m, self.covers, self.vols, grade, self.damp, self.age, self.hearths, self.keep, self.lot["id"])

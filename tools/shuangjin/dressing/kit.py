@@ -182,7 +182,35 @@ def rails(m, w, d, z, t=.03, h=.045, inset=.04, leg_t=.055, mat=WORN, sides="xy"
             m.beam((sx * ax, -ay, z), (sx * ax, ay, z), t, h, mat, .004, m.tone)
 
 
-def planks(m, c, size, n, axis="x", mat=WORN, gap=.004, b=.006, wobble=.0025, col=None, skip=(), mats=None):
+def _handled_board(m, centre, size, mat, b, col):
+    """Long boards worn round at the near edge. Keep the ends, underside and bearing plane true."""
+    x, y, z = np.array(size) / 2
+    b = min(b, .8 * z)
+    # The polish is concentrated at the lip. Ends against the frame stay darker than the working span.
+    positions = (-x, -x + b, -.81 * x, -.39 * x, .10 * x, .58 * x, .83 * x, x - b, x)
+    vertices, colours, faces = [], [], []
+    for i, u in enumerate(positions):
+        end = b if i in (0, len(positions) - 1) else 0.
+        a, h = y - end, z - end
+        rub = (0., .02, .14, .79, 1., .69, .17, .06, 0.)[i]
+        chamfer = min(h * .8, b)
+        lip = min(1.32 * chamfer, chamfer * (.67 + .65 * rub))
+        section = [(-a + chamfer, -h), (a - chamfer, -h), (a, -h + chamfer), (a, h - chamfer),
+                   (a - chamfer, h), (-a + lip, h), (-a + .26 * lip, h - .34 * lip), (-a, h - lip), (-a, -h + chamfer)]
+        k = len(section)
+        for j, (v, w) in enumerate(section):
+            vertices.append((u, v, w))
+            hand = rub * (1. if j in (5, 6, 7) else .56 if j in (3, 4) else .04)
+            colours.append((col[0] + .14 - .18 * hand, col[1] * .44 + .62 * hand, col[2], col[3]))
+            if i:
+                p = (i - 1) * k
+                q, r = p + j, p + (j + 1) % k
+                faces.append((q, r, r + k, q + k))
+    faces += [tuple(reversed(range(k))), tuple(range(len(vertices) - k, len(vertices)))]
+    m.add(np.array(vertices) + centre, faces, mat, color=colours, grain=(1, 0, 0))
+
+
+def planks(m, c, size, n, axis="x", mat=WORN, gap=.004, b=.006, wobble=.0025, col=None, skip=(), mats=None, handled=False):
     """Edge-joined boards spanning `size`. axis is the grain direction. Boards differ in width, level and hue."""
     cx, cy, cz = c
     w, d, t = size
@@ -198,7 +226,9 @@ def planks(m, c, size, n, axis="x", mat=WORN, gap=.004, b=.006, wobble=.0025, co
         k[0] = k[0] + m.rng.uniform(0, .14)
         k[1] = k[1] + m.rng.uniform(-.08, .16)
         mt = mats[i % len(mats)] if mats else mat
-        if axis == "x":
+        if handled and axis == "x":
+            _handled_board(m, (cx, cy + (a + e) / 2, cz + dz), (w - dl, e - a, t), mt, b, k)
+        elif axis == "x":
             m.box((cx, cy + (a + e) / 2, cz + dz), (w - dl, e - a, t), mt, 0, b, k, (1, 0, 0))
         else:
             m.box((cx + (a + e) / 2, cy, cz + dz), (e - a, d - dl, t), mt, 0, b, k, (0, 1, 0))
@@ -410,9 +440,17 @@ def pot(m, ctrl, c=(0, 0, 0), mat=BROWN, t=.008, n=18, per=4, foot=True, glaze=N
     o[:, 0] = np.maximum(o[:, 0], .001)
     out = [(.001, o[0, 1])] + [tuple(p) for p in o]
     if glaze:
-        k = max(2, int(len(out) * (1 - glaze[1])))
+        # Both materials meet on one ring. Two nearly coincident skins flicker when the jar recedes.
+        k = max(1, int(len(out) * (1 - glaze[1])) - 1)
+        n = max(n, sides(o[:, 0].max()))
         m.lathe(out[:k + 1], c, mat, n, col or m.tone)
-        m.lathe([(r + .0008, z) for r, z in out[k - 1:]], c, glaze[0], n, col or m.tone)
+        body = m.v[-1][-n:]
+        m.lathe(out[k:], c, glaze[0], n, col or m.tone)
+        band = m.v[-1][:n]
+        a = np.arange(n) * (2 * math.pi / n)
+        drip = .12 + .11 * np.sin(5 * a - .8) + .1 * np.cos(9 * a) + .06 * np.sin(16 * a + 2.2)
+        body += drip[:, None] * (m.v[-2][-2 * n:-n] - body)
+        band[:] = body
     else:
         m.lathe(out, c, mat, n, col or m.tone)
     ins = [(o[-1, 0], o[-1, 1]), (o[-1, 0] - t * .5, o[-1, 1] + t * .35)]

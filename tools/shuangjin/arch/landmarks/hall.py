@@ -6,11 +6,12 @@ walk along S259 stay clear while the roof keeps all six bays.
 from __future__ import annotations
 
 import math
+from functools import partial
 
 import numpy as np
 
 from tools.shuangjin.arch import joinery as jn, roofs
-from tools.shuangjin.arch.landmarks import kit
+from tools.shuangjin.arch.landmarks import hall_craft, kit
 from tools.shuangjin.arch.landmarks.base import Landmark
 
 DRY = (.1, .05, 0, 1)
@@ -42,10 +43,12 @@ def build() -> Landmark:
         if 12.06 - y - w < .7:
             w = 12.06 - y
         worn = .55 if abs(y + w / 2) < 2.6 else .15
-        m.box((-6.8, y + w / 2, -.08 + m.rng.uniform(-.003, .003)), (.56, w - .006, .16), "Stone_Step", 0, .022, (.1, worn, .05, .5))
+        block = partial(hall_craft.ashlar, m) if abs(y + w / 2) < 4.8 else m.box
+        block((-6.8, y + w / 2, -.08 + m.rng.uniform(-.003, .003)), (.56, w - .006, .16), "Stone_Step", 0, .022, (.1, worn, .05, .5))
         y += w
     m.hull_box((-6.8, 0, -.45), (.5, 24, .9))
-    kit.stone_steps(m, (-9, 0, -.9), (1, 0), 8.0, 6, .15, .4, base=foot["W"] - 1.1 - .2, cheeks=.42, color=(.12, .1, .1, 0))
+    kit.stone_steps(m, (-9, 0, -.9), (1, 0), 8.0, 6, .15, .4, base=foot["W"] - 1.1 - .2, cheeks=.42, color=(.12, .1, .1, 0),
+                    block=partial(hall_craft.ashlar, m))
     L.steps = {"side": "W", "rect": [-9, -4.5, -7, 4.5]}
 
     # -- floors
@@ -60,7 +63,7 @@ def build() -> Landmark:
     X = -6.72
     top = kit.seat(roof, X, 0, "W")
     for i, yy in enumerate((-11.8, -8, -4, 4, 8, 11.8)):
-        jn.column(m, X, yy, 0, top, r=.2, shoe="drum")
+        hall_craft.veranda_post(m, X, yy, top, .2)
         jn.bracket(m, X, yy, top, -90, level=2)
         if abs(yy) < 11:
             jn.beam(m, (X, yy, 3.02), (-5.0, yy, 3.02), .17, .26, tenon=.22)
@@ -83,7 +86,7 @@ def build() -> Landmark:
 
     # -- inner posts and the open west wall at x = -5
     for yy in (-11.8, -8, -4, 4, 8, 11.8):
-        jn.column(n, -5, yy, 0, float(roof.under(-5, yy)) - .1, r=.19, shoe="drum")
+        hall_craft.veranda_post(n, -5, yy, float(roof.under(-5, yy)) - .1, .19)
     n.beam((-5, -11.8, 2.86), (-5, 11.8, 2.86), .24, .34, "Timber_Dark", .015, DRY)
     n.beam((-5, -11.8, 3.62), (-5, 11.8, 3.62), .2, .24, "Timber_Dark", .012, DRY)
     n.cylinder((-5, 0, 3.0), (-5, 0, float(roof.under(-5, 0)) - .1), .16, .15, 12, "Timber_Dark", False, DRY)
@@ -96,11 +99,11 @@ def build() -> Landmark:
             jn.lattice(n, -5, a + .15 + (q + .5) * w, 3.023, w + .002, .484, -90, pattern="bars", paper=False)
     # centre: 2.4 m clear between jambs, tall screens either side
     for sg in (-1, 1):
-        n.box((-5, sg * 1.29, 1.36), (.2, .18, 2.7), "Timber_Dark", 0, .012, (.12, .35, 0, 1))
+        hall_craft.jamb(n, sg)
         n.hull_box((-5, sg * 1.29, 1.36), (.2, .18, 2.7)), n.hull_box((-5, sg * 2.6, 1.36), (.08, 2.46, 2.7))
         for q in range(3):
-            w = (4 - .18 - 1.38) / 3
-            jn.lattice(n, -5, sg * (1.38 + (q + .5) * w), .05, w + .003, 2.66, -90, pattern="grid", paper=q > 0, skirt=.85, retainers=q > 0, sheet_tone=(.4, 0.0))
+            w = (4 - .18 - hall_craft.JAMB) / 3
+            jn.lattice(n, -5, sg * (hall_craft.JAMB + (q + .5) * w), .05, w + .003, 2.66, -90, pattern="grid", skirt=.85, retainers=True, sheet_tone=(.4, 0.0))
         # quiet plaster bays that take the staff racks
         a, b = sorted((sg * 4.19, sg * 7.81))
         kit.wall(n, (-5, b), (-5, a), .05, 2.7, .14, "Plaster_Lime", "Plaster_Lime", holes=[(.26, 3.36, 1.95, 2.6)], cell=.4, reveal="Timber_Dark", color=(.08, .1, 0, 1), in_color=(.0, .0, 0, 1))
@@ -230,6 +233,8 @@ def build() -> Landmark:
     L.light("Room", 3.4, 6.2, 2.2, 420, 700, 2300, True, 10)
     L.light("Room", 3.4, -6.2, 2.1, 260, 800, 3100, True, 14)
 
+    hall_craft.architrave(m, X, top)
+    hall_craft.screens(n)
     dry = [(-8.5, 8.1, -13.2, 13.2, 3.9)]
     ways = [([(-9, 0, .0), (-5, 0, 0), (-1, 0, 0)], 2.6), ([(-1, 0, 0), (2, 3, 0), (3, -1, 0), (0, -4, 0), (-2, 1, 0), (2, 0, 0)], 3.4), ([(-3, 3, 0), (-2, 8, 0), (-1.5, 10, 0), (5, 9, 0)], 1.4),
             ([(-3, -3, 0), (-2, -8, 0), (-1.5, -10, 0), (5, -9, 0)], 1.4), ([(-5.9, -11, 0), (-5.9, 11, 0)], 1.2)]

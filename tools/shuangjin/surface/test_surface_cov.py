@@ -250,6 +250,7 @@ class TestSetsShared(unittest.TestCase):
             buf = io.StringIO()
             with (
                 mock.patch.object(sets_shared, "OUT", out_dir),
+                mock.patch.object(tex, "OUT", out_dir),  # the lamp map takes its folder from tex
                 mock.patch.object(sets_shared, "np", _ScaledNumpyProxy(cap_px)),
                 mock.patch.object(sets_shared, "Tile", side_effect=small_tile),
                 mock.patch.object(sets_shared, "waves", side_effect=small_waves),

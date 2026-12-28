@@ -254,6 +254,16 @@ def _(m):
         m.box((m.rng.uniform(.6, 4.0), m.rng.uniform(-.6, .6), .004 + .0004 * i), (m.rng.uniform(.05, .22), .03, .006), PALE, m.rng.uniform(-40, 40), 0, OUT)
 
 
+def _cross_lashing(m, x, z, radius):
+    """Diagonal turns over a crossbar and around the two poles below it."""
+    for s in (-1, 1):
+        dx = s * 1.16 * radius
+        cord(m, [(x + dx, .48 * radius, z - 2.1 * radius), (x + dx, 1.18 * radius, z - .36 * radius),
+                 (x + dx, 1.06 * radius, z + .72 * radius), (x + dx * .65, .18 * radius, z + 1.1 * radius),
+                 (x - dx * .46, -.78 * radius, z + .92 * radius), (x - dx, -1.18 * radius, z),
+                 (x - dx, -.62 * radius, z - 2.06 * radius)], .23 * radius, ROPE, 5)
+
+
 @prop("Sail_Stand", S, hull=[((-1.75, 0, 1.8), (.2, .5, 3.6)), ((1.75, 0, 1.8), (.2, .5, 3.6))], tone=OUT)
 def _(m):
     """Lug sail hauled up between sheer poles to dry and be looked over."""
@@ -261,7 +271,7 @@ def _(m):
         for y in (-.45, .45):
             m.cylinder((s * 1.85, y, 0), (s * 1.72, -y * .06, 3.95), .055, .042, 8, WORN, color=OUT)
         for k in range(3):
-            torus(m, (s * 1.74, 0, 3.5 + .03 * k), .09, .014, ROPE, n=9, k=4)
+            torus(m, (s * 1.74, 0, 3.5 + .03 * k), .063, .014, ROPE, n=9, k=4)
     m.cylinder((-2.05, 0, 3.62), (2.05, 0, 3.62), .055, .045, 9, WORN, color=OUT)
     q = Prop("q")
     q.rng, q.tone = m.rng, OUT
@@ -269,8 +279,20 @@ def _(m):
     m.merge(q, (0, -.02, 3.36))
     for x in (-1.3, 0, 1.3):
         rope(m, [(x, 0, 3.6), (x + .02, -.02, 3.37)], .012, per=2)
+        torus(m, (x, 0, 3.62), .052, .009, ROPE, axis="x", n=10, k=4)
+        torus(m, (x + .02, -.02, 3.36), .034, .008, ROPE, axis="x", n=10, k=4)
     for s in (-1, 1):
-        rope(m, smooth([(s * 1.45, -.02, .86), (s * 1.6, -.1, .5), (s * 1.78, -.2, .1)], 4), .009, per=2)
+        _cross_lashing(m, s * 1.732, 3.62, .055)
+        # Tie the foot of the sail to the near leg, at its actual splay.
+        rope(m, smooth([(s * 1.235, -.032, .82), (s * 1.51, -.20, .534), (s * 1.84, -.41, .31)], 4), .009, per=2)
+        torus(m, (s * 1.235, -.032, .82), .022, .008, ROPE, axis="x", n=8, k=4)
+        for z in (.291, .31):
+            torus(m, (s * 1.84, -.414, z), .058, .01, ROPE, n=10, k=4)
+        cord(m, [(s * 1.81, -.456, .313), (s * 1.777, -.473, .274), (s * 1.76, -.445, .151)], .008)
+    # Loops catch the upper hem rather than piercing the canvas with the hoisting rope.
+    for x in np.linspace(-1.29, 1.29, 11):
+        cord(m, [(x, -.027, 3.281), (x - .008, -.057, 3.345), (x, -.04, 3.389),
+                 (x + .013, .009, 3.387), (x + .018, .014, 3.337), (x, -.037, 3.28)], .005, ROPE, 4)
 
 
 def leanto(m, W, D, mat, patch, side=1, front=2.25, back=2.85, sag=.16):
@@ -334,6 +356,20 @@ def _(m):
     q.rng, q.tone = m.rng, OUT
     REG["Net_Hung"]["fn"](q)
     m.merge(q, (0, -.04, 2.27))
+    for s in (-1, 1):
+        x = s * 1.427
+        m.beam((s * 1.438, .049, 1.97), (s * 1.129, .022, 2.296), .041, .047, WORN, .005, OUT)
+        for z in (2.185, 2.206, 2.227):
+            torus(m, (x, 0, z), .05, .011, ROPE, n=10, k=4)
+        _cross_lashing(m, x, 2.3, .045)
+        cord(m, [(x, -.05, 2.21), (x + s * .035, -.076, 2.14), (x + s * .025, -.084, 2.04)], .008)
+    # Left corner, centre and right corner of the sagging headrope.
+    for i in (0, 12, 24):
+        u = i / 24.5 * 2 - 1
+        x, z = u * 1.35, 2.27 - .16 * (1 - (2 * abs(u) - 1) ** 2)
+        torus(m, (x, 0, 2.3), .044, .0095, ROPE, axis="x", n=10, k=4)
+        cord(m, [(x, -.034, 2.32), (x - .009, -.054, z - .001), (x, -.039, z - .014),
+                 (x + .009, -.03, z), (x + .01, -.03, 2.293)], .006, ROPE, 4)
 
 
 @prop("Screen_Reed", S, hull=[((0, 0, .95), (2.4, .12, 1.9))], tone=OUT)

@@ -1,6 +1,7 @@
 """The two crossings. Section dimensions come from the Study 02 elevation sheet."""
 from __future__ import annotations
 
+from tools.shuangjin.infra import patina
 from tools.shuangjin.infra.kit import *  # noqa: F401,F403
 from tools.shuangjin.survey.levels import MAX_RISE
 
@@ -487,6 +488,8 @@ def south():
         return c
     st.tint(d, 0, weather(False, .22, 5, grime=.18))
     st.tint(d, 0, foot)
+    city = frame.load_city()
+    patina.finish(d, city, patina.street_path(city, "ST-58a"))
     save(d.name, "Bridges", d, collision="complex")
 
 

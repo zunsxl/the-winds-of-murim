@@ -35,7 +35,7 @@ Tile size is metres across U × metres along V. Model with UV0 in metres and V a
 | `Stone_Paver` | 2 × 2 | Ground | Slate-grey street slabs | porous 0.92, wear roughness -0.24, drain 0 |
 | `Stone_Step` | 1.6 × 1.6 | Ground | Stairs, kerbs, thresholds | porous 0.9, wear roughness -0.28, tread wear 0.62 |
 | `Earth` | 2.5 × 2.5 | Ground | Yards, beds, unpaved lanes | porous 0.95, wear roughness -0.1 |
-| `Gravel` | 1.6 × 1.6 | Ground | Margins, drains, garden courts | porous 0.6, wear roughness -0.1, drain 0 |
+| `Gravel` | 1.6 × 1.6 | Ground | Margins, drains, garden courts | porous 0.82, wear roughness -0.1, drain 0 |
 | `Turf` | 1.8 × 1.8 | Ground | Banks and terraces, and fields far off | porous 0.8, wear roughness -0.1 |
 | `Mud_Tidal` | 3 × 3 | Ground | Foreshore and river bed | porous 0.7, wear roughness -0.1 |
 | `Moss` | 0.8 × 0.8 | Ground | Thick moss, and forest canopy far off | porous 0.8, wear roughness -0.1 |
@@ -50,8 +50,8 @@ Tile size is metres across U × metres along V. Model with UV0 in metres and V a
 | `Ink_Black` | 0.3 × 0.3 | Surface | Lettering and painted signs | porous 0.2, wear roughness -0.1 |
 | `Food_Mixed` | 0.48 × 0.48 | Surface | Rice, beans, dates and greens in drifts | porous 0.4, wear roughness -0.1 |
 | `Bark` | 0.8 × 1.6 | Bark | Trunks and branches | porous 0.8, wear roughness -0.1 |
-| `Rope` | 0.1 × 0.2 | Hung | Lines and lashings, V along the rope | porous 0.7, wear roughness -0.1 |
-| `Straw` | 0.8 × 0.8 | Hung | Rush mats, thatch, straw bundles, V along the straw. Ties every 80 mm | porous 0.6, wear roughness -0.1 |
+| `Rope` | 0.1 × 0.2 | Bark | Lines and lashings, V along the rope | porous 0.7, wear roughness -0.1 |
+| `Straw` | 0.8 × 0.8 | Bark | Rush mats, thatch, straw bundles, V along the straw. Ties every 80 mm | porous 0.6, wear roughness -0.1 |
 | `Cloth_Flax` | 0.36 × 0.36 | Cloth | Plain cloth, bedding, sacks | porous 0.9, wear roughness -0.1 |
 | `Cloth_Indigo` | 0.36 × 0.36 | Cloth | Work clothes, door curtains | porous 0.8, wear roughness -0.1 |
 | `Cloth_Ochre` | 0.36 × 0.36 | Cloth | Banners, dyed cloth | porous 0.85, wear roughness -0.1 |
@@ -95,6 +95,7 @@ Run it after every assembly that moved a roof, gallery or awning. It never saves
 - **Bare trees** drop whole sprays, oldest first, so paint one G value per card.
 - **Distance.** Ground slots fade to a quiet canopy or field tone between 250 and 700 m. Between 260 and 520 m above the sea, the distant ground changes continuously from the ordinary slot colour to a shared mix of cliff and moss. Slope, cover and grain pick out the exposed rock. Check the snow line and the autumn tint across material joins on a single slope.
 - **Lamps.** Lanterns and window paper follow `UrbanLightWeight`. Emission follows the eye part of the way, so paper keeps its hoops at night and is not lost at dusk. Windows light in house-sized patches. By day window paper carries daylight into the room: Lumen reads the full `Daylight` value, the camera sees 12% before paper grain and tint. Custom primitive data 1 at 1 darkens every pane of a building where nobody is home.
+- **Beside a street lantern.** The spill lamp hangs in the open about 35 cm from its paper. `T_SJ_Lamps` holds the position of each such lamp. A slot with `LampReach` takes no more light than it would get at that distance, so blinds, caps and tassels stay dimmer than the paper. It does not depend on the camera. Within 3.3 m of the eye a lit lantern shows only its own glow (`NearGlow`), and from 6.5 m also the lamp's light on its skin. After `lights_dressing.json` changes, run `build_textures.py SJ_Lamps` and `run.py import`.
 
 Wind moves vertices on `Bark`, `Leaf_*`, `Grass_Blade`, `Reed`, `Cloth_*`, `Rope` and `Straw`. Set `WorldPositionOffsetDisableDistance` on those components (about 60 m for grass and cloth, 150 m for trees) so far shadows stay cached.
 

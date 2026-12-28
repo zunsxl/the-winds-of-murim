@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 
 from tools.shuangjin.infra.kit import *  # noqa: F401,F403
-from tools.shuangjin.infra import bridges
+from tools.shuangjin.infra import bridges, patina
 from tools.shuangjin.infra.walls import Run, coping, face, guard_rail, lanefoot
 
 HAUL = dict(at=(52.1, 294.2), width=7.2, top=2., bottom=-.8, run=4.76, risers=17)
@@ -94,6 +94,31 @@ def haul_quay_top(r, u):
     return r.top(u) - .055 * st.smooth(half + 1.8, half + .6, across)
 
 
+def bedding(m, r, top, start, end, seed):
+    """Rammed grit in the joints of the quay stones and banked up behind them, down to the level of the grit between the
+    pavers. The paving is cut to its own outline and left a dark wedge there, so the stones looked like thin sheets."""
+    back = .07 - .62  # landward edge of the coping laid in quays()
+    # (landward offset, depth below the stone): over the face, the joint, then a hand past the landward arris. The pavers lie
+    # 17 mm below the stone and their grit 33 mm, so this buries only the pavers' first fingers.
+    line = ((.045, .150), (.045, .024), (-.10, .012), (back + .05, .011), (back - .012, .012), (back - .040, .021), (back - .110, .040), (back - .112, .150))
+    u = np.linspace(start, end, max(3, int((end - start) / .16)) + 1)
+    p, tone, uv = [], [], []
+    for k, (o, d) in enumerate(line):
+        q = np.stack([u, np.full(len(u), k * .31)], 1)
+        n, fine = st.fbm(q, 2.1, seed, 2), st.fbm(q, 11., seed + 1, 2)
+        depth = d + (.0018 * n + .0022 * fine) * (0 < k < len(line) - 1)
+        p.append(np.stack([r.at(a, o, float(top(a)) - float(e)) for a, e in zip(u, depth)]))
+        uv.append(p[-1][:, :2] + [0, .1 if k in (0, len(line) - 1) else 0])  # in plan, as the paved grit is
+        tone.append(np.stack([np.clip(.50 + .2 * n, 0, 1), .05 + 0 * u, np.clip(.34 + .40 * n + .2 * fine, 0, 1), 0 * u], 1))
+    p, tone, uv = np.array(p), np.array(tone).reshape(-1, 4), np.array(uv).reshape(-1, 2)
+    a, b = p.shape[:2]
+    idx = np.arange(a * b).reshape(a, b)
+    f = np.stack([idx[:-1, :-1], idx[:-1, 1:], idx[1:, 1:], idx[1:, :-1]], -1).reshape(-1, 4)
+    if np.cross(p[3, 1] - p[3, 0], p[4, 0] - p[3, 0])[2] < 0:
+        f = f[:, ::-1]
+    m.add(p.reshape(-1, 3), f.tolist(), "Gravel", color=tone, uvs=list(uv[f]))
+
+
 def quays(c, height):
     names = []
     for b in c["banks"]:
@@ -156,6 +181,8 @@ def quays(c, height):
                     if _clear(p, .9):
                         pile(m, p, -1.6, float(top(u)) + rng.uniform(.25, .75), .17, rng, .015, rope_at=1.35 if rng.random() < .25 else None)
             for start, end in spans:
+                if b["id"] == "BK-11" and high < 2.6:  # the working wharf, paved right up to the stones
+                    bedding(m, r, top, start, end, 340 + i)
                 for a in np.arange(start, end, 6.0):
                     e = min(a + 6, end)
                     pts = [r.at(u, o, z) for u in (a, e) for o, z in ((.05 + batter * 3, float(foot(u))), (.05, float(top(u))), (-.6, float(foot(u))), (-.6, float(top(u))))]
@@ -218,10 +245,13 @@ def haul_steps(height):
             tt = top if q is p or q == p else (lambda u, L=r.len: top(L - u))
             face(m, r, lambda u: -1.6, lambda u: float(tt(u)) - .12, rng, "ashlar", o, .02, size=(.3, .4))
         r = Run([[*p[0], 0, 0], [*p[1], 0, 0]])
-        coping(m, r, top, rng, .50, .16, .25, "Stone_Step", color=(.4, .3, .4, 0))
+        # The heavy wharf caps retain their original deeper breaks and collision.
+        coping(m, r, top, rng, .50, .16, .25, "Stone_Step", color=(.4, .3, .4, 0), big=(.02, .06))
         for x, zt in ((.2, 2.0), (5.2, .5)):
             pile(m, ax(x, side * (w + .62), 0), -2.0, zt + .85, .16, rng, rope_at=zt + .45)
     st.tint(m, 0, weather(True, .3, 71))
+    path = np.array([ax(x, 0, 0)[:2] for x in (-.3, HAUL["run"] + 1.)]) * [1, -1] + frame.CENTRE
+    patina.finish(m, frame.load_city(), (path, w, False))
     save(m.name, "Quays", m, collision="complex")
     return m.name
 

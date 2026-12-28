@@ -1004,3 +1004,7 @@ Python `3.12.3` / fontTools `4.69.1` inspection confirmed static fonts (no `fvar
 | `MurimDisplay-LICENSE.txt` | Copyright 2020 The Kaisei Project Authors | `6c5445d4febbf6d84025b874a85c51e7e4bfa7495279eccdb4c317a6de857b46` |
 
 `Build/Notices/ThirdPartyNotices/Murim{Body,Display}-OFL-1.1.txt` are byte copies of those sidecars. `Build/Notices/NOTICES.txt` combines both complete texts (LF line endings) with UE 5.8's `NOTICES.txt` credit and `Freetype2.14.1_License.TXT` from `Engine/Source/ThirdParty/Licenses/`. `ARCH-001` stages the notices for players; `ARCH-007` verifies the final Win64 Shipping ZIP with `T-TOOL-06`. Source checks do not certify that ZIP.
+
+## Shuangjin · Working surfaces
+
+The [working study](../docs/reviews/shuangjin-working-surfaces/README.md) extends ART-034 through ART-042 with original procedural models, material recipes and weather responses in [the city tools](../tools/shuangjin/). Its [185 mesh sources](../docs/reviews/shuangjin-working-surfaces/meshes.tsv) and [113 texture sources](../docs/reviews/shuangjin-working-surfaces/textures.tsv) use the existing survey and project assets under the same terms. The approved reference images guided visual review only. The Unreal packages still represent the starting city.

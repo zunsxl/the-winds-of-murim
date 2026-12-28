@@ -100,12 +100,14 @@ def distance_field_scale(row):
 
     A 15 m house then resolves about 11 cm, enough for a 20 cm wall. Bridges and long retaining walls take 1.01
     so their large spans keep the 256-voxel cap for Lumen/DFAO indirect-lighting accuracy. Meshes excluded from
-    distance-field indirect lighting (Vista, small plants <= 3 m, small wares <= 0.7 m) skip SDF generation.
+    distance-field indirect lighting (Vista, small plants <= 3 m, small wares <= 0.7 m) skip SDF generation. So does
+    grass of any size: a field this coarse makes a solid lump of it, and in rain and snow the lump and the soil below
+    turned black.
     """
     size = max(b - a for a, b in zip(row["min"], row["max"]))
     if row["group"] == "Vista":
         return 0.0
-    if row["group"] == "Plants" and size <= 3.0:
+    if row["group"] == "Plants" and (size <= 3.0 or set(row["slots"]) == {"Grass_Blade"}):
         return 0.0
     if size <= 0.7:
         return 0.0

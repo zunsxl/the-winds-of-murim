@@ -6,6 +6,10 @@ import sys
 import unittest
 from unittest.mock import Mock, patch
 
+import numpy as np
+
+from tools.shuangjin.surface.test_rain import HLSL, run, translate
+
 
 class Node:
     def __init__(self, **values):
@@ -19,6 +23,10 @@ class Node:
 
 
 class Sample(Node):
+    pass
+
+
+class Texture(Node):
     pass
 
 
@@ -36,7 +44,8 @@ class WeatherTests(unittest.TestCase):
         spec = importlib.util.spec_from_file_location("particles", here / "particles.py")
         p = self.particles = importlib.util.module_from_spec(spec)
         ue = Mock(MaterialExpressionTextureSample=Sample, MaterialExpressionCustom=Custom,
-                  MaterialExpressionScalarParameter=Scalar, CustomInput=Node, CustomOutput=Node)
+                  MaterialExpressionScalarParameter=Scalar, MaterialExpressionTextureObject=Texture,
+                  CustomInput=Node, CustomOutput=Node)
         for kind in ("TextureCoordinate", "ParticleRandom", "ParticleRelativeTime", "PixelDepth", "SceneDepth", "DepthFade"):
             setattr(ue, "MaterialExpression" + kind, type(kind, (Node,), {}))
         self.enterContext(patch.dict(sys.modules, {"unreal": ue}))
@@ -52,6 +61,8 @@ class WeatherTests(unittest.TestCase):
                          Custom(description="Shuangjin exposure", code="DryMask.gb")]
         self.nodes = copy.deepcopy(self.original)
         tap, uv, exposure = self.nodes
+        self.place = Node()
+        uv.values["upstream"] = [self.place]
         tap.values["upstream"] = [uv]
         exposure.values["upstream"] = [tap]
         self.gate = Scalar(parameter_name="UseRainMPC")
@@ -155,7 +166,7 @@ class WeatherTests(unittest.TestCase):
         self.assertIs(p.weather_material(), self.master)
         p.assets.duplicate_asset.assert_called_once_with(
             p.MOTION + "M_SJ_WeatherSprites", p.FALLBACKS + "/M_CityWeatherSprites")
-        p.load.assert_called_once_with("/Game/Shuangjin/Textures/T_SJ_Shelter")
+        self.assertEqual({call.args for call in p.load.call_args_list}, {("/Game/Shuangjin/Textures/T_SJ_Shelter",)})
         tap, uv, exposure = self.nodes[:3]
         self.assertIs(tap.values["texture"], self.roof)
         self.assertIn("P.xy / 60000.0 + .5", uv.values["code"])
@@ -165,7 +176,7 @@ class WeatherTests(unittest.TestCase):
         self.assertEqual(self.original[2].values["code"], "DryMask.gb")
         p.save.assert_called_once_with(self.master)
         p.exists.return_value = True
-        p.load.side_effect = [self.roof, self.master]
+        p.load.side_effect = lambda path: self.master if path.endswith("M_CityWeatherSprites") else self.roof
         p.weather_material()
         p.edit.recompile_material.assert_called_once_with(self.master)
         p.save.assert_called_once_with(self.master)
@@ -189,9 +200,15 @@ class WeatherTests(unittest.TestCase):
         self.assertEqual(self.outputs[self.emission], (glint, "DropLight"))
         pins = glint.values["connections"]
         self.assertEqual([call.args[1] for call in p.edit.create_material_expression.call_args_list],
-                         [p.ue.MaterialExpressionSceneDepth, p.ue.MaterialExpressionCustom])
+                         [p.ue.MaterialExpressionSceneDepth, p.ue.MaterialExpressionCustom, Texture, Custom])
         self.assertEqual(tuple(pins), ("SourceAlpha", "SourceLight", "UseRain", "StripUV", "DropSeed", "DropAge",
-                                       "DropZ", "BackdropZ"))
+                                       "DropZ", "BackdropZ", "Eave"))
+        eave = pins["Eave"][0]
+        self.assertEqual(eave.values["description"], p.EAVE_NODE)
+        self.assertIs(eave.values["connections"]["P"][0], self.place)
+        self.assertIs(eave.values["connections"]["Roof"][0].values["texture"], self.roof)
+        self.assertIn("/ 60000.0 + 0.5", eave.values["code"])
+        self.assertNotIn("SPAN", eave.values["code"])
         self.assertEqual(pins["SourceAlpha"], (self.alpha, ""))
         self.assertEqual(pins["SourceLight"], (self.light, "RGB"))
         self.assertEqual(pins["UseRain"], (self.gate, ""))
@@ -204,8 +221,69 @@ class WeatherTests(unittest.TestCase):
         self.assertIn("return SourceAlpha * body;", code)
         self.assertNotIn("Time", code)
         self.assertIn("float gap = max(BackdropZ - DropZ, 0.0);", code)
-        self.assertIn("smoothstep(1800.0, 7200.0, gap)", code)
+        self.assertIn("smoothstep(1200.0, 5200.0, gap)", code)
         p.ue.MurimVfxBuilderLibrary.build_weather_niagara_system.assert_not_called()
+
+    def test_a_large_drop_shows_before_a_dark_wall_and_not_across_the_sky(self):
+        # Execute the installed expression from the choice of the large drops on, after the existing fall, flash and roof mask.
+        code = self.particles.RAIN_CODE
+        tail = translate(code[code.index("float heavy"):code.index("return SourceAlpha * body;")], False, False)
+
+        def drop(source, gap, core=1., flash=1., eave=0., seed=.02, away=1500.):
+            v = dict(HLSL, pow=np.power, step=lambda edge, x: float(x >= edge), SourceAlpha=source,
+                     BackdropZ=away + gap, DropZ=away, core=core, flash=flash,
+                     Eave=eave, DropSeed=seed, DropLight=1., body=1.)
+            run(tail, v)
+            return v["SourceAlpha"]*v["body"], v["DropLight"]
+
+        small = .5                                                         # frac(.5*5.37 + .11) is above the choice
+        for gap in (0., 200., 1800., 18000.):
+            self.assertEqual(drop(0., gap)[0], 0.)                         # clipped under a roof
+            self.assertLessEqual(drop(1., gap)[0], 1.)
+        self.assertGreater(drop(.15, 200)[0], 2*.15)
+        self.assertLess(drop(.15, 200, seed=small)[0], .3*drop(.15, 200)[0])
+        self.assertGreater(drop(.15, 200)[0], drop(.15, 200, core=0.)[0])
+        self.assertGreater(drop(.15, 200)[0], drop(.15, 1800)[0])
+        self.assertGreater(drop(.15, 1800)[0], drop(.15, 3000)[0])
+        self.assertLess(drop(.15, 18000)[0], .01)                          # sky
+        self.assertLess(drop(.15, 200, away=400.)[0], .6*drop(.15, 200)[0])   # no needle across the lens
+        self.assertGreater(drop(.15, 200, eave=1., seed=small)[0], drop(.15, 200)[0])
+        self.assertGreater(drop(.15, 200)[1], drop(.15, 200, flash=0.)[1])
+        self.assertGreater(drop(.15, 200, flash=0., eave=1.)[1], drop(.15, 200, flash=0.)[1])
+        self.assertLessEqual(drop(.15, 200, eave=1.)[1], .56 + 1e-9)       # night: the drop's own light is fixed
+
+        chosen = np.mean([drop(.15, 200, seed=s)[0] > .2 for s in np.linspace(0., 1., 2000, endpoint=False)])
+        self.assertAlmostEqual(chosen, 1/3, delta=.06)
+
+    def test_a_graph_without_the_eave_line_gains_it_once(self):
+        p = self.particles
+        p.weather_material()
+        glint = self.outputs[self.opacity][0]
+        links = glint.values["connections"]
+        eave = links.pop("Eave")[0]
+        glint.values["inputs"] = glint.values["inputs"][:-1]
+        glint.values["code"] = "old recipe"
+        for node in (eave, eave.values["connections"]["Roof"][0]):
+            self.nodes.remove(node)
+        kept, count = dict(links), len(self.nodes)
+        p.weather_material()
+        self.assertEqual({k: v for k, v in links.items() if k != "Eave"}, kept)
+        self.assertEqual(glint.values["code"], p.RAIN_CODE)
+        self.assertEqual(len(self.nodes), count + 2)
+        p.weather_material()
+        self.assertEqual(len(self.nodes), count + 2)
+
+    def test_a_broken_eave_line_is_not_saved(self):
+        p = self.particles
+        p.weather_material()
+        p.save.reset_mock()
+        eave = self.outputs[self.opacity][0].values["connections"]["Eave"][0]
+        heights = eave.values["connections"]["Roof"][0]
+        for node, change in ((eave, dict(code="return 1.0;")), (eave, dict(inputs=[])), (heights, dict(texture=Mock()))):
+            with self.subTest(change=tuple(change)), patch.dict(node.values, change):
+                with self.assertRaisesRegex(RuntimeError, "eave inputs"):
+                    p.weather_material()
+        p.save.assert_not_called()
 
     def test_old_or_damaged_graph_cannot_be_saved_again(self):
         p = self.particles

@@ -92,7 +92,7 @@ def _fast_png_save(orig_save):
 
 
 class TestSetsTimber(unittest.TestCase):
-    def test_all_timber_generators_and_split_edges(self) -> None:
+    def test_all_timber_generators_and_checking(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             out_dir = Path(td)
             buf = io.StringIO()
@@ -107,11 +107,12 @@ class TestSetsTimber(unittest.TestCase):
                     _verify_triplet(self, out_dir, slot, 32)
 
             tile = tex.Tile("EdgeCheck", 32, (1.0, 1.0))
-            crack = tile.cracks(3, (0.2, 0.4), (0.01, 0.02))
-            edges = sets_timber.split_edges(crack, tile)
-            self.assertEqual(edges.shape, (32, 32))
-            self.assertGreaterEqual(float(edges.min()), 0.0)
-            self.assertLessEqual(float(edges.max()), 1.0)
+            lines, shoulders = sets_timber.checking(tile, sets_timber.grain(tile, 6, 1), 3)
+            for field in (lines, shoulders):
+                self.assertEqual(field.shape, (32, 32))
+                self.assertGreaterEqual(float(field.min()), -1e-5)  # the blur runs through an FFT
+                self.assertLessEqual(float(field.max()), 1.0 + 1e-5)
+            self.assertLessEqual(float(shoulders.max()), float(lines.max()))
 
 
 class TestSetsGround(unittest.TestCase):

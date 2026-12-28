@@ -357,7 +357,7 @@ def platform_steps(m, edge, outward, width, height, going=.3):
                    for u, z in ((foot, base), (x, base), (x, top))])
 
 
-def stone_steps(m, foot, direction, width, n, rise, going, base=0.0, mat="Stone_Step", cheeks=.38, color=(.1, .1, .08, 0), hull=True, landing=0.0):
+def stone_steps(m, foot, direction, width, n, rise, going, base=0.0, mat="Stone_Step", cheeks=.38, color=(.1, .1, .08, 0), hull=True, landing=0.0, block=None):
     """Solid public steps. foot = centre of the lowest riser at ground level. The nth riser reaches the landing."""
     from tools.shuangjin.arch.joinery import MAX_RISE
     if not 0 < rise <= MAX_RISE + 1e-9:
@@ -366,6 +366,7 @@ def stone_steps(m, foot, direction, width, n, rise, going, base=0.0, mat="Stone_
     s = np.array([-d[1], d[0], 0])
     up = np.array([0, 0, 1.0])
     yaw = math.degrees(math.atan2(d[1], d[0]))
+    block = block or m.box
     r = m.rng
     run = (n - 1) * going
     for k in range(1, n + (1 if landing else 0)):
@@ -379,7 +380,7 @@ def stone_steps(m, foot, direction, width, n, rise, going, base=0.0, mat="Stone_
             centre = abs(u + w / 2) / half
             c = f + d * ((k - 1) * going + depth / 2 - .02) + s * (u + w / 2) + up * (z - rise / 2 - .05 + r.uniform(-.003, .003))
             g = .55 * max(0, 1 - centre) + .1
-            m.box(c, (depth + .02, w - .006, rise + .1), mat, yaw + r.uniform(-.15, .15), .02, np.clip(np.asarray(color) + (r.uniform(0, .1), g, 0, 0), 0, 1), (0, 1, 0))
+            block(c, (depth + .02, w - .006, rise + .1), mat, yaw + r.uniform(-.15, .15), .02, np.clip(np.asarray(color) + (r.uniform(0, .1), g, 0, 0), 0, 1), (0, 1, 0))
             u += w
         if base:
             m.box(f + d * ((k - 1) * going + depth / 2 + .08) + up * ((z - rise + base) / 2 - .05), (depth, width - .04, max(.05, z - rise - base)), "Stone_Ashlar", yaw, 0, (.5, 0, .3, 0))

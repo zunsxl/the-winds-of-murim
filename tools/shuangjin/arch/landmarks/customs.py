@@ -8,7 +8,7 @@ import math
 import numpy as np
 
 from tools.shuangjin.arch import joinery as jn, roofs
-from tools.shuangjin.arch.landmarks import kit
+from tools.shuangjin.arch.landmarks import freight, kit
 from tools.shuangjin.arch.landmarks.base import Landmark
 from tools.shuangjin.arch.landmarks.teahouse import slope_rail
 
@@ -168,9 +168,10 @@ def build() -> Landmark:
     for x in (-2, 2):
         kit.square_post(n, x, 4.9, 0, Z2 - .58, .26, shoe=.2, color=IN)
     # stair in the ledger return, along the north wall
-    jn.stair(n, (turn - 13.64) / 2, foot_y, 0, lz, 0, w=turn + 13.64, going=going, rise=rise)
+    stair_joints = []
+    jn.stair(n, (turn - 13.64) / 2, foot_y, 0, lz, 0, w=turn + 13.64, going=going, rise=rise, joints=stair_joints)
     kit.planks(n, -13.7, turn, edge - .02, 7.12, lz, "x", "Timber_Worn", .24, color=(.06, .4, 0, 1))
-    jn.stair(n, turn, (edge + 7.12) / 2, lz, Z2, -90, w=7.12 - edge, going=going, rise=rise)
+    jn.stair(n, turn, (edge + 7.12) / 2, lz, Z2, -90, w=7.12 - edge, going=going, rise=rise, joints=stair_joints)
     n.box(((turn + head) / 2, edge + .05, lz / 2), (head - turn - .1, .04, lz), "Timber_Dark", 0, 0, (.25, .1, 0, 1))      # boarded in below the string
     n.box((turn + .02, (edge + 7.12) / 2, lz / 2 - .03), (.04, 7.08 - edge, lz - .06), "Timber_Dark", 0, 0, (.35, .1, 0, 1))
     n.hull_box(((turn + head) / 2, edge + .05, lz / 2), (head - turn, .06, lz))
@@ -225,6 +226,7 @@ def build() -> Landmark:
     kit.finish(m, dry, base=g, seed=31, damp=.4, moss=.45, age=1.1, loss=.7, traffic=ways[:1])
     kit.finish(t, dry, base=-9, seed=32)
     kit.finish(n, [(-30, 30, -30, 30, 30)], base=-6, seed=33, traffic=ways, age=.8)
+    freight.finish(n, stair_joints)
     kit.finish(f, [(-30, 30, -30, 30, 30)], base=-6, seed=34)
 
     WD = "window"
