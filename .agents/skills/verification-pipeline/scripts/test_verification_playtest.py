@@ -10,6 +10,7 @@ import contextlib
 import importlib.util
 import io
 import json
+import os
 import subprocess
 import tempfile
 import time
@@ -449,7 +450,7 @@ class PlayTests(TempCase):
                 ["Source/MurimCore/Private/MurimHeroLocomotionModel.cpp"], quick=True,
             )
         self.assertEqual((result["status"], called), ("played", ["build", "engine_tests"]))
-        self.assertIn("Murim.Core.Hero", filters[0])
+        self.assertIn("MurimCore.Hero", filters[0].split("+"))
         self.assertEqual([f["check"] for f in result["findings"]], ["PT-TEST"])
         self.assertTrue(result.get("fastFailed"))
         self.assertTrue(result.get("visualStepsSkipped"))
@@ -666,7 +667,16 @@ class CheckoutTests(TempCase):
         beat = self.tmp / "beat.txt"
         child = f"import time, pathlib\nwhile True:\n    pathlib.Path({str(beat)!r}).write_text(str(time.time())); time.sleep(0.05)"
         parent = f"import subprocess, sys; subprocess.run([sys.executable, '-c', {child!r}])"
-        with self.assertRaises(vp.TimeUp):
+        real_wait = subprocess.Popen.wait
+
+        def wait_once_beating(proc: subprocess.Popen[bytes], timeout: float | None = None) -> int:
+            """Start the time limit only when the grandchild runs, however slowly a busy machine starts it."""
+            give_up = time.monotonic() + 60
+            while not beat.exists() and proc.poll() is None and time.monotonic() < give_up:
+                time.sleep(0.02)
+            return real_wait(proc, timeout)
+
+        with mock.patch.object(subprocess.Popen, "wait", wait_once_beating), self.assertRaises(vp.TimeUp):
             vp.run_logged([sys.executable, "-c", parent], self.tmp, self.tmp / "log.txt", vp.Clock(0.03))
         self.assertTrue(beat.exists())
         time.sleep(0.2)
@@ -722,10 +732,13 @@ class CheckoutTests(TempCase):
         self.assertEqual(vp.read_env(fresh / ".env.local").get("TWOM_UE_DDC_DIR"), ddc_dir.as_posix())
         self.assertNotIn("TWOM_UE_DDC_DIR", env_file.read_text(encoding="utf-8"))
 
-        code, out = vp.run_logged(
-            [sys.executable, "-c", "import os; print(os.environ.get('UE-LocalDataCachePath', ''))"],
-            fresh, self.tmp / "ddc.log", vp.Clock(1),
-        )
+        # A cache path set on the host wins over .env.local, so this check runs without one.
+        host_env = {key: value for key, value in os.environ.items() if key.upper() != "UE-LOCALDATACACHEPATH"}
+        with mock.patch.dict(os.environ, host_env, clear=True):
+            code, out = vp.run_logged(
+                [sys.executable, "-c", "import os; print(os.environ.get('UE-LocalDataCachePath', ''))"],
+                fresh, self.tmp / "ddc.log", vp.Clock(1),
+            )
         self.assertEqual(code, 0)
         self.assertEqual(Path(out.strip()), ddc_dir)
 

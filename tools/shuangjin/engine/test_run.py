@@ -10,7 +10,12 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from tools.shuangjin.engine import capture, run
+ENGINE = Path(__file__).resolve().parent
+# unittest discovery puts this folder on the path, where tests.py hides the repository's `tests` namespace package.
+with patch.object(sys, "path", [str(ENGINE.parents[2]), *(p for p in sys.path if Path(p).resolve() != ENGINE)]):
+    from tests.playtest.hardened import provenance
+sys.modules.pop("tests", None)  # discovery of the whole folder imports tests.py under this name
+from tools.shuangjin.engine import capture, run  # noqa: E402
 
 MESH = "Content/Shuangjin/Meshes/Houses/SM_House_D1_01.uasset"
 SHELTER = "Content/Shuangjin/Textures/T_SJ_Shelter.uasset"
@@ -238,6 +243,26 @@ class AssetHashCacheTests(unittest.TestCase):
         os.utime(small, ns=(st.st_atime_ns, st.st_mtime_ns))
         h_b = run.cached_file_sha256(self.root, [small], cache_file)["Content/Data/Crossings/Small.json"]
         self.assertNotEqual(h_a, h_b)
+
+    def test_the_detail_sublevel_is_part_of_the_city_inputs_and_of_their_provenance_mirror(self):
+        self.write("Content/Maps/L_ShuangjinCrossings.umap", b"M" * 2048)
+        self.write("TheWindsOfMurim.uproject", b"{}\n")
+        self.write("Config/DefaultEngine.ini", b"[Engine]\nKey=1\n")
+        detail = self.root / "Content/Maps/L_ShuangjinCrossings_Detail.umap"
+        with patch.object(capture, "ROOT", self.root):
+            seen = []
+            for content in (None, b"D" * 2048, b"E" * 2049):
+                if content:
+                    detail.write_bytes(content)
+                facts = capture.city_inputs()
+                self.assertEqual(facts, provenance.compute_content_digests(self.root))
+                seen.append(facts)
+            self.assertEqual(len({facts["cityInputsSha256"] for facts in seen}), 3)
+            self.assertEqual(len({facts["mapSha256"] for facts in seen}), 1)
+            detail.write_bytes(b"version https://git-lfs.github.com/spec/v1\noid sha256:00\nsize 2048\n")
+            with self.assertRaisesRegex(ValueError, "unresolved Git LFS pointer: .*_Detail.umap"):
+                capture.city_inputs()
+            self.assertIsNone(provenance.compute_content_digests(self.root))
 
 
 class CapturePrependScriptTests(unittest.TestCase):

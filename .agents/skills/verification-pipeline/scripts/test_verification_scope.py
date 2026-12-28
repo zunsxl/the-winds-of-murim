@@ -145,28 +145,33 @@ class ScopeClassifierTests(unittest.TestCase):
                 True, False, False, False,
             ),
             (
+                "Source/MurimCore/Private/MurimRng.cpp",
+                ("MurimCore.Rng", *scope_mod.TIME_WEATHER_WORLD_SUITES),
+                True, False, False, False,
+            ),
+            (
                 "Source/MurimCore/Private/MurimHeroLocomotionModel.cpp",
-                ("Murim.Core.Hero", "Murim.Runtime.Hero", "Murim.Runtime.HeroAnim", "Murim.Runtime.HeroCamera", "MurimGame.Runtime"),
+                ("MurimCore.Hero", "Murim.Runtime.Hero", "Murim.Runtime.HeroAnim", "Murim.Runtime.HeroCamera", "MurimGame.Runtime"),
                 True, True, False, True,
             ),
             (
                 "Content/Data/HeroCamera.json",
-                ("Murim.Core.HeroCamera", "Murim.Runtime.HeroCamera", "MurimGame.Runtime.Hero"),
+                ("MurimCore.HeroCamera", "Murim.Runtime.HeroCamera", "MurimGame.Runtime.Hero"),
                 False, True, False, False,
             ),
             (
                 "Content/Data/HeroAnimation.json",
-                ("Murim.Core.Hero", "Murim.Runtime.HeroAnim"),
+                ("MurimCore.Hero", "Murim.Runtime.HeroAnim"),
                 False, True, False, False,
             ),
             (
                 "Source/MurimGame/Private/Hero/MurimHeroAnimCore.cpp",
-                ("Murim.Core.Hero", "Murim.Runtime.HeroAnim"),
+                ("MurimCore.Hero", "Murim.Runtime.HeroAnim"),
                 True, True, False, False,
             ),
             (
                 "Source/MurimGame/Private/Hero/MurimHeroAnimInstance.cpp",
-                ("Murim.Core.Hero", "Murim.Runtime.Hero", "Murim.Runtime.HeroAnim", "Murim.Runtime.HeroCamera"),
+                ("MurimCore.Hero", "Murim.Runtime.Hero", "Murim.Runtime.HeroAnim", "Murim.Runtime.HeroCamera"),
                 True, True, False, True,
             ),
             (
