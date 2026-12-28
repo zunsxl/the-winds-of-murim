@@ -11,6 +11,7 @@ import import_hero_animations as clips
 
 NAMES = {"Walk", "Jog", "Sprint", "StairUpWalk", "StairDownWalk", "StairUpJog", "StairDownJog", "StairUpSprint", "StairDownSprint",
          "Idle", "IdleShift", "JogStart", "SprintStart", "JogStopL", "JogStopR", "SprintStopL", "SprintStopR", "PivotL", "PivotR",
+         "JogStopAirL", "JogStopAirR", "JogPivotL", "JogPivotR",
          "TurnL90", "TurnR90", "TurnL180", "TurnR180", "JumpRise", "JumpRiseStand", "Fall", "Land"}
 GAITS = {"Walk": (140., 1.9), "Jog": (380., 3.), "Sprint": (590., 3.75)}
 

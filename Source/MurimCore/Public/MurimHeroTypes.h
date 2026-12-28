@@ -55,7 +55,7 @@ struct MURIMCORE_API FMurimHeroMovementConfig
 
 	double PivotMinAngleDeg = 120.0; // A larger change of direction plants and drives the other way
 	double SprintReverseSec = 0.65;
-	double WalkTurnDegPerSec = 540.0;
+	double WalkTurnDegPerSec = 260.0; // Half a turn in two or three steps
 	double JogTurnDegPerSec = 480.0;
 	double SprintTurnDegPerSec = 300.0;
 	double TorsoLeadSec = 0.10; // How far the torso runs ahead of the legs in a turn
@@ -169,6 +169,7 @@ struct MURIMCORE_API FMurimHeroMotion
 	double FacingYawDeg = 0.0; // Pelvis and legs
 	double TorsoYawDeg = 0.0;  // World yaw. Leads FacingYawDeg into a turn
 	double PivotFromYawDeg = 0.0;
+	double PivotTurnSign = 0.0; // +1 for right, -1 for left, 0 outside a pivot. The torso may still be unwinding.
 
 	/** 0 to 1 over a full stride, which is two steps. The left foot strikes at 0, the right at 0.5. Driven by distance.
 	 */

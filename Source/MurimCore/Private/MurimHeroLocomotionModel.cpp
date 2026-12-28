@@ -11,7 +11,7 @@ constexpr double DegToRad = 0.017453292519943295;
 
 constexpr double RestTurnDegPerSec = 720.0; // On the spot, before the body has any speed to carry round
 constexpr double HipsAsideDeg = 45.0; // Hips turned further than this from the way have to plant before they drive
-constexpr double TurnSliceSec = 1.0 / 120.0; // Finest step while the turn rate changes with the speed
+constexpr double TurnSliceSec = 1.0 / 120.0; // Finest step while heading or stride changes with speed
 constexpr int32 MaxSlices = 48;
 constexpr double MaxHipsDegPerSec = 1200.0;  // Nothing turns the hips faster than this
 constexpr double MaxStridesPerSec = 6.0;     // or moves the feet faster than this
@@ -23,6 +23,11 @@ constexpr double PivotCancelDeg = 75.0;     // The player has gone back to the o
 constexpr double PivotFaceBrakeShare = 0.5; // The hips start round this far into the braking
 constexpr double PivotFaceDriveShare = 0.3; // and are round this far into the drive
 constexpr double SameSpeedCmPerSec = 2.0;
+constexpr double SlowsInTurn = 0.4;  // Share of a walk's pace that a sharp turn costs for a moment
+constexpr double EasyTurnDeg = 30.0; // Left to turn. Up to here she keeps her pace
+constexpr double SharpTurnDeg = 90.0;
+constexpr double SlowsForTurnPerSec = 3.0;
+constexpr double LeavesTurnPerSec = 2.0;
 constexpr double SameTreadShare = 0.08; // Smaller changes of a measured tread are noise
 constexpr double ShortHopSec = 0.08;    // Leaving the ground for less than this needs no landing
 constexpr double HeldShare = 0.4;       // Below this share of the wanted speed the way is blocked
@@ -306,6 +311,7 @@ void FMurimHeroLocomotionModel::LeaveGround(bool bJumped)
 	if (Drive != EDrive::Air)
 	{
 		const FMurimVec2 Direction = DirectionOf(TravelYawDeg);
+		EndWalkTurn();
 		AirVelocity = FMurimVec2{Direction.X * SpeedCmPerSec, Direction.Y * SpeedCmPerSec};
 		TakeOffSpeed = SpeedCmPerSec;
 		if (!bJumped)
@@ -426,6 +432,7 @@ void FMurimHeroLocomotionModel::DecideDrive()
 
 void FMurimHeroLocomotionModel::BeginStart(double TargetSpeed)
 {
+	EndWalkTurn();
 	bSettling = false;
 	if (SpeedCmPerSec < 1.0)
 	{
@@ -442,6 +449,7 @@ void FMurimHeroLocomotionModel::BeginStart(double TargetSpeed)
 
 void FMurimHeroLocomotionModel::Retarget(double TargetSpeed)
 {
+	EndWalkTurn();
 	const bool bDriving = Drive == EDrive::Start || Drive == EDrive::Pivot;
 	if (!bDriving)
 	{
@@ -462,6 +470,7 @@ void FMurimHeroLocomotionModel::Retarget(double TargetSpeed)
 
 void FMurimHeroLocomotionModel::BeginStop()
 {
+	EndWalkTurn();
 	if (SpeedCmPerSec <= 1.0e-6)
 	{
 		Drive = EDrive::Rest;
@@ -477,6 +486,7 @@ void FMurimHeroLocomotionModel::BeginStop()
 
 void FMurimHeroLocomotionModel::BeginPivot()
 {
+	EndWalkTurn();
 	const double TurnDeg = MurimCoreMath::ShortestAngleDeltaDeg(FacingYawDeg, WantedYawDeg);
 	const double FullHold = FMath::Max(0.0, Config.SprintReverseSec - Config.SprintStopSec - Config.SprintStartSec);
 	const double RestHold = FMath::Max(FullHold, RestPivotSecPerTurn * FMath::Abs(TurnDeg) / 180.0);
@@ -562,10 +572,13 @@ void FMurimHeroLocomotionModel::StepGround(double DeltaSeconds)
 /** Splits a step where the speed or the direction changes its rule, so the result does not depend on the step. */
 double FMurimHeroLocomotionModel::SliceSeconds(double RemainingSec) const
 {
-	double Seconds = RemainingSec;
-	if (Ramp.GetRemainingSec() > TinySec)
+	// A changing step length and the point at which a pivot can be cancelled both depend on the slice.
+	const double RampLeft = Ramp.GetRemainingSec();
+	const bool bChangesPace = RampLeft > TinySec || TurnPace < 1.0 || Drive == EDrive::Pivot;
+	double Seconds = bChangesPace ? FMath::Min(RemainingSec, TurnSliceSec) : RemainingSec;
+	if (RampLeft > TinySec)
 	{
-		Seconds = FMath::Min(Seconds, Ramp.GetRemainingSec());
+		Seconds = FMath::Min(Seconds, RampLeft);
 	}
 	if (Drive == EDrive::Pivot && !Pivot.bDriving)
 	{
@@ -579,15 +592,45 @@ double FMurimHeroLocomotionModel::SliceSeconds(double RemainingSec) const
 		if (TurnSec > 1.0e-6)
 		{
 			Seconds = FMath::Min(Seconds, TurnSec);
-			Seconds = Ramp.GetRemainingSec() > TinySec ? FMath::Min(Seconds, TurnSliceSec) : Seconds;
+			Seconds = TurnsAtAWalk() ? FMath::Min(Seconds, TurnSliceSec) : Seconds;
 		}
 	}
 	return Seconds;
 }
 
+bool FMurimHeroLocomotionModel::TurnsAtAWalk() const
+{
+	// Steady also covers the ease from a jog or sprint. Never brake a second time on top of that ramp.
+	return bWantsMove && Drive == EDrive::Steady && WantedGait == EMurimHeroGait::Walk && !bStairs &&
+	       Ramp.GetRemainingSec() <= TinySec;
+}
+
+/** A new drive starts at the speed she actually had. Carrying the multiplier would also scale the new ramp. */
+void FMurimHeroLocomotionModel::EndWalkTurn()
+{
+	SpeedCmPerSec *= TurnPace;
+	TurnPace = 1.0;
+}
+
+/** Nobody walks round a sharp corner at full pace. The turn itself starts at once, only the way ahead gets shorter. */
+void FMurimHeroLocomotionModel::StepTurnPace(double DeltaSeconds)
+{
+	double Wanted = 1.0;
+	if (TurnsAtAWalk())
+	{
+		const double LeftDeg = FMath::Abs(MurimCoreMath::ShortestAngleDeltaDeg(TravelYawDeg, WantedYawDeg));
+		Wanted -= SlowsInTurn * MurimCoreMath::Smoothstep01((LeftDeg - EasyTurnDeg) / (SharpTurnDeg - EasyTurnDeg));
+	}
+	const double PerSec = Wanted < TurnPace ? SlowsForTurnPerSec : LeavesTurnPerSec;
+	TurnPace = MurimCoreMath::MoveTowards(TurnPace, Wanted, PerSec * DeltaSeconds);
+}
+
 void FMurimHeroLocomotionModel::Integrate(double DeltaSeconds)
 {
-	const double Distance = Ramp.DistanceTo(Ramp.ElapsedSec + DeltaSeconds) - Ramp.DistanceTo(Ramp.ElapsedSec);
+	const double ByRamp = Ramp.DistanceTo(Ramp.ElapsedSec + DeltaSeconds) - Ramp.DistanceTo(Ramp.ElapsedSec);
+	const double PaceBefore = TurnPace;
+	StepTurnPace(DeltaSeconds);
+	const double Distance = ByRamp * 0.5 * (PaceBefore + TurnPace);
 	const double FromYaw = TravelYawDeg;
 	TurnLegs(DeltaSeconds);
 	const double Turned = MurimCoreMath::ShortestAngleDeltaDeg(FromYaw, TravelYawDeg);
@@ -595,7 +638,7 @@ void FMurimHeroLocomotionModel::Integrate(double DeltaSeconds)
 	const double Chord = Distance * ChordShare(Turned);
 	StepTravelCm.X += Along.X * Chord;
 	StepTravelCm.Y += Along.Y * Chord;
-	StepStride += bSettling ? Distance * SettlePerCm : StrideForDistance(Distance, Distance / DeltaSeconds);
+	StepStride += bSettling ? ByRamp * SettlePerCm : StrideForDistance(Distance, Distance / DeltaSeconds);
 
 	Ramp.ElapsedSec += DeltaSeconds;
 	SpeedCmPerSec = Ramp.GetSpeed();
@@ -614,9 +657,17 @@ void FMurimHeroLocomotionModel::FinishSlice()
 		SpeedCmPerSec = 0.0;
 		TravelYawDeg = FacingYawDeg;
 	}
-	else if (Drive == EDrive::Pivot && !Pivot.bDriving && Pivot.TimeSec >= Pivot.BrakeSec + Pivot.HoldSec - TinySec)
+	else if (Drive == EDrive::Pivot && !Pivot.bDriving)
 	{
-		BeginPivotDrive();
+		if (Pivot.TimeSec >= Pivot.BrakeSec + Pivot.HoldSec - TinySec)
+		{
+			BeginPivotDrive();
+		}
+		else
+		{
+			// A player who turned back while the hips were aside can drive again as soon as they are aligned.
+			AimPivot();
+		}
 	}
 	else if ((Drive == EDrive::Start || Drive == EDrive::Pivot) && bRampDone && Ramp.To > 0.0)
 	{
@@ -823,7 +874,7 @@ void FMurimHeroLocomotionModel::Publish(double DeltaSeconds)
 {
 	const bool bAir = Drive == EDrive::Air;
 	const bool bStill = !bAir && IsStanding();
-	const double Speed = bStill ? 0.0 : SpeedCmPerSec;
+	const double Speed = bStill ? 0.0 : bAir ? SpeedCmPerSec : SpeedCmPerSec * TurnPace;
 	const FMurimVec2 Direction = DirectionOf(TravelYawDeg);
 	const EMurimHeroPhase Phase = CurrentPhase();
 	Motion.PhaseTimeSec = Phase == Motion.Phase ? Motion.PhaseTimeSec + DeltaSeconds : 0.0;
@@ -837,6 +888,7 @@ void FMurimHeroLocomotionModel::Publish(double DeltaSeconds)
 	Motion.FacingYawDeg = FacingYawDeg;
 	Motion.TorsoYawDeg = NormalizeYaw(FacingYawDeg + TorsoLeadDeg);
 	Motion.PivotFromYawDeg = Drive == EDrive::Pivot ? Pivot.FromYawDeg : FacingYawDeg;
+	Motion.PivotTurnSign = Drive == EDrive::Pivot ? Pivot.TurnSign : 0.0;
 	Motion.AirTimeSec = bAir ? AirTimeSec : LastAirTimeSec;
 	Motion.LandSpeedCmPerSec = LandSpeedCmPerSec;
 	Motion.bJumpStarted = bJumpStarted;

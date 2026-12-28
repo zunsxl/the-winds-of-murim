@@ -13,6 +13,7 @@ import numpy as np
 # Blender armature space faces -Y with the left hand on +X.
 FROM_BLENDER = np.array([[0., -1., 0.], [1., 0., 0.], [0., 0., 1.]])
 SIDES = {"l": 1., "r": -1.}
+FLIP = np.diag([1., -1., 1.])
 
 
 def unit(v: np.ndarray) -> np.ndarray:
@@ -98,6 +99,13 @@ class Rig:
             else:
                 at[:, j] = at[:, p] + np.einsum("fij,j->fi", turn[:, p], self.head[j] - self.head[p])
         return at
+
+    def mirrored(self, turn: np.ndarray) -> np.ndarray:
+        """The same pose with left and right exchanged."""
+        if not hasattr(self, "_swap"):
+            other = {"_l": "_r", "_r": "_l"}
+            self._swap = [self.index[n[:-2] + other[n[-2:]]] if n[-2:] in other else i for i, n in enumerate(self.names)]
+        return FLIP @ turn[:, self._swap] @ FLIP
 
     def follow(self, turn: np.ndarray, *children: str) -> None:
         """Give each listed joint and everything under it its parent's rotation. Parents come first in the list."""

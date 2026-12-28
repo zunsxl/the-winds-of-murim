@@ -22,6 +22,8 @@ constexpr double GClosestShare = 0.70;      // How far that mass may bunch or sp
 constexpr double GWidestShare = 1.12;
 constexpr double GRootBendDeg = 22.0;
 constexpr double GTipBendDeg = 15.0;
+constexpr double GFaceLockRoomCm = 3.0;    // Clear the core of the 4.5 cm shoulder without a full second collision pass
+constexpr double GFaceLockResponse = 0.92; // Soften the first free sample after a shoulder releases the tip
 constexpr double GMostFoldDeg = 24.0;   // Of one joint beyond its comb. Sharper, and the locks show hooks
 constexpr double GMiddleFoldDeg = 22.4; // Half-way down a face lock, where a hard stop folds it the most
 constexpr int32 GMiddleJoint = 3;
@@ -702,7 +704,8 @@ void FMurimHeroHair::Substep(const FVector& Pull, double RestAlpha, double RestS
 			const FVector Moved = Point.AtCm - Point.LastCm;
 			Point.LastCm = Point.AtCm - Moved.GetClampedToMaxSize(GMaxSpeedCmPerSec * StepSec);
 			Point.EarlierOffCm = Point.OffCm;
-			Point.OffCm = Point.AtCm - FMath::Lerp(Point.OldRestCm, Point.RestCm, RestAlpha);
+			const FVector Off = Point.AtCm - FMath::Lerp(Point.OldRestCm, Point.RestCm, RestAlpha);
+			Point.OffCm = Chain.bBehind ? Off : FMath::Lerp(Point.EarlierOffCm, Off, GFaceLockResponse);
 		}
 	}
 }
@@ -754,6 +757,40 @@ void FMurimHeroHair::Turn(const FMurimHeroRig& Rig, const FChain& Chain, const T
 	}
 }
 
+/** A passing shoulder can catch the tip between simulation steps. Swing the last two links together so the
+ *  catch does not put a hook in the end. This only changes the pose shown this frame.
+ */
+void FMurimHeroHair::ClearShoulder(FChain& Chain) const
+{
+	if (Chain.bBehind || Chain.Points.Num() < 3)
+	{
+		return;
+	}
+	FPoint& Tip = Chain.Points.Last();
+	FPoint& Above = Chain.Points.Last(1);
+	for (int32 Slot = 0; Slot < Capsules.Num(); ++Slot)
+	{
+		const FCapsule& Capsule = Capsules[Slot];
+		if (!Capsule.bArm)
+		{
+			continue;
+		}
+		const FVector Off =
+		    Tip.ShownCm - NearestOnCapsule(Tip.ShownCm, Capsule.NewA, Capsule.NewDelta, Capsule.NewInvLengthSq);
+		const double Room = FMath::Min(Tip.Room[Slot], GFaceLockRoomCm);
+		if (Off.SizeSquared() < Room * Room)
+		{
+			const FVector& Pivot = Chain.Points.Last(2).ShownCm;
+			const FVector Reach = Tip.ShownCm - Pivot;
+			const FVector Across = FVector::VectorPlaneProject(Off, Reach.GetSafeNormal());
+			const FVector Lift = Across.GetSafeNormal(UE_SMALL_NUMBER, NewShoulders.Ahead) * (Room - Off.Size());
+			const FQuat Swing = FQuat::FindBetweenVectors(Reach, Reach + Lift);
+			Tip.ShownCm = Pivot + Swing.RotateVector(Reach);
+			Above.ShownCm = Pivot + Swing.RotateVector(Above.ShownCm - Pivot);
+		}
+	}
+}
+
 void FMurimHeroHair::Step(const FMurimHeroRig& Rig, const FMurimHeroHairInput& Input, const TArray<FTransform>& Local,
                           TArray<FTransform>& InOutComponent)
 {
@@ -787,10 +824,15 @@ void FMurimHeroHair::Step(const FMurimHeroRig& Rig, const FMurimHeroHairInput& I
 			{
 				Point.ShownCm = Point.RestCm + FMath::Lerp(Point.EarlierOffCm, Point.OffCm, Alpha);
 			}
-			const int32 Tip = Chain.Points.Num() - 1; // At least two joints and the free end
-			const FPoint& Above = Chain.Points[Tip - 1];
-			Chain.Points[Tip].ShownCm = Unfold(Chain.Points[Tip - 2].ShownCm, Above.ShownCm, Chain.Points[Tip].ShownCm,
-			                                   Above.MostBendRad + GPushedFoldRad);
+			ClearShoulder(Chain);
+			// Interpolation can add a corner anywhere along a lock during a sharp turn.
+			for (int32 Index = 2; Index < Chain.Points.Num(); ++Index)
+			{
+				const FPoint& Above = Chain.Points[Index - 1];
+				FPoint& Point = Chain.Points[Index];
+				Point.ShownCm = Unfold(Chain.Points[Index - 2].ShownCm, Above.ShownCm, Point.ShownCm,
+				                       Above.MostBendRad + GPushedFoldRad);
+			}
 		}
 	}
 	for (const FChain& Chain : Chains)
