@@ -1,6 +1,7 @@
 #include "Misc/AutomationTest.h"
 #include "MurimCoreMath.h"
 #include "MurimHeroLocomotionModel.h"
+#include <limits>
 
 #if WITH_DEV_AUTOMATION_TESTS && !UE_BUILD_SHIPPING
 
@@ -122,7 +123,7 @@ double AngleApart(double A, double B)
 } // namespace
 
 // T-CORE-21: Each gait holds its set speed within 3% and its step rate within 5% at 1/30, 1/60 and 1/120 s.
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroSpeedTest, "Murim.Core.Hero.T_CORE_21_SpeedAndRhythm",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroSpeedTest, "MurimCore.Hero.T_CORE_21_SpeedAndRhythm",
                                  GMurimHeroMoveTestFlags)
 bool FMurimHeroSpeedTest::RunTest(const FString& Parameters)
 {
@@ -161,7 +162,7 @@ bool FMurimHeroSpeedTest::RunTest(const FString& Parameters)
 }
 
 // T-CORE-21: A gait change eases over 0.3 s with no jump in speed, and sprinting never tires.
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroGaitChangeTest, "Murim.Core.Hero.T_CORE_21_GaitChangeEases",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroGaitChangeTest, "MurimCore.Hero.T_CORE_21_GaitChangeEases",
                                  GMurimHeroMoveTestFlags)
 bool FMurimHeroGaitChangeTest::RunTest(const FString& Parameters)
 {
@@ -195,7 +196,7 @@ bool FMurimHeroGaitChangeTest::RunTest(const FString& Parameters)
 }
 
 // T-CORE-22: Start, stop and reverse times are within 50 ms for every gait, over the distances in the baseline.
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroStartStopTest, "Murim.Core.Hero.T_CORE_22_StartStopReverse",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroStartStopTest, "MurimCore.Hero.T_CORE_22_StartStopReverse",
                                  GMurimHeroMoveTestFlags)
 bool FMurimHeroStartStopTest::RunTest(const FString& Parameters)
 {
@@ -257,7 +258,7 @@ bool FMurimHeroStartStopTest::RunTest(const FString& Parameters)
 }
 
 // T-CORE-23: The legs carry the velocity round. Only a planted pivot turns the hips against it, and then slowly.
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroTurnTest, "Murim.Core.Hero.T_CORE_23_TurnsWithoutGliding",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroTurnTest, "MurimCore.Hero.T_CORE_23_TurnsWithoutGliding",
                                  GMurimHeroMoveTestFlags)
 bool FMurimHeroTurnTest::RunTest(const FString& Parameters)
 {
@@ -312,7 +313,7 @@ bool FMurimHeroTurnTest::RunTest(const FString& Parameters)
 }
 
 // T-CORE-23: The torso moves on the first step after the key, before the legs have turned.
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroTorsoTest, "Murim.Core.Hero.T_CORE_23_TorsoLeads", GMurimHeroMoveTestFlags)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroTorsoTest, "MurimCore.Hero.T_CORE_23_TorsoLeads", GMurimHeroMoveTestFlags)
 bool FMurimHeroTorsoTest::RunTest(const FString& Parameters)
 {
 	for (const double Dt : TimeSteps)
@@ -333,7 +334,7 @@ bool FMurimHeroTorsoTest::RunTest(const FString& Parameters)
 }
 
 // T-CORE-23: A reversed key while starting, stopping or already pivoting always ends with the hero going that way.
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroReverseKeyTest, "Murim.Core.Hero.T_CORE_23_ReversedKeyIsNeverLost",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroReverseKeyTest, "MurimCore.Hero.T_CORE_23_ReversedKeyIsNeverLost",
                                  GMurimHeroMoveTestFlags)
 bool FMurimHeroReverseKeyTest::RunTest(const FString& Parameters)
 {
@@ -369,7 +370,7 @@ bool FMurimHeroReverseKeyTest::RunTest(const FString& Parameters)
 }
 
 // T-CORE-23: Whatever the player does and the world allows, nothing the body, camera or pose reads ever jumps.
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroRandomKeysTest, "Murim.Core.Hero.T_CORE_23_RandomKeysNeverMakeItJump",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroRandomKeysTest, "MurimCore.Hero.T_CORE_23_RandomKeysNeverMakeItJump",
                                  GMurimHeroMoveTestFlags)
 bool FMurimHeroRandomKeysTest::RunTest(const FString& Parameters)
 {
@@ -428,7 +429,7 @@ bool FMurimHeroRandomKeysTest::RunTest(const FString& Parameters)
 }
 
 // T-CORE-24: Jump height 55 cm and 0.67 s within 5%. Every press inside the early and late windows jumps. No lockout.
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroJumpTest, "Murim.Core.Hero.T_CORE_24_JumpAndItsWindows",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroJumpTest, "MurimCore.Hero.T_CORE_24_JumpAndItsWindows",
                                  GMurimHeroMoveTestFlags)
 bool FMurimHeroJumpTest::RunTest(const FString& Parameters)
 {
@@ -492,7 +493,7 @@ bool FMurimHeroJumpTest::RunTest(const FString& Parameters)
 }
 
 // T-CORE-24: A sprint carries through a jump. The air gives 5 m/s2 of steering and landing never slows the legs.
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroAirTest, "Murim.Core.Hero.T_CORE_24_SpeedCarriesThroughAJump",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroAirTest, "MurimCore.Hero.T_CORE_24_SpeedCarriesThroughAJump",
                                  GMurimHeroMoveTestFlags)
 bool FMurimHeroAirTest::RunTest(const FString& Parameters)
 {
@@ -535,7 +536,7 @@ bool FMurimHeroAirTest::RunTest(const FString& Parameters)
 
 // T-CORE-24: Telling the model of a landing at once changes when the motion says so, and nothing else: the same path,
 // the same jumps out of every early press, at every time step.
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroLandingFrameTest, "Murim.Core.Hero.T_CORE_24_LandingIsKnownInItsFrame",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroLandingFrameTest, "MurimCore.Hero.T_CORE_24_LandingIsKnownInItsFrame",
                                  GMurimHeroMoveTestFlags)
 bool FMurimHeroLandingFrameTest::RunTest(const FString& Parameters)
 {
@@ -585,7 +586,7 @@ bool FMurimHeroLandingFrameTest::RunTest(const FString& Parameters)
 }
 
 // T-CORE-25: On stairs the speed is treads per step x steps per second x tread depth, eased on and off, up and down.
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroStairsTest, "Murim.Core.Hero.T_CORE_25_StairSpeedAndStride",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroStairsTest, "MurimCore.Hero.T_CORE_25_StairSpeedAndStride",
                                  GMurimHeroMoveTestFlags)
 bool FMurimHeroStairsTest::RunTest(const FString& Parameters)
 {
@@ -644,7 +645,7 @@ bool FMurimHeroStairsTest::RunTest(const FString& Parameters)
 
 // T-CORE-26: The stride follows the ground really covered, and a stop or a pivot brakes on the strike of the named
 // foot.
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroStrideTest, "Murim.Core.Hero.T_CORE_26_StrideFollowsTheGround",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroStrideTest, "MurimCore.Hero.T_CORE_26_StrideFollowsTheGround",
                                  GMurimHeroMoveTestFlags)
 bool FMurimHeroStrideTest::RunTest(const FString& Parameters)
 {
@@ -692,7 +693,7 @@ bool FMurimHeroStrideTest::RunTest(const FString& Parameters)
 }
 
 // T-CORE-26: The same keys end in the same place at every time step.
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroTimeStepTest, "Murim.Core.Hero.T_CORE_26_SameWalkAtEveryTimeStep",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroTimeStepTest, "MurimCore.Hero.T_CORE_26_SameWalkAtEveryTimeStep",
                                  GMurimHeroMoveTestFlags)
 bool FMurimHeroTimeStepTest::RunTest(const FString& Parameters)
 {
@@ -721,7 +722,7 @@ bool FMurimHeroTimeStepTest::RunTest(const FString& Parameters)
 }
 
 // T-CORE-26: The walk toggle survives stairs, a jump and a reset. A wall stops the legs and lets go at once.
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroWalkToggleTest, "Murim.Core.Hero.T_CORE_26_WalkToggleResetAndWalls",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroWalkToggleTest, "MurimCore.Hero.T_CORE_26_WalkToggleResetAndWalls",
                                  GMurimHeroMoveTestFlags)
 bool FMurimHeroWalkToggleTest::RunTest(const FString& Parameters)
 {
@@ -769,6 +770,355 @@ bool FMurimHeroWalkToggleTest::RunTest(const FString& Parameters)
 		}
 		TestTrue(At(*FString::Printf(TEXT("T-CORE-26 off again in %.3f s"), Free), Dt), Free <= 0.45);
 	}
+	return !HasAnyErrors();
+}
+
+// T-CORE-26: Full contract & edge coverage for all 12 FMurimHeroLocomotionModel public methods and uncovered branches.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroContractsT26Test, "MurimCore.Hero.T_CORE_26_ContractsAndEdges",
+                                 GMurimHeroMoveTestFlags)
+bool FMurimHeroContractsT26Test::RunTest(const FString& Parameters)
+{
+	const double Nan = std::numeric_limits<double>::quiet_NaN();
+	const double Inf = std::numeric_limits<double>::infinity();
+	constexpr double Dt = 1.0 / 60.0;
+
+	// 1. Config ctor, Configure live update, GetConfig, GetJumpSpeedCmPerSec, GetGravityCmPerSec2 (incl. <0.05 guard)
+	FMurimHeroMovementConfig CustomCfg;
+	CustomCfg.WalkSpeedCmPerSec = 160.0;
+	CustomCfg.JumpHeightCm = 80.0;
+	CustomCfg.JumpAirTimeSec = 0.80;
+	FMurimHeroLocomotionModel Model(CustomCfg);
+	TestEqual(TEXT("T-CORE-26 Config ctor stores WalkSpeed"), Model.GetConfig().WalkSpeedCmPerSec, 160.0);
+	TestTrue(TEXT("T-CORE-26 Exact JumpSpeed 4*H/T == 400"), Near(Model.GetJumpSpeedCmPerSec(), 400.0, 1e-6));
+	TestTrue(TEXT("T-CORE-26 Exact Gravity 8*H/T^2 == 1000"), Near(Model.GetGravityCmPerSec2(), 1000.0, 1e-6));
+	TestEqual(TEXT("T-CORE-26 GetSetSpeed(Walk) reflects custom config"), Model.GetSetSpeedCmPerSec(EMurimHeroGait::Walk),
+	          160.0);
+	TestEqual(TEXT("T-CORE-26 GetSetSpeed(Idle) == 0"), Model.GetSetSpeedCmPerSec(EMurimHeroGait::Idle), 0.0);
+
+	// Configure updates live including JumpAirTimeSec < 0.05 floor guard
+	FMurimHeroMovementConfig GuardCfg;
+	GuardCfg.JumpHeightCm = 50.0;
+	GuardCfg.JumpAirTimeSec = 0.01; // clamped to 0.05 -> Jump=4000, Gravity=160000
+	Model.Configure(GuardCfg);
+	TestEqual(TEXT("T-CORE-26 Configure updates GetConfig JumpHeightCm"), Model.GetConfig().JumpHeightCm, 50.0);
+	TestTrue(TEXT("T-CORE-26 JumpAirTimeSec < 0.05 guard on JumpSpeed"),
+	         Near(Model.GetJumpSpeedCmPerSec(), 4000.0, 1e-6));
+	TestTrue(TEXT("T-CORE-26 JumpAirTimeSec < 0.05 guard on Gravity"),
+	         Near(Model.GetGravityCmPerSec2(), 160000.0, 1e-6));
+	GuardCfg.JumpAirTimeSec = -1.0;
+	Model.Configure(GuardCfg);
+	TestTrue(TEXT("T-CORE-26 Negative JumpAirTimeSec guarded"), Near(Model.GetJumpSpeedCmPerSec(), 4000.0, 1e-6));
+
+	// 2. Reset: yaw wrap (540, -270, NaN), mid-air/pivot/buffer reset preserving walk toggle
+	{
+		FMurimHeroLocomotionModel R;
+		FMurimHeroIntent WalkJump = GaitIntent(EMurimHeroGait::Walk);
+		WalkJump.bJumpPressed = true;
+		R.Step(Dt, WalkJump, FMurimHeroGround{});
+		TestFalse(TEXT("T-CORE-26 Airborne before Reset"), R.GetMotion().bGrounded);
+		TestTrue(TEXT("T-CORE-26 Walk toggle active before Reset"), R.GetMotion().bWalkToggled);
+
+		R.Reset(540.0);
+		TestTrue(TEXT("T-CORE-26 Reset wraps 540 -> +-180"), AngleApart(R.GetMotion().FacingYawDeg, 180.0) < 1e-6);
+		TestTrue(TEXT("T-CORE-26 Reset grounds hero"), R.GetMotion().bGrounded);
+		TestEqual(TEXT("T-CORE-26 Reset zeroes Vertical"), R.GetMotion().VerticalCmPerSec, 0.0);
+		TestTrue(TEXT("T-CORE-26 Reset preserves bWalkToggled"), R.GetMotion().bWalkToggled);
+
+		R.Reset(-270.0);
+		TestTrue(TEXT("T-CORE-26 Reset wraps -270 -> +90"), Near(R.GetMotion().FacingYawDeg, 90.0, 1e-6));
+		R.Reset(Nan);
+		TestTrue(TEXT("T-CORE-26 Reset NaN yaw -> 0"), Near(R.GetMotion().FacingYawDeg, 0.0, 1e-6));
+		// Buffered jump cleared: idle step does not jump
+		R.Step(Dt, FMurimHeroIntent{}, FMurimHeroGround{});
+		TestFalse(TEXT("T-CORE-26 Reset clears jump buffer"), R.GetMotion().bJumpStarted);
+	}
+
+	// 3. Step edge cases: dt<0, NaN, >0.25 clamp, NaN MoveDir, deadzone <=0.1, bSprint && bWalk
+	{
+		FMurimHeroLocomotionModel S;
+		const FMurimHeroIntent Jog = GaitIntent(EMurimHeroGait::Jog);
+		S.Step(-0.05, Jog, FMurimHeroGround{});
+		TestEqual(TEXT("T-CORE-26 Step dt<0 returns zero StepVelocity X"), S.GetStepVelocity().X, 0.0);
+		TestEqual(TEXT("T-CORE-26 Step dt<0 keeps Speed 0"), S.GetMotion().SpeedCmPerSec, 0.0);
+		S.Step(Nan, Jog, FMurimHeroGround{});
+		TestEqual(TEXT("T-CORE-26 Step dt=NaN returns zero StepVelocity X"), S.GetStepVelocity().X, 0.0);
+
+		// NaN MoveDir and deadzone <= 0.1 stay Idle
+		FMurimHeroIntent NanDir;
+		NanDir.MoveDir = FMurimVec2{Nan, 0.0};
+		S.Step(Dt, NanDir, FMurimHeroGround{});
+		TestEqual(TEXT("T-CORE-26 NaN MoveDir stays Idle"), static_cast<int32>(S.GetMotion().Phase),
+		          static_cast<int32>(EMurimHeroPhase::Idle));
+
+		FMurimHeroIntent TinyDir;
+		TinyDir.MoveDir = FMurimVec2{0.08, 0.05}; // len = 0.0943 <= 0.1
+		S.Step(Dt, TinyDir, FMurimHeroGround{});
+		TestEqual(TEXT("T-CORE-26 Deadzone |MoveDir|<=0.1 stays Idle"), static_cast<int32>(S.GetMotion().Phase),
+		          static_cast<int32>(EMurimHeroPhase::Idle));
+
+		// bSprint && bWalk simultaneously -> Sprint wins while bWalkToggled remains true
+		FMurimHeroIntent BothGait = Toward(0.0, true, true);
+		S.Step(Dt, BothGait, FMurimHeroGround{});
+		TestEqual(TEXT("T-CORE-26 bSprint&&bWalk selects Sprint"), static_cast<int32>(S.GetMotion().Gait),
+		          static_cast<int32>(EMurimHeroGait::Sprint));
+		TestTrue(TEXT("T-CORE-26 bSprint&&bWalk preserves bWalkToggled"), S.GetMotion().bWalkToggled);
+
+		// dt > 0.25 clamps integration to 0.25 s (exact JogStartSec -> distance == 47.5 cm = StepVelocity.X * 0.5)
+		FMurimHeroLocomotionModel ClampDt;
+		ClampDt.Step(0.50, Jog, FMurimHeroGround{});
+		TestTrue(TEXT("T-CORE-26 dt>0.25 reaches 0.25s Jog speed 380"),
+		         Near(ClampDt.GetMotion().SpeedCmPerSec, 380.0, 1e-4));
+		TestTrue(TEXT("T-CORE-26 dt>0.25 StepVelocity*dt == 0.25s travel (47.5 cm)"),
+		         Near(ClampDt.GetStepVelocity().X * 0.50, 47.5, 1e-3));
+	}
+
+	// 4. ReadStairs unusable tread (<10 / NaN), 8% SameTreadShare noise filter, wide-tread flat speed clamp
+	{
+		FMurimHeroLocomotionModel St;
+		FMurimHeroGround G;
+		G.bGrounded = true;
+		G.bStairs = true;
+		G.TreadDepthCm = 5.0; // < 0.5 * StairMinTreadCm (10.0)
+		St.Step(Dt, GaitIntent(EMurimHeroGait::Jog), G);
+		TestFalse(TEXT("T-CORE-25 TreadDepth<10 rejected"), St.GetMotion().bStairs);
+
+		G.TreadDepthCm = Nan;
+		St.Step(Dt, GaitIntent(EMurimHeroGait::Jog), G);
+		TestFalse(TEXT("T-CORE-25 TreadDepth=NaN rejected"), St.GetMotion().bStairs);
+
+		G.TreadDepthCm = 25.0;
+		St.Step(Dt, GaitIntent(EMurimHeroGait::Jog), G);
+		TestTrue(TEXT("T-CORE-25 Valid tread 25 cm accepted"),
+		         St.GetMotion().bStairs && Near(St.GetMotion().TreadDepthCm, 25.0, 1e-6));
+		TestEqual(TEXT("T-CORE-25 GetSetSpeed(Idle) on stairs == 0"), St.GetSetSpeedCmPerSec(EMurimHeroGait::Idle), 0.0);
+
+		// 8% noise filter: 26.5 is +6% <= 8% -> stays 25.0; 28.0 is +12% > 8% -> updates to 28.0
+		G.TreadDepthCm = 26.5;
+		St.Step(Dt, GaitIntent(EMurimHeroGait::Jog), G);
+		TestEqual(TEXT("T-CORE-25 6% tread change filtered as noise"), St.GetMotion().TreadDepthCm, 25.0);
+		G.TreadDepthCm = 28.0;
+		St.Step(Dt, GaitIntent(EMurimHeroGait::Jog), G);
+		TestEqual(TEXT("T-CORE-25 12% tread change updates TreadDepthCm"), St.GetMotion().TreadDepthCm, 28.0);
+
+		// Wide tread (100 cm): stair speed capped at flat speed (140 / 380 / 590)
+		G.TreadDepthCm = 100.0;
+		St.Step(Dt, GaitIntent(EMurimHeroGait::Sprint), G);
+		TestEqual(TEXT("T-CORE-25 Wide tread Walk capped to flat 140"),
+		          St.GetSetSpeedCmPerSec(EMurimHeroGait::Walk), 140.0);
+		TestEqual(TEXT("T-CORE-25 Wide tread Jog capped to flat 380"),
+		          St.GetSetSpeedCmPerSec(EMurimHeroGait::Jog), 380.0);
+		TestEqual(TEXT("T-CORE-25 Wide tread Sprint capped to flat 590"),
+		          St.GetSetSpeedCmPerSec(EMurimHeroGait::Sprint), 590.0);
+	}
+
+	// 5. ShortHopSec <= 0.08 skips Land phase vs > 0.08 enters Land phase
+	{
+		FMurimHeroLocomotionModel Hop;
+		FMurimHeroGround Gr;
+		const FMurimHeroIntent Jog = GaitIntent(EMurimHeroGait::Jog);
+		for (int32 i = 0; i < 30; ++i)
+		{
+			Hop.Step(Dt, Jog, Gr);
+			Hop.CommitResolved(Hop.GetStepVelocity(), 0.0, Dt);
+		}
+		Gr.bGrounded = false;
+		for (int32 i = 0; i < 3; ++i) // 0.05 s <= 0.08 s
+		{
+			Hop.Step(Dt, Jog, Gr);
+			Hop.CommitResolved(Hop.GetStepVelocity(), Hop.GetMotion().VerticalCmPerSec, Dt);
+		}
+		Gr.bGrounded = true;
+		Hop.Step(Dt, Jog, Gr);
+		TestNotEqual(TEXT("T-CORE-24 Short hop <=0.08s skips Land phase"), static_cast<int32>(Hop.GetMotion().Phase),
+		             static_cast<int32>(EMurimHeroPhase::Land));
+
+		// Drop > 0.08 s enters Land phase
+		Gr.bGrounded = false;
+		for (int32 i = 0; i < 6; ++i) // 0.10 s > 0.08 s
+		{
+			Hop.Step(Dt, Jog, Gr);
+			Hop.CommitResolved(Hop.GetStepVelocity(), Hop.GetMotion().VerticalCmPerSec, Dt);
+		}
+		Gr.bGrounded = true;
+		Hop.Step(Dt, Jog, Gr);
+		TestEqual(TEXT("T-CORE-24 Drop >0.08s enters Land phase"), static_cast<int32>(Hop.GetMotion().Phase),
+		          static_cast<int32>(EMurimHeroPhase::Land));
+		TestTrue(TEXT("T-CORE-26 Land PhaseAlpha in [0, 1)"),
+		         Hop.GetMotion().PhaseAlpha >= 0.0 && Hop.GetMotion().PhaseAlpha < 1.0);
+		Hop.Step(Dt, Jog, Gr);
+		TestTrue(TEXT("T-CORE-26 Land PhaseAlpha > 0 during landing"), Hop.GetMotion().PhaseAlpha > 0.0);
+	}
+
+	// 6. AimPivot cancel (<75 deg), NeedsPivot during Stop (AreHipsAside), PlanSettle BarelyLifted01 (<0.12 pull-back)
+	{
+		// AimPivot cancel < 75 deg while braking
+		FFlatRun Cancel(Dt);
+		Cancel.Run(GaitIntent(EMurimHeroGait::Jog, 0.0), 0.6);
+		Cancel.Step(GaitIntent(EMurimHeroGait::Jog, 180.0));
+		TestEqual(TEXT("T-CORE-23 Entered Pivot on reversal"), static_cast<int32>(Cancel.Model.GetMotion().Phase),
+		          static_cast<int32>(EMurimHeroPhase::Pivot));
+		Cancel.Step(GaitIntent(EMurimHeroGait::Jog, 30.0)); // 30 < 75 deg, hips not aside yet -> cancels pivot
+		TestNotEqual(TEXT("T-CORE-23 AimPivot <75 deg cancels pivot"),
+		             static_cast<int32>(Cancel.Model.GetMotion().Phase), static_cast<int32>(EMurimHeroPhase::Pivot));
+
+		// NeedsPivot during Stop when AreHipsAside() (>45 deg)
+		FFlatRun Aside(Dt);
+		Aside.Run(GaitIntent(EMurimHeroGait::Sprint, 0.0), 1.0);
+		for (int32 i = 0; i < 13; ++i) // ~0.217 s: still braking (<0.25s), hips turned > 45 deg
+		{
+			Aside.Step(GaitIntent(EMurimHeroGait::Sprint, 180.0));
+		}
+		TestTrue(TEXT("T-CORE-23 Hips turned > 45 deg while braking"),
+		         AngleApart(0.0, Aside.Model.GetMotion().FacingYawDeg) > 45.0 &&
+		             Aside.Model.GetMotion().SpeedCmPerSec > 10.0);
+		Aside.Step(FMurimHeroIntent{}); // Enter Stop with hips aside
+		TestEqual(TEXT("T-CORE-23 Stopped mid-pivot enters Stop phase"),
+		          static_cast<int32>(Aside.Model.GetMotion().Phase), static_cast<int32>(EMurimHeroPhase::Stop));
+		// Even Walk forward triggers NeedsPivot() because Drive == Stop && AreHipsAside()
+		Aside.Step(GaitIntent(EMurimHeroGait::Walk, 0.0));
+		TestEqual(TEXT("T-CORE-23 NeedsPivot during Stop resumes Pivot"),
+		          static_cast<int32>(Aside.Model.GetMotion().Phase), static_cast<int32>(EMurimHeroPhase::Pivot));
+
+		// PlanSettle BarelyLifted01 (< 0.12 negative pull-back to 0.0)
+		FFlatRun Barely(Dt);
+		for (int32 i = 0; i < 5; ++i) // short walk start: Stride01 ~ 0.04 < 0.12
+		{
+			Barely.Step(GaitIntent(EMurimHeroGait::Walk, 0.0));
+		}
+		const double PreStopStride = Barely.Model.GetMotion().Stride01;
+		TestTrue(TEXT("T-CORE-26 Barely lifted Stride01 in (0, 0.12)"), PreStopStride > 0.0 && PreStopStride < 0.12);
+		Barely.Run(FMurimHeroIntent{}, 0.3);
+		TestTrue(TEXT("T-CORE-26 Barely lifted foot pulls back to left strike 0.0"),
+		         Near(Barely.Model.GetMotion().Stride01, 0.0, 1e-6) && Barely.Model.GetMotion().bPlantLeft);
+	}
+
+	// 7. CommitResolved edges (NaN/Inf/dt<=0, air deflection, Share>1.05, HeldShare 0.4 / FreeShare 0.6) & CommitLanding
+	{
+		FMurimHeroLocomotionModel Com;
+		const FMurimHeroIntent Jog = GaitIntent(EMurimHeroGait::Jog);
+		for (int32 i = 0; i < 30; ++i)
+		{
+			Com.Step(Dt, Jog, FMurimHeroGround{});
+			Com.CommitResolved(Com.GetStepVelocity(), 0.0, Dt);
+		}
+		// Grounded CommitLanding is a strict no-op
+		const double GroundedSpeed = Com.GetMotion().SpeedCmPerSec;
+		Com.CommitLanding();
+		TestEqual(TEXT("T-CORE-24 Grounded CommitLanding is no-op"), Com.GetMotion().SpeedCmPerSec, GroundedSpeed);
+
+		// CommitResolved NaN/Inf/dt<=0 are strict no-ops
+		const double StrideBefore = Com.GetMotion().Stride01;
+		Com.Step(Dt, Jog, FMurimHeroGround{});
+		Com.CommitResolved(FMurimVec2{Nan, 0.0}, 0.0, Dt);
+		Com.CommitResolved(FMurimVec2{0.0, Inf}, 0.0, Dt);
+		Com.CommitResolved(FMurimVec2{0.0, 0.0}, Nan, Dt);
+		Com.CommitResolved(FMurimVec2{0.0, 0.0}, 0.0, 0.0);
+		Com.CommitResolved(FMurimVec2{0.0, 0.0}, 0.0, -Dt);
+		TestEqual(TEXT("T-CORE-26 Invalid CommitResolved leaves Stride01 unchanged"), Com.GetMotion().Stride01,
+		          StrideBefore);
+
+		// Share > 1.05 clamp: 3x resolved speed cannot advance stride more than 1.05x
+		FMurimHeroLocomotionModel ClampA;
+		FMurimHeroLocomotionModel ClampB;
+		for (int32 i = 0; i < 20; ++i)
+		{
+			ClampA.Step(Dt, Jog, FMurimHeroGround{});
+			ClampA.CommitResolved(ClampA.GetStepVelocity(), 0.0, Dt);
+			ClampB.Step(Dt, Jog, FMurimHeroGround{});
+			ClampB.CommitResolved(ClampB.GetStepVelocity(), 0.0, Dt);
+		}
+		const double SA0 = ClampA.GetMotion().Stride01;
+		const double SB0 = ClampB.GetMotion().Stride01;
+		ClampA.Step(Dt, Jog, FMurimHeroGround{});
+		ClampA.CommitResolved(ClampA.GetStepVelocity(), 0.0, Dt);
+		ClampB.Step(Dt, Jog, FMurimHeroGround{});
+		const FMurimVec2 OverVel{ClampB.GetStepVelocity().X * 3.0, ClampB.GetStepVelocity().Y * 3.0};
+		ClampB.CommitResolved(OverVel, 0.0, Dt);
+		const double RawGainA = ClampA.GetMotion().Stride01 - SA0;
+		const double RawGainB = ClampB.GetMotion().Stride01 - SB0;
+		const double GainA = RawGainA < 0.0 ? RawGainA + 1.0 : RawGainA;
+		const double GainB = RawGainB < 0.0 ? RawGainB + 1.0 : RawGainB;
+		TestTrue(TEXT("T-CORE-26 Share>1.05 clamps stride gain to 1.05x"),
+		         GainA > 0.0 && Near(GainB / GainA, 1.05, 1e-4));
+
+		// Air deflection + low-speed CommitLanding (<= 20 cm/s snaps to 0)
+		FMurimHeroLocomotionModel Air;
+		FMurimHeroIntent JumpJog = Jog;
+		JumpJog.bJumpPressed = true;
+		Air.Step(Dt, JumpJog, FMurimHeroGround{});
+		Air.CommitResolved(FMurimVec2{15.0, 0.0}, -120.0, Dt); // deflected down to 15 cm/s in air
+		TestTrue(TEXT("T-CORE-24 Air deflection updates speed to 15"), Near(Air.GetMotion().SpeedCmPerSec, 15.0, 1e-4));
+		TestEqual(TEXT("T-CORE-24 Air deflection updates Vertical"), Air.GetMotion().VerticalCmPerSec, -120.0);
+		Air.CommitLanding();
+		TestTrue(TEXT("T-CORE-24 CommitLanding grounds immediately"), Air.GetMotion().bGrounded);
+		TestEqual(TEXT("T-CORE-24 Low-speed <=20 landing snaps Speed to 0"), Air.GetMotion().SpeedCmPerSec, 0.0);
+
+		// HeldShare (0.4) vs FreeShare (0.6) hysteresis
+		FMurimHeroLocomotionModel Hold;
+		const FMurimHeroIntent Sprint = GaitIntent(EMurimHeroGait::Sprint);
+		for (int32 i = 0; i < 12; ++i)
+		{
+			Hold.Step(Dt, Sprint, FMurimHeroGround{});
+			const FMurimVec2 V = Hold.GetStepVelocity();
+			Hold.CommitResolved(FMurimVec2{0.3 * V.X, 0.3 * V.Y}, 0.0, Dt); // 0.3 <= 0.4
+		}
+		Hold.Step(Dt, Sprint, FMurimHeroGround{});
+		TestEqual(TEXT("T-CORE-26 Share<=0.4 for >=0.1s enters held Idle"), static_cast<int32>(Hold.GetMotion().Phase),
+		          static_cast<int32>(EMurimHeroPhase::Idle));
+		// While held, Share = 0.5 (between 0.4 and 0.6) MUST stay held
+		for (int32 i = 0; i < 4; ++i)
+		{
+			const FMurimVec2 V = Hold.GetStepVelocity();
+			Hold.CommitResolved(FMurimVec2{0.5 * V.X, 0.5 * V.Y}, 0.0, Dt);
+			Hold.Step(Dt, Sprint, FMurimHeroGround{});
+		}
+		TestEqual(TEXT("T-CORE-26 Held hysteresis keeps Idle at Share=0.5 <= 0.6"),
+		          static_cast<int32>(Hold.GetMotion().Phase), static_cast<int32>(EMurimHeroPhase::Idle));
+		// Share = 0.7 > FreeShare (0.6) breaks free
+		const FMurimVec2 VFree = Hold.GetStepVelocity();
+		Hold.CommitResolved(FMurimVec2{0.7 * VFree.X, 0.7 * VFree.Y}, 0.0, Dt);
+		Hold.Step(Dt, Sprint, FMurimHeroGround{});
+		TestEqual(TEXT("T-CORE-26 Share>0.6 releases held state into Start"), static_cast<int32>(Hold.GetMotion().Phase),
+		          static_cast<int32>(EMurimHeroPhase::Start));
+	}
+
+	// 8. GetMotion().PhaseAlpha across Idle, Start, Steady, Stop, Pivot, Rise, Fall
+	{
+		FFlatRun Phases(Dt);
+		TestEqual(TEXT("T-CORE-26 Idle PhaseAlpha == 0"), Phases.Model.GetMotion().PhaseAlpha, 0.0);
+		Phases.Step(GaitIntent(EMurimHeroGait::Sprint, 0.0));
+		Phases.Step(GaitIntent(EMurimHeroGait::Sprint, 0.0));
+		TestEqual(TEXT("T-CORE-26 Start phase active"), static_cast<int32>(Phases.Model.GetMotion().Phase),
+		          static_cast<int32>(EMurimHeroPhase::Start));
+		const double StartAlpha = Phases.Model.GetMotion().PhaseAlpha;
+		TestTrue(TEXT("T-CORE-26 Start PhaseAlpha in (0, 1)"), StartAlpha > 0.0 && StartAlpha < 1.0);
+
+		Phases.Run(GaitIntent(EMurimHeroGait::Sprint, 0.0), 0.6);
+		TestEqual(TEXT("T-CORE-26 Steady PhaseAlpha == 0"), Phases.Model.GetMotion().PhaseAlpha, 0.0);
+
+		Phases.Step(GaitIntent(EMurimHeroGait::Sprint, 180.0));
+		Phases.Step(GaitIntent(EMurimHeroGait::Sprint, 180.0));
+		TestEqual(TEXT("T-CORE-26 Pivot phase active"), static_cast<int32>(Phases.Model.GetMotion().Phase),
+		          static_cast<int32>(EMurimHeroPhase::Pivot));
+		const double PivotAlpha = Phases.Model.GetMotion().PhaseAlpha;
+		TestTrue(TEXT("T-CORE-26 Pivot PhaseAlpha in (0, 1)"), PivotAlpha > 0.0 && PivotAlpha < 1.0);
+
+		Phases.Run(GaitIntent(EMurimHeroGait::Sprint, 180.0), 0.8);
+		Phases.Step(FMurimHeroIntent{});
+		Phases.Step(FMurimHeroIntent{});
+		TestEqual(TEXT("T-CORE-26 Stop phase active"), static_cast<int32>(Phases.Model.GetMotion().Phase),
+		          static_cast<int32>(EMurimHeroPhase::Stop));
+		const double StopAlpha = Phases.Model.GetMotion().PhaseAlpha;
+		TestTrue(TEXT("T-CORE-26 Stop PhaseAlpha in (0, 1)"), StopAlpha > 0.0 && StopAlpha < 1.0);
+
+		FMurimHeroIntent JumpUp;
+		JumpUp.bJumpPressed = true;
+		Phases.Step(JumpUp);
+		TestEqual(TEXT("T-CORE-26 Rise PhaseAlpha == 0"), Phases.Model.GetMotion().PhaseAlpha, 0.0);
+		Phases.Run(FMurimHeroIntent{}, 0.45);
+		TestEqual(TEXT("T-CORE-26 Fall PhaseAlpha == 0"), Phases.Model.GetMotion().PhaseAlpha, 0.0);
+	}
+
 	return !HasAnyErrors();
 }
 

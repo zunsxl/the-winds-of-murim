@@ -44,12 +44,15 @@
 #include "HAL/IConsoleManager.h"
 #include "Materials/MaterialInterface.h"
 #include "Materials/MaterialParameterCollection.h"
+#include "Misc/App.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/Compression.h"
 #include "Misc/ConfigCacheIni.h"
+#include "Misc/CoreDelegates.h"
 #include "Misc/FileHelper.h"
 #include "Misc/PackageName.h"
 #include "Misc/Paths.h"
+#include "Templates/UniquePtr.h"
 #include "MurimDistrictModel.h"
 #include "NiagaraActor.h"
 #include "NiagaraComponent.h"
@@ -95,6 +98,7 @@
 #include "Materials/MaterialFunction.h"
 #include "Modules/ModuleManager.h"
 #include "RHI.h"
+#include "StaticMeshCompiler.h"
 #endif
 
 namespace
@@ -103,18 +107,38 @@ constexpr EAutomationTestFlags GMurimIntegrationTestFlags =
     EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext |
     EAutomationTestFlags::CommandletContext | EAutomationTestFlags::ProductFilter;
 
+void FinishStaticMeshCompilation(UStaticMesh* Mesh = nullptr)
+{
+#if WITH_EDITOR
+	if (Mesh)
+	{
+		FStaticMeshCompilingManager::Get().FinishCompilation({Mesh});
+	}
+	else
+	{
+		FStaticMeshCompilingManager::Get().FinishAllCompilation();
+	}
+#else
+	(void)Mesh;
+#endif
+}
+
+#if WITH_DEV_AUTOMATION_TESTS && !UE_BUILD_SHIPPING
+void ClearMurimV3PartitionCache();
+#endif
+
 /**
  * Loads /Game/Maps/L_Shuangjin into an isolated EWorldType::Game world
  * and tears it down deterministically when destroyed.
  */
 struct FMurimScopedShuangjinWorld
 {
-	// These checks belong to the v0.2.20 inspection city, which stays loadable beside the crossings.
-	FMurimScopedCityData CityData{EMurimCityData::InspectionCity};
 	UGameInstance* GameInstance = nullptr;
 	UWorld* World = nullptr;
 	UWorld* PreviousGWorld = nullptr;
 	bool bPreviousPlayInEditorWorld = false;
+	EWorldType::Type ActiveWorldType = EWorldType::Game;
+	bool bActivePlayInEditorWorld = false;
 	FString LoadError;
 
 	bool LoadShuangjin()
@@ -184,16 +208,69 @@ struct FMurimScopedShuangjinWorld
 		if (!bLoaded)
 		{
 			GWorld = PreviousGWorld;
+			GIsPlayInEditorWorld = bPreviousPlayInEditorWorld;
 			return false;
 		}
 		World = Context->World();
+		if (World)
+		{
+			ActiveWorldType = World->WorldType;
+			bActivePlayInEditorWorld = GIsPlayInEditorWorld;
+			World->AddToRoot();
+			FinishStaticMeshCompilation();
+		}
 		return World != nullptr;
+	}
+
+	void SuspendBetweenTests()
+	{
+		if (GameInstance)
+		{
+			if (FWorldContext* Context = GameInstance->GetWorldContext())
+			{
+				Context->WorldType = EWorldType::Inactive;
+			}
+		}
+		if (World)
+		{
+			World->WorldType = EWorldType::Inactive;
+		}
+		if (PreviousGWorld)
+		{
+			GWorld = PreviousGWorld;
+		}
+		GIsPlayInEditorWorld = bPreviousPlayInEditorWorld;
+	}
+
+	void ResumeForTest()
+	{
+		if (GameInstance)
+		{
+			if (FWorldContext* Context = GameInstance->GetWorldContext())
+			{
+				Context->WorldType = ActiveWorldType;
+			}
+		}
+		if (World)
+		{
+			World->WorldType = ActiveWorldType;
+			GWorld = World;
+		}
+		GIsPlayInEditorWorld = bActivePlayInEditorWorld;
 	}
 
 	~FMurimScopedShuangjinWorld()
 	{
+		if (GameInstance)
+		{
+			if (FWorldContext* Context = GameInstance->GetWorldContext())
+			{
+				Context->WorldType = ActiveWorldType;
+			}
+		}
 		if (World)
 		{
+			World->WorldType = ActiveWorldType;
 			World->EndPlay(EEndPlayReason::Quit);
 			if (GameInstance)
 			{
@@ -221,9 +298,93 @@ struct FMurimScopedShuangjinWorld
 	}
 };
 
+/**
+ * Reuses one loaded L_Shuangjin PIE world across contiguous MurimGame.Integration.* tests and
+ * tears it down immediately before any non-integration test starts, after the batch, or on pre-exit.
+ */
+struct FSharedShuangjinWorldCache
+{
+	TUniquePtr<FMurimScopedShuangjinWorld> Cached;
+	bool bHooksRegistered = false;
+	FDelegateHandle TestStartHandle;
+	FDelegateHandle AfterAllTestsHandle;
+	FDelegateHandle PreExitHandle;
+
+	static FSharedShuangjinWorldCache& Get()
+	{
+		static FSharedShuangjinWorldCache Instance;
+		return Instance;
+	}
+
+	void EnsureHooksRegistered()
+	{
+		if (bHooksRegistered)
+		{
+			return;
+		}
+		bHooksRegistered = true;
+		TestStartHandle = FAutomationTestFramework::Get().OnTestStartEvent.AddLambda(
+		    [this](FAutomationTestBase* NextTest)
+		    {
+			    if (!NextTest || !NextTest->GetBeautifiedTestName().StartsWith(TEXT("MurimGame.Integration.")))
+			    {
+				    Release();
+			    }
+		    });
+		AfterAllTestsHandle =
+		    FAutomationTestFramework::Get().OnAfterAllTestsEvent.AddLambda([this]() { Release(); });
+		PreExitHandle = FCoreDelegates::OnEnginePreExit.AddLambda([this]() { Shutdown(); });
+	}
+
+	FMurimScopedShuangjinWorld* Acquire(bool& bOutReused, FString& OutLoadError)
+	{
+		EnsureHooksRegistered();
+		if (Cached && Cached->World && IsValid(Cached->World) && IsValid(Cached->GameInstance))
+		{
+			bOutReused = true;
+			return Cached.Get();
+		}
+		Cached.Reset();
+		bOutReused = false;
+		TUniquePtr<FMurimScopedShuangjinWorld> Fresh = MakeUnique<FMurimScopedShuangjinWorld>();
+		if (!Fresh->LoadShuangjin())
+		{
+			OutLoadError = Fresh->LoadError;
+			return nullptr;
+		}
+		Cached = MoveTemp(Fresh);
+		return Cached.Get();
+	}
+
+	void Release()
+	{
+#if WITH_DEV_AUTOMATION_TESTS && !UE_BUILD_SHIPPING
+		ClearMurimV3PartitionCache();
+#endif
+		Cached.Reset();
+	}
+
+	void Shutdown()
+	{
+		Release();
+		if (bHooksRegistered)
+		{
+			FAutomationTestFramework::Get().OnTestStartEvent.Remove(TestStartHandle);
+			FAutomationTestFramework::Get().OnAfterAllTestsEvent.Remove(AfterAllTestsHandle);
+			FCoreDelegates::OnEnginePreExit.Remove(PreExitHandle);
+			TestStartHandle.Reset();
+			AfterAllTestsHandle.Reset();
+			PreExitHandle.Reset();
+			bHooksRegistered = false;
+		}
+	}
+};
+
 struct FMurimIntegrationRefs
 {
-	FMurimScopedShuangjinWorld ScopedMap;
+	// These checks belong to the v0.2.20 inspection city, which stays loadable beside the crossings.
+	FMurimScopedCityData CityData{EMurimCityData::InspectionCity};
+	FMurimScopedShuangjinWorld* ActiveSharedWorld = nullptr;
 	UWorld* World = nullptr;
 	AMurimGameMode* GM = nullptr;
 	AMurimPlayerController* PC = nullptr;
@@ -232,14 +393,28 @@ struct FMurimIntegrationRefs
 	UMurimUISubsystem* UI = nullptr;
 	UMurimDoorRegistrySubsystem* DoorRegistry = nullptr;
 
+	~FMurimIntegrationRefs()
+	{
+		if (ActiveSharedWorld)
+		{
+			ActiveSharedWorld->SuspendBetweenTests();
+			ActiveSharedWorld = nullptr;
+		}
+	}
+
 	bool Init(FAutomationTestBase& Test)
 	{
-		if (!ScopedMap.LoadShuangjin())
+		bool bReused = false;
+		FString LoadError;
+		FMurimScopedShuangjinWorld* SharedWorld = FSharedShuangjinWorldCache::Get().Acquire(bReused, LoadError);
+		if (!SharedWorld)
 		{
-			Test.AddError(FString::Printf(TEXT("T-ENG-12 LoadMap failed: %s"), *ScopedMap.LoadError));
+			Test.AddError(FString::Printf(TEXT("T-ENG-12 LoadMap failed: %s"), *LoadError));
 			return false;
 		}
-		World = ScopedMap.World;
+		ActiveSharedWorld = SharedWorld;
+		ActiveSharedWorld->ResumeForTest();
+		World = SharedWorld->World;
 		GM = World->GetAuthGameMode<AMurimGameMode>();
 		PC = Cast<AMurimPlayerController>(World->GetFirstPlayerController());
 		TW = World->GetSubsystem<UMurimTimeWeatherSubsystem>();
@@ -248,6 +423,29 @@ struct FMurimIntegrationRefs
 		if (UI)
 		{
 			UI->EnsureUiInitialized();
+		}
+		if (bReused)
+		{
+			if (PC)
+			{
+				PC->ClearHeldInputs();
+			}
+#if !UE_BUILD_SHIPPING
+			if (TW)
+			{
+				TW->ClearForcedSeed();
+				TW->SetLampTestWeights(TOptional<float>(), TOptional<float>());
+				TW->SetForceShuangjinCityModeForTest(TOptional<bool>());
+			}
+#endif
+			if (GM)
+			{
+				GM->ReturnToTitle();
+			}
+			if (DoorRegistry)
+			{
+				DoorRegistry->ResetAllDoorsToClosed();
+			}
 		}
 		GhostCamera = GM ? GM->GetGhostCamera() : nullptr;
 
@@ -998,7 +1196,7 @@ void VerifyNoUnpausableMaterialTimeT17(FAutomationTestBase& Test)
 {
 	IAssetRegistry& AssetRegistry =
 	    FModuleManager::LoadModuleChecked<FAssetRegistryModule>(TEXT("AssetRegistry")).Get();
-	AssetRegistry.ScanPathsSynchronous({TEXT("/Game/Core"), TEXT("/Game/VFX"), TEXT("/Game/Environment")}, true);
+	AssetRegistry.ScanPathsSynchronous({TEXT("/Game/Core"), TEXT("/Game/VFX"), TEXT("/Game/Environment")}, false);
 
 	FARFilter Filter;
 	Filter.PackagePaths.Add(FName(TEXT("/Game/Core")));
@@ -1260,10 +1458,11 @@ void VerifyUncroppedWaterMeshesT16(FAutomationTestBase& Test)
 	     {TEXT("/Game/Environment/Shuangjin/Water/SM_ShuangjinEstuaryWater.SM_ShuangjinEstuaryWater"),
 	      TEXT("/Game/Environment/Shuangjin/Water/SM_ShuangjinCanalNetwork.SM_ShuangjinCanalNetwork")})
 	{
-		const UStaticMesh* WaterMesh = LoadObject<UStaticMesh>(nullptr, WaterMeshPath);
+		UStaticMesh* WaterMesh = LoadObject<UStaticMesh>(nullptr, WaterMeshPath);
 		Test.TestNotNull(FString::Printf(TEXT("T-ENG-16 Loaded %s"), WaterMeshPath), WaterMesh);
 		if (WaterMesh)
 		{
+			FinishStaticMeshCompilation(WaterMesh);
 			const FVector Ext = WaterMesh->GetBounds().BoxExtent;
 			const double SpanCm = FMath::Max(Ext.X, Ext.Y) * 2.0;
 			Test.TestTrue(FString::Printf(TEXT("T-ENG-16 %s XY span >= 17000 cm (got %.1f)"), WaterMeshPath, SpanCm),
@@ -1449,12 +1648,13 @@ void VerifyBarkMaterialInstancesT16(FAutomationTestBase& Test)
 void VerifySingleMeshSlotAuditT16(FAutomationTestBase& Test, const FMurimMeshSlotAuditT16& Entry,
                                   UMaterialInterface* BarkMaster, UMaterialInterface* FoliageMaster)
 {
-	const UStaticMesh* Mesh = LoadObject<UStaticMesh>(nullptr, Entry.MeshPath);
+	UStaticMesh* Mesh = LoadObject<UStaticMesh>(nullptr, Entry.MeshPath);
 	Test.TestNotNull(FString::Printf(TEXT("T-ENG-16 Loaded mesh %s"), Entry.MeshPath), Mesh);
 	if (!Mesh)
 	{
 		return;
 	}
+	FinishStaticMeshCompilation(Mesh);
 	const TArray<FStaticMaterial>& Mats = Mesh->GetStaticMaterials();
 	if (Entry.MaxMaterials == 2)
 	{
@@ -2174,11 +2374,12 @@ void VerifyCustomCollisionAndUv1ParityT16(FAutomationTestBase& Test)
 
 	for (const FCollisionAndUvSpec& Spec : Specs)
 	{
-		const UStaticMesh* Mesh = LoadObject<UStaticMesh>(nullptr, Spec.AssetPath);
+		UStaticMesh* Mesh = LoadObject<UStaticMesh>(nullptr, Spec.AssetPath);
 		if (!Mesh)
 		{
 			continue;
 		}
+		FinishStaticMeshCompilation(Mesh);
 		const UBodySetup* Body = Mesh->GetBodySetup();
 		if (Spec.bRequireCollision)
 		{
@@ -2469,12 +2670,13 @@ void VerifyCustomCollisionAndUv1ParityT16(FAutomationTestBase& Test)
 	    {TEXT("/Game/Environment/Shuangjin/Connectives/SM_Conn_CivicFocal_13.SM_Conn_CivicFocal_13"), true}};
 	for (const FShuangjinMeshHullAuditSpec& Entry : ShuangjinMeshes)
 	{
-		const UStaticMesh* Mesh = LoadObject<UStaticMesh>(nullptr, Entry.AssetPath);
+		UStaticMesh* Mesh = LoadObject<UStaticMesh>(nullptr, Entry.AssetPath);
 		Test.TestNotNull(FString::Printf(TEXT("T-ENG-16 Loaded Shuangjin mesh %s"), Entry.AssetPath), Mesh);
 		if (!Mesh)
 		{
 			continue;
 		}
+		FinishStaticMeshCompilation(Mesh);
 		const FString AssetPathStr(Entry.AssetPath);
 		const bool bAuditNaniteOn = AssetPathStr.Contains(TEXT("SM_Conn_MarketArcade_09")) ||
 		                            AssetPathStr.Contains(TEXT("SM_Conn_MarketArcade_10")) ||
@@ -2571,7 +2773,7 @@ void VerifyLandscapeSamplersShared(FAutomationTestBase& Test, const TCHAR* TestT
 
 	if (FMaterialResource* Res = LandMat->GetMaterialResource(GMaxRHIShaderPlatform))
 	{
-		if (!Res->IsGameThreadShaderMapComplete())
+		if (FApp::CanEverRender() && !Res->IsGameThreadShaderMapComplete())
 		{
 			LandMat->CacheShaders(EMaterialShaderPrecompileMode::Synchronous);
 		}
@@ -3111,15 +3313,7 @@ bool FMurimShuangjinRendererRvtWpAuditT17Test::RunTest(const FString& Parameters
 #if WITH_EDITOR
 	VerifyNoUnpausableMaterialTimeT17(*this);
 #endif
-	VerifyPreservedUiAssetsT15(*this, Refs);
-
-	if (UMurimTitleScreenWidget* Title = Refs.UI->GetTitleScreenWidget())
-	{
-		Title->ClickStart();
-	}
-#if !UE_BUILD_SHIPPING
-	VerifyEightVfxBindingsAndPauseFreezeT15(*this, Refs);
-#endif
+	// Preserved UI assets and 8-VFX pause-freeze are audited in T-ENG-15.
 
 	return !HasAnyErrors();
 }
@@ -3145,7 +3339,7 @@ bool FMurimShuangjinAssetCollisionMaterialAuditT16Test::RunTest(const FString& P
 	VerifyCustomCollisionAndUv1ParityT16(*this);
 	VerifyPhaseETransitionShadersT16(*this);
 	VerifyMultiSlotBindingHelperT16(*this);
-	VerifyPreservedUiAssetsT15(*this, Refs);
+	// Preserved UI assets are audited in T-ENG-15.
 
 	// v0.2.1: MPC_SJMotion parameters, 8 NS_SJ_* emitter handles, 6 detail atlases, ContactMap
 	if (const UMaterialParameterCollection* MotionMpc =
@@ -3400,19 +3594,53 @@ bool FindUnobstructedExteriorApproach(UWorld* World, const AMurimDoorActor* Door
 	}
 	return false;
 }
+struct FMurimV3PartitionCache
+{
+	FString CachedIndexPath;
+	TSharedPtr<FJsonObject> RootSummary;
+	TMap<FString, TArray<TSharedPtr<FJsonObject>>> RowsByKind;
+
+	void Reset()
+	{
+		CachedIndexPath.Reset();
+		RootSummary.Reset();
+		RowsByKind.Reset();
+	}
+};
+
+FMurimV3PartitionCache& GetMurimV3PartitionCache()
+{
+	static FMurimV3PartitionCache Cache;
+	return Cache;
+}
+
+void ClearMurimV3PartitionCache()
+{
+	GetMurimV3PartitionCache().Reset();
+}
+
 bool LoadV3PartitionRows(const FString& KindFilter, TArray<TSharedPtr<FJsonObject>>& OutRows, FAutomationTestBase& Test,
                          TSharedPtr<FJsonObject>* OutRootSummary = nullptr)
 {
-	TSharedPtr<FJsonObject> RootObj;
-	FString LoadWarn;
 	const FString IndexPath = UMurimConfigFileLoader::ResolveDataFilePath(MurimDataFiles::ShuangjinBuildings);
-	if (!UMurimConfigFileLoader::LoadBoundedJsonFromDisk(IndexPath, MurimDataFiles::ShuangjinBuildings, RootObj,
-	                                                     LoadWarn) ||
-	    !RootObj.IsValid())
+	FMurimV3PartitionCache& Cache = GetMurimV3PartitionCache();
+	if (Cache.CachedIndexPath != IndexPath || !Cache.RootSummary.IsValid())
 	{
-		Test.AddError(TEXT("Failed to load v3 ShuangjinBuildings.json"));
-		return false;
+		Cache.Reset();
+		TSharedPtr<FJsonObject> RootObj;
+		FString LoadWarn;
+		if (!UMurimConfigFileLoader::LoadBoundedJsonFromDisk(IndexPath, MurimDataFiles::ShuangjinBuildings, RootObj,
+		                                                     LoadWarn) ||
+		    !RootObj.IsValid())
+		{
+			Test.AddError(TEXT("Failed to load v3 ShuangjinBuildings.json"));
+			return false;
+		}
+		Cache.CachedIndexPath = IndexPath;
+		Cache.RootSummary = RootObj;
 	}
+
+	const TSharedPtr<FJsonObject>& RootObj = Cache.RootSummary;
 	if (OutRootSummary)
 	{
 		*OutRootSummary = RootObj;
@@ -3421,12 +3649,20 @@ bool LoadV3PartitionRows(const FString& KindFilter, TArray<TSharedPtr<FJsonObjec
 	RootObj->TryGetNumberField(TEXT("schemaVersion"), SchemaVer);
 	Test.TestEqual(TEXT("v3 ShuangjinBuildings.json schemaVersion == 3"), SchemaVer, 3);
 
+	if (const TArray<TSharedPtr<FJsonObject>>* CachedRows = Cache.RowsByKind.Find(KindFilter))
+	{
+		OutRows.Append(*CachedRows);
+		return true;
+	}
+
 	const TArray<TSharedPtr<FJsonValue>>* PartsArr = nullptr;
 	if (!RootObj->TryGetArrayField(TEXT("parts"), PartsArr) || !PartsArr)
 	{
 		Test.AddError(TEXT("v3 ShuangjinBuildings.json missing parts array"));
 		return false;
 	}
+	FString LoadWarn;
+	TArray<TSharedPtr<FJsonObject>> LoadedRows;
 	for (const TSharedPtr<FJsonValue>& PartVal : *PartsArr)
 	{
 		const TSharedPtr<FJsonObject>* PartObj = nullptr;
@@ -3461,11 +3697,13 @@ bool LoadV3PartitionRows(const FString& KindFilter, TArray<TSharedPtr<FJsonObjec
 				const TSharedPtr<FJsonObject>* RowObj = nullptr;
 				if (RowVal.IsValid() && RowVal->TryGetObject(RowObj) && RowObj && RowObj->IsValid())
 				{
-					OutRows.Add(*RowObj);
+					LoadedRows.Add(*RowObj);
 				}
 			}
 		}
 	}
+	Cache.RowsByKind.Add(KindFilter, LoadedRows);
+	OutRows.Append(LoadedRows);
 	return true;
 }
 
@@ -4096,9 +4334,10 @@ bool FMurimShuangjinWorkingDoorsRuntimeAuditT24Test::RunTest(const FString& Para
 		    Refs.World->SpawnActor<AStaticMeshActor>(AStaticMeshActor::StaticClass(), MidPoint, ExtRot);
 		if (OccluderWall && OccluderWall->GetStaticMeshComponent())
 		{
+			UStaticMesh* CubeMesh = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
+			FinishStaticMeshCompilation(CubeMesh);
 			OccluderWall->GetStaticMeshComponent()->SetMobility(EComponentMobility::Movable);
-			OccluderWall->GetStaticMeshComponent()->SetStaticMesh(
-			    LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")));
+			OccluderWall->GetStaticMeshComponent()->SetStaticMesh(CubeMesh);
 			OccluderWall->GetStaticMeshComponent()->SetCollisionProfileName(TEXT("BlockAll"));
 			OccluderWall->SetActorScale3D(FVector(0.4, 3.0, 4.0));
 		}
@@ -4221,9 +4460,10 @@ bool FMurimShuangjinWorkingDoorsRuntimeAuditT24Test::RunTest(const FString& Para
 		    Refs.World->SpawnActor<AStaticMeshActor>(AStaticMeshActor::StaticClass(), WallPos, OutAxis.Rotation());
 		if (BackWall && BackWall->GetStaticMeshComponent())
 		{
+			UStaticMesh* CubeMesh = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
+			FinishStaticMeshCompilation(CubeMesh);
 			BackWall->GetStaticMeshComponent()->SetMobility(EComponentMobility::Movable);
-			BackWall->GetStaticMeshComponent()->SetStaticMesh(
-			    LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")));
+			BackWall->GetStaticMeshComponent()->SetStaticMesh(CubeMesh);
 			BackWall->GetStaticMeshComponent()->SetCollisionProfileName(TEXT("BlockAll"));
 			BackWall->SetActorScale3D(FVector(0.3, 4.0, 4.0));
 		}
@@ -5543,9 +5783,10 @@ AStaticMeshActor* SpawnTemporaryOccluderCubeT29(UWorld* World, const FVector& Lo
 	AStaticMeshActor* Wall = World->SpawnActor<AStaticMeshActor>(AStaticMeshActor::StaticClass(), Location, Rotation);
 	if (Wall && Wall->GetStaticMeshComponent())
 	{
+		UStaticMesh* CubeMesh = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
+		FinishStaticMeshCompilation(CubeMesh);
 		Wall->GetStaticMeshComponent()->SetMobility(EComponentMobility::Movable);
-		Wall->GetStaticMeshComponent()->SetStaticMesh(
-		    LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")));
+		Wall->GetStaticMeshComponent()->SetStaticMesh(CubeMesh);
 		Wall->GetStaticMeshComponent()->SetCollisionProfileName(TEXT("BlockAll"));
 		Wall->SetActorScale3D(Scale);
 	}
@@ -6359,60 +6600,94 @@ void AuditMultiSiteVfxAndPt30ParityRaycastsT31(FAutomationTestBase& Test, FMurim
 	}
 	Test.TestTrue(TEXT("T-ENG-31 Multiple active districts populated (>= 6)"), ActiveDistricts.Num() >= 6);
 
-	const FString Pt30Path = FPaths::ProjectDir() / TEXT("tests/playtest/scripts/PT-30.json");
-	FString Pt30Json;
-	Test.TestTrue(TEXT("T-ENG-31 Read tests/playtest/scripts/PT-30.json"),
-	              FFileHelper::LoadFileToString(Pt30Json, *Pt30Path));
-	TSharedPtr<FJsonObject> Pt30Obj;
-	const TSharedRef<TJsonReader<>> Reader = TJsonReaderFactory<>::Create(Pt30Json);
-	Test.TestTrue(TEXT("T-ENG-31 Parsed PT-30.json"),
-	              FJsonSerializer::Deserialize(Reader, Pt30Obj) && Pt30Obj.IsValid());
+	// Inlined Look-Lock parity board and D1-D6 inspection poses (decoupled from archived playtest scripts per DEC-171).
+	struct FParityCameraPoseT31
+	{
+		const TCHAR* SubjectId;
+		double X;
+		double Y;
+		double Z;
+		double Yaw;
+		double Pitch;
+		bool bParityBoard;
+	};
+	static constexpr FParityCameraPoseT31 ParityPoses[] = {
+	    {TEXT("D4_Day_Street_ROI"), 7790.0, -5730.0, 870.0, -46.0649, 9.8991, true},
+	    {TEXT("D1_Day_Wharf_ROI"), -19100.0, -1570.0, 340.0, 32.9362, -1.2751, true},
+	    {TEXT("D5_Day_Courtyard_ROI"), 18840.0, -17270.0, 1845.0, -53.7283, 1.6612, true},
+	    {TEXT("D2_Day_Bazaar_ROI"), -5190.0, 121.0, 444.0, 0.2761, -0.046, true},
+	    {TEXT("D2_Day_Shopfront_ROI"), 473.0, 8873.0, 524.0, 107.8262, -3.4184, true},
+	    {TEXT("D6_Day_Shrine_ROI"), -4700.0, 26360.0, 2580.0, -100.9738, 12.1248, true},
+	    {TEXT("D4_Night_Street_ROI"), 7740.0, 320.0, 913.0, -90.2581, 1.0322, true},
+	    {TEXT("D2_Rain_Quay_ROI"), 947.0, 7850.0, 509.0, 178.3045, -1.7512, true},
+	    {TEXT("D2_SubZoneA_Day_ROI"), -4400.0, -1200.0, 455.0, -59.74, -1.45, false},
+	    {TEXT("D2_SubZoneB_Day_ROI"), -2350.0, -12450.0, 560.0, 85.9144, 8.1097, false},
+	    {TEXT("D2_SubZoneC_Day_ROI"), 4450.0, 1800.0, 635.0, 65.56, -0.47, false},
+	    {TEXT("D2_SubZoneD_Day_ROI"), 3950.0, 9600.0, 560.0, 90.0, -0.98, false},
+	    {TEXT("D2_SubZoneE_Day_ROI"), 800.0, 14650.0, 780.0, 0.0, -0.85, false},
+	    {TEXT("D2_SubZoneA_Dusk_ROI"), -4100.0, 2100.0, 460.0, 71.56, -1.56, false},
+	    {TEXT("D2_SubZoneB_Night_ROI"), -3900.0, -9350.0, 455.0, 180.0, 2.38, false},
+	    {TEXT("D2_SubZoneE_Night_ROI"), 1150.0, 14650.0, 790.0, 0.0, -0.57, false},
+	    {TEXT("D2_Protected_Bazaar_ROI"), -5050.0, 140.0, 450.0, 0.0, 0.0, false},
+	    {TEXT("D2_Protected_Indigo_ROI"), -5500.0, 650.0, 445.0, -90.0, -0.55, false},
+	    {TEXT("D5_SubZoneA_Day_ROI"), 16850.0, -26420.0, 1510.0, -27.6995, 2.1128, false},
+	    {TEXT("D5_SubZoneB_Day_ROI"), 19550.0, -10450.0, 1945.0, 94.3208, 0.5078, false},
+	    {TEXT("D5_SubZoneC_Day_ROI"), 19250.0, 1600.0, 2115.0, -94.7636, -2.3777, false},
+	    {TEXT("BLD_D5_057"), 19100.0, 4450.0, 2160.0, 0.0, -1.273, false},
+	    {TEXT("D5_SubZoneD_Day_ROI"), 18550.0, 14250.0, 2100.0, 155.7723, -13.256, false},
+	    {TEXT("CONN_D5_011"), 18840.0, -17270.0, 1845.0, -53.7283, 1.6612, false},
+	    {TEXT("CONN_D5_079"), 19200.0, 1550.0, 2115.0, -85.4261, -1.5988, false},
+	    {TEXT("CONN_D5_083"), 19600.0, 14280.0, 2511.0, 3.8141, 1.0888, false},
+	    {TEXT("D5_Protected_LowerWell_ROI"), 16420.0, -13800.0, 1600.0, 83.8171, -1.4238, false},
+	    {TEXT("LNK_D5_WestRimLookoutStep"), 15350.0, -10400.0, 1640.0, 0.0, -0.9167, false},
+	    {TEXT("LM_CanalWarehouse"), -1450.0, -5650.0, 740.0, -96.7098, 8.3094, false},
+	    {TEXT("CONN_D1_085"), -14200.0, -26400.0, 390.0, 0.0, 0.0, false},
+	    {TEXT("LM_BlackMarketDen"), -13450.0, 9100.0, 480.0, 40.3141, 2.6459, false},
+	    {TEXT("CONN_D3_102"), -1350.0, -20600.0, 740.0, -90.0, 0.0, false},
+	    {TEXT("LM_PortGuildhall"), 1800.0, -24200.0, 860.0, 90.0, 4.0856, false},
+	    {TEXT("CONN_D4_109"), 7800.0, -2900.0, 900.0, 18.7413, -1.937, false},
+	    {TEXT("LM_MartialHall"), 9450.0, 9200.0, 1120.0, 0.0, 5.7106, false},
+	    {TEXT("CONN_D5_053"), 18760.0, 1440.0, 2118.0, 131.0353, -15.7573, false},
+	    {TEXT("CONN_D6_123"), -12200.0, 20600.0, 2560.0, 40.9144, -0.2886, false},
+	    {TEXT("BLD_D6_023"), 11000.0, 19600.0, 2740.0, 39.7188, -1.3558, false},
+	    {TEXT("LNK_D4_MidTeahouseAlley"), 9200.0, 1450.0, 980.0, 0.0, 1.4321, false},
+	    {TEXT("LM_BlackMarketDen"), -13450.0, 9100.0, 480.0, 40.3141, 2.6459, false},
+	    {TEXT("LM_PortGuildhall"), 2600.0, -24200.0, 820.0, 105.9454, 3.1449, false},
+	    {TEXT("BLD_D6_029"), 14200.0, 20400.0, 2760.0, 30.4655, 0.0, false},
+	    {TEXT("BLD_D3_055"), -1350.0, -18200.0, 705.0, -90.0, -3.0, false},
+	    {TEXT("BLD_D3_008"), -1350.0, -23800.0, 710.0, 90.0, -4.0, false},
+	    {TEXT("BLD_D3_040_Door_01"), -960.0, -21420.0, 725.0, 0.0, -4.0, false},
+	    {TEXT("BLD_D3_040"), -1180.0, -21415.0, 725.0, 0.0, -8.0, false},
+	    {TEXT("BLD_D3_039"), -1520.0, -21400.0, 690.0, 180.0, -7.0, false},
+	    {TEXT("CONN_D3_109"), -1580.0, -18800.0, 700.0, -135.0, -5.0, false},
+	    {TEXT("LM_CustomsHouse"), -4171.0, -17200.0, 670.0, -90.0, -3.0, false},
+	    {TEXT("CONN_D3_103"), 3100.0, -25100.0, 775.0, 0.0, -4.0, false},
+	    {TEXT("LM_PortGuildhall"), 2200.0, -24500.0, 780.0, 98.0, -2.0, false},
+	    {TEXT("BLD_D3_056"), 5400.0, -24400.0, 810.0, 90.0, -4.0, false},
+	    {TEXT("CONN_D3_112"), 12800.0, -18600.0, 910.0, 25.0, -5.0, false}};
+
 	int32 CheckedPoses = 0;
 	int32 ParityBoardCount = 0;
-	const TArray<TSharedPtr<FJsonValue>>* Steps = nullptr;
-	if (Pt30Obj.IsValid() && Pt30Obj->TryGetArrayField(TEXT("steps"), Steps) && Steps)
+	for (const FParityCameraPoseT31& Pose : ParityPoses)
 	{
-		for (const TSharedPtr<FJsonValue>& StepVal : *Steps)
+		if (Pose.bParityBoard)
 		{
-			const TSharedPtr<FJsonObject>* StepObj = nullptr;
-			if (!StepVal.IsValid() || !StepVal->TryGetObject(StepObj) || !StepObj || !StepObj->IsValid())
-			{
-				continue;
-			}
-			FString Op;
-			(*StepObj)->TryGetStringField(TEXT("op"), Op);
-			if (Op == TEXT("capture_parity_board"))
-			{
-				++ParityBoardCount;
-				continue;
-			}
-			if (Op != TEXT("set_camera_pose"))
-			{
-				continue;
-			}
-			double X = 0.0, Y = 0.0, Z = 0.0, Yaw = 0.0, Pitch = 0.0;
-			FString SubjectId;
-			(*StepObj)->TryGetNumberField(TEXT("x"), X);
-			(*StepObj)->TryGetNumberField(TEXT("y"), Y);
-			(*StepObj)->TryGetNumberField(TEXT("z"), Z);
-			(*StepObj)->TryGetNumberField(TEXT("yaw"), Yaw);
-			(*StepObj)->TryGetNumberField(TEXT("pitch"), Pitch);
-			(*StepObj)->TryGetStringField(TEXT("subjectId"), SubjectId);
-			++CheckedPoses;
-			const FVector Origin(X, Y, Z);
-			const bool bSphereBlocked = Refs.World->OverlapBlockingTestByChannel(
-			    Origin, FQuat::Identity, ECC_MurimGhostCamera, FCollisionShape::MakeSphere(28.0f));
-			Test.TestFalse(FString::Printf(TEXT("T-ENG-31 PT-30 pose %s 28 cm sphere clear"), *SubjectId),
-			               bSphereBlocked);
-
-			const FVector Fwd = FRotator(Pitch, Yaw, 0.0).Vector();
-			FHitResult FwdHit;
-			const bool bFwdBlocked = Refs.World->LineTraceSingleByChannel(FwdHit, Origin + Fwd * 30.0,
-			                                                              Origin + Fwd * 300.0, ECC_MurimGhostCamera);
-			Test.TestFalse(
-			    FString::Printf(TEXT("T-ENG-31 PT-30 pose %s 300 cm forward trace unobstructed"), *SubjectId),
-			    bFwdBlocked);
+			++ParityBoardCount;
 		}
+		++CheckedPoses;
+		const FVector Origin(Pose.X, Pose.Y, Pose.Z);
+		const bool bSphereBlocked = Refs.World->OverlapBlockingTestByChannel(
+		    Origin, FQuat::Identity, ECC_MurimGhostCamera, FCollisionShape::MakeSphere(28.0f));
+		Test.TestFalse(FString::Printf(TEXT("T-ENG-31 PT-30 pose %s 28 cm sphere clear"), Pose.SubjectId),
+		               bSphereBlocked);
+
+		const FVector Fwd = FRotator(Pose.Pitch, Pose.Yaw, 0.0).Vector();
+		FHitResult FwdHit;
+		const bool bFwdBlocked = Refs.World->LineTraceSingleByChannel(FwdHit, Origin + Fwd * 30.0,
+		                                                              Origin + Fwd * 300.0, ECC_MurimGhostCamera);
+		Test.TestFalse(
+		    FString::Printf(TEXT("T-ENG-31 PT-30 pose %s 300 cm forward trace unobstructed"), Pose.SubjectId),
+		    bFwdBlocked);
 	}
 	Test.TestTrue(TEXT("T-ENG-31 Audited >= 16 PT-30 poses (8 parity + expanded D1-D6 views)"), CheckedPoses >= 16);
 	Test.TestEqual(TEXT("T-ENG-31 Audited all 8 PT-30 Look-Lock parity boards"), ParityBoardCount, 8);
