@@ -1,16 +1,22 @@
 # Character baseline
 
-**Raised after the first nine finished residents** · 27 December 2026 · [Where we stand](#where-we-stand) · [What the nine prove](#what-the-nine-prove) · [The next bar](#the-next-bar) · [What numbers miss](#what-numbers-miss) · [How PBZ does it](#how-pbz-makes-its-characters) · [Target frames](#target-frames) · [Order of work](#order-of-work) · [Evidence](#evidence-and-limits)
+**Target baseline (*Phantom Blade Zero*) vs. current baseline (non-regression floor raised 27 December 2026)** · [Target and current baselines](decisions.md#target-and-current-baselines) · [Where we stand](#where-we-stand) · [What the nine prove](#what-the-nine-prove) · [The next bar](#the-next-bar) · [What numbers miss](#what-numbers-miss) · [How PBZ does it](#how-pbz-makes-its-characters) · [Target frames](#target-frames) · [Order of work](#order-of-work) · [Evidence](#evidence-and-limits)
 
-Use this file to see how far the cast is from *Phantom Blade Zero* (PBZ), what our best models now prove, and what the next model has to beat. Numbers such as 24 are resident IDs.
+This file separates the **target baseline** — what we want our characters to reach (*Phantom Blade Zero*, PBZ) — from the **current baseline** — the state of our current models used as the non-regression floor so future models do not fall below this standard — and tracks the gap between them. Numbers such as 24 are resident IDs.
 
 **The second pass closed much of the gap in construction. The gap in finish remains.** Skirts, coat tails, aprons, sashes, armour, hands and stances are now built. Hair, the fall of cloth, wear and colour are what still give our people away beside PBZ.
 
-**What binds.** The [character model minimum](character-model-standard.md) holds the approved rules, including the [raised floor](character-model-standard.md#raised-floor) that came out of this examination and the [target](character-model-standard.md#target) that uses the frames below. [Dark wuxia](decisions.md#character-direction) sets the look. The [next bar](#the-next-bar) is the goal for new work and for the rest of the second pass. It fails no model by itself.
+**What binds.** The [character model minimum](character-model-standard.md) holds the approved rules under [ART-RULE-005](decisions.md#art-sourcing-rules): the pinned comparison cast and the [raised floor](character-model-standard.md#raised-floor) form the **current baseline** (non-regression floor), and [PBZ](character-model-standard.md#target) sets the **target baseline** using the frames below. [Dark wuxia](decisions.md#character-direction) (`DEC-169`) sets the look for human characters; Hua Yan's costume stays locked under [DEC-173](decisions.md#playable-hero). The [next bar](#the-next-bar) is a non-binding work list closing current to target and fails no model by itself.
+
+| Role | Standard | What it covers and current status |
+|---|---|---|
+| **Target baseline** (what we want) | *Phantom Blade Zero* + Murim direction | Released PBZ ([Target frames](#target-frames), [How PBZ makes its characters](#how-pbz-makes-its-characters)), governed by [ART-RULE-001](decisions.md#art-sourcing-rules) and [Target](character-model-standard.md#target), alongside [Dark wuxia](decisions.md#character-direction) (`DEC-169`; Hua Yan's costume locked under [DEC-173](decisions.md#playable-hero)). |
+| **Current baseline** (non-regression floor) | Pinned first pass (`98285c04b`) + 27 Dec 2026 raised floor | Two layers under [ART-RULE-005](decisions.md#art-sourcing-rules): (1) the pinned [reference cast](character-model-standard.md#reference-cast) (24 repaired Shuangjin residents + repaired Hua Yan study) and (2) the [raised floor](character-model-standard.md#raised-floor) evidenced by the 9 team-accepted second-pass residents ([What the nine prove](#what-the-nine-prove), [What numbers miss](#what-numbers-miss)). The second pass does **not** replace the pinned cast: 15 residents remain unfinished, zero independent [PROC-004](decisions.md#standing-rules) review, zero Unreal verification, not in the game, and open owner-only exceptions remain unwaived. |
+| **Gap & next bar** (non-binding work list) | Current → target diagnostics | [Where we stand](#where-we-stand), [The next bar](#the-next-bar), [What light explains](#what-light-explains) and [Order of work](#order-of-work) measure how far our current baseline sits from the PBZ target baseline and fail no model by themselves. |
 
 ## Where we stand
 
-**Examined:** 03, 05, 06, 08, 09, 11, 15, 18 and 24 of the [second pass](../ArtSource/Characters/ShuangjinR2/README.md), the residents whose pictures were accepted by 27 December 2026. The other 15 are in the repository too and [listed with their open faults](../ArtSource/Characters/ShuangjinR2/README.md#state-of-every-person).
+This comparison measures the gap between our **current baseline** models and the *Phantom Blade Zero* **target baseline**. **Examined:** 03, 05, 06, 08, 09, 11, 15, 18 and 24 of the [second pass](../ArtSource/Characters/ShuangjinR2/README.md), the residents whose pictures were accepted by 27 December 2026. The other 15 are in the repository too and [listed with their open faults](../ArtSource/Characters/ShuangjinR2/README.md#state-of-every-person).
 
 ![The nine finished residents, front and back](../ArtSource/Characters/ShuangjinR2/previews/finished.webp)
 
@@ -49,7 +55,7 @@ The first score is that of 26 December, by one reviewer who saw no other notes. 
 
 ## What the nine prove
 
-These results exist, so the [raised floor](character-model-standard.md#raised-floor) now asks for them.
+**Current-baseline evidence (raised floor).** These results exist in the nine accepted second-pass residents, so the [raised floor](character-model-standard.md#raised-floor) of the current baseline now requires them.
 
 - **Layers.** A skirt, a coat tail, an apron, a sash and a cloak can each be a surface of its own and survive a walk. Look at 09's split coat and 24's cloak over scales.
 - **Period closures.** Every webbing brace and slider is gone. Rope, knots, toggles and bronze rings carry the loads instead (06, 08).
@@ -60,7 +66,7 @@ These results exist, so the [raised floor](character-model-standard.md#raised-fl
 
 ## The next bar
 
-Ordered by how much each one would close at 2 to 6 m. The last column says who already shows it.
+**Gap and non-binding work list (current → target).** Ordered by how much of the gap to the PBZ target baseline each item would close at 2 to 6 m. The last column says who already shows it.
 
 | Aim | Pass when | Nearest today |
 |---|---|---|
@@ -75,7 +81,7 @@ Ordered by how much each one would close at 2 to 6 m. The last column says who a
 
 ## What numbers miss
 
-All nine passed about 300 measured checks each. **The same checks also passed builds of 13 other residents that had faults one can see.** Every fault below was found by looking at close views, so look before calling anyone finished: head and collar from 330°, chest, both sides of the waist, both hands and the back, each at least 500 pixels wide.
+**Current-baseline evidence (required close look).** All nine passed about 300 measured checks each. **The same checks also passed builds of 13 other residents that had faults one can see.** Every fault below was found by looking at close views, so look before calling anyone finished: head and collar from 330°, chest, both sides of the waist, both hands and the back, each at least 500 pixels wide.
 
 | Look for | Found on |
 |---|---|
@@ -91,7 +97,7 @@ A test for the first row is started but unreliable: it finds three of five known
 
 ## What light explains
 
-We relit eight models in Blender to resemble PBZ's scenes. The share of the gap that went away, by eye:
+**Gap diagnostic (current → target).** We relit eight current models in Blender to resemble PBZ's scenes. The share of the gap to the target baseline that went away, by eye:
 
 | Part | Share |
 |---|---|
@@ -105,7 +111,7 @@ This shows potential. Blender traces light more completely than the game does, s
 
 ## How the first set fell short
 
-This record explains why the second pass was built. The faults below belong to the [reference cast](character-model-standard.md#reference-cast) at revision `98285c04b`, which is still the pinned comparison.
+**Current-baseline history (pinned first pass).** This record explains why the second pass was built. The faults below belong to the [reference cast](character-model-standard.md#reference-cast) at revision `98285c04b`, which remains the pinned comparison layer of the current baseline.
 
 | Fault | Evidence |
 |---|---|
@@ -120,6 +126,8 @@ This record explains why the second pass was built. The faults below belong to t
 
 ## How PBZ makes its characters
 
+**Target-baseline reference (*Phantom Blade Zero*).** Publicly documented craft and limits of the released game we aim to match.
+
 - **Scans first.** S-GAME says its models are "built upon 3D scans of our phenomenal cast, who also provided the facial capture performances" ([quoted by GamingBolt][gb]). Its 3D lead describes [reshaping a scan][gs] and adjusting skin and make-up afterwards.
 - **Two sets of hair.** Key characters have strands for cutscenes and cards for combat ([GamerSky][gs]). On PC the high-quality hair option also affects play and costs 19% of performance ([Wccftech][wtune]).
 - **Three levels of quality.** Compare main characters in cutscenes, main characters in play and ordinary people in play separately.
@@ -128,7 +136,7 @@ This record explains why the second pass was built. The faults below belong to t
 
 ## Target frames
 
-These are the published frames for the [target comparison](character-model-standard.md#target). **Gameplay** includes the dialogue camera. Download the file, check its hash and keep it out of the repository. If a link changes, record the replacement here with a new hash.
+**Target-baseline reference (*Phantom Blade Zero*).** These published frames define the [target comparison](character-model-standard.md#target). **Gameplay** includes the dialogue camera. Download the file, check its hash and keep it out of the repository. If a link changes, record the replacement here with a new hash.
 
 | Use for | Frame | Label and date | SHA-256 |
 |---|---|---|---|
@@ -147,6 +155,8 @@ PBZ's frames have faults too. In the first one Yu'er's hair dissolves over the s
 
 ## Order of work
 
+**Work list closing current baseline to target baseline.** Non-binding sequence for bringing the current cast closer to the PBZ target frames.
+
 1. **Finish the second pass.** Repair the faults listed for the other 15, then repeat the close look on all 24.
 2. **Open the finished ones in Unreal.** Half of the full-figure gap was light. Nobody knows yet how much of the new cloth, hair and armour survives the game's own lighting.
 3. **Hair, then the fall of cloth.** They are the two features still furthest from the frames. Try both on 24, 15 and 18. Replace the sculpted upper garments of 03, 06, 09, 15 and 24 in the same step, because no setting can make them hang.
@@ -160,6 +170,7 @@ Keep the [painted depth and warmth](character-model-standard.md#technical-checks
 
 - **The nine.** Measured on the delivered GLB files of 27 December 2026 and their [check reports](../ArtSource/Characters/ShuangjinR2/checks/). Pictures are Blender studio renders at 1440 pixels. Density is the median over the surface, weighted by area. The stretch figures come from the [first set's report](../ArtSource/Characters/Shuangjin/validation.json) and the new ones.
 - **Accepted is not approved.** The coordinator accepted the pictures. No independent reviewer has read them, and the nine exceed two rows of the minimum that only the owner can waive: hair roots lie up to 6 mm under the skin (allowed: 1 mm), and the rigs carry extra joints. On 09 and 24 the leg stands in an open front slit during the walk. A painted patch under the nose has a hard edge on 09 and a softer one on 06 and 08.
+- **Playable `v0.3.0` Hua Yan is separate.** The in-game playable hero ([ART-043](../ArtSource/ART_README.md#hua-yan-on-foot--26-december-2026--v030)) derives from the pinned `98285c04b` study (adding 40 loose-hair joints, `T_HuaYan_Worn_MSK`, and owner-allowed sandal weight adjustments under [DEC-173](decisions.md#playable-hero)) and received "Accept with notes" from both reviewers on editor-mode [PROC-004 captures](reviews/v0.3.0/README.md) (unpacked; formal visual acceptance remains open). It is separate from the second pass's unreviewed `SK_SJ2_25_HuaYan`.
 - **The first set.** Separate passes covered PBZ's published methods, PBZ's images, our model files, our documents and an art review of the pictures, all on 26 December 2026.
 - **Stills only.** Nobody judged either game in motion.
 - **The first set's engine views undersell it.** The published [captures](../ArtSource/Characters/Shuangjin/previews/engine/captures.json) were taken with global illumination, ambient occlusion and reflections off. The game turns global illumination and reflections on.

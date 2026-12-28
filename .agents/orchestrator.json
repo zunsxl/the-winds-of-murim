@@ -361,9 +361,10 @@
           "shrine",
           "tower"
         ],
-        "rotatingViews": 12,
-        "maxViews": 40,
-        "timeoutMinutes": 120,
+        "rotatingViews": 2,
+        "maxViews": 18,
+        "diffScopedMaxViews": 10,
+        "timeoutMinutes": 20,
         "minFreeGb": 60
       }
     },
@@ -437,6 +438,27 @@
       "leaseMinutes": 480,
       "maxAttempts": 2,
       "keepRunsDays": 14
+    },
+    "timeouts": {
+      "startupMinutes": 2,
+      "gatesMinutes": 6,
+      "councilReviewMinutes": 6,
+      "councilVoteMinutes": 4,
+      "playtestMinutes": 10,
+      "fullPlaytestMinutes": 20,
+      "artAuditMinutes": 5,
+      "fixWorkerMinutes": 10,
+      "repairWorkerMinutes": 6,
+      "reverifyMinutes": 8,
+      "fullReverifyMinutes": 16,
+      "pollSeconds": 2,
+      "waitSliceSeconds": 60,
+      "workerPauseSeconds": 30
+    },
+    "cache": {
+      "gateCacheDir": "~/.t3/murim-gate-cache",
+      "ddcDir": "~/.t3/murim-ue-ddc",
+      "warmBuildSeed": true
     }
   }
 }

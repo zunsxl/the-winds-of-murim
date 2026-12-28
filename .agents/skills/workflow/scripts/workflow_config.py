@@ -572,7 +572,8 @@ def _validate_art_audit(audit: dict[str, Any], repo_root: Path, errors: list[str
         names = playtest.get(key)
         if not isinstance(names, list) or not names or not all(_is_text(name) for name in names):
             errors.append(f"{prefix}.{key}: must be a non-empty list of non-empty strings")
-    _check_counts(playtest, prefix, ("rotatingViews", "maxViews", "timeoutMinutes", "minFreeGb"), errors)
+    optional = ("diffScopedMaxViews",) if "diffScopedMaxViews" in playtest else ()
+    _check_counts(playtest, prefix, ("rotatingViews", "maxViews", "timeoutMinutes", "minFreeGb", *optional), errors)
 
 
 def _validate_verification_remediation(pipeline: dict[str, Any], repo_root: Path, errors: list[str]) -> None:
@@ -599,6 +600,40 @@ def _validate_verification_dispatch(
         errors.append(f"{prefix}.stateFile: must differ from the other pipelines")
 
 
+def _validate_verification_timeouts(pipeline: dict[str, Any], errors: list[str]) -> None:
+    if "timeouts" not in pipeline:
+        return
+    prefix = "verificationPipeline.timeouts"
+    timeouts = pipeline["timeouts"]
+    if not isinstance(timeouts, dict):
+        errors.append(f"{prefix}: must be a JSON object")
+        return
+    for key, value in timeouts.items():
+        if not _is_text(key):
+            errors.append(f"{prefix}: timeout keys must be non-empty strings")
+        elif type(value) is not int or value < 1:
+            errors.append(f"{prefix}.{key}: must be an integer >= 1")
+
+
+def _validate_verification_cache(pipeline: dict[str, Any], repo_root: Path, errors: list[str]) -> None:
+    if "cache" not in pipeline:
+        return
+    prefix = "verificationPipeline.cache"
+    cache = pipeline["cache"]
+    if not isinstance(cache, dict):
+        errors.append(f"{prefix}: must be a JSON object")
+        return
+    for key in ("gateCacheDir", "ddcDir"):
+        if key not in cache:
+            continue
+        raw = cache.get(key)
+        resolved = _outside_worktree(raw, repo_root) if _is_text(raw) else None
+        if resolved is None or resolved.is_file():
+            errors.append(f"{prefix}.{key}: expected an absolute or home-relative folder outside the worktree")
+    if "warmBuildSeed" in cache and not isinstance(cache["warmBuildSeed"], bool):
+        errors.append(f"{prefix}.warmBuildSeed: must be a boolean")
+
+
 def validate_verification(config: dict[str, Any], repo_root: Path, errors: list[str]) -> None:
     """Check the nightly pipeline. Snapshots from before it existed have no such section and stay valid."""
     if "verificationPipeline" not in config:
@@ -615,6 +650,8 @@ def validate_verification(config: dict[str, Any], repo_root: Path, errors: list[
     _validate_verification_remediation(pipeline, repo_root, errors)
     _validate_escalation(f"{prefix}.escalation", pipeline.get("escalation"), repo_root, errors)
     _validate_verification_dispatch(_object(pipeline, "dispatch", prefix, errors), config, repo_root, errors)
+    _validate_verification_timeouts(pipeline, errors)
+    _validate_verification_cache(pipeline, repo_root, errors)
     pull_request = _object(pipeline, "pullRequest", prefix, errors)
     _check_texts(pull_request, f"{prefix}.pullRequest", ("label", "titlePrefix"), errors)
     _check_texts(pipeline, prefix, ("commitTrailer",), errors)

@@ -20,7 +20,7 @@ Start with the [plan](../index.html) for clearances and the [visual study](../ar
 
 **The first environment pass can tell the story with the worker away.** Block the route, working surface, resting position and shelter. Leave a consequence at the right height and on the right side of the obstacle. Check that rain, gravity, traffic or a closed shutter would leave it there. Add living actors and audible events when their production work is in scope. Until then, reserve their space and name the intended source of each sound.
 
-These are design proposals. The [roadmap](../../scope.md), surveyed geometry and [city life contract](../../city-life-contract.md) still govern delivery. A study gives a district team a starting point for the activity, relationships and adjoining work. The team still owns the room histories, physical fit, capacity, access, evidence and independent review. Shuangjin retains its existing inspection map and [first blockout](../cities/shuangjin/architecture.md#02a--south-crossing-to-the-practice-yard).
+These are **target design proposals** ([Target and current baselines](../../decisions.md#target-and-current-baselines)). The [roadmap](../../scope.md), surveyed geometry and [city life contract](../../city-life-contract.md) still govern delivery. A study gives a district team a starting point for the activity, relationships and adjoining work. The team still owns the room histories, physical fit, capacity, access, evidence and independent review. Only [Shuangjin](../cities/shuangjin/README.md) has an in-engine build (`L_ShuangjinCrossings`, visual acceptance open; legacy `v0.2.20` preserved off the cook list); all other destinations are unbuilt and have no current baseline yet.
 
 ## Recognising a destination
 

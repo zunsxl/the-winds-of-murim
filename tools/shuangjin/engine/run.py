@@ -12,6 +12,7 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
 import hashlib
 import json
 import os
@@ -19,6 +20,8 @@ import re
 import shutil
 import subprocess
 import sys
+import uuid
+from collections.abc import Iterable
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -40,10 +43,100 @@ CITY_MAP = ROOT / "Content/Maps/L_ShuangjinCrossings.umap"
 DETAIL_MAP = ROOT / "Content/Maps/L_ShuangjinCrossings_Detail.umap"
 INSPECTED = ROOT / "Saved/Crossings/inspected.txt"
 SHELTER = "Content/Shuangjin/Textures/T_SJ_Shelter.uasset"
+ASSET_HASH_CACHE = "Saved/Crossings/asset_hash_cache.json"
+ASSET_HASH_CACHE_SCHEMA = 2
+LFS_POINTER_PREFIX = b"version https://git-lfs.github.com/spec/"
+MIN_CACHE_BYTES = 1024
+
+
+def _valid_cache_entry(entry: object) -> bool:
+    return (isinstance(entry, list) and len(entry) == 4
+            and type(entry[0]) is int and type(entry[1]) is int and type(entry[2]) is int
+            and isinstance(entry[3], str) and len(entry[3]) == 64)
+
+
+def _load_hash_cache(cache_file: Path) -> dict[str, list[int | str]]:
+    try:
+        data = json.loads(cache_file.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    if not isinstance(data, dict) or data.get("schemaVersion") != ASSET_HASH_CACHE_SCHEMA:
+        return {}
+    raw = data.get("entries")
+    if not isinstance(raw, dict):
+        return {}
+    return {k: v for k, v in raw.items() if isinstance(k, str) and _valid_cache_entry(v)}
+
+
+def _save_hash_cache(cache_file: Path, entries: dict[str, list[int | str]]) -> None:
+    try:
+        cache_file.parent.mkdir(parents=True, exist_ok=True)
+        payload = json.dumps(
+            {"schemaVersion": ASSET_HASH_CACHE_SCHEMA, "entries": entries},
+            sort_keys=True, separators=(",", ":"),
+        ) + "\n"
+        tmp = cache_file.with_name(f".{cache_file.name}.{os.getpid()}.{uuid.uuid4().hex[:8]}.tmp")
+        tmp.write_text(payload, encoding="utf-8", newline="\n")
+        try:
+            os.replace(tmp, cache_file)
+        except OSError:
+            with contextlib.suppress(OSError):
+                tmp.unlink(missing_ok=True)
+    except OSError:
+        pass
+
+
+def cached_file_sha256(
+    root: Path,
+    paths: Iterable[Path],
+    cache_path: Path | None = None,
+    *,
+    reject_lfs_pointer: bool = False,
+) -> dict[str, str]:
+    """Return {rel_posix: sha256} for paths under root using a stat-validated (size, mtime_ns) disk cache.
+
+    Files smaller than MIN_CACHE_BYTES are always read directly so LFS pointers and rapid small-file writes
+    never rely on cached stat tuples.
+    """
+    root_path = Path(root)
+    cache_file = Path(cache_path) if cache_path is not None else (root_path / ASSET_HASH_CACHE)
+    entries = _load_hash_cache(cache_file)
+    hashes: dict[str, str] = {}
+    dirty = False
+    for raw_path in paths:
+        path = Path(raw_path)
+        rel = path.relative_to(root_path).as_posix()
+        st = path.stat()
+        cached = entries.get(rel) if st.st_size >= MIN_CACHE_BYTES else None
+        if cached is not None and cached[0] == st.st_size and cached[1] == st.st_mtime_ns and cached[2] == st.st_ctime_ns:
+            hashes[rel] = str(cached[3])
+            continue
+        with path.open("rb") as stream:
+            is_lfs = stream.peek(64).startswith(LFS_POINTER_PREFIX)
+            if reject_lfs_pointer and is_lfs:
+                raise ValueError(f"unresolved Git LFS pointer: {rel}")
+            digest = hashlib.file_digest(stream, "sha256").hexdigest()
+        hashes[rel] = digest
+        if st.st_size >= MIN_CACHE_BYTES and not is_lfs:
+            entries[rel] = [st.st_size, st.st_mtime_ns, st.st_ctime_ns, digest]
+            dirty = True
+        elif rel in entries:
+            entries.pop(rel, None)
+            dirty = True
+    if dirty:
+        _save_hash_cache(cache_file, entries)
+    return hashes
 
 
 def map_digest() -> str:
-    return hashlib.sha256(CITY_MAP.read_bytes()).hexdigest() if CITY_MAP.is_file() else ""
+    if not CITY_MAP.is_file():
+        return ""
+    try:
+        rel = CITY_MAP.relative_to(ROOT).as_posix()
+    except ValueError:
+        with CITY_MAP.open("rb") as stream:
+            return hashlib.file_digest(stream, "sha256").hexdigest()
+    return cached_file_sha256(ROOT, [CITY_MAP])[rel]
 
 
 def assets_digest() -> str:
@@ -51,14 +144,24 @@ def assets_digest() -> str:
 
     The shelter bake comes after inspection by design.
     """
-    hashes = {}
+    paths: list[Path] = []
     for folder in ("Content/Shuangjin", "Content/VFX/Crossings"):
-        for path in (ROOT / folder).rglob("*"):
-            name = path.relative_to(ROOT).as_posix()
-            if path.suffix.lower() in (".uasset", ".uexp", ".ubulk", ".uptnl") and name != SHELTER:
-                with path.open("rb") as stream:
-                    hashes[name] = hashlib.file_digest(stream, "sha256").hexdigest()
+        base = ROOT / folder
+        if not base.is_dir():
+            continue
+        for path in base.rglob("*"):
+            if path.is_file() and path.suffix.lower() in (".uasset", ".uexp", ".ubulk", ".uptnl"):
+                if path.relative_to(ROOT).as_posix() != SHELTER:
+                    paths.append(path)
+    detail_outside = False
     if DETAIL_MAP.is_file():
+        try:
+            DETAIL_MAP.relative_to(ROOT)
+            paths.append(DETAIL_MAP)
+        except ValueError:
+            detail_outside = True
+    hashes = cached_file_sha256(ROOT, paths) if paths else {}
+    if detail_outside:
         with DETAIL_MAP.open("rb") as stream:
             hashes["Content/Maps/L_ShuangjinCrossings_Detail.umap"] = hashlib.file_digest(stream, "sha256").hexdigest()
     return hashlib.sha256(json.dumps(hashes, sort_keys=True).encode()).hexdigest() if hashes else ""
@@ -106,13 +209,22 @@ def launch(args: list[str], log_name: str, env: dict[str, str], success: str = "
         strip_editor_litter()
 
 
+def background_subprocess_kwargs() -> dict[str, int]:
+    """Return Windows creationflags so background engine launches never flash a console window."""
+    if os.name != "nt":
+        return {}
+    flags = getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0) | getattr(subprocess, "CREATE_NO_WINDOW", 0)
+    return {"creationflags": flags} if flags else {}
+
+
 def run_editor(args: list[str], log_name: str, env: dict[str, str], success: str) -> int:
     log_path = LOGS / log_name
     cmd = [sys.executable, str(ROOT / "tools/shuangjin/common/dcc.py"), "ue", *args]
     failed, done = [], not success
     with log_path.open("w", encoding="utf-8", errors="replace") as log, subprocess.Popen(
             cmd, cwd=ROOT, env={**os.environ, **env}, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace") as proc:
+            stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace",
+            **background_subprocess_kwargs()) as proc:
         for line in proc.stdout:
             log.write(line)
             if any(mark in line for mark in ERROR_MARKS):

@@ -1,0 +1,151 @@
+{
+  "schemaVersion": 1,
+  "baselineStatus": "self-seeded-regression-reference",
+  "approvalRecord": null,
+  "capturedFromCommit": "2cf7942892a4e3668ba5e706ef0d3282df3f5151",
+  "dirtyWorkingTree": false,
+  "sourceSha256": "a055e8ec32a72b630ba9b442faae40541753ade4f7ffe72bcd947efe9955b9cd",
+  "executableSha256": "35ab6a261ad84d547575b6957a3085eed77f2e9be403207e0cf2389064ce4941",
+  "preset": "High",
+  "resolution": [
+    1920,
+    1080
+  ],
+  "entries": [
+    {
+      "filename": "HP-wharf-yard__noon.png",
+      "waypoint": "wharf-yard",
+      "district": "D1",
+      "condition": "noon",
+      "sha256": "bdc098b60e390267970e0f76cbb4b42ddfb6fc6fd9711c6f890bcaa26ea6aa1a",
+      "width": 1920,
+      "height": 1080
+    },
+    {
+      "filename": "HP-market-lane__noon.png",
+      "waypoint": "market-lane",
+      "district": "D2",
+      "condition": "noon",
+      "sha256": "4bd7fb6f67b6754ede34f3c3c75fa6c0bf7d58bf92bf50dbac94efea8649c04c",
+      "width": 1920,
+      "height": 1080
+    },
+    {
+      "filename": "HP-inspection-yard__noon.png",
+      "waypoint": "inspection-yard",
+      "district": "D3",
+      "condition": "noon",
+      "sha256": "437344da6a6ebfcc825ed0baf88cbc417c53163361614791afeeba755a507399",
+      "width": 1920,
+      "height": 1080
+    },
+    {
+      "filename": "HP-SJ-02-0-out__noon.png",
+      "waypoint": "SJ-02-0-out",
+      "district": "D4",
+      "condition": "noon",
+      "sha256": "330d9497da84579f04c6e9b815a8960f2b589e55e396aa2ea8c309380aed3072",
+      "width": 1920,
+      "height": 1080
+    },
+    {
+      "filename": "HP-SJ-03-centre__noon.png",
+      "waypoint": "SJ-03-centre",
+      "district": "D4",
+      "condition": "noon",
+      "sha256": "be8fb56c2ca2bbe76be70b186077f1a554de1963c9a9282f09a907101ece778b",
+      "width": 1920,
+      "height": 1080
+    },
+    {
+      "filename": "HP-SJ-04-open-court__noon.png",
+      "waypoint": "SJ-04-open-court",
+      "district": "D4",
+      "condition": "noon",
+      "sha256": "e4b0419723c7c4df43a57a343b16ba9e65d4e775f2ef1285540fd87e4cf70128",
+      "width": 1920,
+      "height": 1080
+    },
+    {
+      "filename": "HP-SJ-04-hall__noon.png",
+      "waypoint": "SJ-04-hall",
+      "district": "D4",
+      "condition": "noon",
+      "sha256": "d2fe56582df52af4226e0bc14dd73e0f8437ff3c9f3bed714ca57af86809c56b",
+      "width": 1920,
+      "height": 1080
+    },
+    {
+      "filename": "HP-teahouse-interior__noon.png",
+      "waypoint": "teahouse-interior",
+      "district": "D4",
+      "condition": "noon",
+      "sha256": "27502a40382da1d25f9ac23988d4824295fc3b75243e4b9432612dfc5dea9e9a",
+      "width": 1920,
+      "height": 1080
+    },
+    {
+      "filename": "HP-well-court__noon.png",
+      "waypoint": "well-court",
+      "district": "D5",
+      "condition": "noon",
+      "sha256": "fd476a7ab93941809077bfaacd863deef68be552e1fab7142118bc9c2fd87b99",
+      "width": 1920,
+      "height": 1080
+    },
+    {
+      "filename": "HP-shrine__noon.png",
+      "waypoint": "shrine",
+      "district": "D6",
+      "condition": "noon",
+      "sha256": "361a8fd7479483b631378a412739ca74cc7ac85d516578c71805fa4508b148cf",
+      "width": 1920,
+      "height": 1080
+    },
+    {
+      "filename": "HP-overview-north__noon.png",
+      "waypoint": "overview-north",
+      "district": "Overview",
+      "condition": "noon",
+      "sha256": "79063c37bd0f4891d11c2e25269550ea6b3acfe6bc1eb0a2566dbe0d7a3eda5c",
+      "width": 1920,
+      "height": 1080
+    },
+    {
+      "filename": "HP-SJ-01-crown__dawn.png",
+      "waypoint": "SJ-01-crown",
+      "district": "D2",
+      "condition": "dawn",
+      "sha256": "3b828cbeb13be06799a2746ff0dfe8481f200a7b7b581c4a2265b5f3ffa36871",
+      "width": 1920,
+      "height": 1080
+    },
+    {
+      "filename": "HP-SJ-05-street__dusk.png",
+      "waypoint": "SJ-05-street",
+      "district": "D4",
+      "condition": "dusk",
+      "sha256": "0da393f3862b088dd5bca749ab4d83e673ac4458195d47ca49a3788bb13d2271",
+      "width": 1920,
+      "height": 1080
+    },
+    {
+      "filename": "HP-SJ-01-arch__rain.png",
+      "waypoint": "SJ-01-arch",
+      "district": "D2",
+      "condition": "rain",
+      "sha256": "39fc5e38b115914e75db4e7f208fc10225fe85a0fce3aa3b36de5ef7dea3fe94",
+      "width": 1920,
+      "height": 1080
+    },
+    {
+      "filename": "HP-tower__night.png",
+      "waypoint": "tower",
+      "district": "D6",
+      "condition": "night",
+      "sha256": "1ebb16f50bb52dd13786555ea3c29d38e0e58704b06e85cc176ad7f99adf3ba0",
+      "width": 1920,
+      "height": 1080
+    }
+  ]
+}

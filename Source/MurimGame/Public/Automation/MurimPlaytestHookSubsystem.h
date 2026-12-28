@@ -35,7 +35,12 @@ struct FMurimPlaytestStep
 	int32 Day = 1;
 	int32 TickInDay = 14400;
 	int32 Speed = 1;
+	bool bHasSpeed = false;
+	int32 MaxRescues = 0;
+	bool bHasMaxRescues = false;
 	bool bFlag = false;
+	bool bRequireGrounded = true;
+	bool bHasMinValue = false;
 	double X = -17200.0;
 	double Y = -1800.0;
 	double Z = 390.0;
@@ -120,6 +125,37 @@ public:
 	static bool AreDevHooksEnabledInBuild();
 
 #if !UE_BUILD_SHIPPING
+	struct FMurimMemorySample
+	{
+		double ElapsedWallSec = 0.0;
+		double UsedPhysicalMiB = 0.0;
+		double PeakUsedPhysicalMiB = 0.0;
+		double UsedVirtualMiB = 0.0;
+		double AssetVramMiB = 0.0;
+		double RenderTargetMiB = 0.0;
+	};
+
+	struct FMurimWallPerfSummary
+	{
+		int32 WallFrameCount = 0;
+		double WallDurationSec = 0.0;
+		double MeanWallFrameMs = 0.0;
+		double P50WallFrameMs = 0.0;
+		double P95WallFrameMs = 0.0;
+		double P99WallFrameMs = 0.0;
+		double PeakWallFrameMs = 0.0;
+		int32 HitchCount33ms = 0;
+		double HitchesPerMinute = 0.0;
+		double MemoryBaselineMiB = 0.0;
+		double MemoryEndMiB = 0.0;
+		double MemoryPeakMiB = 0.0;
+		double MemoryNetGrowthPct = 0.0;
+		double VramBaselineMiB = 0.0;
+		double VramEndMiB = 0.0;
+		double VramNetGrowthPct = 0.0;
+		TArray<FMurimMemorySample> MemorySamples;
+	};
+
 	bool LoadPlaytestScriptFromFile(const FString& RelativeOrTestPath);
 	bool LoadPlaytestBatchFromFile(const FString& BatchManifestPath);
 	bool LoadPlaytestBatchList(const TArray<FString>& ScriptPaths);
@@ -152,6 +188,7 @@ public:
 		double StaticMeshGeometryMiB = 0.0;
 		double ResidencyOverlapExcludedMiB = 0.0;
 		double TotalReportedAssetResidencyMiB = 0.0;
+		FMurimWallPerfSummary Wall;
 	};
 
 	bool HasForcedSeed() const
@@ -182,6 +219,16 @@ public:
 	{
 		return bAllBatchScriptsPassed;
 	}
+	bool IsDeterministicCaptureEnabled() const
+	{
+		return bDeterministicCapture;
+	}
+	bool ShouldEnforceEpicPreset() const
+	{
+		return bEnforceEpicPreset;
+	}
+	int32 GetHeroStuckEventCount() const;
+	int32 GetLastMissingMaterialCount() const;
 
 	FString BuildSanitizedTelemetryJson(const FString& CheckId) const;
 	bool WriteSanitizedJsonArtifact(const FString& Filename, const FString& JsonContent) const;
@@ -217,6 +264,10 @@ private:
 	void ParseCommandLineFlags();
 	void RegisterConsoleCommands();
 	void UnregisterConsoleCommands();
+	void ResetScriptRunState();
+	void ResetWallPerfAnchors();
+	void UpdateHeroWatchdog();
+	bool AdvancePrePerfWaits();
 	void AdvanceScript(float DeltaTime);
 	bool AdvancePrecipitationSettleOrMotionPair();
 	void RecordPerfSample(float DeltaTime);
@@ -226,6 +277,7 @@ private:
 	void UpdateCursorPreviewTracking(const FString& Op);
 	bool DispatchStep(const FMurimPlaytestStep& Step);
 	bool DispatchSessionStep(const FMurimPlaytestStep& Step, AMurimGameMode* GM);
+	bool DispatchModalSessionStep(const FMurimPlaytestStep& Step, AMurimGameMode& GM);
 	bool DispatchClockStep(const FMurimPlaytestStep& Step, UMurimTimeWeatherSubsystem* TW);
 	void HandleForceWeatherStep(const FMurimPlaytestStep& Step, UMurimTimeWeatherSubsystem* TW);
 	bool DispatchCameraStep(const FMurimPlaytestStep& Step, AMurimGhostCamera* GhostCamera);
@@ -234,9 +286,14 @@ private:
 	bool DispatchControllerInputStep(const FMurimPlaytestStep& Step, AMurimPlayerController* PC);
 	bool DispatchAssertStep(const FMurimPlaytestStep& Step, AMurimGameMode* GM, AMurimGhostCamera* GhostCamera,
 	                        UMurimTimeWeatherSubsystem* TW);
+	bool HandleAssertSessionStateStep(const FMurimPlaytestStep& Step, const AMurimGameMode* GM);
+	bool HandleAssertHeroStep(const FMurimPlaytestStep& Step, const AMurimGameMode* GM);
+	bool HandleAuditMaterialsStep(const FMurimPlaytestStep& Step);
 	bool DispatchVfxAssertStep(const FMurimPlaytestStep& Step, const UMurimTimeWeatherSubsystem* TW);
 	bool DispatchEvidenceStep(const FMurimPlaytestStep& Step, AMurimGhostCamera* GhostCamera,
 	                          UMurimTimeWeatherSubsystem* TW);
+	bool DispatchPerfControlStep(const FMurimPlaytestStep& Step);
+	void HandleResetSoakBaselineStep();
 	bool DispatchArtifactStep(const FMurimPlaytestStep& Step);
 	bool AdvanceContinuousRecordingAndRoute(float DeltaTime, AMurimGhostCamera* GhostCamera,
 	                                        UMurimTimeWeatherSubsystem* TW);
@@ -257,6 +314,8 @@ private:
 	bool HandleRecordEndStep(const FMurimPlaytestStep& Step, const UMurimTimeWeatherSubsystem* TW);
 	bool HandleSampleContactStep(const FMurimPlaytestStep& Step, const UMurimTimeWeatherSubsystem* TW);
 	bool HandleAuditCoverageStep(const FMurimPlaytestStep& Step, const UMurimTimeWeatherSubsystem* TW);
+	/** Soak diagnostics: runs one exact allow-listed console command (memreport -full, rhi.DumpMemory, stat streaming). */
+	bool HandleExecConsoleStep(const FMurimPlaytestStep& Step);
 	FString AppendArtifactContextMetadata(FJsonObject& Root, const UMurimTimeWeatherSubsystem* TW) const;
 	void TryCaptureCompanionPassTimeState(const FString& OutPath);
 	bool TriggerCaptureToPath(const FString& OutPath, const FString& FailureTag);
@@ -296,6 +355,8 @@ private:
 	bool bCursorHiddenForCapture = false;
 	bool bScriptCursorHidden = true;
 	bool bIsCaptureScript = false;
+	bool bDeterministicCapture = false;
+	bool bEnforceEpicPreset = false;
 	bool bCaptureDeterminismInitialized = false;
 	uint64 ForcedSeed = 20260101ULL;
 	FString PlaytestOutDirRel = TEXT("PlaytestCaptures");
@@ -359,8 +420,12 @@ private:
 	};
 	FMurimResidencySnapshot QueryEngineResidencySnapshot(double PeakNonStreamingMiB, double PeakRtMiB) const;
 	FMurimPerfSummary BuildPerfSummaryFromAccum(const FMurimPerfAccum& InAccum, int32 OverrideRtFrames = -1,
-	                                            double OverrideRtSec = -1.0) const;
+	                                            double OverrideRtSec = -1.0, bool bForActiveWindow = false) const;
+	void PopulatePerfTimingAverages(const FMurimPerfAccum& InAccum, int32 OverrideRtFrames, double OverrideRtSec,
+	                                FMurimPerfSummary& Out) const;
 	FMurimPerfSummary BuildPerfSummary() const;
+	void AppendSessionHeroAndAuditTelemetry(FJsonObject& Root) const;
+	void AppendMaterialAuditFields(FJsonObject& Root) const;
 	void BeginPerfWindow(const FString& WindowName);
 	void EndPerfWindow();
 	void QueryCurrentRenderDimensions(FIntPoint& OutViewport, FIntPoint& OutBackbuffer, double& OutScreenPct) const;

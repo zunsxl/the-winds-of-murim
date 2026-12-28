@@ -949,6 +949,57 @@ class RealShuangjinEndToEnd(unittest.TestCase):
         inv = d.inventory(checks)
         d.reconcile_changed_set(plan, survey, inv.keys())
 
+    def test_district_capture_launch_uses_offscreen_background_flags(self):
+        import os
+        import subprocess
+        from unittest import mock
+
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            stage = base / "stage"
+            exe = stage / "TheWindsOfMurim/Binaries/Win64/TheWindsOfMurim.exe"
+            pak = stage / "TheWindsOfMurim/Content/Paks/game.pak"
+            exe.parent.mkdir(parents=True)
+            pak.parent.mkdir(parents=True)
+            exe.write_bytes(b"exe")
+            pak.write_bytes(b"pak")
+            d.save(
+                stage / "build-manifest.json",
+                dict(
+                    commit="abc123",
+                    files={
+                        "TheWindsOfMurim/Binaries/Win64/TheWindsOfMurim.exe": d.sha(exe),
+                        "TheWindsOfMurim/Content/Paks/game.pak": d.sha(pak),
+                    },
+                ),
+            )
+            run = base / "run"
+            check = {"id": "CHK-BG", "resolution": [1920, 1080]}
+            d.save(run / "scripts/CHK-BG.json", check)
+
+            with mock.patch.object(district_capture.subprocess, "run") as run_mock:
+                district_capture.launch(stage, run, [check], "abc123", d.sha, d.load, d.save)
+                cmd = run_mock.call_args.args[0]
+                kwargs = run_mock.call_args.kwargs
+                self.assertIn("-RenderOffscreen", cmd)
+                self.assertIn("-MurimNoCursorWarp", cmd)
+                self.assertIn("-nosplash", cmd)
+                self.assertEqual(kwargs["stdin"], subprocess.DEVNULL)
+                if os.name == "nt":
+                    self.assertEqual(
+                        kwargs["creationflags"],
+                        subprocess.BELOW_NORMAL_PRIORITY_CLASS | subprocess.CREATE_NO_WINDOW,
+                    )
+                    self.assertEqual(kwargs["startupinfo"].wShowWindow, 0)
+
+            with mock.patch.object(district_capture.subprocess, "run") as run_mock:
+                district_capture.launch(stage, run, [check], "abc123", d.sha, d.load, d.save, offscreen=False)
+                cmd = run_mock.call_args.args[0]
+                self.assertNotIn("-RenderOffscreen", cmd)
+                self.assertNotIn("-MurimNoCursorWarp", cmd)
+                self.assertIn("-nosplash", cmd)
+                self.assertNotIn("startupinfo", run_mock.call_args.kwargs)
+
 
 if __name__ == "__main__":
     unittest.main()

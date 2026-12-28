@@ -59,7 +59,8 @@ void BindCrossingsBankRunoff(UNiagaraComponent* Comp)
 	{
 		return;
 	}
-	UNiagaraSystem* Runoff = LoadObject<UNiagaraSystem>(nullptr, MurimAssetPaths::CrossingsBankRunoff);
+	UNiagaraSystem* Runoff =
+	    TSoftObjectPtr<UNiagaraSystem>(FSoftObjectPath(MurimAssetPaths::CrossingsBankRunoff)).LoadSynchronous();
 	if (!Runoff)
 	{
 		return;
@@ -1037,8 +1038,9 @@ void UpdateCanopyShaftsTransform(AActor* CanopyActor, const FMurimVec3& RawSunDi
 UMaterialParameterCollection* LoadParameterCollectionIfPresent(const TCHAR* ObjectPath)
 {
 	const FString PackageName = FPackageName::ObjectPathToPackageName(FString(ObjectPath));
-	return FPackageName::DoesPackageExist(PackageName) ? LoadObject<UMaterialParameterCollection>(nullptr, ObjectPath)
-	                                                   : nullptr;
+	return FPackageName::DoesPackageExist(PackageName)
+	           ? TSoftObjectPtr<UMaterialParameterCollection>(FSoftObjectPath(ObjectPath)).LoadSynchronous()
+	           : nullptr;
 }
 
 void LoadCrossingsAtmosphereProfile(FMurimAtmosphereProfile& OutProfile)

@@ -100,7 +100,7 @@ class FullNightTest(NightCase):
         self.assertNotIn("broken.py", debt)
 
     def test_findings_for_the_owner_alone_still_reach_tech_debt(self) -> None:
-        self.move_main({"tools/fine.py": fixture.GOOD_CODE})
+        self.move_main({"tools/fine.py": fixture.GOOD_CODE, "Content/Data/Lamps.json": '{"schemaVersion": 1}\n'})
         self.begin()
         self.review()
         self.audit([{**GAME_FINDING, "owner": True}])
@@ -131,7 +131,7 @@ class FullNightTest(NightCase):
 
 class StageTest(NightCase):
     def test_a_dead_stage_is_reported_and_the_night_counts_as_incomplete(self) -> None:
-        self.move_main({"tools/fine.py": fixture.GOOD_CODE})
+        self.move_main({"tools/fine.py": fixture.GOOD_CODE, "Content/Data/Lamps.json": '{"schemaVersion": 1}\n'})
         self.games = [{"status": "unavailable", "reason": "No graphics card."}]
         self.begin()
         self.quiet_audit()
@@ -192,7 +192,7 @@ class StageTest(NightCase):
         self.assertEqual((self.run_dir / "run.json").read_bytes(), before)
 
     def test_a_delegate_that_never_starts_cannot_stall_the_night(self) -> None:
-        self.move_main({"tools/fine.py": fixture.GOOD_CODE})
+        self.move_main({"tools/fine.py": fixture.GOOD_CODE, "Content/Data/Lamps.json": '{"schemaVersion": 1}\n'})
         self.begin()
         self.review(seats=("antigravity", "claude"))
         waiting = self.command("wait", "--stage", "reviews", "--seconds", "0", code=night.STILL_WORKING)
@@ -203,6 +203,216 @@ class StageTest(NightCase):
         plan = self.command("collect")
         self.assertEqual((plan["status"], plan["incomplete"]), ("clean", []))
         self.assertIn("Skipped without input: codex", " ".join(plan["notes"]))
+
+    def test_non_game_diff_skips_playtest_and_art_audit_cleanly(self) -> None:
+        self.move_main({"tools/fine.py": fixture.GOOD_CODE})
+        self.begin()
+        self.assertEqual(self.started["inBackground"], ["gates"])
+        self.assertEqual(self.started["skipped"], ["playtest", "art-audit"])
+        self.assertEqual(len(self.started["delegates"]), 3)
+        self.assertEqual(self.played, [])
+        self.assertEqual(self.command("wait", "--stage", "playtest")["status"], "skipped")
+        self.review()
+        self.assertEqual(self.command("ballot")["delegates"], [])
+        plan = self.command("collect")
+        self.assertEqual((plan["status"], plan["incomplete"]), ("clean", []))
+        self.assertIn("Live playtest: skipped", " ".join(plan["notes"]))
+        done = self.command("finish", "--outcome", "clean")
+        self.assertEqual((done["outcome"], done["incomplete"]), ("clean", []))
+        self.assertEqual(done["timings"]["playtestStatus"], "skipped")
+
+    def test_council_vote_short_circuits_immediately_on_two_of_three_agreement(self) -> None:
+        self.move_main({"tools/fine.py": fixture.GOOD_CODE})
+        self.begin()
+        self.review({"codex": [CLAIM]})
+        ballot = self.command("ballot")
+        self.assertEqual(len(ballot["delegates"]), 2)
+        head = state_mod.load_json(self.run_dir / "context.json")["headSha"]
+        listed = state_mod.load_json(self.run_dir / "council" / "ballots.json")["findings"][0]["id"]
+        reason = "I read tools/fine.py:2 and confirmed negative values are summed unchecked."
+        self.submit("votes", {"headSha": head, "votes": [{"id": listed, "vote": "confirm", "reason": reason}]}, "claude")
+        waited = self.command("wait", "--stage", "votes", "--seconds", "0")
+        self.assertEqual(waited["status"], "done")
+        self.assertTrue(waited["shortCircuited"])
+        self.assertEqual(waited["cancelSeats"], ["antigravity"])
+        plan = self.command("collect")
+        self.assertEqual((plan["status"], plan["findings"]), ("fix", 1))
+
+    def test_council_vote_waits_for_third_seat_when_split(self) -> None:
+        self.move_main({"tools/fine.py": fixture.GOOD_CODE})
+        self.begin()
+        self.review({"codex": [CLAIM]})
+        self.command("ballot")
+        head = state_mod.load_json(self.run_dir / "context.json")["headSha"]
+        listed = state_mod.load_json(self.run_dir / "council" / "ballots.json")["findings"][0]["id"]
+        reason = "I read tools/fine.py:2 and could not reproduce the claimed refund path."
+        self.submit("votes", {"headSha": head, "votes": [{"id": listed, "vote": "reject", "reason": reason}]}, "claude")
+        waiting = self.command("wait", "--stage", "votes", "--seconds", "0", code=night.STILL_WORKING)
+        self.assertEqual(waiting["missing"], ["antigravity"])
+        self.assertEqual(waiting["cancelSeats"], [])
+        confirm = "I read tools/fine.py:2 and confirmed negative prices pass straight through."
+        self.submit("votes", {"headSha": head, "votes": [{"id": listed, "vote": "confirm", "reason": confirm}]}, "antigravity")
+        done = self.command("wait", "--stage", "votes", "--seconds", "0")
+        self.assertEqual((done["status"], done["shortCircuited"], done["confirmedCount"]), ("done", False, 1))
+
+    def test_wait_audit_signals_ballot_while_playtest_is_still_running(self) -> None:
+        self.move_main({"tools/fine.py": fixture.GOOD_CODE, "Content/Data/Lamps.json": '{"schemaVersion": 1}\n'})
+        self.begin()
+        (self.run_dir / "playtest-before.json").unlink()
+        self.review({"codex": [CLAIM]})
+        snap = self.command("wait", "--stage", "audit", "--seconds", "0", code=night.STILL_WORKING)
+        self.assertTrue(snap["councilReadyForBallot"])
+        self.assertEqual(snap["status"], "working")
+        self.assertEqual(snap["playtest"], "working")
+        self.assertEqual(snap["gates"], "done")
+
+    def test_wait_audit_requires_ballot_before_done_even_on_non_game_diff(self) -> None:
+        self.move_main({"tools/fine.py": fixture.GOOD_CODE})
+        self.begin()
+        self.review()
+        snap = self.command("wait", "--stage", "audit", "--seconds", "0", code=night.STILL_WORKING)
+        self.assertTrue(snap["councilReadyForBallot"])
+        self.assertEqual(snap["status"], "working")
+        self.command("ballot")
+        done = self.command("wait", "--stage", "audit", "--seconds", "0")
+        self.assertEqual(done["status"], "done")
+        self.assertTrue(done["votesDone"])
+
+    def test_strict_per_stage_timeout_flags_overdue_council(self) -> None:
+        self.move_main({"tools/fine.py": fixture.GOOD_CODE})
+        self.begin()
+        flow.write_json(self.run_dir / "council.started.json", {"at": "2026-01-01T00:00:00Z"})
+        waiting = self.command("wait", "--stage", "council", "--seconds", "0", code=night.STILL_WORKING)
+        self.assertTrue(waiting["timedOut"])
+        self.assertEqual(waiting["timeoutMinutes"], 6)
+
+    def test_consecutive_overdue_audit_polls_do_not_crash(self) -> None:
+        self.move_main({"tools/fine.py": fixture.GOOD_CODE})
+        self.begin()
+        flow.write_json(self.run_dir / "council.started.json", {"at": "2026-01-01T00:00:00Z"})
+        first = self.command("wait", "--stage", "audit", "--seconds", "0", code=night.STILL_WORKING)
+        second = self.command("wait", "--stage", "audit", "--seconds", "0", code=night.STILL_WORKING)
+        self.assertIn("council", first["timedOutStages"])
+        self.assertIn("council", second["timedOutStages"])
+        stored = state_mod.load_json(self.run_dir / "timeout-notified.json")
+        self.assertIn("council", stored["stages"])
+
+    def test_art_audit_clock_waits_for_playtest_completion(self) -> None:
+        self.move_main({"tools/fine.py": fixture.GOOD_CODE, "Content/Data/Lamps.json": '{"schemaVersion": 1}\n'})
+        self.begin()
+        (self.run_dir / "playtest-before.json").unlink()
+        flow.write_json(self.run_dir / "art-audit.started.json", {"at": "2026-01-01T00:00:00Z"})
+        during_play = self.command("wait", "--stage", "audit", "--seconds", "0", code=night.STILL_WORKING)
+        self.assertNotIn("art-audit", during_play["timedOutStages"])
+        during_art_wait = self.command("wait", "--stage", "art-audit", "--seconds", "0", code=night.STILL_WORKING)
+        self.assertFalse(during_art_wait["timedOut"])
+        flow.write_json(self.run_dir / "playtest-before.json", {
+            "status": "played", "findings": [], "captures": [], "finishedAt": "2026-01-01T00:00:00Z",
+        })
+        after_play = self.command("wait", "--stage", "audit", "--seconds", "0", code=night.STILL_WORKING)
+        self.assertIn("art-audit", after_play["timedOutStages"])
+
+    def test_skipped_council_seat_completes_audit_and_restarted_prepare_clears_votes(self) -> None:
+        self.move_main({"tools/fine.py": fixture.GOOD_CODE})
+        self.begin()
+        self.submit("council", {
+            "headSha": state_mod.load_json(self.run_dir / "context.json")["headSha"],
+            "coverage": "Read all changed lines in tools/fine.py.", "findings": [],
+        }, "codex")
+        self.submit("council", {
+            "headSha": state_mod.load_json(self.run_dir / "context.json")["headSha"],
+            "coverage": "Read all changed lines in tools/fine.py.", "findings": [],
+        }, "claude")
+        # Antigravity is abandoned via skip-seat; councilReadyForBallot fires immediately before ballot is opened.
+        self.command("skip-seat", "--stage", "council", "--seat", "antigravity", "--reason", "exhausted")
+        pre_ballot = self.command("wait", "--stage", "audit", "--seconds", "0", code=night.STILL_WORKING)
+        self.assertTrue(pre_ballot["councilReadyForBallot"])
+        self.assertEqual(pre_ballot["councilMissing"], [])
+        self.command("ballot")
+        done = self.command("wait", "--stage", "audit", "--seconds", "0")
+        self.assertEqual(done["status"], "done")
+        self.assertEqual(done["councilMissing"], [])
+        # Restarting prepare clears stale votes.started.json and timeout-notified.json.
+        flow.write_json(self.run_dir / "timeout-notified.json", {"stages": ["council"]})
+        self.command("prepare", "--repo", str(self.work))
+        self.assertFalse((self.run_dir / "votes.started.json").exists())
+        self.assertFalse((self.run_dir / "timeout-notified.json").exists())
+
+    def test_collect_rejects_unresolved_ballot_and_failed_voters_keep_quorum(self) -> None:
+        self.move_main({"tools/fine.py": fixture.GOOD_CODE})
+        self.begin()
+        self.review({"codex": [CLAIM]})
+        self.command("ballot")
+        # Collecting before voters finish or are recorded via skip-seat must be refused.
+        self.command("collect", code=2)
+        # Startup-cancelled voters recorded as 'failed' resolve the ballot without dropping quorum below 2.
+        self.command("skip-seat", "--stage", "votes", "--seat", "claude", "--reason", "failed")
+        self.command("skip-seat", "--stage", "votes", "--seat", "antigravity", "--reason", "failed")
+        plan = self.command("collect")
+        self.assertEqual(plan["status"], "clean")
+
+    def test_collect_after_vote_deadline_preserves_explicit_exhaustion(self) -> None:
+        self.move_main({"tools/fine.py": fixture.GOOD_CODE})
+        self.begin()
+        self.review({"codex": [CLAIM]})
+        self.command("ballot")
+        self.command("skip-seat", "--stage", "votes", "--seat", "claude", "--reason", "exhausted")
+        self.command("skip-seat", "--stage", "votes", "--seat", "antigravity", "--reason", "exhausted")
+        # Simulate collecting after the 4-minute vote budget elapsed (e.g. while art-audit ran).
+        flow.write_json(self.run_dir / "votes.started.json", {"at": "2026-01-01T00:00:00Z"})
+        plan = self.command("collect")
+        self.assertEqual((plan["status"], plan["findings"]), ("fix", 1), "explicit exhaustion must not be overwritten by timed_out")
+        states = state_mod.load_json(self.run_dir / "council" / "seat-states.json")["votes"]
+        self.assertEqual(states, {"claude": "exhausted", "antigravity": "exhausted"})
+
+    def test_partial_playtest_marks_night_incomplete_and_preserves_watermark(self) -> None:
+        self.move_main({"tools/fine.py": fixture.GOOD_CODE, "Content/Data/Lamps.json": '{"schemaVersion": 1}\n'})
+        self.games = [{"status": "played", "partial": True, "reason": "Part of the playtest is missing. Time up."}]
+        self.begin()
+        self.quiet_audit()
+        plan = self.command("collect")
+        self.assertEqual((plan["status"], plan["incomplete"]), ("clean", ["live playtest"]))
+        self.command("finish", "--outcome", "clean")
+        self.assertEqual(self.state()["last"], {}, "partial playtest must not advance the coverage watermark")
+
+    def test_rename_out_of_source_still_triggers_playtest_and_cpp_tests(self) -> None:
+        base_with_source = self.move_main({"Source/MurimCore/Private/MurimClockModel.cpp": "// clock v1\n" * 20})
+        git(self.work, "mv", "Source/MurimCore/Private/MurimClockModel.cpp", "docs/archived_clock.txt")
+        git(self.work, "commit", "-q", "-m", "move clock out of Source")
+        git(self.work, "push", "-q", "origin", "HEAD:main")
+        self.begin("--since", base_with_source)
+        self.assertTrue(self.started["scope"]["needsPlaytest"])
+        self.assertTrue(self.started["scope"]["needsBuild"])
+        self.assertTrue(self.started["scope"]["needsCppTests"])
+
+    def test_timed_out_voters_in_pipeline_preserve_quorum(self) -> None:
+        self.move_main({"tools/fine.py": fixture.GOOD_CODE})
+        self.begin()
+        self.review({"codex": [CLAIM]})
+        self.command("ballot")
+        flow.write_json(self.run_dir / "votes.started.json", {"at": "2026-01-01T00:00:00Z"})
+        waiting = self.command("wait", "--stage", "votes", "--seconds", "0", code=night.STILL_WORKING)
+        self.assertTrue(waiting["timedOut"])
+        plan = self.command("collect")
+        self.assertEqual(plan["status"], "clean", "timed-out voters must never confirm a 1-seat claim")
+
+    def test_gates_timeout_preserves_static_gate_findings(self) -> None:
+        self.move_main({"tools/broken.py": TUPLE_ASSERT})
+        self.begin()
+        pipe = night.Verification(self.config_path)
+        run = night.load_run(self.run_dir)
+        real_runner = flow.run_gate_runner
+
+        def timeout_only_ti(repo: Any, gates: Any, *scope: Any, **kwargs: Any) -> dict[str, Any]:
+            if list(gates) == ["test-impact"]:
+                raise night.subprocess.TimeoutExpired(cmd=["test-impact"], timeout=10)
+            return real_runner(repo, gates, *scope, **kwargs)
+
+        with mock.patch.object(flow, "run_gate_runner", side_effect=timeout_only_ti):
+            res = night.run_gates(pipe, self.work, run, timeout_sec=60)
+        self.assertEqual(res["status"], "done")
+        self.assertTrue(any(f["check"] == "PY-3" for f in res["findings"]), "static gate findings survived test-impact timeout")
+        self.assertTrue(any(f["severity"] == "BLOCKED" and f["gate"] == "Test Impact" for f in res["findings"]))
 
     def test_a_silent_run_shows_how_long_it_has_been_quiet(self) -> None:
         self.move_main({"tools/fine.py": fixture.GOOD_CODE})

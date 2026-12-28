@@ -199,7 +199,7 @@ def assign_materials_to_static_mesh(
 class TextureSpec:
     rel_src: str
     dest_pkg: str
-    compression: str  # Default | Normalmap | Masks | Grayscale | UserInterface2D | EditorIcon
+    compression: str  # Default | Normalmap | Masks | Grayscale | BC7 | UserInterface2D | EditorIcon
     srgb: bool
     mipmaps: bool
     group: str  # World | Effects | UI | ColorLookupTable
@@ -275,7 +275,7 @@ def _ui_tex(rel_src: str, dest_pkg: str) -> TextureSpec:
     return TextureSpec(
         rel_src=rel_src,
         dest_pkg=dest_pkg,
-        compression="UserInterface2D",
+        compression="BC7",
         srgb=True,
         mipmaps=False,
         group="UI",
@@ -317,7 +317,7 @@ def _terrain_asset_filenames() -> Tuple[str, ...]:
     return ("T_HomeValley_H16.png", *(f"T_HomeValley_Mask_{z}.png" for z in zones))
 
 
-def build_manifests(include_ui: bool = True) -> Tuple[List[TextureSpec], List[MeshSpec], List[FontSpec]]:
+def _environment_textures() -> List[TextureSpec]:
     textures: List[TextureSpec] = []
 
     # ART-001: Terrain heightmap & ALL 10 masks (NoMipmaps, Grayscale, Clamp, required)
@@ -389,6 +389,11 @@ def build_manifests(include_ui: bool = True) -> Tuple[List[TextureSpec], List[Me
     # ART-018: Calm-Pool Aquatic Flora textures
     textures.extend(_tex_pbr_triplet("Staging/Textures/Aquatic", "T_Aquatic_Flora", "/Game/Environment/Assets/Aquatic", "Clamp", preserve_alpha_coverage=True))
 
+    return textures
+
+
+def _vfx_textures() -> List[TextureSpec]:
+    textures: List[TextureSpec] = []
     # ART-008: Sky cloud noise, ridge-cloud ribbon (X Wrap / Y Clamp), and ColorLookupTable LUT (required)
     textures.extend(
         [
@@ -425,73 +430,68 @@ def build_manifests(include_ui: bool = True) -> Tuple[List[TextureSpec], List[Me
         ]
     )
 
-    fonts: List[FontSpec] = []
-    if include_ui:
-        # ART-011: UI Title (3)
-        for fname in ("T_UI_TitleWordmark.png", "T_UI_TitlePanel.png", "T_UI_PrimaryBtnFrame.png"):
-            textures.append(_ui_tex(f"Staging/UI/Title/{fname}", "/Game/UI/Textures/Title"))
+    return textures
 
-        # ART-012: UI HUD (16)
-        for fname in (
-            "T_UI_HudBarFrame.png",
-            "T_UI_SunMoonDialBg.png",
-            "T_UI_SunMoonDialNeedle.png",
-            "T_UI_Icon_Season_Spring.png",
-            "T_UI_Icon_Season_Summer.png",
-            "T_UI_Icon_Season_Autumn.png",
-            "T_UI_Icon_Season_Winter.png",
-            "T_UI_Icon_Weather_Clear.png",
-            "T_UI_Icon_Weather_Mist.png",
-            "T_UI_Icon_Weather_Rain.png",
-            "T_UI_Icon_Weather_Snow.png",
-            "T_UI_Icon_Clock_Pause.png",
-            "T_UI_Icon_Clock_Normal.png",
-            "T_UI_Icon_Clock_Fast.png",
-            "T_UI_Icon_Clock_Fastest.png",
-            "T_UI_Icon_Menu.png",
-        ):
-            textures.append(_ui_tex(f"Staging/UI/HUD/{fname}", "/Game/UI/Textures/HUD"))
 
-        # ART-013: UI Panels & Cursor (7)
-        for fname in (
-            "T_UI_CompassBase.png",
-            "T_UI_CompassNeedle.png",
-            "T_UI_ModalFrame.png",
-            "T_UI_DividerLine.png",
-            "T_UI_KeycapBadge.png",
-            "T_UI_Cursor_Default.png",
-            "T_UI_Cursor_CameraDrag.png",
-        ):
-            textures.append(_ui_tex(f"Staging/UI/Panels/{fname}", "/Game/UI/Textures/Panels"))
+def _ui_textures() -> List[TextureSpec]:
+    textures: List[TextureSpec] = []
+    # ART-011: UI Title (3)
+    for fname in ("T_UI_TitleWordmark.png", "T_UI_TitlePanel.png", "T_UI_PrimaryBtnFrame.png"):
+        textures.append(_ui_tex(f"Staging/UI/Title/{fname}", "/Game/UI/Textures/Title"))
 
-        # ART-014: UI States (10)
-        for fname in (
-            "T_UI_State_Idle.png",
-            "T_UI_State_Hover.png",
-            "T_UI_State_Pressed.png",
-            "T_UI_State_Selected.png",
-            "T_UI_State_Disabled.png",
-            "T_UI_Checkbox_Off.png",
-            "T_UI_Checkbox_On.png",
-            "T_UI_DropdownArrow.png",
-            "T_UI_SliderTrack.png",
-            "T_UI_SliderThumb.png",
-        ):
-            textures.append(_ui_tex(f"Staging/UI/States/{fname}", "/Game/UI/Textures/States"))
+    # ART-012: UI HUD (16)
+    for fname in (
+        "T_UI_HudBarFrame.png",
+        "T_UI_SunMoonDialBg.png",
+        "T_UI_SunMoonDialNeedle.png",
+        "T_UI_Icon_Season_Spring.png",
+        "T_UI_Icon_Season_Summer.png",
+        "T_UI_Icon_Season_Autumn.png",
+        "T_UI_Icon_Season_Winter.png",
+        "T_UI_Icon_Weather_Clear.png",
+        "T_UI_Icon_Weather_Mist.png",
+        "T_UI_Icon_Weather_Rain.png",
+        "T_UI_Icon_Weather_Snow.png",
+        "T_UI_Icon_Clock_Pause.png",
+        "T_UI_Icon_Clock_Normal.png",
+        "T_UI_Icon_Clock_Fast.png",
+        "T_UI_Icon_Clock_Fastest.png",
+        "T_UI_Icon_Menu.png",
+    ):
+        textures.append(_ui_tex(f"Staging/UI/HUD/{fname}", "/Game/UI/Textures/HUD"))
 
-        # ART-015 Static Fonts (2)
-        fonts.extend(
-            [
-                FontSpec("Staging/UI/Fonts/MurimDisplay.ttf", "/Game/UI/Fonts", "MurimDisplay"),
-                FontSpec("Staging/UI/Fonts/MurimBody.ttf", "/Game/UI/Fonts", "MurimBody"),
-            ]
-        )
+    # ART-013: UI Panels & Cursor (7)
+    for fname in (
+        "T_UI_CompassBase.png",
+        "T_UI_CompassNeedle.png",
+        "T_UI_ModalFrame.png",
+        "T_UI_DividerLine.png",
+        "T_UI_KeycapBadge.png",
+        "T_UI_Cursor_Default.png",
+        "T_UI_Cursor_CameraDrag.png",
+    ):
+        textures.append(_ui_tex(f"Staging/UI/Panels/{fname}", "/Game/UI/Textures/Panels"))
 
-    # All 30 Static Meshes — Nanite ON across 6 ART-007 rocks + 3 solid ART-017 debris meshes per DEC-058;
-    # Nanite OFF across botanical foliage, SM_Debris_Fern_01, water, horizon ring, and ridge clouds.
-    # Multi-slot caps per DEC-061: max_materials=2 on botanical trees/bamboo/willows (Slot 0 Bark Wrap + Slot 1 Foliage Clamp),
-    # max_materials=1 on single-surface rocks, water, groundcover, debris, aquatic, and terrain meshes.
-    meshes: List[MeshSpec] = [
+    # ART-014: UI States (10)
+    for fname in (
+        "T_UI_State_Idle.png",
+        "T_UI_State_Hover.png",
+        "T_UI_State_Pressed.png",
+        "T_UI_State_Selected.png",
+        "T_UI_State_Disabled.png",
+        "T_UI_Checkbox_Off.png",
+        "T_UI_Checkbox_On.png",
+        "T_UI_DropdownArrow.png",
+        "T_UI_SliderTrack.png",
+        "T_UI_SliderThumb.png",
+    ):
+        textures.append(_ui_tex(f"Staging/UI/States/{fname}", "/Game/UI/Textures/States"))
+
+    return textures
+
+
+def _landscape_meshes() -> List[MeshSpec]:
+    return [
         # ART-001 Horizon Ridge (single 3-tier mesh, Nanite OFF, 760 m per v0.1.4 spec)
         MeshSpec(
             "Staging/Meshes/Terrain/SM_HorizonRidgeRing.fbx",
@@ -532,6 +532,11 @@ def build_manifests(include_ui: bool = True) -> Tuple[List[TextureSpec], List[Me
             distance_field_scale=0.0,
             single_mat_path="/Game/Environment/Assets/Water/MI_Water_Pool",
         ),
+    ]
+
+
+def _foliage_meshes() -> List[MeshSpec]:
+    return [
         # ART-003..005 & ART-016: 2-slot Botanical Trees (Slot 0 MI_Bark_* Wrap + Slot 1 MI_Foliage_* Clamp, LOD0..LOD4, UCP_)
         _tree_2slot_mesh("SM_Tree_Deciduous_01.fbx", 14.5, "Deciduous"),
         _tree_2slot_mesh("SM_Tree_Deciduous_02.fbx", 12.0, "Deciduous"),
@@ -593,67 +598,35 @@ def build_manifests(include_ui: bool = True) -> Tuple[List[TextureSpec], List[Me
             distance_field_scale=0.0,
             single_mat_path="/Game/Environment/Assets/Foliage/MI_Foliage_Groundcover",
         ),
-        # ART-007 Rocks, Cliffs & Scree (6 variants: Nanite ON per DEC-058, preserve UCX_, MurimTerrain, MDF=1.0 for boulder foam collars)
+    ]
+
+
+def _rock_meshes() -> List[MeshSpec]:
+    # ART-007: Nanite ON, preserve UCX_ and MDF=1.0 for boulder foam collars.
+    variants = (
+        ("Cliff_01", 20.0),
+        ("Cliff_02", 14.0),
+        ("Boulder_01", 3.2),
+        ("Boulder_02", 1.9),
+        ("Scree_01", 3.5),
+        ("Scree_02", 2.2),
+    )
+    return [
         MeshSpec(
-            "Staging/Meshes/Rocks/SM_Rock_Cliff_01.fbx",
+            f"Staging/Meshes/Rocks/SM_Rock_{variant}.fbx",
             "/Game/Environment/Assets/Rocks",
-            expected_height_m=20.0,
+            expected_height_m=height,
             nanite=True,
-            generate_lods=False,
             collision_profile="MurimTerrain",
             preserve_custom_collision=True,
             single_mat_path="/Game/Environment/Assets/Rocks/MI_Rock_Mountain",
-        ),
-        MeshSpec(
-            "Staging/Meshes/Rocks/SM_Rock_Cliff_02.fbx",
-            "/Game/Environment/Assets/Rocks",
-            expected_height_m=14.0,
-            nanite=True,
-            generate_lods=False,
-            collision_profile="MurimTerrain",
-            preserve_custom_collision=True,
-            single_mat_path="/Game/Environment/Assets/Rocks/MI_Rock_Mountain",
-        ),
-        MeshSpec(
-            "Staging/Meshes/Rocks/SM_Rock_Boulder_01.fbx",
-            "/Game/Environment/Assets/Rocks",
-            expected_height_m=3.2,
-            nanite=True,
-            generate_lods=False,
-            collision_profile="MurimTerrain",
-            preserve_custom_collision=True,
-            single_mat_path="/Game/Environment/Assets/Rocks/MI_Rock_Mountain",
-        ),
-        MeshSpec(
-            "Staging/Meshes/Rocks/SM_Rock_Boulder_02.fbx",
-            "/Game/Environment/Assets/Rocks",
-            expected_height_m=1.9,
-            nanite=True,
-            generate_lods=False,
-            collision_profile="MurimTerrain",
-            preserve_custom_collision=True,
-            single_mat_path="/Game/Environment/Assets/Rocks/MI_Rock_Mountain",
-        ),
-        MeshSpec(
-            "Staging/Meshes/Rocks/SM_Rock_Scree_01.fbx",
-            "/Game/Environment/Assets/Rocks",
-            expected_height_m=3.5,
-            nanite=True,
-            generate_lods=False,
-            collision_profile="MurimTerrain",
-            preserve_custom_collision=True,
-            single_mat_path="/Game/Environment/Assets/Rocks/MI_Rock_Mountain",
-        ),
-        MeshSpec(
-            "Staging/Meshes/Rocks/SM_Rock_Scree_02.fbx",
-            "/Game/Environment/Assets/Rocks",
-            expected_height_m=2.2,
-            nanite=True,
-            generate_lods=False,
-            collision_profile="MurimTerrain",
-            preserve_custom_collision=True,
-            single_mat_path="/Game/Environment/Assets/Rocks/MI_Rock_Mountain",
-        ),
+        )
+        for variant, height in variants
+    ]
+
+
+def _debris_and_aquatic_meshes() -> List[MeshSpec]:
+    return [
         # ART-017 Woodland Floor Debris & Shoreline Cobbles (Nanite ON on 3 solid opaque meshes per DEC-058; Nanite OFF on Fern)
         MeshSpec(
             "Staging/Meshes/Debris/SM_Debris_Fern_01.fbx",
@@ -712,6 +685,19 @@ def build_manifests(include_ui: bool = True) -> Tuple[List[TextureSpec], List[Me
         ),
     ]
 
+
+def build_manifests(include_ui: bool = True) -> Tuple[List[TextureSpec], List[MeshSpec], List[FontSpec]]:
+    textures = _environment_textures() + _vfx_textures()
+    fonts: List[FontSpec] = []
+    if include_ui:
+        textures.extend(_ui_textures())
+        # ART-015 Static Fonts
+        fonts = [
+            FontSpec("Staging/UI/Fonts/MurimDisplay.ttf", "/Game/UI/Fonts", "MurimDisplay"),
+            FontSpec("Staging/UI/Fonts/MurimBody.ttf", "/Game/UI/Fonts", "MurimBody"),
+        ]
+
+    meshes = _landscape_meshes() + _foliage_meshes() + _rock_meshes() + _debris_and_aquatic_meshes()
     return textures, meshes, fonts
 
 
@@ -728,6 +714,7 @@ def _compression_enum(name: str):
         "Normalmap": ("TC_NORMALMAP",),
         "Masks": ("TC_MASKS",),
         "Grayscale": ("TC_GRAYSCALE",),
+        "BC7": ("TC_BC7",),
         "UserInterface2D": ("TC_EDITOR_ICON", "TC_USER_INTERFACE2D"),
         "EditorIcon": ("TC_EDITOR_ICON", "TC_USER_INTERFACE2D"),
     }
@@ -1102,6 +1089,22 @@ def _envelope(points):
     return tuple((min(axis), max(axis)) for axis in axes)
 
 
+def _append_staged_uv1_corners(geom, name, points, corners) -> None:
+    """Append UV1 in polygon-corner order with the classic importer's V flip."""
+    layer = next((n for n in geom.children if n.name == 'LayerElementUV' and n.props[0] == 1), None)
+    if layer is None:
+        raise ValueError(f'{name}: missing staged UV1')
+    pairs, indices, mapping = _extract_fbx_uv_layer(layer)
+    polygon = next(n.props[0] for n in geom.children if n.name == 'PolygonVertexIndex')
+    if mapping not in ('ByPolygonVertex', 'ByVertice'):
+        raise ValueError(f'{name}: unsupported UV1 mapping {mapping}')
+    for i, idx in enumerate(polygon):
+        vertex = idx if idx >= 0 else ~idx
+        key = vertex if mapping == 'ByVertice' else i
+        u, v = pairs[indices[key] if indices is not None else key]
+        corners.append((points[vertex], (u, 1.0 - v)))
+
+
 def _staged_manifest(path, botanical):
     """Read the linted Blender FBX itself, never a potentially stale sidecar.
 
@@ -1132,18 +1135,7 @@ def _staged_manifest(path, botanical):
                 bounds = tuple((c - radius, c + radius) for c in center[:dims]) + bounds[dims:]
             hulls.append((kind, bounds))
             continue
-        layer = next((n for n in geom.children if n.name == 'LayerElementUV' and n.props[0] == 1), None)
-        if layer is None:
-            raise ValueError(f'{name}: missing staged UV1')
-        pairs, indices, mapping = _extract_fbx_uv_layer(layer)
-        polygon = next(n.props[0] for n in geom.children if n.name == 'PolygonVertexIndex')
-        if mapping not in ('ByPolygonVertex', 'ByVertice'):
-            raise ValueError(f'{name}: unsupported UV1 mapping {mapping}')
-        for i, idx in enumerate(polygon):
-            vertex = idx if idx >= 0 else ~idx
-            key = vertex if mapping == 'ByVertice' else i
-            u, v = pairs[indices[key] if indices is not None else key]
-            corners.append((points[vertex], (u, 1.0 - v)))
+        _append_staged_uv1_corners(geom, name, points, corners)
     return hulls, corners
 
 
@@ -1204,6 +1196,82 @@ def _verify_uv1(mesh, corners):
             raise ValueError(f'UV1 corner {i}: expected {point} {expected}, got {xyz} {uv}')
 
 
+def _import_mesh_fbx(asset_tools, spec: MeshSpec, src_path: Path, asset_path: str, force_reimport: bool) -> List[str]:
+    opts = _build_fbx_import_options(spec, defer_nanite=True)
+    asset_exists = unreal.EditorAssetLibrary.does_asset_exist(asset_path)
+
+    if asset_exists and not force_reimport:
+        return [asset_path]
+
+    if asset_exists:
+        if not _clear_stale_mesh_for_fresh_import(asset_path):
+            raise RuntimeError(f'{asset_path}: fresh import requires an unloaded package; launch on Template_Default')
+        gc.collect()
+        unreal.SystemLibrary.collect_garbage()
+    task = unreal.AssetImportTask()
+    task.filename = str(src_path)
+    task.destination_path = spec.dest_pkg
+    task.destination_name = src_path.stem
+    task.replace_existing = True
+    task.replace_existing_settings = True
+    task.automated = True
+    task.save = False
+    task.options = opts
+    asset_tools.import_asset_tasks([task])
+    imported_paths = list(task.imported_object_paths)
+    if not imported_paths:
+        raise RuntimeError(f'{asset_path}: FBX import returned no objects')
+    return imported_paths
+
+
+def _configure_imported_lods(sm_sub, mesh, spec: MeshSpec, asset_path: str) -> List[str]:
+    errors: List[str] = []
+    # Preserve imported custom split normals, DistanceField scale, and bGenerateLightmapUVs=False BEFORE enabling Nanite
+    _enforce_lod_build_settings(sm_sub, mesh, spec.preserve_split_normals, spec.distance_field_scale)
+
+    # Deterministic UE5 LODs: LOD0..LOD4 on 2-slot trees, LOD0 + ~30% LOD1 (28-45 tris) on opaque geometry grass
+    eff_lod_profile = spec.lod_profile if spec.lod_profile != "none" else ("tree_5lod" if spec.generate_lods else "none")
+    if eff_lod_profile != "none":
+        expected_lods = _configure_mesh_lods(sm_sub, mesh, lod_profile=eff_lod_profile)
+        _enforce_lod_build_settings(sm_sub, mesh, spec.preserve_split_normals, spec.distance_field_scale)
+        lod_count = int(sm_sub.get_lod_count(mesh))
+        if lod_count < expected_lods:
+            errors.append(f"{asset_path}: Expected {expected_lods} LODs ({eff_lod_profile}), got {lod_count}")
+        if eff_lod_profile == "grass_2lod" and lod_count >= 2:
+            lod1_verts = int(sm_sub.get_number_verts(mesh, 1))
+            lod1_tris = -1
+            if hasattr(sm_sub, "get_number_triangles"):
+                lod1_tris = int(sm_sub.get_number_triangles(mesh, 1))
+            elif hasattr(mesh, "get_num_triangles"):
+                lod1_tris = int(mesh.get_num_triangles(1))
+            unreal.log(f"[ARCH-005] Grass LOD1 generated on {asset_path}: lod_count={lod_count}, lod1_verts={lod1_verts}, lod1_tris={lod1_tris}")
+        elif eff_lod_profile == "tree_5lod":
+            unreal.log(f"[ARCH-005] Tree 5-LOD generated on {asset_path}: lod_count={lod_count}")
+    return errors
+
+
+def _check_mesh_bounds(sm_sub, mesh, spec: MeshSpec, asset_path: str, actual_nanite: bool) -> List[str]:
+    errors: List[str] = []
+    # Verify post-import bounds against contracted height_m +/- 10% (catch 100x scale bugs immediately)
+    bbox = mesh.get_bounding_box()
+    imported_max_z_m = float(bbox.max.z) / 100.0
+    imported_span_z_m = float(bbox.max.z - bbox.min.z) / 100.0
+    tol_m = spec.expected_height_m * 0.10
+    uv_channels = int(sm_sub.get_num_uv_channels(mesh, 0)) if hasattr(sm_sub, "get_num_uv_channels") else -1
+    if abs(imported_max_z_m - spec.expected_height_m) > tol_m and abs(imported_span_z_m - spec.expected_height_m) > tol_m:
+        errors.append(
+            f"{asset_path}: Imported bounds Z mismatch! max_z={imported_max_z_m:.3f}m, "
+            f"span_z={imported_span_z_m:.3f}m vs contracted {spec.expected_height_m:.2f}m +/-10%"
+        )
+    else:
+        unreal.log(
+            f"[ARCH-004] Bounds OK {asset_path}: max_z={imported_max_z_m:.2f}m, "
+            f"min_z={float(bbox.min.z)/100.0:.2f}m, nanite={actual_nanite}, "
+            f"uv_channels={uv_channels}, gen_lm_uvs=False (contract={spec.expected_height_m:.2f}m)"
+        )
+    return errors
+
+
 def import_meshes(specs: List[MeshSpec], force_reimport: bool = False) -> List[str]:
     errors: List[str] = []
     # Unload EditorStartupMap (L_HomeValley) into a transient empty template level so no level/PCG/HISMC
@@ -1230,30 +1298,7 @@ def import_meshes(specs: List[MeshSpec], force_reimport: bool = False) -> List[s
         asset_path = f"{spec.dest_pkg}/{src_path.stem}"
         botanical = src_path.parent.name in ('Foliage', 'Aquatic') or src_path.stem == 'SM_Debris_Fern_01'
         hulls, corners = _staged_manifest(src_path, botanical) if botanical or spec.preserve_custom_collision else ([], [])
-        opts = _build_fbx_import_options(spec, defer_nanite=True)
-        asset_exists = unreal.EditorAssetLibrary.does_asset_exist(asset_path)
-
-        if not asset_exists or force_reimport:
-            if asset_exists:
-                if not _clear_stale_mesh_for_fresh_import(asset_path):
-                    raise RuntimeError(f'{asset_path}: fresh import requires an unloaded package; launch on Template_Default')
-                gc.collect()
-                unreal.SystemLibrary.collect_garbage()
-            task = unreal.AssetImportTask()
-            task.filename = str(src_path)
-            task.destination_path = spec.dest_pkg
-            task.destination_name = src_path.stem
-            task.replace_existing = True
-            task.replace_existing_settings = True
-            task.automated = True
-            task.save = False
-            task.options = opts
-            asset_tools.import_asset_tasks([task])
-            imported_paths = list(task.imported_object_paths)
-            if not imported_paths:
-                raise RuntimeError(f'{asset_path}: FBX import returned no objects')
-        else:
-            imported_paths = [asset_path]
+        imported_paths = _import_mesh_fbx(asset_tools, spec, src_path, asset_path, force_reimport)
 
         mesh = unreal.EditorAssetLibrary.load_asset(asset_path)
         if not mesh or not isinstance(mesh, unreal.StaticMesh):
@@ -1267,27 +1312,7 @@ def import_meshes(specs: List[MeshSpec], force_reimport: bool = False) -> List[s
         del aid
         _sync_material_slot_names(mesh)
 
-        # Preserve imported custom split normals, DistanceField scale, and bGenerateLightmapUVs=False BEFORE enabling Nanite
-        _enforce_lod_build_settings(sm_sub, mesh, spec.preserve_split_normals, spec.distance_field_scale)
-
-        # Deterministic UE5 LODs: LOD0..LOD4 on 2-slot trees, LOD0 + ~30% LOD1 (28-45 tris) on opaque geometry grass
-        eff_lod_profile = spec.lod_profile if spec.lod_profile != "none" else ("tree_5lod" if spec.generate_lods else "none")
-        if eff_lod_profile != "none":
-            expected_lods = _configure_mesh_lods(sm_sub, mesh, lod_profile=eff_lod_profile)
-            _enforce_lod_build_settings(sm_sub, mesh, spec.preserve_split_normals, spec.distance_field_scale)
-            lod_count = int(sm_sub.get_lod_count(mesh))
-            if lod_count < expected_lods:
-                errors.append(f"{asset_path}: Expected {expected_lods} LODs ({eff_lod_profile}), got {lod_count}")
-            if eff_lod_profile == "grass_2lod" and lod_count >= 2:
-                lod1_verts = int(sm_sub.get_number_verts(mesh, 1))
-                lod1_tris = -1
-                if hasattr(sm_sub, "get_number_triangles"):
-                    lod1_tris = int(sm_sub.get_number_triangles(mesh, 1))
-                elif hasattr(mesh, "get_num_triangles"):
-                    lod1_tris = int(mesh.get_num_triangles(1))
-                unreal.log(f"[ARCH-005] Grass LOD1 generated on {asset_path}: lod_count={lod_count}, lod1_verts={lod1_verts}, lod1_tris={lod1_tris}")
-            elif eff_lod_profile == "tree_5lod":
-                unreal.log(f"[ARCH-005] Tree 5-LOD generated on {asset_path}: lod_count={lod_count}")
+        errors.extend(_configure_imported_lods(sm_sub, mesh, spec, asset_path))
 
         # Enforce Nanite setting explicitly AFTER LOD build settings so Nanite compiles ONCE per mesh!
         nanite_settings = sm_sub.get_nanite_settings(mesh)
@@ -1305,23 +1330,7 @@ def import_meshes(specs: List[MeshSpec], force_reimport: bool = False) -> List[s
         # Verify multi-slot material cap and rebind existing single/multi-slot MIs cleanly
         errors.extend(_bind_existing_mesh_materials(mesh, spec, asset_path))
 
-        # Verify post-import bounds against contracted height_m +/- 10% (catch 100x scale bugs immediately)
-        bbox = mesh.get_bounding_box()
-        imported_max_z_m = float(bbox.max.z) / 100.0
-        imported_span_z_m = float(bbox.max.z - bbox.min.z) / 100.0
-        tol_m = spec.expected_height_m * 0.10
-        uv_channels = int(sm_sub.get_num_uv_channels(mesh, 0)) if hasattr(sm_sub, "get_num_uv_channels") else -1
-        if abs(imported_max_z_m - spec.expected_height_m) > tol_m and abs(imported_span_z_m - spec.expected_height_m) > tol_m:
-            errors.append(
-                f"{asset_path}: Imported bounds Z mismatch! max_z={imported_max_z_m:.3f}m, "
-                f"span_z={imported_span_z_m:.3f}m vs contracted {spec.expected_height_m:.2f}m +/-10%"
-            )
-        else:
-            unreal.log(
-                f"[ARCH-004] Bounds OK {asset_path}: max_z={imported_max_z_m:.2f}m, "
-                f"min_z={float(bbox.min.z)/100.0:.2f}m, nanite={actual_nanite}, "
-                f"uv_channels={uv_channels}, gen_lm_uvs=False (contract={spec.expected_height_m:.2f}m)"
-            )
+        errors.extend(_check_mesh_bounds(sm_sub, mesh, spec, asset_path, actual_nanite))
 
         # Collision profile & verification
         if spec.collision_profile:
@@ -1416,6 +1425,10 @@ def import_fonts(specs: List[FontSpec]) -> List[str]:
     return errors
 
 
+def _flag_enabled(flag: str, env_key: str) -> bool:
+    return flag in sys.argv or os.environ.get(env_key, "").strip() == "1"
+
+
 def _parse_filter_set(flag: str, env_key: str) -> Optional[set]:
     raw = os.environ.get(env_key, "").strip()
     if flag in sys.argv:
@@ -1425,6 +1438,30 @@ def _parse_filter_set(flag: str, env_key: str) -> Optional[set]:
     if not raw:
         return None
     return {tok.strip() for tok in raw.split(",") if tok.strip()}
+
+
+def _filtered_manifests(
+    include_ui: bool,
+    only_dest_prefixes: Optional[set],
+    only_textures: Optional[set],
+    only_meshes: Optional[set],
+) -> Tuple[List[TextureSpec], List[MeshSpec], List[FontSpec]]:
+    def _dest_allowed(dest_pkg: str) -> bool:
+        if only_dest_prefixes is None:
+            return True
+        norm = dest_pkg.rstrip("/")
+        return any(norm == p.rstrip("/") or norm.startswith(p.rstrip("/") + "/") for p in only_dest_prefixes)
+
+    textures, meshes, fonts = build_manifests(include_ui=include_ui)
+    if only_dest_prefixes is not None:
+        textures = [t for t in textures if _dest_allowed(t.dest_pkg)]
+        meshes = [m for m in meshes if _dest_allowed(m.dest_pkg)]
+        fonts = [f for f in fonts if _dest_allowed(f.dest_pkg)]
+    if only_textures is not None:
+        textures = [t for t in textures if Path(t.rel_src).stem in only_textures]
+    if only_meshes is not None:
+        meshes = [m for m in meshes if Path(m.rel_src).stem in only_meshes]
+    return textures, meshes, fonts
 
 
 def cleanup_retired_assets() -> None:
@@ -1452,39 +1489,20 @@ def main() -> int:
     if unreal is None:
         print("ERROR: import_all_assets.py must be executed inside UnrealEditor-Cmd.", file=sys.stderr)
         return 2
-    skip_ui = ("--skip-ui" in sys.argv) or (os.environ.get("MURIM_SKIP_UI", "").strip() == "1")
-    include_ui = not skip_ui
-    meshes_only = ("--meshes-only" in sys.argv) or (os.environ.get("MURIM_MESHES_ONLY", "").strip() == "1")
-    textures_only = ("--textures-only" in sys.argv) or (os.environ.get("MURIM_TEXTURES_ONLY", "").strip() == "1")
-    keep_existing_meshes = (
-        ("--keep-existing-meshes" in sys.argv)
-        or (os.environ.get("MURIM_KEEP_EXISTING_MESHES", "").strip() == "1")
-    )
+    meshes_only = _flag_enabled("--meshes-only", "MURIM_MESHES_ONLY")
+    textures_only = _flag_enabled("--textures-only", "MURIM_TEXTURES_ONLY")
+    keep_existing_meshes = _flag_enabled("--keep-existing-meshes", "MURIM_KEEP_EXISTING_MESHES")
     force_reimport_meshes = (
-        ("--force-reimport-meshes" in sys.argv)
-        or (os.environ.get("MURIM_FORCE_REIMPORT_MESHES", "").strip() == "1")
-        or (not keep_existing_meshes)
+        _flag_enabled("--force-reimport-meshes", "MURIM_FORCE_REIMPORT_MESHES") or not keep_existing_meshes
     )
-    skip_textures = ("--skip-textures" in sys.argv) or (os.environ.get("MURIM_SKIP_TEXTURES", "").strip() == "1")
+    skip_textures = _flag_enabled("--skip-textures", "MURIM_SKIP_TEXTURES")
     only_meshes = _parse_filter_set("--only-meshes", "MURIM_ONLY_MESHES")
     only_textures = _parse_filter_set("--only-textures", "MURIM_ONLY_TEXTURES")
     only_dest_prefixes = _parse_filter_set("--only-dest-prefixes", "MURIM_ONLY_DEST_PREFIXES")
-    if ("--only-ground-water" in sys.argv) or (os.environ.get("MURIM_ONLY_GROUND_WATER", "").strip() == "1"):
+    if _flag_enabled("--only-ground-water", "MURIM_ONLY_GROUND_WATER"):
         only_dest_prefixes = {"/Game/Environment/Assets/Ground", "/Game/Environment/Assets/Water"}
-    if only_dest_prefixes is not None:
-        include_ui = False
-
-    def _dest_allowed(dest_pkg: str) -> bool:
-        if only_dest_prefixes is None:
-            return True
-        norm = dest_pkg.rstrip("/")
-        return any(norm == p.rstrip("/") or norm.startswith(p.rstrip("/") + "/") for p in only_dest_prefixes)
-
-    textures, meshes, fonts = build_manifests(include_ui=include_ui)
-    if only_dest_prefixes is not None:
-        textures = [t for t in textures if _dest_allowed(t.dest_pkg)]
-        meshes = [m for m in meshes if _dest_allowed(m.dest_pkg)]
-        fonts = [f for f in fonts if _dest_allowed(f.dest_pkg)]
+    include_ui = not _flag_enabled("--skip-ui", "MURIM_SKIP_UI") and only_dest_prefixes is None
+    textures, meshes, fonts = _filtered_manifests(include_ui, only_dest_prefixes, only_textures, only_meshes)
     if meshes_only:
         textures = []
         fonts = []
@@ -1492,10 +1510,6 @@ def main() -> int:
         textures = []
     if textures_only:
         meshes = []
-    if only_textures is not None:
-        textures = [t for t in textures if Path(t.rel_src).stem in only_textures]
-    if only_meshes is not None:
-        meshes = [m for m in meshes if Path(m.rel_src).stem in only_meshes]
     total_expected = len(textures) + len(meshes) + len(fonts)
     unreal.log(
         f"[ARCH-004] Starting headless UE5 batch import (include_ui={include_ui}, meshes_only={meshes_only}, "

@@ -31,7 +31,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE.parents[2]), str(HERE)]
 import compiled  # noqa: E402
-from run import ROOT, clean_engine_config, launch, map_is_inspected, strip_editor_litter  # noqa: E402
+from run import ROOT, cached_file_sha256, clean_engine_config, launch, map_is_inspected, strip_editor_litter  # noqa: E402
 from tools.shuangjin.common.frame import ue as plan_to_ue  # noqa: E402
 from views import (  # noqa: E402
     CONTROL_ONLY, DOOR_IDS, EYE, HALL_DOOR_IDS, HALL_DOORS, OPEN_DOORS, PORT_PAIRS, STUDIES, VIEWS, WALK, pose, select,
@@ -397,10 +397,10 @@ def motion(names):
         for suffix in ("clip.json", "route.json"):
             (HOOK_OUT / f"XC-{name}.{suffix}").unlink(missing_ok=True)
     code = launch([MAP, "-game", f"-PlaytestScript={path.relative_to(ROOT).as_posix()}", "-ForceSeed=20260101",
-                   "-MurimPlaytestIni=Saved/Playtest/crossings_motion.ini", "-RenderOffscreen", "-Windowed", "-ResX=1280",
-                   "-ResY=720", "-ForceRes", "-nosound", "-unattended", "-usefixedtimestep", "-fps=30", "-Deterministic",
-                   "-devlog", "-stdout", "-FullStdOutLogOutput"], "capture-motion.log", {},
-                  success="Playtest script finished: PASS")
+                   "-MurimPlaytestIni=Saved/Playtest/crossings_motion.ini", "-RenderOffscreen", "-MurimNoCursorWarp",
+                   "-Windowed", "-ResX=1280", "-ResY=720", "-ForceRes", "-nosound", "-nosplash", "-unattended",
+                   "-usefixedtimestep", "-fps=30", "-Deterministic", "-devlog", "-stdout", "-FullStdOutLogOutput"],
+                  "capture-motion.log", {}, success="Playtest script finished: PASS")
     if code:
         print("Motion script failed. Its frames stay in", HOOK_OUT)
         return code
@@ -447,9 +447,12 @@ def city_inputs():
     paths = [ROOT / city, ROOT / "TheWindsOfMurim.uproject", *(ROOT / "Config").rglob("*.ini")]
     for folder in ("Shuangjin", "Core", "Materials", "UI", "VFX", "Data",
                    "Environment/Lighting", "Environment/Shuangjin/Motion"):
-        paths.extend(p for p in (ROOT / "Content" / folder).rglob("*")
-                     if p.suffix.lower() in {".uasset", ".uexp", ".ubulk", ".uptnl", ".json"})
+        base = ROOT / "Content" / folder
+        if base.is_dir():
+            paths.extend(p for p in base.rglob("*")
+                         if p.is_file() and p.suffix.lower() in {".uasset", ".uexp", ".ubulk", ".uptnl", ".json"})
     hashes = {}
+    binary_paths = []
     for path in paths:
         name = path.relative_to(ROOT).as_posix()
         if path.suffix.lower() in (".ini", ".uproject"):
@@ -457,10 +460,9 @@ def city_inputs():
             raw = clean_engine_config(text) if name == "Config/DefaultEngine.ini" else text.encode()
             hashes[name] = hashlib.sha256(raw).hexdigest()
         else:
-            with path.open("rb") as stream:
-                if stream.peek(64).startswith(b"version https://git-lfs.github.com/spec/"):
-                    raise ValueError(f"unresolved Git LFS pointer: {name}")
-                hashes[name] = hashlib.file_digest(stream, "sha256").hexdigest()
+            binary_paths.append(path)
+    if binary_paths:
+        hashes.update(cached_file_sha256(ROOT, binary_paths, reject_lfs_pointer=True))
     manifest = json.dumps(hashes, sort_keys=True, separators=(",", ":")).encode()
     return {"mapSha256": hashes[city], "atmosphereSha256": hashes.get("Content/Data/Crossings/Atmosphere.json", ""),
             "cityInputsSha256": hashlib.sha256(b"city-inputs-v1\n" + manifest).hexdigest()}
@@ -586,7 +588,28 @@ def check_diagnostics(game, condition, extra, receivers, *, frozen=()):
             raise ValueError("staff receiver moved")
 
 
-def capture(views, conditions, preset, extra):
+def _normalize_prepend_scripts(prepend_scripts) -> list[str]:
+    if not prepend_scripts:
+        return []
+    raw_items = [prepend_scripts] if isinstance(prepend_scripts, (str, Path)) else list(prepend_scripts)
+    normalized: list[str] = []
+    for item in raw_items:
+        text = str(item).strip()
+        if not text:
+            continue
+        path = Path(text)
+        if path.is_absolute():
+            try:
+                text = path.relative_to(ROOT).as_posix()
+            except ValueError:
+                text = path.as_posix()
+        else:
+            text = text.replace("\\", "/")
+        normalized.append(text)
+    return normalized
+
+
+def capture(views, conditions, preset, extra, prepend_scripts=()):
     label, width, height = PRESETS[preset]
     frozen = lamp_trials(conditions)
     folder = SHOTS / preset
@@ -605,18 +628,19 @@ def capture(views, conditions, preset, extra):
         raw = HOOK_OUT / shot_name(view, condition, preset)
         raw.unlink(missing_ok=True)
         raw.with_suffix(".meta.json").unlink(missing_ok=True)
-    source = f"-PlaytestScript={paths[0]}"
-    if len(paths) > 1:
-        write(ROOT / "Saved/Crossings/scripts/batch.json", {"schemaVersion": 1, "scripts": paths})
+    batch_paths = [*_normalize_prepend_scripts(prepend_scripts), *paths]
+    source = f"-PlaytestScript={batch_paths[0]}"
+    if len(batch_paths) > 1:
+        write(ROOT / "Saved/Crossings/scripts/batch.json", {"schemaVersion": 1, "scripts": batch_paths})
         source = "-PlaytestBatch=Saved/Crossings/scripts/batch.json"
     build = build_facts()
     write(ROOT / "Saved/Crossings/build.json", build)
     run_id = uuid.uuid4().hex
     code = launch([MAP, "-game", source, "-ForceSeed=20260101",
-                   f"-MurimPlaytestIni=Saved/Playtest/crossings_{preset}.ini", "-RenderOffscreen", "-Windowed",
-                   f"-ResX={width}", f"-ResY={height}", "-ForceRes", "-nosound", "-unattended", "-usefixedtimestep",
-                   "-fps=30", "-Deterministic", "-devlog", "-stdout", "-FullStdOutLogOutput",
-                   f"-PlaytestRunId={run_id}", *extra],
+                   f"-MurimPlaytestIni=Saved/Playtest/crossings_{preset}.ini", "-RenderOffscreen",
+                   "-MurimNoCursorWarp", "-Windowed", f"-ResX={width}", f"-ResY={height}", "-ForceRes", "-nosound",
+                   "-nosplash", "-unattended", "-usefixedtimestep", "-fps=30", "-Deterministic", "-devlog", "-stdout",
+                   "-FullStdOutLogOutput", f"-PlaytestRunId={run_id}", *extra],
                   f"capture-{preset}.log", {}, success="Playtest script finished: PASS")
     folder.mkdir(parents=True, exist_ok=True)
     if code or build != build_facts():
@@ -710,9 +734,13 @@ def arguments():
     parser.add_argument("--motion", metavar="CLIPS", help=f"record short frame sequences: all, or {', '.join(CLIPS)}")
     parser.add_argument("--boards", metavar="LABEL", help="only build one contact sheet per condition, named by LABEL")
     parser.add_argument("--write-scripts", action="store_true")
+    parser.add_argument("--prepend-script", default="",
+                        help="playtest script path (or comma-separated paths) to run first in the same batch launch")
     args = parser.parse_args()
     if args.preset == "both" and not args.resume:
         parser.error("--preset both needs --resume")
+    if args.prepend_script and args.resume:
+        parser.error("--prepend-script cannot be combined with --resume")
     return parser, args
 
 
@@ -758,6 +786,9 @@ def main():
         if lamp_trials(conditions):
             parser.error("lamp comparisons share a held clock, take them without --resume")
         return resume(select(args.views), conditions, list(PRESETS) if args.preset == "both" else [args.preset], extra)
+    prepend = [p.strip() for p in args.prepend_script.split(",") if p.strip()]
+    if prepend:
+        return capture(select(args.views), conditions, args.preset, extra, prepend_scripts=prepend)
     return capture(select(args.views), conditions, args.preset, extra)
 
 

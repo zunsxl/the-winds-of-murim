@@ -4,7 +4,7 @@
 
 ## Current build
 
-[VERSION](../VERSION) identifies the build. Home Valley remains a terrain and water test map from early development. The [world atlas](references/Yunchuan-Map.png) shows the eastern foothills as woodland with a river running toward Reedmere. Shuangjin is the current inspection map. `v0.2.21-claude` replaces its v0.2.20 layout with the [two-crossing city](specs/v0.2.21.md) in a new map. The v0.2.20 map stays in the project and is off the cook list. Final art, packaged evidence and visual acceptance are open. The bounded camera lets us inspect buildings, furnished rooms and waterfront routes before the playable protagonist arrives. See the [city progress record](../ArtSource/Shuangjin/CITY_PROGRESS.md).
+[VERSION](../VERSION) identifies the build (`0.3.0`). Shuangjin (`L_ShuangjinCrossings`), rebuilt on the [two-crossing city](specs/v0.2.21.md) plan in `v0.2.21-claude`, is the active city map. Final art, packaged evidence and visual acceptance remain open, so no packaged visual [current baseline](decisions.md#target-and-current-baselines) is locked yet. Legacy `v0.2.20` and Home Valley stay in the project off the cook list as earlier controls, while the [world atlas](references/Yunchuan-Map.png) shows the eastern foothills as woodland with a river running toward Reedmere. On top of that city, [v0.3.0](specs/v0.3.0.md) adds playable Hua Yan on foot with a shoulder camera as the current editor-verified working baseline (unpacked; visual acceptance and open questions remain open under [DEC-173](decisions.md#playable-hero)). The bounded free inspection camera stays available on F9 in development builds. See the [city progress record](../ArtSource/Shuangjin/CITY_PROGRESS.md).
 
 ## Phase 1: Shuangjin Living-City Blueprint
 

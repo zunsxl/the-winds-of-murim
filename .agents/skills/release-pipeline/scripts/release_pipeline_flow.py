@@ -202,44 +202,131 @@ def require_snapshot() -> None:
 # ---------------------------------------------------------------------------
 
 
+_GATE_PYTHON_CACHE: dict[str, str] = {}
+_GATE_PYTHON_STAMP_LIMIT = 32
+
+
 def has_packages(python: str, pins: dict[str, str]) -> bool:
     """Whether this Python has every package the test suites import, at any version."""
     probe = f"import importlib.metadata as m\nfor name in {sorted(pins)!r}: m.version(name)"
     return subprocess.run([python, "-c", probe], capture_output=True, check=False, timeout=60).returncode == 0
 
 
+def _gate_python_exe_mtime_ns(exe: str) -> int:
+    try:
+        return os.stat(exe).st_mtime_ns
+    except OSError:
+        return 0
+
+
+def _load_gate_python_stamp(stamp_path: Path) -> dict[str, str]:
+    if not stamp_path.is_file():
+        return {}
+    try:
+        data = state_mod.load_json(stamp_path)
+    except (OSError, ValueError, json.JSONDecodeError):
+        return {}
+    return {k: v for k, v in data.items() if isinstance(k, str) and isinstance(v, str)}
+
+
+def _save_gate_python_stamp(stamp_path: Path, key: str, python_path: str) -> None:
+    entries = _load_gate_python_stamp(stamp_path)
+    entries.pop(key, None)
+    entries[key] = python_path
+    while len(entries) > _GATE_PYTHON_STAMP_LIMIT:
+        entries.pop(next(iter(entries)))
+    try:
+        write_json(stamp_path, entries)
+    except OSError:
+        return
+
+
 def gate_python() -> str:
     """The Python for the gates. A device without the test packages gets a private environment, not new global ones."""
     listing = TRUSTED_ROOT / "quality-gates" / "requirements-ci.txt"
     text = listing.read_text(encoding="utf-8")
-    pins = dict(line.strip().split("==") for line in text.splitlines() if "==" in line)
-    if has_packages(sys.executable, pins):
-        return sys.executable
+    req_sha256 = hashlib.sha256(text.encode("utf-8")).hexdigest()
+    exe = sys.executable
+    exe_mtime_ns = _gate_python_exe_mtime_ns(exe)
     home = Path(state_mod.DEFAULT_STATE_FILE).expanduser().parent / "murim-gates-python"
-    folder = home / hashlib.sha256(text.encode("utf-8")).hexdigest()[:12]
-    python = folder / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
-    if not (python.is_file() and has_packages(str(python), pins)):
-        install = [str(python), "-m", "pip", "install", "--quiet", "--disable-pip-version-check", "-r", str(listing)]
-        for command in ([sys.executable, "-m", "venv", "--clear", str(folder)], install):
-            proc = subprocess.run(command, capture_output=True, text=True, check=False, timeout=GIT_TIMEOUT_SEC)
-            if proc.returncode != 0:
-                raise RuntimeError(f"Could not prepare Python for the gates: {(proc.stderr or proc.stdout)[-600:]}")
-    return str(python)
+    disk_key = json.dumps([str(TRUSTED_ROOT), exe, exe_mtime_ns, req_sha256])
+    mem_key = json.dumps([str(home), disk_key])
+
+    cached = _GATE_PYTHON_CACHE.get(mem_key)
+    if cached and Path(cached).is_file():
+        return cached
+    _GATE_PYTHON_CACHE.pop(mem_key, None)
+
+    stamp_path = home / "resolved.json"
+    disk_cached = _load_gate_python_stamp(stamp_path).get(disk_key)
+    if disk_cached and Path(disk_cached).is_file():
+        _GATE_PYTHON_CACHE[mem_key] = disk_cached
+        return disk_cached
+
+    pins = dict(line.strip().split("==") for line in text.splitlines() if "==" in line)
+    if has_packages(exe, pins):
+        resolved = exe
+    else:
+        folder = home / req_sha256[:12]
+        python = folder / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
+        if not (python.is_file() and has_packages(str(python), pins)):
+            install = [str(python), "-m", "pip", "install", "--quiet", "--disable-pip-version-check", "-r", str(listing)]
+            for command in ([exe, "-m", "venv", "--clear", str(folder)], install):
+                proc = subprocess.run(command, capture_output=True, text=True, check=False, timeout=GIT_TIMEOUT_SEC)
+                if proc.returncode != 0:
+                    raise RuntimeError(f"Could not prepare Python for the gates: {(proc.stderr or proc.stdout)[-600:]}")
+        resolved = str(python)
+    _GATE_PYTHON_CACHE[mem_key] = resolved
+    _save_gate_python_stamp(stamp_path, disk_key, resolved)
+    return resolved
+
+
+def default_gate_cache_dir(pipe: Pipeline | None = None) -> Path:
+    """Shared content-addressed cache folder for deterministic quality gates."""
+    override = os.environ.get("MURIM_GATE_CACHE_DIR", "").strip()
+    if override:
+        return Path(override).expanduser()
+    if pipe is not None:
+        return pipe.state_path.parent / "murim-gate-cache"
+    return Path(state_mod.DEFAULT_STATE_FILE).expanduser().parent / "murim-gate-cache"
 
 
 def run_gate_runner(
-    repo: Path, gates: Iterable[str], *scope: str, env: dict[str, str] | None = None
+    repo: Path,
+    gates: Iterable[str],
+    *scope: str,
+    env: dict[str, str] | None = None,
+    cache_dir: Path | None = None,
+    timeout_sec: int | None = None,
+    fail_fast: bool = False,
 ) -> dict[str, Any]:
     # The T3 host often shares its processor with Unreal and Blender. A slow suite there is not a defect.
-    suite_seconds = "120" if os.environ.get("GITHUB_ACTIONS") else "240"
+    default_suite_seconds = 120 if os.environ.get("GITHUB_ACTIONS") else 240
+    suite_seconds = (
+        min(default_suite_seconds, max(15, (timeout_sec * 3) // 4))
+        if timeout_sec is not None else default_suite_seconds
+    )
+    merged_env = {**os.environ, **(env or {})}
+    effective_cache = cache_dir.expanduser() if cache_dir is not None else None
+    if effective_cache is None:
+        raw_cache = merged_env.get("MURIM_GATE_CACHE_DIR", "").strip()
+        if raw_cache:
+            effective_cache = Path(raw_cache).expanduser()
+    command = [
+        gate_python(), "-B", str(TRUSTED_ROOT / "quality-gates" / "run_gates.py"), *gates,
+        "--repo", str(repo), "--decisions", str(TRUSTED_ROOT / "docs" / "decisions.md"),
+        "--jobs", "auto", "--format", "json", "--test-timeout", str(suite_seconds),
+    ]
+    if effective_cache is not None and "--cache-dir" not in scope:
+        command.extend(["--cache-dir", str(effective_cache)])
+    if fail_fast and "--fail-fast" not in scope:
+        command.append("--fail-fast")
+    command.extend(scope)
     proc = subprocess.run(
-        [
-            gate_python(), "-B", str(TRUSTED_ROOT / "quality-gates" / "run_gates.py"), *gates,
-            "--repo", str(repo), "--decisions", str(TRUSTED_ROOT / "docs" / "decisions.md"),
-            "--jobs", "auto", "--format", "json", "--test-timeout", suite_seconds, *scope,
-        ],
-        capture_output=True, text=True, encoding="utf-8", errors="replace", check=False, timeout=GATE_TIMEOUT_SEC,
-        env={**os.environ, **(env or {})},
+        command,
+        capture_output=True, text=True, encoding="utf-8", errors="replace", check=False,
+        timeout=timeout_sec if timeout_sec is not None else GATE_TIMEOUT_SEC,
+        env=merged_env,
     )
     try:
         payload = json.loads(proc.stdout)
@@ -248,9 +335,21 @@ def run_gate_runner(
     return payload
 
 
-def run_all_gates(pipe: Pipeline, repo: Path, base_sha: str, env: dict[str, str] | None = None) -> dict[str, Any]:
+def run_all_gates(
+    pipe: Pipeline,
+    repo: Path,
+    base_sha: str,
+    env: dict[str, str] | None = None,
+    *,
+    cache_dir: Path | None = None,
+    timeout_sec: int | None = None,
+) -> dict[str, Any]:
     """Run every configured gate and the impacted tests. An early failure never hides a later finding."""
-    return run_gate_runner(repo, [*pipe.cfg["gates"], "test-impact"], "--base", base_sha, "--head", "HEAD", env=env)
+    effective_cache = cache_dir if cache_dir is not None else default_gate_cache_dir(pipe)
+    return run_gate_runner(
+        repo, [*pipe.cfg["gates"], "test-impact"], "--base", base_sha, "--head", "HEAD",
+        env=env, cache_dir=effective_cache, timeout_sec=timeout_sec,
+    )
 
 
 def make_finding(gate: str, check: str, severity: str, location: str, message: str, fix: str) -> dict[str, Any]:

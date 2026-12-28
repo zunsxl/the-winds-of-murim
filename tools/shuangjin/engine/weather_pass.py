@@ -166,8 +166,8 @@ def take(preset, view, dry_run, diagnostic=False):
     capture.write(path, plan)
     args = [capture.MAP, "-game", f"-PlaytestScript={path.relative_to(capture.ROOT).as_posix()}",
             f"-PlaytestRunId={stem}", f"-ForceSeed={SEED}", f"-MurimPlaytestIni=Saved/Playtest/{stem}.ini",
-            "-RenderOffscreen", "-Windowed", f"-ResX={width}", f"-ResY={height}", "-ForceRes", "-nosound",
-            "-unattended", "-usefixedtimestep", "-fps=30", "-Deterministic", "-devlog",
+            "-RenderOffscreen", "-MurimNoCursorWarp", "-Windowed", f"-ResX={width}", f"-ResY={height}", "-ForceRes",
+            "-nosound", "-nosplash", "-unattended", "-usefixedtimestep", "-fps=30", "-Deterministic", "-devlog",
             "-stdout", "-FullStdOutLogOutput"]
     session = dict(schemaVersion=1, runId=stem, view=view, preset=preset, build=build, evidence=evidence, arguments=args,
                    scriptSha256=capture.digest(path), sampling="accelerated simulation, unforced weather")

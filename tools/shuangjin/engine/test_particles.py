@@ -327,7 +327,7 @@ class WeatherTests(unittest.TestCase):
 
     def test_existing_rain_and_snow_instances_are_reparented_on_recipe_change(self):
         p = self.particles
-        p.LEAVES, p.WISPS, p.AMBIENT = {}, {}, {}
+        p.LEAVES, p.WISPS, p.AMBIENT, p.SPLASH = {}, {}, {}, {}
         p.weather_material = Mock(return_value=self.master)
         p.exists.return_value = True
         local = {f"{p.FALLBACKS}/MI_City{name}": Node(parent="legacy") for name in p.FALLING}
@@ -354,6 +354,60 @@ class WeatherTests(unittest.TestCase):
         self.assertEqual(p.FALLING["RainPrecipitation"][0], "RainOnly")
         self.assertIsNone(p.FALLING["RainPrecipitation"][3])
         self.assertEqual(set(p.AMBIENT), {"ValleyMist", "SunlitMotes", "Fireflies"})
+
+    def test_splash_material_retargets_shelter_mask_and_skips_rain_glint(self):
+        p = self.particles
+        splash_master = Mock()
+        splash_master.get_path_name.return_value = "/Game/Shuangjin/Engine/M_CityRainSplashRipple"
+        splash_master.get_editor_property.side_effect = lambda key: True if key == "used_with_niagara_ribbons" else None
+        p.assets.duplicate_asset.return_value = splash_master
+        self.assertIs(p.splash_material(), splash_master)
+        p.assets.duplicate_asset.assert_called_once_with(
+            p.VFX + "M_VFX_RainSplashRipple", p.FALLBACKS + "/M_CityRainSplashRipple")
+        p.load.assert_called_once_with("/Game/Shuangjin/Textures/T_SJ_Shelter")
+        tap, uv, exposure = self.nodes[:3]
+        self.assertIs(tap.values["texture"], self.roof)
+        self.assertIn("P.xy / 60000.0 + .5", uv.values["code"])
+        self.assertIn("P.z - DryMask.r", exposure.values["code"])
+        self.assertEqual(self.original[2].values["code"], "DryMask.gb")
+        splash_master.set_editor_property.assert_any_call("used_with_niagara_ribbons", False)
+        p.edit.create_material_expression.assert_not_called()
+        p.edit.recompile_material.assert_called_once_with(splash_master)
+        p.save.assert_called_once_with(splash_master)
+        # Second call with already-retargeted asset is a no-op (no extra recompile or save).
+        splash_master.get_editor_property.side_effect = lambda key: False if key == "used_with_niagara_ribbons" else None
+        p.exists.return_value = True
+        p.load.side_effect = [self.roof, splash_master]
+        p.splash_material()
+        p.edit.recompile_material.assert_called_once_with(splash_master)
+        p.save.assert_called_once_with(splash_master)
+
+    def test_splash_material_rejects_uncompiled_shader(self):
+        p = self.particles
+        p.edit.get_statistics.return_value.num_pixel_shader_instructions = 0
+        with self.assertRaisesRegex(RuntimeError, "no compiled shader"):
+            p.splash_material()
+        p.save.assert_not_called()
+
+    def test_build_all_builds_city_splash_with_reparented_ripple_instance(self):
+        p = self.particles
+        p.FALLING, p.AMBIENT, p.LEAVES, p.WISPS = {}, {}, {}, {}
+        p.weather_material = Mock(return_value=self.master)
+        splash_master = Mock()
+        splash_master.get_path_name.return_value = "/Game/Shuangjin/Engine/M_CityRainSplashRipple"
+        p.splash_material = Mock(return_value=splash_master)
+        ripple_mi = Node(parent="legacy")
+        p.assets.duplicate_asset.return_value = ripple_mi
+        p.edit.set_material_instance_parent.side_effect = lambda m, parent: m.set_editor_property("parent", parent)
+        built_system = Mock()
+        p.ue.MurimVfxBuilderLibrary.build_weather_niagara_system.return_value = built_system
+        out = p.build_all()
+        self.assertIs(out["Splash"], built_system)
+        self.assertIs(ripple_mi.values["parent"], splash_master)
+        p.assets.duplicate_asset.assert_called_once_with(
+            p.VFX + "MI_VFX_RainRipple", p.FALLBACKS + "/MI_CityRainRipple")
+        p.ue.MurimVfxBuilderLibrary.build_weather_niagara_system.assert_called_once_with(
+            p.FALLBACKS + "/NS_CitySplash", "SJ_Splash", ripple_mi, None, 96)
 
 
 if __name__ == "__main__":

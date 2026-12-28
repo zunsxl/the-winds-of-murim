@@ -244,6 +244,15 @@ class ViewTests(unittest.TestCase):
         self.assertEqual(self.pick(["a/D1/b"], quick=True), ["tower", "shrine", "lane-D1-a", "lane-D1-b", "district-D1-c"])
         self.assertEqual(self.pick([], rotatingViews=0), ["tower", "shrine"])
 
+    def test_diff_scoped_views_prioritize_changed_district_and_respect_global_visuals(self) -> None:
+        dry = ["Staging/Crossings/Placements/dressing_D1.json"]
+        scoped = self.pick(dry, diffScopedMaxViews=4)
+        self.assertEqual(scoped, ["lane-D1-a", "lane-D1-b", "district-D1-c", "tower"])
+        global_change = [*dry, "Content/Data/Crossings/Atmosphere.json"]
+        full = self.pick(global_change, diffScopedMaxViews=4)
+        self.assertEqual(len(full), 7)
+        self.assertEqual(full[:2], ["tower", "shrine"])
+
 
 class WalkTests(unittest.TestCase):
     def setUp(self) -> None:
@@ -328,6 +337,19 @@ class EngineTestTests(TempCase):
         with self.assertRaises(vp.HostProblem):
             self.run_tests(1, "RUN NOT VALID: the editor exited with 3", "Ran out of memory allocating 64 bytes")
 
+    def test_engine_tests_forwards_custom_filter(self) -> None:
+        seen: list[list[str]] = []
+
+        def run(name: str, command: list[str]) -> tuple[int, str]:
+            seen.append(command)
+            return 0, "4 passed, 0 failed"
+
+        with mock.patch.object(self.game, "run", run):
+            self.assertEqual(vp.engine_tests(self.game, "MurimCore.Clock"), [])
+            self.assertEqual(vp.engine_tests(self.game), [])
+        self.assertIn("MurimCore.Clock", seen[0])
+        self.assertIn("Murim", seen[1])
+
 
 class PlayTests(TempCase):
     def play(self, quick: bool = False, **fakes: Any) -> dict[str, Any]:
@@ -360,7 +382,12 @@ class PlayTests(TempCase):
     def test_the_walk_counts_when_the_views_run_out_of_time(self) -> None:
         result = self.play(take_stills=vp.TimeUp("late"))
         self.assertEqual((result["status"], len(result["captures"])), ("played", 1))
+        self.assertTrue(result.get("partial"), "partial playtest must flag partial=True so watermark does not advance")
         self.assertIn("Part of the playtest is missing", result["reason"])
+
+    def test_missing_test_runner_raises_host_problem(self) -> None:
+        with self.assertRaises(vp.HostProblem):
+            vp.engine_tests(self.game)
 
     def test_a_check_of_fixes_has_to_be_complete(self) -> None:
         for part in ("take_stills", "engine_tests"):
@@ -379,6 +406,151 @@ class PlayTests(TempCase):
             result = vp.play(settings(self.checkout), REPO, SHA, self.tmp / "run", "after-1", [], quick=True)
         self.assertEqual(result["status"], "unavailable")
         self.assertIn("UE_ROOT", result["reason"])
+
+    def test_non_game_diff_skips_playtest_and_cli_exits_zero(self) -> None:
+        with mock.patch.object(vp, "require_host", side_effect=AssertionError("host must not be touched")):
+            result = vp.play(settings(self.checkout), REPO, SHA, self.tmp / "run", "before", ["docs/README.md"], quick=False)
+        self.assertEqual(result["status"], "skipped")
+        self.assertEqual((result["captures"], result["findings"], result["minutes"]), ([], [], {"total": 0.0}))
+        self.assertFalse(result["scope"]["needsPlaytest"])
+
+        cfg_file = self.write(self.tmp / "cfg.json", json.dumps(settings(self.checkout)))
+        changed_file = self.write(self.tmp / "changed.json", json.dumps(["docs/README.md"]))
+        scope_file = self.write(self.tmp / "scope.json", json.dumps(result["scope"]))
+        stdout = io.StringIO()
+        with mock.patch.object(vp, "require_host", side_effect=AssertionError("host must not be touched")), \
+                contextlib.redirect_stdout(stdout):
+            code = vp.main([
+                "--config", str(cfg_file), "play", "--repo", str(REPO), "--sha", SHA, "--run-dir", str(self.tmp / "cli"),
+                "--label", "before", "--changed-files", str(changed_file), "--scope", str(scope_file),
+            ])
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(stdout.getvalue())["status"], "skipped")
+
+    def test_quick_reverify_fast_fails_when_cpp_tests_fail(self) -> None:
+        called: list[str] = []
+        filters: list[str] = []
+
+        def fake_tests(_game: Any, test_filter: str = "Murim") -> list[dict[str, Any]]:
+            called.append("engine_tests")
+            filters.append(test_filter)
+            return [vp.finding("PT-TEST", "HIGH", "Source/MurimCore/Private/MurimHeroLocomotionModel.cpp", "T_CORE_21 fails", "Fix it.")]
+
+        with contextlib.ExitStack() as stack:
+            stack.enter_context(mock.patch.object(vp, "require_host", return_value=self.tmp))
+            stack.enter_context(mock.patch.object(vp, "prepare_checkout", return_value=None))
+            stack.enter_context(mock.patch.object(vp, "build", side_effect=lambda _g: called.append("build")))
+            stack.enter_context(mock.patch.object(vp, "engine_tests", side_effect=fake_tests))
+            stack.enter_context(mock.patch.object(vp, "play_walk", side_effect=AssertionError("walk must be skipped on C++ fail")))
+            stack.enter_context(mock.patch.object(vp, "inspect_map", side_effect=AssertionError("inspect must be skipped")))
+            stack.enter_context(mock.patch.object(vp, "take_stills", side_effect=AssertionError("stills must be skipped")))
+            result = vp.play(
+                settings(self.checkout), REPO, SHA, self.tmp / "run", "after-1",
+                ["Source/MurimCore/Private/MurimHeroLocomotionModel.cpp"], quick=True,
+            )
+        self.assertEqual((result["status"], called), ("played", ["build", "engine_tests"]))
+        self.assertIn("Murim.Core.Hero", filters[0])
+        self.assertEqual([f["check"] for f in result["findings"]], ["PT-TEST"])
+        self.assertTrue(result.get("fastFailed"))
+        self.assertTrue(result.get("visualStepsSkipped"))
+
+    def test_quick_reverify_does_not_skip_visual_steps_on_preexisting_cpp_failure(self) -> None:
+        called: list[str] = []
+        old_finding = vp.finding("PT-TEST", "HIGH", "Source/MurimCore/Private/MurimHeroLocomotionModel.cpp", "T_CORE_21 fails", "Fix it.")
+        known_ids = {vp.flow.finding_id(old_finding)}
+
+        with contextlib.ExitStack() as stack:
+            stack.enter_context(mock.patch.object(vp, "require_host", return_value=self.tmp))
+            stack.enter_context(mock.patch.object(vp, "prepare_checkout", return_value=None))
+            stack.enter_context(mock.patch.object(vp, "build", side_effect=lambda _g: called.append("build")))
+            stack.enter_context(mock.patch.object(vp, "engine_tests", side_effect=lambda _g, _f="Murim": (called.append("tests"), [old_finding])[1]))
+            stack.enter_context(mock.patch.object(vp, "play_walk", side_effect=lambda _g: (called.append("walk"), ([], [], {"steps": [1]}))[1]))
+            result = vp.play(
+                settings(self.checkout), REPO, SHA, self.tmp / "run", "after-2",
+                ["Source/MurimCore/Private/MurimHeroLocomotionModel.cpp"], quick=True, known_finding_ids=known_ids,
+            )
+        self.assertEqual((result["status"], called), ("played", ["build", "tests", "walk"]))
+        self.assertFalse(result.get("fastFailed", False))
+        self.assertFalse(result.get("visualStepsSkipped", False))
+
+    def test_hang_detection_scales_with_shipped_timeout_budget(self) -> None:
+        self.assertEqual(vp.effective_stalled_minutes(vp.Clock(120)), 25.0)
+        self.assertEqual(vp.effective_stalled_minutes(vp.Clock(10)), 4.0)
+        self.assertEqual(vp.effective_stalled_minutes(vp.Clock(8)), 3.2)
+        self.assertEqual(vp.effective_stalled_minutes(vp.Clock(20)), 8.0)
+        self.game.clock = vp.Clock(10)
+
+        def run(name: str, command: list[str]) -> tuple[int, str]:
+            self.write(self.checkout / vp.GAME_LOGS / "walk.log", BOOT)
+            raise vp.TimeUp("late")
+
+        with mock.patch.object(self.game, "run", run), mock.patch.object(self.game, "minutes_silent", lambda: 4.5), \
+                self.assertRaises(vp.BrokenCommit) as caught:
+            vp.launch(self.game, "walk", ["x"], "walk.log")
+        self.assertEqual(caught.exception.findings[0]["check"], "PT-HANG")
+
+    def test_playtest_timeout_scales_by_scope_heaviness(self) -> None:
+        cfg = {
+            **settings(self.checkout, timeoutMinutes=20),
+            "timeouts": {
+                "playtestMinutes": 10, "fullPlaytestMinutes": 20,
+                "reverifyMinutes": 8, "fullReverifyMinutes": 16,
+            },
+        }
+        light = vp.scope_mod.analyze_diff_scope(["Source/MurimGame/Private/UI/MurimHudBarWidget.cpp"])
+        heavy = vp.scope_mod.analyze_diff_scope(["Config/DefaultGame.ini"])
+        st = vp.playtest_cfg(cfg)
+        self.assertEqual(vp._playtest_timeout(cfg, st, False, light), 10.0)
+        self.assertEqual(vp._playtest_timeout(cfg, st, True, light), 8.0)
+        self.assertEqual(vp._playtest_timeout(cfg, st, False, heavy), 20.0)
+        self.assertEqual(vp._playtest_timeout(cfg, st, True, heavy), 16.0)
+
+    def test_pure_core_clock_change_skips_visual_steps_and_scopes_cpp_filter(self) -> None:
+        seen_filters: list[str] = []
+
+        def fake_tests(_game: Any, test_filter: str = "Murim") -> list[dict[str, Any]]:
+            seen_filters.append(test_filter)
+            return []
+
+        with contextlib.ExitStack() as stack:
+            stack.enter_context(mock.patch.object(vp, "require_host", return_value=self.tmp))
+            stack.enter_context(mock.patch.object(vp, "prepare_checkout", return_value=None))
+            stack.enter_context(mock.patch.object(vp, "build", return_value=None))
+            stack.enter_context(mock.patch.object(vp, "engine_tests", side_effect=fake_tests))
+            stack.enter_context(mock.patch.object(vp, "list_views", side_effect=AssertionError("views not needed")))
+            stack.enter_context(mock.patch.object(vp, "play_walk", side_effect=AssertionError("walk not needed")))
+            stack.enter_context(mock.patch.object(vp, "inspect_map", side_effect=AssertionError("inspect not needed")))
+            stack.enter_context(mock.patch.object(vp, "take_stills", side_effect=AssertionError("stills not needed")))
+            result = vp.play(
+                settings(self.checkout), REPO, SHA, self.tmp / "run", "before",
+                ["Source/MurimCore/Private/MurimClockModel.cpp"], quick=False,
+            )
+        self.assertEqual(result["status"], "played")
+        tokens = set(seen_filters[0].split("+"))
+        self.assertIn("MurimCore.Clock", tokens)
+        self.assertIn("MurimGame.Runtime", tokens)
+        self.assertNotIn("Murim.Runtime.Hero", tokens)
+
+    def test_combined_walk_and_stills_triggers_when_capture_supports_prepend(self) -> None:
+        self.write(self.checkout / vp.ENGINE / "capture.py", 'parser.add_argument("--prepend-script")\n')
+        shot = {"file": "x.png", "view": "tower", "condition": "noon", "preset": "epic"}
+        combined_calls: list[tuple[list[str], list[str]]] = []
+
+        def fake_combined(_game: Any, views: list[str], conditions: list[str]) -> tuple[list[dict[str, Any]], list[dict[str, Any]], dict[str, Any]]:
+            combined_calls.append((views, conditions))
+            return [shot], [], {"steps": [1], "distanceCm": 9000, "fell": False}
+
+        with contextlib.ExitStack() as stack:
+            stack.enter_context(mock.patch.object(vp, "require_host", return_value=self.tmp))
+            stack.enter_context(mock.patch.object(vp, "prepare_checkout", return_value=None))
+            stack.enter_context(mock.patch.object(vp, "build", return_value=None))
+            stack.enter_context(mock.patch.object(vp, "list_views", return_value=ViewTests.known))
+            stack.enter_context(mock.patch.object(vp, "inspect_map", return_value=[]))
+            stack.enter_context(mock.patch.object(vp, "engine_tests", return_value=[]))
+            stack.enter_context(mock.patch.object(vp, "play_walk_and_stills", side_effect=fake_combined))
+            result = vp.play(settings(self.checkout), REPO, SHA, self.tmp / "run", "before", [], quick=False)
+        self.assertEqual((result["status"], len(combined_calls), len(result["captures"])), ("played", 1, 1))
+        self.assertEqual(combined_calls[0][1], ["noon", "rain"])
 
 
 class StillTests(TempCase):
@@ -418,6 +590,35 @@ class StillTests(TempCase):
         self.assertEqual(vp.picture_findings(self.tmp / "good.png", "good"), [])
         shots = [{"file": str(self.tmp / "good.png"), "view": "v", "condition": c} for c in ("noon", "rain")]
         self.assertEqual(len(vp.contact_sheets(shots, self.tmp / "sheets")), 2)
+
+    def test_play_walk_and_stills_runs_single_batch_launch(self) -> None:
+        self.write(self.checkout / "Content/Data/HeroMovement.json", json.dumps(HERO))
+        self.write(self.checkout / "Content/Data/HeroCamera.json", json.dumps(CAMERA))
+        launched: list[tuple[str, list[str], str]] = []
+        walk = vp.walk_steps(HERO, CAMERA, "epic")
+
+        def fake_launch(game: vp.Game, name: str, command: list[str], log_name: str) -> tuple[str, list[dict[str, Any]]]:
+            launched.append((name, command, log_name))
+            self.write(game.out / "logs" / f"{name}.log", "XC-epic-shrine__noon.png: clear lens not confirmed\n")
+            for shot in walk.shots:
+                self.write(self.checkout / vp.SHOTS / f"XC-walk-{shot['name']}.png", "png")
+                meta = {"actorPose": {"kind": "hero", "xCm": shot["x"], "yCm": shot["y"], "zCm": 200.0,
+                                      "speedCmPerSec": 380.0, "grounded": True, "hasBody": True, "rescues": 0}}
+                self.write(self.checkout / vp.SHOTS / f"XC-walk-{shot['name']}.meta.json", json.dumps(meta))
+            self.write(self.checkout / vp.SHOTS / "crossings/epic/tower__noon.png", "png")
+            self.write(self.checkout / vp.SHOTS / "XC-epic-shrine__noon.png", "png")
+            return DONE, []
+
+        with mock.patch.object(vp, "launch", fake_launch), mock.patch.object(vp, "picture_findings", return_value=[]):
+            captures, findings, measured = vp.play_walk_and_stills(self.game, ["tower", "shrine"], ["noon"])
+        self.assertEqual(len(launched), 1)
+        self.assertEqual((launched[0][0], launched[0][2]), ("walk-and-stills", "capture-epic.log"))
+        self.assertIn("--prepend-script", launched[0][1])
+        self.assertIn("Saved/Crossings/scripts/verification_walk.json", launched[0][1])
+        self.assertTrue((self.checkout / "Saved/Crossings/scripts/verification_walk.json").is_file())
+        self.assertEqual(len(captures), len(walk.shots) + 2)
+        self.assertGreater(measured["distanceCm"], 8000)
+        self.assertTrue(any("clear lens not confirmed" in f["message"] for f in findings))
 
 
 class CheckoutTests(TempCase):
@@ -472,6 +673,61 @@ class CheckoutTests(TempCase):
         last = beat.read_text(encoding="utf-8")
         time.sleep(0.4)
         self.assertEqual(beat.read_text(encoding="utf-8"), last)
+
+    def test_prepare_checkout_skips_redundant_checkout_when_clean_at_sha(self) -> None:
+        repo, checkout, env = self.tmp / "repo2", self.tmp / "night2/game", self.write(self.tmp / "env2", "UE_ROOT=x\n")
+        self.write(repo / "Source/a.txt", "one\n")
+        self.write(repo / ".gitignore", ".env.local\n")
+        self.git("init", "-q", ".", cwd=repo)
+        self.git("add", ".", cwd=repo)
+        self.git("commit", "-qm", "one", cwd=repo)
+        head = self.git("rev-parse", "HEAD", cwd=repo)
+        cfg = {**settings(checkout), "cache": {"ddcDir": str(self.tmp / "ddc"), "warmBuildSeed": True}}
+        vp.prepare_checkout(repo, checkout, head, env, vp.Clock(1), cfg=cfg)
+
+        calls: list[tuple[str, ...]] = []
+        real_git = vp.flow.git
+
+        def spy_git(path: Path, *args: str, **kwargs: Any) -> Any:
+            calls.append(args)
+            return real_git(path, *args, **kwargs)
+
+        with mock.patch.object(vp.flow, "git", side_effect=spy_git):
+            vp.prepare_checkout(repo, checkout, head, env, vp.Clock(1), cfg=cfg)
+        self.assertFalse(any(args and args[0] in ("checkout", "clean") for args in calls), calls)
+
+    def test_seed_warm_caches_and_shared_ddc_wiring(self) -> None:
+        mirror = self.tmp / "mirror"
+        self.write(mirror / "Binaries/Win64/UnrealEditor.modules", '{"Modules": {"MurimCore": "a.dll"}}')
+        self.write(mirror / "Intermediate/Build/x.obj", "obj")
+        self.write(mirror / "Saved/Crossings/editor_build.json", '{"sourceSha256": "1"}')
+        self.write(mirror / "Saved/Crossings/inspected.txt", '{"mapSha256": "1"}')
+        ddc_dir = self.tmp / "shared-ddc"
+        env_file = self.write(self.tmp / "src.env", f"UE_ROOT=x\nTWOM_WIN_MIRROR_DIR={mirror.as_posix()}\n")
+
+        fresh = self.tmp / "fresh-checkout"
+        fresh.mkdir()
+        self.assertFalse(vp.seed_warm_caches(self.tmp, fresh, env_file, enabled=False))
+        self.assertTrue(vp.seed_warm_caches(self.tmp, fresh, env_file, enabled=True))
+        self.assertTrue((fresh / "Binaries/Win64/UnrealEditor.modules").is_file())
+        self.assertFalse((fresh / "Intermediate/Build/x.obj").exists(), "Intermediate/ is checkout-path-specific and must not be copied")
+        self.assertTrue((fresh / "Saved/Crossings/editor_build.json").is_file())
+        self.assertTrue((fresh / "Saved/Crossings/inspected.txt").is_file())
+        self.assertFalse(vp.seed_warm_caches(self.tmp, fresh, env_file, enabled=True))
+
+        cfg = {**settings(fresh), "cache": {"ddcDir": str(ddc_dir), "warmBuildSeed": True}}
+        resolved = vp.ensure_shared_ddc(cfg, fresh, env_file)
+        self.assertEqual(resolved, ddc_dir)
+        self.assertTrue(ddc_dir.is_dir())
+        self.assertEqual(vp.read_env(fresh / ".env.local").get("TWOM_UE_DDC_DIR"), ddc_dir.as_posix())
+        self.assertNotIn("TWOM_UE_DDC_DIR", env_file.read_text(encoding="utf-8"))
+
+        code, out = vp.run_logged(
+            [sys.executable, "-c", "import os; print(os.environ.get('UE-LocalDataCachePath', ''))"],
+            fresh, self.tmp / "ddc.log", vp.Clock(1),
+        )
+        self.assertEqual(code, 0)
+        self.assertEqual(Path(out.strip()), ddc_dir)
 
 
 class AuditTests(TempCase):
@@ -539,6 +795,64 @@ class AuditTests(TempCase):
             code = vp.main(["--config", str(config), "look", "--run-dir", str(self.tmp), "--views", "tower"])
         self.assertEqual(code, 2)
         self.assertIn("not played", errors.getvalue())
+
+    def test_skipped_playtest_is_accepted_by_submit_audit(self) -> None:
+        self.write(self.tmp / "playtest-before.json", json.dumps({"status": "skipped", "captures": []}))
+        saved = self.submit(pictures=[], summary="Reviewed all changed source art previews; no live game files changed.")
+        self.assertEqual(saved["pictures"], [])
+        self.assertEqual(saved["findings"], [])
+
+    def test_brief_includes_scope_and_timeout_notice(self) -> None:
+        self.write(self.tmp / "trusted/roles/a.md", "# Role: Art Auditor\n")
+        cfg = {**settings(self.checkout), "timeouts": {"artAuditMinutes": 5}}
+        context = {
+            "runId": "r", "baseSha": SHA, "headSha": "b" * 40, "trustedSha": SHA, "trustedRoot": str(self.tmp / "trusted"),
+            "repo": str(self.checkout), "runDir": str(self.tmp), "commits": ["aaaaaaaa x"], "script": "S.py", "config": "C.json",
+            "changedFiles": ["ArtSource/a.png", "Staging/Crossings/Placements/dressing_D1.json"],
+        }
+        vp.write_auditor_brief(cfg, self.tmp, context)
+        brief = (self.tmp / "brief-art-auditor.md").read_text(encoding="utf-8")
+        self.assertIn("Diff scope:", brief)
+        self.assertIn("within 5 minutes", brief)
+        self.assertIn("immediately while the playtest runs", brief)
+        self.assertIn("`skipped`", brief)
+
+    def test_background_launch_flags_and_nosplash_walk(self) -> None:
+        import os
+
+        if os.name == "nt":
+            self.assertEqual(
+                vp._windows_background_kwargs(),
+                {"creationflags": subprocess.BELOW_NORMAL_PRIORITY_CLASS | subprocess.CREATE_NO_WINDOW},
+            )
+            with mock.patch.object(vp.subprocess, "Popen") as popen:
+                popen.return_value.wait.return_value = 0
+                code, _ = vp.run_logged(["echo"], self.tmp, self.tmp / "run.log", vp.Clock(1))
+            self.assertEqual(code, 0)
+            self.assertEqual(
+                popen.call_args.kwargs["creationflags"],
+                subprocess.BELOW_NORMAL_PRIORITY_CLASS | subprocess.CREATE_NO_WINDOW,
+            )
+        else:
+            self.assertEqual(vp._windows_background_kwargs(), {})
+
+        self.write(self.checkout / "Content/Data/HeroMovement.json", json.dumps(HERO))
+        self.write(self.checkout / "Content/Data/HeroCamera.json", json.dumps(CAMERA))
+        seen_args: list[list[str]] = []
+
+        def fake_launch(_game: Any, _name: str, command: list[str], _log: str) -> tuple[str, list[dict[str, Any]]]:
+            seen_args.append(json.loads(command[command.index("-c") + 2]))
+            return DONE, []
+
+        with (
+            mock.patch.object(vp, "launch", side_effect=fake_launch),
+            mock.patch.object(vp, "_collect_walk", return_value=([], [], {})),
+        ):
+            vp.play_walk(self.game)
+        self.assertEqual(len(seen_args), 1)
+        self.assertIn("-RenderOffscreen", seen_args[0])
+        self.assertIn("-MurimNoCursorWarp", seen_args[0])
+        self.assertIn("-nosplash", seen_args[0])
 
 
 if __name__ == "__main__":

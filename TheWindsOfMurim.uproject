@@ -27,7 +27,10 @@
 		},
 		{
 			"Name": "DataValidation",
-			"Enabled": true
+			"Enabled": true,
+			"TargetAllowList": [
+				"Editor"
+			]
 		},
 		{
 			"Name": "EnhancedInput",
@@ -43,7 +46,10 @@
 		},
 		{
 			"Name": "PythonScriptPlugin",
-			"Enabled": true
+			"Enabled": true,
+			"TargetAllowList": [
+				"Editor"
+			]
 		},
 		{
 			"Name": "WindowsDeviceProfileSelector",
@@ -853,7 +859,10 @@
 		},
 		{
 			"Name": "ChaosNiagara",
-			"Enabled": false
+			"Enabled": true,
+			"TargetAllowList": [
+				"Editor"
+			]
 		},
 		{
 			"Name": "ChaosUserDataPT",
