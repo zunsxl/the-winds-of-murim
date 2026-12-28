@@ -58,7 +58,8 @@ private:
 
 	FPart Face;
 	FPart Knees[2] = {{10.0, 0.0}, {10.0, 0.0}}; // The quickest of them, and only the hips can take one back
-	FPart Hands[2];
+	FPart Hands[2] = {{9.0, 60.0},
+	                  {9.0, 60.0}}; // Low arms come forward faster. Any more and a steep bank looks like a wall
 	FWay HipsCm;
 	FWay TrunkDeg;
 	FWay ArmsDeg[2];

@@ -1,6 +1,6 @@
 # Hua Yan's run · rework of 28 December 2026
 
-**In review. The last art verdict is Reject, and no reviewer has seen the repairs since** · Built from the [running study](../../proposals/hua-yan-running.md) · Editor build, not a package · The owner has not judged her movement yet
+**Continued the same evening by the [reference match](reference-match.md), which watched the lead reference, changed the arms, hair and corners and closed the seventh code reading below** · The last art verdict of this record is Reject · Built from the [running study](../../proposals/hua-yan-running.md) · Editor build, not a package · The owner has not judged her movement yet
 
 ## Comparison chosen before the review
 
@@ -81,7 +81,7 @@ Six separate code readings went over the pose, steering and clip tools. The last
 
 ## Seventh code reading
 
-Done on 28 December 2026 by a separate Claude Opus 5.6 worker at high effort, on this branch merged with `main` at `8a083140a`. It read the code and ran nothing in the engine. The figures for the first two findings come from a small script that repeats the wall and stop rules at one flat wall. **Verdict: changes needed. None of the findings is fixed yet.**
+Done on 28 December 2026 by a separate Claude Opus 5.6 worker at high effort, on this branch merged with `main` at `8a083140a`. It read the code and ran nothing in the engine. The figures for the first two findings come from a small script that repeats the wall and stop rules at one flat wall. **Verdict: changes needed.** All seven were repaired the same evening, see the [reference match](reference-match.md#faults-closed).
 
 | Finding | Where | Suggested repair |
 |---|---|---|

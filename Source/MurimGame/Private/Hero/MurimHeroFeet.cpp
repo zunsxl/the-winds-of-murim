@@ -94,7 +94,7 @@ constexpr double GTipsSec = 0.33;
 constexpr double GPeelsShare = 0.22; // Of such a step, while the heel comes up over the toes
 constexpr double GClosingSec = 0.30; // Most a step at rest takes
 constexpr double GClosingCmPerSec = 240.0;
-constexpr double GCatchShare = 0.65; // Of the time the clip gives the foot on the ground
+constexpr double GCatchShare = 0.65;          // Of the time the clip gives the foot on the ground
 constexpr double GCarriesHerCmPerSec = 150.0; // Slower than this no stride of hers has both feet in the air
 constexpr double GDropsCmPerSec = 100.0;
 constexpr double GLeastDropSec = 0.05;
@@ -1168,6 +1168,18 @@ bool FMurimHeroFeet::CrossOver(FFoot& Foot, const FMurimHeroFeetInput& Input, co
 	return true;
 }
 
+/** Without a place to land the ground found there counts. The aim is at her own level, and past a rim she sinks. */
+FVector FMurimHeroFeet::PlaceFor(const FFoot& Foot, const FMurimHeroFeetInput& Input,
+                                 const FMurimHeroFootPlan& Plan) const
+{
+	if (Foot.bHasPlace)
+	{
+		return Foot.Goal.LandCm;
+	}
+	const FVector Aim = AimFor(Input, Plan, Foot.Goal.Normal);
+	return Foot.Known.bFound && FVector::Dist2D(Aim, Foot.KnownAimCm) < GReaimCm ? Foot.Known.AtCm : Aim;
+}
+
 /** With neither foot on the ground nothing carries her. The lower one then goes straight down from where it is. */
 void FMurimHeroFeet::CatchHer(FFoot& Foot, const FMurimHeroFeetInput& Input, const FMurimHeroFootPlan& Plan) const
 {
@@ -1184,7 +1196,7 @@ void FMurimHeroFeet::CatchHer(FFoot& Foot, const FMurimHeroFeetInput& Input, con
 	{
 		return;
 	}
-	const FVector Place = Foot.bHasPlace ? Foot.Goal.LandCm : AimFor(Input, Plan, Foot.Goal.Normal);
+	const FVector Place = PlaceFor(Foot, Input, Plan);
 	const double Far = FVector::Dist2D(Foot.Goal.Print.BallCm, Place);
 	const double Down = Foot.Goal.Print.BallCm.Z + Height - Place.Z;
 	const double DropSec = FMath::Max3(GLeastDropSec, Down / GDropsCmPerSec, Far / GClosingCmPerSec);

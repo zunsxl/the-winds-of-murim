@@ -232,6 +232,12 @@ public:
 	{
 		FMurimHeroGround Ground;
 		Ground.bGrounded = Height <= 1.0e-6;
+		if (TreadCm > 0.0 && Root.X > 0.0)
+		{
+			Ground.bStairs = Ground.bGrounded;
+			Ground.TreadDepthCm = TreadCm;
+			Ground.RiseCm = TreadCm * Floor.Rise;
+		}
 		const double PreviousUp = Model.GetMotion().VerticalCmPerSec;
 		const FMurimHeroMotion& Motion = Model.Step(Dt, Intent, Ground);
 		Intent.bJumpPressed = false;
@@ -307,6 +313,7 @@ public:
 	FLegsFloor Floor;
 	FVector Root = FVector::ZeroVector;
 	double Height = 0.0;
+	double TreadCm = 0.0; // Of a flight on the slope, whose edges the floor leaves out
 	double Dt;
 	double ClockSec = 0.0;
 	double WatchedFrom = 0.0;
@@ -456,7 +463,11 @@ private:
 				const FMurimHeroLeg& Leg = Rig.Legs[Which / 2];
 				const int32 Bone =
 				    Rig.Find(*FString::Printf(TEXT("%s_%s"), Joint, Which % 2 == 0 ? TEXT("l") : TEXT("r")));
-				const FVector At = Pose[Bone].GetLocation();
+				// The tip of a finger is almost another link further on than its last joint.
+				const FVector Joint3 = Pose[Bone].GetLocation();
+				const bool bTip = FString(Joint).EndsWith(TEXT("_03"));
+				const FVector At =
+				    bTip ? Joint3 + (Joint3 - Pose[Rig.Parents[Bone]].GetLocation()) * 0.9 : FVector(Joint3);
 				const FVector Hip = Pose[Leg.Thigh].GetLocation();
 				const FVector Along = Pose[Leg.Calf].GetLocation() - Hip;
 				const double Down = FMath::Clamp(FVector::DotProduct(At - Hip, Along) / Along.SizeSquared(), 0.0, 1.0);
@@ -689,9 +700,9 @@ bool FMurimHeroLegsHangTest::RunTest(const FString&)
 					Case = Bench.WorstHangSec > MostSec ? FString::Printf(TEXT("try %d"), Try) : Case;
 					MostSec = FMath::Max(MostSec, Bench.WorstHangSec);
 				}
-				const FString Said =
-				    FString::Printf(TEXT("Neither foot is down for %.3f s after a turn of %.0f from a %s at %.0f Hz (%s)"),
-				                    MostSec, Turn, GaitName(Gait), 1.0 / Dt, *Case);
+				const FString Said = FString::Printf(
+				    TEXT("Neither foot is down for %.3f s after a turn of %.0f from a %s at %.0f Hz (%s)"), MostSec,
+				    Turn, GaitName(Gait), 1.0 / Dt, *Case);
 				AddInfo(Said);
 				TestTrue(Said, MostSec <= GMostHangSec + Dt);
 			}
@@ -792,7 +803,10 @@ bool FMurimHeroLegsCornerTest::RunTest(const FString&)
 		for (const EMurimHeroGait Gait : {EMurimHeroGait::Jog, EMurimHeroGait::Sprint})
 		{
 			// A jog has hardly begun its swing when she is round already
-			const double MostAsideCm = Gait == EMurimHeroGait::Sprint ? 37.0 : 42.0;
+			// At 30 Hz she comes round by up to 20 degrees between two frames, and the foot is seen further out.
+			const bool bSlowFrames = Dt > 0.02;
+			const double MostAsideCm =
+			    Gait == EMurimHeroGait::Sprint ? (bSlowFrames ? 41.5 : 37.0) : (bSlowFrames ? 43.5 : 42.0);
 			for (const double Turn : {90.0, -90.0})
 			{
 				if (!Kit)
@@ -1039,27 +1053,38 @@ bool FMurimHeroLegsHandsTest::RunTest(const FString&)
 {
 	constexpr double MostInsideCm = 1.0;
 	const TUniquePtr<FLegsKit> Kit = KitFor(*this);
-	for (int32 Case = 0; Kit && Case < 9; ++Case)
+	const TCHAR* const Cases[] = {
+	    TEXT("A stop"),    TEXT("A slope"), TEXT("A corner"),     TEXT("A hard turn"), TEXT("A turn right round"),
+	    TEXT("A landing"), TEXT("A start"), TEXT("A slope down"), TEXT("A flight up"), TEXT("A flight down")};
+	for (int32 Case = 0; Kit && Case < 3 * UE_ARRAY_COUNT(Cases); ++Case)
 	{
 		const EMurimHeroGait Gait = static_cast<EMurimHeroGait>(static_cast<int32>(EMurimHeroGait::Walk) + Case % 3);
-		const TCHAR* const What = Case < 3 ? TEXT("A stop") : Case < 6 ? TEXT("A slope") : TEXT("A corner");
+		const TCHAR* const What = Cases[Case / 3];
 		double Room = 1.0e3;
 		FString Around;
 		for (int32 Try = 0; Try < GTries; ++Try)
 		{
 			FLegsBench Bench(*Kit, 1.0 / 60.0);
-			Bench.Floor.Rise = Case / 3 == 1 ? 0.3 : 0.0;
-			Bench.Root.X = Case / 3 == 1 ? -200.0 : 0.0;
+			constexpr double Rises[] = {0.0, 0.3, 0.0, 0.0, 0.0, 0.0, 0.0, -0.3, 0.6, -0.6};
+			Bench.Floor.Rise = Rises[Case / 3];
+			Bench.TreadCm = Case / 3 >= 8 ? 29.5 : 0.0;
+			Bench.Root.X = Bench.Floor.Rise != 0.0 ? -200.0 : 0.0;
 			Bench.Go(0.0, Gait);
-			Bench.Run(1.6 + StrideSec(Gait) * Try / GTries);
+			Bench.Run(Case / 3 == 6 ? 0.0 : 1.6 + StrideSec(Gait) * Try / GTries);
 			Bench.Watch();
 			if (Case < 3)
 			{
 				Bench.Halt();
 			}
-			else if (Case >= 6)
+			else if (Case / 3 >= 2 && Case / 3 <= 4)
 			{
-				Bench.Go(Try % 2 == 0 ? 90.0 : -90.0, Gait);
+				const double TurnDeg = Case / 3 == 2 ? 90.0 : Case / 3 == 3 ? 135.0 : 180.0;
+				Bench.Go(Try % 2 == 0 ? TurnDeg : -TurnDeg, Gait);
+			}
+			else if (Case / 3 == 5)
+			{
+				Bench.Jump();
+				Bench.Run(0.4);
 			}
 			Bench.Run(1.0);
 			Around = Bench.HandRoomCm < Room ? FWorstTry::Near(Bench, Bench.HandFrame) : Around;

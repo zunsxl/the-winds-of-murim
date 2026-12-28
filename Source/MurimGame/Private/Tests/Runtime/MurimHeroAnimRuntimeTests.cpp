@@ -49,9 +49,11 @@ constexpr double GStepClearCm = 2.0;      // A sole this far off the floor has b
 constexpr double GSlabCm = 60.0;
 constexpr double GSoleToBallCm = 12.0;
 constexpr double GHairInsideCm = 2.0; // The strands reach 3 to 4 cm around a joint, so this still shows no skin through
-// Off the line of her back. Much more, and heavy hair flies level. Only a reversal at a sprint sweeps it out further.
-constexpr double GMaxHairSwingDeg = 30.0;
-constexpr double GMaxHairSwingReversingDeg = 35.0;
+// Off the line of her back, which leans some 20 degrees itself. In the lead reference her hair streams almost level
+// just after a turn. Measured here are 28 at a sprint, 34 in a jump and 54 in a reversal. Much more, and heavy hair
+// flies up.
+constexpr double GMaxHairSwingDeg = 38.0;
+constexpr double GMaxHairSwingReversingDeg = 57.0;
 constexpr double GMaxHipsOffDeg = 60.0; // Between the drawn hips and the way the movement model faces, even in a pivot
 constexpr double GMaxJointDegPerSec = 3300.0; // Half as much again as the fastest joint in the clips themselves
 
@@ -4182,6 +4184,7 @@ bool FMurimHeroAnimHairTest::RunTest(const FString&)
 		TestTrue(TEXT("Hair keeps its length") + At, WorstLength < 0.01);
 		AddInfo(FString::Printf(TEXT("Hair%s: neighbouring strands move %.1f cm apart at most"), *At, WorstSpread));
 		TestTrue(TEXT("Hair stays one mass") + At, WorstSpread < 5.0);
+		TestTrue(TEXT("Hair streams behind her at a sprint") + At, RunningDeg > 22.0);
 		TestTrue(TEXT("Hair moves, and stays heavy") + At,
 		         WorstSway > 2.0 && FMath::Max(RunningDeg, WorstSwingDeg) < GMaxHairSwingDeg);
 		TestTrue(TEXT("Hair never whips") + At, WorstSpeed < 400.0);
@@ -5357,6 +5360,48 @@ void CheckLeanWithPace(FAutomationTestBase& Test)
 	}
 }
 
+/** Out of a sharp corner at a run she leans forward for about 0.35 s more. A bend or a walk adds nothing. */
+void CheckLeanOutOfCorner(FAutomationTestBase& Test)
+{
+	struct FTurnRow
+	{
+		const FGaitRow& Gait;
+		double TurnDeg;
+		double MostDeg;
+	};
+	for (const FTurnRow& Row : {FTurnRow{GGaits[1], 90.0, 6.5}, FTurnRow{GGaits[2], -90.0, 3.5},
+	                            FTurnRow{GGaits[2], 45.0, 0.0}, FTurnRow{GGaits[0], 90.0, 0.0}})
+	{
+		for (const double Dt : GTimeSteps)
+		{
+			FLeanBench Lean;
+			Lean.Bench.Go(0.0, Row.Gait.bSprint, Row.Gait.bWalk);
+			Lean.Run(2.0, Dt);
+			Lean.Bench.Go(Row.TurnDeg, Row.Gait.bSprint, Row.Gait.bWalk);
+			double Peak = 0.0;
+			double Least = 0.0;
+			double HalfSec = 0.0; // For how long it is more than half there
+			for (int32 Frame = 1; Frame <= FMath::RoundToInt32(1.0 / Dt); ++Frame)
+			{
+				Lean.Step(Dt);
+				Peak = FMath::Max(Peak, Lean.Now.ForwardDeg);
+				Least = FMath::Min(Least, Lean.Now.ForwardDeg);
+				HalfSec += Lean.Now.ForwardDeg > 0.5 * Row.MostDeg ? Dt : 0.0;
+			}
+			const FString What =
+			    FString::Printf(TEXT("%s, %.0f degrees round at %.0f fps: %.2f degrees forward, %.2f s"), Row.Gait.Name,
+			                    Row.TurnDeg, 1.0 / Dt, Peak, HalfSec);
+			Test.AddInfo(What);
+			Test.TestTrue(What, Row.MostDeg > 0.0
+			                        ? FMath::IsNearlyEqual(Peak, Row.MostDeg, 0.5) && HalfSec > 0.25 && HalfSec < 0.45
+			                        : FMath::Abs(Peak) < 1.0e-6);
+			Test.TestTrue(What + TEXT(", never back"), Least > -0.05);
+			Test.TestTrue(What + TEXT(", over within a second"), FMath::Abs(Lean.Now.ForwardDeg) < 0.05);
+			Test.TestTrue(What + TEXT(", no pop"), Lean.WorstJumpDeg < GMostLeanJumpDeg);
+		}
+	}
+}
+
 /** Whatever the player does next, the lean goes over into it. */
 void CheckLeanInterrupted(FAutomationTestBase& Test)
 {
@@ -5522,6 +5567,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroAnimLeanPaceTest, "Murim.Runtime.Hero
 bool FMurimHeroAnimLeanPaceTest::RunTest(const FString&)
 {
 	CheckLeanWithPace(*this);
+	CheckLeanOutOfCorner(*this);
 	CheckLeanInterrupted(*this);
 	CheckNoLeanElsewhere(*this);
 	CheckTeleportFromTurn(*this);
@@ -6283,6 +6329,172 @@ void CheckReversals(FAutomationTestBase& Test, USkeletalMesh* Mesh, FAssetBench&
 	CheckJogCorners(Test, Bench, Rig.Pelvis);
 }
 
+/** The same rise out of a corner at 30 and at 60 fps. The top of it is flat, so the time of the peak says little. */
+void CheckCornerAtBothRates(FAutomationTestBase& Test, const TCHAR* Gait, TConstArrayView<double> LookSec,
+                            const TArray<double> (&Seen)[2], const double (&RisenSec)[2])
+{
+	constexpr double MostApartDeg = 3.5;   // Measured 2.7, at a sprint after 0.10 and 0.15 s
+	constexpr double MostApartSec = 0.025; // Measured 0.019. A frame at 30 fps is longer
+	const int32 Looks = LookSec.Num();
+	if (!Test.TestTrue(FString(Gait) + TEXT(" corner: seen at every time"),
+	                   Seen[0].Num() == Looks && Seen[1].Num() == Looks))
+	{
+		return;
+	}
+	for (int32 Index = 0; Index < Looks; ++Index)
+	{
+		const FString What =
+		    FString::Printf(TEXT("%s corner after %.2f s: hair %.1f degrees off at 30 fps, %.1f at 60"), Gait,
+		                    LookSec[Index], Seen[0][Index], Seen[1][Index]);
+		Test.AddInfo(What);
+		Test.TestTrue(What, FMath::Abs(Seen[0][Index] - Seen[1][Index]) < MostApartDeg);
+	}
+	const FString Rises = FString::Printf(TEXT("%s corner: hair passes 35 degrees after %.3f s at 30 fps, %.3f at 60"),
+	                                      Gait, RisenSec[0], RisenSec[1]);
+	Test.AddInfo(Rises);
+	Test.TestTrue(Rises,
+	              FMath::Abs(RisenSec[0] - RisenSec[1]) < MostApartSec && RisenSec[0] > 0.0 && RisenSec[1] > 0.0);
+}
+
+/** Her hair with her own clips and arms: it streams, waves with the stride and flies out of a corner, clear of her. */
+void CheckHairOnMesh(FAutomationTestBase& Test, USkeletalMesh* Mesh)
+{
+	const FMurimHeroRig Rig = FAssetBench::RigOf(*Mesh);
+	const int32 Tip = Rig.Find(TEXT("hair_back_06"));
+	const FVector Right = MurimHeroMath::YawQuat(Rig.ForwardYawDeg).GetRightVector();
+	FAssetBench Bench(Mesh);
+	Bench.AddBox(FVector::ZeroVector, FVector(20000.0, 20000.0, 50.0));
+	const double LookSec[] = {0.1, 0.15, 0.2, 0.25, 0.3}; // Since she was asked to turn
+	constexpr double RisesToDeg = 35.0;
+	for (const bool bSprint : {false, true})
+	{
+		TArray<double> Seen[2]; // The angle at each of these times, at 30 and at 60 fps
+		double RisenSec[2] = {};
+		for (const double Dt : {1.0 / 30.0, 1.0 / 60.0})
+		{
+			const int32 Rate = Dt > 0.02 ? 0 : 1;
+			double LastDeg = 0.0;
+			Bench.ResetRun();
+			FHairLog Body(Rig);
+			FLockLog Locks(Rig);
+			FMurimHeroIntent Intent;
+			Intent.bSprint = bSprint;
+			double Sum = 0.0;
+			int32 Count = 0;
+			double Leftmost = UE_BIG_NUMBER;
+			double Rightmost = -UE_BIG_NUMBER;
+			double Peak = 0.0;
+			double HighSec = 0.0; // Until it is back within 5 degrees of the straight run
+			for (int32 Frame = 0; Frame * Dt < 4.2; ++Frame)
+			{
+				const double Sec = Frame * Dt - 2.2; // Since the corner. A second later she stops
+				Intent.MoveDir = Sec < -1.0e-6 ? FMurimVec2{1.0, 0.0} : FMurimVec2{0.0, Sec < 1.0 ? 1.0 : 0.0};
+				Bench.Step(Intent, Dt);
+				const TArray<FTransform>& Pose = Bench.Mesh->GetComponentSpaceTransforms();
+				Body.Add(Pose);
+				Locks.Add(Pose, FString::Printf(TEXT("%.2f s after the corner"), Sec), Frame > 0 ? Dt : 0.0);
+				const double Deg = SwingDeg(Rig, Pose);
+				if (Sec > -1.4 && Sec < -1.0e-6)
+				{
+					Sum += Deg;
+					++Count;
+					const double Side = FVector::DotProduct(Pose[Tip].GetLocation(), Right);
+					Leftmost = FMath::Min(Leftmost, Side);
+					Rightmost = FMath::Max(Rightmost, Side);
+				}
+				else if (Sec > -1.0e-6 && Sec < 0.9)
+				{
+					// This frame shows her a whole frame after its start, and between two frames the angle goes evenly.
+					const auto Passed = [&](double At) { return Sec < At + 1.0e-6 && Sec + Dt >= At + 1.0e-6; };
+					for (const double At : LookSec)
+					{
+						if (Passed(At))
+						{
+							Seen[Rate].Add(FMath::Lerp(LastDeg, Deg, (At - Sec) / Dt));
+						}
+					}
+					if (RisenSec[Rate] == 0.0 && Deg >= RisesToDeg)
+					{
+						RisenSec[Rate] = Sec + Dt * FMath::Clamp((RisesToDeg - LastDeg) / (Deg - LastDeg), 0.0, 1.0);
+					}
+					Peak = FMath::Max(Peak, Deg);
+					HighSec = Deg > Sum / Count + 5.0 ? Sec : HighSec;
+				}
+				LastDeg = Deg;
+			}
+			const FString What = FString::Printf(TEXT("%s with her own arms at %.0f fps"),
+			                                     bSprint ? TEXT("Sprint") : TEXT("Jog"), 1.0 / Dt);
+			const double Steady = Sum / Count;
+			const double Wave = Rightmost - Leftmost;
+			Test.AddInfo(FString::Printf(TEXT("%s: hair %.1f degrees off her back, ends wave %.1f cm, %.1f degrees "
+			                                  "at most after a corner, back after %.2f s"),
+			                             *What, Steady, Wave, Peak, HighSec));
+			Test.TestTrue(What + TEXT(": it streams"),
+			              Steady > (bSprint ? 24.0 : 19.0) && Steady < (bSprint ? 32.0 : 26.0));
+			Test.TestTrue(What + TEXT(": it waves with the stride"),
+			              Wave > (bSprint ? 16.0 : 9.0) && Wave < (bSprint ? 28.0 : 19.0));
+			Test.TestTrue(What + TEXT(": it flies out of a corner"), Peak > 38.0 && Peak < 52.0);
+			Test.TestTrue(What + TEXT(": and comes down again"), HighSec < 0.5);
+			CheckHair(Test, Body, What);
+			CheckLocks(Test, Locks, What, 0);
+		}
+		CheckCornerAtBothRates(Test, bSprint ? TEXT("Sprint") : TEXT("Jog"), LookSec, Seen, RisenSec);
+	}
+}
+
+/** The first link beside her face is short. Turning back again and again must not flip it over from one frame to the
+ * next. */
+void CheckFaceLocks(FAutomationTestBase& Test, USkeletalMesh* Mesh)
+{
+	constexpr double Dt = 1.0 / 30.0;
+	const FMurimHeroRig Rig = FAssetBench::RigOf(*Mesh);
+	FAssetBench Bench(Mesh);
+	Bench.AddBox(FVector::ZeroVector, FVector(90000.0, 90000.0, 50.0));
+	Bench.ResetRun();
+	const int32 Links[2] = {Rig.Find(TEXT("hair_sidel_01")), Rig.Find(TEXT("hair_sider_01"))};
+	FQuat Last[2] = {FQuat::Identity, FQuat::Identity};
+	FVector LastStep[2] = {FVector::ZeroVector, FVector::ZeroVector};
+	FRandomStream Dice(11);
+	FMurimHeroIntent Intent;
+	Intent.MoveDir = FMurimVec2{1.0, 0.0};
+	double LeftSec = 0.5;
+	double Yaw = 0.0;
+	double WorstDeg = 0.0;
+	double WorstSec = 0.0;
+	for (int32 Frame = 0; Frame * Dt < 24.0; ++Frame)
+	{
+		LeftSec -= Dt;
+		if (LeftSec <= 0.0)
+		{
+			const double Kind = Dice.FRand();
+			LeftSec = Dice.FRandRange(0.12, 0.9);
+			Yaw += Kind < 0.45 ? 180.0 : Dice.FRandRange(-135.0, 135.0);
+			Intent.bSprint = Dice.FRand() < 0.5;
+			const FVector Way = MurimHeroMath::YawQuat(Yaw).GetForwardVector();
+			Intent.MoveDir = Kind > 0.9 ? FMurimVec2{0.0, 0.0} : FMurimVec2{Way.X, Way.Y};
+		}
+		Bench.Step(Intent, Dt);
+		const TArray<FTransform>& Pose = Bench.Mesh->GetComponentSpaceTransforms();
+		for (int32 Side = 0; Side < 2; ++Side)
+		{
+			const FQuat Now = Pose[Rig.Parents[Links[Side]]].GetRotation().Inverse() * Pose[Links[Side]].GetRotation();
+			FQuat Turn = Now * Last[Side].Inverse();
+			Turn.EnforceShortestArcWith(FQuat::Identity);
+			const FVector Step = Turn.ToRotationVector() * FMath::RadiansToDegrees(1.0);
+			const double Jump = Frame > 2 ? 0.5 * FVector::Dist(Step, LastStep[Side]) : 0.0;
+			WorstSec = Jump > WorstDeg ? Frame * Dt : WorstSec;
+			WorstDeg = FMath::Max(WorstDeg, Jump);
+			Last[Side] = Now;
+			LastStep[Side] = Step;
+		}
+	}
+	const FString Said = FString::Printf(TEXT("Turning back at random at 30 fps: a lock beside her face jumps %.1f "
+	                                          "degrees at most, at %.2f s"),
+	                                     WorstDeg, WorstSec);
+	Test.AddInfo(Said);
+	Test.TestTrue(Said, WorstDeg < 12.0);
+}
+
 /** Check the director in isolation. Give it the clip windows and supply the standing foot ourselves. */
 void CheckJogDirector(FAutomationTestBase& Test)
 {
@@ -7029,6 +7241,8 @@ bool FMurimHeroAnimAssetsTest::RunTest(const FString& Parameters)
 		CheckReversals(*this, Mesh, ReversalBench);
 	}
 	CheckLeanOnMesh(*this, *Mesh);
+	CheckHairOnMesh(*this, Mesh);
+	CheckFaceLocks(*this, Mesh);
 	CheckFlightStarts(*this, Mesh);
 	CheckStopsAndReversals(*this, Mesh);
 	FMurimHeroClipSet Data;

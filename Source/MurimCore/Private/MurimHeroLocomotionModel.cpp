@@ -40,9 +40,11 @@ constexpr double WallAimDeg = 10.0;     // First she turns to face it
 constexpr double WallKeepDeg = 25.0;    // Standing there she lets the key point this far aside before she moves again
 constexpr double WallTurnMaxDeg = 80.0; // In the middle of a run she stops before she has come round
 constexpr double WallTurnSpeed = 40.0;  // and then turns all but on the spot
-constexpr double RubsShare = 0.85;      // Above this it is a bump and no wall
-constexpr double RubsAfterSec = 0.05;   // So is anything shorter
-constexpr double RubPerSec = 5.0;       // Of the whole speed. Her steps grow shorter within one and not at once
+constexpr double NoWallCm = 9.0e5;
+constexpr double WallBesideMinDeg = 60.0; // Running along a wall she stops as well, and does not turn into it at speed
+constexpr double RubsShare = 0.85;        // Above this it is a bump and no wall
+constexpr double RubsAfterSec = 0.05;     // So is anything shorter
+constexpr double RubPerSec = 5.0;         // Of the whole speed. Her steps grow shorter within one and not at once
 constexpr double MostHurry = 1.15; // Where the wall ends she is at full speed at once, and her steps are still short
 constexpr double MostShare = 1.05; // Of the wanted ground in one step. More is a push and no step
 constexpr double AirTurnDegPerSec = 540.0;
@@ -206,9 +208,14 @@ double FMurimHeroLocomotionModel::StopSeconds(double Speed) const
 
 double FMurimHeroLocomotionModel::TurnRate(double Speed) const
 {
+	const double AtRest = FMath::Max(RestTurnDegPerSec, Config.WalkTurnDegPerSec);
+	// Only a walk comes round in slow steps. Setting off at a run she passes walking speed and does not wait there.
+	const bool bRuns = WantedGait == EMurimHeroGait::Jog || WantedGait == EMurimHeroGait::Sprint;
+	const double AtAWalk =
+	    bRuns ? MurimCoreMath::Lerp(AtRest, Config.JogTurnDegPerSec, Config.WalkSpeedCmPerSec / Config.JogSpeedCmPerSec)
+	          : Config.WalkTurnDegPerSec;
 	const FSpeedCurve Curve{{0.0, Config.WalkSpeedCmPerSec, Config.JogSpeedCmPerSec, Config.SprintSpeedCmPerSec},
-	                        {FMath::Max(RestTurnDegPerSec, Config.WalkTurnDegPerSec), Config.WalkTurnDegPerSec,
-	                         Config.JogTurnDegPerSec, Config.SprintTurnDegPerSec}};
+	                        {AtRest, AtAWalk, Config.JogTurnDegPerSec, Config.SprintTurnDegPerSec}};
 	return Curve.At(Speed);
 }
 
@@ -239,7 +246,7 @@ double FMurimHeroLocomotionModel::StrideForDistance(double DistanceCm, double Sp
 // --- One step ------------------------------------------------------------------------------------------------------
 
 const FMurimHeroMotion& FMurimHeroLocomotionModel::Step(double DeltaSeconds, const FMurimHeroIntent& Intent,
-                                                        const FMurimHeroGround& Ground)
+                                                        const FMurimHeroGround& Ground, double GoesOnCm)
 {
 	StepVelocity = StepTravelCm = FMurimVec2{};
 	StepStride = 0.0;
@@ -251,7 +258,10 @@ const FMurimHeroMotion& FMurimHeroLocomotionModel::Step(double DeltaSeconds, con
 	const double StepSec = FMath::Min(DeltaSeconds, MaxStepSec);
 	ReadIntent(Intent);
 	ReadContact(Ground.bGrounded);
+	const bool bKnown = GoesOnCm >= 0.0;
+	StopRoomCm = bKnown ? FMath::Max(0.0, GoesOnCm - WallGapCm) : NoWallCm;
 	ReadWall(Ground.WallAheadCm, StepSec);
+	StopRoomCm = bKnown ? StopRoomCm : RoomCm;
 	ReadStairs(Ground, StepSec);
 	TryJump(StepSec);
 	if (Drive == EDrive::Air)
@@ -319,38 +329,94 @@ void FMurimHeroLocomotionModel::ReadContact(bool bGrounded)
 	}
 }
 
+/** The way an ordinary stop takes, begun one step from now. */
+double FMurimHeroLocomotionModel::StoppingCm(double DeltaSeconds) const
+{
+	const double Next = FMath::Max(SpeedCmPerSec, Ramp.SpeedAt(Ramp.ElapsedSec + DeltaSeconds));
+	return Next * (0.5 * StopSeconds(Next) + DeltaSeconds);
+}
+
+/**
+ * Too near to come round to it at speed. The room counts straight to the wall, however little she nears it so far. A
+ * stop that has begun for it goes on to its end. So does a turn: she decides once, or the length of a step would.
+ */
+bool FMurimHeroLocomotionModel::StopsBesideWall(double OffDeg)
+{
+	const bool bBeside =
+	    bWantsMove && OffDeg > WallBesideMinDeg && OffDeg < Config.PivotMinAngleDeg && RoomCm < NoWallCm;
+	bTurnsIn &= bBeside && Drive == EDrive::Steady;
+	if (Drive == EDrive::Stop)
+	{
+		return bBeside && bAtWall && RoomCm < BesideCm;
+	}
+	const bool bRuns = SpeedCmPerSec > 2.0 * WallTurnSpeed && (Drive == EDrive::Start || Drive == EDrive::Steady);
+	if (!bBeside || !bRuns || bTurnsIn)
+	{
+		return false;
+	}
+	BesideCm = FMath::Max(WallRoomCm, 0.5 * SpeedCmPerSec * StopSeconds(SpeedCmPerSec));
+	bTurnsIn = Drive == EDrive::Steady && RoomCm >= BesideCm;
+	return RoomCm < BesideCm;
+}
+
+/** How far from the key she still faces or goes, whichever is more. */
+double FMurimHeroLocomotionModel::OffKeyDeg() const
+{
+	return FMath::Max(FMath::Abs(MurimCoreMath::ShortestAngleDeltaDeg(FacingYawDeg, WantedYawDeg)),
+	                  FMath::Abs(MurimCoreMath::ShortestAngleDeltaDeg(TravelYawDeg, WantedYawDeg)));
+}
+
+/** With less room than this she stops for the wall, or stays there. */
+double FMurimHeroLocomotionModel::NeedsCm(double NearCm, bool bCameRound, double DeltaSeconds) const
+{
+	if (bAtWall)
+	{
+		// The stop itself goes on to its end unless the wall gets further away, which only another key can do.
+		const double Leaves = WallLeaveCm + Ramp.DistanceTo(Ramp.DurationSec) - Ramp.DistanceTo(Ramp.ElapsedSec);
+		return Drive == EDrive::Stop ? FMath::Max(Leaves, StoppedAtCm + 1.0) : Leaves;
+	}
+	return SpeedCmPerSec > 0.0 && !bCameRound ? StoppingCm(DeltaSeconds) : NearCm; // Too late one step from now?
+}
+
+/** Pivoting on a foot, or in the air, she cannot stop for it. */
+bool FMurimHeroLocomotionModel::MayStopForWall() const
+{
+	return bWantsMove && Drive != EDrive::Air && (Drive != EDrive::Pivot || Pivot.bDriving);
+}
+
 void FMurimHeroLocomotionModel::ReadWall(double WallAheadCm, double DeltaSeconds)
 {
-	RoomCm = FMath::IsFinite(WallAheadCm) ? FMath::Max(0.0, WallAheadCm - WallGapCm) : 1.0e6;
-	const double OffDeg = FMath::Max(FMath::Abs(MurimCoreMath::ShortestAngleDeltaDeg(FacingYawDeg, WantedYawDeg)),
-	                                 FMath::Abs(MurimCoreMath::ShortestAngleDeltaDeg(TravelYawDeg, WantedYawDeg)));
+	RoomCm = FMath::IsFinite(WallAheadCm) ? FMath::Max(0.0, WallAheadCm - WallGapCm) : NoWallCm;
+	const double OffDeg = OffKeyDeg();
 	const bool bAimed = OffDeg <= (bFacesWall ? WallKeepDeg : WallAimDeg);
-	const bool bRuns = Drive == EDrive::Steady && SpeedCmPerSec > 2.0 * WallTurnSpeed && OffDeg < WallTurnMaxDeg;
+	const bool bBeside = StopsBesideWall(OffDeg);
+	const bool bRuns =
+	    bBeside || (Drive == EDrive::Steady && SpeedCmPerSec > 2.0 * WallTurnSpeed && OffDeg < WallTurnMaxDeg);
 	const bool bStops = Drive == EDrive::Stop && bAtWall;
 	const bool bCameRound = bTurnsAtWall; // On the spot, so she does not set off now that she faces it
-	bTurnsAtWall = !bAimed && RoomCm < WallRoomCm;
-	if (!bWantsMove || Drive == EDrive::Air || (Drive == EDrive::Pivot && !Pivot.bDriving) ||
-	    !(bAimed || bRuns || bStops))
+	bStoodBeside = bBeside || (bStoodBeside && bWantsMove && RoomCm < WallLeaveCm);
+	const double NearCm = bStoodBeside ? WallLeaveCm : WallRoomCm;
+	bTurnsAtWall = !bAimed && RoomCm < NearCm;
+	if (!MayStopForWall() || !(bAimed || bRuns || bStops))
 	{
 		bAtWall = bFacesWall = false;
 		return;
 	}
+	double KeyRoomCm = RoomCm;
 	if (OffDeg < WallTurnMaxDeg)
 	{
-		RoomCm /= MurimCoreMath::LutCosDeg(OffDeg); // Not yet round, she comes nearer to the wall more slowly
+		// Not yet round, she comes nearer to the wall more slowly. In the step before her she comes round a little
+		// more.
+		const double ThenDeg = FMath::Max(0.0, OffDeg - TurnRate(SpeedCmPerSec) * DeltaSeconds);
+		RoomCm /= MurimCoreMath::LutCosDeg(ThenDeg);
+		// A key that points at it aslant makes that too much. All but round, the way she goes leads to the same wall.
+		KeyRoomCm = RoomCm;
+		const double GoesCm = StopRoomCm * MurimCoreMath::LutCosDeg(OffDeg) / MurimCoreMath::LutCosDeg(ThenDeg);
+		RoomCm = OffDeg < WallBesideMinDeg || bTurnsIn ? FMath::Min(RoomCm, GoesCm) : RoomCm;
 	}
-	double Needs = WallRoomCm;
-	if (bAtWall)
-	{
-		Needs = WallLeaveCm + Ramp.DistanceTo(Ramp.DurationSec) - Ramp.DistanceTo(Ramp.ElapsedSec);
-	}
-	else if (SpeedCmPerSec > 0.0 && !bCameRound)
-	{
-		// Is it too late one step from now?
-		const double Next = FMath::Max(SpeedCmPerSec, Ramp.SpeedAt(Ramp.ElapsedSec + DeltaSeconds));
-		Needs = Next * (0.5 * StopSeconds(Next) + DeltaSeconds);
-	}
-	bAtWall = RoomCm < Needs;
+	const bool bWasAtWall = bAtWall;
+	bAtWall = bBeside || RoomCm < NeedsCm(NearCm, bCameRound, DeltaSeconds);
+	StoppedAtCm = bWasAtWall ? StoppedAtCm : KeyRoomCm;
 	bFacesWall = bAtWall && bAimed;
 	if (bAtWall)
 	{
@@ -533,7 +599,7 @@ void FMurimHeroLocomotionModel::BeginStop()
 		return;
 	}
 	Drive = EDrive::Stop;
-	SetRamp(SpeedCmPerSec, 0.0, FMath::Min(StopSeconds(SpeedCmPerSec), 2.0 * RoomCm / SpeedCmPerSec), false);
+	SetRamp(SpeedCmPerSec, 0.0, FMath::Min(StopSeconds(SpeedCmPerSec), 2.0 * StopRoomCm / SpeedCmPerSec), false);
 	PlanSettle();
 }
 

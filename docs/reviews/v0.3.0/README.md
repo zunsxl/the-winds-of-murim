@@ -13,6 +13,8 @@ contact timing and jump release. It leaves the three review rounds and their ope
 The [running rework](running-rework.md) of 28 December 2026 changes how she runs, turns, stops and jumps.
 It had its own two rounds. The second rejected how she met walls. That has been repaired since, but no reviewer
 has seen the repair and the owner has not judged it yet.
+The [reference match](reference-match.md) of the same evening is the first pass that watched and measured the lead reference. It gives
+her long, low arms, streaming hair, quicker corners and open arms in a jump, and repairs the open code findings.
 
 ## What became of the notes
 
