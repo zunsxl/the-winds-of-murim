@@ -4,6 +4,7 @@ from __future__ import annotations
 import numpy as np
 from PIL import Image
 
+from tools.shuangjin.surface.lamps import lamps
 from tools.shuangjin.surface.tex import OUT, Tile, norm01, sat, ss, to8
 
 
@@ -119,4 +120,4 @@ def foam():
     write("Foam", sat(lace), sat(bub), sat(scum))
 
 
-ALL = {"SJ_Macro": macro, "SJ_Streaks": streaks, "SJ_Rain": rain, "SJ_Detail": detail, "SJ_Water": water_n, "SJ_Foam": foam}
+ALL = {"SJ_Macro": macro, "SJ_Streaks": streaks, "SJ_Rain": rain, "SJ_Detail": detail, "SJ_Water": water_n, "SJ_Foam": foam, "SJ_Lamps": lamps}
