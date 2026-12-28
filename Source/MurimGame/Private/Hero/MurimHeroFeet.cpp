@@ -28,7 +28,7 @@ constexpr double GLookOnCm = 8.0;        // A search that has begun goes on for 
 constexpr double GReaimCm = 14.0;        // Choose a new tread when the hero has moved the aim this far
 constexpr double GPivotOnBallDeg = 38.0; // The hips may turn this far over a planted foot before the ball pivots
 constexpr double GWithClipDeg = 5.0;
-constexpr double GWalkPivotsDeg = 16.0; // Sooner at a walk, whose turn goes on over that foot for long
+constexpr double GWalkPivotsDeg = 20.0; // Sooner at a walk, whose turn goes on over that foot for long
 constexpr double GMostTwistDeg = 95.0;  // No hip turns a leg further than this against the way she faces
 constexpr double GDeepestRestCm = 20.0; // Lower than this and she stays on the ledge
 constexpr double GOwnLevelCm = 12.0;
@@ -1145,7 +1145,7 @@ void FMurimHeroFeet::StepAir(FFoot& Foot, const FMurimHeroFeetInput& Input, int3
 	Foot.Goal.Print.YawDeg += YawRate * Input.Dt;
 	// Let go smoothly: travel with the body while the clip takes the leg back. One that stood pushes off from where it
 	// stood, and is not dragged along in the first moment.
-	const double Along = Foot.Goal.LiftCm > 0.5 ? 1.0 : FMath::Square(1.0 - Foot.Goal.Hold);
+	const double Along = Foot.Goal.PushesOff() ? Foot.Goal.PushOffTravel() : 1.0;
 	Foot.Goal.Print.BallCm += FVector(Input.VelocityCmPerSec * (Input.Dt * Along), 0.0);
 	if (Foot.Goal.Hold <= 0.0)
 	{
@@ -1506,8 +1506,11 @@ bool FMurimHeroFeet::WillRunOut(FFoot& Foot, const FMurimHeroFeetInput& Input, i
 	{
 		return false;
 	}
+	// Slack and StaySec come from the last pose. If the new plan already lifts within the grace time,
+	// follow that lift rather than taking an extra step off the last tread.
 	const double LeftSec = FMath::Max(0.0, Slack) / Closing;
-	return LeftSec < GStepLeadSec && Foot.Goal.StaySec > LeftSec + GOutBeforeSec;
+	return LeftSec < GStepLeadSec && Foot.Goal.StaySec > LeftSec + GOutBeforeSec &&
+	       Plans[Side].SecToLift > GOutBeforeSec;
 }
 
 bool FMurimHeroFeet::HasSettled(const FFoot& Foot, const FVector& AimCm) const

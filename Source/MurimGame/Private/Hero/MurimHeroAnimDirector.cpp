@@ -1037,11 +1037,12 @@ bool FMurimHeroAnimDirector::ComesDown(int32 Side, const FClipSpan& Span, double
 		const FMurimHeroFootPlan& Last = Score.Feet[Side];
 		const bool bInAir = !LastStance.bStands[Side] && Span.bPlanted && Source != ESource::Land;
 		const bool bStaysUp = Span.End < 1.0 && (Span.End - Time01) * DurationSec < GShortestStandSec;
-		// As it was about to, if that was soon.
-		const double Sec = Last.bPlant ? 0.0 : FMath::Clamp(Last.SecToStrike, 0.0, GComesDownSec);
+		// A stop begins one frame after the previous plan measured the time to strike.
+		const double Elapsed = Source == ESource::Stop ? StepSec : 0.0;
+		const double Sec = Last.bPlant ? 0.0 : FMath::Clamp(Last.SecToStrike - Elapsed, 0.0, GComesDownSec);
 		DownFrom[Side] = Time01;
 		// The preceding swing can still be several frames short of its strike when she begins to brake.
-		const double Soon = Source == ESource::Stop ? StepSec : GLeastDownSec;
+		const double Soon = Source == ESource::Stop ? 0.0 : GLeastDownSec;
 		DownBy[Side] = bInAir && !bStaysUp && Sec > Soon ? Time01 + Sec / DurationSec : 0.0;
 	}
 	DownBy[Side] = Time01 < DownBy[Side] ? DownBy[Side] : 0.0;

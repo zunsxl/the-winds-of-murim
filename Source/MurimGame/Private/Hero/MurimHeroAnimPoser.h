@@ -89,8 +89,8 @@ private:
 	FQuat FallTurn(int32 Bone, double FacingDeg) const;
 	void LevelHead(FTransform& Head, double YawDeg, double SpeedCmPerSec) const;
 	void PlaceFeet(const FMurimHeroPoseInput& Input);
-	void LimitHipsOnSteps(const FMurimHeroPoseInput& Input, const FMurimHeroPrint (&Wanted)[2],
-	                      const FVector (&Normals)[2]);
+	void LimitHipsForSupport(const FMurimHeroPoseInput& Input, const FMurimHeroPrint (&Wanted)[2],
+	                         const FVector (&Normals)[2]);
 	void MarkFeetDirty();
 	void WriteFinalLocal();
 	/** How far the hips go to stand over her feet, where a rim or a flight keeps those from their usual place. */
@@ -101,6 +101,7 @@ private:
 		return Input.Score.bMayLag && OnLevel(Input) > 0.0;
 	}
 	FVector LagCm(const FMurimHeroPoseInput& Input, const FMurimHeroPrint (&Wanted)[2]) const;
+	void TranslatePelvis(const FVector& Offset);
 	void ShiftHips(const FMurimHeroPoseInput& Input, const FMurimHeroPrint (&Wanted)[2]);
 	double WantedPelvisCm(const FMurimHeroPoseInput& Input, const FMurimHeroPrint (&Wanted)[2],
 	                      const FVector (&Normals)[2]) const;

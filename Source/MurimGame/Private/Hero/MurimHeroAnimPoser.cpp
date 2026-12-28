@@ -37,7 +37,10 @@ constexpr double GGoesDownCm = 1.0; // Under the lowest of their own way they ma
 constexpr double GWalkLeadsMore = 0.35;
 constexpr double GLooksAhead = 0.3; // Of the lead, by the head alone
 constexpr double GMostLagCm = 14.0;
+constexpr double GJogFootTurnDeg = 30.0; // A foot that still points along the approach
+constexpr double GJogLagCm = 2.0;        // A small shift over the foot still pushing off on the outside of the turn
 constexpr double GLagHalfLifeSec = 0.012;
+constexpr double GJogReturnSec = 0.03; // Centre the hips again before the other foot comes down
 constexpr double GShortByCm = 0.3;
 constexpr double GHeelBackDegPerSec = 250.0;
 constexpr double GWalksCmPerSec = 220.0;
@@ -47,6 +50,29 @@ constexpr double GLeastSlopeTilt = 0.0002; // One degree
 constexpr double GSlopeTilt = 0.0024;      // Four degrees
 constexpr double GLevelTilt = 0.0387;      // 16 degrees, as what is missing of an upright normal
 constexpr double GPassingReach = 0.22;     // Of the leg, between the hips and an ankle in the air
+
+bool Jogs(const FMurimHeroPoseInput& Input)
+{
+	return Input.Score.SampleCount > 0 && Input.Score.Samples[0].Clip == EMurimHeroClip::Jog;
+}
+
+/** The torso leads into a corner. The outside foot can still point down the old path as she comes out. */
+bool JoggingTurn(const FMurimHeroPoseInput& Input)
+{
+	if (!Jogs(Input) || Input.Score.bOnTreads)
+	{
+		return false;
+	}
+	for (const FMurimHeroFootGoal& Foot : Input.Goals)
+	{
+		if (Foot.bPlanted &&
+		    FMath::Abs(FRotator::NormalizeAxis(Foot.Print.YawDeg - Input.FacingYawDeg)) > GJogFootTurnDeg)
+		{
+			return true;
+		}
+	}
+	return FMath::Abs(Input.TorsoLeadDeg) > 1.0;
+}
 
 FVector TurnBetween(const FQuat& From, const FQuat& To)
 {
@@ -324,7 +350,9 @@ double FMurimHeroPoser::PelvisAheadCm(const FMurimHeroPoseInput& Input, const FM
 		{
 			Sinks = ForHips[Side].HipsCm;
 			Then.PitchDeg += ForHips[Side].HeelDeg;
-			Then.BallCm -= Moves * FMath::Min(Goal.StaySec, GPelvisAheadSec);
+			// As she rounds a corner the straight-line prediction is only good as far as the heel rise.
+			const double AheadSec = JoggingTurn(Input) ? GHeelAheadSec : GPelvisAheadSec;
+			Then.BallCm -= Moves * FMath::Min(Goal.StaySec, AheadSec);
 		}
 		else // The hips do not come down on a knee that is passing under them
 		{
@@ -372,14 +400,14 @@ FVector FMurimHeroPoser::LagCm(const FMurimHeroPoseInput& Input, const FMurimHer
 		const double Near = FMath::Sqrt(FMath::Max(0.0, Reach * Reach - Tall * Tall));
 		Lag += Off.GetSafeNormal() * FMath::Max(0.0, Off.Size() - Near);
 	}
-	return Lag.GetClampedToMaxSize(GMostLagCm);
+	return Lag.GetClampedToMaxSize(JoggingTurn(Input) ? GJogLagCm : GMostLagCm);
 }
 
 FVector FMurimHeroPoser::WantedShiftCm(const FMurimHeroPoseInput& Input, const FMurimHeroPrint (&Wanted)[2]) const
 {
 	if (!Input.Score.bStanding)
 	{
-		return Turns(Input) ? LagCm(Input, Wanted) * OnLevel(Input) : FVector::ZeroVector;
+		return Turns(Input) || JoggingTurn(Input) ? LagCm(Input, Wanted) * OnLevel(Input) : FVector::ZeroVector;
 	}
 	FVector Off = FVector::ZeroVector;
 	for (int32 Side = 0; Side < 2; ++Side)
@@ -392,21 +420,27 @@ FVector FMurimHeroPoser::WantedShiftCm(const FMurimHeroPoseInput& Input, const F
 	return (Off * Share).GetClampedToMaxSize(GMostShiftCm);
 }
 
+void FMurimHeroPoser::TranslatePelvis(const FVector& Offset)
+{
+	for (int32 Bone = 0; Bone < Rig.Num(); ++Bone)
+	{
+		if (Rig.UnderPelvis[Bone])
+		{
+			Component[Bone].AddToTranslation(Offset);
+		}
+	}
+}
+
 void FMurimHeroPoser::ShiftHips(const FMurimHeroPoseInput& Input, const FMurimHeroPrint (&Wanted)[2])
 {
 	const FVector Want = WantedShiftCm(Input, Wanted);
 	FVector Off = Input.bSnap ? FVector::ZeroVector : ShiftCm - Want;
 	ShiftSpeed = Input.bSnap ? FVector::ZeroVector : ShiftSpeed;
 	const bool bLags = !Input.Score.bStanding && Want.SizeSquared() > ShiftCm.SizeSquared();
-	MurimHeroMath::DecaySpring(Off, ShiftSpeed, bLags ? GLagHalfLifeSec : GShiftHalfLifeSec, Input.Dt);
+	const double ReturnSec = Jogs(Input) ? GJogReturnSec : GShiftHalfLifeSec;
+	MurimHeroMath::DecaySpring(Off, ShiftSpeed, bLags ? GLagHalfLifeSec : ReturnSec, Input.Dt);
 	ShiftCm = Want + Off;
-	for (int32 Bone = 0; Bone < Rig.Num(); ++Bone)
-	{
-		if (Rig.UnderPelvis[Bone])
-		{
-			Component[Bone].AddToTranslation(ShiftCm);
-		}
-	}
+	TranslatePelvis(ShiftCm);
 }
 
 /** How far the hips have to go up or down for this leg to be as long as in the clip, wherever its foot stands. */
@@ -477,14 +511,15 @@ double FMurimHeroPoser::WantedPelvisCm(const FMurimHeroPoseInput& Input, const F
 	return FMath::Clamp(Want, -Deepest, GMaxPelvisRiseCm);
 }
 
-/** A spring may lag behind a change of level. Keep the planted ankle in reach even while the heel is turning. */
-void FMurimHeroPoser::LimitHipsOnSteps(const FMurimHeroPoseInput& Input, const FMurimHeroPrint (&Wanted)[2],
-                                       const FVector (&Normals)[2])
+/** A spring can lag on stairs or in a corner. Keep the planted ankle within reach as the heel rises. */
+void FMurimHeroPoser::LimitHipsForSupport(const FMurimHeroPoseInput& Input, const FMurimHeroPrint (&Wanted)[2],
+                                          const FVector (&Normals)[2])
 {
 	for (int32 Side = 0; Side < 2; ++Side)
 	{
 		const FMurimHeroFootGoal& Goal = Input.Goals[Side];
-		if (!Goal.bPlanted || Goal.Hold < 1.0 || (!Input.Score.bOnTreads && Wanted[Side].BallCm.Z > -GHeelStepCm))
+		const bool bStep = Input.Score.bOnTreads || Wanted[Side].BallCm.Z <= -GHeelStepCm;
+		if (!Goal.bPlanted || Goal.Hold < 1.0 || (!bStep && !JoggingTurn(Input)))
 		{
 			continue;
 		}
@@ -502,7 +537,20 @@ void FMurimHeroPoser::LimitHipsOnSteps(const FMurimHeroPoseInput& Input, const F
 		Mark.PitchDeg += FMath::Clamp(0.0, HeelLean[Side] - Step, HeelLean[Side] + Step);
 		const double Level = Limit(Mark);
 		Mark.PitchDeg = FMath::Max(FMurimHeroLegSolve::MostHeelUpDeg, Wanted[Side].PitchDeg + HeelLean[Side] - Step);
-		PelvisCm = FMath::Min(PelvisCm, FMath::Max3(-GMaxPelvisDropCm, Level, Limit(Mark)));
+		const double High = FMath::Max(Level, Limit(Mark));
+		if (!bStep && PelvisCm > High)
+		{
+			// Shift sideways just far enough to keep the planted ankle within reach.
+			const FVector Ankle = Leg.FootOf(Mark, Normals[Side]).GetLocation();
+			const double Tall = Hip.Z + PelvisCm - Ankle.Z;
+			const double Near = FMath::Sqrt(FMath::Max(0.0, Reach * Reach - Tall * Tall));
+			const FVector Gap(Ankle.X - Hip.X, Ankle.Y - Hip.Y, 0.0);
+			const FVector Lag = Gap.GetSafeNormal() * FMath::Clamp(Gap.Size() - Near, 0.0, GMostLagCm);
+			ShiftCm += Lag;
+			TranslatePelvis(Lag);
+			continue;
+		}
+		PelvisCm = FMath::Min(PelvisCm, FMath::Max(-GMaxPelvisDropCm, High));
 	}
 }
 
@@ -524,9 +572,14 @@ void FMurimHeroPoser::PlaceFeet(const FMurimHeroPoseInput& Input)
 		FMurimHeroPrint Print = Rig.Legs[Side].PrintOf(Component[Rig.Legs[Side].Foot], FVector::UpVector);
 		FVector Ball = Input.ComponentToWorld.InverseTransformPosition(Goal.Print.BallCm);
 		Ball += Input.ComponentToWorld.InverseTransformVectorNoScale(Goal.RollCm) + FVector(0.0, 0.0, Goal.LiftCm);
-		Print.BallCm = FMath::Lerp(Print.BallCm, Ball, Goal.Hold);
+		// StepAir lets a planted foot rise before it follows the body. Ease the clip's horizontal pull the same way.
+		const bool bPushingOff = Input.Score.Feet[Side].bAir && Goal.PushesOff();
+		const double Grip = bPushingOff ? 1.0 - Goal.PushOffTravel() : Goal.Hold;
+		const double Height = FMath::Lerp(Print.BallCm.Z, Ball.Z, Goal.Hold);
+		Print.BallCm = FMath::Lerp(Print.BallCm, Ball, Grip);
+		Print.BallCm.Z = Height;
 		const double Yaw = Goal.Print.YawDeg - ComponentYaw;
-		Print.YawDeg += FRotator::NormalizeAxis(Yaw - Print.YawDeg) * Goal.Hold;
+		Print.YawDeg += FRotator::NormalizeAxis(Yaw - Print.YawDeg) * Grip;
 		Print.PitchDeg += Goal.TipDeg * Goal.Hold;
 		if (Goal.bPlanted)
 		{
@@ -550,14 +603,8 @@ void FMurimHeroPoser::PlaceFeet(const FMurimHeroPoseInput& Input)
 	                                                                                  : 0.06,
 	                           Input.Dt);
 	PelvisCm = FMath::Clamp(Want + Off, -GMaxPelvisDropCm, GMaxPelvisRiseCm);
-	LimitHipsOnSteps(Input, Wanted, Normals);
-	for (int32 Bone = 0; Bone < Rig.Num(); ++Bone)
-	{
-		if (Rig.UnderPelvis[Bone])
-		{
-			Component[Bone].AddToTranslation(FVector(0.0, 0.0, PelvisCm));
-		}
-	}
+	LimitHipsForSupport(Input, Wanted, Normals);
+	TranslatePelvis(FVector(0.0, 0.0, PelvisCm));
 	SolveLeg(Input, 0, Wanted[0], Normals[0]);
 	SolveLeg(Input, 1, Wanted[1], Normals[1]);
 	MarkFeetDirty();
@@ -882,12 +929,14 @@ void FMurimHeroPoser::SolveLeg(const FMurimHeroPoseInput& Input, int32 Side, con
 	FMurimHeroPrint Print = Wanted;
 	const FVector Hip = Component[Leg.Thigh].GetLocation();
 	const FVector Ankle = Leg.FootOf(Print, Normal).GetLocation();
+	double FoldCm = 0.0;
 	if (!Goal.bPlanted)
 	{
 		// The swing may ask for more fold than a knee has, or to pass over the hip on a steep climb. Pass lower.
 		const double Least = FMurimHeroLegSolve::MinReachCm(Leg);
 		const double Under = FMath::Sqrt(FMath::Max(0.0, Least * Least - FVector::DistSquared2D(Hip, Ankle)));
-		Print.BallCm.Z -= FMath::Max(0.0, Ankle.Z - (Hip.Z - FMath::Max(Under, GAnkleUnderHipCm)));
+		FoldCm = FMath::Max(0.0, Ankle.Z - (Hip.Z - FMath::Max(Under, GAnkleUnderHipCm)));
+		Print.BallCm.Z -= FoldCm;
 		// Comes in after the lift and is gone again before the strike, so it never moves a foot at either end.
 		Softness[Side] = FMath::Min(1.0 - Goal.Load, Softness[Side] + Input.Dt * GSoftenPerSec);
 		EaseReach(Side, Hip, Normal, Softness[Side], Print);
@@ -920,8 +969,12 @@ void FMurimHeroPoser::SolveLeg(const FMurimHeroPoseInput& Input, int32 Side, con
 	LastReachSq[Side] = FVector::DistSquared(Hip, Component[Leg.Foot].GetLocation());
 
 	// Over the ground it is above now. On the way down that is still the upper step, not the one it is aimed at.
-	const double GroundZ =
-	    FMath::Max(Wanted.BallCm.Z - Goal.LiftCm, Goal.UnderToesCm - Input.ComponentToWorld.GetLocation().Z);
+	// On the way up the lifted foot can run out of room under the hip. Without a tread below the toes,
+	// lower the assumed ground by the same amount so the toes stay in their swing.
+	const double BodyZ = Input.ComponentToWorld.GetLocation().Z;
+	const bool bClimbing = Input.Score.bOnTreads && Goal.LandSec >= 0.0 && Goal.LandCm.Z > BodyZ + GHeelStepCm;
+	const double LowerCm = bClimbing && Goal.UnderToesCm == FMurimHeroFootGoal::NoGround ? FoldCm : 0.0;
+	const double GroundZ = FMath::Max(Wanted.BallCm.Z - Goal.LiftCm - LowerCm, Goal.UnderToesCm - BodyZ);
 	LevelToes(Leg, Print.BallCm.Z - GroundZ, Normal, Goal.Hold);
 	ReportLeg(Input, Side, Print, Normal);
 }

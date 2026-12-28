@@ -196,7 +196,7 @@ bool FMurimHeroGaitChangeTest::RunTest(const FString& Parameters)
 }
 
 // T-CORE-21: Turning while changing gait must not brake or accelerate a second time on top of the ease.
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroCornerGaitTest, "Murim.Core.Hero.T_CORE_21_GaitChangeInATurn",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroCornerGaitTest, "MurimCore.Hero.T_CORE_21_GaitChangeInATurn",
                                  GMurimHeroMoveTestFlags)
 bool FMurimHeroCornerGaitTest::RunTest(const FString& Parameters)
 {
@@ -397,7 +397,7 @@ bool FMurimHeroTorsoTest::RunTest(const FString& Parameters)
 }
 
 // T-CORE-23: A new pivot tells the pose which way to plant even while the torso is unwinding the previous turn.
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroPivotSideTest, "Murim.Core.Hero.T_CORE_23_PivotAfterOppositeTurn",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroPivotSideTest, "MurimCore.Hero.T_CORE_23_PivotAfterOppositeTurn",
                                  GMurimHeroMoveTestFlags)
 bool FMurimHeroPivotSideTest::RunTest(const FString& Parameters)
 {
@@ -431,7 +431,7 @@ bool FMurimHeroPivotSideTest::RunTest(const FString& Parameters)
 }
 
 // T-CORE-23: A sharp corner costs a walk part of its pace for a moment. The turn itself begins on the first step.
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroCornerPaceTest, "Murim.Core.Hero.T_CORE_23_SlowsRoundACornerAtAWalk",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroCornerPaceTest, "MurimCore.Hero.T_CORE_23_SlowsRoundACornerAtAWalk",
                                  GMurimHeroMoveTestFlags)
 bool FMurimHeroCornerPaceTest::RunTest(const FString& Parameters)
 {
@@ -859,7 +859,7 @@ bool FMurimHeroTimeStepTest::RunTest(const FString& Parameters)
 }
 
 // T-CORE-26: Turning back during a pivot must not cost an extra frame of braking or change the planting foot.
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroPivotCancelTest, "Murim.Core.Hero.T_CORE_26_InterruptedTurnsAtEveryTimeStep",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroPivotCancelTest, "MurimCore.Hero.T_CORE_26_InterruptedTurnsAtEveryTimeStep",
                                  GMurimHeroMoveTestFlags)
 bool FMurimHeroPivotCancelTest::RunTest(const FString& Parameters)
 {
@@ -1004,7 +1004,7 @@ bool FMurimHeroContractsT26Test::RunTest(const FString& Parameters)
 			for (int32 F = 0; F < 30; ++F)
 			{
 				PivotM.Step(Dt, RunFwd, FMurimHeroGround{});
-				PivotM.CommitResolved(PivotM.GetMotion().VelocityCmPerSec, 0.0, Dt);
+				PivotM.CommitResolved(PivotM.GetStepVelocity(), 0.0, Dt);
 			}
 			FMurimHeroIntent Turn = GaitIntent(EMurimHeroGait::Jog, TargetYawDeg);
 			return PivotM.Step(Dt, Turn, FMurimHeroGround{}).Phase;

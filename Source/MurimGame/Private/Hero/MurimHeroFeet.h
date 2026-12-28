@@ -24,6 +24,16 @@ struct FMurimHeroFootGoal
 	static constexpr double NoGround = -1.0e9;
 	bool bPlanted = false;
 	bool bComesBack = false; // From past a rim, in its own time and not in the clip's
+
+	/** A foot that pushed off stays over its print at first. A foot already swinging travels with the body. */
+	bool PushesOff() const
+	{
+		return LiftCm <= 0.5;
+	}
+	double PushOffTravel() const
+	{
+		return FMath::Square(1.0 - Hold);
+	}
 };
 
 /** The ground the player can see. Tests supply their own. */
