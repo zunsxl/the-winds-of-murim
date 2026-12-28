@@ -1,5 +1,10 @@
 #if WITH_DEV_AUTOMATION_TESTS && (!defined(UE_BUILD_SHIPPING) || !UE_BUILD_SHIPPING)
 
+#include "Animation/AnimSequence.h"
+#include "Animation/AnimationPoseData.h"
+#include "Animation/AttributesRuntime.h"
+#include "BoneContainer.h"
+#include "BonePose.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Core/MurimConfigFileLoader.h"
@@ -44,8 +49,9 @@ constexpr double GStepClearCm = 2.0;      // A sole this far off the floor has b
 constexpr double GSlabCm = 60.0;
 constexpr double GSoleToBallCm = 12.0;
 constexpr double GHairInsideCm = 2.0; // The strands reach 3 to 4 cm around a joint, so this still shows no skin through
-constexpr double GMaxHairSwingDeg =
-    30.0; // Off the line of her back. More, and heavy hair flies level when she leans into a start
+// Off the line of her back. Much more, and heavy hair flies level. Only a reversal at a sprint sweeps it out further.
+constexpr double GMaxHairSwingDeg = 30.0;
+constexpr double GMaxHairSwingReversingDeg = 35.0;
 constexpr double GMaxHipsOffDeg = 60.0; // Between the drawn hips and the way the movement model faces, even in a pivot
 constexpr double GMaxJointDegPerSec = 3300.0; // Half as much again as the fastest joint in the clips themselves
 
@@ -226,7 +232,8 @@ public:
 			Out.bLoaded[static_cast<int32>(Loop.Clip)] = true;
 		}
 		const TPair<EMurimHeroClip, double> Others[] = {{EMurimHeroClip::Idle, 6.0},
-		                                                {EMurimHeroClip::JumpRise, 0.33},
+		                                                {EMurimHeroClip::JumpRunL, 0.67},
+		                                                {EMurimHeroClip::JumpRunR, 0.67},
 		                                                {EMurimHeroClip::Fall, 0.6},
 		                                                {EMurimHeroClip::Land, 0.4}};
 		for (const TPair<EMurimHeroClip, double>& Other : Others)
@@ -266,7 +273,7 @@ public:
 				}
 			}
 		}
-		if (Clip == EMurimHeroClip::JumpRise || Clip == EMurimHeroClip::Fall)
+		if (Clip == EMurimHeroClip::JumpRunL || Clip == EMurimHeroClip::JumpRunR || Clip == EMurimHeroClip::Fall)
 		{
 			Prints[0].BallCm += FVector(14.0, 0.0, 16.0);
 			Prints[1].BallCm += FVector(-16.0, 0.0, 9.0);
@@ -335,7 +342,8 @@ private:
 			}
 			if (Pitch != 0.0)
 			{
-				Component[Bone].SetRotation(FQuat(Side, FMath::DegreesToRadians(Pitch)) * Component[Bone].GetRotation());
+				Component[Bone].SetRotation(FQuat(Side, FMath::DegreesToRadians(Pitch)) *
+				                            Component[Bone].GetRotation());
 			}
 		}
 		for (int32 Leg = 0; Leg < 2; ++Leg)
@@ -553,12 +561,12 @@ public:
 		OutNormal = bSlope ? FVector(-SlopeRise, 0.0, 1.0).GetSafeNormal() : FVector::UpVector;
 		return !bNothing && Top <= AtCm.Z + UpCm && Top >= AtCm.Z - DownCm;
 	}
-	virtual double ClearLength(const FVector& FromCm, const FVector& ToCm) const override
+	virtual double ClearLength(const FVector& FromCm, const FVector& ToCm, double) const override
 	{
 		const double Far = FVector::Dist(FromCm, ToCm);
 		for (double At = 0.0; At < Far; At += 0.1)
 		{
-			if (HeightAt(FMath::Lerp(FromCm.X, ToCm.X, At / Far)) > FromCm.Z)
+			if (HeightAt(FMath::Lerp(FromCm.X, ToCm.X, At / Far)) > FMath::Lerp(FromCm.Z, ToCm.Z, At / Far))
 			{
 				return At;
 			}
@@ -869,8 +877,8 @@ public:
 			{
 				Kit.Fill(Core.Clips);
 			}
-			Core.Prepare(Rig,
-			             [this](EMurimHeroClip Clip, double At, TArray<FTransform>& Out) { Kit.Sample(Clip, At, Out); });
+			Core.Prepare(Rig, [this](EMurimHeroClip Clip, double At, TArray<FTransform>& Out)
+			             { Kit.Sample(Clip, At, Out); });
 		}
 		Model.Reset(0.0);
 		bIsHairBone.SetNumZeroed(Rig.Num());
@@ -891,7 +899,13 @@ public:
 		const double PreviousUp = Model.GetMotion().VerticalCmPerSec;
 		const FMurimHeroMotion& Motion = Model.Step(Dt, Intent, Ground);
 		Intent.bJumpPressed = false;
-		const FMurimVec2 Moved = AdvanceBody(Model, Dt, Root);
+		FMurimVec2 Moved = AdvanceBody(Model, Dt, Root);
+		if (const double Speed = FMath::Sqrt(Moved.X * Moved.X + Moved.Y * Moved.Y); Speed > MostCmPerSec)
+		{
+			const double Kept = MostCmPerSec / Speed;
+			Root -= FVector(Moved.X, Moved.Y, 0.0) * (1.0 - Kept) * Dt;
+			Moved = FMurimVec2{Moved.X * Kept, Moved.Y * Kept};
+		}
 		const double FromUp = Motion.bJumpStarted ? Model.GetJumpSpeedCmPerSec() : PreviousUp;
 		Height = Motion.bGrounded ? 0.0 : FMath::Max(0.0, Height + 0.5 * (FromUp + Motion.VerticalCmPerSec) * Dt);
 		Root.Z = Floor.BodyHeightAt(Root.X) + Height;
@@ -1020,6 +1034,7 @@ public:
 	double Height = 0.0;
 	double ClockSec = 0.0;
 	bool bHop = false;
+	double MostCmPerSec = 1.0e6; // Something in her way lets her go no faster
 	FFootLog Feet[2];
 	double WorstTurnDegPerSec = 0.0;
 	FName WorstBone;
@@ -1544,6 +1559,7 @@ struct FTurnLog
 	double CrossedCm = -100.0; // How far a foot passes the other on the wrong side of it
 	double Hurry = 0.0;        // Of the clip against its own pace
 	double HeadDeg = 0.0;      // Ahead of her facing
+	double HeadPastDeg = 0.0;  // The way she turns to
 	double ChestDeg = 0.0;
 	double LastTime01 = -1.0;
 
@@ -1579,6 +1595,8 @@ struct FTurnLog
 			const FQuat Turn =
 			    Pose[Bench.Rig.Head].GetRotation() * Bench.Rig.RefComponent[Bench.Rig.Head].GetRotation().Inverse();
 			HeadDeg = MurimHeroMath::YawOf(Turn.RotateVector(FVector::ForwardVector));
+			const double LeftDeg = Bench.Core.GetInput().TurnLeftDeg;
+			HeadPastDeg = FMath::Max(HeadPastDeg, FMath::Sign(LeftDeg) * (HeadDeg - LeftDeg));
 			ChestDeg = YawAcross(At(Bench.Rig.UpperArms[0]), At(Bench.Rig.UpperArms[1]));
 		}
 	}
@@ -1619,17 +1637,21 @@ bool FMurimHeroAnimTurnStepsTest::RunTest(const FString&)
 				Worst.Hurry = FMath::Max(Worst.Hurry, Log.Hurry);
 				Worst.HeadDeg = FMath::Min(Worst.HeadDeg, FMath::Sign(Turn) * Log.HeadDeg);
 				Worst.ChestDeg = FMath::Min(Worst.ChestDeg, FMath::Sign(Turn) * Log.ChestDeg);
+				Worst.HeadPastDeg = FMath::Max(Worst.HeadPastDeg, Log.HeadPastDeg);
 			}
 			const FString What = FString::Printf(TEXT("A turn of %.0f at %.0f fps"), Turn, 1.0 / Dt);
 			AddInfo(FString::Printf(TEXT("%s: feet %.1f cm apart to the side, one %.1f cm past the other's line, the "
-			                             "clip at %.2f of its pace, head %.0f and shoulders %.0f degrees ahead"),
-			                        *What, Worst.WidestCm, Worst.CrossedCm, Worst.Hurry, Worst.HeadDeg,
-			                        Worst.ChestDeg));
+			                             "clip at %.2f of its pace, head %.0f and shoulders %.0f degrees ahead, the "
+			                             "head %.1f past the way she turns to"),
+			                        *What, Worst.WidestCm, Worst.CrossedCm, Worst.Hurry, Worst.HeadDeg, Worst.ChestDeg,
+			                        Worst.HeadPastDeg));
 			// She walks with her ankles 16 cm apart, on the clips that stand in here 20.
 			TestTrue(What + TEXT(": no straddle"), Worst.WidestCm <= 37.0);
 			TestTrue(What + TEXT(": a foot passes on its own side"), Worst.CrossedCm <= 12.0);
 			TestTrue(What + TEXT(": she does not scurry"), Worst.Hurry <= 1.8);
-			TestTrue(What + TEXT(": the head goes first"), Worst.HeadDeg >= 25.0);
+			// Late in a quarter turn there is no more left than this.
+			TestTrue(What + TEXT(": the head goes first"), Worst.HeadDeg >= (FMath::Abs(Turn) > 90.0 ? 25.0 : 20.0));
+			TestTrue(What + TEXT(": and stops where she turns to"), Worst.HeadPastDeg <= 3.0);
 			TestTrue(What + TEXT(": and the shoulders with it"), Worst.ChestDeg >= 10.0);
 		}
 	}
@@ -2337,7 +2359,8 @@ struct FStoneLog
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroAnimStepsTest, "Murim.Runtime.HeroAnim.OverSteps", GMurimHeroAnimTestFlags)
 bool FMurimHeroAnimStepsTest::RunTest(const FString&)
 {
-	// Preserve 8 distinct stride-phase start distances (the original fault appeared in 1 of 8 runs) across 30/60/120 Hz.
+	// Preserve 8 distinct stride-phase start distances (the original fault appeared in 1 of 8 runs) across 30/60/120
+	// Hz.
 	constexpr int32 Starts = 8;
 	for (const FGaitRow& Gait : GGaits)
 	{
@@ -2671,7 +2694,8 @@ bool FMurimHeroAnimCityFlightTest::RunTest(const FString&)
 		{
 			FStoneLog Stone;
 			FFlightLog Worst;
-			// Include Run==3 (Run % 4 == 3 on-flight stop) for every (Gait, bUp) with enough full-length runs for >= 8 contacts/run.
+			// Include Run==3 (Run % 4 == 3 on-flight stop) for every (Gait, bUp) with enough full-length runs for >= 8
+			// contacts/run.
 			TArray<int32> RunIds = Gait.bWalk ? TArray<int32>{0, 1, 3, 4} : TArray<int32>{0, 1, 2, 3, 4, 5};
 			if (Gait.bSprint && bUp)
 			{
@@ -2943,10 +2967,9 @@ bool FMurimHeroAnimLedgeTest::RunTest(const FString&)
 			}
 			const TPair<const TCHAR*, double>& Way = Ways[WayIdx];
 			FLedgeLog Log;
-			const TArray<double> Pasts =
-			    (bBoundaryLedge && (WayIdx == 0 || WayIdx == 2))
-			        ? TArray<double>{-10.0, 16.0}
-			        : TArray<double>{(LedgeIdx + WayIdx) % 2 == 0 ? -6.0 : 14.0};
+			const TArray<double> Pasts = (bBoundaryLedge && (WayIdx == 0 || WayIdx == 2))
+			                                 ? TArray<double>{-10.0, 16.0}
+			                                 : TArray<double>{(LedgeIdx + WayIdx) % 2 == 0 ? -6.0 : 14.0};
 			for (const double Past : Pasts)
 			{
 				const int32 DtIdx = GlobalCount++ % UE_ARRAY_COUNT(GTimeSteps);
@@ -3195,8 +3218,8 @@ bool FMurimHeroAnimEdgeTest::RunTest(const FString&)
 	{
 		const double Drop = 33.0 + 6.0 * (Run % 3);
 		const double Out = 10.0 + 7.0 * (Run % 4);
-		WatchEdgeStop(GGaits[0],
-		              FEdgeStop{0.0, Drop, Out, 1.2 + 0.14 * Run, Run % 2 == 0 ? 1.0 / 60.0 : 1.0 / 144.0}, Low);
+		WatchEdgeStop(GGaits[0], FEdgeStop{0.0, Drop, Out, 1.2 + 0.14 * Run, Run % 2 == 0 ? 1.0 / 60.0 : 1.0 / 144.0},
+		              Low);
 	}
 	CheckEdge(*this, Low, TEXT("Walk over a low rim"));
 	return true;
@@ -3641,6 +3664,143 @@ bool FMurimHeroAnimJumpTest::RunTest(const FString&)
 	return true;
 }
 
+/**
+ * T-ENG-49: from a run she takes off as in one long stride. The foot that is down pushes, the same clip carries her
+ * until she lands, and she comes down on the other foot, which her run then goes on from.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroAnimLeapTest, "Murim.Runtime.HeroAnim.LeapsInStride",
+                                 GMurimHeroAnimTestFlags)
+bool FMurimHeroAnimLeapTest::RunTest(const FString&)
+{
+	constexpr double Dt = 1.0 / 60.0;
+	constexpr int32 Runs = 16;
+	for (const FGaitRow& Gait : GGaits)
+	{
+		if (Gait.bWalk)
+		{
+			continue;
+		}
+		int32 Off[2] = {0, 0};
+		for (int32 Run = 0; Run < Runs; ++Run)
+		{
+			const FString At = FString::Printf(TEXT(", %s, %d of %d through the stride"), Gait.Name, Run, Runs);
+			FHeroBench Bench;
+			Bench.Go(0.0, Gait.bSprint, false);
+			Bench.Run(2.0 + Run * 2.0 / Gait.StepsPerSec / Runs, Dt);
+			Bench.Intent.bJumpPressed = true;
+			Bench.Step(Dt);
+			const auto Playing = [&Bench]() { return Bench.Core.GetInput().Score.Samples[0].Clip; };
+			const EMurimHeroClip Leap = Playing();
+			TestTrue(TEXT("She leaps like a runner") + At,
+			         Leap == EMurimHeroClip::JumpRunL || Leap == EMurimHeroClip::JumpRunR);
+			const int32 Push = Leap == EMurimHeroClip::JumpRunL ? 0 : 1;
+			++Off[Push];
+			bool bHeld = true;
+			for (int32 Frame = 0; Frame < 60 && !Bench.Model.GetMotion().bGrounded; ++Frame)
+			{
+				bHeld &= Playing() == Leap;
+				Bench.Step(Dt);
+			}
+			TestTrue(TEXT("One clip carries her through the air") + At, bHeld);
+			int32 First = INDEX_NONE;
+			for (int32 Frame = 0; Frame < 20 && First == INDEX_NONE; ++Frame)
+			{
+				const FMurimHeroPoseResult& Result = Bench.Core.GetResult();
+				First = Result.bPlanted[0] ? 0 : Result.bPlanted[1] ? 1 : INDEX_NONE;
+				Bench.Step(Dt);
+			}
+			TestEqual(TEXT("She comes down on the other foot") + At, First, 1 - Push);
+		}
+		TestTrue(TEXT("Either foot pushes off"), Off[0] > Runs / 4 && Off[1] > Runs / 4);
+	}
+	return true;
+}
+
+namespace
+{
+/** Runs on and counts how often another clip leads. */
+int32 ChangesOfClip(FHeroBench& Bench, double Seconds, double Dt)
+{
+	const auto Leads = [&Bench] { return Bench.Core.GetInput().Score.Samples[0].Clip; };
+	int32 Changes = 0;
+	EMurimHeroClip Last = Leads();
+	for (int32 Frame = 0; Frame < FMath::RoundToInt32(Seconds / Dt); ++Frame)
+	{
+		Bench.Step(Dt);
+		Changes += Leads() != Last ? 1 : 0;
+		Last = Leads();
+	}
+	return Changes;
+}
+} // namespace
+
+/** T-ENG-49: with the key let go in the air she lands on a braking foot, closes with the other one and stands. */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroAnimLandToRestTest, "Murim.Runtime.HeroAnim.LandsAndStops",
+                                 GMurimHeroAnimTestFlags)
+bool FMurimHeroAnimLandToRestTest::RunTest(const FString&)
+{
+	constexpr int32 Runs = 8;
+	for (const double Dt : GTimeSteps)
+	{
+		for (const FGaitRow& Gait : GGaits)
+		{
+			if (Gait.bWalk)
+			{
+				continue;
+			}
+			for (int32 Run = 0; Run < Runs; ++Run)
+			{
+				const FString At = FString::Printf(TEXT(", %s, %d of %d through the stride, %.0f fps"), Gait.Name, Run,
+				                                   Runs, 1.0 / Dt);
+				FHeroBench Bench;
+				Bench.Go(0.0, Gait.bSprint, false);
+				Bench.Run(2.0 + Run * 2.0 / Gait.StepsPerSec / Runs, Dt);
+				Bench.Intent.bJumpPressed = true;
+				Bench.Run(0.3, Dt);
+				Bench.Halt();
+				Bench.Run(0.2, Dt);
+				while (!Bench.Model.GetMotion().bGrounded)
+				{
+					Bench.Step(Dt);
+				}
+				Bench.Run(0.05, Dt);
+				const FMurimHeroClipFact& Fact = Bench.Core.Clips.Fact(Bench.Core.GetInput().Score.Samples[0].Clip);
+				TestTrue(TEXT("The run is over, not held still") + At, Fact.SpeedCmPerSec <= 0.0);
+				Bench.ClearLog();
+				const int32 Changes = ChangesOfClip(Bench, 1.6, Dt);
+				TestTrue(FString::Printf(TEXT("The braking clip plays to its end, not %d changes"), Changes) + At,
+				         Changes <= 1);
+				const int32 Strikes = Bench.Feet[0].Strikes + Bench.Feet[1].Strikes;
+				TestTrue(FString::Printf(TEXT("She stands after one closing step, not %d"), Strikes - 2) + At,
+				         Strikes <= 3);
+				TestTrue(TEXT("Both feet stand") + At,
+				         Bench.Core.GetResult().bPlanted[0] && Bench.Core.GetResult().bPlanted[1]);
+				TestTrue(TEXT("No planted foot slides") + At, Bench.Drift() <= GMaxDriftCm);
+			}
+		}
+		// From a run just begun she lands so slowly that she is all but at rest before the landing is over.
+		for (const double RunUpSec : {0.10, 0.12, 0.14, 0.16, 0.18})
+		{
+			FHeroBench Bench;
+			Bench.Go(0.0, false, false);
+			Bench.Run(RunUpSec, Dt);
+			Bench.Intent.bJumpPressed = true;
+			Bench.Step(Dt);
+			Bench.Halt();
+			while (!Bench.Model.GetMotion().bGrounded)
+			{
+				Bench.Step(Dt);
+			}
+			const double Speed = Bench.Model.GetMotion().SpeedCmPerSec;
+			const int32 Changes = ChangesOfClip(Bench, 1.6, Dt);
+			TestTrue(FString::Printf(TEXT("A landing at %.0f cm/s changes its clip %d times, %.0f fps"), Speed, Changes,
+			                         1.0 / Dt),
+			         Changes <= 1);
+		}
+	}
+	return true;
+}
+
 /** T-ENG-49: hopping off furniture is a small two-footed jump and a landing, though the body is carried along. */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroAnimHopTest, "Murim.Runtime.HeroAnim.HopOffFurniture",
                                  GMurimHeroAnimTestFlags)
@@ -3673,7 +3833,8 @@ bool FMurimHeroAnimHopTest::RunTest(const FString&)
 		Motion.AirTimeSec = Sec;
 		Bench.Root = From + FVector(250.0 * Sec, 0.0, Up(Share) - FromCm);
 		Bench.Pose(Motion, Dt);
-		bRunningJump |= Bench.Core.Clips.Has(EMurimHeroClip::JumpRiseStand) && Playing(EMurimHeroClip::JumpRise);
+		bRunningJump |= Bench.Core.Clips.Has(EMurimHeroClip::JumpRiseStand) &&
+		                (Playing(EMurimHeroClip::JumpRunL) || Playing(EMurimHeroClip::JumpRunR));
 		bFell |= Playing(EMurimHeroClip::Fall);
 	}
 	TestFalse(TEXT("She does not leap off like a runner"), bRunningJump);
@@ -4003,19 +4164,26 @@ bool FMurimHeroAnimHairTest::RunTest(const FString&)
 		Bench.Wind = FVector(90.0, 90.0, 0.0);
 		Bench.Go(0.0, true, false);
 		Watch(1.0);
+		const double RunningDeg = WorstSwingDeg;
+		WorstSwingDeg = 0.0;
 		Bench.Go(180.0, true, false);
 		Watch(1.0);
+		const double ReversingDeg = WorstSwingDeg;
+		WorstSwingDeg = 0.0;
 		Bench.Intent.bJumpPressed = true;
 		Watch(1.0);
 		Bench.Halt();
 		Sway.Add(WorstSway);
+		TestTrue(TEXT("Hair stays heavy in a reversal") + At, ReversingDeg < GMaxHairSwingReversingDeg);
 		AddInfo(FString::Printf(
-		    TEXT("Hair%s: tip sways %.1f cm, %.0f degrees off her back, fastest %.0f cm/s, length error %.4f cm"), *At,
-		    WorstSway, WorstSwingDeg, WorstSpeed, WorstLength));
+		    TEXT("Hair%s: tip sways %.1f cm, off her back by %.1f degrees running, %.1f reversing and %.1f in a jump, "
+		         "fastest %.0f cm/s, length error %.4f cm"),
+		    *At, WorstSway, RunningDeg, ReversingDeg, WorstSwingDeg, WorstSpeed, WorstLength));
 		TestTrue(TEXT("Hair keeps its length") + At, WorstLength < 0.01);
 		AddInfo(FString::Printf(TEXT("Hair%s: neighbouring strands move %.1f cm apart at most"), *At, WorstSpread));
 		TestTrue(TEXT("Hair stays one mass") + At, WorstSpread < 5.0);
-		TestTrue(TEXT("Hair moves, and stays heavy") + At, WorstSway > 2.0 && WorstSwingDeg < GMaxHairSwingDeg);
+		TestTrue(TEXT("Hair moves, and stays heavy") + At,
+		         WorstSway > 2.0 && FMath::Max(RunningDeg, WorstSwingDeg) < GMaxHairSwingDeg);
 		TestTrue(TEXT("Hair never whips") + At, WorstSpeed < 400.0);
 		Bench.Wind = FVector::ZeroVector;
 		Watch(4.0);
@@ -4846,8 +5014,8 @@ bool FMurimHeroAnimTeleportTest::RunTest(const FString&)
 			StopFrame.Motion.PhaseAlpha = Alpha;
 			StopFrame.Motion.SpeedCmPerSec = 120.0 * (1.0 - Alpha);
 			DirectCore.Update(StopFrame, FlatFloor);
-			DirectCore.Evaluate(
-			    [&Kit](EMurimHeroClip Clip, double At, TArray<FTransform>& Out) { Kit.Sample(Clip, At, Out); });
+			DirectCore.Evaluate([&Kit](EMurimHeroClip Clip, double At, TArray<FTransform>& Out)
+			                    { Kit.Sample(Clip, At, Out); });
 			TestTrue(TEXT("Stop phase pose stays valid"), DirectCore.GetResult().bValid);
 			for (const FTransform& Bone : DirectCore.GetPoser().GetLocal())
 			{
@@ -4855,6 +5023,508 @@ bool FMurimHeroAnimTeleportTest::RunTest(const FString&)
 			}
 		}
 	}
+	return true;
+}
+
+namespace
+{
+constexpr double GMostTuckedDeg = 1.6;   // The inside arm toward the ribs. The armlet has no more room than that
+constexpr double GMostLeanJumpDeg = 9.0; // Of the trunk in a thirtieth of a second. A whole lean may take four frames
+
+/** The same run drawn twice, with the lean and without it. What is between the two is all that the lean does. */
+class FLeanBench
+{
+public:
+	FLeanBench()
+	{
+		Plain.Init(Bench.Rig);
+	}
+
+	void Step(double Dt)
+	{
+		Bench.Step(Dt);
+		Before = Now;
+		FMurimHeroPoseInput Input = Bench.Core.GetInput();
+		Now = Input.Lean;
+		Input.Lean = FMurimHeroLeanNow{};
+		Plain.Evaluate(Bench.Core.Clips, Input, [this](EMurimHeroClip Clip, double At, TArray<FTransform>& Out)
+		               { Bench.Kit.Sample(Clip, At, Out); });
+		WorstJumpDeg = FMath::Max(WorstJumpDeg, FMath::Max(FMath::Abs(Now.SideDeg - Before.SideDeg),
+		                                                   FMath::Abs(Now.ForwardDeg - Before.ForwardDeg)) /
+		                                            FMath::Max(1.0, 30.0 * Dt));
+		for (int32 Side = 0; Side < 2; ++Side)
+		{
+			LeastOpenDeg = FMath::Min(LeastOpenDeg, OpenDeg(Side));
+			MostHipsCm = FMath::Max(MostHipsCm, FMath::Abs(OffCm(Bench.Rig.Pelvis).Z));
+		}
+		MostHeadCm = FMath::Max(MostHeadCm, FMath::Abs(OffCm(Bench.Rig.Head).Z));
+		MostHeadDeg = FMath::Max(MostHeadDeg, Between(Bench.Rig.Head).Size());
+	}
+
+	void Run(double Seconds, double Dt)
+	{
+		for (int32 Frame = 0; Frame < FMath::RoundToInt32(Seconds / Dt); ++Frame)
+		{
+			Step(Dt);
+		}
+	}
+
+	/** How a bone is turned beyond the plain pose: x to her right, y forward, in degrees. */
+	FVector Between(int32 Bone) const
+	{
+		const FQuat Off = Leaned()[Bone].GetRotation() * Plain.GetComponent()[Bone].GetRotation().Inverse();
+		FVector Turn = Off.GetShortestArcWith(FQuat::Identity).ToRotationVector();
+		Turn = Face().UnrotateVector(Turn);
+		return FVector(FMath::RadiansToDegrees(-Turn.X), FMath::RadiansToDegrees(Turn.Y),
+		               FMath::RadiansToDegrees(Turn.Z));
+	}
+
+	/** Which way a bone is turned in the world against the reference pose, to her right. */
+	static double YawDegOf(const FHeroBench& Of, int32 Bone)
+	{
+		const FQuat Turn = Of.Core.GetInput().ComponentToWorld.GetRotation() *
+		                   Of.Core.GetPoser().GetComponent()[Bone].GetRotation() *
+		                   Of.Rig.RefComponent[Bone].GetRotation().Inverse();
+		return MurimHeroMath::YawOf(Turn.RotateVector(MurimHeroMath::YawQuat(Of.Rig.ForwardYawDeg).GetForwardVector()));
+	}
+	/** How far to the side the locks hang from the head, on average over their tips. */
+	double HairAsideCm() const
+	{
+		double Sum = 0.0;
+		int32 Count = 0;
+		for (int32 Bone = 0; Bone < Bench.Rig.Num(); ++Bone)
+		{
+			if (Bench.bIsHairBone[Bone] && !Bench.Rig.Parents.Contains(Bone))
+			{
+				Sum += Face().UnrotateVector(Leaned()[Bone].GetLocation() - Leaned()[Bench.Rig.Head].GetLocation()).Y;
+				++Count;
+			}
+		}
+		return Count > 0 ? Sum / Count : 0.0;
+	}
+
+	FVector OffCm(int32 Bone) const
+	{
+		return Leaned()[Bone].GetLocation() - Plain.GetComponent()[Bone].GetLocation();
+	}
+
+	/** How far an upper arm has moved off the ribs, seen from the ribs. Negative toward them. */
+	double OpenDeg(int32 Side) const
+	{
+		return FMath::RadiansToDegrees(FMath::Asin(OutwardOf(Leaned(), Side)) -
+		                               FMath::Asin(OutwardOf(Plain.GetComponent(), Side)));
+	}
+
+	/** How far an elbow has moved back, seen from the ribs. */
+	double BackCm(int32 Side) const
+	{
+		return Elbow(Plain.GetComponent(), Side).X - Elbow(Leaned(), Side).X;
+	}
+
+	bool HasNone() const
+	{
+		return Now.IsNone();
+	}
+
+	FHeroBench Bench;
+	FMurimHeroPoser Plain;
+	FMurimHeroLeanNow Now;
+	FMurimHeroLeanNow Before;
+	double WorstJumpDeg = 0.0;
+	double LeastOpenDeg = 0.0;
+	double MostHipsCm = 0.0;
+	double MostHeadCm = 0.0;
+	double MostHeadDeg = 0.0;
+
+private:
+	const TArray<FTransform>& Leaned() const
+	{
+		return Bench.Core.GetPoser().GetComponent();
+	}
+	FQuat Face() const
+	{
+		const FMurimHeroPoseInput& Input = Bench.Core.GetInput();
+		return MurimHeroMath::YawQuat(Input.FacingYawDeg) * Input.ComponentToWorld.GetRotation().Inverse();
+	}
+	/** An elbow from its shoulder, in the frame of the ribs. Forward, right, up. */
+	FVector Elbow(const TArray<FTransform>& Pose, int32 Side) const
+	{
+		const FMurimHeroRig& Rig = Bench.Rig;
+		const FQuat Ribs = Pose[Rig.Chest].GetRotation() * Rig.RefComponent[Rig.Chest].GetRotation().Inverse() *
+		                   MurimHeroMath::YawQuat(Rig.ForwardYawDeg);
+		return Ribs.UnrotateVector(Pose[Rig.LowerArms[Side]].GetLocation() - Pose[Rig.UpperArms[Side]].GetLocation());
+	}
+	double OutwardOf(const TArray<FTransform>& Pose, int32 Side) const
+	{
+		return FMath::Clamp(Elbow(Pose, Side).GetSafeNormal().Y * (Side == 0 ? -1.0 : 1.0), -1.0, 1.0);
+	}
+};
+
+struct FLeanRun
+{
+	double PeakDeg = 0.0;
+	double PeakSec = 0.0;
+	double OpenDeg = 0.0; // The outside arm at its most
+	double GoneSec = UE_BIG_NUMBER;
+	double LeastOutsideDeg = 0.0;
+	double LooksDeg = 0.0; // The head beyond the chest, into the corner
+	double ChestSec = 0.0; // When the chest has half its way round, and the head
+	double HeadSec = 0.0;
+	double HairCm = 0.0; // The locks off the way they hang on the straight, to the side
+	double HairSec = 0.0;
+	double HipsDeg = 0.0;
+	TArray<double> At30; // The lean at every thirtieth of a second
+};
+
+/** One corner out of a straight run, from the frame the player asks for it. */
+FLeanRun WatchCorner(FAutomationTestBase& Test, const FGaitRow& Gait, double TurnDeg, double RunSec, double Dt)
+{
+	const FString What =
+	    FString::Printf(TEXT("%s corner %.0f after %.2f s at %.0f fps"), Gait.Name, TurnDeg, RunSec, 1.0 / Dt);
+	FLeanBench Lean;
+	Lean.Bench.Go(0.0, Gait.bSprint, Gait.bWalk);
+	Lean.Run(RunSec, Dt);
+	Test.TestTrue(What + TEXT(": nothing is added on the straight"), Lean.HasNone());
+	Lean.Bench.ClearLog();
+	Lean.Bench.Go(TurnDeg, Gait.bSprint, Gait.bWalk);
+	FLeanRun Run;
+	const double Way = FMath::Sign(TurnDeg);
+	const int32 Outside = Way > 0.0 ? 0 : 1;
+	const int32 EveryFrames = FMath::RoundToInt32(1.0 / (30.0 * Dt));
+	double TurnedSec = 0.0;
+	double StepsPerSec = 3.0;
+	double LeastDeg = 0.0;
+	const double HairBefore = Lean.HairAsideCm();
+	// The clips twist her chest with every stride. Her twin runs straight on and shows how much of it is theirs.
+	FHeroBench Twin;
+	Twin.Go(0.0, Gait.bSprint, Gait.bWalk);
+	Twin.Run(RunSec, Dt);
+	for (int32 Frame = 1; Frame <= FMath::RoundToInt32(1.6 / Dt); ++Frame)
+	{
+		Lean.Step(Dt);
+		Twin.Step(Dt);
+		const double ChestYaw =
+		    (FLeanBench::YawDegOf(Lean.Bench, Twin.Rig.Chest) - FLeanBench::YawDegOf(Twin, Twin.Rig.Chest)) * Way;
+		const double HeadYaw =
+		    (FLeanBench::YawDegOf(Lean.Bench, Twin.Rig.Head) - FLeanBench::YawDegOf(Twin, Twin.Rig.Head)) * Way;
+		Run.ChestSec = Run.ChestSec == 0.0 && ChestYaw > 45.0 ? Frame * Dt : Run.ChestSec;
+		Run.HeadSec = Run.HeadSec == 0.0 && HeadYaw > 45.0 ? Frame * Dt : Run.HeadSec;
+		Run.LooksDeg = FMath::Max(Run.LooksDeg, HeadYaw - ChestYaw);
+		const double Hair = FMath::Abs(Lean.HairAsideCm() - HairBefore);
+		Run.HairSec = Hair > Run.HairCm ? Frame * Dt : Run.HairSec;
+		Run.HairCm = FMath::Max(Run.HairCm, Hair);
+		Run.LeastOutsideDeg = FMath::Min(Run.LeastOutsideDeg, Lean.OpenDeg(Outside));
+		const double Sec = Frame * Dt;
+		const double Deg = Lean.Now.SideDeg * Way;
+		const FMurimHeroMotion& Motion = Lean.Bench.Model.GetMotion();
+		TurnedSec = FMath::Abs(FRotator::NormalizeAxis(Motion.FacingYawDeg - TurnDeg)) > 0.5 ? Sec : TurnedSec;
+		StepsPerSec = Motion.StepsPerSec;
+		if (Deg > Run.PeakDeg)
+		{
+			Run.PeakDeg = Deg;
+			Run.PeakSec = Sec;
+			Run.HipsDeg = Lean.Between(Lean.Bench.Rig.Pelvis).X * Way;
+			const FVector Chest = Lean.Between(Lean.Bench.Rig.Chest);
+			Test.TestTrue(What + TEXT(": the drawn chest leans as far as it should"),
+			              FMath::IsNearlyEqual(Chest.X * Way, Deg, 0.2));
+		}
+		LeastDeg = FMath::Min(LeastDeg, Deg);
+		Run.OpenDeg = FMath::Max(Run.OpenDeg, Lean.OpenDeg(Outside));
+		Run.GoneSec = Lean.HasNone() ? FMath::Min(Run.GoneSec, Sec - TurnedSec) : UE_BIG_NUMBER;
+		if (Frame % EveryFrames == 0)
+		{
+			Run.At30.Add(Lean.Now.SideDeg * Way);
+		}
+	}
+	Test.AddInfo(FString::Printf(
+	    TEXT("%s: %.2f degrees in after %.3f s, hips %.2f, outside arm %.1f out, least %.2f, gone %.2f s after the "
+	         "turn, hips move %.2f cm, head %.2f cm and %.2f degrees, back past upright %.3f"),
+	    *What, Run.PeakDeg, Run.PeakSec, Run.HipsDeg, Run.OpenDeg, Lean.LeastOpenDeg, Run.GoneSec, Lean.MostHipsCm,
+	    Lean.MostHeadCm, Lean.MostHeadDeg, LeastDeg));
+	Test.AddInfo(
+	    FString::Printf(TEXT("%s: half round after %.3f s with the head and %.3f s with the chest, head at most "
+	                         "%.1f degrees ahead, locks furthest aside (%.1f cm) after %.3f s, outside arm at "
+	                         "least %.2f"),
+	                    *What, Run.HeadSec, Run.ChestSec, Run.LooksDeg, Run.HairCm, Run.HairSec, Run.LeastOutsideDeg));
+	Test.TestTrue(What + TEXT(": the head is round before the chest"),
+	              Run.HeadSec <= Run.ChestSec && Run.LooksDeg > 2.0 && Run.LooksDeg < 25.0);
+	Test.TestTrue(What + TEXT(": the outside arm never moves toward the ribs"), Run.LeastOutsideDeg > -0.05);
+	Test.TestTrue(What + TEXT(": she never leans out of it"), LeastDeg > -0.05);
+	Test.TestTrue(What + TEXT(": back in the plain loop within two strides"), Run.GoneSec <= 4.0 / StepsPerSec);
+	Test.TestTrue(What + TEXT(": the lean has no pop"), Lean.WorstJumpDeg < GMostLeanJumpDeg);
+	Test.TestTrue(What + TEXT(": no arm goes in toward the ribs"), Lean.LeastOpenDeg > -GMostTuckedDeg);
+	Test.TestTrue(What + TEXT(": the outside arm balances her"), Run.OpenDeg > Run.PeakDeg);
+	Test.TestTrue(What + TEXT(": the hips keep their height"), Lean.MostHipsCm < 1.0);
+	Test.TestTrue(What + TEXT(": the head stays level"), Lean.MostHeadDeg < 1.0 && Lean.MostHeadCm < 1.5);
+	CheckContact(Test, Lean.Bench, What, Gait.MinPlanted * 0.6);
+	return Run;
+}
+
+/** Right-angle corners at a jog and a sprint, both ways and at two places in the stride. */
+void CheckLeanInCorners(FAutomationTestBase& Test)
+{
+	double Peak[2] = {};
+	for (int32 Fast = 0; Fast < 2; ++Fast)
+	{
+		const FGaitRow& Gait = GGaits[1 + Fast];
+		for (const double RunSec : {2.0, 2.0 + 1.0 / Gait.StepsPerSec})
+		{
+			TArray<double> First;
+			for (const double Dt : GTimeSteps)
+			{
+				const FLeanRun Right = WatchCorner(Test, Gait, 90.0, RunSec, Dt);
+				const FLeanRun Left = WatchCorner(Test, Gait, -90.0, RunSec, Dt);
+				const FString What = FString::Printf(TEXT("%s at %.0f fps"), Gait.Name, 1.0 / Dt);
+				Test.TestTrue(What + TEXT(": as far to the left as to the right"),
+				              FMath::IsNearlyEqual(Left.PeakDeg, Right.PeakDeg, 0.01));
+				Test.TestTrue(What + TEXT(": a few degrees"),
+				              Right.PeakDeg > (Fast ? 6.0 : 3.5) && Right.PeakDeg < (Fast ? 8.5 : 6.0));
+				Test.TestTrue(What + TEXT(": the hips have a share"),
+				              FMath::IsNearlyEqual(Right.HipsDeg, Right.PeakDeg * FMurimHeroRig::HipsLeanShare, 0.2));
+				Peak[Fast] = Right.PeakDeg;
+				First = First.IsEmpty() ? Right.At30 : First;
+				double Apart = 0.0;
+				for (int32 Index = 0; Index < FMath::Min(First.Num(), Right.At30.Num()); ++Index)
+				{
+					Apart = FMath::Max(Apart, FMath::Abs(First[Index] - Right.At30[Index]));
+				}
+				Test.AddInfo(FString::Printf(TEXT("%s: at most %.2f degrees from 30 fps"), *What, Apart));
+				Test.TestTrue(What + TEXT(": the same lean at any frame rate"), Apart < 1.0);
+			}
+		}
+	}
+	Test.TestTrue(TEXT("She leans further at a sprint than at a jog"), Peak[1] > Peak[0] + 1.0);
+	FLeanBench Walk;
+	Walk.Bench.Go(0.0, false, true);
+	Walk.Run(1.5, 1.0 / 60.0);
+	Walk.Bench.Go(90.0, false, true);
+	double Most = 0.0;
+	for (int32 Frame = 0; Frame < 60; ++Frame)
+	{
+		Walk.Step(1.0 / 60.0);
+		Most = FMath::Max(Most, FMath::Abs(Walk.Now.SideDeg));
+	}
+	Test.TestTrue(TEXT("At a walk she turns upright"), Most < 1.0e-6);
+}
+
+/** The key for the sprint and letting go of it: from the first frame, one way only, and over within two strides. */
+void CheckLeanWithPace(FAutomationTestBase& Test)
+{
+	for (const double Dt : GTimeSteps)
+	{
+		for (const bool bFaster : {true, false})
+		{
+			const FString What = FString::Printf(TEXT("%s at %.0f fps"),
+			                                     bFaster ? TEXT("Jog to sprint") : TEXT("Sprint to jog"), 1.0 / Dt);
+			const double Way = bFaster ? 1.0 : -1.0;
+			FLeanBench Lean;
+			Lean.Bench.Go(0.0, !bFaster, false);
+			Lean.Run(2.0, Dt);
+			Test.TestTrue(What + TEXT(": nothing is added at an even pace"), Lean.HasNone());
+			Lean.Bench.ClearLog();
+			Lean.Bench.Go(0.0, bFaster, false);
+			double Peak = 0.0;
+			double PeakSec = 0.0;
+			double Least = 0.0;
+			double Back = 0.0;
+			double GoneSec = UE_BIG_NUMBER;
+			for (int32 Frame = 1; Frame <= FMath::RoundToInt32(1.5 / Dt); ++Frame)
+			{
+				Lean.Step(Dt);
+				const double Deg = Lean.Now.ForwardDeg * Way;
+				if (Frame == 1)
+				{
+					Test.AddInfo(FString::Printf(TEXT("%s: %.2f degrees in the first frame"), *What, Deg));
+					Test.TestTrue(What + TEXT(": it begins in the first frame"), Deg > 0.05);
+				}
+				PeakSec = Deg > Peak ? Frame * Dt : PeakSec;
+				Peak = FMath::Max(Peak, Deg);
+				Least = FMath::Min(Least, Deg);
+				Back = FMath::Max(Back, FMath::Max(Lean.BackCm(0), Lean.BackCm(1)));
+				GoneSec = Lean.HasNone() ? FMath::Min(GoneSec, Frame * Dt) : UE_BIG_NUMBER;
+			}
+			Test.AddInfo(FString::Printf(TEXT("%s: %.2f degrees after %.3f s, back past upright %.3f, elbow %.1f cm "
+			                                  "further back, gone after %.2f s, head %.2f cm, hips %.2f cm"),
+			                             *What, Peak, PeakSec, Least, Back, GoneSec, Lean.MostHeadCm, Lean.MostHipsCm));
+			Test.TestTrue(What + TEXT(": a few degrees"), Peak > (bFaster ? 2.5 : 1.2) && Peak < 6.0);
+			Test.TestTrue(What + TEXT(": there is no wind-up"), Least > -0.05);
+			Test.TestTrue(What + TEXT(": over within two strides"), GoneSec < 4.0 / 3.0);
+			Test.TestTrue(What + TEXT(": the elbow drives back only as she pushes off"),
+			              bFaster ? Back > 1.0 : Back < 0.5);
+			Test.TestTrue(What + TEXT(": no pop"), Lean.WorstJumpDeg < GMostLeanJumpDeg);
+			CheckContact(Test, Lean.Bench, What, 0.08);
+		}
+	}
+}
+
+/** Whatever the player does next, the lean goes over into it. */
+void CheckLeanInterrupted(FAutomationTestBase& Test)
+{
+	struct FLeanMove
+	{
+		double Sec;
+		double YawDeg;
+		bool bSprint;
+		bool bGoes = true;
+	};
+	struct FLeanScript
+	{
+		const TCHAR* Name;
+		TArray<FLeanMove> Moves;
+	};
+	const FLeanScript Scripts[] = {
+	    {TEXT("Turned back in mid turn"),
+	     {{0.1, 90.0, false}, {0.1, -20.0, false}, {0.15, 70.0, false}, {1.0, 0.0, false}}},
+	    {TEXT("Zigzag at a sprint"), {{0.2, 60.0, true}, {0.2, -60.0, true}, {0.2, 60.0, true}, {1.0, 0.0, true}}},
+	    {TEXT("Reversed out of a corner"), {{0.12, 90.0, true}, {0.9, -90.0, true}, {1.0, 0.0, true}}},
+	    {TEXT("Stopped in a corner"), {{0.12, 90.0, false}, {0.1, 90.0, false, false}, {1.0, 90.0, false}}},
+	    {TEXT("Sprint tapped"), {{0.07, 0.0, true}, {0.07, 0.0, false}, {0.1, 0.0, true}, {1.2, 0.0, false}}},
+	    {TEXT("Pressed into a corner"), {{0.05, 45.0, true}, {0.1, 90.0, false}, {1.2, 90.0, true}}},
+	};
+	for (const FLeanScript& Script : Scripts)
+	{
+		for (const double Dt : GTimeSteps)
+		{
+			const FString What = FString::Printf(TEXT("%s at %.0f fps"), Script.Name, 1.0 / Dt);
+			FLeanBench Lean;
+			Lean.Bench.Go(0.0, Script.Moves[0].bSprint, false);
+			Lean.Run(1.5, Dt);
+			Lean.Bench.ClearLog();
+			for (const FLeanMove& Move : Script.Moves)
+			{
+				Lean.Bench.Go(Move.YawDeg, Move.bSprint, false);
+				if (!Move.bGoes)
+				{
+					Lean.Bench.Halt();
+				}
+				Lean.Run(Move.Sec, Dt);
+			}
+			Test.AddInfo(FString::Printf(TEXT("%s: the lean moves %.2f degrees in a frame, arms %.2f in"), *What,
+			                             Lean.WorstJumpDeg, -Lean.LeastOpenDeg));
+			Lean.Run(4.0 / 3.0, Dt);
+			Test.TestTrue(What + TEXT(": nothing is left of it"), Lean.HasNone());
+			Test.TestTrue(What + TEXT(": the lean has no pop"), Lean.WorstJumpDeg < GMostLeanJumpDeg);
+			Test.TestTrue(What + TEXT(": no arm goes in toward the ribs"), Lean.LeastOpenDeg > -GMostTuckedDeg);
+			CheckContact(Test, Lean.Bench, What, 0.08);
+		}
+	}
+}
+
+/** Put somewhere else in the middle of a turn, she stands there as if she had never moved. */
+void CheckTeleportFromTurn(FAutomationTestBase& Test)
+{
+	constexpr double Dt = 1.0 / 60.0;
+	for (const FGaitRow& Gait : GGaits)
+	{
+		FHeroBench Moved;
+		Moved.Go(0.0, Gait.bSprint, Gait.bWalk);
+		Moved.Run(1.5, Dt);
+		Moved.Go(120.0, Gait.bSprint, Gait.bWalk);
+		Moved.Run(0.1, Dt);
+		Moved.Root += FVector(5000.0, -3000.0, 0.0);
+		FHeroBench Fresh;
+		double Most = 0.0;
+		for (FHeroBench* Bench : {&Moved, &Fresh})
+		{
+			Bench->Halt();
+			Bench->Model.Reset(130.0);
+			Bench->Pose(Bench->Model.GetMotion(), Dt);
+		}
+		for (int32 Frame = 0; Frame < 20; ++Frame)
+		{
+			Moved.Step(Dt);
+			Fresh.Step(Dt);
+			for (const int32 Bone : {Moved.Rig.Chest, Moved.Rig.Head})
+			{
+				const FQuat Now = Moved.Core.GetPoser().GetComponent()[Bone].GetRotation();
+				Most = FMath::Max(Most, Now.AngularDistance(Fresh.Core.GetPoser().GetComponent()[Bone].GetRotation()));
+			}
+		}
+		Most = FMath::RadiansToDegrees(Most);
+		Test.AddInfo(
+		    FString::Printf(TEXT("%s, teleported in a turn: chest and head %.3f degrees off"), Gait.Name, Most));
+		Test.TestTrue(FString(Gait.Name) + TEXT(": a turn does not outlast a teleport"), Most < 0.01);
+	}
+}
+
+/** From rest, in the air, on a flight, against a wall and after a teleport nothing may be added. */
+void CheckNoLeanElsewhere(FAutomationTestBase& Test)
+{
+	constexpr double Dt = 1.0 / 60.0;
+	{
+		FLeanBench Lean;
+		Lean.Bench.Go(0.0, true, false);
+		double Most = 0.0;
+		for (int32 Frame = 0; Frame < 16; ++Frame) // The code kit has no start clip and its loop follows after a moment
+		{
+			Lean.Step(Dt);
+			Most = FMath::Max(Most, FMath::Abs(Lean.Now.SideDeg));
+		}
+		Test.TestTrue(TEXT("A straight start leans to neither side"), Most < 1.0e-6);
+		Lean.Run(2.0, Dt);
+		Lean.Bench.Go(90.0, true, false);
+		Lean.Run(0.15, Dt);
+		Test.TestTrue(TEXT("She leans into the corner"), Lean.Now.SideDeg > 3.0);
+		Lean.Bench.Intent.bJumpPressed = true;
+		Lean.Run(0.3, Dt);
+		Test.TestTrue(TEXT("In the air the lean goes"),
+		              !Lean.Bench.Model.GetMotion().bGrounded && FMath::Abs(Lean.Now.SideDeg) < 0.3);
+		Lean.Run(1.5, Dt);
+		Lean.Bench.Go(0.0, true, false);
+		Lean.Run(0.15, Dt);
+		Test.TestTrue(TEXT("She leans into the next corner"), Lean.Now.SideDeg < -3.0);
+		Lean.Bench.Root += FVector(5000.0, -3000.0, 0.0);
+		Lean.Bench.Halt();
+		Lean.Bench.Model.Reset(130.0);
+		Lean.Step(Dt);
+		Test.TestTrue(TEXT("Nothing of it survives a teleport"), Lean.HasNone());
+	}
+	{
+		FLeanBench Lean;
+		Lean.Bench.Go(0.0, false, false);
+		Lean.Run(1.5, Dt);
+		Lean.Bench.Go(0.0, true, false);
+		Lean.Bench.MostCmPerSec = 250.0;
+		Lean.Run(1.0, Dt);
+		Test.TestTrue(TEXT("The push against a wall ends"), FMath::Abs(Lean.Now.ForwardDeg) < 1.0e-6);
+	}
+	{
+		FLeanBench Lean;
+		Lean.Bench.Floor.TreadCm = 29.5;
+		Lean.Bench.Floor.RiseCm = 17.9;
+		Lean.Bench.Floor.LengthCm = 29.5 * 60.0;
+		Lean.Bench.Root.X = -800.0;
+		Lean.Bench.Go(0.0, true, false);
+		double Most = 0.0;
+		int32 On = 0;
+		for (int32 Frame = 0; Frame < 200; ++Frame)
+		{
+			Lean.Step(Dt);
+			On = Lean.Bench.Model.GetMotion().bStairs ? On + 1 : 0;
+			Most = On > 20 ? FMath::Max(Most, FMath::Abs(Lean.Now.ForwardDeg) + FMath::Abs(Lean.Now.SideDeg)) : Most;
+		}
+		Test.TestTrue(TEXT("On a flight nothing is added"), On > 30 && Most < 0.05);
+	}
+}
+} // namespace
+
+/** What no clip can hold: her trunk goes into a corner and into a change of pace, and comes back out of it. */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroAnimLeanCornerTest, "Murim.Runtime.HeroAnim.LeansIntoCorners",
+                                 GMurimHeroAnimTestFlags)
+bool FMurimHeroAnimLeanCornerTest::RunTest(const FString&)
+{
+	CheckLeanInCorners(*this);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroAnimLeanPaceTest, "Murim.Runtime.HeroAnim.LeansWithPace",
+                                 GMurimHeroAnimTestFlags)
+bool FMurimHeroAnimLeanPaceTest::RunTest(const FString&)
+{
+	CheckLeanWithPace(*this);
+	CheckLeanInterrupted(*this);
+	CheckNoLeanElsewhere(*this);
+	CheckTeleportFromTurn(*this);
 	return true;
 }
 
@@ -4923,10 +5593,10 @@ double LineOver(const IMurimHeroFloor& Floor, const FVector& Root)
 struct FSoleLog
 {
 	double KneeJumpDeg = 0.0; // On the finished leg, including the frames when the foot is in the air
-	double InCm = 0.0;     // A held sole in the stone under its ball
-	double OverCm = 0.0;   // A held sole over the highest stone from heel to toe
-	double BounceCm = 0.0; // Up and down again between landing and lift-off
-	double OffSec = 0.0;   // In the air without a break while she stands
+	double InCm = 0.0;        // A held sole in the stone under its ball
+	double OverCm = 0.0;      // A held sole over the highest stone from heel to toe
+	double BounceCm = 0.0;    // Up and down again between landing and lift-off
+	double OffSec = 0.0;      // In the air without a break while she stands
 	double SlipCm = 0.0;
 	int32 Contacts = 0;
 	int32 Sunk = 0;
@@ -5177,15 +5847,10 @@ template <class TMakeBench> void CheckPublicFlight(FAutomationTestBase& Test, TM
 		double Dt;
 		double StartCm;
 	};
-	const FPublicCase Cases[] = {{0, true, GTimeSteps[0], 0.0},
-                               {0, true, GTimeSteps[1], 13.0},
-                               {0, true, GTimeSteps[2], 26.0},
-                               {0, false, GTimeSteps[0], 39.0},
-                               {0, false, GTimeSteps[1], 52.0},
-                               {0, false, GTimeSteps[2], 65.0},
-	                             {1, false, GTimeSteps[1], 13.0},
-	                             {2, true, GTimeSteps[2], 39.0},
-	                             {2, false, GTimeSteps[1], 65.0}};
+	const FPublicCase Cases[] = {
+	    {0, true, GTimeSteps[0], 0.0},   {0, true, GTimeSteps[1], 13.0},  {0, true, GTimeSteps[2], 26.0},
+	    {0, false, GTimeSteps[0], 39.0}, {0, false, GTimeSteps[1], 52.0}, {0, false, GTimeSteps[2], 65.0},
+	    {1, false, GTimeSteps[1], 13.0}, {2, true, GTimeSteps[2], 39.0},  {2, false, GTimeSteps[1], 65.0}};
 	for (const FPublicCase& Case : Cases)
 	{
 		const FGaitRow& Gait = GGaits[Case.GaitIdx];
@@ -5466,6 +6131,65 @@ bool HasAnyClip()
 	return false;
 }
 
+/** Her imported skeleton and clips for the benches that run without the engine around them. */
+class FAssetKit final : public IHeroKit
+{
+public:
+	explicit FAssetKit(USkeletalMesh& Mesh) : Rig(FAssetBench::RigOf(Mesh))
+	{
+		TArray<FBoneIndexType> All;
+		for (int32 Bone = 0; Bone < Rig.Num(); ++Bone)
+		{
+			All.Add(static_cast<FBoneIndexType>(Bone));
+		}
+		Bones.InitializeTo(All, UE::Anim::FCurveFilterSettings(UE::Anim::ECurveFilterMode::DisallowAll), Mesh);
+		for (int32 Index = 0; Index < GMurimHeroClipCount; ++Index)
+		{
+			const TCHAR* Name = FMurimHeroClipSet::NameOf(static_cast<EMurimHeroClip>(Index));
+			Sequences[Index] = LoadObject<UAnimSequence>(nullptr, *(FString(GHeroClipFolder) + Name));
+		}
+	}
+	virtual const FMurimHeroRig& GetRig() const override
+	{
+		return Rig;
+	}
+	virtual void Fill(FMurimHeroClipSet& Out) const override
+	{
+		const bool bFacts = Out.LoadFacts();
+		for (int32 Index = 0; Index < GMurimHeroClipCount; ++Index)
+		{
+			Out.bLoaded[Index] = bFacts && Sequences[Index] != nullptr;
+		}
+	}
+	virtual void Sample(EMurimHeroClip Clip, double Time01, TArray<FTransform>& OutLocal) const override
+	{
+		const UAnimSequence* Sequence = Sequences[static_cast<int32>(Clip)];
+		if (!Sequence)
+		{
+			return;
+		}
+		FMemMark Mark(FMemStack::Get());
+		FCompactPose Pose;
+		Pose.SetBoneContainer(&Bones);
+		Pose.ResetToRefPose();
+		FBlendedCurve Curve;
+		Curve.InitFrom(Bones);
+		UE::Anim::FStackAttributeContainer Attributes;
+		FAnimationPoseData Data(Pose, Curve, Attributes);
+		Sequence->GetAnimationPose(
+		    Data, FAnimExtractContext(FMath::Clamp(Time01, 0.0, 1.0) * static_cast<double>(Sequence->GetPlayLength())));
+		for (const FCompactPoseBoneIndex Bone : Pose.ForEachBoneIndex())
+		{
+			OutLocal[Bones.MakeMeshPoseIndex(Bone).GetInt()] = Pose[Bone];
+		}
+	}
+
+private:
+	FMurimHeroRig Rig;
+	FBoneContainer Bones;
+	UAnimSequence* Sequences[GMurimHeroClipCount] = {}; // The mesh's anim instance keeps them loaded
+};
+
 /** Every clip has to be in use. Each one that is missing or refused is an error of its own, by name. */
 bool CheckClipsOnBench(FAutomationTestBase& Test, const FAssetBench& Bench)
 {
@@ -5635,6 +6359,251 @@ void CheckJogDirector(FAutomationTestBase& Test)
 		              Brake.Samples[0].Clip == EMurimHeroClip::JogStopL && !Brake.Feet[0].bOwnSteps &&
 		                  Brake.Feet[0].WantsGround() == (Frame * Dt >= LeftSec));
 	}
+}
+
+/** A start that the player turns into another gait, by what the director plays in every frame. */
+void CheckChangedStarts(FAutomationTestBase& Test)
+{
+	for (const double Dt : GTimeSteps)
+	{
+		for (const double PressSec : {0.04, 0.07, 0.12, 0.3, 0.45})
+		{
+			for (const bool bToSprint : {true, false})
+			{
+				const FString What = FString::Printf(TEXT("%s start, %s after %.2f s at %.0f fps"),
+				                                     bToSprint ? TEXT("Jog") : TEXT("Sprint"),
+				                                     bToSprint ? TEXT("sprint") : TEXT("jog"), PressSec, 1.0 / Dt);
+				FHeroBench Bench;
+				Bench.Run(0.5, Dt);
+				Bench.ClearLog();
+				double WasSec = 0.0;
+				bool bWasStart = false;
+				bool bLooped = false;
+				int32 Sources = 0;
+				double LastSprint = -1.0;
+				double MostStep = 0.0;
+				for (int32 Frame = 0; Frame < FMath::RoundToInt32(1.2 / Dt); ++Frame)
+				{
+					Bench.Go(0.0, (Frame * Dt >= PressSec) == bToSprint, false);
+					Bench.Step(Dt);
+					const FMurimHeroScore& Score = Bench.Core.GetInput().Score;
+					const FMurimHeroSample& First = Score.Samples[0];
+					const bool bStart =
+					    First.Clip == EMurimHeroClip::JogStart || First.Clip == EMurimHeroClip::SprintStart;
+					if (bStart)
+					{
+						const double Sec = First.Time01 * Bench.Core.Clips.Fact(First.Clip).DurationSec;
+						Test.TestTrue(What + TEXT(": the start never begins again"), !bWasStart || Sec > WasSec);
+						Test.TestFalse(What + TEXT(": no loop comes before the start is over"), bLooped);
+						WasSec = Sec;
+					}
+					bWasStart |= bStart;
+					bLooped |= bWasStart && !bStart;
+					Sources += Score.bNewSource ? 1 : 0;
+					double Sprint = 0.0;
+					for (int32 Index = 0; Index < Score.SampleCount; ++Index)
+					{
+						Sprint +=
+						    Score.Samples[Index].Clip == EMurimHeroClip::Sprint ? Score.Samples[Index].Weight : 0.0;
+					}
+					if (bLooped && LastSprint >= 0.0)
+					{
+						MostStep = FMath::Max(MostStep, FMath::Abs(Sprint - LastSprint));
+					}
+					LastSprint = bLooped ? Sprint : -1.0;
+				}
+				Test.AddInfo(FString::Printf(TEXT("%s: %d sources, the sprint's share moves %.2f in a frame, fastest "
+				                                  "joint %.0f deg/s (%s)"),
+				                             *What, Sources, MostStep, Bench.WorstTurnDegPerSec,
+				                             *Bench.WorstBone.ToString()));
+				Test.TestTrue(What + TEXT(": the loops come in with the pace"), MostStep < 0.3);
+				Test.TestTrue(What + TEXT(": no joint snaps"), Bench.WorstTurnDegPerSec < GMaxJointDegPerSec);
+				Test.TestTrue(What + TEXT(": a planted foot stays within 3 cm"), Bench.Drift() <= GMaxDriftCm);
+			}
+		}
+	}
+}
+
+/** In one frame, at a wall. The gaits swapped at once turned a calf by 57, 54 and 35 to 48 degrees. */
+double MostJointDeg(double Dt)
+{
+	return Dt > 0.02 ? 40.0 : Dt > 0.01 ? 24.0 : 14.0;
+}
+/**
+ * In one frame. Arms carried over as quickly as the legs left their way by 23, 8 and 3 degrees out of a jog, and by 21,
+ * 11 and 5 out of a sprint while a clip that had only just begun was taken to come from a standstill.
+ */
+double MostCarryDeg(double Dt)
+{
+	return Dt > 0.02 ? 17.0 : Dt > 0.01 ? 6.2 : 2.7;
+}
+
+/** A wall takes her speed in one frame. Her head may not nod with it. */
+void CheckHeadAtAWall(FAutomationTestBase& Test)
+{
+	for (const double Dt : GTimeSteps)
+	{
+		for (const bool bSprint : {false, true})
+		{
+			FHeroBench Bench;
+			Bench.Go(0.0, bSprint, false);
+			Bench.Run(1.5, Dt);
+			TArray<FTransform> Last;
+			double Joint = 0.0;
+			FString JointName;
+			const auto HeadOf = [&Bench]()
+			{ return Bench.Core.GetPoser().GetComponent()[Bench.Rig.Head].GetRotation(); };
+			FQuat Head = HeadOf();
+			double Before = 0.0;
+			double After = 0.0;
+			for (int32 Frame = 0; Frame < FMath::RoundToInt32(0.6 / Dt); ++Frame)
+			{
+				const bool bBlocked = Frame * Dt >= 0.3;
+				Bench.MostCmPerSec = bBlocked ? 30.0 : 1.0e6;
+				Last = Bench.Core.GetPoser().GetLocal();
+				Bench.Step(Dt);
+				for (int32 Bone = 1; bBlocked && Bone < Bench.Rig.Num(); ++Bone)
+				{
+					const FString Name = Bench.Rig.Names[Bone].ToString();
+					const double Turn = FMath::RadiansToDegrees(
+					    Last[Bone].GetRotation().AngularDistance(Bench.Core.GetPoser().GetLocal()[Bone].GetRotation()));
+					// No skin hangs on the helper bones
+					if (!Bench.bIsHairBone[Bone] && !Name.StartsWith(TEXT("ik_")) && Turn > Joint)
+					{
+						Joint = Turn;
+						JointName = Name;
+					}
+				}
+				double& Most = bBlocked ? After : Before;
+				Most = FMath::Max(Most, FMath::RadiansToDegrees(Head.AngularDistance(HeadOf())) / (60.0 * Dt));
+				Head = HeadOf();
+			}
+			Test.AddInfo(
+			    FString::Printf(TEXT("%s into a wall at %.0f fps: the head turns %.2f degrees in a sixtieth of "
+			                         "a second, %.2f before, a joint at most %.1f degrees in a frame (%s)"),
+			                    bSprint ? TEXT("Sprint") : TEXT("Jog"), 1.0 / Dt, After, Before, Joint, *JointName));
+			Test.TestTrue(TEXT("The head does not nod at a wall"), After < 2.5);
+			Test.TestTrue(TEXT("The gaits do not swap in one frame at a wall"), Joint < MostJointDeg(Dt));
+		}
+	}
+}
+
+/** Arms and neck when a stop or a new start cuts in: how far a joint is from where its last frame was taking it. */
+void CheckUpperBodyCarries(FAutomationTestBase& Test)
+{
+	const TCHAR* const Joints[] = {TEXT("upperarm_l"), TEXT("upperarm_r"), TEXT("lowerarm_l"),
+	                               TEXT("lowerarm_r"), TEXT("neck_01"),    TEXT("neck_02")};
+	for (const double Dt : GTimeSteps)
+	{
+		for (int32 Gait = 1; Gait < 3; ++Gait)
+		{
+			double Most = 0.0;
+			FString Where;
+			for (int32 Run = 0; Run < 6; ++Run)
+			{
+				FHeroBench Bench;
+				TArray<FTransform> Older;
+				TArray<FTransform> Last;
+				const auto Watch = [&](double Seconds, const TCHAR* While)
+				{
+					for (int32 Frame = 0; Frame < FMath::RoundToInt32(Seconds / Dt); ++Frame)
+					{
+						Older = Last;
+						Last = Bench.Core.GetPoser().GetLocal();
+						Bench.Step(Dt);
+						for (const TCHAR* Joint : Joints)
+						{
+							const int32 Bone = Bench.Rig.Find(Joint);
+							if (Older.IsEmpty() || Bone == INDEX_NONE)
+							{
+								continue;
+							}
+							const FQuat Was = Last[Bone].GetRotation();
+							const FQuat Goes = Was * Older[Bone].GetRotation().Inverse() * Was;
+							const double Off = FMath::RadiansToDegrees(
+							    Goes.AngularDistance(Bench.Core.GetPoser().GetLocal()[Bone].GetRotation()));
+							Where = Off > Most
+							            ? FString::Printf(
+							                  TEXT("%s, %s %d after %.3f s, %s"), Joint, While, Run, (Frame + 1) * Dt,
+							                  FMurimHeroClipSet::NameOf(Bench.Core.GetInput().Score.Samples[0].Clip))
+							            : Where;
+							Most = FMath::Max(Most, Off);
+						}
+					}
+				};
+				Bench.Go(0.0, GGaits[Gait].bSprint, false);
+				Bench.Run(1.4 + 0.05 * Run, Dt);
+				Bench.Halt();
+				Watch(0.1 + 0.03 * Run, TEXT("stop"));
+				Bench.Go(0.0, GGaits[Gait].bSprint, false);
+				Watch(0.5, TEXT("start again"));
+			}
+			const FString What =
+			    FString::Printf(TEXT("%s stopped and started again at %.0f fps"), GGaits[Gait].Name, 1.0 / Dt);
+			Test.AddInfo(
+			    FString::Printf(TEXT("%s: arms and neck leave their way by %.1f degrees (%s)"), *What, Most, *Where));
+			Test.TestTrue(What + TEXT(": arms and neck go over without a pop"), Most < MostCarryDeg(Dt));
+		}
+	}
+}
+
+/** A tap on the key is over in a moment. She leans into it as far as it carries her, and not into a whole start. */
+void CheckTapsLeanLess(FAutomationTestBase& Test)
+{
+	for (const double Dt : GTimeSteps)
+	{
+		for (int32 Gait = 1; Gait < 3; ++Gait)
+		{
+			const auto MostLeanCm = [&](double HoldSec)
+			{
+				FHeroBench Bench;
+				Bench.Run(1.5, Dt);
+				const int32 Chest = Bench.Rig.Find(TEXT("spine_05"));
+				const auto LeanCm = [&]()
+				{
+					const TArray<FTransform>& Pose = Bench.Core.GetPoser().GetComponent();
+					return FVector::Dist2D(Pose[Chest].GetLocation(), Pose[Bench.Rig.Pelvis].GetLocation());
+				};
+				double Most = 0.0;
+				for (int32 Frame = 0; Frame < FMath::RoundToInt32(0.5 / Dt); ++Frame)
+				{
+					if ((Frame + 0.5) * Dt < HoldSec)
+					{
+						Bench.Go(0.0, GGaits[Gait].bSprint, false);
+					}
+					else
+					{
+						Bench.Halt();
+					}
+					Bench.Step(Dt);
+					Most = FMath::Max(Most, LeanCm());
+				}
+				return Most;
+			};
+			const double Tapped = MostLeanCm(0.1);
+			const double Started = MostLeanCm(1.0);
+			const FString What = FString::Printf(TEXT("%s at %.0f fps: her chest goes %.1f cm ahead in a tap and %.1f "
+			                                          "cm in a start"),
+			                                     GGaits[Gait].Name, 1.0 / Dt, Tapped, Started);
+			Test.AddInfo(What);
+			Test.TestTrue(What, Tapped < 0.7 * Started);
+		}
+	}
+}
+
+/** Everything the lean does, on her own proportions and with her own arms. */
+void CheckLeanOnMesh(FAutomationTestBase& Test, USkeletalMesh& Mesh)
+{
+	const FAssetKit Kit(Mesh);
+	TGuardValue<const IHeroKit*> Guard(GHeroKit, &Kit);
+	CheckLeanInCorners(Test);
+	CheckLeanWithPace(Test);
+	CheckLeanInterrupted(Test);
+	CheckNoLeanElsewhere(Test);
+	CheckChangedStarts(Test);
+	CheckTapsLeanLess(Test);
+	CheckHeadAtAWall(Test);
+	CheckUpperBodyCarries(Test);
 }
 
 /** One run only. A foot standing at the end of a stop cannot share its anchor with the next run. */
@@ -6059,6 +7028,7 @@ bool FMurimHeroAnimAssetsTest::RunTest(const FString& Parameters)
 		}
 		CheckReversals(*this, Mesh, ReversalBench);
 	}
+	CheckLeanOnMesh(*this, *Mesh);
 	CheckFlightStarts(*this, Mesh);
 	CheckStopsAndReversals(*this, Mesh);
 	FMurimHeroClipSet Data;

@@ -3,7 +3,10 @@
 #include "CoreMinimal.h"
 #include "Hero/MurimHeroAnimClips.h"
 #include "Hero/MurimHeroAnimDirector.h"
+#include "Hero/MurimHeroAnimLean.h"
+#include "Hero/MurimHeroArmGuard.h"
 #include "Hero/MurimHeroFeet.h"
+#include "Hero/MurimHeroGiveWay.h"
 #include "Hero/MurimHeroHair.h"
 
 /** Everything the worker needs for one frame, copied from the game thread. */
@@ -15,10 +18,13 @@ struct FMurimHeroPoseInput
 	double Dt = 0.0;
 	double FacingYawDeg = 0.0;
 	double TorsoLeadDeg = 0.0;
+	double TurnLeftDeg = 0.0; // From FacingYawDeg to where the turn ends
+	FMurimHeroLeanNow Lean;
 	double SpeedCmPerSec = 0.0;
 	FVector VelocityCmPerSec = FVector::ZeroVector; // Of the body, with the rise of a slope or a flight
 	FVector WindCmPerSec2 = FVector::ZeroVector;
-	bool bSnap = false; // A teleport or a fresh start: nothing carries over
+	bool bSnap = false;    // A teleport or a fresh start: nothing carries over
+	bool bStalled = false; // The frame took longer than Dt says, so the way she went tells no speed
 	bool bUseFeet = true;
 };
 
@@ -30,7 +36,24 @@ struct FMurimHeroPoseResult
 	bool bScorePlanted[2] = {false, false}; // What the clips asked for in the same frame
 	bool bOutOfReach[2] = {false, false};
 	double SlackCm[2] = {0.0, 0.0}; // What a planted leg could still give with its heel right up
+	FMurimHeroReach Reach;
 	bool bValid = false;
+};
+
+/** One part of her that runs ahead into a turn. */
+struct FMurimHeroLead
+{
+	/** Goes after the lead that is wanted. */
+	void Follow(double WantDeg, double HalfLifeSec, const FMurimHeroPoseInput& Input);
+	/** What another wish changes in one step is added here and fades. */
+	double CarryOver(double SuddenDeg, double SuddenDegPerSec, const FMurimHeroPoseInput& Input);
+
+	double Deg = 0.0;
+	double Speed = 0.0;
+
+private:
+	double CarryDeg = 0.0;
+	double CarrySpeed = 0.0;
 };
 
 /** Blends clips, carries old poses over, leads with the torso and stands the legs on their goals. Worker thread. */
@@ -82,17 +105,24 @@ private:
 	         TArray<FTransform>& Out);
 	/** Turns everything that hangs from the root back by what the clip has turned the hips. */
 	void TakeOffTurn(double TurnedDeg, TArray<FTransform>& InOutLocal) const;
+	void FindEarlier(const FMurimHeroClipSet& Clips, const FMurimHeroPoseInput& Input, FSampler Sampler);
 	void BeginCarry(const FMurimHeroClipSet& Clips, const FMurimHeroPoseInput& Input, FSampler Sampler);
 	void ApplyCarry(double Dt);
 	void Compose(const FMurimHeroPoseInput& Input);
 	/** Arms and legs working for balance in a long fall, as a turn in component space. */
 	FQuat FallTurn(int32 Bone, double FacingDeg) const;
-	void LevelHead(FTransform& Head, double YawDeg, double SpeedCmPerSec) const;
+	/** This share of the trunk's lean, as a turn in component space. */
+	static FQuat LeanTurn(const FMurimHeroLeanNow& Lean, const FQuat& Face, double Share);
+	/** What the arm on this side does beyond its clip, as a turn in component space about the shoulder. */
+	FQuat ArmTurn(const FMurimHeroLeanNow& Lean, int32 Side) const;
+	void EaseLead(const FMurimHeroPoseInput& Input);
+	void LevelHead(FTransform& Head, double YawDeg) const;
 	void PlaceFeet(const FMurimHeroPoseInput& Input);
 	void LimitHipsForSupport(const FMurimHeroPoseInput& Input, const FMurimHeroPrint (&Wanted)[2],
 	                         const FVector (&Normals)[2]);
 	void MarkFeetDirty();
 	void WriteFinalLocal();
+	void ReportReach(const FMurimHeroPoseInput& Input);
 	/** How far the hips go to stand over her feet, where a rim or a flight keeps those from their usual place. */
 	FVector WantedShiftCm(const FMurimHeroPoseInput& Input, const FMurimHeroPrint (&Wanted)[2]) const;
 	/** A sharp turn on level ground, where a foot may be left beside her. */
@@ -102,6 +132,8 @@ private:
 	}
 	FVector LagCm(const FMurimHeroPoseInput& Input, const FMurimHeroPrint (&Wanted)[2]) const;
 	void TranslatePelvis(const FVector& Offset);
+	/** The ground or a wall can change her speed from one frame to the next. Her hips take a moment to follow. */
+	void KeepHipsGoing(const FMurimHeroPoseInput& Input);
 	void ShiftHips(const FMurimHeroPoseInput& Input, const FMurimHeroPrint (&Wanted)[2]);
 	double WantedPelvisCm(const FMurimHeroPoseInput& Input, const FMurimHeroPrint (&Wanted)[2],
 	                      const FVector (&Normals)[2]) const;
@@ -125,7 +157,7 @@ private:
 	void LookAhead(const FMurimHeroClipSet& Clips, const FMurimHeroPoseInput& Input);
 	void EaseReach(int32 Side, const FVector& Hip, const FVector& Normal, double Share,
 	               FMurimHeroPrint& InOutPrint) const;
-	void LevelToes(const FMurimHeroLeg& Leg, double HeightCm, const FVector& Normal, double Share);
+	void LevelToes(const FMurimHeroPoseInput& Input, int32 Side, double HeightCm, const FVector& Normal);
 	/** Leans the heel for where the leg will be in a moment, because it takes time to come up without a snap. */
 	double HeelPitchDeg(const FMurimHeroPoseInput& Input, int32 Side, const FMurimHeroPrint& Print,
 	                    const FVector& Normal) const;
@@ -134,6 +166,12 @@ private:
 	                       const FVector& Normal) const;
 	void KeepOffGround(const FMurimHeroPoseInput& Input, int32 Side, const FMurimHeroPrint& Wanted,
 	                   FMurimHeroPrint& InOutPrint) const;
+	/** A knee has to slow down before it is straight. So a foot in the air may come a little short for a moment. */
+	void BendForStrike(const FMurimHeroPoseInput& Input, int32 Side, const FVector& Normal,
+	                   FMurimHeroPrint& InOutPrint) const;
+	void BrakeKnee(const FMurimHeroPoseInput& Input, int32 Side, const FVector& Normal, double GroundZ,
+	               FMurimHeroPrint& InOutPrint) const;
+	double KneeAt(const FMurimHeroLeg& Leg, double ReachSq) const;
 	void EaseOverEdge(const FMurimHeroPoseInput& Input, int32 Side, const FVector& Normal,
 	                  FMurimHeroPrint& InOutPrint) const;
 	void RollHeel(const FMurimHeroPoseInput& Input, int32 Side, const FVector& Normal, FMurimHeroPrint& InOutPrint);
@@ -142,9 +180,11 @@ private:
 
 	FMurimHeroRig Rig;
 	FMurimHeroHair Hair;
+	FMurimHeroArmGuard ArmGuard;
 	TArray<FTransform> Target;
 	TArray<FTransform> Scratch;
 	TArray<FTransform> Earlier;
+	TArray<FTransform> NextPose;
 	TArray<FTransform> Posed; // Clips with the old pose carried over, before any solver
 	TArray<FTransform> LastPosed;
 	TArray<FTransform> OlderPosed;
@@ -159,6 +199,11 @@ private:
 	FVector ShiftCm = FVector::ZeroVector; // Of the hips along the ground, in component space
 	FVector ShiftSpeed = FVector::ZeroVector;
 	double PelvisSpeed = 0.0;
+	FVector BodyCm = FVector::ZeroVector; // Where the movement model had her one step ago, and how fast she went. World
+	FVector BodySpeed = FVector::ZeroVector;
+	FVector BehindCm = FVector::ZeroVector; // The hips, of where that puts them
+	FVector BehindSpeed = FVector::ZeroVector;
+	bool bBodyKnown = false;
 	double LowHipsCm = 0.0; // Where the clips have the hips at their lowest
 	FSoon ForHips[2];       // Over the time the hips look ahead
 	FSoon ForHeel[2];       // And the heel
@@ -167,12 +212,23 @@ private:
 	double ClipReachCm[2] = {0.0, 0.0}; // From hip to ankle
 	double OwnReachCm[2] = {0.0, 0.0};  // From hip to ankle in the clip. Zero where the clip does not know the ground
 	double Softness[2] = {0.0, 0.0};    // How much a swinging leg is kept off full stretch
+	double HangCm[2] = {0.0, 0.0};      // How far it is up over the ground for toes that point down
 	double LastReachSq[2] = {};         // Squared distance from hip to ankle on the last solved frame
-	double HeelLean[2] = {0.0, 0.0};    // Degrees added to the clip to keep a foot in reach or flat enough to stand
-	double LeadDeg = 0.0;
-	double LeadSpeed = 0.0;
+	double FlatDeg[2] = {};             // Turns a sole down that has to stand while its clip still has it in the air
+	double KneeSpeed[2] = {};           // Radians a second, negative as it straightens
+	double ToesUpDeg[2] = {0.0, 0.0};   // How far the toe joint has given to lie along the ground
+	double ToesUpSpeed[2] = {0.0, 0.0};
+	double HeelLean[2] = {0.0, 0.0}; // Degrees added to the clip to keep a foot in reach or flat enough to stand
+	double HeelSpeed[2] = {0.0, 0.0};
+	double LeadDeg = 0.0; // Of the chest ahead of her hips
 	double LookDeg = 0.0; // Of the head alone, on top of that
-	double LookSpeed = 0.0;
+	FMurimHeroLead ChestLead;
+	FMurimHeroLead HeadLead;
+	double LeftDeg = 0.0; // Of her turn, one step ago
+	double LastFacingDeg = 0.0;
+	double LastSharp = 1.0;
+	double LevelShare = 0.0; // Of the way back to upright that the head goes
+	double LevelSpeed = 0.0;
 	double FallNow = 0.0;
 	double FallSec = 0.0;
 	int32 PosesSeen = 0;

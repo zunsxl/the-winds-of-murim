@@ -5,7 +5,7 @@
   "licence_url": "https://creativecommons.org/licenses/by/3.0/",
   "licence_wording": "Open Motion Project by ACCAD/The Ohio State University is licensed under a Creative Commons Attribution 3.0 Unported License.",
   "read_on": "2026-12-26",
-  "changes": "Retargeted to Hua Yan, cut, blended, mirrored where stated, re-timed and given new footfalls. Legs, hips and trunk follow the takes, with the knees kept from falling inward and, in StairUpJog and StairUpSprint, the swinging foot led closer over the steps. In Walk, StairUpWalk and StairDownWalk most of the difference between the performer's two sides is taken out, and in Walk the height of the hips is set by script. In JogPivotL and JogPivotR the hips turn as the game's movement model turns them. The arms, hands and shoulders are keyed by project script, except in JumpRise. JumpRiseStand, Fall, Land, IdleShift and the four turns on the spot are keyed by project script over Idle.",
+  "changes": "Retargeted to Hua Yan, cut, blended, mirrored where stated, re-timed and given new footfalls. Legs, hips and trunk follow the takes, with the knees kept from falling inward and, in StairUpJog and StairUpSprint, the swinging foot led closer over the steps. In Walk, StairUpWalk and StairDownWalk most of the difference between the performer's two sides is taken out, and in Walk the height of the hips is set by script. In JogPivotL and JogPivotR the hips turn as the game's movement model turns them. The arms, hands and shoulders are keyed by project script. JumpRiseStand, Fall, Land, IdleShift and the four turns on the spot are keyed by project script over Idle, and JumpRunL and JumpRunR over Jog.",
   "line_endings": "The takes are stored with LF line endings so that Git keeps their hashes. Nothing else in them was changed.",
   "archives": [
     {
@@ -83,13 +83,6 @@
       "sha256": "c8c00c1b49255f2ad3145aaa92cc316623d6cbf26d094b3d4b2fb3faa89c3a50",
       "sha256_in_archive": "1a1a3d49713aec84dd04a52067993cb7df98cc19fc160483b79f0b80e326c9d9",
       "used_for": "PivotL and JogPivotL, PivotR and JogPivotR mirrored"
-    },
-    {
-      "file": "Male2_C19_RunToJumpToWalk.bvh",
-      "archive": "Male2_bvh.zip",
-      "sha256": "adbf10154be79ccd5baccad9ea6b4850cfe8a00d9bd43e04f3a652600cddede9",
-      "sha256_in_archive": "1c7d2755f5da18155bbc926c13908e36e438c204ffd432f5abeda74a1428dd4b",
-      "used_for": "JumpRise"
     },
     {
       "file": "Male2_C1_StandToRun.bvh",

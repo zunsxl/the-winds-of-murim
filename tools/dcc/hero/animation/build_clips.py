@@ -99,7 +99,7 @@ def measure(studio: Studio, clip, turn, at, hand_step=None) -> dict:
     n = len(turn) - 1
     row = studio.checker.measure(clip.name, turn, at, clip.root, windows(clip), loop=clip.loop, stride=clip.stride, speed=speed,
                                  steps_per_sec=cadence, floor=floor_of(clip), hand_step=hand_step or max(1, n // 40),
-                                 rising=bool(clip.stairs) or clip.name in ("JumpRise", "JumpRiseStand", "Fall"))
+                                 rising=bool(clip.stairs) or clip.name in ("JumpRunL", "JumpRunR", "JumpRiseStand", "Fall"))
     made = next((g for g in recipes.LOOPS if g.name == clip.name), None)
     row["source"] = " and ".join([made.take] + ([made.upper[0]] if made.upper else [])) if made else clip.note
     return row
@@ -122,7 +122,7 @@ JOINS_AT = [("JogStopL", 0, "Jog", 0., 0.), ("JogStopR", 0, "Jog", .5, 0.), ("Sp
             ("SprintStopR", 0, "Sprint", .5, 0.), ("PivotL", 0, "Sprint", .5, 0.), ("PivotR", 0, "Sprint", 0., 0.),
             ("PivotL", -1, "Sprint", 0., -180.), ("PivotR", -1, "Sprint", .5, 180.), ("JogStart", 26, "Jog", .65, 0.),
             ("JogStart", -1, "Jog", 0., 0.), ("SprintStart", 33, "Sprint", .25, 0.), ("SprintStart", -1, "Sprint", 0., 0.),
-            ("JumpRise", -1, "Fall", 0., 0.), ("JumpRiseStand", -1, "Fall", 0., 0.)]
+            ("JumpRunL", -1, "Jog", .5, 0.), ("JumpRunR", -1, "Jog", 0., 0.), ("JumpRiseStand", -1, "Fall", 0., 0.)]
 JOINS_AT += [("JogStopAirL", 0, "Jog", .675, 0.), ("JogStopAirR", 0, "Jog", .175, 0.), ("JogStopAirL", 6, "Jog", .825, 0.),
              ("JogStopAirR", 6, "Jog", .325, 0.), ("JogPivotL", 0, "Jog", .75, 0.), ("JogPivotR", 0, "Jog", .25, 0.),
              ("JogPivotL", -1, "Jog", 0., -180.), ("JogPivotR", -1, "Jog", .5, 180.), ("JogStopAirL", -1, "Idle", 0., 0.),

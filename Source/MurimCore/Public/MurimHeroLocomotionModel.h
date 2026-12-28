@@ -99,6 +99,8 @@ private:
 	void ReadIntent(const FMurimHeroIntent& Intent);
 	void ReadStairs(const FMurimHeroGround& Ground, double DeltaSeconds);
 	void ReadContact(bool bGrounded);
+	/** She pulls up in front of a wall with an ordinary stop. She does not run into it and stop there. */
+	void ReadWall(double WallAheadCm, double DeltaSeconds);
 	void LeaveGround(bool bJumped);
 	void Land();
 	void ChooseDriveAfterLanding();
@@ -142,6 +144,8 @@ private:
 	EMurimHeroPhase CurrentPhase() const;
 	double CurrentPhaseAlpha() const;
 	void CommitGround(double WantedSpeed, double ResolvedSpeed, double DeltaSeconds);
+	/** Along a wall she takes the steps of the speed that is left to her, not those of a sprint in slow motion. */
+	void StepAlongWall(double WantedSpeed, double ResolvedSpeed, double DeltaSeconds);
 
 	FMurimHeroMovementConfig Config;
 	FMurimHeroMotion Motion;
@@ -154,6 +158,7 @@ private:
 	double TravelYawDeg = 0.0; // Where the body goes. The legs face the same way except while pivoting or landing
 	double FacingYawDeg = 0.0;
 	double TorsoLeadDeg = 0.0;
+	double TurnLeftDeg = 0.0;
 	double TurnPace = 1.0; // Of the set speed, while she walks round a sharp corner
 
 	bool bWantsMove = false;
@@ -185,6 +190,12 @@ private:
 	bool bLandedInCommit = false;
 
 	FMurimVec2 StepTravelCm;
+	double RoomCm = 0.0;       // Free way that is left for a stop
+	bool bAtWall = false;      // The key still points at a wall she has stopped for
+	bool bFacesWall = false;   // And she has come round to it
+	bool bTurnsAtWall = false; // Close to it, and not yet facing it
 	double HeldSec = 0.0;
 	bool bHeld = false; // Something stands in the way and the hero stands with it
+	double RubbedSec = 0.0;
+	double RubbedShare = 1.0; // Of the wanted speed, that a wall she slides along has left her for a while
 };

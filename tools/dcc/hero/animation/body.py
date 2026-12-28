@@ -1,6 +1,8 @@
 """Shared adjustments to a retargeted body: trunk lean, level head, relaxed hands and arms clear of the hips."""
 from __future__ import annotations
 
+import math
+
 import numpy as np
 
 from rig import Rig, about, blend, exp, log, unit
@@ -44,6 +46,20 @@ def tilt(rig: Rig, turn: np.ndarray, hips, chest, head=0., axis=(0., 1., 0.)) ->
 def side_lean(rig: Rig, turn: np.ndarray) -> np.ndarray:
     """How far the ribs tip to her right, in degrees."""
     return np.degrees(np.arcsin(np.clip(turn[:, rig.index["spine_05"], 2, 1], -1., 1.)))
+
+
+def calm_trunk(rig: Rig, turn: np.ndarray, frames: int = 3) -> None:
+    """Average spine, neck and head over some captured frames either way. One misread frame there jerks everything above it."""
+    weights = np.array([math.comb(2 * frames, k) for k in range(2 * frames + 1)]) / 4. ** frames
+    local = {}
+    for bone in (*SPINE, "neck_01", "neck_02", "head"):
+        j = rig.index[bone]
+        own = np.swapaxes(turn[:, rig.parents[j]], -1, -2) @ turn[:, j]
+        near = [log(np.swapaxes(own, -1, -2) @ own[np.clip(np.arange(len(own)) + k - frames, 0, len(own) - 1)]) for k in range(2 * frames + 1)]
+        local[bone] = own @ exp(sum(w * v for w, v in zip(weights, near)))
+    for bone, own in local.items():
+        j = rig.index[bone]
+        rotate(rig, turn, bone, turn[:, rig.parents[j]] @ own @ np.swapaxes(turn[:, j], -1, -2))
 
 
 def steady_head(rig: Rig, turn: np.ndarray, target: np.ndarray, keep: float) -> None:

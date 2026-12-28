@@ -49,6 +49,7 @@ struct FMurimHeroRig
 	static constexpr double ToeAheadCm = 6.5;   // Past the ball
 	static constexpr double HeelBehindCm = 5.5; // Past the ankle
 	static constexpr double HeelToBallCm = 16.0;
+	static constexpr double HipsLeanShare = 0.3; // Of the trunk's lean. More would lift one hip off its leg
 
 	TArray<FName> Names;
 	TArray<int32> Parents;
@@ -56,6 +57,7 @@ struct FMurimHeroRig
 	TArray<FTransform> RefComponent;
 	TArray<bool> UnderPelvis;
 	TArray<bool> OverHips; // The spine and everything it carries
+	TArray<bool> InArms;   // From the collarbones to the fingers
 	int32 TrunkFoot() const
 	{
 		return Lead.IsEmpty() ? INDEX_NONE : Lead[0];
@@ -69,6 +71,11 @@ struct FMurimHeroRig
 	TArray<int32> Lead;    // Spine and neck from the bottom up. They share the torso's lead
 	FMurimHeroLeg Legs[2]; // Left, right
 	int32 UpperArms[2] = {INDEX_NONE, INDEX_NONE};
+	int32 LowerArms[2] = {INDEX_NONE, INDEX_NONE};
+	int32 Hands[2] = {INDEX_NONE, INDEX_NONE};
+	int32 Fingers[2] = {INDEX_NONE, INDEX_NONE}; // The end of the longest
+	int32 Chest = INDEX_NONE;                    // The top of the spine, which carries both arms
+	TArray<double> LeadLeanShare; // How much of the trunk's lean each of Lead has. The neck takes it off again
 
 	/** False when a bone the solvers need is missing. The rig is then only good for the reference pose. */
 	bool Build(const TArray<FName>& InNames, const TArray<int32>& InParents, const TArray<FTransform>& InRefLocal);
@@ -87,6 +94,7 @@ struct FMurimHeroRig
 	void ToComponent(const TArray<FTransform>& Local, TArray<FTransform>& OutComponent) const;
 
 private:
+	void ShareLean();
 	bool BuildLeg(int32 Side, const TCHAR* Suffix);
 	void FindFollowers(FMurimHeroLeg& Leg) const;
 	bool bUsable = false;

@@ -8,7 +8,10 @@ class UAnimSequence;
 class UMurimHeroAnimInstance;
 class USkeletalMesh;
 
-/** Floors as the player sees them: traces the drawn triangles, not the sloping hulls under some stairs. */
+/**
+ * Floors as the player sees them: traces the drawn triangles, not the sloping hulls under some stairs. Walls as her
+ * body meets them.
+ */
 class FMurimHeroWorldFloor final : public IMurimHeroFloor
 {
 public:
@@ -19,7 +22,7 @@ public:
 	}
 	virtual bool FindTop(const FVector& AtCm, double UpCm, double DownCm, FVector& OutCm,
 	                     FVector& OutNormal) const override;
-	virtual double ClearLength(const FVector& FromCm, const FVector& ToCm) const override;
+	virtual double ClearLength(const FVector& FromCm, const FVector& ToCm, double RadiusCm) const override;
 
 private:
 	bool Trace(const FVector& From, const FVector& To, FHitResult& OutHit) const;

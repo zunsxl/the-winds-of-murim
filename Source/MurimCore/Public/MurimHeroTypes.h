@@ -151,8 +151,9 @@ struct MURIMCORE_API FMurimHeroGround
 {
 	bool bGrounded = true;
 	bool bStairs = false;
-	double TreadDepthCm = 0.0; // Along the direction of travel. 0 when not on stairs
-	double RiseCm = 0.0;       // Per tread. Positive when the hero is going up
+	double TreadDepthCm = 0.0;  // Along the direction of travel. 0 when not on stairs
+	double RiseCm = 0.0;        // Per tread. Positive when the hero is going up
+	double WallAheadCm = 1.0e6; // Free way to a wall met square on, the way she wants to go or else the way she goes
 };
 
 /** The authoritative motion of the hero after a step. Animation, camera and tests read this and nothing else. */
@@ -168,6 +169,7 @@ struct MURIMCORE_API FMurimHeroMotion
 	double VerticalCmPerSec = 0.0;
 	double FacingYawDeg = 0.0; // Pelvis and legs
 	double TorsoYawDeg = 0.0;  // World yaw. Leads FacingYawDeg into a turn
+	double TurnLeftDeg = 0.0;  // From FacingYawDeg to the way the player wants, as she goes round. 0 without a wish
 	double PivotFromYawDeg = 0.0;
 	double PivotTurnSign = 0.0; // +1 for right, -1 for left, 0 outside a pivot. The torso may still be unwinding.
 
@@ -187,4 +189,5 @@ struct MURIMCORE_API FMurimHeroMotion
 	double LandSpeedCmPerSec = 0.0; // Downward speed at the last landing
 	bool bWalkToggled = false;
 	bool bJumpStarted = false; // True on the one step that leaves the ground
+	bool bBrakes = false;      // On her way to rest, also while Phase still says Land
 };

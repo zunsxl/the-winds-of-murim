@@ -9,10 +9,23 @@ namespace
 constexpr double LookSec = 0.30; // How far ahead the hero reads the way
 constexpr double LookMinCm = 45.0;
 constexpr double LookMaxCm = 150.0;
-constexpr double WallLookSec = 0.10;
+constexpr double WallLookSec = 0.15; // Long enough to come round from the steepest angle before she touches it
 constexpr double WallLookMinCm = 12.0;
 constexpr double GrazeCm = 1.0;    // The look-ahead body is this much slimmer, so that it never starts in contact
-constexpr double HeadOnCos = 0.88; // Within 28 degrees of square, a wall stops the hero
+constexpr double HeadOnCos = 0.92; // Within 23 degrees of square a wall stops the hero, and a slide there would too
+constexpr double StandsOnCos = 0.68; // Once she stands there the camera may swing further before she goes along it
+constexpr double StandsWithinCm = 45.0;
+constexpr double EdgeLookSec = 0.22; // Sooner than she would have to pull up
+constexpr double EdgeRoomCm = 1.0;
+constexpr double EdgeLeastCm = 2.0; // Met less far from her middle it is no edge but a face
+constexpr double EdgeMostDeg = 75.0;
+constexpr double EdgeBeyondCm = 40.0;
+constexpr double FaceCos = 0.985; // The body is round. Where it touches a face it touches it squarely, but not an edge
+constexpr double SkimsCos = 0.26; // Within 15 degrees of its face she just goes along a wall
+constexpr double AlongCos = 0.39; // A way to the side of a post that is no more than 67 degrees off
+constexpr double WallAheadLookCm = 120.0; // Further than she needs to pull up from a sprint
+constexpr double WallMaxNormalZ = 0.3;    // The edge of a tread that her body meets from above is no wall
+constexpr double NoWallCm = 1.0e6;
 constexpr double TurnStepDeg = 10.0;
 constexpr double MaxTurnDeg = 90.0;
 constexpr double KeptMaxTurnDeg =
@@ -161,9 +174,11 @@ void UMurimHeroMovementComponent::ControlledCharacterMove(const FVector&, float 
 	}
 	const bool bWasOnGround = IsMovingOnGround();
 	const FVector FromCm = UpdatedComponent->GetComponentLocation();
-	const FMurimHeroGround Ground = ReadGround(DeltaSeconds);
+	FMurimHeroGround Ground = ReadGround(DeltaSeconds);
 	const FMurimHeroIntent Steered = bOnPiece ? StepOffIntent() : SteerIntent(DeltaSeconds);
+	Ground.WallAheadCm = Ground.bGrounded && !bOnPiece ? WallAheadCm(Steered) : NoWallCm;
 	const FMurimHeroMotion& Motion = Model.Step(DeltaSeconds, Steered, Ground);
+	bStandsAtWall = Motion.Phase == EMurimHeroPhase::Idle && Ground.WallAheadCm < StandsWithinCm && !bAlongWall;
 	Intent.bJumpPressed = false;
 	StepVelocity = FVector2D(Model.GetStepVelocity().X, Model.GetStepVelocity().Y);
 	if (Motion.bJumpStarted)
@@ -237,7 +252,25 @@ FMurimHeroGround UMurimHeroMovementComponent::ReadGround(double DeltaSeconds)
 bool UMurimHeroMovementComponent::IsWalkable(const FHitResult& Hit) const
 {
 	// A hero who comes down on a chest has landed. One who walks into it stays on the floor.
-	return Super::IsWalkable(Hit) && (!IsMovingOnGround() || bOnPiece || !IsObstacle(Hit.GetComponent()));
+	return (RestsOnEdge(Hit) || Super::IsWalkable(Hit)) &&
+	       (!IsMovingOnGround() || bOnPiece || !IsObstacle(Hit.GetComponent()));
+}
+
+bool UMurimHeroMovementComponent::RestsOnEdge(const FHitResult& Hit) const
+{
+	// The side of a slab may lean in under its top. Let down onto the edge between them, she touches that side from
+	// behind and the engine turns its normal round. It then points against the contact, which no real slope does.
+	const bool bFromAbove = Hit.TraceEnd.Z < Hit.TraceStart.Z && FVector::Dist2D(Hit.TraceStart, Hit.TraceEnd) < 0.01;
+	return bFromAbove && IsMovingOnGround() && Hit.IsValidBlockingHit() && Hit.Normal.Z >= GetWalkableFloorZ() &&
+	       (FVector2D(Hit.ImpactNormal) | FVector2D(Hit.Normal)) < 0.0;
+}
+
+FVector UMurimHeroMovementComponent::ComputeGroundMovementDelta(const FVector& Delta, const FHitResult& RampHit,
+                                                                bool bHitFromLineTrace) const
+{
+	// The turned normal is not the way the ground goes.
+	return RestsOnEdge(RampHit) ? FVector(Delta.X, Delta.Y, 0.0)
+	                            : Super::ComputeGroundMovementDelta(Delta, RampHit, bHitFromLineTrace);
 }
 
 bool UMurimHeroMovementComponent::CanStepUp(const FHitResult& Hit) const
@@ -815,9 +848,12 @@ bool UMurimHeroMovementComponent::StandsOnLevelGround(double LowestZCm) const
 FMurimHeroIntent UMurimHeroMovementComponent::SteerIntent(double DeltaSeconds)
 {
 	FMurimHeroIntent Steered = Intent;
+	PieceAheadCm = NoWallCm;
+	bAlongWall = false;
 	StillSec = FMath::Max(0.0, StillSec - DeltaSeconds);
 	SideKeptSec = FMath::Max(0.0, SideKeptSec - DeltaSeconds);
 	EdgeKeptSec = FMath::Max(0.0, EdgeKeptSec - DeltaSeconds);
+	AlongKeptSec = FMath::Max(0.0, AlongKeptSec - DeltaSeconds);
 	const FVector2D Wanted(Intent.MoveDir.X, Intent.MoveDir.Y);
 	if (StillSec > 0.0)
 	{
@@ -830,6 +866,7 @@ FMurimHeroIntent UMurimHeroMovementComponent::SteerIntent(double DeltaSeconds)
 		return Steered;
 	}
 	FVector2D Direction = TurnAtBounds(Wanted.GetSafeNormal());
+	AskedWay = Direction;
 	if (IsMovingOnGround() && !Intent.bJumpPressed) // A jump goes where the player points it
 	{
 		Direction = SteerPast(Direction);
@@ -890,12 +927,97 @@ FVector2D UMurimHeroMovementComponent::SteerPast(const FVector2D& Direction)
 		}
 	}
 	const double WallReach = FMath::Max(Speed * WallLookSec, WallLookMinCm);
-	if (FindWall(Direction, WallReach, Wall) &&
-	    FMurimHeroSurface::Classify(Wall.GetComponent()) != EMurimHeroSurface::Door)
+	FVector2D Way = Direction;
+	if (PassEdge(Way))
 	{
-		return FollowWall(Direction, Wall);
+		return Way;
 	}
-	return Direction;
+	if (FindWall(Direction, EdgeReachCm(), Wall)) // Or a shut door. One that opens is no longer in her way
+	{
+		Way = IsSquareOn(Direction, Wall)  ? BesidePost(Direction, Wall)
+		      : Wall.Distance <= WallReach ? FollowWall(Direction, Wall)
+		                                   : Direction;
+		bAlongWall = Way != Direction;
+		if (bAlongWall)
+		{
+			AlongKept = Way;
+			AlongKeptSec = KeepSideSec;
+			PassEdge(Way); // Of a post that stands out from the wall
+		}
+	}
+	return Way;
+}
+
+double UMurimHeroMovementComponent::EdgeReachCm() const
+{
+	return FMath::Clamp(Model.GetMotion().SpeedCmPerSec * EdgeLookSec, WallLookMinCm, WallAheadLookCm);
+}
+
+/** The key points right at the edge of a post in a wall. She goes the way along the wall that leads past it. */
+FVector2D UMurimHeroMovementComponent::BesidePost(const FVector2D& Direction, const FHitResult& Post) const
+{
+	if (bStandsAtWall)
+	{
+		return Direction;
+	}
+	FVector2D Past = AlongKept;
+	if (AlongKeptSec > 0.0 && (AlongKept | Direction) >= AlongCos && PassEdge(Past))
+	{
+		return AlongKept;
+	}
+	const FVector2D Face = FVector2D(Post.ImpactNormal).GetSafeNormal();
+	const bool bEdge = (Face | FVector2D(Post.Normal).GetSafeNormal()) < FaceCos;
+	FVector2D Best = Direction;
+	double BestCos = AlongCos;
+	for (const FVector2D& Way : {RightOf(Face), -RightOf(Face), bEdge ? -Face : FVector2D::ZeroVector})
+	{
+		FHitResult Hit;
+		Past = Way;
+		if ((Way | Direction) >= BestCos && (PassEdge(Past) || !FindWall(Way, LookMinCm, Hit)))
+		{
+			Best = Way;
+			BestCos = Way | Direction;
+		}
+	}
+	return Best;
+}
+
+/** Where her middle would miss the edge of a post or the end of a wall, she takes the least turn that leads past it. */
+bool UMurimHeroMovementComponent::PassEdge(FVector2D& InOutWay) const
+{
+	FHitResult Edge;
+	if (!FindWall(InOutWay, EdgeReachCm(), Edge))
+	{
+		return false;
+	}
+	const double Radius = CharacterOwner->GetCapsuleComponent()->GetScaledCapsuleRadius();
+	const FVector2D Normal = FVector2D(Edge.Normal).GetSafeNormal();
+	if (-(Normal | InOutWay) < SkimsCos && (Normal | FVector2D(Edge.ImpactNormal).GetSafeNormal()) > FaceCos)
+	{
+		return false;
+	}
+	const FVector2D Touch = Normal * (GrazeCm - Radius);
+	const double Ahead = Edge.Distance + (Touch | InOutWay);
+	const double Aside = Touch | RightOf(InOutWay);
+	if (Ahead <= 0.0 || FMath::Abs(Aside) < EdgeLeastCm)
+	{
+		return false;
+	}
+	const double Share = FMath::Min(1.0, (Radius + EdgeRoomCm) / FMath::Sqrt(Ahead * Ahead + Aside * Aside));
+	const double Turn = FMath::RadiansToDegrees(FMath::Asin(Share) - FMath::Atan2(FMath::Abs(Aside), Ahead));
+	if (Turn > EdgeMostDeg)
+	{
+		return false;
+	}
+	const FVector2D Past = Rotated(InOutWay, Aside > 0.0 ? -Turn : Turn);
+	const double PastCm = Ahead / FMath::Cos(FMath::DegreesToRadians(Turn));
+	// Behind a face the way she asked for would only lead back into it.
+	if (!GoesOnFrom(FVector2D::ZeroVector, Past, PastCm) || !GoesOnFrom(Past * PastCm, InOutWay, EdgeBeyondCm))
+	{
+		return false;
+	}
+	InOutWay = Past;
+	return true;
 }
 
 bool UMurimHeroMovementComponent::FindWall(const FVector2D& Direction, double ReachCm, FHitResult& OutHit,
@@ -1003,7 +1125,9 @@ FVector2D UMurimHeroMovementComponent::WalkRound(const FVector2D& Direction, con
 	}
 	if (BestTurn == 0.0)
 	{
-		return FollowWall(Direction, Piece); // A row of stock without a gap is as good as a wall
+		// A row of stock without a gap is as good as a wall
+		PieceAheadCm = IsSquareOn(Direction, Piece) ? Piece.Distance : NoWallCm;
+		return FollowWall(Direction, Piece);
 	}
 	KeptSide = BestTurn > 0.0 ? 1.0 : -1.0;
 	SideKeptSec = KeepSideSec;
@@ -1016,11 +1140,40 @@ FVector2D UMurimHeroMovementComponent::FollowWall(const FVector2D& Direction, co
 	const FVector2D Normal = FVector2D(Wall.Normal).GetSafeNormal();
 	const double Into = -(Direction | Normal);
 	const FVector2D Along = Direction + Normal * Into;
-	if (Normal.IsZero() || Into <= 0.0 || Into >= HeadOnCos)
+	if (Normal.IsZero() || Into <= 0.0 || IsSquareOn(Direction, Wall))
 	{
 		return Direction;
 	}
 	return Along.GetSafeNormal();
+}
+
+bool UMurimHeroMovementComponent::IsSquareOn(const FVector2D& Direction, const FHitResult& Wall) const
+{
+	return -(Direction | FVector2D(Wall.Normal).GetSafeNormal()) >= (bStandsAtWall ? StandsOnCos : HeadOnCos);
+}
+
+/** Two walls meet, and the second one would only send her back or stop her. */
+bool UMurimHeroMovementComponent::IsCorner(const FVector2D& Way, const FHitResult& Wall) const
+{
+	const FVector2D Normal = FVector2D(Wall.Normal).GetSafeNormal();
+	const FVector2D Next = AskedWay - Normal * (AskedWay | Normal);
+	return bAlongWall && (IsSquareOn(AskedWay, Wall) || (Next | Way) <= 0.0);
+}
+
+/** How far she can go before a wall stops her. A shut door is one too. */
+double UMurimHeroMovementComponent::WallAheadCm(const FMurimHeroIntent& Steered) const
+{
+	const FMurimHeroMotion& Motion = Model.GetMotion();
+	FVector2D Way(Steered.MoveDir.X, Steered.MoveDir.Y);
+	if (Way.ContainsNaN() || Way.SizeSquared() < 0.01)
+	{
+		Way = FVector2D(Motion.VelocityCmPerSec.X, Motion.VelocityCmPerSec.Y);
+	}
+	Way = Way.GetSafeNormal();
+	FHitResult Wall;
+	const bool bWall = !Way.IsZero() && FindWall(Way, WallAheadLookCm, Wall) && Wall.Normal.Z < WallMaxNormalZ &&
+	                   (IsSquareOn(Way, Wall) || IsCorner(Way, Wall));
+	return FMath::Min(PieceAheadCm, bWall ? static_cast<double>(Wall.Distance) : NoWallCm);
 }
 
 // --- What the player sees of a step --------------------------------------------------------------------------------

@@ -1,0 +1,187 @@
+#include "Hero/MurimHeroArmGuard.h"
+
+namespace
+{
+// Fitted to the skin of her model, trousers included. The thigh is fuller in front than behind.
+constexpr double GThighTopCm = 8.4;
+constexpr double GThighEndCm = 5.8;
+constexpr double GThighTapersAt = 0.45; // Of the way to the knee
+constexpr double GThighAheadCm = 1.0;
+constexpr double GPalmCm = 2.0;
+constexpr double GKnuckleCm = 1.5;
+constexpr double GFingerCm = 1.0;
+constexpr double GFingertip = 0.9; // Past the last joint, by the length of the link before it
+constexpr double GSoftCm = 2.5;    // The arm begins to open this much before a finger would touch
+constexpr double GPassesCm = 2.0;
+constexpr double GLeastLeverCm = 20.0;
+constexpr double GMostOpenDeg = 14.0;
+constexpr double GOpenHalfLifeSec = 0.015;
+constexpr double GFoldsDeg = 121.0; // As far as an elbow folds in the clips
+constexpr double GFoldsOnDeg = 7.0; // Beyond that it goes ever more slowly, and no further than this
+
+/** Zero well below nothing, the value itself well above, and no corner between. */
+double Softened(double Value, double Softness)
+{
+	return Value <= -Softness ? 0.0 : Value >= Softness ? Value : FMath::Square(Value + Softness) / (4.0 * Softness);
+}
+} // namespace
+
+void FMurimHeroArmGuard::Init(const FMurimHeroRig& Rig)
+{
+	const TCHAR* const Suffix[2] = {TEXT("l"), TEXT("r")};
+	const FVector Ahead = MurimHeroMath::YawQuat(Rig.ForwardYawDeg).GetForwardVector();
+	for (int32 Side = 0; Side < 2; ++Side)
+	{
+		FArm& Arm = Arms[Side];
+		Arm = FArm{};
+		if (!Rig.IsUsable() || Rig.Chest == INDEX_NONE || Rig.UpperArms[Side] == INDEX_NONE)
+		{
+			continue;
+		}
+		ThighFront[Side] = Rig.RefComponent[Rig.Legs[Side].Thigh].InverseTransformVector(Ahead);
+		TArray<bool> Hangs;
+		TArray<bool> Below;
+		Hangs.Init(false, Rig.Num());
+		Below.Init(false, Rig.Num());
+		for (int32 Bone = 0; Bone < Rig.Num(); ++Bone)
+		{
+			Hangs[Bone] = Bone == Rig.UpperArms[Side] || (Rig.Parents[Bone] != INDEX_NONE && Hangs[Rig.Parents[Bone]]);
+			if (Hangs[Bone])
+			{
+				Arm.Bones.Add(Bone);
+			}
+			Below[Bone] = Bone == Rig.LowerArms[Side] || (Rig.Parents[Bone] != INDEX_NONE && Below[Rig.Parents[Bone]]);
+			if (Below[Bone])
+			{
+				Arm.Forearm.Add(Bone);
+			}
+		}
+		const auto Add = [&](const FString& Name, double RadiusCm)
+		{
+			const int32 Bone = Rig.Find(*Name);
+			if (Bone != INDEX_NONE)
+			{
+				Arm.Spots.Add(FSpot{Bone, FVector::ZeroVector, RadiusCm});
+			}
+			return Bone;
+		};
+		Add(FString::Printf(TEXT("hand_%s"), Suffix[Side]), GPalmCm);
+		for (const TCHAR* const Finger : {TEXT("thumb"), TEXT("index"), TEXT("middle"), TEXT("ring"), TEXT("pinky")})
+		{
+			Add(FString::Printf(TEXT("%s_01_%s"), Finger, Suffix[Side]), GKnuckleCm);
+			const int32 Last = Add(FString::Printf(TEXT("%s_03_%s"), Finger, Suffix[Side]), GFingerCm);
+			if (Last != INDEX_NONE)
+			{
+				const FTransform& Joint = Rig.RefComponent[Last];
+				const FVector Link = Joint.GetLocation() - Rig.RefComponent[Rig.Parents[Last]].GetLocation();
+				Arm.Spots.Add(FSpot{Last, Joint.InverseTransformVector(Link * GFingertip), GFingerCm});
+			}
+		}
+	}
+}
+
+double FMurimHeroArmGuard::ShortCm(const FMurimHeroRig& Rig, const TArray<FTransform>& Component, const FVector& At,
+                                   double RadiusCm, const FVector& Outward) const
+{
+	double Most = -UE_DOUBLE_BIG_NUMBER;
+	for (int32 Side = 0; Side < 2; ++Side) // An arm that swings across her meets the other one
+	{
+		const FMurimHeroLeg& Leg = Rig.Legs[Side];
+		const FVector Front = Component[Leg.Thigh].TransformVector(ThighFront[Side]) * GThighAheadCm;
+		const FVector Hip = Component[Leg.Thigh].GetLocation() + Front;
+		const FVector Along = Component[Leg.Calf].GetLocation() + Front - Hip;
+		const double Share =
+		    FMath::Clamp(FVector::DotProduct(At - Hip, Along) / FMath::Max(Along.SizeSquared(), 1.0), 0.0, 1.0);
+		const FVector Off = At - (Hip + Along * Share);
+		const double Aside = FVector::DotProduct(Off, Outward);
+		const double Taper = FMath::Max(0.0, (Share - GThighTapersAt) / (1.0 - GThighTapersAt));
+		const double Room = FMath::Lerp(GThighTopCm, GThighEndCm, Taper) + RadiusCm;
+		const double Over = FMath::Sqrt(FMath::Max(0.0, Off.SizeSquared() - FMath::Square(Aside)));
+		const double Short = FMath::Sqrt(FMath::Max(0.0, FMath::Square(Room) - FMath::Square(Over))) - Aside;
+		// A hand that goes by in front of the thigh, or over it, has no reason to move aside.
+		const double Meets = 1.0 - MurimHeroMath::Ease((Over - Room) / GPassesCm);
+		Most = FMath::Max(Most, Short > 0.0 ? Short * Meets : Short);
+	}
+	return Most;
+}
+
+void FMurimHeroArmGuard::LimitElbow(const FMurimHeroRig& Rig, int32 Side, TArray<FTransform>& InOutComponent,
+                                    TArray<uint8>& InOutDirty) const
+{
+	const TArray<int32>& Forearm = Arms[Side].Forearm;
+	if (Forearm.IsEmpty() || Arms[Side].Spots.IsEmpty())
+	{
+		return;
+	}
+	const FVector Elbow = InOutComponent[Rig.LowerArms[Side]].GetLocation();
+	const FVector Upper = (Elbow - InOutComponent[Rig.UpperArms[Side]].GetLocation()).GetSafeNormal();
+	const FVector Lower = (InOutComponent[Arms[Side].Spots[0].Bone].GetLocation() - Elbow).GetSafeNormal();
+	const double Bend =
+	    FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(FVector::DotProduct(Upper, Lower), -1.0, 1.0)));
+	const FVector Hinge = FVector::CrossProduct(Upper, Lower).GetSafeNormal();
+	if (Bend <= GFoldsDeg || Hinge.IsZero())
+	{
+		return;
+	}
+	const double Folds = GFoldsDeg + GFoldsOnDeg * (1.0 - FMath::Exp((GFoldsDeg - Bend) / GFoldsOnDeg));
+	const FQuat Turn(Hinge, FMath::DegreesToRadians(Folds - Bend));
+	for (const int32 Bone : Forearm)
+	{
+		FTransform& Now = InOutComponent[Bone];
+		Now.SetLocation(Elbow + Turn.RotateVector(Now.GetLocation() - Elbow));
+		Now.SetRotation((Turn * Now.GetRotation()).GetNormalized());
+	}
+	InOutDirty[Rig.LowerArms[Side]] = 1;
+}
+
+double FMurimHeroArmGuard::WantedDeg(const FMurimHeroRig& Rig, const TArray<FTransform>& Component, int32 Side,
+                                     const FQuat& Ribs) const
+{
+	const FVector Shoulder = Component[Rig.UpperArms[Side]].GetLocation();
+	const FVector Outward = Ribs.GetRightVector() * (Side == 0 ? -1.0 : 1.0);
+	double Most = 0.0;
+	for (const FSpot& Spot : Arms[Side].Spots)
+	{
+		const FVector At = Component[Spot.Bone].TransformPosition(Spot.Offset);
+		const double Short = Softened(ShortCm(Rig, Component, At, Spot.RadiusCm, Outward), GSoftCm);
+		const double Lever = FMath::Max(GLeastLeverCm, FVector::DotProduct(Shoulder - At, Ribs.GetUpVector()));
+		Most = FMath::Max(Most, FMath::RadiansToDegrees(FMath::Atan2(Short, Lever)));
+	}
+	return FMath::Min(Most, GMostOpenDeg);
+}
+
+void FMurimHeroArmGuard::Step(const FMurimHeroRig& Rig, double Dt, TArray<FTransform>& InOutComponent,
+                              TArray<uint8>& InOutDirty)
+{
+	for (int32 Side = 0; Side < 2; ++Side)
+	{
+		FArm& Arm = Arms[Side];
+		if (Arm.Spots.IsEmpty())
+		{
+			continue;
+		}
+		LimitElbow(Rig, Side, InOutComponent, InOutDirty);
+		const FQuat Ribs = InOutComponent[Rig.Chest].GetRotation() *
+		                   Rig.RefComponent[Rig.Chest].GetRotation().Inverse() *
+		                   MurimHeroMath::YawQuat(Rig.ForwardYawDeg);
+		const double Wanted = WantedDeg(Rig, InOutComponent, Side, Ribs);
+		double Off = Dt > 0.0 ? Arm.OpenDeg - Wanted : 0.0;
+		Arm.OpenSpeed = Dt > 0.0 ? Arm.OpenSpeed : 0.0;
+		MurimHeroMath::DecaySpring(Off, Arm.OpenSpeed, GOpenHalfLifeSec, Dt);
+		Arm.OpenDeg = Wanted + Off;
+		if (Wanted == 0.0 && FMath::Abs(Arm.OpenDeg) < 1.0e-2 && FMath::Abs(Arm.OpenSpeed) < 1.0)
+		{
+			Arm.OpenDeg = Arm.OpenSpeed = 0.0;
+			continue;
+		}
+		const FQuat Turn(Ribs.GetForwardVector(), FMath::DegreesToRadians(Side == 0 ? -Arm.OpenDeg : Arm.OpenDeg));
+		const FVector Shoulder = InOutComponent[Rig.UpperArms[Side]].GetLocation();
+		for (const int32 Bone : Arm.Bones)
+		{
+			FTransform& Now = InOutComponent[Bone];
+			Now.SetLocation(Shoulder + Turn.RotateVector(Now.GetLocation() - Shoulder));
+			Now.SetRotation((Turn * Now.GetRotation()).GetNormalized());
+		}
+		InOutDirty[Rig.UpperArms[Side]] = 1; // The rest of the arm keeps its place on it
+	}
+}

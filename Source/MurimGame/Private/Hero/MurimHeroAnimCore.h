@@ -1,9 +1,11 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Hero/MurimHeroAnimLean.h"
 #include "Hero/MurimHeroAnimPoser.h"
 #include "Hero/MurimHeroAnimReport.h"
 #include "Hero/MurimHeroFeet.h"
+#include "Hero/MurimHeroGiveWay.h"
 #include "MurimHeroTypes.h"
 
 /** What the engine knows about the hero this frame. */
@@ -54,6 +56,8 @@ public:
 
 private:
 	FMurimHeroAnimDirector Director;
+	FMurimHeroLean Lean;
+	FMurimHeroGiveWay GiveWay;
 	FMurimHeroFeet Feet;
 	FMurimHeroPoser Poser;
 	FMurimHeroPoseInput Input;

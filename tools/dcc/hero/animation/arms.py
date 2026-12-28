@@ -12,26 +12,33 @@ import numpy as np
 
 from rig import SIDES, Rig, about, unit
 
-# Degrees. Upper arm forward and away from the ribs, elbow bend, forearm turned in, palm turned down, wrist back, shoulder up.
-FORE, OUT, ELBOW, INWARD, PALM, WRIST, SHOULDER = range(7)
+# Degrees. Upper arm forward and away from the ribs, elbow bend, forearm turned in, palm turned down, wrist back, shoulder up,
+# shoulder drawn forward.
+FORE, OUT, ELBOW, INWARD, PALM, WRIST, SHOULDER, DRAWN = range(8)
 FINGERS = ("index", "middle", "ring", "pinky", "thumb")
-WIDTH = 7 + 3 * len(FINGERS)
+CURL = 8                    # the first finger column
+WIDTH = CURL + 3 * len(FINGERS)
 DETOUR = (8., 1., 4.)   # degrees the forearm opens, the upper arm opens and the upper arm comes forward while a hand passes the hips
 
 # Curl at the three joints of index, middle, ring and little finger, then the thumb.
 REST = {"l": ((11, 15, 8), (15, 19, 10), (18, 22, 12), (20, 24, 13), (5, 9, 7)),
         "r": ((20, 27, 15), (25, 32, 18), (28, 35, 20), (29, 35, 20), (8, 13, 10))}
-SOFT = {"l": ((17, 24, 13), (22, 30, 16), (26, 34, 18), (29, 35, 19), (6, 11, 8)),   # half open: walking, jogging, down stairs
+SOFT = {"l": ((17, 24, 13), (22, 30, 16), (26, 34, 18), (29, 35, 19), (6, 11, 8)),   # half open: walking, down stairs
         "r": ((21, 29, 16), (26, 35, 19), (30, 38, 21), (32, 39, 21), (8, 13, 10))}
 OPEN = {"l": ((8, 12, 6), (11, 15, 8), (14, 18, 10), (16, 20, 11), (4, 8, 6)),   # up stairs, where the camera sees the hands from behind
         "r": ((11, 15, 8), (14, 19, 10), (17, 22, 12), (19, 24, 13), (5, 10, 7))}
-LOOSE = {"l": ((41, 52, 30), (43, 54, 31), (45, 55, 31), (47, 54, 30), (12, 20, 17)),  # loosely closed: sprinting
-         "r": ((38, 50, 29), (42, 54, 31), (45, 56, 32), (48, 56, 31), (13, 21, 17))}
+EASY = {"l": ((9, 14, 7), (14, 20, 11), (20, 27, 14), (24, 31, 16), (3, 7, 5)),     # jogging: the first fingers all but open
+        "r": ((11, 17, 9), (17, 24, 13), (23, 31, 17), (27, 34, 19), (4, 8, 6))}
+LOOSE = {"l": ((15, 22, 12), (21, 29, 16), (26, 34, 19), (30, 37, 20), (5, 9, 7)),   # sprinting: folded a little more, never a fist
+         "r": ((17, 25, 14), (23, 32, 18), (29, 37, 21), (33, 40, 22), (6, 10, 8))}
 
 
 @dataclass
 class Swing:
-    """Arms through one stride. The left hand is foremost as the right foot reaches out, and the other way round."""
+    """Arms through one stride. The left hand is foremost as the right foot reaches out, and the other way round.
+
+    Running, each elbow is driven back faster than it returns. It opens as the hand passes the waist on the way back and folds
+    again on the way forward, so the hand travels a narrow loop instead of a line."""
     fore: tuple                 # middle and reach of the upper arm
     elbow: tuple                # middle, and how much more it bends in front than behind
     out: tuple                  # middle, and how much more it opens behind than in front
@@ -39,15 +46,20 @@ class Swing:
     palm: float = 12.
     curl: dict = None
     foremost: float = .42       # stride phase of the left hand
-    lag: float = .05            # the forearm follows the upper arm by this share of a stride
+    lag: float = .05            # the forearm crosses this share of a stride after the upper arm
+    bend: float = .05           # the same for the elbow. Below zero it opens on the way back and folds on the way forward
+    drive: float = 0.           # 0 swings evenly. More drives the elbow back sooner and lets it return more slowly
+    wrist: tuple = (4., 0.)     # middle, and how far the hand trails the forearm
+    drawn: float = 0.           # share of the upper arm's swing that the shoulder follows
     shoulder: float = -2.5
     uneven: tuple = (0., 0., 0., 0., 0., 0.)  # added to the right side: fore, reach, elbow, out, inward and its swing
 
 
-def row(fore, out, elbow, inward, palm, wrist, shoulder, curl) -> np.ndarray:
-    n = max(np.size(k) for k in (fore, out, elbow, inward, palm, wrist, shoulder))
-    head = [np.broadcast_to(np.asarray(k, float), (n,)) for k in (fore, out, elbow, inward, palm, wrist, shoulder)]
-    return np.concatenate([np.stack(head, 1), np.broadcast_to(np.ravel(curl).astype(float), (n, WIDTH - 7))], 1)
+def row(fore, out, elbow, inward, palm, wrist, shoulder, curl, drawn=0.) -> np.ndarray:
+    head = (fore, out, elbow, inward, palm, wrist, shoulder, drawn)
+    n = max(np.size(k) for k in head)
+    head = [np.broadcast_to(np.asarray(k, float), (n,)) for k in head]
+    return np.concatenate([np.stack(head, 1), np.broadcast_to(np.ravel(curl).astype(float), (n, WIDTH - CURL))], 1)
 
 
 def swing(s: Swing, phase: np.ndarray) -> np.ndarray:
@@ -55,10 +67,13 @@ def swing(s: Swing, phase: np.ndarray) -> np.ndarray:
     out = []
     for side, late in (("l", 0.), ("r", .5)):
         fore, reach, elbow, wide, turned, turning = s.uneven if side == "r" else (0.,) * 6
-        ahead = np.cos(2. * np.pi * (np.asarray(phase, float) - s.foremost - late))
-        after = np.cos(2. * np.pi * (np.asarray(phase, float) - s.foremost - late - s.lag))
-        out.append(row(s.fore[0] + fore + (s.fore[1] + reach) * ahead, s.out[0] + wide - s.out[1] * ahead, s.elbow[0] + elbow + s.elbow[1] * after,
-                       s.inward[0] + turned + (s.inward[1] + turning) * after, s.palm, 4., s.shoulder, s.curl[side]))
+        def ahead(behind=0.):
+            at = 2. * np.pi * (np.asarray(phase, float) - s.foremost - late - behind)
+            return np.cos(at + s.drive * (1. - np.cos(at)))
+        upper, after = ahead(), ahead(s.lag)
+        out.append(row(s.fore[0] + fore + (s.fore[1] + reach) * upper, s.out[0] + wide - s.out[1] * upper,
+                       s.elbow[0] + elbow + s.elbow[1] * ahead(s.bend), s.inward[0] + turned + (s.inward[1] + turning) * after,
+                       s.palm, s.wrist[0] + s.wrist[1] * ahead(.25), s.shoulder, s.curl[side], s.drawn * (s.fore[1] + reach) * upper))
     return np.stack(out, 1)
 
 
@@ -103,15 +118,15 @@ def facing_up(along: np.ndarray) -> np.ndarray:
     return unit(np.cross(along, np.array([0., 1., 0.])))
 
 
-def pose(rig: Rig, turn: np.ndarray, carry: np.ndarray) -> None:
-    """Set shoulders, arms, wrists and fingers from a carry. The trunk must be final."""
-    carry = past_hips(carry)
+def pose(rig: Rig, turn: np.ndarray, carry: np.ndarray, past: bool = False) -> None:
+    """Set shoulders, arms, wrists and fingers from a carry, already led `past` her hips or not. The trunk must be final."""
+    carry = carry if past else past_hips(carry)
     chest = turn[:, rig.index["spine_05"]]
     put = lambda name, r: turn.__setitem__((slice(None), rig.index[name]), r)
     for i, (side, sign) in enumerate(SIDES.items()):
         c = carry[:, i]
         fore, out, elbow, inward = (np.radians(c[:, k]) for k in (FORE, OUT, ELBOW, INWARD))
-        put(f"clavicle_{side}", chest @ about((1., 0., 0.), sign * c[:, SHOULDER]))
+        put(f"clavicle_{side}", chest @ about((0., 0., 1.), -sign * c[:, DRAWN]) @ about((1., 0., 0.), sign * c[:, SHOULDER]))
         upper = np.stack([np.sin(fore) * np.cos(out), sign * np.sin(out), -np.cos(fore) * np.cos(out)], 1)
         ahead = frame(upper, np.broadcast_to(np.array([1., 0., 0.]), upper.shape) + [0., 0., 1e-3])[..., 1]
         ahead = np.where(np.abs(fore)[:, None] < 1.4, ahead, unit(np.cross(upper, [0., 1., 0.])))
@@ -138,4 +153,4 @@ def pose(rig: Rig, turn: np.ndarray, carry: np.ndarray) -> None:
         for j, finger in enumerate(FINGERS):
             for k in range(3):
                 b = rig.index[f"{finger}_0{k + 1}_{side}"]
-                turn[:, b] = turn[:, rig.parents[b]] @ about(rig.rest[b][:, 2], c[:, 7 + 3 * j + k])
+                turn[:, b] = turn[:, rig.parents[b]] @ about(rig.rest[b][:, 2], c[:, CURL + 3 * j + k])

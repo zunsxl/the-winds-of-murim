@@ -89,8 +89,12 @@ public:
 
 protected:
 	virtual void ControlledCharacterMove(const FVector& InputVector, float DeltaSeconds) override;
+	virtual FVector ComputeGroundMovementDelta(const FVector& Delta, const FHitResult& RampHit,
+	                                           const bool bHitFromLineTrace) const override;
 
 private:
+	/** Let down onto the edge of a slab whose side leans in under its top. */
+	bool RestsOnEdge(const FHitResult& Hit) const;
 	FMurimHeroGround ReadGround(double DeltaSeconds);
 	FMurimHeroIntent SteerIntent(double DeltaSeconds);
 	FVector2D TurnAtBounds(const FVector2D& Direction);
@@ -104,6 +108,12 @@ private:
 	/** True if nothing blocks the wanted way for this far from a place to the side. */
 	bool GoesOnFrom(const FVector2D& Aside, const FVector2D& Direction, double ReachCm) const;
 	FVector2D FollowWall(const FVector2D& Direction, const FHitResult& Wall) const;
+	double EdgeReachCm() const;
+	FVector2D BesidePost(const FVector2D& Direction, const FHitResult& Post) const;
+	bool PassEdge(FVector2D& InOutWay) const;
+	bool IsSquareOn(const FVector2D& Direction, const FHitResult& Wall) const;
+	bool IsCorner(const FVector2D& Way, const FHitResult& Wall) const;
+	double WallAheadCm(const FMurimHeroIntent& Steered) const;
 	/** The first thing ahead that is too tall to step on. */
 	bool FindWall(const FVector2D& Direction, double ReachCm, FHitResult& OutHit,
 	              const FVector2D& Aside = FVector2D::ZeroVector) const;
@@ -151,6 +161,12 @@ private:
 	double VisualOffsetCm = 0.0;
 	double ImpactSpeedCmPerSec = 0.0;
 	double StillSec = 0.0;
+	FVector2D AskedWay = FVector2D::ZeroVector; // Before the steering
+	bool bAlongWall = false;
+	bool bStandsAtWall = false; // With the key held
+	FVector2D AlongKept = FVector2D::ZeroVector; // The way along the last wall, for a moment
+	double AlongKeptSec = 0.0;
+	double PieceAheadCm = 0.0; // Free way to a piece that she stands square to and that has no way round
 	double SideKeptSec = 0.0;
 	double KeptSide = 0.0; // The side taken past an obstacle. Kept until it is behind
 	double EdgeKeptSec = 0.0;

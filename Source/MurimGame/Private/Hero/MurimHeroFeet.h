@@ -12,10 +12,11 @@ struct FMurimHeroFootGoal
 	double LiftCm = 0.0;
 	FVector RollCm =
 	    FVector::ZeroVector; // Of a sole that rolls over its heel or its toes, on top of that. The place stays the same
-	double TipDeg = 0.0;     // Of a step that no clip has: the heel comes up first and the toes come down last
-	double Load = 1.0;       // How far the hips must come down for this foot. A foot in mid swing asks for nothing
-	double Hold = 0.0;       // 0 leaves the foot to the clip, as in the air. 1 is fully placed
-	double StaySec = 0.0;    // How much longer a planted foot means to stand
+	FVector HeldBackCm = FVector::ZeroVector; // Of a swinging foot in front of a wall
+	double TipDeg = 0.0;  // Of a step that no clip has: the heel comes up first and the toes come down last
+	double Load = 1.0;    // How far the hips must come down for this foot. A foot in mid swing asks for nothing
+	double Hold = 0.0;    // 0 leaves the foot to the clip, as in the air. 1 is fully placed
+	double StaySec = 0.0; // How much longer a planted foot means to stand
 	FVector LandCm = FVector::ZeroVector; // Where a swinging foot comes down, and how soon
 	double LandSec = -1.0;                // Negative when it is not on its way down
 	// Height of the ground the foot in the air is over just now: under its ball and toes, and under its heel. World.
@@ -43,8 +44,8 @@ public:
 	virtual ~IMurimHeroFloor() = default;
 	/** The top surface under a point, searched up and down from its height. */
 	virtual bool FindTop(const FVector& AtCm, double UpCm, double DownCm, FVector& OutCm, FVector& OutNormal) const = 0;
-	/** Distance along a level line to the first wall or riser, or the whole length when it is clear. */
-	virtual double ClearLength(const FVector& FromCm, const FVector& ToCm) const = 0;
+	/** Distance to the first thing that stops her body and that a ball of this size meets, or the whole length. */
+	virtual double ClearLength(const FVector& FromCm, const FVector& ToCm, double RadiusCm) const = 0;
 
 	/**
 	 * What a sandal finds there. One line can fall into a joint between two slabs that no foot would notice, so this
@@ -99,6 +100,7 @@ private:
 		FVector Normal = FVector::UpVector;
 		bool bBroken = false; // A step, sill or edge rather than one plane
 		bool bFound = false;
+		bool bClimbs = false; // The ground goes up there, further than she looks from her own level
 	};
 	enum class ELedge : uint8
 	{
@@ -134,6 +136,7 @@ private:
 		double KnownYawDeg = 0.0;
 		bool bKnown = false;
 		bool bKnownForRest = false;
+		bool bKnownAtRest = false;
 		double LandYawDeg = 0.0;
 		bool bCommitted = false; // About to land: the spot no longer follows the body
 		bool bHurried =
@@ -166,9 +169,16 @@ private:
 		double ExtraShare = 1.0; // Of that, what the end of the swing leaves
 		double LastOverCm = 0.0; // Above the ground under it, one step ago
 		double ArcCm = 0.0;      // Height from the clip or the quick step, without what the ground adds
+		double ArcShare = 1.0;   // Of the plan's height, for a foot that has less than a whole swing to go
 		double ArcOffsetCm = 0.0;
 		double ArcOffsetSpeed = 0.0;
 		double ArcHalfLifeSec = 0.05;
+		double ArcSpeed = 0.0;                       // As it went in the last step
+		double PlanArcCm = 0.0;                      // What its plan had said then
+		bool bFlew = false;                          // It was in the air in the last step, on its way to a place
+		FVector2D PlanSpeed = FVector2D::ZeroVector; // Along the ground then, by its plan
+		FVector2D OffPlanCm = FVector2D::ZeroVector; // What is left of the way it was going before the plan changed
+		FVector2D OffPlanSpeed = FVector2D::ZeroVector;
 	};
 
 	/** The ground along a foot, every two centimetres from well behind the heel to well past the toes. */
@@ -185,6 +195,12 @@ private:
 	void Place(const FMurimHeroFeetInput& Input, const FMurimHeroScore& Score, const IMurimHeroFloor& Floor);
 	void StepFoot(const FMurimHeroFeetInput& Input, const FMurimHeroFootPlan& Plan, int32 Side,
 	              const IMurimHeroFloor& Floor);
+	void MoveOn(FFoot& Foot, const FMurimHeroFeetInput& Input, const FMurimHeroFootPlan& Plan, int32 Side,
+	            const IMurimHeroFloor& Floor);
+	/** A new plan changes where a foot in the air is going. How fast it goes changes on the way there, and not at once.
+	 */
+	void KeepSpeed(FFoot& Foot, const FVector2D& FromCm, double ArcFromCm, double Dt,
+	               const IMurimHeroFloor& Floor) const;
 	void StepOnGround(FFoot& Foot, const FMurimHeroFeetInput& Input, int32 Side, const IMurimHeroFloor& Floor) const;
 	void TouchDown(FFoot& Foot, const FMurimHeroFeetInput& Input, int32 Side, const IMurimHeroFloor& Floor) const;
 	bool StaysUp(const FMurimHeroFeetInput& Input, const FMurimHeroFootPlan& Plan) const;
@@ -206,7 +222,7 @@ private:
 	/** Gives back the share of the way that was left which the foot has gone. */
 	double Travel(FFoot& Foot, const FHold& Hold, const FVector2D& ByClip, double LeftSec, double Dt) const;
 	void SwingRound(FFoot& Foot, const FMurimHeroFeetInput& Input) const;
-	void BeginSwing(FFoot& Foot) const;
+	void BeginSwing(FFoot& Foot, const FMurimHeroFeetInput& Input, const FMurimHeroFootPlan& Plan) const;
 	FHold ChooseLanding(FFoot& Foot, const FMurimHeroFeetInput& Input, const FMurimHeroFootPlan& Plan,
 	                    const IMurimHeroFloor& Floor) const;
 	void SwingAside(FFoot& Foot, const FMurimHeroFootPlan& Plan, const FHold& Hold, double FacingYawDeg,
@@ -222,6 +238,7 @@ private:
 	               const IMurimHeroFloor& Floor) const;
 	bool CrossOver(FFoot& Foot, const FMurimHeroFeetInput& Input, const FMurimHeroFootPlan& Plan,
 	               const IMurimHeroFloor& Floor) const;
+	void CatchHer(FFoot& Foot, const FMurimHeroFeetInput& Input, const FMurimHeroFootPlan& Plan) const;
 	void StepCatch(FFoot& Foot, const FMurimHeroFeetInput& Input, const FMurimHeroFootPlan& Plan,
 	               const IMurimHeroFloor& Floor) const;
 	void MoveFoot(FFoot& Foot, const FHold& Hold, double YawDeg, double Earlier, double Now) const;
@@ -232,6 +249,10 @@ private:
 	bool IsAskedToMove(int32 Side, double FacingYawDeg) const;
 	double ErrorAtRest(const FMurimHeroFeetInput& Input, const FMurimHeroFootPlan& Plan, int32 Side);
 	void Roll(FFoot& Foot, const FMurimHeroFootPlan& Plan, const FMurimHeroFeetInput& Input) const;
+	/** How much too near a wall ahead a foot is with its ball there. */
+	FVector OutOfWall(const FVector& BallCm, const FVector& Ahead, const IMurimHeroFloor& Floor) const;
+	void HoldBack(FFoot& Foot, const FMurimHeroFeetInput& Input, int32 Side, const IMurimHeroFloor& Floor,
+	              bool bLooks) const;
 	int32 FootToMove(const FMurimHeroFeetInput& Input, const FMurimHeroScore& Score, const IMurimHeroFloor& Floor);
 	void TipOver(FFoot& Foot, const FVector& Aim, const IMurimHeroFloor& Floor) const;
 	void Correct(const FMurimHeroFeetInput& Input, const FMurimHeroScore& Score, const IMurimHeroFloor& Floor);
@@ -247,6 +268,7 @@ private:
 	FVector AimFor(const FMurimHeroFeetInput& Input, const FMurimHeroFootPlan& Plan,
 	               const FVector& Normal = FVector::UpVector) const;
 	FVector OnTheWay(const FVector& AimCm, const IMurimHeroFloor& Floor) const;
+	bool FollowUp(const FVector& AimCm, const IMurimHeroFloor& Floor, FVector& OutCm, FVector& OutNormal) const;
 	FHold FindHold(const FVector& AimCm, double YawDeg, const IMurimHeroFloor& Floor) const;
 	/** Whether a foot may stay there while she stands: not far below her, and not over nothing. */
 	bool IsFitForRest(const FVector& AtCm, bool bGround) const;
@@ -319,7 +341,7 @@ struct FMurimHeroLegSolve
 	                        FMurimHeroPrint& InOutPrint);
 	/**
 	 * The same for a foot out to the side. There a heel that comes up helps only so far, because the ankle goes forward
-	 * over the toes too. So it goes up step by step until it reaches.
+	 * over the toes too. So it goes up step by step until it reaches, or stays where it comes nearest.
 	 */
 	static bool LeanBesideHer(const FMurimHeroLeg& Leg, const FVector& HipCm, const FVector& Normal, double ReachCm,
 	                          FMurimHeroPrint& InOutPrint);

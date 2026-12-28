@@ -33,6 +33,18 @@ constexpr double ShortHopSec = 0.08;    // Leaving the ground for less than this
 constexpr double HeldShare = 0.4;       // Below this share of the wanted speed the way is blocked
 constexpr double FreeShare = 0.6;
 constexpr double HeldAfterSec = 0.10;
+constexpr double WallGapCm = 4.0;       // She pulls up this far short of a wall
+constexpr double WallRoomCm = 25.0;     // Nearer than this to a wall no step towards it is worth taking
+constexpr double WallLeaveCm = 35.0;    // Once she stands there she wants this much for the next one
+constexpr double WallAimDeg = 10.0;     // First she turns to face it
+constexpr double WallKeepDeg = 25.0;    // Standing there she lets the key point this far aside before she moves again
+constexpr double WallTurnMaxDeg = 80.0; // In the middle of a run she stops before she has come round
+constexpr double WallTurnSpeed = 40.0;  // and then turns all but on the spot
+constexpr double RubsShare = 0.85;      // Above this it is a bump and no wall
+constexpr double RubsAfterSec = 0.05;   // So is anything shorter
+constexpr double RubPerSec = 5.0;       // Of the whole speed. Her steps grow shorter within one and not at once
+constexpr double MostHurry = 1.15; // Where the wall ends she is at full speed at once, and her steps are still short
+constexpr double MostShare = 1.05; // Of the wanted ground in one step. More is a push and no step
 constexpr double AirTurnDegPerSec = 540.0;
 constexpr double AirTurnMinSpeed = 60.0;
 
@@ -239,6 +251,7 @@ const FMurimHeroMotion& FMurimHeroLocomotionModel::Step(double DeltaSeconds, con
 	const double StepSec = FMath::Min(DeltaSeconds, MaxStepSec);
 	ReadIntent(Intent);
 	ReadContact(Ground.bGrounded);
+	ReadWall(Ground.WallAheadCm, StepSec);
 	ReadStairs(Ground, StepSec);
 	TryJump(StepSec);
 	if (Drive == EDrive::Air)
@@ -303,6 +316,46 @@ void FMurimHeroLocomotionModel::ReadContact(bool bGrounded)
 	else if (!bGrounded && Drive != EDrive::Air)
 	{
 		LeaveGround(false);
+	}
+}
+
+void FMurimHeroLocomotionModel::ReadWall(double WallAheadCm, double DeltaSeconds)
+{
+	RoomCm = FMath::IsFinite(WallAheadCm) ? FMath::Max(0.0, WallAheadCm - WallGapCm) : 1.0e6;
+	const double OffDeg = FMath::Max(FMath::Abs(MurimCoreMath::ShortestAngleDeltaDeg(FacingYawDeg, WantedYawDeg)),
+	                                 FMath::Abs(MurimCoreMath::ShortestAngleDeltaDeg(TravelYawDeg, WantedYawDeg)));
+	const bool bAimed = OffDeg <= (bFacesWall ? WallKeepDeg : WallAimDeg);
+	const bool bRuns = Drive == EDrive::Steady && SpeedCmPerSec > 2.0 * WallTurnSpeed && OffDeg < WallTurnMaxDeg;
+	const bool bStops = Drive == EDrive::Stop && bAtWall;
+	const bool bCameRound = bTurnsAtWall; // On the spot, so she does not set off now that she faces it
+	bTurnsAtWall = !bAimed && RoomCm < WallRoomCm;
+	if (!bWantsMove || Drive == EDrive::Air || (Drive == EDrive::Pivot && !Pivot.bDriving) ||
+	    !(bAimed || bRuns || bStops))
+	{
+		bAtWall = bFacesWall = false;
+		return;
+	}
+	if (OffDeg < WallTurnMaxDeg)
+	{
+		RoomCm /= MurimCoreMath::LutCosDeg(OffDeg); // Not yet round, she comes nearer to the wall more slowly
+	}
+	double Needs = WallRoomCm;
+	if (bAtWall)
+	{
+		Needs = WallLeaveCm + Ramp.DistanceTo(Ramp.DurationSec) - Ramp.DistanceTo(Ramp.ElapsedSec);
+	}
+	else if (SpeedCmPerSec > 0.0 && !bCameRound)
+	{
+		// Is it too late one step from now?
+		const double Next = FMath::Max(SpeedCmPerSec, Ramp.SpeedAt(Ramp.ElapsedSec + DeltaSeconds));
+		Needs = Next * (0.5 * StopSeconds(Next) + DeltaSeconds);
+	}
+	bAtWall = RoomCm < Needs;
+	bFacesWall = bAtWall && bAimed;
+	if (bAtWall)
+	{
+		bWantsMove = false;
+		WantedGait = EMurimHeroGait::Idle;
 	}
 }
 
@@ -415,7 +468,7 @@ void FMurimHeroLocomotionModel::DecideDrive()
 		AimPivot();
 		return;
 	}
-	const double Target = GetSetSpeedCmPerSec(WantedGait);
+	const double Target = FMath::Min(GetSetSpeedCmPerSec(WantedGait), bTurnsAtWall ? WallTurnSpeed : 1.0e6);
 	if (NeedsPivot())
 	{
 		BeginPivot();
@@ -480,7 +533,7 @@ void FMurimHeroLocomotionModel::BeginStop()
 		return;
 	}
 	Drive = EDrive::Stop;
-	SetRamp(SpeedCmPerSec, 0.0, StopSeconds(SpeedCmPerSec), false);
+	SetRamp(SpeedCmPerSec, 0.0, FMath::Min(StopSeconds(SpeedCmPerSec), 2.0 * RoomCm / SpeedCmPerSec), false);
 	PlanSettle();
 }
 
@@ -719,9 +772,11 @@ void FMurimHeroLocomotionModel::StepTorso(double DeltaSeconds)
 	const double Gap = bTurning ? MurimCoreMath::ShortestAngleDeltaDeg(FacingYawDeg, WantedYawDeg) : 0.0;
 	const double Reach = FMath::Min(Config.TorsoLeadMaxDeg, TurnRate(SpeedCmPerSec) * Config.TorsoLeadSec);
 	double Lead = MurimCoreMath::Clamp(Gap, -Reach, Reach);
+	TurnLeftDeg = Gap;
 	if (Drive == EDrive::Pivot && Gap * Pivot.TurnSign < 0.0 && FMath::Abs(Gap) > 90.0)
 	{
 		Lead = Reach * Pivot.TurnSign;
+		TurnLeftDeg += 360.0 * Pivot.TurnSign;
 	}
 	const double Rate = Config.TorsoLeadMaxDeg / FMath::Max(Config.TorsoLeadSec, 0.01);
 	TorsoLeadDeg = MurimCoreMath::MoveTowards(TorsoLeadDeg, Lead, Rate * DeltaSeconds);
@@ -779,6 +834,8 @@ void FMurimHeroLocomotionModel::CommitResolved(const FMurimVec2& ResolvedCmPerSe
 	{
 		VerticalCmPerSec = InVerticalCmPerSec;
 		AirVelocity = bDeflected ? ResolvedCmPerSec : AirVelocity;
+		RubbedSec = 0.0;
+		RubbedShare = 1.0;
 		return;
 	}
 	CommitGround(Wanted, Resolved, DeltaSeconds);
@@ -795,8 +852,28 @@ void FMurimHeroLocomotionModel::CommitLanding()
 	Publish(0.0);
 }
 
+void FMurimHeroLocomotionModel::StepAlongWall(double WantedSpeed, double ResolvedSpeed, double DeltaSeconds)
+{
+	const bool bGoes = bWantsMove && !bSettling && (Drive == EDrive::Start || Drive == EDrive::Steady);
+	const double Went = WantedSpeed > 1.0e-3 ? FMath::Min(MostShare, ResolvedSpeed / WantedSpeed) : 1.0;
+	const double Share = FMath::Min(1.0, Went);
+	RubbedSec = bGoes && Share < RubsShare ? RubbedSec + DeltaSeconds : 0.0;
+	const double Target = RubbedSec >= RubsAfterSec - TinySec ? Share : 1.0;
+	RubbedShare = bGoes ? MurimCoreMath::MoveTowards(RubbedShare, Target, RubPerSec * DeltaSeconds) : 1.0;
+	if (RubbedShare > 0.999)
+	{
+		RubbedShare = 1.0;
+		return;
+	}
+	const double Usual = StepLengthCm(WantedSpeed);
+	Motion.StepLengthCm = FMath::Max(StepLengthCm(WantedSpeed * RubbedShare), Usual * Went / MostHurry);
+	Motion.StepsPerSec = WantedSpeed * Went / Motion.StepLengthCm;
+	StepStride *= Usual / Motion.StepLengthCm;
+}
+
 void FMurimHeroLocomotionModel::CommitGround(double WantedSpeed, double ResolvedSpeed, double DeltaSeconds)
 {
+	StepAlongWall(WantedSpeed, ResolvedSpeed, DeltaSeconds);
 	const double Share = WantedSpeed > 1.0e-3 ? ResolvedSpeed / WantedSpeed : 1.0;
 	const double MostStride = MaxStridesPerSec * DeltaSeconds;
 	Stride01 += MurimCoreMath::Clamp(StepStride * MurimCoreMath::Clamp(Share, 0.0, 1.05), -MostStride, MostStride);
@@ -887,11 +964,13 @@ void FMurimHeroLocomotionModel::Publish(double DeltaSeconds)
 	Motion.VerticalCmPerSec = bAir ? VerticalCmPerSec : 0.0;
 	Motion.FacingYawDeg = FacingYawDeg;
 	Motion.TorsoYawDeg = NormalizeYaw(FacingYawDeg + TorsoLeadDeg);
+	Motion.TurnLeftDeg = TurnLeftDeg;
 	Motion.PivotFromYawDeg = Drive == EDrive::Pivot ? Pivot.FromYawDeg : FacingYawDeg;
 	Motion.PivotTurnSign = Drive == EDrive::Pivot ? Pivot.TurnSign : 0.0;
 	Motion.AirTimeSec = bAir ? AirTimeSec : LastAirTimeSec;
 	Motion.LandSpeedCmPerSec = LandSpeedCmPerSec;
 	Motion.bJumpStarted = bJumpStarted;
+	Motion.bBrakes = Drive == EDrive::Stop;
 	PublishFeet(bAir, Speed);
 }
 

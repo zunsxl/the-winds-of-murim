@@ -167,6 +167,12 @@ bool FMurimHeroRig::Build(const TArray<FName>& InNames, const TArray<int32>& InP
 	Neck = Find(TEXT("neck_01"));
 	UpperArms[0] = Find(TEXT("upperarm_l"));
 	UpperArms[1] = Find(TEXT("upperarm_r"));
+	LowerArms[0] = Find(TEXT("lowerarm_l"));
+	LowerArms[1] = Find(TEXT("lowerarm_r"));
+	Hands[0] = Find(TEXT("hand_l"));
+	Hands[1] = Find(TEXT("hand_r"));
+	Fingers[0] = Find(TEXT("middle_03_l"));
+	Fingers[1] = Find(TEXT("middle_03_r"));
 	bUsable = BuildLeg(0, TEXT("l")) && BuildLeg(1, TEXT("r")) && Pelvis != INDEX_NONE && Head != INDEX_NONE;
 	Lead.Reset();
 	for (const TCHAR* Name : {TEXT("spine_01"), TEXT("spine_02"), TEXT("spine_03"), TEXT("spine_04"), TEXT("spine_05"),
@@ -177,10 +183,15 @@ bool FMurimHeroRig::Build(const TArray<FName>& InNames, const TArray<int32>& InP
 			Lead.Add(Bone);
 		}
 	}
+	ShareLean();
 	UnderPelvis.Init(false, Num());
 	OverHips.Init(false, Num());
+	InArms.Init(false, Num());
+	const int32 Collars[] = {Find(TEXT("clavicle_l")), Find(TEXT("clavicle_r"))};
 	for (int32 Bone = 0; Bone < Num(); ++Bone)
 	{
+		InArms[Bone] =
+		    Bone == Collars[0] || Bone == Collars[1] || (Parents[Bone] != INDEX_NONE && InArms[Parents[Bone]]);
 		UnderPelvis[Bone] = Bone == Pelvis || (Parents[Bone] != INDEX_NONE && UnderPelvis[Parents[Bone]]);
 		OverHips[Bone] =
 		    (!Lead.IsEmpty() && Bone == Lead[0]) || (Parents[Bone] != INDEX_NONE && OverHips[Parents[Bone]]);
@@ -202,6 +213,20 @@ bool FMurimHeroRig::Build(const TArray<FName>& InNames, const TArray<int32>& InP
 		FindFollowers(Leg);
 	}
 	return true;
+}
+
+/** More from bone to bone up the spine, and back to none over the neck, so that her head stays level. */
+void FMurimHeroRig::ShareLean()
+{
+	const int32 AtNeck = Lead.IndexOfByKey(Neck);
+	const int32 Spine = AtNeck == INDEX_NONE ? Lead.Num() : AtNeck;
+	LeadLeanShare.Reset();
+	for (int32 Index = 0; Index < Lead.Num(); ++Index)
+	{
+		LeadLeanShare.Add(Index < Spine ? FMath::Lerp(HipsLeanShare, 1.0, (Index + 1.0) / Spine)
+		                                : 1.0 - (Index - Spine + 1.0) / (Lead.Num() - Spine + 1.0));
+	}
+	Chest = Spine > 0 ? Lead[Spine - 1] : INDEX_NONE;
 }
 
 void FMurimHeroRig::FindFollowers(FMurimHeroLeg& Leg) const

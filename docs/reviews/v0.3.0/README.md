@@ -10,6 +10,9 @@ Three readings under [PROC-004](../../decisions.md#standing-rules), each on Epic
 
 The [PR 106 movement study](movement-106.md) records later changes to Hua Yan's stride, turns,
 contact timing and jump release. It leaves the three review rounds and their open findings in force.
+The [running rework](running-rework.md) of 28 December 2026 changes how she runs, turns, stops and jumps.
+It had its own two rounds. The second rejected how she met walls. That has been repaired since, but no reviewer
+has seen the repair and the owner has not judged it yet.
 
 ## What became of the notes
 

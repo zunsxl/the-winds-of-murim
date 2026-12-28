@@ -73,6 +73,8 @@ class Gait:
     fade: tuple | None = None  # how quickly the swinging foot leaves and rejoins the planned footprints, see engine.feet
     heel: tuple = (0., 0.)     # room under the heel as a foot comes in: the most, and how much of it per centimetre still to go
     droop: float = 0.          # how much of the hanging of the toes is taken out in the middle of the swing
+    lane: tuple | None = None  # least and most sideways distance of a swinging ankle from the middle, so the feet never cross
+    ahead: float = 0.          # how far a swinging knee is turned from the captured way towards the way she goes
     toes_out: float | None = None  # both feet turned out by this much from the way she goes, in place of the captured toe-out
     note: str = ""
 
@@ -256,7 +258,11 @@ class Stride:
         if gait.knee:
             s = ((p - .5 * i - gait.duty[i]) % 1.) / (1. - gait.duty[i])
             z[:, 2] = gait.knee * np.where(s <= 1., np.sin(np.pi * np.clip(s, 0, 1)) ** 2, 0.)
-        return self.along(p) + rel * [1., 1., 0.] - level * [1., 1., 0.] + [0., 0., level[2]] + path + z
+        out = self.along(p) + rel * [1., 1., 0.] - level * [1., 1., 0.] + [0., 0., level[2]] + path + z
+        if gait.lane:
+            sign, middle, half = 1. - 2. * i, .5 * sum(gait.lane), .5 * (gait.lane[1] - gait.lane[0])
+            out[:, 1] = sign * (middle + half * np.tanh((sign * out[:, 1] - middle) / half))
+        return out
 
     def ankle(self, i: int, side: str, y: float, yaw: float):
         """The guide of a swinging ankle, a function of time."""
@@ -324,8 +330,9 @@ def build(rig: Rig, soles, gait: Gait, takes) -> Finished:
     for side in "lr":
         free = engine.airborne(plan, side, t)
         knock = gait.knock if gait.tidy is None else engine.swing_knock(free, gait.tidy, gait.knock or 30.)
+        aim = (np.array([1., 0., 0.]), gait.ahead * free) if gait.ahead else None
         _, miss = engine.solve_leg(rig, side, turn, at, *target[side], free, gait.swing or (gait.soft - .105, gait.soft), knock=knock,
-                                   planted=gait.planted)
+                                   planted=gait.planted, aim=aim)
         short = max(short, np.abs(miss[s][planted[side][s]]).max())
         spread(rig, turn, side)
     turn, pelvis = turn[s].copy(), (pelvis - stride.root)[s]
