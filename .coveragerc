@@ -24,6 +24,7 @@ source =
     .agents/skills/release-pipeline/scripts
     .agents/skills/release-pipeline/scripts/trace_opens
     .agents/skills/verification-pipeline/scripts
+    .agents/skills/windows-build/scripts
     .agents/skills/workflow/scripts
     tests
     tools

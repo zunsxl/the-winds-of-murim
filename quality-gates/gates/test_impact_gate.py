@@ -76,6 +76,7 @@ CORE_FAST_TARGETS: Tuple[str, ...] = (
     ".agents/skills/verification-pipeline/scripts/test_verification_playtest.py",
     ".agents/skills/verification-pipeline/scripts/test_verification_scope.py",
     ".agents/skills/verification-pipeline/scripts/test_verification_cov.py",
+    ".agents/skills/windows-build/scripts/test_windows_build.py",
     ".agents/skills/workflow/scripts/test_workflow_config.py",
     ".agents/skills/workflow/scripts/test_workflow_config_cov.py",
     "tests/test_pipeline_git_fixture.py",
@@ -259,6 +260,14 @@ IMPACT_RULES: Tuple[Tuple[Tuple[str, ...], Tuple[str, ...], Tuple[str, ...]], ..
         ),
         (),
         (".agents/skills/verification-pipeline/scripts",),
+    ),
+    (
+        (
+            ".agents/skills/windows-build/",
+            ".claude/skills/windows-build/",
+        ),
+        (),
+        (".agents/skills/windows-build/scripts",),
     ),
     # The nightly tour in orchestrator.json names views and conditions from these files.
     (

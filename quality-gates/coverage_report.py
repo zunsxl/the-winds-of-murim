@@ -37,6 +37,7 @@ CORE_COVERAGE_DIRS: Tuple[str, ...] = (
     ".agents/skills/issues-pipeline/scripts",
     ".agents/skills/release-pipeline/scripts",
     ".agents/skills/verification-pipeline/scripts",
+    ".agents/skills/windows-build/scripts",
     ".agents/skills/workflow/scripts",
 )
 

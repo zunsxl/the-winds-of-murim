@@ -583,7 +583,7 @@ class TestWorkflowConfig(unittest.TestCase):
             errs = mod.validate_config(bad_cfg, REPO_ROOT)
             self.assertTrue(any("releasePipeline.dispatch.retryCooldownSeconds" in e for e in errs), errs)
 
-        for skill in ("orchestrator", "release-pipeline", "issues-pipeline", "verification-pipeline", "workflow"):
+        for skill in ("orchestrator", "release-pipeline", "issues-pipeline", "verification-pipeline", "windows-build", "workflow"):
             canonical = (REPO_ROOT / ".agents" / "skills" / skill / "SKILL.md").read_bytes()
             mirror = (REPO_ROOT / ".claude" / "skills" / skill / "SKILL.md").read_bytes()
             self.assertEqual(canonical, mirror, msg=f".claude/skills/{skill}/SKILL.md drifted from .agents")
