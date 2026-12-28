@@ -33,7 +33,12 @@ Complete the repository review named in `AGENTS.md`, read-only. Then read:
 
 ## Changed source art
 
-Your brief names a list of the art files that changed. Some of them are not in the game yet. Open the changed images, and the previews and review sheets beside changed models. Check them against the same guides and their own README. Check that what a README or manifest claims is there. Say in the summary which files you could not open, such as `.fbx`, `.blend` or `.uasset`.
+Your brief names a list of the art files that changed (`changed-art.txt`). Inspect those files immediately while the live playtest is running in the background instead of waiting idle. Some of them are not in the game yet. Open the changed images, and the previews and review sheets beside changed models. Check them against the same guides and their own README. Check that what a README or manifest claims is there. Say in the summary which files you could not open, such as `.fbx`, `.blend` or `.uasset`.
+
+## Pace
+
+- Use the time while the playtest runs to complete the repository review, read the affected guides, and inspect `changed-art.txt`.
+- Once captures are ready, stay strictly scoped to the captured views and changed source art, batch any follow-up `look` views into a single call, and submit promptly before the per-stage time budget expires once every required picture has been inspected at full size.
 
 ## Where it comes from
 

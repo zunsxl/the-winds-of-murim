@@ -14,9 +14,9 @@ description: >-
 | Step | What happens |
 |---|---|
 | 1. Start | At 00:00 Eastern the T3 task **Nightly Verification Pipeline** follows [DISPATCH.md](../../../.agents/skills/verification-pipeline/DISPATCH.md) and opens one thread in its own worktree. No new commits means no thread. |
-| 2. Audit | Three stages start together: the [quality gates](../../../quality-gates/README.md), the council code review, and the live playtest with its art auditor. |
-| 3. Fix | All findings go together to at most three workers. No two workers own the same file. |
-| 4. Check | Every gate runs again on the commit that will merge. If the fixes reach the game, it is compiled, its C++ tests run and it is played again. |
+| 2. Audit | Three diff-scoped stages start together: warm-cached [quality gates](../../../quality-gates/README.md), the three-model council code review (on a pre-bundled diff), and the diff-scoped live playtest + art auditor (skipped cleanly when no game or art files changed). Council voting overlaps with playtest/art-audit and short-circuits as soon as 2-of-3 seats agree. |
+| 3. Fix | All findings go together to at most three parallel workers. No two workers own the same file. |
+| 4. Check | Worker edits fast-fail on local/affected gates and tests before triggering full re-verification. Full re-verification runs every required static gate (warm-cached) plus affected/previously-failed tests and fix-scoped game checks in parallel. |
 | 5. Merge | A PR labelled `[VERIFICATION]` is opened and merged. A remediation worker resolves any conflict first. |
 
 The rules are in [DEC-174](../../../docs/decisions.md#nightly-verification). They apply to this pipeline only.
@@ -58,44 +58,46 @@ $run = @('--run-dir', '<runDir>')
 
 If your shell does not keep variables between commands, put the real paths into every later command. Check `$LASTEXITCODE` each time. Every command prints JSON.
 
-## 1. Start all three stages at once
+## 1. Start all three stages at once and overlap the ballot
 
 ```powershell
 python -B $night prepare @run
 ```
 
-The gates and the live playtest now run in the background. Call `orchestrator_capabilities` once, then start **every** entry of `delegates` together with `delegate_task`, `mode: "async"` and `isolation: "shared"`, passing its `title`, `target` and `task` unchanged. They are the three council seats and the art auditor, who waits for the game by itself. A PR, a fix or a merge has no part in this step.
+`prepare` analyzes the 24h diff scope, starts warm-cached `gates` and (when game/runtime files changed) diff-scoped `playtest` in the background, pre-bundles the council diff, and prints `delegates` plus `timeouts`. Call `orchestrator_capabilities` once, then start **every** entry of `delegates` together with `delegate_task`, `mode: "async"` and `isolation: "shared"`, passing its `title`, `target` and `task` unchanged. They are the three council seats and (when visual/art files changed) the art auditor. A PR, a fix or a merge has no part in this step.
 
-Then wait for the background stages and for the four reports, in this order:
+Monitor **all** audit stages simultaneously with one command instead of waiting sequentially:
 
 ```powershell
-python -B $night wait @run --stage gates
-python -B $night wait @run --stage playtest
-python -B $night wait @run --stage reviews
+python -B $night wait @run --stage audit
 ```
 
-Exit code 3 means that something is still working. Run the same command again. A cold build and a long playtest can take two hours.
+Exit code 3 means something is still working or actionable (each slice defaults to `timeouts.waitSliceSeconds`, 60 s). Act immediately on the returned JSON:
 
-**Never just wait for a delegate to wake you.** A provider without usage can leave a delegate in `starting` for ever, without an error. So stay in this turn, and after every exit code 3 look at each delegate that has not reported yet: read its child thread with `t3_thread_read`. This pipeline needs that check, whatever a tool's own hint says about polling. Give up on a delegate, and stop it with `task_cancel`, when
-
-- it is still `queued` or `starting` five minutes after its launch,
-- it failed or was interrupted, or it completed and its report is still missing after you asked it once to submit, or
-- it has worked for more than 90 minutes. The art auditor's time starts when the playtest is over.
+- When `councilReadyForBallot` is `true` (all 3 council seats have submitted, or any missing seat has been given up), run step 2 (`ballot`) **immediately in parallel** while `playtest` and `art-audit` keep running!
+- When `votesShortCircuited` is `true` (or `cancelSeats` is non-empty), immediately stop every seat listed in `cancelSeats` with `task_cancel`.
+- **Never just wait for a delegate to wake you.** A provider without usage can leave a delegate in `starting` forever without an error. After every exit code 3, read each missing delegate's child thread with `t3_thread_read`. Give up on a delegate and stop it with `task_cancel` when:
+  - it is still `queued` or `starting` after `timeouts.startupMinutes` (2 minutes),
+  - it failed or was interrupted, or completed without submitting after one reminder, or
+  - it exceeded its strict per-stage timeout: `timeouts.councilReviewMinutes` (6 minutes) for review seats, `timeouts.councilVoteMinutes` (4 minutes) for vote seats, or `timeouts.artAuditMinutes` (5 minutes after playtest finishes; never timed out while playtest is still running) for the art auditor.
 
 What then:
 
-- **Skip a council seat** and go on with the others. Never put another model in its place. The script counts the seats that gave input: a finding needs two of them, and the last seat left counts alone.
+- **Skip a council seat** and record why before moving on: run `python -B $night skip-seat @run --stage council --seat <seat> --reason exhausted|timed_out|failed` (or `--stage votes` during voting). Never put another model in its place. Only an `exhausted` provider lowers quorum under DEC-174; `timed_out` and `failed` seats never lower quorum below `minimumSupport`, and recording an abandoned reviewer immediately allows `councilReadyForBallot` to fire.
 - **For the art auditor**, start its `fallback` once with the same `task`.
 
-Go on as soon as every delegate has reported or been given up.
+You may also wait on an individual stage (`--stage gates`, `--stage playtest`, `--stage council`, `--stage art-audit`, `--stage reviews`, `--stage votes`). Go on to step 3 as soon as every active stage and delegate has finished or been given up.
 
-## 2. Let the council vote
+## 2. Let the council vote (short-circuited on 2-of-3 consensus)
 
 ```powershell
 python -B $night ballot @run
 ```
 
-Start every entry of `delegates` as in step 1 and wait for them with `wait @run --stage votes`, under the same rules but with a limit of 45 minutes. A seat that does not vote is skipped too. Each seat judges the findings of the others, and a finding counts when two of the seats that spoke support it. An empty list means there is nothing to vote on.
+`ballot` automatically omits any finding already discovered by 2+ independent seats (`alreadyConfirmed`) and pre-extracts claim code snippets. Start every returned entry of `delegates` together as in step 1 (an empty list means nothing needs voting). Wait with `wait @run --stage audit` (if playtest/art-audit is still running) or `wait @run --stage votes`:
+
+- As soon as 2-of-3 consensus mathematically decides every finding, `wait @run --stage votes` exits `0` immediately with `shortCircuited: true` and `cancelSeats`. Cancel every seat in `cancelSeats` with `task_cancel` and move on immediately—with zero reduction in 2-of-3 consensus rigor.
+- Cancel any still-needed voter that exceeds `timeouts.councilVoteMinutes` (4 minutes) or stalls in `starting` past `timeouts.startupMinutes` (2 minutes), and record it with `skip-seat @run --stage votes --seat <seat> --reason exhausted|timed_out|failed` before running `collect`.
 
 ## 3. Collect and fix
 
@@ -110,23 +112,25 @@ python -B $night collect @run
 | `clean` | Nothing was found. Finish with `clean`. |
 | `retry` | The gates died and have been started again. Wait for them, then run `collect` again. |
 
-Workers are Claude Opus 5.6 on high effort. If a worker's provider is unavailable or runs out of usage, or the worker is still `starting` after five minutes, stop it with `task_cancel` and start that entry's `fallback`, GPT-6.3-Astra on high effort, once with the same `task`, and tell it that a stopped worker may have left partial edits in its files. If the fallback cannot run either, do that brief yourself within the same files and rules.
+Workers are Claude Opus 5.6 on high effort. If a worker's provider is unavailable or runs out of usage, or the worker is still `starting` after `timeouts.startupMinutes` (2 minutes), stop it with `task_cancel` and start that entry's `fallback`, GPT-6.3-Astra on high effort, once with the same `task`, telling it that a stopped worker may have left partial edits in its files. If the fallback cannot run either, do that brief yourself within the same files and rules.
 
-Wait for every worker: run `python -B $night pause @run`, which takes eight minutes and keeps the run alive, look at each worker's thread, and repeat. Stop a worker after two hours, and take what it has finished. You may only make a small edit to join their work, such as an import that a rename in another worker's file needs.
+Wait for workers with short reactive polls: run `python -B $night pause @run` (defaults to `timeouts.workerPauseSeconds`, 30 seconds, renewing the lease), inspect each worker's thread with `t3_thread_read`, and repeat until all finish. Enforce `timeouts.fixWorkerMinutes` (10 minutes) for fix workers and `timeouts.repairWorkerMinutes` (6 minutes) for repair workers; stop an overdue worker and keep what it finished. You may only make a small edit to join their work, such as an import needed by a rename in another worker's file.
 
-## 4. Check and publish
+## 4. Check and publish (fast-fail before full re-verification)
 
 ```powershell
 python -B $night verify @run
 ```
 
-For each finding a worker left open, add `--open '<ID>=<why, in one sentence>'` with the ID from its report. For each file a conflict worker listed under **Keep as is**, add `--keep '<file>'`. Act on `status`, and run `verify` again after each of the first four:
+For each finding a worker left open, add `--open '<ID>=<why, in one sentence>'` with the ID from its report. For each file a conflict worker listed under **Keep as is**, add `--keep '<file>'`.
+
+`verify` first runs local/affected static gates and impacted tests on the worker-touched files (`--fail-fast`, warm cache). Broken fixes immediately return `repair` with `fastFailed: true` without wasting time on full re-verification or Unreal playback. Only after fast-fail passes does `verify` trigger the full `check` stage (all required static gates warm-cached + affected/previously-failed tests + fix-scoped game verification within `timeouts.reverifyMinutes`, or `timeouts.fullReverifyMinutes` for full-suite C++ scopes). Act on `status`, and run `verify` again after each of the first four:
 
 | `status` | Do this |
 |---|---|
 | `checking` | The second check runs in the background. Run `wait @run --stage check` until it exits with 0. |
 | `conflict` | The branch conflicts with the base. Send the returned worker as in step 3 and wait for it. |
-| `repair` | The fixes broke something that worked before. Send the returned workers as in step 3 and wait for them. |
+| `repair` | The fixes broke something that worked before (either caught immediately via `fastFailed: true` or during full `check`). Send the returned workers as in step 3 and wait for them. |
 | `unsafe` | The fixes would add a security problem. Nothing was committed. Undo that part yourself. |
 | `ready` | The PR is open. Link it with `link_pull_request`, then merge it with `pull_request_merge`, passing the returned `repository`, `pr` as `number`, `expectedHeadSha` and `method`. GitHub can need a few seconds to accept a new head, so retry up to three times, 20 seconds apart. If GitHub reports a conflict, run `verify` again. Otherwise go to step 5. |
 | `held` | Go to step 5 with `held` and the returned `reason`. |
@@ -141,13 +145,13 @@ Always run this, whatever happened:
 python -B $night finish @run --outcome <outcome> --reason '<one sentence, or empty>'
 ```
 
-`<outcome>` is `merged`, `clean`, `held` or `failed`. (`exhausted` is for the dispatcher.) The script asks GitHub whether the PR really merged.
+`<outcome>` is `merged`, `clean`, `held` or `failed`. (`exhausted` is for the dispatcher.) The script asks GitHub whether the PR really merged and reports per-stage `timings`.
 
-End with a short report: the commits audited, what each stage found, what was fixed, what went to tech debt, and the PR. If `incomplete` names a stage, say so first. A stage that did not run is not a pass, and the next run covers those commits again. Name the council seats that were skipped.
+End with a short report: the commits audited, what each stage found (and which stages were skipped by diff scope), what was fixed, what went to tech debt, timings, and the PR. If `incomplete` names a stage, say so first. A stage that did not run because of an error or missing host capability is not a pass, and the next run covers those commits again. Name any council seats that were skipped.
 
 ## Settings
 
-`verificationPipeline` in `.agents/orchestrator.json` holds the schedule, the models, the camera views, the limits and the PR label. The gate list, the art paths and the tech-debt file come from `releasePipeline`. Change models with `$workflow models`. The records of each run stay in `~/.t3/murim-verification-pipeline-runs/` for two weeks.
+`verificationPipeline` in `.agents/orchestrator.json` holds the schedule, models, camera views, strict per-stage `timeouts`, persistent `cache` directories (`gateCacheDir`, `ddcDir`, `warmBuildSeed`), limits, and PR label. The gate list, art paths, and tech-debt file come from `releasePipeline`. Change models with `$workflow models`. The records of each run stay in `~/.t3/murim-verification-pipeline-runs/` for two weeks.
 
 ## Drill
 

@@ -34,6 +34,15 @@ def free_locked_modules():
             print(f"moved locked {module.name} aside")
 
 
+def touch_changed_sources(root: Path, last: Path) -> list[Path]:
+    """Give only changed Source/ files the present time so UBT recompiles them without a cold --fresh build."""
+    changed = compiled.changed_source_files(root, receipt_path=last)
+    for path in changed:
+        if path.is_file():
+            os.utime(path)
+    return changed
+
+
 def compiler_skipped(last, after) -> bool:
     """True when the inputs differ from the last proven build and yet its very modules are still there."""
     try:
@@ -59,6 +68,10 @@ def main(argv=None) -> int:
             for path in (ROOT / "Source").rglob("*"):
                 if path.is_file():
                     os.utime(path)
+        elif last.is_file():
+            touched = touch_changed_sources(ROOT, last)
+            if touched:
+                print(f"touched {len(touched)} changed source file(s)")
         before = compiled.identity(ROOT)
         done = subprocess.run([str(batch), "TheWindsOfMurimEditor", "Win64", "Development",
                                f"-Project={ROOT / 'TheWindsOfMurim.uproject'}", "-WaitMutex", "-NoHotReload"],
@@ -81,7 +94,7 @@ def main(argv=None) -> int:
             return 1
         receipt.parent.mkdir(parents=True, exist_ok=True)
         temporary = receipt.with_suffix(".new")
-        temporary.write_text(json.dumps(after, indent=1) + "\n", encoding="utf-8")
+        temporary.write_text(json.dumps(after, indent=1) + "\n", encoding="utf-8", newline="\n")
         os.replace(temporary, receipt)
         print(f"receipt {receipt.relative_to(ROOT).as_posix()}")
     return 0
