@@ -27,7 +27,7 @@ load_env_local() {
 usage() {
   cat <<'EOF'
 Usage:
-  bash tools/sync_win_mirror.sh push --worktree <dir> [--mirror <win-or-posix-dir>] [--profile <full|build>]
+  bash tools/sync_win_mirror.sh push --worktree <dir> [--mirror <win-or-posix-dir>] [--profile <full|test|build>]
   bash tools/sync_win_mirror.sh pull --worktree <dir> --paths <rel1,rel2,...> [--mirror <win-or-posix-dir>]
   bash tools/sync_win_mirror.sh status [--worktree <dir>] [--mirror <win-or-posix-dir>]
 
@@ -123,9 +123,9 @@ while [[ $# -gt 0 ]]; do
 done
 
 case "${PROFILE}" in
-  full|build) ;;
+  full|test|build) ;;
   *)
-    echo "ERROR: Unknown --profile '${PROFILE}'. Expected: full, build." >&2
+    echo "ERROR: Unknown --profile '${PROFILE}'. Expected: full, test, build." >&2
     usage >&2
     exit 2
     ;;
@@ -170,7 +170,17 @@ case "${ACTION}" in
       --exclude='/quality-gates/' --exclude='/.agents/' --exclude='/.claude/' --exclude='/.github/'
       --exclude='.env.local' --exclude='.git'
     )
-    if [[ "${PROFILE}" == "build" ]]; then
+    if [[ "${PROFILE}" == "test" ]]; then
+      # Automation tests (T-ENG-16) inspect Staging/Meshes/**.fbx, so keep Staging/ synced while excluding ArtSource/ and tools/.
+      xd_args+=(
+        "${wt_win_base}\\ArtSource"
+        "${wt_win_base}\\tools"
+      )
+      rsync_excludes+=(
+        --exclude='/ArtSource/'
+        --exclude='/tools/'
+      )
+    elif [[ "${PROFILE}" == "build" ]]; then
       xd_args+=(
         "${wt_win_base}\\ArtSource"
         "${wt_win_base}\\Staging"
@@ -184,7 +194,7 @@ case "${ACTION}" in
     fi
     if command -v robocopy.exe >/dev/null 2>&1; then
       run_robocopy_checked "${WORKTREE_WIN}" "${MIRROR_WIN}" \
-        /MIR /XJ /MT:32 /R:2 /W:2 /NFL /NDL /NJH /NJS /NP /FFT \
+        /MIR /XJ /MT:32 /R:2 /W:2 /NFL /NDL /NJH /NJS /NP \
         /XD "${xd_args[@]}" \
         /XF .env.local .git
     elif command -v rsync >/dev/null 2>&1; then
@@ -219,7 +229,7 @@ case "${ACTION}" in
         mkdir -p "${dst_p}"
         if command -v robocopy.exe >/dev/null 2>&1; then
           run_robocopy_checked "$(to_win_path "${src_p}")" "$(to_win_path "${dst_p}")" \
-            /MIR /XJ /MT:32 /R:2 /W:2 /NFL /NDL /NJH /NJS /NP /FFT
+            /MIR /XJ /MT:32 /R:2 /W:2 /NFL /NDL /NJH /NJS /NP
         else
           rsync -a --delete "${src_p}/" "${dst_p}/"
         fi

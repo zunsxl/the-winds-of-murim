@@ -22,6 +22,7 @@ import subprocess
 import tempfile
 import threading
 import time
+import uuid
 import zipfile
 import zlib
 from pathlib import Path
@@ -50,12 +51,23 @@ BUILD_LOCK_TIMEOUT_SEC = 1800.0
 ZIP_BUFFER_SIZE = 8 * 1024 * 1024
 ZIP_COPY_CHUNK_SIZE = 8 * 1024 * 1024
 ZIP64_LIMIT = 0xFFFFFFFF
+ZIP64_SENTINEL = 0xFFFFFFFF
+CHUNK_DIGEST_SIZE = 64 * 1024 * 1024
 UBA_CACHE_DEFAULT_PORT = 1347
 UBA_CACHE_CAPACITY_GB = 20
 LFS_BUILD_INCLUDE = "Content/**,Build/**,Source/**,Config/**"
 RELEASE_RECEIPT_REL = Path("Saved") / "Crossings" / "release_build_receipt.json"
+COOK_STAMP_REL = Path("Saved") / "Crossings" / "release_cook_stamp.json"
 STAGE_CACHE_REL = Path("Saved") / "Crossings" / "last_staged_windows"
 COOK_STORE_REL = Path("Saved") / "Cooked" / "Windows" / "ue.projectstore"
+COOK_PROVENANCE_META_FILES: tuple[str, ...] = (
+    "AssetRegistry.bin",
+    "Metadata/CookMetadata.ucookmeta",
+    "Metadata/zenfs.manifest",
+    "Metadata/CookedSettings.txt",
+    "Metadata/CookedIniVersion.txt",
+    "Metadata/DevelopmentAssetRegistry.bin",
+)
 
 NON_BUILD_MIRROR_DIRS: tuple[str, ...] = (
     "ArtSource",
@@ -523,7 +535,6 @@ def sync_windows_mirror(repo: Path, mirror_dir: Path, ddc_dir: Path | None) -> N
         "/NJH",
         "/NJS",
         "/NP",
-        "/FFT",
         "/XD",
         *xd_dirs,
         "/XF",
@@ -572,6 +583,26 @@ def _read_engine_build_version_sha(uat_path: Path) -> str:
     return ""
 
 
+def _shipping_debug_info_enabled() -> bool:
+    return os.environ.get("TWOM_SHIPPING_DEBUG_INFO", "").strip() == "1"
+
+
+def _editor_debug_info_enabled() -> bool:
+    return os.environ.get("TWOM_EDITOR_DEBUG_INFO", "").strip() == "1"
+
+
+def _compute_compression_config_digest(project_root: Path) -> str:
+    parts: dict[str, str] = {}
+    for rel in ("Config/DefaultGame.ini", "Config/DefaultEngine.ini"):
+        path = project_root / rel
+        if path.is_file():
+            try:
+                parts[rel] = hashlib.sha256(path.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
+            except OSError:
+                return ""
+    return hashlib.sha256(json.dumps(parts, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
+
+
 def _compute_source_build_digest(project_root: Path, uat_path: Path) -> str:
     source_dir = project_root / "Source"
     uproject_path = project_root / "TheWindsOfMurim.uproject"
@@ -590,11 +621,13 @@ def _compute_source_build_digest(project_root: Path, uat_path: Path) -> str:
     except (OSError, ValueError):
         return ""
     payload = {
-        "schema": 1,
+        "schema": 2,
         "sourceFiles": source_hashes,
         "uprojectSha256": uproject_sha,
         "projectVersion": project_version,
         "engineBuildVersionSha256": _read_engine_build_version_sha(uat_path),
+        "shippingDebugInfo": _shipping_debug_info_enabled(),
+        "editorDebugInfo": _editor_debug_info_enabled(),
     }
     return hashlib.sha256(json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
 
@@ -643,16 +676,16 @@ def _compute_target_binary_digest(project_root: Path, artifact_prefix: str, clie
         return ""
 
 
-def _compute_cook_inputs_digest(repo: Path, commit_sha: str) -> str:
+def _git_clean_ls_tree(repo: Path, commit_sha: str, paths: tuple[str, ...]) -> list[str] | None:
     if not state_mod.is_valid_sha(commit_sha):
-        return ""
+        return None
     try:
         head_sha = run_cmd(["git", "-C", str(repo), "rev-parse", "HEAD"], timeout=30).stdout.strip()
         if head_sha.lower() != commit_sha.lower():
-            return ""
+            return None
         if run_cmd(["git", "-C", str(repo), "status", "--porcelain"], timeout=30).stdout.strip():
-            return ""
-        listed = run_cmd(
+            return None
+        return run_cmd(
             [
                 "git",
                 "-C",
@@ -664,26 +697,90 @@ def _compute_cook_inputs_digest(repo: Path, commit_sha: str) -> str:
                 "--full-tree",
                 commit_sha,
                 "--",
-                "Content",
-                "Build/Windows/PipelineCaches",
-                "Config",
-                "Source",
-                "TheWindsOfMurim.uproject",
+                *paths,
             ],
             timeout=60,
         ).stdout.splitlines()
     except (RuntimeError, subprocess.TimeoutExpired, OSError):
-        return ""
-    entries: list[str] = []
+        return None
+
+
+def _compute_cook_and_stage_digests(repo: Path, commit_sha: str) -> tuple[str, str]:
+    """Compute cook-inputs and stage-inputs digests in a single git ls-tree pass."""
+    listed = _git_clean_ls_tree(
+        repo,
+        commit_sha,
+        ("Content", "Build", "Config", "Source", "TheWindsOfMurim.uproject"),
+    )
+    if listed is None:
+        return "", ""
+    cook_entries: list[str] = []
+    stage_entries: list[str] = []
     for line in listed:
-        parts = line.split("\t", 1)
-        if len(parts) == 2 and parts[1].startswith("Content/Data/"):
+        if not line:
             continue
-        if line:
-            entries.append(line)
-    if not entries:
+        parts = line.split("\t", 1)
+        rel = parts[1] if len(parts) == 2 else ""
+        if rel.startswith("Build/"):
+            if not rel.startswith("Build/Notices/"):
+                stage_entries.append(line)
+            if rel.startswith("Build/Windows/PipelineCaches/"):
+                cook_entries.append(line)
+            continue
+        if rel.startswith("Content/Data/"):
+            continue
+        cook_entries.append(line)
+    cook_digest = hashlib.sha256("\n".join(cook_entries).encode("utf-8")).hexdigest() if cook_entries else ""
+    stage_payload = "\n".join(stage_entries) if stage_entries else "empty-stage-build-inputs"
+    stage_digest = hashlib.sha256(stage_payload.encode("utf-8")).hexdigest()
+    return cook_digest, stage_digest
+
+
+def _compute_cook_inputs_digest(repo: Path, commit_sha: str) -> str:
+    return _compute_cook_and_stage_digests(repo, commit_sha)[0]
+
+
+def _compute_stage_inputs_digest(repo: Path, commit_sha: str) -> str:
+    """Hash all non-notice Build/ inputs (including Build/Windows/FileOpenOrder/GameOpenOrder.log)."""
+    return _compute_cook_and_stage_digests(repo, commit_sha)[1]
+
+
+def _compute_cook_output_provenance(project_root: Path, artifact_prefix: str) -> str:
+    store_path = project_root / COOK_STORE_REL
+    if not store_path.is_file():
         return ""
-    return hashlib.sha256("\n".join(entries).encode("utf-8")).hexdigest()
+    cooked_root = store_path.parent
+    candidates: list[tuple[str, Path]] = [("ue.projectstore", store_path)]
+    proj_cooked = cooked_root / artifact_prefix
+    for rel in COOK_PROVENANCE_META_FILES:
+        cand = proj_cooked / rel
+        if cand.is_file():
+            candidates.append((f"{artifact_prefix}/{rel}", cand))
+    meta: dict[str, list[Any]] = {}
+    try:
+        for key, path in candidates:
+            st = path.stat()
+            meta[key] = [st.st_size, st.st_mtime_ns, compute_sha256(path)]
+    except OSError:
+        return ""
+    return hashlib.sha256(json.dumps(meta, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
+
+
+def _read_cook_stamp_nonce(project_root: Path) -> str:
+    stamp_path = project_root / COOK_STAMP_REL
+    if not stamp_path.is_file():
+        return ""
+    try:
+        data = state_mod.load_json(stamp_path)
+    except (OSError, ValueError):
+        return ""
+    nonce = data.get("cookStampNonce") if isinstance(data, dict) else ""
+    return nonce if isinstance(nonce, str) and nonce else ""
+
+
+def _write_cook_stamp_nonce(project_root: Path, nonce: str) -> None:
+    payload = {"schemaVersion": 1, "cookStampNonce": nonce, "updatedAtUtc": state_mod.utc_now_iso()}
+    state_mod.atomic_write_text(project_root / COOK_STAMP_REL, json.dumps(payload, indent=2) + "\n")
 
 
 def _load_build_receipt(project_root: Path) -> dict[str, Any]:
@@ -712,8 +809,11 @@ def _plan_incremental_build(
     source_digest = _compute_source_build_digest(project_root, uat_path)
     editor_digest = _compute_editor_modules_digest(project_root)
     target_digest = _compute_target_binary_digest(project_root, artifact_prefix, client_config)
-    cook_digest = _compute_cook_inputs_digest(repo, commit_sha)
+    cook_digest, stage_digest = _compute_cook_and_stage_digests(repo, commit_sha)
+    compression_digest = _compute_compression_config_digest(project_root)
     engine_ver_sha = _read_engine_build_version_sha(uat_path)
+    cook_provenance = _compute_cook_output_provenance(project_root, artifact_prefix)
+    stamp_nonce = _read_cook_stamp_nonce(project_root)
 
     same_platform = receipt.get("platform") == platform
     same_target_cfg = receipt.get("clientConfig") == client_config and receipt.get("artifactPrefix") == artifact_prefix
@@ -737,11 +837,23 @@ def _plan_incremental_build(
         and receipt.get("cookInputsDigest") == cook_digest
         and receipt.get("engineBuildVersionSha256", "") == engine_ver_sha
     )
-    skip_cook = (not clean_cook) and cook_matches and (project_root / COOK_STORE_REL).is_file()
+    provenance_matches = (
+        bool(cook_provenance)
+        and receipt.get("cookOutputProvenance") == cook_provenance
+        and bool(stamp_nonce)
+        and receipt.get("cookStampNonce") == stamp_nonce
+    )
+    skip_cook = (not clean_cook) and no_compile_editor and cook_matches and provenance_matches
     return {
         "sourceDigest": source_digest,
+        "editorModulesDigest": editor_digest,
+        "targetBinaryDigest": target_digest,
         "cookDigest": cook_digest,
+        "stageDigest": stage_digest,
+        "compressionConfigDigest": compression_digest,
         "engineBuildVersionSha256": engine_ver_sha,
+        "cookOutputProvenance": cook_provenance,
+        "cookStampNonce": stamp_nonce if skip_cook else "",
         "noCompileEditor": no_compile_editor,
         "skipBuild": skip_build,
         "skipCook": skip_cook,
@@ -758,6 +870,52 @@ def _hardlink_or_copy(src: Path, dst: Path) -> None:
         shutil.copy2(src, dst)
 
 
+def _chunk_sha256_slice(task: tuple[Path, int, int]) -> bytes:
+    path, offset, length = task
+    hasher = hashlib.sha256()
+    with path.open("rb") as stream:
+        stream.seek(offset)
+        remaining = length
+        while remaining > 0:
+            block = stream.read(min(remaining, 4 * 1024 * 1024))
+            if not block:
+                break
+            hasher.update(block)
+            remaining -= len(block)
+    return hasher.digest()
+
+
+def _compute_parallel_file_digest(path: Path, pool: concurrent.futures.ThreadPoolExecutor) -> str:
+    size = path.stat().st_size
+    if size <= CHUNK_DIGEST_SIZE:
+        return f"sha256:{compute_sha256(path)}"
+    tasks = [(path, off, min(CHUNK_DIGEST_SIZE, size - off)) for off in range(0, size, CHUNK_DIGEST_SIZE)]
+    digests = list(pool.map(_chunk_sha256_slice, tasks))
+    root = hashlib.sha256(struct.pack("<QQ", size, CHUNK_DIGEST_SIZE) + b"".join(digests)).hexdigest()
+    return f"csha256-v1:{root}"
+
+
+def _hash_stage_files_parallel(items: list[tuple[str, Path]]) -> dict[str, str]:
+    if not items:
+        return {}
+    workers = min(12, os.cpu_count() or 4)
+    small: list[tuple[str, Path]] = []
+    large: list[tuple[str, Path]] = []
+    for rel, path in items:
+        if path.stat().st_size > CHUNK_DIGEST_SIZE:
+            large.append((rel, path))
+        else:
+            small.append((rel, path))
+    results: dict[str, str] = {}
+    with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
+        small_futs = {rel: pool.submit(compute_sha256, path) for rel, path in small}
+        for rel, path in large:
+            results[rel] = _compute_parallel_file_digest(path, pool)
+        for rel, fut in small_futs.items():
+            results[rel] = f"sha256:{fut.result()}"
+    return results
+
+
 def _stage_cache_signature(
     artifact_prefix: str,
     platform: str,
@@ -765,18 +923,22 @@ def _stage_cache_signature(
     source_digest: str,
     target_digest: str,
     cook_digest: str,
+    stage_digest: str,
+    compression_digest: str,
     engine_ver_sha: str,
 ) -> str:
-    if not (source_digest and target_digest and cook_digest):
+    if not (source_digest and target_digest and cook_digest and stage_digest):
         return ""
     payload = {
-        "schema": 1,
+        "schema": 2,
         "artifactPrefix": artifact_prefix,
         "platform": platform,
         "clientConfig": client_config,
         "sourceDigest": source_digest,
         "targetBinaryDigest": target_digest,
         "cookInputsDigest": cook_digest,
+        "stageInputsDigest": stage_digest,
+        "compressionConfigDigest": compression_digest,
         "engineBuildVersionSha256": engine_ver_sha,
     }
     return hashlib.sha256(json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
@@ -784,10 +946,12 @@ def _stage_cache_signature(
 
 def _is_nonufs_data_or_notice(rel_posix: str, artifact_prefix: str) -> bool:
     data_prefix = f"{artifact_prefix}/Content/Data/"
+    notices_prefix = f"{artifact_prefix}/Build/Notices/"
     return (
         rel_posix == "NOTICES.txt"
         or rel_posix.startswith("ThirdPartyNotices/")
         or rel_posix.startswith(data_prefix)
+        or rel_posix.startswith(notices_prefix)
     )
 
 
@@ -804,8 +968,7 @@ def _cache_staged_windows(project_root: Path, stage_dir: Path, artifact_prefix: 
         shutil.rmtree(cache_root)
     cache_root.mkdir(parents=True, exist_ok=True)
     manifest: dict[str, list[int]] = {}
-    key_hashes: dict[str, str] = {}
-    paks_prefix = f"{artifact_prefix}/Content/Paks/"
+    cached_items: list[tuple[str, Path]] = []
     for item in sorted(staged_win.rglob("*")):
         if not item.is_file():
             continue
@@ -816,25 +979,31 @@ def _cache_staged_windows(project_root: Path, stage_dir: Path, artifact_prefix: 
         _hardlink_or_copy(item, dst)
         st = dst.stat()
         manifest[rel] = [st.st_size, st.st_mtime_ns]
-        low = rel.lower()
-        if rel == f"{artifact_prefix}.exe" or (
-            rel.startswith(paks_prefix) and low.endswith((".utoc", ".pak"))
-        ):
-            key_hashes[rel] = compute_sha256(dst)
-    return {"manifest": manifest, "keyHashes": key_hashes}
+        cached_items.append((rel, dst))
+    file_digests = _hash_stage_files_parallel(cached_items)
+    return {"manifest": manifest, "fileDigests": file_digests}
 
 
 def _verify_stage_cache(cache_root: Path, stage_meta: Any, artifact_prefix: str) -> dict[str, list[int]] | None:
     if not isinstance(stage_meta, dict) or not cache_root.is_dir():
         return None
     manifest = stage_meta.get("manifest")
-    key_hashes = stage_meta.get("keyHashes")
-    if not isinstance(manifest, dict) or not manifest or not isinstance(key_hashes, dict) or not key_hashes:
+    file_digests = stage_meta.get("fileDigests")
+    if not isinstance(manifest, dict) or not manifest or not isinstance(file_digests, dict):
         return None
-    if not (cache_root / artifact_prefix / "Content" / "Paks" / "global.utoc").is_file():
+    if set(manifest.keys()) != set(file_digests.keys()):
         return None
+    if f"{artifact_prefix}/Content/Paks/global.utoc" not in manifest:
+        return None
+    actual_rels = {p.relative_to(cache_root).as_posix() for p in cache_root.rglob("*") if p.is_file()}
+    if actual_rels != set(manifest.keys()):
+        return None
+    to_hash: list[tuple[str, Path]] = []
     for rel, expected in manifest.items():
         if not isinstance(rel, str) or not isinstance(expected, list) or len(expected) != 2:
+            return None
+        expected_digest = file_digests.get(rel)
+        if not isinstance(expected_digest, str) or not expected_digest:
             return None
         cand = cache_root / rel
         if not cand.is_file():
@@ -842,27 +1011,37 @@ def _verify_stage_cache(cache_root: Path, stage_meta: Any, artifact_prefix: str)
         st = cand.stat()
         if st.st_size != expected[0] or st.st_mtime_ns != expected[1]:
             return None
-    for rel, expected_sha in key_hashes.items():
-        if not isinstance(rel, str) or not isinstance(expected_sha, str):
-            return None
-        cand = cache_root / rel
-        if not cand.is_file() or compute_sha256(cand) != expected_sha:
-            return None
+        to_hash.append((rel, cand))
+    try:
+        actual_digests = _hash_stage_files_parallel(to_hash)
+    except OSError:
+        return None
+    if actual_digests != file_digests:
+        return None
     return manifest
 
 
-def _refresh_nonufs_manifest(dst_win: Path, artifact_prefix: str, dst_data: Path) -> None:
+def _refresh_nonufs_manifest(
+    dst_win: Path,
+    artifact_prefix: str,
+    refresh_dirs: list[Path],
+) -> None:
     manifest_path = dst_win / "Manifest_NonUFSFiles_Win64.txt"
     if not manifest_path.is_file():
         return
-    data_prefix = f"{artifact_prefix}/Content/Data/"
+    refresh_prefixes = (
+        f"{artifact_prefix}/Content/Data/",
+        f"{artifact_prefix}/Build/Notices/",
+    )
     kept = [
         line
         for line in manifest_path.read_text(encoding="utf-8", errors="replace").splitlines()
-        if not line.replace("\\", "/").startswith(data_prefix)
+        if not line.replace("\\", "/").startswith(refresh_prefixes)
     ]
-    if dst_data.is_dir():
-        for item in sorted(dst_data.rglob("*")):
+    for folder in refresh_dirs:
+        if not folder.is_dir():
+            continue
+        for item in sorted(folder.rglob("*")):
             if not item.is_file():
                 continue
             rel = item.relative_to(dst_win).as_posix()
@@ -882,11 +1061,16 @@ def _try_fast_nonufs_stage_refresh(
     artifact_prefix: str,
     receipt: dict[str, Any],
     expected_sig: str,
+    verified_manifest: dict[str, list[int]] | None = None,
 ) -> float | None:
     if not expected_sig or receipt.get("stageCacheSignature") != expected_sig:
         return None
     cache_root = project_root / STAGE_CACHE_REL
-    manifest = _verify_stage_cache(cache_root, receipt.get("stageCacheMeta"), artifact_prefix)
+    manifest = (
+        verified_manifest
+        if verified_manifest is not None
+        else _verify_stage_cache(cache_root, receipt.get("stageCacheMeta"), artifact_prefix)
+    )
     if manifest is None:
         return None
     started = time.monotonic()
@@ -896,11 +1080,17 @@ def _try_fast_nonufs_stage_refresh(
     dst_win.mkdir(parents=True, exist_ok=True)
     for rel in sorted(manifest.keys()):
         _hardlink_or_copy(cache_root / rel, dst_win / rel)
-    src_data = project_root / "Content" / "Data"
-    dst_data = dst_win / artifact_prefix / "Content" / "Data"
-    if src_data.is_dir():
-        shutil.copytree(src_data, dst_data)
-    _refresh_nonufs_manifest(dst_win, artifact_prefix, dst_data)
+    refresh_dirs: list[Path] = []
+    for src_rel, dst_rel in (
+        (Path("Content") / "Data", Path(artifact_prefix) / "Content" / "Data"),
+        (Path("Build") / "Notices", Path(artifact_prefix) / "Build" / "Notices"),
+    ):
+        src_dir = project_root / src_rel
+        dst_dir = dst_win / dst_rel
+        if src_dir.is_dir():
+            shutil.copytree(src_dir, dst_dir)
+            refresh_dirs.append(dst_dir)
+    _refresh_nonufs_manifest(dst_win, artifact_prefix, refresh_dirs)
     return round(time.monotonic() - started, 2)
 
 
@@ -912,9 +1102,25 @@ def _save_build_receipt(
     client_config: str,
     build_plan: dict[str, Any],
     *,
+    cook_stamp_nonce: str,
     stage_cache_meta: dict[str, Any] | None = None,
+    recompute_outputs: bool = True,
 ) -> None:
-    target_digest = _compute_target_binary_digest(project_root, artifact_prefix, client_config)
+    target_digest = (
+        _compute_target_binary_digest(project_root, artifact_prefix, client_config)
+        if recompute_outputs
+        else str(build_plan.get("targetBinaryDigest") or "")
+    )
+    editor_digest = (
+        _compute_editor_modules_digest(project_root)
+        if recompute_outputs
+        else str(build_plan.get("editorModulesDigest") or "")
+    )
+    cook_provenance = (
+        _compute_cook_output_provenance(project_root, artifact_prefix)
+        if recompute_outputs
+        else str(build_plan.get("cookOutputProvenance") or "")
+    )
     stage_sig = (
         _stage_cache_signature(
             artifact_prefix,
@@ -923,22 +1129,28 @@ def _save_build_receipt(
             build_plan["sourceDigest"],
             target_digest,
             build_plan["cookDigest"],
+            build_plan["stageDigest"],
+            build_plan["compressionConfigDigest"],
             build_plan["engineBuildVersionSha256"],
         )
         if stage_cache_meta
         else ""
     )
     payload = {
-        "schemaVersion": 1,
+        "schemaVersion": 2,
         "platform": platform,
         "clientConfig": client_config,
         "artifactPrefix": artifact_prefix,
         "commitSha": commit_sha,
         "sourceDigest": build_plan["sourceDigest"],
-        "editorModulesDigest": _compute_editor_modules_digest(project_root),
+        "editorModulesDigest": editor_digest,
         "targetBinaryDigest": target_digest,
         "cookInputsDigest": build_plan["cookDigest"],
+        "stageInputsDigest": build_plan["stageDigest"],
+        "compressionConfigDigest": build_plan["compressionConfigDigest"],
         "engineBuildVersionSha256": build_plan["engineBuildVersionSha256"],
+        "cookStampNonce": cook_stamp_nonce,
+        "cookOutputProvenance": cook_provenance,
         "stageCacheSignature": stage_sig,
         "stageCacheMeta": stage_cache_meta or {},
         "updatedAtUtc": state_mod.utc_now_iso(),
@@ -979,7 +1191,7 @@ def ensure_uba_cache_service(uat_path: Path, ddc_dir: Path | None) -> str:
         return endpoint
     cache_dir = ddc_dir / "UbaCache"
     cache_dir.mkdir(parents=True, exist_ok=True)
-    creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(subprocess, "DETACHED_PROCESS", 0)
+    creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
     try:
         subprocess.Popen(
             [
@@ -1055,12 +1267,13 @@ def _build_uat_args(
         "-ini:Engine:[DevOptions.Shaders]:NumUnusedShaderCompilingThreads=0",
         "-ini:Engine:[DevOptions.Shaders]:PercentageUnusedShaderCompilingThreads=0",
     ]
+    strip_shipping_debug = client_config == "Shipping" and not _shipping_debug_info_enabled()
     if skip_build:
         uat_args.append("-skipbuild")
     else:
         uat_args.append("-build")
         ubt_args = ["-AllCores", "-EnableUHTInputCache"]
-        if client_config == "Shipping":
+        if strip_shipping_debug:
             ubt_args.extend(["-NoDebugInfo", "-NoLinkerDebugInfo"])
         if uba_cache_endpoint:
             ubt_args.extend([f"-UBACache={uba_cache_endpoint}", "-UBAWriteCache"])
@@ -1110,7 +1323,7 @@ def _build_uat_args(
     )
     if reference_container is not None and reference_container.is_file() and not clean_cook:
         uat_args.append(f"-ReferenceContainerGlobalFileName={reference_container}")
-    if client_config == "Shipping":
+    if strip_shipping_debug:
         uat_args.append("-nodebuginfo")
     return uat_args
 
@@ -1293,6 +1506,9 @@ def _stream_stored_zip_entry(
     use_zip64 = file_size >= ZIP64_LIMIT
     flag = utf8_flag | 0x0008
     version = 45 if use_zip64 else 20
+    # APPNOTE §4.3.9.2 / §4.5.3: ZIP64 data-descriptor entries must carry a 20-byte ZIP64 extra field with 0xFFFFFFFF sentinels.
+    local_extra = struct.pack("<HHQQ", 1, 16, 0, 0) if use_zip64 else b""
+    local_size_field = ZIP64_SENTINEL if use_zip64 else 0
     header_offset = writer.tell()
     local_hdr = struct.pack(
         "<4sHHHHHIIIHH",
@@ -1303,28 +1519,41 @@ def _stream_stored_zip_entry(
         dos_time,
         dos_date,
         0,
-        0,
-        0,
+        local_size_field,
+        local_size_field,
         len(name_bytes),
-        0,
+        len(local_extra),
     )
     writer.write(local_hdr)
     writer.write(name_bytes)
+    if local_extra:
+        writer.write(local_extra)
 
     chunks_q: queue.Queue[bytes | BaseException | None] = queue.Queue(maxsize=3)
+    stop_event = threading.Event()
+
+    def _put_with_cancel(payload: bytes | BaseException | None) -> bool:
+        while not stop_event.is_set():
+            try:
+                chunks_q.put(payload, timeout=0.05)
+                return True
+            except queue.Full:
+                continue
+        return False
 
     def _reader() -> None:
         try:
             with item.open("rb") as src:
-                while True:
+                while not stop_event.is_set():
                     buf = src.read(ZIP_COPY_CHUNK_SIZE)
                     if not buf:
                         break
-                    chunks_q.put(buf)
+                    if not _put_with_cancel(buf):
+                        return
         except BaseException as exc:  # pragma: no cover - surfaced in consumer
-            chunks_q.put(exc)
+            _put_with_cancel(exc)
         finally:
-            chunks_q.put(None)
+            _put_with_cancel(None)
 
     reader_thread = threading.Thread(target=_reader, daemon=True)
     reader_thread.start()
@@ -1340,9 +1569,17 @@ def _stream_stored_zip_entry(
             crc = writer.write_chunk_parallel(chunk, crc, hash_pool)
             total += len(chunk)
     finally:
-        reader_thread.join()
+        stop_event.set()
+        while True:
+            try:
+                chunks_q.get_nowait()
+            except queue.Empty:
+                break
+        reader_thread.join(timeout=5.0)
 
-    if use_zip64 or total >= ZIP64_LIMIT:
+    if not use_zip64 and total >= ZIP64_LIMIT:
+        raise OSError(f"Stored ZIP entry grew across ZIP64 boundary while streaming: {item}")
+    if use_zip64:
         writer.write(struct.pack("<4sIQQ", b"PK\x07\x08", crc, total, total))
     else:
         writer.write(struct.pack("<4sIII", b"PK\x07\x08", crc, total, total))
@@ -1376,8 +1613,8 @@ def _write_precompressed_zip_entry(writer: _StreamingSha256Writer, entry: dict[s
         entry["dos_time"],
         entry["dos_date"],
         entry["crc"],
-        ZIP64_LIMIT if use_zip64 else comp_size,
-        ZIP64_LIMIT if use_zip64 else uncomp_size,
+        ZIP64_SENTINEL if use_zip64 else comp_size,
+        ZIP64_SENTINEL if use_zip64 else uncomp_size,
         len(entry["name_bytes"]),
         len(extra),
     )
@@ -1409,13 +1646,13 @@ def _finalize_zip64_directory(writer: _StreamingSha256Writer, cd_entries: list[d
         offset_field = ent["offset"]
         if uncomp_field >= ZIP64_LIMIT:
             z64_vals.append(uncomp_field)
-            uncomp_field = ZIP64_LIMIT
+            uncomp_field = ZIP64_SENTINEL
         if comp_field >= ZIP64_LIMIT:
             z64_vals.append(comp_field)
-            comp_field = ZIP64_LIMIT
+            comp_field = ZIP64_SENTINEL
         if offset_field >= ZIP64_LIMIT:
             z64_vals.append(offset_field)
-            offset_field = ZIP64_LIMIT
+            offset_field = ZIP64_SENTINEL
         extra = struct.pack(f"<HH{'Q' * len(z64_vals)}", 1, 8 * len(z64_vals), *z64_vals) if z64_vals else b""
         version = 45 if z64_vals else 20
         cd_hdr = struct.pack(
@@ -1473,8 +1710,8 @@ def _finalize_zip64_directory(writer: _StreamingSha256Writer, cd_entries: list[d
             0,
             min(count, 0xFFFF),
             min(count, 0xFFFF),
-            min(cd_size, ZIP64_LIMIT),
-            min(cd_start, ZIP64_LIMIT),
+            ZIP64_SENTINEL if cd_size >= ZIP64_LIMIT else cd_size,
+            ZIP64_SENTINEL if cd_start >= ZIP64_LIMIT else cd_start,
             0,
         )
     )
@@ -1878,6 +2115,23 @@ def resolve_output_dir(env_map: dict[str, str], mirror_dir: Path | None, overrid
     return Path("~/.t3/murim-releases").expanduser().resolve()
 
 
+def _verified_stage_cache_for_reuse(
+    project_root: Path,
+    receipt: dict[str, Any],
+    rel_cfg: dict[str, Any],
+    build_plan: dict[str, Any],
+) -> dict[str, list[int]] | None:
+    if (
+        receipt.get("platform") != rel_cfg["platform"]
+        or receipt.get("clientConfig") != rel_cfg["clientConfig"]
+        or receipt.get("artifactPrefix") != rel_cfg["artifactPrefix"]
+        or receipt.get("compressionConfigDigest") != build_plan["compressionConfigDigest"]
+        or receipt.get("engineBuildVersionSha256", "") != build_plan["engineBuildVersionSha256"]
+    ):
+        return None
+    return _verify_stage_cache(project_root / STAGE_CACHE_REL, receipt.get("stageCacheMeta"), rel_cfg["artifactPrefix"])
+
+
 def _run_incremental_build(
     repo: Path,
     project_file: Path,
@@ -1903,18 +2157,29 @@ def _run_incremental_build(
         force_build=force_build,
         clean_cook=clean_cook,
     )
+    verified_cache = (
+        None
+        if clean_cook
+        else _verified_stage_cache_for_reuse(project_root, receipt, rel_cfg, build_plan)
+    )
     if build_plan["skipBuild"] and build_plan["skipCook"] and not force_build and not clean_cook:
         expected_sig = _stage_cache_signature(
             rel_cfg["artifactPrefix"],
             rel_cfg["platform"],
             rel_cfg["clientConfig"],
             build_plan["sourceDigest"],
-            _compute_target_binary_digest(project_root, rel_cfg["artifactPrefix"], rel_cfg["clientConfig"]),
+            build_plan["targetBinaryDigest"],
             build_plan["cookDigest"],
+            build_plan["stageDigest"],
+            build_plan["compressionConfigDigest"],
             build_plan["engineBuildVersionSha256"],
         )
-        fast_sec = _try_fast_nonufs_stage_refresh(
-            project_root, stage_dir, rel_cfg["artifactPrefix"], receipt, expected_sig
+        fast_sec = (
+            _try_fast_nonufs_stage_refresh(
+                project_root, stage_dir, rel_cfg["artifactPrefix"], receipt, expected_sig, verified_cache
+            )
+            if verified_cache is not None
+            else None
         )
         if fast_sec is not None:
             _save_build_receipt(
@@ -1924,7 +2189,9 @@ def _run_incremental_build(
                 rel_cfg["platform"],
                 rel_cfg["clientConfig"],
                 build_plan,
+                cook_stamp_nonce=build_plan["cookStampNonce"],
                 stage_cache_meta=receipt.get("stageCacheMeta") or {},
+                recompute_outputs=False,
             )
             return fast_sec
 
@@ -1937,11 +2204,17 @@ def _run_incremental_build(
         build_kwargs["skip_cook"] = True
     if clean_cook:
         build_kwargs["clean_cook"] = True
-    ref_container = (
-        project_root / STAGE_CACHE_REL / rel_cfg["artifactPrefix"] / "Content" / "Paks" / "global.utoc"
-    )
-    if not clean_cook and ref_container.is_file():
-        build_kwargs["reference_container"] = ref_container
+    if not clean_cook and verified_cache is not None:
+        ref_container = (
+            project_root / STAGE_CACHE_REL / rel_cfg["artifactPrefix"] / "Content" / "Paks" / "global.utoc"
+        )
+        if ref_container.is_file():
+            build_kwargs["reference_container"] = ref_container
+
+    # Invalidate prior receipt before invoking UAT so a failed build/cook never leaves a stale receipt behind.
+    (project_root / RELEASE_RECEIPT_REL).unlink(missing_ok=True)
+    if not build_plan["skipCook"]:
+        (project_root / COOK_STAMP_REL).unlink(missing_ok=True)
 
     build_sec = run_ue_build_cook_run(
         uat_path,
@@ -1952,6 +2225,11 @@ def _run_incremental_build(
         ddc_dir,
         **build_kwargs,
     )
+    if build_plan["skipCook"] and build_plan["cookStampNonce"]:
+        cook_stamp_nonce = build_plan["cookStampNonce"]
+    else:
+        cook_stamp_nonce = uuid.uuid4().hex
+        _write_cook_stamp_nonce(project_root, cook_stamp_nonce)
     stage_cache_meta = _cache_staged_windows(project_root, stage_dir, rel_cfg["artifactPrefix"])
     _save_build_receipt(
         project_root,
@@ -1960,6 +2238,7 @@ def _run_incremental_build(
         rel_cfg["platform"],
         rel_cfg["clientConfig"],
         build_plan,
+        cook_stamp_nonce=cook_stamp_nonce,
         stage_cache_meta=stage_cache_meta,
     )
     return build_sec

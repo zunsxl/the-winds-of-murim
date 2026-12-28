@@ -8,12 +8,15 @@ import io
 import json
 import os
 import shutil
+import struct
 import subprocess
 import sys
 import tempfile
 import threading
+import time
 import unittest
 import zipfile
+import zlib
 from pathlib import Path
 from unittest import mock
 
@@ -770,6 +773,7 @@ class TestPrAuditRelease(unittest.TestCase):
         self.assertIn("/XJ", cmd1)
         self.assertIn("/MT:32", cmd1)
         self.assertNotIn("/MT:16", cmd1)
+        self.assertNotIn("/FFT", cmd1)
         xd1 = cmd1[cmd1.index("/XD") + 1 : cmd1.index("/XF")]
         for excluded in ("ArtSource", "Staging", "docs", "tests", "output", "tools", "quality-gates", ".agents", ".claude", ".github"):
             self.assertIn(str(self.repo / excluded), xd1)
@@ -1028,6 +1032,17 @@ class TestPrAuditRelease(unittest.TestCase):
         )
         self.assertEqual(mod._compute_editor_modules_digest(self.repo), "")
 
+    def _write_fake_built_binaries(self, root: Path) -> None:
+        bin_dir = root / "Binaries" / "Win64"
+        bin_dir.mkdir(parents=True, exist_ok=True)
+        (bin_dir / "UnrealEditor-MurimCore.dll").write_bytes(b"CORE")
+        (bin_dir / "UnrealEditor-MurimGame.dll").write_bytes(b"GAME")
+        (bin_dir / "UnrealEditor.modules").write_text(
+            json.dumps({"Modules": {"MurimCore": "UnrealEditor-MurimCore.dll", "MurimGame": "UnrealEditor-MurimGame.dll"}}),
+            encoding="utf-8",
+        )
+        (bin_dir / "TheWindsOfMurim-Win64-Shipping.exe").write_bytes(b"SHIP-EXE")
+
     def test_fast_nonufs_stage_refresh_updates_data_manifest_and_invalidates_on_tamper(self) -> None:
         (self.repo / ".gitignore").write_text("Binaries/\nSaved/\n", encoding="utf-8", newline="\n")
         (self.repo / "TheWindsOfMurim.uproject").write_text('{"FileVersion": 3}\n', encoding="utf-8", newline="\n")
@@ -1050,21 +1065,16 @@ class TestPrAuditRelease(unittest.TestCase):
         def fake_build(uat_path, project_file, stage_dir, platform, client_config, ddc_dir, **kwargs):
             uat_invocations.append(dict(kwargs))
             root = project_file.parent
-            bin_dir = root / "Binaries" / "Win64"
-            bin_dir.mkdir(parents=True, exist_ok=True)
-            (bin_dir / "UnrealEditor-MurimCore.dll").write_bytes(b"CORE")
-            (bin_dir / "UnrealEditor-MurimGame.dll").write_bytes(b"GAME")
-            (bin_dir / "UnrealEditor.modules").write_text(
-                json.dumps({"Modules": {"MurimCore": "UnrealEditor-MurimCore.dll", "MurimGame": "UnrealEditor-MurimGame.dll"}}),
-                encoding="utf-8",
-            )
-            (bin_dir / "TheWindsOfMurim-Win64-Shipping.exe").write_bytes(b"SHIP-EXE")
+            self._write_fake_built_binaries(root)
             oplog = root / mod.COOK_STORE_REL
             oplog.parent.mkdir(parents=True, exist_ok=True)
             oplog.write_text("{}\n", encoding="utf-8")
             win = stage_dir / "Windows"
             (win / "Engine").mkdir(parents=True)
             (win / "TheWindsOfMurim.exe").write_bytes(b"MZ-boot")
+            win_bin = win / "TheWindsOfMurim" / "Binaries" / "Win64"
+            win_bin.mkdir(parents=True)
+            (win_bin / "TheWindsOfMurim-Win64-Shipping.exe").write_bytes(b"MZ-SHIP-BIN")
             paks = win / "TheWindsOfMurim" / "Content" / "Paks"
             paks.mkdir(parents=True)
             (paks / "global.utoc").write_bytes(b"UTOC")
@@ -1072,8 +1082,11 @@ class TestPrAuditRelease(unittest.TestCase):
             (paks / "TheWindsOfMurim-Windows.pak").write_bytes(b"PAK")
             data_dst = win / "TheWindsOfMurim" / "Content" / "Data"
             shutil.copytree(root / "Content" / "Data", data_dst)
+            notices_dst = win / "TheWindsOfMurim" / "Build" / "Notices"
+            shutil.copytree(root / "Build" / "Notices", notices_dst)
             (win / "Manifest_NonUFSFiles_Win64.txt").write_text(
                 "TheWindsOfMurim/Binaries/Win64/TheWindsOfMurim-Win64-Shipping.exe\t2026-01-01T00:00:00.000Z\n"
+                "TheWindsOfMurim/Build/Notices/NOTICES.txt\t2026-01-01T00:00:00.000Z\n"
                 "TheWindsOfMurim/Content/Data/a.json\t2026-01-01T00:00:00.000Z\n",
                 encoding="utf-8",
                 newline="\n",
@@ -1113,12 +1126,318 @@ class TestPrAuditRelease(unittest.TestCase):
             self.assertIn("TheWindsOfMurim/Content/Data/b.json\t", manifest_txt)
             self.assertNotIn("TheWindsOfMurim/Content/Data/a.json", manifest_txt)
 
-        # 3. Tampering with a cached pak file invalidates stage cache and falls back to UAT with reference_container
-        cached_pak = self.repo / mod.STAGE_CACHE_REL / "TheWindsOfMurim" / "Content" / "Paks" / "TheWindsOfMurim-Windows.pak"
-        cached_pak.write_bytes(b"TAMPERED")
+        # 3. Tampering with cached .ucas (same size + preserved mtime_ns) invalidates stage cache AND suppresses reference_container
+        cached_ucas = self.repo / mod.STAGE_CACHE_REL / "TheWindsOfMurim" / "Content" / "Paks" / "TheWindsOfMurim-Windows.ucas"
+        orig_st = cached_ucas.stat()
+        orig_bytes = cached_ucas.read_bytes()
+        tampered = bytearray(orig_bytes)
+        tampered[10] ^= 0xFF
+        cached_ucas.write_bytes(bytes(tampered))
+        os.utime(cached_ucas, ns=(orig_st.st_atime_ns, orig_st.st_mtime_ns))
         run_release(commit2, "sc_out3")
         self.assertEqual(len(uat_invocations), 2)
-        self.assertIn("reference_container", uat_invocations[-1])
+        self.assertNotIn("reference_container", uat_invocations[-1])
+
+        # 4. Tampering with nested Shipping .exe (same size + preserved mtime_ns) also invalidates cache & suppresses reference_container
+        cached_exe = self.repo / mod.STAGE_CACHE_REL / "TheWindsOfMurim" / "Binaries" / "Win64" / "TheWindsOfMurim-Win64-Shipping.exe"
+        exe_st = cached_exe.stat()
+        exe_bytes = bytearray(cached_exe.read_bytes())
+        exe_bytes[0] ^= 0xFF
+        cached_exe.write_bytes(bytes(exe_bytes))
+        os.utime(cached_exe, ns=(exe_st.st_atime_ns, exe_st.st_mtime_ns))
+        run_release(commit2, "sc_out4")
+        self.assertEqual(len(uat_invocations), 3)
+        self.assertNotIn("reference_container", uat_invocations[-1])
+
+    def test_game_open_order_invalidates_stage_and_notices_refresh_both_locations(self) -> None:
+        (self.repo / ".gitignore").write_text("Binaries/\nSaved/\n", encoding="utf-8", newline="\n")
+        (self.repo / "TheWindsOfMurim.uproject").write_text('{"FileVersion": 3}\n', encoding="utf-8", newline="\n")
+        (self.repo / "Content" / "Maps").mkdir(parents=True)
+        (self.repo / "Content" / "Maps" / "L_ShuangjinCrossings.umap").write_bytes(b"MAP-V1")
+        order_file = self.repo / "Build" / "Windows" / "FileOpenOrder" / "GameOpenOrder.log"
+        order_file.parent.mkdir(parents=True)
+        order_file.write_text('"../../../TheWindsOfMurim/Content/A.uasset" 1\n', encoding="utf-8", newline="\n")
+        subprocess.run(["git", "-C", str(self.repo), "add", "."], check=True)
+        subprocess.run(["git", "-C", str(self.repo), "commit", "-m", "order and notices base"], check=True, capture_output=True)
+        commit1 = self._setup_origin_release_commit("origin_order.git", "0.2.17")
+
+        ue_build_dir = self.root / "UE_5.8" / "Engine" / "Build"
+        fake_uat = ue_build_dir / "BatchFiles" / "RunUAT.bat"
+        fake_uat.parent.mkdir(parents=True)
+        fake_uat.write_text("@echo off\n", encoding="utf-8")
+        (ue_build_dir / "Build.version").write_text('{"MajorVersion": 5, "MinorVersion": 8}\n', encoding="utf-8")
+
+        uat_calls: list[dict[str, object]] = []
+
+        def fake_build(uat_path, project_file, stage_dir, platform, client_config, ddc_dir, **kwargs):
+            uat_calls.append(dict(kwargs))
+            root = project_file.parent
+            self._write_fake_built_binaries(root)
+            oplog = root / mod.COOK_STORE_REL
+            oplog.parent.mkdir(parents=True, exist_ok=True)
+            if not kwargs.get("skip_cook"):
+                oplog.write_text("{}\n", encoding="utf-8")
+            win = stage_dir / "Windows"
+            (win / "Engine").mkdir(parents=True)
+            (win / "TheWindsOfMurim.exe").write_bytes(b"MZ-boot")
+            paks = win / "TheWindsOfMurim" / "Content" / "Paks"
+            paks.mkdir(parents=True)
+            (paks / "global.utoc").write_bytes(b"UTOC")
+            (paks / "TheWindsOfMurim-Windows.ucas").write_bytes((root / "Build/Windows/FileOpenOrder/GameOpenOrder.log").read_bytes())
+            shutil.copytree(root / "Build" / "Notices", win / "TheWindsOfMurim" / "Build" / "Notices")
+            (win / "Manifest_NonUFSFiles_Win64.txt").write_text(
+                "TheWindsOfMurim/Build/Notices/NOTICES.txt\t2026-01-01T00:00:00.000Z\n",
+                encoding="utf-8",
+                newline="\n",
+            )
+            return 0.5
+
+        def run_release(sha: str, out_name: str) -> Path:
+            out_dir = self.root / out_name
+            with mock.patch.dict("os.environ", {"UE_UAT": str(fake_uat)}):
+                with mock.patch.object(mod, "run_ue_build_cook_run", side_effect=fake_build):
+                    self._run_build_and_release_cli(sha, "92", "0.2.17", out_dir, ["--skip-release"])
+            return out_dir
+
+        run_release(commit1, "ord_out1")
+        self.assertEqual(len(uat_calls), 1)
+
+        # 1. Notice-only edit refreshes BOTH root NOTICES.txt and TheWindsOfMurim/Build/Notices/* without invoking UAT
+        subprocess.run(["git", "-C", str(self.repo), "checkout", "main"], check=True, capture_output=True)
+        notices_path = self.repo / "Build" / "Notices" / "NOTICES.txt"
+        notices_path.write_text(
+            notices_path.read_text(encoding="utf-8") + "\nUpdated Third-Party Notices v2\n",
+            encoding="utf-8",
+            newline="\n",
+        )
+        (self.repo / "Build" / "Notices" / "ThirdPartyNotices" / "NewFont-OFL.txt").write_text(
+            "SIL Open Font License 1.1\n", encoding="utf-8", newline="\n"
+        )
+        subprocess.run(["git", "-C", str(self.repo), "add", "Build/Notices"], check=True)
+        subprocess.run(["git", "-C", str(self.repo), "commit", "-m", "update notices"], check=True, capture_output=True)
+        subprocess.run(["git", "-C", str(self.repo), "push", "origin", "main"], check=True, capture_output=True)
+        commit2 = subprocess.check_output(["git", "-C", str(self.repo), "rev-parse", "HEAD"], text=True).strip()
+        out2 = run_release(commit2, "ord_out2")
+        self.assertEqual(len(uat_calls), 1)
+        with zipfile.ZipFile(out2 / "TheWindsOfMurim-v0.2.17-win64.zip", "r") as zf:
+            self.assertIn("Updated Third-Party Notices v2", zf.read("TheWindsOfMurim-v0.2.17-win64/NOTICES.txt").decode("utf-8"))
+            self.assertIn(
+                "Updated Third-Party Notices v2",
+                zf.read("TheWindsOfMurim-v0.2.17-win64/TheWindsOfMurim/Build/Notices/NOTICES.txt").decode("utf-8"),
+            )
+            self.assertIn(
+                "TheWindsOfMurim-v0.2.17-win64/TheWindsOfMurim/Build/Notices/ThirdPartyNotices/NewFont-OFL.txt",
+                set(zf.namelist()),
+            )
+            manifest_txt = zf.read("TheWindsOfMurim-v0.2.17-win64/Manifest_NonUFSFiles_Win64.txt").decode("utf-8")
+            self.assertIn("TheWindsOfMurim/Build/Notices/ThirdPartyNotices/NewFont-OFL.txt\t", manifest_txt)
+
+        # 2. GameOpenOrder.log-only edit invalidates stage cache and re-stages via UAT (-skipbuild -skipcook)
+        subprocess.run(["git", "-C", str(self.repo), "checkout", "main"], check=True, capture_output=True)
+        order_file.write_text('"../../../TheWindsOfMurim/Content/B.uasset" 1\n', encoding="utf-8", newline="\n")
+        subprocess.run(["git", "-C", str(self.repo), "add", "Build/Windows/FileOpenOrder/GameOpenOrder.log"], check=True)
+        subprocess.run(["git", "-C", str(self.repo), "commit", "-m", "update open order"], check=True, capture_output=True)
+        subprocess.run(["git", "-C", str(self.repo), "push", "origin", "main"], check=True, capture_output=True)
+        commit3 = subprocess.check_output(["git", "-C", str(self.repo), "rev-parse", "HEAD"], text=True).strip()
+        out3 = run_release(commit3, "ord_out3")
+        self.assertEqual(len(uat_calls), 2)
+        self.assertTrue(uat_calls[-1].get("skip_build"))
+        self.assertTrue(uat_calls[-1].get("skip_cook"))
+        self.assertIn("reference_container", uat_calls[-1])
+        with zipfile.ZipFile(out3 / "TheWindsOfMurim-v0.2.17-win64.zip", "r") as zf:
+            ucas_bytes = zf.read("TheWindsOfMurim-v0.2.17-win64/TheWindsOfMurim/Content/Paks/TheWindsOfMurim-Windows.ucas")
+            self.assertIn(b"B.uasset", ucas_bytes)
+
+    def test_failed_cook_and_mismatched_editor_invalidate_skip_cook_and_ref_config_guard(self) -> None:
+        (self.repo / ".gitignore").write_text("Binaries/\nSaved/\n", encoding="utf-8", newline="\n")
+        (self.repo / "TheWindsOfMurim.uproject").write_text('{"FileVersion": 3}\n', encoding="utf-8", newline="\n")
+        (self.repo / "Content" / "Maps").mkdir(parents=True)
+        (self.repo / "Content" / "Maps" / "L_ShuangjinCrossings.umap").write_bytes(b"MAP-B")
+        subprocess.run(["git", "-C", str(self.repo), "add", "."], check=True)
+        subprocess.run(["git", "-C", str(self.repo), "commit", "-m", "commit B"], check=True, capture_output=True)
+        commit_b = self._setup_origin_release_commit("origin_fail.git", "0.2.17")
+
+        subprocess.run(["git", "-C", str(self.repo), "checkout", "main"], check=True, capture_output=True)
+        (self.repo / "Content" / "Maps" / "L_ShuangjinCrossings.umap").write_bytes(b"MAP-C")
+        subprocess.run(["git", "-C", str(self.repo), "add", "Content/Maps/L_ShuangjinCrossings.umap"], check=True)
+        subprocess.run(["git", "-C", str(self.repo), "commit", "-m", "commit C"], check=True, capture_output=True)
+        subprocess.run(["git", "-C", str(self.repo), "push", "origin", "main"], check=True, capture_output=True)
+        commit_c = subprocess.check_output(["git", "-C", str(self.repo), "rev-parse", "HEAD"], text=True).strip()
+
+        ue_build_dir = self.root / "UE_5.8" / "Engine" / "Build"
+        fake_uat = ue_build_dir / "BatchFiles" / "RunUAT.bat"
+        fake_uat.parent.mkdir(parents=True)
+        fake_uat.write_text("@echo off\n", encoding="utf-8")
+        (ue_build_dir / "Build.version").write_text('{"MajorVersion": 5, "MinorVersion": 8}\n', encoding="utf-8")
+
+        calls: list[dict[str, object]] = []
+        fail_next = {"flag": False}
+
+        def fake_build(uat_path, project_file, stage_dir, platform, client_config, ddc_dir, **kwargs):
+            calls.append(dict(kwargs))
+            root = project_file.parent
+            oplog = root / mod.COOK_STORE_REL
+            oplog.parent.mkdir(parents=True, exist_ok=True)
+            oplog.write_text(f'{{"cook": {len(calls)}}}\n', encoding="utf-8")
+            if fail_next["flag"]:
+                fail_next["flag"] = False
+                raise RuntimeError("Simulated staging failure after mutating Saved/Cooked")
+            self._write_fake_built_binaries(root)
+            win = stage_dir / "Windows"
+            (win / "Engine").mkdir(parents=True)
+            (win / "TheWindsOfMurim.exe").write_bytes(b"MZ-boot")
+            paks = win / "TheWindsOfMurim" / "Content" / "Paks"
+            paks.mkdir(parents=True)
+            (paks / "global.utoc").write_bytes(b"UTOC")
+            (paks / "TheWindsOfMurim-Windows.ucas").write_bytes(b"UCAS")
+            return 0.5
+
+        def run_release(sha: str, out_name: str) -> None:
+            with mock.patch.dict("os.environ", {"UE_UAT": str(fake_uat)}):
+                with mock.patch.object(mod, "run_ue_build_cook_run", side_effect=fake_build):
+                    self._run_build_and_release_cli(sha, "93", "0.2.17", self.root / out_name, ["--skip-release"])
+
+        # 1. Build B succeeds
+        run_release(commit_b, "fail_b1")
+        self.assertTrue((self.repo / mod.RELEASE_RECEIPT_REL).is_file())
+        self.assertTrue((self.repo / mod.COOK_STAMP_REL).is_file())
+
+        # 2. Build C cooks into Saved/Cooked and fails -> receipt & cook stamp MUST be cleared
+        fail_next["flag"] = True
+        with self.assertRaisesRegex(RuntimeError, "Simulated staging failure"):
+            run_release(commit_c, "fail_c")
+        self.assertFalse((self.repo / mod.RELEASE_RECEIPT_REL).exists())
+        self.assertFalse((self.repo / mod.COOK_STAMP_REL).exists())
+
+        # 3. Rebuilding B MUST NOT skip cook (no stale receipt, no stale cook stamp)
+        run_release(commit_b, "fail_b2")
+        self.assertFalse(calls[-1].get("skip_cook", False))
+
+        # 4. Out-of-band editor DLL change disables both noCompileEditor AND skipCook
+        (self.repo / "Binaries" / "Win64" / "UnrealEditor-MurimGame.dll").write_bytes(b"OUT-OF-BAND-DLL")
+        plan = mod._plan_incremental_build(
+            self.repo, self.repo, fake_uat, commit_b, "TheWindsOfMurim", "Win64", "Shipping",
+            force_build=False, clean_cook=False,
+        )
+        self.assertFalse(plan["noCompileEditor"])
+        self.assertFalse(plan["skipBuild"])
+        self.assertFalse(plan["skipCook"])
+
+        # 5. Reference container is rejected if clientConfig in receipt does not match (e.g. Development -> Shipping)
+        receipt = mod._load_build_receipt(self.repo)
+        receipt["clientConfig"] = "Development"
+        self.assertIsNone(
+            mod._verified_stage_cache_for_reuse(
+                self.repo,
+                receipt,
+                {"platform": "Win64", "clientConfig": "Shipping", "artifactPrefix": "TheWindsOfMurim"},
+                plan,
+            )
+        )
+
+    def test_streaming_zip_write_failure_cancels_reader_without_deadlock(self) -> None:
+        win_dir = self.root / "stage-enospc" / "Windows"
+        paks = win_dir / "TheWindsOfMurim" / "Content" / "Paks"
+        paks.mkdir(parents=True)
+        (win_dir / "Engine").mkdir(parents=True)
+        (win_dir / "TheWindsOfMurim.exe").write_bytes(b"MZ-boot")
+        (paks / "big.ucas").write_bytes(b"Z" * (64 * 1024))
+        mod.stage_release_notices(self.repo, win_dir)
+
+        writes = {"count": 0}
+        real_write_chunk = mod._StreamingSha256Writer.write_chunk_parallel
+
+        def failing_write_chunk(self_w, chunk, prev_crc, pool):
+            writes["count"] += 1
+            if writes["count"] >= 2:
+                raise OSError(28, "No space left on device")
+            return real_write_chunk(self_w, chunk, prev_crc, pool)
+
+        zip_path = self.root / "enospc_out" / "TheWindsOfMurim-v0.3.0-win64.zip"
+        t0 = time.monotonic()
+        with mock.patch.object(mod, "ZIP_COPY_CHUNK_SIZE", 4096):
+            with mock.patch.object(mod._StreamingSha256Writer, "write_chunk_parallel", failing_write_chunk):
+                with self.assertRaisesRegex(OSError, "No space left on device"):
+                    mod.create_release_zip(win_dir, zip_path, "TheWindsOfMurim-v0.3.0-win64")
+        self.assertLess(time.monotonic() - t0, 3.0)
+        self.assertFalse(zip_path.exists())
+        self.assertEqual(list(zip_path.parent.glob("*.tmp")), [])
+
+    def test_streaming_zip64_stored_entry_local_header_descriptor_and_eocd(self) -> None:
+        win_dir = self.root / "stage-z64" / "Windows"
+        paks = win_dir / "TheWindsOfMurim" / "Content" / "Paks"
+        paks.mkdir(parents=True)
+        (win_dir / "Engine").mkdir(parents=True)
+        ucas_payload = b"ABCD1234" * 32  # 256 bytes > patched ZIP64_LIMIT=64
+        txt_payload = b"hello world " * 20
+        (paks / "pakchunk0-Windows.ucas").write_bytes(ucas_payload)
+        (win_dir / "Engine" / "notes.txt").write_bytes(txt_payload)
+        zip_path = self.root / "z64.zip"
+
+        with mock.patch.object(mod, "ZIP64_LIMIT", 64):
+            streamed_sha = mod.create_release_zip(win_dir, zip_path, "Pkg")
+
+        raw = zip_path.read_bytes()
+        self.assertEqual(streamed_sha, hashlib.sha256(raw).hexdigest())
+
+        # Verify local file header of the first (stored .ucas) entry conforms to PKWARE APPNOTE §4.3.9.2 & §4.5.3
+        sig, ver, flag, method, _dt, _dd, crc, comp_sz, uncomp_sz, name_len, extra_len = struct.unpack_from(
+            "<4sHHHHHIIIHH", raw, 0
+        )
+        self.assertEqual(sig, b"PK\x03\x04")
+        self.assertEqual(ver, 45)
+        self.assertTrue(flag & 0x0008)
+        self.assertEqual(method, zipfile.ZIP_STORED)
+        self.assertEqual(crc, 0)
+        self.assertEqual(comp_sz, 0xFFFFFFFF)
+        self.assertEqual(uncomp_sz, 0xFFFFFFFF)
+        self.assertEqual(extra_len, 20)
+        extra_off = 30 + name_len
+        self.assertEqual(raw[extra_off : extra_off + 20], struct.pack("<HHQQ", 1, 16, 0, 0))
+        desc_off = extra_off + 20 + len(ucas_payload)
+        dd_sig, dd_crc, dd_comp, dd_uncomp = struct.unpack_from("<4sIQQ", raw, desc_off)
+        self.assertEqual(dd_sig, b"PK\x07\x08")
+        self.assertEqual(dd_crc, zlib.crc32(ucas_payload) & 0xFFFFFFFF)
+        self.assertEqual(dd_comp, len(ucas_payload))
+        self.assertEqual(dd_uncomp, len(ucas_payload))
+        self.assertIn(b"PK\x06\x06", raw)
+        self.assertIn(b"PK\x06\x07", raw)
+
+        # Verify Python stdlib zipfile reads and validates the ZIP64 archive cleanly
+        with zipfile.ZipFile(zip_path, "r") as zf:
+            self.assertIsNone(zf.testzip())
+            self.assertEqual(zf.read("Pkg/TheWindsOfMurim/Content/Paks/pakchunk0-Windows.ucas"), ucas_payload)
+            self.assertEqual(zf.read("Pkg/Engine/notes.txt"), txt_payload)
+
+    def test_shipping_debug_info_env_override_honored_and_invalidates_source_digest(self) -> None:
+        (self.repo / "TheWindsOfMurim.uproject").write_text('{"FileVersion": 3}\n', encoding="utf-8", newline="\n")
+        fake_uat = self.root / "RunUAT.bat"
+        fake_uat.write_text("@echo off\n", encoding="utf-8")
+        with mock.patch.dict(os.environ, {"TWOM_SHIPPING_DEBUG_INFO": "", "TWOM_EDITOR_DEBUG_INFO": ""}):
+            d_default = mod._compute_source_build_digest(self.repo, fake_uat)
+            args_default = mod._build_uat_args(
+                self.repo / "TheWindsOfMurim.uproject", self.root / "st", "Win64", "Shipping",
+                skip_build=False, no_compile_editor=False, skip_cook=False, iterate_cook=False,
+                clean_cook=True, cook_process_count=1, reference_container=None,
+            )
+        with mock.patch.dict(os.environ, {"TWOM_SHIPPING_DEBUG_INFO": "1", "TWOM_EDITOR_DEBUG_INFO": ""}):
+            d_ship_dbg = mod._compute_source_build_digest(self.repo, fake_uat)
+            args_ship_dbg = mod._build_uat_args(
+                self.repo / "TheWindsOfMurim.uproject", self.root / "st", "Win64", "Shipping",
+                skip_build=False, no_compile_editor=False, skip_cook=False, iterate_cook=False,
+                clean_cook=True, cook_process_count=1, reference_container=None,
+            )
+        with mock.patch.dict(os.environ, {"TWOM_SHIPPING_DEBUG_INFO": "", "TWOM_EDITOR_DEBUG_INFO": "1"}):
+            d_ed_dbg = mod._compute_source_build_digest(self.repo, fake_uat)
+        self.assertNotEqual(d_default, d_ship_dbg)
+        self.assertNotEqual(d_default, d_ed_dbg)
+        self.assertIn("-nodebuginfo", args_default)
+        self.assertNotIn("-nodebuginfo", args_ship_dbg)
+        ubt_default = next(a for a in args_default if a.startswith("-ubtargs="))
+        ubt_ship_dbg = next(a for a in args_ship_dbg if a.startswith("-ubtargs="))
+        self.assertIn("-NoDebugInfo", ubt_default)
+        self.assertNotIn("-NoDebugInfo", ubt_ship_dbg)
+        self.assertNotIn("-NoLinkerDebugInfo", ubt_ship_dbg)
 
     def test_uba_cache_and_warm_zen_ddc_uat_args(self) -> None:
         fake_uat = self.root / "UE" / "Engine" / "Build" / "BatchFiles" / "RunUAT.bat"

@@ -5,6 +5,7 @@ import contextlib
 import hashlib
 import io
 import json
+import os
 import tarfile
 import tempfile
 import unittest
@@ -284,21 +285,64 @@ class PackageTest(unittest.TestCase):
         self.assertIn("-ini:Engine:[Uba.CacheProvider]:Write=True", command)
         self.assertIn("-ubtargs=-AllCores -EnableUHTInputCache -UBACache=127.0.0.1:1347 -UBAWriteCache", command)
 
-    def test_reference_container_passed_when_previous_global_utoc_exists_and_omitted_on_clean(self):
-        with patch.object(package, "run_logged", side_effect=self.cook) as runner:
-            self.assertEqual(0, package.cook(self.root / "stage-no-ref", True, False, clean_cook=False))
-            self.assertFalse(any(c.startswith("-ReferenceContainerGlobalFileName=") for c in runner.call_args.args[0]))
-
+    def test_reference_container_requires_verified_receipt_and_rejects_tamper_or_clean(self):
+        # 1. Without a verified receipt, an existing global.utoc must NOT be passed as reference container
         prev_global_utoc = self.target / package.GAME / "Content/Paks/global.utoc"
         prev_global_utoc.parent.mkdir(parents=True, exist_ok=True)
         prev_global_utoc.write_bytes(b"utoc")
+        prev_ucas = self.target / (package.PAK + ".ucas")
+        prev_ucas.write_bytes(b"UCAS1234")
+        with patch.object(package, "run_logged", side_effect=self.cook) as runner:
+            self.assertEqual(0, package.cook(self.root / "stage-no-receipt", True, False, clean_cook=False))
+            self.assertFalse(any(c.startswith("-ReferenceContainerGlobalFileName=") for c in runner.call_args.args[0]))
+
+        # 2. Verified matching Development receipt passes -ReferenceContainerGlobalFileName
+        valid_receipt = {
+            "packaged": True,
+            "clientConfig": "Development",
+            "engineBuildVersionSha256": "",
+            "compressionConfigDigest": package._compression_config_digest(self.root),
+            "containerDigests": package._container_digests(self.target),
+        }
+        package.write(package.RECEIPT, valid_receipt)
         with patch.object(package, "run_logged", side_effect=self.cook) as runner:
             self.assertEqual(0, package.cook(self.root / "stage-with-ref", True, False, clean_cook=False))
             self.assertIn(f"-ReferenceContainerGlobalFileName={prev_global_utoc}", runner.call_args.args[0])
 
+        # 3. Same-size preserved-mtime .ucas tampering suppresses reference container
+        st = prev_ucas.stat()
+        prev_ucas.write_bytes(b"UCAS9999")
+        os.utime(prev_ucas, ns=(st.st_atime_ns, st.st_mtime_ns))
+        with patch.object(package, "run_logged", side_effect=self.cook) as runner:
+            self.assertEqual(0, package.cook(self.root / "stage-tampered", True, False, clean_cook=False))
+            self.assertFalse(any(c.startswith("-ReferenceContainerGlobalFileName=") for c in runner.call_args.args[0]))
+        prev_ucas.write_bytes(b"UCAS1234")
+
+        # 4. Wrong clientConfig (e.g. Shipping) or --clean-cook suppresses reference container
+        package.write(package.RECEIPT, dict(valid_receipt, clientConfig="Shipping"))
+        with patch.object(package, "run_logged", side_effect=self.cook) as runner:
+            self.assertEqual(0, package.cook(self.root / "stage-wrong-cfg", True, False, clean_cook=False))
+            self.assertFalse(any(c.startswith("-ReferenceContainerGlobalFileName=") for c in runner.call_args.args[0]))
+
+        package.write(package.RECEIPT, valid_receipt)
         with patch.object(package, "run_logged", side_effect=self.cook) as runner:
             self.assertEqual(0, package.cook(self.root / "stage-clean-no-ref", True, False, clean_cook=True))
             self.assertFalse(any(c.startswith("-ReferenceContainerGlobalFileName=") for c in runner.call_args.args[0]))
+
+    def test_cook_clears_release_receipt_and_compiled_binds_engine_and_build_settings(self):
+        rel_receipt = self.root / "Saved/Crossings/release_build_receipt.json"
+        rel_stamp = self.root / "Saved/Crossings/release_cook_stamp.json"
+        rel_receipt.parent.mkdir(parents=True, exist_ok=True)
+        rel_receipt.write_text("{}\n", encoding="utf-8")
+        rel_stamp.write_text("{}\n", encoding="utf-8")
+        self.make_package()
+        self.assertFalse(rel_receipt.exists())
+        self.assertFalse(rel_stamp.exists())
+
+        # Changing TWOM_EDITOR_DEBUG_INFO invalidates compiled.json for --skip-build
+        with patch.dict(package.os.environ, {"TWOM_EDITOR_DEBUG_INFO": "1"}):
+            with self.assertRaisesRegex(ValueError, "build settings"):
+                self.repackage(skip_build=True)
 
     def test_parallel_payload_matches_sequential_hashes_and_enforces_integrity(self):
         extra_city = self.root / "Content/Data/Crossings/Lamps.json"

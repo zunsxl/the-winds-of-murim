@@ -140,7 +140,7 @@ def uba_cache_endpoint(ue_root: Path | str | None, ddc_dir: Path | None) -> str:
     store = ddc_dir / "UbaCache"
     with contextlib.suppress(OSError):
         store.mkdir(parents=True, exist_ok=True)
-        flags = background_creationflags(no_window=True) | getattr(subprocess, "DETACHED_PROCESS", 0)
+        flags = background_creationflags(no_window=True) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
         subprocess.Popen(
             [str(service), f"-dir={store}", f"-port={endpoint}", "-capacity=20", "-notips"],
             stdin=subprocess.DEVNULL,
