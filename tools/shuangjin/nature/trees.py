@@ -332,7 +332,8 @@ def spray(m: Flora, P, D, S, N, cells, mat, size, *, lift=.25, spread=.9, droop=
     clump = np.clip(.5 + .8 * noise3(P * .55, 31), 0, 1)
     g = np.clip(age[0] + (age[1] - age[0]) * (clump * .6 + .4 * rng.random(n)), 0, 1)
     c0 = np.stack([0 * S if pinned else S, g, dep, 0 * S], 1)
-    c1 = np.stack([np.clip(S + .2, 0, 1), g, dep * .85, 0 * S], 1)
+    # A pinned spray hangs from a cane that stands still, so its tip plays as freely beside the path as high in the crown.
+    c1 = np.stack([.62 + .38 * S if pinned else np.clip(S + .2, 0, 1), g, dep * .85, 0 * S], 1)
     flipu = rng.random(n) < .5
     R = np.where(flipu[:, None], R[:, [2, 1, 0, 3]], R)
     m.cards(P, axis, side, sz, R, mat, c0, c1, bend=droop, fold=fold, rows=rows, normals=N, nblend=nblend, camber=.15)

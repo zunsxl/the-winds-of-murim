@@ -626,9 +626,9 @@ float clump = V.r*.55 + V.b*.45;
 // Above the wooded foothills, one face can span tens of metres. Blend the existing moss and cliff
 // tones along the continuous slope and rock grain. A slot boundary is not a break in the rock.
 float highland = smoothstep(26000., 52000., P.z);
-// The top-down canopy map stretches into stripes on the high faces. Keep
+// The top-down canopy map stretches into stripes on steep and high faces. Keep
 // the full woodland variation on the foothills and let the rock carry its form.
-clump = lerp(clump, .5, .80*highland);
+clump = lerp(clump, .5, max(.80*highland, .95*(1. - smoothstep(.45, .75, up))));
 float outcrop = smoothstep(.30, .91, 1. - up + .48*(clump - .5) + .35*(.65 - VC.b));
 outcrop = lerp(outcrop, .68, .16*highland*(1. - smoothstep(.14, .63, up)));
 float3 ridgeTone = lerp(float3(.026, .037, .020), float3(.100, .104, .098), outcrop);
@@ -860,7 +860,9 @@ def wind(g, channel, leaf_uv=None):
     code = WIND
     if leaf_uv is not None:
         ins.update(Flutter=g.scalar("Flutter", 1), Id=(vc, "G"), VN=g.node("VertexNormalWS"),
-                   UV=leaf_uv, PinRoot=g.scalar("PinRoot", 0))
+                   UV=leaf_uv, PinRoot=g.scalar("PinRoot", 0), Supple=g.scalar("Supple", 0))
+        # A blade answers the lightest air and is already laid over in a strong one. Wood needs the strong one.
+        code = code.replace("float travel", "reach = pow(reach, 1. - .5*Supple);\nfloat travel", 1)
         code += """
 // Upright sprigs occupy one atlas row. A twig may sway, but leaf flutter
 // starts above the join. Long grass and linked willow strands span rows.

@@ -99,12 +99,13 @@ def distance_field_scale(row):
 
     A 15 m house then resolves about 11 cm, enough for a 20 cm wall. Going above 1 doubles the cap but takes a minute
     and 14 MB per house, so only long thin city pieces do that. Meshes excluded from distance-field indirect lighting
-    (Vista, small plants <= 3 m, small wares <= 0.7 m) skip SDF generation completely.
+    (Vista, small plants <= 3 m, small wares <= 0.7 m) skip SDF generation completely. So does grass of any size: a field
+    this coarse makes a solid lump of it, and in rain and snow the lump and the soil below turned black.
     """
     size = max(b - a for a, b in zip(row["min"], row["max"]))
     if row["group"] == "Vista":
         return 0.0
-    if row["group"] == "Plants" and size <= 3.0:
+    if row["group"] == "Plants" and (size <= 3.0 or set(row["slots"]) == {"Grass_Blade"}):
         return 0.0
     if size <= 0.7:
         return 0.0

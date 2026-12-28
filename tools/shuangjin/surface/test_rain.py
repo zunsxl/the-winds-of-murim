@@ -637,14 +637,21 @@ class RidgeTests(unittest.TestCase):
                     for slot in ("Moss", "Turf"):
                         np.testing.assert_allclose(self.rock(slot, 740, up, snow, clump=patch), rock, atol=1.e-6)
 
-    def test_woodland_grain_loses_contrast_on_the_high_face(self):
-        def contrast(height):
-            lo, hi = (self.rock("Rock_Cliff", height, .10, clump=patch) @ LUMA for patch in (.05, .95))
+    def test_woodland_grain_stays_on_the_slopes_and_leaves_the_faces(self):
+        """The canopy map lies in plan. On a steep face it would hang down in stripes, at any height."""
+        def contrast(height, up):
+            lo, hi = (self.rock("Rock_Cliff", height, up, clump=patch) @ LUMA for patch in (.05, .95))
             return (hi - lo)/(hi + lo)
 
-        self.assertGreater(contrast(250), .4)
-        self.assertLess(contrast(700), .20)
-        self.assertGreater(contrast(700), .03)
+        for up in (.76, .95):
+            self.assertGreater(contrast(250, up), .4)
+        for height in (60, 250, 700):
+            self.assertLess(contrast(height, .10), .20)
+            self.assertLess(contrast(height, .45), .20)
+        self.assertLess(contrast(700, .95), .20)
+        self.assertGreater(contrast(700, .10), .005)
+        fade = [contrast(250, up) for up in np.linspace(.40, .80, 81)]
+        self.assertLess(np.abs(np.diff(fade)).max(), .06)
 
     def test_moss_keeps_to_shelves_and_the_foothills_keep_their_own_tone(self):
         face = self.rock("Moss", 800, .04)

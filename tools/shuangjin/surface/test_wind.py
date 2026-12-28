@@ -30,11 +30,11 @@ class FoliageWind(unittest.TestCase):
         cls.sprig = offset_code(builder)
         cls.bark = translate(builder.WIND, False, False)
 
-    def offset(self, slot, phase, *, v=.246, weight=.84, shelter=0.):
+    def offset(self, slot, phase, *, v=.246, weight=.84, shelter=0., wind=.85, gust=.55):
         p = SLOTS[slot]["p"]
-        args = dict(HLSL, Wind=.85, WindDir=Vec([.866, .50]), Gust=Vec([.55, .30, .12]),
+        args = dict(HLSL, pow=lambda a, b: a ** b, Wind=wind, WindDir=Vec([.866, .50]), Gust=Vec([gust, .30, .12]),
                     Phase=phase, P=Vec([7324., -1501., 1728.]), Weight=weight, Shelter=shelter,
-                    Sway=p["SwayCm"], Flutter=p.get("Flutter", 0.), PinRoot=p.get("PinRoot", 0.),
+                    Sway=p["SwayCm"], Flutter=p.get("Flutter", 0.), PinRoot=p.get("PinRoot", 0.), Supple=p.get("Supple", 0.),
                     Id=.52, VN=Vec([0., 0., 1.]), UV=Vec([.125, v]))
         run(self.bark if slot == "Bark" else self.sprig, args)
         return args["o"].data
@@ -63,6 +63,21 @@ class FoliageWind(unittest.TestCase):
                 wind = [self.offset(name, t, v=.004) for t in range(12)]
                 self.assertGreater(np.ptp(np.asarray(wind)[:, 0]), 1.)
                 np.testing.assert_allclose(self.offset(name, 0., v=.004), self.offset(name, 120., v=.004), atol=5.e-5)
+
+    def test_grass_stirs_in_a_light_breeze_and_is_not_blown_flat_in_rain(self):
+        """The clear-weather wind of 0.25 left every blade as still as the wall behind it."""
+        blade = .42                                                          # weight of a 40 cm blade at height 0..1 along it
+        t = np.arange(0, 24, 1 / 30)
+        def sweep(wind, gust, up=1.):
+            return np.array([self.offset("Grass_Blade", s, v=.004, weight=np.sqrt(blade / .70) * up, wind=wind, gust=gust) for s in t])[:, :2]
+        noon, rain = sweep(.25, .2), sweep(.85, 1.)
+        pace = lambda path: np.percentile(np.linalg.norm(np.diff(path, axis=0), axis=1) * 30, 75)  # noqa: E731
+        self.assertGreater(pace(noon), 8.)                                   # centimetres a second at the tip
+        self.assertGreater(pace(rain), 1.4 * pace(noon))
+        self.assertLess(np.linalg.norm(rain, axis=1).max(), 100 * blade * .62)
+        # It bends from the ground: half way up it has gone a quarter of the way.
+        half = np.linalg.norm(sweep(.25, .2, .5), axis=1) / np.linalg.norm(noon, axis=1)
+        self.assertLess(np.median(half), .30)
 
 
 if __name__ == "__main__":

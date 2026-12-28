@@ -703,31 +703,57 @@ def _masonry(m, r, rng, tall, near, ashlar, ends, trim):
 
 
 def climb_foot(m, r):
-    """Dress the short earth step from the end of RW-242 towards the ST-38 verge with two bedded stones."""
+    """Close the angle between the end of RW-242 and the ST-38 verge with a small apron of pitched rubble.
+
+    The garden stands 17 cm above the lower bank there and the step runs on past the wall to the kerb. A stone laid along
+    it only underlines the notch, so fill the notch: fieldstones pitched from the lip down to the lower ground, widest
+    against the wall end and dying out both along the wall and before the kerb. The top row laps over the lip, or its edge
+    would still show as a ruled line from the garden side."""
     from tools.shuangjin.survey import ground
 
     a, tip = r.a[-2:, :2]
     axis = Axis(*tip, *(tip - a))
     along = (tip - a) / np.linalg.norm(tip - a)
     left = np.array([along[1], -along[0]])
-    # The last 0.57 m of the garden contour dies out before the kerb. Follow both banks of the cut down to that point.
-    ends = np.stack([tip, tip + .57 * along])
-    high = ground.height(*(ends - .032 * left).T)
-    low = ground.height(*(ends + .048 * left).T)
-    # Work from the buried heel up the face, along the crown and back down. The toe narrows into the soil.
-    u = np.array([[-.035, -.034, .290, .272], [.266, .284, .569, .558]])
-    out = np.array([[.046, .024, .018, .041], [.033, .012, .004, .026]])
-    z = np.interp(u, [0, .57], low) - .085
-    z[:, 1:3] = np.interp(u[:, 1:3], [0, .57], high) + [[.012, .020], [.010, .021]]
+    grade = lambda u, out: ground.height(*(tip + np.multiply.outer(u, along) + np.multiply.outer(out, left)).T)  # noqa: E731
+    back, tail = -.80, .68
+    line = np.linspace(0, tail, 24)
+    lip = grade(line, 0 * line - .05)
 
-    def bed(points):
-        # Set the heels into the bank, leaving only the worn front arris above the soil.
-        points[:, 2] -= .016 * np.clip(-axis.local(points)[:, 1] / .070, 0, 1)
-        return points
+    def reach(u):
+        return np.interp(u, [back, -.45, -.05, .30, tail], [.20, .50, .54, .42, .17])
 
-    st.slabs(m, axis(u, out, z), [.15, .08], "Stone_Rubble", (2, 1), arris=(.006, .017), drop=(.008, .001),
-             chip=(.002, .010), broken=.14, big=(.012, .022), wobble=.003, rough=.005, dome=.004,
-             color=(.20, .09, .13, 0), seed=242, closed=True, deform=bed)
+    def bed(u, out):
+        """The pitched surface. It hangs a little between the lip and the lower ground, like settled stone."""
+        low = np.array([grade(np.array([i]), np.array([max(o, .06)]))[0] for i, o in zip(u, out)])
+        high = np.where(u >= 0, np.interp(u, line, lip) + .012, low + np.minimum(lip[0] + .012 - low, .21) * np.clip(1 - u / back, 0, 1) ** 1.3)
+        t = np.clip(out / reach(u), 0, 1)
+        lap = np.where(out < 0, grade(line, 0 * line - .12)[np.abs(line[:, None] - u).argmin(0)] + .030, 0)
+        return np.maximum(np.maximum(low + .010, high + .018 * (1 - t) + (low + .010 - high) * t ** .82), lap)
+
+    rng = np.random.default_rng(2424)
+    stones, beds = [], []
+    for q in st.voronoi_cells(tail - back, .80, .150, rng, 1.2, .42, .16):
+        q = q + [back, -.20]
+        if back < q[:, 0].mean() < tail:
+            beds.append(q)
+    # The mosaic stops short of the kerb. One small stone, laid across the last of the step, takes its sharp tip.
+    beds.append(np.array([[.485, -.045], [.550, -.052], [.587, -.004], [.597, .046], [.550, .068], [.490, .040]]))
+    for q in beds:
+        u, out = q.mean(0)
+        if not (-.13 if u > .07 else -.03 if u > -.15 else .04) < out < reach(u):
+            continue
+        # Stones of the outer row keep their own shape there. A trimmed edge would draw the same hard line again.
+        q = st.resample(st.shrink(q, rng.uniform(.002, .006)), 10)
+        near = ground.load().kerb(*(tip + q[:, :1] * along + q[:, 1:2] * left).T)[0]
+        if len(q) < 3 or near.min() < .032:
+            continue
+        # Each lies on its own bed: level it halfway, so the crowns step down and do not make one ramp.
+        z = bed(q[:, 0], q[:, 1])
+        z = z + (z.mean() - z) * rng.uniform(.05, .30) + rng.uniform(-.007, .007)
+        stones.append(axis(q[:, 0], q[:, 1], z))
+    st.blocks(m, st.soften(np.array(stones), .22), depth=.27, mat="Stone_Rubble", profile=((0, .022), (.010, .007), (.030, .001)), dome=.007,
+              rough=.007, color=(.24, .10, .22, 0), joint_grime=.3, seed=242)
 
 
 def retaining_chunk(job):
