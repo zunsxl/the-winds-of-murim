@@ -225,7 +225,7 @@ def _lit(room, x, y, h, lumens, reach):
     return float(np.mean([(got[n] >= SEEN).mean() for n in ("floor", "counter", "wall")]))
 
 
-def fit(row):
+def fit(row, shifts=(.4, .8, 1.2)):
     """-> (best, share of the room lit as asked for, purpose, open to the street). best is (score, shift, east, south, reach, lumens,
     leak, share lit), or None when no pool of light stays under the limit."""
     lot = _lots()[row["owner"]]
@@ -233,7 +233,7 @@ def fit(row):
     full = row["radius"] / 100
     x0, y0, x1, y1 = room["rect"]
     best = None
-    spots = [(0., x, y)] + [(s, x + s * math.cos(b), y + s * math.sin(b)) for s in (.4, .8, 1.2) for b in np.arange(8) * math.pi / 4]
+    spots = [(0., x, y)] + [(s, x + s * math.cos(b), y + s * math.sin(b)) for s in shifts for b in np.arange(8) * math.pi / 4]
     for shift, px, py in spots:
         if shift and not (x0 + .4 < px < x1 - .4 and y0 + .4 < py < y1 - .4):
             continue

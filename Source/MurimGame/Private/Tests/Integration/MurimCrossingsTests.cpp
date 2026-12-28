@@ -6,6 +6,7 @@
 #include "Components/LocalFogVolumeComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/SkyLightComponent.h"
+#include "Components/SpotLightComponent.h"
 #include "Core/MurimAtmosphereProfile.h"
 #include "Core/MurimConfigFileLoader.h"
 #include "Core/MurimConstants.h"
@@ -199,6 +200,54 @@ void CheckHallLampControls(FAutomationTestBase& Test, UMurimTimeWeatherSubsystem
 	Check(TEXT("Spill off"), 0.5f, 0.5f, 0.0f);
 	Weather.SetLampTestWeights({}, {});
 	Check(TEXT("Controls cleared"), 0.5f, 0.5f, 0.5f);
+}
+
+const USpotLightComponent* FindWindowLight(UWorld& World)
+{
+	for (TActorIterator<AActor> It(&World); It; ++It)
+	{
+		if (It->ActorHasTag(MurimSceneTags::WindowLight))
+		{
+			return It->FindComponentByClass<USpotLightComponent>();
+		}
+	}
+	return nullptr;
+}
+
+void CheckWindowLight(FAutomationTestBase& Test, UWorld& World, UMurimTimeWeatherSubsystem& Weather)
+{
+	const USpotLightComponent* const Window = FindWindowLight(World);
+	if (!Test.TestNotNull(TEXT("Detail has a sky opening"), Window))
+	{
+		return;
+	}
+	Test.TestFalse(TEXT("Window spill is independent of lamps"), Window->GetOwner()->ActorHasTag(MurimSceneTags::UrbanLight));
+	Test.TestTrue(TEXT("Cool window spill without a shadow slot"),
+	              Window->bUseTemperature && Window->Temperature >= 8000.0f && !Window->CastShadows);
+
+	Weather.ForceClockState(1, EMurimSeason::Spring, 3, 40500);
+	Weather.ForceWeather(EMurimWeatherState::Clear, true);
+	const float Night = Window->Intensity;
+	Test.TestTrue(TEXT("The window admits moonlight"), Window->IsVisible() && Night > 0.0f);
+	Weather.SetLampTestWeights(0.0f, 0.0f);
+	Test.TestTrue(TEXT("Moonlight survives the lamps going out"), Window->IsVisible() && Window->Intensity == Night);
+	Weather.ForceClockState(1, EMurimSeason::Spring, 3, 21600);
+	Test.TestTrue(TEXT("The window admits daylight at noon"), Window->IsVisible());
+	Test.TestEqual(TEXT("Clear noon is four times the night spill"), Window->Intensity, 4.0f * Night, 0.005f);
+	Weather.SetLampTestWeights(1.0f, 1.0f);
+	Test.TestEqual(TEXT("Forcing lamps leaves daylight intact"), Window->Intensity, 4.0f * Night, 0.005f);
+	Weather.SetLampTestWeights({}, {});
+	Weather.ForceWeather(EMurimWeatherState::Rain, true);
+	Test.TestTrue(TEXT("Rain softens the noon patch"), Window->Intensity > Night && Window->Intensity < 4.0f * Night);
+	Weather.ResolveWorldBindings();
+	Weather.ForceClockState(1, EMurimSeason::Spring, 3, 40500);
+	Test.TestEqual(TEXT("Rebinding at noon preserves the night pool"), Window->Intensity, Night, 0.005f);
+	const ULightComponent* const Hall = Weather.FindUrbanLightAt(FVector(8940, -980, 1300));
+	if (Test.TestNotNull(TEXT("Rebound the southern hall lamp"), Hall))
+	{
+		Test.TestEqual(TEXT("Hall returns to full output after a noon rebind"), Hall->Intensity, 62.4f, 0.005f);
+		Test.TestTrue(TEXT("Hall recovers its shadow after a noon rebind"), Hall->IsVisible() && Hall->CastShadows);
+	}
 }
 
 UNiagaraComponent* CheckBankRunoff(FAutomationTestBase& Test, UMurimTimeWeatherSubsystem& Weather)
@@ -740,8 +789,11 @@ static void CheckShedsAndLampBounce(FAutomationTestBase& Test, AMurimGameMode& M
 	const UPointLightComponent* Lamp = nullptr;
 	for (TActorIterator<AActor> It(&World); It && !Lamp; ++It)
 	{
-		const UPointLightComponent* const Light = It->FindComponentByClass<UPointLightComponent>();
-		Lamp = Light && Light->IsVisible() && Light->Intensity > 1.0f ? Light : nullptr;
+		if (It->ActorHasTag(MurimSceneTags::UrbanLight))
+		{
+			const UPointLightComponent* const Light = It->FindComponentByClass<UPointLightComponent>();
+			Lamp = Light && Light->IsVisible() && Light->Intensity > 1.0f ? Light : nullptr;
+		}
 	}
 	if (Test.TestNotNull(TEXT("A lamp burns at night"), Lamp))
 	{
@@ -1067,6 +1119,7 @@ bool FMurimCrossingsMapTest::RunTest(const FString& Parameters)
 		TestEqual(TEXT("No winter runoff"), Rate(), 0.0f);
 		TestEqual(TEXT("No per-tick site uploads"), Weather->GetLocalVfxArrayUploadCount(), Uploads);
 	}
+	CheckWindowLight(*this, *Map.World, *Weather);
 	return true;
 }
 
@@ -1175,6 +1228,8 @@ bool FMurimCrossingsDeferredBootTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Detail sublevel is loaded and visible after StartNewSession"),
 	         HasLoadedVisibleDetailSublevel(Map.World));
 	TestTrue(TEXT("Streamed practical lights bound"), Weather->GetShadowCastingUrbanLightCount() > 0);
+	const USpotLightComponent* const Window = FindWindowLight(*Map.World);
+	TestTrue(TEXT("The streamed window lights turn on at session start"), Window && Window->IsVisible() && Window->Intensity > 0.0f);
 	TestNotNull(TEXT("Hero spawned for LiveCity"), Mode->GetHero());
 
 	// 3. Production async shelter preload path genuinely dispatches a TFuture, consumes it on demand, and tears down cleanly in flight.

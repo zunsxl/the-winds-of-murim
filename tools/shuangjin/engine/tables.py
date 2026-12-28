@@ -13,7 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 from tools.shuangjin.common.frame import STAGE  # noqa: E402
 
 PREFIXES = ("lights", "doors", "effects", "berths")
-LIGHT_KINDS = ("Threshold", "Room", "Street", "Hearth", "Beacon", "Fill")
+LIGHT_KINDS = ("Threshold", "Room", "Street", "Hearth", "Beacon", "Fill", "Window")
 EFFECT_KINDS = ("Chimney", "Cooking", "Incense", "Dust", "Drip", "Drain", "Splash", "Floaters", "Hearth", "Beacon")
 VARIANTS = {"SingleHinged": "SingleHinged", "DoubleHinged": "DoubleHinged", "Sliding": "SlidingLattice",
             "SlidingLattice": "SlidingLattice", "CourtyardGate": "CourtyardGate"}
@@ -34,7 +34,19 @@ def manifest_rows():
 
 def finite(values, count=3):
     return isinstance(values, (list, tuple)) and len(values) == count and all(
-        isinstance(v, (int, float)) and math.isfinite(v) and abs(v) < REACH_CM for v in values)
+        type(v) in (int, float) and math.isfinite(v) and abs(v) < REACH_CM for v in values)
+
+
+def cone_fault(row):
+    cone = row.get("cone")
+    if not finite(cone) or not (-180 <= cone[0] <= 180 and -90 < cone[1] < 0 and 0 < cone[2] <= 80):
+        return "invalid inward light cone"
+    power = [row[key] for key in ("lumens", "diffuse") if key in row]
+    if not finite(power, 1) or power[0] <= 0 or ("diffuse" in row and row["kind"] != "Window"):
+        return "invalid cone intensity"
+    if not finite([row.get("radius"), row.get("kelvin")], 2) or min(row["radius"], row["kelvin"]) <= 0:
+        return "invalid cone radius or temperature"
+    return None
 
 
 def read():
@@ -57,6 +69,8 @@ def read():
                 fault = f"no manifest row for {row.get('mesh')}"
             elif kind == "lights" and row.get("kind") not in LIGHT_KINDS:
                 fault = f"unknown light kind {row.get('kind')}"
+            elif kind == "lights" and (row["kind"] == "Window" or "cone" in row or "diffuse" in row):
+                fault = cone_fault(row)
             elif kind == "effects" and row.get("kind") not in EFFECT_KINDS:
                 fault = f"unknown effect kind {row.get('kind')}"
             elif kind == "doors":
