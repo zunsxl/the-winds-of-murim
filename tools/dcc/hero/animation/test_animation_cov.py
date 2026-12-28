@@ -835,6 +835,131 @@ class TestEngineAndPreview(unittest.TestCase):
         ), axis=1))
         self.assertLess(float(after_angle[30]), 40.0)
 
+    def test_engine_signs_thresholds_and_ik_invariants(self):
+        r = self.rig
+        sl, sr = self.soles["l"], self.soles["r"]
+        # Exact sole geometry & left/right Y-sign symmetry
+        np.testing.assert_allclose(sl.heel, [-3.2, 9.0, 0.2], atol=1e-5)
+        np.testing.assert_allclose(sl.toe, [16.9, 9.5, 0.2], atol=1e-5)
+        np.testing.assert_allclose(sr.heel, [-3.2, -9.0, 0.2], atol=1e-5)
+        np.testing.assert_allclose(sr.toe, [16.9, -9.5, 0.2], atol=1e-5)
+
+        # foot_pose: heel strike (<0), free toe bend (0..24), clamped toe bend (>24), and yaw sign
+        c0 = engine.Contact("l", 0.0, 1.0, (10.0, 9.5, 1.0), yaw=30.0)
+        pitches = np.array([-20.0, 0.0, 15.0, 60.0])
+        ankle, foot, toes, ball = engine.foot_pose(sl, c0, pitches)
+        base_rot = rig_mod.about([0.0, 0.0, 1.0], 30.0)
+        flat_ball = np.array([10.0, 9.5, 1.0 + sl.ball[2] - sl.lift])
+        # Flat (pitch=0): ball sits at flat_ball, foot==toes==base_rot, +yaw turns +X toward +Y
+        np.testing.assert_allclose(ball[1], flat_ball, atol=1e-5)
+        np.testing.assert_allclose(foot[1], base_rot, atol=1e-6)
+        np.testing.assert_allclose(toes[1], base_rot, atol=1e-6)
+        self.assertAlmostEqual(float((foot[1] @ [1.0, 0.0, 0.0])[1]), 0.5, places=6)
+        # Heel strike (pitch=-20): foot==toes, ball lifts strictly UP above flat_ball
+        np.testing.assert_allclose(foot[0], base_rot @ rig_mod.about([0.0, 1.0, 0.0], -20.0), atol=1e-6)
+        np.testing.assert_allclose(toes[0], foot[0], atol=1e-6)
+        self.assertGreater(float(ball[0, 2]), float(flat_ball[2]) + 4.0)
+        # Below free bend (pitch=+15 < 24): toes stay flat at base_rot, ball stays pinned, ankle lifts UP
+        np.testing.assert_allclose(toes[2], base_rot, atol=1e-6)
+        np.testing.assert_allclose(foot[2], base_rot @ rig_mod.about([0.0, 1.0, 0.0], 15.0), atol=1e-6)
+        np.testing.assert_allclose(ball[2], flat_ball, atol=1e-5)
+        self.assertGreater(float(ankle[2, 2]), float(ankle[1, 2]) + 2.0)
+        # Above free bend (pitch=+60 > 24): asymptotic bend in (24, 38), toes tip by (60 - bend), ball lifts UP
+        exp_bend = 24.0 + (engine.TOE_BEND - 24.0) * (1.0 - np.exp(-(60.0 - 24.0) / (engine.TOE_BEND - 24.0)))
+        np.testing.assert_allclose(toes[3], base_rot @ rig_mod.about([0.0, 1.0, 0.0], 60.0 - exp_bend), atol=1e-5)
+        self.assertGreater(float(ball[3, 2]), float(flat_ball[2]) + 1.0)
+
+        # Contact.pose spin rotates ankle counter-clockwise (+Y) around (at.x, at.y, 0)
+        c_spin = engine.Contact("l", 0.0, 1.0, (10.0, 9.5, 0.0), yaw=0.0, pitch=((0.0, 0.0), (1.0, 0.0)),
+                                spin=((0.0, 0.0), (1.0, 90.0)))
+        ank_s, foot_s, _, _ = c_spin.pose(sl, np.array([0.0, 1.0]))
+        np.testing.assert_allclose(foot_s[1] @ [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], atol=1e-6)
+        np.testing.assert_allclose(ank_s[1, :2] - [10.0, 9.5], [-(ank_s[0, 1] - 9.5), ank_s[0, 0] - 10.0], atol=1e-5)
+
+        # hermite midpoint formula & endpoint clamping
+        p0, v0, p1, v1 = np.array([1.0, 2.0]), np.array([4.0, -2.0]), np.array([5.0, 0.0]), np.array([-2.0, 6.0])
+        h_vals = engine.hermite(np.array([-1.0, 1.0, 2.0, 3.0, 5.0]), 1.0, 3.0, p0, v0, p1, v1)
+        np.testing.assert_allclose(h_vals[0], p0, atol=1e-7)
+        np.testing.assert_allclose(h_vals[4], p1, atol=1e-7)
+        np.testing.assert_allclose(h_vals[2], 0.5 * (p0 + p1) + (5.0 / 32.0) * 2.0 * (v0 - v1), atol=1e-7)
+
+        # shorten, swing_knock, and airborne exact values & thresholds
+        sh = engine.shorten(np.array([70.0, 80.0, 90.0, 500.0]), 80.0, 100.0)
+        np.testing.assert_allclose(sh[:2], [70.0, 80.0], atol=1e-7)
+        self.assertAlmostEqual(float(sh[2]), 80.0 + 20.0 * (1.0 - np.exp(-0.5)), places=6)
+        self.assertLess(float(sh[3]), 100.0)
+        sk = engine.swing_knock(np.array([0.0, 0.5, 1.0]), 2.0, 30.0)
+        np.testing.assert_allclose(sk, [30.0, 2.0 + 28.0 * 0.5 ** 6, 2.0], atol=1e-7)
+        ab_plan = [engine.Contact("l", 0.0, 0.2, (0.0, 9.5, 0.0)), engine.Contact("l", 0.8, 1.0, (40.0, 9.5, 0.0))]
+        ab = engine.airborne(ab_plan, "l", np.array([0.1, 0.2, 0.2 + 0.17 * 0.6, 0.5, 0.2 + 0.83 * 0.6, 0.9]))
+        np.testing.assert_allclose(ab, [0.0, 0.0, 0.5, 1.0, 0.5, 0.0], atol=1e-6)
+
+        # step_over exact sign directions for late (-X), wide (+Y left / -Y right), and room (-Z)
+        s_arr = np.array([0.0, 0.5, 0.84, 1.0])
+        ank_in = np.tile([20.0, 9.5, 50.0], (4, 1))
+        ft_in = np.broadcast_to(rig_mod.about([0.0, 1.0, 0.0], 45.0), (4, 3, 3)).copy()
+        stairs_d = {"tread": 30.0, "rise": 17.0}
+        ank_l, _ = engine.step_over(sl, engine.Contact("l", 1.0, 1.5, (40.0, 9.5, 17.0)), stairs_d, (8.0, 35.0, 10.0, 4.0), s_arr, ank_in, ft_in)
+        ank_r, _ = engine.step_over(sr, engine.Contact("r", 1.0, 1.5, (40.0, -9.5, 17.0)), stairs_d, (8.0, 35.0, 10.0, 4.0), s_arr, ank_in, ft_in)
+        self.assertAlmostEqual(float(ank_l[1, 1] - 9.5), 4.0, places=5)
+        self.assertAlmostEqual(float(ank_r[1, 1] - 9.5), -4.0, places=5)
+        self.assertLess(float(ank_l[2, 0]), 15.0)
+        self.assertLess(float(ank_l[1, 2]), 48.0)
+
+        # solve_leg reach clamping, knock outward direction (+Y left, -Y right), and align_hinges axis alignment
+        t_ik = np.broadcast_to(np.eye(3), (2, 89, 3, 3)).copy()
+        t_ik[:, r.index["thigh_l"]] = rig_mod.about([0.0, 1.0, 0.0], -30.0)
+        t_ik[:, r.index["calf_l"]] = rig_mod.about([0.0, 1.0, 0.0], 30.0)
+        at_ik = r.forward(t_ik, np.tile([0.0, 0.0, 89.0], (2, 1)))
+        full_l = sum(r.leg["l"])
+        # Target reachable at 0.85*full vs hyperextended at 1.2*full
+        hip_l = at_ik[0, r.index["thigh_l"]]
+        targ = np.array([hip_l + [0.0, 0.0, -0.85 * full_l], hip_l + [0.0, 0.0, -1.2 * full_l]])
+        ft_id = np.broadcast_to(np.eye(3), (2, 3, 3)).copy()
+        aim_inward = (np.tile(rig_mod.unit(np.array([0.4, -0.9, 0.0])), (2, 1)), np.ones(2))
+        ank_out, short_by = engine.solve_leg(r, "l", t_ik, at_ik, targ, ft_id, ft_id, np.array([0.0, 0.0]), knock=2.0, aim=aim_inward)
+        np.testing.assert_allclose(ank_out[0], targ[0], atol=1e-4)
+        self.assertAlmostEqual(float(short_by[0]), 0.0, places=5)
+        self.assertGreater(float(short_by[1]), 10.0)
+        at_after = r.forward(t_ik, np.tile([0.0, 0.0, 89.0], (2, 1)))
+        # With knock=2.0 on left leg, knee cannot fall far inward (-Y) of hip_l[1]=9.0
+        self.assertGreater(float(at_after[0, r.index["calf_l"], 1]), float(hip_l[1]) - 3.0)
+
+        # align_hinges aligns thigh sideways vector [0,-1,0] to true knee hinge when bent, ignores straight leg
+        t_rot = t_ik.copy()
+        t_rot[0, r.index["thigh_l"]] = rig_mod.about([0.0, 0.0, 1.0], 25.0) @ t_rot[0, r.index["thigh_l"]]
+        t_rot[1, r.index["thigh_l"]] = np.eye(3)
+        t_rot[1, r.index["calf_l"]] = np.eye(3)
+        at_rot = r.forward(t_rot, np.tile([0.0, 0.0, 89.0], (2, 1)))
+        straight_before = t_rot[1, r.index["thigh_l"]].copy()
+        engine.align_hinges(r, t_rot, at_rot)
+        np.testing.assert_allclose(t_rot[1, r.index["thigh_l"]], straight_before, atol=1e-6)
+        hip0, knee0, ank0 = (at_rot[0, r.index[k]] for k in ("thigh_l", "calf_l", "foot_l"))
+        line0 = rig_mod.unit(ank0 - hip0)
+        bent0 = (knee0 - hip0) - np.dot(knee0 - hip0, line0) * line0
+        hinge0 = rig_mod.unit(np.cross(line0, bent0))
+        along0 = rig_mod.unit(knee0 - hip0)
+        side_now = rig_mod.unit((t_rot[0, r.index["thigh_l"]] @ [0.0, -1.0, 0.0]) - np.dot(t_rot[0, r.index["thigh_l"]] @ [0.0, -1.0, 0.0], along0) * along0)
+        hinge_perp = rig_mod.unit(hinge0 - np.dot(hinge0, along0) * along0)
+        self.assertGreater(float(np.dot(side_now, hinge_perp)), 0.999)
+
+        # ease_running_ankles height threshold (z<=11.5 untouched, z>=20 mid-swing shortened to ~25 deg, 4-frame fade, planted untouched)
+        t_ea = np.broadcast_to(np.eye(3), (7, 89, 3, 3)).copy()
+        t_ea[:, r.index["foot_l"]] = rig_mod.about([0.0, 1.0, 0.0], 55.0)
+        t_ea[:, r.index["ball_l"]] = rig_mod.about([0.0, 1.0, 0.0], 70.0)
+        rel_ball_before = np.swapaxes(t_ea[:, r.index["foot_l"]], -1, -2) @ t_ea[:, r.index["ball_l"]]
+        at_ea = np.zeros((7, 89, 3))
+        at_ea[:, r.index["foot_l"], 2] = [10.0, 26.0, 26.0, 26.0, 26.0, 26.0, 26.0]
+        engine.ease_running_ankles(r, t_ea, at_ea, [engine.Contact("l", 6.0 / 60.0, 1.0, (0.0, 9.5, 0.0))], 60)
+        ang_ea = np.degrees(np.linalg.norm(rig_mod.log(t_ea[:, r.index["calf_l"]] @ np.swapaxes(t_ea[:, r.index["foot_l"]], -1, -2)), axis=1))
+        full_short = float(engine.shorten(np.array([55.0]), 20.0, 25.0)[0])
+        self.assertAlmostEqual(float(ang_ea[0]), 55.0, places=4)                         # z=10.0 <= 11.5 untouched
+        self.assertAlmostEqual(float(ang_ea[1]), full_short, places=2)                   # 5 frames before contact: full ease
+        self.assertAlmostEqual(float(ang_ea[5]), 55.0 - 0.15625 * (55.0 - full_short), places=2)  # 1 frame before contact: 0.25^2*(3-0.5) fade
+        self.assertAlmostEqual(float(ang_ea[6]), 55.0, places=4)                         # planted frame untouched
+        rel_ball_after = np.swapaxes(t_ea[:, r.index["foot_l"]], -1, -2) @ t_ea[:, r.index["ball_l"]]
+        np.testing.assert_allclose(rel_ball_after, rel_ball_before, atol=1e-5)
+
     def test_preview_body_pose_draw_sheet_and_mismatch_error(self):
         # Mismatched joint names raises ValueError
         bad_mesh = self.root / "bad_mesh.npz"
@@ -993,6 +1118,116 @@ class TestFullPipelineRecipesLoopsMovesCheckAndCli(unittest.TestCase):
             r_cap, p_cap = layer(np.array([-0.1, 0.25, 0.6]))
             self.assertEqual(r_cap.shape, (3, 89, 3, 3))
             self.assertEqual(p_cap.shape, (3, 3))
+
+    def test_moves_math_timing_signs_and_kinematics(self):
+        # ease() exact quintic smoothstep & boundary clamping
+        np.testing.assert_allclose(
+            moves.ease(np.array([-1.0, 1.0, 1.5, 2.0, 3.0, 5.0]), 1.0, 3.0),
+            [0.0, 0.0, 0.103515625, 0.5, 1.0, 1.0],
+            atol=1e-7,
+        )
+
+        # run_on() exact clamping outside [start, back], overshoot peak=end at stop, and continuity
+        t_ro = np.linspace(0.0, 1.0, 101)
+        now_ro = np.minimum(180.0, 400.0 * t_ro)
+        ro = moves.run_on(t_ro, now_ro, 0.20, 0.40, 195.0, 0.70)
+        np.testing.assert_allclose(ro[t_ro < 0.20], now_ro[t_ro < 0.20], atol=1e-7)
+        np.testing.assert_allclose(ro[t_ro > 0.70], now_ro[t_ro > 0.70], atol=1e-7)
+        self.assertAlmostEqual(float(ro[40]), 195.0, places=5)
+        self.assertGreater(float(ro[30]), float(now_ro[30]))
+
+        # ramp() piecewise acceleration, constant cruise, deceleration/reversal, and extrapolation
+        p_multi = moves.ramp([(0.0, 0.0), (0.5, 200.0), (1.0, 200.0), (1.5, -100.0)])
+        np.testing.assert_allclose(
+            p_multi(np.array([-0.5, 0.25, 0.5, 1.0, 1.5, 2.0])),
+            [0.0, 12.5, 50.0, 150.0, 175.0, 125.0],
+            atol=1e-5,
+        )
+
+        # leave() exact contact fraction and peak
+        lv = moves.leave(0.20, 0.10, 26.0)
+        self.assertEqual(lv[0], (0.0, 0.0))
+        self.assertAlmostEqual(lv[1][0], (0.20 - 0.10 + 9.0) / (0.20 + 9.0), places=7)
+        self.assertEqual(lv[2], (1.0, 26.0))
+
+        # gathered() sign asymmetry (+1 right turn vs -1 left turn) & right armlet OUT clearance (+3.2)
+        g_pos = moves.gathered(1.0, np.zeros(2))
+        g_neg = moves.gathered(-1.0, np.zeros(2))
+        self.assertAlmostEqual(float(g_pos[0, 0, arms.FORE]), 16.0, places=6)
+        self.assertAlmostEqual(float(g_pos[0, 1, arms.FORE]), -12.0, places=6)
+        self.assertAlmostEqual(float(g_pos[0, 1, arms.OUT]), 16.2, places=6)
+        self.assertAlmostEqual(float(g_neg[0, 0, arms.FORE]), -12.0, places=6)
+        self.assertAlmostEqual(float(g_neg[0, 1, arms.FORE]), 16.0, places=6)
+        self.assertAlmostEqual(float(g_neg[0, 1, arms.OUT]), 15.2, places=6)
+
+        # model_hips() exact start/end bounds, monotonicity, and angular rate cap <= 1200 deg/s
+        t_mh = np.linspace(0.0, 0.6, 61)
+        mh = moves.model_hips(t_mh)
+        self.assertAlmostEqual(float(mh[0]), 0.0, places=6)
+        self.assertAlmostEqual(float(mh[10]), 0.0, places=6)  # t = 0.10 = 0.5 * JOG_STOPS
+        self.assertAlmostEqual(float(mh[-1]), 180.0, places=4)
+        self.assertTrue((np.diff(mh) >= -1e-9).all())
+        self.assertLessEqual(float(np.diff(mh).max() / 0.01), moves.HIPS_DEG_PER_SEC + 1.0)
+
+        # mirror() swaps left/right limbs and negates Y across pelvis/ankle/ball
+        with mock.patch.object(build_clips, "SOURCE", self.bvh_src):
+            orig = self.studio.take("Male2_C2_RunToStand")
+        mir = moves.mirror(self.studio.rig, orig)
+        np.testing.assert_allclose(mir.pelvis[:, 1], -orig.pelvis[:, 1], atol=1e-6)
+        np.testing.assert_allclose(mir.ankle["l"][:, 0], orig.ankle["r"][:, 0], atol=1e-6)
+        np.testing.assert_allclose(mir.ankle["l"][:, 1], -orig.ankle["r"][:, 1], atol=1e-6)
+        np.testing.assert_allclose(mir.ball["r"][:, 1], -orig.ball["l"][:, 1], atol=1e-6)
+
+        # Exact root displacement, timing, and directional signs on built moves
+        fps = loops.FPS
+        self.assertEqual(len(self.clips["JogStart"].root), 41)
+        self.assertEqual(len(self.clips["SprintStart"].root), 58)
+        self.assertAlmostEqual(float(self.clips["JogStart"].root[0, 0]), 0.0, places=5)
+        self.assertAlmostEqual(float((self.clips["JogStart"].root[-1, 0] - self.clips["JogStart"].root[-2, 0]) * fps), 380.0, delta=2.0)
+        self.assertAlmostEqual(float((self.clips["SprintStart"].root[-1, 0] - self.clips["SprintStart"].root[-2, 0]) * fps), 590.0, delta=2.0)
+
+        # Exact integrated stopping distances & zero terminal speed
+        self.assertAlmostEqual(float(self.clips["JogStopL"].root[-1, 0]), 38.0, places=3)
+        self.assertAlmostEqual(float(self.clips["JogStopAirL"].root[-1, 0]), 76.0, places=3)
+        self.assertAlmostEqual(float(self.clips["SprintStopL"].root[-1, 0]), 73.75, places=3)
+        for name in ("JogStopL", "JogStopAirR", "SprintStopR"):
+            rx = self.clips[name].root[:, 0]
+            self.assertAlmostEqual(float(rx[-1] - rx[-2]), 0.0, places=5)
+        # JogStopAir keeps full 380 cm/s jog velocity during the first 0.10 s (BRAKES)
+        air_rx = self.clips["JogStopAirL"].root[:, 0]
+        self.assertAlmostEqual(float((air_rx[3] - air_rx[0]) / (3.0 / fps)), 380.0, delta=1.0)
+
+        # Turn signs and chest-leads-pelvis sign
+        pelv_idx, chest_idx = self.studio.rig.index["pelvis"], self.studio.rig.index["spine_05"]
+        yaw_of = lambda m: float(np.degrees(np.arctan2((m @ [1.0, 0.0, 0.0])[1], (m @ [1.0, 0.0, 0.0])[0])))
+        for name, sign in (("TurnL90", 1.0), ("TurnR90", -1.0)):
+            tr = self.clips[name].turn
+            self.assertEqual(len(tr), 43)
+            np.testing.assert_allclose(self.clips[name].root, 0.0, atol=1e-7)
+            # At t=0.12s (frame 7), chest leads pelvis in the turn direction
+            lead_diff = yaw_of(tr[7, chest_idx]) - yaw_of(tr[7, pelv_idx])
+            self.assertGreater(sign * lead_diff, 5.0, f"{name} chest failed to lead pelvis")
+
+        # Pivots reach exact braking apex and turn opposite directions for L (-yaw) vs R (+yaw)
+        self.assertAlmostEqual(float(self.clips["PivotL"].root[:, 0].max()), 73.75, delta=0.5)
+        self.assertAlmostEqual(float(self.clips["JogPivotL"].root[:, 0].max()), 38.0, delta=0.5)
+        self.assertLess(yaw_of(self.clips["JogPivotL"].turn[15, pelv_idx]), -20.0)
+        self.assertGreater(yaw_of(self.clips["JogPivotR"].turn[15, pelv_idx]), 20.0)
+
+        # IdleShift, JumpRiseStand, Fall, and Land exact vertical/lateral kinematic signs
+        shift_clip = self.clips["IdleShift"]
+        self.assertEqual(len(shift_clip.pelvis), 211)
+        self.assertGreater(float(shift_clip.pelvis[69, 1] - shift_clip.pelvis[0, 1]), 3.0)  # weight shifts onto +Y left leg
+        jrs = self.clips["JumpRiseStand"]
+        self.assertEqual(len(jrs.pelvis), 21)
+        self.assertLess(float(jrs.pelvis[2, 2]), float(jrs.pelvis[0, 2]) - 1.0)  # early dip at t~0.033s
+        fall_clip = self.clips["Fall"]
+        self.assertEqual(len(fall_clip.pelvis), 49)
+        self.assertGreater(float(fall_clip.pelvis[20, 2]), float(fall_clip.pelvis[0, 2]) + 4.0)  # reach > drawn height
+        land_clip = self.clips["Land"]
+        self.assertEqual(len(land_clip.pelvis), 40)
+        self.assertLess(float(land_clip.pelvis[9, 2]), 72.0)  # deep landing crouch at t=0.15s
+        self.assertGreater(float(land_clip.pelvis[-1, 2]), 83.0)  # recovered upright by end
 
     def test_checker_measurements_penetration_and_all_fault_branches(self):
         checker = self.studio.checker

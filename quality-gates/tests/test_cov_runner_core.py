@@ -1273,23 +1273,68 @@ class TestCoverageReportCoverage(unittest.TestCase):
             self.assertIn("Coverage unavailable", err_unavail)
 
     def test_repo_coveragerc_stays_below_windows_env_limit_and_preflights(self) -> None:
-        if not cr.coverage_available():
-            return
-        from coverage.config import read_coverage_config
+        rc_path = REPO_ROOT / ".coveragerc"
+        rc_text = rc_path.read_text(encoding="utf-8")
 
+        # Guard against character-class letter-range globs (e.g. [a-mo-z]*.py) that silently hide new modules.
+        in_omit = False
+        explicit_omits: List[str] = []
+        for raw_line in rc_text.splitlines():
+            stripped = raw_line.strip()
+            if stripped.startswith("[") and stripped.endswith("]"):
+                in_omit = False
+                continue
+            if not stripped or stripped.startswith(("#", ";")):
+                continue
+            if "=" in raw_line and raw_line[:1] not in (" ", "\t"):
+                key, _, val = raw_line.partition("=")
+                in_omit = key.strip().lower() == "omit"
+                if in_omit and val.strip():
+                    for item in val.split(","):
+                        if item.strip():
+                            explicit_omits.append(item.strip())
+                continue
+            if in_omit and raw_line[:1] in (" ", "\t"):
+                explicit_omits.append(stripped)
+
+        self.assertTrue(explicit_omits)
+        for pat in explicit_omits:
+            self.assertNotIn("[", pat, f"Unexpected character-class glob in .coveragerc omit: {pat}")
+            if "*" not in pat and "?" not in pat:
+                self.assertTrue(
+                    (REPO_ROOT / pat).is_file(),
+                    f"Explicit .coveragerc omit entry does not exist on disk: {pat}",
+                )
+
+        # Verify split run/report _build_temp_rcfile behavior (works even without coverage installed).
         with tempfile.TemporaryDirectory() as td:
             tdp = Path(td)
+            run_rc = cr._build_temp_rcfile(
+                rc_path, tdp / ".cov", tdp / "run.rc", repo=REPO_ROOT, strip_report_omit=True
+            )
+            rep_rc = cr._build_temp_rcfile(
+                rc_path, tdp / ".cov", tdp / "rep.rc", repo=REPO_ROOT, strip_report_omit=False
+            )
+            run_txt = run_rc.read_text(encoding="utf-8")
+            rep_txt = rep_rc.read_text(encoding="utf-8")
+            self.assertNotIn("tools/dcc/shuangjin_r2/core.py", run_txt)
+            self.assertIn("tools/dcc/shuangjin_r2/core.py", rep_txt)
+
+            if not cr.coverage_available():
+                return
+            from coverage.config import read_coverage_config
+
             deep_worktree = Path("C:/Users/example/.t3/worktrees/the-winds-of-murim/t3-0123456789abcdef-deep")
             temp_rc_deep = cr._build_temp_rcfile(
-                REPO_ROOT / ".coveragerc", tdp / ".cov_deep", tdp / "deep.rc", repo=deep_worktree
+                rc_path, tdp / ".cov_deep", tdp / "deep.rc", repo=deep_worktree, strip_report_omit=True
             )
             cfg_deep = read_coverage_config(str(temp_rc_deep), warn=lambda *_a: None)
-            self.assertLess(len(cfg_deep.serialize()), 28000)
+            self.assertLess(len(cfg_deep.serialize()), 10000)
 
-            temp_rc_real = cr._build_temp_rcfile(
-                REPO_ROOT / ".coveragerc", tdp / ".cov_real", tdp / "real.rc", repo=REPO_ROOT
-            )
-            ok, err = cr.preflight_rcfile(REPO_ROOT, temp_rc_real)
+            cfg_rep = read_coverage_config(str(rep_rc), warn=lambda *_a: None)
+            self.assertTrue(cfg_rep.report_omit)
+
+            ok, err = cr.preflight_rcfile(REPO_ROOT, run_rc)
             self.assertTrue(ok, err)
 
 

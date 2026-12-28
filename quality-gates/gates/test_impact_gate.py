@@ -82,9 +82,10 @@ CORE_FAST_TARGETS: Tuple[str, ...] = (
     "tools/art/verify_release_notices.py",
 )
 
-# Fine-grained quality-gates module routing: avoids dragging in unrelated 20s+ suites
-# (such as test_sj022_gates.py) when editing a single self-contained gate module.
-# Core shared engine modules still discover and run all quality-gates/tests/test_*.py suites.
+# Fine-grained quality-gates module routing: avoids dragging in unrelated heavy suites when
+# editing a single self-contained gate module. Heavy suites (such as test_sj022_gates.py,
+# >8s standalone) are routed strictly under --tier nightly per DEC-172 / DEC-174.
+# Core shared engine modules discover and run all PR-eligible quality-gates/tests/test_*.py suites.
 QUALITY_GATE_FINE_RULES: Tuple[Tuple[Tuple[str, ...], Tuple[str, ...], Tuple[str, ...]], ...] = (
     (
         (
@@ -151,7 +152,6 @@ QUALITY_GATE_FINE_RULES: Tuple[Tuple[Tuple[str, ...], Tuple[str, ...], Tuple[str
             "quality-gates/gates/art_inventory_gate.py",
         ),
         (
-            "quality-gates/tests/test_sj022_gates.py",
             "quality-gates/tests/test_gates.py",
             "quality-gates/tests/test_cov_specs_art_gates.py",
         ),
@@ -162,7 +162,6 @@ QUALITY_GATE_FINE_RULES: Tuple[Tuple[Tuple[str, ...], Tuple[str, ...], Tuple[str
         (
             "quality-gates/tests/test_gates.py",
             "quality-gates/tests/test_runner_engine.py",
-            "quality-gates/tests/test_sj022_gates.py",
             "quality-gates/tests/test_cov_static_gates.py",
         ),
         (),
@@ -172,7 +171,6 @@ QUALITY_GATE_FINE_RULES: Tuple[Tuple[Tuple[str, ...], Tuple[str, ...], Tuple[str
         (
             "quality-gates/tests/test_gates.py",
             "quality-gates/tests/test_runner_engine.py",
-            "quality-gates/tests/test_sj022_gates.py",
             "quality-gates/tests/test_cov_hygiene_data_gates.py",
         ),
         (),
@@ -422,6 +420,70 @@ IMPACT_RULES: Tuple[Tuple[Tuple[str, ...], Tuple[str, ...], Tuple[str, ...]], ..
     ),
     (
         (
+            "tools/dcc/shuangjin_r2/assemble.py",
+            "tools/dcc/shuangjin_r2/audit_r2.py",
+            "tools/dcc/shuangjin_r2/bake.py",
+            "tools/dcc/shuangjin_r2/check_seen.py",
+            "tools/dcc/shuangjin_r2/hair_keys.py",
+            "tools/dcc/shuangjin_r2/hero_core.py",
+            "tools/dcc/shuangjin_r2/hero_marks.py",
+            "tools/dcc/shuangjin_r2/hero_part.py",
+            "tools/dcc/shuangjin_r2/rig_retarget.py",
+        ),
+        ("tools/dcc/shuangjin_r2/test_r2_audit_assemble_cov.py",),
+        (),
+    ),
+    (
+        (
+            "tools/dcc/shuangjin_r2/tiles.py",
+            "tools/dcc/shuangjin_r2/tiles_cards.py",
+            "tools/dcc/shuangjin_r2/tiles_drape.py",
+            "tools/dcc/shuangjin_r2/tiles_sheet.py",
+            "tools/dcc/shuangjin_r2/tiles_silk.py",
+            "tools/dcc/shuangjin_r2/engine/boards.py",
+            "tools/dcc/shuangjin_r2/engine/guest.py",
+            "tools/dcc/shuangjin_r2/engine/maps.py",
+            "tools/dcc/shuangjin_r2/engine/pairs.py",
+        ),
+        ("tools/dcc/shuangjin_r2/test_r2_tiles_engine_cov.py",),
+        (),
+    ),
+    (
+        (
+            "tools/dcc/shuangjin_r2/face_chart.py",
+            "tools/dcc/shuangjin_r2/face_maps.py",
+            "tools/dcc/shuangjin_r2/hair_atlas.py",
+            "tools/dcc/shuangjin_r2/hair_chart.py",
+            "tools/dcc/shuangjin_r2/hair_maps.py",
+            "tools/dcc/shuangjin_r2/hero_maps.py",
+            "tools/dcc/shuangjin_r2/hero_roots.py",
+        ),
+        ("tools/dcc/shuangjin_r2/test_r2_face_hair_cov.py",),
+        (),
+    ),
+    (
+        (
+            "tools/dcc/shuangjin_r2/hair_groom.py",
+            "tools/dcc/shuangjin_r2/hero_groom.py",
+        ),
+        ("tools/dcc/shuangjin_r2/test_r2_groom_cov.py",),
+        (),
+    ),
+    (
+        (
+            "tools/dcc/shuangjin_r2/surface_atlas.py",
+            "tools/dcc/shuangjin_r2/surface_look.py",
+            "tools/dcc/shuangjin_r2/surface_maps.py",
+            "tools/dcc/shuangjin_r2/surface_paint.py",
+            "tools/dcc/shuangjin_r2/surface_parts.py",
+            "tools/dcc/shuangjin_r2/surface_rim.py",
+            "tools/dcc/shuangjin_r2/surface_skin.py",
+        ),
+        ("tools/dcc/shuangjin_r2/test_r2_surface_cov.py",),
+        (),
+    ),
+    (
+        (
             "tools/shuangjin/nature/atlas.py",
             "tools/shuangjin/nature/memo.py",
             "tools/shuangjin/nature/paving.py",
@@ -433,12 +495,40 @@ IMPACT_RULES: Tuple[Tuple[Tuple[str, ...], Tuple[str, ...], Tuple[str, ...]], ..
     ),
     (
         (
+            "tools/shuangjin/nature/banks.py",
+            "tools/shuangjin/nature/check.py",
+            "tools/shuangjin/nature/placement.py",
+            "tools/shuangjin/nature/window.py",
+        ),
+        ("tools/shuangjin/nature/test_nature_placement_cov.py",),
+        (),
+    ),
+    (
+        (
             "tools/shuangjin/infra/forks.py",
             "tools/shuangjin/infra/stone.py",
             "tools/shuangjin/infra/turn.py",
             "tools/shuangjin/dressing/night.py",
         ),
         ("tools/shuangjin/infra/test_infra_pure_cov.py",),
+        (),
+    ),
+    (
+        (
+            "tools/shuangjin/infra/check.py",
+            "tools/shuangjin/infra/views.py",
+        ),
+        ("tools/shuangjin/infra/test_infra_check_cov.py",),
+        (),
+    ),
+    (
+        (
+            "tools/shuangjin/dressing/evidence.py",
+            "tools/shuangjin/dressing/footing.py",
+            "tools/shuangjin/dressing/inputs.py",
+            "tools/shuangjin/dressing/ways.py",
+        ),
+        ("tools/shuangjin/dressing/test_dressing_pure_cov.py",),
         (),
     ),
     (
@@ -532,6 +622,22 @@ IMPACT_RULES: Tuple[Tuple[Tuple[str, ...], Tuple[str, ...], Tuple[str, ...]], ..
 # (used by verification-pipeline per DEC-174; never added to PR fast rules under DEC-172).
 NIGHTLY_IMPACT_RULES: Tuple[Tuple[Tuple[str, ...], Tuple[str, ...], Tuple[str, ...]], ...] = (
     (
+        (
+            "quality-gates/run_gates.py",
+            "quality-gates/gates/common.py",
+            "quality-gates/gates/scan_context.py",
+            "quality-gates/gates/cache.py",
+            "quality-gates/gates/__init__.py",
+            "quality-gates/gates/art_quality_gate.py",
+            "quality-gates/gates/art_inventory_gate.py",
+            "quality-gates/gates/security_privacy_gate.py",
+            "quality-gates/gates/correctness_maintainability_gate.py",
+            "quality-gates/tests/test_sj022_gates.py",
+        ),
+        ("quality-gates/tests/test_sj022_gates.py",),
+        (),
+    ),
+    (
         ("source/murimcore/", "source/murimgame/", "content/data/"),
         (".agents/skills/verification-pipeline/scripts/test_verification_scope.py",),
         (),
@@ -622,6 +728,7 @@ NIGHTLY_IMPACT_RULES: Tuple[Tuple[Tuple[str, ...], Tuple[str, ...], Tuple[str, .
 
 # Extra bulk targets run in unscoped full-repo `--tier nightly` mode.
 NIGHTLY_BULK_TARGETS: Tuple[str, ...] = (
+    "quality-gates/tests/test_sj022_gates.py",
     "tools/perf/test_perf_profile.py",
     "tools/perf/test_perf_cov.py",
     "tools/terrain/test_terrain_spline.py",
@@ -632,6 +739,11 @@ NIGHTLY_BULK_TARGETS: Tuple[str, ...] = (
     "tools/dcc/hero/character/test_proof_rules.py",
     "tools/dcc/hero/character/test_character_pure_cov.py",
     "tools/dcc/shuangjin_r2/test_r2_pure_cov.py",
+    "tools/dcc/shuangjin_r2/test_r2_audit_assemble_cov.py",
+    "tools/dcc/shuangjin_r2/test_r2_tiles_engine_cov.py",
+    "tools/dcc/shuangjin_r2/test_r2_face_hair_cov.py",
+    "tools/dcc/shuangjin_r2/test_r2_groom_cov.py",
+    "tools/dcc/shuangjin_r2/test_r2_surface_cov.py",
     "tools/dcc/shuangjin_r2/test_check_hair.py",
     "tools/dcc/shuangjin_r2/test_check_head.py",
     "tools/art/test_lint_art_unit.py",
@@ -656,9 +768,12 @@ NIGHTLY_BULK_TARGETS: Tuple[str, ...] = (
     "tools/shuangjin/common/test_dcc.py",
     "tools/shuangjin/common/test_cache_data.py",
     "tools/shuangjin/common/test_common_cov.py",
+    "tools/shuangjin/dressing/test_dressing_pure_cov.py",
     "tools/shuangjin/infra/test_infra_pure_cov.py",
+    "tools/shuangjin/infra/test_infra_check_cov.py",
     "tools/shuangjin/infra/test_forks.py",
     "tools/shuangjin/nature/test_nature_pure_cov.py",
+    "tools/shuangjin/nature/test_nature_placement_cov.py",
     "tools/shuangjin/nature/test_repair.py",
     "tools/shuangjin/nature/test_cliffs.py",
     "tools/shuangjin/nature/test_planting.py",
@@ -731,6 +846,7 @@ class TargetRunResult:
     command: str
     tail: str = ""
     retried: bool = False
+    uninstrumented_fallback: bool = False
 
 
 # ---------------------------------------------------------------------------
@@ -922,6 +1038,41 @@ def select_impacted_targets(
     return sorted(selected)
 
 
+def _deferred_nightly_targets(repo: Path, changed_rels: Sequence[str]) -> List[str]:
+    """Return directly changed Nightly-only test files that were skipped under --tier pr."""
+    repo_resolved = repo.resolve()
+    deferred: Set[str] = set()
+    for raw in changed_rels:
+        rel = raw.replace("\\", "/").strip()
+        if not rel or rel.lower().startswith("tests/playtest/"):
+            continue
+        p = Path(rel)
+        if p.is_absolute() or not _TEST_PY_NAME_RE.match(p.name):
+            continue
+        cand = repo_resolved / rel
+        try:
+            cand_resolved = cand.resolve()
+            if not cand_resolved.is_relative_to(repo_resolved) or not cand_resolved.is_file():
+                continue
+            resolved_rel = cand_resolved.relative_to(repo_resolved).as_posix()
+        except (OSError, ValueError):
+            continue
+        if resolved_rel.lower() == "quality-gates/gates/test_impact_gate.py":
+            continue
+        if not _is_pr_eligible_target(resolved_rel):
+            deferred.add(resolved_rel)
+    return sorted(deferred)
+
+
+def _format_deferred_note(repo: Path, touched: Sequence[str], tier: str) -> str:
+    if tier != TIER_PR:
+        return ""
+    deferred = _deferred_nightly_targets(repo, touched)
+    if not deferred:
+        return ""
+    return f"; deferred to --tier nightly: {', '.join(deferred)}"
+
+
 def _resolve_targets(
     repo: Path,
     base: Optional[str],
@@ -954,15 +1105,19 @@ def _resolve_targets(
             return [], "diff"
         deleted = _ctx_deleted_files(repo, base, head, ctx)
         touched = sorted({p.replace("\\", "/") for p in (*changed, *deleted) if p.strip()})
+        selected = select_impacted_targets(repo, touched, tier=tier)
+        defer_note = "" if selected else _format_deferred_note(repo, touched, tier)
         return (
-            select_impacted_targets(repo, touched, tier=tier),
-            f"diff ({len(changed)} changed, {len(deleted)} deleted file(s), tier={tier})",
+            selected,
+            f"diff ({len(changed)} changed, {len(deleted)} deleted file(s), tier={tier}{defer_note})",
         )
 
     if paths:
         files = _ctx_iter_repo_files(repo, paths=paths, exts=None, ctx=ctx)
         rels = [_rel_posix(fp, repo) for fp in files]
-        return select_impacted_targets(repo, rels, tier=tier), f"paths ({len(rels)} file(s), tier={tier})"
+        selected = select_impacted_targets(repo, rels, tier=tier)
+        defer_note = "" if selected else _format_deferred_note(repo, rels, tier)
+        return selected, f"paths ({len(rels)} file(s), tier={tier}{defer_note})"
 
     # Full-repo mode: PR runs core fast CI/CD tests; nightly adds bulk/LFS/tooling suites
     candidates = CORE_FAST_TARGETS if tier == TIER_PR else (*CORE_FAST_TARGETS, *NIGHTLY_BULK_TARGETS)
@@ -1136,18 +1291,22 @@ def _execute_targets_parallel(
                 by_target[res.target] = res
             results = [by_target[t] for t in targets]
 
-    # A busy host can starve parallel suites. Re-run each timeout once, alone and with a longer limit, so
-    # load is not reported as a defect. A suite that is really stuck times out again and still fails.
-    # If report-only coverage instrumentation itself errored on a suite, re-run uninstrumented so TI-2
-    # always reflects authoritative unittest outcomes.
+    # A busy host or report-only coverage overhead can starve parallel suites. Re-run each timeout
+    # once, alone and with a longer limit—and WITHOUT coverage instrumentation—so coverage overhead
+    # can never turn a passing unittest suite into a TI-2 failure. If coverage instrumentation itself
+    # errored on a suite, likewise re-run uninstrumented so TI-2 always reflects authoritative results.
     for i, res in enumerate(results):
         if res.status == "TIMEOUT":
-            results[i] = _run_single_target(
-                repo, res.target, timeout_sec * _TIMEOUT_RETRY_MULTIPLIER, active_targets_env, **cov_kwargs
+            retried_res = _run_single_target(
+                repo, res.target, timeout_sec * _TIMEOUT_RETRY_MULTIPLIER, active_targets_env
             )
-            results[i].retried = True
+            retried_res.retried = True
+            retried_res.uninstrumented_fallback = coverage_rc is not None
+            results[i] = retried_res
         elif coverage_rc is not None and res.status == "FAIL" and _looks_like_coverage_error(res.tail):
-            results[i] = _run_single_target(repo, res.target, timeout_sec, active_targets_env)
+            retried_res = _run_single_target(repo, res.target, timeout_sec, active_targets_env)
+            retried_res.uninstrumented_fallback = True
+            results[i] = retried_res
     return results
 
 
@@ -1165,6 +1324,8 @@ def _run_targets_with_optional_coverage(
     """Run targets and collect strictly report-only coverage; coverage failures never affect TI-2."""
     if not (coverage_enabled or coverage_out is not None):
         return _execute_targets_parallel(repo, targets, workers, timeout_sec, active_targets_env), None
+    results: Optional[List[TargetRunResult]] = None
+    cov_summary: Optional[Dict[str, Any]] = None
     try:
         cov_mod = _load_coverage_helper()
         if not cov_mod.coverage_available():
@@ -1173,20 +1334,39 @@ def _run_targets_with_optional_coverage(
         base_rc = cov_mod.resolve_rcfile(repo, coverage_config)
         with tempfile.TemporaryDirectory(prefix="murim-ti-cov-") as cov_tmp:
             cov_tmp_p = Path(cov_tmp)
-            temp_rc = cov_mod._build_temp_rcfile(base_rc, cov_tmp_p / ".coverage", cov_tmp_p / ".coveragerc", repo=repo)
-            ok, preflight_err = cov_mod.preflight_rcfile(repo, temp_rc)
+            data_file = cov_tmp_p / ".coverage"
+            run_rc = cov_mod._build_temp_rcfile(
+                base_rc, data_file, cov_tmp_p / "run.coveragerc", repo=repo, strip_report_omit=True
+            )
+            report_rc = cov_mod._build_temp_rcfile(
+                base_rc, data_file, cov_tmp_p / "report.coveragerc", repo=repo, strip_report_omit=False
+            )
+            ok, preflight_err = cov_mod.preflight_rcfile(repo, run_rc)
             if not ok:
                 results = _execute_targets_parallel(repo, targets, workers, timeout_sec, active_targets_env)
                 return results, {"available": False, "error": preflight_err}
             results = _execute_targets_parallel(
-                repo, targets, workers, timeout_sec, active_targets_env, coverage_rc=temp_rc
+                repo, targets, workers, timeout_sec, active_targets_env, coverage_rc=run_rc
             )
-            try:
-                cov_summary = cov_mod.combine_and_summarize(repo, temp_rc, out_dir=coverage_out)
-            except Exception as exc:  # noqa: BLE001 - report-only coverage must never escape gate
-                cov_summary = {"available": False, "error": f"coverage aggregation failed: {exc}"}
-            return results, cov_summary
-    except Exception as exc:  # noqa: BLE001 - report-only coverage setup must never escape gate
+            fallbacks = [r.target for r in results if r.uninstrumented_fallback]
+            if fallbacks:
+                cov_summary = {
+                    "available": False,
+                    "error": (
+                        f"coverage incomplete: {len(fallbacks)} suite(s) fell back to uninstrumented "
+                        f"execution ({', '.join(fallbacks)})"
+                    ),
+                }
+            else:
+                try:
+                    cov_summary = cov_mod.combine_and_summarize(repo, report_rc, out_dir=coverage_out)
+                except Exception as exc:  # noqa: BLE001 - report-only coverage must never escape gate
+                    cov_summary = {"available": False, "error": f"coverage aggregation failed: {exc}"}
+        return results, cov_summary
+    except Exception as exc:  # noqa: BLE001 - report-only coverage setup/cleanup must never escape gate
+        if results is not None:
+            # Preserve authoritative unittest results if temp-dir cleanup raised after execution.
+            return results, cov_summary or {"available": False, "error": f"coverage cleanup failed: {exc}"}
         results = _execute_targets_parallel(repo, targets, workers, timeout_sec, active_targets_env)
         return results, {"available": False, "error": f"coverage setup failed: {exc}"}
 

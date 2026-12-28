@@ -1511,13 +1511,66 @@ class YunchuanBookTests(unittest.TestCase):
             self.assertTrue(wrapped[-1].endswith("ab"))
             self.assertGreaterEqual(len(wrapped[-1].split()), 2)
 
-            # Width shrink + offsheet issue recording
-            mod.t(42, 100, "A long label that shrinks neatly", size=14, limit=120)
+            # Width shrink, anchor alignments, coordinate transforms, badge, fitSize, and offsheet guards
+            self.assertAlmostEqual(mod.w, 420.0 * _MM, places=4)
+            self.assertAlmostEqual(mod.h, 297.0 * _MM, places=4)
+            self.assertAlmostEqual(mod.width, mod.w - 84.0, places=4)
+
+            mod.box(10.0, 20.0, 30.0, 40.0, mod.teal)
+            self.assertEqual(mod.c._current["rects"][-1], (10.0, mod.h - 60.0, 30.0, 40.0, 0, 1))
+            mod.ln(10.0, 20.0, 50.0, 80.0, mod.red, 1.5)
+            self.assertEqual(mod.c._current["lines"][-1], (10.0, mod.h - 20.0, 50.0, mod.h - 80.0))
+            mod.dot(25.0, 35.0, 4.5, mod.jade)
+            self.assertEqual(mod.c._current["circles"][-1], (25.0, mod.h - 35.0, 4.5, 0, 1))
+            mod.goto("dest1", 10.0, 20.0, 30.0, 40.0)
+            self.assertEqual(mod.c._current["links"][-1]["rect"], (10.0, mod.h - 60.0, 40.0, mod.h - 20.0))
+
+            # badge: H-prefix draws teal 20x20 box; D-prefix draws red 10.5 radius circle
+            rects_n, circs_n = len(mod.c._current["rects"]), len(mod.c._current["circles"])
+            mod.badge("H2", 100.0, 200.0)
+            self.assertEqual(len(mod.c._current["rects"]), rects_n + 1)
+            self.assertEqual(mod.c._current["rects"][-1], (90.0, mod.h - 210.0, 20.0, 20.0, 0, 1))
+            mod.badge("D3", 150.0, 200.0)
+            self.assertEqual(len(mod.c._current["circles"]), circs_n + 1)
+            self.assertEqual(mod.c._current["circles"][-1], (150.0, mod.h - 200.0, 10.5, 0, 1))
+
+            # Anchors l/r/c and limit scaling exact coordinates
+            raw_w = self.env.string_width("A long label that shrinks neatly", "Body", 14.0)
+            drawn_len = mod.t(42.0, 100.0, "A long label that shrinks neatly", size=14.0, limit=120.0)
+            self.assertAlmostEqual(drawn_len, 120.0, places=4)
+            last_s = mod.c._current["strings"][-1]
+            self.assertAlmostEqual(last_s["size"], 120.0 * 14.0 / raw_w, places=5)
+            self.assertAlmostEqual(last_s["y"], mod.h - 100.0, places=5)
+            rlen = mod.t(300.0, 120.0, "Right", size=12.0, anchor="r")
+            self.assertAlmostEqual(mod.c._current["strings"][-1]["x"], 300.0 - rlen, places=5)
+            clen = mod.t(300.0, 120.0, "Mid", size=12.0, anchor="c")
+            self.assertAlmostEqual(mod.c._current["strings"][-1]["x"], 300.0 - clen / 2.0, places=5)
+
+            # para(draw=False) measures without drawing; fitSize steps by 0.25 and clamps at low
+            str_before = len(mod.c._current["strings"])
+            end_y = mod.para(42.0, 200.0, "Two short words", 200.0, sz=10.0, draw=False)
+            self.assertEqual(len(mod.c._current["strings"]), str_before)
+            self.assertAlmostEqual(end_y, 200.0 + 14.2, places=5)
+            self.assertEqual(mod.fitSize(lambda sz: 700.0 + 10.0 * sz, 12.0, 9.0), 9.0)
+            self.assertEqual(mod.fitSize(lambda sz: 760.0 + 2.0 * sz, 12.0, 8.0), 8.5)
+
+            # Offsheet boundary: y == h - 12 is OK; x < 0, x + len > w, and y > h - 12 record issues
             self.assertEqual(mod.issues, [])
-            mod.t(-10, 100, "Off left", size=12)
-            mod.t(42, mod.h - 2, "Off bottom", size=12)
-            self.assertEqual(len(mod.issues), 2)
-            self.assertEqual(mod.issues[0][0], "offsheet")
+            mod.t(42.0, mod.h - 12.0, "Boundary ok", size=12.0)
+            self.assertEqual(mod.issues, [])
+            mod.t(-10.0, 100.0, "Off left", size=12.0)
+            mod.t(mod.w - 5.0, 100.0, "Off right edge", size=12.0)
+            mod.t(42.0, mod.h - 2.0, "Off bottom", size=12.0)
+            self.assertEqual(len(mod.issues), 3)
+            self.assertEqual([item[0] for item in mod.issues], ["offsheet", "offsheet", "offsheet"])
+
+            # Tall portrait plan aspect ratio branch (a = 611 * ratio < 736, centered horizontally)
+            mod.plates["SJ"]["bounds"] = [0, 0, 100, 200]
+            mod.planPage("SJ")
+            img_tall = mod.c.pages[-1]["images"][-1]
+            self.assertAlmostEqual(img_tall["width"], 611.0 * 0.5, places=4)
+            self.assertAlmostEqual(img_tall["height"], 611.0, places=4)
+            self.assertAlmostEqual(img_tall["x"], 42.0 + (736.0 - 305.5) / 2.0, places=4)
 
     def test_full_atlas_main_run_and_assertions(self) -> None:
         _make_book_fixture(self.tmp_root)
@@ -1551,6 +1604,86 @@ class YunchuanBookTests(unittest.TestCase):
         self.assertTrue(any("1 route beyond the plan" in item for item in texts))
         self.assertTrue(any("2 routes beyond the plan" in item for item in texts))
         self.assertEqual(sum(len(p["images"]) for p in cvs.pages), 10)  # cover + 6 plans + routes + 2 elevations
+
+        # Exact layout, coordinate, scale-transform, chapter/district text, and navigation assertions
+        pw, ph = 420.0 * _MM, 297.0 * _MM
+        # Page 1 (Cover): square map at (0, 0, ph, ph), exact h/2592 hotspot transform for SJ, stats text
+        p_cov = cvs.pages[0]
+        self.assertAlmostEqual(p_cov["images"][0]["width"], ph, places=4)
+        self.assertAlmostEqual(p_cov["images"][0]["height"], ph, places=4)
+        sj_cov_link = next(lk for lk in p_cov["links"] if lk["dest"] == "SJ")
+        scale_cov = ph / 2592.0
+        self.assertAlmostEqual(sj_cov_link["rect"][0], 320.0 * scale_cov, places=3)
+        self.assertAlmostEqual(sj_cov_link["rect"][2], 480.0 * scale_cov, places=3)
+        self.assertAlmostEqual(sj_cov_link["rect"][1], ph - 560.0 * scale_cov, places=3)
+        self.assertAlmostEqual(sj_cov_link["rect"][3], ph - 420.0 * scale_cov, places=3)
+        cov_texts = {s["text"] for s in p_cov["strings"]}
+        self.assertTrue({"Field atlas", "A design study of Yunchuan", "21", "229", "38"}.issubset(cov_texts))
+
+        # Page 2 (TOC): exact MAP page numbers (03, 06, 09, 12, 15, 18), 28.1 pt row pitch, index-only footer
+        p_toc = cvs.pages[1]
+        toc_by_text = {s["text"]: s for s in p_toc["strings"]}
+        self.assertIn("THE RIVER THAT CLIMBS", toc_by_text)
+        self.assertIn("02    /    68", toc_by_text)
+        self.assertAlmostEqual(toc_by_text["SJ"]["y"] - toc_by_text["GR"]["y"], 28.1, places=4)
+        for key, expected_pg in (("SJ", "03"), ("GR", "06"), ("LW", "09"), ("DY", "12"), ("TP", "15"), ("RP", "18")):
+            self.assertIn(expected_pg, toc_by_text, f"Missing TOC page {expected_pg} for {key}")
+
+        # Page 3 (SJ planPage): 200x150 ratio=4/3 -> width=736, height=552, scale bar=25 m (92 pt), formatted coords
+        p_sj_plan = cvs.pages[2]
+        img_sj = p_sj_plan["images"][0]
+        self.assertAlmostEqual(img_sj["width"], 736.0, places=4)
+        self.assertAlmostEqual(img_sj["height"], 552.0, places=4)
+        self.assertAlmostEqual(img_sj["x"], 42.0, places=4)
+        self.assertAlmostEqual(img_sj["y"], ph - (120.0 + (611.0 - 552.0) / 2.0) - 552.0, places=4)
+        sj_plan_texts = {s["text"] for s in p_sj_plan["strings"]}
+        self.assertTrue({"03    /    68", "25 m", "Inner 1", "5.25", "+1.5", "-0.5", "0"}.issubset(sj_plan_texts))
+        self.assertNotIn("ELEVATION", sj_plan_texts)
+
+        # Page 4 (SJ areaPage, 9D+6H rebalanced 8/7) vs Page 7 (GR areaPage, 3D+3H split 3/3)
+        p_sj_area = cvs.pages[3]
+        sj_col0_badges = [s["text"] for s in p_sj_area["strings"] if s["text"].startswith(("D", "H")) and abs(s["x"] - 53.0) < 15.0 and s["size"] == 9.0]
+        sj_col1_badges = [s["text"] for s in p_sj_area["strings"] if s["text"].startswith(("D", "H")) and abs(s["x"] - 420.0) < 15.0 and s["size"] == 9.0]
+        self.assertEqual(len(sj_col0_badges), 8)
+        self.assertEqual(len(sj_col1_badges), 7)
+        self.assertTrue(any("Ferry Crossing" in s["text"] and "420 m" in s["text"] for s in p_sj_area["strings"]))
+
+        # Page 5 (SJ fieldPage, N entry) vs Page 8 (GR fieldPage, E entry): profile skip & roomDiagram orientation
+        p_sj_field = cvs.pages[4]
+        sj_field_texts = {s["text"] for s in p_sj_field["strings"]}
+        self.assertIn("D1  0 m", sj_field_texts)
+        self.assertIn("Mid  +4.5 m", sj_field_texts)
+        self.assertIn("H2  +2.5 m", sj_field_texts)
+        self.assertNotIn("D2  +1.2 m", sj_field_texts)  # crowded station skipped
+        self.assertIn("12 × 8 m   ·   N entry   ·   2.2 m clear strip", sj_field_texts)
+        self.assertIn("SJ-A1", sj_field_texts)
+        p_gr_field = cvs.pages[7]
+        self.assertIn("12 × 8 m   ·   E entry   ·   2.2 m clear strip", {s["text"] for s in p_gr_field["strings"]})
+        # Check passage rect orientation: N entry (SJ) is taller than wide; E entry (GR) is wider than tall
+        col_w = (pw - 114.0) / 2.0
+        f_room = min((col_w * 0.57 - 35.0) / 12.0, (175.0 - 56.0) / 8.0)
+        self.assertTrue(any(abs(r[2] - f_room * 2.2) < 0.2 and abs(r[3] - (f_room * 8.0 - 2.0)) < 0.2 for r in p_sj_field["rects"]))
+        self.assertTrue(any(abs(r[2] - (f_room * 12.0 - 2.0)) < 0.2 and abs(r[3] - f_room * 2.2) < 0.2 for r in p_gr_field["rects"]))
+
+        # Page 21 (routesPage, p.66): map rect, mode counts, and pin transform
+        p_routes = cvs.pages[20]
+        img_rt = p_routes["images"][0]
+        rt_h = 729.0 * 797.0 / 896.0
+        self.assertAlmostEqual(img_rt["width"], 729.0, places=4)
+        self.assertAlmostEqual(img_rt["height"], rt_h, places=4)
+        rt_texts = {s["text"] for s in p_routes["strings"]}
+        self.assertTrue({"66    /    68", "1 roads", "1 footpaths", "1 water routes", "1 high-realm crossing"}.issubset(rt_texts))
+        sj_pin_links = [lk for lk in p_routes["links"] if lk["dest"] == "SJ" and abs((lk["rect"][2] - lk["rect"][0]) - 16.0) < 0.1]
+        self.assertEqual(len(sj_pin_links), 1)
+        self.assertAlmostEqual(sj_pin_links[0]["rect"][0], 42.0 + (400.0 - 48.0) * 729.0 / 2496.0 - 8.0, places=3)
+
+        # Pages 22-23 (elevationPage LW p.67 & DY p.68): distinct headings, 0.5 image aspect ratio, 3 note columns
+        p_lw, p_dy = cvs.pages[21], cvs.pages[22]
+        self.assertAlmostEqual(p_lw["images"][0]["height"], (pw - 84.0) * 0.5, places=4)
+        self.assertTrue({"A stage facing the tide", "67    /    68", "Backstage", "Across the water"}.issubset({s["text"] for s in p_lw["strings"]}))
+        self.assertTrue({"A hearing in the capital", "68    /    68", "Inside the hall", "Across the capital"}.issubset({s["text"] for s in p_dy["strings"]}))
+        self.assertTrue(any(lk["dest"] == "LW" for lk in p_lw["links"]))
+        self.assertTrue(any(lk["dest"] == "DY" for lk in p_dy["links"]))
 
     def test_overflow_issue_detectors_and_main_raises(self) -> None:
         work = _make_book_fixture(self.tmp_root)

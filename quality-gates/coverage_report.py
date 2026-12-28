@@ -63,13 +63,21 @@ TOOLS_EXPLICIT_SUITES: Tuple[str, ...] = (
     "tools/art/verify_release_notices.py",
     "tools/test_phase2_tooling.py",
     "tools/dcc/shuangjin_r2/test_r2_pure_cov.py",
+    "tools/dcc/shuangjin_r2/test_r2_audit_assemble_cov.py",
+    "tools/dcc/shuangjin_r2/test_r2_tiles_engine_cov.py",
+    "tools/dcc/shuangjin_r2/test_r2_face_hair_cov.py",
+    "tools/dcc/shuangjin_r2/test_r2_groom_cov.py",
+    "tools/dcc/shuangjin_r2/test_r2_surface_cov.py",
     "tools/dcc/shuangjin_r2/test_check_hair.py",
     "tools/dcc/shuangjin_r2/test_check_head.py",
     "tools/shuangjin/nature/test_nature_pure_cov.py",
+    "tools/shuangjin/nature/test_nature_placement_cov.py",
     "tools/shuangjin/nature/test_repair.py",
     "tools/shuangjin/nature/test_planting.py",
     "tools/shuangjin/infra/test_infra_pure_cov.py",
+    "tools/shuangjin/infra/test_infra_check_cov.py",
     "tools/shuangjin/infra/test_forks.py",
+    "tools/shuangjin/dressing/test_dressing_pure_cov.py",
 )
 
 # Dedicated tools/art suites (excludes legacy v0.2.20 city art regression sweeps
@@ -308,48 +316,89 @@ def _rewrite_rc_list_value(raw_val: str, repo_root: Path) -> str:
     return ", ".join(_anchor_rc_entry(part, repo_root) for part in raw_val.split(","))
 
 
+def _rewrite_rc_list_line(
+    line: str,
+    stripped: str,
+    active_list_key: Optional[str],
+    list_keys: Tuple[str, ...],
+    repo_root: Path,
+    *,
+    drop_key: Optional[str] = None,
+    skip_data_file: bool = False,
+) -> Tuple[Optional[str], Optional[str]]:
+    """Process one non-header line inside [run] or [report] and return (emitted_line, next_list_key)."""
+    if not stripped or stripped.startswith(("#", ";")):
+        if drop_key and active_list_key == drop_key:
+            return None, active_list_key
+        return line, active_list_key
+    if line[:1] in (" ", "\t") and active_list_key in list_keys:
+        if drop_key and active_list_key == drop_key:
+            return None, active_list_key
+        return f"    {_anchor_rc_entry(stripped, repo_root)}", active_list_key
+    key, sep, val = line.partition("=")
+    key_low = key.strip().lower()
+    if sep and skip_data_file and key_low == "data_file":
+        return None, None
+    if sep and key_low in list_keys:
+        if drop_key and key_low == drop_key:
+            return None, key_low
+        rewritten = _rewrite_rc_list_value(val, repo_root)
+        return (f"{key.strip()} = {rewritten}" if rewritten.strip() else f"{key.strip()} ="), key_low
+    return line, None
+
+
 def _build_temp_rcfile(
     base_rc: Path,
     data_file: Path,
     dest_rc: Path,
     repo: Optional[Path] = None,
+    *,
+    strip_report_omit: bool = False,
 ) -> Path:
-    """Materialize a run-specific .coveragerc with isolated data_file and repo-anchored paths."""
+    """Materialize a run- or report-specific .coveragerc with isolated data_file and repo-anchored paths.
+
+    When ``strip_report_omit=True`` (used for ``coverage run`` / ``COVERAGE_PROCESS_START``),
+    the ``[report] omit`` list is omitted from the serialized run config so Windows' 32,767-char
+    environment variable limit is never exceeded even with explicit per-file exclusions in deep
+    worktrees. The paired report config (``strip_report_omit=False``) retains every explicit
+    ``[report] omit`` entry anchored to ``repo`` for ``coverage combine`` and ``coverage json``.
+    """
     raw = base_rc.read_text(encoding="utf-8") if base_rc.is_file() else "[run]\nparallel = True\npatch = subprocess\n"
     repo_root = repo.resolve() if repo is not None else base_rc.resolve().parent
     out_lines: List[str] = []
-    in_run = False
+    section = ""
     active_list_key: Optional[str] = None
     inserted = False
 
     for line in raw.splitlines():
         stripped = line.strip()
         if stripped.startswith("[") and stripped.endswith("]"):
-            in_run = stripped.lower() == "[run]"
+            section = stripped.lower()
             active_list_key = None
             out_lines.append(line)
-            if in_run and not inserted:
+            if section == "[run]" and not inserted:
                 out_lines.append(f"data_file = {data_file.as_posix()}")
                 inserted = True
             continue
-        if in_run:
-            if not stripped or stripped.startswith(("#", ";")):
-                out_lines.append(line)
-                continue
-            if line[:1] in (" ", "\t") and active_list_key in ("source", "omit"):
-                out_lines.append(f"    {_anchor_rc_entry(stripped, repo_root)}")
-                continue
-            active_list_key = None
-            key, sep, val = line.partition("=")
-            key_low = key.strip().lower()
-            if sep and key_low == "data_file":
-                continue
-            if sep and key_low in ("source", "omit"):
-                active_list_key = key_low
-                rewritten = _rewrite_rc_list_value(val, repo_root)
-                out_lines.append(f"{key.strip()} = {rewritten}" if rewritten.strip() else f"{key.strip()} =")
-                continue
-        out_lines.append(line)
+        if section == "[run]":
+            emitted, active_list_key = _rewrite_rc_list_line(
+                line, stripped, active_list_key, ("source", "omit"), repo_root, skip_data_file=True
+            )
+            if emitted is not None:
+                out_lines.append(emitted)
+        elif section == "[report]":
+            emitted, active_list_key = _rewrite_rc_list_line(
+                line,
+                stripped,
+                active_list_key,
+                ("omit",),
+                repo_root,
+                drop_key="omit" if strip_report_omit else None,
+            )
+            if emitted is not None:
+                out_lines.append(emitted)
+        else:
+            out_lines.append(line)
 
     if not inserted:
         out_lines.insert(0, "[run]")
@@ -532,24 +581,30 @@ def run_suites_with_coverage(
     base_rc = resolve_rcfile(repo_resolved, rcfile)
     with tempfile.TemporaryDirectory(prefix="murim-cov-") as td:
         tdp = Path(td)
-        temp_rc = _build_temp_rcfile(base_rc, tdp / ".coverage", tdp / ".coveragerc", repo=repo_resolved)
+        data_file = tdp / ".coverage"
+        run_rc = _build_temp_rcfile(
+            base_rc, data_file, tdp / "run.coveragerc", repo=repo_resolved, strip_report_omit=True
+        )
+        report_rc = _build_temp_rcfile(
+            base_rc, data_file, tdp / "report.coveragerc", repo=repo_resolved, strip_report_omit=False
+        )
         ordered = list(suites)
         workers = max(1, min(max_workers, len(ordered))) if ordered else 1
         by_target: Dict[str, SuiteRunResult] = {}
         if workers <= 1 or len(ordered) <= 1:
             for target in ordered:
-                by_target[target] = _run_suite_under_coverage(repo_resolved, target, temp_rc, timeout_sec)
+                by_target[target] = _run_suite_under_coverage(repo_resolved, target, run_rc, timeout_sec)
         else:
             with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
                 futs = {
-                    pool.submit(_run_suite_under_coverage, repo_resolved, target, temp_rc, timeout_sec): target
+                    pool.submit(_run_suite_under_coverage, repo_resolved, target, run_rc, timeout_sec): target
                     for target in ordered
                 }
                 for fut in concurrent.futures.as_completed(futs):
                     res = fut.result()
                     by_target[res.target] = res
         results = [by_target[t] for t in ordered]
-        summary = combine_and_summarize(repo_resolved, temp_rc, out_dir=out_dir)
+        summary = combine_and_summarize(repo_resolved, report_rc, out_dir=out_dir)
     return results, summary
 
 
