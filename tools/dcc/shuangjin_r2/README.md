@@ -2,11 +2,11 @@
 
 > **State of 27 December 2026: work in progress, paused. Nothing here is in the game.** These are the tools and the settings of every person. The [models](../../../ArtSource/Characters/ShuangjinR2/README.md) are in the repository, finished or not, with the known faults of each.
 >
-> - **24 residents:** 9 pass every check and are accepted on their pictures (03 05 06 08 09 11 15 18 24). 07 10 13 20 need their last build. 04 21 23 need the full check. 01 02 12 14 16 17 19 22 still show a small fault, mostly one layer of cloth or old paint through another. No measured check finds that; only close pictures do.
+> - **24 residents:** 12 are accepted (01 03 05 06 08 09 11 12 15 18 20 24), 12 are unfinished (02 04 07 10 13 14 16 17 19 21 22 23). Except for 07, the settings of the unfinished ones are newer than their models. The [hand-off](../../../ArtSource/Characters/ShuangjinR2/HANDOFF.md) says what is left for each.
 > - **Hua Yan (25):** built and checked in Blender, her locked outfit unchanged. Not tested in Unreal.
-> - **Not done:** Unreal tests of the final builds, the independent review, the review records and the assembled delivery.
+> - **Not done:** Unreal tests of the final builds, independent reviews of the first nine, the review records and the assembled delivery.
 > - **Limits that wait for the owner.** The tools already use them, but they are not approved: hair roots up to 8 mm under the skin (standard: 1 mm), Hua Yan's locked costume without the stretch and sole limits, the hair shading, extra joints and 51 face shapes, legs that show in long strides, and the places in the walk named in `cast/09`, `cast/16` and `cast/24/seen.json`.
-> - **Not reproducible from here alone:** the bakes, hair solves and settled cloth live in `Saved/ShuangjinR2`. Several maps also carry small paint repairs that were set in after the bake; the tools for that are not here yet, so a plain bake brings the old paint back.
+> - **Not reproducible from here alone:** the bakes, hair solves and settled cloth live in `Saved/ShuangjinR2`. Several maps carry small paint repairs that are set in after the bake. A plain bake brings the old paint back, so run `setin_cure.py`, `setin_touch.py`, `setin_dye.py` and `setin_touch.py --edges` after it, in this order. The places stand in each `surface.json`.
 
 Brings the 24 residents and Hua Yan up to the [character model minimum](../../../docs/character-model-standard.md), including every [known limit](../../../docs/character-model-standard.md#known-limits-of-the-reference) it says a new candidate must fix. The [baseline](../../../docs/character-baseline.md) gives the order of work and the target frames. [Dark wuxia](../../../docs/decisions.md#character-direction) sets the look.
 

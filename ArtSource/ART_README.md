@@ -472,7 +472,7 @@ Four residents represent each of Shuangjin’s six districts. The local review i
 
 ## Shuangjin residents, second pass · Work in progress
 
-**Candidate under [ART-RULE-005](../docs/decisions.md#art-sourcing-rules). It does not replace the reference above.** On 27 December 2026 the owner asked for all 25 models to be added, finished and unfinished: 9 residents accepted by the team, 15 with [known faults](Characters/ShuangjinR2/README.md#state-of-every-person), and Hua Yan. No independent review, no Unreal test, not in the game.
+**Candidate under [ART-RULE-005](../docs/decisions.md#art-sourcing-rules). It does not replace the reference above.** On 27 December 2026 the owner asked for all 25 models to be added, finished and unfinished: 9 residents accepted by the team, 15 with [known faults](Characters/ShuangjinR2/README.md#state-of-every-person), and Hua Yan. A refinement of the 15 the same day brought eight new models: 01, 12 and 20 are accepted and passed two independent blind reviews each, as did 07 with one small point open. 02, 13, 16 and 19 are better but unfinished. No Unreal test, not in the game.
 
 | Record | Entry |
 |---|---|

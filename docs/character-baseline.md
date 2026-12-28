@@ -10,7 +10,7 @@ Use this file to see how far the cast is from *Phantom Blade Zero* (PBZ), what o
 
 ## Where we stand
 
-**Examined:** 03, 05, 06, 08, 09, 11, 15, 18 and 24 of the [second pass](../ArtSource/Characters/ShuangjinR2/README.md), the residents whose pictures were accepted by 27 December 2026. The other 15 are in the repository too and [listed with their open faults](../ArtSource/Characters/ShuangjinR2/README.md#state-of-every-person).
+**Examined:** 03, 05, 06, 08, 09, 11, 15, 18 and 24 of the [second pass](../ArtSource/Characters/ShuangjinR2/README.md), the residents whose pictures were accepted by 27 December 2026. The other 15 have been refined since. Three of them (01, 12, 20) passed two independent blind reviews each and are accepted, 12 are [listed with their open faults](../ArtSource/Characters/ShuangjinR2/README.md#state-of-every-person). The scores and measurements below still describe the first nine.
 
 ![The nine finished residents, front and back](../ArtSource/Characters/ShuangjinR2/previews/finished.webp)
 

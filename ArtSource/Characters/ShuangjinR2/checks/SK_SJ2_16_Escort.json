@@ -8,21 +8,17 @@
  "native": {
   "helpers": [
    "aux_scarf_knot_1_01",
-   "aux_scarf_knot_1_02",
-   "aux_scarf_knot_1_03",
-   "aux_mantle_a_01",
-   "aux_mantle_b_01",
-   "aux_mantle_c_01"
+   "aux_scarf_knot_1_02"
   ],
   "parts": {
    "Body": {
-    "vertices": 32447,
-    "triangles": 64011,
+    "vertices": 32984,
+    "triangles": 64932,
     "without_area": 0,
     "edges_over_two_faces": 0,
     "their_box": [],
-    "open_edges": 897,
-    "open_mm": 6785,
+    "open_edges": 1050,
+    "open_mm": 7812,
     "flat_uv": {
      "UVMap": 0,
      "Detail": 0
@@ -35,13 +31,13 @@
     "inside_out": 0
    },
    "Garments": {
-    "vertices": 31905,
-    "triangles": 62317,
+    "vertices": 50104,
+    "triangles": 98704,
     "without_area": 0,
     "edges_over_two_faces": 0,
     "their_box": [],
-    "open_edges": 1395,
-    "open_mm": 13543,
+    "open_edges": 1404,
+    "open_mm": 13775,
     "flat_uv": {
      "UVMap": 0,
      "Detail": 0
@@ -73,13 +69,13 @@
     "inside_out": 0
    },
    "Hair": {
-    "vertices": 32660,
-    "triangles": 33278,
+    "vertices": 36246,
+    "triangles": 36170,
     "without_area": 0,
     "edges_over_two_faces": 0,
     "their_box": [],
-    "open_edges": 29206,
-    "open_mm": 197457,
+    "open_edges": 32760,
+    "open_mm": 211912,
     "flat_uv": {
      "UVMap": 0
     },
@@ -148,18 +144,18 @@
   "fold_border": 0,
   "open_edges": {
    "Body": {
-    "edges": 897,
-    "mm": 6785,
+    "edges": 1050,
+    "mm": 7812,
     "intended": "skin that clothes cover is cut away"
    },
    "Garments": {
-    "edges": 1395,
-    "mm": 13543,
+    "edges": 1404,
+    "mm": 13775,
     "intended": "frays and single sheets of cloth, and trouser legs that end unseen under a skirt"
    },
    "Hair": {
-    "edges": 29206,
-    "mm": 197457,
+    "edges": 32760,
+    "mm": 211912,
     "intended": "hair cards"
    },
    "Eyes": {
@@ -179,21 +175,9 @@
    }
   },
   "open_body_edge": {
-   "in_view_mm": 5.5,
-   "from_any_direction_mm": 5.5,
-   "edges": [
-    {
-     "mm": 5.5,
-     "directions": 3,
-     "at": [
-      -0.134,
-      -0.145,
-      1.417
-     ],
-     "angle": 18,
-     "height": 9
-    }
-   ]
+   "in_view_mm": 0.0,
+   "from_any_direction_mm": 0.0,
+   "edges": []
   },
   "twists_without_skin": [],
   "sole_error_mm": [
@@ -210,7 +194,7 @@
    "highest": "Hair",
    "over_the_first_pass_mm": {
     "Body": -8.1,
-    "Garments": -258.8,
+    "Garments": -254.9,
     "Hair": -3.8
    }
   },
@@ -219,7 +203,7 @@
   "open_body_edge_walk": {
    "step_1": {
     "in_view_mm": 0.0,
-    "from_any_direction_mm": 63.6,
+    "from_any_direction_mm": 52.0,
     "edges": [
      {
       "mm": 15.3,
@@ -266,28 +250,6 @@
       "height": -8
      },
      {
-      "mm": 7.1,
-      "directions": 1,
-      "at": [
-       0.047,
-       -0.172,
-       1.322
-      ],
-      "angle": -54,
-      "height": 8
-     },
-     {
-      "mm": 4.5,
-      "directions": 1,
-      "at": [
-       0.047,
-       -0.173,
-       1.316
-      ],
-      "angle": -54,
-      "height": 26
-     },
-     {
       "mm": 1.0,
       "directions": 1,
       "at": [
@@ -301,20 +263,9 @@
     ]
    },
    "step_4": {
-    "in_view_mm": 5.7,
-    "from_any_direction_mm": 38.7,
+    "in_view_mm": 0.0,
+    "from_any_direction_mm": 33.0,
     "edges": [
-     {
-      "mm": 5.7,
-      "directions": 3,
-      "at": [
-       -0.058,
-       -0.139,
-       1.361
-      ],
-      "angle": 18,
-      "height": 9
-     },
      {
       "mm": 16.3,
       "directions": 1,
@@ -394,22 +345,22 @@
     "deepest_mm": 0.0
    },
    "stance": {
-    "stretched_percent": 0.012,
+    "stretched_percent": 0.013,
     "stretched_with_equipment_percent": 0.012,
-    "folded_percent": 0.051,
-    "abrupt_seam_mm": 24.1,
+    "folded_percent": 0.053,
+    "abrupt_seam_mm": 67.6,
     "stretched_by_part": {
      "Body": 0.001,
-     "Garments": 0.011,
+     "Garments": 0.012,
      "Equipment": 0.0
     },
     "abrupt_by_part": {
      "Body": 0.0,
-     "Garments": 24.1,
+     "Garments": 67.6,
      "Equipment": 0.0
     },
-    "through_percent": 0.371,
-    "deepest_mm": 49.3
+    "through_percent": 0.35,
+    "deepest_mm": 59.2
    },
    "walk": {
     "stretched_percent": 0.0,
@@ -426,8 +377,8 @@
      "Garments": 0.0,
      "Equipment": 0.0
     },
-    "through_percent": 0.093,
-    "deepest_mm": 290.3
+    "through_percent": 0.107,
+    "deepest_mm": 206.4
    },
    "stride_l": {
     "stretched_percent": 0.0,
@@ -445,12 +396,12 @@
      "Equipment": 0.0
     },
     "through_percent": 0.136,
-    "deepest_mm": 490.9
+    "deepest_mm": 396.5
    },
    "stride_r": {
     "stretched_percent": 0.0,
     "stretched_with_equipment_percent": 0.0,
-    "folded_percent": 0.0,
+    "folded_percent": 0.005,
     "abrupt_seam_mm": 0.0,
     "stretched_by_part": {
      "Body": 0.0,
@@ -462,98 +413,98 @@
      "Garments": 0.0,
      "Equipment": 0.0
     },
-    "through_percent": 0.407,
-    "deepest_mm": 450.9
+    "through_percent": 0.471,
+    "deepest_mm": 462.0
    },
    "reach": {
-    "stretched_percent": 0.127,
-    "stretched_with_equipment_percent": 0.123,
-    "folded_percent": 0.014,
-    "abrupt_seam_mm": 88.4,
+    "stretched_percent": 0.184,
+    "stretched_with_equipment_percent": 0.178,
+    "folded_percent": 0.144,
+    "abrupt_seam_mm": 63.9,
     "stretched_by_part": {
      "Body": 0.0,
-     "Garments": 0.127,
+     "Garments": 0.184,
      "Equipment": 0.0
     },
     "abrupt_by_part": {
      "Body": 0.0,
-     "Garments": 88.4,
+     "Garments": 63.9,
      "Equipment": 0.0
     },
-    "through_percent": 0.157,
-    "deepest_mm": 34.9
+    "through_percent": 0.143,
+    "deepest_mm": 33.8
    },
    "elbow": {
-    "stretched_percent": 0.006,
-    "stretched_with_equipment_percent": 0.006,
-    "folded_percent": 0.028,
-    "abrupt_seam_mm": 10.3,
+    "stretched_percent": 0.004,
+    "stretched_with_equipment_percent": 0.004,
+    "folded_percent": 0.049,
+    "abrupt_seam_mm": 6.9,
     "stretched_by_part": {
      "Body": 0.0,
-     "Garments": 0.006,
+     "Garments": 0.004,
      "Equipment": 0.0
     },
     "abrupt_by_part": {
      "Body": 0.0,
-     "Garments": 10.3,
+     "Garments": 6.9,
      "Equipment": 0.0
     },
-    "through_percent": 0.057,
-    "deepest_mm": 41.2
+    "through_percent": 0.136,
+    "deepest_mm": 48.9
    },
    "crouch": {
-    "stretched_percent": 0.126,
-    "stretched_with_equipment_percent": 0.122,
-    "folded_percent": 0.139,
-    "abrupt_seam_mm": 44.8,
+    "stretched_percent": 0.11,
+    "stretched_with_equipment_percent": 0.106,
+    "folded_percent": 0.242,
+    "abrupt_seam_mm": 15.8,
     "stretched_by_part": {
      "Body": 0.0,
-     "Garments": 0.126,
+     "Garments": 0.11,
      "Equipment": 0.0
     },
     "abrupt_by_part": {
      "Body": 0.0,
-     "Garments": 44.8,
+     "Garments": 15.8,
      "Equipment": 0.0
     },
-    "through_percent": 0.864,
-    "deepest_mm": 80.8
+    "through_percent": 0.85,
+    "deepest_mm": 55.5
    },
    "twist": {
-    "stretched_percent": 0.011,
-    "stretched_with_equipment_percent": 0.011,
-    "folded_percent": 0.057,
-    "abrupt_seam_mm": 0.0,
+    "stretched_percent": 0.103,
+    "stretched_with_equipment_percent": 0.1,
+    "folded_percent": 0.089,
+    "abrupt_seam_mm": 38.7,
     "stretched_by_part": {
-     "Body": 0.009,
-     "Garments": 0.002,
+     "Body": 0.012,
+     "Garments": 0.091,
      "Equipment": 0.0
     },
     "abrupt_by_part": {
      "Body": 0.0,
-     "Garments": 0.0,
+     "Garments": 38.7,
      "Equipment": 0.0
     },
-    "through_percent": 0.643,
-    "deepest_mm": 51.1
+    "through_percent": 0.4,
+    "deepest_mm": 43.3
    },
    "overhead": {
-    "stretched_percent": 1.154,
-    "stretched_with_equipment_percent": 1.121,
-    "folded_percent": 0.152,
-    "abrupt_seam_mm": 138.6,
+    "stretched_percent": 2.652,
+    "stretched_with_equipment_percent": 2.577,
+    "folded_percent": 0.224,
+    "abrupt_seam_mm": 164.7,
     "stretched_by_part": {
      "Body": 0.0,
-     "Garments": 1.154,
+     "Garments": 2.652,
      "Equipment": 0.0
     },
     "abrupt_by_part": {
      "Body": 0.0,
-     "Garments": 138.6,
+     "Garments": 164.7,
      "Equipment": 0.0
     },
-    "through_percent": 0.186,
-    "deepest_mm": 33.6
+    "through_percent": 0.336,
+    "deepest_mm": 44.6
    },
    "flexed": {
     "stretched_percent": 0.0,
@@ -574,82 +525,28 @@
     "deepest_mm": 0.0
    },
    "step_1": {
-    "stretched_percent": 0.035,
-    "stretched_with_equipment_percent": 0.034,
-    "folded_percent": 0.057,
-    "abrupt_seam_mm": 160.3,
+    "stretched_percent": 0.014,
+    "stretched_with_equipment_percent": 0.013,
+    "folded_percent": 0.055,
+    "abrupt_seam_mm": 41.3,
     "stretched_by_part": {
-     "Body": 0.003,
-     "Garments": 0.033,
+     "Body": 0.002,
+     "Garments": 0.011,
      "Equipment": 0.0
     },
     "abrupt_by_part": {
      "Body": 0.0,
-     "Garments": 160.3,
+     "Garments": 41.3,
      "Equipment": 0.0
     },
-    "through_percent": 0.386,
-    "deepest_mm": 160.6
+    "through_percent": 0.393,
+    "deepest_mm": 169.3
    },
    "step_2": {
-    "stretched_percent": 0.016,
-    "stretched_with_equipment_percent": 0.015,
-    "folded_percent": 0.079,
-    "abrupt_seam_mm": 163.3,
-    "stretched_by_part": {
-     "Body": 0.001,
-     "Garments": 0.014,
-     "Equipment": 0.0
-    },
-    "abrupt_by_part": {
-     "Body": 0.0,
-     "Garments": 163.3,
-     "Equipment": 0.0
-    },
-    "through_percent": 0.364,
-    "deepest_mm": 89.0
-   },
-   "step_3": {
-    "stretched_percent": 0.025,
-    "stretched_with_equipment_percent": 0.024,
-    "folded_percent": 0.052,
-    "abrupt_seam_mm": 147.0,
-    "stretched_by_part": {
-     "Body": 0.001,
-     "Garments": 0.023,
-     "Equipment": 0.0
-    },
-    "abrupt_by_part": {
-     "Body": 0.0,
-     "Garments": 147.0,
-     "Equipment": 0.0
-    },
-    "through_percent": 0.721,
-    "deepest_mm": 172.1
-   },
-   "step_4": {
-    "stretched_percent": 0.025,
-    "stretched_with_equipment_percent": 0.024,
-    "folded_percent": 0.042,
-    "abrupt_seam_mm": 147.0,
-    "stretched_by_part": {
-     "Body": 0.001,
-     "Garments": 0.023,
-     "Equipment": 0.0
-    },
-    "abrupt_by_part": {
-     "Body": 0.0,
-     "Garments": 147.0,
-     "Equipment": 0.0
-    },
-    "through_percent": 0.771,
-    "deepest_mm": 310.0
-   },
-   "step_5": {
-    "stretched_percent": 0.012,
+    "stretched_percent": 0.011,
     "stretched_with_equipment_percent": 0.011,
-    "folded_percent": 0.076,
-    "abrupt_seam_mm": 147.0,
+    "folded_percent": 0.055,
+    "abrupt_seam_mm": 53.1,
     "stretched_by_part": {
      "Body": 0.001,
      "Garments": 0.01,
@@ -657,38 +554,92 @@
     },
     "abrupt_by_part": {
      "Body": 0.0,
-     "Garments": 147.0,
+     "Garments": 53.1,
      "Equipment": 0.0
     },
-    "through_percent": 0.714,
-    "deepest_mm": 208.9
+    "through_percent": 0.379,
+    "deepest_mm": 71.2
    },
-   "step_6": {
-    "stretched_percent": 0.029,
-    "stretched_with_equipment_percent": 0.028,
-    "folded_percent": 0.066,
-    "abrupt_seam_mm": 163.3,
+   "step_3": {
+    "stretched_percent": 0.013,
+    "stretched_with_equipment_percent": 0.013,
+    "folded_percent": 0.062,
+    "abrupt_seam_mm": 67.6,
     "stretched_by_part": {
-     "Body": 0.002,
-     "Garments": 0.027,
+     "Body": 0.001,
+     "Garments": 0.012,
      "Equipment": 0.0
     },
     "abrupt_by_part": {
      "Body": 0.0,
-     "Garments": 163.3,
+     "Garments": 67.6,
      "Equipment": 0.0
     },
-    "through_percent": 0.421,
-    "deepest_mm": 56.9
+    "through_percent": 0.7,
+    "deepest_mm": 167.1
+   },
+   "step_4": {
+    "stretched_percent": 0.014,
+    "stretched_with_equipment_percent": 0.014,
+    "folded_percent": 0.059,
+    "abrupt_seam_mm": 67.6,
+    "stretched_by_part": {
+     "Body": 0.001,
+     "Garments": 0.014,
+     "Equipment": 0.0
+    },
+    "abrupt_by_part": {
+     "Body": 0.0,
+     "Garments": 67.6,
+     "Equipment": 0.0
+    },
+    "through_percent": 0.736,
+    "deepest_mm": 321.9
+   },
+   "step_5": {
+    "stretched_percent": 0.013,
+    "stretched_with_equipment_percent": 0.012,
+    "folded_percent": 0.055,
+    "abrupt_seam_mm": 67.6,
+    "stretched_by_part": {
+     "Body": 0.001,
+     "Garments": 0.012,
+     "Equipment": 0.0
+    },
+    "abrupt_by_part": {
+     "Body": 0.0,
+     "Garments": 67.6,
+     "Equipment": 0.0
+    },
+    "through_percent": 0.686,
+    "deepest_mm": 222.9
+   },
+   "step_6": {
+    "stretched_percent": 0.011,
+    "stretched_with_equipment_percent": 0.011,
+    "folded_percent": 0.06,
+    "abrupt_seam_mm": 53.1,
+    "stretched_by_part": {
+     "Body": 0.002,
+     "Garments": 0.01,
+     "Equipment": 0.0
+    },
+    "abrupt_by_part": {
+     "Body": 0.0,
+     "Garments": 53.1,
+     "Equipment": 0.0
+    },
+    "through_percent": 0.4,
+    "deepest_mm": 58.7
    },
    "raised": {
-    "stretched_percent": 0.066,
-    "stretched_with_equipment_percent": 0.065,
-    "folded_percent": 0.001,
+    "stretched_percent": 0.059,
+    "stretched_with_equipment_percent": 0.057,
+    "folded_percent": 0.047,
     "abrupt_seam_mm": 0.0,
     "stretched_by_part": {
      "Body": 0.0,
-     "Garments": 0.066,
+     "Garments": 0.059,
      "Equipment": 0.0
     },
     "abrupt_by_part": {
@@ -696,19 +647,19 @@
      "Garments": 0.0,
      "Equipment": 0.0
     },
-    "through_percent": 0.071,
-    "deepest_mm": 20.7
+    "through_percent": 0.093,
+    "deepest_mm": 24.9
    }
   },
   "gear": {
    "comes_apart": {
-    "contacts": 116,
+    "contacts": 124,
     "mm": 0.0,
     "pose": "raised",
     "at": [
      0.11,
-     -0.16,
-     1.01
+     -0.17,
+     1.0
     ],
     "parted": []
    },
@@ -735,7 +686,7 @@
      "test_mm": 0.0,
      "test": "",
      "at": [
-      0.12,
+      0.13,
       -0.14,
       0.95
      ]
@@ -788,8 +739,21 @@
      "test": "",
      "at": [
       0.12,
+      -0.14,
+      0.94
+     ]
+    },
+    {
+     "cord": "Front sword strap hitch",
+     "gear": "back/Scabbard ridge",
+     "walk_mm": 0.0,
+     "walk": "",
+     "test_mm": 0.0,
+     "test": "",
+     "at": [
+      0.12,
       -0.13,
-      0.95
+      0.94
      ]
     },
     {
@@ -813,7 +777,7 @@
      "test_mm": 0.0,
      "test": "",
      "at": [
-      0.11,
+      0.12,
       -0.15,
       0.97
      ]
@@ -827,7 +791,7 @@
      "test": "",
      "at": [
       0.11,
-      -0.15,
+      -0.16,
       0.98
      ]
     },
@@ -841,7 +805,7 @@
      "at": [
       0.12,
       -0.14,
-      0.96
+      0.95
      ]
     },
     {
@@ -853,7 +817,7 @@
      "test": "",
      "at": [
       0.12,
-      -0.15,
+      -0.14,
       0.96
      ]
     },
@@ -866,7 +830,7 @@
      "test": "",
      "at": [
       0.13,
-      -0.14,
+      -0.13,
       0.94
      ]
     },
@@ -985,14 +949,14 @@
     "walk_mm": {
      "elbow": 0.0,
      "forearm": 0.0,
-     "hand": 0.0
+     "hand": 3.0
     },
-    "gear_mm_with_walk": -48.0
+    "gear_mm_with_walk": -106.2
    },
    "r": {
     "elbow": {
      "percent": 0.0,
-     "mm": 0.0,
+     "mm": 2.6,
      "in": ""
     },
     "forearm": {
@@ -1005,28 +969,28 @@
      "mm": 0.0,
      "in": ""
     },
-    "gear_mm": -385.3,
+    "gear_mm": -374.0,
     "walk_mm": {
-     "elbow": 0.0,
+     "elbow": 4.5,
      "forearm": 0.0,
-     "hand": 1.8
+     "hand": 0.0
     },
-    "gear_mm_with_walk": -373.3
+    "gear_mm_with_walk": -367.5
    }
   },
   "hands": {
    "l": {
     "grip": "rests",
     "gap_mm": {
-     "thumb": 2.63,
-     "index": 0.2,
+     "thumb": 0.22,
+     "index": 9.09,
      "middle": 0.22,
      "ring": 0.21,
      "pinky": 16.3,
      "palm": -3.74
     },
     "deepest_mm": 3.74,
-    "touching_points": 259,
+    "touching_points": 246,
     "inside_clothing_mm": 0.0,
     "points_inside_clothing": 0
    },
@@ -1038,19 +1002,19 @@
   "clips": {
    "Idle": {
     "frames": 121,
-    "most_stretched_percent": 0.016,
+    "most_stretched_percent": 0.013,
     "lowest_foot_mm": 0.0,
     "loop_gap_mm": 0.0
    },
    "Raise": {
     "frames": 76,
-    "most_stretched_percent": 0.076,
+    "most_stretched_percent": 0.185,
     "lowest_foot_mm": 0.0,
     "loop_gap_mm": 0.0
    },
    "Walk": {
     "frames": 35,
-    "most_stretched_percent": 0.043,
+    "most_stretched_percent": 0.014,
     "lowest_foot_mm": -0.6,
     "loop_gap_mm": 0.0
    }
@@ -1239,7 +1203,7 @@
     "wrist_difference_mm": 0.005,
     "ankle_difference_mm": 0.032,
     "stretched_percent": 0.001,
-    "abrupt_seam_mm": 0.0,
+    "abrupt_seam_mm": 6.9,
     "passed": true
    }
   },
@@ -1266,9 +1230,9 @@
   "file": "SK_SJ2_16_Escort.glb",
   "errors": [],
   "warnings": [],
-  "joints": 95,
-  "vertices": 120227,
-  "triangles": 174030,
+  "joints": 91,
+  "vertices": 143900,
+  "triangles": 214230,
   "materials": [
    "M_SJ2_Escort",
    "M_SJ2_Escort_Face",
@@ -1441,13 +1405,13 @@
     1024
    ]
   },
-  "megabytes": 130.7
+  "megabytes": 134.3
  },
  "glb": {
-  "joints": 95,
+  "joints": 91,
   "parts": {
    "Body": {
-    "triangles": 64011,
+    "triangles": 64932,
     "weight_error": 0.0,
     "bounds_error_mm": 0.0011,
     "shapes": 51
@@ -1465,15 +1429,15 @@
     "shapes": 23
    },
    "Garments": {
-    "triangles": 62317,
+    "triangles": 98704,
     "weight_error": 0.0,
-    "bounds_error_mm": 0.0007,
+    "bounds_error_mm": 0.0009,
     "shapes": 0
    },
    "Hair": {
-    "triangles": 33278,
+    "triangles": 36170,
     "weight_error": 0.0,
-    "bounds_error_mm": 0.0003,
+    "bounds_error_mm": 0.0004,
     "shapes": 26
    },
    "Lashes": {
@@ -1485,21 +1449,21 @@
    "Mouth": {
     "triangles": 4620,
     "weight_error": 0.0,
-    "bounds_error_mm": 0.0002,
+    "bounds_error_mm": 0.0003,
     "shapes": 34
    }
   }
  },
  "fbx": {
-  "joints": 95,
+  "joints": 91,
   "parts": {
    "Body": {
-    "triangles": 64011,
+    "triangles": 64932,
     "weight_error": 0.0,
-    "bounds_error_mm": 0.0002,
+    "bounds_error_mm": 0.0003,
     "shapes": 51,
     "turned_normals": {
-     "corners_percent": 0.038,
+     "corners_percent": 0.037,
      "area_percent": 0.0001,
      "spot_cm2": 0.001,
      "spot_at": [
@@ -1507,7 +1471,7 @@
       -0.069,
       1.612
      ],
-     "spot_degrees": 40.5
+     "spot_degrees": 25.4
     }
    },
    "Equipment": {
@@ -1541,9 +1505,9 @@
     }
    },
    "Garments": {
-    "triangles": 62317,
+    "triangles": 98704,
     "weight_error": 0.0,
-    "bounds_error_mm": 0.0003,
+    "bounds_error_mm": 0.0005,
     "shapes": 0,
     "turned_normals": {
      "corners_percent": 0.0,
@@ -1554,9 +1518,9 @@
     }
    },
    "Hair": {
-    "triangles": 33278,
+    "triangles": 36170,
     "weight_error": 0.0,
-    "bounds_error_mm": 0.0003,
+    "bounds_error_mm": 0.0004,
     "shapes": 26,
     "turned_normals": {
      "corners_percent": 0.0,
@@ -1598,7 +1562,7 @@
   "LOD1": {
    "parts": {
     "Body": {
-     "triangles": 29440,
+     "triangles": 29862,
      "without_area": 0
     },
     "Equipment": {
@@ -1610,11 +1574,11 @@
      "without_area": 0
     },
     "Garments": {
-     "triangles": 28792,
+     "triangles": 45485,
      "without_area": 0
     },
     "Hair": {
-     "triangles": 9494,
+     "triangles": 10224,
      "without_area": 0
     },
     "Lashes": {
@@ -1627,58 +1591,58 @@
     }
    },
    "fold_border": 0,
-   "triangles": 76418,
+   "triangles": 94263,
    "body_bounds_change_mm": 0.0,
    "poses": {
     "rest": {
-     "bounds_change_mm": 4.2,
-     "outline_change_mm": 1.73,
+     "bounds_change_mm": 3.94,
+     "outline_change_mm": 1.72,
      "surface_distance_mm": {
-      "50": 0.1,
-      "95": 1.42,
-      "99": 1.84
+      "50": 0.09,
+      "95": 1.52,
+      "99": 1.93
      },
      "stretched_percent": 0.0
     },
     "stance": {
-     "bounds_change_mm": 4.17,
-     "outline_change_mm": 1.79,
+     "bounds_change_mm": 3.89,
+     "outline_change_mm": 2.35,
      "surface_distance_mm": {
-      "50": 0.11,
-      "95": 1.46,
-      "99": 2.0
+      "50": 0.1,
+      "95": 1.55,
+      "99": 2.08
      },
-     "stretched_percent": 0.199
+     "stretched_percent": 0.187
     },
     "stride_l": {
-     "bounds_change_mm": 4.2,
-     "outline_change_mm": 1.73,
+     "bounds_change_mm": 3.94,
+     "outline_change_mm": 1.72,
      "surface_distance_mm": {
-      "50": 0.11,
-      "95": 1.46,
-      "99": 2.17
-     },
-     "stretched_percent": 0.104
-    },
-    "stride_r": {
-     "bounds_change_mm": 4.2,
-     "outline_change_mm": 1.73,
-     "surface_distance_mm": {
-      "50": 0.11,
-      "95": 1.46,
+      "50": 0.1,
+      "95": 1.54,
       "99": 2.16
      },
-     "stretched_percent": 0.104
+     "stretched_percent": 0.131
+    },
+    "stride_r": {
+     "bounds_change_mm": 3.94,
+     "outline_change_mm": 1.72,
+     "surface_distance_mm": {
+      "50": 0.1,
+      "95": 1.54,
+      "99": 2.12
+     },
+     "stretched_percent": 0.131
     },
     "crouch": {
-     "bounds_change_mm": 4.56,
-     "outline_change_mm": 1.66,
+     "bounds_change_mm": 5.01,
+     "outline_change_mm": 2.39,
      "surface_distance_mm": {
-      "50": 0.12,
-      "95": 1.53,
-      "99": 3.44
+      "50": 0.11,
+      "95": 1.6,
+      "99": 2.59
      },
-     "stretched_percent": 0.065
+     "stretched_percent": 0.225
     }
    },
    "flying_hairs": "left out by layer",
@@ -1709,12 +1673,12 @@
     "blink": 0.0
    },
    "eyes_open_percent": 0.2,
-   "outline_mm": 1.79
+   "outline_mm": 2.39
   },
   "LOD2": {
    "parts": {
     "Body": {
-     "triangles": 9275,
+     "triangles": 9409,
      "without_area": 0
     },
     "Equipment": {
@@ -1726,67 +1690,67 @@
      "without_area": 0
     },
     "Garments": {
-     "triangles": 11424,
+     "triangles": 17958,
      "without_area": 0
     },
     "Hair": {
-     "triangles": 1780,
+     "triangles": 1702,
      "without_area": 0
     }
    },
    "fold_border": 0,
-   "triangles": 26071,
+   "triangles": 32661,
    "body_bounds_change_mm": 0.0,
    "poses": {
     "rest": {
-     "bounds_change_mm": 4.09,
-     "outline_change_mm": 3.3,
+     "bounds_change_mm": 3.79,
+     "outline_change_mm": 2.92,
      "surface_distance_mm": {
-      "50": 0.51,
-      "95": 2.95,
-      "99": 3.96
+      "50": 0.48,
+      "95": 3.15,
+      "99": 4.13
      },
      "stretched_percent": 0.0
     },
     "stance": {
-     "bounds_change_mm": 4.15,
-     "outline_change_mm": 3.72,
+     "bounds_change_mm": 3.74,
+     "outline_change_mm": 3.73,
      "surface_distance_mm": {
-      "50": 0.53,
-      "95": 2.9,
-      "99": 3.99
+      "50": 0.51,
+      "95": 3.1,
+      "99": 4.09
      },
-     "stretched_percent": 0.404
+     "stretched_percent": 0.312
     },
     "stride_l": {
-     "bounds_change_mm": 4.09,
-     "outline_change_mm": 3.3,
+     "bounds_change_mm": 3.79,
+     "outline_change_mm": 2.92,
      "surface_distance_mm": {
-      "50": 0.55,
-      "95": 3.03,
-      "99": 4.38
+      "50": 0.52,
+      "95": 3.15,
+      "99": 4.29
      },
-     "stretched_percent": 0.697
+     "stretched_percent": 0.264
     },
     "stride_r": {
-     "bounds_change_mm": 4.09,
-     "outline_change_mm": 3.3,
+     "bounds_change_mm": 3.79,
+     "outline_change_mm": 2.92,
      "surface_distance_mm": {
-      "50": 0.55,
-      "95": 3.02,
-      "99": 4.24
+      "50": 0.52,
+      "95": 3.15,
+      "99": 4.25
      },
-     "stretched_percent": 0.715
+     "stretched_percent": 0.248
     },
     "crouch": {
-     "bounds_change_mm": 5.1,
-     "outline_change_mm": 3.76,
+     "bounds_change_mm": 5.44,
+     "outline_change_mm": 3.79,
      "surface_distance_mm": {
       "50": 0.56,
-      "95": 3.23,
-      "99": 7.39
+      "95": 3.2,
+      "99": 5.89
      },
-     "stretched_percent": 0.236
+     "stretched_percent": 0.271
     }
    },
    "flying_hairs": "left out by layer",
@@ -1812,7 +1776,7 @@
     "rest": 0.39999999999997726
    },
    "eyes_open_percent": 0.3,
-   "outline_mm": 3.76
+   "outline_mm": 3.79
   }
  },
  "clip_files": {
@@ -1830,11 +1794,11 @@
   }
  },
  "sha256": {
-  "Saved/ShuangjinR2/rig/try/16/art/rig/SK_SJ2_16_Escort.blend": "b1c2da265b4a79d07998960a78854c170f058135e2ff6fb727c72b0d4a24bd97",
-  "Saved/ShuangjinR2/rig/try/16/staging/GLB/SK_SJ2_16_Escort.glb": "a7d3393a8f991df2dd4da24a289f91cb06652a78ef41dc7319eeb2ea69914512",
-  "Saved/ShuangjinR2/rig/try/16/staging/FBX/SK_SJ2_16_Escort.fbx": "784e56402873cad7b4496fa7d8fd11bba8713ea3cf91588f2f76bb44eae26c31",
-  "Saved/ShuangjinR2/rig/try/16/staging/LOD1/SK_SJ2_16_Escort.fbx": "41b0bc8b7f2ef8e868040372cf7a3d4975e9e5fe3949e1717a1f2f9c2fa7ac85",
-  "Saved/ShuangjinR2/rig/try/16/staging/LOD2/SK_SJ2_16_Escort.fbx": "d81f978efdd4f811b28b079bd0171e64422868309a079b722616bf1ef4b042fb"
+  "Saved/ShuangjinR2/rig/try/16/art/rig/SK_SJ2_16_Escort.blend": "f9f3bee4806adda257b89e0da75b9d71f98b3a9ac61d146aea05644e46ef7ebb",
+  "Saved/ShuangjinR2/rig/try/16/staging/GLB/SK_SJ2_16_Escort.glb": "23ee13e2de59a0cccaea260730783755b3349e4557ff51bee2ba9acc48f28da9",
+  "Saved/ShuangjinR2/rig/try/16/staging/FBX/SK_SJ2_16_Escort.fbx": "9e5cca7051fb0e1843260b01695ba78b98d751f96b9fb374e638c89063ee8327",
+  "Saved/ShuangjinR2/rig/try/16/staging/LOD1/SK_SJ2_16_Escort.fbx": "4061f6ce814e26a3fe0ebfa3c4d3ba31390208214aa0a74afb8ba14bc2ea4d8f",
+  "Saved/ShuangjinR2/rig/try/16/staging/LOD2/SK_SJ2_16_Escort.fbx": "b4403b2102d50f98ccc7869fa59abb76c136a96b3374dc0c04fe69594b09c794"
  },
  "limits": {
   "one Blender version from the clothes to the checks": {
@@ -2060,7 +2024,7 @@
    "from": "standard"
   },
   "Body: open cut in view, mm": {
-   "value": 5.5,
+   "value": 0.0,
    "limit": 25.0,
    "ok": true,
    "from": "team"
@@ -2160,25 +2124,25 @@
    "from": "team"
   },
   "arm l: hand in the trunk or its clothes in the walk, mm": {
-   "value": 0.0,
+   "value": 3.0,
    "limit": 25.0,
    "ok": true,
    "from": "team"
   },
   "arm l: gear of the body in the sleeve, stance and walk, mm": {
-   "value": -48.0,
+   "value": -106.2,
    "limit": 3.0,
    "ok": true,
    "from": "team"
   },
   "arm r: elbow in the trunk or its clothes, mm": {
-   "value": 0.0,
+   "value": 2.6,
    "limit": 20.0,
    "ok": true,
    "from": "team"
   },
   "arm r: elbow in the trunk or its clothes in the walk, mm": {
-   "value": 0.0,
+   "value": 4.5,
    "limit": 25.0,
    "ok": true,
    "from": "team"
@@ -2202,13 +2166,13 @@
    "from": "team"
   },
   "arm r: hand in the trunk or its clothes in the walk, mm": {
-   "value": 1.8,
+   "value": 0.0,
    "limit": 25.0,
    "ok": true,
    "from": "team"
   },
   "arm r: gear of the body in the sleeve, stance and walk, mm": {
-   "value": -373.3,
+   "value": -367.5,
    "limit": 3.0,
    "ok": true,
    "from": "team"
@@ -2238,25 +2202,25 @@
    "from": "team"
   },
   "stance: stretched, %": {
-   "value": 0.012,
+   "value": 0.013,
    "limit": 0.2,
    "ok": true,
    "from": "standard"
   },
   "stance: folded, %": {
-   "value": 0.051,
+   "value": 0.053,
    "limit": 1.0,
    "ok": true,
    "from": "team"
   },
   "stance: through a layer, %": {
-   "value": 0.371,
+   "value": 0.35,
    "limit": 1.5,
    "ok": true,
    "from": "team"
   },
   "stance: abrupt seam, mm": {
-   "value": 24.1,
+   "value": 67.6,
    "limit": 180.0,
    "ok": true,
    "from": "team"
@@ -2274,7 +2238,7 @@
    "from": "team"
   },
   "walk: through a layer, %": {
-   "value": 0.093,
+   "value": 0.107,
    "limit": 1.5,
    "ok": true,
    "from": "team"
@@ -2316,13 +2280,13 @@
    "from": "standard"
   },
   "stride_r: folded, %": {
-   "value": 0.0,
+   "value": 0.005,
    "limit": 2.5,
    "ok": true,
    "from": "team"
   },
   "stride_r: through a layer, %": {
-   "value": 0.407,
+   "value": 0.471,
    "limit": 2.5,
    "ok": true,
    "from": "team"
@@ -2334,97 +2298,97 @@
    "from": "team"
   },
   "reach: stretched, %": {
-   "value": 0.127,
+   "value": 0.184,
    "limit": 0.2,
    "ok": true,
    "from": "standard"
   },
   "reach: folded, %": {
-   "value": 0.014,
+   "value": 0.144,
    "limit": 1.0,
    "ok": true,
    "from": "team"
   },
   "reach: through a layer, %": {
-   "value": 0.157,
+   "value": 0.143,
    "limit": 1.5,
    "ok": true,
    "from": "team"
   },
   "reach: abrupt seam, mm": {
-   "value": 88.4,
+   "value": 63.9,
    "limit": 180.0,
    "ok": true,
    "from": "team"
   },
   "elbow: stretched, %": {
-   "value": 0.006,
+   "value": 0.004,
    "limit": 0.2,
    "ok": true,
    "from": "standard"
   },
   "elbow: folded, %": {
-   "value": 0.028,
+   "value": 0.049,
    "limit": 1.0,
    "ok": true,
    "from": "team"
   },
   "elbow: through a layer, %": {
-   "value": 0.057,
+   "value": 0.136,
    "limit": 1.5,
    "ok": true,
    "from": "team"
   },
   "elbow: abrupt seam, mm": {
-   "value": 10.3,
+   "value": 6.9,
    "limit": 180.0,
    "ok": true,
    "from": "team"
   },
   "crouch: stretched, %": {
-   "value": 0.126,
+   "value": 0.11,
    "limit": 0.2,
    "ok": true,
    "from": "standard"
   },
   "crouch: folded, %": {
-   "value": 0.139,
+   "value": 0.242,
    "limit": 2.5,
    "ok": true,
    "from": "team"
   },
   "crouch: through a layer, %": {
-   "value": 0.864,
+   "value": 0.85,
    "limit": 2.5,
    "ok": true,
    "from": "team"
   },
   "crouch: abrupt seam, mm": {
-   "value": 44.8,
+   "value": 15.8,
    "limit": 180.0,
    "ok": true,
    "from": "team"
   },
   "twist: stretched, %": {
-   "value": 0.011,
+   "value": 0.103,
    "limit": 0.2,
    "ok": true,
    "from": "standard"
   },
   "twist: folded, %": {
-   "value": 0.057,
+   "value": 0.089,
    "limit": 1.0,
    "ok": true,
    "from": "team"
   },
   "twist: through a layer, %": {
-   "value": 0.643,
+   "value": 0.4,
    "limit": 1.5,
    "ok": true,
    "from": "team"
   },
   "twist: abrupt seam, mm": {
-   "value": 0.0,
+   "value": 38.7,
    "limit": 180.0,
    "ok": true,
    "from": "team"
@@ -2454,163 +2418,163 @@
    "from": "team"
   },
   "step_1: stretched, %": {
-   "value": 0.035,
+   "value": 0.014,
    "limit": 0.2,
    "ok": true,
    "from": "standard"
   },
   "step_1: folded, %": {
-   "value": 0.057,
+   "value": 0.055,
    "limit": 1.0,
    "ok": true,
    "from": "team"
   },
   "step_1: through a layer, %": {
-   "value": 0.386,
+   "value": 0.393,
    "limit": 1.5,
    "ok": true,
    "from": "team"
   },
   "step_1: abrupt seam, mm": {
-   "value": 160.3,
+   "value": 41.3,
    "limit": 180.0,
    "ok": true,
    "from": "team"
   },
   "step_2: stretched, %": {
-   "value": 0.016,
+   "value": 0.011,
    "limit": 0.2,
    "ok": true,
    "from": "standard"
   },
   "step_2: folded, %": {
-   "value": 0.079,
+   "value": 0.055,
    "limit": 1.0,
    "ok": true,
    "from": "team"
   },
   "step_2: through a layer, %": {
-   "value": 0.364,
+   "value": 0.379,
    "limit": 1.5,
    "ok": true,
    "from": "team"
   },
   "step_2: abrupt seam, mm": {
-   "value": 163.3,
+   "value": 53.1,
    "limit": 180.0,
    "ok": true,
    "from": "team"
   },
   "step_3: stretched, %": {
-   "value": 0.025,
+   "value": 0.013,
    "limit": 0.2,
    "ok": true,
    "from": "standard"
   },
   "step_3: folded, %": {
-   "value": 0.052,
+   "value": 0.062,
    "limit": 1.0,
    "ok": true,
    "from": "team"
   },
   "step_3: through a layer, %": {
-   "value": 0.721,
+   "value": 0.7,
    "limit": 1.5,
    "ok": true,
    "from": "team"
   },
   "step_3: abrupt seam, mm": {
-   "value": 147.0,
+   "value": 67.6,
    "limit": 180.0,
    "ok": true,
    "from": "team"
   },
   "step_4: stretched, %": {
-   "value": 0.025,
+   "value": 0.014,
    "limit": 0.2,
    "ok": true,
    "from": "standard"
   },
   "step_4: folded, %": {
-   "value": 0.042,
+   "value": 0.059,
    "limit": 1.0,
    "ok": true,
    "from": "team"
   },
   "step_4: through a layer, %": {
-   "value": 0.771,
+   "value": 0.736,
    "limit": 1.5,
    "ok": true,
    "from": "team"
   },
   "step_4: abrupt seam, mm": {
-   "value": 147.0,
+   "value": 67.6,
    "limit": 180.0,
    "ok": true,
    "from": "team"
   },
   "step_5: stretched, %": {
-   "value": 0.012,
+   "value": 0.013,
    "limit": 0.2,
    "ok": true,
    "from": "standard"
   },
   "step_5: folded, %": {
-   "value": 0.076,
+   "value": 0.055,
    "limit": 1.0,
    "ok": true,
    "from": "team"
   },
   "step_5: through a layer, %": {
-   "value": 0.714,
+   "value": 0.686,
    "limit": 1.5,
    "ok": true,
    "from": "team"
   },
   "step_5: abrupt seam, mm": {
-   "value": 147.0,
+   "value": 67.6,
    "limit": 180.0,
    "ok": true,
    "from": "team"
   },
   "step_6: stretched, %": {
-   "value": 0.029,
+   "value": 0.011,
    "limit": 0.2,
    "ok": true,
    "from": "standard"
   },
   "step_6: folded, %": {
-   "value": 0.066,
+   "value": 0.06,
    "limit": 1.0,
    "ok": true,
    "from": "team"
   },
   "step_6: through a layer, %": {
-   "value": 0.421,
+   "value": 0.4,
    "limit": 1.5,
    "ok": true,
    "from": "team"
   },
   "step_6: abrupt seam, mm": {
-   "value": 163.3,
+   "value": 53.1,
    "limit": 180.0,
    "ok": true,
    "from": "team"
   },
   "raised: stretched, %": {
-   "value": 0.066,
+   "value": 0.059,
    "limit": 0.2,
    "ok": true,
    "from": "standard"
   },
   "raised: folded, %": {
-   "value": 0.001,
+   "value": 0.047,
    "limit": 1.0,
    "ok": true,
    "from": "team"
   },
   "raised: through a layer, %": {
-   "value": 0.071,
+   "value": 0.093,
    "limit": 1.5,
    "ok": true,
    "from": "team"
@@ -2622,14 +2586,14 @@
    "from": "team"
   },
   "hand l: thumb inside a finger, mm": {
-   "value": 1.61,
+   "value": 0.87,
    "limit": 3.0,
    "ok": true,
    "from": "team"
   },
   "hand l: thumb and two fingers rest on the clothes": {
-   "ok": false,
-   "detail": "{'thumb': 2.63, 'index': 0.2, 'middle': 0.22, 'ring': 0.21, 'pinky': 16.3, 'palm': -3.74}"
+   "ok": true,
+   "detail": "{'thumb': 0.22, 'index': 9.09, 'middle': 0.22, 'ring': 0.21, 'pinky': 16.3, 'palm': -3.74}"
   },
   "hand l: finger points more than 2 mm inside clothing": {
    "value": 0,
@@ -2650,7 +2614,7 @@
    "from": "team"
   },
   "clip Idle: stretched, %": {
-   "value": 0.016,
+   "value": 0.013,
    "limit": 0.2,
    "ok": true,
    "from": "standard"
@@ -2668,7 +2632,7 @@
    "from": "team"
   },
   "clip Raise: stretched, %": {
-   "value": 0.076,
+   "value": 0.185,
    "limit": 0.4,
    "ok": true,
    "from": "team"
@@ -2686,7 +2650,7 @@
    "from": "team"
   },
   "clip Walk: stretched, %": {
-   "value": 0.043,
+   "value": 0.014,
    "limit": 0.2,
    "ok": true,
    "from": "standard"
@@ -2705,7 +2669,7 @@
   },
   "retarget pose": {
    "ok": true,
-   "detail": "{\"wrist_height_m\": [1.09963, 1.09964], \"wrist_difference_mm\": 0.005, \"ankle_difference_mm\": 0.032, \"stretched_percent\": 0.001, \"abrupt_seam_mm\": 0.0, \"passed\": true}"
+   "detail": "{\"wrist_height_m\": [1.09963, 1.09964], \"wrist_difference_mm\": 0.005, \"ankle_difference_mm\": 0.032, \"stretched_percent\": 0.001, \"abrupt_seam_mm\": 6.9, \"passed\": true}"
   },
   "maps for every slot": {
    "ok": true
@@ -2735,7 +2699,7 @@
   },
   "GLB Body: triangles": {
    "ok": true,
-   "detail": "64011 of 64011"
+   "detail": "64932 of 64932"
   },
   "GLB Body: face shapes": {
    "ok": true,
@@ -2794,14 +2758,14 @@
    "detail": "1 to 4, 0.000000"
   },
   "GLB Garments: bounds, mm": {
-   "value": 0.0007,
+   "value": 0.0009,
    "limit": 0.25,
    "ok": true,
    "from": "standard"
   },
   "GLB Garments: triangles": {
    "ok": true,
-   "detail": "62317 of 62317"
+   "detail": "98704 of 98704"
   },
   "GLB Garments: face shapes": {
    "ok": true,
@@ -2816,14 +2780,14 @@
    "detail": "1 to 2, 0.000000"
   },
   "GLB Hair: bounds, mm": {
-   "value": 0.0003,
+   "value": 0.0004,
    "limit": 0.25,
    "ok": true,
    "from": "standard"
   },
   "GLB Hair: triangles": {
    "ok": true,
-   "detail": "33278 of 33278"
+   "detail": "36170 of 36170"
   },
   "GLB Hair: face shapes": {
    "ok": true,
@@ -2860,7 +2824,7 @@
    "detail": "1 to 1, 0.000000"
   },
   "GLB Mouth: bounds, mm": {
-   "value": 0.0002,
+   "value": 0.0003,
    "limit": 0.25,
    "ok": true,
    "from": "standard"
@@ -2905,14 +2869,14 @@
    "detail": "1 to 4, 0.000000"
   },
   "FBX Body: bounds, mm": {
-   "value": 0.0002,
+   "value": 0.0003,
    "limit": 0.2,
    "ok": true,
    "from": "team"
   },
   "FBX Body: triangles": {
    "ok": true,
-   "detail": "64011 of 64011"
+   "detail": "64932 of 64932"
   },
   "FBX Body: face shapes": {
    "ok": true,
@@ -3019,14 +2983,14 @@
    "detail": "1 to 4, 0.000000"
   },
   "FBX Garments: bounds, mm": {
-   "value": 0.0003,
+   "value": 0.0005,
    "limit": 0.2,
    "ok": true,
    "from": "team"
   },
   "FBX Garments: triangles": {
    "ok": true,
-   "detail": "62317 of 62317"
+   "detail": "98704 of 98704"
   },
   "FBX Garments: face shapes": {
    "ok": true,
@@ -3057,14 +3021,14 @@
    "detail": "1 to 2, 0.000000"
   },
   "FBX Hair: bounds, mm": {
-   "value": 0.0003,
+   "value": 0.0004,
    "limit": 0.2,
    "ok": true,
    "from": "team"
   },
   "FBX Hair: triangles": {
    "ok": true,
-   "detail": "33278 of 33278"
+   "detail": "36170 of 36170"
   },
   "FBX Hair: face shapes": {
    "ok": true,
@@ -3257,31 +3221,31 @@
    "from": "team"
   },
   "LOD1 rest: outline, mm": {
-   "value": 1.73,
+   "value": 1.72,
    "limit": 3.0,
    "ok": true,
    "from": "team"
   },
   "LOD1 stance: outline, mm": {
-   "value": 1.79,
+   "value": 2.35,
    "limit": 3.0,
    "ok": true,
    "from": "team"
   },
   "LOD1 stride_l: outline, mm": {
-   "value": 1.73,
+   "value": 1.72,
    "limit": 3.0,
    "ok": true,
    "from": "team"
   },
   "LOD1 stride_r: outline, mm": {
-   "value": 1.73,
+   "value": 1.72,
    "limit": 3.0,
    "ok": true,
    "from": "team"
   },
   "LOD1 crouch: outline, mm": {
-   "value": 1.66,
+   "value": 2.39,
    "limit": 3.0,
    "ok": true,
    "from": "team"
@@ -3367,31 +3331,31 @@
    "from": "team"
   },
   "LOD2 rest: outline, mm": {
-   "value": 3.3,
+   "value": 2.92,
    "limit": 7.2,
    "ok": true,
    "from": "team"
   },
   "LOD2 stance: outline, mm": {
-   "value": 3.72,
+   "value": 3.73,
    "limit": 7.2,
    "ok": true,
    "from": "team"
   },
   "LOD2 stride_l: outline, mm": {
-   "value": 3.3,
+   "value": 2.92,
    "limit": 7.2,
    "ok": true,
    "from": "team"
   },
   "LOD2 stride_r: outline, mm": {
-   "value": 3.3,
+   "value": 2.92,
    "limit": 7.2,
    "ok": true,
    "from": "team"
   },
   "LOD2 crouch: outline, mm": {
-   "value": 3.76,
+   "value": 3.79,
    "limit": 7.2,
    "ok": true,
    "from": "team"
@@ -3427,8 +3391,6 @@
    "ok": true
   }
  },
- "faults": [
-  "hand l: thumb and two fingers rest on the clothes"
- ],
- "passed": false
+ "faults": [],
+ "passed": true
 }

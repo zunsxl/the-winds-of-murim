@@ -31,18 +31,18 @@
     }
    },
    "strides": {
-    "mm2": 63,
-    "under_hem_mm2": 0,
-    "largest_mm2": 63,
+    "mm2": 4,
+    "under_hem_mm2": 4,
+    "largest_mm2": 4,
     "at": [
-     -0.198,
-     0.163,
-     0.657
+     -0.188,
+     0.172,
+     0.648
     ],
     "piece": "Body",
     "through": "Jacket skirt back right",
     "pose": "stride_l",
-    "view_degrees": 225,
+    "view_degrees": 135,
     "ends_of_sashes": {
      "mm2": 0,
      "above_mm2": 0,
@@ -52,7 +52,7 @@
     },
     "under_hem_in": {
      "pose": "stride_l",
-     "view_degrees": 0
+     "view_degrees": 90
     }
    },
    "above_waist_mm2": {
@@ -63,8 +63,8 @@
    "by_pose_mm2": {
     "stance": 0,
     "walk": 0,
-    "stride_l": 63,
-    "stride_r": 2,
+    "stride_l": 4,
+    "stride_r": 0,
     "step_1": 0,
     "step_2": 0,
     "step_3": 0,
@@ -80,7 +80,9 @@
     "Rust sash"
    ],
    "ends": [
+    "Left load end",
     "Right chest rope knot end",
+    "Right load end",
     "Rust knot tail 1",
     "Rust knot tail 2"
    ],
@@ -95,11 +97,10 @@
     "Rust knot": "smaller than 100 cm2",
     "Trouser leg_l": "lies on the leg itself",
     "Trouser leg_r": "lies on the leg itself",
-    "cuff hem l": "ends above the waist",
-    "cuff hem r": "ends above the waist"
+    "cuff hem l": "ends above the waist"
    },
    "passed": true,
-   "native_sha256": "db911e8e042ae4bf6b9ea51393de721519992e8e21fc112e53696bf1f488640d"
+   "native_sha256": "a723dca7dcabd1c27c23a5079c56f9b4cad16c520d456a656d62cf069048c566"
   },
   {
    "asset": "SK_SJ2_02_Pilot",
@@ -127,12 +128,12 @@
     }
    },
    "strides": {
-    "mm2": 58,
+    "mm2": 110,
     "under_hem_mm2": 0,
-    "largest_mm2": 58,
+    "largest_mm2": 110,
     "at": [
-     0.091,
-     0.14,
+     0.094,
+     0.139,
      0.658
     ],
     "piece": "Body",
@@ -159,8 +160,8 @@
    "by_pose_mm2": {
     "stance": 0,
     "walk": 0,
-    "stride_l": 4,
-    "stride_r": 58,
+    "stride_l": 7,
+    "stride_r": 110,
     "step_1": 0,
     "step_2": 0,
     "step_3": 0,
@@ -184,6 +185,7 @@
    "left_out": {
     "Shoulder coil": "a thing that is carried",
     "Shoulder coil binding": "a thing that is carried",
+    "Straw at sash": "ends above the waist",
     "Straw cape": "ends above the waist",
     "Straw cape binding": "ends above the waist",
     "Trouser leg_l": "lies on the leg itself",
@@ -193,7 +195,7 @@
     "cuff hem r": "ends above the waist"
    },
    "passed": true,
-   "native_sha256": "9d576d7bebf28652d39a2e1069676030e1601173dcd69f9732224a3cafe7a670"
+   "native_sha256": "3bf825c002ced3b08121468442005d6a12236ee55ed9036bb48e35756708d6ef"
   },
   {
    "asset": "SK_SJ2_03_Shipwright",
@@ -609,18 +611,18 @@
    "asset": "SK_SJ2_07_Dyer",
    "limit_mm2": 300.0,
    "stance_walk": {
-    "mm2": 4,
-    "under_hem_mm2": 52,
-    "largest_mm2": 4,
+    "mm2": 76,
+    "under_hem_mm2": 0,
+    "largest_mm2": 76,
     "at": [
-     -0.147,
-     -0.282,
+     -0.189,
+     0.159,
      0.505
     ],
     "piece": "Trouser leg_r",
     "through": "Wrap dress skirt",
-    "pose": "step_4",
-    "view_degrees": 0,
+    "pose": "walk",
+    "view_degrees": 180,
     "ends_of_sashes": {
      "mm2": 0,
      "above_mm2": 0,
@@ -628,23 +630,23 @@
      "pose": "stance",
      "view_degrees": 0
     },
-    "counts_mm2": 4,
+    "counts_mm2": 76,
     "counts_in": {
-     "pose": "step_4",
-     "view_degrees": 0
+     "pose": "walk",
+     "view_degrees": 180
     },
     "under_hem_in": {
-     "pose": "step_4",
-     "view_degrees": 45
+     "pose": "stance",
+     "view_degrees": 0
     }
    },
    "strides": {
-    "mm2": 873,
-    "under_hem_mm2": 230,
-    "largest_mm2": 873,
+    "mm2": 916,
+    "under_hem_mm2": 2,
+    "largest_mm2": 916,
     "at": [
-     -0.061,
-     0.209,
+     -0.058,
+     0.208,
      0.542
     ],
     "piece": "Trouser leg_r",
@@ -670,14 +672,14 @@
    },
    "by_pose_mm2": {
     "stance": 0,
-    "walk": 0,
-    "stride_l": 873,
-    "stride_r": 272,
+    "walk": 76,
+    "stride_l": 916,
+    "stride_r": 328,
     "step_1": 0,
     "step_2": 0,
-    "step_3": 0,
-    "step_4": 4,
-    "step_5": 2,
+    "step_3": 2,
+    "step_4": 0,
+    "step_5": 0,
     "step_6": 0
    },
    "covers": [
@@ -697,13 +699,14 @@
     "Left sleeve turn": "ends above the waist",
     "Right neckband": "ends above the waist",
     "Right sleeve turn": "ends above the waist",
+    "Stick lashing": "ends above the waist",
     "Trouser leg_l": "lies on the leg itself",
     "Trouser leg_r": "lies on the leg itself",
     "Yoke rope": "ends above the waist",
     "Yoke rope hitch": "ends above the waist"
    },
    "passed": true,
-   "native_sha256": "e7a1dd296d4c5b5c11fd033662c32091cfd2167fc980f2c71c1efb61ec7112de"
+   "native_sha256": "588d785a2cd5d4378ef16f25b89216baed040ec50616b5e910f2d1ec8cf3e988"
   },
   {
    "asset": "SK_SJ2_08_Cook",
@@ -1160,12 +1163,12 @@
     }
    },
    "strides": {
-    "mm2": 1768,
-    "under_hem_mm2": 2,
-    "largest_mm2": 1768,
+    "mm2": 1834,
+    "under_hem_mm2": 0,
+    "largest_mm2": 1834,
     "at": [
-     -0.077,
-     -0.261,
+     -0.078,
+     -0.262,
      0.317
     ],
     "piece": "Trouser leg_r",
@@ -1180,8 +1183,8 @@
      "view_degrees": 0
     },
     "under_hem_in": {
-     "pose": "stride_r",
-     "view_degrees": 315
+     "pose": "stride_l",
+     "view_degrees": 0
     }
    },
    "above_waist_mm2": {
@@ -1192,8 +1195,8 @@
    "by_pose_mm2": {
     "stance": 0,
     "walk": 0,
-    "stride_l": 1264,
-    "stride_r": 1768,
+    "stride_l": 1334,
+    "stride_r": 1834,
     "step_1": 0,
     "step_2": 0,
     "step_3": 0,
@@ -1218,11 +1221,13 @@
     "Left sleeve facing": "lies on another garment, which is measured",
     "Left sleeve gold edge": "lies on another garment, which is measured",
     "Left sleeve under sleeve": "ends above the waist",
+    "Left wrist cuff": "ends above the waist",
     "Right sleeve": "belongs to an arm",
     "Right sleeve band": "ends above the waist",
     "Right sleeve facing": "lies on another garment, which is measured",
     "Right sleeve gold edge": "lies on another garment, which is measured",
     "Right sleeve under sleeve": "ends above the waist",
+    "Right wrist cuff": "ends above the waist",
     "Robe border": "lies on another garment, which is measured",
     "Robe front facing": "lies on another garment, which is measured",
     "Robe front gold": "lies on another garment, which is measured",
@@ -1232,24 +1237,16 @@
     "Trouser leg_r": "lies on the leg itself"
    },
    "passed": true,
-   "native_sha256": "b5576f173724e7d13b8d0c92c3e65eaaa092647de42c66e7cbd27e52b3a6a4c4"
+   "native_sha256": "76b67589a12dcc525736fe281a7e6559f14ee93616dec91eebe03a53f89e6b9e"
   },
   {
    "asset": "SK_SJ2_13_TeaHost",
    "limit_mm2": 300.0,
    "stance_walk": {
-    "mm2": 32,
+    "mm2": 0,
     "under_hem_mm2": 0,
-    "largest_mm2": 32,
-    "at": [
-     0.064,
-     -0.12,
-     1.01
-    ],
-    "piece": "Body",
-    "through": "Wrapped apron",
-    "pose": "step_4",
-    "view_degrees": 90,
+    "pose": "stance",
+    "view_degrees": 0,
     "ends_of_sashes": {
      "mm2": 0,
      "above_mm2": 0,
@@ -1257,10 +1254,10 @@
      "pose": "stance",
      "view_degrees": 0
     },
-    "counts_mm2": 32,
+    "counts_mm2": 0,
     "counts_in": {
-     "pose": "step_4",
-     "view_degrees": 90
+     "pose": "stance",
+     "view_degrees": 0
     },
     "under_hem_in": {
      "pose": "stance",
@@ -1268,12 +1265,12 @@
     }
    },
    "strides": {
-    "mm2": 468,
+    "mm2": 428,
     "under_hem_mm2": 0,
-    "largest_mm2": 430,
+    "largest_mm2": 428,
     "at": [
      -0.03,
-     -0.268,
+     -0.269,
      0.309
     ],
     "piece": "Trouser leg_r",
@@ -1298,16 +1295,16 @@
     "view_degrees": 0
    },
    "by_pose_mm2": {
-    "stance": 16,
-    "walk": 29,
-    "stride_l": 43,
-    "stride_r": 468,
-    "step_1": 16,
-    "step_2": 14,
-    "step_3": 18,
-    "step_4": 32,
-    "step_5": 22,
-    "step_6": 18
+    "stance": 0,
+    "walk": 0,
+    "stride_l": 0,
+    "stride_r": 428,
+    "step_1": 0,
+    "step_2": 0,
+    "step_3": 0,
+    "step_4": 0,
+    "step_5": 0,
+    "step_6": 0
    },
    "covers": [
     "Pleated skirt",
@@ -1323,12 +1320,16 @@
     "Apron cord": "ends above the waist",
     "Flax collar": "ends above the waist",
     "Left cuff": "ends above the waist",
+    "Left under sleeve": "ends above the waist",
+    "Left wrist cuff": "ends above the waist",
     "Right cuff": "ends above the waist",
+    "Right under sleeve": "ends above the waist",
+    "Right wrist cuff": "ends above the waist",
     "Trouser leg_l": "lies on the leg itself",
     "Trouser leg_r": "lies on the leg itself"
    },
    "passed": true,
-   "native_sha256": "6e2e3ff6e93653c8c11cfd90705ddf0c89805b4a9d415a575a327272f3c581da"
+   "native_sha256": "bccbede80b7d187605e50eed26bb8007f2f386c1de77cd2f326f00de9e2676c7"
   },
   {
    "asset": "SK_SJ2_14_LanternMaker",
@@ -1527,13 +1528,13 @@
    "asset": "SK_SJ2_16_Escort",
    "limit_mm2": 300.0,
    "stance_walk": {
-    "mm2": 1170,
-    "under_hem_mm2": 1766,
-    "largest_mm2": 1046,
+    "mm2": 983,
+    "under_hem_mm2": 1350,
+    "largest_mm2": 970,
     "at": [
-     -0.023,
-     -0.208,
-     0.301
+     -0.024,
+     -0.207,
+     0.302
     ],
     "piece": "Trouser leg_r",
     "through": "Under panel front left",
@@ -1546,7 +1547,7 @@
      "pose": "stance",
      "view_degrees": 0
     },
-    "counts_mm2": 162,
+    "counts_mm2": 135,
     "counts_in": {
      "pose": "step_3",
      "view_degrees": 225
@@ -1585,8 +1586,8 @@
     "stride_r": 0,
     "step_1": 0,
     "step_2": 0,
-    "step_3": 162,
-    "step_4": 1170,
+    "step_3": 135,
+    "step_4": 983,
     "step_5": 0,
     "step_6": 0
    },
@@ -1640,13 +1641,13 @@
      ],
      "limit_mm2": 1309,
      "why": "the right leg stands in the open front slit before the left half of the inner layer, no torn cloth; the hidden slit edge of that half ends unseen inside the leg, at most 45 mm from the edge; measured 1190 mm2 by the real check on 27 December 2026, the limit is that plus a tenth; accepted by the coordinator on the build pictures of that day (walk3 from 45 degrees, then 1444 mm2), boot edge and slit were changed after them, the new view is a drawing (review/16_step4_last.jpg); waits for the owner",
-     "mm2": 1170,
+     "mm2": 983,
      "seen_from": 45,
      "over_its_limit": false
     }
    ],
    "passed": true,
-   "native_sha256": "b1c2da265b4a79d07998960a78854c170f058135e2ff6fb727c72b0d4a24bd97"
+   "native_sha256": "f9f3bee4806adda257b89e0da75b9d71f98b3a9ac61d146aea05644e46ef7ebb"
   },
   {
    "asset": "SK_SJ2_17_Orchard",
@@ -1880,13 +1881,13 @@
     }
    },
    "strides": {
-    "mm2": 65,
+    "mm2": 119,
     "under_hem_mm2": 0,
-    "largest_mm2": 65,
+    "largest_mm2": 119,
     "at": [
-     0.133,
-     0.177,
-     0.649
+     0.134,
+     0.176,
+     0.65
     ],
     "piece": "Trouser leg_l",
     "through": "Jacket skirt left back",
@@ -1912,8 +1913,8 @@
    "by_pose_mm2": {
     "stance": 0,
     "walk": 0,
-    "stride_l": 22,
-    "stride_r": 65,
+    "stride_l": 32,
+    "stride_r": 119,
     "step_1": 0,
     "step_2": 0,
     "step_3": 0,
@@ -1923,6 +1924,7 @@
    },
    "covers": [
     "Hide apron",
+    "Hide apron patch",
     "Jacket skirt left back",
     "Jacket skirt left front",
     "Jacket skirt right back",
@@ -1938,7 +1940,6 @@
     "Sash knot tail 2"
    ],
    "left_out": {
-    "Apron patch": "lies on another garment, which is measured",
     "Jacket collar": "lies on another garment, which is measured",
     "Left sleeve binding": "ends above the waist",
     "Right sleeve binding": "ends above the waist",
@@ -1951,7 +1952,7 @@
     "cuff hem r": "ends above the waist"
    },
    "passed": true,
-   "native_sha256": "9848f829cc2ffc5d3bdfb536fb8a9b59ce1b906d10fb5f75daa3135cafc003dc"
+   "native_sha256": "f36e50be7b78178023aade01c37d928f6974534248a3ab70ee45b61fe51c417d"
   },
   {
    "asset": "SK_SJ2_20_WaterCarrier",
@@ -1968,14 +1969,27 @@
      "pose": "stance",
      "view_degrees": 0
     },
+    "counts_mm2": 0,
+    "counts_in": {
+     "pose": "stance",
+     "view_degrees": 0
+    },
     "under_hem_in": {
      "pose": "stance",
      "view_degrees": 0
     }
    },
    "strides": {
-    "mm2": 0,
+    "mm2": 619,
     "under_hem_mm2": 0,
+    "largest_mm2": 619,
+    "at": [
+     0.093,
+     -0.221,
+     0.773
+    ],
+    "piece": "Trouser leg_l",
+    "through": "Shirt tail front left",
     "pose": "stride_l",
     "view_degrees": 0,
     "ends_of_sashes": {
@@ -1992,13 +2006,13 @@
    },
    "above_waist_mm2": {
     "mm2": 4,
-    "pose": "walk",
+    "pose": "step_4",
     "view_degrees": 90
    },
    "by_pose_mm2": {
     "stance": 0,
     "walk": 0,
-    "stride_l": 0,
+    "stride_l": 619,
     "stride_r": 0,
     "step_1": 0,
     "step_2": 0,
@@ -2039,7 +2053,7 @@
     "cuff hem r": "ends above the waist"
    },
    "passed": true,
-   "native_sha256": "ba2c369f90575520f36435c1ef94afc69a6077407d1aebabddc394dadec2a2d5"
+   "native_sha256": "1ac953a59cc8b829de516472ce378e451b859bf455031f6ba96e082677d29a1c"
   },
   {
    "asset": "SK_SJ2_21_Florist",
