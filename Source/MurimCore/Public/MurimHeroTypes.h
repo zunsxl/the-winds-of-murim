@@ -169,6 +169,7 @@ struct MURIMCORE_API FMurimHeroMotion
 	double FacingYawDeg = 0.0; // Pelvis and legs
 	double TorsoYawDeg = 0.0;  // World yaw. Leads FacingYawDeg into a turn
 	double PivotFromYawDeg = 0.0;
+	double PivotTurnSign = 0.0; // +1 for right, -1 for left, 0 outside a pivot. The torso may still be unwinding.
 
 	/** 0 to 1 over a full stride, which is two steps. The left foot strikes at 0, the right at 0.5. Driven by distance.
 	 */

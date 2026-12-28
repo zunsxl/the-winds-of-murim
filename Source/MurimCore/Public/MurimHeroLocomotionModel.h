@@ -118,6 +118,7 @@ private:
 	void StepGround(double DeltaSeconds);
 	double SliceSeconds(double RemainingSec) const;
 	bool TurnsAtAWalk() const;
+	void EndWalkTurn();
 	void StepTurnPace(double DeltaSeconds);
 	void Integrate(double DeltaSeconds);
 	void FinishSlice();
