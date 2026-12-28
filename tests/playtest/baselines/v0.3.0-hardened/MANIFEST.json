@@ -1,6 +1,11 @@
 {
   "schemaVersion": 1,
-  "approvedCommitSha": "ad3ab72d210300b47487f7c20780c22117908208",
+  "baselineStatus": "self-seeded-regression-reference",
+  "approvalRecord": null,
+  "capturedFromCommit": "2059b6e44be8462ef417bb8a84ac02c7b388b19b",
+  "dirtyWorkingTree": false,
+  "sourceSha256": "a055e8ec32a72b630ba9b442faae40541753ade4f7ffe72bcd947efe9955b9cd",
+  "executableSha256": "35ab6a261ad84d547575b6957a3085eed77f2e9be403207e0cf2389064ce4941",
   "preset": "High",
   "resolution": [
     1920,

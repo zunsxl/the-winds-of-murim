@@ -33,12 +33,14 @@ from tests.playtest.hardened import (  # noqa: E402
 from tests.playtest.hardened.image_metrics import (  # noqa: E402
     DEFAULT_MAX_CHANGED_PIXEL_PCT,
     DEFAULT_MIN_SSIM,
+    PNG_DECODE_ERRORS,
     check_frame_integrity,
     compare_rgb_arrays,
     compute_sha256,
     decode_verified_png_rgb,
     generate_visual_diff,
     read_png_ihdr_dimensions,
+    validate_capture_sidecar,
 )
 from tests.playtest.hardened.log_auditor import (  # noqa: E402
     audit_log_file,
@@ -47,9 +49,19 @@ from tests.playtest.hardened.log_auditor import (  # noqa: E402
     sanitize_report_tree,
     summarize_log_audits,
 )
+from tests.playtest.hardened.provenance import (  # noqa: E402
+    check_build_provenance_consistency,
+    collect_build_provenance,
+    git_head_sha,
+    load_package_receipt,
+    revalidate_external_soak_report,
+    validate_material_audit_dict,
+)
 from tests.playtest.hardened.scenarios import (  # noqa: E402
     CaptureWaypoint,
     DEFAULT_SWEEP_WAYPOINTS,
+    SWEEP_CONDITIONS,
+    TICKS_PER_HOUR,
     build_capture_sweep_script,
     build_critical_path_script,
     build_soak_script,
@@ -59,6 +71,8 @@ from tests.playtest.hardened.scenarios import (  # noqa: E402
 SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
 MAX_MANIFEST_BYTES = 65536
 GPU_CONTENDER_PREFIXES = ("thewindsofmurim", "unrealeditor")
+WEATHER_NAME_BY_CODE: Dict[int, str] = {0: "Clear", 1: "Mist", 2: "Rain", 3: "Snow"}
+REQUIRED_ISOLATION_FLAGS: Tuple[str, ...] = ("-RenderOffscreen", "-MurimNoCursorWarp", "-unattended")
 
 
 def list_foreign_ue_processes() -> List[Tuple[int, str]]:
@@ -122,7 +136,7 @@ class HardenedThresholds:
     min_ssim: float = DEFAULT_MIN_SSIM
     max_changed_pixel_pct: float = DEFAULT_MAX_CHANGED_PIXEL_PCT
     budget_sec: float = 300.0
-    min_soak_duration_sec: float = 270.0
+    min_soak_duration_sec: float = 300.0
     min_hero_travel_cm: float = 800.0
 
 
@@ -138,6 +152,10 @@ class ProcessResult:
 
 
 ProcessRunner = Callable[[Sequence[str], Path, Path, float], ProcessResult]
+
+
+def _is_strict_int(value: object) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool)
 
 
 def _is_finite_number(value: object) -> bool:
@@ -175,6 +193,7 @@ def _read_env_local(repo_root: Path) -> Dict[str, str]:
 
 
 def _archive_exe_candidates(search_roots: Sequence[Path]) -> List[Path]:
+    seen: set[Path] = set()
     found: List[Path] = []
     for root in search_roots:
         if not root.is_dir():
@@ -182,13 +201,16 @@ def _archive_exe_candidates(search_roots: Sequence[Path]) -> List[Path]:
         for archive_dir in root.glob("archive-*"):
             exe = archive_dir / "Windows" / "TheWindsOfMurim" / "Binaries" / "Win64" / "TheWindsOfMurim.exe"
             if exe.is_file() and not _is_shipping_exe(exe):
-                found.append(exe)
+                resolved = exe.resolve()
+                if resolved not in seen:
+                    seen.add(resolved)
+                    found.append(exe)
     found.sort(key=lambda p: p.stat().st_mtime, reverse=True)
     return found
 
 
 def discover_packaged_exe(explicit_exe: Optional[str], repo_root: Path = REPO_ROOT) -> Optional[Path]:
-    """Auto-discover a packaged Win64 Development/Test executable (never Shipping)."""
+    """Auto-discover a packaged Win64 Development/Test executable, preferring package.json receipt match."""
     if explicit_exe:
         return resolve_packaged_dev_exe(Path(explicit_exe))
 
@@ -202,29 +224,39 @@ def discover_packaged_exe(explicit_exe: Optional[str], repo_root: Path = REPO_RO
     if ddc_dir:
         archive_roots.append(Path(ddc_dir).parent)
 
-    receipt_path = repo_root / "Saved" / "Crossings" / "package.json"
-    if receipt_path.is_file():
-        try:
-            receipt = json.loads(receipt_path.read_text(encoding="utf-8"))
-            if isinstance(receipt, dict):
-                raw_archive = receipt.get("archiveDir") or receipt.get("archivePath")
-                if isinstance(raw_archive, str) and raw_archive.strip():
-                    archive_roots.insert(0, Path(raw_archive).parent)
-        except (OSError, json.JSONDecodeError):
-            pass
+    receipt = load_package_receipt(repo_root)
+    expected_sha: Optional[str] = None
+    if isinstance(receipt, dict):
+        raw_sha = str(receipt.get("gameModuleSha256", "")).lower()
+        if SHA256_RE.match(raw_sha):
+            expected_sha = raw_sha
+        raw_archive = receipt.get("archiveDir") or receipt.get("archivePath")
+        if isinstance(raw_archive, str) and raw_archive.strip():
+            archive_roots.insert(0, Path(raw_archive).parent)
 
     archive_roots.append(Path("E:/twom-build"))
+    candidates: List[Path] = []
     for cand in _archive_exe_candidates(archive_roots):
         resolved = resolve_packaged_dev_exe(cand)
         if resolved is not None:
-            return resolved
+            candidates.append(resolved)
 
     staged_bin = repo_root / "Saved" / "StagedBuilds" / "Windows" / "TheWindsOfMurim" / "Binaries" / "Win64"
     for name in ("TheWindsOfMurim.exe", "TheWindsOfMurim-Win64-Test.exe"):
         resolved = resolve_packaged_dev_exe(staged_bin / name)
         if resolved is not None:
-            return resolved
-    return None
+            candidates.append(resolved)
+
+    if not candidates:
+        return None
+    if expected_sha is not None:
+        for cand in candidates:
+            try:
+                if compute_sha256(cand) == expected_sha:
+                    return cand
+            except OSError:
+                continue
+    return candidates[0]
 
 
 def resolve_packaged_game_root(exe_path: Path) -> Path:
@@ -366,69 +398,128 @@ def run_isolated_ue_process(
     )
 
 
-def _select_perf_metrics(telemetry: Dict[str, object], window_name: Optional[str] = None) -> Dict[str, object]:
-    """Select the target perf window metrics from C++ telemetry, falling back to top-level."""
+def _select_perf_metrics(telemetry: Dict[str, object], window_name: str) -> Optional[Dict[str, object]]:
+    """Select the exact named performance window from C++ telemetry (no silent fallback)."""
     windows = telemetry.get("windows")
-    if isinstance(windows, list) and windows:
-        if window_name:
-            for win in windows:
-                if isinstance(win, dict) and win.get("name") == window_name:
-                    return win
-        if isinstance(windows[-1], dict):
-            return windows[-1]
-    return telemetry
-
-
-def _extract_metric_float(primary: Dict[str, object], fallback: Dict[str, object], *keys: str) -> Optional[float]:
-    for key in keys:
-        for src in (primary, fallback):
-            val = src.get(key)
-            if _is_finite_number(val):
-                return float(val)
+    if not isinstance(windows, list):
+        return None
+    for win in windows:
+        if isinstance(win, dict) and win.get("name") == window_name:
+            return win
     return None
+
+
+def _get_finite(src: Dict[str, object], key: str) -> Optional[float]:
+    val = src.get(key)
+    return float(val) if _is_finite_number(val) else None
+
+
+def _get_strict_int(src: Dict[str, object], key: str) -> Optional[int]:
+    val = src.get(key)
+    return int(val) if _is_strict_int(val) else None
 
 
 def _round_opt(val: Optional[float], ndigits: int = 3) -> Optional[float]:
     return round(val, ndigits) if val is not None else None
 
 
-def _int_opt(val: Optional[float]) -> Optional[int]:
-    return int(val) if val is not None else None
+def _check_resolution_pair(
+    win: Dict[str, object],
+    telemetry: Dict[str, object],
+    expected_resolution: Tuple[int, int],
+) -> Tuple[Optional[List[int]], Optional[List[int]], List[str]]:
+    reasons: List[str] = []
+    vw = _get_strict_int(win, "viewportWidth") or _get_strict_int(telemetry, "viewportWidth")
+    vh = _get_strict_int(win, "viewportHeight") or _get_strict_int(telemetry, "viewportHeight")
+    bw = _get_strict_int(win, "backbufferWidth") or _get_strict_int(telemetry, "backbufferWidth")
+    bh = _get_strict_int(win, "backbufferHeight") or _get_strict_int(telemetry, "backbufferHeight")
+    vp = [vw, vh] if (vw is not None and vh is not None) else None
+    bb = [bw, bh] if (bw is not None and bh is not None) else None
+    exp = [int(expected_resolution[0]), int(expected_resolution[1])]
+    if vp != exp:
+        reasons.append(f"viewport resolution {vp!r} != expected {exp!r}")
+    if bb != exp:
+        reasons.append(f"backbuffer resolution {bb!r} != expected {exp!r}")
+    return vp, bb, reasons
 
 
 def _evaluate_perf_and_memory(
     telemetry: Dict[str, object],
     thresholds: HardenedThresholds,
     *,
-    window_name: Optional[str] = None,
+    window_name: str,
+    expected_resolution: Tuple[int, int] = (1920, 1080),
     require_min_duration_sec: float = 0.0,
 ) -> Dict[str, object]:
-    """Evaluate wall-clock frame time, hitch rate, and net memory growth against thresholds."""
+    """Strictly evaluate named window wall-clock frame time, hitches, memory growth, and resolution."""
     win = _select_perf_metrics(telemetry, window_name)
-    mean_ms = _extract_metric_float(win, telemetry, "meanWallFrameMs", "meanFrameMs")
-    wall_dur = _extract_metric_float(win, telemetry, "wallDurationSec")
-    hitch_count = _extract_metric_float(win, telemetry, "hitchCount33ms")
-    hitches_per_min = _extract_metric_float(win, telemetry, "hitchesPerMinute")
-    if hitches_per_min is None and hitch_count is not None and wall_dur and wall_dur > 0.0:
+    if win is None:
+        return {
+            "passed": False,
+            "windowName": window_name,
+            "wallFrameCount": 0,
+            "wallDurationSec": None,
+            "meanWallFrameMs": None,
+            "p50WallFrameMs": None,
+            "p95WallFrameMs": None,
+            "p99WallFrameMs": None,
+            "peakWallFrameMs": None,
+            "hitchCount33ms": None,
+            "hitchesPerMinute": None,
+            "memoryBaselineMiB": None,
+            "memoryEndMiB": None,
+            "memoryPeakMiB": None,
+            "memoryNetGrowthPct": None,
+            "vramBaselineMiB": None,
+            "vramEndMiB": None,
+            "vramNetGrowthPct": None,
+            "viewportSize": None,
+            "backbufferSize": None,
+            "reasons": [f"missing required performance window '{window_name}'"],
+        }
+
+    wall_frames = _get_strict_int(win, "wallFrameCount")
+    wall_dur = _get_finite(win, "wallDurationSec")
+    mean_ms = _get_finite(win, "meanWallFrameMs")
+    hitch_count = _get_strict_int(win, "hitchCount33ms")
+    hitches_per_min = _get_finite(win, "hitchesPerMinute")
+    if hitches_per_min is None and hitch_count is not None and wall_dur is not None and wall_dur > 0.0:
         hitches_per_min = (hitch_count / wall_dur) * 60.0
 
-    mem_base = _extract_metric_float(win, telemetry, "memoryBaselineMiB")
-    mem_end = _extract_metric_float(win, telemetry, "memoryEndMiB")
-    mem_growth = _extract_metric_float(win, telemetry, "memoryNetGrowthPct")
-    if mem_growth is None and mem_base and mem_base > 0.0 and mem_end is not None:
+    mem_base = _get_finite(win, "memoryBaselineMiB")
+    mem_end = _get_finite(win, "memoryEndMiB")
+    mem_growth = _get_finite(win, "memoryNetGrowthPct")
+    if mem_growth is None and mem_base is not None and mem_base > 0.0 and mem_end is not None:
         mem_growth = ((mem_end - mem_base) / mem_base) * 100.0
 
-    reasons: List[str] = []
-    if mean_ms is None:
-        reasons.append("missing meanWallFrameMs telemetry")
+    vp_size, bb_size, reasons = _check_resolution_pair(win, telemetry, expected_resolution)
+
+    if wall_frames is None or wall_frames <= 0:
+        reasons.append(f"wallFrameCount={wall_frames!r} must be > 0")
+    if wall_dur is None or wall_dur <= 0.0:
+        reasons.append(f"wallDurationSec={wall_dur!r} must be > 0")
+    if mean_ms is None or mean_ms <= 0.0:
+        reasons.append(f"missing or non-positive meanWallFrameMs ({mean_ms!r})")
     elif mean_ms > thresholds.max_mean_frame_ms:
         reasons.append(f"meanWallFrameMs={mean_ms:.2f}ms > {thresholds.max_mean_frame_ms:.1f}ms")
 
-    if hitches_per_min is None:
-        reasons.append("missing hitchesPerMinute telemetry")
+    if hitch_count is None or hitch_count < 0:
+        reasons.append(f"missing or negative hitchCount33ms ({hitch_count!r})")
+    if hitches_per_min is None or hitches_per_min < 0.0:
+        reasons.append("missing or invalid hitchesPerMinute telemetry")
     elif hitches_per_min >= thresholds.max_hitches_per_min:
         reasons.append(f"hitchesPerMinute={hitches_per_min:.2f} >= {thresholds.max_hitches_per_min:.1f}")
+    elif hitch_count is not None and wall_dur is not None and wall_dur > 0.0:
+        recomputed_hpm = (hitch_count / wall_dur) * 60.0
+        if recomputed_hpm >= thresholds.max_hitches_per_min:
+            reasons.append(f"recomputed hitchesPerMinute={recomputed_hpm:.2f} >= {thresholds.max_hitches_per_min:.1f}")
 
+    if mem_base is None or mem_base <= 0.0 or mem_end is None or mem_end <= 0.0:
+        reasons.append(f"memoryBaselineMiB={mem_base!r}/memoryEndMiB={mem_end!r} must be positive")
+    else:
+        recomputed_growth = ((mem_end - mem_base) / mem_base) * 100.0
+        if recomputed_growth >= thresholds.max_memory_growth_pct:
+            reasons.append(f"recomputed memoryNetGrowthPct={recomputed_growth:.2f}% >= {thresholds.max_memory_growth_pct:.1f}%")
     if mem_growth is None:
         reasons.append("missing memoryNetGrowthPct telemetry")
     elif mem_growth >= thresholds.max_memory_growth_pct:
@@ -439,22 +530,25 @@ def _evaluate_perf_and_memory(
 
     return {
         "passed": len(reasons) == 0,
-        "wallFrameCount": _int_opt(_extract_metric_float(win, telemetry, "wallFrameCount", "frameCount")) or 0,
+        "windowName": window_name,
+        "wallFrameCount": wall_frames or 0,
         "wallDurationSec": _round_opt(wall_dur),
         "meanWallFrameMs": _round_opt(mean_ms),
-        "p50WallFrameMs": _round_opt(_extract_metric_float(win, telemetry, "p50WallFrameMs")),
-        "p95WallFrameMs": _round_opt(_extract_metric_float(win, telemetry, "p95WallFrameMs", "p95FrameMs")),
-        "p99WallFrameMs": _round_opt(_extract_metric_float(win, telemetry, "p99WallFrameMs")),
-        "peakWallFrameMs": _round_opt(_extract_metric_float(win, telemetry, "peakWallFrameMs", "peakFrameMs")),
-        "hitchCount33ms": _int_opt(hitch_count),
+        "p50WallFrameMs": _round_opt(_get_finite(win, "p50WallFrameMs")),
+        "p95WallFrameMs": _round_opt(_get_finite(win, "p95WallFrameMs")),
+        "p99WallFrameMs": _round_opt(_get_finite(win, "p99WallFrameMs")),
+        "peakWallFrameMs": _round_opt(_get_finite(win, "peakWallFrameMs")),
+        "hitchCount33ms": hitch_count,
         "hitchesPerMinute": _round_opt(hitches_per_min),
         "memoryBaselineMiB": _round_opt(mem_base, 2),
         "memoryEndMiB": _round_opt(mem_end, 2),
-        "memoryPeakMiB": _round_opt(_extract_metric_float(win, telemetry, "memoryPeakMiB"), 2),
+        "memoryPeakMiB": _round_opt(_get_finite(win, "memoryPeakMiB"), 2),
         "memoryNetGrowthPct": _round_opt(mem_growth),
-        "vramBaselineMiB": _round_opt(_extract_metric_float(win, telemetry, "vramBaselineMiB"), 2),
-        "vramEndMiB": _round_opt(_extract_metric_float(win, telemetry, "vramEndMiB"), 2),
-        "vramNetGrowthPct": _round_opt(_extract_metric_float(win, telemetry, "vramNetGrowthPct")),
+        "vramBaselineMiB": _round_opt(_get_finite(win, "vramBaselineMiB"), 2),
+        "vramEndMiB": _round_opt(_get_finite(win, "vramEndMiB"), 2),
+        "vramNetGrowthPct": _round_opt(_get_finite(win, "vramNetGrowthPct")),
+        "viewportSize": vp_size,
+        "backbufferSize": bb_size,
         "reasons": reasons,
     }
 
@@ -462,19 +556,29 @@ def _evaluate_perf_and_memory(
 def _evaluate_hero_and_assertions(
     telemetry: Dict[str, object],
     thresholds: HardenedThresholds,
+    *,
+    expected_check_id: Optional[str] = None,
 ) -> Dict[str, object]:
-    """Validate hero liveness, stuck watchdog, missing materials, and C++ script assertions."""
+    """Validate hero liveness, stuck watchdog, integer missingMaterialCount==0, and C++ assertions."""
     reasons: List[str] = []
+    if expected_check_id is not None and telemetry.get("checkId") != expected_check_id:
+        reasons.append(f"telemetry checkId={telemetry.get('checkId')!r} != {expected_check_id!r}")
     if telemetry.get("passed") is not True:
         reasons.append("telemetry reported passed=false")
 
-    stuck_count = telemetry.get("stuckEventCount", 0)
-    if not isinstance(stuck_count, int) or isinstance(stuck_count, bool):
-        stuck_count = 0
+    raw_stuck = telemetry.get("stuckEventCount")
+    if not _is_strict_int(raw_stuck) or int(raw_stuck) < 0:
+        reasons.append(f"invalid stuckEventCount={raw_stuck!r}")
+        stuck_count = -1
+    else:
+        stuck_count = int(raw_stuck)
+
     hero = telemetry.get("hero") if isinstance(telemetry.get("hero"), dict) else {}
-    hero_stuck = hero.get("stuckEventCount", 0)
-    if isinstance(hero_stuck, int) and not isinstance(hero_stuck, bool):
-        stuck_count = max(stuck_count, hero_stuck)
+    hero_stuck = hero.get("stuckEventCount") if hero else None
+    if hero and (not _is_strict_int(hero_stuck) or int(hero_stuck) < 0):
+        reasons.append(f"invalid hero.stuckEventCount={hero_stuck!r}")
+    elif _is_strict_int(hero_stuck):
+        stuck_count = max(stuck_count, int(hero_stuck))
     if stuck_count > 0:
         reasons.append(f"stuckEventCount={stuck_count} (> 0)")
 
@@ -485,20 +589,25 @@ def _evaluate_hero_and_assertions(
             reasons.append("hero.active is not true")
         if hero.get("hasBody") is not True:
             reasons.append("hero.hasBody is not true")
-        rescues = hero.get("rescues", 0)
-        if isinstance(rescues, (int, float)) and int(rescues) > 0:
-            reasons.append(f"hero.rescues={int(rescues)} (> 0)")
+        rescues = hero.get("rescues")
+        if not _is_strict_int(rescues) or int(rescues) != 0:
+            reasons.append(f"hero.rescues={rescues!r} (must be integer 0)")
         travel = hero.get("totalTravelCm")
         if not _is_finite_number(travel) or float(travel) < thresholds.min_hero_travel_cm:
             reasons.append(f"hero.totalTravelCm={travel} < {thresholds.min_hero_travel_cm:.1f}cm")
 
-    missing_mats = telemetry.get("missingMaterialCount", 0)
-    if isinstance(missing_mats, (int, float)) and int(missing_mats) > 0:
-        reasons.append(f"telemetry missingMaterialCount={int(missing_mats)}")
+    raw_missing = telemetry.get("missingMaterialCount")
+    if not _is_strict_int(raw_missing) or int(raw_missing) != 0:
+        reasons.append(f"telemetry missingMaterialCount={raw_missing!r} (must be integer 0)")
+        missing_count = int(raw_missing) if _is_strict_int(raw_missing) else -1
+    else:
+        missing_count = 0
 
     raw_assertions = telemetry.get("assertions")
     failed_assertions: List[str] = []
-    if isinstance(raw_assertions, list):
+    if not isinstance(raw_assertions, list):
+        reasons.append("missing assertions list in telemetry")
+    else:
         for entry in raw_assertions:
             text = str(entry)
             if ": FAIL" in text:
@@ -509,7 +618,7 @@ def _evaluate_hero_and_assertions(
     return {
         "passed": len(reasons) == 0,
         "stuckEventCount": stuck_count,
-        "missingMaterialCount": int(missing_mats) if isinstance(missing_mats, (int, float)) else 0,
+        "missingMaterialCount": missing_count,
         "hero": hero,
         "failedAssertions": failed_assertions[:15],
         "reasons": reasons,
@@ -528,38 +637,60 @@ def _load_json_dict(path: Path) -> Tuple[Optional[Dict[str, object]], str]:
     return doc, "ok"
 
 
-def load_baseline_manifest(baselines_dir: Path) -> Tuple[bool, Dict[str, Dict[str, object]], str]:
-    """Load and validate SHA-256 baseline MANIFEST.json (schemaVersion 1, <= 64 KiB)."""
+def _parse_baseline_manifest_doc(baselines_dir: Path) -> Tuple[bool, Optional[Dict[str, object]], Dict[str, Dict[str, object]], str]:
     manifest_path = baselines_dir / "MANIFEST.json"
     if not manifest_path.is_file():
-        return False, {}, f"missing MANIFEST.json in {baselines_dir.name}"
+        return False, None, {}, f"missing MANIFEST.json in {baselines_dir.name}"
     raw = manifest_path.read_bytes()
     if len(raw) > MAX_MANIFEST_BYTES:
-        return False, {}, f"MANIFEST.json exceeds {MAX_MANIFEST_BYTES} bytes"
+        return False, None, {}, f"MANIFEST.json exceeds {MAX_MANIFEST_BYTES} bytes"
     try:
         doc = json.loads(raw.decode("utf-8"))
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
-        return False, {}, f"invalid MANIFEST.json: {exc}"
-    if not isinstance(doc, dict) or doc.get("schemaVersion") != 1 or isinstance(doc.get("schemaVersion"), bool):
-        return False, {}, "MANIFEST.json missing integer schemaVersion == 1"
+        return False, None, {}, f"invalid MANIFEST.json: {exc}"
+    if not isinstance(doc, dict) or not _is_strict_int(doc.get("schemaVersion")) or doc.get("schemaVersion") != 1:
+        return False, None, {}, "MANIFEST.json missing integer schemaVersion == 1"
     entries_raw = doc.get("entries")
     if not isinstance(entries_raw, list) or not entries_raw:
-        return False, {}, "MANIFEST.json missing non-empty entries list"
+        return False, None, {}, "MANIFEST.json missing non-empty entries list"
     entries: Dict[str, Dict[str, object]] = {}
     for idx, item in enumerate(entries_raw):
         if not isinstance(item, dict):
-            return False, {}, f"MANIFEST.json entry #{idx} is not an object"
+            return False, None, {}, f"MANIFEST.json entry #{idx} is not an object"
         fname = item.get("filename")
         sha = item.get("sha256")
         w, h = item.get("width"), item.get("height")
         if not isinstance(fname, str) or not fname or Path(fname).name != fname or ".." in fname:
-            return False, {}, f"MANIFEST.json entry #{idx} invalid filename"
+            return False, None, {}, f"MANIFEST.json entry #{idx} invalid filename"
         if not isinstance(sha, str) or not SHA256_RE.match(sha.lower()):
-            return False, {}, f"MANIFEST.json entry {fname} invalid sha256"
-        if not isinstance(w, int) or not isinstance(h, int) or isinstance(w, bool) or isinstance(h, bool) or w <= 0 or h <= 0:
-            return False, {}, f"MANIFEST.json entry {fname} invalid dimensions"
-        entries[fname] = {"filename": fname, "sha256": sha.lower(), "width": w, "height": h}
-    return True, entries, "ok"
+            return False, None, {}, f"MANIFEST.json entry {fname} invalid sha256"
+        if not _is_strict_int(w) or not _is_strict_int(h) or int(w) <= 0 or int(h) <= 0:
+            return False, None, {}, f"MANIFEST.json entry {fname} invalid dimensions"
+        entries[fname] = {"filename": fname, "sha256": sha.lower(), "width": int(w), "height": int(h)}
+    return True, doc, entries, "ok"
+
+
+def load_baseline_manifest(baselines_dir: Path) -> Tuple[bool, Dict[str, Dict[str, object]], str]:
+    """Load and validate SHA-256 baseline MANIFEST.json (schemaVersion 1, <= 64 KiB)."""
+    ok, _doc, entries, msg = _parse_baseline_manifest_doc(baselines_dir)
+    return ok, entries, msg
+
+
+def load_baseline_manifest_provenance(baselines_dir: Path) -> Optional[Dict[str, object]]:
+    """Return honest provenance metadata from MANIFEST.json if valid."""
+    ok, doc, _entries, _msg = _parse_baseline_manifest_doc(baselines_dir)
+    if not ok or not isinstance(doc, dict):
+        return None
+    return {
+        "baselineStatus": doc.get("baselineStatus") or ("approved" if doc.get("approvedCommitSha") else "unspecified"),
+        "approvalRecord": doc.get("approvalRecord"),
+        "capturedFromCommit": doc.get("capturedFromCommit") or doc.get("approvedCommitSha"),
+        "dirtyWorkingTree": doc.get("dirtyWorkingTree"),
+        "sourceSha256": doc.get("sourceSha256"),
+        "executableSha256": doc.get("executableSha256"),
+        "preset": doc.get("preset"),
+        "resolution": doc.get("resolution"),
+    }
 
 
 def write_baseline_manifest(
@@ -570,8 +701,13 @@ def write_baseline_manifest(
     commit_sha: str,
     preset: str,
     resolution: Tuple[int, int],
+    baseline_status: str = "self-seeded-regression-reference",
+    approval_record: Optional[str] = None,
+    dirty_working_tree: Optional[bool] = None,
+    source_sha256: Optional[str] = None,
+    executable_sha256: Optional[str] = None,
 ) -> Path:
-    """Copy verified capture PNGs into baselines_dir and write SHA-256 MANIFEST.json."""
+    """Copy verified capture PNGs into baselines_dir and write provenance-stamped SHA-256 MANIFEST.json."""
     baselines_dir.mkdir(parents=True, exist_ok=True)
     entries: List[Dict[str, object]] = []
     for wp in waypoints:
@@ -592,7 +728,12 @@ def write_baseline_manifest(
         })
     manifest = {
         "schemaVersion": 1,
-        "approvedCommitSha": commit_sha,
+        "baselineStatus": baseline_status,
+        "approvalRecord": approval_record,
+        "capturedFromCommit": commit_sha,
+        "dirtyWorkingTree": dirty_working_tree,
+        "sourceSha256": source_sha256,
+        "executableSha256": executable_sha256,
         "preset": preset,
         "resolution": [int(resolution[0]), int(resolution[1])],
         "entries": entries,
@@ -602,6 +743,41 @@ def write_baseline_manifest(
     return manifest_path
 
 
+def _compare_with_baseline(
+    wp: CaptureWaypoint,
+    cand_path: Path,
+    base_path: Path,
+    *,
+    thresholds: HardenedThresholds,
+    manifest_entries: Optional[Dict[str, Dict[str, object]]],
+    cand_corrupted: bool,
+) -> Tuple[Optional[Dict[str, object]], List[str]]:
+    reasons: List[str] = []
+    if not base_path.is_file():
+        return None, [f"missing baseline PNG {wp.filename}"]
+    if manifest_entries is None or wp.filename not in manifest_entries:
+        return None, [f"missing baseline MANIFEST.json entry for {wp.filename}"]
+    entry = manifest_entries[wp.filename]
+    if compute_sha256(base_path) != entry["sha256"]:
+        return None, [f"baseline SHA-256 mismatch for {wp.filename}"]
+    if cand_corrupted:
+        return None, []
+    try:
+        base_rgb, _ = decode_verified_png_rgb(base_path)
+        cand_rgb, _ = decode_verified_png_rgb(cand_path)
+    except PNG_DECODE_ERRORS as exc:
+        return None, [f"visual comparison decode failed: {exc}"]
+    visual_diff = compare_rgb_arrays(
+        base_rgb,
+        cand_rgb,
+        min_ssim=thresholds.min_ssim,
+        max_changed_pixel_pct=thresholds.max_changed_pixel_pct,
+    )
+    if not visual_diff["passed"]:
+        reasons.append(str(visual_diff["reason"]))
+    return visual_diff, reasons
+
+
 def _verify_single_waypoint_capture(
     wp: CaptureWaypoint,
     captures_dir: Path,
@@ -609,21 +785,21 @@ def _verify_single_waypoint_capture(
     diffs_dir: Path,
     *,
     expected_size: Tuple[int, int],
+    expected_preset: str,
     thresholds: HardenedThresholds,
     manifest_entries: Optional[Dict[str, Dict[str, object]]],
     enforce_baselines: bool,
     repo_root: Path,
 ) -> Dict[str, object]:
-    """Validate frame integrity, sidecar metadata, and baseline visual diff for one waypoint."""
+    """Validate frame integrity, strict sidecar contract, and baseline visual diff for one waypoint."""
     cand_path = captures_dir / wp.filename
     meta_path = cand_path.with_suffix(".meta.json")
-    meta: Optional[Dict[str, object]] = None
+    base_path = baselines_dir / wp.filename
     reasons: List[str] = []
 
     if not cand_path.is_file():
         reasons.append(f"missing capture PNG {wp.filename}")
         diff_out = diffs_dir / f"{wp.name}__{wp.condition}_diff.png"
-        base_path = baselines_dir / wp.filename
         generate_visual_diff(
             base_path if base_path.is_file() else None,
             None,
@@ -636,14 +812,16 @@ def _verify_single_waypoint_capture(
             "district": wp.district,
             "condition": wp.condition,
             "filename": wp.filename,
+            "runId": None,
             "captured": False,
             "passed": False,
-            "integrity": {"passed": False, "corrupted": True, "blank": False, "missingMaterial": False, "reasons": reasons},
+            "integrity": {"passed": False, "corrupted": True, "blank": False, "missingMaterial": True, "reasons": reasons},
             "visualDiff": None,
             "diffArtifact": sanitize_path_for_report(diff_out, repo_root),
             "reasons": reasons,
         }
 
+    meta: Optional[Dict[str, object]] = None
     if meta_path.is_file():
         meta, meta_err = _load_json_dict(meta_path)
         if meta is None:
@@ -651,36 +829,35 @@ def _verify_single_waypoint_capture(
     else:
         reasons.append(f"missing sidecar {meta_path.name}")
 
-    integrity = check_frame_integrity(cand_path, expected_size=expected_size, meta=meta)
+    integrity = check_frame_integrity(cand_path, expected_size=expected_size, meta=meta, require_sidecar=True)
     if not integrity["passed"]:
         reasons.extend(str(r) for r in integrity["reasons"])
 
+    if meta is not None:
+        hour, season, day, weather_code = SWEEP_CONDITIONS[wp.condition]
+        sidecar_errs = validate_capture_sidecar(
+            meta,
+            expected_filename=wp.filename,
+            expected_size=expected_size,
+            expected_preset=expected_preset,
+            expected_pose=wp.pose,
+            expected_clock=(season, day, round(hour * TICKS_PER_HOUR)),
+            expected_weather=WEATHER_NAME_BY_CODE.get(weather_code),
+            require_packaged=True,
+        )
+        reasons.extend(sidecar_errs)
+
     visual_diff: Optional[Dict[str, object]] = None
-    base_path = baselines_dir / wp.filename
     if enforce_baselines:
-        if not base_path.is_file():
-            reasons.append(f"missing baseline PNG {wp.filename}")
-        elif manifest_entries is None or wp.filename not in manifest_entries:
-            reasons.append(f"missing baseline MANIFEST.json entry for {wp.filename}")
-        else:
-            entry = manifest_entries[wp.filename]
-            actual_sha = compute_sha256(base_path)
-            if actual_sha != entry["sha256"]:
-                reasons.append(f"baseline SHA-256 mismatch for {wp.filename}")
-            else:
-                try:
-                    base_rgb, _ = decode_verified_png_rgb(base_path)
-                    cand_rgb, _ = decode_verified_png_rgb(cand_path)
-                    visual_diff = compare_rgb_arrays(
-                        base_rgb,
-                        cand_rgb,
-                        min_ssim=thresholds.min_ssim,
-                        max_changed_pixel_pct=thresholds.max_changed_pixel_pct,
-                    )
-                    if not visual_diff["passed"]:
-                        reasons.append(str(visual_diff["reason"]))
-                except (OSError, ValueError) as exc:
-                    reasons.append(f"visual comparison failed: {exc}")
+        visual_diff, cmp_reasons = _compare_with_baseline(
+            wp,
+            cand_path,
+            base_path,
+            thresholds=thresholds,
+            manifest_entries=manifest_entries,
+            cand_corrupted=bool(integrity["corrupted"]),
+        )
+        reasons.extend(cmp_reasons)
 
     diff_rel: Optional[str] = None
     if reasons:
@@ -695,11 +872,13 @@ def _verify_single_waypoint_capture(
         )
         diff_rel = sanitize_path_for_report(diff_out, repo_root)
 
+    run_id = str(meta["runId"]) if isinstance(meta, dict) and isinstance(meta.get("runId"), str) else None
     return {
         "waypoint": wp.name,
         "district": wp.district,
         "condition": wp.condition,
         "filename": wp.filename,
+        "runId": run_id,
         "captured": True,
         "passed": len(reasons) == 0,
         "integrity": integrity,
@@ -728,6 +907,34 @@ def _tally_sweep_results(results: Sequence[Dict[str, object]]) -> Tuple[int, int
     return captured, passed, blank, corrupted, missing_mat, diffs
 
 
+def _validate_sweep_telemetry(
+    captures_dir: Path,
+    resolution: Tuple[int, int],
+) -> Tuple[bool, List[str]]:
+    tel_doc, tel_err = _load_json_dict(captures_dir / "HP-SWEEP-telemetry.json")
+    if tel_doc is None:
+        return False, [f"sweepTelemetry:{tel_err}"]
+    reasons: List[str] = []
+    if tel_doc.get("checkId") != "HP-SWEEP":
+        reasons.append(f"sweepTelemetry:checkId={tel_doc.get('checkId')!r} != 'HP-SWEEP'")
+    if tel_doc.get("passed") is not True:
+        reasons.append("sweepTelemetry:passed is not true")
+    raw_missing = tel_doc.get("missingMaterialCount")
+    if not _is_strict_int(raw_missing) or int(raw_missing) != 0:
+        reasons.append(f"sweepTelemetry:missingMaterialCount={raw_missing!r} != 0")
+    exp = [int(resolution[0]), int(resolution[1])]
+    vp = [tel_doc.get("viewportWidth"), tel_doc.get("viewportHeight")]
+    bb = [tel_doc.get("backbufferWidth"), tel_doc.get("backbufferHeight")]
+    if vp != exp or bb != exp:
+        reasons.append(f"sweepTelemetry:resolution viewport={vp!r} backbuffer={bb!r} != {exp!r}")
+    raw_asserts = tel_doc.get("assertions")
+    if not isinstance(raw_asserts, list):
+        reasons.append("sweepTelemetry:missing assertions list")
+    elif any(": FAIL" in str(item) for item in raw_asserts):
+        reasons.append("sweepTelemetry:one or more script assertions failed")
+    return len(reasons) == 0, reasons
+
+
 def evaluate_capture_sweep_artifacts(
     captures_dir: Path,
     log_path: Path,
@@ -735,6 +942,7 @@ def evaluate_capture_sweep_artifacts(
     diffs_dir: Path,
     *,
     waypoints: Sequence[CaptureWaypoint] = DEFAULT_SWEEP_WAYPOINTS,
+    preset: str = "High",
     resolution: Tuple[int, int] = (1920, 1080),
     thresholds: HardenedThresholds = HardenedThresholds(),
     exit_code: int = 0,
@@ -743,11 +951,12 @@ def evaluate_capture_sweep_artifacts(
     enforce_baselines: bool = True,
     repo_root: Path = REPO_ROOT,
 ) -> Dict[str, object]:
-    """Audit capture sweep log, 100% waypoint capture, integrity, and visual diffs."""
+    """Audit capture sweep log, 100% waypoint capture, sidecars, material audit, telemetry, and diffs."""
     log_audit = audit_log_file(log_path, exit_code=exit_code, timed_out=timed_out, repo_root=repo_root)
     manifest_ok, manifest_entries, manifest_msg = (
         load_baseline_manifest(baselines_dir) if enforce_baselines else (True, None, "not_required")
     )
+    baseline_prov = load_baseline_manifest_provenance(baselines_dir) if enforce_baselines else None
     results = [
         _verify_single_waypoint_capture(
             wp,
@@ -755,6 +964,7 @@ def evaluate_capture_sweep_artifacts(
             baselines_dir,
             diffs_dir,
             expected_size=resolution,
+            expected_preset=preset,
             thresholds=thresholds,
             manifest_entries=manifest_entries,
             enforce_baselines=enforce_baselines,
@@ -765,9 +975,17 @@ def evaluate_capture_sweep_artifacts(
     captured_count, passed_count, blank_count, corrupted_count, missing_mat_count, diff_artifacts = _tally_sweep_results(
         results
     )
-    mat_doc, _ = _load_json_dict(captures_dir / "HP-SWEEP-materials.json")
-    raw_audit_missing = mat_doc.get("missingMaterialCount", 0) if isinstance(mat_doc, dict) else 0
-    audit_missing = int(raw_audit_missing) if _is_finite_number(raw_audit_missing) else 0
+
+    run_ids = sorted({str(r["runId"]) for r in results if r.get("runId")})
+    expected_run_id = run_ids[0] if len(run_ids) == 1 else None
+    mat_doc, mat_err = _load_json_dict(captures_dir / "HP-SWEEP-materials.json")
+    material_audit = validate_material_audit_dict(
+        mat_doc,
+        expected_check_id="HP-SWEEP",
+        expected_run_id=expected_run_id,
+        missing_error=mat_err,
+    )
+    sweep_tel_ok, sweep_tel_reasons = _validate_sweep_telemetry(captures_dir, resolution)
 
     reasons: List[str] = []
     if not log_audit["passed"]:
@@ -776,25 +994,35 @@ def evaluate_capture_sweep_artifacts(
         reasons.append(f"baselineManifest:{manifest_msg}")
     if captured_count != len(waypoints):
         reasons.append(f"captured {captured_count}/{len(waypoints)} waypoints")
+    if len(run_ids) != 1:
+        reasons.append(f"inconsistent or missing sweep runId across sidecars ({len(run_ids)} distinct)")
     if blank_count > 0 or corrupted_count > 0:
         reasons.append(f"blankFrames={blank_count}, corruptedFrames={corrupted_count}")
-    if missing_mat_count > 0 or audit_missing > 0:
-        reasons.append(f"missingMaterialFrames={missing_mat_count}, auditMissing={audit_missing}")
+    if missing_mat_count > 0:
+        reasons.append(f"missingMaterialFrames={missing_mat_count}")
+    if not material_audit["passed"]:
+        reasons.extend(f"materialAudit:{r}" for r in material_audit["reasons"])
+    if not sweep_tel_ok:
+        reasons.extend(sweep_tel_reasons)
     if passed_count != len(waypoints):
         reasons.append(f"failedWaypoints={len(waypoints) - passed_count}")
 
     return {
         "passed": len(reasons) == 0,
         "elapsedSec": round(elapsed_sec, 3),
+        "runId": expected_run_id,
         "expectedWaypoints": len(waypoints),
         "capturedWaypoints": captured_count,
         "passedWaypoints": passed_count,
         "blankFrames": blank_count,
         "corruptedFrames": corrupted_count,
         "missingMaterialFrames": missing_mat_count,
-        "auditMissingMaterialCount": audit_missing,
+        "auditMissingMaterialCount": material_audit["missingMaterialCount"],
+        "materialAudit": material_audit,
+        "sweepTelemetryOk": sweep_tel_ok,
         "baselineManifestOk": manifest_ok,
         "baselineManifestMessage": manifest_msg,
+        "baselineProvenance": baseline_prov,
         "logAudit": log_audit,
         "waypoints": results,
         "diffArtifacts": diff_artifacts,
@@ -807,28 +1035,35 @@ def evaluate_critical_path_run_artifacts(
     run_dir: Path,
     log_path: Path,
     *,
+    resolution: Tuple[int, int] = (1920, 1080),
     thresholds: HardenedThresholds = HardenedThresholds(),
     exit_code: int = 0,
     timed_out: bool = False,
     elapsed_sec: float = 0.0,
     repo_root: Path = REPO_ROOT,
 ) -> Dict[str, object]:
-    """Audit one critical-path run's log, telemetry, perf, memory, and hero watchdog."""
+    """Audit one critical-path run's log, telemetry, perf, memory, material audit, and hero watchdog."""
     check_id = f"HP-CRIT-{run_index:02d}"
     log_audit = audit_log_file(log_path, exit_code=exit_code, timed_out=timed_out, repo_root=repo_root)
     tel_doc, tel_err = _load_json_dict(run_dir / f"{check_id}-telemetry.json")
+    mat_doc, mat_err = _load_json_dict(run_dir / f"{check_id}-materials.json")
+    material_audit = validate_material_audit_dict(mat_doc, expected_check_id=check_id, missing_error=mat_err)
 
     reasons: List[str] = []
     if not log_audit["passed"]:
         reasons.extend(f"log:{r}" for r in log_audit["reasons"])
+    if not material_audit["passed"]:
+        reasons.extend(f"materialAudit:{r}" for r in material_audit["reasons"])
 
     perf_eval: Dict[str, object] = {"passed": False, "reasons": [tel_err]}
     hero_eval: Dict[str, object] = {"passed": False, "reasons": [tel_err]}
     if tel_doc is None:
         reasons.append(tel_err)
     else:
-        perf_eval = _evaluate_perf_and_memory(tel_doc, thresholds, window_name="critical_path")
-        hero_eval = _evaluate_hero_and_assertions(tel_doc, thresholds)
+        perf_eval = _evaluate_perf_and_memory(
+            tel_doc, thresholds, window_name="critical_path", expected_resolution=resolution
+        )
+        hero_eval = _evaluate_hero_and_assertions(tel_doc, thresholds, expected_check_id=check_id)
         if not perf_eval["passed"]:
             reasons.extend(f"perf:{r}" for r in perf_eval["reasons"])
         if not hero_eval["passed"]:
@@ -842,6 +1077,7 @@ def evaluate_critical_path_run_artifacts(
         "logAudit": log_audit,
         "performance": perf_eval,
         "heroCheck": hero_eval,
+        "materialAudit": material_audit,
         "reasons": reasons,
     }
 
@@ -850,19 +1086,24 @@ def evaluate_soak_artifacts(
     soak_dir: Path,
     log_path: Path,
     *,
+    resolution: Tuple[int, int] = (1920, 1080),
     thresholds: HardenedThresholds = HardenedThresholds(),
     exit_code: int = 0,
     timed_out: bool = False,
     elapsed_sec: float = 0.0,
     repo_root: Path = REPO_ROOT,
 ) -> Dict[str, object]:
-    """Audit a 5-minute soak run's log, sustained frame time, hitches, memory growth, and hero health."""
+    """Audit a 5-minute soak run's log, sustained frame time, hitches, memory growth, materials, and hero health."""
     log_audit = audit_log_file(log_path, exit_code=exit_code, timed_out=timed_out, repo_root=repo_root)
     tel_doc, tel_err = _load_json_dict(soak_dir / "HP-SOAK-telemetry.json")
+    mat_doc, mat_err = _load_json_dict(soak_dir / "HP-SOAK-materials.json")
+    material_audit = validate_material_audit_dict(mat_doc, expected_check_id="HP-SOAK", missing_error=mat_err)
 
     reasons: List[str] = []
     if not log_audit["passed"]:
         reasons.extend(f"log:{r}" for r in log_audit["reasons"])
+    if not material_audit["passed"]:
+        reasons.extend(f"materialAudit:{r}" for r in material_audit["reasons"])
 
     perf_eval: Dict[str, object] = {"passed": False, "reasons": [tel_err]}
     hero_eval: Dict[str, object] = {"passed": False, "reasons": [tel_err]}
@@ -873,9 +1114,10 @@ def evaluate_soak_artifacts(
             tel_doc,
             thresholds,
             window_name="soak_5min",
+            expected_resolution=resolution,
             require_min_duration_sec=thresholds.min_soak_duration_sec,
         )
-        hero_eval = _evaluate_hero_and_assertions(tel_doc, thresholds)
+        hero_eval = _evaluate_hero_and_assertions(tel_doc, thresholds, expected_check_id="HP-SOAK")
         if not perf_eval["passed"]:
             reasons.extend(f"perf:{r}" for r in perf_eval["reasons"])
         if not hero_eval["passed"]:
@@ -888,6 +1130,7 @@ def evaluate_soak_artifacts(
         "logAudit": log_audit,
         "performance": perf_eval,
         "heroCheck": hero_eval,
+        "materialAudit": material_audit,
         "reasons": reasons,
     }
 
@@ -901,6 +1144,7 @@ def _stage_and_run_script(
     deterministic: bool,
     timeout_sec: float,
     runner: ProcessRunner,
+    launched_commands: Optional[List[Tuple[str, ...]]] = None,
 ) -> ProcessResult:
     """Stage script under packaged game's Saved/, execute UE5 offscreen, and copy outputs to dest_dir."""
     game_root = resolve_packaged_game_root(exe_path)
@@ -937,6 +1181,8 @@ def _stage_and_run_script(
         deterministic=deterministic,
     )
     proc_res = runner(cmd, game_root, log_path, timeout_sec)
+    if launched_commands is not None:
+        launched_commands.append(tuple(proc_res.command))
 
     for name in copy_names:
         src = packaged_captures / name
@@ -945,23 +1191,6 @@ def _stage_and_run_script(
             dst.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(src, dst)
     return proc_res
-
-
-def _git_head_sha(repo_root: Path) -> str:
-    try:
-        proc = subprocess.run(
-            ["git", "-C", str(repo_root), "rev-parse", "HEAD"],
-            stdin=subprocess.DEVNULL,
-            capture_output=True,
-            text=True,
-            timeout=10,
-            check=False,
-        )
-        if proc.returncode == 0 and proc.stdout.strip():
-            return proc.stdout.strip()
-    except (OSError, subprocess.SubprocessError):
-        pass
-    return "unknown"
 
 
 def _write_sanitized_report(report_path: Path, payload: Dict[str, object], repo_root: Path) -> Dict[str, object]:
@@ -980,19 +1209,26 @@ def _write_sanitized_report(report_path: Path, payload: Dict[str, object], repo_
 def _evaluate_critical_criteria(
     critical_runs: Sequence[Dict[str, object]],
     thresholds: HardenedThresholds,
-) -> Tuple[bool, bool, bool, List[str]]:
+) -> Tuple[Optional[bool], Optional[bool], Optional[bool], List[str], List[str]]:
+    if not critical_runs:
+        return None, None, None, [], []
     stability_ok = True
     perf_ok = True
     memory_ok = True
     failures: List[str] = []
-    if not critical_runs:
-        return stability_ok, perf_ok, memory_ok, failures
+    incomplete_reasons: List[str] = []
     passed_crit = sum(1 for r in critical_runs if r["passed"])
-    if len(critical_runs) < thresholds.required_consecutive_runs or passed_crit != len(critical_runs):
+    if passed_crit != len(critical_runs):
         stability_ok = False
         failures.append(
             f"criticalPath stability failed: {passed_crit}/{len(critical_runs)} green "
             f"(required {thresholds.required_consecutive_runs}/{thresholds.required_consecutive_runs})"
+        )
+    elif len(critical_runs) < thresholds.required_consecutive_runs:
+        stability_ok = False
+        incomplete_reasons.append(
+            f"incomplete stability coverage: {len(critical_runs)}/{thresholds.required_consecutive_runs} "
+            "consecutive critical-path runs executed"
         )
     for run in critical_runs:
         perf_reasons = [str(x) for x in run["performance"]["reasons"]]
@@ -1002,7 +1238,7 @@ def _evaluate_critical_criteria(
             perf_ok = False
         if not run["passed"]:
             failures.extend(f"{run['checkId']}: {msg}" for msg in run["reasons"])
-    return stability_ok, perf_ok, memory_ok, failures
+    return stability_ok, perf_ok, memory_ok, failures, incomplete_reasons
 
 
 def _collect_audits(
@@ -1020,63 +1256,197 @@ def _collect_audits(
 
 def _evaluate_soak_criteria(
     soak_result: Optional[Dict[str, object]],
-) -> Tuple[bool, bool, bool, bool, List[str]]:
-    if soak_result is None or bool(soak_result.get("passed")):
+) -> Tuple[Optional[bool], Optional[bool], Optional[bool], Optional[bool], List[str]]:
+    if soak_result is None:
+        return None, None, None, None, []
+    if bool(soak_result.get("passed")):
         return True, True, True, True, []
     soak_reasons = [str(x) for x in soak_result.get("reasons", [])]
     mem_ok = not any("memory" in x.lower() for x in soak_reasons)
-    perf_ok = not any("frame" in x.lower() or "hitch" in x.lower() for x in soak_reasons)
-    stab_ok = not any("log:" in x.lower() or "hero:" in x.lower() for x in soak_reasons)
+    perf_ok = not any(
+        any(tok in x.lower() for tok in ("frame", "hitch", "duration", "resolution"))
+        for x in soak_reasons
+    )
+    stab_ok = not any(
+        any(tok in x.lower() for tok in ("log", "hero", "material", "provenance", "payload"))
+        for x in soak_reasons
+    )
     return False, stab_ok, perf_ok, mem_ok, [f"soak: {msg}" for msg in soak_reasons]
+
+
+def _combine_opt_bool(a: Optional[bool], b: Optional[bool]) -> Optional[bool]:
+    if a is None:
+        return b
+    if b is None:
+        return a
+    return a and b
+
+
+def _derive_host_input_isolation(
+    mode: str,
+    launched_commands: Sequence[Tuple[str, ...]],
+) -> Tuple[Optional[bool], Dict[str, object]]:
+    if mode == "verify-only":
+        return None, {
+            "mode": "offline_verify_only",
+            "configured": None,
+            "independentlyObserved": False,
+            "launchedProcesses": 0,
+        }
+    if not launched_commands:
+        return False, {
+            "mode": "no_processes_launched",
+            "configured": False,
+            "independentlyObserved": False,
+            "launchedProcesses": 0,
+        }
+    all_flags = all(all(flag in cmd for flag in REQUIRED_ISOLATION_FLAGS) for cmd in launched_commands)
+    return all_flags, {
+        "mode": "offscreen_hidden_configured" if all_flags else "unisolated_flags",
+        "configured": all_flags,
+        "requiredFlags": list(REQUIRED_ISOLATION_FLAGS),
+        "hiddenProcess": os.name == "nt",
+        "independentlyObserved": False,
+        "launchedProcesses": len(launched_commands),
+    }
+
+
+def _scope_for_mode(mode: str) -> str:
+    return {
+        "pipeline": "full_pipeline",
+        "soak": "soak_only",
+        "sweep": "capture_sweep_only",
+        "verify-only": "verify_only",
+    }.get(mode, mode)
+
+
+def _timing_summary(
+    *,
+    mode: str,
+    total_elapsed_sec: float,
+    soak_seconds: int,
+    soak_result: Optional[Dict[str, object]],
+    enforce_budget: bool,
+) -> Dict[str, object]:
+    soak_elapsed: Optional[float] = None
+    if isinstance(soak_result, dict) and _is_finite_number(soak_result.get("elapsedSec")):
+        soak_elapsed = round(float(soak_result["elapsedSec"]), 3)
+    if mode == "pipeline" and soak_seconds <= 0:
+        combined = round(total_elapsed_sec + (soak_elapsed or 0.0), 3)
+        contract = "standard_pipeline_under_300s_with_provenance_matched_300s_soak"
+    elif mode == "soak":
+        combined = round(total_elapsed_sec, 3)
+        contract = "standalone_300s_steady_state_soak_not_subject_to_pipeline_budget"
+    elif mode == "sweep":
+        combined = round(total_elapsed_sec, 3)
+        contract = "standalone_capture_sweep"
+    elif mode == "verify-only":
+        combined = round(total_elapsed_sec, 3)
+        contract = "offline_artifact_verification"
+    else:
+        combined = round(total_elapsed_sec, 3)
+        contract = "inline_soak_exceeds_300s_wall_clock_budget"
+    return {
+        "totalElapsedSec": round(total_elapsed_sec, 3),
+        "soakElapsedSec": soak_elapsed,
+        "combinedElapsedSec": combined,
+        "budgetEnforced": enforce_budget,
+        "timingContract": contract,
+    }
 
 
 def _build_pipeline_report(
     *,
     mode: str,
     total_elapsed_sec: float,
+    soak_seconds: int,
     thresholds: HardenedThresholds,
     critical_runs: List[Dict[str, object]],
     sweep_result: Optional[Dict[str, object]],
     soak_result: Optional[Dict[str, object]],
     enforce_budget: bool,
-    repo_root: Path,
+    build_provenance: Dict[str, object],
+    launched_commands: Sequence[Tuple[str, ...]],
 ) -> Dict[str, object]:
-    """Assemble the single machine-readable pass/fail JSON report."""
-    stability_ok, perf_ok, memory_ok, failures = _evaluate_critical_criteria(critical_runs, thresholds)
-    diff_artifacts: List[str] = []
+    """Assemble the single machine-readable pass/fail/incomplete JSON report."""
+    crit_stab, crit_perf, crit_mem, failures, incomplete_reasons = _evaluate_critical_criteria(
+        critical_runs, thresholds
+    )
+    failures.extend(check_build_provenance_consistency(build_provenance, live_execution=(mode != "verify-only")))
 
-    sweep_ok = True
+    diff_artifacts: List[str] = []
+    sweep_ok: Optional[bool] = None
     if sweep_result is not None:
         sweep_ok = bool(sweep_result["passed"])
         diff_artifacts.extend(str(p) for p in sweep_result.get("diffArtifacts", []))
         if not sweep_ok:
             failures.extend(f"sweep: {msg}" for msg in sweep_result.get("reasons", []))
 
+    soak_ok, soak_stab, soak_perf, soak_mem, soak_failures = _evaluate_soak_criteria(soak_result)
+    failures.extend(soak_failures)
+
+    stability_ok = _combine_opt_bool(crit_stab, soak_stab)
+    perf_ok = _combine_opt_bool(crit_perf, soak_perf)
+    memory_ok = _combine_opt_bool(crit_mem, soak_mem)
+
     if not critical_runs and sweep_result is None and soak_result is None:
         failures.append("no playtest, capture sweep, or soak artifacts were evaluated")
 
-    soak_ok, soak_stab, soak_perf, soak_mem, soak_failures = _evaluate_soak_criteria(soak_result)
-    stability_ok = stability_ok and soak_stab
-    perf_ok = perf_ok and soak_perf
-    memory_ok = memory_ok and soak_mem
-    failures.extend(soak_failures)
+    if mode in ("pipeline", "verify-only") and (critical_runs or sweep_result is not None or soak_result is not None):
+        if not critical_runs:
+            incomplete_reasons.append(
+                f"incomplete certification: missing {thresholds.required_consecutive_runs} critical-path runs"
+            )
+        if sweep_result is None:
+            incomplete_reasons.append("incomplete certification: missing deterministic capture sweep")
+        if soak_result is None:
+            incomplete_reasons.append(
+                "incomplete certification: missing validated 300s soak report (pass --soak-report)"
+            )
 
-    budget_ok = (not enforce_budget) or (total_elapsed_sec < thresholds.budget_sec)
-    if not budget_ok:
+    budget_ok: Optional[bool] = (total_elapsed_sec < thresholds.budget_sec) if enforce_budget else None
+    if budget_ok is False:
         failures.append(f"speed budget exceeded: {total_elapsed_sec:.1f}s >= {thresholds.budget_sec:.1f}s")
 
-    all_passed = stability_ok and perf_ok and memory_ok and sweep_ok and soak_ok and budget_ok and not failures
+    if failures:
+        status = "FAIL"
+    elif incomplete_reasons:
+        status = "INCOMPLETE"
+    else:
+        status = "PASS"
+    all_failures = failures + incomplete_reasons
+    all_passed = status == "PASS"
+
+    host_isolated, host_isolation_detail = _derive_host_input_isolation(mode, launched_commands)
+    timing = _timing_summary(
+        mode=mode,
+        total_elapsed_sec=total_elapsed_sec,
+        soak_seconds=soak_seconds,
+        soak_result=soak_result,
+        enforce_budget=enforce_budget,
+    )
+    baseline_prov = sweep_result.get("baselineProvenance") if isinstance(sweep_result, dict) else None
+
     return {
         "schemaVersion": HARDENED_SCHEMA_VERSION,
         "mode": mode,
-        "status": "PASS" if all_passed else "FAIL",
+        "scope": _scope_for_mode(mode),
+        "status": status,
         "passed": all_passed,
-        "hostInputIsolated": True,
+        "hostInputIsolated": host_isolated,
+        "hostInputIsolation": host_isolation_detail,
         "timestampUtc": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-        "gitCommit": _git_head_sha(repo_root),
-        "totalElapsedSec": round(total_elapsed_sec, 3),
+        "gitCommit": build_provenance["gitCommit"],
+        "buildProvenance": build_provenance,
+        "baselineProvenance": baseline_prov,
+        "totalElapsedSec": timing["totalElapsedSec"],
+        "soakElapsedSec": timing["soakElapsedSec"],
+        "combinedElapsedSec": timing["combinedElapsedSec"],
         "budgetSec": thresholds.budget_sec,
+        "budgetEnforced": timing["budgetEnforced"],
         "budgetPassed": budget_ok,
+        "timingContract": timing["timingContract"],
+        "requestedSoakSeconds": soak_seconds if soak_seconds > 0 else None,
         "thresholds": {
             "requiredConsecutiveRuns": thresholds.required_consecutive_runs,
             "maxMeanFrameMs": thresholds.max_mean_frame_ms,
@@ -1086,6 +1456,7 @@ def _build_pipeline_report(
             "maxChangedPixelPct": thresholds.max_changed_pixel_pct,
             "budgetSec": thresholds.budget_sec,
             "minSoakDurationSec": thresholds.min_soak_duration_sec,
+            "minHeroTravelCm": thresholds.min_hero_travel_cm,
         },
         "criteria": {
             "stability": stability_ok,
@@ -1100,17 +1471,27 @@ def _build_pipeline_report(
         "captureSweep": sweep_result,
         "soak": soak_result,
         "diffArtifacts": diff_artifacts,
-        "failures": failures,
+        "failures": all_failures,
     }
 
 
-def _load_external_soak_report(path: Path) -> Dict[str, object]:
-    doc, err = _load_json_dict(path)
-    if doc is None:
-        return {"passed": False, "reasons": [f"external soak report error: {err}"]}
-    if isinstance(doc.get("soak"), dict):
-        return doc["soak"]
-    return doc
+def _load_external_soak_report(
+    path: Path,
+    *,
+    thresholds: HardenedThresholds,
+    resolution: Tuple[int, int],
+    expected_provenance: Optional[Dict[str, object]],
+) -> Dict[str, object]:
+    return revalidate_external_soak_report(
+        path,
+        max_mean_frame_ms=thresholds.max_mean_frame_ms,
+        max_hitches_per_min=thresholds.max_hitches_per_min,
+        max_memory_growth_pct=thresholds.max_memory_growth_pct,
+        min_soak_duration_sec=thresholds.min_soak_duration_sec,
+        min_hero_travel_cm=thresholds.min_hero_travel_cm,
+        expected_resolution=resolution,
+        expected_provenance=expected_provenance,
+    )
 
 
 def _run_verify_only_stage(
@@ -1118,10 +1499,12 @@ def _run_verify_only_stage(
     baselines_dir: Path,
     *,
     runs: int,
+    preset: str,
     resolution: Tuple[int, int],
     soak_report_path: Optional[Path],
     thresholds: HardenedThresholds,
     waypoints: Sequence[CaptureWaypoint],
+    build_provenance: Dict[str, object],
     repo_root: Path,
 ) -> Tuple[List[Dict[str, object]], Optional[Dict[str, object]], Optional[Dict[str, object]]]:
     diffs_dir = out_dir / "diffs"
@@ -1133,7 +1516,7 @@ def _run_verify_only_stage(
         if run_dir.is_dir() or log_path.is_file():
             critical_runs.append(
                 evaluate_critical_path_run_artifacts(
-                    idx, run_dir, log_path, thresholds=thresholds, repo_root=repo_root
+                    idx, run_dir, log_path, resolution=resolution, thresholds=thresholds, repo_root=repo_root
                 )
             )
     sweep_result: Optional[Dict[str, object]] = None
@@ -1146,6 +1529,7 @@ def _run_verify_only_stage(
             baselines_dir,
             diffs_dir,
             waypoints=waypoints,
+            preset=preset,
             resolution=resolution,
             thresholds=thresholds,
             enforce_baselines=True,
@@ -1153,10 +1537,15 @@ def _run_verify_only_stage(
         )
     soak_result: Optional[Dict[str, object]] = None
     if soak_report_path is not None:
-        soak_result = _load_external_soak_report(soak_report_path)
+        soak_result = _load_external_soak_report(
+            soak_report_path,
+            thresholds=thresholds,
+            resolution=resolution,
+            expected_provenance=build_provenance,
+        )
     elif (out_dir / "soak").is_dir() or (logs_dir / "soak.log").is_file():
         soak_result = evaluate_soak_artifacts(
-            out_dir / "soak", logs_dir / "soak.log", thresholds=thresholds, repo_root=repo_root
+            out_dir / "soak", logs_dir / "soak.log", resolution=resolution, thresholds=thresholds, repo_root=repo_root
         )
     return critical_runs, sweep_result, soak_result
 
@@ -1170,6 +1559,7 @@ def _run_critical_path_stage(
     resolution: Tuple[int, int],
     thresholds: HardenedThresholds,
     runner: ProcessRunner,
+    launched_commands: List[Tuple[str, ...]],
     repo_root: Path,
 ) -> List[Dict[str, object]]:
     logs_dir = out_dir / "logs"
@@ -1179,13 +1569,21 @@ def _run_critical_path_stage(
         log_path = logs_dir / f"crit_{idx:02d}.log"
         script = build_critical_path_script(run_index=idx, preset=preset, resolution=resolution)
         proc = _stage_and_run_script(
-            exe_path, script, run_dir, log_path, deterministic=False, timeout_sec=120.0, runner=runner
+            exe_path,
+            script,
+            run_dir,
+            log_path,
+            deterministic=False,
+            timeout_sec=120.0,
+            runner=runner,
+            launched_commands=launched_commands,
         )
         results.append(
             evaluate_critical_path_run_artifacts(
                 idx,
                 run_dir,
                 log_path,
+                resolution=resolution,
                 thresholds=thresholds,
                 exit_code=proc.exit_code,
                 timed_out=proc.timed_out,
@@ -1206,14 +1604,23 @@ def _run_sweep_stage(
     update_baselines: bool,
     thresholds: HardenedThresholds,
     waypoints: Sequence[CaptureWaypoint],
+    build_provenance: Dict[str, object],
     runner: ProcessRunner,
+    launched_commands: List[Tuple[str, ...]],
     repo_root: Path,
 ) -> Dict[str, object]:
     sweep_dir = out_dir / "sweep"
     sweep_log = out_dir / "logs" / "sweep.log"
     sweep_script = build_capture_sweep_script(waypoints=waypoints, preset=preset, resolution=resolution)
     proc = _stage_and_run_script(
-        exe_path, sweep_script, sweep_dir, sweep_log, deterministic=True, timeout_sec=180.0, runner=runner
+        exe_path,
+        sweep_script,
+        sweep_dir,
+        sweep_log,
+        deterministic=True,
+        timeout_sec=180.0,
+        runner=runner,
+        launched_commands=launched_commands,
     )
     sweep_result = evaluate_capture_sweep_artifacts(
         sweep_dir,
@@ -1221,6 +1628,7 @@ def _run_sweep_stage(
         baselines_dir,
         out_dir / "diffs",
         waypoints=waypoints,
+        preset=preset,
         resolution=resolution,
         thresholds=thresholds,
         exit_code=proc.exit_code,
@@ -1234,10 +1642,14 @@ def _run_sweep_stage(
             baselines_dir,
             sweep_dir,
             waypoints,
-            commit_sha=_git_head_sha(repo_root),
+            commit_sha=str(build_provenance.get("gitCommit") or git_head_sha(repo_root)),
             preset=preset,
             resolution=resolution,
+            dirty_working_tree=build_provenance.get("dirtyWorkingTree") if isinstance(build_provenance.get("dirtyWorkingTree"), bool) else None,
+            source_sha256=str(build_provenance["sourceSha256"]) if build_provenance.get("sourceSha256") else None,
+            executable_sha256=str(build_provenance["executableSha256"]) if build_provenance.get("executableSha256") else None,
         )
+        sweep_result["baselineProvenance"] = load_baseline_manifest_provenance(baselines_dir)
     return sweep_result
 
 
@@ -1250,29 +1662,27 @@ def _run_soak_stage(
     resolution: Tuple[int, int],
     thresholds: HardenedThresholds,
     runner: ProcessRunner,
+    launched_commands: List[Tuple[str, ...]],
     repo_root: Path,
 ) -> Dict[str, object]:
     soak_dir = out_dir / "soak"
     soak_log = out_dir / "logs" / "soak.log"
     soak_script = build_soak_script(duration_sec=duration_sec, preset=preset, resolution=resolution)
-    soak_thresholds = HardenedThresholds(
-        required_consecutive_runs=thresholds.required_consecutive_runs,
-        max_mean_frame_ms=thresholds.max_mean_frame_ms,
-        max_hitches_per_min=thresholds.max_hitches_per_min,
-        max_memory_growth_pct=thresholds.max_memory_growth_pct,
-        min_ssim=thresholds.min_ssim,
-        max_changed_pixel_pct=thresholds.max_changed_pixel_pct,
-        budget_sec=thresholds.budget_sec,
-        min_soak_duration_sec=min(thresholds.min_soak_duration_sec, duration_sec * 0.85),
-        min_hero_travel_cm=thresholds.min_hero_travel_cm,
-    )
     proc = _stage_and_run_script(
-        exe_path, soak_script, soak_dir, soak_log, deterministic=False, timeout_sec=duration_sec + 180.0, runner=runner
+        exe_path,
+        soak_script,
+        soak_dir,
+        soak_log,
+        deterministic=False,
+        timeout_sec=duration_sec + 180.0,
+        runner=runner,
+        launched_commands=launched_commands,
     )
     return evaluate_soak_artifacts(
         soak_dir,
         soak_log,
-        thresholds=soak_thresholds,
+        resolution=resolution,
+        thresholds=thresholds,
         exit_code=proc.exit_code,
         timed_out=proc.timed_out,
         elapsed_sec=proc.elapsed_sec,
@@ -1300,6 +1710,8 @@ def run_pipeline(
 ) -> Tuple[int, Dict[str, object]]:
     """Execute the requested hardened playtest mode and emit a sanitized JSON report."""
     started = time.monotonic()
+    build_provenance = collect_build_provenance(exe_path, repo_root)
+    launched_commands: List[Tuple[str, ...]] = []
     critical_runs: List[Dict[str, object]] = []
     sweep_result: Optional[Dict[str, object]] = None
     soak_result: Optional[Dict[str, object]] = None
@@ -1309,10 +1721,12 @@ def run_pipeline(
             out_dir,
             baselines_dir,
             runs=runs,
+            preset=preset,
             resolution=resolution,
             soak_report_path=soak_report_path,
             thresholds=thresholds,
             waypoints=waypoints,
+            build_provenance=build_provenance,
             repo_root=repo_root,
         )
     else:
@@ -1327,6 +1741,7 @@ def run_pipeline(
                 resolution=resolution,
                 thresholds=thresholds,
                 runner=runner,
+                launched_commands=launched_commands,
                 repo_root=repo_root,
             )
         if mode in ("pipeline", "sweep"):
@@ -1339,7 +1754,9 @@ def run_pipeline(
                 update_baselines=update_baselines,
                 thresholds=thresholds,
                 waypoints=waypoints,
+                build_provenance=build_provenance,
                 runner=runner,
+                launched_commands=launched_commands,
                 repo_root=repo_root,
             )
         if mode == "soak" or (mode == "pipeline" and soak_seconds > 0):
@@ -1351,21 +1768,29 @@ def run_pipeline(
                 resolution=resolution,
                 thresholds=thresholds,
                 runner=runner,
+                launched_commands=launched_commands,
                 repo_root=repo_root,
             )
         elif soak_report_path is not None:
-            soak_result = _load_external_soak_report(soak_report_path)
+            soak_result = _load_external_soak_report(
+                soak_report_path,
+                thresholds=thresholds,
+                resolution=resolution,
+                expected_provenance=build_provenance,
+            )
 
-    enforce_budget = mode == "pipeline" and soak_seconds <= 0
+    enforce_budget = mode == "pipeline"
     report = _build_pipeline_report(
         mode=mode,
         total_elapsed_sec=time.monotonic() - started,
+        soak_seconds=soak_seconds,
         thresholds=thresholds,
         critical_runs=critical_runs,
         sweep_result=sweep_result,
         soak_result=soak_result,
         enforce_budget=enforce_budget,
-        repo_root=repo_root,
+        build_provenance=build_provenance,
+        launched_commands=launched_commands,
     )
     sanitized = _write_sanitized_report(report_path, report, repo_root)
     return (0 if sanitized["passed"] else 1), sanitized
@@ -1394,7 +1819,7 @@ def _parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
         help="Optional seconds to wait (before budget timer starts) for foreign UE/game processes to exit.",
     )
     parser.add_argument("--soak-seconds", type=int, default=0, help="Soak duration in seconds (default 300 in --mode soak).")
-    parser.add_argument("--soak-report", type=Path, default=None, help="Optional pre-verified soak JSON report to include.")
+    parser.add_argument("--soak-report", type=Path, default=None, help="Pre-verified HP-SOAK JSON report to re-validate and attach.")
     parser.add_argument("--update-baselines", action="store_true", help="Write verified sweep PNGs + SHA-256 MANIFEST.json.")
     parser.add_argument("--out-dir", type=Path, default=REPO_ROOT / DEFAULT_OUT_REL)
     parser.add_argument("--baselines-dir", type=Path, default=REPO_ROOT / DEFAULT_BASELINES_REL)
@@ -1427,7 +1852,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
 
     soak_sec = args.soak_seconds if args.soak_seconds > 0 else (300 if args.mode == "soak" else 0)
     thresholds = HardenedThresholds(
-        required_consecutive_runs=args.runs if args.mode == "pipeline" else 3,
+        required_consecutive_runs=3,
         budget_sec=float(args.budget_sec),
     )
     code, report = run_pipeline(

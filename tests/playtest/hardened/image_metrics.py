@@ -12,6 +12,7 @@ import numpy as np
 from PIL import Image, ImageDraw
 
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
+PNG_DECODE_ERRORS = (OSError, ValueError, SyntaxError, Image.DecompressionBombError)
 SSIM_C1 = (0.01 * 255.0) ** 2
 SSIM_C2 = (0.03 * 255.0) ** 2
 SSIM_WINDOW_SIZE = 11
@@ -25,8 +26,13 @@ CHANGED_PIXEL_CHANNEL_DELTA = 4
 MIN_MEAN_LUMA = 2.0
 MAX_MEAN_LUMA = 253.0
 MIN_STD_LUMA = 1.5
-MAX_MAGENTA_PCT = 1.0
+MAX_MAGENTA_PCT = 0.1
+MAGENTA_BLOCK_PX = 32
+MAGENTA_BLOCK_MIN_FRACTION = 0.75
 MIN_SOLID_BAND_FRACTION = 0.35
+SIDECAR_POSE_POS_TOL_CM = 5.0
+SIDECAR_POSE_ANGLE_TOL_DEG = 0.5
+SIDECAR_CLOCK_TICK_TOL = 60
 WORLDGRID_TILE_PX = 64
 WORLDGRID_MIN_NEUTRAL_FRACTION = 0.72
 WORLDGRID_MIN_LUMA_SPREAD = 18.0
@@ -330,22 +336,179 @@ def detect_worldgrid_checkerboard(rgb: np.ndarray, luma: Optional[np.ndarray] = 
     }
 
 
-def _check_sidecar_integrity(meta: Optional[Dict[str, object]]) -> Tuple[List[str], int, List[str]]:
+def _detect_magenta_block(
+    magenta_mask: np.ndarray,
+    block_px: int = MAGENTA_BLOCK_PX,
+    min_fraction: float = MAGENTA_BLOCK_MIN_FRACTION,
+) -> bool:
+    """Detect localized contiguous magenta shader-error patches (e.g., >= 32x32 block)."""
+    h, w = magenta_mask.shape
+    if h < block_px or w < block_px or not bool(np.any(magenta_mask)):
+        return False
+    integral = (
+        np.pad(magenta_mask.astype(np.int32), ((1, 0), (1, 0)), mode="constant")
+        .cumsum(axis=0)
+        .cumsum(axis=1)
+    )
+    sums = (
+        integral[block_px:, block_px:]
+        - integral[:-block_px, block_px:]
+        - integral[block_px:, :-block_px]
+        + integral[:-block_px, :-block_px]
+    )
+    return int(np.max(sums)) >= int(block_px * block_px * min_fraction)
+
+
+def _is_strict_int(value: object) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
+def _is_finite_num(value: object) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(float(value))
+
+
+def _check_sidecar_integrity(
+    meta: Optional[Dict[str, object]],
+    *,
+    require_sidecar: bool = False,
+) -> Tuple[List[str], int, List[str], bool]:
+    """Check sidecar material audit and lens blockage, failing closed on missing or negative counts."""
     if not isinstance(meta, dict):
-        return [], 0, []
+        if require_sidecar:
+            return ["missing or invalid capture sidecar metadata"], -1, [], True
+        return [], 0, [], False
+
     reasons: List[str] = []
-    missing_count = 0
+    missing_count = -1
     missing_list: List[str] = []
+    missing_flag = False
+
     raw_count = meta.get("missingMaterialCount")
-    if isinstance(raw_count, (int, float)) and not isinstance(raw_count, bool) and int(raw_count) > 0:
+    if not _is_strict_int(raw_count) or int(raw_count) < 0:
+        missing_flag = True
+        reasons.append(f"sidecar missingMaterialCount missing or unaudited ({raw_count!r})")
+    else:
         missing_count = int(raw_count)
-        raw_list = meta.get("missingMaterials")
-        if isinstance(raw_list, list):
-            missing_list = [str(item) for item in raw_list[:10]]
-        reasons.append(f"sidecar missingMaterialCount={missing_count}")
-    if meta.get("lensBlocked") is True:
+        if missing_count > 0:
+            missing_flag = True
+            raw_list = meta.get("missingMaterials")
+            if isinstance(raw_list, list):
+                missing_list = [str(item) for item in raw_list[:10]]
+            reasons.append(f"sidecar missingMaterialCount={missing_count}")
+
+    lens_blocked = meta.get("lensBlocked")
+    if lens_blocked is True:
         reasons.append("sidecar lensBlocked=true")
-    return reasons, missing_count, missing_list
+    elif require_sidecar and lens_blocked is not False:
+        reasons.append(f"sidecar lensBlocked must be false (got {lens_blocked!r})")
+
+    return reasons, missing_count, missing_list, missing_flag
+
+
+def _validate_sidecar_pose(
+    meta: Dict[str, object],
+    expected_pose: Tuple[float, float, float, float, float],
+) -> List[str]:
+    pose = meta.get("cameraPose")
+    if not isinstance(pose, dict):
+        return ["sidecar missing cameraPose object"]
+    keys = ("eyeXCm", "eyeYCm", "eyeZCm", "eyeYawDeg", "eyePitchDeg")
+    if not all(_is_finite_num(pose.get(k)) for k in keys):
+        return ["sidecar cameraPose missing finite eye coordinates/angles"]
+    ex, ey, ez, eyaw, epitch = expected_pose
+    pos_err = max(
+        abs(float(pose["eyeXCm"]) - ex),
+        abs(float(pose["eyeYCm"]) - ey),
+        abs(float(pose["eyeZCm"]) - ez),
+    )
+    yaw_err = abs(math.remainder(float(pose["eyeYawDeg"]) - eyaw, 360.0))
+    pitch_err = abs(float(pose["eyePitchDeg"]) - epitch)
+    reasons: List[str] = []
+    if pos_err > SIDECAR_POSE_POS_TOL_CM:
+        reasons.append(f"sidecar cameraPose position error {pos_err:.2f}cm > {SIDECAR_POSE_POS_TOL_CM:.1f}cm")
+    if yaw_err > SIDECAR_POSE_ANGLE_TOL_DEG or pitch_err > SIDECAR_POSE_ANGLE_TOL_DEG:
+        reasons.append(
+            f"sidecar cameraPose angle error yaw={yaw_err:.2f}deg pitch={pitch_err:.2f}deg "
+            f"(> {SIDECAR_POSE_ANGLE_TOL_DEG:.1f}deg)"
+        )
+    return reasons
+
+
+def _validate_sidecar_clock_weather(
+    meta: Dict[str, object],
+    expected_clock: Optional[Tuple[int, int, int]],
+    expected_weather: Optional[str],
+) -> List[str]:
+    reasons: List[str] = []
+    if expected_clock is not None:
+        clk = meta.get("clock")
+        if not isinstance(clk, dict):
+            reasons.append("sidecar missing clock object")
+        else:
+            exp_season, exp_day, exp_tick = expected_clock
+            season = clk.get("season")
+            day = clk.get("day")
+            tick = clk.get("tickInDay")
+            if not (_is_strict_int(season) and _is_strict_int(day) and _is_strict_int(tick)):
+                reasons.append("sidecar clock missing integer season/day/tickInDay")
+            elif season != exp_season or day != exp_day or abs(int(tick) - exp_tick) > SIDECAR_CLOCK_TICK_TOL:
+                reasons.append(
+                    f"sidecar clock mismatch: got (season={season}, day={day}, tick={tick}) "
+                    f"!= expected ({exp_season}, {exp_day}, {exp_tick})"
+                )
+    if expected_weather is not None:
+        weather = meta.get("weather")
+        if not isinstance(weather, dict) or not isinstance(weather.get("state"), str):
+            reasons.append("sidecar missing weather.state")
+        elif weather["state"].casefold() != expected_weather.casefold():
+            reasons.append(f"sidecar weather.state={weather['state']!r} != {expected_weather!r}")
+    return reasons
+
+
+def validate_capture_sidecar(
+    meta: Optional[Dict[str, object]],
+    *,
+    expected_filename: str,
+    expected_size: Tuple[int, int],
+    expected_preset: Optional[str] = None,
+    expected_pose: Optional[Tuple[float, float, float, float, float]] = None,
+    expected_clock: Optional[Tuple[int, int, int]] = None,
+    expected_weather: Optional[str] = None,
+    require_packaged: bool = True,
+) -> List[str]:
+    """Validate capture sidecar identity, packaged flag, resolution, preset, pose, clock, and weather."""
+    if not isinstance(meta, dict):
+        return ["missing capture sidecar JSON object"]
+    reasons: List[str] = []
+    if not _is_strict_int(meta.get("schemaVersion")) or meta.get("schemaVersion") != 1:
+        reasons.append(f"sidecar schemaVersion={meta.get('schemaVersion')!r} != 1")
+    if meta.get("filename") != expected_filename:
+        reasons.append(f"sidecar filename={meta.get('filename')!r} != {expected_filename!r}")
+    if require_packaged and meta.get("packaged") is not True:
+        reasons.append(f"sidecar packaged={meta.get('packaged')!r} (must be true)")
+    run_id = meta.get("runId")
+    if not isinstance(run_id, str) or not run_id.strip():
+        reasons.append("sidecar missing non-empty runId")
+
+    exp_w, exp_h = expected_size
+    for w_key, h_key, label in (
+        ("observedViewportWidth", "observedViewportHeight", "viewport"),
+        ("observedBackbufferWidth", "observedBackbufferHeight", "backbuffer"),
+    ):
+        vw, vh = meta.get(w_key), meta.get(h_key)
+        if not (_is_strict_int(vw) and _is_strict_int(vh)) or (vw, vh) != (exp_w, exp_h):
+            reasons.append(f"sidecar {label} size {vw}x{vh} != {exp_w}x{exp_h}")
+
+    if expected_preset is not None:
+        for key in ("graphicsQualityPreset", "effectivePreset"):
+            val = meta.get(key)
+            if not isinstance(val, str) or val.casefold() != expected_preset.casefold():
+                reasons.append(f"sidecar {key}={val!r} != {expected_preset!r}")
+
+    if expected_pose is not None:
+        reasons.extend(_validate_sidecar_pose(meta, expected_pose))
+    reasons.extend(_validate_sidecar_clock_weather(meta, expected_clock, expected_weather))
+    return reasons
 
 
 def check_frame_integrity(
@@ -353,25 +516,29 @@ def check_frame_integrity(
     *,
     expected_size: Optional[Tuple[int, int]] = None,
     meta: Optional[Dict[str, object]] = None,
+    require_sidecar: bool = False,
 ) -> Dict[str, object]:
     """Check one capture PNG for corruption, blankness, magenta shader errors, and missing materials."""
     reasons: List[str] = []
-    sidecar_reasons, sidecar_missing_count, sidecar_missing = _check_sidecar_integrity(meta)
+    sidecar_reasons, sidecar_missing_count, sidecar_missing, sidecar_missing_flag = _check_sidecar_integrity(
+        meta, require_sidecar=require_sidecar
+    )
     reasons.extend(sidecar_reasons)
 
     try:
         rgb, actual_size = decode_verified_png_rgb(png_path)
-    except (OSError, ValueError, SyntaxError, Image.DecompressionBombError) as exc:
+    except PNG_DECODE_ERRORS as exc:
         reasons.append(f"corrupted PNG: {exc}")
         return {
             "passed": False,
             "corrupted": True,
             "blank": False,
-            "missingMaterial": sidecar_missing_count > 0,
+            "missingMaterial": sidecar_missing_flag,
             "actualSize": None,
             "meanLuma": 0.0,
             "stdLuma": 0.0,
             "magentaPct": 0.0,
+            "magentaBlockDetected": False,
             "worldGrid": {"detected": False, "flaggedTiles": 0, "totalTiles": 0},
             "sidecarMissingMaterialCount": sidecar_missing_count,
             "sidecarMissingMaterials": sidecar_missing,
@@ -409,9 +576,13 @@ def check_frame_integrity(
 
     magenta_mask = (rgb[:, :, 0] >= 235) & (rgb[:, :, 1] <= 20) & (rgb[:, :, 2] >= 235)
     magenta_pct = float(np.mean(magenta_mask) * 100.0)
+    magenta_block = _detect_magenta_block(magenta_mask) if magenta_pct > 0.0 else False
     if magenta_pct > MAX_MAGENTA_PCT:
         corrupted = True
-        reasons.append(f"magenta shader-error pixels detected ({magenta_pct:.2f}% > {MAX_MAGENTA_PCT:.1f}%)")
+        reasons.append(f"magenta shader-error pixels detected ({magenta_pct:.3f}% > {MAX_MAGENTA_PCT:.1f}%)")
+    elif magenta_block:
+        corrupted = True
+        reasons.append(f"contiguous >= {MAGENTA_BLOCK_PX}x{MAGENTA_BLOCK_PX} magenta shader-error block detected")
 
     has_band, band_reason = _detect_solid_band_corruption(rgb)
     if has_band and not blank:
@@ -419,7 +590,7 @@ def check_frame_integrity(
         reasons.append(band_reason)
 
     worldgrid = detect_worldgrid_checkerboard(rgb, luma)
-    missing_mat = sidecar_missing_count > 0 or bool(worldgrid["detected"])
+    missing_mat = sidecar_missing_flag or bool(worldgrid["detected"])
     if worldgrid["detected"]:
         reasons.append(
             f"WorldGridMaterial checkerboard detected in {worldgrid['flaggedTiles']}/{worldgrid['totalTiles']} tiles"
@@ -434,6 +605,7 @@ def check_frame_integrity(
         "meanLuma": round(mean_luma, 3),
         "stdLuma": round(std_luma, 3),
         "magentaPct": round(magenta_pct, 4),
+        "magentaBlockDetected": magenta_block,
         "worldGrid": worldgrid,
         "sidecarMissingMaterialCount": sidecar_missing_count,
         "sidecarMissingMaterials": sidecar_missing,

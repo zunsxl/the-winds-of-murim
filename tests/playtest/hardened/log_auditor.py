@@ -12,17 +12,19 @@ SCRIPT_FAIL_MARKER = "Playtest script finished: FAIL"
 
 TIMESTAMP_PREFIX_RE = re.compile(r"^(?:\[[\d.:\-]+\])?(?:\[\s*\d+\])?")
 PII_PATH_RE = re.compile(
-    r"""(?:[A-Za-z]:\\{1,2}Users\\{1,2}[^\s\\"'`<>]+|/(?:Users|home)/[^\s/"'`<>]+)"""
+    r"""(?:[A-Za-z]:(?:\\{1,2}|/)Users(?:\\{1,2}|/)[^\s\\/"'`<>]+|/(?:Users|home)/[^\s/"'`<>]+)""",
+    re.IGNORECASE,
 )
 DRIVE_PATH_RE = re.compile(r"""[A-Za-z]:\\[^\s"'`<>]+""")
 
 CRASH_RE = re.compile(
-    r"Fatal error:|Unhandled Exception|(?<!Playtest )Assertion failed:|=== Critical error: ===",
+    r"Fatal error:|Unhandled Exception|(?<!Playtest )Assertion failed:|"
+    r"=== Critical error: ===|\bLog\w+:\s*Fatal:|^\w+:\s*Fatal:",
     re.IGNORECASE,
 )
 ENSURE_RE = re.compile(r"Ensure condition failed", re.IGNORECASE)
 FATAL_LOG_RE = re.compile(
-    r"LogMurim\w*:\s*Error:|Playtest assertion failed:|City atmosphere rejected|"
+    r"\bLog\w+:\s*Error:|Playtest assertion failed:|City atmosphere rejected|"
     r"Hero mesh .* is not here yet|Rejected invalid -MurimPlaytestIni",
     re.IGNORECASE,
 )
@@ -126,13 +128,15 @@ def audit_log_text(
             saw_script_fail = True
 
         snippet = sanitize_text(line, repo_root)
-        if CRASH_RE.search(line):
+        is_crash = bool(CRASH_RE.search(line))
+        is_ensure = bool(ENSURE_RE.search(line))
+        if is_crash:
             crash_count += 1
             _append_bounded(crashes, snippet)
-        if ENSURE_RE.search(line):
+        if is_ensure:
             ensure_count += 1
             _append_bounded(ensures, snippet)
-        if FATAL_LOG_RE.search(line):
+        if FATAL_LOG_RE.search(line) and not is_crash and not is_ensure:
             fatal_log_count += 1
             _append_bounded(fatal_logs, snippet)
         if MISSING_MATERIAL_RE.search(line) and not BENIGN_MATERIAL_LOG_RE.search(line):
