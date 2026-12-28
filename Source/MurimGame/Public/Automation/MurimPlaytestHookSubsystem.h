@@ -15,6 +15,7 @@ class IConsoleObject;
 class UMurimTimeWeatherSubsystem;
 class USceneCaptureComponent2D;
 class UTextureRenderTarget2D;
+struct FMinimalViewInfo;
 
 namespace Scalability
 {

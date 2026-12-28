@@ -1,3 +1,5 @@
+#if WITH_DEV_AUTOMATION_TESTS && (!defined(UE_BUILD_SHIPPING) || !UE_BUILD_SHIPPING)
+
 #include "Camera/MurimGhostCamera.h"
 #include "Camera/MurimPlayerController.h"
 #include "Components/InstancedStaticMeshComponent.h"
@@ -36,8 +38,6 @@
 #include "World/MurimDoorActor.h"
 #include "World/MurimDoorRegistrySubsystem.h"
 #include "Tests/Runtime/MurimTestWorldHelper.h"
-
-#if WITH_DEV_AUTOMATION_TESTS
 
 namespace
 {

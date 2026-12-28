@@ -1,3 +1,5 @@
+#if WITH_DEV_AUTOMATION_TESTS && (!defined(UE_BUILD_SHIPPING) || !UE_BUILD_SHIPPING)
+
 #include "Camera/PlayerCameraManager.h"
 #include "Components/BoxComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
@@ -28,8 +30,6 @@
 #include "Tests/Runtime/MurimTestWorldHelper.h"
 #include "UObject/Package.h"
 #include "World/MurimInteriorShelterVolume.h"
-
-#if WITH_DEV_AUTOMATION_TESTS && !UE_BUILD_SHIPPING
 
 namespace MurimHeroCameraRuntimeTest
 {

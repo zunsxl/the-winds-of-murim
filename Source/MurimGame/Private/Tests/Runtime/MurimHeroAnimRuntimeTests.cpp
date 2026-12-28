@@ -1,4 +1,7 @@
+#if WITH_DEV_AUTOMATION_TESTS && (!defined(UE_BUILD_SHIPPING) || !UE_BUILD_SHIPPING)
+
 #include "Components/SkeletalMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "Core/MurimConfigFileLoader.h"
 #include "Core/MurimConstants.h"
 #include "Engine/SkeletalMesh.h"
@@ -21,8 +24,6 @@
 #include "StaticMeshCompiler.h"
 #endif
 #include "Tests/Runtime/MurimTestWorldHelper.h"
-
-#if WITH_DEV_AUTOMATION_TESTS && !UE_BUILD_SHIPPING
 
 namespace
 {

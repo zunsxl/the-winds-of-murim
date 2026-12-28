@@ -58,7 +58,7 @@ constexpr double GLiftGoneShare = 0.3; // Of the time to the strike
 constexpr double GReachGraceSec = 0.08;
 constexpr double GRestGraceSec = 0.4;  // At rest the hips come down to a foot on a lower step. It waits for them
 constexpr double GCarriedBehindCm = 28.0; // A straight stride can roll over a whole tread before the foot has to leave
-constexpr double GLeftBehindCm = 12.0; // Nearer than this the hips only rise over the foot, and they can wait
+constexpr double GFeetLeftBehindCm = 12.0; // Nearer than this the hips only rise over the foot, and they can wait
 constexpr double GTrailSpeed = 40.0;   // Below her slowest walk, which is 59 cm/s up a flight
 constexpr double GWorthLandingSec = 0.12;
 constexpr double GTrailLiftCm = 6.0;
@@ -1121,7 +1121,10 @@ void FMurimHeroFeet::Stand(FFoot& Foot) const
 	Foot.Goal.UnderToesCm = Foot.Goal.UnderHeelCm = FMurimHeroFootGoal::NoGround;
 	Foot.Goal.Load = 1.0;
 	Foot.ExtraLiftCm = Foot.ExtraLiftSpeed = 0.0;
-	Foot.bSettled &= !Foot.Search.bLooking; // Down before it had found its place, so it steps once more
+	// Down before it had found its place, so it steps once more. The same goes for one that came down too deep before
+	// she was at rest, because only then does it look for a place on the ledge.
+	const bool bKeeps = Foot.bOnLedge || IsFitForRest(Foot.Goal.Print.BallCm, Foot.bOnGround);
+	Foot.bSettled &= bKeeps && !Foot.Search.bLooking;
 	Foot.bHeld = Foot.bKnown = Foot.bMakesRoom = Foot.Search.bLooking = false;
 }
 
@@ -1532,7 +1535,7 @@ bool FMurimHeroFeet::ShouldLetGo(FFoot& Foot, const FMurimHeroFeetInput& Input, 
 	// On a straight climb a rising hip looks like the end of the leg even while the heel can still roll up.
 	// At full sprint or in a turn the body can leave the foot behind much faster.
 	const double Speed = Input.VelocityCmPerSec.Size();
-	const double Behind = Input.LeadDeg > 0.01 || Speed > GSprintPace ? GLeftBehindCm : GCarriedBehindCm;
+	const double Behind = Input.LeadDeg > 0.01 || Speed > GSprintPace ? GFeetLeftBehindCm : GCarriedBehindCm;
 	const bool bWillRunOut = WillRunOut(Foot, Input, Side) && Ahead < -Behind * Speed;
 	const bool bLastSupport = bComesToRest && !Feet[1 - Side].Goal.bPlanted;
 	if (!Input.bOutOfReach[Side])

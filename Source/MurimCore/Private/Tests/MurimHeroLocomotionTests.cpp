@@ -1,9 +1,9 @@
+#if WITH_DEV_AUTOMATION_TESTS && (!defined(UE_BUILD_SHIPPING) || !UE_BUILD_SHIPPING)
+
 #include "Misc/AutomationTest.h"
 #include "MurimCoreMath.h"
 #include "MurimHeroLocomotionModel.h"
 #include <limits>
-
-#if WITH_DEV_AUTOMATION_TESTS && !UE_BUILD_SHIPPING
 
 namespace
 {

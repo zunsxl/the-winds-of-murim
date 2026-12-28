@@ -21,6 +21,7 @@ sys.dont_write_bytecode = True
 import argparse
 import contextlib
 import datetime as dt
+import hashlib
 import json
 import math
 import os
@@ -50,6 +51,12 @@ WARM_CACHE_DIRS = ("Binaries",)
 WARM_CACHE_FILES = ("Saved/Crossings/editor_build.json", "Saved/Crossings/inspected.txt")
 GAME_MAP = "/Game/Maps/L_ShuangjinCrossings"
 ENGINE = "tools/shuangjin/engine"
+# What the map inspection reads besides the map and the assets. The engine's own stamp covers only those two.
+INSPECTION_INPUTS = (
+    "Staging/Crossings/Manifest/*.json", "Staging/Crossings/Placements/*.json", "tools/shuangjin/common/frame.py",
+    *(f"{ENGINE}/{name}.py" for name in ("inspect_map", "run", "session", "tables", "ue_util")),
+)
+INSPECTED_INPUTS = Path("Saved/Crossings/inspected_inputs.txt")
 HOOK_CPP = "Source/MurimGame/Private/Automation/MurimPlaytestHookSubsystem.cpp"
 HERO_CPP = "Source/MurimGame/Private/Hero/MurimHeroMovementComponent.cpp"
 HERO_CAMERA_CPP = "Source/MurimGame/Private/Hero/MurimHeroCameraComponent.cpp"
@@ -606,12 +613,27 @@ def engine_tests(game: Game, test_filter: str = "Murim") -> list[dict[str, Any]]
     return found[:MAX_LOG_FINDINGS]
 
 
+def inspection_inputs(checkout: Path) -> str:
+    """One digest of the placement tables, the manifests and the inspection's own code."""
+    digest = hashlib.sha256()
+    for path in sorted(path for pattern in INSPECTION_INPUTS for path in checkout.glob(pattern)):
+        digest.update(f"{path.relative_to(checkout).as_posix()} {hashlib.sha256(path.read_bytes()).hexdigest()}\n".encode())
+    return digest.hexdigest()
+
+
 def inspect_map(game: Game) -> list[dict[str, Any]]:
-    """The capture tool only accepts a map that the project's own inspection has passed. A stamp keeps the last pass."""
-    if game.run("inspected", python("-c", IS_INSPECTED))[0] == 0:
+    """The capture tool only accepts a map that the project's own inspection has passed. A stamp keeps the last pass.
+
+    That stamp holds only the map and the assets, and a fresh checkout gets it from another one. So a pass counts here
+    only while the tables and the inspection itself are also the ones it was made with.
+    """
+    record, inputs = game.checkout / INSPECTED_INPUTS, inspection_inputs(game.checkout)
+    if read_text(record).strip() == inputs and game.run("inspected", python("-c", IS_INSPECTED))[0] == 0:
         return []
     code, _ = game.run("inspect", python(f"{ENGINE}/run.py", "inspect"))
     if not code:
+        record.parent.mkdir(parents=True, exist_ok=True)
+        record.write_text(inputs + "\n", encoding="utf-8", newline="\n")
         return []
     log = game.keep_log("inspect.log")
     if fault := HOST_FAULTS.search(log):
@@ -1102,7 +1124,7 @@ def _run_visual_steps(
         if not conditions:
             conditions = list(settings["conditions"])[:1 if quick else None]
     if needs_walk and needs_stills and views and conditions and _can_combine_walk_stills(game.checkout):
-        # capture.py requires an up-to-date inspection stamp; inspect_map() short-circuits via IS_INSPECTED when warm.
+        # capture.py requires an up-to-date inspection stamp; inspect_map() reuses the last pass while its inputs are the same.
         refused = inspect_map(game)
         result["findings"] += refused
         if not refused:

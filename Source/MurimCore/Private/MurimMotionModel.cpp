@@ -1,4 +1,5 @@
 #include "MurimMotionModel.h"
+#include "Math/UnrealMathUtility.h"
 #include "MurimCoreMath.h"
 
 namespace
@@ -69,30 +70,8 @@ void FMurimMotionModel::RefreshGustOutputs()
 	Snapshot.Gust012[2] = GustHistory[Lag2];
 }
 
-void FMurimMotionModel::StepLive(
-	int64 TotalTicks,
-	double SubTickAlpha,
-	double LiveDeltaSec,
-	double CurrentRainIntensity,
-	double CurrentWindGust,
-	bool bRainAllowedInSeason,
-	bool bPaused)
+void FMurimMotionModel::AdvanceGustHistory(int64 SafeTicks, double SafeGust)
 {
-	if (bPaused)
-	{
-		return;
-	}
-
-	const int64 SafeTicks = TotalTicks < 0 ? 0 : TotalTicks;
-	const double ClampedAlpha = MurimCoreMath::Clamp(SubTickAlpha, 0.0, 1.0);
-	const int64 ModTicks = SafeTicks % CycleTicks;
-	Snapshot.PhaseSec = (static_cast<double>(ModTicks) + ClampedAlpha) / 20.0;
-	if (Snapshot.PhaseSec >= Config.CycleSec)
-	{
-		Snapshot.PhaseSec -= Config.CycleSec;
-	}
-
-	const double SafeGust = MurimCoreMath::IsFiniteDouble(CurrentWindGust) ? MurimCoreMath::Clamp(CurrentWindGust, 0.0, 1.0) : 0.0;
 	if (LastProcessedTick < 0)
 	{
 		PushGustSample(SafeGust);
@@ -108,29 +87,52 @@ void FMurimMotionModel::StepLive(
 		}
 		LastProcessedTick = SafeTicks;
 	}
-	RefreshGustOutputs();
+}
 
-	if (!bRainAllowedInSeason)
+void FMurimMotionModel::AdvanceRunoff(double RainIntensity, double LiveDeltaSec)
+{
+	const double Rain = MurimCoreMath::IsFiniteDouble(RainIntensity) ? MurimCoreMath::Clamp(RainIntensity, 0.0, 1.0) : 0.0;
+	const double SafeDt = (MurimCoreMath::IsFiniteDouble(LiveDeltaSec) && LiveDeltaSec > 0.0) ? LiveDeltaSec : 0.0;
+	if (Rain >= Snapshot.Runoff01)
+	{
+		Snapshot.Runoff01 = Rain;
+		return;
+	}
+	const double Decayed = Snapshot.Runoff01 - (SafeDt / Config.RunoffDecaySec);
+	Snapshot.Runoff01 = Decayed > Rain ? Decayed : Rain;
+	if (Snapshot.Runoff01 < 0.0)
 	{
 		Snapshot.Runoff01 = 0.0;
 	}
+}
+
+void FMurimMotionModel::StepLive(const FMurimMotionStepInput& Input)
+{
+	if (Input.bPaused)
+	{
+		return;
+	}
+
+	const int64 SafeTicks = Input.TotalTicks < 0 ? 0 : Input.TotalTicks;
+	const double ClampedAlpha = MurimCoreMath::Clamp(Input.SubTickAlpha, 0.0, 1.0);
+	const int64 ModTicks = SafeTicks % CycleTicks;
+	Snapshot.PhaseSec = (static_cast<double>(ModTicks) + ClampedAlpha) / 20.0;
+	if (Snapshot.PhaseSec >= Config.CycleSec)
+	{
+		Snapshot.PhaseSec -= Config.CycleSec;
+	}
+
+	const double SafeGust = MurimCoreMath::IsFiniteDouble(Input.WindGust) ? MurimCoreMath::Clamp(Input.WindGust, 0.0, 1.0) : 0.0;
+	AdvanceGustHistory(SafeTicks, SafeGust);
+	RefreshGustOutputs();
+
+	if (Input.bRainAllowedInSeason)
+	{
+		AdvanceRunoff(Input.RainIntensity, Input.LiveDeltaSec);
+	}
 	else
 	{
-		const double Rain = MurimCoreMath::IsFiniteDouble(CurrentRainIntensity) ? MurimCoreMath::Clamp(CurrentRainIntensity, 0.0, 1.0) : 0.0;
-		const double SafeDt = (MurimCoreMath::IsFiniteDouble(LiveDeltaSec) && LiveDeltaSec > 0.0) ? LiveDeltaSec : 0.0;
-		if (Rain >= Snapshot.Runoff01)
-		{
-			Snapshot.Runoff01 = Rain;
-		}
-		else
-		{
-			const double Decayed = Snapshot.Runoff01 - (SafeDt / Config.RunoffDecaySec);
-			Snapshot.Runoff01 = Decayed > Rain ? Decayed : Rain;
-			if (Snapshot.Runoff01 < 0.0)
-			{
-				Snapshot.Runoff01 = 0.0;
-			}
-		}
+		Snapshot.Runoff01 = 0.0;
 	}
 }
 
@@ -171,29 +173,24 @@ double FMurimMotionModel::EvaluateWaveHeightCm(double PhaseSec, double WorldXCm,
 
 void FMurimMotionModel::EvaluateBerthPose(
 	double PhaseSec,
-	double RootXCm,
-	double RootYCm,
-	double YawDeg,
-	double HalfLengthCm,
-	double HalfBeamCm,
-	int32 SettingIndex,
+	const FMurimBerthPlacement& Berth,
 	double& OutHeaveCm,
 	double& OutPitchDeg,
 	double& OutRollDeg) const
 {
-	OutHeaveCm = EvaluateWaveHeightCm(PhaseSec, RootXCm, RootYCm, SettingIndex);
+	OutHeaveCm = EvaluateWaveHeightCm(PhaseSec, Berth.RootXCm, Berth.RootYCm, Berth.SettingIndex);
 
-	const double SafeHalfLen = HalfLengthCm > 50.0 ? HalfLengthCm : 50.0;
-	const double SafeHalfBeam = HalfBeamCm > 50.0 ? HalfBeamCm : 50.0;
-	const double FwdX = MurimCoreMath::LutCosDeg(YawDeg);
-	const double FwdY = MurimCoreMath::LutSinDeg(YawDeg);
+	const double SafeHalfLen = Berth.HalfLengthCm > 50.0 ? Berth.HalfLengthCm : 50.0;
+	const double SafeHalfBeam = Berth.HalfBeamCm > 50.0 ? Berth.HalfBeamCm : 50.0;
+	const double FwdX = MurimCoreMath::LutCosDeg(Berth.YawDeg);
+	const double FwdY = MurimCoreMath::LutSinDeg(Berth.YawDeg);
 	const double RightX = -FwdY;
 	const double RightY = FwdX;
 
-	const double BowZ = EvaluateWaveHeightCm(PhaseSec, RootXCm + FwdX * SafeHalfLen, RootYCm + FwdY * SafeHalfLen, SettingIndex);
-	const double SternZ = EvaluateWaveHeightCm(PhaseSec, RootXCm - FwdX * SafeHalfLen, RootYCm - FwdY * SafeHalfLen, SettingIndex);
-	const double StbdZ = EvaluateWaveHeightCm(PhaseSec, RootXCm + RightX * SafeHalfBeam, RootYCm + RightY * SafeHalfBeam, SettingIndex);
-	const double PortZ = EvaluateWaveHeightCm(PhaseSec, RootXCm - RightX * SafeHalfBeam, RootYCm - RightY * SafeHalfBeam, SettingIndex);
+	const double BowZ = EvaluateWaveHeightCm(PhaseSec, Berth.RootXCm + FwdX * SafeHalfLen, Berth.RootYCm + FwdY * SafeHalfLen, Berth.SettingIndex);
+	const double SternZ = EvaluateWaveHeightCm(PhaseSec, Berth.RootXCm - FwdX * SafeHalfLen, Berth.RootYCm - FwdY * SafeHalfLen, Berth.SettingIndex);
+	const double StbdZ = EvaluateWaveHeightCm(PhaseSec, Berth.RootXCm + RightX * SafeHalfBeam, Berth.RootYCm + RightY * SafeHalfBeam, Berth.SettingIndex);
+	const double PortZ = EvaluateWaveHeightCm(PhaseSec, Berth.RootXCm - RightX * SafeHalfBeam, Berth.RootYCm - RightY * SafeHalfBeam, Berth.SettingIndex);
 
 	const double PitchRaw = MurimCoreMath::Atan2Deg(BowZ - SternZ, 2.0 * SafeHalfLen);
 	const double RollRaw = MurimCoreMath::Atan2Deg(StbdZ - PortZ, 2.0 * SafeHalfBeam);

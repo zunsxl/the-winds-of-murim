@@ -7,6 +7,7 @@
 #include "Core/MurimCollisionChannels.h"
 #include "Core/MurimConstants.h"
 #include "Core/MurimTimeWeatherSubsystem.h"
+#include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "Hero/MurimHeroCharacter.h"

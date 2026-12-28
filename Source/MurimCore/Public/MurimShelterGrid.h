@@ -56,9 +56,7 @@ public:
 		const TArray<FMurimCoverBox>& InBoxes,
 		const TArray<int32>& InCells,
 		const TArray<int32>& InIndices,
-		double XCm,
-		double YCm,
-		double ZCm);
+		const FMurimVec3& PointCm);
 
 private:
 	TArray<FMurimCoverBox> Boxes;

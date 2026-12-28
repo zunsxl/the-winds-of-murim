@@ -1,10 +1,10 @@
+#if WITH_DEV_AUTOMATION_TESTS && (!defined(UE_BUILD_SHIPPING) || !UE_BUILD_SHIPPING)
+
 #include "Misc/AutomationTest.h"
 #include "Math/UnrealMathUtility.h"
 #include "MurimMotionModel.h"
 #include "MurimShelterGrid.h"
 #include <limits>
-
-#if WITH_DEV_AUTOMATION_TESTS && !UE_BUILD_SHIPPING
 
 namespace
 {
@@ -24,7 +24,7 @@ bool FMurimMotionT18Test::RunTest(const FString& Parameters)
 	FMurimMotionModel Model;
 
 	// 1. Phase wrap at 2400 ticks (120 s) and wave continuity across wrap boundary.
-	Model.StepLive(2399, 0.5, 0.05, 0.0, 0.0, true, false);
+	Model.StepLive({2399, 0.5, 0.05, 0.0, 0.0, true, false});
 	const double PhaseBeforeWrap = Model.GetSnapshot().PhaseSec;
 	TestTrue(TEXT("T-CORE-18 PhaseSec before wrap near 119.975"), FMath::IsNearlyEqual(PhaseBeforeWrap, 119.975, 1e-4));
 
@@ -33,15 +33,15 @@ bool FMurimMotionT18Test::RunTest(const FString& Parameters)
 	TestTrue(TEXT("T-CORE-18 Wave height continuous across 120 s cycle wrap"),
 	         FMath::IsNearlyEqual(WaveAtZero, WaveAtCycle, 1e-6));
 
-	Model.StepLive(2400, 0.0, 0.05, 0.0, 0.0, true, false);
+	Model.StepLive({2400, 0.0, 0.05, 0.0, 0.0, true, false});
 	TestTrue(TEXT("T-CORE-18 PhaseSec wraps to 0.0 at tick 2400"),
 	         FMath::IsNearlyEqual(Model.GetSnapshot().PhaseSec, 0.0, 1e-6));
 
 	// 2. Repeated pause latches fractional phase, gust, and runoff identically.
-	Model.StepLive(100, 0.4, 0.05, 0.8, 0.5, true, false);
+	Model.StepLive({100, 0.4, 0.05, 0.8, 0.5, true, false});
 	const FMurimMotionSnapshot Latched = Model.GetSnapshot();
-	Model.StepLive(105, 0.9, 1.0, 0.0, 1.0, true, true);
-	Model.StepLive(110, 0.2, 2.0, 0.0, 0.0, true, true);
+	Model.StepLive({105, 0.9, 1.0, 0.0, 1.0, true, true});
+	Model.StepLive({110, 0.2, 2.0, 0.0, 0.0, true, true});
 	TestTrue(TEXT("T-CORE-18 Pause latches PhaseSec"),
 	         FMath::IsNearlyEqual(Model.GetSnapshot().PhaseSec, Latched.PhaseSec, 1e-9));
 	TestTrue(TEXT("T-CORE-18 Pause latches Runoff01"),
@@ -53,9 +53,9 @@ bool FMurimMotionT18Test::RunTest(const FString& Parameters)
 	Model.Reset();
 	for (int64 T = 990; T < 1000; ++T)
 	{
-		Model.StepLive(T, 0.0, 0.05, 0.0, 0.0, true, false);
+		Model.StepLive({T, 0.0, 0.05, 0.0, 0.0, true, false});
 	}
-	Model.StepLive(1000, 0.0, 0.05, 0.0, 1.0, true, false);
+	Model.StepLive({1000, 0.0, 0.05, 0.0, 1.0, true, false});
 	TestTrue(TEXT("T-CORE-18 Gust lag 0 sees impulse at T+0"),
 	         FMath::IsNearlyEqual(Model.GetSnapshot().Gust012[0], 1.0, 1e-6));
 	TestTrue(TEXT("T-CORE-18 Gust lag 3 still 0 at T+0"),
@@ -65,7 +65,7 @@ bool FMurimMotionT18Test::RunTest(const FString& Parameters)
 
 	for (int64 T = 1001; T <= 1003; ++T)
 	{
-		Model.StepLive(T, 0.0, 0.05, 0.0, 0.0, true, false);
+		Model.StepLive({T, 0.0, 0.05, 0.0, 0.0, true, false});
 	}
 	TestTrue(TEXT("T-CORE-18 Gust lag 0 returns to 0 at T+3"),
 	         FMath::IsNearlyEqual(Model.GetSnapshot().Gust012[0], 0.0, 1e-6));
@@ -76,7 +76,7 @@ bool FMurimMotionT18Test::RunTest(const FString& Parameters)
 
 	for (int64 T = 1004; T <= 1006; ++T)
 	{
-		Model.StepLive(T, 0.0, 0.05, 0.0, 0.0, true, false);
+		Model.StepLive({T, 0.0, 0.05, 0.0, 0.0, true, false});
 	}
 	TestTrue(TEXT("T-CORE-18 Gust lag 3 returns to 0 at T+6"),
 	         FMath::IsNearlyEqual(Model.GetSnapshot().Gust012[1], 0.0, 1e-6));
@@ -85,13 +85,13 @@ bool FMurimMotionT18Test::RunTest(const FString& Parameters)
 
 	// 4. Runoff decay over 30 s clear + PassTime skip priming & seasonal guard.
 	Model.Reset();
-	Model.StepLive(10, 0.0, 0.05, 1.0, 0.2, true, false);
+	Model.StepLive({10, 0.0, 0.05, 1.0, 0.2, true, false});
 	TestTrue(TEXT("T-CORE-18 Runoff rises immediately with rain"),
 	         FMath::IsNearlyEqual(Model.GetSnapshot().Runoff01, 1.0, 1e-6));
-	Model.StepLive(310, 0.0, 15.0, 0.0, 0.2, true, false);
+	Model.StepLive({310, 0.0, 15.0, 0.0, 0.2, true, false});
 	TestTrue(TEXT("T-CORE-18 Runoff halfway decayed at 15 s"),
 	         FMath::IsNearlyEqual(Model.GetSnapshot().Runoff01, 0.5, 1e-4));
-	Model.StepLive(610, 0.0, 15.0, 0.0, 0.2, true, false);
+	Model.StepLive({610, 0.0, 15.0, 0.0, 0.2, true, false});
 	TestTrue(TEXT("T-CORE-18 Runoff zero at 30 s clear"),
 	         FMath::IsNearlyEqual(Model.GetSnapshot().Runoff01, 0.0, 1e-6));
 
@@ -108,7 +108,7 @@ bool FMurimMotionT18Test::RunTest(const FString& Parameters)
 	{
 		const double MaxAmp = Model.GetConfig().AmplitudeCm[Setting];
 		double Heave = 0.0, Pitch = 0.0, Roll = 0.0;
-		Model.EvaluateBerthPose(7.25, -20000.0, 1200.0, 35.0, 400.0, 150.0, Setting, Heave, Pitch, Roll);
+		Model.EvaluateBerthPose(7.25, {-20000.0, 1200.0, 35.0, 400.0, 150.0, Setting}, Heave, Pitch, Roll);
 		TestTrue(TEXT("T-CORE-18 Heave within amplitude cap"), FMath::Abs(Heave) <= MaxAmp + 1e-6);
 		TestTrue(TEXT("T-CORE-18 Pitch clamped <= 1.5 deg"), FMath::Abs(Pitch) <= 1.5 + 1e-6);
 		TestTrue(TEXT("T-CORE-18 Roll clamped <= 1.5 deg"), FMath::Abs(Roll) <= 1.5 + 1e-6);
@@ -146,9 +146,9 @@ bool FMurimMotionT18Test::RunTest(const FString& Parameters)
 	TArray<int32> ShortCells;
 	ShortCells.SetNumZeroed(4608);
 	TestFalse(TEXT("T-CORE-18 4608-entry grid returns exposed"),
-	          FMurimShelterGrid::QueryRawArrays(Boxes, ShortCells, Grid.GetIndices(), 0.0, 0.0, 500.0));
+	          FMurimShelterGrid::QueryRawArrays(Boxes, ShortCells, Grid.GetIndices(), {0.0, 0.0, 500.0}));
 	TestFalse(TEXT("T-CORE-18 Empty grid returns exposed"),
-	          FMurimShelterGrid::QueryRawArrays(Boxes, TArray<int32>{}, TArray<int32>{}, 0.0, 0.0, 500.0));
+	          FMurimShelterGrid::QueryRawArrays(Boxes, TArray<int32>{}, TArray<int32>{}, {0.0, 0.0, 500.0}));
 
 	// Reject > 32 candidates in a single cell.
 	TArray<FMurimCoverBox> DenseBoxes;
@@ -192,7 +192,7 @@ bool FMurimMotionContractsT18Test::RunTest(const FString& Parameters)
 	TestEqual(TEXT("T-CORE-18 Config ctor starts zero PhaseSec"), CustomModel.GetSnapshot().PhaseSec, 0.0);
 
 	// Advance state, then Configure with valid custom config and 2 distinct invalid configs -> validates & resets state
-	CustomModel.StepLive(100, 0.5, 0.05, 0.9, 0.8, true, false);
+	CustomModel.StepLive({100, 0.5, 0.05, 0.9, 0.8, true, false});
 	FMurimMotionConfig BadSchemaCfg;
 	BadSchemaCfg.SchemaVersion = 2;
 	BadSchemaCfg.RopeSagCm = 25.0;
@@ -237,31 +237,31 @@ bool FMurimMotionContractsT18Test::RunTest(const FString& Parameters)
 	// 2. StepLive edge cases: TotalTicks<0, SubTickAlpha OOB/NaN, Phase>=CycleSec wrap, LiveDeltaSec<=0/NaN,
 	//    bRainAllowedInSeason==false, SafeTicks<=LastProcessedTick, DeltaTicks>7, non-zero Rain decay floor
 	FMurimMotionModel Live;
-	Live.StepLive(-50, -0.5, 0.05, 0.5, 0.6, true, false);
+	Live.StepLive({-50, -0.5, 0.05, 0.5, 0.6, true, false});
 	TestEqual(TEXT("T-CORE-18 Negative TotalTicks & alpha clamps PhaseSec to 0"), Live.GetSnapshot().PhaseSec, 0.0);
 	TestEqual(TEXT("T-CORE-18 First tick pushes SafeGust"), Live.GetSnapshot().Gust012[0], 0.6);
 
 	// SafeTicks <= LastProcessedTick (0 <= 0) does not push new gust sample
-	Live.StepLive(0, 0.25, 0.05, 0.5, 0.1, true, false);
+	Live.StepLive({0, 0.25, 0.05, 0.5, 0.1, true, false});
 	TestEqual(TEXT("T-CORE-18 Same tick does not push gust"), Live.GetSnapshot().Gust012[0], 0.6);
 
 	// SubTickAlpha > 1 at tick 2399 wraps PhaseSec >= 120.0 -> 0.0
-	Live.StepLive(2399, 1.5, 0.05, 0.5, 0.2, true, false);
+	Live.StepLive({2399, 1.5, 0.05, 0.5, 0.2, true, false});
 	TestEqual(TEXT("T-CORE-18 Tick 2399 + alpha 1.5 wraps PhaseSec to 0.0"), Live.GetSnapshot().PhaseSec, 0.0);
 
 	// DeltaTicks > 7 fills entire gust ring buffer
-	Live.StepLive(2450, 0.0, 0.05, 0.8, 0.75, true, false);
+	Live.StepLive({2450, 0.0, 0.05, 0.8, 0.75, true, false});
 	TestTrue(TEXT("T-CORE-18 DeltaTicks > 7 saturates all 3 gust lags"),
 	         FMath::IsNearlyEqual(Live.GetSnapshot().Gust012[0], 0.75, 1e-9) &&
 	             FMath::IsNearlyEqual(Live.GetSnapshot().Gust012[1], 0.75, 1e-9) &&
 	             FMath::IsNearlyEqual(Live.GetSnapshot().Gust012[2], 0.75, 1e-9));
 
 	// LiveDeltaSec <= 0 and NaN freeze runoff decay; NaN SubTickAlpha/Rain/Gust stay finite
-	Live.StepLive(2451, 0.0, 0.0, 0.0, 0.75, true, false);
+	Live.StepLive({2451, 0.0, 0.0, 0.0, 0.75, true, false});
 	TestEqual(TEXT("T-CORE-18 LiveDeltaSec == 0 preserves Runoff01"), Live.GetSnapshot().Runoff01, 0.8);
-	Live.StepLive(2452, 0.0, -10.0, 0.0, 0.75, true, false);
+	Live.StepLive({2452, 0.0, -10.0, 0.0, 0.75, true, false});
 	TestEqual(TEXT("T-CORE-18 LiveDeltaSec < 0 preserves Runoff01"), Live.GetSnapshot().Runoff01, 0.8);
-	Live.StepLive(2453, Nan, Nan, Nan, Nan, true, false);
+	Live.StepLive({2453, Nan, Nan, Nan, Nan, true, false});
 	TestTrue(TEXT("T-CORE-18 NaN StepLive inputs stay finite"),
 	         FMath::IsFinite(Live.GetSnapshot().PhaseSec) && FMath::IsFinite(Live.GetSnapshot().Runoff01) &&
 	             FMath::IsFinite(Live.GetSnapshot().Gust012[0]));
@@ -269,16 +269,16 @@ bool FMurimMotionContractsT18Test::RunTest(const FString& Parameters)
 	TestEqual(TEXT("T-CORE-18 NaN Gust resolves to 0.0"), Live.GetSnapshot().Gust012[0], 0.0);
 
 	// Non-zero Rain decay floor (decays down to Rain=0.40, not 0.0) & over-decay clamps to 0.0
-	Live.StepLive(2454, 0.0, 30.0, 0.40, 0.0, true, false);
+	Live.StepLive({2454, 0.0, 30.0, 0.40, 0.0, true, false});
 	TestTrue(TEXT("T-CORE-18 Runoff decay floors at non-zero Rain 0.40"),
 	         FMath::IsNearlyEqual(Live.GetSnapshot().Runoff01, 0.40, 1e-6));
-	Live.StepLive(2455, 0.0, 100.0, 0.0, 0.0, true, false);
+	Live.StepLive({2455, 0.0, 100.0, 0.0, 0.0, true, false});
 	TestEqual(TEXT("T-CORE-18 Excess decay clamps Runoff01 to 0.0"), Live.GetSnapshot().Runoff01, 0.0);
 
 	// bRainAllowedInSeason == false forces Runoff01 == 0.0 even under Rain == 1.0
-	Live.StepLive(2456, 0.0, 0.05, 1.0, 0.0, true, false);
+	Live.StepLive({2456, 0.0, 0.05, 1.0, 0.0, true, false});
 	TestEqual(TEXT("T-CORE-18 Rain allowed sets Runoff01 == 1.0"), Live.GetSnapshot().Runoff01, 1.0);
-	Live.StepLive(2457, 0.0, 0.05, 1.0, 0.0, false, false);
+	Live.StepLive({2457, 0.0, 0.05, 1.0, 0.0, false, false});
 	TestEqual(TEXT("T-CORE-18 Rain disallowed clears Runoff01 == 0.0"), Live.GetSnapshot().Runoff01, 0.0);
 
 	// 3. OnPassTimeSkip: bRainAllowed=true, <0 ticks, NaN/OOB rain & gust
@@ -318,21 +318,21 @@ bool FMurimMotionContractsT18Test::RunTest(const FString& Parameters)
 	// 5. EvaluateBerthPose: HalfLen<=50 & HalfBeam<=50 clamps, exact saturation at +-1.5 deg pitch & roll
 	double HSmall = 0.0, PSmall = 0.0, RSmall = 0.0;
 	double HClamp = 0.0, PClamp = 0.0, RClamp = 0.0;
-	Wave.EvaluateBerthPose(2.0, 100.0, 200.0, 15.0, 10.0, 5.0, 2, HSmall, PSmall, RSmall);
-	Wave.EvaluateBerthPose(2.0, 100.0, 200.0, 15.0, 50.0, 50.0, 2, HClamp, PClamp, RClamp);
+	Wave.EvaluateBerthPose(2.0, {100.0, 200.0, 15.0, 10.0, 5.0, 2}, HSmall, PSmall, RSmall);
+	Wave.EvaluateBerthPose(2.0, {100.0, 200.0, 15.0, 50.0, 50.0, 2}, HClamp, PClamp, RClamp);
 	TestEqual(TEXT("T-CORE-18 HalfLen/HalfBeam <= 50 clamps identically (Heave)"), HSmall, HClamp);
 	TestEqual(TEXT("T-CORE-18 HalfLen/HalfBeam <= 50 clamps identically (Pitch)"), PSmall, PClamp);
 	TestEqual(TEXT("T-CORE-18 HalfLen/HalfBeam <= 50 clamps identically (Roll)"), RSmall, RClamp);
 
 	// Exact saturation at +1.5 deg and -1.5 deg on pitch and roll (Setting 0, Amp=12, Half=50, Phase=0, Root=0)
 	double HS = 0.0, PS = 0.0, RS = 0.0;
-	Wave.EvaluateBerthPose(0.0, 0.0, 0.0, 45.0, 50.0, 50.0, 0, HS, PS, RS);
+	Wave.EvaluateBerthPose(0.0, {0.0, 0.0, 45.0, 50.0, 50.0, 0}, HS, PS, RS);
 	TestEqual(TEXT("T-CORE-18 Berth pitch saturates at +1.5 deg"), PS, 1.5);
-	Wave.EvaluateBerthPose(0.0, 0.0, 0.0, 225.0, 50.0, 50.0, 0, HS, PS, RS);
+	Wave.EvaluateBerthPose(0.0, {0.0, 0.0, 225.0, 50.0, 50.0, 0}, HS, PS, RS);
 	TestEqual(TEXT("T-CORE-18 Berth pitch saturates at -1.5 deg"), PS, -1.5);
-	Wave.EvaluateBerthPose(0.0, 0.0, 0.0, -45.0, 50.0, 50.0, 0, HS, PS, RS);
+	Wave.EvaluateBerthPose(0.0, {0.0, 0.0, -45.0, 50.0, 50.0, 0}, HS, PS, RS);
 	TestEqual(TEXT("T-CORE-18 Berth roll saturates at +1.5 deg"), RS, 1.5);
-	Wave.EvaluateBerthPose(0.0, 0.0, 0.0, 135.0, 50.0, 50.0, 0, HS, PS, RS);
+	Wave.EvaluateBerthPose(0.0, {0.0, 0.0, 135.0, 50.0, 50.0, 0}, HS, PS, RS);
 	TestEqual(TEXT("T-CORE-18 Berth roll saturates at -1.5 deg"), RS, -1.5);
 
 	// 6. EvaluateMooringSagCm: <0, >1, NaN, symmetry
@@ -621,7 +621,7 @@ bool FMurimShelterGridContractsT18Test::RunTest(const FString& Parameters)
 	TArray<int32> ValidCells = Grid.GetCells();
 	TArray<int32> ValidIndices = Grid.GetIndices();
 	TestFalse(TEXT("T-CORE-18 QueryRawArrays empty boxes with 4609 cells -> false"),
-	          FMurimShelterGrid::QueryRawArrays(TArray<FMurimCoverBox>{}, ValidCells, ValidIndices, 0.0, 0.0, 500.0));
+	          FMurimShelterGrid::QueryRawArrays(TArray<FMurimCoverBox>{}, ValidCells, ValidIndices, {0.0, 0.0, 500.0}));
 
 	// Locate cell index for (0, 0): Col = (0 - (-26400))/800 = 33, Row = (0 - (-28800))/800 = 36
 	const int32 CenterCell = 36 * FMurimShelterGrid::GridCols + 33;
@@ -629,21 +629,21 @@ bool FMurimShelterGridContractsT18Test::RunTest(const FString& Parameters)
 		TArray<int32> NegBeginCells = ValidCells;
 		NegBeginCells[CenterCell] = -1;
 		TestFalse(TEXT("T-CORE-18 QueryRawArrays corrupt Begin<0 -> false"),
-		          FMurimShelterGrid::QueryRawArrays(Boxes, NegBeginCells, ValidIndices, 0.0, 0.0, 500.0));
+		          FMurimShelterGrid::QueryRawArrays(Boxes, NegBeginCells, ValidIndices, {0.0, 0.0, 500.0}));
 	}
 	{
 		TArray<int32> InvSpanCells = ValidCells;
 		InvSpanCells[CenterCell] = 2;
 		InvSpanCells[CenterCell + 1] = 1;
 		TestFalse(TEXT("T-CORE-18 QueryRawArrays corrupt End<Begin -> false"),
-		          FMurimShelterGrid::QueryRawArrays(Boxes, InvSpanCells, ValidIndices, 0.0, 0.0, 500.0));
+		          FMurimShelterGrid::QueryRawArrays(Boxes, InvSpanCells, ValidIndices, {0.0, 0.0, 500.0}));
 	}
 	{
 		TArray<int32> OobEndCells = ValidCells;
 		OobEndCells[CenterCell] = 0;
 		OobEndCells[CenterCell + 1] = ValidIndices.Num() + 5;
 		TestFalse(TEXT("T-CORE-18 QueryRawArrays corrupt End>Indices.Num -> false"),
-		          FMurimShelterGrid::QueryRawArrays(Boxes, OobEndCells, ValidIndices, 0.0, 0.0, 500.0));
+		          FMurimShelterGrid::QueryRawArrays(Boxes, OobEndCells, ValidIndices, {0.0, 0.0, 500.0}));
 	}
 	{
 		TArray<int32> MixedCells;
@@ -652,10 +652,10 @@ bool FMurimShelterGridContractsT18Test::RunTest(const FString& Parameters)
 		MixedCells[CenterCell + 1] = 3;
 		TArray<int32> MixedIndices = {-1, 99, 0};
 		TestTrue(TEXT("T-CORE-18 QueryRawArrays skips bad BoxIdx <0/>=Num and hits valid 0"),
-		         FMurimShelterGrid::QueryRawArrays(Boxes, MixedCells, MixedIndices, 0.0, 0.0, 500.0));
+		         FMurimShelterGrid::QueryRawArrays(Boxes, MixedCells, MixedIndices, {0.0, 0.0, 500.0}));
 		TArray<int32> OnlyBadIndices = {-1, 99, -5};
 		TestFalse(TEXT("T-CORE-18 QueryRawArrays all bad BoxIdx returns false"),
-		          FMurimShelterGrid::QueryRawArrays(Boxes, MixedCells, OnlyBadIndices, 0.0, 0.0, 500.0));
+		          FMurimShelterGrid::QueryRawArrays(Boxes, MixedCells, OnlyBadIndices, {0.0, 0.0, 500.0}));
 	}
 
 	// 6. Reset clears a built grid completely and is idempotent on an already-empty grid

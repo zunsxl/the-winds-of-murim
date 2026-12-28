@@ -122,6 +122,43 @@ def resolve_ddc_dir(env: dict[str, str] | None = None, root: Path | None = None)
     return Path.home() / ".t3" / "murim-ue-ddc"
 
 
+def uba_cache_endpoint(ue_root: Path | str | None, ddc_dir: Path | None) -> str:
+    """Return loopback `127.0.0.1:<port>` for UE 5.8's local UbaCacheService, launching it if needed."""
+    if os.name != "nt" or not ue_root or ddc_dir is None or os.environ.get("TWOM_DISABLE_UBA_CACHE") == "1":
+        return ""
+    service = Path(ue_root) / "Engine/Binaries/Win64/UnrealBuildAccelerator/x64/UbaCacheService.exe"
+    if not service.is_file():
+        return ""
+    try:
+        port = int(os.environ.get("TWOM_UBA_CACHE_PORT", "1347"))
+    except ValueError:
+        port = 1347
+    endpoint = f"127.0.0.1:{port}"
+    with contextlib.suppress(OSError):
+        with socket.create_connection(("127.0.0.1", port), timeout=0.15):
+            return endpoint
+    store = ddc_dir / "UbaCache"
+    with contextlib.suppress(OSError):
+        store.mkdir(parents=True, exist_ok=True)
+        flags = background_creationflags(no_window=True) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+        subprocess.Popen(
+            [str(service), f"-dir={store}", f"-port={endpoint}", "-capacity=20", "-notips"],
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            creationflags=flags,
+            close_fds=True,
+        )
+        deadline = time.monotonic() + 2.5
+        while time.monotonic() < deadline:
+            try:
+                with socket.create_connection(("127.0.0.1", port), timeout=0.1):
+                    return endpoint
+            except OSError:
+                time.sleep(0.1)
+    return ""
+
+
 if os.name == "nt":
     class _ProcessEntry32W(ctypes.Structure):
         _fields_ = [
