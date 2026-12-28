@@ -7,6 +7,8 @@
 #include "UObject/Object.h"
 #include "MurimUserSettings.generated.h"
 
+class UGameUserSettings;
+
 DECLARE_MULTICAST_DELEGATE(FOnMurimUserSettingsChanged);
 
 /** Choices for the hero on foot (v0.3.0). Look sensitivity and inversion are shared with the inspection camera. */
@@ -43,6 +45,9 @@ public:
 
 	/** Applies saved scalability and display resolution before UGameEngine::Init() creates the window and loads the map. */
 	static void PreloadEarlyStartupSettings();
+
+	/** Mirrors the saved Murim preset and display settings into the engine UGameUserSettings before LoadMap. */
+	static void SyncToEngineUserSettings(UGameUserSettings* EngineSettings, bool bApplyGraphicsCVars);
 
 	void LoadFromConfig(const FString& ConfigIniOverride = FString());
 	void SaveToConfig(const FString& ConfigIniOverride = FString());

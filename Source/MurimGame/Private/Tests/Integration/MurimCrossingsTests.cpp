@@ -91,6 +91,10 @@ struct FScopedCrossingsWorld
 		    GEngine->LoadMap(*Context, FURL(nullptr, MurimAssetPaths::CrossingsMap, TRAVEL_Absolute), nullptr, Error);
 		FWorldDelegates::OnWorldInitializedActors.Remove(Handle);
 		World = bLoaded ? Context->World() : nullptr;
+		if (World)
+		{
+			AMurimGameMode::EnsureDetailSublevelLoaded(World);
+		}
 #if WITH_EDITOR
 		if (World)
 		{

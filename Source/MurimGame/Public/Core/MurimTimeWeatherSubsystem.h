@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Async/Future.h"
 #include "Core/MurimAtmosphereProfile.h"
 #include "Core/MurimGameTypes.h"
 #include "CoreMinimal.h"
@@ -15,12 +16,15 @@
 class ADirectionalLight;
 class AExponentialHeightFog;
 class AMurimBerthActor;
+class AMurimCityFallbackDataActor;
 class AMurimGameMode;
 class AMurimGhostCamera;
 class UMurimDoorRegistrySubsystem;
 class AMurimInteriorShelterVolume;
 class APostProcessVolume;
 class ASkyLight;
+class UInstancedStaticMeshComponent;
+class ULevel;
 class ULightComponent;
 class ULocalFogVolumeComponent;
 class UMaterialParameterCollection;
@@ -68,6 +72,9 @@ public:
 	/** Resolves MPC instance, shelter array, doors, and tagged scene lighting/VFX actors (never called in Tick). */
 	void ResolveWorldBindings();
 
+	/** Launches background Cover JSON load + FMurimShelterGrid build off the Title boot critical path. */
+	void BeginAsyncShelterGridPreload();
+
 	/** Registers/unregisters shelter volumes so Tick evaluates fog suppression without a world actor scan. */
 	void RegisterShelterVolume(AMurimInteriorShelterVolume* Volume);
 	void UnregisterShelterVolume(AMurimInteriorShelterVolume* Volume);
@@ -98,6 +105,10 @@ public:
 	}
 	const FMurimShelterGrid& GetShelterGrid() const
 	{
+		if (!bShelterDataReady)
+		{
+			const_cast<UMurimTimeWeatherSubsystem*>(this)->EnsureShelterDataReady();
+		}
 		return ShelterGrid;
 	}
 
@@ -224,6 +235,10 @@ public:
 	/** A shed is a roof on posts. It keeps the rain off, and neither the light nor the view treats it as a room. */
 	bool IsOpenAirBuilding(const FString& BuildingId) const
 	{
+		if (!bShelterDataReady)
+		{
+			const_cast<UMurimTimeWeatherSubsystem*>(this)->EnsureShelterDataReady();
+		}
 		return OpenAirBuildingIds.Contains(BuildingId);
 	}
 	bool IsCameraSheltered() const
@@ -238,6 +253,10 @@ public:
 	/** §2.4: Shuangjin requires a validated complete 4609-entry grid before activation. */
 	bool CanActivateCityShelterGrid() const
 	{
+		if (!bShelterDataReady)
+		{
+			const_cast<UMurimTimeWeatherSubsystem*>(this)->EnsureShelterDataReady();
+		}
 		return ShelterGrid.IsValidCompleteGrid() && !ShelterRoofBoxArray.IsEmpty();
 	}
 
@@ -320,22 +339,58 @@ private:
 		TWeakObjectPtr<UNiagaraComponent> Comp;
 		ESJLocalVfxKind Kind = ESJLocalVfxKind::Floaters;
 		FVfxPushCache Cache;
+		bool bBankRunoffChecked = false;
 	};
 
+	struct FAsyncShelterBuildResult
+	{
+		TArray<FMurimBuildingShelterSpec> BuildingShelters;
+		FVector4f ShelterBoundsMinMaxCm = FVector4f(-26400.0f, -28800.0f, 24800.0f, 28800.0f);
+		FMurimShelterGrid ShelterGrid;
+		TArray<FVector4f> ShelterRoofBoxArray;
+		TSet<FString> OpenAirBuildingIds;
+		bool bLoadedFromDisk = false;
+	};
+
+	struct FStreamedLevelCounts
+	{
+		int32 UrbanLights = 0;
+		int32 LowFills = 0;
+		int32 FairProps = 0;
+		int32 Flames = 0;
+		int32 LocalVfx = 0;
+		int32 LocalFogs = 0;
+		int32 Shelters = 0;
+		int32 FoliageCrowns = 0;
+		UNiagaraComponent* WeatherComps[VfxSlotCount] = {};
+	};
+
+	bool ShouldLoadCrossingsOpenAirIds() const;
+	void LoadAndBuildShelterDataSync();
+	void EnsureShelterDataReady();
+	void TryPopulateSheltersFromFallbackActor();
 	void BuildShelterRoofBoxesArray();
 	void ConfigureTitleScreenModels();
 	void HandleUserSettingsChanged();
+	void HandleLevelAddedToWorld(ULevel* Level, UWorld* World);
+	void CaptureInitialSkyLightIfNeeded();
 	void RefreshSnapshotsAndOutputs(bool bForceImmediate = true);
 	void RefreshTickOutputs(bool bForceImmediate);
 	void ResetCachedSceneBindings(bool bResetDirtyCounter);
 	void RefreshShuangjinCityWorldFlag();
+	void BindSingleWorldActor(AActor* Actor);
 	void BindWorldActor(AActor* Actor);
+	void CollectFoliageCrownComponents(AActor* Actor);
+	void SyncStreamedVisualActors(const FStreamedLevelCounts& Before, bool& bOutNeedRefresh);
+	void ApplyStreamedLevelState(const FStreamedLevelCounts& Before);
+	void ResolvePendingBankRunoffBindings();
 	bool TryBindTaggedEnvironmentActor(AActor* Actor);
 	bool TryBindSceneEnvironmentActor(AActor* Actor);
 	bool TryBindLocalVfxActor(AActor* Actor);
 	static bool TryResolveLocalVfxKind(const FString& NameStr, ESJLocalVfxKind& OutKind);
+	static bool TryResolveLocalVfxKindFromName(FName Name, ESJLocalVfxKind& OutKind);
 	void BindTaggedLightActor(AActor* Actor);
-	void PushShelterRoofBoxesToVfx(UNiagaraComponent* Comp) const;
+	void PushShelterRoofBoxesToVfx(UNiagaraComponent* Comp);
 	/** Back to the first district under the open sky. The caller refreshes the outputs. */
 	void ResetPlaceAndView();
 	void BuildMpcSnapshot();
@@ -394,6 +449,8 @@ private:
 	TArray<FMurimBuildingShelterSpec> BuildingShelters;
 	FVector4f ShelterBoundsMinMaxCm = FVector4f(-26400.0f, -28800.0f, 24800.0f, 28800.0f);
 	TArray<FVector4f> ShelterRoofBoxArray;
+	TFuture<FAsyncShelterBuildResult> PendingShelterBuild;
+	bool bShelterDataReady = false;
 	bool bLoadedBuildingsFromDisk = false;
 	bool bCachedIsShuangjinCityWorld = false;
 	FMurimAtmosphereProfile AtmosphereProfile;
@@ -413,9 +470,12 @@ private:
 	float ProfileEvMin = 0.0f;
 	float ProfileIndoorEvMin = 0.0f;
 	TArray<TWeakObjectPtr<AActor>> CachedFairWeatherProps;
+	TSet<FObjectKey> BoundFairWeatherKeys;
 	bool bFairWeatherPropsOut = true;
 	bool bCityTranslucencyGrid = false;
 	bool bCitySkyOcclusion = false;
+	TArray<TWeakObjectPtr<UInstancedStaticMeshComponent>> CachedFoliageCrownComps;
+	TSet<FObjectKey> CachedFoliageCrownKeys;
 	TArray<TWeakObjectPtr<UPrimitiveComponent>> OpenCrowns;
 	int32 CityShadowTier = 0; // 0 leaves the preset alone, 1 Low, 2 Epic.
 	FVector LampShadowEyeCm = FVector(UE_BIG_NUMBER);
@@ -478,9 +538,11 @@ private:
 	TWeakObjectPtr<AMurimGameMode> CachedGameMode;
 	TWeakObjectPtr<UMurimDoorRegistrySubsystem> CachedDoorRegistry;
 	TWeakObjectPtr<AMurimGhostCamera> CachedGhostCamera;
+	TWeakObjectPtr<AMurimCityFallbackDataActor> CachedFallbackDataActor;
 	TWeakObjectPtr<AActor> CachedCanopyShaftsActor;
 	TWeakObjectPtr<UNiagaraComponent> CachedVfxComps[VfxSlotCount];
 	FVfxPushCache CachedVfxState[VfxSlotCount];
+	bool bVfxShelterPushed[VfxSlotCount] = {};
 	TArray<FFlameVfxEntry> CachedFlameVfxComps;
 	TArray<FLocalVfxEntry> CachedLocalVfxComps;
 	TArray<FCachedShelterVolumeEntry> CachedShelterVolumes;
@@ -488,6 +550,7 @@ private:
 	TArray<TWeakObjectPtr<ULocalFogVolumeComponent>> CachedLocalFogVolumes;
 	TArray<FCachedLightEntry> CachedUrbanLights;
 	TArray<FCachedLightEntry> CachedLowTierFillLights;
+	TSet<FObjectKey> BoundLightKeys;
 	int32 ActiveShadowCastingUrbanLights = 0;
 
 	FLocalFogCacheState CachedLocalFogState;
@@ -518,7 +581,10 @@ private:
 	uint32 BerthStepCounter = 0;
 	bool bOutputsUpToDate = false;
 	bool bWorldBindingsResolved = false;
+	bool bDeferInitialOutputPush = false;
+	bool bInitialSkyCaptured = false;
 	FDelegateHandle FocusDeactivatedHandle;
 	FDelegateHandle SettingsChangedHandle;
+	FDelegateHandle LevelAddedHandle;
 	FOnMurimTimeWeatherChanged TimeWeatherChangedDelegate;
 };

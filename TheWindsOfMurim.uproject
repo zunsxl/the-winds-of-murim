@@ -42,7 +42,10 @@
 		},
 		{
 			"Name": "PlatformCrypto",
-			"Enabled": true
+			"Enabled": true,
+			"TargetAllowList": [
+				"Editor"
+			]
 		},
 		{
 			"Name": "PythonScriptPlugin",

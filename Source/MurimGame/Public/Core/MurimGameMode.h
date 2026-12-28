@@ -66,7 +66,7 @@ public:
 	void ReturnHeroToStart();
 	/** The view in use: hero, free camera or title drift. False before any camera exists. */
 	bool GetViewPose(FMurimViewPose& OutPose) const;
-	/** Synchronously loads and makes visible the Crossings detail sublevel if present and not yet visible. */
+	/** Synchronously loads and makes visible all Crossings dynamic streaming sublevels if present. */
 	static void EnsureDetailSublevelLoaded(UWorld* World);
 
 	FOnMurimSessionStateChanged& OnSessionStateChanged() { return SessionStateChangedDelegate; }
@@ -85,8 +85,11 @@ private:
 	bool IsPipelineHoldOver() const;
 	void LiftLoadingCover();
 	void CancelPipelineHold();
+	void BeginDeferredPostTitleBoot();
+	bool HandleDeferredPostTitleTick(float DeltaSeconds);
 	void BeginDetailSublevelStream();
 	void BeginHeroAsyncPreload();
+	void BeginDisplayFontAsyncPreload();
 	void OnHeroAsyncPreloadComplete();
 	AMurimGhostCamera* EnsureGhostCamera();
 	AMurimHeroCharacter* EnsureHero();
@@ -99,20 +102,22 @@ private:
 
 	/** A slow machine still reaches the title. The rest compiles behind it. */
 	static constexpr double MaxPipelineHoldSec = 60.0;
-	/** Minimum rendered frames behind the cover when PSOs were already warm/precompiled via bundled .spc. */
-	static constexpr int32 WarmCoveredWarmupFrames = 2;
-	/** Minimum rendered frames behind the cover when cold PSO compilation ran (GPU->CPU Nanite readback margin). */
-	static constexpr int32 ColdCoveredWarmupFrames = 4;
-	/** Consecutive zero-active-PSO frames required before lifting the cover (guarantees cold-launch foliage PSOs). */
-	static constexpr int32 RequiredSettledFrames = 2;
+	/** Minimum 3D rendered frames behind the cover on cold PSO compilation (guarantees cold-launch foliage PSOs). */
+	static constexpr int32 ColdCoveredWarmupFrames = 2;
+	/** Consecutive zero-active-PSO rendered frames required on the cold path before lifting the cover. */
+	static constexpr int32 ColdRequiredSettledFrames = 2;
+	/** Core-ticker ticks to wait on warm boot so Frame 0 finishes rendering & presenting before post-title boot work/GC. */
+	static constexpr int32 WarmDeferredPostTitleDelayTicks = 2;
 
 	TWeakObjectPtr<UMurimTitleScreenWidget> CoveredTitle;
 	double PipelineHoldStartSec = 0.0;
 	int32 CoveredFrames = 0;
 	int32 SettledFrames = 0;
-	bool bEverWaitedForPipelines = false;
+	int32 DeferredPostTitleTicksRemaining = 0;
 	FTSTicker::FDelegateHandle PipelineHoldTicker;
+	FTSTicker::FDelegateHandle DeferredPostTitleTicker;
 	TSharedPtr<FStreamableHandle> HeroPreloadHandle;
+	TSharedPtr<FStreamableHandle> DisplayFontPreloadHandle;
 	bool bFlushingHeroPreload = false;
 	TWeakObjectPtr<AMurimGhostCamera> CachedGhostCamera;
 	TWeakObjectPtr<AMurimHeroCharacter> CachedHero;

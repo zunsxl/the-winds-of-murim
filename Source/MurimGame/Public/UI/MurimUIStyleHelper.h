@@ -119,10 +119,12 @@ public:
 
 private:
 	void PreloadThemeAssets();
+	void EnsureDisplayFontLoaded();
 	UFont* ResolveFontAsset(const FString& AssetPath);
 
 	FMurimUIThemeConfig Theme;
 	bool bLoadedFromDisk = false;
+	bool bDisplayFontResolveAttempted = false;
 
 	UPROPERTY(Transient)
 	TMap<FString, TObjectPtr<UTexture2D>> CachedTextures;
