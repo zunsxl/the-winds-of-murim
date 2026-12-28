@@ -3,7 +3,7 @@ import unittest
 
 import numpy as np
 
-from tools.shuangjin.arch import doors, joinery, roofs
+from tools.shuangjin.arch import doors, joinery, roofs, sling_load, tea_ledge
 from tools.shuangjin.arch.carpentry import Carpentry
 from tools.shuangjin.arch.geo import Fast
 from tools.shuangjin.arch.landmarks import hall_craft, kit
@@ -33,23 +33,37 @@ class DoorHardware(unittest.TestCase):
 
 
 class StreetPosts(unittest.TestCase):
-    def test_seller_balance_seats_on_east_post_and_clears_the_stair(self):
+    def test_seller_ledge_stays_under_the_eave_beside_the_stair_and_broom(self):
         m = Fast("Tea seller")
         Carpentry("D4-10", 9).finish(m)
         p = np.vstack(m.v)
-        # Here the city uses the north-facing entrance, so the porch post is at
-        # canonical x -2.17. Its outer face is y -4.993. The stair ends at x -1.978.
-        shoe = p[p[:, 1] > -4.993]
-        self.assertTrue(len(shoe))
-        self.assertTrue(np.all(np.abs(shoe[:, 0] + 2.17) < .097))
-        self.assertLess(shoe[:, 1].max(), -4.983)
-        self.assertLess(p[:, 0].max(), -1.978)
-        self.assertGreater(p[:, 2].min() + .45, 1.9)
+        # The wall face is y -4.99 and the eave drips at y -5.70. The ground
+        # is 0.45 m below the floor. The broom leans on the corner post east
+        # of x -2.72, and the stair ends at x -1.978.
+        self.assertGreater(p[:, 1].min(), -5.60)
+        self.assertLess(p[:, 1].max(), -4.95)
+        self.assertLess(p[:, 0].max(), -2.72)
+        top = tea_ledge.TOP + .45
+        self.assertTrue(.85 < top < 1.05)  # worked standing up
         self.assertFalse(m.hulls)
-        self.assertEqual(set(m.slots), {"Timber_Worn", "Timber_Dark", "Iron"})
+        self.assertEqual(set(m.slots), {"Timber_Worn", "Timber_Dark", "Iron", "Paper_Plain", "Earth", "Stone_Step"})
+        self.assertEqual(np.vstack(m.c)[:, 3].min(), 1)  # all of it is out of the rain
         other = Fast("Neighbour")
         Carpentry("D4-48", 9).finish(other)
         self.assertFalse(other.v)
+
+    def test_hoisted_chest_clears_a_walker_and_the_middle_of_the_bay(self):
+        m = Fast("Sling shed")
+        Carpentry("D1-02", 18).finish(m)
+        p = np.vstack(m.v)
+        low = p[p[:, 2] < 2.35]
+        self.assertGreater(sling_load.CLEAR, 2.35)
+        # Only the fall of the rope and its cleat come down, along the post at x -1.776.
+        self.assertLess(low[:, 0].max(), -1.1)
+        self.assertLess(low[low[:, 2] < 1.9][:, 0].max(), -1.3)
+        self.assertLess(np.abs(p[:, 1] + 4.38).max(), .45)
+        self.assertLess(p[:, 2].max(), 5.2)
+        self.assertFalse(m.hulls)
 
     def test_courier_west_header_clears_the_lane_shade(self):
         craft = Carpentry("D3-35", 12)

@@ -126,23 +126,28 @@ def architrave(m, x, top):
                 m.box((x + side * .191, q + .13 * k, z), (.012, .012, k * .85), DARK, 0, .002, (.48, .05, 0, .8))
 
 
+# The court door is 2.4 m clear. Its jamb is slim, so the papered light beside it starts behind the head of a person leaving:
+# from the open exit camera a wider post and an open lattice merged with a dark figure.
+OPENING, JAMB = 1.20, 1.31
+
+
 def jamb(n, side):
     """The door is handled from inside. Wear also runs up the inner arris of the stop."""
     heights = [.01, .18, .33, .56, .78, .97, 1.08, 1.24, 1.45, 1.86, 2.36, 2.5, 2.71]
-    upright(n, (-5, side * 1.29, 0), .20, .18, heights, DARK, (.12, .12, 0, 1), .012)
+    upright(n, (-5, side * (OPENING + JAMB) / 2, 0), .20, JAMB - OPENING, heights, DARK, (.08, .20, 0, 1), .012)
     x, y, z = n.v[-1].T
-    inside = np.clip((1.38 - abs(y)) / .18, 0, 1)
+    inside = np.clip((JAMB - abs(y)) / (JAMB - OPENING), 0, 1)
     hand = inside * np.exp(-((z - 1.18 + .32 * (x + 5) + .08 * side) / .265) ** 2)
     n.c[-1][:, 0] += .45 * np.exp(-z / .35) - .11 * hand
-    n.c[-1][:, 1] += .74 * hand + .24 * inside * np.exp(-((z - .33) / .17) ** 2)
+    n.c[-1][:, 1] += .74 * hand + .16 * np.exp(-((z - 1.3) / .5) ** 2) + .24 * inside * np.exp(-((z - .33) / .17) ** 2)
 
 
 def screens(n):
     """Coped panel stops around the kickboards. They sit on the veranda face only."""
-    w = (4 - .18 - 1.38) / 3
+    w = (4 - .18 - JAMB) / 3
     for s in (-1, 1):
         for q in range(3):
-            y = s * (1.38 + (q + .5) * w)
+            y = s * (JAMB + (q + .5) * w)
             # The outer stile and rail lap a rebated panel. Cleanest in the bay
             # that clears the opening, blackened by staff ends at the next post.
             col = (.13 + q * .10, .44 - .10 * q, 0, 1)
@@ -158,8 +163,8 @@ def screens(n):
                     n.cylinder((-5.016, yy, z), (-5.026, yy, z), .013, .011, 8, WORN, color=(.36, .17, 0, 1))
         # The low wear block seats into the jamb. The front of the shoe is
         # rounded, but no part crosses the opening or the sliding track.
-        y = s * 1.29
-        edge = [(-.076, .06), (.076, .06), (.076, .337), (.049, .365), (-.049, .365), (-.076, .337)]
+        y = s * (OPENING + JAMB) / 2
+        edge = [(-.043, .06), (.043, .06), (.043, .337), (.026, .365), (-.026, .365), (-.043, .337)]
         plate(n, edge, .035, [[0, 0, 1], [1, 0, 0], [0, 1, 0]], (-5.099, y, 0), DARK, .006, (.31, .47, 0, 1))
         for z in (.128, .306):
             n.cylinder((-5.113, y, z), (-5.123, y, z), .014, .012, 8, WORN, color=(.36, .18, 0, 1))

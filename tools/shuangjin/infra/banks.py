@@ -94,6 +94,31 @@ def haul_quay_top(r, u):
     return r.top(u) - .055 * st.smooth(half + 1.8, half + .6, across)
 
 
+def bedding(m, r, top, start, end, seed):
+    """Rammed grit under and behind the quay stones, level with the grit between the pavers. It closes the joints of the
+    stones and the gap behind them, where the paving is cut to its own outline and left a dark wedge under the arris."""
+    back = .07 - .62  # landward edge of the coping laid in quays()
+    # (landward offset, depth below the stone): over the face, the joint, then a hand past the landward arris. The paved
+    # grit lies 33 mm below the stone and the pavers 17 mm, so the pavers cover this wherever they reach it.
+    line = ((.045, .150), (.045, .030), (-.10, .023), (back + .05, .025), (back - .010, .028), (back - .060, .033), (back - .110, .040), (back - .112, .150))
+    u = np.linspace(start, end, max(3, int((end - start) / .16)) + 1)
+    p, tone, uv = [], [], []
+    for k, (o, d) in enumerate(line):
+        q = np.stack([u, np.full(len(u), k * .31)], 1)
+        n, fine = st.fbm(q, 2.1, seed, 2), st.fbm(q, 11., seed + 1, 2)
+        depth = d + (.0018 * n + .0022 * fine) * (0 < k < len(line) - 1)
+        p.append(np.stack([r.at(a, o, float(top(a)) - float(e)) for a, e in zip(u, depth)]))
+        uv.append(p[-1][:, :2] + [0, .1 if k in (0, len(line) - 1) else 0])  # in plan, as the paved grit is
+        tone.append(np.stack([np.clip(.50 + .2 * n, 0, 1), .05 + 0 * u, np.clip(.34 + .40 * n + .2 * fine, 0, 1), 0 * u], 1))
+    p, tone, uv = np.array(p), np.array(tone).reshape(-1, 4), np.array(uv).reshape(-1, 2)
+    a, b = p.shape[:2]
+    idx = np.arange(a * b).reshape(a, b)
+    f = np.stack([idx[:-1, :-1], idx[:-1, 1:], idx[1:, 1:], idx[1:, :-1]], -1).reshape(-1, 4)
+    if np.cross(p[3, 1] - p[3, 0], p[4, 0] - p[3, 0])[2] < 0:
+        f = f[:, ::-1]
+    m.add(p.reshape(-1, 3), f.tolist(), "Gravel", color=tone, uvs=list(uv[f]))
+
+
 def quays(c, height):
     names = []
     for b in c["banks"]:
@@ -156,6 +181,8 @@ def quays(c, height):
                     if _clear(p, .9):
                         pile(m, p, -1.6, float(top(u)) + rng.uniform(.25, .75), .17, rng, .015, rope_at=1.35 if rng.random() < .25 else None)
             for start, end in spans:
+                if b["id"] == "BK-11" and high < 2.6:  # the working wharf, paved right up to the stones
+                    bedding(m, r, top, start, end, 340 + i)
                 for a in np.arange(start, end, 6.0):
                     e = min(a + 6, end)
                     pts = [r.at(u, o, z) for u in (a, e) for o, z in ((.05 + batter * 3, float(foot(u))), (.05, float(top(u))), (-.6, float(foot(u))), (-.6, float(top(u))))]

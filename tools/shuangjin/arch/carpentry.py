@@ -5,6 +5,7 @@ import random
 
 import numpy as np
 
+from tools.shuangjin.arch import sling_load, tea_ledge
 from tools.shuangjin.arch.geo import Fast, plate, sheet
 from tools.shuangjin.arch.joinery import DARK, WORN
 
@@ -185,7 +186,9 @@ class Carpentry:
     def finish(self, m):
         """Fit the street hardware and stain the lime beneath projecting ends."""
         if self.site == "D4-10":
-            tea_balance(self.fittings)
+            tea_ledge.build(self.fittings)
+        elif self.site == "D1-02":
+            sling_load.build(self.fittings, -.62, -4.38, 5.10, -1.776)
         m.merge(self.fittings)
         if not self.runoff:
             return
@@ -205,51 +208,3 @@ class Carpentry:
             c[ids[near], 0] += .46 * mark
             c[ids[near], 2] += .13 * mark
         m.v, m.c = [p], [c]
-
-
-def tea_balance(m):
-    """The tea seller's empty tare box hangs on the porch balance opposite the iron measure."""
-    iron = "Iron"
-    hand, old, edge = (.12, .56, 0, 0), (.32, .13, 0, 0), (.08, .67, 0, 0)
-    centre = np.array([-2.470, -5.165, 1.901])
-    arm = np.array([.260, -.063, -.033])
-    pin = np.array([.2355, .9719, 0])
-    up = np.array([0., 0., 1.])
-
-    # The shoe bears on the post. A short diagonal takes the thrust back to the same shoe.
-    m.box((-2.175, -5.011, 1.989), (.134, .050, .294), DARK, 0, .006, old)
-    m.beam((-2.175, -5.012, 2.074), (-2.528, -5.195, 2.074), .064, .071, WORN, .005, hand)
-    m.beam((-2.175, -5.023, 1.890), (-2.392, -5.125, 2.053), .037, .048, DARK, .005, old)
-    for z in (1.864, 2.115):
-        m.cylinder((-2.175, -5.031, z), (-2.175, -5.044, z), .011, .009, 7, iron, color=hand)
-    # Twin iron cheeks, one through-pin and a balance arm just off level.
-    for sign in (-1, 1):
-        o = centre + sign * .022 * pin
-        m.beam(o - .027 * up, o + .155 * up, .012, .026, iron, color=hand, up=arm)
-    m.cylinder(centre - pin * .038, centre + pin * .038, .011, n=8, mat=iron, color=edge)
-    m.beam(centre - arm * 1.09, centre + arm * 1.09, .031, .036, WORN, .004, hand)
-    for sign in (-1, 1):
-        joint = centre + sign * arm
-        # A closed, shallow pan with a rolled lip. Three wires land in the rim.
-        c = joint - .38 * up
-        m.cylinder(joint - pin * .023, joint + pin * .023, .012, n=8, mat=iron, color=edge)
-        n = 12
-        angles = np.arange(n) * (2 * np.pi / n)
-        ring = np.column_stack((np.cos(angles), np.sin(angles), np.zeros(n)))
-        profile = [(.063, 0), (.096, .018), (.10, .028), (.091, .028), (.061, .007)]
-        p = np.vstack([c + r * ring + z * up for r, z in profile])
-        last = len(p) - n
-        faces = [(k + i, k + j, k + j + n, k + i + n) for k in range(0, last, n)
-                 for i in range(n) for j in ((i + 1) % n,)]
-        faces.extend((tuple(reversed(range(n))), tuple(range(last, last + n))))
-        m.add(p, faces, WORN, color=edge)
-        for v in ring[::4]:
-            m.cylinder(joint - .01 * up, c + .095 * v + .024 * up, .005, .004, 5, iron, color=edge)
-        if sign > 0:
-            # Bound wooden tare box. Only the reusable measuring tools stay out after close.
-            m.box(c + .052 * up, (.086, .080, .090), WORN, -9, .006, edge)
-            m.box(c + .102 * up, (.09, .082, .014), WORN, -9, color=hand)
-            m.box(c + .060 * up, (.011, .086, .104), DARK, -9, color=old)
-        else:
-            m.cylinder(c + .007 * up, c + .036 * up, .042, .013, 10, iron, color=hand)
-            m.cylinder(c + .031 * up, c + .068 * up, .012, .017, 8, iron, color=edge)

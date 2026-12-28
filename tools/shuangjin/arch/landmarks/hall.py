@@ -102,8 +102,8 @@ def build() -> Landmark:
         hall_craft.jamb(n, sg)
         n.hull_box((-5, sg * 1.29, 1.36), (.2, .18, 2.7)), n.hull_box((-5, sg * 2.6, 1.36), (.08, 2.46, 2.7))
         for q in range(3):
-            w = (4 - .18 - 1.38) / 3
-            jn.lattice(n, -5, sg * (1.38 + (q + .5) * w), .05, w + .003, 2.66, -90, pattern="grid", paper=q > 0, skirt=.85, retainers=q > 0, sheet_tone=(.4, 0.0))
+            w = (4 - .18 - hall_craft.JAMB) / 3
+            jn.lattice(n, -5, sg * (hall_craft.JAMB + (q + .5) * w), .05, w + .003, 2.66, -90, pattern="grid", skirt=.85, retainers=True, sheet_tone=(.4, 0.0))
         # quiet plaster bays that take the staff racks
         a, b = sorted((sg * 4.19, sg * 7.81))
         kit.wall(n, (-5, b), (-5, a), .05, 2.7, .14, "Plaster_Lime", "Plaster_Lime", holes=[(.26, 3.36, 1.95, 2.6)], cell=.4, reveal="Timber_Dark", color=(.08, .1, 0, 1), in_color=(.0, .0, 0, 1))

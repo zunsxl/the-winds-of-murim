@@ -276,6 +276,34 @@ def _(m):
     blind(m, 1.25, .42, roll=.055)
 
 
+def slats_rolled(m, W, R, axis, slats=16):
+    """The rolled part of a blind: slats side by side round the roll, each cut from its own length of cane, and the turns
+    inside showing at the ends. One closed skin would read as a single thick culm."""
+    turn = 2 * math.pi / slats
+    way = [(R * r * math.cos(turn * (i + t)), R * r * math.sin(turn * (i + t))) for i in range(slats) for t, r in ((.03, .955), (.27, .997), (.73, .997))]
+    n, wide = len(way), R * turn / 3
+    ring = np.array([[(x, a, axis(x) + b) for a, b in way] for x in (-W / 2, W / 2)])
+    cut = [(m.rng.uniform(0, 1.2), m.rng.uniform(0, 2.0), (.1 + .3 * m.rng.random(), .15, 0, .4)) for _ in range(slats)]
+    f, uv = [], []
+    for i in range(n):
+        j, k = (i + 1) % n, i // 3
+        u, v = cut[k][0] + wide * (i % 3), cut[k][1]
+        f.append((i, j, n + j, n + i))
+        uv.append(np.array([[u, v], [u + wide, v], [u + wide, v + W], [u, v + W]]))
+    m.add(ring.reshape(-1, 3), f, BAMBOO, uvs=uv, color=np.array([cut[i // 3][2] for i in range(n)] * 2))
+    for s, row in ((-1, ring[0]), (1, ring[1])):
+        c = np.array([s * W / 2, 0, axis(s * W / 2)])
+        inner = [c + (row[1::3] - c) * q - (s * d, 0, 0) for q, d in ((.80, .0), (.74, .007), (.40, .007), (.34, .0))]
+        v = np.vstack([row, *inner])
+        g = [(n + a * slats + i, n + a * slats + (i + 1) % slats, n + (a + 1) * slats + (i + 1) % slats, n + (a + 1) * slats + i) for a in range(3) for i in range(slats)]
+        for i in range(slats):
+            a, b, e, nx = 3 * i, 3 * i + 1, 3 * i + 2, (3 * i + 3) % n
+            g += [(a, b, n + i), (b, e, n + (i + 1) % slats, n + i), (e, nx, n + (i + 1) % slats)]
+        g.append(tuple(n + 3 * slats + i for i in range(slats)))
+        dark = np.vstack([np.tile((.2, .15, 0, .4), (n + slats, 1)), np.tile((.75, .0, 0, .8), (2 * slats, 1)), np.tile((.3, .1, 0, .6), (slats, 1))])
+        m.add(v, g if s > 0 else [q[::-1] for q in g], BAMBOO, color=dark)
+
+
 def blind(m, W, H, roll=0.0):
     n = int(H / .021)
     m.beam((-W / 2 - .03, 0, -.015), (W / 2 + .03, 0, -.015), .03, .03, BAMBOO, .004, OUT)
@@ -288,9 +316,10 @@ def blind(m, W, H, roll=0.0):
             cord(m, [(x, y, -.02), (x, y, -.036 - n * .021)], .0025, ROPE, 3)
     z = -.036 - n * .021
     if roll:
-        m.sweep([(roll * (1 + .06 * (i % 2)) * math.cos(a), roll * (1 + .06 * (i % 2)) * math.sin(a)) for i, a in enumerate(np.linspace(0, 6.283, 17)[:-1])], [(-W / 2, 0, z - roll), (W / 2, 0, z - roll - .03)], BAMBOO, color=OUT)
+        axis = lambda x: z - roll - .03 * (x / W + .5)  # rolled by hand, so one end hangs lower
+        slats_rolled(m, W, roll * 1.06, axis)
         for x in (-W * .4, W * .4):
-            torus(m, (x, 0, z - roll - .015), roll + .008, .005, ROPE, axis="x", n=12, k=4)
+            torus(m, (x, 0, axis(x)), roll * 1.06, .004, ROPE, axis="x", n=20, k=4)  # drawn tight: a loose one shades the end
     else:
         m.beam((-W / 2, 0, z), (W / 2, 0, z), .02, .035, WORN, .004, OUT)
 

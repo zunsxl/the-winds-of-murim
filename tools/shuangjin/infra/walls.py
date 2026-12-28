@@ -998,11 +998,18 @@ def _lay_bricks(m, quads, sizes, tint, grid, moss, want, seed, brick):
         m.fuv[k] = uvs[np.array(m.faces[k]) - first]
 
 
-def plaster(m, pt, ln, z0, z1, rng, seed, decay=.35, shelter_h=.35, scuffs=(), mat="Plaster_Lime", cell=.075, hole=None, sound=False, rubs=(), mend=False):
+def _fallen(q, h, t, seed, decay):
+    """Where limewash falls: above 0 it is gone. h metres over the bed, t the share of the full height."""
+    return st.fbm(q, .55, seed, 2) + .16 * st.fbm(q, 2.4, seed + 1) + .34 * np.exp(-h / .7) - .10 * t - (.93 - decay)
+
+
+def plaster(m, pt, ln, z0, z1, rng, seed, decay=.35, shelter_h=.35, scuffs=(), mat="Plaster_Lime", cell=.075, hole=None, sound=False, rubs=(), mend=False,
+            crumble=None):
     """Limewash over brick. pt(u, out, z) -> points. Fallen patches are real holes that show modelled brick.
 
     sound keeps the coat whole. The bricks behind it still draw their random numbers, so the rest of the wall is
     cut exactly as before. rubs are bands (u0, u1, z, half height, strength) grazed by passing loads.
+    crumble lays the edge and the brickwork of every fallen patch itself, on a level head: see practice.Crumble.
     Returns the face indices of complete cells on the coat, excluding the chipped boundary."""
     nu = max(2, int(ln / cell) + 1)
     us = np.linspace(0, ln, nu)
@@ -1013,9 +1020,7 @@ def plaster(m, pt, ln, z0, z1, rng, seed, decay=.35, shelter_h=.35, scuffs=(), m
     Z = z0 + T * (tops[None, :] - z0)
     q = np.stack([U, Z], -1)
     h = Z - z0
-    f = st.fbm(q, .55, seed, 2) + .16 * st.fbm(q, 2.4, seed + 1) + .34 * np.exp(-h / .7) - .10 * T
-    thr = .93 - decay
-    f = f - thr
+    f = _fallen(q, h, T, seed, decay)
     if hole:  # sound plaster round an opening
         f = f - 1.5 * (1 - st.smooth(hole[2] + .3, hole[2] + .9, np.hypot(U - hole[0], Z - hole[1])))
     # snap vertices near the edge of a fallen patch onto its outline
@@ -1046,6 +1051,10 @@ def plaster(m, pt, ln, z0, z1, rng, seed, decay=.35, shelter_h=.35, scuffs=(), m
         skim = st.smooth(-.16, -.02, joint)
         P_ = pt(U, out + .007 * skim, Z)
     ok, pieces, edges = broken_coat(chips, keep, q)
+    work = crumble and crumble(us, Z[:, 0], lambda p: _fallen(p, p[..., 1] - z0, (p[..., 1] - z0) / (tops.min() - z0), seed, decay), seed)
+    if work:
+        work.patch |= ~ok
+        ok, pieces = ok & ~work.patch, []
     idx = np.arange(nu * nz).reshape(nz, nu)
     fa = np.stack([idx[:-1, :-1][ok], idx[:-1, 1:][ok], idx[1:, 1:][ok], idx[1:, :-1][ok]], 1)
     c = _coat_colour(q2, h, T, tops[None, :] - Z, f, seed, shelter_h, skim, scuffs, rubs)
@@ -1056,14 +1065,18 @@ def plaster(m, pt, ln, z0, z1, rng, seed, decay=.35, shelter_h=.35, scuffs=(), m
     uv = q2.reshape(-1, 2)
     used, inv = np.unique(fa, return_inverse=True)
     full_cells = range(len(m.faces), len(m.faces) + len(fa))
-    m.add(P_.reshape(-1, 3)[used], inv.reshape(-1, 4), mat, color=np.clip(c.reshape(-1, 4)[used], 0, 1), uvs=[uv[k] for k in fa])
+    laid = m.add(P_.reshape(-1, 3)[used], inv.reshape(-1, 4), mat, color=np.clip(c.reshape(-1, 4)[used], 0, 1), uvs=[uv[k] for k in fa])
+    if work:
+        node = np.full(nu * nz, -1)
+        node[used] = laid
+        work.lay(m, pt, want, node.reshape(nz, nu), out, np.clip(c, 0, 1), mat)
     if pieces:
         grid = uv, P_.reshape(-1, 3), np.clip(c.reshape(-1, 4), 0, 1)
         _broken_edge(m, pt, ln, z0, tops.min(), mat, pieces, edges, grid, want, chips, joint, float(np.mean(c[..., 3])))
     # brickwork, only where it shows
     if bad.any() or joint is not None:
         bh, bl = .066, .27
-        old, relaid = _bricks_showing(pt, ln, z0, z1, hmax, bad, joint, rng, seed, sound, (bl, bh))
+        old, relaid = _bricks_showing(pt, ln, z0, z1, hmax, bad, joint, rng, seed, sound or work, (bl, bh))
         for (quads, sizes), tint, grid, moss in ((old, (.35, .1, .12, 0), (1, 1), .35), (relaid, (.16, .23, .02, .72), (0, 0), .04)):
             if quads:
                 _lay_bricks(m, quads, sizes, tint, grid, moss, want, seed, (bl - .012, bh - .010))
@@ -1209,7 +1222,7 @@ def _screen_hulls(m, ax, ln, thick, lo, top, hole):
 
 
 def screen(m, a, b, foot, top, rng, thick=.34, base=.65, decay=.3, seed=1, scuffs=((), ()), cap=tile_cap, faces=(1, -1), base_style="ashlar",
-           ends=True, hole=None, window=None, sound=(), rubs=((), ()), limit=15., parapet=False, inset=0., gate_end=False):
+           ends=True, hole=None, window=None, sound=(), rubs=((), ()), limit=15., parapet=False, inset=0., gate_end=False, crumble=None):
     """Free-standing plastered wall on a stone base with a tiled coping. Return the full cells of each coat by side.
 
     foot is a callable or number. top sets one level per call.
@@ -1234,7 +1247,7 @@ def screen(m, a, b, foot, top, rng, thick=.34, base=.65, decay=.3, seed=1, scuff
             continue
         coats[f] = plaster(m, lambda u, o, z, r=r: r.at(u, thick / 2 + o, z), ln, bed, lambda u: head, rng, seed * 10 + i,
                             decay, scuffs=scuffs[i] if len(scuffs) > i else (),
-                            hole=hole and ((hole[0] if f > 0 else ln - hole[0]), *hole[1:]), sound=f in sound, rubs=rubs[f < 0])
+                            hole=hole and ((hole[0] if f > 0 else ln - hole[0]), *hole[1:]), sound=f in sound, rubs=rubs[f < 0], crumble=crumble if f < 0 else None)
     ax = Axis(*a, *(b - a))
     if window:
         water_window(m, ax, ln, lo, bed, head, top, thick, window, rng, seed, decay, rubs, end_rebate=.012 if gate_end else 0., bench=gate_end)
@@ -1935,7 +1948,8 @@ def court_walls():
     arcs = [(3.2, 10.2, r, 28, 118 + 8 * k, .012) for k, r in enumerate((1.55, 1.68, 1.80, 1.93))] + \
            [(4.1, 10.0, r, 40, 105, .010) for r in (1.35, 1.46, 1.62)] + [(7.6, 10.1, r, 60, 150, .012) for r in (1.2, 1.31, 1.5, 1.74)]
     # The wall runs west. Its return coat faces north into the yard.
-    coats = screen(m, (300, 271), (289, 271), 10.0, 13.0, rng, .34, .62, .42, seed=960, scuffs=((), arcs), limit=13., cap=court_cap)
+    coats = screen(m, (300, 271), (289, 271), 10.0, 13.0, rng, .34, .62, .42, seed=960, scuffs=((), arcs), limit=13., cap=court_cap,
+                   crumble=practice.Crumble)
     screen(m, (282.1, 247), (289.4, 247), 10.0, 13.0, rng, .34, .62, .30, seed=962, limit=13.)
     screen(m, (295.6, 247), (300, 247), 10.0, 12.7, rng, .34, .62, .22, seed=963, limit=13.)
     practice.score(m, coats[-1], practice.strikes(rng))

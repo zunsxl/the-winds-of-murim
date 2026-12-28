@@ -38,7 +38,8 @@ class PracticeWallTests(unittest.TestCase):
 
     def test_only_intact_limewash_is_cut(self):
         self.assertEqual(len(self.strokes), 26)
-        self.assertEqual(self.kept, 23)
+        self.assertEqual(len(practice.marks(self.strokes)), 15 + 26)
+        self.assertEqual(self.kept, 35)  # three sweeps and three blade cuts lie where the coat has fallen
         self.assertTrue(self.removed <= self.full)
         self.assertTrue(self.original_colour)  # the staff-tip arcs stay in the old coat
         self.assertTrue(np.array_equal(self.before, self.after[:len(self.before)]))
@@ -75,24 +76,85 @@ class PracticeWallTests(unittest.TestCase):
         weights = 1. - np.abs(samples[:, None] - quad) / np.ptp(quad, axis=1)[:, None]
         skin = (q[idx, :, 1] * weights.prod(2)).sum(1)
         relief = new[:, 1] - skin[:len(new)]
-        self.assertGreater(relief.min(), -.005)
-        self.assertLess(relief.max(), .001)
-        # The three strokes over the fallen patch leave no mark. All the
-        # others have a real hollow, a fine raised lip and flush pointed tips.
+        # The coat is 12 mm thick over the scratch coat. No mark goes through it.
+        self.assertGreater(relief.min(), -.010)
+        self.assertLess(relief.max(), .0015)
+        lost = []
+        for i, (uv, _) in enumerate(practice.marks(self.strokes)):
+            d = cKDTree(new[:, [0, 2]] - [64., 0.]).query(uv)[0]
+            if (d < 1e-9).sum() < 3:
+                lost.append(i - 15)
+        self.assertEqual(lost, [-10, -9, -4, 5, 8, 12])  # sweeps are numbered below 0
+
+    def test_marks_are_deep_enough_to_read_from_three_metres_at_striking_height(self):
         for i, (centre, along, length) in enumerate(self.strokes):
-            delta = new[:, [0, 2]] - (centre + [64., 0.])
-            dist = np.abs(delta @ along)
-            side = np.abs(delta @ [along[1], -along[0]])
-            core = (dist < .25 * length) & (side < .002)
-            lips = (dist < .30 * length) & (side < .007)
-            if i in (5, 8, 12):
-                self.assertFalse(core.any())
-                continue
-            self.assertLess(relief[core].min(), -.0015)
-            self.assertGreater(relief[lips].max(), .0002)
-            tips = (np.abs(dist - .5 * length) < 1e-9) & (side < 1e-9)
-            self.assertEqual(tips.sum(), 2)
-            self.assertLess(np.abs(relief[tips]).max(), 1e-9)
+            uv, relief = practice.groove(i, centre, along, length)
+            self.assertLess(relief.min(), -.003)
+            np.testing.assert_allclose(relief[[0, -1]], 0)  # flush, pointed tips
+            self.assertAlmostEqual(np.linalg.norm(uv[-1] - uv[0]), length)
+        floor = 10.
+        sweeps = practice.marks([])
+        for uv, relief in sweeps:
+            self.assertLess(relief.min(), -.0025)
+            self.assertGreater(np.linalg.norm(uv[-1] - uv[0]), .39)
+            self.assertTrue(.75 < uv[:, 1].mean() - floor < 1.85)
+        # Each bout draws nearly parallel arcs that all bend the same way.
+        k = 0
+        for _, _, count in practice.BOUTS:
+            chord = np.array([uv[-1] - uv[0] for uv, _ in sweeps[k:k + count]])
+            turn = np.degrees(np.arctan2(chord[:, 1], chord[:, 0]))
+            self.assertLess(np.ptp(turn), 25)
+            k += count
+
+
+class CrumbledEdge(unittest.TestCase):
+    """The lime broken off the foot of the south wall, against the same wall with the plain cut."""
+    @classmethod
+    def setUpClass(cls):
+        made = []
+        real = practice.Crumble
+
+        def keep(*args):
+            made.append(real(*args))
+            return made[-1]
+
+        with patch.object(practice, "Crumble", side_effect=keep):
+            cls.wall = walls.court_walls()
+        cls.breaks = made
+
+    def test_no_flake_is_small_enough_to_read_as_a_peg(self):
+        from scipy import ndimage
+        self.assertEqual(len(self.breaks), 1)
+        gone = self.breaks[0].lime > 0
+        for mask, least in ((gone, .012), (~gone, .05)):
+            lab, n = ndimage.label(mask)
+            self.assertGreater(n, 0)
+            self.assertGreater(np.bincount(lab.ravel())[1:].min() * practice.STEP ** 2, least)
+
+    def test_edge_is_irregular_and_leaves_the_plaster_grid(self):
+        c = self.breaks[0]
+        p = c.outline(c.lime, .0105)
+        cell = np.array([c.us[1] - c.us[0], c.zs[1] - c.zs[0]])
+        off = np.abs((p - [c.us[0], c.zs[0]]) / cell - np.rint((p - [c.us[0], c.zs[0]]) / cell)) * cell
+        self.assertGreater((off.min(1) > .004).mean(), .6)
+        # The break wanders: far more edge than a plain oval of the same area would have.
+        area = (c.lime > 0).sum() * practice.STEP ** 2
+        self.assertGreater(len(p) * .0105, 2 * 2 * np.sqrt(np.pi * area))
+
+    def test_lime_has_thickness_and_bricks_lie_behind_it(self):
+        v = np.vstack(self.wall.v)
+        c = self.breaks[0]
+        depth = {}
+        for name in ("Plaster_Lime", "Plaster_Damp", "Brick_Grey"):
+            k = self.wall.slots.index(name)
+            ids = np.unique([i for f, s in zip(self.wall.faces, self.wall.fmat) if s == k for i in f])
+            q = v[ids]
+            uv = q[:, [0, 2]] - [64., 0.]
+            ok = (uv[:, 0] > c.us[0]) & (uv[:, 0] < c.us[-1]) & (uv[:, 1] > c.zs[0]) & (uv[:, 1] < c.zs[-1]) & (q[:, 1] > 4.05)
+            ok[ok] &= np.abs(c.at(c.lime, uv[ok])) < .012 if name != "Brick_Grey" else c.at(c.render, uv[ok]) > 0
+            depth[name] = np.median(q[ok, 1])
+        self.assertGreater(depth["Plaster_Lime"] - depth["Brick_Grey"], .015)
+        self.assertLess(depth["Plaster_Lime"] - depth["Brick_Grey"], .04)
 
 
 if __name__ == "__main__":

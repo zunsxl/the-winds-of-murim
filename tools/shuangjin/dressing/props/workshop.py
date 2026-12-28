@@ -570,8 +570,21 @@ def lantern_profile(R, H, n=9, neck=.42):
     return [(R * (neck + (1 - neck) * math.sin(math.pi * (.08 + .84 * k / (n - 1))) ** .7), -H / 2 + H * k / (n - 1)) for k in range(n)]
 
 
-def lantern_body(m, c, R, H, paper=FL, ribs=9, n=20, bare=False, arc=1.0, hang_h=.14, tassel=None, cap=DARK):
-    """Bamboo hoops, paper drawn in between them, turned caps and a bail."""
+def hoop(m, c, r, thick, n):
+    """A split-cane hoop glued to the paper. Only its outer two faces show, so n sides cost 4n triangles; the grain runs round it."""
+    a = 2 * math.pi * np.arange(n) / n
+    v = [np.stack([c[0] + q * np.cos(a), c[1] + q * np.sin(a), np.full(n, c[2] + z)], 1) for q, z in ((r - thick * 1.2, -thick), (r + thick * .6, 0), (r - thick * 1.2, thick))]
+    f = [(k * n + i, k * n + (i + 1) % n, (k + 1) * n + (i + 1) % n, (k + 1) * n + i) for k in range(2) for i in range(n)]
+    step, wide = 2 * math.pi * r / n, 2.06 * thick
+    uv = [np.array([[k * wide, i * step], [k * wide, (i + 1) * step], [(k + 1) * wide, (i + 1) * step], [(k + 1) * wide, i * step]]) for k in range(2) for i in range(n)]
+    m.add(np.vstack(v), f, BAMBOO, uvs=uv, color=m.tone)
+
+
+def lantern_body(m, c, R, H, paper=FL, ribs=9, n=None, bare=False, arc=1.0, hang_h=.14, tassel=None, cap=DARK):
+    """Bamboo hoops, paper drawn in between them, turned caps and a bail. A hanging lantern, met at arm's length, gets enough
+    sides to look round; bench work and stock pass their own smaller n."""
+    fine_round = n is None
+    n = n or (28 if R < .12 else 36)
     c = np.asarray(c, float)
     prof = lantern_profile(R, H, ribs)
     if not bare:
@@ -587,14 +600,17 @@ def lantern_body(m, c, R, H, paper=FL, ribs=9, n=20, bare=False, arc=1.0, hang_h
             f = [(a * (k + 1) + i, a * (k + 1) + i + 1, (a + 1) * (k + 1) + i + 1, (a + 1) * (k + 1) + i) for a in range(len(fine) - 1) for i in range(k)]
             m.add(v, f + [tuple(reversed(q)) for q in f], PLAIN, color=IN)
     for r, z in prof:
-        torus(m, c + (0, 0, z), r + .001, max(.002, R * .014), BAMBOO, n=n, k=3)
+        if fine_round:
+            hoop(m, c + (0, 0, z), r + .001, max(.002, R * .014), n)
+        else:
+            torus(m, c + (0, 0, z), r + .001, max(.002, R * .014), BAMBOO, n=n, k=3)
     if bare:
         for i in range(12):
             a = 2 * math.pi * i / 12
             m.sweep([(-.004, -.0015), (.004, -.0015), (.004, .0015), (-.004, .0015)], [c + ((r + .003) * math.cos(a), (r + .003) * math.sin(a), z) for r, z in prof], BAMBOO, color=IN, up=(math.cos(a), math.sin(a), .001))
     r = prof[0][0]
     for s in (-1, 1):
-        m.lathe([(r * 1.04, -.012), (r * 1.1, 0), (r * 1.04, .012), (r * .8, .014), (.001 if s < 0 else r * .5, .014)] if s > 0 else [(.001, -.014), (r * .8, -.014), (r * 1.04, -.012), (r * 1.1, 0), (r * 1.04, .012)], c + (0, 0, s * H / 2), cap, 14, IN)
+        m.lathe([(r * 1.04, -.012), (r * 1.1, 0), (r * 1.04, .012), (r * .8, .014), (.001 if s < 0 else r * .5, .014)] if s > 0 else [(.001, -.014), (r * .8, -.014), (r * 1.04, -.012), (r * 1.1, 0), (r * 1.04, .012)], c + (0, 0, s * H / 2), cap, n if fine_round else 14, IN)
     if hang_h:
         t = c + (0, 0, H / 2)
         cord(m, smooth([t + (-r * .8, 0, 0), t + (-r * .5, 0, hang_h * .6), t + (0, 0, hang_h), t + (r * .5, 0, hang_h * .6), t + (r * .8, 0, 0)], 3), max(.0025, R * .012), IRON, 4)
@@ -653,8 +669,8 @@ def _(m):
     """On the bench: a frame on its turning stand, papered two thirds round, the loose sheet ready."""
     m.box((0, 0, .015), (.26, .26, .03), DARK, 0, .006, IN)
     m.cylinder((0, 0, .03), (0, 0, .62), .012, .01, 7, WORN, color=IN)
-    lantern_body(m, (0, 0, .33), .2, .4, ribs=9, bare=True, hang_h=0)
-    lantern_body(m, (0, 0, .33), .2, .4, ribs=9, arc=.62, hang_h=0)
+    lantern_body(m, (0, 0, .33), .2, .4, ribs=9, n=20, bare=True, hang_h=0)
+    lantern_body(m, (0, 0, .33), .2, .4, ribs=9, n=20, arc=.62, hang_h=0)
     m.grid([[(.24 + .3 * c / 5, -.16 + .2 * r / 4, .012 + .009 * math.sin(c + r)) for c in range(6)] for r in range(5)], PLAIN, IN, .001)
     pot(m, [(.04, 0), (.055, .02), (.05, .06)], (-.26, -.1, 0), CELADON, .004, 12, 3)
     disc(m, (-.26, -.1, .05), .045, FLAX, n=9)
