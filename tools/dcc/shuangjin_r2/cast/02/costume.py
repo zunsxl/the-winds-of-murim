@@ -2,12 +2,8 @@
 import numpy as np
 
 import core
+from costume_press import triangles as _triangles
 import garment as g
-
-
-def _triangles(piece):
-    q = np.asarray(piece.faces)
-    return np.concatenate((q[:, :3], q[q[:, 3] >= 0][:, [0, 2, 3]]))
 
 
 def _lower(w, on, low, high, beneath, pose):
