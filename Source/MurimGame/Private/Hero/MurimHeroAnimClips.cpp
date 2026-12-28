@@ -7,33 +7,18 @@
 
 namespace
 {
-const TCHAR* const GClipNames[GMurimHeroClipCount] = {TEXT("Idle"),
-                                                      TEXT("IdleShift"),
-                                                      TEXT("Walk"),
-                                                      TEXT("Jog"),
-                                                      TEXT("Sprint"),
-                                                      TEXT("StairUpWalk"),
-                                                      TEXT("StairUpJog"),
-                                                      TEXT("StairUpSprint"),
-                                                      TEXT("StairDownWalk"),
-                                                      TEXT("StairDownJog"),
-                                                      TEXT("StairDownSprint"),
-                                                      TEXT("JogStart"),
-                                                      TEXT("SprintStart"),
-                                                      TEXT("JogStopL"),
-                                                      TEXT("JogStopR"),
-                                                      TEXT("SprintStopL"),
-                                                      TEXT("SprintStopR"),
-                                                      TEXT("PivotL"),
-                                                      TEXT("PivotR"),
-                                                      TEXT("TurnL90"),
-                                                      TEXT("TurnR90"),
-                                                      TEXT("TurnL180"),
-                                                      TEXT("TurnR180"),
-                                                      TEXT("JumpRise"),
-                                                      TEXT("JumpRiseStand"),
-                                                      TEXT("Fall"),
-                                                      TEXT("Land")};
+const TCHAR* const GClipNames[GMurimHeroClipCount] = {
+    TEXT("Idle"),         TEXT("IdleShift"),       TEXT("Walk"),
+    TEXT("Jog"),          TEXT("Sprint"),          TEXT("StairUpWalk"),
+    TEXT("StairUpJog"),   TEXT("StairUpSprint"),   TEXT("StairDownWalk"),
+    TEXT("StairDownJog"), TEXT("StairDownSprint"), TEXT("JogStart"),
+    TEXT("SprintStart"),  TEXT("JogStopL"),        TEXT("JogStopR"),
+    TEXT("SprintStopL"),  TEXT("SprintStopR"),     TEXT("PivotL"),
+    TEXT("PivotR"),       TEXT("JogStopAirL"),     TEXT("JogStopAirR"),
+    TEXT("JogPivotL"),    TEXT("JogPivotR"),       TEXT("TurnL90"),
+    TEXT("TurnR90"),      TEXT("TurnL180"),        TEXT("TurnR180"),
+    TEXT("JumpRise"),     TEXT("JumpRiseStand"),   TEXT("Fall"),
+    TEXT("Land")};
 
 constexpr int32 GMaxClips = 64;
 constexpr int32 GMaxWindows = 8;
@@ -63,6 +48,10 @@ constexpr FNextBest GNextBest[] = {
     {EMurimHeroClip::Jog, EMurimHeroClip::Walk},
     {EMurimHeroClip::SprintStopL, EMurimHeroClip::JogStopL},
     {EMurimHeroClip::SprintStopR, EMurimHeroClip::JogStopR},
+    {EMurimHeroClip::JogStopAirL, EMurimHeroClip::JogStopL},
+    {EMurimHeroClip::JogStopAirR, EMurimHeroClip::JogStopR},
+    {EMurimHeroClip::JogPivotL, EMurimHeroClip::PivotL},
+    {EMurimHeroClip::JogPivotR, EMurimHeroClip::PivotR},
     {EMurimHeroClip::JumpRiseStand, EMurimHeroClip::JumpRise},
     {EMurimHeroClip::JumpRise, EMurimHeroClip::Fall},
 };

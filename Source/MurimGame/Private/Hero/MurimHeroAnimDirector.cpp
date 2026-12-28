@@ -38,7 +38,16 @@ constexpr double GLeastLeftSec = 0.03;
 constexpr double GShortensSec = 0.9;
 constexpr double GShortensBy = 1.25;
 constexpr double GMostHurry = 1.6;
-constexpr double GShortStep = 0.4; // Of the way a foot lands ahead of her, at the most hurry
+constexpr double GShortStep = 0.4;     // Of the way a foot lands ahead of her, at the most hurry
+constexpr double GStillLanding = 0.05; // Of the stride, after a strike
+constexpr double GAllButStruck = -0.08;
+constexpr double GLeastDownSec = 0.05;
+constexpr double GComesDownSec = 0.13;
+constexpr double GAirStopFrom = -0.325; // The clip of a stop in the air begins this long before the strike of its foot
+constexpr double GMostPivotAheadSec = 0.12;
+constexpr double GPlantsSoonerSec = 0.032;
+constexpr double GPlantIsOver = 0.36; // Of the stride, since the phase the clip begins with
+constexpr double GJogPivotSec = 0.47;
 constexpr double GJogPivotRise = 0.8;
 constexpr double GLeftBehindCm = 3.0;
 constexpr double GTurnsDeg = 4.0; // The torso leads by this much, so she turns
@@ -51,6 +60,8 @@ constexpr double GMoreToTurnDeg = 60.0;
 constexpr double GHurryPerSec = 80.0;
 constexpr double GContactSlack = 1.02; // Steady gaits end a contact by the stride, never by the distance
 constexpr double GRestStaySec = 1.0;
+constexpr double GShortContact = 0.8;
+constexpr double GShortContactSec = 0.05;
 constexpr double GShortestStandSec = 0.14;
 constexpr double GSkippedArcCm = 9.0;
 
@@ -65,6 +76,21 @@ EMurimHeroClip LoopFor(EMurimHeroGait Gait)
 	default:
 		return EMurimHeroClip::Walk;
 	}
+}
+
+bool IsJogPivot(EMurimHeroClip Clip)
+{
+	return Clip == EMurimHeroClip::JogPivotL || Clip == EMurimHeroClip::JogPivotR;
+}
+
+bool IsAirStop(EMurimHeroClip Clip)
+{
+	return Clip == EMurimHeroClip::JogStopAirL || Clip == EMurimHeroClip::JogStopAirR;
+}
+
+bool EndsOnRight(EMurimHeroClip Clip)
+{
+	return Clip == EMurimHeroClip::PivotR || Clip == EMurimHeroClip::JogPivotR;
 }
 
 EMurimHeroClip StairFor(EMurimHeroGait Gait, bool bUp)
@@ -188,6 +214,7 @@ const FMurimHeroScore& FMurimHeroAnimDirector::Step(const FMurimHeroClipSet& Cli
 	FastCmPerSec =
 	    FMath::Max(Motion.SpeedCmPerSec, FastCmPerSec - GForgetsCmPerSec2 * Dt); // A stop is still part of it
 	Score.bSprints = (Source == ESource::Pivot ? PivotEntrySpeed : FastCmPerSec) >= GFastStopSpeed;
+	Score.bTurnsOnBall = Source == ESource::Pivot && IsJogPivot(Lead);
 	Score.bWalks = Motion.Gait == EMurimHeroGait::Walk;
 	Score.bMayLag = (Source == ESource::Loop && bTurning && Motion.Gait == EMurimHeroGait::Walk &&
 	                 Motion.SpeedCmPerSec < GStopClipSpeed) ||
@@ -330,7 +357,7 @@ double FMurimHeroAnimDirector::PhaseOfClip(const FMurimHeroClipSet& Clips, const
 	const double StridesPerSec = FMath::Max(Motion.StepsPerSec * 0.5, 0.6);
 	const double Time01 = FMath::Clamp(SourceSec / Fact.DurationSec, 0.0, 1.0);
 	// These clips end in the loop with the left foot striking. PivotR ends on the right.
-	double Beat = Lead == EMurimHeroClip::PivotR ? 0.5 : 0.0;
+	double Beat = EndsOnRight(Lead) ? 0.5 : 0.0;
 	double Left = FMath::Max(0.0, Fact.DurationSec - SourceSec);
 	// Left early, as at a flight, it is still in steps of its own. Then the strike nearest to now says where it is.
 	for (int32 Side = 0; Side < 2 && Source == ESource::Start && Motion.bStairs; ++Side)
@@ -395,6 +422,30 @@ double FMurimHeroAnimDirector::StopPace() const
 	return bJog ? GJogStopHurry : GSprintStopHurry;
 }
 
+/** The stop that begins with her feet where the stride has them: on the ground, or one of them on its way down. */
+FMurimHeroAnimDirector::FClipEntry FMurimHeroAnimDirector::StopEntry(const FMurimHeroClipSet& Clips,
+                                                                     const FMurimHeroMotion& Motion) const
+{
+	const bool bFast = StopEntrySpeed > GFastStopSpeed;
+	const bool bInAir = !bFast && Clips.Has(EMurimHeroClip::JogStopAirL) && Clips.Has(EMurimHeroClip::JogStopAirR);
+	if (!bInAir)
+	{
+		const bool bLeft = Motion.bPlantLeft != bSwapFeet;
+		return bFast ? FClipEntry{bLeft ? EMurimHeroClip::SprintStopL : EMurimHeroClip::SprintStopR}
+		             : FClipEntry{bLeft ? EMurimHeroClip::JogStopL : EMurimHeroClip::JogStopR};
+	}
+	const double Stride = LastStride01; // As she was drawn last
+	const bool bLeftStrikes = Stride < GStillLanding || Stride >= 0.5 + GStillLanding;
+	const double Since = FMath::Frac(Stride - (bLeftStrikes ? 0.0 : 0.5) + 0.5) - 0.5; // Of that foot's strike
+	if (Since >= GAllButStruck)
+	{
+		return FClipEntry{bLeftStrikes ? EMurimHeroClip::JogStopL : EMurimHeroClip::JogStopR};
+	}
+	const double JogSec = Clips.Fact(EMurimHeroClip::Jog).DurationSec;
+	return FClipEntry{bLeftStrikes ? EMurimHeroClip::JogStopAirL : EMurimHeroClip::JogStopAirR,
+	                  FMath::Max(0.0, (Since - GAirStopFrom) * JogSec)};
+}
+
 void FMurimHeroAnimDirector::ChooseStop(const FMurimHeroClipSet& Clips, const FMurimHeroMotion& Motion, double Dt)
 {
 	HandOver(Clips, Motion);
@@ -410,17 +461,49 @@ void FMurimHeroAnimDirector::ChooseStop(const FMurimHeroClipSet& Clips, const FM
 		PlayOnce(Clips, EMurimHeroClip::Idle, IdleSec, Dt);
 		return;
 	}
-	const bool bFast = StopEntrySpeed > GFastStopSpeed;
-	const bool bLeft = Motion.bPlantLeft != bSwapFeet;
-	const EMurimHeroClip Left = bFast ? EMurimHeroClip::SprintStopL : EMurimHeroClip::JogStopL;
-	const EMurimHeroClip Right = bFast ? EMurimHeroClip::SprintStopR : EMurimHeroClip::JogStopR;
-	SetSource(ESource::Stop, Source == ESource::Stop ? Lead : (bLeft ? Left : Right), GQuickHalfLifeSec);
+	if (Source != ESource::Stop)
+	{
+		const FClipEntry Entry = StopEntry(Clips, Motion);
+		SetSource(ESource::Stop, Entry.Clip, GQuickHalfLifeSec);
+		SourceSec = LastSourceSec = Entry.Sec;
+	}
 	PlayOnce(Clips, Lead, SourceSec, Dt);
+}
+
+/** How far into its clip a pivot is when the movement model is done with it. The one of the jog runs on from there. */
+double FMurimHeroAnimDirector::PivotSec(const FMurimHeroClipSet& Clips, EMurimHeroClip Clip)
+{
+	return !Clips.Has(Clip) ? 0.0 : IsJogPivot(Clip) ? GJogPivotSec : Clips.Fact(Clip).DurationSec;
+}
+
+/** With the plant foot further on its way than the clip begins with, she joins the clip that much later. */
+double FMurimHeroAnimDirector::PivotAheadSec(const FMurimHeroClipSet& Clips, EMurimHeroClip Clip) const
+{
+	if (!IsJogPivot(Clip))
+	{
+		return 0.0;
+	}
+	const double Ahead = FMath::Frac(LastStride01 - (EndsOnRight(Clip) ? 0.25 : 0.75) + 0.5) - 0.5;
+	if (Ahead > GPlantIsOver)
+	{
+		return 0.0; // It has stood too long to turn on. It plants anew
+	}
+	// The clip plants a little sooner than the jog would.
+	return FMath::Clamp(Ahead * Clips.Fact(EMurimHeroClip::Jog).DurationSec - GPlantsSoonerSec, 0.0,
+	                    GMostPivotAheadSec);
+}
+
+EMurimHeroClip FMurimHeroAnimDirector::PivotFor(const FMurimHeroClipSet& Clips, EMurimHeroGait Gait,
+                                                bool bLeftFoot) const
+{
+	const EMurimHeroClip Jogs = bLeftFoot ? EMurimHeroClip::JogPivotL : EMurimHeroClip::JogPivotR;
+	const bool bJogs = PivotEntrySpeed < GFastStopSpeed && Gait == EMurimHeroGait::Jog && Clips.Has(Jogs);
+	return bJogs ? Jogs : bLeftFoot ? EMurimHeroClip::PivotL : EMurimHeroClip::PivotR;
 }
 
 void FMurimHeroAnimDirector::ChoosePivot(const FMurimHeroClipSet& Clips, const FMurimHeroMotion& Motion, double Dt)
 {
-	const double At = Motion.PhaseAlpha * (Clips.Has(Lead) ? Clips.Fact(Lead).DurationSec : 0.0);
+	const double At = Motion.PhaseAlpha * PivotSec(Clips, Lead);
 	if (Source == ESource::Pivot && At < SourceSec - 0.15) // Turned back before the first pivot was over
 	{
 		HandOver(Clips, Motion);
@@ -436,7 +519,7 @@ void FMurimHeroAnimDirector::ChoosePivot(const FMurimHeroClipSet& Clips, const F
 	// The torso already leads the way she will turn. Planting the left foot carries her round to the right.
 	const double Way = FRotator::NormalizeAxis(Motion.TorsoYawDeg - Motion.FacingYawDeg);
 	const bool bLeftFoot = FMath::Abs(Way) > 0.5 ? Way > 0.0 : Motion.bPlantLeft;
-	const EMurimHeroClip Clip = bRunning ? Lead : bLeftFoot ? EMurimHeroClip::PivotL : EMurimHeroClip::PivotR;
+	const EMurimHeroClip Clip = bRunning ? Lead : PivotFor(Clips, Motion.Gait, bLeftFoot);
 	SetSource(ESource::Pivot, Clip, GQuickHalfLifeSec);
 	if (!Clips.Has(Clip))
 	{
@@ -444,8 +527,9 @@ void FMurimHeroAnimDirector::ChoosePivot(const FMurimHeroClipSet& Clips, const F
 		return;
 	}
 	// The model may change its mind about the pivot. The clip hurries or lingers instead of jumping.
-	const double Wanted = Motion.PhaseAlpha * Clips.Fact(Clip).DurationSec;
-	SourceSec = Score.bNewSource ? Wanted : FMath::Clamp(Wanted, SourceSec - 0.5 * Dt, SourceSec + Dt);
+	const double Wanted = Motion.PhaseAlpha * PivotSec(Clips, Clip);
+	SourceSec = Score.bNewSource ? Wanted + PivotAheadSec(Clips, Clip)
+	                             : FMath::Clamp(Wanted, SourceSec - 0.5 * Dt, SourceSec + Dt);
 	PlayOnce(Clips, Clip, SourceSec, Dt);
 	RiseInJogPivot(Clips, Clip);
 }
@@ -453,7 +537,7 @@ void FMurimHeroAnimDirector::ChoosePivot(const FMurimHeroClipSet& Clips, const F
 /** The clips brake from a sprint. From a jog there is less to catch, so she stays higher. */
 void FMurimHeroAnimDirector::RiseInJogPivot(const FMurimHeroClipSet& Clips, EMurimHeroClip Clip)
 {
-	if (PivotEntrySpeed < GFastStopSpeed && Clips.Has(EMurimHeroClip::Jog))
+	if (PivotEntrySpeed < GFastStopSpeed && !IsJogPivot(Clip) && Clips.Has(EMurimHeroClip::Jog))
 	{
 		const double Now = Clips.FeetOf(Clip).HipsAt(Score.Samples[0].Time01);
 		Score.SinkCm = -GJogPivotRise * FMath::Max(0.0, Clips.FeetOf(EMurimHeroClip::Jog).LowHipsCm - Now);
@@ -493,6 +577,12 @@ void FMurimHeroAnimDirector::ChooseSteady(const FMurimHeroClipSet& Clips, const 
 	if (Source == ESource::Start && !bStairs)
 	{
 		ChooseStart(Clips, Motion, Dt); // The clip runs on until it has become the loop
+		return;
+	}
+	if (Source == ESource::Pivot && IsJogPivot(Lead) && !bStairs && Motion.Gait == EMurimHeroGait::Jog &&
+	    SourceSec < Clips.Fact(Lead).DurationSec)
+	{
+		PlayOnce(Clips, Lead, SourceSec, Dt); // And so does this one
 		return;
 	}
 	HandOver(Clips, Motion);
@@ -742,6 +832,14 @@ FMurimHeroAnimDirector::FLoopStep FMurimHeroAnimDirector::MixSteps(const FMurimH
 	return Mixed;
 }
 
+/** The ground one contact may cover. Coming down to a walk the body is still faster than the legs, so a foot leaves
+ * sooner and does not draw the hips down. */
+double FMurimHeroAnimDirector::MostContactCm(const FLoopStep& Step, double Stretch) const
+{
+	const double Slack = SinceFastSec < GShortContactSec ? GShortContact : GContactSlack;
+	return Step.Count == 0 ? 1.0e6 : Step.GroundCm * FMath::Max(1.0, Stretch) * Slack;
+}
+
 void FMurimHeroAnimDirector::PlanLoopFoot(const FMurimHeroClipSet& Clips, const FMurimHeroMotion& Motion, int32 Side)
 {
 	const FLoopStep Step = MixSteps(Clips, Side);
@@ -758,8 +856,7 @@ void FMurimHeroAnimDirector::PlanLoopFoot(const FMurimHeroClipSet& Clips, const 
 	const double Since = PhaseSince(StrideOf(Motion), Step.Strike);
 	// Signed: a stop may set a barely lifted foot back down.
 	const double Moved = FMath::Frac(StrideOf(Motion) - LastStride01 + 0.5) - 0.5;
-	const double MostCm = Step.Count == 0 ? 1.0e6 : Step.GroundCm * FMath::Max(1.0, Stretch) * GContactSlack;
-	Plan.bPlant = FollowContact(Contacts[Side], Since, Step.Ground, RealStride, MostCm);
+	Plan.bPlant = FollowContact(Contacts[Side], Since, Step.Ground, RealStride, MostContactCm(Step, Stretch));
 	const double PerStride = Motion.SpeedCmPerSec / StridesPerSec;
 	Plan.PrintCm = FVector2D(Step.PrintCm.X * Stretch, Step.PrintCm.Y);
 	Reaches[Side].BackCm = Step.Ground * RealStride - Plan.PrintCm.X;
@@ -820,10 +917,38 @@ bool FMurimHeroAnimDirector::IsLeftBehind(const FMurimHeroClipSet& Clips, int32 
 	       LastStance.AtCm[Side].X < Clips.FeetOf(Clips.Resolve(Lead)).PrintAt(Side, Span.End).BallCm.X - GLeftBehindCm;
 }
 
+/** The clip begins with this foot on the ground and it is still in the air. Then it has to come down first. */
+bool FMurimHeroAnimDirector::ComesDown(int32 Side, const FClipSpan& Span, double Time01, double DurationSec)
+{
+	if (Score.bNewSource)
+	{
+		const FMurimHeroFootPlan& Last = Score.Feet[Side];
+		const bool bInAir = !LastStance.bStands[Side] && Span.bPlanted && Source != ESource::Land;
+		const bool bStaysUp = Span.End < 1.0 && (Span.End - Time01) * DurationSec < GShortestStandSec;
+		// As it was about to, if that was soon.
+		const double Sec = Last.bPlant ? 0.0 : FMath::Clamp(Last.SecToStrike, 0.0, GComesDownSec);
+		DownFrom[Side] = Time01;
+		DownBy[Side] = bInAir && !bStaysUp && Sec > GLeastDownSec ? Time01 + Sec / DurationSec : 0.0;
+		bCatches[Side] = !LastStance.bStands[Side];
+	}
+	DownBy[Side] = Time01 < DownBy[Side] ? DownBy[Side] : 0.0;
+	return DownBy[Side] > 0.0;
+}
+
+/** A stop in the air and a reversal begin with the end of the jog's last contact. It is over when her leg runs out. */
+bool FMurimHeroAnimDirector::IsLastOfJog(int32 Side, const FClipSpan& Span) const
+{
+	return (IsAirStop(Lead) || IsJogPivot(Lead)) && Span.bPlanted && Span.Start <= 0.0;
+}
+
 FClipSpan FMurimHeroAnimDirector::SpanFor(const FMurimHeroClipSet& Clips, const FMurimHeroClipFact& Fact, int32 Side,
                                           double Time01)
 {
 	const FClipSpan Span = SpanAt(Fact.Planted[Side], Time01);
+	if (ComesDown(Side, Span, Time01, Fact.DurationSec))
+	{
+		return FClipSpan{false, DownFrom[Side], DownBy[Side]};
+	}
 	if (SkipUntil[Side] <= Time01 && IsLeftBehind(Clips, Side, Span))
 	{
 		SkipFrom[Side] = Time01;
@@ -859,6 +984,19 @@ double FMurimHeroAnimDirector::ClipStandsFor(const FMurimHeroClipFeet& Feet, int
 	return FMath::Clamp(Room / FMath::Max(StepCm / StepSec, 1.0), 0.0, ByClipSec);
 }
 
+/** Nothing in the clip lifts this foot, or she stops without a clip for it. */
+bool FMurimHeroAnimDirector::StandsThrough(const FMurimHeroClipFact& Fact, int32 Side) const
+{
+	return Source == ESource::Idle || Source == ESource::Shift || Score.bComesToRest || Fact.Planted[Side].IsEmpty();
+}
+
+/** A foot that was in the air as the clip began catches the ground when it gets there, a frame or two off the clip. */
+bool FMurimHeroAnimDirector::StepsByItself(int32 Side, const FClipSpan& Span)
+{
+	bCatches[Side] &= !LastStance.bStands[Side];
+	return bCatches[Side] || IsLastOfJog(Side, Span);
+}
+
 void FMurimHeroAnimDirector::PlanClipFoot(const FMurimHeroClipSet& Clips, int32 Side, double Dt)
 {
 	FMurimHeroFootPlan& Plan = Score.Feet[Side];
@@ -872,12 +1010,14 @@ void FMurimHeroAnimDirector::PlanClipFoot(const FMurimHeroClipSet& Clips, int32 
 	const FMurimHeroClipFact& Fact = Clips.Fact(Clip);
 	const FMurimHeroClipFeet& Feet = Clips.FeetOf(Clip);
 	const double Time01 = Score.Samples[0].Time01;
-	const bool bRests =
-	    Source == ESource::Idle || Source == ESource::Shift || Score.bComesToRest || Fact.Planted[Side].IsEmpty();
+	const bool bRests = StandsThrough(Fact, Side);
 	const FClipSpan Span = bRests ? FClipSpan{true, 0.0, 1.0} : SpanFor(Clips, Fact, Side, Time01);
 	Plan = FMurimHeroFootPlan{};
 	Plan.bPlant = Span.bPlanted;
-	const double Aim = Span.bPlanted ? Time01 : Span.End;
+	Plan.bOwnSteps = bRests || Clip == EMurimHeroClip::Idle || StepsByItself(Side, Span);
+	// The body stops as fast wherever in the stride it began to. So this foot goes for where it stands in the end.
+	Plan.bForRest = !Span.bPlanted && Source == ESource::Stop && IsAirStop(Lead);
+	const double Aim = Span.bPlanted ? Time01 : Plan.bForRest ? 1.0 : Span.End;
 	const FMurimHeroPrint Print = Feet.PrintAt(Side, Aim);
 	Plan.PrintCm = FVector2D(Print.BallCm.X, Print.BallCm.Y);
 	Plan.YawDeg = Print.YawDeg;
@@ -926,14 +1066,14 @@ void FMurimHeroAnimDirector::SwingIntoLoop(const FMurimHeroClipSet& Clips, int32
 {
 	// The clip becomes the loop while this foot is still in the air. It lands on the loop's next strike.
 	FMurimHeroFootPlan& Plan = Score.Feet[Side];
-	const EMurimHeroClip Loop =
-	    Clips.Resolve(Lead == EMurimHeroClip::JogStart ? EMurimHeroClip::Jog : EMurimHeroClip::Sprint);
+	const EMurimHeroClip Loop = Clips.Resolve(
+	    Lead == EMurimHeroClip::JogStart || IsJogPivot(Lead) ? EMurimHeroClip::Jog : EMurimHeroClip::Sprint);
 	if (Loop == EMurimHeroClip::Count)
 	{
 		return;
 	}
 	const FMurimHeroStep& Step = Clips.FeetOf(Loop).Steps[Side];
-	const double Joined = Lead == EMurimHeroClip::PivotR ? 0.5 : 0.0;
+	const double Joined = EndsOnRight(Lead) ? 0.5 : 0.0;
 	const double Duration = Clips.Fact(Lead).DurationSec;
 	const double StrikeSec = Duration + FMath::Frac(Step.Strike - Joined) * Clips.Fact(Loop).DurationSec;
 	const double Length = FMath::Max(StrikeSec - LiftSec, 0.05);

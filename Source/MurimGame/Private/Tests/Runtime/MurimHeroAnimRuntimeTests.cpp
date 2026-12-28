@@ -1354,6 +1354,66 @@ bool FMurimHeroAnimSlabTest::RunTest(const FString&)
 	return true;
 }
 
+/**
+ * T-ENG-48: on a slope she walks and jogs as upright as on the flat, up and down. The knee that carries her bends
+ * little more, and the hips keep their height over the ground under her.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroAnimSlopeTest, "Murim.Runtime.HeroAnim.UprightOnSlopes",
+                                 GMurimHeroAnimTestFlags)
+bool FMurimHeroAnimSlopeTest::RunTest(const FString&)
+{
+	const FCodeKit Upright(90.0, 19.0, true);
+	TGuardValue<const IHeroKit*> Guard(GHeroKit, GHeroKit ? GHeroKit : &Upright);
+	const double MostDropCm[] = {3.0, 2.5};
+	for (int32 Gait = 0; Gait < 2; ++Gait)
+	{
+		const FGaitRow& Row = GGaits[Gait];
+		for (const double Dt : GTimeSteps)
+		{
+			double Level = 0.0;
+			double Flat = 0.0;
+			for (const double SlopeDeg : {0.0, 5.0, 10.0, 15.0, -5.0, -10.0, -15.0})
+			{
+				FHeroBench Bench;
+				Bench.Floor.SlopeRise = FMath::Tan(FMath::DegreesToRadians(FMath::Abs(SlopeDeg)));
+				Bench.Floor.LengthCm = 8000.0;
+				Bench.Root.X = SlopeDeg < 0.0 ? 7000.0 : 300.0;
+				Bench.Model.Reset(SlopeDeg < 0.0 ? 180.0 : 0.0);
+				Bench.Go(SlopeDeg < 0.0 ? 180.0 : 0.0, Row.bSprint, Row.bWalk);
+				Bench.Run(4.0, Dt);
+				Bench.ClearLog();
+				double Lowest = UE_BIG_NUMBER;
+				double KneeSum = 0.0;
+				int32 Alone = 0;
+				for (int32 Frame = 0; Frame * Dt < 4.0; ++Frame)
+				{
+					Lowest = FMath::Min(Lowest, LowestHips(Bench, 0.5 * Dt, Dt));
+					const TArray<FTransform>& Pose = Bench.Core.GetPoser().GetComponent();
+					for (int32 Side = 0; Side < 2; ++Side)
+					{
+						const bool bAlone = Bench.Core.GetInput().Goals[Side].bPlanted &&
+						                    !Bench.Core.GetInput().Goals[1 - Side].bPlanted;
+						KneeSum += bAlone ? FClipLog::KneeDeg(Bench.Rig.Legs[Side], Pose) : 0.0;
+						Alone += bAlone ? 1 : 0;
+					}
+				}
+				Level = SlopeDeg == 0.0 ? Lowest : Level;
+				const double Knee = KneeSum / FMath::Max(1, Alone);
+				Flat = SlopeDeg == 0.0 ? Knee : Flat;
+				const FString What =
+				    FString::Printf(TEXT("%s, %.0f degrees at %.0f fps"), Row.Name, SlopeDeg, 1.0 / Dt);
+				AddInfo(FString::Printf(TEXT("%s: hips down to %.1f cm, %.1f on the flat, the knee that carries "
+				                             "her bends by %.0f degrees on average, %.0f on the flat, drift %.2f cm"),
+				                        *What, Lowest, Level, Knee, Flat, Bench.Drift()));
+				TestTrue(What + TEXT(": she stays upright"), Lowest >= Level - MostDropCm[Gait]);
+				TestTrue(What + TEXT(": her knee bends little more than on the flat"), Knee <= Flat + 12.0);
+				TestTrue(What + TEXT(": a planted foot stays within 3 cm"), Bench.Drift() <= GMaxDriftCm);
+			}
+		}
+	}
+	return true;
+}
+
 namespace
 {
 /** The feet, the trunk and the pace of the clip through one turn at a walk, all seen the way she faces. */
@@ -4918,6 +4978,65 @@ void CheckReversals(FAutomationTestBase& Test, USkeletalMesh* Mesh)
 	CheckFloor(Test, Bench.Scores, TEXT("Sprint reversals"), nullptr, 0.15);
 }
 
+/** Stops and reversals at every gait and from many points of the stride: feet in time, no knee flung, no crouch. */
+void CheckStopsAndReversals(FAutomationTestBase& Test, USkeletalMesh* Mesh)
+{
+	constexpr double Dt = 1.0 / 60.0;
+	constexpr double MostKneeDeg[] = {22.0, 27.0, 50.0}; // In one frame, by gait
+	const FMurimHeroRig Rig = FAssetBench::RigOf(*Mesh);
+	for (int32 Gait = 0; Gait < 3; ++Gait)
+	{
+		for (const bool bTurns : {false, true})
+		{
+			if (bTurns && Gait != 1)
+			{
+				continue; // The jog reverses on clips of its own. The others have their tests
+			}
+			FScoreLog Logs[2];
+			double Hardest = 0.0;
+			double Lowest = UE_BIG_NUMBER;
+			for (int32 Run = 0; Run < 12; ++Run)
+			{
+				FAssetBench Bench(Mesh);
+				Bench.AddBox(FVector::ZeroVector, FVector(20000.0, 20000.0, 50.0));
+				FMurimHeroIntent Intent;
+				Intent.MoveDir = FMurimVec2{1.0, 0.0};
+				Intent.bSprint = GGaits[Gait].bSprint;
+				Intent.bWalk = GGaits[Gait].bWalk;
+				for (int32 Frame = 0; Frame < 120 + 3 * Run; ++Frame)
+				{
+					Bench.Step(Intent, Dt);
+				}
+				Intent.MoveDir = FMurimVec2{bTurns ? -1.0 : 0.0, 0.0};
+				double Knees[2] = {0.0, 0.0};
+				for (int32 Frame = 0; Frame < 72; ++Frame)
+				{
+					Bench.Step(Intent, Dt);
+					const TArray<FTransform>& Pose = Bench.Mesh->GetComponentSpaceTransforms();
+					Lowest = FMath::Min(Lowest, Pose[Rig.Pelvis].GetLocation().Z);
+					for (int32 Side = 0; Side < 2; ++Side)
+					{
+						const double Knee = FClipLog::KneeDeg(Rig.Legs[Side], Pose);
+						Hardest = Frame > 0 ? FMath::Max(Hardest, FMath::Abs(Knee - Knees[Side])) : Hardest;
+						Knees[Side] = Knee;
+						Logs[Side].Add(Bench.Report(Side), Run * 10.0 + Frame * Dt);
+					}
+				}
+			}
+			const FString What =
+			    FString::Printf(TEXT("%s, %s"), GGaits[Gait].Name, bTurns ? TEXT("reversals") : TEXT("stops"));
+			Test.AddInfo(FString::Printf(
+			    TEXT("%s: a knee turns %.1f degrees in one frame at most, hips down to %.1f cm, "
+			         "steps before their time %d, plants late %d"),
+			    *What, Hardest, Lowest, Logs[0].Steps + Logs[1].Steps, Logs[0].BeganInAir + Logs[1].BeganInAir));
+			Test.TestTrue(What + TEXT(": no knee is flung"), Hardest <= MostKneeDeg[Gait]);
+			Test.TestTrue(What + TEXT(": she does not crouch"), Lowest >= 74.0);
+			Test.TestEqual(What + TEXT(": no foot steps before its time"), Logs[0].Steps + Logs[1].Steps, 0);
+			Test.TestEqual(What + TEXT(": no foot is late"), Logs[0].BeganInAir + Logs[1].BeganInAir, 0);
+		}
+	}
+}
+
 /** Onto the flight from several distances, so that not one phase of the stride decides it. */
 void CheckFlightStarts(FAutomationTestBase& Test, USkeletalMesh* Mesh)
 {
@@ -5071,6 +5190,7 @@ bool FMurimHeroAnimAssetsTest::RunTest(const FString& Parameters)
 	}
 	CheckReversals(*this, Mesh);
 	CheckFlightStarts(*this, Mesh);
+	CheckStopsAndReversals(*this, Mesh);
 	FMurimHeroClipSet Data;
 	if (!TestTrue(TEXT("HeroAnimation.json loads"), Data.LoadFacts()))
 	{

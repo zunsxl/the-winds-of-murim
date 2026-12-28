@@ -130,6 +130,86 @@
    "joint": "calf_twist_02_l"
   },
   {
+   "clip": "JogStopAirL",
+   "key": 0,
+   "meets": "Jog",
+   "phase": 0.675,
+   "gap_cm": 0.0,
+   "joint": "calf_r"
+  },
+  {
+   "clip": "JogStopAirR",
+   "key": 0,
+   "meets": "Jog",
+   "phase": 0.175,
+   "gap_cm": 0.0,
+   "joint": "calf_r"
+  },
+  {
+   "clip": "JogStopAirL",
+   "key": 6,
+   "meets": "Jog",
+   "phase": 0.825,
+   "gap_cm": 0.12,
+   "joint": "ball_r"
+  },
+  {
+   "clip": "JogStopAirR",
+   "key": 6,
+   "meets": "Jog",
+   "phase": 0.325,
+   "gap_cm": 0.12,
+   "joint": "ball_l"
+  },
+  {
+   "clip": "JogPivotL",
+   "key": 0,
+   "meets": "Jog",
+   "phase": 0.75,
+   "gap_cm": 0.0,
+   "joint": "ball_l"
+  },
+  {
+   "clip": "JogPivotR",
+   "key": 0,
+   "meets": "Jog",
+   "phase": 0.25,
+   "gap_cm": 0.0,
+   "joint": "ball_r"
+  },
+  {
+   "clip": "JogPivotL",
+   "key": -1,
+   "meets": "Jog",
+   "phase": 0.0,
+   "gap_cm": 0.69,
+   "joint": "calf_l"
+  },
+  {
+   "clip": "JogPivotR",
+   "key": -1,
+   "meets": "Jog",
+   "phase": 0.5,
+   "gap_cm": 1.0,
+   "joint": "calf_r"
+  },
+  {
+   "clip": "JogStopAirL",
+   "key": -1,
+   "meets": "Idle",
+   "phase": 0.0,
+   "gap_cm": 0.0,
+   "joint": "index_03_r"
+  },
+  {
+   "clip": "JogStopAirR",
+   "key": -1,
+   "meets": "Idle",
+   "phase": 0.0,
+   "gap_cm": 0.0,
+   "joint": "head"
+  },
+  {
    "clip": "JogStopL",
    "key": -1,
    "meets": "Idle",
@@ -2584,6 +2664,362 @@
    "faults": [],
    "source": "Male2_C16_RunTurnAround mirrored",
    "export_error_cm": 0.00031
+  },
+  {
+   "clip": "JogStopAirL",
+   "frames": 55,
+   "seconds": 0.9,
+   "loop": false,
+   "knee_l_deg": [
+    22.698,
+    98.89
+   ],
+   "knee_l_snap_deg": 6.775,
+   "elbow_l_deg": [
+    27.761,
+    100.558
+   ],
+   "swing_low_l_cm": -0.0,
+   "drift_l_cm": 0.017,
+   "sole_low_l_cm": -0.0,
+   "knee_r_deg": [
+    19.722,
+    84.491
+   ],
+   "knee_r_snap_deg": 11.496,
+   "elbow_r_deg": [
+    28.144,
+    98.996
+   ],
+   "swing_low_r_cm": -0.563,
+   "drift_r_cm": 0.3,
+   "sole_low_r_cm": -0.0,
+   "hand_clear_cm": {
+    "l": [
+     2.13,
+     6
+    ],
+    "r": [
+     2.67,
+     54
+    ]
+   },
+   "forearm_clear_cm": {
+    "l": [
+     1.84,
+     2
+    ],
+    "r": [
+     3.23,
+     54
+    ]
+   },
+   "armlet_clear_cm": {
+    "l": [
+     0.54,
+     37
+    ],
+    "r": [
+     0.73,
+     35
+    ]
+   },
+   "hair_clear_cm": {
+    "l": [
+     -0.94,
+     2
+    ],
+    "r": [
+     -1.37,
+     0
+    ]
+   },
+   "head_height_cm": [
+    136.218,
+    143.258
+   ],
+   "pelvis_height_cm": [
+    80.681,
+    85.515
+   ],
+   "trunk_lean_deg": 2.067,
+   "move": {
+    "hips_low_cm": 80.681,
+    "brake_knee_deg": 46.218,
+    "brake_step_deg": 7.485,
+    "knee_off_foot_deg": 12.098,
+    "stance_cm": 25.145
+   },
+   "faults": [],
+   "source": "Male2_C2_RunToStand mirrored, Jog from phase 0.675 for 0.1 s",
+   "export_error_cm": 0.00019
+  },
+  {
+   "clip": "JogStopAirR",
+   "frames": 55,
+   "seconds": 0.9,
+   "loop": false,
+   "knee_l_deg": [
+    22.698,
+    85.117
+   ],
+   "knee_l_snap_deg": 7.995,
+   "elbow_l_deg": [
+    27.761,
+    101.996
+   ],
+   "swing_low_l_cm": -0.568,
+   "drift_l_cm": 0.301,
+   "sole_low_l_cm": -0.0,
+   "knee_r_deg": [
+    20.341,
+    114.039
+   ],
+   "knee_r_snap_deg": 12.059,
+   "elbow_r_deg": [
+    28.144,
+    97.558
+   ],
+   "swing_low_r_cm": -0.0,
+   "drift_r_cm": 0.017,
+   "sole_low_r_cm": -0.0,
+   "hand_clear_cm": {
+    "l": [
+     3.27,
+     23
+    ],
+    "r": [
+     2.67,
+     54
+    ]
+   },
+   "forearm_clear_cm": {
+    "l": [
+     1.59,
+     1
+    ],
+    "r": [
+     3.23,
+     54
+    ]
+   },
+   "armlet_clear_cm": {
+    "l": [
+     0.56,
+     36
+    ],
+    "r": [
+     0.71,
+     34
+    ]
+   },
+   "hair_clear_cm": {
+    "l": [
+     -1.11,
+     2
+    ],
+    "r": [
+     -0.72,
+     9
+    ]
+   },
+   "head_height_cm": [
+    135.96,
+    143.258
+   ],
+   "pelvis_height_cm": [
+    80.357,
+    85.515
+   ],
+   "trunk_lean_deg": 2.124,
+   "move": {
+    "hips_low_cm": 80.357,
+    "brake_knee_deg": 50.281,
+    "brake_step_deg": 5.587,
+    "knee_off_foot_deg": 16.916,
+    "stance_cm": 25.145
+   },
+   "faults": [],
+   "source": "Male2_C2_RunToStand, Jog from phase 0.175 for 0.1 s",
+   "export_error_cm": 0.00021
+  },
+  {
+   "clip": "JogPivotL",
+   "frames": 41,
+   "seconds": 0.667,
+   "loop": false,
+   "knee_l_deg": [
+    13.672,
+    75.17
+   ],
+   "knee_l_snap_deg": 12.342,
+   "elbow_l_deg": [
+    98.001,
+    103.031
+   ],
+   "swing_low_l_cm": -0.285,
+   "drift_l_cm": 0.062,
+   "sole_low_l_cm": -0.0,
+   "knee_r_deg": [
+    18.061,
+    95.29
+   ],
+   "knee_r_snap_deg": 10.44,
+   "elbow_r_deg": [
+    97.375,
+    105.226
+   ],
+   "swing_low_r_cm": -0.0,
+   "drift_r_cm": 0.302,
+   "sole_low_r_cm": -0.0,
+   "hand_clear_cm": {
+    "l": [
+     1.44,
+     34
+    ],
+    "r": [
+     7.12,
+     22
+    ]
+   },
+   "forearm_clear_cm": {
+    "l": [
+     0.7,
+     17
+    ],
+    "r": [
+     4.15,
+     40
+    ]
+   },
+   "armlet_clear_cm": {
+    "l": [
+     0.82,
+     25
+    ],
+    "r": [
+     0.83,
+     36
+    ]
+   },
+   "hair_clear_cm": {
+    "l": [
+     -1.56,
+     5
+    ],
+    "r": [
+     -1.48,
+     23
+    ]
+   },
+   "head_height_cm": [
+    133.407,
+    142.61
+   ],
+   "pelvis_height_cm": [
+    79.236,
+    85.682
+   ],
+   "trunk_lean_deg": -9.289,
+   "move": {
+    "hips_low_cm": 79.236,
+    "brake_knee_deg": 41.539,
+    "brake_step_deg": 7.476,
+    "knee_off_foot_deg": 20.652,
+    "stance_cm": 56.386
+   },
+   "faults": [],
+   "source": "Male2_C16_RunTurnAround, Jog phase 0.75 at the start and 0.0 at the end",
+   "export_error_cm": 0.00029
+  },
+  {
+   "clip": "JogPivotR",
+   "frames": 41,
+   "seconds": 0.667,
+   "loop": false,
+   "knee_l_deg": [
+    21.802,
+    90.809
+   ],
+   "knee_l_snap_deg": 8.353,
+   "elbow_l_deg": [
+    100.375,
+    106.135
+   ],
+   "swing_low_l_cm": -0.0,
+   "drift_l_cm": 0.303,
+   "sole_low_l_cm": -0.0,
+   "knee_r_deg": [
+    13.376,
+    86.323
+   ],
+   "knee_r_snap_deg": 12.467,
+   "elbow_r_deg": [
+    95.001,
+    102.062
+   ],
+   "swing_low_r_cm": -0.286,
+   "drift_r_cm": 0.062,
+   "sole_low_r_cm": -0.0,
+   "hand_clear_cm": {
+    "l": [
+     5.55,
+     25
+    ],
+    "r": [
+     3.49,
+     0
+    ]
+   },
+   "forearm_clear_cm": {
+    "l": [
+     1.78,
+     30
+    ],
+    "r": [
+     1.28,
+     17
+    ]
+   },
+   "armlet_clear_cm": {
+    "l": [
+     0.61,
+     34
+    ],
+    "r": [
+     0.86,
+     22
+    ]
+   },
+   "hair_clear_cm": {
+    "l": [
+     -1.38,
+     27
+    ],
+    "r": [
+     -1.35,
+     11
+    ]
+   },
+   "head_height_cm": [
+    133.533,
+    142.424
+   ],
+   "pelvis_height_cm": [
+    78.757,
+    85.876
+   ],
+   "trunk_lean_deg": -9.293,
+   "move": {
+    "hips_low_cm": 78.757,
+    "brake_knee_deg": 42.162,
+    "brake_step_deg": 6.49,
+    "knee_off_foot_deg": 20.817,
+    "stance_cm": 56.382
+   },
+   "faults": [],
+   "source": "Male2_C16_RunTurnAround mirrored, Jog phase 0.25 at the start and 0.5 at the end",
+   "export_error_cm": 0.00028
   },
   {
    "clip": "TurnL90",

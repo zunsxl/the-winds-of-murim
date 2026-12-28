@@ -114,6 +114,8 @@ private:
 	 * where the hips have more to do than the clip knows.
 	 */
 	static double OnLevel(const FMurimHeroPoseInput& Input);
+	static double OnSlope(const FMurimHeroPoseInput& Input);
+	double ByOwnReachCm(int32 Side, const FMurimHeroPrint& Wanted, const FVector& Normal) const;
 	FSoon ReadAhead(const FMurimHeroClipSet& Clips, const FMurimHeroPoseInput& Input, int32 Side, double Sec) const;
 	void LookAhead(const FMurimHeroClipSet& Clips, const FMurimHeroPoseInput& Input);
 	void EaseReach(int32 Side, const FVector& Hip, const FVector& Normal, double Share,
@@ -152,9 +154,10 @@ private:
 	FSoon ForHeel[2];       // And the heel
 	FSoon OldForHips[2];    // From the clips that played before these
 	FSoon OldForHeel[2];
-	double OwnReachCm[2] = {0.0, 0.0}; // From hip to ankle in the clip. Zero where the clip does not know the ground
-	double Softness[2] = {0.0, 0.0};   // How much a swinging leg is kept off full stretch
-	double HeelLean[2] = {0.0, 0.0};   // Degrees added to the clip to keep a foot in reach or flat enough to stand
+	double ClipReachCm[2] = {0.0, 0.0}; // From hip to ankle
+	double OwnReachCm[2] = {0.0, 0.0};  // From hip to ankle in the clip. Zero where the clip does not know the ground
+	double Softness[2] = {0.0, 0.0};    // How much a swinging leg is kept off full stretch
+	double HeelLean[2] = {0.0, 0.0};    // Degrees added to the clip to keep a foot in reach or flat enough to stand
 	double LeadDeg = 0.0;
 	double LeadSpeed = 0.0;
 	double LookDeg = 0.0; // Of the head alone, on top of that

@@ -187,6 +187,7 @@ private:
 	bool HasSettled(const FFoot& Foot, const FVector& AimCm) const;
 	bool ShouldLetGo(FFoot& Foot, const FMurimHeroFeetInput& Input, int32 Side) const;
 	FVector StrikesAt(const FFoot& Foot, const FMurimHeroFeetInput& Input, const FMurimHeroFootPlan& Plan) const;
+	double LowEnoughCm(const FMurimHeroFootPlan& Plan, double WentCm) const;
 	bool FinishStrike(FFoot& Foot, const FMurimHeroFeetInput& Input, int32 Side, const IMurimHeroFloor& Floor) const;
 	void StepAir(FFoot& Foot, const FMurimHeroFeetInput& Input, int32 Side) const;
 	void StepPlanted(FFoot& Foot, const FMurimHeroFeetInput& Input, const FMurimHeroFootPlan& Plan) const;
@@ -275,6 +276,7 @@ private:
 	double StillSec = 0.0;  // For how long nothing has moved the body at rest
 	bool bSettling = false; // At rest or about to be
 	bool bStopBegins = false;
+	bool bTurnsOnBall = false;
 	bool bComesToRest = false;             // Within her own step, without a clip for it
 	FVector OtherCm = FVector::ZeroVector; // Where the foot stands that is not being placed
 	double OutwardSign = 1.0;              // To the right for the right foot

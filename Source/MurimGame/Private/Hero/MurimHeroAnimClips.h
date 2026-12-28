@@ -28,6 +28,10 @@ enum class EMurimHeroClip : uint8
 	SprintStopR,
 	PivotL,
 	PivotR,
+	JogStopAirL, // For a foot that is in the air when she stops. It begins with a tenth of a second of the jog
+	JogStopAirR,
+	JogPivotL, // A reversal out of a jog, which has less to catch than the one out of a sprint
+	JogPivotR,
 	TurnL90,
 	TurnR90,
 	TurnL180,

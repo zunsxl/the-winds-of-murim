@@ -35,10 +35,23 @@ class Contact:
     yaw: float = 0.            # degrees away from the bind toe-out, positive to her left
     pitch: tuple = ((0., 0.), (.55, 0.), (1., 45.))   # (share of the contact, degrees)
     bend: tuple = (24., TOE_BEND)   # the ball stays down until the sandal has bent this far, and the most it bends
+    spin: tuple | None = None       # degrees the foot turns on its ball while it stands, as (share of the contact, degrees)
 
     def curve(self):
         u, p = np.array(self.pitch, float).T
         return PchipInterpolator(self.on + u * (self.off - self.on), p)
+
+    def pose(self, sole, t: np.ndarray):
+        """Ankle, foot, toes and toe joint at these times."""
+        pitch = self.curve()(t)
+        if self.spin is None:
+            return foot_pose(sole, self, pitch)
+        u, d = np.array(self.spin, float).T
+        turned = about((0., 0., 1.), PchipInterpolator(self.on + u * (self.off - self.on), d)(t))
+        ankle, foot, toes, ball = foot_pose(sole, self, pitch)
+        pivot = np.asarray(self.at, float) * [1., 1., 0.]  # the toe joint of the flat foot, which stays where it is
+        swing = lambda p: pivot + np.einsum("fij,fj->fi", turned, p - pivot)
+        return swing(ankle), turned @ foot, turned @ toes, swing(ball)
 
 
 def soles(rig: Rig, vertices: np.ndarray) -> dict[str, Sole]:
@@ -161,11 +174,12 @@ def align_hinges(rig: Rig, turn: np.ndarray, at: np.ndarray) -> None:
 
 
 def solve_leg(rig: Rig, side: str, turn: np.ndarray, at: np.ndarray, ankle: np.ndarray, foot: np.ndarray, toes: np.ndarray,
-              free: np.ndarray, swing=(.88, .985), own=None, knock=None, planted=(.985, REACH)):
+              free: np.ndarray, swing=(.88, .985), own=None, knock=None, planted=(.985, REACH), aim=None):
     """Two-bone IK. The knee points where the captured thigh faces. A swinging leg (free = 1) never reaches full length.
 
     `swing` and `planted` hold the share of the leg length where a leg begins to resist stretching and the most it reaches.
     `own` is the share of each frame's own captured knee direction, used where a move has to meet another clip exactly.
+    `aim` is a level direction per frame for the knee to point in, and how far it is followed. A fast turn needs it.
     `knock` is the most a knee may fall inward of the line from hip to ankle, in degrees, as one number or one per frame. Hip,
     ankle and sole do not move."""
     hip = at[:, rig.index[f"thigh_{side}"]]
@@ -191,6 +205,9 @@ def solve_leg(rig: Rig, side: str, turn: np.ndarray, at: np.ndarray, ankle: np.n
         pole = unit(pole * (1. - share) + share * bent / np.maximum(size, 1e-6))
     pole = between(chain, line) @ pole[..., None]
     pole = pole[..., 0]
+    if aim is not None:
+        way, share = aim
+        pole = unit(pole * (1. - share)[:, None] + way * share[:, None])
     pole = unit(pole - (pole * line).sum(1, keepdims=True) * line)
     if knock is not None:
         outward = np.array([0., 1. if side == "l" else -1., 0.])
@@ -262,20 +279,20 @@ def feet(rig: Rig, soles_: dict, plan: list[Contact], t: np.ndarray, ankle_guide
         for c in steps:
             m = (t >= c.on - 1e-9) & (t <= c.off + 1e-9)
             if m.any():
-                ankle[m], foot[m], toes[m], _ = foot_pose(sole, c, c.curve()(t[m]))
+                ankle[m], foot[m], toes[m], _ = c.pose(sole, t[m])
         for a, b in zip(steps, steps[1:]):
             first, last = max(a.off, span[0]), min(b.on, span[1])
             m = (t > first + 1e-9) & (t < last - 1e-9)
             if not m.any() or b.on - a.off < 1e-3:
                 continue
-            ca, cb, e = a.curve(), b.curve(), 2e-3
-            def edge(contact, curve, inside, sign):
-                p0, r0, toe0, _ = foot_pose(sole, contact, curve(np.array([inside, inside + sign * e])))
+            e = 2e-3
+            def edge(contact, inside, sign):
+                p0, r0, toe0, _ = contact.pose(sole, np.array([inside, inside + sign * e]))
                 v = (p0[1] - p0[0]) / (sign * e)
                 w = log(r0[1] @ r0[0].T) / (sign * e)
                 return p0[0], v, r0[0], w, toe0[0]
-            pa, va, ra, wa, ta = edge(a, ca, a.off, -1.)
-            pb, vb, rb, wb, tb = edge(b, cb, b.on, 1.)
+            pa, va, ra, wa, ta = edge(a, a.off, -1.)
+            pb, vb, rb, wb, tb = edge(b, b.on, 1.)
             guide = ankle_guide[side]
             err0, err1 = pa - guide(np.array([a.off]))[0], pb - guide(np.array([b.on]))[0]
             dv0, dv1 = va - rate(guide, a.off), vb - rate(guide, b.on)

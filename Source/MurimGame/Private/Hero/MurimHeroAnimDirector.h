@@ -20,7 +20,9 @@ struct FMurimHeroFootPlan
 {
 	bool bPlant = true;
 	bool bAir = false;
-	double Swing = 0.0; // Progress to the next strike, now and one step ago
+	bool bOwnSteps = false; // No clip says when this foot steps. It does so when it has to
+	bool bForRest = false;  // Its place is seen from where she comes to rest, not from where she is when it strikes
+	double Swing = 0.0;     // Progress to the next strike, now and one step ago
 	double EarlierSwing = 0.0;
 	double ArcCm = 0.0;
 	FVector2D AsideCm = FVector2D::ZeroVector; // Off the straight way there, X ahead, now and one step ago
@@ -55,6 +57,7 @@ struct FMurimHeroScore
 	bool bStanding = false;
 	bool bOnTreads = false; // The clips climb or go down
 	bool bWalks = false;
+	bool bTurnsOnBall = false; // The clip turns its standing foot along with the hips
 	bool bMayLag = false;      // The hips may lag behind the body in a turn
 	bool bSprints = false;     // Or goes round out of a sprint, with the whole body
 	bool bComesToRest = false; // She stops within her own step. The foot behind her need not wait until she stands
@@ -139,7 +142,17 @@ private:
 	void ChooseAir(const FMurimHeroClipSet& Clips, const FMurimHeroMotion& Motion, double Dt);
 	/** She has caught her weight a quarter of a second into a stop. The clip then rises sooner than it was captured. */
 	double StopPace() const;
+	/** A clip and how far into it she begins. */
+	struct FClipEntry
+	{
+		EMurimHeroClip Clip = EMurimHeroClip::Count;
+		double Sec = 0.0;
+	};
+	FClipEntry StopEntry(const FMurimHeroClipSet& Clips, const FMurimHeroMotion& Motion) const;
 	void ChooseStop(const FMurimHeroClipSet& Clips, const FMurimHeroMotion& Motion, double Dt);
+	static double PivotSec(const FMurimHeroClipSet& Clips, EMurimHeroClip Clip);
+	double PivotAheadSec(const FMurimHeroClipSet& Clips, EMurimHeroClip Clip) const;
+	EMurimHeroClip PivotFor(const FMurimHeroClipSet& Clips, EMurimHeroGait Gait, bool bLeftFoot) const;
 	void ChoosePivot(const FMurimHeroClipSet& Clips, const FMurimHeroMotion& Motion, double Dt);
 	void RiseInJogPivot(const FMurimHeroClipSet& Clips, EMurimHeroClip Clip);
 	void ChooseSteady(const FMurimHeroClipSet& Clips, const FMurimHeroMotion& Motion, double Dt);
@@ -162,6 +175,7 @@ private:
 	void SetSource(ESource NewSource, EMurimHeroClip NewLead, double HalfLifeSec);
 	void PlanByStride(const FMurimHeroClipSet& Clips, const FMurimHeroMotion& Motion);
 	void PlanByClip(const FMurimHeroClipSet& Clips, double Dt);
+	double MostContactCm(const FLoopStep& Step, double Stretch) const;
 	void PlanLoopFoot(const FMurimHeroClipSet& Clips, const FMurimHeroMotion& Motion, int32 Side);
 	FLoopStep MixSteps(const FMurimHeroClipSet& Clips, int32 Side) const;
 	void PlanClipSwing(const FMurimHeroClipSet& Clips, int32 Side, const FClipSpan& Span, double Dt);
@@ -170,8 +184,12 @@ private:
 	void SwingIntoLoop(const FMurimHeroClipSet& Clips, int32 Side, double LiftSec, double Dt);
 	/** A foot still in the air when a clip begins does not come down for a contact that is nearly over. */
 	bool IsLeftBehind(const FMurimHeroClipSet& Clips, int32 Side, const FClipSpan& Span) const;
+	bool IsLastOfJog(int32 Side, const FClipSpan& Span) const;
+	bool ComesDown(int32 Side, const FClipSpan& Span, double Time01, double DurationSec);
 	FClipSpan SpanFor(const FMurimHeroClipSet& Clips, const FMurimHeroClipFact& Fact, int32 Side, double Time01);
 	double ClipStandsFor(const FMurimHeroClipFeet& Feet, int32 Side, const FClipSpan& Span, double ByClipSec) const;
+	bool StandsThrough(const FMurimHeroClipFact& Fact, int32 Side) const;
+	bool StepsByItself(int32 Side, const FClipSpan& Span);
 	void PlanClipFoot(const FMurimHeroClipSet& Clips, int32 Side, double Dt);
 
 	FMurimHeroScore Score;
@@ -181,6 +199,9 @@ private:
 	double LandShare = 1.0; // Of the landing clip, by the height she came from
 	double LastSourceSec = 0.0;
 	double SkipUntil[2] = {0.0, 0.0}; // Clip time before which a foot caught in mid swing stays in the air
+	double DownFrom[2] = {0.0, 0.0};  // The same for a foot that was still in the air as the clip began
+	double DownBy[2] = {0.0, 0.0};
+	bool bCatches[2] = {false, false};
 	double SkipFrom[2] = {0.0, 0.0};
 	double IdleSec = 0.0;
 	double NextShiftSec = 0.0;

@@ -25,9 +25,10 @@ constexpr double GSameAimDeg = 3.0;
 constexpr double GLookOnCm = 8.0;        // A search that has begun goes on for this long while the body is moved
 constexpr double GReaimCm = 14.0;        // Choose a new tread when the hero has moved the aim this far
 constexpr double GPivotOnBallDeg = 38.0; // The hips may turn this far over a planted foot before the ball pivots
-constexpr double GWalkPivotsDeg = 16.0;  // Sooner at a walk, whose turn goes on over that foot for long
-constexpr double GMostTwistDeg = 95.0;   // No hip turns a leg further than this against the way she faces
-constexpr double GDeepestRestCm = 20.0;  // Lower than this and she stays on the ledge
+constexpr double GWithClipDeg = 5.0;
+constexpr double GWalkPivotsDeg = 16.0; // Sooner at a walk, whose turn goes on over that foot for long
+constexpr double GMostTwistDeg = 95.0;  // No hip turns a leg further than this against the way she faces
+constexpr double GDeepestRestCm = 20.0; // Lower than this and she stays on the ledge
 constexpr double GOwnLevelCm = 12.0;
 constexpr double GLedgeStepCm = 4.0;
 constexpr double GLedgeSearchCm = 52.0;
@@ -58,8 +59,10 @@ constexpr double GLeftBehindCm = 12.0; // Nearer than this the hips only rise ov
 constexpr double GTrailSpeed = 40.0;   // Below her slowest walk, which is 59 cm/s up a flight
 constexpr double GWorthLandingSec = 0.12;
 constexpr double GTrailLiftCm = 6.0;
-constexpr double GUphillReachCm = 38.0; // Further ahead for each unit of rise
-constexpr double GMostUphillCm = 12.0;
+constexpr double GUphillReachCm = 60.0; // Further ahead for each unit of rise
+constexpr double GMostUphillCm = 18.0;
+constexpr double GDownhillReachCm = 60.0;
+constexpr double GMostDownhillCm = 18.0;
 constexpr double GTrailLiftHalfLifeSec = 0.014;
 constexpr double GStepLeadSec = 0.06; // A foot takes this long to be clear of the ground
 constexpr double GClosingHalfLifeSec = 0.015;
@@ -67,6 +70,7 @@ constexpr double GOutBeforeSec =
     0.02; // A leg that runs out this long before its lift-off lifts now, not a frame too late
 constexpr double GLeastStepArcCm = 5.0;
 constexpr double GLeastCatchSec = 0.12;
+constexpr double GClipStepsSec = 0.3;
 constexpr double GTipsFromCm = 5.0;
 constexpr double GTipDegPerCm = 2.0;
 constexpr double GMostTipDeg = 24.0;
@@ -121,7 +125,8 @@ constexpr double GPassesNearCm = 40.0;
 constexpr double GPassesBesideCm = 10.0;
 constexpr double GPassesCmPerSec = 400.0;
 constexpr double GRollCmPerSec = 60.0;
-constexpr double GNearClipCm = 6.0; // A foot placed this near to where the clip has it keeps the clip's knee
+constexpr double GNearClipCm = 6.0;  // A foot placed this near to where the clip has it keeps the clip's knee
+constexpr double GFollowsFoot = 0.9; // The knee of a leg that goes a way of its own. With the clip it is 0.35
 constexpr double GFarFromClipCm = 18.0;
 constexpr double GKneePlaneSoftness = 0.004; // The square of the bend, as a sine, below which the rest pose decides
 
@@ -232,7 +237,7 @@ FVector FMurimHeroFeet::AimFor(const FMurimHeroFeetInput& Input, const FMurimHer
 	if (Input.StopLeftSec >= 0.0) // Slowing evenly to rest
 	{
 		const double Left = FMath::Max(Input.StopLeftSec, 1.0e-3);
-		const double Used = FMath::Min(Ahead, Left);
+		const double Used = Plan.bForRest ? Left : FMath::Min(Ahead, Left);
 		Travel = Used * (1.0 - Used / (2.0 * Left));
 	}
 	else if (Input.SlowsSec >= 0.0) // The body falls back into a walk, and so does this step
@@ -266,7 +271,8 @@ FVector FMurimHeroFeet::AimFor(const FMurimHeroFeetInput& Input, const FMurimHer
 	{
 		const double Rise =
 		    -(Normal.X * Input.VelocityCmPerSec.X + Normal.Y * Input.VelocityCmPerSec.Y) / (Normal.Z * Speed);
-		const double Further = FMath::Clamp(Rise * GUphillReachCm, 0.0, GMostUphillCm);
+		const double Further =
+		    FMath::Clamp(Rise * (Rise > 0.0 ? GUphillReachCm : GDownhillReachCm), -GMostDownhillCm, GMostUphillCm);
 		Moved += FVector(Input.VelocityCmPerSec * (Further / Speed), 0.0);
 	}
 	return Input.RootCm + Moved + MurimHeroMath::YawQuat(Input.FacingYawDeg + Turned).RotateVector(Local);
@@ -1061,7 +1067,9 @@ void FMurimHeroFeet::Stand(FFoot& Foot) const
 void FMurimHeroFeet::StepPlanted(FFoot& Foot, const FMurimHeroFeetInput& Input, const FMurimHeroFootPlan& Plan) const
 {
 	KeepWithin(Foot.Goal.Print.YawDeg, Input.FacingYawDeg + Plan.YawDeg,
-	           Input.bGoesRound ? GWalkPivotsDeg : GPivotOnBallDeg);
+	           bTurnsOnBall       ? GWithClipDeg
+	           : Input.bGoesRound ? GWalkPivotsDeg
+	                              : GPivotOnBallDeg);
 	Foot.Goal.StaySec = Plan.SecToLift;
 }
 
@@ -1161,7 +1169,10 @@ int32 FMurimHeroFeet::FootToMove(const FMurimHeroFeetInput& Input, const FMurimH
 	double Errors[2] = {0.0, 0.0};
 	for (int32 Side = 0; Side < 2; ++Side)
 	{
-		Errors[Side] = Score.Feet[Side].bPlant ? ErrorAtRest(Input, Score.Feet[Side], Side) : 0.0;
+		const FMurimHeroFootPlan& Plan = Score.Feet[Side];
+		// Where the clip is about to take the step itself it is not taken twice.
+		const bool bStays = Plan.bPlant && Plan.SecToLift > GClipStepsSec;
+		Errors[Side] = bStays ? ErrorAtRest(Input, Plan, Side) : 0.0;
 	}
 	if (Errors[0] > 1.0 && Errors[1] > 1.0)
 	{
@@ -1232,6 +1243,7 @@ void FMurimHeroFeet::Step(const FMurimHeroFeetInput& Input, const FMurimHeroScor
 	const bool bWasSettling = bSettling;
 	bSettling = bAtRest || Input.StopLeftSec >= 0.0;
 	bComesToRest = Score.bComesToRest;
+	bTurnsOnBall = Score.bTurnsOnBall;
 	bStopBegins = bSettling && !bWasSettling;
 	const FVector Moves(Input.VelocityCmPerSec, 0.0);
 	PaceCmPerSec = FMath::Max(Moves.Size(), PaceCmPerSec - GSlowsCmPerSec2 * Input.Dt);
@@ -1489,6 +1501,12 @@ FVector FMurimHeroFeet::StrikesAt(const FFoot& Foot, const FMurimHeroFeetInput& 
 	return Foot.bCommitted ? Foot.Goal.LandCm : Foot.bHeld ? Foot.HeldCm : AimFor(Input, Plan, Foot.Goal.Normal);
 }
 
+/** From this height a foot may stand on the next frame. One that comes down in its own time need not be that quick. */
+double FMurimHeroFeet::LowEnoughCm(const FMurimHeroFootPlan& Plan, double WentCm) const
+{
+	return Plan.bOwnSteps && !bComesToRest ? 0.5 * GLowEnoughCm : GLowEnoughCm + WentCm * 0.6;
+}
+
 bool FMurimHeroFeet::FinishStrike(FFoot& Foot, const FMurimHeroFeetInput& Input, int32 Side,
                                   const IMurimHeroFloor& Floor) const
 {
@@ -1500,7 +1518,7 @@ bool FMurimHeroFeet::FinishStrike(FFoot& Foot, const FMurimHeroFeetInput& Input,
 	const FVector& At = Foot.Goal.Print.BallCm;
 	const double Far = FVector::Dist2D(Aim, At);
 	const double Near = 8.0 + Speed * Input.Dt * 1.5;
-	const bool bLow = Foot.Goal.LiftCm < GLowEnoughCm + Speed * Input.Dt * 0.6;
+	const bool bLow = Foot.Goal.LiftCm < LowEnoughCm(Plan, Speed * Input.Dt);
 	const bool bOpen = Input.PosedPrint[Side].PitchDeg > -80.0; // Not still kicked up behind
 	if (Far > GCommitCm || !bLow || !bOpen)
 	{
@@ -1618,7 +1636,7 @@ void FMurimHeroLegSolve::Apply(const FMurimHeroRig& Rig, const FMurimHeroLeg& Le
 	    (Foot.GetRotation() * Leg.FlatFromFoot.Inverse()).RotateVector(FVector::RightVector).GetSafeNormal2D();
 	// Toes that point straight down say nothing about where the knee belongs. There yaw and roll are the same turn.
 	const double Level = 1.0 - FMath::Square(Flat.GetForwardVector().Z);
-	FVector Hinge = ThighHinge + (FootSide - OldFootSide * Own) * (0.35 * Level);
+	FVector Hinge = ThighHinge + (FootSide - OldFootSide * Own) * (FMath::Lerp(GFollowsFoot, 0.35, Own) * Level);
 	Hinge = (Hinge - Along * FVector::DotProduct(Hinge, Along)).GetSafeNormal(UE_SMALL_NUMBER, ThighHinge);
 	const FVector Bend = FVector::CrossProduct(Along, Hinge).GetSafeNormal();
 	const double Down = (Leg.ThighCm * Leg.ThighCm - Leg.CalfCm * Leg.CalfCm + Reach * Reach) / (2.0 * Reach);

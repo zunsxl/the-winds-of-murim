@@ -167,4 +167,10 @@ void FMurimHeroAnimCore::Update(const FMurimHeroFrame& Frame, const IMurimHeroFl
 	Feet.Step(ForFeet(Motion, LeadDeg), Input.Score, Floor);
 	Input.Goals[0] = Feet.Goal(0);
 	Input.Goals[1] = Feet.Goal(1);
+	for (int32 Side = 0; Side < 2; ++Side)
+	{
+		// A step that no clip has is part of the score as well.
+		FMurimHeroFootPlan& Plan = Input.Score.Feet[Side];
+		Plan.bPlant &= !Plan.bOwnSteps || Input.Goals[Side].bPlanted;
+	}
 }

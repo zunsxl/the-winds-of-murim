@@ -35,10 +35,12 @@ constexpr double GLagHalfLifeSec = 0.012;
 constexpr double GShortByCm = 0.3;
 constexpr double GHeelBackDegPerSec = 250.0;
 constexpr double GWalksCmPerSec = 220.0;
-constexpr double GWalksOverCm = 3.0;   // The same at a walk, whose legs are straighter
-constexpr double GOnePlaneCm = 1.5;    // Feet this far off one plane stand on paving, twice as far on two levels
-constexpr double GLevelTilt = 0.0014;  // 3 degrees, as what is missing of an upright normal
-constexpr double GPassingReach = 0.22; // Of the leg, between the hips and an ankle in the air
+constexpr double GWalksOverCm = 3.0;       // The same at a walk, whose legs are straighter
+constexpr double GOnePlaneCm = 1.5;        // Feet this far off one plane stand on paving, twice as far on two levels
+constexpr double GLeastSlopeTilt = 0.0002; // One degree
+constexpr double GSlopeTilt = 0.0024;      // Four degrees
+constexpr double GLevelTilt = 0.0387;      // 16 degrees, as what is missing of an upright normal
+constexpr double GPassingReach = 0.22;     // Of the leg, between the hips and an ankle in the air
 
 FVector TurnBetween(const FQuat& From, const FQuat& To)
 {
@@ -228,8 +230,7 @@ void FMurimHeroPoser::Compose(const FMurimHeroPoseInput& Input)
 	const double ComponentYaw = MurimHeroMath::YawOf(Input.ComponentToWorld.GetRotation().GetForwardVector());
 	const double Facing = Input.FacingYawDeg - ComponentYaw;
 	Posed[0] *= FTransform(MurimHeroMath::YawQuat(FRotator::NormalizeAxis(Facing - Rig.ForwardYawDeg)));
-	// She turns slower at a walk, so the model's lead is smaller there. Head and shoulders still go first, and it
-	// shows.
+	// She turns slower at a walk, so the model's lead is smaller there. Head and shoulders still go first.
 	const double Walks = !Input.Score.bWalks
 	                         ? 0.0
 	                         : FMath::GetMappedRangeValueClamped(FVector2D(GWalksCmPerSec, GWalksCmPerSec + 60.0),
@@ -371,6 +372,16 @@ void FMurimHeroPoser::ShiftHips(const FMurimHeroPoseInput& Input, const FMurimHe
 	}
 }
 
+/** How far the hips have to go up or down for this leg to be as long as in the clip, wherever its foot stands. */
+double FMurimHeroPoser::ByOwnReachCm(int32 Side, const FMurimHeroPrint& Wanted, const FVector& Normal) const
+{
+	const FMurimHeroLeg& Leg = Rig.Legs[Side];
+	const FVector Hip = Component[Leg.Thigh].GetLocation();
+	const FVector Ankle = Leg.FootOf(Wanted, Normal).GetLocation();
+	const double Flat = FVector::DistSquared2D(Hip, Ankle);
+	return Ankle.Z + FMath::Sqrt(FMath::Max(0.0, FMath::Square(ClipReachCm[Side]) - Flat)) - Hip.Z;
+}
+
 double FMurimHeroPoser::WantedPelvisCm(const FMurimHeroPoseInput& Input, const FMurimHeroPrint (&Wanted)[2],
                                        const FVector (&Normals)[2]) const
 {
@@ -380,6 +391,7 @@ double FMurimHeroPoser::WantedPelvisCm(const FMurimHeroPoseInput& Input, const F
 	double Off = 0.0;
 	double Total = 0.0;
 	double Higher[2] = {0.0, 0.0};
+	const double Slopes = OnSlope(Input);
 	for (int32 Side = 0; Side < 2; ++Side)
 	{
 		const FTransform& Foot = Component[Rig.Legs[Side].Foot];
@@ -387,6 +399,10 @@ double FMurimHeroPoser::WantedPelvisCm(const FMurimHeroPoseInput& Input, const F
 		Higher[Side] = Wanted[Side].BallCm.Z - Rig.Legs[Side].PrintOf(Foot, FVector::UpVector).BallCm.Z;
 		// On level ground a foot in the air neither lifts her nor pulls her down, however high it goes.
 		const bool bCounts = Input.Goals[Side].bPlanted || Input.Score.bSprints;
+		if (Slopes > 0.0 && Input.Goals[Side].bPlanted)
+		{
+			Higher[Side] = FMath::Lerp(Higher[Side], ByOwnReachCm(Side, Wanted[Side], Normals[Side]), Slopes);
+		}
 		Higher[Side] *= bCounts ? 1.0 : 1.0 - OnLevel(Input);
 		// Alone on a slab that lies a little higher or lower than she does, she stands as high over it as anywhere.
 		Weight *= bCounts || !Input.Score.bWalks || !Input.Goals[1 - Side].bPlanted ? 1.0 : 1.0 - OnLevel(Input);
@@ -431,8 +447,8 @@ void FMurimHeroPoser::PlaceFeet(const FMurimHeroPoseInput& Input)
 	for (int32 Side = 0; Side < 2; ++Side)
 	{
 		const FMurimHeroLeg& Leg = Rig.Legs[Side];
-		OwnReachCm[Side] =
-		    FVector::Dist(Component[Leg.Thigh].GetLocation(), Component[Leg.Foot].GetLocation()) * OnLevel(Input);
+		ClipReachCm[Side] = FVector::Dist(Component[Leg.Thigh].GetLocation(), Component[Leg.Foot].GetLocation());
+		OwnReachCm[Side] = ClipReachCm[Side] * OnLevel(Input);
 	}
 	const FQuat ToComponent = Input.ComponentToWorld.GetRotation().Inverse();
 	const double ComponentYaw = MurimHeroMath::YawOf(Input.ComponentToWorld.GetRotation().GetForwardVector());
@@ -497,6 +513,15 @@ double FMurimHeroPoser::OnLevel(const FMurimHeroPoseInput& Input)
 	           ? 0.0
 	           : FMath::Clamp(2.0 - Step / (Input.Score.bWalks ? GWalksOverCm : GOnePlaneCm), 0.0, 1.0) *
 	                 FMath::Clamp(2.0 - Tilt / GLevelTilt, 0.0, 1.0);
+}
+
+/** From a paved street that hardly falls to a real slope. There the legs and not the root say how high she stands. */
+double FMurimHeroPoser::OnSlope(const FMurimHeroPoseInput& Input)
+{
+	const double Tilt = 1.0 - FMath::Min(Input.Goals[0].Normal.Z, Input.Goals[1].Normal.Z);
+	return Input.Score.bStanding || Input.Score.bSprints
+	           ? 0.0
+	           : OnLevel(Input) * MurimHeroMath::Ease((Tilt - GLeastSlopeTilt) / (GSlopeTilt - GLeastSlopeTilt));
 }
 
 FMurimHeroPoser::FSoon FMurimHeroPoser::ReadAhead(const FMurimHeroClipSet& Clips, const FMurimHeroPoseInput& Input,

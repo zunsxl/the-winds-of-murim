@@ -32,6 +32,13 @@ SHAPE = {
     "StairDownSprint": {"uneven_yaw_deg": (0., 18.)},
     "StairUpWalk": {**WALKING, "hand_out_cm": (16., 24.5)}, "StairDownWalk": {**WALKING, "hand_out_cm": (16., 24.5)}}
 
+# The same for the stops and reversals out of a jog. The named foot is the one that takes the weight.
+MOVES = {
+    "JogStopAir": {"hips_low_cm": (78., 90.), "brake_knee_deg": (38., 58.), "brake_step_deg": (0., 12.), "knee_off_foot_deg": (0., 40.),
+                   "stance_cm": (0., 60.)},
+    "JogPivot": {"hips_low_cm": (77., 90.), "brake_knee_deg": (30., 58.), "brake_step_deg": (0., 12.), "knee_off_foot_deg": (0., 40.),
+                 "stance_cm": (0., 75.)}}
+
 
 def angle(a: np.ndarray, b: np.ndarray) -> np.ndarray:
     return np.degrees(np.arccos(np.clip((unit(a) * unit(b)).sum(-1), -1., 1.)))
@@ -120,8 +127,10 @@ class Checker:
             c = curves[s] = {"knee": own(angle(thigh, shin)), "thigh": own(slope(thigh)), "arm": own(slope(arm)),
                              "foot": own(np.degrees(np.arctan2(toes[:, 2], np.hypot(toes[:, 0], toes[:, 1])))),
                              "yaw": own(sign * np.degrees(np.arctan2(toes[:, 1], toes[:, 0]))),
-                             "ankle": own(sign * joint(f"foot_{s}")[:, 1]), "track": own(sign * joint(f"ball_{s}")[:, 1]), "hand": own(sign * joint(f"hand_{s}")[:, 1]),
-                             "pad": own(pad[:, 2]), "heel": own(self.low(turn, at, s)[0]), "along": own(self.low(turn, at, s)[1]), "reach": own(np.linalg.norm(joint(f"foot_{s}") - joint(f"thigh_{s}"), axis=1) / sum(rig.leg[s]))}
+                             "ankle": own(sign * joint(f"foot_{s}")[:, 1]), "track": own(sign * joint(f"ball_{s}")[:, 1]),
+                             "hand": own(sign * joint(f"hand_{s}")[:, 1]),
+                             "pad": own(pad[:, 2]), "heel": own(self.low(turn, at, s)[0]), "along": own(self.low(turn, at, s)[1]),
+                             "reach": own(np.linalg.norm(joint(f"foot_{s}") - joint(f"thigh_{s}"), axis=1) / sum(rig.leg[s]))}
             down = grid <= max(b - a for a, b in planted[s]) + 1e-6   # a right foot planted across the seam is listed in two parts
             if s == "r" and len(planted[s]) == 2:
                 down = grid <= sum(b - a for a, b in planted[s]) + 1e-6
@@ -133,8 +142,10 @@ class Checker:
             one[s] = {"open_knee_deg": c["knee"][down].min(), "strike_knee_deg": c["knee"][0], "loading_knee_deg": c["knee"][5:20].max(),
                       "stance_knee_deg": c["knee"][30:43].min(), "swing_knee_deg": c["knee"][55:].max(), "thigh_fore_deg": c["thigh"].max(),
                       "toes_up_strike_deg": c["foot"][0], "toes_up_most_deg": c["foot"].max(), "heel_rise": grid[lifted[0]] if len(lifted) else 1.,
-                      "ball_lift_cm": np.ptp(c["pad"][down & (grid > .12)]), "heel_room_cm": c["heel"][late].min(), "planted_reach": c["reach"][down].max(), "hand_out_cm": c["hand"].mean(),
-                      "arm_reach_deg": np.ptp(c["arm"]), "ankle_out_cm": c["ankle"][still].mean(), "yaw": np.median(c["yaw"][still]), "track": np.median(c["track"][still])}
+                      "ball_lift_cm": np.ptp(c["pad"][down & (grid > .12)]), "heel_room_cm": c["heel"][late].min(),
+                      "planted_reach": c["reach"][down].max(), "hand_out_cm": c["hand"].mean(),
+                      "arm_reach_deg": np.ptp(c["arm"]), "ankle_out_cm": c["ankle"][still].mean(),
+                      "yaw": np.median(c["yaw"][still]), "track": np.median(c["track"][still])}
         out = {k: [round(float(one[s][k]), 3) for s in "lr"] for k in one["l"] if k not in ("yaw", "track")}
         off = lambda k: round(float(np.sqrt(np.mean((curves["l"][k] - curves["r"][k]) ** 2))), 3)
         out.update({f"uneven_{k}_deg": off(k) for k in ("knee", "thigh", "foot", "arm")})
@@ -150,6 +161,28 @@ class Checker:
                            ("lean_deg", np.degrees(np.arctan2(up[:, 0], up[:, 2])).mean())):
             out[key] = round(float(value), 3)
         return out
+
+    def move(self, turn, at, side: str, planted) -> dict:
+        """How she catches her weight on the foot of `side`: hips, knee, knee over foot, and how far apart both feet stand."""
+        rig, n = self.rig, len(turn) - 1
+        joint = lambda k: at[:, rig.index[k]]
+        hip, knee, ankle = (joint(f"{k}_{side}") for k in ("thigh", "calf", "foot"))
+        flex, line = angle(knee - hip, ankle - knee), unit(ankle - hip)
+        out = (knee - hip) - ((knee - hip) * line).sum(1, keepdims=True) * line
+        toes = turn[:, rig.index[f"foot_{side}"]] @ (rig.offset(f"foot_{side}", f"ball_{side}") * [1., 1., 0.])
+        heading = lambda v: np.degrees(np.arctan2(v[:, 1], v[:, 0]))
+        off = np.abs((heading(out) - heading(toes) + 180.) % 360. - 180.)
+        share = np.arange(n + 1) / n
+        start, end = next(w for w in planted[side] if w[0] > .05)
+        stands = (share >= start) & (share <= end)
+        bent = stands & (flex > 24.)  # a straighter knee points nowhere
+        both = np.linalg.norm((joint("ball_l") - joint("ball_r"))[:, :2], axis=1)
+        down = lambda s: np.any([(share >= a) & (share <= b) for a, b in planted[s]], 0)
+        apart = both[down("l") & down("r") & (share >= start)]
+        found = {"hips_low_cm": joint("pelvis")[:, 2].min(), "brake_knee_deg": flex[stands].max(),
+                 "brake_step_deg": np.abs(np.diff(flex))[stands[1:]].max(), "knee_off_foot_deg": off[bent].max(),
+                 "stance_cm": apart.max() if len(apart) else 0.}
+        return {k: round(float(v), 3) for k, v in found.items()}
 
     def measure(self, name, turn, at, root, planted, fps=60, loop=False, speed=0., stride=0., steps_per_sec=0., floor=None,
                 hand_step=3, rising=False) -> dict:
@@ -201,6 +234,8 @@ class Checker:
         row["trunk_lean_deg"] = float(np.degrees(np.arctan2(up[:, 0], up[:, 2])).mean())
         if loop and stride:
             row["shape"] = self.shape(turn, at, planted, stride)
+        if name[:-1] in MOVES:
+            row["move"] = self.move(turn, at, name[-1].lower(), planted)
         row["faults"] = faults(row, speed, steps_per_sec)
         return {k: ([round(q, 3) for q in v] if isinstance(v, list) and v and isinstance(v[0], float) else round(v, 3) if isinstance(v, float) else v)
                 for k, v in row.items()}
@@ -235,7 +270,12 @@ def faults(row: dict, speed: float, cadence: float) -> list[str]:
             if row[f"{part}_clear_cm"][s][0] < LIMITS["hand_clear_cm"]:
                 out.append(f"{part}_{s}")
     if "shape" in row:
-        for key, (least, most) in {**SHAPE[""], **SHAPE.get(row["clip"], {})}.items():
-            if not all(least <= v <= most for v in np.atleast_1d(row["shape"][key])):
-                out.append(key)
+        out += outside(row["shape"], {**SHAPE[""], **SHAPE.get(row["clip"], {})})
+    if "move" in row:
+        out += outside(row["move"], MOVES[row["clip"][:-1]])
     return out
+
+
+def outside(found: dict, limits: dict) -> list[str]:
+    """The names of the values that leave their limits. A value may hold one number per foot."""
+    return [k for k, (least, most) in limits.items() if not all(least <= v <= most for v in np.atleast_1d(found[k]))]
