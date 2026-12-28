@@ -128,6 +128,7 @@ class ImportTests(unittest.TestCase):
             self.assertTrue(imp.simple_collision_only({"group": grp, "collision": "hulls", "min": [0, 0, 0], "max": [1, 0.1, 2]}))
         self.assertTrue(imp.simple_collision_only({"group": "Landmarks", "name": "SM_GrandTeahouse_Roof", "collision": "hulls"}))
         self.assertFalse(imp.simple_collision_only({"group": "Landmarks", "name": "SM_GrandTeahouse_Interior", "collision": "hulls"}))
+        self.assertFalse(imp.simple_collision_only({"group": "Landmarks", "name": "SM_BlackMarketDen_Shell", "collision": "hulls"}))
         for grp in ("Plants", "Rocks", "Trade", "Street", "Furniture", "Houses"):
             self.assertFalse(imp.simple_collision_only({"group": grp, "collision": "hulls", "min": [0, 0, 0], "max": [1, 1, 1]}))
         self.assertFalse(imp.simple_collision_only({"group": "Doors", "collision": "none", "min": [0, 0, 0], "max": [1, 0.1, 2]}))
@@ -145,16 +146,21 @@ class ImportTests(unittest.TestCase):
         self.assertAlmostEqual(imp.fallback_share({"group": "Quays", "name": "SM_HaulSteps", "collision": "complex", "triangles": 60000}), 0.2)
         for grp in ("Bridges", "Works"):
             self.assertAlmostEqual(imp.fallback_share({"group": grp, "collision": "complex", "triangles": 60000}), 0.2)
-        for grp, cap in (("Houses", 8000), ("Landmarks", 4000), ("Rocks", 3000),
+        for grp, cap in (("Houses", 8000), ("Landmarks", 12000), ("Rocks", 3000),
                          ("Streets", 10000), ("Quays", 6000), ("Works", 6000),
                          ("Furniture", 2000), ("Trade", 2000), ("Street", 2000), ("Plants", 2000)):
             with self.subTest(hulls_group=grp):
                 self.assertAlmostEqual(
                     imp.fallback_share({"group": grp, "collision": "hulls", "triangles": 50000}), cap / 50000)
                 self.assertEqual(imp.fallback_share({"group": grp, "collision": "hulls", "triangles": cap // 2}), 1.0)
+        for name in ("SM_GrandTeahouse_Interior", "SM_BlackMarketDen_Shell", "SM_SignalTower_Shell"):
+            with self.subTest(landmark_walkable=name):
+                self.assertAlmostEqual(
+                    imp.fallback_share({"group": "Landmarks", "name": name,
+                                        "collision": "hulls", "triangles": 160000}), 24000 / 160000)
         self.assertAlmostEqual(
-            imp.fallback_share({"group": "Landmarks", "name": "SM_GrandTeahouse_Interior",
-                                "collision": "hulls", "triangles": 160000}), 0.125)
+            imp.fallback_share({"group": "Landmarks", "name": "SM_GrandTeahouse_Fixtures",
+                                "collision": "hulls", "triangles": 40000}), 12000 / 40000)
         self.assertEqual(imp.fallback_share({"group": "Houses", "collision": "hulls", "triangles": 0}), 1.0)
         self.assertEqual(imp.fallback_share({"group": "Houses", "collision": "hulls", "triangles": -10}), 1.0)
 

@@ -2038,7 +2038,7 @@ bool ShouldResetWallAnchorAfterStepOp(const FString& Op)
 	    TEXT("wait_ready"),           TEXT("audit_materials"),      TEXT("sample_telemetry"),
 	    TEXT("perf_window_begin"),    TEXT("begin_perf_window"),    TEXT("perf_window_end"),
 	    TEXT("end_perf_window"),      TEXT("reset_soak_baseline"),  TEXT("measure_air"),
-	    TEXT("wait_frames"),
+	    TEXT("wait_frames"),          TEXT("exec_console"),
 	};
 	for (const TCHAR* StallOp : StallOps)
 	{
@@ -5378,7 +5378,8 @@ bool UMurimPlaytestHookSubsystem::HandleExecConsoleStep(const FMurimPlaytestStep
 	UWorld* World = GetWorld();
 	if (!GEngine || !World)
 	{
-		return false;
+		RecordAssertionResult(Step.Op, false, TEXT("engine or world unavailable"));
+		return true;
 	}
 	// Exact, case-sensitive allow-list; every command is a literal so script input never reaches the console.
 	bool bRan = false;
@@ -5398,10 +5399,10 @@ bool UMurimPlaytestHookSubsystem::HandleExecConsoleStep(const FMurimPlaytestStep
 	{
 		UE_LOG(LogMurimGame, Warning, TEXT("exec_console rejected a command outside the diagnostic allow-list."));
 		RecordAssertionResult(Step.Op, false, TEXT("command not allow-listed"));
-		return false;
+		return true;
 	}
 	RecordAssertionResult(Step.Op + TEXT(" ") + Step.Target, bRan, bRan ? TEXT("ok") : TEXT("console command failed"));
-	return bRan;
+	return true;
 }
 
 bool UMurimPlaytestHookSubsystem::DispatchDiagnosticStep(const FMurimPlaytestStep& Step)

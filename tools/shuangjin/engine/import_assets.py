@@ -27,7 +27,7 @@ COLLISION_TRIANGLES_QUAY = 6000  # quay aprons and boat slips with stone joints
 COLLISION_TRIANGLES_CLIFF = 3000  # non-walkable cliff faces need far fewer complex triangles
 HULL_FALLBACK_TRIANGLES = {
     "Houses": 8000,
-    "Landmarks": 4000,
+    "Landmarks": 12000,
     "Rocks": 3000,
     "Streets": 10000,
     "Quays": 6000,
@@ -37,7 +37,7 @@ HULL_FALLBACK_TRIANGLES = {
     "Street": 2000,
     "Plants": 2000,
 }
-HULL_FALLBACK_LANDMARK_INTERIOR = 20000  # walkable indoor stair flights inside large landmarks (e.g. Grand Teahouse)
+HULL_FALLBACK_LANDMARK_WALKABLE = 24000  # walkable indoor and shell stair flights on landmarks (check_stairs.py)
 HULL_FALLBACK_DEFAULT = 2000
 BATCH_MESHES, BATCH_TRIANGLES = 48, 3_000_000
 LEAFY = ("Leaf_", "Grass_", "Reed")
@@ -152,8 +152,8 @@ def fallback_share(row):
             cap = COLLISION_TRIANGLES
         return min(1.0, cap / triangles)
     if row["collision"] == "hulls":
-        if row["group"] == "Landmarks" and row.get("name", "").endswith("_Interior"):
-            cap = HULL_FALLBACK_LANDMARK_INTERIOR
+        if row["group"] == "Landmarks" and row.get("name", "").endswith(("_Interior", "_Shell")):
+            cap = HULL_FALLBACK_LANDMARK_WALKABLE
         else:
             cap = HULL_FALLBACK_TRIANGLES.get(row["group"], HULL_FALLBACK_DEFAULT)
         return min(1.0, cap / triangles)

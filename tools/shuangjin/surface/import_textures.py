@@ -13,7 +13,8 @@ from tools.shuangjin.common.frame import STAGE  # noqa: E402
 from tools.shuangjin.surface.slots import EXTRA_SETS, NO_TEXTURE, SHARED, SLOTS  # noqa: E402
 
 DEST = "/Game/Shuangjin/Textures"
-REVISION = "5"
+REVISION = "4"
+OVERRIDE_REVISION = "5"  # applies only to CAP_1K / NO_ALPHA_DIFFUSE textures so untouched tiles keep v4 keys
 EAL = ue.EditorAssetLibrary
 # Broad tiled walls, roofs, and natural ground cap at 1K; hero pavers, steps, dark/worn timber, and foliage stay 2K.
 CAP_1K = frozenset({
@@ -21,6 +22,11 @@ CAP_1K = frozenset({
     "Gravel", "Rock_Cliff", "Tile_Roof", "Rubble_Wall", "Stone_Rubble", "Stone_Ashlar",
 })
 NO_ALPHA_DIFFUSE = frozenset({"T_Paper_Lantern_D", "T_Paper_Lantern_Red_D", "T_Paper_Plain_D"})
+
+
+def texture_revision(name):
+    slot = name.removeprefix("T_").rsplit("_", 1)[0] if name.startswith("T_") else ""
+    return OVERRIDE_REVISION if (slot in CAP_1K or name in NO_ALPHA_DIFFUSE) else REVISION
 
 
 def wanted():
@@ -62,7 +68,7 @@ def main():
         src = STAGE / "Textures" / f"{name}.png"
         if not src.is_file():
             raise RuntimeError(f"Missing staged texture {src.name}. Run surface/build_textures.py")
-        key = REVISION + kind + hashlib.sha1(src.read_bytes()).hexdigest()
+        key = texture_revision(name) + kind + hashlib.sha1(src.read_bytes()).hexdigest()
         path = f"{DEST}/{name}"
         old = EAL.load_asset(path) if EAL.does_asset_exist(path) else None
         if old and EAL.get_metadata_tag(old, "SJSource") == key:
