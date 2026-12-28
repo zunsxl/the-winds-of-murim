@@ -16,6 +16,8 @@ Under [DEC-167](decisions.md#visual-production-contract), each zone must communi
 
 Compare working hours with closing and a weather change. A folded awning, inverted stool or secured load can explain a pause in trade. Preserve the public way and show which surfaces stayed dry. Test the task without captions. Reserve the route and capacity in Stage A, show material and occupation evidence in B and verify the available behavior in packaged play in C. Record later systems as dependencies.
 
+**Target baseline vs. current baseline.** This contract defines the **target baseline** for surveyed district craft, occupation and ordinary routes under [DEC-133](decisions.md#city--region-expansion-governance-standing) and [DEC-167](decisions.md#visual-production-contract). **No district has locked a current craft benchmark yet**: [district exceptions](reviews/district-exceptions.json) records zero street receipts (`streetReceipts`), three exceptions ineligible for benchmark status and seven open findings. Previously verified routes remain protected non-regression controls. They are not a current craft benchmark unless independent district acceptance and [PROC-004](decisions.md#standing-rules) promote one. See [Target and current baselines](decisions.md#target-and-current-baselines).
+
 ## From survey to occupation
 
 Use a fresh schema 3 district template and its separate schema 1 design file. For a street study, keep the survey's entire `streetSlice.lotIds` and `cellIds`. Choose a normal open or conditional modular building for `streetSlice.mundaneInteriorLotId`. The street owner must walk the transition in both directions. For a full district, identify each ordinary room by its existing lot and camera IDs in the dossier.

@@ -1,8 +1,8 @@
 # Character model minimum
 
-**[ART-RULE-005](decisions.md#art-sourcing-rules) · Raised floor added, 27 December 2026** · [Target](#target) · [Raised floor](#raised-floor) · [Reference cast](#reference-cast) · [Known limits](#known-limits-of-the-reference) · [Matched views](#matched-views) · [Technical checks](#technical-checks) · [Review record](#review-record)
+**[ART-RULE-005](decisions.md#art-sourcing-rules) · Current baseline (non-regression floor, raised 27 December 2026) and PBZ target baseline** · [Target and current baselines](decisions.md#target-and-current-baselines) · [Target](#target) · [Raised floor](#raised-floor) · [Reference cast](#reference-cast) · [Known limits](#known-limits-of-the-reference) · [Matched views](#matched-views) · [Technical checks](#technical-checks) · [Review record](#review-record)
 
-Every new or revised production character must equal or exceed the repaired Shuangjin cast **in every applicable check**. This includes passers-by, modular combinations, outfit changes, replacements and imported or generated work. A strong costume cannot compensate for a blurry face. One failed character holds back that character and any variants that share the defect.
+Every new or revised production character must equal or exceed our **current baseline** — the repaired Shuangjin cast plus the 27 December 2026 raised floor — **in every applicable check**, while playable, principal and featured characters are also judged against the *Phantom Blade Zero* **target baseline**. This includes passers-by, modular combinations, outfit changes, replacements and imported or generated work. A strong costume cannot compensate for a blurry face. One failed character holds back that character and any variants that share the defect.
 
 | Who appears on screen | Minimum comparison |
 |---|---|
@@ -12,20 +12,27 @@ Every new or revised production character must equal or exceed the repaired Shua
 
 Choose the references **before modelling**. Record the role, region, nearest view, scale, task, distinguishing features, approved outfit, equipment and what must stay unchanged. Follow the [world art direction](art-direction.md#8-people-characters-and-faction-identity) and the approved character sheets. Every human character follows [Dark wuxia](decisions.md#character-direction). Its [guide](https://github.com/zunsxl/the-winds-of-murim/blob/3b73d89705aaa33d9f0a34950485f44aa6dd7b6f/docs/character-art.md#character-brief) has a worked costume and performance brief. A greybox, concept or raw generation cannot pass as a finished model.
 
+**Two baselines** ([Target and current baselines](decisions.md#target-and-current-baselines)):
+
+| Baseline | Standard | Role in review |
+|---|---|---|
+| **Target baseline** ([Target](#target)) | Released *Phantom Blade Zero* (PBZ) | What we aim to reach. Fails Stage B for playable, principal and featured characters when two of three independent reviewers mark a feature `well behind`; recorded without failing for passers-by. |
+| **Current baseline — non-regression floor** ([Reference cast](#reference-cast) + [Raised floor](#raised-floor)) | Pinned `98285c04b` reference cast (24 residents + Hua Yan) **plus** the 27 December 2026 raised floor proved by the 9 accepted second-pass residents | The state of our current models that no new or revised model may fall below. The second pass (`ShuangjinR2`) does **not** replace the pinned cast, has no independent review or Unreal test, and retains unwaived owner exceptions. |
+
 ## Target
 
-The reference cast is the floor. For playable, principal and featured characters the target is the released *Phantom Blade Zero* (PBZ).
+The **current baseline** ([Reference cast](#reference-cast) and [Raised floor](#raised-floor)) is the non-regression floor. For playable, principal and featured characters, the **target baseline** is the released *Phantom Blade Zero* (PBZ).
 
 1. **Use the listed frames.** The [character baseline](character-baseline.md#target-frames) covers faces, hair, layered dress and hands. Every frame has a link, date, file hash and label: gameplay, in-engine cinematic, photo mode or marketing render. Keep the images out of the repository.
 2. **Compare like with like.** Set gameplay beside gameplay and a cinematic beside a cinematic. Place the candidate's Unreal frame next to the nearest listed frame, with the heads at the same height in pixels.
 3. **Take three readings.** Three reviewers who did not make the character each mark face, hair, dress and hands **level**, **behind** or **well behind**. Mark movement too once a clip is listed. Here it means how the body, cloth and hair look in motion. How the hero should feel to control stays with the open [movement decisions](movement-baseline.md#decisions-for-the-owner).
 4. **Apply the result.** A playable, principal or featured character fails Stage B when two reviewers mark the same feature well behind. For everyone else, record the gap without failing the model.
 
-Compare finish and response to light. Never copy a face, garment, emblem or pose ([ART-RULE-003](decisions.md#art-sourcing-rules)). Passing here does not replace any check against the reference cast.
+Compare finish and response to light. Never copy a face, garment, emblem or pose ([ART-RULE-003](decisions.md#art-sourcing-rules)). Passing here does not replace any check against the current baseline (the reference cast and raised floor).
 
 ## Raised floor
 
-On 27 December 2026 the owner asked for the finished models of the [second pass](../ArtSource/Characters/ShuangjinR2/README.md) to be examined and the bar to be raised with them. Nine residents show the results below, so **every new or revised human character must now show them too**, in addition to matching the reference cast. The [baseline](character-baseline.md#what-the-nine-prove) has the evidence and the [next bar](character-baseline.md#the-next-bar).
+This section is the second layer of the **current baseline** (non-regression floor). On 27 December 2026 the owner asked for the finished models of the [second pass](../ArtSource/Characters/ShuangjinR2/README.md) to be examined and the bar to be raised with them. Nine residents show the results below, so **every new or revised human character must now show them too**, in addition to matching the pinned reference cast. The [character baseline](character-baseline.md#what-the-nine-prove) holds the evidence and the [next bar](character-baseline.md#the-next-bar).
 
 | Feature | Required result |
 |---|---|
@@ -40,11 +47,11 @@ On 27 December 2026 the owner asked for the finished models of the [second pass]
 | Reduced models | Against full detail the outline moves at most 3 mm in LOD1 and 7.2 mm in LOD2. No tool, plate or fold turns inside out. |
 | Close look | Before acceptance, inspect the [views that numbers miss](character-baseline.md#what-numbers-miss) at 500 pixels or more. One visible fault from that list fails the model, whatever the measurements say. |
 
-The second pass does **not** replace the pinned reference: it has not been reviewed independently or tested in Unreal. Its open exceptions stay exceptions. The limits for hair roots, joints, stretch and sole contact are unchanged until the owner decides.
+The second pass does **not** replace the pinned reference cast of the current baseline: it has not been reviewed independently or tested in Unreal. Its open exceptions stay exceptions. The limits for hair roots, joints, stretch and sole contact are unchanged until the owner decides.
 
 ## Reference cast
 
-Use the **24 repaired residents and the repaired unarmed study of Hua Yan** from [revision 98285c04b](https://github.com/zunsxl/the-winds-of-murim/tree/98285c04b84818d5a5ff480066d90a1bd2227069/ArtSource/Characters/Shuangjin). Fetch the Git LFS files and open the [offline gallery](../ArtSource/Characters/Shuangjin/index.html). Use **F** for face, **H** for hair, **1** for native size and **0** to fit. **V** shows earlier work for diagnosis. Only the finished views set the minimum. Exclude discarded heads, raw generations, earlier passes and the original Peach Vale comparison.
+This pinned cast is the comparison foundation of the **current baseline** (non-regression floor). Use the **24 repaired residents and the repaired unarmed study of Hua Yan** from [revision 98285c04b](https://github.com/zunsxl/the-winds-of-murim/tree/98285c04b84818d5a5ff480066d90a1bd2227069/ArtSource/Characters/Shuangjin). Fetch the Git LFS files and open the [offline gallery](../ArtSource/Characters/Shuangjin/index.html). Use **F** for face, **H** for hair, **1** for native size and **0** to fit. **V** shows earlier work for diagnosis. Only the finished views set the minimum. Exclude discarded heads, raw generations, earlier passes and the original Peach Vale comparison.
 
 On 26 December 2026 the owner replaced the first reference, [revision fbe9bc502](https://github.com/zunsxl/the-winds-of-murim/tree/fbe9bc502aca2f97ac5b562fb15e21b6d02caa76/ArtSource/Characters/Shuangjin), with this set. The repair corrected the rigging, hair, ornaments, eyes and stained surfaces. Keep the first set as history. It no longer sets the minimum. The owner made this change directly, without the separate Designer and Art Reviewer verdicts described under [Production review](#production-review).
 
@@ -123,7 +130,7 @@ For the **Shuangjin resident pipeline**, retain the measured checks below. Use t
 
 ## Production review
 
-A model comparison establishes **model quality only**. The Shuangjin studies were inspected in a separate Unreal project. Their stills and sampled poses do not certify retargeted gameplay, cloth simulation, facial animation, lip sync or a packaged build.
+A model comparison establishes **model quality only** against the current and target baselines. The Shuangjin studies were inspected in a separate Unreal project. Their stills and sampled poses do not certify retargeted gameplay, cloth simulation, facial animation, lip sync or a packaged build.
 
 In the paired specs, name the nearest player view, task, protected views and dependencies. Follow the [staged visual checks](visual-fidelity.md#required-visual-checks) on Epic 2560 × 1440 for visual sign-off and Low 1920 × 1080 for completeness.
 
@@ -131,7 +138,7 @@ In the paired specs, name the nearest player view, task, protected views and dep
 2. **B · Surface.** Turn in dry daylight, rain, shade and night. Cross a bright opening into shelter and back. Check pale and dark clothing, exposed and protected folds, moving highlights, eye response and hair edges.
 3. **C · Play.** In the packaged game repeat the applicable views with the real HUD and shoulder camera at 2 m and 6 m behind the player. Record the actual subject distance for NPCs. Walk past, turn, stop, perform the task and return. For combat, include a planted exchange, deflection, evade and recovery with effects reduced and restored. Reject clipping, foot slide, disappearing grips or unreadable attack cues.
 
-Apply [PROC-004](decisions.md#standing-rules) before integration or baseline promotion. The Designer and independent read-only Art Reviewer each compare every required capture with the current guides, approved boards and [both lighting references](art-direction.md#2-visual-thesis). Withhold the Designer's verdict until the reviewer records an independent reading. Retain both verdicts and the automated review. Route failures to their owners and repeat the affected checks and protected views. Record both post-repair reviews. Keep existing packaged baselines and open findings intact.
+Apply [PROC-004](decisions.md#standing-rules) before integration or **current-baseline promotion**. The Designer and independent read-only Art Reviewer each compare every required capture with the current guides, approved boards and [both target lighting references](art-direction.md#2-visual-thesis). Withhold the Designer's verdict until the reviewer records an independent reading. Retain both verdicts and the automated review. Route failures to their owners and repeat the affected checks and protected views. Record both post-repair reviews. Keep existing packaged current baselines and open findings intact.
 
 ## Review record
 

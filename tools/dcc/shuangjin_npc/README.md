@@ -1,6 +1,6 @@
 # Shuangjin character tools
 
-Use the [character model minimum](../../../docs/character-model-standard.md) for new work. These tools verify the fixed Shuangjin reference cast. Keep candidates, comparison renders and reports separate from the reference files.
+Use the [character model minimum](../../../docs/character-model-standard.md) for new work ([target and current baselines](../../../docs/decisions.md#target-and-current-baselines)). These tools verify the **pinned current baseline** — the fixed Shuangjin reference cast at `98285c04b`, part of the non-regression floor, distinct from the *Phantom Blade Zero* [target baseline](../../../docs/character-model-standard.md#target). Keep candidates, comparison renders and reports separate from the pinned reference files.
 
 [Gallery](../../../ArtSource/Characters/Shuangjin/index.html) · [Art notes](../../../ArtSource/Characters/Shuangjin/README.md) · [Staged models](../../../Staging/Characters/Shuangjin/)
 

@@ -1,14 +1,24 @@
 # Flight baseline
 
-**How a martial artist leaves the ground** · 26 December 2026 · Proposed, awaiting owner approval · [Look and feel](flight-feel.md), approved in [DEC-170](decisions.md#flight-feel) · [Movement baseline](movement-baseline.md) · [Camera baseline](camera-baseline.md) · [Options](#the-options) · [Starting values](#starting-values-for-murim) · [Checks](#checks) · [Decisions needed](#decisions-for-the-owner) · [Evidence](#evidence-and-limits)
+**Target baseline** · How a martial artist leaves the ground · 26 December 2026 · Proposed, awaiting owner approval on all seven decisions; [look and feel](flight-feel.md) direction approved separately in [DEC-170](decisions.md#flight-feel) · [Target and current baselines](decisions.md#target-and-current-baselines) · [Current baseline](#current-baseline) · [Movement baseline](movement-baseline.md) · [Camera baseline](camera-baseline.md) · [Options](#the-options) · [Starting values](#starting-values-for-murim) · [Checks](#checks) · [Decisions needed](#decisions-for-the-owner) · [Evidence](#evidence-and-limits)
 
-Use this file to brief everything the hero does in the air: *qinggong* for v0.4.0, then cultivation and sword flight for P2-2 and the crossing to the [Radiant Celestial Courts](art-direction.md#garden-of-immortals) for P2-5. It compares the ways other games let a character fly, recommends one set for Murim and gives a first set of values to try. For how it should look on screen and feel under the hand, start with [flight look and feel](flight-feel.md) and its [playable sketch](references/flight-feel/index.html).
+Use this file as the **target baseline** for everything the hero does in the air: *qinggong* for v0.4.0, then cultivation and sword flight for P2-2 and the crossing to the [Radiant Celestial Courts](art-direction.md#garden-of-immortals) for P2-5. It compares the ways other games let a character fly, recommends a three-stage target design for Murim and gives a first set of values to try. For how it should look on screen and feel under the hand, start with [flight look and feel](flight-feel.md) and its [playable sketch](references/flight-feel/index.html). Follow [Target and current baselines](decisions.md#target-and-current-baselines) to keep proposed targets separate from what exists in the build today.
 
 **Earn the sky in three stages.** Start with **light step**: a leap, two steps on empty air and a short glide. Cultivation adds **wind riding**, a long glide that trades height for speed. High realms add **sword flight**, which holds its height and climbs. Each stage keeps the one before it, so running out of the higher skill always leaves the lower one underfoot.
 
 **The air step matters more than the glide.** In our survey of Shuangjin, a leap alone leaves the 213 roofs in 167 separate groups. Two air steps and a short glide join 165 of them into one route that works in both directions. A longer glide without the steps barely helps.
 
 **What binds.** The [vision](vision.md#2-travel-and-cultivation) has the hero begin on foot, learn *qinggong*, then open higher routes with sword flight. The [roadmap](scope.md) puts them at v0.4.0 and P2-2. [Art direction](art-direction.md#9-three-stage-cultivation-language) allows wind streaks, dust and ripples at the grounded stage, and no continuous glow. The camera stays [2–6 m](art-direction.md#4-camera-and-visual-hierarchy) behind the hero. The numbers below are trials under [DEC-167](decisions.md#visual-production-contract). Each becomes a requirement only when a [paired version spec](decisions.md#standing-rules) adopts it.
+
+## Current baseline
+
+**No in-engine flight or *qinggong* current baseline exists yet.** `Source/` and `Content/Data/` contain no flight model, *qinggong* moves or `FlightConfig.json`. Free-hover flight in `AMurimGhostCamera` (`F9`) is a development inspection tool and is excluded as a hero flight baseline (see [the options](#the-options)).
+
+What exists today as foundation and offline reference:
+
+- **v0.3.0 on-foot and shoulder-camera current baseline:** `1.68 m` Hua Yan (`5.9 m/s` sprint, `0.55 m` ground jump) and the `75°` / `3.5–4.0 m` / `≤6 m` shoulder camera in `L_ShuangjinCrossings` (editor-verified, unpacked, trial status; see [movement current baseline](movement-baseline.md#current-baseline) and [camera current baseline](camera-baseline.md#current-baseline)).
+- **Offline Shuangjin roof-reach survey:** [roof_reach.py](../tools/shuangjin/survey/roof_reach.py), verified by [test_roof_reach.py](../tools/shuangjin/survey/test_roof_reach.py) against staged v0.2.21 roof geometry.
+- **Offline browser feel sketch:** [docs/references/flight-feel/index.html](references/flight-feel/index.html), driving a box figure over surveyed Shuangjin roofs with no playtest on record (feel prototype only, not an in-engine floor).
 
 ## The options
 
@@ -173,7 +183,7 @@ The [camera baseline](camera-baseline.md) applies in the air, with these additio
 
 One press of Space needs no delay to tell a tap from a hold. It fires the step at once, and the glide opens if the key is still down when the step ends. With both steps spent, holding Space opens the glide straight away. Offer a toggle for players who cannot hold a key. The reasons for steering with the mouse are in [look and feel](flight-feel.md#controls).
 
-Sword flight matches the inspection camera on WASD, Space, C and Shift, so the team already knows it. Q is unused today. Alt toggles walking on the ground and has no other job in the air. PBZ-style guard on the right mouse button stays free for combat.
+Sword flight matches the inspection camera on WASD, Space, C and Shift, so the team already knows it. In v0.3.0, `IMC_Hero` now binds **Q** to swap shoulder, so sword-flight summon (`P2-2`) will need a key resolution when scoped. Alt toggles walking on the ground and has no other job in the air. PBZ-style guard on the right mouse button stays free for combat.
 
 ## Building it
 
@@ -192,7 +202,7 @@ Sword flight matches the inspection camera on WASD, Space, C and Shift, so the t
 
 ## Checks
 
-Run each one scripted under [PROC-002](decisions.md#standing-rules) and give it a test ID in the version spec. Log position, velocity, stage, steps left, qi, wind and input on every frame. Test at fixed steps of 1/30, 1/60 and 1/120 s.
+Verify each check with automated unit and integration tests under [PROC-002](decisions.md#standing-rules) once implemented, and give each a test ID in the version spec; [DEC-171](decisions.md#automated-playtests-retired) retired automated packaged playtests as PR and release gates, while [nightly verification](decisions.md#nightly-verification) runs live-game checks on its own schedule. Log position, velocity, stage, steps left, qi, wind and input on every frame. Test at fixed steps of 1/30, 1/60 and 1/120 s.
 
 | Check | Pass when |
 |---|---|

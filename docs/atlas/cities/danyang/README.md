@@ -12,7 +12,7 @@ A roof rises three times on the way into the capital. At the quay it floats over
 
 [Open the measured plan](../../index.html#DY) · [West remount road](../../index.html#journey/DY/MB/land) · [Hall drawing](hearing.svg) · [Field guide](../../README.md) · [Art direction](../../../art-direction.md)
 
-**Design proposal.** Enclose the inland capital between two arms of the river. Place a public hearing court inside a second, lower wall. Keep a route around the hearing at every stage. The drawing extends from E−94 S−90 across 1,080 × 952 m, including the packet pier, river crossing, fields and approaches. Heights refer to the lower river pool at +0 m.
+**Target design proposal · unbuilt; no in-engine current baseline exists yet** ([Target and current baselines](../../../decisions.md#target-and-current-baselines)). Enclose the inland capital between two arms of the river. Place a public hearing court inside a second, lower wall. Keep a route around the hearing at every stage. The drawing extends from E−94 S−90 across 1,080 × 952 m, including the packet pier, river crossing, fields and approaches. Heights refer to the lower river pool at +0 m.
 
 ![The south elevation of the Hall of Common Hearing. The central speaking strip runs between two halves of the bench, under the middle pair of bays.](hearing.svg)
 
