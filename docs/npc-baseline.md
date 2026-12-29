@@ -10,7 +10,7 @@ Use this file as the **target baseline** for how human characters other than the
 
 **What binds.** Nothing here yet. The owner gave the answers below on 28 December 2026 and asked for them to be written up as a proposal. These already apply and win over this file: the [vision](vision.md), [Dark wuxia](decisions.md#character-direction) for every human character ([DEC-169](decisions.md#character-direction)), the [art guide on people](art-direction.md#8-people-characters-and-faction-identity), the [character model minimum](character-model-standard.md) and the [city life contract](city-life-contract.md). Numbers are trials, as under [DEC-167](decisions.md#visual-production-contract). They become requirements only when a [paired version spec](decisions.md#standing-rules) adopts them. The order of v0.4.0 and v0.5.0 is settled separately in [DEC-175](decisions.md#roadmap-order).
 
-**Out of scope.** Animals, the [sea demons](decisions.md#the-vermillion-deep) and the hero.
+**Out of scope.** Story characters and rivals, which the owner is not adding, animals, the [sea demons](decisions.md#the-vermillion-deep) and the hero.
 
 ## Current baseline
 
@@ -31,7 +31,7 @@ Use this file as the **target baseline** for how human characters other than the
 | What drives a person? | A daily routine that can be interrupted and picked up again |
 | How do they see a martial artist? | With wary respect |
 | What do they remember? | What they saw. Word then spreads from person to person |
-| Can they be harmed? | "I'm thinking that residents can be hurt, never killed. While visitors who are one-off can be killed." For fighters the owner then chose one rule for everyone: whoever lives in Yunchuan is beaten and not killed, constables and students included. Bandits, bounty hunters and hired blades arrive as visitors, so they can die. Story rivals follow their story |
+| Can they be harmed? | "I'm thinking that residents can be hurt, never killed. While visitors who are one-off can be killed." For fighters the owner then chose one rule for everyone: whoever lives in Yunchuan is beaten and not killed, constables and students included. Bandits, bounty hunters and hired blades arrive as visitors, so they can die |
 | Are there children? | Adults only for now |
 | How do they speak? | By gesture and bearing. Short written lines arrive in v0.7.0 |
 | Which games set the bar? | *Kingdom Come: Deliverance II* for daily life and witnesses, *Red Dead Redemption 2* for noticing and reacting |
@@ -181,13 +181,13 @@ Within a kind, people still differ. Give each resident one habit of their own.
 
 - **Seen.** A witness needs a clear line of sight, enough light and to be near enough to know her. People know her by sight, and nothing is planned that would hide her. Until v0.7.0 this is the only way to know anything about her.
 - **Heard, from v0.7.0.** Word spreads along ties: the household the same evening, the workplace the next morning, the district within a day, the city within three. A person keeps who told them and is less sure than a witness. The story weakens as it goes.
-- **Visitors take the story home, from v0.7.0.** That is how a rival on a distant road can already have heard of her.
+- **Visitors take the story home, from v0.7.0.** That is how a stranger on a distant road can already have heard of her.
 
 ## Harm and the law
 
 **Fighting back, from v0.6.0.** A formal duel draws a ring of onlookers at a safe distance. An ambush, or a blade drawn in a market, scatters them. Fellow students step in for their own, and someone runs for a constable.
 
-**Residents are hurt, never killed.** This covers constables, students and everyone else with a settled life here. The one exception is a story rival, whose fate follows their story. A beaten resident goes down, is helped away and stays off work for about two game days. Someone from the household or workshop covers, or the shop stays shut. The grudge outlasts the injury. No weapon, fall, fire or stray blow may kill any other resident.
+**Residents are hurt, never killed.** This covers constables, students and everyone else with a settled life here. A beaten resident goes down, is helped away and stays off work for about two game days. Someone from the household or workshop covers, or the shop stays shut. The grudge outlasts the injury. No weapon, fall, fire or stray blow may kill a resident.
 
 **Visitors can die.** Bandits, bounty hunters and hired blades arrive as visitors. The body stays until someone finds it, and then it is carried away. From v0.7.0 constables ask questions, news reaches the visitor's home, and a relative or fellow disciple may arrive some days later looking for the hero.
 
@@ -295,10 +295,10 @@ Mark these **DEFERRED** in earlier specs and name what they wait for.
 | Heads and paths | People look up at a roof-runner and clear a path for a horse. Visitors arrive on hulls that move | v0.5.0 | *Qinggong*, mounts, boats |
 | Danger comes first | A fight or a drawn blade overrides everything else a person is doing | v0.6.0 | Combat |
 | Bystanders | A formal duel gathers a ring, an ambush scatters the street, and each kind acts as its table row says | v0.6.0 | Combat |
-| Residents survive | Across thousands of random fights, falls and hazards, no resident dies, story rivals aside | v0.6.0 | Combat |
+| Residents survive | Across thousands of random fights, falls and hazards, no resident dies | v0.6.0 | Combat |
 | Hurt and healing | A beaten resident is away from work for two days, someone covers or the shop stays shut, and the grudge remains afterwards | v0.6.0 | Combat |
 | A body is found | A dead visitor stays until someone finds the body and is then carried away | v0.6.0 | Combat |
-| Grave matters last | A resident still remembers a grave deed after several seasons, played or skipped. From v0.7.0 only making amends ends it | v0.6.0 | Combat, then [decision 6](#decisions-for-the-owner) |
+| Grave matters last | A resident still remembers a grave deed after several seasons, played or skipped. From v0.7.0 only making amends ends it | v0.6.0 | Combat, then [decision 5](#decisions-for-the-owner) |
 | Word travels | News passes only between people who meet, crosses a district in a day and the city in three, and leaves the hearer less sure than the witness | v0.7.0 | Reputation |
 | No mind reading | Across thousands of random deeds, no constable or faction acts without a witness or a trace | v0.7.0 | Law |
 
@@ -319,13 +319,12 @@ The product rules above leave these to the Software Architect.
 
 1. **Approve this framework as a standing decision?** Until then nothing here binds.
 2. **Who exactly cannot be killed?** Two of your answers pull apart. You said one-off visitors can be killed. You also chose a rule that protects anyone who lives in Yunchuan, and Yunchuan is the whole human continent. Taken literally, nearly every visitor would be safe, and no relative would ever come looking for the hero. Recommended: protect everyone with a resident's record, and give a record to any visitor who is meant to come back. A one-off stranger can be killed, even with family somewhere in Yunchuan. The alternative protects every traveller known to live in Yunchuan, so that only bandits, bounty hunters and hired blades can die.
-3. **Who still gets a face of their own?** With 24 faces, a rival could look like the water carrier. Recommended: story rivals and anyone else with a story of their own get a new model in the version that introduces them. Everybody else shares the 24.
-4. **Which set of the 24 carries v0.4.0?** The pinned set cannot blink and is harder to recolour. Recommended: the second pass, after a test in the game under the city's own lighting, an independent review and your decision on its [open exceptions](../ArtSource/Characters/ShuangjinR2/README.md#not-approved-yet).
-5. **Does the acting-clip rule cover passers-by?** The [character standard](character-model-standard.md#matched-views) asks for a full acting clip from anyone who speaks, fights in close-up or is framed nearer than 2 m. In a small room the camera can come that close to anybody. You asked for full expressions only on those who speak. Recommended: keep the rule for speakers and for deliberate close-ups, fights included, and ask everyone else only to blink and look. Jaw, teeth and tongue stay required on every model by the raised floor.
-6. **What counts as making amends?** Recommended: decide in the v0.7.0 spec, with a deed for the person wronged and not only a payment.
-7. **Can good deeds become known too?** Recommended: yes, in the same way and at the same speed.
-8. **When does saving arrive?** Memory means little without it. Recommended: before v0.7.0 at the latest.
-9. **Children, voices, companions and disguise.** Open on purpose. Children would never be harmed if they are ever added. No version plans a disguise.
+3. **Which set of the 24 carries v0.4.0?** The pinned set cannot blink and is harder to recolour. Recommended: the second pass, after a test in the game under the city's own lighting, an independent review and your decision on its [open exceptions](../ArtSource/Characters/ShuangjinR2/README.md#not-approved-yet).
+4. **Does the acting-clip rule cover passers-by?** The [character standard](character-model-standard.md#matched-views) asks for a full acting clip from anyone who speaks, fights in close-up or is framed nearer than 2 m. In a small room the camera can come that close to anybody. You asked for full expressions only on those who speak. Recommended: keep the rule for speakers and for deliberate close-ups, fights included, and ask everyone else only to blink and look. Jaw, teeth and tongue stay required on every model by the raised floor.
+5. **What counts as making amends?** Recommended: decide in the v0.7.0 spec, with a deed for the person wronged and not only a payment.
+6. **Can good deeds become known too?** Recommended: yes, in the same way and at the same speed.
+7. **When does saving arrive?** Memory means little without it. Recommended: before v0.7.0 at the latest.
+8. **Children, voices, companions and disguise.** Open on purpose. Children would never be harmed if they are ever added. No version plans a disguise.
 
 ## Evidence and limits
 
