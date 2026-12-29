@@ -95,7 +95,8 @@ bool ReadJsonUInt64(const FJsonObject& Obj, const TCHAR* Key, uint64& OutValue)
 bool ReadJsonDouble(const FJsonObject& Obj, const TCHAR* Key, double& OutValue)
 {
 	double Raw = 0.0;
-	if (!Obj.TryGetNumberField(Key, Raw) || !FMath::IsFinite(Raw))
+	// TryGetNumberField alone would also take true and numbers in quotes.
+	if (!Obj.HasTypedField<EJson::Number>(Key) || !Obj.TryGetNumberField(Key, Raw) || !FMath::IsFinite(Raw))
 	{
 		return false;
 	}
@@ -462,6 +463,30 @@ bool PopulateHeroCameraConfig(const FJsonObject& Obj, FMurimHeroCameraConfig& C)
 	bOk &= ReadJsonDouble(Obj, TEXT("recenterWaitSec"), C.RecenterWaitSec);
 	bOk &= ReadJsonDouble(Obj, TEXT("recenterDegPerSec"), C.RecenterDegPerSec);
 	bOk &= ReadJsonDouble(Obj, TEXT("shoulderSwapSec"), C.ShoulderSwapSec);
+	return bOk;
+}
+
+bool PopulateCultivationConfig(const FJsonObject& Obj, FMurimCultivationConfig& C)
+{
+	bool bOk = ReadJsonInt32(Obj, TEXT("schemaVersion"), C.SchemaVersion);
+	bOk &= ReadJsonInt32(Obj, TEXT("sessionsPerStage"), C.SessionsPerStage);
+	bOk &= ReadJsonInt32(Obj, TEXT("materialsPerStage"), C.MaterialsPerStage);
+	bOk &= ReadJsonDouble(Obj, TEXT("bloodEssenceCapacity"), C.BloodEssenceCapacity);
+	bOk &= ReadJsonDouble(Obj, TEXT("bloodEssenceGrowthPerRealm"), C.BloodEssenceGrowthPerRealm);
+	bOk &= ReadJsonDouble(Obj, TEXT("essenceCapacity"), C.EssenceCapacity);
+	bOk &= ReadJsonDouble(Obj, TEXT("essenceGrowthPerRealm"), C.EssenceGrowthPerRealm);
+	bOk &= ReadJsonDouble(Obj, TEXT("soulEssenceCapacity"), C.SoulEssenceCapacity);
+	bOk &= ReadJsonDouble(Obj, TEXT("soulEssenceGrowthPerRealm"), C.SoulEssenceGrowthPerRealm);
+	bOk &= ReadJsonDouble(Obj, TEXT("strengthGrowthPerRealm"), C.StrengthGrowthPerRealm);
+	bOk &= ReadJsonDouble(Obj, TEXT("speedGrowthPerRealm"), C.SpeedGrowthPerRealm);
+	bOk &= ReadJsonDouble(Obj, TEXT("durabilityGrowthPerRealm"), C.DurabilityGrowthPerRealm);
+	bOk &= ReadJsonDouble(Obj, TEXT("soulStrengthGrowthPerRealm"), C.SoulStrengthGrowthPerRealm);
+	bOk &= ReadJsonDouble(Obj, TEXT("bloodEssenceLullHours"), C.BloodEssenceLullHours);
+	bOk &= ReadJsonDouble(Obj, TEXT("bloodEssenceRestHours"), C.BloodEssenceRestHours);
+	bOk &= ReadJsonDouble(Obj, TEXT("essenceHours"), C.EssenceHours);
+	bOk &= ReadJsonDouble(Obj, TEXT("soulEssenceHours"), C.SoulEssenceHours);
+	bOk &= ReadJsonDouble(Obj, TEXT("rehabilitationHours"), C.RehabilitationHours);
+	bOk &= ReadJsonDouble(Obj, TEXT("injuredBloodEssenceShare"), C.InjuredBloodEssenceShare);
 	return bOk;
 }
 
@@ -840,6 +865,12 @@ bool UMurimConfigFileLoader::LoadHeroCameraConfig(FMurimHeroCameraConfig& OutCon
 {
 	return LoadValidatedConfig(MurimDataFiles::HeroCamera, OverrideFullPath, OutConfig, PopulateHeroCameraConfig,
 	                           MurimConfigValidator::ValidateHeroCameraConfig);
+}
+
+bool UMurimConfigFileLoader::LoadCultivationConfig(FMurimCultivationConfig& OutConfig, const FString& OverrideFullPath)
+{
+	return LoadValidatedConfig(MurimDataFiles::Cultivation, OverrideFullPath, OutConfig, PopulateCultivationConfig,
+	                           MurimConfigValidator::ValidateCultivationConfig);
 }
 
 bool UMurimConfigFileLoader::LoadShuangjinDistrictsConfig(FMurimDistrictsConfig& OutConfig,

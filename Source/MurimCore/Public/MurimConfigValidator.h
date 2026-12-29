@@ -1,6 +1,7 @@
 #pragma once
 
 #include "MurimCoreTypes.h"
+#include "MurimCultivationTypes.h"
 #include "MurimHeroTypes.h"
 
 /**
@@ -13,6 +14,7 @@ namespace MurimConfigValidator
 	MURIMCORE_API FMurimConfigValidationResult ValidateGhostCameraConfig(FMurimGhostCameraConfig& InOutConfig);
 	MURIMCORE_API FMurimConfigValidationResult ValidateHeroMovementConfig(FMurimHeroMovementConfig& InOutConfig);
 	MURIMCORE_API FMurimConfigValidationResult ValidateHeroCameraConfig(FMurimHeroCameraConfig& InOutConfig);
+	MURIMCORE_API FMurimConfigValidationResult ValidateCultivationConfig(FMurimCultivationConfig& InOutConfig);
 	MURIMCORE_API FMurimConfigValidationResult ValidateClockConfig(FMurimClockConfig& InOutConfig);
 	MURIMCORE_API FMurimConfigValidationResult ValidateWeatherConfig(FMurimWeatherConfig& InOutConfig);
 	MURIMCORE_API FMurimConfigValidationResult ValidateDistrictsConfig(FMurimDistrictsConfig& InOutConfig);

@@ -19,11 +19,11 @@ Each delegate checks the sources independently. Within one continuous session re
 
 Use these terms consistently across guides, specs, reviews and agent briefs. This section clarifies standing usage and changes no existing approval, lock, waiver or pinned reference.
 
-- **Target baseline.** What we want to achieve — the aspirational bar for visual quality, look, feel and behaviour. Examples include *Phantom Blade Zero* under [ART-RULE-001](#art-sourcing-rules) and [ART-RULE-005](#art-sourcing-rules), approved Murim visual directions under [DEC-164](#world-art-direction-and-shuangjin-redesign), [DEC-166](#yunchuan-atlas), [DEC-167](#visual-production-contract), [DEC-168](#the-vermillion-deep) and [DEC-169](#character-direction), the approved flight look-and-feel direction under [DEC-170](#flight-feel) ([flight feel](flight-feel.md)), and the proposed gameplay studies ([movement](movement-baseline.md) and [camera](camera-baseline.md), trialled for `v0.3.0` under [DEC-173](#playable-hero), plus [flight](flight-baseline.md), [NPCs](npc-baseline.md) and [cultivation](cultivation-baseline.md)). A target baseline guides direction and gap tracking; it never implies the current build already achieves it.
+- **Target baseline.** What we want to achieve — the aspirational bar for visual quality, look, feel and behaviour. Examples include *Phantom Blade Zero* under [ART-RULE-001](#art-sourcing-rules) and [ART-RULE-005](#art-sourcing-rules), approved Murim visual directions under [DEC-164](#world-art-direction-and-shuangjin-redesign), [DEC-166](#yunchuan-atlas), [DEC-167](#visual-production-contract), [DEC-168](#the-vermillion-deep) and [DEC-169](#character-direction), the approved flight look-and-feel direction under [DEC-170](#flight-feel) ([flight feel](flight-feel.md)), and the proposed gameplay studies ([movement](movement-baseline.md) and [camera](camera-baseline.md), trialled for `v0.3.0` under [DEC-173](#playable-hero), plus [flight](flight-baseline.md), [NPCs](npc-baseline.md) and [cultivation](cultivation-baseline.md), of which only the three paths are adopted under [DEC-177](#cultivation-paths)). A target baseline guides direction and gap tracking; it never implies the current build already achieves it.
 - **Current baseline.** The verified state of our own models, builds and systems today, used as a **non-regression floor** so future work does not fall below what we already have. Distinguish three states explicitly:
   - *Locked or pinned current baselines:* owner-pinned or formally accepted references, such as the [ART-RULE-005](#art-sourcing-rules) character floor (24 repaired Shuangjin residents and repaired Hua Yan at `98285c04b`, plus the 27 December 2026 [raised floor](character-model-standard.md#raised-floor) with its open caveats) or any world or district build promoted after independent [PROC-004](#standing-rules) acceptance.
   - *Working verified state (not yet packaged or owner-locked):* in-repo builds verified by automated tests or editor reviews while formal packaged acceptance stays open, such as `v0.3.0` on-foot Hua Yan and shoulder camera (`DEC-173` trials, editor-verified, unpacked) and the `L_ShuangjinCrossings` structural build (visual acceptance open).
-  - *No current baseline yet:* unbuilt systems and regions, including `v0.4.0` crowds and routines, `v0.5.0` *qinggong*, `v0.6.0` combat, sword flight, and the 20 destinations outside Shuangjin.
+  - *No current baseline yet:* unbuilt systems and regions, including `v0.4.0` crowds and routines, `v0.5.0` *qinggong*, `v0.6.0` combat, sword flight, and the 20 destinations outside Shuangjin. The [three cultivation paths](#cultivation-paths) are implemented in code, but they have no screen, are unpacked and have no locked current baseline. The rest of cultivation is unbuilt.
   - Where no current baseline is locked, keep the gap explicit. Never promote a target reference, concept study, unreviewed work-in-progress, [nightly verification](#nightly-verification) run (`DEC-174`), or archived build to fill it.
 - **Git and process starting points (separate).** Technical spec `Implementation baseline` commit SHAs (`RA-1`/`RA-2`), pre-dispatch `git status` snapshots and dated research snapshots (such as the `v0.2.20` snapshot in [Where the light falls](proposals/phantom-blade-zero.md)) record a starting point in Git, not a quality bar.
 
@@ -142,6 +142,18 @@ This entry approves no finished model, animation or visual result. It leaves the
 **DEC-175 · 28 December 2026.** The owner moved **crowds and daily routines to v0.4.0**, and ***qinggong*, mounts and boats to v0.5.0**. The two follow strictly one after the other: work on v0.5.0 starts once v0.4.0 has shipped. The [roadmap](scope.md) and the movement, camera and flight baselines use the new numbers. Older specs, reviews and decision records keep the numbers they were written with.
 
 This entry changes the order only. The [NPC baseline](npc-baseline.md) stays a proposal, and no spec, asset or flying move is approved here.
+
+## Cultivation paths
+
+**DEC-177 · 28 December 2026.** The owner directed: "Implement the three independent cultivation paths systems only, each with nine realms and four stages per realm. Reference the cultivation document." The [P2-2 spec](specs/p2-2-cultivation-paths.md) adopts these parts of the [cultivation guide](cultivation-baseline.md):
+
+- **Three independent paths.** Body, Essence and Soul each have their own rank, training, materials, reserve, injury and trials. Any one of them is enough for immortality.
+- **Nine realms, four stages.** Early, Mid, Late and Peak in each realm, with the [realm names the owner selected](cultivation-baseline.md#what-each-breakthrough-changes).
+- **Three gates.** Entering realms 4, 7 and 9 needs Understanding, Embodiment and Domain. The game compares these with the deepest demonstration recorded on that path. How a Dao is found and shown is not part of this.
+
+Every number is a trial, whether the guide gives it or the spec fills a gap, and can change after play. The spec lists the gaps under its [open questions](specs/p2-2-cultivation-paths.md#open-questions).
+
+This entry approves no other part of P2-2 and no version number or release. The [roadmap order](#roadmap-order) stays as it is, although this part is built ahead of its slot. Everything else in the guide stays a proposal, including Daos and their skills, refinement techniques, Phantom Arts, Domains, soul erosion, cultivating NPCs and flight.
 
 ## City & Region Expansion Governance (Standing)
 

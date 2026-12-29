@@ -1,0 +1,135 @@
+# The Winds of Murim · P2-2 Product Specification: Three cultivation paths
+
+**Status:** Draft 1 · in implementation
+
+**Release Tier:** Tier 2: Production
+
+**Version:** None assigned. This is the first part of roadmap slot [P2-2](../scope.md#phase-2--regional-expansion-and-ascent). `VERSION` stays as it is.
+
+**Scope:** The Body, Essence and Soul paths, nine realms each, four stages per realm. Nothing else of P2-2.
+
+**Authority:** [DEC-177](../decisions.md#cultivation-paths) · [Cultivation and the Dao](../cultivation-baseline.md) · [Vision](../vision.md#2-travel-and-cultivation) · [Standing rules](../decisions.md#standing-rules) · [Technical specification](p2-2-cultivation-paths-technical-spec.md)
+
+**Release goal.** A cultivator can climb any one of three separate paths from untrained to immortal, or divide the same effort between them, and every step, failure, recovery and saved game treats the three paths as three.
+
+## Intent and feel
+
+One path is a whole life. A second or third is a second or third life's work, never a discount and never a tax. The player always knows what the next step lacks, commits to a trial on purpose, and loses time and supplies when it fails, never a rank or an insight.
+
+Numbers marked *trial* are starting points in `Content/Data/Cultivation.json` and can change after play. Those that the [cultivation guide](../cultivation-baseline.md) gives are used as given. The [open questions](#open-questions) list the ones it leaves out.
+
+## Features
+
+| ID | Feature | Player-visible outcome |
+|---|---|---|
+| **F-01** | Three paths | Body, Essence and Soul each have their own rank, training, materials, reserve, injury and trial. Nothing done on one changes another. |
+| **F-02** | Nine realms, four stages | Early, Mid, Late and Peak in each realm, 36 stages per path, with the owner's [realm names](../cultivation-baseline.md#what-each-breakthrough-changes). Untrained sits outside the ladder. |
+| **F-03** | Training | Each step takes 10 sessions and 6 measures of that path's materials (*trial*), the same at every stage and on every path. |
+| **F-04** | Breakthroughs | Entering any realm, the first included, takes a trial that the player begins. Entering realms 4, 7 and 9 is a heavenly tribulation. |
+| **F-05** | Gates | Realms 4, 7 and 9 ask for Understanding, Embodiment and Domain, shown on that very path. |
+| **F-06** | Failure and recovery | A failed trial costs the prepared materials. An overstrain also injures that path until it is treated. |
+| **F-07** | Reserves | Blood Essence, Essence and Soul Essence, each spent and recovered on its own. |
+| **F-08** | Attributes | Body stages raise strength, speed and durability. Soul stages raise soul strength. Fatigue lowers the body for a while. |
+| **F-09** | Immortality | Realm 9 on any one path. |
+| **F-10** | Saving | The state of all three paths, a trial under way included, can be saved and resumed without paying or gaining twice. |
+
+## Rules
+
+### Ladder and training
+
+1. A path starts untrained. Its steps are Early 1, Mid 1, Late 1, Peak 1, Early 2 and so on to Peak 9, which is the last.
+2. Every step needs all its sessions and all its materials. They can arrive in any order and any portions. An offer larger than the step needs is used only in part, and one offer never pays for two steps.
+3. Mid, Late and Peak are entered the moment the step is paid. Early of any realm is not. There the paid step waits for the player to begin a trial.
+4. From untrained to Peak 9 one path costs 360 sessions and 216 measures. Equal ranks on two paths cost exactly twice that and on three exactly three times.
+
+### Breakthroughs
+
+5. A trial can begin when the path is untrained or at Peak below realm 9, its step is fully paid, the path is not injured, no trial is under way on it, and the gate of the destination is met. Otherwise it is refused and costs nothing. The preview names each thing that is missing. In realm 9 there is nothing further to preview.
+6. Entering 4, 7 or 9 needs a demonstration on this path at Understanding, Embodiment or Domain, or deeper. Other realms need none. A demonstration keeps its value. A deeper one replaces a shallower one, never the reverse.
+7. Beginning a trial spends the step's materials at once and gives the trial a number. While it runs, the path takes no training.
+8. Success enters Early of the next realm with nothing done towards the step after it. The other paths do not move.
+9. Failure keeps the rank, the insight and the sessions. The materials are gone, so a new attempt costs 6 measures and no sessions.
+10. An overstrain is a failure that also injures the path. No trial can begin on it until it has had 48 hours of rehabilitation (*trial*). The other paths are free. Treatment costs time only, no silver and no materials, and may be interrupted and resumed.
+11. A trial ends once. Its number cannot be used again, and neither can a wrong one.
+
+### Reserves
+
+12. A full reserve at stage index *s*, from 0 at Early 1 to 35 at Peak 9, holds *start × growth^(s/4)*. Essence starts at 100 and doubles every realm, so it holds 200 at Early 2, about 336 at Peak 2 and 6,400 at Early 7. Blood Essence and Soul Essence hold 100 at every stage (*trial*).
+13. Entering Early 1 fills the new reserve. Later steps raise what it can hold and leave the amount in it. An untrained path has no reserve.
+14. Spending takes the whole amount or nothing. No reserve pays for another.
+15. Recovery is a share of the full reserve per hour and depends on what the cultivator does:
+
+| Activity | Blood Essence | Essence | Soul Essence | Injury |
+|---|---|---|---|---|
+| Combat | None | None | None | None |
+| Lull | Full in 1 h (*trial*) | None | None | None |
+| Rest | Full in 15 min (*trial*) | None | None | None |
+| Circulation | As at rest | Full in 8 h (*trial*) | None | None |
+| Seclusion | As at rest | None | A quarter per day, full in 96 h | None |
+| Rehabilitation | As at rest | None | None | Heals the treated path |
+
+16. Dividing the same time into smaller parts gives the same result.
+17. While Body is injured its reserve holds half as much (*trial*), and anything above that is lost at once. It still fills in the same time. While Essence is injured, circulation restores no Essence. A Soul injury has no effect here beyond barring the next trial, because the sensing it disturbs is not built yet.
+
+### Attributes
+
+18. Strength, speed and durability are multiples of an untrained body. After *n* steps on the Body path each is *growth^(n/4)*, with growth per realm of 1.35, 1.04 and 1.35 (*trial*). Soul strength is the same with 1.35 on the Soul path, and does not depend on the reserve.
+19. Fatigue follows the share of Blood Essence left, before rounding. The share is taken of what an uninjured Body would hold, so an injury never lifts fatigue. It multiplies the trained strength, speed and durability once: 100% above a quarter, 90% from a quarter down to above a tenth, 75% from a tenth down to above zero, 60% at zero. Recovery lifts it at the same marks. Someone without Body training has no fatigue.
+
+### Saving
+
+20. A saved state holds rank, work, materials, deepest demonstration, reserve, injury, trial count and any trial under way for each path. Restoring it gives back exactly the same state.
+21. A state that could not have come from play is refused whole and the present one stays. That covers an unknown schema or depth, a rank off the ladder, a negative or non-finite amount, a trial count above one million or too small for the realm and the trials behind it, a realm entered without its demonstration, a trial begun away from a threshold, together with an injury or with materials still in hand, an injury away from a threshold, and any reserve, work or materials where the path cannot have them.
+22. Amounts above what the present numbers allow are lowered to them, so that retuning never costs a rank. A step inside a realm that this leaves fully paid is entered.
+
+## Edge cases
+
+| ID | Situation | Expected behaviour | Check |
+|---|---|---|---|
+| **EC-1** | A trial is ended twice, or with an old number | The second call is refused and nothing changes | T-CORE-34 |
+| **EC-2** | A save is made during a trial and loaded | The same trial is still under way, its materials are spent once and it ends once | T-CORE-39, T-ENG-59 |
+| **EC-3** | More is offered than the step needs | Only the need is used and the rest stays with the player | T-CORE-33 |
+| **EC-4** | Body is injured with a full reserve | The reserve drops to the lowered limit. It is not refilled when the injury heals. | T-CORE-36 |
+| **EC-5** | The world clock is set back by a new session or the title screen | No time is credited for the jump | T-ENG-58 |
+| **EC-6** | The data file is missing, damaged or out of range | The compiled numbers are used whole | T-CORE-40, T-ENG-57 |
+| **EC-7** | A save is missing, damaged or impossible | Loading is refused and the present progress stays | T-ENG-59 |
+
+## Art requirements
+
+No art is needed. This part adds no model, effect, screen, icon or sound.
+
+## Acceptance criteria
+
+| ID | Criterion | Verification |
+|---|---|---|
+| **AC-001** | Each path climbs alone from untrained through all 36 stages while the other two stay untrained. Immortality begins on entering realm 9 on that path. Peak 9 opens no tenth realm (guide case C01). | T-CORE-32 |
+| **AC-002** | On every path, realms 4, 7 and 9 refuse a demonstration one depth short and accept the exact depth and deeper ones. No other realm asks for one, and a demonstration on one path opens no gate on another (C02, C03). | T-CORE-35 |
+| **AC-003** | Ten sessions and six measures advance one path by one step. The same step costs 20 and 12 on two paths and 30 and 18 on three. A paused path neither advances nor changes the price of the others (C11). | T-CORE-33 |
+| **AC-004** | After a failure or an overstrain the rank, insight and sessions are unchanged, the materials are gone once, the other paths are untouched, and after treatment without silver a new attempt can succeed (C06). | T-CORE-34, T-CORE-36 |
+| **AC-005** | With no regeneration all 36 Essence capacities match the curve within one part in a billion. 25 fits 4, 8 and 16 times at Early 1, 2 and 3. 300 is refused at Late 2 and accepted at a full Peak 2. 6,400 is accepted at a full Early 7 and 6,399 refuses 6,400 (C12, C18). | T-CORE-37 |
+| **AC-006** | Every Body stage raises strength, speed and durability, and every Soul stage raises soul strength. The fatigue marks at 50%, 25%, 10% and zero give the stated penalty in both directions, and full recovery gives back the trained values (C13, C23). | T-CORE-38 |
+| **AC-007** | From empty, Blood Essence is full first and Soul Essence last. Soul Essence gains nothing in combat, a lull or rest, 6.25% in six hours of seclusion and everything in four days (C21). | T-CORE-37 |
+| **AC-008** | A state saved at any point and restored continues exactly like one that was never saved. Every kind of impossible state is refused without a change (C06). | T-CORE-39, T-ENG-59 |
+| **AC-009** | In the game, time in play and through Pass Time recovers and heals by the present activity. Menus that pause the clock restore nothing. A new session starts untrained. | T-ENG-58 |
+| **AC-010** | The data file in the build holds the numbers in these rules, and the game uses them. | T-ENG-57 |
+
+## Out of scope
+
+- Daos themselves: discovery, synthesis, comparisons and the cost of breadth. This part only stores the deepest demonstration on each path.
+- Dao skills, refinement techniques, Phantom Arts, Domains, soul erosion, backlash and combat.
+- What a training session, a trial or a healer looks like in the world, and how materials are found or bought.
+- Any screen or key. Development builds have console commands.
+- Applying the body attributes to Hua Yan's movement. Her [v0.3.0](v0.3.0.md) speeds, strides and clips stay as they are.
+- Cultivating NPCs, flight, and return from death.
+- A save menu, a Continue choice and automatic saving. The game has none yet.
+
+## Open questions
+
+The guide gives no number for these. The trial values are in the rules above.
+
+1. **Growth of the body and soul.** 1.35 a realm for strength, durability and soul strength, 1.04 for speed.
+2. **Blood Essence and Soul Essence at higher realms.** Both stay at 100, the only value in the guide's examples.
+3. **Recovery of Blood Essence and Essence.** One hour in a lull, 15 minutes at rest and 8 hours of circulation.
+4. **Treatment.** 48 hours, and half the Blood Essence for a fractured foundation.
+5. **The first realm.** Entering realm 1 takes the same preparation and an ordinary trial, like every other realm.
+6. **World time of a session.** Left to the content that stages sessions.

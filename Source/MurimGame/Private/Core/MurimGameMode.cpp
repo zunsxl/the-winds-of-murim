@@ -4,6 +4,7 @@
 #include "Camera/MurimPlayerController.h"
 #include "Core/MurimConstants.h"
 #include "Core/MurimTimeWeatherSubsystem.h"
+#include "Cultivation/MurimCultivationSubsystem.h"
 #include "Engine/AssetManager.h"
 #include "Engine/Engine.h"
 #include "Engine/GameInstance.h"
@@ -601,6 +602,10 @@ void AMurimGameMode::StartNewSession()
 		if (UMurimTimeWeatherSubsystem* TimeWeather = World->GetSubsystem<UMurimTimeWeatherSubsystem>())
 		{
 			TimeWeather->StartNewSession(ResolveForcedSeedOverride(GetGameInstance()));
+		}
+		if (UMurimCultivationSubsystem* Cultivation = World->GetSubsystem<UMurimCultivationSubsystem>())
+		{
+			Cultivation->StartNewSession();
 		}
 		if (UMurimDoorRegistrySubsystem* DoorRegistry = World->GetSubsystem<UMurimDoorRegistrySubsystem>())
 		{

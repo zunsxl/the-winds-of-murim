@@ -379,6 +379,41 @@ FMurimConfigValidationResult MurimConfigValidator::ValidateHeroCameraConfig(FMur
 	return Result;
 }
 
+FMurimConfigValidationResult MurimConfigValidator::ValidateCultivationConfig(FMurimCultivationConfig& InOutConfig)
+{
+	FMurimCultivationConfig& C = InOutConfig;
+	FMurimConfigValidationResult Result;
+	RequireSchemaV1(C.SchemaVersion, TEXT("Cultivation.SchemaVersion"), Result);
+	RequireFiniteRange(static_cast<double>(C.SessionsPerStage), 1.0, 1000.0, TEXT("Cultivation.SessionsPerStage"),
+	                   Result);
+	RequireFiniteRange(static_cast<double>(C.MaterialsPerStage), 1.0, 1000.0, TEXT("Cultivation.MaterialsPerStage"),
+	                   Result);
+	RequireFiniteRange(C.BloodEssenceCapacity, 1.0, 10000.0, TEXT("Cultivation.BloodEssenceCapacity"), Result);
+	RequireFiniteRange(C.BloodEssenceGrowthPerRealm, 1.0, 4.0, TEXT("Cultivation.BloodEssenceGrowthPerRealm"), Result);
+	RequireFiniteRange(C.EssenceCapacity, 1.0, 10000.0, TEXT("Cultivation.EssenceCapacity"), Result);
+	RequireFiniteRange(C.EssenceGrowthPerRealm, 1.01, 4.0, TEXT("Cultivation.EssenceGrowthPerRealm"), Result);
+	RequireFiniteRange(C.SoulEssenceCapacity, 1.0, 10000.0, TEXT("Cultivation.SoulEssenceCapacity"), Result);
+	RequireFiniteRange(C.SoulEssenceGrowthPerRealm, 1.0, 4.0, TEXT("Cultivation.SoulEssenceGrowthPerRealm"), Result);
+	RequireFiniteRange(C.StrengthGrowthPerRealm, 1.01, 3.0, TEXT("Cultivation.StrengthGrowthPerRealm"), Result);
+	RequireFiniteRange(C.SpeedGrowthPerRealm, 1.001, 1.15, TEXT("Cultivation.SpeedGrowthPerRealm"), Result);
+	RequireFiniteRange(C.DurabilityGrowthPerRealm, 1.01, 3.0, TEXT("Cultivation.DurabilityGrowthPerRealm"), Result);
+	RequireFiniteRange(C.SoulStrengthGrowthPerRealm, 1.01, 3.0, TEXT("Cultivation.SoulStrengthGrowthPerRealm"), Result);
+	// Blood Essence always returns first and Soul Essence last.
+	RequireFiniteRange(C.BloodEssenceRestHours, 0.01, C.BloodEssenceLullHours / 2.0,
+	                   TEXT("Cultivation.BloodEssenceRestHours"), Result);
+	RequireFiniteRange(C.BloodEssenceLullHours, 0.01, C.EssenceHours / 2.0, TEXT("Cultivation.BloodEssenceLullHours"),
+	                   Result);
+	RequireFiniteRange(C.EssenceHours, 0.01, C.SoulEssenceHours / 2.0, TEXT("Cultivation.EssenceHours"), Result);
+	RequireFiniteRange(C.SoulEssenceHours, 0.01, 2400.0, TEXT("Cultivation.SoulEssenceHours"), Result);
+	RequireFiniteRange(C.RehabilitationHours, 1.0, 720.0, TEXT("Cultivation.RehabilitationHours"), Result);
+	RequireFiniteRange(C.InjuredBloodEssenceShare, 0.1, 0.95, TEXT("Cultivation.InjuredBloodEssenceShare"), Result);
+	if (!Result.bValid)
+	{
+		C = FMurimCultivationConfig{};
+	}
+	return Result;
+}
+
 FMurimConfigValidationResult MurimConfigValidator::ValidateClockConfig(FMurimClockConfig& InOutConfig)
 {
 	FMurimConfigValidationResult Result;

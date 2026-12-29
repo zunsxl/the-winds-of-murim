@@ -1,0 +1,275 @@
+#include "CoreMinimal.h"
+
+#if !UE_BUILD_SHIPPING
+
+#include "Cultivation/MurimCultivationSubsystem.h"
+#include "Engine/World.h"
+#include "HAL/IConsoleManager.h"
+
+namespace MurimCultivationCommands
+{
+const TCHAR* const SlotName = TEXT("Cultivation");
+
+template <typename TValue> struct TNamed
+{
+	const TCHAR* Name;
+	TValue Value;
+};
+
+constexpr TNamed<EMurimCultivationPath> PathNames[] = {{TEXT("body"), EMurimCultivationPath::Body},
+                                                       {TEXT("essence"), EMurimCultivationPath::Essence},
+                                                       {TEXT("soul"), EMurimCultivationPath::Soul}};
+
+constexpr TNamed<EMurimDaoDepth> DepthNames[] = {{TEXT("glimpse"), EMurimDaoDepth::Glimpse},
+                                                 {TEXT("understanding"), EMurimDaoDepth::Understanding},
+                                                 {TEXT("embodiment"), EMurimDaoDepth::Embodiment},
+                                                 {TEXT("domain"), EMurimDaoDepth::Domain},
+                                                 {TEXT("unity"), EMurimDaoDepth::Unity}};
+
+constexpr TNamed<EMurimTrialOutcome> OutcomeNames[] = {{TEXT("success"), EMurimTrialOutcome::Success},
+                                                       {TEXT("failure"), EMurimTrialOutcome::Failure},
+                                                       {TEXT("overstrain"), EMurimTrialOutcome::Overstrain}};
+
+constexpr TNamed<EMurimCultivationActivity> ActivityNames[] = {
+    {TEXT("combat"), EMurimCultivationActivity::Combat},
+    {TEXT("lull"), EMurimCultivationActivity::Lull},
+    {TEXT("rest"), EMurimCultivationActivity::Rest},
+    {TEXT("circulation"), EMurimCultivationActivity::Circulation},
+    {TEXT("seclusion"), EMurimCultivationActivity::Seclusion},
+    {TEXT("rehabilitation"), EMurimCultivationActivity::Rehabilitation}};
+
+template <typename TValue, int32 Count>
+bool ParseName(const FString& Word, const TNamed<TValue> (&Names)[Count], TValue& OutValue)
+{
+	for (const TNamed<TValue>& Named : Names)
+	{
+		if (FCString::Stricmp(*Word, Named.Name) == 0)
+		{
+			OutValue = Named.Value;
+			return true;
+		}
+	}
+	return false;
+}
+
+const TCHAR* GetDepthName(EMurimDaoDepth Depth)
+{
+	for (const TNamed<EMurimDaoDepth>& Named : DepthNames)
+	{
+		if (Named.Value == Depth)
+		{
+			return Named.Name;
+		}
+	}
+	return TEXT("none");
+}
+
+/** Reading stops at the first odd character, so 12x and 1.5 would pass without the comparison. */
+bool ParseAmount(const FString& Word, int32& OutAmount)
+{
+	return LexTryParseString(OutAmount, *Word) && LexToString(OutAmount) == Word;
+}
+
+void PrintPath(const FMurimCultivationModel& Model, EMurimCultivationPath Path, FOutputDevice& Output)
+{
+	const FMurimCultivationRank Rank = Model.GetRank(Path);
+	const FMurimCultivationCost Cost = Model.GetRemainingCost(Path);
+	const FMurimBreakthroughPreview Preview = Model.PreviewBreakthrough(Path);
+	const FString Stage =
+	    Rank.IsTrained()
+	        ? FString::Printf(TEXT(" %s, realm %d"), MurimCultivation::GetStageName(Rank.GetStage()), Rank.GetRealm())
+	        : FString();
+	Output.Logf(TEXT("%s: %s%s. Next step lacks %d sessions and %d materials."), MurimCultivation::GetPathName(Path),
+	            MurimCultivation::GetRealmName(Path, Rank.GetRealm()), *Stage, Cost.Sessions, Cost.Materials);
+	Output.Logf(TEXT("  Gate of realm %d: needs %s, shown %s. Trial under way: %d."), Preview.Destination.GetRealm(),
+	            GetDepthName(Preview.RequiredDepth), GetDepthName(Preview.DemonstratedDepth),
+	            Model.GetActiveTrial(Path));
+	Output.Logf(TEXT("  Reserve: %.2f of %.2f. Injury: %.2f hours left."), Model.GetReserve(Path),
+	            Model.GetReserveCapacity(Path), Model.GetInjuryHoursLeft(Path));
+}
+
+void PrintMissing(const FMurimCultivationModel& Model, EMurimCultivationPath Path, FOutputDevice& Output)
+{
+	const FMurimBreakthroughPreview Preview = Model.PreviewBreakthrough(Path);
+	const TPair<bool, FString> Needs[] = {
+	    {!Preview.bAtThreshold, TEXT("the threshold of a new realm")},
+	    {Preview.bTrialActive, TEXT("the end of the trial under way")},
+	    {Preview.bInjured, FString::Printf(TEXT("%.2f hours of rehabilitation"), Model.GetInjuryHoursLeft(Path))},
+	    {Preview.DemonstratedDepth < Preview.RequiredDepth,
+	     FString::Printf(TEXT("a demonstration of %s"), GetDepthName(Preview.RequiredDepth))},
+	    {!Preview.MissingTraining.IsZero(),
+	     FString::Printf(TEXT("%d sessions and %d materials"), Preview.MissingTraining.Sessions,
+	                     Preview.MissingTraining.Materials)}};
+	for (const TPair<bool, FString>& Need : Needs)
+	{
+		if (Need.Key)
+		{
+			Output.Logf(TEXT("Missing: %s."), *Need.Value);
+		}
+	}
+}
+
+// Each command returns false, before it changes anything, if its arguments cannot be read.
+using FCommand = bool (*)(UMurimCultivationSubsystem&, const TArray<FString>&, FOutputDevice&);
+
+bool Show(UMurimCultivationSubsystem& Cultivation, const TArray<FString>& Args, FOutputDevice& Output)
+{
+	if (!Args.IsEmpty())
+	{
+		return false;
+	}
+	for (const TNamed<EMurimCultivationPath>& Named : PathNames)
+	{
+		PrintPath(Cultivation.GetModel(), Named.Value, Output);
+	}
+	return true;
+}
+
+bool Train(UMurimCultivationSubsystem& Cultivation, const TArray<FString>& Args, FOutputDevice& Output)
+{
+	EMurimCultivationPath Path = EMurimCultivationPath::Body;
+	FMurimCultivationCost Offer;
+	if (Args.Num() != 3 || !ParseName(Args[0], PathNames, Path) || !ParseAmount(Args[1], Offer.Sessions) ||
+	    !ParseAmount(Args[2], Offer.Materials))
+	{
+		return false;
+	}
+	const FMurimCultivationCost Used = Cultivation.GetModel().Train(Path, Offer);
+	Output.Logf(TEXT("Used %d sessions and %d materials."), Used.Sessions, Used.Materials);
+	PrintPath(Cultivation.GetModel(), Path, Output);
+	return true;
+}
+
+bool Prove(UMurimCultivationSubsystem& Cultivation, const TArray<FString>& Args, FOutputDevice& Output)
+{
+	EMurimCultivationPath Path = EMurimCultivationPath::Body;
+	EMurimDaoDepth Depth = EMurimDaoDepth::None;
+	if (Args.Num() != 2 || !ParseName(Args[0], PathNames, Path) || !ParseName(Args[1], DepthNames, Depth))
+	{
+		return false;
+	}
+	Cultivation.GetModel().RecordDemonstration(Path, Depth);
+	PrintPath(Cultivation.GetModel(), Path, Output);
+	return true;
+}
+
+bool Begin(UMurimCultivationSubsystem& Cultivation, const TArray<FString>& Args, FOutputDevice& Output)
+{
+	EMurimCultivationPath Path = EMurimCultivationPath::Body;
+	if (Args.Num() != 1 || !ParseName(Args[0], PathNames, Path))
+	{
+		return false;
+	}
+	if (const int32 Trial = Cultivation.GetModel().BeginBreakthrough(Path))
+	{
+		Output.Logf(TEXT("Trial %d has begun."), Trial);
+	}
+	else
+	{
+		PrintMissing(Cultivation.GetModel(), Path, Output);
+	}
+	return true;
+}
+
+bool Resolve(UMurimCultivationSubsystem& Cultivation, const TArray<FString>& Args, FOutputDevice& Output)
+{
+	EMurimCultivationPath Path = EMurimCultivationPath::Body;
+	EMurimTrialOutcome Outcome = EMurimTrialOutcome::Failure;
+	if (Args.Num() != 2 || !ParseName(Args[0], PathNames, Path) || !ParseName(Args[1], OutcomeNames, Outcome))
+	{
+		return false;
+	}
+	FMurimCultivationModel& Model = Cultivation.GetModel();
+	const bool bResolved = Model.ResolveBreakthrough(Path, Model.GetActiveTrial(Path), Outcome);
+	Output.Log(bResolved ? TEXT("The trial has ended.") : TEXT("No trial is under way on this path."));
+	PrintPath(Model, Path, Output);
+	return true;
+}
+
+bool Activity(UMurimCultivationSubsystem& Cultivation, const TArray<FString>& Args, FOutputDevice& Output)
+{
+	EMurimCultivationActivity Chosen = EMurimCultivationActivity::Lull;
+	EMurimCultivationPath Treated = EMurimCultivationPath::Body;
+	if (Args.IsEmpty() || !ParseName(Args[0], ActivityNames, Chosen))
+	{
+		return false;
+	}
+	const bool bTreats = Chosen == EMurimCultivationActivity::Rehabilitation;
+	if (Args.Num() != (bTreats ? 2 : 1) || (bTreats && !ParseName(Args[1], PathNames, Treated)))
+	{
+		return false;
+	}
+	Cultivation.SetActivity(Chosen, Treated);
+	Output.Logf(TEXT("Activity: %s."), *FString::Join(Args, TEXT(" ")));
+	return true;
+}
+
+bool Save(UMurimCultivationSubsystem& Cultivation, const TArray<FString>& Args, FOutputDevice& Output)
+{
+	if (!Args.IsEmpty())
+	{
+		return false;
+	}
+	Output.Log(Cultivation.SaveToSlot(SlotName) ? TEXT("Cultivation saved.") : TEXT("Cultivation was not saved."));
+	return true;
+}
+
+bool Load(UMurimCultivationSubsystem& Cultivation, const TArray<FString>& Args, FOutputDevice& Output)
+{
+	if (!Args.IsEmpty())
+	{
+		return false;
+	}
+	Output.Log(Cultivation.LoadFromSlot(SlotName) ? TEXT("Cultivation loaded.")
+	                                              : TEXT("No usable save. Nothing has changed."));
+	return true;
+}
+
+FConsoleCommandWithWorldArgsAndOutputDeviceDelegate Bind(FCommand Command, const TCHAR* Usage)
+{
+	return FConsoleCommandWithWorldArgsAndOutputDeviceDelegate::CreateLambda(
+	    [Command, Usage](const TArray<FString>& Args, UWorld* World, FOutputDevice& Output)
+	    {
+		    UMurimCultivationSubsystem* Cultivation = UWorld::GetSubsystem<UMurimCultivationSubsystem>(World);
+		    if (!Cultivation)
+		    {
+			    Output.Log(TEXT("Cultivation needs a running game."));
+		    }
+		    else if (!Command(*Cultivation, Args, Output))
+		    {
+			    Output.Logf(TEXT("Usage: Murim.Cultivation.%s"), Usage);
+		    }
+	    });
+}
+
+const FAutoConsoleCommandWithWorldArgsAndOutputDevice
+    ShowCommand(TEXT("Murim.Cultivation.Show"),
+                TEXT("Prints rank, next step, gate, reserve and injury of each path (non-Shipping only)."),
+                Bind(&Show, TEXT("Show")), ECVF_Cheat);
+const FAutoConsoleCommandWithWorldArgsAndOutputDevice
+    TrainCommand(TEXT("Murim.Cultivation.Train"), TEXT("Offers training and prints what was used (non-Shipping only)."),
+                 Bind(&Train, TEXT("Train <body|essence|soul> <sessions> <materials>")), ECVF_Cheat);
+const FAutoConsoleCommandWithWorldArgsAndOutputDevice
+    ProveCommand(TEXT("Murim.Cultivation.Prove"), TEXT("Records a demonstration on a path (non-Shipping only)."),
+                 Bind(&Prove, TEXT("Prove <body|essence|soul> <glimpse|understanding|embodiment|domain|unity>")),
+                 ECVF_Cheat);
+const FAutoConsoleCommandWithWorldArgsAndOutputDevice
+    BeginCommand(TEXT("Murim.Cultivation.Begin"),
+                 TEXT("Begins the trial, or prints what is missing (non-Shipping only)."),
+                 Bind(&Begin, TEXT("Begin <body|essence|soul>")), ECVF_Cheat);
+const FAutoConsoleCommandWithWorldArgsAndOutputDevice
+    ResolveCommand(TEXT("Murim.Cultivation.Resolve"), TEXT("Ends the trial under way (non-Shipping only)."),
+                   Bind(&Resolve, TEXT("Resolve <body|essence|soul> <success|failure|overstrain>")), ECVF_Cheat);
+const FAutoConsoleCommandWithWorldArgsAndOutputDevice ActivityCommand(
+    TEXT("Murim.Cultivation.Activity"), TEXT("Sets what the cultivator does while time passes (non-Shipping only)."),
+    Bind(&Activity, TEXT("Activity <combat|lull|rest|circulation|seclusion>, or rehabilitation <body|essence|soul>")),
+    ECVF_Cheat);
+const FAutoConsoleCommandWithWorldArgsAndOutputDevice SaveCommand(TEXT("Murim.Cultivation.Save"),
+                                                                  TEXT("Saves the three paths (non-Shipping only)."),
+                                                                  Bind(&Save, TEXT("Save")), ECVF_Cheat);
+const FAutoConsoleCommandWithWorldArgsAndOutputDevice LoadCommand(TEXT("Murim.Cultivation.Load"),
+                                                                  TEXT("Loads the three paths (non-Shipping only)."),
+                                                                  Bind(&Load, TEXT("Load")), ECVF_Cheat);
+} // namespace MurimCultivationCommands
+
+#endif // !UE_BUILD_SHIPPING

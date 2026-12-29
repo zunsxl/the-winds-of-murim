@@ -1,6 +1,6 @@
 # Cultivation and the Dao
 
-**Proposed target baseline, awaiting standing approval · 28 December 2026** · [Vision](vision.md#2-travel-and-cultivation) · [Roadmap](scope.md) · [Target and current baselines](decisions.md#target-and-current-baselines) · [Verification](#verification)
+**Proposed target baseline, awaiting standing approval except for the three paths adopted in [DEC-177](decisions.md#cultivation-paths) · 28 December 2026** · [Vision](vision.md#2-travel-and-cultivation) · [Roadmap](scope.md) · [Target and current baselines](decisions.md#target-and-current-baselines) · [Verification](#verification)
 
 At Shuangjin’s ferry, Hua Yan watches a boatman slacken a rope just before the wake hits. Later, a spear drives her back against a wall. In seclusion she remembers both moments. What if the boatman was choosing *when* to take the strain? She returns to the practice court, gives ground half a step and draws the spear past her shoulder. Years later, on that same river, she can turn an entire wake away from a crowded landing.
 
@@ -8,9 +8,9 @@ That is the arc to preserve. The player recognizes the same truth at both ends o
 
 ## Scope and status
 
-The [current build](../VERSION) at review (`v0.3.0`, `836e02cbb`) has no implemented cultivation progression, Dao system or verified gameplay floor for either. P2-2 introduces cultivation, tribulations and sword flight. P2-5 opens the Radiant Celestial Courts. This guide proposes no change to Phase 1 or the release order.
+The [build](../VERSION) at review (`v0.3.0`, `836e02cbb`) had no cultivation progression or Dao system. The three paths have since been implemented in code from the [P2-2 product](specs/p2-2-cultivation-paths.md) and [technical](specs/p2-2-cultivation-paths-technical-spec.md) specs, without a screen and not yet packaged. There is still no Dao system and no verified gameplay floor for either. P2-2 introduces cultivation, tribulations and sword flight. P2-5 opens the Radiant Celestial Courts. This guide proposes no change to Phase 1 or the release order.
 
-**What binds.** The [vision](vision.md#2-travel-and-cultivation) allows seven to nine realms and leaves names and tuning open. This proposal selects nine within that range. The interview informs this design. New rules become binding through a recorded [owner decision or paired version specs](decisions.md#standing-rules). This document grants no release approval.
+**What binds.** The [vision](vision.md#2-travel-and-cultivation) allows seven to nine realms and leaves names and tuning open. This proposal selects nine within that range. [DEC-177](decisions.md#cultivation-paths) adopts the three independent paths, their nine realms and four stages, the realm names and the gates at 4, 7 and 9, with trial numbers in the [P2-2 spec](specs/p2-2-cultivation-paths.md). Everything else here is a proposal. The interview informs this design. New rules become binding through a recorded [owner decision or paired version specs](decisions.md#standing-rules). This document grants no release approval.
 
 | Owner direction from the 28 December 2026 interview | Design choice |
 |---|---|

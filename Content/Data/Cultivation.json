@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "sessionsPerStage": 10,
+  "materialsPerStage": 6,
+  "bloodEssenceCapacity": 100.0,
+  "bloodEssenceGrowthPerRealm": 1.0,
+  "essenceCapacity": 100.0,
+  "essenceGrowthPerRealm": 2.0,
+  "soulEssenceCapacity": 100.0,
+  "soulEssenceGrowthPerRealm": 1.0,
+  "strengthGrowthPerRealm": 1.35,
+  "speedGrowthPerRealm": 1.04,
+  "durabilityGrowthPerRealm": 1.35,
+  "soulStrengthGrowthPerRealm": 1.35,
+  "bloodEssenceLullHours": 1.0,
+  "bloodEssenceRestHours": 0.25,
+  "essenceHours": 8.0,
+  "soulEssenceHours": 96.0,
+  "rehabilitationHours": 48.0,
+  "injuredBloodEssenceShare": 0.5
+}
