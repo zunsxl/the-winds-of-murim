@@ -82,6 +82,7 @@ inline constexpr const TCHAR* Atmosphere = TEXT("Atmosphere.json");
 inline constexpr const TCHAR* HeroMovement = TEXT("HeroMovement.json");
 inline constexpr const TCHAR* HeroCamera = TEXT("HeroCamera.json");
 inline constexpr const TCHAR* HeroAnimation = TEXT("HeroAnimation.json");
+inline constexpr const TCHAR* Residents = TEXT("Residents.json");
 inline constexpr const TCHAR* CrossingsFolder = TEXT("Crossings");
 } // namespace MurimDataFiles
 
@@ -174,6 +175,7 @@ inline const FName Berth(TEXT("MurimBerth"));
 inline const FName FairWeather(TEXT("MurimFairWeather"));
 inline const FName DoorLeaf(TEXT("MurimDoorLeaf"));
 inline const FName OpenStorefront(TEXT("OpenStorefront"));
+inline const FName ResidentBody(TEXT("MurimResidentBody"));
 } // namespace MurimSceneTags
 
 namespace MurimInputConstants

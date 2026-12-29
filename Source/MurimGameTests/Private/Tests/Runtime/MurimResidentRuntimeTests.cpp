@@ -1,0 +1,1171 @@
+#if WITH_DEV_AUTOMATION_TESTS && (!defined(UE_BUILD_SHIPPING) || !UE_BUILD_SHIPPING)
+
+#include "Animation/AnimSequence.h"
+#include "Animation/MorphTarget.h"
+#include "Automation/MurimPlaytestHookSubsystem.h"
+#include "Camera/MurimPlayerController.h"
+#include "Components/BoxComponent.h"
+#include "Components/CapsuleComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Core/MurimCollisionChannels.h"
+#include "Core/MurimConstants.h"
+#include "Core/MurimGameMode.h"
+#include "Engine/OverlapResult.h"
+#include "Engine/SkeletalMesh.h"
+#include "EngineUtils.h"
+#include "HAL/FileManager.h"
+#include "HAL/IConsoleManager.h"
+#include "Hero/MurimHeroCameraComponent.h"
+#include "Hero/MurimHeroCharacter.h"
+#include "Hero/MurimHeroMovementComponent.h"
+#include "Hero/MurimHeroSurface.h"
+#include "Misc/AutomationTest.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Guid.h"
+#include "Misc/PackageName.h"
+#include "Misc/Paths.h"
+#include "Rendering/SkeletalMeshLODRenderData.h"
+#include "Rendering/SkeletalMeshRenderData.h"
+#include "Residents/MurimResidentActor.h"
+#include "Residents/MurimResidentAnimInstance.h"
+#include "Residents/MurimResidentData.h"
+#include "Residents/MurimResidentDev.h"
+#include "Residents/MurimResidentSubsystem.h"
+#include "Tests/Runtime/MurimTestWorldHelper.h"
+#include "World/MurimDoorActor.h"
+#if WITH_EDITOR
+#include "SkinnedAssetCompiler.h"
+#include "StaticMeshCompiler.h"
+#endif
+
+/** The standing residents in the engine (v0.4.0): data, real meshes, attention and the city itself. */
+namespace MurimResidentRuntime
+{
+constexpr EAutomationTestFlags Flags = EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext |
+                                       EAutomationTestFlags::CommandletContext | EAutomationTestFlags::ProductFilter;
+constexpr int32 CastSize = FMurimResidentsConfig::CastSize;
+constexpr double Dt = 1.0 / 60.0;
+
+/** A file that is gone again after the test. */
+struct FTempData
+{
+	explicit FTempData(const FString& Text)
+	    : Path(FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("Automation"),
+	                           FString::Printf(TEXT("Residents_%s.json"), *FGuid::NewGuid().ToString())))
+	{
+		FFileHelper::SaveStringToFile(Text, *Path);
+	}
+	~FTempData()
+	{
+		IFileManager::Get().Delete(*Path, false, true);
+	}
+	FString Path;
+};
+
+FString RowText(const FMurimResidentSpec& R)
+{
+	const auto Place = [](const FMurimVec3& V) { return FString::Printf(TEXT("[%f,%f,%f]"), V.X, V.Y, V.Z); };
+	const FMurimResidentLookLimits& Look = R.Eyes.Look;
+	return FString::Printf(TEXT("{\"id\":%d,\"key\":\"%s\",\"district\":\"%s\",\"place\":\"Test\",\"feetCm\":%s,"
+	                            "\"yawDeg\":%f,\"eyes\":{\"leftCm\":%s,\"rightCm\":%s,\"lookDeg\":{\"in\":%f,"
+	                            "\"out\":%f,\"up\":%f,\"down\":%f}},\"contactShadow\":true}"),
+	                       R.Id, *R.Key, *R.District, *Place(R.FeetCm), R.YawDeg, *Place(R.Eyes.LeftCm),
+	                       *Place(R.Eyes.RightCm), Look.InDeg, Look.OutDeg, Look.UpDeg, Look.DownDeg);
+}
+
+FString CastText(const TArray<FMurimResidentSpec>& Cast)
+{
+	TArray<FString> Rows;
+	for (const FMurimResidentSpec& Resident : Cast)
+	{
+		Rows.Add(RowText(Resident));
+	}
+	return FString::Printf(TEXT("{\"schemaVersion\":1,\"attention\":{\"noticeCm\":800,\"halfViewDeg\":75,"
+	                            "\"maxLookers\":3,\"lookSec\":[2.5,5.0],\"restSec\":[6.0,14.0]},\"residents\":[%s]}"),
+	                       *FString::Join(Rows, TEXT(",")));
+}
+
+/** Everybody from the shipped file, or nobody. */
+TArray<FMurimResidentSpec> ShippedCast()
+{
+	FMurimResidentsConfig Config;
+	FMurimResidentData::Load(Config);
+	return Config.Residents;
+}
+
+/** An empty street with a session, a hero and a floor at height 0. */
+struct FStreet
+{
+	FMurimScopedTestWorld Scope{false, AMurimGameMode::StaticClass()};
+	UWorld* World = nullptr;
+	AMurimGameMode* Mode = nullptr;
+	UMurimResidentSubsystem* Cast = nullptr;
+	AMurimHeroCharacter* Hero = nullptr;
+
+	FStreet()
+	{
+		World = Scope.World;
+		if (!World)
+		{
+			return;
+		}
+		FActorSpawnParameters Spawn;
+		Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		AMurimPlayerController* Controller = World->SpawnActor<AMurimPlayerController>(
+		    AMurimPlayerController::StaticClass(), FVector::ZeroVector, FRotator::ZeroRotator, Spawn);
+		Controller->SetAsLocalPlayerController();
+		World->InitializeActorsForPlay(FURL());
+		World->BeginPlay();
+		Mode = World->GetAuthGameMode<AMurimGameMode>();
+		Cast = World->GetSubsystem<UMurimResidentSubsystem>();
+		AddBox(FVector(0.0, 0.0, -50.0), FVector(6000.0, 6000.0, 50.0));
+		if (Mode)
+		{
+			Mode->SetPlayMode(EMurimPlayMode::Hero);
+			Mode->StartNewSession();
+			Hero = Mode->GetHero();
+		}
+		if (Hero)
+		{
+			Hero->SetSurroundings(OpenGround());
+		}
+	}
+
+	static FMurimShuangjinBoundsConfig OpenGround()
+	{
+		FMurimShuangjinBoundsConfig Out;
+		Out.WaterSurfaceZCm = -5000.0;
+		return Out;
+	}
+
+	bool IsReady() const
+	{
+		return World && Mode && Cast && Hero;
+	}
+
+	AActor* AddBox(const FVector& Centre, const FVector& Half) const
+	{
+		AActor* Holder = World->SpawnActor<AActor>();
+		UBoxComponent* Box = NewObject<UBoxComponent>(Holder);
+		Box->InitBoxExtent(Half);
+		Box->SetCollisionObjectType(ECC_WorldStatic);
+		Box->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+		Box->SetCollisionResponseToAllChannels(ECR_Block);
+		Holder->SetRootComponent(Box);
+		Box->SetWorldLocation(Centre);
+		Box->RegisterComponent();
+		return Holder;
+	}
+
+	void Summon(const FString& Text) const
+	{
+		const FTempData Data(Text);
+		Cast->SummonCast(Data.Path);
+		Cast->FinishCast();
+	}
+
+	/** The cast alone, for this long. */
+	template <typename TEach>
+	void Watch(double Seconds, TEach&& Each) const
+	{
+		for (double Now = 0.0; Now < Seconds; Now += Dt)
+		{
+			Cast->Tick(static_cast<float>(Dt));
+			Each();
+		}
+	}
+
+	void StepHero(const FMurimHeroIntent& Intent) const
+	{
+		Hero->SetIntent(Intent);
+		UMurimHeroMovementComponent* Legs = Hero->GetHeroMovement();
+		Legs->TickComponent(static_cast<float>(Dt), LEVELTICK_All, &Legs->PrimaryComponentTick);
+		Hero->Tick(static_cast<float>(Dt));
+	}
+
+	/** The editor holds a walking character up for the first second of a world. */
+	void Settle() const
+	{
+		for (int32 Frame = 0; Frame < 14; ++Frame)
+		{
+			++GFrameCounter;
+			World->Tick(ELevelTick::LEVELTICK_All, 0.09f);
+		}
+	}
+};
+
+/** Poses a body at once, as the engine does when it is drawn. */
+void Pose(AMurimResidentActor& Person, double Seconds)
+{
+	Person.GetMesh()->TickAnimation(static_cast<float>(Seconds), false);
+	Person.GetMesh()->RefreshBoneTransforms();
+}
+
+/** Brings in one real person, or says plainly that their assets are missing. */
+AMurimResidentActor* StandUp(FAutomationTestBase& Test, const FStreet& Street, FMurimResidentSpec Resident)
+{
+	const FString MeshPath = FMurimResidentData::MeshPath(Resident);
+	const FString StancePath = FMurimResidentData::StancePath(Resident);
+	USkeletalMesh* Shape = FPackageName::DoesPackageExist(FPackageName::ObjectPathToPackageName(MeshPath))
+	                           ? LoadObject<USkeletalMesh>(nullptr, *MeshPath)
+	                           : nullptr;
+	UAnimSequence* Stance = FPackageName::DoesPackageExist(FPackageName::ObjectPathToPackageName(StancePath))
+	                            ? LoadObject<UAnimSequence>(nullptr, *StancePath)
+	                            : nullptr;
+	if (!Shape || !Stance)
+	{
+		Test.AddError(FString::Printf(TEXT("%s has no imported %s, nothing was checked"),
+		                              *FMurimResidentsConfig::NameOf(Resident.Id), Shape ? TEXT("stance") : TEXT("mesh")));
+		return nullptr;
+	}
+#if WITH_EDITOR
+	FSkinnedAssetCompilingManager::Get().FinishCompilation({Shape});
+#endif
+	AMurimResidentActor* Person = Street.World->SpawnActor<AMurimResidentActor>(FVector::ZeroVector, FRotator::ZeroRotator);
+	Resident.FeetCm = FMurimVec3{};
+	Resident.YawDeg = 0.0;
+	Person->Become(Resident, Shape, Stance);
+	return Person;
+}
+
+struct FHoldFace
+{
+	FHoldFace(double Blink, double YawDeg, double PitchDeg)
+	{
+		MurimResidentDev::SetFace({true, Blink, YawDeg, PitchDeg});
+	}
+	~FHoldFace()
+	{
+		MurimResidentDev::Reset();
+	}
+};
+
+FName ShapeName(const TCHAR* What, bool bLeft)
+{
+	return FName(*(FString(What) + (bLeft ? TEXT("Left") : TEXT("Right"))));
+}
+
+/** Where a face shape at full weight takes the points of the mesh. */
+TMap<uint32, FVector> MovesOf(const USkeletalMesh& Mesh, FName Shape, int32 Lod)
+{
+	TMap<uint32, FVector> Out;
+	const UMorphTarget* Morph = Mesh.FindMorphTarget(Shape);
+	if (Morph)
+	{
+		for (FMorphTargetDeltaIterator It = Morph->GetDeltaIteratorForLOD(Lod); !It.AtEnd(); ++It)
+		{
+			Out.Add(It->SourceIdx, FVector(It->PositionDelta));
+		}
+	}
+	return Out;
+}
+
+/**
+ * The pupil as it is drawn: the points of the eyeball nearest to its axis, moved by the shapes at the weights that are
+ * really set, and carried by the head. It uses none of the runtime's own eye sums.
+ */
+struct FPupil
+{
+	FVector CentreCm = FVector::ZeroVector;
+	TArray<FVector> Points;
+	TArray<FVector> Moves[4];
+	FName Shapes[4];
+
+	FPupil(const USkeletalMesh& Mesh, const FMurimResidentEyes& Eyes, bool bLeft)
+	{
+		const FMurimVec3& At = bLeft ? Eyes.LeftCm : Eyes.RightCm;
+		CentreCm = FVector(At.X, At.Y, At.Z);
+		const TCHAR* const Names[] = {TEXT("eyeLookIn"), TEXT("eyeLookOut"), TEXT("eyeLookUp"), TEXT("eyeLookDown")};
+		TMap<uint32, FVector> All[4];
+		for (int32 Index = 0; Index < 4; ++Index)
+		{
+			Shapes[Index] = ShapeName(Names[Index], bLeft);
+			All[Index] = MovesOf(Mesh, Shapes[Index], 0);
+		}
+		const FSkeletalMeshLODRenderData& Lod = Mesh.GetResourceForRendering()->LODRenderData[0];
+		for (const FSkelMeshRenderSection& Section : Lod.RenderSections)
+		{
+			if (Mesh.GetMaterials()[Section.MaterialIndex].MaterialSlotName != TEXT("M_SJ2_Eye"))
+			{
+				continue;
+			}
+			for (uint32 Index = Section.BaseVertexIndex; Index < Section.BaseVertexIndex + Section.NumVertices; ++Index)
+			{
+				const FVector Point(Lod.StaticVertexBuffers.PositionVertexBuffer.VertexPosition(Index));
+				const FVector Way = (Point - CentreCm).GetSafeNormal();
+				if (FVector::Dist(Point, CentreCm) < 3.0 && Way.Y > FMath::Cos(FMath::DegreesToRadians(5.0)))
+				{
+					Points.Add(Point);
+					for (int32 Shape = 0; Shape < 4; ++Shape)
+					{
+						Moves[Shape].Add(All[Shape].FindRef(Index));
+					}
+				}
+			}
+		}
+	}
+
+	/** The way it points in the bind pose with these weights. */
+	FVector Way(const USkeletalMeshComponent& Mesh) const
+	{
+		FVector Sum = FVector::ZeroVector;
+		for (int32 Point = 0; Point < Points.Num(); ++Point)
+		{
+			FVector At = Points[Point] - CentreCm;
+			for (int32 Shape = 0; Shape < 4; ++Shape)
+			{
+				At += Moves[Shape][Point] * Mesh.GetMorphTarget(Shapes[Shape]);
+			}
+			Sum += At;
+		}
+		return Sum.GetSafeNormal();
+	}
+};
+
+/** Takes points of the bind pose to where the drawn head has them in the world. */
+FTransform HeadCarry(const USkeletalMeshComponent& Mesh)
+{
+	const FReferenceSkeleton& Joints = Mesh.GetSkeletalMeshAsset()->GetRefSkeleton();
+	const int32 Head = Joints.FindBoneIndex(TEXT("head"));
+	const FTransform Bind(Mesh.GetSkeletalMeshAsset()->GetComposedRefPoseMatrix(Head));
+	return Bind.Inverse() * Mesh.GetBoneTransform(Head);
+}
+
+double AngleBetween(const FVector& A, const FVector& B)
+{
+	return FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(A.GetSafeNormal() | B.GetSafeNormal(), -1.0, 1.0)));
+}
+} // namespace MurimResidentRuntime
+
+// --- Data ----------------------------------------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimResidentDataTest, "MurimGame.Runtime.Residents.T_ENG_60_Data",
+                                 MurimResidentRuntime::Flags)
+bool FMurimResidentDataTest::RunTest(const FString&)
+{
+	using namespace MurimResidentRuntime;
+	const TArray<FMurimResidentSpec> Shipped = ShippedCast();
+	TestEqual(TEXT("T-ENG-60 the shipped file has all 24"), Shipped.Num(), CastSize);
+	if (Shipped.Num() != CastSize)
+	{
+		return false;
+	}
+	const FString Sound = CastText(Shipped);
+	const TCHAR* const Row7 = TEXT("\"id\":7,");
+	struct FCase
+	{
+		const TCHAR* Name;
+		FString Text;
+		int32 Stands;
+	};
+	const FCase Cases[] = {
+	    {TEXT("malformed"), Sound.LeftChop(5), 0},
+	    {TEXT("empty"), FString(), 0},
+	    {TEXT("another schema"), Sound.Replace(TEXT("\"schemaVersion\":1"), TEXT("\"schemaVersion\":2")), 0},
+	    {TEXT("over 64 KiB"), Sound + FString::ChrN(70000, TEXT(' ')), 0},
+	    {TEXT("no residents"), TEXT("{\"schemaVersion\":1}"), 0},
+	    {TEXT("text for a number"), Sound.Replace(Row7, TEXT("\"id\":\"7\",")), CastSize - 1},
+	    {TEXT("twice the same"), Sound.Replace(TEXT("\"id\":8,\"key\":\"Cook\""), TEXT("\"id\":7,\"key\":\"Dyer\"")),
+	     CastSize - 1},
+	    {TEXT("strange attention"), Sound.Replace(TEXT("\"maxLookers\":3"), TEXT("\"maxLookers\":9")), CastSize},
+	};
+	AddExpectedMessagePlain(TEXT("Config 'Residents.json'"), ELogVerbosity::Warning,
+	                        EAutomationExpectedMessageFlags::Contains, UE_ARRAY_COUNT(Cases) + 1);
+	for (const FCase& Case : Cases)
+	{
+		const FTempData Data(Case.Text);
+		FMurimResidentsConfig Config;
+		const bool bLoaded = FMurimResidentData::Load(Config, Data.Path);
+		TestTrue(FString::Printf(TEXT("T-ENG-60 %s leaves %d"), Case.Name, Case.Stands),
+		         Config.Residents.Num() == Case.Stands && bLoaded == (Case.Stands > 0) &&
+		             Config.Attention.MaxLookers == 3);
+	}
+	FMurimResidentsConfig Config;
+	TestFalse(TEXT("T-ENG-60 a missing file is refused"),
+	          FMurimResidentData::Load(Config, FPaths::ProjectSavedDir() / TEXT("Automation/none.json")));
+	return !HasAnyErrors();
+}
+
+// --- Real people ---------------------------------------------------------------------------------------------------
+
+namespace MurimResidentRuntime
+{
+void CheckLid(FAutomationTestBase& Test, const AMurimResidentActor& Person, bool bLeft, int32 Lod)
+{
+	const USkeletalMesh& Mesh = *Person.GetMesh()->GetSkeletalMeshAsset();
+	const FMurimResidentEyes& Eyes = Person.GetResident().Eyes;
+	const FMurimVec3& Mine = bLeft ? Eyes.LeftCm : Eyes.RightCm;
+	const FVector Centre(Mine.X, Mine.Y, Mine.Z);
+	const double Middle = 0.5 * (Eyes.LeftCm.X + Eyes.RightCm.X);
+	const FPositionVertexBuffer& Points =
+	    Mesh.GetResourceForRendering()->LODRenderData[Lod].StaticVertexBuffers.PositionVertexBuffer;
+	double Down = 0.0;
+	double WrongSide = 0.0;
+	for (const TPair<uint32, FVector>& Move : MovesOf(Mesh, ShapeName(TEXT("eyeBlink"), bLeft), Lod))
+	{
+		const FVector At(Points.VertexPosition(Move.Key));
+		const bool bOther = (At.X > Middle + 1.0) != bLeft && FMath::Abs(At.X - Middle) > 1.0;
+		WrongSide = bOther ? FMath::Max(WrongSide, Move.Value.Size()) : WrongSide;
+		Down = FVector::Dist(At, Centre) < 3.5 ? FMath::Max(Down, -Move.Value.Z) : Down;
+	}
+	const FString Who = FString::Printf(TEXT("T-ENG-62 %s LOD%d %s"), *FMurimResidentsConfig::NameOf(Person.GetResident().Id),
+	                                    Lod, bLeft ? TEXT("left") : TEXT("right"));
+	Test.TestTrue(FString::Printf(TEXT("%s lid comes down %.2f cm"), *Who, Down), Down > 0.4 && Down < 2.5);
+	Test.TestTrue(FString::Printf(TEXT("%s lid moves its own side only (%.3f cm)"), *Who, WrongSide), WrongSide < 0.05);
+}
+
+void CheckBlinking(FAutomationTestBase& Test, AMurimResidentActor& Person)
+{
+	USkeletalMeshComponent& Mesh = *Person.GetMesh();
+	const FString Who = TEXT("T-ENG-62 ") + FMurimResidentsConfig::NameOf(Person.GetResident().Id);
+	const FName Left(TEXT("eyeBlinkLeft"));
+	const FName Right(TEXT("eyeBlinkRight"));
+	// The renderer must never meet this mesh without a shape in use, or it may lose the buffer of the first one
+	bool bInUse = !Mesh.ActiveMorphTargets.IsEmpty();
+	{
+		const FHoldFace Ahead(0.0, 0.0, 0.0);
+		Pose(Person, Dt);
+		bInUse &= !Mesh.ActiveMorphTargets.IsEmpty();
+	}
+	{
+		const FHoldFace Shut(1.0, 0.0, 0.0);
+		Pose(Person, Dt);
+		Test.TestTrue(Who + TEXT(" both lids are shut in the pose"),
+		              Mesh.GetMorphTarget(Left) == 1.0f && Mesh.GetMorphTarget(Right) == 1.0f);
+	}
+	int32 Shuts = 0;
+	float Before = 0.0f;
+	constexpr double Seconds = 30.0;
+	for (double Now = 0.0; Now < Seconds; Now += 1.0 / 30.0)
+	{
+		Pose(Person, 1.0 / 30.0);
+		const float Lid = Mesh.GetMorphTarget(Left);
+		Shuts += Lid == 1.0f && Before < 1.0f ? 1 : 0;
+		Before = Lid;
+		bInUse &= !Mesh.ActiveMorphTargets.IsEmpty();
+	}
+	Test.TestTrue(Who + TEXT(" always has a face shape in use, from the first moment"), bInUse);
+	Test.TestTrue(FString::Printf(TEXT("%s blinks %d times in 30 s"), *Who, Shuts), Shuts >= 3 && Shuts <= 13);
+	for (const int32 Lod : {0, 1})
+	{
+		CheckLid(Test, Person, true, Lod);
+		CheckLid(Test, Person, false, Lod);
+	}
+}
+} // namespace MurimResidentRuntime
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimResidentLidsTest, "MurimGame.Runtime.Residents.T_ENG_62_Lids",
+                                 MurimResidentRuntime::Flags)
+bool FMurimResidentLidsTest::RunTest(const FString&)
+{
+	using namespace MurimResidentRuntime;
+	const FStreet Street;
+	const TArray<FMurimResidentSpec> Shipped = ShippedCast();
+	if (!TestTrue(TEXT("T-ENG-62 street and data"), Street.IsReady() && Shipped.Num() == CastSize))
+	{
+		return false;
+	}
+	for (const FMurimResidentSpec& Resident : Shipped)
+	{
+		if (AMurimResidentActor* Person = StandUp(*this, Street, Resident))
+		{
+			CheckBlinking(*this, *Person);
+			Person->Destroy();
+		}
+	}
+	return !HasAnyErrors();
+}
+
+namespace MurimResidentRuntime
+{
+/** Turning the head must not stir hands or feet. */
+void CheckStance(FAutomationTestBase& Test, AMurimResidentActor& Person)
+{
+	USkeletalMeshComponent& Mesh = *Person.GetMesh();
+	const FName Joints[] = {TEXT("hand_l"), TEXT("hand_r"), TEXT("foot_l"), TEXT("foot_r"), TEXT("spine_05")};
+	FTransform Before[UE_ARRAY_COUNT(Joints)];
+	FQuat HeadBefore;
+	{
+		const FHoldFace Ahead(0.0, 0.0, 0.0);
+		Pose(Person, 0.0);
+		HeadBefore = Mesh.GetBoneTransform(Mesh.GetBoneIndex(TEXT("head"))).GetRotation();
+		for (int32 Index = 0; Index < UE_ARRAY_COUNT(Joints); ++Index)
+		{
+			Before[Index] = Mesh.GetBoneTransform(Mesh.GetBoneIndex(Joints[Index]));
+		}
+	}
+	const FHoldFace Aside(0.0, 60.0, 10.0);
+	Pose(Person, 0.0);
+	double Moved = 0.0;
+	for (int32 Index = 0; Index < UE_ARRAY_COUNT(Joints); ++Index)
+	{
+		Moved = FMath::Max(Moved, FVector::Dist(Before[Index].GetLocation(),
+		                                        Mesh.GetBoneTransform(Mesh.GetBoneIndex(Joints[Index])).GetLocation()));
+	}
+	const double Turned = FMath::RadiansToDegrees(
+	    HeadBefore.AngularDistance(Mesh.GetBoneTransform(Mesh.GetBoneIndex(TEXT("head"))).GetRotation()));
+	const FString Who = TEXT("T-ENG-63 ") + FMurimResidentsConfig::NameOf(Person.GetResident().Id);
+	Test.TestTrue(FString::Printf(TEXT("%s head turned %.0f deg, hands and feet moved %.4f cm"), *Who, Turned, Moved),
+	              Turned > 15.0 && Moved < 0.001);
+}
+
+/** Lets the person look at a place for a while and measures the pupils against it. Between blinks. */
+void CheckAim(FAutomationTestBase& Test, AMurimResidentActor& Person, const FPupil (&Pupils)[2], const FVector& Place)
+{
+	USkeletalMeshComponent& Mesh = *Person.GetMesh();
+	Person.GetAnim()->LookAt(Place);
+	double Worst = 0.0;
+	int32 Counted = 0;
+	for (int32 Frame = 0; Frame < 120; ++Frame)
+	{
+		Pose(Person, Dt);
+		if (Frame < 90 || !Person.GetAnim()->GetGaze().bFollowsTarget)
+		{
+			continue;
+		}
+		++Counted;
+		const FTransform Carry = HeadCarry(Mesh);
+		for (const FPupil& Pupil : Pupils)
+		{
+			const FVector From = Carry.TransformPosition(Pupil.CentreCm);
+			Worst = FMath::Max(Worst, AngleBetween(Carry.TransformVector(Pupil.Way(Mesh)), Place - From));
+		}
+	}
+	const FMurimResidentFace& Face = Person.GetAnim()->GetFace();
+	Test.TestTrue(FString::Printf(TEXT("T-ENG-63 %s, head bent %.0f and %.0f deg by the stance, sees (%.0f, %.0f, %.0f) "
+	                                   "within %.2f deg in %d frames"),
+	                              *FMurimResidentsConfig::NameOf(Person.GetResident().Id), Face.StanceYawDeg,
+	                              Face.StancePitchDeg, Place.X, Place.Y, Place.Z, Worst, Counted),
+	              Counted == 30 && Worst < 1.5);
+}
+} // namespace MurimResidentRuntime
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimResidentAimTest, "MurimGame.Runtime.Residents.T_ENG_63_Aim",
+                                 MurimResidentRuntime::Flags)
+bool FMurimResidentAimTest::RunTest(const FString&)
+{
+	using namespace MurimResidentRuntime;
+	const FStreet Street;
+	const TArray<FMurimResidentSpec> Shipped = ShippedCast();
+	if (!TestTrue(TEXT("T-ENG-63 street and data"), Street.IsReady() && Shipped.Num() == CastSize))
+	{
+		return false;
+	}
+	for (const FMurimResidentSpec& Resident : Shipped)
+	{
+		AMurimResidentActor* Person = StandUp(*this, Street, Resident);
+		if (!Person)
+		{
+			continue;
+		}
+		const USkeletalMesh& Mesh = *Person->GetMesh()->GetSkeletalMeshAsset();
+		const FPupil Pupils[] = {FPupil(Mesh, Resident.Eyes, true), FPupil(Mesh, Resident.Eyes, false)};
+		TestTrue(TEXT("T-ENG-63 both pupils are found"), Pupils[0].Points.Num() > 0 && Pupils[1].Points.Num() > 0);
+		// The hero's eyes ahead, to either side, near and at the end of their notice
+		const double Stance = Person->GetAnim()->GetFace().StanceYawDeg;
+		for (const FVector2D& AwayAndDeg : {FVector2D(300.0, 0.0), FVector2D(250.0, -45.0), FVector2D(250.0, 45.0),
+		                                    FVector2D(100.0, 15.0), FVector2D(790.0, 25.0)})
+		{
+			const FVector Way = FRotator(0.0, Stance + AwayAndDeg.Y, 0.0).Vector();
+			CheckAim(*this, *Person, Pupils, Way * AwayAndDeg.X + FVector(0.0, 0.0, 157.0));
+		}
+		CheckStance(*this, *Person);
+		Person->Destroy();
+	}
+	return !HasAnyErrors();
+}
+
+namespace MurimResidentRuntime
+{
+/** The engine's own rule at the shoulder camera's lens: the first level whose size is above the drawn one. */
+int32 LevelAt(const USkeletalMesh& Mesh, double RadiusCm, double DistanceCm, int32 Now)
+{
+	const double HalfWidth = FMath::Tan(FMath::DegreesToRadians(37.5));
+	const double Size = 2.0 * RadiusCm / DistanceCm * FMath::Max(0.5 / HalfWidth, 0.5 * 16.0 / 9.0 / HalfWidth);
+	for (int32 Level = Mesh.GetLODNum() - 1; Level > 0; --Level)
+	{
+		const FSkeletalMeshLODInfo& Info = *Mesh.GetLODInfo(Level);
+		if (Info.ScreenSize.Default + (Level <= Now ? Info.LODHysteresis : 0.0f) > Size)
+		{
+			return Level;
+		}
+	}
+	return 0;
+}
+
+void CheckLevels(FAutomationTestBase& Test, const AMurimResidentActor& Person)
+{
+	const USkeletalMesh& Mesh = *Person.GetMesh()->GetSkeletalMeshAsset();
+	const double Radius = Person.GetMesh()->Bounds.SphereRadius;
+	const FString Who = TEXT("T-ENG-65 ") + FMurimResidentsConfig::NameOf(Person.GetResident().Id);
+	if (!Test.TestEqual(Who + TEXT(" has three levels"), Mesh.GetLODNum(), 3))
+	{
+		return;
+	}
+	double Out[3] = {};
+	double Back[3] = {};
+	int32 Now = 0;
+	for (double Cm = 300.0; Cm < 1200.0; Cm += 1.0)
+	{
+		const int32 Next = LevelAt(Mesh, Radius, Cm, Now);
+		Out[Next] = Next != Now ? Cm : Out[Next];
+		Now = Next;
+	}
+	for (double Cm = 1200.0; Cm > 300.0; Cm -= 1.0)
+	{
+		const int32 Next = LevelAt(Mesh, Radius, Cm, Now);
+		Back[Now] = Next != Now ? Cm : Back[Now];
+		Now = Next;
+	}
+	Test.TestTrue(FString::Printf(TEXT("%s changes at %.0f and %.0f cm, back at %.0f and %.0f cm"), *Who, Out[1], Out[2],
+	                              Back[1], Back[2]),
+	              FMath::Abs(Out[1] - 500.0) <= 25.0 && FMath::Abs(Out[2] - 800.0) <= 40.0 &&
+	                  FMath::Abs(Back[1] - 500.0) <= 25.0 && FMath::Abs(Back[2] - 800.0) <= 40.0);
+	for (const TCHAR* Shape : {TEXT("eyeBlink"), TEXT("eyeLookIn"), TEXT("eyeLookOut"), TEXT("eyeLookUp"), TEXT("eyeLookDown")})
+	{
+		for (const bool bLeft : {true, false})
+		{
+			const UMorphTarget* Morph = Mesh.FindMorphTarget(ShapeName(Shape, bLeft));
+			Test.TestTrue(FString::Printf(TEXT("%s has %s in the first two levels"), *Who, *ShapeName(Shape, bLeft).ToString()),
+			              Morph && Morph->HasDataForLOD(0) && Morph->HasDataForLOD(1));
+		}
+	}
+}
+
+/** Nothing of the drawn body may stand out of the box that decides whether it is drawn. */
+void CheckBounds(FAutomationTestBase& Test, AMurimResidentActor& Person)
+{
+	USkeletalMeshComponent& Mesh = *Person.GetMesh();
+	const FSkeletalMeshLODRenderData& Lod = Mesh.GetSkeletalMeshAsset()->GetResourceForRendering()->LODRenderData[2];
+	double Out = 0.0;
+	for (int32 Moment = 0; Moment < 4; ++Moment)
+	{
+		Pose(Person, 1.0);
+		Mesh.UpdateBounds();
+		const FBox Box = Mesh.Bounds.GetBox();
+		TArray<FMatrix44f> Joints;
+		Mesh.CacheRefToLocalMatrices(Joints);
+		TArray<FVector3f> Points;
+		USkeletalMeshComponent::ComputeSkinnedPositions(&Mesh, Points, Joints, Lod, *Lod.GetSkinWeightVertexBuffer());
+		for (const FVector3f& Point : Points)
+		{
+			const FVector At = Mesh.GetComponentTransform().TransformPosition(FVector(Point));
+			Out = FMath::Max(Out, FMath::Sqrt(Box.ComputeSquaredDistanceToPoint(At)));
+		}
+	}
+	Test.TestTrue(FString::Printf(TEXT("T-ENG-65 %s stands %.1f cm out of the box that decides about drawing"),
+	                              *FMurimResidentsConfig::NameOf(Person.GetResident().Id), Out),
+	              Out < 1.0);
+}
+} // namespace MurimResidentRuntime
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimResidentLevelsTest, "MurimGame.Runtime.Residents.T_ENG_65_Levels",
+                                 MurimResidentRuntime::Flags)
+bool FMurimResidentLevelsTest::RunTest(const FString&)
+{
+	using namespace MurimResidentRuntime;
+	const FStreet Street;
+	const TArray<FMurimResidentSpec> Shipped = ShippedCast();
+	if (!TestTrue(TEXT("T-ENG-65 street and data"), Street.IsReady() && Shipped.Num() == CastSize))
+	{
+		return false;
+	}
+	for (const FMurimResidentSpec& Resident : Shipped)
+	{
+		if (AMurimResidentActor* Person = StandUp(*this, Street, Resident))
+		{
+			CheckLevels(*this, *Person);
+			CheckBounds(*this, *Person);
+			TestEqual(TEXT("T-ENG-65 contact shadow follows the data"), Person->GetMesh()->bCastContactShadow != 0,
+			          Resident.bContactShadow);
+			Person->Destroy();
+		}
+	}
+	return !HasAnyErrors();
+}
+
+// --- In the street -------------------------------------------------------------------------------------------------
+
+namespace MurimResidentRuntime
+{
+/** The first people whose models are here, standing in a row that faces a hero at the origin. */
+TArray<FMurimResidentSpec> InARow(FAutomationTestBase& Test, int32 Count, double FirstCm, double StepCm)
+{
+	TArray<FMurimResidentSpec> Out;
+	for (FMurimResidentSpec Resident : ShippedCast())
+	{
+		if (Out.Num() < Count &&
+		    FPackageName::DoesPackageExist(FPackageName::ObjectPathToPackageName(FMurimResidentData::MeshPath(Resident))))
+		{
+			const double Side = 15.0 * (Out.Num() - 0.5 * (Count - 1));
+			const FVector At = FRotator(0.0, Side, 0.0).Vector() * (FirstCm + StepCm * Out.Num());
+			Resident.FeetCm = FMurimVec3{At.X, At.Y, 0.0};
+			Resident.YawDeg = FRotator::NormalizeAxis(Side + 180.0);
+			Out.Add(Resident);
+		}
+	}
+	Test.TestEqual(TEXT("Imported people for this test"), Out.Num(), Count);
+	return Out;
+}
+
+struct FLooks
+{
+	int32 Most = 0;
+	TSet<int32> Who;
+	bool bEyesObey = true; // Those chosen, and only those, are told to look
+};
+
+FLooks WatchLooks(const FStreet& Street, double Seconds)
+{
+	FLooks Out;
+	Street.Watch(Seconds,
+	             [&]()
+	             {
+		             Out.Most = FMath::Max(Out.Most, Street.Cast->GetAttention().CountLooking());
+		             for (int32 Index = 0; Index < Street.Cast->GetResidents().Num(); ++Index)
+		             {
+			             const bool bLooks = Street.Cast->GetAttention().IsLooking(Index);
+			             Out.bEyesObey &= Street.Cast->GetResidents()[Index]->GetAnim()->IsAskedToLook() == bLooks;
+			             if (bLooks)
+			             {
+				             Out.Who.Add(Index);
+			             }
+		             }
+	             });
+	return Out;
+}
+} // namespace MurimResidentRuntime
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimResidentNoticeTest, "MurimGame.Runtime.Residents.T_ENG_64_Notice",
+                                 MurimResidentRuntime::Flags)
+bool FMurimResidentNoticeTest::RunTest(const FString&)
+{
+	using namespace MurimResidentRuntime;
+	const FStreet Street;
+	const TArray<FMurimResidentSpec> Row = InARow(*this, 5, 260.0, 90.0);
+	if (!TestTrue(TEXT("T-ENG-64 street"), Street.IsReady()) || Row.Num() != 5)
+	{
+		return false;
+	}
+	Street.Summon(CastText(Row));
+	Street.Hero->PlaceAt(FVector::ZeroVector, 0.0);
+	FLooks Seen = WatchLooks(Street, 40.0);
+	TestEqual(TEXT("T-ENG-64 three look at once at most"), Seen.Most, 3);
+	TestTrue(TEXT("T-ENG-64 the nearest three and nobody else"),
+	         Seen.Who.Num() == 3 && Seen.Who.Contains(0) && Seen.Who.Contains(1) && Seen.Who.Contains(2));
+	TestTrue(TEXT("T-ENG-64 eyes follow the choice"), Seen.bEyesObey);
+
+	AActor* Wall = Street.AddBox(FVector(150.0, 0.0, 150.0), FVector(10.0, 900.0, 150.0));
+	WatchLooks(Street, 0.5);
+	Seen = WatchLooks(Street, 30.0);
+	TestEqual(TEXT("T-ENG-64 nobody looks through a wall"), Seen.Who.Num(), 0);
+	Wall->Destroy();
+	Seen = WatchLooks(Street, 30.0);
+	TestTrue(TEXT("T-ENG-64 without the wall they do"), Seen.Who.Num() > 0);
+
+	Street.Mode->SetPlayMode(EMurimPlayMode::Inspection);
+	WatchLooks(Street, 0.5);
+	Seen = WatchLooks(Street, 30.0);
+	TestEqual(TEXT("T-ENG-64 nobody looks at the free camera"), Seen.Who.Num(), 0);
+	Street.Mode->SetPlayMode(EMurimPlayMode::Hero);
+
+	Street.Hero->PlaceAt(FVector(1100.0, 0.0, 0.0), 0.0); // Behind them all, some within 8 m
+	WatchLooks(Street, 0.5);
+	Seen = WatchLooks(Street, 30.0);
+	TestEqual(TEXT("T-ENG-64 nobody looks behind their back"), Seen.Who.Num(), 0);
+	Street.Hero->PlaceAt(FVector(-600.0, 0.0, 0.0), 0.0); // The nearest is 8.3 m away
+	WatchLooks(Street, 0.5);
+	Seen = WatchLooks(Street, 30.0);
+	TestEqual(TEXT("T-ENG-64 nobody looks past 8 m"), Seen.Who.Num(), 0);
+	return !HasAnyErrors();
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimResidentPauseTest, "MurimGame.Runtime.Residents.T_ENG_62_Pause",
+                                 MurimResidentRuntime::Flags)
+bool FMurimResidentPauseTest::RunTest(const FString&)
+{
+	using namespace MurimResidentRuntime;
+	const FStreet Street;
+	const TArray<FMurimResidentSpec> Row = InARow(*this, 1, 300.0, 0.0);
+	if (!TestTrue(TEXT("T-ENG-62 street"), Street.IsReady()) || Row.Num() != 1)
+	{
+		return false;
+	}
+	Street.Summon(CastText(Row));
+	AMurimResidentActor* Person = Street.Cast->GetResidents().IsEmpty() ? nullptr : Street.Cast->GetResidents()[0].Get();
+	if (!TestNotNull(TEXT("T-ENG-62 somebody stands"), Person))
+	{
+		return false;
+	}
+	USkeletalMeshComponent* Mesh = Person->GetMesh();
+	Mesh->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
+	Mesh->bEnableUpdateRateOptimizations = false; // Nothing is drawn here, so everybody would count as far away
+	const FName Lid(TEXT("eyeBlinkLeft"));
+	const auto Step = [&]()
+	{
+		++GFrameCounter;
+		Street.Cast->Tick(static_cast<float>(Dt));
+		Mesh->TickComponent(static_cast<float>(Dt), LEVELTICK_All, nullptr);
+	};
+	int32 Frame = 0;
+	for (; Frame < 1200 && (Mesh->GetMorphTarget(Lid) < 0.2f || Mesh->GetMorphTarget(Lid) >= 1.0f); ++Frame)
+	{
+		Step();
+	}
+	TestTrue(TEXT("T-ENG-62 caught in the middle of a blink"), Frame < 1200);
+	Street.Mode->OpenPauseMenu();
+	Step();
+	const float Held = Mesh->GetMorphTarget(Lid);
+	const FTransform Chest = Mesh->GetBoneTransform(Mesh->GetBoneIndex(TEXT("spine_05")));
+	bool bStill = Held > 0.0f && Held < 1.0f;
+	for (int32 Wait = 0; Wait < 120; ++Wait)
+	{
+		Step();
+		bStill &= Mesh->GetMorphTarget(Lid) == Held &&
+		          Mesh->GetBoneTransform(Mesh->GetBoneIndex(TEXT("spine_05"))).Equals(Chest, 0.0);
+	}
+	TestTrue(FString::Printf(TEXT("T-ENG-62 a menu holds the lid at %.2f and the breath"), Held), bStill);
+	Street.Mode->ClosePauseMenu();
+	for (int32 Wait = 0; Wait < 30; ++Wait)
+	{
+		Step();
+	}
+	TestTrue(TEXT("T-ENG-62 and afterwards the blink ends"), Mesh->GetMorphTarget(Lid) == 0.0f);
+	return !HasAnyErrors();
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimResidentCastTest, "MurimGame.Runtime.Residents.T_ENG_66_Cast",
+                                 MurimResidentRuntime::Flags)
+bool FMurimResidentCastTest::RunTest(const FString&)
+{
+	using namespace MurimResidentRuntime;
+	const FStreet Street;
+	const TArray<FMurimResidentSpec> Shipped = ShippedCast();
+	if (!TestTrue(TEXT("T-ENG-66 street and data"), Street.IsReady() && Shipped.Num() == CastSize))
+	{
+		return false;
+	}
+	const auto Places = [&Street]()
+	{
+		TArray<FString> Out;
+		for (TActorIterator<AMurimResidentActor> It(Street.World); It; ++It)
+		{
+			Out.Add(FString::Printf(TEXT("%d at %s"), It->GetResident().Id, *It->GetActorTransform().ToString()));
+		}
+		Out.Sort();
+		return Out;
+	};
+	Street.Cast->SummonCast();
+	Street.Cast->FinishCast();
+	const TArray<FString> First = Places();
+	TestEqual(TEXT("T-ENG-66 24 people after the start"), First.Num(), CastSize);
+	Street.Cast->SummonCast();
+	Street.Cast->FinishCast();
+	Street.Mode->ReturnToTitle();
+	Street.Watch(0.5, []() {});
+	TestTrue(TEXT("T-ENG-66 the same at the title"), Places() == First);
+	Street.Mode->StartNewSession();
+	Street.Mode->OpenPauseMenu();
+	Street.Watch(0.5, []() {});
+	Street.Mode->ClosePauseMenu();
+	Street.Watch(0.5, []() {});
+	TestTrue(TEXT("T-ENG-66 the same 24 in the same places after a new start"), Places() == First);
+
+	return !HasAnyErrors();
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimResidentMissingTest, "MurimGame.Runtime.Residents.T_ENG_66_Missing",
+                                 MurimResidentRuntime::Flags)
+bool FMurimResidentMissingTest::RunTest(const FString&)
+{
+	using namespace MurimResidentRuntime;
+	const FStreet Other; // In a test of its own: two game instances at once share their console commands
+	if (!TestTrue(TEXT("T-ENG-66 street"), Other.IsReady()))
+	{
+		return false;
+	}
+	AddExpectedMessagePlain(TEXT("Residents without assets are left out: 07 Dyer (model)"), ELogVerbosity::Warning,
+	                        EAutomationExpectedMessageFlags::Contains, 1);
+	Other.Cast->HideAssetsForTest(7);
+	Other.Cast->SummonCast();
+	Other.Cast->FinishCast();
+	TestTrue(TEXT("T-ENG-66 without the dyer's model the other 23 still stand"),
+	         Other.Cast->CountResidents() == CastSize - 1 && !Other.Cast->FindResident(7));
+	return !HasAnyErrors();
+}
+
+// --- Meeting the hero ----------------------------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimResidentBumpTest, "MurimGame.Runtime.Residents.T_ENG_61_Bump",
+                                 MurimResidentRuntime::Flags)
+bool FMurimResidentBumpTest::RunTest(const FString&)
+{
+	using namespace MurimResidentRuntime;
+	const FStreet Street;
+	if (!TestTrue(TEXT("T-ENG-61 street"), Street.IsReady()))
+	{
+		return false;
+	}
+	Street.Settle();
+	AMurimResidentActor* Person = Street.World->SpawnActor<AMurimResidentActor>(FVector(400.0, 0.0, 0.0), FRotator::ZeroRotator);
+	TestTrue(TEXT("T-ENG-61 a body counts as furniture, not as ground"),
+	         FMurimHeroSurface::Classify(Person->GetBody()) == EMurimHeroSurface::Furniture);
+	double Highest = 0.0;
+	double Nearest = 1.0e9;
+	double LeastFreeCm = 1.0e9;
+	const auto Watch = [&]()
+	{
+		Highest = FMath::Max(Highest, FMath::Abs(Street.Hero->GetFeetCm().Z));
+		Nearest = FMath::Min(Nearest, FVector::Dist2D(Street.Hero->GetFeetCm(), Person->GetActorLocation()));
+	};
+	for (const double Aside : {-50.0, -20.0, -3.0, 0.0, 3.0, 20.0, 50.0})
+	{
+		for (const bool bSprint : {false, true})
+		{
+			Street.Hero->PlaceAt(FVector(0.0, Aside, 0.0), 0.0);
+			FMurimHeroIntent Go;
+			Go.MoveDir = FMurimVec2{1.0, 0.0};
+			Go.bSprint = bSprint;
+			for (int32 Frame = 0; Frame < 240; ++Frame)
+			{
+				Street.StepHero(Go);
+				Watch();
+			}
+			const FVector Met = Street.Hero->GetFeetCm();
+			Go.MoveDir = FMurimVec2{-1.0, 0.0};
+			for (int32 Frame = 0; Frame < 90; ++Frame)
+			{
+				Street.StepHero(Go);
+				Watch();
+			}
+			LeastFreeCm = FMath::Min(LeastFreeCm, FVector::Dist2D(Met, Street.Hero->GetFeetCm()));
+		}
+	}
+	TestTrue(FString::Printf(TEXT("T-ENG-61 nobody lifts her (%.1f cm)"), Highest), Highest < 5.0);
+	TestTrue(FString::Printf(TEXT("T-ENG-61 she never gets into anybody (%.1f cm)"), Nearest), Nearest > 60.0);
+	TestTrue(FString::Printf(TEXT("T-ENG-61 she is never caught (%.0f cm away in 1.5 s)"), LeastFreeCm), LeastFreeCm > 150.0);
+
+	// The lens does not pump when somebody stands between it and her, or beside it
+	Street.Hero->PlaceAt(FVector(600.0, 0.0, 0.0), 0.0);
+	for (int32 Frame = 0; Frame < 120; ++Frame)
+	{
+		Street.StepHero(FMurimHeroIntent{});
+	}
+	const FMurimHeroCameraPose& View = Street.Hero->GetHeroCamera()->GetPose();
+	TestTrue(FString::Printf(TEXT("T-ENG-61 the view keeps %.0f of %.0f cm"), View.DistanceCm, View.WantedDistanceCm),
+	         View.DistanceCm > View.WantedDistanceCm - 1.0 && !View.bPulledIn);
+	return !HasAnyErrors();
+}
+
+// --- Switches ------------------------------------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimResidentSwitchTest, "MurimGame.Runtime.Residents.T_ENG_62_Switches",
+                                 MurimResidentRuntime::Flags)
+bool FMurimResidentSwitchTest::RunTest(const FString&)
+{
+	using namespace MurimResidentRuntime;
+	FMurimScopedSettingsAndCvarGuard Guard;
+	const FStreet Street;
+	const TArray<FMurimResidentSpec> Row = InARow(*this, 1, 300.0, 0.0);
+	UMurimPlaytestHookSubsystem* Hooks =
+	    Street.IsReady() ? Street.Scope.GameInstance->GetSubsystem<UMurimPlaytestHookSubsystem>() : nullptr;
+	if (!TestNotNull(TEXT("T-ENG-62 hooks"), Hooks) || Row.Num() != 1)
+	{
+		return false;
+	}
+	const FTempData Script(TEXT("{\"schemaVersion\":1,\"id\":\"RESIDENTS\",\"kind\":\"Assert\",\"steps\":["
+	                            "{\"op\":\"resident_face\",\"flag\":true,\"x\":7,\"yaw\":-400,\"pitch\":12},"
+	                            "{\"op\":\"resident_lod\",\"speed\":9},{\"op\":\"wait_frames\",\"frames\":30},"
+	                            "{\"op\":\"resident_face\",\"flag\":false},{\"op\":\"resident_lod\",\"speed\":-1}]}"));
+	const auto Run = [&](int32 Frames)
+	{
+		for (int32 Frame = 0; Frame < Frames && Hooks->IsScriptRunning(); ++Frame)
+		{
+			Hooks->Tick(static_cast<float>(Dt));
+			++GFrameCounter;
+		}
+	};
+	TestTrue(TEXT("T-ENG-62 script loads"), Hooks->LoadPlaytestScriptFromFile(Script.Path));
+	Run(300);
+	TestFalse(TEXT("T-ENG-62 with nobody in the world the steps fail"), Hooks->DidScriptPass());
+
+	Street.Summon(CastText(Row));
+	TestTrue(TEXT("T-ENG-62 script loads again"), Hooks->LoadPlaytestScriptFromFile(Script.Path));
+	Run(25);
+	const MurimResidentDev::FFace Face = MurimResidentDev::GetFace();
+	TestTrue(TEXT("T-ENG-62 the face is held, with its numbers in range"),
+	         Face.bHold && Face.Blink == 1.0 && Face.LookYawDeg == -90.0 && Face.LookPitchDeg == 12.0);
+	TestEqual(TEXT("T-ENG-62 the level is held in range"), MurimResidentDev::GetForcedLod(), 2);
+	Street.Cast->Tick(static_cast<float>(Dt));
+	TestEqual(TEXT("T-ENG-62 and reaches the mesh"), Street.Cast->GetResidents()[0]->GetMesh()->GetForcedLOD(), 3);
+	Run(300);
+	TestTrue(TEXT("T-ENG-62 the steps pass"), Hooks->DidScriptPass());
+	TestTrue(TEXT("T-ENG-62 life goes on afterwards"),
+	         !MurimResidentDev::GetFace().bHold && MurimResidentDev::GetForcedLod() == -1);
+
+	// A console that keeps its own value must fail the step and not be reported as ok
+	IConsoleVariable* Blink = IConsoleManager::Get().FindConsoleVariable(TEXT("murim.Residents.Blink"));
+	if (TestNotNull(TEXT("T-ENG-62 the switch exists"), Blink))
+	{
+		Blink->SetOnChangedCallback(FConsoleVariableDelegate::CreateLambda(
+		    [](IConsoleVariable* Variable)
+		    {
+			    if (Variable->GetFloat() != 0.25f)
+			    {
+				    Variable->Set(0.25f, ECVF_SetByConsole);
+			    }
+		    }));
+		TestTrue(TEXT("T-ENG-62 script loads once more"), Hooks->LoadPlaytestScriptFromFile(Script.Path));
+		Run(300);
+		TestFalse(TEXT("T-ENG-62 a switch that does not take fails the step"), Hooks->DidScriptPass());
+		Blink->SetOnChangedCallback(FConsoleVariableDelegate());
+		TestTrue(TEXT("T-ENG-62 and takes again afterwards, over a value typed in"),
+		         MurimResidentDev::SetFace({true, 0.75, 5.0, 0.0}) && MurimResidentDev::GetFace().Blink == 0.75);
+		MurimResidentDev::Reset();
+	}
+	return !HasAnyErrors();
+}
+
+// --- The city ------------------------------------------------------------------------------------------------------
+
+namespace MurimResidentRuntime
+{
+/** The shipped map in a game world of its own, as T-ENG-34 loads it. */
+struct FCity
+{
+	UGameInstance* GameInstance = nullptr;
+	UWorld* World = nullptr;
+	UWorld* PreviousWorld = GWorld;
+	bool bPreviousPlay = GIsPlayInEditorWorld;
+
+	bool Load()
+	{
+		GameInstance = NewObject<UGameInstance>(GEngine);
+		GameInstance->AddToRoot();
+		GameInstance->InitializeStandalone(TEXT("T_ENG_61_Standalone"));
+		FWorldContext* const Context = GameInstance->GetWorldContext();
+		if (FindPackage(nullptr, MurimAssetPaths::CrossingsMap) != nullptr)
+		{
+			Context->PIEInstance = 9;
+#if WITH_EDITOR
+			if (GIsEditor && !IsRunningGame())
+			{
+				Context->WorldType = EWorldType::PIE;
+			}
+#endif
+		}
+		FString Error;
+		const FURL Url(nullptr, MurimAssetPaths::CrossingsMap, TRAVEL_Absolute);
+		World = GEngine->LoadMap(*Context, Url, nullptr, Error) ? Context->World() : nullptr;
+		const bool bWhole = World && AMurimGameMode::EnsureDetailSublevelLoaded(World);
+#if WITH_EDITOR
+		FStaticMeshCompilingManager::Get().FinishAllCompilation();
+#endif
+		return bWhole;
+	}
+
+	~FCity()
+	{
+		if (World)
+		{
+			World->EndPlay(EEndPlayReason::Quit);
+			GameInstance->Shutdown();
+			World->RemoveFromRoot();
+			World->DestroyWorld(false);
+			GEngine->DestroyWorldContext(World);
+		}
+		if (GameInstance)
+		{
+			GameInstance->RemoveFromRoot();
+		}
+		GWorld = PreviousWorld ? PreviousWorld : GWorld;
+		GIsPlayInEditorWorld = bPreviousPlay;
+	}
+};
+
+/** Ground, walls and doors round one place. */
+void CheckPlace(FAutomationTestBase& Test, const UWorld& World, const FMurimResidentSpec& Resident)
+{
+	const FString Who = TEXT("T-ENG-61 ") + FMurimResidentsConfig::NameOf(Resident.Id);
+	const FVector Feet(Resident.FeetCm.X, Resident.FeetCm.Y, Resident.FeetCm.Z);
+	FHitResult Hit;
+	const FCollisionQueryParams Drawn(SCENE_QUERY_STAT(MurimResidentTest), true);
+	double Gap = 1.0e6;
+	if (World.LineTraceSingleByChannel(Hit, Feet + FVector(0.0, 0.0, 40.0), Feet - FVector(0.0, 0.0, 60.0), ECC_Pawn, Drawn))
+	{
+		Gap = Feet.Z - Hit.ImpactPoint.Z;
+	}
+	Test.TestTrue(FString::Printf(TEXT("%s stands %.1f cm above the ground, on %s"), *Who, Gap, *GetNameSafe(Hit.GetActor())),
+	              FMath::Abs(Gap) <= 2.0);
+
+	TArray<FOverlapResult> Near;
+	const FCollisionShape Room = FCollisionShape::MakeCapsule(59.0f, 70.0f);
+	World.OverlapMultiByObjectType(Near, Feet + FVector(0.0, 0.0, 125.0), FQuat::Identity,
+	                               FCollisionObjectQueryParams(ECC_WorldStatic), Room, Drawn);
+	FString Wall;
+	for (const FOverlapResult& Piece : Near)
+	{
+		if (FMurimHeroSurface::Classify(Piece.GetComponent()) == EMurimHeroSurface::Structure)
+		{
+			Wall = GetNameSafe(Piece.GetComponent()->GetOwner());
+		}
+	}
+	Test.TestTrue(FString::Printf(TEXT("%s has 60 cm to walls %s"), *Who, *Wall), Wall.IsEmpty());
+	double Door = 1.0e6;
+	for (TActorIterator<AMurimDoorActor> It(&World); It; ++It)
+	{
+		const bool bFloor = FMath::Abs(It->GetActorLocation().Z - Feet.Z) < 250.0;
+		Door = bFloor ? FMath::Min(Door, FVector::Dist2D(It->GetActorLocation(), Feet)) : Door;
+	}
+	Test.TestTrue(FString::Printf(TEXT("%s is %.0f cm from the nearest door"), *Who, Door), Door >= 120.0);
+}
+} // namespace MurimResidentRuntime
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimResidentCityTest, "MurimGame.Runtime.Residents.T_ENG_61_City",
+                                 MurimResidentRuntime::Flags)
+bool FMurimResidentCityTest::RunTest(const FString&)
+{
+	using namespace MurimResidentRuntime;
+	FCity City;
+	const TArray<FMurimResidentSpec> Shipped = ShippedCast();
+	if (!TestTrue(TEXT("T-ENG-61 city and data"), City.Load() && Shipped.Num() == CastSize))
+	{
+		return false;
+	}
+	for (int32 Index = 0; Index < Shipped.Num(); ++Index)
+	{
+		CheckPlace(*this, *City.World, Shipped[Index]);
+		for (int32 Other = Index + 1; Other < Shipped.Num(); ++Other)
+		{
+			const FMurimVec3& A = Shipped[Index].FeetCm;
+			const FMurimVec3& B = Shipped[Other].FeetCm;
+			TestTrue(FString::Printf(TEXT("T-ENG-61 %d and %d keep apart"), Index + 1, Other + 1),
+			         FVector::Dist(FVector(A.X, A.Y, A.Z), FVector(B.X, B.Y, B.Z)) >= 60.0);
+		}
+	}
+	UMurimResidentSubsystem* Cast = City.World->GetSubsystem<UMurimResidentSubsystem>();
+	AMurimGameMode* Mode = City.World->GetAuthGameMode<AMurimGameMode>();
+	if (!TestTrue(TEXT("T-ENG-61 the city has a cast and a mode"), Cast && Mode))
+	{
+		return false;
+	}
+	Cast->SummonCast();
+	Cast->FinishCast();
+	Mode->StartNewSession();
+	Cast->Tick(0.2f);
+	TestEqual(TEXT("T-ENG-66 24 people stand in the city"), Cast->CountResidents(), CastSize);
+	int32 Dry = 0;
+	int32 Open = 0;
+	for (const AMurimResidentActor* Person : Cast->GetResidents())
+	{
+		const float Exposure = Person->GetExposure();
+		AddInfo(FString::Printf(TEXT("%s: exposure %.1f"), *FMurimResidentsConfig::NameOf(Person->GetResident().Id), Exposure));
+		TestTrue(TEXT("T-ENG-61 the shelter has been read"), Exposure >= 0.0f && Exposure <= 1.0f);
+		Dry += Exposure == 0.0f ? 1 : 0;
+		Open += Exposure == 1.0f ? 1 : 0;
+	}
+	TestTrue(FString::Printf(TEXT("T-ENG-61 %d stand dry and %d in the open"), Dry, Open), Dry > 0 && Open > 0);
+	return !HasAnyErrors();
+}
+
+#endif

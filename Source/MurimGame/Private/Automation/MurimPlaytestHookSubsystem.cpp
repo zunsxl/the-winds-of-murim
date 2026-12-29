@@ -60,6 +60,7 @@
 #include "RenderTargetPool.h"
 #include "RenderTimer.h"
 #include "Rendering/NaniteStreamingManager.h"
+#include "Residents/MurimResidentDev.h"
 #include "RenderingThread.h"
 #include "Scalability.h"
 #include "Serialization/JsonSerializer.h"
@@ -1951,6 +1952,7 @@ bool AreDiagnosticViewportFlagsAltered(const UGameViewportClient* Viewport)
 
 void UMurimPlaytestHookSubsystem::RestoreDiagnosticOverrides()
 {
+	MurimResidentDev::Reset();
 	UGameViewportClient* const Viewport = GEngine ? GEngine->GameViewport : nullptr;
 	if (bDiagnosticLayersAltered || AreDiagnosticViewportFlagsAltered(Viewport))
 	{
@@ -2463,6 +2465,7 @@ bool UMurimPlaytestHookSubsystem::ShouldWaitBeforeStep(const FMurimPlaytestStep&
 {
 	if (Step.Op == TEXT("wait_ready"))
 	{
+		MurimResidentDev::HasCast(GetWorld()); // Whoever is still on the way comes in now
 		return WaitForRenderAssets();
 	}
 	if (Step.Op != TEXT("capture_screenshot") && Step.Op != TEXT("capture_motion_pair"))
@@ -5758,6 +5761,23 @@ bool UMurimPlaytestHookSubsystem::HandleMeasureAirStep(const FMurimPlaytestStep&
 	return true;
 }
 
+/** Holds every resident's face, or their detail level, for a picture. The numbers are brought into range there. */
+bool UMurimPlaytestHookSubsystem::HandleResidentStep(const FMurimPlaytestStep& Step)
+{
+	FramesSinceVisualOverride = 0;
+	if (!MurimResidentDev::HasCast(GetWorld()))
+	{
+		RecordAssertionResult(Step.Op, false, TEXT("no resident stands in this world"));
+		return true;
+	}
+	const MurimResidentDev::FFace Face =
+	    Step.bFlag ? MurimResidentDev::FFace{true, Step.X, Step.YawDeg, Step.PitchDeg} : MurimResidentDev::FFace{};
+	const bool bTook =
+	    Step.Op == TEXT("resident_face") ? MurimResidentDev::SetFace(Face) : MurimResidentDev::SetForcedLod(Step.Speed);
+	RecordAssertionResult(Step.Op, bTook, bTook ? TEXT("ok") : TEXT("the switch did not take the value"));
+	return true;
+}
+
 bool UMurimPlaytestHookSubsystem::DispatchDiagnosticStep(const FMurimPlaytestStep& Step)
 {
 	UWorld* const World = GetWorld();
@@ -5786,6 +5806,10 @@ bool UMurimPlaytestHookSubsystem::DispatchDiagnosticStep(const FMurimPlaytestSte
 		const bool bPlaced = PlaceScaleFigure(Step);
 		RecordAssertionResult(Step.Op, bPlaced, bPlaced ? TEXT("ok") : TEXT("figure could not be placed"));
 		return bPlaced;
+	}
+	if (Step.Op == TEXT("resident_face") || Step.Op == TEXT("resident_lod"))
+	{
+		return HandleResidentStep(Step);
 	}
 	if (Step.Op == TEXT("shadow_staff"))
 	{

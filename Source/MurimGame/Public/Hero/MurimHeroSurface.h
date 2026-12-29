@@ -9,7 +9,7 @@ enum class EMurimHeroSurface : uint8
 {
 	Structure, // Walls, floors, roofs, paving, stairs, banks, bridges, rock. Blocks both
 	Door,      // A working leaf
-	Furniture, // Stools, chests, stock and street dressing. The hero steers round it and never climbs it
+	Furniture, // Stools, chests, stock, street dressing and standing residents. The hero steers round it and never climbs it
 	Foliage,   // Plants. The lens passes through
 	Other      // Anything unknown is treated as Structure
 };

@@ -1,0 +1,354 @@
+#include "Residents/MurimResidentSubsystem.h"
+#include "../Core/MurimStartupWorldGuard.h"
+#include "Animation/AnimSequence.h"
+#include "CollisionQueryParams.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Core/MurimConstants.h"
+#include "Core/MurimGameMode.h"
+#include "Core/MurimTimeWeatherSubsystem.h"
+#include "Engine/AssetManager.h"
+#include "Engine/SkeletalMesh.h"
+#include "Engine/StreamableManager.h"
+#include "Engine/World.h"
+#include "Hero/MurimHeroCharacter.h"
+#include "Misc/PackageName.h"
+#include "Residents/MurimResidentActor.h"
+#include "Residents/MurimResidentAnimInstance.h"
+#include "Residents/MurimResidentData.h"
+#include "Residents/MurimResidentDev.h"
+
+namespace
+{
+constexpr double LooksEverySec = 0.125; // How often people take notice. Eyes follow her every frame
+constexpr double LatestSummonSec = 5.0; // Without a hero on the title, as with the inspection camera
+constexpr int32 ArrivalsAFrame = 1;
+constexpr uint64 AttentionSeed = 0x5A11'0424ULL;
+constexpr double HeroEyeHeightCm = 157.0;
+constexpr double HeroEyeAboveHeadCm = 11.0; // From the head joint to the eyes
+constexpr double HeroEyeAheadCm = 8.0;
+
+UObject* FindLoaded(const FString& ObjectPath)
+{
+	return FPackageName::DoesPackageExist(FPackageName::ObjectPathToPackageName(ObjectPath))
+	           ? FSoftObjectPath(ObjectPath).TryLoad()
+	           : nullptr;
+}
+} // namespace
+
+bool UMurimResidentSubsystem::ShouldCreateSubsystem(UObject* Outer) const
+{
+	return Super::ShouldCreateSubsystem(Outer) && MurimStartupWorldGuard::ShouldCreateGameWorldSubsystem(Outer);
+}
+
+TStatId UMurimResidentSubsystem::GetStatId() const
+{
+	RETURN_QUICK_DECLARE_CYCLE_STAT(UMurimResidentSubsystem, STATGROUP_Tickables);
+}
+
+void UMurimResidentSubsystem::Deinitialize()
+{
+	if (Loading.IsValid())
+	{
+		Loading->CancelHandle();
+		Loading.Reset();
+	}
+	Residents.Reset();
+	Super::Deinitialize();
+}
+
+// --- Coming in -----------------------------------------------------------------------------------------------------
+
+/** The two-crossing city as the player enters it. Automation tests that open it ask for the cast themselves. */
+bool UMurimResidentSubsystem::IsHome() const
+{
+	const UWorld* World = GetWorld();
+	return !GIsAutomationTesting && World &&
+	       UWorld::RemovePIEPrefix(World->GetOutermost()->GetName()) == MurimAssetPaths::CrossingsMap;
+}
+
+/** After the hero, so that the launch cover and her own loading never wait for the cast. */
+bool UMurimResidentSubsystem::IsTimeToSummon(const AMurimGameMode* Mode) const
+{
+	const UWorld* World = GetWorld();
+	if (!Mode || !World || !IsHome())
+	{
+		return false;
+	}
+	return Mode->GetHero() || Mode->GetSessionState() == EMurimGameSessionState::LiveCity ||
+	       World->GetRealTimeSeconds() > LatestSummonSec;
+}
+
+void UMurimResidentSubsystem::SummonCast(const FString& OverrideDataPath)
+{
+	if (Stage != EStage::Waiting)
+	{
+		return;
+	}
+	Stage = EStage::Loading;
+	FMurimResidentsConfig Config;
+	FMurimResidentData::Load(Config, OverrideDataPath);
+	Attention.Configure(Config.Attention);
+	TArray<FSoftObjectPath> Paths;
+	for (const FMurimResidentSpec& Resident : Config.Residents)
+	{
+		for (const FString& Path : {FMurimResidentData::MeshPath(Resident), FMurimResidentData::StancePath(Resident)})
+		{
+			if (FPackageName::DoesPackageExist(FPackageName::ObjectPathToPackageName(Path)))
+			{
+				Paths.Emplace(Path);
+			}
+		}
+	}
+	Expected = MoveTemp(Config.Residents);
+	if (!Paths.IsEmpty() && UAssetManager::IsInitialized())
+	{
+		Loading = UAssetManager::GetStreamableManager().RequestAsyncLoad(MoveTemp(Paths), FStreamableDelegate(),
+		                                                                 FStreamableManager::DefaultAsyncLoadPriority);
+	}
+}
+
+void UMurimResidentSubsystem::FinishCast()
+{
+	if (Stage == EStage::Waiting && IsHome())
+	{
+		SummonCast();
+	}
+	if (Loading.IsValid() && !Loading->HasLoadCompleted())
+	{
+		Loading->WaitUntilComplete();
+	}
+	StepArrival(FMurimResidentsConfig::CastSize);
+}
+
+/** Standing somebody up builds their body, so the cast does not arrive in a single frame. */
+void UMurimResidentSubsystem::StepArrival(int32 Most)
+{
+	if (Stage == EStage::Loading && (!Loading.IsValid() || !Loading->IsLoadingInProgress()))
+	{
+		Stage = EStage::Arriving;
+	}
+	if (Stage != EStage::Arriving)
+	{
+		return;
+	}
+	for (int32 Count = 0; Count < Most && !Expected.IsEmpty(); ++Count)
+	{
+		const FMurimResidentSpec Next = Expected[0];
+		Expected.RemoveAt(0);
+		Stand(Next);
+	}
+	if (Expected.IsEmpty())
+	{
+		Stage = EStage::Standing;
+		Loading.Reset(); // The actors hold their own assets now
+		Attention.Reset(Residents.Num(), AttentionSeed);
+		ReportMissing();
+	}
+}
+
+void UMurimResidentSubsystem::Stand(const FMurimResidentSpec& Resident)
+{
+	USkeletalMesh* Shape = Cast<USkeletalMesh>(FindLoaded(FMurimResidentData::MeshPath(Resident)));
+#if !UE_BUILD_SHIPPING
+	Shape = Resident.Id == HiddenId ? nullptr : Shape;
+#endif
+	UAnimSequence* Stance = Cast<UAnimSequence>(FindLoaded(FMurimResidentData::StancePath(Resident)));
+	if (!Shape || !Stance || Stance->GetSkeleton() != Shape->GetSkeleton())
+	{
+		const TCHAR* const What = !Shape ? TEXT(" (model)") : TEXT(" (stance)");
+		Missing.Add(FMurimResidentsConfig::NameOf(Resident.Id) + What);
+		return;
+	}
+	FActorSpawnParameters Spawn;
+	Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	Spawn.ObjectFlags |= RF_Transient;
+	Spawn.Name = FName(*FString::Printf(TEXT("Resident_%02d_%s"), Resident.Id, *Resident.Key));
+	Spawn.NameMode = FActorSpawnParameters::ESpawnActorNameMode::Requested;
+	const FVector Feet(Resident.FeetCm.X, Resident.FeetCm.Y, Resident.FeetCm.Z);
+	if (AMurimResidentActor* Person =
+	        GetWorld()->SpawnActor<AMurimResidentActor>(Feet, FRotator(0.0, Resident.YawDeg, 0.0), Spawn))
+	{
+		Person->Become(Resident, Shape, Stance);
+		Person->SetHeld(bHeldNow);
+		Residents.Add(Person);
+	}
+}
+
+void UMurimResidentSubsystem::ReportMissing()
+{
+	if (!Missing.IsEmpty())
+	{
+		UE_LOG(LogMurimGame, Warning, TEXT("Residents without assets are left out: %s"),
+		       *FString::Join(Missing, TEXT(", ")));
+	}
+	UE_LOG(LogMurimGame, Log, TEXT("%d residents stand in the city"), Residents.Num());
+}
+
+int32 UMurimResidentSubsystem::CountResidents() const
+{
+	int32 Count = 0;
+	for (const AMurimResidentActor* Person : Residents)
+	{
+		Count += IsValid(Person) ? 1 : 0;
+	}
+	return Count;
+}
+
+AMurimResidentActor* UMurimResidentSubsystem::FindResident(int32 Id) const
+{
+	for (AMurimResidentActor* Person : Residents)
+	{
+		if (IsValid(Person) && Person->GetResident().Id == Id)
+		{
+			return Person;
+		}
+	}
+	return nullptr;
+}
+
+// --- Every day -----------------------------------------------------------------------------------------------------
+
+void UMurimResidentSubsystem::Tick(float DeltaTime)
+{
+	Super::Tick(DeltaTime);
+	const UWorld* World = GetWorld();
+	const AMurimGameMode* Mode = World ? World->GetAuthGameMode<AMurimGameMode>() : nullptr;
+	if (Stage == EStage::Waiting && IsTimeToSummon(Mode))
+	{
+		SummonCast();
+	}
+	StepArrival(ArrivalsAFrame);
+	if (Stage != EStage::Standing || !Mode)
+	{
+		return;
+	}
+#if !UE_BUILD_SHIPPING
+	ApplyForcedLod();
+#endif
+	const EMurimGameSessionState State = Mode->GetSessionState();
+	const bool bMenu = State == EMurimGameSessionState::PauseMenu || State == EMurimGameSessionState::PassTimeModal ||
+	                   (State == EMurimGameSessionState::SettingsModal &&
+	                    Mode->GetSettingsCaller() != EMurimModalCaller::TitleScreen);
+	HoldWhile(bMenu);
+	if (!bMenu)
+	{
+		ReadShelterOnce(*Mode);
+		StepAttention(DeltaTime, *Mode);
+	}
+}
+
+void UMurimResidentSubsystem::HoldWhile(bool bHeld)
+{
+	if (bHeld == bHeldNow)
+	{
+		return;
+	}
+	bHeldNow = bHeld;
+	for (AMurimResidentActor* Person : Residents)
+	{
+		if (IsValid(Person))
+		{
+			Person->SetHeld(bHeld);
+		}
+	}
+}
+
+/** In a running session the roofs are loaded and the weather has its dry volumes. Asking earlier would wait for them.
+ */
+void UMurimResidentSubsystem::ReadShelterOnce(const AMurimGameMode& Mode)
+{
+	if (bShelterRead || Mode.GetSessionState() != EMurimGameSessionState::LiveCity)
+	{
+		return;
+	}
+	bShelterRead = true;
+	const UMurimTimeWeatherSubsystem* Weather = GetWorld()->GetSubsystem<UMurimTimeWeatherSubsystem>();
+	for (AMurimResidentActor* Person : Residents)
+	{
+		if (IsValid(Person))
+		{
+			Person->ReadShelter(Weather);
+		}
+	}
+}
+
+FVector UMurimResidentSubsystem::HeroEyesCm(const AMurimHeroCharacter& Hero)
+{
+	const FVector Ahead = FRotator(0.0, Hero.GetMotion().FacingYawDeg, 0.0).Vector() * HeroEyeAheadCm;
+	const USkeletalMeshComponent* Mesh = Hero.GetMesh();
+	const FName Head(TEXT("head"));
+	if (Mesh && Mesh->GetSkeletalMeshAsset() && Mesh->GetBoneIndex(Head) != INDEX_NONE)
+	{
+		return Mesh->GetBoneLocation(Head) + Ahead + FVector(0.0, 0.0, HeroEyeAboveHeadCm);
+	}
+	return Hero.GetFeetCm() + Ahead + FVector(0.0, 0.0, HeroEyeHeightCm);
+}
+
+FMurimResidentSight UMurimResidentSubsystem::SightOf(const AMurimResidentActor& Resident,
+                                                     const AMurimHeroCharacter& Hero, const FVector& EyesCm) const
+{
+	const FVector Way = Hero.GetFeetCm() - Resident.GetActorLocation();
+	FMurimResidentSight Sight;
+	Sight.DistanceCm = Way.Size();
+	Sight.OffDeg = FMath::Abs(FMath::FindDeltaAngleDegrees(Resident.GetActorRotation().Yaw, Way.Rotation().Yaw));
+	if (Attention.CouldNotice(Sight))
+	{
+		// The drawn triangles, so that people see through an open shop front and not through its wall.
+		FCollisionQueryParams Drawn(SCENE_QUERY_STAT(MurimResidentSight), true, &Resident);
+		Drawn.AddIgnoredActor(&Hero);
+		Sight.bClear = !GetWorld()->LineTraceTestByChannel(Resident.GetEyesCm(), EyesCm, ECC_Visibility, Drawn);
+	}
+	return Sight;
+}
+
+void UMurimResidentSubsystem::StepAttention(double DeltaSeconds, const AMurimGameMode& Mode)
+{
+	const AMurimHeroCharacter* Hero = Mode.IsHeroActive() ? Mode.GetHero() : nullptr;
+	const FVector Eyes = Hero ? HeroEyesCm(*Hero) : FVector::ZeroVector;
+	SinceLookSec += DeltaSeconds;
+	if (SinceLookSec >= LooksEverySec)
+	{
+		Sights.Reset();
+		for (const AMurimResidentActor* Person : Residents)
+		{
+			Sights.Add(Hero && IsValid(Person) ? SightOf(*Person, *Hero, Eyes) : FMurimResidentSight{});
+		}
+		Attention.Step(SinceLookSec, Sights);
+		SinceLookSec = 0.0;
+	}
+	for (int32 Index = 0; Index < Residents.Num(); ++Index)
+	{
+		UMurimResidentAnimInstance* Anim = IsValid(Residents[Index]) ? Residents[Index]->GetAnim() : nullptr;
+		if (!Anim)
+		{
+			continue;
+		}
+		if (Hero && Attention.IsLooking(Index))
+		{
+			Anim->LookAt(Eyes);
+		}
+		else
+		{
+			Anim->LookAway();
+		}
+	}
+}
+
+#if !UE_BUILD_SHIPPING
+void UMurimResidentSubsystem::ApplyForcedLod()
+{
+	const int32 Wanted = MurimResidentDev::GetForcedLod();
+	if (Wanted == AppliedLod)
+	{
+		return;
+	}
+	AppliedLod = Wanted;
+	for (AMurimResidentActor* Person : Residents)
+	{
+		if (IsValid(Person))
+		{
+			Person->GetMesh()->SetForcedLOD(Wanted + 1); // The engine counts from 1 and takes 0 for automatic
+		}
+	}
+}
+#endif

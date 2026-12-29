@@ -311,6 +311,7 @@ private:
 	void FlushActiveRouteTraceArtifact(bool bCompleted) const;
 	/** Diagnosis for the capture scripts: one named layer of the picture on or off, and a scale figure. */
 	bool DispatchDiagnosticStep(const FMurimPlaytestStep& Step);
+	bool HandleResidentStep(const FMurimPlaytestStep& Step);
 	bool HandleMeasureAirStep(const FMurimPlaytestStep& Step);
 	bool ShowDiagnosticLayer(const FString& Layer, bool bShow);
 	bool PlaceScaleFigure(const FMurimPlaytestStep& Step);

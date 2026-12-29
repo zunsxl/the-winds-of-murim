@@ -1,0 +1,143 @@
+#include "Residents/MurimResidentActor.h"
+#include "Animation/AnimSequence.h"
+#include "CollisionQueryParams.h"
+#include "Components/CapsuleComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Core/MurimCollisionChannels.h"
+#include "Core/MurimConstants.h"
+#include "Core/MurimTimeWeatherSubsystem.h"
+#include "Engine/HitResult.h"
+#include "Engine/SkeletalMesh.h"
+#include "Engine/World.h"
+#include "Hero/MurimHeroSurface.h"
+#include "Residents/MurimResidentAnimInstance.h"
+
+namespace
+{
+constexpr float BodyRadiusCm = 30.0f;
+constexpr float BodyHalfHeightCm = 86.0f; // Taller than she can jump, and level with the crown of the shortest hat
+constexpr double MeshYawDeg = -90.0;      // The mesh faces +Y
+constexpr double HeadHeightCm = 175.0;
+constexpr double RoofReachCm = 3000.0;
+constexpr double ShoulderCm = 25.0;
+constexpr float FirstTickSec = 1.0f / 120.0f;
+constexpr int32 ExposureSlot = 0;
+constexpr int32 FarLod = 2;
+
+/** Every frame up close. The far version has no face, and there every second pose is blended. */
+void PaceFarPeople(FAnimUpdateRateParameters* Rate)
+{
+	Rate->bShouldUseLodMap = true;
+	Rate->LODToFrameSkipMap = {{0, 0}, {1, 0}, {FarLod, 1}};
+}
+
+uint64 SeedOf(int32 Id)
+{
+	return 0x5A11'0400ULL + static_cast<uint64>(Id) * 7919ULL;
+}
+} // namespace
+
+AMurimResidentActor::AMurimResidentActor()
+{
+	PrimaryActorTick.bCanEverTick = false;
+	SetCanBeDamaged(false);
+	Ground = CreateDefaultSubobject<USceneComponent>(TEXT("Ground"));
+	SetRootComponent(Ground);
+
+	Body = CreateDefaultSubobject<UCapsuleComponent>(TEXT("Body"));
+	Body->SetupAttachment(Ground);
+	Body->InitCapsuleSize(BodyRadiusCm, BodyHalfHeightCm);
+	Body->SetRelativeLocation(FVector(0.0, 0.0, BodyHalfHeightCm));
+	// Met like a piece of street dressing: she goes round it and never onto it, and the lens passes through.
+	Body->ComponentTags.Add(MurimSceneTags::ResidentBody);
+	Body->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+	Body->SetCollisionObjectType(ECC_WorldDynamic);
+	Body->SetCollisionResponseToAllChannels(ECR_Ignore);
+	Body->SetCollisionResponseToChannel(ECC_Pawn, ECR_Block);
+	Body->SetCollisionResponseToChannel(ECC_MurimGhostCamera, ECR_Block);
+	Body->SetGenerateOverlapEvents(false);
+	Body->SetCanEverAffectNavigation(false);
+	Body->CanCharacterStepUpOn = ECB_No;
+
+	Mesh = CreateDefaultSubobject<USkeletalMeshComponent>(TEXT("Mesh"));
+	Mesh->SetupAttachment(Ground);
+	Mesh->SetRelativeRotation(FRotator(0.0, MeshYawDeg, 0.0));
+	Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Mesh->SetGenerateOverlapEvents(false);
+	Mesh->SetCanEverAffectNavigation(false);
+	Mesh->SetAnimInstanceClass(UMurimResidentAnimInstance::StaticClass());
+	Mesh->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::OnlyTickPoseWhenRendered;
+	Mesh->bEnableUpdateRateOptimizations = true;
+	Mesh->OnAnimUpdateRateParamsCreated.BindStatic(&PaceFarPeople);
+	Mesh->SetCastShadow(true);
+}
+
+void AMurimResidentActor::Become(const FMurimResidentSpec& InResident, USkeletalMesh* Shape, UAnimSequence* Stance)
+{
+	Resident = InResident;
+	Mesh->SetCastContactShadow(Resident.bContactShadow);
+	Mesh->SetCustomPrimitiveDataFloat(ExposureSlot, 1.0f);
+	Mesh->SetSkeletalMeshAsset(Shape);
+	if (UMurimResidentAnimInstance* Anim = GetAnim())
+	{
+		Anim->Configure(Resident.Eyes, SeedOf(Resident.Id), Stance);
+		// Seen for the first time, they already stand in their stance.
+		// After a tick of no length the engine hands on the face before the pose exists, so this one has a length.
+		Mesh->TickAnimation(FirstTickSec, false);
+		Mesh->RefreshBoneTransforms();
+		// The body was sent to the renderer without a face a moment ago, and the engine sends no second update for
+		// somebody not yet drawn. This one goes out in the same frame, so the first that is drawn has the shapes in use.
+		Mesh->ClearMotionVector();
+	}
+}
+
+UMurimResidentAnimInstance* AMurimResidentActor::GetAnim() const
+{
+	return Cast<UMurimResidentAnimInstance>(Mesh->GetAnimInstance());
+}
+
+FVector AMurimResidentActor::GetEyesCm() const
+{
+	const UMurimResidentAnimInstance* Anim = GetAnim();
+	if (!Anim || !Anim->GetFace().bPosed)
+	{
+		return GetActorLocation() + FVector(0.0, 0.0, 2.0 * BodyHalfHeightCm - 15.0);
+	}
+	const FMurimResidentFace& Face = Anim->GetFace();
+	return Mesh->GetComponentTransform().TransformPosition(0.5 * (Face.LeftEyeCm + Face.RightEyeCm));
+}
+
+void AMurimResidentActor::SetHeld(bool bHeld)
+{
+	Mesh->bPauseAnims = bHeld;
+}
+
+/** The weather's own dry volumes, or anything built above, such as an awning that has no volume. A tree is no roof. */
+bool AMurimResidentActor::IsCovered(const FVector& HeadCm, const UMurimTimeWeatherSubsystem* Weather) const
+{
+	if (Weather && Weather->GetShelterGrid().IsPointSheltered(HeadCm.X, HeadCm.Y, HeadCm.Z))
+	{
+		return true;
+	}
+	TArray<FHitResult> Hits;
+	const FCollisionQueryParams Drawn(SCENE_QUERY_STAT(MurimResidentRoof), true, this);
+	GetWorld()->LineTraceMultiByObjectType(Hits, HeadCm, HeadCm + FVector(0.0, 0.0, RoofReachCm),
+	                                       FCollisionObjectQueryParams(ECC_WorldStatic), Drawn);
+	return Hits.ContainsByPredicate(
+	    [](const FHitResult& Hit)
+	    { return FMurimHeroSurface::Classify(Hit.GetComponent()) != EMurimHeroSurface::Foliage; });
+}
+
+void AMurimResidentActor::ReadShelter(const UMurimTimeWeatherSubsystem* Weather)
+{
+	const FVector Head = GetActorLocation() + FVector(0.0, 0.0, HeadHeightCm);
+	const FVector Around[] = {FVector::ZeroVector, FVector(ShoulderCm, 0.0, 0.0), FVector(-ShoulderCm, 0.0, 0.0),
+	                          FVector(0.0, ShoulderCm, 0.0), FVector(0.0, -ShoulderCm, 0.0)};
+	int32 Open = 0;
+	for (const FVector& Aside : Around)
+	{
+		Open += IsCovered(Head + Aside, Weather) ? 0 : 1;
+	}
+	Exposure = static_cast<float>(Open) / UE_ARRAY_COUNT(Around);
+	Mesh->SetCustomPrimitiveDataFloat(ExposureSlot, Exposure);
+}
