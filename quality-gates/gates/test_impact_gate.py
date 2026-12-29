@@ -1238,6 +1238,7 @@ def _run_bounded(cmd: Sequence[str], cwd: Path, env: Dict[str, str], timeout_sec
         errors="replace",
         shell=False,
         start_new_session=os.name != "nt",
+        creationflags=getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0),  # The game that plays beside them goes first
     )
     try:
         out, err = proc.communicate(timeout=timeout_sec)
@@ -1258,6 +1259,7 @@ def _run_single_target(
     active_targets_env: str,
     coverage_rc: Optional[Path] = None,
 ) -> TargetRunResult:
+    repo = repo.resolve()  # A temporary folder on Windows can come with a short name, such as RUNNER~1
     fp = (repo / target_rel).resolve()
     unit_args = ["-m", "unittest", "discover", "-s", str(fp.parent), "-p", fp.name]
     if coverage_rc is not None:
