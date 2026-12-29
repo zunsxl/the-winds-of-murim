@@ -6,7 +6,7 @@
 
 This folder fleshes out the individual cultivation systems approved for roadmap slot **P2-2** (with regional tie-ins in `P2-3`–`P2-5`). **[`docs/cultivation-baseline.md`](../cultivation-baseline.md)** remains the canonical `DEC-178` cross-system charter; the six guides below define each subsystem's concrete mechanics, trial values, `MurimCore`/`MurimGame` boundaries ([PROC-005/006](../decisions.md#standing-rules)), and acceptance cases (`C01`–`C38`).
 
-> **Delivery gate (`DEC-179`):** Draft PR #129 (`DEC-177`) builds the core deterministic three-path ladder and reserve foundation ahead of slot (with no UI). **All further cultivation implementation code is paused after PR #129 until Phase 1 (`v0.4.0`–`v0.7.0`) ships.** Phase 1 release order ([DEC-175](../decisions.md#roadmap-order)) is unchanged.
+> **Delivery gate (`DEC-179`):** PR #129 builds the core deterministic [three-path ladder and reserves](../specs/p2-2-cultivation-paths.md) (`DEC-177`) ahead of slot, with the [Lotus Guard HUD](../references/hud/README.md) showing health and trained reserves (no cultivation methods or menus). **All further cultivation implementation code is paused after PR #129 until Phase 1 (`v0.4.0`–`v0.7.0`) ships.** Phase 1 release order ([DEC-175](../decisions.md#roadmap-order)) is unchanged.
 
 ## The Six Modular System Guides
 

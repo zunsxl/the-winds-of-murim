@@ -187,9 +187,8 @@ Third-person combat and traversal retain the same naturalistic material and ligh
 
 Preserve the approved **translucent sumi-ink lacquer (`#1E1C1A`) and Song xuan-paper** visual language (`Kaisei Tokumin` display + `Source Sans 3` body typography, restrained cinnabar seal accents, non-color accessibility states; [DEC-042](decisions.md#v010-decisions), [DEC-064](decisions.md#v014-decisions)), reshaped into a minimal open-world third-person HUD ([DEC-093](decisions.md#open-world-pivot-decisions-v020)):
 
-- **Bottom-left:** Clean ink-wash minimap with subtle cinnabar **Heat / Wanted seal** and compact time-of-day/weather glyph.
-- **Bottom-center/left:** Compact Health, *Qi*, Posture, and slotted Martial Arts strip that fades unobtrusively during calm exploration.
-- **Top-center:** Subtle horizontal compass ribbon (evolving `MurimCompassWidget`).
+- **Hero view** uses [Lotus Guard](specs/p2-2-cultivation-paths.md#art-requirements) in the lower left, with no minimap or compass. Eight ivory petals and a fine outer rim show health. A drop, spark and eye distinguish the red Blood Essence, blue Essence and purple Soul Essence tracks. The guard stays visible through movement and stops, even at full health.
+- **Inspection view** retains the calendar and weather badge and the compass ribbon. Combat controls and martial arts slots belong to later work.
 - **World-space & modal UI:** Crisp `[E]` interaction prompts (`Open Door`, `Speak`, `Board Boat`), clean fullscreen Yunchuan atlas map, and `F10` HUD-off photo mode.
 
 Keep body text legible and reserve decorative calligraphy for display headers and title marks. Check the live HUD over pale sky, wet paving and a dark interior. Prompts and combat state must remain readable without covering the opponent, weapon hand or step. Use HUD-free views to diagnose composition. Judge play with the actual HUD visible.

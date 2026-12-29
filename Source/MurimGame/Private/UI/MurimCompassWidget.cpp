@@ -350,6 +350,11 @@ void UMurimCompassWidget::UpdateFromCameraAndDistrict(float CameraYawDeg, const 
 void UMurimCompassWidget::SyncFromWorld()
 {
 	const AMurimGameMode* GM = ResolveGameModeCached();
+	// Leave the widget ticking so switching back to inspection restores the ribbon immediately.
+	if (UWidget* Root = GetRootWidget())
+	{
+		Root->SetVisibility(GM && GM->IsHeroActive() ? ESlateVisibility::Collapsed : ESlateVisibility::SelfHitTestInvisible);
+	}
 	if (!CachedGhostCamera.IsValid() && GM)
 	{
 		CachedGhostCamera = GM->GetGhostCamera();
