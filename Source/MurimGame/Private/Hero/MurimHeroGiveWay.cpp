@@ -3,8 +3,8 @@
 
 namespace
 {
-constexpr double GKeptOutCm = 30.0; // Her body is 34 round, so nothing nearer than this can be in a wall
-constexpr double GBodyCm = 34.0;
+constexpr double GGiveWayKeptOutCm = 30.0; // Her body is 34 round, so nothing nearer than this can be in a wall
+constexpr double GGiveWayBodyCm = 34.0;
 constexpr double GRoomCm = 4.0;    // Left between her and the wall
 constexpr double GBallCm = 5.0;    // Of what looks for the wall
 constexpr double GAsideCm = 26.0;  // Further out it would start in a wall beside her
@@ -50,7 +50,7 @@ double FMurimHeroGiveWay::OverCm(FPart& Part, const FVector& AtCm, double AheadC
 	Part.AheadCm = AheadCm;
 	Part.bKnown = true;
 	const double NeedCm = Soon + GRoomCm;
-	if (NeedCm <= GKeptOutCm)
+	if (NeedCm <= GGiveWayKeptOutCm)
 	{
 		Part.RoomCm = -1.0;
 		return 0.0;
@@ -68,7 +68,7 @@ double FMurimHeroGiveWay::OverCm(FPart& Part, const FVector& AtCm, double AheadC
 	// How fast the wall itself comes nearer, and not how fast she goes: along a wall that is not the same.
 	const double Comes = Part.RoomCm < 0.0 ? 0.0 : FMath::Max(0.0, Part.RoomCm - Room) / Dt;
 	Part.RoomCm = Room;
-	const double Then = FMath::Max(Room - Comes * GWallSec, FMath::Min(Room, GBodyCm));
+	const double Then = FMath::Max(Room - Comes * GWallSec, FMath::Min(Room, GGiveWayBodyCm));
 	return FMath::Max(0.0, NeedCm - Then);
 }
 
