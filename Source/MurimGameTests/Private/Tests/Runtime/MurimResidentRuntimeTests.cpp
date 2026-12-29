@@ -532,6 +532,7 @@ void CheckAim(FAutomationTestBase& Test, AMurimResidentActor& Person, const FPup
 		}
 	}
 	const FMurimResidentFace& Face = Person.GetAnim()->GetFace();
+	Test.AddInfo(FString::Printf(TEXT("AIM %d %.0f cm %.3f deg"), Person.GetResident().Id, Place.Size2D(), Worst));
 	Test.TestTrue(FString::Printf(TEXT("T-ENG-63 %s, head bent %.0f and %.0f deg by the stance, sees (%.0f, %.0f, %.0f) "
 	                                   "within %.2f deg in %d frames"),
 	                              *FMurimResidentsConfig::NameOf(Person.GetResident().Id), Face.StanceYawDeg,
@@ -1090,8 +1091,11 @@ void CheckPlace(FAutomationTestBase& Test, const UWorld& World, const FMurimResi
 	const FVector Feet(Resident.FeetCm.X, Resident.FeetCm.Y, Resident.FeetCm.Z);
 	FHitResult Hit;
 	const FCollisionQueryParams Drawn(SCENE_QUERY_STAT(MurimResidentTest), true);
+	// The hulls, as bodies meet them. A Nanite floor keeps only a thinned copy of its triangles for traces, and that can
+	// lie centimetres off the floor that is drawn.
+	const FCollisionQueryParams Hulls(SCENE_QUERY_STAT(MurimResidentTest), false);
 	double Gap = 1.0e6;
-	if (World.LineTraceSingleByChannel(Hit, Feet + FVector(0.0, 0.0, 40.0), Feet - FVector(0.0, 0.0, 60.0), ECC_Pawn, Drawn))
+	if (World.LineTraceSingleByChannel(Hit, Feet + FVector(0.0, 0.0, 40.0), Feet - FVector(0.0, 0.0, 60.0), ECC_Pawn, Hulls))
 	{
 		Gap = Feet.Z - Hit.ImpactPoint.Z;
 	}
