@@ -58,6 +58,7 @@ EYES = {  # blink, look to the person's own right, look up
 LOD_PAIRS = {0: ((780, 820), (1550, 1650)), 3: ((1550, 1650), (2350, 2450)), 24: ((780, 820), (3100, 3300))}
 LODS = tuple(sorted({cm for pairs in LOD_PAIRS.values() for pair in pairs for cm in pair}))
 PARTNER = {a: b for pairs in LOD_PAIRS.values() for one, two in pairs for a, b in ((one, two), (two, one))}
+PAIRED_VIEWS = {f"lod{a}": f"lod{b}" for a, b in PARTNER.items() if a < b}
 FRONT = tuple(s * a for a in (0, 12, 25, 40, 60, 80, 100, 120, 150, 180) for s in ((1, -1) if 0 < a < 180 else (1,)))
 VIEWS = {  # lens, cm from the person, lens height, aim height as a share of the body, angles to try from the front
     "portrait": ("face", 200, None, None, (0, 8, -8, 16, -16, 25, -25)),
@@ -396,18 +397,55 @@ def is_ready(shot, wanted):
     return data.get("sha256") == city_capture.digest(picture)
 
 
+def approach(near, far):
+    """The two automatic views across a single switch. The shot list puts them next to each other."""
+    return (PAIRED_VIEWS.get(near["view"]) == far["view"] and
+            all(near[k] == far[k] for k in ("id", "preset", "condition")))
+
+
+def same_session(first, second):
+    """The hook clears weather history at start_session. A run and even a script can start several sessions."""
+    def session(game):
+        start = game["weatherHistory"][0]["frameId"]
+        if (game["weatherHistoryTruncated"] is not False or not game["runId"] or not game["checkId"]
+                or type(start) is not int or type(game["frameId"]) is not int or not 0 <= start <= game["frameId"]):
+            return None
+        return game["runId"], game["checkId"], start
+
+    try:
+        key = session(first)
+        return key is not None and key == session(second) and first["frameId"] < second["frameId"]
+    except (KeyError, IndexError, TypeError):
+        return False
+
+
+def reusable(shots, build, seals, cast):
+    """Reuse distance pairs together. A restart between the two can change the room light at the same camera."""
+    def ready(shot):
+        return is_ready(shot, frame_seal(shot, build, seals, cast))
+
+    with ThreadPoolExecutor(8) as pool:
+        keep = list(pool.map(ready, shots))
+    for index, (near, far) in enumerate(zip(shots, shots[1:])):
+        if not approach(near, far):
+            continue
+        if keep[index] and keep[index + 1]:
+            games = [json.loads((folder(s) / f"{s['view']}__{s['condition']}.json").read_text(encoding="utf-8"))["game"]
+                     for s in (near, far)]
+            if same_session(*games):
+                continue
+        keep[index] = keep[index + 1] = False
+    return keep
+
+
 def verified(cast):
     """The expected pictures whose bytes and seal hold for the present build. A picture from another game build is left
     out, because lids, eyes, heads and exposure are set in C++."""
     build, seals = build_inputs(), people_seals(cast)
     shots, _ = shot_list(cast, cameras(cast), city_capture.PRESETS, ("noon", "night"), GROUPS, rain=True)
 
-    def look(shot):
-        ready = is_ready(shot, frame_seal(shot, build, seals, cast))
-        return folder(shot) / f"{shot['view']}__{shot['condition']}.png" if ready else None
-
-    with ThreadPoolExecutor(8) as pool:
-        return {picture for picture in pool.map(look, shots) if picture}
+    return {folder(s) / f"{s['view']}__{s['condition']}.png"
+            for s, keep in zip(shots, reusable(shots, build, seals, cast)) if keep}
 
 
 # ---- scripts for the playtest hook ---------------------------------------------------------------------------------
@@ -415,13 +453,16 @@ def verified(cast):
 def steps_for(shots, spent):
     """One person after the other. `spent` counts the session's ticks, as in the city captures."""
     steps, setup, last, forced = [], None, None, -1
-    for shot in shots:
+    for index, shot in enumerate(shots):
         hour, season, day, weather = city_capture.CONDITIONS[shot["condition"]]
         clock = {"op": "force_clock", "year": 1, "season": season, "day": day,
                  "tickInDay": round(hour * city_capture.TICKS_PER_HOUR), "speed": 1, "flag": False}
         sky = [clock, {"op": "force_weather", "speed": weather, "flag": True}]
         cost = city_capture.VIEW_TICKS + (weather == city_capture.RAIN) * city_capture.WET_TICKS
-        if spent[0] + cost > city_capture.SESSION_TICKS:
+        # Reserve both positions before moving. There must be no trip to the title between them.
+        pair = index + 1 < len(shots) and approach(shot, shots[index + 1])
+        budget = 2 * cost + city_capture.FIRST_TICKS if pair else cost
+        if spent[0] + budget > city_capture.SESSION_TICKS:
             steps += city_capture.renew_session()
             spent[0], setup, last = 0, None, None
         if setup != shot["condition"]:
@@ -492,6 +533,10 @@ def split(shots, preset, label):
         data = script(f"{label}-{len(done)}", some, preset)
         if len(city_capture.script_text(data)) > city_capture.MAX_SCRIPT_BYTES:
             middle = len(some) // 2
+            if middle and approach(some[middle - 1], some[middle]):
+                middle += -1 if middle > 1 else 1
+            if not 0 < middle < len(some):
+                raise ValueError("the loader cannot fit one view or one distance pair")
             pending[:0] = [some[:middle], some[middle:]]
         else:
             done.append((data, some))
@@ -788,7 +833,7 @@ def main():
         print(f"refusing to start: {fault}")
         return 1
     build = build_inputs()
-    todo = [s for s in shots if not is_ready(s, frame_seal(s, build, seals, cast))]
+    todo = [s for s, keep in zip(shots, reusable(shots, build, seals, cast)) if not keep]
     print(f"{len(shots) - len(todo)} of {len(shots)} pictures are ready", flush=True)
     failed = 0
     for preset, lens, some in launches(todo, args.per_launch):

@@ -336,6 +336,53 @@ class Captures(unittest.TestCase):
                 seen += len(part)
         self.assertEqual(seen, len(self.shots))
 
+    def test_distance_pair_starts_a_new_session_together(self):
+        for number, pairs in capture.LOD_PAIRS.items():
+            for first, second in pairs:
+                a, b = (next(s for s in self.shots if s["id"] == (number or 1) and s["view"] == f"lod{cm}")
+                        for cm in (first, second))
+                self.assertTrue(capture.approach(a, b))
+                self.assertFalse(capture.approach(a, dict(b, id=200)))
+                budget = capture.city_capture.SESSION_TICKS - capture.city_capture.VIEW_TICKS
+                steps = capture.steps_for([a, b], [budget])
+                self.assertEqual([s["op"] for s in steps if s["op"] in ("start_session", "capture_screenshot")],
+                                 ["start_session", "capture_screenshot", "capture_screenshot"])
+
+    def test_distance_pair_stays_together_at_the_loader_limit(self):
+        row = [s for s in self.shots if s["id"] == 1 and s["preset"] == "epic" and s["condition"] == "noon"]
+        views = [next(s for s in row if s["view"] == v) for v in ("figure", "lod780", "lod820", "back")]
+        for order in (views, views[1:]):
+            size = len(capture.city_capture.script_text(capture.script("check-0", order, "epic")))
+            with mock.patch.object(capture.city_capture, "MAX_SCRIPT_BYTES", size - 1):
+                parts = capture.split(order, "epic", "check")
+                self.assertEqual([s for _, part in parts for s in part], order)
+                self.assertTrue(any(views[1] in part and views[2] in part for _, part in parts))
+
+    def test_distance_cache_needs_both_images_from_the_same_session(self):
+        pair = [s for s in self.shots if s["id"] == 1 and s["view"] in ("lod780", "lod820")]
+        start = dict(runId="test", checkId="script", weatherHistory=[{"frameId": 10}],
+                     weatherHistoryTruncated=False, frameId=780)
+        after = dict(start, frameId=858)
+        self.assertTrue(capture.same_session(start, after))
+        for diff in (dict(runId="other"), dict(checkId="another"), dict(frameId=770), dict(weatherHistory=[]),
+                     dict(weatherHistoryTruncated=True), dict(weatherHistory=[{"frameId": 790}])):
+            self.assertFalse(capture.same_session(start, dict(after, **diff)))
+        seals = {r["id"]: "mesh" for r in self.rows}
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(capture, "OUT", Path(tmp)):
+            folder = capture.folder(pair[0])
+            folder.mkdir(parents=True)
+            for n, s in enumerate(pair):
+                file = folder / f"{s['view']}__noon.png"
+                file.write_bytes(b"pixels")
+                state = dict(self.PORTER["resident"], lod=n, garmentLod=n)
+                rec = dict(game=dict(self.PORTER, **(after if n else start), resident=state),
+                           sha256=capture.city_capture.digest(file), frameSeal=capture.frame_seal(s, self.BUILD, seals, self.rows))
+                file.with_suffix(".json").write_text(json.dumps(rec), encoding="utf-8")
+                self.assertEqual(capture.reusable(pair, self.BUILD, seals, self.rows), [bool(n)] * 2)
+            rec["game"]["weatherHistory"] = [{"frameId": 790}]
+            file.with_suffix(".json").write_text(json.dumps(rec), encoding="utf-8")
+            self.assertEqual(capture.reusable(pair, self.BUILD, seals, self.rows), [False, False])
+
     def test_each_picture_holds_its_own_face(self):
         some = [s for s in self.shots if s["id"] == 1 and s["preset"] == "epic" and s["condition"] == "noon"
                 and s["lens"] == "face"]
