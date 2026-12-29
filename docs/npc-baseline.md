@@ -18,7 +18,7 @@ Use this file as the **target baseline** for how human characters other than the
 
 - **The city.** `L_ShuangjinCrossings` has 205 standing buildings and 8 open sheds, 302 doors, 9 public squares and 79 different building uses. The game data holds 343 storeys, and the [district census](specs/v0.2.21.md#district-census) counts 1,067 rooms and spaces in them. The data does not yet say who lives or works where.
 - **The clock and weather.** `MurimCore` runs both the same way every time from a seed. A day is 36 real minutes and a season is six days.
-- **The cast.** The 24 pinned [Shuangjin residents](../ArtSource/Characters/Shuangjin/README.md) are adults with a full body rig and no face rig, so they cannot blink or look. A [second pass](../ArtSource/Characters/ShuangjinR2/README.md) of the same 24 is in progress. The nine measured so far have separate eyes, closing lids, teeth, a tongue and 51 face shapes. The second pass has not been opened in Unreal or reviewed under [PROC-004](decisions.md#standing-rules), and it goes past [limits only the owner can waive](../ArtSource/Characters/ShuangjinR2/README.md#not-approved-yet). Neither set has walked through the game.
+- **The cast.** The 24 pinned [Shuangjin residents](../ArtSource/Characters/Shuangjin/README.md) are adults with a full body rig and no face rig, so they cannot blink or look. A [second pass](../ArtSource/Characters/ShuangjinR2/README.md) of the same 24 is built, with separate eyes, closing lids, teeth, a tongue and 51 face shapes each. All 24 have walked in a separate [Unreal lab](../ArtSource/Characters/ShuangjinR2/HANDOFF.md#unreal) with fixed lighting. Still open are the city's own lighting, acting faces beyond the watchman's one clip, and the review under [PROC-004](decisions.md#standing-rules). The second pass also goes past [limits only the owner can waive](../ArtSource/Characters/ShuangjinR2/README.md#not-approved-yet). Neither set has walked through the game.
 - **Work and place.** The [micro-life study](atlas/micro-life/README.md) gives every district a job, a trace and a rhythm. [City relationships](atlas/cities/shuangjin/data/city-life.json) name eight exchanges between districts.
 
 **There is no save system.** Until one exists, everyone forgets the hero when the game closes.
@@ -31,7 +31,7 @@ Use this file as the **target baseline** for how human characters other than the
 | What drives a person? | A daily routine that can be interrupted and picked up again |
 | How do they see a martial artist? | With wary respect |
 | What do they remember? | What they saw. Word then spreads from person to person |
-| Can they be harmed? | "Residents can be hurt, never killed. While visitors who are one-off can be killed." The first half covers everyone who lives in Yunchuan, constables and students included. Bandits, bounty hunters and hired blades arrive as visitors. Story rivals follow their story |
+| Can they be harmed? | "I'm thinking that residents can be hurt, never killed. While visitors who are one-off can be killed." For fighters the owner then chose one rule for everyone: whoever lives in Yunchuan is beaten and not killed, constables and students included. Bandits, bounty hunters and hired blades arrive as visitors, so they can die. Story rivals follow their story |
 | Are there children? | Adults only for now |
 | How do they speak? | By gesture and bearing. Short written lines arrive in v0.7.0 |
 | Which games set the bar? | *Kingdom Come: Deliverance II* for daily life and witnesses, *Red Dead Redemption 2* for noticing and reacting |
@@ -56,13 +56,13 @@ Use this file as the **target baseline** for how human characters other than the
 
 | | Resident | Visitor |
 |---|---|---|
-| Who | A named adult who lives in Yunchuan | A one-off stranger passing through: pilgrim, carter, buyer, boat hand, bandit, bounty hunter, hired blade |
+| Who | A named adult with a settled life here: a home, a job and people they know | A one-off stranger passing through: pilgrim, carter, buyer, boat hand, bandit, bounty hunter, hired blade |
 | Stays | For good | From a few hours to three days, sleeping at an inn, lodge, hostel or on board |
 | Comes and goes | Leaves home and returns to it | By boat or by a road that leaves the map. Never out of thin air |
 | Memory | Keeps it | Carries it away on leaving |
 | Harm | Hurt, never killed | Can be killed |
 
-What decides is **where a person lives**, never whether we have built that place yet. Travellers who live elsewhere in Yunchuan are an [open question](#decisions-for-the-owner).
+What decides is **whether someone is settled or passing through once**, never whether we have built their town yet. Yunchuan is the whole [human continent](vision.md#the-world-of-yunchuan), so most strangers live somewhere in it too. Where exactly to draw the line is [decision 2](#decisions-for-the-owner).
 
 **A resident's record** holds a name, a home and bed, a household, a workplace and post, a kind from the [table below](#how-people-treat-the-hero), one to three ties, a daily routine, a face, build and walk, whether they are frail, and what they know about the hero. Frailty has to show in a stick, a bent back or a slow step, so the player knows who will not step aside. A person without a bed, a job or a reason to be outdoors is not finished.
 
@@ -70,15 +70,15 @@ What decides is **where a person lives**, never whether we have built that place
 
 **Time leaves them alone.** Nobody ages, is born or dies of old age.
 
-**Faces.** The [casting check](character-model-standard.md#matched-views) already rejects a repeated face in a different dye. The owner's answer adds the first rule below. We propose the second, because people leave their district for an evening on Lantern Street or for market day.
+**Faces.** The [casting check](character-model-standard.md#matched-views) already rejects a repeated face in a different dye. The owner chose no two alike in one district, and a face may return in another only with a different build, hair, outfit and walk. But people leave their district for an evening on Lantern Street or for market day. So we propose to read the answer as two rules, and [decision 3](#decisions-for-the-owner) asks whether that is right:
 
-1. **No two residents of one district share a face.** A face may return in another district only with a different build, hair, outfit and walk.
+1. **No two residents share a face if their homes are in the same district.**
 2. **People who share a face are never in the same view.** Their routines keep them apart wherever districts mix.
 
 What that means for the work:
 
 - **Residents need at least 61 faces.** Split by building footprints, the 250 come to about 10, 28, 61, 59, 52 and 40 in D1 to D6, and the fullest district sets the minimum. We have 24. The second rule may push the number up, so settle it once the routines exist.
-- **Visitors need at least 20 faces of their own.** That is three people to a face among 60, which is tight because most inns and lodges stand in D4.
+- **Visitors need about 20 faces of their own,** if we let three of the 60 share each one. That share is our assumption, and it is tight because most inns and lodges stand in D4.
 - **Every person is a separately built and dressed figure:** 250 residents and 60 visitors. **This is the largest piece of work in v0.4.0**, and the version waits for all 250 residents.
 
 ## Their day
@@ -130,7 +130,7 @@ The higher line wins. Afterwards the person returns to what they were doing, or 
 
 **At most three people look at her at once.** A street that turns as one looks like a stage. The nearest three with a clear view and no load are the ones who notice and weigh her up. The rest carry on, and a person who has just looked does not look again straight away. Giving way, answering and objecting are for everyone.
 
-**When she runs, it all comes sooner.** People need about a second to get clear. Someone standing still steps aside at 3.8 m from a jog and 5.9 m from a sprint, and sooner if they are walking towards her. A sprint is noticed at 15 m, and there is no time left to weigh her up, so that step falls away.
+**When she runs, it all comes sooner.** People need about a second to get clear. Someone standing still steps aside at 3.8 m from a jog and 5.9 m from a sprint, and sooner if they are walking towards her. A sprint is noticed at 15 m. **Whenever giving way comes first, weighing her up falls away.** That happens at every sprint, and at a jog when the other person is walking towards her, because the gap then closes at 5.2 m a second.
 
 The kind of person decides the manner. All 24 finished residents fit one of these.
 
@@ -181,17 +181,17 @@ Within a kind, people still differ. Give each resident one habit of their own.
 
 **Fighting back, from v0.6.0.** A formal duel draws a ring of onlookers at a safe distance. An ambush, or a blade drawn in a market, scatters them. Fellow students step in for their own, and someone runs for a constable.
 
-**Residents are hurt, never killed.** This covers constables, students and everyone else who lives in Yunchuan. The one exception is a story rival, whose fate follows their story. A beaten resident goes down, is helped away and stays off work for about two game days. Someone from the household or workshop covers, or the shop stays shut. The grudge outlasts the injury. No weapon, fall, fire or stray blow may kill any other resident.
+**Residents are hurt, never killed.** This covers constables, students and everyone else with a settled life here. The one exception is a story rival, whose fate follows their story. A beaten resident goes down, is helped away and stays off work for about two game days. Someone from the household or workshop covers, or the shop stays shut. The grudge outlasts the injury. No weapon, fall, fire or stray blow may kill any other resident.
 
 **Visitors can die.** Bandits, bounty hunters and hired blades arrive as visitors. The body stays until someone finds it, and then it is carried away. From v0.7.0 constables ask questions, news reaches the visitor's home, and a relative or fellow disciple may arrive some days later looking for the hero.
 
-**The law knows only what it is told or finds, from v0.7.0.** A constable or a sect acts on what its own people saw, what a witness reported, or a body or an injured person. A witness has to get there on foot, so the hero can catch up first. With no witness and no trace, nobody blames her. Until then constables watch and arrest nobody.
+**The law knows only what it is told or finds, from v0.7.0.** A constable or a sect acts on what its own people saw, what a witness reported, or a body or an injured person. A witness has to get there on foot, so the hero can catch up first. With no witness and no trace, nobody blames her. Until then constables watch, may part a fight in v0.6.0, and arrest nobody.
 
 ## What arrives when
 
 | Version | What people gain | Depends on |
 |---|---|---|
-| **v0.4.0** | All 250 residents and 60 visitors, routines, ties, weather, the first four steps of reaction, greeting, trespass, memory of what each person saw while the game runs | At least 37 more resident faces and 20 for visitors, 310 dressed figures, a cast with moving eyes and lids that has passed Unreal and independent review, walking and working animation, navigation data |
+| **v0.4.0** | All 250 residents and 60 visitors, routines, ties, weather, the first four steps of reaction, greeting, trespass, memory of what each person saw while the game runs | At least 37 more resident faces and about 20 for visitors, 310 dressed figures, a cast with moving eyes and lids, tested under the city's lighting and independently reviewed, walking and working animation, navigation data |
 | **v0.5.0** | Heads turn up to a roof-runner, people clear a path for a horse, visitors arrive on moving boats | *Qinggong*, mounts, boats |
 | **v0.6.0** | Fear, bystanders, fighting back, injury, death of visitors | Combat |
 | **v0.7.0** | Word that spreads, constables and factions that act on it, written lines, avengers | Reputation and law |
@@ -214,14 +214,14 @@ The systems can be built and tested on the finished figures while the others are
 | Notice · weigh up · give way | 8 m · 5 m · 2.5 m | Accepted |
 | The same at a sprint | 15 m · skipped · 5.9 m | Murim, from the hero's speed |
 | Give way at a jog | 3.8 m | Murim, from the hero's speed |
-| Give way when both are moving | 1 s before contact at their closing speed, and at least 2.5 m | Murim |
+| Give way when both are moving | 1 s before contact at their closing speed, and at least 2.5 m. At a jog towards a walker that is 5.2 m | Murim |
 | People looking at once | 3 | Accepted |
 | Back to the task | Within 10 s of her leaving, or 60 s of the rain ending | Murim |
 | Greets her first | After greetings on 3 days, until they fade | Murim |
 | Home: ask to leave · fetch a neighbour | Within 2 s, or 5 s if asleep · after 15 s | Murim |
 | Work blocked | Wait 5 s, then gesture, then go round | Murim |
 | Move out of the rain | Within 60 s of its start | Murim |
-| Walking in snow | 1.1 m/s | Murim |
+| Walking in snow | 1.1 m/s, 0.8 m/s under a load | Murim |
 | A visitor's stay | 3 game hours to 3 days | Murim |
 | Seeing a deed well enough to know her | 25 m by day, 10 m at night away from a lamp | Murim |
 | News | District in 1 day (36 min), city in 3 days (1.8 h) | Owner |
@@ -261,8 +261,8 @@ Verify with automated unit and integration tests under [PROC-002](decisions.md#s
 | Visitors come and go | Every visitor arrives and leaves by a hull or a road, has somewhere to sleep, stays within the set limits and takes their memory along |
 | Near home | Nine residents in ten live within 100 m of work along a walkable route |
 | Days differ | Over one season no resident lives two identical days, about three stops in four stay the same, and there is exactly one market day |
-| No lookalikes | No two residents of one district share a face. Sampled over a whole season, two people with the same face are never within sight of each other or of one viewpoint. Neighbours differ in two large features |
-| Reaction steps | Those chosen to look start each step within 10% of its distance at a walk and a jog. At a sprint they notice at 15 m and skip the weighing up. Never more than three look at once |
+| No lookalikes | No two residents with homes in one district share a face. Residents who share one across districts differ in build, hair, outfit and walk. Sampled over a whole season, two people with the same face are never within sight of each other or of one viewpoint. Neighbours differ in two large features |
+| Reaction steps | Noticing, weighing up and giving way start within 10% of the [set distances](#starting-values), against people standing still and people walking towards her, at a walk, a jog and a sprint. Weighing up is skipped whenever giving way comes first. Never more than three look at once |
 | Free passage | The hero crosses every square and the narrowest lanes at each gait at the busiest time. Everyone who should give way does so in time. Only loaded, official or frail people slow her, and nobody can trap her |
 | Greeting | Each kind returns its own answer. After greetings on three days a person greets her first |
 | Bumping | Sprinting into any kind of person makes them stumble and never fall, and they remember it |
@@ -271,7 +271,7 @@ Verify with automated unit and integration tests under [PROC-002](decisions.md#s
 | Weather | One minute after rain starts, nobody without a wet-weather task stands in it. In snow people walk slower and outdoor pauses move to a fire or indoors |
 | Doors and lanes | People close the doors they open and any the hero left open. They enter a cart lane only to cross it |
 | Night | After midnight only the roles and places listed under [Night](#their-day) are awake, unless something woke someone |
-| Homes | In an occupied home, a home above a shop and a shut shop, by day and night, the three steps follow in order. An empty home gives no reaction. Open shops, inns, shrines and public offices never object |
+| Homes | In an occupied home and a home above a shop, by day and night, and in a shop after closing, the three steps follow in order. With no neighbour near, the person keeps gesturing at the open door. An empty home gives no reaction. Open shops, inns, shrines and public offices never object |
 | Under strain | Reducing load changes distant detail first and visitors next. The number of residents never changes |
 | Moving bodies | Feet do not slide, lids close fully, and both eyes meet at one point while people walk, turn, work and look |
 
@@ -289,6 +289,7 @@ Mark these **DEFERRED** in earlier specs and name what they wait for.
 | Residents survive | Across thousands of random fights, falls and hazards, no resident dies, story rivals aside | v0.6.0 | Combat |
 | Hurt and healing | A beaten resident is away from work for two days, someone covers or the shop stays shut, and the grudge remains afterwards | v0.6.0 | Combat |
 | A body is found | A dead visitor stays until someone finds the body and is then carried away | v0.6.0 | Combat |
+| Grave matters last | A resident still remembers a grave deed after several seasons, played or skipped. From v0.7.0 only making amends ends it | v0.6.0 | Combat, then [decision 6](#decisions-for-the-owner) |
 | Word travels | News passes only between people who meet, crosses a district in a day and the city in three, and leaves the hearer less sure than the witness | v0.7.0 | Reputation |
 | No mind reading | Across thousands of random deeds, no constable or faction acts without a witness or a trace | v0.7.0 | Law |
 
@@ -307,9 +308,9 @@ The product rules above leave these to the Software Architect.
 ## Decisions for the owner
 
 1. **Approve this framework as a standing decision?** Until then nothing here binds.
-2. **Which travellers count as living in Yunchuan?** A pilgrim from Lantern Ward or a boat crew from the next bay lives in Yunchuan and yet arrives like a visitor. Recommended: anyone who comes back, or who has a name and a home in Yunchuan, counts as a resident and cannot be killed. Only true one-off strangers can.
-3. **How strict is the face rule?** Recommended: faces differ within a home district, and two people who share one are never in the same view. That needs at least 61 faces for residents and 20 for visitors. A stricter reading, never in the same district at the same moment, would need about 110 and up to 60. Either way your answer clarifies the [casting check](character-model-standard.md#matched-views), which today speaks only of different dyes.
-4. **Which models carry v0.4.0?** The pinned cast cannot blink. Recommended: the second pass, after a test in Unreal, an independent review and your decision on its [open exceptions](../ArtSource/Characters/ShuangjinR2/README.md#not-approved-yet).
+2. **Who exactly cannot be killed?** Two of your answers pull apart. You said one-off visitors can be killed. You also chose a rule that protects anyone who lives in Yunchuan, and Yunchuan is the whole human continent. Taken literally, nearly every visitor would be safe, and no relative would ever come looking for the hero. Recommended: protect everyone with a resident's record, and give a record to any visitor who is meant to come back. A one-off stranger can be killed, even with family somewhere in Yunchuan. The alternative protects every traveller known to live in Yunchuan, so that only bandits, bounty hunters and hired blades can die.
+3. **How strict is the face rule?** Recommended: faces differ within a home district, and two people who share one are never in the same view. That needs at least 61 faces for residents and about 20 for visitors. A stricter reading, never in the same district at the same moment, would need about 110 and up to 60. Either way your answer clarifies the [casting check](character-model-standard.md#matched-views), which today speaks only of different dyes.
+4. **Which models carry v0.4.0?** The pinned cast cannot blink. Recommended: the second pass, after a test in the game under the city's own lighting, an independent review and your decision on its [open exceptions](../ArtSource/Characters/ShuangjinR2/README.md#not-approved-yet).
 5. **Does the acting-clip rule cover passers-by?** The [character standard](character-model-standard.md#matched-views) asks for a full acting clip from anyone who speaks, fights in close-up or is framed nearer than 2 m. In a small room the camera can come that close to anybody. You asked for full expressions only on those who speak. Recommended: keep the rule for speakers and for deliberate close-ups, fights included, and ask everyone else only to blink and look. Jaw, teeth and tongue stay required on every model by the raised floor.
 6. **What counts as making amends?** Recommended: decide in the v0.7.0 spec, with a deed for the person wronged and not only a payment.
 7. **Can good deeds become known too?** Recommended: yes, in the same way and at the same speed.
@@ -324,7 +325,7 @@ The product rules above leave these to the Software Architect.
 
 **Other games.** We read public pages on 28 December 2026. For the GDC talk we could read only the summary. The *Kingdom Come* routine quotes reached us through Wccftech, because the original interview would not load. We found no readable official source on how *Red Dead Redemption 2* handles routines or memory. Its witness rules rest on one fan wiki.
 
-**Not known.** What 310 people cost in frame time, whether the second-pass eyes and lids work in Unreal, whether 100 m between home and work is possible in every district, and whether 61 and 20 faces are enough to keep lookalikes out of one view.
+**Not known.** What 310 people cost in frame time, whether the second-pass eyes and lids hold up under the city's lighting, whether 100 m between home and work is possible in every district, and whether 61 and 20 faces are enough to keep lookalikes out of one view.
 
 **Best next step.** Put the finished residents of one lane through a full day with neutral animation, and follow one of them home. That tests whether routines, doors and reactions feel like a life before 250 figures depend on it.
 
