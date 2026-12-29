@@ -1180,6 +1180,19 @@ void ApplyUrbanLight(ULightComponent& LightComp, float TargetIntensity, bool bLi
 	}
 }
 
+/** Returns cached lights to their authored intensity and shadow setting. Deduces the subsystem's private entry type. */
+template <typename LightEntryType>
+void RestoreBaseLights(const TArray<LightEntryType>& Lights)
+{
+	for (const LightEntryType& Entry : Lights)
+	{
+		if (ULightComponent* Light = Entry.LightComp.Get())
+		{
+			ApplyUrbanLight(*Light, Entry.BaseIntensity, Light->IsVisible(), Entry.bAllowShadow);
+		}
+	}
+}
+
 void ApplyLowTierFillLight(ULightComponent& LightComp, float BaseIntensity, bool bShow)
 {
 	if (LightComp.IsVisible() != bShow)
@@ -1695,18 +1708,8 @@ void UMurimTimeWeatherSubsystem::ResolveWorldBindings()
 	bOutputsUpToDate = false;
 	bWorldBindingsResolved = true;
 	// Binding again at noon must not bake the clock's intensity or shadow switch into the next night.
-	const auto RestoreLights = [](const TArray<FCachedLightEntry>& Lights)
-	{
-		for (const FCachedLightEntry& Entry : Lights)
-		{
-			if (ULightComponent* Light = Entry.LightComp.Get())
-			{
-				ApplyUrbanLight(*Light, Entry.BaseIntensity, Light->IsVisible(), Entry.bAllowShadow);
-			}
-		}
-	};
-	RestoreLights(CachedUrbanLights);
-	RestoreLights(CachedWindowLights);
+	RestoreBaseLights(CachedUrbanLights);
+	RestoreBaseLights(CachedWindowLights);
 	ResetCachedSceneBindings(false);
 
 	for (TActorIterator<AActor> It(World); It; ++It)

@@ -49,6 +49,32 @@ def cone_fault(row):
     return None
 
 
+def _row_fault(kind, row, known, doors):
+    """Return the first fault. Doors with valid positions reserve their IDs across tables."""
+    if not finite(row.get("at")):
+        return "bad position"
+    if kind in ("mesh", "berths") and row.get("mesh") not in known:
+        return f"no manifest row for {row.get('mesh')}"
+    if kind == "lights":
+        if row.get("kind") not in LIGHT_KINDS:
+            return f"unknown light kind {row.get('kind')}"
+        if row["kind"] == "Window" or "cone" in row or "diffuse" in row:
+            return cone_fault(row)
+    if kind == "effects" and row.get("kind") not in EFFECT_KINDS:
+        return f"unknown effect kind {row.get('kind')}"
+    if kind == "doors":
+        fault = None
+        if row.get("variant") not in VARIANTS:
+            fault = f"unknown door variant {row.get('variant')}"
+        elif row.get("leaf") not in known:
+            fault = f"no manifest row for leaf {row.get('leaf')}"
+        elif row["id"] in doors:
+            fault = f"duplicate door {row['id']}"
+        doors.add(row.get("id"))
+        return fault
+    return None
+
+
 def read():
     """Returns ({'mesh','lights','doors','effects','berths': rows}, problems)."""
     out = {key: [] for key in ("mesh", *PREFIXES)}
@@ -62,25 +88,7 @@ def read():
         kind = next((p for p in PREFIXES if path.stem == p or path.stem.startswith(p + "_")), "mesh")
         for index, row in enumerate(data.get("rows", [])):
             where = f"{path.name}[{index}]"
-            fault = None
-            if not finite(row.get("at")):
-                fault = "bad position"
-            elif kind in ("mesh", "berths") and row.get("mesh") not in known:
-                fault = f"no manifest row for {row.get('mesh')}"
-            elif kind == "lights" and row.get("kind") not in LIGHT_KINDS:
-                fault = f"unknown light kind {row.get('kind')}"
-            elif kind == "lights" and (row["kind"] == "Window" or "cone" in row or "diffuse" in row):
-                fault = cone_fault(row)
-            elif kind == "effects" and row.get("kind") not in EFFECT_KINDS:
-                fault = f"unknown effect kind {row.get('kind')}"
-            elif kind == "doors":
-                if row.get("variant") not in VARIANTS:
-                    fault = f"unknown door variant {row.get('variant')}"
-                elif row.get("leaf") not in known:
-                    fault = f"no manifest row for leaf {row.get('leaf')}"
-                elif row["id"] in doors:
-                    fault = f"duplicate door {row['id']}"
-                doors.add(row.get("id"))
+            fault = _row_fault(kind, row, known, doors)
             if kind == "effects" and isinstance(row.get("extent"), (int, float)):
                 row["extent"] = [row["extent"]] * 3
             if fault:
