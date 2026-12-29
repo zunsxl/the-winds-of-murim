@@ -989,21 +989,32 @@ class TestDirtyScopeIncrementalAndLfs(_GitFixtureBase):
         (self.repo / "Content" / "Maps" / "Ptr.uasset").write_text(ptr_body, encoding="utf-8", newline="\n")
         (self.repo / "Build" / "Ptr.spc").write_text(ptr_body, encoding="utf-8", newline="\n")
 
-        # When git-lfs is unavailable, returns lfsAvailable=False with detected pointerCount
+        # When git-lfs is unavailable and pointers exist, fails closed with RuntimeError
         with mock.patch.object(
             subprocess, "run", return_value=subprocess.CompletedProcess(["git"], 1, stdout="", stderr="not a git command")
         ):
-            res_unavail = mod.ensure_git_lfs_pulled(self.repo)
-        self.assertEqual(
-            res_unavail,
-            {"skipped": False, "lfsAvailable": False, "pointerCount": 2, "pulled": False, "scanMode": "fast-stat"},
-        )
+            with self.assertRaisesRegex(RuntimeError, "unmaterialized Git LFS pointer"):
+                mod.ensure_git_lfs_pulled(self.repo)
 
-        # When git-lfs is available, pulls only when pointers exist
+        # When git-lfs pull runs but pointers remain unmaterialized, fails closed with RuntimeError
+        with (
+            mock.patch.object(
+                subprocess, "run", return_value=subprocess.CompletedProcess(["git"], 0, stdout="git-lfs/3.8.0\n", stderr="")
+            ),
+            mock.patch.object(
+                rel, "run_cmd", return_value=subprocess.CompletedProcess(["git"], 0, stdout="", stderr="")
+            ),
+        ):
+            with self.assertRaisesRegex(RuntimeError, "still remain"):
+                mod.ensure_git_lfs_pulled(self.repo)
+
+        # When git-lfs pull materializes the pointers, succeeds and reports pulled=True
         cmds_pull: list[list[str]] = []
 
         def _run_pull(cmd: list[str], **_kw: object) -> subprocess.CompletedProcess[str]:
             cmds_pull.append(list(cmd))
+            (self.repo / "Content" / "Maps" / "Ptr.uasset").write_bytes(b"MATERIALIZED_UASSET_BYTES" * 100)
+            (self.repo / "Build" / "Ptr.spc").write_bytes(b"MATERIALIZED_SPC_BYTES" * 100)
             return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
 
         with (
@@ -2142,15 +2153,22 @@ class TestWindowsBuildCli(_PlainFixtureBase):
         self.assertTrue(uat_fb_calls[0]["skip_cook"])
         self.assertTrue(any("-FastExit" in c and "-run=Cook" in c for c in seen_direct))
 
-        # 3b. With valid cached template + Zen oplog -> Direct Cook + Direct Parallel Stage (0 RunUAT calls!)
+        # 3b. With valid cached v2 template + realistic Shipping packaging ini + Zen oplog -> Direct Parallel Stage (0 RunUAT calls!)
         seen_direct.clear()
         uat_fb_calls.clear()
+        pkg_lines = [f"{k}={v}" for k, v in rel._DIRECT_STAGE_REQUIRED_GAME_INI.items()]
+        (proj_root / "Config" / "DefaultGame.ini").write_text(
+            "\n".join(["[/Script/EngineSettings.GeneralProjectSettings]", "ProjectVersion=0.3.0", "[/Script/UnrealEd.ProjectPackagingSettings]", *pkg_lines]) + "\n",
+            encoding="utf-8",
+            newline="\n",
+        )
         tpl_payload = {
-            "schemaVersion": 1,
+            "schemaVersion": 2,
             "key": rel.direct_stage_template_key(proj_root, self.ue["uat"], "Shipping", "TheWindsOfMurim"),
             "clientConfig": "Shipping",
             "enginePakLines": [f'"{eng_asset}" "../../../Engine/Content/dummy.png" -compress'],
             "nonUfsPairs": [[str(eng_dll), "Engine/Binaries/ThirdParty/dbghelp.dll"]],
+            "cookedLooseFiles": rel._collect_cooked_loose_files(proj_root, "TheWindsOfMurim"),
         }
         mod.state_mod.atomic_write_text(
             proj_root / rel.DIRECT_STAGE_TEMPLATE_REL,
@@ -2190,10 +2208,13 @@ class TestWindowsBuildCli(_PlainFixtureBase):
         self.assertTrue((self.stage / "Windows" / "Manifest_UFSFiles_Win64.txt").is_file())
         self.assertIn("direct_parallel_stage", log_dp.read_text(encoding="utf-8"))
 
-        # 4. Direct Stage & stage cache never hardlink-alias Binaries/Win64/<exe>; clean restore after dirty C++ keeps fastBinaryStageRefresh=True
+        # 4. Direct Stage & stage cache never hardlink-alias Binaries/Win64/<exe> or Intermediate/Staging/<exe>
         built_exe = proj_root / "Binaries" / "Win64" / "TheWindsOfMurim-Win64-Shipping.exe"
         staged_exe = self.stage / "Windows" / mod.expected_game_binary_rel("Shipping")
+        boot_src = proj_root / "Intermediate" / "Staging" / "TheWindsOfMurim.exe"
+        boot_staged = self.stage / "Windows" / "TheWindsOfMurim.exe"
         self.assertNotEqual(os.stat(built_exe).st_ino, os.stat(staged_exe).st_ino)
+        self.assertNotEqual(os.stat(boot_src).st_ino, os.stat(boot_staged).st_ino)
         # Seed clean receipt & cache from the direct-staged package
         _populate_valid_package(self.stage / "Windows", self.repo, "Shipping")
         with self._fast_git_mocks():
@@ -2266,6 +2287,207 @@ class TestWindowsBuildCli(_PlainFixtureBase):
                 self.repo, proj_root, self.ue["uat"], _SHARED_GIT_SHA, "Shipping", dirty_game_paths=[]
             )
         self.assertFalse(tampered_plan["fastBinaryStageRefresh"])
+
+    def test_council_r1_decoupled_editor_stage_fallback_tamper_lock_and_speculative_cache(self) -> None:
+        """Verify Council R1 fixes: editor-only compile, Direct Stage fallback+logs, Desktop tamper, mid-build HEAD, speculative cache."""
+        proj_root = self.repo
+        ue_root = self.ue["ueRoot"]
+        (ue_root / "Engine" / "Binaries" / "ThirdParty" / "DotNet" / "10.0" / "win-x64").mkdir(
+            parents=True, exist_ok=True
+        )
+        (ue_root / "Engine" / "Binaries" / "ThirdParty" / "DotNet" / "10.0" / "win-x64" / "dotnet.exe").write_bytes(b"DN")
+        (ue_root / "Engine" / "Binaries" / "DotNET" / "UnrealBuildTool").mkdir(parents=True, exist_ok=True)
+        (ue_root / "Engine" / "Binaries" / "DotNET" / "UnrealBuildTool" / "UnrealBuildTool.dll").write_bytes(b"UBT")
+        (ue_root / "Engine" / "Binaries" / "Win64" / "UnrealEditor-Cmd.exe").write_bytes(b"ED")
+        (proj_root / "Source" / "TheWindsOfMurimCookEditor.Target.cs").write_text("// cook editor\n", encoding="utf-8")
+
+        # 1. skipBuild=True + noCompileEditor=False + skipCook=False MUST compile CookEditor UBT before Cook
+        seen_cmds: list[list[str]] = []
+
+        def _fake_ed_cook(cmd: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
+            seen_cmds.append(list(cmd))
+            handle = kwargs.get("stdout")
+            if isinstance(handle, io.TextIOBase):
+                handle.write("STEP OK\n")
+            return subprocess.CompletedProcess(cmd, 0)
+
+        editor_only_plan = {
+            "skipBuild": True,
+            "noCompileEditor": False,
+            "skipCook": False,
+            "fastNonUfsRefresh": False,
+            "fastBinaryStageRefresh": False,
+            "cookStampNonce": "",
+            "expectedStageSignature": "",
+            "expectedStageUfsSignature": "",
+            "compressionConfigDigest": "cmp",
+            "engineBuildVersionSha256": "eng",
+            "cookDigest": "ck",
+            "stageDigest": "st",
+            "sourceDigest": "src",
+            "editorSourceDigest": "ed2",
+            "shippingSourceDigest": "sh1",
+            "editorModulesDigest": "edm",
+            "targetBinaryDigest": "bin",
+            "cookOutputProvenance": "prov",
+            "ufsConfigDigest": "ufs",
+            "rendererConfigDigest": "ren",
+            "rendererConfigChanged": False,
+        }
+        log_ed = self.root / "editor_only_compile.log"
+        with (
+            mock.patch.object(rel, "ensure_uba_cache_service", return_value="127.0.0.1:1347"),
+            mock.patch.object(subprocess, "run", side_effect=_fake_ed_cook),
+            mock.patch.object(mod, "run_uat_logged", return_value=0.4),
+        ):
+            mode_ed, _dur, _nonce = mod._execute_build_or_refresh(
+                self.repo,
+                proj_root / "TheWindsOfMurim.uproject",
+                self.ue["uat"],
+                self.stage,
+                _SHARED_GIT_SHA,
+                "Shipping",
+                self.ddc,
+                log_ed,
+                editor_only_plan,
+                force_build=False,
+                clean_cook=False,
+                zen_endpoint="127.0.0.1:8558",
+            )
+        self.assertEqual(mode_ed, "pipelined_build_cook_stage")
+        self.assertTrue(any("TheWindsOfMurimCookEditor" in c for c in seen_cmds))
+        self.assertTrue(any("-run=Cook" in c for c in seen_cmds))
+        self.assertFalse(any("TheWindsOfMurim" in c and "Shipping" in c for c in seen_cmds))
+
+        # 2. Direct Parallel Stage failure flushes sub-logs into persistent log_path and falls back to UAT Stage-only
+        (proj_root / "Config" / "DefaultGame.ini").write_text(
+            "[/Script/EngineSettings.GeneralProjectSettings]\nProjectVersion=0.3.0\n"
+            "[/Script/UnrealEd.ProjectPackagingSettings]\n"
+            "bUseIoStore=True\nbCompressed=True\nbShareMaterialShaderCode=True\n"
+            "PackageCompressionFormat=Oodle\nPackageCompressionMethod=Selkie\n"
+            "PackageAdditionalCompressionOptions=-compressionblocksize=256KB\n"
+            "bPackageCompressionEnableDDC=True\nPackageCompressionMinSizeToConsiderDDC=16384\n",
+            encoding="utf-8",
+            newline="\n",
+        )
+        (proj_root / "Intermediate" / "Staging" / "Win64").mkdir(parents=True, exist_ok=True)
+        (proj_root / "Intermediate" / "Staging" / "TheWindsOfMurim.exe").write_bytes(b"BOOT")
+        (proj_root / "Intermediate" / "Staging" / "Win64" / "TheWindsOfMurim.upluginmanifest").write_text("{}", encoding="utf-8")
+        (proj_root / "Binaries" / "Win64").mkdir(parents=True, exist_ok=True)
+        (proj_root / "Binaries" / "Win64" / "TheWindsOfMurim-Win64-Shipping.exe").write_bytes(b"SHIP")
+        (proj_root / "Build" / "Windows" / "FileOpenOrder").mkdir(parents=True, exist_ok=True)
+        (proj_root / "Build" / "Windows" / "FileOpenOrder" / "GameOpenOrder.log").write_text("a\n", encoding="utf-8")
+        cooked_proj = proj_root / "Saved" / "Cooked" / "Windows" / "TheWindsOfMurim"
+        (cooked_proj / "Content").mkdir(parents=True, exist_ok=True)
+        (cooked_proj / "AssetRegistry.bin").write_bytes(b"AR")
+        (cooked_proj / "Content" / "ShaderTypeInfo-Global-PCD3D_SM6-PCD3D_SM6.stinfo").write_bytes(b"ST")
+        eng_asset = ue_root / "Engine" / "Content" / "dummy.png"
+        eng_asset.parent.mkdir(parents=True, exist_ok=True)
+        eng_asset.write_bytes(b"PNG")
+        eng_dll = ue_root / "Engine" / "Binaries" / "ThirdParty" / "dbghelp.dll"
+        eng_dll.parent.mkdir(parents=True, exist_ok=True)
+        eng_dll.write_bytes(b"DLL")
+        tpl_payload = {
+            "schemaVersion": 2,
+            "key": rel.direct_stage_template_key(proj_root, self.ue["uat"], "Shipping", "TheWindsOfMurim"),
+            "clientConfig": "Shipping",
+            "enginePakLines": [f'"{eng_asset}" "../../../Engine/Content/dummy.png" -compress'],
+            "nonUfsPairs": [[str(eng_dll), "Engine/Binaries/ThirdParty/dbghelp.dll"]],
+            "cookedLooseFiles": rel._collect_cooked_loose_files(proj_root, "TheWindsOfMurim"),
+        }
+        mod.state_mod.atomic_write_text(proj_root / rel.DIRECT_STAGE_TEMPLATE_REL, json.dumps(tpl_payload) + "\n")
+        fail_log = self.root / "dstage_fail.log"
+        fail_log.write_text("HEADER\n", encoding="utf-8")
+        uat_fallback_called: list[bool] = []
+
+        def _failing_pak(cmd: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
+            handle = kwargs.get("stdout")
+            if isinstance(handle, io.TextIOBase):
+                handle.write("UNREALPAK_BOOM_DIAGNOSTIC\n")
+            return subprocess.CompletedProcess(cmd, 1)
+
+        with (
+            mock.patch.object(
+                rel,
+                "query_zen_oplog_iostore_entries",
+                return_value=(
+                    [f'"{cooked_proj / "Content" / "A.uasset"}" "../../../TheWindsOfMurim/Content/A.uasset" -compress'],
+                    ["TheWindsOfMurim/Content/A.uasset"],
+                ),
+            ),
+            mock.patch.object(subprocess, "run", side_effect=_failing_pak),
+            mock.patch.object(mod, "run_uat_logged", side_effect=lambda *a, **kw: uat_fallback_called.append(True) or 0.5),
+        ):
+            mod._run_direct_stage_or_uat_fallback(
+                self.ue["uat"],
+                proj_root / "TheWindsOfMurim.uproject",
+                self.stage,
+                "Shipping",
+                self.ddc,
+                dict(os.environ),
+                fail_log,
+                {"unrealPak": self.ue["unrealPak"]},
+                clean_cook=True,
+                reference_container=None,
+                zen_endpoint="127.0.0.1:8558",
+            )
+        self.assertEqual(len(uat_fallback_called), 1)
+        fail_log_text = fail_log.read_text(encoding="utf-8")
+        self.assertIn("UNREALPAK_BOOM_DIAGNOSTIC", fail_log_text)
+        self.assertIn("falling back to UAT Stage-only", fail_log_text)
+
+        # 3. _known_reusable_stage_digests excludes Manifest_NonUFSFiles_Win64.txt on fast_nonufs_stage_refresh
+        known = mod._known_reusable_stage_digests(
+            {"stageCacheMeta": {"fileDigests": {"Manifest_NonUFSFiles_Win64.txt": "old", "TheWindsOfMurim/Content/Paks/global.utoc": "ok"}}},
+            "fast_nonufs_stage_refresh",
+            "Shipping",
+        )
+        self.assertNotIn("Manifest_NonUFSFiles_Win64.txt", known)
+        self.assertEqual(known.get("TheWindsOfMurim/Content/Paks/global.utoc"), "ok")
+
+        # 4. Desktop hardlink reuse rejects same-size preserved-mtime tampered Desktop file (cryptographic check)
+        staged_pkg = self.root / "tamper_stage" / "Windows"
+        _populate_valid_package(staged_pkg, self.repo, "Shipping")
+        desk_dir = self.root / "tamper_desk"
+        man_path = self.root / "tamper_manifest.json"
+        orig_digests = mod._hash_dir_files_for_deploy(staged_pkg)
+        ctx1 = mod._stage_desktop_copy(staged_pkg, desk_dir, "TamperTest", "Shipping", manifest_path=man_path, staged_digests=orig_digests)
+        mod._commit_desktop_swap(ctx1, final_digests=orig_digests)
+        target_exe = desk_dir / "TamperTest" / mod.expected_game_binary_rel("Shipping")
+        orig_bytes = target_exe.read_bytes()
+        orig_st = os.stat(target_exe)
+        tampered_bytes = bytes([orig_bytes[0] ^ 0xFF]) + orig_bytes[1:]
+        target_exe.write_bytes(tampered_bytes)
+        os.utime(target_exe, ns=(orig_st.st_atime_ns, orig_st.st_mtime_ns))
+        ctx2 = mod._stage_desktop_copy(staged_pkg, desk_dir, "TamperTest", "Shipping", manifest_path=man_path, staged_digests=orig_digests)
+        mod._commit_desktop_swap(ctx2, final_digests=orig_digests)
+        self.assertEqual((desk_dir / "TamperTest" / mod.expected_game_binary_rel("Shipping")).read_bytes(), orig_bytes)
+
+        # 5. Mid-build HEAD shift prevents clean receipt persistence & discards speculative staging cache
+        spec_cache = proj_root / "Saved" / "Crossings" / "last_staged_windows.staging-test"
+        spec_cache.mkdir(parents=True, exist_ok=True)
+        (spec_cache / "marker.txt").write_text("new", encoding="utf-8")
+        old_cache = proj_root / rel.STAGE_CACHE_REL
+        old_cache.mkdir(parents=True, exist_ok=True)
+        (old_cache / "keep.txt").write_text("old-verified", encoding="utf-8")
+        with (
+            mock.patch.object(mod, "get_git_head_sha", return_value="b" * 40),
+            mock.patch.object(mod, "get_dirty_game_paths", return_value=[]),
+        ):
+            mod._persist_clean_build_cache(
+                proj_root,
+                self.stage,
+                "a" * 40,
+                "Shipping",
+                editor_only_plan,
+                build_mode="uat",
+                cook_nonce="n-shift",
+                dirty_game_paths=[],
+                staging_cache_root=spec_cache,
+                repo=self.repo,
+            )
+        self.assertFalse(spec_cache.exists())
+        self.assertTrue((old_cache / "keep.txt").is_file())
 
 
 if __name__ == "__main__":

@@ -473,7 +473,10 @@
 		},
 		{
 			"Name": "SkeletalReduction",
-			"Enabled": false
+			"Enabled": true,
+			"TargetAllowList": [
+				"Editor"
+			]
 		},
 		{
 			"Name": "SpeedTreeImporter",
