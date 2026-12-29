@@ -6,7 +6,7 @@
 namespace
 {
 constexpr double SameShare = 1.0e-9;  // Closer than this share of the whole is the same, however time was divided
-constexpr double SameMoment = 1.0e-8; // In hours, for the moment a reserve empties. A tick is over 50,000 times as long
+constexpr double SameMoment = 1.0e-7; // In hours, for the moment a reserve empties. A tick is over 5,000 times as long
 
 using FCultivationTunable = double FMurimCultivationConfig::*;
 
@@ -482,13 +482,15 @@ double FMurimCultivationModel::Drain(EMurimCultivationPath Path, double Hours)
 	// A slow drain takes long over the last crumb, so a small amount alone does not make this the end.
 	const double HoursToEmpty = GetReserve(Path) / DrainPerHour;
 	const double Left = GetReserve(Path) - DrainPerHour * Hours;
-	if (Left > GetHealthyCapacity(Path) * SameShare || HoursToEmpty - Hours > SameMoment)
+	const bool bLasts = Left > 0.0 && HoursToEmpty - Hours > SameMoment;
+	if (bLasts || Left > GetHealthyCapacity(Path) * SameShare)
 	{
 		At(Path).Reserve = Left;
 		return 0.0;
 	}
 	Empty(Path);
-	const double HoursLeft = Hours - HoursToEmpty;
+	// Endless time outlasts every art, even one whose end is past counting.
+	const double HoursLeft = MurimCoreMath::IsFiniteDouble(Hours) ? Hours - HoursToEmpty : Hours;
 	return HoursLeft > SameMoment ? HoursLeft : 0.0;
 }
 

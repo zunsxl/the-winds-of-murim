@@ -1151,8 +1151,7 @@ bool FMurimCultivationArtEndlessT41Test::RunTest(const FString& Parameters)
 			ExpectAmount(*this, Faint.GetReserve(Path), Capacity, Capacity, Where + TEXT(", and costs nothing"));
 			Pass(Faint, Activity, Endless);
 			ExpectEnded(*this, Faint, Breath, Where + TEXT(", though not forever"));
-			const double Left = Faint.GetReserve(Path);
-			Expect(*this, std::isfinite(Left) && Left >= 0.0 && Left <= Capacity, Where + TEXT(", within bounds"));
+			ExpectExact(*this, Faint.GetReserve(Path), bRestores ? Capacity : 0.0, Where + TEXT(", and then for good"));
 
 			// Two of the largest drains add up to more than a number can hold, so the second cannot begin
 			FMurimCultivationModel Torrent = Full;
@@ -1170,7 +1169,7 @@ bool FMurimCultivationArtEndlessT41Test::RunTest(const FString& Parameters)
 }
 
 // T-CORE-41: EC-8, rules 16 and 25. The moment of the end is a time, so neither the pace of a drain nor the size of a
-// reserve may shift what recovers after it. In a reserve of 655 million the billionth that counts as empty is 0.66.
+// reserve may shift what recovers after it. In a reserve of 1.3 billion the billionth that counts as empty is 1.3.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimCultivationArtPaceT41Test, "MurimCore.Cultivation.T_CORE_41_AnyPaceEndsOnTime",
                                  MurimCultivationArtTest::Flags)
 
@@ -1227,6 +1226,25 @@ bool FMurimCultivationArtPaceT41Test::RunTest(const FString& Parameters)
 			       FString::Printf(TEXT("%s: got %.17g, expected %.17g"), *Where, Got, Want));
 		}
 	}
+
+	// Rounding over a million ticks must not keep two arts alive past their end, where one could then block recovery.
+	FMurimCultivationModel Whole = Small;
+	FMurimCultivationModel Ticked = Small;
+	const int64 WholeArts[] = {Hold(*this, Whole, Body, 0.159999999), Hold(*this, Whole, Body, 1e-9)};
+	const int64 TickedArts[] = {Hold(*this, Ticked, Body, 0.159999999), Hold(*this, Ticked, Body, 1e-9)};
+	Pass(Whole, EMurimCultivationActivity::Combat, 625.0);
+	PassTicks(Ticked, EMurimCultivationActivity::Combat, 625 * 1800);
+	for (int32 ArtIdx = 0; ArtIdx < 2; ++ArtIdx)
+	{
+		ExpectEnded(*this, Whole, WholeArts[ArtIdx], TEXT("625 hours at once"));
+		ExpectEnded(*this, Ticked, TickedArts[ArtIdx], TEXT("625 hours in ticks"));
+	}
+
+	// So long that the last step before the end rounds to nothing left. Nothing left means that it has ended.
+	FMurimCultivationModel Ages = Small;
+	const int64 AgesArt = Hold(*this, Ages, Body, 8.9e-7);
+	Pass(Ages, EMurimCultivationActivity::Combat, std::nextafter(100.0 / 8.9e-7, 0.0));
+	Expect(*this, Ages.IsSustainingArt(AgesArt) == (Ages.GetReserve(Body) > 0.0), TEXT("Nothing left, nothing held"));
 
 	// A stage gained lets a little more count as empty. The art lives on what is left all the same.
 	FMurimCultivationModel Grown = Late;
