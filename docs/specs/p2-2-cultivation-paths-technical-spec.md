@@ -216,6 +216,10 @@ Taken on 29 December 2026 for ARCH-006 and ARCH-007, in the same way. The line c
 
 **Known limits.** No test writes to the slot `Cultivation`, because that could cost a developer their save, so none proves that the commands use it when no slot is named. No test can show that the game reads its numbers from the data file and not from the compiled defaults, because both are equal and the subsystem takes no other file. T-ENG-57 proves the loader and the file separately.
 
+### Lotus Guard verification
+
+On 29 December 2026 at `53dc2b2b1`, all 424 tests in the headless `Murim` run passed. A separate D3D12 run passed all 13 selected tests, including both T-ENG-65 cases. The [widget renders](../references/hud/README.md#unreal-renders) show the guard at both target resolutions. The Win64 Shipping target compiled. These checks cover the editor widget and session behavior. Packaged play and visual acceptance remain open.
+
 ## Version
 
 None is assigned. `VERSION` stays at 0.3.0 and `Config/DefaultGame.ini` keeps `ProjectVersion=0.3.0`. Both specs carry the name of the roadmap slot instead of a version for that reason. `Content/Data` is already staged as a whole, so the packaging settings do not change.
