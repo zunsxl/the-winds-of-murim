@@ -239,6 +239,7 @@ private:
 	               const IMurimHeroFloor& Floor) const;
 	bool CrossOver(FFoot& Foot, const FMurimHeroFeetInput& Input, const FMurimHeroFootPlan& Plan,
 	               const IMurimHeroFloor& Floor) const;
+	FVector PlaceFor(const FFoot& Foot, const FMurimHeroFeetInput& Input, const FMurimHeroFootPlan& Plan) const;
 	void CatchHer(FFoot& Foot, const FMurimHeroFeetInput& Input, const FMurimHeroFootPlan& Plan) const;
 	void StepCatch(FFoot& Foot, const FMurimHeroFeetInput& Input, const FMurimHeroFootPlan& Plan,
 	               const IMurimHeroFloor& Floor) const;

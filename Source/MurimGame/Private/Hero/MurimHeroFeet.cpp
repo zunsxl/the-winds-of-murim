@@ -94,7 +94,7 @@ constexpr double GTipsSec = 0.33;
 constexpr double GPeelsShare = 0.22; // Of such a step, while the heel comes up over the toes
 constexpr double GClosingSec = 0.30; // Most a step at rest takes
 constexpr double GClosingCmPerSec = 240.0;
-constexpr double GCatchShare = 0.65; // Of the time the clip gives the foot on the ground
+constexpr double GCatchShare = 0.65;          // Of the time the clip gives the foot on the ground
 constexpr double GCarriesHerCmPerSec = 150.0; // Slower than this no stride of hers has both feet in the air
 constexpr double GDropsCmPerSec = 100.0;
 constexpr double GLeastDropSec = 0.05;
@@ -190,6 +190,40 @@ double ClearFor(double ToGoCm)
 {
 	return ToGoCm < GSettlesCm ? GLandingClearCm * FMath::Pow(ToGoCm / GSettlesCm, GSettlesBy)
 	                           : GLandingClearCm + (ToGoCm - GSettlesCm) * GClearPerCm;
+}
+
+/** Goes evenly over the time it has where the clip would take it further at once. */
+FVector2D EvenPace(const FVector2D& ByClip, double EvenSec, double LeftSec, double Dt)
+{
+	const double Now = FMath::Clamp(1.0 - LeftSec / EvenSec, 0.0, 1.0);
+	const FVector2D Evenly(FMath::Max(0.0, Now - Dt / EvenSec), Now);
+	const bool bClipIsFaster =
+	    MurimHeroMath::StepShare(ByClip.X, ByClip.Y) > MurimHeroMath::StepShare(Evenly.X, Evenly.Y);
+	return bClipIsFaster ? Evenly : ByClip;
+}
+
+/** The part of a sudden change of speed that is more than a stride of hers could make in this time. */
+FVector2D TooSudden(const FVector2D& Change, double Dt)
+{
+	const double Most = GSwingsCmPerSec2 * Dt;
+	return Change.SizeSquared() > Most * Most ? Change * (1.0 - Most / Change.Size()) : FVector2D::ZeroVector;
+}
+
+/** How soon the way a foot was going before is gone. By its strike hardly any of it may be left. */
+double OffPlanHalfLife(bool bTrailing, double LeftSec)
+{
+	return bTrailing || LeftSec < 0.0
+	           ? GOffPlanHalfLifeSec
+	           : FMath::Clamp(LeftSec * GLiftGoneShare, GLeastLiftHalfLifeSec, GOffPlanHalfLifeSec);
+}
+
+/** Already behind her, and the leg too short to put it down there. */
+bool IsPastReach(const FMurimHeroFootGoal& Goal, const FMurimHeroFeetInput& Input, int32 Side)
+{
+	const FVector Off = Goal.Print.BallCm - Input.RootCm;
+	return Input.VelocityCmPerSec.Size() > GTrailSpeed &&
+	       Off.X * Input.VelocityCmPerSec.X + Off.Y * Input.VelocityCmPerSec.Y < 0.0 &&
+	       Input.SlackCm[Side] < Goal.LiftCm * GLowersByShare;
 }
 } // namespace
 
@@ -875,13 +909,7 @@ double FMurimHeroFeet::Travel(FFoot& Foot, const FHold& Hold, const FVector2D& B
 	{
 		Foot.EvenSec = LeftSec + Dt;
 	}
-	FVector2D Pace = ByClip;
-	if (Foot.EvenSec > 0.0)
-	{
-		const double Now = FMath::Clamp(1.0 - LeftSec / Foot.EvenSec, 0.0, 1.0);
-		const FVector2D Evenly(FMath::Max(0.0, Now - Dt / Foot.EvenSec), Now);
-		Pace = Share > MurimHeroMath::StepShare(Evenly.X, Evenly.Y) ? Evenly : ByClip;
-	}
+	const FVector2D Pace = Foot.EvenSec > 0.0 ? EvenPace(ByClip, Foot.EvenSec, LeftSec, Dt) : ByClip;
 	MoveFoot(Foot, Hold, Foot.LandYawDeg, Pace.X, Pace.Y);
 	// On a descent the clock can reach the last frame before the swing curve does.
 	if (Foot.bCommitted && LeftSec < Dt && Dt > 0.0)
@@ -1194,6 +1222,18 @@ bool FMurimHeroFeet::CrossOver(FFoot& Foot, const FMurimHeroFeetInput& Input, co
 	return true;
 }
 
+/** Without a place to land the ground found there counts. The aim is at her own level, and past a rim she sinks. */
+FVector FMurimHeroFeet::PlaceFor(const FFoot& Foot, const FMurimHeroFeetInput& Input,
+                                 const FMurimHeroFootPlan& Plan) const
+{
+	if (Foot.bHasPlace)
+	{
+		return Foot.Goal.LandCm;
+	}
+	const FVector Aim = AimFor(Input, Plan, Foot.Goal.Normal);
+	return Foot.Known.bFound && FVector::Dist2D(Aim, Foot.KnownAimCm) < GReaimCm ? Foot.Known.AtCm : Aim;
+}
+
 /** With neither foot on the ground nothing carries her. The lower one then goes straight down from where it is. */
 void FMurimHeroFeet::CatchHer(FFoot& Foot, const FMurimHeroFeetInput& Input, const FMurimHeroFootPlan& Plan) const
 {
@@ -1210,7 +1250,7 @@ void FMurimHeroFeet::CatchHer(FFoot& Foot, const FMurimHeroFeetInput& Input, con
 	{
 		return;
 	}
-	const FVector Place = Foot.bHasPlace ? Foot.Goal.LandCm : AimFor(Input, Plan, Foot.Goal.Normal);
+	const FVector Place = PlaceFor(Foot, Input, Plan);
 	const double Far = FVector::Dist2D(Foot.Goal.Print.BallCm, Place);
 	const double Down = Foot.Goal.Print.BallCm.Z + Height - Place.Z;
 	const double DropSec = FMath::Max3(GLeastDropSec, Down / GDropsCmPerSec, Far / GClosingCmPerSec);
@@ -1686,22 +1726,17 @@ void FMurimHeroFeet::KeepSpeed(FFoot& Foot, const FVector2D& FromCm, double ArcF
 		return;
 	}
 	const FVector2D Speed = (FVector2D(At) - FromCm) / Dt;
-	const FVector2D Sudden = Foot.PlanSpeed - Speed;
-	const double Most = GSwingsCmPerSec2 * Dt;
 	// Between treads the edges say how a foot goes.
 	const bool bLevel = !Foot.Known.bBroken && FMath::Abs(Foot.Goal.LandCm.Z - At.Z) < GBrokenCm;
-	if (Foot.bFlew && bLevel && Sudden.SizeSquared() > Most * Most)
+	if (Foot.bFlew && bLevel)
 	{
-		Foot.OffPlanSpeed += Sudden * (1.0 - Most / Sudden.Size());
+		Foot.OffPlanSpeed += TooSudden(Foot.PlanSpeed - Speed, Dt);
 	}
 	const double LeftSec =
 	    Foot.Mode == EMode::Catch ? Foot.CatchLength * GCatchLands - Foot.CatchSec : Foot.Goal.LandSec;
-	const double HalfLife = Foot.bTrailing || LeftSec < 0.0
-	                            ? GOffPlanHalfLifeSec
-	                            : FMath::Clamp(LeftSec * GLiftGoneShare, GLeastLiftHalfLifeSec, GOffPlanHalfLifeSec);
 	FVector Off(Foot.OffPlanCm, 0.0);
 	FVector OffSpeed(Foot.OffPlanSpeed, 0.0);
-	MurimHeroMath::DecaySpring(Off, OffSpeed, HalfLife, Dt);
+	MurimHeroMath::DecaySpring(Off, OffSpeed, OffPlanHalfLife(Foot.bTrailing, LeftSec), Dt);
 	Foot.OffPlanCm = FVector2D(Off).GetClampedToMaxSize(GMostOffPlanCm);
 	Foot.OffPlanSpeed = FVector2D(OffSpeed);
 	Foot.PlanSpeed = Speed;
@@ -1889,12 +1924,7 @@ bool FMurimHeroFeet::FinishStrike(FFoot& Foot, const FMurimHeroFeetInput& Input,
 	const double Near = 8.0 + Speed * Input.Dt * 1.5;
 	const bool bLow = Foot.Goal.LiftCm < LowEnoughCm(Plan, Speed * Input.Dt);
 	const bool bOpen = Input.PosedPrint[Side].PitchDeg > -80.0; // Not still kicked up behind
-	// Already behind her, and the leg too short to put it down there.
-	const FVector Off = At - Input.RootCm;
-	const bool bPast = Speed > GTrailSpeed &&
-	                   Off.X * Input.VelocityCmPerSec.X + Off.Y * Input.VelocityCmPerSec.Y < 0.0 &&
-	                   Input.SlackCm[Side] < Foot.Goal.LiftCm * GLowersByShare;
-	if (Far > GCommitCm || !bLow || !bOpen || bPast)
+	if (Far > GCommitCm || !bLow || !bOpen || IsPastReach(Foot.Goal, Input, Side))
 	{
 		return false;
 	}

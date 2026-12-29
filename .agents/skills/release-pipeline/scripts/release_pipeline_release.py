@@ -1381,10 +1381,13 @@ def run_ue_build_cook_run(
         reference_container=reference_container,
     )
 
-    cmd = ["cmd.exe", "/d", "/c", str(uat_path), *uat_args] if os.name == "nt" else [str(uat_path), *uat_args]
+    cmd = [str(uat_path), *uat_args]
     run_env = dict(os.environ)
     if ddc_dir is not None:
-        run_env["UE-LocalDataCachePath"] = str(ddc_dir)
+        for stale_key in [k for k in run_env if k.casefold() == "ue-localdatacachepath"]:
+            run_env.pop(stale_key, None)
+        ddc_str = str(ddc_dir)
+        run_env["UE-LocalDataCachePath"] = ddc_str.replace("/", "\\") if os.name == "nt" else ddc_str
 
     attempts = max(0, int(max_retries)) + 1
     started = time.monotonic()

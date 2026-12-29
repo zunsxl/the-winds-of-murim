@@ -568,7 +568,8 @@ def _validate_art_audit(audit: dict[str, Any], repo_root: Path, errors: list[str
         errors.append(f"{prefix}.checkout: expected an absolute or home-relative folder outside the worktree")
     if playtest.get("preset") not in tuple(KNOWN_PLAYTEST_PRESETS):
         errors.append(f"{prefix}.preset: must be one of epic, low")
-    for key in ("conditions", "tourViews"):
+    optional_lists = ("lightingViews", "lightingConditions", "rotatingConditions", "lowParityViews", "lowParityConditions")
+    for key in ("conditions", "tourViews", *(key for key in optional_lists if key in playtest)):
         names = playtest.get(key)
         if not isinstance(names, list) or not names or not all(_is_text(name) for name in names):
             errors.append(f"{prefix}.{key}: must be a non-empty list of non-empty strings")

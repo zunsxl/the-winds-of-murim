@@ -5,17 +5,22 @@
 #include "Camera/MurimGhostCamera.h"
 #include "Camera/MurimPlayerController.h"
 #include "Components/BoxComponent.h"
+#include "Components/LightComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Core/MurimConstants.h"
 #include "Core/MurimGameMode.h"
 #include "Core/MurimTimeWeatherSubsystem.h"
 #include "Dom/JsonObject.h"
 #include "Dom/JsonValue.h"
 #include "Engine/Engine.h"
 #include "Engine/GameInstance.h"
+#include "Engine/GameViewportClient.h"
+#include "Engine/PointLight.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/StaticMeshActor.h"
+#include "EngineUtils.h"
 #include "HAL/FileManager.h"
 #include "Hero/MurimHeroCharacter.h"
 #include "Hero/MurimHeroMovementComponent.h"
@@ -25,6 +30,7 @@
 #include "Misc/FileHelper.h"
 #include "Misc/Guid.h"
 #include "Misc/Paths.h"
+#include "NiagaraComponent.h"
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
 #include "Settings/MurimUserSettings.h"
@@ -108,6 +114,106 @@ bool RunHardeningScript(FAutomationTestBase& Test, const FHardeningSession& Sess
 		Session.Scope.World->Tick(LEVELTICK_All, Dt);
 	}
 	return !Hooks->IsScriptRunning() && Hooks->DidScriptPass();
+}
+
+struct FHardeningTempViewport
+{
+	UGameViewportClient* Prev = nullptr;
+	UGameViewportClient* Temp = nullptr;
+	bool bInstalled = false;
+
+	FHardeningTempViewport()
+	{
+		if (GEngine && !GEngine->GameViewport)
+		{
+			Prev = GEngine->GameViewport;
+			Temp = NewObject<UGameViewportClient>(GEngine);
+			if (Temp)
+			{
+				Temp->AddToRoot();
+				GEngine->GameViewport = Temp;
+				bInstalled = true;
+			}
+		}
+	}
+
+	~FHardeningTempViewport()
+	{
+		if (bInstalled && GEngine)
+		{
+			GEngine->GameViewport = Prev;
+		}
+		if (Temp)
+		{
+			Temp->RemoveFromRoot();
+			Temp = nullptr;
+		}
+	}
+
+	UGameViewportClient* Get() const
+	{
+		return GEngine ? GEngine->GameViewport.Get() : nullptr;
+	}
+};
+
+void SpawnHeroGroundSlab(UWorld& World)
+{
+	const FMurimVec3 StartFeet = FMurimHeroMovementConfig{}.StartFeetCm;
+	AActor* Ground = World.SpawnActor<AActor>();
+	UBoxComponent* Slab = NewObject<UBoxComponent>(Ground);
+	Slab->SetBoxExtent(FVector(4000.0, 4000.0, 50.0));
+	Slab->SetCollisionProfileName(TEXT("BlockAll"));
+	Ground->SetRootComponent(Slab);
+	Slab->RegisterComponent();
+	Ground->SetActorLocation(FVector(StartFeet.X, StartFeet.Y, StartFeet.Z - 50.0));
+}
+
+void VerifySidecarRootFields(FAutomationTestBase& Test, const FJsonObject& Meta, const TCHAR* ExpectedSession,
+                             bool bExpectedHudHidden, int32 ExpectedMissingMats)
+{
+	Test.TestEqual(TEXT("Sidecar sessionState"), Meta.GetStringField(TEXT("sessionState")), FString(ExpectedSession));
+	Test.TestEqual(TEXT("Sidecar playMode"), Meta.GetStringField(TEXT("playMode")), FString(TEXT("Hero")));
+	Test.TestEqual(TEXT("Sidecar hudHidden"), Meta.GetBoolField(TEXT("hudHidden")), bExpectedHudHidden);
+	Test.TestEqual(TEXT("Sidecar missingMaterialCount"),
+	               static_cast<int32>(Meta.GetNumberField(TEXT("missingMaterialCount"))), ExpectedMissingMats);
+	Test.TestFalse(TEXT("Sidecar naniteAsyncBusy false in NullRHI"), Meta.GetBoolField(TEXT("naniteAsyncBusy")));
+	Test.TestEqual(TEXT("Sidecar wantingTextures 0 in NullRHI"),
+	               static_cast<int32>(Meta.GetNumberField(TEXT("wantingTextures"))), 0);
+}
+
+void VerifySidecarHeroPoseFields(FAutomationTestBase& Test, const FJsonObject& Actor, bool bExpectedLeftShoulder)
+{
+	Test.TestEqual(TEXT("actorPose.kind"), Actor.GetStringField(TEXT("kind")), FString(TEXT("hero")));
+	Test.TestTrue(TEXT("actorPose.gait string"), Actor.HasTypedField<EJson::String>(TEXT("gait")));
+	Test.TestTrue(TEXT("actorPose.phase string"), Actor.HasTypedField<EJson::String>(TEXT("phase")));
+	Test.TestFalse(TEXT("actorPose.onStairs false on flat slab"), Actor.GetBoolField(TEXT("onStairs")));
+	Test.TestTrue(TEXT("actorPose.walkToggled bool"), Actor.HasTypedField<EJson::Boolean>(TEXT("walkToggled")));
+	Test.TestEqual(TEXT("actorPose.stuckEvents 0"), static_cast<int32>(Actor.GetNumberField(TEXT("stuckEvents"))), 0);
+	Test.TestTrue(TEXT("actorPose.totalTravelCm number"), Actor.HasTypedField<EJson::Number>(TEXT("totalTravelCm")));
+	Test.TestTrue(TEXT("actorPose.doorTargetId string"), Actor.HasTypedField<EJson::String>(TEXT("doorTargetId")));
+	Test.TestTrue(TEXT("actorPose.cameraWantedDistanceCm > 0"),
+	              Actor.GetNumberField(TEXT("cameraWantedDistanceCm")) > 0.0);
+	Test.TestTrue(TEXT("actorPose.cameraPulledIn bool"), Actor.HasTypedField<EJson::Boolean>(TEXT("cameraPulledIn")));
+	Test.TestTrue(TEXT("actorPose.heroOpacity > 0"), Actor.GetNumberField(TEXT("heroOpacity")) > 0.0);
+	Test.TestEqual(TEXT("actorPose.leftShoulder"), Actor.GetBoolField(TEXT("leftShoulder")), bExpectedLeftShoulder);
+	const double SideOffset = Actor.GetNumberField(TEXT("shoulderSideOffsetCm"));
+	Test.TestEqual(TEXT("actorPose.shoulderSideOffsetCm sign matches shoulder"), SideOffset < 0.0,
+	               bExpectedLeftShoulder);
+}
+
+bool TelemetryAssertionsContain(const UMurimPlaytestHookSubsystem& Hooks, const TCHAR* Substring)
+{
+	return Hooks.BuildSanitizedTelemetryJson(TEXT("HARDEN-SHOT")).Contains(Substring);
+}
+
+int32 CountWorldStaticMeshActors(UWorld& World)
+{
+	int32 Count = 0;
+	for (TActorIterator<AStaticMeshActor> It(&World); It; ++It)
+	{
+		++Count;
+	}
+	return Count;
 }
 } // namespace
 
@@ -551,6 +657,265 @@ bool FMurimPlaytestHardeningOpcodesTest::RunTest(const FString& Parameters)
 	    TEXT("{\"schemaVersion\":1,\"id\":\"HARDEN-NEG\",\"kind\":\"Assert\","
 	         "\"steps\":[{\"op\":\"assert_session_state\",\"target\":\"PauseMenu\"}]}");
 	TestFalse(TEXT("Mismatched assert_session_state fails script"), RunHardeningScript(*this, Session, BadStateScript));
+	return !HasAnyErrors();
+}
+
+// Additive capture sidecar telemetry: root session/streaming/material fields and 12 hero actorPose fields.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimCaptureSidecarTelemetryTest,
+                                 "MurimGame.Runtime.PlaytestHardening.CaptureSidecarTelemetry",
+                                 GMurimHardeningTestFlags)
+
+bool FMurimCaptureSidecarTelemetryTest::RunTest(const FString& Parameters)
+{
+	FHardeningSession Session;
+	if (!TestTrue(TEXT("Sidecar session ready"), Session.IsReady()))
+	{
+		return false;
+	}
+	UMurimPlaytestHookSubsystem* Hooks = Session.Scope.World->GetGameInstance()->GetSubsystem<UMurimPlaytestHookSubsystem>();
+	if (!TestNotNull(TEXT("PlaytestHookSubsystem valid"), Hooks))
+	{
+		return false;
+	}
+	SpawnHeroGroundSlab(*Session.Scope.World);
+	Session.Mode->StartNewSession();
+	Session.Mode->SetPlayMode(EMurimPlayMode::Hero);
+
+	const FString PngPath = FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("Automation/sidecar_hero_test.png"));
+	FString BeforeJson;
+	TSharedPtr<FJsonObject> BeforeObj;
+	if (TestTrue(TEXT("BuildCaptureMetaJson before audit"),
+	             Hooks->BuildCaptureMetaJsonForTest(PngPath, FIntPoint(1920, 1080), false, BeforeJson)) &&
+	    TestTrue(TEXT("Before sidecar JSON parses"), ParseJsonObjectString(BeforeJson, BeforeObj)))
+	{
+		VerifySidecarRootFields(*this, *BeforeObj, TEXT("LiveCity"), false, -1);
+		const TSharedPtr<FJsonObject>* ActorObj = nullptr;
+		if (TestTrue(TEXT("Before actorPose object"),
+		             BeforeObj->TryGetObjectField(TEXT("actorPose"), ActorObj) && ActorObj))
+		{
+			VerifySidecarHeroPoseFields(*this, **ActorObj, false);
+		}
+	}
+
+	const FString MoveAndAuditScript = TEXT(
+	    "{\"schemaVersion\":1,\"id\":\"SIDECAR-HERO\",\"kind\":\"Assert\",\"steps\":["
+	    "{\"op\":\"start_session\"},{\"op\":\"set_play_mode\",\"target\":\"hero\"},"
+	    "{\"op\":\"toggle_hud\"},{\"op\":\"hero_shoulder_swap\"},"
+	    "{\"op\":\"inject_key\",\"forward\":1},{\"op\":\"wait_seconds\",\"durationSec\":0.6},"
+	    "{\"op\":\"inject_key\",\"forward\":0,\"right\":0},{\"op\":\"audit_materials\",\"flag\":true}]}");
+	TestTrue(TEXT("Move + shoulder swap + audit script passed"), RunHardeningScript(*this, Session, MoveAndAuditScript));
+
+	FString AfterJson;
+	TSharedPtr<FJsonObject> AfterObj;
+	if (TestTrue(TEXT("BuildCaptureMetaJson after audit"),
+	             Hooks->BuildCaptureMetaJsonForTest(PngPath, FIntPoint(1920, 1080), false, AfterJson)) &&
+	    TestTrue(TEXT("After sidecar JSON parses"), ParseJsonObjectString(AfterJson, AfterObj)))
+	{
+		VerifySidecarRootFields(*this, *AfterObj, TEXT("LiveCity"), true, 0);
+		const TSharedPtr<FJsonObject>* ActorObj = nullptr;
+		if (TestTrue(TEXT("After actorPose object"),
+		             AfterObj->TryGetObjectField(TEXT("actorPose"), ActorObj) && ActorObj))
+		{
+			VerifySidecarHeroPoseFields(*this, **ActorObj, true);
+			TestTrue(TEXT("actorPose.totalTravelCm > 20 after walk"),
+			         (*ActorObj)->GetNumberField(TEXT("totalTravelCm")) > 20.0);
+		}
+	}
+	return !HasAnyErrors();
+}
+
+// Batch isolation: clears synthetic keys, HeroWatchdog, diagnostic overrides, scale figure, and capture fallback state.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimBatchIsolationHardeningTest,
+                                 "MurimGame.Runtime.PlaytestHardening.BatchIsolationAndReset",
+                                 GMurimHardeningTestFlags)
+
+bool FMurimBatchIsolationHardeningTest::RunTest(const FString& Parameters)
+{
+	FHardeningSession Session;
+	if (!TestTrue(TEXT("Batch isolation session ready"), Session.IsReady()))
+	{
+		return false;
+	}
+	UMurimPlaytestHookSubsystem* Hooks = Session.Scope.World->GetGameInstance()->GetSubsystem<UMurimPlaytestHookSubsystem>();
+	if (!TestNotNull(TEXT("PlaytestHookSubsystem valid"), Hooks))
+	{
+		return false;
+	}
+	SpawnHeroGroundSlab(*Session.Scope.World);
+	AActor* VfxActor = Session.Scope.World->SpawnActor<AActor>();
+	VfxActor->Tags.Add(MurimSceneTags::RainVfx);
+	UNiagaraComponent* RainVfx = NewObject<UNiagaraComponent>(VfxActor, TEXT("BatchRainVfx"));
+	RainVfx->SetForceSolo(true);
+	RainVfx->bAutoActivate = false;
+	RainVfx->RegisterComponent();
+	VfxActor->SetRootComponent(RainVfx);
+	Session.TimeWeather->ResolveWorldBindings();
+
+	const FString BatchDir = FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("Automation"),
+	                                         FString::Printf(TEXT("BatchIso_%s"), *FGuid::NewGuid().ToString()));
+	IFileManager::Get().MakeDirectory(*BatchDir, true);
+	const FString ScriptA = FPaths::Combine(BatchDir, TEXT("script_a.json"));
+	const FString ScriptB = FPaths::Combine(BatchDir, TEXT("script_b.json"));
+	FFileHelper::SaveStringToFile(
+	    TEXT("{\"schemaVersion\":1,\"id\":\"ISO-A\",\"steps\":["
+	         "{\"op\":\"start_session\"},{\"op\":\"set_play_mode\",\"target\":\"hero\"},"
+	         "{\"op\":\"inject_key\",\"forward\":1},{\"op\":\"wait_seconds\",\"durationSec\":0.25},"
+	         "{\"op\":\"show_layer\",\"target\":\"fog\",\"flag\":false},"
+	         "{\"op\":\"show_layer\",\"target\":\"bloom\",\"flag\":false},"
+	         "{\"op\":\"show_layer\",\"target\":\"sun_and_moon\",\"flag\":false},"
+	         "{\"op\":\"show_layer\",\"target\":\"urban_lights\",\"flag\":false},"
+	         "{\"op\":\"show_layer\",\"target\":\"engine_messages\",\"flag\":false},"
+	         "{\"op\":\"show_layer\",\"target\":\"weather_sprites\",\"flag\":false},"
+	         "{\"op\":\"show_layer\",\"target\":\"force_lamps\",\"flag\":true},"
+	         "{\"op\":\"scale_figure\",\"x\":0,\"y\":0,\"z\":200,\"flag\":true}]}"),
+	    *ScriptA);
+	FFileHelper::SaveStringToFile(
+	    TEXT("{\"schemaVersion\":1,\"id\":\"ISO-B\",\"steps\":["
+	         "{\"op\":\"assert_session_state\",\"target\":\"TitleScreen\"},{\"op\":\"wait_frames\",\"frames\":2}]}"),
+	    *ScriptB);
+
+	const int32 BaseStaticMeshes = CountWorldStaticMeshActors(*Session.Scope.World);
+	FHardeningTempViewport TempVp;
+	UGameViewportClient* Vp = TempVp.Get();
+	if (TestNotNull(TEXT("Scoped GameViewportClient valid"), Vp))
+	{
+		TestTrue(TEXT("Loaded 2-script isolation batch"), Hooks->LoadPlaytestBatchList({ScriptA, ScriptB}));
+		Vp->EngineShowFlags.SetRectLights(false);
+		Vp->EngineShowFlags.SetAtmosphere(false);
+		Hooks->SeedDirtyCaptureWaitStateForTest();
+		for (int32 Frame = 0; Frame < 240 && Hooks->IsScriptRunning(); ++Frame)
+		{
+			Hooks->Tick(1.0f / 60.0f);
+			Session.Controller->PlayerTick(1.0f / 60.0f);
+			++GFrameCounter;
+		}
+		TestFalse(TEXT("Batch completed"), Hooks->IsScriptRunning());
+		TestTrue(TEXT("Batch passed"), Hooks->DidAllBatchScriptsPass());
+		TestEqual(TEXT("CompletedBatchScripts == 2"), Hooks->GetCompletedBatchCount(), 2);
+		TestTrue(TEXT("Capture/render wait state cleaned by ResetScriptRunState"), Hooks->IsCaptureWaitStateCleanForTest());
+		TestTrue(TEXT("Fog restored after batch reset"), static_cast<bool>(Vp->EngineShowFlags.Fog));
+		TestTrue(TEXT("Atmosphere restored after batch reset"), static_cast<bool>(Vp->EngineShowFlags.Atmosphere));
+		TestTrue(TEXT("Bloom restored after batch reset"), static_cast<bool>(Vp->EngineShowFlags.Bloom));
+		TestTrue(TEXT("DirectionalLights restored after batch reset"),
+		         static_cast<bool>(Vp->EngineShowFlags.DirectionalLights));
+		TestTrue(TEXT("PointLights restored after batch reset"), static_cast<bool>(Vp->EngineShowFlags.PointLights));
+		TestTrue(TEXT("SpotLights restored after batch reset"), static_cast<bool>(Vp->EngineShowFlags.SpotLights));
+		TestTrue(TEXT("RectLights restored after batch reset"), static_cast<bool>(Vp->EngineShowFlags.RectLights));
+		TestTrue(TEXT("Engine screen messages restored after batch reset"), GAreScreenMessagesEnabled);
+		TestFalse(TEXT("Weather sprites unhidden after batch reset"), static_cast<bool>(RainVfx->bHiddenInGame));
+		float LampEmission = -1.0f;
+		float LampSpill = -1.0f;
+		const bool bHasMpcLamp = Session.TimeWeather->ReadLampTestWeights(LampEmission, LampSpill);
+		TestTrue(TEXT("Lamp spill weight restored to schedule"), FMath::IsNearlyEqual(LampSpill, 0.0f, 1e-3f));
+		if (bHasMpcLamp)
+		{
+			TestTrue(TEXT("Lamp emission weight restored to schedule"), FMath::IsNearlyEqual(LampEmission, 0.0f, 1e-3f));
+		}
+		TestEqual(TEXT("Scale figure destroyed on batch reset"),
+		          CountWorldStaticMeshActors(*Session.Scope.World), BaseStaticMeshes);
+		TestEqual(TEXT("Hero watchdog stuck count 0"), Hooks->GetHeroStuckEventCount(), 0);
+		Session.Mode->SetPlayMode(EMurimPlayMode::Inspection);
+		Session.Mode->StartNewSession();
+		const FMurimVec3 BeforePos = Session.Mode->GetGhostCamera()->GetPose().PositionCm;
+		for (int32 TickIdx = 0; TickIdx < 6; ++TickIdx)
+		{
+			Session.Controller->PlayerTick(1.0f / 60.0f);
+		}
+		const FMurimVec3 AfterPos = Session.Mode->GetGhostCamera()->GetPose().PositionCm;
+		TestTrue(TEXT("Cleared synthetic forward input leaves camera stationary"),
+		         FVector::Dist(FVector(BeforePos.X, BeforePos.Y, BeforePos.Z),
+		                       FVector(AfterPos.X, AfterPos.Y, AfterPos.Z)) < 1e-2);
+
+		// Final batch script completion also restores show flags and restores GAreScreenMessagesEnabled to prior value.
+		const bool bPrevScreenMessages = GAreScreenMessagesEnabled;
+		GAreScreenMessagesEnabled = false;
+		Vp->EngineShowFlags.SetRectLights(false);
+		const FString FinalScript = FPaths::Combine(BatchDir, TEXT("script_final.json"));
+		FFileHelper::SaveStringToFile(
+		    TEXT("{\"schemaVersion\":1,\"id\":\"ISO-FINAL\",\"steps\":["
+		         "{\"op\":\"show_layer\",\"target\":\"urban_lights\",\"flag\":false},"
+		         "{\"op\":\"show_layer\",\"target\":\"engine_messages\",\"flag\":true}]}"),
+		    *FinalScript);
+		TestTrue(TEXT("Loaded final-script restore batch"), Hooks->LoadPlaytestBatchList({FinalScript}));
+		for (int32 Frame = 0; Frame < 120 && Hooks->IsScriptRunning(); ++Frame)
+		{
+			Hooks->Tick(1.0f / 60.0f);
+			++GFrameCounter;
+		}
+		TestFalse(TEXT("Final-script batch completed"), Hooks->IsScriptRunning());
+		TestTrue(TEXT("Final batch restores PointLights"), static_cast<bool>(Vp->EngineShowFlags.PointLights));
+		TestTrue(TEXT("Final batch restores SpotLights"), static_cast<bool>(Vp->EngineShowFlags.SpotLights));
+		TestTrue(TEXT("Final batch restores RectLights"), static_cast<bool>(Vp->EngineShowFlags.RectLights));
+		TestFalse(TEXT("Final batch restores GAreScreenMessagesEnabled to captured prior value"),
+		          GAreScreenMessagesEnabled);
+		GAreScreenMessagesEnabled = bPrevScreenMessages;
+	}
+	IFileManager::Get().DeleteDirectory(*BatchDir, false, true);
+	return !HasAnyErrors();
+}
+
+// Screenshot timeout, empty bitmap, and PNG save failure must record failing assertions (while headless NullRHI stays clean).
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimScreenshotFailureAssertionsTest,
+                                 "MurimGame.Runtime.PlaytestHardening.ScreenshotFailureAssertions",
+                                 GMurimHardeningTestFlags)
+
+bool FMurimScreenshotFailureAssertionsTest::RunTest(const FString& Parameters)
+{
+	FHardeningSession Session;
+	if (!TestTrue(TEXT("Screenshot hardening session ready"), Session.IsReady()))
+	{
+		return false;
+	}
+	UMurimPlaytestHookSubsystem* Hooks = Session.Scope.World->GetGameInstance()->GetSubsystem<UMurimPlaytestHookSubsystem>();
+	if (!TestNotNull(TEXT("PlaytestHookSubsystem valid"), Hooks))
+	{
+		return false;
+	}
+	const FString PassScript =
+	    TEXT("{\"schemaVersion\":1,\"id\":\"SHOT-CLEAN\",\"steps\":[{\"op\":\"wait_frames\",\"frames\":1}]}");
+
+	// 1) Headless NullRHI (!bHasViewport) must NOT record a spurious timeout failure.
+	TestTrue(TEXT("Reset script pass state (headless)"), RunHardeningScript(*this, Session, PassScript));
+	TestFalse(TEXT("Headless wait completes immediately"),
+	          Hooks->SimulateScreenshotTimeoutForTest(TEXT("headless.png"), 1, /*bHasViewport=*/false));
+	TestTrue(TEXT("Headless timeout does not fail script"), Hooks->DidScriptPass());
+
+	// 2) Active viewport waiting with frames left keeps waiting without failing; reaching 0 fails cleanly.
+	TestTrue(TEXT("Reset script pass state (viewport timeout)"), RunHardeningScript(*this, Session, PassScript));
+	TestTrue(TEXT("Viewport with frames left keeps waiting"),
+	         Hooks->SimulateScreenshotTimeoutForTest(TEXT("timed_out.png"), 2, /*bHasViewport=*/true));
+	TestTrue(TEXT("Still waiting has not failed yet"), Hooks->DidScriptPass());
+	TestFalse(TEXT("Viewport reaching 0 frames ends wait"),
+	          Hooks->SimulateScreenshotTimeoutForTest(TEXT("timed_out.png"), 1, /*bHasViewport=*/true));
+	TestFalse(TEXT("Viewport timeout marks script failed"), Hooks->DidScriptPass());
+	TestTrue(TEXT("Timeout recorded in assertion log"),
+	         TelemetryAssertionsContain(*Hooks, TEXT("screenshot callback timed out")));
+
+	// 3) Empty bitmap records failing assertion.
+	TestTrue(TEXT("Reset script pass state (empty bitmap)"), RunHardeningScript(*this, Session, PassScript));
+	Hooks->TriggerScreenshotCallbackForTest(TEXT("empty_shot.png"), FIntPoint(0, 0), {});
+	TestFalse(TEXT("Empty bitmap marks script failed"), Hooks->DidScriptPass());
+	TestTrue(TEXT("Empty bitmap recorded in assertion log"),
+	         TelemetryAssertionsContain(*Hooks, TEXT("empty screenshot bitmap")));
+
+	// 4) Bitmap dimension-product mismatch records failing assertion without hitting PNGCompressImageArray check().
+	TestTrue(TEXT("Reset script pass state (dimension mismatch)"), RunHardeningScript(*this, Session, PassScript));
+	const TArray<FColor> White2x2 = {FColor::White, FColor::White, FColor::White, FColor::White};
+	Hooks->TriggerScreenshotCallbackForTest(TEXT("bad_dims.png"), FIntPoint(4, 4), White2x2);
+	TestFalse(TEXT("Mismatched bitmap dimensions mark script failed"), Hooks->DidScriptPass());
+	TestTrue(TEXT("Mismatched bitmap dimensions recorded in assertion log"),
+	         TelemetryAssertionsContain(*Hooks, TEXT("invalid screenshot bitmap dimensions")));
+
+	// 5) PNG save failure (target path is an existing directory) records failing assertion without LogError.
+	const FString BlockedDir = FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("Automation"),
+	                                           FString::Printf(TEXT("BlockedPng_%s"), *FGuid::NewGuid().ToString()));
+	IFileManager::Get().MakeDirectory(*BlockedDir, true);
+	TestTrue(TEXT("Reset script pass state (PNG save fail)"), RunHardeningScript(*this, Session, PassScript));
+	Hooks->TriggerScreenshotCallbackForTest(BlockedDir, FIntPoint(2, 2), White2x2);
+	TestFalse(TEXT("PNG save failure marks script failed"), Hooks->DidScriptPass());
+	TestTrue(TEXT("PNG save failure recorded in assertion log"),
+	         TelemetryAssertionsContain(*Hooks, TEXT("PNG save failed")));
+	IFileManager::Get().DeleteDirectory(*BlockedDir, false, true);
 	return !HasAnyErrors();
 }
 

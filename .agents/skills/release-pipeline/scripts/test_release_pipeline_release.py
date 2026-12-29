@@ -1490,6 +1490,52 @@ class TestPrAuditRelease(unittest.TestCase):
         self.assertIn("-AssetRegistryCacheRootFolder=", opts)
         self.assertNotIn("-CookProcessCount=", opts)
 
+    @unittest.skipUnless(os.name == "nt", "Windows .bat quoting regression check runs on Windows")
+    def test_run_ue_build_cook_run_windows_bat_with_spaces_in_path_and_args(self) -> None:
+        # Regression test: cmd.exe /c strips outer quotes when both the .bat path and an argument
+        # contain spaces (e.g., "Epic Games/UE_5.8/.../RunUAT.bat" + "-ubtargs=-AllCores ...").
+        fake_uat = self.root / "Epic Games" / "UE_5.8" / "Engine" / "Build" / "BatchFiles" / "RunUAT.bat"
+        fake_uat.parent.mkdir(parents=True)
+        out_args = self.root / "uat args captured.txt"
+        out_ddc = self.root / "uat ddc captured.txt"
+        fake_uat.write_text(
+            "@echo off\r\n"
+            'echo %*>"%TWOM_TEST_ARGS_OUT%"\r\n'
+            'echo %UE-LocalDataCachePath%>"%TWOM_TEST_DDC_OUT%"\r\n'
+            "exit /b 0\r\n",
+            encoding="utf-8",
+        )
+        project = self.repo / "TheWindsOfMurim.uproject"
+        project.write_text('{"FileVersion": 3}\n', encoding="utf-8", newline="\n")
+        stage_dir = self.root / "stage with spaces"
+        ddc_dir = self.root / "ddc with spaces"
+
+        env_patch = {
+            "TWOM_TEST_ARGS_OUT": str(out_args),
+            "TWOM_TEST_DDC_OUT": str(out_ddc),
+            "ue-localdatacachepath": str(self.root / "stale-ddc"),
+        }
+        with mock.patch.dict(os.environ, env_patch, clear=False):
+            with mock.patch.object(mod, "ensure_uba_cache_service", return_value=""):
+                duration = mod.run_ue_build_cook_run(
+                    fake_uat,
+                    project,
+                    stage_dir,
+                    "Win64",
+                    "Shipping",
+                    ddc_dir,
+                    max_retries=0,
+                    cook_process_count=1,
+                )
+
+        self.assertGreaterEqual(duration, 0.0)
+        captured_args = out_args.read_text(encoding="utf-8").strip()
+        self.assertIn("BuildCookRun", captured_args)
+        self.assertIn("-ubtargs=-AllCores -EnableUHTInputCache -NoDebugInfo -NoLinkerDebugInfo", captured_args)
+        self.assertIn(f"-stagingdirectory={stage_dir}", captured_args)
+        captured_ddc = out_ddc.read_text(encoding="utf-8").strip()
+        self.assertEqual(captured_ddc, str(ddc_dir).replace("/", "\\"))
+
 
 if __name__ == "__main__":
     unittest.main()

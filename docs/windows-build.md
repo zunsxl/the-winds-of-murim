@@ -1,6 +1,6 @@
 # Windows Build and Packaging Guide
 
-This guide documents the Windows (Win64) Unreal Engine 5.8 build, cook, staging, and release packaging knobs and tradeoffs used across `Source/*.Target.cs`, `Config/*.ini`, `tools/sync_win_mirror.sh`, `tools/shuangjin/engine/package.py`, and `.agents/skills/release-pipeline/scripts/release_pipeline_release.py`.
+This guide documents the Windows (Win64) Unreal Engine 5.8 build, cook, staging, Desktop deployment, and release packaging knobs and tradeoffs used across `Source/*.Target.cs`, `Config/*.ini`, `tools/sync_win_mirror.sh`, `tools/shuangjin/engine/package.py`, `.agents/skills/windows-build/scripts/windows_build.py`, and `.agents/skills/release-pipeline/scripts/release_pipeline_release.py`.
 
 ## Preserved Quality and Security Invariants
 
@@ -18,15 +18,67 @@ Build-time optimizations do not change player-facing visuals, shader quality, co
 | `TWOM_EDITOR_DEBUG_INFO` | unset (`0`) | Set to `1` to generate Editor `/Z7` debug info and PDBs (with incremental linking on MSVC) for interactive debugging and symbolized crash stacks. Always enabled automatically when `bCodeCoverage` is active. Note: UBT caches makefiles across environment-variable-only changes (`TargetMakefile.cs`), so toggling `TWOM_EDITOR_DEBUG_INFO` on an already-warm tree requires removing `Intermediate/Build/.../Makefile.ubt` (or touching `TheWindsOfMurimEditor.Target.cs`) before rebuilding. |
 | `TWOM_DISABLE_UBA_CACHE` | unset (`0`) | Set to `1` to disable the local loopback `UbaCacheService.exe` (`127.0.0.1:1347`, stored under `<ddc_dir>/UbaCache`). |
 | `TWOM_UBA_CACHE_PORT` | `1347` | Loopback port used by local `UbaCacheService.exe`. |
-| `TWOM_WIN_MIRROR_DIR` | `.env.local` | Persistent NTFS warm build mirror path (`Binaries/`, `Intermediate/`, `Saved/`, and `DerivedDataCache/` stay warm on local NTFS). |
-| `TWOM_UE_DDC_DIR` | `.env.local` | Shared Unreal Local DerivedDataCache / ZenServer / AssetRegistry / UBA cache root. |
+| `TWOM_DESKTOP_DIR` | unset (Win32 Known Folder) | Explicit Desktop output directory override for `$windows-build` (`windows_build.py`). When unset, Windows resolves `FOLDERID_Desktop` via `SHGetKnownFolderPath` (handling OneDrive redirection), falling back to Registry `User Shell Folders` and `~/Desktop`. |
+| `UE_ROOT` / `UE_UAT` | unset (auto-discovered) | Optional Unreal Engine root directory or direct `RunUAT.bat` override (environment variable or `.env.local`). When unset, `windows_build.py` discovers the version matching `EngineAssociation` in `TheWindsOfMurim.uproject` via `.env.local` worktrees, Epic Games Launcher `LauncherInstalled.dat`, Windows Registry, and standard fixed-drive paths. |
+| `TWOM_WIN_MIRROR_DIR` | `.env.local` / auto-discovered warm mirror / `~/.t3/murim-win64-build/mirror` | Persistent NTFS warm build mirror path (`Binaries/`, `Intermediate/`, `Saved/`, and `DerivedDataCache/` stay warm on local NTFS). When unset in env and `.env.local`, `windows_build.py` checks warm `~/.t3/murim-win64-build/mirror` and local fixed-drive `<drive>:\twom-build\mirror` before falling back to `~/.t3/murim-win64-build/mirror`. |
+| `TWOM_UE_DDC_DIR` | `.env.local` / auto-discovered warm DDC / `~/.t3/murim-ue-ddc` | Shared Unreal Local DerivedDataCache / ZenServer / AssetRegistry / UBA cache root (`UE-LocalDataCachePath` takes precedence when set). When unset in env and `.env.local`, `windows_build.py` prefers warm sibling `<mirrorDir.parent>/DDC`, warm `orchestrator.json` `ddcDir`, or warm `<drive>:\twom-build\DDC` before falling back to `orchestrator.json` `ddcDir` / `~/.t3/murim-ue-ddc`. |
 
 ### Debug Symbols and Determinism Tradeoff
 
 By default, Win64 Shipping builds omit PDBs and set `bDeterministic = false` (`Source/TheWindsOfMurim.Target.cs`), so crash minidumps from default Shipping builds cannot be post-mortem symbolicated unless built with `TWOM_SHIPPING_DEBUG_INFO=1`. Likewise, local Win64 Editor builds omit PDBs by default unless `TWOM_EDITOR_DEBUG_INFO=1` is set (or code coverage is enabled). Toggling either variable automatically invalidates the incremental release build receipt.
 
+## Local Desktop Builds (`$windows-build` Skill)
+
+The `$windows-build` (or `/windows-build`) skill (`.agents/skills/windows-build/SKILL.md`, mirrored byte-for-byte at `.claude/skills/windows-build/SKILL.md`) wraps `.agents/skills/windows-build/scripts/windows_build.py` to build, verify, and atomically deploy a playable Win64 package directly to **the active Windows device's Desktop** without mutating tracked repository files or publishing a GitHub Release.
+
+```powershell
+# 1. Read-only preflight (resolves host, Desktop, UE 5.8, mirror/DDC/stage, version parity, cache state)
+python -B .agents/skills/windows-build/scripts/windows_build.py plan
+
+# 2. Build, verify, and atomically deploy Shipping build to <desktop>/TheWindsOfMurim-v<VERSION>-win64
+python -B .agents/skills/windows-build/scripts/windows_build.py build
+
+# 3. Verify an existing packaged Desktop build folder without rebuilding
+python -B .agents/skills/windows-build/scripts/windows_build.py verify
+```
+
+### Key Behaviors
+
+- **Dynamic per-device resolution (no hardcoded user paths):**
+  - *Desktop:* `--desktop` -> `TWOM_DESKTOP_DIR` -> Win32 `SHGetKnownFolderPath(FOLDERID_Desktop)` (handles standard and OneDrive-redirected Desktops) -> Registry `HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders` (`Desktop`) -> `~/Desktop`.
+  - *Unreal Engine:* reads `EngineAssociation` from `TheWindsOfMurim.uproject` (default `5.8`), then resolves `--uat` / `--ue-root` -> `UE_UAT` / `UE_ROOT` -> `.env.local` chain (current repo -> main git worktree -> sorted sibling worktrees) -> `%ProgramData%\Epic\UnrealEngineLauncher\LauncherInstalled.dat` -> Windows Registry (`HKLM` and `HKCU\...\Builds`) -> standard local fixed-drive probes.
+  - *Mirror, DDC, stage, and lock:*
+    - Mirror: `--no-mirror` disables; else `--mirror-dir` -> `TWOM_WIN_MIRROR_DIR` (env / `.env.local` chain) -> warm `~/.t3/murim-win64-build/mirror` (`Saved/Crossings/release_build_receipt.json` or `TheWindsOfMurim.uproject`) -> warm `<drive>:\twom-build\mirror` on local fixed drives (preferring a build receipt, then `.uproject` / `Intermediate/` / `Saved/Cooked/`) -> fallback `~/.t3/murim-win64-build/mirror`.
+    - DDC: `--ddc-dir` -> `UE-LocalDataCachePath` env -> `TWOM_UE_DDC_DIR` (env / `.env.local` chain) -> warm sibling `<mirrorDir.parent>/DDC` (`Zen/`, `Buckets/`, or `UbaCache/`) -> warm `orchestrator.json` `verificationPipeline.cache.ddcDir` -> warm `<drive>:\twom-build\DDC` on local fixed drives -> fallback `orchestrator.json` `ddcDir` or `~/.t3/murim-ue-ddc`.
+    - Stage & lock: `--stage-dir` -> `<mirrorDir.parent>/stage-v<VERSION>-<config>` (or `~/.t3/murim-win64-build/stage-v<VERSION>-<config>` with `--no-mirror`); lock from `releasePipeline.release.buildLockFile` (default `~/.t3/murim-win64-release-build.lock`).
+- **Game-path-scoped incremental reuse:** Dirty-tree checks are scoped strictly to `Content`, `Build`, `Config`, `Source`, and `TheWindsOfMurim.uproject`. Uncommitted edits in docs, skills, quality gates, or tests do not invalidate warm cook/stage digests or prevent fast NonUFS stage refreshes. When game paths are dirty, `build` invalidates any prior receipt before UAT and skips persisting a new receipt so uncommitted artifacts never pollute the warm cache.
+- **Direct UAT invocation & persistent logs:** `windows_build.py` (and `release_pipeline_release.py`) invokes `RunUAT.bat` directly via argument list rather than `cmd.exe /c`, avoiding quote stripping when both the UE install path and `-ubtargs=...` contain spaces. UAT output streams to `<stageDir.parent>/logs/windows-build-<UTC-timestamp>.log` (or `--log-file`).
+- **Post-stage verification (`verify_packaged_build`):** Enforces required non-empty launcher/game binaries and IoStore/Pak files, zero `.pdb` files in `Shipping` builds (allowed in `Development`), T-TOOL-06 third-party notice files (`NOTICES.txt`, `ThirdPartyNotices/MurimBody-OFL-1.1.txt`, `ThirdPartyNotices/MurimDisplay-OFL-1.1.txt`), SHA-256 parity for `Content/Data/Crossings/*.json`, and `UnrealPak.exe -ListContainer` asset checks (requiring `L_ShuangjinCrossings` and core runtime assets while rejecting legacy `L_Shuangjin`).
+- **Atomic Desktop swap:** Copies the verified staged build into a hidden sibling temp directory (`<desktop>/.<folder-name>.staging-<hex>`) via `robocopy /MIR /XJ /MT:32` (fallback `shutil.copytree`), verifies file count, total bytes, and zero Shipping `.pdb` files, then swaps any existing target folder to `.old-<hex>` before renaming staging into place and deleting `.old-<hex>`. If verification or rename fails (for example, a running `TheWindsOfMurim` process locks the folder), the script rolls back cleanly and leaves the existing Desktop build intact.
+- **Local-only boundary:** Use `$windows-build` for local Desktop builds on the invoking Windows host. Version bumps and GitHub Releases remain owned by `release-pipeline` (`release_pipeline_release.py`).
+
 ## CLI Flags
 
+- **Local Desktop builder (`.agents/skills/windows-build/scripts/windows_build.py <plan|build|verify>`):**
+  - *Shared (`plan`, `build`, `verify`):*
+    - `--repo <path>`: Repository checkout path (default: `.`).
+    - `--config {Shipping,Development}`: Client build configuration (default: `Shipping`; default Desktop folder is `TheWindsOfMurim-v<VERSION>-win64` for `Shipping` and `TheWindsOfMurim-v<VERSION>-win64-dev` for `Development`).
+    - `--ue-root <path>` / `--uat <path>`: Explicit Unreal Engine root directory or `RunUAT.bat` path.
+    - `--format {json,text}`: Output format (default: `json`).
+  - *Preflight & build (`plan`, `build`):*
+    - `--desktop <path>`: Explicit Desktop output directory override.
+    - `--folder-name <name>`: Override Desktop folder name (rejects empty values, `..`, path separators, illegal Windows characters, trailing dots/spaces, and reserved Windows device names).
+    - `--mirror-dir <path>` / `--ddc-dir <path>` / `--stage-dir <path>`: Override local mirror, DDC, or staging directories.
+    - `--no-mirror`: Build directly from the repository checkout without syncing a warm mirror.
+    - `--force-build`: Ignore cached C++ binary digests and force UAT `-build`.
+    - `--clean-cook`: Disable `-skipcook` / `-iterate` and run a full clean cook.
+  - *Build-only (`build`):*
+    - `--zip`: Also write `<desktop>/<folder-name>.zip` and `<desktop>/<folder-name>.zip.sha256` after verified deployment.
+    - `--skip-lfs-pull`: Skip Git LFS pointer check/pull preflight on `Content/**,Build/**,Source/**,Config/**`.
+    - `--skip-verify`: Skip post-stage verification before deploying to Desktop.
+    - `--log-file <path>`: Override the persistent UAT build log file path.
+  - *Verify-only (`verify`):*
+    - `--target <path>`: Packaged Windows build folder to verify (default: current device Desktop build for `--config`).
 - **Release builder (`release_pipeline_release.py build-and-release`)**:
   - `--force-build`: Ignore cached `Source/` and binary digests and always invoke UAT `-build`.
   - `--clean-cook`: Disable `-skipcook`, `-iterate`, and `-ReferenceContainerGlobalFileName` and perform a full clean cook.

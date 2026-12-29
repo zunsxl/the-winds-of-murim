@@ -94,6 +94,8 @@ class ScopeClassifierTests(unittest.TestCase):
                         "needsArtAudit": True,
                         "globalVisualChange": True,
                         "stillsConditions": ["noon", "rain"],
+                        "needsLowPreset": True,
+                        "extraLightingConditions": ["dawn", "night"],
                         "changedDistricts": [],
                         "artFiles": [],
                         "domains": ["full"],
@@ -102,6 +104,8 @@ class ScopeClassifierTests(unittest.TestCase):
                 )
         quick_full = scope_mod.analyze_diff_scope([], quick=True, configured_conditions=("noon", "rain"))
         self.assertEqual(quick_full["stillsConditions"], ["noon"])
+        self.assertFalse(quick_full["needsLowPreset"])
+        self.assertEqual(quick_full["extraLightingConditions"], [])
 
     def test_non_game_changes_skip_playtest_and_art_audit(self) -> None:
         files = [
@@ -118,6 +122,8 @@ class ScopeClassifierTests(unittest.TestCase):
         self.assertFalse(result["needsInspect"])
         self.assertFalse(result["needsWalk"])
         self.assertFalse(result["needsStills"])
+        self.assertFalse(result["needsLowPreset"])
+        self.assertEqual(result["extraLightingConditions"], [])
         self.assertFalse(result["needsArtAudit"])
         self.assertEqual(result["stillsConditions"], [])
         self.assertEqual(result["artFiles"], [])
@@ -166,8 +172,8 @@ class ScopeClassifierTests(unittest.TestCase):
             ),
             (
                 "Source/MurimGame/Private/Hero/MurimHeroAnimCore.cpp",
-                ("MurimCore.Hero", "Murim.Runtime.HeroAnim"),
-                True, True, False, False,
+                ("MurimCore.Hero", "Murim.Runtime.Hero", "Murim.Runtime.HeroAnim"),
+                True, True, False, True,
             ),
             (
                 "Source/MurimGame/Private/Hero/MurimHeroAnimInstance.cpp",
@@ -292,14 +298,20 @@ class ScopeClassifierTests(unittest.TestCase):
         self.assertFalse(dry["globalVisualChange"])
         self.assertEqual(dry["changedDistricts"], ["D1"])
         self.assertEqual(dry["stillsConditions"], ["noon"])
+        self.assertFalse(dry["needsLowPreset"])
+        self.assertEqual(dry["extraLightingConditions"], [])
 
         wet = scope_mod.analyze_diff_scope(["Content/Data/Crossings/SJ_Cover_D1_01.json"])
         self.assertTrue(wet["needsStills"])
         self.assertFalse(wet["globalVisualChange"])
         self.assertEqual(wet["stillsConditions"], ["noon", "rain"])
+        self.assertFalse(wet["needsLowPreset"])
+        self.assertEqual(wet["extraLightingConditions"], ["dawn", "night"])
 
         wet_quick = scope_mod.analyze_diff_scope(["Content/Data/Crossings/SJ_Cover_D1_01.json"], quick=True)
         self.assertEqual(wet_quick["stillsConditions"], ["noon"])
+        self.assertFalse(wet_quick["needsLowPreset"])
+        self.assertEqual(wet_quick["extraLightingConditions"], [])
 
         for global_path in (
             "Content/Data/Crossings/Atmosphere.json",
@@ -310,6 +322,9 @@ class ScopeClassifierTests(unittest.TestCase):
             "Config/DefaultEngine.ini",
             "Config/DefaultScalability.ini",
             "tools/shuangjin/engine/capture.py",
+            "tools/shuangjin/engine/views.py",
+            "tools/shuangjin/engine/district_views.py",
+            "Source/MurimGame/Private/Core/MurimAtmosphereProfile.cpp",
             "Content/Maps/L_ShuangjinCrossings.umap",
             "Staging/Crossings/Placements/shared_bridges.json",
         ):
@@ -318,6 +333,110 @@ class ScopeClassifierTests(unittest.TestCase):
                 self.assertTrue(res["needsStills"])
                 self.assertTrue(res["globalVisualChange"])
                 self.assertEqual(res["stillsConditions"], ["noon", "rain"])
+                self.assertTrue(res["needsLowPreset"])
+                self.assertEqual(res["extraLightingConditions"], ["dawn", "night"])
+                quick = scope_mod.analyze_diff_scope([global_path], quick=True)
+                self.assertFalse(quick["needsLowPreset"])
+                self.assertEqual(quick["extraLightingConditions"], [])
+
+    def test_low_parity_uses_entire_diff_but_lighting_only_uses_stills_paths(self) -> None:
+        dry = "Staging/Crossings/Placements/dressing_D1.json"
+        dry_with_doc = scope_mod.analyze_diff_scope([dry, "docs/rain.md"])
+        self.assertTrue(dry_with_doc["needsStills"])
+        self.assertFalse(dry_with_doc["needsLowPreset"])
+        self.assertEqual(dry_with_doc["extraLightingConditions"], [])
+
+        settings_test = "Source/MurimGame/Private/Tests/Runtime/MurimUserSettingsTests.cpp"
+        mixed = scope_mod.analyze_diff_scope([dry, settings_test, "docs/rain.md"])
+        self.assertTrue(mixed["needsLowPreset"])
+        self.assertEqual(mixed["extraLightingConditions"], [])
+        self.assertFalse(scope_mod.analyze_diff_scope([dry, settings_test], quick=True)["needsLowPreset"])
+
+    def test_standalone_settings_and_stills_tools_trigger_stills_and_low_parity(self) -> None:
+        for settings_path in (
+            "Source/MurimGame/Private/Settings/MurimUserSettings.cpp",
+            "Source/MurimGame/Public/Settings/MurimUserSettings.h",
+        ):
+            with self.subTest(path=settings_path):
+                res = scope_mod.analyze_diff_scope([settings_path])
+                self.assertTrue(res["needsBuild"])
+                self.assertTrue(res["needsCppTests"])
+                self.assertEqual(res["cppTestFilter"], "Murim")
+                self.assertTrue(res["needsPlaytest"])
+                self.assertTrue(res["needsStills"])
+                self.assertTrue(res["globalVisualChange"])
+                self.assertTrue(res["needsLowPreset"])
+                self.assertEqual(res["stillsConditions"], ["noon", "rain"])
+                self.assertEqual(res["extraLightingConditions"], ["dawn", "night"])
+                self.assertTrue(scope_mod.touches_game_runtime([settings_path]))
+                quick = scope_mod.analyze_diff_scope([settings_path], quick=True)
+                self.assertTrue(quick["needsPlaytest"])
+                self.assertTrue(quick["needsStills"])
+                self.assertFalse(quick["needsLowPreset"])
+                self.assertEqual(quick["extraLightingConditions"], [])
+
+        for tool_path in (
+            "tools/shuangjin/engine/presets.py",
+            "tools/shuangjin/engine/recover.py",
+            "tools/shuangjin/engine/audit_evidence.py",
+        ):
+            with self.subTest(path=tool_path):
+                res = scope_mod.analyze_diff_scope([tool_path])
+                self.assertFalse(res["needsBuild"])
+                self.assertFalse(res["needsCppTests"])
+                self.assertTrue(res["needsPlaytest"])
+                self.assertTrue(res["needsStills"])
+                self.assertTrue(res["globalVisualChange"])
+                self.assertTrue(res["needsLowPreset"])
+                self.assertEqual(res["stillsConditions"], ["noon", "rain"])
+                self.assertEqual(res["extraLightingConditions"], ["dawn", "night"])
+                self.assertTrue(res["needsArtAudit"])
+                self.assertTrue(scope_mod.touches_game_runtime([tool_path]))
+                quick = scope_mod.analyze_diff_scope([tool_path], quick=True)
+                self.assertTrue(quick["needsPlaytest"])
+                self.assertTrue(quick["needsStills"])
+                self.assertFalse(quick["needsLowPreset"])
+                self.assertEqual(quick["extraLightingConditions"], [])
+
+    def test_needs_extended_playtest_budget(self) -> None:
+        self.assertTrue(scope_mod.needs_extended_playtest_budget(None))
+        self.assertTrue(scope_mod.needs_extended_playtest_budget({}))
+
+        for label, paths in (
+            ("heavy_cpp", ["Source/MurimCore/Private/MurimHeroLocomotionModel.cpp"]),
+            ("atmosphere_json", ["Content/Data/Crossings/Atmosphere.json"]),
+            ("city_map", ["Content/Maps/L_ShuangjinCrossings.umap"]),
+            ("user_settings", ["Source/MurimGame/Private/Settings/MurimUserSettings.cpp"]),
+            ("presets_tool", ["tools/shuangjin/engine/presets.py"]),
+            (
+                "walk_plus_extra_lighting",
+                ["Source/MurimGame/Private/UI/MurimHudBarWidget.cpp", "Content/Data/Crossings/SJ_Cover_D1_01.json"],
+            ),
+        ):
+            with self.subTest(extended=label):
+                scope = scope_mod.analyze_diff_scope(paths)
+                self.assertTrue(scope_mod.needs_extended_playtest_budget(scope))
+                self.assertFalse(scope_mod.needs_extended_playtest_budget({**scope, "quick": True}))
+
+        for label, scope in (
+            ("quick_flag_only", {"quick": True}),
+            ("quick_atmosphere", scope_mod.analyze_diff_scope(["Content/Data/Crossings/Atmosphere.json"], quick=True)),
+            ("quick_city_map", scope_mod.analyze_diff_scope(["Content/Maps/L_ShuangjinCrossings.umap"], quick=True)),
+            ("doc_only", scope_mod.analyze_diff_scope(["docs/README.md"])),
+            ("dry_district", scope_mod.analyze_diff_scope(["Staging/Crossings/Placements/dressing_D1.json"])),
+            ("ui_only", scope_mod.analyze_diff_scope(["Source/MurimGame/Private/UI/MurimHudBarWidget.cpp"])),
+        ):
+            with self.subTest(compact=label):
+                self.assertFalse(scope_mod.needs_extended_playtest_budget(scope))
+
+    def test_lighting_conditions_follow_configured_order(self) -> None:
+        for paths in (None, ["Content/Data/Crossings/SJ_Cover_D1_01.json"], ["Config/DefaultEngine.ini"]):
+            with self.subTest(paths=paths):
+                result = scope_mod.analyze_diff_scope(paths, configured_lighting_conditions=("night", "mist"))
+                self.assertEqual(result["extraLightingConditions"], ["night", "mist"])
+                disabled = scope_mod.analyze_diff_scope(paths, configured_lighting_conditions=())
+                self.assertEqual(disabled["extraLightingConditions"], [])
+                self.assertEqual(disabled["stillsConditions"], ["noon", "rain"])
 
     def test_changed_districts_excludes_character_paths(self) -> None:
         paths = [

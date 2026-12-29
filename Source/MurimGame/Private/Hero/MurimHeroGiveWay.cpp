@@ -20,10 +20,6 @@ constexpr double GMostArmDeg = 40.0;
 constexpr double GGivesHalfLifeSec = 0.018;
 constexpr double GHipsHalfLifeSec = 0.01;
 constexpr double GComesBackHalfLifeSec = 0.09;
-constexpr double GOpenAheadMarginCm = 12.0;
-constexpr double GOpenAheadMaxRise = 0.08;
-constexpr double GOpenAheadMinZCm = 56.0; // Strictly inside movement FindWall capsule [50.15, 180.15] cm with 5 cm ball
-constexpr double GOpenAheadMaxZCm = 174.0;
 
 double DegFor(double Cm, double LeverCm, double MostDeg)
 {
@@ -62,14 +58,6 @@ double FMurimHeroGiveWay::OverCm(FPart& Part, const FVector& AtCm, double AheadC
 	const FVector Right(-Ahead.Y, Ahead.X, 0.0);
 	const FVector From = Root + Right * FMath::Clamp(AtCm.Y, -GAsideCm, GAsideCm) + FVector(0.0, 0.0, AtCm.Z);
 	const double FarCm = NeedCm + Part.LooksOnCm;
-	const double EndZRel = AtCm.Z + Along.Z * FarCm;
-	const bool bProvenOpen = OpenAheadCm >= FarCm + GOpenAheadMarginCm && Part.RoomCm < 0.0 &&
-	                         FMath::Abs(Rise) < GOpenAheadMaxRise && AtCm.Z >= GOpenAheadMinZCm &&
-	                         EndZRel >= GOpenAheadMinZCm && AtCm.Z <= GOpenAheadMaxZCm && EndZRel <= GOpenAheadMaxZCm;
-	if (bProvenOpen)
-	{
-		return 0.0;
-	}
 	const double Slant = Along.Size();
 	const double Room = Ground->ClearLength(From, From + Along * FarCm, GBallCm) / Slant;
 	if (Room > FarCm - 0.1)
@@ -93,8 +81,6 @@ void FMurimHeroGiveWay::Step(const FMurimHeroReach& Last, const FMurimHeroWayOn&
 	}
 	Ground = &Floor;
 	Dt = Way.Dt;
-	OpenAheadCm = Way.OpenAheadCm;
-	Rise = Way.Rise;
 	Root = Way.RootCm;
 	Ahead = MurimHeroMath::YawQuat(Way.FacingYawDeg).GetForwardVector();
 	Along = Ahead + FVector(0.0, 0.0, Way.Rise);

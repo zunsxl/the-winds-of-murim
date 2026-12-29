@@ -180,8 +180,7 @@ void FMurimHeroAnimCore::Update(const FMurimHeroFrame& Frame, const IMurimHeroFl
 	if (!Input.bSnap)
 	{
 		const double Rise = FMath::Clamp(RiseCmPerSec / FMath::Max(Motion.SpeedCmPerSec, GSlowCmPerSec), -1.2, 1.2);
-		GiveWay.Step(Poser.GetResult().Reach, {LastRootCm, Motion.FacingYawDeg, Rise, Input.Dt, Frame.OpenAheadCm},
-		             Floor, Input.Lean);
+		GiveWay.Step(Poser.GetResult().Reach, {LastRootCm, Motion.FacingYawDeg, Rise, Input.Dt}, Floor, Input.Lean);
 	}
 	Feet.Step(ForFeet(Motion, LeadDeg), Input.Score, Floor);
 	Input.Goals[0] = Feet.Goal(0);

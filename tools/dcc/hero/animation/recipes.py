@@ -9,21 +9,21 @@ CALIBRATION = {"Female1": "Female1_A01_Stand", "Male1": "Male1_A1_Stand", "Male2
 # In his whole running take this performer carries hips and chest to his right. She faces the way she runs.
 SQUARE = (3.13, 1.83)
 
-# Hanging forearms when she walks. When she runs each hand passes beside the waist and her elbows drive back, further and sharper the
-# faster she goes. The right arm wears the armlet, so its elbow opens a little wider on the way back, and the left hand comes through
-# closer to her ribs. That small difference is hers, also from behind.
+# Hanging forearms when she walks. When she runs the arms hang low and long as well: each hand passes beside the thigh, the forearm
+# folds up only in front of her and falls back behind her. A sprint drives the same arms further back. The right arm wears the armlet,
+# so its elbow opens a little wider, and the left hand comes through closer to her ribs. That small difference is hers, also from behind.
 WALK_ARMS = Swing((-.5, 16.), (21., 11.), (11.5, -1.3), (-4., 12.5), palm=25., curl=SOFT, shoulder=-2., uneven=(.5, 0., 2., 1.5, 5., 1.))
-JOG_ARMS = Swing((-13., 25.), (99., 11.), (12.8, .5), (2., 11.), palm=14., curl=EASY, lag=-.12, bend=-.15, drive=.2, wrist=(3., 11.), drawn=.16,
-                 uneven=(1., -1., -3., 4.8, 2., 0.))
-SPRINT_ARMS = Swing((-9., 33.), (107., 13.), (13., .5), (0., 12.), palm=8., curl=LOOSE, lag=-.12, bend=-.07, drive=.22, wrist=(3., 10.), drawn=.16,
-                    uneven=(1., -1., -3., 5., 3., 0.))
-# Uphill the knees rise towards the hands, so the arms work a little further forward. The forearms open to the sides on their
-# way back, which shows the open hands from behind and keeps them off the hips.
+JOG_ARMS = Swing((-7.5, 27.), (43., 13.5), (23., 5.), (10., -9.), palm=18., curl=EASY, lag=.05, bend=.02, early=.03, twice=17., waist=3., drive=.08,
+                 wrist=(4., 10.), drawn=.16, uneven=(1., -1., -2., 2.5, 2., 0.))
+SPRINT_ARMS = Swing((-5., 32.), (50., 15.), (26.5, 6.), (2., -9.), palm=14., curl=LOOSE, lag=.05, bend=.02, early=.03, twice=15.5, waist=5.6, drive=.06,
+                    wrist=(4., 11.), drawn=.16, uneven=(1., -1., -2., 2., 1., 0.))
+# Uphill she keeps the arms of the gait she comes with. The hands swing a little further forward and the forearms open to the sides on
+# their way back, which shows the open hands from behind and keeps them off the hips and the rising knees.
 CLIMB_WALK_ARMS = Swing((1., 14.), (26., 9.), (11.7, -1.), (-6., 11.), palm=20., curl=OPEN, shoulder=-2., uneven=(.5, 0., 2., 2.3, 2., 0.))
-CLIMB_JOG_ARMS = Swing((-6., 25.), (93., 12.), (12.4, .5), (-4., 11.), palm=6., curl=OPEN, lag=-.1, bend=-.13, drive=.2, wrist=(4., 6.), drawn=.16,
-                       uneven=(1., -1., -3., 5., 0., 0.))
-CLIMB_SPRINT_ARMS = Swing((-2., 30.), (101., 13.), (12.8, .5), (-5., 11.), palm=5., curl=OPEN, lag=-.1, bend=-.1, drive=.22, wrist=(4., 6.),
-                          drawn=.16, uneven=(1., -1., -3., 5., 0., 0.))
+CLIMB_JOG_ARMS = Swing((-1., 25.), (45., 13.), (21.5, 5.), (2., -7.), palm=14., curl=OPEN, lag=.05, bend=.02, early=.03, twice=18., drive=.1, wrist=(4., 8.), drawn=.16,
+                       uneven=(1., -1., -3., 3., 1., 0.))
+CLIMB_SPRINT_ARMS = Swing((0., 29.), (52., 13.), (24., 5.), (-1., -7.), palm=12., curl=OPEN, lag=.05, bend=.02, early=.03, twice=19., drive=.1, wrist=(4., 9.), drawn=.16,
+                          uneven=(1., -1., -3., 3., 1., 0.))
 
 LOOPS = [
     # The walk stands and lands as people do at this pace: heel first on a nearly straight knee, 22 degrees of give, straight again
@@ -33,14 +33,14 @@ LOOPS = [
          bend=(45., 55.), fore=5., track=8.6, sway=1.25, harmonics=9,
          arms=WALK_ARMS, head=.35, ride=(83.8, 1.85, .255, .3), straight=.998, planted=(.994, .9993), swing=(.95, .9995),
          even=.85, legs=True, hips=(3, .7, .8), toes_out=6., droop=.4, lift=.7, fade=(.5, .3), heel=(2., .47), lean=(0., 2., 1.5)),
-    # She jogs upright, a few degrees forward, on quick light feet. Both runs ride tall: a knee gives as it takes the weight and opens
-    # again behind her.
+    # She jogs about ten degrees forward with a level gaze, on quick light feet close to one line, and pushes off a long leg. Both runs
+    # ride tall: a knee gives as it takes the weight and opens again behind her.
     Gait("Jog", "Male2_C3_Run", (6.5 / 30, 13.2 / 30, 18. / 30, 25. / 30, 29.7 / 30), 40, 380. / 3. * 2., (.32, .32),
-         ((0., -4.), (.12, 0.), (.32, 1.), (.7, 24.), (1., 62.)), fore=-.5, track=5., harmonics=6, square=(.4 * SQUARE[0], .4 * SQUARE[1]),
-         bounce=.6, rise=2.5, lean=(-2., 0., 0.), arms=JOG_ARMS, tidy=1., head=.5, straight=.985, even=.6, lane=(6., 10.), ahead=.6, toes_out=3.),
+         ((0., -4.), (.12, 0.), (.32, 1.), (.7, 24.), (1., 62.)), fore=-.5, track=3.5, harmonics=6, square=(.4 * SQUARE[0], .4 * SQUARE[1]),
+         bounce=.6, rise=2.5, lean=(-1., 5., 5.), arms=JOG_ARMS, tidy=1., head=.5, straight=.985, even=.6, kick=.86, lane=(5., 9.), ahead=.6, toes_out=3.),
     Gait("Sprint", "Female1_C03_Run", (6.6 / 30, 13. / 30, 18.3 / 30, 24.5 / 30, 29.6 / 30), 32, 590. / 3.75 * 2., (.265, .265),
          ((0., -1.), (.1, 0.), (.3, 3.), (.7, 32.), (1., 70.)), fore=-5., track=4., harmonics=6, bounce=.7, rise=3.,
-         lean=(0., 14., 12.), arms=SPRINT_ARMS, chest=.8, knock=4., tidy=1., head=.4, straight=.985, even=1., knee=6., kick=1.15, lane=(6., 11.), ahead=.8,
+         lean=(0., 14.5, 12.5), arms=SPRINT_ARMS, chest=.8, knock=4., tidy=1., head=.4, straight=.985, even=1., knee=6., kick=1.15, lane=(6., 11.), ahead=.8,
          upper=("Male2_C3_Run", (6.5 / 30, 13.2 / 30, 18. / 30, 25. / 30, 29.7 / 30), .62)),
 ]
 
@@ -69,10 +69,10 @@ LOOPS += [
     stairs("StairUpJog", RUN, 40, 2, 1, .38, UP_RUN, fore=4., track=5.5, harmonics=6, bounce=.4, lean=(0., 11., 8.),
            arms=CLIMB_JOG_ARMS, lane=(6., 11.), ahead=.6, chest=.85, tidy=2., head=.3, straight=.98, lift=3., low=(8., 35., 14., 6.)),
     stairs("StairDownJog", RUN, 40, 2, -1, .36, DOWN_RUN, fore=0., kick=.75, soft=.965, track=5.5, harmonics=6, bounce=.4, lean=(-2., 0., -6.),
-           arms=JOG_ARMS, lane=(6., 11.), ahead=.6, chest=.85, tidy=1., head=.3, straight=.962, lift=2.),
+           arms=replace(JOG_ARMS, waist=1.5), lane=(6., 11.), ahead=.6, chest=.85, tidy=1., head=.3, straight=.962, lift=2.),
     stairs("StairUpSprint", RUN, 32, 3, 1, .31, UP_RUN, fore=5., track=5., harmonics=6, bounce=.35, lean=(1., 16., 12.),
            arms=CLIMB_SPRINT_ARMS, lane=(6., 11.), ahead=.6, chest=.85, tidy=-1., head=.3, straight=.98, lift=3., low=(8., 35., 20., 7.)),
     # His own foot direction, the left one 17 degrees inward. Straight feet put a toe 5 cm into a step as the game places them.
     stairs("StairDownSprint", RUN, 32, 3, -1, .32, DOWN_RUN, fore=0., kick=.7, soft=.955, track=6., harmonics=6, bounce=.4, lean=(0., 4., -2.),
-           arms=SPRINT_ARMS, lane=(9., 12.), ahead=.8, chest=.85, tidy=1., head=.3, straight=.962, toes_out=None, lift=2.),
+           arms=replace(SPRINT_ARMS, waist=6.), lane=(9., 12.), ahead=.8, chest=.85, tidy=1., head=.3, straight=.962, toes_out=None, lift=2.),
 ]

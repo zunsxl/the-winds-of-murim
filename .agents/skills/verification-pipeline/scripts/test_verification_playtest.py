@@ -37,8 +37,8 @@ CRASH = BOOT + (
 NOISE = (
     "LogEditorDataStorageUI: Warning: Unable to register widget factory 'X' as purpose '3' isn't registered.\n"
     "LogConsoleManager: Warning: Setting the console variable 'r.AOQuality' with 'SetByScalability' was ignored\n"
-    "LogMurimGame: Warning: Playtest assertion failed: wait_ready (At the wait limit: shaders 1)\n"
 )
+WAIT_READY_FAIL = "LogMurimGame: Warning: Playtest assertion failed: wait_ready (At the wait limit: shaders 1)\n"
 
 
 def settings(checkout: Path, **changes: Any) -> dict[str, Any]:
@@ -147,10 +147,89 @@ class LaunchTests(TempCase):
         return vp.launch(self.game, "walk", ["x"], "walk.log")
 
     def test_a_finished_run_is_judged_by_its_findings(self) -> None:
-        for end in (vp.SCRIPT_PASS, vp.SCRIPT_FAIL):
-            log, once = self.launch((1, "", BOOT + end))
-            self.assertIn(end, log)
-            self.assertEqual(once, [])
+        log, once = self.launch((0, "", BOOT + vp.SCRIPT_PASS))
+        self.assertIn(vp.SCRIPT_PASS, log)
+        self.assertEqual(once, [])
+        log_fail, once_fail = self.launch((1, "", BOOT + vp.SCRIPT_FAIL))
+        self.assertIn(vp.SCRIPT_FAIL, log_fail)
+        self.assertEqual(once_fail, [])
+        # run.py returns 1 with exit=0 when ERROR_MARKS fired (reported via log_findings, not a teardown crash).
+        atmo_log = BOOT + "LogMurimGame: Warning: City atmosphere rejected\n" + vp.SCRIPT_PASS
+        log_err, once_err = self.launch((1, "[SJX] FAILED exit=0 errors=1 finished=True", atmo_log))
+        self.assertEqual(once_err, [])
+        self.assertEqual([f["check"] for f in vp.log_findings(log_err, self.checkout)], ["PT-ATMOSPHERE"])
+
+    def test_nonzero_teardown_exit_and_runner_traceback_raise_broken_commit(self) -> None:
+        with self.assertRaises(vp.BrokenCommit) as caught:
+            self.launch((3, "", DONE), (3, "", DONE))
+        self.assertIn("exited with code 3", str(caught.exception))
+        # Even when capture.py allows exit=1 for refused stills, a non-zero UE exit code must fail closed.
+        self.fake_runs(
+            (1, "[SJX] FAILED exit=3 errors=0 finished=True", DONE),
+            (1, "[SJX] FAILED exit=3 errors=0 finished=True", DONE),
+        )
+        with self.assertRaises(vp.BrokenCommit) as caught_ue:
+            vp.launch(self.game, "stills", ["x"], "walk.log", allow_capture_exit=True)
+        self.assertIn("Unreal exited with code 3", str(caught_ue.exception))
+        # Unhandled Python traceback in capture runner must fail immediately instead of passing on stale logs.
+        tb = "Traceback (most recent call last):\n  File \"capture.py\", line 1\nRuntimeError: boom\n"
+        self.fake_runs((1, tb, DONE), (1, tb, DONE))
+        with self.assertRaises(vp.BrokenCommit) as caught_tb:
+            vp.launch(self.game, "stills", ["x"], "walk.log", allow_capture_exit=True)
+        self.assertEqual([f["check"] for f in caught_tb.exception.findings], ["PT-CAPTURE"])
+
+    def test_launch_reads_actual_batch_json_and_summary_mismatch_and_rotates_run_id_on_retry(self) -> None:
+        def write_batch_run(scripts: list[str], log_text: str) -> tuple[list[str], int]:
+            seen_run_ids: list[str] = []
+            retries = 0
+
+            def run(_name: str, command: list[str]) -> tuple[int, str]:
+                seen_run_ids.append(command[-1])
+                self.write(self.checkout / "Saved/Crossings/scripts/batch.json", json.dumps({"scripts": scripts}))
+                self.write(self.checkout / vp.GAME_LOGS / "walk.log", log_text)
+                return 0, ""
+
+            def before_retry() -> None:
+                nonlocal retries
+                retries += 1
+
+            with mock.patch.object(self.game, "run", run):
+                vp.launch(
+                    self.game, "walk-and-stills", ["cmd", "init"], "walk.log",
+                    cmd_for_run_id=lambda rid: ["cmd", rid],
+                    before_retry=before_retry,
+                )
+            return seen_run_ids, retries
+
+        # Exact 2-script batch in batch.json passes when 2 scripts finish and summary matches (2/2).
+        rids, retries = write_batch_run(["a.json", "b.json"], DONE + DONE + "Playtest batch finished: PASS (2/2)\n")
+        self.assertEqual((len(rids), retries), (1, 0))
+        self.assertEqual(self.game.last_run_id, rids[0])
+
+        # Short batch (batch.json lists 3, only 2 finished) fails closed and rotates run_id + calls before_retry on attempt 2.
+        seen_rids: list[str] = []
+        cleaned = 0
+
+        def short_run(_name: str, command: list[str]) -> tuple[int, str]:
+            seen_rids.append(command[-1])
+            self.write(self.checkout / "Saved/Crossings/scripts/batch.json", json.dumps({"scripts": ["a.json", "b.json", "c.json"]}))
+            self.write(self.checkout / vp.GAME_LOGS / "walk.log", DONE + DONE + "Playtest batch finished: FAIL (2/3)\n")
+            return 1, ""
+
+        def on_retry() -> None:
+            nonlocal cleaned
+            cleaned += 1
+
+        with mock.patch.object(self.game, "run", short_run), self.assertRaises(vp.BrokenCommit) as caught:
+            vp.launch(
+                self.game, "walk-and-stills", ["cmd", "init"], "walk.log",
+                cmd_for_run_id=lambda rid: ["cmd", rid],
+                before_retry=on_retry,
+            )
+        self.assertEqual(len(seen_rids), 2)
+        self.assertNotEqual(seen_rids[0], seen_rids[1], "retry attempt must allocate a fresh run_id")
+        self.assertEqual(cleaned, 1, "retry attempt must invoke before_retry cleanup")
+        self.assertIn("2/3", str(caught.exception))
 
     def test_a_crash_after_a_script_that_passed_still_counts(self) -> None:
         with self.assertRaises(vp.BrokenCommit):
@@ -179,11 +258,23 @@ class LaunchTests(TempCase):
             with self.subTest(answer=answer), self.assertRaises(vp.HostProblem):
                 self.launch(answer)
 
-    def test_unfinished_shaders_repeat_the_launch(self) -> None:
-        log, once = self.launch((1, "", BOOT + NOISE + vp.SCRIPT_FAIL), (0, "", DONE))
+    def test_unfinished_shaders_repeat_the_launch_and_never_mask_final_wait_ready_failure(self) -> None:
+        log, once = self.launch((1, "", BOOT + NOISE + WAIT_READY_FAIL + vp.SCRIPT_FAIL), (0, "", DONE))
         self.assertEqual((self.names, once), (["walk", "walk"], []))
-        self.assertEqual(vp.log_findings(BOOT + NOISE + vp.SCRIPT_FAIL, self.checkout), [])
         self.assertIn(vp.SCRIPT_PASS, log)
+        # If wait_ready still fails on attempt 2, log_findings MUST report PT-READY (never silently pass).
+        log2, _ = self.launch(
+            (1, "", BOOT + WAIT_READY_FAIL + vp.SCRIPT_FAIL),
+            (1, "", BOOT + WAIT_READY_FAIL + vp.SCRIPT_FAIL),
+        )
+        self.assertEqual([f["check"] for f in vp.log_findings(log2, self.checkout)], ["PT-READY"])
+
+    def test_incomplete_batch_raises_broken_commit(self) -> None:
+        # Multi-script batch expects 2 finished scripts; only 1 finished must NOT false-pass!
+        self.fake_runs((1, "", DONE), (1, "", DONE))
+        with self.assertRaises(vp.BrokenCommit) as caught:
+            vp.launch(self.game, "walk-and-stills", ["x"], "walk.log", expected_scripts=2)
+        self.assertIn("Only 1 of 2", str(caught.exception))
 
     def timeout(self, log: str, silent: float) -> Exception:
         def run(name: str, command: list[str]) -> tuple[int, str]:
@@ -255,57 +346,190 @@ class ViewTests(unittest.TestCase):
         self.assertEqual(full[:2], ["tower", "shrine"])
 
 
+def _good_walk_records(walk: vp.Walk, **changes: Any) -> list[dict[str, Any]]:
+    """Build synthetic sidecar records matching every scenario contract in the expanded walk."""
+    rows = []
+    for idx, shot in enumerate(walk.shots):
+        checks = shot.get("checks") or {}
+        name = shot["name"]
+        z_cm = 200.0
+        grounded = True
+        speed = 380.0
+        walk_toggled = bool(checks.get("expectWalkToggled", False))
+        side_offset = -75.0 if checks.get("shoulder") == "left" else 75.0
+        shoulder_dist = 250.0 if checks.get("expectRoomCamera") else 350.0
+        if checks.get("expectAirborne"):
+            z_cm = 248.0
+            grounded = False
+            speed = 140.0
+        elif checks.get("expectLanded"):
+            speed = 140.0
+        elif checks.get("minSpeed"):
+            speed = float(checks["minSpeed"]) + 20.0
+        elif checks.get("maxSpeed") is not None:
+            speed = 0.0
+        role = checks.get("stairRole")
+        on_stairs = False
+        if role == "base":
+            z_cm = 400.0
+        elif role == "climb":
+            z_cm = 600.0
+            on_stairs = True
+        elif role == "crown":
+            z_cm = 800.0
+        elif role == "descent":
+            z_cm = 560.0
+            on_stairs = True
+        x_cm, y_cm = shot["x"], shot["y"]
+        if checks.get("expectHome"):
+            x_cm, y_cm, z_cm = HERO["startFeetCm"]
+        body: dict[str, Any] = {
+            "kind": "hero" if checks.get("live", True) else "ghostCamera",
+            "xCm": x_cm, "yCm": y_cm, "zCm": z_cm,
+            "yawDeg": 179.0 if checks.get("expectPivot") else 0.0,
+            "phase": "Pivot" if checks.get("expectPivot") else "Move",
+            "speedCmPerSec": speed, "grounded": grounded, "hasBody": True, "rescues": 0,
+            "walkToggled": walk_toggled, "onStairs": on_stairs, "stuckEvents": 0,
+            "shoulderSideOffsetCm": side_offset,
+        }
+        if checks.get("live", True):
+            body.update(changes)
+        meta: dict[str, Any] = {
+            "frameId": 100 + idx * 10,
+            "sessionState": checks.get("session", "LiveCity"),
+            "hudHidden": checks.get("hudHidden", False),
+            "missingMaterialCount": 0,
+            "actorPose": body,
+            "cameraPose": {"fovDeg": 75.0},
+            "nearPlaneHitDistanceCm": 300.0,
+            "shoulderDistanceCm": shoulder_dist,
+            "weather": {"state": checks.get("expectWeather", "Clear")},
+            "sheltered": bool(checks.get("expectSheltered", False)),
+            "openDoors": [{"id": checks["expectOpenDoor"], "open": 1, "moving": False}] if checks.get("expectOpenDoor") else [],
+        }
+        rows.append({**shot, "file": name, "meta": meta})
+    return rows
+
+
 class WalkTests(unittest.TestCase):
     def setUp(self) -> None:
         self.walk = vp.walk_steps(HERO, CAMERA, "epic")
 
     def records(self, **changes: Any) -> list[dict[str, Any]]:
-        """What the game would record if she did exactly what the keys say."""
-        rows = []
-        for shot in self.walk.shots[1:]:
-            body = {"kind": "hero", "xCm": shot["x"], "yCm": shot["y"], "zCm": 200.0, "speedCmPerSec": 380.0,
-                    "grounded": True, "hasBody": True, "rescues": 0, **changes}
-            rows.append({**shot, "file": shot["name"], "meta": {"actorPose": body, "nearPlaneHitDistanceCm": 300}})
-        return rows
+        """What the game would record if Hua Yan completed every scenario in the expanded walk cleanly."""
+        return _good_walk_records(self.walk, **changes)
 
     def test_the_script_only_uses_steps_that_the_hook_knows(self) -> None:
         hook = (REPO / vp.HOOK_CPP).read_text(encoding="utf-8")
         for step in self.walk.steps:
             self.assertIn(f'TEXT("{step["op"]}")', hook)
 
-    def test_she_uses_every_gait_and_reaches_the_end(self) -> None:
+    def test_she_uses_every_gameplay_mechanic_and_stays_within_frame_budget(self) -> None:
+        ops = {step["op"] for step in self.walk.steps}
+        for required_op in (
+            "audit_materials", "hero_jump", "hero_shoulder_swap", "interact_door", "assert_state",
+            "force_weather", "return_home", "open_pause_menu", "open_settings_modal", "open_pass_time",
+            "close_pass_time", "assert_session_state", "assert_hero",
+        ):
+            self.assertIn(required_op, ops)
         keys = [step for step in self.walk.steps if step["op"] == "inject_key" and step["forward"]]
         self.assertTrue({"alt"} & keys[0].keys() and any(key.get("flag") for key in keys))
-        end = self.walk.shots[-1]
-        self.assertLess(((end["x"] - vp.STREET[-1][0]) ** 2 + (end["y"] - vp.STREET[-1][1]) ** 2) ** 0.5, 400)
         self.assertLess(sum(step.get("frames", 0) for step in self.walk.steps), 2400)
         self.assertTrue(all("y" in step for step in self.walk.steps if step["op"] == "inject_look"))
 
     def test_a_good_walk_has_no_findings(self) -> None:
-        measured, findings = vp.judge_walk(self.records())
+        start = (HERO["startFeetCm"][0], HERO["startFeetCm"][1])
+        measured, findings = vp.judge_walk(self.records(), start_feet_cm=start)
         self.assertEqual(findings, [])
-        self.assertGreater(measured["distanceCm"], 8000)
+        self.assertGreater(measured["distanceCm"], 12000)
         self.assertFalse(measured["fell"])
 
     def test_a_hero_against_a_wall_is_stuck(self) -> None:
         _, findings = vp.judge_walk(self.records(xCm=-17700.0, yCm=-3400.0))
-        self.assertEqual({f["check"] for f in findings}, {"PT-STUCK"})
-        self.assertTrue(all(f["severity"] == "HIGH" and f["evidence"] for f in findings))
+        self.assertIn("PT-STUCK", {f["check"] for f in findings})
+        self.assertTrue(all(f["severity"] == "HIGH" and f["evidence"] for f in findings if f["check"] == "PT-STUCK"))
 
     def test_a_fall_is_told_once(self) -> None:
+        start = (HERO["startFeetCm"][0], HERO["startFeetCm"][1])
         rows = self.records()
         for row in rows[4:]:
-            row["meta"]["actorPose"]["rescues"] = 1
-        measured, findings = vp.judge_walk(rows)
+            if (row.get("checks") or {}).get("live", True):
+                row["meta"]["actorPose"]["rescues"] = 1
+        measured, findings = vp.judge_walk(rows, start_feet_cm=start)
         self.assertEqual([f["check"] for f in findings], ["PT-FALL"])
         self.assertTrue(measured["fell"])
 
-    def test_other_faults(self) -> None:
-        self.assertEqual({f["check"] for f in vp.judge_walk(self.records(grounded=False, hasBody=False))[1]}, {"PT-FALL", "PT-ASSET"})
-        rows = self.records()
-        rows[2]["meta"]["nearPlaneHitDistanceCm"] = 0
-        self.assertEqual([f["check"] for f in vp.judge_walk(rows)[1]], ["PT-CAMERA"])
-        self.assertEqual([f["check"] for f in vp.judge_walk(self.records(kind="ghostCamera"))[1]], ["PT-WALK"])
+    def test_each_walk_invariant_fails_in_isolation_with_expected_check_and_message(self) -> None:
+        start = (HERO["startFeetCm"][0], HERO["startFeetCm"][1])
+        self.assertTrue({"PT-FALL", "PT-ASSET"} <= {f["check"] for f in vp.judge_walk(self.records(grounded=False, hasBody=False))[1]})
+        rows_cam = self.records()
+        rows_cam[2]["meta"]["nearPlaneHitDistanceCm"] = 0
+        self.assertEqual([f["check"] for f in vp.judge_walk(rows_cam, start_feet_cm=start)[1]], ["PT-CAMERA"])
+        self.assertIn("PT-WALK", {f["check"] for f in vp.judge_walk(self.records(kind="ghostCamera"), start_feet_cm=start)[1]})
+
+        def mutate_and_judge(mutator: Any) -> list[dict[str, Any]]:
+            rows = self.records()
+            by_name = {r["name"]: r for r in rows}
+            mutator(by_name)
+            _, found = vp.judge_walk(rows, start_feet_cm=start)
+            return found
+
+        cases: list[tuple[str, Any, str, str]] = [
+            ("wrong title session", lambda m: m["01-title"]["meta"].__setitem__("sessionState", "LiveCity"), "PT-UI", "sessionState 'TitleScreen'"),
+            ("missing sessionState", lambda m: m["01-title"]["meta"].pop("sessionState"), "PT-UI", "sessionState 'TitleScreen'"),
+            ("wrong hudHidden", lambda m: m["02-start"]["meta"].__setitem__("hudHidden", True), "PT-UI", "hudHidden=False"),
+            ("missing hudHidden", lambda m: m["02-start"]["meta"].pop("hudHidden"), "PT-UI", "hudHidden=False"),
+            ("nonzero missingMaterialCount", lambda m: m["02-start"]["meta"].__setitem__("missingMaterialCount", 3), "PT-MATERIAL", "missingMaterialCount=3"),
+            ("unaudited missingMaterialCount -1", lambda m: m["02-start"]["meta"].__setitem__("missingMaterialCount", -1), "PT-MATERIAL", "missingMaterialCount=-1"),
+            ("missing missingMaterialCount", lambda m: m["02-start"]["meta"].pop("missingMaterialCount"), "PT-MATERIAL", "missingMaterialCount=None"),
+            ("frozen frameId", lambda m: m["03-walk"]["meta"].__setitem__("frameId", m["02-start"]["meta"]["frameId"]), "PT-FROZEN", "frameId did not advance"),
+            ("missing frameId", lambda m: m["03-walk"]["meta"].pop("frameId"), "PT-META", "Missing or non-integer frameId"),
+            ("malformed actorPose emits PT-META", lambda m: m["03-walk"]["meta"]["actorPose"].__setitem__("xCm", None), "PT-META", "Malformed or incomplete actorPose"),
+            ("jump stayed grounded", lambda m: m["04-jump"]["meta"]["actorPose"].__setitem__("grounded", True), "PT-JUMP", "did not lift Hua Yan airborne"),
+            ("failed to land", lambda m: m["05-land"]["meta"]["actorPose"].__setitem__("grounded", False), "PT-JUMP", "did not land cleanly"),
+            ("walk toggle lost", lambda m: m["05-land"]["meta"]["actorPose"].__setitem__("walkToggled", False), "PT-WALK", "Walk toggle state mismatch"),
+            ("walk toggle missing", lambda m: m["05-land"]["meta"]["actorPose"].pop("walkToggled"), "PT-WALK", "Walk toggle state mismatch"),
+            ("sprint too slow", lambda m: m["09-sprint"]["meta"]["actorPose"].__setitem__("speedCmPerSec", 100.0), "PT-WALK", "moved too slowly"),
+            ("fov drifted", lambda m: m["09-sprint"]["meta"]["cameraPose"].__setitem__("fovDeg", 85.0), "PT-CAMERA", "Camera FOV missing or drifted"),
+            ("fov missing", lambda m: m["09-sprint"]["meta"]["cameraPose"].pop("fovDeg"), "PT-CAMERA", "Camera FOV missing or drifted"),
+            ("right shoulder wrong side", lambda m: m["09-sprint"]["meta"]["actorPose"].__setitem__("shoulderSideOffsetCm", -75.0), "PT-CAMERA", "Expected right-shoulder offset"),
+            ("left shoulder swap failed", lambda m: m["10-shoulder"]["meta"]["actorPose"].__setitem__("shoulderSideOffsetCm", 75.0), "PT-CAMERA", "Shoulder swap (Q)"),
+            ("shoulder offset missing", lambda m: m["10-shoulder"]["meta"]["actorPose"].pop("shoulderSideOffsetCm"), "PT-CAMERA", "Missing or non-finite shoulderSideOffsetCm"),
+            ("180 pivot did not trigger", lambda m: m["11-pivot"]["meta"]["actorPose"].update({"phase": "Move", "yawDeg": 5.0}), "PT-WALK", "180-degree sprint reversal"),
+            ("180 pivot missing yaw", lambda m: m["11-pivot"]["meta"]["actorPose"].pop("yawDeg"), "PT-WALK", "Missing hero yaw or movement phase"),
+            ("failed to stop", lambda m: m["12-stand"]["meta"]["actorPose"].__setitem__("speedCmPerSec", 200.0), "PT-WALK", "failed to stop"),
+            ("weather stayed Clear", lambda m: m["15-rain-outside"]["meta"]["weather"].__setitem__("state", "Clear"), "PT-LIGHTING", "Live weather state"),
+            ("weather missing", lambda m: m["15-rain-outside"]["meta"].pop("weather"), "PT-LIGHTING", "Live weather state"),
+            ("interior not sheltered", lambda m: m["16-interior"]["meta"].__setitem__("sheltered", False), "PT-SHELTER", "Expected sheltered=True"),
+            ("interior shelter missing", lambda m: m["16-interior"]["meta"].pop("sheltered"), "PT-SHELTER", "Expected sheltered=True"),
+            ("door not open", lambda m: m["16-interior"]["meta"].__setitem__("openDoors", []), "PT-DOOR", "not confirmed fully open"),
+            ("room camera did not pull in", lambda m: m["16-interior"]["meta"].__setitem__("shoulderDistanceCm", 420.0), "PT-CAMERA", "Room camera did not pull in"),
+            ("room camera distance missing", lambda m: m["16-interior"]["meta"].pop("shoulderDistanceCm"), "PT-CAMERA", "Room camera did not pull in"),
+            ("bridge climb too small", lambda m: m["19-bridge-crown"]["meta"]["actorPose"].__setitem__("zCm", 450.0), "PT-STAIRS", "gained only"),
+            ("bridge descent too small", lambda m: m["20-stairs-down"]["meta"]["actorPose"].__setitem__("zCm", 790.0), "PT-STAIRS", "descended only"),
+            ("never reported onStairs", lambda m: (m["18-stairs-up"]["meta"]["actorPose"].__setitem__("onStairs", False), m["20-stairs-down"]["meta"]["actorPose"].__setitem__("onStairs", False)), "PT-STAIRS", "never reported onStairs=true"),
+            ("return_home wrong place", lambda m: m["21-home"]["meta"]["actorPose"].__setitem__("xCm", -5000.0), "PT-HOME", "return_home left Hua Yan"),
+            ("did not resume after modals", lambda m: (m["25-resumed"]["meta"]["actorPose"].__setitem__("xCm", HERO["startFeetCm"][0]), m["25-resumed"]["meta"]["actorPose"].__setitem__("yCm", HERO["startFeetCm"][1])), "PT-RESUME", "after closing Pause/Settings/PassTime"),
+        ]
+        for label, mutator, expected_check, expected_msg in cases:
+            with self.subTest(case=label):
+                found = mutate_and_judge(mutator)
+                matching = [f for f in found if f["check"] == expected_check and expected_msg in f["message"]]
+                self.assertTrue(matching, f"Expected ({expected_check}, {expected_msg!r}) in {found}")
+
+        # Cumulative stuckEvents must report once per increment, not flood every subsequent shot.
+        stuck_rows = self.records()
+        for row in stuck_rows[10:]:
+            if (row.get("checks") or {}).get("live", True):
+                row["meta"]["actorPose"]["stuckEvents"] = 2
+        _, stuck_findings = vp.judge_walk(stuck_rows, start_feet_cm=start)
+        self.assertEqual([f["check"] for f in stuck_findings], ["PT-STUCK"])
+        self.assertIn("2 new stuck event(s)", stuck_findings[0]["message"])
+
+        # Missing both 21-home and start_feet_cm must fail closed on 25-resumed (PT-RESUME).
+        rows_no_anchor = [r for r in self.records() if r["name"] != "21-home"]
+        _, no_anchor_findings = vp.judge_walk(rows_no_anchor, start_feet_cm=None)
+        self.assertTrue(any(f["check"] == "PT-RESUME" for f in no_anchor_findings))
 
 
 class EngineTestTests(TempCase):
@@ -500,11 +724,15 @@ class PlayTests(TempCase):
         }
         light = vp.scope_mod.analyze_diff_scope(["Source/MurimGame/Private/UI/MurimHudBarWidget.cpp"])
         heavy = vp.scope_mod.analyze_diff_scope(["Config/DefaultGame.ini"])
+        global_visual = vp.scope_mod.analyze_diff_scope(["Content/Data/Crossings/Atmosphere.json"])
+        low_parity = vp.scope_mod.analyze_diff_scope(["Source/MurimGame/Private/Core/MurimUserSettings.cpp"])
         st = vp.playtest_cfg(cfg)
         self.assertEqual(vp._playtest_timeout(cfg, st, False, light), 10.0)
         self.assertEqual(vp._playtest_timeout(cfg, st, True, light), 8.0)
         self.assertEqual(vp._playtest_timeout(cfg, st, False, heavy), 20.0)
         self.assertEqual(vp._playtest_timeout(cfg, st, True, heavy), 16.0)
+        self.assertEqual(vp._playtest_timeout(cfg, st, False, global_visual), 20.0)
+        self.assertEqual(vp._playtest_timeout(cfg, st, False, low_parity), 20.0)
 
     def test_pure_core_clock_change_skips_visual_steps_and_scopes_cpp_filter(self) -> None:
         seen_filters: list[str] = []
@@ -555,12 +783,47 @@ class PlayTests(TempCase):
 
 
 class StillTests(TempCase):
-    def take(self, output: str, pictures: list[str]) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
-        def launch(game: vp.Game, name: str, command: list[str], log_name: str) -> tuple[str, list[dict[str, Any]]]:
+    def _valid_still_meta(self, preset: str = "epic", run_id: str | None = None, cond: str = "noon", **overrides: Any) -> dict[str, Any]:
+        label, w, h = vp.PRESETS[preset]
+        occlusion = dict(zip(vp.visual_checks.OCCLUSION_KEYS, vp.visual_checks.OCCLUSION_EXPECTED[label]))
+        game: dict[str, Any] = {
+            "captureMethod": "offscreenViewport", "observedBackbufferWidth": w, "observedBackbufferHeight": h,
+            "effectivePreset": label, "scalabilityLevel": 3 if preset == "epic" else 0,
+            "renderScalePct": 100, "activeUpscalerRenderer": "TSR", "occlusion": occlusion,
+            "lensBlocked": False, "ev100": 9.5 if cond != "night" else 3.2,
+            "sunSimDeg": 55.0 if cond == "noon" else (-22.0 if cond == "night" else 15.0),
+            "lampWeight": 1.0 if cond == "night" else 0.0,
+            "wetness": 0.85 if cond == "rain" else 0.0,
+            "weather": {"state": "Rain" if cond == "rain" else "Clear"},
+        }
+        if run_id:
+            game["runId"] = run_id
+        game.update(overrides)
+        return {"game": game}
+
+    def test_empty_sidecar_is_never_bypassed_and_unexplained_capture_exit_fails_closed(self) -> None:
+        _, findings = self.take("", ["crossings/epic/tower__noon.png", "crossings/epic/shrine__noon.png"], meta={})
+        self.assertEqual([f["check"] for f in findings], ["PT-META", "PT-META"])
+
+        def fail_exit_launch(game: vp.Game, name: str, command: list[str], log_name: str, **_kw: Any) -> tuple[str, list[dict[str, Any]]]:
+            game.last_exit_code = 2
+            for path in ("crossings/epic/tower__noon.png", "crossings/epic/shrine__noon.png"):
+                self.write(self.checkout / vp.SHOTS / path, "png")
+                self.write((self.checkout / vp.SHOTS / path).with_suffix(".json"), json.dumps(self._valid_still_meta()))
+            return DONE, []
+
+        with mock.patch.object(vp, "launch", fail_exit_launch), mock.patch.object(vp, "picture_findings", return_value=[]):
+            _, exit_findings = vp.take_stills(self.game, ["tower", "shrine"], ["noon"])
+        self.assertEqual([f["check"] for f in exit_findings], ["PT-CAPTURE"])
+        self.assertIn("exited with code 2", exit_findings[0]["message"])
+
+    def take(self, output: str, pictures: list[str], *, meta: dict[str, Any] | None = None) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+        def launch(game: vp.Game, name: str, command: list[str], log_name: str, **_kw: Any) -> tuple[str, list[dict[str, Any]]]:
             self.write(game.out / "logs" / f"{name}.log", output)
             for path in pictures:
                 self.write(self.checkout / vp.SHOTS / path, "png")
-                self.write((self.checkout / vp.SHOTS / path).with_suffix(".json" if "/" in path else ".meta.json"), "{}")
+                payload = self._valid_still_meta() if meta is None else meta
+                self.write((self.checkout / vp.SHOTS / path).with_suffix(".json" if "/" in path else ".meta.json"), json.dumps(payload))
             return DONE, []
 
         with mock.patch.object(vp, "launch", launch), mock.patch.object(vp, "picture_findings", return_value=[]):
@@ -574,6 +837,12 @@ class StillTests(TempCase):
         messages = " ".join(f["message"] for f in findings)
         self.assertIn("clear lens not confirmed", messages)
         self.assertIn("no picture of shrine__noon", messages)
+
+    def test_unpromoted_raw_fallback_without_refused_message_is_never_silent_pass(self) -> None:
+        captures, findings = self.take("", ["XC-epic-tower__noon.png", "crossings/epic/shrine__noon.png"])
+        self.assertEqual(len(captures), 2)
+        self.assertEqual([f["check"] for f in findings], ["PT-CAPTURE"])
+        self.assertIn("did not validate or promote", findings[0]["message"])
 
     def test_accepted_pictures(self) -> None:
         captures, findings = self.take("", ["crossings/epic/tower__noon.png", "crossings/epic/shrine__noon.png"])
@@ -589,37 +858,180 @@ class StillTests(TempCase):
         good = Image.linear_gradient("L")
         good.save(self.tmp / "good.png")
         self.assertEqual(vp.picture_findings(self.tmp / "good.png", "good"), [])
-        shots = [{"file": str(self.tmp / "good.png"), "view": "v", "condition": c} for c in ("noon", "rain")]
-        self.assertEqual(len(vp.contact_sheets(shots, self.tmp / "sheets")), 2)
+        shots = [
+            {"file": str(self.tmp / "good.png"), "view": "v", "condition": "noon", "preset": "epic"},
+            {"file": str(self.tmp / "good.png"), "view": "v", "condition": "rain", "preset": "epic"},
+            {"file": str(self.tmp / "good.png"), "view": "v", "condition": "noon", "preset": "low"},
+        ]
+        sheets = vp.contact_sheets(shots, self.tmp / "sheets")
+        self.assertEqual(len(sheets), 3)
+        self.assertTrue(any(s.endswith("sheet-low-noon.jpg") for s in sheets))
 
-    def test_play_walk_and_stills_runs_single_batch_launch(self) -> None:
+    def test_extra_lighting_and_low_parity_planners(self) -> None:
+        cfg = vp.playtest_cfg(settings(
+            self.checkout,
+            lightingViews=["tower", "shrine", "missing-view"],
+            lightingConditions=["dawn", "night"],
+            rotatingConditions=["snow", "mist"],
+            lowParityViews=["tower", "missing-view"],
+            lowParityConditions=["noon", "rain"],
+        ))
+        scope = {"extraLightingConditions": ["dawn", "night"], "needsLowPreset": True}
+        plan0 = vp.pick_extra_lighting_plan(cfg, ViewTests.known, day=0, quick=False, scope=scope)
+        plan1 = vp.pick_extra_lighting_plan(cfg, ViewTests.known, day=1, quick=False, scope=scope)
+        self.assertEqual(plan0, [{"views": ["tower", "shrine"], "conditions": ["dawn", "night", "snow"]}])
+        self.assertEqual(plan1, [{"views": ["tower", "shrine"], "conditions": ["dawn", "night", "mist"]}])
+        self.assertEqual(vp.pick_extra_lighting_plan(cfg, ViewTests.known, day=0, quick=True, scope=scope), [])
+        self.assertEqual(vp.pick_low_parity_plan(cfg, ViewTests.known, quick=False, scope=scope), (["tower"], ["noon", "rain"]))
+        self.assertEqual(vp.pick_low_parity_plan(cfg, ViewTests.known, quick=True, scope=scope), ([], []))
+
+    def test_play_walk_and_stills_runs_single_batch_launch_with_extra_plan_and_run_id(self) -> None:
         self.write(self.checkout / "Content/Data/HeroMovement.json", json.dumps(HERO))
         self.write(self.checkout / "Content/Data/HeroCamera.json", json.dumps(CAMERA))
+        self.write(self.checkout / vp.ENGINE / "capture.py", "--prepend-script --extra-plan --run-id\n")
         launched: list[tuple[str, list[str], str]] = []
         walk = vp.walk_steps(HERO, CAMERA, "epic")
+        walk_rows = {r["name"]: r["meta"] for r in _good_walk_records(walk)}
 
-        def fake_launch(game: vp.Game, name: str, command: list[str], log_name: str) -> tuple[str, list[dict[str, Any]]]:
+        def fake_launch(game: vp.Game, name: str, command: list[str], log_name: str, **_kw: Any) -> tuple[str, list[dict[str, Any]]]:
             launched.append((name, command, log_name))
+            run_id = command[command.index("--run-id") + 1]
             self.write(game.out / "logs" / f"{name}.log", "XC-epic-shrine__noon.png: clear lens not confirmed\n")
             for shot in walk.shots:
                 self.write(self.checkout / vp.SHOTS / f"XC-walk-{shot['name']}.png", "png")
-                meta = {"actorPose": {"kind": "hero", "xCm": shot["x"], "yCm": shot["y"], "zCm": 200.0,
-                                      "speedCmPerSec": 380.0, "grounded": True, "hasBody": True, "rescues": 0}}
+                meta = {**self._valid_still_meta("epic", run_id)["game"], **walk_rows[shot["name"]]}
                 self.write(self.checkout / vp.SHOTS / f"XC-walk-{shot['name']}.meta.json", json.dumps(meta))
-            self.write(self.checkout / vp.SHOTS / "crossings/epic/tower__noon.png", "png")
+            for rel in ("crossings/epic/tower__noon.png", "crossings/epic/tower__night.png"):
+                self.write(self.checkout / vp.SHOTS / rel, "png")
+                self.write((self.checkout / vp.SHOTS / rel).with_suffix(".json"), json.dumps(self._valid_still_meta("epic", run_id)))
             self.write(self.checkout / vp.SHOTS / "XC-epic-shrine__noon.png", "png")
-            return DONE, []
+            self.write(self.checkout / vp.SHOTS / "XC-epic-shrine__noon.meta.json", json.dumps(self._valid_still_meta("epic", run_id)["game"]))
+            return DONE + DONE + DONE, []
 
+        extra = [{"views": ["tower"], "conditions": ["night"]}]
         with mock.patch.object(vp, "launch", fake_launch), mock.patch.object(vp, "picture_findings", return_value=[]):
-            captures, findings, measured = vp.play_walk_and_stills(self.game, ["tower", "shrine"], ["noon"])
+            captures, findings, measured = vp.play_walk_and_stills(self.game, ["tower", "shrine"], ["noon"], extra_plan=extra)
         self.assertEqual(len(launched), 1)
         self.assertEqual((launched[0][0], launched[0][2]), ("walk-and-stills", "capture-epic.log"))
         self.assertIn("--prepend-script", launched[0][1])
-        self.assertIn("Saved/Crossings/scripts/verification_walk.json", launched[0][1])
-        self.assertTrue((self.checkout / "Saved/Crossings/scripts/verification_walk.json").is_file())
-        self.assertEqual(len(captures), len(walk.shots) + 2)
-        self.assertGreater(measured["distanceCm"], 8000)
+        self.assertIn("--extra-plan", launched[0][1])
+        self.assertIn("--run-id", launched[0][1])
+        self.assertEqual(len(captures), len(walk.shots) + 3)
+        self.assertGreater(measured["distanceCm"], 12000)
         self.assertTrue(any("clear lens not confirmed" in f["message"] for f in findings))
+
+    def test_batch_script_count_check_flags_short_batch_and_low_parity_runs_in_visual_steps(self) -> None:
+        self.write(
+            self.checkout / "Saved/Crossings/scripts/batch.json",
+            json.dumps({"schemaVersion": 1, "scripts": ["a.json", "b.json", "c.json"]}),
+        )
+        short = vp._batch_script_count_findings(self.checkout, DONE + DONE)
+        self.assertEqual([f["check"] for f in short], ["PT-BATCH"])
+        self.assertEqual(vp._batch_script_count_findings(self.checkout, DONE * 3 + "Playtest batch finished: PASS (3/3)\n"), [])
+        mismatch = vp._batch_script_count_findings(self.checkout, DONE * 3 + "Playtest batch finished: FAIL (2/3)\n")
+        self.assertEqual([f["check"] for f in mismatch], ["PT-BATCH"])
+
+        cfg = vp.playtest_cfg(settings(
+            self.checkout,
+            lowParityViews=["tower"],
+            lowParityConditions=["noon"],
+        ))
+        res: dict[str, Any] = {"captures": [], "findings": [], "walk": {}}
+        seen_stills: list[tuple[list[str], list[str], str]] = []
+
+        def fake_stills(_game: Any, views: list[str], conds: list[str], folder: str = "stills") -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+            seen_stills.append((views, conds, folder))
+            return [{"file": "x.png", "view": views[0], "condition": conds[0], "preset": "low" if folder == "stills-low" else "epic"}], []
+
+        with (
+            mock.patch.object(vp, "list_views", return_value=ViewTests.known),
+            mock.patch.object(vp, "inspect_map", return_value=[]),
+            mock.patch.object(vp, "take_stills", side_effect=fake_stills),
+        ):
+            vp._run_visual_steps(
+                self.game, cfg, [], False,
+                {"needsWalk": False, "needsInspect": False, "needsStills": True,
+                 "stillsConditions": ["noon"], "extraLightingConditions": [], "needsLowPreset": True},
+                res,
+            )
+        self.assertEqual(len(seen_stills), 2)
+        self.assertEqual(seen_stills[1], (["tower"], ["noon"], "stills-low"))
+
+    @unittest.skipUnless(HAS_PILLOW, "needs Pillow")
+    def test_run_visual_steps_runs_cross_frame_findings_end_to_end_and_on_partial_timeout(self) -> None:
+        from PIL import Image
+
+        cfg = vp.playtest_cfg(settings(
+            self.checkout,
+            tourViews=["tower"],
+            rotatingViews=0,
+            lowParityViews=["tower"],
+            lowParityConditions=["noon"],
+        ))
+        self.write(self.checkout / vp.ENGINE / "capture.py", "--extra-plan --run-id\n")
+
+        def make_gradient(path: Path, shift: int) -> None:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            img = Image.linear_gradient("L").convert("RGB").resize((64, 36))
+            px = img.load()
+            for y in range(36):
+                for x in range(64):
+                    r, g, b = px[x, y]
+                    px[x, y] = (max(0, min(255, r + shift)), max(0, min(255, g + shift)), max(0, min(255, b + shift)))
+            img.save(path)
+
+        # End-to-end: Epic noon + Low noon with EV divergence > 1.5 EV produces PT-PRESET via cross_frame_findings.
+        def fake_launch_parity(game: vp.Game, name: str, command: list[str], _log: str, **_kw: Any) -> tuple[str, list[dict[str, Any]]]:
+            preset = command[command.index("--preset") + 1]
+            rid = command[command.index("--run-id") + 1]
+            rel = Path(f"crossings/{preset}/tower__noon.png")
+            make_gradient(self.checkout / vp.SHOTS / rel, 0 if preset == "epic" else 5)
+            ev = 0.0 if preset == "epic" else -2.5
+            self.write((self.checkout / vp.SHOTS / rel).with_suffix(".json"), json.dumps(self._valid_still_meta(preset, rid, "noon", ev100=ev)))
+            return DONE, []
+
+        res_parity: dict[str, Any] = {"captures": [], "findings": [], "walk": {}}
+        with (
+            mock.patch.object(vp, "list_views", return_value=ViewTests.known),
+            mock.patch.object(vp, "inspect_map", return_value=[]),
+            mock.patch.object(vp, "launch", side_effect=fake_launch_parity),
+        ):
+            vp._run_visual_steps(
+                self.game, cfg, [], False,
+                {"needsWalk": False, "needsInspect": False, "needsStills": True,
+                 "stillsConditions": ["noon"], "extraLightingConditions": [], "needsLowPreset": True},
+                res_parity,
+            )
+        self.assertTrue(any(f["check"] == "PT-PRESET" and "EV100 diverged" in f["message"] for f in res_parity["findings"]), res_parity["findings"])
+
+        # Partial timeout during Low pass must STILL run cross_frame_findings on already-collected Epic captures (finally block)!
+        def fake_launch_partial(game: vp.Game, name: str, command: list[str], _log: str, **_kw: Any) -> tuple[str, list[dict[str, Any]]]:
+            preset = command[command.index("--preset") + 1]
+            if preset == "low":
+                raise vp.TimeUp("low timed out")
+            rid = command[command.index("--run-id") + 1]
+            for cond in ("noon", "night"):
+                rel = Path(f"crossings/epic/tower__{cond}.png")
+                make_gradient(self.checkout / vp.SHOTS / rel, 0)  # identical bytes -> PT-FROZEN + PT-LIGHTING!
+                self.write((self.checkout / vp.SHOTS / rel).with_suffix(".json"), json.dumps(self._valid_still_meta("epic", rid, cond)))
+            return DONE, []
+
+        res_partial: dict[str, Any] = {"captures": [], "findings": [], "walk": {}}
+        with (
+            mock.patch.object(vp, "list_views", return_value=ViewTests.known),
+            mock.patch.object(vp, "inspect_map", return_value=[]),
+            mock.patch.object(vp, "launch", side_effect=fake_launch_partial),
+            self.assertRaises(vp.TimeUp),
+        ):
+            vp._run_visual_steps(
+                self.game, cfg, [], False,
+                {"needsWalk": False, "needsInspect": False, "needsStills": True,
+                 "stillsConditions": ["noon", "night"], "extraLightingConditions": [], "needsLowPreset": True},
+                res_partial,
+            )
+        partial_checks = {f["check"] for f in res_partial["findings"]}
+        self.assertIn("PT-FROZEN", partial_checks)
+        self.assertIn("PT-LIGHTING", partial_checks)
 
 
 class CheckoutTests(TempCase):
@@ -853,7 +1265,7 @@ class AuditTests(TempCase):
         self.write(self.checkout / "Content/Data/HeroCamera.json", json.dumps(CAMERA))
         seen_args: list[list[str]] = []
 
-        def fake_launch(_game: Any, _name: str, command: list[str], _log: str) -> tuple[str, list[dict[str, Any]]]:
+        def fake_launch(_game: Any, _name: str, command: list[str], _log: str, **_kw: Any) -> tuple[str, list[dict[str, Any]]]:
             seen_args.append(json.loads(command[command.index("-c") + 2]))
             return DONE, []
 

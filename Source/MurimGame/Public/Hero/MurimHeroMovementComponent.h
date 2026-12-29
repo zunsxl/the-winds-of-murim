@@ -71,11 +71,6 @@ public:
 	{
 		return VisualOffsetCm;
 	}
-	/** Clear corridor distance already verified ahead of the hero this frame along her facing, or 0 if unknown. */
-	double GetOpenAheadCm() const
-	{
-		return OpenAheadCm;
-	}
 	/** The capsule hovers this far above the floor. */
 	static constexpr double FloorGapCm = 2.15;
 
@@ -98,6 +93,7 @@ protected:
 	                                           const bool bHitFromLineTrace) const override;
 
 private:
+	bool RollOverLip(const FVector& Delta, const FHitResult& Lip);
 	/** Let down onto the edge of a slab whose side leans in under its top. */
 	bool RestsOnEdge(const FHitResult& Hit) const;
 	FMurimHeroGround ReadGround(double DeltaSeconds);
@@ -120,8 +116,8 @@ private:
 	bool TryReuseWalkRound(const FVector2D& Direction, const FHitResult& Piece, FVector2D& OutWay) const;
 	bool IsSquareOn(const FVector2D& Direction, const FHitResult& Wall) const;
 	bool IsCorner(const FVector2D& Way, const FHitResult& Wall) const;
-	double WallAheadCm(const FMurimHeroIntent& Steered);
-	void UpdateOpenAhead(const FMurimHeroGround& Ground, const FMurimHeroMotion& Motion);
+	double WallAheadCm(const FMurimHeroIntent& Steered) const;
+	double GoesOnCm(double AheadCm) const;
 	/** The first thing ahead that is too tall to step on. */
 	bool FindWall(const FVector2D& Direction, double ReachCm, FHitResult& OutHit,
 	              const FVector2D& Aside = FVector2D::ZeroVector) const;
@@ -184,9 +180,10 @@ private:
 	double StillSec = 0.0;
 	FVector2D AskedWay = FVector2D::ZeroVector; // Before the steering
 	bool bAlongWall = false;
-	bool bStandsAtWall = false; // With the key held
+	bool bStandsAtWall = false;                  // With the key held
 	FVector2D AlongKept = FVector2D::ZeroVector; // The way along the last wall, for a moment
 	double AlongKeptSec = 0.0;
+	bool bKeepsAlong = false;  // She runs along a wall and has not turned to it since
 	double PieceAheadCm = 0.0; // Free way to a piece that she stands square to and that has no way round
 	double SideKeptSec = 0.0;
 	double KeptSide = 0.0; // The side taken past an obstacle. Kept until it is behind
@@ -216,7 +213,7 @@ private:
 		bool bLooked = false;
 	};
 	FStepBack StepBack;
-	/** Per-frame forward wall sweep cache shared between SteerPast, PassEdge, WallAheadCm, and GiveWay. */
+	/** Per-frame forward wall sweep cache shared between SteerPast, PassEdge, and WallAheadCm. */
 	struct FFrameWallCache
 	{
 		FVector2D Dir = FVector2D::ZeroVector;
@@ -225,8 +222,7 @@ private:
 		bool bValid = false;
 		bool bHit = false;
 	};
-	FFrameWallCache FrameWallCache;
-	double OpenAheadCm = 0.0;
+	mutable FFrameWallCache FrameWallCache;
 	/** Short-lived steer-around decision cache to avoid repeating 30-80 WalkRound capsule sweeps every frame. */
 	struct FWalkRoundCache
 	{

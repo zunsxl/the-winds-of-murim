@@ -20,7 +20,6 @@ struct FMurimHeroWayOn
 	double FacingYawDeg = 0.0;
 	double Rise = 0.0; // How steep the ground is that she goes over
 	double Dt = 0.0;
-	double OpenAheadCm = 0.0; // Clear corridor verified ahead by movement, or 0 if unknown
 };
 
 /**
@@ -59,15 +58,14 @@ private:
 
 	FPart Face;
 	FPart Knees[2] = {{10.0, 0.0}, {10.0, 0.0}}; // The quickest of them, and only the hips can take one back
-	FPart Hands[2];
+	FPart Hands[2] = {{9.0, 60.0},
+	                  {9.0, 60.0}}; // Low arms come forward faster. Any more and a steep bank looks like a wall
 	FWay HipsCm;
 	FWay TrunkDeg;
 	FWay ArmsDeg[2];
 	// Of this step
 	const IMurimHeroFloor* Ground = nullptr;
 	double Dt = 0.0;
-	double OpenAheadCm = 0.0;
-	double Rise = 0.0;
 	FVector Root = FVector::ZeroVector;
 	FVector Ahead = FVector::ForwardVector;
 	FVector Along = FVector::ForwardVector; // The same, but over the ground

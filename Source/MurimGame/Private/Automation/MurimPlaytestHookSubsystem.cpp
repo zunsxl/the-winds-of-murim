@@ -55,6 +55,7 @@
 #include "NiagaraComponent.h"
 #include "NiagaraParameterStore.h"
 #include "NiagaraTypes.h"
+#include "RHIGlobals.h"
 #include "RHIStats.h"
 #include "RenderTargetPool.h"
 #include "RenderTimer.h"
@@ -777,6 +778,7 @@ void UMurimPlaytestHookSubsystem::Deinitialize()
 	{
 		FScreenshotRequest::Reset();
 	}
+	RestoreDiagnosticOverrides();
 	ResetCaptureState();
 	GetExtraStateRegistry().Remove(this);
 	bCursorHiddenForCapture = false;
@@ -788,6 +790,7 @@ void UMurimPlaytestHookSubsystem::Deinitialize()
 	Steps.Reset();
 	BatchScriptQueue.Reset();
 	BatchScriptIndex = 0;
+	CompletedBatchScripts = 0;
 	bBatchModeActive = false;
 	AssertionLogLines.Reset();
 	DestroyCachedOffscreenCaptureActor();
@@ -1767,6 +1770,14 @@ void UMurimPlaytestHookSubsystem::ResetScriptRunState()
 	RecordedPerfWindows.Reset();
 	ResetRtCpuSampling(this);
 	bHasLastOffscreenCaptureState = false;
+	bOffscreenSceneFallbackForCapture = false;
+	ResolutionSettleWaitFrames = 0;
+	ConsecutiveSettledFrames = 0;
+	LastObservedViewportSize = FIntPoint::ZeroValue;
+	LastObservedBackbufferSize = FIntPoint::ZeroValue;
+	RenderWaitPolls = 0;
+	RenderWaitPostFlushFrames = 0;
+	bRenderWaitTextureFlushed = false;
 	bScriptRunning = false;
 	bScriptPassed = true;
 	bCursorHiddenForCapture = false;
@@ -1870,6 +1881,7 @@ bool UMurimPlaytestHookSubsystem::LoadPlaytestBatchList(const TArray<FString>& S
 		}
 	}
 	BatchScriptIndex = 0;
+	CompletedBatchScripts = 0;
 	bAllBatchScriptsPassed = true;
 	if (BatchScriptQueue.IsEmpty())
 	{
@@ -1888,6 +1900,13 @@ bool UMurimPlaytestHookSubsystem::HasNextBatchScript() const
 void UMurimPlaytestHookSubsystem::ResetSessionForNextBatchScript()
 {
 	bHasLastOffscreenCaptureState = false;
+	if (AMurimPlayerController* PC = ResolvePlayerController())
+	{
+		PC->InjectSyntheticKeyAxis(0, 0, 0, false, false);
+		PC->ClearHeldInputs();
+	}
+	GetExtraState(this).HeroWatchdog.Reset();
+	RestoreDiagnosticOverrides();
 	if (AMurimGameMode* GM = ResolveGameMode())
 	{
 		GM->ReturnToTitle();
@@ -1902,6 +1921,75 @@ void UMurimPlaytestHookSubsystem::ResetSessionForNextBatchScript()
 		{
 			TW->SetForcedSeed(ForcedSeed);
 		}
+	}
+}
+
+namespace
+{
+void RestoreHeadlessWeatherDiagnostics(UMurimTimeWeatherSubsystem* TW)
+{
+	if (!TW)
+	{
+		return;
+	}
+	TW->SetLampTestWeights(TOptional<float>(), TOptional<float>());
+	for (const FName& Tag : {MurimSceneTags::RainVfx, MurimSceneTags::SnowVfx})
+	{
+		if (UNiagaraComponent* const Sprites = TW->GetBoundVfxComponent(Tag))
+		{
+			Sprites->SetHiddenInGame(false);
+		}
+	}
+}
+bool AreDiagnosticViewportFlagsAltered(const UGameViewportClient* Viewport)
+{
+	return Viewport && (!Viewport->EngineShowFlags.Fog || !Viewport->EngineShowFlags.Atmosphere ||
+	                    !Viewport->EngineShowFlags.Bloom || !Viewport->EngineShowFlags.DirectionalLights ||
+	                    !Viewport->EngineShowFlags.PointLights || !Viewport->EngineShowFlags.SpotLights ||
+	                    !Viewport->EngineShowFlags.RectLights);
+}
+} // namespace
+
+void UMurimPlaytestHookSubsystem::RestoreDiagnosticOverrides()
+{
+	UGameViewportClient* const Viewport = GEngine ? GEngine->GameViewport : nullptr;
+	if (bDiagnosticLayersAltered || AreDiagnosticViewportFlagsAltered(Viewport))
+	{
+		ShowDiagnosticLayer(TEXT("fog"), true);
+		ShowDiagnosticLayer(TEXT("bloom"), true);
+		ShowDiagnosticLayer(TEXT("sun_and_moon"), true);
+		ShowDiagnosticLayer(TEXT("urban_lights"), true);
+		ShowDiagnosticLayer(TEXT("weather_sprites"), true);
+		ShowDiagnosticLayer(TEXT("force_lamps"), false);
+		ShowDiagnosticLayer(TEXT("lamp_emission"), true);
+		ShowDiagnosticLayer(TEXT("lamp_spill"), true);
+		if (Viewport)
+		{
+			Viewport->EngineShowFlags.SetRectLights(true);
+			Viewport->EngineShowFlags.SetAtmosphere(true);
+		}
+		else
+		{
+			RestoreHeadlessWeatherDiagnostics(ResolveTimeWeather());
+		}
+		bDiagnosticLayersAltered = false;
+	}
+	if (bEngineMessagesAltered)
+	{
+		GAreScreenMessagesEnabled = bSavedEngineMessagesEnabled;
+		bEngineMessagesAltered = false;
+		bSavedEngineMessagesEnabled = true;
+	}
+	FMurimPlaytestStep ClearStep;
+	ClearStep.bFlag = false;
+	if (!ScaleFigureParts.IsEmpty())
+	{
+		PlaceScaleFigure(ClearStep);
+	}
+	if (ShadowStaff.IsValid() || StaffLiftCm != 0)
+	{
+		PlaceShadowStaff(ClearStep);
+		StaffLiftCm = 0;
 	}
 }
 
@@ -2230,78 +2318,146 @@ void UMurimPlaytestHookSubsystem::AdvanceScript(float DeltaTime)
 
 namespace
 {
-#if WITH_EDITOR
-bool IsCrossingsGameWorld(const UWorld* World)
+bool IsCrossingsCityWorld(const UWorld* World)
 {
 	return World && World->IsGameWorld() &&
 	       UWorld::RemovePIEPrefix(World->GetMapName()) == FPaths::GetBaseFilename(MurimAssetPaths::CrossingsMap);
 }
-#endif
 
-bool CollectEditorRenderWaitCounts(const UWorld* World, int32& OutMeshes, int32& OutTextures, int32& OutFields,
-                                   int32& OutCards)
+bool QueryNaniteAsyncBusy(bool bCity)
 {
-	OutMeshes = OutTextures = OutFields = OutCards = 0;
-#if WITH_EDITOR
-	OutTextures = FTextureCompilingManager::Get().GetNumRemainingTextures();
-	const bool bCity = IsCrossingsGameWorld(World);
-	if (bCity)
+	if (!bCity || GUsingNullRHI)
 	{
-		OutMeshes = FStaticMeshCompilingManager::Get().GetNumRemainingMeshes();
-		OutFields = GDistanceFieldAsyncQueue ? GDistanceFieldAsyncQueue->GetNumOutstandingTasks() : 0;
-		OutCards = GCardRepresentationAsyncQueue ? GCardRepresentationAsyncQueue->GetNumOutstandingTasks() : 0;
+		return false;
 	}
-	return bCity;
-#else
-	(void)World;
-	return false;
+	if (GIsThreadedRendering && IsInGameThread())
+	{
+		bool bBusy = false;
+		ENQUEUE_RENDER_COMMAND(MurimQueryNaniteAsyncBusy)
+		([&bBusy](FRHICommandListImmediate&)
+		 {
+			 bBusy = Nanite::GStreamingManager.IsInitialized() && Nanite::GStreamingManager.IsAsyncUpdateInProgress();
+		 });
+		FlushRenderingCommands();
+		return bBusy;
+	}
+	return Nanite::GStreamingManager.IsInitialized() && Nanite::GStreamingManager.IsAsyncUpdateInProgress();
+}
+
+int32 QueryWantingTextures()
+{
+	if (GUsingNullRHI || !GEngine || IStreamingManager::HasShutdown())
+	{
+		return 0;
+	}
+	const FStreamingManagerCollection& Streaming = IStreamingManager::Get();
+	return Streaming.IsTextureStreamingEnabled() ? Streaming.GetTextureStreamingManager().GetNumWantingResources() : 0;
+}
+
+struct FRenderAssetReadiness
+{
+	bool bCity = false;
+	bool bShaders = false;
+	uint32 Pipelines = 0;
+	int32 Meshes = 0;
+	int32 CompilingTextures = 0;
+	int32 Fields = 0;
+	int32 Cards = 0;
+	bool bNaniteBusy = false;
+
+	bool IsBusy() const
+	{
+		return bShaders || Pipelines > 0 || Meshes > 0 || CompilingTextures > 0 || Fields > 0 || Cards > 0 || bNaniteBusy;
+	}
+};
+
+FRenderAssetReadiness QueryRenderAssetReadiness(const UWorld* World)
+{
+	FRenderAssetReadiness State;
+	State.bCity = IsCrossingsCityWorld(World);
+	State.bShaders = GShaderCompilingManager && GShaderCompilingManager->IsCompiling();
+	State.Pipelines = PipelineStateCache::NumActivePrecacheRequests();
+#if WITH_EDITOR
+	State.CompilingTextures = FTextureCompilingManager::Get().GetNumRemainingTextures();
+	if (State.bCity)
+	{
+		State.Meshes = FStaticMeshCompilingManager::Get().GetNumRemainingMeshes();
+		State.Fields = GDistanceFieldAsyncQueue ? GDistanceFieldAsyncQueue->GetNumOutstandingTasks() : 0;
+		State.Cards = GCardRepresentationAsyncQueue ? GCardRepresentationAsyncQueue->GetNumOutstandingTasks() : 0;
+	}
 #endif
+	if (!State.IsBusy())
+	{
+		State.bNaniteBusy = QueryNaniteAsyncBusy(State.bCity);
+	}
+	return State;
+}
+
+bool CanFlushCityTextures(bool bCity, int32 WantingTextures, bool bAlreadyFlushed)
+{
+	return bCity && !GUsingNullRHI && WantingTextures > 0 && !bAlreadyFlushed && !IStreamingManager::HasShutdown();
+}
+
+FString FormatRenderAssetState(const FRenderAssetReadiness& State, int32 WantingTextures)
+{
+	return FString::Printf(TEXT("shaders %d, pipelines %u, meshes %d, texbuild %d, fields %d, cards %d, nanite %d, textures %d"),
+	                       State.bShaders, State.Pipelines, State.Meshes, State.CompilingTextures, State.Fields,
+	                       State.Cards, State.bNaniteBusy, WantingTextures);
 }
 } // namespace
 
 bool UMurimPlaytestHookSubsystem::WaitForRenderAssets()
 {
-	// A loaded roof can cast direct shadows before its distance field blocks the sky, and rebuilt
-	// textures stay black/alpha=0 until FTextureCompilingManager finishes. Wait through all editor builds.
+	// Wait through editor builds (including async texture compiles), Nanite async updates, and a bounded texture flush.
 	constexpr int32 PollFrames = 15;
 	constexpr int32 MaxPolls = 400;
 	constexpr int32 FramesAfterReady = 45;
-	const bool bShaders = GShaderCompilingManager && GShaderCompilingManager->IsCompiling();
-	const uint32 Pipelines = PipelineStateCache::NumActivePrecacheRequests();
-	int32 Meshes = 0, Textures = 0, Fields = 0, Cards = 0;
-	const bool bCity = CollectEditorRenderWaitCounts(GetWorld(), Meshes, Textures, Fields, Cards);
-	const bool bCompiling = bShaders || Pipelines > 0 || Meshes > 0 || Textures > 0 || Fields > 0 || Cards > 0;
+	constexpr int32 PostFlushSettleTicks = 2;
+	if (RenderWaitPostFlushFrames > 0)
+	{
+		--RenderWaitPostFlushFrames;
+		return true;
+	}
+	const FRenderAssetReadiness State = QueryRenderAssetReadiness(GetWorld());
+	const bool bCompiling = State.IsBusy();
 	if (bCompiling && RenderWaitPolls < MaxPolls)
 	{
 		if (RenderWaitPolls % 40 == 0)
 		{
-			UE_LOG(LogMurimGame, Log,
-			       TEXT("Waiting for render data: shaders %d, pipelines %u, meshes %d, textures %d, fields %d, cards %d"),
-			       bShaders, Pipelines, Meshes, Textures, Fields, Cards);
+			UE_LOG(LogMurimGame, Log, TEXT("Waiting for render data: %s"),
+			       *FormatRenderAssetState(State, QueryWantingTextures()));
 		}
 		++RenderWaitPolls;
 		RemainingWaitFrames = PollFrames;
 		return true;
 	}
+	const int32 WantingTextures = QueryWantingTextures();
 	if (bCompiling)
 	{
-		const FString Pending = FString::Printf(
-		    TEXT("At the wait limit: shaders %d, pipelines %u, meshes %d, textures %d, fields %d, cards %d"), bShaders,
-		    Pipelines, Meshes, Textures, Fields, Cards);
-		RecordAssertionResult(TEXT("wait_ready"), false, Pending);
+		RecordAssertionResult(TEXT("wait_ready"), false,
+		                      TEXT("At the wait limit: ") + FormatRenderAssetState(State, WantingTextures));
+	}
+	else if (CanFlushCityTextures(State.bCity, WantingTextures, bRenderWaitTextureFlushed))
+	{
+		bRenderWaitTextureFlushed = true;
+		static_cast<IStreamingManager&>(IStreamingManager::Get()).StreamAllResources(2.0f);
+		RenderWaitPostFlushFrames = PostFlushSettleTicks - 1;
+		return true;
 	}
 	const bool bWaited = RenderWaitPolls > 0;
 	RenderWaitPolls = 0;
 	if (bWaited && !bCompiling)
 	{
-		// Let exposure and lighting history settle, then check for work queued by the completed builds.
 		RemainingWaitFrames = FramesAfterReady;
 		return true;
 	}
-	if (bCity && !bCompiling)
+	bRenderWaitTextureFlushed = false;
+	RenderWaitPostFlushFrames = 0;
+	if (State.bCity && !bCompiling)
 	{
 		UE_LOG(LogMurimGame, Log,
-		       TEXT("Crossings ready: shaders 0, pipelines 0, meshes 0, textures 0, fields 0, cards 0"));
+		       TEXT("Crossings ready: shaders 0, pipelines 0, meshes 0, fields 0, cards 0, nanite 0, textures %d"),
+		       WantingTextures);
 	}
 	return false;
 }
@@ -3536,7 +3692,31 @@ bool UMurimPlaytestHookSubsystem::DispatchArtifactStep(const FMurimPlaytestStep&
 	return false;
 }
 
+namespace
+{
+bool IsPendingScreenshotStillRequested(const FMurimMotionPngQueue* Queue, const FString& PendingPath)
+{
+	if (!FScreenshotRequest::IsScreenshotRequested())
+	{
+		return false;
+	}
+	return !Queue || FScreenshotRequest::GetFilename().Equals(PendingPath, ESearchCase::CaseSensitive);
+}
+
+FString ResolveScreenshotTargetName(const FString& PendingPath)
+{
+	return PendingPath.IsEmpty() ? TEXT("capture_screenshot") : FPaths::GetCleanFilename(PendingPath);
+}
+} // namespace
+
 bool UMurimPlaytestHookSubsystem::UpdateScreenshotWait()
+{
+	const bool bHasViewport =
+	    (GEngine != nullptr && GEngine->GameViewport != nullptr && GEngine->GameViewport->Viewport != nullptr);
+	return UpdateScreenshotWaitInternal(bHasViewport);
+}
+
+bool UMurimPlaytestHookSubsystem::UpdateScreenshotWaitInternal(bool bHasViewport)
 {
 	if (!bWaitingForScreenshot)
 	{
@@ -3546,13 +3726,10 @@ bool UMurimPlaytestHookSubsystem::UpdateScreenshotWait()
 	{
 		--ScreenshotTimeoutFrames;
 	}
-	const bool bHasViewport =
-	    (GEngine != nullptr && GEngine->GameViewport != nullptr && GEngine->GameViewport->Viewport != nullptr);
 	auto* Queue = GetExtraState(this).MotionPng.Get();
-	const bool bStillRequested =
-	    FScreenshotRequest::IsScreenshotRequested() &&
-	    (!Queue || FScreenshotRequest::GetFilename().Equals(PendingScreenshotPath, ESearchCase::CaseSensitive));
-	if (Queue && Queue->HasRequest() && !bScreenshotCallbackCompleted)
+	const bool bStillRequested = IsPendingScreenshotStillRequested(Queue, PendingScreenshotPath);
+	const bool bMotionRejected = Queue && Queue->HasRequest() && !bScreenshotCallbackCompleted;
+	if (bMotionRejected)
 	{
 		// The native callback must have happened during the requesting frame's viewport draw.
 		Queue->RejectViewport();
@@ -3560,6 +3737,11 @@ bool UMurimPlaytestHookSubsystem::UpdateScreenshotWait()
 	else if (bHasViewport && (bStillRequested || !bScreenshotCallbackCompleted) && ScreenshotTimeoutFrames > 0)
 	{
 		return true;
+	}
+	else if (bHasViewport && !bScreenshotCallbackCompleted && ScreenshotTimeoutFrames <= 0)
+	{
+		RecordAssertionResult(ResolveScreenshotTargetName(PendingScreenshotPath), false,
+		                      TEXT("screenshot callback timed out"));
 	}
 	bWaitingForScreenshot = false;
 	UnbindScreenshotDelegate();
@@ -3606,12 +3788,22 @@ bool UMurimPlaytestHookSubsystem::RequestPlaytestScreenshot(const FString& OutPa
 	return true;
 }
 
+namespace
+{
+bool IsValidScreenshotBitmap(int32 Width, int32 Height, const TArray<FColor>& Bitmap)
+{
+	return Width > 0 && Height > 0 && Bitmap.Num() > 0 &&
+	       static_cast<int64>(Bitmap.Num()) == static_cast<int64>(Width) * static_cast<int64>(Height);
+}
+} // namespace
+
 void UMurimPlaytestHookSubsystem::HandleMotionScreenshot(int32 Width, int32 Height, const TArray<FColor>& Pixels,
                                                          bool bWriteSidecar)
 {
 	auto& Queue = *GetExtraState(this).MotionPng;
-	if (!bContinuousRecordingActive || !bWriteSidecar || Width != ExpectedCaptureWidth ||
-	    Height != ExpectedCaptureHeight || !FScreenshotRequest::IsScreenshotRequested() ||
+	if (!bContinuousRecordingActive || !bWriteSidecar || !IsValidScreenshotBitmap(Width, Height, Pixels) ||
+	    Width != ExpectedCaptureWidth || Height != ExpectedCaptureHeight ||
+	    !FScreenshotRequest::IsScreenshotRequested() ||
 	    !Queue.MatchesRequest(ContinuousRecordFrameIndex - 1, GFrameCounter, PendingScreenshotPath,
 	                          FScreenshotRequest::GetFilename()))
 	{
@@ -3647,7 +3839,18 @@ void UMurimPlaytestHookSubsystem::HandleScreenshotCaptured(int32 InWidth, int32 
 		ResetParityMeta();
 		return;
 	}
-	if (InWidth <= 0 || InHeight <= 0 || InBitmap.Num() == 0 || PendingScreenshotPath.IsEmpty())
+	if (!IsValidScreenshotBitmap(InWidth, InHeight, InBitmap))
+	{
+		if (!PendingScreenshotPath.IsEmpty())
+		{
+			const TCHAR* Detail =
+			    InBitmap.Num() == 0 ? TEXT("empty screenshot bitmap") : TEXT("invalid screenshot bitmap dimensions");
+			RecordAssertionResult(FPaths::GetCleanFilename(PendingScreenshotPath), false, Detail);
+		}
+		ResetParityMeta();
+		return;
+	}
+	if (PendingScreenshotPath.IsEmpty())
 	{
 		ResetParityMeta();
 		return;
@@ -3671,6 +3874,13 @@ void UMurimPlaytestHookSubsystem::HandleScreenshotCaptured(int32 InWidth, int32 
 		return;
 	}
 
+	SaveCapturedScreenshotPng(InWidth, InHeight, InBitmap, bWriteSidecar);
+	ResetParityMeta();
+}
+
+void UMurimPlaytestHookSubsystem::SaveCapturedScreenshotPng(int32 InWidth, int32 InHeight,
+                                                            const TArray<FColor>& InBitmap, bool bWriteSidecar)
+{
 	WorkingBitmap = InBitmap;
 	for (FColor& Pixel : WorkingBitmap)
 	{
@@ -3679,15 +3889,15 @@ void UMurimPlaytestHookSubsystem::HandleScreenshotCaptured(int32 InWidth, int32 
 
 	WorkingPngBytes.Reset();
 	FImageUtils::PNGCompressImageArray(InWidth, InHeight, WorkingBitmap, WorkingPngBytes);
-	if (WorkingPngBytes.Num() > 0 && FFileHelper::SaveArrayToFile(WorkingPngBytes, *PendingScreenshotPath))
+	if (WorkingPngBytes.Num() == 0 || !FFileHelper::SaveArrayToFile(WorkingPngBytes, *PendingScreenshotPath))
 	{
-		if (bWriteSidecar && !WriteCaptureMetaSidecar(PendingScreenshotPath, InWidth, InHeight, false))
-		{
-			RecordAssertionResult(FPaths::GetCleanFilename(PendingScreenshotPath), false,
-			                      TEXT("capture metadata write failed"));
-		}
+		RecordAssertionResult(FPaths::GetCleanFilename(PendingScreenshotPath), false, TEXT("PNG save failed"));
 	}
-	ResetParityMeta();
+	else if (bWriteSidecar && !WriteCaptureMetaSidecar(PendingScreenshotPath, InWidth, InHeight, false))
+	{
+		RecordAssertionResult(FPaths::GetCleanFilename(PendingScreenshotPath), false,
+		                      TEXT("capture metadata write failed"));
+	}
 }
 
 void UMurimPlaytestHookSubsystem::UnbindScreenshotDelegate()
@@ -3801,9 +4011,19 @@ void UMurimPlaytestHookSubsystem::FinalizeScriptRun(bool bAllPassed)
 	}
 	if (!bBatchModeActive)
 	{
+		if (!GIsAutomationTesting)
+		{
+			RestoreDiagnosticOverrides();
+		}
 		UnregisterRtTracker(this);
 		return;
 	}
+	FinishBatchOrAdvance(bAllPassed);
+}
+
+void UMurimPlaytestHookSubsystem::FinishBatchOrAdvance(bool bAllPassed)
+{
+	++CompletedBatchScripts;
 	bAllBatchScriptsPassed = bAllBatchScriptsPassed && bAllPassed;
 	if (HasNextBatchScript())
 	{
@@ -3812,6 +4032,12 @@ void UMurimPlaytestHookSubsystem::FinalizeScriptRun(bool bAllPassed)
 		{
 			return;
 		}
+	}
+	RestoreDiagnosticOverrides();
+	if (!HasNextBatchScript() && bDevLogEnabled)
+	{
+		UE_LOG(LogMurimGame, Display, TEXT("Playtest batch finished: %s (%d/%d)"),
+		       bAllBatchScriptsPassed ? TEXT("PASS") : TEXT("FAIL"), CompletedBatchScripts, BatchScriptQueue.Num());
 	}
 	bBatchModeActive = false;
 	if (AMurimGameMode* GM = ResolveGameMode())
@@ -4490,13 +4716,15 @@ void CompositeVisibleUiWidgets(UWorld* World, UTextureRenderTarget2D* UiRT, int3
 	{
 		return;
 	}
-	UUserWidget* OrderedWidgets[] = {
-	    UI->GetTitleScreenWidget(),   UI->GetHudBarWidget(),    UI->GetCompassWidget(),
-	    UI->GetReticlePromptWidget(), UI->GetPauseMenuWidget(), UI->GetPassTimeModalWidget(),
-	    UI->GetSettingsModalWidget(),
+	const UMurimUISubsystem* ConstUI = UI;
+	const UUserWidget* OrderedWidgets[] = {
+	    ConstUI->GetTitleScreenWidget(),   ConstUI->GetHudBarWidget(),    ConstUI->GetCompassWidget(),
+	    ConstUI->GetReticlePromptWidget(), ConstUI->GetPauseMenuWidget(), ConstUI->GetPassTimeModalWidget(),
+	    ConstUI->GetSettingsModalWidget(),
 	};
-	for (UUserWidget* Widget : OrderedWidgets)
+	for (const UUserWidget* ConstWidget : OrderedWidgets)
 	{
+		UUserWidget* Widget = const_cast<UUserWidget*>(ConstWidget);
 		if (!Widget || Widget->GetVisibility() == ESlateVisibility::Collapsed ||
 		    Widget->GetVisibility() == ESlateVisibility::Hidden)
 		{
@@ -4640,8 +4868,35 @@ void AppendInspectionActorPose(FJsonObject& Root, const AMurimGhostCamera* Ghost
 	Root.SetField(TEXT("shoulderDistanceCm"), MakeShared<FJsonValueNull>());
 }
 
+const TCHAR* HeroGaitToString(EMurimHeroGait Gait)
+{
+	static constexpr const TCHAR* Names[] = {TEXT("Idle"), TEXT("Walk"), TEXT("Jog"), TEXT("Sprint")};
+	const uint8 Index = static_cast<uint8>(Gait);
+	return Index < UE_ARRAY_COUNT(Names) ? Names[Index] : TEXT("Idle");
+}
+
+const TCHAR* HeroPhaseToString(EMurimHeroPhase Phase)
+{
+	static constexpr const TCHAR* Names[] = {TEXT("Idle"),  TEXT("Start"), TEXT("Steady"), TEXT("Stop"),
+	                                         TEXT("Pivot"), TEXT("Rise"),  TEXT("Fall"),   TEXT("Land")};
+	const uint8 Index = static_cast<uint8>(Phase);
+	return Index < UE_ARRAY_COUNT(Names) ? Names[Index] : TEXT("Idle");
+}
+
+void AppendSessionAndStreamingMeta(FJsonObject& Root, const AMurimGameMode* GM, const UWorld* World)
+{
+	if (GM)
+	{
+		Root.SetStringField(TEXT("sessionState"), MurimPlaytestTelemetry::SessionStateToString(GM->GetSessionState()));
+		Root.SetStringField(TEXT("playMode"), MurimPlaytestTelemetry::PlayModeToString(GM->GetPlayMode()));
+		Root.SetBoolField(TEXT("hudHidden"), GM->IsHudHidden());
+	}
+	Root.SetBoolField(TEXT("naniteAsyncBusy"), QueryNaniteAsyncBusy(IsCrossingsCityWorld(World)));
+	Root.SetNumberField(TEXT("wantingTextures"), QueryWantingTextures());
+}
+
 // Where the body stands and how it moves, so that a scripted walk can prove that the hero walked.
-void AppendHeroPose(FJsonObject& Root, const AMurimHeroCharacter& Hero)
+void AppendHeroPose(FJsonObject& Root, const AMurimHeroCharacter& Hero, const FPlaytestExtraState& Extra)
 {
 	const FVector Feet = Hero.GetFeetCm();
 	const FMurimHeroMotion& Motion = Hero.GetMotion();
@@ -4655,19 +4910,40 @@ void AppendHeroPose(FJsonObject& Root, const AMurimHeroCharacter& Hero)
 	Actor->SetBoolField(TEXT("grounded"), Motion.bGrounded);
 	Actor->SetBoolField(TEXT("hasBody"), Hero.GetMesh() && Hero.GetMesh()->GetSkeletalMeshAsset());
 	Actor->SetNumberField(TEXT("rescues"), Hero.GetRescueCount());
+	Actor->SetStringField(TEXT("gait"), HeroGaitToString(Motion.Gait));
+	Actor->SetStringField(TEXT("phase"), HeroPhaseToString(Motion.Phase));
+	Actor->SetBoolField(TEXT("onStairs"), Motion.bStairs);
+	Actor->SetBoolField(TEXT("walkToggled"), Motion.bWalkToggled);
+	Actor->SetNumberField(TEXT("stuckEvents"), Extra.HeroWatchdog.StuckEventCount);
+	Actor->SetNumberField(TEXT("totalTravelCm"), Extra.HeroWatchdog.TotalTravelCm);
+	const AMurimDoorActor* TargetDoor = Hero.GetTargetDoorActor();
+	Actor->SetStringField(TEXT("doorTargetId"), TargetDoor ? TargetDoor->GetDoorId() : FString());
+	if (const UMurimHeroCameraComponent* HeroCam = Hero.GetHeroCamera())
+	{
+		const FMurimHeroCameraPose& CamPose = HeroCam->GetPose();
+		Actor->SetNumberField(TEXT("shoulderSideOffsetCm"), CamPose.SideOffsetCm);
+		Actor->SetNumberField(TEXT("cameraWantedDistanceCm"), CamPose.WantedDistanceCm);
+		Actor->SetBoolField(TEXT("cameraPulledIn"), CamPose.bPulledIn);
+		Actor->SetNumberField(TEXT("heroOpacity"), CamPose.HeroOpacity);
+		Actor->SetBoolField(TEXT("leftShoulder"), CamPose.SideOffsetCm < 0.0);
+		Root.SetNumberField(TEXT("shoulderDistanceCm"), CamPose.DistanceCm);
+	}
+	else
+	{
+		Root.SetField(TEXT("shoulderDistanceCm"), MakeShared<FJsonValueNull>());
+	}
 	Root.SetObjectField(TEXT("actorPose"), Actor);
-	Root.SetNumberField(TEXT("shoulderDistanceCm"), Hero.GetHeroCamera()->GetPose().DistanceCm);
 }
 
 void AppendViewerPose(FJsonObject& Root, const AMurimGameMode* Mode, const AMurimGhostCamera* Ghost,
-                      const AMurimPlayerController* PC)
+                      const AMurimPlayerController* PC, const FPlaytestExtraState& Extra)
 {
 	const AMurimHeroCharacter* const Hero = Mode && Mode->IsHeroActive() ? Mode->GetHero() : nullptr;
 	// The parked free camera says nothing about a picture taken over the hero's shoulder.
 	Root.SetObjectField(TEXT("cameraPose"), BuildMetaCameraPoseObject(Hero ? nullptr : Ghost, PC));
 	if (Hero)
 	{
-		AppendHeroPose(Root, *Hero);
+		AppendHeroPose(Root, *Hero, Extra);
 	}
 	else
 	{
@@ -4707,6 +4983,10 @@ void AppendExposure(FJsonObject& Root, const FSceneView& View)
 	const float Exposure = View.GetLastEyeAdaptationExposure();
 	if (!FMath::IsFinite(Exposure) || Exposure <= 0.0f)
 	{
+		if (View.State && !GUsingNullRHI)
+		{
+			Root.SetField(TEXT("ev100"), MakeShared<FJsonValueNull>());
+		}
 		return;
 	}
 	Adaptation->SetNumberField(TEXT("exposure"), Exposure);
@@ -5194,6 +5474,52 @@ bool UMurimPlaytestHookSubsystem::WriteCaptureMetaSidecar(const FString& PngPath
 	       FFileHelper::SaveStringToFile(MetaJson, *MetaPath, FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
 }
 
+void UMurimPlaytestHookSubsystem::AppendCaptureOverridesAndExtras(FJsonObject& Root, const FString& CleanPngName,
+                                                                  int32 ExpectedW, int32 ExpectedH,
+                                                                  bool bOffscreenUiOnly) const
+{
+	FPlaytestExtraState& Extra = GetExtraState(this);
+	const bool bSceneCapture = bOffscreenSceneFallbackForCapture || Extra.bCurrentCaptureIsOffscreenUi;
+	if (!Extra.ActiveParityBoard.IsEmpty())
+	{
+		Root.SetStringField(TEXT("parityBoard"), Extra.ActiveParityBoard);
+		if (!Extra.ActiveParityBoardFile.IsEmpty())
+		{
+			Root.SetStringField(TEXT("boardFile"), Extra.ActiveParityBoardFile);
+		}
+	}
+	const TSharedRef<FJsonObject> Overrides = MakeShared<FJsonObject>();
+	Overrides->SetBoolField(TEXT("engineMessages"), GAreScreenMessagesEnabled);
+	Overrides->SetBoolField(TEXT("scaleFigure"), !ScaleFigureParts.IsEmpty());
+	if (const AActor* Staff = ShadowStaff.Get())
+	{
+		Overrides->SetNumberField(TEXT("staffLiftCm"), StaffLiftCm);
+		Overrides->SetNumberField(TEXT("staffBaseZCm"), Staff->GetActorLocation().Z);
+	}
+	Overrides->SetBoolField(TEXT("forcedWeather"), Extra.bHasLockedForcedWeather);
+	Overrides->SetBoolField(TEXT("precipitationSettled"), Extra.bPrecipitationSettledForPose);
+	Root.SetObjectField(TEXT("overrides"), Overrides);
+	AppendMaterialAuditFields(Root);
+	AppendOpenDoors(Root, GetWorld());
+	if (const UMurimTimeWeatherSubsystem* const TW = ResolveTimeWeather())
+	{
+		AppendEnvironmentReadings(Root, *Overrides, Extra, *TW);
+		AppendSunReadings(Root, Extra, GetWorld());
+	}
+	if (!bOffscreenUiOnly && !bSceneCapture)
+	{
+		AppendViewportReadings(Root, *Overrides, GetGameInstance(), GetWorld());
+	}
+	if (CleanPngName.StartsWith(TEXT("_PT-13-st-")))
+	{
+		if (TSharedPtr<FJsonObject> BoundsObj = BuildPt13WidgetBoundsObject(
+		        GetWorld(), Extra, CleanPngName, ExpectedW, ExpectedH, bOffscreenUiOnly || bSceneCapture))
+		{
+			Root.SetObjectField(TEXT("widgetBounds"), BoundsObj);
+		}
+	}
+}
+
 bool UMurimPlaytestHookSubsystem::BuildCaptureMetaJson(const FString& PngPath, int32 ExpectedW, int32 ExpectedH,
                                                        bool bOffscreenUiOnly, FString& MetaJson) const
 {
@@ -5219,12 +5545,15 @@ bool UMurimPlaytestHookSubsystem::BuildCaptureMetaJson(const FString& PngPath, i
 		// Decimal text preserves all 64 bits through JSON readers using floating point.
 		Root->SetStringField(TEXT("seed"), LexToString(ForcedSeed));
 	}
+	const FString CleanPngName = FPaths::GetCleanFilename(PngPath);
 	Root->SetStringField(TEXT("checkId"), ScriptCheckId.IsEmpty() ? TEXT("PT") : ScriptCheckId);
-	Root->SetStringField(TEXT("filename"), FPaths::GetCleanFilename(PngPath));
+	Root->SetStringField(TEXT("filename"), CleanPngName);
 	AppendCaptureDimensions(*Root, ExpectedW, ExpectedH, bOffscreenUiOnly || bSceneCapture);
+	AMurimGameMode* const GM = ResolveGameMode();
 	AMurimGhostCamera* const Ghost = ResolveGhostCamera();
 	AMurimPlayerController* const PC = ResolvePlayerController();
-	AppendViewerPose(*Root, ResolveGameMode(), Ghost, PC);
+	AppendViewerPose(*Root, GM, Ghost, PC, Extra);
+	AppendSessionAndStreamingMeta(*Root, GM, GetWorld());
 
 	const FMurimLensProbeResult LensProbe = MeasureCaptureLensOcclusion(GetWorld(), Ghost, PC);
 	Root->SetBoolField(TEXT("lensBlocked"), LensProbe.bLensBlocked);
@@ -5232,51 +5561,10 @@ bool UMurimPlaytestHookSubsystem::BuildCaptureMetaJson(const FString& PngPath, i
 
 	TSharedRef<FJsonObject> ClockObj = MakeShared<FJsonObject>();
 	TSharedRef<FJsonObject> WeatherObj = MakeShared<FJsonObject>();
-	const UMurimTimeWeatherSubsystem* const TW = ResolveTimeWeather();
-	BuildMetaClockAndWeatherObjects(TW, ClockObj, WeatherObj);
+	BuildMetaClockAndWeatherObjects(ResolveTimeWeather(), ClockObj, WeatherObj);
 	Root->SetObjectField(TEXT("clock"), ClockObj);
 	Root->SetObjectField(TEXT("weather"), WeatherObj);
-
-	const FString CleanPngName = FPaths::GetCleanFilename(PngPath);
-	if (!Extra.ActiveParityBoard.IsEmpty())
-	{
-		Root->SetStringField(TEXT("parityBoard"), Extra.ActiveParityBoard);
-		if (!Extra.ActiveParityBoardFile.IsEmpty())
-		{
-			Root->SetStringField(TEXT("boardFile"), Extra.ActiveParityBoardFile);
-		}
-	}
-	const TSharedRef<FJsonObject> Overrides = MakeShared<FJsonObject>();
-	Overrides->SetBoolField(TEXT("engineMessages"), GAreScreenMessagesEnabled);
-	Overrides->SetBoolField(TEXT("scaleFigure"), !ScaleFigureParts.IsEmpty());
-	if (const AActor* Staff = ShadowStaff.Get())
-	{
-		Overrides->SetNumberField(TEXT("staffLiftCm"), StaffLiftCm);
-		Overrides->SetNumberField(TEXT("staffBaseZCm"), Staff->GetActorLocation().Z);
-	}
-	Overrides->SetBoolField(TEXT("forcedWeather"), Extra.bHasLockedForcedWeather);
-	Overrides->SetBoolField(TEXT("precipitationSettled"), Extra.bPrecipitationSettledForPose);
-	Root->SetObjectField(TEXT("overrides"), Overrides);
-	AppendMaterialAuditFields(*Root);
-	AppendOpenDoors(*Root, GetWorld());
-	if (TW)
-	{
-		AppendEnvironmentReadings(*Root, *Overrides, Extra, *TW);
-		AppendSunReadings(*Root, Extra, GetWorld());
-	}
-	if (!bOffscreenUiOnly && !bSceneCapture)
-	{
-		AppendViewportReadings(*Root, *Overrides, GetGameInstance(), GetWorld());
-	}
-	if (CleanPngName.StartsWith(TEXT("_PT-13-st-")))
-	{
-		if (TSharedPtr<FJsonObject> BoundsObj = BuildPt13WidgetBoundsObject(
-		        GetWorld(), Extra, CleanPngName, ExpectedW, ExpectedH,
-		        bOffscreenUiOnly || Extra.bCurrentCaptureIsOffscreenUi || bOffscreenSceneFallbackForCapture))
-		{
-			Root->SetObjectField(TEXT("widgetBounds"), BoundsObj);
-		}
-	}
+	AppendCaptureOverridesAndExtras(*Root, CleanPngName, ExpectedW, ExpectedH, bOffscreenUiOnly);
 
 	const TSharedRef<TJsonWriter<>> Writer = TJsonWriterFactory<>::Create(&MetaJson);
 	return FJsonSerializer::Serialize(Root, Writer);
@@ -5425,6 +5713,54 @@ bool UMurimPlaytestHookSubsystem::HandleExecConsoleStep(const FMurimPlaytestStep
 	return true;
 }
 
+namespace
+{
+bool IsValidMeasureAirBasename(const FString& OutputName)
+{
+	FString Stem = OutputName;
+	return Stem.RemoveFromEnd(TEXT(".json"), ESearchCase::CaseSensitive) && !Stem.IsEmpty() &&
+	       FPaths::ValidatePath(Stem) &&
+	       Algo::AllOf(Stem, [](TCHAR C) { return FChar::IsAlnum(C) || C == TEXT('_') || C == TEXT('-'); });
+}
+} // namespace
+
+bool UMurimPlaytestHookSubsystem::HandleMeasureAirStep(const FMurimPlaytestStep& Step)
+{
+	UWorld* const World = GetWorld();
+	const auto* TW = ResolveTimeWeather();
+	const bool bSettledCity = TW && TW->IsShuangjinCityWorld() && TW->IsPaused() && !TW->GetWeatherModel().IsBlending();
+	if (!World || !bHasForcedSeed || !bSettledCity || !IsValidMeasureAirBasename(Step.OutputName))
+	{
+		RecordAssertionResult(Step.Op, false, TEXT("requires a JSON basename, seed and paused, settled Shuangjin"));
+		return true;
+	}
+	auto Root = MakeShared<FJsonObject>();
+	Root->SetNumberField(TEXT("schemaVersion"), 1);
+	Root->SetStringField(TEXT("runId"), PlaytestRunId);
+	Root->SetStringField(TEXT("checkId"), ScriptCheckId.IsEmpty() ? TEXT("PT") : ScriptCheckId);
+	Root->SetNumberField(TEXT("frameId"), static_cast<double>(GFrameCounter));
+	Root->SetStringField(TEXT("seed"), LexToString(ForcedSeed));
+	const int32 Level = EffectiveGraphicsLevel(UMurimUserSettings::Get());
+	Root->SetStringField(TEXT("effectivePreset"), EffectiveGraphicsPresetName(Level));
+	Root->SetNumberField(TEXT("scalabilityLevel"), Level);
+	auto Clock = MakeShared<FJsonObject>();
+	auto Weather = MakeShared<FJsonObject>();
+	BuildMetaClockAndWeatherObjects(TW, Clock, Weather);
+	Root->SetObjectField(TEXT("clock"), Clock);
+	Root->SetObjectField(TEXT("weather"), Weather);
+	FString Detail;
+	if (!MurimAtmosphereProbe::Measure(*World, *Root, Detail))
+	{
+		RecordAssertionResult(Step.Op, false, Detail);
+		return true;
+	}
+	FString Json;
+	const bool bSaved = FJsonSerializer::Serialize(Root, TJsonWriterFactory<>::Create(&Json)) &&
+	                    WriteSanitizedJsonArtifact(Step.OutputName, Json);
+	RecordAssertionResult(Step.Op, bSaved, bSaved ? TEXT("ok") : TEXT("failed to write air measurements"));
+	return true;
+}
+
 bool UMurimPlaytestHookSubsystem::DispatchDiagnosticStep(const FMurimPlaytestStep& Step)
 {
 	UWorld* const World = GetWorld();
@@ -5434,47 +5770,15 @@ bool UMurimPlaytestHookSubsystem::DispatchDiagnosticStep(const FMurimPlaytestSte
 	}
 	if (Step.Op == TEXT("measure_air"))
 	{
-		const auto* TW = ResolveTimeWeather();
-		FString Stem = Step.OutputName;
-		const bool bSafe =
-		    Stem.RemoveFromEnd(TEXT(".json"), ESearchCase::CaseSensitive) && !Stem.IsEmpty() &&
-		    FPaths::ValidatePath(Stem) &&
-		    Algo::AllOf(Stem, [](TCHAR C) { return FChar::IsAlnum(C) || C == TEXT('_') || C == TEXT('-'); });
-		if (!bSafe || !bHasForcedSeed || !TW || !TW->IsShuangjinCityWorld() || !TW->IsPaused() ||
-		    TW->GetWeatherModel().IsBlending())
-		{
-			RecordAssertionResult(Step.Op, false, TEXT("requires a JSON basename, seed and paused, settled Shuangjin"));
-			return true;
-		}
-		auto Root = MakeShared<FJsonObject>();
-		Root->SetNumberField(TEXT("schemaVersion"), 1);
-		Root->SetStringField(TEXT("runId"), PlaytestRunId);
-		Root->SetStringField(TEXT("checkId"), ScriptCheckId.IsEmpty() ? TEXT("PT") : ScriptCheckId);
-		Root->SetNumberField(TEXT("frameId"), static_cast<double>(GFrameCounter));
-		Root->SetStringField(TEXT("seed"), LexToString(ForcedSeed));
-		const int32 Level = EffectiveGraphicsLevel(UMurimUserSettings::Get());
-		Root->SetStringField(TEXT("effectivePreset"), EffectiveGraphicsPresetName(Level));
-		Root->SetNumberField(TEXT("scalabilityLevel"), Level);
-		auto Clock = MakeShared<FJsonObject>();
-		auto Weather = MakeShared<FJsonObject>();
-		BuildMetaClockAndWeatherObjects(TW, Clock, Weather);
-		Root->SetObjectField(TEXT("clock"), Clock);
-		Root->SetObjectField(TEXT("weather"), Weather);
-		FString Detail;
-		if (!MurimAtmosphereProbe::Measure(*World, *Root, Detail))
-		{
-			RecordAssertionResult(Step.Op, false, Detail);
-			return true;
-		}
-		FString Json;
-		const bool bSaved = FJsonSerializer::Serialize(Root, TJsonWriterFactory<>::Create(&Json)) &&
-		                    WriteSanitizedJsonArtifact(Step.OutputName, Json);
-		RecordAssertionResult(Step.Op, bSaved, bSaved ? TEXT("ok") : TEXT("failed to write air measurements"));
-		return true;
+		return HandleMeasureAirStep(Step);
 	}
 	if (Step.Op == TEXT("show_layer"))
 	{
 		const bool bKnown = ShowDiagnosticLayer(Step.Target, Step.bFlag);
+		if (bKnown)
+		{
+			bDiagnosticLayersAltered = true;
+		}
 		RecordAssertionResult(TEXT("show_layer ") + Step.Target, bKnown,
 		                      bKnown ? TEXT("ok") : TEXT("unknown or missing layer"));
 		FramesSinceVisualOverride = 0;
@@ -5540,6 +5844,53 @@ bool UMurimPlaytestHookSubsystem::PlaceShadowStaff(const FMurimPlaytestStep& Ste
 	return true;
 }
 
+namespace
+{
+bool ApplyLampDiagnosticLayer(UMurimTimeWeatherSubsystem* Weather, const FString& Layer, bool bShow)
+{
+	if (!Weather)
+	{
+		return false;
+	}
+	// One cause at a time. Reset to the schedule on restoration, including after a time change.
+	TOptional<float> Emission, Spill;
+	if (Layer == TEXT("force_lamps") && bShow)
+	{
+		Emission = 1.0f;
+		Spill = 1.0f;
+	}
+	else if (Layer == TEXT("lamp_emission") && !bShow)
+	{
+		Emission = 0.0f;
+	}
+	else if (Layer == TEXT("lamp_spill") && !bShow)
+	{
+		Spill = 0.0f;
+	}
+	Weather->SetLampTestWeights(Emission, Spill);
+	return true;
+}
+
+bool ApplyWeatherSpritesLayer(const UMurimTimeWeatherSubsystem* Weather, bool bShow)
+{
+	// Wetness, puddles and light stay as they are. Without a sprite system there is nothing to hide.
+	bool bFound = false;
+	if (!Weather)
+	{
+		return false;
+	}
+	for (const FName& Tag : {MurimSceneTags::RainVfx, MurimSceneTags::SnowVfx})
+	{
+		if (UNiagaraComponent* const Sprites = Weather->GetBoundVfxComponent(Tag))
+		{
+			Sprites->SetHiddenInGame(!bShow);
+			bFound = true;
+		}
+	}
+	return bFound;
+}
+} // namespace
+
 bool UMurimPlaytestHookSubsystem::ShowDiagnosticLayer(const FString& Layer, bool bShow)
 {
 	// A closed list. Scripts name a layer of the picture and never carry engine commands.
@@ -5571,50 +5922,21 @@ bool UMurimPlaytestHookSubsystem::ShowDiagnosticLayer(const FString& Layer, bool
 	}
 	if (Layer == TEXT("lamp_emission") || Layer == TEXT("lamp_spill") || Layer == TEXT("force_lamps"))
 	{
-		UMurimTimeWeatherSubsystem* Weather = ResolveTimeWeather();
-		if (!Weather)
-		{
-			return false;
-		}
-		// One cause at a time. Reset to the schedule on restoration, including after a time change.
-		TOptional<float> Emission, Spill;
-		if (Layer == TEXT("force_lamps") && bShow)
-		{
-			Emission = 1.0f;
-			Spill = 1.0f;
-		}
-		else if (Layer == TEXT("lamp_emission") && !bShow)
-		{
-			Emission = 0.0f;
-		}
-		else if (Layer == TEXT("lamp_spill") && !bShow)
-		{
-			Spill = 0.0f;
-		}
-		Weather->SetLampTestWeights(Emission, Spill);
-		return true;
+		return ApplyLampDiagnosticLayer(ResolveTimeWeather(), Layer, bShow);
 	}
 	if (Layer == TEXT("engine_messages"))
 	{
+		if (!bEngineMessagesAltered)
+		{
+			bSavedEngineMessagesEnabled = GAreScreenMessagesEnabled;
+			bEngineMessagesAltered = true;
+		}
 		GAreScreenMessagesEnabled = bShow;
 		return true;
 	}
 	if (Layer == TEXT("weather_sprites"))
 	{
-		// Wetness, puddles and light stay as they are. Without a sprite system there is nothing to hide.
-		bool bFound = false;
-		if (const UMurimTimeWeatherSubsystem* const Weather = ResolveTimeWeather())
-		{
-			for (const FName& Tag : {MurimSceneTags::RainVfx, MurimSceneTags::SnowVfx})
-			{
-				if (UNiagaraComponent* const Sprites = Weather->GetBoundVfxComponent(Tag))
-				{
-					Sprites->SetHiddenInGame(!bShow);
-					bFound = true;
-				}
-			}
-		}
-		return bFound;
+		return ApplyWeatherSpritesLayer(ResolveTimeWeather(), bShow);
 	}
 	return false;
 }
@@ -6254,6 +6576,52 @@ bool UMurimPlaytestHookSubsystem::WriteCaptureMetaSidecarForTest(const FString& 
 UMurimPlaytestHookSubsystem::FMurimPerfSummary UMurimPlaytestHookSubsystem::BuildPerfSummaryForTest() const
 {
 	return BuildPerfSummary();
+}
+
+void UMurimPlaytestHookSubsystem::TriggerScreenshotCallbackForTest(const FString& OutPath, FIntPoint Size,
+                                                                   const TArray<FColor>& InBitmap, bool bWriteSidecar)
+{
+	const int32 PrevW = ExpectedCaptureWidth;
+	const int32 PrevH = ExpectedCaptureHeight;
+	if (Size.X > 0 && Size.Y > 0)
+	{
+		ExpectedCaptureWidth = Size.X;
+		ExpectedCaptureHeight = Size.Y;
+	}
+	PendingScreenshotPath = OutPath;
+	bPendingScreenshotWriteSidecar = bWriteSidecar;
+	HandleScreenshotCaptured(Size.X, Size.Y, InBitmap);
+	ExpectedCaptureWidth = PrevW;
+	ExpectedCaptureHeight = PrevH;
+}
+
+bool UMurimPlaytestHookSubsystem::SimulateScreenshotTimeoutForTest(const FString& OutPath, int32 TimeoutFrames,
+                                                                   bool bHasViewport)
+{
+	bWaitingForScreenshot = true;
+	bScreenshotCallbackCompleted = false;
+	PendingScreenshotPath = OutPath;
+	ScreenshotTimeoutFrames = TimeoutFrames;
+	return UpdateScreenshotWaitInternal(bHasViewport);
+}
+
+void UMurimPlaytestHookSubsystem::SeedDirtyCaptureWaitStateForTest()
+{
+	bOffscreenSceneFallbackForCapture = true;
+	ResolutionSettleWaitFrames = 7;
+	ConsecutiveSettledFrames = 3;
+	LastObservedViewportSize = FIntPoint(1280, 720);
+	LastObservedBackbufferSize = FIntPoint(1280, 720);
+	RenderWaitPolls = 12;
+	RenderWaitPostFlushFrames = 2;
+	bRenderWaitTextureFlushed = true;
+}
+
+bool UMurimPlaytestHookSubsystem::IsCaptureWaitStateCleanForTest() const
+{
+	return !bOffscreenSceneFallbackForCapture && ResolutionSettleWaitFrames == 0 && ConsecutiveSettledFrames == 0 &&
+	       LastObservedViewportSize == FIntPoint::ZeroValue && LastObservedBackbufferSize == FIntPoint::ZeroValue &&
+	       RenderWaitPolls == 0 && RenderWaitPostFlushFrames == 0 && !bRenderWaitTextureFlushed;
 }
 #endif
 #endif
