@@ -20,7 +20,7 @@ A pure model in `MurimCore` holds the rules and the state of all three paths. `M
 
 | Part | Where | Does |
 |---|---|---|
-| Shared types | `MurimCore/Public/MurimCultivationTypes.h` | Paths, stages, ranks, costs, activities, config, saved state and the owner's realm names |
+| Shared types | `MurimCore/Public/MurimCultivationTypes.h` | Paths, stages, ranks, activities, config, saved state and the owner's realm names |
 | Model | `MurimCore/MurimCultivationModel` | Every rule in the product spec: training, trials, gates, injuries, reserves, attributes, and the check of a saved state |
 | Config ranges | `MurimCore/MurimConfigValidator` | `ValidateCultivationConfig` checks the ranges under [Data](#data) |
 | Subsystem | `MurimGame/Cultivation/MurimCultivationSubsystem` | Owns the player's model, counts world time for it, starts a session, saves and loads |
@@ -160,9 +160,9 @@ The development commands have no product criterion. T-ENG-60 covers them under A
 
 Taken on 28 and 29 December 2026 from the editor build, without a renderer. No package was built.
 
-- **Tests written blind.** Two authors wrote T-CORE-32 to T-CORE-40 and T-ENG-57 to T-ENG-60 from the guide, these specs and the public headers, without seeing the implementation. All 70 pass. Their first run found that the data loader took `true` and quoted numbers for amounts, and that a save with a damaged class name was accepted. Both are fixed. The loader fix applies to `Cultivation.json` only, and other data files are read as before.
-- **Line coverage.** 626 of the 628 changed production lines (99.68%) run under these 70 tests, measured with OpenCppCoverage on unoptimised modules. The other two print that a command needs a running game.
-- **Mutation.** Someone who had written neither the code nor the tests ran 404 faulty variants of the code. The tests caught 371 and 14 cannot be told apart from the original under the rules. The rest showed where assertions were missing. They also exposed that a save cut short at certain lengths crashed the engine. The checksum fixes that, and the missing assertions were added afterwards, except the second one below. The variants were not run again.
+- **Tests written blind.** Two authors wrote T-CORE-32 to T-CORE-40 and T-ENG-57 to T-ENG-60 from the guide, these specs and the public headers, without seeing the implementation. All 71 pass. Their first run found that the data loader took `true` and quoted numbers for amounts, and that a save with a damaged class name was accepted. Both are fixed. The loader fix applies to `Cultivation.json` only, and other data files are read as before.
+- **Line coverage.** 601 of the 603 changed production lines (99.67%) run under these 71 tests, measured with OpenCppCoverage on unoptimised modules. The other two print that a command needs a running game.
+- **Mutation.** Someone who had written neither the code nor the tests ran 404 faulty variants of the code. The tests caught 371 and 14 cannot be told apart from the original under the rules. The rest showed where assertions were missing. They also exposed that a save cut short at certain lengths crashed the engine. The checksum fixes that, and the missing assertions were added afterwards, except the second one below. The variants were not run again, and the run came before materials were taken out.
 - **Whole suite.** Everything else in the `Murim` suite passes except `HeroLegs.SlidesAlongWalls`, which already failed before this work and is in the [technical debt](../tech-debt.md). The Shipping target compiles.
 
 **Known limits.** No test writes to the slot `Cultivation`, because that could cost a developer their save, so none proves that the commands use it when no slot is named. No test can show that the game reads its numbers from the data file and not from the compiled defaults, because both are equal and the subsystem takes no other file. T-ENG-57 proves the loader and the file separately.
