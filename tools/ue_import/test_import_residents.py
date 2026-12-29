@@ -122,8 +122,9 @@ def lab_recipe():
         core = sys.modules["core"]
         core.MAPS = res.STAGE / "Textures"
         plain, materials.TUNE = core.settings, res.TUNE  # the game's values, as lab() lays them over the recipe
+        values = res.person_values()
         core.settings = lambda i, domain, default=None: \
-            res.with_own(plain(i, domain, default), res.OWN.get(i, {})) if domain == "engine" else plain(i, domain, default)
+            res.with_own(plain(i, domain, default), values.get(i, {})) if domain == "engine" else plain(i, domain, default)
         return materials, core.person
     finally:
         sys.path[:] = path
@@ -159,7 +160,7 @@ class Slots(unittest.TestCase):
 
     def test_the_forehead_and_lids_follow_the_same_head(self):
         eyes = {r["id"]: r["eyes"] for r in json.loads(res.EYES.read_text(encoding="utf8"))["residents"]}
-        for i in (5, 13, 15, 16, 23):
+        for i in res.LID_LIFT.keys() | res.COMPLEXION.keys():
             key = self.rows[i]["key"]
             slots = self.rows[i]["materials"]
             face = slots[f"M_SJ2_{key}_Face"]["values"]
@@ -167,12 +168,11 @@ class Slots(unittest.TestCase):
             for axis, a, b in zip("XYZ", left, right):
                 self.assertAlmostEqual(face["Eye" + axis], (a + b) / 2, delta=.0001)
             self.assertAlmostEqual(face["EyeHalf"], (left[0] - right[0]) / 2, delta=.0001)
-            if i in (5, 13, 15):
+            if i in res.LID_LIFT:
                 self.assertGreater(face["LidLift"], 0.)
-            if i in (15, 16, 23):
+            if i in res.COMPLEXION:
                 body = slots[f"M_SJ2_{key}"]["values"]
-                for name in ("EyeX", "EyeY", "EyeZ", "EyeHalf", "HandR", "HandG", "HandB",
-                             "SkinEven", "SkinBrow", "SkinCheek", "SkinTone", "SkinLift"):
+                for name in ("EyeX", "EyeY", "EyeZ", "EyeHalf", *res.COMPLEXION[i]):
                     self.assertEqual(face[name], body[name], (i, name))
 
     def test_swapped_maps_are_found(self):
@@ -203,6 +203,38 @@ class OldReadings(unittest.TestCase):
                     mock.patch.object(res, "launch", side_effect=lambda *a: not old.exists()) as launch:
                 self.assertEqual(res.main(["verify"]), 0)
             self.assertEqual(launch.call_count, 2)
+
+
+class SurfaceInputs(unittest.TestCase):
+    def test_only_the_wired_lid_control_counts(self):
+        class Scalar:
+            def __init__(self, name, slot):
+                self.parameter_name = name
+                self.use_custom_primitive_data = slot is not None
+                self.primitive_data_index = slot
+
+            def get_path_name(self):
+                return str(id(self))
+
+            def get_editor_property(self, prop):
+                return getattr(self, prop)
+
+        ue = mock.Mock(MaterialExpressionScalarParameter=Scalar, MaterialExpressionCollectionParameter=type("Rain", (), {}))
+        edit = ue.MaterialEditingLibrary
+        output = mock.Mock()
+        saved, live = Scalar("Shut", 1), Scalar("Shut", 1)
+        edit.get_material_expressions.return_value = [output, saved, live]
+        edit.get_material_property_input_node.return_value = output
+        wires = {output: [live, live, None]}
+        edit.get_inputs_for_material_expression.side_effect = lambda m, n: wires.get(n, [])
+        with mock.patch.object(res, "ue", ue, create=True):
+            self.assertEqual(res.surface_inputs("Body")[-1], [1])
+            wires[output] = []
+            self.assertEqual(res.surface_inputs("Body")[-1], [])
+            wires[output] = [Scalar("Shut", None)]
+            self.assertEqual(res.surface_inputs("Body")[-1], [None])
+            wires[output] = [Scalar("Shut", 0)]
+            self.assertEqual(res.surface_inputs("Body")[-1], [0])
 
 
 class Trial(unittest.TestCase):
@@ -243,7 +275,7 @@ class Trial(unittest.TestCase):
         read["SkinShine"] = 1.
         self.assertEqual(list(res.unexpected_scalars(edit, look, values)), [])
 
-    def test_a_trial_import_spoils_the_record_until_everybody_is_verified(self):
+    def test_a_trial_requires_reimport_then_verification_of_everybody(self):
         with mock.patch("builtins.print") as said:
             self.assertEqual(res.main(["import", "--ids", "21"]), 0)
         self.assertTrue(any("*** TRIAL ***" in str(call) for call in said.call_args_list))
@@ -251,9 +283,21 @@ class Trial(unittest.TestCase):
         with mock.patch.multiple(res, shared_maps=lambda: [], sources=lambda i, key: []):
             for i in res.IDS:
                 (self.root / f"read/{i:02d}.json").write_text(json.dumps(dict(id=i, materials={})), encoding="utf8")
+            everybody = {i: "Key" for i in res.IDS}
+            res.record(everybody, {})
+            self.assertEqual(self.validation(), res.TRIED)  # a read alone cannot retire a trial
+            with mock.patch.dict("os.environ", RES_TRIAL=""):
+                self.assertEqual(res.main(["import", "--ids", "20"]), 0)
+                res.record(everybody, {})
+                self.assertEqual(self.validation(), res.TRIED)
+                with mock.patch.object(res, "bring_in", return_value=False):
+                    self.assertEqual(res.main(["import", "--ids", "21"]), 1)
+                res.record(everybody, {})
+                self.assertEqual(self.validation(), res.TRIED)
+                self.assertEqual(res.main(["import", "--ids", "21"]), 0)
             res.record({21: "Key"}, {})
             self.assertEqual(self.validation(), res.TRIED)
-            res.record({i: "Key" for i in res.IDS}, {})
+            res.record(everybody, {})
         self.assertEqual(self.validation(), "reopened")
 
     def test_without_a_trial_nothing_is_said(self):
@@ -289,7 +333,7 @@ class LabIsUnchanged(unittest.TestCase):
             self.assertIn(f"g.scalar('{name}', 1.)", text)  # these change nothing in the lab
         for name in ("Ashen", "HairIsSkin", "SkinLeast", "SkinEven", "SkinLift"):
             self.assertIn(f"g.scalar('{name}', 0.)", text)
-        for values in [*res.TUNE.values(), *(v for own in res.OWN.values() for v in own.values())]:
+        for values in [*res.TUNE.values(), *(v for own in res.person_values().values() for v in own.values())]:
             for name in values:
                 self.assertIn(f"g.scalar('{name}', ", text)
 

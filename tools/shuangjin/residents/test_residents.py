@@ -594,6 +594,21 @@ class Captures(unittest.TestCase):
                          {"shoulder": ("play", 0), "shoulder-closed": ("play", 1)})
         self.assertEqual(len({tuple(s["pose"]) for s in some}), 1)
 
+    def test_transition_distances_use_the_extended_mesh_bounds(self):
+        # The instructor's staff puts the centre 36 cm behind the feet. Measuring to her
+        # stance instead leaves both 7.8 m and 8.2 m on LOD1 when arriving from afar.
+        for row in (r for r in self.rows if r["id"] in (11, 15, 24)):
+            key = row["key"]
+            mesh = next(m for m in json.loads(capture.importer.GAME.read_text(encoding="utf-8"))["residents"]
+                        if m["key"] == key)
+            ext = mesh["widenedCm"]
+            c = np.array(mesh["centreCm"]) + (np.array(ext["positive"]) - ext["negative"]) / 2
+            origin = capture.turned([c], dict(row, yawDeg=row["yawDeg"] - 90))[0]
+            for cm in (780, 820):
+                shot = capture.camera(f"lod{cm}", row, PEOPLE[key])
+                self.assertAlmostEqual(np.linalg.norm(np.array(shot["pose"][:3]) - origin), cm, delta=.01)
+                self.assertEqual(shot["farCm"], cm)
+
     def test_a_real_camera(self):
         """The Constable's portrait and figure from the city itself: the distance of VIEWS, aimed at him, and really in
         front of him."""

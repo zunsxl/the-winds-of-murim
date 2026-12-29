@@ -47,14 +47,14 @@ SCRIPTS = ROOT / "Saved/Residents/scripts"
 LOGS = ROOT / "Saved/Crossings/logs"
 CAMERAS = ROOT / "Saved/Residents/cameras.json"
 LENSES = {"play": 75., "face": 24.}
-CAMERA_RULES = 6  # count up when `camera` changes, so that kept cameras are searched again
+CAMERA_RULES = 7  # count up when `camera` changes, so that kept cameras are searched again
 SEEN_CM = 12000.  # beyond this a person is under 25 pixels tall and carries no judgement
 DARK_FACE = 40  # brightness out of 255 below which a face cannot be judged
 HEAD_CM = 23.  # chin to crown
 EYES = {  # blink, look to the person's own right, look up
     "open": (0, 0, 0), "half": (.5, 0, 0), "closed": (1, 0, 0), "left": (0, -25, 0), "right": (0, 25, 0),
     "up": (0, 0, 18), "down": (0, 0, -18)}
-# cm from the lens to the middle of the body, a pair on both sides of each change of version. Two people change elsewhere.
+# cm from the lens to the centre of the extended mesh bounds, a pair across each change of version.
 LOD_PAIRS = {0: ((780, 820), (1550, 1650)), 3: ((1550, 1650), (2350, 2450)), 24: ((780, 820), (3100, 3300))}
 LODS = tuple(sorted({cm for pairs in LOD_PAIRS.values() for pair in pairs for cm in pair}))
 PARTNER = {a: b for pairs in LOD_PAIRS.values() for one, two in pairs for a, b in ((one, two), (two, one))}
@@ -75,7 +75,9 @@ NARROW = {"figure": (400, 350, 300), "back": (220,), "level": (700, 600, 500, 40
 HAND = {("figure", 3): (450, -25),   # the corner of the quay hides the blade of the adze
         ("figure", 15): (450, 55),   # at 40 degrees the stone rail hides the toes and the foot of the staff
         ("figure", 22): (450, -12),  # straight in front, a post of the shrine cuts the frame
-        ("lod3100", 24): (3100, -157), ("lod3300", 24): (3300, -157)}  # from every other side a tree covers him
+        ("lod1550", 4): (1550, 64), ("lod1650", 4): (1650, 64),       # over a bench
+        ("lod1550", 16): (1550, -48), ("lod1650", 16): (1650, -48),  # clear the trunk of the tree
+        ("lod3100", 24): (3100, -157), ("lod3300", 24): (3300, -157)}  # from the front a tree covers him
 GROUPS = {"portrait": ["portrait"], "eyes": [f"eyes-{k}" for k in EYES], "figure": ["figure"], "back": ["back"],
           "shoulder": ["shoulder"], "closed": ["shoulder-closed"], "lod": [f"lod{cm}" for cm in LODS], "levels": list(LEVELS)}
 NOON_ONLY = ("eyes", "lod", "back", "closed", "levels")
@@ -130,6 +132,21 @@ def camera(name, row, body, others=()):
     return {"missing": why, "lens": lens}
 
 
+@lru_cache(None)
+def level_centres():
+    """The renderer measures distance to the extended box, which can sit behind the feet by 36 cm.
+
+    The importer records its centre *before* extension. Turn the mesh from +Y to actor +X
+    just as MurimResidentActor does. Keep the aiming point on the person, not a long tool.
+    """
+    centres = {}
+    for entry in json.loads(importer.GAME.read_text(encoding="utf-8"))["residents"]:
+        extra = entry["widenedCm"]
+        x, y, z = [v + (p - n) / 2 for v, p, n in zip(entry["centreCm"], extra["positive"], extra["negative"])]
+        centres[entry["key"]] = [y, -x, z]
+    return centres
+
+
 def pose_at(name, far, side, row, body, others):
     """One pose, checked against what is drawn."""
     lens, _, high, share, _ = VIEWS[name]
@@ -140,7 +157,11 @@ def pose_at(name, far, side, row, body, others):
     target = face - (0, 0, 3) if name == "portrait" else feet + (0, 0, tall * share)
     a = math.radians(row["yawDeg"] + side)
     z = face[2] if name == "portrait" else feet[2] + high
-    flat = math.sqrt(max(1., far ** 2 - (z - middle[2]) ** 2)) if name.startswith("lod") else far
+    reference = face if name == "portrait" else middle
+    flat = far
+    if name.startswith("lod"):
+        reference = centre = turned([level_centres()[row["key"]]], row)[0]
+        flat = math.sqrt(far ** 2 - (z - reference[2]) ** 2)
     eye = np.array([centre[0] + math.cos(a) * flat, centre[1] + math.sin(a) * flat, z])
     yaw, pitch = aim(eye, target)
     wide = 24. * np.array([-math.sin(a), math.cos(a), 0])
@@ -158,7 +179,7 @@ def pose_at(name, far, side, row, body, others):
     if solid := lens_in(name, eye, yaw, pitch):
         return {"missing": f"lens in {solid}"}
     return {"pose": [round(float(v), 2) for v in (*eye, yaw, pitch)], "sideDeg": side, "lens": lens,
-            "farCm": round(float(np.linalg.norm(eye - (face if name == "portrait" else middle))), 1)}
+            "farCm": round(float(np.linalg.norm(eye - reference)), 1)}
 
 
 def lens_in(name, eye, yaw, pitch):
@@ -186,7 +207,8 @@ def cameras(rows):
     cast = json.loads(DATA.read_text(encoding="utf-8"))["residents"]
     # Even an actor beyond 18 m can hide the watchman on his 33 m approach. Include them in the cache key too.
     beside = {r["id"]: [{"key": o["key"], "feetCm": o["feetCm"]} for o in cast if o["id"] != r["id"]] for r in rows}
-    keys = {r["id"]: json.dumps([r["feetCm"], r["yawDeg"], people[r["key"]]["eyeCm"], beside[r["id"]]]) for r in rows}
+    keys = {r["id"]: json.dumps([r["feetCm"], r["yawDeg"], people[r["key"]]["eyeCm"],
+                                 people[r["key"]]["maxCm"][2], level_centres()[r["key"]], beside[r["id"]]]) for r in rows}
     todo = [r for r in rows if keys[r["id"]] not in kept]
     if todo:
         jobs = [(name, r, people[r["key"]], beside[r["id"]]) for r in todo for name in VIEWS

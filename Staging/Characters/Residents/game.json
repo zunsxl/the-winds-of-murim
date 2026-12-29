@@ -16,7 +16,7 @@
  "parents": {
   "Body": {
    "asset": "/Game/Characters/Residents/Surfaces/M_SJ2_Body",
-   "instructions": 1678,
+   "instructions": 1702,
    "samplers": 3,
    "wet": true
   },
@@ -3802,10 +3802,15 @@
      "values": {
       "Cloth": 0.0,
       "CmPerUV": 29.0,
+      "EyeHalf": 3.2083,
+      "EyeX": 1.0394,
+      "EyeY": 6.229,
+      "EyeZ": 153.9061,
       "FindSkin": 0.0,
       "FineRough": 1.3,
       "FineShine": 0.35,
       "HairIsSkin": 1.0,
+      "LidLift": 0.6,
       "SkinDepth": 0.5,
       "SkinLeast": 0.42
      }
@@ -5699,10 +5704,15 @@
      "values": {
       "Cloth": 0.0,
       "CmPerUV": 29.0,
+      "EyeHalf": 3.4641,
+      "EyeX": 0.0818,
+      "EyeY": 7.2486,
+      "EyeZ": 161.7261,
       "FindSkin": 0.0,
       "FineRough": 1.3,
       "FineShine": 0.35,
       "HairIsSkin": 1.0,
+      "LidLift": 0.6,
       "SkinDepth": 0.5,
       "SkinLeast": 0.42
      }
@@ -6131,10 +6141,15 @@
      "values": {
       "Cloth": 0.0,
       "CmPerUV": 29.0,
+      "EyeHalf": 3.6887,
+      "EyeX": 1.9986,
+      "EyeY": 7.8769,
+      "EyeZ": 150.7442,
       "FindSkin": 0.0,
       "FineRough": 1.3,
       "FineShine": 0.35,
       "HairIsSkin": 1.0,
+      "LidLift": 0.68,
       "SkinDepth": 0.5,
       "SkinLeast": 0.42
      }
@@ -6319,13 +6334,13 @@
      "values": {
       "AlphaBias": 0.04,
       "Ashen": 0.8,
-      "BroadShare": 0.32,
-      "Dark": 0.4,
+      "BroadShare": 0.39,
+      "Dark": 0.55,
       "DarkFrom": 0.16,
       "DarkTo": 0.3,
-      "F0": 0.01,
+      "F0": 0.014,
       "Floor": 0.001,
-      "StrandVary": 0.3,
+      "StrandVary": 0.32,
       "Tan": 0.0
      }
     },
@@ -6593,10 +6608,15 @@
      "values": {
       "Cloth": 0.0,
       "CmPerUV": 29.0,
+      "EyeHalf": 3.6856,
+      "EyeX": 0.5815,
+      "EyeY": 13.5629,
+      "EyeZ": 157.1447,
       "FindSkin": 0.0,
       "FineRough": 1.3,
       "FineShine": 0.35,
       "HairIsSkin": 1.0,
+      "LidLift": 0.65,
       "SkinDepth": 0.5,
       "SkinLeast": 0.42
      }
@@ -6779,7 +6799,7 @@
       "DarkTo": 0.3,
       "F0": 0.006,
       "Floor": 0.001,
-      "GreyBlend": 0.86,
+      "GreyBlend": 0.94,
       "Soft": 0.6,
       "StrandVary": 0.05,
       "Tan": 0.0
@@ -8059,11 +8079,16 @@
      "values": {
       "Cloth": 0.0,
       "CmPerUV": 29.0,
+      "EyeHalf": 3.2169,
+      "EyeX": -0.1181,
+      "EyeY": 10.274,
+      "EyeZ": 166.3496,
       "FindSkin": 0.0,
       "FineRough": 1.3,
       "FineShine": 0.35,
       "HairIsSkin": 1.0,
       "LacquerTrim": 0.22,
+      "LidLift": 0.68,
       "SkinDepth": 0.5,
       "SkinLeast": 0.42
      }
@@ -9188,7 +9213,7 @@
       "Cloth": 0.0,
       "CmPerUV": 29.0,
       "EyeHalf": 3.181,
-      "EyeX": -1.842,
+      "EyeX": -1.8421,
       "EyeY": 7.4549,
       "EyeZ": 153.8579,
       "FindSkin": 0.0,
@@ -9709,10 +9734,15 @@
      "values": {
       "Cloth": 0.0,
       "CmPerUV": 29.0,
+      "EyeHalf": 3.4229,
+      "EyeX": -0.257,
+      "EyeY": 10.6596,
+      "EyeZ": 154.5535,
       "FindSkin": 0.0,
       "FineRough": 1.3,
       "FineShine": 0.35,
       "HairIsSkin": 1.0,
+      "LidLift": 0.62,
       "SkinDepth": 0.5,
       "SkinLeast": 0.42
      }
@@ -10222,15 +10252,15 @@
       "HandB": 0.0486,
       "HandG": 0.0865,
       "HandR": 0.2413,
-      "LidLift": 0.82,
       "SkinBrow": 0.14,
       "SkinCheek": 0.26,
       "SkinDepth": 0.5,
       "SkinEven": 0.16,
+      "SkinJaw": 0.58,
       "SkinLeast": 0.42,
       "SkinLift": 0.2,
-      "SkinShine": 0.82,
-      "SkinTone": 0.97,
+      "SkinShine": 0.64,
+      "SkinTone": 1.02,
       "UseDetail": 1.0
      }
     },
@@ -10272,15 +10302,16 @@
       "HandB": 0.0486,
       "HandG": 0.0865,
       "HandR": 0.2413,
-      "LidLift": 0.82,
+      "LidLift": 1.0,
       "SkinBrow": 0.14,
       "SkinCheek": 0.26,
       "SkinDepth": 0.5,
       "SkinEven": 0.16,
+      "SkinJaw": 0.58,
       "SkinLeast": 0.42,
       "SkinLift": 0.2,
-      "SkinShine": 0.82,
-      "SkinTone": 0.97
+      "SkinShine": 0.64,
+      "SkinTone": 1.02
      }
     },
     "M_SJ2_Timber": {
@@ -10713,14 +10744,14 @@
       "HandB": 0.0632,
       "HandG": 0.1021,
       "HandR": 0.2485,
-      "SkinBrow": 0.33,
+      "SkinBrow": 0.5,
       "SkinCheek": 0.05,
       "SkinDepth": 0.5,
       "SkinEven": 0.1,
       "SkinLeast": 0.42,
       "SkinLift": 0.3,
       "SkinShine": 0.75,
-      "SkinTone": 0.91,
+      "SkinTone": 0.94,
       "UseDetail": 1.0
      }
     },
@@ -10762,14 +10793,15 @@
       "HandB": 0.0632,
       "HandG": 0.1021,
       "HandR": 0.2485,
-      "SkinBrow": 0.33,
+      "LidLift": 0.84,
+      "SkinBrow": 0.5,
       "SkinCheek": 0.05,
       "SkinDepth": 0.5,
       "SkinEven": 0.1,
       "SkinLeast": 0.42,
       "SkinLift": 0.3,
       "SkinShine": 0.75,
-      "SkinTone": 0.91
+      "SkinTone": 0.94
      }
     },
     "M_SJ2_Lacquer": {
@@ -11260,10 +11292,15 @@
      "values": {
       "Cloth": 0.0,
       "CmPerUV": 29.0,
+      "EyeHalf": 3.2321,
+      "EyeX": 1.0322,
+      "EyeY": 7.1038,
+      "EyeZ": 146.999,
       "FindSkin": 0.0,
       "FineRough": 1.3,
       "FineShine": 0.35,
       "HairIsSkin": 1.0,
+      "LidLift": 0.82,
       "SkinDepth": 0.5,
       "SkinLeast": 0.42
      }
@@ -12690,7 +12727,8 @@
       "FineRough": 1.3,
       "FineShine": 0.35,
       "SkinDepth": 0.5,
-      "SkinLeast": 0.42,
+      "SkinLeast": 0.59,
+      "SkinShine": 0.47,
       "UseDetail": 1.0
      }
     },
@@ -12721,12 +12759,18 @@
      "values": {
       "Cloth": 0.0,
       "CmPerUV": 29.0,
+      "EyeHalf": 3.6285,
+      "EyeX": 0.8494,
+      "EyeY": 9.9097,
+      "EyeZ": 166.2665,
       "FindSkin": 0.0,
       "FineRough": 1.3,
       "FineShine": 0.35,
       "HairIsSkin": 1.0,
+      "LidLift": 0.85,
       "SkinDepth": 0.5,
-      "SkinLeast": 0.42
+      "SkinLeast": 0.59,
+      "SkinShine": 0.47
      }
     },
     "M_SJ2_Leather": {
@@ -13642,10 +13686,15 @@
      "values": {
       "Cloth": 0.0,
       "CmPerUV": 29.0,
+      "EyeHalf": 3.3254,
+      "EyeX": 0.1129,
+      "EyeY": 8.6329,
+      "EyeZ": 162.6547,
       "FindSkin": 0.0,
       "FineRough": 1.3,
       "FineShine": 0.35,
       "HairIsSkin": 1.0,
+      "LidLift": 0.58,
       "SkinDepth": 0.5,
       "SkinLeast": 0.42
      }
@@ -14154,14 +14203,14 @@
       "HandB": 0.0947,
       "HandG": 0.1453,
       "HandR": 0.3295,
-      "SkinBrow": 0.12,
-      "SkinCheek": 0.31,
+      "SkinBrow": 0.08,
+      "SkinCheek": 0.17,
       "SkinDepth": 0.5,
-      "SkinEven": 0.29,
+      "SkinEven": 0.38,
       "SkinLeast": 0.42,
-      "SkinLift": 0.72,
-      "SkinShine": 0.6,
-      "SkinTone": 0.82,
+      "SkinLift": 0.78,
+      "SkinShine": 0.46,
+      "SkinTone": 0.74,
       "UseDetail": 1.0
      }
     },
@@ -14204,14 +14253,15 @@
       "HandG": 0.1453,
       "HandR": 0.3295,
       "HempTrim": 0.62,
-      "SkinBrow": 0.12,
-      "SkinCheek": 0.31,
+      "LidLift": 0.0,
+      "SkinBrow": 0.08,
+      "SkinCheek": 0.17,
       "SkinDepth": 0.5,
-      "SkinEven": 0.29,
+      "SkinEven": 0.38,
       "SkinLeast": 0.42,
-      "SkinLift": 0.72,
-      "SkinShine": 0.6,
-      "SkinTone": 0.82
+      "SkinLift": 0.78,
+      "SkinShine": 0.46,
+      "SkinTone": 0.74
      }
     },
     "M_SJ2_Timber": {
@@ -14357,7 +14407,7 @@
      },
      "values": {
       "ScleraRoughness": 0.52,
-      "ScleraTone": 0.7
+      "ScleraTone": 0.54
      }
     },
     "M_SJ2_EyeWet": {

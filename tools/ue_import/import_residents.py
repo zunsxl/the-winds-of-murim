@@ -59,36 +59,34 @@ OWN = {i: {'Hair': dict(DarkFrom=.08, DarkTo=.108)} for i in GREYING}      # {pe
 OWN[2] = {'Pilot': dict(HairIsSkin=1., WarmOnly=1.)}
 OWN[3]['Leather'] = dict(StainDetail=.85)
 OWN[5] = {'TeaFactor': dict(SkinLeast=.6, SkinShine=.45),
-          'TeaFactor_Face': dict(SkinLeast=.6, SkinShine=.45, EyeX=-.0088, EyeY=11.1155, EyeZ=147.2644, EyeHalf=3.2268, LidLift=.94)}
+          'TeaFactor_Face': dict(SkinLeast=.6, SkinShine=.45)}
 OWN[7] = {'Dyer': dict(SkinLeast=.66, SkinShine=.45),  # keep the dyed hands matte under their lamp
-          'Hair': dict(F0=.010, BroadShare=.32, Dark=.40, StrandVary=.30)}
-OWN[8] = {'Hair': dict(Dark=1., Ashen=.7, Soft=.6, StrandVary=.05, GreyBlend=.86)}
+          'Hair': dict(F0=.014, BroadShare=.39, Dark=.55, StrandVary=.32)}
+OWN[8] = {'Hair': dict(Dark=1., Ashen=.7, Soft=.6, StrandVary=.05, GreyBlend=.94)}
 OWN[9]['Inspector_Face'] = dict(HempTrim=1.)
 # Narrow the dither interval at the hairline without moving the cutout used by the shadow.
 OWN[10] = {'Hair': dict(F0=.012, BroadShare=.35, Dark=.4, StrandVary=.35, AlphaSharp=8., AlphaBias=.2)}
 OWN[11] = {'Constable_Face': dict(LacquerTrim=.22)}
-OWN[13] = {'TeaHost_Face': dict(EyeX=-1.842, EyeY=7.4549, EyeZ=153.8579, EyeHalf=3.181, LidLift=.76)}
 OWN[17]['Orchard'] = dict(HairIsSkin=1., WarmOnly=1.)
-OWN[20] = {'Hemp': dict(Thread=.25, TileMean=.66)}  # the delivered UVs bend the threads into zigzags at the gathers
+OWN[20] = {'Hemp': dict(Thread=.25, TileMean=.66),  # the delivered UVs bend the threads into zigzags at the gathers
+           'WaterCarrier': dict(SkinLeast=.59, SkinShine=.47), 'WaterCarrier_Face': dict(SkinLeast=.59, SkinShine=.47)}
 # The crown belongs to the body map. Its metal was rougher than the city's reflection cutoff.
 OWN[22]['Attendant'] = dict(MetalRoughness=.48, MetalReflectance=1.65)
-OWN[23] = {'Eye': dict(ScleraTone=.70, ScleraRoughness=.52)}
+OWN[23] = {'Eye': dict(ScleraTone=.54, ScleraRoughness=.52)}
 OWN[24]['Watchman_Face'] = dict(LacquerTrim=.22)
 
-# Midpoints and half spacing in mesh cm from eyes.json. The crease of an open lid spreads as it closes.
-# A forehead can span two charts. Tone both in the same rest space, anchored to the hands' linear medians.
-for _i, _key, _paint in (
-        (15, 'Instructor', dict(EyeX=-.0195, EyeY=7.7838, EyeZ=163.1111, EyeHalf=3.2935, LidLift=.82,
-                                HandR=.2413, HandG=.0865, HandB=.0486, SkinEven=.16, SkinBrow=.14, SkinCheek=.26,
-                                SkinLift=.2, SkinTone=.97, SkinShine=.82)),
-        (16, 'Escort', dict(EyeX=.1191, EyeY=8.6355, EyeZ=165.3201, EyeHalf=3.3276,
-                            HandR=.2485, HandG=.1021, HandB=.0632, SkinEven=.10, SkinBrow=.33, SkinCheek=.05,
-                            SkinLift=.3, SkinTone=.91, SkinShine=.75)),
-        (23, 'SignalKeeper', dict(EyeX=-.1166, EyeY=6.7832, EyeZ=162.8298, EyeHalf=3.63,
-                                  HandR=.3295, HandG=.1453, HandB=.0947, SkinEven=.29, SkinBrow=.12, SkinCheek=.31,
-                                  SkinLift=.72, SkinTone=.82, SkinShine=.6))):
-    OWN.setdefault(_i, {}).update({_key: dict(_paint), _key + '_Face': dict(_paint)})
-OWN[23]['SignalKeeper_Face']['HempTrim'] = .62  # linen
+OWN[23]['SignalKeeper_Face'] = dict(HempTrim=.62)  # linen
+# Where the open lid's dark crease spreads over the whole lid as it shuts.
+LID_LIFT = {2: .60, 5: .94, 6: .6, 7: .68, 8: .65, 11: .68, 13: .76, 14: .62, 15: 1., 16: .84, 17: .82, 20: .85, 22: .58}
+# A forehead can span two charts. Anchor both to the hands' linear medians.
+COMPLEXION = {
+    15: dict(HandR=.2413, HandG=.0865, HandB=.0486, SkinEven=.16, SkinBrow=.14, SkinCheek=.26,
+             SkinLift=.2, SkinTone=1.02, SkinShine=.64, SkinJaw=.58),
+    16: dict(HandR=.2485, HandG=.1021, HandB=.0632, SkinEven=.10, SkinBrow=.50, SkinCheek=.05,
+             SkinLift=.3, SkinTone=.94, SkinShine=.75),
+    23: dict(HandR=.3295, HandG=.1453, HandB=.0947, SkinEven=.38, SkinBrow=.08, SkinCheek=.17,
+             SkinLift=.78, SkinTone=.74, SkinShine=.46),
+}
 IDS = range(1, 25)
 STEPS = ('prepare', 'import', 'verify', 'eyes')
 PARENTS = ('Body', 'Tile', 'Lock', 'Strand', 'Card', 'Eye', 'Wet', 'Mouth')
@@ -326,12 +324,19 @@ def trial_values(steps):
     return json.loads(Path(path).read_text(encoding='utf8'))
 
 
-def spoil():
-    """The assets now hold trial values, so the record no longer stands for them."""
-    print('[RES] *** TRIAL *** The assets get values that are not in TUNE or OWN. game.json is marked as not valid.\n'
-          '[RES] *** TRIAL *** Unset RES_TRIAL, import again and verify all 24 before anything is committed.', flush=True)
-    if GAME.is_file():
-        write(GAME, dict(json.loads(GAME.read_text(encoding='utf8')), validation=TRIED))
+def trial_record(people, trial):
+    """Mark a trial before the first write. Retire its IDs only after a complete normal reimport of those IDs."""
+    game = json.loads(GAME.read_text(encoding='utf8')) if GAME.is_file() else dict(schemaVersion=1, residents=[])
+    if not trial and game.get('validation') != TRIED:
+        return
+    # A trial made before we recorded the IDs could have affected anyone.
+    left = set(game.get('trialIds', IDS)) if game.get('validation') == TRIED else set()
+    if trial:
+        print('[RES] *** TRIAL *** Unset RES_TRIAL, import again and verify all 24 before committing.', flush=True)
+        left.update(i for i in people if str(i) in trial)
+    else:
+        left.difference_update(people)
+    write(GAME, dict(game, validation=TRIED, trialIds=sorted(left)))
 
 
 def record(people, hashes):
@@ -345,8 +350,12 @@ def record(people, hashes):
     old = json.loads(GAME.read_text(encoding='utf8')) if GAME.is_file() else {}
     surfaces['textures'] = still_used([*({r['id']: r for r in [*old.get('residents', []), *rows]}).values()],
                                       {**old.get('textures', {}), **surfaces['textures']})
-    spoiled = old.get('validation') == TRIED and len(people) < len(IDS)       # only a whole verify clears a trial
-    merge(GAME, rows, validation=TRIED if spoiled else 'reopened', **surfaces,
+    status = dict(validation='reopened')
+    if old.get('validation') == TRIED:
+        left = old.get('trialIds', list(IDS))
+        if left or len(people) < len(IDS):
+            status = dict(validation=TRIED, trialIds=left)
+    merge(GAME, rows, **status, **surfaces,
           sharedSources={f.relative_to(ROOT).as_posix(): hashes[f.relative_to(ROOT).as_posix()] for f in shared_maps()})
 
 
@@ -556,10 +565,13 @@ def main(arguments=None):
         raise SystemExit(f'Run prepare first for {absent}')
     if 'surfaces' in steps and not launch('surfaces', [], args.masters):
         return 1
-    if 'import' in steps and trial:
-        spoil()
-    if 'import' in steps and not bring_in(people, args.batch, args.masters):
-        return 1
+    if 'import' in steps:
+        if trial:
+            trial_record(people, trial)
+        if not bring_in(people, args.batch, args.masters):
+            return 1
+        if not trial:
+            trial_record(people, trial)
     if 'verify' in steps:
         (SCRATCH / 'read/surfaces.json').unlink(missing_ok=True)        # what an earlier run read must not count for this one
         if not all(launch('verify', group) for group in batches(people, 12)):
@@ -574,6 +586,24 @@ def main(arguments=None):
 
 def say(text):
     ue.log('[RES] ' + text)
+
+
+def person_values():
+    """Register the same paint on both sides of a seam using the measured eye centres in mesh cm."""
+    values = {i: dict(slots) for i, slots in OWN.items()}
+    people = {p['id']: p for p in json.loads(EYES.read_text(encoding='utf-8'))['residents']}
+    for i in LID_LIFT.keys() | COMPLEXION.keys():
+        p = people[i]
+        left, right = (p['eyes'][side] for side in ('leftCm', 'rightCm'))
+        rest = {'Eye' + axis: round((a + b) * .5, 4) for axis, a, b in zip('XYZ', left, right)}
+        rest['EyeHalf'] = round((left[0] - right[0]) * .5, 4)
+        slots = values.setdefault(i, {})
+        body, face = p['key'], p['key'] + '_Face'
+        paint = {**rest, **COMPLEXION.get(i, {})}
+        if i in COMPLEXION:
+            slots[body] = {**slots.get(body, {}), **paint}
+        slots[face] = {**slots.get(face, {}), **paint, 'LidLift': LID_LIFT.get(i, 0.)}
+    return values
 
 
 def lab(trial=None):
@@ -594,8 +624,8 @@ def lab(trial=None):
     materials.PEAK, materials.ROOFED, materials.SKY_SOFT, materials.OVERHEAD = PEAK, ROOFED, SKY_SOFT, OVERHEAD
     materials.SHUT, materials.PLAIN_SHADOW, materials.TUNE = SHUT, True, TUNE
     materials.EYE_SCATTERS = False
-    plain = core.settings
-    core.settings = lambda i, domain, default=None: with_own(plain(i, domain, default), {**OWN.get(i, {}), **(trial or {}).get(str(i), {})}) \
+    plain, values = core.settings, person_values()
+    core.settings = lambda i, domain, default=None: with_own(plain(i, domain, default), {**values.get(i, {}), **(trial or {}).get(str(i), {})}) \
         if domain == 'engine' else plain(i, domain, default)
     pool = ue.EditorAssetLibrary.load_asset(POOL)
     if pool is None or WET not in {str(n) for n in ue.MaterialParameterCollection.get_scalar_parameter_names(pool)}:
@@ -876,10 +906,9 @@ def check_person(i, modules, lab_rows, need):
     return pictures
 
 
-def read_weather(master):
-    """What a parent's saved graph takes from the world, following the wires back from its surface: the (collection, scalar) pairs,
-    the custom data slots of Exposed, and whether every node that reads the rain also reads Exposed."""
-    edit, rain, slots, seen, gated = ue.MaterialEditingLibrary, set(), set(), set(), True
+def surface_inputs(master):
+    """Follow the wires back from the saved surface. Unreal can retain disconnected expressions after a rebuild."""
+    edit, rain, slots, shut, seen, gated = ue.MaterialEditingLibrary, set(), set(), [], set(), True
     queue = [edit.get_material_property_input_node(master, ue.MaterialProperty.MP_FRONT_MATERIAL)]
     is_rain = lambda n: isinstance(n, ue.MaterialExpressionCollectionParameter)
     is_open = lambda n: isinstance(n, ue.MaterialExpressionScalarParameter) and str(n.get_editor_property('parameter_name')) == 'Exposed'
@@ -890,33 +919,33 @@ def read_weather(master):
         seen.add(node.get_path_name())
         if is_rain(node):
             rain.add((node.get_editor_property('collection').get_path_name().split('.')[0], str(node.get_editor_property('parameter_name'))))
-        elif is_open(node):
-            slots.add(node.get_editor_property('primitive_data_index') if node.get_editor_property('use_custom_primitive_data') else None)
+        elif isinstance(node, ue.MaterialExpressionScalarParameter):
+            at = node.get_editor_property('primitive_data_index') if node.get_editor_property('use_custom_primitive_data') else None
+            if is_open(node):
+                slots.add(at)
+            elif str(node.get_editor_property('parameter_name')) == 'Shut':
+                shut.append(at)
         feeds = list(edit.get_inputs_for_material_expression(master, node))
         gated &= not any(map(is_rain, feeds)) or any(map(is_open, feeds))
         queue += feeds
-    return rain, slots, gated
+    return rain, slots, gated, shut
 
 
 def check_cut(materials, need):
-    """Hair, lashes and torn cloth cast the shadow of the plain cut-out, and the lids close the film on the eye."""
+    """Hair, lashes and torn cloth cast the shadow of the plain cut-out. The eye itself does not scatter."""
     edit = ue.MaterialEditingLibrary
     for family in ('Lock', 'Strand', 'Card'):
         node = edit.get_material_property_input_node(materials.master(family), ue.MaterialProperty.MP_OPACITY_MASK)
         need(isinstance(node, ue.MaterialExpressionShadowReplace), f'{family} casts a dithered shadow')
     need(materials.master('Eye').get_editor_property('subsurface_profile') is None, 'the eye scatters light, which draws blocks in the iris')
-    for family in ('Wet', 'Body'):
-        shut = [n for n in edit.get_material_expressions(materials.master(family))
-                if isinstance(n, ue.MaterialExpressionScalarParameter) and str(n.get_editor_property('parameter_name')) == 'Shut']
-        need([(n.get_editor_property('use_custom_primitive_data'), n.get_editor_property('primitive_data_index')) for n in shut] == [(True, SHUT)],
-             f'{family} does not read the lid closure')
 
 
 def check_weather(materials, need):
     """The rain and the sky as the saved graphs really read them, and the values of the film on the eye."""
     edit, rain, slots = ue.MaterialEditingLibrary, set(), set()
     for family in materials.BUILDERS:
-        found, at, gated = read_weather(materials.master(family))
+        found, at, gated, shut = surface_inputs(materials.master(family))
+        need(shut == ([SHUT] if family in ('Wet', 'Body') else []), f'{family} reads the lid closure at {shut}')
         need(found == ({(POOL, WET)} if family in RAINED else set()), f'{family} reads {sorted(found)}')
         need(at == (set() if family in ('Eye', 'Mouth') else {EXPOSED}), f'{family} has Exposed in {at}')
         need(gated, f'{family} rains on people under a roof')

@@ -190,7 +190,7 @@ def complexion(g, colour, skin):
         float3 c = D;
         // The fold of a closed lid lies 6 mm above the eye centre on the open head. Keep both the crease and lash line.
         float dx = abs(p.x) - EyeHalf;
-        float arc = p.z + .16 * dx * dx - .60;
+        float arc = p.z + .16 * dx * dx - .54;
         float lid = (1 - smoothstep(.8, 1.9, abs(dx))) * (1 - smoothstep(.06, .36, abs(arc))) * smoothstep(.25, .96, p.y);
         float unfold = lid * LidLift * smoothstep(.18, 1, Shut) * (1 - smoothstep(.04, .22, dot(c, float3(.2126, .7152, .0722))));
         float3 warm = max(Skin.rgb, .001);
@@ -206,12 +206,18 @@ def complexion(g, colour, skin):
         float mean = dot(ratio, float3(1, 1, 1) / 3);
         float even = face * (SkinEven + SkinBrow * brow + SkinCheek * cheek) * smoothstep(.12, .65, mean)
                    * lerp(SkinLift, 1, smoothstep(.6, 1.5, mean));
+        // Desaturated paint below the temples crosses onto the body chart at the jaw.
+        // Keep the relief, freckles and warmer paint around the nose and mouth.
+        float jaw = smoothstep(4, 6.4, abs(p.x)) * (1 - smoothstep(7.2, 8.5, abs(p.x)))
+                  * smoothstep(-8.6, -5.7, p.z) * (1 - smoothstep(-1, 2, p.z)) * smoothstep(-7.5, -4.8, p.y)
+                  * smoothstep(.09, .24, c.r) * smoothstep(.38, .64, c.g / max(c.r, .01));
+        even = lerp(even, 1, SkinJaw * jaw);
         c = lerp(c, own * pow(ratio, 1 - even), step(1e-5, even)) * lerp(1, SkinTone, face);
         return float4(c, face * brow * step(.001, SkinBrow));''',
                   Rest=Wire(rest), D=colour, Skin=skin, Shut=lids(g), LidLift=g.scalar('LidLift', 0.),
                   EyeX=g.scalar('EyeX', 0.), EyeY=g.scalar('EyeY', 0.), EyeZ=g.scalar('EyeZ', 0.), EyeHalf=g.scalar('EyeHalf', 0.),
                   SkinEven=g.scalar('SkinEven', 0.), SkinLift=g.scalar('SkinLift', 0.), SkinTone=g.scalar('SkinTone', 1.),
-                  SkinBrow=g.scalar('SkinBrow', 0.), SkinCheek=g.scalar('SkinCheek', 0.),
+                  SkinBrow=g.scalar('SkinBrow', 0.), SkinCheek=g.scalar('SkinCheek', 0.), SkinJaw=g.scalar('SkinJaw', 0.),
                   HandR=g.scalar('HandR', .25), HandG=g.scalar('HandG', .1), HandB=g.scalar('HandB', .06))
 
 
