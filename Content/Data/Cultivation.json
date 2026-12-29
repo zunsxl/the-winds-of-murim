@@ -1,7 +1,6 @@
 {
   "schemaVersion": 1,
   "sessionsPerStage": 10,
-  "materialsPerStage": 6,
   "bloodEssenceCapacity": 100.0,
   "bloodEssenceGrowthPerRealm": 1.0,
   "essenceCapacity": 100.0,

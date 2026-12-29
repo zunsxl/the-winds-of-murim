@@ -386,8 +386,6 @@ FMurimConfigValidationResult MurimConfigValidator::ValidateCultivationConfig(FMu
 	RequireSchemaV1(C.SchemaVersion, TEXT("Cultivation.SchemaVersion"), Result);
 	RequireFiniteRange(static_cast<double>(C.SessionsPerStage), 1.0, 1000.0, TEXT("Cultivation.SessionsPerStage"),
 	                   Result);
-	RequireFiniteRange(static_cast<double>(C.MaterialsPerStage), 1.0, 1000.0, TEXT("Cultivation.MaterialsPerStage"),
-	                   Result);
 	RequireFiniteRange(C.BloodEssenceCapacity, 1.0, 10000.0, TEXT("Cultivation.BloodEssenceCapacity"), Result);
 	RequireFiniteRange(C.BloodEssenceGrowthPerRealm, 1.0, 4.0, TEXT("Cultivation.BloodEssenceGrowthPerRealm"), Result);
 	RequireFiniteRange(C.EssenceCapacity, 1.0, 10000.0, TEXT("Cultivation.EssenceCapacity"), Result);

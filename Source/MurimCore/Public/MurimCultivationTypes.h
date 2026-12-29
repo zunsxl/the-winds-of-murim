@@ -96,19 +96,6 @@ struct MURIMCORE_API FMurimCultivationRank
 	bool operator==(const FMurimCultivationRank& Other) const = default;
 };
 
-/** Training work and path-specific materials. Each path has its own materials, so they are never pooled. */
-struct MURIMCORE_API FMurimCultivationCost
-{
-	int32 Sessions = 0;
-	int32 Materials = 0;
-
-	bool IsZero() const
-	{
-		return Sessions == 0 && Materials == 0;
-	}
-	bool operator==(const FMurimCultivationCost& Other) const = default;
-};
-
 /** Multiples of an untrained body, which is 1. */
 struct MURIMCORE_API FMurimBodyAttributes
 {
@@ -133,7 +120,7 @@ struct MURIMCORE_API FMurimBreakthroughPreview
 	bool bHeavenlyTribulation = false;                   // entering 4, 7 and 9
 	EMurimDaoDepth RequiredDepth = EMurimDaoDepth::None; // to be shown on this path
 	EMurimDaoDepth DemonstratedDepth = EMurimDaoDepth::None;
-	FMurimCultivationCost MissingTraining; // from here to the trial
+	int32 MissingSessions = 0; // of training, from here to the trial
 	bool bInjured = false;
 	bool bTrialActive = false;
 	bool bTrialsSpent = false; // MaxTrials have been begun on this path
@@ -147,7 +134,6 @@ struct MURIMCORE_API FMurimCultivationConfig
 	int32 SchemaVersion = 1;
 
 	int32 SessionsPerStage = 10; // The same for every stage of every path
-	int32 MaterialsPerStage = 6;
 
 	// A full reserve at Early 1, and its growth over one whole realm. Growth is even by ratio over the four stages.
 	double BloodEssenceCapacity = 100.0;
@@ -178,7 +164,6 @@ struct MURIMCORE_API FMurimCultivationPathState
 {
 	int32 StagesEntered = 0;
 	int32 Sessions = 0; // Done towards the next step
-	int32 Materials = 0;
 	EMurimDaoDepth DemonstratedDepth = EMurimDaoDepth::None;
 	double Reserve = 0.0;
 	double InjuryHoursLeft = 0.0;

@@ -64,14 +64,14 @@ bool Unchanged(const FMurimCultivationModel& Model, const FMurimCultivationState
 	return Now.Paths[0] == Before.Paths[0] && Now.Paths[1] == Before.Paths[1] && Now.Paths[2] == Before.Paths[2];
 }
 
-/** Pays the next step, shows Unity where there is a gate to pass, and leaves the trial to the caller. */
+/** Trains the next step, shows Unity where there is a gate to pass, and leaves the trial to the caller. */
 void Prepare(FMurimCultivationModel& Model, EMurimCultivationPath Path)
 {
 	if (Model.GetRank(Path).StagesEntered % 4 == 0)
 	{
 		Model.RecordDemonstration(Path, EMurimDaoDepth::Unity);
 	}
-	Model.Train(Path, FMurimCultivationCost{Model.GetConfig().SessionsPerStage, Model.GetConfig().MaterialsPerStage});
+	Model.Train(Path, Model.GetConfig().SessionsPerStage);
 }
 
 void Climb(FAutomationTestBase& Test, FMurimCultivationModel& Model, EMurimCultivationPath Path, int32 Stages)
@@ -175,7 +175,6 @@ FMurimCultivationConfig OddConfig()
 {
 	FMurimCultivationConfig Config;
 	Config.SessionsPerStage = 3;
-	Config.MaterialsPerStage = 2;
 	Config.BloodEssenceCapacity = 80.0;
 	Config.BloodEssenceGrowthPerRealm = 2.0;
 	Config.EssenceCapacity = 120.0;
@@ -224,13 +223,12 @@ bool FMurimCultivationOverstrainT36Test::RunTest(const FString& Parameters)
 			Expect(*this, On(Model, Path).StagesEntered == Peak && On(Model, Path).Sessions == 10,
 			       TEXT("Rank and sessions stay"));
 			Expect(*this, On(Model, Path).DemonstratedDepth == EMurimDaoDepth::Unity, TEXT("Insight stays"));
-			Expect(*this, On(Model, Path).Materials == 0, TEXT("The materials are gone"));
 
-			// Paid in full, only the injury stands in the way
-			Expect(*this, Model.Train(Path, FMurimCultivationCost{10, 6}) == FMurimCultivationCost{0, 6},
-			       TEXT("The next attempt costs materials alone"));
+			// Trained in full, only the injury stands in the way
+			Expect(*this, Model.GetRemainingSessions(Path) == 0 && Model.Train(Path, 10) == 0,
+			       TEXT("The next attempt needs no new sessions"));
 			const FMurimBreakthroughPreview Preview = Model.PreviewBreakthrough(Path);
-			Expect(*this, Preview.bInjured && Preview.MissingTraining.IsZero() && !Preview.CanBegin(),
+			Expect(*this, Preview.bInjured && Preview.MissingSessions == 0 && !Preview.CanBegin(),
 			       TEXT("The preview names the injury"));
 			const FMurimCultivationState Injured = Model.GetState();
 			Expect(*this, Model.BeginBreakthrough(Path) == 0, TEXT("No trial on an injured path"));
@@ -262,8 +260,7 @@ bool FMurimCultivationOverstrainT36Test::RunTest(const FString& Parameters)
 			Pass(Model, EMurimCultivationActivity::Rehabilitation, 0.25, Path);
 			ExpectExact(*this, Model.GetInjuryHoursLeft(Path), 0.0, TEXT("Healed after 48 hours"));
 			Expect(*this, !Model.IsInjured(Path), TEXT("No longer injured"));
-			Expect(*this, On(Model, Path).Materials == 6 && On(Model, Path).Sessions == 10,
-			       TEXT("Treatment costs time alone"));
+			Expect(*this, On(Model, Path).Sessions == 10, TEXT("Treatment costs time alone"));
 			Climb(*this, Model, Path, Peak + 1);
 		}
 	}

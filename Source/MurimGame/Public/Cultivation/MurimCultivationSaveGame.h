@@ -16,8 +16,6 @@ struct FMurimCultivationPathSave
 	UPROPERTY()
 	int32 Sessions = 0;
 	UPROPERTY()
-	int32 Materials = 0;
-	UPROPERTY()
 	uint8 DemonstratedDepth = 0;
 	UPROPERTY()
 	double Reserve = 0.0;

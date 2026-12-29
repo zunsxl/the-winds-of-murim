@@ -147,11 +147,13 @@ This entry changes the order only. The [NPC baseline](npc-baseline.md) stays a p
 
 **DEC-177 · 28 December 2026.** The owner directed: "Implement the three independent cultivation paths systems only, each with nine realms and four stages per realm. Reference the cultivation document." The [P2-2 spec](specs/p2-2-cultivation-paths.md) adopts these parts of the [cultivation guide](cultivation-baseline.md):
 
-- **Three independent paths.** Body, Essence and Soul each have their own rank, training, materials, reserve, injury and trials. Any one of them is enough for immortality.
+- **Three independent paths.** Body, Essence and Soul each have their own rank, training, reserve, injury and trials. Any one of them is enough for immortality.
 - **Nine realms, four stages.** Early, Mid, Late and Peak in each realm, with the [realm names the owner selected](cultivation-baseline.md#what-each-breakthrough-changes).
 - **Three gates.** Entering realms 4, 7 and 9 needs Understanding, Embodiment and Domain. The game compares these with the deepest demonstration recorded on that path. How a Dao is found and shown is not part of this.
 
 Every number is a trial, whether the guide gives it or the spec fills a gap, and can change after play. The spec lists the gaps under its [open questions](specs/p2-2-cultivation-paths.md#open-questions).
+
+**Materials, 29 December 2026.** The owner left materials for later. For now a step costs training sessions only, and a failed trial costs no progress. The guide's material costs stay a proposal.
 
 This entry approves no other part of P2-2 and no version number or release. The [roadmap order](#roadmap-order) stays as it is, although this part is built ahead of its slot. Everything else in the guide stays a proposal, including Daos and their skills, refinement techniques, Phantom Arts, Domains, soul erosion, cultivating NPCs and flight.
 

@@ -479,7 +479,6 @@ bool PopulateCultivationConfig(const FJsonObject& Obj, FMurimCultivationConfig& 
 	bool bOk = Algo::AllOf(Obj.Values, [](const auto& Field) { return Field.Value->Type == EJson::Number; });
 	bOk &= ReadJsonWholeNumber(Obj, TEXT("schemaVersion"), C.SchemaVersion);
 	bOk &= ReadJsonWholeNumber(Obj, TEXT("sessionsPerStage"), C.SessionsPerStage);
-	bOk &= ReadJsonWholeNumber(Obj, TEXT("materialsPerStage"), C.MaterialsPerStage);
 	bOk &= ReadJsonDouble(Obj, TEXT("bloodEssenceCapacity"), C.BloodEssenceCapacity);
 	bOk &= ReadJsonDouble(Obj, TEXT("bloodEssenceGrowthPerRealm"), C.BloodEssenceGrowthPerRealm);
 	bOk &= ReadJsonDouble(Obj, TEXT("essenceCapacity"), C.EssenceCapacity);

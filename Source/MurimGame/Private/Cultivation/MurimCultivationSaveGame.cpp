@@ -17,7 +17,6 @@ void UMurimCultivationSaveGame::Write(const FMurimCultivationState& State)
 		FMurimCultivationPathSave& Saved = Paths.AddDefaulted_GetRef();
 		Saved.StagesEntered = Path.StagesEntered;
 		Saved.Sessions = Path.Sessions;
-		Saved.Materials = Path.Materials;
 		Saved.DemonstratedDepth = static_cast<uint8>(Path.DemonstratedDepth);
 		Saved.Reserve = Path.Reserve;
 		Saved.InjuryHoursLeft = Path.InjuryHoursLeft;
@@ -39,7 +38,6 @@ bool UMurimCultivationSaveGame::Read(FMurimCultivationState& OutState) const
 		FMurimCultivationPathState& Path = OutState.Paths[Index];
 		Path.StagesEntered = Saved.StagesEntered;
 		Path.Sessions = Saved.Sessions;
-		Path.Materials = Saved.Materials;
 		Path.DemonstratedDepth = static_cast<EMurimDaoDepth>(Saved.DemonstratedDepth);
 		Path.Reserve = Saved.Reserve;
 		Path.InjuryHoursLeft = Saved.InjuryHoursLeft;

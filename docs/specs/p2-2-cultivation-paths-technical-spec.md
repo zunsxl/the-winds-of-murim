@@ -41,9 +41,9 @@ Recovery is linear in time and stops at the full reserve. Adding up thousands of
 
 ### 3. Trials
 
-Beginning a trial takes the materials, raises that path's count of trials begun and marks the trial as under way. The count is the trial's number. Ending it needs that number while the trial is under way. A second call, an old number and a wrong one all return false and change nothing.
+Beginning a trial raises that path's count of trials begun and marks the trial as under way. The count is the trial's number. Ending it needs that number while the trial is under way. A second call, an old number and a wrong one all return false and change nothing.
 
-The count and the mark are part of the saved state, and the materials are already gone from it. A trial that is resumed therefore has the same number, cannot charge again and can end only once.
+The count and the mark are part of the saved state. A trial that is resumed therefore has the same number and can end only once.
 
 ### 4. Saving
 
@@ -53,11 +53,11 @@ The count and the mark are part of the saved state, and the materials are alread
 
 ## Data
 
-`Content/Data/Cultivation.json` holds every trial number under the camelCase name of its field in `FMurimCultivationConfig`. All keys are required and `schemaVersion` is 1. Every value is a plain number, so `true`, text and numbers in quotes are faults. The version and the two counts are whole numbers, and any fraction is a fault. Any fault falls back whole to the compiled defaults, which equal the shipped file.
+`Content/Data/Cultivation.json` holds every trial number under the camelCase name of its field in `FMurimCultivationConfig`. All keys are required and `schemaVersion` is 1. Every value is a plain number, so `true`, text and numbers in quotes are faults. The version and the sessions are whole numbers, and any fraction is a fault. Any fault falls back whole to the compiled defaults, which equal the shipped file.
 
 | Fields | Allowed, ends included |
 |---|---|
-| `sessionsPerStage`, `materialsPerStage` | 1 to 1000 |
+| `sessionsPerStage` | 1 to 1000 |
 | `bloodEssenceCapacity`, `essenceCapacity`, `soulEssenceCapacity` | 1 to 10,000 |
 | `bloodEssenceGrowthPerRealm`, `soulEssenceGrowthPerRealm` | 1 to 4 |
 | `essenceGrowthPerRealm` | 1.01 to 4 |
@@ -79,7 +79,7 @@ Outside Shipping builds only. Paths are `body`, `essence` and `soul`, in any let
 | Command | Does |
 |---|---|
 | `Murim.Cultivation.Show` | Prints rank, next step, gate, reserve and injury of each path |
-| `Murim.Cultivation.Train <path> <sessions> <materials>` | Offers training and prints what was used |
+| `Murim.Cultivation.Train <path> <sessions>` | Offers training and prints what was used |
 | `Murim.Cultivation.Prove <path> <depth>` | Records a demonstration: `glimpse`, `understanding`, `embodiment`, `domain` or `unity` |
 | `Murim.Cultivation.Begin <path>` | Begins the trial, or prints what is missing |
 | `Murim.Cultivation.Resolve <path> <outcome>` | Ends the trial under way: `success`, `failure` or `overstrain` |
@@ -110,7 +110,7 @@ Outside Shipping builds only. Paths are `body`, `essence` and `soul`, in any let
 |---|---|
 | T-CORE-32 | The ladder of 36 stages, each path climbed alone, immortality on entering realm 9, no step past Peak 9, realm and stage names |
 | T-CORE-33 | Training in any order and portions, one step per offer, unused amounts returned, and the cost of one, two and three paths |
-| T-CORE-34 | Beginning and ending trials: refusals that cost nothing, materials spent once, success, failure, old and wrong numbers |
+| T-CORE-34 | Beginning and ending trials: refusals that change nothing, success, failure, old and wrong numbers |
 | T-CORE-35 | The gates at 4, 7 and 9 on every path, one depth short, exact and deeper, and no gate anywhere else |
 | T-CORE-36 | Overstrain: rank, insight and sessions kept, the path barred until treated, the other paths free, the lowered Blood Essence and the retry |
 | T-CORE-37 | All 36 Essence capacities, spending all or nothing, and recovery by activity however the time is divided |

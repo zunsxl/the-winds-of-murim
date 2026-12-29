@@ -57,7 +57,8 @@ bool SameView(const FMurimCultivationModel& A, const FMurimCultivationModel& B)
 	             BodyA.Strength == BodyB.Strength && BodyA.Speed == BodyB.Speed && BodyA.Durability == BodyB.Durability;
 	for (const EMurimCultivationPath Path : AllPaths)
 	{
-		bSame = bSame && A.GetRank(Path) == B.GetRank(Path) && A.GetRemainingCost(Path) == B.GetRemainingCost(Path) &&
+		bSame = bSame && A.GetRank(Path) == B.GetRank(Path) &&
+		        A.GetRemainingSessions(Path) == B.GetRemainingSessions(Path) &&
 		        A.GetActiveTrial(Path) == B.GetActiveTrial(Path) &&
 		        A.GetDemonstratedDepth(Path) == B.GetDemonstratedDepth(Path) &&
 		        A.GetReserve(Path) == B.GetReserve(Path) && A.GetReserveCapacity(Path) == B.GetReserveCapacity(Path) &&
@@ -93,8 +94,7 @@ void Climb(FAutomationTestBase& Test, FMurimCultivationModel& Model, EMurimCulti
 	while (Model.GetRank(Path).StagesEntered < Stages)
 	{
 		const int32 Before = Model.GetRank(Path).StagesEntered;
-		Model.Train(Path,
-		            FMurimCultivationCost{Model.GetConfig().SessionsPerStage, Model.GetConfig().MaterialsPerStage});
+		Model.Train(Path, Model.GetConfig().SessionsPerStage);
 		if (IsThreshold(Before))
 		{
 			Model.RecordDemonstration(Path, GateOf(Before / 4 + 1));
@@ -134,7 +134,7 @@ struct FMove
 {
 	EMove Kind = EMove::Train;
 	EMurimCultivationPath Path = EMurimCultivationPath::Body;
-	FMurimCultivationCost Offer;
+	int32 Sessions = 0;
 	EMurimDaoDepth Depth = EMurimDaoDepth::None;
 	EMurimTrialOutcome Outcome = EMurimTrialOutcome::Success;
 	int32 Choice = 0; // Which number or amount to try, some of them wrong on purpose
@@ -152,9 +152,7 @@ FMove RollMove(FMurimRng& Rng)
 	if (Kind < 40)
 	{
 		Move.Kind = EMove::Train;
-		const bool bVast = Move.Choice == 0;
-		Move.Offer.Sessions = bVast ? MaxInt : Rng.NextIntRange(-2, 12);
-		Move.Offer.Materials = bVast ? MaxInt : Rng.NextIntRange(-2, 8);
+		Move.Sessions = Move.Choice == 0 ? MaxInt : Rng.NextIntRange(-2, 12);
 	}
 	else if (Kind < 45)
 	{
@@ -224,7 +222,7 @@ double AmountFor(double Reserve, const FMove& Move)
 
 struct FAnswer
 {
-	FMurimCultivationCost Used;
+	int32 Used = 0; // Sessions
 	int32 Trial = 0;
 	bool bDone = false;
 };
@@ -235,7 +233,7 @@ FAnswer Play(FMurimCultivationModel& Model, const FMove& Move)
 	switch (Move.Kind)
 	{
 	case EMove::Train:
-		Answer.Used = Model.Train(Move.Path, Move.Offer);
+		Answer.Used = Model.Train(Move.Path, Move.Sessions);
 		break;
 	case EMove::Show:
 		Model.RecordDemonstration(Move.Path, Move.Depth);
@@ -255,11 +253,6 @@ FAnswer Play(FMurimCultivationModel& Model, const FMove& Move)
 		break;
 	}
 	return Answer;
-}
-
-int32 TakenFrom(int32 Offer, int32 Need)
-{
-	return Offer <= 0 ? 0 : Offer < Need ? Offer : Need;
 }
 
 /** Hours from empty to full by the table in rule 15. 0 where nothing comes back. */
@@ -294,21 +287,18 @@ FMurimCultivationState Foretell(const FMurimCultivationState& Before, const FMov
 {
 	FMurimCultivationState After = Before;
 	FMurimCultivationPathState& Mine = After.Paths[Idx(Move.Path)];
-	const bool bPaid = Mine.Sessions == 10 && Mine.Materials == 6;
 	switch (Move.Kind)
 	{
 	case EMove::Train:
 		if (!Mine.bTrialActive && Mine.StagesEntered < Summit)
 		{
-			OutAnswer.Used.Sessions = TakenFrom(Move.Offer.Sessions, 10 - Mine.Sessions);
-			OutAnswer.Used.Materials = TakenFrom(Move.Offer.Materials, 6 - Mine.Materials);
-			Mine.Sessions += OutAnswer.Used.Sessions;
-			Mine.Materials += OutAnswer.Used.Materials;
-			if (Mine.Sessions == 10 && Mine.Materials == 6 && !IsThreshold(Mine.StagesEntered))
+			const int32 Need = 10 - Mine.Sessions;
+			OutAnswer.Used = Move.Sessions <= 0 ? 0 : Move.Sessions < Need ? Move.Sessions : Need;
+			Mine.Sessions += OutAnswer.Used;
+			if (Mine.Sessions == 10 && !IsThreshold(Mine.StagesEntered))
 			{
 				++Mine.StagesEntered;
 				Mine.Sessions = 0;
-				Mine.Materials = 0;
 			}
 		}
 		break;
@@ -316,10 +306,9 @@ FMurimCultivationState Foretell(const FMurimCultivationState& Before, const FMov
 		Mine.DemonstratedDepth = Move.Depth > Mine.DemonstratedDepth ? Move.Depth : Mine.DemonstratedDepth;
 		break;
 	case EMove::Begin:
-		if (IsThreshold(Mine.StagesEntered) && bPaid && !Mine.bTrialActive && Mine.InjuryHoursLeft <= 0.0 &&
-		    Mine.DemonstratedDepth >= GateOf(Mine.StagesEntered / 4 + 1))
+		if (IsThreshold(Mine.StagesEntered) && Mine.Sessions == 10 && !Mine.bTrialActive &&
+		    Mine.InjuryHoursLeft <= 0.0 && Mine.DemonstratedDepth >= GateOf(Mine.StagesEntered / 4 + 1))
 		{
-			Mine.Materials = 0;
 			Mine.bTrialActive = true;
 			++Mine.TrialsBegun;
 			OutAnswer.bDone = true;
@@ -401,11 +390,11 @@ FMurimCultivationState Foretell(const FMurimCultivationState& Before, const FMov
 /** Places in play that a broken save can start from. */
 enum class EPlace : uint8
 {
-	Untrained,      // Paid for the first realm
+	Untrained,      // Trained for the first realm
 	UntrainedTrial, // In the first trial
 	UntrainedHurt,
 	Inside, // Mid 4, part way
-	Peak,   // Peak 3, paid and shown Understanding
+	Peak,   // Peak 3, trained and shown Understanding
 	Trial,  // The trial for realm 4
 	Hurt,   // Overstrained in it
 	Realm7, // Early 7
@@ -428,13 +417,13 @@ void PlayTo(FAutomationTestBase& Test, FMurimCultivationModel& Model, EMurimCult
 	}
 	if (Place == EPlace::Inside)
 	{
-		Model.Train(Path, FMurimCultivationCost{3, 2});
+		Model.Train(Path, 3);
 	}
 	const bool bFirst = Place == EPlace::UntrainedTrial || Place == EPlace::UntrainedHurt;
 	const bool bFourth = Place == EPlace::Peak || Place == EPlace::Trial || Place == EPlace::Hurt;
 	if (bFirst || bFourth || Place == EPlace::Untrained)
 	{
-		Model.Train(Path, FMurimCultivationCost{10, 6});
+		Model.Train(Path, 10);
 	}
 	if (bFourth)
 	{
@@ -480,8 +469,7 @@ constexpr FReal RealFields[] = {&FMurimCultivationConfig::BloodEssenceCapacity,
 
 bool SameConfig(const FMurimCultivationConfig& A, const FMurimCultivationConfig& B)
 {
-	bool bSame = A.SchemaVersion == B.SchemaVersion && A.SessionsPerStage == B.SessionsPerStage &&
-	             A.MaterialsPerStage == B.MaterialsPerStage;
+	bool bSame = A.SchemaVersion == B.SchemaVersion && A.SessionsPerStage == B.SessionsPerStage;
 	for (const FReal Field : RealFields)
 	{
 		bSame = bSame && A.*Field == B.*Field;
@@ -506,7 +494,8 @@ void ExpectConfig(FAutomationTestBase& Test, const FMurimCultivationConfig& Conf
 } // namespace MurimCultivationStateTest
 
 // T-CORE-39: Rules 1 to 20 at once. Long random play on three paths. After every move the whole state is what the rules
-// demand, the other paths are as they were, nothing is paid or gained twice, and the state could be saved and loaded.
+// demand, the other paths are as they were, nothing is trained or gained twice, and the state could be saved and
+// loaded.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimCultivationRandomT39Test, "MurimCore.Cultivation.T_CORE_39_RandomPlayInvariants",
                                  MurimCultivationStateTest::Flags)
 
@@ -528,7 +517,7 @@ bool FMurimCultivationRandomT39Test::RunTest(const FString& Parameters)
 		FMurimCultivationConfig Config;
 		Config.BloodEssenceGrowthPerRealm = BloodGrowth;
 		FMurimCultivationModel Model(Config);
-		FMurimCultivationCost Used[3];
+		int32 Used[3] = {};
 		TArray<int32> Numbers[3];
 		for (int32 Turn = 0; Turn < 6000; ++Turn)
 		{
@@ -553,8 +542,8 @@ bool FMurimCultivationRandomT39Test::RunTest(const FString& Parameters)
 					Numbers[Mine].Add(Got.Trial);
 				}
 				const FMurimCultivationPathState& Asked = Before.Paths[Mine];
-				ShutGates += IsThreshold(Asked.StagesEntered) && Asked.Sessions == 10 && Asked.Materials == 6 &&
-				                     Asked.InjuryHoursLeft <= 0.0 && !Want.bDone
+				ShutGates += IsThreshold(Asked.StagesEntered) && Asked.Sessions == 10 && Asked.InjuryHoursLeft <= 0.0 &&
+				                     !Want.bDone
 				                 ? 1
 				                 : 0;
 			}
@@ -565,8 +554,7 @@ bool FMurimCultivationRandomT39Test::RunTest(const FString& Parameters)
 				Injuries += Move.Outcome == EMurimTrialOutcome::Overstrain ? 1 : 0;
 			}
 
-			Used[Mine].Sessions += Got.Used.Sessions;
-			Used[Mine].Materials += Got.Used.Materials;
+			Used[Mine] += Got.Used;
 			for (int32 Path = 0; Path < 3; ++Path)
 			{
 				const FMurimCultivationPathState& Now = After.Paths[Path];
@@ -577,13 +565,9 @@ bool FMurimCultivationRandomT39Test::RunTest(const FString& Parameters)
 				Expect(*this, Now.StagesEntered >= Before.Paths[Path].StagesEntered, Where + TEXT(": a rank fell"));
 				Healings += Before.Paths[Path].InjuryHoursLeft > 0.0 && Now.InjuryHoursLeft <= 0.0 ? 1 : 0;
 
-				// Everything taken from the player is in a step entered, in a trial or still in hand
-				const int32 Realms = (Now.StagesEntered + 3) / 4;
-				Expect(*this, Used[Path].Sessions == 10 * Now.StagesEntered + Now.Sessions,
+				// Every session used is in a step entered or in the next one, however many trials have failed
+				Expect(*this, Used[Path] == 10 * Now.StagesEntered + Now.Sessions,
 				       Where + TEXT(": sessions were lost or made"));
-				Expect(*this,
-				       Used[Path].Materials == 6 * (Now.StagesEntered - Realms) + 6 * Now.TrialsBegun + Now.Materials,
-				       Where + TEXT(": materials were lost or made"));
 
 				// A cost is exact. Only recovery and the limit of a fractured body may round.
 				if (Move.Kind == EMove::Wait)
@@ -669,8 +653,7 @@ bool FMurimCultivationTwinT39Test::RunTest(const FString& Parameters)
 				{ Model.ResolveBreakthrough(Path, Model.GetActiveTrial(Path), Outcome); };
 			};
 			const auto Begin = [Path](FMurimCultivationModel& Model) { Model.BeginBreakthrough(Path); };
-			const auto Train = [Path](FMurimCultivationModel& Model)
-			{ Model.Train(Path, FMurimCultivationCost{7, 5}); };
+			const auto Train = [Path](FMurimCultivationModel& Model) { Model.Train(Path, 7); };
 			const auto Treat = [Path](FMurimCultivationModel& Model)
 			{ Pass(Model, EMurimCultivationActivity::Rehabilitation, 48.0 / 7.0, Path); };
 
@@ -682,9 +665,7 @@ bool FMurimCultivationTwinT39Test::RunTest(const FString& Parameters)
 				Both(TEXT("The rest of the training"), Train);
 				Both(TEXT("A trial"), Begin);
 				Both(TEXT("A failure"), Resolve(EMurimTrialOutcome::Failure));
-				Both(TEXT("New materials"), Train);
-				Both(TEXT("The last of them"), Train);
-				Both(TEXT("A second trial"), Begin);
+				Both(TEXT("A second trial at once"), Begin);
 				Both(TEXT("Rest during a trial"), [Path](FMurimCultivationModel& Model)
 				     { Pass(Model, EMurimCultivationActivity::Lull, 0.11, Path); });
 				Both(TEXT("An overstrain"), Resolve(EMurimTrialOutcome::Overstrain));
@@ -692,8 +673,7 @@ bool FMurimCultivationTwinT39Test::RunTest(const FString& Parameters)
 				{
 					Both(TEXT("Treatment"), Treat);
 				}
-				Both(TEXT("Materials again"), Train);
-				Both(TEXT("The last of those"), Train);
+				Both(TEXT("Training that nothing needs"), Train);
 				Both(TEXT("A third trial"), Begin);
 				Both(TEXT("A success"), Resolve(EMurimTrialOutcome::Success));
 			}
@@ -723,7 +703,7 @@ bool FMurimCultivationTwinT39Test::RunTest(const FString& Parameters)
 	return !HasAnyErrors();
 }
 
-// T-CORE-39: EC-2, C06. A trial saved half way is the same trial: paid once, ended once, under the same number.
+// T-CORE-39: EC-2, C06. A trial saved half way is the same trial: begun once, ended once, under the same number.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimCultivationResumeT39Test, "MurimCore.Cultivation.T_CORE_39_ResumeDuringTrial",
                                  MurimCultivationStateTest::Flags)
 
@@ -747,7 +727,7 @@ bool FMurimCultivationResumeT39Test::RunTest(const FString& Parameters)
 			Expect(*this, SameView(Loaded, Model), TEXT("Nothing changed on the way"));
 			Expect(*this, Loaded.GetActiveTrial(Path) == Trial, TEXT("The same trial under the same number"));
 			Expect(*this, Loaded.BeginBreakthrough(Path) == 0, TEXT("It cannot begin again"));
-			Expect(*this, Loaded.Train(Path, FMurimCultivationCost{10, 6}).IsZero(), TEXT("It is not paid again"));
+			Expect(*this, Loaded.Train(Path, 10) == 0, TEXT("It takes no training"));
 			Expect(*this, !Loaded.ResolveBreakthrough(Path, Trial + 1, Outcome), TEXT("Another number"));
 			Expect(*this, Loaded.ResolveBreakthrough(Path, Trial, Outcome), TEXT("It ends"));
 			Expect(*this, Loaded.GetRank(Path).StagesEntered == (Outcome == EMurimTrialOutcome::Success ? 13 : 12),
@@ -775,7 +755,7 @@ bool FMurimCultivationImpossibleT39Test::RunTest(const FString& Parameters)
 	FMurimCultivationModel Present;
 	Climb(*this, Present, EMurimCultivationPath::Body, 7);
 	Climb(*this, Present, EMurimCultivationPath::Essence, 13);
-	Present.Train(EMurimCultivationPath::Soul, FMurimCultivationCost{4, 3});
+	Present.Train(EMurimCultivationPath::Soul, 4);
 	const FMurimCultivationState Kept = Present.GetState();
 
 	const auto ExpectRefused = [this, &Present, &Kept](const FMurimCultivationState& State, const FString& What)
@@ -809,7 +789,6 @@ bool FMurimCultivationImpossibleT39Test::RunTest(const FString& Parameters)
 	    // Amounts that are no amounts
 	    {TEXT("Negative sessions"), EPlace::Inside, [](FPath& P) { P.Sessions = -1; }},
 	    {TEXT("The fewest sessions"), EPlace::Inside, [](FPath& P) { P.Sessions = MinInt; }},
-	    {TEXT("Negative materials"), EPlace::Inside, [](FPath& P) { P.Materials = -1; }},
 	    {TEXT("A negative reserve"), EPlace::Inside, [](FPath& P) { P.Reserve = -1e-9; }},
 	    {TEXT("A reserve of NaN"), EPlace::Inside, [](FPath& P) { P.Reserve = NaN; }},
 	    {TEXT("An infinite reserve"), EPlace::Inside, [](FPath& P) { P.Reserve = Infinity; }},
@@ -846,7 +825,6 @@ bool FMurimCultivationImpossibleT39Test::RunTest(const FString& Parameters)
 	     [](FPath& P)
 	     {
 		     P.bTrialActive = true;
-		     P.Materials = 0;
 		     P.TrialsBegun = 9;
 	     }},
 	    {TEXT("A trial at the summit"), EPlace::Summit,
@@ -855,7 +833,6 @@ bool FMurimCultivationImpossibleT39Test::RunTest(const FString& Parameters)
 		     P.bTrialActive = true;
 		     P.TrialsBegun = 20;
 	     }},
-	    {TEXT("A trial with materials in hand"), EPlace::Trial, [](FPath& P) { P.Materials = 1; }},
 	    {TEXT("A trial with an injury"), EPlace::Trial,
 	     [](FPath& P)
 	     {
@@ -876,8 +853,7 @@ bool FMurimCultivationImpossibleT39Test::RunTest(const FString& Parameters)
 	     }},
 	    // Things a path cannot have
 	    {TEXT("A reserve without training"), EPlace::Untrained, [](FPath& P) { P.Reserve = 1.0; }},
-	    {TEXT("Work beyond the summit"), EPlace::Summit, [](FPath& P) { P.Sessions = 1; }},
-	    {TEXT("Materials beyond the summit"), EPlace::Summit, [](FPath& P) { P.Materials = 1; }}};
+	    {TEXT("Work beyond the summit"), EPlace::Summit, [](FPath& P) { P.Sessions = 1; }}};
 
 	for (const EMurimCultivationPath Path : AllPaths)
 	{
@@ -934,7 +910,6 @@ bool FMurimCultivationFewSessionsT39Test::RunTest(const FString& Parameters)
 
 	FMurimCultivationConfig Cheap;
 	Cheap.SessionsPerStage = 4;
-	Cheap.MaterialsPerStage = 3;
 	for (const EMurimCultivationPath Path : AllPaths)
 	{
 		for (const EPlace Place : {EPlace::UntrainedTrial, EPlace::Trial, EPlace::UntrainedHurt, EPlace::Hurt})
@@ -953,19 +928,19 @@ bool FMurimCultivationFewSessionsT39Test::RunTest(const FString& Parameters)
 			{
 				const int32 Trial = Loaded.GetActiveTrial(Path);
 				Expect(*this, Trial == Old.GetActiveTrial(Path), TEXT("The trial keeps its number"));
-				Expect(*this, Loaded.GetRemainingCost(Path).IsZero() && Loaded.GetCostTo(Path, Early).IsZero(),
-				       TEXT("The step under trial costs nothing more"));
-				Expect(*this, Loaded.Train(Path, FMurimCultivationCost{10, 6}).IsZero(), TEXT("No training during it"));
+				Expect(*this, Loaded.GetRemainingSessions(Path) == 0 && Loaded.GetSessionsTo(Path, Early) == 0,
+				       TEXT("The step under trial needs nothing more"));
+				Expect(*this, Loaded.Train(Path, 10) == 0, TEXT("No training during it"));
 				FMurimCultivationModel Won = Loaded;
 				Expect(*this, Won.ResolveBreakthrough(Path, Trial, EMurimTrialOutcome::Success), TEXT("It succeeds"));
 				Expect(*this, Won.GetRank(Path) == Early && Won.GetState().Paths[Idx(Path)].Sessions == 0,
 				       TEXT("It leads to Early with nothing done"));
 				Expect(*this, Loaded.ResolveBreakthrough(Path, Trial, EMurimTrialOutcome::Failure), TEXT("It fails"));
 			}
-			Expect(*this, Loaded.GetRemainingCost(Path) == FMurimCultivationCost{6, 6},
-			       TEXT("The next attempt costs what is missing under the new numbers"));
-			Expect(*this, Loaded.Train(Path, FMurimCultivationCost{10, 10}) == FMurimCultivationCost{6, 6},
-			       TEXT("It can be paid, injured or not"));
+			Expect(*this, Loaded.GetRemainingSessions(Path) == 6,
+			       TEXT("The next attempt needs what is missing under the new numbers"));
+			Expect(*this, Loaded.BeginBreakthrough(Path) == 0, TEXT("It cannot begin before"));
+			Expect(*this, Loaded.Train(Path, 10) == 6, TEXT("It can be trained, injured or not"));
 			Pass(Loaded, EMurimCultivationActivity::Rehabilitation, 48.0, Path);
 			Expect(*this, Loaded.BeginBreakthrough(Path) != 0, TEXT("And tried again"));
 		}
@@ -989,7 +964,7 @@ bool FMurimCultivationLastRealmT39Test::RunTest(const FString& Parameters)
 		     P.bTrialActive = true;
 		     P.TrialsBegun = 10;
 	     }},
-	    {TEXT("A paid trial for a tenth realm"), EPlace::Realm9,
+	    {TEXT("A trained trial for a tenth realm"), EPlace::Realm9,
 	     [](FPath& P)
 	     {
 		     P.bTrialActive = true;
@@ -1028,16 +1003,14 @@ bool FMurimCultivationLastRealmT39Test::RunTest(const FString& Parameters)
 			// Too much work enters one stage more below the summit, and is impossible on it
 			FMurimCultivationState Much = Good;
 			Much.Paths[Idx(Path)].Sessions = MaxInt;
-			Much.Paths[Idx(Path)].Materials = MaxInt;
 			if (Stages < Summit)
 			{
 				FMurimCultivationState Want = Good;
 				Want.Paths[Idx(Path)].StagesEntered = Stages + 1;
 				Expect(*this, Loaded.RestoreState(Much) && SameState(Loaded.GetState(), Want),
-				       TEXT("A paid step of realm 9 is entered without a trial"));
+				       TEXT("A trained step of realm 9 is entered without a trial"));
 				FMurimCultivationState Partly = Good;
 				Partly.Paths[Idx(Path)].Sessions = 9;
-				Partly.Paths[Idx(Path)].Materials = 6;
 				Expect(*this, Loaded.RestoreState(Partly) && SameState(Loaded.GetState(), Partly),
 				       TEXT("Work towards the next stage of realm 9"));
 			}
@@ -1094,7 +1067,7 @@ bool FMurimCultivationPassedGatesT39Test::RunTest(const FString& Parameters)
 					const bool bMet = Depth >= Passed && Depth >= Next;
 					FMurimCultivationModel Trying = Climber;
 					Trying.RecordDemonstration(Path, EMurimDaoDepth::Unity);
-					Trying.Train(Path, FMurimCultivationCost{10, 6});
+					Trying.Train(Path, 10);
 					const int32 Trial = Trying.BeginBreakthrough(Path);
 					Save = Trying.GetState();
 					Save.Paths[Idx(Path)].DemonstratedDepth = Depth;
@@ -1143,18 +1116,16 @@ bool FMurimCultivationMillionT39Test::RunTest(const FString& Parameters)
 			Beyond.Paths[Idx(Path)].TrialsBegun = Million + 1;
 			Expect(*this, !Loaded.RestoreState(Beyond) && SameView(Loaded, Model), TEXT("1,000,001 is refused"));
 
-			// Failed or overstrained, paid and healed again, there is no next one
+			// Failed, or overstrained and healed again, there is no next one
 			for (const EMurimTrialOutcome Outcome : {EMurimTrialOutcome::Failure, EMurimTrialOutcome::Overstrain})
 			{
 				FMurimCultivationModel Last = Loaded;
 				Expect(*this, Last.ResolveBreakthrough(Path, Million, Outcome), TEXT("The millionth trial ends"));
-				Expect(*this, Last.Train(Path, FMurimCultivationCost{10, 6}) == FMurimCultivationCost{0, 6},
-				       TEXT("New materials"));
 				Pass(Last, EMurimCultivationActivity::Rehabilitation, 48.0, Path);
 				const FMurimCultivationState Before = Last.GetState();
 				const FMurimBreakthroughPreview Preview = Last.PreviewBreakthrough(Path);
 				Expect(*this,
-				       Preview.bAtThreshold && Preview.MissingTraining.IsZero() && !Preview.bInjured &&
+				       Preview.bAtThreshold && Preview.MissingSessions == 0 && !Preview.bInjured &&
 				           !Preview.bTrialActive && Preview.DemonstratedDepth >= Preview.RequiredDepth,
 				       TEXT("Nothing else is missing"));
 				Expect(*this, Preview.bTrialsSpent && !Preview.CanBegin(), TEXT("The preview names the limit"));
@@ -1170,7 +1141,7 @@ bool FMurimCultivationMillionT39Test::RunTest(const FString& Parameters)
 				{
 					if (Other != Path)
 					{
-						Last.Train(Other, FMurimCultivationCost{10, 6});
+						Last.Train(Other, 10);
 						const FMurimBreakthroughPreview Free = Last.PreviewBreakthrough(Other);
 						Expect(*this, !Free.bTrialsSpent && Free.CanBegin(),
 						       TEXT("The other paths have their trials left"));
@@ -1190,7 +1161,7 @@ bool FMurimCultivationMillionT39Test::RunTest(const FString& Parameters)
 	return !HasAnyErrors();
 }
 
-// T-CORE-39: Rule 21. No trial and no injury comes from nothing: a step is paid with at least one session, and a
+// T-CORE-39: Rule 21. No trial and no injury comes from nothing: a step takes at least one session, and a
 // failure keeps it. Fewer sessions than the present numbers ask for are the work of retuning.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimCultivationNoSessionT39Test, "MurimCore.Cultivation.T_CORE_39_TrialsWithoutWork",
                                  MurimCultivationStateTest::Flags)
@@ -1220,7 +1191,7 @@ bool FMurimCultivationNoSessionT39Test::RunTest(const FString& Parameters)
 			Climb(*this, Climber, Path, Peak);
 			FMurimCultivationModel Trying = Climber;
 			Trying.RecordDemonstration(Path, EMurimDaoDepth::Unity);
-			Trying.Train(Path, FMurimCultivationCost{10, 6});
+			Trying.Train(Path, 10);
 			const int32 Trial = Trying.BeginBreakthrough(Path);
 			FMurimCultivationModel Hurt = Trying;
 			Hurt.ResolveBreakthrough(Path, Trial, EMurimTrialOutcome::Overstrain);
@@ -1234,9 +1205,6 @@ bool FMurimCultivationNoSessionT39Test::RunTest(const FString& Parameters)
 				ExpectLoad(Failed.GetState(), Sessions, Sessions > 0 || Peak > 0, TEXT("a failure"));
 				ExpectLoad(Climber.GetState(), Sessions, true, TEXT("a sound path"));
 			}
-			FMurimCultivationState Supplied = Hurt.GetState();
-			Supplied.Paths[Idx(Path)].Materials = 6;
-			ExpectLoad(Supplied, 0, false, TEXT("an injury with new materials"));
 		}
 	}
 	return !HasAnyErrors();
@@ -1252,10 +1220,8 @@ bool FMurimCultivationRetuneT39Test::RunTest(const FString& Parameters)
 
 	FMurimCultivationConfig Cheaper;
 	Cheaper.SessionsPerStage = 4;
-	Cheaper.MaterialsPerStage = 3;
 	FMurimCultivationConfig Dearer;
 	Dearer.SessionsPerStage = 20;
-	Dearer.MaterialsPerStage = 12;
 	FMurimCultivationConfig Smaller;
 	Smaller.EssenceGrowthPerRealm = 1.5;
 	Smaller.BloodEssenceCapacity = 30.0;
@@ -1270,10 +1236,10 @@ bool FMurimCultivationRetuneT39Test::RunTest(const FString& Parameters)
 			Climb(*this, Old, Path, Stages);
 			Pass(Old, EMurimCultivationActivity::Circulation, 1000.0, Path);
 			const FMurimCultivationState Climbed = Old.GetState();
-			Old.Train(Path, FMurimCultivationCost{9, 5});
+			Old.Train(Path, 9);
 			const FMurimCultivationState Save = Old.GetState();
 
-			// Cheaper steps: what is now fully paid is entered inside a realm and waits at a threshold
+			// Cheaper steps: what is now fully trained is entered inside a realm and waits at a threshold
 			FMurimCultivationModel Loaded(Cheaper);
 			Expect(*this, Loaded.RestoreState(Save), Where + TEXT(": cheaper steps accept the save"));
 			FMurimCultivationState Want = Save;
@@ -1281,13 +1247,12 @@ bool FMurimCultivationRetuneT39Test::RunTest(const FString& Parameters)
 			const bool bWaits = IsThreshold(Stages);
 			Mine.StagesEntered = bWaits ? Stages : Stages + 1;
 			Mine.Sessions = bWaits ? 4 : 0;
-			Mine.Materials = bWaits ? 3 : 0;
 			Expect(*this, SameState(Loaded.GetState(), Want), Where + TEXT(": cheaper steps"));
 
 			// Dearer steps: nothing is lost and the rest is still due
 			FMurimCultivationModel Costly(Dearer);
 			Expect(*this, Costly.RestoreState(Save) && SameState(Costly.GetState(), Save), Where + TEXT(": dearer"));
-			Expect(*this, Costly.GetRemainingCost(Path) == FMurimCultivationCost{11, 7}, Where + TEXT(": still due"));
+			Expect(*this, Costly.GetRemainingSessions(Path) == 11, Where + TEXT(": still due"));
 
 			// Smaller reserves spill what they cannot hold
 			FMurimCultivationModel Tight(Smaller);
@@ -1303,19 +1268,17 @@ bool FMurimCultivationRetuneT39Test::RunTest(const FString& Parameters)
 		FMurimCultivationState Much = Model.GetState();
 		Much.Paths[Idx(Path)].Sessions = MaxInt;
 		FMurimCultivationState Want = Much;
-		Want.Paths[Idx(Path)].Sessions = 10;
-		FMurimCultivationModel Loaded;
-		Expect(*this, Loaded.RestoreState(Much) && SameState(Loaded.GetState(), Want), TEXT("Too much work"));
-		Much.Paths[Idx(Path)].Sessions = 3;
-		Much.Paths[Idx(Path)].Materials = MaxInt;
-		Want.Paths[Idx(Path)].Sessions = 3;
-		Want.Paths[Idx(Path)].Materials = 6;
-		Expect(*this, Loaded.RestoreState(Much) && SameState(Loaded.GetState(), Want), TEXT("Too many materials"));
-		Much.Paths[Idx(Path)].Sessions = MaxInt;
 		Want.Paths[Idx(Path)].StagesEntered = 15;
 		Want.Paths[Idx(Path)].Sessions = 0;
-		Want.Paths[Idx(Path)].Materials = 0;
+		FMurimCultivationModel Loaded;
 		Expect(*this, Loaded.RestoreState(Much) && SameState(Loaded.GetState(), Want), TEXT("One step, never two"));
+		FMurimCultivationModel Waiting;
+		PlayTo(*this, Waiting, Path, EPlace::Peak);
+		Want = Waiting.GetState();
+		Much = Want;
+		Much.Paths[Idx(Path)].Sessions = MaxInt;
+		Expect(*this, Loaded.RestoreState(Much) && SameState(Loaded.GetState(), Want),
+		       TEXT("Peak waits for its trial"));
 
 		// Too long an injury, and too full a fractured body
 		FMurimCultivationModel Hurt;
@@ -1330,15 +1293,15 @@ bool FMurimCultivationRetuneT39Test::RunTest(const FString& Parameters)
 		       TEXT("A fractured body holds half"));
 	}
 
-	// Six of eight measures under older numbers are all six of the present ones, so rule 3 enters the step
+	// Ten of twenty sessions under older numbers are all ten of the present ones, so rule 3 enters the step
 	FMurimCultivationConfig Older;
-	Older.MaterialsPerStage = 8;
+	Older.SessionsPerStage = 20;
 	FMurimCultivationModel Old(Older);
 	Climb(*this, Old, EMurimCultivationPath::Body, 1);
-	Old.Train(EMurimCultivationPath::Body, FMurimCultivationCost{10, 6});
+	Old.Train(EMurimCultivationPath::Body, 10);
 	FMurimCultivationModel Loaded;
 	Expect(*this, Loaded.RestoreState(Old.GetState()), TEXT("A save from play loads under new numbers"));
-	Expect(*this, Loaded.GetRank(EMurimCultivationPath::Body).StagesEntered == 2, TEXT("A paid step is entered"));
+	Expect(*this, Loaded.GetRank(EMurimCultivationPath::Body).StagesEntered == 2, TEXT("A trained step is entered"));
 
 	// A trial under way outlives cheaper numbers
 	FMurimCultivationModel Trying;
@@ -1365,8 +1328,7 @@ bool FMurimCultivationConfigT40Test::RunTest(const FString& Parameters)
 	const double Rules[] = {100.0, 1.0,  100.0, 2.0,  100.0, 1.0,  1.35, 1.04,
 	                        1.35,  1.35, 1.0,   0.25, 8.0,   96.0, 48.0, 0.5}; // In the order of RealFields
 	static_assert(sizeof(Rules) / sizeof(Rules[0]) == sizeof(RealFields) / sizeof(RealFields[0]));
-	Expect(*this, Shipped.SchemaVersion == 1 && Shipped.SessionsPerStage == 10 && Shipped.MaterialsPerStage == 6,
-	       TEXT("The whole numbers of the rules"));
+	Expect(*this, Shipped.SchemaVersion == 1 && Shipped.SessionsPerStage == 10, TEXT("The whole numbers of the rules"));
 	for (int32 Field = 0; Field < static_cast<int32>(sizeof(Rules) / sizeof(Rules[0])); ++Field)
 	{
 		Expect(*this, Shipped.*RealFields[Field] == Rules[Field], FString::Printf(TEXT("Default %d"), Field));
@@ -1379,15 +1341,12 @@ bool FMurimCultivationConfigT40Test::RunTest(const FString& Parameters)
 	Base.InjuredBloodEssenceShare = 0.6;
 	ExpectConfig(*this, Base, true, TEXT("Two valid changes"));
 
-	for (int32 FConfig::* const Field : {&FConfig::SessionsPerStage, &FConfig::MaterialsPerStage})
+	for (const int32 Value : {1, 1000, 0, 1001, -1, MaxInt, MinInt})
 	{
-		for (const int32 Value : {1, 1000, 0, 1001, -1, MaxInt, MinInt})
-		{
-			FConfig Config = Base;
-			Config.SoulEssenceCapacity = 50.0;
-			Config.*Field = Value;
-			ExpectConfig(*this, Config, Value >= 1 && Value <= 1000, FString::Printf(TEXT("A step of %d"), Value));
-		}
+		FConfig Config = Base;
+		Config.SoulEssenceCapacity = 50.0;
+		Config.SessionsPerStage = Value;
+		ExpectConfig(*this, Config, Value >= 1 && Value <= 1000, FString::Printf(TEXT("A step of %d"), Value));
 	}
 	for (const int32 Schema : {0, 2, -1, MaxInt})
 	{
@@ -1452,7 +1411,7 @@ bool FMurimCultivationHoursT40Test::RunTest(const FString& Parameters)
 	const auto Try = [this](double Rest, double Lull, double Circulation, double Seclusion, bool bAccepted)
 	{
 		FMurimCultivationConfig Config;
-		Config.MaterialsPerStage = 7;
+		Config.SessionsPerStage = 7;
 		Config.BloodEssenceRestHours = Rest;
 		Config.BloodEssenceLullHours = Lull;
 		Config.EssenceHours = Circulation;
@@ -1504,7 +1463,6 @@ bool FMurimCultivationConfigureT40Test::RunTest(const FString& Parameters)
 
 	FMurimCultivationConfig Own;
 	Own.SessionsPerStage = 3;
-	Own.MaterialsPerStage = 2;
 	FMurimCultivationConfig Broken = Own;
 	Broken.EssenceHours = NaN;
 	const FMurimCultivationState Fresh = FMurimCultivationModel().GetState();
@@ -1527,14 +1485,14 @@ bool FMurimCultivationConfigureT40Test::RunTest(const FString& Parameters)
 			Model.Configure(Way == 1 ? Own : Broken);
 		}
 		Expect(*this, SameState(Model.GetState(), Fresh) && !Model.IsImmortal(), TEXT("Untrained again"));
-		const FMurimCultivationCost Step = Way == 2 ? FMurimCultivationCost{10, 6} : FMurimCultivationCost{3, 2};
+		const int32 Step = Way == 2 ? 10 : 3;
 		for (const EMurimCultivationPath Path : AllPaths)
 		{
 			const FMurimCultivationRank Last = FMurimCultivationRank::Make(9, EMurimCultivationStage::Peak);
-			Expect(*this, Model.GetRemainingCost(Path) == Step, TEXT("The price of a step in these numbers"));
-			Expect(*this, Model.GetCostTo(Path, Last) == FMurimCultivationCost{36 * Step.Sessions, 36 * Step.Materials},
-			       TEXT("The price of the ladder in these numbers"));
-			Expect(*this, Model.Train(Path, FMurimCultivationCost{100, 100}) == Step, TEXT("What a step takes"));
+			Expect(*this, Model.GetRemainingSessions(Path) == Step, TEXT("The sessions of a step in these numbers"));
+			Expect(*this, Model.GetSessionsTo(Path, Last) == 36 * Step,
+			       TEXT("The sessions of the ladder in these numbers"));
+			Expect(*this, Model.Train(Path, 100) == Step, TEXT("What a step takes"));
 		}
 	}
 	return !HasAnyErrors();

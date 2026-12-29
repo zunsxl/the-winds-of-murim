@@ -73,14 +73,13 @@ bool ParseAmount(const FString& Word, int32& OutAmount)
 void PrintPath(const FMurimCultivationModel& Model, EMurimCultivationPath Path, FOutputDevice& Output)
 {
 	const FMurimCultivationRank Rank = Model.GetRank(Path);
-	const FMurimCultivationCost Cost = Model.GetRemainingCost(Path);
 	const FMurimBreakthroughPreview Preview = Model.PreviewBreakthrough(Path);
 	const FString Stage =
 	    Rank.IsTrained()
 	        ? FString::Printf(TEXT(" %s, realm %d"), MurimCultivation::GetStageName(Rank.GetStage()), Rank.GetRealm())
 	        : FString();
-	Output.Logf(TEXT("%s: %s%s. Next step lacks %d sessions and %d materials."), MurimCultivation::GetPathName(Path),
-	            MurimCultivation::GetRealmName(Path, Rank.GetRealm()), *Stage, Cost.Sessions, Cost.Materials);
+	Output.Logf(TEXT("%s: %s%s. Next step lacks %d sessions."), MurimCultivation::GetPathName(Path),
+	            MurimCultivation::GetRealmName(Path, Rank.GetRealm()), *Stage, Model.GetRemainingSessions(Path));
 	Output.Logf(TEXT("  Gate of realm %d: needs %s, shown %s. Trial under way: %d."), Preview.Destination.GetRealm(),
 	            GetDepthName(Preview.RequiredDepth), GetDepthName(Preview.DemonstratedDepth),
 	            Model.GetActiveTrial(Path));
@@ -99,9 +98,7 @@ void PrintMissing(const FMurimCultivationModel& Model, EMurimCultivationPath Pat
 	    {Preview.bInjured, FString::Printf(TEXT("%.2f hours of rehabilitation"), Model.GetInjuryHoursLeft(Path))},
 	    {Preview.DemonstratedDepth < Preview.RequiredDepth,
 	     FString::Printf(TEXT("a demonstration of %s"), GetDepthName(Preview.RequiredDepth))},
-	    {!Preview.MissingTraining.IsZero(),
-	     FString::Printf(TEXT("%d sessions and %d materials"), Preview.MissingTraining.Sessions,
-	                     Preview.MissingTraining.Materials)}};
+	    {Preview.MissingSessions > 0, FString::Printf(TEXT("%d sessions"), Preview.MissingSessions)}};
 	for (const TPair<bool, FString>& Need : Needs)
 	{
 		if (Need.Key)
@@ -130,14 +127,12 @@ bool Show(UMurimCultivationSubsystem& Cultivation, const TArray<FString>& Args, 
 bool Train(UMurimCultivationSubsystem& Cultivation, const TArray<FString>& Args, FOutputDevice& Output)
 {
 	EMurimCultivationPath Path = EMurimCultivationPath::Body;
-	FMurimCultivationCost Offer;
-	if (Args.Num() != 3 || !ParseName(Args[0], PathNames, Path) || !ParseAmount(Args[1], Offer.Sessions) ||
-	    !ParseAmount(Args[2], Offer.Materials))
+	int32 Sessions = 0;
+	if (Args.Num() != 2 || !ParseName(Args[0], PathNames, Path) || !ParseAmount(Args[1], Sessions))
 	{
 		return false;
 	}
-	const FMurimCultivationCost Used = Cultivation.GetModel().Train(Path, Offer);
-	Output.Logf(TEXT("Used %d sessions and %d materials."), Used.Sessions, Used.Materials);
+	Output.Logf(TEXT("Used %d sessions."), Cultivation.GetModel().Train(Path, Sessions));
 	PrintPath(Cultivation.GetModel(), Path, Output);
 	return true;
 }
@@ -252,7 +247,7 @@ const FAutoConsoleCommandWithWorldArgsAndOutputDevice
                 Bind(&Show, TEXT("Show")), ECVF_Cheat);
 const FAutoConsoleCommandWithWorldArgsAndOutputDevice
     TrainCommand(TEXT("Murim.Cultivation.Train"), TEXT("Offers training and prints what was used (non-Shipping only)."),
-                 Bind(&Train, TEXT("Train <body|essence|soul> <sessions> <materials>")), ECVF_Cheat);
+                 Bind(&Train, TEXT("Train <body|essence|soul> <sessions>")), ECVF_Cheat);
 const FAutoConsoleCommandWithWorldArgsAndOutputDevice
     ProveCommand(TEXT("Murim.Cultivation.Prove"), TEXT("Records a demonstration on a path (non-Shipping only)."),
                  Bind(&Prove, TEXT("Prove <body|essence|soul> <glimpse|understanding|embodiment|domain|unity>")),

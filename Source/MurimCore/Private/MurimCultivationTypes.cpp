@@ -27,8 +27,8 @@ bool FMurimCultivationRank::IsAtThreshold() const
 
 bool FMurimBreakthroughPreview::CanBegin() const
 {
-	return bAtThreshold && MissingTraining.IsZero() && DemonstratedDepth >= RequiredDepth && !bInjured &&
-	       !bTrialActive && !bTrialsSpent;
+	return bAtThreshold && MissingSessions == 0 && DemonstratedDepth >= RequiredDepth && !bInjured && !bTrialActive &&
+	       !bTrialsSpent;
 }
 
 EMurimDaoDepth MurimCultivation::GetRequiredDepth(int32 DestinationRealm)

@@ -33,7 +33,7 @@ bool IsFiniteAmount(double Value)
 bool HasValuesInRange(const FMurimCultivationPathState& State)
 {
 	return State.StagesEntered >= 0 && State.StagesEntered <= MurimCultivation::StageCount && State.Sessions >= 0 &&
-	       State.Materials >= 0 && State.DemonstratedDepth <= EMurimDaoDepth::Unity && IsFiniteAmount(State.Reserve) &&
+	       State.DemonstratedDepth <= EMurimDaoDepth::Unity && IsFiniteAmount(State.Reserve) &&
 	       IsFiniteAmount(State.InjuryHoursLeft) && State.TrialsBegun <= MurimCultivation::MaxTrials;
 }
 
@@ -43,7 +43,7 @@ bool HasPossibleHoldings(const FMurimCultivationPathState& State)
 	const FMurimCultivationRank Rank{State.StagesEntered};
 	if (Rank.IsSummit())
 	{
-		return State.Sessions == 0 && State.Materials == 0;
+		return State.Sessions == 0;
 	}
 	return Rank.IsTrained() || State.Reserve == 0.0;
 }
@@ -52,7 +52,7 @@ bool HasPossibleTrials(const FMurimCultivationPathState& State)
 {
 	const FMurimCultivationRank Rank{State.StagesEntered};
 	const bool bInjured = State.InjuryHoursLeft > 0.0;
-	if (State.bTrialActive && (bInjured || State.Materials > 0))
+	if (State.bTrialActive && bInjured)
 	{
 		return false;
 	}
@@ -115,40 +115,24 @@ bool FMurimCultivationModel::IsImmortal() const
 	return false;
 }
 
-FMurimCultivationCost FMurimCultivationModel::GetRemainingCost(EMurimCultivationPath Path) const
+int32 FMurimCultivationModel::GetRemainingSessions(EMurimCultivationPath Path) const
 {
 	const FMurimCultivationPathState& State = At(Path);
-	if (State.bTrialActive || GetRank(Path).IsSummit())
-	{
-		return FMurimCultivationCost{};
-	}
-	return FMurimCultivationCost{Config.SessionsPerStage - State.Sessions, Config.MaterialsPerStage - State.Materials};
+	return State.bTrialActive || GetRank(Path).IsSummit() ? 0 : Config.SessionsPerStage - State.Sessions;
 }
 
-FMurimCultivationCost FMurimCultivationModel::GetCostTo(EMurimCultivationPath Path, FMurimCultivationRank Target) const
+int32 FMurimCultivationModel::GetSessionsTo(EMurimCultivationPath Path, FMurimCultivationRank Target) const
 {
 	const int32 Entered = At(Path).StagesEntered;
 	const int32 Goal = FMath::Min(Target.StagesEntered, MurimCultivation::StageCount);
-	if (Goal <= Entered)
-	{
-		return FMurimCultivationCost{};
-	}
-	const int32 StepsAfterNext = Goal - Entered - 1;
-	FMurimCultivationCost Cost = GetRemainingCost(Path);
-	Cost.Sessions += StepsAfterNext * Config.SessionsPerStage;
-	Cost.Materials += StepsAfterNext * Config.MaterialsPerStage;
-	return Cost;
+	return Goal > Entered ? GetRemainingSessions(Path) + (Goal - Entered - 1) * Config.SessionsPerStage : 0;
 }
 
-FMurimCultivationCost FMurimCultivationModel::Train(EMurimCultivationPath Path, const FMurimCultivationCost& Offer)
+int32 FMurimCultivationModel::Train(EMurimCultivationPath Path, int32 Sessions)
 {
-	const FMurimCultivationCost Remaining = GetRemainingCost(Path);
-	const FMurimCultivationCost Used{FMath::Clamp(Offer.Sessions, 0, Remaining.Sessions),
-	                                 FMath::Clamp(Offer.Materials, 0, Remaining.Materials)};
-	FMurimCultivationPathState& State = At(Path);
-	State.Sessions += Used.Sessions;
-	State.Materials += Used.Materials;
-	EnterPaidStage(Path);
+	const int32 Used = FMath::Clamp(Sessions, 0, GetRemainingSessions(Path));
+	At(Path).Sessions += Used;
+	EnterTrainedStage(Path);
 	return Used;
 }
 
@@ -180,7 +164,7 @@ FMurimBreakthroughPreview FMurimCultivationModel::PreviewBreakthrough(EMurimCult
 	Preview.bAtThreshold = Rank.IsAtThreshold();
 	Preview.bHeavenlyTribulation = Preview.RequiredDepth != EMurimDaoDepth::None;
 	Preview.DemonstratedDepth = GetDemonstratedDepth(Path);
-	Preview.MissingTraining = GetCostTo(Path, Preview.Destination);
+	Preview.MissingSessions = GetSessionsTo(Path, Preview.Destination);
 	Preview.bInjured = IsInjured(Path);
 	Preview.bTrialActive = At(Path).bTrialActive;
 	Preview.bTrialsSpent = At(Path).TrialsBegun >= MurimCultivation::MaxTrials;
@@ -194,7 +178,6 @@ int32 FMurimCultivationModel::BeginBreakthrough(EMurimCultivationPath Path)
 	{
 		return 0;
 	}
-	State.Materials = 0;
 	State.bTrialActive = true;
 	return ++State.TrialsBegun;
 }
@@ -391,17 +374,16 @@ void FMurimCultivationModel::EnterNextStage(EMurimCultivationPath Path)
 	const bool bFirstStage = State.StagesEntered == 0;
 	++State.StagesEntered;
 	State.Sessions = 0;
-	State.Materials = 0;
 	if (bFirstStage)
 	{
 		State.Reserve = GetReserveCapacity(Path);
 	}
 }
 
-void FMurimCultivationModel::EnterPaidStage(EMurimCultivationPath Path)
+void FMurimCultivationModel::EnterTrainedStage(EMurimCultivationPath Path)
 {
 	const FMurimCultivationRank Rank = GetRank(Path);
-	if (!Rank.IsAtThreshold() && !Rank.IsSummit() && GetRemainingCost(Path).IsZero())
+	if (!Rank.IsAtThreshold() && !Rank.IsSummit() && GetRemainingSessions(Path) == 0)
 	{
 		EnterNextStage(Path);
 	}
@@ -441,8 +423,7 @@ void FMurimCultivationModel::LowerToConfig(EMurimCultivationPath Path)
 {
 	FMurimCultivationPathState& State = At(Path);
 	State.Sessions = FMath::Min(State.Sessions, Config.SessionsPerStage);
-	State.Materials = FMath::Min(State.Materials, Config.MaterialsPerStage);
 	State.InjuryHoursLeft = FMath::Min(State.InjuryHoursLeft, Config.RehabilitationHours);
 	State.Reserve = FMath::Min(State.Reserve, GetReserveCapacity(Path));
-	EnterPaidStage(Path);
+	EnterTrainedStage(Path);
 }

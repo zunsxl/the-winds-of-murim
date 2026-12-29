@@ -5,8 +5,8 @@
 /**
  * One cultivator's progress on the Body, Essence and Soul paths (docs/specs/p2-2-cultivation-paths.md).
  *
- * The paths never touch each other. Each has its own rank, training, materials, reserve, injury and trial. Within a
- * realm a fully paid stage is entered at once. A new realm, including the first, waits for a trial that the caller
+ * The paths never touch each other. Each has its own rank, training, reserve, injury and trial. Within a
+ * realm a fully trained stage is entered at once. A new realm, including the first, waits for a trial that the caller
  * begins and then resolves. Daos, techniques and the staging of trials belong to the caller.
  */
 class MURIMCORE_API FMurimCultivationModel
@@ -28,15 +28,15 @@ public:
 	/** Realm 9 reached on any one path. */
 	bool IsImmortal() const;
 
-	/** What the next step on this path still lacks. Zero at the summit and while its trial is under way. */
-	FMurimCultivationCost GetRemainingCost(EMurimCultivationPath Path) const;
-	/** The training between here and a rank, without the price of failed trials. Zero for a rank already reached. */
-	FMurimCultivationCost GetCostTo(EMurimCultivationPath Path, FMurimCultivationRank Target) const;
+	/** Training sessions the next step still lacks. Zero at the summit and while its trial is under way. */
+	int32 GetRemainingSessions(EMurimCultivationPath Path) const;
+	/** The sessions between here and a rank. Zero for a rank already reached. */
+	int32 GetSessionsTo(EMurimCultivationPath Path, FMurimCultivationRank Target) const;
 	/**
-	 * Puts work and materials into the next step and returns what was used. The rest stays with the caller. Never goes
-	 * past one step, and takes nothing at the summit or during this path's trial. Negative amounts count as zero.
+	 * Puts sessions into the next step and returns how many were used. Never goes past one step, and takes nothing at
+	 * the summit or during this path's trial. A negative number counts as zero.
 	 */
-	FMurimCultivationCost Train(EMurimCultivationPath Path, const FMurimCultivationCost& Offer);
+	int32 Train(EMurimCultivationPath Path, int32 Sessions);
 
 	/** Keeps the deepest insight shown on this path. A shallower one changes nothing. */
 	void RecordDemonstration(EMurimCultivationPath Path, EMurimDaoDepth Depth);
@@ -44,13 +44,12 @@ public:
 
 	FMurimBreakthroughPreview PreviewBreakthrough(EMurimCultivationPath Path) const;
 	/**
-	 * Commits the prepared materials and returns the number of the trial. If it cannot begin, it returns 0 and changes
-	 * nothing.
+	 * Returns the number of the trial. If it cannot begin, it returns 0 and changes nothing.
 	 */
 	int32 BeginBreakthrough(EMurimCultivationPath Path);
 	/**
 	 * Ends the trial with that number. Any other number, and a trial already ended, returns false and changes nothing.
-	 * Success enters Early of the next realm. A failure keeps the rank and the work done but not the materials.
+	 * Success enters Early of the next realm. A failure keeps the rank and the training.
 	 */
 	bool ResolveBreakthrough(EMurimCultivationPath Path, int32 TrialNumber, EMurimTrialOutcome Outcome);
 	/** The number of the trial under way on this path, or 0. */
@@ -95,8 +94,8 @@ private:
 	const FMurimCultivationPathState& At(EMurimCultivationPath Path) const;
 
 	void EnterNextStage(EMurimCultivationPath Path);
-	/** Enters the next stage if it is fully paid and needs no trial. */
-	void EnterPaidStage(EMurimCultivationPath Path);
+	/** Enters the next stage if it is fully trained and needs no trial. */
+	void EnterTrainedStage(EMurimCultivationPath Path);
 	void Recover(EMurimCultivationActivity Activity, double Hours);
 	void LowerToConfig(EMurimCultivationPath Path);
 

@@ -112,7 +112,7 @@ bool CultClimb(FMurimCultivationModel& Model, ECultPath Path, int32 Stages)
 	{
 		const int32 Before = Model.GetRank(Path).StagesEntered;
 		const bool bTrial = Model.GetRank(Path).IsAtThreshold();
-		Model.Train(Path, Model.GetRemainingCost(Path));
+		Model.Train(Path, Model.GetRemainingSessions(Path));
 		if (bTrial)
 		{
 			Model.RecordDemonstration(Path, Model.PreviewBreakthrough(Path).RequiredDepth);
@@ -132,7 +132,7 @@ bool CultClimb(FMurimCultivationModel& Model, ECultPath Path, int32 Stages)
 
 bool CultOverstrain(FMurimCultivationModel& Model, ECultPath Path)
 {
-	Model.Train(Path, Model.GetRemainingCost(Path));
+	Model.Train(Path, Model.GetRemainingSessions(Path));
 	const int32 Trial = Model.BeginBreakthrough(Path);
 	return Trial != 0 && Model.ResolveBreakthrough(Path, Trial, EMurimTrialOutcome::Overstrain) &&
 	       Model.IsInjured(Path);
@@ -177,7 +177,7 @@ FString CultDifference(const FMurimCultivationState& Actual, const FMurimCultiva
 		const FMurimCultivationPathState& A = Actual.Paths[static_cast<int32>(Path)];
 		const FMurimCultivationPathState& E = Expected.Paths[static_cast<int32>(Path)];
 		const bool bSame = A.StagesEntered == E.StagesEntered && A.Sessions == E.Sessions &&
-		                   A.Materials == E.Materials && A.DemonstratedDepth == E.DemonstratedDepth &&
+		                   A.DemonstratedDepth == E.DemonstratedDepth &&
 		                   FMath::Abs(A.Reserve - E.Reserve) <= Tolerance &&
 		                   FMath::Abs(A.InjuryHoursLeft - E.InjuryHoursLeft) <= Tolerance &&
 		                   A.TrialsBegun == E.TrialsBegun && A.bTrialActive == E.bTrialActive;
@@ -185,10 +185,10 @@ FString CultDifference(const FMurimCultivationState& Actual, const FMurimCultiva
 		{
 			auto Describe = [](const FMurimCultivationPathState& S)
 			{
-				return FString::Printf(TEXT("{stage %d, work %d+%d, depth %d, reserve %.9f, injury %.9f, trials %d%s}"),
-				                       S.StagesEntered, S.Sessions, S.Materials,
-				                       static_cast<int32>(S.DemonstratedDepth), S.Reserve, S.InjuryHoursLeft,
-				                       S.TrialsBegun, S.bTrialActive ? TEXT(", under way") : TEXT(""));
+				return FString::Printf(
+				    TEXT("{stage %d, sessions %d, depth %d, reserve %.9f, injury %.9f, trials %d%s}"), S.StagesEntered,
+				    S.Sessions, static_cast<int32>(S.DemonstratedDepth), S.Reserve, S.InjuryHoursLeft, S.TrialsBegun,
+				    S.bTrialActive ? TEXT(", under way") : TEXT(""));
 			};
 			Text +=
 			    FString::Printf(TEXT(" path %d is %s, not %s"), static_cast<int32>(Path), *Describe(A), *Describe(E));
@@ -222,8 +222,6 @@ struct FCultField
 const FCultField CultFields[] = {
     {TEXT("sessionsPerStage"), true, 10, 12, 1, 1000,
      [](const FMurimCultivationConfig& C) -> double { return C.SessionsPerStage; }},
-    {TEXT("materialsPerStage"), true, 6, 7, 1, 1000,
-     [](const FMurimCultivationConfig& C) -> double { return C.MaterialsPerStage; }},
     {TEXT("bloodEssenceCapacity"), false, 100, 150, 1, 10000,
      [](const FMurimCultivationConfig& C) -> double { return C.BloodEssenceCapacity; }},
     {TEXT("bloodEssenceGrowthPerRealm"), false, 1, 1.5, 1, 4,
@@ -405,13 +403,11 @@ FMurimCultivationState CultPossibleState()
 	FMurimCultivationPathState& Body = State.Paths[0];
 	Body.StagesEntered = 4;
 	Body.Sessions = 10;
-	Body.Materials = 6;
 	Body.Reserve = 50.0;
 	Body.TrialsBegun = 1;
 	FMurimCultivationPathState& Essence = State.Paths[1];
 	Essence.StagesEntered = 14;
 	Essence.Sessions = 3;
-	Essence.Materials = 2;
 	Essence.DemonstratedDepth = EMurimDaoDepth::Understanding;
 	Essence.Reserve = 500.5;
 	Essence.TrialsBegun = 4;
@@ -662,16 +658,14 @@ bool FMurimCultivationFaultyDataT57Test::RunTest(const FString& Parameters)
 	}
 	Files.Refuses(TEXT("Four equal recovery times"), AllEqual);
 
-	// Counts are whole numbers. A fraction is a fault however small, and is never rounded into the range.
-	for (const TCHAR* Key : {TEXT("sessionsPerStage"), TEXT("materialsPerStage")})
+	// Sessions and the version are whole numbers. A fraction is a fault however small, and is never rounded into range.
+	for (const TCHAR* Raw : {TEXT("0.9999995"), TEXT("1.0000005"), TEXT("999.9999995"), TEXT("1000.0000005"),
+	                         TEXT("10.5"), TEXT("10.0000001")})
 	{
-		for (const TCHAR* Raw : {TEXT("0.9999995"), TEXT("1.0000005"), TEXT("999.9999995"), TEXT("1000.0000005"),
-		                         TEXT("10.5"), TEXT("10.0000001")})
-		{
-			Files.Refuses(FString::Printf(TEXT("%s at %s"), Key, Raw), {{Key, Raw}});
-		}
-		Files.Accepts(FString::Printf(TEXT("%s at 10.0"), Key), {{Key, TEXT("10.0")}}, {{Key, 10.0}});
+		Files.Refuses(FString::Printf(TEXT("%s sessions"), Raw), {{TEXT("sessionsPerStage"), Raw}});
 	}
+	Files.Accepts(TEXT("10.0 sessions"), {{TEXT("sessionsPerStage"), TEXT("10.0")}},
+	              {{TEXT("sessionsPerStage"), 10.0}});
 	for (const TCHAR* Raw : {TEXT("1.0000005"), TEXT("0.9999995")})
 	{
 		Files.Refuses(FString::Printf(TEXT("Schema %s"), Raw), {{TEXT("schemaVersion"), Raw}});
@@ -1028,9 +1022,9 @@ bool FMurimCultivationNewSessionT58Test::RunTest(const FString& Parameters)
 	}
 	CultDrain(Paths->GetModel());
 	bReady &= CultOverstrain(Paths->GetModel(), ECultPath::Body);
-	Paths->GetModel().Train(ECultPath::Essence, {10, 6});
+	Paths->GetModel().Train(ECultPath::Essence, 10);
 	bReady &= Paths->GetModel().BeginBreakthrough(ECultPath::Essence) != 0;
-	Paths->GetModel().Train(ECultPath::Soul, {3, 2});
+	Paths->GetModel().Train(ECultPath::Soul, 3);
 	if (!TestTrue(TEXT("Progress, an injury and a trial in the first session"), bReady))
 	{
 		return false;
@@ -1087,13 +1081,12 @@ bool FMurimCultivationRoundTripT59Test::RunTest(const FString& Parameters)
 	Model.RecordDemonstration(ECultPath::Body, EMurimDaoDepth::Embodiment);
 	bReady &= CultOverstrain(Model, ECultPath::Body);
 	bReady &= CultClimb(Model, ECultPath::Essence, 15) && Model.TrySpend(ECultPath::Essence, 37.25);
-	Model.Train(ECultPath::Essence, {4, 3});
+	Model.Train(ECultPath::Essence, 4);
 	bReady &= CultClimb(Model, ECultPath::Soul, 4) && Model.TrySpend(ECultPath::Soul, 12.5);
 	Model.RecordDemonstration(ECultPath::Soul, EMurimDaoDepth::Glimpse);
-	Model.Train(ECultPath::Soul, {10, 6});
+	Model.Train(ECultPath::Soul, 10);
 	bReady &= Model.ResolveBreakthrough(ECultPath::Soul, Model.BeginBreakthrough(ECultPath::Soul),
 	                                    EMurimTrialOutcome::Failure);
-	Model.Train(ECultPath::Soul, {0, 6});
 	const int32 Trial = Model.BeginBreakthrough(ECultPath::Soul);
 	if (!TestTrue(TEXT("A rich state"), bReady && Trial != 0))
 	{
@@ -1119,7 +1112,6 @@ bool FMurimCultivationRoundTripT59Test::RunTest(const FString& Parameters)
 	TestEqual(TEXT("and 38 hours of its injury"), Loaded.Paths[0].InjuryHoursLeft, 38.0, CultNear);
 	TestEqual(TEXT("Essence keeps its rank"), Loaded.Paths[1].StagesEntered, 15);
 	TestEqual(TEXT("its sessions"), Loaded.Paths[1].Sessions, 4);
-	TestEqual(TEXT("its materials"), Loaded.Paths[1].Materials, 3);
 	TestEqual(TEXT("and what was left in its reserve"), Loaded.Paths[1].Reserve, 62.75, CultNear);
 	TestEqual(TEXT("Soul keeps its rank"), Loaded.Paths[2].StagesEntered, 4);
 	TestEqual(TEXT("and the hours before the save"), Loaded.Paths[2].Reserve, 93.75, CultNear);
@@ -1144,7 +1136,7 @@ bool FMurimCultivationRoundTripT59Test::RunTest(const FString& Parameters)
 	return !HasAnyErrors();
 }
 
-// T-ENG-59, EC-2: a save during a trial keeps that trial, with its materials spent once, and it ends once.
+// T-ENG-59, EC-2: a save during a trial keeps that trial, and it ends once.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimCultivationTrialSaveT59Test, "Murim.Runtime.Cultivation.T_ENG_59_SavedInATrial",
                                  MurimCultivationRuntimeTest::CultFlags)
 bool FMurimCultivationTrialSaveT59Test::RunTest(const FString& Parameters)
@@ -1157,7 +1149,7 @@ bool FMurimCultivationTrialSaveT59Test::RunTest(const FString& Parameters)
 		return false;
 	}
 	constexpr ECultPath Path = ECultPath::Essence;
-	Rig.Model().Train(Path, {10, 6});
+	Rig.Model().Train(Path, 10);
 	const int32 Trial = Rig.Model().BeginBreakthrough(Path);
 	TestTrue(TEXT("A trial begins"), Trial != 0);
 	TestTrue(TEXT("It is saved"), Rig.Paths->SaveToSlot(Slot.Name));
@@ -1167,18 +1159,16 @@ bool FMurimCultivationTrialSaveT59Test::RunTest(const FString& Parameters)
 	TestTrue(TEXT("The save is loaded over the success"), Rig.Paths->LoadFromSlot(Slot.Name));
 	CultSame(*this, TEXT("The trial is under way again"), Rig.Model().GetState(), Saved);
 	TestEqual(TEXT("with its number"), Rig.Model().GetActiveTrial(Path), Trial);
-	TestTrue(TEXT("and takes no training"), Rig.Model().Train(Path, {10, 6}).IsZero());
+	TestEqual(TEXT("and takes no training"), Rig.Model().Train(Path, 10), 0);
 	TestEqual(TEXT("No second trial begins"), Rig.Model().BeginBreakthrough(Path), 0);
 	TestFalse(TEXT("A wrong number does not end it"),
 	          Rig.Model().ResolveBreakthrough(Path, Trial + 1, EMurimTrialOutcome::Success));
 	TestTrue(TEXT("The right one does"), Rig.Model().ResolveBreakthrough(Path, Trial, EMurimTrialOutcome::Failure));
 	TestFalse(TEXT("once"), Rig.Model().ResolveBreakthrough(Path, Trial, EMurimTrialOutcome::Success));
 	TestEqual(TEXT("The failure keeps the rank"), Rig.Model().GetRank(Path).StagesEntered, 4);
-	TestTrue(TEXT("and costs six measures and no sessions"),
-	         Rig.Model().GetRemainingCost(Path) == FMurimCultivationCost{0, 6});
-	Rig.Model().Train(Path, {0, 6});
+	TestEqual(TEXT("and the training"), Rig.Model().GetRemainingSessions(Path), 0);
 	const int32 Next = Rig.Model().BeginBreakthrough(Path);
-	TestTrue(TEXT("The next trial has a new number"), Next != 0 && Next != Trial);
+	TestTrue(TEXT("The next trial begins at once with a new number"), Next != 0 && Next != Trial);
 
 	TestTrue(TEXT("The save can be loaded again"), Rig.Paths->LoadFromSlot(Slot.Name));
 	TestTrue(TEXT("and its trial won"), Rig.Model().ResolveBreakthrough(Path, Trial, EMurimTrialOutcome::Success));
@@ -1216,7 +1206,7 @@ bool FMurimCultivationInjuryAndTrialT59Test::RunTest(const FString& Parameters)
 			                    CultOverstrain(Rig.Model(), Hurt);
 			Rig.Paths->SetActivity(ECultDoing::Rehabilitation, Hurt);
 			Rig.PassHours(12);
-			Rig.Model().Train(Tried, {10, 6});
+			Rig.Model().Train(Tried, 10);
 			const int32 Trial = Rig.Model().BeginBreakthrough(Tried);
 			if (!TestTrue(Case + TEXT("an injury and a trial"), bReady && Trial != 0))
 			{
@@ -1449,7 +1439,6 @@ bool FMurimCultivationExactT59Test::RunTest(const FString& Parameters)
 		return false;
 	}
 	FMurimCultivationState State = CultPossibleState();
-	State.Paths[0].Materials = 0;
 	State.Paths[0].TrialsBegun = 2;
 	State.Paths[0].Reserve = 100.0 / 7.0;
 	State.Paths[0].InjuryHoursLeft = 48.0 / 7.0;
@@ -1499,7 +1488,6 @@ bool FMurimCultivationImpossibleT59Test::RunTest(const FString& Parameters)
 	    {TEXT("A rank above the ladder"), 0, [](FState& S) { S.StagesEntered = 37; }},
 	    {TEXT("A rank below the ladder"), 0, [](FState& S) { S.StagesEntered = -1; }},
 	    {TEXT("Negative sessions"), 0, [](FState& S) { S.Sessions = -1; }},
-	    {TEXT("Negative materials"), 1, [](FState& S) { S.Materials = -1; }},
 	    {TEXT("A negative reserve"), 1, [](FState& S) { S.Reserve = -1.0; }},
 	    {TEXT("A reserve that is no number"), 1,
 	     [](FState& S) { S.Reserve = std::numeric_limits<double>::quiet_NaN(); }},
@@ -1520,11 +1508,9 @@ bool FMurimCultivationImpossibleT59Test::RunTest(const FString& Parameters)
 	     {
 		     S.TrialsBegun = 5;
 		     S.Sessions = 10;
-		     S.Materials = 0;
 		     S.bTrialActive = true;
 	     }},
 	    {TEXT("A trial with an injury"), 2, [](FState& S) { S.InjuryHoursLeft = 10.0; }},
-	    {TEXT("A trial with materials in hand"), 2, [](FState& S) { S.Materials = 1; }},
 	    {TEXT("An injury away from a threshold"), 1,
 	     [](FState& S)
 	     {
@@ -1537,7 +1523,6 @@ bool FMurimCultivationImpossibleT59Test::RunTest(const FString& Parameters)
 	     {
 		     S.TrialsBegun = 2;
 		     S.Sessions = 0;
-		     S.Materials = 0;
 		     S.InjuryHoursLeft = 10.0;
 	     }},
 	    {TEXT("An untrained path with a reserve"), 2,
@@ -1546,21 +1531,11 @@ bool FMurimCultivationImpossibleT59Test::RunTest(const FString& Parameters)
 		     S = FState{};
 		     S.Reserve = 5.0;
 	     }},
-	    {TEXT("Work beyond the summit"), 0,
+	    {TEXT("Sessions beyond the summit"), 0,
 	     [](FState& S)
 	     {
 		     S.StagesEntered = 36;
 		     S.Sessions = 1;
-		     S.Materials = 0;
-		     S.DemonstratedDepth = EMurimDaoDepth::Domain;
-		     S.TrialsBegun = 9;
-	     }},
-	    {TEXT("Materials beyond the summit"), 0,
-	     [](FState& S)
-	     {
-		     S.StagesEntered = 36;
-		     S.Sessions = 0;
-		     S.Materials = 1;
 		     S.DemonstratedDepth = EMurimDaoDepth::Domain;
 		     S.TrialsBegun = 9;
 	     }},
@@ -1590,7 +1565,7 @@ bool FMurimCultivationSaveObjectT59Test::RunTest(const FString& Parameters)
 	{
 		return false;
 	}
-	TestEqual(TEXT("Body is first"), Save->Paths[0].Materials, 6);
+	TestEqual(TEXT("Body is first"), Save->Paths[0].TrialsBegun, 1);
 	TestEqual(TEXT("Essence is second"), Save->Paths[1].StagesEntered, 14);
 	TestTrue(TEXT("Soul is third"), Save->Paths[2].bTrialActive);
 	FMurimCultivationState Read;
@@ -1641,35 +1616,33 @@ bool FMurimCultivationCommandsT60Test::RunTest(const FString& Parameters)
 	auto Path = [&Rig](ECultPath Which) { return Rig.Model().GetState().Paths[static_cast<int32>(Which)]; };
 
 	// Training, a refused trial and a success.
-	FString Printed = Run(TEXT("Train BODY 4 1"));
+	const FCultWords Sessions = {TEXT("session")};
+	FString Printed = Run(TEXT("Train BODY 4"));
 	TestEqual(TEXT("Four sessions"), Path(ECultPath::Body).Sessions, 4);
-	TestEqual(TEXT("One measure"), Path(ECultPath::Body).Materials, 1);
 	Printed = Run(TEXT("Begin body"));
-	TestEqual(TEXT("An unpaid trial does not begin"), Rig.Model().GetActiveTrial(ECultPath::Body), 0);
-	TestTrue(TEXT("What is missing is printed: ") + Printed,
-	         Printed.Contains(TEXT("6")) && Printed.Contains(TEXT("5")));
-	Printed = Run(TEXT("Train body 25 27"));
-	TestEqual(TEXT("Only the need is used: sessions"), Path(ECultPath::Body).Sessions, 10);
-	TestEqual(TEXT("and materials"), Path(ECultPath::Body).Materials, 6);
-	TestTrue(TEXT("What was used is printed: ") + Printed, Printed.Contains(TEXT("6")) && Printed.Contains(TEXT("5")));
-	TestEqual(TEXT("Paying does not enter a realm"), Path(ECultPath::Body).StagesEntered, 0);
+	TestEqual(TEXT("A trial without its training does not begin"), Rig.Model().GetActiveTrial(ECultPath::Body), 0);
+	TestTrue(TEXT("What is missing is printed: ") + Printed, CultFindNumber(Printed, 6, Sessions) != INDEX_NONE);
+	Printed = Run(TEXT("Train body 25"));
+	TestEqual(TEXT("Only the need is used"), Path(ECultPath::Body).Sessions, 10);
+	TestTrue(TEXT("What was used is printed: ") + Printed,
+	         CultFindNumber(Printed, 6, {TEXT("session"), TEXT("used")}) != INDEX_NONE);
+	TestEqual(TEXT("Training alone does not enter a realm"), Path(ECultPath::Body).StagesEntered, 0);
 	Run(TEXT("Begin Body"));
 	TestTrue(TEXT("The trial begins"), Path(ECultPath::Body).bTrialActive);
-	TestEqual(TEXT("and spends the materials"), Path(ECultPath::Body).Materials, 0);
+	TestEqual(TEXT("and costs no sessions"), Path(ECultPath::Body).Sessions, 10);
 	Run(TEXT("Resolve bODY success"));
 	TestEqual(TEXT("Success enters Early 1"), Path(ECultPath::Body).StagesEntered, 1);
 	TestFalse(TEXT("and ends the trial"), Path(ECultPath::Body).bTrialActive);
 
 	// Failure and overstrain on another path.
-	Run(TEXT("Train soul 10 6"));
+	Run(TEXT("Train soul 10"));
 	Run(TEXT("Begin soul"));
 	Run(TEXT("Resolve soul failure"));
 	TestEqual(TEXT("A failure keeps the rank"), Path(ECultPath::Soul).StagesEntered, 0);
 	TestEqual(TEXT("and the sessions"), Path(ECultPath::Soul).Sessions, 10);
-	TestEqual(TEXT("but not the materials"), Path(ECultPath::Soul).Materials, 0);
 	TestFalse(TEXT("and does not injure"), Rig.Model().IsInjured(ECultPath::Soul));
-	Run(TEXT("Train soul 0 6"));
 	Run(TEXT("Begin soul"));
+	TestTrue(TEXT("The next trial begins at once"), Path(ECultPath::Soul).bTrialActive);
 	Run(TEXT("Resolve soul overstrain"));
 	TestEqual(TEXT("An overstrain needs 48 hours"), Rig.Model().GetInjuryHoursLeft(ECultPath::Soul), 48.0, CultNear);
 
@@ -1691,7 +1664,7 @@ bool FMurimCultivationCommandsT60Test::RunTest(const FString& Parameters)
 
 	// The gate of realm 4 is the only thing missing.
 	TestTrue(TEXT("Peak 3"), CultClimb(Rig.Model(), ECultPath::Body, 12));
-	Run(TEXT("Train body 10 6"));
+	Run(TEXT("Train body 10"));
 	Printed = Run(TEXT("Begin body"));
 	TestEqual(TEXT("The gate holds"), Rig.Model().GetActiveTrial(ECultPath::Body), 0);
 	TestTrue(TEXT("and is named: ") + Printed, Printed.Contains(TEXT("Understanding")));
@@ -1752,18 +1725,17 @@ bool FMurimCultivationShowT60Test::RunTest(const FString& Parameters)
 	Rig.Paths->SetActivity(ECultDoing::Rehabilitation, ECultPath::Body);
 	Rig.PassHours(11);
 	bReady &= Rig.Model().TrySpend(ECultPath::Body, 21.0);
-	// Essence: Peak 6 with 53 of about 5,382. It lacks 8 sessions, 3 measures and Embodiment, and shows Understanding.
+	// Essence: Peak 6 with 53 of about 5,382. It lacks 8 sessions and Embodiment, and shows Understanding.
 	bReady &= CultClimb(Rig.Model(), ECultPath::Essence, 24) && Rig.Model().TrySpend(ECultPath::Essence, 47.0);
-	Rig.Model().Train(ECultPath::Essence, {2, 3});
+	Rig.Model().Train(ECultPath::Essence, 2);
 	// Soul: Peak 2 in its fifth trial, after two that failed, with 41 of 100.
 	bReady &= CultClimb(Rig.Model(), ECultPath::Soul, 8) && Rig.Model().TrySpend(ECultPath::Soul, 59.0);
+	Rig.Model().Train(ECultPath::Soul, 10);
 	for (int32 Failure = 0; Failure < 2; ++Failure)
 	{
-		Rig.Model().Train(ECultPath::Soul, {10, 6});
 		const int32 Trial = Rig.Model().BeginBreakthrough(ECultPath::Soul);
 		bReady &= Rig.Model().ResolveBreakthrough(ECultPath::Soul, Trial, EMurimTrialOutcome::Failure);
 	}
-	Rig.Model().Train(ECultPath::Soul, {10, 6});
 	const int32 SoulTrial = Rig.Model().BeginBreakthrough(ECultPath::Soul);
 	if (!TestTrue(TEXT("Three paths with different values"), bReady && SoulTrial == 5))
 	{
@@ -1785,11 +1757,7 @@ bool FMurimCultivationShowT60Test::RunTest(const FString& Parameters)
 	Expect(TEXT("Essence is in realm 6"), CultFindNumber(Essence, 6, {TEXT("realm"), TEXT("Essence")}) != INDEX_NONE);
 	Expect(TEXT("Soul is in realm 2"), CultFindNumber(Soul, 2, {TEXT("realm"), TEXT("Soul")}) != INDEX_NONE);
 
-	const FCultWords Sessions = {TEXT("session")};
-	const FCultWords Materials = {TEXT("material"), TEXT("measure")};
-	Expect(TEXT("Essence lacks 8 sessions and 3 measures"),
-	       CultInOrder(CultFindWord(Essence, Sessions), CultFindWord(Essence, Materials),
-	                   CultFindNumber(Essence, 8, Sessions), CultFindNumber(Essence, 3, Materials)));
+	Expect(TEXT("Essence lacks 8 sessions"), CultFindNumber(Essence, 8, {TEXT("session")}) != INDEX_NONE);
 	FCultWords Needed = {TEXT("need"), TEXT("requir"), TEXT("ask")};
 	if (!CultSays(Essence, Needed))
 	{
@@ -1830,7 +1798,6 @@ bool FMurimCultivationReasonsT60Test::RunTest(const FString& Parameters)
 		return false;
 	}
 	const FCultWords Sessions = {TEXT("session")};
-	const FCultWords Materials = {TEXT("material"), TEXT("measure")};
 	const FCultWords Injured = {TEXT("injur"), TEXT("rehabilit"), TEXT("treat"), TEXT("heal")};
 	const FCultWords UnderWay = {TEXT("under way"), TEXT("underway"), TEXT("already"),
 	                             TEXT("active"),    TEXT("running"),  TEXT("in progress")};
@@ -1849,21 +1816,20 @@ bool FMurimCultivationReasonsT60Test::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Not at a threshold: ") + Printed, CultSays(Printed, {TEXT("threshold"), TEXT("peak")}));
 
 	bReady &= CultClimb(Rig.Model(), ECultPath::Body, 12);
-	Rig.Model().Train(ECultPath::Body, {2, 3});
+	Rig.Model().Train(ECultPath::Body, 2);
 	Printed = Begin(TEXT("Begin body"));
 	TestTrue(TEXT("Missing training and demonstration, both named: ") + Printed,
-	         CultFindNumber(Printed, 8, Sessions) != INDEX_NONE &&
-	             CultFindNumber(Printed, 3, Materials) != INDEX_NONE && CultSays(Printed, {TEXT("Understanding")}));
+	         CultFindNumber(Printed, 8, Sessions) != INDEX_NONE && CultSays(Printed, {TEXT("Understanding")}));
 	TestFalse(TEXT("No injury is claimed: ") + Printed, CultSays(Printed, Injured));
 
-	Rig.Model().Train(ECultPath::Body, {10, 6});
+	Rig.Model().Train(ECultPath::Body, 10);
 	Printed = Begin(TEXT("Begin body"));
 	TestTrue(TEXT("Only the demonstration is missing: ") + Printed, CultSays(Printed, {TEXT("Understanding")}));
 	TestFalse(TEXT("and no injury: ") + Printed, CultSays(Printed, Injured));
 
-	Rig.Model().Train(ECultPath::Soul, {10, 0});
+	Rig.Model().Train(ECultPath::Soul, 4);
 	Printed = Begin(TEXT("Begin soul"));
-	TestTrue(TEXT("Only materials are missing: ") + Printed, CultFindNumber(Printed, 6, Materials) != INDEX_NONE);
+	TestTrue(TEXT("Only training is missing: ") + Printed, CultFindNumber(Printed, 6, Sessions) != INDEX_NONE);
 	TestFalse(TEXT("and no demonstration: ") + Printed, CultSays(Printed, {TEXT("Understanding")}));
 
 	const FString NoTrial = CultRun(*this, Rig, TEXT("Resolve soul success"));
@@ -1872,10 +1838,10 @@ bool FMurimCultivationReasonsT60Test::RunTest(const FString& Parameters)
 
 	bReady &= CultOverstrain(Rig.Model(), ECultPath::Soul);
 	Printed = Begin(TEXT("Begin soul"));
-	TestTrue(TEXT("The injury is named, and the materials as well: ") + Printed,
-	         CultSays(Printed, Injured) && CultFindNumber(Printed, 6, Materials) != INDEX_NONE);
+	TestTrue(TEXT("The injury is named: ") + Printed, CultSays(Printed, Injured));
+	TestFalse(TEXT("and no demonstration: ") + Printed, CultSays(Printed, {TEXT("Understanding")}));
 
-	Rig.Model().Train(ECultPath::Essence, {10, 6});
+	Rig.Model().Train(ECultPath::Essence, 10);
 	const int32 First = Rig.Model().BeginBreakthrough(ECultPath::Essence);
 	Printed = Begin(TEXT("Begin essence"));
 	TestTrue(TEXT("The trial under way is named: ") + Printed,
@@ -1953,7 +1919,7 @@ bool FMurimCultivationLastTrialT60Test::RunTest(const FString& Parameters)
 	{
 		const FMurimCultivationState Before = Rig.Model().GetState();
 		const FString Printed = CultRun(*this, Rig, TEXT("Begin body"));
-		CultSame(*this, FString(When) + TEXT(" no trial begins and nothing is spent"), Rig.Model().GetState(), Before);
+		CultSame(*this, FString(When) + TEXT(" no trial begins and nothing changes"), Rig.Model().GetState(), Before);
 		TestTrue(FString(When) + TEXT(" the reason is named: ") + Printed,
 		         CultSays(Printed, {TEXT("million"), TEXT("1000000"), TEXT("1,000,000"), TEXT("limit"), TEXT("at most"),
 		                            TEXT("no more"), TEXT("any more"), TEXT("too many")}));
@@ -1970,7 +1936,6 @@ bool FMurimCultivationLastTrialT60Test::RunTest(const FString& Parameters)
 	CultRun(*this, Rig, TEXT("Begin body"));
 	TestEqual(TEXT("The millionth trial begins"), Rig.Model().GetActiveTrial(ECultPath::Body), 1000000);
 	CultRun(*this, Rig, TEXT("Resolve body failure"));
-	Rig.Model().Train(ECultPath::Body, {0, 6});
 	ExpectRefused(TEXT("After the millionth"));
 	return !HasAnyErrors();
 }
@@ -1990,8 +1955,8 @@ bool FMurimCultivationBadCommandsT60Test::RunTest(const FString& Parameters)
 
 	// Body could begin a trial, Essence is in one and Soul could train, so a command that slips through shows.
 	bool bReady = CultClimb(Rig.Model(), ECultPath::Body, 4);
-	Rig.Model().Train(ECultPath::Body, {10, 6});
-	Rig.Model().Train(ECultPath::Essence, {10, 6});
+	Rig.Model().Train(ECultPath::Body, 10);
+	Rig.Model().Train(ECultPath::Essence, 10);
 	bReady &= Rig.Model().BeginBreakthrough(ECultPath::Essence) != 0;
 	Rig.Paths->SetActivity(ECultDoing::Seclusion);
 	if (!TestTrue(TEXT("Something to lose on every path"), bReady))
@@ -2011,14 +1976,13 @@ bool FMurimCultivationBadCommandsT60Test::RunTest(const FString& Parameters)
 	         TEXT("Show body"),
 	         TEXT("Train"),
 	         TEXT("Train soul"),
-	         TEXT("Train soul 5"),
+	         TEXT("Train soul 5 3"),
 	         TEXT("Train soul 5 3 1"),
-	         TEXT("Train mind 5 3"),
-	         TEXT("Train 2 5 3"),
-	         TEXT("Train soul five 3"),
-	         TEXT("Train soul 5 three"),
-	         TEXT("Train soul 5x 3"),
-	         TEXT("Train soul 5 3x"),
+	         TEXT("Train mind 5"),
+	         TEXT("Train 2 5"),
+	         TEXT("Train 5 soul"),
+	         TEXT("Train soul five"),
+	         TEXT("Train soul 5x"),
 	         TEXT("Prove"),
 	         TEXT("Prove soul"),
 	         TEXT("Prove domain"),
@@ -2044,9 +2008,9 @@ bool FMurimCultivationBadCommandsT60Test::RunTest(const FString& Parameters)
 	         TEXT("Activity rehabilitation"),
 	         TEXT("Activity rehabilitation mind"),
 	         TEXT("Activity rehabilitation body soul"),
-	         TEXT("Train bo 1 1"), // names are whole words
-	         TEXT("Train so 1 1"),
-	         TEXT("Train souls 1 1"),
+	         TEXT("Train bo 1"), // names are whole words
+	         TEXT("Train so 1"),
+	         TEXT("Train souls 1"),
 	         TEXT("Prove so domain"),
 	         TEXT("Prove soul dom"),
 	         TEXT("Prove soul domains"),
