@@ -40,7 +40,7 @@ The following mechanics are **excluded** by owner decision under `DEC-179` and m
 
 ## 1. Stage advancement, foundation quality and Peak over-tempering (`CUL-17`)
 
-Within each realm, purposeful training advances a path through **Early -> Mid -> Late -> Peak** ([Methods and training](methods-and-training.md)):
+Within each realm, player-selected seclusion advances a path through **Early -> Mid -> Late -> Peak** ([Methods and training](methods-and-training.md)):
 
 - **Early** unlocks the realm's new practical world capability (see the 27-realm ladder in [Cultivation baseline](../cultivation-baseline.md#what-each-breakthrough-changes)).
 - **Mid** improves execution efficiency and consistency.
@@ -66,9 +66,9 @@ Every completed realm crossing records a **Foundation Quality** grade for that s
 
 | Grade | How it is earned at Peak | Trial gameplay effect (for that realm's slice) | Repair / upgrade path |
 |---|---|---|---|
-| **Flawed** | Crossing Peak with uncleared pill stagnation/impurities ([Alchemy and resources](alchemy-and-resources.md)), heavy reliance on Flawed-purity pills, minimal Peak stabilization, or rushing past a Strained Dao Heart. | Mild deficit on that realm's gain (**trial:** `-10%` to that realm's reserve/attribute increment; slightly tighter control margin during the next crossing). | **Always repairable later.** Purge stagnation and run cleansing medicinal baths, Pure/Peerless cleansing remedies, or dedicated re-tempering seclusion drills to elevate the recorded realm from Flawed -> Solid (and then optionally polish toward Flawless). |
-| **Solid** | Clean Peak preparation: zero untreated injury, cleared pill stagnation, completed purposeful drills, standard preparation supplies. | Exact `DEC-178` baseline trial curves (`100%` of expected realm gains). | Optional later polish through arduous Peak-grade re-tempering or mastering the next crossing cleanly. |
-| **Flawless** | Voluntary **Peak Over-Tempering** before crossing — completing extra mastery drills at Peak, preparing with Pure/Peerless remedies or a tailored Body medicinal bath, entering with a **Clear** Dao Heart, **and/or** cleanly executing **Opt-In Tribulation Tempering** during a Realm 4/7/9 storm. | Lasting polish bonus on that realm's gain (**trial:** `+8%` to that realm's reserve/efficiency increment and steadier resistance against trial/combat disruption; never breaks realm-gap rules in [Combat arts and synergy](combat-arts-and-synergy.md)). | Already at peak quality for that realm; preserved across lossless method switching. |
+| **Flawed** | Crossing Peak with uncleared pill stagnation/impurities ([Alchemy and resources](alchemy-and-resources.md)), heavy reliance on Flawed-purity pills, minimal Peak stabilization, or rushing past a Strained Dao Heart. | Mild deficit on that realm's gain (**trial:** `-10%` to that realm's reserve/attribute increment; slightly tighter control margin during the next crossing). | **Always repairable later.** Purge stagnation and run cleansing medicinal baths, Pure/Peerless cleansing remedies, or dedicated re-tempering seclusion to elevate the recorded realm from Flawed -> Solid (and then optionally polish toward Flawless). |
+| **Solid** | Clean Peak preparation: zero untreated injury, cleared pill stagnation, completed stage sessions, standard preparation supplies. | Exact `DEC-178` baseline trial curves (`100%` of expected realm gains). | Optional later polish through arduous Peak-grade re-tempering or mastering the next crossing cleanly. |
+| **Flawless** | Voluntary **Peak Over-Tempering** before crossing — spending extra polishing sessions in Peak seclusion, preparing with Pure/Peerless remedies or a tailored Body medicinal bath, entering with a **Clear** Dao Heart, **and/or** cleanly executing **Opt-In Tribulation Tempering** during a Realm 4/7/9 storm. | Lasting polish bonus on that realm's gain (**trial:** `+8%` to that realm's reserve/efficiency increment and steadier resistance against trial/combat disruption; never breaks realm-gap rules in [Combat arts and synergy](combat-arts-and-synergy.md)). | Already at peak quality for that realm; preserved across lossless method switching. |
 
 **Why Flawed is never a dead end:** Rushing a breakthrough to survive an urgent crisis or beat a rival to a harvest is a real tactical choice. Recording **Flawed** makes that haste felt immediately, while keeping full repair reachable through world play so no player is pushed to restart a save.
 
@@ -77,7 +77,7 @@ Every completed realm crossing records a **Foundation Quality** grade for that s
 Choosing to inspect a breakthrough opens the **Peak Foundation Review** before any cost is spent. Retreat is free until the player explicitly confirms commitment:
 
 1. **Path and destination:** Advancing path, target realm, and preview of the new world capability and reserve/attribute gains.
-2. **Foundation quality forecast:** Projected **Flawed**, **Solid**, or **Flawless** outcome with concrete causes (e.g., `"2 stacks of pill stagnation active — soak in a cleansing bath or wait 18 hours to reach Solid"` or `"Peak over-tempering drills complete — eligible for Flawless"`).
+2. **Foundation quality forecast:** Projected **Flawed**, **Solid**, or **Flawless** outcome with concrete causes (e.g., `"2 stacks of pill stagnation active — soak in a cleansing bath or wait 18 hours to reach Solid"` or `"Peak over-tempering complete — eligible for Flawless"`).
 3. **Gate proof & bottleneck leads:** For Realms 4, 7, and 9, shows qualifying Dao proofs on this path (and any missing Essence breadth comparisons under `CUL-09`). Every missing requirement displays a plain explanation and **at least one reachable world lead** (never an opaque full bar).
 4. **Dao Heart forecast:** Current stability tier (**Clear / Unsettled / Strained**) and whether Heart Demon waves will join the crossing.
 5. **Blockers:** Active breakthrough injury on the advancing path blocks commitment outright and costs nothing, linking directly to available treatment routes.
@@ -274,7 +274,7 @@ From **Early Realm 6** onward, each path unlocks a **Tactical Projection** — a
 **Scaling across Realms 6–9 (trial):** Realm 6 supports short-range, brief projection; Realm 7 widens range and steadies control under weather/interference; Realm 8 sustains clearer remote interaction; Realm 9 supports long-range anchor inspection and rapid dismissal/recall.
 
 **Hard anti-bypass invariant (non-negotiable):**
-- Tactical Projections **NEVER** meditate, cultivate, enter seclusion, complete training drills/sessions, gather materials, brew pills, earn Dao proofs, or advance a second or third path in parallel.
+- Tactical Projections **NEVER** meditate, cultivate, enter seclusion, complete seclusion sessions, gather materials, brew pills, earn Dao proofs, or advance a second or third path in parallel.
 - Only one active projection may exist per path at a time, and its upkeep draws strictly from its own path's reserve (no cross-funding).
 - This preserves `DEC-178`'s honest 2×/3× multi-path cost and `CUL-04`'s world-time seclusion stakes.
 
@@ -337,7 +337,7 @@ Automated unit/integration tests cover `MurimCore` rules and state transitions (
 ## Cross-references
 
 - [Cultivation systems index](README.md) · [Cultivation baseline](../cultivation-baseline.md) · [Implementation goals](../proposals/cultivation-implementation.md)
-- [Methods and training](methods-and-training.md) *(Method grades, Orthodox/Self-Reliant/Unorthodox styles, purposeful training, seclusion)*
+- [Methods and training](methods-and-training.md) *(Method grades, Orthodox/Self-Reliant/Unorthodox styles, seclusion cultivation)*
 - [Dao and Domains](dao-and-domains.md) *(Dao proofs, Essence breadth comparisons, volatile Skill Fusion recoil)*
 - [Combat arts and synergy](combat-arts-and-synergy.md) *(Independent reserves, Body fatigue, 3-stage Soul Erosion, Dark Soul arts)*
 - [Alchemy and resources](alchemy-and-resources.md) *(Purity grades, pill stagnation, cleansing remedies, Body medicinal baths, ambient qi)*

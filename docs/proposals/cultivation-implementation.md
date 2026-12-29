@@ -23,7 +23,7 @@ Draft [PR #129](https://github.com/zunsxl/the-winds-of-murim/pull/129) (29 Decem
 |---|---|---|
 | `CUL-01` | Complete 3-path, 9-realm, 4-stage ladder | Nothing |
 | `CUL-02` | All three reserves with trial curves (`cul-02` adds held arts & binary surroundings) | Replace binary favorable flag with 4-tier Yunchuan Ambient Qi Quality; enforce 50% Soul restorative cap |
-| `CUL-03` | 10 ordinary sessions per stage with 2× and 3× cost, 4 method grades, 3 styles, quoted materials, Hua Yan Untrained start | Purposeful drill triggers, 3 path material families (`CUL-21`), the world side of learning a method |
+| `CUL-03` | 10 ordinary sessions per stage with 2× and 3× cost, 4 method grades, 3 styles, quoted materials, Hua Yan Untrained start | Seclusion-based stage cultivation, 3 path material families (`CUL-21`), the world side of learning a method |
 | `CUL-05` | Exact versioned save/restore of core paths, active trial, methods, re-attunement, stagnation and Dao Heart | Add Foundation quality, pill tolerance, Echo Vessels, Pill Tribulation state; save menu |
 | `CUL-12` | Per-stage Strength, Speed, and Durability curves | Apply to Hua Yan & combat with soft-capped street sprint speed + explosive athletics (`HeroMovement.json` alignment) |
 | `CUL-13` | 5-tier Blood Essence fatigue marks | 4 Body transformation families, selective hardening, non-stacking form lock |
@@ -32,7 +32,7 @@ Draft [PR #129](https://github.com/zunsxl/the-winds-of-murim/pull/129) (29 Decem
 | `CUL-20` | Two evolution routes for each of the 9 steps, lossless switching, re-attunement | The world side of catalysts and rehearsals, optional change of style during an evolution, traits in combat |
 | `CUL-27` | Realm 9 immortality flag | Path-native reconstruction anchors, hostile seal solo escape, Realms 6–9 non-cultivating Tactical Projections |
 
-PR #129 ships no player-facing screen, so none of its `MurimCore` state is visible in play yet.
+PR #129 shows health, trained reserves, fatigue and trial readiness in the [Lotus Guard HUD](../references/hud/README.md). Cultivation menus remain future work.
 
 ### Build order (when P2-2 opens)
 
@@ -124,7 +124,7 @@ Maximum Essence doubles every major realm across the four stages: `starting_capa
 
 **Owning guides:** [Methods and training](../cultivation/methods-and-training.md) · [Alchemy and resources](../cultivation/alchemy-and-resources.md#three-distinct-path-material-families-cul-03-cul-21)
 
-**Goal.** Implement cultivation methods across four grades and three styles, purposeful training drills, Hua Yan's ordinary Untrained starting state, and honest 1×/2×/3× multi-path session and material costs.
+**Goal.** Implement cultivation methods across four grades and three styles, quiet seclusion-based stage cultivation (no purposeful stage drills), Hua Yan's ordinary Untrained starting state, and honest 1×/2×/3× multi-path session and material costs.
 
 Hua Yan begins as an **ordinary martial artist, Untrained in Body, Essence, and Soul**, earning every method and breakthrough through play. Entry methods come from public practice courts, guild yards, wandering masters, craft observation, trade, or manuals—no sect membership is required. Every method carries one of **four grades** (**Common → Sect → Grand → Supreme**) and one of **three styles**: **Orthodox** (harmonizes with Ambient Qi, steady foundation, respected), **Self-Reliant** (independent inner furnace, higher material appetite, harsher tribulations, resists suppression/qi-thin zones), or **Unorthodox** (faster short-term spikes, builds stagnation and Dao Heart strain, triggers Yamen/sect law heat while keeping settled residents strictly non-lethal).
 
@@ -134,7 +134,7 @@ Training multiple paths stays honestly priced: matching stage advances cost `10 
 - One active method per trained path; pausing a path costs zero upkeep and causes zero decay.
 - Adding a second or third path never raises the per-stage cost of any individual path or adds extra failure rolls.
 - Show per-path session and material costs beside the combined total before committing supplies.
-- Every stage exposes concrete next conditions satisfiable via drills, crafts, or live encounters; repeating an already-solved drill restores consistency (or re-attunes a switched method) without granting new Dao insight.
+- Stage progression (`Early → Mid → Late → Peak`) runs through quiet, player-selected seclusion sessions (no purposeful stage drills or field chores); seclusion advances ranks and re-attunes switched methods without granting free Dao insight.
 - A method stays separate from active combat techniques (`CUL-16`).
 - Concrete gatherable material items arrive with `CUL-21`.
 
@@ -148,7 +148,7 @@ Training multiple paths stays honestly priced: matching stage advances cost `10 
 
 **Goal.** Implement strict world-clock meditation and seclusion, Ambient Qi site integration, pre-commit previews, and safe checkpoint interruption.
 
-Before entering seclusion, the player chooses one focus (stage training, Soul/reserve recovery, method transition or evolution rehearsal, Dao reflection, or cleansing/rehabilitation) and views exact elapsed world time, site Ambient Qi tier, supplies used, projected progress/stagnation deltas, unresolved risks, and expiring world commitments. Confirming advances Yunchuan's clock immediately with no real-time waiting while seasons, town routines, and autonomous NPC cultivators carry on. **There are no time-dilation rooms.**
+Before entering seclusion, the player selects what to cultivate (Body, Essence, or Soul stage sessions, Peak over-tempering, Soul/reserve recovery, method transition or evolution rehearsal, Dao reflection, or cleansing/rehabilitation) and views exact elapsed world time, site Ambient Qi tier, supplies used, projected progress/stagnation deltas, unresolved risks, and expiring world commitments. Confirming advances Yunchuan's clock immediately with no real-time waiting while seasons, town routines, and autonomous NPC cultivators carry on. **There are no time-dilation rooms.**
 
 **Rules**
 - World time advances on Yunchuan's normal clock throughout; no time-compression chambers and no forced mortal aging.
@@ -638,14 +638,14 @@ Entering Early Realm 9 on any one path ends natural mortality and unlocks path-n
 
 **Goal.** Implement the side-by-side seclusion planner, Dao history record, and quiet combat cultivation HUD using Murim's sumi-ink and Song xuan-paper language.
 
-In seclusion, the player views all three paths side by side—never a combined power level—with stage, reserve, active method grade/style/re-attunement, **Foundation quality forecast**, **Dao Heart stability**, **stagnation level**, injury state, next stage condition, qualifying proofs, and per-path plus combined time/material previews. Out in the world, the HUD stays quiet: active technique cost, Soul Erosion stage, fatigue/urgent warnings, and clearly labeled rank estimates (`Observed / Sensed / Hearsay`). Concrete `CUL-08` meditation-board and `CUL-09` breadth-drill UI layouts remain deferred to paired P2-2 specs.
+In seclusion, the player views all three paths side by side—never a combined power level—with stage, reserve, active method grade/style/re-attunement, **Foundation quality forecast**, **Dao Heart stability**, **stagnation level**, injury state, remaining stage sessions and breakthrough prerequisites, qualifying proofs, and per-path plus combined time/material previews. Out in the world, the HUD stays quiet: active technique cost, Soul Erosion stage, fatigue/urgent warnings, and clearly labeled rank estimates (`Observed / Sensed / Hearsay`). Concrete `CUL-08` meditation-board and `CUL-09` breadth-drill UI layouts remain deferred to paired P2-2 specs.
 
 **Rules**
 - Never display a summed power score across paths; every blocked action names its exact unmet condition and next step.
 - Never rely on color or sound alone; test legibility over pale sky, wet stone, and dark interiors.
 - Replace temporary developer readouts from earlier waves.
 
-**Done when** a player can read next conditions, costs, stagnation/Dao Heart warnings, and rank estimates without outside help, and active combat costs stay clear without obstructing weapon exchanges (`C10`, `C38`).
+**Done when** a player can read remaining sessions, breakthrough prerequisites, costs, stagnation/Dao Heart warnings, and rank estimates without outside help, and active combat costs stay clear without obstructing weapon exchanges (`C10`, `C38`).
 
 **Needs** `CUL-01`–`21`.
 

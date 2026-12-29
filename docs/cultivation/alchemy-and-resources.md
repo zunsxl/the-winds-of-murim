@@ -69,7 +69,7 @@ Brewing outcomes depend strictly on **three inputs**:
 Body medicinal baths are multi-hour soaking preparations (trial: `6–12 in-world hours` in seclusion) steeped from Body tempering herbs, mineral salts, and beast or high-realm sea-demon essences:
 
 - **Purge stagnation:** Fastest and cleanest way to strip accumulated pill residue and Unorthodox strain from the body before a Peak review.
-- **Peak over-tempering:** Supports voluntary polishing at Body Peak toward a **`Flawless` foundation** ([breakthroughs-and-immortality.md](breakthroughs-and-immortality.md)) without bypassing drills or trials.
+- **Peak over-tempering:** Supports voluntary polishing at Body Peak toward a **`Flawless` foundation** ([breakthroughs-and-immortality.md](breakthroughs-and-immortality.md)) without bypassing seclusion sessions or trials.
 - **Breakthrough and injury support:** Calms tissue strain prior to Body trials and provides one of the three cure routes for Body cultivation injuries ([CUL-19](../proposals/cultivation-implementation.md#cul-19--tiered-cultivation-injuries-and-three-cure-routes)).
 - **Shared purity & substitution rules:** Bath blends follow the same `Flawed / Standard / Pure / Peerless` purity ladder and renewable substitution rules as pills.
 
@@ -109,7 +109,7 @@ Pills and baths reward preparation without turning cultivation into consumable f
   - `26–55` (**Clouded**): `-15%` circulation and training efficiency; warning shown before taking more pills.
   - `56–80` (**Stagnant**): `-30%` efficiency; Peak breakthrough forecast shifts toward a **`Flawed` foundation** ([breakthroughs-and-immortality.md](breakthroughs-and-immortality.md)).
   - `81–100` (**Blocked**): Cannot absorb additional cultivation pills cleanly until purged; attempting a breakthrough risks severe foundation flaw or injury (warned before commitment).
-- **Purging routes:** Natural decay through elapsed world time and active drills (trial: `-10/day`), cleansing herbal infusions, or a **Body Medicinal Bath** (trial: `-35` to `-60` per soak depending on purity).
+- **Purging routes:** Natural decay through elapsed world time and steady seclusion (trial: `-10/day`), cleansing herbal infusions, or a **Body Medicinal Bath** (trial: `-35` to `-60` per soak depending on purity).
 
 ### 2. Per-formula diminishing returns
 
