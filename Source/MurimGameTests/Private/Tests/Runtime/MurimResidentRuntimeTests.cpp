@@ -416,6 +416,15 @@ bool FMurimResidentFaultNameTest::RunTest(const FString&)
 
 namespace MurimResidentRuntime
 {
+constexpr float ShutWeight = 1.12f; // A little past the delivered shape
+
+/** What the eye materials read as Shut. */
+float ShutSlotOf(const USkeletalMeshComponent& Mesh)
+{
+	const TArray<float>& Slots = Mesh.GetCustomPrimitiveData().Data;
+	return Slots.IsValidIndex(1) ? Slots[1] : 0.0f;
+}
+
 void CheckLid(FAutomationTestBase& Test, const AMurimResidentActor& Person, bool bLeft, int32 Lod)
 {
 	const USkeletalMesh& Mesh = *Person.GetMesh()->GetSkeletalMeshAsset();
@@ -456,20 +465,32 @@ void CheckBlinking(FAutomationTestBase& Test, AMurimResidentActor& Person)
 	{
 		const FHoldFace Shut(1.0, 0.0, 0.0);
 		Pose(Person, Dt);
-		Test.TestTrue(Who + TEXT(" both lids are shut in the pose"),
-		              Mesh.GetMorphTarget(Left) == 1.0f && Mesh.GetMorphTarget(Right) == 1.0f);
+		Test.TestTrue(Who + TEXT(" both lids are pressed shut in the pose"),
+		              FMath::IsNearlyEqual(Mesh.GetMorphTarget(Left), ShutWeight, 1.0e-4f) &&
+		                  FMath::IsNearlyEqual(Mesh.GetMorphTarget(Right), ShutWeight, 1.0e-4f) && ShutSlotOf(Mesh) == 1.0f);
+		MurimResidentDev::SetFace({true, 0.5, 0.0, 0.0});
+		Pose(Person, Dt);
+		Test.TestTrue(Who + TEXT(" half shut stays half shut"),
+		              Mesh.GetMorphTarget(Left) == 0.5f && ShutSlotOf(Mesh) == 0.5f);
+		MurimResidentDev::SetFace({true, 0.0, 0.0, 0.0});
+		Pose(Person, Dt);
+		Test.TestTrue(Who + TEXT(" an open eye has its whole film"), ShutSlotOf(Mesh) == 0.0f);
 	}
 	int32 Shuts = 0;
-	float Before = 0.0f;
+	bool bFilm = true;
+	bool bWasShut = false;
 	constexpr double Seconds = 30.0;
 	for (double Now = 0.0; Now < Seconds; Now += 1.0 / 30.0)
 	{
 		Pose(Person, 1.0 / 30.0);
 		const float Lid = Mesh.GetMorphTarget(Left);
-		Shuts += Lid == 1.0f && Before < 1.0f ? 1 : 0;
-		Before = Lid;
+		const bool bShut = FMath::IsNearlyEqual(Lid, ShutWeight, 1.0e-4f);
+		Shuts += bShut && !bWasShut ? 1 : 0;
+		bWasShut = bShut;
+		bFilm &= FMath::Abs(ShutSlotOf(Mesh) - FMath::Min(Lid, 1.0f)) < 0.13f;
 		bInUse &= !Mesh.ActiveMorphTargets.IsEmpty();
 	}
+	Test.TestTrue(Who + TEXT(" the film goes with the lid"), bFilm);
 	Test.TestTrue(Who + TEXT(" always has a face shape in use, from the first moment"), bInUse);
 	Test.TestTrue(FString::Printf(TEXT("%s blinks %d times in 30 s"), *Who, Shuts), Shuts >= 3 && Shuts <= 13);
 	for (const int32 Lod : {0, 1})
@@ -632,13 +653,13 @@ void CheckLevels(FAutomationTestBase& Test, const AMurimResidentActor& Person)
 	double Out[3] = {};
 	double Back[3] = {};
 	int32 Now = 0;
-	for (double Cm = 300.0; Cm < 1200.0; Cm += 1.0)
+	for (double Cm = 300.0; Cm < 2400.0; Cm += 1.0)
 	{
 		const int32 Next = LevelAt(Mesh, Radius, Cm, Now);
 		Out[Next] = Next != Now ? Cm : Out[Next];
 		Now = Next;
 	}
-	for (double Cm = 1200.0; Cm > 300.0; Cm -= 1.0)
+	for (double Cm = 2400.0; Cm > 300.0; Cm -= 1.0)
 	{
 		const int32 Next = LevelAt(Mesh, Radius, Cm, Now);
 		Back[Now] = Next != Now ? Cm : Back[Now];
@@ -646,8 +667,8 @@ void CheckLevels(FAutomationTestBase& Test, const AMurimResidentActor& Person)
 	}
 	Test.TestTrue(FString::Printf(TEXT("%s changes at %.0f and %.0f cm, back at %.0f and %.0f cm"), *Who, Out[1], Out[2],
 	                              Back[1], Back[2]),
-	              FMath::Abs(Out[1] - 500.0) <= 25.0 && FMath::Abs(Out[2] - 800.0) <= 40.0 &&
-	                  FMath::Abs(Back[1] - 500.0) <= 25.0 && FMath::Abs(Back[2] - 800.0) <= 40.0);
+	              FMath::Abs(Out[1] - 800.0) <= 40.0 && FMath::Abs(Out[2] - 1600.0) <= 80.0 &&
+	                  FMath::Abs(Back[1] - 800.0) <= 40.0 && FMath::Abs(Back[2] - 1600.0) <= 80.0);
 	for (const TCHAR* Shape : {TEXT("eyeBlink"), TEXT("eyeLookIn"), TEXT("eyeLookOut"), TEXT("eyeLookUp"), TEXT("eyeLookDown")})
 	{
 		for (const bool bLeft : {true, false})

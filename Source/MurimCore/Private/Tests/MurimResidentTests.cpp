@@ -189,6 +189,25 @@ bool FMurimResidentBlinkTest::RunTest(const FString&)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimResidentLidWeightTest, "Murim.Core.Residents.LidWeight.T-CORE-40", MurimResidentTest::Flags)
+bool FMurimResidentLidWeightTest::RunTest(const FString&)
+{
+	double Before = -1.0;
+	bool bOnlyRises = true;
+	for (double Blink = 0.0; Blink <= 1.0; Blink += 0.01)
+	{
+		const double Weight = MurimResidentEyes::LidWeight(Blink);
+		bOnlyRises &= Weight > Before;
+		Before = Weight;
+	}
+	TestTrue(TEXT("T-CORE-40 the lid only ever goes down while it shuts"), bOnlyRises);
+	TestTrue(TEXT("T-CORE-40 half shut stays half, and shut is pressed 12 percent past the shape"),
+	         MurimResidentEyes::LidWeight(0.0) == 0.0 && MurimResidentEyes::LidWeight(0.5) == 0.5 &&
+	             FMath::IsNearlyEqual(MurimResidentEyes::LidWeight(1.0), 1.12, 1e-9) &&
+	             MurimResidentEyes::LidWeight(3.0) == MurimResidentEyes::LidWeight(1.0));
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimResidentRhythmTest, "Murim.Core.Residents.Rhythm.T-CORE-40", MurimResidentTest::Flags)
 bool FMurimResidentRhythmTest::RunTest(const FString&)
 {

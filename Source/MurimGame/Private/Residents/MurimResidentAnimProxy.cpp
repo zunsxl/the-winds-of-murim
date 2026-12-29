@@ -18,6 +18,9 @@ constexpr double NeckShares[] = {0.26, 0.30, 0.44}; // As in the acting clips, w
  */
 constexpr double LeastWeight = 1.0e-4;
 
+constexpr int32 ShutSlot = 1; // Scalar Shut of the eye materials. Slot 0 is Exposed
+constexpr float ShutStep = 0.01f;
+
 /** The face shapes that this pose drives, for the person's left and right. */
 struct FFaceShapes
 {
@@ -48,7 +51,20 @@ void ShowEye(USkeletalMeshComponent& Mesh, const FFaceShapes& Shapes, const FMur
 	Mesh.SetMorphTarget(Shapes.Out, static_cast<float>(Look.Out));
 	Mesh.SetMorphTarget(Shapes.Up, static_cast<float>(Look.Up));
 	Mesh.SetMorphTarget(Shapes.Down, static_cast<float>(Look.Down));
-	Mesh.SetMorphTarget(Shapes.Blink, static_cast<float>(Blink));
+	Mesh.SetMorphTarget(Shapes.Blink, static_cast<float>(MurimResidentEyes::LidWeight(Blink)));
+}
+
+/** The film on the eye fades with the lid. Small steps are left out, but fully open and fully shut always arrive. */
+void ShowShut(USkeletalMeshComponent& Mesh, double Blink)
+{
+	const TArray<float>& Slots = Mesh.GetCustomPrimitiveData().Data;
+	const float Shown = Slots.IsValidIndex(ShutSlot) ? Slots[ShutSlot] : 0.0f;
+	const float Now = static_cast<float>(Blink);
+	const bool bEnd = Now == 0.0f || Now == 1.0f;
+	if (FMath::Abs(Now - Shown) > ShutStep || (bEnd && Now != Shown))
+	{
+		Mesh.SetCustomPrimitiveDataFloat(ShutSlot, Now);
+	}
 }
 } // namespace
 
@@ -193,5 +209,6 @@ void FMurimResidentAnimProxy::PostUpdate(UAnimInstance* InAnimInstance) const
 	{
 		ShowEye(*Mesh, LeftShapes, Face.LeftLook, Face.Blink);
 		ShowEye(*Mesh, RightShapes, Face.RightLook, Face.Blink);
+		ShowShut(*Mesh, Face.Blink);
 	}
 }

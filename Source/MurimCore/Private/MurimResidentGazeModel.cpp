@@ -10,6 +10,8 @@ constexpr double BlinkGapLeastSec = 3.3; // Average of one person: 11.5 to 18 bl
 constexpr double BlinkGapMostSec = 5.2;
 constexpr double BlinkGapSpread = 0.55;
 constexpr double ShutSec = 0.05; // More than one frame at 30 fps
+constexpr double PastShut = 0.12;
+constexpr double PressesFrom = 0.7;
 
 constexpr double JumpBaseSec = 0.021; // A glance lasts this long and 2.6 ms for each degree
 constexpr double JumpSecPerDeg = 0.0026;
@@ -161,6 +163,12 @@ FMurimResidentLookWeights MurimResidentEyes::WeightsFor(const FMurimResidentEyeA
 	(bOut ? Out.Out : Out.In) = MurimCoreMath::Clamp(AsideWeight, 0.0, 1.0);
 	(Rise > 0.0 ? Out.Up : Out.Down) = MurimCoreMath::Clamp(RiseWeight, 0.0, 1.0);
 	return Out;
+}
+
+double MurimResidentEyes::LidWeight(double Blink)
+{
+	const double Shut = MurimCoreMath::Clamp(Blink, 0.0, 1.0);
+	return Shut + PastShut * MurimCoreMath::Smoothstep01((Shut - PressesFrom) / (1.0 - PressesFrom));
 }
 
 FMurimResidentEyeAngles MurimResidentEyes::AnglesOf(const FMurimResidentLookWeights& Weights, bool bLeft,

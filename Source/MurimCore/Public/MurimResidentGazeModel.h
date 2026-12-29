@@ -75,6 +75,11 @@ namespace MurimResidentEyes
 	/** The shapes move points along straight lines. These weights leave the iris at exactly this angle. */
 	MURIMCORE_API FMurimResidentLookWeights WeightsFor(const FMurimResidentEyeAngles& Angles, bool bLeft,
 	                                                   const FMurimResidentLookLimits& Limits);
+	/**
+	 * Weight of the blink shape. The delivered shapes stop a hair short on some people, so a shut lid goes a little
+	 * past them. Up to 0.7 the weight is the blink itself.
+	 */
+	MURIMCORE_API double LidWeight(double Blink);
 	/** The angle that a set of weights gives. The inverse of WeightsFor. */
 	MURIMCORE_API FMurimResidentEyeAngles AnglesOf(const FMurimResidentLookWeights& Weights, bool bLeft,
 	                                               const FMurimResidentLookLimits& Limits);
