@@ -793,6 +793,13 @@ class TestImpactGateTests(unittest.TestCase):
             nightly_core = select_impacted_targets(REPO_ROOT, [core_path], exclude_active=False, tier="nightly")
             self.assertIn("quality-gates/tests/test_sj022_gates.py", nightly_core, core_path)
 
+        # A C++ test that moves or changes its name must recheck the nightly C++ filters, which name tests by group
+        scope_suite = ".agents/skills/verification-pipeline/scripts/test_verification_scope.py"
+        cpp_test = "Source/MurimGameTests/Private/Tests/Runtime/MurimHeroSessionRuntimeTests.cpp"
+        self.assertEqual(
+            select_impacted_targets(REPO_ROOT, [cpp_test], exclude_active=False, tier="nightly"), [scope_suite]
+        )
+
         # Edits to the PR gates workflow run every release pipeline suite
         wf_targets = select_impacted_targets(
             REPO_ROOT, [".github/workflows/pr-quality-gates.yml"], exclude_active=False

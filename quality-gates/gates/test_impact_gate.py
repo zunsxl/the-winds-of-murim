@@ -658,7 +658,7 @@ NIGHTLY_IMPACT_RULES: Tuple[Tuple[Tuple[str, ...], Tuple[str, ...], Tuple[str, .
         (),
     ),
     (
-        ("source/murimcore/", "source/murimgame/", "content/data/"),
+        ("source/murimcore/", "source/murimgame/", "source/murimgametests/", "content/data/"),
         (".agents/skills/verification-pipeline/scripts/test_verification_scope.py",),
         (),
     ),

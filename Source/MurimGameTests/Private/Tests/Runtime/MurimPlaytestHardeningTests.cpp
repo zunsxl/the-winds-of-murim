@@ -76,6 +76,36 @@ struct FHardeningSession
 	}
 };
 
+/**
+ * The hero's default settings in a file of their own. The camera saves the shoulder on every swap, so without this a
+ * test starts on the side that the last run left behind and leaves its own side to the next. Declare it before the
+ * session, which reads the settings as it starts and may save them until it ends.
+ */
+struct FDefaultHeroSettings
+{
+	FMurimScopedSettingsAndCvarGuard Guard;
+	const FString Ini = FPaths::Combine(
+	    FPaths::ProjectSavedDir(), TEXT("Automation"),
+	    FString::Printf(TEXT("HardeningHero_%s.ini"), *FGuid::NewGuid().ToString(EGuidFormats::Digits)));
+
+	FDefaultHeroSettings()
+	{
+		UMurimUserSettings::SetPlaytestIniOverrideForTest(Ini);
+		if (UMurimUserSettings* Settings = UMurimUserSettings::Get())
+		{
+			Settings->SetHeroUserSettings(FMurimHeroUserSettings{});
+		}
+	}
+
+	~FDefaultHeroSettings()
+	{
+		IFileManager::Get().Delete(*Ini, false, true);
+	}
+
+	FDefaultHeroSettings(const FDefaultHeroSettings&) = delete;
+	FDefaultHeroSettings& operator=(const FDefaultHeroSettings&) = delete;
+};
+
 bool ParseJsonObjectString(const FString& RawJson, TSharedPtr<FJsonObject>& OutObj)
 {
 	const TSharedRef<TJsonReader<>> Reader = TJsonReaderFactory<>::Create(RawJson);
@@ -486,6 +516,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimPlaytestHardeningOpcodesTest,
 
 bool FMurimPlaytestHardeningOpcodesTest::RunTest(const FString& Parameters)
 {
+	const FDefaultHeroSettings HeroSettings;
 	FHardeningSession Session;
 	if (!TestTrue(TEXT("Session ready"), Session.IsReady()))
 	{
@@ -667,6 +698,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimCaptureSidecarTelemetryTest,
 
 bool FMurimCaptureSidecarTelemetryTest::RunTest(const FString& Parameters)
 {
+	const FDefaultHeroSettings HeroSettings;
 	FHardeningSession Session;
 	if (!TestTrue(TEXT("Sidecar session ready"), Session.IsReady()))
 	{

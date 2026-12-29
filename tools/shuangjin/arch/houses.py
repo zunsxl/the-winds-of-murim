@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import math
 import random
+from types import SimpleNamespace
 
 import numpy as np
 
@@ -144,29 +145,18 @@ class House:
 
     def run(self, p0, p1, bays, z0, zt, storey, out="plaster", inn=None, dado=0.0, beam_h=.26, ends=(1, 1), round_=False, shoe=None, dry=False, sill=True, s=.23, smooth=False, drip=True):
         """One wall line, outside on the right of p0 -> p1. bays: [(width or None, kind, options)]."""
-        m, rng, inn = self.m, self.rng, inn or self.inn
+        m, inn = self.m, inn or self.inn
         p0, p1 = np.asarray(p0, float), np.asarray(p1, float)
         L = float(np.linalg.norm(p1 - p0))
         d = (p1 - p0) / L
         n, yaw = np.array([d[1], -d[0]]), math.degrees(math.atan2(d[1], d[0]))
-        fixed = sum(b[0] for b in bays if b[0])
-        flex = sum(1 for b in bays if not b[0])
-        k = (L - fixed) / flex if flex else 0
-        widths = [b[0] or k for b in bays] if flex else [b[0] * L / fixed for b in bays]
-        cuts = np.concatenate([[0], np.cumsum(widths)])
+        cuts = self._cuts(bays, L)
         smooth = smooth and out in ("plaster", "damp")     # posts buried in the lime, only the corners show
         top = zt - beam_h if not smooth else zt - .01
-        skins = [("lime" if (dict(b[2]) if len(b) > 2 else {}).get("out", out) in ("plaster", "damp") else (dict(b[2]) if len(b) > 2 else {}).get("out", out)) if b[1] != "screen" else "screen" for b in bays]
-        joint = {i for i in range(1, len(bays)) if skins[i] != skins[i - 1]}     # two infills never meet without a post over the seam
+        skins, joint = self._skins(bays, out)
         if not smooth:
             jn.beam(m, (*(p0 - d * .02), zt - beam_h / 2), (*(p1 + d * .02), zt - beam_h / 2), .24, beam_h)
-        for i, c in enumerate(cuts):
-            if (i == 0 and not ends[0]) or (i == len(cuts) - 1 and not ends[1]):
-                continue
-            if smooth and 0 < i < len(cuts) - 1 and i not in joint:
-                continue
-            q = p0 + d * c
-            self.post(q[0], q[1], z0, zt - .01, shoe if storey == 0 else None, round_, s)
+        self._wall_posts(p0, d, cuts, ends, joint if smooth else range(len(cuts)), z0, zt, shoe if storey == 0 else None, round_, s)
         self.joints = getattr(self, "joints", 0) + (len(joint) if smooth else 0)
         solid = []
         for i, (w, kind, *o) in enumerate(bays):
@@ -178,6 +168,37 @@ class House:
                 jn.beam(m, (*(p0 + d * e0), zt - beam_h / 2), (*(p0 + d * e1), zt - beam_h / 2), .24, beam_h)
                 self.joints = max(1, getattr(self, "joints", 0))
             self._bay(p0, d, n, yaw, a, b, kind, o, z0, top, storey, o.get("out", out), o.get("inn", inn), dado, dry, sill, solid)
+        self._wall_hulls(solid, p0, d, yaw)
+
+    @staticmethod
+    def _cuts(bays, L):
+        """Bay ends along a wall of length L. Bays without a width share what the fixed ones leave."""
+        fixed = sum(b[0] for b in bays if b[0])
+        flex = sum(1 for b in bays if not b[0])
+        k = (L - fixed) / flex if flex else 0
+        widths = [b[0] or k for b in bays] if flex else [b[0] * L / fixed for b in bays]
+        return np.concatenate([[0], np.cumsum(widths)])
+
+    @staticmethod
+    def _skins(bays, out):
+        """What the weather sees of each bay: lime, a kind of boarding, or the open lattice of a screen. Also the seams where it changes."""
+        skins = []
+        for b in bays:
+            skin = (dict(b[2]) if len(b) > 2 else {}).get("out", out)
+            skins.append("screen" if b[1] == "screen" else "lime" if skin in ("plaster", "damp") else skin)
+        return skins, {i for i in range(1, len(bays)) if skins[i] != skins[i - 1]}     # two infills never meet without a post over the seam
+
+    def _wall_posts(self, p0, d, cuts, ends, shown, z0, zt, shoe, round_, s):
+        """Posts at the two ends and at the inner cuts listed in `shown`."""
+        last = len(cuts) - 1
+        for i, c in enumerate(cuts):
+            if (i == 0 and not ends[0]) or (i == last and not ends[1]) or (0 < i < last and i not in shown):
+                continue
+            q = p0 + d * c
+            self.post(q[0], q[1], z0, zt - .01, shoe, round_, s)
+
+    def _wall_hulls(self, solid, p0, d, yaw):
+        """One hull to each stretch of wall that keeps its height."""
         merged = []
         for a, b, lo, hi in sorted(solid):
             if merged and abs(merged[-1][1] - a) < .3 and merged[-1][2:] == [lo, hi]:
@@ -186,7 +207,7 @@ class House:
                 merged.append([a, b, lo, hi])
         for a, b, lo, hi in merged:
             c = p0 + d * (a + b) / 2
-            m.hull_box((c[0], c[1], (lo + hi) / 2), (b - a + .1, .2, hi - lo), yaw)
+            self.m.hull_box((c[0], c[1], (lo + hi) / 2), (b - a + .1, .2, hi - lo), yaw)
 
     def bare(self, p, q, bays, z0, zt, storey):
         """Bring the posts of a long side wall without any opening out through the lime."""
@@ -222,137 +243,174 @@ class House:
             jn.cover(self.m, p, q, z0, z1, edges, **k)
 
     def _bay(self, p0, d, n, yaw, a, b, kind, o, z0, top, storey, out, inn, dado, dry, sill, solid):
-        m, rng = self.m, self.rng
+        """One bay of a wall line from a to b along d. The builder of its kind gets the shared facts as `bay`."""
+        m = self.m
         tone = jn.paper_tone(m)         # every light of one bay belongs to one room
         at = lambda t: p0 + d * t
-        L, mid = b - a, (a + b) / 2
         bar = lambda u, v, z, w=.13, h=.11: jn.beam(m, (*at(u), z), (*at(v), z), w, h)
         if kind != "open" and kind != "door" and sill:
             bar(a - .02, b + .02, z0 + .07, .22 if not dado else .15, .16)
-        if kind == "solid":
-            self._infill(at(a), at(b), z0, top, out, inn, dry, dado, o.get("drip", True))
-            foot = max(z0 + (.15 if sill else 0), dado + .047 if dado and z0 < .05 else 0)
-            self.cover(at(a), at(b), foot, top, out, "LRTB", dry)
-            if L > 1.7 and not o.get("smooth") and rng.random() < (.18 if out in ("plaster", "damp") else .5):   # exposed intermediate stud or rail
-                if rng.random() < .5 or out in ("plaster", "damp"):
-                    bar(a, b, z0 + rng.uniform(1.7, 2.3), .20, .12)
-                elif not dry:
-                    q = at(mid)
-                    m.box((q[0], q[1], (max(z0, dado) + top) / 2 + .02), (.14, .20, top - max(z0, dado) - .04), "Timber_Dark", yaw, .01, (.2, .1, 0, 0))
-            if not dry and L > 1.2 and out in ("planks", "worn", "lap") and rng.random() < .3 * self.age * 2:    # a repair: new boards nailed over a failed patch
-                k, w = rng.randint(3, 6), rng.uniform(.8, min(1.9, L - .2))
-                c, zz = at(rng.uniform(a + w / 2 + .05, b - w / 2 - .05)) + n * .108, max(z0, dado) + rng.uniform(.25, 1.3)
-                face = (round(float(n[0])), round(float(n[1])))
-                first = face not in self.repairs        # one repair to a frontage, or it reads as a pattern
-                self.repairs.add(face)
-                for i in range(k):
-                    size, mat = (w + rng.uniform(-.09, .06), .026, .172), "Timber_Pale" if rng.random() < .35 else "Timber_Worn"
-                    if first:
-                        m.box((c[0], c[1], zz + i * .185), size, mat, yaw, .005, (.25, .1, 0, 0))
-                for e in (-.36, .36) if first else ():
-                    q = c + d * w * e + n * .02
-                    m.box((q[0], q[1], zz + (k - 1) * .0925), (.07, .02, k * .185 + .04), "Timber_Worn", yaw, .004, (.35, .1, 0, 0))
-            solid.append((a, b, z0, top))
-            return
-        if kind == "door":
-            w, h = o.get("w", 1.7), 2.52
-            c = o.get("at", mid)
-            c = min(max(c, a + w / 2 + .10), b - w / 2 - .10)
-            j0, j1 = c - w / 2, c + w / 2
-            for e in (j0 - .055, j1 + .055):
-                q = at(e)
-                m.box((q[0], q[1], z0 + (h + .1) / 2), (.11, .19, h + .1), "Timber_Dark", yaw, .012, (.2, .4, 0, 0))
-            bar(j0 - .11, j1 + .11, z0 + h + .075, .21, .15)
-            if self.craft and not storey and n[1] < -.5:
-                self.craft.jambs(at(c), w, h)
-            q = at(c)
-            m.box((q[0], q[1], z0 - .045), (w + .2, .30, .10), "Stone_Step" if storey == 0 else "Timber_Worn", yaw, .02, (.2, .8, 0, 0))
-            for u, v in ((a, j0 - .11), (j1 + .11, b)):
-                if v - u > .55 and o.get("lights", True) and v - u < 1.4:
-                    jn.lattice(m, *at((u + v) / 2), z0 + .02, v - u, h + .13, yaw, self.pattern, rng.random() < .6, .95, sheet_tone=tone)
-                    solid.append((u, v, z0, top))
-                elif v - u > .02:
-                    self._infill(at(u), at(v), z0, z0 + h + .15, out, inn, dry, dado, False)
-                    self.cover(at(u), at(v), max(z0, dado + .047 if dado and z0 < .05 else 0), z0 + h + .15, out, "L" if u == a else "R", dry)
-                    solid.append((u, v, z0, top))
-            zt = z0 + h + .15
-            if top - zt > .42 and L < 3.4:
-                k = max(1, round(L / 1.1))
-                for i in range(k):
-                    jn.lattice(m, *at(a + L * (i + .5) / k), zt, L / k, top - zt, yaw, self.pattern2, o.get("paper", True), 0, sheet_tone=tone)
-            else:
-                self._infill(at(a), at(b), zt, top, out, inn, dry, 0, o.get("drip", True))
-                self.cover(at(a), at(b), zt, top, out, "LRT", dry)
-            solid.append((j0, j1, z0 + h + .05, top))
-            self.note("door", at(c), w, n, 0, h, storey)
-            if o.get("leaf"):
-                self.doors.append(dict(c=at(c), w=w, n=n, z=z0, leaf=o["leaf"], id=o.get("id", "Door"), variant=o.get("variant")))
-            return
-        if kind == "open":
-            h = o.get("head", 0)
-            if h:
-                bar(a, b, z0 + h + .1, .2, .2)
-                if top - z0 - h > .45:
-                    k = max(1, round(L / 1.2))
-                    for i in range(k):
-                        jn.lattice(m, *at(a + L * (i + .5) / k), z0 + h + .2, L / k, top - z0 - h - .2, yaw, self.pattern2, False, 0, sheet_tone=tone)
-                solid.append((a, b, z0 + h, top))
-            if o.get("brace"):
-                for e, sg in ((a, 1), (b, -1)):
-                    q = at(e)
-                    jn.corbel(m, q[0], q[1], top, yaw + 90 * sg, min(.95, L * .3), .9, .11, style=self.brace)
-            if o.get("rail"):
-                jn.balustrade(m, (*at(a), z0), (*at(b), z0), .95, self.rail, ends=(False, False))
-            self.note("open", at(mid), L, n, .95 if o.get("rail") else 0, h or top - z0, storey, False)
-            return
-        if kind == "counter":
-            h = 2.55
-            jn.counter(m, at(a) - n * .16, at(b) - n * .16, z0, .95, dressed=bool(self.craft))
-            if self.craft and not storey and n[1] < -.5:
-                self.craft.counter(at(mid), L)
-            bar(a, b, z0 + h + .09, .2, .18)
-            k = max(1, round(L / 1.05))
-            for i in range(k):
-                jn.lattice(m, *at(a + L * (i + .5) / k), z0 + h + .18, L / k, top - z0 - h - .18, yaw, self.pattern2, True, 0, sheet_tone=tone)
-            style = rng.random()
-            if style < .5:      # drop shutter raised on iron hooks
-                q = at(mid) + n * .10
-                jn.awning_sash(m, q[0], q[1], z0 + h - 1.0, L - .06, 1.0, yaw, rng.uniform(62, 80), "bars", False, sheet_tone=tone)
-            elif style < .85:  # boards stacked at one end
-                for i in range(rng.randint(3, 5)):
-                    q = at(a + .10 + i * .012) + n * (.06 + i * .036)
-                    m.box((q[0], q[1], z0 + .95 + .76), (.21, .028, 1.5), "Timber_Worn", rz(yaw + rng.uniform(-3, 3)), .005, (.3, .3, 0, 0))
-            solid.append((a, b, z0 + h, top))
-            self.note("counter", at(mid), L, n, .95, h, storey, False)
-            self.counters.append((at(a) - n * .16, at(b) - n * .16, n))
-            return
-        if kind == "shutters":
-            h = 2.6
-            k = max(2, round(L / .62))
-            for i in range(k):
-                c = at(a + L * (i + .5) / k) + n * .04
-                sw = rng.uniform(55, 120) if rng.random() < o.get("ajar", .3) else 0
-                jn.shutter(m, c[0], c[1], z0 + .16, L / k - .012, h - .16, yaw, sw, rng.choice("LR"), self.shut)
-            bar(a, b, z0 + h + .06, .2, .14)
+        bay = SimpleNamespace(at=at, bar=bar, d=d, n=n, yaw=yaw, a=a, b=b, L=b - a, mid=(a + b) / 2, tone=tone, z0=z0, top=top, storey=storey, out=out, inn=inn, dado=dado,
+                              dry=dry, sill=sill, solid=solid)
+        build = {"solid": self._solid_bay, "door": self._door_bay, "open": self._open_bay, "counter": self._counter_bay, "shutters": self._shutter_bay, "screen": self._screen_bay}
+        build.get(kind, self._window_bay)(bay, o)
+
+    def _solid_bay(self, bay, o):
+        """A stretch of wall, now and then with a stud, a rail or a repair."""
+        m, rng = self.m, self.rng
+        at, bar, yaw, a, b, L, mid, z0, top, out, inn, dado, dry, sill, solid = bay.at, bay.bar, bay.yaw, bay.a, bay.b, bay.L, bay.mid, bay.z0, bay.top, bay.out, bay.inn, bay.dado, bay.dry, bay.sill, bay.solid
+        self._infill(at(a), at(b), z0, top, out, inn, dry, dado, o.get("drip", True))
+        foot = max(z0 + (.15 if sill else 0), dado + .047 if dado and z0 < .05 else 0)
+        self.cover(at(a), at(b), foot, top, out, "LRTB", dry)
+        if L > 1.7 and not o.get("smooth") and rng.random() < (.18 if out in ("plaster", "damp") else .5):   # exposed intermediate stud or rail
+            if rng.random() < .5 or out in ("plaster", "damp"):
+                bar(a, b, z0 + rng.uniform(1.7, 2.3), .20, .12)
+            elif not dry:
+                q = at(mid)
+                m.box((q[0], q[1], (max(z0, dado) + top) / 2 + .02), (.14, .20, top - max(z0, dado) - .04), "Timber_Dark", yaw, .01, (.2, .1, 0, 0))
+        if not dry and L > 1.2 and out in ("planks", "worn", "lap") and rng.random() < .3 * self.age * 2:
+            self._repair(bay)
+        solid.append((a, b, z0, top))
+
+    def _repair(self, bay):
+        """New boards nailed over a failed patch."""
+        m, rng = self.m, self.rng
+        at, d, n, yaw, a, b, L, z0, dado = bay.at, bay.d, bay.n, bay.yaw, bay.a, bay.b, bay.L, bay.z0, bay.dado
+        k, w = rng.randint(3, 6), rng.uniform(.8, min(1.9, L - .2))
+        c, zz = at(rng.uniform(a + w / 2 + .05, b - w / 2 - .05)) + n * .108, max(z0, dado) + rng.uniform(.25, 1.3)
+        face = (round(float(n[0])), round(float(n[1])))
+        first = face not in self.repairs        # one repair to a frontage, or it reads as a pattern
+        self.repairs.add(face)
+        for i in range(k):
+            size, mat = (w + rng.uniform(-.09, .06), .026, .172), "Timber_Pale" if rng.random() < .35 else "Timber_Worn"
+            if first:
+                m.box((c[0], c[1], zz + i * .185), size, mat, yaw, .005, (.25, .1, 0, 0))
+        for e in (-.36, .36) if first else ():
+            q = c + d * w * e + n * .02
+            m.box((q[0], q[1], zz + (k - 1) * .0925), (.07, .02, k * .185 + .04), "Timber_Worn", yaw, .004, (.35, .1, 0, 0))
+
+    def _door_bay(self, bay, o):
+        """Door with jambs and sill, sidelights and a transom."""
+        m = self.m
+        at, bar, n, yaw, a, b, L, mid, tone, z0, top, storey, out, inn, dry, solid = bay.at, bay.bar, bay.n, bay.yaw, bay.a, bay.b, bay.L, bay.mid, bay.tone, bay.z0, bay.top, bay.storey, bay.out, bay.inn, bay.dry, bay.solid
+        w, h = o.get("w", 1.7), 2.52
+        c = o.get("at", mid)
+        c = min(max(c, a + w / 2 + .10), b - w / 2 - .10)
+        j0, j1 = c - w / 2, c + w / 2
+        for e in (j0 - .055, j1 + .055):
+            q = at(e)
+            m.box((q[0], q[1], z0 + (h + .1) / 2), (.11, .19, h + .1), "Timber_Dark", yaw, .012, (.2, .4, 0, 0))
+        bar(j0 - .11, j1 + .11, z0 + h + .075, .21, .15)
+        if self.craft and not storey and n[1] < -.5:
+            self.craft.jambs(at(c), w, h)
+        q = at(c)
+        m.box((q[0], q[1], z0 - .045), (w + .2, .30, .10), "Stone_Step" if storey == 0 else "Timber_Worn", yaw, .02, (.2, .8, 0, 0))
+        self._sidelights(bay, o, j0, j1, h)
+        zt = z0 + h + .15
+        if top - zt > .42 and L < 3.4:
             k = max(1, round(L / 1.1))
             for i in range(k):
-                jn.lattice(m, *at(a + L * (i + .5) / k), z0 + h + .13, L / k, top - z0 - h - .13, yaw, self.pattern2, False, 0, sheet_tone=tone)
-            solid.append((a, b, z0, top))
-            self.note("window", at(mid), L, n, 0, h, storey, False)
-            return
-        if kind == "screen":
-            h = 2.62
-            k = max(2, round(L / .74))
-            for i in range(k):
-                c = at(a + L * (i + .5) / k)
-                jn.lattice(m, c[0], c[1], z0 + .15, L / k - .006, h - .15, yaw, self.pattern, rng.random() > o.get("clear", .3), .9, sheet_tone=tone)
-            bar(a, b, z0 + h + .06, .2, .13)
-            self._infill(at(a), at(b), z0 + h + .12, top, "planks", inn, dry) if top - z0 - h < .55 else [
-                jn.lattice(m, *at(a + L * (i + .5) / (k // 2 or 1)), z0 + h + .12, L / (k // 2 or 1), top - z0 - h - .12, yaw, self.pattern2, True, 0, sheet_tone=tone) for i in range(k // 2 or 1)]
-            solid.append((a, b, z0, top))
-            self.note("window", at(mid), L, n, .9, h, storey, False)
-            return
-        # window: sill panel, lights, head panel
+                jn.lattice(m, *at(a + L * (i + .5) / k), zt, L / k, top - zt, yaw, self.pattern2, o.get("paper", True), 0, sheet_tone=tone)
+        else:
+            self._infill(at(a), at(b), zt, top, out, inn, dry, 0, o.get("drip", True))
+            self.cover(at(a), at(b), zt, top, out, "LRT", dry)
+        solid.append((j0, j1, z0 + h + .05, top))
+        self.note("door", at(c), w, n, 0, h, storey)
+        if o.get("leaf"):
+            self.doors.append(dict(c=at(c), w=w, n=n, z=z0, leaf=o["leaf"], id=o.get("id", "Door"), variant=o.get("variant")))
+
+    def _sidelights(self, bay, o, j0, j1, h):
+        """Lattice or wall between the jambs j0, j1 of a door and the ends of its bay."""
+        m, rng = self.m, self.rng
+        at, yaw, a, b, tone, z0, top, out, inn, dado, dry, solid = bay.at, bay.yaw, bay.a, bay.b, bay.tone, bay.z0, bay.top, bay.out, bay.inn, bay.dado, bay.dry, bay.solid
+        for u, v in ((a, j0 - .11), (j1 + .11, b)):
+            if v - u > .55 and o.get("lights", True) and v - u < 1.4:
+                jn.lattice(m, *at((u + v) / 2), z0 + .02, v - u, h + .13, yaw, self.pattern, rng.random() < .6, .95, sheet_tone=tone)
+                solid.append((u, v, z0, top))
+            elif v - u > .02:
+                self._infill(at(u), at(v), z0, z0 + h + .15, out, inn, dry, dado, False)
+                self.cover(at(u), at(v), max(z0, dado + .047 if dado and z0 < .05 else 0), z0 + h + .15, out, "L" if u == a else "R", dry)
+                solid.append((u, v, z0, top))
+
+    def _open_bay(self, bay, o):
+        """Open bay, with an optional head, braces and rail."""
+        m = self.m
+        at, bar, n, yaw, a, b, L, mid, tone, z0, top, storey, solid = bay.at, bay.bar, bay.n, bay.yaw, bay.a, bay.b, bay.L, bay.mid, bay.tone, bay.z0, bay.top, bay.storey, bay.solid
+        h = o.get("head", 0)
+        if h:
+            bar(a, b, z0 + h + .1, .2, .2)
+            if top - z0 - h > .45:
+                k = max(1, round(L / 1.2))
+                for i in range(k):
+                    jn.lattice(m, *at(a + L * (i + .5) / k), z0 + h + .2, L / k, top - z0 - h - .2, yaw, self.pattern2, False, 0, sheet_tone=tone)
+            solid.append((a, b, z0 + h, top))
+        if o.get("brace"):
+            for e, sg in ((a, 1), (b, -1)):
+                q = at(e)
+                jn.corbel(m, q[0], q[1], top, yaw + 90 * sg, min(.95, L * .3), .9, .11, style=self.brace)
+        if o.get("rail"):
+            jn.balustrade(m, (*at(a), z0), (*at(b), z0), .95, self.rail, ends=(False, False))
+        self.note("open", at(mid), L, n, .95 if o.get("rail") else 0, h or top - z0, storey, False)
+
+    def _counter_bay(self, bay, o):
+        """Shop counter under a drop shutter or stacked boards."""
+        m, rng = self.m, self.rng
+        at, bar, n, yaw, a, b, L, mid, tone, z0, top, storey, solid = bay.at, bay.bar, bay.n, bay.yaw, bay.a, bay.b, bay.L, bay.mid, bay.tone, bay.z0, bay.top, bay.storey, bay.solid
+        h = 2.55
+        jn.counter(m, at(a) - n * .16, at(b) - n * .16, z0, .95, dressed=bool(self.craft))
+        if self.craft and not storey and n[1] < -.5:
+            self.craft.counter(at(mid), L)
+        bar(a, b, z0 + h + .09, .2, .18)
+        k = max(1, round(L / 1.05))
+        for i in range(k):
+            jn.lattice(m, *at(a + L * (i + .5) / k), z0 + h + .18, L / k, top - z0 - h - .18, yaw, self.pattern2, True, 0, sheet_tone=tone)
+        style = rng.random()
+        if style < .5:      # drop shutter raised on iron hooks
+            q = at(mid) + n * .10
+            jn.awning_sash(m, q[0], q[1], z0 + h - 1.0, L - .06, 1.0, yaw, rng.uniform(62, 80), "bars", False, sheet_tone=tone)
+        elif style < .85:  # boards stacked at one end
+            for i in range(rng.randint(3, 5)):
+                q = at(a + .10 + i * .012) + n * (.06 + i * .036)
+                m.box((q[0], q[1], z0 + .95 + .76), (.21, .028, 1.5), "Timber_Worn", rz(yaw + rng.uniform(-3, 3)), .005, (.3, .3, 0, 0))
+        solid.append((a, b, z0 + h, top))
+        self.note("counter", at(mid), L, n, .95, h, storey, False)
+        self.counters.append((at(a) - n * .16, at(b) - n * .16, n))
+
+    def _shutter_bay(self, bay, o):
+        """Folding shutters from floor to head."""
+        m, rng = self.m, self.rng
+        at, bar, n, yaw, a, b, L, mid, tone, z0, top, storey, solid = bay.at, bay.bar, bay.n, bay.yaw, bay.a, bay.b, bay.L, bay.mid, bay.tone, bay.z0, bay.top, bay.storey, bay.solid
+        h = 2.6
+        k = max(2, round(L / .62))
+        for i in range(k):
+            c = at(a + L * (i + .5) / k) + n * .04
+            sw = rng.uniform(55, 120) if rng.random() < o.get("ajar", .3) else 0
+            jn.shutter(m, c[0], c[1], z0 + .16, L / k - .012, h - .16, yaw, sw, rng.choice("LR"), self.shut)
+        bar(a, b, z0 + h + .06, .2, .14)
+        k = max(1, round(L / 1.1))
+        for i in range(k):
+            jn.lattice(m, *at(a + L * (i + .5) / k), z0 + h + .13, L / k, top - z0 - h - .13, yaw, self.pattern2, False, 0, sheet_tone=tone)
+        solid.append((a, b, z0, top))
+        self.note("window", at(mid), L, n, 0, h, storey, False)
+
+    def _screen_bay(self, bay, o):
+        """Full-height lattice screens."""
+        m, rng = self.m, self.rng
+        at, bar, n, yaw, a, b, L, mid, tone, z0, top, storey, inn, dry, solid = bay.at, bay.bar, bay.n, bay.yaw, bay.a, bay.b, bay.L, bay.mid, bay.tone, bay.z0, bay.top, bay.storey, bay.inn, bay.dry, bay.solid
+        h = 2.62
+        k = max(2, round(L / .74))
+        for i in range(k):
+            c = at(a + L * (i + .5) / k)
+            jn.lattice(m, c[0], c[1], z0 + .15, L / k - .006, h - .15, yaw, self.pattern, rng.random() > o.get("clear", .3), .9, sheet_tone=tone)
+        bar(a, b, z0 + h + .06, .2, .13)
+        self._infill(at(a), at(b), z0 + h + .12, top, "planks", inn, dry) if top - z0 - h < .55 else [
+            jn.lattice(m, *at(a + L * (i + .5) / (k // 2 or 1)), z0 + h + .12, L / (k // 2 or 1), top - z0 - h - .12, yaw, self.pattern2, True, 0, sheet_tone=tone) for i in range(k // 2 or 1)]
+        solid.append((a, b, z0, top))
+        self.note("window", at(mid), L, n, .9, h, storey, False)
+
+    def _window_bay(self, bay, o):
+        """Window: sill panel, lights, head panel."""
+        at, n, a, b, L, mid, z0, top, storey, dado, dry, solid = bay.at, bay.n, bay.a, bay.b, bay.L, bay.mid, bay.z0, bay.top, bay.storey, bay.dado, bay.dry, bay.solid
         zs, zh = z0 + o.get("sill", .95), z0 + o.get("head", 2.45)
         if dado and z0 < .05 and not dry:
             zs = max(zs, z0 + dado + .18)
@@ -363,6 +421,21 @@ class House:
             u = a
         if b - v < .25:
             v = b
+        self._window_panels(bay, o, zs, zh, u, v)
+        if u > a:
+            u += .045
+        if v < b:
+            v -= .045
+        any_clear = self._window_lights(bay, o, zs, zh, u, v)
+        if o.get("hood") and not dry:
+            self._window_hood(bay, zs, zh, u, v)
+        solid.append((a, b, z0, top))
+        self.note("window", at((u + v) / 2), v - u, n, zs - z0, zh - z0, storey, not any_clear)
+
+    def _window_panels(self, bay, o, zs, zh, u, v):
+        """Wall, cover strips, rails and jambs round the lights u to v, sill zs to head zh."""
+        m = self.m
+        at, bar, yaw, a, b, z0, top, out, inn, dado, dry, sill = bay.at, bay.bar, bay.yaw, bay.a, bay.b, bay.z0, bay.top, bay.out, bay.inn, bay.dado, bay.dry, bay.sill
         self._infill(at(a), at(b), z0, zs - .06, out, inn, dry, dado if dado < zs - z0 - .1 else 0, (u - a, v - a))
         self._infill(at(a), at(b), zh + .06, top, out, inn, dry, 0, o.get("drip", True))
         for e, f in ((a, u), (v, b)):
@@ -386,10 +459,11 @@ class House:
             if on:
                 q = at(e)
                 m.box((q[0], q[1], (zs + zh) / 2), (.09, .21, zh - zs), "Timber_Dark", yaw, .01, (.2, .2, 0, 0))
-        if u > a:
-            u += .045
-        if v < b:
-            v -= .045
+
+    def _window_lights(self, bay, o, zs, zh, u, v):
+        """Sashes and shutters. True when the room can be seen through one of them."""
+        m, rng = self.m, self.rng
+        at, n, yaw, a, b, tone, dry = bay.at, bay.n, bay.yaw, bay.a, bay.b, bay.tone, bay.dry
         pat, clear, hgt = o.get("pattern", self.pattern), o.get("clear", .5), zh - zs - .055
         k = max(1, round((v - u) / o.get("light", .78)))
         any_clear = False
@@ -401,7 +475,7 @@ class House:
         # clear of the next window's leaf.
         face = "S" if n[1] < -.5 else "N" if n[1] > .5 else "E" if n[0] > .5 else "W"
         stand = (self.D if face in "NS" else self.W) / 2 + self.eave[face] - float(at(u) @ n) - .17
-        sash = None
+        sash, held = None, False
         wide = o.get("shutters") and not dry and min(u - a, b - v) <= (v - u) * .4 and (v - u) / 2 > stand + ORNAMENT
         ip = rng.randrange(k)
         for i in range(k):
@@ -419,43 +493,54 @@ class House:
                 any_clear = any_clear or bool(cl)
                 jn.lattice(m, c[0], c[1], zs + .03, lw, hgt, yaw, pat, not cl, 0, sheet_tone=tone)
         if o.get("shutters") and not dry:
-            room = min(u - a, b - v)
-            sw = (v - u) / 2
-            reveal = .035 if wide else 0.
-            sw -= reveal
-            for hinge, e in (("L", u + reveal), ("R", v - reveal)):
-                ang = rng.uniform(150, 174) if room > sw * .8 else rng.uniform(88, 104)
-                if rng.random() < .22:
-                    ang = rng.uniform(8, 40)
-                if wide:
-                    ang = min(ang, math.degrees(math.asin(max(0., min(1., stand / sw)))))
-                if walk:
-                    ang = 180 - math.degrees(math.asin(min(1., .02 / sw)))      # hooked back flat, the walk stays clear
-                s = 1 if hinge == "L" else -1
-                q = at(e + s * sw / 2) + n * .125
-                jn.shutter(m, q[0], q[1], zs + .0, sw, zh - zs, yaw, ang, hinge, self.shut)
-                tip = e + s * sw * math.cos(math.radians(ang))
-                if sash and max(e, tip) + .06 > sash[0] and min(e, tip) - .06 < sash[1] and ang < 120:
-                    held = True         # a leaf stands across this light
+            held = self._window_shutters(bay, zs, zh, u, v, stand, wide, walk, sash) or held
         if sash and held:       # sash lifted out for the day, an open lattice stays
             jn.lattice(m, *sash[2], zs + .03, lw, hgt, yaw, pat, False, 0, sheet_tone=tone)
         elif sash:
             q, slack = sash[2] + n * .03, .07 if o.get("shutters") else 0      # clear of the hinge edge of a folded leaf
             jn.awning_sash(m, q[0], q[1], zs + .03, lw - slack, hgt, yaw, sash[3], pat, True, sheet_tone=tone)
-        if o.get("hood") and not dry:
-            q0, q1 = at(max(u - .2, a - .1)), at(min(v + .2, b + .1))       # never past the post into the next bay
-            if self.craft and self.lot["id"] == "D5-33" and n[0] < -.5 and not storey:
-                self.craft.orchard_hood(at(u - .05), at(v + .05), zs, zh)
-            for q in (at(u - .05), at(v + .05)):
-                jn.corbel(m, *(q + n * .08), zh + .22, yaw, .42, .34, .07, style=self.brace)
-            lo_, hi_ = np.minimum(q0, q1), np.maximum(q0, q1)
-            nx = "SENW"[[(-1 < 0 and n[1] < -.5), n[0] > .5, n[1] > .5, n[0] < -.5].index(True)]
-            rect = (lo_[0], hi_[0], lo_[1] - .085, hi_[1] + .085) if nx in "NS" else (lo_[0] - .085, hi_[0] + .085, lo_[1], hi_[1])
-            r0 = m.count
-            Skirt(*rect, zh + .52, sides=nx, depth=.55, pitch=27, seed=f"{self.lot['id']}{u:.1f}", age=self.age, carry=False, ridge_h=.10, exposed=True).build(m, hulls=False)
-            self.keep.append(range(r0, m.count))
-        solid.append((a, b, z0, top))
-        self.note("window", at((u + v) / 2), v - u, n, zs - z0, zh - z0, storey, not any_clear)
+        return any_clear
+
+    def _window_shutters(self, bay, zs, zh, u, v, stand, wide, walk, sash):
+        """The pair of leaves. True when one of them stands across the propped sash."""
+        m, rng = self.m, self.rng
+        at, n, yaw, a, b = bay.at, bay.n, bay.yaw, bay.a, bay.b
+        held = False
+        room = min(u - a, b - v)
+        sw = (v - u) / 2
+        reveal = .035 if wide else 0.
+        sw -= reveal
+        for hinge, e in (("L", u + reveal), ("R", v - reveal)):
+            ang = rng.uniform(150, 174) if room > sw * .8 else rng.uniform(88, 104)
+            if rng.random() < .22:
+                ang = rng.uniform(8, 40)
+            if wide:
+                ang = min(ang, math.degrees(math.asin(max(0., min(1., stand / sw)))))
+            if walk:
+                ang = 180 - math.degrees(math.asin(min(1., .02 / sw)))      # hooked back flat, the walk stays clear
+            s = 1 if hinge == "L" else -1
+            q = at(e + s * sw / 2) + n * .125
+            jn.shutter(m, q[0], q[1], zs + .0, sw, zh - zs, yaw, ang, hinge, self.shut)
+            tip = e + s * sw * math.cos(math.radians(ang))
+            if sash and max(e, tip) + .06 > sash[0] and min(e, tip) - .06 < sash[1] and ang < 120:
+                held = True         # a leaf stands across this light
+        return held
+
+    def _window_hood(self, bay, zs, zh, u, v):
+        """Small tiled hood on two corbels."""
+        m = self.m
+        at, n, yaw, a, b, storey = bay.at, bay.n, bay.yaw, bay.a, bay.b, bay.storey
+        q0, q1 = at(max(u - .2, a - .1)), at(min(v + .2, b + .1))       # never past the post into the next bay
+        if self.craft and self.lot["id"] == "D5-33" and n[0] < -.5 and not storey:
+            self.craft.orchard_hood(at(u - .05), at(v + .05), zs, zh)
+        for q in (at(u - .05), at(v + .05)):
+            jn.corbel(m, *(q + n * .08), zh + .22, yaw, .42, .34, .07, style=self.brace)
+        lo_, hi_ = np.minimum(q0, q1), np.maximum(q0, q1)
+        nx = "SENW"[[(-1 < 0 and n[1] < -.5), n[0] > .5, n[1] > .5, n[0] < -.5].index(True)]
+        rect = (lo_[0], hi_[0], lo_[1] - .085, hi_[1] + .085) if nx in "NS" else (lo_[0] - .085, hi_[0] + .085, lo_[1], hi_[1])
+        r0 = m.count
+        Skirt(*rect, zh + .52, sides=nx, depth=.55, pitch=27, seed=f"{self.lot['id']}{u:.1f}", age=self.age, carry=False, ridge_h=.10, exposed=True).build(m, hulls=False)
+        self.keep.append(range(r0, m.count))
 
     def close(self, p0, p1, zt, roof, out="planks", inn=None):
         """Fills the gap between a wall head and the rafters above it."""
@@ -482,22 +567,13 @@ class House:
 
     # -- shell ------------------------------------------------------------------------------------------------
     def build(self):
-        rng, W, D = self.rng, self.W, self.D
+        rng = self.rng
         two = self.lot["storeys"] > 1
         self.two = two
         fam = self.fam
         x0, x1, y0, y1 = self.x0, self.x1, self.y0, self.y1
         self.exposed = not two and (fam in ("shed", "gallery") or (fam in ("hillside", "watch") and rng.random() < .75) or rng.random() < .25)
-        # annex: a lower lean-to inside the envelope
-        ax = None
-        if not self.joined:
-            side_ok = W >= 12 and fam != "shed" and self.form == "gable" and self.axis == "x"
-            if two and D >= 12 and rng.random() < .75:
-                ax = ("N", rng.uniform(3.1, 3.4))
-            elif side_ok or (two and W >= 12):
-                if rng.random() < .8:
-                    ax = (rng.choice("EW"), rng.uniform(3.0, 3.6))
-        self.ax = ax
+        self.ax = ax = self._plan_annex(two)
         mx0, mx1, my0, my1 = x0, x1, y0, y1
         if ax:
             if ax[0] == "N":
@@ -508,41 +584,14 @@ class House:
                 mx0 = x0 + ax[1]
             if self.form != "gable":
                 self.axis = "x" if mx1 - mx0 > my1 - my0 else "y"
-        self.M = M = (mx0, mx1, my0, my1)
+        self.M = (mx0, mx1, my0, my1)
         self.plate = {"shed": 5.25, "gallery": 4.35, "civic": 4.2}.get(fam, 3.8) + rng.uniform(0.05, .4) if not two else FLOOR + rng.uniform(3.58, 3.9) + (.15 if fam == "civic" else 0)
         # roof
-        over = {}
         gable_ends = "EW" if self.axis == "x" else "NS"
-        plastered = self.front == "LimeStone" and rng.random() < .5
-        for s in "NSEW":
-            v = min(self.eave[s], rng.uniform(.86, 1.0))
-            if self.form == "gable" and s in gable_ends:
-                v = min(self.eave[s], .16 if plastered and s != "S" else rng.uniform(.5, .85))
-            if ax and s == ax[0]:
-                v = .75 if self.form != "gable" else .3 if not two else .6
-            over[s] = v + (INSET - HALF)
-        if self.form != "gable":
-            v = min(over.values())
-            over = {s: max(over[s], v) for s in over}
-            self.axis = "x" if mx1 - mx0 + over["E"] + over["W"] >= my1 - my0 + over["N"] + over["S"] else "y"
-        for s in self.joined:
-            over[s] = -.004
+        over = self._overhangs(gable_ends)
         self.over = over
         rect = (mx0 - HALF, mx1 + HALF, my0 - HALF, my1 + HALF)
-        cap = self.lot["roof"].get("ridgeCap")
-        self.roof = None
-        pitch = self.pitch + rng.uniform(-1, 1)
-        for _ in range(12):
-            self.roof = Roof(*rect, self.plate, form=self.form, axis=self.axis, over=over, pitch=pitch, curve=rng.uniform(.28, .40),
-                             lift={"gable": rng.uniform(.05, .14)}.get(self.form, rng.uniform(.20, .32)), sag=.02 + .07 * self.age * rng.random(), row=.325, course=.41,
-                             age=self.age, moss=.25 + .55 * self.damp + .1 * rng.random(), exposed=self.exposed, tiers=2 if fam in ("civic", "gallery") else 1,
-                             ridge_kind={"civic": rng.choice(["curl", "owl"]), "gallery": "curl"}.get(fam, rng.choice(["cap", "cap", "curl"])),
-                             ridge_h=rng.uniform(.24, .32) + (.08 if fam == "civic" else 0), seed=self.lot["id"],
-                             dressed_verges=self.lot["id"] in ("D5-33", "D6-30"))
-            if not cap or self.lot["floor"] + self.roof.ridge_z + .3 <= cap:
-                break
-            pitch -= 1.5
-            self.plate -= .05
+        self._fit_roof(rect, over)
         r0 = self.m.count
         # Draw an upturned ridge end in along the ridge where its tip would pass the side allowance.
         limits = {s: self.eave[s] + INSET - HALF for s in gable_ends if s not in self.joined}
@@ -566,6 +615,60 @@ class House:
         out = Fast(self.m.name, 1)
         out.merge(self.m, rot=ROT[self.door_side])
         return out
+
+    def _plan_annex(self, two):
+        """Side and depth of a lower lean-to inside the envelope, or None."""
+        rng = self.rng
+        W, D, fam = self.W, self.D, self.fam
+        ax = None
+        if not self.joined:
+            side_ok = W >= 12 and fam != "shed" and self.form == "gable" and self.axis == "x"
+            if two and D >= 12 and rng.random() < .75:
+                ax = ("N", rng.uniform(3.1, 3.4))
+            elif side_ok or (two and W >= 12):
+                if rng.random() < .8:
+                    ax = (rng.choice("EW"), rng.uniform(3.0, 3.6))
+        return ax
+
+    def _overhangs(self, gable_ends):
+        """How far the main roof passes the outside of the posts on each side."""
+        rng = self.rng
+        ax, two, (mx0, mx1, my0, my1) = self.ax, self.two, self.M
+        over = {}
+        plastered = self.front == "LimeStone" and rng.random() < .5
+        for s in "NSEW":
+            v = min(self.eave[s], rng.uniform(.86, 1.0))
+            if self.form == "gable" and s in gable_ends:
+                v = min(self.eave[s], .16 if plastered and s != "S" else rng.uniform(.5, .85))
+            if ax and s == ax[0]:
+                v = .75 if self.form != "gable" else .3 if not two else .6
+            over[s] = v + (INSET - HALF)
+        if self.form != "gable":
+            v = min(over.values())
+            over = {s: max(over[s], v) for s in over}
+            self.axis = "x" if mx1 - mx0 + over["E"] + over["W"] >= my1 - my0 + over["N"] + over["S"] else "y"
+        for s in self.joined:
+            over[s] = -.004
+        return over
+
+    def _fit_roof(self, rect, over):
+        """Lower the pitch and the plate until the ridge stays under its surveyed cap."""
+        rng = self.rng
+        fam = self.fam
+        cap = self.lot["roof"].get("ridgeCap")
+        self.roof = None
+        pitch = self.pitch + rng.uniform(-1, 1)
+        for _ in range(12):
+            self.roof = Roof(*rect, self.plate, form=self.form, axis=self.axis, over=over, pitch=pitch, curve=rng.uniform(.28, .40),
+                             lift={"gable": rng.uniform(.05, .14)}.get(self.form, rng.uniform(.20, .32)), sag=.02 + .07 * self.age * rng.random(), row=.325, course=.41,
+                             age=self.age, moss=.25 + .55 * self.damp + .1 * rng.random(), exposed=self.exposed, tiers=2 if fam in ("civic", "gallery") else 1,
+                             ridge_kind={"civic": rng.choice(["curl", "owl"]), "gallery": "curl"}.get(fam, rng.choice(["cap", "cap", "curl"])),
+                             ridge_h=rng.uniform(.24, .32) + (.08 if fam == "civic" else 0), seed=self.lot["id"],
+                             dressed_verges=self.lot["id"] in ("D5-33", "D6-30"))
+            if not cap or self.lot["floor"] + self.roof.ridge_z + .3 <= cap:
+                break
+            pitch -= 1.5
+            self.plate -= .05
 
     def head(self):
         """Wall heads, gables, ties and trusses under the main roof."""
@@ -592,20 +695,30 @@ class House:
                 continue
             frame = g["side"] not in self.joined and (True if gm != "plaster" else self.gable_style)
             jn.gable_infill(m, roof, g, z0, gm, self.inn if self.exposed else "planks", .17, frame, self.lot["id"])
-        if self.form == "gable" and self.axis == "y" and not self.two and self.fam != "shed" and self.eave["S"] > .6:   # rain hood across a street gable
-            r = (x0 - HALF, x1 + HALF, y0 - HALF, y1)
-            P = min(self.eave["S"], self.rng.uniform(.88, 1.0))
-            z = min(self.tops.values()) + P * .45 - .05
-            ext = {q: min(self.eave[q], .12) for q in "EW"}
-            sk = Skirt(*r, z, sides="S", depth=P, pitch=24, extend=ext, seed=self.lot["id"] + "h", age=self.age, moss=.3 + .4 * self.damp, row=.325, course=.40)
-            r0 = m.count
-            sk.build(m)
-            self.keep.append(range(r0, m.count))
-            self.covers.append((x0 - .2, x1 + .2, y0 - HALF - P, y0 + .3, sk.eave_z))
-            zc = sk.under(0, y0 - HALF - P * .55) - .1
-            for x in sorted({q[0] for q in self.posts if abs(q[1] - y0) < .02 and q[2] < 1}):
-                jn.corbel(m, x, y0 - HALF + .01, zc, 0, P * .72, min(.7, P * .8), .10, style=self.brace)
-        # tie beams, king posts
+        if self.form == "gable" and self.axis == "y" and not self.two and self.fam != "shed" and self.eave["S"] > .6:
+            self._gable_hood()
+        self._ties()
+
+    def _gable_hood(self):
+        """Rain hood across a street gable."""
+        m = self.m
+        x0, x1, y0, y1 = self.M
+        r = (x0 - HALF, x1 + HALF, y0 - HALF, y1)
+        P = min(self.eave["S"], self.rng.uniform(.88, 1.0))
+        z = min(self.tops.values()) + P * .45 - .05
+        ext = {q: min(self.eave[q], .12) for q in "EW"}
+        sk = Skirt(*r, z, sides="S", depth=P, pitch=24, extend=ext, seed=self.lot["id"] + "h", age=self.age, moss=.3 + .4 * self.damp, row=.325, course=.40)
+        r0 = m.count
+        sk.build(m)
+        self.keep.append(range(r0, m.count))
+        self.covers.append((x0 - .2, x1 + .2, y0 - HALF - P, y0 + .3, sk.eave_z))
+        zc = sk.under(0, y0 - HALF - P * .55) - .1
+        for x in sorted({q[0] for q in self.posts if abs(q[1] - y0) < .02 and q[2] < 1}):
+            jn.corbel(m, x, y0 - HALF + .01, zc, 0, P * .72, min(.7, P * .8), .10, style=self.brace)
+
+    def _ties(self):
+        """Tie beams and king posts, or the ceiling that hides them."""
+        m, roof, (x0, x1, y0, y1) = self.m, self.roof, self.M
         along_x = self.axis == "x"
         a0, a1 = (x0, x1) if along_x else (y0, y1)
         b0, b1 = (y0, y1) if along_x else (x0, x1)
@@ -1205,28 +1318,9 @@ class House:
             sk = Skirt(*rect, z, sides="S", depth=depth, pitch=22, extend=ext, hip_ends=True, seed=self.lot["id"] + "p", age=self.age, moss=.3 + .4 * self.damp, row=.325, course=.40, wrap=1.0)
         else:
             if lim < .55 or rng.random() > {"merchant": .8, "civic": .85, "hillside": .5, "watch": .6, "gallery": 1, "shed": .7}[fam]:
-                for x in sorted({q[0] for q in self.posts if abs(q[1] - y0) < .02 and q[2] < 1}):
-                    jn.corbel(self.m, x, y0 - HALF, 3.7, 0, .26, .5, .12, style=self.brace)
-                # The brackets carry a ledge that throws rain clear of the shopfront: a plate and one weathered board on it.
-                y = y0 - HALF - .16
-                jn.beam(self.m, (x0 - .1, y, 3.76), (x1 + .1, y, 3.76), .15, .12)
-                self.m.beam((x0 - .13, y0 - HALF - .14, 3.85), (x1 + .13, y0 - HALF - .14, 3.85), .36, .035, "Timber_Worn", .006, (.3, .3, .15, .3), up=(0, -.22, 1))
+                self._ledge()
                 return
-            sides = "S"
-            sidefree = [s for s in "EW" if free[s] and self.eave[s] > .7 and not (self.ax and self.ax[0] == s)]
-            if (fam in ("civic", "watch") or self.form != "gable") and rng.random() < .7:
-                sides += "".join(sidefree)
-                if len(sidefree) == 2 and not (self.ax and self.ax[0] == "N") and self.eave["N"] > .7:
-                    sides += "N"
-            depth = min([lim] + [self.eave[s] for s in sides]) * rng.uniform(.88, 1.0)
-            ext = {s: rng.uniform(.0, .25) for s in "EW" if s not in sides}
-            hip = sides == "S" and sidefree and rng.random() < .35 and len(sidefree) == 2
-            if hip and depth > min(self.eave[s] for s in "EW"):
-                # A turned end uses the front depth on the side wall as
-                # well. Allow 120 mm there for the outer hip tiles.
-                depth = min(depth, min(self.eave[s] for s in "EW") - .12)
-            sk = Skirt(*rect, z, sides=sides, depth=depth, pitch=rng.uniform(21, 26), extend=None if hip else ext, hip_ends=bool(hip), seed=self.lot["id"] + "p", age=self.age,
-                       moss=.3 + .4 * self.damp, row=.325, course=.40, tiers=2 if fam == "civic" else 1)
+            sk = self._free_pent(rect, z, lim, free)
         r0 = self.m.count
         sk.build(self.m)
         self.keep.append(range(r0, self.m.count))
@@ -1234,6 +1328,41 @@ class House:
         for f in sk.faces:
             P = f.p(np.array([f.u0, f.u1, f.u0, f.u1]), np.array([0, 0, f.run, f.run]))
             self.covers.append((P[:, 0].min(), P[:, 0].max(), P[:, 1].min(), P[:, 1].max(), sk.eave_z))
+        self._pent_brackets(sk)
+
+    def _ledge(self):
+        """Without a pent the brackets carry a ledge that throws rain clear of the shopfront."""
+        x0, x1, y0, _ = self.M
+        for x in sorted({q[0] for q in self.posts if abs(q[1] - y0) < .02 and q[2] < 1}):
+            jn.corbel(self.m, x, y0 - HALF, 3.7, 0, .26, .5, .12, style=self.brace)
+        # The brackets carry a ledge that throws rain clear of the shopfront: a plate and one weathered board on it.
+        y = y0 - HALF - .16
+        jn.beam(self.m, (x0 - .1, y, 3.76), (x1 + .1, y, 3.76), .15, .12)
+        self.m.beam((x0 - .13, y0 - HALF - .14, 3.85), (x1 + .13, y0 - HALF - .14, 3.85), .36, .035, "Timber_Worn", .006, (.3, .3, .15, .3), up=(0, -.22, 1))
+
+    def _free_pent(self, rect, z, lim, free):
+        """Pent of a house that shares no canopy: along the front, sometimes round the sides."""
+        rng = self.rng
+        fam = self.fam
+        sides = "S"
+        sidefree = [s for s in "EW" if free[s] and self.eave[s] > .7 and not (self.ax and self.ax[0] == s)]
+        if (fam in ("civic", "watch") or self.form != "gable") and rng.random() < .7:
+            sides += "".join(sidefree)
+            if len(sidefree) == 2 and not (self.ax and self.ax[0] == "N") and self.eave["N"] > .7:
+                sides += "N"
+        depth = min([lim] + [self.eave[s] for s in sides]) * rng.uniform(.88, 1.0)
+        ext = {s: rng.uniform(.0, .25) for s in "EW" if s not in sides}
+        hip = sides == "S" and sidefree and rng.random() < .35 and len(sidefree) == 2
+        if hip and depth > min(self.eave[s] for s in "EW"):
+            # A turned end uses the front depth on the side wall as
+            # well. Allow 120 mm there for the outer hip tiles.
+            depth = min(depth, min(self.eave[s] for s in "EW") - .12)
+        return Skirt(*rect, z, sides=sides, depth=depth, pitch=rng.uniform(21, 26), extend=None if hip else ext, hip_ends=bool(hip), seed=self.lot["id"] + "p", age=self.age,
+                     moss=.3 + .4 * self.damp, row=.325, course=.40, tiers=2 if fam == "civic" else 1)
+
+    def _pent_brackets(self, sk):
+        """Corbels under the pent, on the posts in front and evenly along the sides."""
+        fam, (x0, x1, y0, y1) = self.fam, self.M
         zc = sk.under(0, y0 - HALF - sk.P * .55) - .02
         xs = sorted({q[0] for q in self.posts if abs(q[1] - y0) < .02 and q[2] < 1})
         for x in xs:
@@ -1263,8 +1392,7 @@ class House:
             r = (x0 - HALF, x1 + HALF, y0, y1 + HALF)
             P = w + lim
             ext = {"E": ex[0], "W": ex[1]}
-            front, back = None, None
-            inset = 0
+            ya = yb = None
         else:
             inset = rng.uniform(1.5, 2.2) if not self.two or rng.random() < .6 else 0.0
             back = rng.choice([0.0, 0.0, .9])
@@ -1285,6 +1413,23 @@ class House:
         sk.build(m)
         self.keep.append(range(r0, m.count))
         zt = sk.under(*q)
+        self.A = A = self._annex_walls(ya, yb, zt, sk)
+        ix = (A[0] + HALF, A[1] - HALF, A[2] + HALF, A[3] - HALF)
+        kitchen = self.has(*KITCHENS) or self.fam in ("hillside", "watch")
+        self.room(0, *ix, "kitchen" if kitchen else rng.choice(["store", "workshop"]), 0, zt - .05)
+        jn.floor_stone(m, A[0] - .02, A[1] + .02, A[2] - .02, A[3] + .02, -.004, "Stone_Paver", rng.choice([(.5, .5), (.7, .42)]), hull=False)
+        self.vols.append((A[0] - (.1 if s != "W" else -.09), A[1] + (.1 if s == "W" else -.09), A[2] - (.1 if s == "N" else -.09), A[3] - .09, 0, low + rise + .2))
+        f = sk.faces[0]
+        P4 = f.p(np.array([f.u0, f.u1, f.u0, f.u1]), np.array([0, 0, f.run, f.run]))
+        self.covers.append((P4[:, 0].min(), P4[:, 0].max(), P4[:, 1].min(), P4[:, 1].max(), sk.eave_z))
+        self.sk_annex = sk
+        if kitchen:
+            self.hearths.append((ix[1] - .6 if s != "W" else ix[0] + .6, ix[3] - .5, 0))
+
+    def _annex_walls(self, ya, yb, zt, sk):
+        """The three outer walls under the lean-to sk. Return its plan. ya, yb: ends of a side wing."""
+        rng = self.rng
+        (s, w), (x0, x1, _, y1) = self.ax, self.M
         kind = lambda L: [(None, "window", dict(sill=1.05, head=2.35, w=rng.uniform(1.0, 1.7), prop=rng.random() < .4, shutters=rng.random() < .4, lit=True)) if rng.random() < .6 or i == 0 else (None, "solid", {})
                           for i in range(max(1, round(L / 3.0)))]
         am = rng.choice([self.mside, "planks", "stone" if self.fam in ("watch", "hillside") else "planks"])
@@ -1305,18 +1450,7 @@ class House:
             mk((x0, yb), (x0 - w, yb), kind(w))
             mk((x0 - w, yb), (x0 - w, ya), kind(yb - ya))
             mk((x0 - w, ya), (x0, ya), kind(w))
-        self.A = A
-        ix = (A[0] + HALF, A[1] - HALF, A[2] + HALF, A[3] - HALF)
-        kitchen = self.has(*KITCHENS) or self.fam in ("hillside", "watch")
-        self.room(0, *ix, "kitchen" if kitchen else rng.choice(["store", "workshop"]), 0, zt - .05)
-        jn.floor_stone(m, A[0] - .02, A[1] + .02, A[2] - .02, A[3] + .02, -.004, "Stone_Paver", rng.choice([(.5, .5), (.7, .42)]), hull=False)
-        self.vols.append((A[0] - (.1 if s != "W" else -.09), A[1] + (.1 if s == "W" else -.09), A[2] - (.1 if s == "N" else -.09), A[3] - .09, 0, low + rise + .2))
-        f = sk.faces[0]
-        P4 = f.p(np.array([f.u0, f.u1, f.u0, f.u1]), np.array([0, 0, f.run, f.run]))
-        self.covers.append((P4[:, 0].min(), P4[:, 0].max(), P4[:, 1].min(), P4[:, 1].max(), sk.eave_z))
-        self.sk_annex = sk
-        if kitchen:
-            self.hearths.append((ix[1] - .6 if s != "W" else ix[0] + .6, ix[3] - .5, 0))
+        return A
 
     # -- base, flues ------------------------------------------------------------------------------------------
     def base(self):
@@ -1404,63 +1538,80 @@ class House:
         a, b = self.local(x0, y0), self.local(x1, y1)
         return [min(a[0], b[0]), min(a[1], b[1]), max(a[0], b[0]), max(a[1], b[1])]
 
+    def _room_openings(self, r, side):
+        """Openings in the walls of room r, and per side what they cut from it: (from, to, height left free)."""
+        x0, x1, y0, y1 = r["rect"]
+        ops, cuts = [], {s: [] for s in "NSEW"}
+        for o in self.openings:
+            if o["storey"] != r["storey"]:
+                continue
+            cx, cy = o["c"]
+            horiz = o["side"] in "NS"
+            if horiz:
+                if not (x0 - .1 < cx < x1 + .1):
+                    continue
+                s = "S" if abs(cy - y0) < .32 else "N" if abs(cy - y1) < .32 else None
+            else:
+                if not (y0 - .1 < cy < y1 + .1):
+                    continue
+                s = "W" if abs(cx - x0) < .32 else "E" if abs(cx - x1) < .32 else None
+            if not s:
+                continue
+            w = o["width"]
+            reach = 1.15 if o["kind"] == "door" else 1.0 if o["kind"] in ("open", "counter") else .35
+            d = {"S": (cx - w / 2, cx + w / 2, y0, y0 + reach), "N": (cx - w / 2, cx + w / 2, y1 - reach, y1), "W": (x0, x0 + reach, cy - w / 2, cy + w / 2), "E": (x1 - reach, x1, cy - w / 2, cy + w / 2)}[s]
+            ops.append({"kind": o["kind"], "side": side[s], "at": self.local(cx, cy), "width": round(w, 2), "sill": round(o["sill"], 2), "head": round(o["head"], 2),
+                        "keepout": self.rect(*d), "paper": bool(o["paper"])})
+            c = cx if horiz else cy
+            cuts[s].append((c - w / 2 - .12, c + w / 2 + .12, o["sill"] if o["kind"] == "window" else 0.0))
+        return ops, cuts
+
+    def _stair_opening(self, r, side, ops, cuts):
+        """Add the flight to the openings of a room it enters."""
+        x0, x1, y0, y1 = r["rect"]
+        st = getattr(self, "stair", None)
+        if st and r["purpose"] not in ("porch", "gallery"):
+            lo, hi = sorted((st["foot"] - st["dir"] * (.95 if r["storey"] == 0 else -1.3), st["top"] + st["dir"] * (0 if r["storey"] == 0 else 1.1)))
+            a, b = max(lo, y0), min(hi, y1)
+            # The stair and its landing can run beside another room for
+            # their whole length. Only cut the wall of a room they enter.
+            if b - a > .2 and min(x1, st["x"][1]) > max(x0, st["x"][0]):
+                k = (st["x"][0], st["x"][1], a, b)
+                s = "W" if st["x"][0] < (x0 + x1) / 2 else "E"
+                ops.append({"kind": "stair", "side": side[s], "at": self.local(sum(st["x"]) / 2, (a + b) / 2), "width": 2.0, "sill": 0, "head": 3.5, "keepout": self.rect(*k), "paper": False})
+                cuts[s].append((a, b, 0.0))
+                if b > y1 - .1:
+                    cuts["N"].append((st["x"][0], st["x"][1], 0.0))
+                if a < y0 + .1:
+                    cuts["S"].append((st["x"][0], st["x"][1], 0.0))
+
+    def _free_runs(self, r, side, cuts):
+        """Stretches of wall left for furniture."""
+        x0, x1, y0, y1 = r["rect"]
+        runs = []
+        for s in "NSEW":
+            lo, hi = (x0, x1) if s in "NS" else (y0, y1)
+            marks = sorted({lo, hi, *[min(max(v, lo), hi) for c in cuts[s] for v in c[:2]]})
+            for a, b in zip(marks, marks[1:]):
+                if b - a < .35:
+                    continue
+                f = min([c[2] for c in cuts[s] if c[0] < (a + b) / 2 < c[1]] + [min(3.2, r["ceiling"])])
+                if f < .4 or (r["purpose"] in ("porch", "gallery") and s == "S"):
+                    continue
+                y = {"N": y1, "S": y0}.get(s)
+                x = {"E": x1, "W": x0}.get(s)
+                p, q = ((a, y), (b, y)) if s in "NS" else ((x, a), (x, b))
+                runs.append({"side": side[s], "from": self.local(*p), "to": self.local(*q), "free": round(f, 2)})
+        return runs
+
     def describe(self):
         side = MAP[self.door_side]
         rooms = []
         for i, r in enumerate(self.rooms):
             x0, x1, y0, y1 = r["rect"]
-            ops, cuts = [], {s: [] for s in "NSEW"}
-            for o in self.openings:
-                if o["storey"] != r["storey"]:
-                    continue
-                cx, cy = o["c"]
-                horiz = o["side"] in "NS"
-                if horiz:
-                    if not (x0 - .1 < cx < x1 + .1):
-                        continue
-                    s = "S" if abs(cy - y0) < .32 else "N" if abs(cy - y1) < .32 else None
-                else:
-                    if not (y0 - .1 < cy < y1 + .1):
-                        continue
-                    s = "W" if abs(cx - x0) < .32 else "E" if abs(cx - x1) < .32 else None
-                if not s:
-                    continue
-                w = o["width"]
-                reach = 1.15 if o["kind"] == "door" else 1.0 if o["kind"] in ("open", "counter") else .35
-                d = {"S": (cx - w / 2, cx + w / 2, y0, y0 + reach), "N": (cx - w / 2, cx + w / 2, y1 - reach, y1), "W": (x0, x0 + reach, cy - w / 2, cy + w / 2), "E": (x1 - reach, x1, cy - w / 2, cy + w / 2)}[s]
-                ops.append({"kind": o["kind"], "side": side[s], "at": self.local(cx, cy), "width": round(w, 2), "sill": round(o["sill"], 2), "head": round(o["head"], 2),
-                            "keepout": self.rect(*d), "paper": bool(o["paper"])})
-                c = cx if horiz else cy
-                cuts[s].append((c - w / 2 - .12, c + w / 2 + .12, o["sill"] if o["kind"] == "window" else 0.0))
-            st = getattr(self, "stair", None)
-            if st and r["purpose"] not in ("porch", "gallery"):
-                lo, hi = sorted((st["foot"] - st["dir"] * (.95 if r["storey"] == 0 else -1.3), st["top"] + st["dir"] * (0 if r["storey"] == 0 else 1.1)))
-                a, b = max(lo, y0), min(hi, y1)
-                # The stair and its landing can run beside another room for
-                # their whole length. Only cut the wall of a room they enter.
-                if b - a > .2 and min(x1, st["x"][1]) > max(x0, st["x"][0]):
-                    k = (st["x"][0], st["x"][1], a, b)
-                    s = "W" if st["x"][0] < (x0 + x1) / 2 else "E"
-                    ops.append({"kind": "stair", "side": side[s], "at": self.local(sum(st["x"]) / 2, (a + b) / 2), "width": 2.0, "sill": 0, "head": 3.5, "keepout": self.rect(*k), "paper": False})
-                    cuts[s].append((a, b, 0.0))
-                    if b > y1 - .1:
-                        cuts["N"].append((st["x"][0], st["x"][1], 0.0))
-                    if a < y0 + .1:
-                        cuts["S"].append((st["x"][0], st["x"][1], 0.0))
-            runs = []
-            for s in "NSEW":
-                lo, hi = (x0, x1) if s in "NS" else (y0, y1)
-                marks = sorted({lo, hi, *[min(max(v, lo), hi) for c in cuts[s] for v in c[:2]]})
-                for a, b in zip(marks, marks[1:]):
-                    if b - a < .35:
-                        continue
-                    f = min([c[2] for c in cuts[s] if c[0] < (a + b) / 2 < c[1]] + [min(3.2, r["ceiling"])])
-                    if f < .4 or (r["purpose"] in ("porch", "gallery") and s == "S"):
-                        continue
-                    y = {"N": y1, "S": y0}.get(s)
-                    x = {"E": x1, "W": x0}.get(s)
-                    p, q = ((a, y), (b, y)) if s in "NS" else ((x, a), (x, b))
-                    runs.append({"side": side[s], "from": self.local(*p), "to": self.local(*q), "free": round(f, 2)})
+            ops, cuts = self._room_openings(r, side)
+            self._stair_opening(r, side, ops, cuts)
+            runs = self._free_runs(r, side, cuts)
             rooms.append({"id": f"{self.lot['id']}_R{i + 1}", "storey": r["storey"], "floor": round(r["floor"], 3), "ceiling": round(r["ceiling"], 2), "rect": self.rect(x0, x1, y0, y1),
                           "purpose": r["purpose"], "openings": ops, "runs": runs, "lit": any(o["kind"] in ("open", "counter") or (o["kind"] == "window" and not o["paper"]) for o in ops)})
 

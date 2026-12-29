@@ -62,6 +62,24 @@ def _chest_joints(m, w, d, h, z0, slack, tag, bands, detail):
     m.merge(q)
 
 
+def _cane_bands(m, w, d, h, z0, slack, fill, off):
+    """Paired cane bands, always at the quarter points."""
+    for x in (-w * .27, w * .27):
+        for dx in (-.012, .012):
+            band = [(x + dx, -d / 2 - .004 - off, z0 + .012), (x + dx, -d / 2 - .004 - off, z0 + h + .004), (x + dx, d / 2 + .004, z0 + h + .004), (x + dx, d / 2 + .004, z0 + .012)]
+            if slack:
+                band = smooth([(x + dx, -d / 2 - .005, z0 + .012), (x + dx * 2, -d / 2 - .03, z0 + h * .5), (x + dx * 4, -d / 2 - .06, z0 + h * .32), (x + dx * 6, -d / 2 - .11, z0 + .03)], 4)
+            profile = [(-.008, -.0025), (.008, -.0025), (.008, .0025), (-.008, .0025)]
+            if fill:
+                # The removed lid has freed both pairs. The short ends turn back over the rim.
+                for s in (-1, 1):
+                    band = [(x + dx, s * (d / 2 + .004), z0 + .012), (x + dx, s * (d / 2 + .004), z0 + h - .014),
+                            (x + dx, s * (d / 2 - .028), z0 + h - .014), (x + dx, s * (d / 2 - .035), z0 + h - .071)]
+                    m.sweep(profile, band, CANE, color=(.15, .4, 0, m.tone[3]))
+            else:
+                m.sweep(profile, band, CANE, color=(.15, .4, 0, m.tone[3]))
+
+
 # -- the recurring object: a slatted tea chest, double cane band, crossed cord and an ochre tie -------------------------
 def tea_chest(m, w=.62, d=.46, h=.46, lid=True, fill=None, slack=False, z0=0.0, tag=True, bands=True, b=.003):
     t = .016
@@ -84,20 +102,8 @@ def tea_chest(m, w=.62, d=.46, h=.46, lid=True, fill=None, slack=False, z0=0.0, 
     if lid:
         planks(m, (0, 0, z0 + h - .006), (w + .012, d + .012, .018), 3, "x", WORN, gap=.007, b=.003)
     off = 0.0 if not slack else .012
-    for x in (-w * .27, w * .27) if bands else ():                 # paired cane bands, always at the quarter points
-        for dx in (-.012, .012):
-            band = [(x + dx, -d / 2 - .004 - off, z0 + .012), (x + dx, -d / 2 - .004 - off, z0 + h + .004), (x + dx, d / 2 + .004, z0 + h + .004), (x + dx, d / 2 + .004, z0 + .012)]
-            if slack:
-                band = smooth([(x + dx, -d / 2 - .005, z0 + .012), (x + dx * 2, -d / 2 - .03, z0 + h * .5), (x + dx * 4, -d / 2 - .06, z0 + h * .32), (x + dx * 6, -d / 2 - .11, z0 + .03)], 4)
-            profile = [(-.008, -.0025), (.008, -.0025), (.008, .0025), (-.008, .0025)]
-            if fill:
-                # The removed lid has freed both pairs. The short ends turn back over the rim.
-                for s in (-1, 1):
-                    band = [(x + dx, s * (d / 2 + .004), z0 + .012), (x + dx, s * (d / 2 + .004), z0 + h - .014),
-                            (x + dx, s * (d / 2 - .028), z0 + h - .014), (x + dx, s * (d / 2 - .035), z0 + h - .071)]
-                    m.sweep(profile, band, CANE, color=(.15, .4, 0, m.tone[3]))
-            else:
-                m.sweep(profile, band, CANE, color=(.15, .4, 0, m.tone[3]))
+    if bands:
+        _cane_bands(m, w, d, h, z0, slack, fill, off)
     if lid and not slack and b:                                    # crossed cord on the lid with a square knot
         z = z0 + h + .012
         for s in (-1, 1):

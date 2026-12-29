@@ -829,14 +829,26 @@ def require_current(pipe: Pipeline, pr_number: int, sha: str, token: str) -> Non
         raise PipelineStop(f"This run no longer owns PR #{pr_number}. Stop without changing anything.")
 
 
-def settle(pipe: Pipeline, state: dict[str, Any], pr_number: int, sha: str, outcome: str, reason: str) -> str:
+def settle(
+    pipe: Pipeline, state: dict[str, Any], pr_number: int, sha: str, outcome: str, reason: str, *, live_head: str = ""
+) -> str:
     """Record how a lease ended and drop it. The last allowed failure becomes a hold.
 
     A provider without usage says nothing about the PR. It is rested, and the attempt does not count.
+    A conflict that was gone before anything had to be pushed leaves the PR on the same head (`live_head`). That head
+    still needs its gates and its merge, so it stays open and waits for a report made after this pass began.
     """
     now = state_mod.utc_now()
     details: dict[str, Any] = {"reason": reason[:500]}
     rec = state_mod.pr_record(state, pr_number)
+    if outcome == "resolved" and live_head == sha:
+        entry = rec["shas"].get(sha, {})
+        if "gatesSince" not in entry:  # Free once. A conflict that keeps coming back must still run out of attempts.
+            details["attempts"] = max(0, int(entry.get("attempts", 1)) - 1)
+        details["gatesSince"] = entry.get("updatedAt") or state_mod.iso_after(now)
+        state_mod.record_outcome(state, pr_number, sha, "awaiting_gates", now, **details)
+        rec.pop("lease", None)
+        return outcome
     if outcome == "exhausted":
         provider = rec.get("lease", {}).get("provider")
         if provider:
@@ -864,11 +876,14 @@ def collect_outcomes(pipe: Pipeline) -> None:
         stage, text, tag = read_status(pipe, lease["sha"])
         if tag != lease["token"][:8] or stage in ("", "working"):
             continue
+        live_head = ""
+        if stage == "resolved":
+            live_head = gh_json("pr", "view", str(number), "--repo", pipe.repository, "--json", "headRefOid")["headRefOid"]
         with state_mod.state_lock(pipe.state_path):
             state = state_mod.load_state(pipe.state_path)
             if state_mod.owned_lease(state, number, lease["token"]) is None:
                 continue
-            outcome = settle(pipe, state, number, lease["sha"], stage, text)
+            outcome = settle(pipe, state, number, lease["sha"], stage, text, live_head=live_head)
             state_mod.save_state(pipe.state_path, state)
         if outcome != stage:
             comment(pipe, number, outcome_comment(outcome, text, None))
@@ -973,8 +988,26 @@ def cannot_merge_reason(findings: Iterable[dict[str, Any]]) -> str:
     return "A gate could not run. " + "; ".join(blocked[:3]) if blocked else ""
 
 
+def awaits_new_report(pipe: Pipeline, pr: dict[str, Any]) -> bool:
+    """Whether this head's conflict went away without a push and the gates started then have not reported yet.
+
+    Until they do, GitHub may still show the old conflict. Gates that never report stop counting after a while.
+    """
+    with state_mod.state_lock(pipe.state_path):
+        rec = state_mod.load_state(pipe.state_path)["prs"].get(str(pr["number"]), {})
+    entry = rec.get("shas", {}).get(pr["headRefOid"], {})
+    since = state_mod.parse_iso_utc(entry.get("gatesSince"))
+    if since is None or minutes_since(entry.get("updatedAt"), state_mod.utc_now()) >= REGATE_WAIT_MINUTES:
+        return False
+    artifact = newest_report_artifact(pipe, pr["headRefOid"])
+    made = state_mod.parse_iso_utc(artifact["created_at"]) if artifact else None
+    return made is None or made < since
+
+
 def assess(pipe: Pipeline, pr: dict[str, Any], main_sha: str) -> dict[str, Any]:
-    """Decide what one open PR needs, from GitHub's records only."""
+    """Decide what one open PR needs, from GitHub's records and what this device is still waiting for."""
+    if awaits_new_report(pipe, pr):
+        return {"step": "wait", "reason": "its conflict is gone and its gates are running again"}
     if pr.get("mergeable") == "CONFLICTING":
         message = gh("api", f"repos/{pipe.repository}/commits/{pr['headRefOid']}", "--jq", ".commit.message")
         report = conflict_only_report(pr, main_sha)
@@ -1786,7 +1819,7 @@ def cmd_finish(args: argparse.Namespace) -> int:
         if lease is None and not merged:
             raise PipelineStop(f"This run no longer owns PR #{args.pr}. Stop without changing anything.")
         remediation, adopted = bool(lease) and lease["kind"] == "remediate", bool(lease) and lease.get("adopted", False)
-        outcome = settle(pipe, state, args.pr, args.head_sha, outcome, args.reason)
+        outcome = settle(pipe, state, args.pr, args.head_sha, outcome, args.reason, live_head=live["headRefOid"])
         if outcome == "held":
             state_mod.record_outcome(state, args.pr, live["headRefOid"], outcome, state_mod.utc_now(), reason=args.reason[:500])
         if adopted:
