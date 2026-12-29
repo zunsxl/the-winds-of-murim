@@ -473,6 +473,47 @@ bool ReadJsonWholeNumber(const FJsonObject& Obj, const TCHAR* Key, int32& OutVal
 	return ReadJsonInt32(Obj, Key, OutValue) && ReadJsonDouble(Obj, Key, Raw) && Raw == OutValue;
 }
 
+bool PopulateCultivationMethodConfig(const FJsonObject& Obj, FMurimCultivationMethodConfig& M)
+{
+	bool bOk = ReadJsonDouble(Obj, TEXT("sectTrainingRate"), M.SectTrainingRate);
+	bOk &= ReadJsonDouble(Obj, TEXT("grandTrainingRate"), M.GrandTrainingRate);
+	bOk &= ReadJsonDouble(Obj, TEXT("supremeTrainingRate"), M.SupremeTrainingRate);
+	bOk &= ReadJsonDouble(Obj, TEXT("sectReserveSaving"), M.SectReserveSaving);
+	bOk &= ReadJsonDouble(Obj, TEXT("grandReserveSaving"), M.GrandReserveSaving);
+	bOk &= ReadJsonDouble(Obj, TEXT("supremeReserveSaving"), M.SupremeReserveSaving);
+	bOk &= ReadJsonDouble(Obj, TEXT("traitReserveSaving"), M.TraitReserveSaving);
+	bOk &= ReadJsonDouble(Obj, TEXT("materialsPerStage"), M.MaterialsPerStage);
+	bOk &= ReadJsonDouble(Obj, TEXT("selfReliantMaterialRate"), M.SelfReliantMaterialRate);
+	bOk &= ReadJsonDouble(Obj, TEXT("selfReliantGroundShare"), M.SelfReliantGroundShare);
+	bOk &= ReadJsonDouble(Obj, TEXT("selfReliantTribulationIntensity"), M.SelfReliantTribulationIntensity);
+	bOk &= ReadJsonDouble(Obj, TEXT("unorthodoxTribulationIntensity"), M.UnorthodoxTribulationIntensity);
+	bOk &= ReadJsonDouble(Obj, TEXT("unorthodoxTrainingRate"), M.UnorthodoxTrainingRate);
+	bOk &= ReadJsonDouble(Obj, TEXT("unorthodoxStagnationPerSession"), M.UnorthodoxStagnationPerSession);
+	bOk &= ReadJsonDouble(Obj, TEXT("unorthodoxHeartStrainPerSession"), M.UnorthodoxHeartStrainPerSession);
+	bOk &= ReadJsonDouble(Obj, TEXT("unorthodoxYamenHeat"), M.UnorthodoxYamenHeat);
+	bOk &= ReadJsonDouble(Obj, TEXT("unorthodoxSectHostility"), M.UnorthodoxSectHostility);
+	bOk &= ReadJsonDouble(Obj, TEXT("favorableTrainingRate"), M.FavorableTrainingRate);
+	bOk &= ReadJsonDouble(Obj, TEXT("thinTrainingRate"), M.ThinTrainingRate);
+	bOk &= ReadJsonDouble(Obj, TEXT("cloudedTrainingRate"), M.CloudedTrainingRate);
+	bOk &= ReadJsonDouble(Obj, TEXT("stagnantTrainingRate"), M.StagnantTrainingRate);
+	bOk &= ReadJsonDouble(Obj, TEXT("stagnationClearedPerDay"), M.StagnationClearedPerDay);
+	bOk &= ReadJsonDouble(Obj, TEXT("daoHeartSettledPerDay"), M.DaoHeartSettledPerDay);
+	bOk &= ReadJsonWholeNumber(Obj, TEXT("sectEvolutionRealm"), M.SectEvolutionRealm);
+	bOk &= ReadJsonWholeNumber(Obj, TEXT("grandEvolutionRealm"), M.GrandEvolutionRealm);
+	bOk &= ReadJsonWholeNumber(Obj, TEXT("supremeEvolutionRealm"), M.SupremeEvolutionRealm);
+	bOk &= ReadJsonDouble(Obj, TEXT("sectEvolutionHours"), M.SectEvolutionHours);
+	bOk &= ReadJsonDouble(Obj, TEXT("grandEvolutionHours"), M.GrandEvolutionHours);
+	bOk &= ReadJsonDouble(Obj, TEXT("supremeEvolutionHours"), M.SupremeEvolutionHours);
+	bOk &= ReadJsonDouble(Obj, TEXT("lowRealmSwitchHours"), M.LowRealmSwitchHours);
+	bOk &= ReadJsonDouble(Obj, TEXT("middleRealmSwitchHours"), M.MiddleRealmSwitchHours);
+	bOk &= ReadJsonDouble(Obj, TEXT("highRealmSwitchHours"), M.HighRealmSwitchHours);
+	bOk &= ReadJsonWholeNumber(Obj, TEXT("reattunementSessions"), M.ReattunementSessions);
+	bOk &= ReadJsonWholeNumber(Obj, TEXT("familiarReattunementSessions"), M.FamiliarReattunementSessions);
+	bOk &= ReadJsonDouble(Obj, TEXT("reattunementStart"), M.ReattunementStart);
+	bOk &= ReadJsonDouble(Obj, TEXT("reattunementFloor"), M.ReattunementFloor);
+	return bOk;
+}
+
 bool PopulateCultivationConfig(const FJsonObject& Obj, FMurimCultivationConfig& C)
 {
 	// ReadJsonDouble alone would also take true and numbers in quotes.
@@ -493,9 +534,11 @@ bool PopulateCultivationConfig(const FJsonObject& Obj, FMurimCultivationConfig& 
 	bOk &= ReadJsonDouble(Obj, TEXT("bloodEssenceRestHours"), C.BloodEssenceRestHours);
 	bOk &= ReadJsonDouble(Obj, TEXT("essenceHours"), C.EssenceHours);
 	bOk &= ReadJsonDouble(Obj, TEXT("essenceFavorableHours"), C.EssenceFavorableHours);
+	bOk &= ReadJsonDouble(Obj, TEXT("essenceThinHours"), C.EssenceThinHours);
 	bOk &= ReadJsonDouble(Obj, TEXT("soulEssenceHours"), C.SoulEssenceHours);
 	bOk &= ReadJsonDouble(Obj, TEXT("rehabilitationHours"), C.RehabilitationHours);
 	bOk &= ReadJsonDouble(Obj, TEXT("injuredBloodEssenceShare"), C.InjuredBloodEssenceShare);
+	bOk &= PopulateCultivationMethodConfig(Obj, C.Methods);
 	return bOk;
 }
 
