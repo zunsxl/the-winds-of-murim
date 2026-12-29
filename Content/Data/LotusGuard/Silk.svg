@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="160" height="12" viewBox="0 0 160 12">
+  <defs>
+    <linearGradient id="weave" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop stop-color="#939393"/><stop offset=".24" stop-color="white"/>
+      <stop offset=".7" stop-color="#ededed"/><stop offset="1" stop-color="#929292"/>
+    </linearGradient>
+  </defs>
+  <rect width="160" height="12" fill="url(#weave)"/>
+  <path stroke="black" stroke-opacity=".22" stroke-width=".8" d="M-4 0l9 12m-9 0l9-12 M3 0l9 12m-9 0l9-12 M10 0l9 12m-9 0l9-12 M17 0l9 12m-9 0l9-12 M24 0l9 12m-9 0l9-12 M31 0l9 12m-9 0l9-12 M38 0l9 12m-9 0l9-12 M45 0l9 12m-9 0l9-12 M52 0l9 12m-9 0l9-12 M59 0l9 12m-9 0l9-12 M66 0l9 12m-9 0l9-12 M73 0l9 12m-9 0l9-12 M80 0l9 12m-9 0l9-12 M87 0l9 12m-9 0l9-12 M94 0l9 12m-9 0l9-12 M101 0l9 12m-9 0l9-12 M108 0l9 12m-9 0l9-12 M115 0l9 12m-9 0l9-12 M122 0l9 12m-9 0l9-12 M129 0l9 12m-9 0l9-12 M136 0l9 12m-9 0l9-12 M143 0l9 12m-9 0l9-12 M150 0l9 12m-9 0l9-12 M157 0l9 12m-9 0l9-12"/>
+</svg>

@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "MurimCoreTypes.h"
 #include "UI/MurimBaseWidget.h"
+#include "UI/MurimLotusGuard.h"
 #include "UI/MurimUIStyleHelper.h"
 #include "MurimHudBarWidget.generated.h"
 
@@ -13,7 +14,7 @@ class UTextBlock;
 class UMurimTimeWeatherSubsystem;
 
 /**
- * Compact Dark Lacquer-Ink exploration badge (ART-012, DEC-100, AC-002):
+ * Lotus Guard in hero view. In inspection mode the exploration badge (ART-012, DEC-100, AC-002)
  * presents Year/Season/Day, Sun/Moon dial + phase label, and Weather icon + label.
  * Contains zero speed/pause/menu buttons.
  */
@@ -27,6 +28,8 @@ public:
 
 	void BindToTimeWeather(UMurimTimeWeatherSubsystem* InTimeWeather);
 	void RefreshFromTimeWeather();
+	void SyncPlayerHud(float DeltaSeconds = 0.0f);
+	const FMurimLotusGuard* GetLotusGuard() const { return Guard.GetPtrOrNull(); }
 
 	FString GetCalendarText() const;
 	FString GetYearText() const;
@@ -47,8 +50,13 @@ protected:
 	virtual void ApplyThemeStyles() override;
 	virtual void NativeConstruct() override;
 	virtual void NativeDestruct() override;
+	virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;
+	virtual int32 NativePaint(const FPaintArgs& Args, const FGeometry& Geometry, const FSlateRect& CullingRect,
+	                          FSlateWindowElementList& Elements, int32 Layer, const FWidgetStyle& Style,
+	                          bool bParentEnabled) const override;
 
 private:
+	TOptional<FMurimLotusGuard> Guard;
 	void UnbindTimeWeather();
 	void ApplySeasonDisplay(EMurimSeason Season, UMurimUIStyleHelper* Helper);
 	void ApplyWeatherDisplay(EMurimWeatherState Weather, UMurimUIStyleHelper* Helper);

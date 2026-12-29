@@ -538,6 +538,7 @@ void UMurimUISubsystem::RefreshAllWidgetVisibility()
 
 	if (bShowHud && HudBarWidget)
 	{
+		HudBarWidget->SyncPlayerHud();
 		HudBarWidget->RefreshFromTimeWeather();
 	}
 	if (bShowHud && CompassWidget)

@@ -112,7 +112,9 @@ Seclusion means safe seclusion. When it is disturbed it ends, and what it has re
 
 ## Art requirements
 
-No art is needed. This part adds no model, effect, screen, icon or sound.
+Lotus Guard sits at the lower left in hero view. Eight ivory petals show health against dark bronze. Each carries one eighth of the total, with partial light between steps. The outer rim reads continuously clockwise from the top. The heart stays visible at zero.
+
+Show trained reserves beside the lotus in order from top to bottom. Blood Essence has a red drop, Essence a blue spark and Soul Essence a purple eye. Close gaps left by untrained paths. Leave an empty track when a trained reserve runs out. A fatigue warning takes precedence over a ready trial. Keep the center clear and omit the minimap and compass.
 
 ## Acceptance criteria
 
@@ -130,6 +132,7 @@ No art is needed. This part adds no model, effect, screen, icon or sound.
 | **AC-010** | The data file in the build holds the numbers in these rules, and the game uses them. | T-ENG-57 |
 | **AC-011** | With 100 Blood Essence and a drain of 5 a second an art lasts 20 seconds. Released after 6 seconds it leaves 70, which lasts another 14. It ends at zero without going below, and a full Essence reserve stays full throughout. Blood Essence recovers only after the art has ended (C19). | T-CORE-41, T-ENG-61 |
 | **AC-012** | From empty, circulation fills Essence in 8 hours in ordinary surroundings and 4 in favorable ones. Surroundings change neither other reserve. With either, Blood Essence is full first and Soul Essence last (C21). | T-CORE-42, T-ENG-61 |
+| **AC-013** | With 75 of 100 HP, six petals and three quarters of the rim are lit. Damage leaves Blood Essence unchanged. Each trained track shows its own fraction of capacity. F10 hides the guard and inspection restores the old badge and compass. | T-ENG-65 |
 
 ## Out of scope
 
@@ -137,7 +140,7 @@ No art is needed. This part adds no model, effect, screen, icon or sound.
 - Dao skills, refinement techniques, Phantom Arts, Domains, soul erosion, backlash and combat. This part charges and drains the reserves. Which art may be used, what it costs and what it does belong to those systems.
 - What a training session, a trial or a healer looks like in the world.
 - Materials. The guide asks for them beside the sessions. The owner left them for later on 29 December 2026. The [methods spec](p2-2-cultivation-methods.md) quotes them and takes none.
-- Any screen or key. Development builds have console commands.
+- Cultivation menus and new key bindings. Development builds have console commands.
 - Applying the body attributes to Hua Yan's movement. Her [v0.3.0](v0.3.0.md) speeds, strides and clips stay as they are.
 - Cultivating NPCs, flight, and return from death.
 - A save menu, a Continue choice and automatic saving. The game has none yet.

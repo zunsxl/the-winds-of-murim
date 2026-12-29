@@ -25,6 +25,13 @@ public:
 
 	virtual void BeginPlay() override;
 	virtual void Tick(float DeltaSeconds) override;
+	virtual float TakeDamage(float DamageAmount, const FDamageEvent& DamageEvent, AController* EventInstigator,
+	                         AActor* DamageCauser) override;
+
+	/** Session health is independent of cultivation, including Blood Essence and its injury cap. */
+	static constexpr float MaxHealth = 100.0f;
+	float GetHealth() const { return Health; }
+	void SetHealth(float Value);
 	/** Below the world there is always a way back. The engine would destroy the hero here. */
 	virtual void FellOutOfWorld(const UDamageType& DamageType) override;
 
@@ -76,6 +83,7 @@ public:
 	static void CollectPreloadAssetPaths(TArray<FSoftObjectPath>& OutPaths);
 
 private:
+	float Health = MaxHealth;
 	void LoadBody();
 	bool FindFloor(const FVector& NearFeetCm, FVector& OutFeetCm) const;
 	/** Tells the renderer that the view jumps, so that nothing smears from the old place to the new one. */

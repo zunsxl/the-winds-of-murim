@@ -659,6 +659,10 @@ void AMurimGameMode::StartNewSession()
 		GhostCamera->ResetCameraMotion();
 	}
 	bHeroPlaced = false; // A new session never finds her where the last one ended
+	if (AMurimHeroCharacter* Hero = CachedHero.Get())
+	{
+		Hero->SetHealth(AMurimHeroCharacter::MaxHealth);
+	}
 	PlayMode = ChoosePlayMode();
 	if (PlayMode == EMurimPlayMode::Hero && EnsureHero())
 	{

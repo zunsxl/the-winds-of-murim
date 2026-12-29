@@ -19,10 +19,14 @@
 #include "Core/MurimConstants.h"
 #include "Core/MurimGameMode.h"
 #include "Core/MurimTimeWeatherSubsystem.h"
+#include "Engine/DamageEvents.h"
 #include "Engine/TextureRenderTarget2D.h"
 #include "Engine/UserInterfaceSettings.h"
 #include "Engine/World.h"
+#include "Framework/Application/SlateApplication.h"
 #include "HAL/FileManager.h"
+#include "Hero/MurimHeroCharacter.h"
+#include "Hero/MurimHeroMovementComponent.h"
 #include "ImageUtils.h"
 #include "Input/Events.h"
 #include "Layout/ArrangedChildren.h"
@@ -35,9 +39,11 @@
 #include "Misc/Paths.h"
 #include "UObject/GarbageCollection.h"
 #include "UObject/Package.h"
+#include "Rendering/SlateRenderer.h"
 #include "RenderingThread.h"
 #include "Settings/MurimUserSettings.h"
 #include "Slate/WidgetRenderer.h"
+#include "Tests/Runtime/MurimCultivationTestHelper.h"
 #include "Tests/Runtime/MurimTestWorldHelper.h"
 #include "TextureResource.h"
 #include "UI/MurimCompassWidget.h"
@@ -388,6 +394,162 @@ void BlitTile(const FPixelCanvas& Src, FPixelCanvas Dst, const FIntPoint& Origin
 	}
 }
 } // namespace
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimLotusGuardTest, "MurimGame.UI.LotusGuard.LiveSession", GMurimUiTestFlags)
+bool FMurimLotusGuardTest::RunTest(const FString& Parameters)
+{
+	using namespace MurimCultivationRuntimeTest;
+	FMurimUiTestRig Rig;
+	if (!TestTrue(TEXT("UI world ready"), Rig.Init()))
+	{
+		return false;
+	}
+	Rig.GM->SetPlayMode(EMurimPlayMode::Hero);
+	Rig.GM->StartNewSession();
+	auto* Hero = Rig.GM->GetHero();
+	auto* Hud = Rig.UI->GetHudBarWidget();
+	auto* Cultivation = Rig.World->GetSubsystem<UMurimCultivationSubsystem>();
+	if (!Hero || !Hud || !Cultivation || !TestNotNull(TEXT("Hero has the guard"), Hud->GetLotusGuard()))
+	{
+		return false;
+	}
+	const FMurimLotusGuard& Guard = *Hud->GetLotusGuard();
+	TestEqual(TEXT("New session has full health"), Guard.Health, 1.0f);
+	TestFalse(TEXT("No fictitious reserves"), Guard.Reserves[0] || Guard.Reserves[1] || Guard.Reserves[2]);
+	TestEqual(TEXT("Compass stays out of hero view"), Rig.UI->GetCompassWidget()->GetRootWidget()->GetVisibility(),
+	          ESlateVisibility::Collapsed);
+
+	Hero->GetHeroMovement()->Velocity = FVector(200, 0, 0);
+	Hud->SyncPlayerHud(4.75f);
+	TestEqual(TEXT("Calm travel fades the guard"), Guard.Opacity, 0.5f);
+	Hud->SyncPlayerHud(0.25f);
+	TestEqual(TEXT("Travel clears the view"), Guard.Opacity, 0.0f);
+	Hero->TakeDamage(25.0f, FDamageEvent(), nullptr, nullptr);
+	Hud->SyncPlayerHud();
+	TestEqual(TEXT("Damage recalls the guard"), Guard.Opacity, 1.0f);
+	TestEqual(TEXT("Six lit petals"), Guard.PetalLight(5), 1.0f);
+	TestEqual(TEXT("Seventh petal dark"), Guard.PetalLight(6), 0.0f);
+	Hero->SetHealth(68.75f);
+	Hud->SyncPlayerHud();
+	TestEqual(TEXT("Continuous petal light"), Guard.PetalLight(5), 0.5f);
+
+	auto& Model = Cultivation->GetModel();
+	TestTrue(TEXT("Methods"), CultTakeUpMethods(Model));
+	TestTrue(TEXT("Essence first"), CultClimb(Model, ECultPath::Essence, 1));
+	Model.TrySpend(ECultPath::Essence, 30.0);
+	Hud->SyncPlayerHud();
+	TestTrue(TEXT("Only the blue path"), !Guard.Reserves[0] && Guard.Reserves[1] && !Guard.Reserves[2]);
+	TestEqual(TEXT("Independent reserve"), Guard.Reserves[1].Get(-1.0f), 0.7f);
+	Model.Train(ECultPath::Body, Model.GetRemainingSessions(ECultPath::Body));
+	Hud->SyncPlayerHud();
+	TestTrue(TEXT("Ready before first realm"), Guard.ReadyTrial == ECultPath::Body);
+	TestTrue(TEXT("Body and Soul enter"), CultClimb(Model, ECultPath::Body, 1) && CultClimb(Model, ECultPath::Soul, 1));
+	Model.TrySpend(ECultPath::Body, 82.0);
+	Model.TrySpend(ECultPath::Soul, 100.0);
+	Hud->SyncPlayerHud();
+	TestTrue(TEXT("Fatigue independent of HP"), Guard.bFatigued && !Guard.ReadyTrial && Guard.Health == 0.6875f);
+	TestEqual(TEXT("Empty trained path still has a track"), Guard.Reserves[2].Get(-1.0f), 0.0f);
+	Hero->TakeDamage(120.0f, FDamageEvent(), nullptr, nullptr);
+	Hud->SyncPlayerHud();
+	TestEqual(TEXT("Overkill stops at zero"), Guard.Health, 0.0f);
+	TestEqual(TEXT("Damage never spends blood"), Guard.Reserves[0].Get(-1.0f), 0.18f);
+	Rig.GM->ToggleHudVisibility();
+	TestFalse(TEXT("F10 hides everything"), Rig.UI->IsHudActuallyVisible());
+	Rig.GM->ToggleHudVisibility();
+	TestTrue(TEXT("F10 restores the HUD"), Rig.UI->IsHudActuallyVisible());
+	Rig.GM->TogglePlayMode();
+	Hud->SyncPlayerHud();
+	Rig.UI->GetCompassWidget()->SyncFromWorld();
+	TestNull(TEXT("Inspection uses the old badge"), Hud->GetLotusGuard());
+	TestEqual(TEXT("Inspection restores compass"), Rig.UI->GetCompassWidget()->GetRootWidget()->GetVisibility(),
+	          ESlateVisibility::SelfHitTestInvisible);
+	Rig.GM->ReturnToTitle();
+	Rig.GM->StartNewSession();
+	Rig.GM->TogglePlayMode();
+	Hud->SyncPlayerHud();
+	TestTrue(TEXT("Reused hero starts fresh even through inspection"),
+	         Hud->GetLotusGuard() && Hud->GetLotusGuard()->Health == 1.0f && !Hud->GetLotusGuard()->Reserves[1]);
+	return !HasAnyErrors();
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimLotusGuardRender, "MurimGame.UI.LotusGuard.Render",
+                                 GMurimUiTestFlags | EAutomationTestFlags::NonNullRHI)
+bool FMurimLotusGuardRender::RunTest(const FString& Parameters)
+{
+	using namespace MurimCultivationRuntimeTest;
+	if (!FApp::CanEverRender())
+	{
+		AddInfo(TEXT("Lotus Guard render requires a graphics device."));
+		return true;
+	}
+	FMurimUiTestRig Rig;
+	if (!Rig.Init())
+	{
+		return false;
+	}
+	Rig.GM->SetPlayMode(EMurimPlayMode::Hero);
+	Rig.GM->StartNewSession();
+	auto* Hud = Rig.UI->GetHudBarWidget();
+	auto* Cultivation = Rig.World->GetSubsystem<UMurimCultivationSubsystem>();
+	if (!Rig.GM->GetHero() || !Hud || !Cultivation)
+	{
+		return false;
+	}
+	Rig.GM->GetHero()->SetHealth(75.0f);
+	auto& Model = Cultivation->GetModel();
+	CultTakeUpMethods(Model);
+	const double Spend[] = {24, 38, 58};
+	for (const auto Path : CultPaths)
+	{
+		CultClimb(Model, Path, 1);
+		Model.TrySpend(Path, Spend[static_cast<int32>(Path)]);
+	}
+	Hud->SyncPlayerHud();
+	const auto RenderGuard = [Hud](int32 W, int32 H, TArray<FColor>& Pixels)
+	{
+		// The first draw requests vector brushes. Slate uploads their atlas on its next window pass.
+		CaptureWidgetToBitmap(Hud, W, H, Pixels);
+		{
+			FSlateRenderer& Renderer = *FSlateApplication::Get().GetRenderer();
+			FSlateRenderer::FScopedAcquireDrawBuffer Buffer(Renderer);
+			Renderer.DrawWindows(Buffer.GetDrawBuffer());
+		}
+		return CaptureWidgetToBitmap(Hud, W, H, Pixels);
+	};
+	for (const int32 W : {1920, 2560})
+	{
+		const int32 H = W * 9 / 16;
+		TArray<FColor> Pixels;
+		if (!RenderGuard(W, H, Pixels))
+		{
+			return false;
+		}
+		const auto Sample = [&](int32 X, int32 Y) { return Pixels[(Y * H / 900) * W + X * W / 1600]; };
+		const FColor Blood = Sample(165, 774);
+		const FColor Essence = Sample(165, 797);
+		const FColor Soul = Sample(165, 820);
+		TestTrue(TEXT("Blood is red"), Blood.R > Blood.B + 60);
+		TestTrue(TEXT("Essence is blue"), Essence.B > Essence.R + 60);
+		TestTrue(TEXT("Soul is purple"), Soul.B > Soul.G + 40 && Soul.R > Soul.G + 20);
+		TestTrue(TEXT("The empty end stays dark"), Sample(281, 774).R < 110);
+		TestTrue(TEXT("Lit and unlit sides of the HP rim"), Sample(113, 797).R > Sample(43, 768).R + 90);
+		const FString Output = FPaths::ProjectSavedDir() / FString::Printf(TEXT("Previews/UI/LotusGuard-%d.png"), W);
+		IFileManager::Get().MakeDirectory(*FPaths::GetPath(Output), true);
+		TArray64<uint8> Png;
+		FImageUtils::PNGCompressImageArray(W, H, Pixels, Png);
+		TestTrue(TEXT("Render saved"), FFileHelper::SaveArrayToFile(Png, *Output));
+	}
+	Model.TrySpend(ECultPath::Body, 60.0);
+	Hud->SyncPlayerHud();
+	TArray<FColor> FatiguePixels;
+	if (!RenderGuard(1920, 1080, FatiguePixels))
+	{
+		return false;
+	}
+	const FColor Diamond = FatiguePixels[866 * 1920 + 60];
+	TestTrue(TEXT("Fatigue notice above the lotus"), Diamond.R > Diamond.B + 60);
+	return !HasAnyErrors();
+}
 
 // T-ENG-07: Lean HUD exploration badge bindings (Year/Season/Day, phase dial, weather; ZERO clock/menu buttons).
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHudBarBindingT07Test, "MurimGame.UI.T_ENG_07_HudBarLeanExplorationBadge",

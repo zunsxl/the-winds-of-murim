@@ -16,7 +16,7 @@
 
 The [methods technical spec](p2-2-cultivation-methods-technical-spec.md) extends what follows with methods, more data keys, commands and the second schema of the saved state.
 
-A pure model in `MurimCore` holds the rules and the state of all three paths. `MurimGame` gives it time, numbers from a file, a place to save and console commands. No map, asset, input, screen or existing model changes.
+A pure model in `MurimCore` holds the rules and the state of all three paths. `MurimGame` gives it time, numbers from a file, a place to save, console commands and a readout on the hero HUD.
 
 ### 1. Modules
 
@@ -60,6 +60,14 @@ The count and the mark are part of the saved state. A trial that is resumed ther
 `SaveToSlot` counts the time up to now and writes the state of the three paths. `LoadFromSlot` replaces the present state whole or not at all, continues in a lull and starts the count from the present, so the time between saving and loading does not count. The activity is not saved. Nothing saves or loads by itself.
 
 **Trust boundary.** The local save file and `Cultivation.json` are the only untrusted input. Each save ends in a CRC-32 of everything before it. A file that was cut short or damaged fails that check before the engine reads it, because the engine can crash on a save with a cut header. A missing save, another kind of save and a wrong number of paths are refused too, all before the model sees them. `RestoreState` then refuses everything in rule 21 of the product spec, leaves the present state alone and lowers amounts above the present config as in rule 22. The data file must pass the loader's 64 KiB limit, the schema check and every range. There is no networking. Log lines hold no local paths and no personal data.
+
+### Lotus Guard
+
+`AMurimHeroCharacter` starts each session at 100 HP, including when a new session reuses the pawn. Unreal damage lowers HP to a minimum of zero. HP stays separate from the cultivation save, injuries and Blood Essence. Death and combat responses remain outside this change.
+
+`UMurimHudBarWidget` reads health, reserve amounts and current capacities while the hero is active. A missing capacity omits the track. A zero balance preserves it. Show Body fatigue from Labored onward, otherwise the first available trial in path order. At full health the guard fades between 4.5 and 5 seconds of continuous movement without combat, drain, reserve changes or notices. F10 and the existing modal rules still apply. Inspection mode retains the badge and compass.
+
+Slate draws the [original vectors](../../Content/Data/LotusGuard/) staged by the existing `Data` rule in `DefaultGame.ini`. Clip the weave at each fill level so the vector atlas can reuse a single size. To inspect six petals in a development session use `Murim.Hero.Health 75`. The first reserve appears at Early 1.
 
 ## Data
 
@@ -112,6 +120,7 @@ Outside Shipping builds only. Paths are `body`, `essence` and `soul`, in any let
 | ARCH-005 | Lead | Integration, documents and verification | ARCH-002, ARCH-003, ARCH-004 | AC-001 to AC-010 | T-CORE-32 to T-CORE-40, T-ENG-57 to T-ENG-60 |
 | ARCH-006 | Lead | Held arts, surroundings, their data key, subsystem calls and commands (§1, §2, Data, Development commands) | ARCH-005 | F-07, F-11, EC-8 to EC-10, AC-011, AC-012 | T-CORE-37, T-CORE-41, T-CORE-42, T-ENG-60, T-ENG-61 |
 | ARCH-007 | Tests | Core and engine tests for ARCH-006 | ARCH-005 | EC-8 to EC-10, AC-011, AC-012 | T-CORE-37, T-CORE-40 to T-CORE-42, T-ENG-57, T-ENG-60, T-ENG-61 |
+| ARCH-008 | Game | Lotus Guard, session HP and HUD tests | ARCH-006 | AC-013 | T-ENG-65 |
 
 ARCH-006 and ARCH-007 were added on 29 December 2026 for goal CUL-02 of the cultivation implementation goals. They complete F-07 with held arts and surroundings and change nothing else.
 
@@ -123,6 +132,7 @@ ARCH-006 and ARCH-007 were added on 29 December 2026 for goal CUL-02 of the cult
 | 2 | ARCH-002, ARCH-003, ARCH-004 | Yes | ARCH-002 owns `Source/MurimCore/Private/MurimCultivation*.cpp`, `Source/MurimCore/Private/MurimConfigValidator.cpp`; ARCH-003 owns `Source/MurimGame/Private/Cultivation/`, `Source/MurimGame/Private/Core/`; ARCH-004 owns `Source/MurimCore/Private/Tests/`, `Source/MurimGameTests/` |
 | 3 | ARCH-005 | No | ARCH-005 owns `docs/` |
 | 4 | ARCH-006, ARCH-007 | Yes | ARCH-006 owns `Source/MurimCore/Public/`, `Source/MurimCore/Private/MurimCultivation*.cpp`, `Source/MurimCore/Private/MurimConfigValidator.cpp`, `Source/MurimGame/`, `Content/Data/Cultivation.json`, `docs/`; ARCH-007 owns `Source/MurimCore/Private/Tests/`, `Source/MurimGameTests/` |
+| 5 | ARCH-008 | No | `Source/MurimGame/`, `Source/MurimGameTests/`, `Content/Data/LotusGuard/`, art inventory and HUD documentation |
 
 ## Test plan
 
@@ -144,6 +154,7 @@ ARCH-006 and ARCH-007 were added on 29 December 2026 for goal CUL-02 of the cult
 | T-ENG-59 | Saving and loading through a slot, a trial under way included. A missing, damaged or impossible save changes nothing |
 | T-ENG-60 | Development commands do what they say, and a bad argument changes nothing |
 | T-ENG-61 | A drain per second of play against the running clock and through Pass Time, a change of surroundings part of the way, and held arts and surroundings through a save, a load, a refused load and a new session |
+| T-ENG-65 | `MurimGame.UI.LotusGuard.LiveSession` covers damage, path visibility, warnings, fading, F10, mode changes and reset. `MurimGame.UI.LotusGuard.Render` checks colors and the HP rim at 1920×1080 and 2560×1440, then checks the fatigue mark at 1920×1080. Use a graphics device for the render test. |
 
 ### Acceptance-criterion coverage
 
@@ -182,6 +193,7 @@ ARCH-006 and ARCH-007 were added on 29 December 2026 for goal CUL-02 of the cult
 | **AC-010** | Data | ARCH-001, ARCH-003, ARCH-004 | T-ENG-57 |
 | **AC-011** | §2 | ARCH-006, ARCH-007 | T-CORE-41, T-ENG-61 |
 | **AC-012** | §2, Data | ARCH-006, ARCH-007 | T-CORE-42, T-ENG-61 |
+| **AC-013** | Lotus Guard | ARCH-008 | T-ENG-65 |
 
 The development commands have no product criterion. T-ENG-60 covers them under ARCH-003 and ARCH-006.
 
