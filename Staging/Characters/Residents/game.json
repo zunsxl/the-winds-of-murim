@@ -16,13 +16,13 @@
  "parents": {
   "Body": {
    "asset": "/Game/Characters/Residents/Surfaces/M_SJ2_Body",
-   "instructions": 1826,
+   "instructions": 1930,
    "samplers": 3,
    "wet": true
   },
   "Tile": {
    "asset": "/Game/Characters/Residents/Surfaces/M_SJ2_Tile",
-   "instructions": 1779,
+   "instructions": 1782,
    "samplers": 3,
    "wet": true
   },
@@ -3355,6 +3355,7 @@
       "SkinCollar": 0.34,
       "SkinDepth": 0.5,
       "SkinLeast": 0.42,
+      "TempleShell": 0.7,
       "UseDetail": 1.0
      }
     },
@@ -5696,9 +5697,14 @@
      "values": {
       "Cloth": 1.0,
       "CmPerUV": 205.0,
+      "EyeHalf": 3.4641,
+      "EyeX": 0.0818,
+      "EyeY": 7.2486,
+      "EyeZ": 161.7261,
       "FindSkin": 0.0,
       "FineRough": 1.3,
       "FineShine": 0.35,
+      "NeckSkin": 1.0,
       "SkinDepth": 0.5,
       "SkinLeast": 0.42,
       "UseDetail": 1.0
@@ -8330,7 +8336,7 @@
      }
     },
     "M_SJ2_Quilt": {
-     "material": "/Game/Characters/Residents/Surfaces/MI_R2_Quilt",
+     "material": "/Game/Characters/Residents/Constable/MI_Constable_R2_Quilt",
      "parent": "M_SJ2_Tile",
      "textures": {
       "D": "T_SJ2_Quilt_D",
@@ -8348,6 +8354,7 @@
       "FoldUneven": 1.0,
       "FoldWidthM": 0.72,
       "Fuzz": 0.25,
+      "MatchRows": 1.0,
       "UseDetail": 1.0,
       "UseWear": 1.0,
       "Wet": 1.0,
@@ -8631,9 +8638,11 @@
      "values": {
       "Cloth": 1.0,
       "CmPerUV": 205.0,
+      "CollarPadding": 7.0,
       "FindSkin": 0.0,
       "FineRough": 1.3,
       "FineShine": 0.35,
+      "ShoulderInsetCm": 0.35,
       "SkinDepth": 0.5,
       "SkinLeast": 0.42,
       "UseDetail": 1.0
@@ -13770,6 +13779,7 @@
       "FineShine": 0.35,
       "HairIsSkin": 1.0,
       "LidLift": 0.58,
+      "MoustacheBed": 0.74,
       "SkinDepth": 0.5,
       "SkinLeast": 0.57,
       "SkinShine": 0.52

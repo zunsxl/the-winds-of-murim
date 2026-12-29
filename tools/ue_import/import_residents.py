@@ -55,6 +55,7 @@ TUNE = {
 # Black hair has locks as pale as the darkest ones of grey hair, so the tone cannot tell them apart. Greying heads end the dark sooner.
 GREYING = (3, 8, 9, 12, 14, 15, 17, 18, 19, 22, 24)
 OWN = {i: {'Hair': dict(DarkFrom=.08, DarkTo=.108)} for i in GREYING}      # {person: {slot: values}} for one person alone
+OWN[1] = {'Porter': dict(TempleShell=.7)}
 # A few caps and scarves straddle two atlases. Carry the cloth class from the body over the unmasked
 # part of the adjoining face chart (see surface_paint.KINDS). Only the latter has no CLS map.
 OWN[2] = {'Pilot': dict(HairIsSkin=1., WarmOnly=1.)}
@@ -72,8 +73,9 @@ OWN[9]['Inspector_Face'] = dict(HempTrim=1., SkinLeast=.58, SkinShine=.58)
 # Narrow the dither interval at the hairline without moving the cutout used by the shadow.
 OWN[10] = {'Hair': dict(F0=.012, BroadShare=.35, Dark=.4, StrandVary=.35, AlphaSharp=8., AlphaBias=.2, FineLocks=1.)}
 OWN[10]['Scribe'] = dict(HandGloss=1.18, HandLeast=.62, HandShine=.47)
-OWN[11] = {'Constable_Face': dict(LacquerTrim=.22),
+OWN[11] = {'Constable_Face': dict(LacquerTrim=.22), 'Quilt': dict(MatchRows=1.),
            'Constable': dict(HandGloss=1.18, HandLeast=.62, HandShine=.47)}
+OWN[12]['Broker'] = dict(CollarPadding=7., ShoulderInsetCm=.35)
 # The tray faces the open doors almost edge-on. Its smooth and worn areas straddle the city's
 # reflection cutoff. Broaden both lobes on this piece of lacquer, leaving the brass rim alone.
 OWN[13] = {'Lacquer': dict(Gloss=1.8, Coat=.18, CoatRough=.46, F0=.025, WeaveRelief=.65)}
@@ -92,7 +94,7 @@ OWN[20] = {'Hemp': dict(Thread=.25, TileMean=.66),  # the delivered UVs bend the
 OWN[21] = {'Florist': dict(LapelDamping=2.5)}  # steep inner fold at the bottom of the V
 # The crown belongs to the body map. Its metal was rougher than the city's reflection cutoff.
 OWN[22]['Attendant'] = dict(MetalRoughness=.48, MetalReflectance=1.65, SkinLeast=.57, SkinShine=.52)
-OWN[22]['Attendant_Face'] = dict(SkinLeast=.57, SkinShine=.52)
+OWN[22]['Attendant_Face'] = dict(SkinLeast=.57, SkinShine=.52, MoustacheBed=.74)
 OWN[23] = {'Eye': dict(ScleraTone=.43, ScleraRoughness=.55),
            'EyeWet': dict(Peak=3.0, FilmRough=.14)}
 OWN[24]['Watchman'] = dict(HandLeast=.58, HandShine=.5)
@@ -114,6 +116,7 @@ COMPLEXION = {
 }
 # Strength of the open collar colour adjustment. Only the body uses it.
 COLLAR = {1: .34, 20: .50, 23: .64}
+NECK_SKIN = {6}  # gaps in the painted neck mask, keep the original colour
 IDS = range(1, 25)
 STEPS = ('prepare', 'import', 'verify', 'eyes')
 PARENTS = ('Body', 'Tile', 'Lock', 'Strand', 'Card', 'Eye', 'Wet', 'Mouth')
@@ -703,7 +706,7 @@ def person_values():
         for tile, *_ in pieces:
             slots[tile] = {**slots.get(tile, {}), 'MendSet': i}
     people = {p['id']: p for p in json.loads(EYES.read_text(encoding='utf-8'))['residents']}
-    for i in LID_LIFT.keys() | COMPLEXION.keys() | COLLAR.keys():
+    for i in LID_LIFT.keys() | COMPLEXION.keys() | COLLAR.keys() | NECK_SKIN:
         p = people[i]
         left, right = (p['eyes'][side] for side in ('leftCm', 'rightCm'))
         rest = {'Eye' + axis: round((a + b) * .5, 4) for axis, a, b in zip('XYZ', left, right)}
@@ -711,10 +714,12 @@ def person_values():
         slots = values.setdefault(i, {})
         body, face = p['key'], p['key'] + '_Face'
         paint = {**rest, **COMPLEXION.get(i, {})}
-        if i in COMPLEXION or i in COLLAR:
+        if i in COMPLEXION or i in COLLAR or i in NECK_SKIN:
             slots[body] = {**slots.get(body, {}), **paint}
         if i in COLLAR:
             slots[body]['SkinCollar'] = COLLAR[i]
+        if i in NECK_SKIN:
+            slots[body]['NeckSkin'] = 1.
         if i in LID_LIFT or i in COMPLEXION:
             slots[face] = {**slots.get(face, {}), **paint, 'LidLift': LID_LIFT.get(i, 0.)}
     return values
@@ -995,8 +1000,8 @@ def check_slots(who, mesh, materials, lab_textures, need):
         for fault in slot_faults((parent, shown), expected_maps(materials, label, who.p), lab_textures.get(f'{label} {name}', lab_textures.get(label))):
             need(False, f'{name} {label} {fault}')
         values = materials.tuned(label, who.p)[2]
-        if parent == 'M_SJ2_Tile':
-            enabled = bool(values.get('LapelCm') or values.get('CuffInsetCm'))
+        if parent in ('M_SJ2_Body', 'M_SJ2_Tile'):
+            enabled = bool(values.get('LapelCm') or values.get('CuffInsetCm') or values.get('ShoulderInsetCm'))
             need(bool(edit.get_material_instance_static_switch_parameter_value(look, 'ClothClearance')) == enabled,
                  f'{name} {label} has the wrong cloth clearance switch')
         for fault in unexpected_scalars(edit, look, values):
@@ -1078,7 +1083,7 @@ def check_weather(materials, need):
     edit, rain, slots = ue.MaterialEditingLibrary, set(), set()
     for family in materials.BUILDERS:
         found, at, gated, levels, shut = surface_inputs(materials.master(family))
-        need(levels == ([GARMENT_LOD] if family == 'Tile' else []), f'{family} reads the garment level at {levels}')
+        need(levels == ([GARMENT_LOD] if family in ('Body', 'Tile') else []), f'{family} reads the garment level at {levels}')
         need(shut == ([SHUT] if family in ('Wet', 'Body') else []), f'{family} reads the lid closure at {shut}')
         need(found == ({(POOL, WET)} if family in RAINED else set()), f'{family} reads {sorted(found)}')
         need(at == (set() if family in ('Eye', 'Mouth') else {EXPOSED}), f'{family} has Exposed in {at}')

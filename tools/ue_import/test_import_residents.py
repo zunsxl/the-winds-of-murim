@@ -168,6 +168,10 @@ class Slots(unittest.TestCase):
                     self.assertEqual((i, slot), (24, "Iron"))
         self.assertEqual({(i, k) for i, v in values.items() for k, s in v.items() if s.get("SkinCollar")},
                          {(i, self.rows[i]["key"]) for i in res.COLLAR})
+        necks = {(i, k) for i, v in values.items() for k, s in v.items() if s.get("NeckSkin")}
+        self.assertEqual(necks, {(6, "FishSeller")})
+        self.assertGreater(values[6]["FishSeller"]["EyeHalf"], 0.)
+        self.assertNotIn("SkinCollar", values[6]["FishSeller"])
         folds = {(i, k) for i, v in values.items() for k, s in v.items() if s.get("SmileFoldLift")}
         self.assertEqual(folds, {(17, "Orchard_Face")})
         self.assertGreater(values[24]["Iron"]["PlateRelief"], 0.)
@@ -184,7 +188,12 @@ class Slots(unittest.TestCase):
         self.assertEqual(using("LapelCm"), {(7, "Hemp"): -.1, (7, "Linen"): .6})
         self.assertEqual(using("CuffInsetCm"), {(24, "Leather"): .58})
         self.assertEqual(using("LapelDamping"), {(21, "Florist"): 2.5})
+        self.assertEqual(using("TempleShell"), {(1, "Porter"): .7})
+        self.assertEqual(using("MatchRows"), {(11, "Quilt"): 1.})
+        self.assertEqual(using("CollarPadding"), {(12, "Broker"): 7.})
+        self.assertEqual(using("ShoulderInsetCm"), {(12, "Broker"): .35})
         self.assertEqual(using("TrimLip"), {(14, "Hair"): 1.})
+        self.assertEqual(using("MoustacheBed"), {(22, "Attendant_Face"): .74})
         self.assertEqual(using("FineLocks"), {(10, "Hair"): 1.})
 
     def test_the_hands_keep_their_finish_outside_the_face(self):

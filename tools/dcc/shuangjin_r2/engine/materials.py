@@ -205,13 +205,13 @@ def complexion(g, colour, skin, normal, masks, cloth):
         float3 own = max(float3(HandR, HandG, HandB), .001);
         // At an open collar the skin mask can end high on the neck. Keep the folds of the shirt out.
         // Return towards the chest as the body gets wider below the throat. All lengths are in bind cm.
+        float weave = max(max(W.r, W.g), max(W.b, Quilt - 1 / 255.));
         float collar = 0;
         if (SkinCollar > 0) {
             float down = -p.z;
             float zone = smoothstep(11, 14, down) * (1 - smoothstep(31, 35, down))
                        * (1 - smoothstep(6, 8, abs(p.x))) * smoothstep(-11, -8, p.y)
                        * (1 - smoothstep(-4, -1, p.y - .65 * max(0, down - 14)));
-            float weave = max(max(W.r, W.g), max(W.b, Quilt - 1 / 255.));
             float bare = (1 - smoothstep(.06, .38, weave)) * (1 - smoothstep(.12, .4, Mask.b));
             collar = zone * bare * smoothstep(.15, .29, 1 - c.g / max(.002, c.r));
             // The exposed chest sits between the measured warm skin and the darker hands.
@@ -230,6 +230,17 @@ def complexion(g, colour, skin, normal, masks, cloth):
                   * smoothstep(.09, .24, c.r) * smoothstep(.38, .64, c.g / max(c.r, .01));
         even = max(lerp(even, 1, SkinJaw * jaw), SkinCollar * collar);
         c = lerp(c, own * pow(ratio, 1 - even), step(1e-5, even)) * lerp(1, SkinTone, face);
+        // 22 loses two overlapping locks at the left bend on the reduced meshes. Keep the
+        // delivered dark hair under them legible at street distance. Exclude the red of the lip.
+        if (MoustacheBed > 0 && Level >= .5) {
+            float3 x = ddx(Rest), y = ddy(Rest);
+            float cm = length(cross(x, y)) / max(1e-5, max(length(x), length(y)));
+            float bend = smoothstep(-4.55, -3.6, Rest.x) * (1 - smoothstep(-1.9, -1.1, Rest.x))
+                       * smoothstep(153.7, 154.7, Rest.z) * (1 - smoothstep(156.25, 157.1, Rest.z))
+                       * smoothstep(7.7, 8.7, Rest.y);
+            float hair = smoothstep(.27, .77, Mask.b) * smoothstep(.36, .58, D.g / max(.001, D.r));
+            c *= 1 - MoustacheBed * hair * bend * smoothstep(.28, .44, cm);
+        }
         // The grower's cheek turns away from the lamp where the paint is already dark.
         // Ease that paint above the lip edge (z <= -5.74 cm). Scale all channels together to keep the hue.
         if (SmileFoldLift > 0) {
@@ -242,8 +253,21 @@ def complexion(g, colour, skin, normal, masks, cloth):
             float lift = SmileFoldLift * (p.x > 0 ? 2.65 : 1.);
             c *= 1 + lift * band / (1 + tone * tone);
         }
+        // The skin mask can break into islands down an exposed throat.
+        // Extend scattering across warm skin without changing its painted colour.
+        if (NeckSkin > 0) {
+            float down = -p.z;
+            float neck = smoothstep(3, 7, down) * (1 - smoothstep(30, 36, down))
+                       * (1 - smoothstep(7.5, 9.5, abs(p.x))) * smoothstep(-16, -12, p.y)
+                       * (1 - smoothstep(-2, 1, p.y - .65 * max(0, down - 14)));
+            float bare = (1 - smoothstep(.015, .1, weave)) * (1 - smoothstep(.035, .1, Mask.b));
+            float hue = smoothstep(.25, .5, 1 - D.g / max(.002, D.r)) * smoothstep(.018, .05, D.r);
+            collar = max(collar, neck * bare * hue * NeckSkin);
+        }
         return float4(c, max(collar, face * brow * step(.001, SkinBrow)));''',
-                  SmileFoldLift=g.scalar('SmileFoldLift', 0.),
+                  Level=g.scalar('GarmentLod', 0., 'Look', use_custom_primitive_data=True, primitive_data_index=GARMENT_LOD),
+                  MoustacheBed=g.scalar('MoustacheBed', 0.),
+                  SmileFoldLift=g.scalar('SmileFoldLift', 0.), NeckSkin=g.scalar('NeckSkin', 0.),
                   Mask=masks, W=cloth, Quilt=cloth.a, SkinCollar=g.scalar('SkinCollar', 0.),
                   Rest=Wire(rest), D=colour, Skin=skin, Shut=lids(g), LidLift=g.scalar('LidLift', 0.),
                   EyeX=g.scalar('EyeX', 0.), EyeY=g.scalar('EyeY', 0.), EyeZ=height, EyeHalf=g.scalar('EyeHalf', 0.),
@@ -283,8 +307,26 @@ def skin_finish(g, rest):
 
 def body():
     g = Graph(f'{BASE}/M_SJ2_Body')
+    if EXPOSED is not None:
+        # The broker's shoulder comes through the silk neckband and gold edge. Ease it under both together.
+        tuck = g.code('Shoulder under the neckband, bind cm', 3, '''
+            float radius = distance(Rest, float3(-7.7, -5.85, 144.3));
+            return normalize(float3(.7, 0, -1)) * (Inset * (1 - smoothstep(1, 3, radius)));''',
+                      Rest=g.node_wire('PreSkinnedPosition'), Inset=g.scalar('ShoulderInsetCm', 0.))
+        local_clearance(g, tuck)
     uv = g.uv(0)
-    maps = {tag: g.texture(tag, flat(tag), uv) for tag in ('D', 'N', 'ORM', 'MSK', 'CLS')}
+    atlas = uv
+    if SHUT is not None:
+        # The broker's inner collar has a chart tip in the neck colour. It belongs to one triangle on each mesh.
+        # Move just that corner's atlas samples toward the linen. Half precision can put it one texel either way.
+        pad = g.code('Inner collar seam, 4096 atlas', 1, '''
+            float2 d = Main * 4096 - float2(972, 3697);
+            return dot(d, d) < 2 ? Texels : 0;''', Main=uv, Texels=g.scalar('CollarPadding', 0.))
+        tip = g.node('VertexInterpolator')
+        g.feed(pad, tip, '')
+        atlas = g.code('Atlas padding, leaving the weave in place', 2,
+                       'return Main + float2(0, Pad / 4096.);', Main=uv, Pad=Wire(tip))
+    maps = {tag: g.texture(tag, flat(tag), atlas) for tag in ('D', 'N', 'ORM', 'MSK', 'CLS')}
     thread = g.code('Detail coordinates in 10 cm units', 2, 'return lerp(Main * CmPerUV * .1, Detail, UseDetail);',
                     Main=uv, Detail=threads(g), CmPerUV=g.scalar('CmPerUV', 200.), UseDetail=g.scalar('UseDetail', 0.))
     turn = g.code('Turn of the weave', 4, TURN, Main=uv, Thread=thread)
@@ -379,6 +421,17 @@ def body():
         return lerp(plain.xxx, saturate(max(C, .02) * Reflectance), M);''', C=colour, M=metal, Msk=maps['MSK'], W=cls,
                 FineShine=g.scalar('FineShine', 1.), SkinShine=shine,
                 Reflectance=g.scalar('MetalReflectance', 1.), ShellMatch=g.scalar('ShellMatch', 0.))
+    if rest is not None:
+        # Match the exposed hair under the porter's right temple locks to their low reflectance.
+        # Coordinates in bind cm. Keep the skin, kerchief, opposite temple and hair cards untouched.
+        f0 = g.code('Hair under the temple locks', 3, '''
+            float3 p = Rest - float3(-7.8, 5.3, 165.4);
+            p.z += .42 * p.y;
+            float3 fade = 1 - smoothstep(float3(.65, 1.4, .45), float3(1.5, 2.5, 1.55), abs(p));
+            float hair = smoothstep(.90, .99, Msk.b) * (1 - smoothstep(0, .01, Msk.r))
+                       * (1 - smoothstep(.015, .028, C.r));
+            return F * (1 - saturate(Amount) * hair * fade.x * fade.y * fade.z);''',
+                    F=f0, C=colour, Msk=maps['MSK'], Rest=rest, Amount=g.scalar('TempleShell', 0.))
     second = g.code('Broad second lobe', 1, 'return saturate(R * 1.45 + .05);', R=rough)
     fuzz = g.code('Loose fibre', 1, RAIN + 'return (W.x * .2 + W.w * .25 + W.y * .05) * (1 - M) * Gain * (1 - soak * .8);',
                   W=cls, M=metal, Gain=g.scalar('FuzzGain', 1.), Wet=wet, Up=up)
@@ -561,6 +614,10 @@ def cloth_clearance(g):
         return normalize(float3(.46, -.84, -.25)) * (Inset * across * hem);''',
                     Main=g.uv(0), Detail=g.uv(1), Rest=g.node_wire('PreSkinnedPosition'),
                     LapelCm=g.scalar('LapelCm', 0.), Inset=g.scalar('CuffInsetCm', 0.))
+    local_clearance(g, offset)
+
+
+def local_clearance(g, offset):
     world = g.node('Transform', transform_source_type=ue.MaterialVectorCoordTransformSource.TRANSFORMSOURCE_LOCAL,
                    transform_type=ue.MaterialVectorCoordTransform.TRANSFORM_WORLD)
     g.feed(offset, world, '')
@@ -570,12 +627,35 @@ def cloth_clearance(g):
     g.out(Wire(active), 'WORLD_POSITION_OFFSET')
 
 
+def coat_threads(g):
+    """Match the constable's two front panels below the V. Leave the large fold maps on the delivered charts."""
+    shift = g.code('Match quilt rows at the front join', 2, '''
+        if (MatchRows < .5) return float2(0, 0);
+        // costume_seams moves the fold-free border by exactly 24 quilt tiles.
+        float2 bolt = Detail + float2(Detail.x < 0 ? 36 : 0, 0);
+        float2 panel = bolt - Main;
+        bool first = all(abs(panel - float2(15.01, -7.51)) < .32);
+        if (!first && any(abs(panel - float2(15.75, -6.94)) >= .32)) return float2(0, 0);
+        // Align the origins, then follow one grain across the join in bind cm.
+        // The furthest seam vertex across the three levels sits 3.42 cm off centre.
+        float2 offset = first ? float2(3.2, .7) : float2(0, 0);
+        float2 across = float2(16.98, -6.375) + .1 * float2(-Rest.x, Rest.z - 125);
+        float joinWeight = (1 - smoothstep(3.5, 8.5, abs(Rest.x))) * (1 - smoothstep(140.5, 151, Rest.z));
+        return lerp(offset, across - bolt, joinWeight);''',
+                   Main=g.uv(0), Detail=g.uv(1), Rest=g.node_wire('PreSkinnedPosition'),
+                   MatchRows=g.scalar('MatchRows', 0.))
+    interp = g.node('VertexInterpolator')
+    g.feed(shift, interp, '')
+    return g.code('Joined weave', 2, 'return Detail + Shift;', Detail=threads(g), Shift=Wire(interp))
+
+
 def tile():
     g = Graph(f'{BASE}/M_SJ2_Tile', two_sided=True)
     if EXPOSED is not None:
         cloth_clearance(g)
     uv = g.code('Tile coordinates', 2, 'return lerp(Main, Detail * .1 / max(Width, 1e-3), UseDetail);',
-                Main=g.uv(0), Detail=threads(g), Width=g.scalar('WidthM', .1), UseDetail=g.scalar('UseDetail', 0.))
+                Main=g.uv(0), Detail=coat_threads(g) if EXPOSED is not None else threads(g),
+                Width=g.scalar('WidthM', .1), UseDetail=g.scalar('UseDetail', 0.))
     d, n, orm = (g.texture(tag, flat(tag), uv) for tag in ('D', 'N', 'ORM'))
     wide = g.code('Fold coordinates', 2, 'return Detail * .1 / max(Width, 1e-3);', Detail=threads(g), Width=g.scalar('FoldWidthM', .72))
     fold_n, fold = g.texture('Fold_N', flat('N'), wide), g.texture('Fold_ORM', flat('ORM'), wide)
@@ -658,8 +738,8 @@ def dither(g, alpha, sharp, fine=None):
     call.set_material_function(fn)
     cover = g.code('Strand coverage', 1, 'return saturate((A - .5) * Sharp + .5 + Bias);', A=alpha,
                    Sharp=g.scalar('AlphaSharp', sharp), Bias=g.scalar('AlphaBias', .12))
-    shown = cover if fine is None else g.code('Filter thin strands', 1, 'return lerp(C, A, Fine);',
-                                              C=cover, A=alpha, Fine=fine)
+    shown = cover if fine is None else g.code('Filter thin strands', 1, 'return lerp(C, Fine.y, Fine.x);',
+                                              C=cover, Fine=fine)
     g.feed(shown, call, EDIT.get_material_expression_input_names(call)[0])
     if not PLAIN_SHADOW:
         return Wire(call)
@@ -753,10 +833,22 @@ def lock():
                        A=alpha, Trim=g.scalar('TrimLip', 0.), Mask=Wire(mask))
         # At three pixels across, a lock samples about 70 texels per pixel. Keep fractional
         # coverage instead of dropping the whole lock as the alpha mip thins out.
-        fine = g.code('Thin locks in the player view', 1, '''
+        fine = g.code('Thin locks in the player view', 2, '''
             float across = 4096 * length(float2(ddx(Atlas.x), ddy(Atlas.x)));
-            return Mask.y * Amount * smoothstep(36., 70., across);''',
-                      Atlas=uv, Mask=Wire(mask), Amount=g.scalar('FineLocks', 0.))
+            float weight = Mask.y * Amount * smoothstep(36., 70., across);
+            // The scribe's outer wisp uses the fourth lip lane. When just a few pixels wide,
+            // combine its sparse tip into one strand. The DA alpha centroid and row sums
+            // from V=.625 give the centre and taper below, in texels of the 4096 atlas.
+            if (weight <= 0 || Atlas.x < 3848. / 4096. || Atlas.y <= .62 || Atlas.y >= .75 ||
+                across <= 55 || across >= 150) return float2(weight, A);
+            float t = .7565 - Atlas.y;
+            float span = 9200 * t * t;
+            float offset = abs(4096 * Atlas.x - 3969);
+            // Fraction of this pixel's footprint covered by the strand.
+            float cover = min(span / across, saturate(.5 + (.5 * span - offset) / across));
+            float fade = smoothstep(.62, .646, Atlas.y) * smoothstep(55, 80, across) * (1 - smoothstep(110, 150, across));
+            return float2(weight, lerp(A, cover, fade));''',
+                      Atlas=uv, Mask=Wire(mask), Amount=g.scalar('FineLocks', 0.), A=alpha)
     g.out(dither(g, alpha, 1.6, fine), 'OPACITY_MASK')
     return g.finish()
 
@@ -994,8 +1086,8 @@ def dress(slot, p):
     mi = create(f'{shelf(None if shared else p)}/MI_{owner}{label}', ue.MaterialInstanceConstant, ue.MaterialInstanceConstantFactoryNew())
     EDIT.set_material_instance_parent(mi, master(family))
     EDIT.clear_all_material_instance_parameters(mi)
-    if EXPOSED is not None and family == 'Tile':
-        enabled = bool(values.get('LapelCm') or values.get('CuffInsetCm'))
+    if EXPOSED is not None and family in ('Body', 'Tile'):
+        enabled = bool(values.get('LapelCm') or values.get('CuffInsetCm') or values.get('ShoulderInsetCm'))
         if bool(EDIT.get_material_instance_static_switch_parameter_value(mi, 'ClothClearance')) != enabled:
             EDIT.set_material_instance_static_switch_parameter_value(mi, 'ClothClearance', enabled)
     for tag, path in maps.items():
