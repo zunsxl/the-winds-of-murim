@@ -38,6 +38,10 @@ class Scalar(Node):
     pass
 
 
+class StaticSwitch(Node):
+    pass
+
+
 class WeatherTests(unittest.TestCase):
     def setUp(self):
         here = Path(__file__).resolve().parent
@@ -45,7 +49,7 @@ class WeatherTests(unittest.TestCase):
         p = self.particles = importlib.util.module_from_spec(spec)
         ue = Mock(MaterialExpressionTextureSample=Sample, MaterialExpressionCustom=Custom,
                   MaterialExpressionScalarParameter=Scalar, MaterialExpressionTextureObject=Texture,
-                  CustomInput=Node, CustomOutput=Node)
+                  MaterialExpressionStaticSwitchParameter=StaticSwitch, CustomInput=Node, CustomOutput=Node)
         for kind in ("TextureCoordinate", "ParticleRandom", "ParticleRelativeTime", "PixelDepth", "SceneDepth", "DepthFade"):
             setattr(ue, "MaterialExpression" + kind, type(kind, (Node,), {}))
         self.enterContext(patch.dict(sys.modules, {"unreal": ue}))
@@ -98,7 +102,9 @@ class WeatherTests(unittest.TestCase):
             if "connections" not in node.values:
                 return node.values.get("upstream", [])
             links = node.values["connections"]
-            return [links.get(pin.values["input_name"], (None, ""))[0] for pin in node.values["inputs"]]
+            if "inputs" in node.values:
+                return [links.get(pin.values["input_name"], (None, ""))[0] for pin in node.values["inputs"]]
+            return [links.get("True", (None, ""))[0], links.get("False", (None, ""))[0]]
 
         p.edit.create_material_expression.side_effect = make
         p.edit.connect_material_expressions.side_effect = connect
@@ -192,15 +198,28 @@ class WeatherTests(unittest.TestCase):
             p.weather_material()
         p.save.assert_not_called()
 
+    def _glint_node(self):
+        return next(n for n in self.nodes if isinstance(n, Custom) and n.values.get("description") == self.particles.RAIN_NODE)
+
     def test_rain_keeps_existing_alpha_emissive_and_time_inputs(self):
         p = self.particles
         p.weather_material()
-        glint, out = self.outputs[self.opacity]
-        self.assertEqual(out, "")
-        self.assertEqual(self.outputs[self.emission], (glint, "DropLight"))
+        sw_alpha, out_a = self.outputs[self.opacity]
+        sw_light, out_l = self.outputs[self.emission]
+        self.assertEqual((out_a, out_l), ("", ""))
+        self.assertIsInstance(sw_alpha, StaticSwitch)
+        self.assertIsInstance(sw_light, StaticSwitch)
+        self.assertEqual(sw_alpha.values["parameter_name"], p.RAIN_SWITCH_PARAM)
+        self.assertEqual(sw_light.values["parameter_name"], p.RAIN_SWITCH_PARAM)
+        self.assertIs(sw_alpha.values["default_value"], False)
+        self.assertIs(sw_light.values["default_value"], False)
+        glint = self._glint_node()
+        self.assertEqual(sw_alpha.values["connections"], {"True": (glint, ""), "False": (self.alpha, "")})
+        self.assertEqual(sw_light.values["connections"], {"True": (glint, "DropLight"), "False": (self.light, "RGB")})
         pins = glint.values["connections"]
         self.assertEqual([call.args[1] for call in p.edit.create_material_expression.call_args_list],
-                         [p.ue.MaterialExpressionSceneDepth, p.ue.MaterialExpressionCustom, Texture, Custom])
+                         [p.ue.MaterialExpressionSceneDepth, p.ue.MaterialExpressionCustom, Texture, Custom,
+                          StaticSwitch, StaticSwitch])
         self.assertEqual(tuple(pins), ("SourceAlpha", "SourceLight", "UseRain", "StripUV", "DropSeed", "DropAge",
                                        "DropZ", "BackdropZ", "Eave"))
         eave = pins["Eave"][0]
@@ -258,26 +277,28 @@ class WeatherTests(unittest.TestCase):
     def test_a_graph_without_the_eave_line_gains_it_once(self):
         p = self.particles
         p.weather_material()
-        glint = self.outputs[self.opacity][0]
+        glint = self._glint_node()
         links = glint.values["connections"]
         eave = links.pop("Eave")[0]
         glint.values["inputs"] = glint.values["inputs"][:-1]
         glint.values["code"] = "old recipe"
-        for node in (eave, eave.values["connections"]["Roof"][0]):
+        for node in (eave, eave.values["connections"]["Roof"][0], *p.rain_switches(self.nodes)):
             self.nodes.remove(node)
+        self.outputs[self.opacity] = (glint, "")
+        self.outputs[self.emission] = (glint, "DropLight")
         kept, count = dict(links), len(self.nodes)
         p.weather_material()
         self.assertEqual({k: v for k, v in links.items() if k != "Eave"}, kept)
         self.assertEqual(glint.values["code"], p.RAIN_CODE)
-        self.assertEqual(len(self.nodes), count + 2)
+        self.assertEqual(len(self.nodes), count + 4)
         p.weather_material()
-        self.assertEqual(len(self.nodes), count + 2)
+        self.assertEqual(len(self.nodes), count + 4)
 
     def test_a_broken_eave_line_is_not_saved(self):
         p = self.particles
         p.weather_material()
         p.save.reset_mock()
-        eave = self.outputs[self.opacity][0].values["connections"]["Eave"][0]
+        eave = self._glint_node().values["connections"]["Eave"][0]
         heights = eave.values["connections"]["Roof"][0]
         for node, change in ((eave, dict(code="return 1.0;")), (eave, dict(inputs=[])), (heights, dict(texture=Mock()))):
             with self.subTest(change=tuple(change)), patch.dict(node.values, change):
@@ -288,18 +309,18 @@ class WeatherTests(unittest.TestCase):
     def test_old_or_damaged_graph_cannot_be_saved_again(self):
         p = self.particles
         p.weather_material()
-        field = self.outputs[self.opacity][0]
+        field = self._glint_node()
         p.save.reset_mock()
         p.edit.create_material_expression.reset_mock()
         links = field.values["connections"]
         for key in tuple(links):
             with self.subTest(missing=key), patch.dict(links):
                 del links[key]
-                with self.assertRaisesRegex(RuntimeError, "inputs"):
+                with self.assertRaisesRegex(RuntimeError, "inputs|disconnected"):
                     p.weather_material()
         for a, b in (("SourceAlpha", "SourceLight"), ("DropZ", "BackdropZ"), ("DropAge", "DropSeed")):
             with self.subTest(swap=(a, b)), patch.dict(links, {a: links[b], b: links[a]}):
-                with self.assertRaisesRegex(RuntimeError, "inputs"):
+                with self.assertRaisesRegex(RuntimeError, "inputs|disconnected"):
                     p.weather_material()
         pins = field.values["inputs"]
         for wrong in (pins[:-1], pins + [pins[-1]], [*pins[:-1], Node(input_name="Other")]):
@@ -341,7 +362,7 @@ class WeatherTests(unittest.TestCase):
         p = self.particles
 
         def disconnect(master):
-            del self.outputs[self.opacity][0].values["connections"]["BackdropZ"]
+            del self._glint_node().values["connections"]["BackdropZ"]
 
         p.edit.recompile_material.side_effect = disconnect
         with self.assertRaisesRegex(RuntimeError, "inputs"):
@@ -351,7 +372,8 @@ class WeatherTests(unittest.TestCase):
     def test_code_change_reuses_both_connections_and_saves_once(self):
         p = self.particles
         p.weather_material()
-        glint = self.outputs[self.opacity][0]
+        glint = self._glint_node()
+        sw_light = self.outputs[self.emission][0]
         count = len(self.nodes)
         p.exists.return_value = True
         p.load.side_effect = lambda path: self.master if path.endswith("M_CityWeatherSprites") else self.roof
@@ -364,7 +386,7 @@ class WeatherTests(unittest.TestCase):
         p.weather_material()
         self.assertEqual(glint.values["code"], p.RAIN_CODE)
         self.assertEqual(len(self.nodes), count)
-        self.assertEqual(self.outputs[self.emission], (glint, "DropLight"))
+        self.assertEqual(self.outputs[self.emission], (sw_light, ""))
         p.edit.connect_material_expressions.assert_not_called()
         p.edit.connect_material_property.assert_not_called()
         p.edit.recompile_material.assert_called_once_with(self.master)
@@ -385,16 +407,17 @@ class WeatherTests(unittest.TestCase):
         p = self.particles
         p.weather_material()
         p.save.reset_mock()
-        field, pin = self.outputs[self.emission]
-        self.outputs[self.emission] = (field, "")
+        field = self._glint_node()
+        sw_alpha = self.outputs[self.opacity][0]
+        sw_light = self.outputs[self.emission][0]
+        self.outputs[self.emission] = (sw_alpha, "")
         with self.assertRaisesRegex(RuntimeError, "disconnected"):
             p.weather_material()
-        self.outputs[self.emission] = (field, pin)
-        with patch.dict(self.outputs, {self.opacity: (field, "return")}):
-            self.assertFalse(p.rain_glint(self.master, self.nodes, verify=True))
-        with patch.dict(self.outputs, {self.opacity: (field, "DropLight")}):
+        self.outputs[self.emission] = (sw_light, "")
+        with patch.dict(sw_alpha.values, default_value=True):
             with self.assertRaisesRegex(RuntimeError, "disconnected"):
                 p.weather_material()
+        self.assertFalse(p.rain_glint(self.master, self.nodes, verify=True))
         with patch.dict(field.values, additional_outputs=[]):
             with self.assertRaisesRegex(RuntimeError, "outputs"):
                 p.weather_material()
@@ -405,19 +428,21 @@ class WeatherTests(unittest.TestCase):
 
     def test_existing_rain_and_snow_instances_are_reparented_on_recipe_change(self):
         p = self.particles
-        p.LEAVES, p.WISPS, p.AMBIENT, p.SPLASH = {}, {}, {}, {}
+        p.LEAVES, p.WISPS, p.SPLASH = {}, {}, {}
         p.weather_material = Mock(return_value=self.master)
         p.exists.return_value = True
-        local = {f"{p.FALLBACKS}/MI_City{name}": Node(parent="legacy") for name in p.FALLING}
+        local = {f"{p.FALLBACKS}/MI_City{name}": Node(parent="legacy") for name in (*p.FALLING, *p.AMBIENT)}
         p.load.side_effect = lambda path: local.get(path, Mock())
         p.edit.set_material_instance_parent.side_effect = lambda m, parent: m.set_editor_property("parent", parent)
         p.edit.set_material_instance_scalar_parameter_value.side_effect = Node.set_editor_property
         p.edit.get_material_instance_scalar_parameter_value.side_effect = Node.get_editor_property
+        p.edit.set_material_instance_static_switch_parameter_value.side_effect = Node.set_editor_property
+        p.edit.get_material_instance_static_switch_parameter_value.side_effect = Node.get_editor_property
         p.build_all()
-        self.assertEqual(p.edit.update_material_instance.call_count, 2)
-        for instance in local.values():
+        self.assertEqual(p.edit.update_material_instance.call_count, 5)
+        for name, instance in local.items():
             self.assertIs(instance.values["parent"], self.master)
-            self.assertIn("NearFadeStartCm", instance.values)
+            self.assertEqual(instance.values[p.RAIN_SWITCH_PARAM], name.endswith("RainPrecipitation"))
         p.assets.duplicate_asset.assert_not_called()
 
     def test_weather_material_clears_unused_niagara_ribbon_usage(self):

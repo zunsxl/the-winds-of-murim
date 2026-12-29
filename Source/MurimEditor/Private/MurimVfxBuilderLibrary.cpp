@@ -569,6 +569,43 @@ void ConfigureSpriteRenderer(FVersionedNiagaraEmitterData* Data, const FEmitterR
 	}
 }
 
+FVector ResolveFixedBoundsHalfExtent(const FEmitterRecipe& Recipe)
+{
+	struct FLocalBoundEntry
+	{
+		const TCHAR* Name;
+		double HalfX;
+		double HalfY;
+		double HalfZ;
+	};
+	// Tight per-kind default half-extents for SJ_* batches (per-actor SetSystemFixedBounds tightens further).
+	static constexpr FLocalBoundEntry LocalBounds[] = {
+	    {TEXT("SJ_Incense"), 4500.0, 2000.0, 900.0},
+	    {TEXT("SJ_Dust"), 6200.0, 4000.0, 700.0},
+	    {TEXT("SJ_Cooking"), 7200.0, 4800.0, 800.0},
+	    {TEXT("SJ_Drip"), 7000.0, 6500.0, 1000.0},
+	    {TEXT("SJ_Splash"), 8500.0, 7500.0, 600.0},
+	    {TEXT("SJ_Chimney"), 8600.0, 8400.0, 1800.0},
+	    {TEXT("SJ_Drain"), 9000.0, 7400.0, 800.0},
+	    {TEXT("SJ_Floaters"), 9000.0, 9000.0, 500.0},
+	};
+	const FString NameStr = Recipe.EmitterName.ToString();
+	for (const FLocalBoundEntry& Entry : LocalBounds)
+	{
+		if (NameStr.Equals(Entry.Name, ESearchCase::IgnoreCase))
+		{
+			return FVector(Entry.HalfX, Entry.HalfY, Entry.HalfZ);
+		}
+	}
+	if (NameStr.StartsWith(TEXT("SJ_")))
+	{
+		return FVector(9000.0, 9000.0, 1800.0);
+	}
+	return FVector(FMath::Max(6000.0, static_cast<double>(Recipe.BoxSize.X) * 0.65 + 2000.0),
+	               FMath::Max(6000.0, static_cast<double>(Recipe.BoxSize.Y) * 0.65 + 2000.0),
+	               FMath::Max(4000.0, static_cast<double>(Recipe.BoxSize.Z) * 0.65 + 2000.0));
+}
+
 void ConfigureEmitterPropertiesAndRenderer(UNiagaraSystem* System, const FEmitterRecipe& Recipe,
                                            UMaterialInterface* Material, bool bSuppressRenderers = false)
 {
@@ -588,14 +625,8 @@ void ConfigureEmitterPropertiesAndRenderer(UNiagaraSystem* System, const FEmitte
 		Data->bDeterminism = true;
 		Data->RandomSeed = 20260101;
 		Data->CalculateBoundsMode = ENiagaraEmitterCalculateBoundMode::Fixed;
-		const bool bIsSJBatch = Recipe.EmitterName.ToString().StartsWith(TEXT("SJ_"));
-		const double HalfX =
-		    bIsSJBatch ? 9500.0 : FMath::Max(6000.0, static_cast<double>(Recipe.BoxSize.X) * 0.65 + 2000.0);
-		const double HalfY =
-		    bIsSJBatch ? 9500.0 : FMath::Max(6000.0, static_cast<double>(Recipe.BoxSize.Y) * 0.65 + 2000.0);
-		const double HalfZ =
-		    bIsSJBatch ? 2500.0 : FMath::Max(4000.0, static_cast<double>(Recipe.BoxSize.Z) * 0.65 + 2000.0);
-		Data->FixedBounds = FBox(FVector(-HalfX, -HalfY, -HalfZ), FVector(HalfX, HalfY, HalfZ));
+		const FVector HalfExtent = ResolveFixedBoundsHalfExtent(Recipe);
+		Data->FixedBounds = FBox(-HalfExtent, HalfExtent);
 		// GPUComputeSim uses ManualEstimate so GetNumParticles() fence latency or dt spikes never trip
 		// FixedCount's MaxInstanceCount clamp ("has exceeded the maximum particle count"), while still
 		// pre-allocating PreAllocationCount slots upfront.
@@ -1231,45 +1262,52 @@ constexpr TCHAR ShelterGridKillHlslTemplate[] =
          "float MinY = min(Pos0.y, Pos1.y) - HalfExt, MaxY = max(Pos0.y, Pos1.y) + HalfExt;\n"
          "float MinZ = min(Pos0.z, Pos1.z) - HalfExt, MaxZ = max(Pos0.z, Pos1.z) + HalfExt;\n"
          "bool bActive = (__ALIVE__) && (NumCells >= 4609) && (NumBoxes2 >= 2) && (NumIndices > 0)\n"
-         "    && (MaxX >= -26400.0) && (MinX <= 24800.0) && (MaxY >= -28800.0) && (MinY <= 28800.0);\n"
+         "    && (MinZ <= 5200.0) && (MaxX >= -26400.0) && (MinX <= 24800.0)\n"
+         "    && (MaxY >= -28800.0) && (MinY <= 28800.0);\n"
+         "[branch]\n"
          "if (bActive)\n"
          "{\n"
          "    int C0 = min(max((int)floor((MinX + 26400.0) / 800.0), 0), 63);\n"
          "    int C1 = min(max((int)floor((MaxX + 26400.0) / 800.0), 0), 63);\n"
          "    int R0 = min(max((int)floor((MinY + 28800.0) / 800.0), 0), 71);\n"
          "    int R1 = min(max((int)floor((MaxY + 28800.0) / 800.0), 0), 71);\n"
+         "    int NumR = (R1 != R0) ? 2 : 1;\n"
+         "    int NumC = (C1 != C0) ? 2 : 1;\n"
          "    [loop]\n"
-         "    for (int Corner = 0; Corner < 4; ++Corner)\n"
+         "    for (int ri = 0; ri < NumR && !bSheltered; ++ri)\n"
          "    {\n"
-         "        if (bSheltered) { break; }\n"
-         "        if ((Corner == 1 && C1 == C0) || (Corner == 2 && R1 == R0) ||\n"
-         "            (Corner == 3 && (C1 == C0 || R1 == R0))) { continue; }\n"
-         "        int C = (Corner == 1 || Corner == 3) ? C1 : C0;\n"
-         "        int R = (Corner >= 2) ? R1 : R0;\n"
-         "        int StartIdx, EndIdx;\n"
-         "        ShelterCells.Get(R * 64 + C, StartIdx);\n"
-         "        ShelterCells.Get(R * 64 + C + 1, EndIdx);\n"
-         "        int Count = min(max(EndIdx - StartIdx, 0), 32);\n"
+         "        int R = (ri == 0) ? R0 : R1;\n"
          "        [loop]\n"
-         "        for (int Slot = 0; Slot < 32; ++Slot)\n"
+         "        for (int ci = 0; ci < NumC && !bSheltered; ++ci)\n"
          "        {\n"
-         "            if (Slot >= Count || bSheltered) { break; }\n"
-         "            int FlatIdx = StartIdx + Slot;\n"
-         "            if (FlatIdx < 0 || FlatIdx >= NumIndices) { continue; }\n"
-         "            int BoxIdx;\n"
-         "            ShelterIndices.Get(FlatIdx, BoxIdx);\n"
-         "            int PairBase = BoxIdx * 2;\n"
-         "            if (PairBase >= 0 && PairBase + 1 < NumBoxes2)\n"
+         "            int C = (ci == 0) ? C0 : C1;\n"
+         "            int StartIdx, EndIdx;\n"
+         "            ShelterCells.Get(R * 64 + C, StartIdx);\n"
+         "            ShelterCells.Get(R * 64 + C + 1, EndIdx);\n"
+         "            int Count = min(max(EndIdx - StartIdx, 0), 32);\n"
+         "            [loop]\n"
+         "            for (int Slot = 0; Slot < Count; ++Slot)\n"
          "            {\n"
-         "                float4 XYBounds, ZBounds;\n"
-         "                ShelterRoofBoxes.Get(PairBase, XYBounds);\n"
-         "                ShelterRoofBoxes.Get(PairBase + 1, ZBounds);\n"
-         "                if ((MaxX >= XYBounds.x) && (MinX <= XYBounds.z) &&\n"
-         "                    (MaxY >= XYBounds.y) && (MinY <= XYBounds.w) &&\n"
-         "                    (MaxZ >= ZBounds.x) && (MinZ <= ZBounds.y))\n"
+         "                int FlatIdx = StartIdx + Slot;\n"
+         "                if (FlatIdx < 0 || FlatIdx >= NumIndices) { continue; }\n"
+         "                int BoxIdx;\n"
+         "                ShelterIndices.Get(FlatIdx, BoxIdx);\n"
+         "                int PairBase = BoxIdx * 2;\n"
+         "                if (PairBase >= 0 && PairBase + 1 < NumBoxes2)\n"
          "                {\n"
-         "                    bSheltered = true;\n"
-         "                    break;\n"
+         "                    float4 XYBounds;\n"
+         "                    ShelterRoofBoxes.Get(PairBase, XYBounds);\n"
+         "                    if ((MaxX >= XYBounds.x) && (MinX <= XYBounds.z) &&\n"
+         "                        (MaxY >= XYBounds.y) && (MinY <= XYBounds.w))\n"
+         "                    {\n"
+         "                        float4 ZBounds;\n"
+         "                        ShelterRoofBoxes.Get(PairBase + 1, ZBounds);\n"
+         "                        if ((MaxZ >= ZBounds.x) && (MinZ <= ZBounds.y))\n"
+         "                        {\n"
+         "                            bSheltered = true;\n"
+         "                            break;\n"
+         "                        }\n"
+         "                    }\n"
          "                }\n"
          "            }\n"
          "        }\n"

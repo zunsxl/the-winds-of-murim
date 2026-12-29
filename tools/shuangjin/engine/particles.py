@@ -57,6 +57,9 @@ edit = ue.MaterialEditingLibrary
 # axis in the pixel shader so the thin cross-section survives at 1080p.
 # Keep the incoming alpha (including the roof clip) and lit material intact.
 RAIN_NODE = "Shuangjin rain glint"
+# Static switch keeps EAVE_NODE (4x 4K R16F shelter fetches) and SceneDepth completely dead-code-eliminated
+# from non-rain sprites (32m ValleyMist billboards, Snow, SunlitMotes, Fireflies).
+RAIN_SWITCH_PARAM = "EnableRainGlint"
 # 1 just outside the edge of a roof and up to 6 m below it, read from the same baked heights as the clip.
 EAVE_NODE = "Shuangjin eave line"
 EAVE_CODE = """
@@ -132,12 +135,26 @@ def check_rain_sources(master, nodes, sources, coverage, radiance):
         raise RuntimeError("Broken rain source inputs")
 
 
-def check_rain_outputs(master, field, installed):
-    """One glint node drives both material properties through its two typed outputs."""
+def rain_switches(nodes):
+    return [n for n in nodes if isinstance(n, ue.MaterialExpressionStaticSwitchParameter)
+            and str(n.get_editor_property("parameter_name")) == RAIN_SWITCH_PARAM]
+
+
+def check_rain_outputs(master, field, installed, nodes):
+    """One glint node feeds a pair of EnableRainGlint static switches driving opacity and emissive."""
     opacity, emission = ue.MaterialProperty.MP_OPACITY, ue.MaterialProperty.MP_EMISSIVE_COLOR
-    if (installed != [field] or edit.get_material_property_input_node(master, emission) != field
-            or edit.get_material_property_input_node_output_name(master, emission) != "DropLight"
-            or edit.get_material_property_input_node_output_name(master, opacity) not in ("", "return")):
+    op_node = edit.get_material_property_input_node(master, opacity)
+    em_node = edit.get_material_property_input_node(master, emission)
+    switches = rain_switches(nodes)
+    if (installed != [field] or len(switches) != 2 or op_node == em_node
+            or op_node not in switches or em_node not in switches
+            or op_node.get_editor_property("default_value") is not False
+            or em_node.get_editor_property("default_value") is not False):
+        raise RuntimeError("Duplicated or disconnected rain glint")
+    field_inputs = list(edit.get_inputs_for_material_expression(master, field))
+    op_inputs = list(edit.get_inputs_for_material_expression(master, op_node))
+    em_inputs = list(edit.get_inputs_for_material_expression(master, em_node))
+    if (len(field_inputs) < 2 or op_inputs != [field, field_inputs[0]] or em_inputs != [field, field_inputs[1]]):
         raise RuntimeError("Duplicated or disconnected rain glint")
     extra = field.get_editor_property("additional_outputs")
     if (field.get_editor_property("output_type") != ue.CustomMaterialOutputType.CMOT_FLOAT1
@@ -215,8 +232,24 @@ def connect_rain(master, alpha, light, pin=""):
         raise RuntimeError("Cannot connect rain outputs")
 
 
+def install_rain_switches(master, field, alpha, light, alpha_pin="", light_pin=""):
+    """Gate the rain glint behind EnableRainGlint so non-rain sprites compile out Eave and SceneDepth."""
+    sw_alpha = edit.create_material_expression(master, ue.MaterialExpressionStaticSwitchParameter, 1380, 140)
+    sw_light = edit.create_material_expression(master, ue.MaterialExpressionStaticSwitchParameter, 1380, 320)
+    if not sw_alpha or not sw_light:
+        raise RuntimeError("Cannot create rain glint static switches")
+    props(sw_alpha, parameter_name=RAIN_SWITCH_PARAM, default_value=False)
+    props(sw_light, parameter_name=RAIN_SWITCH_PARAM, default_value=False)
+    if not (edit.connect_material_expressions(field, "", sw_alpha, "True")
+            and edit.connect_material_expressions(alpha, alpha_pin, sw_alpha, "False")
+            and edit.connect_material_expressions(field, "DropLight", sw_light, "True")
+            and edit.connect_material_expressions(light, light_pin, sw_light, "False")):
+        raise RuntimeError("Cannot connect rain glint static switches")
+    connect_rain(master, sw_alpha, sw_light)
+
+
 def install_rain_glint(master, nodes, alpha, light, sources):
-    """Put the glint node between the existing opacity and emissive inputs and the material."""
+    """Put the glint node and EnableRainGlint static switches between existing inputs and the material."""
     opacity, emission = ue.MaterialProperty.MP_OPACITY, ue.MaterialProperty.MP_EMISSIVE_COLOR
     backdrop = edit.create_material_expression(master, ue.MaterialExpressionSceneDepth, 860, 460)
     if not backdrop:
@@ -240,7 +273,7 @@ def install_rain_glint(master, nodes, alpha, light, sources):
         if not edit.connect_material_expressions(node, labels.get(name, ""), field, name):
             raise RuntimeError(f"Cannot connect rain input {name}")
     install_eave_line(master, nodes, field)
-    connect_rain(master, field, field, "DropLight")
+    install_rain_switches(master, field, alpha, light, labels["SourceAlpha"], labels["SourceLight"])
 
 
 def rain_glint(master, nodes, *, verify=False):
@@ -259,21 +292,23 @@ def rain_glint(master, nodes, *, verify=False):
     installed = [n for n in nodes if isinstance(n, ue.MaterialExpressionCustom)
                  and n.get_editor_property("description") == RAIN_NODE]
     if installed:
-        check_rain_outputs(master, alpha, installed)
-        # A graph saved before the eave line lacks its last pin.
-        if not verify and pin_names(alpha)[-1:] == ("BackdropZ",) and not eave_nodes(nodes):
-            # A connected node compiles on every edit and reports the pin that is still empty. Take it out of the way first.
-            connect_rain(master, *list(edit.get_inputs_for_material_expression(master, alpha))[:2])
-            install_eave_line(master, nodes, alpha)
-            props(alpha, code=RAIN_CODE)
-            connect_rain(master, alpha, alpha, "DropLight")
+        field = installed[0]
+        # Upgrade a graph saved before the eave line or before the EnableRainGlint static switches.
+        if not verify and alpha == field and light == field and not rain_switches(nodes):
+            src_alpha, src_light = list(edit.get_inputs_for_material_expression(master, field))[:2]
+            if pin_names(field)[-1:] == ("BackdropZ",) and not eave_nodes(nodes):
+                connect_rain(master, src_alpha, src_light)
+                install_eave_line(master, nodes, field)
+            props(field, code=RAIN_CODE)
+            install_rain_switches(master, field, src_alpha, src_light)
             return True
-        check_rain_inputs(master, nodes, alpha, sources)
-        if alpha.get_editor_property("code") == RAIN_CODE:
+        check_rain_outputs(master, field, installed, nodes)
+        check_rain_inputs(master, nodes, field, sources)
+        if field.get_editor_property("code") == RAIN_CODE:
             return False
         if verify:
             raise RuntimeError("Stale rain glint code")
-        props(alpha, code=RAIN_CODE)
+        props(field, code=RAIN_CODE)
         return True
 
     if verify or alpha == light or any(isinstance(n, ue.MaterialExpressionSceneDepth) for n in nodes):
@@ -285,7 +320,7 @@ def rain_glint(master, nodes, *, verify=False):
 
 def built(name, recipe, make):
     """Rebuild a system only when its recipe changes. make() returns (primary material, second material)."""
-    path, digest = f"{FALLBACKS}/NS_City{name}", hashlib.sha256(json.dumps(["r4", recipe]).encode()).hexdigest()[:16]
+    path, digest = f"{FALLBACKS}/NS_City{name}", hashlib.sha256(json.dumps(["r5", recipe]).encode()).hexdigest()[:16]
     if exists(path) and assets.get_metadata_tag(load(path), "SJXSource") == digest:
         return load(path)
     kind, first, second, count = make()
@@ -359,7 +394,7 @@ def splash_material():
     return master
 
 
-def tuned(name, source, values, parent):
+def tuned(name, source, values, parent, switches=None):
     path = f"{FALLBACKS}/MI_City{name}"
     material = load(path) if exists(path) else assets.duplicate_asset(source, path)
     if material is None:
@@ -371,6 +406,10 @@ def tuned(name, source, values, parent):
         edit.set_material_instance_scalar_parameter_value(material, key, value)
         if abs(edit.get_material_instance_scalar_parameter_value(material, key) - value) > 1e-4:
             raise RuntimeError(f"{source} has no parameter {key}")
+    for key, value in (switches or {}).items():
+        edit.set_material_instance_static_switch_parameter_value(material, key, bool(value))
+        if bool(edit.get_material_instance_static_switch_parameter_value(material, key)) != bool(value):
+            raise RuntimeError(f"{path}: failed to set static switch {key}")
     edit.update_material_instance(material)
     save(material)
     return material
@@ -526,11 +565,15 @@ def build_all():
     out = {}
     weather = weather_material()
     for name, (kind, source, values, second, count) in FALLING.items():
-        out[name] = built(name, (FALLING[name], weather.get_path_name()),
-                          lambda: (kind, tuned(name, source, values, weather), None, count))
+        switches = {RAIN_SWITCH_PARAM: name == "RainPrecipitation"}
+        out[name] = built(name, (FALLING[name], weather.get_path_name(), switches),
+                          lambda n=name, k=kind, s=source, v=values, c=count, sw=switches: (
+                              k, tuned(n, s, v, weather, switches=sw), None, c))
     for name, (kind, source, values, count) in AMBIENT.items():
-        out[name] = built(name, (AMBIENT[name], weather.get_path_name()),
-                          lambda: (kind, tuned(name, source, values, weather), None, count))
+        switches = {RAIN_SWITCH_PARAM: False}
+        out[name] = built(name, (AMBIENT[name], weather.get_path_name(), switches),
+                          lambda n=name, k=kind, s=source, v=values, c=count, sw=switches: (
+                              k, tuned(n, s, v, weather, switches=sw), None, c))
     if LEAVES:
         leaf_master = lit_master("LeafSprite", VFX + "T_VFX_BlossomPetal_D", soft=False)
         for name, (kind, texture, tint, count) in LEAVES.items():

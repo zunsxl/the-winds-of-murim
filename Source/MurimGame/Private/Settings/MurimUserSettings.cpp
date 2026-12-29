@@ -104,8 +104,8 @@ namespace
 		}
 
 		// Low, Medium, High, Epic, Cine. UE 5.8 adds a fixed +16 MiB Nanite root-page overhead on top of these
-		// pools; the memory footprint audit trimmed them to keep resident VRAM inside the streamed working set.
-		static constexpr int32 NanitePoolMiBByQuality[5] = {192, 224, 256, 256, 384};
+		// pools; sized to eliminate Nanite page eviction and eave collapse across traversal inside the 8 GB VRAM budget.
+		static constexpr int32 NanitePoolMiBByQuality[5] = {256, 320, 384, 448, 512};
 		SetTypedIntCVar(TEXT("r.Nanite.Streaming.StreamingPoolSize"), NanitePoolMiBByQuality[QualityLevel], bForceApply);
 		SetTypedFloatCVar(TEXT("r.ScreenPercentage"), EffectiveScale, bForceApply);
 		SetTypedFloatCVar(TEXT("r.Tonemapper.Sharpen"), Sharpness, bForceApply);
@@ -345,6 +345,21 @@ void UMurimUserSettings::SanitizeHeroSettings()
 void UMurimUserSettings::LoadFromConfig(const FString& ConfigIniOverride)
 {
 	const FString IniPath = ResolveConfigIniPath(ConfigIniOverride);
+	if (UMurimUserSettings* DefaultSettings = Get())
+	{
+		if (DefaultSettings == this)
+		{
+			if (DeferredSaveIniPath.IsEmpty() || DeferredSaveIniPath == IniPath)
+			{
+				bHasDeferredConfigSave = false;
+				DeferredSaveIniPath.Reset();
+			}
+		}
+		else if (DefaultSettings->bHasDeferredConfigSave && DefaultSettings->DeferredSaveIniPath == IniPath)
+		{
+			DefaultSettings->FlushDeferredConfigSave();
+		}
+	}
 	if (GConfig)
 	{
 		bool bIsExplicitFile = !ConfigIniOverride.IsEmpty();
@@ -376,6 +391,41 @@ void UMurimUserSettings::SaveToConfig(const FString& ConfigIniOverride)
 	{
 		GConfig->Flush(false, IniPath);
 	}
+	if (DeferredSaveIniPath.IsEmpty() || DeferredSaveIniPath == IniPath)
+	{
+		bHasDeferredConfigSave = false;
+		DeferredSaveIniPath.Reset();
+	}
+}
+
+void UMurimUserSettings::MarkDeferredConfigSave(const FString& IniPath)
+{
+	bHasDeferredConfigSave = true;
+	DeferredSaveIniPath = IniPath;
+	static bool bBoundPreExitFlush = false;
+	if (!bBoundPreExitFlush)
+	{
+		bBoundPreExitFlush = true;
+		FCoreDelegates::OnPreExit.AddStatic([]()
+		{
+			if (UMurimUserSettings* Settings = UMurimUserSettings::Get())
+			{
+				Settings->FlushDeferredConfigSave();
+			}
+		});
+	}
+}
+
+void UMurimUserSettings::FlushDeferredConfigSave()
+{
+	if (!bHasDeferredConfigSave)
+	{
+		return;
+	}
+	const FString TargetIni = DeferredSaveIniPath;
+	bHasDeferredConfigSave = false;
+	DeferredSaveIniPath.Reset();
+	SaveToConfig(TargetIni);
 }
 
 namespace
@@ -597,6 +647,7 @@ bool UMurimUserSettings::ValidateAndApplyOnLaunch(
 
 	ApplyGraphicsToEngine(false);
 	ApplyToEngineViewport(bDidFallbackToNativeBorderless && ConfigIniOverride.IsEmpty());
+	GraphicsSettingsChangedDelegate.Broadcast();
 	SettingsChangedDelegate.Broadcast();
 	return !bDidFallbackToNativeBorderless;
 }
@@ -658,6 +709,7 @@ bool UMurimUserSettings::ApplyDisplayAndGraphicsSettings(
 	SaveToConfig(ConfigIniOverride);
 	ApplyGraphicsToEngine(true);
 	ApplyToEngineViewport(ConfigIniOverride.IsEmpty());
+	GraphicsSettingsChangedDelegate.Broadcast();
 	SettingsChangedDelegate.Broadcast();
 	return !bDidFallbackToNativeBorderless;
 }
@@ -731,12 +783,20 @@ FMurimHeroCameraOptions UMurimUserSettings::GetHeroCameraOptions()
 void UMurimUserSettings::RememberHeroShoulder(bool bLeft)
 {
 	UMurimUserSettings* Settings = Get();
-	if (Settings && Settings->bHeroLeftShoulder != bLeft)
+	if (!Settings || Settings->bHeroLeftShoulder == bLeft)
 	{
-		FMurimHeroUserSettings Next = Settings->GetHeroUserSettings();
-		Next.bLeftShoulder = bLeft;
-		Settings->SetHeroUserSettings(Next);
+		return;
 	}
+	Settings->bHeroLeftShoulder = bLeft;
+	const FString IniPath = Settings->ResolveConfigIniPath(FString());
+	if (GConfig)
+	{
+		// Keep in-memory GConfig current without invoking SaveConfig/GConfig->Flush mid-sprint;
+		// deferred flush persists on pause, title return, explicit save, reload, or exit.
+		GConfig->SetBool(TEXT("/Script/MurimGame.MurimUserSettings"), TEXT("bHeroLeftShoulder"), bLeft, IniPath);
+	}
+	Settings->MarkDeferredConfigSave(IniPath);
+	Settings->SettingsChangedDelegate.Broadcast();
 }
 
 bool UMurimUserSettings::HasPendingDisplayChanges(
@@ -1134,6 +1194,14 @@ void UMurimUserSettings::SetPlaytestIniOverrideForTest(const FString& ResolvedIn
 void UMurimUserSettings::ClearPlaytestIniOverrideForTest()
 {
 	FPlaytestIniState& State = GetPlaytestIniState();
+	if (UMurimUserSettings* Settings = Get())
+	{
+		if (Settings->bHasDeferredConfigSave && Settings->DeferredSaveIniPath == State.ResolvedPath)
+		{
+			Settings->bHasDeferredConfigSave = false;
+			Settings->DeferredSaveIniPath.Reset();
+		}
+	}
 	State.bActive = false;
 	State.RelativePath.Reset();
 	if (!State.ResolvedPath.IsEmpty() && GConfig)

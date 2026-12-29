@@ -99,7 +99,7 @@ def split(s):
 
 
 def translate(text, ground, fibre, season=False, fibre_param=False):
-    """The weather lines as Python. The section holds only declarations, assignments and #if blocks."""
+    """The weather lines as Python. Supports declarations, assignments, #if blocks and [branch] if { ... } blocks."""
     text = re.sub(r"//[^\n]*", "", text).replace("(MaterialFloat3x3)Parameters.TangentToWorld", "TTW")
     flags = {"SJ_GROUND": ground, "SJ_FIBRE": fibre, "SJ_FIBRE_PARAM": fibre_param, "SJ_CORE": False, "SJ_SEASON": season}
     keep, body = [], []                                                     # one [active, taken] pair per open #if
@@ -117,19 +117,38 @@ def translate(text, ground, fibre, season=False, fibre_param=False):
             keep.pop()
         elif all(k[0] for k in keep):
             body.append(line)
-    code = []
-    for statement in " ".join(body).split(";"):
-        statement = " ".join(statement.split())
-        declared = re.match(r"float[234]?\s+(?=\w+\s*=)", statement)
-        code += split(statement[declared.end():]) if declared else [statement]
+    # Tokenize braced [branch] if (...) { ... } blocks alongside flat semicolon-terminated statements.
+    src = " ".join(body)
+    code, indent = [], 0
+    for token in re.split(r"(\[branch\]\s*if\s*\([^)]*\)\s*\{|\})", src):
+        tok = token.strip()
+        if not tok:
+            continue
+        m_if = re.match(r"^\[branch\]\s*if\s*\(([^)]*)\)\s*\{$", tok)
+        if m_if:
+            cond = m_if.group(1).replace("||", " or ").replace("&&", " and ")
+            code.append("    " * indent + f"if {cond}:")
+            indent += 1
+        elif tok == "}":
+            indent -= 1
+        else:
+            for statement in tok.split(";"):
+                statement = " ".join(statement.split())
+                if not statement:
+                    continue
+                declared = re.match(r"float[234]?\s+(?=\w+\s*=)", statement)
+                parts = split(statement[declared.end():]) if declared else [statement]
+                for part in parts:
+                    code.append("    " * indent + part)
     return ast.parse("\n".join(filter(None, code))).body
 
 
 OPS = {ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul, ast.Div: operator.truediv, ast.USub: operator.neg}
+CMPS = {ast.Gt: operator.gt, ast.GtE: operator.ge, ast.Lt: operator.lt, ast.LtE: operator.le, ast.Eq: operator.eq, ast.NotEq: operator.ne}
 
 
 def value(node, names):
-    """Work out one expression. Only the arithmetic, swizzles and calls that the shader lines use are known."""
+    """Work out one expression. Only the arithmetic, comparisons, boolean ops, swizzles and calls that the shader uses."""
     if isinstance(node, ast.Constant):
         return node.value
     if isinstance(node, ast.Name):
@@ -140,14 +159,30 @@ def value(node, names):
         return OPS[type(node.op)](value(node.operand, names))
     if isinstance(node, ast.BinOp):
         return OPS[type(node.op)](value(node.left, names), value(node.right, names))
+    if isinstance(node, ast.Compare):
+        left = value(node.left, names)
+        for op, comp in zip(node.ops, node.comparators):
+            right = value(comp, names)
+            if not CMPS[type(op)](left, right):
+                return False
+            left = right
+        return True
+    if isinstance(node, ast.BoolOp):
+        return any(value(v, names) for v in node.values) if isinstance(node.op, ast.Or) else all(value(v, names) for v in node.values)
     if isinstance(node, ast.Call) and not node.keywords:
         return names[node.func.id](*(value(a, names) for a in node.args))
     raise ValueError(f"unexpected shader expression: {ast.unparse(node)}")
 
 
 def run(lines, names):
-    """Carry out the translated assignments, one after the other."""
+    """Carry out the translated assignments and conditional blocks, one after the other."""
     for line in lines:
+        if isinstance(line, ast.If):
+            if value(line.test, names):
+                run(line.body, names)
+            elif line.orelse:
+                run(line.orelse, names)
+            continue
         result = value(line.value, names)
         target = line.targets[0] if isinstance(line, ast.Assign) else line.target
         if isinstance(line, ast.AugAssign):
@@ -184,7 +219,7 @@ def shade(slot, albedo, wet=1., expo=1., fill=0., normal=(0, 0, 1), moss=0., rou
              P=Vec([0., 0., 0.]),
              expo=expo, thread=.3, mk=moss, damp=0., laid=0., levelGround=1., dist=800., Wet=wet, Puddle=fill, Rain=0., Phase=0., Wind=0.,
              Porous=p["Porous"], Spec=p["Spec"], Film=p.get("Film", 1), Metal=p.get("Metal", 0), PuddleGain=p["PuddleGain"], DrainDepth=p.get("DrainDepth", .34),
-             Slab=p.get("Slab", 0), laidStone=min(p.get("Slab", 0)*1.2, 1))
+             Slab=p.get("Slab", 0), laidStone=min(p.get("Slab", 0)*1.2, 1), pool=0., rim=0.)
     if row["master"] not in ("Ground", "Blend"):                            # build_materials.surface() hands these to ground shaders only
         for k in ("R", "Puddle", "Phase", "Wind", "Slab", "Film", "PuddleGain", "DrainDepth"):
             del v[k]

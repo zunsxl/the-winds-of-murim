@@ -71,6 +71,11 @@ public:
 	{
 		return VisualOffsetCm;
 	}
+	/** Clear corridor distance already verified ahead of the hero this frame along her facing, or 0 if unknown. */
+	double GetOpenAheadCm() const
+	{
+		return OpenAheadCm;
+	}
 	/** The capsule hovers this far above the floor. */
 	static constexpr double FloorGapCm = 2.15;
 
@@ -111,9 +116,12 @@ private:
 	double EdgeReachCm() const;
 	FVector2D BesidePost(const FVector2D& Direction, const FHitResult& Post) const;
 	bool PassEdge(FVector2D& InOutWay) const;
+	bool PassEdgeWithHit(FVector2D& InOutWay, const FHitResult& Edge) const;
+	bool TryReuseWalkRound(const FVector2D& Direction, const FHitResult& Piece, FVector2D& OutWay) const;
 	bool IsSquareOn(const FVector2D& Direction, const FHitResult& Wall) const;
 	bool IsCorner(const FVector2D& Way, const FHitResult& Wall) const;
-	double WallAheadCm(const FMurimHeroIntent& Steered) const;
+	double WallAheadCm(const FMurimHeroIntent& Steered);
+	void UpdateOpenAhead(const FMurimHeroGround& Ground, const FMurimHeroMotion& Motion);
 	/** The first thing ahead that is too tall to step on. */
 	bool FindWall(const FVector2D& Direction, double ReachCm, FHitResult& OutHit,
 	              const FVector2D& Aside = FVector2D::ZeroVector) const;
@@ -135,11 +143,24 @@ private:
 	bool RestsOnPiece() const;
 	void BeginGlide();
 	void StepGlide(double DeltaSeconds);
+	struct FEdgeRayResult
+	{
+		double AwayRim = UE_BIG_NUMBER;
+		double AwayAny = UE_BIG_NUMBER;
+	};
+	struct FEdgeSampleSet
+	{
+		FVector Dirs[10] = {};
+		FEdgeRayResult Rays[10];
+		int32 Count = 0;
+		int32 NearestIdx = 0;
+		bool bNarrowGap = false;
+	};
 	void StepBackFromEdge(double DeltaSeconds);
 	bool FindWayBack(FVector2D& OutBackCm) const;
-	bool IsHeldBesideMiddle(FHitResult& OutRim) const;
-	double EdgeAwayCm(const FVector& Way, const FHitResult* Rim) const;
-	bool IsOverNarrowGap() const;
+	bool IsHeldBesideMiddle(FHitResult& OutRim, double& OutMiddleZ) const;
+	FEdgeRayResult MeasureEdgeAlong(const FVector& Way, const FHitResult& Rim, double MiddleZ) const;
+	FEdgeSampleSet SampleEdgesAround(const FHitResult& Rim, double MiddleZ) const;
 	bool MoveAtRest(const FVector2D& AsideCm, double PastCm);
 	double SunkCm(double OutCm) const;
 	/** Height of the ground beside the feet, above them. False if there is none within the drop. */
@@ -195,6 +216,28 @@ private:
 		bool bLooked = false;
 	};
 	FStepBack StepBack;
+	/** Per-frame forward wall sweep cache shared between SteerPast, PassEdge, WallAheadCm, and GiveWay. */
+	struct FFrameWallCache
+	{
+		FVector2D Dir = FVector2D::ZeroVector;
+		double ReachCm = 0.0;
+		FHitResult Hit;
+		bool bValid = false;
+		bool bHit = false;
+	};
+	FFrameWallCache FrameWallCache;
+	double OpenAheadCm = 0.0;
+	/** Short-lived steer-around decision cache to avoid repeating 30-80 WalkRound capsule sweeps every frame. */
+	struct FWalkRoundCache
+	{
+		TWeakObjectPtr<const UPrimitiveComponent> PieceComp;
+		FVector2D InputDir = FVector2D::ZeroVector;
+		FVector2D SteeredDir = FVector2D::ZeroVector;
+		FVector AnchorFeetCm = FVector::ZeroVector;
+		double AgeSec = 0.0;
+		bool bValid = false;
+	};
+	FWalkRoundCache WalkRoundCache;
 	FVector LastFloorNormal = FVector::UpVector;
 	mutable TArray<FHitResult> Touched; // Kept, so that looking ahead allocates nothing once it is warm
 };

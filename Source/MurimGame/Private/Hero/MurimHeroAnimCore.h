@@ -15,6 +15,7 @@ struct FMurimHeroFrame
 	FTransform ComponentToWorld;
 	FVector WindCmPerSec2 = FVector::ZeroVector;
 	double Dt = 0.0;
+	double OpenAheadCm = 0.0; // Clear corridor verified ahead by movement, or 0 if unknown
 	bool bSnap = false;
 	bool bHop = false; // Hopping off a piece of furniture
 };

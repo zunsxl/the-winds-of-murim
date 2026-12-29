@@ -20,6 +20,7 @@ struct FMurimHeroWayOn
 	double FacingYawDeg = 0.0;
 	double Rise = 0.0; // How steep the ground is that she goes over
 	double Dt = 0.0;
+	double OpenAheadCm = 0.0; // Clear corridor verified ahead by movement, or 0 if unknown
 };
 
 /**
@@ -65,6 +66,8 @@ private:
 	// Of this step
 	const IMurimHeroFloor* Ground = nullptr;
 	double Dt = 0.0;
+	double OpenAheadCm = 0.0;
+	double Rise = 0.0;
 	FVector Root = FVector::ZeroVector;
 	FVector Ahead = FVector::ForwardVector;
 	FVector Along = FVector::ForwardVector; // The same, but over the ground

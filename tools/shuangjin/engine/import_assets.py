@@ -42,6 +42,10 @@ HULL_FALLBACK_LANDMARK_WALKABLE = 24000  # walkable indoor and shell stair fligh
 HULL_FALLBACK_DEFAULT = 2000
 BATCH_MESHES, BATCH_TRIANGLES = 48, 3_000_000
 LEAFY = ("Leaf_", "Grass_", "Reed")
+FOLIAGE_LOD_REVISION = 2  # 4-LOD non-Nanite foliage curve (100/45/20/8% @ 1.0/0.45/0.22/0.10)
+SDF_SKIP_PLANT_PREFIXES = ("SM_Forest_", "SM_Garden_")
+SDF_SMALL_CLUTTER_GROUPS = frozenset({"Trade", "Furniture"})
+SDF_SMALL_CLUTTER_MAX_M = 1.2
 HALF_UV_GROUPS = frozenset({"Furniture", "Trade", "Street", "Plants", "Doors", "Boats"})
 # Flat door leaves and vertical retaining/compound walls rely on authored hulls and never need complex TriMesh data.
 SIMPLE_ONLY_GROUPS = frozenset({"Doors", "Walls"})
@@ -95,19 +99,30 @@ def nanite(row):
     )
 
 
+def is_foliage(row):
+    """True for cut-out foliage meshes (Vista FarTrees use opaque M_SJ_FarLeaf without PreserveArea)."""
+    return row["group"] != "Vista" and any(s.startswith(LEAFY) for s in row["slots"])
+
+
 def distance_field_scale(row):
     """Voxel density against the default of one per 5 cm. A scale of 1 or less caps an axis at 128 voxels.
 
     A 15 m house then resolves about 11 cm, enough for a 20 cm wall. Bridges and long retaining walls take 1.01
     so their large spans keep the 256-voxel cap for Lumen/DFAO indirect-lighting accuracy. Meshes excluded from
-    distance-field indirect lighting (Vista, small plants <= 3 m, small wares <= 0.7 m) skip SDF generation. So does
-    grass of any size: a field this coarse makes a solid lump of it, and in rain and snow the lump and the soil below
-    turned black.
+    distance-field indirect lighting (Vista, distant hillside forest trees, garden beds, small plants <= 3 m,
+    Trade/Furniture clutter <= 1.2 m, other small wares <= 0.7 m) skip SDF generation to prevent BrickAtlas eviction.
+    So does grass of any size: a field this coarse makes a solid lump of it, and in rain and snow the lump and the
+    soil below turned black.
     """
     size = max(b - a for a, b in zip(row["min"], row["max"]))
+    name = row.get("name", "")
     if row["group"] == "Vista":
         return 0.0
-    if row["group"] == "Plants" and (size <= 3.0 or set(row["slots"]) == {"Grass_Blade"}):
+    if row["group"] == "Plants" and (
+        size <= 3.0 or set(row["slots"]) == {"Grass_Blade"} or name.startswith(SDF_SKIP_PLANT_PREFIXES)
+    ):
+        return 0.0
+    if row["group"] in SDF_SMALL_CLUTTER_GROUPS and size <= SDF_SMALL_CLUTTER_MAX_M:
         return 0.0
     if size <= 0.7:
         return 0.0
@@ -168,10 +183,15 @@ def fallback_share(row):
 def signature(row, source):
     raw = source.read_bytes()
     start = max(raw.find(b"GlobalSettings"), 0)  # The header holds the export time.
-    shape = json.dumps([
+    shape_items = [
         REVISION, nanite(row), row["collision"], row["slots"], distance_field_scale(row),
         full_precision_uvs(row), simple_collision_only(row), fallback_share(row),
-    ])
+    ]
+    if not nanite(row) and is_foliage(row):
+        shape_items.append(["foliage_lods", FOLIAGE_LOD_REVISION])
+    if row["group"] == "Vista" and any(s.startswith(LEAFY) for s in row["slots"]):
+        shape_items.append(["vista_opaque_canopy", 1])
+    shape = json.dumps(shape_items)
     return hashlib.sha256(raw[start:] + shape.encode()).hexdigest()
 
 
@@ -240,6 +260,9 @@ GROUP_MATERIALS = {
     ("Trade", "Water"): "MI_Water_Container",
     ("Furniture", "Water"): "MI_Water_Container",
     ("Street", "Water"): "MI_Water_Container",
+    ("Vista", "Leaf_Broad"): "MI_FarLeaf_Broad",  # Opaque fixed-function Nanite canopy for 300-1350 m horizon trees.
+    ("Vista", "Leaf_Maple"): "MI_FarLeaf_Maple",
+    ("Vista", "Leaf_Pine"): "MI_FarLeaf_Pine",
 }
 
 
@@ -261,7 +284,7 @@ def slot_paths(mesh, row):
 
 
 def setup(mesh, row, bound):
-    out, leafy = ue.MurimMeshSetup(), any(s.startswith(LEAFY) for s in row["slots"])
+    out, leafy = ue.MurimMeshSetup(), is_foliage(row)
     props(out, mesh=mesh, nanite=nanite(row), foliage=leafy, complex_collision=row["collision"] == "complex",
           disable_collision=row["collision"] == "none", simple_collision_only=simple_collision_only(row),
           fallback_share=fallback_share(row), distance_field_scale=distance_field_scale(row),

@@ -53,7 +53,43 @@ private:
 	FVector GetDrawnFeetCm(const AMurimHeroCharacter& Hero) const;
 	void ApplySavedOptions();
 
+	static constexpr int32 MostLooksAFrame = 8;
+
+	/** Bundles one StepCamera frame's motion & look delta to keep helper signatures compact. */
+	struct FFrameStepArgs
+	{
+		FVector From = FVector::ZeroVector;
+		FVector Feet = FVector::ZeroVector;
+		int32 Looks = 1;
+		double TotalXCounts = 0.0;
+		double TotalYCounts = 0.0;
+		FMurimHeroMotion Motion;
+	};
+
+	/** Recorded substep rays for exact expanded-envelope open-air verification across all substeps of a frame. */
+	struct FOpenEnvelope
+	{
+		FVector SweepFrom[MostLooksAFrame] = {};
+		FVector SweepPast[MostLooksAFrame] = {};
+		FVector SideP0[MostLooksAFrame] = {};
+		FVector SideP1[MostLooksAFrame] = {};
+		FVector SideDir[MostLooksAFrame] = {};
+		FVector LaneFeet[MostLooksAFrame] = {};
+		FVector LaneForward[MostLooksAFrame] = {};
+		FVector LaneAside[MostLooksAFrame] = {};
+		FVector LastFollowCm = FVector::ZeroVector;
+		FVector LastLensCm = FVector::ZeroVector;
+		double LastWholeCm = 0.0;
+		int32 Count = 0;
+	};
+
 	void LookOnce(double DeltaSeconds, FMurimHeroCameraInput& Input);
+	void StepSubstepLoop(double DeltaSeconds, const FFrameStepArgs& Args, bool bSwap);
+	bool TryStepOpenEnvelope(double DeltaSeconds, const FFrameStepArgs& Args);
+	bool DryRunOpenSubsteps(double DeltaSeconds, const FFrameStepArgs& Args, FOpenEnvelope& OutEnv);
+	bool VerifyOpenEnvelope(const FOpenEnvelope& Env);
+	bool IsRayClearWithRadius(const FVector& StartCm, const FVector& EndCm, double RadiusCm);
+	bool IsSideCorridorClear(const FVector& MidP0, const FVector& MidP1, const FVector& MidSide, double RadiusCm);
 	bool CanReuseFrameSpace(const FMurimHeroCameraInput& Input) const;
 	FMurimHeroCameraSpace ResolveFrameSpace(const FMurimHeroCameraInput& Input);
 	bool CanReuseFrameSweep(const FMurimHeroCameraPose& Pose, bool bAsksUsual) const;

@@ -154,6 +154,7 @@ void UMurimHeroAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
 	Frame.Dt = DeltaSeconds;
 	Frame.bSnap = bSnapPending;
 	bOnPiece = !bDriven && Hero->GetHeroMovement() && Hero->GetHeroMovement()->IsLeavingPiece();
+	Frame.OpenAheadCm = !bDriven && Hero->GetHeroMovement() ? Hero->GetHeroMovement()->GetOpenAheadCm() : 0.0;
 	Frame.bHop = bOnPiece && !Frame.Motion.bGrounded;
 	bSnapPending = false;
 	GetProxyOnGameThread<FMurimHeroAnimProxy>().Core.Update(

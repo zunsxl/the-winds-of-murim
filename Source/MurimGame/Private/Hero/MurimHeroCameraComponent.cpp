@@ -30,7 +30,6 @@ constexpr float NearClipCm = 8.0f;
 
 // 1/30, 1/60 and 1/120 s all share these moments. A hitch past eight looks takes longer ones
 constexpr double LooksPerSec = 120.0;
-constexpr int32 MostLooksAFrame = 8;
 
 // The picture's corner is 13 cm from the lens at 75 degrees. A lens at rest wants this much room from what is drawn.
 // Walls need no such ball: the 18 cm probe has met both of their shapes
@@ -43,9 +42,18 @@ constexpr double SearchAgainCm = 5.0;
 constexpr double BigFurnitureTallCm = 120.0;
 constexpr double BigFurnitureWideCm = 90.0; // Leaves out the ladder, the training post and the wooden dummy
 constexpr double EyeBandTopCm = 175.0;
-constexpr int32 EyeColumns = 24; // Asked once for each mesh. A coarser grid blurs the gap below
+constexpr int32 EyeCoarseColumns = 6;
+constexpr int32 EyeCoarseRows = 4;
+constexpr int32 EyeRefinedColumns = 12;
+constexpr int32 EyeRefinedRows = 6;
+constexpr int32 EyeColumns = 24; // Safety-net full grid only when two-stage probe lands right on the cutoff
 constexpr int32 EyeRows = 11;
 constexpr double ClosedShare = 0.65; // Closed pieces draw 75% and more of it, open ones 56% and less
+constexpr double CoarseOpenCutoff = 0.45;
+constexpr double CoarseClosedCutoff = 0.85;
+constexpr double RefinedOpenCutoff = 0.58;
+constexpr double RefinedClosedCutoff = 0.72;
+constexpr double MaxEnvelopeMarginCm = 45.0;
 
 constexpr double SideProbeCm = 100.0; // A little past the widest offset
 constexpr double OpenSideCm = 1000.0;
@@ -118,15 +126,8 @@ bool IsSolidToLens(const UPrimitiveComponent* Component)
 	return Component && Component->GetCollisionResponseToChannel(ECC_MurimGhostCamera) == ECR_Block;
 }
 
-/** How much of a piece's broad side is drawn at eye level, 0 to 1. Asked once for a mesh, with a grid of rays both
- * ways. */
-double DrawnShareAtEyeLevel(UStaticMeshComponent& Piece, const FBox& Box)
+double ProbeEyeGrid(UStaticMeshComponent& Piece, const FTransform& Place, const FBox& Box, int32 Columns, int32 Rows)
 {
-	FTransform Place = Piece.GetComponentTransform();
-	if (const UInstancedStaticMeshComponent* Batch = Cast<UInstancedStaticMeshComponent>(&Piece))
-	{
-		Batch->GetInstanceTransform(0, Place, true);
-	}
 	const bool bAlongX = Box.GetSize().X >= Box.GetSize().Y; // The way its broad side runs
 	const double Top = FMath::Min(Box.Max.Z, EyeBandTopCm);
 	const FVector2D Wide = bAlongX ? FVector2D(Box.Min.X, Box.Max.X) : FVector2D(Box.Min.Y, Box.Max.Y);
@@ -134,10 +135,11 @@ double DrawnShareAtEyeLevel(UStaticMeshComponent& Piece, const FBox& Box)
 	    bAlongX ? FVector2D(Box.Min.Y - 5.0, Box.Max.Y + 5.0) : FVector2D(Box.Min.X - 5.0, Box.Max.X + 5.0);
 	FHitResult Hit;
 	int32 Drawn = 0;
-	for (int32 Ray = 0; Ray < EyeColumns * EyeRows; ++Ray)
+	const int32 Total = Columns * Rows;
+	for (int32 Ray = 0; Ray < Total; ++Ray)
 	{
-		const double Across = FMath::Lerp(Wide.X, Wide.Y, (Ray % EyeColumns + 0.5) / EyeColumns);
-		const double Up = FMath::Lerp(BigFurnitureTallCm, Top, (Ray / EyeColumns + 0.5) / EyeRows);
+		const double Across = FMath::Lerp(Wide.X, Wide.Y, (Ray % Columns + 0.5) / Columns);
+		const double Up = FMath::Lerp(BigFurnitureTallCm, Top, (Ray / Columns + 0.5) / Rows);
 		const auto At = [&](double Depth)
 		{ return Place.TransformPosition(bAlongX ? FVector(Across, Depth, Up) : FVector(Depth, Across, Up)); };
 		const FVector Front = At(Deep.X);
@@ -147,7 +149,28 @@ double DrawnShareAtEyeLevel(UStaticMeshComponent& Piece, const FBox& Box)
 		                  Piece.LineTraceComponent(Hit, Back, Front, DrawnOnly());
 		Drawn += bMet ? 1 : 0;
 	}
-	return static_cast<double>(Drawn) / (EyeColumns * EyeRows);
+	return static_cast<double>(Drawn) / Total;
+}
+
+/** How much of a piece's broad side is drawn at eye level, 0 to 1. Two-stage probe resolves clear meshes in 24 rays. */
+double DrawnShareAtEyeLevel(UStaticMeshComponent& Piece, const FBox& Box)
+{
+	FTransform Place = Piece.GetComponentTransform();
+	if (const UInstancedStaticMeshComponent* Batch = Cast<UInstancedStaticMeshComponent>(&Piece))
+	{
+		Batch->GetInstanceTransform(0, Place, true);
+	}
+	const double Coarse = ProbeEyeGrid(Piece, Place, Box, EyeCoarseColumns, EyeCoarseRows);
+	if (Coarse < CoarseOpenCutoff || Coarse > CoarseClosedCutoff)
+	{
+		return Coarse;
+	}
+	const double Refined = ProbeEyeGrid(Piece, Place, Box, EyeRefinedColumns, EyeRefinedRows);
+	if (Refined < RefinedOpenCutoff || Refined > RefinedClosedCutoff)
+	{
+		return Refined;
+	}
+	return ProbeEyeGrid(Piece, Place, Box, EyeColumns, EyeRows);
 }
 
 /**
@@ -320,23 +343,19 @@ void UMurimHeroCameraComponent::StepCamera(double DeltaSeconds)
 	const FVector From = LastFeetCm.Get(Feet);
 	MoveCmPerSec = DeltaSeconds > 0.0 ? (Feet - From) / DeltaSeconds : FVector::ZeroVector;
 	const int32 Looks = FMath::Clamp(FMath::CeilToInt32(DeltaSeconds * LooksPerSec - 1e-3), 1, MostLooksAFrame);
-	FMurimHeroCameraInput Input;
-	Input.Motion = Hero->GetMotion();
-	Input.MouseDeltaXCounts = PendingXCounts / Looks;
-	Input.MouseDeltaYCounts = PendingYCounts / Looks;
+	const double TotalXCounts = PendingXCounts;
+	const double TotalYCounts = PendingYCounts;
 	const bool bSwap = bPendingSwap;
-	const bool bStationary = Feet.Equals(From, 1e-3) && PendingXCounts == 0.0 && PendingYCounts == 0.0 && !bSwap;
+	const bool bStationary = Feet.Equals(From, 1e-3) && TotalXCounts == 0.0 && TotalYCounts == 0.0 && !bSwap;
 	PendingXCounts = PendingYCounts = 0.0;
 	bPendingSwap = false;
 	FrameCache = FFrameCache{};
 	FrameCache.bStationary = bStationary;
 	FrameCache.bIndoors = IsInsideBuilding(Feet + FVector(0.0, 0.0, Model.GetConfig().Explore.FollowHeightCm));
-	for (int32 Look = 1; Look <= Looks; ++Look)
+	const FFrameStepArgs Args{From, Feet, Looks, TotalXCounts, TotalYCounts, Hero->GetMotion()};
+	if (bStationary || bSwap || !TryStepOpenEnvelope(DeltaSeconds, Args))
 	{
-		const FVector At = FMath::Lerp(From, Feet, static_cast<double>(Look) / Looks);
-		Input.FeetCm = FMurimVec3{At.X, At.Y, At.Z};
-		Input.bSwapShoulder = bSwap && Look == Looks;
-		LookOnce(DeltaSeconds / Looks, Input);
+		StepSubstepLoop(DeltaSeconds, Args, bSwap);
 	}
 	LastFeetCm = Feet;
 
@@ -348,6 +367,211 @@ void UMurimHeroCameraComponent::StepCamera(double DeltaSeconds)
 	{
 		UMurimUserSettings::RememberHeroShoulder(Model.GetOptions().bLeftShoulder);
 	}
+}
+
+void UMurimHeroCameraComponent::StepSubstepLoop(double DeltaSeconds, const FFrameStepArgs& Args, bool bSwap)
+{
+	FMurimHeroCameraInput Input;
+	Input.Motion = Args.Motion;
+	Input.MouseDeltaXCounts = Args.TotalXCounts / Args.Looks;
+	Input.MouseDeltaYCounts = Args.TotalYCounts / Args.Looks;
+	for (int32 Look = 1; Look <= Args.Looks; ++Look)
+	{
+		const FVector At = FMath::Lerp(Args.From, Args.Feet, static_cast<double>(Look) / Args.Looks);
+		Input.FeetCm = FMurimVec3{At.X, At.Y, At.Z};
+		Input.bSwapShoulder = bSwap && Look == Args.Looks;
+		LookOnce(DeltaSeconds / Args.Looks, Input);
+	}
+}
+
+bool UMurimHeroCameraComponent::DryRunOpenSubsteps(double DeltaSeconds, const FFrameStepArgs& Args,
+                                                   FOpenEnvelope& OutEnv)
+{
+	const double SubDt = DeltaSeconds / Args.Looks;
+	const double StepX = Args.TotalXCounts / Args.Looks;
+	const double TurnDeg = StepX * Model.GetConfig().MouseDegPerCount * Model.GetOptions().Sensitivity;
+	const bool bLeft = Model.GetOptions().bLeftShoulder;
+	const FMurimHeroCameraFraming& Framing = FrameCache.bIndoors ? Model.GetConfig().Room : Model.GetConfig().Explore;
+	const double FollowHeightCm = Model.GetConfig().Explore.FollowHeightCm;
+
+	FMurimHeroCameraInput Input;
+	Input.Motion = Args.Motion;
+	Input.MouseDeltaXCounts = StepX;
+	Input.MouseDeltaYCounts = Args.TotalYCounts / Args.Looks;
+	Input.Space.bIndoors = FrameCache.bIndoors;
+	Input.Space.SideRoomCm = OpenSideCm;
+	OutEnv.Count = Args.Looks;
+	for (int32 Look = 1; Look <= Args.Looks; ++Look)
+	{
+		const int32 Slot = Look - 1;
+		const FVector At = FMath::Lerp(Args.From, Args.Feet, static_cast<double>(Look) / Args.Looks);
+		const FMurimHeroCameraPose& Last = Model.GetPose();
+		const FRotator View(Last.PitchDeg, Last.YawDeg + TurnDeg, 0.0);
+		const FRotator Level(0.0, View.Yaw, 0.0);
+		const FVector Side = FRotationMatrix(Level).GetUnitAxis(EAxis::Y) * (bLeft ? -1.0 : 1.0);
+		const FVector Chest = At + FVector(0.0, 0.0, FollowHeightCm);
+		const FVector Back = -View.Vector() * Last.WantedDistanceCm;
+		OutEnv.SideP0[Slot] = Chest;
+		OutEnv.SideP1[Slot] = Chest + Back.GetSafeNormal() * (Back.Size() + LookBehindCm);
+		OutEnv.SideDir[Slot] = Side;
+		OutEnv.LaneFeet[Slot] = At;
+		OutEnv.LaneForward[Slot] = Level.Vector();
+		OutEnv.LaneAside[Slot] = Side * Framing.SideOffsetCm;
+
+		Input.FeetCm = FMurimVec3{At.X, At.Y, At.Z};
+		const FMurimHeroCameraPose& Pose = Model.Step(SubDt, Input);
+		if (Model.AsksUsualView())
+		{
+			return false;
+		}
+		const FVector From = ToLensVector(Pose.FollowPointCm);
+		const FVector To = ToLensVector(Pose.WallLensCm);
+		const double WholeCm = FVector::Dist(From, To);
+		Model.CommitResolved(WholeCm + FMurimHeroCameraModel::MostNudgeCm, -1.0);
+		if (Model.GetPose().bPulledIn || FVector::Dist(To, LastPlaceCm) < RestCmPerSec * SubDt)
+		{
+			return false;
+		}
+		LastPlaceCm = To;
+		OutEnv.SweepFrom[Slot] = From;
+		OutEnv.SweepPast[Slot] = To + (To - From).GetSafeNormal() * FMurimHeroCameraModel::MostNudgeCm;
+		OutEnv.LastFollowCm = From;
+		OutEnv.LastLensCm = ToLensVector(Model.GetPose().LensCm);
+		OutEnv.LastWholeCm = WholeCm;
+	}
+	return true;
+}
+
+bool UMurimHeroCameraComponent::IsRayClearWithRadius(const FVector& StartCm, const FVector& EndCm, double RadiusCm)
+{
+	if (FVector::DistSquared(StartCm, EndCm) < UE_KINDA_SMALL_NUMBER)
+	{
+		return false;
+	}
+	const FCollisionShape Probe = FCollisionShape::MakeSphere(static_cast<float>(RadiusCm));
+	for (const bool bDrawn : {false, true})
+	{
+		Hits.Reset();
+		GetWorld()->SweepMultiByObjectType(Hits, StartCm, EndCm, FQuat::Identity, SolidObjects(), Probe,
+		                                   bDrawn ? DrawnOnly() : HullsOnly());
+		for (const FHitResult& Hit : Hits)
+		{
+			if (StopsLens(Hit.GetComponent(), bDrawn))
+			{
+				return false;
+			}
+		}
+	}
+	return true;
+}
+
+bool UMurimHeroCameraComponent::IsSideCorridorClear(const FVector& MidP0, const FVector& MidP1, const FVector& MidSide,
+                                                    double RadiusCm)
+{
+	if (!IsRayClearWithRadius(MidP0, MidP1, RadiusCm))
+	{
+		return false;
+	}
+	const FVector Delta = MidP1 - MidP0;
+	const double Whole = Delta.Size();
+	if (Whole < UE_KINDA_SMALL_NUMBER)
+	{
+		return false;
+	}
+	const FVector Middle = 0.5 * (MidP0 + MidP1);
+	const FQuat Along = FRotationMatrix::MakeFromZ(Delta / Whole).ToQuat();
+	const FCollisionShape Shape =
+	    FCollisionShape::MakeCapsule(static_cast<float>(RadiusCm), static_cast<float>(Whole * 0.5 + RadiusCm));
+	for (const bool bDrawn : {false, true})
+	{
+		Hits.Reset();
+		GetWorld()->SweepMultiByObjectType(Hits, Middle, Middle + MidSide * SideProbeCm, Along, SolidObjects(), Shape,
+		                                   bDrawn ? DrawnOnly() : HullsOnly());
+		for (const FHitResult& Hit : Hits)
+		{
+			if (Hit.Distance < SideProbeCm && StopsLens(Hit.GetComponent(), bDrawn))
+			{
+				return false;
+			}
+		}
+	}
+	return true;
+}
+
+bool UMurimHeroCameraComponent::VerifyOpenEnvelope(const FOpenEnvelope& Env)
+{
+	const int32 Last = Env.Count - 1;
+	const FVector MidFrom = 0.5 * (Env.SweepFrom[0] + Env.SweepFrom[Last]);
+	const FVector MidPast = 0.5 * (Env.SweepPast[0] + Env.SweepPast[Last]);
+	const FVector MidP0 = 0.5 * (Env.SideP0[0] + Env.SideP0[Last]);
+	const FVector MidP1 = 0.5 * (Env.SideP1[0] + Env.SideP1[Last]);
+	const FVector MidSide = (Env.SideDir[0] + Env.SideDir[Last]).GetSafeNormal();
+	if (MidSide.IsNearlyZero())
+	{
+		return false;
+	}
+	double MaxSweepDev = 0.0;
+	double MaxSideDev = 0.0;
+	for (int32 i = 0; i <= Last; ++i)
+	{
+		MaxSweepDev =
+		    FMath::Max3(MaxSweepDev, FVector::Dist(Env.SweepFrom[i], MidFrom), FVector::Dist(Env.SweepPast[i], MidPast));
+		MaxSideDev = FMath::Max3(MaxSideDev, FVector::Dist(Env.SideP0[i], MidP0), FVector::Dist(Env.SideP1[i], MidP1));
+		MaxSideDev = FMath::Max3(MaxSideDev,
+		                         FVector::Dist(Env.SideP0[i] + Env.SideDir[i] * SideProbeCm,
+		                                       MidP0 + MidSide * SideProbeCm),
+		                         FVector::Dist(Env.SideP1[i] + Env.SideDir[i] * SideProbeCm,
+		                                       MidP1 + MidSide * SideProbeCm));
+	}
+	if (MaxSweepDev > MaxEnvelopeMarginCm || MaxSideDev > MaxEnvelopeMarginCm)
+	{
+		return false;
+	}
+	const double ProbeRadius = Model.GetConfig().ProbeRadiusCm;
+	if (!IsRayClearWithRadius(MidFrom, MidPast, ProbeRadius + MaxSweepDev + 1.0) ||
+	    !IsSideCorridorClear(MidP0, MidP1, MidSide, ProbeRadius + MaxSideDev + 1.0))
+	{
+		return false;
+	}
+	for (int32 i = 0; i <= Last; ++i)
+	{
+		if (LookDownLaneCached(Env.LaneFeet[i], Env.LaneForward[i], Env.LaneAside[i]))
+		{
+			return false;
+		}
+	}
+	return true;
+}
+
+bool UMurimHeroCameraComponent::TryStepOpenEnvelope(double DeltaSeconds, const FFrameStepArgs& Args)
+{
+	if (Args.Looks <= 1 || Model.GetPose().bPulledIn || Model.AsksUsualView() || RestNudgeCm != 0.0 ||
+	    !Args.Motion.bGrounded || Args.Motion.bStairs)
+	{
+		return false;
+	}
+	const FMurimHeroCameraModel SavedModel = Model;
+	const FVector SavedLastPlace = LastPlaceCm;
+	FOpenEnvelope Env;
+	if (DryRunOpenSubsteps(DeltaSeconds, Args, Env) && VerifyOpenEnvelope(Env))
+	{
+		RestNudgeCm = 0.0;
+		SearchedAtCm.Reset();
+#if !UE_BUILD_SHIPPING
+		NoteStopper(nullptr);
+		LensCheck.FeetCm = Args.Feet;
+		LensCheck.FollowCm = Env.LastFollowCm;
+		LensCheck.LensCm = Env.LastLensCm;
+		LensCheck.WholeCm = Env.LastWholeCm;
+		LensCheck.SweptCm = Env.LastWholeCm + FMurimHeroCameraModel::MostNudgeCm;
+		LensCheck.ReachCm = Env.LastWholeCm;
+		LensCheck.Frame = GFrameCounter;
+#endif
+		return true;
+	}
+	Model = SavedModel;
+	LastPlaceCm = SavedLastPlace;
+	return false;
 }
 
 bool UMurimHeroCameraComponent::CanReuseFrameSpace(const FMurimHeroCameraInput& Input) const

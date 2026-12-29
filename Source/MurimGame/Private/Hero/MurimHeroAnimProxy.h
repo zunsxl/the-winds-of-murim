@@ -25,11 +25,44 @@ public:
 	virtual double ClearLength(const FVector& FromCm, const FVector& ToCm, double RadiusCm) const override;
 
 private:
+	static constexpr int32 CacheSize = 64;
+	static constexpr int32 CacheMask = CacheSize - 1;
+	static constexpr int32 CacheProbeSteps = 4;
+
+	struct FFloorQuerySpan
+	{
+		FVector AtCm = FVector::ZeroVector;
+		double TopZ = 0.0;
+		double BotZ = 0.0;
+	};
+
+	struct FFloorHitResult
+	{
+		FVector OutCm = FVector::ZeroVector;
+		FVector OutNormal = FVector::UpVector;
+		bool bHit = false;
+	};
+
+	struct FFloorCacheEntry
+	{
+		int32 CellX = 0;
+		int32 CellY = 0;
+		double TopZ = 0.0;
+		double BotZ = 0.0;
+		FVector OutCm = FVector::ZeroVector;
+		FVector OutNormal = FVector::UpVector;
+		bool bHit = false;
+	};
+
+	bool LookupCachedTop(const FFloorQuerySpan& Span, FFloorHitResult& OutResult) const;
+	void StoreCachedTop(const FFloorQuerySpan& Span, const FFloorHitResult& Result) const;
 	bool Trace(const FVector& From, const FVector& To, FHitResult& OutHit) const;
 
 	const UWorld* World;
 	const AActor* Hero;
 	bool bOnPiece;
+	mutable uint8 CacheOccupied[CacheSize] = {};
+	mutable FFloorCacheEntry CacheEntries[CacheSize];
 };
 
 /** Carries one frame from the game thread to the worker and back. All hero pose state lives here. */

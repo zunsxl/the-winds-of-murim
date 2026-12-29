@@ -92,6 +92,7 @@
 #include "DistanceFieldAtlas.h"
 #include "MeshCardBuild.h"
 #include "StaticMeshCompiler.h"
+#include "TextureCompiler.h"
 #endif
 #if PLATFORM_WINDOWS
 #include "Windows/MinimalWindowsApi.h"
@@ -2227,34 +2228,56 @@ void UMurimPlaytestHookSubsystem::AdvanceScript(float DeltaTime)
 	ExecuteCurrentStep();
 }
 
+namespace
+{
+#if WITH_EDITOR
+bool IsCrossingsGameWorld(const UWorld* World)
+{
+	return World && World->IsGameWorld() &&
+	       UWorld::RemovePIEPrefix(World->GetMapName()) == FPaths::GetBaseFilename(MurimAssetPaths::CrossingsMap);
+}
+#endif
+
+bool CollectEditorRenderWaitCounts(const UWorld* World, int32& OutMeshes, int32& OutTextures, int32& OutFields,
+                                   int32& OutCards)
+{
+	OutMeshes = OutTextures = OutFields = OutCards = 0;
+#if WITH_EDITOR
+	OutTextures = FTextureCompilingManager::Get().GetNumRemainingTextures();
+	const bool bCity = IsCrossingsGameWorld(World);
+	if (bCity)
+	{
+		OutMeshes = FStaticMeshCompilingManager::Get().GetNumRemainingMeshes();
+		OutFields = GDistanceFieldAsyncQueue ? GDistanceFieldAsyncQueue->GetNumOutstandingTasks() : 0;
+		OutCards = GCardRepresentationAsyncQueue ? GCardRepresentationAsyncQueue->GetNumOutstandingTasks() : 0;
+	}
+	return bCity;
+#else
+	(void)World;
+	return false;
+#endif
+}
+} // namespace
+
 bool UMurimPlaytestHookSubsystem::WaitForRenderAssets()
 {
-	// A loaded roof can cast direct shadows before its distance field blocks the sky.
-	// Wait through the editor builds, including cards queued as each mesh finishes.
+	// A loaded roof can cast direct shadows before its distance field blocks the sky, and rebuilt
+	// textures stay black/alpha=0 until FTextureCompilingManager finishes. Wait through all editor builds.
 	constexpr int32 PollFrames = 15;
 	constexpr int32 MaxPolls = 400;
 	constexpr int32 FramesAfterReady = 45;
 	const bool bShaders = GShaderCompilingManager && GShaderCompilingManager->IsCompiling();
 	const uint32 Pipelines = PipelineStateCache::NumActivePrecacheRequests();
-	int32 Meshes = 0, Fields = 0, Cards = 0;
-#if WITH_EDITOR
-	const UWorld* const World = GetWorld();
-	const bool bCity = World && World->IsGameWorld() &&
-	                   UWorld::RemovePIEPrefix(World->GetMapName()) == FPaths::GetBaseFilename(MurimAssetPaths::CrossingsMap);
-	if (bCity)
-	{
-		Meshes = FStaticMeshCompilingManager::Get().GetNumRemainingMeshes();
-		Fields = GDistanceFieldAsyncQueue ? GDistanceFieldAsyncQueue->GetNumOutstandingTasks() : 0;
-		Cards = GCardRepresentationAsyncQueue ? GCardRepresentationAsyncQueue->GetNumOutstandingTasks() : 0;
-	}
-#endif
-	const bool bCompiling = bShaders || Pipelines > 0 || Meshes > 0 || Fields > 0 || Cards > 0;
+	int32 Meshes = 0, Textures = 0, Fields = 0, Cards = 0;
+	const bool bCity = CollectEditorRenderWaitCounts(GetWorld(), Meshes, Textures, Fields, Cards);
+	const bool bCompiling = bShaders || Pipelines > 0 || Meshes > 0 || Textures > 0 || Fields > 0 || Cards > 0;
 	if (bCompiling && RenderWaitPolls < MaxPolls)
 	{
 		if (RenderWaitPolls % 40 == 0)
 		{
-			UE_LOG(LogMurimGame, Log, TEXT("Waiting for render data: shaders %d, pipelines %u, meshes %d, fields %d, cards %d"),
-			       bShaders, Pipelines, Meshes, Fields, Cards);
+			UE_LOG(LogMurimGame, Log,
+			       TEXT("Waiting for render data: shaders %d, pipelines %u, meshes %d, textures %d, fields %d, cards %d"),
+			       bShaders, Pipelines, Meshes, Textures, Fields, Cards);
 		}
 		++RenderWaitPolls;
 		RemainingWaitFrames = PollFrames;
@@ -2263,8 +2286,8 @@ bool UMurimPlaytestHookSubsystem::WaitForRenderAssets()
 	if (bCompiling)
 	{
 		const FString Pending = FString::Printf(
-		    TEXT("At the wait limit: shaders %d, pipelines %u, meshes %d, fields %d, cards %d"), bShaders, Pipelines,
-		    Meshes, Fields, Cards);
+		    TEXT("At the wait limit: shaders %d, pipelines %u, meshes %d, textures %d, fields %d, cards %d"), bShaders,
+		    Pipelines, Meshes, Textures, Fields, Cards);
 		RecordAssertionResult(TEXT("wait_ready"), false, Pending);
 	}
 	const bool bWaited = RenderWaitPolls > 0;
@@ -2275,12 +2298,11 @@ bool UMurimPlaytestHookSubsystem::WaitForRenderAssets()
 		RemainingWaitFrames = FramesAfterReady;
 		return true;
 	}
-#if WITH_EDITOR
 	if (bCity && !bCompiling)
 	{
-		UE_LOG(LogMurimGame, Log, TEXT("Crossings ready: shaders 0, pipelines 0, meshes 0, fields 0, cards 0"));
+		UE_LOG(LogMurimGame, Log,
+		       TEXT("Crossings ready: shaders 0, pipelines 0, meshes 0, textures 0, fields 0, cards 0"));
 	}
-#endif
 	return false;
 }
 

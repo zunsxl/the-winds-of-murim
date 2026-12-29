@@ -196,6 +196,90 @@ class AssembleWave2Tests(unittest.TestCase):
                 raise RuntimeError("boom")
         self.assertEqual(self.ue.MurimCityAssemblyLibrary.set_current_level_to_persistent.call_count, 5)
 
+    def test_groundcover_cull_caps_fade_shadows_wpo_and_vfx_bounds(self):
+        mod = self.mod
+        # Groundcover cull caps include Turf (5000), Mid (4500), Short (3500) with smooth 800 cm fade-out.
+        for mesh, authored, expected in (
+            ("SM_Grass_Turf_A", 5500, 5000),
+            ("SM_Grass_Mid_B", 7000, 4500),
+            ("SM_Grass_Short_A", 7000, 3500),
+            ("SM_Grass_Patch_B", 11000, 7500),
+        ):
+            self.assertEqual(mod.mesh_cull_cm({"group": "Plants", "mesh": mesh, "cull": authored}), expected)
+            self.assertEqual(mod.start_cull_cm(mesh, expected), expected - 800)
+        self.assertEqual(mod.start_cull_cm("SM_House_01", 9000), 0)
+
+        # Tiny groundcover and distant hillside SM_Forest_* (> 60 m outside city footprint) drop shadows;
+        # near SM_Forest_* and hero SM_Tree_* keep shadows.
+        for mesh in ("SM_Grass_Tall_B", "SM_Fern_C", "SM_Reed_A", "SM_Rush_B"):
+            self.assertFalse(mod.batch_casts_shadow({"group": "Plants", "mesh": mesh, "at": [0, 0, 0], "shadow": True}))
+        self.assertTrue(mod.batch_casts_shadow({"group": "Trade", "mesh": "SM_Reed_Bundle", "at": [0, 0, 0], "shadow": True}))
+        self.assertTrue(mod.batch_casts_shadow({"group": "Plants", "mesh": "SM_Forest_A", "at": [21000, 0, 500], "shadow": True}))
+        self.assertFalse(mod.batch_casts_shadow({"group": "Plants", "mesh": "SM_Forest_A", "at": [28000, 0, 1500], "shadow": True}))
+        self.assertTrue(mod.batch_casts_shadow({"group": "Plants", "mesh": "SM_Tree_Camphor_A", "at": [28000, 0, 500], "shadow": True}))
+
+        # Tightened WPO distances: grass 2200, shrubs 3000, forest 4500, hero trees 6500, flat ivy 0.
+        tall_leaf = {"slots": ["Bark", "Leaf_Broad"], "min": [0, 0, 0], "max": [4, 4, 10]}
+        tall_shrub = {"slots": ["Bark", "Leaf_Broad"], "min": [0, 0, 0], "max": [3, 3, 3.1]}
+        grass = {"slots": ["Grass_Blade"], "min": [0, 0, 0], "max": [2, 2, 0.7]}
+        self.assertEqual(mod.wind_distance(grass, group="Plants", name="SM_Grass_Patch_B"), 2200)
+        self.assertEqual(mod.wind_distance(tall_shrub, group="Plants", name="SM_Shrub_D"), 3000)
+        self.assertEqual(mod.wind_distance(tall_leaf, group="Plants", name="SM_Forest_A"), 4500)
+        self.assertEqual(mod.wind_distance(tall_leaf, group="Plants", name="SM_Tree_Camphor_A"), 6500)
+        self.assertEqual(mod.wind_distance(tall_leaf, group="Plants", name="SM_Ivy_D1_01"), 0)
+
+        # Tight per-batch FixedBounds set on SJ_* local VFX components.
+        actor_sub = MagicMock()
+        vfx_actor = MagicMock()
+        actor_sub.spawn_actor_from_class.return_value = vfx_actor
+        self.ue.get_editor_subsystem.return_value = actor_sub
+        self.ue.Vector.side_effect = lambda x, y, z: (x, y, z)
+        self.ue.Box.side_effect = lambda lo, hi: (lo, hi)
+        mod._spawn_effect_batch("Incense", (0, 0), 0, [{"kind": "Incense", "at": [100, 200, 300], "extent": [10, 10, 10]}], {})
+        vfx_actor.niagara_component.set_system_fixed_bounds.assert_called_once_with(
+            ((-160.0, -160.0, -260.0), (160.0, 160.0, 260.0)))
+
+    def test_point_light_gi_reflection_draw_distance_and_volumetric_rules(self):
+        mod = self.mod
+        spawned = []
+
+        def make_actor(*args, **kwargs):
+            actor = MagicMock()
+            spawned.append(actor)
+            return actor
+
+        actor_sub = MagicMock()
+        actor_sub.spawn_actor_from_class.side_effect = make_actor
+        self.ue.get_editor_subsystem.return_value = actor_sub
+        captured = []
+        self.util.props.side_effect = lambda obj, **kw: captured.append(kw)
+
+        cases = [
+            ({"kind": "Hearth", "owner": "D1-01", "at": [0, 0, 100], "radius": 340, "kelvin": 2650, "lumens": 200}, False, False),
+            ({"kind": "Fill", "owner": "D1-01", "at": [0, 0, 100], "radius": 600, "kelvin": 3200, "lumens": 180}, True, False),
+            ({"kind": "Room", "owner": "D1-01", "at": [0, 0, 100], "radius": 600, "kelvin": 2900, "lumens": 230}, False, False),
+            ({"kind": "Room", "owner": "D4-02", "at": [8940, -980, 1300], "radius": 640, "kelvin": 2850, "lumens": 260}, False, True),
+            ({"kind": "Threshold", "owner": "D1-01", "at": [0, 0, 300], "radius": 640, "kelvin": 2850, "lumens": 560}, False, False),
+            ({"kind": "Threshold", "owner": "D1-02", "at": [500, 0, 300], "radius": 640, "kelvin": 2850, "lumens": 760}, False, True),
+        ]
+        for idx, (row, fill, shadow) in enumerate(cases):
+            mod._spawn_point_light(idx, row, fill, shadow)
+
+        # Hearth & Fill: no GI; Fill & unshadowed Room: no reflection; shadowed Room keeps reflection; Room draw=2800/fade=600.
+        self.assertEqual(captured[0]["indirect_lighting_intensity"], 0.0)
+        spawned[0].light_component.set_affect_global_illumination.assert_called_once_with(False)
+        spawned[0].light_component.set_affect_reflection.assert_called_once_with(True)
+        self.assertEqual(captured[1]["indirect_lighting_intensity"], 0.0)
+        spawned[1].light_component.set_affect_global_illumination.assert_called_once_with(False)
+        spawned[1].light_component.set_affect_reflection.assert_called_once_with(False)
+        self.assertEqual((captured[2]["max_draw_distance"], captured[2]["max_distance_fade_range"]), (2800.0, 600.0))
+        self.assertEqual(captured[2]["indirect_lighting_intensity"], 1.0)
+        spawned[2].light_component.set_affect_reflection.assert_called_once_with(False)
+        spawned[3].light_component.set_affect_reflection.assert_called_once_with(True)
+        # Volumetric scattering restricted to shadowed Threshold/Street/Beacon lights only.
+        self.assertEqual(captured[4]["volumetric_scattering_intensity"], 0.0)
+        self.assertEqual(captured[5]["volumetric_scattering_intensity"], 0.25)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -69,12 +69,18 @@ constexpr int32 EdgeAcross = 4; // Looks, 11 cm. The drop is as deep as that wit
 constexpr int32 EdgeLooks = 13; // To the side of the body, and a little further
 constexpr double SameRimCm = 12.0;  // An edge this much higher than the rim that holds her is another one
 constexpr double NarrowGapCm = 9.0; // A gap no wider than this between two stones or planks is no drop
-constexpr int32 EdgeWays = 16;
 constexpr double UnderFeetCm = 4.0; // Ground this near below the feet carries her
 constexpr double StepBackBelowCmPerSec = 30.0;
 constexpr double StepBackCmPerSec = 35.0; // On average. It starts and ends softly
 constexpr double StepBackLeastSec = 0.30;
 constexpr int32 MostStepsBack = 2; // The second is for a corner between two edges
+constexpr int32 PrimaryEdgeWays = 8;
+constexpr double PrimaryEdgeStepDeg = 360.0 / PrimaryEdgeWays;
+constexpr double RefineEdgeHalfStepDeg = 0.5 * PrimaryEdgeStepDeg;
+constexpr double WalkRoundReuseSec = 0.08;
+constexpr double WalkRoundReuseDistSqCm = 15.0 * 15.0;
+constexpr double WalkRoundReuseDirDot = 0.9961947; // cos(5 deg)
+constexpr double OpenAheadDirDot = 0.9986295;      // cos(3 deg)
 
 bool IsObstacle(const UPrimitiveComponent* Component)
 {
@@ -143,6 +149,9 @@ void UMurimHeroMovementComponent::ResetMotion(double FacingYawDeg)
 	SincePieceSec = 1.0e3;
 	FallStuckSec = GlideLeftSec = 0.0;
 	StepBack = FStepBack{};
+	FrameWallCache = FFrameWallCache{};
+	WalkRoundCache = FWalkRoundCache{};
+	OpenAheadCm = 0.0;
 	bForceNextFloorCheck = true;
 	// The body may have been put somewhere else. The floor of the old place is not the one the first step leaves.
 	CurrentFloor.Clear();
@@ -174,10 +183,13 @@ void UMurimHeroMovementComponent::ControlledCharacterMove(const FVector&, float 
 	}
 	const bool bWasOnGround = IsMovingOnGround();
 	const FVector FromCm = UpdatedComponent->GetComponentLocation();
+	FrameWallCache = FFrameWallCache{};
+	OpenAheadCm = 0.0;
 	FMurimHeroGround Ground = ReadGround(DeltaSeconds);
 	const FMurimHeroIntent Steered = bOnPiece ? StepOffIntent() : SteerIntent(DeltaSeconds);
 	Ground.WallAheadCm = Ground.bGrounded && !bOnPiece ? WallAheadCm(Steered) : NoWallCm;
 	const FMurimHeroMotion& Motion = Model.Step(DeltaSeconds, Steered, Ground);
+	UpdateOpenAhead(Ground, Motion);
 	bStandsAtWall = Motion.Phase == EMurimHeroPhase::Idle && Ground.WallAheadCm < StandsWithinCm && !bAlongWall;
 	Intent.bJumpPressed = false;
 	StepVelocity = FVector2D(Model.GetStepVelocity().X, Model.GetStepVelocity().Y);
@@ -605,56 +617,71 @@ double UMurimHeroMovementComponent::SunkCm(double OutCm) const
 	return Radius - FMath::Sqrt(FMath::Max(0.0, Radius * Radius - OutCm * OutCm));
 }
 
-/** Looks this way from the middle of the body, over the drop, for the edge of the ground that holds her at this rim, or
- * without a rim for any edge. Far off if there is none. */
-double UMurimHeroMovementComponent::EdgeAwayCm(const FVector& Way, const FHitResult* Rim) const
+/** Looks this way from the middle of the body, measuring both the holding rim and any edge in a single trace pass. */
+UMurimHeroMovementComponent::FEdgeRayResult UMurimHeroMovementComponent::MeasureEdgeAlong(const FVector& Way,
+                                                                                          const FHitResult& Rim,
+                                                                                          double MiddleZ) const
 {
+	FEdgeRayResult Result;
 	const FVector Feet = GetActorFeetLocation() - FVector(0.0, 0.0, FloorGapCm);
-	const bool bSlope = Rim && Rim->ImpactNormal.Z >= GetWalkableFloorZ();
-	const FVector Slope = bSlope ? FVector(Rim->ImpactNormal) : FVector::UpVector;
+	const bool bSlope = Rim.ImpactNormal.Z >= GetWalkableFloorZ();
+	const FVector Slope = bSlope ? FVector(Rim.ImpactNormal) : FVector::UpVector;
 	// The height of the ground that holds her, carried on along its slope.
-	const auto IsOther = [&Feet, Rim, &Slope, &Way](double AwayCm, double HeightCm)
+	const auto IsOther = [&Feet, &Rim, &Slope, &Way](double AwayCm, double HeightCm)
 	{
-		const FVector Off = Rim ? Feet + Way * AwayCm - Rim->ImpactPoint : FVector::ZeroVector;
+		const FVector Off = Feet + Way * AwayCm - Rim.ImpactPoint;
 		const double OverRim = HeightCm + Off.Z + (Off.X * Slope.X + Off.Y * Slope.Y) / Slope.Z;
-		return Rim && (OverRim > SameRimCm || OverRim < -EdgeDropCm);
+		return OverRim > SameRimCm || OverRim < -EdgeDropCm;
 	};
 	const auto HeightAt = [this, &Way](double AwayCm)
 	{
 		double Above = 0.0;
 		return GroundBeside(Way * AwayCm, EdgeLookDownCm, Above) ? Above : -EdgeLookDownCm;
 	};
-	// It rises by more than a step over all the ground on the way there. A tread before it, or a slit in one, is a
-	// flight.
-	double Seen[EdgeLooks + 1] = {HeightAt(0.0)};
+	const auto Bisect = [&](double TopCm, double SeenHeight)
+	{
+		double LowCm = TopCm - EdgeLookCm;
+		while (TopCm - LowCm > 0.2)
+		{
+			const double HalfCm = 0.5 * (LowCm + TopCm);
+			(HeightAt(HalfCm) > SeenHeight - UnderFeetCm ? TopCm : LowCm) = HalfCm;
+		}
+		return TopCm;
+	};
+	double Seen[EdgeLooks + 1] = {MiddleZ};
 	double Highest = Seen[0];
 	for (int32 Look = 1; Look <= EdgeLooks; ++Look)
 	{
-		double High = Look * EdgeLookCm;
+		const double High = Look * EdgeLookCm;
 		Seen[Look] = HeightAt(High);
 		Highest = Look > EdgeAcross ? FMath::Max(Highest, Seen[Look - EdgeAcross]) : Highest;
 		if (Seen[Look] > SunkCm(High) + UnderFeetCm)
 		{
-			return UE_BIG_NUMBER; // Something that stands beside her
+			break; // Something that stands beside her
 		}
-		if (Seen[Look] - Highest <= EdgeDropCm || IsOther(High, Seen[Look]))
+		if (Seen[Look] - Highest <= EdgeDropCm)
 		{
-			continue; // No tall edge, or not the one she stands on: a plinth behind a step, the far side of a gap
+			continue;
 		}
-		double Low = High - EdgeLookCm;
-		while (High - Low > 0.2)
+		const bool bMatchesRim = !IsOther(High, Seen[Look]);
+		if (Result.AwayAny >= UE_BIG_NUMBER || (bMatchesRim && Result.AwayRim >= UE_BIG_NUMBER))
 		{
-			const double Half = 0.5 * (Low + High);
-			(HeightAt(Half) > Seen[Look] - UnderFeetCm ? High : Low) = Half;
+			const double Exact = Bisect(High, Seen[Look]);
+			Result.AwayAny = FMath::Min(Result.AwayAny, Exact);
+			if (bMatchesRim)
+			{
+				Result.AwayRim = Exact;
+				break;
+			}
 		}
-		return High;
 	}
-	return UE_BIG_NUMBER;
+	return Result;
 }
 
 /** On level ground the body touches it right below its middle, and nearly every stop ends here. False there. */
-bool UMurimHeroMovementComponent::IsHeldBesideMiddle(FHitResult& OutRim) const
+bool UMurimHeroMovementComponent::IsHeldBesideMiddle(FHitResult& OutRim, double& OutMiddleZ) const
 {
+	OutMiddleZ = -EdgeLookDownCm;
 	const UCapsuleComponent* Capsule = CharacterOwner->GetCapsuleComponent();
 	const FCollisionShape Body = FCollisionShape::MakeCapsule(
 	    Capsule->GetScaledCapsuleRadius() - static_cast<float>(RimSlackCm), Capsule->GetScaledCapsuleHalfHeight());
@@ -668,22 +695,51 @@ bool UMurimHeroMovementComponent::IsHeldBesideMiddle(FHitResult& OutRim) const
 		return false;
 	}
 	double MiddleZ = 0.0;
-	return FVector::Dist2D(OutRim.ImpactPoint, From) > MostPastEdgeCm &&
-	       !(GroundBeside(FVector::ZeroVector, EdgeLookDownCm, MiddleZ) && MiddleZ > -UnderFeetCm);
+	const bool bHasMiddle = GroundBeside(FVector::ZeroVector, EdgeLookDownCm, MiddleZ);
+	OutMiddleZ = bHasMiddle ? MiddleZ : -EdgeLookDownCm;
+	return FVector::Dist2D(OutRim.ImpactPoint, From) > MostPastEdgeCm && !(bHasMiddle && MiddleZ > -UnderFeetCm);
 }
 
-/** Ground close by on two opposite sides, whichever of them holds her. */
-bool UMurimHeroMovementComponent::IsOverNarrowGap() const
+UMurimHeroMovementComponent::FEdgeSampleSet UMurimHeroMovementComponent::SampleEdgesAround(const FHitResult& Rim,
+                                                                                           double MiddleZ) const
 {
-	for (int32 Side = 0; Side < EdgeWays / 2; ++Side)
+	FEdgeSampleSet Set;
+	int32 BestPrimary = 0;
+	for (int32 Side = 0; Side < PrimaryEdgeWays; ++Side)
 	{
-		const FVector Way = FRotator(0.0, Side * 360.0 / EdgeWays, 0.0).Vector();
-		if (EdgeAwayCm(Way, nullptr) + EdgeAwayCm(-Way, nullptr) <= NarrowGapCm)
+		Set.Dirs[Side] = FRotator(0.0, Side * PrimaryEdgeStepDeg, 0.0).Vector();
+		Set.Rays[Side] = MeasureEdgeAlong(Set.Dirs[Side], Rim, MiddleZ);
+		BestPrimary = Set.Rays[Side].AwayRim < Set.Rays[BestPrimary].AwayRim ? Side : BestPrimary;
+	}
+	Set.Count = PrimaryEdgeWays;
+	Set.NearestIdx = BestPrimary;
+	for (int32 Side = 0; Side < PrimaryEdgeWays / 2; ++Side)
+	{
+		if (Set.Rays[Side].AwayAny + Set.Rays[Side + PrimaryEdgeWays / 2].AwayAny <= NarrowGapCm)
 		{
-			return true;
+			Set.bNarrowGap = true;
+			return Set;
 		}
 	}
-	return false;
+	// Refine only the two half-step neighbors (+/- 22.5 deg) around the closest primary direction.
+	const double BestDeg = BestPrimary * PrimaryEdgeStepDeg;
+	for (const double OffsetDeg : {-RefineEdgeHalfStepDeg, RefineEdgeHalfStepDeg})
+	{
+		const int32 Slot = Set.Count++;
+		Set.Dirs[Slot] = FRotator(0.0, BestDeg + OffsetDeg, 0.0).Vector();
+		Set.Rays[Slot] = MeasureEdgeAlong(Set.Dirs[Slot], Rim, MiddleZ);
+		if (Set.Rays[Slot].AwayAny <= NarrowGapCm &&
+		    (Set.Rays[Slot].AwayAny + MeasureEdgeAlong(-Set.Dirs[Slot], Rim, MiddleZ).AwayAny) <= NarrowGapCm)
+		{
+			Set.bNarrowGap = true;
+			return Set;
+		}
+		if (Set.Rays[Slot].AwayRim < Set.Rays[Set.NearestIdx].AwayRim)
+		{
+			Set.NearestIdx = Slot;
+		}
+	}
+	return Set;
 }
 
 /** Where the body goes if its middle is out over a drop: over the nearest ground that holds her, a little inside its
@@ -691,34 +747,32 @@ bool UMurimHeroMovementComponent::IsOverNarrowGap() const
 bool UMurimHeroMovementComponent::FindWayBack(FVector2D& OutBackCm) const
 {
 	FHitResult Rim;
-	if (!IsHeldBesideMiddle(Rim))
+	double MiddleZ = -EdgeLookDownCm;
+	if (!IsHeldBesideMiddle(Rim, MiddleZ))
 	{
 		return false;
 	}
-	double Away[EdgeWays] = {};
-	int32 Nearest = 0;
-	const auto WayOf = [](int32 Side) { return FRotator(0.0, Side * 360.0 / EdgeWays, 0.0).Vector(); };
-	for (int32 Side = 0; Side < EdgeWays; ++Side)
-	{
-		Away[Side] = EdgeAwayCm(WayOf(Side), &Rim);
-		Nearest = Away[Side] < Away[Nearest] ? Side : Nearest;
-	}
-	if (Away[Nearest] <= MostPastEdgeCm || Away[Nearest] >= UE_BIG_NUMBER || IsOverNarrowGap())
+	const FEdgeSampleSet Samples = SampleEdgesAround(Rim, MiddleZ);
+	const double NearestAway = Samples.Rays[Samples.NearestIdx].AwayRim;
+	if (Samples.bNarrowGap || NearestAway <= MostPastEdgeCm || NearestAway >= UE_BIG_NUMBER)
 	{
 		return false;
 	}
-	// An edge between two of these ways shows in both. Together they give the way straight at it.
+	const FVector NearestDir = Samples.Dirs[Samples.NearestIdx];
 	FVector Way = FVector::ZeroVector;
-	for (int32 Side = 0; Side < EdgeWays; ++Side)
+	for (int32 Idx = 0; Idx < Samples.Count; ++Idx)
 	{
-		const bool bSameEdge = (WayOf(Side) | WayOf(Nearest)) > 0.1 && Away[Side] < EdgeLooks * EdgeLookCm;
-		Way += bSameEdge ? WayOf(Side) * (EdgeLooks * EdgeLookCm + 1.0 - Away[Side]) : FVector::ZeroVector;
+		const double Away = Samples.Rays[Idx].AwayRim;
+		if ((Samples.Dirs[Idx] | NearestDir) > 0.1 && Away < EdgeLooks * EdgeLookCm)
+		{
+			Way += Samples.Dirs[Idx] * (EdgeLooks * EdgeLookCm + 1.0 - Away);
+		}
 	}
 	Way = Way.GetSafeNormal();
 	double Beyond = 0.0;
 	const bool bRoom =
-	    GroundBeside(Way * (Away[Nearest] + 2.0 * InsideEdgeCm), EdgeLookDownCm, Beyond) && Beyond > -EdgeDropCm;
-	OutBackCm = FVector2D(Way) * (Away[Nearest] + (bRoom ? InsideEdgeCm : 0.0));
+	    GroundBeside(Way * (NearestAway + 2.0 * InsideEdgeCm), EdgeLookDownCm, Beyond) && Beyond > -EdgeDropCm;
+	OutBackCm = FVector2D(Way) * (NearestAway + (bRoom ? InsideEdgeCm : 0.0));
 	return true;
 }
 
@@ -854,15 +908,21 @@ FMurimHeroIntent UMurimHeroMovementComponent::SteerIntent(double DeltaSeconds)
 	SideKeptSec = FMath::Max(0.0, SideKeptSec - DeltaSeconds);
 	EdgeKeptSec = FMath::Max(0.0, EdgeKeptSec - DeltaSeconds);
 	AlongKeptSec = FMath::Max(0.0, AlongKeptSec - DeltaSeconds);
+	if (WalkRoundCache.bValid)
+	{
+		WalkRoundCache.AgeSec += DeltaSeconds;
+	}
 	const FVector2D Wanted(Intent.MoveDir.X, Intent.MoveDir.Y);
 	if (StillSec > 0.0)
 	{
+		WalkRoundCache.bValid = false;
 		Steered.MoveDir = FMurimVec2{};
 		Steered.bJumpPressed = false;
 		return Steered;
 	}
 	if (Wanted.ContainsNaN() || Wanted.SizeSquared() < 0.01)
 	{
+		WalkRoundCache.bValid = false;
 		return Steered;
 	}
 	FVector2D Direction = TurnAtBounds(Wanted.GetSafeNormal());
@@ -926,24 +986,29 @@ FVector2D UMurimHeroMovementComponent::SteerPast(const FVector2D& Direction)
 			return WalkRound(Direction, Piece);
 		}
 	}
-	const double WallReach = FMath::Max(Speed * WallLookSec, WallLookMinCm);
+	WalkRoundCache.bValid = false;
+	const double EdgeReach = EdgeReachCm();
+	const bool bHasWall = FindWall(Direction, EdgeReach, Wall);
+	FrameWallCache = FFrameWallCache{Direction, EdgeReach, Wall, true, bHasWall};
+	if (!bHasWall)
+	{
+		return Direction;
+	}
 	FVector2D Way = Direction;
-	if (PassEdge(Way))
+	if (PassEdgeWithHit(Way, Wall))
 	{
 		return Way;
 	}
-	if (FindWall(Direction, EdgeReachCm(), Wall)) // Or a shut door. One that opens is no longer in her way
+	const double WallReach = FMath::Max(Speed * WallLookSec, WallLookMinCm);
+	Way = IsSquareOn(Direction, Wall)  ? BesidePost(Direction, Wall)
+	      : Wall.Distance <= WallReach ? FollowWall(Direction, Wall)
+	                                   : Direction;
+	bAlongWall = Way != Direction;
+	if (bAlongWall)
 	{
-		Way = IsSquareOn(Direction, Wall)  ? BesidePost(Direction, Wall)
-		      : Wall.Distance <= WallReach ? FollowWall(Direction, Wall)
-		                                   : Direction;
-		bAlongWall = Way != Direction;
-		if (bAlongWall)
-		{
-			AlongKept = Way;
-			AlongKeptSec = KeepSideSec;
-			PassEdge(Way); // Of a post that stands out from the wall
-		}
+		AlongKept = Way;
+		AlongKeptSec = KeepSideSec;
+		PassEdge(Way); // Of a post that stands out from the wall
 	}
 	return Way;
 }
@@ -986,10 +1051,11 @@ FVector2D UMurimHeroMovementComponent::BesidePost(const FVector2D& Direction, co
 bool UMurimHeroMovementComponent::PassEdge(FVector2D& InOutWay) const
 {
 	FHitResult Edge;
-	if (!FindWall(InOutWay, EdgeReachCm(), Edge))
-	{
-		return false;
-	}
+	return FindWall(InOutWay, EdgeReachCm(), Edge) && PassEdgeWithHit(InOutWay, Edge);
+}
+
+bool UMurimHeroMovementComponent::PassEdgeWithHit(FVector2D& InOutWay, const FHitResult& Edge) const
+{
 	const double Radius = CharacterOwner->GetCapsuleComponent()->GetScaledCapsuleRadius();
 	const FVector2D Normal = FVector2D(Edge.Normal).GetSafeNormal();
 	if (-(Normal | InOutWay) < SkimsCos && (Normal | FVector2D(Edge.ImpactNormal).GetSafeNormal()) > FaceCos)
@@ -1106,9 +1172,40 @@ bool UMurimHeroMovementComponent::GoesOnFrom(const FVector2D& Aside, const FVect
 	return !FindWall(Direction, ReachCm, Hit, Aside) && !FindFurniture(Direction, ReachCm, Hit, Aside);
 }
 
+bool UMurimHeroMovementComponent::TryReuseWalkRound(const FVector2D& Direction, const FHitResult& Piece,
+                                                    FVector2D& OutWay) const
+{
+	if (!WalkRoundCache.bValid || WalkRoundCache.AgeSec >= WalkRoundReuseSec ||
+	    WalkRoundCache.PieceComp.Get() != Piece.GetComponent() ||
+	    FVector2D::DotProduct(Direction, WalkRoundCache.InputDir) <= WalkRoundReuseDirDot)
+	{
+		return false;
+	}
+	const FVector FeetCm = GetActorFeetLocation();
+	if (FVector::DistSquared2D(FeetCm, WalkRoundCache.AnchorFeetCm) >= WalkRoundReuseDistSqCm)
+	{
+		return false;
+	}
+	const double CheckReach = FMath::Clamp(Piece.Distance + PastPieceCm, LookMinCm, LookMaxCm);
+	FHitResult Check;
+	if (FindFurniture(WalkRoundCache.SteeredDir, CheckReach, Check) ||
+	    FindWall(WalkRoundCache.SteeredDir, LookMinCm, Check))
+	{
+		return false;
+	}
+	OutWay = WalkRoundCache.SteeredDir;
+	return true;
+}
+
 /** Takes the smaller turn that leads clear, and stays with that side until the piece is behind. */
 FVector2D UMurimHeroMovementComponent::WalkRound(const FVector2D& Direction, const FHitResult& Piece)
 {
+	FVector2D Reused;
+	if (TryReuseWalkRound(Direction, Piece, Reused))
+	{
+		SideKeptSec = KeepSideSec;
+		return Reused;
+	}
 	const double Leaning = (FVector2D(Piece.Normal) | RightOf(Direction)) < 0.0 ? -1.0 : 1.0;
 	const double Kept = SideKeptSec > 0.0 ? KeptSide : 0.0;
 	double BestTurn = 0.0;
@@ -1125,13 +1222,16 @@ FVector2D UMurimHeroMovementComponent::WalkRound(const FVector2D& Direction, con
 	}
 	if (BestTurn == 0.0)
 	{
+		WalkRoundCache.bValid = false;
 		// A row of stock without a gap is as good as a wall
 		PieceAheadCm = IsSquareOn(Direction, Piece) ? Piece.Distance : NoWallCm;
 		return FollowWall(Direction, Piece);
 	}
 	KeptSide = BestTurn > 0.0 ? 1.0 : -1.0;
 	SideKeptSec = KeepSideSec;
-	return Rotated(Direction, BestTurn);
+	const FVector2D Chosen = Rotated(Direction, BestTurn);
+	WalkRoundCache = FWalkRoundCache{Piece.GetComponent(), Direction, Chosen, GetActorFeetLocation(), 0.0, true};
+	return Chosen;
 }
 
 /** Turns the legs along a wall that is met at an angle. Met square on, the wall stops the hero. */
@@ -1161,7 +1261,7 @@ bool UMurimHeroMovementComponent::IsCorner(const FVector2D& Way, const FHitResul
 }
 
 /** How far she can go before a wall stops her. A shut door is one too. */
-double UMurimHeroMovementComponent::WallAheadCm(const FMurimHeroIntent& Steered) const
+double UMurimHeroMovementComponent::WallAheadCm(const FMurimHeroIntent& Steered)
 {
 	const FMurimHeroMotion& Motion = Model.GetMotion();
 	FVector2D Way(Steered.MoveDir.X, Steered.MoveDir.Y);
@@ -1170,10 +1270,39 @@ double UMurimHeroMovementComponent::WallAheadCm(const FMurimHeroIntent& Steered)
 		Way = FVector2D(Motion.VelocityCmPerSec.X, Motion.VelocityCmPerSec.Y);
 	}
 	Way = Way.GetSafeNormal();
+	if (Way.IsZero())
+	{
+		return PieceAheadCm;
+	}
 	FHitResult Wall;
-	const bool bWall = !Way.IsZero() && FindWall(Way, WallAheadLookCm, Wall) && Wall.Normal.Z < WallMaxNormalZ &&
-	                   (IsSquareOn(Way, Wall) || IsCorner(Way, Wall));
+	bool bHit = false;
+	const bool bCanReuse = FrameWallCache.bValid && FVector2D::DotProduct(Way, FrameWallCache.Dir) > 0.99999 &&
+	                       (FrameWallCache.ReachCm >= WallAheadLookCm - 1e-3 ||
+	                        (FrameWallCache.bHit && FrameWallCache.Hit.Distance <= WallAheadLookCm));
+	if (bCanReuse)
+	{
+		bHit = FrameWallCache.bHit;
+		Wall = FrameWallCache.Hit;
+	}
+	else
+	{
+		bHit = FindWall(Way, WallAheadLookCm, Wall);
+		FrameWallCache = FFrameWallCache{Way, WallAheadLookCm, Wall, true, bHit};
+	}
+	const bool bWall = bHit && Wall.Normal.Z < WallMaxNormalZ && (IsSquareOn(Way, Wall) || IsCorner(Way, Wall));
 	return FMath::Min(PieceAheadCm, bWall ? static_cast<double>(Wall.Distance) : NoWallCm);
+}
+
+void UMurimHeroMovementComponent::UpdateOpenAhead(const FMurimHeroGround& Ground, const FMurimHeroMotion& Motion)
+{
+	if (!Ground.bGrounded || bOnPiece || Ground.bStairs || !FrameWallCache.bValid || FrameWallCache.bHit)
+	{
+		OpenAheadCm = 0.0;
+		return;
+	}
+	const double YawRad = FMath::DegreesToRadians(Motion.FacingYawDeg);
+	const FVector2D FacingDir(FMath::Cos(YawRad), FMath::Sin(YawRad));
+	OpenAheadCm = FVector2D::DotProduct(FacingDir, FrameWallCache.Dir) > OpenAheadDirDot ? FrameWallCache.ReachCm : 0.0;
 }
 
 // --- What the player sees of a step --------------------------------------------------------------------------------
