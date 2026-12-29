@@ -70,7 +70,8 @@ LEVELS = {f"level{n}": n for n in (0, 1, 2)}
 CAMERA_OF = {**{f"eyes-{k}": "portrait" for k in EYES}, **{k: "level" for k in LEVELS}, "shoulder-closed": "shoulder"}
 NARROW = {"figure": (400, 350, 300), "back": (220,), "level": (700, 600, 500, 400, 320)}  # cm, where the usual distance ends in a wall
 # Set by hand where a picture showed what the sight lines miss: (view, id) -> (distance, angle from the front).
-HAND = {("figure", 22): (450, -12)}  # straight in front, a post of the shrine cuts the frame
+HAND = {("figure", 22): (450, -12),  # straight in front, a post of the shrine cuts the frame
+        ("lod3100", 24): (3100, -157), ("lod3300", 24): (3300, -157)}  # from every other side a tree covers him
 GROUPS = {"portrait": ["portrait"], "eyes": [f"eyes-{k}" for k in EYES], "figure": ["figure"], "back": ["back"],
           "shoulder": ["shoulder"], "closed": ["shoulder-closed"], "lod": [f"lod{cm}" for cm in LODS], "levels": list(LEVELS)}
 NOON_ONLY = ("eyes", "lod", "back", "closed", "levels")

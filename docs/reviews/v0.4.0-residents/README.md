@@ -133,5 +133,5 @@ Pictures from the running game, offscreen, in the city's own light: noon and 22:
 - Rain, snow, dawn and mist were not reviewed. Nothing was judged as a film or in a packaged build.
 - People in rooms have no view at 16 m, because the room ends first.
 - Round 1 saw revision `15dfc24ed`, round 2 `327a00a91` and the re-check `13539cddd`. The re-check has closed lids through the player's lens and no close eye views: gaze to the sides was last judged up close in round 2.
-- At 32 m a branch hides the watchman in both pictures. Shrunk to that size from a nearer camera, his far version is slightly brighter.
+- The reviewers' pictures of the watchman at 32 m showed only leaves. Two retakes from behind show no jump, his armour is slightly brighter at 33 m. Only the lead has seen them.
 - In the re-check only 03 and 24 have pictures at a change of version.
