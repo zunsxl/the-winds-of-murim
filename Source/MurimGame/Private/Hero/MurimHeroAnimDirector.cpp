@@ -265,6 +265,7 @@ void FMurimHeroAnimDirector::FinishScore(const FMurimHeroClipSet& Clips, const F
 	    FMath::Max(Motion.SpeedCmPerSec, FastCmPerSec - GForgetsCmPerSec2 * Dt); // A stop is still part of it
 	Score.bSprints = (Source == ESource::Pivot ? PivotEntrySpeed : FastCmPerSec) >= GFastStopSpeed;
 	Score.bTurnsOnBall = Source == ESource::Pivot && Clips.Has(Lead);
+	bBrakingInPivot = Score.bTurnsOnBall && Motion.BrakeLeftSec > 0.0;
 	Score.bTurning = bTurning || Motion.Phase == EMurimHeroPhase::Pivot;
 	Score.bPaces = Source == ESource::Loop && !Motion.bStairs;
 	Score.bStarts = Source == ESource::Start && !Motion.bStairs;
@@ -433,6 +434,13 @@ double FMurimHeroAnimDirector::PhaseOfClip(const FMurimHeroClipSet& Clips, const
 void FMurimHeroAnimDirector::HandOver(const FMurimHeroClipSet& Clips, const FMurimHeroMotion& Motion)
 {
 	if ((Source != ESource::Start && Source != ESource::Pivot) || !Clips.Has(Lead))
+	{
+		return;
+	}
+	// A glancing hit can request a pivot for just one step of the simulation.
+	// If she resumes the run during braking, the stride clock still belongs
+	// to the incoming foot. Joining at the pivot's exit would swap her feet.
+	if (bBrakingInPivot && (Motion.Phase == EMurimHeroPhase::Start || Motion.Phase == EMurimHeroPhase::Steady))
 	{
 		return;
 	}
@@ -810,8 +818,8 @@ void FMurimHeroAnimDirector::ChooseSteady(const FMurimHeroClipSet& Clips, const 
 		ChooseStart(Clips, Motion, Dt); // The clip runs on until it has become the loop
 		return;
 	}
-	if (Source == ESource::Pivot && IsJogPivot(Lead) && !bStairs && Motion.Gait == EMurimHeroGait::Jog &&
-	    SourceSec < Clips.Fact(Lead).DurationSec)
+	if (Source == ESource::Pivot && !bBrakingInPivot && IsJogPivot(Lead) && !bStairs &&
+	    Motion.Gait == EMurimHeroGait::Jog && SourceSec < Clips.Fact(Lead).DurationSec)
 	{
 		PlayOnce(Clips, Lead, SourceSec, Dt); // And so does this one
 		return;

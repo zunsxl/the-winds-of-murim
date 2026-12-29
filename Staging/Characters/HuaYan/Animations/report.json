@@ -16,7 +16,8 @@
   "speed_share": 0.03,
   "cadence_share": 0.05,
   "knee_snap_deg": 22.0,
-  "swing_ankle_stretch": 2.0
+  "swing_ankle_stretch": 2.0,
+  "forearm_roll_5_deg": 10.0
  },
  "joins": [
   {
@@ -3487,6 +3488,10 @@
     86.599
    ],
    "trunk_lean_deg": 12.808,
+   "forearm_roll_5_deg": [
+    5.89,
+    8.234
+   ],
    "faults": [],
    "source": "keyed over Jog, pushes off the left foot",
    "export_error_cm": 0.00035
@@ -3569,6 +3574,10 @@
     86.599
    ],
    "trunk_lean_deg": 12.703,
+   "forearm_roll_5_deg": [
+    8.897,
+    5.514
+   ],
    "faults": [],
    "source": "keyed over Jog, pushes off the right foot",
    "export_error_cm": 0.00023

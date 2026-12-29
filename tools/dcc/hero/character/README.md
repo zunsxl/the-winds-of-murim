@@ -45,7 +45,7 @@ python -B "$hero/look.py"
 | `build_rig.py` | Saves the editable rig, then exports the skeletal and collision FBX files. No file keeps a local path |
 | `clean_blend.py` | Cuts the folders of a computer out of a `.blend` file and changes nothing else. Used by `build_rig.py` |
 | `costume_proof.py` | Holds the rig, the staged FBX, the mesh saved in the game and its 13 textures against the pinned study, lists the added mask apart, holds the 14 materials against [their record](../../../../ArtSource/Characters/HuaYanHero/hero_materials.json) and writes the [report](../../../../ArtSource/Characters/HuaYanHero/costume_proof.json). `verify` fails when the assets on disk are not the ones it read |
-| `proof_rules.py` | What may differ and by how much. Includes sixteen wrong copies the proof must refuse |
+| `proof_rules.py` | What may differ and by how much. Includes seventeen wrong copies the proof must refuse |
 | `read_game_asset.py` | Reads mesh, vertex colours, weights, textures and materials out of the saved Unreal assets. Changes nothing |
 | `limb_girth.py` | Skins her with what Unreal plays and compares limb girth with the rest pose. Part of the importer's `verify` |
 | `worn_mask.py` | Draws the one added texture, `T_HuaYan_Worn_MSK`: red for worn parts the approved mask calls skin, green for ornaments that lie in the hair section. There the materials keep the approved roughness, metal and highlight. The outlines drawn by eye are in [worn_outline.json](../../../../ArtSource/Characters/HuaYanHero/worn_outline.json) |

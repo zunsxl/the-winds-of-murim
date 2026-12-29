@@ -15,6 +15,7 @@
 #include "Engine/World.h"
 #include "GameFramework/DamageType.h"
 #include "GameFramework/PlayerController.h"
+#include "Hero/MurimHeroAnimInstance.h"
 #include "Hero/MurimHeroAnimProxy.h"
 #include "Hero/MurimHeroCameraComponent.h"
 #include "Hero/MurimHeroCharacter.h"
@@ -2520,6 +2521,110 @@ struct FHeroCity
 	FVector AirAt = FVector::ZeroVector;
 };
 } // namespace
+
+namespace
+{
+/** An approach to the shop and a turn between a pillar and a wall. A single step
+ *  of steering can start a pivot which the next step cancels at running speed. */
+struct FFootTravel
+{
+	FHeroCity& City;
+	USkeletalMeshComponent& Body;
+	FVector Previous[2] = {};
+	double WorstCm = 0.0;
+	bool bSeen = false;
+
+	void Move(const FMurimHeroIntent& Intent, double Seconds)
+	{
+		const FName Feet[] = {TEXT("foot_l"), TEXT("foot_r")};
+		const int32 Frames = FMath::RoundToInt(Seconds / City.Dt);
+		for (int32 Frame = 0; Frame < Frames; ++Frame)
+		{
+			++GFrameCounter;
+			City.Step(Intent);
+			Body.TickAnimation(static_cast<float>(City.Dt), false);
+			Body.RefreshBoneTransforms();
+			const FVector Pelvis = Body.GetSocketLocation(TEXT("pelvis"));
+			for (int32 Side = 0; Side < 2; ++Side)
+			{
+				const FVector Now = Body.GetSocketLocation(Feet[Side]) - Pelvis;
+				if (bSeen)
+				{
+					WorstCm = FMath::Max(WorstCm, FVector::Dist(Now, Previous[Side]));
+				}
+				Previous[Side] = Now;
+			}
+			bSeen = true;
+		}
+	}
+};
+
+bool PutWallOnPier(FHeroCity& City, const FVector& Feet, const FRotator& Turn)
+{
+	AActor* Wall = City.World->SpawnActor<AActor>();
+	if (!Wall)
+	{
+		return false;
+	}
+	UBoxComponent* Box = NewObject<UBoxComponent>(Wall);
+	Box->SetBoxExtent(FVector(2400.0, 20.0, 150.0));
+	Box->SetCollisionProfileName(TEXT("BlockAll"));
+	Wall->SetRootComponent(Box);
+	Box->RegisterComponent();
+	// 34 cm capsule radius, 63 cm free, then half the thickness of the wall.
+	return Wall->SetActorLocationAndRotation(Feet + Turn.RotateVector(FVector(0.0, 117.0, 150.0)), Turn);
+}
+} // namespace
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroShortTurnTest, "Murim.Runtime.Hero.T_ENG_48_InterruptedStride",
+                                 GMurimHeroWorldTestFlags)
+bool FMurimHeroShortTurnTest::RunTest(const FString&)
+{
+	FHeroCity City;
+	if (!TestTrue(TEXT("The city loads for the stride check"), City.Load()))
+	{
+		return false;
+	}
+	USkeletalMeshComponent* Body = City.Hero->GetMesh();
+	Body->SetAnimInstanceClass(UMurimHeroAnimInstance::StaticClass());
+	Body->SetComponentTickEnabled(true);
+	UMurimHeroAnimInstance* Anim = Cast<UMurimHeroAnimInstance>(Body->GetAnimInstance());
+	if (!TestNotNull(TEXT("The running pose is available"), Anim) ||
+	    !TestTrue(TEXT("Both feet and the pelvis are present"), Body->DoesSocketExist(TEXT("foot_l")) &&
+	                                                                Body->DoesSocketExist(TEXT("foot_r")) &&
+	                                                                Body->DoesSocketExist(TEXT("pelvis"))))
+	{
+		return false;
+	}
+	for (const bool bPier : {false, true})
+	{
+		const FVector Start = bPier ? FVector(-17700.0, -3400.0, FloorZ) : FVector(-18000.0, -4110.0, FloorZ);
+		const double Yaw = bPier ? -26.0 : -12.0;
+		if (bPier &&
+		    !TestTrue(TEXT("A wall stands beside the turn"), PutWallOnPier(City, Start, FRotator(0.0, Yaw, 0.0))))
+		{
+			return false;
+		}
+		for (const double Dt : HeroTimeSteps)
+		{
+			City.Dt = Dt;
+			City.Start(Start, Yaw);
+			Anim->SnapPose();
+			FFootTravel Travel{City, *Body};
+			Travel.Move(FMurimHeroIntent{}, 0.35);
+			Travel.Move(GoYaw(Yaw), bPier ? 1.6 : 3.05);
+			Travel.Move(bPier ? GoYaw(Yaw + 90.0) : FMurimHeroIntent{}, bPier ? 1.2 : 1.3);
+			const FString What =
+			    FString::Printf(TEXT("%s at %.0f Hz, largest ankle step relative to the pelvis %.2f cm"),
+			                    bPier ? TEXT("Pier") : TEXT("Shop"), 1.0 / Dt, Travel.WorstCm);
+			AddInfo(What);
+			// A free foot moves faster than the body. Check that it swings through
+			// the stride instead of crossing half of it in one frame.
+			TestTrue(What, Travel.WorstCm > 100.0 * Dt && Travel.WorstCm < 1200.0 * Dt);
+		}
+	}
+	return !HasAnyErrors();
+}
 
 // T-ENG-39: In the city itself: public flights with treads or hulls as collision, the arch, indoor flights and house
 // porches with one slope under their treads, up and down at each gait. Then three public walks without a snag.

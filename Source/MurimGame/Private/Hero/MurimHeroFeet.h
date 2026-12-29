@@ -9,6 +9,8 @@ struct FMurimHeroFootGoal
 {
 	FMurimHeroPrint Print; // Only the ball and the yaw are used. The clip supplies the lean
 	FVector Normal = FVector::UpVector;
+	static constexpr double MaxPassCm = 28.0;
+	double OutwardRoomCm = MaxPassCm; // Limit for the free leg as it swings past the support.
 	double LiftCm = 0.0;
 	FVector RollCm =
 	    FVector::ZeroVector; // Of a sole that rolls over its heel or its toes, on top of that. The place stays the same

@@ -261,6 +261,7 @@ private:
 	double LastFacingDeg = 0.0;
 	double LastLeadDeg = 0.0;
 	double PivotEntrySpeed = 0.0;
+	bool bBrakingInPivot = false; // The pivot has not reached its support yet.
 	double FastCmPerSec = 0.0; // Her speed, and for a while the one she had
 	double StillFacingDeg = 0.0;
 	double TrimSec = 0.0;   // Since the stride was last joined

@@ -163,6 +163,7 @@ struct MURIMCORE_API FMurimHeroMotion
 	EMurimHeroPhase Phase = EMurimHeroPhase::Idle;
 	double PhaseTimeSec = 0.0;
 	double PhaseAlpha = 0.0; // 0 to 1 through Start, Stop, Pivot and Land
+	bool bRoundingPlant = false; // This pivot has reached the part where the hips swing around the support.
 	double BrakeLeftSec = 0.0; // Time to zero speed, including the braking part of a pivot
 
 	FMurimVec2 VelocityCmPerSec; // Ground plane

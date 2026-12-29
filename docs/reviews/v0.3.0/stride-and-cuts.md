@@ -68,8 +68,8 @@ The four-stride regression test samples a different interval. At 60 Hz it measur
 | Headings | First hold | Takes | Closest ankles in 3D | Least sideways separation of knees | Worst sole drift | Worst float |
 |---|---|---:|---:|---:|---:|---:|
 | ±45° | 0.20 or 0.28 s | 192 | 16.7 cm | 8.0 cm | 2.2 cm | 1.2 cm |
-| ±90° | 0.21 s | 96 | 7.9 cm | 2.7 cm | 1.8 cm | 1.2 cm |
-| ±135° | 0.17 s | 96 | 10.6 cm | 3.2 cm | 1.5 cm | 1.2 cm |
+| ±90° | 0.21 s | 96 | 8.2 cm | 4.9 cm | 1.8 cm | 1.2 cm |
+| ±135° | 0.17 s | 96 | 10.6 cm | 4.0 cm | 1.8 cm | 2.2 cm |
 
 On the diagonal changes both gaits kept full speed. The feet stayed on their own sides with at least 1.7 cm to spare. In the separate six-pair replay with 0.20 / 0.233 s holds, the old jog and sprint crossed by 30.6 and 27.4 cm sideways. The new minima were 2.2 and 5.7 cm apart. At a full reversal the facing can turn through the line of two planted feet. Projecting onto the new sideways axis alone can show a crossover even with the ankles apart in space. The sharpest pivot also takes a hand about 0.5 cm inside the thigh proxy, within the existing 1 cm allowance.
 
@@ -91,12 +91,27 @@ A temporary editor fixture stepped the character on `L_ShuangjinCrossings`. Each
 |---|---:|---:|
 | Pier, six patterns at both speeds and three frame rates | 36 | 1.99 cm |
 | Twelve street and bridge starts at 60 Hz | 78 | 1.87 cm |
-| Shop approach repeated at both speeds and three frame rates | 6 | 1.81 cm |
+| Shop approach repeated at both speeds and three frame rates | 6 | 1.86 cm |
 | Temporary walls on either side of the pier approach, seven gaps, two turn timings, both speeds and three frame rates | 168 | 1.84 cm |
 
-For each uninterrupted hold, measure the distance in world space from its first sole position. On the same 74,658 city poses, applying the original weights took the 5.58 mm edge to 58.49 mm. Applying the reopened repair kept it between 5.03 and 6.98 mm. The mean number of edges over twice their resting length fell from 32.39 to 0.16 per pose. The worst remaining ratio was 2.48 on a different edge.
+For each uninterrupted hold, measure the distance in world space from its first sole position. On the same 74,658 city poses, applying the original weights took the 5.58 mm edge to 58.49 mm. Applying the reopened repair kept it between 5.10 and 6.98 mm. The mean number of edges over twice their resting length fell from 32.40 to 0.15 per pose. The worst remaining ratio was 2.48 on a different edge.
 
-**Where the feet can still cross.** At (−18000, −4110, 200) cm, facing −12°, jog into the shop obstruction for 3.05 s. At 60 Hz the ankles crossed by up to 27.2 cm in side projection and by over 5 cm for 0.117 s. The knees crossed by 5.3 cm. Turning beside a panel and a pillar at the same time also gave a short crossover. A separate 30 Hz swerve into pier furniture brought the ankle joints within 2.9 cm in space. The clearance figures on open ground do not cover these blocked cases. Both the shop and furniture failures occur when speed is under 1 cm/s. At the worst side projection in the shop approach the feet are still 19 cm apart fore and aft. The [wall follow-up](../../tech-debt.md) stays open.
+**Where the feet can still cross.** At (−18000, −4110, 200) cm, facing −12°, jog into the shop obstruction for 3.05 s. At 60 Hz the old 27.2 cm projected crossover has fallen to 3.0 cm for one frame. The knees stayed apart. Turning beside a panel and a pillar together can still give a brief crossover of about 21 cm in projection. A separate 120 Hz swerve into pier furniture brought the ankle joints within 3.9 cm in space. The [wall follow-up](../../tech-debt.md) stays open.
+
+## Follow-up on the review of `08713b0c0`
+
+Measuring held soles missed a free foot jumping ahead when obstacle avoidance requested a pivot for a single frame. The new city test failed on that revision at both 60 and 120 Hz. A pivot cancelled during braking now resumes the incoming stride. Each new pivot publishes its own elapsed time and the point when its hips begin to turn. A step beside a post can only use the outward room swept on the game thread. The spacing spring relaxes at a rim or a wall and follows speed through a stop.
+
+| Largest step of either ankle relative to the pelvis | Before at 60 Hz | After at 30 / 60 / 120 Hz |
+|---|---:|---:|
+| Jog into the shop obstruction | 38.14 cm | 23.42 / 17.42 / 7.96 cm |
+| Jog beside the pier wall, 63 cm gap, turn after 1.6 s | 55.54 cm | 20.29 / 12.97 / 7.17 cm |
+
+The previous result in world space on the pier was 61 cm. The test uses the pelvis as the origin so forward travel cannot mask a jump. The full Crossings sweep includes all 168 panel cases and the shop at all three rates. The revised shop run also removed the abrupt sideways corrections at rest.
+
+On open ground the shoes could also intersect as the support changed, despite the ankle joints being apart. The arriving foot keeps the checked landing site while the support lifts, with space for the heel when an interrupted turn leaves the other foot across the hips. `SandalsDuringTransfer` checks two oriented segments from heel to toe and measures drift. A separate check skinned the reopened Unreal mesh, selected the triangles below 15 cm at rest and looked for edges of one shoe crossing the other shoe’s faces. There were no crossings in either reported sequence at 30, 60 or 120 Hz. The sequences are the ±90° jog at stride offset 14 of 16 and a 1.455 s jog followed by 0.16 s release, 0.20 s reversal and release again. The same mesh check found no crossings in a wider set of 102 takes, 48 repeated reversals and 54 interrupted restarts across the three frame rates. It checks the foot mesh in those specific takes. The proxy test cannot prove clearance for every input sequence.
+
+`ReversesBesideAWall` checks toe penetration, drift and changes in joint rotation at 16 offsets at each rate. `PivotAgain` checks a second reversal during the drive out of the previous pivot. The exported running leaps now also have a five-interval forearm twist limit. The largest sum in the FBX readback was 8.897° against 10°.
 
 ## Visual review
 
@@ -115,6 +130,6 @@ These are working editor checks. They do not establish real-time playback qualit
 
 ## Verification on the branch
 
-- The editor rebuilt after removing the temporary measurement fixtures. `python tools/shuangjin/engine/tests.py Murim` passed all 258 headless tests. The first full run caught excessive movement at a ledge in `StepsAtRest`. Clearing sideways adjustment at the rim and retaining support there brought the test back inside its 1.5 cm limit.
-- The four Python suites passed 98 tests, including source contact, forearm twist, wrong skin, wrong rig and importer checks. Unreal reopened 129 joints, seven slots, 14 textures and all 32 clips. All 128 limb girth comparisons passed. The largest change was 0.7% in the right thigh on `PivotL`.
+- The editor rebuilt after removing the temporary measurement fixtures. `python tools/shuangjin/engine/tests.py Murim` passed all 258 headless tests on the initial implementation. The first full run caught excessive movement at a ledge in `StepsAtRest`. Clearing sideways adjustment at the rim and retaining support there brought the test back inside its 1.5 cm limit.
+- The four Python suites passed 99 tests after the first review, including source contact, forearm twist, wrong skin, wrong rig and importer checks. Unreal reopened 129 joints, seven slots, 14 textures and all 32 clips. All 128 limb girth comparisons passed. The largest change was 0.7% in the right thigh on `PivotL`.
 - `git lfs fsck --objects origin/main..HEAD` passed. The PR preset passed all nine quality gates against `836e02cbb` on the implementation.

@@ -310,7 +310,7 @@ double GroundUnderToesCm(const FMurimHeroPoseInput& Input, const FMurimHeroFootG
 bool CanPass(const FMurimHeroPoseInput& Input, int32 Side)
 {
 	const FMurimHeroFootGoal& Goal = Input.Goals[Side];
-	return !Goal.bPlanted && Goal.HeldBackCm.IsNearlyZero() && !Input.Score.Feet[Side].bAir;
+	return !Goal.bPlanted && !Input.Score.Feet[Side].bAir;
 }
 
 double PassingWidthCm(const FMurimHeroPoseInput& Input)
@@ -981,14 +981,15 @@ void FMurimHeroPoser::LimitHipsForSupport(const FMurimHeroPoseInput& Input, cons
 void FMurimHeroPoser::SeparateSwing(const FMurimHeroPoseInput& Input, const FVector (&Normals)[2],
                                     FMurimHeroPrint (&InOutWanted)[2])
 {
-	constexpr double MostCm = 28.0;
+	constexpr double MostCm = FMurimHeroFootGoal::MaxPassCm;
 	constexpr double HalfLifeSec = 0.011;
-	if (Input.bSnap || Input.Goals[0].bAtRim || Input.Goals[1].bAtRim)
+	if (Input.bSnap)
 	{
 		AnkleRoomCm[0] = AnkleRoomCm[1] = AnkleRoomSpeed[0] = AnkleRoomSpeed[1] = 0.0;
 		return;
 	}
-	const double PassCm = PassingWidthCm(Input);
+	const bool bRim = Input.Goals[0].bAtRim || Input.Goals[1].bAtRim;
+	const double PassCm = bRim ? 0.0 : PassingWidthCm(Input);
 	if (PassCm == 0.0 && AnkleRoomCm[0] == 0.0 && AnkleRoomCm[1] == 0.0)
 	{
 		return;
@@ -996,6 +997,22 @@ void FMurimHeroPoser::SeparateSwing(const FMurimHeroPoseInput& Input, const FVec
 	const FVector Right = Input.ComponentToWorld.InverseTransformVectorNoScale(
 	    MurimHeroMath::YawQuat(Input.FacingYawDeg).GetRightVector());
 	const double Shuffling = 1.0 - MurimHeroMath::Ease(Input.SpeedCmPerSec / 100.0);
+	// When the supporting sandal has turned across the new line of travel,
+	// the free heel must pass its toe even at the bottom of the arc.
+	// A stop may interrupt the transfer before the old support can lift.
+	// Keep the outside clearance through that last catch as well.
+	const auto Crossed = [&](int32 Side)
+	{
+		const FMurimHeroFootGoal& Goal = Input.Goals[Side];
+		const FVector At = Input.ComponentToWorld.InverseTransformPosition(Goal.Print.BallCm);
+		return Goal.bPlanted && FVector::DotProduct(At, Right) * (Side ? -1.0 : 1.0) > 3.0;
+	};
+	const bool bCatch = Input.BrakeLeftSec > 0.0 && !Input.Score.bTurnsOnBall && (Crossed(0) || Crossed(1));
+	const double Transfer = bCatch ? 1.0
+	                        : Input.Score.bStarts && Input.Score.bTurning
+	                            ? 1.0 - MurimHeroMath::Ease((Input.SpeedCmPerSec - 150.0) / 100.0)
+	                            : 0.0;
+	const double Low = FMath::Max(Shuffling, Transfer);
 	double Free[2] = {};
 	double Gap = 0.0;
 	for (int32 Side = 0; Side < 2; ++Side)
@@ -1005,12 +1022,15 @@ void FMurimHeroPoser::SeparateSwing(const FMurimHeroPoseInput& Input, const FVec
 		Gap += (Side ? 1.0 : -1.0) * FVector::DotProduct(Ankle, Right);
 		// A foot catching up after a stop has no scheduled strike. Follow its actual height.
 		const double Time = Goal.LandSec < 0.0 ? 1.0 : MurimHeroMath::Ease((Goal.LandSec - 0.015) / 0.065);
-		Free[Side] = MurimHeroMath::Ease((Goal.LiftCm - 0.5) / (5.5 - 3.4 * Shuffling)) * Time;
+		Free[Side] = Goal.HeldBackCm.IsNearlyZero()
+		                 ? MurimHeroMath::Ease((Goal.LiftCm - 0.5) / (5.5 - 3.4 * Low)) * FMath::Max(Time, Transfer)
+		                 : 0.0;
 	}
 	// This foot is free. Small differences between paving stones that
 	// matter to a planted heel should not interrupt its sideways arc.
 	constexpr double PavingCm = 4.0;
-	const double Room = PassCm > 0.0 ? FMath::Clamp(PassCm - Gap, 0.0, MostCm) * OverPaving(Input, PavingCm) : 0.0;
+	const double Width = bCatch ? 15.0 : PassCm + 3.0 * Transfer;
+	const double Room = PassCm > 0.0 ? FMath::Clamp(Width - Gap, 0.0, MostCm) * OverPaving(Input, PavingCm) : 0.0;
 	for (int32 Side = 0; Side < 2; ++Side)
 	{
 		const FMurimHeroFootGoal& Goal = Input.Goals[Side];
@@ -1022,11 +1042,20 @@ void FMurimHeroPoser::SeparateSwing(const FMurimHeroPoseInput& Input, const FVec
 		const double Want = Room * Free[Side] / FMath::Max(1.0, Free[0] + Free[1]);
 		double Off = AnkleRoomCm[Side] - Want;
 		MurimHeroMath::DecaySpring(Off, AnkleRoomSpeed[Side], HalfLifeSec, Input.Dt);
-		AnkleRoomCm[Side] = Want + Off;
+		// Do not store motion behind a post. On clearing its edge the
+		// swing must build up from the position the player actually saw.
+		AnkleRoomCm[Side] = FMath::Clamp(Want + Off, 0.0, Goal.OutwardRoomCm);
+		if (Want + Off > Goal.OutwardRoomCm)
+		{
+			AnkleRoomSpeed[Side] = FMath::Min(0.0, AnkleRoomSpeed[Side]);
+		}
 		// A settling step rises clear before travelling across the ground.
-		const double LiftOffCm = Input.Score.bStanding ? 2.0 : 0.6;
-		const double Above = MurimHeroMath::Ease((Goal.LiftCm - LiftOffCm) / (4.0 - 2.0 * Shuffling));
-		InOutWanted[Side].BallCm += Right * ((Side ? 1.0 : -1.0) * AnkleRoomCm[Side] * Above);
+		// The idle flag can change twice while caught against a post.
+		// Follow the actual slowing of the body through that transition.
+		const double LiftOffCm = 0.6 + Shuffling * 0.1;
+		const double Above = MurimHeroMath::Ease((Goal.LiftCm - LiftOffCm) / (4.0 - 2.0 * Low));
+		const double MoveCm = AnkleRoomCm[Side] * Above;
+		InOutWanted[Side].BallCm += Right * ((Side ? 1.0 : -1.0) * MoveCm);
 	}
 }
 

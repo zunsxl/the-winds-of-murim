@@ -134,8 +134,7 @@ FMurimHeroFeetInput FMurimHeroAnimCore::ForFeet(const FMurimHeroMotion& Motion, 
 	Ground.bGoesRound =
 	    Motion.Gait == EMurimHeroGait::Walk && !Motion.bStairs && Motion.Phase == EMurimHeroPhase::Steady;
 	Ground.bPivoting = Motion.Phase == EMurimHeroPhase::Pivot;
-	// The hips begin turning halfway through the braking ramp.
-	Ground.bRoundingPlant = Ground.bPivoting && Motion.PhaseTimeSec >= Motion.BrakeLeftSec;
+	Ground.bRoundingPlant = Motion.bRoundingPlant;
 	Ground.bRunningStride = IsRunningStride(Input.Score, Motion);
 	Ground.TurnLeftDeg = Input.TurnLeftDeg;
 	LastLeadDeg = LeadDeg;

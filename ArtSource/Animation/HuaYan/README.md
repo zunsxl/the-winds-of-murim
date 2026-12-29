@@ -16,7 +16,7 @@ python -I tools/dcc/hero/animation/build_clips.py --work WORK --exported --sheet
 python tools/ue_import/import_hero_animations.py
 ```
 
-The fourth command measures the transforms read back from the FBX files. It writes `report.json` and `joints.json` beside them and draws a contact sheet of every clip in `WORK/sheets`. It needs NumPy, SciPy and Pillow. It fails if any clip breaks a limit in [check.py](../../../tools/dcc/hero/animation/check.py).
+The fourth command measures the transforms read back from the FBX files. It writes `report.json` and `joints.json` beside them and draws a contact sheet of every clip in `WORK/sheets`. It needs NumPy, SciPy and Pillow. It fails if any clip breaks a limit in [check.py](../../../tools/dcc/hero/animation/check.py). For both running leaps, each forearm must roll less than 10° in every five consecutive intervals at 60 Hz. The report sums absolute changes so a quick reversal still counts.
 
 ## How she runs
 

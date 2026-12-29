@@ -529,6 +529,35 @@ bool FMurimHeroShortPivotTest::RunTest(const FString&)
 	return !HasAnyErrors();
 }
 
+// A new reversal can start while the drive of the previous one is still in the pivot phase.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroPivotAgainTest, "MurimCore.Hero.T_CORE_23_PivotAgain",
+                                 GMurimHeroMoveTestFlags)
+bool FMurimHeroPivotAgainTest::RunTest(const FString&)
+{
+	for (const double Dt : TimeSteps)
+	{
+		for (const EMurimHeroGait Gait : {EMurimHeroGait::Jog, EMurimHeroGait::Sprint})
+		{
+			FFlatRun Run(Dt);
+			const FMurimHeroMotion& M = Run.Model.GetMotion();
+			Run.Run(GaitIntent(Gait), 1.0);
+			const FMurimHeroIntent Back = GaitIntent(Gait, 180.0);
+			Run.Step(Back);
+			for (int32 I = 0; I < 1.0 / Dt && (M.BrakeLeftSec > 0.0 || M.SpeedCmPerSec < 185.0); ++I)
+			{
+				Run.Step(Back);
+			}
+			TestTrue(At(TEXT("She is driving out of a pivot"), Dt),
+			         M.Phase == EMurimHeroPhase::Pivot && M.bRoundingPlant && M.SpeedCmPerSec >= 185.0);
+			Run.Step(GaitIntent(Gait));
+			TestTrue(At(TEXT("The new pivot brakes before rounding its own plant"), Dt),
+			         M.Phase == EMurimHeroPhase::Pivot && M.BrakeLeftSec > 0.0 && M.PhaseTimeSec < M.BrakeLeftSec &&
+			             !M.bRoundingPlant);
+		}
+	}
+	return !HasAnyErrors();
+}
+
 // T-CORE-23: A new pivot tells the pose which way to plant even while the torso is unwinding the previous turn.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroPivotSideTest, "MurimCore.Hero.T_CORE_23_PivotAfterOppositeTurn",
                                  GMurimHeroMoveTestFlags)

@@ -1077,9 +1077,14 @@ void FMurimHeroLocomotionModel::Publish(double DeltaSeconds)
 	const double Speed = bStill ? 0.0 : bAir ? SpeedCmPerSec : SpeedCmPerSec * TurnPace;
 	const FMurimVec2 Direction = DirectionOf(TravelYawDeg);
 	const EMurimHeroPhase Phase = CurrentPhase();
-	Motion.PhaseTimeSec = Phase == Motion.Phase ? Motion.PhaseTimeSec + DeltaSeconds : 0.0;
+	// One pivot can replace another without a change of phase. Keep the
+	// published age at zero on the first frame of each, as for other phases.
+	Motion.PhaseTimeSec = Phase == EMurimHeroPhase::Pivot ? FMath::Max(0.0, Pivot.TimeSec - DeltaSeconds)
+	                      : Phase == Motion.Phase         ? Motion.PhaseTimeSec + DeltaSeconds
+	                                                      : 0.0;
 	Motion.Phase = Phase;
 	Motion.PhaseAlpha = CurrentPhaseAlpha();
+	Motion.bRoundingPlant = Drive == EDrive::Pivot && Pivot.TimeSec >= PivotFaceBrakeShare * Pivot.BrakeSec;
 	Motion.BrakeLeftSec =
 	    Drive == EDrive::Stop || (Drive == EDrive::Pivot && !Pivot.bDriving) ? Ramp.GetRemainingSec() : 0.0;
 	Motion.Gait = bStill ? EMurimHeroGait::Idle : LastGait;

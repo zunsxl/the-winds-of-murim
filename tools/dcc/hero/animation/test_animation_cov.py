@@ -1466,6 +1466,19 @@ class TestFullPipelineRecipesLoopsMovesCheckAndCli(unittest.TestCase):
                 travel = np.convolve(np.abs(roll), np.ones(5), mode="valid")
                 self.assertLess(float(travel.max()), 10.0, f"{name} {elbow} from frame {travel.argmax()}")
 
+    def test_export_check_rejects_a_forearm_snap_and_return(self):
+        rig = self.studio.rig
+        clip = self.clips["JumpRunR"]
+        turn = clip.turn.copy()
+        axis = rig_mod.unit(rig.offset("lowerarm_l", "hand_l"))
+        arm = rig.index["lowerarm_l"]
+        turn[10, arm] = turn[10, arm] @ rig_mod.about(axis, 8.)
+        at = rig.forward(turn, clip.pelvis)
+        row = build_clips.measure(self.studio, clip, turn, at)
+        self.assertGreater(row["forearm_roll_5_deg"][0], 10.)
+        self.assertLess(row["forearm_roll_5_deg"][1], 10.)
+        self.assertIn("forearm_roll_5_deg", row["faults"])
+
     def test_checker_measurements_penetration_and_all_fault_branches(self):
         checker = self.studio.checker
         # Measure diverse clips: Walk (loop+shape), Sprint (LONG_KICKS+ankle_stretch), StairUpJog (rising+floor), JogStopAirL (move)
