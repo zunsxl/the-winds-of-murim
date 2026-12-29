@@ -48,6 +48,17 @@ public:
 		return Model.GetPose();
 	}
 
+#if !UE_BUILD_SHIPPING
+	int32 GetOpenEnvelopeHitCount() const
+	{
+		return OpenEnvelopeHitCount;
+	}
+	int32 GetOpenEnvelopeRollbackCount() const
+	{
+		return OpenEnvelopeRollbackCount;
+	}
+#endif
+
 private:
 	AMurimHeroCharacter* GetHero() const;
 	FVector GetDrawnFeetCm(const AMurimHeroCharacter& Hero) const;
@@ -163,6 +174,8 @@ private:
 	double LensStretchSec = 0.0;
 	double LastFrameSec = 0.0;
 	int32 LensStretchFrames = 0;
+	int32 OpenEnvelopeHitCount = 0;
+	int32 OpenEnvelopeRollbackCount = 0;
 #endif
 
 	void RefreshFadeTargets(const AMurimHeroCharacter& Hero);

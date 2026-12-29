@@ -567,12 +567,16 @@ bool UMurimHeroCameraComponent::TryStepOpenEnvelope(double DeltaSeconds, const F
 		LensCheck.SweptCm = Env.LastWholeCm + FMurimHeroCameraModel::MostNudgeCm;
 		LensCheck.ReachCm = Env.LastWholeCm;
 		LensCheck.Frame = GFrameCounter;
+		++OpenEnvelopeHitCount;
 #endif
 		return true;
 	}
 	Model = SavedModel;
 	LastPlaceCm = SavedLastPlace;
 	FrameCache = SavedFrameCache;
+#if !UE_BUILD_SHIPPING
+	++OpenEnvelopeRollbackCount;
+#endif
 	return false;
 }
 

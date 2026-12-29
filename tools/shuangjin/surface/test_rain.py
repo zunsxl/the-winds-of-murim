@@ -712,10 +712,10 @@ class RidgeTests(unittest.TestCase):
         self.assertIn('"Fade": g.node("PerInstanceFadeAmount")', src)
         self.assertIn("max_world_position_offset_displacement=50.0", src)
         self.assertIn("max_world_position_offset_displacement=30.0", src)
-        # Deciduous maples must NOT use opaque FarLeaf_Maple; evergreen broad/pine stay in EXTRA_INSTANCES.
-        self.assertNotIn("FarLeaf_Maple", bm.EXTRA_INSTANCES)
-        self.assertIn("FarLeaf_Broad", bm.EXTRA_INSTANCES)
-        self.assertIn("FarLeaf_Pine", bm.EXTRA_INSTANCES)
+        # Horizon FarTrees stay on masked M_SJ_Leaf (no opaque FarLeaf master/instances).
+        self.assertNotIn("FarLeaf", bm.MASTERS)
+        for name in ("FarLeaf_Broad", "FarLeaf_Maple", "FarLeaf_Pine"):
+            self.assertNotIn(name, bm.EXTRA_INSTANCES)
         # Verify spatial dither mask semantics: Fade=1 untouched, Fade=0 clips 100%, Fade=0.5 passes ~50%.
         dithers = np.linspace(0.0, 0.999, 1000)
         self.assertTrue(np.all(np.minimum(1.0, 0.0 - dithers + 0.379) < 0.38))

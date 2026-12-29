@@ -1014,55 +1014,6 @@ def m_leaf():
     return g.finish()
 
 
-FAR_LEAF = """
-// Opaque horizon canopy for 300-1350 m SM_FarTree_* meshes: zero OpacityMask and zero WPO so Nanite uses its
-// fast fixed-function rasterizer across all 24,102 horizon trees (26M tris) while matching M_SJ_Leaf tone and seasons.
-float age = VC.g;
-float3 c = D.rgb*1.25*(1. + .30*(M.r - .5) + .16*(age - .5));
-float3 season = Tint.rgb/max(dot(Tint.rgb, float3(.30, .52, .18)), .01);
-c *= lerp(float3(1., 1., 1.), season*lerp(.96, 1.12, M.g), saturate(Season*(.55 + .75*age)));
-c *= lerp(1., .42, VC.b)*lerp(float3(1., 1., 1.), float3(.86, .98, 1.06), VC.b);
-// Blend transparent card margins smoothly into deep inner-crown shade over the ragged Moss core.
-c *= lerp(.52, 1., smoothstep(.12, .52, D.a));
-float wet = 0.;
-ORough = max(clamp(ORM.g + .05, .25, .95), .80);
-[branch] if (Wet > 0.001) {
-    wet = Wet;
-    c *= 1. - .24*wet;
-}
-OSpec = Gloss*lerp(1., .55, wet)*.22;
-float day = smoothstep(-.30, -.13, SunDir.z);
-c = lerp(dot(c, float3(.25, .60, .15)).xxx*float3(.86, .98, 1.10), c, lerp(.42, 1., day));
-float white = 0.;
-[branch] if (Snow > 0.001 || Frost > 0.001) {
-    float lie = smoothstep(.30, .80, VN.z)*Snow;
-    white = smoothstep(.15, .75, lie + (M.g - .5)*.35*Snow);
-    c = lerp(c, float3(.72, .76, .82), white*.88);
-    ORough = lerp(ORough, .75, white);
-    c = lerp(c, float3(.50, .54, .58), Frost*.18*(1. - white)*M.b);
-}
-OAO = ORM.r*lerp(1., .38, VC.b);
-ONormal = float3(N.xy*(1. - .5*white), N.z)*Side;
-return saturate(c);
-"""
-
-
-def m_far_leaf():
-    g = Graph("M_SJ_FarLeaf", two_sided=True, blend_mode=ue.BlendMode.BLEND_OPAQUE)
-    uv, P = g.node("TextureCoordinate"), g.world()
-    mac = g.tex("", "T_SJ_Macro", g.code("World tile", 2, {"P": P}, "return P.xy/900. + P.z*float2(.0007, .0011);"), "LINEAR_COLOR", False)
-    ins = {"D": g.rgba(g.tex("Albedo", "T_Leaf_Broad_D", uv, "COLOR")), "N": (g.tex("Normal", "T_Leaf_Broad_N", uv, "NORMAL"), "RGB"),
-           "ORM": (g.tex("Packed", "T_Leaf_Broad_ORM", uv, "MASKS"), "RGB"), "M": (mac, "RGB"), "VC": g.rgba(g.node("VertexColor")),
-           "VN": g.node("VertexNormalWS"), "Wet": g.mpc("Wetness"), "Snow": g.mpc("SnowCover"), "Frost": g.mpc("FrostLevel"),
-           "Tint": g.mpc("SeasonalFoliageTint"), "Season": g.scalar("Season", .5), "Gloss": g.scalar("Gloss", .30),
-           "SunDir": g.mpc("SunDirection"), "Side": g.node("TwoSidedSign")}
-    k = g.code("Far leaf", 3, ins, FAR_LEAF, dict(OSpec=1, ORough=1, OAO=1, ONormal=3))
-    for src, prop in ((k, "BASE_COLOR"), ((k, "ORough"), "ROUGHNESS"), ((k, "OAO"), "AMBIENT_OCCLUSION"),
-                      ((k, "ONormal"), "NORMAL"), ((k, "OSpec"), "SPECULAR")):
-        g.out(src, prop)
-    return g.finish()
-
-
 PAPER = """
 float expo = 1. - saturate(max(VC.a, Dry));
 float3 c = D.rgb*(1. + .20*(M.r - .5));
@@ -1356,7 +1307,6 @@ def m_water():
 
 
 MASTERS = {k[2:].title(): f for k, f in globals().items() if k.startswith("m_")}
-MASTERS["FarLeaf"] = MASTERS.pop("Far_Leaf")
 
 
 EXTRA_INSTANCES = {
@@ -1365,8 +1315,6 @@ EXTRA_INSTANCES = {
         Porous=.0, Macro=.04, Hue=.02, Streak=.0, Runs=.0, Tide=.0, MossGain=.0, Detail=.0, WearRough=.0,
         wear=(1.0, 1.0, 1.0), grime=(1.0, 1.0, 1.0),
     ),
-    "FarLeaf_Broad": slot_spec("FarLeaf", (1, 1), tex="Leaf_Broad", Gloss=.30, Season=.12),
-    "FarLeaf_Pine": slot_spec("FarLeaf", (1, 1), tex="Leaf_Pine", Gloss=.18, Season=.05),
 }
 
 

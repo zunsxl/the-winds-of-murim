@@ -104,8 +104,8 @@ MIN_PLACEMENTS = 50000  # a table set smaller than this is a half-written one
 MAX_EFFECT_SITES = 64  # per GPU batch
 SHADOW_ORDER = ("Beacon", "Threshold", "Room", "Hearth", "Street")
 VOLUMETRIC_LIGHT_KINDS = frozenset(("Threshold", "Street", "Beacon"))
-LIGHT_DRAW_CM = {"Beacon": 60000, "Threshold": 11000, "Street": 11000, "Hearth": 3500, "Room": 2800, "Fill": 3500}
-LIGHT_FADE_CM = {"Room": 600.0, "Hearth": 1000.0, "Fill": 1000.0}
+LIGHT_DRAW_CM = {"Beacon": 60000, "Threshold": 11000, "Street": 11000, "Hearth": 3500, "Room": 4000, "Fill": 3500}
+LIGHT_FADE_CM = {"Hearth": 1000.0, "Fill": 1000.0}
 # Meshes without a row value: small wares drop out early, structures never.
 CULL_BY_GROUP = {"Furniture": 4500, "Trade": 7000, "Street": 14000}
 WATER_SETTING = {0: 3, 1: 1, 2: 0}  # berth row: sheltered inlet, harbour, open estuary

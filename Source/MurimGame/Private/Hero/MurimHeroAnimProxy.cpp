@@ -61,8 +61,7 @@ bool FMurimHeroWorldFloor::Trace(const FVector& From, const FVector& To, FHitRes
 
 namespace
 {
-constexpr double FloorCacheInvCellCm = 0.5; // 2.0 cm hash bucket; exact XY match required before reuse
-constexpr double FloorCacheExactXyTolSqCm = 0.05 * 0.05; // 0.5 mm: reuse only the same traced vertical ray
+constexpr double FloorCacheInvCellCm = 0.5; // 2.0 cm hash bucket; exact XY equality required before reuse
 constexpr double FloorCacheHitTopMarginCm = 0.1;
 
 uint32 HashFloorCell(int32 CellX, int32 CellY)
@@ -72,7 +71,7 @@ uint32 HashFloorCell(int32 CellX, int32 CellY)
 
 bool IsSameFloorQueryXY(const FVector& AtCm, double EntryX, double EntryY)
 {
-	return FMath::Square(AtCm.X - EntryX) + FMath::Square(AtCm.Y - EntryY) <= FloorCacheExactXyTolSqCm;
+	return AtCm.X == EntryX && AtCm.Y == EntryY;
 }
 } // namespace
 

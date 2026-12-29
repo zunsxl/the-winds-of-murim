@@ -2849,6 +2849,45 @@ bool FMurimHeroFloorCacheExactXYTest::RunTest(const FString& Parameters)
 		TestFalse(TEXT("Edge Hit->Miss off-ledge misses"),
 		          Floor.FindTop(FVector(6000.1, 0.0, FloorZ + 300.0), 20.0, 20.0, Hit, Norm));
 	}
+	// Sub-millimeter separation (0.02 cm) across the riser at X = 1.0 in both query orders must NOT alias.
+	{
+		FMurimHeroWorldFloor Floor(W.World, W.Hero, false);
+		FVector HitLo = FVector::ZeroVector, HitHi = FVector::ZeroVector, Norm = FVector::UpVector;
+		TestTrue(TEXT("Tight riser A->B low side (0.99) hits"),
+		         Floor.FindTop(FVector(0.99, 0.0, FloorZ + 10.0), 40.0, 40.0, HitLo, Norm));
+		TestTrue(TEXT("Tight riser A->B high side (1.01) hits"),
+		         Floor.FindTop(FVector(1.01, 0.0, FloorZ + 10.0), 40.0, 40.0, HitHi, Norm));
+		TestEqual(TEXT("Tight riser A->B low Z"), HitLo.Z, FloorZ, 0.5);
+		TestEqual(TEXT("Tight riser A->B high Z"), HitHi.Z, FloorZ + 20.0, 0.5);
+	}
+	{
+		FMurimHeroWorldFloor Floor(W.World, W.Hero, false);
+		FVector HitHi = FVector::ZeroVector, HitLo = FVector::ZeroVector, Norm = FVector::UpVector;
+		TestTrue(TEXT("Tight riser B->A high side (1.01) hits"),
+		         Floor.FindTop(FVector(1.01, 0.0, FloorZ + 10.0), 40.0, 40.0, HitHi, Norm));
+		TestTrue(TEXT("Tight riser B->A low side (0.99) hits"),
+		         Floor.FindTop(FVector(0.99, 0.0, FloorZ + 10.0), 40.0, 40.0, HitLo, Norm));
+		TestEqual(TEXT("Tight riser B->A high Z"), HitHi.Z, FloorZ + 20.0, 0.5);
+		TestEqual(TEXT("Tight riser B->A low Z"), HitLo.Z, FloorZ, 0.5);
+	}
+	// Sub-millimeter separation (0.02 cm) across the open drop edge at X = 6001.0 in both orders must NOT alias.
+	{
+		FMurimHeroWorldFloor Floor(W.World, W.Hero, false);
+		FVector Hit = FVector::ZeroVector, Norm = FVector::UpVector;
+		TestFalse(TEXT("Tight edge Miss->Hit off-ledge (6000.99) misses"),
+		          Floor.FindTop(FVector(6000.99, 0.0, FloorZ + 300.0), 20.0, 20.0, Hit, Norm));
+		TestTrue(TEXT("Tight edge Miss->Hit on-ledge (6001.01) hits"),
+		         Floor.FindTop(FVector(6001.01, 0.0, FloorZ + 300.0), 20.0, 20.0, Hit, Norm));
+		TestEqual(TEXT("Tight edge Miss->Hit ledge Z"), Hit.Z, FloorZ + 300.0, 0.5);
+	}
+	{
+		FMurimHeroWorldFloor Floor(W.World, W.Hero, false);
+		FVector Hit = FVector::ZeroVector, Norm = FVector::UpVector;
+		TestTrue(TEXT("Tight edge Hit->Miss on-ledge (6001.01) hits"),
+		         Floor.FindTop(FVector(6001.01, 0.0, FloorZ + 300.0), 20.0, 20.0, Hit, Norm));
+		TestFalse(TEXT("Tight edge Hit->Miss off-ledge (6000.99) misses"),
+		          Floor.FindTop(FVector(6000.99, 0.0, FloorZ + 300.0), 20.0, 20.0, Hit, Norm));
+	}
 	// Strict Z-window containment on exact repeated XY: window strictly above surface must NOT reuse cached hit.
 	{
 		FMurimHeroWorldFloor Floor(W.World, W.Hero, false);

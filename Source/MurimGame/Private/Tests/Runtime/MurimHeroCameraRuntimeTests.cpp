@@ -2160,9 +2160,9 @@ bool FMurimHeroCameraEnvelopeAndRollbackTest::RunTest(const FString& Parameters)
 {
 	using namespace MurimHeroCameraRuntimeTest;
 	constexpr double Dt30 = 1.0 / 30.0;
-	constexpr double Dt60 = 1.0 / 60.0;
+	constexpr double Dt120 = 1.0 / 120.0; // LooksPerSec == 120 -> single substep, always bypasses TryStepOpenEnvelope.
 
-	// 1. Open-air 30 Hz multi-substep (exercises TryStepOpenEnvelope) must match two 60 Hz single-substep updates.
+	// 1. Open-air 30 Hz multi-substep (exercises TryStepOpenEnvelope) must match four 120 Hz single-substep updates.
 	FSet Fast;
 	FSet Ref;
 	if (!TestTrue(TEXT("Fast world ready"), Fast.Init()) || !TestTrue(TEXT("Ref world ready"), Ref.Init()))
@@ -2171,30 +2171,34 @@ bool FMurimHeroCameraEnvelopeAndRollbackTest::RunTest(const FString& Parameters)
 	}
 	Fast.Place(FVector(0.0, 0.0, 0.0), 0.0);
 	Ref.Place(FVector(0.0, 0.0, 0.0), 0.0);
-	for (int32 Step = 0; Step < 20; ++Step)
+	for (int32 Step = 1; Step <= 20; ++Step)
 	{
-		const FVector FeetFast(Step * 20.0, 0.0, 0.0);
-		Fast.Hero->SetActorLocation(FeetFast + FVector(0.0, 0.0, 90.0));
+		const double PrevX = (Step - 1) * 20.0;
+		const double NextX = Step * 20.0;
+		Fast.Hero->SetActorLocation(FVector(NextX, 0.0, 90.0));
 		Fast.Camera->AddLookCounts(6.0, 1.5);
 		Fast.Camera->StepCamera(Dt30);
 
-		for (int32 Sub = 0; Sub < 2; ++Sub)
+		for (int32 Sub = 1; Sub <= 4; ++Sub)
 		{
-			const FVector FeetSub((Step - 0.5 + 0.5 * Sub) * 20.0, 0.0, 0.0);
-			Ref.Hero->SetActorLocation(FVector(FMath::Max(0.0, FeetSub.X), 0.0, 90.0));
-			Ref.Camera->AddLookCounts(3.0, 0.75);
-			Ref.Camera->StepCamera(Dt60);
+			const double SubX = FMath::Lerp(PrevX, NextX, static_cast<double>(Sub) / 4.0);
+			Ref.Hero->SetActorLocation(FVector(SubX, 0.0, 90.0));
+			Ref.Camera->AddLookCounts(1.5, 0.375);
+			Ref.Camera->StepCamera(Dt120);
 		}
 	}
 	const FMurimHeroCameraPose& FastOpen = Fast.Camera->GetPose();
 	const FMurimHeroCameraPose& RefOpen = Ref.Camera->GetPose();
+	TestTrue(TEXT("30 Hz open-air path actually exercised TryStepOpenEnvelope"),
+	         Fast.Camera->GetOpenEnvelopeHitCount() > 0);
+	TestEqual(TEXT("120 Hz reference path never uses TryStepOpenEnvelope"), Ref.Camera->GetOpenEnvelopeHitCount(), 0);
 	TestFalse(TEXT("Open-air envelope stays unpulled"), FastOpen.bPulledIn);
-	TestTrue(TEXT("Open-air envelope matches plain substeps within 1 cm"),
+	TestTrue(TEXT("Open-air envelope matches 120 Hz single-substeps within 1 cm"),
 	         FVector::Dist(Vec(FastOpen.LensCm), Vec(RefOpen.LensCm)) < 1.0);
-	TestTrue(TEXT("Open-air envelope yaw matches plain substeps"),
+	TestTrue(TEXT("Open-air envelope yaw matches 120 Hz single-substeps"),
 	         FMath::Abs(FastOpen.YawDeg - RefOpen.YawDeg) < 0.05);
 
-	// 2. Wall entering the envelope triggers rollback (including FrameCache) and matches plain substeps.
+	// 2. Establish an open unpulled frame first, then introduce a wall behind the hero to force a real envelope rollback.
 	FSet WallFast;
 	FSet WallRef;
 	if (!TestTrue(TEXT("WallFast world ready"), WallFast.Init()) ||
@@ -2202,24 +2206,43 @@ bool FMurimHeroCameraEnvelopeAndRollbackTest::RunTest(const FString& Parameters)
 	{
 		return false;
 	}
-	WallFast.Box(FVector(-140.0, 0.0, 150.0), FVector(20.0, 500.0, 200.0));
-	WallRef.Box(FVector(-140.0, 0.0, 150.0), FVector(20.0, 500.0, 200.0));
 	WallFast.Place(FVector(0.0, 0.0, 0.0), 0.0);
 	WallRef.Place(FVector(0.0, 0.0, 0.0), 0.0);
+	for (int32 OpenStep = 0; OpenStep < 2; ++OpenStep)
+	{
+		WallFast.Camera->AddLookCounts(4.0, 0.0);
+		WallFast.Camera->StepCamera(Dt30);
+		for (int32 Sub = 0; Sub < 4; ++Sub)
+		{
+			WallRef.Camera->AddLookCounts(1.0, 0.0);
+			WallRef.Camera->StepCamera(Dt120);
+		}
+	}
+	TestFalse(TEXT("Wall test starts in open air (not pulled in)"), WallFast.Camera->GetPose().bPulledIn);
+	TestTrue(TEXT("Wall test exercises envelope before wall appears"), WallFast.Camera->GetOpenEnvelopeHitCount() > 0);
+
+	// Now spawn a wall inside the camera reach behind the hero so the next 30 Hz frame enters TryStepOpenEnvelope and
+	// rolls back (including FrameCache) to the substep loop.
+	WallFast.Box(FVector(-140.0, 0.0, 150.0), FVector(20.0, 500.0, 200.0));
+	WallRef.Box(FVector(-140.0, 0.0, 150.0), FVector(20.0, 500.0, 200.0));
 	for (int32 Step = 0; Step < 10; ++Step)
 	{
 		WallFast.Camera->AddLookCounts(4.0, 0.0);
 		WallFast.Camera->StepCamera(Dt30);
-		for (int32 Sub = 0; Sub < 2; ++Sub)
+		for (int32 Sub = 0; Sub < 4; ++Sub)
 		{
-			WallRef.Camera->AddLookCounts(2.0, 0.0);
-			WallRef.Camera->StepCamera(Dt60);
+			WallRef.Camera->AddLookCounts(1.0, 0.0);
+			WallRef.Camera->StepCamera(Dt120);
 		}
 	}
 	const FMurimHeroCameraPose& FastWall = WallFast.Camera->GetPose();
 	const FMurimHeroCameraPose& RefWall = WallRef.Camera->GetPose();
+	TestTrue(TEXT("Wall entering open envelope actually triggered rollback"),
+	         WallFast.Camera->GetOpenEnvelopeRollbackCount() > 0);
+	TestEqual(TEXT("120 Hz reference never uses envelope or rollback"),
+	          WallRef.Camera->GetOpenEnvelopeHitCount() + WallRef.Camera->GetOpenEnvelopeRollbackCount(), 0);
 	TestTrue(TEXT("Wall triggers pull-in after envelope rollback"), FastWall.bPulledIn && RefWall.bPulledIn);
-	TestTrue(TEXT("Envelope rollback pose matches plain substeps"),
+	TestTrue(TEXT("Envelope rollback pose matches 120 Hz single-substeps"),
 	         FVector::Dist(Vec(FastWall.LensCm), Vec(RefWall.LensCm)) < 0.5);
 	return !HasAnyErrors();
 }

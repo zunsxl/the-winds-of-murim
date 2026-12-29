@@ -282,14 +282,14 @@ class AssembleWave2Tests(unittest.TestCase):
         for idx, (row, fill, shadow) in enumerate(cases):
             mod._spawn_point_light(idx, row, fill, shadow)
 
-        # Hearth & Fill: no GI; Fill & unshadowed Room: no reflection; shadowed Room keeps reflection; Room draw=2800/fade=600.
+        # Hearth & Fill: no GI; Fill & unshadowed Room: no reflection; shadowed Room keeps reflection; Room draw=4000/fade=1500.
         self.assertEqual(captured[0]["indirect_lighting_intensity"], 0.0)
         spawned[0].light_component.set_affect_global_illumination.assert_called_once_with(False)
         spawned[0].light_component.set_affect_reflection.assert_called_once_with(True)
         self.assertEqual(captured[1]["indirect_lighting_intensity"], 0.0)
         spawned[1].light_component.set_affect_global_illumination.assert_called_once_with(False)
         spawned[1].light_component.set_affect_reflection.assert_called_once_with(False)
-        self.assertEqual((captured[2]["max_draw_distance"], captured[2]["max_distance_fade_range"]), (2800.0, 600.0))
+        self.assertEqual((captured[2]["max_draw_distance"], captured[2]["max_distance_fade_range"]), (4000.0, 1500.0))
         self.assertEqual(captured[2]["indirect_lighting_intensity"], 1.0)
         spawned[2].light_component.set_affect_reflection.assert_called_once_with(False)
         spawned[3].light_component.set_affect_reflection.assert_called_once_with(True)

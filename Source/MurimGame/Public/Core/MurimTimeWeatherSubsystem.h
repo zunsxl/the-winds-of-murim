@@ -312,8 +312,11 @@ private:
 	{
 		TWeakObjectPtr<ULightComponent> LightComp;
 		float BaseIntensity = 0.0f;
+		float MaxDrawDistanceCm = 0.0f;
+		float AttenuationRadiusCm = 0.0f;
 		bool bAllowShadow = false;
 		bool bShadowAwake = false;
+		bool bWithinDrawRange = true;
 		bool bRefreshYawToggle = false;
 	};
 
@@ -444,13 +447,17 @@ private:
 	void StepRegisteredBerths(bool bForceAll = false);
 	void UpdateLightingAndVfx(bool bForceImmediate = false);
 	void ResetUrbanShadowWakeFlags(bool bUrbanLit, bool bForceImmediate, bool bDuskStagger);
+	void ResetUrbanLightDrawRange();
 	void ApplyAllUrbanLights(float Weight, bool bUrbanLit, bool bForceImmediate, bool bDuskStagger);
 	void UpdateUrbanAndLowTierLighting(float UrbanLightWeight, bool bForceImmediate = false);
+	static bool IsUrbanLightOutsideDrawRange(const FCachedLightEntry& Entry, const ULightComponent& Comp,
+	                                         const FVector& CamPosCm, double DrawDistScale);
+	void UpdateUrbanLightDrawDistanceCulling(bool bForce = false);
 	void StepDuskShadowWake();
 	void UpdateCameraShelterAndDistrict();
 	void UpdateFrustumTrackedVfxLocations();
-	void SyncFlameVfxDistanceCulling(float UrbanWeight, float SimSpeed, const FVector& WindVec);
-	void SyncLocalVfxDistanceCulling(float SeasonFloat, float SimSpeed, const FVector& WindVec);
+	void SyncFlameVfxDistanceCulling(float UrbanWeight, float SimSpeed, const FVector& WindVec, double ViewDistScale);
+	void SyncLocalVfxDistanceCulling(float SeasonFloat, float SimSpeed, const FVector& WindVec, double ViewDistScale);
 	void UpdateVfxDistanceCulling(bool bForce = false);
 	/** Applies the map's own air and light profile. Returns false when the map uses the shared drivers. */
 	void ApplyAtmosphereLocalFog(float PocketRadial, float PocketHeight, const FLinearColor& Albedo,
@@ -543,6 +550,10 @@ private:
 	int32 DuskShadowWakeCursor = 0;
 	bool bHasVfxCullCamPos = false;
 	FVector LastVfxCullCamPosCm = FVector::ZeroVector;
+	double LastVfxViewDistScale = -1.0;
+	bool bHasLightCullCamPos = false;
+	FVector LastLightCullCamPosCm = FVector::ZeroVector;
+	double LastLightCullDistScale = -1.0;
 	bool bRoomLampIndexDirty = true;
 	bool bHasLastBerthCamLoc = false;
 	FVector LastBerthCamLocCm = FVector::ZeroVector;

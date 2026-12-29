@@ -296,16 +296,14 @@ def rain_glint(master, nodes, *, verify=False):
         # Upgrade a graph saved before the eave line or before the EnableRainGlint static switches.
         if not verify and alpha == field and light == field and not rain_switches(nodes):
             src_alpha, src_light = list(edit.get_inputs_for_material_expression(master, field))[:2]
-            src_pins = []
-            for pin_obj in list(field.get_editor_property("inputs"))[:2]:
-                out_name = ""
-                try:
-                    expr_in = pin_obj.get_editor_property("input")
-                    out_name = str(expr_in.get_editor_property("output_name") or "") if expr_in else ""
-                except Exception:
-                    out_name = ""
-                src_pins.append(out_name)
-            alpha_pin, light_pin = (src_pins + ["", ""])[:2]
+            alpha_pin = (
+                str(edit.get_input_node_output_name_for_material_expression(field, src_alpha) or "")
+                if src_alpha else ""
+            )
+            light_pin = (
+                str(edit.get_input_node_output_name_for_material_expression(field, src_light) or "")
+                if src_light else ""
+            )
             if pin_names(field)[-1:] == ("BackdropZ",) and not eave_nodes(nodes):
                 connect_rain(master, src_alpha, src_light, light_pin)
                 install_eave_line(master, nodes, field)

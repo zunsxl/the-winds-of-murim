@@ -106,12 +106,19 @@ class WeatherTests(unittest.TestCase):
                 return [links.get(pin.values["input_name"], (None, ""))[0] for pin in node.values["inputs"]]
             return [links.get("True", (None, ""))[0], links.get("False", (None, ""))[0]]
 
+        def input_output_name(node, source):
+            for linked_node, pin in node.values.get("connections", {}).values():
+                if linked_node is source:
+                    return pin
+            return ""
+
         p.edit.create_material_expression.side_effect = make
         p.edit.connect_material_expressions.side_effect = connect
         p.edit.connect_material_property.side_effect = output
         p.edit.get_material_property_input_node.side_effect = lambda master, prop: self.outputs[prop][0]
         p.edit.get_material_property_input_node_output_name.side_effect = lambda master, prop: self.outputs[prop][1]
         p.edit.get_inputs_for_material_expression.side_effect = inputs
+        p.edit.get_input_node_output_name_for_material_expression.side_effect = input_output_name
         p.edit.get_material_expressions.return_value = self.nodes
         p.edit.get_statistics.return_value.num_pixel_shader_instructions = 120
         p.exists = Mock(return_value=False)
@@ -291,8 +298,28 @@ class WeatherTests(unittest.TestCase):
         self.assertEqual({k: v for k, v in links.items() if k != "Eave"}, kept)
         self.assertEqual(glint.values["code"], p.RAIN_CODE)
         self.assertEqual(len(self.nodes), count + 4)
+        sw_alpha, _ = self.outputs[self.opacity]
+        sw_light, _ = self.outputs[self.emission]
+        self.assertEqual(sw_alpha.values["connections"]["False"], (self.alpha, ""))
+        self.assertEqual(sw_light.values["connections"]["False"], (self.light, "RGB"))
         p.weather_material()
         self.assertEqual(len(self.nodes), count + 4)
+
+    def test_legacy_upgrade_preserves_named_upstream_output_pins(self):
+        p = self.particles
+        self.outputs[self.opacity] = (self.alpha, "AlphaOut")
+        self.outputs[self.emission] = (self.light, "RGB")
+        p.weather_material()
+        glint = self._glint_node()
+        for node in p.rain_switches(self.nodes):
+            self.nodes.remove(node)
+        self.outputs[self.opacity] = (glint, "")
+        self.outputs[self.emission] = (glint, "DropLight")
+        p.weather_material()
+        sw_alpha, _ = self.outputs[self.opacity]
+        sw_light, _ = self.outputs[self.emission]
+        self.assertEqual(sw_alpha.values["connections"]["False"], (self.alpha, "AlphaOut"))
+        self.assertEqual(sw_light.values["connections"]["False"], (self.light, "RGB"))
 
     def test_a_broken_eave_line_is_not_saved(self):
         p = self.particles
