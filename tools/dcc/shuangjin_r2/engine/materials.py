@@ -30,6 +30,10 @@ PEAK = 14.               # how much stronger than water the film on the eye mirr
 # For the game, whose sky is brighter and has roofs. With these values the lab's film stays as it is.
 ROOFED = 1.              # share of PEAK that is left under a roof
 SKY_SOFT = .8            # how gently the mirrored sky comes in above the horizon
+SHUT = None              # the slot of custom primitive data that tells how far the lids are closed, which hides the film
+PLAIN_SHADOW = False     # hair casts the shadow of the plain cut-out. The dither leaves grains on the skin under a bright sun
+EYE_SCATTERS = True      # light under the white of the eye. The engine works in blocks of 8 pixels, which showed in dark irises
+TUNE = {}                # {slot without M_SJ2_, or parent, or Face: values}, laid over those of the recipe
 OVERHEAD = 0.            # share of the mirror taken from the sky high overhead, which an eye that looks up would show on its pupil
 NOTES = {                # goes into every record, for the reviewers
     'eyes': f'An iris refracted under a clear film. The film mirrors the open sky {PEAK:g} times as strongly as water, and '
@@ -140,6 +144,13 @@ def wetness(g):
     return g.code('Rain that reaches this person', 1, 'return Wet * saturate(Open);', Wet=wet, Open=exposed(g))
 
 
+def lids(g):
+    """How far the eye is closed, 0 when nobody tells."""
+    if SHUT is None:
+        return g.scalar('Shut', 0.)
+    return g.scalar('Shut', 0., 'Weather', use_custom_primitive_data=True, primitive_data_index=SHUT)
+
+
 def peak(g):
     """How strongly the film on the eye mirrors the sky. Under a roof there is no sky to mirror."""
     full = g.scalar('Peak', PEAK)
@@ -193,8 +204,10 @@ def body():
         float2 hue = D.gb / max(D.r, .02) - Skin.gb / Skin.r;
         float like = (1 - smoothstep(.09, .17, length(hue))) * smoothstep(.05, .12, D.r) * FindSkin;
         float skin = max(smoothstep(.06, .45, Msk.r), like * (1 - saturate(Msk.b * 2)) * (1 - saturate(Orm.b * 4)));
-        return float3(skin, Msk.gb);''', Msk=maps['MSK'], D=maps['D'], Orm=maps['ORM'],
-                         Skin=g.vector('SkinColour', (.42, .21, .15, 1.)), FindSkin=g.scalar('FindSkin', 0.))
+        skin = max(skin, HairIsSkin * smoothstep(.02, .3, Msk.b));      // for a chart whose mask calls bare skin hair
+        return float3(skin, Msk.g, Msk.b * (1 - HairIsSkin));''', Msk=maps['MSK'], D=maps['D'], Orm=maps['ORM'],
+                         Skin=g.vector('SkinColour', (.42, .21, .15, 1.)), FindSkin=g.scalar('FindSkin', 0.),
+                         HairIsSkin=g.scalar('HairIsSkin', 0.))
     cls = g.code('Cloth classes outside skin, eyes and hair', 4, '''
         float4 w = saturate(float4(Rgb, A - 1 / 255.));     // Nothing set means wood, metal or skin, which have no weave.
         return w / max(dot(w, 1), 1) * saturate(1 - max(Msk.r, max(Msk.g, Msk.b))) * Cloth;''',
@@ -228,19 +241,24 @@ def body():
     rough = g.code('Roughness by material, threads around the painted value', 1, RAIN + f'''
         float cloth = Orm.g + dot(W, float4(H.g - {even('Hemp'):.4f}, S.g - {even('Silk'):.4f},
                                             L.g - {even('Leather'):.4f}, Q.g - {even('Quilt'):.4f})) * (1 - Metal);
+        cloth *= lerp(1, FineRough, saturate(W.y + W.z) * (1 - Metal));
         float r = saturate(cloth) * lerp(1, SkinGloss, Msk.r) + (P.g - .5) * .12 * Msk.r;
+        r = max(r, SkinLeast * Msk.r);
         r = lerp(r, .075, saturate(Msk.g * 1.3));
         r = lerp(r, .5, Msk.b * .7);
         r = lerp(r, min(r, .34), soak * saturate(W.x + W.w + W.y + W.z + Msk.b) * .75);
         r = lerp(r, min(r, .3), soak * Msk.r * .8);
         return clamp(r, .05, 1);''', Orm=maps['ORM'], Msk=maps['MSK'], W=cls, Metal=metal, H=detail['HempORM'],
                    S=detail['SilkORM'], L=detail['LeatherORM'], Q=detail['QuiltORM'], P=pore['ORM'],
-                   SkinGloss=g.scalar('SkinGloss', 1.), Wet=wet, Up=up)
+                   SkinGloss=g.scalar('SkinGloss', 1.), Wet=wet, Up=up, FineRough=g.scalar('FineRough', 1.),
+                   SkinLeast=g.scalar('SkinLeast', 0.))
     diffuse = g.code('Diffuse', 3, 'return C * (1 - M);', C=colour, M=metal)
     f0 = g.code('Reflectance facing the camera', 3, '''
         // Loose fibre shades itself, so matte cloth mirrors about half of what hide does.
         float plain = lerp(.04, .028, saturate(Msk.r + Msk.g)) * (1 - .2 * W.y - .5 * (W.x + W.w));
-        return lerp(plain.xxx, max(C, .02), M);''', C=colour, M=metal, Msk=maps['MSK'], W=cls)
+        plain *= lerp(1, FineShine, saturate(W.y + W.z));      // silk and leather
+        return lerp(plain.xxx, max(C, .02), M);''', C=colour, M=metal, Msk=maps['MSK'], W=cls,
+                FineShine=g.scalar('FineShine', 1.))
     second = g.code('Broad second lobe', 1, 'return saturate(R * 1.45 + .05);', R=rough)
     fuzz = g.code('Loose fibre', 1, RAIN + 'return (W.x * .2 + W.w * .25 + W.y * .05) * (1 - M) * Gain * (1 - soak * .8);',
                   W=cls, M=metal, Gain=g.scalar('FuzzGain', 1.), Wet=wet, Up=up)
@@ -335,10 +353,15 @@ def dither(g, alpha, sharp):
     fn = ue.load_asset('/Engine/Functions/Engine_MaterialFunctions02/Utility/DitherTemporalAA')
     call = g.node('MaterialFunctionCall')
     call.set_material_function(fn)
-    g.feed(g.code('Strand coverage', 1, 'return saturate((A - .5) * Sharp + .5 + Bias);', A=alpha,
-                  Sharp=g.scalar('AlphaSharp', sharp), Bias=g.scalar('AlphaBias', .12)), call,
-           EDIT.get_material_expression_input_names(call)[0])
-    return Wire(call)
+    cover = g.code('Strand coverage', 1, 'return saturate((A - .5) * Sharp + .5 + Bias);', A=alpha,
+                   Sharp=g.scalar('AlphaSharp', sharp), Bias=g.scalar('AlphaBias', .12))
+    g.feed(cover, call, EDIT.get_material_expression_input_names(call)[0])
+    if not PLAIN_SHADOW:
+        return Wire(call)
+    switch = g.node('ShadowReplace')
+    g.feed(Wire(call), switch, 'Default')
+    g.feed(cover, switch, 'Shadow')
+    return Wire(switch)
 
 
 def lock():
@@ -356,7 +379,10 @@ def lock():
     colour = g.code('Dye, grey strands, root and depth', 3, '''
         float id = Hrt.g;
         float grey = smoothstep(0, .04, Share - id) * lerp(.3, 1, smoothstep(0, .5, Share));
-        float3 c = lerp(Dye + Floor * float3(1, .66, .46), float3(.60, .585, .55), grey);   // black hair is dark brown
+        // Dark hair alone can be made darker and less brown for a brighter sky. Grey hair has a pale dye and keeps it.
+        float tone = dot(Dye, float3(.21, .72, .07)), night = 1 - smoothstep(DarkFrom, DarkTo, tone);
+        float3 dyed = lerp(Dye, tone, Ashen * night) * lerp(1, Dark, night);
+        float3 c = lerp(dyed + Floor * float3(1, .66, .46), float3(.60, .585, .55), grey);   // black hair is dark brown
         float shade = lerp(Root, Tip, smoothstep(0, .25, Hrt.r)) * lerp(.62, 1, smoothstep(0, .9, Hrt.b));
         // Pale hair passes light on to its neighbours, so it shades less at the root than black hair. Inside sets that
         // share by hand. Soft pulls the drawn strands towards their mean tone, so a lock reads as one soft shape.
@@ -366,7 +392,8 @@ def lock():
         return saturate(c) * lerp(1, .6, Wet);''', Hrt=hrt, Da=da, Dye=dye.rgb, Share=Wire(raw, 'A'),
                     Floor=g.scalar('Floor', .002), Root=g.scalar('RootTone', .68), Tip=g.scalar('TipTone', 1.),
                     Vary=g.scalar('StrandVary', .14), Warm=g.scalar('StrandWarm', .25), Wet=wet,
-                    Soft=g.scalar('Soft', 0.), Inside=g.scalar('Inside', -1.))
+                    Soft=g.scalar('Soft', 0.), Inside=g.scalar('Inside', -1.), Dark=g.scalar('Dark', 1.), Ashen=g.scalar('Ashen', 0.),
+                    DarkFrom=g.scalar('DarkFrom', .16), DarkTo=g.scalar('DarkTo', .3))
     along = g.code('Towards the root', 2, 'return normalize(1 - Flow.rg * 2 + float2(1e-4, 0));', Flow=flow)
     slab = g.closure('SlabBSDF', {
         'Diffuse Albedo': colour,
@@ -466,10 +493,10 @@ def eye():
     look = profile('Sclera', (.72, .55, .48))
     slab = g.closure('SlabBSDF', {
         'Diffuse Albedo': colour, 'F0': g.code('Sheen of the white', 1, 'return .04 * White;', White=white),
-        'Roughness': g.scalar('ScleraRoughness', .38), 'SSS MFP Scale': white},
-        sub_surface_type=ue.MaterialSubSurfaceType.MSS_DIFFUSION, subsurface_profile=look)
+        'Roughness': g.scalar('ScleraRoughness', .38), **({'SSS MFP Scale': white} if EYE_SCATTERS else {})},
+        **(dict(sub_surface_type=ue.MaterialSubSurfaceType.MSS_DIFFUSION, subsurface_profile=look) if EYE_SCATTERS else {}))
     g.out(slab, 'FRONT_MATERIAL')
-    props(g.mat, subsurface_profile=look)
+    props(g.mat, subsurface_profile=look if EYE_SCATTERS else None)
     return g.finish()
 
 
@@ -491,13 +518,13 @@ def film():
         float side = dot(N, normalize(cross(float3(0, 0, 1), V)));
         float up = reflect(-V, N).z;
         float rises = smoothstep(Low, Low + Soft, up - Curve * side * side) * (1 - Overhead * smoothstep(.25, .5, up));
-        float mirror = min(fresnel, .034) * lerp(.07, Peak, rises) * (1 - Block * lid);
+        float mirror = min(fresnel, .034) * lerp(.07, Peak, rises) * (1 - Block * lid) * (1 - saturate(Shut));
         float dark = (1 - dot(Rgb, float3(.21, .72, .07))) * lid * LidShade;
         float whole = mirror + dark * (1 - mirror);
         return float2(mirror / max(whole, 1e-4), whole);''', N=g.up(), V=g.node_wire('CameraVectorWS'), Rgb=Wire(raw, ''),
                    A=Wire(raw, 'A'), Use=g.scalar('UseDye', 0.), LidShade=g.scalar('LidShade', .8), Low=g.scalar('Horizon', .05),
                    Soft=g.scalar('SkySoft', SKY_SOFT), Curve=g.scalar('SkyCurve', .8),
-                   Peak=peak(g), Block=g.scalar('LidBlock', .3), Overhead=g.scalar('Overhead', OVERHEAD))
+                   Peak=peak(g), Block=g.scalar('LidBlock', .3), Overhead=g.scalar('Overhead', OVERHEAD), Shut=lids(g))
     slab = g.closure('SlabBSDF', {
         'Diffuse Albedo': g.node_wire('Constant3Vector', constant=ue.LinearColor(0., 0., 0., 0.)),     # any light of its own reddens the pupil
         'F0': g.code('Reflectance', 1, 'return P.x;', P=parts), 'Roughness': g.scalar('FilmRough', .09)})
@@ -606,10 +633,17 @@ def recipe(slot, p):
     return tile_recipe(find, root, name, new)
 
 
-def dress(slot, p):
-    """The instance for one slot of one person, with that person's own skin profile."""
+def tuned(slot, p):
+    """Family, maps and values as recipe() gives them, with those for all and those for this person laid over. Then the latter alone."""
     family, maps, values = recipe(slot, p)
     own = core.settings(p.i, 'engine').get(slot.split('_', 2)[-1], {})
+    face = TUNE.get('Face', {}) if slot.endswith('_Face') else {}
+    return family, maps, {**values, **TUNE.get(family, {}), **face, **TUNE.get(slot.removeprefix('M_SJ2_'), {}), **own}, own
+
+
+def dress(slot, p):
+    """The instance for one slot of one person, with that person's own skin profile."""
+    family, maps, values, own = tuned(slot, p)
     shared = family in ('Tile', 'Card', 'Lock', 'Strand', 'Wet') and not own
     owner = '' if shared else p.key + '_'
     label = slot.removeprefix('M_').replace('SJ2_', 'R2_', 1).replace('SJ_', 'R1_', 1)
@@ -618,7 +652,6 @@ def dress(slot, p):
     EDIT.clear_all_material_instance_parameters(mi)
     for tag, path in maps.items():
         EDIT.set_material_instance_texture_parameter_value(mi, tag, ingest(path))
-    values = {**values, **own}
     for key, value in values.items():
         EDIT.set_material_instance_scalar_parameter_value(mi, key, float(value))
     if family in ('Body', 'Mouth'):

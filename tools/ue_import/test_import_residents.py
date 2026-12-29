@@ -58,7 +58,7 @@ class Levels(unittest.TestCase):
     def test_screen_size_follows_the_shoulder_lens(self):
         self.assertAlmostEqual(res.screen_size(1., 1.), 2.317, places=3)
         near, far = (res.screen_size(100., d) for d in res.SWITCH)
-        self.assertAlmostEqual(near / far, 1.6)
+        self.assertAlmostEqual(near / far, 2.)
         self.assertAlmostEqual(res.wide_radius((3., 4., 0.), (0., 0., 0.), (0., 0., 0.)), 5.)
         self.assertAlmostEqual(res.wide_radius((3., 4., 0.), (2., 0., 0.), (4., 8., 0.)), 10.)
         near, far = ([res.screen_size(100., d), res.SLACK * res.screen_size(100., d)] for d in res.SWITCH)
@@ -190,6 +190,18 @@ class LabIsUnchanged(unittest.TestCase):
             self.assertRegex(materials, rf"(?m)^{line}\s")
         self.assertIn("return f'/Game/{source.title()}/{key}'", people)
         self.assertIn("return stem + '_Skeleton'", people)
+
+    def test_every_value_of_the_game_exists_in_the_material(self):
+        text = (LAB / "materials.py").read_text(encoding="utf8")
+        self.assertRegex(text, r"(?m)^TUNE = {}\s")
+        self.assertRegex(text, r"(?m)^PLAIN_SHADOW = False\s")
+        for name in ("Dark", "FineShine", "FineRough"):
+            self.assertIn(f"g.scalar('{name}', 1.)", text)  # these change nothing in the lab
+        for name in ("Ashen", "HairIsSkin", "SkinLeast"):
+            self.assertIn(f"g.scalar('{name}', 0.)", text)
+        for values in [*res.TUNE.values(), *(v for own in res.OWN.values() for v in own.values())]:
+            for name in values:
+                self.assertIn(f"g.scalar('{name}', ", text)
 
     def test_the_importer_sets_names_that_exist(self):
         script = Path(res.__file__).read_text(encoding="utf8")

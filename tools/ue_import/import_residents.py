@@ -42,6 +42,18 @@ POOL, WET, EXPOSED = '/Game/Core/MPC_MurimWorldState', 'Wetness', 0
 # An eye that looks 18 degrees up has its pupil where the sky 36 degrees up is mirrored, so by 30 degrees the mirror is nearly gone.
 PEAK, ROOFED, SKY_SOFT, OVERHEAD = 4.5, .3, .4, .97
 FILM = dict(Peak=PEAK, Roofed=ROOFED, SkySoft=SKY_SOFT, Overhead=OVERHEAD)      # the same by the names in the material
+SHUT = 1                                        # custom primitive data slot that closes the film with the lids
+# Everything that shines mirrors the city's sky, which is twice as bright as the lab's, and its strong lamps. {slot or parent: values}
+TUNE = {
+    'Hair': dict(F0=.006, Tan=0., BroadShare=.2, Dark=.2, Ashen=.8, Floor=.001, DarkFrom=.16, DarkTo=.3),
+    'Leather': dict(F0=.014, Coat=0., Gloss=1.3), 'Silk': dict(F0=.014, Gloss=1.35), 'Brocade': dict(F0=.014, Gloss=1.35),
+    'Damask': dict(F0=.014, Gloss=1.35), 'Lacquer': dict(F0=.035, Coat=.25, CoatRough=.22),
+    'Body': dict(SkinDepth=.5, FineShine=.35, FineRough=1.3, SkinLeast=.42), 'Face': dict(HairIsSkin=1.), 'Mouth': dict(SkinDepth=.4),
+}
+# Face: the masks call parts of a forehead, cheek or temple hair, which drew pale torn patches on 06 and grey plaster on 15.
+# Black hair has locks as pale as the darkest ones of grey hair, so the tone cannot tell them apart. Greying heads end the dark sooner.
+GREYING = (3, 8, 9, 12, 14, 15, 17, 18, 19, 22, 24)
+OWN = {i: {'Hair': dict(DarkFrom=.08, DarkTo=.108)} for i in GREYING}      # {person: {slot: values}} for one person alone
 IDS = range(1, 25)
 STEPS = ('prepare', 'import', 'verify', 'eyes')
 PARENTS = ('Body', 'Tile', 'Lock', 'Strand', 'Card', 'Eye', 'Wet', 'Mouth')
@@ -53,7 +65,7 @@ CLIPS = ('Idle', 'Walk')
 BATCH = 4
 LIMIT = 1.                                      # mm
 SHAPES = 51
-SWITCH = (500., 800.)                           # cm from which level 1 and level 2 are shown
+SWITCH = (800., 1600.)                          # cm from which level 1 and level 2 are shown
 LENS = math.radians(75.), 16. / 9.              # horizontal field of view and shape of the picture
 SLACK = .02                                     # share of a screen size by which a level is kept on the way back
 # The lab's record names a flat stand-in for one or two of the three quilt maps in its Body parent. The game shows the delivered ones.
@@ -144,6 +156,11 @@ def screen_size(radius, distance):
     """The share of the picture that Unreal works out for a sphere, as ComputeBoundsScreenSize in SceneManagement.cpp."""
     lens, shape = LENS
     return shape / math.tan(lens / 2.) * radius / distance
+
+
+def with_own(settings, own):
+    """A person's engine.json with the values that only the game has."""
+    return {**settings, **{slot: {**settings.get(slot, {}), **values} for slot, values in own.items()}}
 
 
 def wide_radius(half, below, above):
@@ -512,6 +529,12 @@ def lab():
     materials.shelf = lambda p: f'{FOLDER}/{p.key}' if p else materials.BASE
     materials.POOL, materials.WET, materials.EXPOSED = POOL, WET, EXPOSED
     materials.PEAK, materials.ROOFED, materials.SKY_SOFT, materials.OVERHEAD = PEAK, ROOFED, SKY_SOFT, OVERHEAD
+    materials.SHUT, materials.PLAIN_SHADOW, materials.TUNE = SHUT, True, TUNE
+    materials.EYE_SCATTERS = False
+    trial = json.loads(Path(os.environ['RES_TRIAL']).read_text(encoding='utf8')) if os.environ.get('RES_TRIAL') else {}
+    plain = core.settings
+    core.settings = lambda i, domain, default=None: with_own(plain(i, domain, default), {**OWN.get(i, {}), **trial.get(str(i), {})}) \
+        if domain == 'engine' else plain(i, domain, default)
     pool = ue.EditorAssetLibrary.load_asset(POOL)
     if pool is None or WET not in {str(n) for n in ue.MaterialParameterCollection.get_scalar_parameter_names(pool)}:
         raise RuntimeError(f'{POOL} has no {WET}')
@@ -741,7 +764,11 @@ def check_slots(who, mesh, materials, lab_textures, need):
         shown = {k: t.get_name() for k, t in sorted(maps.items())}
         for fault in slot_faults((parent, shown), expected_maps(materials, label, who.p), lab_textures.get(f'{label} {name}', lab_textures.get(label))):
             need(False, f'{name} {label} {fault}')
-        bound[label] = dict(material=look.get_path_name().split('.')[0], parent=parent, textures=shown)
+        values = materials.tuned(label, who.p)[2]
+        read = {k: round(edit.get_material_instance_scalar_parameter_value(look, k), 4) for k in sorted(values)}
+        for k, v in read.items():
+            need(abs(v - values[k]) < 1e-3, f'{name} {label} has {k} {v} instead of {values[k]}')
+        bound[label] = dict(material=look.get_path_name().split('.')[0], parent=parent, textures=shown, values=read)
     return bound, pictures
 
 
@@ -793,6 +820,19 @@ def read_weather(master):
         gated &= not any(map(is_rain, feeds)) or any(map(is_open, feeds))
         queue += feeds
     return rain, slots, gated
+
+
+def check_cut(materials, need):
+    """Hair, lashes and torn cloth cast the shadow of the plain cut-out, and the lids close the film on the eye."""
+    edit = ue.MaterialEditingLibrary
+    for family in ('Lock', 'Strand', 'Card'):
+        node = edit.get_material_property_input_node(materials.master(family), ue.MaterialProperty.MP_OPACITY_MASK)
+        need(isinstance(node, ue.MaterialExpressionShadowReplace), f'{family} casts a dithered shadow')
+    need(materials.master('Eye').get_editor_property('subsurface_profile') is None, 'the eye scatters light, which draws blocks in the iris')
+    shut = [n for n in edit.get_material_expressions(materials.master('Wet'))
+            if isinstance(n, ue.MaterialExpressionScalarParameter) and str(n.get_editor_property('parameter_name')) == 'Shut']
+    need([(n.get_editor_property('use_custom_primitive_data'), n.get_editor_property('primitive_data_index')) for n in shut] == [(True, SHUT)],
+         'the film on the eye does not close with the lids')
 
 
 def check_weather(materials, need):
@@ -851,6 +891,7 @@ def step_verify(job):
     for i in job['ids']:
         pictures.update(check_person(i, modules, lab_rows, need))
     parents, (weather, film) = check_parents(materials, need), check_weather(materials, need)
+    check_cut(materials, need)
     # Until this returns, textures are 32 pixel stand-ins and an instance may still fail to compile.
     ue.AutomationLibrary.finish_loading_before_screenshot()
     old = SCRATCH / 'read/surfaces.json'
