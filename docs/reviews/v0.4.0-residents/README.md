@@ -120,6 +120,7 @@ Both reviewers named faults that lie in the delivered models. Nothing in a model
 | Lamp light on a face at night | 1.7 to 15 from one lamp, on the survey's scale, which is lux before the city dims its lamps to 0.24. The shipwright gets 1.47 and waits for the owner |
 | Deliberate faults in the code | 14 of 14 noticed on an early build. A longer list of 28 was prepared and not run |
 | Resident tests on the merged game | 30 of 30, and 119 of 119 for hero, camera and hook |
+| Time per frame for drawing the cast, noon, RTX 3080 | On the graphics card 0.6 ms on Epic beside three people, 0.3 ms at the south cookshop and 0.1 ms with nobody near. On Low at most 0.3 ms. Processor medians at most 0.2 ms. Measured by hiding all skinned models, so ticks and memory are not in it, and some runs had spikes |
 | A live meeting | The caravan escort turned eyes and head to Hua Yan, looked away and came back, at noon and by lamplight |
 
 ## How the pictures were taken
@@ -133,5 +134,5 @@ Pictures from the running game, offscreen, in the city's own light: noon and 22:
 - Rain, snow, dawn and mist were not reviewed. Nothing was judged as a film or in a packaged build.
 - People in rooms have no view at 16 m, because the room ends first.
 - Round 1 saw revision `15dfc24ed`, round 2 `327a00a91` and the re-check `13539cddd`. The re-check has closed lids through the player's lens and no close eye views: gaze to the sides was last judged up close in round 2.
-- The reviewers' pictures of the watchman at 32 m showed only leaves. Two retakes from behind show no jump, his armour is slightly brighter at 33 m. Only the lead has seen them.
+- The reviewers' pictures of the watchman at 32 m showed only leaves. Two retakes from behind show no jump in shape. The second one is brighter as a whole, wall included, so a small change of the armour's brightness stays open. The reviewers have not seen them.
 - In the re-check only 03 and 24 have pictures at a change of version.
