@@ -132,7 +132,7 @@ Show trained reserves beside the lotus in order from top to bottom. Blood Essenc
 | **AC-010** | The data file in the build holds the numbers in these rules, and the game uses them. | T-ENG-57 |
 | **AC-011** | With 100 Blood Essence and a drain of 5 a second an art lasts 20 seconds. Released after 6 seconds it leaves 70, which lasts another 14. It ends at zero without going below, and a full Essence reserve stays full throughout. Blood Essence recovers only after the art has ended (C19). | T-CORE-41, T-ENG-61 |
 | **AC-012** | From empty, circulation fills Essence in 8 hours in ordinary surroundings and 4 in favorable ones. Surroundings change neither other reserve. With either, Blood Essence is full first and Soul Essence last (C21). | T-CORE-42, T-ENG-61 |
-| **AC-013** | With 75 of 100 HP, six petals and three quarters of the rim are lit. Damage leaves Blood Essence unchanged. Each trained track shows its own fraction of capacity. F10 hides the guard and inspection restores the old badge and compass. | T-ENG-65 |
+| **AC-013** | With 75 of 100 HP, six petals and three quarters of the rim are lit. Damage leaves Blood Essence unchanged. Each trained track shows its own fraction of capacity. At full health, the lotus and trained tracks stay visible through a long run, a stop and another run. F10 hides the guard and inspection restores the old badge and compass. | T-ENG-65 |
 
 ## Out of scope
 

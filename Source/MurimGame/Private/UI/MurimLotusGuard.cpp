@@ -9,18 +9,15 @@
 #include "Rendering/DrawElements.h"
 #include "UI/MurimHudBarWidget.h"
 
-void FMurimLotusGuard::Sync(const AMurimHeroCharacter& Hero, UMurimCultivationSubsystem* Cultivation,
-                            float DeltaSeconds)
+void FMurimLotusGuard::Sync(const AMurimHeroCharacter& Hero, UMurimCultivationSubsystem* Cultivation)
 {
 	Health = Hero.GetHealth() / AMurimHeroCharacter::MaxHealth;
 	ReadyTrial.Reset();
 	bFatigued = false;
-	bool bQuiet = Health >= 1.0f && Hero.GetVelocity().SizeSquared2D() > 1.0;
 	if (Cultivation)
 	{
 		const FMurimCultivationModel& Model = Cultivation->GetModel();
 		bFatigued = Model.GetFatigue() >= EMurimBodyFatigue::Labored;
-		bQuiet &= Cultivation->GetActivity() != EMurimCultivationActivity::Combat;
 		for (int32 Index = 0; Index < UE_ARRAY_COUNT(Reserves); ++Index)
 		{
 			const auto Path = static_cast<EMurimCultivationPath>(Index);
@@ -30,7 +27,6 @@ void FMurimLotusGuard::Sync(const AMurimHeroCharacter& Hero, UMurimCultivationSu
 			{
 				Fraction = static_cast<float>(FMath::Clamp(Model.GetReserve(Path) / Capacity, 0.0, 1.0));
 			}
-			bQuiet &= Fraction == Reserves[Index] && Model.GetDrainPerHour(Path) == 0.0;
 			Reserves[Index] = Fraction;
 			if (!ReadyTrial && Model.GetRank(Path).IsAtThreshold() &&
 			    Model.PreviewBreakthrough(Path, Cultivation->GetSurroundings()).CanBegin())
@@ -46,13 +42,9 @@ void FMurimLotusGuard::Sync(const AMurimHeroCharacter& Hero, UMurimCultivationSu
 			Reserve.Reset();
 		}
 	}
-
-	// Keep warnings and lost health in sight. Fade only during uninterrupted calm travel.
-	QuietTravelSeconds = bQuiet && !bFatigued && !ReadyTrial ? QuietTravelSeconds + DeltaSeconds : 0.0f;
-	Opacity = FMath::Clamp((5.0f - QuietTravelSeconds) / 0.5f, 0.0f, 1.0f);
 }
 
-void UMurimHudBarWidget::SyncPlayerHud(float DeltaSeconds)
+void UMurimHudBarWidget::SyncPlayerHud()
 {
 	UWorld* World = GetWorld();
 	const AMurimGameMode* Mode = World ? World->GetAuthGameMode<AMurimGameMode>() : nullptr;
@@ -70,13 +62,13 @@ void UMurimHudBarWidget::SyncPlayerHud(float DeltaSeconds)
 	{
 		Guard.Emplace();
 	}
-	Guard->Sync(*Mode->GetHero(), World->GetSubsystem<UMurimCultivationSubsystem>(), DeltaSeconds);
+	Guard->Sync(*Mode->GetHero(), World->GetSubsystem<UMurimCultivationSubsystem>());
 }
 
 void UMurimHudBarWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 {
 	Super::NativeTick(MyGeometry, InDeltaTime);
-	SyncPlayerHud(InDeltaTime);
+	SyncPlayerHud();
 }
 
 namespace
@@ -185,7 +177,7 @@ int32 UMurimHudBarWidget::NativePaint(const FPaintArgs& Args, const FGeometry& G
                                       bool bParentEnabled) const
 {
 	Layer = Super::NativePaint(Args, Geometry, CullingRect, Elements, Layer, Style, bParentEnabled);
-	if (!Guard || Guard->Opacity <= 0.0f)
+	if (!Guard)
 	{
 		return Layer;
 	}
@@ -193,8 +185,7 @@ int32 UMurimHudBarWidget::NativePaint(const FPaintArgs& Args, const FGeometry& G
 	const float Scale = FMath::Min(Size.X / 1600.0f, Size.Y / 900.0f);
 	const FVector2f Origin(24.0f * Scale, Size.Y - 151.0f * Scale);
 	const FGeometry Local = Geometry.MakeChild(FVector2f(294, 114), FSlateLayoutTransform(Scale, Origin));
-	FLinearColor Tint = Style.GetColorAndOpacityTint();
-	Tint.A *= Guard->Opacity;
+	const FLinearColor Tint = Style.GetColorAndOpacityTint();
 	DrawLotusReserves(*Guard, Local, Elements, Layer + 1, Tint);
 	DrawLotusHealth(*Guard, Local, Elements, Layer + 4, Tint);
 	if (Guard->bFatigued || Guard->ReadyTrial)

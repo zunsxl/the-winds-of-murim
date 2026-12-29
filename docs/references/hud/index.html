@@ -358,7 +358,7 @@ function render() {
   const f=faces[choice], s=states[state], ids=trained(s);
   const hasHP=f.draw===lotus;
   const hp=$('hp').valueAsNumber;
-  const visible=s.label==='Travel' ? hasHP && hp<100 : hasHP || ids.length>0;
+  const visible=hasHP || (s.label!=='Travel' && ids.length>0);
   $('hpControl').hidden=!hasHP;
   $('hpValue').value=hp+' / 100';
   const alertX=Math.min(1434,Math.max(147,f.x));
@@ -374,7 +374,7 @@ function render() {
   $('hud').setAttribute('aria-label',f.name+' · '+s.label+(hasHP && visible?' · '+hp+' HP':'')+(s.alert?' · '+s.alert:''));
   $('name').textContent=f.name;
   $('note').textContent=hasHP && s.label==='Travel'
-    ? 'At full health the guard fades after five seconds of quiet travel. Lower HP to bring it back.'
+    ? 'The lotus and trained reserves stay visible while you move or stand still, even at full health. Use F10 in the game to hide or restore the HUD.'
     : s.note || f.note;
   $('legend').innerHTML=paths.map((p,i)=>
     `<div><svg aria-hidden="true" viewBox="-20 -20 40 40">${emblem(i,0,0,1,'currentColor')}</svg>${p.reserve}<b>${ids.includes(i)?s.values[i]+' / '+capacities[i]:'Untrained'}</b></div>`).join('');

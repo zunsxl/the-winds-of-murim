@@ -28,7 +28,7 @@ public:
 
 	void BindToTimeWeather(UMurimTimeWeatherSubsystem* InTimeWeather);
 	void RefreshFromTimeWeather();
-	void SyncPlayerHud(float DeltaSeconds = 0.0f);
+	void SyncPlayerHud();
 	const FMurimLotusGuard* GetLotusGuard() const { return Guard.GetPtrOrNull(); }
 
 	FString GetCalendarText() const;

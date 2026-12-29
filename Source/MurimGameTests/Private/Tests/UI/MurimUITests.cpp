@@ -419,14 +419,9 @@ bool FMurimLotusGuardTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Compass stays out of hero view"), Rig.UI->GetCompassWidget()->GetRootWidget()->GetVisibility(),
 	          ESlateVisibility::Collapsed);
 
-	Hero->GetHeroMovement()->Velocity = FVector(200, 0, 0);
-	Hud->SyncPlayerHud(4.75f);
-	TestEqual(TEXT("Calm travel fades the guard"), Guard.Opacity, 0.5f);
-	Hud->SyncPlayerHud(0.25f);
-	TestEqual(TEXT("Travel clears the view"), Guard.Opacity, 0.0f);
 	Hero->TakeDamage(25.0f, FDamageEvent(), nullptr, nullptr);
 	Hud->SyncPlayerHud();
-	TestEqual(TEXT("Damage recalls the guard"), Guard.Opacity, 1.0f);
+	TestEqual(TEXT("Damage updates health"), Guard.Health, 0.75f);
 	TestEqual(TEXT("Six lit petals"), Guard.PetalLight(5), 1.0f);
 	TestEqual(TEXT("Seventh petal dark"), Guard.PetalLight(6), 0.0f);
 	Hero->SetHealth(68.75f);
@@ -516,37 +511,58 @@ bool FMurimLotusGuardRender::RunTest(const FString& Parameters)
 		}
 		return CaptureWidgetToBitmap(Hud, W, H, Pixels);
 	};
+	TArray<FColor> Pixels;
+	const auto Sample = [&Pixels](int32 W, int32 X, int32 Y)
+	{
+		return Pixels[(Y * W / 1600) * W + X * W / 1600];
+	};
 	for (const int32 W : {1920, 2560})
 	{
 		const int32 H = W * 9 / 16;
-		TArray<FColor> Pixels;
 		if (!RenderGuard(W, H, Pixels))
 		{
 			return false;
 		}
-		const auto Sample = [&](int32 X, int32 Y) { return Pixels[(Y * H / 900) * W + X * W / 1600]; };
-		const FColor Blood = Sample(165, 774);
-		const FColor Essence = Sample(165, 797);
-		const FColor Soul = Sample(165, 820);
+		const FColor Blood = Sample(W, 165, 774);
+		const FColor Essence = Sample(W, 165, 797);
+		const FColor Soul = Sample(W, 165, 820);
 		TestTrue(TEXT("Blood is red"), Blood.R > Blood.B + 60);
 		TestTrue(TEXT("Essence is blue"), Essence.B > Essence.R + 60);
 		TestTrue(TEXT("Soul is purple"), Soul.B > Soul.G + 40 && Soul.R > Soul.G + 20);
-		TestTrue(TEXT("The empty end stays dark"), Sample(281, 774).R < 110);
-		TestTrue(TEXT("Lit and unlit sides of the HP rim"), Sample(113, 797).R > Sample(43, 768).R + 90);
+		TestTrue(TEXT("The empty end stays dark"), Sample(W, 281, 774).R < 110);
+		TestTrue(TEXT("Lit and unlit sides of the HP rim"), Sample(W, 113, 797).R > Sample(W, 43, 768).R + 90);
 		const FString Output = FPaths::ProjectSavedDir() / FString::Printf(TEXT("Previews/UI/LotusGuard-%d.png"), W);
 		IFileManager::Get().MakeDirectory(*FPaths::GetPath(Output), true);
 		TArray64<uint8> Png;
 		FImageUtils::PNGCompressImageArray(W, H, Pixels, Png);
 		TestTrue(TEXT("Render saved"), FFileHelper::SaveArrayToFile(Png, *Output));
 	}
+	// Cross the former five-second auto-hide threshold twice, with a stop in between.
+	auto* Hero = Rig.GM->GetHero();
+	Hero->SetHealth(AMurimHeroCharacter::MaxHealth);
+	const TSharedRef<SWidget> SlateHud = Hud->TakeWidget();
+	double Time = 0.0;
+	for (const float Speed : {200.0f, 0.0f, 590.0f})
+	{
+		Hero->GetHeroMovement()->Velocity = FVector(Speed, 0, 0);
+		Time += 6.0;
+		SlateHud->Tick(FGeometry(), Time, 6.0f);
+		if (!RenderGuard(1920, 1080, Pixels))
+		{
+			return false;
+		}
+		const FColor Rim = Sample(1920, 43, 768);
+		const FColor Blood = Sample(1920, 165, 774);
+		TestTrue(FString::Printf(TEXT("Full HP and reserves stay visible at %.0f cm/s"), Speed),
+		         Rim.R > 180 && Blood.R > Blood.B + 60);
+	}
 	Model.TrySpend(ECultPath::Body, 60.0);
 	Hud->SyncPlayerHud();
-	TArray<FColor> FatiguePixels;
-	if (!RenderGuard(1920, 1080, FatiguePixels))
+	if (!RenderGuard(1920, 1080, Pixels))
 	{
 		return false;
 	}
-	const FColor Diamond = FatiguePixels[866 * 1920 + 60];
+	const FColor Diamond = Sample(1920, 50, 722);
 	TestTrue(TEXT("Fatigue notice above the lotus"), Diamond.R > Diamond.B + 60);
 	return !HasAnyErrors();
 }

@@ -65,7 +65,7 @@ The count and the mark are part of the saved state. A trial that is resumed ther
 
 `AMurimHeroCharacter` starts each session at 100 HP, including when a new session reuses the pawn. Unreal damage lowers HP to a minimum of zero. HP stays separate from the cultivation save, injuries and Blood Essence. Death and combat responses remain outside this change.
 
-`UMurimHudBarWidget` reads health, reserve amounts and current capacities while the hero is active. A missing capacity omits the track. A zero balance preserves it. Show Body fatigue from Labored onward, otherwise the first available trial in path order. At full health the guard fades between 4.5 and 5 seconds of continuous movement without combat, drain, reserve changes or notices. F10 and the existing modal rules still apply. Inspection mode retains the badge and compass.
+`UMurimHudBarWidget` reads health, reserve amounts and current capacities while the hero is active. A missing capacity omits the track. A zero balance preserves it. Show Body fatigue from Labored onward, otherwise the first available trial in path order. The guard stays visible through travel and stops at any health level. F10 and the existing modal rules still apply. Inspection mode retains the badge and compass.
 
 Slate draws the [original vectors](../../Content/Data/LotusGuard/) staged by the existing `Data` rule in `DefaultGame.ini`. Clip the weave at each fill level so the vector atlas can reuse a single size. To inspect six petals in a development session use `Murim.Hero.Health 75`. The first reserve appears at Early 1.
 
@@ -154,7 +154,7 @@ ARCH-006 and ARCH-007 were added on 29 December 2026 for goal CUL-02 of the cult
 | T-ENG-59 | Saving and loading through a slot, a trial under way included. A missing, damaged or impossible save changes nothing |
 | T-ENG-60 | Development commands do what they say, and a bad argument changes nothing |
 | T-ENG-61 | A drain per second of play against the running clock and through Pass Time, a change of surroundings part of the way, and held arts and surroundings through a save, a load, a refused load and a new session |
-| T-ENG-65 | `MurimGame.UI.LotusGuard.LiveSession` covers damage, path visibility, warnings, fading, F10, mode changes and reset. `MurimGame.UI.LotusGuard.Render` checks colors and the HP rim at 1920×1080 and 2560×1440, then checks the fatigue mark at 1920×1080. Use a graphics device for the render test. |
+| T-ENG-65 | `MurimGame.UI.LotusGuard.LiveSession` covers damage, path visibility, warnings, F10, mode changes and reset. `MurimGame.UI.LotusGuard.Render` checks colors and the HP rim at 1920×1080 and 2560×1440, then checks visibility during movement, a stop and renewed movement at full HP and the fatigue mark at 1920×1080. Use a graphics device for the render test. |
 
 ### Acceptance-criterion coverage
 
@@ -219,6 +219,8 @@ Taken on 29 December 2026 for ARCH-006 and ARCH-007, in the same way. The line c
 ### Lotus Guard verification
 
 On 29 December 2026 at `53dc2b2b1`, all 424 tests in the headless `Murim` run passed. A separate D3D12 run passed all 13 selected tests, including both T-ENG-65 cases. The [widget renders](../references/hud/README.md#unreal-renders) show the guard at both target resolutions. The Win64 Shipping target compiled. These checks cover the editor widget and session behavior. Packaged play and visual acceptance remain open.
+
+The travel regression check reproduced the five-second fade on `6f55140e7`. At full HP, the rim and Blood Essence disappeared at 200 and 590 cm/s and returned at rest. After removing the timer, both stayed visible across all three six-second Slate ticks. All 20 selected UI and hero tests passed on D3D12, the two reference renders remained byte-identical and Win64 Shipping compiled.
 
 ## Version
 

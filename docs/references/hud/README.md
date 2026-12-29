@@ -17,7 +17,7 @@ Open [the gallery](index.html) in a browser from a checkout with Git LFS assets.
 - Drag **HP** to see the lotus change independently of all three reserves.
 - Select **Start** for a new session or **One path** to see Essence alone.
 - Compare **Fatigue** and **Trial ready**. In the game, fatigue takes priority.
-- In **Travel**, set HP to 100 to see the end of a quiet stretch. Lower it to bring the guard back.
+- In **Travel**, set HP to 100. The lotus and trained reserves stay visible even at full health. In the game, press **F10** to hide or restore the HUD.
 
 The gallery uses fixed examples. Its controls, labels and numbers appear only in the study.
 

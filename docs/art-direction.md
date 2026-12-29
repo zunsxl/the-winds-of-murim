@@ -187,7 +187,7 @@ Third-person combat and traversal retain the same naturalistic material and ligh
 
 Preserve the approved **translucent sumi-ink lacquer (`#1E1C1A`) and Song xuan-paper** visual language (`Kaisei Tokumin` display + `Source Sans 3` body typography, restrained cinnabar seal accents, non-color accessibility states; [DEC-042](decisions.md#v010-decisions), [DEC-064](decisions.md#v014-decisions)), reshaped into a minimal open-world third-person HUD ([DEC-093](decisions.md#open-world-pivot-decisions-v020)):
 
-- **Hero view** uses [Lotus Guard](specs/p2-2-cultivation-paths.md#art-requirements) in the lower left, with no minimap or compass. Eight ivory petals and a fine outer rim show health. A drop, spark and eye distinguish the red Blood Essence, blue Essence and purple Soul Essence tracks. The guard fades during calm travel.
+- **Hero view** uses [Lotus Guard](specs/p2-2-cultivation-paths.md#art-requirements) in the lower left, with no minimap or compass. Eight ivory petals and a fine outer rim show health. A drop, spark and eye distinguish the red Blood Essence, blue Essence and purple Soul Essence tracks. The guard stays visible through movement and stops, even at full health.
 - **Inspection view** retains the calendar and weather badge and the compass ribbon. Combat controls and martial arts slots belong to later work.
 - **World-space & modal UI:** Crisp `[E]` interaction prompts (`Open Door`, `Speak`, `Board Boat`), clean fullscreen Yunchuan atlas map, and `F10` HUD-off photo mode.
 
