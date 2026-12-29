@@ -466,13 +466,20 @@ bool PopulateHeroCameraConfig(const FJsonObject& Obj, FMurimHeroCameraConfig& C)
 	return bOk;
 }
 
+/** ReadJsonInt32 rounds away a small fraction, which could bring a number from just outside a range into it. */
+bool ReadJsonWholeNumber(const FJsonObject& Obj, const TCHAR* Key, int32& OutValue)
+{
+	double Raw = 0.0;
+	return ReadJsonInt32(Obj, Key, OutValue) && ReadJsonDouble(Obj, Key, Raw) && Raw == OutValue;
+}
+
 bool PopulateCultivationConfig(const FJsonObject& Obj, FMurimCultivationConfig& C)
 {
 	// ReadJsonDouble alone would also take true and numbers in quotes.
 	bool bOk = Algo::AllOf(Obj.Values, [](const auto& Field) { return Field.Value->Type == EJson::Number; });
-	bOk &= ReadJsonInt32(Obj, TEXT("schemaVersion"), C.SchemaVersion);
-	bOk &= ReadJsonInt32(Obj, TEXT("sessionsPerStage"), C.SessionsPerStage);
-	bOk &= ReadJsonInt32(Obj, TEXT("materialsPerStage"), C.MaterialsPerStage);
+	bOk &= ReadJsonWholeNumber(Obj, TEXT("schemaVersion"), C.SchemaVersion);
+	bOk &= ReadJsonWholeNumber(Obj, TEXT("sessionsPerStage"), C.SessionsPerStage);
+	bOk &= ReadJsonWholeNumber(Obj, TEXT("materialsPerStage"), C.MaterialsPerStage);
 	bOk &= ReadJsonDouble(Obj, TEXT("bloodEssenceCapacity"), C.BloodEssenceCapacity);
 	bOk &= ReadJsonDouble(Obj, TEXT("bloodEssenceGrowthPerRealm"), C.BloodEssenceGrowthPerRealm);
 	bOk &= ReadJsonDouble(Obj, TEXT("essenceCapacity"), C.EssenceCapacity);

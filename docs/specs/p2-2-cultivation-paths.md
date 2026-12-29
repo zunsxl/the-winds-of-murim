@@ -68,7 +68,7 @@ Numbers marked *trial* are starting points in `Content/Data/Cultivation.json` an
 | Seclusion | As at rest | None | A quarter per day, full in 96 h | None |
 | Rehabilitation | As at rest | None | None | Heals the treated path |
 
-16. Dividing the same time into smaller parts gives the same result. For that reason amounts within a billionth of an uninjured full reserve count as equal: when a reserve is full or empty, when something is spent and at the fatigue marks.
+16. Dividing the same time into smaller parts gives the same result. For that reason amounts within a billionth of an uninjured full reserve count as equal: when a reserve is full or empty, when something is spent and at the fatigue marks. A billionth of a treatment counts as no time when an injury heals.
 17. While Body is injured its reserve holds half as much (*trial*), and anything above that is lost at once. It still fills in the same time. While Essence is injured, circulation restores no Essence. A Soul injury has no effect here beyond barring the next trial, because the sensing it disturbs is not built yet.
 
 ### Attributes

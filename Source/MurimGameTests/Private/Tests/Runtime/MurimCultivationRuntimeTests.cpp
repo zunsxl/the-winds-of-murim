@@ -662,6 +662,20 @@ bool FMurimCultivationFaultyDataT57Test::RunTest(const FString& Parameters)
 	}
 	Files.Refuses(TEXT("Four equal recovery times"), AllEqual);
 
+	// Counts are whole numbers. A fraction is a fault however small, and is never rounded into the range.
+	for (const TCHAR* Key : {TEXT("sessionsPerStage"), TEXT("materialsPerStage")})
+	{
+		for (const TCHAR* Raw : {TEXT("0.9999995"), TEXT("1.0000005"), TEXT("999.9999995"), TEXT("1000.0000005"),
+		                         TEXT("10.5"), TEXT("10.0000001")})
+		{
+			Files.Refuses(FString::Printf(TEXT("%s at %s"), Key, Raw), {{Key, Raw}});
+		}
+		Files.Accepts(FString::Printf(TEXT("%s at 10.0"), Key), {{Key, TEXT("10.0")}}, {{Key, 10.0}});
+	}
+	for (const TCHAR* Raw : {TEXT("1.0000005"), TEXT("0.9999995")})
+	{
+		Files.Refuses(FString::Printf(TEXT("Schema %s"), Raw), {{TEXT("schemaVersion"), Raw}});
+	}
 	for (const TCHAR* Schema : {TEXT(""), TEXT("0"), TEXT("2"), TEXT("\"one\"")})
 	{
 		Files.Refuses(FString::Printf(TEXT("Schema '%s'"), Schema), {{TEXT("schemaVersion"), Schema}});

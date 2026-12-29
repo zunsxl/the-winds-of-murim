@@ -1253,6 +1253,140 @@ bool FMurimCultivationCrumbsT37Test::RunTest(const FString& Parameters)
 	return !HasAnyErrors();
 }
 
+// T-CORE-36, T-CORE-37: Rules 10, 16 and 17. The whole treatment in one stretch, tick by tick or in uneven parts heals
+// at the same moment and leaves no crumb of healthy rest that would lift fatigue. One more tick is healthy rest.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimCultivationTreatmentT36Test,
+                                 "MurimCore.Cultivation.T_CORE_36_TreatmentLeavesNoHealthyRest",
+                                 MurimCultivationReserveTest::Flags)
+
+bool FMurimCultivationTreatmentT36Test::RunTest(const FString& Parameters)
+{
+	using namespace MurimCultivationReserveTest;
+
+	struct FSetting
+	{
+		int32 Hours;
+		double Share;
+		double Growth;
+		EMurimBodyFatigue On; // Holding all that a fractured body can
+		double OnPenalty;
+		EMurimBodyFatigue Beyond; // After one tick of healthy rest
+		double BeyondPenalty;
+	};
+	const FSetting Settings[] = {{240, 0.25, 1.0, EMurimBodyFatigue::Labored, 0.9, EMurimBodyFatigue::Visible, 1.0},
+	                             {48, 0.5, 1.0, EMurimBodyFatigue::Visible, 1.0, EMurimBodyFatigue::Fresh, 1.0},
+	                             {48, 0.25, 2.0, EMurimBodyFatigue::Labored, 0.9, EMurimBodyFatigue::Visible, 1.0},
+	                             {24, 0.1, 1.0, EMurimBodyFatigue::Severe, 0.75, EMurimBodyFatigue::Labored, 0.9},
+	                             {7, 0.25, 1.5, EMurimBodyFatigue::Labored, 0.9, EMurimBodyFatigue::Visible, 1.0},
+	                             {1, 0.5, 1.0, EMurimBodyFatigue::Visible, 1.0, EMurimBodyFatigue::Fresh, 1.0}};
+	constexpr double Tick = 1.0 / 1800.0;
+	const auto Treat = [](FMurimCultivationModel& Model, double Hours)
+	{ Pass(Model, EMurimCultivationActivity::Rehabilitation, Hours, Body); };
+
+	for (const FSetting& Setting : Settings)
+	{
+		FMurimCultivationConfig Config;
+		Config.RehabilitationHours = Setting.Hours;
+		Config.InjuredBloodEssenceShare = Setting.Share;
+		Config.BloodEssenceGrowthPerRealm = Setting.Growth;
+		for (const bool bEmpty : {false, true})
+		{
+			if (bEmpty && Setting.Hours > 48)
+			{
+				continue; // The longest treatment once is enough
+			}
+			FMurimCultivationModel Hurt(Config);
+			Climb(*this, Hurt, Body, 8);
+			FillAll(Hurt);
+			const double Whole = Hurt.GetReserveCapacity(Body);
+			Fail(*this, Hurt, Body, EMurimTrialOutcome::Overstrain);
+			ExpectExact(*this, Hurt.GetInjuryHoursLeft(Body), Setting.Hours, TEXT("The whole treatment is due"));
+			if (bEmpty)
+			{
+				EmptyAll(*this, Hurt);
+			}
+
+			FMurimCultivationModel Once = Hurt;
+			Treat(Once, Setting.Hours);
+
+			FMurimCultivationModel Ticked = Hurt;
+			for (int32 Step = 1; Step < Setting.Hours * 1800; ++Step)
+			{
+				Treat(Ticked, Tick);
+			}
+			Expect(*this, Ticked.IsInjured(Body), TEXT("One tick short of the treatment is injured"));
+			Treat(Ticked, Tick);
+
+			FMurimCultivationModel Uneven = Hurt;
+			constexpr double Parts[] = {0.1, 1.0 / 3.0, 0.7, 1.0 / 7.0, 0.013};
+			double Done = 0.0;
+			for (int32 Turn = 0; Done + Parts[Turn % 5] < Setting.Hours - 0.01; ++Turn)
+			{
+				Treat(Uneven, Parts[Turn % 5]);
+				Done += Parts[Turn % 5];
+			}
+			Expect(*this, Uneven.IsInjured(Body), TEXT("The last uneven part is still due"));
+			Treat(Uneven, Setting.Hours - Done);
+
+			FMurimCultivationModel Elevenths = Hurt;
+			for (int32 Part = 0; Part < 11; ++Part)
+			{
+				Treat(Elevenths, Setting.Hours / 11.0);
+			}
+
+			struct FWay
+			{
+				const TCHAR* Name;
+				const FMurimCultivationModel* Model;
+			};
+			const double Holds = Setting.Share * Whole;
+			const double Crumb = 1e-9 * Whole;
+			for (const FWay& Way : {FWay{TEXT("in one stretch"), &Once}, FWay{TEXT("tick by tick"), &Ticked},
+			                        FWay{TEXT("in uneven parts"), &Uneven}, FWay{TEXT("in elevenths"), &Elevenths}})
+			{
+				const FString Where = FString::Printf(TEXT("%d h with a share of %g, from empty %d, %s"), Setting.Hours,
+				                                      Setting.Share, bEmpty ? 1 : 0, Way.Name);
+				Expect(*this, !Way.Model->IsInjured(Body), Where + TEXT(": healed"));
+				ExpectExact(*this, Way.Model->GetInjuryHoursLeft(Body), 0.0, Where + TEXT(": nothing left to treat"));
+				ExpectExact(*this, Way.Model->GetReserveCapacity(Body), Whole, Where + TEXT(": the whole capacity"));
+				const double Reserve = Way.Model->GetReserve(Body);
+				Expect(*this, std::isfinite(Reserve) && std::fabs(Reserve - Holds) <= Crumb,
+				       Where + FString::Printf(TEXT(": %.17g left, expected %.17g"), Reserve, Holds));
+				ExpectFatigue(*this, *Way.Model, Setting.On, Setting.OnPenalty, Where);
+
+				FMurimCultivationModel Spender = *Way.Model;
+				Expect(*this, !Spender.TrySpend(Body, Holds + 1e-6 * Whole), Where + TEXT(": a millionth too much"));
+				Expect(*this, Spender.TrySpend(Body, Holds), Where + TEXT(": all that is there"));
+				ExpectExact(*this, Spender.GetReserve(Body), 0.0, Where + TEXT(": and nothing more"));
+
+				FMurimCultivationModel Rested = *Way.Model;
+				Treat(Rested, Tick);
+				ExpectNear(*this, Rested.GetReserve(Body), Holds + Whole * Tick / 0.25, Where + TEXT(": one tick on"));
+				ExpectFatigue(*this, Rested, Setting.Beyond, Setting.BeyondPenalty, Where + TEXT(": one tick on"));
+			}
+
+			// The same extra tick inside the one long stretch
+			FMurimCultivationModel Longer = Hurt;
+			Treat(Longer, Setting.Hours + Tick);
+			ExpectNear(*this, Longer.GetReserve(Body), Holds + Whole * Tick / 0.25, TEXT("One stretch and a tick"));
+			ExpectFatigue(*this, Longer, Setting.Beyond, Setting.BeyondPenalty, TEXT("One stretch and a tick"));
+
+			// Half a billionth of the treatment is no time, a millionth is
+			for (const double Off : {-1e-6, -5e-10, 5e-10, 1e-6})
+			{
+				const FString Where = FString::Printf(TEXT("%d h, off by %g of it"), Setting.Hours, Off);
+				FMurimCultivationModel Model = Hurt;
+				Treat(Model, Setting.Hours * (1.0 + Off));
+				Expect(*this, Model.IsInjured(Body) == (Off < -1e-9), Where + TEXT(": injured or healed"));
+				const bool bRested = Off > 1e-9;
+				ExpectFatigue(*this, Model, bRested ? Setting.Beyond : Setting.On,
+				              bRested ? Setting.BeyondPenalty : Setting.OnPenalty, Where);
+			}
+		}
+	}
+	return !HasAnyErrors();
+}
+
 // T-CORE-38: C13, AC-006, rule 18. Every stage raises its own attributes along its own curve and nobody else's.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimCultivationAttributesT38Test,
                                  "MurimCore.Cultivation.T_CORE_38_AttributesByStage",

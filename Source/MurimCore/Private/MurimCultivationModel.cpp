@@ -295,11 +295,11 @@ void FMurimCultivationModel::AdvanceTime(const FMurimCultivationPastime& Pastime
 		const double HoursTreated = FMath::Min(HoursLeft, InjuryHoursLeft);
 		Recover(Pastime.Activity, HoursTreated);
 		InjuryHoursLeft -= HoursTreated;
-		if (InjuryHoursLeft <= Config.RehabilitationHours * SameShare)
-		{
-			InjuryHoursLeft = 0.0;
-		}
 		HoursLeft -= HoursTreated;
+		// A crumb of time left on either side would count as more injury or as healthy rest.
+		const double SameHours = Config.RehabilitationHours * SameShare;
+		InjuryHoursLeft = InjuryHoursLeft > SameHours ? InjuryHoursLeft : 0.0;
+		HoursLeft = HoursLeft > SameHours ? HoursLeft : 0.0;
 	}
 	Recover(Pastime.Activity, HoursLeft);
 }
