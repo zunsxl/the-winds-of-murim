@@ -55,6 +55,39 @@ The inputs to the final build include the packed rig and the hair solve. Only th
 
 The per-person `cast/NN/finish.py` hook handles fitted details and lists performances to replace in `CLIPS`. The staff and spear are specified in `pose.json`. Cloth colour, drape and weight repairs have separate settings. [finish_hair.py](finish_hair.py) works last, before export. The output under `Saved` includes a packed source, all clips, three FBX detail levels, GLB, reimport report and posed meshes. Review those same bytes in the [Unreal lab](engine/README.md), then run the assembly command without `--dry` for accepted builds. Refresh the separate head, hair, Khronos and visibility records with the matching rows.
 
+#### Prepare the working build for Unreal
+
+Use the same `$t`, `$out` and `$i` as above. Set `MURIM_UNREAL` to the editor command executable. The lab needs a numbered copy of the **exported** rig and reads working textures from a shared directory. Save any local paint edits first and let other lab runs finish. This step replaces differing copies in `Saved/ShuangjinR2/maps`, including the weaver's corrected colour and ORM maps when rebuilding 18. It verifies every copy before capture. The mesh levels and clips come directly from this build's staging directory.
+
+```powershell
+$scenes = "$out/scenes"
+@'
+import hashlib, shutil, sys
+from pathlib import Path
+
+build, scenes = map(Path, sys.argv[1:3])
+number = int(sys.argv[3])
+rig, = (build / "art/rig").glob(f"SK_SJ2_{number:02d}_*.blend")
+textures = build / "staging/Textures"
+maps = Path("Saved/ShuangjinR2/maps")
+files = [(rig, scenes / f"{number:02d}.blend")]
+files.extend((p, maps / p.relative_to(textures)) for p in textures.rglob("*") if p.is_file())
+if len(files) == 1:
+    raise SystemExit("No staged textures")
+for source, target in files:
+    target.parent.mkdir(parents=True, exist_ok=True)
+    expected = hashlib.sha256(source.read_bytes()).digest()
+    if not target.exists() or hashlib.sha256(target.read_bytes()).digest() != expected:
+        shutil.copy2(source, target)
+    if hashlib.sha256(target.read_bytes()).digest() != expected:
+        raise SystemExit(f"Copy mismatch at {target}")
+'@ | python -B - $out $scenes $i
+if ($LASTEXITCODE) { throw "Lab preparation failed" }
+python -B "$t/engine/capture.py" --source r2 --ids $i --scenes $scenes --stage "$out/staging" --sets look close --label "refine_$i"
+```
+
+Keep these input paths for the other [camera sets](engine/README.md). Check the imports and poses against the rebuilt files before accepting the views.
+
 ### Verify the delivered residents
 
 Fetch the full second pass with LFS. From the repository root, run the following in PowerShell. The resident audit checks the package and the pinned first pass, and compares the reopened Unreal records to the delivered meshes, detail levels and clips. Resident numbers stop at 24 because Hua Yan has a separate review.

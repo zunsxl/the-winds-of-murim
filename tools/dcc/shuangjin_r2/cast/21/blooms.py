@@ -53,6 +53,24 @@ def _whorl(points, flower, inner):
     return shape, rgb
 
 
+def _petal_cuts(points, petals):
+    """Pair each original ring edge with the shape and dye for its two samples."""
+    # Each whorl has six rows and two cap centres. Subdivision interpolates
+    # both UV sets, hand ownership, bone weights and the piece IDs.
+    cuts, diagonals = [], []
+    for flower, pair in enumerate(petals.reshape(6, 202)):
+        for inner, ids in enumerate((pair[:110], pair[110:])):
+            shape, rgb = _whorl(points[ids], flower, inner)
+            rings = ids[:-2].reshape(6, -1)
+            for lower, upper in zip(rings, rings[1:]):
+                diagonals.extend(zip(lower.tolist(), np.roll(upper, -1).tolist()))
+            for row, xyz, colour in zip(rings, shape, rgb):
+                for j, k in enumerate(row):
+                    a, b = int(k), int(row[(j + 1) % len(row)])
+                    cuts.append((a, b, xyz[2*j:2*j+2], colour[2*j:2*j+2]))
+    return cuts, diagonals
+
+
 def apply(ctx):
     """Split only the circumferential edges. Keep the caps, materials, UV seams and rig."""
     import bmesh
@@ -67,23 +85,11 @@ def apply(ctx):
     if ctx.p.i != 21 or (len(petals), len(leaves)) != (1212, 220):
         raise ValueError('Expected the six packed florist peonies and ten leaves')
     points = core.vertices(obj)
+    cuts, diagonals = _petal_cuts(points, petals)
     mesh = obj.data
     bm = bmesh.new()
     bm.from_mesh(mesh)
     bm.verts.ensure_lookup_table()
-    # Each whorl has six rows and two cap centres. Subdivision interpolates
-    # both UV sets, hand ownership, bone weights and the piece IDs.
-    cuts, diagonals = [], []
-    for flower, pair in enumerate(petals.reshape(6, 202)):
-        for inner, ids in enumerate((pair[:110], pair[110:])):
-            shape, rgb = _whorl(points[ids], flower, inner)
-            rings = ids[:-2].reshape(6, -1)
-            for lower, upper in zip(rings, rings[1:]):
-                diagonals.extend(zip(lower.tolist(), np.roll(upper, -1).tolist()))
-            for row, xyz, colour in zip(rings, shape, rgb):
-                for j, k in enumerate(row):
-                    a, b = int(k), int(row[(j + 1) % len(row)])
-                    cuts.append((a, b, xyz[2*j:2*j+2], colour[2*j:2*j+2]))
     # Restore the original loft quads before cutting. A split on just one
     # side of a long triangle would turn the new lip back over itself.
     diagonals = [bm.edges.get((bm.verts[a], bm.verts[b])) for a, b in diagonals]
