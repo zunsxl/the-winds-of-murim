@@ -265,6 +265,40 @@ double OutwardRoom(const FMurimHeroFootGoal& Goal, const FMurimHeroFeetInput& In
 	}
 	return FMath::Max(0.0, Room);
 }
+
+// A last-moment reversal can carry a foot across the angle wrap.
+// Unwind through centre in hip space, even when the clip strikes.
+void LimitTwist(double& InOutYawDeg, double FacingYawDeg, double EarlierDeg, double Dt)
+{
+	constexpr double MaxTwistDegPerSec = 650.0;
+	KeepWithin(InOutYawDeg, FacingYawDeg, GMostTwistDeg);
+	const double Wanted = FRotator::NormalizeAxis(InOutYawDeg - FacingYawDeg);
+	// On a long frame the hips may already have travelled forty degrees.
+	// Leave some of the ankle turn for the next frame, including at contact.
+	const double Step = FMath::Min(16.0, MaxTwistDegPerSec * Dt);
+	InOutYawDeg = FRotator::NormalizeAxis(FacingYawDeg + FMath::Clamp(Wanted, EarlierDeg - Step, EarlierDeg + Step));
+}
+
+// Where a foot at the end of its swing comes down, no further from where it is than it can go in this frame.
+FVector StrikeSpot(const FVector& At, const FVector& Aim, double Near, double Swung, bool bComesToRest)
+{
+	// She may have turned under the foot since it set off. It lands where it is instead of chasing the new place.
+	// One that had only just left stands again where it is. Any way it still went now, it would go along the ground.
+	// As she stops, one that was all but down lands where it is, and the one behind her comes up beside it.
+	if (Swung < GJustLeft || (bComesToRest && Swung > GAllButThere))
+	{
+		return At;
+	}
+	const double Far = FVector::Dist2D(Aim, At);
+	return Far > Near ? FMath::Lerp(At, Aim, Near / Far) : Aim;
+}
+
+// Whether a foothold is on another tread or too far off for a foot to be there at once.
+bool IsAStepAway(const FVector& HoldCm, const FVector& At, double Near)
+{
+	return FMath::Abs(HoldCm.Z - At.Z) > GPlacedDownCm ||
+	       FVector::Dist2D(HoldCm, At) > FMath::Max(Near, GPlacedCm) + 1.0;
+}
 } // namespace
 
 bool IMurimHeroFloor::FindSurface(const FVector& AtCm, double UpCm, double DownCm, FVector& OutCm,
@@ -1665,17 +1699,7 @@ void FMurimHeroFeet::Step(const FMurimHeroFeetInput& Input, const FMurimHeroScor
 	StepFoot(Input, Score.Feet[1], 1, Floor);
 	for (int32 Side = 0; Side < 2; ++Side)
 	{
-		// A last-moment reversal can carry a foot across the angle wrap.
-		// Unwind through centre in hip space, even when the clip strikes.
-		constexpr double MaxTwistDegPerSec = 650.0;
-		double& Yaw = Feet[Side].Goal.Print.YawDeg;
-		KeepWithin(Yaw, Input.FacingYawDeg, GMostTwistDeg);
-		const double Wanted = FRotator::NormalizeAxis(Yaw - Input.FacingYawDeg);
-		// On a long frame the hips may already have travelled forty degrees.
-		// Leave some of the ankle turn for the next frame, including at contact.
-		const double Step = FMath::Min(16.0, MaxTwistDegPerSec * Input.Dt);
-		Yaw = FRotator::NormalizeAxis(Input.FacingYawDeg +
-		                              FMath::Clamp(Wanted, EarlierDeg[Side] - Step, EarlierDeg[Side] + Step));
+		LimitTwist(Feet[Side].Goal.Print.YawDeg, Input.FacingYawDeg, EarlierDeg[Side], Input.Dt);
 	}
 	Roll(Feet[0], Plans[0], Input);
 	Roll(Feet[1], Plans[1], Input);
@@ -2095,11 +2119,7 @@ bool FMurimHeroFeet::FinishStrike(FFoot& Foot, const FMurimHeroFeetInput& Input,
 	{
 		return false;
 	}
-	// She may have turned under the foot since it set off. It lands where it is instead of chasing the new place.
-	// One that had only just left stands again where it is. Any way it still went now, it would go along the ground.
-	// As she stops, one that was all but down lands where it is, and the one behind her comes up beside it.
-	const bool bStaysPut = Foot.Swung < GJustLeft || (bComesToRest && Foot.Swung > GAllButThere);
-	const FVector Target = bStaysPut ? At : Far > Near ? FMath::Lerp(At, Aim, Near / Far) : Aim;
+	const FVector Target = StrikeSpot(At, Aim, Near, Foot.Swung, bComesToRest);
 	const FVector To = (bSettling || Input.bPivoting) && !Foot.bOnLedge && Foot.Goal.LiftCm > 0.5
 	                       ? HeelRoom(Target, Feet[1 - Side].Goal, Input, Side)
 	                       : Target;
@@ -2109,8 +2129,7 @@ bool FMurimHeroFeet::FinishStrike(FFoot& Foot, const FMurimHeroFeetInput& Input,
 	const bool bThere = Foot.bCommitted && Far <= Near && Foot.Swung >= GJustLeft && To.Equals(Target);
 	const FHold Hold =
 	    bThere ? FHold{Foot.Goal.LandCm, Foot.Goal.Normal, true} : KeepHold(Foot, To, LandYaw, Plan, Floor);
-	const bool bOtherTread = FMath::Abs(Hold.AtCm.Z - At.Z) > GPlacedDownCm;
-	if (bOtherTread || FVector::Dist2D(Hold.AtCm, At) > FMath::Max(Near, GPlacedCm) + 1.0)
+	if (IsAStepAway(Hold.AtCm, At, Near))
 	{
 		return false; // On another tread, or back at a rim. It steps there instead of being there at once
 	}

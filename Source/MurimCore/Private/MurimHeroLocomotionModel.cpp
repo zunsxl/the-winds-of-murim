@@ -147,6 +147,18 @@ FTurningRoom RoomWhileTurning(double RoomCm, double StopRoomCm, double OffDeg, d
 	const bool bSameWall = OffDeg < WallBesideMinDeg || bTurnsIn;
 	return FTurningRoom{bSameWall ? FMath::Min(KeyCm, GoesCm) : KeyCm, KeyCm};
 }
+
+/** How long the phase now beginning or going on has lasted. Last is the motion published before it. */
+double PhaseAgeSec(EMurimHeroPhase Phase, const FMurimHeroMotion& Last, double PivotSec, double DeltaSeconds)
+{
+	if (Phase == EMurimHeroPhase::Pivot)
+	{
+		// One pivot can replace another without a change of phase. Keep the
+		// published age at zero on the first frame of each, as for other phases.
+		return FMath::Max(0.0, PivotSec - DeltaSeconds);
+	}
+	return Phase == Last.Phase ? Last.PhaseTimeSec + DeltaSeconds : 0.0;
+}
 } // namespace
 
 double FMurimHeroLocomotionModel::FRamp::SpeedAt(double TimeSec) const
@@ -1077,11 +1089,7 @@ void FMurimHeroLocomotionModel::Publish(double DeltaSeconds)
 	const double Speed = bStill ? 0.0 : bAir ? SpeedCmPerSec : SpeedCmPerSec * TurnPace;
 	const FMurimVec2 Direction = DirectionOf(TravelYawDeg);
 	const EMurimHeroPhase Phase = CurrentPhase();
-	// One pivot can replace another without a change of phase. Keep the
-	// published age at zero on the first frame of each, as for other phases.
-	Motion.PhaseTimeSec = Phase == EMurimHeroPhase::Pivot ? FMath::Max(0.0, Pivot.TimeSec - DeltaSeconds)
-	                      : Phase == Motion.Phase         ? Motion.PhaseTimeSec + DeltaSeconds
-	                                                      : 0.0;
+	Motion.PhaseTimeSec = PhaseAgeSec(Phase, Motion, Pivot.TimeSec, DeltaSeconds);
 	Motion.Phase = Phase;
 	Motion.PhaseAlpha = CurrentPhaseAlpha();
 	Motion.bRoundingPlant = Drive == EDrive::Pivot && Pivot.TimeSec >= PivotFaceBrakeShare * Pivot.BrakeSec;
