@@ -2232,6 +2232,12 @@ class TestPrAuditRelease(unittest.TestCase):
             with self.assertRaisesRegex(OSError, "reparse point"):
                 mod._assert_inside_mirror(mir_res, dangling)
         if os.name == "nt":
+            # The long spelling that a parallel mkdir can bring out is the same place. Outside stays outside.
+            inside, outside = mir_res / "Build" / "a.txt", mir_res.parent / "elsewhere" / "a.txt"
+            with mock.patch.object(Path, "resolve", autospec=True, side_effect=lambda p: Path(f"\\\\?\\{p}")):
+                mod._assert_inside_mirror(mir_res, inside)
+                with self.assertRaisesRegex(OSError, "outside mirror root"):
+                    mod._assert_inside_mirror(mir_res, outside)
             real_parent = self.root / "real_junc_parent"
             real_parent.mkdir(parents=True, exist_ok=True)
             junc_parent = self.root / "junc_parent_alias"
