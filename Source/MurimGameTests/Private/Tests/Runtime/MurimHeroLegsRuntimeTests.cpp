@@ -2116,6 +2116,37 @@ bool FMurimHeroWeaveTest::RunTest(const FString&)
 	return true;
 }
 
+namespace
+{
+/** The ball would start over a drop. The search places it on the rim with a higher board under the heel. */
+void CheckResetAtPlank(FAutomationTestBase& Test)
+{
+	FMurimHeroFeet Feet;
+	FMurimHeroFeetInput Input;
+	Input.Dt = 1.0 / 60.0;
+	FMurimHeroScore Score;
+	Score.bStanding = true;
+	Score.Feet[0].PrintCm = FVector2D(12.0, -10.0);
+	Score.Feet[1].PrintCm = FVector2D(-4.0, 10.0);
+	FLegsFloor Floor;
+	Feet.Step(Input, Score, Floor);
+	Feet.Reset();
+	Floor.WallCm = 0.0;
+	Floor.BehindCm = -90.0;
+	Floor.PostAtCm = 1000.0; // A change of floor height only. The post is beyond her path.
+	Floor.PostCm = 1.0;
+	Floor.PlankCm = -FMurimHeroRig::HeelToBallCm;
+	Feet.Step(Input, Score, Floor);
+	const FMurimHeroFootGoal& Goal = Feet.Goal(0);
+	const double X = Goal.Print.BallCm.X;
+	Test.TestTrue(TEXT("Reset brings the ball back onto the ledge above the drop"),
+	              Goal.bPlanted && X <= Floor.WallCm &&
+	                  Floor.HeightAt(X - FMurimHeroRig::HeelToBallCm) > Goal.Print.BallCm.Z);
+	Test.TestTrue(TEXT("The rim placement owns the heel even on the first pose"),
+	              Goal.bAtRim && Goal.UnderHeelCm == FMurimHeroFootGoal::NoGround);
+}
+} // namespace
+
 /** On the bridge the first strike after the turn can put the heel one board higher than the ball. */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroHeelOnPlankTest, "Murim.Runtime.HeroLegs.LandsAcrossASeam",
                                  GMurimHeroLegsTestFlags)
@@ -2126,6 +2157,7 @@ bool FMurimHeroHeelOnPlankTest::RunTest(const FString&)
 	{
 		return false;
 	}
+	CheckResetAtPlank(*this);
 	for (const double Dt : GSteps)
 	{
 		FLegsBench Bench(*Kit, Dt);

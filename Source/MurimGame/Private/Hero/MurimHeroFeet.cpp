@@ -1565,15 +1565,17 @@ void FMurimHeroFeet::Place(const FMurimHeroFeetInput& Input, const FMurimHeroSco
 		const double Yaw = Input.FacingYawDeg + Plan.YawDeg;
 		const FVector Aim = AimFor(Input, Plan);
 		FHold Hold = FindHold(Aim, Yaw, Floor);
+		ELedge Ledge = ELedge::None;
 		if (!Plan.bAir && !IsFitForRest(Hold.AtCm, Hold.bFound))
 		{
 			OutwardSign = Side == 0 ? -1.0 : 1.0;
 			OtherCm = Side == 0 ? AimFor(Input, Score.Feet[1]) : Feet[0].Goal.Print.BallCm;
 			FLedgeSearch Search{Aim, Yaw, 0, true};
-			while (KeepOnLedge(Hold, Search, Floor) ==
-			       ELedge::Looking) // She appears here, so it has to be right at once
+			// She appears here, so the search has to finish on this frame.
+			do
 			{
-			}
+				Ledge = KeepOnLedge(Hold, Search, Floor);
+			} while (Ledge == ELedge::Looking);
 		}
 		Feet[Side] = FFoot{};
 		Feet[Side].Goal.Print.BallCm = Hold.AtCm;
@@ -1582,6 +1584,9 @@ void FMurimHeroFeet::Place(const FMurimHeroFeetInput& Input, const FMurimHeroSco
 		Feet[Side].Goal.Hold = Plan.bAir ? 0.0 : 1.0;
 		Feet[Side].Goal.bPlanted = Plan.bPlant && !Plan.bAir;
 		Feet[Side].Mode = Plan.bAir ? EMode::Air : EMode::Planted;
+		// The ledge search already placed this sandal. Preserve that decision across the reset and first update.
+		Feet[Side].bOnLedge = Ledge == ELedge::Found || Ledge == ELedge::Crowds;
+		Feet[Side].Goal.bAtRim = SunkCm > 0.0 || Feet[Side].bOnLedge;
 		CheckPlantedHeel(Feet[Side], Floor, Score.bOnTreads);
 	}
 	LastFacingDeg = Input.FacingYawDeg;
