@@ -1,10 +1,10 @@
 """T-ART-21 · proves every standing place offline, against the exported collision, routes, doors, stairs and lamps.
 
-  python -B -m tools.shuangjin.residents.survey              all 24, writes Saved/Residents/survey.json, exit 1 on a fault
+  python -B -m tools.shuangjin.residents.survey              all 24, writes Saved/Residents/survey.json
   python -B -m tools.shuangjin.residents.survey --ids 2,24
 
 The outline is the person in the work pose (bodies.json), with hat, staff and load. RULES holds the limits of AC-002
-and of the ARCH-004 brief. Distances are from that outline and not from the feet, so a wide cape needs more room.
+and of the ARCH-004 brief. The exit code is 1 for a fault, 3 if places only wait for the owner's decision, 0 if all pass. Distances are from that outline and not from the feet, so a wide cape needs more room.
 """
 from __future__ import annotations
 
@@ -26,7 +26,7 @@ from tools.shuangjin.residents import city  # noqa: E402
 PLACES, BODIES = HERE / "places.json", HERE / "bodies.json"
 REPORT = ROOT / "Saved/Residents/survey.json"
 RULES = {
-    "groundCm": 2.,      # soles to floor, under the middle and under every part of both feet
+    "groundCm": 2.,      # soles to floor, under the middle and under the worst of the samples round both feet
     "routeCm": 120.,     # to the middle line of a street, pier or crossing
     "doorCm": 120.,      # to the nearest edge of a door's opening
     "stairCm": 120.,     # to the edge of a flight
@@ -39,6 +39,8 @@ RULES = {
     "maxInView": 4,
 }
 HERO_RADIUS, HERO_TALL, STEP = 34., 180., 18.  # HeroMovement.json capsule and the city's walking step
+CLIMB = 45.  # maxStepHeightCm of HeroMovement.json. It holds for ground and buildings, she never steps onto a loose piece
+BODY_RADIUS = 30.  # the capsule that stops her, BodyRadiusCm in MurimResidentActor.cpp
 CELL, FIELD = 8., 450.  # cm, the floor plan on which the hero must be able to pass
 VIEW_CM = 2500.  # how far away a person still counts as part of one view
 EYE = 160.
@@ -105,7 +107,7 @@ def ground(place, body, spot):
     middle, mesh = spot.floor(x, y)
     # Paving has joints, so the outline may dip or rise a little. The middle has to carry the person.
     drops = [abs(spot.floor(*p)[0] - z) for p in samples]
-    return {"middleCm": round(float(abs(middle - z)), 2), "worstCm": round(float(max(drops)), 2), "on": mesh}
+    return {"middleCm": float(abs(middle - z)), "worstCm": float(max(drops)), "on": mesh}
 
 
 def clearances(place, body, spot):
@@ -127,10 +129,11 @@ def clearances(place, body, spot):
     return best[True], best[False]
 
 
-def passage(place, body, spot):
-    """Does the person cut off floor that the hero could reach before, or close the ways out of it?
+def passage(place, body, spot, others=()):
+    """Do the people here cut off floor that the hero could reach before, or close the ways out of it?
 
-    A plan of the floor near the person, on which the hero's capsule fits, is walked with and without the person.
+    A plan of the floor, on which the middle of the hero's capsule fits, is walked with and without the capsules of this
+    person and of everybody near. The drawn outlines do not stop her, they only count for what looks too close.
     """
     points, up, tags = spot.points
     x, y, z = place["feetCm"]
@@ -139,34 +142,41 @@ def passage(place, body, spot):
     where = ((points[:, :2] - (x - FIELD, y - FIELD)) / CELL).astype(int)
     fits = solid & ((where >= 0) & (where < size)).all(1)
     where, height, flat = where[fits], points[fits, 2] - z, abs(up[fits]) > .7
+    most = np.where(spot.is_wall()[tags][fits], CLIMB, STEP)  # a rug or a low tray is floor, a crate or a bench is not
     floor = np.zeros((size, size), bool)
-    level = flat & (abs(height) < 45)
+    level = flat & (abs(height) < most)
     floor[where[level, 1], where[level, 0]] = True
     floor = ndimage.binary_closing(np.pad(floor, 2, mode="edge"), iterations=1)[2:-2, 2:-2]
     wall = np.zeros_like(floor)
-    high = (height > 45) & (height < HERO_TALL)
+    high = (height > most) & (height < HERO_TALL)
     wall[where[high, 1], where[high, 0]] = True
     grid = (np.indices(floor.shape)[::-1].reshape(2, -1).T + .5) * CELL + (x - FIELD, y - FIELD)
-    body_gap = to_ring(grid, turned(whole(body), place)).reshape(floor.shape)
     room = ndimage.distance_transform_edt(~wall & floor) * CELL
     before = room > HERO_RADIUS
-    after = before & (body_gap > HERO_RADIUS)
+    after = before.copy()
+    for one in (place, *others):
+        if abs(one["feetCm"][2] - z) < HERO_TALL:
+            gap = np.hypot(*(grid - one["feetCm"][:2]).T).reshape(floor.shape)
+            after &= gap > HERO_RADIUS + BODY_RADIUS
     label, _ = ndimage.label(before, np.ones((3, 3)))
     split, _ = ndimage.label(after, np.ones((3, 3)))
     front = turned([[body["maxCm"][0] + 100, 0]], place)[0]
+    # The floor on which the person stands. What lies behind a wall in front of them does not count.
+    own = np.where(before, np.hypot(*(grid - (x, y)).T).reshape(floor.shape), np.inf)
+    mine = label == label[np.unravel_index(own.argmin(), own.shape)]
     near = np.hypot(*(grid - front).T).reshape(floor.shape)
-    home = np.where(after, near, np.inf)
+    home = np.where(after & mine, near, np.inf)
     seed = np.unravel_index(home.argmin(), home.shape)
-    if home[seed] > 80:
+    if not np.isfinite(home[seed]):
         return {"cutOffM2": 0., "front": False}
     # Floor of the same piece as the person's front that lost its way to it.
-    lost = after & (label == label[seed]) & (split != split[seed])
+    lost = after & mine & (split != split[seed])
     parts, count = ndimage.label(lost, np.ones((3, 3)))
     sizes = ndimage.sum(lost, parts, range(1, count + 1)) * CELL ** 2 / 1e4 if count else [0.]
     edge = np.ones_like(floor)
     edge[8:-8, 8:-8] = False
     leaves = bool((edge & (split == split[seed])).any())
-    return {"cutOffM2": round(float(max(sizes)), 2), "front": leaves}
+    return {"cutOffM2": round(float(max(sizes)), 2), "front": leaves and bool(home[seed] <= 80)}
 
 
 def lamps(place, body):
@@ -233,8 +243,8 @@ def crowded_point(spot, eye):
     return bool(high.any() and np.hypot(*(points[high, :2] - eye[:2]).T).min() < HERO_RADIUS)
 
 
-def survey(place, body):
-    """Everything about one place except its neighbours."""
+def survey(place, body, others=()):
+    """Everything about one place. `others` are the people near it, whose capsules stop the hero too."""
     spot = city.Spot(place["feetCm"], reach=FIELD)
     ring = turned(whole(body), place)
     wall, thing = clearances(place, body, spot)
@@ -254,7 +264,7 @@ def survey(place, body):
     roof = [name for name, (a, b, c, d, e, f) in city.covers() if a <= x <= d and b <= y <= e and c <= z + 100 <= f][:2]
     return {"id": place["id"], "key": place["key"], "district": city.district(x, y), "ground": ground(place, body, spot),
             "wall": wall, "thing": thing, "route": nearest(route), "cart": nearest(cart), "door": nearest(door),
-            "stair": nearest(stair), "passage": passage(place, body, spot), "lampLux": lux, "lampMaxLux": strongest, "lamps": used,
+            "stair": nearest(stair), "passage": passage(place, body, spot, others), "lampLux": lux, "lampMaxLux": strongest, "lamps": used,
             "underRoof": roof, "looks": looks(place, body, bool(roof))}
 
 
@@ -262,9 +272,9 @@ def faults(row, place):
     """Every broken rule in plain words."""
     out = []
     if not (row["ground"]["middleCm"] <= RULES["groundCm"]):
-        out.append(f"soles are {row['ground']['middleCm']} cm from the floor")
-    if not (row["ground"]["worstCm"] <= RULES["groundCm"] * 1.5):
-        out.append(f"the floor under a foot is off by {row['ground']['worstCm']} cm")
+        out.append(f"soles are {row['ground']['middleCm']:.2f} cm from the floor")
+    if not (row["ground"]["worstCm"] <= RULES["groundCm"]):
+        out.append(f"the floor under a foot is off by {row['ground']['worstCm']:.2f} cm")
     for key, limit in (("route", "routeCm"), ("door", "doorCm"), ("stair", "stairCm"), ("wall", "wallCm"),
                        ("thing", "thingCm"), ("cart", "cartCm")):
         gap, name = row[key]
@@ -276,13 +286,23 @@ def faults(row, place):
         out.append(f"cuts off {row['passage']['cutOffM2']} m2 of floor from the hero")
     if not row["passage"]["front"]:
         out.append("the hero cannot walk up to the front and away again")
-    if row["lampLux"] < RULES["lampLux"] and not place.get("dimAtNight"):  # a named exception with its reason
+    if row["lampLux"] < RULES["lampLux"] and "dimAtNight" not in place:
         out.append(f"only {row['lampLux']} lux of lamp light on the face")
-    if row["lampMaxLux"] > RULES["lampMaxLux"] and not place.get("brightAtNight"):
+    if row["lampMaxLux"] > RULES["lampMaxLux"] and "brightAtNight" not in place:
         out.append(f"a lamp puts {row['lampMaxLux']:.0f} lux on the face, which burns out above {RULES['lampMaxLux']:.0f}")
     for far, seen in row["looks"].items():
         if seen is None:
             out.append(f"no clear standing view from {int(far) / 100:.0f} m in front")
+    return out
+
+
+def pending(row, place):
+    """Broken light rules that wait for the owner. A note in places.json moves them here, it never makes them a pass."""
+    out = []
+    if row["lampLux"] < RULES["lampLux"] and "dimAtNight" in place:
+        out.append(f"{row['lampLux']} lux at night, needs {RULES['lampLux']}. {place['dimAtNight']}")
+    if row["lampMaxLux"] > RULES["lampMaxLux"] and "brightAtNight" in place:
+        out.append(f"{row['lampMaxLux']} lux from one lamp, at most {RULES['lampMaxLux']:.0f}. {place['brightAtNight']}")
     return out
 
 
@@ -323,15 +343,18 @@ def _one(job):
     return survey(*job)
 
 
-def check(places, workers=8):
-    """[(row, faults)] for a list of places."""
+def check(places, workers=8, cast=None):
+    """[(row, faults)] for a list of places. Each row also holds what is `pending` with the owner."""
     people = bodies()
-    jobs = [(p, people[p["key"]]) for p in places]
+    jobs = [(p, people[p["key"]], [o for o in cast or places if o["id"] != p["id"]
+                                   and math.dist(o["feetCm"][:2], p["feetCm"][:2]) < 2 * FIELD]) for p in places]
     if workers == 1 or len(jobs) < 3:
         rows = [survey(*job) for job in jobs]
     else:
         with ProcessPoolExecutor(min(workers, len(jobs))) as pool:
             rows = list(pool.map(_one, jobs))
+    for row, place in zip(rows, places):
+        row["pending"] = pending(row, place)
     shared = together(places, people)
     return [(row, faults(row, place) + shared[place["id"]]) for row, place in zip(rows, places)]
 
@@ -345,16 +368,19 @@ def main():
     wanted = {int(i) for i in args.ids.split(",") if i}
     everybody = load(args.places)
     places = [p for p in everybody if not wanted or p["id"] in wanted]
-    results = check(places)
-    bad = 0
+    results = check(places, cast=everybody)
+    bad = waiting = 0
     for row, wrong in results:
         bad += bool(wrong)
-        print(f"{row['id']:02d} {row['key']:<13}{'FAULT' if wrong else 'ok':<6} floor {row['ground']['middleCm']:.1f} "
+        waiting += bool(row["pending"]) and not wrong
+        print(f"{row['id']:02d} {row['key']:<13}{'FAULT' if wrong else 'PENDING OWNER' if row['pending'] else 'ok':<14}floor {row['ground']['worstCm']:.2f} "
               f"wall {row['wall'][0]:.0f} thing {row['thing'][0]:.0f} route {row['route'][0]:.0f} "
               f"door {row['door'][0]:.0f} stair {row['stair'][0]:.0f} lamp {row['lampLux']:.1f} max {row['lampMaxLux']:.1f} lux "
               f"{'roof' if row['underRoof'] else 'open'}")
         for line in wrong:
             print(f"     - {line}")
+        for line in row["pending"]:
+            print(f"     ? PENDING OWNER: {line}")
     if not wanted and sorted(p["id"] for p in places) != list(range(1, 25)):
         print("the list must hold the ids 1 to 24 once each")
         bad += 1
@@ -362,8 +388,9 @@ def main():
     report.parent.mkdir(parents=True, exist_ok=True)
     report.write_text(json.dumps({"rules": RULES, "rows": [{**row, "faults": wrong} for row, wrong in results]},
                                  indent=1, default=float) + "\n", encoding="utf-8", newline="\n")
-    print(f"{len(results) - bad if bad <= len(results) else 0} of {len(results)} places keep every rule")
-    return 1 if bad else 0
+    print(f"{len(results) - min(bad, len(results)) - waiting} of {len(results)} places keep every rule, {bad} faults, "
+          f"{waiting} PENDING OWNER")
+    return 1 if bad else 3 if waiting else 0
 
 
 if __name__ == "__main__":

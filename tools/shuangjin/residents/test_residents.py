@@ -28,6 +28,8 @@ class Places(unittest.TestCase):
         results = survey.check(survey.load())
         self.assertEqual({row["key"]: faults for row, faults in results if faults}, {})
         self.assertEqual([row["id"] for row, _ in results], list(range(1, 25)))
+        # Broken light rules that only the owner may accept. They stay visible and never count as a pass.
+        self.assertEqual([row["key"] for row, _ in results if row["pending"]], ["Shipwright", "Attendant"])
 
 
 class BadPlaces(unittest.TestCase):
@@ -65,9 +67,27 @@ class BadPlaces(unittest.TestCase):
         """Here the first Broker's face burned out."""
         self.assertIn("burns out", wrong(moved("Broker", feetCm=[5649, -23812, 1820.7])))
 
-    def test_only_the_named_two_may_break_a_light_rule(self):
-        self.assertEqual([k for k, p in PLACES.items() if "dimAtNight" in p or "brightAtNight" in p],
-                         ["Shipwright", "Attendant"])
+    def test_a_note_never_makes_a_pass(self):
+        place = {**PLACES["Porter"], "dimAtNight": "Waits for the owner."}
+        row = {"lampLux": 1.47, "lampMaxLux": 43.}
+        self.assertIn("1.47 lux at night", survey.pending(row, place)[0])
+        self.assertEqual(survey.pending(row, PLACES["Porter"]), [])
+        self.assertIn("43", survey.pending(row, {**PLACES["Porter"], "brightAtNight": "x"})[0])
+
+    def test_exit_code_tells_a_pending_place_from_a_pass(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            for ids, code in (("3", 3), ("2", 0)):
+                with mock.patch("sys.argv", ["survey", "--ids", ids, "--report", str(Path(tmp, "r.json"))]):
+                    self.assertEqual(survey.main(), code)
+
+    def test_one_unsupported_foot(self):
+        """2.9 cm under one foot is a fault, however well the middle stands."""
+        row = {"ground": {"middleCm": 0., "worstCm": 2.9}, **{k: (999., "") for k in
+               ("route", "door", "stair", "wall", "thing", "cart")}, "district": "D1", "lampLux": 5., "lampMaxLux": 5.,
+               "passage": {"cutOffM2": 0., "front": True}, "looks": {}}
+        self.assertEqual(survey.faults(row, PLACES["Porter"]), ["the floor under a foot is off by 2.90 cm"])
+        row["ground"]["worstCm"] = 1.99
+        self.assertEqual(survey.faults(row, PLACES["Porter"]), [])
 
     def test_a_shut_door_hides_a_person(self):
         name, (x, y, z), _ = next(d for d in city.doors() if d[0] == "D6-01_Door_01")
@@ -88,19 +108,43 @@ class BadPlaces(unittest.TestCase):
                                           for k, side in zip(("Porter", "Pilot", "Cook", "Broker"), (-300, -150, 150, 300))]
         self.assertIn("5 people share the view", " ".join(survey.together(crowd, PEOPLE)[15]))
 
-    def test_cutting_off_a_corner(self):
-        """A room with one gap, and a person in the gap."""
+    @staticmethod
+    def room(wall, high=100., table="houses"):
+        """An empty flat floor with rows of something `high` cm at the given y."""
         spot = city.Spot.__new__(city.Spot)
         size, step = 450, 5.
         grid = np.stack(np.meshgrid(np.arange(-size, size, step), np.arange(-size, size, step)), -1).reshape(-1, 2)
-        wall = np.array([(x, y, 100.) for x in np.arange(-size, size, step) for y in (0.,) if abs(x) > 60])
+        wall = np.array([(x, y, high) for x in np.arange(-size, size, step) for y in wall if y or abs(x) > 60])
         spot.__dict__["points"] = (np.r_[np.c_[grid, np.zeros(len(grid))], wall],
-                                   np.r_[np.ones(len(grid)), np.zeros(len(wall))], np.zeros(len(grid) + len(wall), int))
-        spot.rows = [{"mesh": "room", "isSolid": True, "table": "houses"}]
-        body = PEOPLE["Scribe"]
+                                   np.r_[np.ones(len(grid) + len(wall))], np.r_[np.zeros(len(grid), int), np.ones(len(wall), int)])
+        spot.rows = [{"mesh": "floor", "isSolid": True, "table": "houses"}, {"mesh": "row", "isSolid": True, "table": table}]
+        return spot
+
+    def test_cutting_off_a_corner(self):
+        """A room with one gap, and a person in the gap."""
+        spot, body = self.room((0.,)), PEOPLE["Scribe"]
         shut = survey.passage({"feetCm": [0, 0, 0], "yawDeg": 90}, body, spot)
         self.assertGreater(shut["cutOffM2"], 5)
         self.assertLess(survey.passage({"feetCm": [0, 250, 0], "yawDeg": 90}, body, spot)["cutOffM2"], .3)
+
+    def test_a_corridor_too_narrow_for_two_capsules(self):
+        """Walls at 94 cm leave her middle 60 cm, and passing the Instructor needs 34 + 30 = 64 cm."""
+        for yaw in (0, 90):  # along the corridor, and with the face to a wall
+            place, body = {"feetCm": [0, 0, 0], "yawDeg": yaw}, PEOPLE["Instructor"]
+            self.assertGreater(survey.passage(place, body, self.room((-94., 94.)))["cutOffM2"], .3, yaw)
+            self.assertEqual(survey.passage(place, body, self.room((-130., 130.)))["cutOffM2"], 0, yaw)
+
+    def test_she_climbs_a_kerb_but_never_a_bench(self):
+        """The same corridor with edges of 40 cm: a kerb of the street is floor to her, a row of benches is a wall."""
+        place, body = {"feetCm": [0, 0, 0], "yawDeg": 0}, PEOPLE["Instructor"]
+        self.assertEqual(survey.passage(place, body, self.room((-94., 94.), 40.))["cutOffM2"], 0)
+        self.assertGreater(survey.passage(place, body, self.room((-94., 94.), 40., "dressing_D4"))["cutOffM2"], .3)
+        self.assertEqual(survey.passage(place, body, self.room((-94., 94.), 10., "dressing_D4"))["cutOffM2"], 0)
+
+    def test_two_people_who_close_a_way_only_together(self):
+        place, body, spot = {"feetCm": [0, -60, 0], "yawDeg": 0}, PEOPLE["Scribe"], self.room((-150., 150.))
+        self.assertLess(survey.passage(place, body, spot)["cutOffM2"], .3)
+        self.assertGreater(survey.passage(place, body, spot, [{"feetCm": [0, 60, 0]}])["cutOffM2"], .3)
 
 
 class Geometry(unittest.TestCase):
@@ -158,12 +202,13 @@ class Captures(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.rows = json.loads(capture.DATA.read_text(encoding="utf-8"))["residents"]
-        cam = {"pose": [1., 2., 3., 4., 5.], "sideDeg": 0, "farCm": 200.}
-        cls.found = {r["id"]: {name: {**cam, "lens": rule[0]} for name, rule in capture.VIEWS.items()} for r in cls.rows}
+        cam = {"pose": [1., 2., 3., 4., 5.], "sideDeg": 0}
+        cls.found = {r["id"]: {name: {**cam, "lens": rule[0], "farCm": float(rule[1])} for name, rule in capture.VIEWS.items()}
+                     for r in cls.rows}
         cls.shots, _ = capture.shot_list(cls.rows, cls.found, ("epic", "low"), ("noon", "night"), capture.GROUPS, rain=True)
 
     def test_every_person_has_every_view(self):
-        noon, night, low, rain = 1 + 7 + 1 + 1 + 1 + 5, 3, 2 * 2 + 2, 2
+        noon, night, low, rain = 1 + 7 + 1 + 1 + 1 + 5 + 3, 3, 2 * 2 + 2, 2
         per_person = noon + night + low + rain
         self.assertEqual(len(self.shots), 24 * per_person)
         self.assertEqual(len({capture.raw_name(s) for s in self.shots}), len(self.shots))
@@ -199,22 +244,129 @@ class Captures(unittest.TestCase):
                 held[step["output"].split("-", 3)[3].split("__")[0]] = face
         self.assertEqual(held, {"portrait": (0, 0, 0), **{f"eyes-{k}": v for k, v in capture.EYES.items()}})
 
-    def test_ready_only_with_the_same_inputs_and_bytes(self):
-        shot = self.shots[0]
-        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(capture, "OUT", Path(tmp)):
+    BUILD = {"commit": "a", "gameModuleSha256": "g", "citySha256": "c", "sharedSha256": "s"}
+
+    def test_level_views_share_one_camera_and_force_each_level(self):
+        some = [s for s in self.shots if s["id"] == 1 and s["view"] in capture.LEVELS]
+        level, held, poses = None, {}, set()
+        for step in capture.steps_for(some, [0]):
+            level = step["speed"] if step["op"] == "resident_lod" else level
+            if step["op"] == "set_camera_pose":
+                poses.add((step["x"], step["y"], step["z"], step["yaw"], step["pitch"]))
+            if step["op"] == "capture_screenshot":
+                held[step["output"].split("-", 3)[3].split("__")[0]] = level
+        self.assertEqual(held, {"level0": 0, "level1": 1, "level2": 2})
+        self.assertEqual(len(poses), 1)
+
+    def test_the_seal_covers_all_that_shows(self):
+        shot = dict(self.shots[0], pose=[0., 0., 150., 0., 0.], lens="play")
+        cast = [dict(r, feetCm=[200. if r["id"] == shot["id"] else -5000., 0., 0.]) for r in self.rows]
+        seals = {r["id"]: "mesh" for r in cast}
+        base = capture.frame_seal(shot, self.BUILD, seals, cast)
+        self.assertEqual(base, capture.frame_seal(shot, {**self.BUILD, "commit": "b"}, seals, cast))
+        for key in ("gameModuleSha256", "citySha256", "sharedSha256"):
+            self.assertNotEqual(base, capture.frame_seal(shot, {**self.BUILD, key: "new"}, seals, cast), key)
+        other = next(i for i, r in enumerate(cast) if r["id"] != shot["id"])
+        behind = [dict(r, feetCm=[-900., 0., 0.]) if i == other else r for i, r in enumerate(cast)]
+        ahead = [dict(r, feetCm=[900., 50., 0.]) if i == other else r for i, r in enumerate(cast)]
+        self.assertEqual(base, capture.frame_seal(shot, self.BUILD, seals, behind))
+        self.assertNotEqual(base, capture.frame_seal(shot, self.BUILD, seals, ahead))
+        self.assertNotEqual(base, capture.frame_seal(shot, self.BUILD, {**seals, shot["id"]: "new"}, cast))
+
+    def test_shared_inputs_hold_the_files_the_reviewers_named(self):
+        city_paths = {p.relative_to(capture.ROOT).as_posix() for p in capture.city_files()}
+        self.assertLessEqual({"Config/DefaultEngine.ini", "Content/Data/Crossings/Atmosphere.json",
+                              "Content/Maps/L_ShuangjinCrossings.umap"}, city_paths)
+        self.assertNotIn("Content/Data/Residents.json", city_paths)
+        seen = []
+        with mock.patch.object(capture, "hashed", side_effect=lambda paths: seen.extend(paths) or {}), \
+                mock.patch.object(capture.city_capture, "game_modules", return_value="g"):
+            capture.build_inputs()
+        self.assertIn(capture.ASSETS / "Textures/T_SJ2_Eye_D.uasset", seen)
+
+    def test_ready_and_verified_only_with_the_same_seal_and_bytes(self):
+        shot, seals = self.shots[0], {r["id"]: "mesh" for r in self.rows}
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(capture, "OUT", Path(tmp)), \
+                mock.patch.object(capture, "people_seals", return_value=seals), \
+                mock.patch.object(capture, "cameras", return_value=self.found):
             place = capture.folder(shot)
             place.mkdir(parents=True)
             picture = place / f"{shot['view']}__{shot['condition']}.png"
             picture.write_bytes(b"picture")
-            wanted = capture.frame_seal(shot, {"commit": "a", "maps": "m"}, "person")
+            wanted = capture.frame_seal(shot, self.BUILD, seals, self.rows)
             picture.with_suffix(".json").write_text(json.dumps(
-                {"frameSeal": wanted, "sha256": capture.city_capture.digest(picture)}), encoding="utf-8")
+                {"frameSeal": wanted, "sha256": capture.city_capture.digest(picture), "build": self.BUILD}), encoding="utf-8")
             self.assertTrue(capture.is_ready(shot, wanted))
-            self.assertEqual(wanted, capture.frame_seal(shot, {"commit": "b", "maps": "m"}, "person"))
-            self.assertFalse(capture.is_ready(shot, capture.frame_seal(shot, {"commit": "a", "maps": "n"}, "person")))
-            self.assertFalse(capture.is_ready(shot, capture.frame_seal(shot, {"commit": "a", "maps": "m"}, "other")))
+            self.assertFalse(capture.is_ready(shot, "other"))
+            for change, state in (({}, "current"), ({"commit": "b"}, "current"), ({"gameModuleSha256": "new"}, "older"),
+                                  ({"sharedSha256": "new"}, None), ({"citySha256": "new"}, None)):
+                with mock.patch.object(capture, "build_inputs", return_value={**self.BUILD, **change}):
+                    self.assertEqual(capture.verified(self.rows).get(picture), state, change)
             picture.write_bytes(b"changed")
-            self.assertFalse(capture.is_ready(shot, wanted))
+            with mock.patch.object(capture, "build_inputs", return_value=self.BUILD):
+                self.assertEqual(capture.verified(self.rows), {})
+
+    GOOD = "Load map complete /Game/Maps/L_ShuangjinCrossings\nLogMurimGame: 24 residents stand in the city\n" \
+           "LogMurimGame: Playtest script finished: PASS\n"
+
+    def launched(self, log, code=0, game=None, later=None):
+        """Pictures kept after a launch of one portrait that ends with this log and record."""
+        shot, seals = next(s for s in self.shots if s["view"] == "portrait"), {r["id"]: "mesh" for r in self.rows}
+        x, y, z, yaw, pitch = shot["pose"]
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+
+            def launch(args, name, env, success=""):
+                from PIL import Image
+                run_id = next(a for a in args if a.startswith("-PlaytestRunId=")).partition("=")[2]
+                Image.new("RGB", (2560, 1440), (90, 90, 90)).save(tmp / capture.raw_name(shot))
+                (tmp / capture.raw_name(shot)).with_suffix(".meta.json").write_text(json.dumps({
+                    "filename": capture.raw_name(shot), "checkId": "XR-epic-face-0", "runId": run_id,
+                    "effectivePreset": "Epic", "observedBackbufferWidth": 2560, "observedBackbufferHeight": 1440,
+                    "screenPercentageActual": 100, "lensBlocked": False, "weather": {"state": "Clear", "blendAlpha": 1},
+                    "clock": {"year": 1, "season": 0, "day": 3, "tickInDay": 21604},
+                    "cameraPose": {"eyeXCm": x, "eyeYCm": y, "eyeZCm": z, "yawDeg": yaw, "pitchDeg": pitch, "fovDeg": 24.},
+                    **(game or {})}), encoding="utf-8")
+                (tmp / name).write_text(log, encoding="utf-8")
+                return code
+
+            with mock.patch.object(capture, "OUT", tmp / "out"), mock.patch.object(capture, "LOGS", tmp), \
+                    mock.patch.object(capture.city_capture, "HOOK_OUT", tmp), \
+                    mock.patch.object(capture.city_capture, "launch", side_effect=launch), \
+                    mock.patch.object(capture.city_capture, "write"), mock.patch("builtins.print"), \
+                    mock.patch.object(capture, "build_inputs", return_value=later or self.BUILD), \
+                    mock.patch.object(capture, "people_seals", return_value=seals):
+                kept = capture.run("epic", "face", [shot], self.BUILD, seals, self.rows)
+                self.assertEqual(len(list((tmp / "out").rglob("*.png"))), kept)
+                return kept
+
+    def test_a_good_launch_is_kept(self):
+        self.assertEqual(self.launched(self.GOOD), 1)
+        self.assertEqual(self.launched(self.GOOD, later={**self.BUILD, "commit": "b"}), 1)
+
+    def test_nothing_is_kept_from_a_launch_that_failed(self):
+        done = "LogMurimGame: Playtest script finished: PASS\n"
+        for name, log, code in (("failed script", self.GOOD.replace("PASS", "FAIL"), 0),
+                                ("one failed of two", self.GOOD + "Playtest script finished: FAIL\n", 0),
+                                ("missing script", self.GOOD.replace(done, ""), 0),
+                                ("rejected atmosphere", self.GOOD + "City atmosphere rejected (range)\n", 0),
+                                ("exit code", self.GOOD, 1),
+                                ("one person without assets", self.GOOD.replace("24 residents", "23 residents"), 0),
+                                ("wrong map", self.GOOD.replace("Crossings", ""), 0)):
+            self.assertEqual(self.launched(log, code), 0, name)
+        self.assertEqual(self.launched(self.GOOD, later={**self.BUILD, "sharedSha256": "new"}), 0)
+
+    def test_the_wrong_day_is_refused(self):
+        self.assertEqual(self.launched(self.GOOD, game={"clock": {"year": 1, "season": 0, "day": 4, "tickInDay": 21604}}), 0)
+
+    def test_a_missing_portrait_fails_the_run_and_a_missing_distance_does_not(self):
+        for view, code in (("portrait", 1), ("figure", 1), ("lod1500", 0)):
+            found = copy.deepcopy(self.found)
+            found[8][view] = {"missing": "wall", "lens": "play"}
+            with mock.patch.object(capture, "cameras", return_value=found), mock.patch("builtins.print"), \
+                    mock.patch.object(capture, "people_seals", return_value={r["id"]: "mesh" for r in self.rows}), \
+                    mock.patch("sys.argv", ["capture", "--dry-run"]):
+                self.assertEqual(capture.main(), code, view)
 
     def test_refuses_the_wrong_lens(self):
         shot = next(s for s in self.shots if s["view"] == "portrait")
@@ -233,6 +385,22 @@ class Captures(unittest.TestCase):
         log = "\n".join((line.format("/Game/Characters/Residents/Textures/T_SJ2_Cook_D.T_SJ2_Cook_D"),
                          line.format("/Game/Shuangjin/Textures/T_Wall.T_Wall"), "Playtest script finished: PASS"))
         self.assertEqual(capture.textures_built(log), 1)
+
+    def test_a_real_camera(self):
+        """The Constable's portrait and figure from the city itself: the distance of VIEWS, aimed at him, and really in
+        front of him."""
+        row = next(r for r in self.rows if r["key"] == "Constable")
+        for view in ("portrait", "figure"):
+            cam = capture.camera(view, row, PEOPLE["Constable"])
+            far, (x, y, z, yaw, pitch) = capture.VIEWS[view][1], cam["pose"]
+            self.assertAlmostEqual(cam["farCm"], far, delta=8, msg=view)
+            gap = np.array(row["feetCm"][:2]) - (x, y)
+            self.assertLess(abs(math.remainder(math.degrees(math.atan2(gap[1], gap[0])) - yaw, 360)), 4)
+            self.assertLess(abs(math.remainder(yaw + 180 - row["yawDeg"] - cam["sideDeg"], 360)), 6)
+            if view == "portrait":
+                self.assertGreaterEqual(capture.head_px({**cam, "preset": "low"}), 500)
+        scribe = next(r for r in self.rows if r["key"] == "Scribe")
+        self.assertIn("missing", capture.camera("lod1500", scribe, PEOPLE["Scribe"]))  # her room ends before 15 m
 
     def test_faces_are_large_enough(self):
         for shot in self.shots:

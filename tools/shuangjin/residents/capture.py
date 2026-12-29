@@ -20,9 +20,10 @@ import argparse
 import hashlib
 import json
 import math
+import re
 import sys
 import uuid
-from concurrent.futures import ProcessPoolExecutor
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from functools import lru_cache
 from pathlib import Path
 
@@ -33,6 +34,7 @@ ROOT = HERE.parents[2]
 sys.path.insert(0, str(ROOT))
 from tools.shuangjin.engine import capture as city_capture  # noqa: E402
 from tools.shuangjin.engine import solids  # noqa: E402
+from tools.shuangjin.engine.run import ERROR_MARKS  # noqa: E402
 from tools.shuangjin.residents import city  # noqa: E402
 from tools.shuangjin.residents.survey import bodies, turned  # noqa: E402
 
@@ -40,8 +42,13 @@ DATA = ROOT / "Content/Data/Residents.json"
 ASSETS = ROOT / "Content/Characters/Residents"
 OUT = ROOT / "Saved/Residents/captures"
 SCRIPTS = ROOT / "Saved/Residents/scripts"
+LOGS = ROOT / "Saved/Crossings/logs"
+CAMERAS = ROOT / "Saved/Residents/cameras.json"
 LENSES = {"play": 75., "face": 24.}
 CAMERA_RULES = 5  # count up when `camera` changes, so that kept cameras are searched again
+SEEN_CM = 12000.  # beyond this a person is under 25 pixels tall and carries no judgement
+# How a picture is taken, as far as it can change one. Part of the seal.
+HOW = ["TSR", 100.0, .35, city_capture.PRESETS, city_capture.SETTLE_FRAMES, city_capture.FIRST_SETTLE_FRAMES, 45, 16, 30]
 DARK_FACE = 40  # brightness out of 255 below which a face cannot be judged
 HEAD_CM = 23.  # chin to crown
 EYES = {  # blink, look to the person's own right, look up
@@ -55,17 +62,22 @@ VIEWS = {  # lens, cm from the person, lens height, aim height as a share of the
     "back": ("play", 300, 150, .55, (145, -145, 130, -130, 160, -160, 180, 115, -115, 100, -100)),
     "shoulder": ("play", 200, 158, .8, (0, 12, -12, 25, -25, 40, -40)),
     **{f"lod{cm}": ("play", cm, 150, .55, FRONT) for cm in LODS},
+    "level": ("play", 650, 150, .52, FRONT),  # one fixed camera for all three detail levels, forced one after the other
 }
-NARROW = {"figure": (400, 350, 300), "back": (220,)}  # cm, where the usual distance ends in a wall
+LEVELS = {f"level{n}": n for n in (0, 1, 2)}
+NARROW = {"figure": (400, 350, 300), "back": (220,), "level": (550, 450, 380, 320)}  # cm, where the usual distance ends in a wall
+# Set by hand where a picture showed what the sight lines miss: (view, id) -> (distance, angle from the front).
+HAND = {("figure", 22): (285, 0)}  # from the usual distance the lattice of the shrine front frames him
 GROUPS = {"portrait": ["portrait"], "eyes": [f"eyes-{k}" for k in EYES], "figure": ["figure"], "back": ["back"],
-          "shoulder": ["shoulder"], "lod": [f"lod{cm}" for cm in LODS]}
-NOON_ONLY = ("eyes", "lod", "back")
+          "shoulder": ["shoulder"], "lod": [f"lod{cm}" for cm in LODS], "levels": list(LEVELS)}
+NOON_ONLY = ("eyes", "lod", "back", "levels")
+MAY_LACK = ("lod",)  # distances that a room does not have. Any other view without a camera fails the run
 RAIN_VIEWS = ("portrait", "figure")
 LOW_VIEWS = ("portrait", "eyes", "figure")
 LOW_EYES = ("eyes-closed", "eyes-left")  # Low starts one detail level lower, so its lids and eyes need their own proof
-STAGES = (("epic", ("portrait", "eyes")), ("epic", ("figure", "shoulder", "back")), ("low", LOW_VIEWS), ("epic", ("lod",)))
+STAGES = (("epic", ("portrait", "eyes")), ("epic", ("figure", "shoulder", "back")), ("low", LOW_VIEWS), ("epic", ("lod", "levels")))
 PEOPLE_PER_LAUNCH, PEOPLE_PER_SCRIPT = 24, 6
-NEXT_FRAMES, FACE_FRAMES = 45, 16  # settling after a new angle on the same person, and after a new eye pose
+NEXT_FRAMES, FACE_FRAMES, LEVEL_FRAMES = 45, 16, 30  # settling after a new angle, eye pose or level
 
 
 # ---- cameras -------------------------------------------------------------------------------------------------------
@@ -88,8 +100,6 @@ def others_in_front(eye, target, others):
 
 def camera(name, row, body, others=()):
     """The first clear pose for one view: {"pose", "sideDeg", "lens"}, or {"missing": why}."""
-    if name.startswith("eyes-"):
-        name = "portrait"
     lens, reach, high, share, angles = VIEWS[name]
     feet, tall = np.asarray(row["feetCm"], float), body["maxCm"][2]
     face = turned([body["eyeCm"]], row)[0]
@@ -97,7 +107,8 @@ def camera(name, row, body, others=()):
     centre = face if name == "portrait" else feet
     target = face - (0, 0, 3) if name == "portrait" else feet + (0, 0, tall * share)
     why = "no angle was tried"
-    for far, side in ((far, side) for far in (reach, *NARROW.get(name, ())) for side in angles):
+    for far, side in ([HAND[name, row["id"]]] if (name, row["id"]) in HAND else
+                      [(far, side) for far in (reach, *NARROW.get(name, ())) for side in angles]):
         a = math.radians(row["yawDeg"] + side)
         z = face[2] if name == "portrait" else feet[2] + high
         flat = math.sqrt(max(1., far ** 2 - (z - middle[2]) ** 2)) if name.startswith("lod") else far
@@ -141,8 +152,8 @@ def _camera(job):
 
 def cameras(rows):
     """{id: {view: camera}}, kept on disk per place, because a search takes seconds."""
-    store = ROOT / "Saved/Residents/cameras.json"
-    rules = hashlib.sha256(json.dumps([VIEWS, NARROW, city_seal(), CAMERA_RULES]).encode()).hexdigest()
+    store = CAMERAS
+    rules = hashlib.sha256(json.dumps([VIEWS, NARROW, sorted(map(str, HAND.items())), city_seal(), CAMERA_RULES]).encode()).hexdigest()
     people = bodies()
     kept = json.loads(store.read_text(encoding="utf-8")) if store.is_file() else {}
     kept = kept.get("rows", {}) if kept.get("seal") == rules else {}
@@ -169,42 +180,83 @@ def city_seal():
     return hashlib.sha256(b"".join(f.read_bytes() for f in files)).hexdigest()
 
 
+def city_files():
+    """What capture.city_inputs() hashes for the city, without Residents.json: places are sealed per picture, so that one
+    moved person does not cost everybody's pictures."""
+    paths = [ROOT / "TheWindsOfMurim.uproject", *(ROOT / "Config").rglob("*.ini"),
+             *(ROOT / "Content/Maps").glob("L_ShuangjinCrossings*.umap")]
+    for name in ("Shuangjin", "Core", "Materials", "UI", "VFX", "Data", "Environment/Lighting", "Environment/Shuangjin/Motion"):
+        paths += [p for p in (ROOT / "Content" / name).rglob("*")
+                  if p.is_file() and p.suffix.lower() in {".uasset", ".uexp", ".ubulk", ".uptnl", ".json"} and p != DATA]
+    return paths
+
+
+def hashed(paths):
+    from tools.shuangjin.engine.run import cached_file_sha256, clean_engine_config
+    text = [p for p in paths if p.suffix.lower() in (".ini", ".uproject")]
+    out = {}
+    for path in text:  # the editor adds a token of its own to DefaultEngine.ini, and checkouts differ in line endings
+        words = path.read_text(encoding="utf-8")
+        words = clean_engine_config(words) if path.name == "DefaultEngine.ini" else words.encode()
+        out[path.relative_to(ROOT).as_posix()] = hashlib.sha256(words).hexdigest()
+    rest = [p for p in paths if p not in set(text)]
+    return out | (cached_file_sha256(ROOT, rest, reject_lfs_pointer=True) if rest else {})
+
+
 def build_inputs():
-    """The parts of the build that every picture shares. Places and people are sealed per person."""
-    from tools.shuangjin.engine.run import cached_file_sha256
-    maps = [p for p in (ROOT / "Content/Maps/L_ShuangjinCrossings.umap", ROOT / "Content/Maps/L_ShuangjinCrossings_Detail.umap")
-            if p.is_file()]
-    config = "".join(p.read_text(encoding="utf-8") for p in sorted((ROOT / "Config").glob("*.ini"))
-                     if p.name != "DefaultEngine.ini")
+    """The parts of the build that every picture shares."""
+    shared = [p for name in ("Surfaces", "Textures") for p in sorted((ASSETS / name).rglob("*.uasset"))]
     return {"commit": city_capture.git("rev-parse", "HEAD"), "gameModuleSha256": city_capture.game_modules(),
-            "maps": cached_file_sha256(ROOT, maps, reject_lfs_pointer=True),
-            "configSha256": hashlib.sha256(config.encode()).hexdigest()}
+            "citySha256": seal(hashed(city_files())), "sharedSha256": seal(hashed(shared))}
 
 
 def people_seals(rows):
-    """{id: hash of the assets one person is drawn with}, or None where the mesh has not been imported."""
-    from tools.shuangjin.engine.run import cached_file_sha256
-    shared = sorted((ASSETS / "Surfaces").rglob("*.uasset"))
+    """{id: hash of one person's own mesh, clips and materials}, or None where a part has not been imported."""
     files = {r["id"]: sorted((ASSETS / r["key"]).rglob("*.uasset")) for r in rows}
-    textures = {r["id"]: sorted((ASSETS / "Textures").glob(f"*_{r['key']}_*.uasset")) for r in rows}
+    hashes = hashed([p for part in files.values() for p in part])
     out = {}
-    hashes = cached_file_sha256(ROOT, [p for part in (shared, *files.values(), *textures.values()) for p in part],
-                                reject_lfs_pointer=True) if any(files.values()) else {}
     for row in rows:
-        mesh = ASSETS / row["key"] / f"SK_SJ2_{row['id']:02d}_{row['key']}.uasset"
-        mine = [p.relative_to(ROOT).as_posix() for p in (*shared, *files[row["id"]], *textures[row["id"]])]
-        out[row["id"]] = seal([hashes[p] for p in mine]) if mesh.is_file() else None
+        mine = {p.relative_to(ROOT).as_posix(): None for p in files[row["id"]]}
+        name = f"{row['id']:02d}_{row['key']}"
+        whole = all((ASSETS / row["key"] / f"{part}.uasset").is_file()
+                    for part in (f"SK_SJ2_{name}", f"A_SJ2_{name}_Idle"))
+        out[row["id"]] = seal({p: hashes[p] for p in mine}) if whole else None
     return out
+
+
+def same_build(one, two):
+    """A commit that touches no input does not change a picture."""
+    return {k: v for k, v in one.items() if k != "commit"} == {k: v for k, v in two.items() if k != "commit"}
 
 
 def seal(value):
     return hashlib.sha256(json.dumps(value, sort_keys=True).encode()).hexdigest()
 
 
-def frame_seal(shot, build, person):
-    """Changes with anything that can change the picture."""
-    return seal([{k: v for k, v in build.items() if k != "commit"}, person, shot["row"], shot["pose"], shot["lens"],
-                 shot["preset"], shot["condition"], EYES.get(shot["view"].removeprefix("eyes-"))])
+def in_picture(pose, lens, rows):
+    """The people whom a camera can have in its picture, walls not counted, so rather one too many."""
+    x, y = pose[:2]
+    half = LENSES[lens] / 2 + 6
+    out = []
+    for row in rows:
+        gap = (row["feetCm"][0] - x, row["feetCm"][1] - y)
+        side = math.degrees(math.atan2(gap[1], gap[0])) - pose[3]
+        if math.hypot(*gap) < 150 or (math.hypot(*gap) < SEEN_CM and abs(math.remainder(side, 360)) < half):
+            out.append(row)
+    return out
+
+
+def frame_seal(shot, build, seals, cast):
+    """Changes with anything that can change the picture: game, city, shared surfaces, the people in it, their places and
+    the way it is taken. `cast` is everybody in Residents.json."""
+    seen = [[{k: r[k] for k in ("id", "feetCm", "yawDeg", "eyes", "contactShadow")}, seals[r["id"]]]
+            for r in in_picture(shot["pose"], shot["lens"], cast)]
+    return seal([{k: v for k, v in build.items() if k != "commit"}, seen, shot["id"], shot["pose"], LENSES[shot["lens"]],
+                 shot["preset"], shot["condition"], face(shot), LEVELS.get(shot["view"], -1), HOW])
+
+
+def face(shot):
+    return EYES.get(shot["view"].removeprefix("eyes-"), EYES["open"])
 
 
 # ---- the shot list -------------------------------------------------------------------------------------------------
@@ -221,7 +273,7 @@ def shot_list(rows, found, presets, conditions, groups, rain=False):
                     if (group in NOON_ONLY and condition != "noon") or (condition == "rainnoon" and group not in RAIN_VIEWS):
                         continue
                     for view in LOW_EYES if preset == "low" and group == "eyes" else GROUPS[group]:
-                        cam = found[row["id"]]["portrait" if group == "eyes" else view]
+                        cam = found[row["id"]][{"eyes": "portrait", "levels": "level"}.get(group, view)]
                         if "missing" in cam:
                             missing.append((row["id"], view, cam["missing"]))
                             continue
@@ -247,11 +299,30 @@ def is_ready(shot, wanted):
     return data.get("frameSeal") == wanted and data.get("sha256") == city_capture.digest(picture)
 
 
+def verified(cast):
+    """{picture: "current" or "older"} for every expected picture whose bytes and seal hold. An older one differs from
+    today's build only in the compiled game, everything that is drawn is the same. All other files are left out."""
+    build, seals = build_inputs(), people_seals(cast)
+    shots, _ = shot_list(cast, cameras(cast), city_capture.PRESETS, ("noon", "night"), GROUPS, rain=True)
+
+    def look(shot):
+        picture = folder(shot) / f"{shot['view']}__{shot['condition']}.png"
+        if not picture.is_file() or not picture.with_suffix(".json").is_file():
+            return picture, None
+        if is_ready(shot, frame_seal(shot, build, seals, cast)):
+            return picture, "current"
+        then = json.loads(picture.with_suffix(".json").read_text(encoding="utf-8"))["build"].get("gameModuleSha256")
+        return picture, "older" if is_ready(shot, frame_seal(shot, {**build, "gameModuleSha256": then}, seals, cast)) else None
+
+    with ThreadPoolExecutor(8) as pool:
+        return {picture: state for picture, state in pool.map(look, shots) if state}
+
+
 # ---- scripts for the playtest hook ---------------------------------------------------------------------------------
 
 def steps_for(shots, spent):
     """One person after the other. `spent` counts the session's ticks, as in the city captures."""
-    steps, setup, last = [], None, None
+    steps, setup, last, forced = [], None, None, -1
     for shot in shots:
         hour, season, day, weather = city_capture.CONDITIONS[shot["condition"]]
         clock = {"op": "force_clock", "year": 1, "season": season, "day": day,
@@ -265,7 +336,10 @@ def steps_for(shots, spent):
             steps += sky
             setup, last = shot["condition"], None
         x, y, z, yaw, pitch = shot["pose"]
-        blink, right, up = EYES.get(shot["view"].removeprefix("eyes-"), (0, 0, 0))
+        blink, right, up = face(shot)
+        level = LEVELS.get(shot["view"], -1)
+        if level != forced:
+            steps.append({"op": "resident_lod", "speed": level})
         steps.append({"op": "resident_face", "flag": True, "x": blink, "yaw": right, "pitch": up})
         here = (shot["id"], tuple(shot["pose"]))
         if last is None or last[0] != shot["id"]:
@@ -279,10 +353,11 @@ def steps_for(shots, spent):
                       dict(clock), {"op": "wait_frames", "frames": 12}]
             spent[0] += NEXT_FRAMES + 40
         else:
-            steps += [dict(clock), {"op": "wait_frames", "frames": FACE_FRAMES}]
-            spent[0] += FACE_FRAMES + 12
+            frames = FACE_FRAMES if level == forced else LEVEL_FRAMES
+            steps += [dict(clock), {"op": "wait_frames", "frames": frames}]
+            spent[0] += frames + 12
         steps.append({"op": "capture_screenshot", "output": raw_name(shot)})
-        last = here
+        last, forced = here, level
     return steps
 
 
@@ -291,7 +366,7 @@ def script(name, shots, preset):
     begin, *rest = city_capture.open_session()
     steps = [begin, {"op": "ui_set_graphics_preset", "target": label, "upscaler": "TSR", "renderScale": 100.0,
                      "sharpness": 0.35}, *rest, {"op": "resident_lod", "speed": -1}, *steps_for(shots, [0]),
-             {"op": "resident_face", "flag": False}, {"op": "quit_app"}]
+             {"op": "resident_face", "flag": False}, {"op": "resident_lod", "speed": -1}, {"op": "quit_app"}]
     return {"schemaVersion": 1, "id": name, "kind": "Capture" if preset == "epic" else "Measure",
             "resolution": [width, height], "evidence": [raw_name(s) for s in shots], "steps": steps}
 
@@ -355,8 +430,9 @@ def check(shot, picture, game, script_id, run_id):
     if abs(pose["fovDeg"] - LENSES[shot["lens"]]) > .05:
         raise ValueError(f"the lens is {pose['fovDeg']} degrees, expected {LENSES[shot['lens']]}")
     ticks = game["clock"]["tickInDay"] - round(hour * city_capture.TICKS_PER_HOUR)
-    if not 0 <= ticks <= 2 * city_capture.CLOCK_TOLERANCE_TICKS or game["clock"]["season"] != season:
-        raise ValueError(f"the clock is {ticks} ticks off")
+    date = tuple(game["clock"][k] for k in ("year", "season", "day"))
+    if not 0 <= ticks <= 2 * city_capture.CLOCK_TOLERANCE_TICKS or date != (1, season, day):
+        raise ValueError(f"the clock is {ticks} ticks off on {date}, expected {(1, season, day)}")
     state = {city_capture.CLEAR: "Clear", city_capture.RAIN: "Rain"}[weather]
     if game["weather"]["state"] != state or game["weather"]["blendAlpha"] != 1:
         raise ValueError(f"the weather is {game['weather']['state']}")
@@ -385,7 +461,25 @@ def textures_built(log):
     return sum("Building texture" in line and "/Characters/Residents/" in line for line in log.splitlines())
 
 
-def run(preset, lens, shots, build, seals, commands=(), again=True):
+def launch_fault(code, log, scripts, people):
+    """Why nothing from a launch may be kept, or an empty string. The launcher is content with a single PASS, and the hook
+    goes on after a failed step and still takes the picture."""
+    passed, failed = (log.count(f"Playtest script finished: {word}") for word in ("PASS", "FAIL"))
+    if failed or passed != scripts:
+        return f"{passed} of {scripts} scripts passed and {failed} failed"
+    if mark := next((m for m in ERROR_MARKS if m in log), None):
+        return f"the log says {mark!r}"
+    if code:
+        return f"the launcher ended with {code}"
+    if f"Load map complete {city_capture.MAP}" not in log:
+        return "the city was not loaded"
+    standing = [int(n) for n in re.findall(r"LogMurimGame: (\d+) residents stand in the city", log)]
+    if not standing or set(standing) != {people} or "Residents without assets are left out" in log:
+        return f"{sorted(set(standing)) or 'no'} residents stood in the city, expected {people}"
+    return ""
+
+
+def run(preset, lens, shots, build, seals, cast, commands=(), again=True):
     """One start of the game. Returns the number of pictures that passed."""
     label, width, height = city_capture.PRESETS[preset]
     name = f"XR-{preset}-{lens}"
@@ -415,13 +509,16 @@ def run(preset, lens, shots, build, seals, commands=(), again=True):
          "-Windowed", f"-ResX={width}", f"-ResY={height}", "-ForceRes", "-nosound", "-nosplash", "-unattended",
          "-usefixedtimestep", "-fps=30", "-Deterministic", "-devlog", "-stdout", "-FullStdOutLogOutput",
          f"-PlaytestRunId={run_id}", *extra], f"residents-{preset}-{lens}.log", {}, success="Playtest script finished: PASS")
-    if build != build_inputs():
+    if not same_build(build, build_inputs()) or seals != people_seals(cast):
         print("The build changed during the run, so nothing is kept. Run the same command again.")
         return 0
-    log = (ROOT / f"Saved/Crossings/logs/residents-{preset}-{lens}.log").read_text(encoding="utf-8", errors="replace")
+    log = (LOGS / f"residents-{preset}-{lens}.log").read_text(encoding="utf-8", errors="replace")
+    if fault := launch_fault(code, log, len(parts), len(cast)):
+        print(f"Nothing of this launch is kept: {fault}")
+        return 0
     if built := textures_built(log):
         print(f"{built} textures of the people were still being built, so these pictures show black skin and are dropped")
-        return run(preset, lens, shots, build, seals, commands[bool(lens != "play"):], again=False) if again else 0
+        return run(preset, lens, shots, build, seals, cast, commands[bool(lens != "play"):], again=False) if again else 0
     passed = 0
     for shot in shots:
         raw = city_capture.HOOK_OUT / raw_name(shot)
@@ -439,24 +536,24 @@ def run(preset, lens, shots, build, seals, commands=(), again=True):
                   "view": shot["view"], "condition": shot["condition"], "preset": preset,
                   "lensDeg": game["cameraPose"]["fovDeg"], "farCm": shot["farCm"], "sideDeg": shot["sideDeg"],
                   "headPx": head_px(shot), "faceGrey": face_grey(picture) if shot["view"] == "portrait" else None,
-                  "face": EYES.get(shot["view"].removeprefix("eyes-"), EYES["open"]),
+                  "face": face(shot), "forcedLevel": LEVELS.get(shot["view"]),
                   "feetCm": shot["row"]["feetCm"], "yawDeg": shot["row"]["yawDeg"],
-                  "frameSeal": frame_seal(shot, build, seals[shot["id"]]), "build": build,
+                  "frameSeal": frame_seal(shot, build, seals, cast), "build": build,
                   "personSha256": seals[shot["id"]], "exec": commands, "game": game}
         if record["faceGrey"] is not None and record["faceGrey"] < DARK_FACE:
             print(f"{shot['id']:02d} {shot['key']} is too dark to judge at {shot['condition']}: face {record['faceGrey']}")
         picture.with_suffix(".json").write_text(json.dumps(record, indent=1) + "\n", encoding="utf-8", newline="\n")
         meta.unlink(missing_ok=True)
         passed += 1
-    print(f"{passed} of {len(shots)} pictures passed" + (f", the game ended with {code}" if code else ""), flush=True)
+    print(f"{passed} of {len(shots)} pictures passed", flush=True)
     return passed
 
 
 # ---- sheets --------------------------------------------------------------------------------------------------------
 
-def tile(picture, size, text, crop=None):
+def tile(picture, size, text, good, crop=None):
     from PIL import Image, ImageDraw
-    if picture.is_file():
+    if picture in good:
         image = Image.open(picture).convert("RGB")
         if crop:  # share of width and height round the middle
             w, h = image.size
@@ -492,20 +589,22 @@ CROPS = {"portrait": (.62, 1.), "figure": (.4, .62), "back": (.5, .85), "shoulde
 
 
 def sheets(rows):
-    """A sheet per person, a sheet per district and condition, and manifest.json with every SHA-256."""
-    made = 0
+    """A sheet per person, a sheet per district and condition, and manifest.json with every SHA-256. Only pictures whose
+    seal and bytes hold are used, the rest shows as missing."""
+    good, made = verified(rows), 0
     where = {r["id"]: f"{r['id']:02d}_{r['key']}" for r in rows}
     for preset in city_capture.PRESETS:
         base = OUT / preset
         for row in rows:
             mine = base / where[row["id"]]
-            if not list(mine.glob("*.png")):
+            if not any(p.parent == mine for p in good):
                 continue
             lines = [[tile(mine / f"{view}__{condition}.png", (480, 480), f"{where[row['id']]} {view} {condition} {preset}",
-                           CROPS[view]) for view in CROPS] for condition in ("noon", "night")]
-            lines.append([tile(mine / f"eyes-{k}__noon.png", (274, 200), k, (.34, .42)) for k in EYES])
-            lines.append([tile(mine / f"lod{cm}__noon.png", (384, 300), f"{cm / 100:.1f} m",
+                           good, CROPS[view]) for view in CROPS] for condition in ("noon", "night")]
+            lines.append([tile(mine / f"eyes-{k}__noon.png", (274, 200), k, good, (.34, .42)) for k in EYES])
+            lines.append([tile(mine / f"lod{cm}__noon.png", (384, 300), f"{cm / 100:.1f} m", good,
                                (min(1., 260 / cm), min(1., 390 / cm))) for cm in LODS])
+            lines.append([tile(mine / f"{view}__noon.png", (640, 640), f"forced {view}", good, (.3, .6)) for view in LEVELS])
             board(lines, OUT / "sheets" / f"{where[row['id']]}_{preset}.jpg")
             made += 1
         for district in sorted({r["district"] for r in rows}):
@@ -513,21 +612,24 @@ def sheets(rows):
                 group = [r for r in rows if r["district"] == district]
                 views = RAIN_VIEWS if condition == "rainnoon" else tuple(CROPS)
                 files = [base / where[r["id"]] / f"{v}__{condition}.png" for r in group for v in views]
-                if any(f.is_file() for f in files):
+                if any(f in good for f in files):
                     board([[tile(base / where[r["id"]] / f"{v}__{condition}.png", (480, 480), f"{where[r['id']]} {v}",
-                                 CROPS[v]) for r in group] for v in views],
+                                 good, CROPS[v]) for r in group] for v in views],
                           OUT / "sheets" / f"{district}_{condition}_{preset}.jpg")
                     made += 1
     entries = []
-    for record in sorted(OUT.glob("*/*/*.json")):
-        data = json.loads(record.read_text(encoding="utf-8"))
-        entries.append({k: data[k] for k in ("id", "key", "view", "condition", "preset", "lensDeg", "headPx", "faceGrey", "sha256",
-                                             "frameSeal")} | {"file": record.with_suffix(".png").relative_to(OUT).as_posix(),
-                                                              "commit": data["build"]["commit"]})
+    for picture in sorted(good):
+        data = json.loads(picture.with_suffix(".json").read_text(encoding="utf-8"))
+        entries.append({k: data.get(k) for k in ("id", "key", "view", "condition", "preset", "lensDeg", "headPx", "faceGrey",
+                                                 "forcedLevel", "sha256", "frameSeal")}
+                       | {"file": picture.relative_to(OUT).as_posix(), "commit": data["build"]["commit"],
+                          "gameModules": good[picture]})
     OUT.mkdir(parents=True, exist_ok=True)
-    (OUT / "manifest.json").write_text(json.dumps({"schemaVersion": 1, "pictures": entries}, indent=1) + "\n",
+    (OUT / "manifest.json").write_text(json.dumps({"schemaVersion": 2, "pictures": entries}, indent=1) + "\n",
                                        encoding="utf-8", newline="\n")
-    print(f"{made} sheets and {len(entries)} pictures in {OUT.relative_to(ROOT)}")
+    left = len(list(OUT.glob("*/*/*.png"))) - len(entries)
+    print(f"{made} sheets and {len(entries)} verified pictures in {OUT.relative_to(ROOT)}, "
+          f"{sum(v == 'older' for v in good.values())} of them from an older game build, {left} left out as stale")
 
 
 def names(text, known, parser, what):
@@ -554,7 +656,7 @@ def main():
     if args.trial:
         OUT = OUT.with_name("captures-trial")
     commands = ["r.MorphTarget.Enable 0"] if args.trial else []
-    rows = json.loads(DATA.read_text(encoding="utf-8"))["residents"]
+    cast = rows = json.loads(DATA.read_text(encoding="utf-8"))["residents"]
     if args.sheets:
         sheets(rows)
         return 0
@@ -566,7 +668,8 @@ def main():
                                names(args.views, GROUPS, parser, "views"), args.rain)
     for number, view, why in missing:
         print(f"{number:02d} {view}: no clear camera, {why}")
-    seals = people_seals(rows)
+    lacking = sorted({(number, view) for number, view, _ in missing if not view.startswith(MAY_LACK)})
+    seals = people_seals(cast)
     absent = sorted(i for i, s in seals.items() if s is None)
     if absent:
         print(f"not imported yet: {absent}")
@@ -575,22 +678,24 @@ def main():
         for preset, lens, some in launches(shots, args.per_launch):
             print(f"{preset} {lens}: {len(some)} pictures, {len(split(some, preset, 'dry'))} scripts, "
                   f"{sorted({s['id'] for s in some})}, head {min(map(head_px, some))} to {max(map(head_px, some))} px")
-        return 0
+        return 1 if lacking else 0
     if fault := city_capture.compiled.stale(ROOT):
         print(f"refusing to start: {fault}")
         return 1
     build = build_inputs()
-    todo = [s for s in shots if not is_ready(s, frame_seal(s, build, seals[s["id"]]))]
+    todo = [s for s in shots if not is_ready(s, frame_seal(s, build, seals, cast))]
     print(f"{len(shots) - len(todo)} of {len(shots)} pictures are ready", flush=True)
     failed = 0
     for preset, lens, some in launches(todo, args.per_launch):
-        passed = run(preset, lens, some, build, seals, commands)
+        passed = run(preset, lens, some, build, seals, cast, commands)
         failed += len(some) - passed
         if not passed:
             print("Stopped, because a whole launch gave nothing. Finished pictures are kept.")
             break
-    sheets(json.loads(DATA.read_text(encoding="utf-8"))["residents"])
-    return 1 if failed or absent else 0
+    sheets(cast)
+    if lacking:
+        print(f"INCOMPLETE, these views have no camera: {lacking}")
+    return 1 if failed or absent or lacking else 0
 
 
 if __name__ == "__main__":
