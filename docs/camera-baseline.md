@@ -2,7 +2,7 @@
 
 **Target baseline** · Drawn from *Phantom Blade Zero* · 26 December 2026 · Standing camera reference and Decisions 1–5 proposed, awaiting owner approval; v0.3.0 shoulder camera implemented as trials under [DEC-173](decisions.md#playable-hero) · [Target and current baselines](decisions.md#target-and-current-baselines) · [Current baseline](#current-baseline) · [Movement baseline](movement-baseline.md) · [Flight baseline](flight-baseline.md) · [Starting values](#starting-values-for-murim) · [Behaviour](#behaviour) · [Checks](#checks) · [Decisions needed](#decisions-for-the-owner) · [Evidence](#evidence-and-limits)
 
-Use this file as the **target baseline** for camera behaviour across the v0.3.0 shoulder camera, v0.4.0 roof and boat travel, and v0.6.0 lock-on. It records what *Phantom Blade Zero* (PBZ) does, what Murim should keep, and a first set of values to try, alongside the verified [current baseline](#current-baseline) built so far. Follow [Target and current baselines](decisions.md#target-and-current-baselines) to keep aspirational targets separate from the non-regression floor.
+Use this file as the **target baseline** for camera behaviour across the v0.3.0 shoulder camera, v0.5.0 roof and boat travel, and v0.6.0 lock-on. It records what *Phantom Blade Zero* (PBZ) does, what Murim should keep, and a first set of values to try, alongside the verified [current baseline](#current-baseline) built so far. Follow [Target and current baselines](decisions.md#target-and-current-baselines) to keep aspirational targets separate from the non-regression floor.
 
 **Take the framing. Leave the automation.** PBZ uses a 75° lens for normal play, sets the hero left of centre and lets a target drift inside a loose zone. Those choices suit Murim's streets. Its most common camera complaints concern turns the player did not ask for, targets that swap in a crowd, corners that hide the fight and nausea while running.
 
@@ -16,7 +16,7 @@ Use this file as the **target baseline** for camera behaviour across the v0.3.0 
 - **Verification:** Automated tests `T-CORE-27`–`T-CORE-31` and `T-ENG-42`–`T-ENG-46` pass within the 155/155 headless `Murim` suite, and Round 2–3 [PROC-004 editor captures](reviews/v0.3.0/README.md) (`T-ART-03`; Round 3 on changed views only) received "Accept with notes" from both the Designer and the independent Art Reviewer on Epic and Low.
 - **Known limits:** **No packaged Win64 build exists yet**, no current visual baseline is locked, and every number stays a [DEC-167](decisions.md#visual-production-contract) trial. Normal play reaches about `5 m` at most (`4 m` sprint at `1.25` scale), so the `6 m` check uses a marked test distance. Looking `45–60°` aside on narrow stairs can pull the lens in `1–1.8 m` in one frame when the side wall interposes. Small clutter passes without fading; fade start (`1 m`) and the `2 m` check remain open in [v0.3.0 open questions](specs/v0.3.0.md#open-questions).
 
-**v0.4.0 (roofs, falls, boats, mounts), v0.6.0 (combat, lock-on, shake) and cinematics.** **No in-engine current baseline exists yet.** `AMurimGhostCamera` is a development inspection camera (`F9`), not a hero camera baseline.
+**v0.5.0 (roofs, falls, boats, mounts), v0.6.0 (combat, lock-on, shake) and cinematics.** **No in-engine current baseline exists yet.** `AMurimGhostCamera` is a development inspection camera (`F9`), not a hero camera baseline.
 
 ## What Phantom Blade Zero does
 
@@ -133,9 +133,9 @@ Descending stairs also block the view, because the treads rise behind the hero. 
 5. Store aim assist, body turn, lunge and camera lock as separate settings.
 6. Hold the 75° lens through guard. PBZ's tighter 60° view enlarges the duel by a third and hides a second attacker.
 
-### Roofs, falls and boats, v0.4.0
+### Roofs, falls and boats, v0.5.0
 
-PBZ gives no usable evidence here, because its traversal shots are heavily cut. Start from these Murim rules. Keep the landing in view during a leap. Follow vertical movement more slowly than horizontal, so a small jump does not bounce the horizon. Show the drop before an edge. Test looking up from the street to a roof at 50° and down from a ridge at 70°. Mounts are also due in v0.4.0. We collected no evidence on them, so their camera needs its own study.
+PBZ gives no usable evidence here, because its traversal shots are heavily cut. Start from these Murim rules. Keep the landing in view during a leap. Follow vertical movement more slowly than horizontal, so a small jump does not bounce the horizon. Show the drop before an edge. Test looking up from the street to a roof at 50° and down from a ridge at 70°. Mounts are also due in v0.5.0. We collected no evidence on them, so their camera needs its own study.
 
 ### Comfort
 
@@ -152,7 +152,7 @@ Keep running free of shake. Limit impact shake to 0.3 s and 1% of the picture wi
 | Smoothing | Implemented in v0.3.0 with 120 Hz fixed substeps (`UMurimHeroCameraComponent::StepCamera`) so the path matches across 30, 60 and 120 fps without `RationalDampAlpha` drift |
 | Doors | Implemented in v0.3.0: `350 cm` reach traced from the hero, and closing door leaves wait for the hero (`EC-3`) as well as the ghost camera |
 | Weather and shelter | Implemented in v0.3.0 via `AMurimGameMode::GetViewPose`: exposure, fog, precipitation, room lamp fill, shadow refresh and boat detail follow the lens, while district follows the hero body (hero wetness and later shelter work remain for future milestones) |
-| Interface and tests | Implemented in v0.3.0: the compass reads `GetViewPose`, the idle reticle hides for the hero while the door prompt stays, and hero camera tests cover framing and sweeps. Future v0.4.0/v0.6.0 camera modes still need their own types and hooks |
+| Interface and tests | Implemented in v0.3.0: the compass reads `GetViewPose`, the idle reticle hides for the hero while the door prompt stays, and hero camera tests cover framing and sweeps. Future v0.5.0/v0.6.0 camera modes still need their own types and hooks |
 | Keys | Implemented in v0.3.0: the hero uses a separate input context (`IMC_Hero`), leaving `IMC_LiveCity` (wheel speed, `Space` and `C` flight) on the inspection camera |
 
 ## Checks
