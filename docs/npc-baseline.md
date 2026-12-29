@@ -36,7 +36,7 @@ Use this file as the **target baseline** for how human characters other than the
 | How do they speak? | By gesture and bearing. Short written lines arrive in v0.7.0 |
 | Which games set the bar? | *Kingdom Come: Deliverance II* for daily life and witnesses, *Red Dead Redemption 2* for noticing and reacting |
 | How many people? | About 250 residents and 60 visitors, all of them present when v0.4.0 ships, across the whole city |
-| How alike may two be? | No two alike in one district. A face may return in another district, but only with a different build, hair, outfit and walk |
+| How alike may two be? | The 24 people we have are reused in other colours and with other small changes, so no new faces are needed. This replaces an earlier answer, no two alike in one district |
 | How does a short day work? | People live near their work and follow parts of the day |
 | What happens at night? | The city mostly sleeps, with pockets awake |
 | What if you enter a home? | They ask you to leave, fetch a neighbour if you stay, and remember it. Constables act on it only from v0.7.0 |
@@ -64,22 +64,28 @@ Use this file as the **target baseline** for how human characters other than the
 
 What decides is **whether someone is settled or passing through once**, never whether we have built their town yet. Yunchuan is the whole [human continent](vision.md#the-world-of-yunchuan), so most strangers live somewhere in it too. Where exactly to draw the line is [decision 2](#decisions-for-the-owner).
 
-**A resident's record** holds a name, a home and bed, a household, a workplace and post, a kind from the [table below](#how-people-treat-the-hero), one to three ties, a daily routine, a face, build and walk, whether they are frail, and what they know about the hero. Frailty has to show in a stick, a bent back or a slow step, so the player knows who will not step aside. A person without a bed, a job or a reason to be outdoors is not finished.
+**A resident's record** holds a name, a home and bed, a household, a workplace and post, a kind from the [table below](#how-people-treat-the-hero), one to three ties, a daily routine, one of the 24 models with its own colours, build and walk, whether they are frail, and what they know about the hero. Frailty has to show in a stick, a bent back or a slow step, so the player knows who will not step aside. A person without a bed, a job or a reason to be outdoors is not finished.
 
 **Ties do work.** They decide who eats together, who covers for someone hurt and, later, who hears news first. They do not form or break by themselves.
 
 **Time leaves them alone.** Nobody ages, is born or dies of old age.
 
-**Faces.** The [casting check](character-model-standard.md#matched-views) already rejects a repeated face in a different dye. The owner chose no two alike in one district, and a face may return in another only with a different build, hair, outfit and walk. But people leave their district for an evening on Lantern Street or for market day. So we propose to read the answer as two rules, and [decision 3](#decisions-for-the-owner) asks whether that is right:
+**Faces.** The city is filled from the **24 people we already have**, in varied colours, and no new faces are made ([DEC-176](decisions.md#character-direction)). With 250 residents and 60 visitors, about 13 people share each model.
 
-1. **No two residents share a face if their homes are in the same district.**
-2. **People who share a face are never in the same view.** Their routines keep them apart wherever districts mix.
+| What varies | How |
+|---|---|
+| Cloth | Other dyes for each garment, matte and dark, with one large colour and one or two small accents, as [Dark wuxia](decisions.md#character-direction) asks |
+| Hair and skin | Black, brown or greying hair, and skin a little more or less weathered |
+| Wear | Cleaner, dustier, more faded or more mended |
+| What they carry | Other tools and loads, or none |
+| Body and manner | Slightly taller or shorter, with another walk, stance and habit |
 
-What that means for the work:
+**Colour does not change a face or an outline,** so it matters just as much where people stand. We propose four rules:
 
-- **Residents need at least 61 faces.** Split by building footprints, the 250 come to about 10, 28, 61, 59, 52 and 40 in D1 to D6, and the fullest district sets the minimum. We have 24. The second rule may push the number up, so settle it once the routines exist.
-- **Visitors need about 20 faces of their own,** if we let three of the 60 share each one. That share is our assumption, and it is tight because most inns and lodges stand in D4.
-- **Every person is a separately built and dressed figure:** 250 residents and 60 visitors. **This is the largest piece of work in v0.4.0**, and the version waits for all 250 residents.
+1. **Copies never belong together.** No household, work shift or group has two people from the same model. Constables and watchmen have only one uniformed model each, so each post sends them out one at a time.
+2. **Copies keep their distance,** at least 20 m where the hero can see both. In D3, the fullest district, each model appears two or three times. Once more than 24 people are in view, somebody has to repeat.
+3. **Striking people repeat least.** Everyone remembers the pilot's reed cape, the shrine attendant's gold crown and the watchman's scaled armour. Use each about four times, which leaves about 14 for each of the others.
+4. **A person never changes their look.** Colours, place and habit stay the same, so the player can tell the packer by the canal from the one on the terraces.
 
 ## Their day
 
@@ -143,7 +149,7 @@ The kind of person decides the manner. All 24 finished residents fit one of thes
 | **Householders** | Orchard grower, weaver | Watch from the doorway and draw back in | A bow from the threshold | Go inside and bar the door until it is over |
 | **Shrine and watch** | Shrine attendant, signal keeper, watchman | Calm. She is one more pilgrim until she misbehaves | A bow with joined palms, or a raised hand | The watch comes, the shrine shelters |
 | **People of the den** | Den runner | Look for the exit and avoid her eyes | None, or a crooked grin | Disappear |
-| **Visitors** | New figures | Curious or careful, by trade | By trade | Run for the boat or the road. Hired blades fight |
+| **Visitors** | Variants of the 24, by trade | Curious or careful, by trade | By trade | Run for the boat or the road. Hired blades fight |
 
 Within a kind, people still differ. Give each resident one habit of their own.
 
@@ -191,13 +197,13 @@ Within a kind, people still differ. Give each resident one habit of their own.
 
 | Version | What people gain | Depends on |
 |---|---|---|
-| **v0.4.0** | All 250 residents and 60 visitors, routines, ties, weather, the first four steps of reaction, greeting, trespass, memory of what each person saw while the game runs | At least 37 more resident faces and about 20 for visitors, 310 dressed figures, a cast with moving eyes and lids, tested under the city's lighting and independently reviewed, walking and working animation, navigation data |
+| **v0.4.0** | All 250 residents and 60 visitors, routines, ties, weather, the first four steps of reaction, greeting, trespass, memory of what each person saw while the game runs | Colour variants of the 24 models for 310 people, moving eyes and lids, both tested under the city's lighting and independently reviewed, walking and working animation, navigation data |
 | **v0.5.0** | Heads turn up to a roof-runner, people clear a path for a horse, visitors arrive on moving boats | *Qinggong*, mounts, boats |
 | **v0.6.0** | Fear, bystanders, fighting back, injury, death of visitors | Combat |
 | **v0.7.0** | Word that spreads, constables and factions that act on it, written lines, avengers | Reputation and law |
 | **Not placed** | Children, voices, companions, disguise, saving | Their own decisions |
 
-The systems can be built and tested on the finished figures while the others are made. That is a step towards v0.4.0 and not its release.
+The systems can be built and tested on the 24 as they are while the variants are made. That is a step towards v0.4.0 and not its release.
 
 **Until boats move in v0.5.0,** visitors by water step ashore from the covered cabin of a hull already moored at the quay.
 
@@ -208,6 +214,9 @@ The systems can be built and tested on the finished figures while the others are
 | Item | Try first | Basis |
 |---|---|---|
 | Residents · visitors at once | 250 · 60 | Owner |
+| People per model | About 13. About 4 for the three most striking and 14 for the others | Murim |
+| Distance between copies in view | At least 20 m | Murim |
+| Change in height | Up to 3% either way | Murim |
 | Home to work | At most 100 m on foot for nine residents in ten | Accepted. The share is Murim |
 | Walking pace | 1.4 m/s, 1.0 m/s under a load | Murim. The first is the hero's walk |
 | Change from day to day | Leave up to 20 game minutes early or late. One stop in four differs | Murim |
@@ -244,7 +253,7 @@ Labels follow the [movement baseline](movement-baseline.md#what-phantom-blade-ze
 | Options without a weapon matter | "You can interact with them in a variety of ways without ever drawing a gun." Official, quoted by [Wccftech][rdi] |
 | Fixed stares and repeated faces are noticed | Some *Phantom Blade Zero* players report both among townspeople. Reported, uncommon · [character baseline](character-baseline.md) |
 
-**Where Murim differs.** We leave out the insult until fighting exists to answer it. News travels person to person in place of one town-wide score. Our city holds about a quarter as many people as theirs, visitors included, so each one can have a proper face.
+**Where Murim differs.** We leave out the insult until fighting exists to answer it. News travels person to person in place of one town-wide score. Our city holds about a quarter as many people as theirs, visitors included, so each one can have a name, a home and a habit of their own, even where faces repeat.
 
 ## Checks
 
@@ -261,7 +270,7 @@ Verify with automated unit and integration tests under [PROC-002](decisions.md#s
 | Visitors come and go | Every visitor arrives and leaves by a hull or a road, has somewhere to sleep, stays within the set limits and takes their memory along |
 | Near home | Nine residents in ten live within 100 m of work along a walkable route |
 | Days differ | Over one season no resident lives two identical days, about three stops in four stay the same, and there is exactly one market day |
-| No lookalikes | No two residents with homes in one district share a face. Residents who share one across districts differ in build, hair, outfit and walk. Sampled over a whole season, two people with the same face are never within sight of each other or of one viewpoint. Neighbours differ in two large features |
+| Copies apart | No two people share both model and colours. No household, work shift or group has two people from one model. Sampled over a whole season, copies are never within 20 m of each other while 24 or fewer people are in view. Everyone keeps the same look all season |
 | Reaction steps | Noticing, weighing up and giving way start within 10% of the [set distances](#starting-values), against people standing still and people walking towards her, at a walk, a jog and a sprint. Weighing up is skipped whenever giving way comes first. Never more than three look at once |
 | Free passage | The hero crosses every square and the narrowest lanes at each gait at the busiest time. Everyone who should give way does so in time. Only loaded, official or frail people slow her, and nobody can trap her |
 | Greeting | Each kind returns its own answer. After greetings on three days a person greets her first |
@@ -275,7 +284,7 @@ Verify with automated unit and integration tests under [PROC-002](decisions.md#s
 | Under strain | Reducing load changes distant detail first and visitors next. The number of residents never changes |
 | Moving bodies | Feet do not slide, lids close fully, and both eyes meet at one point while people walk, turn, work and look |
 
-**What tests cannot judge.** Every figure must pass the [character model minimum](character-model-standard.md), including the [raised floor](character-model-standard.md#raised-floor), and an independent review under [PROC-004](decisions.md#standing-rules). People also change streets that were reviewed empty. Judge each district with its people in it against the [city life contract](city-life-contract.md) and [DEC-167](decisions.md#visual-production-contract), at both [presets](decisions.md#performance-requirements), and keep the protected routes at least as good as they were.
+**What tests cannot judge.** Every model and every kind of colour variant must pass the [character model minimum](character-model-standard.md), including the [raised floor](character-model-standard.md#raised-floor), and an independent review under [PROC-004](decisions.md#standing-rules). Show a busy street to someone who does not know about the reuse and ask who appears twice. People also change streets that were reviewed empty. Judge each district with its people in it against the [city life contract](city-life-contract.md) and [DEC-167](decisions.md#visual-production-contract), at both [presets](decisions.md#performance-requirements), and keep the protected routes at least as good as they were.
 
 ### For later versions
 
@@ -302,15 +311,16 @@ The product rules above leave these to the Software Architect.
 - **Levels of detail for behaviour,** in the order the owner set, without breaking the no-popping rule.
 - **City data.** Homes, beds, posts and work points need records checked against the survey. The [activity schema](city-life-contract.md#one-connected-activity-per-zone) already holds working and waiting points for a zone.
 - **Beds for everyone.** Check against the [census](specs/v0.2.21.md#district-census) that the rooms hold 250 residents near their work and 60 visitors in inns and lodges. If not, the counts or the 100 m rule go back to the owner.
-- **Visitor figures.** Decide how long a figure rests before it returns as a new stranger, and what must change.
+- **Colour variants.** The second pass already colours its hair, eyes, tools and newly built garments through a separate dye layer. Clothes painted on the body are only marked by kind of cloth, so they need a mask for each garment first. Check which hats and tools can come off.
+- **Visitor looks.** Decide how long a model in one set of colours rests before it returns as a new stranger.
 - **Saving.** Keep each person's memory in a form a later save system can store.
 
 ## Decisions for the owner
 
 1. **Approve this framework as a standing decision?** Until then nothing here binds.
 2. **Who exactly cannot be killed?** Two of your answers pull apart. You said one-off visitors can be killed. You also chose a rule that protects anyone who lives in Yunchuan, and Yunchuan is the whole human continent. Taken literally, nearly every visitor would be safe, and no relative would ever come looking for the hero. Recommended: protect everyone with a resident's record, and give a record to any visitor who is meant to come back. A one-off stranger can be killed, even with family somewhere in Yunchuan. The alternative protects every traveller known to live in Yunchuan, so that only bandits, bounty hunters and hired blades can die.
-3. **How strict is the face rule?** Recommended: faces differ within a home district, and two people who share one are never in the same view. That needs at least 61 faces for residents and about 20 for visitors. A stricter reading, never in the same district at the same moment, would need about 110 and up to 60. Either way your answer clarifies the [casting check](character-model-standard.md#matched-views), which today speaks only of different dyes.
-4. **Which models carry v0.4.0?** The pinned cast cannot blink. Recommended: the second pass, after a test in the game under the city's own lighting, an independent review and your decision on its [open exceptions](../ArtSource/Characters/ShuangjinR2/README.md#not-approved-yet).
+3. **Who still gets a face of their own?** With 24 faces, a rival could look like the water carrier. Recommended: story rivals and anyone else with a story of their own get a new model in the version that introduces them. Everybody else shares the 24.
+4. **Which set of the 24 carries v0.4.0?** The pinned set cannot blink and is harder to recolour. Recommended: the second pass, after a test in the game under the city's own lighting, an independent review and your decision on its [open exceptions](../ArtSource/Characters/ShuangjinR2/README.md#not-approved-yet).
 5. **Does the acting-clip rule cover passers-by?** The [character standard](character-model-standard.md#matched-views) asks for a full acting clip from anyone who speaks, fights in close-up or is framed nearer than 2 m. In a small room the camera can come that close to anybody. You asked for full expressions only on those who speak. Recommended: keep the rule for speakers and for deliberate close-ups, fights included, and ask everyone else only to blink and look. Jaw, teeth and tongue stay required on every model by the raised floor.
 6. **What counts as making amends?** Recommended: decide in the v0.7.0 spec, with a deed for the person wronged and not only a payment.
 7. **Can good deeds become known too?** Recommended: yes, in the same way and at the same speed.
@@ -319,15 +329,15 @@ The product rules above leave these to the Software Architect.
 
 ## Evidence and limits
 
-**The owner's answers** come from four rounds of questions on 28 December 2026. At the end the owner also confirmed a summary with the reaction distances, the order of interruptions, about 100 m between home and work and no ageing. Two days off work after an injury was a default the owner saw and did not object to. We described disguise once as ruled out and once as open, so it stays open here. On two points the owner went against our suggestion. We proposed goods that really move, and the owner chose acted work. We proposed starting with the market island and about 100 people, and the owner chose the whole city and all 250.
+**The owner's answers** come from four rounds of questions on 28 December 2026. At the end the owner also confirmed a summary with the reaction distances, the order of interruptions, about 100 m between home and work and no ageing. Two days off work after an injury was a default the owner saw and did not object to. We described disguise once as ruled out and once as open, so it stays open here. Later that day the owner replaced the rule of no two alike in one district, which needed at least 61 resident faces, with reuse of the 24. On two points the owner went against our suggestion. We proposed goods that really move, and the owner chose acted work. We proposed starting with the market island and about 100 people, and the owner chose the whole city and all 250.
 
-**City figures** come from `Content/Data/Crossings/` and `Content/Data/ClockConfig.json`. The split of residents by district follows building footprints alone. D1 has one standing building, eight sheds and the busiest quay, so many of its workers will have to live next door in D2 or up in D5. The stricter face count in [decision 3](#decisions-for-the-owner) assumes that one resident in four regularly leaves their district and needs a face nobody shares. Walking times assume 1.4 m/s in a straight line, and real routes are longer.
+**City figures** come from `Content/Data/Crossings/` and `Content/Data/ClockConfig.json`. The split of residents by district follows building footprints alone. D1 has one standing building, eight sheds and the busiest quay, so many of its workers will have to live next door in D2 or up in D5. Walking times assume 1.4 m/s in a straight line, and real routes are longer.
 
 **Other games.** We read public pages on 28 December 2026. For the GDC talk we could read only the summary. The *Kingdom Come* routine quotes reached us through Wccftech, because the original interview would not load. We found no readable official source on how *Red Dead Redemption 2* handles routines or memory. Its witness rules rest on one fan wiki.
 
-**Not known.** What 310 people cost in frame time, whether the second-pass eyes and lids hold up under the city's lighting, whether 100 m between home and work is possible in every district, and whether 61 and 20 faces are enough to keep lookalikes out of one view.
+**Not known.** What 310 people cost in frame time, whether the second-pass eyes and lids hold up under the city's lighting, whether 100 m between home and work is possible in every district, and how soon players notice that 24 faces fill the city. Repeated faces already draw some complaints in *Phantom Blade Zero*.
 
-**Best next step.** Put the finished residents of one lane through a full day with neutral animation, and follow one of them home. That tests whether routines, doors and reactions feel like a life before 250 figures depend on it.
+**Best next step.** Put the finished residents of one lane through a full day with neutral animation, with a few recoloured copies among them, and follow one of them home. That shows whether routines, doors and reactions feel like a life, and whether the copies pass, before 250 people depend on it.
 
 Follow [ART-RULE-003](decisions.md#art-sourcing-rules). Study behaviour and intent. Never copy another game's characters, writing, animation or code.
 
