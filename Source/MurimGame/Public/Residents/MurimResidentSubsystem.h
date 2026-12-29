@@ -79,7 +79,7 @@ private:
 	void StepBodies(const AMurimGameMode* Mode);
 	static bool IsClearOf(const AMurimResidentActor& Person, const AMurimHeroCharacter& Hero);
 	void HoldWhile(bool bHeld);
-	void ReadShelterOnce(const AMurimGameMode& Mode);
+	void ReadShelters(const AMurimGameMode& Mode);
 	void StepAttention(double DeltaSeconds, const AMurimGameMode& Mode);
 	FMurimResidentSight SightOf(const AMurimResidentActor& Resident, const AMurimHeroCharacter& Hero,
 	                            const FVector& EyesCm) const;
@@ -104,5 +104,4 @@ private:
 	EStage Stage = EStage::Waiting;
 	double SinceLookSec = 0.0;
 	bool bHeldNow = false;
-	bool bShelterRead = false;
 };

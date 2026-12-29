@@ -117,8 +117,13 @@ void UMurimResidentAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
 {
 	Super::NativeUpdateAnimation(DeltaSeconds);
 	FMurimResidentAnimProxy& Proxy = GetProxyOnGameThread<FMurimResidentAnimProxy>();
+	bool bBreathes = true;
+#if !UE_BUILD_SHIPPING
+	const MurimResidentDev::FFace Held = MurimResidentDev::GetFace();
+	bBreathes = !Held.bHold; // Pictures of a held face have to show the same body too
+#endif
 	const double Length = Stance ? Stance->GetPlayLength() : 0.0;
-	if (Length > UE_KINDA_SMALL_NUMBER)
+	if (bBreathes && Length > UE_KINDA_SMALL_NUMBER)
 	{
 		Proxy.StanceSec = FMath::Fmod(Proxy.StanceSec + DeltaSeconds, Length);
 	}
@@ -126,7 +131,6 @@ void UMurimResidentAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
 	FMurimResidentGazeInput Input = ReadInput(
 	    Proxy.GetFace(), Seen ? TOptional<FVector>(UMurimResidentSubsystem::HeroEyesCm(*Seen)) : Target);
 #if !UE_BUILD_SHIPPING
-	const MurimResidentDev::FFace Held = MurimResidentDev::GetFace();
 	if (Held.bHold)
 	{
 		Input.TargetYawDeg = Held.LookYawDeg;

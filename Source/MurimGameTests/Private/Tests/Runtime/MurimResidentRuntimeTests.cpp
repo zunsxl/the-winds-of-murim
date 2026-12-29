@@ -554,6 +554,10 @@ void CheckStance(FAutomationTestBase& Test, AMurimResidentActor& Person)
 	const FString Who = TEXT("T-ENG-63 ") + FMurimResidentsConfig::NameOf(Person.GetResident().Id);
 	Test.TestTrue(FString::Printf(TEXT("%s head turned %.0f deg, hands and feet moved %.4f cm"), *Who, Turned, Moved),
 	              Turned > 15.0 && Moved < 0.001);
+	const FTransform Chest = Mesh.GetBoneTransform(Mesh.GetBoneIndex(TEXT("spine_05")));
+	Pose(Person, 1.0);
+	Test.TestTrue(Who + TEXT(" the body holds still with a held face"),
+	              Mesh.GetBoneTransform(Mesh.GetBoneIndex(TEXT("spine_05"))).Equals(Chest, 0.0));
 }
 
 /** Lets the person look at a place for a while and measures the pupils against it. Between blinks. */
@@ -1105,6 +1109,54 @@ bool FMurimResidentArrivalTest::RunTest(const FString&)
 	return !HasAnyErrors();
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimResidentHalfwayTest, "MurimGame.Runtime.Residents.T_ENG_66_Halfway",
+                                 MurimResidentRuntime::Flags)
+bool FMurimResidentHalfwayTest::RunTest(const FString&)
+{
+	using namespace MurimResidentRuntime;
+	const FStreet Street;
+	if (!TestTrue(TEXT("T-ENG-66 street"), Street.IsReady()))
+	{
+		return false;
+	}
+	Street.Cast->TreatAsHomeForTest();
+	Street.Cast->Tick(static_cast<float>(Dt));
+	FlushAsyncLoading();
+	const auto CountHeld = [&Street]()
+	{
+		int32 Held = 0;
+		for (const AMurimResidentActor* Person : Street.Cast->GetResidents())
+		{
+			Held += Person->GetMesh()->bPauseAnims ? 1 : 0;
+		}
+		return Held;
+	};
+	const auto Come = [&Street](int32 Ticks)
+	{
+		for (int32 Tick = 0; Tick < Ticks; ++Tick)
+		{
+			Street.Cast->Tick(static_cast<float>(Dt));
+		}
+		return Street.Cast->CountResidents();
+	};
+	const int32 First = Come(4);
+	bool bShelter = true;
+	for (const AMurimResidentActor* Person : Street.Cast->GetResidents())
+	{
+		bShelter &= Person->GetExposure() >= 0.0f;
+	}
+	TestTrue(FString::Printf(TEXT("T-ENG-66 the first %d know their roof before the last has come"), First),
+	         First >= 3 && First < CastSize && bShelter);
+	Street.Mode->OpenPauseMenu();
+	const int32 During = Come(4);
+	TestTrue(FString::Printf(TEXT("T-ENG-66 a menu holds %d of %d who are there halfway"), CountHeld(), During),
+	         During > First && During < CastSize && CountHeld() == During);
+	Street.Mode->ClosePauseMenu();
+	const int32 After = Come(4);
+	TestTrue(FString::Printf(TEXT("T-ENG-66 and lets all %d go on afterwards"), After), After < CastSize && CountHeld() == 0);
+	return !HasAnyErrors();
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimResidentMissingTest, "MurimGame.Runtime.Residents.T_ENG_66_Missing",
                                  MurimResidentRuntime::Flags)
 bool FMurimResidentMissingTest::RunTest(const FString&)
@@ -1225,6 +1277,14 @@ bool FMurimResidentLateTest::RunTest(const FString&)
 	Go(0.0, 1.0);
 	TestTrue(FString::Printf(TEXT("T-ENG-61 nobody pushes her out (%.2f cm)"), FVector::Dist(Stood, Street.Hero->GetFeetCm())),
 	         !IsSolid() && FVector::Dist(Stood, Street.Hero->GetFeetCm()) < 0.5);
+	for (const EMurimPlayMode Seen : {EMurimPlayMode::Inspection, EMurimPlayMode::Hero})
+	{
+		Street.Mode->SetPlayMode(Seen);
+		Street.Watch(0.5, []() {});
+		TestFalse(TEXT("T-ENG-61 nor while she is parked for the free camera, nor when she is back"), IsSolid());
+	}
+	Go(0.0, 0.5);
+	TestTrue(TEXT("T-ENG-61 and she still stands where she stood"), FVector::Dist(Stood, Street.Hero->GetFeetCm()) < 0.5);
 	Go(1.0, 2.0);
 	TestTrue(FString::Printf(TEXT("T-ENG-61 she walks out (%.0f cm) and only then they are solid"), Street.Hero->GetFeetCm().X),
 	         IsSolid() && Street.Hero->GetFeetCm().X > 150.0);

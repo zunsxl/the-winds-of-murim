@@ -243,21 +243,25 @@ void UMurimResidentSubsystem::Tick(float DeltaTime)
 	}
 	StepArrival(ArrivalsAFrame);
 	StepBodies(Mode);
-	if (Stage != EStage::Standing || !Mode)
+	if (!Mode)
+	{
+		return;
+	}
+	const EMurimGameSessionState State = Mode->GetSessionState();
+	const bool bMenu = State == EMurimGameSessionState::PauseMenu || State == EMurimGameSessionState::PassTimeModal ||
+	                   (State == EMurimGameSessionState::SettingsModal &&
+	                    Mode->GetSettingsCaller() != EMurimModalCaller::TitleScreen);
+	HoldWhile(bMenu); // Also for those who came first, while others are still on their way
+	ReadShelters(*Mode);
+	if (Stage != EStage::Standing)
 	{
 		return;
 	}
 #if !UE_BUILD_SHIPPING
 	ApplyForcedLod();
 #endif
-	const EMurimGameSessionState State = Mode->GetSessionState();
-	const bool bMenu = State == EMurimGameSessionState::PauseMenu || State == EMurimGameSessionState::PassTimeModal ||
-	                   (State == EMurimGameSessionState::SettingsModal &&
-	                    Mode->GetSettingsCaller() != EMurimModalCaller::TitleScreen);
-	HoldWhile(bMenu);
 	if (!bMenu)
 	{
-		ReadShelterOnce(*Mode);
 		StepAttention(DeltaTime, *Mode);
 	}
 }
@@ -272,7 +276,8 @@ bool UMurimResidentSubsystem::IsClearOf(const AMurimResidentActor& Person, const
 
 void UMurimResidentSubsystem::StepBodies(const AMurimGameMode* Mode)
 {
-	const AMurimHeroCharacter* Hero = Mode && Mode->IsHeroActive() ? Mode->GetHero() : nullptr;
+	// Also while she is parked for the inspection camera. She comes back to the same spot.
+	const AMurimHeroCharacter* Hero = Mode ? Mode->GetHero() : nullptr;
 	for (int32 Index = NotYetSolid.Num() - 1; Index >= 0; --Index)
 	{
 		AMurimResidentActor* Person = NotYetSolid[Index];
@@ -306,17 +311,16 @@ void UMurimResidentSubsystem::HoldWhile(bool bHeld)
 
 /** In a running session the roofs are loaded and the weather has its dry volumes. Asking earlier would wait for them.
  */
-void UMurimResidentSubsystem::ReadShelterOnce(const AMurimGameMode& Mode)
+void UMurimResidentSubsystem::ReadShelters(const AMurimGameMode& Mode)
 {
-	if (bShelterRead || Mode.GetSessionState() != EMurimGameSessionState::LiveCity)
+	if (Mode.GetSessionState() != EMurimGameSessionState::LiveCity)
 	{
 		return;
 	}
-	bShelterRead = true;
 	const UMurimTimeWeatherSubsystem* Weather = GetWorld()->GetSubsystem<UMurimTimeWeatherSubsystem>();
 	for (AMurimResidentActor* Person : Residents)
 	{
-		if (IsValid(Person))
+		if (IsValid(Person) && Person->GetExposure() < 0.0f) // Once for each
 		{
 			Person->ReadShelter(Weather);
 		}
