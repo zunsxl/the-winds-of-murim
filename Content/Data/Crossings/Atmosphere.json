@@ -109,6 +109,9 @@
       "lowIndoorBias": 0.0, "lowIndoorTint": [1.0, 1.0, 1.0], "sunColor": [1, 0.72, 0.49],
       "skyColor": [0.73, 0.9, 1]
     },
+    "dusk.clear": {
+      "indoorEvMin": -4.0
+    },
     "dusk.mist": {
       "sunLux": 0.6, "sunDirect": 0.0, "sunSourceAngleDeg": 12, "sunCloudShadow": 0.0, "fogDensity": 0.042,
       "fogStartCm": 1700, "fogMaxOpacity": 0.93, "fogColor": [0.15, 0.203, 0.23],

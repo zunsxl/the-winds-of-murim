@@ -251,7 +251,7 @@ def _cpp_filters_for_content(path: str) -> tuple[str, ...] | None:
     if path.startswith("Content/Data/Crossings/"):
         return ("MurimCore.City", *WORLD_SUITES, "MurimGame.Runtime", "MurimGame.VfxAssets")
     if path.startswith("Content/Characters/HuaYan/"):
-        return ("Murim.Runtime.Hero", "Murim.Runtime.HeroAnim", "Murim.Runtime.HeroCamera")
+        return ("Murim.Runtime.Hero", "Murim.Runtime.HeroAnim", "Murim.Runtime.HeroCamera", "MurimGame.Runtime.Hero")
     if path.startswith("Content/Characters/"):
         return INTEGRATION_SUITES
     if path.startswith("Content/Core/"):
