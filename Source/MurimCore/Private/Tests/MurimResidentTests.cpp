@@ -200,6 +200,14 @@ bool FMurimResidentRhythmTest::RunTest(const FString&)
 	}
 	TestTrue(TEXT("T-CORE-40 the same seed has the same rhythm"),
 	         Starts[6] == WatchLids(7, 1.0 / 60.0, 120.0).StartsSec);
+	for (const TArray<double>& Person : Starts)
+	{
+		if (Person.Num() < 8)
+		{
+			AddError(FString::Printf(TEXT("T-CORE-40 somebody blinks only %d times in two minutes"), Person.Num()));
+			return false;
+		}
+	}
 	double MostShared = 0.0;
 	for (int32 A = 0; A < Starts.Num(); ++A)
 	{
@@ -228,9 +236,14 @@ bool FMurimResidentRhythmTest::RunTest(const FString&)
 
 	// A pause in the middle of a blink holds everything, and no number breaks it
 	FMurimResidentGazeModel Model(3);
-	while (Model.GetPose().Blink < 0.3 || Model.GetPose().Blink >= 1.0)
+	const auto IsMidway = [&Model]() { return Model.GetPose().Blink >= 0.3 && Model.GetPose().Blink < 1.0; };
+	for (int32 Wait = 0; Wait < 120 * 60 && !IsMidway(); ++Wait)
 	{
 		Model.Step(1.0 / 120.0, FMurimResidentGazeInput{});
+	}
+	if (!TestTrue(TEXT("T-CORE-40 caught in the middle of a blink"), IsMidway()))
+	{
+		return false;
 	}
 	const FMurimResidentGazePose Before = Model.GetPose();
 	for (const double Still : {0.0, -1.0, std::numeric_limits<double>::quiet_NaN()})
@@ -409,6 +422,80 @@ bool FMurimResidentRatesTest::RunTest(const FString&)
 	return true;
 }
 
+namespace MurimResidentTest
+{
+/** The hero passes in a straight line, across the view or along the shoulder. */
+struct FPassing
+{
+	double ArriveSec = 0.0;  // From the first moment she is followed until the eyes are on her
+	double WorstAfterDeg = 0.0; // From then on, whether or not the head has kept up
+	double EndYawDeg = 0.0;
+
+	FPassing(uint64 Seed, double CmPerSec, int32 Rate, bool bAcross)
+	{
+		constexpr double AsideCm = 150.0;
+		const double Dt = 1.0 / Rate;
+		FMurimResidentGazeModel Model(Seed);
+		double FollowedSec = 0.0;
+		bool bArrived = false;
+		for (double Along = -900.0 + 0.02 * Seed * CmPerSec; Along < 900.0; Along += CmPerSec * Dt)
+		{
+			const FVector At = bAcross ? FVector(AsideCm, Along, 3.0) : FVector(-Along, AsideCm, 3.0);
+			const FRotator Way = At.Rotation();
+			FMurimResidentGazeInput Input = LookingAt(Way.Yaw, Way.Pitch, At.Size());
+			Input.bHasTarget = At.Size() <= 800.0 && FMath::Abs(Way.Yaw) <= 75.0 && Model.CanReach(Input);
+			const FMurimResidentGazePose& Pose = Model.Step(Dt, Input);
+			if (!Pose.bFollowsTarget)
+			{
+				continue;
+			}
+			FollowedSec += Dt;
+			const double Miss = FLines(Input, Pose).WorstMissDeg(At);
+			ArriveSec = bArrived ? ArriveSec : FollowedSec;
+			bArrived |= Miss < 0.5;
+			WorstAfterDeg = bArrived ? FMath::Max(WorstAfterDeg, Miss) : WorstAfterDeg;
+			EndYawDeg = Pose.HeadYawDeg;
+		}
+		ArriveSec = bArrived ? ArriveSec : 1000.0;
+	}
+};
+} // namespace MurimResidentTest
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimResidentPassingTest, "Murim.Core.Residents.Passing.T-CORE-41", MurimResidentTest::Flags)
+bool FMurimResidentPassingTest::RunTest(const FString&)
+{
+	using namespace MurimResidentTest;
+	for (const bool bAcross : {true, false})
+	{
+		for (const double CmPerSec : {140.0, 380.0, 590.0})
+		{
+			double EndLeast = 1000.0;
+			double EndMost = -1000.0;
+			for (const int32 Rate : Rates)
+			{
+				double Arrive = 0.0;
+				double Worst = 0.0;
+				for (uint64 Seed = 1; Seed <= People; ++Seed)
+				{
+					const FPassing Seen(Seed, CmPerSec, Rate, bAcross);
+					Arrive = FMath::Max(Arrive, Seen.ArriveSec);
+					Worst = FMath::Max(Worst, Seen.WorstAfterDeg);
+					EndLeast = Seed == 1 ? FMath::Min(EndLeast, Seen.EndYawDeg) : EndLeast;
+					EndMost = Seed == 1 ? FMath::Max(EndMost, Seen.EndYawDeg) : EndMost;
+				}
+				const FString Said = FString::Printf(
+				    TEXT("T-CORE-41 she passes %s at %.1f m/s, %d fps: eyes on her after %.2f s, then within %.2f deg"),
+				    bAcross ? TEXT("across") : TEXT("alongside"), CmPerSec / 100.0, Rate, Arrive, Worst);
+				AddInfo(Said);
+				TestTrue(Said, Arrive <= 0.75 && Worst <= 1.5);
+			}
+			TestTrue(FString::Printf(TEXT("T-CORE-41 the head ends alike at every rate: %.1f to %.1f deg"), EndLeast, EndMost),
+			         EndMost - EndLeast < 5.0);
+		}
+	}
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimResidentMeetTest, "Murim.Core.Residents.Meet.T-CORE-42", MurimResidentTest::Flags)
 bool FMurimResidentMeetTest::RunTest(const FString&)
 {
@@ -511,6 +598,11 @@ bool FMurimResidentAttentionTest::RunTest(const FString&)
 				Since[Index] = Now;
 			}
 		}
+	}
+	if (LookSec.Num() < 6 || RestSec.Num() < 6)
+	{
+		AddError(FString::Printf(TEXT("T-CORE-43 only %d looks and %d rests in five minutes"), LookSec.Num(), RestSec.Num()));
+		return false;
 	}
 	RestSec.RemoveAt(0, 3); // Until the first look
 	TestEqual(TEXT("T-CORE-43 at most three look at once"), MostAtOnce, 3);
@@ -615,7 +707,15 @@ bool FMurimResidentRowsTest::RunTest(const FString&)
 	Twice.Residents[7] = Twice.Residents[6];
 	Checked = MurimResidentValidator::ValidateResidents(Twice);
 	TestTrue(TEXT("T-ENG-60 nobody stands twice"),
-	         Twice.Residents.Num() == People - 1 && Checked.Warnings.Num() == 1);
+	         Twice.Residents.Num() == People - 1 && Checked.Warnings.Num() == 2 &&
+	             Checked.Warnings.Contains(TEXT("07 Dyer: listed twice")) &&
+	             Checked.Warnings.Contains(TEXT("08 Cook: not in the file")));
+	FMurimResidentsConfig BadFirst = MakeCast();
+	BadFirst.Residents[7] = BadFirst.Residents[6];
+	BadFirst.Residents[6].Unreadable = TEXT("eyes");
+	Checked = MurimResidentValidator::ValidateResidents(BadFirst);
+	TestTrue(TEXT("T-ENG-60 a bad row before a good one is still named"),
+	         BadFirst.Residents.Num() == People - 1 && Checked.Warnings.Contains(TEXT("07 Dyer: eyes")));
 	FMurimResidentsConfig Many = MakeCast();
 	Many.Residents.Add(MakeResident(1));
 	TestFalse(TEXT("T-ENG-60 25 rows are refused"), MurimResidentValidator::ValidateResidents(Many).bValid);

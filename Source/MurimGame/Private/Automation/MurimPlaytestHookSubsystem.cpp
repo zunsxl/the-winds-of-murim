@@ -1313,6 +1313,18 @@ void ParseHardeningStepFields(const FJsonObject& Obj, FMurimPlaytestStep& OutSte
 	}
 }
 
+/** The camera's defaults have nothing to do with a face. What the step leaves out is 0: open lids, straight ahead. */
+void ParseResidentFaceFields(const FJsonObject& Obj, FMurimPlaytestStep& OutStep)
+{
+	if (OutStep.Op != TEXT("resident_face"))
+	{
+		return;
+	}
+	OutStep.X = Obj.HasField(TEXT("x")) ? OutStep.X : 0.0;
+	OutStep.YawDeg = Obj.HasField(TEXT("yaw")) ? OutStep.YawDeg : 0.0;
+	OutStep.PitchDeg = Obj.HasField(TEXT("pitch")) ? OutStep.PitchDeg : 0.0;
+}
+
 bool ParseStepObject(const FJsonObject& Obj, FMurimPlaytestStep& OutStep)
 {
 	if (!Obj.TryGetStringField(TEXT("op"), OutStep.Op) || OutStep.Op.IsEmpty())
@@ -1335,6 +1347,7 @@ bool ParseStepObject(const FJsonObject& Obj, FMurimPlaytestStep& OutStep)
 	}
 	ParseV014StepFields(Obj, OutStep);
 	ParseHardeningStepFields(Obj, OutStep);
+	ParseResidentFaceFields(Obj, OutStep);
 	return true;
 }
 
@@ -2465,7 +2478,8 @@ bool UMurimPlaytestHookSubsystem::ShouldWaitBeforeStep(const FMurimPlaytestStep&
 {
 	if (Step.Op == TEXT("wait_ready"))
 	{
-		MurimResidentDev::HasCast(GetWorld()); // Whoever is still on the way comes in now
+		FString Absent; // Whoever is still on the way comes in now. The resident steps judge who is missing
+		MurimResidentDev::HasWholeCast(GetWorld(), Absent);
 		return WaitForRenderAssets();
 	}
 	if (Step.Op != TEXT("capture_screenshot") && Step.Op != TEXT("capture_motion_pair"))
@@ -5765,16 +5779,25 @@ bool UMurimPlaytestHookSubsystem::HandleMeasureAirStep(const FMurimPlaytestStep&
 bool UMurimPlaytestHookSubsystem::HandleResidentStep(const FMurimPlaytestStep& Step)
 {
 	FramesSinceVisualOverride = 0;
-	if (!MurimResidentDev::HasCast(GetWorld()))
+	if (Step.Op == TEXT("resident_lod") && !Step.bHasSpeed)
 	{
-		RecordAssertionResult(Step.Op, false, TEXT("no resident stands in this world"));
+		RecordAssertionResult(Step.Op, false, TEXT("speed is missing, -1 to 2"));
 		return true;
 	}
+	FString Absent;
+	if (!MurimResidentDev::HasWholeCast(GetWorld(), Absent))
+	{
+		RecordAssertionResult(Step.Op, false, TEXT("not everybody stands: ") + Absent);
+		return true;
+	}
+	// The level of the frame before, so that a run can be checked against the distance it was taken from
+	const FString Nearest = MurimResidentDev::DescribeNearest(GetWorld());
+	UE_LOG(LogMurimGame, Log, TEXT("[Residents] %s before %s"), *Nearest, *Step.Op);
 	const MurimResidentDev::FFace Face =
 	    Step.bFlag ? MurimResidentDev::FFace{true, Step.X, Step.YawDeg, Step.PitchDeg} : MurimResidentDev::FFace{};
 	const bool bTook =
 	    Step.Op == TEXT("resident_face") ? MurimResidentDev::SetFace(Face) : MurimResidentDev::SetForcedLod(Step.Speed);
-	RecordAssertionResult(Step.Op, bTook, bTook ? TEXT("ok") : TEXT("the switch did not take the value"));
+	RecordAssertionResult(Step.Op, bTook, bTook ? *Nearest : TEXT("the switch did not take the value"));
 	return true;
 }
 

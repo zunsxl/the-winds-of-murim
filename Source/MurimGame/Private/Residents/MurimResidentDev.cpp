@@ -2,8 +2,11 @@
 
 #if !UE_BUILD_SHIPPING
 
+#include "Components/SkeletalMeshComponent.h"
+#include "Core/MurimGameMode.h"
 #include "Engine/World.h"
 #include "HAL/IConsoleManager.h"
+#include "Residents/MurimResidentActor.h"
 #include "Residents/MurimResidentSubsystem.h"
 
 namespace
@@ -80,15 +83,43 @@ void MurimResidentDev::Reset()
 	SetForcedLod(-1);
 }
 
-bool MurimResidentDev::HasCast(UWorld* World)
+bool MurimResidentDev::HasWholeCast(UWorld* World, FString& OutAbsent)
 {
 	UMurimResidentSubsystem* Residents = World ? World->GetSubsystem<UMurimResidentSubsystem>() : nullptr;
 	if (!Residents)
 	{
+		OutAbsent = TEXT("no residents in this world");
 		return false;
 	}
 	Residents->FinishCast();
-	return Residents->CountResidents() > 0;
+	OutAbsent = Residents->DescribeAbsent();
+	return OutAbsent.IsEmpty();
+}
+
+FString MurimResidentDev::DescribeNearest(const UWorld* World)
+{
+	const UMurimResidentSubsystem* Residents = World ? World->GetSubsystem<UMurimResidentSubsystem>() : nullptr;
+	const AMurimGameMode* Mode = World ? World->GetAuthGameMode<AMurimGameMode>() : nullptr;
+	FMurimViewPose View;
+	if (!Residents || !Mode || !Mode->GetViewPose(View))
+	{
+		return TEXT("no view");
+	}
+	const AMurimResidentActor* Nearest = nullptr;
+	double NearestCm = 0.0;
+	for (const AMurimResidentActor* Person : Residents->GetResidents())
+	{
+		const double Cm = IsValid(Person) ? FVector::Dist(Person->GetMesh()->Bounds.Origin, View.LensCm) : UE_BIG_NUMBER;
+		if (IsValid(Person) && (!Nearest || Cm < NearestCm))
+		{
+			Nearest = Person;
+			NearestCm = Cm;
+		}
+	}
+	return Nearest ? FString::Printf(TEXT("%s at %.0f cm uses LOD%d"),
+	                                 *FMurimResidentsConfig::NameOf(Nearest->GetResident().Id), NearestCm,
+	                                 Nearest->GetMesh()->GetPredictedLODLevel())
+	               : FString(TEXT("nobody"));
 }
 
 #endif

@@ -30,8 +30,10 @@ MURIMGAME_API int32 GetForcedLod();
 MURIMGAME_API bool SetFace(const FFace& Face);
 MURIMGAME_API bool SetForcedLod(int32 Lod);
 MURIMGAME_API void Reset();
-/** Brings the whole cast in at once, so that a capture never finds half of it. False when nobody stands here. */
-MURIMGAME_API bool HasCast(UWorld* World);
+/** Brings the cast in at once. False unless all 24 stand, and then OutAbsent names the others. */
+MURIMGAME_API bool HasWholeCast(UWorld* World, FString& OutAbsent);
+/** The person nearest to the view with their distance and the detail level the renderer really asks of them. */
+MURIMGAME_API FString DescribeNearest(const UWorld* World);
 } // namespace MurimResidentDev
 
 #endif

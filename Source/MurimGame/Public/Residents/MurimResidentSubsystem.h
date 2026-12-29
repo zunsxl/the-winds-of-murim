@@ -39,9 +39,16 @@ public:
 	{
 		HiddenId = Id;
 	}
+	/** Lets a test world count as the city, so that the cast comes in by itself as it does in the game. */
+	void TreatAsHomeForTest()
+	{
+		bHomeForTest = true;
+	}
 #endif
 
 	int32 CountResidents() const;
+	/** Everybody of the 24 who does not stand, by name. Empty when the cast is whole. */
+	FString DescribeAbsent() const;
 	AMurimResidentActor* FindResident(int32 Id) const;
 	const TArray<TObjectPtr<AMurimResidentActor>>& GetResidents() const
 	{
@@ -68,6 +75,9 @@ private:
 	void StepArrival(int32 Most);
 	void Stand(const FMurimResidentSpec& Resident);
 	void ReportMissing();
+	/** Somebody who arrives where the hero stands lets her walk out before they become solid. */
+	void StepBodies(const AMurimGameMode* Mode);
+	static bool IsClearOf(const AMurimResidentActor& Person, const AMurimHeroCharacter& Hero);
 	void HoldWhile(bool bHeld);
 	void ReadShelterOnce(const AMurimGameMode& Mode);
 	void StepAttention(double DeltaSeconds, const AMurimGameMode& Mode);
@@ -77,10 +87,14 @@ private:
 	void ApplyForcedLod();
 	int32 AppliedLod = -1;
 	int32 HiddenId = 0;
+	bool bHomeForTest = false;
 #endif
 
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<AMurimResidentActor>> Residents;
+
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<AMurimResidentActor>> NotYetSolid;
 
 	TArray<FMurimResidentSpec> Expected; // Not yet standing
 	TArray<FString> Missing;

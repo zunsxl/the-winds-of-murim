@@ -35,6 +35,7 @@ struct MURIMCORE_API FMurimResidentSpec
 	double YawDeg = 0.0;
 	FMurimResidentEyes Eyes;
 	bool bContactShadow = true;
+	FString Unreadable; // The first field that the file does not hold in a usable form
 };
 
 /** Who looks at the hero, how many at once and for how long. */

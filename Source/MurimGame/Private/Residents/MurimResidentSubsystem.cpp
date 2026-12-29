@@ -2,6 +2,7 @@
 #include "../Core/MurimStartupWorldGuard.h"
 #include "Animation/AnimSequence.h"
 #include "CollisionQueryParams.h"
+#include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Core/MurimConstants.h"
 #include "Core/MurimGameMode.h"
@@ -22,6 +23,7 @@ namespace
 constexpr double LooksEverySec = 0.125; // How often people take notice. Eyes follow her every frame
 constexpr double LatestSummonSec = 5.0; // Without a hero on the title, as with the inspection camera
 constexpr int32 ArrivalsAFrame = 1;
+constexpr double SolidGapCm = 3.0;
 constexpr uint64 AttentionSeed = 0x5A11'0424ULL;
 constexpr double HeroEyeHeightCm = 157.0;
 constexpr double HeroEyeAboveHeadCm = 11.0; // From the head joint to the eyes
@@ -61,6 +63,12 @@ void UMurimResidentSubsystem::Deinitialize()
 /** The two-crossing city as the player enters it. Automation tests that open it ask for the cast themselves. */
 bool UMurimResidentSubsystem::IsHome() const
 {
+#if !UE_BUILD_SHIPPING
+	if (bHomeForTest)
+	{
+		return true;
+	}
+#endif
 	const UWorld* World = GetWorld();
 	return !GIsAutomationTesting && World &&
 	       UWorld::RemovePIEPrefix(World->GetOutermost()->GetName()) == MurimAssetPaths::CrossingsMap;
@@ -118,6 +126,7 @@ void UMurimResidentSubsystem::FinishCast()
 		Loading->WaitUntilComplete();
 	}
 	StepArrival(FMurimResidentsConfig::CastSize);
+	StepBodies(GetWorld()->GetAuthGameMode<AMurimGameMode>());
 }
 
 /** Standing somebody up builds their body, so the cast does not arrive in a single frame. */
@@ -170,7 +179,9 @@ void UMurimResidentSubsystem::Stand(const FMurimResidentSpec& Resident)
 	{
 		Person->Become(Resident, Shape, Stance);
 		Person->SetHeld(bHeldNow);
+		Person->SetSolid(false); // Until StepBodies has seen that nobody stands here
 		Residents.Add(Person);
+		NotYetSolid.Add(Person);
 	}
 }
 
@@ -192,6 +203,19 @@ int32 UMurimResidentSubsystem::CountResidents() const
 		Count += IsValid(Person) ? 1 : 0;
 	}
 	return Count;
+}
+
+FString UMurimResidentSubsystem::DescribeAbsent() const
+{
+	TArray<FString> Absent;
+	for (int32 Id = 1; Id <= FMurimResidentsConfig::CastSize; ++Id)
+	{
+		if (!FindResident(Id))
+		{
+			Absent.Add(FMurimResidentsConfig::NameOf(Id));
+		}
+	}
+	return FString::Join(Absent, TEXT(", "));
 }
 
 AMurimResidentActor* UMurimResidentSubsystem::FindResident(int32 Id) const
@@ -218,6 +242,7 @@ void UMurimResidentSubsystem::Tick(float DeltaTime)
 		SummonCast();
 	}
 	StepArrival(ArrivalsAFrame);
+	StepBodies(Mode);
 	if (Stage != EStage::Standing || !Mode)
 	{
 		return;
@@ -234,6 +259,32 @@ void UMurimResidentSubsystem::Tick(float DeltaTime)
 	{
 		ReadShelterOnce(*Mode);
 		StepAttention(DeltaTime, *Mode);
+	}
+}
+
+bool UMurimResidentSubsystem::IsClearOf(const AMurimResidentActor& Person, const AMurimHeroCharacter& Hero)
+{
+	const double Room = Person.GetBody()->GetScaledCapsuleRadius() + Hero.GetCapsuleComponent()->GetScaledCapsuleRadius();
+	const FVector Way = Hero.GetFeetCm() - Person.GetActorLocation();
+	const double Tall = 2.0 * Person.GetBody()->GetScaledCapsuleHalfHeight();
+	return Way.Size2D() > Room + SolidGapCm || FMath::Abs(Way.Z) > Tall + SolidGapCm;
+}
+
+void UMurimResidentSubsystem::StepBodies(const AMurimGameMode* Mode)
+{
+	const AMurimHeroCharacter* Hero = Mode && Mode->IsHeroActive() ? Mode->GetHero() : nullptr;
+	for (int32 Index = NotYetSolid.Num() - 1; Index >= 0; --Index)
+	{
+		AMurimResidentActor* Person = NotYetSolid[Index];
+		if (IsValid(Person) && Hero && !IsClearOf(*Person, *Hero))
+		{
+			continue;
+		}
+		if (IsValid(Person))
+		{
+			Person->SetSolid(true);
+		}
+		NotYetSolid.RemoveAtSwap(Index);
 	}
 }
 
@@ -291,7 +342,9 @@ FMurimResidentSight UMurimResidentSubsystem::SightOf(const AMurimResidentActor& 
 	FMurimResidentSight Sight;
 	Sight.DistanceCm = Way.Size();
 	Sight.OffDeg = FMath::Abs(FMath::FindDeltaAngleDegrees(Resident.GetActorRotation().Yaw, Way.Rotation().Yaw));
-	if (Attention.CouldNotice(Sight))
+	// Whoever cannot turn far enough from their stance does not take a place among the few who look.
+	const UMurimResidentAnimInstance* Anim = Resident.GetAnim();
+	if (Attention.CouldNotice(Sight) && Anim && Anim->CanLookAt(EyesCm))
 	{
 		// The drawn triangles, so that people see through an open shop front and not through its wall.
 		FCollisionQueryParams Drawn(SCENE_QUERY_STAT(MurimResidentSight), true, &Resident);
@@ -306,15 +359,16 @@ void UMurimResidentSubsystem::StepAttention(double DeltaSeconds, const AMurimGam
 	const AMurimHeroCharacter* Hero = Mode.IsHeroActive() ? Mode.GetHero() : nullptr;
 	const FVector Eyes = Hero ? HeroEyesCm(*Hero) : FVector::ZeroVector;
 	SinceLookSec += DeltaSeconds;
-	if (SinceLookSec >= LooksEverySec)
+	const double Looks = FMath::FloorToDouble(SinceLookSec / LooksEverySec + 1.0e-6);
+	if (Looks > 0.0)
 	{
 		Sights.Reset();
 		for (const AMurimResidentActor* Person : Residents)
 		{
 			Sights.Add(Hero && IsValid(Person) ? SightOf(*Person, *Hero, Eyes) : FMurimResidentSight{});
 		}
-		Attention.Step(SinceLookSec, Sights);
-		SinceLookSec = 0.0;
+		Attention.Step(Looks * LooksEverySec, Sights);
+		SinceLookSec -= Looks * LooksEverySec; // What is left counts for the next look, or every frame rate has its own pace
 	}
 	for (int32 Index = 0; Index < Residents.Num(); ++Index)
 	{
@@ -325,7 +379,7 @@ void UMurimResidentSubsystem::StepAttention(double DeltaSeconds, const AMurimGam
 		}
 		if (Hero && Attention.IsLooking(Index))
 		{
-			Anim->LookAt(Eyes);
+			Anim->LookAtHero(*Hero);
 		}
 		else
 		{

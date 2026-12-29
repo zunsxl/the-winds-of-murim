@@ -63,6 +63,9 @@ namespace MurimResidentEyes
 {
 	inline constexpr double NearestFocusCm = 40.0; // Closer than this, eyes would cross
 
+	/** 1 at the edge of what both eyes can reach from this head, less inside. */
+	MURIMCORE_API double ShareOfReach(const FMurimResidentHeadFrame& Head, const FMurimResidentLookLimits& Limits,
+	                                  const FMurimVec3& PlaceCm);
 	/**
 	 * Points both eyes at one place. It is brought within reach first: no closer than NearestFocusCm and no further
 	 * aside than both eyes can go. So they meet at one point at the edge of their range as well.
@@ -86,6 +89,7 @@ class MURIMCORE_API FMurimResidentGazeModel
 public:
 	static constexpr double MostHeadYawDeg = 50.0;
 	static constexpr double MostHeadPitchDeg = 20.0;
+	static constexpr double MostHeadDegPerSec = 180.0;
 
 	explicit FMurimResidentGazeModel(uint64 Seed = 1, const FMurimResidentLookLimits& InLimits = {});
 
@@ -93,6 +97,11 @@ public:
 	void Reset(uint64 Seed, const FMurimResidentLookLimits& InLimits);
 	/** A step of zero, or one that is no number, holds everything. */
 	const FMurimResidentGazePose& Step(double DeltaSeconds, const FMurimResidentGazeInput& Input);
+	/**
+	 * Whether eyes and head together arrive at this target once they have settled, with a little to spare. Whoever
+	 * already looks lets go a little later. Ask this before choosing somebody to look.
+	 */
+	bool CanReach(const FMurimResidentGazeInput& Input) const;
 	/** The settled face for one look and one lid, for captures. The person's own life does not move on. */
 	FMurimResidentGazePose Hold(const FMurimResidentGazeInput& Input, double Blink) const;
 
@@ -116,19 +125,22 @@ private:
 	{
 		double At = 0.0;
 		double Speed = 0.0;
-		void Step(double Goal, double PerSec, double Dt);
+		/** GoalSpeed is how fast the goal itself moves, so that the head goes along with somebody who passes. */
+		void Step(double Goal, double GoalSpeed, double PerSec, double Dt);
 	};
 
 	double Between(FMurimRng& Rng, double Least, double Most) const;
-	bool CanReach(const FMurimResidentGazeInput& Input) const;
 	/** Where the head goes for a look this far from the stance. */
 	FDirection HeadFor(const FDirection& Away) const;
+	FMurimResidentHeadFrame HeadFrameFor(const FMurimResidentGazeInput& Input, const FMurimResidentGazePose& At) const;
 	FMurimResidentEyePair EyesFor(const FMurimResidentGazeInput& Input, const FMurimResidentGazePose& At) const;
 
-	void StepOnce(double Dt, const FMurimResidentGazeInput& Input);
+	/** bNewPlace says that the target is somewhere else altogether and has not moved there. */
+	void StepOnce(double Dt, const FMurimResidentGazeInput& Input, bool bNewPlace);
 	void StepBlink(double Dt);
-	void StepGlances(double Dt, const FMurimResidentGazeInput& Input);
-	void StepEyes(double Dt, const FDirection& Goal);
+	/** True when the eyes turn to something new. */
+	bool StepGlances(double Dt, const FMurimResidentGazeInput& Input);
+	void StepEyes(double Dt, const FDirection& Goal, bool bNewPlace);
 	void StepHead(double Dt, const FMurimResidentGazeInput& Input, const FDirection& Goal);
 
 	FMurimResidentLookLimits Limits;
@@ -152,7 +164,6 @@ private:
 	bool bGlancing = false;
 
 	FDirection JumpFrom;
-	FDirection JumpTo;
 	double JumpSec = -1.0; // Negative while the eyes hold or follow
 	double JumpWholeSec = 0.0;
 
@@ -160,5 +171,7 @@ private:
 	FSpring HeadPitch;
 	FDirection HeadGoal;
 	double HeadWaitSec = 0.0;
+	bool bHeadFollows = false; // HeadGoal has been read before, so its change is a speed
+	FMurimResidentGazeInput LastInput;
 	bool bStarted = false;
 };

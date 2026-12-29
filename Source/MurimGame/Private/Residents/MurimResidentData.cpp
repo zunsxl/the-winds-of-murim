@@ -53,29 +53,42 @@ bool ReadPlace(const FJsonObject& From, const TCHAR* Field, FMurimVec3& Out)
 	return bRead;
 }
 
-bool ReadEyes(const FJsonObject& Row, FMurimResidentEyes& Out)
+/** The first part that cannot be read, or nullptr. */
+const TCHAR* ReadEyes(const FJsonObject& Row, FMurimResidentEyes& Out)
 {
 	const TSharedPtr<FJsonObject>* Eyes = nullptr;
 	const TSharedPtr<FJsonObject>* Look = nullptr;
-	return Row.TryGetObjectField(TEXT("eyes"), Eyes) && ReadPlace(**Eyes, TEXT("leftCm"), Out.LeftCm) &&
-	       ReadPlace(**Eyes, TEXT("rightCm"), Out.RightCm) && (*Eyes)->TryGetObjectField(TEXT("lookDeg"), Look) &&
-	       ReadNumber(**Look, TEXT("in"), Out.Look.InDeg) && ReadNumber(**Look, TEXT("out"), Out.Look.OutDeg) &&
-	       ReadNumber(**Look, TEXT("up"), Out.Look.UpDeg) && ReadNumber(**Look, TEXT("down"), Out.Look.DownDeg);
+	if (!Row.TryGetObjectField(TEXT("eyes"), Eyes) || !ReadPlace(**Eyes, TEXT("leftCm"), Out.LeftCm) ||
+	    !ReadPlace(**Eyes, TEXT("rightCm"), Out.RightCm))
+	{
+		return TEXT("eyes");
+	}
+	const bool bLook = (*Eyes)->TryGetObjectField(TEXT("lookDeg"), Look) &&
+	                   ReadNumber(**Look, TEXT("in"), Out.Look.InDeg) && ReadNumber(**Look, TEXT("out"), Out.Look.OutDeg) &&
+	                   ReadNumber(**Look, TEXT("up"), Out.Look.UpDeg) && ReadNumber(**Look, TEXT("down"), Out.Look.DownDeg);
+	return bLook ? nullptr : TEXT("lookDeg");
 }
 
-/** A field that cannot be read leaves a value that the validator refuses, so that the person is named there. */
+/** Reads all it can, so that the validator can say who it was and which field is broken. */
 FMurimResidentSpec ReadResident(const FJsonObject& Row)
 {
 	FMurimResidentSpec Out;
-	const bool bWho = ReadWhole(Row, TEXT("id"), Out.Id) && Row.TryGetStringField(TEXT("key"), Out.Key) &&
-	                  Row.TryGetStringField(TEXT("district"), Out.District) &&
-	                  Row.TryGetStringField(TEXT("place"), Out.Place);
-	const bool bWhere = ReadPlace(Row, TEXT("feetCm"), Out.FeetCm) && ReadNumber(Row, TEXT("yawDeg"), Out.YawDeg);
-	const bool bShadow = Row.TryGetBoolField(TEXT("contactShadow"), Out.bContactShadow);
-	if (!bWho || !bWhere || !bShadow || !ReadEyes(Row, Out.Eyes))
+	const auto Need = [&Out](bool bRead, const TCHAR* Field)
 	{
-		Out.Place.Reset();
-	}
+		if (!bRead && Out.Unreadable.IsEmpty())
+		{
+			Out.Unreadable = Field;
+		}
+	};
+	Need(ReadWhole(Row, TEXT("id"), Out.Id), TEXT("id"));
+	Need(Row.TryGetStringField(TEXT("key"), Out.Key), TEXT("key"));
+	Need(Row.TryGetStringField(TEXT("district"), Out.District), TEXT("district"));
+	Need(Row.TryGetStringField(TEXT("place"), Out.Place), TEXT("place"));
+	Need(ReadPlace(Row, TEXT("feetCm"), Out.FeetCm), TEXT("feetCm"));
+	Need(ReadNumber(Row, TEXT("yawDeg"), Out.YawDeg), TEXT("yawDeg"));
+	Need(Row.TryGetBoolField(TEXT("contactShadow"), Out.bContactShadow), TEXT("contactShadow"));
+	const TCHAR* const Eyes = ReadEyes(Row, Out.Eyes);
+	Need(!Eyes, Eyes);
 	return Out;
 }
 

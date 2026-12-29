@@ -40,6 +40,8 @@ public:
 	/** The point between the eyes in the world, as last posed. */
 	FVector GetEyesCm() const;
 
+	/** Whether this body stops the hero and the free camera. */
+	void SetSolid(bool bSolid);
 	/** Holds breath, lids and eyes while a menu is open. */
 	void SetHeld(bool bHeld);
 	/** Works out how much rain reaches this place: 0 under a roof, 1 in the open. The materials read it. */

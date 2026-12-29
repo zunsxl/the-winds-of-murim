@@ -62,6 +62,11 @@ FString FMurimResidentsConfig::NameOf(int32 Id)
 
 bool MurimResidentValidator::IsValidResident(const FMurimResidentSpec& Resident, FString& OutFault)
 {
+	if (!Resident.Unreadable.IsEmpty())
+	{
+		OutFault = Resident.Unreadable;
+		return false;
+	}
 	const FMurimVec3& Feet = Resident.FeetCm;
 	const bool bDistrict = Resident.District.Len() == 2 && Resident.District[0] == TEXT('D') &&
 	                       Resident.District[1] >= TEXT('1') && Resident.District[1] <= TEXT('6');
@@ -111,27 +116,28 @@ FMurimConfigValidationResult MurimResidentValidator::ValidateResidents(FMurimRes
 		InOutConfig.Attention = FMurimResidentAttentionConfig{};
 	}
 	TArray<FMurimResidentSpec> ById;
-	FString Faults[CastSize];
 	bool Stands[CastSize] = {};
+	bool Named[CastSize] = {};
 	ById.SetNum(CastSize);
-	for (const FMurimResidentSpec& Resident : InOutConfig.Residents)
+	for (int32 Row = 0; Row < InOutConfig.Residents.Num(); ++Row)
 	{
+		const FMurimResidentSpec& Resident = InOutConfig.Residents[Row];
 		FString Fault;
 		const bool bGood = IsValidResident(Resident, Fault);
 		if (Resident.Id < 1 || Resident.Id > CastSize)
 		{
-			continue; // Whoever this was meant to be is reported as missing below
+			Result.Warnings.Add(FString::Printf(TEXT("row %d: id"), Row + 1));
+			continue;
 		}
 		const int32 Slot = Resident.Id - 1;
 		if (bGood && !Stands[Slot])
 		{
 			ById[Slot] = Resident;
 			Stands[Slot] = true;
+			continue;
 		}
-		else if (!Stands[Slot])
-		{
-			Faults[Slot] = Fault;
-		}
+		Named[Slot] = true;
+		Result.Warnings.Add(FMurimResidentsConfig::NameOf(Resident.Id) + TEXT(": ") + (bGood ? TEXT("listed twice") : *Fault));
 	}
 	InOutConfig.Residents.Reset();
 	for (int32 Slot = 0; Slot < CastSize; ++Slot)
@@ -139,10 +145,11 @@ FMurimConfigValidationResult MurimResidentValidator::ValidateResidents(FMurimRes
 		if (Stands[Slot])
 		{
 			InOutConfig.Residents.Add(ById[Slot]);
-			continue;
 		}
-		const FString Reason = Faults[Slot].IsEmpty() ? FString(TEXT("not in the file")) : Faults[Slot];
-		Result.Warnings.Add(FMurimResidentsConfig::NameOf(Slot + 1) + TEXT(": ") + Reason);
+		else if (!Named[Slot])
+		{
+			Result.Warnings.Add(FMurimResidentsConfig::NameOf(Slot + 1) + TEXT(": not in the file"));
+		}
 	}
 	Result.bValid = !InOutConfig.Residents.IsEmpty();
 	return Result;

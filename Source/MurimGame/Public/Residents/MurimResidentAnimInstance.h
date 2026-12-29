@@ -6,6 +6,7 @@
 #include "Residents/MurimResidentFace.h"
 #include "MurimResidentAnimInstance.generated.h"
 
+class AMurimHeroCharacter;
 class UAnimSequence;
 
 /** Breathes in the stance clip, blinks and looks (v0.4.0). No Blueprint graph. */
@@ -19,13 +20,17 @@ public:
 
 	/** Gives this body its person. Two seeds never blink or breathe together. */
 	void Configure(const FMurimResidentEyes& Eyes, uint64 Seed, UAnimSequence* InStance);
-	/** A place in the world to look at, such as the hero's eyes. */
+	/** A place in the world that stays where it is. */
 	void LookAt(const FVector& PlaceCm);
+	/** The hero's eyes, read anew for every pose. This body then waits for hers, or its eyes would trail by a frame. */
+	void LookAtHero(const AMurimHeroCharacter& InHero);
 	void LookAway();
 	bool IsAskedToLook() const
 	{
-		return Target.IsSet();
+		return Hero.IsValid() || Target.IsSet();
 	}
+	/** Whether eyes and head would arrive at this place from the stance. */
+	bool CanLookAt(const FVector& PlaceCm) const;
 
 	/** The finished head and eyes of the last pose. */
 	const FMurimResidentFace& GetFace() const;
@@ -36,11 +41,13 @@ protected:
 	virtual void DestroyAnimInstanceProxy(FAnimInstanceProxy* InProxy) override;
 
 private:
-	FMurimResidentGazeInput ReadInput(const FMurimResidentFace& Face) const;
+	FMurimResidentGazeInput ReadInput(const FMurimResidentFace& Face, const TOptional<FVector>& PlaceCm) const;
+	void LeaveHero();
 
 	UPROPERTY(Transient)
 	TObjectPtr<UAnimSequence> Stance = nullptr;
 
 	FMurimResidentGazeModel Model;
 	TOptional<FVector> Target;
+	TWeakObjectPtr<const AMurimHeroCharacter> Hero;
 };

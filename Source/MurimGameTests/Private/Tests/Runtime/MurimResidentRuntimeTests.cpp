@@ -73,7 +73,9 @@ FString RowText(const FMurimResidentSpec& R)
 	                       *Place(R.Eyes.RightCm), Look.InDeg, Look.OutDeg, Look.UpDeg, Look.DownDeg);
 }
 
-FString CastText(const TArray<FMurimResidentSpec>& Cast)
+/** With TimesText the people look and rest in a rhythm of the test's own. */
+FString CastText(const TArray<FMurimResidentSpec>& Cast,
+                 const TCHAR* TimesText = TEXT("\"lookSec\":[2.5,5.0],\"restSec\":[6.0,14.0]"))
 {
 	TArray<FString> Rows;
 	for (const FMurimResidentSpec& Resident : Cast)
@@ -81,8 +83,8 @@ FString CastText(const TArray<FMurimResidentSpec>& Cast)
 		Rows.Add(RowText(Resident));
 	}
 	return FString::Printf(TEXT("{\"schemaVersion\":1,\"attention\":{\"noticeCm\":800,\"halfViewDeg\":75,"
-	                            "\"maxLookers\":3,\"lookSec\":[2.5,5.0],\"restSec\":[6.0,14.0]},\"residents\":[%s]}"),
-	                       *FString::Join(Rows, TEXT(",")));
+	                            "\"maxLookers\":3,%s},\"residents\":[%s]}"),
+	                       TimesText, *FString::Join(Rows, TEXT(",")));
 }
 
 /** Everybody from the shipped file, or nobody. */
@@ -166,11 +168,11 @@ struct FStreet
 
 	/** The cast alone, for this long. */
 	template <typename TEach>
-	void Watch(double Seconds, TEach&& Each) const
+	void Watch(double Seconds, TEach&& Each, double StepSec = Dt) const
 	{
-		for (double Now = 0.0; Now < Seconds; Now += Dt)
+		for (double Now = 0.0; Now < Seconds; Now += StepSec)
 		{
-			Cast->Tick(static_cast<float>(Dt));
+			Cast->Tick(static_cast<float>(StepSec));
 			Each();
 		}
 	}
@@ -383,6 +385,30 @@ bool FMurimResidentDataTest::RunTest(const FString&)
 	FMurimResidentsConfig Config;
 	TestFalse(TEXT("T-ENG-60 a missing file is refused"),
 	          FMurimResidentData::Load(Config, FPaths::ProjectSavedDir() / TEXT("Automation/none.json")));
+	return !HasAnyErrors();
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimResidentFaultNameTest, "MurimGame.Runtime.Residents.T_ENG_60_FaultNames",
+                                 MurimResidentRuntime::Flags)
+bool FMurimResidentFaultNameTest::RunTest(const FString&)
+{
+	using namespace MurimResidentRuntime;
+	const TArray<FMurimResidentSpec> Shipped = ShippedCast();
+	if (!TestEqual(TEXT("T-ENG-60 the shipped file has all 24"), Shipped.Num(), CastSize))
+	{
+		return false;
+	}
+	const FString Row = RowText(Shipped[6]);
+	for (const TCHAR* Field : {TEXT("eyes"), TEXT("feetCm"), TEXT("lookDeg"), TEXT("yawDeg")})
+	{
+		AddExpectedMessagePlain(FString(TEXT("07 Dyer: ")) + Field, ELogVerbosity::Warning,
+		                        EAutomationExpectedMessageFlags::Contains, 1);
+		const FString Broken = Row.Replace(*FString::Printf(TEXT("\"%s\":"), Field), TEXT("\"gone\":"));
+		const FTempData Data(CastText(Shipped).Replace(*Row, *Broken));
+		FMurimResidentsConfig Config;
+		TestTrue(TEXT("T-ENG-60 the other 23 stand"),
+		         FMurimResidentData::Load(Config, Data.Path) && Config.Residents.Num() == CastSize - 1);
+	}
 	return !HasAnyErrors();
 }
 
@@ -781,6 +807,159 @@ bool FMurimResidentNoticeTest::RunTest(const FString&)
 	return !HasAnyErrors();
 }
 
+namespace MurimResidentRuntime
+{
+constexpr double FieldStepDeg = 15.0;
+
+/** What one real person shows while the hero stands this far aside of the way their body faces. */
+struct FShown
+{
+	bool bChosen = false;
+	bool bFollows = false;
+	double WorstDeg = 0.0;
+
+	FShown(const FStreet& Street, int32 Index, double AsideDeg, const FPupil (&Pupils)[2])
+	{
+		AMurimResidentActor& Person = *Street.Cast->GetResidents()[Index];
+		const FVector Way = FRotator(0.0, Person.GetActorRotation().Yaw + AsideDeg, 0.0).Vector();
+		Street.Hero->PlaceAt(Person.GetActorLocation() + Way * 300.0, 0.0);
+		for (int32 Frame = 0; Frame < 170; ++Frame)
+		{
+			Street.Cast->Tick(static_cast<float>(Dt));
+			Pose(Person, Dt);
+			if (Frame < 150)
+			{
+				continue;
+			}
+			const FTransform Carry = HeadCarry(*Person.GetMesh());
+			const FVector Eyes = UMurimResidentSubsystem::HeroEyesCm(*Street.Hero);
+			for (const FPupil& Pupil : Pupils)
+			{
+				const FVector From = Carry.TransformPosition(Pupil.CentreCm);
+				WorstDeg = FMath::Max(WorstDeg, AngleBetween(Carry.TransformVector(Pupil.Way(*Person.GetMesh())), Eyes - From));
+			}
+		}
+		bChosen = Street.Cast->GetAttention().IsLooking(Index);
+		bFollows = Person.GetAnim()->GetGaze().bFollowsTarget;
+	}
+};
+} // namespace MurimResidentRuntime
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimResidentFieldTest, "MurimGame.Runtime.Residents.T_ENG_64_Field",
+                                 MurimResidentRuntime::Flags)
+bool FMurimResidentFieldTest::RunTest(const FString&)
+{
+	using namespace MurimResidentRuntime;
+	const FStreet Street;
+	TArray<FMurimResidentSpec> Cast = ShippedCast();
+	if (!TestTrue(TEXT("T-ENG-64 street and data"), Street.IsReady() && Cast.Num() == CastSize))
+	{
+		return false;
+	}
+	for (int32 Index = 0; Index < CastSize; ++Index) // Everybody out of sight of everybody else
+	{
+		Cast[Index].FeetCm = FMurimVec3{1800.0 * (Index % 6) - 4500.0, 1800.0 * (Index / 6) - 2700.0, 0.0};
+		Cast[Index].YawDeg = 0.0;
+	}
+	Street.Summon(CastText(Cast, TEXT("\"lookSec\":[60.0,60.0],\"restSec\":[0.5,0.5]")));
+	if (!TestEqual(TEXT("T-ENG-64 everybody stands"), Street.Cast->GetResidents().Num(), CastSize))
+	{
+		return false;
+	}
+	for (int32 Index = 0; Index < CastSize; ++Index)
+	{
+		const AMurimResidentActor& Person = *Street.Cast->GetResidents()[Index];
+		const USkeletalMesh& Mesh = *Person.GetMesh()->GetSkeletalMeshAsset();
+		const FPupil Pupils[] = {FPupil(Mesh, Person.GetResident().Eyes, true), FPupil(Mesh, Person.GetResident().Eyes, false)};
+		const double Stance = Person.GetAnim()->GetFace().StanceYawDeg;
+		for (double Aside = -75.0; Aside <= 75.0; Aside += FieldStepDeg)
+		{
+			const double FromStance = FMath::Abs(Aside - Stance);
+			const FShown Shown(Street, Index, FMath::Clamp(Aside, -74.0, 74.0), Pupils);
+			const FString Who = FString::Printf(TEXT("T-ENG-64 %s with her %.0f deg aside, %.0f from the stance: chosen %d, follows %d, "
+			                                         "eyes %.2f deg off"),
+			                                    *FMurimResidentsConfig::NameOf(Person.GetResident().Id), Aside, FromStance,
+			                                    Shown.bChosen, Shown.bFollows, Shown.WorstDeg);
+			TestTrue(Who, Shown.bChosen == Shown.bFollows && (!Shown.bChosen || Shown.WorstDeg < 1.5) &&
+			                  (Shown.bChosen || FromStance > 65.0));
+		}
+	}
+	return !HasAnyErrors();
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimResidentPlacesTest, "MurimGame.Runtime.Residents.T_ENG_64_Places",
+                                 MurimResidentRuntime::Flags)
+bool FMurimResidentPlacesTest::RunTest(const FString&)
+{
+	using namespace MurimResidentRuntime;
+	const FStreet Street;
+	TArray<FMurimResidentSpec> Row = InARow(*this, 3, 400.0, 60.0);
+	const TArray<FMurimResidentSpec> Shipped = ShippedCast();
+	if (!TestTrue(TEXT("T-ENG-64 street"), Street.IsReady() && Row.Num() == 3 && Shipped.Num() == CastSize))
+	{
+		return false;
+	}
+	FMurimResidentSpec Maker = Shipped[13]; // His stance looks 27 degrees to his left. He is the nearest, she is far to his right
+	Maker.FeetCm = FMurimVec3{0.0, 250.0, 0.0};
+	Maker.YawDeg = -90.0 - 68.0;
+	Row.Add(Maker);
+	Street.Summon(CastText(Row));
+	Street.Hero->PlaceAt(FVector::ZeroVector, 0.0);
+	const FLooks Seen = WatchLooks(Street, 40.0);
+	const int32 Last = Street.Cast->GetResidents().Num() - 1;
+	TestTrue(TEXT("T-ENG-64 somebody who cannot turn to her takes nobody's place"),
+	         Last == 3 && Street.Cast->GetResidents()[Last]->GetResident().Id == 14 && !Seen.Who.Contains(Last) &&
+	             Seen.Who.Num() == 3);
+	return !HasAnyErrors();
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimResidentPaceTest, "MurimGame.Runtime.Residents.T_ENG_64_Pace",
+                                 MurimResidentRuntime::Flags)
+bool FMurimResidentPaceTest::RunTest(const FString&)
+{
+	using namespace MurimResidentRuntime;
+	TArray<double> Changes[3];
+	const int32 Rates[] = {30, 60, 120};
+	for (int32 Which = 0; Which < 3; ++Which)
+	{
+		const FStreet Street;
+		const TArray<FMurimResidentSpec> Row = InARow(*this, 1, 300.0, 0.0);
+		if (!TestTrue(TEXT("T-ENG-64 street"), Street.IsReady()) || Row.Num() != 1)
+		{
+			return false;
+		}
+		Street.Summon(CastText(Row));
+		Street.Hero->PlaceAt(FVector::ZeroVector, 0.0);
+		double Now = 0.0;
+		bool bWas = false;
+		Street.Watch(
+		    60.0,
+		    [&]()
+		    {
+			    Now += 1.0 / Rates[Which];
+			    const bool bLooks = Street.Cast->GetAttention().IsLooking(0);
+			    if (bLooks != bWas)
+			    {
+				    Changes[Which].Add(Now);
+			    }
+			    bWas = bLooks;
+		    },
+		    1.0 / Rates[Which]);
+	}
+	TestTrue(FString::Printf(TEXT("T-ENG-64 %d changes of attention in a minute"), Changes[0].Num()), Changes[0].Num() >= 6);
+	double Worst = 0.0;
+	for (int32 Which = 1; Which < 3; ++Which)
+	{
+		TestEqual(TEXT("T-ENG-64 as many at every frame rate"), Changes[Which].Num(), Changes[0].Num());
+		for (int32 Index = 0; Index < FMath::Min(Changes[Which].Num(), Changes[0].Num()); ++Index)
+		{
+			Worst = FMath::Max(Worst, FMath::Abs(Changes[Which][Index] - Changes[0][Index]));
+		}
+	}
+	TestTrue(FString::Printf(TEXT("T-ENG-64 the same schedule at 30, 60 and 120 fps within %.3f s"), Worst), Worst < 0.05);
+	return !HasAnyErrors();
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimResidentPauseTest, "MurimGame.Runtime.Residents.T_ENG_62_Pause",
                                  MurimResidentRuntime::Flags)
 bool FMurimResidentPauseTest::RunTest(const FString&)
@@ -875,6 +1054,36 @@ bool FMurimResidentCastTest::RunTest(const FString&)
 	return !HasAnyErrors();
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimResidentArrivalTest, "MurimGame.Runtime.Residents.T_ENG_66_Arrival",
+                                 MurimResidentRuntime::Flags)
+bool FMurimResidentArrivalTest::RunTest(const FString&)
+{
+	using namespace MurimResidentRuntime;
+	const FStreet Street;
+	if (!TestTrue(TEXT("T-ENG-66 street"), Street.IsReady()))
+	{
+		return false;
+	}
+	Street.Watch(1.0, []() {});
+	TestEqual(TEXT("T-ENG-66 nobody comes before the city calls them"), Street.Cast->CountResidents(), 0);
+	Street.Cast->TreatAsHomeForTest(); // From here on nothing but the tick brings them
+	Street.Cast->Tick(static_cast<float>(Dt));
+	FlushAsyncLoading();
+	int32 Before = Street.Cast->CountResidents();
+	int32 MostAtOnce = 0;
+	int32 Ticks = 0;
+	for (; Ticks < 60 && Street.Cast->CountResidents() < CastSize; ++Ticks)
+	{
+		Street.Cast->Tick(static_cast<float>(Dt));
+		MostAtOnce = FMath::Max(MostAtOnce, Street.Cast->CountResidents() - Before);
+		Before = Street.Cast->CountResidents();
+	}
+	TestTrue(FString::Printf(TEXT("T-ENG-66 the city calls its 24 by itself, %d at most in a frame, in %d frames"), MostAtOnce, Ticks),
+	         Before == CastSize && MostAtOnce == 1);
+	TestTrue(TEXT("T-ENG-66 and nobody is reported absent"), Street.Cast->DescribeAbsent().IsEmpty());
+	return !HasAnyErrors();
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimResidentMissingTest, "MurimGame.Runtime.Residents.T_ENG_66_Missing",
                                  MurimResidentRuntime::Flags)
 bool FMurimResidentMissingTest::RunTest(const FString&)
@@ -892,6 +1101,9 @@ bool FMurimResidentMissingTest::RunTest(const FString&)
 	Other.Cast->FinishCast();
 	TestTrue(TEXT("T-ENG-66 without the dyer's model the other 23 still stand"),
 	         Other.Cast->CountResidents() == CastSize - 1 && !Other.Cast->FindResident(7));
+	FString Absent;
+	TestTrue(TEXT("T-ENG-66 and a capture is told who is missing"),
+	         !MurimResidentDev::HasWholeCast(Other.World, Absent) && Absent == TEXT("07 Dyer"));
 	return !HasAnyErrors();
 }
 
@@ -914,6 +1126,7 @@ bool FMurimResidentBumpTest::RunTest(const FString&)
 	double Highest = 0.0;
 	double Nearest = 1.0e9;
 	double LeastFreeCm = 1.0e9;
+	double LeastPastCm = 1.0e9;
 	const auto Watch = [&]()
 	{
 		Highest = FMath::Max(Highest, FMath::Abs(Street.Hero->GetFeetCm().Z));
@@ -933,6 +1146,7 @@ bool FMurimResidentBumpTest::RunTest(const FString&)
 				Watch();
 			}
 			const FVector Met = Street.Hero->GetFeetCm();
+			LeastPastCm = FMath::Min(LeastPastCm, Met.X - Person->GetActorLocation().X);
 			Go.MoveDir = FMurimVec2{-1.0, 0.0};
 			for (int32 Frame = 0; Frame < 90; ++Frame)
 			{
@@ -944,6 +1158,8 @@ bool FMurimResidentBumpTest::RunTest(const FString&)
 	}
 	TestTrue(FString::Printf(TEXT("T-ENG-61 nobody lifts her (%.1f cm)"), Highest), Highest < 5.0);
 	TestTrue(FString::Printf(TEXT("T-ENG-61 she never gets into anybody (%.1f cm)"), Nearest), Nearest > 60.0);
+	TestTrue(FString::Printf(TEXT("T-ENG-61 on an open street she gets past them every time (%.0f cm beyond)"), LeastPastCm),
+	         LeastPastCm > 100.0);
 	TestTrue(FString::Printf(TEXT("T-ENG-61 she is never caught (%.0f cm away in 1.5 s)"), LeastFreeCm), LeastFreeCm > 150.0);
 
 	// The lens does not pump when somebody stands between it and her, or beside it
@@ -958,6 +1174,52 @@ bool FMurimResidentBumpTest::RunTest(const FString&)
 	return !HasAnyErrors();
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimResidentLateTest, "MurimGame.Runtime.Residents.T_ENG_61_Late",
+                                 MurimResidentRuntime::Flags)
+bool FMurimResidentLateTest::RunTest(const FString&)
+{
+	using namespace MurimResidentRuntime;
+	const FStreet Street;
+	TArray<FMurimResidentSpec> Row = InARow(*this, 1, 0.0, 0.0);
+	if (!TestTrue(TEXT("T-ENG-61 street"), Street.IsReady()) || Row.Num() != 1)
+	{
+		return false;
+	}
+	Street.Settle();
+	Street.Hero->PlaceAt(FVector(6.0, 4.0, 0.0), 0.0);
+	const FVector Stood = Street.Hero->GetFeetCm();
+	Street.Summon(CastText(Row)); // Right where she stands
+	const AMurimResidentActor* Person = Street.Cast->GetResidents().IsEmpty() ? nullptr : Street.Cast->GetResidents()[0].Get();
+	if (!TestNotNull(TEXT("T-ENG-61 somebody arrives"), Person))
+	{
+		return false;
+	}
+	const auto IsSolid = [Person]() { return Person->GetBody()->GetCollisionEnabled() != ECollisionEnabled::NoCollision; };
+	const auto Go = [&Street](double X, double Seconds)
+	{
+		FMurimHeroIntent Intent;
+		Intent.MoveDir = FMurimVec2{X, 0.0};
+		Street.Watch(Seconds, [&]() { Street.StepHero(Intent); });
+	};
+	Go(0.0, 1.0);
+	TestTrue(FString::Printf(TEXT("T-ENG-61 nobody pushes her out (%.2f cm)"), FVector::Dist(Stood, Street.Hero->GetFeetCm())),
+	         !IsSolid() && FVector::Dist(Stood, Street.Hero->GetFeetCm()) < 0.5);
+	Go(1.0, 2.0);
+	TestTrue(FString::Printf(TEXT("T-ENG-61 she walks out (%.0f cm) and only then they are solid"), Street.Hero->GetFeetCm().X),
+	         IsSolid() && Street.Hero->GetFeetCm().X > 150.0);
+	double Nearest = 1.0e9;
+	FMurimHeroIntent Back;
+	Back.MoveDir = FMurimVec2{-1.0, 0.0};
+	Street.Watch(2.0,
+	             [&]()
+	             {
+		             Street.StepHero(Back);
+		             Nearest = FMath::Min(Nearest, FVector::Dist2D(Street.Hero->GetFeetCm(), Person->GetActorLocation()));
+	             });
+	TestTrue(FString::Printf(TEXT("T-ENG-61 and she cannot walk into them again (%.1f cm)"), Nearest), Nearest > 60.0);
+	return !HasAnyErrors();
+}
+
 // --- Switches ------------------------------------------------------------------------------------------------------
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimResidentSwitchTest, "MurimGame.Runtime.Residents.T_ENG_62_Switches",
@@ -967,10 +1229,9 @@ bool FMurimResidentSwitchTest::RunTest(const FString&)
 	using namespace MurimResidentRuntime;
 	FMurimScopedSettingsAndCvarGuard Guard;
 	const FStreet Street;
-	const TArray<FMurimResidentSpec> Row = InARow(*this, 1, 300.0, 0.0);
 	UMurimPlaytestHookSubsystem* Hooks =
 	    Street.IsReady() ? Street.Scope.GameInstance->GetSubsystem<UMurimPlaytestHookSubsystem>() : nullptr;
-	if (!TestNotNull(TEXT("T-ENG-62 hooks"), Hooks) || Row.Num() != 1)
+	if (!TestNotNull(TEXT("T-ENG-62 hooks"), Hooks))
 	{
 		return false;
 	}
@@ -990,7 +1251,12 @@ bool FMurimResidentSwitchTest::RunTest(const FString&)
 	Run(300);
 	TestFalse(TEXT("T-ENG-62 with nobody in the world the steps fail"), Hooks->DidScriptPass());
 
-	Street.Summon(CastText(Row));
+	Street.Cast->SummonCast(); // The steps ask for the whole cast
+	Street.Cast->FinishCast();
+	if (!TestEqual(TEXT("T-ENG-62 everybody stands"), Street.Cast->CountResidents(), CastSize))
+	{
+		return false;
+	}
 	TestTrue(TEXT("T-ENG-62 script loads again"), Hooks->LoadPlaytestScriptFromFile(Script.Path));
 	Run(25);
 	const MurimResidentDev::FFace Face = MurimResidentDev::GetFace();
@@ -1003,6 +1269,17 @@ bool FMurimResidentSwitchTest::RunTest(const FString&)
 	TestTrue(TEXT("T-ENG-62 the steps pass"), Hooks->DidScriptPass());
 	TestTrue(TEXT("T-ENG-62 life goes on afterwards"),
 	         !MurimResidentDev::GetFace().bHold && MurimResidentDev::GetForcedLod() == -1);
+
+	const FTempData Short(TEXT("{\"schemaVersion\":1,\"id\":\"SHORT\",\"kind\":\"Assert\",\"steps\":["
+	                           "{\"op\":\"resident_face\",\"flag\":true},{\"op\":\"wait_frames\",\"frames\":30},"
+	                           "{\"op\":\"resident_face\",\"flag\":false},{\"op\":\"resident_lod\"}]}"));
+	TestTrue(TEXT("T-ENG-62 a short script loads"), Hooks->LoadPlaytestScriptFromFile(Short.Path));
+	Run(25);
+	const MurimResidentDev::FFace Plain = MurimResidentDev::GetFace();
+	TestTrue(TEXT("T-ENG-62 what a face step leaves out is 0"),
+	         Plain.bHold && Plain.Blink == 0.0 && Plain.LookYawDeg == 0.0 && Plain.LookPitchDeg == 0.0);
+	Run(300);
+	TestFalse(TEXT("T-ENG-62 a level step without a level fails"), Hooks->DidScriptPass());
 
 	// A console that keeps its own value must fail the step and not be reported as ok
 	IConsoleVariable* Blink = IConsoleManager::Get().FindConsoleVariable(TEXT("murim.Residents.Blink"));

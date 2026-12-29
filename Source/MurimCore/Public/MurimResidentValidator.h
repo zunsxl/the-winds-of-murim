@@ -13,7 +13,7 @@ namespace MurimResidentValidator
 
 	/**
 	 * Removes unusable and repeated rows and sorts the rest by number. bValid stays true while anybody can stand.
-	 * Warnings holds one entry for each person who is missing, and one for refused attention numbers.
+	 * Warnings holds one entry for each row left out and each person without a row, and one for refused attention numbers.
 	 */
 	MURIMCORE_API FMurimConfigValidationResult ValidateResidents(FMurimResidentsConfig& InOutConfig);
 }

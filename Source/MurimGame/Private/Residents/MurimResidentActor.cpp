@@ -107,6 +107,11 @@ FVector AMurimResidentActor::GetEyesCm() const
 	return Mesh->GetComponentTransform().TransformPosition(0.5 * (Face.LeftEyeCm + Face.RightEyeCm));
 }
 
+void AMurimResidentActor::SetSolid(bool bSolid)
+{
+	Body->SetCollisionEnabled(bSolid ? ECollisionEnabled::QueryOnly : ECollisionEnabled::NoCollision);
+}
+
 void AMurimResidentActor::SetHeld(bool bHeld)
 {
 	Mesh->bPauseAnims = bHeld;

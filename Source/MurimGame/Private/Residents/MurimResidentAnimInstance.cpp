@@ -3,8 +3,10 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "Core/MurimConstants.h"
 #include "Engine/SkeletalMesh.h"
+#include "Hero/MurimHeroCharacter.h"
 #include "Residents/MurimResidentAnimProxy.h"
 #include "Residents/MurimResidentDev.h"
+#include "Residents/MurimResidentSubsystem.h"
 
 FAnimInstanceProxy* UMurimResidentAnimInstance::CreateAnimInstanceProxy()
 {
@@ -22,7 +24,7 @@ void UMurimResidentAnimInstance::Configure(const FMurimResidentEyes& Eyes, uint6
 	const USkeletalMesh* Mesh = Component ? Component->GetSkeletalMeshAsset() : nullptr;
 	Stance = InStance;
 	Model.Reset(Seed, Eyes.Look);
-	Target.Reset();
+	LookAway();
 	if (!Mesh)
 	{
 		return;
@@ -40,12 +42,44 @@ void UMurimResidentAnimInstance::Configure(const FMurimResidentEyes& Eyes, uint6
 
 void UMurimResidentAnimInstance::LookAt(const FVector& PlaceCm)
 {
+	LeaveHero();
 	Target = PlaceCm;
+}
+
+void UMurimResidentAnimInstance::LookAtHero(const AMurimHeroCharacter& InHero)
+{
+	if (Hero.Get() == &InHero)
+	{
+		return;
+	}
+	LookAway();
+	Hero = &InHero;
+	if (USkeletalMeshComponent* Component = GetSkelMeshComponent())
+	{
+		Component->AddTickPrerequisiteComponent(InHero.GetMesh());
+	}
 }
 
 void UMurimResidentAnimInstance::LookAway()
 {
+	LeaveHero();
 	Target.Reset();
+}
+
+void UMurimResidentAnimInstance::LeaveHero()
+{
+	USkeletalMeshComponent* Component = GetSkelMeshComponent();
+	if (const AMurimHeroCharacter* Left = Hero.Get(); Left && Component)
+	{
+		Component->RemoveTickPrerequisiteComponent(Left->GetMesh());
+	}
+	Hero.Reset();
+}
+
+bool UMurimResidentAnimInstance::CanLookAt(const FVector& PlaceCm) const
+{
+	const FMurimResidentFace& Face = GetFace();
+	return Face.bPosed && Model.CanReach(ReadInput(Face, PlaceCm));
 }
 
 const FMurimResidentFace& UMurimResidentAnimInstance::GetFace() const
@@ -59,16 +93,17 @@ const FMurimResidentGazePose& UMurimResidentAnimInstance::GetGaze() const
 }
 
 /** The target from the point between the eyes as the stance holds it, in body space. */
-FMurimResidentGazeInput UMurimResidentAnimInstance::ReadInput(const FMurimResidentFace& Face) const
+FMurimResidentGazeInput UMurimResidentAnimInstance::ReadInput(const FMurimResidentFace& Face,
+                                                              const TOptional<FVector>& PlaceCm) const
 {
 	FMurimResidentGazeInput Input;
 	Input.StanceYawDeg = Face.StanceYawDeg;
 	Input.StancePitchDeg = Face.StancePitchDeg;
 	const USkeletalMeshComponent* Component = GetSkelMeshComponent();
-	if (Component && Target.IsSet() && Face.bPosed)
+	if (Component && PlaceCm.IsSet() && Face.bPosed)
 	{
 		const FVector Way =
-		    Component->GetComponentTransform().InverseTransformPosition(Target.GetValue()) - Face.StanceMiddleCm;
+		    Component->GetComponentTransform().InverseTransformPosition(PlaceCm.GetValue()) - Face.StanceMiddleCm;
 		const FRotator Aim = FVector(Way.Y, -Way.X, Way.Z).Rotation(); // The mesh faces +Y
 		Input.bHasTarget = true;
 		Input.TargetYawDeg = Aim.Yaw;
@@ -87,7 +122,9 @@ void UMurimResidentAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
 	{
 		Proxy.StanceSec = FMath::Fmod(Proxy.StanceSec + DeltaSeconds, Length);
 	}
-	FMurimResidentGazeInput Input = ReadInput(Proxy.GetFace());
+	const AMurimHeroCharacter* Seen = Hero.Get();
+	FMurimResidentGazeInput Input = ReadInput(
+	    Proxy.GetFace(), Seen ? TOptional<FVector>(UMurimResidentSubsystem::HeroEyesCm(*Seen)) : Target);
 #if !UE_BUILD_SHIPPING
 	const MurimResidentDev::FFace Held = MurimResidentDev::GetFace();
 	if (Held.bHold)
