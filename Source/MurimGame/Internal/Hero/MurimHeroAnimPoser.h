@@ -114,15 +114,16 @@ private:
 	FQuat FallTurn(int32 Bone, double FacingDeg) const;
 	/** This share of the trunk's lean, as a turn in component space. */
 	static FQuat LeanTurn(const FMurimHeroLeanNow& Lean, const FQuat& Face, double Share);
-	/** What the arm on this side does beyond its clip, as a turn in component space about the shoulder. */
-	FQuat ArmTurn(const FMurimHeroLeanNow& Lean, int32 Side) const;
+	void BalanceArm(const FMurimHeroPoseInput& Input, int32 Side);
+	void FollowThrough(const FMurimHeroPoseInput& Input, int32 Side, double BehindDeg);
 	void EaseLead(const FMurimHeroPoseInput& Input);
 	void LevelHead(FTransform& Head, double YawDeg) const;
 	void PlaceFeet(const FMurimHeroPoseInput& Input);
 	void SeparateSwing(const FMurimHeroPoseInput& Input, const FVector (&Normals)[2],
 	                   FMurimHeroPrint (&InOutWanted)[2]);
-	void ClearSandals(const FMurimHeroPoseInput& Input, const FVector (&Normals)[2],
-	                  FMurimHeroPrint (&InOutWanted)[2]);
+	void SandalRoom(const FMurimHeroPoseInput& Input, const FVector (&Normals)[2], const FMurimHeroPrint (&Print)[2],
+	                FVector (&OutBy)[2]) const;
+	void ClearSandals(const FMurimHeroPoseInput& Input, const FVector (&Normals)[2], FMurimHeroPrint (&InOutWanted)[2]);
 	void LimitHipsForSupport(const FMurimHeroPoseInput& Input, const FMurimHeroPrint (&Wanted)[2],
 	                         const FVector (&Normals)[2]);
 	void MarkFeetDirty();
@@ -163,6 +164,8 @@ private:
 	void LookAhead(const FMurimHeroClipSet& Clips, const FMurimHeroPoseInput& Input);
 	void EaseReach(int32 Side, const FVector& Hip, const FVector& Normal, double Share,
 	               FMurimHeroPrint& InOutPrint) const;
+	void RecoverHeel(const FMurimHeroPoseInput& Input, int32 Side, const FVector& Normal,
+	                 FMurimHeroPrint& InOutPrint) const;
 	void LevelToes(const FMurimHeroPoseInput& Input, int32 Side, double HeightCm, const FVector& Normal);
 	/** Leans the heel for where the leg will be in a moment, because it takes time to come up without a snap. */
 	double HeelPitchDeg(const FMurimHeroPoseInput& Input, int32 Side, const FMurimHeroPrint& Print,
@@ -221,6 +224,9 @@ private:
 	double ClipReachCm[2] = {0.0, 0.0}; // From hip to ankle
 	double OwnReachCm[2] = {0.0, 0.0};  // From hip to ankle in the clip. Zero where the clip does not know the ground
 	double Softness[2] = {0.0, 0.0};    // How much a swinging leg is kept off full stretch
+	double TurnRecovery = 0.0;          // The steering request can start or end halfway through a swing
+	double RunSwing = 0.0;              // Fade the running arm arc through a change of gait or a pivot
+	double PalmTrail[2] = {};           // Degrees of follow-through, filtered across clip keys
 	double HangCm[2] = {0.0, 0.0};      // How far it is up over the ground for toes that point down
 	double LastReachSq[2] = {};         // Squared distance from hip to ankle on the last solved frame
 	double FlatDeg[2] = {};             // Turns a sole down that has to stand while its clip still has it in the air

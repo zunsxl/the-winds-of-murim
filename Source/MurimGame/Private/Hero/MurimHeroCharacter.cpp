@@ -5,9 +5,11 @@
 #include "Core/MurimCollisionChannels.h"
 #include "Core/MurimConfigFileLoader.h"
 #include "Core/MurimConstants.h"
+#include "Core/MurimGameMode.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
+#include "HAL/IConsoleManager.h"
 #include "Hero/MurimHeroAnimInstance.h"
 #include "Hero/MurimHeroCameraComponent.h"
 #include "Hero/MurimHeroMovementComponent.h"
@@ -19,6 +21,22 @@
 
 namespace
 {
+#if !UE_BUILD_SHIPPING
+const FAutoConsoleCommandWithWorldAndArgs
+    HeroHealthCommand(TEXT("Murim.Hero.Health"), TEXT("Set the active hero's HP (0 to 100) for HUD inspection."),
+                      FConsoleCommandWithWorldAndArgsDelegate::CreateLambda(
+                          [](const TArray<FString>& Args, UWorld* World)
+                          {
+	                          AMurimGameMode* Mode = World ? World->GetAuthGameMode<AMurimGameMode>() : nullptr;
+	                          float Value = 0.0f;
+	                          if (Mode && Mode->IsHeroActive() && Args.Num() == 1 && Args[0].IsNumeric() &&
+	                              LexTryParseString(Value, *Args[0]))
+	                          {
+		                          Mode->GetHero()->SetHealth(Value);
+	                          }
+                          }),
+                      ECVF_Cheat);
+#endif
 const TCHAR* const HeroMeshPackage = TEXT("/Game/Characters/HuaYan/SK_HuaYan");
 
 constexpr double SafeCheckEverySec = 0.25;
@@ -78,6 +96,27 @@ AMurimHeroCharacter::AMurimHeroCharacter(const FObjectInitializer& ObjectInitial
 	// The parked inspection camera is an unseen ball in the street. It must not stop the hero.
 	GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_MurimGhostCamera, ECR_Ignore);
 	GetMesh()->SetCollisionEnabled(ECollisionEnabled::NoCollision); // The capsule is the only body the world meets
+}
+
+void AMurimHeroCharacter::SetHealth(float Value)
+{
+	if (FMath::IsFinite(Value))
+	{
+		Health = FMath::Clamp(Value, 0.0f, MaxHealth);
+	}
+}
+
+float AMurimHeroCharacter::TakeDamage(float DamageAmount, const FDamageEvent& DamageEvent, AController* EventInstigator,
+                                      AActor* DamageCauser)
+{
+	if (!CanBeDamaged() || !FMath::IsFinite(DamageAmount) || DamageAmount <= 0.0f || Health <= 0.0f)
+	{
+		return 0.0f;
+	}
+	const float Applied =
+	    Super::TakeDamage(FMath::Min(DamageAmount, Health), DamageEvent, EventInstigator, DamageCauser);
+	SetHealth(Health - Applied);
+	return Applied;
 }
 
 void AMurimHeroCharacter::BeginPlay()

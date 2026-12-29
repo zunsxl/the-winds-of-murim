@@ -1,0 +1,390 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Winds of Murim · Ten cultivation HUDs</title>
+<style>
+@font-face{font-family:MurimBody;src:url('../../../ArtSource/Concepts_2D/UI/Fonts/MurimBody.ttf')}
+@font-face{font-family:MurimDisplay;src:url('../../../ArtSource/Concepts_2D/UI/Fonts/MurimDisplay.ttf')}
+:root{color-scheme:light dark}
+*{box-sizing:border-box}
+body{margin:0;color:var(--foreground,#302e2a);font:16px/1.4 MurimBody,sans-serif}
+main{max-width:1600px;margin:auto;--line:var(--border,#a3998860);--quiet:var(--muted-foreground,#696257)}
+button{font:inherit;cursor:pointer;border:1px solid var(--line);color:inherit;background:transparent;border-radius:6px}
+button:hover{background:#a8906622}
+button[aria-pressed=true]{color:#fff8e7;background:#344c46;border-color:#344c46}
+button:focus-visible{outline:3px solid #cd783f;outline-offset:2px}
+#choices{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:4px 0 10px}
+#choices button{position:relative;padding:3px 0 6px;overflow:hidden;color:#ece4d4;border:2px solid transparent;background:radial-gradient(ellipse at 50% 25%,#454640,#201f1c);font-size:clamp(14px,2.1vw,17px)}
+#choices button[aria-pressed=true]{border-color:#e6bc76;color:#ffe2a5;background:radial-gradient(ellipse at 50% 25%,#45554c,#182925)}
+#choices button:hover{border-color:#e9dab9}
+#choices svg{display:block;width:92%;height:clamp(48px,7vw,82px);margin:2px auto}
+#choices span{font:12px var(--font-mono,monospace);margin-right:6px;color:#e4bb7e}
+#scene{display:block;width:100%;height:auto;aspect-ratio:16/9;position:relative;overflow:hidden;border-radius:5px;background:#34342f}
+#scene img,#scene>svg{position:absolute;inset:0;width:100%;height:100%}
+#scene img{object-fit:cover}
+#scene.detail img{width:250%;height:250%;left:var(--x);top:var(--y)}
+#hud,#choices svg{font-family:MurimBody,sans-serif;fill:#fff6df;font-variant-numeric:tabular-nums}
+.shadow{filter:drop-shadow(0 1px 1.4px #000d) drop-shadow(0 2px 5px #0009)}
+#choices svg{pointer-events:none}
+button:disabled{cursor:default;opacity:.5}
+.display{font-family:MurimDisplay,serif}
+#tools,#states{display:flex;flex-wrap:wrap;align-items:center;gap:5px}
+#tools{margin-top:10px;justify-content:space-between}
+#tools button{font-size:15px;padding:5px 9px}
+#detail{display:flex;align-items:center;gap:6px}
+article{display:grid;grid-template-columns:1fr minmax(195px,32%);gap:20px;border-top:1px solid var(--line);margin-top:12px;padding:14px 0}
+h2,p{margin:0}
+h2{font:clamp(20px,3vw,26px)/1.25 MurimDisplay,serif;margin-bottom:6px}
+aside{border-left:1px solid var(--line);padding-left:17px}
+#legend div,#hpControl:not([hidden]){display:flex;align-items:center;gap:8px;line-height:1.6}
+#hp{accent-color:#b88e50;min-width:0;flex:1}
+#hpValue{font-weight:bold;font-variant-numeric:tabular-nums}
+aside b{margin-left:auto;font-variant-numeric:tabular-nums}
+aside svg{width:20px;height:20px}
+footer{border-top:1px solid var(--line);padding:9px 0;color:var(--quiet);font-size:14px}
+@media(prefers-color-scheme:dark){body{color:var(--foreground,#ece8e0);color-scheme:dark}main{--quiet:var(--muted-foreground,#b6b0a7)}}
+@media(max-width:600px){
+  #choices{gap:3px}#choices button{font-size:12px;line-height:1.1;padding:2px 0 5px}#choices span{display:block;margin:0 0 3px}
+  #choices svg{height:35px}#tools button{padding:5px 7px;font-size:14px}
+  #states{display:grid;grid-template-columns:repeat(3,1fr);flex:1}#tools{flex-wrap:nowrap;align-items:stretch}
+  #tools button{padding:5px 2px}#detail{flex-direction:column;justify-content:center;min-width:58px}
+  article{display:block}aside{margin-top:10px;padding:0;border:0}aside div{max-width:240px}
+}
+</style>
+</head>
+<body>
+<main>
+<div id="choices" role="group" aria-label="HUD design"></div>
+<div id="scene">
+  <img src="../../atlas/cities/shuangjin/images/shuangjin-rain.png" alt="Shuangjin concept painting of a traveller approaching a practice yard in the rain">
+  <svg id="hud" viewBox="0 0 1600 900" role="img" aria-label="Exploration HUD">
+    <defs>
+      <linearGradient id="wash">
+        <stop stop-color="#1e1c1a" stop-opacity="0"/><stop offset=".16" stop-color="#1e1c1a" stop-opacity=".9"/>
+        <stop offset=".84" stop-color="#1e1c1a" stop-opacity=".9"/><stop offset="1" stop-color="#1e1c1a" stop-opacity="0"/>
+      </linearGradient>
+      <linearGradient id="bronze" x2=".3" y2="1">
+        <stop stop-color="#886547"/><stop offset=".22" stop-color="#fff4c4"/><stop offset=".48" stop-color="#ac8954"/>
+        <stop offset=".65" stop-color="#6d4928"/><stop offset=".86" stop-color="#ebc788"/><stop offset="1" stop-color="#91643a"/>
+      </linearGradient>
+      <linearGradient id="ivory" x2="0" y2="1">
+        <stop stop-color="#c2a375"/><stop offset=".2" stop-color="#fffef2"/>
+        <stop offset=".74" stop-color="#fff1ca"/><stop offset="1" stop-color="#cfac73"/>
+      </linearGradient>
+      <radialGradient id="lacquer">
+        <stop stop-color="#444139"/><stop offset=".7" stop-color="#1e1c1a"/><stop offset="1" stop-color="#090c0d"/>
+      </radialGradient>
+      <pattern id="silk" width="7" height="9" patternUnits="userSpaceOnUse">
+        <path d="M0 0l7 9m-7 0 7-9" stroke="#160e08" opacity=".22" stroke-width=".8"/>
+      </pattern>
+      <path id="brush" d="M0 4l29-3-11 2L77 1l78 1 71-2 25 2-7 2 16 1-18 2 12 1-41 2 7 1-113-1-58 2-35-2 9-2L0 7Z"/>
+      <path id="vessel" d="M-15-35Q-42-2-15 33H15Q42-2 15-35Z"/>
+      <clipPath id="glass"><use href="#vessel"/></clipPath>
+      <g id="inlays"></g>
+    </defs>
+    <g id="meters" class="shadow"></g>
+  </svg>
+</div>
+<div id="tools">
+  <div id="states" role="group" aria-label="Example cultivation state"></div>
+  <button id="detail" type="button" aria-pressed="false">
+    <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="m12 12 6 6M5 8h6M8 5v6"/></svg>
+    <span>Detail</span>
+  </button>
+</div>
+<article aria-live="polite" aria-atomic="true">
+  <div><h2 id="name"></h2><p id="note"></p></div>
+  <aside aria-label="Example player stats">
+    <label id="hpControl">HP <input id="hp" type="range" min="0" max="100" value="75"> <output id="hpValue" for="hp"></output></label>
+    <div id="legend"></div>
+  </aside>
+</article>
+<footer>PR #129 implements Lotus Guard. The other nine designs are studies. Controls and numbers below the scene are for comparison.</footer>
+</main>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const gold = '#e5c58e';
+const ink = '#1e1c1a';
+const paths = [
+  {name:'Body', reserve:'Blood Essence', color:'#fff4d5', icon:'M0-17C-3-9-12-3-12 4A12 12 0 0 0 12 4C12-3 3-9 0-17ZM-6 4Q-6 10 0 10'},
+  {name:'Essence', reserve:'Essence', color:'#edbc68', icon:'M-16 0Q0-8 0-17Q0-8 16 0Q0 7 0 17Q0 7-16 0ZM-12-9Q0-2 12-9M-12 9Q0 2 12 9'},
+  {name:'Soul', reserve:'Soul Essence', color:'#86d6c6', icon:'M-17 0Q0-21 17 0Q0 21-17 0ZM-5 0a5 5 0 1 0 10 0a5 5 0 1 0-10 0M0-15v-2M0 15v2'}
+];
+// Independent snapshots, with Early 2 Essence and a Peak 1 Body trial.
+// null means no reserve exists. No training, spending or trial logic runs here.
+const states = [
+  {label:'Start', values:[null,null,null], note:'Hua Yan begins without a method. No reserve is shown until she enters a realm.'},
+  {label:'One path', values:[null,124,null], note:'Only Essence has reached a realm. The other two paths stay hidden.'},
+  {label:'Active', values:[76,124,42]},
+  {label:'Fatigue', values:[18,124,42], alert:'Fatigued', path:0},
+  {label:'Trial ready', values:[76,124,42], alert:'Body trial ready', path:0},
+  {label:'Travel', values:[76,124,42], note:'After a quiet stretch the gauges fade away. An expense, a warning or a trial brings the relevant information back.'}
+];
+const capacities = [100,200,100];
+// Each design draws around its own local origin. The review thumbnails use the same artwork.
+const faces = [
+  {name:'Lotus Guard', draw:lotus, x:155, y:790, w:292, h:128,
+   note:'Each ivory petal represents one eighth of your health. The outer ring tracks smaller changes. Drag HP to see the lotus dim while the three reserves stay steady.'},
+  {name:'Crane wing', draw:wing, x:1407, y:774, w:306, h:155,
+   note:'Three swept feathers fan out from one pin. The highest feather tracks Body. This keeps the ground beside the traveller clear.'},
+  {name:'Jade links', draw:links, x:161, y:799, w:276, h:120,
+   note:'Each link lights along its edge, starting at the top. The numbers inside show the percentage left on that path.'},
+  {name:'Moon gate', draw:moon, x:141, y:755, w:205, h:184,
+   note:'Three arcs cradle a carved moon. Read from the outside in for Body, Essence and Soul. This saves width but takes practice.'},
+  {name:'Bamboo', draw:bamboo, x:1472, y:751, w:169, h:199,
+   note:'The three ivory, amber and jade inlays fall vertically. Each hanging tag carries its path mark at the bottom.'},
+  {name:'Dry ink', draw:inkwork, x:155, y:787, w:280, h:154,
+   note:'Broad brush marks carry the current amounts in ink. The irregular tips make the numbers useful for close calls.'},
+  {name:'Lanterns', draw:lanterns, x:1434, y:775, w:246, h:157,
+   note:'Light rises inside each lantern as its reserve fills. The silhouettes echo the lanterns outside the practice yard.'},
+  {name:'Jian', draw:sword, x:800, y:808, w:506, h:105,
+   note:'Three independent channels run along a single sword. Read left to right for Body, Essence and Soul. The hilt stays dark.'},
+  {name:'Red seal', draw:ledger, x:1404, y:770, w:310, h:159,
+   note:'Three stamped entries give exact amounts and capacities. This is the clearest choice when a technique costs a specific amount.'},
+  {name:'Still water', draw:ripple, x:162, y:793, w:320, h:117,
+   note:'Only the last path used appears. Here, Essence has just fallen to 124. An urgent warning takes priority, then the corner clears.'}
+];
+let choice = 0, state = 2, zoom = false;
+function group(x,y,content,scale=1) {
+  return `<g transform="translate(${x} ${y}) scale(${scale})">${content}</g>`;
+}
+function type(x,y,s,size=25,anchor='middle',color='#fff6df',style='') {
+  return `<text x="${x}" y="${y}" text-anchor="${anchor}" fill="${color}" font-size="${size}" ${style}>${s}</text>`;
+}
+function emblem(i,x=0,y=0,scale=1,color=paths[i].color) {
+  return group(x,y,`<path d="${paths[i].icon}" stroke="${color}" stroke-width="2.6" fill="none" stroke-linejoin="round" stroke-linecap="round"/>`,scale);
+}
+function circle(r,fill,stroke='none',width=1) {
+  return `<circle r="${r}" fill="${fill}" stroke="${stroke}" stroke-width="${width}"/>`;
+}
+function arc(r,portion,color,width,angle=-90) {
+  return `<circle r="${r}" fill="none" pathLength="100" stroke="${color}" stroke-width="${width}" transform="rotate(${angle})" stroke-dasharray="${100*portion} 100"/>`;
+}
+function wash(w,h) {
+  return `<path d="M0 5L${w*.26} 1 ${w*.88} 3 ${w} 0V${h-3}L${w*.61} ${h} 0 ${h-4}Z" fill="url(#wash)"/>`;
+}
+
+const metal = 'url(#bronze)', black = 'url(#lacquer)';
+const tones = [['#988876','#fff7dc'],['#8e5324','#ffd580'],['#326c65','#a2efda']];
+const lotusTones = [
+  ['#92151f','#ff786d','#ef292d'], // Blood Essence
+  ['#14469a','#63c0ff','#2284fa'], // Essence
+  ['#63209e','#ce93ff','#a343ef']  // Soul Essence
+];
+function gradients(prefix,palette) {
+  return palette.map(([dark,light,base],i)=>
+    `<linearGradient id="${prefix}${i}" x2="0" y2="1">
+      <stop stop-color="${dark}"/><stop offset=".24" stop-color="${light}"/><stop offset=".7" stop-color="${base ?? paths[i].color}"/>
+      <stop offset="1" stop-color="${dark}"/>
+    </linearGradient>`).join('');
+}
+$('inlays').innerHTML=gradients('fill',tones)+gradients('lotus',lotusTones);
+const enamel = i=>'url(#fill'+i+')';
+const share = (s,i)=>s.values[i]/capacities[i];
+function path(d,fill='none',stroke='none',width=1) {
+  return `<path d="${d}" fill="${fill}" stroke="${stroke}" stroke-width="${width}" stroke-linejoin="round"/>`;
+}
+function rotate(a,content) {return `<g transform="rotate(${a})">${content}</g>`}
+function jewel(x,y,r=4,fill=gold) {
+  return group(x,y,path('M0-1L1 0 0 1-1 0Z',fill),r);
+}
+function row(ids,space,draw) {
+  return ids.map((i,n)=>group((n-(ids.length-1)/2)*space,0,draw(i,n))).join('');
+}
+function tassel(x,y,scale=1) {
+  return group(x,y,path('M0 0V13',ink,gold,1.8)+
+    path('M0 8Q1 23-8 39L-3 37-1 41 2 34 3 39 8 37Q3 28 0 8','#973d2a','#632e21')+
+    path('M0 14L-2 34M0 17L4 34','none','#ed9163')+jewel(0,10,5,metal),scale);
+}
+function bloom(r) {
+  const petal='M0-7Q-12-18 0-40Q12-18 0-7Z';
+  return group(0,0,Array.from({length:8},(_,n)=>rotate(n*45,
+    path(petal,black,metal,1.7)+path('M0-30L3-18 0-10-3-18Z',metal))).join('')+
+    circle(12,black,gold,1.5)+circle(7,'#ac3923',metal,2)+jewel(0,0,4),r/40);
+}
+function healthLotus(hp) {
+  const petal='M0-8Q-14-20 0-36Q14-20 0-8Z';
+  const petals=Array.from({length:8},(_,n)=>{
+    const light=Math.max(0,Math.min(1,hp*8/100-n));
+    return rotate(22.5+n*45,
+      path(petal,'#282620',metal,1.6)+
+      `<g opacity="${light}">${path(petal,'url(#ivory)',metal,1.6)}</g>`+
+      path('M0-29L2-19 0-12-2-19Z','#765237'));
+  }).join('');
+  return circle(45,black,metal,1.8)+circle(41,'none','#4b443a',4)+
+    arc(41,hp/100,'#fff6d8',4,-90)+petals+
+    circle(12,'#201d1a',metal,1.8)+
+    path('M0 7C-3 4-10 0-7-5Q-4-9 0-4Q4-9 7-5C10 0 3 4 0 7Z','url(#ivory)')+
+    tassel(0,44,.45);
+}
+function lotus(ids,s,hp=75) {
+  const shafts=ids.map((i,n)=>{
+    const v=153*share(s,i);
+    return group(-35,(n-(ids.length-1)/2)*23,
+      path('M-42-10H174L163 10H-42Z','#111413',metal,1.2)+
+      path('M7-6H160L153 6H0Z','#3b3830')+
+      path(`M7-6h${v}l-7 12H0Z`,`url(#lotus${i})`)+
+      path(`M7-6h${v}l-7 12H0Z`,'url(#silk)')+
+      path(`M${v+8}-6l-7 12`,'none','#fffae4',1.8)+
+      emblem(i,-10,0,.46,lotusTones[i][1]));
+  }).join('');
+  return shafts+group(-102,0,healthLotus(hp));
+}
+function wing(ids,s) {
+  return group(122,31,ids.map((i,n)=>{
+    const length=231-12*n, v=(length-49)*share(s,i);
+    const feather=w=>`M0 0Q-${w*.46}-25 -${w}-10L-${w+15} 0Q-${w*.53} 8 0 0Z`;
+    return rotate(21-n*11,path(feather(length),black,metal,1.6)+
+      group(-length+20,-5,
+        path(`M0-5Q${v*.5}-12 ${v}-4L${v+6} 3Q${v*.5} 7 0 5Z`,enamel(i))+
+        path(`M0-5Q${v*.5}-12 ${v}-4L${v+6} 3Q${v*.5} 7 0 5Z`,'url(#silk)'))+
+      path(`M-20 0Q-110-10-${length+12} 1`,'none','#1e1c1a',2)+
+      group(-length+4,-5,circle(14,ink,metal,1.5)+emblem(i,0,0,.57)));
+  }).join('')+bloom(29)+tassel(0,25,.67));
+}
+function links(ids,s) {
+  return path(`M${-(ids.length-1)*45} 0H${(ids.length-1)*45}`,'none',metal,5)+
+    row(ids,87,i=>path('M0-47L46 0 0 47-46 0Z',black,metal,2)+
+      `<path d="M0-39L39 0 0 39-39 0Z" stroke="${paths[i].color}" stroke-width="5" fill="none" pathLength="100" stroke-dasharray="${share(s,i)*100} 100"/>`+
+      emblem(i,0,-13,.55)+type(0,15,Math.round(share(s,i)*100),23)+jewel(0,-45,4)+tassel(0,44,.43));
+}
+function moon(ids,s) {
+  return ids.map((i,n)=>{
+    const r=83-n*17;
+    return arc(r,.75,ink,16,135)+arc(r,.75,'#494236',10,135)+
+      arc(r,.75*share(s,i),paths[i].color,8,135)+
+      group(-r*.707,r*.707,circle(8,ink,metal)+emblem(i,0,0,.38))+
+      jewel(r*.707,r*.707,5,metal);
+  }).join('')+circle(38,black,metal,2)+
+    path('M15-29A32 32 0 1 0 29 12A28 28 0 0 1 15-29Z',metal)+
+    path('M-26 15L-7-9 0 2 9-5 29 18 2 13Z','#839388',gold)+
+    path('M-29 17Q-7 9 5 17T31 14M-12 23H18','none',gold,1.4)+
+    jewel(14,-16,5)+tassel(0,38,1.2);
+}
+function bamboo(ids,s) {
+  return row(ids,51,(i,n)=>{
+    const level=93*share(s,i);
+    return group(0,n%2?6:-5,
+      path('M-20-75L0-90 20-75V59L0 74-20 59Z',black,metal,2)+
+      path('M-14-69H14V33H-14Z','#474139',metal)+
+      path(`M-10 30v-${level}h20V30Z`,enamel(i))+
+      path('M-4-64V30M7-64V30','none','#251600',.7)+
+      path('M-18 8H18M-18-39H18','none',metal,2)+
+      emblem(i,0,51,.79)+jewel(0,-78,4)+tassel(0,72,.55));
+  });
+}
+function inkwork(ids,s) {
+  return group(0,0,ids.map((i,n)=>{
+    const v=share(s,i);
+    return group(0,(n-(ids.length-1)/2)*42,
+      path('M-150-9L-130-17 58-17 14-14 125-16 103-11 153-7 136-2 144 5 106 12 112 14-121 18-154 8-138 4Z','#181816')+
+      path('M-111-3L77-6 92 1 69 6-113 6Z','#45443d')+
+      `<use href="#brush" fill="${paths[i].color}" transform="translate(-111 -9) scale(${.745*v} 1.4)"/>`+
+      path(`M-107 10l${169*v} -2M-86-11l${131*v} -1`,'none',paths[i].color)+
+      emblem(i,-130,0,.8)+type(112,8,s.values[i],24,'middle','#fff6df','class="display"'));
+  }).join(''),.85);
+}
+function lanterns(ids,s) {
+  return row(ids,79,(i,n)=>{
+    const y=33-68*share(s,i);
+    return group(0,n%2?7:-5,
+      path('M-15-38Q-9-76 0-57Q9-76 15-38M0-57V-35','none',metal,2)+
+      '<use href="#vessel" fill="url(#lacquer)" stroke="url(#bronze)" stroke-width="2"/>'+
+      `<g clip-path="url(#glass)">${path(`M-31 ${y}q16-5 31 0t31 0v74h-62Z`,enamel(i),'#fff5d2',1.4)}</g>`+
+      path('M-12-35Q-27-3-12 33M12-35Q27-3 12 33','none','#493526',2)+
+      path('M-19-40H19V-34H-19ZM-19 32H19V39H-19Z',metal)+
+      circle(15,ink,metal)+emblem(i,0,0,.64)+tassel(0,38,.7));
+  });
+}
+function sword(ids,s) {
+  const width=364/ids.length;
+  return path('M-223-7H-150V7H-223Z','#482e24',gold)+
+    Array.from({length:9},(_,j)=>path(`M${-220+8*j}-7l6 14`,'none',metal,3)).join('')+
+    path('M-154-14H214L247 0 214 14H-154Z','#1b1b19',metal,2)+
+    path('M-154 10H214L247 0 214 15H-154Z',metal)+
+    ids.map((i,n)=>group(-149+width*n,0,
+      path(`M0-8h${width-6}V8H0Z`,'#413d38')+
+      path(`M0-8h${(width-6)*share(s,i)}V8H0Z`,enamel(i))+
+      path(`M0 1h${width-6}`,'none',ink)+
+      group(width/2-3,29,circle(14,ink,metal)+emblem(i,0,0,.59)))).join('')+
+    group(-156,0,path('M0-44L12-20 8 0 12 20 0 44-12 19-9 0-12-19Z',black,metal,2)+bloom(24))+
+    group(-228,0,circle(11,black,metal,4)+tassel(0,11,.87));
+}
+function ledger(ids,s) {
+  return ids.map((i,n)=>group(0,(n-(ids.length-1)/2)*48,
+    group(-155,-23,wash(310,49))+
+    rotate(-2,group(-116,-3,
+      path('M-15-15L15-16 16 15-16 16Z','#943528','#ffc597')+emblem(i,0,0,.65,'#fff2ce')))+
+    type(-90,8,paths[i].name,24,'start','#fff6df','class="display"')+
+    type(73,8,s.values[i],26,'end',paths[i].color)+type(80,8,'/ '+capacities[i],21,'start',gold)+
+    path('M-91 16H116','none',metal))).join('');
+}
+function ripple(ids,s) {
+  const i=s.path ?? 1;
+  return group(-91,0,circle(38,black,metal,1.5)+
+      arc(31,share(s,i),paths[i].color,4)+emblem(i,0,0,1.08)+
+      path('M-40 20Q-48 32-33 38T49 33M-28 44Q10 51 48 42','none',gold,1.5))+
+    type(-38,-3,paths[i].reserve,24,'start','#fff4de','class="display"')+
+    path('M-44 9H110L125 7','none',metal,2)+type(-42,38,s.values[i]+' / '+capacities[i],24,'start');
+}
+function notice(s) {
+  if(!s.alert) return '';
+  const low=s.label==='Fatigue';
+  return group(-150,-24,wash(300,49))+
+    group(-104,0,path('M0-16L16 0 0 16-16 0Z','#a13924',gold)+type(0,8,low?'!':'↑',23))+
+    type(12,8,low?'Body fatigued':s.alert,24);
+}
+function trained(s) {return paths.map((_,i)=>i).filter(i=>s.values[i]!==null)}
+function buttons(id,items,label,action) {
+  items.forEach((item,n)=>{
+    const b=document.createElement('button');
+    b.type='button';
+    b.innerHTML=label(item,n);
+    b.onclick=()=>{action(n); render()};
+    $(id).append(b);
+  });
+}
+
+buttons('choices',faces,(f,n)=>
+  `<svg viewBox="${-f.w/2} ${-f.h/2} ${f.w} ${f.h}" aria-hidden="true">${f.draw(trained(states[2]),states[2])}</svg><span>${String(n+1).padStart(2,'0')}</span>${f.name}`,
+  n=>choice=n);
+buttons('states',states,s=>s.label,n=>state=n);
+$('detail').onclick=()=>{zoom=!zoom;render()};
+$('hp').oninput=render;
+function render() {
+  const f=faces[choice], s=states[state], ids=trained(s);
+  const hasHP=f.draw===lotus;
+  const hp=$('hp').valueAsNumber;
+  const visible=hasHP || (s.label!=='Travel' && ids.length>0);
+  $('hpControl').hidden=!hasHP;
+  $('hpValue').value=hp+' / 100';
+  const alertX=Math.min(1434,Math.max(147,f.x));
+  $('meters').innerHTML=visible ? group(f.x,f.y,f.draw(ids,s,hp))+
+    group(alertX,f.y-f.h/2-33,notice(s),f.x < 400 ? .86 : 1) : '';
+  const x=Math.max(0,Math.min(960,f.x-320)), y=540;
+  const detail=visible && zoom;
+  $('detail').disabled=!visible;
+  $('scene').classList.toggle('detail',detail);
+  $('scene').style.setProperty('--x',-100*x/640+'%');
+  $('scene').style.setProperty('--y',-100*y/360+'%');
+  $('hud').setAttribute('viewBox',detail?`${x} ${y} 640 360`:'0 0 1600 900');
+  $('hud').setAttribute('aria-label',f.name+' · '+s.label+(hasHP && visible?' · '+hp+' HP':'')+(s.alert?' · '+s.alert:''));
+  $('name').textContent=f.name;
+  $('note').textContent=hasHP && s.label==='Travel'
+    ? 'The lotus and trained reserves stay visible while you move or stand still, even at full health. Use F10 in the game to hide or restore the HUD.'
+    : s.note || f.note;
+  $('legend').innerHTML=paths.map((p,i)=>
+    `<div><svg aria-hidden="true" viewBox="-20 -20 40 40">${emblem(i,0,0,1,'currentColor')}</svg>${p.reserve}<b>${ids.includes(i)?s.values[i]+' / '+capacities[i]:'Untrained'}</b></div>`).join('');
+  for (const [id,selected] of [['choices',choice],['states',state]]) {
+    [...$(id).children].forEach((b,i)=>b.setAttribute('aria-pressed',i===selected));
+  }
+  $('detail').setAttribute('aria-pressed',detail);
+  $('detail').querySelector('span').textContent=detail?'Full view':'Detail';
+}
+render();
+</script>
+</body>
+</html>

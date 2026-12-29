@@ -4,6 +4,7 @@
 #include "Camera/MurimPlayerController.h"
 #include "Core/MurimConstants.h"
 #include "Core/MurimTimeWeatherSubsystem.h"
+#include "Cultivation/MurimCultivationSubsystem.h"
 #include "Engine/AssetManager.h"
 #include "Engine/Engine.h"
 #include "Engine/GameInstance.h"
@@ -637,6 +638,10 @@ void AMurimGameMode::StartNewSession()
 		{
 			TimeWeather->StartNewSession(ResolveForcedSeedOverride(GetGameInstance()));
 		}
+		if (UMurimCultivationSubsystem* Cultivation = World->GetSubsystem<UMurimCultivationSubsystem>())
+		{
+			Cultivation->StartNewSession();
+		}
 		if (UMurimDoorRegistrySubsystem* DoorRegistry = World->GetSubsystem<UMurimDoorRegistrySubsystem>())
 		{
 			DoorRegistry->ResetAllDoorsToClosed();
@@ -654,6 +659,10 @@ void AMurimGameMode::StartNewSession()
 		GhostCamera->ResetCameraMotion();
 	}
 	bHeroPlaced = false; // A new session never finds her where the last one ended
+	if (AMurimHeroCharacter* Hero = CachedHero.Get())
+	{
+		Hero->SetHealth(AMurimHeroCharacter::MaxHealth);
+	}
 	PlayMode = ChoosePlayMode();
 	if (PlayMode == EMurimPlayMode::Hero && EnsureHero())
 	{

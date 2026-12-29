@@ -15,7 +15,9 @@ It had its own two rounds. The second rejected how she met walls. That has been 
 has seen the repair and the owner has not judged it yet.
 The [reference match](reference-match.md) of the same evening is the first pass that watched and measured the lead reference. It gives
 her long, low arms, streaming hair, quicker corners and open arms in a jump, and repairs the open code findings.
-The [hand-off](handoff.md) lists what was left after that pass. The [stride and turn follow-up](stride-and-cuts.md) covers the faster jog, the hip repair and changes to repeated cuts; it completed a two-round working editor-mode PROC-004 reading (Round 2: Designer Pass, Independent Art Reviewer Pass on 80 revised offscreen stills and 40 controls at Epic 2560 × 1440 and Low 1920 × 1080; real-time playback, live HUD, a packaged build and owner acceptance remain open) and leaves `HeroLegs.SlidesAlongWalls` open in [technical debt](../../tech-debt.md#unresolved-blockers).
+The [hand-off](handoff.md) lists what was left after that pass. The [stride and turn follow-up](stride-and-cuts.md) covers the faster jog, the hip repair and changes to repeated cuts. Both readers passed the second round of 80 revised offscreen stills and 40 controls on Epic and Low. The final wall check failed in that revision.
+
+The [sharp turns and arm swing review](turn-recovery.md) follows the opening sprint turn across the bridge, the recovery of the trailing leg and the timing of the hands. It records the new `HeroLegs.SlidesAlongWalls` result and the remaining blocked turns. Real-time playback, live HUD, a packaged build and owner acceptance remain open.
 
 ## What became of the notes
 

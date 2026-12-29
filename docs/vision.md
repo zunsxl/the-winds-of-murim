@@ -36,7 +36,11 @@ Every standing building has a furnished interior with working access and no load
 
 Begin on foot. Learn *qinggong* to vault, wall-run and cross roofs. Swim, ride horses and steer sampans and riverboats. Spirit mounts and sword flight eventually open higher routes.
 
-Discover manuals, meditate in seclusion and face tribulations across 7–9 realms. Each has Early, Mid, Late and Peak stages. Realm names and tuning remain open.
+Discover manuals, meditate in seclusion and face tribulations across three independent paths—**Body**, **Essence** and **Soul**—each with nine realms of Early, Mid, Late and Peak stages. Tuning remains open.
+
+- **Body:** Body Tempering, Tendon Transformation, Bone Forging, Marrow Cleansing, Blood Refinement, Golden Body, Divine Physique, Indestructible Body, Immortal Body.
+- **Essence:** Essence Gathering, Foundation Establishment, Core Formation, Nascent Spirit, Spirit Transformation, Void Refinement, Dao Integration, Heavenly Ascension, True Immortal.
+- **Soul:** Consciousness Awakening, Spiritual Perception, Sea of Consciousness, Soul Palace, Soul Domain, Spiritual World, Divine Consciousness, Boundless Consciousness, Immortal Consciousness.
 
 ### 3. Martial combat
 
