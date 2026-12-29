@@ -37,7 +37,7 @@ In Yunchuan, most cultivators can sustain one path. Some divide their efforts be
 
 **For equal progress from the same starting point, two paths require twice the training work and twice the resources. Three require three times each.** Count the separate exercises, preparations and breakthroughs once per path. A shared insight saves rediscovery, but each path still needs its own practice and proof. Adding a path leaves the cost of an individual stage unchanged. For uneven ranks, add only the work and resources for the stages actually pursued.
 
-For example, suppose the next stage takes ten sessions and six measures of materials of equivalent scarcity per path. A specialist needs 10 sessions and 6 measures, a dual cultivator 20 and 12, and a triple cultivator 30 and 18. The materials differ by path. A single harvest might fund one disciple’s complete preparation or leave three preparations unfinished. Show those alternatives before the player commits supplies. A rival who splits their effort may acquire more options while a specialist reaches the next realm first.
+For example, suppose the next stage takes ten sessions and six measures of materials of equivalent scarcity per path. A specialist needs 10 sessions and 6 measures, a dual cultivator 20 and 12, and a triple cultivator 30 and 18. The materials differ by path. A single harvest might fund one disciple’s complete preparation or leave three preparations unfinished. Show those alternatives before the player commits supplies. Another cultivator who splits their effort may acquire more options while a specialist reaches the next realm first.
 
 Set ordinary income and replenishment around one active path. A second or third may require longer journeys, patronage or waiting for another harvest. A slower substitute still costs comparable effort and resources. A cultivator can leave a secondary path dormant and resume from the same stage. No upkeep tax, rank loss or extra failure roll applies for knowing another path.
 
@@ -315,7 +315,7 @@ Compare the **paths actually used** in a direct exchange. A gap of one major rea
 
 **NPC cultivators follow the same rules.** A ferryman studying Water can reach immortality ahead of the player. Account for independent time, resources, evidence, trials and injuries without scaling to the player. Competition for a harvest can arise between ordinary cultivators.
 
-**Scope boundary.** The [NPC proposal](npc-baseline.md) excludes dedicated rivals and disguises and limits resident knowledge to the hero. Here, concealing rank leaves identity visible. Simulating ordinary NPC cultivation and estimates of rank would require a P2-2 extension in the paired specs. Dedicated rivals, identity disguise and news about other NPCs remain outside this study and would require separate owner direction.
+**Scope boundary.** The [NPC proposal](npc-baseline.md) excludes dedicated rivals and limits resident knowledge to the hero. Disguises remain undecided. Here, concealing rank leaves identity visible. Simulating ordinary NPC cultivation and estimates of rank would require a P2-2 extension in the paired specs. Dedicated rivals, identity disguise and news about other NPCs remain outside this study and would require separate owner direction.
 
 ## Movement and presentation
 
