@@ -76,7 +76,7 @@ HAND = {("level", 1): (800, 40), ("lod780", 1): (780, 40), ("lod820", 1): (820, 
         ("figure", 3): (450, -25),   # the corner of the quay hides the blade of the adze
         ("figure", 15): (450, 55),   # at 40 degrees the stone rail hides the toes and the foot of the staff
         ("figure", 22): (450, -12),  # straight in front, a post of the shrine cuts the frame
-        ("lod1550", 4): (1550, 54), ("lod1650", 4): (1650, 54),       # clear the handle of the capstan
+        ("lod1550", 4): (1550, 86), ("lod1650", 4): (1650, 86),       # clear the handle of the capstan
         ("lod1550", 14): (1550, 55), ("lod1650", 14): (1650, 55),    # keep the stair rail below both soles
         ("lod1550", 16): (1550, -10), ("lod1650", 16): (1650, -10),  # between the maple and a rain barrel
         ("lod1550", 21): (1550, 2), ("lod1650", 21): (1650, 2),      # leave space between the eave and the shoes

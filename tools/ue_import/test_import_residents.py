@@ -168,10 +168,24 @@ class Slots(unittest.TestCase):
                     self.assertEqual((i, slot), (24, "Iron"))
         self.assertEqual({(i, k) for i, v in values.items() for k, s in v.items() if s.get("SkinCollar")},
                          {(i, self.rows[i]["key"]) for i in res.COLLAR})
+        folds = {(i, k) for i, v in values.items() for k, s in v.items() if s.get("SmileFoldLift")}
+        self.assertEqual(folds, {(17, "Orchard_Face")})
         self.assertGreater(values[24]["Iron"]["PlateRelief"], 0.)
         self.assertGreater(values[24]["Iron"]["PlateLace"], 0.)
         self.assertEqual(res.options(["surfaces", "--masters", "Contact"]).masters, ["Contact"])
         self.assertEqual(res.options(["surfaces", "--masters"]).masters, res.SURFACES)
+
+    def test_the_lapels_cuff_and_strands_are_local_to_the_measured_parts(self):
+        values = res.person_values()
+
+        def using(name):
+            return {(i, slot): cfg[name] for i, slots in values.items() for slot, cfg in slots.items() if name in cfg}
+
+        self.assertEqual(using("LapelCm"), {(7, "Hemp"): -.1, (7, "Linen"): .6})
+        self.assertEqual(using("CuffInsetCm"), {(24, "Leather"): .58})
+        self.assertEqual(using("LapelDamping"), {(21, "Florist"): 2.5})
+        self.assertEqual(using("TrimLip"), {(14, "Hair"): 1.})
+        self.assertEqual(using("FineLocks"), {(10, "Hair"): 1.})
 
     def test_the_forehead_and_lids_follow_the_same_head(self):
         eyes = {r["id"]: r["eyes"] for r in json.loads(res.EYES.read_text(encoding="utf8"))["residents"]}
@@ -368,6 +382,13 @@ class LabIsUnchanged(unittest.TestCase):
 
 
 class Stitches(unittest.TestCase):
+    def test_the_lab_keeps_the_original_plate_surface(self):
+        materials, _ = lab_recipe()
+        graph = mock.MagicMock()
+        self.assertIs(materials.plate_relief(graph, None), graph.node_wire.return_value)
+        materials.ue.LinearColor.assert_called_once_with(0., 0., 0., 0.)
+        graph.node_wire.assert_called_once_with("Constant4Vector", constant=materials.ue.LinearColor.return_value)
+
     def test_the_mends_are_only_on_their_cloth(self):
         registered = {(i, slot) for i, slots in res.person_values().items() for slot, values in slots.items()
                       if values.get("MendSet") == i}
@@ -382,6 +403,8 @@ class Stitches(unittest.TestCase):
         if not all(fetched(res.STAGE / "GLB" / f"{res.stem(i, res.roster()[i])}.glb") for i in res.MENDS):
             self.skipTest("GLBs are not fetched")
         rows = res.stitch_rows()
+        recipe, _ = lab_recipe()
+        self.assertLessEqual(set(recipe.MEND_SIDES), {(row["person"], row["chart"][0]) for row in rows})
         self.assertEqual([len(row["lines"]) for row in rows],
                          [32, 26, 26, 30, 34, 34, 26, 30, 30, 30, 26, 32, 34, 30, 30])
         for row in rows:
@@ -392,6 +415,12 @@ class Stitches(unittest.TestCase):
                 self.assertLessEqual(len(edge), 18)
                 along = np.arange(len(edge)) // 2 * 11.
                 self.assertLess(np.abs(edge[:, :, axis] - along[:, None]).max(), 13.)
+                # A thread can be wider along the visible hem of a curved patch. It must
+                # still lie inside the 14 mm search interval in the cloth shader.
+                sides = recipe.MEND_SIDES.get((row["person"], row["chart"][0]), (.9, .9)) if axis else (.9, .9)
+                radius = np.array(sides)[np.arange(len(edge)) % 2]
+                self.assertTrue(np.all(radius > 0))
+                self.assertLess((np.abs(edge[:, :, axis] - along[:, None]) + radius[:, None]).max(), 14.)
                 side = edge[:, :, 1 - axis] > row["size"][1 - axis] / 2
                 self.assertFalse(side[::2].any())
                 self.assertTrue(side[1::2].all())

@@ -16,13 +16,13 @@
  "parents": {
   "Body": {
    "asset": "/Game/Characters/Residents/Surfaces/M_SJ2_Body",
-   "instructions": 1766,
+   "instructions": 1812,
    "samplers": 3,
    "wet": true
   },
   "Tile": {
    "asset": "/Game/Characters/Residents/Surfaces/M_SJ2_Tile",
-   "instructions": 1749,
+   "instructions": 1779,
    "samplers": 3,
    "wet": true
   },
@@ -65,7 +65,7 @@
  },
  "soleContact": {
   "asset": "/Game/Characters/Residents/Surfaces/M_SJ2_Contact",
-  "instructions": 119,
+  "instructions": 127,
   "samplers": 1,
   "channels": [
    "HeelLX",
@@ -81,7 +81,7 @@
    "SoleZ",
    "ContactGain"
   ],
-  "sourceSha256": "93ee436c5f06bd4fb1ff44da90aed2e43c33841ccbe40d9d4bf40fdc74a65609"
+  "sourceSha256": "5f38afe23ee7d44f91c6d9323a77d8ca8b6230cc850482b8f3afda9eca423726"
  },
  "garmentLodSlot": 2,
  "textures": {
@@ -6229,7 +6229,7 @@
      }
     },
     "M_SJ2_Hemp": {
-     "material": "/Game/Characters/Residents/Surfaces/MI_R2_Hemp",
+     "material": "/Game/Characters/Residents/Dyer/MI_Dyer_R2_Hemp",
      "parent": "M_SJ2_Tile",
      "textures": {
       "D": "T_SJ2_Hemp_D",
@@ -6247,6 +6247,7 @@
       "FoldUneven": 1.0,
       "FoldWidthM": 0.72,
       "Fuzz": 0.2,
+      "LapelCm": -0.1,
       "UseDetail": 1.0,
       "UseWear": 1.0,
       "Wet": 1.0,
@@ -6316,7 +6317,7 @@
      }
     },
     "M_SJ2_Linen": {
-     "material": "/Game/Characters/Residents/Surfaces/MI_R2_Linen",
+     "material": "/Game/Characters/Residents/Dyer/MI_Dyer_R2_Linen",
      "parent": "M_SJ2_Tile",
      "textures": {
       "D": "T_SJ2_Linen_D",
@@ -6334,6 +6335,7 @@
       "FoldUneven": 0.9,
       "FoldWidthM": 0.72,
       "Fuzz": 0.14,
+      "LapelCm": 0.6,
       "UseDetail": 1.0,
       "UseWear": 1.0,
       "Wet": 1.0,
@@ -6368,6 +6370,7 @@
       "DarkTo": 0.3,
       "F0": 0.014,
       "Floor": 0.001,
+      "LockLift": 0.68,
       "StrandVary": 0.32,
       "Tan": 0.0
      }
@@ -7839,6 +7842,7 @@
       "DarkFrom": 0.16,
       "DarkTo": 0.3,
       "F0": 0.012,
+      "FineLocks": 1.0,
       "Floor": 0.001,
       "StrandVary": 0.35,
       "Tan": 0.0
@@ -10054,7 +10058,7 @@
       "F0": 0.006,
       "Floor": 0.001,
       "Tan": 0.0,
-      "WhiskerRoot": 0.56
+      "TrimLip": 1.0
      }
     },
     "M_SJ2_Lash": {
@@ -10299,7 +10303,7 @@
       "SkinCheek": 0.26,
       "SkinDepth": 0.5,
       "SkinEven": 0.16,
-      "SkinJaw": 0.58,
+      "SkinJaw": 0.7,
       "SkinLeast": 0.42,
       "SkinLift": 0.2,
       "SkinShine": 0.64,
@@ -10350,7 +10354,7 @@
       "SkinCheek": 0.26,
       "SkinDepth": 0.5,
       "SkinEven": 0.16,
-      "SkinJaw": 0.58,
+      "SkinJaw": 0.7,
       "SkinLeast": 0.42,
       "SkinLift": 0.2,
       "SkinShine": 0.64,
@@ -11351,7 +11355,8 @@
       "HairIsSkin": 1.0,
       "LidLift": 0.82,
       "SkinDepth": 0.5,
-      "SkinLeast": 0.42
+      "SkinLeast": 0.42,
+      "SmileFoldLift": 0.55
      }
     },
     "M_SJ2_Timber": {
@@ -11760,7 +11765,8 @@
       "FineRough": 1.3,
       "FineShine": 0.35,
       "SkinDepth": 0.5,
-      "SkinLeast": 0.42,
+      "SkinLeast": 0.58,
+      "SkinShine": 0.62,
       "UseDetail": 1.0
      }
     },
@@ -11796,7 +11802,8 @@
       "FineShine": 0.35,
       "HairIsSkin": 1.0,
       "SkinDepth": 0.5,
-      "SkinLeast": 0.42
+      "SkinLeast": 0.58,
+      "SkinShine": 0.62
      }
     },
     "M_SJ2_Leather": {
@@ -13262,6 +13269,7 @@
       "FindSkin": 0.0,
       "FineRough": 1.3,
       "FineShine": 0.35,
+      "LapelDamping": 2.5,
       "SkinDepth": 0.5,
       "SkinLeast": 0.42,
       "UseDetail": 1.0
@@ -14834,7 +14842,7 @@
      }
     },
     "M_SJ2_Leather": {
-     "material": "/Game/Characters/Residents/Surfaces/MI_R2_Leather",
+     "material": "/Game/Characters/Residents/Watchman/MI_Watchman_R2_Leather",
      "parent": "M_SJ2_Tile",
      "textures": {
       "D": "T_SJ2_Leather_D",
@@ -14846,6 +14854,7 @@
      "values": {
       "Coat": 0.0,
       "CoatRough": 0.3,
+      "CuffInsetCm": 0.58,
       "F0": 0.014,
       "Fold": 1.1,
       "FoldDeep": 0.3,

@@ -143,9 +143,12 @@ class BadPlaces(unittest.TestCase):
 
     def test_a_neighbour_counts_when_only_one_is_asked_for(self):
         """`--ids 2` once missed the Runner 42 cm beside the Pilot."""
-        x, y, z = PLACES["Runner"]["feetCm"]
+        # The distance is between the rotated outlines. Keep both original poses for this regression.
+        runner = moved("Runner", feetCm=[-16834, -2705, 199.9], yawDeg=90)
+        x, y, z = runner["feetCm"]
         pilot = moved("Pilot", feetCm=[x + 90, y, z], yawDeg=-120)
-        cast = [pilot if p["key"] == "Pilot" else p for p in PLACES.values()]
+        pair = {"Pilot": pilot, "Runner": runner}
+        cast = [pair.get(p["key"], p) for p in PLACES.values()]
         with mock.patch.object(survey, "survey", side_effect=lambda p, *_: {"id": p["id"]}), \
                 mock.patch.object(survey, "faults", return_value=[]), mock.patch.object(survey, "pending", return_value=[]):
             alone = survey.check([pilot], workers=1, cast=cast)[0][1]

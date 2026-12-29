@@ -19,6 +19,9 @@ float level = smoothstep(.45, .82, abs(n.z) * rsqrt(max(dot(n, n), 1e-12)));
 // Drawn boards and tiles can stand up to 1.5 cm above the collision floor.
 // A lower receiver softens the edge and loses contact before the bottom of the box.
 float gap = SoleZ - q.z;
+// At the sole the quad can straddle the silhouette. Both the bottom rim of the
+// shoe and the board inside this thin band are in contact, regardless of slope.
+level = max(level, 1 - smoothstep(1.45, 2.2, abs(gap)));
 float grounded = smoothstep(-2.4, -1.5, gap) * (1 - smoothstep(.35, 3.8, gap));
 float lift = max(0, gap);
 
@@ -33,9 +36,10 @@ float dr = length(right - b * saturate(dot(right, b) / max(dot(b, b), .01))) - R
 // Take the nearer edge so close heels never double the attenuation.
 float edge = min(dl, dr);
 float aa = min(.75, .5 * fwidth(edge));
-float tight = 1 - smoothstep(-.55 - aa, 1.9 + aa + lift, edge);
-float soft = 1 - smoothstep(-.85, 5.6 + lift, edge);
-return saturate(ContactGain * level * grounded * (.44 * tight + .19 * soft));
+float tight = 1 - smoothstep(-.15 - aa, 2.35 + aa + lift, edge);
+float soft = 1 - smoothstep(-.5, 8.1 + lift, edge);
+float outer = 1 - smoothstep(0, 13., edge);
+return saturate(ContactGain * level * grounded * (.41 * tight + .33 * soft + .08 * outer));
 """
 
 

@@ -62,28 +62,34 @@ OWN[3]['Leather'] = dict(StainDetail=.85)
 OWN[5] = {'TeaFactor': dict(SkinLeast=.65, SkinShine=.42),
           'TeaFactor_Face': dict(SkinLeast=.65, SkinShine=.42)}
 OWN[7] = {'Dyer': dict(SkinLeast=.66, SkinShine=.45),  # keep the dyed hands matte under their lamp
-          'Hair': dict(F0=.014, BroadShare=.39, Dark=.55, StrandVary=.32)}
+          'Hair': dict(F0=.014, BroadShare=.39, Dark=.55, StrandVary=.32, LockLift=.68)}
+OWN[7]['Hemp'] = dict(LapelCm=-.1)
+OWN[7]['Linen'] = dict(LapelCm=.6)
 OWN[8] = {'Hair': dict(Dark=1., Ashen=.7, Soft=.6, StrandVary=.05, GreyBlend=.94, WhiskerEven=.65, WhiskerRoot=.46)}
 OWN[8]['Cook'] = dict(SkinGloss=1.16, SkinLeast=.60, SkinShine=.50)  # the wrist faces the sky at a grazing angle
 OWN[9]['Inspector'] = dict(SkinLeast=.58, SkinShine=.58)
 OWN[9]['Inspector_Face'] = dict(HempTrim=1., SkinLeast=.58, SkinShine=.58)
 # Narrow the dither interval at the hairline without moving the cutout used by the shadow.
-OWN[10] = {'Hair': dict(F0=.012, BroadShare=.35, Dark=.4, StrandVary=.35, AlphaSharp=8., AlphaBias=.2)}
+OWN[10] = {'Hair': dict(F0=.012, BroadShare=.35, Dark=.4, StrandVary=.35, AlphaSharp=8., AlphaBias=.2, FineLocks=1.)}
 OWN[10]['Scribe'] = dict(SkinGloss=1.18, SkinLeast=.62, SkinShine=.47)
 OWN[11] = {'Constable_Face': dict(LacquerTrim=.22),
            'Constable': dict(SkinGloss=1.18, SkinLeast=.62, SkinShine=.47)}
 # The tray faces the open doors almost edge-on. Its smooth and worn areas straddle the city's
 # reflection cutoff. Broaden both lobes on this piece of lacquer, leaving the brass rim alone.
 OWN[13] = {'Lacquer': dict(Gloss=1.8, Coat=.18, CoatRough=.46, F0=.025, WeaveRelief=.65)}
-OWN[14]['Hair'].update(WhiskerRoot=.56)
+OWN[14]['Hair'].update(TrimLip=1.)
 OWN[15]['Hair'].update(LockLift=.8, LockGrey=.32)
 OWN[16] = {'Escort': dict(SkinGloss=1.16, SkinLeast=.62)}
 OWN[17]['Orchard'] = dict(HairIsSkin=1., WarmOnly=1.)
 # The grower's partly closed lids occlude one corner of each white. Keep some light under the lid.
 OWN[17]['EyeWet'] = dict(LidShade=.54)
 OWN[17]['Eye'] = dict(ScleraTone=.78)
+OWN[17]['Orchard_Face'] = dict(SmileFoldLift=.55)
+OWN[18]['Weaver'] = dict(SkinLeast=.58, SkinShine=.62)
+OWN[18]['Weaver_Face'] = dict(SkinLeast=.58, SkinShine=.62)
 OWN[20] = {'Hemp': dict(Thread=.25, TileMean=.66),  # the delivered UVs bend the threads into zigzags at the gathers
            'WaterCarrier': dict(SkinLeast=.59, SkinShine=.47), 'WaterCarrier_Face': dict(SkinLeast=.59, SkinShine=.47)}
+OWN[21] = {'Florist': dict(LapelDamping=2.5)}  # steep inner fold at the bottom of the V
 # The crown belongs to the body map. Its metal was rougher than the city's reflection cutoff.
 OWN[22]['Attendant'] = dict(MetalRoughness=.48, MetalReflectance=1.65, SkinLeast=.57, SkinShine=.52)
 OWN[22]['Attendant_Face'] = dict(SkinLeast=.57, SkinShine=.52)
@@ -92,6 +98,7 @@ OWN[23] = {'Eye': dict(ScleraTone=.43, ScleraRoughness=.55),
 OWN[24]['Watchman'] = dict(SkinLeast=.58, SkinShine=.5)
 OWN[24]['Watchman_Face'] = dict(LacquerTrim=.22)
 OWN[24]['Iron'] = dict(PlateRelief=1., PlateLace=1.)
+OWN[24]['Leather'] = dict(CuffInsetCm=.58)
 
 OWN[23]['SignalKeeper_Face'] = dict(HempTrim=.62)  # linen
 # Where the open lid's dark crease spreads over the whole lid as it shuts.
@@ -99,7 +106,7 @@ LID_LIFT = {2: .60, 5: .94, 6: .6, 7: .68, 8: .65, 11: .68, 13: .76, 14: .62, 15
 # A forehead can span two charts. Anchor both to the hands' linear medians.
 COMPLEXION = {
     15: dict(HandR=.2413, HandG=.0865, HandB=.0486, SkinEven=.16, SkinBrow=.14, SkinCheek=.26,
-             SkinLift=.2, SkinTone=1.02, SkinShine=.64, SkinJaw=.58),
+             SkinLift=.2, SkinTone=1.02, SkinShine=.64, SkinJaw=.70),
     16: dict(HandR=.2485, HandG=.1021, HandB=.0632, SkinEven=.10, SkinBrow=.50, SkinCheek=.05,
              SkinLift=.3, SkinTone=.94, SkinShine=.75, BrowDamping=3.5),
     23: dict(HandR=.3295, HandG=.1453, HandB=.0947, SkinEven=.38, SkinBrow=.08, SkinCheek=.17,
@@ -988,6 +995,10 @@ def check_slots(who, mesh, materials, lab_textures, need):
         for fault in slot_faults((parent, shown), expected_maps(materials, label, who.p), lab_textures.get(f'{label} {name}', lab_textures.get(label))):
             need(False, f'{name} {label} {fault}')
         values = materials.tuned(label, who.p)[2]
+        if parent == 'M_SJ2_Tile':
+            enabled = bool(values.get('LapelCm') or values.get('CuffInsetCm'))
+            need(bool(edit.get_material_instance_static_switch_parameter_value(look, 'ClothClearance')) == enabled,
+                 f'{name} {label} has the wrong cloth clearance switch')
         for fault in unexpected_scalars(edit, look, values):
             need(False, f'{name} {label} {fault}')
         read = {k: round(edit.get_material_instance_scalar_parameter_value(look, k), 4) for k in sorted(values)}

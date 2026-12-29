@@ -230,7 +230,17 @@ def complexion(g, colour, skin, normal, masks, cloth):
                   * smoothstep(.09, .24, c.r) * smoothstep(.38, .64, c.g / max(c.r, .01));
         even = max(lerp(even, 1, SkinJaw * jaw), SkinCollar * collar);
         c = lerp(c, own * pow(ratio, 1 - even), step(1e-5, even)) * lerp(1, SkinTone, face);
+        // The grower's cheek turns away from the lamp where the paint is already dark.
+        // Ease that paint above the lip edge (z <= -5.74 cm). Scale all channels together to keep the hue.
+        if (SmileFoldLift > 0) {
+            float band = smoothstep(2, 3.2, abs(p.x)) * (1 - smoothstep(4.9, 6.1, abs(p.x)))
+                       * smoothstep(-5.65, -5, p.z) * (1 - smoothstep(-4.2, -3.25, p.z))
+                       * smoothstep(-.8, .8, p.y) * smoothstep(.08, .5, Mask.r);
+            float tone = dot(c, float3(.2126, .7152, .0722)) / .08;
+            c *= 1 + SmileFoldLift * band / (1 + tone * tone);
+        }
         return float4(c, max(collar, face * brow * step(.001, SkinBrow)));''',
+                  SmileFoldLift=g.scalar('SmileFoldLift', 0.),
                   Mask=masks, W=cloth, Quilt=cloth.a, SkinCollar=g.scalar('SkinCollar', 0.),
                   Rest=Wire(rest), D=colour, Skin=skin, Shut=lids(g), LidLift=g.scalar('LidLift', 0.),
                   EyeX=g.scalar('EyeX', 0.), EyeY=g.scalar('EyeY', 0.), EyeZ=height, EyeHalf=g.scalar('EyeHalf', 0.),
@@ -239,11 +249,18 @@ def complexion(g, colour, skin, normal, masks, cloth):
                   HandR=g.scalar('HandR', .25), HandG=g.scalar('HandG', .1), HandB=g.scalar('HandB', .06))
 
     # The transition to hair or a head wrap can carry a 60 degree normal on otherwise smooth skin.
-    # Limit steep slopes above the brows before adding pores. Do not change the cloth or the painted colour.
-    relief = g.code('Skin relief at the hairline', 3, '''
+    # The inner shirt's V can have a similarly steep fold. Limit the two before adding pores or weave.
+    relief = g.code('Relief at the hairline and inner collar', 3, '''
         float2 slope = N.xy / max(N.z, .2);
         float strength = Damping * Damping * C.a * smoothstep(2.15, 2.95, Rest.z - EyeZ);
+        if (Lapel > 0) {
+            // Only the hemp inside the crossed band, in bind cm. Keep the throat and the Linen surround.
+            float fold = (1 - smoothstep(2, 3.5, abs(Rest.x))) * smoothstep(9.5, 11.5, Rest.y)
+                       * smoothstep(122, 125, Rest.z) * (1 - smoothstep(128, 130, Rest.z));
+            strength += Lapel * Lapel * fold * smoothstep(.35, .6, W.r) * (1 - smoothstep(.01, .05, Mask.r));
+        }
         return float3(N.xy * rsqrt(1 + strength * dot(slope, slope)), N.z);''',
+                    W=cloth, Mask=masks, Lapel=g.scalar('LapelDamping', 0.),
                     N=normal, C=paint, Rest=Wire(rest), EyeZ=height, Damping=g.scalar('BrowDamping', 0.))
     return paint, relief
 
@@ -394,7 +411,8 @@ def plate_relief(g, level):
     the flat plate's frame, matching corresponding triangles on the preceding mesh.
     """
     if level is None:
-        return g.node_wire('Constant3Vector', constant=ue.LinearColor(0., 0., 0., 1.))
+        # Slope, wear gain and lace coverage are all zero on the lab's original plates.
+        return g.node_wire('Constant4Vector', constant=ue.LinearColor(0., 0., 0., 0.))
     main = g.uv(0)
     square = g.node('Multiply')
     g.feed(main, square, 'A')
@@ -445,6 +463,12 @@ GARMENT_LOD = None   # primitive data slot for the currently evaluated mesh, use
 MEND_ROWS = None      # import_residents.stitch_rows(), for the game's Tile parent only
 
 
+# Half-widths in chart mm for the two vertical edges. Fitted from projected cloth
+# and raised thread areas over seven angles. On steep folds the ends turn away
+# from the cloth or extend past its lip. Leave both horizontal edges at .9 mm.
+MEND_SIDES = {(15, 1.5385): (.90, 1.12), (17, 2.2828): (.40, .53), (17, 1.4392): (.40, 1.10)}
+
+
 def darn(g, dye, level):
     """The thread under each raised stitch stays in the same cloth coordinates on the reduced meshes."""
     lines, cases = [], []
@@ -454,9 +478,11 @@ def darn(g, dye, level):
         first = len(lines)
         lines.extend(f'float4({x}, {y}, {a}, {b})' for x, y, a, b in row['lines'])
         r, green, b = row['dye']
+        left, right = MEND_SIDES.get((row['person'], u), (.9, .9))
         cases.append(f"""
         if (MendSet == {row['person']} && all(abs(chart - float2({u}, {v})) < .002)) {{
             span = float2({width}, {height});
+            sides = float2({left}, {right});
             rows = int3({first}, {first + row['split']}, {len(lines)});
             yarn = float3({r}, {green}, {b});
         }}""")
@@ -465,14 +491,14 @@ def darn(g, dye, level):
         float2 dx = ddx(p), dy = ddy(p);
         [branch] if (MendSet < .5 || Level < .5) return Dye;
         float2 chart = Detail - Main;
-        float2 span;
+        float2 span, sides;
         int3 rows;
         float3 yarn;
     ''' + ' else '.join(cases) + '''
         else return Dye;
         static const float4 stitch[''' + str(len(lines)) + '''] = {''' + ',\n'.join(lines) + '''};
         // Strips alternate top/bottom, then left/right. In each direction only the nearer edge can contribute.
-        // Even on the tightest bend the tips are within 13 mm of their 11 mm station, plus .9 mm half-width.
+        // Every tip plus its half-width lies within 14 mm of its 11 mm station.
         float cover = 0;
         float2 reach = 14 + .5 * (abs(dx) + abs(dy));
         [unroll] for (int axis = 0; axis < 2; ++axis) {
@@ -484,7 +510,7 @@ def darn(g, dye, level):
                 float2 unit = normalize(s.zw - s.xy);
                 float2x2 basis = float2x2(unit.x, unit.y, -unit.y, unit.x);
                 float2 q = abs(mul(basis, p - .5 * (s.xy + s.zw)));
-                float2 radius = float2(.5 * length(s.zw - s.xy), .9);
+                float2 radius = float2(.5 * length(s.zw - s.xy), axis == 0 ? .9 : sides[side]);
                 // Box-filter the raised strip's footprint. Subpixel threads settle to their mean coverage.
                 float2 a = mul(basis, dx), b = mul(basis, dy);
                 float2 pixel = max(.01, sqrt(a*a + b*b));
@@ -496,8 +522,40 @@ def darn(g, dye, level):
                   Main=g.uv(0), Detail=g.uv(1), Dye=dye, Level=level, MendSet=g.scalar('MendSet', 0.))
 
 
+def cloth_clearance(g):
+    # The dyer's lapels and watchman's rolled cuff. Select the islands by the delivered
+    # chart offsets and taper in bind space. Use mesh axes so these follow actor turns.
+    offset = g.code('Cloth clearance in cm', 3, '''
+        if (LapelCm != 0)
+        {
+            float2 chart = LapelCm > 0 ? float2(5.8009, -4.3745) : float2(2.7857, -1.3499);
+            if (any(abs(Detail - Main - chart) > .01))
+                return float3(0, 0, 0);
+            float fall = smoothstep(120, 123, Rest.z) * (1 - smoothstep(128.5, 132.5, Rest.z))
+                       * (1 - smoothstep(2, 4, abs(Rest.x))) * smoothstep(7.5, 10.5, Rest.y);
+            return normalize(float3(-.35, 1, .75)) * (LapelCm * fall);
+        }
+        // Move both faces of the rolled edge together. Their normals point opposite ways.
+        if (Inset <= 0 || Rest.x >= -63 || length(Main - Detail) >= .001)
+            return float3(0, 0, 0);
+        float across = 1 - smoothstep(.12, .39, abs(Main.x - 1.05));
+        float hem = 1 - smoothstep(.69, .792, Main.y);
+        return normalize(float3(.46, -.84, -.25)) * (Inset * across * hem);''',
+                    Main=g.uv(0), Detail=g.uv(1), Rest=g.node_wire('PreSkinnedPosition'),
+                    LapelCm=g.scalar('LapelCm', 0.), Inset=g.scalar('CuffInsetCm', 0.))
+    world = g.node('Transform', transform_source_type=ue.MaterialVectorCoordTransformSource.TRANSFORMSOURCE_LOCAL,
+                   transform_type=ue.MaterialVectorCoordTransform.TRANSFORM_WORLD)
+    g.feed(offset, world, '')
+    active = g.node('StaticSwitchParameter', parameter_name='ClothClearance', default_value=False)
+    g.feed(Wire(world), active, 'True')
+    g.feed(g.node_wire('Constant3Vector', constant=ue.LinearColor(0., 0., 0., 0.)), active, 'False')
+    g.out(Wire(active), 'WORLD_POSITION_OFFSET')
+
+
 def tile():
     g = Graph(f'{BASE}/M_SJ2_Tile', two_sided=True)
+    if EXPOSED is not None:
+        cloth_clearance(g)
     uv = g.code('Tile coordinates', 2, 'return lerp(Main, Detail * .1 / max(Width, 1e-3), UseDetail);',
                 Main=g.uv(0), Detail=threads(g), Width=g.scalar('WidthM', .1), UseDetail=g.scalar('UseDetail', 0.))
     d, n, orm = (g.texture(tag, flat(tag), uv) for tag in ('D', 'N', 'ORM'))
@@ -575,14 +633,16 @@ class Dye:
         self.wear = g.code('Wear', 1, 'return saturate(A) * Use;', A=Wire(colour, 'A'), Use=g.scalar('UseWear', 0.))
 
 
-def dither(g, alpha, sharp):
+def dither(g, alpha, sharp, fine=None):
     """Temporal dither: TSR averages it into a soft strand edge that never pops."""
     fn = ue.load_asset('/Engine/Functions/Engine_MaterialFunctions02/Utility/DitherTemporalAA')
     call = g.node('MaterialFunctionCall')
     call.set_material_function(fn)
     cover = g.code('Strand coverage', 1, 'return saturate((A - .5) * Sharp + .5 + Bias);', A=alpha,
                    Sharp=g.scalar('AlphaSharp', sharp), Bias=g.scalar('AlphaBias', .12))
-    g.feed(cover, call, EDIT.get_material_expression_input_names(call)[0])
+    shown = cover if fine is None else g.code('Filter thin strands', 1, 'return lerp(C, A, Fine);',
+                                              C=cover, A=alpha, Fine=fine)
+    g.feed(shown, call, EDIT.get_material_expression_input_names(call)[0])
     if not PLAIN_SHADOW:
         return Wire(call)
     switch = g.node('ShadowReplace')
@@ -656,7 +716,30 @@ def lock():
                          Side=g.side())})
     g.out(slab, 'FRONT_MATERIAL')
     g.out(g.code('Light lost between the locks', 1, 'return lerp(.35, 1, smoothstep(0, .8, Hrt.b));', Hrt=hrt), 'AMBIENT_OCCLUSION')
-    g.out(dither(g, da.a, 1.6), 'OPACITY_MASK')
+    alpha, fine = da.a, None
+    if PLAIN_SHADOW:
+        # Select the two lip cards running across 14's nostril and the tips over 10's cheek
+        # in bind space, before either head moves. Both controls are off by default.
+        local = g.code('Lip crossing and fine strands at the cheek', 2, '''
+            bool lip = Atlas.x >= 3104. / 4096. && Atlas.y >= .5 && Atlas.y < .75;
+            bool underNose = all(abs(Rest - float3(-1.28, 13.65, 149.2)) < float3(.82, .55, .45));
+            bool loose = Atlas.x >= 1520. / 4096. && Atlas.x < 2560. / 4096.;
+            float3 cheek = 1 - smoothstep(float3(.65, 1.45, 2.), float3(1.35, 2.5, 4.5),
+                                          abs(Rest - float3(6.7, 6.65, 148.)));
+            return float2(lip && Atlas.y >= .6 && underNose ? 1. : 0.,
+                          loose || lip ? cheek.x * cheek.y * cheek.z : 0.);''',
+                       Rest=g.node_wire('PreSkinnedPosition'), Atlas=uv)
+        mask = g.node('VertexInterpolator')
+        g.feed(local, mask, '')
+        alpha = g.code('Keep the nostril clear in both passes', 1, 'return A * (1 - Trim * Mask.x);',
+                       A=alpha, Trim=g.scalar('TrimLip', 0.), Mask=Wire(mask))
+        # At three pixels across, a lock samples about 70 texels per pixel. Keep fractional
+        # coverage instead of dropping the whole lock as the alpha mip thins out.
+        fine = g.code('Thin locks in the player view', 1, '''
+            float across = 4096 * length(float2(ddx(Atlas.x), ddy(Atlas.x)));
+            return Mask.y * Amount * smoothstep(36., 70., across);''',
+                      Atlas=uv, Mask=Wire(mask), Amount=g.scalar('FineLocks', 0.))
+    g.out(dither(g, alpha, 1.6, fine), 'OPACITY_MASK')
     return g.finish()
 
 
@@ -893,6 +976,10 @@ def dress(slot, p):
     mi = create(f'{shelf(None if shared else p)}/MI_{owner}{label}', ue.MaterialInstanceConstant, ue.MaterialInstanceConstantFactoryNew())
     EDIT.set_material_instance_parent(mi, master(family))
     EDIT.clear_all_material_instance_parameters(mi)
+    if EXPOSED is not None and family == 'Tile':
+        enabled = bool(values.get('LapelCm') or values.get('CuffInsetCm'))
+        if bool(EDIT.get_material_instance_static_switch_parameter_value(mi, 'ClothClearance')) != enabled:
+            EDIT.set_material_instance_static_switch_parameter_value(mi, 'ClothClearance', enabled)
     for tag, path in maps.items():
         EDIT.set_material_instance_texture_parameter_value(mi, tag, ingest(path))
     for key, value in values.items():
