@@ -2531,8 +2531,10 @@ struct FFootTravel
 	FHeroCity& City;
 	USkeletalMeshComponent& Body;
 	FVector Previous[2] = {};
+	FVector LastStep[2] = {};
 	double WorstCm = 0.0;
-	bool bSeen = false;
+	double WorstSideChange = 0.0;
+	int32 Seen = 0;
 
 	void Move(const FMurimHeroIntent& Intent, double Seconds)
 	{
@@ -2545,16 +2547,25 @@ struct FFootTravel
 			Body.TickAnimation(static_cast<float>(City.Dt), false);
 			Body.RefreshBoneTransforms();
 			const FVector Pelvis = Body.GetSocketLocation(TEXT("pelvis"));
+			const FVector Right = City.Hero->GetActorRightVector();
 			for (int32 Side = 0; Side < 2; ++Side)
 			{
 				const FVector Now = Body.GetSocketLocation(Feet[Side]) - Pelvis;
-				if (bSeen)
+				const FVector Step = Now - Previous[Side];
+				if (Seen > 0)
 				{
-					WorstCm = FMath::Max(WorstCm, FVector::Dist(Now, Previous[Side]));
+					WorstCm = FMath::Max(WorstCm, Step.Size());
 				}
+				if (Seen > 1)
+				{
+					// A one-frame flick can be two short steps in opposite directions. Project both on the same axis.
+					const double Change = FVector::DotProduct(Step - LastStep[Side], Right) / City.Dt;
+					WorstSideChange = FMath::Max(WorstSideChange, FMath::Abs(Change));
+				}
+				LastStep[Side] = Step;
 				Previous[Side] = Now;
 			}
-			bSeen = true;
+			++Seen;
 		}
 	}
 };
@@ -2615,12 +2626,14 @@ bool FMurimHeroShortTurnTest::RunTest(const FString&)
 			Travel.Move(GoYaw(Yaw), bPier ? 1.6 : 3.05);
 			Travel.Move(bPier ? GoYaw(Yaw + 90.0) : FMurimHeroIntent{}, bPier ? 1.2 : 1.3);
 			const FString What =
-			    FString::Printf(TEXT("%s at %.0f Hz, largest ankle step relative to the pelvis %.2f cm"),
-			                    bPier ? TEXT("Pier") : TEXT("Shop"), 1.0 / Dt, Travel.WorstCm);
+			    FString::Printf(TEXT("%s at %.0f Hz, largest ankle step relative to the pelvis %.2f cm, "
+			                         "sideways speed changes by %.1f cm/s in one frame"),
+			                    bPier ? TEXT("Pier") : TEXT("Shop"), 1.0 / Dt, Travel.WorstCm, Travel.WorstSideChange);
 			AddInfo(What);
 			// A free foot moves faster than the body. Check that it swings through
 			// the stride instead of crossing half of it in one frame.
 			TestTrue(What, Travel.WorstCm > 100.0 * Dt && Travel.WorstCm < 1200.0 * Dt);
+			TestTrue(What + TEXT(" without a sideways flick"), Travel.WorstSideChange < 1000.0);
 		}
 	}
 	return !HasAnyErrors();

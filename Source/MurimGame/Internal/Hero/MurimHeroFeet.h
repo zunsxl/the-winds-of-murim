@@ -21,7 +21,7 @@ struct FMurimHeroFootGoal
 	double StaySec = 0.0; // How much longer a planted foot means to stand
 	FVector LandCm = FVector::ZeroVector; // Where a swinging foot comes down, and how soon
 	double LandSec = -1.0;                // Negative when it is not on its way down
-	// Height of the ground the foot in the air is over just now: under its ball and toes, and under its heel. World.
+	// World height under the swinging ball and toes, and under the heel through an unmoved landing.
 	double UnderToesCm = NoGround;
 	double UnderHeelCm = NoGround;
 	static constexpr double NoGround = -1.0e9;
@@ -215,7 +215,7 @@ private:
 	bool StepAgain(FFoot& Foot, const FMurimHeroFeetInput& Input, const FMurimHeroFootPlan& Plan) const;
 	void Trail(FFoot& Foot, const FMurimHeroFeetInput& Input, const IMurimHeroFloor& Floor) const;
 	/** Whether the leg runs out before the contact ends, soon enough that the foot has to lift now to lift at all. */
-	bool WillRunOut(FFoot& Foot, const FMurimHeroFeetInput& Input, int32 Side) const;
+	bool WillRunOut(FFoot& Foot, const FMurimHeroFeetInput& Input, int32 Side, bool bAtFullPush) const;
 	/** Took its step at rest already, and she has not moved since. */
 	bool HasSettled(const FFoot& Foot, const FVector& AimCm) const;
 	bool CarriesAlone(int32 Side, double Speed) const;
@@ -234,6 +234,7 @@ private:
 	void BeginSwing(FFoot& Foot, const FMurimHeroFeetInput& Input, const FMurimHeroFootPlan& Plan) const;
 	FVector SwingTarget(const FFoot& Foot, const FMurimHeroFeetInput& Input, const FMurimHeroFootPlan& Plan) const;
 	static bool CanSteer(const FMurimHeroFeetInput& Input, const FHold& Hold);
+	bool CanRetryLanding(const FFoot& Foot, const FMurimHeroFeetInput& Input, const FHold& Hold, double LeftSec) const;
 	FHold ChooseLanding(FFoot& Foot, const FMurimHeroFeetInput& Input, const FMurimHeroFootPlan& Plan,
 	                    const IMurimHeroFloor& Floor) const;
 	void SwingAside(FFoot& Foot, const FMurimHeroFootPlan& Plan, const FHold& Hold, double FacingYawDeg,
