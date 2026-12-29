@@ -65,6 +65,7 @@ CLIPS = ('Idle', 'Walk')
 BATCH = 4
 LIMIT = 1.                                      # mm
 SHAPES = 51
+TRIED = 'not valid, a trial was imported'
 SWITCH = (800., 1600.)                          # cm from which level 1 and level 2 are shown
 LENS = math.radians(75.), 16. / 9.              # horizontal field of view and shape of the picture
 SLACK = .02                                     # share of a screen size by which a level is kept on the way back
@@ -275,6 +276,23 @@ def still_used(rows, textures):
     return {n: textures[n] for n in sorted(names)}
 
 
+def trial_values(steps):
+    """{person: {slot: values}} from the file that RES_TRIAL names, to compare looks on the way to TUNE. Never what is verified."""
+    if not (path := os.environ.get('RES_TRIAL')):
+        return {}
+    if 'verify' in steps:
+        raise SystemExit('RES_TRIAL is set. A trial cannot verify itself. Unset it, import again and then verify')
+    return json.loads(Path(path).read_text(encoding='utf8'))
+
+
+def spoil():
+    """The assets now hold trial values, so the record no longer stands for them."""
+    print('[RES] *** TRIAL *** The assets get values that are not in TUNE or OWN. game.json is marked as not valid.\n'
+          '[RES] *** TRIAL *** Unset RES_TRIAL, import again and verify all 24 before anything is committed.', flush=True)
+    if GAME.is_file():
+        write(GAME, dict(json.loads(GAME.read_text(encoding='utf8')), validation=TRIED))
+
+
 def record(people, hashes):
     """Turn what the fresh session read into game.json, with the hash of every source."""
     rows = []
@@ -286,7 +304,8 @@ def record(people, hashes):
     old = json.loads(GAME.read_text(encoding='utf8')) if GAME.is_file() else {}
     surfaces['textures'] = still_used([*({r['id']: r for r in [*old.get('residents', []), *rows]}).values()],
                                       {**old.get('textures', {}), **surfaces['textures']})
-    merge(GAME, rows, validation='reopened', **surfaces,
+    spoiled = old.get('validation') == TRIED and len(people) < len(IDS)       # only a whole verify clears a trial
+    merge(GAME, rows, validation=TRIED if spoiled else 'reopened', **surfaces,
           sharedSources={f.relative_to(ROOT).as_posix(): hashes[f.relative_to(ROOT).as_posix()] for f in shared_maps()})
 
 
@@ -485,6 +504,7 @@ def main(arguments=None):
         reach(args.reach, roster()[args.reach])
         return 0
     steps, names = args.steps or STEPS, roster()
+    trial = trial_values(steps)
     people = {i: names[i] for i in dict.fromkeys(args.ids)}
     hashes = check_sources(people)
     print(f'[RES] {len(hashes)} source files are the delivered ones', flush=True)
@@ -495,6 +515,8 @@ def main(arguments=None):
         raise SystemExit(f'Run prepare first for {absent}')
     if 'surfaces' in steps and not launch('surfaces', [], args.masters):
         return 1
+    if 'import' in steps and trial:
+        spoil()
     if 'import' in steps and not bring_in(people, args.batch, args.masters):
         return 1
     if 'verify' in steps:
@@ -513,8 +535,8 @@ def say(text):
     ue.log('[RES] ' + text)
 
 
-def lab():
-    """The lab's own modules, set to the game's folders, maps and weather."""
+def lab(trial=None):
+    """The lab's own modules, set to the game's folders, maps, weather and committed values. Only an import may bring a trial."""
     people = lab_module('people')
     import core
     import guest
@@ -531,9 +553,8 @@ def lab():
     materials.PEAK, materials.ROOFED, materials.SKY_SOFT, materials.OVERHEAD = PEAK, ROOFED, SKY_SOFT, OVERHEAD
     materials.SHUT, materials.PLAIN_SHADOW, materials.TUNE = SHUT, True, TUNE
     materials.EYE_SCATTERS = False
-    trial = json.loads(Path(os.environ['RES_TRIAL']).read_text(encoding='utf8')) if os.environ.get('RES_TRIAL') else {}
     plain = core.settings
-    core.settings = lambda i, domain, default=None: with_own(plain(i, domain, default), {**OWN.get(i, {}), **trial.get(str(i), {})}) \
+    core.settings = lambda i, domain, default=None: with_own(plain(i, domain, default), {**OWN.get(i, {}), **(trial or {}).get(str(i), {})}) \
         if domain == 'engine' else plain(i, domain, default)
     pool = ue.EditorAssetLibrary.load_asset(POOL)
     if pool is None or WET not in {str(n) for n in ue.MaterialParameterCollection.get_scalar_parameter_names(pool)}:
@@ -569,7 +590,7 @@ def kept_share(mesh):
 
 
 def set_levels(mesh):
-    """Level 1 from 5 m and level 2 from 8 m. The settings asset is only the way in, the mesh keeps the numbers."""
+    """Levels 1 and 2 from the distances in SWITCH. The settings asset is only the way in, the mesh keeps the numbers."""
     # Worked out here, because get_bounds() still tells the old size while the mesh is being built.
     radius, groups = wide_radius(mesh.get_imported_bounds().box_extent.to_tuple(), *(
         mesh.get_editor_property(side + '_bounds_extension').to_tuple() for side in ('negative', 'positive'))), []
@@ -596,7 +617,7 @@ def step_surfaces(job):
 
 
 def step_import(job):
-    people, materials, _ = lab()
+    people, materials, _ = lab(trial_values(['import']))
     surfaces(materials, job['masters'])
     lib = ue.EditorAssetLibrary
     for i in job['ids']:

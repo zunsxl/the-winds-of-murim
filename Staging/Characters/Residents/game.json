@@ -16,7 +16,7 @@
  "parents": {
   "Body": {
    "asset": "/Game/Characters/Residents/Surfaces/M_SJ2_Body",
-   "instructions": 1553,
+   "instructions": 1565,
    "samplers": 3,
    "wet": true
   },
@@ -28,7 +28,7 @@
   },
   "Lock": {
    "asset": "/Game/Characters/Residents/Surfaces/M_SJ2_Lock",
-   "instructions": 1403,
+   "instructions": 1414,
    "samplers": 3,
    "wet": true
   },
@@ -46,13 +46,13 @@
   },
   "Eye": {
    "asset": "/Game/Characters/Residents/Surfaces/M_SJ2_Eye",
-   "instructions": 1140,
-   "samplers": 3,
+   "instructions": 330,
+   "samplers": 2,
    "wet": false
   },
   "Wet": {
    "asset": "/Game/Characters/Residents/Surfaces/M_SJ2_Wet",
-   "instructions": 1905,
+   "instructions": 1907,
    "samplers": 5,
    "wet": true
   },
@@ -119,29 +119,7 @@
    "streams": true,
    "sizeLimit": 0
   },
-  "T_SJ2_Bronze_D": {
-   "size": [
-    2048,
-    2048
-   ],
-   "srgb": true,
-   "flipGreen": false,
-   "compression": "TC_BC7",
-   "streams": true,
-   "sizeLimit": 0
-  },
-  "T_SJ2_Bronze_N": {
-   "size": [
-    2048,
-    2048
-   ],
-   "srgb": false,
-   "flipGreen": true,
-   "compression": "TC_NORMALMAP",
-   "streams": true,
-   "sizeLimit": 0
-  },
-  "T_SJ2_Bronze_ORM": {
+  "T_SJ2_Attendant_CLS": {
    "size": [
     2048,
     2048
@@ -152,95 +130,7 @@
    "streams": true,
    "sizeLimit": 0
   },
-  "T_SJ2_Ceramic_D": {
-   "size": [
-    2048,
-    2048
-   ],
-   "srgb": true,
-   "flipGreen": false,
-   "compression": "TC_BC7",
-   "streams": true,
-   "sizeLimit": 0
-  },
-  "T_SJ2_Ceramic_N": {
-   "size": [
-    2048,
-    2048
-   ],
-   "srgb": false,
-   "flipGreen": true,
-   "compression": "TC_NORMALMAP",
-   "streams": true,
-   "sizeLimit": 0
-  },
-  "T_SJ2_Ceramic_ORM": {
-   "size": [
-    2048,
-    2048
-   ],
-   "srgb": false,
-   "flipGreen": false,
-   "compression": "TC_MASKS",
-   "streams": true,
-   "sizeLimit": 0
-  },
-  "T_SJ2_Drape_N": {
-   "size": [
-    1024,
-    1024
-   ],
-   "srgb": false,
-   "flipGreen": true,
-   "compression": "TC_NORMALMAP",
-   "streams": true,
-   "sizeLimit": 0
-  },
-  "T_SJ2_Drape_ORM": {
-   "size": [
-    1024,
-    1024
-   ],
-   "srgb": false,
-   "flipGreen": false,
-   "compression": "TC_MASKS",
-   "streams": true,
-   "sizeLimit": 0
-  },
-  "T_SJ2_Eye_D": {
-   "size": [
-    2048,
-    2048
-   ],
-   "srgb": true,
-   "flipGreen": false,
-   "compression": "TC_BC7",
-   "streams": true,
-   "sizeLimit": 0
-  },
-  "T_SJ2_Fray_DA": {
-   "size": [
-    2048,
-    2048
-   ],
-   "srgb": true,
-   "flipGreen": false,
-   "compression": "TC_BC7",
-   "streams": true,
-   "sizeLimit": 0
-  },
-  "T_SJ2_Fray_N": {
-   "size": [
-    2048,
-    2048
-   ],
-   "srgb": false,
-   "flipGreen": true,
-   "compression": "TC_NORMALMAP",
-   "streams": true,
-   "sizeLimit": 0
-  },
-  "T_SJ2_Hair_DA": {
+  "T_SJ2_Attendant_D": {
    "size": [
     4096,
     4096
@@ -251,29 +141,7 @@
    "streams": true,
    "sizeLimit": 0
   },
-  "T_SJ2_Hair_FLOW": {
-   "size": [
-    4096,
-    4096
-   ],
-   "srgb": false,
-   "flipGreen": false,
-   "compression": "TC_MASKS",
-   "streams": true,
-   "sizeLimit": 0
-  },
-  "T_SJ2_Hair_HRT": {
-   "size": [
-    4096,
-    4096
-   ],
-   "srgb": false,
-   "flipGreen": false,
-   "compression": "TC_MASKS",
-   "streams": true,
-   "sizeLimit": 0
-  },
-  "T_SJ2_Hemp_D": {
+  "T_SJ2_Attendant_Face_D": {
    "size": [
     2048,
     2048
@@ -284,7 +152,18 @@
    "streams": true,
    "sizeLimit": 0
   },
-  "T_SJ2_Hemp_N": {
+  "T_SJ2_Attendant_Face_MSK": {
+   "size": [
+    2048,
+    2048
+   ],
+   "srgb": false,
+   "flipGreen": false,
+   "compression": "TC_MASKS",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_Attendant_Face_N": {
    "size": [
     2048,
     2048
@@ -295,7 +174,7 @@
    "streams": true,
    "sizeLimit": 0
   },
-  "T_SJ2_Hemp_ORM": {
+  "T_SJ2_Attendant_Face_ORM": {
    "size": [
     2048,
     2048
@@ -306,51 +185,7 @@
    "streams": true,
    "sizeLimit": 0
   },
-  "T_SJ2_Hide_N": {
-   "size": [
-    1024,
-    1024
-   ],
-   "srgb": false,
-   "flipGreen": true,
-   "compression": "TC_NORMALMAP",
-   "streams": true,
-   "sizeLimit": 0
-  },
-  "T_SJ2_Hide_ORM": {
-   "size": [
-    1024,
-    1024
-   ],
-   "srgb": false,
-   "flipGreen": false,
-   "compression": "TC_MASKS",
-   "streams": true,
-   "sizeLimit": 0
-  },
-  "T_SJ2_Iron_D": {
-   "size": [
-    2048,
-    2048
-   ],
-   "srgb": true,
-   "flipGreen": false,
-   "compression": "TC_BC7",
-   "streams": true,
-   "sizeLimit": 0
-  },
-  "T_SJ2_Iron_N": {
-   "size": [
-    2048,
-    2048
-   ],
-   "srgb": false,
-   "flipGreen": true,
-   "compression": "TC_NORMALMAP",
-   "streams": true,
-   "sizeLimit": 0
-  },
-  "T_SJ2_Iron_ORM": {
+  "T_SJ2_Attendant_MSK": {
    "size": [
     2048,
     2048
@@ -361,194 +196,7 @@
    "streams": true,
    "sizeLimit": 0
   },
-  "T_SJ2_Lacquer_D": {
-   "size": [
-    2048,
-    2048
-   ],
-   "srgb": true,
-   "flipGreen": false,
-   "compression": "TC_BC7",
-   "streams": true,
-   "sizeLimit": 0
-  },
-  "T_SJ2_Lacquer_N": {
-   "size": [
-    2048,
-    2048
-   ],
-   "srgb": false,
-   "flipGreen": true,
-   "compression": "TC_NORMALMAP",
-   "streams": true,
-   "sizeLimit": 0
-  },
-  "T_SJ2_Lacquer_ORM": {
-   "size": [
-    2048,
-    2048
-   ],
-   "srgb": false,
-   "flipGreen": false,
-   "compression": "TC_MASKS",
-   "streams": true,
-   "sizeLimit": 0
-  },
-  "T_SJ2_Lash_DA": {
-   "size": [
-    1024,
-    1024
-   ],
-   "srgb": true,
-   "flipGreen": false,
-   "compression": "TC_BC7",
-   "streams": true,
-   "sizeLimit": 0
-  },
-  "T_SJ2_Leather_D": {
-   "size": [
-    2048,
-    2048
-   ],
-   "srgb": true,
-   "flipGreen": false,
-   "compression": "TC_BC7",
-   "streams": true,
-   "sizeLimit": 0
-  },
-  "T_SJ2_Leather_N": {
-   "size": [
-    2048,
-    2048
-   ],
-   "srgb": false,
-   "flipGreen": true,
-   "compression": "TC_NORMALMAP",
-   "streams": true,
-   "sizeLimit": 0
-  },
-  "T_SJ2_Leather_ORM": {
-   "size": [
-    2048,
-    2048
-   ],
-   "srgb": false,
-   "flipGreen": false,
-   "compression": "TC_MASKS",
-   "streams": true,
-   "sizeLimit": 0
-  },
-  "T_SJ2_Linen_D": {
-   "size": [
-    2048,
-    2048
-   ],
-   "srgb": true,
-   "flipGreen": false,
-   "compression": "TC_BC7",
-   "streams": true,
-   "sizeLimit": 0
-  },
-  "T_SJ2_Linen_N": {
-   "size": [
-    2048,
-    2048
-   ],
-   "srgb": false,
-   "flipGreen": true,
-   "compression": "TC_NORMALMAP",
-   "streams": true,
-   "sizeLimit": 0
-  },
-  "T_SJ2_Linen_ORM": {
-   "size": [
-    2048,
-    2048
-   ],
-   "srgb": false,
-   "flipGreen": false,
-   "compression": "TC_MASKS",
-   "streams": true,
-   "sizeLimit": 0
-  },
-  "T_SJ2_Mender_CLS": {
-   "size": [
-    2048,
-    2048
-   ],
-   "srgb": false,
-   "flipGreen": false,
-   "compression": "TC_MASKS",
-   "streams": true,
-   "sizeLimit": 0
-  },
-  "T_SJ2_Mender_D": {
-   "size": [
-    4096,
-    4096
-   ],
-   "srgb": true,
-   "flipGreen": false,
-   "compression": "TC_BC7",
-   "streams": true,
-   "sizeLimit": 0
-  },
-  "T_SJ2_Mender_Face_D": {
-   "size": [
-    2048,
-    2048
-   ],
-   "srgb": true,
-   "flipGreen": false,
-   "compression": "TC_BC7",
-   "streams": true,
-   "sizeLimit": 0
-  },
-  "T_SJ2_Mender_Face_MSK": {
-   "size": [
-    2048,
-    2048
-   ],
-   "srgb": false,
-   "flipGreen": false,
-   "compression": "TC_MASKS",
-   "streams": true,
-   "sizeLimit": 0
-  },
-  "T_SJ2_Mender_Face_N": {
-   "size": [
-    2048,
-    2048
-   ],
-   "srgb": false,
-   "flipGreen": true,
-   "compression": "TC_NORMALMAP",
-   "streams": true,
-   "sizeLimit": 0
-  },
-  "T_SJ2_Mender_Face_ORM": {
-   "size": [
-    2048,
-    2048
-   ],
-   "srgb": false,
-   "flipGreen": false,
-   "compression": "TC_MASKS",
-   "streams": true,
-   "sizeLimit": 0
-  },
-  "T_SJ2_Mender_MSK": {
-   "size": [
-    2048,
-    2048
-   ],
-   "srgb": false,
-   "flipGreen": false,
-   "compression": "TC_MASKS",
-   "streams": true,
-   "sizeLimit": 0
-  },
-  "T_SJ2_Mender_N": {
+  "T_SJ2_Attendant_N": {
    "size": [
     4096,
     4096
@@ -559,359 +207,7 @@
    "streams": true,
    "sizeLimit": 0
   },
-  "T_SJ2_Mender_ORM": {
-   "size": [
-    4096,
-    4096
-   ],
-   "srgb": false,
-   "flipGreen": false,
-   "compression": "TC_MASKS",
-   "streams": true,
-   "sizeLimit": 0
-  },
-  "T_SJ2_Mouth_D": {
-   "size": [
-    1024,
-    1024
-   ],
-   "srgb": true,
-   "flipGreen": false,
-   "compression": "TC_BC7",
-   "streams": true,
-   "sizeLimit": 0
-  },
-  "T_SJ2_Mouth_ORM": {
-   "size": [
-    1024,
-    1024
-   ],
-   "srgb": false,
-   "flipGreen": false,
-   "compression": "TC_MASKS",
-   "streams": true,
-   "sizeLimit": 0
-  },
-  "T_SJ2_Quilt_D": {
-   "size": [
-    2048,
-    2048
-   ],
-   "srgb": true,
-   "flipGreen": false,
-   "compression": "TC_BC7",
-   "streams": true,
-   "sizeLimit": 0
-  },
-  "T_SJ2_Quilt_N": {
-   "size": [
-    2048,
-    2048
-   ],
-   "srgb": false,
-   "flipGreen": true,
-   "compression": "TC_NORMALMAP",
-   "streams": true,
-   "sizeLimit": 0
-  },
-  "T_SJ2_Quilt_ORM": {
-   "size": [
-    2048,
-    2048
-   ],
-   "srgb": false,
-   "flipGreen": false,
-   "compression": "TC_MASKS",
-   "streams": true,
-   "sizeLimit": 0
-  },
-  "T_SJ2_Rope_D": {
-   "size": [
-    2048,
-    2048
-   ],
-   "srgb": true,
-   "flipGreen": false,
-   "compression": "TC_BC7",
-   "streams": true,
-   "sizeLimit": 0
-  },
-  "T_SJ2_Rope_N": {
-   "size": [
-    2048,
-    2048
-   ],
-   "srgb": false,
-   "flipGreen": true,
-   "compression": "TC_NORMALMAP",
-   "streams": true,
-   "sizeLimit": 0
-  },
-  "T_SJ2_Rope_ORM": {
-   "size": [
-    2048,
-    2048
-   ],
-   "srgb": false,
-   "flipGreen": false,
-   "compression": "TC_MASKS",
-   "streams": true,
-   "sizeLimit": 0
-  },
-  "T_SJ2_Scribe_CLS": {
-   "size": [
-    2048,
-    2048
-   ],
-   "srgb": false,
-   "flipGreen": false,
-   "compression": "TC_MASKS",
-   "streams": true,
-   "sizeLimit": 0
-  },
-  "T_SJ2_Scribe_D": {
-   "size": [
-    4096,
-    4096
-   ],
-   "srgb": true,
-   "flipGreen": false,
-   "compression": "TC_BC7",
-   "streams": true,
-   "sizeLimit": 0
-  },
-  "T_SJ2_Scribe_Face_D": {
-   "size": [
-    2048,
-    2048
-   ],
-   "srgb": true,
-   "flipGreen": false,
-   "compression": "TC_BC7",
-   "streams": true,
-   "sizeLimit": 0
-  },
-  "T_SJ2_Scribe_Face_MSK": {
-   "size": [
-    2048,
-    2048
-   ],
-   "srgb": false,
-   "flipGreen": false,
-   "compression": "TC_MASKS",
-   "streams": true,
-   "sizeLimit": 0
-  },
-  "T_SJ2_Scribe_Face_N": {
-   "size": [
-    2048,
-    2048
-   ],
-   "srgb": false,
-   "flipGreen": true,
-   "compression": "TC_NORMALMAP",
-   "streams": true,
-   "sizeLimit": 0
-  },
-  "T_SJ2_Scribe_Face_ORM": {
-   "size": [
-    2048,
-    2048
-   ],
-   "srgb": false,
-   "flipGreen": false,
-   "compression": "TC_MASKS",
-   "streams": true,
-   "sizeLimit": 0
-  },
-  "T_SJ2_Scribe_MSK": {
-   "size": [
-    2048,
-    2048
-   ],
-   "srgb": false,
-   "flipGreen": false,
-   "compression": "TC_MASKS",
-   "streams": true,
-   "sizeLimit": 0
-  },
-  "T_SJ2_Scribe_N": {
-   "size": [
-    4096,
-    4096
-   ],
-   "srgb": false,
-   "flipGreen": true,
-   "compression": "TC_NORMALMAP",
-   "streams": true,
-   "sizeLimit": 0
-  },
-  "T_SJ2_Scribe_ORM": {
-   "size": [
-    4096,
-    4096
-   ],
-   "srgb": false,
-   "flipGreen": false,
-   "compression": "TC_MASKS",
-   "streams": true,
-   "sizeLimit": 0
-  },
-  "T_SJ2_Silk_D": {
-   "size": [
-    2048,
-    2048
-   ],
-   "srgb": true,
-   "flipGreen": false,
-   "compression": "TC_BC7",
-   "streams": true,
-   "sizeLimit": 0
-  },
-  "T_SJ2_Silk_N": {
-   "size": [
-    2048,
-    2048
-   ],
-   "srgb": false,
-   "flipGreen": true,
-   "compression": "TC_NORMALMAP",
-   "streams": true,
-   "sizeLimit": 0
-  },
-  "T_SJ2_Silk_ORM": {
-   "size": [
-    2048,
-    2048
-   ],
-   "srgb": false,
-   "flipGreen": false,
-   "compression": "TC_MASKS",
-   "streams": true,
-   "sizeLimit": 0
-  },
-  "T_SJ2_Timber_D": {
-   "size": [
-    2048,
-    2048
-   ],
-   "srgb": true,
-   "flipGreen": false,
-   "compression": "TC_BC7",
-   "streams": true,
-   "sizeLimit": 0
-  },
-  "T_SJ2_Timber_N": {
-   "size": [
-    2048,
-    2048
-   ],
-   "srgb": false,
-   "flipGreen": true,
-   "compression": "TC_NORMALMAP",
-   "streams": true,
-   "sizeLimit": 0
-  },
-  "T_SJ2_Timber_ORM": {
-   "size": [
-    2048,
-    2048
-   ],
-   "srgb": false,
-   "flipGreen": false,
-   "compression": "TC_MASKS",
-   "streams": true,
-   "sizeLimit": 0
-  },
-  "T_SJ2_Watchman_CLS": {
-   "size": [
-    2048,
-    2048
-   ],
-   "srgb": false,
-   "flipGreen": false,
-   "compression": "TC_MASKS",
-   "streams": true,
-   "sizeLimit": 0
-  },
-  "T_SJ2_Watchman_D": {
-   "size": [
-    4096,
-    4096
-   ],
-   "srgb": true,
-   "flipGreen": false,
-   "compression": "TC_BC7",
-   "streams": true,
-   "sizeLimit": 0
-  },
-  "T_SJ2_Watchman_Face_D": {
-   "size": [
-    2048,
-    2048
-   ],
-   "srgb": true,
-   "flipGreen": false,
-   "compression": "TC_BC7",
-   "streams": true,
-   "sizeLimit": 0
-  },
-  "T_SJ2_Watchman_Face_MSK": {
-   "size": [
-    2048,
-    2048
-   ],
-   "srgb": false,
-   "flipGreen": false,
-   "compression": "TC_MASKS",
-   "streams": true,
-   "sizeLimit": 0
-  },
-  "T_SJ2_Watchman_Face_N": {
-   "size": [
-    2048,
-    2048
-   ],
-   "srgb": false,
-   "flipGreen": true,
-   "compression": "TC_NORMALMAP",
-   "streams": true,
-   "sizeLimit": 0
-  },
-  "T_SJ2_Watchman_Face_ORM": {
-   "size": [
-    2048,
-    2048
-   ],
-   "srgb": false,
-   "flipGreen": false,
-   "compression": "TC_MASKS",
-   "streams": true,
-   "sizeLimit": 0
-  },
-  "T_SJ2_Watchman_MSK": {
-   "size": [
-    2048,
-    2048
-   ],
-   "srgb": false,
-   "flipGreen": false,
-   "compression": "TC_MASKS",
-   "streams": true,
-   "sizeLimit": 0
-  },
-  "T_SJ2_Watchman_N": {
-   "size": [
-    4096,
-    4096
-   ],
-   "srgb": false,
-   "flipGreen": true,
-   "compression": "TC_NORMALMAP",
-   "streams": true,
-   "sizeLimit": 0
-  },
-  "T_SJ2_Watchman_ORM": {
+  "T_SJ2_Attendant_ORM": {
    "size": [
     4096,
     4096
@@ -1047,6 +343,72 @@
    "size": [
     4096,
     4096
+   ],
+   "srgb": false,
+   "flipGreen": false,
+   "compression": "TC_MASKS",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_Bronze_D": {
+   "size": [
+    2048,
+    2048
+   ],
+   "srgb": true,
+   "flipGreen": false,
+   "compression": "TC_BC7",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_Bronze_N": {
+   "size": [
+    2048,
+    2048
+   ],
+   "srgb": false,
+   "flipGreen": true,
+   "compression": "TC_NORMALMAP",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_Bronze_ORM": {
+   "size": [
+    2048,
+    2048
+   ],
+   "srgb": false,
+   "flipGreen": false,
+   "compression": "TC_MASKS",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_Ceramic_D": {
+   "size": [
+    2048,
+    2048
+   ],
+   "srgb": true,
+   "flipGreen": false,
+   "compression": "TC_BC7",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_Ceramic_N": {
+   "size": [
+    2048,
+    2048
+   ],
+   "srgb": false,
+   "flipGreen": true,
+   "compression": "TC_NORMALMAP",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_Ceramic_ORM": {
+   "size": [
+    2048,
+    2048
    ],
    "srgb": false,
    "flipGreen": false,
@@ -1285,6 +647,28 @@
    "streams": true,
    "sizeLimit": 0
   },
+  "T_SJ2_Drape_N": {
+   "size": [
+    1024,
+    1024
+   ],
+   "srgb": false,
+   "flipGreen": true,
+   "compression": "TC_NORMALMAP",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_Drape_ORM": {
+   "size": [
+    1024,
+    1024
+   ],
+   "srgb": false,
+   "flipGreen": false,
+   "compression": "TC_MASKS",
+   "streams": true,
+   "sizeLimit": 0
+  },
   "T_SJ2_Dyer_CLS": {
    "size": [
     2048,
@@ -1381,6 +765,116 @@
    "srgb": false,
    "flipGreen": false,
    "compression": "TC_MASKS",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_Escort_CLS": {
+   "size": [
+    2048,
+    2048
+   ],
+   "srgb": false,
+   "flipGreen": false,
+   "compression": "TC_MASKS",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_Escort_D": {
+   "size": [
+    4096,
+    4096
+   ],
+   "srgb": true,
+   "flipGreen": false,
+   "compression": "TC_BC7",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_Escort_Face_D": {
+   "size": [
+    2048,
+    2048
+   ],
+   "srgb": true,
+   "flipGreen": false,
+   "compression": "TC_BC7",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_Escort_Face_MSK": {
+   "size": [
+    2048,
+    2048
+   ],
+   "srgb": false,
+   "flipGreen": false,
+   "compression": "TC_MASKS",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_Escort_Face_N": {
+   "size": [
+    2048,
+    2048
+   ],
+   "srgb": false,
+   "flipGreen": true,
+   "compression": "TC_NORMALMAP",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_Escort_Face_ORM": {
+   "size": [
+    2048,
+    2048
+   ],
+   "srgb": false,
+   "flipGreen": false,
+   "compression": "TC_MASKS",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_Escort_MSK": {
+   "size": [
+    2048,
+    2048
+   ],
+   "srgb": false,
+   "flipGreen": false,
+   "compression": "TC_MASKS",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_Escort_N": {
+   "size": [
+    4096,
+    4096
+   ],
+   "srgb": false,
+   "flipGreen": true,
+   "compression": "TC_NORMALMAP",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_Escort_ORM": {
+   "size": [
+    4096,
+    4096
+   ],
+   "srgb": false,
+   "flipGreen": false,
+   "compression": "TC_MASKS",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_Eye_D": {
+   "size": [
+    2048,
+    2048
+   ],
+   "srgb": true,
+   "flipGreen": false,
+   "compression": "TC_BC7",
    "streams": true,
    "sizeLimit": 0
   },
@@ -1483,6 +977,215 @@
    "streams": true,
    "sizeLimit": 0
   },
+  "T_SJ2_Florist_CLS": {
+   "size": [
+    2048,
+    2048
+   ],
+   "srgb": false,
+   "flipGreen": false,
+   "compression": "TC_MASKS",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_Florist_D": {
+   "size": [
+    4096,
+    4096
+   ],
+   "srgb": true,
+   "flipGreen": false,
+   "compression": "TC_BC7",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_Florist_Face_D": {
+   "size": [
+    2048,
+    2048
+   ],
+   "srgb": true,
+   "flipGreen": false,
+   "compression": "TC_BC7",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_Florist_Face_MSK": {
+   "size": [
+    2048,
+    2048
+   ],
+   "srgb": false,
+   "flipGreen": false,
+   "compression": "TC_MASKS",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_Florist_Face_N": {
+   "size": [
+    2048,
+    2048
+   ],
+   "srgb": false,
+   "flipGreen": true,
+   "compression": "TC_NORMALMAP",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_Florist_Face_ORM": {
+   "size": [
+    2048,
+    2048
+   ],
+   "srgb": false,
+   "flipGreen": false,
+   "compression": "TC_MASKS",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_Florist_MSK": {
+   "size": [
+    2048,
+    2048
+   ],
+   "srgb": false,
+   "flipGreen": false,
+   "compression": "TC_MASKS",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_Florist_N": {
+   "size": [
+    4096,
+    4096
+   ],
+   "srgb": false,
+   "flipGreen": true,
+   "compression": "TC_NORMALMAP",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_Florist_ORM": {
+   "size": [
+    4096,
+    4096
+   ],
+   "srgb": false,
+   "flipGreen": false,
+   "compression": "TC_MASKS",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_Fray_DA": {
+   "size": [
+    2048,
+    2048
+   ],
+   "srgb": true,
+   "flipGreen": false,
+   "compression": "TC_BC7",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_Fray_N": {
+   "size": [
+    2048,
+    2048
+   ],
+   "srgb": false,
+   "flipGreen": true,
+   "compression": "TC_NORMALMAP",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_Hair_DA": {
+   "size": [
+    4096,
+    4096
+   ],
+   "srgb": true,
+   "flipGreen": false,
+   "compression": "TC_BC7",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_Hair_FLOW": {
+   "size": [
+    4096,
+    4096
+   ],
+   "srgb": false,
+   "flipGreen": false,
+   "compression": "TC_MASKS",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_Hair_HRT": {
+   "size": [
+    4096,
+    4096
+   ],
+   "srgb": false,
+   "flipGreen": false,
+   "compression": "TC_MASKS",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_Hemp_D": {
+   "size": [
+    2048,
+    2048
+   ],
+   "srgb": true,
+   "flipGreen": false,
+   "compression": "TC_BC7",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_Hemp_N": {
+   "size": [
+    2048,
+    2048
+   ],
+   "srgb": false,
+   "flipGreen": true,
+   "compression": "TC_NORMALMAP",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_Hemp_ORM": {
+   "size": [
+    2048,
+    2048
+   ],
+   "srgb": false,
+   "flipGreen": false,
+   "compression": "TC_MASKS",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_Hide_N": {
+   "size": [
+    1024,
+    1024
+   ],
+   "srgb": false,
+   "flipGreen": true,
+   "compression": "TC_NORMALMAP",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_Hide_ORM": {
+   "size": [
+    1024,
+    1024
+   ],
+   "srgb": false,
+   "flipGreen": false,
+   "compression": "TC_MASKS",
+   "streams": true,
+   "sizeLimit": 0
+  },
   "T_SJ2_Inspector_CLS": {
    "size": [
     2048,
@@ -1572,6 +1275,567 @@
    "sizeLimit": 0
   },
   "T_SJ2_Inspector_ORM": {
+   "size": [
+    4096,
+    4096
+   ],
+   "srgb": false,
+   "flipGreen": false,
+   "compression": "TC_MASKS",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_Instructor_CLS": {
+   "size": [
+    2048,
+    2048
+   ],
+   "srgb": false,
+   "flipGreen": false,
+   "compression": "TC_MASKS",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_Instructor_D": {
+   "size": [
+    4096,
+    4096
+   ],
+   "srgb": true,
+   "flipGreen": false,
+   "compression": "TC_BC7",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_Instructor_Face_D": {
+   "size": [
+    2048,
+    2048
+   ],
+   "srgb": true,
+   "flipGreen": false,
+   "compression": "TC_BC7",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_Instructor_Face_MSK": {
+   "size": [
+    2048,
+    2048
+   ],
+   "srgb": false,
+   "flipGreen": false,
+   "compression": "TC_MASKS",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_Instructor_Face_N": {
+   "size": [
+    2048,
+    2048
+   ],
+   "srgb": false,
+   "flipGreen": true,
+   "compression": "TC_NORMALMAP",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_Instructor_Face_ORM": {
+   "size": [
+    2048,
+    2048
+   ],
+   "srgb": false,
+   "flipGreen": false,
+   "compression": "TC_MASKS",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_Instructor_MSK": {
+   "size": [
+    2048,
+    2048
+   ],
+   "srgb": false,
+   "flipGreen": false,
+   "compression": "TC_MASKS",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_Instructor_N": {
+   "size": [
+    4096,
+    4096
+   ],
+   "srgb": false,
+   "flipGreen": true,
+   "compression": "TC_NORMALMAP",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_Instructor_ORM": {
+   "size": [
+    4096,
+    4096
+   ],
+   "srgb": false,
+   "flipGreen": false,
+   "compression": "TC_MASKS",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_Iron_D": {
+   "size": [
+    2048,
+    2048
+   ],
+   "srgb": true,
+   "flipGreen": false,
+   "compression": "TC_BC7",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_Iron_N": {
+   "size": [
+    2048,
+    2048
+   ],
+   "srgb": false,
+   "flipGreen": true,
+   "compression": "TC_NORMALMAP",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_Iron_ORM": {
+   "size": [
+    2048,
+    2048
+   ],
+   "srgb": false,
+   "flipGreen": false,
+   "compression": "TC_MASKS",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_Lacquer_D": {
+   "size": [
+    2048,
+    2048
+   ],
+   "srgb": true,
+   "flipGreen": false,
+   "compression": "TC_BC7",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_Lacquer_N": {
+   "size": [
+    2048,
+    2048
+   ],
+   "srgb": false,
+   "flipGreen": true,
+   "compression": "TC_NORMALMAP",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_Lacquer_ORM": {
+   "size": [
+    2048,
+    2048
+   ],
+   "srgb": false,
+   "flipGreen": false,
+   "compression": "TC_MASKS",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_LanternMaker_CLS": {
+   "size": [
+    2048,
+    2048
+   ],
+   "srgb": false,
+   "flipGreen": false,
+   "compression": "TC_MASKS",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_LanternMaker_D": {
+   "size": [
+    4096,
+    4096
+   ],
+   "srgb": true,
+   "flipGreen": false,
+   "compression": "TC_BC7",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_LanternMaker_Face_D": {
+   "size": [
+    2048,
+    2048
+   ],
+   "srgb": true,
+   "flipGreen": false,
+   "compression": "TC_BC7",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_LanternMaker_Face_MSK": {
+   "size": [
+    2048,
+    2048
+   ],
+   "srgb": false,
+   "flipGreen": false,
+   "compression": "TC_MASKS",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_LanternMaker_Face_N": {
+   "size": [
+    2048,
+    2048
+   ],
+   "srgb": false,
+   "flipGreen": true,
+   "compression": "TC_NORMALMAP",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_LanternMaker_Face_ORM": {
+   "size": [
+    2048,
+    2048
+   ],
+   "srgb": false,
+   "flipGreen": false,
+   "compression": "TC_MASKS",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_LanternMaker_MSK": {
+   "size": [
+    2048,
+    2048
+   ],
+   "srgb": false,
+   "flipGreen": false,
+   "compression": "TC_MASKS",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_LanternMaker_N": {
+   "size": [
+    4096,
+    4096
+   ],
+   "srgb": false,
+   "flipGreen": true,
+   "compression": "TC_NORMALMAP",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_LanternMaker_ORM": {
+   "size": [
+    4096,
+    4096
+   ],
+   "srgb": false,
+   "flipGreen": false,
+   "compression": "TC_MASKS",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_Lash_DA": {
+   "size": [
+    1024,
+    1024
+   ],
+   "srgb": true,
+   "flipGreen": false,
+   "compression": "TC_BC7",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_Leather_D": {
+   "size": [
+    2048,
+    2048
+   ],
+   "srgb": true,
+   "flipGreen": false,
+   "compression": "TC_BC7",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_Leather_N": {
+   "size": [
+    2048,
+    2048
+   ],
+   "srgb": false,
+   "flipGreen": true,
+   "compression": "TC_NORMALMAP",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_Leather_ORM": {
+   "size": [
+    2048,
+    2048
+   ],
+   "srgb": false,
+   "flipGreen": false,
+   "compression": "TC_MASKS",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_Linen_D": {
+   "size": [
+    2048,
+    2048
+   ],
+   "srgb": true,
+   "flipGreen": false,
+   "compression": "TC_BC7",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_Linen_N": {
+   "size": [
+    2048,
+    2048
+   ],
+   "srgb": false,
+   "flipGreen": true,
+   "compression": "TC_NORMALMAP",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_Linen_ORM": {
+   "size": [
+    2048,
+    2048
+   ],
+   "srgb": false,
+   "flipGreen": false,
+   "compression": "TC_MASKS",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_Mender_CLS": {
+   "size": [
+    2048,
+    2048
+   ],
+   "srgb": false,
+   "flipGreen": false,
+   "compression": "TC_MASKS",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_Mender_D": {
+   "size": [
+    4096,
+    4096
+   ],
+   "srgb": true,
+   "flipGreen": false,
+   "compression": "TC_BC7",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_Mender_Face_D": {
+   "size": [
+    2048,
+    2048
+   ],
+   "srgb": true,
+   "flipGreen": false,
+   "compression": "TC_BC7",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_Mender_Face_MSK": {
+   "size": [
+    2048,
+    2048
+   ],
+   "srgb": false,
+   "flipGreen": false,
+   "compression": "TC_MASKS",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_Mender_Face_N": {
+   "size": [
+    2048,
+    2048
+   ],
+   "srgb": false,
+   "flipGreen": true,
+   "compression": "TC_NORMALMAP",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_Mender_Face_ORM": {
+   "size": [
+    2048,
+    2048
+   ],
+   "srgb": false,
+   "flipGreen": false,
+   "compression": "TC_MASKS",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_Mender_MSK": {
+   "size": [
+    2048,
+    2048
+   ],
+   "srgb": false,
+   "flipGreen": false,
+   "compression": "TC_MASKS",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_Mender_N": {
+   "size": [
+    4096,
+    4096
+   ],
+   "srgb": false,
+   "flipGreen": true,
+   "compression": "TC_NORMALMAP",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_Mender_ORM": {
+   "size": [
+    4096,
+    4096
+   ],
+   "srgb": false,
+   "flipGreen": false,
+   "compression": "TC_MASKS",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_Mouth_D": {
+   "size": [
+    1024,
+    1024
+   ],
+   "srgb": true,
+   "flipGreen": false,
+   "compression": "TC_BC7",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_Mouth_ORM": {
+   "size": [
+    1024,
+    1024
+   ],
+   "srgb": false,
+   "flipGreen": false,
+   "compression": "TC_MASKS",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_Orchard_CLS": {
+   "size": [
+    2048,
+    2048
+   ],
+   "srgb": false,
+   "flipGreen": false,
+   "compression": "TC_MASKS",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_Orchard_D": {
+   "size": [
+    4096,
+    4096
+   ],
+   "srgb": true,
+   "flipGreen": false,
+   "compression": "TC_BC7",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_Orchard_Face_D": {
+   "size": [
+    2048,
+    2048
+   ],
+   "srgb": true,
+   "flipGreen": false,
+   "compression": "TC_BC7",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_Orchard_Face_MSK": {
+   "size": [
+    2048,
+    2048
+   ],
+   "srgb": false,
+   "flipGreen": false,
+   "compression": "TC_MASKS",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_Orchard_Face_N": {
+   "size": [
+    2048,
+    2048
+   ],
+   "srgb": false,
+   "flipGreen": true,
+   "compression": "TC_NORMALMAP",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_Orchard_Face_ORM": {
+   "size": [
+    2048,
+    2048
+   ],
+   "srgb": false,
+   "flipGreen": false,
+   "compression": "TC_MASKS",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_Orchard_MSK": {
+   "size": [
+    2048,
+    2048
+   ],
+   "srgb": false,
+   "flipGreen": false,
+   "compression": "TC_MASKS",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_Orchard_N": {
+   "size": [
+    4096,
+    4096
+   ],
+   "srgb": false,
+   "flipGreen": true,
+   "compression": "TC_NORMALMAP",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_Orchard_ORM": {
    "size": [
     4096,
     4096
@@ -1780,6 +2044,72 @@
    "streams": true,
    "sizeLimit": 0
   },
+  "T_SJ2_Quilt_D": {
+   "size": [
+    2048,
+    2048
+   ],
+   "srgb": true,
+   "flipGreen": false,
+   "compression": "TC_BC7",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_Quilt_N": {
+   "size": [
+    2048,
+    2048
+   ],
+   "srgb": false,
+   "flipGreen": true,
+   "compression": "TC_NORMALMAP",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_Quilt_ORM": {
+   "size": [
+    2048,
+    2048
+   ],
+   "srgb": false,
+   "flipGreen": false,
+   "compression": "TC_MASKS",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_Rope_D": {
+   "size": [
+    2048,
+    2048
+   ],
+   "srgb": true,
+   "flipGreen": false,
+   "compression": "TC_BC7",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_Rope_N": {
+   "size": [
+    2048,
+    2048
+   ],
+   "srgb": false,
+   "flipGreen": true,
+   "compression": "TC_NORMALMAP",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_Rope_ORM": {
+   "size": [
+    2048,
+    2048
+   ],
+   "srgb": false,
+   "flipGreen": false,
+   "compression": "TC_MASKS",
+   "streams": true,
+   "sizeLimit": 0
+  },
   "T_SJ2_Runner_CLS": {
    "size": [
     2048,
@@ -1869,6 +2199,105 @@
    "sizeLimit": 0
   },
   "T_SJ2_Runner_ORM": {
+   "size": [
+    4096,
+    4096
+   ],
+   "srgb": false,
+   "flipGreen": false,
+   "compression": "TC_MASKS",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_Scribe_CLS": {
+   "size": [
+    2048,
+    2048
+   ],
+   "srgb": false,
+   "flipGreen": false,
+   "compression": "TC_MASKS",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_Scribe_D": {
+   "size": [
+    4096,
+    4096
+   ],
+   "srgb": true,
+   "flipGreen": false,
+   "compression": "TC_BC7",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_Scribe_Face_D": {
+   "size": [
+    2048,
+    2048
+   ],
+   "srgb": true,
+   "flipGreen": false,
+   "compression": "TC_BC7",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_Scribe_Face_MSK": {
+   "size": [
+    2048,
+    2048
+   ],
+   "srgb": false,
+   "flipGreen": false,
+   "compression": "TC_MASKS",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_Scribe_Face_N": {
+   "size": [
+    2048,
+    2048
+   ],
+   "srgb": false,
+   "flipGreen": true,
+   "compression": "TC_NORMALMAP",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_Scribe_Face_ORM": {
+   "size": [
+    2048,
+    2048
+   ],
+   "srgb": false,
+   "flipGreen": false,
+   "compression": "TC_MASKS",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_Scribe_MSK": {
+   "size": [
+    2048,
+    2048
+   ],
+   "srgb": false,
+   "flipGreen": false,
+   "compression": "TC_MASKS",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_Scribe_N": {
+   "size": [
+    4096,
+    4096
+   ],
+   "srgb": false,
+   "flipGreen": true,
+   "compression": "TC_NORMALMAP",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_Scribe_ORM": {
    "size": [
     4096,
     4096
@@ -1971,6 +2400,138 @@
    "size": [
     4096,
     4096
+   ],
+   "srgb": false,
+   "flipGreen": false,
+   "compression": "TC_MASKS",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_SignalKeeper_CLS": {
+   "size": [
+    2048,
+    2048
+   ],
+   "srgb": false,
+   "flipGreen": false,
+   "compression": "TC_MASKS",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_SignalKeeper_D": {
+   "size": [
+    4096,
+    4096
+   ],
+   "srgb": true,
+   "flipGreen": false,
+   "compression": "TC_BC7",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_SignalKeeper_Face_D": {
+   "size": [
+    2048,
+    2048
+   ],
+   "srgb": true,
+   "flipGreen": false,
+   "compression": "TC_BC7",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_SignalKeeper_Face_MSK": {
+   "size": [
+    2048,
+    2048
+   ],
+   "srgb": false,
+   "flipGreen": false,
+   "compression": "TC_MASKS",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_SignalKeeper_Face_N": {
+   "size": [
+    2048,
+    2048
+   ],
+   "srgb": false,
+   "flipGreen": true,
+   "compression": "TC_NORMALMAP",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_SignalKeeper_Face_ORM": {
+   "size": [
+    2048,
+    2048
+   ],
+   "srgb": false,
+   "flipGreen": false,
+   "compression": "TC_MASKS",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_SignalKeeper_MSK": {
+   "size": [
+    2048,
+    2048
+   ],
+   "srgb": false,
+   "flipGreen": false,
+   "compression": "TC_MASKS",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_SignalKeeper_N": {
+   "size": [
+    4096,
+    4096
+   ],
+   "srgb": false,
+   "flipGreen": true,
+   "compression": "TC_NORMALMAP",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_SignalKeeper_ORM": {
+   "size": [
+    4096,
+    4096
+   ],
+   "srgb": false,
+   "flipGreen": false,
+   "compression": "TC_MASKS",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_Silk_D": {
+   "size": [
+    2048,
+    2048
+   ],
+   "srgb": true,
+   "flipGreen": false,
+   "compression": "TC_BC7",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_Silk_N": {
+   "size": [
+    2048,
+    2048
+   ],
+   "srgb": false,
+   "flipGreen": true,
+   "compression": "TC_NORMALMAP",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_Silk_ORM": {
+   "size": [
+    2048,
+    2048
    ],
    "srgb": false,
    "flipGreen": false,
@@ -2099,699 +2660,6 @@
    "streams": true,
    "sizeLimit": 0
   },
-  "T_SJ2_Attendant_CLS": {
-   "size": [
-    2048,
-    2048
-   ],
-   "srgb": false,
-   "flipGreen": false,
-   "compression": "TC_MASKS",
-   "streams": true,
-   "sizeLimit": 0
-  },
-  "T_SJ2_Attendant_D": {
-   "size": [
-    4096,
-    4096
-   ],
-   "srgb": true,
-   "flipGreen": false,
-   "compression": "TC_BC7",
-   "streams": true,
-   "sizeLimit": 0
-  },
-  "T_SJ2_Attendant_Face_D": {
-   "size": [
-    2048,
-    2048
-   ],
-   "srgb": true,
-   "flipGreen": false,
-   "compression": "TC_BC7",
-   "streams": true,
-   "sizeLimit": 0
-  },
-  "T_SJ2_Attendant_Face_MSK": {
-   "size": [
-    2048,
-    2048
-   ],
-   "srgb": false,
-   "flipGreen": false,
-   "compression": "TC_MASKS",
-   "streams": true,
-   "sizeLimit": 0
-  },
-  "T_SJ2_Attendant_Face_N": {
-   "size": [
-    2048,
-    2048
-   ],
-   "srgb": false,
-   "flipGreen": true,
-   "compression": "TC_NORMALMAP",
-   "streams": true,
-   "sizeLimit": 0
-  },
-  "T_SJ2_Attendant_Face_ORM": {
-   "size": [
-    2048,
-    2048
-   ],
-   "srgb": false,
-   "flipGreen": false,
-   "compression": "TC_MASKS",
-   "streams": true,
-   "sizeLimit": 0
-  },
-  "T_SJ2_Attendant_MSK": {
-   "size": [
-    2048,
-    2048
-   ],
-   "srgb": false,
-   "flipGreen": false,
-   "compression": "TC_MASKS",
-   "streams": true,
-   "sizeLimit": 0
-  },
-  "T_SJ2_Attendant_N": {
-   "size": [
-    4096,
-    4096
-   ],
-   "srgb": false,
-   "flipGreen": true,
-   "compression": "TC_NORMALMAP",
-   "streams": true,
-   "sizeLimit": 0
-  },
-  "T_SJ2_Attendant_ORM": {
-   "size": [
-    4096,
-    4096
-   ],
-   "srgb": false,
-   "flipGreen": false,
-   "compression": "TC_MASKS",
-   "streams": true,
-   "sizeLimit": 0
-  },
-  "T_SJ2_Escort_CLS": {
-   "size": [
-    2048,
-    2048
-   ],
-   "srgb": false,
-   "flipGreen": false,
-   "compression": "TC_MASKS",
-   "streams": true,
-   "sizeLimit": 0
-  },
-  "T_SJ2_Escort_D": {
-   "size": [
-    4096,
-    4096
-   ],
-   "srgb": true,
-   "flipGreen": false,
-   "compression": "TC_BC7",
-   "streams": true,
-   "sizeLimit": 0
-  },
-  "T_SJ2_Escort_Face_D": {
-   "size": [
-    2048,
-    2048
-   ],
-   "srgb": true,
-   "flipGreen": false,
-   "compression": "TC_BC7",
-   "streams": true,
-   "sizeLimit": 0
-  },
-  "T_SJ2_Escort_Face_MSK": {
-   "size": [
-    2048,
-    2048
-   ],
-   "srgb": false,
-   "flipGreen": false,
-   "compression": "TC_MASKS",
-   "streams": true,
-   "sizeLimit": 0
-  },
-  "T_SJ2_Escort_Face_N": {
-   "size": [
-    2048,
-    2048
-   ],
-   "srgb": false,
-   "flipGreen": true,
-   "compression": "TC_NORMALMAP",
-   "streams": true,
-   "sizeLimit": 0
-  },
-  "T_SJ2_Escort_Face_ORM": {
-   "size": [
-    2048,
-    2048
-   ],
-   "srgb": false,
-   "flipGreen": false,
-   "compression": "TC_MASKS",
-   "streams": true,
-   "sizeLimit": 0
-  },
-  "T_SJ2_Escort_MSK": {
-   "size": [
-    2048,
-    2048
-   ],
-   "srgb": false,
-   "flipGreen": false,
-   "compression": "TC_MASKS",
-   "streams": true,
-   "sizeLimit": 0
-  },
-  "T_SJ2_Escort_N": {
-   "size": [
-    4096,
-    4096
-   ],
-   "srgb": false,
-   "flipGreen": true,
-   "compression": "TC_NORMALMAP",
-   "streams": true,
-   "sizeLimit": 0
-  },
-  "T_SJ2_Escort_ORM": {
-   "size": [
-    4096,
-    4096
-   ],
-   "srgb": false,
-   "flipGreen": false,
-   "compression": "TC_MASKS",
-   "streams": true,
-   "sizeLimit": 0
-  },
-  "T_SJ2_Florist_CLS": {
-   "size": [
-    2048,
-    2048
-   ],
-   "srgb": false,
-   "flipGreen": false,
-   "compression": "TC_MASKS",
-   "streams": true,
-   "sizeLimit": 0
-  },
-  "T_SJ2_Florist_D": {
-   "size": [
-    4096,
-    4096
-   ],
-   "srgb": true,
-   "flipGreen": false,
-   "compression": "TC_BC7",
-   "streams": true,
-   "sizeLimit": 0
-  },
-  "T_SJ2_Florist_Face_D": {
-   "size": [
-    2048,
-    2048
-   ],
-   "srgb": true,
-   "flipGreen": false,
-   "compression": "TC_BC7",
-   "streams": true,
-   "sizeLimit": 0
-  },
-  "T_SJ2_Florist_Face_MSK": {
-   "size": [
-    2048,
-    2048
-   ],
-   "srgb": false,
-   "flipGreen": false,
-   "compression": "TC_MASKS",
-   "streams": true,
-   "sizeLimit": 0
-  },
-  "T_SJ2_Florist_Face_N": {
-   "size": [
-    2048,
-    2048
-   ],
-   "srgb": false,
-   "flipGreen": true,
-   "compression": "TC_NORMALMAP",
-   "streams": true,
-   "sizeLimit": 0
-  },
-  "T_SJ2_Florist_Face_ORM": {
-   "size": [
-    2048,
-    2048
-   ],
-   "srgb": false,
-   "flipGreen": false,
-   "compression": "TC_MASKS",
-   "streams": true,
-   "sizeLimit": 0
-  },
-  "T_SJ2_Florist_MSK": {
-   "size": [
-    2048,
-    2048
-   ],
-   "srgb": false,
-   "flipGreen": false,
-   "compression": "TC_MASKS",
-   "streams": true,
-   "sizeLimit": 0
-  },
-  "T_SJ2_Florist_N": {
-   "size": [
-    4096,
-    4096
-   ],
-   "srgb": false,
-   "flipGreen": true,
-   "compression": "TC_NORMALMAP",
-   "streams": true,
-   "sizeLimit": 0
-  },
-  "T_SJ2_Florist_ORM": {
-   "size": [
-    4096,
-    4096
-   ],
-   "srgb": false,
-   "flipGreen": false,
-   "compression": "TC_MASKS",
-   "streams": true,
-   "sizeLimit": 0
-  },
-  "T_SJ2_Instructor_CLS": {
-   "size": [
-    2048,
-    2048
-   ],
-   "srgb": false,
-   "flipGreen": false,
-   "compression": "TC_MASKS",
-   "streams": true,
-   "sizeLimit": 0
-  },
-  "T_SJ2_Instructor_D": {
-   "size": [
-    4096,
-    4096
-   ],
-   "srgb": true,
-   "flipGreen": false,
-   "compression": "TC_BC7",
-   "streams": true,
-   "sizeLimit": 0
-  },
-  "T_SJ2_Instructor_Face_D": {
-   "size": [
-    2048,
-    2048
-   ],
-   "srgb": true,
-   "flipGreen": false,
-   "compression": "TC_BC7",
-   "streams": true,
-   "sizeLimit": 0
-  },
-  "T_SJ2_Instructor_Face_MSK": {
-   "size": [
-    2048,
-    2048
-   ],
-   "srgb": false,
-   "flipGreen": false,
-   "compression": "TC_MASKS",
-   "streams": true,
-   "sizeLimit": 0
-  },
-  "T_SJ2_Instructor_Face_N": {
-   "size": [
-    2048,
-    2048
-   ],
-   "srgb": false,
-   "flipGreen": true,
-   "compression": "TC_NORMALMAP",
-   "streams": true,
-   "sizeLimit": 0
-  },
-  "T_SJ2_Instructor_Face_ORM": {
-   "size": [
-    2048,
-    2048
-   ],
-   "srgb": false,
-   "flipGreen": false,
-   "compression": "TC_MASKS",
-   "streams": true,
-   "sizeLimit": 0
-  },
-  "T_SJ2_Instructor_MSK": {
-   "size": [
-    2048,
-    2048
-   ],
-   "srgb": false,
-   "flipGreen": false,
-   "compression": "TC_MASKS",
-   "streams": true,
-   "sizeLimit": 0
-  },
-  "T_SJ2_Instructor_N": {
-   "size": [
-    4096,
-    4096
-   ],
-   "srgb": false,
-   "flipGreen": true,
-   "compression": "TC_NORMALMAP",
-   "streams": true,
-   "sizeLimit": 0
-  },
-  "T_SJ2_Instructor_ORM": {
-   "size": [
-    4096,
-    4096
-   ],
-   "srgb": false,
-   "flipGreen": false,
-   "compression": "TC_MASKS",
-   "streams": true,
-   "sizeLimit": 0
-  },
-  "T_SJ2_LanternMaker_CLS": {
-   "size": [
-    2048,
-    2048
-   ],
-   "srgb": false,
-   "flipGreen": false,
-   "compression": "TC_MASKS",
-   "streams": true,
-   "sizeLimit": 0
-  },
-  "T_SJ2_LanternMaker_D": {
-   "size": [
-    4096,
-    4096
-   ],
-   "srgb": true,
-   "flipGreen": false,
-   "compression": "TC_BC7",
-   "streams": true,
-   "sizeLimit": 0
-  },
-  "T_SJ2_LanternMaker_Face_D": {
-   "size": [
-    2048,
-    2048
-   ],
-   "srgb": true,
-   "flipGreen": false,
-   "compression": "TC_BC7",
-   "streams": true,
-   "sizeLimit": 0
-  },
-  "T_SJ2_LanternMaker_Face_MSK": {
-   "size": [
-    2048,
-    2048
-   ],
-   "srgb": false,
-   "flipGreen": false,
-   "compression": "TC_MASKS",
-   "streams": true,
-   "sizeLimit": 0
-  },
-  "T_SJ2_LanternMaker_Face_N": {
-   "size": [
-    2048,
-    2048
-   ],
-   "srgb": false,
-   "flipGreen": true,
-   "compression": "TC_NORMALMAP",
-   "streams": true,
-   "sizeLimit": 0
-  },
-  "T_SJ2_LanternMaker_Face_ORM": {
-   "size": [
-    2048,
-    2048
-   ],
-   "srgb": false,
-   "flipGreen": false,
-   "compression": "TC_MASKS",
-   "streams": true,
-   "sizeLimit": 0
-  },
-  "T_SJ2_LanternMaker_MSK": {
-   "size": [
-    2048,
-    2048
-   ],
-   "srgb": false,
-   "flipGreen": false,
-   "compression": "TC_MASKS",
-   "streams": true,
-   "sizeLimit": 0
-  },
-  "T_SJ2_LanternMaker_N": {
-   "size": [
-    4096,
-    4096
-   ],
-   "srgb": false,
-   "flipGreen": true,
-   "compression": "TC_NORMALMAP",
-   "streams": true,
-   "sizeLimit": 0
-  },
-  "T_SJ2_LanternMaker_ORM": {
-   "size": [
-    4096,
-    4096
-   ],
-   "srgb": false,
-   "flipGreen": false,
-   "compression": "TC_MASKS",
-   "streams": true,
-   "sizeLimit": 0
-  },
-  "T_SJ2_Orchard_CLS": {
-   "size": [
-    2048,
-    2048
-   ],
-   "srgb": false,
-   "flipGreen": false,
-   "compression": "TC_MASKS",
-   "streams": true,
-   "sizeLimit": 0
-  },
-  "T_SJ2_Orchard_D": {
-   "size": [
-    4096,
-    4096
-   ],
-   "srgb": true,
-   "flipGreen": false,
-   "compression": "TC_BC7",
-   "streams": true,
-   "sizeLimit": 0
-  },
-  "T_SJ2_Orchard_Face_D": {
-   "size": [
-    2048,
-    2048
-   ],
-   "srgb": true,
-   "flipGreen": false,
-   "compression": "TC_BC7",
-   "streams": true,
-   "sizeLimit": 0
-  },
-  "T_SJ2_Orchard_Face_MSK": {
-   "size": [
-    2048,
-    2048
-   ],
-   "srgb": false,
-   "flipGreen": false,
-   "compression": "TC_MASKS",
-   "streams": true,
-   "sizeLimit": 0
-  },
-  "T_SJ2_Orchard_Face_N": {
-   "size": [
-    2048,
-    2048
-   ],
-   "srgb": false,
-   "flipGreen": true,
-   "compression": "TC_NORMALMAP",
-   "streams": true,
-   "sizeLimit": 0
-  },
-  "T_SJ2_Orchard_Face_ORM": {
-   "size": [
-    2048,
-    2048
-   ],
-   "srgb": false,
-   "flipGreen": false,
-   "compression": "TC_MASKS",
-   "streams": true,
-   "sizeLimit": 0
-  },
-  "T_SJ2_Orchard_MSK": {
-   "size": [
-    2048,
-    2048
-   ],
-   "srgb": false,
-   "flipGreen": false,
-   "compression": "TC_MASKS",
-   "streams": true,
-   "sizeLimit": 0
-  },
-  "T_SJ2_Orchard_N": {
-   "size": [
-    4096,
-    4096
-   ],
-   "srgb": false,
-   "flipGreen": true,
-   "compression": "TC_NORMALMAP",
-   "streams": true,
-   "sizeLimit": 0
-  },
-  "T_SJ2_Orchard_ORM": {
-   "size": [
-    4096,
-    4096
-   ],
-   "srgb": false,
-   "flipGreen": false,
-   "compression": "TC_MASKS",
-   "streams": true,
-   "sizeLimit": 0
-  },
-  "T_SJ2_SignalKeeper_CLS": {
-   "size": [
-    2048,
-    2048
-   ],
-   "srgb": false,
-   "flipGreen": false,
-   "compression": "TC_MASKS",
-   "streams": true,
-   "sizeLimit": 0
-  },
-  "T_SJ2_SignalKeeper_D": {
-   "size": [
-    4096,
-    4096
-   ],
-   "srgb": true,
-   "flipGreen": false,
-   "compression": "TC_BC7",
-   "streams": true,
-   "sizeLimit": 0
-  },
-  "T_SJ2_SignalKeeper_Face_D": {
-   "size": [
-    2048,
-    2048
-   ],
-   "srgb": true,
-   "flipGreen": false,
-   "compression": "TC_BC7",
-   "streams": true,
-   "sizeLimit": 0
-  },
-  "T_SJ2_SignalKeeper_Face_MSK": {
-   "size": [
-    2048,
-    2048
-   ],
-   "srgb": false,
-   "flipGreen": false,
-   "compression": "TC_MASKS",
-   "streams": true,
-   "sizeLimit": 0
-  },
-  "T_SJ2_SignalKeeper_Face_N": {
-   "size": [
-    2048,
-    2048
-   ],
-   "srgb": false,
-   "flipGreen": true,
-   "compression": "TC_NORMALMAP",
-   "streams": true,
-   "sizeLimit": 0
-  },
-  "T_SJ2_SignalKeeper_Face_ORM": {
-   "size": [
-    2048,
-    2048
-   ],
-   "srgb": false,
-   "flipGreen": false,
-   "compression": "TC_MASKS",
-   "streams": true,
-   "sizeLimit": 0
-  },
-  "T_SJ2_SignalKeeper_MSK": {
-   "size": [
-    2048,
-    2048
-   ],
-   "srgb": false,
-   "flipGreen": false,
-   "compression": "TC_MASKS",
-   "streams": true,
-   "sizeLimit": 0
-  },
-  "T_SJ2_SignalKeeper_N": {
-   "size": [
-    4096,
-    4096
-   ],
-   "srgb": false,
-   "flipGreen": true,
-   "compression": "TC_NORMALMAP",
-   "streams": true,
-   "sizeLimit": 0
-  },
-  "T_SJ2_SignalKeeper_ORM": {
-   "size": [
-    4096,
-    4096
-   ],
-   "srgb": false,
-   "flipGreen": false,
-   "compression": "TC_MASKS",
-   "streams": true,
-   "sizeLimit": 0
-  },
   "T_SJ2_TeaHost_CLS": {
    "size": [
     2048,
@@ -2881,6 +2749,138 @@
    "sizeLimit": 0
   },
   "T_SJ2_TeaHost_ORM": {
+   "size": [
+    4096,
+    4096
+   ],
+   "srgb": false,
+   "flipGreen": false,
+   "compression": "TC_MASKS",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_Timber_D": {
+   "size": [
+    2048,
+    2048
+   ],
+   "srgb": true,
+   "flipGreen": false,
+   "compression": "TC_BC7",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_Timber_N": {
+   "size": [
+    2048,
+    2048
+   ],
+   "srgb": false,
+   "flipGreen": true,
+   "compression": "TC_NORMALMAP",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_Timber_ORM": {
+   "size": [
+    2048,
+    2048
+   ],
+   "srgb": false,
+   "flipGreen": false,
+   "compression": "TC_MASKS",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_Watchman_CLS": {
+   "size": [
+    2048,
+    2048
+   ],
+   "srgb": false,
+   "flipGreen": false,
+   "compression": "TC_MASKS",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_Watchman_D": {
+   "size": [
+    4096,
+    4096
+   ],
+   "srgb": true,
+   "flipGreen": false,
+   "compression": "TC_BC7",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_Watchman_Face_D": {
+   "size": [
+    2048,
+    2048
+   ],
+   "srgb": true,
+   "flipGreen": false,
+   "compression": "TC_BC7",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_Watchman_Face_MSK": {
+   "size": [
+    2048,
+    2048
+   ],
+   "srgb": false,
+   "flipGreen": false,
+   "compression": "TC_MASKS",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_Watchman_Face_N": {
+   "size": [
+    2048,
+    2048
+   ],
+   "srgb": false,
+   "flipGreen": true,
+   "compression": "TC_NORMALMAP",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_Watchman_Face_ORM": {
+   "size": [
+    2048,
+    2048
+   ],
+   "srgb": false,
+   "flipGreen": false,
+   "compression": "TC_MASKS",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_Watchman_MSK": {
+   "size": [
+    2048,
+    2048
+   ],
+   "srgb": false,
+   "flipGreen": false,
+   "compression": "TC_MASKS",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_Watchman_N": {
+   "size": [
+    4096,
+    4096
+   ],
+   "srgb": false,
+   "flipGreen": true,
+   "compression": "TC_NORMALMAP",
+   "streams": true,
+   "sizeLimit": 0
+  },
+  "T_SJ2_Watchman_ORM": {
    "size": [
     4096,
     4096
@@ -3286,14 +3286,14 @@
      "slack": 0.0
     },
     {
-     "fromCm": 500.0,
-     "screenSize": 0.629436,
-     "slack": 0.012589
-    },
-    {
      "fromCm": 800.0,
      "screenSize": 0.393397,
      "slack": 0.007868
+    },
+    {
+     "fromCm": 1600.0,
+     "screenSize": 0.196699,
+     "slack": 0.003934
     }
    ],
    "materials": {
@@ -3320,6 +3320,16 @@
       "Silk_D": "T_SJ2_Silk_D",
       "Silk_N": "T_SJ2_Silk_N",
       "Silk_ORM": "T_SJ2_Silk_ORM"
+     },
+     "values": {
+      "Cloth": 1.0,
+      "CmPerUV": 205.0,
+      "FindSkin": 0.0,
+      "FineRough": 1.3,
+      "FineShine": 0.35,
+      "SkinDepth": 0.5,
+      "SkinLeast": 0.42,
+      "UseDetail": 1.0
      }
     },
     "M_SJ2_Porter_Face": {
@@ -3345,6 +3355,16 @@
       "Silk_D": "T_SJ2_Silk_D",
       "Silk_N": "T_SJ2_Silk_N",
       "Silk_ORM": "T_SJ2_Silk_ORM"
+     },
+     "values": {
+      "Cloth": 0.0,
+      "CmPerUV": 29.0,
+      "FindSkin": 0.0,
+      "FineRough": 1.3,
+      "FineShine": 0.35,
+      "HairIsSkin": 1.0,
+      "SkinDepth": 0.5,
+      "SkinLeast": 0.42
      }
     },
     "M_SJ2_Linen": {
@@ -3356,6 +3376,20 @@
       "Fold_ORM": "T_SJ2_Drape_ORM",
       "N": "T_SJ2_Linen_N",
       "ORM": "T_SJ2_Linen_ORM"
+     },
+     "values": {
+      "F0": 0.02,
+      "Fold": 0.8,
+      "FoldDeep": 0.1,
+      "FoldEverywhere": 0.0,
+      "FoldRub": 0.5,
+      "FoldUneven": 0.9,
+      "FoldWidthM": 0.72,
+      "Fuzz": 0.14,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 1.0,
+      "WidthM": 0.112
      }
     },
     "M_SJ2_Timber": {
@@ -3367,6 +3401,14 @@
       "Fold_ORM": "T_SJ2Lab_Cloth_ORM",
       "N": "T_SJ2_Timber_N",
       "ORM": "T_SJ2_Timber_ORM"
+     },
+     "values": {
+      "Coat": 0.12,
+      "CoatRough": 0.34,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 0.5,
+      "WidthM": 0.16
      }
     },
     "M_SJ2_Hemp": {
@@ -3378,6 +3420,20 @@
       "Fold_ORM": "T_SJ2_Drape_ORM",
       "N": "T_SJ2_Hemp_N",
       "ORM": "T_SJ2_Hemp_ORM"
+     },
+     "values": {
+      "F0": 0.02,
+      "Fold": 2.8,
+      "FoldDeep": 0.24,
+      "FoldEverywhere": 0.0,
+      "FoldRub": 0.8,
+      "FoldUneven": 1.0,
+      "FoldWidthM": 0.72,
+      "Fuzz": 0.2,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 1.0,
+      "WidthM": 0.16
      }
     },
     "M_SJ2_Rope": {
@@ -3389,6 +3445,14 @@
       "Fold_ORM": "T_SJ2Lab_Cloth_ORM",
       "N": "T_SJ2_Rope_N",
       "ORM": "T_SJ2_Rope_ORM"
+     },
+     "values": {
+      "F0": 0.02,
+      "Fuzz": 0.2,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 0.9,
+      "WidthM": 0.048
      }
     },
     "M_SJ2_Eye": {
@@ -3396,12 +3460,16 @@
      "parent": "M_SJ2_Eye",
      "textures": {
       "D": "T_SJ2_Eye_D"
-     }
+     },
+     "values": {}
     },
     "M_SJ2_EyeWet": {
      "material": "/Game/Characters/Residents/Surfaces/MI_R2_EyeWet",
      "parent": "M_SJ2_Wet",
-     "textures": {}
+     "textures": {},
+     "values": {
+      "UseDye": 1.0
+     }
     },
     "M_SJ2_Leather": {
      "material": "/Game/Characters/Residents/Surfaces/MI_R2_Leather",
@@ -3412,6 +3480,22 @@
       "Fold_ORM": "T_SJ2_Hide_ORM",
       "N": "T_SJ2_Leather_N",
       "ORM": "T_SJ2_Leather_ORM"
+     },
+     "values": {
+      "Coat": 0.0,
+      "CoatRough": 0.3,
+      "F0": 0.014,
+      "Fold": 1.1,
+      "FoldDeep": 0.3,
+      "FoldEverywhere": 1.0,
+      "FoldRub": 0.6,
+      "FoldUneven": 1.4,
+      "FoldWidthM": 0.72,
+      "Gloss": 1.3,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 0.35,
+      "WidthM": 0.15
      }
     },
     "M_SJ2_Fray": {
@@ -3420,6 +3504,9 @@
      "textures": {
       "DA": "T_SJ2_Fray_DA",
       "N": "T_SJ2_Fray_N"
+     },
+     "values": {
+      "Glow": 0.04
      }
     },
     "M_SJ2_Hair": {
@@ -3429,6 +3516,17 @@
       "DA": "T_SJ2_Hair_DA",
       "FLOW": "T_SJ2_Hair_FLOW",
       "HRT": "T_SJ2_Hair_HRT"
+     },
+     "values": {
+      "AlphaBias": 0.04,
+      "Ashen": 0.8,
+      "BroadShare": 0.2,
+      "Dark": 0.2,
+      "DarkFrom": 0.16,
+      "DarkTo": 0.3,
+      "F0": 0.006,
+      "Floor": 0.001,
+      "Tan": 0.0
      }
     },
     "M_SJ2_Lash": {
@@ -3436,6 +3534,13 @@
      "parent": "M_SJ2_Strand",
      "textures": {
       "DA": "T_SJ2_Lash_DA"
+     },
+     "values": {
+      "AlphaBias": 0.05,
+      "Backlit": 0.1,
+      "Roughness": 0.5,
+      "Specular": 0.18,
+      "StrandVary": 0.0
      }
     },
     "M_SJ2_Mouth": {
@@ -3444,6 +3549,9 @@
      "textures": {
       "D": "T_SJ2_Mouth_D",
       "ORM": "T_SJ2_Mouth_ORM"
+     },
+     "values": {
+      "SkinDepth": 0.4
      }
     }
    },
@@ -3619,14 +3727,14 @@
      "slack": 0.0
     },
     {
-     "fromCm": 500.0,
-     "screenSize": 0.584441,
-     "slack": 0.011689
-    },
-    {
      "fromCm": 800.0,
      "screenSize": 0.365276,
      "slack": 0.007306
+    },
+    {
+     "fromCm": 1600.0,
+     "screenSize": 0.182638,
+     "slack": 0.003653
     }
    ],
    "materials": {
@@ -3653,6 +3761,16 @@
       "Silk_D": "T_SJ2_Silk_D",
       "Silk_N": "T_SJ2_Silk_N",
       "Silk_ORM": "T_SJ2_Silk_ORM"
+     },
+     "values": {
+      "Cloth": 1.0,
+      "CmPerUV": 205.0,
+      "FindSkin": 0.0,
+      "FineRough": 1.3,
+      "FineShine": 0.35,
+      "SkinDepth": 0.5,
+      "SkinLeast": 0.42,
+      "UseDetail": 1.0
      }
     },
     "M_SJ2_Pilot_Face": {
@@ -3678,6 +3796,16 @@
       "Silk_D": "T_SJ2_Silk_D",
       "Silk_N": "T_SJ2_Silk_N",
       "Silk_ORM": "T_SJ2_Silk_ORM"
+     },
+     "values": {
+      "Cloth": 0.0,
+      "CmPerUV": 29.0,
+      "FindSkin": 0.0,
+      "FineRough": 1.3,
+      "FineShine": 0.35,
+      "HairIsSkin": 1.0,
+      "SkinDepth": 0.5,
+      "SkinLeast": 0.42
      }
     },
     "M_SJ2_Leather": {
@@ -3689,6 +3817,22 @@
       "Fold_ORM": "T_SJ2_Hide_ORM",
       "N": "T_SJ2_Leather_N",
       "ORM": "T_SJ2_Leather_ORM"
+     },
+     "values": {
+      "Coat": 0.0,
+      "CoatRough": 0.3,
+      "F0": 0.014,
+      "Fold": 1.1,
+      "FoldDeep": 0.3,
+      "FoldEverywhere": 1.0,
+      "FoldRub": 0.6,
+      "FoldUneven": 1.4,
+      "FoldWidthM": 0.72,
+      "Gloss": 1.3,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 0.35,
+      "WidthM": 0.15
      }
     },
     "M_SJ2_Bronze": {
@@ -3700,6 +3844,14 @@
       "Fold_ORM": "T_SJ2Lab_Cloth_ORM",
       "N": "T_SJ2_Bronze_N",
       "ORM": "T_SJ2_Bronze_ORM"
+     },
+     "values": {
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "WearBright": 1.2,
+      "WearRough": -0.14,
+      "Wet": 0.0,
+      "WidthM": 0.12
      }
     },
     "M_SJ2_Timber": {
@@ -3711,6 +3863,14 @@
       "Fold_ORM": "T_SJ2Lab_Cloth_ORM",
       "N": "T_SJ2_Timber_N",
       "ORM": "T_SJ2_Timber_ORM"
+     },
+     "values": {
+      "Coat": 0.12,
+      "CoatRough": 0.34,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 0.5,
+      "WidthM": 0.16
      }
     },
     "M_SJ2_Hemp": {
@@ -3722,6 +3882,20 @@
       "Fold_ORM": "T_SJ2_Drape_ORM",
       "N": "T_SJ2_Hemp_N",
       "ORM": "T_SJ2_Hemp_ORM"
+     },
+     "values": {
+      "F0": 0.02,
+      "Fold": 2.8,
+      "FoldDeep": 0.24,
+      "FoldEverywhere": 0.0,
+      "FoldRub": 0.8,
+      "FoldUneven": 1.0,
+      "FoldWidthM": 0.72,
+      "Fuzz": 0.2,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 1.0,
+      "WidthM": 0.16
      }
     },
     "M_SJ2_Eye": {
@@ -3729,12 +3903,16 @@
      "parent": "M_SJ2_Eye",
      "textures": {
       "D": "T_SJ2_Eye_D"
-     }
+     },
+     "values": {}
     },
     "M_SJ2_EyeWet": {
      "material": "/Game/Characters/Residents/Surfaces/MI_R2_EyeWet",
      "parent": "M_SJ2_Wet",
-     "textures": {}
+     "textures": {},
+     "values": {
+      "UseDye": 1.0
+     }
     },
     "M_SJ2_Rope": {
      "material": "/Game/Characters/Residents/Surfaces/MI_R2_Rope",
@@ -3745,6 +3923,14 @@
       "Fold_ORM": "T_SJ2Lab_Cloth_ORM",
       "N": "T_SJ2_Rope_N",
       "ORM": "T_SJ2_Rope_ORM"
+     },
+     "values": {
+      "F0": 0.02,
+      "Fuzz": 0.2,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 0.9,
+      "WidthM": 0.048
      }
     },
     "M_SJ2_Fray": {
@@ -3753,6 +3939,9 @@
      "textures": {
       "DA": "T_SJ2_Fray_DA",
       "N": "T_SJ2_Fray_N"
+     },
+     "values": {
+      "Glow": 0.04
      }
     },
     "M_SJ2_Straw": {
@@ -3761,6 +3950,9 @@
      "textures": {
       "DA": "T_SJ2_Straw_DA",
       "N": "T_SJ2_Straw_N"
+     },
+     "values": {
+      "Glow": 0.09
      }
     },
     "M_SJ2_Linen": {
@@ -3772,6 +3964,20 @@
       "Fold_ORM": "T_SJ2_Drape_ORM",
       "N": "T_SJ2_Linen_N",
       "ORM": "T_SJ2_Linen_ORM"
+     },
+     "values": {
+      "F0": 0.02,
+      "Fold": 0.8,
+      "FoldDeep": 0.1,
+      "FoldEverywhere": 0.0,
+      "FoldRub": 0.5,
+      "FoldUneven": 0.9,
+      "FoldWidthM": 0.72,
+      "Fuzz": 0.14,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 1.0,
+      "WidthM": 0.112
      }
     },
     "M_SJ2_Hair": {
@@ -3781,6 +3987,17 @@
       "DA": "T_SJ2_Hair_DA",
       "FLOW": "T_SJ2_Hair_FLOW",
       "HRT": "T_SJ2_Hair_HRT"
+     },
+     "values": {
+      "AlphaBias": 0.04,
+      "Ashen": 0.8,
+      "BroadShare": 0.2,
+      "Dark": 0.2,
+      "DarkFrom": 0.16,
+      "DarkTo": 0.3,
+      "F0": 0.006,
+      "Floor": 0.001,
+      "Tan": 0.0
      }
     },
     "M_SJ2_Lash": {
@@ -3788,6 +4005,13 @@
      "parent": "M_SJ2_Strand",
      "textures": {
       "DA": "T_SJ2_Lash_DA"
+     },
+     "values": {
+      "AlphaBias": 0.05,
+      "Backlit": 0.1,
+      "Roughness": 0.5,
+      "Specular": 0.18,
+      "StrandVary": 0.0
      }
     },
     "M_SJ2_Mouth": {
@@ -3796,6 +4020,9 @@
      "textures": {
       "D": "T_SJ2_Mouth_D",
       "ORM": "T_SJ2_Mouth_ORM"
+     },
+     "values": {
+      "SkinDepth": 0.4
      }
     }
    },
@@ -3967,14 +4194,14 @@
      "slack": 0.0
     },
     {
-     "fromCm": 500.0,
-     "screenSize": 0.633982,
-     "slack": 0.01268
-    },
-    {
      "fromCm": 800.0,
      "screenSize": 0.396239,
      "slack": 0.007925
+    },
+    {
+     "fromCm": 1600.0,
+     "screenSize": 0.198119,
+     "slack": 0.003962
     }
    ],
    "materials": {
@@ -4001,6 +4228,16 @@
       "Silk_D": "T_SJ2_Silk_D",
       "Silk_N": "T_SJ2_Silk_N",
       "Silk_ORM": "T_SJ2_Silk_ORM"
+     },
+     "values": {
+      "Cloth": 1.0,
+      "CmPerUV": 205.0,
+      "FindSkin": 0.0,
+      "FineRough": 1.3,
+      "FineShine": 0.35,
+      "SkinDepth": 0.5,
+      "SkinLeast": 0.42,
+      "UseDetail": 1.0
      }
     },
     "M_SJ2_Shipwright_Face": {
@@ -4026,6 +4263,16 @@
       "Silk_D": "T_SJ2_Silk_D",
       "Silk_N": "T_SJ2_Silk_N",
       "Silk_ORM": "T_SJ2_Silk_ORM"
+     },
+     "values": {
+      "Cloth": 0.0,
+      "CmPerUV": 29.0,
+      "FindSkin": 0.0,
+      "FineRough": 1.3,
+      "FineShine": 0.35,
+      "HairIsSkin": 1.0,
+      "SkinDepth": 0.5,
+      "SkinLeast": 0.42
      }
     },
     "M_SJ2_Timber": {
@@ -4037,6 +4284,14 @@
       "Fold_ORM": "T_SJ2Lab_Cloth_ORM",
       "N": "T_SJ2_Timber_N",
       "ORM": "T_SJ2_Timber_ORM"
+     },
+     "values": {
+      "Coat": 0.12,
+      "CoatRough": 0.34,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 0.5,
+      "WidthM": 0.16
      }
     },
     "M_SJ2_Iron": {
@@ -4048,6 +4303,15 @@
       "Fold_ORM": "T_SJ2Lab_Cloth_ORM",
       "N": "T_SJ2_Iron_N",
       "ORM": "T_SJ2_Iron_ORM"
+     },
+     "values": {
+      "Bare": 0.12,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "WearBright": 3.2,
+      "WearRough": -0.14,
+      "Wet": 0.0,
+      "WidthM": 0.16
      }
     },
     "M_SJ2_Leather": {
@@ -4059,6 +4323,22 @@
       "Fold_ORM": "T_SJ2_Hide_ORM",
       "N": "T_SJ2_Leather_N",
       "ORM": "T_SJ2_Leather_ORM"
+     },
+     "values": {
+      "Coat": 0.0,
+      "CoatRough": 0.3,
+      "F0": 0.014,
+      "Fold": 1.1,
+      "FoldDeep": 0.3,
+      "FoldEverywhere": 1.0,
+      "FoldRub": 0.6,
+      "FoldUneven": 1.4,
+      "FoldWidthM": 0.72,
+      "Gloss": 1.3,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 0.35,
+      "WidthM": 0.15
      }
     },
     "M_SJ2_Hemp": {
@@ -4070,6 +4350,20 @@
       "Fold_ORM": "T_SJ2_Drape_ORM",
       "N": "T_SJ2_Hemp_N",
       "ORM": "T_SJ2_Hemp_ORM"
+     },
+     "values": {
+      "F0": 0.02,
+      "Fold": 2.8,
+      "FoldDeep": 0.24,
+      "FoldEverywhere": 0.0,
+      "FoldRub": 0.8,
+      "FoldUneven": 1.0,
+      "FoldWidthM": 0.72,
+      "Fuzz": 0.2,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 1.0,
+      "WidthM": 0.16
      }
     },
     "M_SJ2_Bronze": {
@@ -4081,6 +4375,14 @@
       "Fold_ORM": "T_SJ2Lab_Cloth_ORM",
       "N": "T_SJ2_Bronze_N",
       "ORM": "T_SJ2_Bronze_ORM"
+     },
+     "values": {
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "WearBright": 1.2,
+      "WearRough": -0.14,
+      "Wet": 0.0,
+      "WidthM": 0.12
      }
     },
     "M_SJ2_Eye": {
@@ -4088,12 +4390,16 @@
      "parent": "M_SJ2_Eye",
      "textures": {
       "D": "T_SJ2_Eye_D"
-     }
+     },
+     "values": {}
     },
     "M_SJ2_EyeWet": {
      "material": "/Game/Characters/Residents/Surfaces/MI_R2_EyeWet",
      "parent": "M_SJ2_Wet",
-     "textures": {}
+     "textures": {},
+     "values": {
+      "UseDye": 1.0
+     }
     },
     "M_SJ2_Linen": {
      "material": "/Game/Characters/Residents/Surfaces/MI_R2_Linen",
@@ -4104,6 +4410,20 @@
       "Fold_ORM": "T_SJ2_Drape_ORM",
       "N": "T_SJ2_Linen_N",
       "ORM": "T_SJ2_Linen_ORM"
+     },
+     "values": {
+      "F0": 0.02,
+      "Fold": 0.8,
+      "FoldDeep": 0.1,
+      "FoldEverywhere": 0.0,
+      "FoldRub": 0.5,
+      "FoldUneven": 0.9,
+      "FoldWidthM": 0.72,
+      "Fuzz": 0.14,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 1.0,
+      "WidthM": 0.112
      }
     },
     "M_SJ2_Rope": {
@@ -4115,6 +4435,14 @@
       "Fold_ORM": "T_SJ2Lab_Cloth_ORM",
       "N": "T_SJ2_Rope_N",
       "ORM": "T_SJ2_Rope_ORM"
+     },
+     "values": {
+      "F0": 0.02,
+      "Fuzz": 0.2,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 0.9,
+      "WidthM": 0.048
      }
     },
     "M_SJ2_Fray": {
@@ -4123,15 +4451,29 @@
      "textures": {
       "DA": "T_SJ2_Fray_DA",
       "N": "T_SJ2_Fray_N"
+     },
+     "values": {
+      "Glow": 0.04
      }
     },
     "M_SJ2_Hair": {
-     "material": "/Game/Characters/Residents/Surfaces/MI_R2_Hair",
+     "material": "/Game/Characters/Residents/Shipwright/MI_Shipwright_R2_Hair",
      "parent": "M_SJ2_Lock",
      "textures": {
       "DA": "T_SJ2_Hair_DA",
       "FLOW": "T_SJ2_Hair_FLOW",
       "HRT": "T_SJ2_Hair_HRT"
+     },
+     "values": {
+      "AlphaBias": 0.04,
+      "Ashen": 0.8,
+      "BroadShare": 0.2,
+      "Dark": 0.2,
+      "DarkFrom": 0.08,
+      "DarkTo": 0.108,
+      "F0": 0.006,
+      "Floor": 0.001,
+      "Tan": 0.0
      }
     },
     "M_SJ2_Lash": {
@@ -4139,6 +4481,13 @@
      "parent": "M_SJ2_Strand",
      "textures": {
       "DA": "T_SJ2_Lash_DA"
+     },
+     "values": {
+      "AlphaBias": 0.05,
+      "Backlit": 0.1,
+      "Roughness": 0.5,
+      "Specular": 0.18,
+      "StrandVary": 0.0
      }
     },
     "M_SJ2_Mouth": {
@@ -4147,6 +4496,9 @@
      "textures": {
       "D": "T_SJ2_Mouth_D",
       "ORM": "T_SJ2_Mouth_ORM"
+     },
+     "values": {
+      "SkinDepth": 0.4
      }
     }
    },
@@ -4312,14 +4664,14 @@
      "slack": 0.0
     },
     {
-     "fromCm": 500.0,
-     "screenSize": 0.60265,
-     "slack": 0.012053
-    },
-    {
      "fromCm": 800.0,
      "screenSize": 0.376656,
      "slack": 0.007533
+    },
+    {
+     "fromCm": 1600.0,
+     "screenSize": 0.188328,
+     "slack": 0.003767
     }
    ],
    "materials": {
@@ -4346,6 +4698,16 @@
       "Silk_D": "T_SJ2_Silk_D",
       "Silk_N": "T_SJ2_Silk_N",
       "Silk_ORM": "T_SJ2_Silk_ORM"
+     },
+     "values": {
+      "Cloth": 1.0,
+      "CmPerUV": 205.0,
+      "FindSkin": 0.0,
+      "FineRough": 1.3,
+      "FineShine": 0.35,
+      "SkinDepth": 0.5,
+      "SkinLeast": 0.42,
+      "UseDetail": 1.0
      }
     },
     "M_SJ2_Runner_Face": {
@@ -4371,6 +4733,16 @@
       "Silk_D": "T_SJ2_Silk_D",
       "Silk_N": "T_SJ2_Silk_N",
       "Silk_ORM": "T_SJ2_Silk_ORM"
+     },
+     "values": {
+      "Cloth": 0.0,
+      "CmPerUV": 29.0,
+      "FindSkin": 0.0,
+      "FineRough": 1.3,
+      "FineShine": 0.35,
+      "HairIsSkin": 1.0,
+      "SkinDepth": 0.5,
+      "SkinLeast": 0.42
      }
     },
     "M_SJ2_Linen": {
@@ -4382,6 +4754,20 @@
       "Fold_ORM": "T_SJ2_Drape_ORM",
       "N": "T_SJ2_Linen_N",
       "ORM": "T_SJ2_Linen_ORM"
+     },
+     "values": {
+      "F0": 0.02,
+      "Fold": 0.8,
+      "FoldDeep": 0.1,
+      "FoldEverywhere": 0.0,
+      "FoldRub": 0.5,
+      "FoldUneven": 0.9,
+      "FoldWidthM": 0.72,
+      "Fuzz": 0.14,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 1.0,
+      "WidthM": 0.112
      }
     },
     "M_SJ2_Leather": {
@@ -4393,6 +4779,22 @@
       "Fold_ORM": "T_SJ2_Hide_ORM",
       "N": "T_SJ2_Leather_N",
       "ORM": "T_SJ2_Leather_ORM"
+     },
+     "values": {
+      "Coat": 0.0,
+      "CoatRough": 0.3,
+      "F0": 0.014,
+      "Fold": 1.1,
+      "FoldDeep": 0.3,
+      "FoldEverywhere": 1.0,
+      "FoldRub": 0.6,
+      "FoldUneven": 1.4,
+      "FoldWidthM": 0.72,
+      "Gloss": 1.3,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 0.35,
+      "WidthM": 0.15
      }
     },
     "M_SJ2_Rope": {
@@ -4404,6 +4806,14 @@
       "Fold_ORM": "T_SJ2Lab_Cloth_ORM",
       "N": "T_SJ2_Rope_N",
       "ORM": "T_SJ2_Rope_ORM"
+     },
+     "values": {
+      "F0": 0.02,
+      "Fuzz": 0.2,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 0.9,
+      "WidthM": 0.048
      }
     },
     "M_SJ2_Silk": {
@@ -4415,6 +4825,22 @@
       "Fold_ORM": "T_SJ2_Drape_ORM",
       "N": "T_SJ2_Silk_N",
       "ORM": "T_SJ2_Silk_ORM"
+     },
+     "values": {
+      "Aniso": 0.35,
+      "F0": 0.014,
+      "Fold": 0.55,
+      "FoldDeep": 0.1,
+      "FoldEverywhere": 0.0,
+      "FoldRub": 0.05,
+      "FoldUneven": 0.4,
+      "FoldWidthM": 0.72,
+      "Fuzz": 0.08,
+      "Gloss": 1.35,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 0.8,
+      "WidthM": 0.108
      }
     },
     "M_SJ2_Bronze": {
@@ -4426,6 +4852,14 @@
       "Fold_ORM": "T_SJ2Lab_Cloth_ORM",
       "N": "T_SJ2_Bronze_N",
       "ORM": "T_SJ2_Bronze_ORM"
+     },
+     "values": {
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "WearBright": 1.2,
+      "WearRough": -0.14,
+      "Wet": 0.0,
+      "WidthM": 0.12
      }
     },
     "M_SJ2_Eye": {
@@ -4433,12 +4867,16 @@
      "parent": "M_SJ2_Eye",
      "textures": {
       "D": "T_SJ2_Eye_D"
-     }
+     },
+     "values": {}
     },
     "M_SJ2_EyeWet": {
      "material": "/Game/Characters/Residents/Surfaces/MI_R2_EyeWet",
      "parent": "M_SJ2_Wet",
-     "textures": {}
+     "textures": {},
+     "values": {
+      "UseDye": 1.0
+     }
     },
     "M_SJ2_Hemp": {
      "material": "/Game/Characters/Residents/Surfaces/MI_R2_Hemp",
@@ -4449,6 +4887,20 @@
       "Fold_ORM": "T_SJ2_Drape_ORM",
       "N": "T_SJ2_Hemp_N",
       "ORM": "T_SJ2_Hemp_ORM"
+     },
+     "values": {
+      "F0": 0.02,
+      "Fold": 2.8,
+      "FoldDeep": 0.24,
+      "FoldEverywhere": 0.0,
+      "FoldRub": 0.8,
+      "FoldUneven": 1.0,
+      "FoldWidthM": 0.72,
+      "Fuzz": 0.2,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 1.0,
+      "WidthM": 0.16
      }
     },
     "M_SJ2_Fray": {
@@ -4457,6 +4909,9 @@
      "textures": {
       "DA": "T_SJ2_Fray_DA",
       "N": "T_SJ2_Fray_N"
+     },
+     "values": {
+      "Glow": 0.04
      }
     },
     "M_SJ2_Hair": {
@@ -4466,6 +4921,17 @@
       "DA": "T_SJ2_Hair_DA",
       "FLOW": "T_SJ2_Hair_FLOW",
       "HRT": "T_SJ2_Hair_HRT"
+     },
+     "values": {
+      "AlphaBias": 0.04,
+      "Ashen": 0.8,
+      "BroadShare": 0.2,
+      "Dark": 0.2,
+      "DarkFrom": 0.16,
+      "DarkTo": 0.3,
+      "F0": 0.006,
+      "Floor": 0.001,
+      "Tan": 0.0
      }
     },
     "M_SJ2_Lash": {
@@ -4473,6 +4939,13 @@
      "parent": "M_SJ2_Strand",
      "textures": {
       "DA": "T_SJ2_Lash_DA"
+     },
+     "values": {
+      "AlphaBias": 0.05,
+      "Backlit": 0.1,
+      "Roughness": 0.5,
+      "Specular": 0.18,
+      "StrandVary": 0.0
      }
     },
     "M_SJ2_Mouth": {
@@ -4481,6 +4954,9 @@
      "textures": {
       "D": "T_SJ2_Mouth_D",
       "ORM": "T_SJ2_Mouth_ORM"
+     },
+     "values": {
+      "SkinDepth": 0.4
      }
     }
    },
@@ -4650,14 +5126,14 @@
      "slack": 0.0
     },
     {
-     "fromCm": 500.0,
-     "screenSize": 0.559735,
-     "slack": 0.011195
-    },
-    {
      "fromCm": 800.0,
      "screenSize": 0.349834,
      "slack": 0.006997
+    },
+    {
+     "fromCm": 1600.0,
+     "screenSize": 0.174917,
+     "slack": 0.003498
     }
    ],
    "materials": {
@@ -4684,6 +5160,16 @@
       "Silk_D": "T_SJ2_Silk_D",
       "Silk_N": "T_SJ2_Silk_N",
       "Silk_ORM": "T_SJ2_Silk_ORM"
+     },
+     "values": {
+      "Cloth": 1.0,
+      "CmPerUV": 205.0,
+      "FindSkin": 0.0,
+      "FineRough": 1.3,
+      "FineShine": 0.35,
+      "SkinDepth": 0.5,
+      "SkinLeast": 0.42,
+      "UseDetail": 1.0
      }
     },
     "M_SJ2_TeaFactor_Face": {
@@ -4709,6 +5195,16 @@
       "Silk_D": "T_SJ2_Silk_D",
       "Silk_N": "T_SJ2_Silk_N",
       "Silk_ORM": "T_SJ2_Silk_ORM"
+     },
+     "values": {
+      "Cloth": 0.0,
+      "CmPerUV": 29.0,
+      "FindSkin": 0.0,
+      "FineRough": 1.3,
+      "FineShine": 0.35,
+      "HairIsSkin": 1.0,
+      "SkinDepth": 0.5,
+      "SkinLeast": 0.42
      }
     },
     "M_SJ2_Leather": {
@@ -4720,6 +5216,22 @@
       "Fold_ORM": "T_SJ2_Hide_ORM",
       "N": "T_SJ2_Leather_N",
       "ORM": "T_SJ2_Leather_ORM"
+     },
+     "values": {
+      "Coat": 0.0,
+      "CoatRough": 0.3,
+      "F0": 0.014,
+      "Fold": 1.1,
+      "FoldDeep": 0.3,
+      "FoldEverywhere": 1.0,
+      "FoldRub": 0.6,
+      "FoldUneven": 1.4,
+      "FoldWidthM": 0.72,
+      "Gloss": 1.3,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 0.35,
+      "WidthM": 0.15
      }
     },
     "M_SJ2_Bronze": {
@@ -4731,6 +5243,14 @@
       "Fold_ORM": "T_SJ2Lab_Cloth_ORM",
       "N": "T_SJ2_Bronze_N",
       "ORM": "T_SJ2_Bronze_ORM"
+     },
+     "values": {
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "WearBright": 1.2,
+      "WearRough": -0.14,
+      "Wet": 0.0,
+      "WidthM": 0.12
      }
     },
     "M_SJ2_Lacquer": {
@@ -4742,6 +5262,15 @@
       "Fold_ORM": "T_SJ2Lab_Cloth_ORM",
       "N": "T_SJ2_Lacquer_N",
       "ORM": "T_SJ2_Lacquer_ORM"
+     },
+     "values": {
+      "Coat": 0.25,
+      "CoatRough": 0.22,
+      "F0": 0.035,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 0.0,
+      "WidthM": 0.2
      }
     },
     "M_SJ2_Hemp": {
@@ -4753,6 +5282,20 @@
       "Fold_ORM": "T_SJ2_Drape_ORM",
       "N": "T_SJ2_Hemp_N",
       "ORM": "T_SJ2_Hemp_ORM"
+     },
+     "values": {
+      "F0": 0.02,
+      "Fold": 2.8,
+      "FoldDeep": 0.24,
+      "FoldEverywhere": 0.0,
+      "FoldRub": 0.8,
+      "FoldUneven": 1.0,
+      "FoldWidthM": 0.72,
+      "Fuzz": 0.2,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 1.0,
+      "WidthM": 0.16
      }
     },
     "M_SJ2_Eye": {
@@ -4760,12 +5303,16 @@
      "parent": "M_SJ2_Eye",
      "textures": {
       "D": "T_SJ2_Eye_D"
-     }
+     },
+     "values": {}
     },
     "M_SJ2_EyeWet": {
      "material": "/Game/Characters/Residents/Surfaces/MI_R2_EyeWet",
      "parent": "M_SJ2_Wet",
-     "textures": {}
+     "textures": {},
+     "values": {
+      "UseDye": 1.0
+     }
     },
     "M_SJ2_Linen": {
      "material": "/Game/Characters/Residents/Surfaces/MI_R2_Linen",
@@ -4776,6 +5323,20 @@
       "Fold_ORM": "T_SJ2_Drape_ORM",
       "N": "T_SJ2_Linen_N",
       "ORM": "T_SJ2_Linen_ORM"
+     },
+     "values": {
+      "F0": 0.02,
+      "Fold": 0.8,
+      "FoldDeep": 0.1,
+      "FoldEverywhere": 0.0,
+      "FoldRub": 0.5,
+      "FoldUneven": 0.9,
+      "FoldWidthM": 0.72,
+      "Fuzz": 0.14,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 1.0,
+      "WidthM": 0.112
      }
     },
     "M_SJ2_Silk": {
@@ -4787,6 +5348,22 @@
       "Fold_ORM": "T_SJ2_Drape_ORM",
       "N": "T_SJ2_Silk_N",
       "ORM": "T_SJ2_Silk_ORM"
+     },
+     "values": {
+      "Aniso": 0.35,
+      "F0": 0.014,
+      "Fold": 0.55,
+      "FoldDeep": 0.1,
+      "FoldEverywhere": 0.0,
+      "FoldRub": 0.05,
+      "FoldUneven": 0.4,
+      "FoldWidthM": 0.72,
+      "Fuzz": 0.08,
+      "Gloss": 1.35,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 0.8,
+      "WidthM": 0.108
      }
     },
     "M_SJ2_Rope": {
@@ -4798,6 +5375,14 @@
       "Fold_ORM": "T_SJ2Lab_Cloth_ORM",
       "N": "T_SJ2_Rope_N",
       "ORM": "T_SJ2_Rope_ORM"
+     },
+     "values": {
+      "F0": 0.02,
+      "Fuzz": 0.2,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 0.9,
+      "WidthM": 0.048
      }
     },
     "M_SJ2_Brocade": {
@@ -4809,6 +5394,22 @@
       "Fold_ORM": "T_SJ2_Drape_ORM",
       "N": "T_SJ2_Brocade_N",
       "ORM": "T_SJ2_Brocade_ORM"
+     },
+     "values": {
+      "Aniso": 0.35,
+      "F0": 0.014,
+      "Fold": 0.4,
+      "FoldDeep": 0.08,
+      "FoldEverywhere": 0.0,
+      "FoldRub": 0.05,
+      "FoldUneven": 0.35,
+      "FoldWidthM": 0.72,
+      "Fuzz": 0.08,
+      "Gloss": 1.35,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 0.8,
+      "WidthM": 0.108
      }
     },
     "M_SJ2_Hair": {
@@ -4818,6 +5419,17 @@
       "DA": "T_SJ2_Hair_DA",
       "FLOW": "T_SJ2_Hair_FLOW",
       "HRT": "T_SJ2_Hair_HRT"
+     },
+     "values": {
+      "AlphaBias": 0.04,
+      "Ashen": 0.8,
+      "BroadShare": 0.2,
+      "Dark": 0.2,
+      "DarkFrom": 0.16,
+      "DarkTo": 0.3,
+      "F0": 0.006,
+      "Floor": 0.001,
+      "Tan": 0.0
      }
     },
     "M_SJ2_Lash": {
@@ -4825,6 +5437,13 @@
      "parent": "M_SJ2_Strand",
      "textures": {
       "DA": "T_SJ2_Lash_DA"
+     },
+     "values": {
+      "AlphaBias": 0.05,
+      "Backlit": 0.1,
+      "Roughness": 0.5,
+      "Specular": 0.18,
+      "StrandVary": 0.0
      }
     },
     "M_SJ2_Mouth": {
@@ -4833,6 +5452,9 @@
      "textures": {
       "D": "T_SJ2_Mouth_D",
       "ORM": "T_SJ2_Mouth_ORM"
+     },
+     "values": {
+      "SkinDepth": 0.4
      }
     }
    },
@@ -4994,14 +5616,14 @@
      "slack": 0.0
     },
     {
-     "fromCm": 500.0,
-     "screenSize": 0.587023,
-     "slack": 0.01174
-    },
-    {
      "fromCm": 800.0,
      "screenSize": 0.366889,
      "slack": 0.007338
+    },
+    {
+     "fromCm": 1600.0,
+     "screenSize": 0.183445,
+     "slack": 0.003669
     }
    ],
    "materials": {
@@ -5028,6 +5650,16 @@
       "Silk_D": "T_SJ2_Silk_D",
       "Silk_N": "T_SJ2_Silk_N",
       "Silk_ORM": "T_SJ2_Silk_ORM"
+     },
+     "values": {
+      "Cloth": 1.0,
+      "CmPerUV": 205.0,
+      "FindSkin": 0.0,
+      "FineRough": 1.3,
+      "FineShine": 0.35,
+      "SkinDepth": 0.5,
+      "SkinLeast": 0.42,
+      "UseDetail": 1.0
      }
     },
     "M_SJ2_FishSeller_Face": {
@@ -5053,6 +5685,16 @@
       "Silk_D": "T_SJ2_Silk_D",
       "Silk_N": "T_SJ2_Silk_N",
       "Silk_ORM": "T_SJ2_Silk_ORM"
+     },
+     "values": {
+      "Cloth": 0.0,
+      "CmPerUV": 29.0,
+      "FindSkin": 0.0,
+      "FineRough": 1.3,
+      "FineShine": 0.35,
+      "HairIsSkin": 1.0,
+      "SkinDepth": 0.5,
+      "SkinLeast": 0.42
      }
     },
     "M_SJ2_Timber": {
@@ -5064,6 +5706,14 @@
       "Fold_ORM": "T_SJ2Lab_Cloth_ORM",
       "N": "T_SJ2_Timber_N",
       "ORM": "T_SJ2_Timber_ORM"
+     },
+     "values": {
+      "Coat": 0.12,
+      "CoatRough": 0.34,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 0.5,
+      "WidthM": 0.16
      }
     },
     "M_SJ2_Hemp": {
@@ -5075,6 +5725,20 @@
       "Fold_ORM": "T_SJ2_Drape_ORM",
       "N": "T_SJ2_Hemp_N",
       "ORM": "T_SJ2_Hemp_ORM"
+     },
+     "values": {
+      "F0": 0.02,
+      "Fold": 2.8,
+      "FoldDeep": 0.24,
+      "FoldEverywhere": 0.0,
+      "FoldRub": 0.8,
+      "FoldUneven": 1.0,
+      "FoldWidthM": 0.72,
+      "Fuzz": 0.2,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 1.0,
+      "WidthM": 0.16
      }
     },
     "M_SJ2_Leather": {
@@ -5086,6 +5750,22 @@
       "Fold_ORM": "T_SJ2_Hide_ORM",
       "N": "T_SJ2_Leather_N",
       "ORM": "T_SJ2_Leather_ORM"
+     },
+     "values": {
+      "Coat": 0.0,
+      "CoatRough": 0.3,
+      "F0": 0.014,
+      "Fold": 1.1,
+      "FoldDeep": 0.3,
+      "FoldEverywhere": 1.0,
+      "FoldRub": 0.6,
+      "FoldUneven": 1.4,
+      "FoldWidthM": 0.72,
+      "Gloss": 1.3,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 0.35,
+      "WidthM": 0.15
      }
     },
     "M_SJ2_Eye": {
@@ -5093,12 +5773,16 @@
      "parent": "M_SJ2_Eye",
      "textures": {
       "D": "T_SJ2_Eye_D"
-     }
+     },
+     "values": {}
     },
     "M_SJ2_EyeWet": {
      "material": "/Game/Characters/Residents/Surfaces/MI_R2_EyeWet",
      "parent": "M_SJ2_Wet",
-     "textures": {}
+     "textures": {},
+     "values": {
+      "UseDye": 1.0
+     }
     },
     "M_SJ2_Linen": {
      "material": "/Game/Characters/Residents/Surfaces/MI_R2_Linen",
@@ -5109,6 +5793,20 @@
       "Fold_ORM": "T_SJ2_Drape_ORM",
       "N": "T_SJ2_Linen_N",
       "ORM": "T_SJ2_Linen_ORM"
+     },
+     "values": {
+      "F0": 0.02,
+      "Fold": 0.8,
+      "FoldDeep": 0.1,
+      "FoldEverywhere": 0.0,
+      "FoldRub": 0.5,
+      "FoldUneven": 0.9,
+      "FoldWidthM": 0.72,
+      "Fuzz": 0.14,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 1.0,
+      "WidthM": 0.112
      }
     },
     "M_SJ2_Rope": {
@@ -5120,6 +5818,14 @@
       "Fold_ORM": "T_SJ2Lab_Cloth_ORM",
       "N": "T_SJ2_Rope_N",
       "ORM": "T_SJ2_Rope_ORM"
+     },
+     "values": {
+      "F0": 0.02,
+      "Fuzz": 0.2,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 0.9,
+      "WidthM": 0.048
      }
     },
     "M_SJ2_Fray": {
@@ -5128,6 +5834,9 @@
      "textures": {
       "DA": "T_SJ2_Fray_DA",
       "N": "T_SJ2_Fray_N"
+     },
+     "values": {
+      "Glow": 0.04
      }
     },
     "M_SJ2_Hair": {
@@ -5137,6 +5846,17 @@
       "DA": "T_SJ2_Hair_DA",
       "FLOW": "T_SJ2_Hair_FLOW",
       "HRT": "T_SJ2_Hair_HRT"
+     },
+     "values": {
+      "AlphaBias": 0.04,
+      "Ashen": 0.8,
+      "BroadShare": 0.2,
+      "Dark": 0.2,
+      "DarkFrom": 0.16,
+      "DarkTo": 0.3,
+      "F0": 0.006,
+      "Floor": 0.001,
+      "Tan": 0.0
      }
     },
     "M_SJ2_Lash": {
@@ -5144,6 +5864,13 @@
      "parent": "M_SJ2_Strand",
      "textures": {
       "DA": "T_SJ2_Lash_DA"
+     },
+     "values": {
+      "AlphaBias": 0.05,
+      "Backlit": 0.1,
+      "Roughness": 0.5,
+      "Specular": 0.18,
+      "StrandVary": 0.0
      }
     },
     "M_SJ2_Mouth": {
@@ -5152,6 +5879,9 @@
      "textures": {
       "D": "T_SJ2_Mouth_D",
       "ORM": "T_SJ2_Mouth_ORM"
+     },
+     "values": {
+      "SkinDepth": 0.4
      }
     }
    },
@@ -5317,14 +6047,14 @@
      "slack": 0.0
     },
     {
-     "fromCm": 500.0,
-     "screenSize": 0.575546,
-     "slack": 0.011511
-    },
-    {
      "fromCm": 800.0,
      "screenSize": 0.359716,
      "slack": 0.007194
+    },
+    {
+     "fromCm": 1600.0,
+     "screenSize": 0.179858,
+     "slack": 0.003597
     }
    ],
    "materials": {
@@ -5351,6 +6081,16 @@
       "Silk_D": "T_SJ2_Silk_D",
       "Silk_N": "T_SJ2_Silk_N",
       "Silk_ORM": "T_SJ2_Silk_ORM"
+     },
+     "values": {
+      "Cloth": 1.0,
+      "CmPerUV": 205.0,
+      "FindSkin": 0.0,
+      "FineRough": 1.3,
+      "FineShine": 0.35,
+      "SkinDepth": 0.5,
+      "SkinLeast": 0.42,
+      "UseDetail": 1.0
      }
     },
     "M_SJ2_Dyer_Face": {
@@ -5376,6 +6116,16 @@
       "Silk_D": "T_SJ2_Silk_D",
       "Silk_N": "T_SJ2_Silk_N",
       "Silk_ORM": "T_SJ2_Silk_ORM"
+     },
+     "values": {
+      "Cloth": 0.0,
+      "CmPerUV": 29.0,
+      "FindSkin": 0.0,
+      "FineRough": 1.3,
+      "FineShine": 0.35,
+      "HairIsSkin": 1.0,
+      "SkinDepth": 0.5,
+      "SkinLeast": 0.42
      }
     },
     "M_SJ2_Timber": {
@@ -5387,6 +6137,14 @@
       "Fold_ORM": "T_SJ2Lab_Cloth_ORM",
       "N": "T_SJ2_Timber_N",
       "ORM": "T_SJ2_Timber_ORM"
+     },
+     "values": {
+      "Coat": 0.12,
+      "CoatRough": 0.34,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 0.5,
+      "WidthM": 0.16
      }
     },
     "M_SJ2_Leather": {
@@ -5398,6 +6156,22 @@
       "Fold_ORM": "T_SJ2_Hide_ORM",
       "N": "T_SJ2_Leather_N",
       "ORM": "T_SJ2_Leather_ORM"
+     },
+     "values": {
+      "Coat": 0.0,
+      "CoatRough": 0.3,
+      "F0": 0.014,
+      "Fold": 1.1,
+      "FoldDeep": 0.3,
+      "FoldEverywhere": 1.0,
+      "FoldRub": 0.6,
+      "FoldUneven": 1.4,
+      "FoldWidthM": 0.72,
+      "Gloss": 1.3,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 0.35,
+      "WidthM": 0.15
      }
     },
     "M_SJ2_Hemp": {
@@ -5409,6 +6183,20 @@
       "Fold_ORM": "T_SJ2_Drape_ORM",
       "N": "T_SJ2_Hemp_N",
       "ORM": "T_SJ2_Hemp_ORM"
+     },
+     "values": {
+      "F0": 0.02,
+      "Fold": 2.8,
+      "FoldDeep": 0.24,
+      "FoldEverywhere": 0.0,
+      "FoldRub": 0.8,
+      "FoldUneven": 1.0,
+      "FoldWidthM": 0.72,
+      "Fuzz": 0.2,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 1.0,
+      "WidthM": 0.16
      }
     },
     "M_SJ2_Silk": {
@@ -5420,6 +6208,22 @@
       "Fold_ORM": "T_SJ2_Drape_ORM",
       "N": "T_SJ2_Silk_N",
       "ORM": "T_SJ2_Silk_ORM"
+     },
+     "values": {
+      "Aniso": 0.35,
+      "F0": 0.014,
+      "Fold": 0.55,
+      "FoldDeep": 0.1,
+      "FoldEverywhere": 0.0,
+      "FoldRub": 0.05,
+      "FoldUneven": 0.4,
+      "FoldWidthM": 0.72,
+      "Fuzz": 0.08,
+      "Gloss": 1.35,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 0.8,
+      "WidthM": 0.108
      }
     },
     "M_SJ2_Rope": {
@@ -5431,6 +6235,14 @@
       "Fold_ORM": "T_SJ2Lab_Cloth_ORM",
       "N": "T_SJ2_Rope_N",
       "ORM": "T_SJ2_Rope_ORM"
+     },
+     "values": {
+      "F0": 0.02,
+      "Fuzz": 0.2,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 0.9,
+      "WidthM": 0.048
      }
     },
     "M_SJ2_Eye": {
@@ -5438,12 +6250,16 @@
      "parent": "M_SJ2_Eye",
      "textures": {
       "D": "T_SJ2_Eye_D"
-     }
+     },
+     "values": {}
     },
     "M_SJ2_EyeWet": {
      "material": "/Game/Characters/Residents/Surfaces/MI_R2_EyeWet",
      "parent": "M_SJ2_Wet",
-     "textures": {}
+     "textures": {},
+     "values": {
+      "UseDye": 1.0
+     }
     },
     "M_SJ2_Linen": {
      "material": "/Game/Characters/Residents/Surfaces/MI_R2_Linen",
@@ -5454,6 +6270,20 @@
       "Fold_ORM": "T_SJ2_Drape_ORM",
       "N": "T_SJ2_Linen_N",
       "ORM": "T_SJ2_Linen_ORM"
+     },
+     "values": {
+      "F0": 0.02,
+      "Fold": 0.8,
+      "FoldDeep": 0.1,
+      "FoldEverywhere": 0.0,
+      "FoldRub": 0.5,
+      "FoldUneven": 0.9,
+      "FoldWidthM": 0.72,
+      "Fuzz": 0.14,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 1.0,
+      "WidthM": 0.112
      }
     },
     "M_SJ2_Fray": {
@@ -5462,6 +6292,9 @@
      "textures": {
       "DA": "T_SJ2_Fray_DA",
       "N": "T_SJ2_Fray_N"
+     },
+     "values": {
+      "Glow": 0.04
      }
     },
     "M_SJ2_Hair": {
@@ -5471,6 +6304,17 @@
       "DA": "T_SJ2_Hair_DA",
       "FLOW": "T_SJ2_Hair_FLOW",
       "HRT": "T_SJ2_Hair_HRT"
+     },
+     "values": {
+      "AlphaBias": 0.04,
+      "Ashen": 0.8,
+      "BroadShare": 0.2,
+      "Dark": 0.2,
+      "DarkFrom": 0.16,
+      "DarkTo": 0.3,
+      "F0": 0.006,
+      "Floor": 0.001,
+      "Tan": 0.0
      }
     },
     "M_SJ2_Lash": {
@@ -5478,6 +6322,13 @@
      "parent": "M_SJ2_Strand",
      "textures": {
       "DA": "T_SJ2_Lash_DA"
+     },
+     "values": {
+      "AlphaBias": 0.05,
+      "Backlit": 0.1,
+      "Roughness": 0.5,
+      "Specular": 0.18,
+      "StrandVary": 0.0
      }
     },
     "M_SJ2_Mouth": {
@@ -5486,6 +6337,9 @@
      "textures": {
       "D": "T_SJ2_Mouth_D",
       "ORM": "T_SJ2_Mouth_ORM"
+     },
+     "values": {
+      "SkinDepth": 0.4
      }
     }
    },
@@ -5654,14 +6508,14 @@
      "slack": 0.0
     },
     {
-     "fromCm": 500.0,
-     "screenSize": 0.613184,
-     "slack": 0.012264
-    },
-    {
      "fromCm": 800.0,
      "screenSize": 0.38324,
      "slack": 0.007665
+    },
+    {
+     "fromCm": 1600.0,
+     "screenSize": 0.19162,
+     "slack": 0.003832
     }
    ],
    "materials": {
@@ -5688,6 +6542,16 @@
       "Silk_D": "T_SJ2_Silk_D",
       "Silk_N": "T_SJ2_Silk_N",
       "Silk_ORM": "T_SJ2_Silk_ORM"
+     },
+     "values": {
+      "Cloth": 1.0,
+      "CmPerUV": 205.0,
+      "FindSkin": 0.0,
+      "FineRough": 1.3,
+      "FineShine": 0.35,
+      "SkinDepth": 0.5,
+      "SkinLeast": 0.42,
+      "UseDetail": 1.0
      }
     },
     "M_SJ2_Cook_Face": {
@@ -5713,6 +6577,16 @@
       "Silk_D": "T_SJ2_Silk_D",
       "Silk_N": "T_SJ2_Silk_N",
       "Silk_ORM": "T_SJ2_Silk_ORM"
+     },
+     "values": {
+      "Cloth": 0.0,
+      "CmPerUV": 29.0,
+      "FindSkin": 0.0,
+      "FineRough": 1.3,
+      "FineShine": 0.35,
+      "HairIsSkin": 1.0,
+      "SkinDepth": 0.5,
+      "SkinLeast": 0.42
      }
     },
     "M_SJ2_Timber": {
@@ -5724,6 +6598,14 @@
       "Fold_ORM": "T_SJ2Lab_Cloth_ORM",
       "N": "T_SJ2_Timber_N",
       "ORM": "T_SJ2_Timber_ORM"
+     },
+     "values": {
+      "Coat": 0.12,
+      "CoatRough": 0.34,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 0.5,
+      "WidthM": 0.16
      }
     },
     "M_SJ2_Rope": {
@@ -5735,6 +6617,14 @@
       "Fold_ORM": "T_SJ2Lab_Cloth_ORM",
       "N": "T_SJ2_Rope_N",
       "ORM": "T_SJ2_Rope_ORM"
+     },
+     "values": {
+      "F0": 0.02,
+      "Fuzz": 0.2,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 0.9,
+      "WidthM": 0.048
      }
     },
     "M_SJ2_Leather": {
@@ -5746,6 +6636,22 @@
       "Fold_ORM": "T_SJ2_Hide_ORM",
       "N": "T_SJ2_Leather_N",
       "ORM": "T_SJ2_Leather_ORM"
+     },
+     "values": {
+      "Coat": 0.0,
+      "CoatRough": 0.3,
+      "F0": 0.014,
+      "Fold": 1.1,
+      "FoldDeep": 0.3,
+      "FoldEverywhere": 1.0,
+      "FoldRub": 0.6,
+      "FoldUneven": 1.4,
+      "FoldWidthM": 0.72,
+      "Gloss": 1.3,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 0.35,
+      "WidthM": 0.15
      }
     },
     "M_SJ2_Hemp": {
@@ -5757,6 +6663,20 @@
       "Fold_ORM": "T_SJ2_Drape_ORM",
       "N": "T_SJ2_Hemp_N",
       "ORM": "T_SJ2_Hemp_ORM"
+     },
+     "values": {
+      "F0": 0.02,
+      "Fold": 2.8,
+      "FoldDeep": 0.24,
+      "FoldEverywhere": 0.0,
+      "FoldRub": 0.8,
+      "FoldUneven": 1.0,
+      "FoldWidthM": 0.72,
+      "Fuzz": 0.2,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 1.0,
+      "WidthM": 0.16
      }
     },
     "M_SJ2_Bronze": {
@@ -5768,6 +6688,14 @@
       "Fold_ORM": "T_SJ2Lab_Cloth_ORM",
       "N": "T_SJ2_Bronze_N",
       "ORM": "T_SJ2_Bronze_ORM"
+     },
+     "values": {
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "WearBright": 1.2,
+      "WearRough": -0.14,
+      "Wet": 0.0,
+      "WidthM": 0.12
      }
     },
     "M_SJ2_Eye": {
@@ -5775,12 +6703,16 @@
      "parent": "M_SJ2_Eye",
      "textures": {
       "D": "T_SJ2_Eye_D"
-     }
+     },
+     "values": {}
     },
     "M_SJ2_EyeWet": {
      "material": "/Game/Characters/Residents/Surfaces/MI_R2_EyeWet",
      "parent": "M_SJ2_Wet",
-     "textures": {}
+     "textures": {},
+     "values": {
+      "UseDye": 1.0
+     }
     },
     "M_SJ2_Linen": {
      "material": "/Game/Characters/Residents/Surfaces/MI_R2_Linen",
@@ -5791,6 +6723,20 @@
       "Fold_ORM": "T_SJ2_Drape_ORM",
       "N": "T_SJ2_Linen_N",
       "ORM": "T_SJ2_Linen_ORM"
+     },
+     "values": {
+      "F0": 0.02,
+      "Fold": 0.8,
+      "FoldDeep": 0.1,
+      "FoldEverywhere": 0.0,
+      "FoldRub": 0.5,
+      "FoldUneven": 0.9,
+      "FoldWidthM": 0.72,
+      "Fuzz": 0.14,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 1.0,
+      "WidthM": 0.112
      }
     },
     "M_SJ2_Fray": {
@@ -5799,15 +6745,29 @@
      "textures": {
       "DA": "T_SJ2_Fray_DA",
       "N": "T_SJ2_Fray_N"
+     },
+     "values": {
+      "Glow": 0.04
      }
     },
     "M_SJ2_Hair": {
-     "material": "/Game/Characters/Residents/Surfaces/MI_R2_Hair",
+     "material": "/Game/Characters/Residents/Cook/MI_Cook_R2_Hair",
      "parent": "M_SJ2_Lock",
      "textures": {
       "DA": "T_SJ2_Hair_DA",
       "FLOW": "T_SJ2_Hair_FLOW",
       "HRT": "T_SJ2_Hair_HRT"
+     },
+     "values": {
+      "AlphaBias": 0.04,
+      "Ashen": 0.8,
+      "BroadShare": 0.2,
+      "Dark": 0.2,
+      "DarkFrom": 0.08,
+      "DarkTo": 0.108,
+      "F0": 0.006,
+      "Floor": 0.001,
+      "Tan": 0.0
      }
     },
     "M_SJ2_Lash": {
@@ -5815,6 +6775,13 @@
      "parent": "M_SJ2_Strand",
      "textures": {
       "DA": "T_SJ2_Lash_DA"
+     },
+     "values": {
+      "AlphaBias": 0.05,
+      "Backlit": 0.1,
+      "Roughness": 0.5,
+      "Specular": 0.18,
+      "StrandVary": 0.0
      }
     },
     "M_SJ2_Mouth": {
@@ -5823,6 +6790,9 @@
      "textures": {
       "D": "T_SJ2_Mouth_D",
       "ORM": "T_SJ2_Mouth_ORM"
+     },
+     "values": {
+      "SkinDepth": 0.4
      }
     }
    },
@@ -5988,14 +6958,14 @@
      "slack": 0.0
     },
     {
-     "fromCm": 500.0,
-     "screenSize": 0.694678,
-     "slack": 0.013894
-    },
-    {
      "fromCm": 800.0,
      "screenSize": 0.434174,
      "slack": 0.008683
+    },
+    {
+     "fromCm": 1600.0,
+     "screenSize": 0.217087,
+     "slack": 0.004342
     }
    ],
    "materials": {
@@ -6022,6 +6992,16 @@
       "Silk_D": "T_SJ2_Silk_D",
       "Silk_N": "T_SJ2_Silk_N",
       "Silk_ORM": "T_SJ2_Silk_ORM"
+     },
+     "values": {
+      "Cloth": 1.0,
+      "CmPerUV": 205.0,
+      "FindSkin": 0.0,
+      "FineRough": 1.3,
+      "FineShine": 0.35,
+      "SkinDepth": 0.5,
+      "SkinLeast": 0.42,
+      "UseDetail": 1.0
      }
     },
     "M_SJ2_Inspector_Face": {
@@ -6047,6 +7027,16 @@
       "Silk_D": "T_SJ2_Silk_D",
       "Silk_N": "T_SJ2_Silk_N",
       "Silk_ORM": "T_SJ2_Silk_ORM"
+     },
+     "values": {
+      "Cloth": 0.0,
+      "CmPerUV": 29.0,
+      "FindSkin": 0.0,
+      "FineRough": 1.3,
+      "FineShine": 0.35,
+      "HairIsSkin": 1.0,
+      "SkinDepth": 0.5,
+      "SkinLeast": 0.42
      }
     },
     "M_SJ2_Timber": {
@@ -6058,6 +7048,14 @@
       "Fold_ORM": "T_SJ2Lab_Cloth_ORM",
       "N": "T_SJ2_Timber_N",
       "ORM": "T_SJ2_Timber_ORM"
+     },
+     "values": {
+      "Coat": 0.12,
+      "CoatRough": 0.34,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 0.5,
+      "WidthM": 0.16
      }
     },
     "M_SJ2_Bronze": {
@@ -6069,6 +7067,14 @@
       "Fold_ORM": "T_SJ2Lab_Cloth_ORM",
       "N": "T_SJ2_Bronze_N",
       "ORM": "T_SJ2_Bronze_ORM"
+     },
+     "values": {
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "WearBright": 1.2,
+      "WearRough": -0.14,
+      "Wet": 0.0,
+      "WidthM": 0.12
      }
     },
     "M_SJ2_Rope": {
@@ -6080,6 +7086,14 @@
       "Fold_ORM": "T_SJ2Lab_Cloth_ORM",
       "N": "T_SJ2_Rope_N",
       "ORM": "T_SJ2_Rope_ORM"
+     },
+     "values": {
+      "F0": 0.02,
+      "Fuzz": 0.2,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 0.9,
+      "WidthM": 0.048
      }
     },
     "M_SJ2_Eye": {
@@ -6087,12 +7101,16 @@
      "parent": "M_SJ2_Eye",
      "textures": {
       "D": "T_SJ2_Eye_D"
-     }
+     },
+     "values": {}
     },
     "M_SJ2_EyeWet": {
      "material": "/Game/Characters/Residents/Surfaces/MI_R2_EyeWet",
      "parent": "M_SJ2_Wet",
-     "textures": {}
+     "textures": {},
+     "values": {
+      "UseDye": 1.0
+     }
     },
     "M_SJ2_Hemp": {
      "material": "/Game/Characters/Residents/Surfaces/MI_R2_Hemp",
@@ -6103,6 +7121,20 @@
       "Fold_ORM": "T_SJ2_Drape_ORM",
       "N": "T_SJ2_Hemp_N",
       "ORM": "T_SJ2_Hemp_ORM"
+     },
+     "values": {
+      "F0": 0.02,
+      "Fold": 2.8,
+      "FoldDeep": 0.24,
+      "FoldEverywhere": 0.0,
+      "FoldRub": 0.8,
+      "FoldUneven": 1.0,
+      "FoldWidthM": 0.72,
+      "Fuzz": 0.2,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 1.0,
+      "WidthM": 0.16
      }
     },
     "M_SJ2_Linen": {
@@ -6114,6 +7146,20 @@
       "Fold_ORM": "T_SJ2_Drape_ORM",
       "N": "T_SJ2_Linen_N",
       "ORM": "T_SJ2_Linen_ORM"
+     },
+     "values": {
+      "F0": 0.02,
+      "Fold": 0.8,
+      "FoldDeep": 0.1,
+      "FoldEverywhere": 0.0,
+      "FoldRub": 0.5,
+      "FoldUneven": 0.9,
+      "FoldWidthM": 0.72,
+      "Fuzz": 0.14,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 1.0,
+      "WidthM": 0.112
      }
     },
     "M_SJ2_Leather": {
@@ -6125,6 +7171,22 @@
       "Fold_ORM": "T_SJ2_Hide_ORM",
       "N": "T_SJ2_Leather_N",
       "ORM": "T_SJ2_Leather_ORM"
+     },
+     "values": {
+      "Coat": 0.0,
+      "CoatRough": 0.3,
+      "F0": 0.014,
+      "Fold": 1.1,
+      "FoldDeep": 0.3,
+      "FoldEverywhere": 1.0,
+      "FoldRub": 0.6,
+      "FoldUneven": 1.4,
+      "FoldWidthM": 0.72,
+      "Gloss": 1.3,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 0.35,
+      "WidthM": 0.15
      }
     },
     "M_SJ2_Brocade": {
@@ -6136,15 +7198,42 @@
       "Fold_ORM": "T_SJ2_Drape_ORM",
       "N": "T_SJ2_Brocade_N",
       "ORM": "T_SJ2_Brocade_ORM"
+     },
+     "values": {
+      "Aniso": 0.35,
+      "F0": 0.014,
+      "Fold": 0.4,
+      "FoldDeep": 0.08,
+      "FoldEverywhere": 0.0,
+      "FoldRub": 0.05,
+      "FoldUneven": 0.35,
+      "FoldWidthM": 0.72,
+      "Fuzz": 0.08,
+      "Gloss": 1.35,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 0.8,
+      "WidthM": 0.108
      }
     },
     "M_SJ2_Hair": {
-     "material": "/Game/Characters/Residents/Surfaces/MI_R2_Hair",
+     "material": "/Game/Characters/Residents/Inspector/MI_Inspector_R2_Hair",
      "parent": "M_SJ2_Lock",
      "textures": {
       "DA": "T_SJ2_Hair_DA",
       "FLOW": "T_SJ2_Hair_FLOW",
       "HRT": "T_SJ2_Hair_HRT"
+     },
+     "values": {
+      "AlphaBias": 0.04,
+      "Ashen": 0.8,
+      "BroadShare": 0.2,
+      "Dark": 0.2,
+      "DarkFrom": 0.08,
+      "DarkTo": 0.108,
+      "F0": 0.006,
+      "Floor": 0.001,
+      "Tan": 0.0
      }
     },
     "M_SJ2_Lash": {
@@ -6152,6 +7241,13 @@
      "parent": "M_SJ2_Strand",
      "textures": {
       "DA": "T_SJ2_Lash_DA"
+     },
+     "values": {
+      "AlphaBias": 0.05,
+      "Backlit": 0.1,
+      "Roughness": 0.5,
+      "Specular": 0.18,
+      "StrandVary": 0.0
      }
     },
     "M_SJ2_Mouth": {
@@ -6160,6 +7256,9 @@
      "textures": {
       "D": "T_SJ2_Mouth_D",
       "ORM": "T_SJ2_Mouth_ORM"
+     },
+     "values": {
+      "SkinDepth": 0.4
      }
     }
    },
@@ -6343,14 +7442,14 @@
      "slack": 0.0
     },
     {
-     "fromCm": 500.0,
-     "screenSize": 0.580291,
-     "slack": 0.011606
-    },
-    {
      "fromCm": 800.0,
      "screenSize": 0.362682,
      "slack": 0.007254
+    },
+    {
+     "fromCm": 1600.0,
+     "screenSize": 0.181341,
+     "slack": 0.003627
     }
    ],
    "materials": {
@@ -6377,6 +7476,16 @@
       "Silk_D": "T_SJ2_Silk_D",
       "Silk_N": "T_SJ2_Silk_N",
       "Silk_ORM": "T_SJ2_Silk_ORM"
+     },
+     "values": {
+      "Cloth": 1.0,
+      "CmPerUV": 205.0,
+      "FindSkin": 0.0,
+      "FineRough": 1.3,
+      "FineShine": 0.35,
+      "SkinDepth": 0.5,
+      "SkinLeast": 0.42,
+      "UseDetail": 1.0
      }
     },
     "M_SJ2_Scribe_Face": {
@@ -6402,6 +7511,16 @@
       "Silk_D": "T_SJ2_Silk_D",
       "Silk_N": "T_SJ2_Silk_N",
       "Silk_ORM": "T_SJ2_Silk_ORM"
+     },
+     "values": {
+      "Cloth": 0.0,
+      "CmPerUV": 29.0,
+      "FindSkin": 0.0,
+      "FineRough": 1.3,
+      "FineShine": 0.35,
+      "HairIsSkin": 1.0,
+      "SkinDepth": 0.5,
+      "SkinLeast": 0.42
      }
     },
     "M_SJ2_Leather": {
@@ -6413,6 +7532,22 @@
       "Fold_ORM": "T_SJ2_Hide_ORM",
       "N": "T_SJ2_Leather_N",
       "ORM": "T_SJ2_Leather_ORM"
+     },
+     "values": {
+      "Coat": 0.0,
+      "CoatRough": 0.3,
+      "F0": 0.014,
+      "Fold": 1.1,
+      "FoldDeep": 0.3,
+      "FoldEverywhere": 1.0,
+      "FoldRub": 0.6,
+      "FoldUneven": 1.4,
+      "FoldWidthM": 0.72,
+      "Gloss": 1.3,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 0.35,
+      "WidthM": 0.15
      }
     },
     "M_SJ2_Bronze": {
@@ -6424,6 +7559,14 @@
       "Fold_ORM": "T_SJ2Lab_Cloth_ORM",
       "N": "T_SJ2_Bronze_N",
       "ORM": "T_SJ2_Bronze_ORM"
+     },
+     "values": {
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "WearBright": 1.2,
+      "WearRough": -0.14,
+      "Wet": 0.0,
+      "WidthM": 0.12
      }
     },
     "M_SJ2_Timber": {
@@ -6435,6 +7578,14 @@
       "Fold_ORM": "T_SJ2Lab_Cloth_ORM",
       "N": "T_SJ2_Timber_N",
       "ORM": "T_SJ2_Timber_ORM"
+     },
+     "values": {
+      "Coat": 0.12,
+      "CoatRough": 0.34,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 0.5,
+      "WidthM": 0.16
      }
     },
     "M_SJ2_Lacquer": {
@@ -6446,6 +7597,15 @@
       "Fold_ORM": "T_SJ2Lab_Cloth_ORM",
       "N": "T_SJ2_Lacquer_N",
       "ORM": "T_SJ2_Lacquer_ORM"
+     },
+     "values": {
+      "Coat": 0.25,
+      "CoatRough": 0.22,
+      "F0": 0.035,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 0.0,
+      "WidthM": 0.2
      }
     },
     "M_SJ2_Hemp": {
@@ -6457,6 +7617,20 @@
       "Fold_ORM": "T_SJ2_Drape_ORM",
       "N": "T_SJ2_Hemp_N",
       "ORM": "T_SJ2_Hemp_ORM"
+     },
+     "values": {
+      "F0": 0.02,
+      "Fold": 2.8,
+      "FoldDeep": 0.24,
+      "FoldEverywhere": 0.0,
+      "FoldRub": 0.8,
+      "FoldUneven": 1.0,
+      "FoldWidthM": 0.72,
+      "Fuzz": 0.2,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 1.0,
+      "WidthM": 0.16
      }
     },
     "M_SJ2_Ceramic": {
@@ -6468,6 +7642,14 @@
       "Fold_ORM": "T_SJ2Lab_Cloth_ORM",
       "N": "T_SJ2_Ceramic_N",
       "ORM": "T_SJ2_Ceramic_ORM"
+     },
+     "values": {
+      "Coat": 0.6,
+      "CoatRough": 0.07,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 0.0,
+      "WidthM": 0.14
      }
     },
     "M_SJ2_Linen": {
@@ -6479,6 +7661,20 @@
       "Fold_ORM": "T_SJ2_Drape_ORM",
       "N": "T_SJ2_Linen_N",
       "ORM": "T_SJ2_Linen_ORM"
+     },
+     "values": {
+      "F0": 0.02,
+      "Fold": 0.8,
+      "FoldDeep": 0.1,
+      "FoldEverywhere": 0.0,
+      "FoldRub": 0.5,
+      "FoldUneven": 0.9,
+      "FoldWidthM": 0.72,
+      "Fuzz": 0.14,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 1.0,
+      "WidthM": 0.112
      }
     },
     "M_SJ2_Rope": {
@@ -6490,6 +7686,14 @@
       "Fold_ORM": "T_SJ2Lab_Cloth_ORM",
       "N": "T_SJ2_Rope_N",
       "ORM": "T_SJ2_Rope_ORM"
+     },
+     "values": {
+      "F0": 0.02,
+      "Fuzz": 0.2,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 0.9,
+      "WidthM": 0.048
      }
     },
     "M_SJ2_Silk": {
@@ -6501,6 +7705,22 @@
       "Fold_ORM": "T_SJ2_Drape_ORM",
       "N": "T_SJ2_Silk_N",
       "ORM": "T_SJ2_Silk_ORM"
+     },
+     "values": {
+      "Aniso": 0.35,
+      "F0": 0.014,
+      "Fold": 0.55,
+      "FoldDeep": 0.1,
+      "FoldEverywhere": 0.0,
+      "FoldRub": 0.05,
+      "FoldUneven": 0.4,
+      "FoldWidthM": 0.72,
+      "Fuzz": 0.08,
+      "Gloss": 1.35,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 0.8,
+      "WidthM": 0.108
      }
     },
     "M_SJ2_Eye": {
@@ -6508,12 +7728,16 @@
      "parent": "M_SJ2_Eye",
      "textures": {
       "D": "T_SJ2_Eye_D"
-     }
+     },
+     "values": {}
     },
     "M_SJ2_EyeWet": {
      "material": "/Game/Characters/Residents/Surfaces/MI_R2_EyeWet",
      "parent": "M_SJ2_Wet",
-     "textures": {}
+     "textures": {},
+     "values": {
+      "UseDye": 1.0
+     }
     },
     "M_SJ2_Fray": {
      "material": "/Game/Characters/Residents/Surfaces/MI_R2_Fray",
@@ -6521,6 +7745,9 @@
      "textures": {
       "DA": "T_SJ2_Fray_DA",
       "N": "T_SJ2_Fray_N"
+     },
+     "values": {
+      "Glow": 0.04
      }
     },
     "M_SJ2_Hair": {
@@ -6530,6 +7757,17 @@
       "DA": "T_SJ2_Hair_DA",
       "FLOW": "T_SJ2_Hair_FLOW",
       "HRT": "T_SJ2_Hair_HRT"
+     },
+     "values": {
+      "AlphaBias": 0.04,
+      "Ashen": 0.8,
+      "BroadShare": 0.2,
+      "Dark": 0.2,
+      "DarkFrom": 0.16,
+      "DarkTo": 0.3,
+      "F0": 0.006,
+      "Floor": 0.001,
+      "Tan": 0.0
      }
     },
     "M_SJ2_Lash": {
@@ -6537,6 +7775,13 @@
      "parent": "M_SJ2_Strand",
      "textures": {
       "DA": "T_SJ2_Lash_DA"
+     },
+     "values": {
+      "AlphaBias": 0.05,
+      "Backlit": 0.1,
+      "Roughness": 0.5,
+      "Specular": 0.18,
+      "StrandVary": 0.0
      }
     },
     "M_SJ2_Mouth": {
@@ -6545,6 +7790,9 @@
      "textures": {
       "D": "T_SJ2_Mouth_D",
       "ORM": "T_SJ2_Mouth_ORM"
+     },
+     "values": {
+      "SkinDepth": 0.4
      }
     }
    },
@@ -6720,14 +7968,14 @@
      "slack": 0.0
     },
     {
-     "fromCm": 500.0,
-     "screenSize": 0.65647,
-     "slack": 0.013129
-    },
-    {
      "fromCm": 800.0,
      "screenSize": 0.410294,
      "slack": 0.008206
+    },
+    {
+     "fromCm": 1600.0,
+     "screenSize": 0.205147,
+     "slack": 0.004103
     }
    ],
    "materials": {
@@ -6754,6 +8002,16 @@
       "Silk_D": "T_SJ2_Silk_D",
       "Silk_N": "T_SJ2_Silk_N",
       "Silk_ORM": "T_SJ2_Silk_ORM"
+     },
+     "values": {
+      "Cloth": 1.0,
+      "CmPerUV": 205.0,
+      "FindSkin": 0.0,
+      "FineRough": 1.3,
+      "FineShine": 0.35,
+      "SkinDepth": 0.5,
+      "SkinLeast": 0.42,
+      "UseDetail": 1.0
      }
     },
     "M_SJ2_Constable_Face": {
@@ -6779,6 +8037,16 @@
       "Silk_D": "T_SJ2_Silk_D",
       "Silk_N": "T_SJ2_Silk_N",
       "Silk_ORM": "T_SJ2_Silk_ORM"
+     },
+     "values": {
+      "Cloth": 0.0,
+      "CmPerUV": 29.0,
+      "FindSkin": 0.0,
+      "FineRough": 1.3,
+      "FineShine": 0.35,
+      "HairIsSkin": 1.0,
+      "SkinDepth": 0.5,
+      "SkinLeast": 0.42
      }
     },
     "M_SJ2_Lacquer": {
@@ -6790,6 +8058,15 @@
       "Fold_ORM": "T_SJ2Lab_Cloth_ORM",
       "N": "T_SJ2_Lacquer_N",
       "ORM": "T_SJ2_Lacquer_ORM"
+     },
+     "values": {
+      "Coat": 0.25,
+      "CoatRough": 0.22,
+      "F0": 0.035,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 0.0,
+      "WidthM": 0.2
      }
     },
     "M_SJ2_Iron": {
@@ -6801,6 +8078,15 @@
       "Fold_ORM": "T_SJ2Lab_Cloth_ORM",
       "N": "T_SJ2_Iron_N",
       "ORM": "T_SJ2_Iron_ORM"
+     },
+     "values": {
+      "Bare": 0.12,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "WearBright": 3.2,
+      "WearRough": -0.14,
+      "Wet": 0.0,
+      "WidthM": 0.16
      }
     },
     "M_SJ2_Bronze": {
@@ -6812,6 +8098,14 @@
       "Fold_ORM": "T_SJ2Lab_Cloth_ORM",
       "N": "T_SJ2_Bronze_N",
       "ORM": "T_SJ2_Bronze_ORM"
+     },
+     "values": {
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "WearBright": 1.2,
+      "WearRough": -0.14,
+      "Wet": 0.0,
+      "WidthM": 0.12
      }
     },
     "M_SJ2_Hemp": {
@@ -6823,6 +8117,20 @@
       "Fold_ORM": "T_SJ2_Drape_ORM",
       "N": "T_SJ2_Hemp_N",
       "ORM": "T_SJ2_Hemp_ORM"
+     },
+     "values": {
+      "F0": 0.02,
+      "Fold": 2.8,
+      "FoldDeep": 0.24,
+      "FoldEverywhere": 0.0,
+      "FoldRub": 0.8,
+      "FoldUneven": 1.0,
+      "FoldWidthM": 0.72,
+      "Fuzz": 0.2,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 1.0,
+      "WidthM": 0.16
      }
     },
     "M_SJ2_Rope": {
@@ -6834,6 +8142,14 @@
       "Fold_ORM": "T_SJ2Lab_Cloth_ORM",
       "N": "T_SJ2_Rope_N",
       "ORM": "T_SJ2_Rope_ORM"
+     },
+     "values": {
+      "F0": 0.02,
+      "Fuzz": 0.2,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 0.9,
+      "WidthM": 0.048
      }
     },
     "M_SJ2_Leather": {
@@ -6845,6 +8161,22 @@
       "Fold_ORM": "T_SJ2_Hide_ORM",
       "N": "T_SJ2_Leather_N",
       "ORM": "T_SJ2_Leather_ORM"
+     },
+     "values": {
+      "Coat": 0.0,
+      "CoatRough": 0.3,
+      "F0": 0.014,
+      "Fold": 1.1,
+      "FoldDeep": 0.3,
+      "FoldEverywhere": 1.0,
+      "FoldRub": 0.6,
+      "FoldUneven": 1.4,
+      "FoldWidthM": 0.72,
+      "Gloss": 1.3,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 0.35,
+      "WidthM": 0.15
      }
     },
     "M_SJ2_Ceramic": {
@@ -6856,6 +8188,14 @@
       "Fold_ORM": "T_SJ2Lab_Cloth_ORM",
       "N": "T_SJ2_Ceramic_N",
       "ORM": "T_SJ2_Ceramic_ORM"
+     },
+     "values": {
+      "Coat": 0.6,
+      "CoatRough": 0.07,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 0.0,
+      "WidthM": 0.14
      }
     },
     "M_SJ2_Eye": {
@@ -6863,12 +8203,16 @@
      "parent": "M_SJ2_Eye",
      "textures": {
       "D": "T_SJ2_Eye_D"
-     }
+     },
+     "values": {}
     },
     "M_SJ2_EyeWet": {
      "material": "/Game/Characters/Residents/Surfaces/MI_R2_EyeWet",
      "parent": "M_SJ2_Wet",
-     "textures": {}
+     "textures": {},
+     "values": {
+      "UseDye": 1.0
+     }
     },
     "M_SJ2_Linen": {
      "material": "/Game/Characters/Residents/Surfaces/MI_R2_Linen",
@@ -6879,6 +8223,20 @@
       "Fold_ORM": "T_SJ2_Drape_ORM",
       "N": "T_SJ2_Linen_N",
       "ORM": "T_SJ2_Linen_ORM"
+     },
+     "values": {
+      "F0": 0.02,
+      "Fold": 0.8,
+      "FoldDeep": 0.1,
+      "FoldEverywhere": 0.0,
+      "FoldRub": 0.5,
+      "FoldUneven": 0.9,
+      "FoldWidthM": 0.72,
+      "Fuzz": 0.14,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 1.0,
+      "WidthM": 0.112
      }
     },
     "M_SJ2_Quilt": {
@@ -6890,6 +8248,20 @@
       "Fold_ORM": "T_SJ2_Drape_ORM",
       "N": "T_SJ2_Quilt_N",
       "ORM": "T_SJ2_Quilt_ORM"
+     },
+     "values": {
+      "F0": 0.02,
+      "Fold": 1.1,
+      "FoldDeep": 0.14,
+      "FoldEverywhere": 0.0,
+      "FoldRub": 0.5,
+      "FoldUneven": 1.0,
+      "FoldWidthM": 0.72,
+      "Fuzz": 0.25,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 1.0,
+      "WidthM": 0.15
      }
     },
     "M_SJ2_Hair": {
@@ -6899,6 +8271,17 @@
       "DA": "T_SJ2_Hair_DA",
       "FLOW": "T_SJ2_Hair_FLOW",
       "HRT": "T_SJ2_Hair_HRT"
+     },
+     "values": {
+      "AlphaBias": 0.04,
+      "Ashen": 0.8,
+      "BroadShare": 0.2,
+      "Dark": 0.2,
+      "DarkFrom": 0.16,
+      "DarkTo": 0.3,
+      "F0": 0.006,
+      "Floor": 0.001,
+      "Tan": 0.0
      }
     },
     "M_SJ2_Lash": {
@@ -6906,6 +8289,13 @@
      "parent": "M_SJ2_Strand",
      "textures": {
       "DA": "T_SJ2_Lash_DA"
+     },
+     "values": {
+      "AlphaBias": 0.05,
+      "Backlit": 0.1,
+      "Roughness": 0.5,
+      "Specular": 0.18,
+      "StrandVary": 0.0
      }
     },
     "M_SJ2_Mouth": {
@@ -6914,6 +8304,9 @@
      "textures": {
       "D": "T_SJ2_Mouth_D",
       "ORM": "T_SJ2_Mouth_ORM"
+     },
+     "values": {
+      "SkinDepth": 0.4
      }
     }
    },
@@ -7110,14 +8503,14 @@
      "slack": 0.0
     },
     {
-     "fromCm": 500.0,
-     "screenSize": 0.588874,
-     "slack": 0.011777
-    },
-    {
      "fromCm": 800.0,
      "screenSize": 0.368046,
      "slack": 0.007361
+    },
+    {
+     "fromCm": 1600.0,
+     "screenSize": 0.184023,
+     "slack": 0.00368
     }
    ],
    "materials": {
@@ -7144,6 +8537,16 @@
       "Silk_D": "T_SJ2_Silk_D",
       "Silk_N": "T_SJ2_Silk_N",
       "Silk_ORM": "T_SJ2_Silk_ORM"
+     },
+     "values": {
+      "Cloth": 1.0,
+      "CmPerUV": 205.0,
+      "FindSkin": 0.0,
+      "FineRough": 1.3,
+      "FineShine": 0.35,
+      "SkinDepth": 0.5,
+      "SkinLeast": 0.42,
+      "UseDetail": 1.0
      }
     },
     "M_SJ2_Broker_Face": {
@@ -7169,6 +8572,16 @@
       "Silk_D": "T_SJ2_Silk_D",
       "Silk_N": "T_SJ2_Silk_N",
       "Silk_ORM": "T_SJ2_Silk_ORM"
+     },
+     "values": {
+      "Cloth": 0.0,
+      "CmPerUV": 29.0,
+      "FindSkin": 0.0,
+      "FineRough": 1.3,
+      "FineShine": 0.35,
+      "HairIsSkin": 1.0,
+      "SkinDepth": 0.5,
+      "SkinLeast": 0.42
      }
     },
     "M_SJ2_Leather": {
@@ -7180,6 +8593,22 @@
       "Fold_ORM": "T_SJ2_Hide_ORM",
       "N": "T_SJ2_Leather_N",
       "ORM": "T_SJ2_Leather_ORM"
+     },
+     "values": {
+      "Coat": 0.0,
+      "CoatRough": 0.3,
+      "F0": 0.014,
+      "Fold": 1.1,
+      "FoldDeep": 0.3,
+      "FoldEverywhere": 1.0,
+      "FoldRub": 0.6,
+      "FoldUneven": 1.4,
+      "FoldWidthM": 0.72,
+      "Gloss": 1.3,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 0.35,
+      "WidthM": 0.15
      }
     },
     "M_SJ2_Bronze": {
@@ -7191,6 +8620,14 @@
       "Fold_ORM": "T_SJ2Lab_Cloth_ORM",
       "N": "T_SJ2_Bronze_N",
       "ORM": "T_SJ2_Bronze_ORM"
+     },
+     "values": {
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "WearBright": 1.2,
+      "WearRough": -0.14,
+      "Wet": 0.0,
+      "WidthM": 0.12
      }
     },
     "M_SJ2_Timber": {
@@ -7202,6 +8639,14 @@
       "Fold_ORM": "T_SJ2Lab_Cloth_ORM",
       "N": "T_SJ2_Timber_N",
       "ORM": "T_SJ2_Timber_ORM"
+     },
+     "values": {
+      "Coat": 0.12,
+      "CoatRough": 0.34,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 0.5,
+      "WidthM": 0.16
      }
     },
     "M_SJ2_Lacquer": {
@@ -7213,6 +8658,15 @@
       "Fold_ORM": "T_SJ2Lab_Cloth_ORM",
       "N": "T_SJ2_Lacquer_N",
       "ORM": "T_SJ2_Lacquer_ORM"
+     },
+     "values": {
+      "Coat": 0.25,
+      "CoatRough": 0.22,
+      "F0": 0.035,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 0.0,
+      "WidthM": 0.2
      }
     },
     "M_SJ2_Ceramic": {
@@ -7224,6 +8678,14 @@
       "Fold_ORM": "T_SJ2Lab_Cloth_ORM",
       "N": "T_SJ2_Ceramic_N",
       "ORM": "T_SJ2_Ceramic_ORM"
+     },
+     "values": {
+      "Coat": 0.6,
+      "CoatRough": 0.07,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 0.0,
+      "WidthM": 0.14
      }
     },
     "M_SJ2_Linen": {
@@ -7235,6 +8697,20 @@
       "Fold_ORM": "T_SJ2_Drape_ORM",
       "N": "T_SJ2_Linen_N",
       "ORM": "T_SJ2_Linen_ORM"
+     },
+     "values": {
+      "F0": 0.02,
+      "Fold": 0.8,
+      "FoldDeep": 0.1,
+      "FoldEverywhere": 0.0,
+      "FoldRub": 0.5,
+      "FoldUneven": 0.9,
+      "FoldWidthM": 0.72,
+      "Fuzz": 0.14,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 1.0,
+      "WidthM": 0.112
      }
     },
     "M_SJ2_Hemp": {
@@ -7246,6 +8722,20 @@
       "Fold_ORM": "T_SJ2_Drape_ORM",
       "N": "T_SJ2_Hemp_N",
       "ORM": "T_SJ2_Hemp_ORM"
+     },
+     "values": {
+      "F0": 0.02,
+      "Fold": 2.8,
+      "FoldDeep": 0.24,
+      "FoldEverywhere": 0.0,
+      "FoldRub": 0.8,
+      "FoldUneven": 1.0,
+      "FoldWidthM": 0.72,
+      "Fuzz": 0.2,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 1.0,
+      "WidthM": 0.16
      }
     },
     "M_SJ2_Iron": {
@@ -7257,6 +8747,15 @@
       "Fold_ORM": "T_SJ2Lab_Cloth_ORM",
       "N": "T_SJ2_Iron_N",
       "ORM": "T_SJ2_Iron_ORM"
+     },
+     "values": {
+      "Bare": 0.12,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "WearBright": 3.2,
+      "WearRough": -0.14,
+      "Wet": 0.0,
+      "WidthM": 0.16
      }
     },
     "M_SJ2_Eye": {
@@ -7264,12 +8763,16 @@
      "parent": "M_SJ2_Eye",
      "textures": {
       "D": "T_SJ2_Eye_D"
-     }
+     },
+     "values": {}
     },
     "M_SJ2_EyeWet": {
      "material": "/Game/Characters/Residents/Surfaces/MI_R2_EyeWet",
      "parent": "M_SJ2_Wet",
-     "textures": {}
+     "textures": {},
+     "values": {
+      "UseDye": 1.0
+     }
     },
     "M_SJ2_Silk": {
      "material": "/Game/Characters/Residents/Surfaces/MI_R2_Silk",
@@ -7280,6 +8783,22 @@
       "Fold_ORM": "T_SJ2_Drape_ORM",
       "N": "T_SJ2_Silk_N",
       "ORM": "T_SJ2_Silk_ORM"
+     },
+     "values": {
+      "Aniso": 0.35,
+      "F0": 0.014,
+      "Fold": 0.55,
+      "FoldDeep": 0.1,
+      "FoldEverywhere": 0.0,
+      "FoldRub": 0.05,
+      "FoldUneven": 0.4,
+      "FoldWidthM": 0.72,
+      "Fuzz": 0.08,
+      "Gloss": 1.35,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 0.8,
+      "WidthM": 0.108
      }
     },
     "M_SJ2_Rope": {
@@ -7291,6 +8810,14 @@
       "Fold_ORM": "T_SJ2Lab_Cloth_ORM",
       "N": "T_SJ2_Rope_N",
       "ORM": "T_SJ2_Rope_ORM"
+     },
+     "values": {
+      "F0": 0.02,
+      "Fuzz": 0.2,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 0.9,
+      "WidthM": 0.048
      }
     },
     "M_SJ2_Brocade": {
@@ -7302,6 +8829,22 @@
       "Fold_ORM": "T_SJ2_Drape_ORM",
       "N": "T_SJ2_Brocade_N",
       "ORM": "T_SJ2_Brocade_ORM"
+     },
+     "values": {
+      "Aniso": 0.35,
+      "F0": 0.014,
+      "Fold": 0.4,
+      "FoldDeep": 0.08,
+      "FoldEverywhere": 0.0,
+      "FoldRub": 0.05,
+      "FoldUneven": 0.35,
+      "FoldWidthM": 0.72,
+      "Fuzz": 0.08,
+      "Gloss": 1.35,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 0.8,
+      "WidthM": 0.108
      }
     },
     "M_SJ2_Damask": {
@@ -7313,15 +8856,42 @@
       "Fold_ORM": "T_SJ2_Drape_ORM",
       "N": "T_SJ2_Damask_N",
       "ORM": "T_SJ2_Damask_ORM"
+     },
+     "values": {
+      "Aniso": 0.35,
+      "F0": 0.014,
+      "Fold": 0.4,
+      "FoldDeep": 0.08,
+      "FoldEverywhere": 0.0,
+      "FoldRub": 0.05,
+      "FoldUneven": 0.35,
+      "FoldWidthM": 0.72,
+      "Fuzz": 0.08,
+      "Gloss": 1.35,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 0.8,
+      "WidthM": 0.24
      }
     },
     "M_SJ2_Hair": {
-     "material": "/Game/Characters/Residents/Surfaces/MI_R2_Hair",
+     "material": "/Game/Characters/Residents/Broker/MI_Broker_R2_Hair",
      "parent": "M_SJ2_Lock",
      "textures": {
       "DA": "T_SJ2_Hair_DA",
       "FLOW": "T_SJ2_Hair_FLOW",
       "HRT": "T_SJ2_Hair_HRT"
+     },
+     "values": {
+      "AlphaBias": 0.04,
+      "Ashen": 0.8,
+      "BroadShare": 0.2,
+      "Dark": 0.2,
+      "DarkFrom": 0.08,
+      "DarkTo": 0.108,
+      "F0": 0.006,
+      "Floor": 0.001,
+      "Tan": 0.0
      }
     },
     "M_SJ2_Lash": {
@@ -7329,6 +8899,13 @@
      "parent": "M_SJ2_Strand",
      "textures": {
       "DA": "T_SJ2_Lash_DA"
+     },
+     "values": {
+      "AlphaBias": 0.05,
+      "Backlit": 0.1,
+      "Roughness": 0.5,
+      "Specular": 0.18,
+      "StrandVary": 0.0
      }
     },
     "M_SJ2_Mouth": {
@@ -7337,6 +8914,9 @@
      "textures": {
       "D": "T_SJ2_Mouth_D",
       "ORM": "T_SJ2_Mouth_ORM"
+     },
+     "values": {
+      "SkinDepth": 0.4
      }
     }
    },
@@ -7515,14 +9095,14 @@
      "slack": 0.0
     },
     {
-     "fromCm": 500.0,
-     "screenSize": 0.616955,
-     "slack": 0.012339
-    },
-    {
      "fromCm": 800.0,
      "screenSize": 0.385597,
      "slack": 0.007712
+    },
+    {
+     "fromCm": 1600.0,
+     "screenSize": 0.192799,
+     "slack": 0.003856
     }
    ],
    "materials": {
@@ -7549,6 +9129,16 @@
       "Silk_D": "T_SJ2_Silk_D",
       "Silk_N": "T_SJ2_Silk_N",
       "Silk_ORM": "T_SJ2_Silk_ORM"
+     },
+     "values": {
+      "Cloth": 1.0,
+      "CmPerUV": 205.0,
+      "FindSkin": 0.0,
+      "FineRough": 1.3,
+      "FineShine": 0.35,
+      "SkinDepth": 0.5,
+      "SkinLeast": 0.42,
+      "UseDetail": 1.0
      }
     },
     "M_SJ2_TeaHost_Face": {
@@ -7574,6 +9164,16 @@
       "Silk_D": "T_SJ2_Silk_D",
       "Silk_N": "T_SJ2_Silk_N",
       "Silk_ORM": "T_SJ2_Silk_ORM"
+     },
+     "values": {
+      "Cloth": 0.0,
+      "CmPerUV": 29.0,
+      "FindSkin": 0.0,
+      "FineRough": 1.3,
+      "FineShine": 0.35,
+      "HairIsSkin": 1.0,
+      "SkinDepth": 0.5,
+      "SkinLeast": 0.42
      }
     },
     "M_SJ2_Leather": {
@@ -7585,6 +9185,22 @@
       "Fold_ORM": "T_SJ2_Hide_ORM",
       "N": "T_SJ2_Leather_N",
       "ORM": "T_SJ2_Leather_ORM"
+     },
+     "values": {
+      "Coat": 0.0,
+      "CoatRough": 0.3,
+      "F0": 0.014,
+      "Fold": 1.1,
+      "FoldDeep": 0.3,
+      "FoldEverywhere": 1.0,
+      "FoldRub": 0.6,
+      "FoldUneven": 1.4,
+      "FoldWidthM": 0.72,
+      "Gloss": 1.3,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 0.35,
+      "WidthM": 0.15
      }
     },
     "M_SJ2_Bronze": {
@@ -7596,6 +9212,14 @@
       "Fold_ORM": "T_SJ2Lab_Cloth_ORM",
       "N": "T_SJ2_Bronze_N",
       "ORM": "T_SJ2_Bronze_ORM"
+     },
+     "values": {
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "WearBright": 1.2,
+      "WearRough": -0.14,
+      "Wet": 0.0,
+      "WidthM": 0.12
      }
     },
     "M_SJ2_Ceramic": {
@@ -7607,6 +9231,14 @@
       "Fold_ORM": "T_SJ2Lab_Cloth_ORM",
       "N": "T_SJ2_Ceramic_N",
       "ORM": "T_SJ2_Ceramic_ORM"
+     },
+     "values": {
+      "Coat": 0.6,
+      "CoatRough": 0.07,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 0.0,
+      "WidthM": 0.14
      }
     },
     "M_SJ2_Timber": {
@@ -7618,6 +9250,14 @@
       "Fold_ORM": "T_SJ2Lab_Cloth_ORM",
       "N": "T_SJ2_Timber_N",
       "ORM": "T_SJ2_Timber_ORM"
+     },
+     "values": {
+      "Coat": 0.12,
+      "CoatRough": 0.34,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 0.5,
+      "WidthM": 0.16
      }
     },
     "M_SJ2_Hemp": {
@@ -7629,6 +9269,20 @@
       "Fold_ORM": "T_SJ2_Drape_ORM",
       "N": "T_SJ2_Hemp_N",
       "ORM": "T_SJ2_Hemp_ORM"
+     },
+     "values": {
+      "F0": 0.02,
+      "Fold": 2.8,
+      "FoldDeep": 0.24,
+      "FoldEverywhere": 0.0,
+      "FoldRub": 0.8,
+      "FoldUneven": 1.0,
+      "FoldWidthM": 0.72,
+      "Fuzz": 0.2,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 1.0,
+      "WidthM": 0.16
      }
     },
     "M_SJ2_Linen": {
@@ -7640,6 +9294,20 @@
       "Fold_ORM": "T_SJ2_Drape_ORM",
       "N": "T_SJ2_Linen_N",
       "ORM": "T_SJ2_Linen_ORM"
+     },
+     "values": {
+      "F0": 0.02,
+      "Fold": 0.8,
+      "FoldDeep": 0.1,
+      "FoldEverywhere": 0.0,
+      "FoldRub": 0.5,
+      "FoldUneven": 0.9,
+      "FoldWidthM": 0.72,
+      "Fuzz": 0.14,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 1.0,
+      "WidthM": 0.112
      }
     },
     "M_SJ2_Iron": {
@@ -7651,6 +9319,15 @@
       "Fold_ORM": "T_SJ2Lab_Cloth_ORM",
       "N": "T_SJ2_Iron_N",
       "ORM": "T_SJ2_Iron_ORM"
+     },
+     "values": {
+      "Bare": 0.12,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "WearBright": 3.2,
+      "WearRough": -0.14,
+      "Wet": 0.0,
+      "WidthM": 0.16
      }
     },
     "M_SJ2_Lacquer": {
@@ -7662,6 +9339,15 @@
       "Fold_ORM": "T_SJ2Lab_Cloth_ORM",
       "N": "T_SJ2_Lacquer_N",
       "ORM": "T_SJ2_Lacquer_ORM"
+     },
+     "values": {
+      "Coat": 0.25,
+      "CoatRough": 0.22,
+      "F0": 0.035,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 0.0,
+      "WidthM": 0.2
      }
     },
     "M_SJ2_Eye": {
@@ -7669,12 +9355,16 @@
      "parent": "M_SJ2_Eye",
      "textures": {
       "D": "T_SJ2_Eye_D"
-     }
+     },
+     "values": {}
     },
     "M_SJ2_EyeWet": {
      "material": "/Game/Characters/Residents/Surfaces/MI_R2_EyeWet",
      "parent": "M_SJ2_Wet",
-     "textures": {}
+     "textures": {},
+     "values": {
+      "UseDye": 1.0
+     }
     },
     "M_SJ2_Rope": {
      "material": "/Game/Characters/Residents/Surfaces/MI_R2_Rope",
@@ -7685,6 +9375,14 @@
       "Fold_ORM": "T_SJ2Lab_Cloth_ORM",
       "N": "T_SJ2_Rope_N",
       "ORM": "T_SJ2_Rope_ORM"
+     },
+     "values": {
+      "F0": 0.02,
+      "Fuzz": 0.2,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 0.9,
+      "WidthM": 0.048
      }
     },
     "M_SJ2_Hair": {
@@ -7694,6 +9392,17 @@
       "DA": "T_SJ2_Hair_DA",
       "FLOW": "T_SJ2_Hair_FLOW",
       "HRT": "T_SJ2_Hair_HRT"
+     },
+     "values": {
+      "AlphaBias": 0.04,
+      "Ashen": 0.8,
+      "BroadShare": 0.2,
+      "Dark": 0.2,
+      "DarkFrom": 0.16,
+      "DarkTo": 0.3,
+      "F0": 0.006,
+      "Floor": 0.001,
+      "Tan": 0.0
      }
     },
     "M_SJ2_Lash": {
@@ -7701,6 +9410,13 @@
      "parent": "M_SJ2_Strand",
      "textures": {
       "DA": "T_SJ2_Lash_DA"
+     },
+     "values": {
+      "AlphaBias": 0.05,
+      "Backlit": 0.1,
+      "Roughness": 0.5,
+      "Specular": 0.18,
+      "StrandVary": 0.0
      }
     },
     "M_SJ2_Mouth": {
@@ -7709,6 +9425,9 @@
      "textures": {
       "D": "T_SJ2_Mouth_D",
       "ORM": "T_SJ2_Mouth_ORM"
+     },
+     "values": {
+      "SkinDepth": 0.4
      }
     }
    },
@@ -7893,14 +9612,14 @@
      "slack": 0.0
     },
     {
-     "fromCm": 500.0,
-     "screenSize": 0.619079,
-     "slack": 0.012382
-    },
-    {
      "fromCm": 800.0,
      "screenSize": 0.386924,
      "slack": 0.007738
+    },
+    {
+     "fromCm": 1600.0,
+     "screenSize": 0.193462,
+     "slack": 0.003869
     }
    ],
    "materials": {
@@ -7927,6 +9646,16 @@
       "Silk_D": "T_SJ2_Silk_D",
       "Silk_N": "T_SJ2_Silk_N",
       "Silk_ORM": "T_SJ2_Silk_ORM"
+     },
+     "values": {
+      "Cloth": 1.0,
+      "CmPerUV": 205.0,
+      "FindSkin": 0.0,
+      "FineRough": 1.3,
+      "FineShine": 0.35,
+      "SkinDepth": 0.5,
+      "SkinLeast": 0.42,
+      "UseDetail": 1.0
      }
     },
     "M_SJ2_LanternMaker_Face": {
@@ -7952,6 +9681,16 @@
       "Silk_D": "T_SJ2_Silk_D",
       "Silk_N": "T_SJ2_Silk_N",
       "Silk_ORM": "T_SJ2_Silk_ORM"
+     },
+     "values": {
+      "Cloth": 0.0,
+      "CmPerUV": 29.0,
+      "FindSkin": 0.0,
+      "FineRough": 1.3,
+      "FineShine": 0.35,
+      "HairIsSkin": 1.0,
+      "SkinDepth": 0.5,
+      "SkinLeast": 0.42
      }
     },
     "M_SJ2_Linen": {
@@ -7963,6 +9702,20 @@
       "Fold_ORM": "T_SJ2_Drape_ORM",
       "N": "T_SJ2_Linen_N",
       "ORM": "T_SJ2_Linen_ORM"
+     },
+     "values": {
+      "F0": 0.02,
+      "Fold": 0.8,
+      "FoldDeep": 0.1,
+      "FoldEverywhere": 0.0,
+      "FoldRub": 0.5,
+      "FoldUneven": 0.9,
+      "FoldWidthM": 0.72,
+      "Fuzz": 0.14,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 1.0,
+      "WidthM": 0.112
      }
     },
     "M_SJ2_Timber": {
@@ -7974,6 +9727,14 @@
       "Fold_ORM": "T_SJ2Lab_Cloth_ORM",
       "N": "T_SJ2_Timber_N",
       "ORM": "T_SJ2_Timber_ORM"
+     },
+     "values": {
+      "Coat": 0.12,
+      "CoatRough": 0.34,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 0.5,
+      "WidthM": 0.16
      }
     },
     "M_SJ2_Lacquer": {
@@ -7985,6 +9746,15 @@
       "Fold_ORM": "T_SJ2Lab_Cloth_ORM",
       "N": "T_SJ2_Lacquer_N",
       "ORM": "T_SJ2_Lacquer_ORM"
+     },
+     "values": {
+      "Coat": 0.25,
+      "CoatRough": 0.22,
+      "F0": 0.035,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 0.0,
+      "WidthM": 0.2
      }
     },
     "M_SJ2_Bronze": {
@@ -7996,6 +9766,14 @@
       "Fold_ORM": "T_SJ2Lab_Cloth_ORM",
       "N": "T_SJ2_Bronze_N",
       "ORM": "T_SJ2_Bronze_ORM"
+     },
+     "values": {
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "WearBright": 1.2,
+      "WearRough": -0.14,
+      "Wet": 0.0,
+      "WidthM": 0.12
      }
     },
     "M_SJ2_Leather": {
@@ -8007,6 +9785,22 @@
       "Fold_ORM": "T_SJ2_Hide_ORM",
       "N": "T_SJ2_Leather_N",
       "ORM": "T_SJ2_Leather_ORM"
+     },
+     "values": {
+      "Coat": 0.0,
+      "CoatRough": 0.3,
+      "F0": 0.014,
+      "Fold": 1.1,
+      "FoldDeep": 0.3,
+      "FoldEverywhere": 1.0,
+      "FoldRub": 0.6,
+      "FoldUneven": 1.4,
+      "FoldWidthM": 0.72,
+      "Gloss": 1.3,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 0.35,
+      "WidthM": 0.15
      }
     },
     "M_SJ2_Iron": {
@@ -8018,6 +9812,15 @@
       "Fold_ORM": "T_SJ2Lab_Cloth_ORM",
       "N": "T_SJ2_Iron_N",
       "ORM": "T_SJ2_Iron_ORM"
+     },
+     "values": {
+      "Bare": 0.12,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "WearBright": 3.2,
+      "WearRough": -0.14,
+      "Wet": 0.0,
+      "WidthM": 0.16
      }
     },
     "M_SJ2_Hemp": {
@@ -8029,6 +9832,20 @@
       "Fold_ORM": "T_SJ2_Drape_ORM",
       "N": "T_SJ2_Hemp_N",
       "ORM": "T_SJ2_Hemp_ORM"
+     },
+     "values": {
+      "F0": 0.02,
+      "Fold": 2.8,
+      "FoldDeep": 0.24,
+      "FoldEverywhere": 0.0,
+      "FoldRub": 0.8,
+      "FoldUneven": 1.0,
+      "FoldWidthM": 0.72,
+      "Fuzz": 0.2,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 1.0,
+      "WidthM": 0.16
      }
     },
     "M_SJ2_Ceramic": {
@@ -8040,6 +9857,14 @@
       "Fold_ORM": "T_SJ2Lab_Cloth_ORM",
       "N": "T_SJ2_Ceramic_N",
       "ORM": "T_SJ2_Ceramic_ORM"
+     },
+     "values": {
+      "Coat": 0.6,
+      "CoatRough": 0.07,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 0.0,
+      "WidthM": 0.14
      }
     },
     "M_SJ2_Silk": {
@@ -8051,6 +9876,22 @@
       "Fold_ORM": "T_SJ2_Drape_ORM",
       "N": "T_SJ2_Silk_N",
       "ORM": "T_SJ2_Silk_ORM"
+     },
+     "values": {
+      "Aniso": 0.35,
+      "F0": 0.014,
+      "Fold": 0.55,
+      "FoldDeep": 0.1,
+      "FoldEverywhere": 0.0,
+      "FoldRub": 0.05,
+      "FoldUneven": 0.4,
+      "FoldWidthM": 0.72,
+      "Fuzz": 0.08,
+      "Gloss": 1.35,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 0.8,
+      "WidthM": 0.108
      }
     },
     "M_SJ2_Rope": {
@@ -8062,6 +9903,14 @@
       "Fold_ORM": "T_SJ2Lab_Cloth_ORM",
       "N": "T_SJ2_Rope_N",
       "ORM": "T_SJ2_Rope_ORM"
+     },
+     "values": {
+      "F0": 0.02,
+      "Fuzz": 0.2,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 0.9,
+      "WidthM": 0.048
      }
     },
     "M_SJ2_Eye": {
@@ -8069,12 +9918,16 @@
      "parent": "M_SJ2_Eye",
      "textures": {
       "D": "T_SJ2_Eye_D"
-     }
+     },
+     "values": {}
     },
     "M_SJ2_EyeWet": {
      "material": "/Game/Characters/Residents/Surfaces/MI_R2_EyeWet",
      "parent": "M_SJ2_Wet",
-     "textures": {}
+     "textures": {},
+     "values": {
+      "UseDye": 1.0
+     }
     },
     "M_SJ2_Fray": {
      "material": "/Game/Characters/Residents/Surfaces/MI_R2_Fray",
@@ -8082,15 +9935,29 @@
      "textures": {
       "DA": "T_SJ2_Fray_DA",
       "N": "T_SJ2_Fray_N"
+     },
+     "values": {
+      "Glow": 0.04
      }
     },
     "M_SJ2_Hair": {
-     "material": "/Game/Characters/Residents/Surfaces/MI_R2_Hair",
+     "material": "/Game/Characters/Residents/LanternMaker/MI_LanternMaker_R2_Hair",
      "parent": "M_SJ2_Lock",
      "textures": {
       "DA": "T_SJ2_Hair_DA",
       "FLOW": "T_SJ2_Hair_FLOW",
       "HRT": "T_SJ2_Hair_HRT"
+     },
+     "values": {
+      "AlphaBias": 0.04,
+      "Ashen": 0.8,
+      "BroadShare": 0.2,
+      "Dark": 0.2,
+      "DarkFrom": 0.08,
+      "DarkTo": 0.108,
+      "F0": 0.006,
+      "Floor": 0.001,
+      "Tan": 0.0
      }
     },
     "M_SJ2_Lash": {
@@ -8098,6 +9965,13 @@
      "parent": "M_SJ2_Strand",
      "textures": {
       "DA": "T_SJ2_Lash_DA"
+     },
+     "values": {
+      "AlphaBias": 0.05,
+      "Backlit": 0.1,
+      "Roughness": 0.5,
+      "Specular": 0.18,
+      "StrandVary": 0.0
      }
     },
     "M_SJ2_Mouth": {
@@ -8106,6 +9980,9 @@
      "textures": {
       "D": "T_SJ2_Mouth_D",
       "ORM": "T_SJ2_Mouth_ORM"
+     },
+     "values": {
+      "SkinDepth": 0.4
      }
     }
    },
@@ -8273,14 +10150,14 @@
      "slack": 0.0
     },
     {
-     "fromCm": 500.0,
-     "screenSize": 0.71984,
-     "slack": 0.014397
-    },
-    {
      "fromCm": 800.0,
      "screenSize": 0.4499,
      "slack": 0.008998
+    },
+    {
+     "fromCm": 1600.0,
+     "screenSize": 0.22495,
+     "slack": 0.004499
     }
    ],
    "materials": {
@@ -8307,6 +10184,16 @@
       "Silk_D": "T_SJ2_Silk_D",
       "Silk_N": "T_SJ2_Silk_N",
       "Silk_ORM": "T_SJ2_Silk_ORM"
+     },
+     "values": {
+      "Cloth": 1.0,
+      "CmPerUV": 205.0,
+      "FindSkin": 0.0,
+      "FineRough": 1.3,
+      "FineShine": 0.35,
+      "SkinDepth": 0.5,
+      "SkinLeast": 0.42,
+      "UseDetail": 1.0
      }
     },
     "M_SJ2_Instructor_Face": {
@@ -8332,6 +10219,16 @@
       "Silk_D": "T_SJ2_Silk_D",
       "Silk_N": "T_SJ2_Silk_N",
       "Silk_ORM": "T_SJ2_Silk_ORM"
+     },
+     "values": {
+      "Cloth": 0.0,
+      "CmPerUV": 29.0,
+      "FindSkin": 0.0,
+      "FineRough": 1.3,
+      "FineShine": 0.35,
+      "HairIsSkin": 1.0,
+      "SkinDepth": 0.5,
+      "SkinLeast": 0.42
      }
     },
     "M_SJ2_Timber": {
@@ -8343,6 +10240,14 @@
       "Fold_ORM": "T_SJ2Lab_Cloth_ORM",
       "N": "T_SJ2_Timber_N",
       "ORM": "T_SJ2_Timber_ORM"
+     },
+     "values": {
+      "Coat": 0.12,
+      "CoatRough": 0.34,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 0.5,
+      "WidthM": 0.16
      }
     },
     "M_SJ2_Bronze": {
@@ -8354,6 +10259,14 @@
       "Fold_ORM": "T_SJ2Lab_Cloth_ORM",
       "N": "T_SJ2_Bronze_N",
       "ORM": "T_SJ2_Bronze_ORM"
+     },
+     "values": {
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "WearBright": 1.2,
+      "WearRough": -0.14,
+      "Wet": 0.0,
+      "WidthM": 0.12
      }
     },
     "M_SJ2_Linen": {
@@ -8365,6 +10278,20 @@
       "Fold_ORM": "T_SJ2_Drape_ORM",
       "N": "T_SJ2_Linen_N",
       "ORM": "T_SJ2_Linen_ORM"
+     },
+     "values": {
+      "F0": 0.02,
+      "Fold": 0.8,
+      "FoldDeep": 0.1,
+      "FoldEverywhere": 0.0,
+      "FoldRub": 0.5,
+      "FoldUneven": 0.9,
+      "FoldWidthM": 0.72,
+      "Fuzz": 0.14,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 1.0,
+      "WidthM": 0.112
      }
     },
     "M_SJ2_Hemp": {
@@ -8376,6 +10303,20 @@
       "Fold_ORM": "T_SJ2_Drape_ORM",
       "N": "T_SJ2_Hemp_N",
       "ORM": "T_SJ2_Hemp_ORM"
+     },
+     "values": {
+      "F0": 0.02,
+      "Fold": 2.8,
+      "FoldDeep": 0.24,
+      "FoldEverywhere": 0.0,
+      "FoldRub": 0.8,
+      "FoldUneven": 1.0,
+      "FoldWidthM": 0.72,
+      "Fuzz": 0.2,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 1.0,
+      "WidthM": 0.16
      }
     },
     "M_SJ2_Eye": {
@@ -8383,12 +10324,16 @@
      "parent": "M_SJ2_Eye",
      "textures": {
       "D": "T_SJ2_Eye_D"
-     }
+     },
+     "values": {}
     },
     "M_SJ2_EyeWet": {
      "material": "/Game/Characters/Residents/Surfaces/MI_R2_EyeWet",
      "parent": "M_SJ2_Wet",
-     "textures": {}
+     "textures": {},
+     "values": {
+      "UseDye": 1.0
+     }
     },
     "M_SJ2_Leather": {
      "material": "/Game/Characters/Residents/Surfaces/MI_R2_Leather",
@@ -8399,6 +10344,22 @@
       "Fold_ORM": "T_SJ2_Hide_ORM",
       "N": "T_SJ2_Leather_N",
       "ORM": "T_SJ2_Leather_ORM"
+     },
+     "values": {
+      "Coat": 0.0,
+      "CoatRough": 0.3,
+      "F0": 0.014,
+      "Fold": 1.1,
+      "FoldDeep": 0.3,
+      "FoldEverywhere": 1.0,
+      "FoldRub": 0.6,
+      "FoldUneven": 1.4,
+      "FoldWidthM": 0.72,
+      "Gloss": 1.3,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 0.35,
+      "WidthM": 0.15
      }
     },
     "M_SJ2_Rope": {
@@ -8410,6 +10371,14 @@
       "Fold_ORM": "T_SJ2Lab_Cloth_ORM",
       "N": "T_SJ2_Rope_N",
       "ORM": "T_SJ2_Rope_ORM"
+     },
+     "values": {
+      "F0": 0.02,
+      "Fuzz": 0.2,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 0.9,
+      "WidthM": 0.048
      }
     },
     "M_SJ2_Fray": {
@@ -8418,15 +10387,29 @@
      "textures": {
       "DA": "T_SJ2_Fray_DA",
       "N": "T_SJ2_Fray_N"
+     },
+     "values": {
+      "Glow": 0.04
      }
     },
     "M_SJ2_Hair": {
-     "material": "/Game/Characters/Residents/Surfaces/MI_R2_Hair",
+     "material": "/Game/Characters/Residents/Instructor/MI_Instructor_R2_Hair",
      "parent": "M_SJ2_Lock",
      "textures": {
       "DA": "T_SJ2_Hair_DA",
       "FLOW": "T_SJ2_Hair_FLOW",
       "HRT": "T_SJ2_Hair_HRT"
+     },
+     "values": {
+      "AlphaBias": 0.04,
+      "Ashen": 0.8,
+      "BroadShare": 0.2,
+      "Dark": 0.2,
+      "DarkFrom": 0.08,
+      "DarkTo": 0.108,
+      "F0": 0.006,
+      "Floor": 0.001,
+      "Tan": 0.0
      }
     },
     "M_SJ2_Lash": {
@@ -8434,6 +10417,13 @@
      "parent": "M_SJ2_Strand",
      "textures": {
       "DA": "T_SJ2_Lash_DA"
+     },
+     "values": {
+      "AlphaBias": 0.05,
+      "Backlit": 0.1,
+      "Roughness": 0.5,
+      "Specular": 0.18,
+      "StrandVary": 0.0
      }
     },
     "M_SJ2_Mouth": {
@@ -8442,6 +10432,9 @@
      "textures": {
       "D": "T_SJ2_Mouth_D",
       "ORM": "T_SJ2_Mouth_ORM"
+     },
+     "values": {
+      "SkinDepth": 0.4
      }
     }
    },
@@ -8619,14 +10612,14 @@
      "slack": 0.0
     },
     {
-     "fromCm": 500.0,
-     "screenSize": 0.646294,
-     "slack": 0.012926
-    },
-    {
      "fromCm": 800.0,
      "screenSize": 0.403934,
      "slack": 0.008079
+    },
+    {
+     "fromCm": 1600.0,
+     "screenSize": 0.201967,
+     "slack": 0.004039
     }
    ],
    "materials": {
@@ -8653,6 +10646,16 @@
       "Silk_D": "T_SJ2_Silk_D",
       "Silk_N": "T_SJ2_Silk_N",
       "Silk_ORM": "T_SJ2_Silk_ORM"
+     },
+     "values": {
+      "Cloth": 1.0,
+      "CmPerUV": 205.0,
+      "FindSkin": 0.0,
+      "FineRough": 1.3,
+      "FineShine": 0.35,
+      "SkinDepth": 0.5,
+      "SkinLeast": 0.42,
+      "UseDetail": 1.0
      }
     },
     "M_SJ2_Escort_Face": {
@@ -8678,6 +10681,16 @@
       "Silk_D": "T_SJ2_Silk_D",
       "Silk_N": "T_SJ2_Silk_N",
       "Silk_ORM": "T_SJ2_Silk_ORM"
+     },
+     "values": {
+      "Cloth": 0.0,
+      "CmPerUV": 29.0,
+      "FindSkin": 0.0,
+      "FineRough": 1.3,
+      "FineShine": 0.35,
+      "HairIsSkin": 1.0,
+      "SkinDepth": 0.5,
+      "SkinLeast": 0.42
      }
     },
     "M_SJ2_Lacquer": {
@@ -8689,6 +10702,15 @@
       "Fold_ORM": "T_SJ2Lab_Cloth_ORM",
       "N": "T_SJ2_Lacquer_N",
       "ORM": "T_SJ2_Lacquer_ORM"
+     },
+     "values": {
+      "Coat": 0.25,
+      "CoatRough": 0.22,
+      "F0": 0.035,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 0.0,
+      "WidthM": 0.2
      }
     },
     "M_SJ2_Bronze": {
@@ -8700,6 +10722,14 @@
       "Fold_ORM": "T_SJ2Lab_Cloth_ORM",
       "N": "T_SJ2_Bronze_N",
       "ORM": "T_SJ2_Bronze_ORM"
+     },
+     "values": {
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "WearBright": 1.2,
+      "WearRough": -0.14,
+      "Wet": 0.0,
+      "WidthM": 0.12
      }
     },
     "M_SJ2_Ceramic": {
@@ -8711,6 +10741,14 @@
       "Fold_ORM": "T_SJ2Lab_Cloth_ORM",
       "N": "T_SJ2_Ceramic_N",
       "ORM": "T_SJ2_Ceramic_ORM"
+     },
+     "values": {
+      "Coat": 0.6,
+      "CoatRough": 0.07,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 0.0,
+      "WidthM": 0.14
      }
     },
     "M_SJ2_Hemp": {
@@ -8722,6 +10760,20 @@
       "Fold_ORM": "T_SJ2_Drape_ORM",
       "N": "T_SJ2_Hemp_N",
       "ORM": "T_SJ2_Hemp_ORM"
+     },
+     "values": {
+      "F0": 0.02,
+      "Fold": 2.8,
+      "FoldDeep": 0.24,
+      "FoldEverywhere": 0.0,
+      "FoldRub": 0.8,
+      "FoldUneven": 1.0,
+      "FoldWidthM": 0.72,
+      "Fuzz": 0.2,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 1.0,
+      "WidthM": 0.16
      }
     },
     "M_SJ2_Rope": {
@@ -8733,6 +10785,14 @@
       "Fold_ORM": "T_SJ2Lab_Cloth_ORM",
       "N": "T_SJ2_Rope_N",
       "ORM": "T_SJ2_Rope_ORM"
+     },
+     "values": {
+      "F0": 0.02,
+      "Fuzz": 0.2,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 0.9,
+      "WidthM": 0.048
      }
     },
     "M_SJ2_Leather": {
@@ -8744,6 +10804,22 @@
       "Fold_ORM": "T_SJ2_Hide_ORM",
       "N": "T_SJ2_Leather_N",
       "ORM": "T_SJ2_Leather_ORM"
+     },
+     "values": {
+      "Coat": 0.0,
+      "CoatRough": 0.3,
+      "F0": 0.014,
+      "Fold": 1.1,
+      "FoldDeep": 0.3,
+      "FoldEverywhere": 1.0,
+      "FoldRub": 0.6,
+      "FoldUneven": 1.4,
+      "FoldWidthM": 0.72,
+      "Gloss": 1.3,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 0.35,
+      "WidthM": 0.15
      }
     },
     "M_SJ2_Silk": {
@@ -8755,6 +10831,22 @@
       "Fold_ORM": "T_SJ2_Drape_ORM",
       "N": "T_SJ2_Silk_N",
       "ORM": "T_SJ2_Silk_ORM"
+     },
+     "values": {
+      "Aniso": 0.35,
+      "F0": 0.014,
+      "Fold": 0.55,
+      "FoldDeep": 0.1,
+      "FoldEverywhere": 0.0,
+      "FoldRub": 0.05,
+      "FoldUneven": 0.4,
+      "FoldWidthM": 0.72,
+      "Fuzz": 0.08,
+      "Gloss": 1.35,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 0.8,
+      "WidthM": 0.108
      }
     },
     "M_SJ2_Eye": {
@@ -8762,12 +10854,16 @@
      "parent": "M_SJ2_Eye",
      "textures": {
       "D": "T_SJ2_Eye_D"
-     }
+     },
+     "values": {}
     },
     "M_SJ2_EyeWet": {
      "material": "/Game/Characters/Residents/Surfaces/MI_R2_EyeWet",
      "parent": "M_SJ2_Wet",
-     "textures": {}
+     "textures": {},
+     "values": {
+      "UseDye": 1.0
+     }
     },
     "M_SJ2_Linen": {
      "material": "/Game/Characters/Residents/Surfaces/MI_R2_Linen",
@@ -8778,6 +10874,20 @@
       "Fold_ORM": "T_SJ2_Drape_ORM",
       "N": "T_SJ2_Linen_N",
       "ORM": "T_SJ2_Linen_ORM"
+     },
+     "values": {
+      "F0": 0.02,
+      "Fold": 0.8,
+      "FoldDeep": 0.1,
+      "FoldEverywhere": 0.0,
+      "FoldRub": 0.5,
+      "FoldUneven": 0.9,
+      "FoldWidthM": 0.72,
+      "Fuzz": 0.14,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 1.0,
+      "WidthM": 0.112
      }
     },
     "M_SJ2_Fray": {
@@ -8786,6 +10896,9 @@
      "textures": {
       "DA": "T_SJ2_Fray_DA",
       "N": "T_SJ2_Fray_N"
+     },
+     "values": {
+      "Glow": 0.04
      }
     },
     "M_SJ2_Hair": {
@@ -8795,6 +10908,17 @@
       "DA": "T_SJ2_Hair_DA",
       "FLOW": "T_SJ2_Hair_FLOW",
       "HRT": "T_SJ2_Hair_HRT"
+     },
+     "values": {
+      "AlphaBias": 0.04,
+      "Ashen": 0.8,
+      "BroadShare": 0.2,
+      "Dark": 0.2,
+      "DarkFrom": 0.16,
+      "DarkTo": 0.3,
+      "F0": 0.006,
+      "Floor": 0.001,
+      "Tan": 0.0
      }
     },
     "M_SJ2_Lash": {
@@ -8802,6 +10926,13 @@
      "parent": "M_SJ2_Strand",
      "textures": {
       "DA": "T_SJ2_Lash_DA"
+     },
+     "values": {
+      "AlphaBias": 0.05,
+      "Backlit": 0.1,
+      "Roughness": 0.5,
+      "Specular": 0.18,
+      "StrandVary": 0.0
      }
     },
     "M_SJ2_Mouth": {
@@ -8810,6 +10941,9 @@
      "textures": {
       "D": "T_SJ2_Mouth_D",
       "ORM": "T_SJ2_Mouth_ORM"
+     },
+     "values": {
+      "SkinDepth": 0.4
      }
     }
    },
@@ -8971,14 +11105,14 @@
      "slack": 0.0
     },
     {
-     "fromCm": 500.0,
-     "screenSize": 0.562235,
-     "slack": 0.011245
-    },
-    {
      "fromCm": 800.0,
      "screenSize": 0.351397,
      "slack": 0.007028
+    },
+    {
+     "fromCm": 1600.0,
+     "screenSize": 0.175698,
+     "slack": 0.003514
     }
    ],
    "materials": {
@@ -9005,6 +11139,16 @@
       "Silk_D": "T_SJ2_Silk_D",
       "Silk_N": "T_SJ2_Silk_N",
       "Silk_ORM": "T_SJ2_Silk_ORM"
+     },
+     "values": {
+      "Cloth": 1.0,
+      "CmPerUV": 205.0,
+      "FindSkin": 0.0,
+      "FineRough": 1.3,
+      "FineShine": 0.35,
+      "SkinDepth": 0.5,
+      "SkinLeast": 0.42,
+      "UseDetail": 1.0
      }
     },
     "M_SJ2_Orchard_Face": {
@@ -9030,6 +11174,16 @@
       "Silk_D": "T_SJ2_Silk_D",
       "Silk_N": "T_SJ2_Silk_N",
       "Silk_ORM": "T_SJ2_Silk_ORM"
+     },
+     "values": {
+      "Cloth": 0.0,
+      "CmPerUV": 29.0,
+      "FindSkin": 0.0,
+      "FineRough": 1.3,
+      "FineShine": 0.35,
+      "HairIsSkin": 1.0,
+      "SkinDepth": 0.5,
+      "SkinLeast": 0.42
      }
     },
     "M_SJ2_Timber": {
@@ -9041,6 +11195,14 @@
       "Fold_ORM": "T_SJ2Lab_Cloth_ORM",
       "N": "T_SJ2_Timber_N",
       "ORM": "T_SJ2_Timber_ORM"
+     },
+     "values": {
+      "Coat": 0.12,
+      "CoatRough": 0.34,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 0.5,
+      "WidthM": 0.16
      }
     },
     "M_SJ2_Linen": {
@@ -9052,6 +11214,20 @@
       "Fold_ORM": "T_SJ2_Drape_ORM",
       "N": "T_SJ2_Linen_N",
       "ORM": "T_SJ2_Linen_ORM"
+     },
+     "values": {
+      "F0": 0.02,
+      "Fold": 0.8,
+      "FoldDeep": 0.1,
+      "FoldEverywhere": 0.0,
+      "FoldRub": 0.5,
+      "FoldUneven": 0.9,
+      "FoldWidthM": 0.72,
+      "Fuzz": 0.14,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 1.0,
+      "WidthM": 0.112
      }
     },
     "M_SJ2_Leather": {
@@ -9063,6 +11239,22 @@
       "Fold_ORM": "T_SJ2_Hide_ORM",
       "N": "T_SJ2_Leather_N",
       "ORM": "T_SJ2_Leather_ORM"
+     },
+     "values": {
+      "Coat": 0.0,
+      "CoatRough": 0.3,
+      "F0": 0.014,
+      "Fold": 1.1,
+      "FoldDeep": 0.3,
+      "FoldEverywhere": 1.0,
+      "FoldRub": 0.6,
+      "FoldUneven": 1.4,
+      "FoldWidthM": 0.72,
+      "Gloss": 1.3,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 0.35,
+      "WidthM": 0.15
      }
     },
     "M_SJ2_Eye": {
@@ -9070,12 +11262,16 @@
      "parent": "M_SJ2_Eye",
      "textures": {
       "D": "T_SJ2_Eye_D"
-     }
+     },
+     "values": {}
     },
     "M_SJ2_EyeWet": {
      "material": "/Game/Characters/Residents/Surfaces/MI_R2_EyeWet",
      "parent": "M_SJ2_Wet",
-     "textures": {}
+     "textures": {},
+     "values": {
+      "UseDye": 1.0
+     }
     },
     "M_SJ2_Hemp": {
      "material": "/Game/Characters/Residents/Surfaces/MI_R2_Hemp",
@@ -9086,6 +11282,20 @@
       "Fold_ORM": "T_SJ2_Drape_ORM",
       "N": "T_SJ2_Hemp_N",
       "ORM": "T_SJ2_Hemp_ORM"
+     },
+     "values": {
+      "F0": 0.02,
+      "Fold": 2.8,
+      "FoldDeep": 0.24,
+      "FoldEverywhere": 0.0,
+      "FoldRub": 0.8,
+      "FoldUneven": 1.0,
+      "FoldWidthM": 0.72,
+      "Fuzz": 0.2,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 1.0,
+      "WidthM": 0.16
      }
     },
     "M_SJ2_Rope": {
@@ -9097,6 +11307,14 @@
       "Fold_ORM": "T_SJ2Lab_Cloth_ORM",
       "N": "T_SJ2_Rope_N",
       "ORM": "T_SJ2_Rope_ORM"
+     },
+     "values": {
+      "F0": 0.02,
+      "Fuzz": 0.2,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 0.9,
+      "WidthM": 0.048
      }
     },
     "M_SJ2_Fray": {
@@ -9105,15 +11323,29 @@
      "textures": {
       "DA": "T_SJ2_Fray_DA",
       "N": "T_SJ2_Fray_N"
+     },
+     "values": {
+      "Glow": 0.04
      }
     },
     "M_SJ2_Hair": {
-     "material": "/Game/Characters/Residents/Surfaces/MI_R2_Hair",
+     "material": "/Game/Characters/Residents/Orchard/MI_Orchard_R2_Hair",
      "parent": "M_SJ2_Lock",
      "textures": {
       "DA": "T_SJ2_Hair_DA",
       "FLOW": "T_SJ2_Hair_FLOW",
       "HRT": "T_SJ2_Hair_HRT"
+     },
+     "values": {
+      "AlphaBias": 0.04,
+      "Ashen": 0.8,
+      "BroadShare": 0.2,
+      "Dark": 0.2,
+      "DarkFrom": 0.08,
+      "DarkTo": 0.108,
+      "F0": 0.006,
+      "Floor": 0.001,
+      "Tan": 0.0
      }
     },
     "M_SJ2_Lash": {
@@ -9121,6 +11353,13 @@
      "parent": "M_SJ2_Strand",
      "textures": {
       "DA": "T_SJ2_Lash_DA"
+     },
+     "values": {
+      "AlphaBias": 0.05,
+      "Backlit": 0.1,
+      "Roughness": 0.5,
+      "Specular": 0.18,
+      "StrandVary": 0.0
      }
     },
     "M_SJ2_Mouth": {
@@ -9129,6 +11368,9 @@
      "textures": {
       "D": "T_SJ2_Mouth_D",
       "ORM": "T_SJ2_Mouth_ORM"
+     },
+     "values": {
+      "SkinDepth": 0.4
      }
     }
    },
@@ -9304,14 +11546,14 @@
      "slack": 0.0
     },
     {
-     "fromCm": 500.0,
-     "screenSize": 0.583214,
-     "slack": 0.011664
-    },
-    {
      "fromCm": 800.0,
      "screenSize": 0.364509,
      "slack": 0.00729
+    },
+    {
+     "fromCm": 1600.0,
+     "screenSize": 0.182254,
+     "slack": 0.003645
     }
    ],
    "materials": {
@@ -9338,6 +11580,16 @@
       "Silk_D": "T_SJ2_Silk_D",
       "Silk_N": "T_SJ2_Silk_N",
       "Silk_ORM": "T_SJ2_Silk_ORM"
+     },
+     "values": {
+      "Cloth": 1.0,
+      "CmPerUV": 205.0,
+      "FindSkin": 0.0,
+      "FineRough": 1.3,
+      "FineShine": 0.35,
+      "SkinDepth": 0.5,
+      "SkinLeast": 0.42,
+      "UseDetail": 1.0
      }
     },
     "M_SJ2_Weaver_Face": {
@@ -9363,6 +11615,16 @@
       "Silk_D": "T_SJ2_Silk_D",
       "Silk_N": "T_SJ2_Silk_N",
       "Silk_ORM": "T_SJ2_Silk_ORM"
+     },
+     "values": {
+      "Cloth": 0.0,
+      "CmPerUV": 29.0,
+      "FindSkin": 0.0,
+      "FineRough": 1.3,
+      "FineShine": 0.35,
+      "HairIsSkin": 1.0,
+      "SkinDepth": 0.5,
+      "SkinLeast": 0.42
      }
     },
     "M_SJ2_Leather": {
@@ -9374,6 +11636,22 @@
       "Fold_ORM": "T_SJ2_Hide_ORM",
       "N": "T_SJ2_Leather_N",
       "ORM": "T_SJ2_Leather_ORM"
+     },
+     "values": {
+      "Coat": 0.0,
+      "CoatRough": 0.3,
+      "F0": 0.014,
+      "Fold": 1.1,
+      "FoldDeep": 0.3,
+      "FoldEverywhere": 1.0,
+      "FoldRub": 0.6,
+      "FoldUneven": 1.4,
+      "FoldWidthM": 0.72,
+      "Gloss": 1.3,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 0.35,
+      "WidthM": 0.15
      }
     },
     "M_SJ2_Bronze": {
@@ -9385,6 +11663,14 @@
       "Fold_ORM": "T_SJ2Lab_Cloth_ORM",
       "N": "T_SJ2_Bronze_N",
       "ORM": "T_SJ2_Bronze_ORM"
+     },
+     "values": {
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "WearBright": 1.2,
+      "WearRough": -0.14,
+      "Wet": 0.0,
+      "WidthM": 0.12
      }
     },
     "M_SJ2_Timber": {
@@ -9396,6 +11682,14 @@
       "Fold_ORM": "T_SJ2Lab_Cloth_ORM",
       "N": "T_SJ2_Timber_N",
       "ORM": "T_SJ2_Timber_ORM"
+     },
+     "values": {
+      "Coat": 0.12,
+      "CoatRough": 0.34,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 0.5,
+      "WidthM": 0.16
      }
     },
     "M_SJ2_Iron": {
@@ -9407,6 +11701,15 @@
       "Fold_ORM": "T_SJ2Lab_Cloth_ORM",
       "N": "T_SJ2_Iron_N",
       "ORM": "T_SJ2_Iron_ORM"
+     },
+     "values": {
+      "Bare": 0.12,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "WearBright": 3.2,
+      "WearRough": -0.14,
+      "Wet": 0.0,
+      "WidthM": 0.16
      }
     },
     "M_SJ2_Silk": {
@@ -9418,6 +11721,22 @@
       "Fold_ORM": "T_SJ2_Drape_ORM",
       "N": "T_SJ2_Silk_N",
       "ORM": "T_SJ2_Silk_ORM"
+     },
+     "values": {
+      "Aniso": 0.35,
+      "F0": 0.014,
+      "Fold": 0.55,
+      "FoldDeep": 0.1,
+      "FoldEverywhere": 0.0,
+      "FoldRub": 0.05,
+      "FoldUneven": 0.4,
+      "FoldWidthM": 0.72,
+      "Fuzz": 0.08,
+      "Gloss": 1.35,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 0.8,
+      "WidthM": 0.108
      }
     },
     "M_SJ2_Hemp": {
@@ -9429,6 +11748,20 @@
       "Fold_ORM": "T_SJ2_Drape_ORM",
       "N": "T_SJ2_Hemp_N",
       "ORM": "T_SJ2_Hemp_ORM"
+     },
+     "values": {
+      "F0": 0.02,
+      "Fold": 2.8,
+      "FoldDeep": 0.24,
+      "FoldEverywhere": 0.0,
+      "FoldRub": 0.8,
+      "FoldUneven": 1.0,
+      "FoldWidthM": 0.72,
+      "Fuzz": 0.2,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 1.0,
+      "WidthM": 0.16
      }
     },
     "M_SJ2_Rope": {
@@ -9440,6 +11773,14 @@
       "Fold_ORM": "T_SJ2Lab_Cloth_ORM",
       "N": "T_SJ2_Rope_N",
       "ORM": "T_SJ2_Rope_ORM"
+     },
+     "values": {
+      "F0": 0.02,
+      "Fuzz": 0.2,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 0.9,
+      "WidthM": 0.048
      }
     },
     "M_SJ2_Eye": {
@@ -9447,12 +11788,16 @@
      "parent": "M_SJ2_Eye",
      "textures": {
       "D": "T_SJ2_Eye_D"
-     }
+     },
+     "values": {}
     },
     "M_SJ2_EyeWet": {
      "material": "/Game/Characters/Residents/Surfaces/MI_R2_EyeWet",
      "parent": "M_SJ2_Wet",
-     "textures": {}
+     "textures": {},
+     "values": {
+      "UseDye": 1.0
+     }
     },
     "M_SJ2_Linen": {
      "material": "/Game/Characters/Residents/Surfaces/MI_R2_Linen",
@@ -9463,6 +11808,20 @@
       "Fold_ORM": "T_SJ2_Drape_ORM",
       "N": "T_SJ2_Linen_N",
       "ORM": "T_SJ2_Linen_ORM"
+     },
+     "values": {
+      "F0": 0.02,
+      "Fold": 0.8,
+      "FoldDeep": 0.1,
+      "FoldEverywhere": 0.0,
+      "FoldRub": 0.5,
+      "FoldUneven": 0.9,
+      "FoldWidthM": 0.72,
+      "Fuzz": 0.14,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 1.0,
+      "WidthM": 0.112
      }
     },
     "M_SJ2_Brocade": {
@@ -9474,15 +11833,42 @@
       "Fold_ORM": "T_SJ2_Drape_ORM",
       "N": "T_SJ2_Brocade_N",
       "ORM": "T_SJ2_Brocade_ORM"
+     },
+     "values": {
+      "Aniso": 0.35,
+      "F0": 0.014,
+      "Fold": 0.4,
+      "FoldDeep": 0.08,
+      "FoldEverywhere": 0.0,
+      "FoldRub": 0.05,
+      "FoldUneven": 0.35,
+      "FoldWidthM": 0.72,
+      "Fuzz": 0.08,
+      "Gloss": 1.35,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 0.8,
+      "WidthM": 0.108
      }
     },
     "M_SJ2_Hair": {
-     "material": "/Game/Characters/Residents/Surfaces/MI_R2_Hair",
+     "material": "/Game/Characters/Residents/Weaver/MI_Weaver_R2_Hair",
      "parent": "M_SJ2_Lock",
      "textures": {
       "DA": "T_SJ2_Hair_DA",
       "FLOW": "T_SJ2_Hair_FLOW",
       "HRT": "T_SJ2_Hair_HRT"
+     },
+     "values": {
+      "AlphaBias": 0.04,
+      "Ashen": 0.8,
+      "BroadShare": 0.2,
+      "Dark": 0.2,
+      "DarkFrom": 0.08,
+      "DarkTo": 0.108,
+      "F0": 0.006,
+      "Floor": 0.001,
+      "Tan": 0.0
      }
     },
     "M_SJ2_Lash": {
@@ -9490,6 +11876,13 @@
      "parent": "M_SJ2_Strand",
      "textures": {
       "DA": "T_SJ2_Lash_DA"
+     },
+     "values": {
+      "AlphaBias": 0.05,
+      "Backlit": 0.1,
+      "Roughness": 0.5,
+      "Specular": 0.18,
+      "StrandVary": 0.0
      }
     },
     "M_SJ2_Mouth": {
@@ -9498,6 +11891,9 @@
      "textures": {
       "D": "T_SJ2_Mouth_D",
       "ORM": "T_SJ2_Mouth_ORM"
+     },
+     "values": {
+      "SkinDepth": 0.4
      }
     }
    },
@@ -9677,14 +12073,14 @@
      "slack": 0.0
     },
     {
-     "fromCm": 500.0,
-     "screenSize": 0.59504,
-     "slack": 0.011901
-    },
-    {
      "fromCm": 800.0,
      "screenSize": 0.3719,
      "slack": 0.007438
+    },
+    {
+     "fromCm": 1600.0,
+     "screenSize": 0.18595,
+     "slack": 0.003719
     }
    ],
    "materials": {
@@ -9711,6 +12107,16 @@
       "Silk_D": "T_SJ2_Silk_D",
       "Silk_N": "T_SJ2_Silk_N",
       "Silk_ORM": "T_SJ2_Silk_ORM"
+     },
+     "values": {
+      "Cloth": 1.0,
+      "CmPerUV": 205.0,
+      "FindSkin": 0.0,
+      "FineRough": 1.3,
+      "FineShine": 0.35,
+      "SkinDepth": 0.5,
+      "SkinLeast": 0.42,
+      "UseDetail": 1.0
      }
     },
     "M_SJ2_Mender_Face": {
@@ -9736,6 +12142,16 @@
       "Silk_D": "T_SJ2_Silk_D",
       "Silk_N": "T_SJ2_Silk_N",
       "Silk_ORM": "T_SJ2_Silk_ORM"
+     },
+     "values": {
+      "Cloth": 0.0,
+      "CmPerUV": 29.0,
+      "FindSkin": 0.0,
+      "FineRough": 1.3,
+      "FineShine": 0.35,
+      "HairIsSkin": 1.0,
+      "SkinDepth": 0.5,
+      "SkinLeast": 0.42
      }
     },
     "M_SJ2_Leather": {
@@ -9747,6 +12163,22 @@
       "Fold_ORM": "T_SJ2_Hide_ORM",
       "N": "T_SJ2_Leather_N",
       "ORM": "T_SJ2_Leather_ORM"
+     },
+     "values": {
+      "Coat": 0.0,
+      "CoatRough": 0.3,
+      "F0": 0.014,
+      "Fold": 1.1,
+      "FoldDeep": 0.3,
+      "FoldEverywhere": 1.0,
+      "FoldRub": 0.6,
+      "FoldUneven": 1.4,
+      "FoldWidthM": 0.72,
+      "Gloss": 1.3,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 0.35,
+      "WidthM": 0.15
      }
     },
     "M_SJ2_Bronze": {
@@ -9758,6 +12190,14 @@
       "Fold_ORM": "T_SJ2Lab_Cloth_ORM",
       "N": "T_SJ2_Bronze_N",
       "ORM": "T_SJ2_Bronze_ORM"
+     },
+     "values": {
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "WearBright": 1.2,
+      "WearRough": -0.14,
+      "Wet": 0.0,
+      "WidthM": 0.12
      }
     },
     "M_SJ2_Ceramic": {
@@ -9769,6 +12209,14 @@
       "Fold_ORM": "T_SJ2Lab_Cloth_ORM",
       "N": "T_SJ2_Ceramic_N",
       "ORM": "T_SJ2_Ceramic_ORM"
+     },
+     "values": {
+      "Coat": 0.6,
+      "CoatRough": 0.07,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 0.0,
+      "WidthM": 0.14
      }
     },
     "M_SJ2_Hemp": {
@@ -9780,6 +12228,20 @@
       "Fold_ORM": "T_SJ2_Drape_ORM",
       "N": "T_SJ2_Hemp_N",
       "ORM": "T_SJ2_Hemp_ORM"
+     },
+     "values": {
+      "F0": 0.02,
+      "Fold": 2.8,
+      "FoldDeep": 0.24,
+      "FoldEverywhere": 0.0,
+      "FoldRub": 0.8,
+      "FoldUneven": 1.0,
+      "FoldWidthM": 0.72,
+      "Fuzz": 0.2,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 1.0,
+      "WidthM": 0.16
      }
     },
     "M_SJ2_Timber": {
@@ -9791,6 +12253,14 @@
       "Fold_ORM": "T_SJ2Lab_Cloth_ORM",
       "N": "T_SJ2_Timber_N",
       "ORM": "T_SJ2_Timber_ORM"
+     },
+     "values": {
+      "Coat": 0.12,
+      "CoatRough": 0.34,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 0.5,
+      "WidthM": 0.16
      }
     },
     "M_SJ2_Iron": {
@@ -9802,6 +12272,15 @@
       "Fold_ORM": "T_SJ2Lab_Cloth_ORM",
       "N": "T_SJ2_Iron_N",
       "ORM": "T_SJ2_Iron_ORM"
+     },
+     "values": {
+      "Bare": 0.12,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "WearBright": 3.2,
+      "WearRough": -0.14,
+      "Wet": 0.0,
+      "WidthM": 0.16
      }
     },
     "M_SJ2_Linen": {
@@ -9813,6 +12292,20 @@
       "Fold_ORM": "T_SJ2_Drape_ORM",
       "N": "T_SJ2_Linen_N",
       "ORM": "T_SJ2_Linen_ORM"
+     },
+     "values": {
+      "F0": 0.02,
+      "Fold": 0.8,
+      "FoldDeep": 0.1,
+      "FoldEverywhere": 0.0,
+      "FoldRub": 0.5,
+      "FoldUneven": 0.9,
+      "FoldWidthM": 0.72,
+      "Fuzz": 0.14,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 1.0,
+      "WidthM": 0.112
      }
     },
     "M_SJ2_Rope": {
@@ -9824,6 +12317,14 @@
       "Fold_ORM": "T_SJ2Lab_Cloth_ORM",
       "N": "T_SJ2_Rope_N",
       "ORM": "T_SJ2_Rope_ORM"
+     },
+     "values": {
+      "F0": 0.02,
+      "Fuzz": 0.2,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 0.9,
+      "WidthM": 0.048
      }
     },
     "M_SJ2_Eye": {
@@ -9831,12 +12332,16 @@
      "parent": "M_SJ2_Eye",
      "textures": {
       "D": "T_SJ2_Eye_D"
-     }
+     },
+     "values": {}
     },
     "M_SJ2_EyeWet": {
      "material": "/Game/Characters/Residents/Surfaces/MI_R2_EyeWet",
      "parent": "M_SJ2_Wet",
-     "textures": {}
+     "textures": {},
+     "values": {
+      "UseDye": 1.0
+     }
     },
     "M_SJ2_Fray": {
      "material": "/Game/Characters/Residents/Surfaces/MI_R2_Fray",
@@ -9844,15 +12349,29 @@
      "textures": {
       "DA": "T_SJ2_Fray_DA",
       "N": "T_SJ2_Fray_N"
+     },
+     "values": {
+      "Glow": 0.04
      }
     },
     "M_SJ2_Hair": {
-     "material": "/Game/Characters/Residents/Surfaces/MI_R2_Hair",
+     "material": "/Game/Characters/Residents/Mender/MI_Mender_R2_Hair",
      "parent": "M_SJ2_Lock",
      "textures": {
       "DA": "T_SJ2_Hair_DA",
       "FLOW": "T_SJ2_Hair_FLOW",
       "HRT": "T_SJ2_Hair_HRT"
+     },
+     "values": {
+      "AlphaBias": 0.04,
+      "Ashen": 0.8,
+      "BroadShare": 0.2,
+      "Dark": 0.2,
+      "DarkFrom": 0.08,
+      "DarkTo": 0.108,
+      "F0": 0.006,
+      "Floor": 0.001,
+      "Tan": 0.0
      }
     },
     "M_SJ2_Lash": {
@@ -9860,6 +12379,13 @@
      "parent": "M_SJ2_Strand",
      "textures": {
       "DA": "T_SJ2_Lash_DA"
+     },
+     "values": {
+      "AlphaBias": 0.05,
+      "Backlit": 0.1,
+      "Roughness": 0.5,
+      "Specular": 0.18,
+      "StrandVary": 0.0
      }
     },
     "M_SJ2_Mouth": {
@@ -9868,6 +12394,9 @@
      "textures": {
       "D": "T_SJ2_Mouth_D",
       "ORM": "T_SJ2_Mouth_ORM"
+     },
+     "values": {
+      "SkinDepth": 0.4
      }
     }
    },
@@ -10037,14 +12566,14 @@
      "slack": 0.0
     },
     {
-     "fromCm": 500.0,
-     "screenSize": 0.628752,
-     "slack": 0.012575
-    },
-    {
      "fromCm": 800.0,
      "screenSize": 0.39297,
      "slack": 0.007859
+    },
+    {
+     "fromCm": 1600.0,
+     "screenSize": 0.196485,
+     "slack": 0.00393
     }
    ],
    "materials": {
@@ -10071,6 +12600,16 @@
       "Silk_D": "T_SJ2_Silk_D",
       "Silk_N": "T_SJ2_Silk_N",
       "Silk_ORM": "T_SJ2_Silk_ORM"
+     },
+     "values": {
+      "Cloth": 1.0,
+      "CmPerUV": 205.0,
+      "FindSkin": 0.0,
+      "FineRough": 1.3,
+      "FineShine": 0.35,
+      "SkinDepth": 0.5,
+      "SkinLeast": 0.42,
+      "UseDetail": 1.0
      }
     },
     "M_SJ2_WaterCarrier_Face": {
@@ -10096,6 +12635,16 @@
       "Silk_D": "T_SJ2_Silk_D",
       "Silk_N": "T_SJ2_Silk_N",
       "Silk_ORM": "T_SJ2_Silk_ORM"
+     },
+     "values": {
+      "Cloth": 0.0,
+      "CmPerUV": 29.0,
+      "FindSkin": 0.0,
+      "FineRough": 1.3,
+      "FineShine": 0.35,
+      "HairIsSkin": 1.0,
+      "SkinDepth": 0.5,
+      "SkinLeast": 0.42
      }
     },
     "M_SJ2_Leather": {
@@ -10107,6 +12656,22 @@
       "Fold_ORM": "T_SJ2_Hide_ORM",
       "N": "T_SJ2_Leather_N",
       "ORM": "T_SJ2_Leather_ORM"
+     },
+     "values": {
+      "Coat": 0.0,
+      "CoatRough": 0.3,
+      "F0": 0.014,
+      "Fold": 1.1,
+      "FoldDeep": 0.3,
+      "FoldEverywhere": 1.0,
+      "FoldRub": 0.6,
+      "FoldUneven": 1.4,
+      "FoldWidthM": 0.72,
+      "Gloss": 1.3,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 0.35,
+      "WidthM": 0.15
      }
     },
     "M_SJ2_Timber": {
@@ -10118,6 +12683,14 @@
       "Fold_ORM": "T_SJ2Lab_Cloth_ORM",
       "N": "T_SJ2_Timber_N",
       "ORM": "T_SJ2_Timber_ORM"
+     },
+     "values": {
+      "Coat": 0.12,
+      "CoatRough": 0.34,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 0.5,
+      "WidthM": 0.16
      }
     },
     "M_SJ2_Iron": {
@@ -10129,6 +12702,15 @@
       "Fold_ORM": "T_SJ2Lab_Cloth_ORM",
       "N": "T_SJ2_Iron_N",
       "ORM": "T_SJ2_Iron_ORM"
+     },
+     "values": {
+      "Bare": 0.12,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "WearBright": 3.2,
+      "WearRough": -0.14,
+      "Wet": 0.0,
+      "WidthM": 0.16
      }
     },
     "M_SJ2_Bronze": {
@@ -10140,6 +12722,14 @@
       "Fold_ORM": "T_SJ2Lab_Cloth_ORM",
       "N": "T_SJ2_Bronze_N",
       "ORM": "T_SJ2_Bronze_ORM"
+     },
+     "values": {
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "WearBright": 1.2,
+      "WearRough": -0.14,
+      "Wet": 0.0,
+      "WidthM": 0.12
      }
     },
     "M_SJ2_Hemp": {
@@ -10151,6 +12741,20 @@
       "Fold_ORM": "T_SJ2_Drape_ORM",
       "N": "T_SJ2_Hemp_N",
       "ORM": "T_SJ2_Hemp_ORM"
+     },
+     "values": {
+      "F0": 0.02,
+      "Fold": 2.8,
+      "FoldDeep": 0.24,
+      "FoldEverywhere": 0.0,
+      "FoldRub": 0.8,
+      "FoldUneven": 1.0,
+      "FoldWidthM": 0.72,
+      "Fuzz": 0.2,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 1.0,
+      "WidthM": 0.16
      }
     },
     "M_SJ2_Eye": {
@@ -10158,12 +12762,16 @@
      "parent": "M_SJ2_Eye",
      "textures": {
       "D": "T_SJ2_Eye_D"
-     }
+     },
+     "values": {}
     },
     "M_SJ2_EyeWet": {
      "material": "/Game/Characters/Residents/Surfaces/MI_R2_EyeWet",
      "parent": "M_SJ2_Wet",
-     "textures": {}
+     "textures": {},
+     "values": {
+      "UseDye": 1.0
+     }
     },
     "M_SJ2_Linen": {
      "material": "/Game/Characters/Residents/Surfaces/MI_R2_Linen",
@@ -10174,6 +12782,20 @@
       "Fold_ORM": "T_SJ2_Drape_ORM",
       "N": "T_SJ2_Linen_N",
       "ORM": "T_SJ2_Linen_ORM"
+     },
+     "values": {
+      "F0": 0.02,
+      "Fold": 0.8,
+      "FoldDeep": 0.1,
+      "FoldEverywhere": 0.0,
+      "FoldRub": 0.5,
+      "FoldUneven": 0.9,
+      "FoldWidthM": 0.72,
+      "Fuzz": 0.14,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 1.0,
+      "WidthM": 0.112
      }
     },
     "M_SJ2_Rope": {
@@ -10185,6 +12807,14 @@
       "Fold_ORM": "T_SJ2Lab_Cloth_ORM",
       "N": "T_SJ2_Rope_N",
       "ORM": "T_SJ2_Rope_ORM"
+     },
+     "values": {
+      "F0": 0.02,
+      "Fuzz": 0.2,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 0.9,
+      "WidthM": 0.048
      }
     },
     "M_SJ2_Fray": {
@@ -10193,6 +12823,9 @@
      "textures": {
       "DA": "T_SJ2_Fray_DA",
       "N": "T_SJ2_Fray_N"
+     },
+     "values": {
+      "Glow": 0.04
      }
     },
     "M_SJ2_Hair": {
@@ -10202,6 +12835,17 @@
       "DA": "T_SJ2_Hair_DA",
       "FLOW": "T_SJ2_Hair_FLOW",
       "HRT": "T_SJ2_Hair_HRT"
+     },
+     "values": {
+      "AlphaBias": 0.04,
+      "Ashen": 0.8,
+      "BroadShare": 0.2,
+      "Dark": 0.2,
+      "DarkFrom": 0.16,
+      "DarkTo": 0.3,
+      "F0": 0.006,
+      "Floor": 0.001,
+      "Tan": 0.0
      }
     },
     "M_SJ2_Lash": {
@@ -10209,6 +12853,13 @@
      "parent": "M_SJ2_Strand",
      "textures": {
       "DA": "T_SJ2_Lash_DA"
+     },
+     "values": {
+      "AlphaBias": 0.05,
+      "Backlit": 0.1,
+      "Roughness": 0.5,
+      "Specular": 0.18,
+      "StrandVary": 0.0
      }
     },
     "M_SJ2_Mouth": {
@@ -10217,6 +12868,9 @@
      "textures": {
       "D": "T_SJ2_Mouth_D",
       "ORM": "T_SJ2_Mouth_ORM"
+     },
+     "values": {
+      "SkinDepth": 0.4
      }
     }
    },
@@ -10378,14 +13032,14 @@
      "slack": 0.0
     },
     {
-     "fromCm": 500.0,
-     "screenSize": 0.613001,
-     "slack": 0.01226
-    },
-    {
      "fromCm": 800.0,
      "screenSize": 0.383125,
      "slack": 0.007663
+    },
+    {
+     "fromCm": 1600.0,
+     "screenSize": 0.191563,
+     "slack": 0.003831
     }
    ],
    "materials": {
@@ -10412,6 +13066,16 @@
       "Silk_D": "T_SJ2_Silk_D",
       "Silk_N": "T_SJ2_Silk_N",
       "Silk_ORM": "T_SJ2_Silk_ORM"
+     },
+     "values": {
+      "Cloth": 1.0,
+      "CmPerUV": 205.0,
+      "FindSkin": 0.0,
+      "FineRough": 1.3,
+      "FineShine": 0.35,
+      "SkinDepth": 0.5,
+      "SkinLeast": 0.42,
+      "UseDetail": 1.0
      }
     },
     "M_SJ2_Florist_Face": {
@@ -10437,6 +13101,16 @@
       "Silk_D": "T_SJ2_Silk_D",
       "Silk_N": "T_SJ2_Silk_N",
       "Silk_ORM": "T_SJ2_Silk_ORM"
+     },
+     "values": {
+      "Cloth": 0.0,
+      "CmPerUV": 29.0,
+      "FindSkin": 0.0,
+      "FineRough": 1.3,
+      "FineShine": 0.35,
+      "HairIsSkin": 1.0,
+      "SkinDepth": 0.5,
+      "SkinLeast": 0.42
      }
     },
     "M_SJ2_Timber": {
@@ -10448,6 +13122,14 @@
       "Fold_ORM": "T_SJ2Lab_Cloth_ORM",
       "N": "T_SJ2_Timber_N",
       "ORM": "T_SJ2_Timber_ORM"
+     },
+     "values": {
+      "Coat": 0.12,
+      "CoatRough": 0.34,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 0.5,
+      "WidthM": 0.16
      }
     },
     "M_SJ2_Linen": {
@@ -10459,6 +13141,20 @@
       "Fold_ORM": "T_SJ2_Drape_ORM",
       "N": "T_SJ2_Linen_N",
       "ORM": "T_SJ2_Linen_ORM"
+     },
+     "values": {
+      "F0": 0.02,
+      "Fold": 0.8,
+      "FoldDeep": 0.1,
+      "FoldEverywhere": 0.0,
+      "FoldRub": 0.5,
+      "FoldUneven": 0.9,
+      "FoldWidthM": 0.72,
+      "Fuzz": 0.14,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 1.0,
+      "WidthM": 0.112
      }
     },
     "M_SJ2_Leather": {
@@ -10470,6 +13166,22 @@
       "Fold_ORM": "T_SJ2_Hide_ORM",
       "N": "T_SJ2_Leather_N",
       "ORM": "T_SJ2_Leather_ORM"
+     },
+     "values": {
+      "Coat": 0.0,
+      "CoatRough": 0.3,
+      "F0": 0.014,
+      "Fold": 1.1,
+      "FoldDeep": 0.3,
+      "FoldEverywhere": 1.0,
+      "FoldRub": 0.6,
+      "FoldUneven": 1.4,
+      "FoldWidthM": 0.72,
+      "Gloss": 1.3,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 0.35,
+      "WidthM": 0.15
      }
     },
     "M_SJ2_Eye": {
@@ -10477,12 +13189,16 @@
      "parent": "M_SJ2_Eye",
      "textures": {
       "D": "T_SJ2_Eye_D"
-     }
+     },
+     "values": {}
     },
     "M_SJ2_EyeWet": {
      "material": "/Game/Characters/Residents/Surfaces/MI_R2_EyeWet",
      "parent": "M_SJ2_Wet",
-     "textures": {}
+     "textures": {},
+     "values": {
+      "UseDye": 1.0
+     }
     },
     "M_SJ2_Hemp": {
      "material": "/Game/Characters/Residents/Surfaces/MI_R2_Hemp",
@@ -10493,6 +13209,20 @@
       "Fold_ORM": "T_SJ2_Drape_ORM",
       "N": "T_SJ2_Hemp_N",
       "ORM": "T_SJ2_Hemp_ORM"
+     },
+     "values": {
+      "F0": 0.02,
+      "Fold": 2.8,
+      "FoldDeep": 0.24,
+      "FoldEverywhere": 0.0,
+      "FoldRub": 0.8,
+      "FoldUneven": 1.0,
+      "FoldWidthM": 0.72,
+      "Fuzz": 0.2,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 1.0,
+      "WidthM": 0.16
      }
     },
     "M_SJ2_Rope": {
@@ -10504,6 +13234,14 @@
       "Fold_ORM": "T_SJ2Lab_Cloth_ORM",
       "N": "T_SJ2_Rope_N",
       "ORM": "T_SJ2_Rope_ORM"
+     },
+     "values": {
+      "F0": 0.02,
+      "Fuzz": 0.2,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 0.9,
+      "WidthM": 0.048
      }
     },
     "M_SJ2_Fray": {
@@ -10512,6 +13250,9 @@
      "textures": {
       "DA": "T_SJ2_Fray_DA",
       "N": "T_SJ2_Fray_N"
+     },
+     "values": {
+      "Glow": 0.04
      }
     },
     "M_SJ2_Hair": {
@@ -10521,6 +13262,17 @@
       "DA": "T_SJ2_Hair_DA",
       "FLOW": "T_SJ2_Hair_FLOW",
       "HRT": "T_SJ2_Hair_HRT"
+     },
+     "values": {
+      "AlphaBias": 0.04,
+      "Ashen": 0.8,
+      "BroadShare": 0.2,
+      "Dark": 0.2,
+      "DarkFrom": 0.16,
+      "DarkTo": 0.3,
+      "F0": 0.006,
+      "Floor": 0.001,
+      "Tan": 0.0
      }
     },
     "M_SJ2_Lash": {
@@ -10528,6 +13280,13 @@
      "parent": "M_SJ2_Strand",
      "textures": {
       "DA": "T_SJ2_Lash_DA"
+     },
+     "values": {
+      "AlphaBias": 0.05,
+      "Backlit": 0.1,
+      "Roughness": 0.5,
+      "Specular": 0.18,
+      "StrandVary": 0.0
      }
     },
     "M_SJ2_Mouth": {
@@ -10536,6 +13295,9 @@
      "textures": {
       "D": "T_SJ2_Mouth_D",
       "ORM": "T_SJ2_Mouth_ORM"
+     },
+     "values": {
+      "SkinDepth": 0.4
      }
     }
    },
@@ -10721,14 +13483,14 @@
      "slack": 0.0
     },
     {
-     "fromCm": 500.0,
-     "screenSize": 0.62105,
-     "slack": 0.012421
-    },
-    {
      "fromCm": 800.0,
      "screenSize": 0.388156,
      "slack": 0.007763
+    },
+    {
+     "fromCm": 1600.0,
+     "screenSize": 0.194078,
+     "slack": 0.003882
     }
    ],
    "materials": {
@@ -10755,6 +13517,16 @@
       "Silk_D": "T_SJ2_Silk_D",
       "Silk_N": "T_SJ2_Silk_N",
       "Silk_ORM": "T_SJ2_Silk_ORM"
+     },
+     "values": {
+      "Cloth": 1.0,
+      "CmPerUV": 205.0,
+      "FindSkin": 0.0,
+      "FineRough": 1.3,
+      "FineShine": 0.35,
+      "SkinDepth": 0.5,
+      "SkinLeast": 0.42,
+      "UseDetail": 1.0
      }
     },
     "M_SJ2_Attendant_Face": {
@@ -10780,6 +13552,16 @@
       "Silk_D": "T_SJ2_Silk_D",
       "Silk_N": "T_SJ2_Silk_N",
       "Silk_ORM": "T_SJ2_Silk_ORM"
+     },
+     "values": {
+      "Cloth": 0.0,
+      "CmPerUV": 29.0,
+      "FindSkin": 0.0,
+      "FineRough": 1.3,
+      "FineShine": 0.35,
+      "HairIsSkin": 1.0,
+      "SkinDepth": 0.5,
+      "SkinLeast": 0.42
      }
     },
     "M_SJ2_Leather": {
@@ -10791,6 +13573,22 @@
       "Fold_ORM": "T_SJ2_Hide_ORM",
       "N": "T_SJ2_Leather_N",
       "ORM": "T_SJ2_Leather_ORM"
+     },
+     "values": {
+      "Coat": 0.0,
+      "CoatRough": 0.3,
+      "F0": 0.014,
+      "Fold": 1.1,
+      "FoldDeep": 0.3,
+      "FoldEverywhere": 1.0,
+      "FoldRub": 0.6,
+      "FoldUneven": 1.4,
+      "FoldWidthM": 0.72,
+      "Gloss": 1.3,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 0.35,
+      "WidthM": 0.15
      }
     },
     "M_SJ2_Bronze": {
@@ -10802,6 +13600,14 @@
       "Fold_ORM": "T_SJ2Lab_Cloth_ORM",
       "N": "T_SJ2_Bronze_N",
       "ORM": "T_SJ2_Bronze_ORM"
+     },
+     "values": {
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "WearBright": 1.2,
+      "WearRough": -0.14,
+      "Wet": 0.0,
+      "WidthM": 0.12
      }
     },
     "M_SJ2_Lacquer": {
@@ -10813,6 +13619,15 @@
       "Fold_ORM": "T_SJ2Lab_Cloth_ORM",
       "N": "T_SJ2_Lacquer_N",
       "ORM": "T_SJ2_Lacquer_ORM"
+     },
+     "values": {
+      "Coat": 0.25,
+      "CoatRough": 0.22,
+      "F0": 0.035,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 0.0,
+      "WidthM": 0.2
      }
     },
     "M_SJ2_Timber": {
@@ -10824,6 +13639,14 @@
       "Fold_ORM": "T_SJ2Lab_Cloth_ORM",
       "N": "T_SJ2_Timber_N",
       "ORM": "T_SJ2_Timber_ORM"
+     },
+     "values": {
+      "Coat": 0.12,
+      "CoatRough": 0.34,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 0.5,
+      "WidthM": 0.16
      }
     },
     "M_SJ2_Linen": {
@@ -10835,6 +13658,20 @@
       "Fold_ORM": "T_SJ2_Drape_ORM",
       "N": "T_SJ2_Linen_N",
       "ORM": "T_SJ2_Linen_ORM"
+     },
+     "values": {
+      "F0": 0.02,
+      "Fold": 0.8,
+      "FoldDeep": 0.1,
+      "FoldEverywhere": 0.0,
+      "FoldRub": 0.5,
+      "FoldUneven": 0.9,
+      "FoldWidthM": 0.72,
+      "Fuzz": 0.14,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 1.0,
+      "WidthM": 0.112
      }
     },
     "M_SJ2_Hemp": {
@@ -10846,6 +13683,20 @@
       "Fold_ORM": "T_SJ2_Drape_ORM",
       "N": "T_SJ2_Hemp_N",
       "ORM": "T_SJ2_Hemp_ORM"
+     },
+     "values": {
+      "F0": 0.02,
+      "Fold": 2.8,
+      "FoldDeep": 0.24,
+      "FoldEverywhere": 0.0,
+      "FoldRub": 0.8,
+      "FoldUneven": 1.0,
+      "FoldWidthM": 0.72,
+      "Fuzz": 0.2,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 1.0,
+      "WidthM": 0.16
      }
     },
     "M_SJ2_Rope": {
@@ -10857,6 +13708,14 @@
       "Fold_ORM": "T_SJ2Lab_Cloth_ORM",
       "N": "T_SJ2_Rope_N",
       "ORM": "T_SJ2_Rope_ORM"
+     },
+     "values": {
+      "F0": 0.02,
+      "Fuzz": 0.2,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 0.9,
+      "WidthM": 0.048
      }
     },
     "M_SJ2_Iron": {
@@ -10868,6 +13727,15 @@
       "Fold_ORM": "T_SJ2Lab_Cloth_ORM",
       "N": "T_SJ2_Iron_N",
       "ORM": "T_SJ2_Iron_ORM"
+     },
+     "values": {
+      "Bare": 0.12,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "WearBright": 3.2,
+      "WearRough": -0.14,
+      "Wet": 0.0,
+      "WidthM": 0.16
      }
     },
     "M_SJ2_Eye": {
@@ -10875,12 +13743,16 @@
      "parent": "M_SJ2_Eye",
      "textures": {
       "D": "T_SJ2_Eye_D"
-     }
+     },
+     "values": {}
     },
     "M_SJ2_EyeWet": {
      "material": "/Game/Characters/Residents/Surfaces/MI_R2_EyeWet",
      "parent": "M_SJ2_Wet",
-     "textures": {}
+     "textures": {},
+     "values": {
+      "UseDye": 1.0
+     }
     },
     "M_SJ2_Silk": {
      "material": "/Game/Characters/Residents/Surfaces/MI_R2_Silk",
@@ -10891,6 +13763,22 @@
       "Fold_ORM": "T_SJ2_Drape_ORM",
       "N": "T_SJ2_Silk_N",
       "ORM": "T_SJ2_Silk_ORM"
+     },
+     "values": {
+      "Aniso": 0.35,
+      "F0": 0.014,
+      "Fold": 0.55,
+      "FoldDeep": 0.1,
+      "FoldEverywhere": 0.0,
+      "FoldRub": 0.05,
+      "FoldUneven": 0.4,
+      "FoldWidthM": 0.72,
+      "Fuzz": 0.08,
+      "Gloss": 1.35,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 0.8,
+      "WidthM": 0.108
      }
     },
     "M_SJ2_Brocade": {
@@ -10902,15 +13790,42 @@
       "Fold_ORM": "T_SJ2_Drape_ORM",
       "N": "T_SJ2_Brocade_N",
       "ORM": "T_SJ2_Brocade_ORM"
+     },
+     "values": {
+      "Aniso": 0.35,
+      "F0": 0.014,
+      "Fold": 0.4,
+      "FoldDeep": 0.08,
+      "FoldEverywhere": 0.0,
+      "FoldRub": 0.05,
+      "FoldUneven": 0.35,
+      "FoldWidthM": 0.72,
+      "Fuzz": 0.08,
+      "Gloss": 1.35,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 0.8,
+      "WidthM": 0.108
      }
     },
     "M_SJ2_Hair": {
-     "material": "/Game/Characters/Residents/Surfaces/MI_R2_Hair",
+     "material": "/Game/Characters/Residents/Attendant/MI_Attendant_R2_Hair",
      "parent": "M_SJ2_Lock",
      "textures": {
       "DA": "T_SJ2_Hair_DA",
       "FLOW": "T_SJ2_Hair_FLOW",
       "HRT": "T_SJ2_Hair_HRT"
+     },
+     "values": {
+      "AlphaBias": 0.04,
+      "Ashen": 0.8,
+      "BroadShare": 0.2,
+      "Dark": 0.2,
+      "DarkFrom": 0.08,
+      "DarkTo": 0.108,
+      "F0": 0.006,
+      "Floor": 0.001,
+      "Tan": 0.0
      }
     },
     "M_SJ2_Lash": {
@@ -10918,6 +13833,13 @@
      "parent": "M_SJ2_Strand",
      "textures": {
       "DA": "T_SJ2_Lash_DA"
+     },
+     "values": {
+      "AlphaBias": 0.05,
+      "Backlit": 0.1,
+      "Roughness": 0.5,
+      "Specular": 0.18,
+      "StrandVary": 0.0
      }
     },
     "M_SJ2_Mouth": {
@@ -10926,6 +13848,9 @@
      "textures": {
       "D": "T_SJ2_Mouth_D",
       "ORM": "T_SJ2_Mouth_ORM"
+     },
+     "values": {
+      "SkinDepth": 0.4
      }
     }
    },
@@ -11095,14 +14020,14 @@
      "slack": 0.0
     },
     {
-     "fromCm": 500.0,
-     "screenSize": 0.613777,
-     "slack": 0.012276
-    },
-    {
      "fromCm": 800.0,
      "screenSize": 0.383611,
      "slack": 0.007672
+    },
+    {
+     "fromCm": 1600.0,
+     "screenSize": 0.191805,
+     "slack": 0.003836
     }
    ],
    "materials": {
@@ -11129,6 +14054,16 @@
       "Silk_D": "T_SJ2_Silk_D",
       "Silk_N": "T_SJ2_Silk_N",
       "Silk_ORM": "T_SJ2_Silk_ORM"
+     },
+     "values": {
+      "Cloth": 1.0,
+      "CmPerUV": 205.0,
+      "FindSkin": 0.0,
+      "FineRough": 1.3,
+      "FineShine": 0.35,
+      "SkinDepth": 0.5,
+      "SkinLeast": 0.42,
+      "UseDetail": 1.0
      }
     },
     "M_SJ2_SignalKeeper_Face": {
@@ -11154,6 +14089,16 @@
       "Silk_D": "T_SJ2_Silk_D",
       "Silk_N": "T_SJ2_Silk_N",
       "Silk_ORM": "T_SJ2_Silk_ORM"
+     },
+     "values": {
+      "Cloth": 0.0,
+      "CmPerUV": 29.0,
+      "FindSkin": 0.0,
+      "FineRough": 1.3,
+      "FineShine": 0.35,
+      "HairIsSkin": 1.0,
+      "SkinDepth": 0.5,
+      "SkinLeast": 0.42
      }
     },
     "M_SJ2_Timber": {
@@ -11165,6 +14110,14 @@
       "Fold_ORM": "T_SJ2Lab_Cloth_ORM",
       "N": "T_SJ2_Timber_N",
       "ORM": "T_SJ2_Timber_ORM"
+     },
+     "values": {
+      "Coat": 0.12,
+      "CoatRough": 0.34,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 0.5,
+      "WidthM": 0.16
      }
     },
     "M_SJ2_Bronze": {
@@ -11176,6 +14129,14 @@
       "Fold_ORM": "T_SJ2Lab_Cloth_ORM",
       "N": "T_SJ2_Bronze_N",
       "ORM": "T_SJ2_Bronze_ORM"
+     },
+     "values": {
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "WearBright": 1.2,
+      "WearRough": -0.14,
+      "Wet": 0.0,
+      "WidthM": 0.12
      }
     },
     "M_SJ2_Hemp": {
@@ -11187,6 +14148,20 @@
       "Fold_ORM": "T_SJ2_Drape_ORM",
       "N": "T_SJ2_Hemp_N",
       "ORM": "T_SJ2_Hemp_ORM"
+     },
+     "values": {
+      "F0": 0.02,
+      "Fold": 2.8,
+      "FoldDeep": 0.24,
+      "FoldEverywhere": 0.0,
+      "FoldRub": 0.8,
+      "FoldUneven": 1.0,
+      "FoldWidthM": 0.72,
+      "Fuzz": 0.2,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 1.0,
+      "WidthM": 0.16
      }
     },
     "M_SJ2_Iron": {
@@ -11198,6 +14173,15 @@
       "Fold_ORM": "T_SJ2Lab_Cloth_ORM",
       "N": "T_SJ2_Iron_N",
       "ORM": "T_SJ2_Iron_ORM"
+     },
+     "values": {
+      "Bare": 0.12,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "WearBright": 3.2,
+      "WearRough": -0.14,
+      "Wet": 0.0,
+      "WidthM": 0.16
      }
     },
     "M_SJ2_Linen": {
@@ -11209,6 +14193,20 @@
       "Fold_ORM": "T_SJ2_Drape_ORM",
       "N": "T_SJ2_Linen_N",
       "ORM": "T_SJ2_Linen_ORM"
+     },
+     "values": {
+      "F0": 0.02,
+      "Fold": 0.8,
+      "FoldDeep": 0.1,
+      "FoldEverywhere": 0.0,
+      "FoldRub": 0.5,
+      "FoldUneven": 0.9,
+      "FoldWidthM": 0.72,
+      "Fuzz": 0.14,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 1.0,
+      "WidthM": 0.112
      }
     },
     "M_SJ2_Leather": {
@@ -11220,6 +14218,22 @@
       "Fold_ORM": "T_SJ2_Hide_ORM",
       "N": "T_SJ2_Leather_N",
       "ORM": "T_SJ2_Leather_ORM"
+     },
+     "values": {
+      "Coat": 0.0,
+      "CoatRough": 0.3,
+      "F0": 0.014,
+      "Fold": 1.1,
+      "FoldDeep": 0.3,
+      "FoldEverywhere": 1.0,
+      "FoldRub": 0.6,
+      "FoldUneven": 1.4,
+      "FoldWidthM": 0.72,
+      "Gloss": 1.3,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 0.35,
+      "WidthM": 0.15
      }
     },
     "M_SJ2_Eye": {
@@ -11227,12 +14241,16 @@
      "parent": "M_SJ2_Eye",
      "textures": {
       "D": "T_SJ2_Eye_D"
-     }
+     },
+     "values": {}
     },
     "M_SJ2_EyeWet": {
      "material": "/Game/Characters/Residents/Surfaces/MI_R2_EyeWet",
      "parent": "M_SJ2_Wet",
-     "textures": {}
+     "textures": {},
+     "values": {
+      "UseDye": 1.0
+     }
     },
     "M_SJ2_Rope": {
      "material": "/Game/Characters/Residents/Surfaces/MI_R2_Rope",
@@ -11243,6 +14261,14 @@
       "Fold_ORM": "T_SJ2Lab_Cloth_ORM",
       "N": "T_SJ2_Rope_N",
       "ORM": "T_SJ2_Rope_ORM"
+     },
+     "values": {
+      "F0": 0.02,
+      "Fuzz": 0.2,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 0.9,
+      "WidthM": 0.048
      }
     },
     "M_SJ2_Fray": {
@@ -11251,6 +14277,9 @@
      "textures": {
       "DA": "T_SJ2_Fray_DA",
       "N": "T_SJ2_Fray_N"
+     },
+     "values": {
+      "Glow": 0.04
      }
     },
     "M_SJ2_Hair": {
@@ -11260,6 +14289,17 @@
       "DA": "T_SJ2_Hair_DA",
       "FLOW": "T_SJ2_Hair_FLOW",
       "HRT": "T_SJ2_Hair_HRT"
+     },
+     "values": {
+      "AlphaBias": 0.04,
+      "Ashen": 0.8,
+      "BroadShare": 0.2,
+      "Dark": 0.2,
+      "DarkFrom": 0.16,
+      "DarkTo": 0.3,
+      "F0": 0.006,
+      "Floor": 0.001,
+      "Tan": 0.0
      }
     },
     "M_SJ2_Lash": {
@@ -11267,6 +14307,13 @@
      "parent": "M_SJ2_Strand",
      "textures": {
       "DA": "T_SJ2_Lash_DA"
+     },
+     "values": {
+      "AlphaBias": 0.05,
+      "Backlit": 0.1,
+      "Roughness": 0.5,
+      "Specular": 0.18,
+      "StrandVary": 0.0
      }
     },
     "M_SJ2_Mouth": {
@@ -11275,6 +14322,9 @@
      "textures": {
       "D": "T_SJ2_Mouth_D",
       "ORM": "T_SJ2_Mouth_ORM"
+     },
+     "values": {
+      "SkinDepth": 0.4
      }
     }
    },
@@ -11462,14 +14512,14 @@
      "slack": 0.0
     },
     {
-     "fromCm": 500.0,
-     "screenSize": 0.81328,
-     "slack": 0.016266
-    },
-    {
      "fromCm": 800.0,
      "screenSize": 0.5083,
      "slack": 0.010166
+    },
+    {
+     "fromCm": 1600.0,
+     "screenSize": 0.25415,
+     "slack": 0.005083
     }
    ],
    "materials": {
@@ -11496,6 +14546,16 @@
       "Silk_D": "T_SJ2_Silk_D",
       "Silk_N": "T_SJ2_Silk_N",
       "Silk_ORM": "T_SJ2_Silk_ORM"
+     },
+     "values": {
+      "Cloth": 1.0,
+      "CmPerUV": 205.0,
+      "FindSkin": 0.0,
+      "FineRough": 1.3,
+      "FineShine": 0.35,
+      "SkinDepth": 0.5,
+      "SkinLeast": 0.42,
+      "UseDetail": 1.0
      }
     },
     "M_SJ2_Watchman_Face": {
@@ -11521,6 +14581,16 @@
       "Silk_D": "T_SJ2_Silk_D",
       "Silk_N": "T_SJ2_Silk_N",
       "Silk_ORM": "T_SJ2_Silk_ORM"
+     },
+     "values": {
+      "Cloth": 0.0,
+      "CmPerUV": 29.0,
+      "FindSkin": 0.0,
+      "FineRough": 1.3,
+      "FineShine": 0.35,
+      "HairIsSkin": 1.0,
+      "SkinDepth": 0.5,
+      "SkinLeast": 0.42
      }
     },
     "M_SJ2_Leather": {
@@ -11532,6 +14602,22 @@
       "Fold_ORM": "T_SJ2_Hide_ORM",
       "N": "T_SJ2_Leather_N",
       "ORM": "T_SJ2_Leather_ORM"
+     },
+     "values": {
+      "Coat": 0.0,
+      "CoatRough": 0.3,
+      "F0": 0.014,
+      "Fold": 1.1,
+      "FoldDeep": 0.3,
+      "FoldEverywhere": 1.0,
+      "FoldRub": 0.6,
+      "FoldUneven": 1.4,
+      "FoldWidthM": 0.72,
+      "Gloss": 1.3,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 0.35,
+      "WidthM": 0.15
      }
     },
     "M_SJ2_Bronze": {
@@ -11543,6 +14629,14 @@
       "Fold_ORM": "T_SJ2Lab_Cloth_ORM",
       "N": "T_SJ2_Bronze_N",
       "ORM": "T_SJ2_Bronze_ORM"
+     },
+     "values": {
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "WearBright": 1.2,
+      "WearRough": -0.14,
+      "Wet": 0.0,
+      "WidthM": 0.12
      }
     },
     "M_SJ2_Lacquer": {
@@ -11554,6 +14648,15 @@
       "Fold_ORM": "T_SJ2Lab_Cloth_ORM",
       "N": "T_SJ2_Lacquer_N",
       "ORM": "T_SJ2_Lacquer_ORM"
+     },
+     "values": {
+      "Coat": 0.25,
+      "CoatRough": 0.22,
+      "F0": 0.035,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 0.0,
+      "WidthM": 0.2
      }
     },
     "M_SJ2_Hemp": {
@@ -11565,6 +14668,20 @@
       "Fold_ORM": "T_SJ2_Drape_ORM",
       "N": "T_SJ2_Hemp_N",
       "ORM": "T_SJ2_Hemp_ORM"
+     },
+     "values": {
+      "F0": 0.02,
+      "Fold": 2.8,
+      "FoldDeep": 0.24,
+      "FoldEverywhere": 0.0,
+      "FoldRub": 0.8,
+      "FoldUneven": 1.0,
+      "FoldWidthM": 0.72,
+      "Fuzz": 0.2,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 1.0,
+      "WidthM": 0.16
      }
     },
     "M_SJ2_Ceramic": {
@@ -11576,6 +14693,14 @@
       "Fold_ORM": "T_SJ2Lab_Cloth_ORM",
       "N": "T_SJ2_Ceramic_N",
       "ORM": "T_SJ2_Ceramic_ORM"
+     },
+     "values": {
+      "Coat": 0.6,
+      "CoatRough": 0.07,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 0.0,
+      "WidthM": 0.14
      }
     },
     "M_SJ2_Timber": {
@@ -11587,6 +14712,14 @@
       "Fold_ORM": "T_SJ2Lab_Cloth_ORM",
       "N": "T_SJ2_Timber_N",
       "ORM": "T_SJ2_Timber_ORM"
+     },
+     "values": {
+      "Coat": 0.12,
+      "CoatRough": 0.34,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 0.5,
+      "WidthM": 0.16
      }
     },
     "M_SJ2_Iron": {
@@ -11598,6 +14731,15 @@
       "Fold_ORM": "T_SJ2Lab_Cloth_ORM",
       "N": "T_SJ2_Iron_N",
       "ORM": "T_SJ2_Iron_ORM"
+     },
+     "values": {
+      "Bare": 0.12,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "WearBright": 3.2,
+      "WearRough": -0.14,
+      "Wet": 0.0,
+      "WidthM": 0.16
      }
     },
     "M_SJ2_Silk": {
@@ -11609,6 +14751,22 @@
       "Fold_ORM": "T_SJ2_Drape_ORM",
       "N": "T_SJ2_Silk_N",
       "ORM": "T_SJ2_Silk_ORM"
+     },
+     "values": {
+      "Aniso": 0.35,
+      "F0": 0.014,
+      "Fold": 0.55,
+      "FoldDeep": 0.1,
+      "FoldEverywhere": 0.0,
+      "FoldRub": 0.05,
+      "FoldUneven": 0.4,
+      "FoldWidthM": 0.72,
+      "Fuzz": 0.08,
+      "Gloss": 1.35,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 0.8,
+      "WidthM": 0.108
      }
     },
     "M_SJ2_Eye": {
@@ -11616,12 +14774,16 @@
      "parent": "M_SJ2_Eye",
      "textures": {
       "D": "T_SJ2_Eye_D"
-     }
+     },
+     "values": {}
     },
     "M_SJ2_EyeWet": {
      "material": "/Game/Characters/Residents/Surfaces/MI_R2_EyeWet",
      "parent": "M_SJ2_Wet",
-     "textures": {}
+     "textures": {},
+     "values": {
+      "UseDye": 1.0
+     }
     },
     "M_SJ2_Rope": {
      "material": "/Game/Characters/Residents/Surfaces/MI_R2_Rope",
@@ -11632,6 +14794,14 @@
       "Fold_ORM": "T_SJ2Lab_Cloth_ORM",
       "N": "T_SJ2_Rope_N",
       "ORM": "T_SJ2_Rope_ORM"
+     },
+     "values": {
+      "F0": 0.02,
+      "Fuzz": 0.2,
+      "UseDetail": 1.0,
+      "UseWear": 1.0,
+      "Wet": 0.9,
+      "WidthM": 0.048
      }
     },
     "M_SJ2_Fray": {
@@ -11640,15 +14810,29 @@
      "textures": {
       "DA": "T_SJ2_Fray_DA",
       "N": "T_SJ2_Fray_N"
+     },
+     "values": {
+      "Glow": 0.04
      }
     },
     "M_SJ2_Hair": {
-     "material": "/Game/Characters/Residents/Surfaces/MI_R2_Hair",
+     "material": "/Game/Characters/Residents/Watchman/MI_Watchman_R2_Hair",
      "parent": "M_SJ2_Lock",
      "textures": {
       "DA": "T_SJ2_Hair_DA",
       "FLOW": "T_SJ2_Hair_FLOW",
       "HRT": "T_SJ2_Hair_HRT"
+     },
+     "values": {
+      "AlphaBias": 0.04,
+      "Ashen": 0.8,
+      "BroadShare": 0.2,
+      "Dark": 0.2,
+      "DarkFrom": 0.08,
+      "DarkTo": 0.108,
+      "F0": 0.006,
+      "Floor": 0.001,
+      "Tan": 0.0
      }
     },
     "M_SJ2_Lash": {
@@ -11656,6 +14840,13 @@
      "parent": "M_SJ2_Strand",
      "textures": {
       "DA": "T_SJ2_Lash_DA"
+     },
+     "values": {
+      "AlphaBias": 0.05,
+      "Backlit": 0.1,
+      "Roughness": 0.5,
+      "Specular": 0.18,
+      "StrandVary": 0.0
      }
     },
     "M_SJ2_Mouth": {
@@ -11664,6 +14855,9 @@
      "textures": {
       "D": "T_SJ2_Mouth_D",
       "ORM": "T_SJ2_Mouth_ORM"
+     },
+     "values": {
+      "SkinDepth": 0.4
      }
     }
    },

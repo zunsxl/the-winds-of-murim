@@ -121,6 +121,9 @@ def lab_recipe():
         materials = res.lab_module("materials")
         core = sys.modules["core"]
         core.MAPS = res.STAGE / "Textures"
+        plain, materials.TUNE = core.settings, res.TUNE  # the game's values, as lab() lays them over the recipe
+        core.settings = lambda i, domain, default=None: \
+            res.with_own(plain(i, domain, default), res.OWN.get(i, {})) if domain == "engine" else plain(i, domain, default)
         return materials, core.person
     finally:
         sys.path[:] = path
@@ -147,6 +150,12 @@ class Slots(unittest.TestCase):
         for i, row in self.rows.items():
             for slot in row["materials"]:
                 self.assertEqual(self.faults(i, slot), [], (i, slot))
+
+    def test_every_recorded_value_is_the_one_of_today(self):
+        for i, row in self.rows.items():
+            for slot, found in row["materials"].items():
+                wanted = self.materials.tuned(slot, type(self).person(i))[2]
+                self.assertEqual(found.get("values"), {k: round(float(v), 4) for k, v in sorted(wanted.items())}, (i, slot))
 
     def test_swapped_maps_are_found(self):
         maps = self.rows[1]["materials"]["M_SJ2_Porter"]["textures"]
@@ -178,6 +187,58 @@ class OldReadings(unittest.TestCase):
             self.assertEqual(launch.call_count, 2)
 
 
+class Trial(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.root = Path(folder.name)
+        (self.root / "trial.json").write_text('{"21": {"Hair": {"F0": 0.5}}}', encoding="utf8")
+        (self.root / "game.json").write_text('{"validation": "reopened", "residents": []}', encoding="utf8")
+        (self.root / "read").mkdir()
+        (self.root / "read/surfaces.json").write_text('{"textures": {}}', encoding="utf8")
+        for patch in (mock.patch.multiple(res, SCRATCH=self.root, GAME=self.root / "game.json", check_sources=lambda people: {},
+                                          joint_file=lambda i, key: Path(__file__), roster=lambda: {i: "Key" for i in res.IDS}),
+                      mock.patch.object(res, "bring_in", return_value=True), mock.patch.dict("os.environ", RES_TRIAL=str(self.root / "trial.json"))):
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def validation(self):
+        return json.loads(res.GAME.read_text(encoding="utf8"))["validation"]
+
+    def test_a_trial_cannot_verify_itself(self):
+        with mock.patch.object(res, "launch") as launch:
+            for steps in (["verify"], ["import", "verify"], []):
+                with self.assertRaises(SystemExit) as stop:
+                    res.main(steps)
+                self.assertIn("RES_TRIAL", str(stop.exception))
+        launch.assert_not_called()
+        self.assertEqual(self.validation(), "reopened")  # refused before anything was imported
+
+    def test_a_trial_import_spoils_the_record_until_everybody_is_verified(self):
+        with mock.patch("builtins.print") as said:
+            self.assertEqual(res.main(["import", "--ids", "21"]), 0)
+        self.assertTrue(any("*** TRIAL ***" in str(call) for call in said.call_args_list))
+        self.assertEqual(self.validation(), res.TRIED)
+        with mock.patch.multiple(res, shared_maps=lambda: [], sources=lambda i, key: []):
+            for i in res.IDS:
+                (self.root / f"read/{i:02d}.json").write_text(json.dumps(dict(id=i, materials={})), encoding="utf8")
+            res.record({21: "Key"}, {})
+            self.assertEqual(self.validation(), res.TRIED)
+            res.record({i: "Key" for i in res.IDS}, {})
+        self.assertEqual(self.validation(), "reopened")
+
+    def test_without_a_trial_nothing_is_said(self):
+        with mock.patch.dict("os.environ", RES_TRIAL=""):
+            self.assertEqual(res.trial_values(["verify"]), {})
+            self.assertEqual(res.main(["import"]), 0)
+        self.assertEqual(self.validation(), "reopened")
+
+    def test_only_the_import_asks_for_a_trial(self):
+        script = Path(res.__file__).read_text(encoding="utf8")
+        self.assertEqual(script.count("environ.get('RES_TRIAL')"), 1)
+        self.assertEqual(re.findall(r"= lab\((.*)\)\n", script), ["trial_values(['import'])", ""])
+
+
 class LabIsUnchanged(unittest.TestCase):
     """The lab and the game share one recipe. Without the game's settings the lab keeps its own folders and rain."""
 
@@ -205,7 +266,8 @@ class LabIsUnchanged(unittest.TestCase):
 
     def test_the_importer_sets_names_that_exist(self):
         script = Path(res.__file__).read_text(encoding="utf8")
-        for module, names in (("materials", ("BASE", "TEX", "shelf", "POOL", "WET", "EXPOSED", "PEAK", "ROOFED", "SKY_SOFT", "OVERHEAD")), ("people", ("home", "skeleton_name", "clip_name"))):
+        for module, names in (("materials", ("BASE", "TEX", "shelf", "POOL", "WET", "EXPOSED", "PEAK", "ROOFED", "SKY_SOFT", "OVERHEAD", "SHUT",
+                                                   "PLAIN_SHADOW", "TUNE", "EYE_SCATTERS")), ("people", ("home", "skeleton_name", "clip_name"))):
             text = (LAB / f"{module}.py").read_text(encoding="utf8")
             for name in names:
                 self.assertRegex(script, rf"{module}\.{name}\b")
@@ -272,6 +334,7 @@ class Record(unittest.TestCase):
             self.assertTrue(all(v > .3 for n in ("level0", "level1") for v in row["shapeMovesCm"][n].values()), row["key"])
             self.assertFalse(any(row["shapeMovesCm"]["level2"].values()), row["key"])
             self.assertGreaterEqual(min(row["widenedCm"]["negative"] + row["widenedCm"]["positive"]), res.MARGIN - .01, row["key"])
+            self.assertEqual([level["fromCm"] for level in row["levels"]], [0., *res.SWITCH], row["key"])  # or the record is outdated
             for level in row["levels"][1:]:
                 self.assertAlmostEqual(level["screenSize"], res.screen_size(row["sphereRadiusCm"], level["fromCm"]), places=3)
 
@@ -282,6 +345,7 @@ class Record(unittest.TestCase):
 
     def test_weather_and_textures(self):
         self.assertEqual(self.data["weather"], dict(collection=res.POOL, scalar="Wetness", exposedSlot=0))
+        self.assertEqual(self.data["eyeFilm"], res.FILM)
         self.assertEqual({k for k, v in self.data["parents"].items() if v["wet"]}, set(res.PARENTS) - {"Eye", "Mouth"})
         used = {t for r in self.rows.values() for m in r["materials"].values() for t in m["textures"].values()}
         self.assertEqual(used, set(self.data["textures"]))
