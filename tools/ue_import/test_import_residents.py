@@ -11,6 +11,7 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import check_fits  # noqa: E402
 import import_residents as res  # noqa: E402
 
 try:
@@ -52,6 +53,56 @@ class Log(unittest.TestCase):
         self.assertEqual(len(res.session_faults([], none)), 1)
         self.assertEqual(len(res.session_faults(["LogPython: Error: x", *done], none)), 1)
         self.assertIn("M_SJ2_Eye", res.session_faults(done, lambda lines: {"M_SJ2_Eye": ["unknown input"]})[0])
+
+
+class Repairs(unittest.TestCase):
+    """resident_fits: one place on one person each, compiled into the shared surfaces."""
+
+    def folder(self, tmp, **files):
+        for name, text in files.items():
+            (Path(tmp) / f"{name}.py").write_text(text, encoding="utf8")
+        return Path(tmp)
+
+    def test_values_and_code_are_read_per_person(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fits, own = res.read_fits(self.folder(tmp, r07="OWN = {'Hemp': dict(Gloss=2.)}\nFIT = {'Hemp': dict(move=' o.z = 1; ')}",
+                                                  notes="raise SystemExit"))
+            self.assertEqual((fits, own), ({(7, "Hemp"): {"move": "o.z = 1;"}}, {7: {"Hemp": {"Gloss": 2.}}}))
+            with self.assertRaisesRegex(ValueError, "unknown stages"):
+                res.read_fits(self.folder(tmp, r08="FIT = {'Hemp': dict(moves='')}"))
+
+    def test_every_instance_picks_its_own_case(self):
+        fits, values = res.read_fits()[0], res.person_values()
+        numbers = {key: values[key[0]][key[1]]["Fit"] for key in fits}
+        self.assertEqual(len(set(numbers.values())), len(numbers))
+        self.assertEqual({(i, slot) for i, slots in values.items() for slot, v in slots.items() if "Fit" in v}, set(fits))
+        materials, _ = lab_recipe()
+        materials.FITS = fits
+        for (person, slot), stages in fits.items():
+            self.assertEqual(materials.fit_number(person, slot), numbers[person, slot])
+            family = materials.fit_family(slot)
+            for stage in stages:
+                self.assertIn((numbers[person, slot], person, slot), [row[:3] for row in materials.fitted(family, stage)])
+                self.assertIn(stage, ("cut",) if family == "Lock" else ("move", "mask", "paint", "bend") if family == "Body" else ("move", "paint", "bend"))
+        with self.assertRaises(ValueError):
+            materials.fit_family("Eye")
+
+    def test_a_changed_repair_changes_the_stamp_of_its_surface_alone(self):
+        materials, _ = lab_recipe()
+        materials.FITS = {(7, "Hemp"): {"paint": "c = 0;"}}
+        tile, body = materials.fit_stamp("Tile"), materials.fit_stamp("Body")
+        materials.FITS = {(7, "Hemp"): {"paint": "c = 1;"}}
+        self.assertNotEqual(materials.fit_stamp("Tile"), tile)
+        self.assertEqual(materials.fit_stamp("Body"), body)
+        self.assertEqual(body, materials.fit_stamp(""))
+
+    @unittest.skipUnless(check_fits.compiler(), "dxc.exe is not here")
+    def test_every_repair_compiles(self):
+        tool = check_fits.compiler()
+        self.assertTrue(check_fits.fault(tool, "paint", "c = nothing;"))
+        for (person, slot), stages in res.read_fits()[0].items():
+            for stage, text in stages.items():
+                self.assertEqual(check_fits.fault(tool, stage, text), "", (person, slot, stage))
 
 
 class Levels(unittest.TestCase):

@@ -1,0 +1,20 @@
+# Repairs for one person
+
+Each `rNN.py` holds the game's repairs for one resident. The delivered models and maps stay as they are. The importer compiles the repairs into the shared surfaces, and every instance picks its own case through the scalar `Fit`.
+
+```python
+OWN = {'Cook': dict(HandLeast=.62)}          # {slot without M_SJ2_: values}, laid over those in import_residents.py
+FIT = {'Hemp': dict(move='...', paint='...', bend='...')}      # {slot: {stage: HLSL}}
+```
+
+| Stage | Surfaces | Changes | May read |
+|---|---|---|---|
+| `move` | Cloth and body | `float3 o`, cm along the axes of the standing mesh: +X is the person's left, +Y forward, +Z up | `Rest`, `Main`, `Detail` |
+| `mask` | Body, face | `float3 m`: skin, eye, hair | `Rest`, `Main`, `D`, `W` (raw cloth classes) |
+| `paint` | Cloth and body | `float3 c`, linear colour, and `float r`, roughness | `Rest`, `Main`, `Detail`, `Msk`, `W`, `Level`, `Depth` |
+| `bend` | Cloth and body | `float3 n`, tangent normal | as `paint`, and `Side`, `Ahead`, `Up` |
+| `cut` | Hair | `float a`, coverage | `Rest`, `Main`, `Depth` |
+
+`Rest` is the vertex in the bind pose, in cm and before any animation or `move`. `Main` and `Detail` are both UV sets as imported. `Msk` is skin, eye, hair after repairs and `W` the weight of hemp, silk, leather and quilt. `Level` is the detail level shown. `Depth` is the distance to the camera in cm. `Side`, `Ahead` and `Up` are the axes of `move` in tangent space, so `n = normalize(lerp(n, Side * d.x + Ahead * d.y + Up * d.z, weight))` points a normal along `d` on every chart. No `return`. A repair must fade out at its rim and hold on all three meshes. Moves assume the present stance.
+
+`python -B tools/ue_import/check_fits.py [NN]` compiles them in a second without Unreal. After a change run `python -B tools/ue_import/import_residents.py import --ids NN --masters Body Tile Lock`, naming the surfaces that the change touches.

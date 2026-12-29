@@ -117,6 +117,8 @@ COMPLEXION = {
 # Strength of the open collar colour adjustment. Only the body uses it.
 COLLAR = {1: .34, 20: .50, 23: .64}
 NECK_SKIN = {6}  # gaps in the painted neck mask, keep the original colour
+FITS = Path(__file__).resolve().parent / 'resident_fits'      # one file per person with repairs of one place each
+STAGES = ('move', 'mask', 'paint', 'bend', 'cut')
 IDS = range(1, 25)
 STEPS = ('prepare', 'import', 'verify', 'eyes')
 PARENTS = ('Body', 'Tile', 'Lock', 'Strand', 'Card', 'Eye', 'Wet', 'Mouth')
@@ -698,6 +700,20 @@ def say(text):
     ue.log('[RES] ' + text)
 
 
+def read_fits(folder=None):
+    """({(person, slot): {stage: HLSL}}, {person: {slot: values}}) from rNN.py: FIT and OWN. See resident_fits/README.md."""
+    fits, own = {}, {}
+    for path in sorted((folder or FITS).glob('r[0-9][0-9].py')):
+        i, found = int(path.stem[1:]), {}
+        exec(compile(path.read_text(encoding='utf8'), str(path), 'exec'), found)
+        for slot, steps in found.get('FIT', {}).items():
+            if unknown := set(steps) - set(STAGES):
+                raise ValueError(f'{path.name} {slot} has unknown stages {sorted(unknown)}')
+            fits[i, slot] = {stage: text.strip() for stage, text in steps.items()}
+        own[i] = {slot: dict(values) for slot, values in found.get('OWN', {}).items()}
+    return fits, own
+
+
 def person_values():
     """Register the same paint on both sides of a seam using the measured eye centres in mesh cm."""
     values = {i: dict(slots) for i, slots in OWN.items()}
@@ -722,6 +738,13 @@ def person_values():
             slots[body]['NeckSkin'] = 1.
         if i in LID_LIFT or i in COMPLEXION:
             slots[face] = {**slots.get(face, {}), **paint, 'LidLift': LID_LIFT.get(i, 0.)}
+    fits, own = read_fits()
+    for i, slots in own.items():
+        for slot, more in slots.items():
+            values.setdefault(i, {})[slot] = {**values.get(i, {}).get(slot, {}), **more}
+    for i, slot in fits:
+        number = 100 * i + sorted(s for n, s in fits if n == i).index(slot) + 1
+        values.setdefault(i, {})[slot] = {**values.get(i, {}).get(slot, {}), 'Fit': number}
     return values
 
 
@@ -744,6 +767,7 @@ def lab(trial=None):
     materials.SHUT, materials.GARMENT_LOD = SHUT, GARMENT_LOD
     materials.PLAIN_SHADOW, materials.TUNE = True, TUNE
     materials.EYE_SCATTERS = False
+    materials.FITS = read_fits()[0]
     plain, values = core.settings, person_values()
     core.settings = lambda i, domain, default=None: with_own(plain(i, domain, default), {**values.get(i, {}), **(trial or {}).get(str(i), {})}) \
         if domain == 'engine' else plain(i, domain, default)
@@ -762,7 +786,9 @@ def surfaces(materials, again):
         if family in again or not ue.EditorAssetLibrary.does_asset_exist(path):
             if family == 'Tile':
                 materials.MEND_ROWS = json.loads((SCRATCH / 'stitches.json').read_text(encoding='utf8'))
-            build()
+            made = build()
+            ue.EditorAssetLibrary.set_metadata_tag(made, 'SJ2Fits', materials.fit_stamp(family))
+            materials.save(made)
         stats = ue.MaterialEditingLibrary.get_statistics(materials.master(family))
         say(f'parent {family}: {stats.num_pixel_shader_instructions} instructions, {stats.num_samplers} samplers')
         if stats.num_pixel_shader_instructions <= 0:
@@ -1001,7 +1027,7 @@ def check_slots(who, mesh, materials, lab_textures, need):
             need(False, f'{name} {label} {fault}')
         values = materials.tuned(label, who.p)[2]
         if parent in ('M_SJ2_Body', 'M_SJ2_Tile'):
-            enabled = bool(values.get('LapelCm') or values.get('CuffInsetCm') or values.get('ShoulderInsetCm'))
+            enabled = materials.moves(label, who.p, values)
             need(bool(edit.get_material_instance_static_switch_parameter_value(look, 'ClothClearance')) == enabled,
                  f'{name} {label} has the wrong cloth clearance switch')
         for fault in unexpected_scalars(edit, look, values):
@@ -1083,7 +1109,7 @@ def check_weather(materials, need):
     edit, rain, slots = ue.MaterialEditingLibrary, set(), set()
     for family in materials.BUILDERS:
         found, at, gated, levels, shut = surface_inputs(materials.master(family))
-        need(levels == ([GARMENT_LOD] if family in ('Body', 'Tile') else []), f'{family} reads the garment level at {levels}')
+        need(sorted(set(levels)) == ([GARMENT_LOD] if family in ('Body', 'Tile') else []), f'{family} reads the garment level at {levels}')
         need(shut == ([SHUT] if family in ('Wet', 'Body') else []), f'{family} reads the lid closure at {shut}')
         need(found == ({(POOL, WET)} if family in RAINED else set()), f'{family} reads {sorted(found)}')
         need(at == (set() if family in ('Eye', 'Mouth') else {EXPOSED}), f'{family} has Exposed in {at}')
@@ -1102,6 +1128,8 @@ def check_parents(materials, need):
         master = materials.master(family)
         stats = edit.get_statistics(master)
         need(stats.num_pixel_shader_instructions > 0, f'{family} did not compile')
+        need((ue.EditorAssetLibrary.get_metadata_tag(master, 'SJ2Fits') or materials.fit_stamp('')) == materials.fit_stamp(family),
+             f'{family} was built from other repairs. Build it again with --masters {family}')
         open_sky = 'Exposed' in {str(n) for n in edit.get_scalar_parameter_names(master)}
         need(open_sky == (family not in ('Eye', 'Mouth')), f'{family} and the scalar Exposed')
         parents[family] = dict(asset=master.get_path_name().split('.')[0], instructions=stats.num_pixel_shader_instructions,

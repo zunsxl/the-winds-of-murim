@@ -65,6 +65,8 @@ VIEWS = {  # lens, cm from the person, lens height, aim height as a share of the
     "figure": ("play", 450, 150, .52, (0, 12, -12, 25, -25, 40, -40, 55, -55, 75, -75)),
     "back": ("play", 300, 150, .55, (145, -145, 130, -130, 160, -160, 180, 115, -115, 100, -100)),
     "shoulder": ("play", 200, 158, .8, (0, 12, -12, 25, -25, 40, -40)),
+    "left": ("play", 200, 158, .8, (30, 26, 34, 22, 38, 42)),  # the player walks round to either side
+    "right": ("play", 200, 158, .8, (-30, -26, -34, -22, -38, -42)),
     **{f"lod{cm}": ("play", cm, 150, .55, FRONT) for cm in LODS},
     "level": ("play", 800, 150, .52, FRONT),  # one fixed camera for all three detail levels, forced one after the other
 }
@@ -83,13 +85,13 @@ HAND = {("level", 1): (800, 40), ("lod780", 1): (780, 40), ("lod820", 1): (820, 
         ("lod1550", 21): (1550, 2), ("lod1650", 21): (1650, 2),      # leave space between the eave and the shoes
         ("lod3100", 24): (3100, -162), ("lod3300", 24): (3300, -162)}  # between the bamboo and the cottage roof
 GROUPS = {"portrait": ["portrait"], "eyes": [f"eyes-{k}" for k in EYES], "figure": ["figure"], "back": ["back"],
-          "shoulder": ["shoulder"], "closed": ["shoulder-closed"], "lod": [f"lod{cm}" for cm in LODS], "levels": list(LEVELS)}
+          "shoulder": ["shoulder"], "sides": ["left", "right"], "closed": ["shoulder-closed"], "lod": [f"lod{cm}" for cm in LODS], "levels": list(LEVELS)}
 NOON_ONLY = ("eyes", "lod", "back", "closed", "levels")
-MAY_LACK = ("lod",)  # distances that a room does not have. Any other view without a camera fails the run
+MAY_LACK = ("lod", "left", "right")  # distances and sides that a room does not have. Any other view without a camera fails the run
 RAIN_VIEWS = ("portrait", "figure")
 LOW_VIEWS = ("portrait", "eyes", "figure")
 LOW_EYES = ("eyes-closed", "eyes-left")  # Low starts one detail level lower, so its lids and eyes need their own proof
-STAGES = (("epic", ("portrait", "eyes")), ("epic", ("figure", "shoulder", "closed", "back")),
+STAGES = (("epic", ("portrait", "eyes")), ("epic", ("figure", "shoulder", "sides", "closed", "back")),
           ("epic", ("lod", "levels")), ("low", LOW_VIEWS))
 PEOPLE_PER_LAUNCH, PEOPLE_PER_SCRIPT = 24, 6
 UPSCALE = {"upscaler": "TSR", "renderScale": 100.0, "sharpness": 0.35}
@@ -172,7 +174,7 @@ def pose_at(name, far, side, row, body, others):
     see = [face, face + wide - (0, 0, 8), face - wide - (0, 0, 8)]
     if name != "portrait":
         see += [middle, middle + wide, middle - wide]
-    if name not in ("portrait", "shoulder"):
+    if name not in ("portrait", "shoulder", "left", "right"):
         hand = wide * 1.4 + (0, 0, 95)
         see += [feet + (0, 0, 10), feet + hand, feet + hand * (-1, -1, 1), feet + wide * .7 + (0, 0, 10),
                 feet - wide * .7 + (0, 0, 10)]

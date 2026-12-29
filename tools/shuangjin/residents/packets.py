@@ -37,32 +37,34 @@ def subjects(cast):
             raise ValueError(f"diagnostic override in {path}")
         groups[shot["id"]][shot["preset"], view, condition] = path
     for number, view, reason in missing:
+        if view in ("left", "right"):
+            continue
         if not view.startswith("lod") or ("epic", "lod" + str(capture.PARTNER[int(view[3:])]), "noon") in groups[number]:
             raise ValueError(f"{number} lacks {view}: {reason}")
     return groups, missing
 
 
 def layout(number, frames):
-    """One fixed layout across both reviewers. A figure includes the whole height for short interior views."""
-    for n, when in enumerate(("noon", "night"), 1):
-        yield f"0{n}-portrait-{when}", (1200, 1400), [frames["epic", "portrait", when]]
-    for name, preset, view, size in (
-            ("03-figure", "epic", "figure", (880, 1320)),
-            ("08-low-portrait", "low", "portrait", (900, 1040)),
-            ("09-low-figure", "low", "figure", (660, 990))):
-        yield name, size, [frames[preset, view, when] for when in ("noon", "night")]
-    for name, view, when in (("04-shoulder-noon", "shoulder", "noon"), ("05-shoulder-night", "shoulder", "night"),
-                             ("06-closed", "shoulder-closed", "noon"), ("10-back", "back", "noon")):
-        yield name, (1500, 1440), [frames["epic", view, when]]
-    for n, pair in enumerate(capture.LOD_PAIRS.get(number, capture.LOD_PAIRS[0]), 1):
-        if ("epic", f"lod{pair[0]}", "noon") in frames:
-            yield f"07-{n}-near-far", (580, 690), [frames["epic", f"lod{cm}", "noon"] for cm in pair]
-    yield "11-levels", (750, 1170), [frames["epic", view, "noon"] for view in capture.LEVELS]
-    for name, preset, views, size in (
-            ("12-blink", "epic", ("open", "half", "closed"), (640, 450)),
-            ("13-gaze", "epic", ("left", "right", "up", "down"), (720, 580)),
-            ("14-low-eyes", "low", ("closed", "left"), (560, 420))):
-        yield name, size, [frames[preset, "eyes-" + view, "noon"] for view in views]
+    """Ten sheets at most, the same for both reviewers. None is wider or taller than 2000 pixels, because a viewer that
+    has to shrink a sheet hides what it is for."""
+    play = [("epic", view, when) for view in ("shoulder", "left", "right") for when in ("noon", "night")]
+    yield "01-front", (1000, 1280), [frames[key] for key in play[:2]]
+    for name, keys in (("02-one-side", play[2:4]), ("03-other-side", play[4:])):
+        if keys[0] in frames:
+            yield name, (1000, 1280), [frames[key] for key in keys]
+    yield "04-figure", (660, 1320), [frames["epic", view, when] for view, when in
+                                     (("figure", "noon"), ("figure", "night"), ("back", "noon"))]
+    yield "05-low-and-closed", (660, 1040), [frames["low", "figure", "noon"], frames["low", "figure", "night"],
+                                             frames["epic", "shoulder-closed", "noon"]]
+    pairs = [frames["epic", f"lod{cm}", "noon"] for pair in capture.LOD_PAIRS.get(number, capture.LOD_PAIRS[0]) for cm in pair
+             if ("epic", f"lod{pair[0]}", "noon") in frames]
+    if pairs:
+        yield "06-distance", (580, 690), pairs
+    yield "07-levels", (660, 1170), [frames["epic", view, "noon"] for view in capture.LEVELS]
+    yield "08-face", (1000, 1400), [frames["epic", "portrait", when] for when in ("noon", "night")]
+    yield "09-low-face", (900, 1040), [frames["low", "portrait", when] for when in ("noon", "night")]
+    yield "10-eyes", (640, 580), [*(frames["epic", "eyes-" + view, "noon"] for view in capture.EYES),
+                                  *(frames["low", view, "noon"] for view in capture.LOW_EYES)]
 
 
 def join(paths, size, target):
@@ -72,7 +74,7 @@ def join(paths, size, target):
     width, height = size
     # A turn moves the eye pair horizontally by up to 142 px and vertically by 201 px
     # from the centre. Keep the entire arc on the sheet, including the outer lashes.
-    columns = 2 if len(paths) == 4 else len(paths)
+    columns = {4: 2, 9: 3}.get(len(paths), len(paths))
     sheet = Image.new("RGB", (width * columns, height * (len(paths) // columns)))
     sources = []
     for index, path in enumerate(paths):

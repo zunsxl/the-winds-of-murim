@@ -262,7 +262,7 @@ class Captures(unittest.TestCase):
         cls.shots, _ = capture.shot_list(cls.rows, cls.found, ("epic", "low"), ("noon", "night"), capture.GROUPS, rain=True)
 
     def test_every_person_has_every_view(self):
-        noon, night, low, rain = 1 + 7 + 1 + 1 + 1 + 1 + 4 + 3, 3, 2 * 2 + 2, 2
+        noon, night, low, rain = 1 + 7 + 1 + 1 + 1 + 2 + 1 + 4 + 3, 3 + 2, 2 * 2 + 2, 2
         per_person = noon + night + low + rain
         self.assertEqual(len(self.shots), 24 * per_person)
         self.assertEqual(len({capture.raw_name(s) for s in self.shots}), len(self.shots))
@@ -277,6 +277,16 @@ class Captures(unittest.TestCase):
                 sheets = list(packets.layout(number, frames))
                 self.assertEqual(len({name for name, _, _ in sheets}), len(sheets))
                 self.assertCountEqual([p for _, _, paths in sheets for p in paths], frames.values())
+                for name, (width, height), paths in sheets:  # a viewer would shrink anything larger
+                    columns = {4: 2, 9: 3}.get(len(paths), len(paths))
+                    self.assertLessEqual(max(width * columns, height * len(paths) // columns), 2000, name)
+
+    def test_a_person_against_a_wall_has_one_side(self):
+        frames = {(s["preset"], s["view"], s["condition"]): s["view"] for s in self.shots
+                  if s["id"] == 4 and s["condition"] != "rainnoon" and s["view"] != "right"}
+        names = [name for name, _, _ in packets.layout(4, frames)]
+        self.assertIn("02-one-side", names)
+        self.assertNotIn("03-other-side", names)
 
     def test_blind_crops_keep_native_pixels_and_reject_reused_folders(self):
         from PIL import Image

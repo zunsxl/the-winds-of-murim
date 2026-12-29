@@ -11,6 +11,7 @@ every surface is an explicit Substrate node and no legacy conversion is involved
   Card    torn hems and straw. Two-sided cloth cards.
   Eye     an iris refracted under a clear cornea.   Wet  the tear line.   Mouth  teeth and tongue.
 """
+import hashlib
 import json
 from pathlib import Path
 
@@ -313,7 +314,7 @@ def body():
             float radius = distance(Rest, float3(-7.7, -5.85, 144.3));
             return normalize(float3(.7, 0, -1)) * (Inset * (1 - smoothstep(1, 3, radius)));''',
                       Rest=g.node_wire('PreSkinnedPosition'), Inset=g.scalar('ShoulderInsetCm', 0.))
-        local_clearance(g, tuck)
+        local_clearance(g, moved(g, 'Body', tuck))
     uv = g.uv(0)
     atlas = uv
     if SHUT is not None:
@@ -359,6 +360,9 @@ def body():
         return float3(skin, Msk.g, Msk.b * (1 - repair));''', Msk=maps['MSK'], D=maps['D'], Orm=maps['ORM'],
                          Skin=skin_colour, FindSkin=g.scalar('FindSkin', 0.),
                          HairIsSkin=g.scalar('HairIsSkin', 0.), WarmOnly=g.scalar('WarmOnly', 0.))
+    if rest is not None:
+        four = g.code('All four cloth classes', 4, 'return float4(Rgb, A);', Rgb=maps['CLS'], A=maps['CLS'].a)
+        maps['MSK'] = fit(g, 'Body', 'mask', dict(M=maps['MSK'], Rest=rest, Main=uv, D=maps['D'], W=four)) or maps['MSK']
     cls = g.code('Cloth classes outside skin, eyes and hair', 4, '''
         float4 w = saturate(float4(Rgb, A - 1 / 255.));     // Nothing set means wood, metal or skin, which have no weave.
         // A cap or scarf may cross from the body onto the face atlas, which has no cloth map.
@@ -409,6 +413,12 @@ def body():
                    S=detail['SilkORM'], L=detail['LeatherORM'], Q=detail['QuiltORM'], P=pore['ORM'],
                    SkinGloss=gloss, Wet=wet, Up=up, FineRough=g.scalar('FineRough', 1.),
                    SkinLeast=least, MetalRoughness=g.scalar('MetalRoughness', 1.))
+    if rest is not None and FITS:
+        level = g.scalar('GarmentLod', 0., 'Look', use_custom_primitive_data=True, primitive_data_index=GARMENT_LOD)
+        about = dict(Rest=rest, Main=uv, Detail=g.uv(1), Msk=maps['MSK'], W=cls, Level=level, Depth=g.node_wire('PixelDepth'))
+        normal = fit(g, 'Body', 'bend', dict(about, N=normal, **body_axes(g))) or normal
+        if done := fit(g, 'Body', 'paint', dict(about, C=colour, R=rough)):
+            colour, rough = g.code('Repaired colour', 3, 'return P.rgb;', P=done), g.code('Repaired roughness', 1, 'return P.a;', P=done)
     diffuse = g.code('Diffuse', 3, 'return C * (1 - M);', C=colour, M=metal)
     f0 = g.code('Reflectance facing the camera', 3, '''
         // Loose fibre shades itself, so matte cloth mirrors about half of what hide does.
@@ -530,6 +540,65 @@ def plate_relief(g, level):
                   Amount=g.scalar('PlateRelief', 0.))
 
 
+# Repairs for one person's one slot, tools/ue_import/resident_fits. {(person, slot): {stage: HLSL}}, for the game alone.
+FITS = {}
+FIT_INPUTS = {'move': ('Rest', 'Main', 'Detail'), 'mask': ('Rest', 'Main', 'D', 'W'),
+              'paint': ('Rest', 'Main', 'Detail', 'Msk', 'W', 'Level', 'Depth'), 'bend': ('Rest', 'Main', 'Detail', 'Msk', 'W', 'Level', 'Depth', 'Side', 'Ahead', 'Up'),
+              'cut': ('Rest', 'Main', 'Depth')}
+
+
+def fit_family(slot):
+    """Which surface a fit goes into, by the slot's name without M_SJ2_. Eyes, lashes and torn hems have none."""
+    if slot in ('Eye', 'EyeWet', 'Mouth', 'Lash', 'Fray', 'Straw'):
+        raise ValueError(f'No repairs are possible on {slot}')
+    return 'Lock' if slot.endswith('Hair') or slot == 'Fibres' else 'Tile' if slot in TILES else 'Body'
+
+
+def fit_number(person, slot):
+    """What the scalar Fit of an instance holds: the person, then the place of the slot in the alphabet."""
+    return 100 * person + sorted(s for i, s in FITS if i == person).index(slot) + 1
+
+
+def fitted(family, stage):
+    """The cases of one stage in one surface: [(number, person, slot, HLSL)]."""
+    return [(fit_number(i, slot), i, slot, steps[stage]) for (i, slot), steps in sorted(FITS.items())
+            if fit_family(slot) == family and steps.get(stage)]
+
+
+def fit_code(family, stage, start, end):
+    cases = ''.join(f"""
+        [branch] if (fit == {number}) {{      // {person} {slot}
+            {body}
+        }}""" for number, person, slot, body in fitted(family, stage))
+    return f"{start} int fit = (int)round(Fit);{cases}\n        return {end};" if cases else None
+
+
+def fit_stamp(family):
+    """What a saved surface was built from, so that a later session can tell that its repairs are those of the files."""
+    text = json.dumps([[*row] for stage in FIT_INPUTS for row in fitted(family, stage)])
+    return hashlib.sha256(text.encode('utf-8')).hexdigest()
+
+
+def body_axes(g):
+    """The axes of the standing mesh as the tangent frame of this pixel sees them: left, forward and up. With them a
+    repair states a normal once for all the charts that it crosses."""
+    out = {}
+    for name, axis in (('Side', (1., 0., 0.)), ('Ahead', (0., 1., 0.)), ('Up', (0., 0., 1.))):
+        turn = g.node('Transform', transform_source_type=ue.MaterialVectorCoordTransformSource.TRANSFORMSOURCE_LOCAL,
+                      transform_type=ue.MaterialVectorCoordTransform.TRANSFORM_TANGENT)
+        g.feed(g.node_wire('Constant3Vector', constant=ue.LinearColor(*axis, 0.)), turn, '')
+        out[name] = Wire(turn)
+    return out
+
+
+def fit(g, family, stage, wires):
+    """Lay the repairs of one stage over what the surface would show, or hand it back when nobody has any."""
+    start, end, width = dict(move=('float3 o = 0;', 'o', 3), mask=('float3 m = M;', 'm', 3), paint=('float3 c = C; float r = R;', 'float4(c, r)', 4),
+                             bend=('float3 n = N;', 'normalize(n)', 3), cut=('float a = A;', 'saturate(a)', 1))[stage]
+    text = fit_code(family, stage, start, end)
+    return text and g.code(f'Repairs for one person, {stage}', width, text, Fit=g.scalar('Fit', 0.), **wires)
+
+
 GARMENT_LOD = None   # primitive data slot for the currently evaluated mesh, used only in the city
 MEND_ROWS = None      # import_residents.stitch_rows(), for the game's Tile parent only
 
@@ -614,7 +683,13 @@ def cloth_clearance(g):
         return normalize(float3(.46, -.84, -.25)) * (Inset * across * hem);''',
                     Main=g.uv(0), Detail=g.uv(1), Rest=g.node_wire('PreSkinnedPosition'),
                     LapelCm=g.scalar('LapelCm', 0.), Inset=g.scalar('CuffInsetCm', 0.))
-    local_clearance(g, offset)
+    local_clearance(g, moved(g, 'Tile', offset))
+
+
+def moved(g, family, offset):
+    """The clearance of old and the repairs that move cloth, together. Both in cm along the axes of the standing mesh."""
+    more = fit(g, family, 'move', dict(Rest=g.node_wire('PreSkinnedPosition'), Main=g.uv(0), Detail=g.uv(1)))
+    return g.code('Both moves', 3, 'return A + B;', A=offset, B=more) if more else offset
 
 
 def local_clearance(g, offset):
@@ -688,16 +763,7 @@ def tile():
         return clamp(lerp(r, min(r, .32), soak * lerp(.55, .75, max(Soaks, .8 * Plate.w))), .05, 1);''',
                    Orm=orm, Gloss=g.scalar('Gloss', 1.), Worn=worn, Soaks=soaks, Wet=wet, Up=up, Plate=plate,
                    WearRough=g.scalar('WearRough', .06))
-    slab = g.closure('SlabBSDF', {
-        'Diffuse Albedo': g.code('Diffuse', 3, RAIN + '''
-            float3 rope = float3(.014, .007, .005);
-            return lerp(C * (1 - M), lerp(rope, pow(rope, 1.18) * .62, soak * .8), Plate.w);''',
-                                 C=colour, M=metal, Plate=plate, Wet=wet, Up=up),
-        'F0': g.code('Reflectance', 3, 'return lerp(lerp(F.xxx, max(C, .02), M), .04, Plate.w);',
-                     F=g.scalar('F0', .04), C=colour, M=metal, Plate=plate),
-        'Roughness': rough,
-        # The engine turns the normal round on a back face by itself. Turning it here as well makes that face black.
-        'Normal': g.code('Relief of weave and folds', 3, '''
+    relief = g.code('Relief of weave and folds', 3, '''
             // Hemp's deepest folds would lean 73 degrees, and a patch that looks at the ground is black in every light.
             // Up to FoldFree nothing changes. Steeper folds bend back and never pass FoldMax. Blender does the same.
             float K = Fold * On;
@@ -708,7 +774,25 @@ def tile():
             slope = float2(dot(slope, Turn.xy), dot(slope, Turn.zw));
             return normalize(float3(slope + Plate.xy, 1));''', N=n, Plate=plate, Relief=g.scalar('WeaveRelief', 1.), Thread=g.scalar('Thread', 1.),
                          F=fold_n, Fold=g.scalar('Fold', 0.), On=on,
-                         FoldFree=g.scalar('FoldFree', .7), FoldMax=g.scalar('FoldMax', 1.192), Turn=turn),
+                         FoldFree=g.scalar('FoldFree', .7), FoldMax=g.scalar('FoldMax', 1.192), Turn=turn)
+    if level is not None and FITS:
+        rest = g.node('VertexInterpolator')
+        g.feed(g.node_wire('PreSkinnedPosition'), rest, '')
+        none = g.node_wire('Constant4Vector', constant=ue.LinearColor(0., 0., 0., 0.))
+        about = dict(Rest=Wire(rest), Main=g.uv(0), Detail=g.uv(1), Msk=none, W=none, Level=level, Depth=g.node_wire('PixelDepth'))
+        relief = fit(g, 'Tile', 'bend', dict(about, N=relief, **body_axes(g))) or relief
+        if done := fit(g, 'Tile', 'paint', dict(about, C=colour, R=rough)):
+            colour, rough = g.code('Repaired colour', 3, 'return P.rgb;', P=done), g.code('Repaired roughness', 1, 'return P.a;', P=done)
+    slab = g.closure('SlabBSDF', {
+        'Diffuse Albedo': g.code('Diffuse', 3, RAIN + '''
+            float3 rope = float3(.014, .007, .005);
+            return lerp(C * (1 - M), lerp(rope, pow(rope, 1.18) * .62, soak * .8), Plate.w);''',
+                                 C=colour, M=metal, Plate=plate, Wet=wet, Up=up),
+        'F0': g.code('Reflectance', 3, 'return lerp(lerp(F.xxx, max(C, .02), M), .04, Plate.w);',
+                     F=g.scalar('F0', .04), C=colour, M=metal, Plate=plate),
+        'Roughness': rough,
+        # The engine turns the normal round on a back face by itself. Turning it here as well makes that face black.
+        'Normal': relief,
         'Anisotropy': g.scalar('Aniso', 0.),
         'Tangent': g.code('Along the weft', 3, 'return normalize(float3(T.x, T.z, 0) + float3(1e-5, 0, 0));', T=turn),
         'Second Roughness': g.scalar('CoatRough', .3), 'Second Roughness Weight': g.scalar('Coat', 0.),
@@ -831,6 +915,10 @@ def lock():
         g.feed(local, mask, '')
         alpha = g.code('Keep the nostril clear in both passes', 1, 'return A * (1 - Trim * Mask.x);',
                        A=alpha, Trim=g.scalar('TrimLip', 0.), Mask=Wire(mask))
+        if fitted('Lock', 'cut'):
+            rest = g.node('VertexInterpolator')
+            g.feed(g.node_wire('PreSkinnedPosition'), rest, '')
+            alpha = fit(g, 'Lock', 'cut', dict(A=alpha, Rest=Wire(rest), Main=uv, Depth=g.node_wire('PixelDepth')))
         # At three pixels across, a lock samples about 70 texels per pixel. Keep fractional
         # coverage instead of dropping the whole lock as the alpha mip thins out.
         fine = g.code('Thin locks in the player view', 2, '''
@@ -1077,6 +1165,12 @@ def tuned(slot, p):
     return family, maps, {**values, **TUNE.get(family, {}), **face, **TUNE.get(slot.removeprefix('M_SJ2_'), {}), **own}, own
 
 
+def moves(slot, p, values):
+    """Whether this slot shifts any cloth. The others leave the vertex offset out of their shader."""
+    return bool(values.get('LapelCm') or values.get('CuffInsetCm') or values.get('ShoulderInsetCm')
+                or FITS.get((p.i, slot.removeprefix('M_SJ2_')), {}).get('move'))
+
+
 def dress(slot, p):
     """The instance for one slot of one person, with that person's own skin profile."""
     family, maps, values, own = tuned(slot, p)
@@ -1087,7 +1181,7 @@ def dress(slot, p):
     EDIT.set_material_instance_parent(mi, master(family))
     EDIT.clear_all_material_instance_parameters(mi)
     if EXPOSED is not None and family in ('Body', 'Tile'):
-        enabled = bool(values.get('LapelCm') or values.get('CuffInsetCm') or values.get('ShoulderInsetCm'))
+        enabled = moves(slot, p, values)
         if bool(EDIT.get_material_instance_static_switch_parameter_value(mi, 'ClothClearance')) != enabled:
             EDIT.set_material_instance_static_switch_parameter_value(mi, 'ClothClearance', enabled)
     for tag, path in maps.items():
