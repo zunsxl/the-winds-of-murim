@@ -46,7 +46,7 @@ struct FMurimHeroFootPlan
 };
 
 /** The clips and foot plans for one frame. Fixed size, so nothing is allocated while the hero moves. */
-struct FMurimHeroScore
+struct MURIMGAME_API FMurimHeroScore
 {
 	static constexpr int32 MaxSamples = 4;
 
@@ -93,7 +93,7 @@ struct FClipSpan
 };
 
 /** Chooses clips from the motion. Loops follow Stride01, everything else follows the phase. Game thread only. */
-class FMurimHeroAnimDirector
+class MURIMGAME_API FMurimHeroAnimDirector
 {
 public:
 	void Reset();

@@ -23,7 +23,7 @@ struct FMurimHeroFrame
  * The whole pose pipeline without the engine around it: Update on the game thread, then Evaluate on a worker.
  * The anim instance and the tests both run exactly this.
  */
-class FMurimHeroAnimCore
+class MURIMGAME_API FMurimHeroAnimCore
 {
 public:
 	/** Takes the skeleton and measures every clip marked as loaded in Clips. */

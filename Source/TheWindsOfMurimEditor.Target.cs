@@ -55,6 +55,6 @@ public class TheWindsOfMurimEditorTarget : TargetRules
             }
         }
 
-        ExtraModuleNames.AddRange(new string[] { "MurimCore", "MurimGame", "MurimEditor" });
+        ExtraModuleNames.AddRange(new string[] { "MurimCore", "MurimGame", "MurimEditor", "MurimGameTests" });
     }
 }

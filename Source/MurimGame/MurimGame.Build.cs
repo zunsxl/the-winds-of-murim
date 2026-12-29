@@ -6,7 +6,9 @@ public class MurimGame : ModuleRules
     {
         PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
         PrivatePCHHeaderFile = "Private/MurimGamePrivatePCH.h";
-        bUseUnity = false;
+        bUseUnity = true;
+        MinSourceFilesForUnityBuildOverride = 1;
+        NumIncludedBytesPerUnityCPPOverride = 48 * 1024;
         CppStandard = CppStandardVersion.Cpp20;
         bWarningsAsErrors = true;
 
