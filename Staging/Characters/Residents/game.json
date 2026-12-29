@@ -46,9 +46,9 @@
   },
   "Wet": {
    "asset": "/Game/Characters/Residents/Surfaces/M_SJ2_Wet",
-   "instructions": 1898,
+   "instructions": 1905,
    "samplers": 5,
-   "wet": false
+   "wet": true
   },
   "Mouth": {
    "asset": "/Game/Characters/Residents/Surfaces/M_SJ2_Mouth",

@@ -2,7 +2,7 @@
 
   python -B tools/ue_import/import_residents.py                       everything, four people per Unreal session
   python -B tools/ue_import/import_residents.py prepare --ids 24 10   chosen steps and people. Steps: prepare, import, verify, eyes
-  python -B tools/ue_import/import_residents.py import --ids 24 --masters     build the eight parent materials again as well
+  python -B tools/ue_import/import_residents.py surfaces --masters Wet        build parent materials again, all eight without a name
 
 prepare  measures each person's skin, draws the stand-in maps and lets Blender write down where the joints are
 import   runs the lab's own recipe (tools/dcc/shuangjin_r2/engine) inside the game project. What did not change is kept
@@ -10,7 +10,7 @@ verify   opens the saved assets in a new session, compares them with Blender and
 eyes     measures the eyeballs on the delivered GLB files and writes eyes.json. Needs no Unreal
 
 Every source must match ArtSource/Characters/ShuangjinR2/files.sha256, or nothing starts. Both records go to
-Staging/Characters/ShuangjinR2. Unreal and Blender run through tools/shuangjin/common/dcc.py.
+Staging/Characters/Residents. Unreal and Blender run through tools/shuangjin/common/dcc.py.
 """
 from __future__ import annotations
 
@@ -38,8 +38,12 @@ SCRATCH = ROOT / 'Saved/Residents/ARCH-002'
 CONTENT = ROOT / 'Content/Characters/Residents'
 FOLDER = '/Game/Characters/Residents'
 POOL, WET, EXPOSED = '/Game/Core/MPC_MurimWorldState', 'Wetness', 0
+# The film on the eye. The lab picked 14 under a sky of 1, and the city's noon sky is 2.02 (Content/Data/Crossings/Atmosphere.json).
+# An eye that looks 18 degrees up has its pupil where the sky 36 degrees up is mirrored, so by 30 degrees the mirror is nearly gone.
+PEAK, ROOFED, SKY_SOFT, OVERHEAD = 4.5, .3, .4, .97
 IDS = range(1, 25)
 STEPS = ('prepare', 'import', 'verify', 'eyes')
+PARENTS = ('Body', 'Tile', 'Lock', 'Strand', 'Card', 'Eye', 'Wet', 'Mouth')
 CLIPS = ('Idle', 'Walk')
 BATCH = 4
 LIMIT = 1.                                      # mm
@@ -140,7 +144,7 @@ def lab_module(name):
     return __import__(name)
 
 
-def launch(step, ids, masters=False):
+def launch(step, ids, masters=()):
     logs = SCRATCH / 'logs'
     logs.mkdir(parents=True, exist_ok=True)
     log = logs / f'{step}-{"-".join(map(str, ids))}.log'
@@ -148,7 +152,7 @@ def launch(step, ids, masters=False):
                f'-ExecutePythonScript={Path(__file__).resolve().as_posix()}', '-unattended', '-nop4', '-nosplash', '-nosound',
                '-stdout', '-FullStdOutLogOutput', '-RenderOffscreen',
                *(['-EnablePlugins=GeometryScripting,MeshModelingToolset'] if step == 'verify' else [])]
-    env = {**os.environ, 'RES_JOB': json.dumps(dict(step=step, ids=ids, masters=masters)), 'PYTHONDONTWRITEBYTECODE': '1', 'RES_PYTHON': sys.executable}
+    env = {**os.environ, 'RES_JOB': json.dumps(dict(step=step, ids=ids, masters=list(masters))), 'PYTHONDONTWRITEBYTECODE': '1', 'RES_PYTHON': sys.executable}
     lines = []
     with log.open('w', encoding='utf8', errors='replace') as out, subprocess.Popen(
             command, cwd=ROOT, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
@@ -373,21 +377,39 @@ def ready(people):
     (SCRATCH / 'READY.txt').write_text(' '.join(map(str, done)) + '\n', encoding='utf8')
 
 
-def main(arguments=None):
+def options(arguments):
+    """The command line, checked."""
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument('steps', nargs='*', help=', '.join(STEPS))
     ap.add_argument('--ids', type=int, nargs='+', default=list(IDS))
     ap.add_argument('--batch', type=int, default=BATCH, help='people per Unreal session of an import')
-    ap.add_argument('--masters', action='store_true', help='build the parent materials again')
+    ap.add_argument('--masters', nargs='*', choices=PARENTS, help='build these parent materials again, or all')
     ap.add_argument('--reach', type=int, help=argparse.SUPPRESS)               # Unreal asks for this during an import
     args = ap.parse_args(arguments)
-    if args.reach:
-        reach(args.reach, roster()[args.reach])
-        return 0
-    if unknown := [s for s in args.steps if s not in STEPS]:
+    if unknown := [s for s in args.steps if s not in (*STEPS, 'surfaces')]:
         ap.error(f'Unknown step {unknown}. Choose from {", ".join(STEPS)}')
     if unknown := [i for i in args.ids if i not in IDS]:
         ap.error(f'{unknown} are not among the 24 residents')
+    args.masters = () if args.masters is None else args.masters or PARENTS
+    return args
+
+
+def bring_in(people, size, masters):
+    """Import in small groups and tell the others after each one. False when a session failed."""
+    for n, group in enumerate(batches(people, size)):
+        if not launch('import', group, masters if n == 0 else ()):
+            return False
+        for i in group:
+            (SCRATCH / 'read' / f'{i:02d}.ok').touch()
+        ready(people)
+    return True
+
+
+def main(arguments=None):
+    args = options(arguments)
+    if args.reach:
+        reach(args.reach, roster()[args.reach])
+        return 0
     steps, names = args.steps or STEPS, roster()
     people = {i: names[i] for i in dict.fromkeys(args.ids)}
     hashes = check_sources(people)
@@ -397,17 +419,13 @@ def main(arguments=None):
         prepare(people)
     if {'import', 'verify'} & set(steps) and (absent := [i for i, key in people.items() if not joint_file(i, key).is_file()]):
         raise SystemExit(f'Run prepare first for {absent}')
-    if 'import' in steps:
-        for n, group in enumerate(batches(people, args.batch)):
-            if not launch('import', group, args.masters and n == 0):
-                return 1
-            for i in group:
-                (SCRATCH / 'read' / f'{i:02d}.ok').touch()
-            ready(people)
+    if 'surfaces' in steps and not launch('surfaces', [], args.masters):
+        return 1
+    if 'import' in steps and not bring_in(people, args.batch, args.masters):
+        return 1
     if 'verify' in steps:
-        for group in batches(people, 12):
-            if not launch('verify', group):
-                return 1
+        if not all(launch('verify', group) for group in batches(people, 12)):
+            return 1
         record(people, hashes)
     if 'eyes' in steps:
         eyes(people)
@@ -435,6 +453,7 @@ def lab():
     materials.BASE, materials.TEX = FOLDER + '/Surfaces', FOLDER + '/Textures'
     materials.shelf = lambda p: f'{FOLDER}/{p.key}' if p else materials.BASE
     materials.POOL, materials.WET, materials.EXPOSED = POOL, WET, EXPOSED
+    materials.PEAK, materials.ROOFED, materials.SKY_SOFT, materials.OVERHEAD = PEAK, ROOFED, SKY_SOFT, OVERHEAD
     pool = ue.EditorAssetLibrary.load_asset(POOL)
     if pool is None or WET not in {str(n) for n in ue.MaterialParameterCollection.get_scalar_parameter_names(pool)}:
         raise RuntimeError(f'{POOL} has no {WET}')
@@ -447,7 +466,7 @@ def surfaces(materials, again):
     """The eight parents. Each is built once and compiled for good."""
     for family, build in materials.BUILDERS.items():
         path = f'{materials.BASE}/M_SJ2_{family}'
-        if again or not ue.EditorAssetLibrary.does_asset_exist(path):
+        if family in again or not ue.EditorAssetLibrary.does_asset_exist(path):
             build()
         stats = ue.MaterialEditingLibrary.get_statistics(materials.master(family))
         say(f'parent {family}: {stats.num_pixel_shader_instructions} instructions, {stats.num_samplers} samplers')
@@ -482,6 +501,10 @@ def set_levels(mesh):
     mesh.call_method('SetLODSettings', (asset,))
     mesh.call_method('SetLODSettings', (None,))
     return radius
+
+
+def step_surfaces(job):
+    surfaces(lab()[1], job['masters'])
 
 
 def step_import(job):
@@ -604,80 +627,103 @@ def read_texture(texture):
                 streams=not texture.get_editor_property('never_stream'), sizeLimit=texture.get_editor_property('max_texture_size'))
 
 
-def step_verify(job):
-    people, materials, verify = lab()
-    edit, lib = ue.MaterialEditingLibrary, ue.EditorAssetLibrary
-    editor = ue.get_editor_subsystem(ue.SkeletalMeshEditorSubsystem)
-    lab_rows = json.loads(LAB.read_text(encoding='utf8'))
-    lab_people, faults, pictures = {r['asset']: r for r in lab_rows['residents']}, [], {}
+def check_mesh(who, mesh, row, then, need):
+    """Compare one mesh with what the lab read from its own import. Returns how far the face shapes move on each level."""
+    editor, name = ue.get_editor_subsystem(ue.SkeletalMeshEditorSubsystem), who.stem
+    for field in ('joints', 'helpers', 'lods', 'vertices', 'material_slots', 'section_slots', 'vertex_colours', 'face_shapes'):
+        need(row[field] == then[field], f'{name} {field} is {row[field]}, the lab read {then[field]}')
+    box = mesh.get_imported_bounds()
+    for got, lab_value in (([2. * v for v in box.box_extent.to_tuple()], then['bounds_cm']), (box.origin.to_tuple(), then['centre_cm'])):
+        need(max(abs(a - b) for a, b in zip(got, lab_value)) < .01, f'{name} measures {got}, in the lab {lab_value}')
+    moved = shape_moves(mesh, row['lods'])
+    need(all(v > .3 for n in (0, 1) for v in moved[n].values()) and not any(moved[2].values()), f'{name} moves its face by {moved} cm')
+    need(row['face_shapes'] == SHAPES, f'{name} has {row["face_shapes"]} face shapes')
+    need(mesh.skeleton.get_name() == skeleton(name), f'{name} uses {mesh.skeleton.get_name()}')
+    need(mesh.get_editor_property('physics_asset') is None, f'{name} has a physics asset')
+    need(all(editor.get_lod_build_settings(mesh, n).get_editor_property('use_full_precision_u_vs') for n in range(row['lods'])),
+         f'{name} has rounded UVs')
+    return moved
 
-    def need(ok, text):
-        if not ok:
-            faults.append(text[:400])
-            ue.log_warning('[RES] ' + text)
 
-    for i in job['ids']:
-        who = people.Person(i, 'r2')
-        mesh, name = who.mesh(), who.stem
-        now, then = people.inspect(who, mesh), lab_people[name]
-        row = verify.row(who, mesh, now)           # also proves that the asset was made from the files on disk
-        for field in ('joints', 'helpers', 'lods', 'vertices', 'material_slots', 'section_slots', 'vertex_colours', 'face_shapes'):
-            need(row[field] == then[field], f'{name} {field} is {row[field]}, the lab read {then[field]}')
-        box, wide = mesh.get_imported_bounds(), mesh.get_bounds()
-        for got, lab_value in (([2. * v for v in box.box_extent.to_tuple()], then['bounds_cm']), (box.origin.to_tuple(), then['centre_cm'])):
-            need(max(abs(a - b) for a, b in zip(got, lab_value)) < .01, f'{name} measures {got}, in the lab {lab_value}')
-        moved = shape_moves(mesh, now['lods'])
-        need(all(v > .3 for n in (0, 1) for v in moved[n].values()) and not any(moved[2].values()), f'{name} moves its face by {moved} cm')
-        need(row['face_shapes'] == SHAPES, f'{name} has {row["face_shapes"]} face shapes')
-        need(mesh.skeleton.get_name() == skeleton(name), f'{name} uses {mesh.skeleton.get_name()}')
-        need(mesh.get_editor_property('physics_asset') is None, f'{name} has a physics asset')
-        need(all(editor.get_lod_build_settings(mesh, n).get_editor_property('use_full_precision_u_vs') for n in range(now['lods'])),
-             f'{name} has rounded UVs')
-        radius, saved = wide.sphere_radius, levels(mesh)
-        for (size, _), distance in zip(saved[1:], SWITCH):
-            need(abs(size / screen_size(radius, distance) - 1.) < .001, f'{name} changes its level at another distance than {distance} cm')
-        bare = {str(s) for s in people.core.settings(i, 'engine').get('Mesh', {}).get('NoShadow', [])}
-        dark = {row['material_slots'][editor.get_lod_material_slot(mesh, n, k)] for n in range(now['lods'])
-                for k in range(editor.get_num_sections(mesh, n)) if not editor.get_section_cast_shadow(mesh, n, k)}
-        need(dark == bare, f'{name} has no shadow on {sorted(dark)} instead of {sorted(bare)}')
-        bound, seen = {}, verify.bindings(mesh)
-        for slot in mesh.materials:
-            label, look = str(slot.material_slot_name), slot.material_interface
-            need(look.get_path_name().startswith((f'{who.folder}/MI_', f'{materials.BASE}/MI_')), f'{name} {label} uses {look.get_path_name()}')
-            theirs = lab_rows['textures'].get(f'{label} {name}', lab_rows['textures'].get(label))
-            if look.get_editor_property('parent').get_name() == 'M_SJ2_Body':
-                theirs = sorted(QUILT.get(t, t) for t in theirs)
-            need(seen[label] == theirs, f'{name} {label} shows {seen[label]}, in the lab {theirs}')
-            maps = {str(n): edit.get_material_instance_texture_parameter_value(look, n) for n in edit.get_texture_parameter_names(look)}
-            pictures.update({t.get_name(): t for t in maps.values()})
-            bound[label] = dict(material=look.get_path_name().split('.')[0], parent=look.get_editor_property('parent').get_name(),
-                                textures={k: t.get_name() for k, t in sorted(maps.items())})
-        off = poses(who, people, verify, mesh)
-        need(max(off.values()) <= LIMIT, f'{name} moves away from Blender, in mm: {off}')
-        (SCRATCH / 'read' / f'{i:02d}.json').write_text(json.dumps(dict(
-            id=i, key=who.p.key, mesh=mesh.get_path_name().split('.')[0], skeleton=mesh.skeleton.get_path_name().split('.')[0],
-            clips={c: dict(asset=who.clip(c).get_path_name().split('.')[0], seconds=round(who.clip(c).get_play_length(), 4)) for c in CLIPS},
-            joints=row['joints'], helpers=[str(n) for n in rest_pose(mesh) if str(n).startswith('aux_')], vertices=row['vertices'],
-            faceShapes=row['face_shapes'], slots=row['material_slots'], sectionSlots=row['section_slots'], noShadowSlots=sorted(dark),
-            boundsCm=then['bounds_cm'], centreCm=then['centre_cm'],
-            widenedCm={k: [round(v, 2) for v in mesh.get_editor_property(k + '_bounds_extension').to_tuple()] for k in ('negative', 'positive')},
-            shapeMovesCm=dict(zip(('level0', 'level1', 'level2'), moved)), sphereRadiusCm=round(wide.sphere_radius, 4),
-            levels=[dict(fromCm=d, screenSize=s, slack=h) for d, (s, h) in zip((0., *SWITCH), saved)],
-            materials=bound, jointErrorMm=off, limitMm=LIMIT)), encoding='utf8')
-        say(f'{name} read back, joints within {off} mm')
-    parents = {}
+def check_levels(name, mesh, need):
+    """The saved levels must change at the set distances. Returns them."""
+    radius, saved = mesh.get_bounds().sphere_radius, levels(mesh)
+    for (size, _), distance in zip(saved[1:], SWITCH):
+        need(abs(size / screen_size(radius, distance) - 1.) < .001, f'{name} changes its level at another distance than {distance} cm')
+    return saved
+
+
+def check_shadows(who, mesh, row, people, need):
+    """Only the slots named in the person's engine.json throw no shadow. Returns the ones that do not."""
+    editor, name = ue.get_editor_subsystem(ue.SkeletalMeshEditorSubsystem), who.stem
+    bare = {str(s) for s in people.core.settings(who.i, 'engine').get('Mesh', {}).get('NoShadow', [])}
+    dark = {row['material_slots'][editor.get_lod_material_slot(mesh, n, k)] for n in range(row['lods'])
+            for k in range(editor.get_num_sections(mesh, n)) if not editor.get_section_cast_shadow(mesh, n, k)}
+    need(dark == bare, f'{name} has no shadow on {sorted(dark)} instead of {sorted(bare)}')
+    return sorted(dark)
+
+
+def check_slots(who, mesh, base, seen, lab_textures, need):
+    """Every slot shows the maps it shows in the lab. Returns {slot: material and maps} and the textures by name."""
+    edit, name, bound, pictures = ue.MaterialEditingLibrary, who.stem, {}, {}
+    for slot in mesh.materials:
+        label, look = str(slot.material_slot_name), slot.material_interface
+        need(look.get_path_name().startswith((f'{who.folder}/MI_', f'{base}/MI_')), f'{name} {label} uses {look.get_path_name()}')
+        parent = look.get_editor_property('parent').get_name()
+        theirs = lab_textures.get(f'{label} {name}', lab_textures.get(label))
+        if parent == 'M_SJ2_Body':
+            theirs = sorted(QUILT.get(t, t) for t in theirs)
+        need(seen[label] == theirs, f'{name} {label} shows {seen[label]}, in the lab {theirs}')
+        maps = {str(n): edit.get_material_instance_texture_parameter_value(look, n) for n in edit.get_texture_parameter_names(look)}
+        pictures.update({t.get_name(): t for t in maps.values()})
+        bound[label] = dict(material=look.get_path_name().split('.')[0], parent=parent,
+                            textures={k: t.get_name() for k, t in sorted(maps.items())})
+    return bound, pictures
+
+
+def check_person(i, modules, lab_rows, need):
+    """Read one person back, compare, and write what was found for record(). Returns the textures the person shows."""
+    people, materials, verify = modules
+    who = people.Person(i, 'r2')
+    mesh, name = who.mesh(), who.stem
+    then, = [r for r in lab_rows['residents'] if r['asset'] == name]
+    row = verify.row(who, mesh, people.inspect(who, mesh))      # also proves that the asset was made from the files on disk
+    moved = check_mesh(who, mesh, row, then, need)
+    saved = check_levels(name, mesh, need)
+    dark = check_shadows(who, mesh, row, people, need)
+    bound, pictures = check_slots(who, mesh, materials.BASE, verify.bindings(mesh), lab_rows['textures'], need)
+    off = poses(who, people, verify, mesh)
+    need(max(off.values()) <= LIMIT, f'{name} moves away from Blender, in mm: {off}')
+    (SCRATCH / 'read' / f'{i:02d}.json').write_text(json.dumps(dict(
+        id=i, key=who.p.key, mesh=mesh.get_path_name().split('.')[0], skeleton=mesh.skeleton.get_path_name().split('.')[0],
+        clips={c: dict(asset=who.clip(c).get_path_name().split('.')[0], seconds=round(who.clip(c).get_play_length(), 4)) for c in CLIPS},
+        joints=row['joints'], helpers=[str(n) for n in rest_pose(mesh) if str(n).startswith('aux_')], vertices=row['vertices'],
+        faceShapes=row['face_shapes'], slots=row['material_slots'], sectionSlots=row['section_slots'], noShadowSlots=dark,
+        boundsCm=then['bounds_cm'], centreCm=then['centre_cm'],
+        widenedCm={k: [round(v, 2) for v in mesh.get_editor_property(k + '_bounds_extension').to_tuple()] for k in ('negative', 'positive')},
+        shapeMovesCm=dict(zip(('level0', 'level1', 'level2'), moved)), sphereRadiusCm=round(mesh.get_bounds().sphere_radius, 4),
+        levels=[dict(fromCm=d, screenSize=s, slack=h) for d, (s, h) in zip((0., *SWITCH), saved)],
+        materials=bound, jointErrorMm=off, limitMm=LIMIT)), encoding='utf8')
+    say(f'{name} read back, joints within {off} mm')
+    return pictures
+
+
+def check_parents(materials, need):
+    """The eight parents compile, and those that get wet know how open the sky is."""
+    edit, parents = ue.MaterialEditingLibrary, {}
     for family in materials.BUILDERS:
         master = materials.master(family)
         stats = edit.get_statistics(master)
         need(stats.num_pixel_shader_instructions > 0, f'{family} did not compile')
         open_sky = 'Exposed' in {str(n) for n in edit.get_scalar_parameter_names(master)}
-        need(open_sky == (family in ('Body', 'Tile', 'Lock', 'Strand', 'Card')), f'{family} and the scalar Exposed')
+        need(open_sky == (family not in ('Eye', 'Mouth')), f'{family} and the scalar Exposed')
         parents[family] = dict(asset=master.get_path_name().split('.')[0], instructions=stats.num_pixel_shader_instructions,
                                samplers=stats.num_samplers, wet=open_sky)
-    # Until this returns, textures are 32 pixel stand-ins and an instance may still fail to compile.
-    ue.AutomationLibrary.finish_loading_before_screenshot()
-    old = SCRATCH / 'read/surfaces.json'
-    known = json.loads(old.read_text(encoding='utf8'))['textures'] if old.is_file() else {}
+    return parents
+
+
+def check_pictures(materials, pictures, need):
+    """Every texture has the size of its file, is read as the right kind of map and streams."""
     sizes = {n: read_texture(t) for n, t in sorted(pictures.items())}
     drawn = {f.stem: f for f in (*(STAGE / 'Textures').rglob('*.png'), *materials.LAB_MAPS.glob('*.png'))}
     for name, got in sizes.items():
@@ -685,6 +731,27 @@ def step_verify(job):
         tag = name.rsplit('_', 1)[1]
         need(got['srgb'] == (tag in materials.COLOUR) and got['flipGreen'] == (tag == 'N'), f'{name} is read as the wrong kind of map')
         need(got['streams'] and got['sizeLimit'] == 0, f'{name} does not stream at its full size')
+    return sizes
+
+
+def step_verify(job):
+    modules = lab()
+    materials, lab_rows = modules[1], json.loads(LAB.read_text(encoding='utf8'))
+    faults, pictures = [], {}
+
+    def need(ok, text):
+        if not ok:
+            faults.append(text[:400])
+            ue.log_warning('[RES] ' + text)
+
+    for i in job['ids']:
+        pictures.update(check_person(i, modules, lab_rows, need))
+    parents = check_parents(materials, need)
+    # Until this returns, textures are 32 pixel stand-ins and an instance may still fail to compile.
+    ue.AutomationLibrary.finish_loading_before_screenshot()
+    old = SCRATCH / 'read/surfaces.json'
+    known = json.loads(old.read_text(encoding='utf8'))['textures'] if old.is_file() else {}
+    sizes = check_pictures(materials, pictures, need)
     old.write_text(json.dumps(dict(engine=ue.SystemLibrary.get_engine_version(), weather=dict(
         collection=POOL, scalar=WET, exposedSlot=EXPOSED), parents=parents, textures={**known, **sizes})), encoding='utf8')
     if faults:

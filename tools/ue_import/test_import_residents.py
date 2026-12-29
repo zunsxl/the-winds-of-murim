@@ -90,13 +90,14 @@ class LabIsUnchanged(unittest.TestCase):
         for line in ("BASE = '/Game/SJ2/Surfaces'", "TEX = '/Game/SJ2/Textures'", "POOL, WET = '/Game/SJ2/MPC_SJ2', 'Wet'",
                      "return f'{BASE}/People'"):
             self.assertIn(line, materials)
-        self.assertRegex(materials, r"(?m)^EXPOSED = None\b")
+        for line in (r"EXPOSED = None", r"PEAK = 14\.", r"ROOFED = 1\.", r"SKY_SOFT = \.8", r"OVERHEAD = 0\."):
+            self.assertRegex(materials, rf"(?m)^{line}\s")
         self.assertIn("return f'/Game/{source.title()}/{key}'", people)
         self.assertIn("return stem + '_Skeleton'", people)
 
     def test_the_importer_sets_names_that_exist(self):
         script = Path(res.__file__).read_text(encoding="utf8")
-        for module, names in (("materials", ("BASE", "TEX", "shelf", "POOL", "WET", "EXPOSED")), ("people", ("home", "skeleton_name", "clip_name"))):
+        for module, names in (("materials", ("BASE", "TEX", "shelf", "POOL", "WET", "EXPOSED", "PEAK", "ROOFED", "SKY_SOFT", "OVERHEAD")), ("people", ("home", "skeleton_name", "clip_name"))):
             text = (LAB / f"{module}.py").read_text(encoding="utf8")
             for name in names:
                 self.assertRegex(script, rf"{module}\.{name}\b")
@@ -173,7 +174,7 @@ class Record(unittest.TestCase):
 
     def test_weather_and_textures(self):
         self.assertEqual(self.data["weather"], dict(collection=res.POOL, scalar="Wetness", exposedSlot=0))
-        self.assertEqual({k for k, v in self.data["parents"].items() if v["wet"]}, {"Body", "Tile", "Lock", "Strand", "Card"})
+        self.assertEqual({k for k, v in self.data["parents"].items() if v["wet"]}, set(res.PARENTS) - {"Eye", "Mouth"})
         used = {t for r in self.rows.values() for m in r["materials"].values() for t in m["textures"].values()}
         self.assertEqual(used, set(self.data["textures"]))
         for name, row in self.data["textures"].items():
@@ -183,8 +184,12 @@ class Record(unittest.TestCase):
         self.assertEqual(self.rows[19]["noShadowSlots"], ["M_SJ2_Rope"])
 
     def test_no_path_of_one_computer(self):
+        homes = "|".join(f"/{folder}/" for folder in ("Users", "home"))  # put together here, because no file may hold such a path
+        found = re.compile(rf"[A-Za-z]:[\\/]|{homes}").search
+        for sample in ("C:" + "/x", "D:" + chr(92) + "x", "/".join(("", "Users", "x")), "/".join(("", "home", "x"))):
+            self.assertIsNotNone(found(sample))
         for path in (res.GAME, res.EYES):
-            self.assertIsNone(re.search(r"[A-Za-z]:[\\/]|/Users/|/home/", path.read_text(encoding="utf8")), path.name)
+            self.assertIsNone(found(path.read_text(encoding="utf8")), path.name)
 
 
 if __name__ == "__main__":

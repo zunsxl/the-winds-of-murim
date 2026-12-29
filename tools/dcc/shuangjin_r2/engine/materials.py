@@ -27,6 +27,10 @@ LAB_MAPS = core.WORK / 'engine' / 'maps'
 POOL, WET = '/Game/SJ2/MPC_SJ2', 'Wet'      # the parameter collection and its scalar that say how wet the world is
 EXPOSED = None                              # the slot of custom primitive data that holds how open the sky is above a person
 PEAK = 14.               # how much stronger than water the film on the eye mirrors the sky
+# For the game, whose sky is brighter and has roofs. With these values the lab's film stays as it is.
+ROOFED = 1.              # share of PEAK that is left under a roof
+SKY_SOFT = .8            # how gently the mirrored sky comes in above the horizon
+OVERHEAD = 0.            # share of the mirror taken from the sky high overhead, which an eye that looks up would show on its pupil
 NOTES = {                # goes into every record, for the reviewers
     'eyes': f'An iris refracted under a clear film. The film mirrors the open sky {PEAK:g} times as strongly as water, and '
             'walls at 7% of what water would. A real cornea shows the sky as one small bright shape. The lab mirrors it over '
@@ -118,13 +122,26 @@ def weather():
     return pool
 
 
+def exposed(g):
+    """How open the sky is above this person, 0 under a roof."""
+    return g.scalar('Exposed', 1., 'Weather', use_custom_primitive_data=True, primitive_data_index=EXPOSED)
+
+
 def wetness(g):
     """How wet this person is. The lab rains on everybody alike, the game leaves people under a roof dry."""
     wet = g.world(weather(), WET)
     if EXPOSED is None:
         return wet
-    return g.code('Rain that reaches this person', 1, 'return Wet * saturate(Open);', Wet=wet, Open=g.scalar(
-        'Exposed', 1., 'Weather', use_custom_primitive_data=True, primitive_data_index=EXPOSED))
+    return g.code('Rain that reaches this person', 1, 'return Wet * saturate(Open);', Wet=wet, Open=exposed(g))
+
+
+def peak(g):
+    """How strongly the film on the eye mirrors the sky. Under a roof there is no sky to mirror."""
+    full = g.scalar('Peak', PEAK)
+    if EXPOSED is None:
+        return full
+    return g.code('Sky that reaches this eye', 1, 'return Peak * lerp(Roofed, 1, saturate(Open));', Peak=full,
+                  Roofed=g.scalar('Roofed', ROOFED), Open=exposed(g))
 
 
 # How the detail UV is turned inside the main UV: the directions of main U and V, in detail space.
@@ -467,14 +484,15 @@ def film():
         // The street's skyline is a straight line, and a straight cut across the ball looks painted. So the sky fades out
         // before it, and higher towards the sides, as on a wet ball under a lid.
         float side = dot(N, normalize(cross(float3(0, 0, 1), V)));
-        float rises = smoothstep(Low, Low + Soft, reflect(-V, N).z - Curve * side * side);
+        float up = reflect(-V, N).z;
+        float rises = smoothstep(Low, Low + Soft, up - Curve * side * side) * (1 - Overhead * smoothstep(.25, .5, up));
         float mirror = min(fresnel, .034) * lerp(.07, Peak, rises) * (1 - Block * lid);
         float dark = (1 - dot(Rgb, float3(.21, .72, .07))) * lid * LidShade;
         float whole = mirror + dark * (1 - mirror);
         return float2(mirror / max(whole, 1e-4), whole);''', N=g.up(), V=g.node_wire('CameraVectorWS'), Rgb=Wire(raw, ''),
                    A=Wire(raw, 'A'), Use=g.scalar('UseDye', 0.), LidShade=g.scalar('LidShade', .8), Low=g.scalar('Horizon', .05),
-                   Soft=g.scalar('SkySoft', .8), Curve=g.scalar('SkyCurve', .8),
-                   Peak=g.scalar('Peak', PEAK), Block=g.scalar('LidBlock', .3))
+                   Soft=g.scalar('SkySoft', SKY_SOFT), Curve=g.scalar('SkyCurve', .8),
+                   Peak=peak(g), Block=g.scalar('LidBlock', .3), Overhead=g.scalar('Overhead', OVERHEAD))
     slab = g.closure('SlabBSDF', {
         'Diffuse Albedo': g.node_wire('Constant3Vector', constant=ue.LinearColor(0., 0., 0., 0.)),     # any light of its own reddens the pupil
         'F0': g.code('Reflectance', 1, 'return P.x;', P=parts), 'Roughness': g.scalar('FilmRough', .09)})
