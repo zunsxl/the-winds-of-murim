@@ -7,7 +7,7 @@
   "jogSpeedCmPerSec": 380.0,
   "sprintSpeedCmPerSec": 590.0,
   "walkStepsPerSec": 1.9,
-  "jogStepsPerSec": 3.0,
+  "jogStepsPerSec": 3.3,
   "sprintStepsPerSec": 3.75,
   "walkStartSec": 0.2,
   "jogStartSec": 0.25,

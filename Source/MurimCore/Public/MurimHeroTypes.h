@@ -42,7 +42,7 @@ struct MURIMCORE_API FMurimHeroMovementConfig
 	double JogSpeedCmPerSec = 380.0;
 	double SprintSpeedCmPerSec = 590.0;
 	double WalkStepsPerSec = 1.9;
-	double JogStepsPerSec = 3.0;
+	double JogStepsPerSec = 3.3;
 	double SprintStepsPerSec = 3.75;
 
 	double WalkStartSec = 0.20;
@@ -163,6 +163,7 @@ struct MURIMCORE_API FMurimHeroMotion
 	EMurimHeroPhase Phase = EMurimHeroPhase::Idle;
 	double PhaseTimeSec = 0.0;
 	double PhaseAlpha = 0.0; // 0 to 1 through Start, Stop, Pivot and Land
+	double BrakeLeftSec = 0.0; // Time to zero speed, including the braking part of a pivot
 
 	FMurimVec2 VelocityCmPerSec; // Ground plane
 	double SpeedCmPerSec = 0.0;

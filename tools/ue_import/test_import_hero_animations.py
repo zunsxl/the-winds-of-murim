@@ -13,7 +13,7 @@ NAMES = {"Walk", "Jog", "Sprint", "StairUpWalk", "StairDownWalk", "StairUpJog", 
          "Idle", "IdleShift", "JogStart", "SprintStart", "JogStopL", "JogStopR", "SprintStopL", "SprintStopR", "PivotL", "PivotR",
          "JogStopAirL", "JogStopAirR", "JogPivotL", "JogPivotR",
          "TurnL90", "TurnR90", "TurnL180", "TurnR180", "JumpRunL", "JumpRunR", "JumpRiseStand", "Fall", "Land"}
-GAITS = {"Walk": (140., 1.9), "Jog": (380., 3.), "Sprint": (590., 3.75)}
+GAITS = {"Walk": (140., 1.9), "Jog": (380., 3.3), "Sprint": (590., 3.75)}
 
 
 class HeroClips(unittest.TestCase):

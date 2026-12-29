@@ -2,6 +2,8 @@
 
 28 December 2026 · for whoever continues after [PR #120](https://github.com/zunsxl/the-winds-of-murim/pull/120) · Numbers and reviews are in the [reference match](reference-match.md)
 
+**Follow-up.** The owner has since approved a trial at 3.3 steps per second and a local hip and thigh weight repair. See [Stride and turn follow-up](stride-and-cuts.md) for the checks and remaining differences. This hand-off records the earlier build.
+
 ## Where it stands
 
 The owner asked for movement that is 99% identical to the lead reference, Yue Qingshu. **That is not reached.** Of 41 quantities read from the film, 30 match, 15 before. 252 of 253 tests passed in the final run. The other one tripped over a saved camera setting and passes with the default. The last council review ended two to one for approval, one of the two on conditions that have since been met.

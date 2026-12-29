@@ -21,6 +21,7 @@ struct FMurimHeroPoseInput
 	double TurnLeftDeg = 0.0; // From FacingYawDeg to where the turn ends
 	FMurimHeroLeanNow Lean;
 	double SpeedCmPerSec = 0.0;
+	double BrakeLeftSec = 0.0;
 	FVector VelocityCmPerSec = FVector::ZeroVector; // Of the body, with the rise of a slope or a flight
 	FVector WindCmPerSec2 = FVector::ZeroVector;
 	bool bSnap = false;    // A teleport or a fresh start: nothing carries over
@@ -118,6 +119,8 @@ private:
 	void EaseLead(const FMurimHeroPoseInput& Input);
 	void LevelHead(FTransform& Head, double YawDeg) const;
 	void PlaceFeet(const FMurimHeroPoseInput& Input);
+	void SeparateSwing(const FMurimHeroPoseInput& Input, const FVector (&Normals)[2],
+	                   FMurimHeroPrint (&InOutWanted)[2]);
 	void LimitHipsForSupport(const FMurimHeroPoseInput& Input, const FMurimHeroPrint (&Wanted)[2],
 	                         const FVector (&Normals)[2]);
 	void MarkFeetDirty();
@@ -150,6 +153,7 @@ private:
 	 * One with both feet on level ground, as in the clips. Zero on a slope, on two treads or at the edge of something,
 	 * where the hips have more to do than the clip knows.
 	 */
+	static double OverPaving(const FMurimHeroPoseInput& Input, double ToleranceCm);
 	static double OnLevel(const FMurimHeroPoseInput& Input);
 	static double OnSlope(const FMurimHeroPoseInput& Input);
 	double ByOwnReachCm(int32 Side, const FMurimHeroPrint& Wanted, const FVector& Normal) const;
@@ -196,6 +200,8 @@ private:
 	FMurimHeroPoseResult Result;
 	double LastDt = 1.0 / 60.0;
 	double PelvisCm = 0.0;
+	double AnkleRoomCm[2] = {};
+	double AnkleRoomSpeed[2] = {};
 	FVector ShiftCm = FVector::ZeroVector; // Of the hips along the ground, in component space
 	FVector ShiftSpeed = FVector::ZeroVector;
 	double PelvisSpeed = 0.0;

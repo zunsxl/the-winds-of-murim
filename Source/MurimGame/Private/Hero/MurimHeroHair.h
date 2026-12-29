@@ -175,6 +175,7 @@ private:
 	                   FVector::ZeroVector}; // At the top, half-way, at the end
 	double HeadRise = 0.0;                   // How fast her head rises, smoothed
 	double Spin = 0.0;                       // How fast she comes round, in radians a second, dying away softly
+	double TurnSpeed = 0.0;
 	double Turning = 0.0;                    // 1 while she turns to another heading
 	double Owed = 0.0;                       // Time that has passed and not been stepped through yet
 	double SinceSec = 0.0;                   // Since LastToWorld

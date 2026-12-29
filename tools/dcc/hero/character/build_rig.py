@@ -2,9 +2,9 @@
 
   python tools/shuangjin/common/dcc.py blender tools/dcc/hero/character/build_rig.py
 
-Run read_source.py, hair_weights.py, sandal_weights.py and shading_data.py first. Only two things change: the loose hair
-gets joints and weights, and the sandals and ankles get weights that keep the heel on the foot. The sandal step can be
-left out with --no-sandals.
+Run read_source.py, hair_weights.py, sandal_weights.py, hip_weights.py and shading_data.py first. Loose hair gets
+joints and weights. The sandals and ankles keep the heel on the foot, and the hip blend keeps the legs independent.
+Use --no-sandals to omit the sandal edit from the export.
 """
 import json
 import re
@@ -182,12 +182,15 @@ def main():
     arm = bpy.data.objects['Armature']
     rows = json.loads((WORK / 'joints.json').read_text(encoding='utf8'))
     data = np.load(WORK / 'weights.npz')
+    if 'body_hip' not in data:
+        raise SystemExit('Run hip_weights.py after sandal_weights.py before building the playable rig')
     names = [str(n) for n in data['names']]
     add_joints(arm, rows)
     for name, key in PARTS.items():
         set_weights(bpy.data.objects[name], data[key], data[key + '_loose'], names)
     if '--no-sandals' not in sys.argv:
         set_weights(bpy.data.objects['BodyClean'], data['body'], data['body_sandal'], names)
+    set_weights(bpy.data.objects['BodyClean'], data['body'], data['body_hip'], names)
     DEST.parent.mkdir(parents=True, exist_ok=True)
     bpy.context.preferences.filepaths.save_version = 0
     bpy.ops.wm.save_as_mainfile(filepath=str(DEST), compress=True, relative_remap=True)

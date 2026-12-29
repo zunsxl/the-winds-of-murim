@@ -1,8 +1,10 @@
 """The costume rules on a small made-up figure. Needs NumPy only, no art files."""
 
+import hashlib
 import sys
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import numpy as np
 
@@ -39,6 +41,55 @@ def figure():
     loose = np.zeros(len(v), bool)
     loose[4:8] = True
     return source, copy, before, after, loose
+
+
+class HipProof(unittest.TestCase):
+    """One permitted row, another in the same triangle and a third below the brush."""
+
+    def setUp(self):
+        source, self.copy, before, prior, self.loose = figure()
+        self.names = NAMES + ['pelvis', 'thigh_l', 'thigh_twist_01_l', 'thigh_r', 'thigh_twist_01_r']
+        source['v'][14:16, 2] = [.79, .81]
+        self.copy['v'] = source['v'].copy()
+        self.source = source
+        self.before, self.prior = [np.pad(a, ((0, 0), (0, 5))) for a in (before, prior)]
+        for a in (self.before, self.prior):
+            a[14:, 1] = .2
+            a[14:, 7:9] = [.35, .45]
+        source['w'] = self.before
+        self.rig = self.prior.copy()
+        self.rig[14, 7:9] = [.5, .3]
+        old = hashlib.sha256('\0'.join(self.names).encode() + self.prior.astype('<f4').tobytes()).hexdigest()
+        edit = hashlib.sha256(bytes([14, 0, 0, 0]) + np.array([.5, .3, 0., 0., 0.], '<f4').tobytes()).hexdigest()
+        pins = mock.patch.multiple(rules, PREVIOUS_SKIN=old, HIP_EDIT=edit)
+        pins.start()
+        self.addCleanup(pins.stop)
+
+    def test_only_pinned_hip_rows_reach_the_exports(self):
+        hips, report, faults = rules.proven_hips(self.source, self.rig, self.names)
+        self.assertEqual((report['vertices'], faults), (1, []))
+        self.assertEqual(hips[0].tolist(), [14])
+        args = self.names, self.loose
+        counts, faults = rules.weights(self.source['v'], self.before, self.rig, *args, hips=hips)
+        self.assertEqual((counts['hipsAndThighs'], faults), (1, []))
+        # A replay of the old rig must fail too, even though it still matches the study at the hip.
+        self.assertTrue(rules.weights(self.source['v'], self.before, self.prior, *args, hips=hips)[1])
+        refused = rules.wrong_copies(self.source, self.copy, self.before, self.rig, *args, hips)
+        self.assertEqual(len(refused), 11)
+        self.assertTrue(all(refused.values()), refused)
+
+    def test_a_region_or_joint_name_alone_never_authorises_a_change(self):
+        for row, take, give in [(14, 7, 8), (14, 8, 10), (14, 1, 7), (15, 7, 8), (16, 7, 8), (4, 6, 1), (8, 3, 2)]:
+            with self.subTest(row=row, take=take, give=give):
+                wrong = self.rig.copy()
+                wrong[row, take] -= .001
+                wrong[row, give] += .001
+                hips, _, faults = rules.proven_hips(self.source, wrong, self.names)
+                self.assertTrue(faults)
+                self.assertIsNone(hips)
+        self.assertTrue(rules.proven_hips(self.source, self.rig[:-1], self.names)[2])
+        self.source['poly_slot'][-1] = 'M_SJ_HuaYan_Jewelry'
+        self.assertTrue(rules.proven_hips(self.source, self.rig, self.names)[2])
 
 
 class Rules(unittest.TestCase):
@@ -86,6 +137,12 @@ class Rules(unittest.TestCase):
     def test_the_foot_may_not_take_weight_from_elsewhere(self):
         self.after[8] = (0, .2, 0, .8, 0, 0, 0)
         self.assertTrue(self.weigh(self.after)[1])
+
+    def test_nonfinite_negative_and_tiny_fifth_influences_fail_even_on_loose_hair(self):
+        for value in (np.nan, -.000001, .000001):
+            with self.subTest(value=value):
+                self.after[4] = [.25, .25, .25, 0., 0., value, .25]
+                self.assertTrue(self.weigh(self.after)[1])
 
     def test_a_number_is_not_reported_for_normals_that_were_not_compared(self):
         del self.copy["normal"]

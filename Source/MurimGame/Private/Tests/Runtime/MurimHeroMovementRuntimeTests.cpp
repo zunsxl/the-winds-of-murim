@@ -2193,7 +2193,7 @@ bool FMurimHeroWallCameraTest::RunTest(const FString& Parameters)
 		// at a sprint by 13 and 3. So far apart two frame rates may be, and no further.
 		const double MostApartCm = bJog ? 24.0 : 27.0;
 		const double MostApartDeg = bJog ? 25.0 : 17.0;
-		for (double GapCm = bJog ? 36.0 : 70.0; GapCm < (bJog ? 60.5 : 105.5); GapCm += bJog ? 1.0 : 2.5)
+		for (double GapCm = bJog ? 36.0 : 70.0; GapCm < (bJog ? 65.5 : 105.5); GapCm += bJog ? 1.0 : 2.5)
 		{
 			for (const double IntoDeg : {-16.0, 0.0, 16.0})
 			{
@@ -2206,19 +2206,27 @@ bool FMurimHeroWallCameraTest::RunTest(const FString& Parameters)
 					const double AtX = FaceX - 34.0 - GapCm;
 					W.Place(AtX, -2500.0, 90.0);
 					W.Run(GoYaw(90.0, Gait), 0.8);
+					bool bStood = false;
 					for (double Time = 0.0; Time < 1.5; Time += W.Dt)
 					{
 						W.Step(GoYaw(IntoDeg, Gait));
 						const bool bStops = W.Motion().Phase == EMurimHeroPhase::Stop;
 						if (!bStops && StoppingSec[Rate] > 0.0)
 						{
+							bStood = W.Motion().SpeedCmPerSec <= 0.0;
 							break;
 						}
 						StoppingSec[Rate] += bStops ? W.Dt : 0.0;
 						TurnedDeg[Rate] = 90.0 - W.Motion().FacingYawDeg;
 						InCm[Rate] = W.Feet().X - AtX;
 					}
-					StoppingSec[Rate] += W.Dt;
+					// The last step of the ramp has already left Stop.
+					const bool bBraked = StoppingSec[Rate] > 0.0;
+					StoppingSec[Rate] += bStood ? W.Dt : 0.0;
+					TestTrue(FString::Printf(
+					             TEXT("T-ENG-41 %s at %.0f Hz, %.1f cm from the wall, key %.0f, stops in %.3f s"),
+					             bJog ? TEXT("jog") : TEXT("sprint"), 1.0 / W.Dt, GapCm, IntoDeg, StoppingSec[Rate]),
+					         bBraked && bStood && FMath::Abs(StoppingSec[Rate] - StopSec(Gait)) <= W.Dt + 1.0e-6);
 				}
 				const auto Apart = [](const double(&Of)[3])
 				{ return FMath::Max3(Of[0], Of[1], Of[2]) - FMath::Min3(Of[0], Of[1], Of[2]); };

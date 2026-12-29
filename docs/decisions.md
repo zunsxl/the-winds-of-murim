@@ -133,6 +133,8 @@ The hang length and the guide's other numbers remain target-baseline trials unde
 
 **Her costume is not to be changed.** The outfit, jewellery, hair ornaments, sandals and their textures stay as in the [approved study](../ArtSource/Characters/Shuangjin/README.md#hua-yan). [DEC-169](#character-direction) does not alter them. The owner allowed one adjustment the same day: the sandals' skin weights may change in the game rig so that they move with her feet, with no visible change to the costume.
 
+**Owner clarification, 28 December 2026.** The playable rig may redistribute weights locally at the hip and upper thigh to remove stretching during turns. Use the existing joints and preserve the surface at rest, costume, textures and skeleton. The owner also allowed a trial at 3.3 steps per second on level ground if the jog improves and passes the contact and turn checks. The stair cadence stays at 3.0.
+
 This entry approves no finished model, animation or visual result. It leaves the remaining [movement](movement-baseline.md#decisions-for-the-owner) and [camera](camera-baseline.md#decisions-for-the-owner) target-baseline decisions open.
 
 ## Roadmap order

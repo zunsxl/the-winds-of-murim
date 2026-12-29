@@ -434,6 +434,71 @@ bool FMurimHeroSideStartTest::RunTest(const FString& Parameters)
 	return !HasAnyErrors();
 }
 
+/** The pose uses the remaining braking distance, including the first part of a pivot. */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroBrakeProjectionTest, "MurimCore.Hero.T_CORE_23_BrakeProjection",
+                                 GMurimHeroMoveTestFlags)
+bool FMurimHeroBrakeProjectionTest::RunTest(const FString&)
+{
+	for (const double Dt : TimeSteps)
+	{
+		for (const EMurimHeroGait Gait : {EMurimHeroGait::Jog, EMurimHeroGait::Sprint})
+		{
+			for (const bool bReverse : {false, true})
+			{
+				FFlatRun Run(Dt);
+				Run.Run(GaitIntent(Gait), 1.0);
+				const auto& M = Run.Model.GetMotion();
+				const FString Case = At(bReverse ? TEXT("Reversal") : TEXT("Stop"), Dt);
+				TestEqual(Case + TEXT(" starts in a steady stride"), M.BrakeLeftSec, 0.0);
+				const FMurimHeroIntent Next = bReverse ? GaitIntent(Gait, 180.0) : FMurimHeroIntent{};
+				Run.Step(Next);
+				TestTrue(Case + TEXT(" publishes the deceleration immediately"), M.BrakeLeftSec > Dt);
+				const double AtRestCm = Run.Pos.X + M.SpeedCmPerSec * M.BrakeLeftSec * 0.5;
+				for (int32 Frame = 0; Frame < 1.0 / Dt && M.BrakeLeftSec > 0.0; ++Frame)
+				{
+					Run.Step(Next);
+					const double AimCm = Run.Pos.X + M.SpeedCmPerSec * M.BrakeLeftSec * 0.5;
+					TestTrue(Case + TEXT(" predicts the same plant until the drive begins"),
+					         FMath::IsNearlyEqual(AimCm, AtRestCm, 0.4));
+				}
+				Run.Run(Next, 0.8);
+				TestEqual(Case + TEXT(" leaves no old braking time"), M.BrakeLeftSec, 0.0);
+			}
+		}
+	}
+	return !HasAnyErrors();
+}
+
+/** Turn back while the pivot is already under load. The hips must shed their
+ *  old speed before they can take the new direction, on either foot. */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroReaimTest, "MurimCore.Hero.T_CORE_23_PivotRetarget", GMurimHeroMoveTestFlags)
+bool FMurimHeroReaimTest::RunTest(const FString&)
+{
+	for (const double Dt : TimeSteps)
+	{
+		for (const double Sign : {-1.0, 1.0})
+		{
+			FFlatRun Run(Dt);
+			const auto& M = Run.Model.GetMotion();
+			Run.Run(GaitIntent(EMurimHeroGait::Sprint), 1.0);
+			const FMurimHeroIntent Turn = GaitIntent(EMurimHeroGait::Sprint, Sign * 165.0);
+			const FMurimHeroIntent Back = GaitIntent(EMurimHeroGait::Sprint, Sign * 20.0);
+			Run.Run(Turn, 0.233);
+			const double First = M.FacingYawDeg;
+			Run.Step(Turn);
+			const double Second = M.FacingYawDeg;
+			const double In = MurimCoreMath::ShortestAngleDeltaDeg(First, Second) / Dt;
+			TestTrue(TEXT("Pivot is in progress at the change"), Sign * In > 500.0);
+			Run.Step(Back);
+			const double Out = MurimCoreMath::ShortestAngleDeltaDeg(Second, M.FacingYawDeg) / Dt;
+			TestTrue(At(TEXT("No one-frame reversal of a full-speed turn"), Dt), FMath::Abs(In - Out) < 1500.0);
+			Run.Run(Back, 0.8);
+			TestTrue(TEXT("The new request wins"), AngleApart(M.FacingYawDeg, Sign * 20.0) < 1.0);
+		}
+	}
+	return !HasAnyErrors();
+}
+
 // T-CORE-23: A new pivot tells the pose which way to plant even while the torso is unwinding the previous turn.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroPivotSideTest, "MurimCore.Hero.T_CORE_23_PivotAfterOppositeTurn",
                                  GMurimHeroMoveTestFlags)
@@ -837,13 +902,13 @@ bool FMurimHeroStrideTest::RunTest(const FString& Parameters)
 			const double Gained = Half.GetMotion().Stride01 - Before;
 			Strides += Gained < 0.0 ? Gained + 1.0 : Gained;
 		}
-		// In the steps of 190 cm/s, 85 cm long, and not in those of a jog in slow motion.
+		// At 190 cm/s interpolate the step length between the 1.9 Hz walk and the 3.3 Hz jog.
 		TestTrue(At(*FString::Printf(TEXT("T-CORE-26 %.2f strides at half the ground"), Strides), Dt),
-		         Near(Strides, 5.6, 0.2));
+		         Near(Strides, 5.7, 0.2));
 		TestTrue(At(*FString::Printf(TEXT("T-CORE-26 %.2f steps a second of %.1f cm along a wall"),
 		                             Half.GetMotion().StepsPerSec, Half.GetMotion().StepLengthCm),
 		            Dt),
-		         Near(Half.GetMotion().StepLengthCm, 84.7, 0.5) && Near(Half.GetMotion().StepsPerSec, 2.24, 0.03));
+		         Near(Half.GetMotion().StepLengthCm, 82.3, 0.5) && Near(Half.GetMotion().StepsPerSec, 2.31, 0.03));
 		Half.Step(Dt, Go, FMurimHeroGround{});
 		Half.CommitResolved(FMurimVec2{0.5 * Half.GetStepVelocity().X, 0.5 * Half.GetStepVelocity().Y}, 0.0, Dt);
 		const double Slid = Half.GetMotion().StepLengthCm;
@@ -855,9 +920,9 @@ bool FMurimHeroStrideTest::RunTest(const FString& Parameters)
 			Fastest = FMath::Max(Fastest, Half.GetMotion().StepsPerSec);
 		}
 		TestTrue(At(*FString::Printf(TEXT("T-CORE-26 %.2f steps a second where the wall ends"), Fastest), Dt),
-		         Fastest <= 3.0 * 1.15 + 0.01);
+		         Fastest <= 3.3 * 1.15 + 0.01);
 		TestTrue(At(TEXT("T-CORE-26 past the wall the steps are a jog's again"), Dt),
-		         Slid < 90.0 && Near(Half.GetMotion().StepLengthCm, 380.0 / 3.0, 0.1));
+		         Slid < 90.0 && Near(Half.GetMotion().StepLengthCm, 380.0 / 3.3, 0.1));
 
 		for (const EMurimHeroGait Gait : {EMurimHeroGait::Walk, EMurimHeroGait::Jog, EMurimHeroGait::Sprint})
 		{

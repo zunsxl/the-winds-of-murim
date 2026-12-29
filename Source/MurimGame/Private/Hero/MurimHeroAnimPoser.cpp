@@ -63,10 +63,10 @@ constexpr double GNewWishHalfLifeSec = 0.11; // To look from where the last turn
 constexpr double GLevelHalfLifeSec = 0.05;   // A wall can take her speed in one frame. Her head may not nod with it
 // The arms, for each degree of the trunk. At a jog the outside elbow comes 8 degrees off the ribs and at a sprint 12.
 // The inside one is hardly tucked, because the armlet needs its room on whichever side she turns to.
-constexpr double GOpensPerDeg = 1.6;
-constexpr double GTucksPerDeg = 0.2;
-constexpr double GMostTuckDeg = 1.5;
-constexpr double GDrivesPerDeg = 3.0;  // The elbow behind her, further back as she pushes off
+constexpr double GOpensPerDeg = 2.2;
+constexpr double GTucksPerDeg = 0.12;
+constexpr double GMostTuckDeg = 1.0;
+constexpr double GDrivesPerDeg = 1.35; // The authored run already takes the elbow well behind her.
 constexpr double GAllBehindDeg = 35.0; // An upper arm this far back takes the whole of it, one under her nothing
 constexpr double GMostLagCm = 14.0;
 constexpr double GJogFootTurnDeg = 30.0; // A foot that still points along the approach
@@ -306,6 +306,16 @@ double GroundUnderToesCm(const FMurimHeroPoseInput& Input, const FMurimHeroFootG
 	const double LowerCm = bClimbing && Goal.UnderToesCm == FMurimHeroFootGoal::NoGround ? FoldCm : 0.0;
 	return FMath::Max(WantedCm - Goal.LiftCm - LowerCm, Goal.UnderToesCm - BodyZ);
 }
+
+double PassingWidthCm(const FMurimHeroPoseInput& Input)
+{
+	const bool bTurning = Input.Score.bTurnsOnBall ||
+	                      ((Input.Score.bStarts || Input.Score.bPaces) && !Input.Score.bWalks && Input.Score.bTurning);
+	// A wall can stop the stride with the old support still across the new
+	// line. Carry the free foot around it until it can set down at rest.
+	const bool bStopping = Input.BrakeLeftSec > 0.0 || Input.Score.bStanding || Input.Score.bComesToRest;
+	return bTurning ? 12.0 : bStopping ? 8.0 : 0.0;
+}
 } // namespace
 
 void FMurimHeroPoser::Init(const FMurimHeroRig& InRig)
@@ -331,6 +341,8 @@ void FMurimHeroPoser::Init(const FMurimHeroRig& InRig)
 	ToesUpSpeed[0] = ToesUpSpeed[1] = 0.0;
 	LastReachSq[0] = LastReachSq[1] = 0.0;
 	KneeSpeed[0] = KneeSpeed[1] = 0.0;
+	AnkleRoomCm[0] = AnkleRoomCm[1] = 0.0;
+	AnkleRoomSpeed[0] = AnkleRoomSpeed[1] = 0.0;
 	FlatDeg[0] = FlatDeg[1] = 0.0;
 	ChestLead = HeadLead = FMurimHeroLead{};
 	LeftDeg = LastFacingDeg = 0.0;
@@ -515,17 +527,21 @@ FQuat FMurimHeroPoser::ArmTurn(const FMurimHeroLeanNow& Lean, int32 Side) const
 	const double Outward = Side == 0 ? -1.0 : 1.0;
 	const double Outside = -Lean.ArmsDeg * Outward; // Above zero for the arm on the outside of the curve
 	const double Open = Outside > 0.0 ? Outside * GOpensPerDeg : FMath::Max(Outside * GTucksPerDeg, -GMostTuckDeg);
-	FQuat Turn(Ribs.GetForwardVector(), FMath::DegreesToRadians(Open * Outward));
-	if (Lean.ForwardDeg > 0.0 && Rig.LowerArms[Side] != INDEX_NONE)
-	{
-		const FVector Elbow = Component[Rig.UpperArms[Side]].TransformVector(Posed[Rig.LowerArms[Side]].GetLocation());
-		const double Back = -FVector::DotProduct(Elbow, Ribs.GetForwardVector());
-		const double Down = -FVector::DotProduct(Elbow, Ribs.GetUpVector());
-		const double BehindDeg = FMath::RadiansToDegrees(FMath::Atan2(Back, FMath::Max(Down, 1.0)));
-		const double Drive = Lean.ForwardDeg * GDrivesPerDeg * MurimHeroMath::Ease(BehindDeg / GAllBehindDeg);
-		Turn = Turn * FQuat(Ribs.GetRightVector(), FMath::DegreesToRadians(Drive));
-	}
-	return Turn * FQuat(Ribs.GetRightVector(), FMath::DegreesToRadians(Lean.ArmBackDeg[Side]));
+	const FVector Elbow =
+	    Rig.LowerArms[Side] == INDEX_NONE
+	        ? -Ribs.GetUpVector()
+	        : Component[Rig.UpperArms[Side]].TransformVector(Posed[Rig.LowerArms[Side]].GetLocation());
+	const double Back = -FVector::DotProduct(Elbow, Ribs.GetForwardVector());
+	const double Down = -FVector::DotProduct(Elbow, Ribs.GetUpVector());
+	const double BehindDeg = FMath::RadiansToDegrees(FMath::Atan2(Back, FMath::Max(Down, 1.0)));
+	const double Drive =
+	    FMath::Max(0.0, Lean.ForwardDeg) * GDrivesPerDeg * MurimHeroMath::Ease(BehindDeg / GAllBehindDeg);
+	const FQuat Swing(Ribs.GetRightVector(), FMath::DegreesToRadians(Drive + Lean.ArmBackDeg[Side]));
+	// Open across the actual upper arm. Turning about the chest's forward axis
+	// barely moves an elbow at the back of its swing and can turn a wrist under.
+	const FVector Axis = FVector::CrossProduct(Swing.RotateVector(Elbow), Ribs.GetRightVector())
+	                         .GetSafeNormal(UE_SMALL_NUMBER, Ribs.GetForwardVector());
+	return FQuat(Axis, FMath::DegreesToRadians(Open * Outward)) * Swing;
 }
 
 FQuat FMurimHeroPoser::FallTurn(int32 Bone, double FacingDeg) const
@@ -708,7 +724,15 @@ double FMurimHeroPoser::PelvisAheadCm(const FMurimHeroPoseInput& Input, const FM
 			Then.PitchDeg += ForHips[Side].HeelDeg;
 			// As she rounds a corner the straight-line prediction is only good as far as the heel rise.
 			const double AheadSec = JoggingTurn(Input) ? GHeelAheadSec : GPelvisAheadSec;
-			Then.BallCm -= Moves * FMath::Min(Goal.StaySec, AheadSec);
+			// A sprint stop sheds almost half its speed over this horizon. At the
+			// entry speed alone a reachable support looks too far behind her.
+			double TravelSec = FMath::Min(Goal.StaySec, AheadSec);
+			if (Input.BrakeLeftSec > 0.0)
+			{
+				const double Used = FMath::Min(TravelSec, Input.BrakeLeftSec);
+				TravelSec = Used * (1.0 - 0.5 * Used / Input.BrakeLeftSec);
+			}
+			Then.BallCm -= Moves * TravelSec;
 		}
 		else // The hips do not come down on a knee that is passing under them
 		{
@@ -946,6 +970,53 @@ void FMurimHeroPoser::LimitHipsForSupport(const FMurimHeroPoseInput& Input, cons
 	}
 }
 
+/** A cut can leave the support on the other side of the body. Pass it with the free leg.
+ *  Measure at the ankles because the trailing sole can point almost straight down. */
+void FMurimHeroPoser::SeparateSwing(const FMurimHeroPoseInput& Input, const FVector (&Normals)[2],
+                                    FMurimHeroPrint (&InOutWanted)[2])
+{
+	constexpr double MostCm = 28.0;
+	constexpr double HalfLifeSec = 0.011;
+	const double PassCm = PassingWidthCm(Input);
+	const double Shuffling = 1.0 - MurimHeroMath::Ease(Input.SpeedCmPerSec / 100.0);
+	if (PassCm == 0.0 && AnkleRoomCm[0] == 0.0 && AnkleRoomCm[1] == 0.0)
+	{
+		return;
+	}
+	const FVector Right = Input.ComponentToWorld.InverseTransformVectorNoScale(
+	    MurimHeroMath::YawQuat(Input.FacingYawDeg).GetRightVector());
+	double Free[2] = {};
+	double Gap = 0.0;
+	for (int32 Side = 0; Side < 2; ++Side)
+	{
+		const FMurimHeroFootGoal& Goal = Input.Goals[Side];
+		const FVector Ankle = Rig.Legs[Side].FootOf(InOutWanted[Side], Normals[Side]).GetLocation();
+		Gap += (Side ? 1.0 : -1.0) * FVector::DotProduct(Ankle, Right);
+		// A foot catching up after a stop has no scheduled strike. Follow its actual height.
+		const double Time = Goal.LandSec < 0.0 ? 1.0 : MurimHeroMath::Ease((Goal.LandSec - 0.015) / 0.065);
+		Free[Side] = MurimHeroMath::Ease((Goal.LiftCm - 0.5) / (5.5 - 3.4 * Shuffling)) * Time;
+	}
+	// This foot is free. Small differences between paving stones that
+	// matter to a planted heel should not interrupt its sideways arc.
+	constexpr double PavingCm = 4.0;
+	const double Room = PassCm > 0.0 ? FMath::Clamp(PassCm - Gap, 0.0, MostCm) * OverPaving(Input, PavingCm) : 0.0;
+	for (int32 Side = 0; Side < 2; ++Side)
+	{
+		const FMurimHeroFootGoal& Goal = Input.Goals[Side];
+		if (Input.bSnap || Goal.bPlanted || !Goal.HeldBackCm.IsNearlyZero() || Input.Score.Feet[Side].bAir)
+		{
+			AnkleRoomCm[Side] = AnkleRoomSpeed[Side] = 0.0;
+			continue;
+		}
+		const double Want = Room * Free[Side] / FMath::Max(1.0, Free[0] + Free[1]);
+		double Off = AnkleRoomCm[Side] - Want;
+		MurimHeroMath::DecaySpring(Off, AnkleRoomSpeed[Side], HalfLifeSec, Input.Dt);
+		AnkleRoomCm[Side] = Want + Off;
+		const double Above = MurimHeroMath::Ease((Goal.LiftCm - 0.6) / (4.0 - 2.0 * Shuffling));
+		InOutWanted[Side].BallCm += Right * ((Side ? 1.0 : -1.0) * AnkleRoomCm[Side] * Above);
+	}
+}
+
 void FMurimHeroPoser::PlaceFeet(const FMurimHeroPoseInput& Input)
 {
 	FMurimHeroPrint Wanted[2];
@@ -965,6 +1036,7 @@ void FMurimHeroPoser::PlaceFeet(const FMurimHeroPoseInput& Input)
 		Normals[Side] = FMath::Lerp(FVector::UpVector, ToComponent.RotateVector(Goal.Normal), Goal.Hold)
 		                    .GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector);
 	}
+	SeparateSwing(Input, Normals, Wanted);
 	ShiftHips(Input, Wanted);
 	const double Want = WantedPelvisCm(Input, Wanted, Normals);
 	if (Input.bSnap)
@@ -1014,6 +1086,11 @@ double FMurimHeroPoser::ReachCm(int32 Side, double OwnCm) const
 
 double FMurimHeroPoser::OnLevel(const FMurimHeroPoseInput& Input)
 {
+	return OverPaving(Input, Input.Score.bWalks ? GWalksOverCm : GOnePlaneCm);
+}
+
+double FMurimHeroPoser::OverPaving(const FMurimHeroPoseInput& Input, double ToleranceCm)
+{
 	const FMurimHeroFootGoal& Left = Input.Goals[0];
 	const FMurimHeroFootGoal& Right = Input.Goals[1];
 	const FVector Off = Right.Print.BallCm - Left.Print.BallCm;
@@ -1022,8 +1099,7 @@ double FMurimHeroPoser::OnLevel(const FMurimHeroPoseInput& Input)
 	const double Tilt = 1.0 - FMath::Min(Left.Normal.Z, Right.Normal.Z);
 	return Input.Score.bOnTreads
 	           ? 0.0
-	           : FMath::Clamp(2.0 - Step / (Input.Score.bWalks ? GWalksOverCm : GOnePlaneCm), 0.0, 1.0) *
-	                 FMath::Clamp(2.0 - Tilt / GLevelTilt, 0.0, 1.0);
+	           : FMath::Clamp(2.0 - Step / ToleranceCm, 0.0, 1.0) * FMath::Clamp(2.0 - Tilt / GLevelTilt, 0.0, 1.0);
 }
 
 /** From a paved street that hardly falls to a real slope. There the legs and not the root say how high she stands. */

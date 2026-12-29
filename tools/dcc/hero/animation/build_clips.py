@@ -38,7 +38,7 @@ ROOT = HERE.parents[3]
 SOURCE = ROOT / "ArtSource" / "Animation" / "HuaYan"
 STAGE = ROOT / "Staging" / "Characters" / "HuaYan" / "Animations"
 FACTS = ROOT / "Content" / "Data" / "HeroAnimation.json"
-SPEEDS = {"Walk": (140., 1.9), "Jog": (380., 3.), "Sprint": (590., 3.75), "StairUpWalk": (59., 2.), "StairDownWalk": (59., 2.),
+SPEEDS = {"Walk": (140., 1.9), "Jog": (380., 3.3), "Sprint": (590., 3.75), "StairUpWalk": (59., 2.), "StairDownWalk": (59., 2.),
           "StairUpJog": (177., 3.), "StairDownJog": (177., 3.), "StairUpSprint": (331.9, 3.75), "StairDownSprint": (331.9, 3.75)}
 JOINS = {"Jog": 380., "Sprint": 590., "Pivot": 590.}   # speed a start, stop or pivot leaves or reaches
 
@@ -67,7 +67,7 @@ class Studio:
                 running = done["Sprint"].turn if clip.name == "SprintStart" else None
                 if clip.name == "JogStart":
                     jog = done["Jog"].turn
-                    running = jog[len(jog) // 2:]  # the last half-stride, from the right foot down
+                    running = jog[-7:]  # Only the last tenth of a second follows the loop after the short first step.
                 engine.ease_running_ankles(self.rig, clip.turn, at, clip.contacts, loops.FPS, running)
             for side in "lr":
                 spread(self.rig, clip.turn, side)
@@ -120,11 +120,11 @@ def facts(clips: dict) -> dict:
 # Clip, its key, the clip it meets, that clip's phase, and how far the clip has turned her by then.
 JOINS_AT = [("JogStopL", 0, "Jog", 0., 0.), ("JogStopR", 0, "Jog", .5, 0.), ("SprintStopL", 0, "Sprint", 0., 0.),
             ("SprintStopR", 0, "Sprint", .5, 0.), ("PivotL", 0, "Sprint", .5, 0.), ("PivotR", 0, "Sprint", 0., 0.),
-            ("PivotL", -1, "Sprint", 0., -180.), ("PivotR", -1, "Sprint", .5, 180.), ("JogStart", 26, "Jog", .65, 0.),
+            ("PivotL", -1, "Sprint", 0., -180.), ("PivotR", -1, "Sprint", .5, 180.), ("JogStart", -2, "Jog", 35 / 36, 0.),
             ("JogStart", -1, "Jog", 0., 0.), ("SprintStart", 33, "Sprint", .25, 0.), ("SprintStart", -1, "Sprint", 0., 0.),
             ("JumpRunL", -1, "Jog", .5, 0.), ("JumpRunR", -1, "Jog", 0., 0.), ("JumpRiseStand", -1, "Fall", 0., 0.)]
-JOINS_AT += [("JogStopAirL", 0, "Jog", .675, 0.), ("JogStopAirR", 0, "Jog", .175, 0.), ("JogStopAirL", 6, "Jog", .825, 0.),
-             ("JogStopAirR", 6, "Jog", .325, 0.), ("JogPivotL", 0, "Jog", .75, 0.), ("JogPivotR", 0, "Jog", .25, 0.),
+JOINS_AT += [("JogStopAirL", 0, "Jog", 2 / 3, 0.), ("JogStopAirR", 0, "Jog", 1 / 6, 0.), ("JogStopAirL", 6, "Jog", 5 / 6, 0.),
+             ("JogStopAirR", 6, "Jog", 1 / 3, 0.), ("JogPivotL", 0, "Jog", .75, 0.), ("JogPivotR", 0, "Jog", .25, 0.),
              ("JogPivotL", -1, "Jog", 0., -180.), ("JogPivotR", -1, "Jog", .5, 180.), ("JogStopAirL", -1, "Idle", 0., 0.),
              ("JogStopAirR", -1, "Idle", 0., 0.)]
 JOINS_AT += [(k, key, "Idle", 0., yaw) for k, key, yaw in (
