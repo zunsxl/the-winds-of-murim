@@ -44,7 +44,7 @@ Numbers marked *trial* are starting points in `Content/Data/Cultivation.json` an
 
 ### Breakthroughs
 
-5. A trial can begin when the path is untrained or at Peak below realm 9, its step is fully paid, the path is not injured, no trial is under way on it, and the gate of the destination is met. Otherwise it is refused and costs nothing. The preview names each thing that is missing. In realm 9 there is nothing further to preview.
+5. A trial can begin when the path is untrained or at Peak below realm 9, its step is fully paid, the path is not injured, no trial is under way on it, and the gate of the destination is met. Otherwise it is refused and costs nothing. A path can begin at most one million trials. The preview names each thing that is missing. In realm 9 there is nothing further to preview.
 6. Entering 4, 7 or 9 needs a demonstration on this path at Understanding, Embodiment or Domain, or deeper. Other realms need none. A demonstration keeps its value. A deeper one replaces a shallower one, never the reverse.
 7. Beginning a trial spends the step's materials at once and gives the trial a number. While it runs, the path takes no training.
 8. Success enters Early of the next realm with nothing done towards the step after it. The other paths do not move.
@@ -92,7 +92,7 @@ Numbers marked *trial* are starting points in `Content/Data/Cultivation.json` an
 | **EC-4** | Body is injured with a full reserve | The reserve drops to the lowered limit. It is not refilled when the injury heals. | T-CORE-36 |
 | **EC-5** | The world clock is set back by a new session or the title screen | No time is credited for the jump | T-ENG-58 |
 | **EC-6** | The data file is missing, damaged or out of range | The compiled numbers are used whole | T-CORE-40, T-ENG-57 |
-| **EC-7** | A save is missing, damaged or impossible | Loading is refused and the present progress stays | T-ENG-59 |
+| **EC-7** | A save is missing, cut short, damaged or impossible | Loading is refused and the present progress stays | T-ENG-59 |
 
 ## Art requirements
 

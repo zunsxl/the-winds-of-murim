@@ -1043,6 +1043,132 @@ bool FMurimCultivationLastRealmT39Test::RunTest(const FString& Parameters)
 	return !HasAnyErrors();
 }
 
+// T-CORE-39: Rules 6 and 21. Every gate a save has passed must have been shown, not only the gate of its present realm.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimCultivationPassedGatesT39Test, "MurimCore.Cultivation.T_CORE_39_EveryGatePassed",
+                                 MurimCultivationStateTest::Flags)
+
+bool FMurimCultivationPassedGatesT39Test::RunTest(const FString& Parameters)
+{
+	using namespace MurimCultivationStateTest;
+
+	for (const EMurimCultivationPath Path : AllPaths)
+	{
+		FMurimCultivationModel Present;
+		Climb(*this, Present, Path, 6);
+		const FMurimCultivationState Kept = Present.GetState();
+		const auto ExpectLoad = [&](const FMurimCultivationState& Save, bool bAccepted, const FString& What)
+		{
+			FMurimCultivationModel Model = Present;
+			Expect(*this, Model.RestoreState(Save) == bAccepted,
+			       What + (bAccepted ? TEXT(" should load") : TEXT(" should be refused")));
+			Expect(*this, SameState(Model.GetState(), bAccepted ? Save : Kept), What + TEXT(": the state after it"));
+		};
+
+		FMurimCultivationModel Climber;
+		for (int32 Stages = 0; Stages <= Summit; ++Stages)
+		{
+			Climb(*this, Climber, Path, Stages);
+			const EMurimDaoDepth Passed = Stages >= 33   ? EMurimDaoDepth::Domain
+			                              : Stages >= 25 ? EMurimDaoDepth::Embodiment
+			                              : Stages >= 13 ? EMurimDaoDepth::Understanding
+			                                             : EMurimDaoDepth::None;
+			for (int32 Raw = 0; Raw <= 5; ++Raw)
+			{
+				const EMurimDaoDepth Depth = static_cast<EMurimDaoDepth>(Raw);
+				const FString Where = FString::Printf(TEXT("Path %d, stage %d, depth %d"), Idx(Path), Stages, Raw);
+				FMurimCultivationState Save = Climber.GetState();
+				Save.Paths[Idx(Path)].DemonstratedDepth = Depth;
+				ExpectLoad(Save, Depth >= Passed, Where);
+				if (IsThreshold(Stages))
+				{
+					// A trial, or an injury from one, has met the next gate as well
+					const EMurimDaoDepth Next = GateOf(Stages / 4 + 1);
+					const bool bMet = Depth >= Passed && Depth >= Next;
+					FMurimCultivationModel Trying = Climber;
+					Trying.RecordDemonstration(Path, EMurimDaoDepth::Unity);
+					Trying.Train(Path, FMurimCultivationCost{10, 6});
+					const int32 Trial = Trying.BeginBreakthrough(Path);
+					Save = Trying.GetState();
+					Save.Paths[Idx(Path)].DemonstratedDepth = Depth;
+					ExpectLoad(Save, bMet, Where + TEXT(", in a trial"));
+					Trying.ResolveBreakthrough(Path, Trial, EMurimTrialOutcome::Overstrain);
+					Save = Trying.GetState();
+					Save.Paths[Idx(Path)].DemonstratedDepth = Depth;
+					ExpectLoad(Save, bMet, Where + TEXT(", injured"));
+				}
+			}
+		}
+	}
+	return !HasAnyErrors();
+}
+
+// T-CORE-39: Rules 5, 20 and 21. The millionth trial begins and can be saved. There is no trial after it.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimCultivationMillionT39Test, "MurimCore.Cultivation.T_CORE_39_OneMillionTrials",
+                                 MurimCultivationStateTest::Flags)
+
+bool FMurimCultivationMillionT39Test::RunTest(const FString& Parameters)
+{
+	using namespace MurimCultivationStateTest;
+
+	constexpr int32 Million = 1000000;
+	for (const EMurimCultivationPath Path : AllPaths)
+	{
+		for (const EPlace Place : {EPlace::Untrained, EPlace::Peak})
+		{
+			FMurimCultivationModel Start;
+			PlayTo(*this, Start, Path, Place);
+			FMurimCultivationState Save = Start.GetState();
+			Save.Paths[Idx(Path)].TrialsBegun = Million - 1;
+			FMurimCultivationModel Model;
+			Expect(*this, Model.RestoreState(Save), TEXT("999,999 trials load"));
+			Expect(*this, Model.PreviewBreakthrough(Path).CanBegin(), TEXT("One more is promised"));
+			Expect(*this, Model.BeginBreakthrough(Path) == Million, TEXT("The millionth trial has that number"));
+			Expect(*this, Model.GetActiveTrial(Path) == Million, TEXT("It is under way"));
+			Expect(*this, Model.GetState().Paths[Idx(Path)].TrialsBegun == Million, TEXT("It is counted"));
+
+			FMurimCultivationModel Loaded;
+			Expect(*this, Loaded.RestoreState(Model.GetState()) && SameView(Loaded, Model),
+			       TEXT("The millionth trial can be saved"));
+			FMurimCultivationState Beyond = Model.GetState();
+			Beyond.Paths[Idx(Path)].TrialsBegun = Million + 1;
+			Expect(*this, !Loaded.RestoreState(Beyond) && SameView(Loaded, Model), TEXT("1,000,001 is refused"));
+
+			// Failed or overstrained, paid and healed again, there is no next one
+			for (const EMurimTrialOutcome Outcome : {EMurimTrialOutcome::Failure, EMurimTrialOutcome::Overstrain})
+			{
+				FMurimCultivationModel Last = Loaded;
+				Expect(*this, Last.ResolveBreakthrough(Path, Million, Outcome), TEXT("The millionth trial ends"));
+				Expect(*this, Last.Train(Path, FMurimCultivationCost{10, 6}) == FMurimCultivationCost{0, 6},
+				       TEXT("New materials"));
+				Pass(Last, EMurimCultivationActivity::Rehabilitation, 48.0, Path);
+				const FMurimCultivationState Before = Last.GetState();
+				Expect(*this, Last.BeginBreakthrough(Path) == 0, TEXT("No trial after the millionth"));
+				Expect(*this, SameState(Last.GetState(), Before), TEXT("The refusal costs nothing"));
+				Expect(*this, Last.GetActiveTrial(Path) == 0, TEXT("Nothing is under way"));
+				FMurimCultivationModel Again;
+				Expect(*this, Again.RestoreState(Before) && SameState(Again.GetState(), Before),
+				       TEXT("A million trials load"));
+
+				// The limit belongs to one path
+				for (const EMurimCultivationPath Other : AllPaths)
+				{
+					if (Other != Path)
+					{
+						Climb(*this, Last, Other, 1);
+					}
+				}
+			}
+
+			// Won, the millionth trial still leads on
+			Expect(*this, Loaded.ResolveBreakthrough(Path, Million, EMurimTrialOutcome::Success),
+			       TEXT("It can succeed"));
+			Expect(*this, Loaded.GetRank(Path).GetRealm() == (Place == EPlace::Untrained ? 1 : 4),
+			       TEXT("The next realm"));
+		}
+	}
+	return !HasAnyErrors();
+}
+
 // T-CORE-39: Rule 22. Amounts above the present numbers are lowered to them. No retuning costs a rank.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimCultivationRetuneT39Test, "MurimCore.Cultivation.T_CORE_39_AmountsLowered",
                                  MurimCultivationStateTest::Flags)

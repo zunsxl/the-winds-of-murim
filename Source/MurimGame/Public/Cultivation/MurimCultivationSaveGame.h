@@ -29,7 +29,10 @@ struct FMurimCultivationPathSave
 	bool bTrialActive = false;
 };
 
-/** The three paths of one cultivator on disk. It carries plain values, and the model judges them when they return. */
+/**
+ * The three paths of one cultivator on disk. It carries plain values, and the model judges them when they return.
+ * The file ends in a checksum, because the engine can crash on a save that was cut short.
+ */
 UCLASS()
 class MURIMGAME_API UMurimCultivationSaveGame : public USaveGame
 {
@@ -39,6 +42,10 @@ public:
 	void Write(const FMurimCultivationState& State);
 	/** False if the number of paths is wrong. */
 	bool Read(FMurimCultivationState& OutState) const;
+
+	bool WriteToSlot(const FString& SlotName);
+	/** Null for a missing or damaged file and for any other kind of save. */
+	static const UMurimCultivationSaveGame* ReadFromSlot(const FString& SlotName);
 
 	UPROPERTY()
 	int32 SchemaVersion = 0;

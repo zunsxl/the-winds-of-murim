@@ -3,31 +3,6 @@
 #include "Core/MurimStartupWorldGuard.h"
 #include "Core/MurimTimeWeatherSubsystem.h"
 #include "Cultivation/MurimCultivationSaveGame.h"
-#include "Kismet/GameplayStatics.h"
-#include "Serialization/MemoryReader.h"
-#include "Serialization/ObjectAndNameAsStringProxyArchive.h"
-
-namespace
-{
-constexpr int32 CultivationSaveUser = 0;
-
-/**
- * The engine hands back whatever it could read from a file that was cut short, and the paths it missed would look
- * untrained. So a first reading checks that nothing is missing. The engine then checks what kind of save it is.
- */
-const UMurimCultivationSaveGame* ReadCultivationSlot(const FString& SlotName)
-{
-	TArray<uint8> Bytes;
-	if (!UGameplayStatics::LoadDataFromSlot(Bytes, SlotName, CultivationSaveUser))
-	{
-		return nullptr;
-	}
-	FMemoryReader Reader = UGameplayStatics::StripSaveGameHeader(Bytes);
-	FObjectAndNameAsStringProxyArchive Archive(Reader, false);
-	NewObject<UMurimCultivationSaveGame>()->Serialize(Archive);
-	return Reader.IsError() ? nullptr : Cast<UMurimCultivationSaveGame>(UGameplayStatics::LoadGameFromMemory(Bytes));
-}
-} // namespace
 
 bool UMurimCultivationSubsystem::ShouldCreateSubsystem(UObject* Outer) const
 {
@@ -84,12 +59,12 @@ bool UMurimCultivationSubsystem::SaveToSlot(const FString& SlotName)
 {
 	UMurimCultivationSaveGame* Save = NewObject<UMurimCultivationSaveGame>();
 	Save->Write(GetModel().GetState());
-	return UGameplayStatics::SaveGameToSlot(Save, SlotName, CultivationSaveUser);
+	return Save->WriteToSlot(SlotName);
 }
 
 bool UMurimCultivationSubsystem::LoadFromSlot(const FString& SlotName)
 {
-	const UMurimCultivationSaveGame* Save = ReadCultivationSlot(SlotName);
+	const UMurimCultivationSaveGame* Save = UMurimCultivationSaveGame::ReadFromSlot(SlotName);
 	FMurimCultivationState State;
 	// GetModel moves the count up to now, so the restored state gains nothing from before the load.
 	if (!Save || !Save->Read(State) || !GetModel().RestoreState(State))

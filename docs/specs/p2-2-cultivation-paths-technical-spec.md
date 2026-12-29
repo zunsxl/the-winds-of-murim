@@ -24,7 +24,7 @@ A pure model in `MurimCore` holds the rules and the state of all three paths. `M
 | Model | `MurimCore/MurimCultivationModel` | Every rule in the product spec: training, trials, gates, injuries, reserves, attributes, and the check of a saved state |
 | Config ranges | `MurimCore/MurimConfigValidator` | `ValidateCultivationConfig` checks the ranges under [Data](#data) |
 | Subsystem | `MurimGame/Cultivation/MurimCultivationSubsystem` | Owns the player's model, counts world time for it, starts a session, saves and loads |
-| Save | `MurimGame/Cultivation/MurimCultivationSaveGame` | Plain values on disk. It judges nothing beyond the number of paths |
+| Save | `MurimGame/Cultivation/MurimCultivationSaveGame` | Plain values and a checksum on disk. It judges nothing beyond the checksum and the number of paths |
 | Commands | `MurimGame/Cultivation` | The [development commands](#development-commands) |
 | Loader | `MurimGame/Core/MurimConfigFileLoader` | `LoadCultivationConfig` reads the data file the way the other data files are read |
 | Session | `AMurimGameMode::StartNewSession` | One added call, after the world clock has been reset |
@@ -49,7 +49,7 @@ The count and the mark are part of the saved state, and the materials are alread
 
 `SaveToSlot` counts the time up to now and writes the state of the three paths. `LoadFromSlot` replaces the present state whole or not at all, continues in a lull and starts the count from the present, so the time between saving and loading does not count. The activity is not saved. Nothing saves or loads by itself.
 
-**Trust boundary.** The local save file and `Cultivation.json` are the only untrusted input. A missing save, one that was cut short, another kind of save and a wrong number of paths are refused before the model sees them. `RestoreState` then refuses everything in rule 21 of the product spec, leaves the present state alone and lowers amounts above the present config as in rule 22. The data file must pass the loader's 64 KiB limit, the schema check and every range. There is no networking. Log lines hold no local paths and no personal data.
+**Trust boundary.** The local save file and `Cultivation.json` are the only untrusted input. Each save ends in a CRC-32 of everything before it. A file that was cut short or damaged fails that check before the engine reads it, because the engine can crash on a save with a cut header. A missing save, another kind of save and a wrong number of paths are refused too, all before the model sees them. `RestoreState` then refuses everything in rule 21 of the product spec, leaves the present state alone and lowers amounts above the present config as in rule 22. The data file must pass the loader's 64 KiB limit, the schema check and every range. There is no networking. Log lines hold no local paths and no personal data.
 
 ## Data
 
@@ -170,5 +170,5 @@ None is assigned. `VERSION` stays at 0.3.0 and `Config/DefaultGame.ini` keeps `P
 - **Nothing loads by itself.** The title offers a new session and no Continue. Saving and loading are there for callers, and today only the development commands call them.
 - **Growth without powers.** `MurimCore` bans `pow` and other functions whose results depend on the processor. Growth over a quarter of a realm is the square root of the square root of the growth per realm, and the rest is multiplication.
 - **The demonstrated depth is the seam for the Dao system.** The model stores only the deepest demonstration on each path. Which Dao it was, whether it was relevant and the comparisons that breadth costs are for that later system to decide before it calls `RecordDemonstration`.
-- **Save files can be edited.** The checks keep an impossible state out of the game. They do not detect a possible one that nobody earned. The game is single-player, so nothing depends on it.
+- **Save files can be edited.** The checks keep an impossible state out of the game. The checksum finds damage, not intent, so a possible state that nobody earned can be forged. The game is single-player, so nothing depends on it.
 - **The numbers are trials.** A saved game stores progress and amounts, never prices or capacities. New numbers therefore apply to old saves without costing a rank.

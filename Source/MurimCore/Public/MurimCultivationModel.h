@@ -43,7 +43,9 @@ public:
 	EMurimDaoDepth GetDemonstratedDepth(EMurimCultivationPath Path) const;
 
 	FMurimBreakthroughPreview PreviewBreakthrough(EMurimCultivationPath Path) const;
-	/** Commits the prepared materials. Returns the number of the trial, or 0 with nothing changed if it cannot begin.
+	/**
+	 * Commits the prepared materials and returns the number of the trial. If it cannot begin, or this path has had
+	 * MaxTrials, it returns 0 and changes nothing.
 	 */
 	int32 BeginBreakthrough(EMurimCultivationPath Path);
 	/**

@@ -927,6 +927,83 @@ bool FMurimCultivationOnTimeT37Test::RunTest(const FString& Parameters)
 	return !HasAnyErrors();
 }
 
+// T-CORE-37: Rule 16. Minute by minute is the same as all at once. The last minute heals or fills, the one before does
+// not.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimCultivationMinutesT37Test, "MurimCore.Cultivation.T_CORE_37_OneMinuteParts",
+                                 MurimCultivationReserveTest::Flags)
+
+bool FMurimCultivationMinutesT37Test::RunTest(const FString& Parameters)
+{
+	using namespace MurimCultivationReserveTest;
+
+	constexpr double Minute = 1.0 / 60.0;
+	const auto PassMinutes = [](FMurimCultivationModel& Model, EMurimCultivationActivity Activity, int32 Minutes,
+	                            EMurimCultivationPath Treated)
+	{
+		for (int32 Part = 0; Part < Minutes; ++Part)
+		{
+			Pass(Model, Activity, 1.0 / 60.0, Treated);
+		}
+	};
+	for (const EMurimCultivationPath Path : AllPaths)
+	{
+		for (const int32 Peak : {0, 12})
+		{
+			FMurimCultivationModel Model = Triple(*this, Peak);
+			Fail(*this, Model, Path, EMurimTrialOutcome::Overstrain);
+			PassMinutes(Model, EMurimCultivationActivity::Rehabilitation, 2879, Path);
+			Expect(*this, Model.IsInjured(Path), TEXT("A minute short of 48 hours is injured"));
+			ExpectNear(*this, Model.GetInjuryHoursLeft(Path), Minute, TEXT("One minute left"));
+			PassMinutes(Model, EMurimCultivationActivity::Rehabilitation, 1, Path);
+			Expect(*this, !Model.IsInjured(Path), TEXT("2,880 minutes heal"));
+			ExpectExact(*this, Model.GetInjuryHoursLeft(Path), 0.0, TEXT("No crumb of the injury is left"));
+			Prepare(Model, Path);
+			Expect(*this, Model.BeginBreakthrough(Path) != 0, TEXT("The next trial is free to begin"));
+		}
+	}
+
+	struct FCase
+	{
+		EMurimCultivationPath Path;
+		EMurimCultivationActivity Activity;
+		int32 Minutes;
+	};
+	const FCase Cases[] = {{Body, EMurimCultivationActivity::Lull, 60},
+	                       {Body, EMurimCultivationActivity::Rest, 15},
+	                       {Essence, EMurimCultivationActivity::Circulation, 480},
+	                       {Soul, EMurimCultivationActivity::Seclusion, 5760}};
+	for (const FCase& Case : Cases)
+	{
+		for (const int32 Stages : {1, 8, 25})
+		{
+			for (const bool bFractured : {false, true})
+			{
+				if (bFractured && (Case.Path != Body || Stages != 8))
+				{
+					continue; // Only a body at a threshold can be fractured
+				}
+				FMurimCultivationModel Model = Triple(*this, Stages);
+				if (bFractured)
+				{
+					Fail(*this, Model, Body, EMurimTrialOutcome::Overstrain);
+				}
+				EmptyAll(*this, Model);
+				const FString Where = FString::Printf(TEXT("Path %d at stage %d, activity %d by the minute"),
+				                                      Idx(Case.Path), Stages, static_cast<int32>(Case.Activity));
+				const double Capacity = Model.GetReserveCapacity(Case.Path);
+				PassMinutes(Model, Case.Activity, Case.Minutes - 1, Body);
+				ExpectNear(*this, Model.GetReserve(Case.Path), Capacity * (Case.Minutes - 1) / Case.Minutes,
+				           Where + TEXT(", a minute short"));
+				Expect(*this, !Model.TrySpend(Case.Path, Capacity), Where + TEXT(", not yet full"));
+				PassMinutes(Model, Case.Activity, 1, Body);
+				ExpectExact(*this, Model.GetReserve(Case.Path), Capacity, Where + TEXT(", full"));
+				Expect(*this, Model.TrySpend(Case.Path, Capacity), Where + TEXT(", worth all it holds"));
+			}
+		}
+	}
+	return !HasAnyErrors();
+}
+
 // T-CORE-38: C13, AC-006, rule 18. Every stage raises its own attributes along its own curve and nobody else's.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimCultivationAttributesT38Test,
                                  "MurimCore.Cultivation.T_CORE_38_AttributesByStage",

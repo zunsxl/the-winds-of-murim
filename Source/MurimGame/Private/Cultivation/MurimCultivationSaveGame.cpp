@@ -1,4 +1,12 @@
 #include "Cultivation/MurimCultivationSaveGame.h"
+#include "Kismet/GameplayStatics.h"
+#include "Misc/Crc.h"
+
+namespace
+{
+constexpr int32 CultivationSaveUser = 0;
+constexpr int32 ChecksumSize = sizeof(uint32);
+} // namespace
 
 void UMurimCultivationSaveGame::Write(const FMurimCultivationState& State)
 {
@@ -39,4 +47,29 @@ bool UMurimCultivationSaveGame::Read(FMurimCultivationState& OutState) const
 		Path.bTrialActive = Saved.bTrialActive;
 	}
 	return true;
+}
+
+bool UMurimCultivationSaveGame::WriteToSlot(const FString& SlotName)
+{
+	TArray<uint8> Bytes;
+	UGameplayStatics::SaveGameToMemory(this, Bytes);
+	const uint32 Checksum = FCrc::MemCrc32(Bytes.GetData(), Bytes.Num());
+	Bytes.Append(reinterpret_cast<const uint8*>(&Checksum), ChecksumSize);
+	return UGameplayStatics::SaveDataToSlot(Bytes, SlotName, CultivationSaveUser);
+}
+
+const UMurimCultivationSaveGame* UMurimCultivationSaveGame::ReadFromSlot(const FString& SlotName)
+{
+	TArray<uint8> Bytes;
+	uint32 Checksum = 0;
+	if (!UGameplayStatics::LoadDataFromSlot(Bytes, SlotName, CultivationSaveUser) || Bytes.Num() < ChecksumSize)
+	{
+		return nullptr;
+	}
+	const int32 SaveSize = Bytes.Num() - ChecksumSize;
+	FMemory::Memcpy(&Checksum, Bytes.GetData() + SaveSize, ChecksumSize);
+	Bytes.SetNum(SaveSize);
+	return Checksum == FCrc::MemCrc32(Bytes.GetData(), SaveSize)
+	           ? Cast<UMurimCultivationSaveGame>(UGameplayStatics::LoadGameFromMemory(Bytes))
+	           : nullptr;
 }

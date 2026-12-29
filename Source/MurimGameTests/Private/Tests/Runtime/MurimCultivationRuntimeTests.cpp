@@ -10,6 +10,7 @@
 #include "HAL/IConsoleManager.h"
 #include "Kismet/GameplayStatics.h"
 #include "Misc/AutomationTest.h"
+#include "Misc/Crc.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Guid.h"
 #include "Misc/Paths.h"
@@ -376,11 +377,20 @@ struct FCultSlot
 			UGameplayStatics::DeleteGameInSlot(Name, 0);
 		}
 	}
+	/** A sealed file, as the game writes it. */
 	bool Put(const FMurimCultivationState& State) const
 	{
 		UMurimCultivationSaveGame* Save = NewObject<UMurimCultivationSaveGame>();
 		Save->Write(State);
-		return UGameplayStatics::SaveGameToSlot(Save, Name, 0);
+		return Save->WriteToSlot(Name);
+	}
+	/** Any bytes at all, none included, which the engine's own function would not write. */
+	bool PutBytes(const TArray<uint8>& Data) const
+	{
+		return Data.IsEmpty()
+		           ? FFileHelper::SaveArrayToFile(
+		                 Data, *FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("SaveGames"), Name + TEXT(".sav")))
+		           : UGameplayStatics::SaveDataToSlot(Data, Name, 0);
 	}
 };
 
@@ -489,15 +499,124 @@ int32 CultFindText(const TArray<uint8>& Data, const ANSICHAR* Text, int32 From)
 	return INDEX_NONE;
 }
 
+/** Appends the CRC-32 of everything before it, as the technical spec describes the end of a save. */
+void CultSeal(TArray<uint8>& Data)
+{
+	const uint32 Sum = FCrc::MemCrc32(Data.GetData(), Data.Num());
+	Data.Append(reinterpret_cast<const uint8*>(&Sum), static_cast<int32>(sizeof(Sum)));
+}
+
 // ------------------------------------------------------------------------------------------------------------ Commands
 
 FString CultRun(FAutomationTestBase& Test, const FCultRig& Rig, const FString& Rest)
 {
 	FStringOutputDevice Printed;
+	Printed.SetAutoEmitLineTerminator(true);
 	const FString Line = TEXT("Murim.Cultivation.") + Rest;
 	Test.TestTrue(Line + TEXT(" is a command"),
 	              IConsoleManager::Get().ProcessUserConsoleInput(*Line, Printed, Rig.Scope.World));
 	return FString(*Printed);
+}
+
+// The specs fix what the commands print and not the wording. These helpers look for a value beside any fair label.
+
+using FCultWords = TArray<const TCHAR*>;
+
+/** Where the first of these words stands, in any letter case, or INDEX_NONE. */
+int32 CultFindWord(const FString& Text, const FCultWords& Words)
+{
+	int32 First = INDEX_NONE;
+	for (const TCHAR* Word : Words)
+	{
+		const int32 At = Text.Find(Word, ESearchCase::IgnoreCase);
+		if (At != INDEX_NONE && (First == INDEX_NONE || At < First))
+		{
+			First = At;
+		}
+	}
+	return First;
+}
+
+bool CultSays(const FString& Text, const FCultWords& Words)
+{
+	return CultFindWord(Text, Words) != INDEX_NONE;
+}
+
+/** Where this number stands with one of the words close to it, or INDEX_NONE. Reads 5381.7 and 5,382 as one number. */
+int32 CultFindNumber(const FString& Text, double Value, const FCultWords& Words, double Tolerance = 0.01)
+{
+	constexpr int32 Reach = 40;
+	for (int32 At = 0; At < Text.Len(); ++At)
+	{
+		if (!FChar::IsDigit(Text[At]))
+		{
+			continue;
+		}
+		FString Digits;
+		int32 End = At;
+		for (; End < Text.Len(); ++End)
+		{
+			const bool bDigitNext = End + 1 < Text.Len() && FChar::IsDigit(Text[End + 1]);
+			const bool bGroupNext =
+			    bDigitNext && End + 3 < Text.Len() && FChar::IsDigit(Text[End + 2]) && FChar::IsDigit(Text[End + 3]);
+			if (FChar::IsDigit(Text[End]) || (Text[End] == TEXT('.') && bDigitNext))
+			{
+				Digits.AppendChar(Text[End]);
+			}
+			else if (Text[End] != TEXT(',') || !bGroupNext)
+			{
+				break;
+			}
+		}
+		const int32 From = FMath::Max(0, At - Reach);
+		if (FMath::Abs(FCString::Atod(*Digits) - Value) <= Tolerance &&
+		    CultSays(Text.Mid(From, End + Reach - From), Words))
+		{
+			return At;
+		}
+		At = End;
+	}
+	return INDEX_NONE;
+}
+
+/** The lines of one path: from the first that begins with its name to the first that begins with another. */
+FString CultSection(const FString& Text, ECultPath Path)
+{
+	TArray<FString> Lines;
+	Text.ParseIntoArrayLines(Lines);
+	int32 Starts[3];
+	for (const ECultPath Each : CultPaths)
+	{
+		const TCHAR* Name = MurimCultivation::GetPathName(Each);
+		Starts[static_cast<int32>(Each)] =
+		    Lines.IndexOfByPredicate([Name](const FString& Line) { return Line.TrimStart().StartsWith(Name); });
+	}
+	const int32 Start = Starts[static_cast<int32>(Path)];
+	if (Start == INDEX_NONE)
+	{
+		return FString();
+	}
+	int32 End = Lines.Num();
+	for (const int32 Other : Starts)
+	{
+		if (Other > Start)
+		{
+			End = FMath::Min(End, Other);
+		}
+	}
+	FString Section;
+	for (int32 Index = Start; Index < End; ++Index)
+	{
+		Section += Lines[Index] + TEXT("\n");
+	}
+	return Section;
+}
+
+/** True if two values stand in the order of their labels, so neither has the other's. */
+bool CultInOrder(int32 FirstLabel, int32 SecondLabel, int32 FirstValue, int32 SecondValue)
+{
+	return FirstLabel != INDEX_NONE && SecondLabel != INDEX_NONE && FirstValue != INDEX_NONE &&
+	       SecondValue != INDEX_NONE && (FirstLabel < SecondLabel) == (FirstValue < SecondValue);
 }
 } // namespace MurimCultivationRuntimeTest
 
@@ -1155,37 +1274,67 @@ bool FMurimCultivationBadSaveT59Test::RunTest(const FString& Parameters)
 	CultExpectRefusedLoad(*this, Rig, FString(), TEXT("An empty name"));
 	TestFalse(TEXT("Nothing is saved under an empty name"), Rig.Paths->SaveToSlot(FString()));
 
-	TestTrue(TEXT("A save of another kind is written"),
-	         UGameplayStatics::SaveGameToSlot(NewObject<UEnhancedInputUserSettings>(), Slot.Name, 0));
-	CultExpectRefusedLoad(*this, Rig, Slot.Name, TEXT("A save of another kind"));
-
-	for (const int32 Schema : {0, 2, -1})
+	// Sealed files with a wrong number in them. The same writer with the right numbers loads.
+	auto PutChanged = [this, &Slot](int32 Schema, int32 Count)
 	{
 		UMurimCultivationSaveGame* Save = NewObject<UMurimCultivationSaveGame>();
 		Save->Write(CultPossibleState());
 		Save->SchemaVersion = Schema;
-		TestTrue(TEXT("The save is written"), UGameplayStatics::SaveGameToSlot(Save, Slot.Name, 0));
+		Save->Paths.SetNum(Count);
+		TestTrue(TEXT("The save is written"), Save->WriteToSlot(Slot.Name));
+	};
+	auto Loads = [this, &Rig, &Slot](const TCHAR* What)
+	{
+		TestTrue(What, Rig.Paths->LoadFromSlot(Slot.Name));
+		CultSame(*this, What, Rig.Model().GetState(), CultPossibleState());
+		return CultSetPresent(*this, Rig);
+	};
+	PutChanged(1, 3);
+	if (!Loads(TEXT("Control: schema 1 with three paths loads")))
+	{
+		return false;
+	}
+	for (const int32 Schema : {0, 2, -1})
+	{
+		PutChanged(Schema, 3);
 		CultExpectRefusedLoad(*this, Rig, Slot.Name, FString::Printf(TEXT("Schema %d"), Schema));
 	}
 	for (const int32 Count : {0, 1, 2, 4})
 	{
-		UMurimCultivationSaveGame* Save = NewObject<UMurimCultivationSaveGame>();
-		Save->Write(CultPossibleState());
-		Save->Paths.SetNum(Count);
-		TestTrue(TEXT("The save is written"), UGameplayStatics::SaveGameToSlot(Save, Slot.Name, 0));
+		PutChanged(1, Count);
 		CultExpectRefusedLoad(*this, Rig, Slot.Name, FString::Printf(TEXT("A save with %d paths"), Count));
 	}
 
-	// One letter of the class name is damaged, so nobody can tell what the file is.
-	TArray<uint8> Data;
-	TestTrue(TEXT("A good save is written"), Slot.Put(CultPossibleState()));
-	TestTrue(TEXT("and read as bytes"), UGameplayStatics::LoadDataFromSlot(Data, Slot.Name, 0));
-	const int32 ClassName = CultFindText(Data, "MurimCultivationSaveGame", 0);
+	// Files sealed here. A good one of our class loads, so the seal is right and only the content is judged.
+	UMurimCultivationSaveGame* Good = NewObject<UMurimCultivationSaveGame>();
+	Good->Write(CultPossibleState());
+	TArray<uint8> Plain;
+	TestTrue(TEXT("A good save becomes bytes"), UGameplayStatics::SaveGameToMemory(Good, Plain));
+	TArray<uint8> Data = Plain;
+	CultSeal(Data);
+	TestTrue(TEXT("The sealed save is written"), Slot.PutBytes(Data));
+	if (!Loads(TEXT("Control: a good save sealed here loads")))
+	{
+		return false;
+	}
+	TestTrue(TEXT("The unsealed save is written"), UGameplayStatics::SaveGameToSlot(Good, Slot.Name, 0));
+	CultExpectRefusedLoad(*this, Rig, Slot.Name, TEXT("A good save without its seal"));
+
+	Data.Reset();
+	TestTrue(TEXT("A save of another kind becomes bytes"),
+	         UGameplayStatics::SaveGameToMemory(NewObject<UEnhancedInputUserSettings>(), Data));
+	CultSeal(Data);
+	TestTrue(TEXT("It is written"), Slot.PutBytes(Data));
+	CultExpectRefusedLoad(*this, Rig, Slot.Name, TEXT("A sealed save of another kind"));
+
+	const int32 ClassName = CultFindText(Plain, "MurimCultivationSaveGame", 0);
 	if (TestTrue(TEXT("The file names its class"), ClassName != INDEX_NONE))
 	{
+		Data = Plain;
 		Data[ClassName] = 'X';
-		TestTrue(TEXT("The damaged save is written"), UGameplayStatics::SaveDataToSlot(Data, Slot.Name, 0));
-		CultExpectRefusedLoad(*this, Rig, Slot.Name, TEXT("A save with a damaged name"));
+		CultSeal(Data);
+		TestTrue(TEXT("It is written"), Slot.PutBytes(Data));
+		CultExpectRefusedLoad(*this, Rig, Slot.Name, TEXT("A sealed save of an unknown kind"));
 	}
 
 	// Set up again, so that a save wrongly taken above does not fail here a second time.
@@ -1201,8 +1350,9 @@ bool FMurimCultivationBadSaveT59Test::RunTest(const FString& Parameters)
 	return !HasAnyErrors();
 }
 
-// T-ENG-59, EC-7: a file that breaks off before its third path never passes for two paths and an untrained third.
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimCultivationCutSaveT59Test, "Murim.Runtime.Cultivation.T_ENG_59_CutOffSave",
+// T-ENG-59, EC-7: a good save cut at any length or with any byte changed is refused and changes nothing.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimCultivationCutSaveT59Test,
+                                 "Murim.Runtime.Cultivation.T_ENG_59_CutAndFlippedSaves",
                                  MurimCultivationRuntimeTest::CultFlags)
 bool FMurimCultivationCutSaveT59Test::RunTest(const FString& Parameters)
 {
@@ -1214,21 +1364,79 @@ bool FMurimCultivationCutSaveT59Test::RunTest(const FString& Parameters)
 	{
 		return false;
 	}
-	TArray<uint8> Data;
+	TArray<uint8> Whole;
 	TestTrue(TEXT("A good save is written"), Slot.Put(CultPossibleState()));
-	TestTrue(TEXT("and read as bytes"), UGameplayStatics::LoadDataFromSlot(Data, Slot.Name, 0));
-	int32 At = INDEX_NONE;
-	for (int32 Path = 0; Path < 3; ++Path)
+	if (!TestTrue(TEXT("and read as bytes"),
+	              UGameplayStatics::LoadDataFromSlot(Whole, Slot.Name, 0) && Whole.Num() > 200))
 	{
-		At = CultFindText(Data, "StagesEntered", At + 1);
-		if (!TestTrue(TEXT("The file holds three paths"), At != INDEX_NONE))
-		{
-			return false;
-		}
+		return false;
 	}
-	Data.SetNum(At - static_cast<int32>(sizeof(int32))); // the length in front of the name goes as well
-	TestTrue(TEXT("The cut save is written"), UGameplayStatics::SaveDataToSlot(Data, Slot.Name, 0));
-	CultExpectRefusedLoad(*this, Rig, Slot.Name, TEXT("A save that breaks off"));
+	const FMurimCultivationState Present = Rig.Model().GetState();
+	TArray<FString> Faults;
+	auto Refuses = [this, &Slot, &Rig, &Present, &Faults](const TArray<uint8>& Data, const TCHAR* What, int32 At)
+	{
+		const bool bWritten = Slot.PutBytes(Data);
+		const bool bLoaded = Rig.Paths->LoadFromSlot(Slot.Name);
+		const bool bKept = CultDifference(Rig.Model().GetState(), Present).IsEmpty() &&
+		                   Rig.Paths->GetActivity() == ECultDoing::Rehabilitation;
+		if (!bWritten || bLoaded || !bKept)
+		{
+			Faults.Add(FString::Printf(TEXT("%s %d (%s)"), What, At,
+			                           !bWritten ? TEXT("not written")
+			                                     : (bLoaded ? TEXT("loaded") : TEXT("progress changed"))));
+			CultSetPresent(*this, Rig);
+		}
+	};
+	for (int32 Length = 0; Length < Whole.Num(); ++Length)
+	{
+		Refuses(TArray<uint8>(Whole.GetData(), Length), TEXT("cut to"), Length);
+	}
+	// Every byte of the header and of the seal, and every seventh between them.
+	for (int32 At = 0; At < Whole.Num(); At += (At < 200 || At >= Whole.Num() - 11) ? 1 : 7)
+	{
+		TArray<uint8> Data = Whole;
+		Data[At] ^= static_cast<uint8>(1 << (At % 8));
+		Refuses(Data, TEXT("changed at"), At);
+	}
+	const int32 FaultCount = Faults.Num();
+	Faults.SetNum(FMath::Min(FaultCount, 10));
+	TestTrue(FString::Printf(TEXT("Every damaged save is refused. %d of %d bytes: %s"), FaultCount, Whole.Num(),
+	                         *FString::Join(Faults, TEXT(", "))),
+	         FaultCount == 0);
+
+	TestTrue(TEXT("The whole file is written the same way"), Slot.PutBytes(Whole));
+	TestTrue(TEXT("Control: and loads"), Rig.Paths->LoadFromSlot(Slot.Name));
+	CultSame(*this, TEXT("as it was"), Rig.Model().GetState(), CultPossibleState());
+	return !HasAnyErrors();
+}
+
+// T-ENG-59, AC-008: amounts without a short binary or decimal form come back to the last bit, also the second time.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimCultivationExactT59Test, "Murim.Runtime.Cultivation.T_ENG_59_ExactAmounts",
+                                 MurimCultivationRuntimeTest::CultFlags)
+bool FMurimCultivationExactT59Test::RunTest(const FString& Parameters)
+{
+	using namespace MurimCultivationRuntimeTest;
+	const FCultSlot Slot;
+	FCultRig Rig;
+	if (!Rig.IsReady(*this))
+	{
+		return false;
+	}
+	FMurimCultivationState State = CultPossibleState();
+	State.Paths[0].Materials = 0;
+	State.Paths[0].TrialsBegun = 2;
+	State.Paths[0].Reserve = 100.0 / 7.0;
+	State.Paths[0].InjuryHoursLeft = 48.0 / 7.0;
+	State.Paths[1].Reserve = 1000.0 / 3.0;
+	State.Paths[2].Reserve = 100.0 / 3.0;
+	TestTrue(TEXT("The state is written"), Slot.Put(State));
+	TestTrue(TEXT("and loaded"), Rig.Paths->LoadFromSlot(Slot.Name));
+	CultSame(*this, TEXT("Exactly the same amounts"), Rig.Model().GetState(), State);
+	TestTrue(TEXT("The subsystem saves it"), Rig.Paths->SaveToSlot(Slot.Name));
+	Rig.Paths->StartNewSession();
+	TestTrue(TEXT("and loads it"), Rig.Paths->LoadFromSlot(Slot.Name));
+	CultSame(*this, TEXT("Exactly the same again"), Rig.Model().GetState(), State);
+	TestTrue(TEXT("A third of a hundred is that very number"), Rig.Reserve(ECultPath::Soul) == 100.0 / 3.0);
 	return !HasAnyErrors();
 }
 
@@ -1350,6 +1558,16 @@ bool FMurimCultivationSaveObjectT59Test::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Essence is second"), Save->Paths[1].StagesEntered, 14);
 	TestTrue(TEXT("Soul is third"), Save->Paths[2].bTrialActive);
 	FMurimCultivationState Read;
+	const FCultSlot Slot;
+	TestNull(TEXT("A missing slot gives nothing"), UMurimCultivationSaveGame::ReadFromSlot(Slot.Name));
+	TestTrue(TEXT("It is written"), Save->WriteToSlot(Slot.Name));
+	const UMurimCultivationSaveGame* Back = UMurimCultivationSaveGame::ReadFromSlot(Slot.Name);
+	if (TestNotNull(TEXT("and comes back"), Back))
+	{
+		TestTrue(TEXT("with three paths"), Back->SchemaVersion == 1 && Back->Read(Read));
+		CultSame(*this, TEXT("that are the same"), Read, CultPossibleState());
+	}
+	Read = FMurimCultivationState{};
 	TestTrue(TEXT("It reads back"), Save->Read(Read));
 	CultSame(*this, TEXT("as it was"), Read, CultPossibleState());
 	Save->Paths.SetNum(2);
@@ -1470,6 +1688,167 @@ bool FMurimCultivationCommandsT60Test::RunTest(const FString& Parameters)
 	return !HasAnyErrors();
 }
 
+// T-ENG-60: Show prints the values of every path beside their own labels.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimCultivationShowT60Test, "Murim.Runtime.Cultivation.T_ENG_60_WhatShowPrints",
+                                 MurimCultivationRuntimeTest::CultFlags)
+bool FMurimCultivationShowT60Test::RunTest(const FString& Parameters)
+{
+	using namespace MurimCultivationRuntimeTest;
+	FCultRig Rig;
+	if (!Rig.IsReady(*this))
+	{
+		return false;
+	}
+	// Body: Peak 5 with 37 hours of injury and 29 of 50 left.
+	bool bReady = CultClimb(Rig.Model(), ECultPath::Body, 20) && CultOverstrain(Rig.Model(), ECultPath::Body);
+	Rig.Paths->SetActivity(ECultDoing::Rehabilitation, ECultPath::Body);
+	Rig.PassHours(11);
+	bReady &= Rig.Model().TrySpend(ECultPath::Body, 21.0);
+	// Essence: Peak 6 with 53 of about 5,382. It lacks 8 sessions, 3 measures and Embodiment, and shows Understanding.
+	bReady &= CultClimb(Rig.Model(), ECultPath::Essence, 24) && Rig.Model().TrySpend(ECultPath::Essence, 47.0);
+	Rig.Model().Train(ECultPath::Essence, {2, 3});
+	// Soul: Peak 2 in its fifth trial, after two that failed, with 41 of 100.
+	bReady &= CultClimb(Rig.Model(), ECultPath::Soul, 8) && Rig.Model().TrySpend(ECultPath::Soul, 59.0);
+	for (int32 Failure = 0; Failure < 2; ++Failure)
+	{
+		Rig.Model().Train(ECultPath::Soul, {10, 6});
+		const int32 Trial = Rig.Model().BeginBreakthrough(ECultPath::Soul);
+		bReady &= Rig.Model().ResolveBreakthrough(ECultPath::Soul, Trial, EMurimTrialOutcome::Failure);
+	}
+	Rig.Model().Train(ECultPath::Soul, {10, 6});
+	const int32 SoulTrial = Rig.Model().BeginBreakthrough(ECultPath::Soul);
+	if (!TestTrue(TEXT("Three paths with different values"), bReady && SoulTrial == 5))
+	{
+		return false;
+	}
+
+	const FString Printed = CultRun(*this, Rig, TEXT("Show"));
+	auto Expect = [this, &Printed](const TCHAR* What, bool bFound)
+	{ TestTrue(bFound ? FString(What) : FString::Printf(TEXT("%s, in:\n%s"), What, *Printed), bFound); };
+	const FString Body = CultSection(Printed, ECultPath::Body);
+	const FString Essence = CultSection(Printed, ECultPath::Essence);
+	const FString Soul = CultSection(Printed, ECultPath::Soul);
+	Expect(TEXT("Every path has a line of its own"), !Body.IsEmpty() && !Essence.IsEmpty() && !Soul.IsEmpty());
+	Expect(TEXT("Realm names and stages"),
+	       CultSays(Body, {TEXT("Blood Refinement")}) && CultSays(Essence, {TEXT("Void Refinement")}) &&
+	           CultSays(Soul, {TEXT("Spiritual Perception")}) && CultSays(Body, {TEXT("Peak")}) &&
+	           CultSays(Essence, {TEXT("Peak")}) && CultSays(Soul, {TEXT("Peak")}));
+	Expect(TEXT("Body is in realm 5"), CultFindNumber(Body, 5, {TEXT("realm"), TEXT("Body")}) != INDEX_NONE);
+	Expect(TEXT("Essence is in realm 6"), CultFindNumber(Essence, 6, {TEXT("realm"), TEXT("Essence")}) != INDEX_NONE);
+	Expect(TEXT("Soul is in realm 2"), CultFindNumber(Soul, 2, {TEXT("realm"), TEXT("Soul")}) != INDEX_NONE);
+
+	const FCultWords Sessions = {TEXT("session")};
+	const FCultWords Materials = {TEXT("material"), TEXT("measure")};
+	Expect(TEXT("Essence lacks 8 sessions and 3 measures"),
+	       CultInOrder(CultFindWord(Essence, Sessions), CultFindWord(Essence, Materials),
+	                   CultFindNumber(Essence, 8, Sessions), CultFindNumber(Essence, 3, Materials)));
+	FCultWords Needed = {TEXT("need"), TEXT("requir"), TEXT("ask")};
+	if (!CultSays(Essence, Needed))
+	{
+		Needed = {TEXT("gate")};
+	}
+	Expect(TEXT("Embodiment is needed and Understanding shown"),
+	       CultInOrder(CultFindWord(Essence, Needed),
+	                   CultFindWord(Essence, {TEXT("shown"), TEXT("demonstrat"), TEXT("proved"), TEXT("proven")}),
+	                   CultFindWord(Essence, {TEXT("Embodiment")}), CultFindWord(Essence, {TEXT("Understanding")})));
+
+	const FCultWords Reserve = {TEXT("reserve"), TEXT("blood"), TEXT("essence"), TEXT("capacity")};
+	auto Holds = [&Reserve](const FString& Section, double Left, double Full)
+	{
+		const int32 LeftAt = CultFindNumber(Section, Left, Reserve);
+		const int32 FullAt = CultFindNumber(Section, Full, Reserve, Full > 1000.0 ? 1.0 : 0.01);
+		return LeftAt != INDEX_NONE && FullAt != INDEX_NONE && LeftAt < FullAt;
+	};
+	Expect(TEXT("Body holds 29 of 50"), Holds(Body, 29.0, 50.0));
+	Expect(TEXT("Essence holds 53 of 5,382"), Holds(Essence, 53.0, 5381.737));
+	Expect(TEXT("Soul holds 41 of 100"), Holds(Soul, 41.0, 100.0));
+
+	const FCultWords Injury = {TEXT("injur"), TEXT("rehabilit"), TEXT("treat"), TEXT("heal")};
+	Expect(TEXT("Body needs 37 hours of treatment"), CultFindNumber(Body, 37, Injury) != INDEX_NONE);
+	Expect(TEXT("Soul is in trial 5"), CultFindNumber(Soul, 5, {TEXT("trial")}) != INDEX_NONE);
+	return !HasAnyErrors();
+}
+
+// T-ENG-60: Begin names every thing that is missing, and Resolve tells whether a trial ended.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimCultivationReasonsT60Test,
+                                 "Murim.Runtime.Cultivation.T_ENG_60_WhatBeginAndResolvePrint",
+                                 MurimCultivationRuntimeTest::CultFlags)
+bool FMurimCultivationReasonsT60Test::RunTest(const FString& Parameters)
+{
+	using namespace MurimCultivationRuntimeTest;
+	FCultRig Rig;
+	if (!Rig.IsReady(*this))
+	{
+		return false;
+	}
+	const FCultWords Sessions = {TEXT("session")};
+	const FCultWords Materials = {TEXT("material"), TEXT("measure")};
+	const FCultWords Injured = {TEXT("injur"), TEXT("rehabilit"), TEXT("treat"), TEXT("heal")};
+	const FCultWords UnderWay = {TEXT("under way"), TEXT("underway"), TEXT("already"),
+	                             TEXT("active"),    TEXT("running"),  TEXT("in progress")};
+	TArray<FString> Refusals;
+	auto Begin = [this, &Rig, &Refusals](const TCHAR* Rest)
+	{
+		const FMurimCultivationState Before = Rig.Model().GetState();
+		const FString Printed = CultRun(*this, Rig, Rest);
+		CultSame(*this, FString(Rest) + TEXT(" is refused and costs nothing"), Rig.Model().GetState(), Before);
+		Refusals.Add(Printed);
+		return Printed;
+	};
+
+	bool bReady = CultClimb(Rig.Model(), ECultPath::Body, 1);
+	FString Printed = Begin(TEXT("Begin body"));
+	TestTrue(TEXT("Not at a threshold: ") + Printed, CultSays(Printed, {TEXT("threshold"), TEXT("peak")}));
+
+	bReady &= CultClimb(Rig.Model(), ECultPath::Body, 12);
+	Rig.Model().Train(ECultPath::Body, {2, 3});
+	Printed = Begin(TEXT("Begin body"));
+	TestTrue(TEXT("Missing training and demonstration, both named: ") + Printed,
+	         CultFindNumber(Printed, 8, Sessions) != INDEX_NONE &&
+	             CultFindNumber(Printed, 3, Materials) != INDEX_NONE && CultSays(Printed, {TEXT("Understanding")}));
+	TestFalse(TEXT("No injury is claimed: ") + Printed, CultSays(Printed, Injured));
+
+	Rig.Model().Train(ECultPath::Body, {10, 6});
+	Printed = Begin(TEXT("Begin body"));
+	TestTrue(TEXT("Only the demonstration is missing: ") + Printed, CultSays(Printed, {TEXT("Understanding")}));
+	TestFalse(TEXT("and no injury: ") + Printed, CultSays(Printed, Injured));
+
+	Rig.Model().Train(ECultPath::Soul, {10, 0});
+	Printed = Begin(TEXT("Begin soul"));
+	TestTrue(TEXT("Only materials are missing: ") + Printed, CultFindNumber(Printed, 6, Materials) != INDEX_NONE);
+	TestFalse(TEXT("and no demonstration: ") + Printed, CultSays(Printed, {TEXT("Understanding")}));
+
+	const FString NoTrial = CultRun(*this, Rig, TEXT("Resolve soul success"));
+	TestTrue(TEXT("Resolve says that no trial ended: ") + NoTrial,
+	         CultSays(NoTrial, {TEXT("no "), TEXT("not"), TEXT("none"), TEXT("n't")}));
+
+	bReady &= CultOverstrain(Rig.Model(), ECultPath::Soul);
+	Printed = Begin(TEXT("Begin soul"));
+	TestTrue(TEXT("The injury is named, and the materials as well: ") + Printed,
+	         CultSays(Printed, Injured) && CultFindNumber(Printed, 6, Materials) != INDEX_NONE);
+
+	Rig.Model().Train(ECultPath::Essence, {10, 6});
+	const int32 First = Rig.Model().BeginBreakthrough(ECultPath::Essence);
+	Printed = Begin(TEXT("Begin essence"));
+	TestTrue(TEXT("The trial under way is named: ") + Printed,
+	         CultSays(Printed, UnderWay) && CultSays(Printed, {TEXT("trial")}));
+	TestTrue(TEXT("Every state was reached"), bReady && First != 0);
+	for (int32 A = 0; A < Refusals.Num(); ++A)
+	{
+		for (int32 B = A + 1; B < Refusals.Num(); ++B)
+		{
+			TestTrue(TEXT("Each reason reads differently: ") + Refusals[A], Refusals[A] != Refusals[B]);
+		}
+	}
+
+	const FString Ended = CultRun(*this, Rig, TEXT("Resolve essence success"));
+	TestEqual(TEXT("The trial has ended"), Rig.Model().GetRank(ECultPath::Essence).StagesEntered, 1);
+	const FString Again = CultRun(*this, Rig, TEXT("Resolve essence success"));
+	TestFalse(TEXT("An ended trial is reported"), Ended.IsEmpty());
+	TestTrue(TEXT("and not when there was none: ") + Ended + Again, !Again.IsEmpty() && Ended != Again);
+	return !HasAnyErrors();
+}
+
 // T-ENG-60: Save and Load use the slot "Cultivation". What the developer keeps there survives this test.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimCultivationSaveCommandsT60Test,
                                  "Murim.Runtime.Cultivation.T_ENG_60_SaveAndLoadCommands",
@@ -1534,7 +1913,9 @@ bool FMurimCultivationBadCommandsT60Test::RunTest(const FString& Parameters)
 	const FMurimCultivationState Before = Rig.Model().GetState();
 	auto Refuses = [this, &Rig, &Before](const TCHAR* Rest)
 	{
-		TestFalse(FString(Rest) + TEXT(" prints something"), CultRun(*this, Rig, Rest).IsEmpty());
+		const FString Printed = CultRun(*this, Rig, Rest);
+		TestTrue(FString(Rest) + TEXT(" prints the usage: ") + Printed,
+		         CultSays(Printed, {TEXT("usage"), TEXT("Murim.Cultivation.")}));
 		CultSame(*this, FString(Rest) + TEXT(" changes nothing"), Rig.Model().GetState(), Before);
 		TestTrue(FString(Rest) + TEXT(" leaves the activity"), Rig.Paths->GetActivity() == ECultDoing::Seclusion);
 	};
@@ -1576,6 +1957,21 @@ bool FMurimCultivationBadCommandsT60Test::RunTest(const FString& Parameters)
 	         TEXT("Activity rehabilitation mind"),
 	         TEXT("Activity rehabilitation body soul"),
 	         TEXT("Save now"),
+	         TEXT("Train bo 1 1"), // names are whole words
+	         TEXT("Train so 1 1"),
+	         TEXT("Train souls 1 1"),
+	         TEXT("Prove so domain"),
+	         TEXT("Prove soul dom"),
+	         TEXT("Prove soul domains"),
+	         TEXT("Begin b"),
+	         TEXT("Begin bo"),
+	         TEXT("Resolve ess success"),
+	         TEXT("Resolve essence s"),
+	         TEXT("Resolve essence over"),
+	         TEXT("Activity r"),
+	         TEXT("Activity circ"),
+	         TEXT("Activity rehab soul"),
+	         TEXT("Activity rehabilitation so"),
 	     })
 	{
 		Refuses(Rest);
@@ -1591,9 +1987,10 @@ bool FMurimCultivationBadCommandsT60Test::RunTest(const FString& Parameters)
 
 	UMurimCultivationSaveGame* Save = NewObject<UMurimCultivationSaveGame>();
 	Save->Write(CultPossibleState());
-	TestTrue(TEXT("A good save lies in the slot"),
-	         UGameplayStatics::SaveGameToSlot(Save, FCultDevelopmentSlot::Name, 0));
+	TestTrue(TEXT("A good save lies in the slot"), Save->WriteToSlot(FCultDevelopmentSlot::Name));
 	Refuses(TEXT("Load now"));
+	CultRun(*this, Rig, TEXT("Load"));
+	CultSame(*this, TEXT("Control: Load alone takes it"), Rig.Model().GetState(), CultPossibleState());
 	return !HasAnyErrors();
 }
 
