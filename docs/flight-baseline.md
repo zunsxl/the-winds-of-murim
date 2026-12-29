@@ -130,6 +130,8 @@ The dive figures come from a small simulation with this slowing force, in m/s²:
 | Landing | Below 6 m/s, step off within 1.5 m of the ground. Above that, the hero leaps off into a glide |
 | Being struck | The blade is lost and the hero drops into a glide. Never a death by falling |
 
+*Proposed cultivation integration:* the proposed [cultivation baseline](cultivation-baseline.md#movement-and-presentation) (awaiting owner approval) suggests trialling wind riding at realm 4 and sword flight at realm 7 on any path, using a blade-stored flight charge so Body and Soul cultivators share the same climb and fast-flight loop as Essence practitioners.
+
 | Trip | On foot, sprinting | Cruising |
 |---|---|---|
 | Across Shuangjin, 500 m | 1 min 25 s | 28 s |
@@ -228,7 +230,7 @@ Mark wind riding, sword flight, the Courts crossing and being struck as **DEFERR
 1. **Adopt the three stages?** Light step at v0.5.0, wind riding and sword flight at P2-2. Everything else here follows from this.
 2. **Put the glide back into v0.5.0?** [DEC-091](decisions.md#open-world-pivot-decisions-v020) and the [v0.2.0 spec](specs/v0.2.0.md#out-of-scope) listed it. The current roadmap line does not. Recommended: yes.
 3. **Two air steps from the start?** With one step, 19 roofs connect instead of 165. The genre treats steps on empty air as a high skill. Recommended: teach the first step early in v0.5.0 and the second by its end.
-4. **Which realm opens the blade?** Realm names and counts are still open. Recommended: the same realm that can lift off from Rime Peak.
+4. **Which realm opens the blade?** Realm names and counts are still open (the proposed [cultivation baseline](cultivation-baseline.md#movement-and-presentation) suggests trialling realm 4 for wind riding and realm 7 for sword flight on any path with a blade-stored flight charge, awaiting owner approval). Recommended: the same realm that can lift off from Rime Peak.
 5. **May the hero fly the blade over cities?** Recommended: yes, with constables and sects reacting from v0.7.0 on, and no invisible barrier.
 6. **Is 18 m/s right for a continent 8–12 km across?** That size comes from [DEC-087](decisions.md#open-world-pivot-decisions-v020). Recommended: hold it until the first two regions join.
 7. **Fight in the air?** Recommended: at v0.6.0 allow steps and an evade in the air, nothing more. Decide on aerial attacks once ground combat works.

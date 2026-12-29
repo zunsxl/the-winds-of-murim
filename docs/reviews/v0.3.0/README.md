@@ -15,7 +15,7 @@ It had its own two rounds. The second rejected how she met walls. That has been 
 has seen the repair and the owner has not judged it yet.
 The [reference match](reference-match.md) of the same evening is the first pass that watched and measured the lead reference. It gives
 her long, low arms, streaming hair, quicker corners and open arms in a jump, and repairs the open code findings.
-The [hand-off](handoff.md) lists what was left after that pass. The [stride and turn follow-up](stride-and-cuts.md) covers the faster jog, the hip repair and changes to repeated cuts.
+The [hand-off](handoff.md) lists what was left after that pass. The [stride and turn follow-up](stride-and-cuts.md) covers the faster jog, the hip repair and changes to repeated cuts; it completed a two-round working editor-mode PROC-004 reading (Round 2: Designer Pass, Independent Art Reviewer Pass on 80 revised offscreen stills and 40 controls at Epic 2560 × 1440 and Low 1920 × 1080; real-time playback, live HUD, a packaged build and owner acceptance remain open) and leaves `HeroLegs.SlidesAlongWalls` open in [technical debt](../../tech-debt.md#unresolved-blockers).
 
 ## What became of the notes
 
@@ -27,12 +27,12 @@ The [hand-off](handoff.md) lists what was left after that pass. The [stride and 
 | Low: a saw-toothed shadow edge on the thigh in some poses | Open, a limit of Low |
 | Epic: hair nearly black in a dark room | Left. A matt ball of the same colour is just as dark there |
 | Dusk: skin overbright | Left. A matt ball in her skin colour burns out more than she does. It belongs to the city's light |
-| Hair folds at a sprint start | Fixed. Small hooked tips remain |
+| Hair folds at a sprint start | Fixed in round 2 (small hooked tips remained); hair streaming later reworked in the [reference match](reference-match.md), with lower-third bend still open in [technical debt](../../tech-debt.md) (`td:pr-120:hair-ends-bend`) |
 | Arms, wrists, hands and knees | Fixed in the clips and in how the leg solver bends the knee |
-| Jump from a stand looks weak | Better in round 3. The push still lacks drive |
+| Jump from a stand looks weak | Better in round 3 (push still lacked drive); `JumpRiseStand` later rebuilt in the [running rework](running-rework.md) and [reference match](reference-match.md) (unpacked; owner judgment open) |
 | She sinks in the frame on the way down stairs | Fixed, confirmed in round 3 |
 | She leans out over the edge of a pier | Fixed, confirmed in round 3 ([EC-7](../../specs/v0.3.0.md#edge-cases)) |
-| Hip corner when a leg is lifted high | Open for the owner. It comes from the approved weights |
+| Hip corner when a leg is lifted high | On 28 December the owner allowed a local hip and upper-thigh skin-weight repair under [DEC-173](../../decisions.md#playable-hero) (`6,406` vertices in rig/FBX, `costume_proof.json` passed); both reviewers passed the hip contour on revised offscreen stills in the [stride and turn follow-up](stride-and-cuts.md#visual-review) (formal packaged and owner acceptance still open) |
 | Line at the knee, orange inner thigh | Left. Both are painted in the approved map |
 | Fine strands at the nape and hair ends | Open for the owner. The character standard asks for them, the approved mesh has none |
 | Push-off foot meets the lower edge of the frame at a jog | Left. It follows from the 3.5 m of the [camera baseline](../../camera-baseline.md) |

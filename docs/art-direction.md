@@ -132,7 +132,7 @@ Daylight should illuminate street depth, interior thresholds, and waterfront ref
 
 ## 8. People, characters, and faction identity
 
-**Dark wuxia** governs every human character ([DEC-169](decisions.md#character-direction)). Take the mood from the situation, the dyes from dark matte cloth, and wear from the person's work. Follow the [character guide](https://github.com/zunsxl/the-winds-of-murim/blob/3b73d89705aaa33d9f0a34950485f44aa6dd7b6f/docs/character-art.md) for acting, palette and costume. Judge the finish against the [character target baseline](character-model-standard.md#target).
+**Dark wuxia** governs every human character ([DEC-169](decisions.md#character-direction); Hua Yan's `v0.3.0` costume stays locked unchanged under [DEC-173](decisions.md#playable-hero)). Take the mood from the situation, the dyes from dark matte cloth, and wear from the person's work. Follow the [character guide](https://github.com/zunsxl/the-winds-of-murim/blob/3b73d89705aaa33d9f0a34950485f44aa6dd7b6f/docs/character-art.md) for acting, palette and costume. Judge the finish against the [character target baseline](character-model-standard.md#target).
 
 Human characters use **realistic human proportions** built for **eye-level third-person inspection (`2–6 m`)** with credible layered tailoring, readable cloth folds, hair cards/strands, and clean martial silhouettes ([DEC-093](decisions.md#open-world-pivot-decisions-v020)).
 

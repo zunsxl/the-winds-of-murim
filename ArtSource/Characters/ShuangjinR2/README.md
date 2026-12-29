@@ -18,7 +18,7 @@ The study covers clothing, hair, eyes, mouths, hands and work poses. The models 
 
 **Revised** marks the twelve models changed on 29 December. See the [before and after views, independent readings and remaining gaps](REFINEMENT.md) for this round. **Reviewed** records the 28 December technical checks and two independent blind readings in Blender. 01 and 12 keep the team's acceptance of 27 December. The [production requirements](../../../docs/character-model-standard.md) still apply to every resident.
 
-[Face readings and measurements](FACES.md) · [Repairs, open questions and how to resume](HANDOFF.md)
+[Latest refinements and Unreal lab comparisons](REFINEMENT.md) · [Face readings and measurements](FACES.md) · [Shuangjin face review](../../../docs/reviews/shuangjin-faces/README.md) · [Repairs, open questions and how to resume](HANDOFF.md)
 
 The leg column counts every slit in full. The limit in the stance and the walk is 300 mm². Long strides are a stress pose without a limit, and no clip uses them.
 
