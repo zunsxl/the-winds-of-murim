@@ -39,9 +39,11 @@ A total lower than the remembered one means that the clock was set back. The cou
 
 Recovery is linear in time and stops at the full reserve. Adding up thousands of ticks still leaves a rounding crumb, so the model treats amounts within a billionth of a full reserve as equal when it fills, spends and judges fatigue. That makes the result independent of how often anyone asks.
 
-**Held arts.** The model keeps a list of the arts that are held, each with its number, path and drain per in-world hour. `AdvanceTime` treats each path by itself. While an art is held the path only drains. If the reserve empties within the stretch, all arts on the path end there and the hours that remain recover it. `TrySpend` ends them too when it takes the last of the reserve. The list is not part of the saved state. Numbers go on counting through a reset and a load, so an old number never names a new art.
+**Held arts.** The model keeps a list of the arts that are held, each with its number, path and drain per in-world hour. `AdvanceTime` treats each path by itself. While an art is held the path only drains. If the reserve empties within the stretch, all arts on the path end there and the hours that remain recover it. That moment is worked out as a time and is exact to a hundred-millionth of an hour, however slow or fast the drain. `TrySpend` ends the arts too when it takes the last of the reserve. The list is not part of the saved state. Numbers go on counting through a reset and a load, so an old number never names a new art.
 
 A drain is written per second of play, as the guide does. `UMurimCultivationSubsystem::BeginSustainedArtPerSecond` converts it with the clock's own settings, 0.05 seconds to a tick and 1,800 ticks to an hour, which makes an in-world hour 90 seconds. Pass Time therefore drains a held art as well. A caller asks the model whether its art is still held before it resolves the next action. Reading the model counts the time first, so the answer is never late.
+
+**Prices.** A caller that only wants to know whether a price can be paid asks `CanSpend`. Comparing the price with `GetReserve` can refuse what `TrySpend` accepts, because recovery leaves rounding crumbs.
 
 **Surroundings.** The world tells the subsystem when the surroundings change. They stay as they are through a load, because the place does not change, and a new session begins in ordinary ones.
 
@@ -106,8 +108,8 @@ Outside Shipping builds only. Paths are `body`, `essence` and `soul`, in any let
 | ARCH-003 | Game | Loader, subsystem, session hook, save and commands (§1, §2, §4, Development commands) | ARCH-001 | F-07, F-10, EC-2, EC-5 to EC-7, AC-008 to AC-010 | T-ENG-57 to T-ENG-60 |
 | ARCH-004 | Tests | Core and engine tests in the test plan | ARCH-001 | EC-1 to EC-7, AC-001 to AC-010 | T-CORE-32 to T-CORE-40, T-ENG-57 to T-ENG-60 |
 | ARCH-005 | Lead | Integration, documents and verification | ARCH-002, ARCH-003, ARCH-004 | AC-001 to AC-010 | T-CORE-32 to T-CORE-40, T-ENG-57 to T-ENG-60 |
-| ARCH-006 | Lead | Held arts, surroundings, their data key, subsystem calls and commands (§1, §2, Data, Development commands) | ARCH-005 | F-07, F-11, EC-8 to EC-10, AC-011, AC-012 | T-CORE-41, T-CORE-42, T-ENG-60, T-ENG-61 |
-| ARCH-007 | Tests | Core and engine tests for ARCH-006 | ARCH-005 | EC-8 to EC-10, AC-011, AC-012 | T-CORE-40 to T-CORE-42, T-ENG-57, T-ENG-60, T-ENG-61 |
+| ARCH-006 | Lead | Held arts, surroundings, their data key, subsystem calls and commands (§1, §2, Data, Development commands) | ARCH-005 | F-07, F-11, EC-8 to EC-10, AC-011, AC-012 | T-CORE-37, T-CORE-41, T-CORE-42, T-ENG-60, T-ENG-61 |
+| ARCH-007 | Tests | Core and engine tests for ARCH-006 | ARCH-005 | EC-8 to EC-10, AC-011, AC-012 | T-CORE-37, T-CORE-40 to T-CORE-42, T-ENG-57, T-ENG-60, T-ENG-61 |
 
 ARCH-006 and ARCH-007 were added on 29 December 2026 for goal CUL-02 of the cultivation implementation goals. They complete F-07 with held arts and surroundings and change nothing else.
 
@@ -129,7 +131,7 @@ ARCH-006 and ARCH-007 were added on 29 December 2026 for goal CUL-02 of the cult
 | T-CORE-34 | Beginning and ending trials: refusals that change nothing, success, failure, old and wrong numbers |
 | T-CORE-35 | The gates at 4, 7 and 9 on every path, one depth short, exact and deeper, and no gate anywhere else |
 | T-CORE-36 | Overstrain: rank, insight and sessions kept, the path barred until treated, the other paths free, the lowered Blood Essence and the retry |
-| T-CORE-37 | All 36 Essence capacities, spending all or nothing, and recovery by activity however the time is divided |
+| T-CORE-37 | All 36 Essence capacities, spending all or nothing, the question whether a price can be paid, and recovery by activity however the time is divided |
 | T-CORE-38 | Body attributes and soul strength at every stage, and the fatigue marks in both directions |
 | T-CORE-39 | Saved states: an exact round trip at any point, every impossible state refused without a change, and amounts lowered to a changed config |
 | T-CORE-40 | Every config range at and beyond both ends, non-finite values, and the fallback to the compiled numbers |
@@ -189,6 +191,14 @@ Taken on 28 and 29 December 2026 from the editor build, without a renderer. No p
 - **Line coverage.** 601 of the 603 changed production lines (99.67%) run under these 71 tests, measured with OpenCppCoverage on unoptimised modules. The other two print that a command needs a running game.
 - **Mutation.** Someone who had written neither the code nor the tests ran 404 faulty variants of the code. The tests caught 371 and 14 cannot be told apart from the original under the rules. The rest showed where assertions were missing. They also exposed that a save cut short at certain lengths crashed the engine. The checksum fixes that, and the missing assertions were added afterwards, except the second one below. The variants were not run again, and the run came before materials were taken out.
 - **Whole suite.** Everything else in the `Murim` suite passes except `HeroLegs.SlidesAlongWalls`, which already failed before this work and is in the [technical debt](../tech-debt.md). The Shipping target compiles.
+
+### Held arts and surroundings
+
+Taken on 29 December 2026 for ARCH-006 and ARCH-007, in the same way. The line coverage and the mutation run above came before this part and were not repeated.
+
+- **Tests written blind.** Two other authors wrote T-CORE-41, T-CORE-42, T-ENG-61 and the additions to T-CORE-37, T-CORE-40, T-ENG-57 and T-ENG-60 from the guide, these specs and the public headers. Their first run found that a very slow drain never emptied a full reserve, because each tick was rounded back up to full. That is fixed.
+- **Review.** The council's first review found that the time left after a reserve empties was wrong for very slow and for enormous drains. It is now worked out from the moment the reserve empties, and `T_CORE_41_AnyPaceEndsOnTime` holds the cases. The lead wrote that test after the fix.
+- **Results.** All 101 cultivation tests pass. The whole `Murim` suite, run before that last fix, passed 362 of 363. The one failure is `HeroLegs.SlidesAlongWalls`, as before. The Shipping target compiled at the same point.
 
 **Known limits.** No test writes to the slot `Cultivation`, because that could cost a developer their save, so none proves that the commands use it when no slot is named. No test can show that the game reads its numbers from the data file and not from the compiled defaults, because both are equal and the subsystem takes no other file. T-ENG-57 proves the loader and the file separately.
 

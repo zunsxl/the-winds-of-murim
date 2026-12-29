@@ -1169,6 +1169,80 @@ bool FMurimCultivationArtEndlessT41Test::RunTest(const FString& Parameters)
 	return !HasAnyErrors();
 }
 
+// T-CORE-41: EC-8, rules 16 and 25. The moment of the end is a time, so neither the pace of a drain nor the size of a
+// reserve may shift what recovers after it. In a reserve of 655 million the billionth that counts as empty is 0.66.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimCultivationArtPaceT41Test, "MurimCore.Cultivation.T_CORE_41_AnyPaceEndsOnTime",
+                                 MurimCultivationArtTest::Flags)
+
+bool FMurimCultivationArtPaceT41Test::RunTest(const FString& Parameters)
+{
+	using namespace MurimCultivationArtTest;
+
+	FMurimCultivationConfig Vast;
+	Vast.BloodEssenceCapacity = 10000.0;
+	Vast.BloodEssenceGrowthPerRealm = 4.0;
+	const FMurimCultivationModel Small = Triple(*this, 1);
+	const FMurimCultivationModel Late = Triple(*this, 35, Vast);
+
+	struct FCase
+	{
+		const TCHAR* Name;
+		const FMurimCultivationModel& Start;
+		EMurimCultivationPath Path;
+		EMurimCultivationActivity Activity;
+		double Reserve;
+		double Drain;
+		double Hours; // in all
+	};
+	const FCase Cases[] = {
+	    {TEXT("a whisper"), Small, Body, EMurimCultivationActivity::Rest, 1e-6, 1e-7, 10.1},
+	    {TEXT("a murmur"), Small, Body, EMurimCultivationActivity::Rest, 0.01, 1e-4, 100.0109},
+	    {TEXT("a murmur, circulating"), Small, Essence, EMurimCultivationActivity::Circulation, 0.01, 1e-4, 101.0},
+	    {TEXT("a vast reserve"), Late, Body, EMurimCultivationActivity::Lull, 1.5, 1.0, 2.0},
+	    {TEXT("the guide's pace"), Small, Body, EMurimCultivationActivity::Lull, 70.0, 450.0, 0.25},
+	    {TEXT("a torrent"), Small, Soul, EMurimCultivationActivity::Seclusion, 100.0, Largest, 2.0},
+	    {TEXT("a torrent, longer"), Small, Soul, EMurimCultivationActivity::Seclusion, 100.0, Largest, 9.0}};
+	for (const FCase& Case : Cases)
+	{
+		FMurimCultivationModel Start = Case.Start;
+		FMurimCultivationState State = Start.GetState();
+		State.Paths[Idx(Case.Path)].Reserve = Case.Reserve;
+		Expect(*this, Start.RestoreState(State), FString(Case.Name) + TEXT(", set up"));
+
+		const double Capacity = Start.GetReserveCapacity(Case.Path);
+		const double ToFull = HoursToFull(Start.GetConfig(), Case.Path, Case.Activity, Ordinary);
+		const double Want = Capacity * (Case.Hours - Case.Reserve / Case.Drain) / ToFull;
+		// The last two cuts fall just before and just after the end
+		const double End = Case.Reserve / Case.Drain;
+		for (const double Cut : {0.0, 0.5 * Case.Hours, 0.6667 * End, 0.99999 * End, 1.00001 * End})
+		{
+			FMurimCultivationModel Model = Start;
+			const int64 Art = Hold(*this, Model, Case.Path, Case.Drain);
+			Pass(Model, Case.Activity, Cut);
+			Pass(Model, Case.Activity, Case.Hours - Cut);
+			const FString Where = FString::Printf(TEXT("%s, cut at %g"), Case.Name, Cut);
+			ExpectEnded(*this, Model, Art, Where);
+			const double Got = Model.GetReserve(Case.Path);
+			Expect(*this, std::fabs(Got - Want) <= 1e-6 * Capacity,
+			       FString::Printf(TEXT("%s: got %.17g, expected %.17g"), *Where, Got, Want));
+		}
+	}
+
+	// A stage gained lets a little more count as empty. The art lives on what is left all the same.
+	FMurimCultivationModel Grown = Late;
+	FMurimCultivationState State = Grown.GetState();
+	State.Paths[Idx(Body)].Reserve = 1.5;
+	Expect(*this, Grown.RestoreState(State), TEXT("A crumb at Late 9"));
+	const int64 Art = Hold(*this, Grown, Body, 1.0);
+	Grown.Train(Body, Grown.GetConfig().SessionsPerStage);
+	Expect(*this, Grown.GetRank(Body).IsSummit(), TEXT("Peak 9"));
+	Pass(Grown, EMurimCultivationActivity::Combat, 1.4);
+	Expect(*this, Grown.IsSustainingArt(Art), TEXT("It lasts an hour and a half"));
+	Pass(Grown, EMurimCultivationActivity::Combat, 0.1);
+	ExpectEnded(*this, Grown, Art, TEXT("And no longer"));
+	return !HasAnyErrors();
+}
+
 // T-CORE-41: C23, AC-006, rules 19 and 25. Draining tires the body at the same marks as spending. The guide's fighter
 // strikes for 200, 180 and 150 under the mantle and for 60 when it collapses. Penalties lift again and never stack.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimCultivationArtFatigueT41Test,

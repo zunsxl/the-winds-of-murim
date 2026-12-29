@@ -5,7 +5,8 @@
 
 namespace
 {
-constexpr double SameShare = 1.0e-9; // Closer than this share of the whole is the same, however time was divided
+constexpr double SameShare = 1.0e-9;  // Closer than this share of the whole is the same, however time was divided
+constexpr double SameMoment = 1.0e-8; // In hours, for the moment a reserve empties. A tick is over 50,000 times as long
 
 using FCultivationTunable = double FMurimCultivationConfig::*;
 
@@ -478,16 +479,17 @@ double FMurimCultivationModel::Drain(EMurimCultivationPath Path, double Hours)
 	{
 		return Hours;
 	}
-	const double Same = GetHealthyCapacity(Path) * SameShare;
+	// A slow drain takes long over the last crumb, so a small amount alone does not make this the end.
+	const double HoursToEmpty = GetReserve(Path) / DrainPerHour;
 	const double Left = GetReserve(Path) - DrainPerHour * Hours;
-	if (Left > Same)
+	if (Left > GetHealthyCapacity(Path) * SameShare || HoursToEmpty - Hours > SameMoment)
 	{
 		At(Path).Reserve = Left;
 		return 0.0;
 	}
 	Empty(Path);
-	// What the reserve could not pay for is the time after the arts ended. A crumb of it is none.
-	return Left < -Same ? -Left / DrainPerHour : 0.0;
+	const double HoursLeft = Hours - HoursToEmpty;
+	return HoursLeft > SameMoment ? HoursLeft : 0.0;
 }
 
 void FMurimCultivationModel::Empty(EMurimCultivationPath Path)

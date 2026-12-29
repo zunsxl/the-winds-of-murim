@@ -89,9 +89,9 @@ Seclusion means safe seclusion. When it is disturbed it ends, and what it has re
 
 23. An art that is held drains the reserve of its own path evenly while time passes, and no other reserve. Several arts on one path drain it together. A path that is untrained or has an empty reserve can hold none.
 24. A reserve recovers nothing while an art drains it, whatever the cultivator does. The other reserves recover as usual. After the last art on the path ends it recovers again by rule 15.
-25. When the reserve is empty, every art on that path ends at that moment, whether the last of it was drained or spent. Nothing goes below zero and nothing else is lost. The time left after that moment counts as recovery.
+25. When the reserve is empty, every art on that path ends at that moment, whether the last of it was drained or spent. Nothing goes below zero and nothing else is lost. The time left after that moment counts as recovery. A slow art still uses up the last billionth, which rule 16 already counts as empty, before it ends.
 26. An art can be released at any time and keeps what it has not used. Each art has a number that is never used again. An art that has ended cannot be released again.
-27. Held arts are not saved. Loading a state or starting a new session ends them all. A new trial, a stage gained and an injury do not.
+27. Held arts and the present activity are not saved. Loading a state or starting a new session ends every held art and begins a lull. A new trial, a stage gained and an injury do not.
 
 ## Edge cases
 
@@ -123,7 +123,7 @@ No art is needed. This part adds no model, effect, screen, icon or sound.
 | **AC-005** | With no regeneration all 36 Essence capacities match the curve within one part in a billion. 25 fits 4, 8 and 16 times at Early 1, 2 and 3. 300 is refused at Late 2 and accepted at a full Peak 2. 6,400 is accepted at a full Early 7 and 6,399 refuses 6,400 (C12, C18). | T-CORE-37 |
 | **AC-006** | Every Body stage raises strength, speed and durability, and every Soul stage raises soul strength. The fatigue marks at 50%, 25%, 10% and zero give the stated penalty in both directions, and full recovery gives back the trained values (C13, C23). | T-CORE-38 |
 | **AC-007** | From empty, Blood Essence is full first and Soul Essence last. Soul Essence gains nothing in combat, a lull or rest, 6.25% in six hours of seclusion and everything in four days (C21). | T-CORE-37 |
-| **AC-008** | A state saved at any point and restored continues exactly like one that was never saved, except that held arts end (rule 27). Every kind of impossible state is refused without a change (C06). | T-CORE-39, T-ENG-59 |
+| **AC-008** | A state saved at any point and restored continues exactly like one that was never saved, except that held arts end and the present activity becomes a lull (rule 27). Every kind of impossible state is refused without a change (C06). | T-CORE-39, T-ENG-59 |
 | **AC-009** | In the game, time in play and through Pass Time recovers and heals by the present activity. Menus that pause the clock restore nothing. A new session starts untrained. | T-ENG-58 |
 | **AC-010** | The data file in the build holds the numbers in these rules, and the game uses them. | T-ENG-57 |
 | **AC-011** | With 100 Blood Essence and a drain of 5 a second an art lasts 20 seconds. Released after 6 seconds it leaves 70, which lasts another 14. It ends at zero without going below, and a full Essence reserve stays full throughout. Blood Essence recovers only after the art has ended (C19). | T-CORE-41, T-ENG-61 |
