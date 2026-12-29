@@ -431,7 +431,7 @@
     "Content/Characters/HuaYan/Materials/MI_HuaYan_Strands.uasset": "1af91ba01f0999c2bac521c480499718af123988f950d7eec43b04fb8b5807d0"
   },
   "meshImportedFromMd5": "a7eb6f09de83bfab8e98afb4f8128999",
-  "costumeProofSha256": "df728df2bcb2eeb418013312d9fc89e1d37cd8cf3ab9ce5e1f3b43bda1cb08a0",
+  "costumeProofSha256": "79b10cbc2a05b7171b37307b17dc8a2c85f6a8462725466110bb381854e29bfa",
   "limbGirth": {
     "limit": 0.1,
     "passed": true,
@@ -439,7 +439,7 @@
       "clip": "PivotL 0.25",
       "limb": "thigh r",
       "vertices": 21,
-      "ratio": 1.0073
+      "ratio": 1.007
     },
     "measures": [
       {
@@ -854,13 +854,13 @@
         "clip": "Sprint 0.0",
         "limb": "thigh l",
         "vertices": 17,
-        "ratio": 0.9959
+        "ratio": 0.9958
       },
       {
         "clip": "Sprint 0.0",
         "limb": "thigh r",
         "vertices": 21,
-        "ratio": 0.999
+        "ratio": 0.9986
       },
       {
         "clip": "Sprint 0.0",
@@ -950,13 +950,13 @@
         "clip": "Sprint 0.5",
         "limb": "thigh l",
         "vertices": 17,
-        "ratio": 0.9982
+        "ratio": 0.9981
       },
       {
         "clip": "Sprint 0.5",
         "limb": "thigh r",
         "vertices": 21,
-        "ratio": 0.9977
+        "ratio": 0.9978
       },
       {
         "clip": "Sprint 0.5",
@@ -1004,7 +1004,7 @@
         "clip": "Sprint 0.75",
         "limb": "thigh r",
         "vertices": 21,
-        "ratio": 1.0
+        "ratio": 0.9999
       },
       {
         "clip": "Sprint 0.75",
@@ -1046,13 +1046,13 @@
         "clip": "PivotL 0.0",
         "limb": "thigh l",
         "vertices": 17,
-        "ratio": 0.9982
+        "ratio": 0.9981
       },
       {
         "clip": "PivotL 0.0",
         "limb": "thigh r",
         "vertices": 21,
-        "ratio": 0.9978
+        "ratio": 0.998
       },
       {
         "clip": "PivotL 0.0",
@@ -1100,7 +1100,7 @@
         "clip": "PivotL 0.25",
         "limb": "thigh r",
         "vertices": 21,
-        "ratio": 1.0073
+        "ratio": 1.007
       },
       {
         "clip": "PivotL 0.25",
@@ -1190,7 +1190,7 @@
         "clip": "PivotL 0.75",
         "limb": "thigh l",
         "vertices": 17,
-        "ratio": 0.997
+        "ratio": 0.9971
       },
       {
         "clip": "PivotL 0.75",
