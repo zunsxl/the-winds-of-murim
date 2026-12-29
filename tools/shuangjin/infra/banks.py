@@ -119,6 +119,54 @@ def bedding(m, r, top, start, end, seed):
     m.add(p.reshape(-1, 3), f.tolist(), "Gravel", color=tone, uvs=list(uv[f]))
 
 
+def _buttresses(m, r, rng, high, hgt):
+    """String course and stepped pilaster buttresses of a tall civic quay."""
+    zs = 4.3
+    coping(m, r, lambda u: zs, rng, .5, .24, .10 + hgt(0, zs), "Stone_Ashlar", lens=(.9, 1.5), color=(.35, .1, .25, 0))
+    for u in np.arange(4.5, r.len - 2, 9.4):
+        n = np.append(r.left(u), 0)
+        t = np.array([-n[1], n[0], 0])
+        for z0, z1, w, pr in ((-1, 2.4, 1.5, .62), (2.4, 5.0, 1.3, .44), (5.0, high - 1.1, 1.1, .28)):
+            q = [r.at(u, 0, 0) + t * s for s in (-w / 2, w / 2)]
+            q = [[p[0] + 225, 275 - p[1], z1, z0] for p in (q if t @ (r.at(u - .1, 0, 0) - r.at(u + .1, 0, 0)) < 0 else q[::-1])]
+            fr = Run(q)
+            o = pr + hgt(u, (z0 + z1) / 2)
+            face(m, fr, lambda k: z0, lambda k: z1 - .14, rng, "ashlar", o, .03, size=(.34, .46))
+            rot = np.stack([t, n, st.UP], 1)
+            for s in (-1, 1):
+                m.box(r.at(u, o / 2 - .12, (z0 + z1) / 2) + t * s * (w / 2 - .02), (.10, o + .28, z1 - z0 - .1), "Stone_Ashlar", rot, .02, (.4, .05, .3, 0), (0, 0, 1))
+            m.box(r.at(u, o / 2 - .06, z1 - .07), (w + .12, o + .30, .17), "Stone_Ashlar", rot, .035, (.4, .15, .4, 0))
+
+
+def _quay_fittings(m, r, rng, spans, mouth, high, hgt):
+    """Mooring rings and drain outlets, clear of piers, steps and the slip."""
+    # Keep the existing ring and drain stations fixed when the stair splits the stone courses.
+    first_ring = 5.15 if mouth else 3.2 + rng.uniform(0, 2)
+    first_drain = 8.640323 if mouth else 6.5 + rng.uniform(0, 3)
+    for u in np.arange(first_ring, r.len - 1, 8.6 if high < 5 else 15):
+        if _clear(r.at(u, 0, 0), 1.0) and any(a <= u <= e for a, e in spans):
+            ring(m, r, u, min(float(r.top(u)) - .62, 2.35), hgt(u, 1.6))
+    for u in np.arange(first_drain, r.len - 2, 19):
+        if _clear(r.at(u, 0, 0), 1.2):
+            outlet(m, r, u, max(.75, min(float(r.top(u)) - 1.15, 2.6)), hgt(u, 1.4) + .02)
+
+
+def _fenders(m, r, rng, top):
+    """Fender piles, some with a turn of rope."""
+    for u in np.arange(1.5, r.len, 3.6):
+        p = r.at(u, .34 + .05 * 2, 0)
+        if _clear(p, .9):
+            pile(m, p, -1.6, float(top(u)) + rng.uniform(.25, .75), .17, rng, .015, rope_at=1.35 if rng.random() < .25 else None)
+
+
+def _quay_hulls(m, r, foot, top, batter, start, end):
+    """Collision in lengths of six metres."""
+    for a in np.arange(start, end, 6.0):
+        e = min(a + 6, end)
+        pts = [r.at(u, o, z) for u in (a, e) for o, z in ((.05 + batter * 3, float(foot(u))), (.05, float(top(u))), (-.6, float(foot(u))), (-.6, float(top(u))))]
+        m.hull_points(pts)
+
+
 def quays(c, height):
     names = []
     for b in c["banks"]:
@@ -151,42 +199,14 @@ def quays(c, height):
                        color=(.28, .42, .12, 0), u0=start, u1=end)
             hgt = lambda u, z: batter * max(0.0, high - z)  # noqa: E731
             if high > 6.5 and style == "ashlar":  # tall civic quay: string course and pilaster buttresses
-                zs = 4.3
-                coping(m, r, lambda u: zs, rng, .5, .24, .10 + hgt(0, zs), "Stone_Ashlar", lens=(.9, 1.5), color=(.35, .1, .25, 0))
-                for u in np.arange(4.5, r.len - 2, 9.4):
-                    n = np.append(r.left(u), 0)
-                    t = np.array([-n[1], n[0], 0])
-                    for z0, z1, w, pr in ((-1, 2.4, 1.5, .62), (2.4, 5.0, 1.3, .44), (5.0, high - 1.1, 1.1, .28)):
-                        q = [r.at(u, 0, 0) + t * s for s in (-w / 2, w / 2)]
-                        q = [[p[0] + 225, 275 - p[1], z1, z0] for p in (q if t @ (r.at(u - .1, 0, 0) - r.at(u + .1, 0, 0)) < 0 else q[::-1])]
-                        fr = Run(q)
-                        o = pr + hgt(u, (z0 + z1) / 2)
-                        face(m, fr, lambda k: z0, lambda k: z1 - .14, rng, "ashlar", o, .03, size=(.34, .46))
-                        rot = np.stack([t, n, st.UP], 1)
-                        for s in (-1, 1):
-                            m.box(r.at(u, o / 2 - .12, (z0 + z1) / 2) + t * s * (w / 2 - .02), (.10, o + .28, z1 - z0 - .1), "Stone_Ashlar", rot, .02, (.4, .05, .3, 0), (0, 0, 1))
-                        m.box(r.at(u, o / 2 - .06, z1 - .07), (w + .12, o + .30, .17), "Stone_Ashlar", rot, .035, (.4, .15, .4, 0))
-            # Keep the existing ring and drain stations fixed when the stair splits the stone courses.
-            first_ring = 5.15 if mouth else 3.2 + rng.uniform(0, 2)
-            first_drain = 8.640323 if mouth else 6.5 + rng.uniform(0, 3)
-            for u in np.arange(first_ring, r.len - 1, 8.6 if high < 5 else 15):
-                if _clear(r.at(u, 0, 0), 1.0) and any(a <= u <= e for a, e in spans):
-                    ring(m, r, u, min(float(r.top(u)) - .62, 2.35), hgt(u, 1.6))
-            for u in np.arange(first_drain, r.len - 2, 19):
-                if _clear(r.at(u, 0, 0), 1.2):
-                    outlet(m, r, u, max(.75, min(float(r.top(u)) - 1.15, 2.6)), hgt(u, 1.4) + .02)
+                _buttresses(m, r, rng, high, hgt)
+            _quay_fittings(m, r, rng, spans, mouth, high, hgt)
             if b["id"] == "BK-11" and high < 2.6:  # fender piles where hulls work the west face
-                for u in np.arange(1.5, r.len, 3.6):
-                    p = r.at(u, .34 + .05 * 2, 0)
-                    if _clear(p, .9):
-                        pile(m, p, -1.6, float(top(u)) + rng.uniform(.25, .75), .17, rng, .015, rope_at=1.35 if rng.random() < .25 else None)
+                _fenders(m, r, rng, top)
             for start, end in spans:
                 if b["id"] == "BK-11" and high < 2.6:  # the working wharf, paved right up to the stones
                     bedding(m, r, top, start, end, 340 + i)
-                for a in np.arange(start, end, 6.0):
-                    e = min(a + 6, end)
-                    pts = [r.at(u, o, z) for u in (a, e) for o, z in ((.05 + batter * 3, float(foot(u))), (.05, float(top(u))), (-.6, float(foot(u))), (-.6, float(top(u))))]
-                    m.hull_points(pts)
+                _quay_hulls(m, r, foot, top, batter, start, end)
             st.tint(m, 0, weather(True, .35, 61 + i))
             save(m.name, "Quays", m, collision="complex")
             names.append(m.name)
@@ -321,8 +341,8 @@ def slip(height):
     return m.name, [p[0] + 225, 275 - p[1], p[2], ax.yaw, pitch]
 
 
-def pier(p, i):
-    """Timber finger pier: paired piles, cap beams, stringers, loose worn planking, fender rail, ladder."""
+def _driven_to(p):
+    """Depth to which a pile of this pier is driven."""
     from tools.shuangjin.survey import ground
 
     def driven_to(at, depth):
@@ -330,44 +350,81 @@ def pier(p, i):
         if p["id"] in ("East quay pier", "Teahouse landing"):
             return min(depth, ground.subgrade(at[0] + 225, 275 - at[1]) - .5)
         return depth
+    return driven_to
 
+
+def _pier_stair(m, p, pts, risers, rng, driven_to):
+    """The flight from the bank to the level stage, on sloping stringers between hand rails."""
+    a, b, e = pts
+    ax = Axis(a[0], a[1], *(b[:2] - a[:2]))
+    w = 1.6
+    go = float(np.linalg.norm(b[:2] - a[:2])) / risers
+    rise = bridges.checked_rise(a[2], b[2], risers, p["id"])
+    if a[2] <= b[2] or abs(go - p["going"]) > .001:
+        raise ValueError(f"{p['id']}: pier stair does not meet the level stage")
+    # Carry the public way across the curved coping before descending beyond the masonry.
+    for k in range(6):
+        x = -.25 * (k + .5)
+        top = a[2] + min(.06, .025 * k)
+        m.beam(ax(x, -w, top - .05), ax(x, w, top - .05), .246, .10, "Timber_Worn", .006, (.25, .5, .05, 0))
+    for s in (-1, 0, 1):
+        m.beam(ax(-1.5, s * (w - .1), a[2] - .16), ax(-.01, s * (w - .1), a[2] - .23),
+               .14, .29, "Timber_Dark", .012, (.35, .05, .1, 0))
+    m.beam(ax(.1, -w - .16, a[2] - .51), ax(.1, w + .16, a[2] - .51), .24, .29,
+           "Timber_Dark", .012, (.35, .05, .1, 0))
+    for k in range(risers):
+        z = a[2] - rise * (k + 1)
+        for s in (-1, 0, 1):  # level timber saddles bear both boards on each sloping stringer
+            m.box(ax(go * (k + .5), s * (w - .1), z - .157), (go - .022, .14, .18),
+                  "Timber_Dark", ax.r, .005, (.35, .05, .1, 0))
+        for q in (0, 1):
+            m.beam(ax(go * (k + .25 + .5 * q), -w, z - .035), ax(go * (k + .25 + .5 * q), w, z - .035), go * .5 - .008, .07, "Timber_Worn", .008, (.25 + rng.uniform(-.1, .1), .5, .05, 0))
+    for s in (-1, 0, 1):
+        m.beam(ax(0, s * (w - .1), a[2] - .44), ax(go * risers, s * (w - .1), b[2] - .44), .14, .32, "Timber_Dark", .012, (.35, .05, .1, 0))
+    for s in (-1, 1):
+        for x in (0.1, go * risers):
+            z = a[2] + (b[2] - a[2]) * x / (go * risers)
+            at = ax(x, s * (w + .16), 0)
+            pile(m, at, driven_to(at, -1.8), z + 1.02, .12, rng, 0)
+        m.beam(ax(0.1, s * (w + .16), a[2] + .86), ax(go * risers, s * (w + .16), b[2] + .86), .09, .11, "Timber_Worn", .02, (.15, .6, 0, 0))
+
+
+def _pier_guard(m, ax, L, w, z):
+    """Rails round a high stage, strutted back to the masonry."""
+    for s in ((-w - .02, 0, L), (w + .02, 0, L)):
+        for h in (.55, 1.0):
+            m.beam(ax(0, s[0], z + h), ax(L, s[0], z + h), .09, .10, "Timber_Worn", .015, (.15, .5, 0, 0))
+    for y in np.linspace(-w, w, 4):
+        m.box(ax(L - .06, y, z + .5), (.13, .13, 1.1), "Timber_Dark", ax.r, .012, (.2, .3, 0, 0), (0, 0, 1))
+    for h in (.55, 1.0):
+        m.beam(ax(L - .06, -w, z + h), ax(L - .06, w, z + h), .09, .10, "Timber_Worn", .015, (.15, .55, 0, 0))
+    for s in (-1, 1):  # corbelled struts back to the masonry
+        m.beam(ax(.0, s * (w - .3), z - 1.9), ax(L - .4, s * (w - .3), z - .45), .20, .22, "Timber_Dark", .015, (.4, 0, .1, .3))
+
+
+def _pier_ladder(m, ax, L, w, z):
+    """Ladder down to the water and a coil someone left."""
+    lx = L * .72
+    for s in (-.2, .2):
+        m.beam(ax(lx + s, w + .20, z + .55), ax(lx + s, w + .26, -1.0), .06, .08, "Timber_Worn", .008, (.3, .3, .1, 0))
+    for h in np.arange(-.7, z + .4, .29):
+        m.cylinder(ax(lx - .2, w + .23, h), ax(lx + .2, w + .23, h), .022, .022, 7, "Timber_Worn", color=(.3, .6, .05, 0))
+    c = ax(L * .55, -w * .5, z)
+    for k in range(3):
+        t = np.linspace(0, 2 * math.pi, 26)
+        rr = .30 - .02 * k + .02 * np.sin(t * 3 + k)
+        rope(m, np.stack([c[0] + rr * np.cos(t), c[1] + rr * np.sin(t), np.full(26, c[2] + .022 + .038 * k)], 1), .02)
+
+
+def pier(p, i):
+    """Timber finger pier: paired piles, cap beams, stringers, loose worn planking, fender rail, ladder."""
+    driven_to = _driven_to(p)
     m = Mesh(f"SM_Pier_{p['id'].replace(' ', '')}")
     rng = np.random.default_rng(100 + i)
     pts = np.array(p["line"], float)
     risers = p.get("risers", 0)
     if risers:  # a stair run first, then the level stage
-        a, b, e = pts
-        ax = Axis(a[0], a[1], *(b[:2] - a[:2]))
-        w = 1.6
-        go = float(np.linalg.norm(b[:2] - a[:2])) / risers
-        rise = bridges.checked_rise(a[2], b[2], risers, p["id"])
-        if a[2] <= b[2] or abs(go - p["going"]) > .001:
-            raise ValueError(f"{p['id']}: pier stair does not meet the level stage")
-        # Carry the public way across the curved coping before descending beyond the masonry.
-        for k in range(6):
-            x = -.25 * (k + .5)
-            top = a[2] + min(.06, .025 * k)
-            m.beam(ax(x, -w, top - .05), ax(x, w, top - .05), .246, .10, "Timber_Worn", .006, (.25, .5, .05, 0))
-        for s in (-1, 0, 1):
-            m.beam(ax(-1.5, s * (w - .1), a[2] - .16), ax(-.01, s * (w - .1), a[2] - .23),
-                   .14, .29, "Timber_Dark", .012, (.35, .05, .1, 0))
-        m.beam(ax(.1, -w - .16, a[2] - .51), ax(.1, w + .16, a[2] - .51), .24, .29,
-               "Timber_Dark", .012, (.35, .05, .1, 0))
-        for k in range(risers):
-            z = a[2] - rise * (k + 1)
-            for s in (-1, 0, 1):  # level timber saddles bear both boards on each sloping stringer
-                m.box(ax(go * (k + .5), s * (w - .1), z - .157), (go - .022, .14, .18),
-                      "Timber_Dark", ax.r, .005, (.35, .05, .1, 0))
-            for q in (0, 1):
-                m.beam(ax(go * (k + .25 + .5 * q), -w, z - .035), ax(go * (k + .25 + .5 * q), w, z - .035), go * .5 - .008, .07, "Timber_Worn", .008, (.25 + rng.uniform(-.1, .1), .5, .05, 0))
-        for s in (-1, 0, 1):
-            m.beam(ax(0, s * (w - .1), a[2] - .44), ax(go * risers, s * (w - .1), b[2] - .44), .14, .32, "Timber_Dark", .012, (.35, .05, .1, 0))
-        for s in (-1, 1):
-            for x in (0.1, go * risers):
-                z = a[2] + (b[2] - a[2]) * x / (go * risers)
-                at = ax(x, s * (w + .16), 0)
-                pile(m, at, driven_to(at, -1.8), z + 1.02, .12, rng, 0)
-            m.beam(ax(0.1, s * (w + .16), a[2] + .86), ax(go * risers, s * (w + .16), b[2] + .86), .09, .11, "Timber_Worn", .02, (.15, .6, 0, 0))
+        _pier_stair(m, p, pts, risers, rng, driven_to)
         pts = pts[1:]
     a, b = pts[0], pts[-1]
     ax = Axis(a[0], a[1], *(b[:2] - a[:2]))
@@ -392,27 +449,9 @@ def pier(p, i):
     for s in (-1, 1):
         m.beam(ax(x0 + .3, s * (w + .02), z + .055), ax(L - .1, s * (w + .02), z + .055), .13, .13, "Timber_Worn", .02, (.2, .5, .06, 0))
     if guard:
-        for s in ((-w - .02, 0, L), (w + .02, 0, L)):
-            for h in (.55, 1.0):
-                m.beam(ax(0, s[0], z + h), ax(L, s[0], z + h), .09, .10, "Timber_Worn", .015, (.15, .5, 0, 0))
-        for y in np.linspace(-w, w, 4):
-            m.box(ax(L - .06, y, z + .5), (.13, .13, 1.1), "Timber_Dark", ax.r, .012, (.2, .3, 0, 0), (0, 0, 1))
-        for h in (.55, 1.0):
-            m.beam(ax(L - .06, -w, z + h), ax(L - .06, w, z + h), .09, .10, "Timber_Worn", .015, (.15, .55, 0, 0))
-        for s in (-1, 1):  # corbelled struts back to the masonry
-            m.beam(ax(.0, s * (w - .3), z - 1.9), ax(L - .4, s * (w - .3), z - .45), .20, .22, "Timber_Dark", .015, (.4, 0, .1, .3))
+        _pier_guard(m, ax, L, w, z)
     elif z < 5:
-        # ladder and a coil someone left
-        lx = L * .72
-        for s in (-.2, .2):
-            m.beam(ax(lx + s, w + .20, z + .55), ax(lx + s, w + .26, -1.0), .06, .08, "Timber_Worn", .008, (.3, .3, .1, 0))
-        for h in np.arange(-.7, z + .4, .29):
-            m.cylinder(ax(lx - .2, w + .23, h), ax(lx + .2, w + .23, h), .022, .022, 7, "Timber_Worn", color=(.3, .6, .05, 0))
-        c = ax(L * .55, -w * .5, z)
-        for k in range(3):
-            t = np.linspace(0, 2 * math.pi, 26)
-            rr = .30 - .02 * k + .02 * np.sin(t * 3 + k)
-            rope(m, np.stack([c[0] + rr * np.cos(t), c[1] + rr * np.sin(t), np.full(26, c[2] + .022 + .038 * k)], 1), .02)
+        _pier_ladder(m, ax, L, w, z)
     st.tint(m, 0, weather(True, .15, 81 + i, grime=.15))
     m.hull_points([ax(x, y, h) for x in (x0, L) for y in (-w - .05, w + .05) for h in (z - .5, z)])
     save(m.name, "Quays", m, collision="complex")

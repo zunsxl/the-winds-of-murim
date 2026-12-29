@@ -184,6 +184,17 @@ bool FMurimHeroRig::Build(const TArray<FName>& InNames, const TArray<int32>& InP
 		}
 	}
 	ShareLean();
+	MarkRegions();
+	if (bUsable)
+	{
+		FindHinges();
+	}
+	return bUsable;
+}
+
+/** Which bones hang from the pelvis, ride over the hips or belong to an arm. */
+void FMurimHeroRig::MarkRegions()
+{
 	UnderPelvis.Init(false, Num());
 	OverHips.Init(false, Num());
 	InArms.Init(false, Num());
@@ -196,11 +207,10 @@ bool FMurimHeroRig::Build(const TArray<FName>& InNames, const TArray<int32>& InP
 		OverHips[Bone] =
 		    (!Lead.IsEmpty() && Bone == Lead[0]) || (Parents[Bone] != INDEX_NONE && OverHips[Parents[Bone]]);
 	}
-	if (!bUsable)
-	{
-		return false;
-	}
+}
 
+void FMurimHeroRig::FindHinges()
+{
 	// The two feet can toe out, so the way she faces comes from the line across the hips.
 	const FVector Across = RefComponent[Legs[1].Thigh].GetLocation() - RefComponent[Legs[0].Thigh].GetLocation();
 	ForwardYawDeg = MurimHeroMath::YawOf(FVector(Across.Y, -Across.X, 0.0));
@@ -212,7 +222,6 @@ bool FMurimHeroRig::Build(const TArray<FName>& InNames, const TArray<int32>& InP
 		Leg.CalfHinge = RefComponent[Leg.Calf].GetRotation().UnrotateVector(Right);
 		FindFollowers(Leg);
 	}
-	return true;
 }
 
 /** More from bone to bone up the spine, and back to none over the neck, so that her head stays level. */

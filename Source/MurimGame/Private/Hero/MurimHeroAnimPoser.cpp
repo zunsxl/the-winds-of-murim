@@ -20,6 +20,7 @@ constexpr double GHalfLifePerRad = 0.030; // A pose far from the new one takes l
 constexpr double GHangingToeCm = 9.5;     // From the ball joint to the outside of the sandal as it turns over
 constexpr double GHangsCmPerSec = 280.0;  // Rising for it at once would jerk the knee
 constexpr double GAnkleUnderHipCm = 16.0;
+constexpr double GSandalCmPerSec = 140.0; // Aside for the other sandal. At once it jolts the leg, slower the shoes cross
 constexpr double GMostToeBendDeg = 62.0;
 constexpr double GToesBackDegPerSec = 800.0; // Off the ground they straighten out in a tenth of a second
 constexpr double GToesDegPerSec2 = 40000.0;
@@ -61,9 +62,19 @@ constexpr double GWalkArrivesAt = 3.0;
 constexpr double GRunArrivesAt = 2.0;
 constexpr double GNewWishHalfLifeSec = 0.11; // To look from where the last turn led to where the next one leads
 constexpr double GLevelHalfLifeSec = 0.05;   // A wall can take her speed in one frame. Her head may not nod with it
-// The arms, for each degree of the trunk. At a jog the outside elbow comes 8 degrees off the ribs and at a sprint 12.
+// The outside elbow balances the turn.
 // The inside one is hardly tucked, because the armlet needs its room on whichever side she turns to.
 constexpr double GOpensPerDeg = 2.2;
+constexpr double GFullFoldCos = 0.71; // Apply the full bend below 45 degrees, none near the front of the swing (75).
+constexpr double GNoFoldCos = 0.26;
+constexpr double GWallTakesArmDeg = 5.0;
+constexpr double GWallTakesFoldDeg = 22.0; // Let the forearm unwind more gradually than the shoulder opens.
+constexpr double GForearmDelaySec = 0.012;
+constexpr double GMostForearmLagDeg = 3.0;
+constexpr double GMostPalmLagDeg = 6.0;
+constexpr double GPalmHalfLifeSec = 0.014;
+constexpr double GBackArcDeg = 4.0; // About two more centimetres between the rear elbow and her ribs
+constexpr double GArmBlendSec = 0.10;
 constexpr double GTucksPerDeg = 0.12;
 constexpr double GMostTuckDeg = 1.0;
 constexpr double GDrivesPerDeg = 1.35; // The authored run already takes the elbow well behind her.
@@ -87,6 +98,11 @@ constexpr double GWalksCmPerSec = 220.0;
 constexpr double GReadySec = 0.08;
 constexpr double GReadyKneeRad = 0.38; // 22 degrees
 constexpr double GReadyRoomCm = 1.0;
+constexpr double GRecoveryBlendSec = 0.075;
+constexpr double GRecoveryExitSec = 0.32;   // Keep the first step out of a pivot from reaching back again
+constexpr double GClearForRecoveryCm = 7.0; // By then the toes are clear even with the heel high
+constexpr double GStartFolding = 0.46;      // The ankle trails the hip by this fraction of the leg
+constexpr double GMostBehindHip = 0.60;     // Just over 45 cm on her rig
 constexpr double GWalksOverCm = 3.0;       // The same at a walk, whose legs are straighter
 constexpr double GOnePlaneCm = 1.5;        // Feet this far off one plane stand on paving, twice as far on two levels
 constexpr double GLeastSlopeTilt = 0.0002; // One degree
@@ -270,6 +286,26 @@ FMurimHeroPrint WantedPrint(const FMurimHeroPoseInput& Input, int32 Side, const 
 	return Print;
 }
 
+/** A shallow joint between planks can be too small to count as a stair but still catch the heel. */
+double ClearSeamDeg(const FMurimHeroPoseInput& Input, const FMurimHeroFootGoal& Goal, double Pitch)
+{
+	const bool bArrives = Goal.LandSec >= 0.0 && Goal.LandSec < GFlatAheadSec;
+	if ((!bArrives && !Goal.bPlanted) || Goal.bAtRim || Input.Score.bOnTreads || Goal.Hold < 1.0 ||
+	    Goal.UnderHeelCm == FMurimHeroFootGoal::NoGround || Goal.Normal.Z < 0.999)
+	{
+		return Pitch;
+	}
+	const FVector Along = MurimHeroMath::YawQuat(Goal.Print.YawDeg).GetForwardVector();
+	const double Slope = FVector::DotProduct(Along, Goal.Normal) / Goal.Normal.Z;
+	const double Rise = Goal.UnderHeelCm - Goal.Print.BallCm.Z - FMurimHeroRig::HeelToBallCm * Slope;
+	if (Rise <= 0.5 || Rise > GHeelStepCm)
+	{
+		return Pitch;
+	}
+	const double Down = MurimHeroMath::Ease((GFlatAheadSec - Goal.LandSec) / GFlatAheadSec);
+	return FMath::Min(Pitch, -Down * FMath::RadiansToDegrees(FMath::Asin(Rise / FMurimHeroRig::HeelToBallCm)));
+}
+
 /** The swing may ask for more fold than a knee has, or to pass over the hip on a steep climb. Pass so much lower. */
 double FoldUnderHipCm(const FMurimHeroLeg& Leg, const FVector& Hip, const FVector& Ankle)
 {
@@ -313,48 +349,81 @@ bool CanPass(const FMurimHeroPoseInput& Input, int32 Side)
 	return !Goal.bPlanted && !Input.Score.Feet[Side].bAir;
 }
 
-// The heel rotates around the ball even in the first frame of a lift.
-// A gap at the ankles alone cannot keep it clear of the opposite toes.
-void ClearSandals(const FMurimHeroPoseInput& Input, const FMurimHeroRig& Rig, const FVector (&Normals)[2],
-                  FMurimHeroPrint (&Print)[2])
+// The heel rocks around the ball on release. The toe of a high free foot can meet the other ankle
+// while the two soles are still clear of each other.
+struct FSandal
 {
-	if (!Input.Score.bTurning || Input.Score.bOnTreads || Input.Goals[0].bAtRim || Input.Goals[1].bAtRim)
+	FVector Heel, Toe, Ankle;
+
+	FSandal(const FMurimHeroLeg& Leg, FMurimHeroPrint Print, const FVector& Normal, double HeelDeg)
 	{
-		return;
-	}
-	FVector Heel[2], Toe[2];
-	for (int32 Side = 0; Side < 2; ++Side)
-	{
-		const FMurimHeroLeg& Leg = Rig.Legs[Side];
-		const FTransform Foot = Leg.FootOf(Print[Side], Normals[Side]);
+		Print.PitchDeg += HeelDeg;
+		const FTransform Foot = Leg.FootOf(Print, Normal);
 		const FQuat Along = Foot.GetRotation() * Leg.FlatFromFoot.Inverse();
 		const FVector Centre = Foot.GetLocation() + Along.GetUpVector() * (Leg.BallFromAnkle.Z + 3.5);
-		Heel[Side] = Centre - Along.GetForwardVector() * 1.5;
-		Toe[Side] = Centre + Along.GetForwardVector() * (Leg.BallFromAnkle.X + 2.5);
+		Heel = Centre - Along.GetForwardVector() * 1.5;
+		Toe = Centre + Along.GetForwardVector() * (Leg.BallFromAnkle.X + 2.5);
+		Ankle = Foot.GetLocation() + FVector::UpVector * 4.0;
 	}
-	FVector A, B;
-	FMath::SegmentDistToSegmentSafe(Heel[0], Toe[0], Heel[1], Toe[1], A, B);
-	const FVector Gap = B - A;
-	const double Need = 10.5 - Gap.Size();
-	if (Need <= 0.0)
+
+	// The higher sandal passes both the sole and the ankle below it.
+	FVector GapTo(const FSandal& Other) const
 	{
-		return;
+		FVector A, B;
+		FMath::SegmentDistToSegmentSafe(Heel, Toe, Other.Heel, Other.Toe, A, B);
+		const FVector Gap = B - A;
+		FMath::SegmentDistToSegmentSafe(Heel, Toe, Other.Heel, Other.Ankle, A, B);
+		// With the soles already passing, a heel on the far side must not reverse the step.
+		const FVector ToAnkle = B - A;
+		return ToAnkle.SizeSquared() < Gap.SizeSquared() && FVector::DotProduct(ToAnkle.GetSafeNormal2D(), Gap) > 0.0
+		           ? ToAnkle
+		           : Gap;
 	}
-	const bool Free[] = {CanPass(Input, 0), CanPass(Input, 1)};
-	const double Shift = FMath::Min(6.0, Need * (Free[0] && Free[1] ? 0.5 : 1.0));
-	for (int32 Side = 0; Side < 2; ++Side)
+
+	// At the edge of the clear footprint, take only the part of a step that fits.
+	FVector WithinBody(FVector By, bool bShared, double LiftCm) const
 	{
-		// Only move a free sole within the body's own clear footprint.
-		if (Free[Side] && Input.Goals[Side].HeldBackCm.IsNearlyZero())
+		constexpr double InsideCm = 31.0; // Inside the capsule, including a 3 cm margin.
+		if (!bShared)
 		{
-			const FVector By = Gap.GetSafeNormal2D() * (Side ? Shift : -Shift);
-			constexpr double InsideCm = 31.0; // Inside the capsule, including a 3 cm margin.
-			if ((Toe[Side] + By).Size2D() <= InsideCm && (Heel[Side] + By).Size2D() <= InsideCm)
+			for (const FVector& End : {Toe, Heel})
 			{
-				Print[Side].BallCm += By;
+				if (End.Size2D() <= InsideCm)
+				{
+					By = (End + By).GetClampedToMaxSize2D(InsideCm) - End;
+				}
 			}
 		}
+		if (FMath::Max((Toe + By).Size2D(), (Heel + By).Size2D()) <= InsideCm + UE_KINDA_SMALL_NUMBER)
+		{
+			return By;
+		}
+		return bShared ? FVector::ZeroVector : FVector::UpVector * (By.Size2D() * MurimHeroMath::Ease(LiftCm / 5.0));
 	}
+};
+
+/** Horizontal step for the right foot, reversed for the left. A loaded ankle needs a little more space. */
+FVector SandalStep(const FMurimHeroPoseInput& Input, const FSandal (&Shoes)[2], bool bShared)
+{
+	const bool bLeftOver = bShared ? Input.Goals[0].LiftCm > Input.Goals[1].LiftCm : CanPass(Input, 0);
+	const FVector Gap = bLeftOver ? Shoes[0].GapTo(Shoes[1]) : -Shoes[1].GapTo(Shoes[0]);
+	const double Width = bShared ? 10.5 : 11.0;
+	if (Gap.SizeSquared() >= FMath::Square(Width))
+	{
+		return FVector::ZeroVector;
+	}
+	const double Across = FMath::Sqrt(FMath::Square(Width) - Gap.Z * Gap.Z);
+	const double Shift = bShared ? (Width - Gap.Size()) * 0.5 : Across - Gap.Size2D();
+	return Gap.GetSafeNormal2D() * FMath::Min(6.0, Shift);
+}
+
+// Taking up the whole clearance in one frame can fold a straight knee abruptly on release.
+// When both feet can move, ease in each one's share as its knee bends.
+double FreeKnee(const FMurimHeroLeg& Leg, double ReachSq)
+{
+	const double Straight = FMath::Square(FMurimHeroLegSolve::StraightCm(Leg));
+	const double Soft = FMath::Square(FMurimHeroLegSolve::SoftReachCm(Leg));
+	return MurimHeroMath::Ease((Straight - ReachSq) / (Straight - Soft));
 }
 
 double PassingWidthCm(const FMurimHeroPoseInput& Input)
@@ -435,6 +504,38 @@ double AnkleGapCm(const FMurimHeroRig& Rig, const FVector (&Normals)[2], const F
 	return Gap;
 }
 
+/** When an obstacle interrupts the turn, finish passing the loaded ankle even after steering stops. */
+double PassingShare(const FMurimHeroPoseInput& Input, const FMurimHeroRig& Rig, const FVector (&Normals)[2],
+                    const FMurimHeroPrint (&Print)[2], bool bShared)
+{
+	if (Input.Score.bOnTreads || Input.Goals[0].bAtRim || Input.Goals[1].bAtRim)
+	{
+		return 0.0;
+	}
+	if (Input.Score.bTurning)
+	{
+		return 1.0;
+	}
+	if (Input.Score.bWalks)
+	{
+		return 0.0;
+	}
+	if (bShared)
+	{
+		return Input.BrakeLeftSec > 0.0 ? 1.0 : 0.0;
+	}
+	const FVector Right = Input.ComponentToWorld.InverseTransformVectorNoScale(
+	    MurimHeroMath::YawQuat(Input.FacingYawDeg).GetRightVector());
+	// Either foot may be across the centre line when they exchange support.
+	if (FVector::DotProduct(Print[0].BallCm, Right) > 3.0 || FVector::DotProduct(Print[1].BallCm, Right) < -3.0)
+	{
+		return 1.0;
+	}
+	// A normal stride passes closer at speed than a shuffle at rest.
+	const double Close = FMath::Lerp(8.0, 3.0, MurimHeroMath::Ease(Input.SpeedCmPerSec / GWalksCmPerSec));
+	return MurimHeroMath::Ease((Close - AnkleGapCm(Rig, Normals, Print, Right)) / 2.0);
+}
+
 /** Takes one ankle towards its place beside the other leg, as far as the way there is clear. */
 void EaseAnkleRoom(const FMurimHeroFootGoal& Goal, double WantCm, double Dt, double& InOutCm, double& InOutSpeed)
 {
@@ -478,6 +579,9 @@ void FMurimHeroPoser::Init(const FMurimHeroRig& InRig)
 	BehindCm = BehindSpeed = FVector::ZeroVector;
 	bBodyKnown = false;
 	ShiftCm = ShiftSpeed = FVector::ZeroVector;
+	TurnRecovery = 0.0;
+	RunSwing = 0.0;
+	PalmTrail[0] = PalmTrail[1] = 0.0;
 	HeelLean[0] = HeelLean[1] = HeelSpeed[0] = HeelSpeed[1] = 0.0;
 	ToesUpDeg[0] = ToesUpDeg[1] = 0.0;
 	ToesUpSpeed[0] = ToesUpSpeed[1] = 0.0;
@@ -485,6 +589,7 @@ void FMurimHeroPoser::Init(const FMurimHeroRig& InRig)
 	KneeSpeed[0] = KneeSpeed[1] = 0.0;
 	AnkleRoomCm[0] = AnkleRoomCm[1] = 0.0;
 	AnkleRoomSpeed[0] = AnkleRoomSpeed[1] = 0.0;
+	SandalCm[0] = SandalCm[1] = FVector::ZeroVector;
 	FlatDeg[0] = FlatDeg[1] = 0.0;
 	ChestLead = HeadLead = FMurimHeroLead{};
 	LeftDeg = LastFacingDeg = 0.0;
@@ -662,13 +767,22 @@ FQuat FMurimHeroPoser::LeanTurn(const FMurimHeroLeanNow& Lean, const FQuat& Face
 }
 
 /** On top of the clip's own swing and seen from her ribs, so the arms keep time with her legs. */
-FQuat FMurimHeroPoser::ArmTurn(const FMurimHeroLeanNow& Lean, int32 Side) const
+void FMurimHeroPoser::BalanceArm(const FMurimHeroPoseInput& Input, int32 Side)
 {
+	const FMurimHeroLeanNow& Lean = Input.Lean;
+	if (RunSwing == 0.0 || Input.bStalled)
+	{
+		PalmTrail[Side] = 0.0;
+	}
+	if (Lean.IsNone() && RunSwing == 0.0)
+	{
+		return;
+	}
 	const FQuat Ribs = Component[Rig.Chest].GetRotation() * Rig.RefComponent[Rig.Chest].GetRotation().Inverse() *
 	                   MurimHeroMath::YawQuat(Rig.ForwardYawDeg);
 	const double Outward = Side == 0 ? -1.0 : 1.0;
 	const double Outside = -Lean.ArmsDeg * Outward; // Above zero for the arm on the outside of the curve
-	const double Open = Outside > 0.0 ? Outside * GOpensPerDeg : FMath::Max(Outside * GTucksPerDeg, -GMostTuckDeg);
+	const double Balance = Outside > 0.0 ? Outside * GOpensPerDeg : FMath::Max(Outside * GTucksPerDeg, -GMostTuckDeg);
 	const FVector Elbow =
 	    Rig.LowerArms[Side] == INDEX_NONE
 	        ? -Ribs.GetUpVector()
@@ -676,6 +790,16 @@ FQuat FMurimHeroPoser::ArmTurn(const FMurimHeroLeanNow& Lean, int32 Side) const
 	const double Back = -FVector::DotProduct(Elbow, Ribs.GetForwardVector());
 	const double Down = -FVector::DotProduct(Elbow, Ribs.GetUpVector());
 	const double BehindDeg = FMath::RadiansToDegrees(FMath::Atan2(Back, FMath::Max(Down, 1.0)));
+	FollowThrough(Input, Side, BehindDeg);
+	// Let the elbow come round the ribs on its way back, then pass close again.
+	// Preserve the arc as she leans. Only the wall pullback can take it away.
+	const double Free = 1.0 - MurimHeroMath::Ease(Lean.ArmBackDeg[Side] / GWallTakesArmDeg);
+	const double Arc = GBackArcDeg * MurimHeroMath::Ease(RunSwing) * MurimHeroMath::Ease((BehindDeg - 8.0) / 32.0);
+	const double Open = Balance + Arc * Free;
+	if (Lean.IsNone() && Open == 0.0)
+	{
+		return;
+	}
 	const double Drive =
 	    FMath::Max(0.0, Lean.ForwardDeg) * GDrivesPerDeg * MurimHeroMath::Ease(BehindDeg / GAllBehindDeg);
 	const FQuat Swing(Ribs.GetRightVector(), FMath::DegreesToRadians(Drive + Lean.ArmBackDeg[Side]));
@@ -683,7 +807,57 @@ FQuat FMurimHeroPoser::ArmTurn(const FMurimHeroLeanNow& Lean, int32 Side) const
 	// barely moves an elbow at the back of its swing and can turn a wrist under.
 	const FVector Axis = FVector::CrossProduct(Swing.RotateVector(Elbow), Ribs.GetRightVector())
 	                         .GetSafeNormal(UE_SMALL_NUMBER, Ribs.GetForwardVector());
-	return FQuat(Axis, FMath::DegreesToRadians(Open * Outward)) * Swing;
+	const FQuat Trail(Ribs.GetUpVector(), FMath::DegreesToRadians(Lean.PivotLagDeg));
+	TurnBone(Component[Rig.UpperArms[Side]], Trail * FQuat(Axis, FMath::DegreesToRadians(Open * Outward)) * Swing);
+	DirtyBones[Rig.UpperArms[Side]] = 1;
+}
+
+/** The shoulder is posed. Its children still have their local clip rotations, before the hand clearance check. */
+void FMurimHeroPoser::FollowThrough(const FMurimHeroPoseInput& Input, int32 Side, double BehindDeg)
+{
+	const FMurimHeroLeanNow& Lean = Input.Lean;
+	const int32 Shoulder = Rig.UpperArms[Side];
+	const int32 Elbow = Rig.LowerArms[Side];
+	const int32 Hand = Rig.Hands[Side];
+	if (Elbow == INDEX_NONE || Hand == INDEX_NONE || Rig.Parents[Elbow] != Shoulder || Rig.Parents[Hand] != Elbow)
+	{
+		return;
+	}
+	// Both links in forearm space. Use the bend plane of the actual pose and lose leverage near full extension,
+	// where a tiny change of pose could otherwise reverse the hinge.
+	const FQuat Turn = Posed[Elbow].GetRotation();
+	const FVector Upper = Turn.UnrotateVector(Posed[Elbow].GetLocation()).GetSafeNormal();
+	const FVector Lower = Posed[Hand].GetLocation().GetSafeNormal();
+	const FVector Hinge = FVector::CrossProduct(Upper, Lower);
+	const double Low =
+	    MurimHeroMath::Ease((FVector::DotProduct(Upper, Lower) - GNoFoldCos) / (GFullFoldCos - GNoFoldCos));
+	const double Free = 1.0 - MurimHeroMath::Ease(Lean.ArmBackDeg[Side] / GWallTakesFoldDeg);
+	const FVector PerDeg = Hinge * (FMath::DegreesToRadians(Free) / FMath::Max(0.35, Hinge.Size()));
+	double LagDeg = 0.0;
+	double PalmLagDeg = 0.0;
+	if (PosesSeen > 1 && !Input.bStalled && RunSwing > 0.0)
+	{
+		// Both samples predate balance corrections. Work in collarbone space so turning the body adds no impulse.
+		const FQuat Now = Posed[Shoulder].GetRotation();
+		const FQuat Before = OlderPosed[Shoulder].GetRotation();
+		const FVector Axis = (Now * Turn).RotateVector(Hinge.GetSafeNormal());
+		const auto Delay = [&](const FVector& Swing, double Limit)
+		{
+			const double Rate = FMath::RadiansToDegrees(FVector::DotProduct(Swing, Axis)) / LastDt;
+			const double Lag = Rate * GForearmDelaySec;
+			return -MurimHeroMath::Ease(RunSwing) * Lag / FMath::Sqrt(1.0 + FMath::Square(Lag / Limit));
+		};
+		LagDeg = Delay(TurnBetween(Before, Now), GMostForearmLagDeg) * MurimHeroMath::Ease((BehindDeg - 2.0) / 22.0);
+		// The hand trails the whole forearm past the hip and keeps swinging as the elbow folds in front.
+		const FQuat OldArm = Before * OlderPosed[Elbow].GetRotation();
+		PalmLagDeg = Delay(TurnBetween(OldArm, Now * Turn), GMostPalmLagDeg);
+	}
+	const FQuat Fold = FQuat::MakeFromRotationVector(PerDeg * (Low * (Lean.ElbowDeg[Side] + LagDeg)));
+	Posed[Elbow].SetRotation((Turn * Fold).GetNormalized());
+	// The palm already inherits the elbow's turn. Only the difference belongs at the wrist.
+	PalmTrail[Side] += (PalmLagDeg - PalmTrail[Side]) * (1.0 - FMath::Pow(0.5, Input.Dt / GPalmHalfLifeSec));
+	const double Wrist = Low * (Lean.HandDeg[Side] - Lean.ElbowDeg[Side]) + PalmTrail[Side];
+	TurnBone(Posed[Hand], FQuat::MakeFromRotationVector(PerDeg * Wrist));
 }
 
 FQuat FMurimHeroPoser::FallTurn(int32 Bone, double FacingDeg) const
@@ -809,6 +983,9 @@ void FMurimHeroPoser::Compose(const FMurimHeroPoseInput& Input)
 	const double Facing = Input.FacingYawDeg - ComponentYaw;
 	Posed[0] *= FTransform(MurimHeroMath::YawQuat(FRotator::NormalizeAxis(Facing - Rig.ForwardYawDeg)));
 	EaseLead(Input);
+	const bool bRuns = Input.Score.bPaces && !Input.Score.bWalks;
+	const double Step = Input.Dt / GArmBlendSec;
+	RunSwing = Input.bSnap ? 0.0 : FMath::Clamp(RunSwing + (bRuns ? Step : -Step), 0.0, 1.0);
 	const FQuat Face = MurimHeroMath::YawQuat(Facing);
 	const auto LeanBy = [&Input, &Face](double Share) { return LeanTurn(Input.Lean, Face, Share); };
 	FTrunkTurn Trunk;
@@ -834,10 +1011,9 @@ void FMurimHeroPoser::Compose(const FMurimHeroPoseInput& Input)
 		{
 			DirtyBones[Bone] = 1;
 		}
-		if (const int32 Side = UpperArmSide(Rig, Bone); Trunk.bLeans && Side != INDEX_NONE)
+		if (const int32 Side = UpperArmSide(Rig, Bone); Side != INDEX_NONE && Rig.IsUsable())
 		{
-			TurnBone(Component[Bone], ArmTurn(Input.Lean, Side));
-			DirtyBones[Bone] = 1;
+			BalanceArm(Input, Side);
 		}
 		if (Bone == Rig.Head)
 		{
@@ -1141,7 +1317,7 @@ void FMurimHeroPoser::SeparateSwing(const FMurimHeroPoseInput& Input, const FVec
 	}
 	for (int32 Side = 0; Side < 2; ++Side)
 	{
-		if (!CanPass(Input, Side))
+		if (!CanPass(Input, Side) || Input.Goals[Side].PushesOff())
 		{
 			AnkleRoomCm[Side] = AnkleRoomSpeed[Side] = 0.0;
 			continue;
@@ -1154,8 +1330,68 @@ void FMurimHeroPoser::SeparateSwing(const FMurimHeroPoseInput& Input, const FVec
 	}
 }
 
+/** Where each free sandal wants to be. A wall can interrupt the turn and leave a foot still passing as she stops. */
+void FMurimHeroPoser::SandalRoom(const FMurimHeroPoseInput& Input, const FVector (&Normals)[2],
+                                 const FMurimHeroPrint (&Print)[2], FVector (&OutBy)[2]) const
+{
+	OutBy[0] = OutBy[1] = FVector::ZeroVector;
+	const bool Free[] = {CanPass(Input, 0), CanPass(Input, 1)};
+	if (!Free[0] && !Free[1])
+	{
+		return;
+	}
+	const bool bShared = Free[0] && Free[1];
+	const double Pass = PassingShare(Input, Rig, Normals, Print, bShared);
+	if (Pass == 0.0)
+	{
+		return;
+	}
+	// When a heel is still lifted over the support, account for the roll that will follow in SolveLeg.
+	const auto Shoe = [&](int32 Side)
+	{ return FSandal(Rig.Legs[Side], Print[Side], Normals[Side], bShared || Input.bSnap ? 0.0 : HeelLean[Side]); };
+	const FSandal Shoes[] = {Shoe(0), Shoe(1)};
+	const FVector Step = SandalStep(Input, Shoes, bShared);
+	if (Step.IsZero())
+	{
+		return;
+	}
+	for (int32 Side = 0; Side < 2; ++Side)
+	{
+		const FMurimHeroFootGoal& Goal = Input.Goals[Side];
+		// A foot that a wall holds back has no room to give.
+		if (Free[Side] && Goal.HeldBackCm.IsNearlyZero())
+		{
+			const FVector By = Side ? Step : -Step;
+			const double Share = bShared && !Input.bSnap ? FreeKnee(Rig.Legs[Side], LastReachSq[Side]) : 1.0;
+			OutBy[Side] = Shoes[Side].WithinBody(By, bShared, Goal.LiftCm) * (Share * Pass);
+		}
+	}
+}
+
+/** The room can be gone from one frame to the next, at a wall or as the turn ends. The foot takes a few to follow. */
+void FMurimHeroPoser::ClearSandals(const FMurimHeroPoseInput& Input, const FVector (&Normals)[2],
+                                   FMurimHeroPrint (&InOutWanted)[2])
+{
+	FVector By[2];
+	SandalRoom(Input, Normals, InOutWanted, By);
+	for (int32 Side = 0; Side < 2; ++Side)
+	{
+		if (!CanPass(Input, Side))
+		{
+			SandalCm[Side] = FVector::ZeroVector; // A planted sole stays where it is
+			continue;
+		}
+		const FVector Change = By[Side] - SandalCm[Side];
+		SandalCm[Side] += Input.bSnap ? Change : Change.GetClampedToMaxSize(GSandalCmPerSec * Input.Dt);
+		InOutWanted[Side].BallCm += SandalCm[Side];
+	}
+}
+
 void FMurimHeroPoser::PlaceFeet(const FMurimHeroPoseInput& Input)
 {
+	// Fade into and out of the shorter backswing even when the direction changes at full extension.
+	const double Step = Input.Score.bTurning ? Input.Dt / GRecoveryBlendSec : -Input.Dt / GRecoveryExitSec;
+	TurnRecovery = Input.bSnap ? 0.0 : FMath::Clamp(TurnRecovery + Step, 0.0, 1.0);
 	FMurimHeroPrint Wanted[2];
 	FVector Normals[2];
 	for (int32 Side = 0; Side < 2; ++Side)
@@ -1174,7 +1410,7 @@ void FMurimHeroPoser::PlaceFeet(const FMurimHeroPoseInput& Input)
 		                    .GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector);
 	}
 	SeparateSwing(Input, Normals, Wanted);
-	ClearSandals(Input, Rig, Normals, Wanted);
+	ClearSandals(Input, Normals, Wanted);
 	ShiftHips(Input, Wanted);
 	const double Want = WantedPelvisCm(Input, Wanted, Normals);
 	if (Input.bSnap)
@@ -1319,6 +1555,34 @@ void FMurimHeroPoser::EaseReach(int32 Side, const FVector& Hip, const FVector& N
 		    FMath::Max(From + Room * (1.0 - FMath::Exp((From - Far) / Room)), FMath::Min(Far, OwnReachCm[Side]));
 		InOutPrint.BallCm += Off * ((Eased / Far - 1.0) * Share);
 	}
+}
+
+/** Once the toes are clear, let the knee fold instead of trailing a straight leg along the old line of travel. */
+void FMurimHeroPoser::RecoverHeel(const FMurimHeroPoseInput& Input, int32 Side, const FVector& Normal,
+                                  FMurimHeroPrint& InOutPrint) const
+{
+	const FMurimHeroFootGoal& Goal = Input.Goals[Side];
+	// A foot can lose its hold just before the clip releases it. It still has to finish pushing off.
+	const FMurimHeroFootPlan& Plan = Input.Score.Feet[Side];
+	if (TurnRecovery <= 0.0 || Input.Score.bWalks || Plan.bPlant || Plan.bAir || Goal.bAtRim || Goal.LiftCm <= 0.0)
+	{
+		return;
+	}
+	const FMurimHeroLeg& Leg = Rig.Legs[Side];
+	const FVector Off = Leg.FootOf(InOutPrint, Normal).GetLocation() - Component[Leg.Thigh].GetLocation();
+	const FVector Ahead = Input.ComponentToWorld.InverseTransformVectorNoScale(
+	    MurimHeroMath::YawQuat(Input.FacingYawDeg).GetForwardVector());
+	// Ease out the extra reach behind the hip, keeping the room between the two feet as they pass.
+	const double Excess = -FVector::DotProduct(Off, Ahead) - GStartFolding * Leg.LengthCm();
+	if (Excess <= 0.0)
+	{
+		return;
+	}
+	const double Room = (GMostBehindHip - GStartFolding) * Leg.LengthCm();
+	const double Draw = Excess - Room * (1.0 - FMath::Exp(-Excess / Room));
+	const double Free = MurimHeroMath::Ease(Goal.LiftCm / GClearForRecoveryCm) * OverPaving(Input, 4.0) *
+	                    MurimHeroMath::Ease(TurnRecovery);
+	InOutPrint.BallCm += (Ahead + FVector::UpVector * 0.2) * (Draw * Free);
 }
 
 void FMurimHeroPoser::LevelToes(const FMurimHeroPoseInput& Input, int32 Index, double HeightCm, const FVector& Normal)
@@ -1585,7 +1849,7 @@ void FMurimHeroPoser::RollHeel(const FMurimHeroPoseInput& Input, int32 Side, con
                                FMurimHeroPrint& InOutPrint)
 {
 	const FMurimHeroFootGoal& Goal = Input.Goals[Side];
-	const double LeanedDeg = HeelPitchDeg(Input, Side, InOutPrint, Normal);
+	const double LeanedDeg = ClearSeamDeg(Input, Goal, HeelPitchDeg(Input, Side, InOutPrint, Normal));
 	const double Step = GHeelDegPerSec * Input.Dt;
 	// A heel that came up to keep its foot in reach goes down again slowly once that has left the ground.
 	// A heel clearing the last edge on the way down has to come back before the body lands on it.
@@ -1645,6 +1909,7 @@ void FMurimHeroPoser::SolveLeg(const FMurimHeroPoseInput& Input, int32 Side, con
 			Print.BallCm +=
 			    Away * (FMath::Min(1.0, ReachCm(Side) / FMath::Max(Away.Size(), 1.0)) - 1.0) * OnLevel(Input);
 		}
+		RecoverHeel(Input, Side, Normal, Print);
 		EaseOverEdge(Input, Side, Normal, Print);
 		BendForStrike(Input, Side, Normal, Print);
 		BrakeKnee(Input, Side, Normal, Input.Score.Feet[Side].bAir ? -UE_BIG_NUMBER : Wanted.BallCm.Z - Goal.LiftCm,
@@ -1759,6 +2024,7 @@ void FMurimHeroPoser::Evaluate(const FMurimHeroClipSet& Clips, const FMurimHeroP
 	else
 	{
 		LastReachSq[0] = LastReachSq[1] = 0.0;
+		TurnRecovery = 0.0;
 	}
 	ArmGuard.Step(Rig, Input.bSnap ? 0.0 : Input.Dt, Component, DirtyBones);
 	Hair.Step(Rig, FMurimHeroHairInput{Input.ComponentToWorld, Input.WindCmPerSec2, Input.bSnap ? 0.0 : Input.Dt},

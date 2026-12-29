@@ -16,6 +16,10 @@ constexpr double GLeastWayCmPerSec = 60.0; // Slower, the way she goes says noth
 // of a mouse. The arms balance what the trunk has begun.
 constexpr double GSideHalfLifeSec = 0.05;
 constexpr double GArmsHalfLifeSec = 0.065;
+constexpr double GElbowHalfLifeSec = 0.082;
+constexpr double GHandHalfLifeSec = 0.115;
+constexpr double GOutsideFoldPerDeg = 1.4;
+constexpr double GInsideFoldPerDeg = 0.55;
 // By the speed that is still missing, because that is the most on the very first step. The speed itself eases in. From
 // a jog to a sprint 210 cm/s are missing. Coming down, the sprint's own lean leaves with the legs and less is needed.
 constexpr double GForwardDegPerCmPerSec = 0.024;
@@ -133,6 +137,19 @@ const FMurimHeroLeanNow& FMurimHeroLean::Step(const FMurimHeroClipSet& Clips, co
 		const double Side = Score.bLeans ? WantedSideDeg(Motion, Dt) : 0.0;
 		Follow(Now.SideDeg, SideSpeed, Side, GSideHalfLifeSec, Dt);
 		Follow(Now.ArmsDeg, ArmsSpeed, Side, GArmsHalfLifeSec, Dt);
+		// A pivot is already in the clip. Let the arms finish turning after the ribs, without adding more lean.
+		const double Lead =
+		    Score.bTurnsOnBall ? FRotator::NormalizeAxis(Motion.TorsoYawDeg - Motion.FacingYawDeg) : 0.0;
+		Follow(Now.PivotLagDeg, PivotLagSpeed, FMath::Clamp(-0.18 * Lead, -4.0, 4.0), GArmsHalfLifeSec, Dt);
+		// Each arm keeps its own momentum when the outside of the turn switches sides.
+		// Give the palm the same destination as the elbow so the wrist relaxes in a steady curve.
+		for (int32 Arm = 0; Arm < 2; ++Arm)
+		{
+			const bool bOutside = Arm == 0 ? Side > 0.0 : Side < 0.0;
+			const double Fold = FMath::Abs(Side) * (bOutside ? GOutsideFoldPerDeg : GInsideFoldPerDeg);
+			Follow(Now.ElbowDeg[Arm], ElbowSpeed[Arm], Fold, GElbowHalfLifeSec, Dt);
+			Follow(Now.HandDeg[Arm], HandSpeed[Arm], Fold, GHandHalfLifeSec, Dt);
+		}
 		const double Drives = WantedOutOfCornerDeg(Motion, Score, Dt);
 		const double Forward =
 		    bKnown ? FMath::Min(WantedForwardDeg(Clips, Motion, Score, Dt) + Drives, GMostForwardDeg) : 0.0;

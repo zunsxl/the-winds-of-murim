@@ -51,6 +51,7 @@ public:
 	{
 		Config = InConfig;
 		bHasCachedQuery = false;
+		bHasFailedBeside = false;
 		LastQueryWorld.Reset();
 		LastQueryIgnored.Reset();
 	}
@@ -92,8 +93,11 @@ private:
 
 	bool SampleHeight(const FQuery& Query, double AlongCm, double& OutZ) const;
 	bool CanReuseCachedQuery(const FQuery& Query) const;
+	bool CanReuseMovingQuery(const FQuery& Query) const;
 	bool IsGroundUneven(const FQuery& Query);
 	void SampleGround(const FQuery& Query, bool bReuseCoarse = false);
+	void BridgeSlits();
+	bool IsRecentFailedBeside(const FQuery& Query, const FVector& RiserWorldCm) const;
 	bool GoesOn(int32 From, double Sign) const;
 	void FindRisers(const FQuery& Query);
 	FRiser RefineRiser(const FQuery& Query, int32 Before, int32 After) const;
@@ -116,7 +120,12 @@ private:
 	FVector LastFeetCm = FVector::ZeroVector;
 	FVector LastQueryFeetCm = FVector::ZeroVector;
 	FVector2D LastQueryDir = FVector2D(1.0, 0.0);
+	double LastQuerySpeedCmPerSec = 0.0;
 	TWeakObjectPtr<const UWorld> LastQueryWorld;
 	TWeakObjectPtr<const AActor> LastQueryIgnored;
 	bool bHasCachedQuery = false;
+	FVector LastFailedBesideFeetCm = FVector::ZeroVector;
+	FVector LastFailedBesideRiserWorldCm = FVector::ZeroVector;
+	FVector2D LastFailedBesideDir = FVector2D(1.0, 0.0);
+	bool bHasFailedBeside = false;
 };

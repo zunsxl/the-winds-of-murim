@@ -110,15 +110,32 @@ class ImportTests(unittest.TestCase):
 
     def test_optimization_policies_for_sdf_uvs_collision_and_fallback(self):
         imp = self.importer
-        # Distance fields skipped for Vista, Plants <= 3 m, and small wares <= 0.7 m; preserved for structures/large trees.
+        # Distance fields skipped for Vista, hillside Forest/Garden beds, Plants <= 3 m, Trade/Furniture <= 1.2 m,
+        # and other small wares <= 0.7 m; preserved for structures, large stalls/furniture > 1.2 m, and city hero trees.
         self.assertEqual(imp.distance_field_scale({"group": "Vista", "slots": [], "min": [0, 0, 0], "max": [90, 90, 40]}), 0.0)
-        self.assertEqual(imp.distance_field_scale({"group": "Plants", "slots": ["Leaf_A"], "min": [0, 0, 0], "max": [2, 2, 2.5]}), 0.0)
-        self.assertEqual(imp.distance_field_scale({"group": "Plants", "slots": ["Leaf_A"], "min": [0, 0, 0], "max": [4, 4, 6]}), 0.3)
+        self.assertEqual(imp.distance_field_scale({"group": "Plants", "name": "SM_Shrub_A", "slots": ["Leaf_A"], "min": [0, 0, 0], "max": [2, 2, 2.5]}), 0.0)
+        self.assertEqual(imp.distance_field_scale({"group": "Plants", "name": "SM_Tree_Camphor_A", "slots": ["Leaf_Broad"], "min": [0, 0, 0], "max": [4, 4, 6]}), 0.3)
+        self.assertEqual(imp.distance_field_scale({"group": "Plants", "name": "SM_Forest_A", "slots": ["Bark", "Leaf_Broad"], "min": [0, 0, 0], "max": [6, 6, 12]}), 0.0)
+        self.assertEqual(imp.distance_field_scale({"group": "Plants", "name": "SM_Garden_Beans", "slots": ["Earth", "Leaf_Broad"], "min": [0, 0, 0], "max": [3.4, 1, 2.1]}), 0.0)
         self.assertEqual(imp.distance_field_scale({"group": "Plants", "slots": ["Grass_Blade"], "min": [0, 0, 0], "max": [3.6, 3.2, .7]}), 0.0)
         self.assertEqual(imp.distance_field_scale({"group": "Trade", "slots": [], "min": [0, 0, 0], "max": [0.5, 0.5, 0.5]}), 0.0)
+        self.assertEqual(imp.distance_field_scale({"group": "Trade", "slots": [], "min": [0, 0, 0], "max": [1.1, 0.8, 0.9]}), 0.0)
+        self.assertEqual(imp.distance_field_scale({"group": "Trade", "slots": [], "min": [0, 0, 0], "max": [1.6, 1.0, 1.2]}), 0.8)
+        self.assertEqual(imp.distance_field_scale({"group": "Furniture", "slots": [], "min": [0, 0, 0], "max": [1.2, 0.6, 0.8]}), 0.0)
+        self.assertEqual(imp.distance_field_scale({"group": "Furniture", "slots": [], "min": [0, 0, 0], "max": [1.8, 1.0, 1.0]}), 0.8)
+        self.assertEqual(imp.distance_field_scale({"group": "Street", "slots": [], "min": [0, 0, 0], "max": [0.9, 0.4, 0.8]}), 0.4)
         self.assertEqual(imp.distance_field_scale({"group": "Walls", "slots": [], "min": [0, 0, 0], "max": [40, 2, 6]}), 1.01)
         self.assertEqual(imp.distance_field_scale({"group": "Bridges", "slots": [], "min": [0, 0, 0], "max": [30, 6, 5]}), 1.01)
         self.assertEqual(imp.distance_field_scale({"group": "Houses", "slots": [], "min": [0, 0, 0], "max": [30, 12, 10]}), 0.6)
+
+        # Vista FarTrees keep masked MI_Leaf_* materials and foliage PreserveArea so silhouettes stay feathery.
+        with patch.object(imp, "exists", return_value=True):
+            for slot in ("Leaf_Broad", "Leaf_Maple", "Leaf_Pine"):
+                self.assertEqual(imp.slot_material(slot, "Vista"), f"{imp.MATERIALS}/MI_{slot}")
+                self.assertEqual(imp.slot_material(slot, "Plants"), f"{imp.MATERIALS}/MI_{slot}")
+        for slot in ("Leaf_Broad", "Leaf_Maple", "Leaf_Pine"):
+            self.assertTrue(imp.is_foliage({"group": "Vista", "slots": ["Bark", "Moss", slot]}))
+        self.assertTrue(imp.is_foliage({"group": "Plants", "slots": ["Bark", "Leaf_Broad"]}))
 
         # Half-precision UVs for props/foliage/doors/boats; full precision for tiled architecture.
         for grp in ("Furniture", "Trade", "Street", "Plants", "Doors", "Boats"):

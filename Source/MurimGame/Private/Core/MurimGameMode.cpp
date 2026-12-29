@@ -45,6 +45,14 @@ void ResumeBootGcIfPaused()
 {
 	MurimBootGc::ReleasePause();
 }
+
+void FlushDeferredUserSettings()
+{
+	if (UMurimUserSettings* Settings = UMurimUserSettings::Get())
+	{
+		Settings->FlushDeferredConfigSave();
+	}
+}
 } // namespace
 
 AMurimGameMode::AMurimGameMode()
@@ -325,7 +333,7 @@ void AMurimGameMode::BeginHeroAsyncPreload()
 	}
 	HeroPreloadHandle = UAssetManager::GetStreamableManager().RequestAsyncLoad(
 	    MoveTemp(AssetPaths), FStreamableDelegate::CreateUObject(this, &AMurimGameMode::OnHeroAsyncPreloadComplete),
-	    FStreamableManager::AsyncLoadHighPriority);
+	    FStreamableManager::DefaultAsyncLoadPriority);
 	if (HeroPreloadHandle.IsValid() && HeroPreloadHandle->HasLoadCompleted())
 	{
 		OnHeroAsyncPreloadComplete();
@@ -378,6 +386,32 @@ void AMurimGameMode::OnHeroAsyncPreloadComplete()
 	}
 }
 
+void AMurimGameMode::FlushPendingBootPreloadsBeforeSession()
+{
+	if (DisplayFontPreloadHandle.IsValid())
+	{
+		TSharedPtr<FStreamableHandle> FontHandle = MoveTemp(DisplayFontPreloadHandle);
+		if (FontHandle->IsLoadingInProgress())
+		{
+			FontHandle->WaitUntilComplete();
+		}
+	}
+	if (HeroPreloadHandle.IsValid() && PlayMode != EMurimPlayMode::Hero)
+	{
+		// FStreamableHandle::CancelHandle() does not abort already-queued FAsyncLoadingThread2 requests;
+		// draining and releasing at the Title -> LiveCity boundary prevents SK_HuaYan + 32 clips from
+		// causing a 180+ ms AsyncLoading freeze mid-gameplay.
+		TSharedPtr<FStreamableHandle> PinnedHandle = MoveTemp(HeroPreloadHandle);
+		bFlushingHeroPreload = true;
+		if (PinnedHandle->IsLoadingInProgress())
+		{
+			PinnedHandle->WaitUntilComplete();
+		}
+		PinnedHandle->ReleaseHandle();
+		bFlushingHeroPreload = false;
+	}
+}
+
 void AMurimGameMode::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
 	FTSTicker::RemoveTicker(PipelineHoldTicker);
@@ -397,6 +431,7 @@ void AMurimGameMode::EndPlay(const EEndPlayReason::Type EndPlayReason)
 		DisplayFontPreloadHandle->CancelHandle();
 		DisplayFontPreloadHandle.Reset();
 	}
+	FlushDeferredUserSettings();
 	CachedGhostCamera.Reset();
 	CachedHero.Reset();
 	Super::EndPlay(EndPlayReason);
@@ -629,11 +664,13 @@ void AMurimGameMode::StartNewSession()
 	{
 		ReturnHeroToStart();
 	}
+	FlushPendingBootPreloadsBeforeSession();
 	TransitionSessionState(EMurimGameSessionState::LiveCity);
 }
 
 void AMurimGameMode::ReturnToTitle()
 {
+	FlushDeferredUserSettings();
 	bQuitRequested = false;
 	SettingsCaller = EMurimModalCaller::None;
 	PlayMode = EMurimPlayMode::Inspection; // Settings opened from the title keep the harbour view
@@ -664,6 +701,7 @@ void AMurimGameMode::OpenPausedModal(EMurimGameSessionState ModalState)
 	{
 		return;
 	}
+	FlushDeferredUserSettings();
 	if (UWorld* World = GetWorld())
 	{
 		if (UMurimTimeWeatherSubsystem* TimeWeather = World->GetSubsystem<UMurimTimeWeatherSubsystem>())
@@ -824,6 +862,7 @@ void AMurimGameMode::ToggleHudVisibility()
 
 void AMurimGameMode::RequestQuit()
 {
+	FlushDeferredUserSettings();
 	bQuitRequested = true;
 	QuitRequestedDelegate.Broadcast();
 

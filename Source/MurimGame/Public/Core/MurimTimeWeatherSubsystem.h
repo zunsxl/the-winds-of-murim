@@ -133,6 +133,10 @@ public:
 	{
 		return LocalFogDirtyUpdateCount;
 	}
+	uint64 GetLampShadowRefreshCount() const
+	{
+		return LampShadowRefreshCount;
+	}
 	int32 GetShadowCastingUrbanLightCount() const
 	{
 		return ActiveShadowCastingUrbanLights;
@@ -308,7 +312,27 @@ private:
 	{
 		TWeakObjectPtr<ULightComponent> LightComp;
 		float BaseIntensity = 0.0f;
+		float MaxDrawDistanceCm = 0.0f;
+		float AttenuationRadiusCm = 0.0f;
 		bool bAllowShadow = false;
+		bool bShadowAwake = false;
+		bool bWithinDrawRange = true;
+		bool bRefreshYawToggle = false;
+	};
+
+	struct FRoomLampEntry
+	{
+		FVector LocationCm = FVector::ZeroVector;
+		double AttenuationRadiusCm = 1.0;
+		FLinearColor ColoredLumens = FLinearColor::Black;
+	};
+
+	struct FCachedShelterVolumeEntry
+	{
+		TWeakObjectPtr<AMurimInteriorShelterVolume> Volume;
+		FBox WorldBounds = FBox(ForceInit);
+		double RoomAreaSqM = 0.0;
+		TArray<FRoomLampEntry> RoomLamps;
 	};
 
 	struct FVfxPushCache
@@ -323,6 +347,7 @@ private:
 	{
 		TWeakObjectPtr<UNiagaraComponent> Comp;
 		bool bIsBeacon = false;
+		bool bDistanceCulled = false;
 		FVfxPushCache Cache;
 		float LastUrbanWeight = -1.0f;
 	};
@@ -358,6 +383,7 @@ private:
 	{
 		TWeakObjectPtr<UNiagaraComponent> Comp;
 		ESJLocalVfxKind Kind = ESJLocalVfxKind::Floaters;
+		bool bDistanceCulled = false;
 		FVfxPushCache Cache;
 		bool bBankRunoffChecked = false;
 	};
@@ -418,28 +444,43 @@ private:
 	void BuildMpcSnapshot();
 	void PushSnapshotToMpc();
 	void PushMotionSnapshotToMpc();
+	void StepMotionModelLive(float DeltaTime);
 	void StepRegisteredBerths(bool bForceAll = false);
 	void UpdateLightingAndVfx(bool bForceImmediate = false);
 	void UpdateWindowLighting(float SunLux);
-	void UpdateUrbanAndLowTierLighting(float UrbanLightWeight);
+	void ResetUrbanShadowWakeFlags(bool bUrbanLit, bool bForceImmediate, bool bDuskStagger);
+	void ResetUrbanLightDrawRange();
+	void ApplyAllUrbanLights(float Weight, bool bUrbanLit, bool bForceImmediate, bool bDuskStagger);
+	void UpdateUrbanAndLowTierLighting(float UrbanLightWeight, bool bForceImmediate = false);
+	static bool IsUrbanLightOutsideDrawRange(const FCachedLightEntry& Entry, const ULightComponent& Comp,
+	                                         const FVector& CamPosCm, double DrawDistScale);
+	void UpdateUrbanLightDrawDistanceCulling(bool bForce = false);
+	void StepDuskShadowWake();
 	void UpdateCameraShelterAndDistrict();
 	void UpdateFrustumTrackedVfxLocations();
+	void SyncFlameVfxDistanceCulling(float UrbanWeight, float SimSpeed, const FVector& WindVec, double ViewDistScale);
+	void SyncLocalVfxDistanceCulling(float SeasonFloat, float SimSpeed, const FVector& WindVec, double ViewDistScale);
+	void UpdateVfxDistanceCulling(bool bForce = false);
 	/** Applies the map's own air and light profile. Returns false when the map uses the shared drivers. */
+	void ApplyAtmosphereLocalFog(float PocketRadial, float PocketHeight, const FLinearColor& Albedo,
+	                             bool bForceImmediate);
 	bool DriveAtmosphereProfile(bool bForceImmediate = false);
 	/** Eases the indoor exposure offset toward the camera's place. Does nothing once it has arrived. */
 	void StepIndoorExposure(float DeltaTime);
-	FLinearColor ComputeRoomLampLux(const AMurimInteriorShelterVolume& Room, const FVector& EyeCm) const;
+	void RebuildRoomLampIndex();
+	FLinearColor ComputeRoomLampLux(const FCachedShelterVolumeEntry& Room, const FVector& EyeCm);
 	void ApplyIndoorLight();
 	void UseCityTranslucencyGrid(bool bLumen);
 	void UseCitySkyOcclusion(bool bWanted);
 	void UseCityShadows(bool bCity);
 	void LetSkyThroughLeaves(bool bWanted);
+	bool InvalidateOneLampShadow(FCachedLightEntry& Entry);
+	void RefreshLampShadowBatch(int32 MaxLamps);
 	void StepLampShadowRefresh(float DeltaTime);
-	void EndLampShadowRefresh();
+	static void TightenLocalVfxBounds(UNiagaraComponent& Comp, ESJLocalVfxKind Kind);
 	/** Washing, drying racks and open food are taken in while it rains or snows. */
 	void UpdateFairWeatherProps();
-	void DriveLocalFogVolumes(float DayWeight, float DawnWeight, float DuskWeight, float NightWeight,
-	                          float ShelterFogScale);
+	void DriveLocalFogVolumes(float ShelterFogScale, bool bForceImmediate = false);
 	void UpdateVfxLocation(UNiagaraComponent* Comp, const FVector& TargetLoc) const;
 	void UpdateNiagaraSystem(EVfxSlot Slot, float SpawnRateScale, float SimSpeed, const FVector& WindVec);
 	void ApplyCachedVfxParams(UNiagaraComponent* Comp, FVfxPushCache& Cache, float SpawnRateScale, float SimSpeed,
@@ -501,10 +542,23 @@ private:
 	TSet<FObjectKey> CachedFoliageCrownKeys;
 	TArray<TWeakObjectPtr<UPrimitiveComponent>> OpenCrowns;
 	int32 CityShadowTier = 0; // 0 leaves the preset alone, 1 Low, 2 Epic.
+	bool bCityShadowOverride = false;
 	FVector LampShadowEyeCm = FVector(UE_BIG_NUMBER);
 	float LampShadowAge = 0.0f;
 	int32 LampShadowRefreshes = 0;
-	bool bLampShadowRefreshing = false;
+	int32 LampShadowCursor = 0;
+	int32 LampShadowWaveProgress = 0;
+	uint64 LampShadowRefreshCount = 0;
+	int32 DuskShadowWakeCursor = 0;
+	bool bHasVfxCullCamPos = false;
+	FVector LastVfxCullCamPosCm = FVector::ZeroVector;
+	double LastVfxViewDistScale = -1.0;
+	bool bHasLightCullCamPos = false;
+	FVector LastLightCullCamPosCm = FVector::ZeroVector;
+	double LastLightCullDistScale = -1.0;
+	bool bRoomLampIndexDirty = true;
+	bool bHasLastBerthCamLoc = false;
+	FVector LastBerthCamLocCm = FVector::ZeroVector;
 #if !UE_BUILD_SHIPPING
 	TOptional<bool> ForcedShuangjinCityMode;
 	TOptional<float> LampTestEmission;
@@ -544,12 +598,6 @@ private:
 		FLinearColor Albedo = FLinearColor::Black;
 	};
 
-	struct FCachedShelterVolumeEntry
-	{
-		TWeakObjectPtr<AMurimInteriorShelterVolume> Volume;
-		FBox WorldBounds = FBox(ForceInit);
-	};
-
 	float EvaluateCachedShelterSuppression(const FVector& WorldPointCm);
 
 	TWeakObjectPtr<ADirectionalLight> CachedSunLight;
@@ -572,6 +620,7 @@ private:
 	TSet<FObjectKey> CachedShelterVolumeKeys;
 	TArray<TWeakObjectPtr<ULocalFogVolumeComponent>> CachedLocalFogVolumes;
 	TArray<FCachedLightEntry> CachedUrbanLights;
+	TArray<int32> ShadowUrbanLightIndices;
 	TArray<FCachedLightEntry> CachedWindowLights;
 	float LastWindowLightScale = -1.0f;
 	TArray<FCachedLightEntry> CachedLowTierFillLights;

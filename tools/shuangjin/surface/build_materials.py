@@ -214,7 +214,9 @@ const float2 step_[5] = {float2(0., 0.), float2(34., 13.), float2(-13., 34.), fl
 float shelter = Dry > .99 ? 1. : saturate(max(VC.a, Dry));
 float uneven = 0.;
 [branch] if (Dry <= .99 && mapped >= .5) {
-    [branch] if (dist > 4000. || (Wet <= .001 && Snow <= .001)) {
+#if SJ_GROUND
+    // 5-tap cardinal gather only on near ground pixels that can hold puddles (down to bevel up > .12) or flat wet/snow ground.
+    [branch] if (dist > 4000. || !((Puddle > .001 && PuddleGain > .001 && up > .12) || ((Wet > .001 || Snow > .001) && up > .7))) {
         float2 at_ = roofUV, part_ = frac(at_*4096. - .498);
         float4 over_ = Roof.GatherRed(RoofSampler, at_) - P.z;
         float4 bare_ = 1. - smoothstep(Cover, Cover*2.75, over_);
@@ -236,6 +238,14 @@ float uneven = 0.;
         }
         shelter = 1. - open_*.2;
     }
+#else
+    // Walls, roofs, timber, cloth, bark and props never pool water, so 1 GatherRed suffices even in rain/snow (-16 R16F texels/px).
+    float2 at_ = roofUV, part_ = frac(at_*4096. - .498);
+    float4 over_ = Roof.GatherRed(RoofSampler, at_) - P.z;
+    float4 bare_ = 1. - smoothstep(Cover, Cover*2.75, over_);
+    float open_ = lerp(lerp(bare_.w, bare_.z, part_.x), lerp(bare_.x, bare_.y, part_.x), part_.y);
+    shelter = 1. - open_;
+#endif
 }
 // The drip line wanders over a hand's breadth. Speckle belongs to a wall, on a floor it would tear the edge into bright flakes.
 float expo = smoothstep(.12, .88, 1. - shelter + (M2.a - .5)*.26 + (M2.b - .5)*lerp(.30, .05, saturate(up*1.6)));
@@ -437,16 +447,19 @@ nt.xy += (De.rg*2. - 1.)*Detail*close*(1. - mk);
 rough += (De.b - .5)*.10*Detail*close;
 
 // The river: algae below, a wet band, then a pale salt and silt line. Water level is world Z 0.
-float zt = P.z + (M2.g - .5)*30. + (M1.r - .5)*22. - 9.*S.g;
-float tideOn = Tide*(1. - Dry)*step(P.z, 260.);
-float under = (1. - smoothstep(30., 58., zt))*tideOn;
-float damp = (1. - smoothstep(62., 118., zt))*tideOn;
-float line_ = exp(-pow((zt - 112.)/13., 2.))*tideOn;
-alb = lerp(alb, lerp(float3(.018, .021, .012), float3(.052, .056, .028), saturate(H*.7 + M2.b*.5)), under*.84);
-alb *= 1. - .42*damp*(1. - under);
-alb = lerp(alb, float3(.36, .335, .28), line_*.34*smoothstep(.35, .8, M2.b*.5 + H*.6));
-rough = lerp(rough, lerp(.42, .62, H), damp*.8);
-metal *= 1. - under;
+float under = 0., damp = 0.;
+[branch] if (Tide > 0.001 && Dry < 0.99 && P.z < 260.) {
+    float zt = P.z + (M2.g - .5)*30. + (M1.r - .5)*22. - 9.*S.g;
+    float tideOn = Tide*(1. - Dry);
+    under = (1. - smoothstep(30., 58., zt))*tideOn;
+    damp = (1. - smoothstep(62., 118., zt))*tideOn;
+    float line_ = exp(-pow((zt - 112.)/13., 2.))*tideOn;
+    alb = lerp(alb, lerp(float3(.018, .021, .012), float3(.052, .056, .028), saturate(H*.7 + M2.b*.5)), under*.84);
+    alb *= 1. - .42*damp*(1. - under);
+    alb = lerp(alb, float3(.36, .335, .28), line_*.34*smoothstep(.35, .8, M2.b*.5 + H*.6));
+    rough = lerp(rough, lerp(.42, .62, H), damp*.8);
+    metal *= 1. - under;
+}
 
 #if SJ_GROUND
 float2 rDx = ddx(RUV), rDy = ddy(RUV);
@@ -463,8 +476,14 @@ float4 V = float4(.5, .5, .5, .5);
 // ---- weather ----
 float hit = expo*lerp(.50 + .28*thread + .22*M1.g, 1., saturate(up*1.9))*(1. - smoothstep(.15, .55, -Ng.z));
 float wet = saturate(Wet*hit);
+float soak = 0., film = 0., spec = Spec;
+#if SJ_GROUND
+[branch] if (Wet > 0.001 || Rain > 0.001 || Puddle > 0.001 || damp > 0.001) {
+#else
+[branch] if (Wet > 0.001 || damp > 0.001) {
+#endif
 // 1. soaked: water in the pores darkens and warms the colour, with little shine.
-float soak = wet*lerp(Porous, 1., mk);                                // moss is a sponge, a dry tuft in a wet floor glares under a lamp
+soak = wet*lerp(Porous, 1., mk);                                      // moss is a sponge, a dry tuft in a wet floor glares under a lamp
 float3 deep = alb*alb/(max(dot(alb, float3(.3, .55, .15)), .02) + .001);
 #if SJ_GROUND
 // Open ground receives up to twice the light of ground under a roof. The stone has to lose more than that before it reads as wet.
@@ -478,22 +497,22 @@ alb = lerp(alb, lerp(alb, deep, .35)*.46, soak*.86);
 // Water that has gone in leaves the face as rough as it was. Filled pores reflect less than dry stone or thread, never more.
 // Any extra gloss here mirrors the whole overcast sky at a walking angle, and gives back all the darkening.
 rough = lerp(rough, rough*.95, soak);
-float spec = lerp(Spec, min(Spec, .02), soak);
+spec = lerp(Spec, min(Spec, .02), soak);
 #elif SJ_FIBRE_PARAM
 float flat_ = smoothstep(.55, .92, up)*saturate(Porous*1.5)*(1. - Metal);
 rough = lerp(rough, rough*lerp(lerp(.80, .95, flat_), .95, Fibre), soak);
-float spec = lerp(Spec, min(Spec, .02), lerp(wet*flat_, soak, Fibre));
+spec = lerp(Spec, min(Spec, .02), lerp(wet*flat_, soak, Fibre));
 alb *= 1. - .34*wet*flat_*(1. - Fibre);
 #else
 // A level board or tile is seen at the same walking angle as a floor. Walls and posts keep their sheen.
 float flat_ = smoothstep(.55, .92, up)*saturate(Porous*1.5)*(1. - Metal);
 rough = lerp(rough, rough*lerp(.80, .95, flat_), soak);
-float spec = lerp(Spec, min(Spec, .02), wet*flat_);
+spec = lerp(Spec, min(Spec, .02), wet*flat_);
 alb *= 1. - .34*wet*flat_;                                           // open boards take the same light as open stone
 #endif
 // 2. film: a thin skin on what cannot soak, broken by height and by the runs.
 float glaze = 0.;
-float film = saturate(wet*1.5 - .42)*(1. - .62*Porous)*smoothstep(1.25, .05, H*.70 + (M2.g - .5)*.25);
+film = saturate(wet*1.5 - .42)*(1. - .62*Porous)*smoothstep(1.25, .05, H*.70 + (M2.g - .5)*.25);
 #if SJ_GROUND
 // At a walking angle even half a skin returns more sky than dry stone returns light, so a filmed lane would look dry. Drawn as
 // thin threads it was a white hairline web. Only earth, gravel and mud keep a broad faint shine. Laid stone shines in its pools.
@@ -594,30 +613,34 @@ spec = lerp(spec, lerp(.255, .035, slot), smoothstep(.40, 1., pool));
 alb *= 1. - .35*slot*wet;
 ao = lerp(ao, 1., pool*.8*(1. - slot));
 #endif
+}
 
 // 4. snow lies where something holds it: whole on level ground, in bands down a roof's pans and crowns, as a line on every
 // stone or brick edge that looks up. Relief in world space decides, and only broad soft noise varies the depth.
-float ledge = mul(nt, (MaterialFloat3x3)Parameters.TangentToWorld).z;
-float held = lerp(ledge, Ng.z, .55) + .14*VC.b + .05*(1. - H);
-float drift = (M1.a - .5)*.22 + (M2.a - .5)*.16;
-float under_ = smoothstep(.10, .85, 1. - shelter + (M2.a - .5)*.25);     // a soft drip edge, not a torn one
-float start = lerp(1.10, .52, Snow);
-float sn = smoothstep(start - .16, start + .26, held + drift)*saturate(Snow*3.)*under_;
-sn = lerp(sn, under_, smoothstep(.93, .985, Ng.z)*smoothstep(.45, .95, Snow));
-// A dusting clings to upward edges on a wall, thinner than its own colour.
-float dust = smoothstep(.16, .62, ledge)*(1. - smoothstep(.35, .70, Ng.z))*Snow*under_*.42;
-// Feet and carts press the worn line into thin grey slush. It fades out over a stride, with no hard flakes.
-float slush = smoothstep(.22, .75, VC.g + (M1.g - .5)*.25)*(1. - .35*M2.r);
-float white = max(sn*(1. - .62*slush*(.75 + .25*H)), dust);
-float rime = Frost*under_*(1. - white)*smoothstep(.25, 1.1, H*.8 + M2.g*.3)*(.30 + .4*up);
-alb = lerp(alb, alb*1.35 + float3(.050, .056, .066), rime*.8);           // frost greys a surface, it does not repaint it
-rough = lerp(rough, .62, rime*.6);
-alb = lerp(alb, float3(.72, .755, .81)*(.84 + .14*M2.g + .10*De.b), white);
-rough = lerp(rough, .72 - .10*De.b, white);
-metal *= 1. - white;
-spec = lerp(spec, .4, white);
-nt = lerp(nt, normalize(float3(nt.xy*.30 + (De.rg*2. - 1.)*.45*close, 1.)), white);
-ao = lerp(ao, 1., white*.7);
+float white = 0.;
+[branch] if (Snow > 0.001 || Frost > 0.001) {
+    float ledge = mul(nt, (MaterialFloat3x3)Parameters.TangentToWorld).z;
+    float held = lerp(ledge, Ng.z, .55) + .14*VC.b + .05*(1. - H);
+    float drift = (M1.a - .5)*.22 + (M2.a - .5)*.16;
+    float under_ = smoothstep(.10, .85, 1. - shelter + (M2.a - .5)*.25);     // a soft drip edge, not a torn one
+    float start = lerp(1.10, .52, Snow);
+    float sn = smoothstep(start - .16, start + .26, held + drift)*saturate(Snow*3.)*under_;
+    sn = lerp(sn, under_, smoothstep(.93, .985, Ng.z)*smoothstep(.45, .95, Snow));
+    // A dusting clings to upward edges on a wall, thinner than its own colour.
+    float dust = smoothstep(.16, .62, ledge)*(1. - smoothstep(.35, .70, Ng.z))*Snow*under_*.42;
+    // Feet and carts press the worn line into thin grey slush. It fades out over a stride, with no hard flakes.
+    float slush = smoothstep(.22, .75, VC.g + (M1.g - .5)*.25)*(1. - .35*M2.r);
+    white = max(sn*(1. - .62*slush*(.75 + .25*H)), dust);
+    float rime = Frost*under_*(1. - white)*smoothstep(.25, 1.1, H*.8 + M2.g*.3)*(.30 + .4*up);
+    alb = lerp(alb, alb*1.35 + float3(.050, .056, .066), rime*.8);           // frost greys a surface, it does not repaint it
+    rough = lerp(rough, .62, rime*.6);
+    alb = lerp(alb, float3(.72, .755, .81)*(.84 + .14*M2.g + .10*De.b), white);
+    rough = lerp(rough, .72 - .10*De.b, white);
+    metal *= 1. - white;
+    spec = lerp(spec, .4, white);
+    nt = lerp(nt, normalize(float3(nt.xy*.30 + (De.rg*2. - 1.)*.45*close, 1.)), white);
+    ao = lerp(ao, 1., white*.7);
+}
 
 #if SJ_GROUND
 // Far country: one tile covers tens of metres there, so give way to a quiet canopy or field tone.
@@ -900,14 +923,14 @@ def m_blend():
 
 
 def m_bark():
-    g = Graph("M_SJ_Bark", max_world_position_offset_displacement=60.0)
+    g = Graph("M_SJ_Bark", max_world_position_offset_displacement=30.0)
     surface(g, sway="rb")
     return g.finish()
 
 
 def m_cloth():
     g = Graph("M_SJ_Cloth", two_sided=True, shading_model=ue.MaterialShadingModel.MSM_TWO_SIDED_FOLIAGE,
-              max_world_position_offset_displacement=40.0)
+              max_world_position_offset_displacement=25.0)
     base, k = surface(g, sway="b", sheet=True)
     through = g.code("Light through the weave", 3, {"C": base, "W": (k, "OWet"), "Through": g.scalar("Through", .3)}, "return C*Through*(1. - .35*W);")
     g.out(through, "SUBSURFACE_COLOR")
@@ -921,9 +944,13 @@ float3 c = D.rgb*1.25*(1. + .30*(M.r - .5) + .16*(age - .5));
 float3 season = Tint.rgb/max(dot(Tint.rgb, float3(.30, .52, .18)), .01);
 c *= lerp(float3(1., 1., 1.), season*lerp(.96, 1.12, M.g), saturate(Season*(.55 + .75*age)));
 c *= lerp(1., .42, VC.b)*lerp(float3(1., 1., 1.), float3(.86, .98, 1.06), VC.b);
-float wet = Wet*expo;
-c *= 1. - .24*wet;
-ORough = lerp(clamp(ORM.g + .05, .25, .95), lerp(.66, .50, saturate(Gloss*2.6)), wet*.75);
+float wet = 0.;
+ORough = clamp(ORM.g + .05, .25, .95);
+[branch] if (Wet > 0.001) {
+    wet = Wet*expo;
+    c *= 1. - .24*wet;
+    ORough = lerp(ORough, lerp(.66, .50, saturate(Gloss*2.6)), wet*.75);
+}
 float away = saturate(distance(P, Cam)/3500.);                      // far leaves are smaller than a pixel, their glints only sparkle
 ORough = lerp(ORough, max(ORough, .80), away);
 OSpec = Gloss*lerp(1., .55, wet)*lerp(1., .22, away);                                   // drops bead and roll off, they do not coat a leaf like glass
@@ -931,17 +958,21 @@ OSpec = Gloss*lerp(1., .55, wet)*lerp(1., .22, away);                           
 // Colour lasts through dusk: the eye loses it when the sun is some ten degrees down, not when it sets.
 float day = smoothstep(-.30, -.13, SunDir.z);
 c = lerp(dot(c, float3(.25, .60, .15)).xxx*float3(.86, .98, 1.10), c, lerp(.42, 1., day));
-float lie = smoothstep(.30, .80, VN.z)*Snow*expo;
-// Every blade of a tuft carries an upward normal, so by that alone it would be white from root to tip. Ask the card itself:
-// snow lies along the part that has bent over and catches on the tips, and the standing stems keep their colour.
-float3 card = cross(ddx(P), ddy(P));
-float flat_ = abs(card.z)/max(length(card), 1e-6);
-float tip = 1. - saturate(VC.b*2.6);
-lie *= lerp(1., smoothstep(.17, .77, .62*flat_ + .52*tip*tip + (M.r - .5)*.18 + (ORM.r - .5)*.16), Stand);
-float white = smoothstep(.15, .75, lie + (M.g - .5)*.35*Snow);      // whole sprays carry it, not specks
-c = lerp(c, float3(.72, .76, .82), white*.88);
-ORough = lerp(ORough, .75, white);
-c = lerp(c, float3(.50, .54, .58), Frost*expo*.18*(1. - white)*M.b);
+float3 dPx = ddx(P), dPy = ddy(P);
+float white = 0.;
+[branch] if (Snow > 0.001 || Frost > 0.001) {
+    float lie = smoothstep(.30, .80, VN.z)*Snow*expo;
+    // Every blade of a tuft carries an upward normal, so by that alone it would be white from root to tip. Ask the card itself:
+    // snow lies along the part that has bent over and catches on the tips, and the standing stems keep their colour.
+    float3 card = cross(dPx, dPy);
+    float flat_ = abs(card.z)/max(length(card), 1e-6);
+    float tip = 1. - saturate(VC.b*2.6);
+    lie *= lerp(1., smoothstep(.17, .77, .62*flat_ + .52*tip*tip + (M.r - .5)*.18 + (ORM.r - .5)*.16), Stand);
+    white = smoothstep(.15, .75, lie + (M.g - .5)*.35*Snow);      // whole sprays carry it, not specks
+    c = lerp(c, float3(.72, .76, .82), white*.88);
+    ORough = lerp(ORough, .75, white);
+    c = lerp(c, float3(.50, .54, .58), Frost*expo*.18*(1. - white)*M.b);
+}
 OAO = ORM.r*lerp(1., .38, VC.b);
 // Light through a leaf is greener than light off it, but only a little: strong red and green with weak blue reads as lime.
 float3 inner = lerp(dot(c, float3(.25, .60, .15)).xxx, c, .82);
@@ -950,6 +981,12 @@ OThrough = saturate(inner*float3(1.12, 1.28, .98)*ORM.b*Through*(1. - .8*white)*
 // Column and age only: a willow strand spans three rows, and must fall as one.
 float order = frac(floor(UV.x*4.)*.618 + age*5.3)*.55 + (1. - age)*.45;
 OAlpha = D.a - step(order, Bare*Fall*1.04 - .001)*2.;
+// Groundcover cull fade: dissolve smoothly across StartCullDistance..EndCullDistance using spatial dither.
+// Instances without StartCullDistance receive Fade = 1.0 and remain bit-identical.
+[branch] if (Fade < .999) {
+    float dither = InterleavedGradientNoise(Parameters.SvPosition.xy, 0.);
+    OAlpha = min(OAlpha, Fade - dither + .379);
+}
 // The mesh gives both faces of a leaf an upward normal on purpose. The engine turns it round on a back face, which would then
 // be lit from below. Turning it first cancels that.
 ONormal = float3(N.xy*(1. - .5*white), N.z)*Side;
@@ -959,7 +996,7 @@ return saturate(c);
 
 def m_leaf():
     g = Graph("M_SJ_Leaf", two_sided=True, shading_model=ue.MaterialShadingModel.MSM_TWO_SIDED_FOLIAGE, blend_mode=ue.BlendMode.BLEND_MASKED,
-              opacity_mask_clip_value=.38, max_world_position_offset_displacement=60.0)
+              opacity_mask_clip_value=.38, max_world_position_offset_displacement=50.0)
     uv, P = g.node("TextureCoordinate"), g.world()
     mac = g.tex("", "T_SJ_Macro", g.code("World tile", 2, {"P": P}, "return P.xy/900. + P.z*float2(.0007, .0011);"), "LINEAR_COLOR", False)
     ins = {"D": g.rgba(g.tex("Albedo", "T_Leaf_Broad_D", uv, "COLOR")), "N": (g.tex("Normal", "T_Leaf_Broad_N", uv, "NORMAL"), "RGB"),
@@ -967,7 +1004,7 @@ def m_leaf():
            "VN": g.node("VertexNormalWS"), "Dry": g.dry(), "Wet": g.mpc("Wetness"), "Snow": g.mpc("SnowCover"), "Frost": g.mpc("FrostLevel"),
            "Tint": g.mpc("SeasonalFoliageTint"), "Bare": g.mpc("DeciduousBareness"), "Season": g.scalar("Season", .5), "Fall": g.scalar("Fall", 0),
            "Through": g.scalar("Through", 1), "Gloss": g.scalar("Gloss", .35), "Stand": g.scalar("Stand", 0), "SunDir": g.mpc("SunDirection"),
-           "P": P, "Cam": g.node("CameraPositionWS"), "Side": g.node("TwoSidedSign")}
+           "P": P, "Cam": g.node("CameraPositionWS"), "Side": g.node("TwoSidedSign"), "Fade": g.node("PerInstanceFadeAmount")}
     k = g.code("Leaf", 3, ins, LEAF, dict(OSpec=1, ORough=1, OAO=1, OThrough=3, OAlpha=1, ONormal=3))
     for src, prop in ((k, "BASE_COLOR"), ((k, "ORough"), "ROUGHNESS"), ((k, "OAO"), "AMBIENT_OCCLUSION"), ((k, "OThrough"), "SUBSURFACE_COLOR"),
                       ((k, "OAlpha"), "OPACITY_MASK"), ((k, "ONormal"), "NORMAL")):
@@ -1204,16 +1241,22 @@ float strokes = smoothstep(.37, .73, crest);
 OSpec *= lerp(1., lerp(deepen, 1., strokes), graze*saturate(.35 + breeze));
 [branch] if (Gust.w > .5) {                                          // the game sets it on Low
     float2 here = abs(SvPositionToScreenPosition(Parameters.SvPosition).xy);
-    [branch] if (max(here.x, here.y + .15) > .72 && dist < 12000.) {
+    [branch] if (max(here.x, here.y + .15) > .72 && dist < 12000.
+                 && abs(P.x) < 26000. && abs(P.y) < 29000.) {
         float3 ray = normalize(lerp(float3(-V.xy, abs(V.z)), back, .35));
         float jitter = InterleavedGradientNoise(Parameters.SvPosition.xy, View.StateFrameIndexMod8);
         float hid = 0.;
         float3 hit = P + ray*7500.;
-        [loop] for (int i = 0; i < 24; ++i) {
-            float3 q = P + ray*(i + jitter)*320.;
-            float block = smoothstep(-60., 20., Roof.SampleLevel(RoofSampler, q.xy/60000. + .5, 0.).r - q.z);
+        // 10 adaptive accelerating steps (320 cm fine steps beside bridges/quays up to 7.5 m reach) with UV bounds exit.
+        float march = jitter*320.;
+        [loop] for (int i = 0; i < 10; ++i) {
+            float3 q = P + ray*march;
+            float2 uv = q.xy/60000. + .5;
+            if (any(abs(uv - .5) > .498)) break;
+            float block = smoothstep(-60., 20., Roof.SampleLevel(RoofSampler, uv, 0.).r - q.z);
             if (block > hid) { hid = block; hit = q; }
             if (hid > .95) break;
+            march += 320. + i*96.;
         }
         float4 clip = mul(float4(hit - Cam, 1.), ResolvedView.TranslatedWorldToClip);
         float2 rim_ = saturate(abs(clip.xy/max(clip.w, 1.))*5. - 4.);

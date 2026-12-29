@@ -153,15 +153,17 @@ Under [DEC-168](decisions.md#the-vermillion-deep), species and distribution rema
 
 ## 9. Three-stage cultivation language
 
-### Stage 1 — Grounded *wuxia*
+Under [DEC-179](decisions.md#cultivation-systems-expansion) ([world presentation and VFX](cultivation/world-presentation-and-npcs.md)), visual escalation introduces unmistakable *xuanhuan* spectacle from Realms 3–4+ while preserving grounded readability, reduced-effects clarity, and dark-doorway exposure balance ([DEC-167](decisions.md#visual-production-contract), [visual fidelity](visual-fidelity.md)).
 
-Martial life is expressed through athletic posture, steel weapons, clothing motion, timber architecture, and physical environment interaction. Grounded *qi* and *qinggong* effects emphasize crisp wind-streaks, dust/water ripples, and blade-flash readability without continuous glowing auras.
+### Stage 1 — Grounded *wuxia* (Realms 1–2)
 
-### Stage 2 — Grounded mystical cultivation
+Martial life is expressed through athletic posture, steel weapons, clothing motion, timber architecture, and physical environment interaction. Grounded *qi* and *qinggong* effects emphasize crisp wind-streaks, dust/water ripples, taut muscle, labored breath, and blade-flash readability without continuous glowing auras.
 
-At a shrine let the wind fall away, then let a single ribbon pull upstream against the flow. A carved bronze channel catches that reversal in a line of light. Ordered inscriptions and ritual craftsmanship introduce the supernatural through stone, bronze, talismans, and inner-qi formations. Localized amber-jade markings and controlled lines of light establish formal visual geometry tied directly to practitioner, weapon, or ritual object—stone, timber, and cloth remain clearly visible beneath the light.
+### Stage 2 — Visible *xuanhuan* cultivation (Realms 3–4+)
 
-### Stage 3 — Celestial *xianxia* / *xuanhuan*
+At a shrine let the wind fall away, then let a single ribbon pull upstream against the flow. A carved bronze channel catches that reversal in a line of light. From **Realms 3–4 onward**, clear *xuanhuan* spectacle enters active combat and rituals: localized amber-jade markings and controlled lines of light tied directly to practitioner, weapon, or ritual object; visible qi shrouds and armor; glowing resonance halos and rings; elemental shrouds; hardened metallic body mantles; and crisp Dao Domain boundaries. Stone, timber, and cloth remain clearly visible beneath the light, and attack telegraphs, exits, and Phantom Art physical clues stay legible on Epic and Low with reduced effects and across dark doorways.
+
+### Stage 3 — Celestial *xianxia* / *xuanhuan* (Realms 7–9)
 
 #### Garden of Immortals
 
@@ -169,7 +171,7 @@ The **Radiant Celestial Courts** occupy a floating garden above Rime Peak. From 
 
 On the island, follow a shaded gallery onto a pale stone moon bridge. Keep the tread edge visible against the water and the gaps between pavilion terraces. Use sage roof tiles, dusty pink blossom, warm ivory stone and blue-green water. Pick out ridge ornaments in aged gold. Keep the strongest light at the sanctuary doors. In ordinary weather, let the stone, falling water and cloud catch daylight without glowing outlines, constant rays or glitter.
 
-Radiant formations use organized gold geometry with controlled amber-jade continuity from Stage 2. Sky-splitting breakthroughs, heavenly tribulations, and peak *xuanhuan* phenomena follow this luminous language. Cosmic-ink vapor and constellation-covered dark crags remain excluded. No external game is approved as the celestial style target ([ART-RULE-004](decisions.md#art-sourcing-rules)).
+From **Realms 7–9**, radiant formations escalate into organized celestial gold geometry with controlled amber-jade continuity from Stage 2. Sky-splitting breakthroughs, 6- and 9-wave heavenly tribulations, and peak *xuanhuan* phenomena follow this luminous language while keeping exits, attack timing, and foreground silhouettes legible with effects reduced. Cosmic-ink vapor and constellation-covered dark crags remain excluded. No external game is approved as the celestial style target ([ART-RULE-004](decisions.md#art-sourcing-rules)).
 
 ## 10. Combat, traversal, and motion
 

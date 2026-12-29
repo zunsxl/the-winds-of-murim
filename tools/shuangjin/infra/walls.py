@@ -58,6 +58,26 @@ class Run:
         return [Run(self.a[a:b + 1]) for a, b in zip(cuts, cuts[1:]) if b > a]
 
 
+def _rubble_outlines(ln, lo, hi, zref, sz, rng, inside, u0, detail):
+    """Plan of the rubble in one face: cells about sz across, clipped to its sloping top."""
+    zmin = min(lo(u) for u in np.linspace(0, ln, 30))
+    polys = []
+    for q in st.voronoi_cells(ln, zref - zmin, sz, rng, 1.5, .44, .14):
+        q = q + (0, zmin)
+        c = q.mean(0)
+        a, b = lo(c[0]), hi(c[0])
+        if c[1] < a - sz * .4 or c[1] > b + sz * .2:
+            continue
+        sl = (hi(min(ln, c[0] + .3)) - hi(max(0, c[0] - .3))) / .6 if ln > .6 else 0
+        q = st.clip(q, np.array([-sl, 1.0]), b - sl * c[0])
+        if len(q) < 3 or (inside is not None and not inside(c[0] + u0, c[1])):
+            continue
+        q = st.shrink(q, .008)
+        if len(q) >= 3 and st.area(q) > .012:
+            polys.append(st.resample(q, 9 if not detail else 12))
+    return polys
+
+
 def face(m, r, z0, z1, rng, style="ashlar", out=0.0, batter=.04, color=(.28, .05, .15, 0), size=None, seed=None, u0=0.0, u1=None, inside=None, detail=True,
          thick=None, ext=(0.0, 0.0), lens=(.45, 1.1), finish=None):
     """Stone face between z0(u) and z1(u) (callables of arc length), laid on a closed core.
@@ -85,22 +105,7 @@ def face(m, r, z0, z1, rng, style="ashlar", out=0.0, batter=.04, color=(.28, .05
         if finish:
             finish(cells, m.v[-1].reshape(len(cells), -1, 3), m.c[-1].reshape(len(cells), -1, 4))
     else:
-        sz = size or .40
-        zmin = min(lo(u) for u in np.linspace(0, ln, 30))
-        polys = []
-        for q in st.voronoi_cells(ln, zref - zmin, sz, rng, 1.5, .44, .14):
-            q = q + (0, zmin)
-            c = q.mean(0)
-            a, b = lo(c[0]), hi(c[0])
-            if c[1] < a - sz * .4 or c[1] > b + sz * .2:
-                continue
-            sl = (hi(min(ln, c[0] + .3)) - hi(max(0, c[0] - .3))) / .6 if ln > .6 else 0
-            q = st.clip(q, np.array([-sl, 1.0]), b - sl * c[0])
-            if len(q) < 3 or (inside is not None and not inside(c[0] + u0, c[1])):
-                continue
-            q = st.shrink(q, .008)
-            if len(q) >= 3 and st.area(q) > .012:
-                polys.append(st.resample(q, 9 if not detail else 12))
+        polys = _rubble_outlines(ln, lo, hi, zref, size or .40, rng, inside, u0, detail)
         if not polys:
             return
         o = st.soften(np.array(polys), .20)
@@ -924,6 +929,18 @@ def _flake_lime(skin, rings, cuts):
     return np.array(samples), faces, profiles, back
 
 
+def _bedded_edge(profile, quad, skin, forward, shelter):
+    """A pale cut edge, then the damper bedding coat. Split both exactly at the chipped outline."""
+    lip, tint = [], []
+    for (s, i), (t, j) in zip(profile, profile[1:]):
+        base = [quad[3] + k * (quad[2] - quad[3]) for k in (s, t)]
+        band = [skin[i, 2:5], skin[j, 2:5], base[1], base[0]]
+        lip += band if forward else band[::-1]
+        shade = [(.10, .63, .01, shelter)] * 2 + [(.40, .16, .10, shelter)] * 2
+        tint += shade if forward else shade[::-1]
+    return lip, tint
+
+
 def _broken_edge(m, pt, ln, z0, top, mat, pieces, edges, grid, want, chips, joint, shelter):
     """The cut pieces along the outline of a fallen patch, and the thickness of the coat there.
 
@@ -962,13 +979,9 @@ def _broken_edge(m, pt, ln, z0, top, mat, pieces, edges, grid, want, chips, join
             lip += quad if forward else quad[::-1]
             tint.extend([(.22, .55, .04, shelter)] * 4)
             continue
-        # A pale cut edge, then the damper bedding coat. Split both exactly at the chipped outline.
-        for (s, i), (t, j) in zip(profile, profile[1:]):
-            base = [quad[3] + k * (quad[2] - quad[3]) for k in (s, t)]
-            band = [skin[i, 2:5], skin[j, 2:5], base[1], base[0]]
-            lip += band if forward else band[::-1]
-            shade = [(.10, .63, .01, shelter)] * 2 + [(.40, .16, .10, shelter)] * 2
-            tint += shade if forward else shade[::-1]
+        band, shade = _bedded_edge(profile, quad, skin, forward, shelter)
+        lip += band
+        tint += shade
     if lip:
         m.add(np.array(lip), np.arange(len(lip)).reshape(-1, 4), "Plaster_Damp", color=np.array(tint))
 
