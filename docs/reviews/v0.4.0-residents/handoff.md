@@ -6,7 +6,7 @@
 
 ## The 14 open city decisions
 
-The [Designer](seven/D-final.md) and [Art Reviewer](seven/R-final.md) each judged all 24 on `5a34cd326`. The [merge check](seven/README.md#integration-with-main) repeats the player views after integrating main. It carries no new votes. The [fifth reading](five/README.md) passed 15 twice. The latest readers both passed 01 and 14, but seven of the earlier joint passes did not repeat. Read the [changes of judgement](seven/README.md#from-the-fifth-reading-to-the-seventh) alongside the numerical checks. Do not carry forward a pass from a different reading.
+The [Designer](seven/D-final.md) and [Art Reviewer](seven/R-final.md) each judged all 24 on `5a34cd326`. The [merge check](seven/README.md#integration-with-main) repeats the player views after integrating main. It carries no new votes. The [fifth reading](five/README.md) passed 15 twice. The latest readers both passed 01 and 14, but seven of the earlier joint passes did not repeat. Read the [changes of judgement](seven/README.md#from-the-fifth-reading-to-the-seventh) alongside the numerical checks. The [matched player views](seven/changed.webp) show the same angles across builds. Do not carry forward a pass from a different reading.
 
 ### Both returned these eight
 

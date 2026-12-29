@@ -205,6 +205,16 @@
    "file": "work.webp",
    "sha256": "40d359688f6653f8795bdb313d0bd878ff3c719ba5896f3b969d2937f9f76c55",
    "bytes": 2324330
+  },
+  {
+   "file": "changed.webp",
+   "sha256": "40da4b2cda5c92a2cd45e4749a8bdd0951835ef483578fa63af7ce0ed5993623",
+   "bytes": 2055674
+  },
+  {
+   "file": "changed.json",
+   "sha256": "bbc2aa25ab6bb4590cdb75f9206cae892ba0a0b1571b6d92df43be5c3d6cd8fa",
+   "bytes": 18143
   }
  ]
 }
