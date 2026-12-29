@@ -379,6 +379,65 @@ FMurimConfigValidationResult MurimConfigValidator::ValidateHeroCameraConfig(FMur
 	return Result;
 }
 
+namespace
+{
+void ValidateMethodStrengths(const FMurimCultivationMethodConfig& M, FMurimConfigValidationResult& Out)
+{
+	// A better grade is never worse than the one below it.
+	RequireFiniteRange(M.SectTrainingRate, 1.0, 3.0, TEXT("Cultivation.SectTrainingRate"), Out);
+	RequireFiniteRange(M.GrandTrainingRate, M.SectTrainingRate, 3.0, TEXT("Cultivation.GrandTrainingRate"), Out);
+	RequireFiniteRange(M.SupremeTrainingRate, M.GrandTrainingRate, 3.0, TEXT("Cultivation.SupremeTrainingRate"), Out);
+	RequireFiniteRange(M.SectReserveSaving, 0.0, 0.25, TEXT("Cultivation.SectReserveSaving"), Out);
+	RequireFiniteRange(M.GrandReserveSaving, M.SectReserveSaving, 0.25, TEXT("Cultivation.GrandReserveSaving"), Out);
+	RequireFiniteRange(M.SupremeReserveSaving, M.GrandReserveSaving, 0.25, TEXT("Cultivation.SupremeReserveSaving"),
+	                   Out);
+	RequireFiniteRange(M.TraitReserveSaving, 0.0, 0.1, TEXT("Cultivation.TraitReserveSaving"), Out);
+	RequireFiniteRange(M.MaterialsPerStage, 1.0, 1000.0, TEXT("Cultivation.MaterialsPerStage"), Out);
+	RequireFiniteRange(M.SelfReliantMaterialRate, 1.0, 3.0, TEXT("Cultivation.SelfReliantMaterialRate"), Out);
+	RequireFiniteRange(M.SelfReliantGroundShare, 0.0, 1.0, TEXT("Cultivation.SelfReliantGroundShare"), Out);
+	RequireFiniteRange(M.SelfReliantTribulationIntensity, 1.0, 3.0, TEXT("Cultivation.SelfReliantTribulationIntensity"),
+	                   Out);
+	RequireFiniteRange(M.UnorthodoxTribulationIntensity, 1.0, 3.0, TEXT("Cultivation.UnorthodoxTribulationIntensity"),
+	                   Out);
+	RequireFiniteRange(M.UnorthodoxTrainingRate, 1.0, 3.0, TEXT("Cultivation.UnorthodoxTrainingRate"), Out);
+	RequireFiniteRange(M.UnorthodoxStagnationPerSession, 0.0, 100.0, TEXT("Cultivation.UnorthodoxStagnationPerSession"),
+	                   Out);
+	RequireFiniteRange(M.UnorthodoxHeartStrainPerSession, 0.0, 100.0,
+	                   TEXT("Cultivation.UnorthodoxHeartStrainPerSession"), Out);
+	RequireFiniteRange(M.UnorthodoxYamenHeat, 0.0, 100.0, TEXT("Cultivation.UnorthodoxYamenHeat"), Out);
+	RequireFiniteRange(M.UnorthodoxSectHostility, 0.0, 100.0, TEXT("Cultivation.UnorthodoxSectHostility"), Out);
+}
+
+void ValidateMethodChanges(const FMurimCultivationMethodConfig& M, FMurimConfigValidationResult& Out)
+{
+	RequireFiniteRange(M.FavorableTrainingRate, 1.0, 3.0, TEXT("Cultivation.FavorableTrainingRate"), Out);
+	RequireFiniteRange(M.ThinTrainingRate, 0.1, 1.0, TEXT("Cultivation.ThinTrainingRate"), Out);
+	RequireFiniteRange(M.CloudedTrainingRate, M.StagnantTrainingRate, 1.0, TEXT("Cultivation.CloudedTrainingRate"),
+	                   Out);
+	RequireFiniteRange(M.StagnantTrainingRate, 0.1, 1.0, TEXT("Cultivation.StagnantTrainingRate"), Out);
+	RequireFiniteRange(M.StagnationClearedPerDay, 0.1, 100.0, TEXT("Cultivation.StagnationClearedPerDay"), Out);
+	RequireFiniteRange(M.DaoHeartSettledPerDay, 0.1, 100.0, TEXT("Cultivation.DaoHeartSettledPerDay"), Out);
+	RequireFiniteRange(static_cast<double>(M.SectEvolutionRealm), 1.0, 9.0, TEXT("Cultivation.SectEvolutionRealm"),
+	                   Out);
+	RequireFiniteRange(static_cast<double>(M.GrandEvolutionRealm), M.SectEvolutionRealm, 9.0,
+	                   TEXT("Cultivation.GrandEvolutionRealm"), Out);
+	RequireFiniteRange(static_cast<double>(M.SupremeEvolutionRealm), M.GrandEvolutionRealm, 9.0,
+	                   TEXT("Cultivation.SupremeEvolutionRealm"), Out);
+	RequireFiniteRange(M.SectEvolutionHours, 1.0, 720.0, TEXT("Cultivation.SectEvolutionHours"), Out);
+	RequireFiniteRange(M.GrandEvolutionHours, 1.0, 720.0, TEXT("Cultivation.GrandEvolutionHours"), Out);
+	RequireFiniteRange(M.SupremeEvolutionHours, 1.0, 720.0, TEXT("Cultivation.SupremeEvolutionHours"), Out);
+	RequireFiniteRange(M.LowRealmSwitchHours, 1.0, 720.0, TEXT("Cultivation.LowRealmSwitchHours"), Out);
+	RequireFiniteRange(M.MiddleRealmSwitchHours, 1.0, 720.0, TEXT("Cultivation.MiddleRealmSwitchHours"), Out);
+	RequireFiniteRange(M.HighRealmSwitchHours, 1.0, 720.0, TEXT("Cultivation.HighRealmSwitchHours"), Out);
+	RequireFiniteRange(static_cast<double>(M.ReattunementSessions), 1.0, 100.0,
+	                   TEXT("Cultivation.ReattunementSessions"), Out);
+	RequireFiniteRange(static_cast<double>(M.FamiliarReattunementSessions), 1.0, M.ReattunementSessions,
+	                   TEXT("Cultivation.FamiliarReattunementSessions"), Out);
+	RequireFiniteRange(M.ReattunementStart, 0.1, 1.0, TEXT("Cultivation.ReattunementStart"), Out);
+	RequireFiniteRange(M.ReattunementFloor, 0.1, 1.0, TEXT("Cultivation.ReattunementFloor"), Out);
+}
+} // namespace
+
 FMurimConfigValidationResult MurimConfigValidator::ValidateCultivationConfig(FMurimCultivationConfig& InOutConfig)
 {
 	FMurimCultivationConfig& C = InOutConfig;
@@ -404,9 +463,13 @@ FMurimConfigValidationResult MurimConfigValidator::ValidateCultivationConfig(FMu
 	RequireFiniteRange(C.EssenceFavorableHours, 0.04, C.EssenceHours, TEXT("Cultivation.EssenceFavorableHours"),
 	                   Result);
 	RequireFiniteRange(C.EssenceHours, 0.04, C.SoulEssenceHours / 2.0, TEXT("Cultivation.EssenceHours"), Result);
+	RequireFiniteRange(C.EssenceThinHours, C.EssenceHours, C.SoulEssenceHours / 2.0,
+	                   TEXT("Cultivation.EssenceThinHours"), Result);
 	RequireFiniteRange(C.SoulEssenceHours, 0.08, 2400.0, TEXT("Cultivation.SoulEssenceHours"), Result);
 	RequireFiniteRange(C.RehabilitationHours, 1.0, 720.0, TEXT("Cultivation.RehabilitationHours"), Result);
 	RequireFiniteRange(C.InjuredBloodEssenceShare, 0.1, 0.95, TEXT("Cultivation.InjuredBloodEssenceShare"), Result);
+	ValidateMethodStrengths(C.Methods, Result);
+	ValidateMethodChanges(C.Methods, Result);
 	if (!Result.bValid)
 	{
 		C = FMurimCultivationConfig{};
