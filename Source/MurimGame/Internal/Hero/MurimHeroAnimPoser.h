@@ -223,6 +223,7 @@ private:
 	double Softness[2] = {0.0, 0.0};    // How much a swinging leg is kept off full stretch
 	double TurnRecovery = 0.0;          // The steering request can start or end halfway through a swing
 	double RunSwing = 0.0;              // Fade the running arm arc through a change of gait or a pivot
+	double PalmTrail[2] = {};           // Degrees of follow-through, filtered across clip keys
 	double HangCm[2] = {0.0, 0.0};      // How far it is up over the ground for toes that point down
 	double LastReachSq[2] = {};         // Squared distance from hip to ankle on the last solved frame
 	double FlatDeg[2] = {};             // Turns a sole down that has to stand while its clip still has it in the air

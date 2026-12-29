@@ -61,15 +61,17 @@ constexpr double GWalkArrivesAt = 3.0;
 constexpr double GRunArrivesAt = 2.0;
 constexpr double GNewWishHalfLifeSec = 0.11; // To look from where the last turn led to where the next one leads
 constexpr double GLevelHalfLifeSec = 0.05;   // A wall can take her speed in one frame. Her head may not nod with it
-// The outside elbow balances the turn, with a little less spread now that the forearm can fold independently.
+// The outside elbow balances the turn.
 // The inside one is hardly tucked, because the armlet needs its room on whichever side she turns to.
-constexpr double GOpensPerDeg = 2.05;
+constexpr double GOpensPerDeg = 2.2;
 constexpr double GFullFoldCos = 0.71; // Apply the full bend below 45 degrees, none near the front of the swing (75).
 constexpr double GNoFoldCos = 0.26;
 constexpr double GWallTakesArmDeg = 5.0;
-constexpr double GWallTakesFoldDeg = 12.0; // Let the forearm unwind more gradually than the shoulder opens.
+constexpr double GWallTakesFoldDeg = 22.0; // Let the forearm unwind more gradually than the shoulder opens.
 constexpr double GForearmDelaySec = 0.012;
 constexpr double GMostForearmLagDeg = 3.0;
+constexpr double GMostPalmLagDeg = 6.0;
+constexpr double GPalmHalfLifeSec = 0.014;
 constexpr double GBackArcDeg = 4.0; // About two more centimetres between the rear elbow and her ribs
 constexpr double GArmBlendSec = 0.10;
 constexpr double GTucksPerDeg = 0.12;
@@ -578,6 +580,7 @@ void FMurimHeroPoser::Init(const FMurimHeroRig& InRig)
 	ShiftCm = ShiftSpeed = FVector::ZeroVector;
 	TurnRecovery = 0.0;
 	RunSwing = 0.0;
+	PalmTrail[0] = PalmTrail[1] = 0.0;
 	HeelLean[0] = HeelLean[1] = HeelSpeed[0] = HeelSpeed[1] = 0.0;
 	ToesUpDeg[0] = ToesUpDeg[1] = 0.0;
 	ToesUpSpeed[0] = ToesUpSpeed[1] = 0.0;
@@ -765,6 +768,10 @@ FQuat FMurimHeroPoser::LeanTurn(const FMurimHeroLeanNow& Lean, const FQuat& Face
 void FMurimHeroPoser::BalanceArm(const FMurimHeroPoseInput& Input, int32 Side)
 {
 	const FMurimHeroLeanNow& Lean = Input.Lean;
+	if (RunSwing == 0.0 || Input.bStalled)
+	{
+		PalmTrail[Side] = 0.0;
+	}
 	if (Lean.IsNone() && RunSwing == 0.0)
 	{
 		return;
@@ -823,24 +830,32 @@ void FMurimHeroPoser::FollowThrough(const FMurimHeroPoseInput& Input, int32 Side
 	const double Low =
 	    MurimHeroMath::Ease((FVector::DotProduct(Upper, Lower) - GNoFoldCos) / (GFullFoldCos - GNoFoldCos));
 	const double Free = 1.0 - MurimHeroMath::Ease(Lean.ArmBackDeg[Side] / GWallTakesFoldDeg);
-	const FVector PerDeg = Hinge * (FMath::DegreesToRadians(Low * Free) / FMath::Max(0.35, Hinge.Size()));
+	const FVector PerDeg = Hinge * (FMath::DegreesToRadians(Free) / FMath::Max(0.35, Hinge.Size()));
 	double LagDeg = 0.0;
-	if (PosesSeen > 1 && !Input.bStalled && RunSwing > 0.0 && BehindDeg > 2.0)
+	double PalmLagDeg = 0.0;
+	if (PosesSeen > 1 && !Input.bStalled && RunSwing > 0.0)
 	{
-		// The forearm keeps moving when the shoulder reverses. Measure the swing relative to the collarbone
-		// so turning the whole body adds no impulse. Both samples predate any balance corrections.
+		// Both samples predate balance corrections. Work in collarbone space so turning the body adds no impulse.
 		const FQuat Now = Posed[Shoulder].GetRotation();
-		const FVector Swing = TurnBetween(OlderPosed[Shoulder].GetRotation(), Now);
+		const FQuat Before = OlderPosed[Shoulder].GetRotation();
 		const FVector Axis = (Now * Turn).RotateVector(Hinge.GetSafeNormal());
-		const double Rate = FMath::RadiansToDegrees(FVector::DotProduct(Swing, Axis)) / LastDt;
-		const double Lag = Rate * GForearmDelaySec;
-		const double Limited = Lag / FMath::Sqrt(1.0 + FMath::Square(Lag / GMostForearmLagDeg));
-		LagDeg = -Limited * MurimHeroMath::Ease((BehindDeg - 2.0) / 22.0) * MurimHeroMath::Ease(RunSwing);
+		const auto Delay = [&](const FVector& Swing, double Limit)
+		{
+			const double Rate = FMath::RadiansToDegrees(FVector::DotProduct(Swing, Axis)) / LastDt;
+			const double Lag = Rate * GForearmDelaySec;
+			return -MurimHeroMath::Ease(RunSwing) * Lag / FMath::Sqrt(1.0 + FMath::Square(Lag / Limit));
+		};
+		LagDeg = Delay(TurnBetween(Before, Now), GMostForearmLagDeg) * MurimHeroMath::Ease((BehindDeg - 2.0) / 22.0);
+		// The hand trails the whole forearm past the hip and keeps swinging as the elbow folds in front.
+		const FQuat OldArm = Before * OlderPosed[Elbow].GetRotation();
+		PalmLagDeg = Delay(TurnBetween(OldArm, Now * Turn), GMostPalmLagDeg);
 	}
-	const FQuat Fold = FQuat::MakeFromRotationVector(PerDeg * (Lean.ElbowDeg[Side] + LagDeg));
+	const FQuat Fold = FQuat::MakeFromRotationVector(PerDeg * (Low * (Lean.ElbowDeg[Side] + LagDeg)));
 	Posed[Elbow].SetRotation((Turn * Fold).GetNormalized());
 	// The palm already inherits the elbow's turn. Only the difference belongs at the wrist.
-	TurnBone(Posed[Hand], FQuat::MakeFromRotationVector(PerDeg * (Lean.HandDeg[Side] - Lean.ElbowDeg[Side])));
+	PalmTrail[Side] += (PalmLagDeg - PalmTrail[Side]) * (1.0 - FMath::Pow(0.5, Input.Dt / GPalmHalfLifeSec));
+	const double Wrist = Low * (Lean.HandDeg[Side] - Lean.ElbowDeg[Side]) + PalmTrail[Side];
+	TurnBone(Posed[Hand], FQuat::MakeFromRotationVector(PerDeg * Wrist));
 }
 
 FQuat FMurimHeroPoser::FallTurn(int32 Bone, double FacingDeg) const

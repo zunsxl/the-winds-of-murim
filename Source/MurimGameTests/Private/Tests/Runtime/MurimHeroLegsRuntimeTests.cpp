@@ -1568,7 +1568,8 @@ bool HasBothArms(const FMurimHeroRig& Rig)
 {
 	for (int32 Side = 0; Side < 2; ++Side)
 	{
-		if (Rig.UpperArms[Side] == INDEX_NONE || Rig.LowerArms[Side] == INDEX_NONE || Rig.Hands[Side] == INDEX_NONE)
+		if (Rig.UpperArms[Side] == INDEX_NONE || Rig.LowerArms[Side] == INDEX_NONE || Rig.Hands[Side] == INDEX_NONE ||
+		    Rig.Fingers[Side] == INDEX_NONE)
 		{
 			return false;
 		}
@@ -1576,27 +1577,70 @@ bool HasBothArms(const FMurimHeroRig& Rig)
 	return true;
 }
 
-/** Fit the elbow's reversal between samples. At that instant the wrist should still be travelling back. */
-double WristSpeedAtTurn(const TArray<double>& Elbow, const TArray<double>& Wrist, double Dt)
+/** Speed of the following link towards a minimum as the leading one reverses. */
+double SpeedAtReversal(const TArray<double>& Lead, const TArray<double>& Following, double Window, double Dt)
 {
-	const double Back = FMath::Min(Elbow);
+	const double Extreme = FMath::Min(Lead);
 	double Speed = 0.0;
 	int32 Swings = 0;
-	for (int32 I = 1; I + 1 < Elbow.Num(); ++I)
+	for (int32 I = 1; I + 1 < Lead.Num(); ++I)
 	{
-		if (Elbow[I] > Back + 1.0 || Elbow[I] >= Elbow[I - 1] || Elbow[I] > Elbow[I + 1])
+		if (Lead[I] > Extreme + Window || Lead[I] >= Lead[I - 1] || Lead[I] > Lead[I + 1])
 		{
 			continue;
 		}
-		// The vertex of a parabola through the three elbow samples, in frames from I.
-		const double Bend = Elbow[I - 1] + Elbow[I + 1] - 2.0 * Elbow[I];
-		const double Offset = 0.5 * (Elbow[I - 1] - Elbow[I + 1]) / Bend;
-		const double Change = Wrist[I - 1] + Wrist[I + 1] - 2.0 * Wrist[I];
-		Speed += (0.5 * (Wrist[I - 1] - Wrist[I + 1]) - Offset * Change) / Dt;
+		// The vertex of a parabola through the three leading samples, in frames from I.
+		const double Bend = Lead[I - 1] + Lead[I + 1] - 2.0 * Lead[I];
+		const double Offset = 0.5 * (Lead[I - 1] - Lead[I + 1]) / Bend;
+		const double Change = Following[I - 1] + Following[I + 1] - 2.0 * Following[I];
+		Speed += (0.5 * (Following[I - 1] - Following[I + 1]) - Offset * Change) / Dt;
 		++Swings;
 	}
 	return Swings >= 2 ? Speed / Swings : 0.0;
 }
+
+struct FArmSwing
+{
+	TArray<double> ElbowCm, WristCm;
+	TArray<double> ForearmDeg, HandDeg;
+
+	void Record(const TArray<FTransform>& Pose, const FMurimHeroRig& Rig, int32 Side, const FVector& Forward)
+	{
+		const FVector Shoulder = Pose[Rig.UpperArms[Side]].GetLocation();
+		const FVector Elbow = Pose[Rig.LowerArms[Side]].GetLocation();
+		const FVector Wrist = Pose[Rig.Hands[Side]].GetLocation();
+		ElbowCm.Add(FVector::DotProduct(Elbow - Shoulder, Forward));
+		WristCm.Add(FVector::DotProduct(Wrist - Shoulder, Forward));
+		// The backswing has its minimum behind the shoulder. At the front measure the angle back from vertical
+		// so that the forward extreme is again a minimum.
+		const auto Angle = [&](const FVector& Link)
+		{ return FMath::RadiansToDegrees(FMath::Atan2(-FVector::DotProduct(Link, Forward), -Link.Z)); };
+		ForearmDeg.Add(Angle(Wrist - Elbow));
+		HandDeg.Add(Angle(Pose[Rig.Fingers[Side]].GetLocation() - Wrist));
+	}
+
+	void Check(FAutomationTestBase& Test, const FString& What, double Dt) const
+	{
+		const double BackSpeed = SpeedAtReversal(ElbowCm, WristCm, 1.0, Dt);
+		const double AheadSpeed = SpeedAtReversal(ForearmDeg, HandDeg, 6.0, Dt);
+		const double Back = FMath::Min(WristCm);
+		const double Range = FMath::Max(WristCm) - Back;
+		int32 AtBack = 0;
+		for (const double Forward : WristCm)
+		{
+			AtBack += Forward < Back + 1.0 ? 1 : 0;
+		}
+		Test.AddInfo(
+		    FString::Printf(TEXT("%s wrist travels %.1f cm, within 1 cm of the back for %.1f%% of the run, "
+		                         "%.1f cm/s back when the elbow turns, hand %.1f deg/s forward when the forearm turns"),
+		                    *What, Range, 100.0 * AtBack / WristCm.Num(), BackSpeed, AheadSpeed));
+		Test.TestTrue(What + TEXT(" keeps the wrist moving as the elbow turns"), BackSpeed > 15.0 && BackSpeed < 55.0);
+		Test.TestTrue(What + TEXT(" lets the hand follow through at the front"),
+		              AheadSpeed > 5.0 && AheadSpeed < 240.0);
+		Test.TestTrue(What + TEXT(" swings through and returns without parking a wrist"),
+		              Range > 44.0 && Range < 61.0 && AtBack < 0.18 * WristCm.Num());
+	}
+};
 
 void CheckStride(FAutomationTestBase& Test, FLegsBench& Bench, EMurimHeroGait Gait, const FString& What)
 {
@@ -1608,8 +1652,7 @@ void CheckStride(FAutomationTestBase& Test, FLegsBench& Bench, EMurimHeroGait Ga
 	}
 	Bench.Run(1.4);
 	Bench.Watch();
-	TArray<double> Swing[2];
-	TArray<double> Elbows[2];
+	FArmSwing Arms[2];
 	double Low = UE_BIG_NUMBER;
 	double High = -UE_BIG_NUMBER;
 	int32 Opposed = 0;
@@ -1629,11 +1672,7 @@ void CheckStride(FAutomationTestBase& Test, FLegsBench& Bench, EMurimHeroGait Ga
 		Opposed += Hips * TurnOf(Rig.Chest) < 0.0 ? 1 : 0;
 		for (int32 Side = 0; Side < 2; ++Side)
 		{
-			const FVector Shoulder = Pose[Rig.UpperArms[Side]].GetLocation();
-			const FVector Arm = Pose[Rig.Hands[Side]].GetLocation() - Shoulder;
-			const FVector Upper = Pose[Rig.LowerArms[Side]].GetLocation() - Shoulder;
-			Elbows[Side].Add(FVector::DotProduct(Upper, Face.GetForwardVector()));
-			Swing[Side].Add(FVector::DotProduct(Arm, Face.GetForwardVector()));
+			Arms[Side].Record(Pose, Rig, Side, Face.GetForwardVector());
 		}
 	}
 	const double Twist = FMath::RadiansToDegrees(FMath::Asin(High) - FMath::Asin(Low));
@@ -1643,21 +1682,7 @@ void CheckStride(FAutomationTestBase& Test, FLegsBench& Bench, EMurimHeroGait Ga
 	              Twist > 12.0 && Twist < 24.0 && Opposed > Frames * 0.70);
 	for (int32 Side = 0; Side < 2; ++Side)
 	{
-		const TArray<double>& Travel = Swing[Side];
-		const double BackSpeed = WristSpeedAtTurn(Elbows[Side], Travel, Bench.Dt);
-		const double Back = FMath::Min(Travel);
-		const double Range = FMath::Max(Travel) - Back;
-		int32 AtBack = 0;
-		for (const double Forward : Travel)
-		{
-			AtBack += Forward < Back + 1.0 ? 1 : 0;
-		}
-		Test.AddInfo(FString::Printf(TEXT("%s wrist travels %.1f cm, within 1 cm of the back for %.1f%% of the run, "
-		                                  "%.1f cm/s back when the elbow turns"),
-		                             *What, Range, 100.0 * AtBack / Frames, BackSpeed));
-		Test.TestTrue(What + TEXT(" keeps the wrist moving as the elbow turns"), BackSpeed > 15.0 && BackSpeed < 55.0);
-		Test.TestTrue(What + TEXT(" swings through and returns without parking a wrist"),
-		              Range > 44.0 && Range < 61.0 && AtBack < 0.18 * Frames);
+		Arms[Side].Check(Test, What, Bench.Dt);
 	}
 	Test.TestTrue(What + TEXT(" keeps contact"), Bench.WorstDriftCm <= GMostDriftCm && Bench.WorstFloatCm <= GFloatsCm);
 }
