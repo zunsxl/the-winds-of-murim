@@ -27,6 +27,7 @@ import sys
 sys.dont_write_bytecode = True
 
 import argparse
+import contextlib
 import datetime as dt
 import hashlib
 import hmac
@@ -110,6 +111,34 @@ class PipelineStop(RuntimeError):
 # ---------------------------------------------------------------------------
 # Small helpers
 # ---------------------------------------------------------------------------
+
+
+def kill_tree(proc: subprocess.Popen[Any]) -> None:
+    """End this process and everything it started. Only our own tree, never another session's engine."""
+    if os.name == "nt":
+        subprocess.run(["taskkill", "/PID", str(proc.pid), "/T", "/F"], capture_output=True, check=False, timeout=60)
+    else:
+        with contextlib.suppress(ProcessLookupError):
+            os.killpg(proc.pid, 9)
+    with contextlib.suppress(subprocess.TimeoutExpired):
+        proc.wait(timeout=60)
+
+
+def run_bounded(command: list[str], *, timeout: int, env: dict[str, str]) -> subprocess.CompletedProcess[str]:
+    """Run a command that starts many others, and leave none of them behind when its time is up.
+
+    subprocess.run would end the first process only. The rest would keep the processor busy and the output pipe open.
+    """
+    proc = subprocess.Popen(
+        command, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+        text=True, encoding="utf-8", errors="replace", start_new_session=os.name != "nt",
+    )
+    try:
+        out, err = proc.communicate(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        kill_tree(proc)
+        raise
+    return subprocess.CompletedProcess(command, proc.returncode, out, err)
 
 
 def git(
@@ -306,7 +335,8 @@ def run_gate_runner(
     fail_fast: bool = False,
 ) -> dict[str, Any]:
     # The T3 host often shares its processor with Unreal and Blender. A slow suite there is not a defect.
-    default_suite_seconds = 120 if os.environ.get("GITHUB_ACTIONS") else 240
+    # Where the stage has more time, a suite gets more too. To stop it and start it again costs more than to wait.
+    default_suite_seconds = 120 if os.environ.get("GITHUB_ACTIONS") else max(240, (timeout_sec or 0) // 3)
     suite_seconds = (
         min(default_suite_seconds, max(15, (timeout_sec * 3) // 4))
         if timeout_sec is not None else default_suite_seconds
@@ -327,12 +357,7 @@ def run_gate_runner(
     if fail_fast and "--fail-fast" not in scope:
         command.append("--fail-fast")
     command.extend(scope)
-    proc = subprocess.run(
-        command,
-        capture_output=True, text=True, encoding="utf-8", errors="replace", check=False,
-        timeout=timeout_sec if timeout_sec is not None else GATE_TIMEOUT_SEC,
-        env=merged_env,
-    )
+    proc = run_bounded(command, timeout=timeout_sec if timeout_sec is not None else GATE_TIMEOUT_SEC, env=merged_env)
     try:
         payload = json.loads(proc.stdout)
     except json.JSONDecodeError as exc:

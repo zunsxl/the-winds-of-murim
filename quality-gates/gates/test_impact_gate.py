@@ -10,9 +10,11 @@ from __future__ import annotations
 
 import argparse
 import concurrent.futures
+import contextlib
 import json
 import os
 import re
+import signal
 import subprocess
 import sys
 import tempfile
@@ -53,6 +55,7 @@ _GIT_CONTEXT_ENV_KEYS = frozenset(
 )
 _RECURSION_GUARD_ENV = "TWOM_TI_ACTIVE_TARGETS"
 _TIMEOUT_RETRY_MULTIPLIER = 3
+_STOPPED_OUTPUT_SEC = 10  # For the last output of a suite that was stopped
 _TEST_PY_NAME_RE = re.compile(r"^(?:test_.*|.*_test)\.py$", re.IGNORECASE)
 TIER_PR = "pr"
 TIER_NIGHTLY = "nightly"
@@ -855,6 +858,25 @@ _LPT_SUITE_WEIGHTS: Dict[str, int] = {
     "quality-gates/tests/test_gates.py": 60,
     "quality-gates/tests/test_data_and_impact_gates.py": 50,
     ".agents/skills/workflow/scripts/test_workflow_config.py": 35,
+    "tools/shuangjin/arch/landmarks/test_doorways.py": 110,
+    "tools/shuangjin/arch/landmarks/test_stairways.py": 110,
+    "tools/shuangjin/dressing/test_dressing.py": 100,
+    "tools/shuangjin/dressing/test_dressing_rooms.py": 105,
+    "tools/shuangjin/infra/test_forks.py": 100,
+    "tools/city/test_shuangjin_census.py": 100,
+    "tools/terrain/test_shuangjin_terrain.py": 100,
+    "tools/shuangjin/arch/test_projections.py": 100,
+    "tools/shuangjin/infra/test_paved_edges.py": 100,
+    "tools/shuangjin/infra/test_retaining.py": 100,
+    "tools/shuangjin/dressing/test_stair_ways.py": 100,
+    "tools/city/test_shuangjin_east_rim.py": 90,
+    "tools/shuangjin/arch/landmarks/test_solidity.py": 85,
+    "tools/shuangjin/arch/test_stairs.py": 85,
+    "tools/city/test_shuangjin_lantern_court.py": 80,
+    "tools/dcc/shuangjin_r2/test_check_head.py": 80,
+    "tools/shuangjin/survey/test_terrain.py": 80,
+    "tools/city/test_district_review.py": 60,
+    "tools/shuangjin/infra/test_galleries.py": 55,
 }
 
 
@@ -1182,6 +1204,53 @@ def _order_targets_lpt(repo: Path, targets: Sequence[str]) -> List[str]:
     )
 
 
+def _default_workers() -> int:
+    """Every core of a small machine. A large one keeps a quarter free for the engine that runs beside the suites."""
+    cores = os.cpu_count() or 4
+    return max(1, min(8, cores), min(12, cores * 3 // 4))
+
+
+def _stop_tree(proc: "subprocess.Popen[str]") -> None:
+    """Stop a suite together with everything it started."""
+    if os.name == "nt":
+        subprocess.run(["taskkill", "/PID", str(proc.pid), "/T", "/F"], capture_output=True, check=False, timeout=30)
+    else:
+        with contextlib.suppress(ProcessLookupError):
+            os.killpg(proc.pid, signal.SIGKILL)
+    proc.kill()
+
+
+def _run_bounded(cmd: Sequence[str], cwd: Path, env: Dict[str, str], timeout_sec: int) -> "subprocess.CompletedProcess[str]":
+    """Like subprocess.run, but a suite over its limit cannot hold up the gate.
+
+    subprocess.run stops only the suite's own process and then waits for the end of its output. Worker processes of the
+    suite outlive it with that pipe open, so the wait never ends.
+    """
+    proc = subprocess.Popen(
+        cmd,
+        cwd=str(cwd),
+        env=env,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        shell=False,
+        start_new_session=os.name != "nt",
+    )
+    try:
+        out, err = proc.communicate(timeout=timeout_sec)
+    except subprocess.TimeoutExpired:
+        _stop_tree(proc)
+        try:
+            out, err = proc.communicate(timeout=_STOPPED_OUTPUT_SEC)
+        except subprocess.TimeoutExpired as late:
+            out, err = late.stdout, late.stderr
+        raise subprocess.TimeoutExpired(cmd, timeout_sec, out, err) from None
+    return subprocess.CompletedProcess(cmd, proc.returncode, out, err)
+
+
 def _run_single_target(
     repo: Path,
     target_rel: str,
@@ -1209,17 +1278,7 @@ def _run_single_target(
 
     t0 = time.perf_counter()
     try:
-        proc = subprocess.run(
-            cmd,
-            cwd=str(repo),
-            env=env,
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-            timeout=timeout_sec,
-            shell=False,
-        )
+        proc = _run_bounded(cmd, repo, env, timeout_sec)
         duration_ms = int((time.perf_counter() - t0) * 1000)
         if proc.returncode == 0:
             return TargetRunResult(
@@ -1480,7 +1539,7 @@ def run_test_impact_gate(
     workers = (
         min(max_workers, len(targets))
         if max_workers and max_workers > 0
-        else min(len(targets), max(1, min(8, os.cpu_count() or 4)))
+        else min(len(targets), _default_workers())
     )
 
     existing_guard = os.environ.get(_RECURSION_GUARD_ENV, "")

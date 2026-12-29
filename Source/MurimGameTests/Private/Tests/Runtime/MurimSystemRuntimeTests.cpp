@@ -811,6 +811,24 @@ bool FMurimUserSettingsT05Test::RunTest(const FString& Parameters)
 		TestEqual(TEXT("T-ENG-05 Host GameUserSettings.ini mtime untouched"),
 		          IFileManager::Get().GetTimeStamp(*SavedOrigEngineIni), OrigIniMtime);
 	}
+
+	// A capture saves its graphics preset before the game mode has loaded any settings. What the file says must win over
+	// what the player last chose.
+	UMurimUserSettings* Live = UMurimUserSettings::Get();
+	FMurimHeroUserSettings Hero;
+	Live->SetHeroUserSettings(Hero); // Into the isolated file, over the right shoulder
+	Hero.bLeftShoulder = true;
+	Live->SetHeroUserSettings(Hero, TempIni); // The player's own
+	UMurimUserSettings::ConfigurePlaytestIniFromCommandLine(
+	    TEXT("-MurimPlaytestIni=Saved/Playtest/T_ENG_05_Isolated.ini"));
+	TestFalse(TEXT("T-ENG-05 Isolated settings are read at once"), Live->GetHeroUserSettings().bLeftShoulder);
+	Live->ApplyDisplayAndGraphicsSettings(Live->GetDisplayGraphicsSettings());
+	UMurimUserSettings* IsolatedReader = NewObject<UMurimUserSettings>();
+	IsolatedReader->SetHeroUserSettings(Hero, TempIni);
+	IsolatedReader->LoadFromConfig(IsolatedFull);
+	TestFalse(TEXT("T-ENG-05 The first save keeps what the isolated file said"),
+	          IsolatedReader->GetHeroUserSettings().bLeftShoulder);
+
 	UMurimUserSettings::ClearPlaytestIniOverrideForTest();
 	TestFalse(TEXT("T-ENG-05 Cleared playtest ini override"), UMurimUserSettings::IsPlaytestIniIsolated());
 	TestEqual(TEXT("T-ENG-05 Restored GGameUserSettingsIni"), GGameUserSettingsIni, SavedOrigEngineIni);

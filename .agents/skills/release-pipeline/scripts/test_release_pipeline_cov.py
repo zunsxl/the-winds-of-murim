@@ -1042,8 +1042,8 @@ class TestReleasePipelineFlowCoverage(unittest.TestCase):
             mock.patch.object(flow, "gate_python", return_value=sys.executable),
             mock.patch.object(flow, "TRUSTED_ROOT", self.trusted),
             mock.patch.object(
-                flow.subprocess,
-                "run",
+                flow,
+                "run_bounded",
                 return_value=subprocess.CompletedProcess(["py"], 1, stdout="not-json", stderr="boom"),
             ),
         ):

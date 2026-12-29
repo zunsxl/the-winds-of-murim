@@ -927,6 +927,32 @@ class TestImpactGateTests(unittest.TestCase):
             self.assertIn("re-run alone after a 1s timeout", rep.notes[0])
             self.assertNotIn("passed only after", rep.checks[-1].evidence)
 
+    def test_a_suite_that_times_out_takes_its_worker_processes_with_it(self) -> None:
+        """A worker that outlives its suite holds the output pipe open. The gate used to wait for it without end."""
+        with tempfile.TemporaryDirectory() as td:
+            repo = Path(td)
+            (repo / "scripts").mkdir()
+            started, survived = repo / "started", repo / "survived"
+            worker = (
+                f"import pathlib, time; pathlib.Path({str(started)!r}).touch(); time.sleep(20); "
+                f"pathlib.Path({str(survived)!r}).touch()"
+            )
+            (repo / "scripts" / "test_workers.py").write_text(
+                "import subprocess, sys, unittest\n"
+                "class WorkerTest(unittest.TestCase):\n"
+                "    def test_wait(self):\n"
+                f"        subprocess.run([sys.executable, '-c', {worker!r}])\n",
+                encoding="utf-8",
+            )
+            begun = time.monotonic()
+            result = test_impact_gate._run_single_target(repo, "scripts/test_workers.py", 5, "")
+            took = time.monotonic() - begun
+            self.assertEqual(result.status, "TIMEOUT")
+            self.assertTrue(started.exists(), "the worker never ran")
+            self.assertLess(took, 5 + test_impact_gate._STOPPED_OUTPUT_SEC)
+            time.sleep(max(0.0, 22 - took))
+            self.assertFalse(survived.exists(), "the worker outlived its suite")
+
     def test_suites_that_time_out_under_load_are_rerun_alone(self) -> None:
         names = ("scripts/test_a.py", "scripts/test_b.py", "scripts/test_c.py")
         calls: list[tuple[str, int]] = []
