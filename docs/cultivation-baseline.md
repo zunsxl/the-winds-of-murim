@@ -19,7 +19,7 @@ The [current build](../VERSION) at review (`v0.3.0`, `836e02cbb`) has no impleme
 | Combat | Tiered Dao skills, Body fatigue ending at a 40% penalty, Phantom Arts, spiritual backlash, slow Soul Essence recovery and situational counters. |
 | World | NPC cultivators can surpass the player under the same rules. Observers can misjudge rank. |
 
-**Open for adoption and tuning.** Realm names and abilities, the comparison exercise below, resource curves, backlash triggers, encounter designs, NPC simulation scope and the first study remain proposals. Novel references illustrate possibilities.
+**Open for adoption and tuning.** Realm abilities, the comparison exercise below, resource curves, backlash triggers, encounter designs, NPC simulation scope and the first study remain proposals. Novel references illustrate possibilities.
 
 ## Three questions about a cultivator
 
@@ -125,7 +125,7 @@ The mantle forms on the cultivator’s own body. It occupies no equipment slot a
 
 ##### Bell Bronze Mantle in a duel
 
-Try **Body 4 Early (Living Forge)** as the minimum rank for the full mantle. A Body 3 Peak disciple can practice local forearm hardening but cannot sustain the full transformation. Once trained and qualified, the disciple can raise the mantle to double physical striking force and halve incoming physical damage at the cost of slower turns. Apply these temporary effects to the trained physique once. Repeated activation cannot stack them.
+Try **Body 4 Early (Marrow Cleansing)** as the minimum rank for the full mantle. A Body 3 Peak disciple can practice local forearm hardening but cannot sustain the full transformation. Once trained and qualified, the disciple can raise the mantle to double physical striking force and halve incoming physical damage at the cost of slower turns. Apply these temporary effects to the trained physique once. Repeated activation cannot stack them.
 
 With 100 Blood Essence and a drain of 5 per second, the full mantle lasts 20 seconds from a full reserve. Release it after 6 seconds and 70 remain, enough for another 14 seconds before any recovery. A master can instead harden only the threatened area for a brief impact, trading full coverage for stamina. The rank, bonuses and drain are tuning examples.
 
@@ -141,7 +141,7 @@ Phantom Arts spend Soul Essence to distort what a target senses, when they expec
 | Stolen Beat | A swordsman appears to hold the backswing for an extra beat. | The planted foot compresses the ground cloth on time. Read the weight shift to deflect the real cut. |
 | Empty Threat | A spear seems to thrust from the flank just as the real opponent advances. | The phantom shaft passes through a hanging reed screen without bending it. Hold guard toward the real attacker. |
 
-Start with a single false cue for one observer. Practice lets the cultivator coordinate sight and sound, then sustain a coherent deception for several observers. More senses, targets and duration demand more Soul Essence. A Soul Domain can spread the same false impression across a landing. Even at Unity, preserve at least one visible physical clue outside the distortion and enough time to act on it. If a scene lacks the intended clue, use a reliable fallback such as the real fighter’s footwork.
+Start with a single false cue for one observer. Practice lets the cultivator coordinate sight and sound, then sustain a coherent deception for several observers. More senses, targets and duration demand more Soul Essence. A Domain manifested through the Soul path can spread the same false impression across a landing. Even at Unity, preserve at least one visible physical clue outside the distortion and enough time to act on it. If a scene lacks the intended clue, use a reliable fallback such as the real fighter’s footwork.
 
 Anyone can follow the bending plank and choose the right gangway while still bewitched. Seeing through one trick does not dispel the art or protect the soul. Breaking the caster's concentration or depleting their Soul Essence ends sustained illusions for everyone. Keep player inputs, actual hit timing and the simulation clock intact. NPCs can notice the same physical clues.
 
@@ -214,19 +214,21 @@ Spending a reserve reduces what can be done now. It never spends a realm. Each p
 
 ## What each breakthrough changes
 
-Read **down one column** for a complete life. Rows compare scale across paths. Each entry gives a new way to interact with the world on entering Early. Techniques develop the combat applications. The names describe Murim’s proposed progression.
+Read **down one column** for a complete life. Rows compare scale across paths. Each entry gives a new way to interact with the world on entering Early. Techniques develop the combat applications. The owner selected the realm names below. The abilities are examples.
+
+**Realm names and Dao mastery are separate.** Reaching Soul 5 (Soul Domain) does not grant Domain comprehension. Essence 7 (Dao Integration) requires Embodiment under the usual breakthrough rules. All three paths reach immortality on entering realm 9.
 
 | Realm | Body | Essence | Soul |
 |---|---|---|---|
-| 1 | **Rooted Stance** · Keep footing on a pitching deck. | **Breath Gathering** · Sense and draw a nearby current of essence. | **Still Mind** · Isolate a sound in a crowd. |
-| 2 | **Tempered Sinew** · Return a landing’s force into the next leap. | **Open Channels** · Send a pulse through a held tool to find a blockage. | **Inner Mirror** · Recall the sequence of a witnessed movement for practice. |
-| 3 | **Jade Bone** · Brace a failing beam while others escape. | **Inner Sea** · Bank enough essence to sustain a lantern through a flooded passage. | **Far Hearing** · Follow a familiar presence beyond a wall. |
-| 4 | **Living Forge** · Redirect a load through the whole body without crushing fragile footing. | **Golden Core** · Maintain a stable current outside the body to turn a jammed wheel. | **Spirit Lantern** · Distinguish a lingering intention from a living presence. |
-| 5 | **Resonant Marrow** · Feel stress travel through a bridge and find its weak joint. | **Spirit Tide** · Shape a current around a moving boat. | **Waking Dream** · Enter a willing companion’s memory to examine a shared event. |
-| 6 | **Unbroken Vessel** · Keep moving and carrying others through punishing cold. | **Heavenly Circuit** · Link scattered formation stones across a courtyard. | **Wandering Spirit** · Scout beyond a closed gate while the body remains exposed. |
-| 7 | **Mountain Heart** · Anchor a collapsing span long enough for an evacuation. | **Sky Weaving** · Lay a sustained path through a violent crosswind. | **Thousand Thoughts** · Guide several separated companions through mist at once. |
-| 8 | **World Bearing** · Divert a landslide into an empty ravine. | **Star River** · Turn a storm surge away from a harbor. | **Boundless Mirror** · Trace a citywide illusion to the mind sustaining it. |
-| 9 | **Deathless Form** · Rebuild from a surviving imprint in matter. | **Undying Source** · Reconstitute around a current carrying one’s signature. | **Eternal Witness** · Restore the body from a coherent memory of self. |
+| 1 | **Body Tempering** · Keep footing on a pitching deck. | **Essence Gathering** · Sense and draw a nearby current of essence. | **Consciousness Awakening** · Isolate a sound in a crowd. |
+| 2 | **Tendon Transformation** · Return a landing’s force into the next leap. | **Foundation Establishment** · Send a pulse through a held tool to find a blockage. | **Spiritual Perception** · Recall the sequence of a witnessed movement for practice. |
+| 3 | **Bone Forging** · Brace a failing beam while others escape. | **Core Formation** · Bank enough essence to sustain a lantern through a flooded passage. | **Sea of Consciousness** · Follow a familiar presence beyond a wall. |
+| 4 | **Marrow Cleansing** · Redirect a load through the whole body without crushing fragile footing. | **Nascent Spirit** · Maintain a stable current outside the body to turn a jammed wheel. | **Soul Palace** · Distinguish a lingering intention from a living presence. |
+| 5 | **Blood Refinement** · Feel stress travel through a bridge and find its weak joint. | **Spirit Transformation** · Shape a current around a moving boat. | **Soul Domain** · Enter a willing companion’s memory to examine a shared event. |
+| 6 | **Golden Body** · Keep moving and carrying others through punishing cold. | **Void Refinement** · Link scattered formation stones across a courtyard. | **Spiritual World** · Scout beyond a closed gate while the body remains exposed. |
+| 7 | **Divine Physique** · Anchor a collapsing span long enough for an evacuation. | **Dao Integration** · Lay a sustained path through a violent crosswind. | **Divine Consciousness** · Guide several separated companions through mist at once. |
+| 8 | **Indestructible Body** · Divert a landslide into an empty ravine. | **Heavenly Ascension** · Turn a storm surge away from a harbor. | **Boundless Consciousness** · Trace a citywide illusion to the mind sustaining it. |
+| 9 | **Immortal Body** · Rebuild from a surviving imprint in matter. | **True Immortal** · Reconstitute around a current carrying one’s signature. | **Immortal Consciousness** · Restore the body from a coherent memory of self. |
 
 Within a realm, **Early** opens the ability, **Mid** improves efficiency, **Late** sustains it under interference and **Peak** proves control under the path’s hardest current conditions. Show the practical difference in the training record. A Peak cultivator remains there until they choose a breakthrough. Completing a stage never forces a trial during another activity.
 
