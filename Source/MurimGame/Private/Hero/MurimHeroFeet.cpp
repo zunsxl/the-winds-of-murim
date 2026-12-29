@@ -853,6 +853,25 @@ double FMurimHeroFeet::UnderSole(const FVector& Probe, const FVector& Across, do
 	return Highest;
 }
 
+/** The final strike can change both the spot and yaw. Probe after those changes and reuse only an unmoved heel. */
+void FMurimHeroFeet::CheckPlantedHeel(FFoot& Foot, const IMurimHeroFloor& Floor, bool bOnTreads) const
+{
+	FMurimHeroFootGoal& Goal = Foot.Goal;
+	if (!Goal.bPlanted || Goal.bAtRim || bOnTreads)
+	{
+		Foot.PlantedHeelCm.Reset();
+		return;
+	}
+	const FVector Along = MurimHeroMath::YawQuat(Goal.Print.YawDeg).GetForwardVector();
+	const FVector Heel = Goal.Print.BallCm - Along * FMurimHeroRig::HeelToBallCm;
+	if (!Foot.PlantedHeelCm.IsSet() || !Foot.PlantedHeelCm.GetValue().Equals(Heel))
+	{
+		Foot.PlantedHeelCm = Heel;
+		Foot.PlantedHeightCm = UnderSole(Heel, FVector(-Along.Y, Along.X, 0.0), Goal.Print.BallCm.Z, Floor);
+	}
+	Goal.UnderHeelCm = Foot.PlantedHeightCm;
+}
+
 void FMurimHeroFeet::ClearGround(FFoot& Foot, const FVector& ToCm, const FMurimHeroFeetInput& Input,
                                  const IMurimHeroFloor& Floor) const
 {
@@ -1563,6 +1582,7 @@ void FMurimHeroFeet::Place(const FMurimHeroFeetInput& Input, const FMurimHeroSco
 		Feet[Side].Goal.Hold = Plan.bAir ? 0.0 : 1.0;
 		Feet[Side].Goal.bPlanted = Plan.bPlant && !Plan.bAir;
 		Feet[Side].Mode = Plan.bAir ? EMode::Air : EMode::Planted;
+		CheckPlantedHeel(Feet[Side], Floor, Score.bOnTreads);
 	}
 	LastFacingDeg = Input.FacingYawDeg;
 	YawRate = 0.0;
@@ -1730,6 +1750,7 @@ void FMurimHeroFeet::Step(const FMurimHeroFeetInput& Input, const FMurimHeroScor
 		FFoot& Foot = Feet[Side];
 		Foot.Goal.OutwardRoomCm = OutwardRoom(Foot.Goal, Input, Floor, Side);
 		Foot.Goal.bAtRim = SunkCm > 0.0 || Foot.bOnLedge || Foot.Goal.bComesBack;
+		CheckPlantedHeel(Foot, Floor, Score.bOnTreads);
 	}
 }
 
@@ -1897,16 +1918,8 @@ void FMurimHeroFeet::StepFoot(const FMurimHeroFeetInput& Input, const FMurimHero
 	// It has come this far with the body already.
 	const FVector2D With = FVector2D(Input.VelocityCmPerSec) * (bComesDown ? Input.Dt : 0.0);
 	const FVector2D From = FVector2D(Foot.Goal.Print.BallCm) - With;
-	const double HeelCm = Foot.Goal.UnderHeelCm;
-	const double YawDeg = Foot.Goal.Print.YawDeg;
 	MoveOn(Foot, Input, Plan, Side, Floor);
 	KeepSpeed(Foot, From, ArcFromCm, Input.Dt, Floor);
-	// The last approach sampled the ground under the heel. Keep that height while the print stays put.
-	if (Foot.Goal.bPlanted && Foot.Goal.Print.BallCm.Equals(Foot.BeforeCm, 0.5) &&
-	    FMath::IsNearlyEqual(Foot.Goal.Print.YawDeg, YawDeg))
-	{
-		Foot.Goal.UnderHeelCm = HeelCm;
-	}
 }
 
 void FMurimHeroFeet::KeepSpeed(FFoot& Foot, const FVector2D& FromCm, double ArcFromCm, double Dt,

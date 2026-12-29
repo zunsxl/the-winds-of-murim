@@ -21,7 +21,7 @@ struct FMurimHeroFootGoal
 	double StaySec = 0.0; // How much longer a planted foot means to stand
 	FVector LandCm = FVector::ZeroVector; // Where a swinging foot comes down, and how soon
 	double LandSec = -1.0;                // Negative when it is not on its way down
-	// World height under the swinging ball and toes, and under the heel through an unmoved landing.
+	// World height under the swinging ball and toes, and under the heel during swing and support.
 	double UnderToesCm = NoGround;
 	double UnderHeelCm = NoGround;
 	static constexpr double NoGround = -1.0e9;
@@ -135,6 +135,8 @@ private:
 		double CatchFromCm = 0.0;
 		double CatchTipDeg = 0.0;
 		double Coast = 0.0;                   // Share of the body's speed it keeps as such a step begins
+		TOptional<FVector> PlantedHeelCm;     // World probe after the strike, final placement and twist
+		double PlantedHeightCm = FMurimHeroFootGoal::NoGround;
 		FVector HeldCm = FVector::ZeroVector; // Chosen foothold on broken ground
 		FVector HeldAimCm = FVector::ZeroVector;
 		bool bHeld = false;
@@ -259,6 +261,7 @@ private:
 	void MoveFoot(FFoot& Foot, const FHold& Hold, double YawDeg, double Earlier, double Now) const;
 	bool IsFlatClearGround(const FFoot& Foot, const FVector& ToCm, double CenterTop) const;
 	double UnderSole(const FVector& Probe, const FVector& Across, double AtZ, const IMurimHeroFloor& Floor) const;
+	void CheckPlantedHeel(FFoot& Foot, const IMurimHeroFloor& Floor, bool bOnTreads) const;
 	void ClearGround(FFoot& Foot, const FVector& ToCm, const FMurimHeroFeetInput& Input,
 	                 const IMurimHeroFloor& Floor) const;
 	void RaiseOverGround(FFoot& Foot, double Share, double Dt) const;

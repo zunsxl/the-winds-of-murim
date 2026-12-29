@@ -1705,6 +1705,35 @@ struct FLegClearance
 	int32 TrailingSamples = 0;
 	int32 MissedSupports = 0;
 
+	void WatchReach(FLegsBench& Bench, bool bAllowRoll)
+	{
+		const FVector Forward = MurimHeroMath::YawQuat(Bench.Rig.ForwardYawDeg).GetForwardVector();
+		const TArray<FTransform>& Pose = Bench.Core.GetPoser().GetComponent();
+		// At push-off a straight knee is natural. Once free, measure how far a still extended leg
+		// trails the hip in the horizontal plane, including the distance across the old heading.
+		for (int32 Side = 0; Side < 2; ++Side)
+		{
+			const FMurimHeroLeg& Leg = Bench.Rig.Legs[Side];
+			const FVector Reach = Pose[Leg.Foot].GetLocation() - Pose[Leg.Thigh].GetLocation();
+			const FMurimHeroPoseInput& Input = Bench.Core.GetInput();
+			if (Input.Score.bTurnsOnBall && Bench.Core.GetResult().bOutOfReach[Side])
+			{
+				++MissedSupports;
+			}
+			// In a reversal or a running start the heel can roll over the same ball until the toes lift clear.
+			const bool bRolling = bAllowRoll && (Input.Score.Feet[Side].bPlant || Input.Goals[Side].LiftCm < 7.0);
+			if (bRolling || Input.Goals[Side].bPlanted || FVector::DotProduct(Reach, Forward) >= 0.0)
+			{
+				continue;
+			}
+			++TrailingSamples;
+			if (Reach.Size() >= 0.96 * Leg.LengthCm())
+			{
+				TrailingCm = FMath::Max(TrailingCm, Reach.Size2D());
+			}
+		}
+	}
+
 	void Follow(FLegsBench& Bench, EMurimHeroGait Gait, const FChangeOfDirection& Change)
 	{
 		const FMurimHeroRig& Rig = Bench.Rig;
@@ -1725,36 +1754,43 @@ struct FLegClearance
 				DistanceCm = FMath::Min(DistanceCm, Ankles.Size());
 				KneesCm = FMath::Min(KneesCm, FVector::DotProduct(Knees, Right));
 				Slowest = FMath::Min(Slowest, Bench.Model.GetMotion().SpeedCmPerSec);
-				// At push-off a straight knee is natural. Once free, measure how far a still extended leg
-				// trails the hip in the horizontal plane, including the distance across the old heading.
-				for (int32 Side = 0; Side < 2; ++Side)
-				{
-					const FMurimHeroLeg& Leg = Rig.Legs[Side];
-					const FVector Reach = Gap(Leg.Thigh, Leg.Foot);
-					const FMurimHeroPoseInput& Input = Bench.Core.GetInput();
-					if (Input.Score.bTurnsOnBall && Bench.Core.GetResult().bOutOfReach[Side])
-					{
-						++MissedSupports;
-					}
-					// In a reversal the heel can roll over the same ball until the toes lift clear.
-					const bool bRolling =
-					    Change.AngleDeg >= 90.0 && (Input.Score.Feet[Side].bPlant || Input.Goals[Side].LiftCm < 7.0);
-					if (bRolling || Input.Goals[Side].bPlanted ||
-					    FVector::DotProduct(Reach, Face.GetForwardVector()) >= 0.0)
-					{
-						continue;
-					}
-					++TrailingSamples;
-					if (Reach.Size() >= 0.96 * Leg.LengthCm())
-					{
-						TrailingCm = FMath::Max(TrailingCm, Reach.Size2D());
-					}
-				}
+				WatchReach(Bench, Change.AngleDeg >= 90.0);
 			}
 		}
 		HandsCm = FMath::Min(HandsCm, Bench.HandRoomCm);
 	}
 };
+
+/** Vary the time of the steering request, including the earliest push out of the start clip. */
+void CheckStartRecovery(FAutomationTestBase& Test, const FLegsKit& Kit)
+{
+	for (const double Dt : {1.0 / 15.0, 1.0 / 30.0, 1.0 / 60.0, 1.0 / 120.0})
+	{
+		FLegClearance Sweep;
+		for (int32 Start = 10; Start <= 24; ++Start)
+		{
+			for (const double Turn : {-45.0, 45.0})
+			{
+				FLegsBench Bench(Kit, Dt);
+				Bench.Run(0.2);
+				Bench.Go(0.0, EMurimHeroGait::Sprint);
+				Bench.Run(Start / 60.0);
+				Bench.Go(Turn, EMurimHeroGait::Sprint);
+				for (int32 Frame = FMath::RoundToInt32(0.65 / Dt); Frame > 0; --Frame)
+				{
+					Bench.Step();
+					Sweep.WatchReach(Bench, true);
+				}
+			}
+		}
+		const FString What = FString::Printf(
+		    TEXT("Sprint starts at %.0f Hz, %.2f cm trailing at near-full extension after toe clearance"), 1.0 / Dt,
+		    Sweep.TrailingCm);
+		Test.AddInfo(What);
+		Test.TestTrue(What, Sweep.TrailingSamples > 0 && Sweep.TrailingCm <= 51.0);
+	}
+}
+
 } // namespace
 
 namespace
@@ -1901,6 +1937,7 @@ struct FArmFollow
 	double TrailDeg = 0.0;
 	double ReturnDeg = 0.0;
 	double LastDeg = 0.0;
+	bool bTrailedFirst = false;
 
 	void Measure(const FLegsBench& Bench, const FMurimHeroPoser& Plain, int32 Side)
 	{
@@ -1914,6 +1951,10 @@ struct FArmFollow
 		const FQuat PalmA = ForearmA * A[Hand].GetRotation();
 		const FQuat PalmB = ForearmB * B[Hand].GetRotation();
 		const double Palm = FMath::RadiansToDegrees(PalmA.AngularDistance(PalmB));
+		// A lead before the first lag is the wrong order, even if both maxima are large.
+		// Detect the order above noise. The repeated turns separately check the peak sizes.
+		constexpr double OnsetDeg = 0.1;
+		bTrailedFirst |= Fold - Palm > OnsetDeg && ReturnDeg <= OnsetDeg;
 		FoldDeg = FMath::Max(FoldDeg, Fold);
 		TrailDeg = FMath::Max(TrailDeg, Fold - Palm);
 		ReturnDeg = FMath::Max(ReturnDeg, Palm - Fold);
@@ -1973,6 +2014,19 @@ bool FMurimHeroArmFollowTest::RunTest(const FString&)
 				AddInfo(What);
 				TestTrue(What, Arm.FoldDeg > 2.0 && Arm.FoldDeg < 10.0 && Arm.TrailDeg > 0.3 && Arm.ReturnDeg > 0.3 &&
 				                   Arm.LastDeg < 0.05);
+			}
+			// A single right corner, then the left corner back to the original heading.
+			// Start a fresh trace for each outside arm so separate turns cannot supply the two halves.
+			for (int32 Outside = 0; Outside < 2; ++Outside)
+			{
+				FArmFollow& Arm = Arms[Outside];
+				Arm = FArmFollow{};
+				Run(Outside == 0 ? 45.0 : 0.0, 2.0 * StrideSec(Gait));
+				const FString What =
+				    FString::Printf(TEXT("%s at %.0f Hz, outside arm %d trails %.2f then leads %.2f in one corner"),
+				                    GaitName(Gait), 1.0 / Dt, Outside, Arm.TrailDeg, Arm.ReturnDeg);
+				AddInfo(What);
+				TestTrue(What, Arm.bTrailedFirst && Arm.ReturnDeg > 0.3);
 			}
 		}
 	}
@@ -2072,33 +2126,36 @@ bool FMurimHeroHeelOnPlankTest::RunTest(const FString&)
 	{
 		return false;
 	}
-	FLegsBench Bench(*Kit, 1.0 / 60.0);
-	Bench.Floor.PlankCm = 147.0;
-	Bench.Run(0.2);
-	Bench.Go(0.0, EMurimHeroGait::Sprint);
-	Bench.Run(0.28);
-	Bench.Go(45.0, EMurimHeroGait::Sprint);
-	const FMurimHeroLeg& Leg = Bench.Rig.Legs[0];
-	double DeepestCm = 0.0;
-	int32 Loaded = 0;
-	for (int32 Frame = 0; Frame < 20; ++Frame)
+	for (const double Dt : GSteps)
 	{
-		Bench.Step();
-		const FTransform& Foot = Bench.Core.GetPoser().GetComponent()[Leg.Foot];
-		const FVector Offset = (Foot.GetRotation() * Leg.FlatFromFoot.Inverse()).RotateVector(Leg.HeelFromAnkle);
-		const FVector Heel = Bench.Core.GetInput().ComponentToWorld.TransformPosition(Foot.GetLocation() + Offset);
-		const double Board = Bench.Floor.HeightAt(Heel.X);
-		const FMurimHeroFootReport Report = Bench.Core.ReportFoot(0);
-		if (Board > 0.0 && Report.SoleCm.Z < GNearFloorCm)
+		FLegsBench Bench(*Kit, Dt);
+		Bench.Floor.PlankCm = 147.0;
+		Bench.Run(0.2);
+		Bench.Go(0.0, EMurimHeroGait::Sprint);
+		Bench.Run(0.28);
+		Bench.Go(45.0, EMurimHeroGait::Sprint);
+		const FMurimHeroLeg& Leg = Bench.Rig.Legs[0];
+		double DeepestCm = 0.0;
+		int32 Loaded = 0;
+		for (int32 Frame = 0; Frame < FMath::RoundToInt32(0.33 / Dt); ++Frame)
 		{
-			Loaded += Report.bHeld ? 1 : 0;
-			DeepestCm = FMath::Max(DeepestCm, Board - Heel.Z);
+			Bench.Step();
+			const FTransform& Foot = Bench.Core.GetPoser().GetComponent()[Leg.Foot];
+			const FVector Offset = (Foot.GetRotation() * Leg.FlatFromFoot.Inverse()).RotateVector(Leg.HeelFromAnkle);
+			const FVector Heel = Bench.Core.GetInput().ComponentToWorld.TransformPosition(Foot.GetLocation() + Offset);
+			const double Board = Bench.Floor.HeightAt(Heel.X);
+			const FMurimHeroFootReport Report = Bench.Core.ReportFoot(0);
+			if (Board > 0.0 && Report.SoleCm.Z < GNearFloorCm)
+			{
+				Loaded += Report.bHeld ? 1 : 0;
+				DeepestCm = FMath::Max(DeepestCm, Board - Heel.Z);
+			}
 		}
+		const FString What = FString::Printf(TEXT("At %.0f Hz, heel %.2f cm under plank, %d loaded frames across seam"),
+		                                     1.0 / Dt, DeepestCm, Loaded);
+		AddInfo(What);
+		TestTrue(What, Loaded >= 3 && DeepestCm < GMostUnderCm && Bench.WorstDriftCm <= GMostDriftCm);
 	}
-	const FString What =
-	    FString::Printf(TEXT("Heel %.2f cm under plank, %d loaded frames across seam"), DeepestCm, Loaded);
-	AddInfo(What);
-	TestTrue(What, Loaded >= 3 && DeepestCm < GMostUnderCm && Bench.WorstDriftCm <= GMostDriftCm);
 	return !HasAnyErrors();
 }
 
@@ -2111,6 +2168,7 @@ bool FMurimHeroSprintStartTurnTest::RunTest(const FString&)
 	{
 		return false;
 	}
+	CheckStartRecovery(*this, *Kit);
 	const FMurimHeroRig& Rig = Kit->GetRig();
 	const FVector Right = MurimHeroMath::YawQuat(Rig.ForwardYawDeg).GetRightVector();
 	for (const double Dt : GSteps)
