@@ -1609,6 +1609,9 @@ bool FMurimCultivationExtendedT64Test::RunTest(const FString& Parameters)
 	TestEqual(TEXT("A session counts for the present ground"), On(Rig, ECultPath::Body).Effort, 800);
 	TestTrue(TEXT("and is printed: ") + Printed,
 	         CultFindNumber(Printed, 1.0, {TEXT("session"), TEXT("used")}) != INDEX_NONE);
+	Printed += Run(TEXT("Begin body"));
+	TestTrue(TEXT("with the twelve sessions that this ground still asks for: ") + Printed,
+	         Printed.Contains(TEXT("lacks 12 sessions")) && Printed.Contains(TEXT("Missing: 12 sessions")));
 	Run(TEXT("Surroundings favorable"));
 	Run(TEXT("Train body 1"));
 	TestEqual(TEXT("as does the next"), On(Rig, ECultPath::Body).Effort, 1900);

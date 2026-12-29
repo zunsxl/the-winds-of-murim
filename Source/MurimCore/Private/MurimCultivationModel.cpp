@@ -79,7 +79,8 @@ EMurimDaoDepth FMurimCultivationModel::GetDemonstratedDepth(EMurimCultivationPat
 	return At(Path).DemonstratedDepth;
 }
 
-FMurimBreakthroughPreview FMurimCultivationModel::PreviewBreakthrough(EMurimCultivationPath Path) const
+FMurimBreakthroughPreview FMurimCultivationModel::PreviewBreakthrough(EMurimCultivationPath Path,
+                                                                      EMurimCultivationSurroundings Ground) const
 {
 	const FMurimCultivationRank Rank = GetRank(Path);
 	FMurimBreakthroughPreview Preview;
@@ -93,7 +94,7 @@ FMurimBreakthroughPreview FMurimCultivationModel::PreviewBreakthrough(EMurimCult
 	Preview.bAtThreshold = Rank.IsAtThreshold();
 	Preview.bHeavenlyTribulation = Preview.RequiredDepth != EMurimDaoDepth::None;
 	Preview.DemonstratedDepth = GetDemonstratedDepth(Path);
-	Preview.MissingSessions = GetSessionsTo(Path, Preview.Destination);
+	Preview.MissingSessions = GetSessionsTo(Path, Preview.Destination, Ground);
 	Preview.bInjured = IsInjured(Path);
 	Preview.bTrialActive = At(Path).bTrialActive;
 	Preview.bTrialsSpent = At(Path).TrialsBegun >= MurimCultivation::MaxTrials;
@@ -232,7 +233,8 @@ bool FMurimCultivationModel::IsSustainingArt(int64 ArtNumber) const
 
 double FMurimCultivationModel::GetDrainPerHour(EMurimCultivationPath Path) const
 {
-	return GetListedDrain(Path) * GetReserveShare(Path, EMurimTraitNature::Sustained);
+	const double Listed = GetListedDrain(Path);
+	return Listed > 0.0 ? Listed * GetReserveShare(Path, EMurimTraitNature::Sustained) : 0.0;
 }
 
 double FMurimCultivationModel::GetListedDrain(EMurimCultivationPath Path) const

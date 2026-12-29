@@ -323,7 +323,7 @@ FMurimMethodPreview FMurimCultivationModel::PreviewSwitch(EMurimCultivationMetho
 	Preview.Grade = GetMethodGrade(Method);
 	if (State.Method != EMurimCultivationMethod::None)
 	{
-		Preview.SeclusionHours = GetSwitchHours(Entry->Path);
+		Preview.SeclusionHours = GetSwitchHours(GetRank(Entry->Path).GetRealm());
 		Preview.ReattunementSessions = GetReattunementSessions(Method);
 	}
 	Preview.FirstTrainingRate = ToRate(
@@ -442,7 +442,13 @@ double FMurimCultivationModel::GetChangeHours(EMurimCultivationPath Path) const
 	{
 		return GetEvolutionHours(Catalyst->From);
 	}
-	return State.NextMethod == EMurimCultivationMethod::None ? 0.0 : GetSwitchHours(Path);
+	double Hours = 0.0;
+	for (int32 Realm = 0; State.NextMethod != EMurimCultivationMethod::None && Realm <= GetRank(Path).GetRealm();
+	     ++Realm)
+	{
+		Hours = FMath::Max(Hours, GetSwitchHours(Realm));
+	}
+	return Hours;
 }
 
 double FMurimCultivationModel::GetEvolutionHours(EMurimMethodGrade From) const
@@ -452,9 +458,8 @@ double FMurimCultivationModel::GetEvolutionHours(EMurimMethodGrade From) const
 	return Hours[static_cast<int32>(From)];
 }
 
-double FMurimCultivationModel::GetSwitchHours(EMurimCultivationPath Path) const
+double FMurimCultivationModel::GetSwitchHours(int32 Realm) const
 {
-	const int32 Realm = GetRank(Path).GetRealm();
 	if (Realm <= 3)
 	{
 		return Config.Methods.LowRealmSwitchHours;

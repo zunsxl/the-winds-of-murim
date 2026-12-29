@@ -96,7 +96,10 @@ public:
 	void RecordDemonstration(EMurimCultivationPath Path, EMurimDaoDepth Depth);
 	EMurimDaoDepth GetDemonstratedDepth(EMurimCultivationPath Path) const;
 
-	FMurimBreakthroughPreview PreviewBreakthrough(EMurimCultivationPath Path) const;
+	/** The ground bears on the missing sessions only. */
+	FMurimBreakthroughPreview
+	PreviewBreakthrough(EMurimCultivationPath Path,
+	                    EMurimCultivationSurroundings Ground = EMurimCultivationSurroundings::Ordinary) const;
 	/**
 	 * Returns the number of the trial. If it cannot begin, it returns 0 and changes nothing.
 	 */
@@ -184,10 +187,10 @@ private:
 	/** The arts held on this path before anything is saved. */
 	double GetListedDrain(EMurimCultivationPath Path) const;
 	double GetReserveShare(EMurimCultivationPath Path, EMurimTraitNature Nature) const;
-	double GetSwitchHours(EMurimCultivationPath Path) const;
+	double GetSwitchHours(int32 Realm) const;
 	/** What attuning takes after a switch to this method. */
 	int32 GetReattunementSessions(EMurimCultivationMethod Method) const;
-	/** Seclusion hours of the whole change under way. Zero if there is none. */
+	/** The most hours the change under way can have begun with. A switch may date from an earlier realm. */
 	double GetChangeHours(EMurimCultivationPath Path) const;
 	double GetEvolutionHours(EMurimMethodGrade From) const;
 	double GetStyleIntensity(EMurimCultivationPath Path) const;

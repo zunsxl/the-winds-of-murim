@@ -1820,6 +1820,22 @@ bool FMurimCultivationLoweredT48Test::RunTest(const FString& Parameters)
 		ExpectInt(*this, Now.GetReattunementLeft(Path), 1, TEXT("One by the new"));
 		ExpectInt(*this, On(Now, Path).ReattunementSpan, 1, TEXT("Of one"));
 
+		// A switch keeps the hours of the realm it began in, whichever way they are tuned
+		FMurimCultivationConfig Falling;
+		Falling.Methods.LowRealmSwitchHours = 720.0;
+		Falling.Methods.MiddleRealmSwitchHours = 1.0;
+		Falling.Methods.HighRealmSwitchHours = 1.0;
+		FMurimCultivationModel Crossing(Falling);
+		Adopt(*this, Crossing, MethodOf(Path, Orthodox));
+		Climb(*this, Crossing, Path, 12);
+		Crossing.LearnMethod(MethodOf(Path, SelfReliant));
+		Expect(*this, Crossing.BeginSwitch(MethodOf(Path, SelfReliant)), TEXT("A switch begins at Peak 3"));
+		Climb(*this, Crossing, Path, 13);
+		FMurimCultivationModel Reloaded(Falling);
+		Expect(*this, Reloaded.RestoreState(Crossing.GetState()) && Reloaded.GetState() == Crossing.GetState(),
+		       TEXT("It goes on in realm 4 as it was"));
+		ExpectNear(*this, Reloaded.GetMethodChangeHoursLeft(Path), 720.0, TEXT("With all its hours"));
+
 		// Grades won when evolution came early stay
 		FMurimCultivationConfig Generous;
 		Generous.Methods.SectEvolutionRealm = 1;

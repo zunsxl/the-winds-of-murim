@@ -37,7 +37,7 @@ Progress towards a stage is a whole number of thousandths of an ordinary session
 
 *grade × attunement, not below the floor while attuning* × *Unorthodox rate* × *ground* × *stagnation band*.
 
-A half counts up. Whole numbers keep sums exact, so how sessions are divided into calls never matters. `Practice` does one session on a path state: effort, stage, attunement, stagnation. `Train` runs it on the real state. `GetRemainingSessions`, `GetSessionsTo` and the breakthrough preview run it on a copy and count, so a forecast can never differ from what happens when the sessions follow one another at once. Time between Unorthodox sessions clears stagnation and can only make the real number smaller.
+A half counts up. Whole numbers keep sums exact, so how sessions are divided into calls never matters. `Practice` does one session on a path state: effort, stage, attunement, stagnation. `Train` runs it on the real state. `GetRemainingSessions`, `GetSessionsTo` and the breakthrough preview run it on a copy and count, so a forecast can never differ from what happens when the sessions follow one another at once. The breakthrough preview takes the ground as well. Time between Unorthodox sessions clears stagnation and can only make the real number smaller.
 
 `Train` stops when a stage has been entered or a threshold's step is trained. At a threshold effort stops at the full stage. Without anything to train it goes on only while the method attunes.
 
@@ -180,6 +180,15 @@ The first four rows stand for tests of the [three paths](p2-2-cultivation-paths-
 | **AC-029** | §6 | ARCH-021, ARCH-022, ARCH-024, ARCH-025 | T-CORE-48, T-ENG-62 |
 
 T-ENG-64 covers the development commands, which have no product criterion.
+
+## Evidence
+
+Taken on 29 December 2026 from the editor build, without a renderer. No package was built. Line coverage and a mutation run were not taken for this part.
+
+- **Tests written blind.** Two authors wrote T-CORE-43 to T-CORE-48 and T-ENG-62 to T-ENG-64 from the guide, these specs and the public headers, without opening the implementation. A third moved the tests of the three paths to Common Orthodox methods. Apart from the schema number, only two limits changed: those for the hours of circulation and of Soul Essence, which now depend on thin ground.
+- **What they found.** Three faults, all fixed. A save was refused if an Unorthodox method had been left before it was attuned, and also if the cultivator was on the way back to the first method before the second was attuned. A saved trial asked for more sessions after the stages had been made longer.
+- **Audit and review.** An auditor compared the specs, the guide and the model before the tests ran, and an independent reviewer judged the finished code. The reviewer ported the model to a simulation and compared saves, forecasts and divided time over more than a million states and pairs. With the shipped numbers it found no fault. With unusual ones it found that a save could shorten a switch begun in an earlier realm. That is fixed and `T_CORE_48_LoweredToTheConfig` holds it. The simulation was not repeated after that fix.
+- **Results.** On the final code all 153 cultivation tests pass, and the whole suite passes 423 of 423. The Shipping target compiles.
 
 ## Version
 

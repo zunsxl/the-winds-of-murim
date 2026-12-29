@@ -64,7 +64,7 @@ bool HasPossibleTrials(const FMurimCultivationPathState& State)
 	{
 		return false;
 	}
-	// Every step takes at least one session, and only entering a stage clears them.
+	// Every step takes at least one session, and a failed trial takes none of them away.
 	const bool bTriedFromHere = bNextRealmTried || (!Rank.IsTrained() && State.TrialsBegun > 0);
 	if (bTriedFromHere && State.Effort == 0)
 	{
@@ -103,27 +103,32 @@ bool HasPossibleGrowth(const FMurimCultivationState& State, const FMurimMethodEn
 	return Method.bKnown || !Method.bAttunedBefore;
 }
 
-/** The first method of a path is attuned at once, so a path that has ever had one has an attuned one. */
-bool HasAttunedMethod(const FMurimCultivationState& State, EMurimCultivationPath Path)
-{
-	for (int32 Index = 0; Index < MurimCultivation::MethodCount; ++Index)
-	{
-		if (MurimCultivation::FindMethod(MethodAt(Index))->Path == Path && State.Methods[Index].bAttunedBefore)
-		{
-			return true;
-		}
-	}
-	return false;
-}
-
-int32 CountKnownMethods(const FMurimCultivationState& State, EMurimCultivationPath Path)
+/** How many methods of a path fit. */
+template <typename TFits>
+int32 CountMethods(const FMurimCultivationState& State, EMurimCultivationPath Path, TFits Fits)
 {
 	int32 Count = 0;
 	for (int32 Index = 0; Index < MurimCultivation::MethodCount; ++Index)
 	{
-		Count += MurimCultivation::FindMethod(MethodAt(Index))->Path == Path && State.Methods[Index].bKnown ? 1 : 0;
+		const FMurimMethodEntry& Entry = *MurimCultivation::FindMethod(MethodAt(Index));
+		Count += Entry.Path == Path && Fits(Entry, State.Methods[Index]) ? 1 : 0;
 	}
 	return Count;
+}
+
+/** The first method of a path is attuned at once, so a path that has ever had one has an attuned one. */
+bool HasAttunedMethod(const FMurimCultivationState& State, EMurimCultivationPath Path)
+{
+	return CountMethods(State, Path, [](const FMurimMethodEntry&, const FMurimKnownMethod& Method)
+	                    { return Method.bAttunedBefore; }) > 0;
+}
+
+/** Attuning takes a switch, and so a second method. That one need not have been attuned before it was left. */
+bool CanBeAttuning(const FMurimCultivationState& State, EMurimCultivationPath Path)
+{
+	const int32 KnownCount = CountMethods(State, Path, [](const FMurimMethodEntry&, const FMurimKnownMethod& Method)
+	                                      { return Method.bKnown; });
+	return KnownCount > 1 && HasAttunedMethod(State, Path);
 }
 
 /**
@@ -132,15 +137,8 @@ int32 CountKnownMethods(const FMurimCultivationState& State, EMurimCultivationPa
  */
 bool KnowsForcedMethod(const FMurimCultivationState& State, EMurimCultivationPath Path)
 {
-	for (int32 Index = 0; Index < MurimCultivation::MethodCount; ++Index)
-	{
-		const FMurimMethodEntry& Entry = *MurimCultivation::FindMethod(MethodAt(Index));
-		if (Entry.Path == Path && Entry.Style == EMurimMethodStyle::Unorthodox && State.Methods[Index].bKnown)
-		{
-			return true;
-		}
-	}
-	return false;
+	return CountMethods(State, Path, [](const FMurimMethodEntry& Entry, const FMurimKnownMethod& Method)
+	                    { return Method.bKnown && Entry.Style == EMurimMethodStyle::Unorthodox; }) > 0;
 }
 
 bool HasPossibleChange(const FMurimCultivationState& State, const FMurimCultivationPathState& Path,
@@ -180,10 +178,9 @@ bool HasPossiblePractice(const FMurimCultivationState& State, EMurimCultivationP
 	{
 		return false;
 	}
-	// Attuning takes a switch, and so a second method. That one need not have been attuned itself before it was left.
-	const bool bAttuned = Path.ReattunementLeft == 0;
-	const bool bPossibleAttunement = bAttuned ? Path.ReattunementSpan == 0 && Known(State, *Practiced).bAttunedBefore
-	                                          : HasAttunedMethod(State, PathId) && CountKnownMethods(State, PathId) > 1;
+	const bool bPossibleAttunement = Path.ReattunementLeft == 0
+	                                     ? Path.ReattunementSpan == 0 && Known(State, *Practiced).bAttunedBefore
+	                                     : CanBeAttuning(State, PathId);
 	return bPossibleAttunement && HasPossibleChange(State, Path, *Practiced);
 }
 } // namespace
@@ -212,7 +209,8 @@ bool MurimCultivationStateRules::CouldComeFromPlay(const FMurimCultivationState&
 			return false;
 		}
 	}
-	bool bHeartStrained = State.DaoHeart < FullScale;
+	// Nothing but forced practice strains the Dao Heart.
+	bool bUnexplainedStrain = State.DaoHeart < FullScale;
 	for (int32 Index = 0; Index < MurimCultivation::PathCount; ++Index)
 	{
 		const FMurimCultivationPathState& Path = State.Paths[Index];
@@ -223,7 +221,7 @@ bool MurimCultivationStateRules::CouldComeFromPlay(const FMurimCultivationState&
 		{
 			return false;
 		}
-		bHeartStrained = bHeartStrained && !bForced;
+		bUnexplainedStrain = bUnexplainedStrain && !bForced;
 	}
-	return !bHeartStrained; // Nothing but forced practice strains it
+	return !bUnexplainedStrain;
 }

@@ -735,12 +735,9 @@ bool FMurimCultivationForecastT44Test::RunTest(const FString& Parameters)
 								Next.StagesEntered = Stages + 1;
 								ExpectInt(*this, Start.GetSessionsTo(Path, Next, Ground), Sessions,
 								          Where + TEXT(": to the next stage"));
-								if (Ground == EGround::Ordinary)
-								{
-									ExpectInt(*this, Start.PreviewBreakthrough(Path).MissingSessions,
-									          Stages == 32 ? Sessions : Start.GetSessionsTo(Path, {33}),
-									          Where + TEXT(": to the trial"));
-								}
+								ExpectInt(*this, Start.PreviewBreakthrough(Path, Ground).MissingSessions,
+								          Stages == 32 ? Sessions : Start.GetSessionsTo(Path, {33}, Ground),
+								          Where + TEXT(": to the trial"));
 								FMurimCultivationModel Whole = Start;
 								ExpectInt(*this, Whole.Train(Path, 1000, Ground), Sessions, Where + TEXT(": used"));
 								const FMurimCultivationPathState After = On(Whole, Path);

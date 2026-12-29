@@ -151,16 +151,19 @@ FString DescribeChange(const FMurimCultivationPathState& State)
 	return TEXT("none");
 }
 
-void PrintPath(const FMurimCultivationModel& Model, EMurimCultivationPath Path, FOutputDevice& Output)
+/** Counts sessions for the ground where the cultivator stands, as Train does. */
+void PrintPath(UMurimCultivationSubsystem& Cultivation, EMurimCultivationPath Path, FOutputDevice& Output)
 {
+	const FMurimCultivationModel& Model = Cultivation.GetModel();
 	const FMurimCultivationRank Rank = Model.GetRank(Path);
-	const FMurimBreakthroughPreview Preview = Model.PreviewBreakthrough(Path);
+	const FMurimBreakthroughPreview Preview = Model.PreviewBreakthrough(Path, Cultivation.GetSurroundings());
 	const FString Stage =
 	    Rank.IsTrained()
 	        ? FString::Printf(TEXT(" %s, realm %d"), MurimCultivation::GetStageName(Rank.GetStage()), Rank.GetRealm())
 	        : FString();
 	Output.Logf(TEXT("%s: %s%s. Next step lacks %d sessions."), MurimCultivation::GetPathName(Path),
-	            MurimCultivation::GetRealmName(Path, Rank.GetRealm()), *Stage, Model.GetRemainingSessions(Path));
+	            MurimCultivation::GetRealmName(Path, Rank.GetRealm()), *Stage,
+	            Model.GetRemainingSessions(Path, Cultivation.GetSurroundings()));
 	Output.Logf(TEXT("  Gate of realm %d: needs %s, shown %s. Trial under way: %d."), Preview.Destination.GetRealm(),
 	            GetDepthName(Preview.RequiredDepth), GetDepthName(Preview.DemonstratedDepth),
 	            Model.GetActiveTrial(Path));
@@ -227,9 +230,10 @@ void PrintMissing(const FMurimMethodPreview& Preview, const TCHAR* Unknown, FOut
 	PrintNeeds(Needs, Output);
 }
 
-void PrintMissing(const FMurimCultivationModel& Model, EMurimCultivationPath Path, FOutputDevice& Output)
+void PrintMissing(UMurimCultivationSubsystem& Cultivation, EMurimCultivationPath Path, FOutputDevice& Output)
 {
-	const FMurimBreakthroughPreview Preview = Model.PreviewBreakthrough(Path);
+	const FMurimCultivationModel& Model = Cultivation.GetModel();
+	const FMurimBreakthroughPreview Preview = Model.PreviewBreakthrough(Path, Cultivation.GetSurroundings());
 	const TPair<bool, FString> Needs[] = {
 	    {!Preview.bAtThreshold, TEXT("the threshold of a new realm")},
 	    {Preview.bTrialActive, TEXT("the end of the trial under way")},
@@ -253,7 +257,7 @@ bool Show(UMurimCultivationSubsystem& Cultivation, const TArray<FString>& Args, 
 	}
 	for (const TNamed<EMurimCultivationPath>& Named : PathNames)
 	{
-		PrintPath(Cultivation.GetModel(), Named.Value, Output);
+		PrintPath(Cultivation, Named.Value, Output);
 	}
 	return true;
 }
@@ -267,7 +271,7 @@ bool Train(UMurimCultivationSubsystem& Cultivation, const TArray<FString>& Args,
 		return false;
 	}
 	Output.Logf(TEXT("Used %d sessions."), Cultivation.Train(Path, Sessions));
-	PrintPath(Cultivation.GetModel(), Path, Output);
+	PrintPath(Cultivation, Path, Output);
 	return true;
 }
 
@@ -280,7 +284,7 @@ bool Prove(UMurimCultivationSubsystem& Cultivation, const TArray<FString>& Args,
 		return false;
 	}
 	Cultivation.GetModel().RecordDemonstration(Path, Depth);
-	PrintPath(Cultivation.GetModel(), Path, Output);
+	PrintPath(Cultivation, Path, Output);
 	return true;
 }
 
@@ -297,7 +301,7 @@ bool Begin(UMurimCultivationSubsystem& Cultivation, const TArray<FString>& Args,
 	}
 	else
 	{
-		PrintMissing(Cultivation.GetModel(), Path, Output);
+		PrintMissing(Cultivation, Path, Output);
 	}
 	return true;
 }
@@ -313,7 +317,7 @@ bool Resolve(UMurimCultivationSubsystem& Cultivation, const TArray<FString>& Arg
 	FMurimCultivationModel& Model = Cultivation.GetModel();
 	const bool bResolved = Model.ResolveBreakthrough(Path, Model.GetActiveTrial(Path), Outcome);
 	Output.Log(bResolved ? TEXT("The trial has ended.") : TEXT("No trial is under way on this path."));
-	PrintPath(Model, Path, Output);
+	PrintPath(Cultivation, Path, Output);
 	return true;
 }
 
@@ -476,7 +480,7 @@ bool Spend(UMurimCultivationSubsystem& Cultivation, const TArray<FString>& Args,
 	}
 	Output.Log(Cultivation.GetModel().TrySpend(Path, Amount) ? TEXT("Spent.")
 	                                                         : TEXT("The reserve cannot pay for that."));
-	PrintPath(Cultivation.GetModel(), Path, Output);
+	PrintPath(Cultivation, Path, Output);
 	return true;
 }
 
@@ -496,7 +500,7 @@ bool Sustain(UMurimCultivationSubsystem& Cultivation, const TArray<FString>& Arg
 	{
 		Output.Log(TEXT("The art cannot begin."));
 	}
-	PrintPath(Cultivation.GetModel(), Path, Output);
+	PrintPath(Cultivation, Path, Output);
 	return true;
 }
 
