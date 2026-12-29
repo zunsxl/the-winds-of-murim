@@ -2,13 +2,13 @@
 
 **Target baseline** · How a martial artist leaves the ground · 26 December 2026 · Proposed, awaiting owner approval on all seven decisions; [look and feel](flight-feel.md) direction approved separately in [DEC-170](decisions.md#flight-feel) · [Target and current baselines](decisions.md#target-and-current-baselines) · [Current baseline](#current-baseline) · [Movement baseline](movement-baseline.md) · [Camera baseline](camera-baseline.md) · [Options](#the-options) · [Starting values](#starting-values-for-murim) · [Checks](#checks) · [Decisions needed](#decisions-for-the-owner) · [Evidence](#evidence-and-limits)
 
-Use this file as the **target baseline** for everything the hero does in the air: *qinggong* for v0.4.0, then cultivation and sword flight for P2-2 and the crossing to the [Radiant Celestial Courts](art-direction.md#garden-of-immortals) for P2-5. It compares the ways other games let a character fly, recommends a three-stage target design for Murim and gives a first set of values to try. For how it should look on screen and feel under the hand, start with [flight look and feel](flight-feel.md) and its [playable sketch](references/flight-feel/index.html). Follow [Target and current baselines](decisions.md#target-and-current-baselines) to keep proposed targets separate from what exists in the build today.
+Use this file as the **target baseline** for everything the hero does in the air: *qinggong* for v0.5.0, then cultivation and sword flight for P2-2 and the crossing to the [Radiant Celestial Courts](art-direction.md#garden-of-immortals) for P2-5. It compares the ways other games let a character fly, recommends a three-stage target design for Murim and gives a first set of values to try. For how it should look on screen and feel under the hand, start with [flight look and feel](flight-feel.md) and its [playable sketch](references/flight-feel/index.html). Follow [Target and current baselines](decisions.md#target-and-current-baselines) to keep proposed targets separate from what exists in the build today.
 
 **Earn the sky in three stages.** Start with **light step**: a leap, two steps on empty air and a short glide. Cultivation adds **wind riding**, a long glide that trades height for speed. High realms add **sword flight**, which holds its height and climbs. Each stage keeps the one before it, so running out of the higher skill always leaves the lower one underfoot.
 
 **The air step matters more than the glide.** In our survey of Shuangjin, a leap alone leaves the 213 roofs in 167 separate groups. Two air steps and a short glide join 165 of them into one route that works in both directions. A longer glide without the steps barely helps.
 
-**What binds.** The [vision](vision.md#2-travel-and-cultivation) has the hero begin on foot, learn *qinggong*, then open higher routes with sword flight. The [roadmap](scope.md) puts them at v0.4.0 and P2-2. [Art direction](art-direction.md#9-three-stage-cultivation-language) allows wind streaks, dust and ripples at the grounded stage, and no continuous glow. The camera stays [2–6 m](art-direction.md#4-camera-and-visual-hierarchy) behind the hero. The numbers below are trials under [DEC-167](decisions.md#visual-production-contract). Each becomes a requirement only when a [paired version spec](decisions.md#standing-rules) adopts it.
+**What binds.** The [vision](vision.md#2-travel-and-cultivation) has the hero begin on foot, learn *qinggong*, then open higher routes with sword flight. The [roadmap](scope.md) puts them at v0.5.0 and P2-2. [Art direction](art-direction.md#9-three-stage-cultivation-language) allows wind streaks, dust and ripples at the grounded stage, and no continuous glow. The camera stays [2–6 m](art-direction.md#4-camera-and-visual-hierarchy) behind the hero. The numbers below are trials under [DEC-167](decisions.md#visual-production-contract). Each becomes a requirement only when a [paired version spec](decisions.md#standing-rules) adopts it.
 
 ## Current baseline
 
@@ -24,10 +24,10 @@ What exists today as foundation and offline reference:
 
 | Option | How it plays | Seen in | Verdict for Murim |
 |---|---|---|---|
-| **Air steps** | Tap jump again in the air for a short push up and forward | *Where Winds Meet*, up to three | **Adopt, v0.4.0.** Joins the roofs, reads as footwork and ends in a landing |
-| **Short glide** | Hold jump to fall slowly while moving forward | *Blade & Soul* | **Adopt, v0.4.0.** Forgives a missed roof and gets the hero down from a tower |
+| **Air steps** | Tap jump again in the air for a short push up and forward | *Where Winds Meet*, up to three | **Adopt, v0.5.0.** Joins the roofs, reads as footwork and ends in a landing |
+| **Short glide** | Hold jump to fall slowly while moving forward | *Blade & Soul* | **Adopt, v0.5.0.** Forgives a missed roof and gets the hero down from a tower |
 | **Staged bursts** | One long launch, extended by pressing jump at marks on a bar | *Where Winds Meet* | **Reject.** The player watches a bar instead of the roofs |
-| **Momentum glide** | Dive to gain speed, pull up to win back part of the height | *World of Warcraft* skyriding, *Spider-Man 2* web wings, *Minecraft* elytra | **Adopt, P2-2, early realms.** The best match for a game about wind. Too strong for a 500 m city at v0.4.0 |
+| **Momentum glide** | Dive to gain speed, pull up to win back part of the height | *World of Warcraft* skyriding, *Spider-Man 2* web wings, *Minecraft* elytra | **Adopt, P2-2, early realms.** The best match for a game about wind. Too strong for a 500 m city at v0.5.0 |
 | **Powered sword flight** | Stand on a blade, hold height, climb and stop at will | *World of Jade Dynasty* has sword flight, [details unconfirmed](#evidence-and-limits) | **Adopt, P2-2, high realm.** The promise of the genre and the only way to the Courts |
 | **Free hover** | Fly anywhere at a constant speed with no cost or weight | *World of Warcraft*'s older flight, our own inspection camera | **Reject for the hero.** Keep it for inspection |
 | **Wind currents** | Rising or rushing air at fixed places | *Spider-Man 2* wind tunnels and updrafts, the petals at [Rime Peak](atlas/index.html#RP) | **Adopt as places,** used by both glides. Never as the only way to fly |
@@ -83,11 +83,11 @@ Run `python -m tools.shuangjin.survey.roof_reach` to repeat this from the [surve
 
 Values assume a hero 1.68 m tall, as in the [movement baseline](movement-baseline.md#starting-values-for-murim). All of them are Murim choices. No source gave us a trustworthy speed or distance for another game's flying hero.
 
-### v0.4.0 · Light step
+### v0.5.0 · Light step
 
 | Item | Try first |
 |---|---|
-| Leap | About 1 m high and 5.3 m long at sprint speed, close to the [movement baseline](movement-baseline.md#v040--qinggong) |
+| Leap | About 1 m high and 5.3 m long at sprint speed, close to the [movement baseline](movement-baseline.md#v050--qinggong) |
 | Air step | Two before landing. Each carries the hero 4 m forward and 1.2 m up in 0.5 s. A step can turn the hero up to 90° |
 | Hang | About 0.6 s near the top of each leap and step, at a fifth of normal gravity. See [look and feel](flight-feel.md#numbers-to-start-from). It adds about 3 m to the level reach of two steps. The [roof table](#what-shuangjin-needs) shows the effect |
 | What resets them | Feet on a surface the hero can stand on, or a wall-run. Nothing else |
@@ -129,6 +129,8 @@ The dive figures come from a small simulation with this slowing force, in m/s²:
 | Stopping | From cruise in 1.2 s and 11 m |
 | Landing | Below 6 m/s, step off within 1.5 m of the ground. Above that, the hero leaps off into a glide |
 | Being struck | The blade is lost and the hero drops into a glide. Never a death by falling |
+
+*Proposed cultivation integration:* the proposed [cultivation baseline](cultivation-baseline.md#movement-and-presentation) (awaiting owner approval) suggests trialling wind riding at realm 4 and sword flight at realm 7 on any path, using a blade-stored flight charge so Body and Soul cultivators share the same climb and fast-flight loop as Essence practitioners.
 
 | Trip | On foot, sprinting | Cruising |
 |---|---|---|
@@ -221,14 +223,14 @@ Verify each check with automated unit and integration tests under [PROC-002](dec
 | Camera | Lens to hero never exceeds 6 m, trailing included. The horizon never tilts. The lens stays at 75° |
 | Readability | The [action row](visual-fidelity.md#required-visual-checks) with a step, a glide turn and a landing, in pale and dark cloth, effects reduced and restored |
 
-Mark wind riding, sword flight, the Courts crossing and being struck as **DEFERRED** at v0.4.0. Name cultivation, P2-5 and combat as the dependencies.
+Mark wind riding, sword flight, the Courts crossing and being struck as **DEFERRED** at v0.5.0. Name cultivation, P2-5 and combat as the dependencies.
 
 ## Decisions for the owner
 
-1. **Adopt the three stages?** Light step at v0.4.0, wind riding and sword flight at P2-2. Everything else here follows from this.
-2. **Put the glide back into v0.4.0?** [DEC-091](decisions.md#open-world-pivot-decisions-v020) and the [v0.2.0 spec](specs/v0.2.0.md#out-of-scope) listed it. The current roadmap line does not. Recommended: yes.
-3. **Two air steps from the start?** With one step, 19 roofs connect instead of 165. The genre treats steps on empty air as a high skill. Recommended: teach the first step early in v0.4.0 and the second by its end.
-4. **Which realm opens the blade?** Realm names and counts are still open. Recommended: the same realm that can lift off from Rime Peak.
+1. **Adopt the three stages?** Light step at v0.5.0, wind riding and sword flight at P2-2. Everything else here follows from this.
+2. **Put the glide back into v0.5.0?** [DEC-091](decisions.md#open-world-pivot-decisions-v020) and the [v0.2.0 spec](specs/v0.2.0.md#out-of-scope) listed it. The current roadmap line does not. Recommended: yes.
+3. **Two air steps from the start?** With one step, 19 roofs connect instead of 165. The genre treats steps on empty air as a high skill. Recommended: teach the first step early in v0.5.0 and the second by its end.
+4. **Which realm opens the blade?** Realm names and counts are still open (the proposed [cultivation baseline](cultivation-baseline.md#movement-and-presentation) suggests trialling realm 4 for wind riding and realm 7 for sword flight on any path with a blade-stored flight charge, awaiting owner approval). Recommended: the same realm that can lift off from Rime Peak.
 5. **May the hero fly the blade over cities?** Recommended: yes, with constables and sects reacting from v0.7.0 on, and no invisible barrier.
 6. **Is 18 m/s right for a continent 8–12 km across?** That size comes from [DEC-087](decisions.md#open-world-pivot-decisions-v020). Recommended: hold it until the first two regions join.
 7. **Fight in the air?** Recommended: at v0.6.0 allow steps and an evade in the air, nothing more. Decide on aerial attacks once ground combat works.

@@ -8,15 +8,15 @@
 
 ## Phase 1: Shuangjin Living-City Blueprint
 
-Prove one city before expanding across the continent. The [two-crossing design](atlas/cities/shuangjin/README.md) has a separate inspection map in `v0.2.21-claude` and awaits a second art review. Judge the [south crossing, court and room](atlas/cities/shuangjin/architecture.md#02a--south-crossing-to-the-practice-yard) first. Preserve the v0.2.20 map, tests and [open findings](reviews/v0.2.21-claude/finding-map.md).
+Prove one city before expanding across the continent. The [two-crossing design](atlas/cities/shuangjin/README.md) is built as `L_ShuangjinCrossings` (with streamed `L_ShuangjinCrossings_Detail`) in `v0.2.21-claude`, iterated through the [v0.2.22](specs/v0.2.22.md) atmosphere, surface and lighting studies, and awaits post-remediation visual acceptance under [PROC-004](decisions.md#standing-rules) and [DEC-167](decisions.md#visual-production-contract). Judge the [south crossing, court and room](atlas/cities/shuangjin/architecture.md#02a--south-crossing-to-the-practice-yard) first. Preserve the v0.2.20 map, tests and [open findings](reviews/v0.2.21-claude/finding-map.md).
 
-The following milestones are tentative and sequential. Confirm scope in the [versioned specs](specs/) before implementation.
+The following milestones are tentative and sequential. [DEC-175](decisions.md#roadmap-order) sets the order of v0.4.0 and v0.5.0. Confirm scope in the [versioned specs](specs/) before implementation.
 
 | Milestone | Player experience |
 |---|---|
 | v0.3.0 | Control the default hero on foot with a third-person shoulder camera. |
-| v0.4.0 | Cross roofs with *qinggong*, ride mounts and pilot boats. |
-| v0.5.0 | Follow crowds and daily routines through streets and interiors. |
+| v0.4.0 | Follow crowds and daily routines through streets and interiors. See the proposed [NPC baseline](npc-baseline.md). |
+| v0.5.0 | Cross roofs with *qinggong*, ride mounts and pilot boats. |
 | v0.6.0 | Fight grounded duels and martial encounters across the city. |
 | v0.7.0 | Take jobs, earn faction standing and face both law enforcement and vendettas. Trial sect ranks. |
 

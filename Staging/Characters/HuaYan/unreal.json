@@ -399,7 +399,7 @@
   },
   "idleClipTrunkTurnDegrees": 15.66,
   "assetSha256": {
-    "Content/Characters/HuaYan/SK_HuaYan.uasset": "392adb178943f3c91c88a2ea7e7a9e4d5d73d9b3f5ad1019d15100af908552dc",
+    "Content/Characters/HuaYan/SK_HuaYan.uasset": "b1fc59a9746bdd9107b24ebef07aef58f356067c0a45e8074c7279a836374f9c",
     "Content/Characters/HuaYan/SKEL_HuaYan.uasset": "42725d490d31fc4e35840a84b7bb2b88b2e4b3e372b1c8796c3e0ff495e74119",
     "Content/Characters/HuaYan/Textures/T_HuaYan_Body_D.uasset": "ced98477cc87058bdef3f6bd30ffd00d460e9d5b8608f07b8eaacacdf8379834",
     "Content/Characters/HuaYan/Textures/T_HuaYan_Body_MSK.uasset": "f2e0665f781be15e68ef31588d2dbb8f3b903f49c32bd086b29ed68e52184864",
@@ -430,16 +430,16 @@
     "Content/Characters/HuaYan/Materials/MI_HuaYan_Lashes.uasset": "be9507faf2294a8220f8b5dfb14e88d98efd509ee6ed129164aabf23ce0ff466",
     "Content/Characters/HuaYan/Materials/MI_HuaYan_Strands.uasset": "1af91ba01f0999c2bac521c480499718af123988f950d7eec43b04fb8b5807d0"
   },
-  "meshImportedFromMd5": "7e3d521444cc5bb1455e28c6b2154fac",
-  "costumeProofSha256": "6f78e84f7897220d5eced8e6682a48fa1b66a86c9f383e9fe0ed0b10f29ae003",
+  "meshImportedFromMd5": "a7eb6f09de83bfab8e98afb4f8128999",
+  "costumeProofSha256": "79b10cbc2a05b7171b37307b17dc8a2c85f6a8462725466110bb381854e29bfa",
   "limbGirth": {
     "limit": 0.1,
     "passed": true,
     "worst": {
-      "clip": "Sprint 0.5",
-      "limb": "thigh l",
-      "vertices": 17,
-      "ratio": 0.995
+      "clip": "PivotL 0.25",
+      "limb": "thigh r",
+      "vertices": 21,
+      "ratio": 1.007
     },
     "measures": [
       {
@@ -470,13 +470,13 @@
         "clip": "Idle 0.0",
         "limb": "thigh l",
         "vertices": 17,
-        "ratio": 0.9997
+        "ratio": 1.0011
       },
       {
         "clip": "Idle 0.0",
         "limb": "thigh r",
         "vertices": 21,
-        "ratio": 0.9996
+        "ratio": 1.001
       },
       {
         "clip": "Idle 0.0",
@@ -518,13 +518,13 @@
         "clip": "Idle 0.25",
         "limb": "thigh l",
         "vertices": 17,
-        "ratio": 0.9998
+        "ratio": 1.0003
       },
       {
         "clip": "Idle 0.25",
         "limb": "thigh r",
         "vertices": 21,
-        "ratio": 0.9997
+        "ratio": 1.002
       },
       {
         "clip": "Idle 0.25",
@@ -566,13 +566,13 @@
         "clip": "Idle 0.5",
         "limb": "thigh l",
         "vertices": 17,
-        "ratio": 0.9998
+        "ratio": 1.0008
       },
       {
         "clip": "Idle 0.5",
         "limb": "thigh r",
         "vertices": 21,
-        "ratio": 0.9997
+        "ratio": 1.0013
       },
       {
         "clip": "Idle 0.5",
@@ -614,13 +614,13 @@
         "clip": "Idle 0.75",
         "limb": "thigh l",
         "vertices": 17,
-        "ratio": 0.9998
+        "ratio": 1.0018
       },
       {
         "clip": "Idle 0.75",
         "limb": "thigh r",
         "vertices": 21,
-        "ratio": 0.9997
+        "ratio": 1.0001
       },
       {
         "clip": "Idle 0.75",
@@ -638,523 +638,523 @@
         "clip": "Jog 0.0",
         "limb": "upper arm l",
         "vertices": 242,
-        "ratio": 0.9994
+        "ratio": 0.9938
       },
       {
         "clip": "Jog 0.0",
         "limb": "upper arm r",
         "vertices": 434,
-        "ratio": 0.9986
+        "ratio": 0.9998
       },
       {
         "clip": "Jog 0.0",
         "limb": "forearm l",
         "vertices": 238,
-        "ratio": 1.0
-      },
-      {
-        "clip": "Jog 0.0",
-        "limb": "forearm r",
-        "vertices": 219,
-        "ratio": 0.9998
-      },
-      {
-        "clip": "Jog 0.0",
-        "limb": "thigh l",
-        "vertices": 17,
-        "ratio": 0.9998
-      },
-      {
-        "clip": "Jog 0.0",
-        "limb": "thigh r",
-        "vertices": 21,
-        "ratio": 0.9984
-      },
-      {
-        "clip": "Jog 0.0",
-        "limb": "calf l",
-        "vertices": 23,
-        "ratio": 0.9993
-      },
-      {
-        "clip": "Jog 0.0",
-        "limb": "calf r",
-        "vertices": 27,
-        "ratio": 0.9981
-      },
-      {
-        "clip": "Jog 0.25",
-        "limb": "upper arm l",
-        "vertices": 242,
-        "ratio": 0.999
-      },
-      {
-        "clip": "Jog 0.25",
-        "limb": "upper arm r",
-        "vertices": 434,
-        "ratio": 0.9998
-      },
-      {
-        "clip": "Jog 0.25",
-        "limb": "forearm l",
-        "vertices": 238,
-        "ratio": 1.0
-      },
-      {
-        "clip": "Jog 0.25",
-        "limb": "forearm r",
-        "vertices": 219,
-        "ratio": 0.9998
-      },
-      {
-        "clip": "Jog 0.25",
-        "limb": "thigh l",
-        "vertices": 17,
-        "ratio": 0.9992
-      },
-      {
-        "clip": "Jog 0.25",
-        "limb": "thigh r",
-        "vertices": 21,
-        "ratio": 0.999
-      },
-      {
-        "clip": "Jog 0.25",
-        "limb": "calf l",
-        "vertices": 23,
-        "ratio": 0.9996
-      },
-      {
-        "clip": "Jog 0.25",
-        "limb": "calf r",
-        "vertices": 27,
-        "ratio": 0.9994
-      },
-      {
-        "clip": "Jog 0.5",
-        "limb": "upper arm l",
-        "vertices": 242,
-        "ratio": 0.9977
-      },
-      {
-        "clip": "Jog 0.5",
-        "limb": "upper arm r",
-        "vertices": 434,
-        "ratio": 0.9999
-      },
-      {
-        "clip": "Jog 0.5",
-        "limb": "forearm l",
-        "vertices": 238,
-        "ratio": 1.0
-      },
-      {
-        "clip": "Jog 0.5",
-        "limb": "forearm r",
-        "vertices": 219,
-        "ratio": 0.9998
-      },
-      {
-        "clip": "Jog 0.5",
-        "limb": "thigh l",
-        "vertices": 17,
-        "ratio": 0.9984
-      },
-      {
-        "clip": "Jog 0.5",
-        "limb": "thigh r",
-        "vertices": 21,
         "ratio": 0.9997
       },
       {
-        "clip": "Jog 0.5",
-        "limb": "calf l",
-        "vertices": 23,
-        "ratio": 0.9987
-      },
-      {
-        "clip": "Jog 0.5",
-        "limb": "calf r",
-        "vertices": 27,
-        "ratio": 1.0001
-      },
-      {
-        "clip": "Jog 0.75",
-        "limb": "upper arm l",
-        "vertices": 242,
-        "ratio": 0.9989
-      },
-      {
-        "clip": "Jog 0.75",
-        "limb": "upper arm r",
-        "vertices": 434,
-        "ratio": 0.9997
-      },
-      {
-        "clip": "Jog 0.75",
-        "limb": "forearm l",
-        "vertices": 238,
-        "ratio": 1.0
-      },
-      {
-        "clip": "Jog 0.75",
-        "limb": "forearm r",
-        "vertices": 219,
-        "ratio": 0.9998
-      },
-      {
-        "clip": "Jog 0.75",
-        "limb": "thigh l",
-        "vertices": 17,
-        "ratio": 0.9993
-      },
-      {
-        "clip": "Jog 0.75",
-        "limb": "thigh r",
-        "vertices": 21,
-        "ratio": 0.9993
-      },
-      {
-        "clip": "Jog 0.75",
-        "limb": "calf l",
-        "vertices": 23,
-        "ratio": 0.9999
-      },
-      {
-        "clip": "Jog 0.75",
-        "limb": "calf r",
-        "vertices": 27,
-        "ratio": 1.0001
-      },
-      {
-        "clip": "Sprint 0.0",
-        "limb": "upper arm l",
-        "vertices": 242,
-        "ratio": 0.9994
-      },
-      {
-        "clip": "Sprint 0.0",
-        "limb": "upper arm r",
-        "vertices": 434,
-        "ratio": 0.9987
-      },
-      {
-        "clip": "Sprint 0.0",
-        "limb": "forearm l",
-        "vertices": 238,
-        "ratio": 1.0001
-      },
-      {
-        "clip": "Sprint 0.0",
-        "limb": "forearm r",
-        "vertices": 219,
-        "ratio": 1.0
-      },
-      {
-        "clip": "Sprint 0.0",
-        "limb": "thigh l",
-        "vertices": 17,
-        "ratio": 0.9994
-      },
-      {
-        "clip": "Sprint 0.0",
-        "limb": "thigh r",
-        "vertices": 21,
-        "ratio": 0.9978
-      },
-      {
-        "clip": "Sprint 0.0",
-        "limb": "calf l",
-        "vertices": 23,
-        "ratio": 0.9996
-      },
-      {
-        "clip": "Sprint 0.0",
-        "limb": "calf r",
-        "vertices": 27,
-        "ratio": 0.998
-      },
-      {
-        "clip": "Sprint 0.25",
-        "limb": "upper arm l",
-        "vertices": 242,
-        "ratio": 0.9991
-      },
-      {
-        "clip": "Sprint 0.25",
-        "limb": "upper arm r",
-        "vertices": 434,
-        "ratio": 0.9998
-      },
-      {
-        "clip": "Sprint 0.25",
-        "limb": "forearm l",
-        "vertices": 238,
-        "ratio": 1.0001
-      },
-      {
-        "clip": "Sprint 0.25",
-        "limb": "forearm r",
-        "vertices": 219,
-        "ratio": 1.0
-      },
-      {
-        "clip": "Sprint 0.25",
-        "limb": "thigh l",
-        "vertices": 17,
-        "ratio": 0.9994
-      },
-      {
-        "clip": "Sprint 0.25",
-        "limb": "thigh r",
-        "vertices": 21,
-        "ratio": 0.9995
-      },
-      {
-        "clip": "Sprint 0.25",
-        "limb": "calf l",
-        "vertices": 23,
-        "ratio": 0.9998
-      },
-      {
-        "clip": "Sprint 0.25",
-        "limb": "calf r",
-        "vertices": 27,
-        "ratio": 1.0001
-      },
-      {
-        "clip": "Sprint 0.5",
-        "limb": "upper arm l",
-        "vertices": 242,
-        "ratio": 0.9981
-      },
-      {
-        "clip": "Sprint 0.5",
-        "limb": "upper arm r",
-        "vertices": 434,
-        "ratio": 0.9999
-      },
-      {
-        "clip": "Sprint 0.5",
-        "limb": "forearm l",
-        "vertices": 238,
-        "ratio": 1.0001
-      },
-      {
-        "clip": "Sprint 0.5",
-        "limb": "forearm r",
-        "vertices": 219,
-        "ratio": 1.0
-      },
-      {
-        "clip": "Sprint 0.5",
-        "limb": "thigh l",
-        "vertices": 17,
-        "ratio": 0.995
-      },
-      {
-        "clip": "Sprint 0.5",
-        "limb": "thigh r",
-        "vertices": 21,
-        "ratio": 0.9998
-      },
-      {
-        "clip": "Sprint 0.5",
-        "limb": "calf l",
-        "vertices": 23,
-        "ratio": 1.0
-      },
-      {
-        "clip": "Sprint 0.5",
-        "limb": "calf r",
-        "vertices": 27,
-        "ratio": 1.0001
-      },
-      {
-        "clip": "Sprint 0.75",
-        "limb": "upper arm l",
-        "vertices": 242,
-        "ratio": 0.9989
-      },
-      {
-        "clip": "Sprint 0.75",
-        "limb": "upper arm r",
-        "vertices": 434,
-        "ratio": 0.9998
-      },
-      {
-        "clip": "Sprint 0.75",
-        "limb": "forearm l",
-        "vertices": 238,
-        "ratio": 1.0001
-      },
-      {
-        "clip": "Sprint 0.75",
-        "limb": "forearm r",
-        "vertices": 219,
-        "ratio": 1.0
-      },
-      {
-        "clip": "Sprint 0.75",
-        "limb": "thigh l",
-        "vertices": 17,
-        "ratio": 0.9995
-      },
-      {
-        "clip": "Sprint 0.75",
-        "limb": "thigh r",
-        "vertices": 21,
-        "ratio": 0.9995
-      },
-      {
-        "clip": "Sprint 0.75",
-        "limb": "calf l",
-        "vertices": 23,
-        "ratio": 0.9992
-      },
-      {
-        "clip": "Sprint 0.75",
-        "limb": "calf r",
-        "vertices": 27,
-        "ratio": 1.0001
-      },
-      {
-        "clip": "PivotL 0.0",
-        "limb": "upper arm l",
-        "vertices": 242,
-        "ratio": 0.9981
-      },
-      {
-        "clip": "PivotL 0.0",
-        "limb": "upper arm r",
-        "vertices": 434,
-        "ratio": 0.9999
-      },
-      {
-        "clip": "PivotL 0.0",
-        "limb": "forearm l",
-        "vertices": 238,
-        "ratio": 1.0001
-      },
-      {
-        "clip": "PivotL 0.0",
-        "limb": "forearm r",
-        "vertices": 219,
-        "ratio": 1.0
-      },
-      {
-        "clip": "PivotL 0.0",
-        "limb": "thigh l",
-        "vertices": 17,
-        "ratio": 0.995
-      },
-      {
-        "clip": "PivotL 0.0",
-        "limb": "thigh r",
-        "vertices": 21,
-        "ratio": 0.9998
-      },
-      {
-        "clip": "PivotL 0.0",
-        "limb": "calf l",
-        "vertices": 23,
-        "ratio": 1.0
-      },
-      {
-        "clip": "PivotL 0.0",
-        "limb": "calf r",
-        "vertices": 27,
-        "ratio": 1.0001
-      },
-      {
-        "clip": "PivotL 0.25",
-        "limb": "upper arm l",
-        "vertices": 242,
-        "ratio": 0.9969
-      },
-      {
-        "clip": "PivotL 0.25",
-        "limb": "upper arm r",
-        "vertices": 434,
-        "ratio": 0.9998
-      },
-      {
-        "clip": "PivotL 0.25",
-        "limb": "forearm l",
-        "vertices": 238,
-        "ratio": 1.0001
-      },
-      {
-        "clip": "PivotL 0.25",
+        "clip": "Jog 0.0",
         "limb": "forearm r",
         "vertices": 219,
         "ratio": 0.9999
       },
       {
-        "clip": "PivotL 0.25",
+        "clip": "Jog 0.0",
         "limb": "thigh l",
         "vertices": 17,
-        "ratio": 0.9994
+        "ratio": 0.9979
       },
       {
-        "clip": "PivotL 0.25",
-        "limb": "thigh r",
-        "vertices": 21,
-        "ratio": 0.9988
-      },
-      {
-        "clip": "PivotL 0.25",
-        "limb": "calf l",
-        "vertices": 23,
-        "ratio": 0.9977
-      },
-      {
-        "clip": "PivotL 0.25",
-        "limb": "calf r",
-        "vertices": 27,
-        "ratio": 1.0001
-      },
-      {
-        "clip": "PivotL 0.5",
-        "limb": "upper arm l",
-        "vertices": 242,
-        "ratio": 0.9967
-      },
-      {
-        "clip": "PivotL 0.5",
-        "limb": "upper arm r",
-        "vertices": 434,
-        "ratio": 0.9998
-      },
-      {
-        "clip": "PivotL 0.5",
-        "limb": "forearm l",
-        "vertices": 238,
-        "ratio": 1.0001
-      },
-      {
-        "clip": "PivotL 0.5",
-        "limb": "forearm r",
-        "vertices": 219,
-        "ratio": 0.9999
-      },
-      {
-        "clip": "PivotL 0.5",
-        "limb": "thigh l",
-        "vertices": 17,
-        "ratio": 0.9993
-      },
-      {
-        "clip": "PivotL 0.5",
+        "clip": "Jog 0.0",
         "limb": "thigh r",
         "vertices": 21,
         "ratio": 0.9974
       },
       {
+        "clip": "Jog 0.0",
+        "limb": "calf l",
+        "vertices": 23,
+        "ratio": 0.9999
+      },
+      {
+        "clip": "Jog 0.0",
+        "limb": "calf r",
+        "vertices": 27,
+        "ratio": 0.9985
+      },
+      {
+        "clip": "Jog 0.25",
+        "limb": "upper arm l",
+        "vertices": 242,
+        "ratio": 0.9994
+      },
+      {
+        "clip": "Jog 0.25",
+        "limb": "upper arm r",
+        "vertices": 434,
+        "ratio": 0.9982
+      },
+      {
+        "clip": "Jog 0.25",
+        "limb": "forearm l",
+        "vertices": 238,
+        "ratio": 0.9999
+      },
+      {
+        "clip": "Jog 0.25",
+        "limb": "forearm r",
+        "vertices": 219,
+        "ratio": 0.9997
+      },
+      {
+        "clip": "Jog 0.25",
+        "limb": "thigh l",
+        "vertices": 17,
+        "ratio": 0.9973
+      },
+      {
+        "clip": "Jog 0.25",
+        "limb": "thigh r",
+        "vertices": 21,
+        "ratio": 1.0043
+      },
+      {
+        "clip": "Jog 0.25",
+        "limb": "calf l",
+        "vertices": 23,
+        "ratio": 1.0
+      },
+      {
+        "clip": "Jog 0.25",
+        "limb": "calf r",
+        "vertices": 27,
+        "ratio": 0.9995
+      },
+      {
+        "clip": "Jog 0.5",
+        "limb": "upper arm l",
+        "vertices": 242,
+        "ratio": 0.9997
+      },
+      {
+        "clip": "Jog 0.5",
+        "limb": "upper arm r",
+        "vertices": 434,
+        "ratio": 0.995
+      },
+      {
+        "clip": "Jog 0.5",
+        "limb": "forearm l",
+        "vertices": 238,
+        "ratio": 1.0
+      },
+      {
+        "clip": "Jog 0.5",
+        "limb": "forearm r",
+        "vertices": 219,
+        "ratio": 0.9992
+      },
+      {
+        "clip": "Jog 0.5",
+        "limb": "thigh l",
+        "vertices": 17,
+        "ratio": 0.9973
+      },
+      {
+        "clip": "Jog 0.5",
+        "limb": "thigh r",
+        "vertices": 21,
+        "ratio": 0.9996
+      },
+      {
+        "clip": "Jog 0.5",
+        "limb": "calf l",
+        "vertices": 23,
+        "ratio": 0.9992
+      },
+      {
+        "clip": "Jog 0.5",
+        "limb": "calf r",
+        "vertices": 27,
+        "ratio": 1.0001
+      },
+      {
+        "clip": "Jog 0.75",
+        "limb": "upper arm l",
+        "vertices": 242,
+        "ratio": 0.9973
+      },
+      {
+        "clip": "Jog 0.75",
+        "limb": "upper arm r",
+        "vertices": 434,
+        "ratio": 0.9997
+      },
+      {
+        "clip": "Jog 0.75",
+        "limb": "forearm l",
+        "vertices": 238,
+        "ratio": 1.0
+      },
+      {
+        "clip": "Jog 0.75",
+        "limb": "forearm r",
+        "vertices": 219,
+        "ratio": 0.9995
+      },
+      {
+        "clip": "Jog 0.75",
+        "limb": "thigh l",
+        "vertices": 17,
+        "ratio": 0.9998
+      },
+      {
+        "clip": "Jog 0.75",
+        "limb": "thigh r",
+        "vertices": 21,
+        "ratio": 0.9975
+      },
+      {
+        "clip": "Jog 0.75",
+        "limb": "calf l",
+        "vertices": 23,
+        "ratio": 0.9999
+      },
+      {
+        "clip": "Jog 0.75",
+        "limb": "calf r",
+        "vertices": 27,
+        "ratio": 1.0001
+      },
+      {
+        "clip": "Sprint 0.0",
+        "limb": "upper arm l",
+        "vertices": 242,
+        "ratio": 0.9948
+      },
+      {
+        "clip": "Sprint 0.0",
+        "limb": "upper arm r",
+        "vertices": 434,
+        "ratio": 0.9995
+      },
+      {
+        "clip": "Sprint 0.0",
+        "limb": "forearm l",
+        "vertices": 238,
+        "ratio": 0.9998
+      },
+      {
+        "clip": "Sprint 0.0",
+        "limb": "forearm r",
+        "vertices": 219,
+        "ratio": 1.0
+      },
+      {
+        "clip": "Sprint 0.0",
+        "limb": "thigh l",
+        "vertices": 17,
+        "ratio": 0.9958
+      },
+      {
+        "clip": "Sprint 0.0",
+        "limb": "thigh r",
+        "vertices": 21,
+        "ratio": 0.9986
+      },
+      {
+        "clip": "Sprint 0.0",
+        "limb": "calf l",
+        "vertices": 23,
+        "ratio": 0.9998
+      },
+      {
+        "clip": "Sprint 0.0",
+        "limb": "calf r",
+        "vertices": 27,
+        "ratio": 0.9999
+      },
+      {
+        "clip": "Sprint 0.25",
+        "limb": "upper arm l",
+        "vertices": 242,
+        "ratio": 0.9997
+      },
+      {
+        "clip": "Sprint 0.25",
+        "limb": "upper arm r",
+        "vertices": 434,
+        "ratio": 0.9984
+      },
+      {
+        "clip": "Sprint 0.25",
+        "limb": "forearm l",
+        "vertices": 238,
+        "ratio": 1.0
+      },
+      {
+        "clip": "Sprint 0.25",
+        "limb": "forearm r",
+        "vertices": 219,
+        "ratio": 0.9998
+      },
+      {
+        "clip": "Sprint 0.25",
+        "limb": "thigh l",
+        "vertices": 17,
+        "ratio": 0.9997
+      },
+      {
+        "clip": "Sprint 0.25",
+        "limb": "thigh r",
+        "vertices": 21,
+        "ratio": 1.0059
+      },
+      {
+        "clip": "Sprint 0.25",
+        "limb": "calf l",
+        "vertices": 23,
+        "ratio": 0.9999
+      },
+      {
+        "clip": "Sprint 0.25",
+        "limb": "calf r",
+        "vertices": 27,
+        "ratio": 1.0001
+      },
+      {
+        "clip": "Sprint 0.5",
+        "limb": "upper arm l",
+        "vertices": 242,
+        "ratio": 0.9997
+      },
+      {
+        "clip": "Sprint 0.5",
+        "limb": "upper arm r",
+        "vertices": 434,
+        "ratio": 0.9959
+      },
+      {
+        "clip": "Sprint 0.5",
+        "limb": "forearm l",
+        "vertices": 238,
+        "ratio": 1.0001
+      },
+      {
+        "clip": "Sprint 0.5",
+        "limb": "forearm r",
+        "vertices": 219,
+        "ratio": 0.9994
+      },
+      {
+        "clip": "Sprint 0.5",
+        "limb": "thigh l",
+        "vertices": 17,
+        "ratio": 0.9981
+      },
+      {
+        "clip": "Sprint 0.5",
+        "limb": "thigh r",
+        "vertices": 21,
+        "ratio": 0.9978
+      },
+      {
+        "clip": "Sprint 0.5",
+        "limb": "calf l",
+        "vertices": 23,
+        "ratio": 1.0
+      },
+      {
+        "clip": "Sprint 0.5",
+        "limb": "calf r",
+        "vertices": 27,
+        "ratio": 1.0001
+      },
+      {
+        "clip": "Sprint 0.75",
+        "limb": "upper arm l",
+        "vertices": 242,
+        "ratio": 0.9976
+      },
+      {
+        "clip": "Sprint 0.75",
+        "limb": "upper arm r",
+        "vertices": 434,
+        "ratio": 0.9999
+      },
+      {
+        "clip": "Sprint 0.75",
+        "limb": "forearm l",
+        "vertices": 238,
+        "ratio": 1.0
+      },
+      {
+        "clip": "Sprint 0.75",
+        "limb": "forearm r",
+        "vertices": 219,
+        "ratio": 0.9997
+      },
+      {
+        "clip": "Sprint 0.75",
+        "limb": "thigh l",
+        "vertices": 17,
+        "ratio": 1.0012
+      },
+      {
+        "clip": "Sprint 0.75",
+        "limb": "thigh r",
+        "vertices": 21,
+        "ratio": 0.9999
+      },
+      {
+        "clip": "Sprint 0.75",
+        "limb": "calf l",
+        "vertices": 23,
+        "ratio": 0.9999
+      },
+      {
+        "clip": "Sprint 0.75",
+        "limb": "calf r",
+        "vertices": 27,
+        "ratio": 1.0001
+      },
+      {
+        "clip": "PivotL 0.0",
+        "limb": "upper arm l",
+        "vertices": 242,
+        "ratio": 0.9997
+      },
+      {
+        "clip": "PivotL 0.0",
+        "limb": "upper arm r",
+        "vertices": 434,
+        "ratio": 0.9959
+      },
+      {
+        "clip": "PivotL 0.0",
+        "limb": "forearm l",
+        "vertices": 238,
+        "ratio": 1.0001
+      },
+      {
+        "clip": "PivotL 0.0",
+        "limb": "forearm r",
+        "vertices": 219,
+        "ratio": 0.9994
+      },
+      {
+        "clip": "PivotL 0.0",
+        "limb": "thigh l",
+        "vertices": 17,
+        "ratio": 0.9981
+      },
+      {
+        "clip": "PivotL 0.0",
+        "limb": "thigh r",
+        "vertices": 21,
+        "ratio": 0.998
+      },
+      {
+        "clip": "PivotL 0.0",
+        "limb": "calf l",
+        "vertices": 23,
+        "ratio": 1.0
+      },
+      {
+        "clip": "PivotL 0.0",
+        "limb": "calf r",
+        "vertices": 27,
+        "ratio": 1.0001
+      },
+      {
+        "clip": "PivotL 0.25",
+        "limb": "upper arm l",
+        "vertices": 242,
+        "ratio": 1.0
+      },
+      {
+        "clip": "PivotL 0.25",
+        "limb": "upper arm r",
+        "vertices": 434,
+        "ratio": 1.0
+      },
+      {
+        "clip": "PivotL 0.25",
+        "limb": "forearm l",
+        "vertices": 238,
+        "ratio": 1.0
+      },
+      {
+        "clip": "PivotL 0.25",
+        "limb": "forearm r",
+        "vertices": 219,
+        "ratio": 0.9997
+      },
+      {
+        "clip": "PivotL 0.25",
+        "limb": "thigh l",
+        "vertices": 17,
+        "ratio": 1.0049
+      },
+      {
+        "clip": "PivotL 0.25",
+        "limb": "thigh r",
+        "vertices": 21,
+        "ratio": 1.007
+      },
+      {
+        "clip": "PivotL 0.25",
+        "limb": "calf l",
+        "vertices": 23,
+        "ratio": 0.9979
+      },
+      {
+        "clip": "PivotL 0.25",
+        "limb": "calf r",
+        "vertices": 27,
+        "ratio": 1.0001
+      },
+      {
+        "clip": "PivotL 0.5",
+        "limb": "upper arm l",
+        "vertices": 242,
+        "ratio": 0.9999
+      },
+      {
+        "clip": "PivotL 0.5",
+        "limb": "upper arm r",
+        "vertices": 434,
+        "ratio": 1.0
+      },
+      {
+        "clip": "PivotL 0.5",
+        "limb": "forearm l",
+        "vertices": 238,
+        "ratio": 1.0
+      },
+      {
+        "clip": "PivotL 0.5",
+        "limb": "forearm r",
+        "vertices": 219,
+        "ratio": 0.9998
+      },
+      {
+        "clip": "PivotL 0.5",
+        "limb": "thigh l",
+        "vertices": 17,
+        "ratio": 1.0003
+      },
+      {
+        "clip": "PivotL 0.5",
+        "limb": "thigh r",
+        "vertices": 21,
+        "ratio": 0.9977
+      },
+      {
         "clip": "PivotL 0.5",
         "limb": "calf l",
         "vertices": 23,
-        "ratio": 0.9986
+        "ratio": 0.9985
       },
       {
         "clip": "PivotL 0.5",
@@ -1166,7 +1166,7 @@
         "clip": "PivotL 0.75",
         "limb": "upper arm l",
         "vertices": 242,
-        "ratio": 0.9978
+        "ratio": 0.9996
       },
       {
         "clip": "PivotL 0.75",
@@ -1178,31 +1178,31 @@
         "clip": "PivotL 0.75",
         "limb": "forearm l",
         "vertices": 238,
-        "ratio": 1.0001
+        "ratio": 1.0
       },
       {
         "clip": "PivotL 0.75",
         "limb": "forearm r",
         "vertices": 219,
-        "ratio": 0.9999
+        "ratio": 0.9997
       },
       {
         "clip": "PivotL 0.75",
         "limb": "thigh l",
         "vertices": 17,
-        "ratio": 0.999
+        "ratio": 0.9971
       },
       {
         "clip": "PivotL 0.75",
         "limb": "thigh r",
         "vertices": 21,
-        "ratio": 0.9991
+        "ratio": 1.002
       },
       {
         "clip": "PivotL 0.75",
         "limb": "calf l",
         "vertices": 23,
-        "ratio": 0.9994
+        "ratio": 1.0
       },
       {
         "clip": "PivotL 0.75",

@@ -936,6 +936,27 @@ def _(m):
 
 
 # -- pegs, racks -------------------------------------------------------------------------------------------------------
+def _sleeve(m, s, x, y, z, w, sleeve, ph, mat, lining):
+    """One sleeve of a hanging robe, s -1 or 1, bent at the elbow and lined at the cuff. ph: phase of the coat's folds."""
+    n, rows, tube = 14, 11, []
+    fwd = .030 if s > 0 else .012                                  # one sleeve swings a little forward
+    path = smooth([(x + s * w * .11, y - .020, z - .13), (x + s * w * .24, y - .030, z - .27), (x + s * w * .335, y - .030 - fwd * .4, z - .30 - sleeve * .45),
+                   (x + s * w * (.33 if s > 0 else .37), y - .024 - fwd, z - .26 - sleeve)], 7)
+    path = path[np.linspace(0, len(path) - 1, rows).astype(int)]
+    for i, p in enumerate(path):
+        t = i / (rows - 1)
+        wide = .056 + .050 * t
+        crease = 1 - .22 * math.exp(-((t - .52) / .10) ** 2)       # the elbow folds
+        tube.append([(p[0] + wide * crease * math.cos(a) * (1 + .10 * math.sin(4 * a + ph)), p[1] + (.026 + .014 * t) * math.sin(a) + .012 * math.sin(3 * a + 5 * t + ph) * t, p[2] + .016 * math.sin(2 * a + s) * t) for a in np.linspace(0, 2 * math.pi, n, endpoint=False)])
+    tube = np.array(tube)
+    tube[..., 1] = np.minimum(tube[..., 1], .002)
+    g = [(i * n + k, (i + 1) * n + k, (i + 1) * n + (k + 1) % n, i * n + (k + 1) % n) for i in range(rows - 1) for k in range(n)]
+    m.add(tube.reshape(-1, 3), g, mat, color=IN)
+    cuff = tube[-1] + (tube[-1].mean(0) - tube[-1]) * .16
+    deep_ = tube[-2] + (tube[-2].mean(0) - tube[-2]) * .45      # the lining turns in and stays inside the sleeve
+    m.add(np.vstack([tube[-1], cuff, deep_]), [(k, n + k, n + (k + 1) % n, (k + 1) % n) for k in range(n)] + [(n + k, 2 * n + k, 2 * n + (k + 1) % n, n + (k + 1) % n) for k in range(n)], lining, color=IN)
+
+
 def robe(m, x, z, mat, w=.62, h=1.05, y=-.07, lining=FLAX, sash=None, sleeve=.5, fine=(18, 48)):
     """Coat hanging from one peg by its collar, as heavy cloth does: the shoulders fall away from the peg, the body drops in a few deep
     folds that open toward the hem, one front laps the other and swings lower, the sleeves hang down beside it with a bend at the elbow."""
@@ -967,23 +988,7 @@ def robe(m, x, z, mat, w=.62, h=1.05, y=-.07, lining=FLAX, sash=None, sleeve=.5,
     m.add(inner.reshape(-1, 3), [(i * C + (k + 1) % C, i * C + k, (i + 1) * C + k, (i + 1) * C + (k + 1) % C) for i in range(4) for k in range(C)], lining, color=IN)
     m.add(np.vstack([body[0], inner[0]]), [((k + 1) % C, k, C + k, C + (k + 1) % C) for k in range(C)], lining, color=IN)      # the hem has an edge
     for s in (-1, 1):
-        n, rows, tube = 14, 11, []
-        fwd = .030 if s > 0 else .012                                  # one sleeve swings a little forward
-        path = smooth([(x + s * w * .11, y - .020, z - .13), (x + s * w * .24, y - .030, z - .27), (x + s * w * .335, y - .030 - fwd * .4, z - .30 - sleeve * .45),
-                       (x + s * w * (.33 if s > 0 else .37), y - .024 - fwd, z - .26 - sleeve)], 7)
-        path = path[np.linspace(0, len(path) - 1, rows).astype(int)]
-        for i, p in enumerate(path):
-            t = i / (rows - 1)
-            wide = .056 + .050 * t
-            crease = 1 - .22 * math.exp(-((t - .52) / .10) ** 2)       # the elbow folds
-            tube.append([(p[0] + wide * crease * math.cos(a) * (1 + .10 * math.sin(4 * a + ph)), p[1] + (.026 + .014 * t) * math.sin(a) + .012 * math.sin(3 * a + 5 * t + ph) * t, p[2] + .016 * math.sin(2 * a + s) * t) for a in np.linspace(0, 2 * math.pi, n, endpoint=False)])
-        tube = np.array(tube)
-        tube[..., 1] = np.minimum(tube[..., 1], .002)
-        g = [(i * n + k, (i + 1) * n + k, (i + 1) * n + (k + 1) % n, i * n + (k + 1) % n) for i in range(rows - 1) for k in range(n)]
-        m.add(tube.reshape(-1, 3), g, mat, color=IN)
-        cuff = tube[-1] + (tube[-1].mean(0) - tube[-1]) * .16
-        deep_ = tube[-2] + (tube[-2].mean(0) - tube[-2]) * .45      # the lining turns in and stays inside the sleeve
-        m.add(np.vstack([tube[-1], cuff, deep_]), [(k, n + k, n + (k + 1) % n, (k + 1) % n) for k in range(n)] + [(n + k, 2 * n + k, 2 * n + (k + 1) % n, n + (k + 1) % n) for k in range(n)], lining, color=IN)
+        _sleeve(m, s, x, y, z, w, sleeve, ph, mat, lining)
     for s in (-1, 1):                                                  # collar bands leave the peg together, lie on the chest and cross
         q = smooth([(x + s * .040, y - .036, z + .004), (x + s * .058, y - .082, z - .12), (x + s * .020 + lean * .3, y - .118, z - .28), (x + lean * .5 + (-.070 if s > 0 else -.040), y - .128, z - .47)], 5)
         m.sweep([(-.024, -.005), (.024, -.005), (.026, .001), (.022, .006), (-.022, .006), (-.026, .001)], q + (0, -.005 * (s > 0), 0), lining, color=IN, up=(0, 1, 0))

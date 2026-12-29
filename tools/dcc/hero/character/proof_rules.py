@@ -4,6 +4,7 @@ A copy is a dict: v (n x 3, metres, approved space), w (n x joints), faces (f x 
 slot (f names) and, if they were read, normal (f x 3 x 3) and colour (f x 3 x 4). Joints follow one shared list of names.
 """
 import copy as copying
+import hashlib
 
 import numpy as np
 
@@ -16,6 +17,39 @@ VALUE = 1e-5       # numbers in a material
 # Text that only the two local repairs in ue_materials.py contain. They stay off unless the owner allows them.
 REPAIRS = ('float2(1051.5, 1314.5)', 'float2(1211., 3285.)')
 SPLIT = {'M_SJ_HuaYan_Eye': 'M_SJ_HuaYan_Body', 'M_SJ_HuaYan_Hair': 'M_SJ_HuaYan_Body', 'M_SJ_HuaYan_Strands': 'M_SJ_Damask'}
+
+# Independent of the brush, its cached mask and its inputs. PREVIOUS_SKIN covers the playable rig
+# at 714b5ce28, including the existing hair and sandals, in BodyClean then HuaYan_Lashes order.
+PREVIOUS_SKIN = 'c178212e262013f9e2db5a1cdfe97f966beed9931284fb34a1b90229002fd306'
+HIP_EDIT = 'e42476a0e78dbb42ee4f4d2eef6a06077bf12c7ffb53f4d79e36fc6cbf50e1b7'
+HIP_COLUMNS = ('pelvis', 'thigh_l', 'thigh_twist_01_l', 'thigh_r', 'thigh_twist_01_r')
+
+
+def proven_hips(source, rig, names):
+    """Check the editable rig before any export rounding. Return only the exact rows the copies must reproduce."""
+    if source['w'].shape != rig.shape:
+        return None, {}, ['the playable skin changed dimensions']
+    x, _, z = source['v'].T
+    body = np.repeat(source['poly_slot'] == 'M_SJ_HuaYan_Body', source['poly_size'])
+    eligible = np.zeros(len(z), bool)
+    eligible[source['loop_v'][body]] = True
+    eligible[source['loop_v'][~body]] = False
+    eligible &= (np.abs(x) < .18) & (z > .66) & (z < .98)
+    columns = [names.index(joint) for joint in HIP_COLUMNS]
+    rows = np.flatnonzero(eligible & (source['w'][:, columns] != rig[:, columns]).any(1))
+    patch = np.ix_(rows, columns)
+    digest = hashlib.sha256(rows.astype('<i4').tobytes() + rig[patch].astype('<f4').tobytes()).hexdigest()
+    # Restoring just these five columns must recover the entire previous skin byte for byte.
+    previous = rig.astype('<f4')
+    previous[patch] = source['w'][patch]
+    prior = hashlib.sha256('\0'.join(names).encode() + previous.tobytes()).hexdigest()
+    faults = []
+    if prior != PREVIOUS_SKIN:
+        faults.append('the playable skin outside the five repaired hip influences changed')
+    if digest != HIP_EDIT:
+        faults.append('the hip vertices or their exact weights differ from the pinned repair')
+    report = dict(previousSkinSha256=prior, hipEditSha256=digest, vertices=len(rows))
+    return (None if faults else (rows, rig[rows])), report, faults
 
 
 def unpack(runs, count):
@@ -48,27 +82,35 @@ def handed_to_foot(v, before, after, names, tolerance):
     return out
 
 
-def weights(v, before, after, names, loose, tolerance=WEIGHT):
-    """Skin weights may differ on loose hair, and on the sandals by what the shin hands to the foot. Nowhere else."""
+def weights(v, before, after, names, loose, tolerance=WEIGHT, hips=None):
+    """Compare with the study, substituting only the proven hip rows, and check the hair and sandal rules."""
     faults = []
     allowed = loose & hangs_loose(v)
-    moved = np.abs(after - before).max(1) > tolerance
+    gap = np.abs(after - before).max(1)
+    moved = gap > tolerance
+    hip_count = 0
+    if hips is not None:
+        rows, expected = hips
+        hip_count = int(moved[rows].sum())
+        gap[rows] = np.abs(after[rows] - expected).max(1)
     feet = handed_to_foot(v, before, after, names, tolerance) & ~allowed
-    stray = moved & ~allowed & ~feet
+    stray = (gap > tolerance) & ~allowed & ~feet
     if stray.any():
-        faults.append(f'{int(stray.sum())} vertices outside the loose hair and the sandals changed weight, first at '
+        faults.append(f'{int(stray.sum())} vertices have unapproved weights, first at '
                       + str(v[stray][:3].round(3).tolist()))
     hair = np.array([n.startswith('hair_') for n in names])
     pulled = (after[:, hair] > tolerance).any(1) & ~allowed
     if pulled.any():
         faults.append(f'hair joints pull {int(pulled.sum())} vertices that are not loose hair')
-    count, total = (after > tolerance).sum(1), after.sum(1)
+    if not np.isfinite(after).all() or (after < 0.).any():
+        faults.append('weights must be finite and nonnegative')
+    count, total = (after > 0.).sum(1), after.sum(1)
     if count.min() < 1 or count.max() > 4 or np.abs(total - 1.).max() > 4. * tolerance:
         faults.append(f'{int(count.min())} to {int(count.max())} influences, sums off by {np.abs(total - 1.).max():.2e}')
     quiet = ~allowed & ~feet
     return dict(total=int(moved.sum()), looseHair=int((moved & allowed).sum()), sandalsAndAnkles=int((moved & feet).sum()),
-                anywhereElse=int(stray.sum()), mayChange=int(allowed.sum()),
-                largestDifferenceElsewhere=float(np.abs(after - before)[quiet].max(initial=0.))), faults
+                hipsAndThighs=hip_count, anywhereElse=int(stray.sum()), mayChange=int(allowed.sum()),
+                largestDifferenceElsewhere=float(gap[quiet].max(initial=0.))), faults
 
 
 def same_weights(rig, copy, tolerance=WEIGHT):
@@ -227,7 +269,7 @@ def wrong_inputs(want, have, pinned, found):
             'an input file is not the pinned one': bool(inputs(pinned, {**found, first: '0' * 64}))}
 
 
-def wrong_copies(source, copy, before, after, names, loose):
+def wrong_copies(source, copy, before, after, names, loose, hips=None):
     """Damage a good copy on purpose, one way at a time. Every one of these must be refused."""
     v, hair = source['v'], [i for i, n in enumerate(names) if n.startswith('hair_')]
     costume = int(np.flatnonzero(~loose & (v[:, 2] > 1.2) & (v[:, 2] < 1.45) & (v[:, 1] > 0.))[0])
@@ -238,7 +280,7 @@ def wrong_copies(source, copy, before, after, names, loose):
         out = after.copy()
         out[vertex] *= 1. - share
         out[vertex, joint] += share
-        return weights(v, before, out, names, loose)[1]
+        return weights(v, before, out, names, loose, hips=hips)[1]
 
     def bad_surface(name, change):
         out = {k: (value.copy() if hasattr(value, 'copy') else value) for k, value in copy.items()}
@@ -275,4 +317,17 @@ def wrong_copies(source, copy, before, after, names, loose):
              'one face changes material': lambda: bad_surface('slot', repaint),
              'one face is doubled and one lost': lambda: bad_surface('faces', rewire),
              'one strand fades by 5%': lambda: bad_surface('colour', bleach)}
+    if hips is not None:
+        rows, _ = hips
+        pelvis, leg = names.index('pelvis'), names.index('thigh_l')
+
+        def wrong_hip():
+            out = after.copy()
+            # A normalised transfer between two already active, permitted joints must still fail.
+            hip = rows[np.argmax(np.minimum(out[rows, pelvis], out[rows, leg]))]
+            out[hip, pelvis] += .01
+            out[hip, leg] -= .01
+            return weights(v, before, out, names, loose, hips=hips)[1]
+
+        tests['a repaired vertex gives the pelvis another 1%'] = wrong_hip
     return {name: bool(run()) for name, run in tests.items()}

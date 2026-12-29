@@ -10,8 +10,8 @@ import sys
 
 from tools.shuangjin.dressing import inputs
 
-UPDATE = ("streets --update", "rooms", "lights", "verify", "verify_streets")      # after small changes to ground, walls or a few houses
-STEPS = ("library", "streets", "rooms", "lights", "verify", "verify_streets")
+UPDATE = ("streets --update", "rooms", "lights", "interior_lights", "verify", "verify_streets")      # after small changes to ground, walls or a few houses
+STEPS = ("library", "streets", "rooms", "lights", "interior_lights", "verify", "verify_streets")
 
 if __name__ == "__main__":
     inputs.freeze()

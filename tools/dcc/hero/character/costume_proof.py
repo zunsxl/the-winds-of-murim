@@ -7,13 +7,13 @@
 Holds four things against the pinned study: the editable rig, the staged FBX, the mesh saved in the game project (its stored
 mesh description, and Unreal's own export of it) and the 13 textures as Unreal stores them. One added texture is allowed, the
 mask of worn parts, and it is listed apart from the approved ones. Positions, faces, UVs, normals and
-slots may not differ at all beyond rounding. Skin weights may differ in two places only: the loose hair, and the sandals with
-the ankle, where the owner allowed the foot to take over weight from calf_twist_01 on 26 December 2026. The rules are in
-proof_rules.py. Which vertices are loose hair comes from the approved source alone, see loose_hair.json.
+slots may not differ at all beyond rounding. The loose hair and sandals keep their previous weights. The local hip and
+thigh repair must match its exact pin and leave the rest of the playable skin intact. See proof_rules.py. Which vertices
+are loose hair comes from the approved source alone, see loose_hair.json.
 Normals are held against the study's own pinned FBX. The fine strands have no normals of their own in the Blender file, so the
 approved export already worked them out when it cut their squares into triangles.
 The 14 materials are held against hero_materials.json: every node, number, colour and texture. The study, its FBX and the list of
-loose hair are pinned themselves. Before it may pass, the proof damages a good copy in sixteen ways and must refuse every one.
+loose hair are pinned themselves. Before it may pass, the proof damages a good copy and must refuse every change.
 """
 import hashlib
 import json
@@ -97,6 +97,9 @@ def loose_hair(old, errors):
 
 def by_name(data, names):
     table = {str(n): i for i, n in enumerate(data['names'])}
+    unknown = [name for name, i in table.items() if name not in names and data['w'][:, i].any()]
+    if unknown:
+        raise ValueError(f'Unknown groups carry weight: {unknown}')
     out = np.zeros((len(data['v']), len(names)), 'f4')
     for i, name in enumerate(names):
         if name in table:
@@ -104,7 +107,7 @@ def by_name(data, names):
     return out
 
 
-def compare_mesh(name, old, new, names, loose, errors):
+def compare_mesh(name, old, new, names, loose, errors, hips=None):
     def check(ok, text):
         if not ok:
             errors.append(f'{name}: {text}')
@@ -127,7 +130,7 @@ def compare_mesh(name, old, new, names, loose, errors):
     slots = int((before != after).sum())
     check(slots == 0, f'{slots} faces changed material')
     a, b = by_name(old, names), by_name(new, names)
-    changed, faults = rules.weights(old['v'], a, b, names, loose, 1e-6)
+    changed, faults = rules.weights(old['v'], a, b, names, loose, 1e-6, hips)
     errors += [f'{name}: {fault}' for fault in faults]
     count = (b > 0).sum(1)
     return dict(vertices=len(a), corners=len(old['uv']), maxPositionDeltaMm=round(delta, 6), changedUvCorners=uv,
@@ -350,7 +353,7 @@ def stored_materials(data, errors):
     return {f'{folder}/{name}.uasset': dict(sha256=data['assetSha256'][f'{folder}/{name}.uasset']) for name in sorted(data['materials'])}
 
 
-def game_asset(source, study, staged, rig, loose, names, errors):
+def game_asset(source, study, staged, rig, loose, names, errors, hips):
     """The mesh in the game project itself, not the file it once came from."""
     data, copy = stored(names)
     for asset, digest in data['assetSha256'].items():
@@ -362,7 +365,7 @@ def game_asset(source, study, staged, rig, loose, names, errors):
     faults += [fault + ' (against the approved FBX)' for fault in also]
     paint, last = rules.surface(as_source(staged), copy)
     faults += [fault + ' (against the staged FBX)' for fault in last]
-    changed, more = rules.weights(source['v'], source['w'], copy['w'], names, loose)
+    changed, more = rules.weights(source['v'], source['w'], copy['w'], names, loose, hips=hips)
     against, last = rules.same_weights(rig, copy['w'])
     errors += ['game asset: ' + fault for fault in (*faults, *more, *last)]
     mesh, skeleton = (f'{CONTENT.relative_to(ROOT).as_posix()}/{n}_HuaYan.uasset' for n in ('SK', 'SKEL'))
@@ -390,9 +393,12 @@ def main():
     old, new = snapshot(SOURCE), snapshot(RIG)
     names = [row[0] for row in new['joints']]
     loose = loose_hair(old['meshes'], errors)
-    meshes = {name: compare_mesh(name, old['meshes'][name], new['meshes'][name], names, loose[name], errors) for name in MESHES}
     source = together(old['meshes'], names)
     rig = np.r_[tuple(by_name(new['meshes'][name], names) for name in MESHES)].astype('f8')
+    hips, skin, faults = rules.proven_hips(source, rig, names)
+    errors.extend(faults)
+    meshes = {name: compare_mesh(name, old['meshes'][name], new['meshes'][name], names, loose[name], errors,
+                                 hips if name == 'BodyClean' else None) for name in MESHES}
     everywhere = np.r_[tuple(loose[name] for name in MESHES)]
     study = as_source(file_mesh(APPROVED_FBX, names))
     del study['loop_colour']  # stored with a curve, the study itself is the better witness
@@ -400,20 +406,20 @@ def main():
     fbx, faults = rules.surface(study, copy)
     dyes, also = rules.surface(source, {key: value for key, value in copy.items() if key != 'normal'})
     faults += [fault + ' (against the study)' for fault in also]
-    changed, more = rules.weights(source['v'], source['w'], copy['w'], names, everywhere)
+    changed, more = rules.weights(source['v'], source['w'], copy['w'], names, everywhere, hips=hips)
     against, last = rules.same_weights(rig, copy['w'])
     errors += ['staged FBX: ' + fault for fault in (*faults, *more, *last)]
     fbx.update(coloursAgainstStudy={k: dyes.get(k) for k in ('colourFaces', 'maxColourDelta')},
                md5=hashlib.md5(FBX.read_bytes()).hexdigest(), changedWeights=changed, againstProvenRig=against)
     staged = copy
-    game, copy = game_asset(source, study, staged, rig, everywhere, names, errors)
-    refused = rules.wrong_copies(as_source(staged), copy, source['w'], copy['w'], names, everywhere)
+    game, copy = game_asset(source, study, staged, rig, everywhere, names, errors, hips)
+    refused = rules.wrong_copies(as_source(staged), copy, source['w'], copy['w'], names, everywhere, hips)
     record = json.loads(RECORD.read_text(encoding='utf8'))['materials'] if RECORD.is_file() else {}
     refused.update(rules.wrong_inputs(record, json.loads((GAME / 'game.json').read_text(encoding='utf8'))['materials'], want, have))
     errors += [f'the proof missed a wrong copy: {name}' for name, seen in refused.items() if not seen]
     report = dict(schemaVersion=2, source=SOURCE.relative_to(ROOT).as_posix(), rig=RIG.relative_to(ROOT).as_posix(), pinnedInputs=have,
                   sha256={p.name: sha(p.read_bytes()) for p in (SOURCE, APPROVED_FBX, RIG, FBX, HAIR)}, gameAsset=game, meshes=meshes,
-                  joints=compare_joints(old['joints'], new['joints'], errors),
+                  joints=compare_joints(old['joints'], new['joints'], errors), skin=skin,
                   textures=textures(old['images'], new['images'], errors), fbx=fbx, wrongCopiesRefused=refused,
                   limitMm=LIMIT_MM, errors=errors, passed=not errors)
     REPORT.write_text(json.dumps(report, indent=2) + '\n', encoding='utf8')

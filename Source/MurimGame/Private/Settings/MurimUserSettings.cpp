@@ -1192,6 +1192,12 @@ bool UMurimUserSettings::ConfigurePlaytestIniFromCommandLine(const TCHAR* CmdLin
 		GConfig->UnloadFile(ResolvedPath);
 		GConfig->LoadFile(ResolvedPath);
 	}
+	// Read it now. Until then the game holds the player's own settings, and the first save would put them in this file.
+	UMurimUserSettings* Settings = Cast<UMurimUserSettings>(StaticClass()->GetDefaultObject(false));
+	if (Settings && IFileManager::Get().FileExists(*ResolvedPath))
+	{
+		Settings->LoadFromConfig();
+	}
 	return true;
 }
 

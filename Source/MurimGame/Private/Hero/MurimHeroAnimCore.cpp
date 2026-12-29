@@ -12,6 +12,12 @@ constexpr double GReportFloorCm = 40.0;
 constexpr double GRiseHalfLifeSec = 0.06;
 constexpr double GSlowCmPerSec = 60.0;
 constexpr double GFastestTurnDegPerSec = 1300.0; // Nothing in the movement model turns her faster on purpose
+
+bool IsRunningStride(const FMurimHeroScore& Score, const FMurimHeroMotion& Motion)
+{
+	const bool bDrivingOut = Score.bTurnsOnBall && Motion.BrakeLeftSec <= 0.0 && Motion.SpeedCmPerSec > GSlowCmPerSec;
+	return (Score.bPaces || bDrivingOut || (Score.bTurning && Score.bStarts)) && !Score.bWalks && !Score.bOnTreads;
+}
 } // namespace
 
 void FMurimHeroAnimCore::Prepare(const FMurimHeroRig& InRig, FMurimHeroClipSet::FSampler Sampler)
@@ -127,6 +133,10 @@ FMurimHeroFeetInput FMurimHeroAnimCore::ForFeet(const FMurimHeroMotion& Motion, 
 	Ground.LeadDeg = bKnown || FMath::Abs(LeadDeg) < 0.01 ? FMath::Abs(LeadDeg) : GMaxTurnAheadDeg;
 	Ground.bGoesRound =
 	    Motion.Gait == EMurimHeroGait::Walk && !Motion.bStairs && Motion.Phase == EMurimHeroPhase::Steady;
+	Ground.bPivoting = Motion.Phase == EMurimHeroPhase::Pivot;
+	Ground.bRoundingPlant = Motion.bRoundingPlant;
+	Ground.bRunningStride = IsRunningStride(Input.Score, Motion);
+	Ground.TurnLeftDeg = Input.TurnLeftDeg;
 	LastLeadDeg = LeadDeg;
 	Ground.VelocityCmPerSec = FVector2D(Motion.VelocityCmPerSec.X, Motion.VelocityCmPerSec.Y);
 	WatchSlowing(Motion, Ground.bGoesRound, Ground);
@@ -170,6 +180,7 @@ void FMurimHeroAnimCore::Update(const FMurimHeroFrame& Frame, const IMurimHeroFl
 	Input.TurnLeftDeg =
 	    Motion.TurnLeftDeg + FRotator::NormalizeAxis(GoalDeg - Motion.TurnLeftDeg - Motion.FacingYawDeg);
 	Input.SpeedCmPerSec = Motion.SpeedCmPerSec;
+	Input.BrakeLeftSec = Motion.BrakeLeftSec;
 	Input.VelocityCmPerSec = FVector(Motion.VelocityCmPerSec.X, Motion.VelocityCmPerSec.Y, RiseCmPerSec);
 	Input.WindCmPerSec2 = Frame.WindCmPerSec2;
 	Input.bUseFeet = Poser.GetRig().IsUsable();

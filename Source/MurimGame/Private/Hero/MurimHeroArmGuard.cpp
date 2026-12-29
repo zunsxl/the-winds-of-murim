@@ -15,8 +15,8 @@ constexpr double GSoftCm = 2.5;    // The arm begins to open this much before a 
 constexpr double GPassesCm = 2.0;
 constexpr double GLeastLeverCm = 20.0;
 constexpr double GMostOpenDeg = 14.0;
-constexpr double GOpenHalfLifeSec = 0.015;
-constexpr double GLookAheadSec = 0.045; // Three times that. Then nine tenths of the way are done
+constexpr double GOpenHalfLifeSec = 0.018;
+constexpr double GLookAheadSec = 0.035; // At most this far along the tangent to the wrist arc.
 constexpr int32 GLooks = 3;
 constexpr double GFoldsDeg = 121.0; // As far as an elbow folds in the clips
 constexpr double GFoldsOnDeg = 7.0; // Beyond that it goes ever more slowly, and no further than this
@@ -195,16 +195,23 @@ void FMurimHeroArmGuard::Step(const FMurimHeroRig& Rig, double Dt, TArray<FTrans
 		const FQuat Ribs = InOutComponent[Rig.Chest].GetRotation() *
 		                   Rig.RefComponent[Rig.Chest].GetRotation().Inverse() *
 		                   MurimHeroMath::YawQuat(Rig.ForwardYawDeg);
-		double Wanted = WantedDeg(Rig, InOutComponent, Side, Ribs, 0.0);
+		const double Present = WantedDeg(Rig, InOutComponent, Side, Ribs, 0.0);
+		double Wanted = Present;
 		for (int32 Look = 1; bGoesOn && Look <= GLooks; ++Look)
 		{
 			const double Steps = GLookAheadSec * Look / (GLooks * Dt);
-			Wanted = FMath::Max(Wanted, WantedDeg(Rig, InOutComponent, Side, Ribs, Steps));
+			// A hand following an arc quickly leaves its tangent. Rely on the
+			// measured clearance most, especially as the swing turns round.
+			const double Confidence = 1.0 / (1.0 + FMath::Square(Steps * Dt / GOpenHalfLifeSec));
+			Wanted = FMath::Max(Wanted, Confidence * WantedDeg(Rig, InOutComponent, Side, Ribs, Steps));
 		}
 		double Off = Dt > 0.0 ? Arm.OpenDeg - Wanted : 0.0;
 		Arm.OpenSpeed = Dt > 0.0 ? Arm.OpenSpeed : 0.0;
 		MurimHeroMath::DecaySpring(Off, Arm.OpenSpeed, GOpenHalfLifeSec, Dt);
-		Arm.OpenDeg = Wanted + Off;
+		// Do not let the spring's delay carry a hand into the advancing thigh.
+		// Take part of the measured correction immediately, then let the
+		// spring carry the rest. A hard stop here would kick the shoulder.
+		Arm.OpenDeg = FMath::Max(Wanted + Off, Present * 0.94);
 		if (Wanted == 0.0 && FMath::Abs(Arm.OpenDeg) < 1.0e-2 && FMath::Abs(Arm.OpenSpeed) < 1.0)
 		{
 			Arm.OpenDeg = Arm.OpenSpeed = 0.0;

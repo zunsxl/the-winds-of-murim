@@ -43,7 +43,7 @@ Confirm from the JSON output:
 - `engineAssociation`, `ueRoot`, `uatPath`, `unrealPakPath`, and `ueSource`
 - `mirrorDir`, `ddcDir`, `stageDir`, and `lockPath`
 - `version`, `defaultGameIniVersion` (`versionParityOk`), `commitSha`, and `gamePathsDirty` / `dirtyGamePaths`
-- `incrementalPlan` (`skipBuild`, `noCompileEditor`, `skipCook`, `fastNonUfsRefresh`, `hasWarmMirror`, `hasWarmReceipt`)
+- `incrementalPlan` (`skipBuild`, `noCompileEditor`, `skipCook`, `fastNonUfsRefresh`, `fastBinaryStageRefresh`, `hasWarmMirror`, `hasWarmReceipt`)
 - `ready` and `missingPrerequisites`
 
 If the user asked for `plan` only, present the preflight summary and stop. If `ready` is `false`, report `missingPrerequisites` clearly and stop until resolved or explicitly overridden (such as `--ue-root` or `--uat`).
@@ -61,11 +61,11 @@ Append any requested modifiers (`--config Development`, `--clean-cook`, `--force
 - **What `build` performs automatically:**
   1. Validates Windows host (`os.name == "nt"`), `VERSION` == `Config/DefaultGame.ini` `ProjectVersion`, and `--folder-name` safety.
   2. Acquires the shared build lock (`releasePipeline.release.buildLockFile`, default `~/.t3/murim-win64-release-build.lock`).
-  3. Checks and pulls unmaterialized Git LFS pointers under `Content/**,Build/**,Source/**,Config/**` (unless `--skip-lfs-pull`).
-  4. Syncs the checkout to the local NTFS warm mirror (unless `--no-mirror`).
-  5. Plans incremental reuse scoped strictly to game build inputs (`Content`, `Build`, `Config`, `Source`, `TheWindsOfMurim.uproject` — uncommitted edits in `docs/`, `.agents/`, `.claude/`, `tests/`, or `quality-gates/` do not invalidate warm cook/stage caches) and runs either a fast NonUFS stage refresh or `RunUAT.bat BuildCookRun` directly.
-  6. Stages T-TOOL-06 third-party notices (`NOTICES.txt` and `ThirdPartyNotices/`) and verifies required binaries/paks, zero `.pdb` files in `Shipping`, notice tokens, `Content/Data/Crossings/*.json` SHA-256 parity, and `UnrealPak -ListContainer` asset checks (unless `--skip-verify`).
-  7. Persists clean game-path cache receipts, copies the verified package to a hidden sibling staging folder on Desktop, checks file count / bytes / zero Shipping `.pdb` files, and atomically swaps it into `<desktop>/<folder-name>` (rolling back and preserving any existing Desktop build if a running process locks the folder).
+  3. Scans game paths (`Content/**,Build/**,Source/**,Config/**`) via fast `os.scandir` header checks and pulls unmaterialized Git LFS pointers only when found (unless `--skip-lfs-pull`).
+  4. Syncs the checkout to the local NTFS warm mirror using content-aware manifest sync that preserves warm mirror mtimes across worktrees (unless `--no-mirror`), while pre-starting ZenServer and verifying cached stage artifacts concurrently.
+  5. Plans incremental reuse with fail-closed C++ cook-skip and NonUFS dirty scoping, executing the fastest safe mode (`fast_nonufs_stage_refresh`, `direct_ubt_fast_stage_refresh`, `direct_cook_and_stage`, `pipelined_build_cook_stage`, or `RunUAT.bat BuildCookRun`).
+  6. Stages T-TOOL-06 third-party notices (`NOTICES.txt` and `ThirdPartyNotices/`) and runs parallel post-stage verification (binaries/paks, zero `.pdb` in `Shipping`, notice tokens, `Content/Data/Crossings/*.json` SHA-256 parity, and `UnrealPak -ListContainer`) overlapped with cache hashing and speculative Desktop staging (unless `--skip-verify`).
+  7. Persists clean game-path cache receipts (preserving verified binary/stage metadata across dirty runs), reuses unchanged Desktop files via same-volume NTFS hardlinks into a hidden sibling staging folder, checks file count / bytes / zero Shipping `.pdb` files, and atomically swaps it into `<desktop>/<folder-name>` (rolling back and preserving any existing Desktop build if a running process locks the folder).
   8. If `--zip` is set, also writes `<desktop>/<folder-name>.zip` and `<desktop>/<folder-name>.zip.sha256`.
 
 ### 3. Report the verified Desktop build

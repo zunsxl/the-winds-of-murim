@@ -13,10 +13,10 @@ SQUARE = (3.13, 1.83)
 # folds up only in front of her and falls back behind her. A sprint drives the same arms further back. The right arm wears the armlet,
 # so its elbow opens a little wider, and the left hand comes through closer to her ribs. That small difference is hers, also from behind.
 WALK_ARMS = Swing((-.5, 16.), (21., 11.), (11.5, -1.3), (-4., 12.5), palm=25., curl=SOFT, shoulder=-2., uneven=(.5, 0., 2., 1.5, 5., 1.))
-JOG_ARMS = Swing((-7.5, 27.), (43., 13.5), (23., 5.), (10., -9.), palm=18., curl=EASY, lag=.05, bend=.02, early=.03, twice=17., waist=3., drive=.08,
-                 wrist=(4., 10.), drawn=.16, uneven=(1., -1., -2., 2.5, 2., 0.))
-SPRINT_ARMS = Swing((-5., 32.), (50., 15.), (26.5, 6.), (2., -9.), palm=14., curl=LOOSE, lag=.05, bend=.02, early=.03, twice=15.5, waist=5.6, drive=.06,
-                    wrist=(4., 11.), drawn=.16, uneven=(1., -1., -2., 2., 1., 0.))
+JOG_ARMS = Swing((-8., 33.), (44., 15.), (24.5, 8.5), (19., -22.), palm=18., curl=EASY, lag=.045, bend=.025, early=.035,
+                 twice=16.5, waist=2.75, drive=.04, recover=11., wrist=(4., 10.), drawn=.16, uneven=(1., -1., -2., 2.5, 2., 0.))
+SPRINT_ARMS = Swing((-4.5, 35.5), (49.5, 15.), (28., 7.), (14., -20.), palm=14., curl=LOOSE, lag=.045, bend=.025, early=.035,
+                    twice=15.5, waist=2.5, drive=.055, recover=11.5, wrist=(4., 11.), drawn=.16, uneven=(1., -1., -2., 2., 1., 0.))
 # Uphill she keeps the arms of the gait she comes with. The hands swing a little further forward and the forearms open to the sides on
 # their way back, which shows the open hands from behind and keeps them off the hips and the rising knees.
 CLIMB_WALK_ARMS = Swing((1., 14.), (26., 9.), (11.7, -1.), (-6., 11.), palm=20., curl=OPEN, shoulder=-2., uneven=(.5, 0., 2., 2.3, 2., 0.))
@@ -33,14 +33,16 @@ LOOPS = [
          bend=(45., 55.), fore=5., track=8.6, sway=1.25, harmonics=9,
          arms=WALK_ARMS, head=.35, ride=(83.8, 1.85, .255, .3), straight=.998, planted=(.994, .9993), swing=(.95, .9995),
          even=.85, legs=True, hips=(3, .7, .8), toes_out=6., droop=.4, lift=.7, fade=(.5, .3), heel=(2., .47), lean=(0., 2., 1.5)),
-    # She jogs about ten degrees forward with a level gaze, on quick light feet close to one line, and pushes off a long leg. Both runs
-    # ride tall: a knee gives as it takes the weight and opens again behind her.
-    Gait("Jog", "Male2_C3_Run", (6.5 / 30, 13.2 / 30, 18. / 30, 25. / 30, 29.7 / 30), 40, 380. / 3. * 2., (.32, .32),
+    # The nearest whole stride to 3.3 steps/s at 60 Hz is 36 frames. In play distance drives the exact cadence.
+    # Shoulders turn against the advancing hip. Let the knee give as it takes her weight, then open behind her.
+    Gait("Jog", "Male2_C3_Run", (6.5 / 30, 13.2 / 30, 18. / 30, 25. / 30, 29.7 / 30), 36, 380. * 36 / 60., (.35, .35),
          ((0., -4.), (.12, 0.), (.32, 1.), (.7, 24.), (1., 62.)), fore=-.5, track=3.5, harmonics=6, square=(.4 * SQUARE[0], .4 * SQUARE[1]),
-         bounce=.6, rise=2.5, lean=(-1., 5., 5.), arms=JOG_ARMS, tidy=1., head=.5, straight=.985, even=.6, kick=.86, lane=(5., 9.), ahead=.6, toes_out=3.),
+         hips=(3, 1., .85), transfer=(9., 4., 1.65), ride=(85., 3.45, .375, .72), lean=(-1., 6.5, 6.5), arms=JOG_ARMS,
+         tidy=1., head=.5, straight=.985, even=.6, kick=.70, lane=(5., 9.), ahead=.6, toes_out=3.),
     Gait("Sprint", "Female1_C03_Run", (6.6 / 30, 13. / 30, 18.3 / 30, 24.5 / 30, 29.6 / 30), 32, 590. / 3.75 * 2., (.265, .265),
-         ((0., -1.), (.1, 0.), (.3, 3.), (.7, 32.), (1., 70.)), fore=-5., track=4., harmonics=6, bounce=.7, rise=3.,
-         lean=(0., 14.5, 12.5), arms=SPRINT_ARMS, chest=.8, knock=4., tidy=1., head=.4, straight=.985, even=1., knee=6., kick=1.15, lane=(6., 11.), ahead=.8,
+         ((0., -1.), (.1, 0.), (.3, 3.), (.7, 32.), (1., 66.)), fore=-3.5, track=4., harmonics=6,
+         hips=(3, 1., .85), transfer=(12., 4.5, 2.1), ride=(85., 3.3, .31, .72), lean=(0., 14.5, 12.5), arms=SPRINT_ARMS,
+         chest=.8, knock=4., tidy=1., head=.4, straight=.985, even=1., knee=6., lane=(6., 11.), ahead=.8,
          upper=("Male2_C3_Run", (6.5 / 30, 13.2 / 30, 18. / 30, 25. / 30, 29.7 / 30), .62)),
 ]
 

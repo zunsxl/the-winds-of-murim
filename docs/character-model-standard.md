@@ -17,7 +17,7 @@ Choose the references **before modelling**. Record the role, region, nearest vie
 | Baseline | Standard | Role in review |
 |---|---|---|
 | **Target baseline** ([Target](#target)) | Released *Phantom Blade Zero* (PBZ) | What we aim to reach. Fails Stage B for playable, principal and featured characters when two of three independent reviewers mark a feature `well behind`; recorded without failing for passers-by. |
-| **Current baseline — non-regression floor** ([Reference cast](#reference-cast) + [Raised floor](#raised-floor)) | Pinned `98285c04b` reference cast (24 residents + Hua Yan) **plus** the 27 December 2026 raised floor proved by the 9 accepted second-pass residents | The state of our current models that no new or revised model may fall below. The second pass (`ShuangjinR2`) does **not** replace the pinned cast, has no independent review or Unreal test, and retains unwaived owner exceptions. |
+| **Current baseline — non-regression floor** ([Reference cast](#reference-cast) + [Raised floor](#raised-floor)) | Pinned `98285c04b` reference cast (24 residents + Hua Yan) **plus** the 27 December 2026 raised floor proved by the 9 accepted second-pass residents | The state of our current models that no new or revised model may fall below. The [second pass](../ArtSource/Characters/ShuangjinR2/README.md) remains a study with open owner exceptions. |
 
 ## Target
 
@@ -47,7 +47,7 @@ This section is the second layer of the **current baseline** (non-regression flo
 | Reduced models | Against full detail the outline moves at most 3 mm in LOD1 and 7.2 mm in LOD2. No tool, plate or fold turns inside out. |
 | Close look | Before acceptance, inspect the [views that numbers miss](character-baseline.md#what-numbers-miss) at 500 pixels or more. One visible fault from that list fails the model, whatever the measurements say. |
 
-The second pass does **not** replace the pinned reference cast of the current baseline: it has not been reviewed independently or tested in Unreal. Its open exceptions stay exceptions. The limits for hair roots, joints, stretch and sole contact are unchanged until the owner decides.
+The pinned reference cast stays in force. Later [independent readings and isolated Unreal tests](../ArtSource/Characters/ShuangjinR2/REFINEMENT.md) leave production review and owner exceptions open. The limits for hair roots, joints, stretch and sole contact are unchanged until the owner decides.
 
 ## Reference cast
 
@@ -92,7 +92,7 @@ The table gives the human capture setup. For another body plan, record how the f
 | Required evidence | What to inspect and when to fail |
 |---|---|
 | **Full figure** · 6 m, 1.57 m eye height, 12 views every 30°, 960 × 1440 | Show front, back, both profiles and intervening turns. Check stature, balance, hands, soles and the spaces between limbs, garment and equipment. Reject distorted anatomy, a broken outline or a load with no credible support. |
-| **Casting** · common floor and scale, colour and grayscale | Put the tools down. Identify the job or faction from cut, stance and bearing. Neighbours need at least two substantial differences such as build, head shape, sleeve volume, hem or gait. Reject repeated faces dressed in different dyes. Check each allowed combination through turns and bends. |
+| **Casting** · common floor and scale, colour and grayscale | Put the tools down. Identify the job or faction from cut, stance and bearing. Neighbours need at least two substantial differences such as build, head shape, sleeve volume, hem or gait. Reject repeated faces dressed in different dyes, except among ordinary residents and visitors under [DEC-176](decisions.md#character-direction). Check each allowed combination through turns and bends. |
 | **Face** · 2 m, 1440 × 1440 portrait and 1600 × 1600 face with a narrower field of view | Inspect at native size. Also show a neutral front, three-quarter and both profiles with hair pulled away. Check both eyes, nose, mouth, ears, jaw and neck under moving side light. Reject smeared features, pinched or folded geometry, a floating eye, a dark triangle or a seam that appears as the light turns. |
 | **Hair and attachments** · 2 m, 1440 × 1440 front three-quarter, side and back | Against pale sky and dark timber, trace the part, roots, temple, nape, tie, beard and loose ends. Require a convincing mass, directional locks and fine tapered strands. Reject helmet-like hair, exposed card edges, floating roots, repeated strips, bald gaps, clipping, shimmer or pins that drift. |
 | **Dress and hands** · close views at rest, under load and on release | Follow the inner collar, overlap, closures, seams and belt to the point of contact. Folds pull at ties and compress at joints. A handle polishes under the fingers while a sheltered seam stays dry. Inspect both hands. Test pickup, loaded turn, set-down and release with the actual prop where used. Reject fused digits, sliding grips, floating straps, rigid cloth across a bend or a blade cutting through the body. |

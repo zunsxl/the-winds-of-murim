@@ -104,7 +104,8 @@ MIN_PLACEMENTS = 50000  # a table set smaller than this is a half-written one
 MAX_EFFECT_SITES = 64  # per GPU batch
 SHADOW_ORDER = ("Beacon", "Threshold", "Room", "Hearth", "Street")
 VOLUMETRIC_LIGHT_KINDS = frozenset(("Threshold", "Street", "Beacon"))
-LIGHT_DRAW_CM = {"Beacon": 60000, "Threshold": 11000, "Street": 11000, "Hearth": 3500, "Room": 4000, "Fill": 3500}
+LIGHT_DRAW_CM = {"Beacon": 60000, "Threshold": 11000, "Street": 11000, "Hearth": 3500, "Room": 4000, "Fill": 3500,
+                 "Window": 4000}
 LIGHT_FADE_CM = {"Hearth": 1000.0, "Fill": 1000.0}
 # Meshes without a row value: small wares drop out early, structures never.
 CULL_BY_GROUP = {"Furniture": 4500, "Trade": 7000, "Street": 14000}
@@ -858,7 +859,7 @@ def start_cull_cm(name, cull):
     return 0
 
 
-def _spawn_packed_batches(batches, stock, per_owner, prefix):
+def _spawn_packed_batches(batches, stock, per_owner, prefix, folder="City"):
     grouped = defaultdict(list)
     for key, items in sorted(batches.items()):
         group, name, fair, dark, dry, shadow, solid, cull, sector = key
@@ -891,7 +892,7 @@ def _spawn_packed_batches(batches, stock, per_owner, prefix):
                 instances_made += len(items)
             label = f"{prefix}_{group}" + ("_Fair" if fair else "") + f"_{chunk_idx:03d}"
             container = ue.MurimCityAssemblyLibrary.spawn_instance_container(
-                world(), label, f"City/{group}", entries)
+                world(), label, f"{folder}/{group}", entries)
             if container is None:
                 raise RuntimeError(f"Could not build container {label}")
             container.tags = [group, "MurimFairWeather"] if fair else [group]
@@ -903,6 +904,7 @@ def _spawn_packed_batches(batches, stock, per_owner, prefix):
 def meshes(rows, stock, occupied, title_view=None):
     segment = title_view.segment if title_view is not None else title_camera_segment()
     main_batches, detail_batches, missing = defaultdict(list), defaultdict(list), Counter()
+    fixtures = defaultdict(list)
     for row in rows:
         if not exists(f"{MESHES}/{row['group']}/{row['mesh']}"):
             missing[row["mesh"]] += 1
@@ -917,16 +919,25 @@ def meshes(rows, stock, occupied, title_view=None):
         fair = bool(row.get("fair", False))
         shadow = batch_casts_shadow(row)
         key = (row["group"], row["mesh"], fair, dark, bool(row.get("dry", False)), shadow, solid, cull, sector)
+        if row.get("table") == "rooms_lanterns":
+            # Keep the fixtures with their lights so relight can replace both in one pass.
+            fixtures[key].append((row, size))
+            continue
         target = detail_batches if is_detail_placement(row, info, segment, title_view) else main_batches
         target[key].append((row, size))
 
     main_actors, main_comps, main_inst = _spawn_packed_batches(
         main_batches, stock, COMPONENTS_PER_OWNER_MAIN, "City")
     det_actors = det_comps = det_inst = 0
-    if detail_batches:
+    if detail_batches or fixtures:
         with _in_detail_sublevel():
             det_actors, det_comps, det_inst = _spawn_packed_batches(
                 detail_batches, stock, COMPONENTS_PER_OWNER_DETAIL, "Detail")
+            if fixtures:
+                a, c, n = _spawn_packed_batches(fixtures, stock, COMPONENTS_PER_OWNER_DETAIL, "Fixtures", "Lights")
+                det_actors += a
+                det_comps += c
+                det_inst += n
     log(f"meshes: {main_inst} persistent ({main_comps} comps in {main_actors} containers), "
         f"{det_inst} detail ({det_comps} comps in {det_actors} containers)")
     return missing
@@ -1062,11 +1073,18 @@ def paper_lets_light_through():
 
 def _spawn_point_light(index, row, fill, casts_shadow):
     name = f"{row['kind']}_{row.get('owner', 'City')}_{index}"
-    actor = spawn(ue.PointLight, name, row["at"], 0, f"Lights/{row['kind']}",
-                  ("MurimLowTierInteriorFill" if fill else "MurimUrbanLight",))
+    cone = row.get("cone")
+    tag = "MurimLowTierInteriorFill" if fill else "MurimUrbanLight"
+    if row["kind"] == "Window":
+        tag = "MurimWindowLight"
+    actor = spawn(ue.SpotLight if cone else ue.PointLight, name, row["at"], 0, f"Lights/{row['kind']}", (tag,))
     comp = actor.light_component
     comp.set_mobility(ue.ComponentMobility.MOVABLE)
     comp.set_cast_shadows(casts_shadow)
+    if cone:
+        yaw, pitch, outer = cone
+        actor.set_actor_rotation(ue.Rotator(yaw=yaw, pitch=pitch), False)
+        props(comp, inner_cone_angle=outer * .25, outer_cone_angle=outer, specular_scale=.12)
     reach = min([float(row["radius"])] + [limit for owner, kind, (e, s), limit in SHORT_LAMPS if (
         row.get("owner"), row["kind"]) == (owner, kind) and math.dist(plan_to_ue(e, s, 0)[:2], row["at"][:2]) < 30])
     affect_gi = not fill and row["kind"] != "Hearth"
@@ -1082,7 +1100,12 @@ def _spawn_point_light(index, row, fill, casts_shadow):
     comp.set_affect_global_illumination(affect_gi)
     comp.set_affect_reflection(affect_refl)
     comp.set_light_color(ue.LinearColor(1, 1, 1, 1))
-    comp.set_intensity(float(row["lumens"]) * (1.0 if fill else LAMP_SCALE))
+    if "diffuse" in row:
+        props(comp, intensity_units=ue.LightUnits.UNITLESS, use_inverse_squared_falloff=False,
+              inner_cone_angle=cone[2] * .5, light_falloff_exponent=1.0, specular_scale=0.0)
+        comp.set_intensity(row["diffuse"])
+    else:
+        comp.set_intensity(float(row["lumens"]) * (1.0 if fill else LAMP_SCALE))
     comp.set_visibility(False)  # The clock turns practical lights on.
 
 

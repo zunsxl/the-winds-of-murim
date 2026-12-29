@@ -234,12 +234,28 @@ def check_lights(rows, actors, expect):
     urban = [a for a in actors if a.actor_has_tag("MurimUrbanLight")]
     fills = [a for a in actors if a.actor_has_tag("MurimLowTierInteriorFill")]
     shadowed = sum(a.light_component.get_editor_property("cast_shadows") for a in urban)
-    lamps = [r for r in rows if r["kind"] != "Fill"]
+    lamps = [r for r in rows if r["kind"] not in ("Fill", "Window")]
     wanted_fills = sum(r["kind"] == "Fill" and r.get("owner", "City") != "City" for r in rows)
     nominated = sum(bool(r.get("shadow")) for r in lamps)
     expect(f"{len(urban)} of {len(lamps)} practical lights", len(urban) == len(lamps))
     expect(f"{len(fills)} of {wanted_fills} interior fills", len(fills) == min(24, wanted_fills))
     expect(f"{shadowed} shadow lights from {nominated} nominations", shadowed == min(32, nominated))
+    windows = [r for r in rows if r["kind"] == "Window"]
+    spots = [a for a in actors if a.actor_has_tag("MurimWindowLight") and isinstance(a, ue.SpotLight)]
+    expect(f"{len(spots)} of {len(windows)} window lights", len(spots) == len(windows))
+    by_position = {tuple(round(v, 1) for v in a.get_actor_location().to_tuple()): a for a in spots}
+    for row in windows:
+        spot = by_position.get(tuple(row["at"]))
+        yaw, pitch, outer = row["cone"]
+        if spot is None:
+            expect(f"missing window light at {row['at']}", False)
+            continue
+        rotation = spot.get_actor_rotation()
+        comp = spot.light_component
+        expect(f"misdirected window light at {row['at']}",
+               abs(math.remainder(rotation.yaw - yaw, 360)) < TURN_DEG and abs(rotation.pitch - pitch) < TURN_DEG
+               and abs(comp.get_editor_property("outer_cone_angle") - outer) < TURN_DEG
+               and abs(comp.get_editor_property("attenuation_radius") - row["radius"]) < PLACE_CM)
     return len(urban), shadowed
 
 

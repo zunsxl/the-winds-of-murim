@@ -6,6 +6,7 @@ import math
 import sys
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 
@@ -155,6 +156,115 @@ class AssembleWave2Tests(unittest.TestCase):
         self.assertTrue(view.is_door_detail({"id": "D_Behind", "at": [-50000.0, 5000.0, 300.0], "yaw": 0.0, "width": 180.0}))
         # Front-facing door occluded behind solid wall: Detail.
         self.assertTrue(view.is_door_detail({"id": "D_Occluded", "at": [-4000.0, 5000.0, 500.0], "yaw": 180.0, "width": 180.0}))
+
+    def test_window_spill_and_diffuse_return_are_independent_of_room_lamps_and_low_fills(self):
+        lamp = dict(kind="Room", owner="D2-01", at=[50, 0, 435], radius=640, kelvin=2950, lumens=450, shadow=True)
+        direct = dict(kind="Window", at=[0, 0, 230], cone=[17, -46, 36], radius=255, kelvin=8200, lumens=6)
+        bounce = dict(kind="Window", at=[150, 0, 195], cone=[10, -23, 78], radius=210, kelvin=8200, diffuse=.25)
+        fill = dict(lamp, kind="Fill", shadow=False)
+        actors = [MagicMock() for _ in range(4)]
+        self.ue.Rotator.side_effect = SimpleNamespace
+        self.util.props.side_effect = lambda obj, **fields: vars(obj).update(fields)
+        with patch.object(self.mod, "spawn", side_effect=actors) as spawn:
+            self.mod.lights([lamp, direct, bounce, fill])
+        self.assertEqual([call.args[0] for call in spawn.call_args_list],
+                         [self.ue.PointLight, self.ue.SpotLight, self.ue.SpotLight, self.ue.PointLight])
+        self.assertEqual([call.args[-1] for call in spawn.call_args_list],
+                         [("MurimUrbanLight",), ("MurimWindowLight",), ("MurimWindowLight",),
+                          ("MurimLowTierInteriorFill",)])
+        for actor, row in zip(actors[1:3], (direct, bounce)):
+            yaw, pitch, outer = row["cone"]
+            actor.set_actor_rotation.assert_called_once_with(SimpleNamespace(yaw=yaw, pitch=pitch), False)
+            comp = actor.light_component
+            inner = outer / 2 if "diffuse" in row else outer / 4
+            self.assertEqual((comp.inner_cone_angle, comp.outer_cone_angle), (inner, outer))
+            self.assertEqual((comp.attenuation_radius, comp.temperature), (row["radius"], row["kelvin"]))
+            self.assertEqual(comp.volumetric_scattering_intensity, 0)
+            comp.set_cast_shadows.assert_called_once_with(False)
+            comp.set_visibility.assert_called_once_with(False)
+        room, sky, reflected, low = [actor.light_component for actor in actors]
+        room.set_cast_shadows.assert_called_once_with(True)
+        room.set_intensity.assert_called_once_with(450 * .24)
+        low.set_intensity.assert_called_once_with(450)
+        self.assertEqual(sky.intensity_units, self.ue.LightUnits.LUMENS)
+        sky.set_intensity.assert_called_once_with(6 * .24)
+        self.assertEqual(reflected.intensity_units, self.ue.LightUnits.UNITLESS)
+        self.assertFalse(reflected.use_inverse_squared_falloff)
+        self.assertEqual(reflected.specular_scale, 0)
+        reflected.set_intensity.assert_called_once_with(.25)
+
+    def test_relighting_twice_replaces_only_dedicated_detail_fixtures_and_lights(self):
+        fixture = dict(table="rooms_lanterns", group="Street", mesh="SM_Lantern_Bracket",
+                       at=[100, 100, 490], dry=True, solid=False, shadow=False)
+        dressing = dict(fixture, table="rooms_dressing_D2", at=[200, 100, 490])
+        stock = {fixture["mesh"]: dict(min=[0, 0, 0], max=[.5, .5, 1], collision="none", nanite=False)}
+        window = dict(kind="Window", at=[0, 0, 230], cone=[17, -46, 36], radius=255, kelvin=8200, lumens=6)
+        data = dict(mesh=[fixture, dressing], lights=[window])
+        tables = MagicMock()
+        tables.read.return_value = data, []
+        tables.manifest_rows.return_value = stock
+        with patch.dict(sys.modules, {"unreal": self.ue, "ue_util": self.util, "assemble": self.mod, "tables": tables}):
+            sys.modules.pop("tools.shuangjin.engine.relight", None)
+            relight = importlib.import_module("tools.shuangjin.engine.relight")
+
+        editor = self.ue.get_editor_subsystem.return_value
+        library = self.ue.MurimCityAssemblyLibrary
+        live = []
+        level = None
+
+        def activate(name):
+            nonlocal level
+            level = name
+            return True
+
+        def add(folder):
+            self.assertEqual(level, "L_ShuangjinCrossings_Detail")
+            actor = MagicMock()
+            actor.get_folder_path.return_value = folder
+            live.append(actor)
+            return actor
+
+        def remove(old):
+            for actor in old:
+                live.remove(actor)
+            return True
+
+        editor.set_current_level_by_name.side_effect = activate
+        library.set_current_level_to_persistent.side_effect = lambda world: activate("Persistent")
+        library.spawn_instance_container.side_effect = lambda world, label, folder, entries: add(folder)
+        editor.get_all_level_actors.return_value = live
+        editor.destroy_actors.side_effect = remove
+        self.mod.spawn = lambda cls, label, at, yaw, folder, tags: add(folder)
+        self.mod.paper_lets_light_through = MagicMock()
+        self.assertFalse(self.mod.meshes(data["mesh"], stock, None))
+        self.mod.lights(data["lights"])
+        folders = ["City/Street", "Lights/Street", "Lights/Window"]
+        self.assertCountEqual([a.get_folder_path() for a in live], folders)
+        ordinary, = [a for a in live if a.get_folder_path() == "City/Street"]
+        for _ in range(2):
+            previous = set(live)
+            relight.main()
+            self.assertEqual(previous.intersection(live), {ordinary})
+            self.assertCountEqual([a.get_folder_path() for a in live], folders)
+            self.assertEqual(level, "Persistent")
+        self.assertEqual(library.save_streaming_sublevels.call_count, 2)
+        self.assertEqual(editor.save_current_level.call_count, 2)
+
+        tables.read.return_value = data, ["invalid inward light cone"]
+        with self.assertRaisesRegex(RuntimeError, "table faults"):
+            relight.main()
+        self.assertEqual(editor.destroy_actors.call_count, 2)
+
+        tables.read.return_value = data, []
+        editor.destroy_actors.side_effect = lambda old: False
+        with self.assertRaisesRegex(RuntimeError, "previous lighting actors"):
+            relight.main()
+        editor.destroy_actors.side_effect = remove
+        self.util.exists.return_value = False
+        with self.assertRaisesRegex(RuntimeError, "lantern fixtures"):
+            relight.main()
+        self.assertEqual(library.save_streaming_sublevels.call_count, 2)
+        self.assertEqual(editor.save_current_level.call_count, 2)
 
     def test_sublevel_routing_restores_persistent_for_lights_shelter_weather_effects(self):
         mod = self.mod

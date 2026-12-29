@@ -1,0 +1,4310 @@
+{
+ "space": "GLB bind pose, millimetres from the tip of the nose: X to the person's left, Y back, Z up",
+ "limits_mm": {
+  "skin": 2.0,
+  "throat": 2.0,
+  "lids": 6.0,
+  "lips": 5.0,
+  "mended": 6.0,
+  "hair": 4.0,
+  "moved": 0.5,
+  "joint": 0.25
+ },
+ "limits_added_mm": {
+  "lids": 8.0
+ },
+ "residents": [
+  {
+   "asset": "SK_SJ2_01_Porter",
+   "sha256": "681ced683127f8effed92739fa476314e1ecce5bcf6276b953002836653df771",
+   "first_pass_sha256": "3484e07411508d5121d2c90be689f0accf474cc360d4dc314633be0945f458c3",
+   "largest": {
+    "kind": "added",
+    "area": "lids",
+    "mm": 5.03,
+    "limit_mm": 8.0,
+    "place": "left eye",
+    "at_mm": [
+     51,
+     38,
+     39
+    ]
+   },
+   "points": 17244,
+   "covered_throat_points": 0,
+   "points_inside_the_eyes": 71,
+   "same_paint_percent": 100.0,
+   "holes": [],
+   "head_joint_mm": 0.0,
+   "areas": {
+    "hair": {
+     "missing": {
+      "mm": 1.28,
+      "limit_mm": 4.0,
+      "over": 0,
+      "points": 2924,
+      "place": "left temple",
+      "at_mm": [
+       85,
+       106,
+       63
+      ]
+     },
+     "added": {
+      "mm": 0.85,
+      "limit_mm": 4.0,
+      "over": 0,
+      "points": 1148,
+      "place": "left temple",
+      "at_mm": [
+       84,
+       104,
+       62
+      ]
+     }
+    },
+    "lids": {
+     "missing": {
+      "mm": 1.98,
+      "limit_mm": 6.0,
+      "over": 0,
+      "points": 499,
+      "place": "left eye",
+      "at_mm": [
+       44,
+       37,
+       38
+      ]
+     },
+     "added": {
+      "mm": 5.03,
+      "limit_mm": 8.0,
+      "over": 0,
+      "points": 1107,
+      "place": "left eye",
+      "at_mm": [
+       51,
+       38,
+       39
+      ]
+     }
+    },
+    "lips": {
+     "missing": {
+      "mm": 0.55,
+      "limit_mm": 5.0,
+      "over": 0,
+      "points": 327,
+      "place": "mouth",
+      "at_mm": [
+       31,
+       40,
+       -36
+      ]
+     },
+     "added": {
+      "mm": 0.36,
+      "limit_mm": 5.0,
+      "over": 0,
+      "points": 643,
+      "place": "mouth",
+      "at_mm": [
+       6,
+       21,
+       -30
+      ]
+     }
+    },
+    "skin": {
+     "missing": {
+      "mm": 0.33,
+      "limit_mm": 2.0,
+      "over": 0,
+      "points": 13318,
+      "place": "right eye",
+      "at_mm": [
+       -38,
+       36,
+       28
+      ]
+     },
+     "added": {
+      "mm": 0.91,
+      "limit_mm": 2.0,
+      "over": 0,
+      "points": 7344,
+      "place": "left eye",
+      "at_mm": [
+       53,
+       44,
+       32
+      ]
+     },
+     "moved": {
+      "mm": 0.0,
+      "limit_mm": 0.5,
+      "over": 0,
+      "points": 27052,
+      "place": "back of the head",
+      "at_mm": [
+       -115,
+       290,
+       1
+      ]
+     }
+    },
+    "throat": {
+     "missing": {
+      "mm": 0.0,
+      "limit_mm": 2.0,
+      "over": 0,
+      "points": 105,
+      "place": "chin",
+      "at_mm": [
+       17,
+       90,
+       -84
+      ]
+     },
+     "added": {
+      "mm": 0.0,
+      "limit_mm": 2.0,
+      "over": 0,
+      "points": 66,
+      "place": "right jaw",
+      "at_mm": [
+       -66,
+       161,
+       -39
+      ]
+     }
+    }
+   },
+   "declared": [],
+   "faults": []
+  },
+  {
+   "asset": "SK_SJ2_02_Pilot",
+   "sha256": "0effe17a20551395bbdba18b48ec122ab833b43e3262a5d0b75545887785048f",
+   "first_pass_sha256": "a1c38f5a9c37dcd95917db5e4426a5865e35c579f66b3682f654b6f239cca05f",
+   "largest": {
+    "kind": "missing",
+    "area": "crown under the straw hat",
+    "mm": 2.17,
+    "limit_mm": 2.5,
+    "place": "back of the crown",
+    "at_mm": [
+     -20,
+     191,
+     126
+    ]
+   },
+   "points": 51277,
+   "covered_throat_points": 0,
+   "points_inside_the_eyes": 10,
+   "same_paint_percent": 100.0,
+   "holes": [],
+   "head_joint_mm": 0.0,
+   "areas": {
+    "crown under the straw hat": {
+     "missing": {
+      "mm": 2.17,
+      "limit_mm": 2.5,
+      "over": 0,
+      "points": 1,
+      "place": "back of the crown",
+      "at_mm": [
+       -20,
+       191,
+       126
+      ]
+     }
+    },
+    "hair": {
+     "missing": {
+      "mm": 1.78,
+      "limit_mm": 4.0,
+      "over": 0,
+      "points": 12038,
+      "place": "right ear",
+      "at_mm": [
+       -62,
+       85,
+       -11
+      ]
+     },
+     "added": {
+      "mm": 1.87,
+      "limit_mm": 4.0,
+      "over": 0,
+      "points": 4409,
+      "place": "back of the crown",
+      "at_mm": [
+       -20,
+       189,
+       124
+      ]
+     }
+    },
+    "lids": {
+     "missing": {
+      "mm": 1.62,
+      "limit_mm": 6.0,
+      "over": 0,
+      "points": 195,
+      "place": "right eye",
+      "at_mm": [
+       -29,
+       22,
+       37
+      ]
+     },
+     "added": {
+      "mm": 2.3,
+      "limit_mm": 8.0,
+      "over": 0,
+      "points": 1105,
+      "place": "right eye",
+      "at_mm": [
+       -27,
+       21,
+       34
+      ]
+     }
+    },
+    "lips": {
+     "missing": {
+      "mm": 1.37,
+      "limit_mm": 5.0,
+      "over": 0,
+      "points": 216,
+      "place": "mouth",
+      "at_mm": [
+       26,
+       33,
+       -24
+      ]
+     },
+     "added": {
+      "mm": 0.6,
+      "limit_mm": 5.0,
+      "over": 0,
+      "points": 596,
+      "place": "mouth",
+      "at_mm": [
+       3,
+       14,
+       -23
+      ]
+     }
+    },
+    "mended": {
+     "missing": {
+      "mm": 4.64,
+      "limit_mm": 6.0,
+      "over": 0,
+      "points": 72,
+      "place": "right ear",
+      "at_mm": [
+       -62,
+       79,
+       -12
+      ]
+     },
+     "added": {
+      "mm": 2.12,
+      "limit_mm": 6.0,
+      "over": 0,
+      "points": 31,
+      "place": "right ear",
+      "at_mm": [
+       -63,
+       71,
+       -9
+      ]
+     }
+    },
+    "skin": {
+     "missing": {
+      "mm": 0.5,
+      "limit_mm": 2.0,
+      "over": 0,
+      "points": 38701,
+      "place": "chin",
+      "at_mm": [
+       9,
+       56,
+       -71
+      ]
+     },
+     "added": {
+      "mm": 0.81,
+      "limit_mm": 2.0,
+      "over": 0,
+      "points": 14638,
+      "place": "chin",
+      "at_mm": [
+       6,
+       46,
+       -69
+      ]
+     },
+     "moved": {
+      "mm": 0.0,
+      "limit_mm": 0.5,
+      "over": 0,
+      "points": 77870,
+      "place": "right temple",
+      "at_mm": [
+       -245,
+       108,
+       62
+      ]
+     }
+    },
+    "throat": {
+     "missing": {
+      "mm": 0.0,
+      "limit_mm": 2.0,
+      "over": 0,
+      "points": 44,
+      "place": "left jaw",
+      "at_mm": [
+       41,
+       102,
+       -43
+      ]
+     },
+     "added": {
+      "mm": 0.0,
+      "limit_mm": 2.0,
+      "over": 0,
+      "points": 25,
+      "place": "right jaw",
+      "at_mm": [
+       -51,
+       121,
+       -31
+      ]
+     }
+    }
+   },
+   "declared": [
+    {
+     "name": "crown under the straw hat",
+     "reason": "One point of the skin, counted six times because six triangles meet there. The settling of the hair (hair.py, settle) gave it the move of the clay hair beside it, 3.67 mm down and forward. It lies under the straw hat, which hides it from all twelve sides at eye level and from above. Only from 25 degrees below and lower can one look in under the brim. A drawing from there shows no difference to the point in its old place (Saved/ShuangjinR2/hair/look/crown02.jpg).",
+     "limit": 2.5,
+     "points": 1
+    }
+   ],
+   "faults": []
+  },
+  {
+   "asset": "SK_SJ2_03_Shipwright",
+   "sha256": "ea8fa76cb02a1342f0bf16d4a0c49e9a5705e01372f62ad2b71dc058f54530c1",
+   "first_pass_sha256": "9719425b461ad718e8b62eb478cfc30502ffb315d9bbca6dae5c16a5573258d8",
+   "largest": {
+    "kind": "added",
+    "area": "lids",
+    "mm": 7.19,
+    "limit_mm": 8.0,
+    "place": "left eye",
+    "at_mm": [
+     34,
+     19,
+     32
+    ]
+   },
+   "points": 23061,
+   "covered_throat_points": 0,
+   "points_inside_the_eyes": 155,
+   "same_paint_percent": 100.0,
+   "holes": [],
+   "head_joint_mm": 0.0,
+   "areas": {
+    "hair": {
+     "missing": {
+      "mm": 0.28,
+      "limit_mm": 4.0,
+      "over": 0,
+      "points": 15523,
+      "place": "chin",
+      "at_mm": [
+       2,
+       27,
+       -63
+      ]
+     },
+     "added": {
+      "mm": 0.43,
+      "limit_mm": 4.0,
+      "over": 0,
+      "points": 6630,
+      "place": "chin",
+      "at_mm": [
+       1,
+       31,
+       -66
+      ]
+     }
+    },
+    "lids": {
+     "missing": {
+      "mm": 4.32,
+      "limit_mm": 6.0,
+      "over": 0,
+      "points": 548,
+      "place": "left eye",
+      "at_mm": [
+       22,
+       15,
+       37
+      ]
+     },
+     "added": {
+      "mm": 7.19,
+      "limit_mm": 8.0,
+      "over": 0,
+      "points": 1302,
+      "place": "left eye",
+      "at_mm": [
+       34,
+       19,
+       32
+      ]
+     }
+    },
+    "lips": {
+     "missing": {
+      "mm": 1.84,
+      "limit_mm": 5.0,
+      "over": 0,
+      "points": 364,
+      "place": "mouth",
+      "at_mm": [
+       30,
+       41,
+       -36
+      ]
+     },
+     "added": {
+      "mm": 0.37,
+      "limit_mm": 5.0,
+      "over": 0,
+      "points": 670,
+      "place": "mouth",
+      "at_mm": [
+       -8,
+       30,
+       -38
+      ]
+     }
+    },
+    "skin": {
+     "missing": {
+      "mm": 0.31,
+      "limit_mm": 2.0,
+      "over": 0,
+      "points": 6314,
+      "place": "nose",
+      "at_mm": [
+       -3,
+       3,
+       -3
+      ]
+     },
+     "added": {
+      "mm": 0.5,
+      "limit_mm": 2.0,
+      "over": 0,
+      "points": 4524,
+      "place": "forehead",
+      "at_mm": [
+       43,
+       10,
+       53
+      ]
+     },
+     "moved": {
+      "mm": 0.0,
+      "limit_mm": 0.5,
+      "over": 0,
+      "points": 13310,
+      "place": "forehead",
+      "at_mm": [
+       50,
+       16,
+       105
+      ]
+     }
+    },
+    "throat": {
+     "missing": {
+      "mm": 0.0,
+      "limit_mm": 2.0,
+      "over": 0,
+      "points": 157,
+      "place": "back of the head",
+      "at_mm": [
+       78,
+       222,
+       6
+      ]
+     },
+     "added": {
+      "mm": 0.0,
+      "limit_mm": 2.0,
+      "over": 0,
+      "points": 72,
+      "place": "nape",
+      "at_mm": [
+       71,
+       228,
+       -28
+      ]
+     }
+    }
+   },
+   "declared": [],
+   "faults": []
+  },
+  {
+   "asset": "SK_SJ2_04_Runner",
+   "sha256": "7d7bb42ad2cad994942d8e3475d1e500c411c0e5d05bc771e90a2cbfd019c0d9",
+   "first_pass_sha256": "850f9e99d74d50c5c04dbfda6019465bff0e90a44bd23b3c71e6ab8b7c79bf5a",
+   "largest": {
+    "kind": "missing",
+    "area": "lids",
+    "mm": 3.99,
+    "limit_mm": 6.0,
+    "place": "right eye",
+    "at_mm": [
+     -25,
+     22,
+     40
+    ]
+   },
+   "points": 22796,
+   "covered_throat_points": 116,
+   "points_inside_the_eyes": 63,
+   "same_paint_percent": 100.0,
+   "holes": [],
+   "head_joint_mm": 0.0,
+   "areas": {
+    "hair": {
+     "missing": {
+      "mm": 0.22,
+      "limit_mm": 4.0,
+      "over": 0,
+      "points": 16950,
+      "place": "right ear",
+      "at_mm": [
+       -60,
+       75,
+       13
+      ]
+     },
+     "added": {
+      "mm": 0.31,
+      "limit_mm": 4.0,
+      "over": 0,
+      "points": 6349,
+      "place": "right ear",
+      "at_mm": [
+       -63,
+       66,
+       25
+      ]
+     }
+    },
+    "lids": {
+     "missing": {
+      "mm": 3.99,
+      "limit_mm": 6.0,
+      "over": 0,
+      "points": 807,
+      "place": "right eye",
+      "at_mm": [
+       -25,
+       22,
+       40
+      ]
+     },
+     "added": {
+      "mm": 4.2,
+      "limit_mm": 8.0,
+      "over": 0,
+      "points": 1821,
+      "place": "right eye",
+      "at_mm": [
+       -47,
+       31,
+       33
+      ]
+     }
+    },
+    "lips": {
+     "missing": {
+      "mm": 1.39,
+      "limit_mm": 5.0,
+      "over": 0,
+      "points": 332,
+      "place": "mouth",
+      "at_mm": [
+       -22,
+       30,
+       -24
+      ]
+     },
+     "added": {
+      "mm": 0.31,
+      "limit_mm": 5.0,
+      "over": 0,
+      "points": 687,
+      "place": "mouth",
+      "at_mm": [
+       -6,
+       19,
+       -23
+      ]
+     }
+    },
+    "skin": {
+     "missing": {
+      "mm": 0.25,
+      "limit_mm": 2.0,
+      "over": 0,
+      "points": 4401,
+      "place": "chin",
+      "at_mm": [
+       -4,
+       39,
+       -55
+      ]
+     },
+     "added": {
+      "mm": 0.42,
+      "limit_mm": 2.0,
+      "over": 0,
+      "points": 4546,
+      "place": "chin",
+      "at_mm": [
+       26,
+       54,
+       -69
+      ]
+     },
+     "moved": {
+      "mm": 0.0,
+      "limit_mm": 0.5,
+      "over": 0,
+      "points": 9163,
+      "place": "throat",
+      "at_mm": [
+       -50,
+       74,
+       -84
+      ]
+     }
+    },
+    "throat": {
+     "missing": {
+      "mm": 0.0,
+      "limit_mm": 2.0,
+      "over": 0,
+      "points": 127,
+      "place": "right jaw",
+      "at_mm": [
+       -58,
+       85,
+       -80
+      ]
+     },
+     "added": {
+      "mm": 0.0,
+      "limit_mm": 2.0,
+      "over": 0,
+      "points": 120,
+      "place": "right jaw",
+      "at_mm": [
+       -66,
+       102,
+       -63
+      ]
+     }
+    }
+   },
+   "declared": [],
+   "faults": []
+  },
+  {
+   "asset": "SK_SJ2_05_TeaFactor",
+   "sha256": "05643595d20880c2437b39dffb06fd57b7b960244c1a6d264c7b535755573b99",
+   "first_pass_sha256": "8ffd0d3f1924a8a2a76790ade66a2085179bc6242b17db8573fb2431dcda23c7",
+   "largest": {
+    "kind": "missing",
+    "area": "mended",
+    "mm": 3.33,
+    "limit_mm": 6.0,
+    "place": "nape",
+    "at_mm": [
+     -82,
+     138,
+     -7
+    ]
+   },
+   "points": 34613,
+   "covered_throat_points": 29,
+   "points_inside_the_eyes": 49,
+   "same_paint_percent": 100.0,
+   "holes": [],
+   "head_joint_mm": 0.0,
+   "areas": {
+    "groove behind the right ear": {
+     "missing": {
+      "mm": 0.0,
+      "limit_mm": 2.5,
+      "over": 0,
+      "points": 1,
+      "place": "back of the head",
+      "at_mm": [
+       -80,
+       125,
+       4
+      ]
+     },
+     "added": {
+      "mm": 0.0,
+      "limit_mm": 2.5,
+      "over": 0,
+      "points": 1,
+      "place": "back of the head",
+      "at_mm": [
+       -80,
+       125,
+       4
+      ]
+     }
+    },
+    "hair": {
+     "missing": {
+      "mm": 0.63,
+      "limit_mm": 4.0,
+      "over": 0,
+      "points": 27061,
+      "place": "crown or headwear",
+      "at_mm": [
+       -64,
+       168,
+       150
+      ]
+     },
+     "added": {
+      "mm": 0.96,
+      "limit_mm": 4.0,
+      "over": 0,
+      "points": 9229,
+      "place": "crown or headwear",
+      "at_mm": [
+       -55,
+       169,
+       147
+      ]
+     }
+    },
+    "lids": {
+     "missing": {
+      "mm": 2.38,
+      "limit_mm": 6.0,
+      "over": 0,
+      "points": 583,
+      "place": "left eye",
+      "at_mm": [
+       21,
+       26,
+       36
+      ]
+     },
+     "added": {
+      "mm": 3.71,
+      "limit_mm": 8.0,
+      "over": 0,
+      "points": 1188,
+      "place": "left eye",
+      "at_mm": [
+       49,
+       35,
+       31
+      ]
+     }
+    },
+    "lips": {
+     "missing": {
+      "mm": 2.01,
+      "limit_mm": 5.0,
+      "over": 0,
+      "points": 491,
+      "place": "mouth",
+      "at_mm": [
+       -22,
+       25,
+       -24
+      ]
+     },
+     "added": {
+      "mm": 0.24,
+      "limit_mm": 5.0,
+      "over": 0,
+      "points": 726,
+      "place": "mouth",
+      "at_mm": [
+       3,
+       16,
+       -28
+      ]
+     }
+    },
+    "mended": {
+     "missing": {
+      "mm": 3.33,
+      "limit_mm": 6.0,
+      "over": 0,
+      "points": 615,
+      "place": "nape",
+      "at_mm": [
+       -82,
+       138,
+       -7
+      ]
+     },
+     "added": {
+      "mm": 1.82,
+      "limit_mm": 6.0,
+      "over": 0,
+      "points": 77,
+      "place": "nape",
+      "at_mm": [
+       -81,
+       132,
+       -7
+      ]
+     }
+    },
+    "skin": {
+     "missing": {
+      "mm": 0.42,
+      "limit_mm": 2.0,
+      "over": 0,
+      "points": 5696,
+      "place": "nape",
+      "at_mm": [
+       42,
+       133,
+       -22
+      ]
+     },
+     "added": {
+      "mm": 0.34,
+      "limit_mm": 2.0,
+      "over": 0,
+      "points": 5127,
+      "place": "nose",
+      "at_mm": [
+       18,
+       20,
+       4
+      ]
+     },
+     "moved": {
+      "mm": 0.0,
+      "limit_mm": 0.5,
+      "over": 0,
+      "points": 11809,
+      "place": "chin",
+      "at_mm": [
+       9,
+       23,
+       -50
+      ]
+     }
+    },
+    "throat": {
+     "missing": {
+      "mm": 0.0,
+      "limit_mm": 2.0,
+      "over": 0,
+      "points": 88,
+      "place": "chin",
+      "at_mm": [
+       24,
+       90,
+       -70
+      ]
+     },
+     "added": {
+      "mm": 0.0,
+      "limit_mm": 2.0,
+      "over": 0,
+      "points": 58,
+      "place": "chin",
+      "at_mm": [
+       24,
+       90,
+       -70
+      ]
+     }
+    }
+   },
+   "declared": [
+    {
+     "name": "groove behind the right ear",
+     "reason": "One point of the skin. The settling of the hair (hair.py, settle) gave it the move of the removed clay lock beside it, 5.75 mm along the groove. It lies in the fold between ear and head. A drawing from the right rear shows no difference to the point in its old place.",
+     "limit": 2.5,
+     "points": 1
+    }
+   ],
+   "faults": []
+  },
+  {
+   "asset": "SK_SJ2_06_FishSeller",
+   "sha256": "7ab98b5b2e6eb3d120ee59b58a24ccd408db94dd9871a6198c547109570f277f",
+   "first_pass_sha256": "d2bba9805986f1de767ee2d3a60bc45c027389d3cb41e858b578ec3205a9233b",
+   "largest": {
+    "kind": "missing",
+    "area": "mended",
+    "mm": 4.24,
+    "limit_mm": 6.0,
+    "place": "left ear",
+    "at_mm": [
+     87,
+     108,
+     34
+    ]
+   },
+   "points": 76799,
+   "covered_throat_points": 0,
+   "points_inside_the_eyes": 28,
+   "same_paint_percent": 100.0,
+   "holes": [],
+   "head_joint_mm": 0.0,
+   "areas": {
+    "hair": {
+     "missing": {
+      "mm": 0.42,
+      "limit_mm": 4.0,
+      "over": 0,
+      "points": 6285,
+      "place": "right cheek",
+      "at_mm": [
+       -32,
+       38,
+       1
+      ]
+     },
+     "added": {
+      "mm": 0.66,
+      "limit_mm": 4.0,
+      "over": 0,
+      "points": 2986,
+      "place": "right cheek",
+      "at_mm": [
+       -31,
+       38,
+       1
+      ]
+     }
+    },
+    "lids": {
+     "missing": {
+      "mm": 1.99,
+      "limit_mm": 6.0,
+      "over": 0,
+      "points": 348,
+      "place": "left eye",
+      "at_mm": [
+       21,
+       40,
+       44
+      ]
+     },
+     "added": {
+      "mm": 3.06,
+      "limit_mm": 8.0,
+      "over": 0,
+      "points": 1129,
+      "place": "right eye",
+      "at_mm": [
+       -36,
+       34,
+       48
+      ]
+     }
+    },
+    "lips": {
+     "missing": {
+      "mm": 2.64,
+      "limit_mm": 5.0,
+      "over": 0,
+      "points": 312,
+      "place": "mouth",
+      "at_mm": [
+       26,
+       49,
+       -29
+      ]
+     },
+     "added": {
+      "mm": 1.91,
+      "limit_mm": 5.0,
+      "over": 0,
+      "points": 928,
+      "place": "mouth",
+      "at_mm": [
+       24,
+       44,
+       -30
+      ]
+     }
+    },
+    "mended": {
+     "missing": {
+      "mm": 4.24,
+      "limit_mm": 6.0,
+      "over": 0,
+      "points": 84,
+      "place": "left ear",
+      "at_mm": [
+       87,
+       108,
+       34
+      ]
+     },
+     "added": {
+      "mm": 2.48,
+      "limit_mm": 6.0,
+      "over": 0,
+      "points": 27,
+      "place": "left ear",
+      "at_mm": [
+       83,
+       109,
+       37
+      ]
+     }
+    },
+    "skin": {
+     "missing": {
+      "mm": 0.34,
+      "limit_mm": 2.0,
+      "over": 0,
+      "points": 69670,
+      "place": "right temple",
+      "at_mm": [
+       -71,
+       -109,
+       96
+      ]
+     },
+     "added": {
+      "mm": 0.49,
+      "limit_mm": 2.0,
+      "over": 0,
+      "points": 25301,
+      "place": "forehead",
+      "at_mm": [
+       -47,
+       -112,
+       95
+      ]
+     },
+     "moved": {
+      "mm": 0.0,
+      "limit_mm": 0.5,
+      "over": 0,
+      "points": 139966,
+      "place": "right temple",
+      "at_mm": [
+       -255,
+       111,
+       71
+      ]
+     }
+    },
+    "throat": {
+     "missing": {
+      "mm": 0.0,
+      "limit_mm": 2.0,
+      "over": 0,
+      "points": 72,
+      "place": "chin",
+      "at_mm": [
+       23,
+       99,
+       -77
+      ]
+     },
+     "added": {
+      "mm": 0.0,
+      "limit_mm": 2.0,
+      "over": 0,
+      "points": 41,
+      "place": "chin",
+      "at_mm": [
+       23,
+       99,
+       -77
+      ]
+     }
+    }
+   },
+   "declared": [],
+   "faults": []
+  },
+  {
+   "asset": "SK_SJ2_07_Dyer",
+   "sha256": "264800129a48e2e56748134fb9aadd8e0224849841434013bdb15791be2dec9e",
+   "first_pass_sha256": "dd4e42ca7378c703c151b88a98146a9905ae65943ccfea22db499069708cca7e",
+   "largest": {
+    "kind": "added",
+    "area": "lids",
+    "mm": 6.21,
+    "limit_mm": 8.0,
+    "place": "left eye",
+    "at_mm": [
+     45,
+     34,
+     34
+    ]
+   },
+   "points": 32350,
+   "covered_throat_points": 2,
+   "points_inside_the_eyes": 148,
+   "same_paint_percent": 100.0,
+   "holes": [],
+   "head_joint_mm": 0.0,
+   "areas": {
+    "hair": {
+     "missing": {
+      "mm": 0.36,
+      "limit_mm": 4.0,
+      "over": 0,
+      "points": 19117,
+      "place": "left ear",
+      "at_mm": [
+       59,
+       107,
+       14
+      ]
+     },
+     "added": {
+      "mm": 0.63,
+      "limit_mm": 4.0,
+      "over": 0,
+      "points": 8108,
+      "place": "left ear",
+      "at_mm": [
+       60,
+       107,
+       16
+      ]
+     }
+    },
+    "lids": {
+     "missing": {
+      "mm": 2.91,
+      "limit_mm": 6.0,
+      "over": 0,
+      "points": 892,
+      "place": "left eye",
+      "at_mm": [
+       25,
+       28,
+       40
+      ]
+     },
+     "added": {
+      "mm": 6.21,
+      "limit_mm": 8.0,
+      "over": 0,
+      "points": 2001,
+      "place": "left eye",
+      "at_mm": [
+       45,
+       34,
+       34
+      ]
+     }
+    },
+    "lips": {
+     "missing": {
+      "mm": 1.43,
+      "limit_mm": 5.0,
+      "over": 0,
+      "points": 390,
+      "place": "mouth",
+      "at_mm": [
+       19,
+       29,
+       -32
+      ]
+     },
+     "added": {
+      "mm": 0.32,
+      "limit_mm": 5.0,
+      "over": 0,
+      "points": 600,
+      "place": "mouth",
+      "at_mm": [
+       4,
+       11,
+       -25
+      ]
+     }
+    },
+    "skin": {
+     "missing": {
+      "mm": 0.23,
+      "limit_mm": 2.0,
+      "over": 0,
+      "points": 11728,
+      "place": "left cheek",
+      "at_mm": [
+       43,
+       55,
+       -39
+      ]
+     },
+     "added": {
+      "mm": 0.32,
+      "limit_mm": 2.0,
+      "over": 0,
+      "points": 6064,
+      "place": "nose",
+      "at_mm": [
+       8,
+       4,
+       0
+      ]
+     },
+     "moved": {
+      "mm": 0.0,
+      "limit_mm": 0.5,
+      "over": 0,
+      "points": 24335,
+      "place": "back of the head",
+      "at_mm": [
+       -160,
+       213,
+       70
+      ]
+     }
+    },
+    "throat": {
+     "missing": {
+      "mm": 0.0,
+      "limit_mm": 2.0,
+      "over": 0,
+      "points": 73,
+      "place": "right cheek",
+      "at_mm": [
+       -51,
+       93,
+       -41
+      ]
+     },
+     "added": {
+      "mm": 0.0,
+      "limit_mm": 2.0,
+      "over": 0,
+      "points": 47,
+      "place": "nape",
+      "at_mm": [
+       25,
+       141,
+       -28
+      ]
+     }
+    }
+   },
+   "declared": [],
+   "faults": []
+  },
+  {
+   "asset": "SK_SJ2_08_Cook",
+   "sha256": "bafbc83f810196471705a9155c57489ccce755a300a96b2c4e73063e084279f4",
+   "first_pass_sha256": "90b520b60494492022580c926b6129314b8a454d168f060f1f20c8d4e62150b7",
+   "largest": {
+    "kind": "missing",
+    "area": "lips",
+    "mm": 2.94,
+    "limit_mm": 5.0,
+    "place": "mouth",
+    "at_mm": [
+     -26,
+     30,
+     -37
+    ]
+   },
+   "points": 27259,
+   "covered_throat_points": 0,
+   "points_inside_the_eyes": 172,
+   "same_paint_percent": 100.0,
+   "holes": [],
+   "head_joint_mm": 0.0,
+   "areas": {
+    "hair": {
+     "missing": {
+      "mm": 0.31,
+      "limit_mm": 4.0,
+      "over": 0,
+      "points": 6680,
+      "place": "nose",
+      "at_mm": [
+       9,
+       25,
+       -5
+      ]
+     },
+     "added": {
+      "mm": 0.55,
+      "limit_mm": 4.0,
+      "over": 0,
+      "points": 3703,
+      "place": "nose",
+      "at_mm": [
+       12,
+       28,
+       -8
+      ]
+     }
+    },
+    "lids": {
+     "missing": {
+      "mm": 3.08,
+      "limit_mm": 6.0,
+      "over": 0,
+      "points": 583,
+      "place": "left eye",
+      "at_mm": [
+       39,
+       42,
+       48
+      ]
+     },
+     "added": {
+      "mm": 4.42,
+      "limit_mm": 8.0,
+      "over": 0,
+      "points": 1235,
+      "place": "left eye",
+      "at_mm": [
+       32,
+       37,
+       42
+      ]
+     }
+    },
+    "lips": {
+     "missing": {
+      "mm": 2.94,
+      "limit_mm": 5.0,
+      "over": 0,
+      "points": 399,
+      "place": "mouth",
+      "at_mm": [
+       -26,
+       30,
+       -37
+      ]
+     },
+     "added": {
+      "mm": 1.39,
+      "limit_mm": 5.0,
+      "over": 0,
+      "points": 964,
+      "place": "mouth",
+      "at_mm": [
+       29,
+       40,
+       -37
+      ]
+     }
+    },
+    "mended": {
+     "missing": {
+      "mm": 0.08,
+      "limit_mm": 6.0,
+      "over": 0,
+      "points": 12,
+      "place": "left cheek",
+      "at_mm": [
+       42,
+       42,
+       -37
+      ]
+     },
+     "added": {
+      "mm": 0.23,
+      "limit_mm": 6.0,
+      "over": 0,
+      "points": 16,
+      "place": "left cheek",
+      "at_mm": [
+       38,
+       37,
+       -29
+      ]
+     }
+    },
+    "skin": {
+     "missing": {
+      "mm": 0.34,
+      "limit_mm": 2.0,
+      "over": 0,
+      "points": 19298,
+      "place": "right temple",
+      "at_mm": [
+       -67,
+       51,
+       74
+      ]
+     },
+     "added": {
+      "mm": 0.55,
+      "limit_mm": 2.0,
+      "over": 0,
+      "points": 9174,
+      "place": "right temple",
+      "at_mm": [
+       -67,
+       52,
+       73
+      ]
+     },
+     "moved": {
+      "mm": 0.0,
+      "limit_mm": 0.5,
+      "over": 0,
+      "points": 39402,
+      "place": "back of the head",
+      "at_mm": [
+       -134,
+       295,
+       96
+      ]
+     }
+    },
+    "throat": {
+     "missing": {
+      "mm": 0.0,
+      "limit_mm": 2.0,
+      "over": 0,
+      "points": 115,
+      "place": "nape",
+      "at_mm": [
+       16,
+       233,
+       -31
+      ]
+     },
+     "added": {
+      "mm": 0.0,
+      "limit_mm": 2.0,
+      "over": 0,
+      "points": 58,
+      "place": "nape",
+      "at_mm": [
+       16,
+       233,
+       -31
+      ]
+     }
+    }
+   },
+   "declared": [],
+   "faults": []
+  },
+  {
+   "asset": "SK_SJ2_09_Inspector",
+   "sha256": "82d8977a009eb3d12fa9577bab6822b17ca3d1926aab8fd5c166341af1a769c5",
+   "first_pass_sha256": "b62fc826eb456c1060cf2716b96447408111498950b499ac342cda2ad0277a48",
+   "largest": {
+    "kind": "missing",
+    "area": "lips",
+    "mm": 2.45,
+    "limit_mm": 5.0,
+    "place": "mouth",
+    "at_mm": [
+     -28,
+     28,
+     -32
+    ]
+   },
+   "points": 19715,
+   "covered_throat_points": 0,
+   "points_inside_the_eyes": 54,
+   "same_paint_percent": 100.0,
+   "holes": [],
+   "head_joint_mm": 0.0,
+   "areas": {
+    "hair": {
+     "missing": {
+      "mm": 0.31,
+      "limit_mm": 4.0,
+      "over": 0,
+      "points": 5521,
+      "place": "left cheek",
+      "at_mm": [
+       18,
+       35,
+       -8
+      ]
+     },
+     "added": {
+      "mm": 0.41,
+      "limit_mm": 4.0,
+      "over": 0,
+      "points": 3493,
+      "place": "nose",
+      "at_mm": [
+       10,
+       22,
+       -7
+      ]
+     }
+    },
+    "lids": {
+     "missing": {
+      "mm": 2.66,
+      "limit_mm": 6.0,
+      "over": 0,
+      "points": 605,
+      "place": "right eye",
+      "at_mm": [
+       -34,
+       33,
+       43
+      ]
+     },
+     "added": {
+      "mm": 3.68,
+      "limit_mm": 8.0,
+      "over": 0,
+      "points": 1139,
+      "place": "right eye",
+      "at_mm": [
+       -53,
+       38,
+       35
+      ]
+     }
+    },
+    "lips": {
+     "missing": {
+      "mm": 2.45,
+      "limit_mm": 5.0,
+      "over": 0,
+      "points": 441,
+      "place": "mouth",
+      "at_mm": [
+       -28,
+       28,
+       -32
+      ]
+     },
+     "added": {
+      "mm": 1.05,
+      "limit_mm": 5.0,
+      "over": 0,
+      "points": 711,
+      "place": "mouth",
+      "at_mm": [
+       -20,
+       22,
+       -27
+      ]
+     }
+    },
+    "skin": {
+     "missing": {
+      "mm": 0.27,
+      "limit_mm": 2.0,
+      "over": 0,
+      "points": 12891,
+      "place": "bridge of the nose",
+      "at_mm": [
+       -16,
+       36,
+       43
+      ]
+     },
+     "added": {
+      "mm": 0.46,
+      "limit_mm": 2.0,
+      "over": 0,
+      "points": 6880,
+      "place": "forehead",
+      "at_mm": [
+       -13,
+       27,
+       72
+      ]
+     },
+     "moved": {
+      "mm": 0.0,
+      "limit_mm": 0.5,
+      "over": 0,
+      "points": 26489,
+      "place": "right ear",
+      "at_mm": [
+       -111,
+       145,
+       40
+      ]
+     }
+    },
+    "throat": {
+     "missing": {
+      "mm": 0.0,
+      "limit_mm": 2.0,
+      "over": 0,
+      "points": 203,
+      "place": "nape",
+      "at_mm": [
+       -45,
+       186,
+       -33
+      ]
+     },
+     "added": {
+      "mm": 0.0,
+      "limit_mm": 2.0,
+      "over": 0,
+      "points": 111,
+      "place": "nape",
+      "at_mm": [
+       -85,
+       165,
+       -33
+      ]
+     }
+    }
+   },
+   "declared": [],
+   "faults": []
+  },
+  {
+   "asset": "SK_SJ2_10_Scribe",
+   "sha256": "a3a449f2e436507013f4cbe8952f5fa0c9f0616d06cb2ca6018d01ddaa100c3b",
+   "first_pass_sha256": "023fe7bd1055210c998f5da1da7ceb8cc92966d85aa1e670fa3820e718a649e8",
+   "largest": {
+    "kind": "missing",
+    "area": "lids",
+    "mm": 2.31,
+    "limit_mm": 6.0,
+    "place": "right eye",
+    "at_mm": [
+     -22,
+     21,
+     36
+    ]
+   },
+   "points": 35292,
+   "covered_throat_points": 0,
+   "points_inside_the_eyes": 69,
+   "same_paint_percent": 100.0,
+   "holes": [],
+   "head_joint_mm": 0.0,
+   "areas": {
+    "hair": {
+     "missing": {
+      "mm": 0.5,
+      "limit_mm": 4.0,
+      "over": 0,
+      "points": 29488,
+      "place": "back of the crown",
+      "at_mm": [
+       27,
+       198,
+       118
+      ]
+     },
+     "added": {
+      "mm": 0.32,
+      "limit_mm": 4.0,
+      "over": 0,
+      "points": 12318,
+      "place": "left ear",
+      "at_mm": [
+       60,
+       55,
+       -2
+      ]
+     }
+    },
+    "lids": {
+     "missing": {
+      "mm": 2.31,
+      "limit_mm": 6.0,
+      "over": 0,
+      "points": 783,
+      "place": "right eye",
+      "at_mm": [
+       -22,
+       21,
+       36
+      ]
+     },
+     "added": {
+      "mm": 2.45,
+      "limit_mm": 8.0,
+      "over": 0,
+      "points": 1169,
+      "place": "right eye",
+      "at_mm": [
+       -32,
+       20,
+       30
+      ]
+     }
+    },
+    "lips": {
+     "missing": {
+      "mm": 1.58,
+      "limit_mm": 5.0,
+      "over": 0,
+      "points": 435,
+      "place": "mouth",
+      "at_mm": [
+       -19,
+       27,
+       -27
+      ]
+     },
+     "added": {
+      "mm": 0.23,
+      "limit_mm": 5.0,
+      "over": 0,
+      "points": 639,
+      "place": "mouth",
+      "at_mm": [
+       -1,
+       20,
+       -37
+      ]
+     }
+    },
+    "skin": {
+     "missing": {
+      "mm": 0.2,
+      "limit_mm": 2.0,
+      "over": 0,
+      "points": 4398,
+      "place": "forehead",
+      "at_mm": [
+       30,
+       13,
+       55
+      ]
+     },
+     "added": {
+      "mm": 0.27,
+      "limit_mm": 2.0,
+      "over": 0,
+      "points": 3808,
+      "place": "nose",
+      "at_mm": [
+       -7,
+       16,
+       -10
+      ]
+     },
+     "moved": {
+      "mm": 0.0,
+      "limit_mm": 0.5,
+      "over": 0,
+      "points": 9243,
+      "place": "crown or headwear",
+      "at_mm": [
+       -104,
+       175,
+       154
+      ]
+     }
+    },
+    "throat": {
+     "missing": {
+      "mm": 0.0,
+      "limit_mm": 2.0,
+      "over": 0,
+      "points": 119,
+      "place": "right jaw",
+      "at_mm": [
+       -33,
+       90,
+       -42
+      ]
+     },
+     "added": {
+      "mm": 0.0,
+      "limit_mm": 2.0,
+      "over": 0,
+      "points": 63,
+      "place": "nape",
+      "at_mm": [
+       -17,
+       143,
+       -27
+      ]
+     }
+    }
+   },
+   "declared": [],
+   "faults": []
+  },
+  {
+   "asset": "SK_SJ2_11_Constable",
+   "sha256": "8a8068ec1bbcec9d35afcdffd7c06637517348ab3023ab5d885b6ad0e84a34f5",
+   "first_pass_sha256": "fbd32a5d4ff5beec571f58fd90b41c10a48a83b1619ae61f0a2303621edcdd26",
+   "largest": {
+    "kind": "missing",
+    "area": "lids",
+    "mm": 2.98,
+    "limit_mm": 6.0,
+    "place": "bridge of the nose",
+    "at_mm": [
+     -11,
+     33,
+     43
+    ]
+   },
+   "points": 17274,
+   "covered_throat_points": 94,
+   "points_inside_the_eyes": 97,
+   "same_paint_percent": 100.0,
+   "holes": [],
+   "head_joint_mm": 0.0,
+   "areas": {
+    "hair": {
+     "missing": {
+      "mm": 0.26,
+      "limit_mm": 4.0,
+      "over": 0,
+      "points": 3259,
+      "place": "left temple",
+      "at_mm": [
+       69,
+       85,
+       62
+      ]
+     },
+     "added": {
+      "mm": 0.44,
+      "limit_mm": 4.0,
+      "over": 0,
+      "points": 1498,
+      "place": "left temple",
+      "at_mm": [
+       68,
+       80,
+       59
+      ]
+     }
+    },
+    "lids": {
+     "missing": {
+      "mm": 2.98,
+      "limit_mm": 6.0,
+      "over": 0,
+      "points": 581,
+      "place": "bridge of the nose",
+      "at_mm": [
+       -11,
+       33,
+       43
+      ]
+     },
+     "added": {
+      "mm": 3.7,
+      "limit_mm": 8.0,
+      "over": 0,
+      "points": 1341,
+      "place": "right eye",
+      "at_mm": [
+       -44,
+       35,
+       40
+      ]
+     }
+    },
+    "lips": {
+     "missing": {
+      "mm": 0.52,
+      "limit_mm": 5.0,
+      "over": 0,
+      "points": 355,
+      "place": "mouth",
+      "at_mm": [
+       23,
+       32,
+       -27
+      ]
+     },
+     "added": {
+      "mm": 0.32,
+      "limit_mm": 5.0,
+      "over": 0,
+      "points": 730,
+      "place": "mouth",
+      "at_mm": [
+       12,
+       20,
+       -19
+      ]
+     }
+    },
+    "mended": {
+     "missing": {
+      "mm": 0.29,
+      "limit_mm": 6.0,
+      "over": 0,
+      "points": 21,
+      "place": "bridge of the nose",
+      "at_mm": [
+       -5,
+       23,
+       38
+      ]
+     },
+     "added": {
+      "mm": 0.51,
+      "limit_mm": 6.0,
+      "over": 0,
+      "points": 31,
+      "place": "bridge of the nose",
+      "at_mm": [
+       -8,
+       24,
+       33
+      ]
+     }
+    },
+    "skin": {
+     "missing": {
+      "mm": 0.28,
+      "limit_mm": 2.0,
+      "over": 0,
+      "points": 12849,
+      "place": "nose",
+      "at_mm": [
+       -8,
+       20,
+       -4
+      ]
+     },
+     "added": {
+      "mm": 0.43,
+      "limit_mm": 2.0,
+      "over": 0,
+      "points": 7261,
+      "place": "nose",
+      "at_mm": [
+       -7,
+       20,
+       -6
+      ]
+     },
+     "moved": {
+      "mm": 0.0,
+      "limit_mm": 0.5,
+      "over": 0,
+      "points": 26163,
+      "place": "nape",
+      "at_mm": [
+       -51,
+       160,
+       -35
+      ]
+     }
+    },
+    "throat": {
+     "missing": {
+      "mm": 0.0,
+      "limit_mm": 2.0,
+      "over": 0,
+      "points": 18,
+      "place": "throat",
+      "at_mm": [
+       -2,
+       94,
+       -106
+      ]
+     },
+     "added": {
+      "mm": 0.0,
+      "limit_mm": 2.0,
+      "over": 0,
+      "points": 57,
+      "place": "right jaw",
+      "at_mm": [
+       -56,
+       138,
+       -48
+      ]
+     }
+    }
+   },
+   "declared": [],
+   "faults": []
+  },
+  {
+   "asset": "SK_SJ2_12_Broker",
+   "sha256": "3f709e5ee44577bae7591debf723b56270b1415151f99ffbac3b9c7cc17e8ed1",
+   "first_pass_sha256": "93ddf40c6bec0ce12ec3a301eaafacc0a0678d7ae7ae0711a522ee6199dd5d85",
+   "largest": {
+    "kind": "added",
+    "area": "lids",
+    "mm": 3.63,
+    "limit_mm": 8.0,
+    "place": "right eye",
+    "at_mm": [
+     -33,
+     23,
+     27
+    ]
+   },
+   "points": 30061,
+   "covered_throat_points": 0,
+   "points_inside_the_eyes": 66,
+   "same_paint_percent": 100.0,
+   "holes": [],
+   "head_joint_mm": 0.0,
+   "areas": {
+    "hair": {
+     "missing": {
+      "mm": 0.72,
+      "limit_mm": 4.0,
+      "over": 0,
+      "points": 19730,
+      "place": "crown or headwear",
+      "at_mm": [
+       59,
+       157,
+       134
+      ]
+     },
+     "added": {
+      "mm": 0.87,
+      "limit_mm": 4.0,
+      "over": 0,
+      "points": 6836,
+      "place": "crown or headwear",
+      "at_mm": [
+       59,
+       156,
+       133
+      ]
+     }
+    },
+    "lids": {
+     "missing": {
+      "mm": 1.73,
+      "limit_mm": 6.0,
+      "over": 0,
+      "points": 642,
+      "place": "left eye",
+      "at_mm": [
+       19,
+       29,
+       28
+      ]
+     },
+     "added": {
+      "mm": 3.63,
+      "limit_mm": 8.0,
+      "over": 0,
+      "points": 1133,
+      "place": "right eye",
+      "at_mm": [
+       -33,
+       23,
+       27
+      ]
+     }
+    },
+    "lips": {
+     "missing": {
+      "mm": 1.28,
+      "limit_mm": 5.0,
+      "over": 0,
+      "points": 545,
+      "place": "mouth",
+      "at_mm": [
+       23,
+       32,
+       -34
+      ]
+     },
+     "added": {
+      "mm": 0.49,
+      "limit_mm": 5.0,
+      "over": 0,
+      "points": 717,
+      "place": "left cheek",
+      "at_mm": [
+       32,
+       35,
+       -28
+      ]
+     }
+    },
+    "skin": {
+     "missing": {
+      "mm": 0.23,
+      "limit_mm": 2.0,
+      "over": 0,
+      "points": 8980,
+      "place": "nose",
+      "at_mm": [
+       -4,
+       2,
+       -4
+      ]
+     },
+     "added": {
+      "mm": 0.38,
+      "limit_mm": 2.0,
+      "over": 0,
+      "points": 6221,
+      "place": "nose",
+      "at_mm": [
+       -8,
+       3,
+       -1
+      ]
+     },
+     "moved": {
+      "mm": 0.0,
+      "limit_mm": 0.5,
+      "over": 0,
+      "points": 18579,
+      "place": "chin",
+      "at_mm": [
+       0,
+       83,
+       -84
+      ]
+     }
+    },
+    "throat": {
+     "missing": {
+      "mm": 0.0,
+      "limit_mm": 2.0,
+      "over": 0,
+      "points": 98,
+      "place": "left jaw",
+      "at_mm": [
+       35,
+       91,
+       -60
+      ]
+     },
+     "added": {
+      "mm": 0.0,
+      "limit_mm": 2.0,
+      "over": 0,
+      "points": 56,
+      "place": "right cheek",
+      "at_mm": [
+       -50,
+       101,
+       -40
+      ]
+     }
+    }
+   },
+   "declared": [],
+   "faults": []
+  },
+  {
+   "asset": "SK_SJ2_13_TeaHost",
+   "sha256": "776430ce2c586f51a0401b0cbd8141b0c1839a66b7758c37f9042df3d2adedd8",
+   "first_pass_sha256": "9be5f0793c7afe337e6cf563fe370badd6b6d4dd42294367f23c87ce766b445d",
+   "largest": {
+    "kind": "added",
+    "area": "lids",
+    "mm": 3.41,
+    "limit_mm": 8.0,
+    "place": "right eye",
+    "at_mm": [
+     -49,
+     34,
+     32
+    ]
+   },
+   "points": 26891,
+   "covered_throat_points": 2,
+   "points_inside_the_eyes": 42,
+   "same_paint_percent": 100.0,
+   "holes": [],
+   "head_joint_mm": 0.0,
+   "areas": {
+    "hair": {
+     "missing": {
+      "mm": 0.69,
+      "limit_mm": 4.0,
+      "over": 0,
+      "points": 19807,
+      "place": "left ear",
+      "at_mm": [
+       70,
+       85,
+       22
+      ]
+     },
+     "added": {
+      "mm": 1.02,
+      "limit_mm": 4.0,
+      "over": 0,
+      "points": 8470,
+      "place": "left ear",
+      "at_mm": [
+       70,
+       86,
+       23
+      ]
+     }
+    },
+    "lids": {
+     "missing": {
+      "mm": 1.79,
+      "limit_mm": 6.0,
+      "over": 0,
+      "points": 662,
+      "place": "right eye",
+      "at_mm": [
+       -23,
+       28,
+       29
+      ]
+     },
+     "added": {
+      "mm": 3.41,
+      "limit_mm": 8.0,
+      "over": 0,
+      "points": 1263,
+      "place": "right eye",
+      "at_mm": [
+       -49,
+       34,
+       32
+      ]
+     }
+    },
+    "lips": {
+     "missing": {
+      "mm": 1.23,
+      "limit_mm": 5.0,
+      "over": 0,
+      "points": 551,
+      "place": "mouth",
+      "at_mm": [
+       -24,
+       35,
+       -25
+      ]
+     },
+     "added": {
+      "mm": 0.24,
+      "limit_mm": 5.0,
+      "over": 0,
+      "points": 785,
+      "place": "mouth",
+      "at_mm": [
+       4,
+       17,
+       -19
+      ]
+     }
+    },
+    "skin": {
+     "missing": {
+      "mm": 0.21,
+      "limit_mm": 2.0,
+      "over": 0,
+      "points": 5723,
+      "place": "forehead",
+      "at_mm": [
+       -25,
+       18,
+       56
+      ]
+     },
+     "added": {
+      "mm": 0.31,
+      "limit_mm": 2.0,
+      "over": 0,
+      "points": 4616,
+      "place": "forehead",
+      "at_mm": [
+       -23,
+       17,
+       56
+      ]
+     },
+     "moved": {
+      "mm": 0.0,
+      "limit_mm": 0.5,
+      "over": 0,
+      "points": 11866,
+      "place": "crown or headwear",
+      "at_mm": [
+       -112,
+       152,
+       148
+      ]
+     }
+    },
+    "throat": {
+     "missing": {
+      "mm": 0.0,
+      "limit_mm": 2.0,
+      "over": 0,
+      "points": 104,
+      "place": "left jaw",
+      "at_mm": [
+       39,
+       97,
+       -41
+      ]
+     },
+     "added": {
+      "mm": 0.0,
+      "limit_mm": 2.0,
+      "over": 0,
+      "points": 61,
+      "place": "left jaw",
+      "at_mm": [
+       39,
+       97,
+       -41
+      ]
+     }
+    }
+   },
+   "declared": [],
+   "faults": []
+  },
+  {
+   "asset": "SK_SJ2_14_LanternMaker",
+   "sha256": "77baca8b9cad3e9a1846634e3756edc46956f70b4dc424eebdab89a8e9074ba6",
+   "first_pass_sha256": "c17a9429a517fb09259a40290ca96f29465d26430145c53ea2095959dd221819",
+   "largest": {
+    "kind": "missing",
+    "area": "lips",
+    "mm": 2.15,
+    "limit_mm": 5.0,
+    "place": "mouth",
+    "at_mm": [
+     11,
+     26,
+     -33
+    ]
+   },
+   "points": 23235,
+   "covered_throat_points": 0,
+   "points_inside_the_eyes": 102,
+   "same_paint_percent": 100.0,
+   "holes": [],
+   "head_joint_mm": 0.0,
+   "areas": {
+    "hair": {
+     "missing": {
+      "mm": 1.19,
+      "limit_mm": 4.0,
+      "over": 0,
+      "points": 18274,
+      "place": "back of the head",
+      "at_mm": [
+       84,
+       165,
+       54
+      ]
+     },
+     "added": {
+      "mm": 1.14,
+      "limit_mm": 4.0,
+      "over": 0,
+      "points": 8063,
+      "place": "left ear",
+      "at_mm": [
+       70,
+       121,
+       7
+      ]
+     }
+    },
+    "lids": {
+     "missing": {
+      "mm": 1.66,
+      "limit_mm": 6.0,
+      "over": 0,
+      "points": 585,
+      "place": "right eye",
+      "at_mm": [
+       -34,
+       38,
+       49
+      ]
+     },
+     "added": {
+      "mm": 2.89,
+      "limit_mm": 8.0,
+      "over": 0,
+      "points": 1221,
+      "place": "right eye",
+      "at_mm": [
+       -53,
+       43,
+       40
+      ]
+     }
+    },
+    "lips": {
+     "missing": {
+      "mm": 2.15,
+      "limit_mm": 5.0,
+      "over": 0,
+      "points": 421,
+      "place": "mouth",
+      "at_mm": [
+       11,
+       26,
+       -33
+      ]
+     },
+     "added": {
+      "mm": 1.62,
+      "limit_mm": 5.0,
+      "over": 0,
+      "points": 713,
+      "place": "mouth",
+      "at_mm": [
+       -11,
+       21,
+       -30
+      ]
+     }
+    },
+    "skin": {
+     "missing": {
+      "mm": 0.29,
+      "limit_mm": 2.0,
+      "over": 0,
+      "points": 3795,
+      "place": "forehead",
+      "at_mm": [
+       -22,
+       20,
+       71
+      ]
+     },
+     "added": {
+      "mm": 0.42,
+      "limit_mm": 2.0,
+      "over": 0,
+      "points": 2733,
+      "place": "forehead",
+      "at_mm": [
+       -23,
+       20,
+       71
+      ]
+     },
+     "moved": {
+      "mm": 0.0,
+      "limit_mm": 0.5,
+      "over": 0,
+      "points": 8241,
+      "place": "back of the head",
+      "at_mm": [
+       -107,
+       167,
+       21
+      ]
+     }
+    },
+    "throat": {
+     "missing": {
+      "mm": 0.0,
+      "limit_mm": 2.0,
+      "over": 0,
+      "points": 58,
+      "place": "chin",
+      "at_mm": [
+       20,
+       92,
+       -77
+      ]
+     },
+     "added": {
+      "mm": 0.0,
+      "limit_mm": 2.0,
+      "over": 0,
+      "points": 31,
+      "place": "right cheek",
+      "at_mm": [
+       -63,
+       125,
+       -39
+      ]
+     }
+    }
+   },
+   "declared": [],
+   "faults": []
+  },
+  {
+   "asset": "SK_SJ2_15_Instructor",
+   "sha256": "ca9251a6f096c97bea4308befd5d11aff5d2e44df2569d9a73438add8cbcb8f5",
+   "first_pass_sha256": "a18fdc2021debc31a99d83a41987875c94fc5cf80138fb7b781e7fd40c5efd03",
+   "largest": {
+    "kind": "added",
+    "area": "lids",
+    "mm": 4.46,
+    "limit_mm": 8.0,
+    "place": "left eye",
+    "at_mm": [
+     33,
+     28,
+     40
+    ]
+   },
+   "points": 29099,
+   "covered_throat_points": 0,
+   "points_inside_the_eyes": 74,
+   "same_paint_percent": 100.0,
+   "holes": [],
+   "head_joint_mm": 0.0,
+   "areas": {
+    "hair": {
+     "missing": {
+      "mm": 0.2,
+      "limit_mm": 4.0,
+      "over": 0,
+      "points": 22304,
+      "place": "right temple",
+      "at_mm": [
+       -70,
+       81,
+       49
+      ]
+     },
+     "added": {
+      "mm": 0.32,
+      "limit_mm": 4.0,
+      "over": 0,
+      "points": 7600,
+      "place": "right temple",
+      "at_mm": [
+       -69,
+       82,
+       51
+      ]
+     }
+    },
+    "lids": {
+     "missing": {
+      "mm": 1.84,
+      "limit_mm": 6.0,
+      "over": 0,
+      "points": 701,
+      "place": "left eye",
+      "at_mm": [
+       40,
+       34,
+       39
+      ]
+     },
+     "added": {
+      "mm": 4.46,
+      "limit_mm": 8.0,
+      "over": 0,
+      "points": 1247,
+      "place": "left eye",
+      "at_mm": [
+       33,
+       28,
+       40
+      ]
+     }
+    },
+    "lips": {
+     "missing": {
+      "mm": 0.45,
+      "limit_mm": 5.0,
+      "over": 0,
+      "points": 408,
+      "place": "mouth",
+      "at_mm": [
+       22,
+       33,
+       -36
+      ]
+     },
+     "added": {
+      "mm": 0.31,
+      "limit_mm": 5.0,
+      "over": 0,
+      "points": 643,
+      "place": "mouth",
+      "at_mm": [
+       -3,
+       15,
+       -30
+      ]
+     }
+    },
+    "skin": {
+     "missing": {
+      "mm": 0.23,
+      "limit_mm": 2.0,
+      "over": 0,
+      "points": 5511,
+      "place": "nose",
+      "at_mm": [
+       -2,
+       0,
+       1
+      ]
+     },
+     "added": {
+      "mm": 0.34,
+      "limit_mm": 2.0,
+      "over": 0,
+      "points": 5086,
+      "place": "nose",
+      "at_mm": [
+       -5,
+       16,
+       -11
+      ]
+     },
+     "moved": {
+      "mm": 0.0,
+      "limit_mm": 0.5,
+      "over": 0,
+      "points": 11590,
+      "place": "nose",
+      "at_mm": [
+       -4,
+       1,
+       2
+      ]
+     }
+    },
+    "throat": {
+     "missing": {
+      "mm": 0.0,
+      "limit_mm": 2.0,
+      "over": 0,
+      "points": 101,
+      "place": "left jaw",
+      "at_mm": [
+       40,
+       101,
+       -60
+      ]
+     },
+     "added": {
+      "mm": 0.0,
+      "limit_mm": 2.0,
+      "over": 0,
+      "points": 51,
+      "place": "left jaw",
+      "at_mm": [
+       40,
+       101,
+       -60
+      ]
+     }
+    }
+   },
+   "declared": [],
+   "faults": []
+  },
+  {
+   "asset": "SK_SJ2_16_Escort",
+   "sha256": "a0b93de3e42f88e811d9e4469caac761c73dde4595744813fdb0dc23ed0a4783",
+   "first_pass_sha256": "c76dac3cfa557f421e5d1e26ffe488bb93cd3eb1535e53fe43a42e966f512a42",
+   "largest": {
+    "kind": "missing",
+    "area": "hair",
+    "mm": 3.57,
+    "limit_mm": 4.0,
+    "place": "crown or headwear",
+    "at_mm": [
+     9,
+     266,
+     214
+    ]
+   },
+   "points": 26401,
+   "covered_throat_points": 0,
+   "points_inside_the_eyes": 49,
+   "same_paint_percent": 100.0,
+   "holes": [],
+   "head_joint_mm": 0.0,
+   "areas": {
+    "hair": {
+     "missing": {
+      "mm": 3.57,
+      "limit_mm": 4.0,
+      "over": 0,
+      "points": 18155,
+      "place": "crown or headwear",
+      "at_mm": [
+       9,
+       266,
+       214
+      ]
+     },
+     "added": {
+      "mm": 0.35,
+      "limit_mm": 4.0,
+      "over": 0,
+      "points": 6274,
+      "place": "left eye",
+      "at_mm": [
+       62,
+       57,
+       63
+      ]
+     }
+    },
+    "lids": {
+     "missing": {
+      "mm": 2.92,
+      "limit_mm": 6.0,
+      "over": 0,
+      "points": 595,
+      "place": "right eye",
+      "at_mm": [
+       -43,
+       29,
+       52
+      ]
+     },
+     "added": {
+      "mm": 4.84,
+      "limit_mm": 8.0,
+      "over": 0,
+      "points": 1200,
+      "place": "left eye",
+      "at_mm": [
+       51,
+       38,
+       45
+      ]
+     }
+    },
+    "lips": {
+     "missing": {
+      "mm": 0.93,
+      "limit_mm": 5.0,
+      "over": 0,
+      "points": 421,
+      "place": "mouth",
+      "at_mm": [
+       23,
+       36,
+       -24
+      ]
+     },
+     "added": {
+      "mm": 0.31,
+      "limit_mm": 5.0,
+      "over": 0,
+      "points": 768,
+      "place": "mouth",
+      "at_mm": [
+       2,
+       23,
+       -31
+      ]
+     }
+    },
+    "mended": {
+     "missing": {
+      "mm": 0.37,
+      "limit_mm": 6.0,
+      "over": 0,
+      "points": 185,
+      "place": "right cheek",
+      "at_mm": [
+       -52,
+       56,
+       9
+      ]
+     },
+     "added": {
+      "mm": 0.42,
+      "limit_mm": 6.0,
+      "over": 0,
+      "points": 55,
+      "place": "right cheek",
+      "at_mm": [
+       -53,
+       55,
+       9
+      ]
+     }
+    },
+    "skin": {
+     "missing": {
+      "mm": 0.26,
+      "limit_mm": 2.0,
+      "over": 0,
+      "points": 6697,
+      "place": "nose",
+      "at_mm": [
+       -3,
+       2,
+       -6
+      ]
+     },
+     "added": {
+      "mm": 0.46,
+      "limit_mm": 2.0,
+      "over": 0,
+      "points": 4821,
+      "place": "nose",
+      "at_mm": [
+       -7,
+       20,
+       -8
+      ]
+     },
+     "moved": {
+      "mm": 0.0,
+      "limit_mm": 0.5,
+      "over": 0,
+      "points": 14154,
+      "place": "right jaw",
+      "at_mm": [
+       -53,
+       92,
+       -72
+      ]
+     }
+    },
+    "throat": {
+     "missing": {
+      "mm": 0.0,
+      "limit_mm": 2.0,
+      "over": 0,
+      "points": 299,
+      "place": "nape",
+      "at_mm": [
+       79,
+       172,
+       -35
+      ]
+     },
+     "added": {
+      "mm": 0.0,
+      "limit_mm": 2.0,
+      "over": 0,
+      "points": 135,
+      "place": "nape",
+      "at_mm": [
+       -73,
+       172,
+       -37
+      ]
+     }
+    }
+   },
+   "declared": [],
+   "faults": []
+  },
+  {
+   "asset": "SK_SJ2_17_Orchard",
+   "sha256": "9606fc5c0f2914428ec093ec174a37fd4f71854618de120a1eb04e9182af8c0d",
+   "first_pass_sha256": "66e66c8af7996d48dc28cdb058915a7f0a842a6783d560e68a321dea52e47620",
+   "largest": {
+    "kind": "added",
+    "area": "lids",
+    "mm": 5.15,
+    "limit_mm": 8.0,
+    "place": "left eye",
+    "at_mm": [
+     49,
+     33,
+     34
+    ]
+   },
+   "points": 70951,
+   "covered_throat_points": 0,
+   "points_inside_the_eyes": 29,
+   "same_paint_percent": 100.0,
+   "holes": [],
+   "head_joint_mm": 0.0,
+   "areas": {
+    "hair": {
+     "missing": {
+      "mm": 0.25,
+      "limit_mm": 4.0,
+      "over": 0,
+      "points": 9854,
+      "place": "right eye",
+      "at_mm": [
+       -68,
+       52,
+       33
+      ]
+     },
+     "added": {
+      "mm": 0.43,
+      "limit_mm": 4.0,
+      "over": 0,
+      "points": 3606,
+      "place": "right eye",
+      "at_mm": [
+       -69,
+       51,
+       32
+      ]
+     }
+    },
+    "lids": {
+     "missing": {
+      "mm": 2.56,
+      "limit_mm": 6.0,
+      "over": 0,
+      "points": 331,
+      "place": "left eye",
+      "at_mm": [
+       43,
+       33,
+       39
+      ]
+     },
+     "added": {
+      "mm": 5.15,
+      "limit_mm": 8.0,
+      "over": 0,
+      "points": 1074,
+      "place": "left eye",
+      "at_mm": [
+       49,
+       33,
+       34
+      ]
+     }
+    },
+    "lips": {
+     "missing": {
+      "mm": 2.1,
+      "limit_mm": 5.0,
+      "over": 0,
+      "points": 455,
+      "place": "mouth",
+      "at_mm": [
+       10,
+       21,
+       -31
+      ]
+     },
+     "added": {
+      "mm": 0.67,
+      "limit_mm": 5.0,
+      "over": 0,
+      "points": 611,
+      "place": "mouth",
+      "at_mm": [
+       -6,
+       17,
+       -33
+      ]
+     }
+    },
+    "skin": {
+     "missing": {
+      "mm": 0.26,
+      "limit_mm": 2.0,
+      "over": 0,
+      "points": 60088,
+      "place": "nose",
+      "at_mm": [
+       -1,
+       0,
+       1
+      ]
+     },
+     "added": {
+      "mm": 0.4,
+      "limit_mm": 2.0,
+      "over": 0,
+      "points": 22065,
+      "place": "chin",
+      "at_mm": [
+       14,
+       26,
+       -74
+      ]
+     },
+     "moved": {
+      "mm": 0.0,
+      "limit_mm": 0.5,
+      "over": 0,
+      "points": 120620,
+      "place": "right temple",
+      "at_mm": [
+       -229,
+       99,
+       37
+      ]
+     }
+    },
+    "throat": {
+     "missing": {
+      "mm": 0.0,
+      "limit_mm": 2.0,
+      "over": 0,
+      "points": 194,
+      "place": "nape",
+      "at_mm": [
+       -81,
+       300,
+       -28
+      ]
+     },
+     "added": {
+      "mm": 0.0,
+      "limit_mm": 2.0,
+      "over": 0,
+      "points": 142,
+      "place": "throat",
+      "at_mm": [
+       -14,
+       78,
+       -92
+      ]
+     }
+    }
+   },
+   "declared": [],
+   "faults": []
+  },
+  {
+   "asset": "SK_SJ2_18_Weaver",
+   "sha256": "bb1339aa0454403b5dd4af1630be49ada7d316cce78a93bc462bfd996f9f0b57",
+   "first_pass_sha256": "5d4bdbeab8f35c0920ad3322246c88da766b8e4fd8c8d3872799504894efee44",
+   "largest": {
+    "kind": "missing",
+    "area": "lids",
+    "mm": 2.43,
+    "limit_mm": 6.0,
+    "place": "left eye",
+    "at_mm": [
+     18,
+     30,
+     35
+    ]
+   },
+   "points": 33440,
+   "covered_throat_points": 3,
+   "points_inside_the_eyes": 49,
+   "same_paint_percent": 100.0,
+   "holes": [],
+   "head_joint_mm": 0.0,
+   "areas": {
+    "hair": {
+     "missing": {
+      "mm": 0.17,
+      "limit_mm": 4.0,
+      "over": 0,
+      "points": 27639,
+      "place": "forehead",
+      "at_mm": [
+       46,
+       35,
+       63
+      ]
+     },
+     "added": {
+      "mm": 0.34,
+      "limit_mm": 4.0,
+      "over": 0,
+      "points": 9905,
+      "place": "left ear",
+      "at_mm": [
+       63,
+       69,
+       24
+      ]
+     }
+    },
+    "lids": {
+     "missing": {
+      "mm": 2.43,
+      "limit_mm": 6.0,
+      "over": 0,
+      "points": 582,
+      "place": "left eye",
+      "at_mm": [
+       18,
+       30,
+       35
+      ]
+     },
+     "added": {
+      "mm": 3.19,
+      "limit_mm": 8.0,
+      "over": 0,
+      "points": 1180,
+      "place": "left eye",
+      "at_mm": [
+       44,
+       33,
+       37
+      ]
+     }
+    },
+    "lips": {
+     "missing": {
+      "mm": 0.76,
+      "limit_mm": 5.0,
+      "over": 0,
+      "points": 439,
+      "place": "mouth",
+      "at_mm": [
+       -23,
+       30,
+       -33
+      ]
+     },
+     "added": {
+      "mm": 0.24,
+      "limit_mm": 5.0,
+      "over": 0,
+      "points": 652,
+      "place": "mouth",
+      "at_mm": [
+       -3,
+       14,
+       -24
+      ]
+     }
+    },
+    "skin": {
+     "missing": {
+      "mm": 0.23,
+      "limit_mm": 2.0,
+      "over": 0,
+      "points": 4648,
+      "place": "nose",
+      "at_mm": [
+       7,
+       15,
+       -4
+      ]
+     },
+     "added": {
+      "mm": 0.32,
+      "limit_mm": 2.0,
+      "over": 0,
+      "points": 4683,
+      "place": "right jaw",
+      "at_mm": [
+       -36,
+       59,
+       -56
+      ]
+     },
+     "moved": {
+      "mm": 0.0,
+      "limit_mm": 0.5,
+      "over": 0,
+      "points": 9762,
+      "place": "right eye",
+      "at_mm": [
+       -62,
+       36,
+       22
+      ]
+     }
+    },
+    "throat": {
+     "missing": {
+      "mm": 0.0,
+      "limit_mm": 2.0,
+      "over": 0,
+      "points": 80,
+      "place": "right jaw",
+      "at_mm": [
+       -43,
+       98,
+       -45
+      ]
+     },
+     "added": {
+      "mm": 0.0,
+      "limit_mm": 2.0,
+      "over": 0,
+      "points": 49,
+      "place": "right cheek",
+      "at_mm": [
+       -52,
+       95,
+       -36
+      ]
+     }
+    }
+   },
+   "declared": [],
+   "faults": []
+  },
+  {
+   "asset": "SK_SJ2_19_Mender",
+   "sha256": "8f55a9418b712a87d3f4d15138b1ff71bdc5eb41c837a3ab090f3cacaef22e3b",
+   "first_pass_sha256": "8e36dd28d9c57f05aaa570796a7d5d911ad9e20c18d2a4ecd9cfa9d0f8775332",
+   "largest": {
+    "kind": "added",
+    "area": "lids",
+    "mm": 5.54,
+    "limit_mm": 8.0,
+    "place": "right eye",
+    "at_mm": [
+     -35,
+     36,
+     46
+    ]
+   },
+   "points": 25528,
+   "covered_throat_points": 0,
+   "points_inside_the_eyes": 84,
+   "same_paint_percent": 100.0,
+   "holes": [],
+   "head_joint_mm": 0.0,
+   "areas": {
+    "hair": {
+     "missing": {
+      "mm": 0.33,
+      "limit_mm": 4.0,
+      "over": 0,
+      "points": 8461,
+      "place": "right cheek",
+      "at_mm": [
+       -57,
+       55,
+       -44
+      ]
+     },
+     "added": {
+      "mm": 0.45,
+      "limit_mm": 4.0,
+      "over": 0,
+      "points": 4900,
+      "place": "mouth",
+      "at_mm": [
+       28,
+       42,
+       -46
+      ]
+     }
+    },
+    "lids": {
+     "missing": {
+      "mm": 3.41,
+      "limit_mm": 6.0,
+      "over": 0,
+      "points": 514,
+      "place": "right eye",
+      "at_mm": [
+       -33,
+       43,
+       47
+      ]
+     },
+     "added": {
+      "mm": 5.54,
+      "limit_mm": 8.0,
+      "over": 0,
+      "points": 1187,
+      "place": "right eye",
+      "at_mm": [
+       -35,
+       36,
+       46
+      ]
+     }
+    },
+    "lips": {
+     "missing": {
+      "mm": 1.62,
+      "limit_mm": 5.0,
+      "over": 0,
+      "points": 407,
+      "place": "mouth",
+      "at_mm": [
+       -24,
+       23,
+       -33
+      ]
+     },
+     "added": {
+      "mm": 1.93,
+      "limit_mm": 5.0,
+      "over": 0,
+      "points": 847,
+      "place": "mouth",
+      "at_mm": [
+       -24,
+       24,
+       -31
+      ]
+     }
+    },
+    "skin": {
+     "missing": {
+      "mm": 0.35,
+      "limit_mm": 2.0,
+      "over": 0,
+      "points": 15987,
+      "place": "forehead",
+      "at_mm": [
+       -21,
+       23,
+       76
+      ]
+     },
+     "added": {
+      "mm": 0.6,
+      "limit_mm": 2.0,
+      "over": 0,
+      "points": 7792,
+      "place": "forehead",
+      "at_mm": [
+       -52,
+       51,
+       81
+      ]
+     },
+     "moved": {
+      "mm": 0.0,
+      "limit_mm": 0.5,
+      "over": 0,
+      "points": 32659,
+      "place": "back of the head",
+      "at_mm": [
+       -109,
+       209,
+       108
+      ]
+     }
+    },
+    "throat": {
+     "missing": {
+      "mm": 0.0,
+      "limit_mm": 2.0,
+      "over": 0,
+      "points": 75,
+      "place": "right jaw",
+      "at_mm": [
+       -80,
+       134,
+       -20
+      ]
+     },
+     "added": {
+      "mm": 0.0,
+      "limit_mm": 2.0,
+      "over": 0,
+      "points": 48,
+      "place": "right jaw",
+      "at_mm": [
+       -81,
+       129,
+       -20
+      ]
+     }
+    }
+   },
+   "declared": [],
+   "faults": []
+  },
+  {
+   "asset": "SK_SJ2_20_WaterCarrier",
+   "sha256": "c00ed0fa68db6457ae2e46ddb6674ab195f75c027cacaedf6ed2d250b609fde8",
+   "first_pass_sha256": "6efc76a4851df4c51aeeb071bb32a23bda4b01ec1530cc96f434ff38136cf661",
+   "largest": {
+    "kind": "added",
+    "area": "lids",
+    "mm": 3.76,
+    "limit_mm": 8.0,
+    "place": "left eye",
+    "at_mm": [
+     55,
+     48,
+     36
+    ]
+   },
+   "points": 21191,
+   "covered_throat_points": 0,
+   "points_inside_the_eyes": 44,
+   "same_paint_percent": 100.0,
+   "holes": [],
+   "head_joint_mm": 0.0,
+   "areas": {
+    "hair": {
+     "missing": {
+      "mm": 0.25,
+      "limit_mm": 4.0,
+      "over": 0,
+      "points": 14512,
+      "place": "right temple",
+      "at_mm": [
+       -79,
+       84,
+       61
+      ]
+     },
+     "added": {
+      "mm": 0.44,
+      "limit_mm": 4.0,
+      "over": 0,
+      "points": 4920,
+      "place": "right temple",
+      "at_mm": [
+       -80,
+       68,
+       98
+      ]
+     }
+    },
+    "lids": {
+     "missing": {
+      "mm": 2.05,
+      "limit_mm": 6.0,
+      "over": 0,
+      "points": 465,
+      "place": "left eye",
+      "at_mm": [
+       49,
+       51,
+       30
+      ]
+     },
+     "added": {
+      "mm": 3.76,
+      "limit_mm": 8.0,
+      "over": 0,
+      "points": 1187,
+      "place": "left eye",
+      "at_mm": [
+       55,
+       48,
+       36
+      ]
+     }
+    },
+    "lips": {
+     "missing": {
+      "mm": 0.79,
+      "limit_mm": 5.0,
+      "over": 0,
+      "points": 289,
+      "place": "mouth",
+      "at_mm": [
+       26,
+       42,
+       -36
+      ]
+     },
+     "added": {
+      "mm": 0.37,
+      "limit_mm": 5.0,
+      "over": 0,
+      "points": 682,
+      "place": "mouth",
+      "at_mm": [
+       -8,
+       29,
+       -41
+      ]
+     }
+    },
+    "skin": {
+     "missing": {
+      "mm": 0.33,
+      "limit_mm": 2.0,
+      "over": 0,
+      "points": 5800,
+      "place": "nose",
+      "at_mm": [
+       -10,
+       26,
+       -10
+      ]
+     },
+     "added": {
+      "mm": 0.57,
+      "limit_mm": 2.0,
+      "over": 0,
+      "points": 4906,
+      "place": "forehead",
+      "at_mm": [
+       36,
+       35,
+       78
+      ]
+     },
+     "moved": {
+      "mm": 0.0,
+      "limit_mm": 0.5,
+      "over": 0,
+      "points": 12152,
+      "place": "back of the head",
+      "at_mm": [
+       -112,
+       157,
+       37
+      ]
+     }
+    },
+    "throat": {
+     "missing": {
+      "mm": 0.0,
+      "limit_mm": 2.0,
+      "over": 0,
+      "points": 81,
+      "place": "left jaw",
+      "at_mm": [
+       39,
+       106,
+       -68
+      ]
+     },
+     "added": {
+      "mm": 0.0,
+      "limit_mm": 2.0,
+      "over": 0,
+      "points": 51,
+      "place": "nape",
+      "at_mm": [
+       -69,
+       164,
+       -37
+      ]
+     }
+    }
+   },
+   "declared": [],
+   "faults": []
+  },
+  {
+   "asset": "SK_SJ2_21_Florist",
+   "sha256": "1d80076fc9eaaed9be470915ed50da019e03a95d2ac9916b8ae34a1cee2622cf",
+   "first_pass_sha256": "48b477a932802a75d132aa497dbbbaf7d88be7ab09ae541dd76ad1a4cda8cd04",
+   "largest": {
+    "kind": "moved",
+    "area": "skin",
+    "mm": 0.46,
+    "limit_mm": 0.5,
+    "place": "right ear",
+    "at_mm": [
+     -64,
+     59,
+     34
+    ]
+   },
+   "points": 38832,
+   "covered_throat_points": 0,
+   "points_inside_the_eyes": 80,
+   "same_paint_percent": 100.0,
+   "holes": [],
+   "head_joint_mm": 0.0,
+   "areas": {
+    "hair": {
+     "missing": {
+      "mm": 1.96,
+      "limit_mm": 4.0,
+      "over": 0,
+      "points": 17962,
+      "place": "right ear",
+      "at_mm": [
+       -66,
+       63,
+       38
+      ]
+     },
+     "added": {
+      "mm": 1.34,
+      "limit_mm": 4.0,
+      "over": 0,
+      "points": 7072,
+      "place": "back of the head",
+      "at_mm": [
+       -73,
+       214,
+       55
+      ]
+     }
+    },
+    "lids": {
+     "missing": {
+      "mm": 3.04,
+      "limit_mm": 6.0,
+      "over": 0,
+      "points": 724,
+      "place": "right eye",
+      "at_mm": [
+       -31,
+       28,
+       47
+      ]
+     },
+     "added": {
+      "mm": 4.23,
+      "limit_mm": 8.0,
+      "over": 0,
+      "points": 1208,
+      "place": "right eye",
+      "at_mm": [
+       -54,
+       38,
+       38
+      ]
+     }
+    },
+    "lips": {
+     "missing": {
+      "mm": 1.96,
+      "limit_mm": 5.0,
+      "over": 0,
+      "points": 464,
+      "place": "mouth",
+      "at_mm": [
+       18,
+       24,
+       -24
+      ]
+     },
+     "added": {
+      "mm": 0.22,
+      "limit_mm": 5.0,
+      "over": 0,
+      "points": 718,
+      "place": "mouth",
+      "at_mm": [
+       -5,
+       17,
+       -28
+      ]
+     }
+    },
+    "mended": {
+     "missing": {
+      "mm": 1.08,
+      "limit_mm": 6.0,
+      "over": 0,
+      "points": 225,
+      "place": "right jaw",
+      "at_mm": [
+       -56,
+       65,
+       -23
+      ]
+     },
+     "added": {
+      "mm": 1.49,
+      "limit_mm": 6.0,
+      "over": 0,
+      "points": 183,
+      "place": "right jaw",
+      "at_mm": [
+       -59,
+       73,
+       -23
+      ]
+     }
+    },
+    "skin": {
+     "missing": {
+      "mm": 0.68,
+      "limit_mm": 2.0,
+      "over": 0,
+      "points": 19222,
+      "place": "right ear",
+      "at_mm": [
+       -65,
+       60,
+       35
+      ]
+     },
+     "added": {
+      "mm": 0.82,
+      "limit_mm": 2.0,
+      "over": 0,
+      "points": 9272,
+      "place": "right ear",
+      "at_mm": [
+       -66,
+       60,
+       36
+      ]
+     },
+     "moved": {
+      "mm": 0.46,
+      "limit_mm": 0.5,
+      "over": 0,
+      "points": 39394,
+      "place": "right ear",
+      "at_mm": [
+       -64,
+       59,
+       34
+      ]
+     }
+    },
+    "throat": {
+     "missing": {
+      "mm": 0.0,
+      "limit_mm": 2.0,
+      "over": 0,
+      "points": 155,
+      "place": "right jaw",
+      "at_mm": [
+       -34,
+       95,
+       -50
+      ]
+     },
+     "added": {
+      "mm": 0.0,
+      "limit_mm": 2.0,
+      "over": 0,
+      "points": 90,
+      "place": "right jaw",
+      "at_mm": [
+       -39,
+       96,
+       -45
+      ]
+     }
+    }
+   },
+   "declared": [],
+   "faults": []
+  },
+  {
+   "asset": "SK_SJ2_22_Attendant",
+   "sha256": "464c02073c7b3d26853786c518b69b1266d2504f50e0636ff8f11f5edb134d96",
+   "first_pass_sha256": "53dd6e230b70952fe0c2151a9e5e2b2450444500bf58bc675d83c64df908ec86",
+   "largest": {
+    "kind": "missing",
+    "area": "lips",
+    "mm": 2.87,
+    "limit_mm": 5.0,
+    "place": "mouth",
+    "at_mm": [
+     3,
+     17,
+     -37
+    ]
+   },
+   "points": 19442,
+   "covered_throat_points": 0,
+   "points_inside_the_eyes": 31,
+   "same_paint_percent": 100.0,
+   "holes": [],
+   "head_joint_mm": 0.0,
+   "areas": {
+    "hair": {
+     "missing": {
+      "mm": 0.29,
+      "limit_mm": 4.0,
+      "over": 0,
+      "points": 9930,
+      "place": "nose",
+      "at_mm": [
+       -2,
+       1,
+       -4
+      ]
+     },
+     "added": {
+      "mm": 0.46,
+      "limit_mm": 4.0,
+      "over": 0,
+      "points": 4926,
+      "place": "chin",
+      "at_mm": [
+       -15,
+       74,
+       -79
+      ]
+     }
+    },
+    "lids": {
+     "missing": {
+      "mm": 1.66,
+      "limit_mm": 6.0,
+      "over": 0,
+      "points": 507,
+      "place": "right eye",
+      "at_mm": [
+       -40,
+       36,
+       26
+      ]
+     },
+     "added": {
+      "mm": 3.11,
+      "limit_mm": 8.0,
+      "over": 0,
+      "points": 1139,
+      "place": "right eye",
+      "at_mm": [
+       -46,
+       35,
+       30
+      ]
+     }
+    },
+    "lips": {
+     "missing": {
+      "mm": 2.87,
+      "limit_mm": 5.0,
+      "over": 0,
+      "points": 367,
+      "place": "mouth",
+      "at_mm": [
+       3,
+       17,
+       -37
+      ]
+     },
+     "added": {
+      "mm": 2.11,
+      "limit_mm": 5.0,
+      "over": 0,
+      "points": 710,
+      "place": "mouth",
+      "at_mm": [
+       -16,
+       20,
+       -35
+      ]
+     }
+    },
+    "skin": {
+     "missing": {
+      "mm": 0.29,
+      "limit_mm": 2.0,
+      "over": 0,
+      "points": 8549,
+      "place": "nose",
+      "at_mm": [
+       3,
+       1,
+       -1
+      ]
+     },
+     "added": {
+      "mm": 0.42,
+      "limit_mm": 2.0,
+      "over": 0,
+      "points": 4510,
+      "place": "nose",
+      "at_mm": [
+       3,
+       1,
+       -2
+      ]
+     },
+     "moved": {
+      "mm": 0.0,
+      "limit_mm": 0.5,
+      "over": 0,
+      "points": 17745,
+      "place": "nose",
+      "at_mm": [
+       -7,
+       3,
+       0
+      ]
+     }
+    },
+    "throat": {
+     "missing": {
+      "mm": 0.0,
+      "limit_mm": 2.0,
+      "over": 0,
+      "points": 58,
+      "place": "left jaw",
+      "at_mm": [
+       37,
+       100,
+       -62
+      ]
+     },
+     "added": {
+      "mm": 0.0,
+      "limit_mm": 2.0,
+      "over": 0,
+      "points": 33,
+      "place": "right cheek",
+      "at_mm": [
+       -52,
+       108,
+       -48
+      ]
+     }
+    }
+   },
+   "declared": [],
+   "faults": []
+  },
+  {
+   "asset": "SK_SJ2_23_SignalKeeper",
+   "sha256": "41843658f91a0aeb971cd9e46246855ffb20624add3b0406eeb1622d23a970d1",
+   "first_pass_sha256": "8fb2d5d7884e40f73a5f383f83db83ef53bedf4eec3d11a2f93b7237871fd9c3",
+   "largest": {
+    "kind": "added",
+    "area": "lids",
+    "mm": 3.79,
+    "limit_mm": 8.0,
+    "place": "right eye",
+    "at_mm": [
+     -39,
+     26,
+     29
+    ]
+   },
+   "points": 25800,
+   "covered_throat_points": 0,
+   "points_inside_the_eyes": 42,
+   "same_paint_percent": 100.0,
+   "holes": [],
+   "head_joint_mm": 0.0,
+   "areas": {
+    "hair": {
+     "missing": {
+      "mm": 0.26,
+      "limit_mm": 4.0,
+      "over": 0,
+      "points": 14434,
+      "place": "right temple",
+      "at_mm": [
+       -69,
+       60,
+       52
+      ]
+     },
+     "added": {
+      "mm": 0.4,
+      "limit_mm": 4.0,
+      "over": 0,
+      "points": 5300,
+      "place": "left temple",
+      "at_mm": [
+       72,
+       80,
+       34
+      ]
+     }
+    },
+    "lids": {
+     "missing": {
+      "mm": 2.61,
+      "limit_mm": 6.0,
+      "over": 0,
+      "points": 580,
+      "place": "left eye",
+      "at_mm": [
+       22,
+       37,
+       31
+      ]
+     },
+     "added": {
+      "mm": 3.79,
+      "limit_mm": 8.0,
+      "over": 0,
+      "points": 1361,
+      "place": "right eye",
+      "at_mm": [
+       -39,
+       26,
+       29
+      ]
+     }
+    },
+    "lips": {
+     "missing": {
+      "mm": 0.29,
+      "limit_mm": 5.0,
+      "over": 0,
+      "points": 300,
+      "place": "mouth",
+      "at_mm": [
+       11,
+       18,
+       -33
+      ]
+     },
+     "added": {
+      "mm": 0.33,
+      "limit_mm": 5.0,
+      "over": 0,
+      "points": 614,
+      "place": "mouth",
+      "at_mm": [
+       1,
+       15,
+       -40
+      ]
+     }
+    },
+    "skin": {
+     "missing": {
+      "mm": 0.29,
+      "limit_mm": 2.0,
+      "over": 0,
+      "points": 10394,
+      "place": "nose",
+      "at_mm": [
+       -3,
+       2,
+       -5
+      ]
+     },
+     "added": {
+      "mm": 0.51,
+      "limit_mm": 2.0,
+      "over": 0,
+      "points": 6468,
+      "place": "forehead",
+      "at_mm": [
+       47,
+       39,
+       81
+      ]
+     },
+     "moved": {
+      "mm": 0.0,
+      "limit_mm": 0.5,
+      "over": 0,
+      "points": 21466,
+      "place": "right temple",
+      "at_mm": [
+       -119,
+       138,
+       65
+      ]
+     }
+    },
+    "throat": {
+     "missing": {
+      "mm": 0.0,
+      "limit_mm": 2.0,
+      "over": 0,
+      "points": 50,
+      "place": "right jaw",
+      "at_mm": [
+       -48,
+       98,
+       -67
+      ]
+     },
+     "added": {
+      "mm": 0.0,
+      "limit_mm": 2.0,
+      "over": 0,
+      "points": 26,
+      "place": "right jaw",
+      "at_mm": [
+       -62,
+       115,
+       -42
+      ]
+     }
+    }
+   },
+   "declared": [],
+   "faults": []
+  },
+  {
+   "asset": "SK_SJ2_24_Watchman",
+   "sha256": "0cc06112089ba32db4a6875b6ed26ae79afe80c3e2cfa86b02944921fc569412",
+   "first_pass_sha256": "8e38537d57659dfe4cc48544008b5daf8b1aaa056420aef9e7d347265e597946",
+   "largest": {
+    "kind": "added",
+    "area": "lids",
+    "mm": 5.59,
+    "limit_mm": 8.0,
+    "place": "right eye",
+    "at_mm": [
+     -41,
+     39,
+     44
+    ]
+   },
+   "points": 21150,
+   "covered_throat_points": 0,
+   "points_inside_the_eyes": 186,
+   "same_paint_percent": 100.0,
+   "holes": [],
+   "head_joint_mm": 0.0,
+   "areas": {
+    "hair": {
+     "missing": {
+      "mm": 0.37,
+      "limit_mm": 4.0,
+      "over": 0,
+      "points": 5203,
+      "place": "nose",
+      "at_mm": [
+       5,
+       2,
+       -1
+      ]
+     },
+     "added": {
+      "mm": 0.63,
+      "limit_mm": 4.0,
+      "over": 0,
+      "points": 3367,
+      "place": "right jaw",
+      "at_mm": [
+       -57,
+       59,
+       -59
+      ]
+     }
+    },
+    "lids": {
+     "missing": {
+      "mm": 3.68,
+      "limit_mm": 6.0,
+      "over": 0,
+      "points": 444,
+      "place": "right eye",
+      "at_mm": [
+       -39,
+       45,
+       45
+      ]
+     },
+     "added": {
+      "mm": 5.59,
+      "limit_mm": 8.0,
+      "over": 0,
+      "points": 1110,
+      "place": "right eye",
+      "at_mm": [
+       -41,
+       39,
+       44
+      ]
+     }
+    },
+    "lips": {
+     "missing": {
+      "mm": 2.66,
+      "limit_mm": 5.0,
+      "over": 0,
+      "points": 391,
+      "place": "mouth",
+      "at_mm": [
+       -17,
+       20,
+       -27
+      ]
+     },
+     "added": {
+      "mm": 1.5,
+      "limit_mm": 5.0,
+      "over": 0,
+      "points": 766,
+      "place": "mouth",
+      "at_mm": [
+       19,
+       23,
+       -29
+      ]
+     }
+    },
+    "skin": {
+     "missing": {
+      "mm": 0.42,
+      "limit_mm": 2.0,
+      "over": 0,
+      "points": 14851,
+      "place": "left temple",
+      "at_mm": [
+       60,
+       47,
+       74
+      ]
+     },
+     "added": {
+      "mm": 0.6,
+      "limit_mm": 2.0,
+      "over": 0,
+      "points": 6488,
+      "place": "left temple",
+      "at_mm": [
+       60,
+       46,
+       73
+      ]
+     },
+     "moved": {
+      "mm": 0.0,
+      "limit_mm": 0.5,
+      "over": 0,
+      "points": 30236,
+      "place": "back of the head",
+      "at_mm": [
+       -65,
+       296,
+       107
+      ]
+     }
+    },
+    "throat": {
+     "missing": {
+      "mm": 0.0,
+      "limit_mm": 2.0,
+      "over": 0,
+      "points": 75,
+      "place": "right jaw",
+      "at_mm": [
+       -52,
+       114,
+       -62
+      ]
+     },
+     "added": {
+      "mm": 0.0,
+      "limit_mm": 2.0,
+      "over": 0,
+      "points": 40,
+      "place": "right jaw",
+      "at_mm": [
+       -52,
+       114,
+       -62
+      ]
+     }
+    }
+   },
+   "declared": [],
+   "faults": []
+  }
+ ]
+}

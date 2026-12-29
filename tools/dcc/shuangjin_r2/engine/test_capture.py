@@ -15,6 +15,17 @@ import guest
 
 
 class CaptureInputs(unittest.TestCase):
+    def test_walk_review_uses_six_distinct_phases_of_each_imported_clip(self):
+        marks = {20: {'frames': {'Walk': 35}}, 21: {}, 25: {'frames': {'Walk': 35}}}
+        shots = capture.shots(list(marks), 'r2', ['steps'], ['shade'], marks)
+        frames = [s for s in shots if s.get('clip') == 'Walk']
+        self.assertEqual(len(frames), 18)
+        self.assertEqual(len(set(s['file'] for s in shots)), len(shots))
+        for angle in (0, 90, 180):
+            self.assertEqual([s['at'] for s in frames if s['spin'] == angle], [34 * k / 180. for k in range(6)])
+        self.assertTrue(all(s['who'] == [[20, 'r2']] for s in frames))
+        self.assertFalse(any(s['who'] == [[25, 'r2']] for s in shots))
+
     def ticket(self, *args):
         """Use a fresh lab cache and inspect the job the editor would receive."""
         argv = ['capture.py', '--prepare', '--source', 'r2', '--ids', '20', *args]

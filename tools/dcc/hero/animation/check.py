@@ -10,11 +10,11 @@ import numpy as np
 from scipy.spatial import cKDTree
 
 from engine import LONG_KICKS
-from rig import Rig, log, unit
+from rig import Rig, log, twist, unit
 
 LIMITS = {"drift_cm": 1.5, "sole_low_cm": -.8, "swing_low_cm": -1.5, "closure_cm": .05, "closure_deg": .1, "velocity_cm_s": 25., "knee_min_deg": 3.,
           "elbow_min_deg": 5., "elbow_arc_min_deg": 8., "knee_max_deg": 150., "elbow_max_deg": 140., "hand_clear_cm": .4, "speed_share": .03,
-          "cadence_share": .05, "knee_snap_deg": 22., "swing_ankle_stretch": 2.}
+          "cadence_share": .05, "knee_snap_deg": 22., "swing_ankle_stretch": 2., "forearm_roll_5_deg": 10.}
 
 # How a loop has to look, as (least, most). Angles in degrees, lengths in centimetres, phases as shares of the stride from
 # the strike of the same foot. Both feet have to pass. The walk is judged most closely: a crouched, lunging or lopsided one
@@ -230,6 +230,14 @@ class Checker:
             low = min(low, float(every[frames].min()) - ground)
         return drift, low if low < 9 else None, float(every.min())
 
+    def forearm_roll(self, turn, side: str) -> float:
+        """Largest total twist in five consecutive 60 Hz intervals. Reversing cannot hide a snap."""
+        elbow = "lowerarm_" + side
+        axis = unit(self.rig.offset(elbow, "hand_" + side))
+        arm = turn[:, self.rig.index[elbow]]
+        roll = twist(arm[:-1].transpose(0, 2, 1) @ arm[1:], axis)
+        return float(np.convolve(np.abs(roll), np.ones(5), mode="valid").max())
+
     def measure(self, name, turn, at, root, planted, fps=60, loop=False, speed=0., stride=0., steps_per_sec=0., floor=None,
                 hand_step=3, rising=False) -> dict:
         """`planted` maps each side to frame windows as shares of the clip. `floor` gives the floor under a contact."""
@@ -269,6 +277,8 @@ class Checker:
             row["shape"] = self.shape(turn, at, planted, stride)
         if name[:-1] in MOVES:
             row["move"] = self.move(turn, at, name[-1].lower(), planted)
+        if name in ("JumpRunL", "JumpRunR"):
+            row["forearm_roll_5_deg"] = [self.forearm_roll(turn, side) for side in "lr"]
         row["faults"] = faults(row, speed, steps_per_sec)
         return {k: ([round(q, 3) for q in v] if isinstance(v, list) and v and isinstance(v[0], float) else round(v, 3) if isinstance(v, float) else v)
                 for k, v in row.items()}
@@ -313,6 +323,8 @@ def faults(row: dict, speed: float, cadence: float) -> list[str]:
     out = loop_faults(row, speed, cadence) if row["loop"] else []
     for s in "lr":
         out += side_faults(row, s)
+    if row["clip"] in ("JumpRunL", "JumpRunR") and max(row["forearm_roll_5_deg"]) >= LIMITS["forearm_roll_5_deg"]:
+        out.append("forearm_roll_5_deg")
     if "shape" in row:
         out += outside(row["shape"], {**SHAPE[""], **SHAPE.get(row["clip"], {})})
     if "move" in row:

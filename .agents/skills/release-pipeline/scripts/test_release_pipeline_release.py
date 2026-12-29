@@ -29,6 +29,7 @@ if str(REPO_ROOT / "tests") not in sys.path:
     sys.path.insert(0, str(REPO_ROOT / "tests"))
 
 import release_pipeline_release as mod
+from flow_fixture import write_release_config
 from pipeline_git_fixture import use_native_git_on_windows
 
 
@@ -129,32 +130,7 @@ class TestPrAuditRelease(unittest.TestCase):
         self._tmp.cleanup()
 
     def _write_config(self, **release_overrides: object) -> None:
-        release_cfg = {
-            "enabled": True,
-            "buildAndReleaseOnGameChanges": True,
-            "buildPathPrefixes": ["Source/", "Content/", "Config/", "Build/"],
-            "buildExactPaths": ["VERSION", "TheWindsOfMurim.uproject"],
-            "platform": "Win64",
-            "clientConfig": "Shipping",
-            "artifactPrefix": "TheWindsOfMurim",
-            "tagPrefix": "v",
-            "draft": False,
-            "prerelease": False,
-            "autoBumpPatch": True,
-            "useWinMirror": False,
-            "buildLockFile": str(self.root / "build.lock"),
-        }
-        release_cfg.update(release_overrides)
-        self.cfg_path.write_text(
-            json.dumps(
-                {
-                    "project": {"repository": "zunsxl/the-winds-of-murim", "defaultBase": "main"},
-                    "releasePipeline": {"release": release_cfg},
-                }
-            ),
-            encoding="utf-8",
-            newline="\n",
-        )
+        write_release_config(self.cfg_path, self.root / "build.lock", **release_overrides)
 
     def _run_plan(self, base: str = "main", head: str = "HEAD") -> dict:
         return run_cli(
@@ -858,7 +834,7 @@ class TestPrAuditRelease(unittest.TestCase):
             return subprocess.CompletedProcess(cmd, 0, stdout="OK", stderr="")
 
         with mock.patch.object(mod, "run_cmd", side_effect=capture_run):
-            # 1. Clean Shipping cook (no prior ue.projectstore): MP cook + Shipping UBT flags
+            # 1. Clean Shipping cook (no prior ue.projectstore): explicit MP cook + Shipping UBT + fast Cook/Pak flags
             mod.run_ue_build_cook_run(fake_uat, project, stage_dir, "Win64", "Shipping", None, cook_process_count=3)
             cmd_clean = captured[-1]
             for expected_flag in (
@@ -868,20 +844,29 @@ class TestPrAuditRelease(unittest.TestCase):
                 "-ini:Engine:[DevOptions.Shaders]:NumUnusedShaderCompilingThreads=0",
                 "-ini:Engine:[DevOptions.Shaders]:PercentageUnusedShaderCompilingThreads=0",
                 "-build",
-                "-ubtargs=-AllCores -EnableUHTInputCache -NoDebugInfo -NoLinkerDebugInfo",
                 "-cook",
-                "-AdditionalCookerOptions=-CookProcessCount=3",
                 "-nodebuginfo",
             ):
                 self.assertIn(expected_flag, cmd_clean)
+            ubt_opt_clean = next(a for a in cmd_clean if a.startswith("-ubtargs="))
+            for tok in ("-AllCores", "-EnableUHTInputCache", "-NoDebugInfo", "-NoLinkerDebugInfo"):
+                self.assertIn(tok, ubt_opt_clean)
+            clean_cook_opt = next(a for a in cmd_clean if a.startswith("-AdditionalCookerOptions="))
+            self.assertIn("-CookProcessCount=3", clean_cook_opt)
+            for fast_flag in mod.COOK_FAST_FLAGS:
+                self.assertIn(fast_flag, clean_cook_opt)
             self.assertNotIn("-iterate", cmd_clean)
 
             # 2. Development build omits Shipping debug-strip flags
             mod.run_ue_build_cook_run(fake_uat, project, stage_dir, "Win64", "Development", None, cook_process_count=1)
             cmd_dev = captured[-1]
-            self.assertIn("-ubtargs=-AllCores -EnableUHTInputCache", cmd_dev)
+            ubt_opt_dev = next(a for a in cmd_dev if a.startswith("-ubtargs="))
+            self.assertIn("-AllCores", ubt_opt_dev)
+            self.assertIn("-EnableUHTInputCache", ubt_opt_dev)
+            self.assertNotIn("-NoDebugInfo", ubt_opt_dev)
             self.assertNotIn("-nodebuginfo", cmd_dev)
-            self.assertFalse(any(a.startswith("-AdditionalCookerOptions=-CookProcessCount=") for a in cmd_dev))
+            dev_cook_opt = next(a for a in cmd_dev if a.startswith("-AdditionalCookerOptions="))
+            self.assertNotIn("-CookProcessCount=", dev_cook_opt)
 
             # 3. Prior Zen oplog -> -iterate (no MP worker spawn) + reference container
             oplog = self.repo / mod.COOK_STORE_REL
@@ -901,7 +886,8 @@ class TestPrAuditRelease(unittest.TestCase):
             self.assertIn("-nocompileeditor", cmd_iter)
             self.assertIn("-iterate", cmd_iter)
             self.assertIn(f"-ReferenceContainerGlobalFileName={ref_pak}", cmd_iter)
-            self.assertFalse(any(a.startswith("-AdditionalCookerOptions=-CookProcessCount=") for a in cmd_iter))
+            iter_cook_opt = next(a for a in cmd_iter if a.startswith("-AdditionalCookerOptions="))
+            self.assertNotIn("-CookProcessCount=", iter_cook_opt)
 
             # 4. clean_cook overrides prior oplog and reference container
             mod.run_ue_build_cook_run(
@@ -917,7 +903,8 @@ class TestPrAuditRelease(unittest.TestCase):
             )
             cmd_force_clean = captured[-1]
             self.assertNotIn("-iterate", cmd_force_clean)
-            self.assertIn("-AdditionalCookerOptions=-CookProcessCount=4", cmd_force_clean)
+            force_cook_opt = next(a for a in cmd_force_clean if a.startswith("-AdditionalCookerOptions="))
+            self.assertIn("-CookProcessCount=4", force_cook_opt)
             self.assertNotIn(f"-ReferenceContainerGlobalFileName={ref_pak}", cmd_force_clean)
 
             # 5. skip_build + no_compile_editor + skip_cook
@@ -1481,10 +1468,16 @@ class TestPrAuditRelease(unittest.TestCase):
         cmd = captured[-1]
         self.assertIn("-ini:Engine:[Uba.CacheProvider]:Url=127.0.0.1:1347", cmd)
         self.assertIn("-ini:Engine:[Uba.CacheProvider]:Write=True", cmd)
-        self.assertIn(
-            "-ubtargs=-AllCores -EnableUHTInputCache -NoDebugInfo -NoLinkerDebugInfo -UBACache=127.0.0.1:1347 -UBAWriteCache",
-            cmd,
-        )
+        ubt_opt_uba = next(a for a in cmd if a.startswith("-ubtargs="))
+        for tok in (
+            "-AllCores",
+            "-EnableUHTInputCache",
+            "-NoDebugInfo",
+            "-NoLinkerDebugInfo",
+            "-UBACache=127.0.0.1:1347",
+            "-UBAWriteCache",
+        ):
+            self.assertIn(tok, ubt_opt_uba)
         # Warm Zen DDC skips -CookProcessCount while supplying -AssetRegistryCacheRootFolder
         opts = next(a for a in cmd if a.startswith("-AdditionalCookerOptions="))
         self.assertIn("-AssetRegistryCacheRootFolder=", opts)
@@ -1531,10 +1524,734 @@ class TestPrAuditRelease(unittest.TestCase):
         self.assertGreaterEqual(duration, 0.0)
         captured_args = out_args.read_text(encoding="utf-8").strip()
         self.assertIn("BuildCookRun", captured_args)
-        self.assertIn("-ubtargs=-AllCores -EnableUHTInputCache -NoDebugInfo -NoLinkerDebugInfo", captured_args)
+        self.assertIn("-ubtargs=-AllCores -EnableUHTInputCache", captured_args)
+        self.assertIn("-NoDebugInfo -NoLinkerDebugInfo", captured_args)
         self.assertIn(f"-stagingdirectory={stage_dir}", captured_args)
         captured_ddc = out_ddc.read_text(encoding="utf-8").strip()
         self.assertEqual(captured_ddc, str(ddc_dir).replace("/", "\\"))
+
+    def test_warm_mirror_sync_preserves_mtimes_bumps_changed_handles_dirty_and_deletes(self) -> None:
+        (self.repo / "TheWindsOfMurim.uproject").write_text('{"FileVersion": 3}\n', encoding="utf-8", newline="\n")
+        (self.repo / "Content" / "Maps").mkdir(parents=True, exist_ok=True)
+        (self.repo / "Content" / "Maps" / "MapA.umap").write_bytes(b"MAP-BYTES-A")
+        (self.repo / "Source" / "MurimGame" / "Private" / "Tests").mkdir(parents=True, exist_ok=True)
+        (self.repo / "Source" / "MurimGame" / "Private" / "Tests" / "T1.cpp").write_text("// t1\n", encoding="utf-8", newline="\n")
+        subprocess.run(["git", "-C", str(self.repo), "add", "."], check=True)
+        subprocess.run(["git", "-C", str(self.repo), "commit", "-q", "-m", "mirror seed"], check=True, capture_output=True)
+
+        mirror_dir = self.root / "warm_mirror"
+        (mirror_dir / "Binaries" / "Win64").mkdir(parents=True, exist_ok=True)
+        (mirror_dir / "Binaries" / "Win64" / "Keep.exe").write_bytes(b"KEEP")
+        # Seed warm mirror by copying .uproject + content first, then run warm sync
+        (mirror_dir / "TheWindsOfMurim.uproject").write_text('{"FileVersion": 3}\n', encoding="utf-8", newline="\n")
+        stats1: dict[str, int] = {}
+        mod.sync_windows_mirror(self.repo, mirror_dir, None, stats_out=stats1)
+        self.assertEqual(stats1["mode"], 1)
+        self.assertTrue((mirror_dir / mod.MIRROR_SYNC_MANIFEST_REL).is_file())
+        self.assertTrue((mirror_dir / "Binaries" / "Win64" / "Keep.exe").is_file())
+        self.assertTrue((mirror_dir / "Source" / "MurimGame" / "Private" / "Tests" / "T1.cpp").is_file())
+
+        # Record mirror mtimes, then create a second worktree (fresh checkout mtimes!) with 1 dirty file edit
+        uproj_mt = (mirror_dir / "TheWindsOfMurim.uproject").stat().st_mtime_ns
+        map_mt = (mirror_dir / "Content" / "Maps" / "MapA.umap").stat().st_mtime_ns
+        src_mt = (mirror_dir / "Source" / "Game.cpp").stat().st_mtime_ns
+
+        wt2 = self.root / "wt2"
+        subprocess.run(["git", "-C", str(self.repo), "worktree", "add", "-q", "-b", "wt2-br", str(wt2)], check=True)
+        try:
+            # Touch ALL files in wt2 with newer mtimes, but change bytes of ONLY Source/Game.cpp (with OLDER mtime!)
+            future_ns = time.time_ns() + 60_000_000_000
+            for p in wt2.rglob("*"):
+                if p.is_file() and ".git" not in p.parts:
+                    os.utime(p, ns=(future_ns, future_ns))
+            game_cpp = wt2 / "Source" / "Game.cpp"
+            game_cpp.write_text("// changed in wt2\n", encoding="utf-8", newline="\n")
+            past_ns = src_mt - 10_000_000_000
+            os.utime(game_cpp, ns=(past_ns, past_ns))
+
+            stats2: dict[str, int] = {}
+            mod.sync_windows_mirror(wt2, mirror_dir, None, stats_out=stats2)
+            self.assertEqual(stats2["copiedFiles"], 1)
+            self.assertEqual((mirror_dir / "TheWindsOfMurim.uproject").stat().st_mtime_ns, uproj_mt)
+            self.assertEqual((mirror_dir / "Content" / "Maps" / "MapA.umap").stat().st_mtime_ns, map_mt)
+            # Changed file MUST have mtime strictly newer than prior mirror mtime despite older source mtime!
+            self.assertGreater((mirror_dir / "Source" / "Game.cpp").stat().st_mtime_ns, src_mt)
+            self.assertEqual((mirror_dir / "Source" / "Game.cpp").read_text(encoding="utf-8"), "// changed in wt2\n")
+
+            # Re-syncing identical dirty wt2 copies 0 files and preserves dirty file mtime
+            dirty_mt = (mirror_dir / "Source" / "Game.cpp").stat().st_mtime_ns
+            stats3: dict[str, int] = {}
+            mod.sync_windows_mirror(wt2, mirror_dir, None, stats_out=stats3)
+            self.assertEqual(stats3["copiedFiles"], 0)
+            self.assertEqual((mirror_dir / "Source" / "Game.cpp").stat().st_mtime_ns, dirty_mt)
+
+            # Deleting a file removes it from mirror while keeping protected Binaries/ intact
+            (wt2 / "Content" / "Maps" / "MapA.umap").unlink()
+            stats4: dict[str, int] = {}
+            mod.sync_windows_mirror(wt2, mirror_dir, None, stats_out=stats4)
+            self.assertEqual(stats4["deletedFiles"], 1)
+            self.assertFalse((mirror_dir / "Content" / "Maps" / "MapA.umap").exists())
+            self.assertTrue((mirror_dir / "Binaries" / "Win64" / "Keep.exe").is_file())
+        finally:
+            subprocess.run(["git", "-C", str(self.repo), "worktree", "remove", "--force", str(wt2)], check=False)
+
+    def test_uba_split_brain_zen_prestart_and_cook_skip_classifier(self) -> None:
+        # 1. UBA split-brain: mismatched UbaCacheService on 1347 picks deterministic alt port in 1348..1399
+        ddc_a = self.root / "ddc_a"
+        ddc_b = self.root / "ddc_b"
+        other_cmd = f'"UbaCacheService.exe" -dir="{ddc_a / "UbaCache"}" -port=127.0.0.1:1347 -capacity=20'
+        desired_key = mod._normalize_win_path_key(str((ddc_b / "UbaCache").resolve()))
+        with (
+            mock.patch.object(mod, "_list_windows_processes", return_value=[(100, "UbaCacheService.exe", other_cmd)]),
+            mock.patch.object(mod, "_is_tcp_listening", side_effect=lambda _h, p, **_kw: p == 1347),
+        ):
+            port, running = mod._choose_uba_cache_port(desired_key, 1347, "127.0.0.1")
+        self.assertFalse(running)
+        self.assertGreaterEqual(port, mod.UBA_CACHE_ALT_PORT_START)
+        self.assertLess(port, mod.UBA_CACHE_ALT_PORT_START + mod.UBA_CACHE_ALT_PORT_COUNT)
+
+        # Matching running instance on alt port is reused immediately
+        match_cmd = f'"UbaCacheService.exe" -dir="{ddc_b / "UbaCache"}" -port=127.0.0.1:{port}'
+        with (
+            mock.patch.object(mod, "_list_windows_processes", return_value=[(101, "UbaCacheService.exe", match_cmd)]),
+            mock.patch.object(mod, "_is_tcp_listening", return_value=True),
+        ):
+            port2, running2 = mod._choose_uba_cache_port(desired_key, 1347, "127.0.0.1")
+        self.assertTrue(running2)
+        self.assertEqual(port2, port)
+
+        # 2. ZenServer pre-start reuses matching DataRoot (stripping \\?\ prefix) and passes UAT flags
+        ue_root = self.root / "UE_5.8"
+        fake_uat = ue_root / "Engine" / "Build" / "BatchFiles" / "RunUAT.bat"
+        fake_uat.parent.mkdir(parents=True, exist_ok=True)
+        fake_uat.write_text("@echo off\n", encoding="utf-8")
+        zen_bin = ue_root / "Engine" / "Binaries" / "Win64"
+        zen_bin.mkdir(parents=True, exist_ok=True)
+        (zen_bin / "zen.exe").write_bytes(b"MZ")
+        (zen_bin / "zenserver.exe").write_bytes(b"MZ")
+        zen_data = (ddc_b / "Zen").resolve()
+        with (
+            mock.patch.object(mod.os, "name", "nt"),
+            mock.patch.object(
+                mod,
+                "_zen_health_info",
+                return_value={"DataRoot": f"\\\\?\\{zen_data}", "Pid": 555, "Port": 8558},
+            ),
+            mock.patch.object(mod, "_zen_is_ready", return_value=True),
+        ):
+            ep = mod.ensure_zen_server_running(fake_uat, ddc_b)
+        self.assertEqual(ep, "127.0.0.1:8558")
+
+        # UAT args include -SkipCookingEditorContent, P3-C1..C5 Cook/Pak flags, Zen AutoLaunch=false, CookProcessCount=1 default
+        (ddc_b / "Zen" / "cache" / "ns_ue.ddc" / "x").mkdir(parents=True, exist_ok=True)
+        uat_args = mod._build_uat_args(
+            self.repo / "TheWindsOfMurim.uproject",
+            self.root / "st_zen",
+            "Win64",
+            "Shipping",
+            ddc_dir=ddc_b,
+            zen_endpoint="127.0.0.1:8561",
+            skip_build=True,
+            no_compile_editor=True,
+            skip_cook=False,
+            iterate_cook=False,
+            clean_cook=True,
+            cook_process_count=None,
+            reference_container=None,
+            renderer_config_changed=True,
+        )
+        self.assertIn("-SkipCookingEditorContent", uat_args)
+        pak_opt = next(a for a in uat_args if a.startswith("-AdditionalPakOptions="))
+        self.assertIn("-ddc=(ZenLocal)", pak_opt)
+        self.assertIn("-notraceserver", pak_opt)
+        self.assertIn("-traceautostart=0", pak_opt)
+        self.assertIn("-notracethreading", pak_opt)
+        self.assertIn("-NoZenAutoLaunch=127.0.0.1:8561", pak_opt)
+        self.assertIn("-ini:Engine:[Zen]:AutoLaunch=false", pak_opt)
+        self.assertIn("-NoZenAutoLaunch=127.0.0.1:8561", uat_args)
+        self.assertIn("-ini:Engine:[Zen]:AutoLaunch=false", uat_args)
+        self.assertIn("-ini:Engine:[Zen.ConnectExisting]:HostName=127.0.0.1", uat_args)
+        self.assertIn("-ini:Engine:[Zen.ConnectExisting]:Port=8561", uat_args)
+        cook_opt = next(a for a in uat_args if a.startswith("-AdditionalCookerOptions="))
+        self.assertNotIn("-CookProcessCount=", cook_opt)
+        for fast_flag in mod.COOK_FAST_FLAGS:
+            self.assertIn(fast_flag, cook_opt)
+
+        # Direct UBT command uses -AllCores by default and -MaxParallelActions=<N> when capped
+        ubt_full = mod.build_direct_ubt_cmd(
+            ue_root / "dotnet.exe",
+            ue_root / "UnrealBuildTool.dll",
+            self.repo / "TheWindsOfMurim.uproject",
+            "TheWindsOfMurim",
+            "Win64",
+            "Shipping",
+        )
+        self.assertIn("-AllCores", ubt_full)
+        self.assertIn("-WaitMutex", ubt_full)
+        self.assertFalse(any(a.startswith("-MaxParallelActions=") for a in ubt_full))
+        ubt_capped = mod.build_direct_ubt_cmd(
+            ue_root / "dotnet.exe",
+            ue_root / "UnrealBuildTool.dll",
+            self.repo / "TheWindsOfMurim.uproject",
+            "TheWindsOfMurim",
+            "Win64",
+            "Shipping",
+            max_parallel_actions=12,
+        )
+        self.assertIn("-MaxParallelActions=12", ubt_capped)
+        self.assertIn("-WaitMutex", ubt_capped)
+        self.assertNotIn("-AllCores", ubt_capped)
+
+        # Direct Cook command includes P3-C1..C5 flags & Zen AutoLaunch=false, never auto-enables MPCook
+        direct_cook = mod.build_direct_cook_cmd(
+            zen_bin / "UnrealEditor-Cmd.exe",
+            self.repo / "TheWindsOfMurim.uproject",
+            "Win64",
+            ddc_dir=ddc_b,
+            zen_endpoint="127.0.0.1:8558",
+            clean_cook=True,
+            renderer_config_changed=True,
+        )
+        for fast_flag in mod.COOK_FAST_FLAGS:
+            self.assertIn(fast_flag, direct_cook)
+        self.assertIn("-ini:Engine:[Zen]:AutoLaunch=false", direct_cook)
+        self.assertFalse(any(a.startswith("-CookProcessCount=") for a in direct_cook))
+
+        # 3. Fail-closed C++ cook-skip classifier checks (including MurimGameTests module & strict negative cases)
+        pure_ui = self.repo / "Source" / "MurimGame" / "Private" / "UI" / "Pure.cpp"
+        pure_ui.parent.mkdir(parents=True, exist_ok=True)
+        pure_ui.write_text("int Calc() { return 42; }\n", encoding="utf-8", newline="\n")
+        self.assertTrue(mod.is_cook_safe_source_file(self.repo, "Source/MurimGame/Private/UI/Pure.cpp"))
+        self.assertTrue(mod.is_cook_safe_source_file(self.repo, "Source/MurimCore/Private/Rule.cpp"))
+        self.assertFalse(mod.is_cook_safe_source_file(self.repo, "Source/MurimCore/Public/Rule.h"))
+        self.assertFalse(mod.is_cook_safe_source_file(self.repo, "Source/MurimEditor/Private/Import.cpp"))
+        self.assertTrue(mod.is_cook_safe_source_file(self.repo, "Source/MurimGame/Private/Tests/A.cpp"))
+        self.assertTrue(mod.is_cook_safe_source_file(self.repo, "Source/MurimGameTests/MurimGameTests.Build.cs"))
+        self.assertTrue(mod.is_cook_safe_source_file(self.repo, "Source/MurimGameTests/Private/Tests/B.cpp"))
+        self.assertFalse(mod._source_file_included_for_scope("Source/MurimGameTests/Private/Tests/B.cpp", "shipping"))
+        self.assertFalse(mod._source_file_included_for_scope("Source/MurimGameTests/Private/Tests/B.cpp", "editor_cook"))
+        # Production filenames ending in Test/Tests/Spec are NEVER misclassified as tests
+        for prod_name in (
+            "Source/MurimGame/Private/Combat/MurimHitTest.cpp",
+            "Source/MurimGame/Private/World/MurimCitySpec.cpp",
+            "Source/MurimGame/Private/UI/Contest.cpp",
+        ):
+            self.assertFalse(mod.is_test_source_rel_path(prod_name))
+            self.assertTrue(mod._source_file_included_for_scope(prod_name, "shipping"))
+            self.assertTrue(mod._source_file_included_for_scope(prod_name, "editor_cook"))
+        self.assertFalse(mod.is_cook_safe_source_file(self.repo, "Source/MurimGame/Public/UI/Pure.h"))
+        self.assertFalse(mod.is_cook_safe_source_file(self.repo, "Source/MurimCore/MurimCore.Build.cs"))
+        self.assertFalse(mod.is_cook_safe_source_file(self.repo, "Source/MurimGame/Private/World/MurimDoorActor.cpp"))
+        pure_ui.write_text("#if WITH_EDITOR\nint x=1;\n#endif\n", encoding="utf-8", newline="\n")
+        self.assertFalse(mod.is_cook_safe_source_file(self.repo, "Source/MurimGame/Private/UI/Pure.cpp"))
+        # UObject/AActor CDO constructors fail closed (cannot skip cook)
+        ctor_cpp = self.repo / "Source" / "MurimGame" / "Private" / "Hero" / "MurimHeroMovementComponent.cpp"
+        ctor_cpp.parent.mkdir(parents=True, exist_ok=True)
+        ctor_cpp.write_text("UMurimHeroMovementComponent::UMurimHeroMovementComponent() { MaxWalkSpeed = 420.f; }\n", encoding="utf-8")
+        self.assertFalse(mod.is_cook_safe_source_file(self.repo, "Source/MurimGame/Private/Hero/MurimHeroMovementComponent.cpp"))
+
+        # 4. Direct Parallel Stage template capture/load, INI denylist sanitization, fail-closed checks, and UnrealPak L4/L1 cmds
+        (self.repo / "Config" / "DefaultGame.ini").write_text(
+            "[/Script/EngineSettings.GeneralProjectSettings]\n"
+            "ProjectVersion=0.3.0\n"
+            "[/Script/UnrealEd.ProjectPackagingSettings]\n"
+            "bUseIoStore=True\n"
+            "bCompressed=True\n"
+            "bShareMaterialShaderCode=True\n"
+            "PackageCompressionFormat=Oodle\n"
+            "PackageCompressionMethod=Selkie\n"
+            "PackageAdditionalCompressionOptions=-compressionblocksize=256KB\n"
+            "bPackageCompressionEnableDDC=True\n"
+            "PackageCompressionMinSizeToConsiderDDC=16384\n",
+            encoding="utf-8",
+            newline="\n",
+        )
+        cooked_root = self.repo / "Saved" / "Cooked" / "Windows"
+        cooked_proj_content = cooked_root / "TheWindsOfMurim" / "Content"
+        cooked_proj_content.mkdir(parents=True, exist_ok=True)
+        (cooked_proj_content / "ShaderArchive-Global-PCD3D_SM6-PCD3D_SM6.ushaderbytecode").write_bytes(b"SH")
+        (cooked_proj_content / "ShaderTypeInfo-Global-PCD3D_SM6-PCD3D_SM6.stinfo").write_bytes(b"ST")
+        (cooked_root / "TheWindsOfMurim" / "AssetRegistry.bin").write_bytes(b"AR")
+        (self.repo / "TheWindsOfMurim.uproject").write_text('{"FileVersion": 3}\n', encoding="utf-8", newline="\n")
+        (self.repo / "Intermediate" / "Staging" / "Win64").mkdir(parents=True, exist_ok=True)
+        (self.repo / "Intermediate" / "Staging" / "TheWindsOfMurim.exe").write_bytes(b"BOOT")
+        (self.repo / "Intermediate" / "Staging" / "Win64" / "TheWindsOfMurim.upluginmanifest").write_text("{}", encoding="utf-8")
+        (self.repo / "Binaries" / "Win64").mkdir(parents=True, exist_ok=True)
+        (self.repo / "Binaries" / "Win64" / "TheWindsOfMurim-Win64-Shipping.target").write_text('{"TargetName":"TheWindsOfMurim"}\n', encoding="utf-8")
+        (self.repo / "Config" / "DefaultEditor.ini").write_text("[Editor]\nFoo=1\n", encoding="utf-8")
+        eng_file = ue_root / "Engine" / "Content" / "Slate" / "a.png"
+        eng_file.parent.mkdir(parents=True, exist_ok=True)
+        eng_file.write_bytes(b"PNG")
+        dll_file = ue_root / "Engine" / "Binaries" / "ThirdParty" / "dbghelp.dll"
+        dll_file.parent.mkdir(parents=True, exist_ok=True)
+        dll_file.write_bytes(b"DLL")
+        resp_dir = ue_root / "Engine" / "Programs" / "AutomationTool" / "Saved" / "ResponseFiles"
+        resp_dir.mkdir(parents=True, exist_ok=True)
+        (resp_dir / "PakList_TheWindsOfMurim-Windows.txt").write_text(
+            f'"{eng_file}" "../../../Engine/Content/Slate/a.png" -compress\r\n'
+            f'"{cooked_root / "TheWindsOfMurim" / "AssetRegistry.bin"}" "../../../TheWindsOfMurim/AssetRegistry.bin" -compress\r\n'
+            f'"{self.repo / "TheWindsOfMurim.uproject"}" "../../../TheWindsOfMurim/TheWindsOfMurim.uproject" -compress\r\n'
+            f'"{self.repo / "Intermediate/Staging/Win64/TheWindsOfMurim.upluginmanifest"}" "../../../TheWindsOfMurim/Plugins/TheWindsOfMurim.upluginmanifest" -compress\r\n'
+            f'"{cooked_proj_content / "ShaderTypeInfo-Global-PCD3D_SM6-PCD3D_SM6.stinfo"}" "../../../TheWindsOfMurim/Content/ShaderTypeInfo-Global-PCD3D_SM6-PCD3D_SM6.stinfo" -compress\r\n'
+            f'"{self.repo / "Config/DefaultGame.ini"}" "../../../TheWindsOfMurim/Config/DefaultGame.ini" -compress\r\n',
+            encoding="utf-8-sig",
+            newline="",
+        )
+        fake_log_dir = self.root / "uat_logs"
+        fake_log_dir.mkdir(parents=True, exist_ok=True)
+        (fake_log_dir / "FinalCopyWin64_NonUFSFiles.txt").write_text(
+            f'"{dll_file}" "Engine/Binaries/ThirdParty/dbghelp.dll"\r\n'
+            f'"{self.repo / "Binaries/Win64/TheWindsOfMurim-Win64-Shipping.exe"}" "TheWindsOfMurim/Binaries/Win64/TheWindsOfMurim-Win64-Shipping.exe"\r\n',
+            encoding="utf-8",
+            newline="",
+        )
+        with mock.patch.object(mod, "_uat_log_dir_for_ue", return_value=fake_log_dir):
+            self.assertTrue(mod.capture_direct_stage_template(self.repo, fake_uat, "Shipping", "TheWindsOfMurim"))
+        tpl = mod.load_direct_stage_template(self.repo, fake_uat, "Shipping", "TheWindsOfMurim")
+        self.assertIsNotNone(tpl)
+        # Fail closed when clientConfig changes to Development, cooked loose file added, or bootstrapper changes
+        self.assertIsNone(mod.load_direct_stage_template(self.repo, fake_uat, "Development", "TheWindsOfMurim"))
+        extra_font = cooked_root / "Engine" / "Content" / "NewFont.ufont"
+        extra_font.parent.mkdir(parents=True, exist_ok=True)
+        extra_font.write_bytes(b"FONT")
+        self.assertIsNone(mod.load_direct_stage_template(self.repo, fake_uat, "Shipping", "TheWindsOfMurim"))
+        extra_font.unlink()
+        self.assertIsNotNone(mod.load_direct_stage_template(self.repo, fake_uat, "Shipping", "TheWindsOfMurim"))
+        (self.repo / "Intermediate" / "Staging" / "TheWindsOfMurim.exe").write_bytes(b"BOOT-NEW")
+        self.assertIsNone(mod.load_direct_stage_template(self.repo, fake_uat, "Shipping", "TheWindsOfMurim"))
+        (self.repo / "Intermediate" / "Staging" / "TheWindsOfMurim.exe").write_bytes(b"BOOT")
+        # Shipping INI sanitization strips denied keys and entire denied sections
+        sanitized = mod._sanitize_ini_lines_for_shipping(
+            "; comment\n[HordeStorageServers]\nUrl=http://internal\n[/Script/Game]\nKeep=1\nEncryptionKey=secret\n+KeyStorePassword=pw\n",
+            mod.DEFAULT_INI_KEY_DENYLIST,
+            mod.DEFAULT_INI_SECTION_DENYLIST,
+        )
+        self.assertEqual(sanitized, ["[/Script/Game]", "Keep=1"])
+        pak_ship, io_ship = mod.build_direct_unrealpak_cmds(
+            zen_bin / "UnrealPak.exe",
+            self.repo / "TheWindsOfMurim.uproject",
+            self.root / "st_w",
+            "TheWindsOfMurim",
+            "Shipping",
+            pak_commands=self.root / "PakCommands.txt",
+            iostore_commands=self.root / "IoStoreCommands.txt",
+            pak_log=self.root / "pak.log",
+            iostore_log=self.root / "io.log",
+            zen_endpoint="127.0.0.1:8558",
+        )
+        self.assertIn("-compresslevel=4", pak_ship)
+        self.assertIn("-compresslevel=4", io_ship)
+        self.assertIn("-ddc=(ZenLocal)", io_ship)
+        self.assertIn("-ini:Engine:[Zen]:AutoLaunch=false", io_ship)
+        self.assertIn(f"-abslog={self.root / 'pak.log'}", pak_ship)
+        self.assertIn(f"-abslog={self.root / 'io.log'}", io_ship)
+        pak_dev, io_dev = mod.build_direct_unrealpak_cmds(
+            zen_bin / "UnrealPak.exe",
+            self.repo / "TheWindsOfMurim.uproject",
+            self.root / "st_w",
+            "TheWindsOfMurim",
+            "Development",
+            pak_commands=self.root / "PakCommands.txt",
+            iostore_commands=self.root / "IoStoreCommands.txt",
+            pak_log=self.root / "pak.log",
+            iostore_log=self.root / "io.log",
+        )
+        self.assertIn("-compresslevel=1", pak_dev)
+        self.assertIn("-compresslevel=1", io_dev)
+
+        # 5. Zen oplog with loose Engine entry["files"] not under Saved/Cooked succeeds; DefaultEditor.ini excluded
+        fake_oplog = [
+            {
+                "files": [
+                    {"clientpath": "/{engine}/Content/Slate/Automation/Warning.png"},
+                ],
+                "packagestoreentry": {"exportbundlesize": 10},
+                "packagedata": [{"filename": "TheWindsOfMurim/Content/Maps/L_ShuangjinCrossings.umap"}],
+                "bulkdata": [{"filename": "TheWindsOfMurim/Content/Maps/L_ShuangjinCrossings.ubulk"}],
+            }
+        ]
+        with mock.patch.object(mod, "_fetch_zen_oplog_entries", return_value=fake_oplog):
+            zen_res = mod.query_zen_oplog_iostore_entries(self.repo, "TheWindsOfMurim")
+        self.assertIsNotNone(zen_res)
+        assert zen_res is not None
+        io_lines, io_rels = zen_res
+        self.assertEqual(len(io_lines), 3)
+        self.assertIn("TheWindsOfMurim/Content/Maps/L_ShuangjinCrossings.umap", io_rels)
+        self.assertIn("TheWindsOfMurim/Content/Maps/L_ShuangjinCrossings.ubulk", io_rels)
+        self.assertIn("TheWindsOfMurim/Content/ShaderArchive-Global-PCD3D_SM6-PCD3D_SM6.ushaderbytecode", io_rels)
+        proj_res = mod.build_direct_stage_project_pak_lines(self.repo, "TheWindsOfMurim", self.root / "san_cfg")
+        self.assertIsNotNone(proj_res)
+        assert proj_res is not None
+        self.assertFalse(any("DefaultEditor.ini" in r for r in proj_res[1]))
+        self.assertTrue(any("DefaultGame.ini" in r for r in proj_res[1]))
+
+        # 6. -UBADisableWaitOnMem gated by GlobalMemoryStatusEx (>= 16 GiB free RAM) and TWOM_KEEP_UBA_MEM_WATCHDOG=1
+        def _fake_mem_status(avail_gb: float):
+            def _fn(ptr: object) -> int:
+                st = mod.ctypes.cast(ptr, mod.ctypes.POINTER(mod._WinMemoryStatusEx)).contents
+                st.ullTotalPhys = int(64 * (1024**3))
+                st.ullAvailPhys = int(avail_gb * (1024**3))
+                return 1
+            return _fn
+
+        fake_windll = mock.Mock(kernel32=mock.Mock(GlobalMemoryStatusEx=_fake_mem_status(32.0)))
+        with (
+            mock.patch.object(mod.os, "name", "nt"),
+            mock.patch.dict(os.environ, {}, clear=False),
+            mock.patch.object(mod.ctypes, "windll", fake_windll, create=True),
+        ):
+            os.environ.pop("TWOM_KEEP_UBA_MEM_WATCHDOG", None)
+            self.assertTrue(mod._has_ample_physical_memory(16.0))
+            self.assertIn(
+                "-UBADisableWaitOnMem",
+                mod.build_direct_ubt_cmd(
+                    ue_root / "dotnet.exe", ue_root / "UnrealBuildTool.dll", self.repo / "TheWindsOfMurim.uproject", "TheWindsOfMurim", "Win64", "Shipping"
+                ),
+            )
+        with (
+            mock.patch.object(mod.os, "name", "nt"),
+            mock.patch.dict(os.environ, {"TWOM_KEEP_UBA_MEM_WATCHDOG": "1"}),
+            mock.patch.object(mod.ctypes, "windll", fake_windll, create=True),
+        ):
+            self.assertFalse(mod._has_ample_physical_memory(16.0))
+        low_windll = mock.Mock(kernel32=mock.Mock(GlobalMemoryStatusEx=_fake_mem_status(8.0)))
+        with (
+            mock.patch.object(mod.os, "name", "nt"),
+            mock.patch.object(mod.ctypes, "windll", low_windll, create=True),
+        ):
+            self.assertFalse(mod._has_ample_physical_memory(16.0))
+            self.assertNotIn(
+                "-UBADisableWaitOnMem",
+                mod.build_direct_ubt_cmd(
+                    ue_root / "dotnet.exe", ue_root / "UnrealBuildTool.dll", self.repo / "TheWindsOfMurim.uproject", "TheWindsOfMurim", "Win64", "Shipping"
+                ),
+            )
+
+    def test_council_r1_case_renames_junctions_cross_tool_receipt_and_service_isolation(self) -> None:
+        """Verify Council R1 fixes: NTFS case-only renames, junction skip, error propagation, cross-tool receipt, service isolation."""
+        # 1. File and directory case-only renames + dir-to-file swap on Windows NTFS never delete the newly synced file
+        repo_r = self.root / "case_repo"
+        mir_r = self.root / "case_mir"
+        (repo_r / "Source" / "Foo").mkdir(parents=True, exist_ok=True)
+        (repo_r / "Source" / "hero.cpp").write_text("int h = 1;\n", encoding="utf-8")
+        (repo_r / "Source" / "Foo" / "a.txt").write_text("alpha\n", encoding="utf-8")
+        (repo_r / "TheWindsOfMurim.uproject").write_text('{"FileVersion": 3}\n', encoding="utf-8")
+        mir_r.mkdir(parents=True, exist_ok=True)
+        (mir_r / "TheWindsOfMurim.uproject").write_text('{"FileVersion": 3}\n', encoding="utf-8")
+        mod._sync_mirror_incremental(repo_r, mir_r, exclude_external=True, git_state=(None, None))
+        self.assertTrue((mir_r / "Source" / "hero.cpp").is_file())
+        self.assertTrue((mir_r / "Source" / "Foo" / "a.txt").is_file())
+        # Case-only rename file hero.cpp -> Hero.cpp and directory Foo -> FOO
+        (repo_r / "Source" / "hero.cpp").rename(repo_r / "Source" / "hero_tmp.cpp")
+        (repo_r / "Source" / "hero_tmp.cpp").rename(repo_r / "Source" / "Hero.cpp")
+        (repo_r / "Source" / "Foo").rename(repo_r / "Source" / "Foo_tmp")
+        (repo_r / "Source" / "Foo_tmp").rename(repo_r / "Source" / "FOO")
+        stats: dict[str, int] = {}
+        mod._sync_mirror_incremental(repo_r, mir_r, exclude_external=True, git_state=(None, None), stats_out=stats)
+        self.assertTrue((mir_r / "Source" / "Hero.cpp").is_file())
+        self.assertTrue((mir_r / "Source" / "FOO" / "a.txt").is_file())
+        self.assertEqual((mir_r / "Source" / "Hero.cpp").read_text(encoding="utf-8"), "int h = 1;\n")
+        self.assertEqual((mir_r / "Source" / "FOO" / "a.txt").read_text(encoding="utf-8"), "alpha\n")
+
+        # 2. Junction / reparse point inside mirror is skipped by _scan_mirror_scope (never deletes outside target!)
+        outside_dir = self.root / "outside_target"
+        outside_dir.mkdir(parents=True, exist_ok=True)
+        outside_file = outside_dir / "keep_safe.txt"
+        outside_file.write_text("DO_NOT_DELETE", encoding="utf-8")
+        if os.name == "nt":
+            junc = mir_r / "Source" / "JuncLink"
+            mk = subprocess.run(
+                ["cmd", "/c", "mklink", "/J", str(junc), str(outside_dir)],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            if mk.returncode == 0:
+                try:
+                    scanned = mod._scan_mirror_scope(mir_r, exclude_external=True)
+                    self.assertFalse(any("JuncLink" in k for k in scanned))
+                    mod._sync_mirror_incremental(repo_r, mir_r, exclude_external=True, git_state=(None, None))
+                    self.assertTrue(outside_file.is_file())
+                finally:
+                    subprocess.run(["cmd", "/c", "rmdir", str(junc)], capture_output=True, check=False)
+
+        # 3. Unverified listener on UBA base port 1347 is NOT attached to; allocates isolated alt port
+        with (
+            mock.patch.object(mod, "_list_windows_processes", return_value=[]),
+            mock.patch.object(mod, "_is_tcp_listening", side_effect=lambda _h, p, **_kw: p == 1347),
+        ):
+            port, running = mod._choose_uba_cache_port("e:/ddc/ubacache", 1347, "127.0.0.1")
+        self.assertFalse(running)
+        self.assertNotEqual(port, 1347)
+        self.assertGreaterEqual(port, mod.UBA_CACHE_ALT_PORT_START)
+
+        # 4. ZenServer mismatched DataRoot NEVER kills unrelated ZenServer (dead _stop_zen_server_pid removed)
+        self.assertFalse(hasattr(mod, "_stop_zen_server_pid"))
+        ue_root = self.root / "UE_ISO"
+        fake_uat = ue_root / "Engine" / "Build" / "BatchFiles" / "RunUAT.bat"
+        fake_uat.parent.mkdir(parents=True, exist_ok=True)
+        fake_uat.write_text("@echo off\n", encoding="utf-8")
+        zen_bin = ue_root / "Engine" / "Binaries" / "Win64"
+        zen_bin.mkdir(parents=True, exist_ok=True)
+        (zen_bin / "zen.exe").write_bytes(b"MZ")
+        (zen_bin / "zenserver.exe").write_bytes(b"MZ")
+        ddc_iso = self.root / "ddc_iso"
+        expected_root = str((ddc_iso / "Zen").resolve())
+        spawned_ports: list[int] = []
+
+        def _fake_zen_popen(cmd: list[str], **_kw: object) -> mock.Mock:
+            idx = cmd.index("--port")
+            spawned_ports.append(int(cmd[idx + 1]))
+            return mock.Mock()
+
+        def _fake_zen_info(port: int) -> dict[str, object] | None:
+            if port == 8558:
+                return {"DataRoot": "C:/OtherDdc/Zen", "Pid": 9999, "Port": 8558}
+            if port in spawned_ports:
+                return {"DataRoot": expected_root, "Pid": 1234, "Port": port}
+            return None
+
+        with (
+            mock.patch.object(mod.os, "name", "nt"),
+            mock.patch.object(mod.subprocess, "run", side_effect=AssertionError("Must never invoke zen.exe down")),
+            mock.patch.object(mod, "_is_tcp_listening", side_effect=lambda _h, p, **_kw: p == 8558),
+            mock.patch.object(mod, "_zen_health_info", side_effect=_fake_zen_info),
+            mock.patch.object(mod, "_zen_is_ready", side_effect=lambda p: p in spawned_ports or p == 8558),
+            mock.patch.object(mod.subprocess, "Popen", side_effect=_fake_zen_popen),
+        ):
+            ep = mod.ensure_zen_server_running(fake_uat, ddc_iso, wait_timeout_sec=1.0)
+        self.assertEqual(len(spawned_ports), 1)
+        self.assertGreaterEqual(spawned_ports[0], mod.ZEN_ALT_PORT_START)
+        self.assertEqual(ep, f"127.0.0.1:{spawned_ports[0]}")
+
+        # 5. Cross-tool receipt mismatch: windows_build updates sourceDigest while preserving older editorSourceDigest -> release planner sets noCompileEditor=False
+        rc_proj = self.root / "cross_receipt_proj"
+        (rc_proj / "Source" / "MurimGame" / "Private").mkdir(parents=True, exist_ok=True)
+        (rc_proj / "Source" / "MurimGame" / "Private" / "A.cpp").write_text("int a=2;\n", encoding="utf-8")
+        (rc_proj / "TheWindsOfMurim.uproject").write_text('{"FileVersion": 3}\n', encoding="utf-8")
+        (rc_proj / "Config").mkdir(parents=True, exist_ok=True)
+        (rc_proj / "Config" / "DefaultGame.ini").write_text("[/Script/EngineSettings.GeneralProjectSettings]\nProjectVersion=0.3.0\n", encoding="utf-8")
+        (rc_proj / "Binaries" / "Win64").mkdir(parents=True, exist_ok=True)
+        (rc_proj / "Binaries" / "Win64" / "UnrealEditor-MurimCore.dll").write_bytes(b"C")
+        (rc_proj / "Binaries" / "Win64" / "UnrealEditor-MurimGame.dll").write_bytes(b"G")
+        (rc_proj / "Binaries" / "Win64" / "UnrealEditor.modules").write_text(
+            json.dumps({"BuildId": "1", "Modules": {"MurimCore": "UnrealEditor-MurimCore.dll", "MurimGame": "UnrealEditor-MurimGame.dll"}}),
+            encoding="utf-8",
+        )
+        (rc_proj / "Binaries" / "Win64" / "TheWindsOfMurim-Win64-Shipping.exe").write_bytes(b"S")
+        cur_src = mod._compute_source_build_digest(rc_proj, fake_uat)
+        cur_ship = mod._compute_source_build_digest(rc_proj, fake_uat, scope="shipping")
+        cur_ed_dll = mod._compute_editor_modules_digest(rc_proj)
+        cur_bin = mod._compute_target_binary_digest(rc_proj, "TheWindsOfMurim", "Shipping")
+        stale_receipt = {
+            "platform": "Win64",
+            "clientConfig": "Shipping",
+            "artifactPrefix": "TheWindsOfMurim",
+            "sourceDigest": cur_src,
+            "shippingSourceDigest": cur_ship,
+            "editorSourceDigest": "stale-editor-source-digest",
+            "editorModulesDigest": cur_ed_dll,
+            "targetBinaryDigest": cur_bin,
+        }
+        mod.state_mod.atomic_write_text(rc_proj / mod.RELEASE_RECEIPT_REL, json.dumps(stale_receipt) + "\n")
+        with mock.patch.object(mod, "_compute_cook_and_stage_digests", return_value=("ck", "st")):
+            cross_plan = mod._plan_incremental_build(
+                rc_proj, rc_proj, fake_uat, "a" * 40, "TheWindsOfMurim", "Win64", "Shipping", force_build=False, clean_cook=True
+            )
+        self.assertFalse(cross_plan["noCompileEditor"])
+        self.assertFalse(cross_plan["skipBuild"])
+
+    def test_council_r2_uat_kwargs_editor_target_scope_and_packaging_ini_parity(self) -> None:
+        """Verify R2 H1 (UAT -skipbuild gate), H2 (inherited Editor target in editor_cook), H3 (optional INI & BaseGame)."""
+        # H1: _build_incremental_uat_kwargs omits skip_build when noCompileEditor=False
+        ed_needed_plan = {
+            "skipBuild": True,
+            "noCompileEditor": False,
+            "skipCook": False,
+            "rendererConfigChanged": False,
+        }
+        rel_cfg = {"artifactPrefix": "TheWindsOfMurim"}
+        kw_need_ed = mod._build_incremental_uat_kwargs(self.repo, rel_cfg, ed_needed_plan, None, clean_cook=False)
+        self.assertNotIn("skip_build", kw_need_ed)
+        self.assertNotIn("no_compile_editor", kw_need_ed)
+        both_warm_plan = {**ed_needed_plan, "noCompileEditor": True}
+        kw_both_warm = mod._build_incremental_uat_kwargs(self.repo, rel_cfg, both_warm_plan, None, clean_cook=False)
+        self.assertTrue(kw_both_warm.get("skip_build"))
+        self.assertTrue(kw_both_warm.get("no_compile_editor"))
+
+        # H2: Source/TheWindsOfMurimEditor.Target.cs is included in editor_cook scope (CookEditor inherits it)
+        self.assertTrue(mod._source_file_included_for_scope("Source/TheWindsOfMurimEditor.Target.cs", "editor_cook"))
+        self.assertTrue(mod._source_file_included_for_scope("Source/TheWindsOfMurimCookEditor.Target.cs", "editor_cook"))
+        self.assertFalse(mod._source_file_included_for_scope("Source/TheWindsOfMurimEditor.Target.cs", "shipping"))
+        ue_root = self.root / "UE_R2"
+        fake_uat = ue_root / "Engine" / "Build" / "BatchFiles" / "RunUAT.bat"
+        fake_uat.parent.mkdir(parents=True, exist_ok=True)
+        fake_uat.write_text("@echo off\n", encoding="utf-8")
+        (self.repo / "TheWindsOfMurim.uproject").write_text('{"FileVersion": 3}\n', encoding="utf-8")
+        ed_tgt = self.repo / "Source" / "TheWindsOfMurimEditor.Target.cs"
+        ed_tgt.write_text("// base editor target v1\n", encoding="utf-8")
+        ed_d1 = mod._compute_source_build_digest(self.repo, fake_uat, scope="editor_cook")
+        sh_d1 = mod._compute_source_build_digest(self.repo, fake_uat, scope="shipping")
+        ed_tgt.write_text("// base editor target v2\n", encoding="utf-8")
+        ed_d2 = mod._compute_source_build_digest(self.repo, fake_uat, scope="editor_cook")
+        sh_d2 = mod._compute_source_build_digest(self.repo, fake_uat, scope="shipping")
+        self.assertNotEqual(ed_d1, ed_d2)
+        self.assertEqual(sh_d1, sh_d2)
+
+        # H3: verify_shipping_packaging_ini_parity rejects unsupported optional overrides, StagingDirectory, & BaseGame overrides
+        base_pkg = [
+            "[/Script/UnrealEd.ProjectPackagingSettings]",
+            *(f"{k}={v}" for k, v in mod._DIRECT_STAGE_REQUIRED_GAME_INI.items()),
+        ]
+        game_ini = self.repo / "Config" / "DefaultGame.ini"
+        game_ini.write_text("\n".join(base_pkg) + "\n", encoding="utf-8")
+        self.assertTrue(mod.verify_shipping_packaging_ini_parity(self.repo, fake_uat))
+        for bad_line in (
+            "PackageCompressionLevel_TestShipping=7",
+            "PackageCompressionMinBytesSaved=4096",
+            "PackageCompressionMinPercentSaved=1",
+            "ForDistribution=True",
+            "bUsePakFile=False",
+            "bGenerateChunks=True",
+            'StagingDirectory=(Path="D:/CustomStage")',
+        ):
+            game_ini.write_text("\n".join([*base_pkg, bad_line]) + "\n", encoding="utf-8")
+            self.assertFalse(mod.verify_shipping_packaging_ini_parity(self.repo, fake_uat), msg=bad_line)
+        # Inherited BaseGame.ini override fails closed when project DefaultGame.ini does not reset it
+        game_ini.write_text("\n".join(base_pkg) + "\n", encoding="utf-8")
+        eng_base_ini = ue_root / "Engine" / "Config" / "BaseGame.ini"
+        eng_base_ini.parent.mkdir(parents=True, exist_ok=True)
+        eng_base_ini.write_text(
+            "[/Script/UnrealEd.ProjectPackagingSettings]\nPackageCompressionLevel_TestShipping=7\n",
+            encoding="utf-8",
+        )
+        self.assertFalse(mod.verify_shipping_packaging_ini_parity(self.repo, fake_uat))
+        eng_base_ini.write_text(
+            "[/Script/UnrealEd.ProjectPackagingSettings]\n"
+            "PackageCompressionLevel_TestShipping=4\n"
+            "PackageCompressionMinBytesSaved=1024\n"
+            "PackageCompressionMinPercentSaved=5\n"
+            'StagingDirectory=(Path="")\n',
+            encoding="utf-8",
+        )
+        self.assertTrue(mod.verify_shipping_packaging_ini_parity(self.repo, fake_uat))
+
+    def test_council_r2_provenance_zen_malformed_nested_dll_uba_pid_and_mirror_dangling(self) -> None:
+        """Verify R2 H4 (mandatory provenance/INI), M2 (nested DLL alias), M4 (Zen malformed), M5 (UBA PID), L1/G2 (mirror)."""
+        ue_root = self.root / "UE_R2B"
+        fake_uat = ue_root / "Engine" / "Build" / "BatchFiles" / "RunUAT.bat"
+        fake_uat.parent.mkdir(parents=True, exist_ok=True)
+        fake_uat.write_text("@echo off\n", encoding="utf-8")
+        proj = self.root / "r2_proj"
+        (proj / "Config").mkdir(parents=True, exist_ok=True)
+        (proj / "Config" / "DefaultGame.ini").write_text(
+            "[/Script/UnrealEd.ProjectPackagingSettings]\n"
+            + "\n".join(f"{k}={v}" for k, v in mod._DIRECT_STAGE_REQUIRED_GAME_INI.items())
+            + "\n",
+            encoding="utf-8",
+        )
+        (proj / "TheWindsOfMurim.uproject").write_text('{"FileVersion": 3}\n', encoding="utf-8")
+        (proj / "Intermediate" / "Staging" / "Win64").mkdir(parents=True, exist_ok=True)
+        (proj / "Intermediate" / "Staging" / "TheWindsOfMurim.exe").write_bytes(b"BOOT")
+        (proj / "Intermediate" / "Staging" / "Win64" / "TheWindsOfMurim.upluginmanifest").write_text("{}", encoding="utf-8")
+        # H4a: Missing UBT target receipt fails closed (key == "", capture == False)
+        self.assertEqual(mod.direct_stage_template_key(proj, fake_uat, "Shipping", "TheWindsOfMurim"), "")
+        self.assertFalse(mod.capture_direct_stage_template(proj, fake_uat, "Shipping", "TheWindsOfMurim"))
+        # H4b: Missing UAT-sanitized INI in PakList fails _verify_captured_project_pak_parity
+        (proj / "Binaries" / "Win64").mkdir(parents=True, exist_ok=True)
+        (proj / "Binaries" / "Win64" / "TheWindsOfMurim-Win64-Shipping.target").write_text("{}\n", encoding="utf-8")
+        cooked_proj = proj / "Saved" / "Cooked" / "Windows" / "TheWindsOfMurim"
+        (cooked_proj / "Content").mkdir(parents=True, exist_ok=True)
+        (cooked_proj / "AssetRegistry.bin").write_bytes(b"AR")
+        self.assertNotEqual(mod.direct_stage_template_key(proj, fake_uat, "Shipping", "TheWindsOfMurim"), "")
+        missing_ini_lines = [
+            f'"{cooked_proj / "AssetRegistry.bin"}" "../../../TheWindsOfMurim/AssetRegistry.bin" -compress',
+            f'"{proj / "TheWindsOfMurim.uproject"}" "../../../TheWindsOfMurim/TheWindsOfMurim.uproject" -compress',
+            f'"{proj / "Intermediate/Staging/Win64/TheWindsOfMurim.upluginmanifest"}" "../../../TheWindsOfMurim/Plugins/TheWindsOfMurim.upluginmanifest" -compress',
+            f'"{self.root / "nonexistent" / "DefaultGame.ini"}" "../../../TheWindsOfMurim/Config/DefaultGame.ini" -compress',
+        ]
+        self.assertFalse(mod._verify_captured_project_pak_parity(proj, fake_uat, "TheWindsOfMurim", missing_ini_lines))
+
+        # M2: _is_mutable_binary_alias detects nested D3D12/x64/D3D12Core.dll hardlink
+        nested_src = proj / "Binaries" / "Win64" / "D3D12" / "x64" / "D3D12Core.dll"
+        nested_src.parent.mkdir(parents=True, exist_ok=True)
+        nested_src.write_bytes(b"D3D12")
+        nested_staged = self.root / "nested_stage" / "TheWindsOfMurim" / "Binaries" / "Win64" / "D3D12" / "x64" / "D3D12Core.dll"
+        nested_staged.parent.mkdir(parents=True, exist_ok=True)
+        os.link(nested_src, nested_staged)
+        rel_nested = "TheWindsOfMurim/Binaries/Win64/D3D12/x64/D3D12Core.dll"
+        self.assertTrue(mod._is_mutable_binary_alias(proj, "TheWindsOfMurim", rel_nested, nested_staged))
+        nested_staged.unlink()
+        shutil.copy2(nested_src, nested_staged)
+        self.assertFalse(mod._is_mutable_binary_alias(proj, "TheWindsOfMurim", rel_nested, nested_staged))
+
+        # M4: _collect_zen_package_entries fails closed on malformed / null items
+        cooked_root = proj / "Saved" / "Cooked" / "Windows"
+        for bad_entries in (
+            ["not-a-dict"],
+            [{"packagestoreentry": {}, "packagedata": [None]}],
+            [{"packagestoreentry": {}, "packagedata": [{"filename": ""}]}],
+            [{"packagestoreentry": {}, "packagedata": "not-a-list"}],
+            [{"packagestoreentry": {}, "packagedata": [{"filename": "TheWindsOfMurim/A.uasset"}, {"other": 1}]}],
+        ):
+            self.assertIsNone(mod._collect_zen_package_entries(cooked_root, bad_entries))  # type: ignore[arg-type]
+
+        # M5: ensure_uba_cache_service verifies spawned proc.pid + dir + port (rejects exited or unverified listener)
+        uba_exe = ue_root / "Engine" / "Binaries" / "Win64" / "UnrealBuildAccelerator" / "x64" / "UbaCacheService.exe"
+        uba_exe.parent.mkdir(parents=True, exist_ok=True)
+        uba_exe.write_bytes(b"MZ")
+        ddc_uba = self.root / "ddc_uba_r2"
+        cache_dir = (ddc_uba / "UbaCache").resolve()
+        exited_proc = mock.Mock(pid=4242, poll=mock.Mock(return_value=1))
+        with (
+            mock.patch.object(mod.os, "name", "nt"),
+            mock.patch.object(mod, "_choose_uba_cache_port", return_value=(1355, False)),
+            mock.patch.object(mod.subprocess, "Popen", return_value=exited_proc),
+            mock.patch.object(mod, "_is_tcp_listening", return_value=True),
+        ):
+            self.assertEqual(mod.ensure_uba_cache_service(fake_uat, ddc_uba), "")
+        good_proc = mock.Mock(pid=7777, poll=mock.Mock(return_value=None))
+        good_cmd = f'"{uba_exe}" -dir="{cache_dir}" -port=127.0.0.1:1355 -capacity=20'
+        with (
+            mock.patch.object(mod.os, "name", "nt"),
+            mock.patch.object(mod, "_choose_uba_cache_port", return_value=(1355, False)),
+            mock.patch.object(mod.subprocess, "Popen", return_value=good_proc),
+            mock.patch.object(mod, "_is_tcp_listening", return_value=True),
+            mock.patch.object(mod, "_list_windows_processes", return_value=[(7777, "UbaCacheService.exe", good_cmd)]),
+        ):
+            self.assertEqual(mod.ensure_uba_cache_service(fake_uat, ddc_uba), "127.0.0.1:1355")
+
+        # L1/G2: _assert_inside_mirror catches dangling link via lexists & sync_windows_mirror handles mirror under parent junction
+        mir_res = (self.root / "mir_dangling").resolve()
+        mir_res.mkdir(parents=True, exist_ok=True)
+        dangling = mir_res / "Source" / "dangling.cpp"
+        with (
+            mock.patch.object(mod.os.path, "lexists", side_effect=lambda p: Path(p) == dangling),
+            mock.patch.object(Path, "is_symlink", side_effect=lambda self_p: self_p == dangling, autospec=True),
+        ):
+            with self.assertRaisesRegex(OSError, "reparse point"):
+                mod._assert_inside_mirror(mir_res, dangling)
+        if os.name == "nt":
+            # The long spelling that a parallel mkdir can bring out is the same place. Outside stays outside.
+            inside, outside = mir_res / "Build" / "a.txt", mir_res.parent / "elsewhere" / "a.txt"
+            with mock.patch.object(Path, "resolve", autospec=True, side_effect=lambda p: Path(f"\\\\?\\{p}")):
+                mod._assert_inside_mirror(mir_res, inside)
+                with self.assertRaisesRegex(OSError, "outside mirror root"):
+                    mod._assert_inside_mirror(mir_res, outside)
+            real_parent = self.root / "real_junc_parent"
+            real_parent.mkdir(parents=True, exist_ok=True)
+            junc_parent = self.root / "junc_parent_alias"
+            mk = subprocess.run(["cmd", "/c", "mklink", "/J", str(junc_parent), str(real_parent)], capture_output=True, check=False)
+            if mk.returncode == 0:
+                try:
+                    mir_via_junc = junc_parent / "mir"
+                    mir_via_junc.mkdir(parents=True, exist_ok=True)
+                    (mir_via_junc / "TheWindsOfMurim.uproject").write_text('{"FileVersion": 3}\n', encoding="utf-8")
+                    (self.repo / "TheWindsOfMurim.uproject").write_text('{"FileVersion": 3}\n', encoding="utf-8")
+                    mod.sync_windows_mirror(self.repo, mir_via_junc, None)
+                    self.assertTrue((real_parent / "mir" / "Source" / "Game.cpp").is_file())
+                finally:
+                    subprocess.run(["cmd", "/c", "rmdir", str(junc_parent)], capture_output=True, check=False)
 
 
 if __name__ == "__main__":

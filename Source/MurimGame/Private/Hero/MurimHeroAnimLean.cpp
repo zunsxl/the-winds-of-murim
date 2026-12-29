@@ -7,7 +7,7 @@ namespace
 // and a gentle curve still shows.
 constexpr double GHalfwayCmPerSec2 = 900.0;
 constexpr double GMostJogLeanDeg = 5.5;
-constexpr double GMostSprintLeanDeg = 8.0;
+constexpr double GMostSprintLeanDeg = 7.0;
 constexpr double GNoLeanCmPerSec = 200.0; // A walk turns in steps and stays upright
 constexpr double GJogCmPerSec = 380.0;
 constexpr double GSprintCmPerSec = 590.0;
@@ -31,8 +31,8 @@ constexpr double GMovingCmPerSec = 120.0; // From rest the clip of the start lea
 constexpr double GTurnsUprightDeg = 9.0;
 constexpr double GPushesCmPerSec = 160.0;
 // Out of a sharp corner at a run she drives on for a moment, although she never lost her speed.
-constexpr double GCornerJogDeg = 6.5; // An upright jog has more to add than a sprint
-constexpr double GCornerSprintDeg = 3.5;
+constexpr double GCornerJogDeg = 6.1; // The running clips already carry some of the forward lean
+constexpr double GCornerSprintDeg = 3.1;
 constexpr double GCornerDeg = 60.0;       // From here on a turn is a corner
 constexpr double GCornerDegPerSec = 90.0; // Slower than this it is a bend in the road
 constexpr double GCornerSec = 0.23;

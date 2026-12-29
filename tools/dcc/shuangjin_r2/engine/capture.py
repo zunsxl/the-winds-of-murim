@@ -22,6 +22,7 @@ Sets, or all of them. Without another word they are taken in all four lights at 
   lod       every detail level from 3 m to 38 m, in shade
   approach  walking up from 9.5 m to 3.5 m, across the distances at which the levels change
   clip      every clip of the person       walk      out of the sun into shelter and back
+  steps     six phases of the imported walk from three sides, plus collar, sleeves and waist in shade
   group     all people together: from afar, and with the game's camera at 2 m and 6 m. Again without equipment
   low       the game's camera at 2 m at the Low preset in 1920 x 1080, for completeness only
 """
@@ -46,7 +47,7 @@ STATES = ('noon', 'shade', 'rain', 'night')
 DISTANCES = (3, 5, 8, 12, 18, 26, 38)
 HAIR = ('hair', 'hair_side', 'hair_back')
 SETS = ('look', 'close', 'turn', 'shoulder', 'hair', 'bald', 'bind', 'clay', 'light', 'lod', 'approach', 'clip', 'walk',
-        'group', 'low')
+        'group', 'low', 'steps')
 STAMPS = lab.OUT / 'stamps.json'
 FBX = lab.OUT / 'fbx'
 
@@ -117,6 +118,17 @@ def distance_shots(add, i, sets):
 
 def moving_shots(add, i, sets, guide, marks):
     """The clips, and the walk out of the sun and back. marks: what export.py measured of this person."""
+    if 'steps' in sets and not guide:
+        for view in ('collar', 'sleeve_l', 'sleeve_r', 'waist'):
+            add(f'{view}_shade', i, view, 'shade')
+        # The last key repeats the first. Sample fractions of the cycle, just
+        # like rig.paces, letting Unreal interpolate between imported keys.
+        frames = marks.get('frames', {}).get('Walk', 0)
+        if frames > 1:
+            for angle in (0, 90, 180):
+                for k in range(6):
+                    add(f'steps_{angle:03d}/{k + 1}', i, 'turn_0', 'shade', spin=float(angle),
+                        clip='Walk', at=(frames - 1) * k / (6 * 30.), hold=36 if not k else 18)
     if 'clip' in sets:
         for name, frames in marks.get('frames', {}).items():
             view, size = ('turn_30', [720, 1080]) if name in ('Walk', 'Raise', 'Crouch') else ('hair' if guide else 'portrait', [960, 960])

@@ -3,7 +3,7 @@
 #include "CoreMinimal.h"
 #include "Logging/LogMacros.h"
 
-DECLARE_LOG_CATEGORY_EXTERN(LogMurimGame, Log, All);
+MURIMGAME_API DECLARE_LOG_CATEGORY_EXTERN(LogMurimGame, Log, All);
 
 namespace MurimConfigLimits
 {
@@ -168,6 +168,7 @@ inline const FName HearthFlameVfx(TEXT("MurimHearthFlameVfx"));
 inline const FName BeaconFlameVfx(TEXT("MurimBeaconFlameVfx"));
 inline const FName CanopyShafts(TEXT("MurimCanopyShafts"));
 inline const FName UrbanLight(TEXT("MurimUrbanLight"));
+inline const FName WindowLight(TEXT("MurimWindowLight"));
 inline const FName LowTierInteriorFill(TEXT("MurimLowTierInteriorFill"));
 inline const FName Berth(TEXT("MurimBerth"));
 inline const FName FairWeather(TEXT("MurimFairWeather"));

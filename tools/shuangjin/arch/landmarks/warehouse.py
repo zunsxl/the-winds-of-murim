@@ -18,30 +18,23 @@ DRY = (.16, .05, 0, 1)
 Z2, PLATE = 4.4, 7.95
 PX = (-11.76, -7, -2.1, 2.1, 7, 11.76)
 ROWS = (-2.5, 2.5)
+RISERS, GOING = 25, .27
+STAIR = (-11.65, -9.55, -3.0, -2.9 + (RISERS - 1) * GOING)
+TRIMMER = STAIR[1] + .15
+HEADERS = STAIR[2] - .15, STAIR[3] + .15
 
 
-def build() -> Landmark:
-    L = Landmark("D2-01", "CanalWarehouse")
-    L.trade = "Bonded storage"
-    m, n, f, t = L.mesh("Shell"), L.mesh("Interior"), L.mesh("Fixtures"), L.mesh("Roof")
-    g = L.grade["S"]
-    roof = roofs.Roof(-12, 12, -7.5, 7.5, PLATE, form="gable", axis="x", over={"S": 1.3, "N": 1.2, "E": .42, "W": .85}, pitch=29, curve=.26, lift=.03, sag=.1, tiers=1, ridge_kind="cap",
-                      ridge_h=.3, exposed=True, age=.7, moss=.6, seed="D2-01")
-    roof.build(t)
-    U = lambda x, y: float(roof.under(x, y))
-    L.roofs.append((roof, -12.7, 12.3, -8.6, 8.5))
-    jn.vent(t, roof, -5.2, 0, "x", 2.6, 1.3, seed=1), jn.vent(t, roof, 6.4, 0, "x", 1.8, 1.2, seed=2)
-    pent = roofs.Skirt(-12, -2.35, -7.5, 7.5, 4.3, sides="S", depth=1.45, pitch=22, row=.32, course=.4, age=.8, moss=.7, seed="D2-01p", extend={"W": .4, "E": .1})
-    pent.build(m)
-
-    # -- stone foot
-    low = min(g, L.low) - .4
+def _stone_foot(m, low):
+    """Coursed foot, left open at the gates and the queue bay."""
     outline = (((-12, -7.5), (12, -7.5), "S"), ((12, -7.5), (12, 7.5), "E"), ((12, 7.5), (-12, 7.5), "N"), ((-12, 7.5), (-12, -7.5), "W"))
     gaps = {"S": [(0, 4.9, 9), (9.9, 14.1, 9)], "E": [(10.8, 14.2, 9)], "N": [], "W": []}
     for a, b, k in outline:
         kit.stone_run(m, a, b, low, -.02, .5, .32, color=(.25, .02, .3, 0), out=.05)
         kit.stone_run(m, a, b, -.02, .95, .4, .32, color=(.2, .03, .2, 0), out=.02, skip=gaps[k])
-    # cart ramps, not steps, at both gates
+
+
+def _cart_ramps(m, low, g):
+    """Paved ramps, not steps, at both gates."""
     for c, d, w in (((0, -7.55), (0, -1), 4.0), ((12.05, 5.0), (1, 0), 3.6)):
         dx, dy = d
         ln = 1.05
@@ -56,13 +49,11 @@ def build() -> Landmark:
                 zz = lambda a: (g - .02) * a / ln
                 P = lambda u, a, dz: (c[0] + s[0] * u + dx * a, c[1] + s[1] * u + dy * a, zz(a) + dz)
                 kit.solid(m, [P(u0, a0, -.1), P(u1, a0, -.1), P(u1, a1, -.1), P(u0, a1, -.1)], [P(u0, a0, .0), P(u1, a0, .0), P(u1, a1, .0), P(u0, a1, .0)], "Stone_Paver", (.2, .3 if i in (1, 3) else .08, .1, 0))
-    L.steps = {"side": "S", "rect": [-2.1, 7.5, 2.1, 8.6]}
 
-    # -- frame: every post, brace and tie shows
-    nr, going = 25, .27
-    st = (-11.65, -9.55, -3.0, -2.9 + (nr - 1) * going)
-    trimmer = st[1] + .15
-    headers = st[2] - .15, st[3] + .15
+
+def _outer_frame(m, n, roof):
+    """Posts on both storeys with the plates of the four walls. Every post, brace and tie shows."""
+    U = lambda x, y: float(roof.under(x, y))
     for x in PX:
         for y in (-7.3, 7.3):
             kit.square_post(m, x, y, 0, PLATE - .08, .4, shoe=.3, color=(.25, .15, .05, .3))
@@ -78,28 +69,33 @@ def build() -> Landmark:
             m.beam((x, -7.3, z), (x, 7.3, z), .3, h, "Timber_Dark", .02, (.2, .04, 0, .4))
         for y in ROWS:
             kit.square_post(m, x * 1.006, y, .95, U(x, y) - .1, .36, shoe=0, color=(.22, .08, .05, .2))
+
+
+def _floor_frame(n):
+    """Ties, girders and knee braces under the loft, trimmed round the stairwell."""
     for y in ROWS:
         for a, b in zip(PX, PX[1:]):
             # Both ties stop at the stairwell. The trimmer carries their
             # ends to headers over the main girders, clear of a raised load.
             cut = a == PX[0]
-            n.beam((trimmer if cut else a, y, Z2 - .48), (b, y, Z2 - .48), .3, .42, "Timber_Dark", .02, DRY)
+            n.beam((TRIMMER if cut else a, y, Z2 - .48), (b, y, Z2 - .48), .3, .42, "Timber_Dark", .02, DRY)
             for x, sg in ((a, 1), (b, -1)):
                 if cut and x == a:
                     continue
                 if abs(x) < 11 or sg * x < 0:
                     kit.brace(n, (x, y), 2.75, Z2 - .72, .95, (sg, 0), .16, .2, color=IN)
-    for y in headers:
+    for y in HEADERS:
         n.beam((PX[0], y, Z2 - .48), (PX[1], y, Z2 - .48), .3, .42, "Timber_Dark", .02, DRY)
-    n.beam((trimmer, headers[0], Z2 - .48), (trimmer, headers[1], Z2 - .48), .3, .42, "Timber_Dark", .02, DRY)
+    n.beam((TRIMMER, HEADERS[0], Z2 - .48), (TRIMMER, HEADERS[1], Z2 - .48), .3, .42, "Timber_Dark", .02, DRY)
     for x in PX:
         for a, b in ((-7.2, -2.5), (-2.5, 2.5), (2.5, 7.2)):
             n.beam((x, a, Z2 - .46), (x, b, Z2 - .46), .3, .44, "Timber_Dark", .02, DRY)
         kit.brace(n, (x, -2.5), 2.75, Z2 - .7, .95, (0, -1), .16, .2, color=IN), kit.brace(n, (x, 2.5), 2.75, Z2 - .7, .95, (0, 1), .16, .2, color=IN)
 
-    # -- walls, ground
+
+def _south_walls(m):
+    """Open queue bay, inspection hatch with raised flaps, both gates and the planked store front."""
     y = -7.36
-    # south: open queue bay, inspection hatch with raised flaps, gate, planked store front
     kit.solid_bay(m, (-11.6, -4.4), (-7.0, -4.4), 0, Z2 - .4, [(1.0, 3.6, 1.05, 2.45, "bars")], "Plaster_Lime", "Plaster_Lime", t=.2, color=(.15, .1, 0, .9), dado=.95)
     kit.solid_bay(m, (-7.0, -4.4), (-7.0, -7.1), 0, Z2 - .4, [], "Timber_Worn", "Timber_Worn", t=.12, color=(.2, .1, 0, .7), in_color=IN)
     m.box((-9.3, -4.78, .45), (3.9, .44, .08), "Timber_Worn", 0, .015, (.1, .7, 0, 1)), [m.box((x, -4.78, .2), (.1, .36, .42), "Timber_Dark", 0, .012, (.2, .2, 0, 1)) for x in (-10.9, -9.3, -7.7)]
@@ -118,6 +114,10 @@ def build() -> Landmark:
     kit.solid_bay(m, (7.2, y), (11.6, y), .95, Z2 - .4, [], "Brick_Grey", "Plaster_Damp", t=.24, color=(.2, .1, .1, .15), in_color=(.2, .1, 0, 1))
     gate(m, (0, -7.36), 0, 3.9, 3.0, Z2 - .4)
     gate(m, (11.85, 5.0), 90, 3.2, 3.0, Z2 - .4)
+
+
+def _other_walls(m):
+    """Ground storey to the east, north and west."""
     ex = 11.80
     kit.solid_bay(m, (ex, -7.1), (ex, 3.45), .95, Z2 - .4, [(1.6, 2.9, 1.8, 2.7, "bars"), (6.7, 8.0, 1.8, 2.7, "bars")], "Brick_Grey", "Plaster_Damp", t=.24, color=(.2, .1, .1, .1), in_color=(.2, .1, 0, 1))
     kit.solid_bay(m, (ex, 6.55), (ex, 7.1), .95, Z2 - .4, [], "Brick_Grey", "Plaster_Damp", t=.24, frame=False)
@@ -130,7 +130,10 @@ def build() -> Landmark:
     m.beam((-ex, -4.4, Z2 - .9), (-ex, -7.3, Z2 - .9), .12, .2, "Timber_Dark", .014, (.25, .1, 0, .5))
     kit.stone_run(m, (-7.05, -4.42), (-7.05, -7.3), -.02, .5, .3, .26, color=(.2, .1, .1, .6))
 
-    # -- walls, loft
+
+def _loft_walls(m, roof):
+    """Upper storey with its shutters, grilles and gables."""
+    U = lambda x, y: float(roof.under(x, y))
     for i, (a, b) in enumerate(zip(PX, PX[1:])):
         w = b - a - .2
         ops = [(.45, 1.9, Z2 + .9, Z2 + 2.2, "shutter"), (w - 1.6, w - .5, Z2 + 1.0, Z2 + 2.1, "bars")] if i in (1, 4) else [(w / 2 - .7, w / 2 + .7, Z2 + .95, Z2 + 2.1, "bars" if i else "shutter")]
@@ -147,6 +150,9 @@ def build() -> Landmark:
         for y_ in (-1.4, 1.4):
             m.beam((sg * 11.96, y_ - .0, PLATE + .2), (sg * 11.96, y_, U(sg * 11.8, y_) - .06), .14, .16, "Timber_Dark", .015, (.2, .05, 0, .2), up=(0, 1, 0))
 
+
+def _hoist(m):
+    """Receiving deck at the loft door, and the cathead over the gate with its block and fall."""
     # The loft door opens onto a receiving deck. Tie its two cantilevers back
     # into the loft and keep the knees above the cart gate's 3 m lintel.
     kit.planks(m, -1.4, 1.4, -9.0, -7.22, Z2, "x", "Timber_Worn", .25, .065, color=(.14, .5, 0, .2))
@@ -172,23 +178,31 @@ def build() -> Landmark:
     kit.rope(m, [(0, -9.98, 3.3), (.3, -9.98, 2.65), (-.3, -9.98, 2.65), (0, -9.98, 3.3)], .016)
     m.beam((-.35, -9.98, 2.62), (.35, -9.98, 2.62), .05, .05, "Timber_Pale", .008, (.2, .6, 0, 0))
 
-    # -- floors
+
+def _floors(n):
+    """Flags below, boards with the hoist well and the stair opening above."""
     kit.flags(n, -11.7, 11.7, -7.2, 7.2, 0, "Stone_Paver", color=(.25, .12, 0, 1), size=(.8, 1.4), row=.7, rough=.005)
     n.box((0, 0, -.22), (23.6, 14.7, .2), "Earth", 0, 0, (.5, 0, 0, 1))
     well = (-2.0, 2.0, -2.2, 2.2)
     # The floor meets the top riser directly above the stair header.
-    kit.storey_floor(n, -11.7, 11.7, -7.22, 7.22, Z2, [well, st], "y", color=(.15, .15, 0, 1), jh=.26)
+    kit.storey_floor(n, -11.7, 11.7, -7.22, 7.22, Z2, [well, STAIR], "y", color=(.15, .15, 0, 1), jh=.26)
     for a, b in (((-2.05, -2.25), (2.05, -2.25)), ((2.05, -2.25), (2.05, 2.25)), ((2.05, 2.25), (-2.05, 2.25)), ((-2.05, 2.25), (-2.05, -2.25))):
         jn.balustrade(n, (*a, Z2), (*b, Z2), h=1.0)
         n.beam((*a, Z2 - .3), (*b, Z2 - .3), .2, .4, "Timber_Dark", .015, DRY)
-    # stair along the west wall
-    stair_joints = []
-    jn.stair(n, -10.6, -2.9, 0, Z2, 0, w=2.0, going=going, rise=Z2 / nr, joints=stair_joints)
-    from tools.shuangjin.arch.landmarks.teahouse import slope_rail
-    slope_rail(n, (-9.58, -2.9, 0), (-9.58, st[3], Z2 - Z2 / nr))
-    jn.balustrade(n, (-9.5, -3.05, Z2), (-9.5, 3.7, Z2), h=1.0), jn.balustrade(n, (-11.6, -3.05, Z2), (-9.5, -3.05, Z2), h=1.0)
 
-    # -- partitions between the strips: post-and-rail screens with gates, never full walls
+
+def _stair(n):
+    """Stair along the west wall. Returns its joints."""
+    stair_joints = []
+    jn.stair(n, -10.6, -2.9, 0, Z2, 0, w=2.0, going=GOING, rise=Z2 / RISERS, joints=stair_joints)
+    from tools.shuangjin.arch.landmarks.teahouse import slope_rail
+    slope_rail(n, (-9.58, -2.9, 0), (-9.58, STAIR[3], Z2 - Z2 / RISERS))
+    jn.balustrade(n, (-9.5, -3.05, Z2), (-9.5, 3.7, Z2), h=1.0), jn.balustrade(n, (-11.6, -3.05, Z2), (-9.5, -3.05, Z2), h=1.0)
+    return stair_joints
+
+
+def _partitions(n):
+    """Post-and-rail screens with gates between the strips, never full walls."""
     for y_, segs in ((-2.5, ((-7, -2.1), (2.1, 7))), (2.5, ((-7, -2.1), (7, 11.7)))):
         for a, b in segs:
             slat_screen(n, (a + .25, y_), (b - .25, y_), 2.5)
@@ -197,7 +211,9 @@ def build() -> Landmark:
     # duty cage in the storage strip
     slat_screen(n, (7.2, -2.3), (7.2, 2.3), 2.9, gap=(1.5, 3.1))
 
-    # -- fixtures: windlass at the well, inspection benches, racks
+
+def _fixtures(L, f):
+    """Racks, the windlass at the well and the inspection benches."""
     racks(f)
     windlass(f)
     for x0, x1 in ((-6.4, -2.9),):
@@ -208,7 +224,10 @@ def build() -> Landmark:
         f.hull_box(((x0 + x1) / 2, -6.15, .44), (x1 - x0, 1.0, .88))
     L.workbays.append({"room": "D2-01_Inspection", "rect": [-6.4, 5.65, -2.9, 6.65], "faces": "N"})
 
-    # -- roof frame
+
+def _roof_frame(n, roof):
+    """Trusses and purlins, with the boarded end of the sample room."""
+    U = lambda x, y: float(roof.under(x, y))
     for x in PX:
         kit.truss(n, roof, x, -7.3, 7.3, PLATE - .1, "x", .28, .38, .06, levels=(.62, .3), half=7.3)
     for y_ in (-4.4, -2.2, 0, 2.2, 4.4):
@@ -216,6 +235,9 @@ def build() -> Landmark:
         n.beam((-11.7, y_, z - .45), (11.7, y_, z - .45), .12, .2, "Timber_Dark", .01, DRY)
     kit.solid_bay(n, (-7, 7.1), (-7, 2.6), Z2, PLATE - .3, [(2.2, 3.9, Z2, Z2 + 2.4, "open")], "Timber_Worn", "Timber_Worn", t=.1, color=IN)
 
+
+def _lamps(L, f):
+    """Lanterns at the gate, the dispatch strip and the well."""
     p = kit.lantern(f, (0, -5.2, 3.9), .2, .42, "Paper_Lantern", 12, .5)
     L.light("Threshold", *p, 900, 800, 2350, True, 14)
     p = kit.lantern(f, (4.5, 4.6, 3.9), .18, .38, "Paper_Lantern", 12, .7)
@@ -224,6 +246,9 @@ def build() -> Landmark:
     L.light("Room", *p, 450, 650, 2350, False, 12)
     L.effect("Dust", 0, 0, 3.2, [180, 180, 300])
 
+
+def _finish(m, n, f, t, roof, pent, g, stair_joints):
+    """Weathering, with wear along the ways people take."""
     dry = [(-12.7, 12.3, -8.65, 8.55, roof.eave_z), (-12.3, -2.3, -8.85, -4, pent.eave_z)]
     ways = [([(0, -7.5, 0), (0, 0, 0), (0, 5, 0), (12, 5, 0)], 2.8), ([(-1, -4.6, 0), (-6.8, -4.0, 0), (-10.6, -3.6, 0)], 1.8), ([(-10.6, 4.4, Z2), (-6, 4.6, Z2), (-3, 0, Z2)], 1.6), ([(0, -7, Z2), (0, -3, Z2), (4, -4, Z2)], 2.0)]
     kit.finish(m, dry, base=g, seed=21, damp=.6, moss=.6, age=1.6, foot=.95, loss=1.0)
@@ -232,6 +257,9 @@ def build() -> Landmark:
     freight.finish(n, stair_joints)
     kit.finish(f, [(-20, 20, -20, 20, 20)], base=-3, seed=24)
 
+
+def _rooms(L):
+    """Rooms, their openings and what must stay clear."""
     W = "window"
     L.room("Queue", 0, 0, 3.8, (-11.5, -7.2, -7.3, -4.6), "porch", [{"kind": "open", "side": "S", "x": -9.4, "y": -7.3, "width": 4.2, "head": 3.4}, {"kind": "counter", "side": "N", "x": -9.0, "y": -4.6, "width": 2.6, "sill": 1.05}], True)
     L.room("Inspection", 0, 0, 3.5, (-6.8, 11.6, -7.2, -2.7), "workshop", [{"kind": "door", "side": "S", "x": 0, "y": -7.2, "width": 3.6, "head": 3.0}, {"kind": "counter", "side": "S", "x": -4.55, "y": -7.2, "width": 3.8, "sill": 1.05}, {"kind": W, "side": "S", "x": 4.55, "y": -7.2, "width": 1.5, "sill": 1.7}, {"kind": "open", "side": "N", "x": 0, "y": -2.7, "width": 3.8}, {"kind": "open", "side": "N", "x": 9.3, "y": -2.7, "width": 4.2}, {"kind": W, "side": "E", "x": 11.6, "y": -4.8, "width": 1.3, "sill": 1.8}], True, keep=[(-2, 2, -7.2, -2.7)])
@@ -241,6 +269,10 @@ def build() -> Landmark:
     L.room("LoftSouth", 1, Z2, 3.2, (-11.6, 11.6, -7.2, -3.1), "store", [{"kind": "door", "side": "S", "x": 0, "y": -7.2, "width": 2.0}, {"kind": W, "side": "S", "x": -5.6, "y": -7.2, "width": 1.5, "sill": .9}, {"kind": W, "side": "S", "x": 8.4, "y": -7.2, "width": 1.5, "sill": .9}], True, keep=[(-1.6, 1.6, -7.2, -3)])
     L.room("LoftEast", 1, Z2, 3.2, (2.3, 11.6, -3, 7.2), "store", [{"kind": W, "side": "E", "x": 11.6, "y": 0, "width": 4, "sill": 1.0}], True)
     L.room("Samples", 1, Z2, 3.2, (-11.6, -7.2, 4.1, 7.2), "office", [{"kind": "open", "side": "E", "x": -7.2, "y": 4.1, "width": 1.7}, {"kind": W, "side": "N", "x": -9.4, "y": 7.2, "width": 1.4, "sill": .95}, {"kind": "stair", "side": "S", "x": -10.6, "y": 4.1, "width": 2.0}])
+
+
+def _doors_and_views(L, g):
+    """Gates, the loft door, hooks and the review cameras."""
     L.door("Door", "SM_Door_Gate_150", 0, -7.36, 0, "S", 300, "CourtyardGate", wall=.27)
     L.door("BackDoor", "SM_Door_Gate_150", 11.85, 5.0, 0, "E", 300, "CourtyardGate", wall=.27)
     L.door("UpperDoor", "SM_Door_Plank_100", 0, -7.38, Z2, "S", 200, "DoubleHinged", wall=.18)
@@ -252,6 +284,40 @@ def build() -> Landmark:
     L.view("dispatch", (-6.0, 6.4, 1.6), (9, 3.8, 1.7), 78)
     L.view("loft", (9.8, -5.8, Z2 + 1.65), (-5, 2, Z2 + 1.4), 80)
     L.view("oblique", (24, -23, 14), (0, 0, 3.2), 50)
+
+
+def build() -> Landmark:
+    L = Landmark("D2-01", "CanalWarehouse")
+    L.trade = "Bonded storage"
+    m, n, f, t = L.mesh("Shell"), L.mesh("Interior"), L.mesh("Fixtures"), L.mesh("Roof")
+    g = L.grade["S"]
+    roof = roofs.Roof(-12, 12, -7.5, 7.5, PLATE, form="gable", axis="x", over={"S": 1.3, "N": 1.2, "E": .42, "W": .85}, pitch=29, curve=.26, lift=.03, sag=.1, tiers=1, ridge_kind="cap",
+                      ridge_h=.3, exposed=True, age=.7, moss=.6, seed="D2-01")
+    roof.build(t)
+    L.roofs.append((roof, -12.7, 12.3, -8.6, 8.5))
+    jn.vent(t, roof, -5.2, 0, "x", 2.6, 1.3, seed=1), jn.vent(t, roof, 6.4, 0, "x", 1.8, 1.2, seed=2)
+    pent = roofs.Skirt(-12, -2.35, -7.5, 7.5, 4.3, sides="S", depth=1.45, pitch=22, row=.32, course=.4, age=.8, moss=.7, seed="D2-01p", extend={"W": .4, "E": .1})
+    pent.build(m)
+
+    low = min(g, L.low) - .4
+    _stone_foot(m, low)
+    _cart_ramps(m, low, g)
+    L.steps = {"side": "S", "rect": [-2.1, 7.5, 2.1, 8.6]}
+    _outer_frame(m, n, roof)
+    _floor_frame(n)
+    _south_walls(m)
+    _other_walls(m)
+    _loft_walls(m, roof)
+    _hoist(m)
+    _floors(n)
+    stair_joints = _stair(n)
+    _partitions(n)
+    _fixtures(L, f)
+    _roof_frame(n, roof)
+    _lamps(L, f)
+    _finish(m, n, f, t, roof, pent, g, stair_joints)
+    _rooms(L)
+    _doors_and_views(L, g)
     return L
 
 

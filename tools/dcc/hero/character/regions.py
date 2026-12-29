@@ -13,7 +13,7 @@ from scipy.sparse.csgraph import breadth_first_order, connected_components, maxi
 ROOT = Path(__file__).resolve().parents[4]
 WORK = ROOT / 'Saved/HeroTeam/character/work'
 MAPS = ROOT / 'Staging/Characters/Shuangjin/HuaYan/Textures'
-MAKER = {'weights': 'hair_weights.py and sandal_weights.py', 'shading': 'shading_data.py'}  # the rest comes from read_source.py
+MAKER = {'weights': 'hair_weights.py, sandal_weights.py and hip_weights.py', 'shading': 'shading_data.py'}
 WORN, SKIN, EYE, HAIR = range(4)
 BARY = np.array([[1, 1, 1], [1.8, .6, .6], [.6, 1.8, .6], [.6, .6, 1.8]]) / 3.
 

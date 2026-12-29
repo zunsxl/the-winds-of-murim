@@ -491,8 +491,8 @@ def _populate_complete_r2_tree(root: Path, resident_p: SimpleNamespace) -> dict:
         {'file': h_paths['GLB'].name, 'errors': 0, 'warnings': 0, 'sha256': h_glb_sha},
     ]}) + '\n', r_hashes)
     _write_file(art / 'hair.json', json.dumps({'residents': [
-        {'asset': r_who, 'max_floating_mm': 0.3, 'max_sunk_mm': 4.0, 'reversed_normals': 0, 'warnings': [], 'sha256': r_glb_sha},
-        {'asset': h_who, 'max_floating_mm': 0.2, 'max_sunk_mm': 3.0, 'reversed_normals': 0, 'warnings': [], 'sha256': h_glb_sha},
+        {'asset': r_who, 'max_floating_mm': 0.3, 'max_sunk_mm': 0.4, 'reversed_normals': 0, 'warnings': [], 'sha256': r_glb_sha},
+        {'asset': h_who, 'max_floating_mm': 0.2, 'max_sunk_mm': 0.3, 'reversed_normals': 0, 'warnings': [], 'sha256': h_glb_sha},
     ]}) + '\n', r_hashes)
     _write_file(art / 'head.json', json.dumps({'residents': [
         {'asset': r_who, 'sha256': r_glb_sha, 'first_pass_sha256': p1_sha, 'faults': []},
@@ -500,11 +500,14 @@ def _populate_complete_r2_tree(root: Path, resident_p: SimpleNamespace) -> dict:
     ]}) + '\n', r_hashes)
     _write_file(art / 'retarget.json', json.dumps({'residents': [{'asset': r_who}]}) + '\n', r_hashes)
     _write_file(art / 'unreal.json', json.dumps({'residents': [
-        {'asset': r_who, 'joints': audit_r2.JOINTS + 1, 'lods': 3, 'material_slots': ['M']},
+        {'asset': r_who, 'joints': audit_r2.JOINTS + 1, 'lods': 3, 'material_slots': ['M'],
+         'fbx_sha256': {r_paths[k].relative_to(root).as_posix(): r_hashes[r_paths[k]] for k in ('FBX', 'LOD1', 'LOD2')}},
         {'asset': h_who, 'joints': audit_r2.JOINTS, 'lods': 3, 'slots': ['M']},
     ]}) + '\n', r_hashes)
     _write_file(art / 'poses.json', json.dumps({'residents': [
-        {'asset': r_who, 'max_joint_error_mm': 0.4},
+        {'asset': r_who, 'max_joint_error_mm': 0.4,
+         'fbx_sha256': {f.relative_to(root).as_posix(): h for f, h in r_hashes.items()
+                        if f.parent == stage / 'Clips' and f.name.startswith(f'A_{r_who}_')}},
         {'asset': h_who, 'max_joint_error_mm': 0.3},
     ]}) + '\n', r_hashes)
 
@@ -602,13 +605,51 @@ class TestAuditR2(unittest.TestCase):
         self.assertIn('at most 12', audit_r2.judge(audit_r2.HEIGHT, {'ok': True, 'value': 10.0, 'limit': 15.0, 'reason': 'hair knot'}, 5.0))
         self.assertIn('limit 5', audit_r2.judge(audit_r2.HEIGHT, {'ok': False, 'value': 6.0, 'limit': 5.0}, 5.0))
 
-        self.assertEqual(audit_r2.under_skin(core.stem(audit_r2.HERO)), audit_r2.HER_ROOTS)
-        self.assertEqual(audit_r2.under_skin('SK_SJ2_01_TestNPC'), audit_r2.UNDER_SKIN)
+        self.assertEqual(audit_r2.under_skin(core.stem(audit_r2.HERO)), 1.)
+        self.assertEqual(audit_r2.under_skin('SK_SJ2_01_TestNPC'), 1.)
 
         known = audit_r2.slots()
         self.assertEqual(known['EyeWet'], [set()])
         self.assertIn({'D', 'N', 'ORM', 'MSK', 'CLS'}, known['<Key>'])
         self.assertIn({'DA', 'HRT'}, known['HuaYan_Hair'])
+
+    def test_knot_reason_belongs_to_the_same_height_measurement(self):
+        row = {'ok': True, 'value': 8.6, 'limit': 12.}
+        height = {'highest': 'Hair', 'error_mm': 8.6, 'reason': 'hair knot'}
+
+        def verdict(native):
+            measured = audit_r2.height_row({'native': {'height': native}}, row)
+            return audit_r2.judge(audit_r2.HEIGHT, measured, 5.)
+
+        self.assertEqual(verdict(height), '')
+        for change in ({'highest': 'Body'}, {'error_mm': 8.5}, {'reason': 'other'}):
+            self.assertIn('at most 5', verdict({**height, **change}))
+        self.assertNotIn('reason', row)
+
+    def test_lab_shared_and_helper_joints_must_both_match(self):
+        self.assertTrue(audit_r2.same_skeleton({'joints': 90}, 90))
+        self.assertTrue(audit_r2.same_skeleton({'joints': 89, 'helpers': 1}, 90))
+        for bad in ({'joints': 88, 'helpers': 2}, {'joints': 89, 'helpers': True},
+                    {'joints': 89, 'helpers': 2}, {'joints': 90, 'helpers': 0}):
+            self.assertFalse(audit_r2.same_skeleton(bad, 90))
+
+    def test_lab_must_follow_every_export_even_when_joint_counts_agree(self):
+        self._patch_core_paths(self.shared_layout)
+        paths = audit_r2.expected(self.p1)
+        objs = [paths[k] for k in ('FBX', 'LOD1', 'LOD2')]
+        clips = [core.STAGE / 'Clips' / f'A_{core.stem(self.p1)}_{c}.fbx' for c in ('Walk', 'Act')]
+        sums = {p: str(i) for i, p in enumerate(objs + clips)}
+
+        def row(files):
+            return {'fbx_sha256': {audit_r2.name(p): sums[p] for p in files}}
+
+        mesh, poses = row(objs), row(clips)
+        poses['fbx_sha256']['Saved/Stand.fbx'] = 'lab-only'
+        self.assertTrue(audit_r2.import_matches(self.p1, mesh, poses, sums))
+        for p in sums:
+            self.assertFalse(audit_r2.import_matches(self.p1, mesh, poses, {**sums, p: 'replaced'}))
+        self.assertFalse(audit_r2.import_matches(self.p1, mesh, row(clips[:1]), sums))
+        self.assertFalse(audit_r2.import_matches(self.p1, {}, poses, sums))
 
     def test_main_clean_pass_and_list_mode(self):
         layout = self.shared_layout
@@ -1293,7 +1334,7 @@ class TestCheckSeen(unittest.TestCase):
              mock.patch.object(check_seen, 'SIDES', (0, 180)), \
              mock.patch.object(check_seen, 'ProcessPoolExecutor', _SyncPool):
 
-            # 1. Passing run where declared entry covers the poke under a generous limit, plus an unused entry
+            # 1. Even a generous annotation cannot waive the full visible area.
             self._setup_cast(1, seen_entries=[
                 {'pose': 'stance', 'view_degrees': 0, 'piece': ['Body'], 'through': ['Skirt front'], 'limit_mm2': 50000, 'why': 'accepted'},
                 {'pose': 'step_4', 'view_degrees': 180, 'piece': ['Body'], 'through': ['Skirt front'], 'limit_mm2': 100, 'why': 'old'},
@@ -1302,11 +1343,11 @@ class TestCheckSeen(unittest.TestCase):
             with mock.patch.object(sys, 'argv', ['check_seen.py', str(art_dir), '--pictures', str(pic_dir)]), contextlib.redirect_stdout(buf):
                 with self.assertRaises(SystemExit) as cm:
                     check_seen.main()
-            self.assertFalse(cm.exception.code)
+            self.assertTrue(cm.exception.code)
             report = json.loads((art_dir / 'seen.json').read_text(encoding='utf-8'))
             row = report['residents'][0]
-            self.assertTrue(row['passed'])
-            self.assertGreater(row['stance_walk']['mm2'], 0)
+            self.assertFalse(row['passed'])
+            self.assertGreater(row['stance_walk']['mm2'], check_seen.LIMIT)
             self.assertEqual(row['stance_walk']['counts_mm2'], 0)
             self.assertGreater(row['stance_walk']['under_hem_mm2'], 0)
             self.assertGreater(row['above_waist_mm2']['mm2'], 0)

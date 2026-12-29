@@ -25,6 +25,82 @@ python -B "$t/sheet.py" out.jpg --columns 2 before.png after.png
 
 `--only` and `--skip` limit the stages. Give parallel tests their own `--folder` and `--scene`.
 
+### Rebuild a refined resident
+
+[refine.py](refine.py) starts from the delivered packed scene at `714b5ce28492c20b53a78ad7088b8b8febf46612`. Keep that commit accessible and fetch its LFS objects. The command checks the SHA-256 of the input rig and each retained clip against the Git pointers. It uses the current delivered textures except for the weaver's body colour and ORM maps. It recovers those two from the same commit before applying the correction below the ear. This route preserves the settled garments, hand repairs and painted maps. A fresh simulation of the earlier stages can give different folds.
+
+With Git LFS, the pinned first-pass sources, the delivered textures, Node and `gltf-validator` installed, run from the repository root. Set `MURIM_BLENDER` to Blender 5.2.5. The example uses the watchman. See `RESIDENTS` for the supported numbers.
+
+```powershell
+$t = "tools/dcc/shuangjin_r2"
+$i = 24
+$out = "Saved/ShuangjinR2/refine/{0:D2}" -f $i
+git lfs fetch origin 714b5ce28492c20b53a78ad7088b8b8febf46612 --include="ArtSource/Characters/ShuangjinR2/rig/**,Staging/Characters/ShuangjinR2/Clips/**,Staging/Characters/ShuangjinR2/Textures/Weaver/**"
+python -B "$t/slot.py" blender "$t/hair_mesh.py" -- --ids $i
+python -B "$t/hair_groom.py" --ids $i
+$env:MURIM_ROLE = "render station"
+python -B "$t/slot.py" blender "$t/refine.py" -- --id $i
+python -B "$t/check_hair.py" --folder "$out/staging/GLB" --out "$out/art/hair.json"
+python -B "$t/check_head.py" --folder "$out/staging/GLB" --out "$out/art/head.json"
+python -B "$t/check_khronos.py" --art "$out/art" --stage "$out/staging"
+python -B "$t/check_seen.py" "$out/art" --workers 3
+python -B "$t/check_record.py" "$out/art"
+python -B "$t/slot.py" blender "$t/check_rebuild.py" -- --id $i --build Saved/ShuangjinR2/refine
+python -B "$t/assemble.py" $out --replace --dry
+```
+
+Stop on any failure. Inspect `$out/art/CHECKS.md` for missing or stale evidence. When reproducing this delivery, [check_rebuild.py](check_rebuild.py) compares the packed scene to the checked-in rig. For a new design, pass `--reference` with the directory of the approved trial's packed rigs. Compare the vertices, weights, UVs, dye, expression shapes, stance and animation keys after export on both sides. A round trip to centimetres during FBX export can change the last bit of a coordinate.
+
+The inputs to the final build include the packed rig and the hair solve. Only the thinning priorities come from the solve. [finish_levels.py](finish_levels.py) takes each surviving card's geometry, dye, normals and UVs from the edited model. It refuses an ambiguous match.
+
+The per-person `cast/NN/finish.py` hook handles fitted details and lists performances to replace in `CLIPS`. The staff and spear are specified in `pose.json`. Cloth colour, drape and weight repairs have separate settings. [finish_hair.py](finish_hair.py) works last, before export. The output under `Saved` includes a packed source, all clips, three FBX detail levels, GLB, reimport report and posed meshes. Review those same bytes in the [Unreal lab](engine/README.md), then run the assembly command without `--dry` for accepted builds. Refresh the separate head, hair, Khronos and visibility records with the matching rows.
+
+#### Prepare the working build for Unreal
+
+Use the same `$t`, `$out` and `$i` as above. Set `MURIM_UNREAL` to the editor command executable. The lab needs a numbered copy of the **exported** rig and reads working textures from a shared directory. Save any local paint edits first and let other lab runs finish. This step replaces differing copies in `Saved/ShuangjinR2/maps`, including the weaver's corrected colour and ORM maps when rebuilding 18. It verifies every copy before capture. The mesh levels and clips come directly from this build's staging directory.
+
+```powershell
+$scenes = "$out/scenes"
+@'
+import hashlib, shutil, sys
+from pathlib import Path
+
+build, scenes = map(Path, sys.argv[1:3])
+number = int(sys.argv[3])
+rig, = (build / "art/rig").glob(f"SK_SJ2_{number:02d}_*.blend")
+textures = build / "staging/Textures"
+maps = Path("Saved/ShuangjinR2/maps")
+files = [(rig, scenes / f"{number:02d}.blend")]
+files.extend((p, maps / p.relative_to(textures)) for p in textures.rglob("*") if p.is_file())
+if len(files) == 1:
+    raise SystemExit("No staged textures")
+for source, target in files:
+    target.parent.mkdir(parents=True, exist_ok=True)
+    expected = hashlib.sha256(source.read_bytes()).digest()
+    if not target.exists() or hashlib.sha256(target.read_bytes()).digest() != expected:
+        shutil.copy2(source, target)
+    if hashlib.sha256(target.read_bytes()).digest() != expected:
+        raise SystemExit(f"Copy mismatch at {target}")
+'@ | python -B - $out $scenes $i
+if ($LASTEXITCODE) { throw "Lab preparation failed" }
+python -B "$t/engine/capture.py" --source r2 --ids $i --scenes $scenes --stage "$out/staging" --sets look close --label "refine_$i"
+```
+
+Keep these input paths for the other [camera sets](engine/README.md). Check the imports and poses against the rebuilt files before accepting the views.
+
+### Verify the delivered residents
+
+Fetch the full second pass with LFS. From the repository root, run the following in PowerShell. The resident audit checks the package and the pinned first pass, and compares the reopened Unreal records to the delivered meshes, detail levels and clips. Resident numbers stop at 24 because Hua Yan has a separate review.
+
+```powershell
+$t = "tools/dcc/shuangjin_r2"
+$residents = 1..24
+python -B "$t/check_record.py" ArtSource/Characters/ShuangjinR2 Saved/ShuangjinR2
+python -B "$t/audit_r2.py" --ids @residents
+```
+
+Read [the comparison notes](../../../ArtSource/Characters/ShuangjinR2/REFINEMENT.md) alongside the result. A technical pass leaves the visual decisions and owner questions open.
+
 ### Check the face on the exported model
 
 ```powershell
@@ -77,7 +153,7 @@ Per-person values live in `cast/<NN>/<domain>.json`. Work that only one person n
 | `M_SJ2_Eye`, `M_SJ2_EyeWet` | Eyeball, tear line | `D` with iris variants |
 | `M_SJ2_Mouth`, `M_SJ2_Lash` | Teeth and tongue, lashes | `D`, `ORM` or `DA` |
 | `M_SJ2_Hair` | All hair cards, dyed by `Dye` | `DA` (alpha strands), `HRT` (R root to tip, G strand ID, B depth), `FLOW` optional |
-| `M_SJ2_Hemp`, `Linen`, `Silk`, `Quilt`, `Leather`, `Lacquer`, `Iron`, `Bronze`, `Timber`, `Rope`, `Ceramic`, `Brocade` | New garments and equipment. Opaque tiles, dyed by `Dye` | `D` (near-white detail), `N`, `ORM` |
+| `M_SJ2_Hemp`, `Linen`, `Silk`, `Quilt`, `Leather`, `Lacquer`, `Iron`, `Bronze`, `Timber`, `Rope`, `Ceramic`, `Brocade`, `Damask` | New garments and equipment. Opaque tiles, dyed by `Dye` | `D` (near-white detail), `N`, `ORM` |
 | `M_SJ2_Fray`, `M_SJ2_Straw` | Torn hems, straw. Two-sided masked cards | `DA`, `N` |
 | `M_SJ2_HuaYan_Hair` | Hua Yan's hair cards, with values of their own. The maps are those of `M_SJ2_Hair` | `DA`, `HRT` |
 | `M_SJ_HuaYan_Body` | Hua Yan's skin, moulded hair and painted dress. Locked but for the skin, with new maps under the pinned names in `Textures/HuaYan` | `D`, `N`, `ORM`, `MSK` |

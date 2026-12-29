@@ -1,6 +1,6 @@
 # How Hua Yan runs
 
-Movement study · 27 December 2026 · v0.3.0 at `6f3584e4b` · Proposed direction · Built on 28 December 2026, see the [rework](../reviews/v0.3.0/running-rework.md) and the [reference match](../reviews/v0.3.0/reference-match.md)
+Movement study · 27 December 2026 · v0.3.0 at `6f3584e4b` · Proposed direction · Built on 28 December 2026, see the [rework](../reviews/v0.3.0/running-rework.md), the [reference match](../reviews/v0.3.0/reference-match.md) and the [stride and turn follow-up](../reviews/v0.3.0/stride-and-cuts.md)
 
 ## Lead reference · Sword and Fairy
 
@@ -52,10 +52,12 @@ The [animation recipes](../../tools/dcc/hero/animation/recipes.py) use the ACCAD
 
 | Flat ground | Speed | Steps per second | One full left-to-left cycle at 60 fps | Shoulder distance |
 | --- | ---: | ---: | ---: | ---: |
-| Jog | 3.8 m/s | 3.00 | 40 frames | 3.5 m |
+| Jog | 3.8 m/s | 3.30 | 36 frames | 3.5 m |
 | Sprint | 5.9 m/s | 3.75 | 32 frames | 4 m |
 
-These are the project's [movement settings](../../Content/Data/HeroMovement.json), [authored loops](../../Content/Data/HeroAnimation.json) and [camera trials](../specs/v0.3.0.md). The [movement guide](../movement-baseline.md#decisions-for-the-owner) still mentions 27 clips. The live manifest and [technical spec](../specs/v0.3.0-technical-spec.md) list 31. The [last movement review](../reviews/v0.3.0/movement-106.md) flags wrist visibility and hair recovery. The [art review record](../reviews/v0.3.0/README.md) says its editor captures are outside the repository. This study does not judge a new in-engine performance.
+On 28 December the owner approved trying the lead runner's cadence if the turn and ground contact checks held. The [follow-up](../reviews/v0.3.0/stride-and-cuts.md) moved the flat jog from 3.00 steps a second and 40 frames to the values above. The source cycle plays by distance. The stair jog stays at 3.00.
+
+These are the project's [movement settings](../../Content/Data/HeroMovement.json), [authored loops](../../Content/Data/HeroAnimation.json) and [camera trials](../specs/v0.3.0.md). The [movement guide](../movement-baseline.md#current-baseline), live manifest and [technical spec](../specs/v0.3.0-technical-spec.md) all reflect the 32 imported clips. The earlier 27 December [movement study](../reviews/v0.3.0/movement-106.md) flagged wrist visibility and hair recovery, followed by the 28 December [rework](../reviews/v0.3.0/running-rework.md), [reference match](../reviews/v0.3.0/reference-match.md) and [stride and turn follow-up](../reviews/v0.3.0/stride-and-cuts.md). The [art review record](../reviews/v0.3.0/README.md) says its editor captures are outside the repository. This study does not judge a new in-engine performance.
 
 ## Checks for a future animation pass
 
