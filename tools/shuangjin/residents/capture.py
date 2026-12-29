@@ -75,9 +75,9 @@ NARROW = {"figure": (400, 350, 300), "back": (220,), "level": (700, 600, 500, 40
 HAND = {("figure", 3): (450, -25),   # the corner of the quay hides the blade of the adze
         ("figure", 15): (450, 55),   # at 40 degrees the stone rail hides the toes and the foot of the staff
         ("figure", 22): (450, -12),  # straight in front, a post of the shrine cuts the frame
-        ("lod1550", 4): (1550, 64), ("lod1650", 4): (1650, 64),       # over a bench
-        ("lod1550", 16): (1550, -48), ("lod1650", 16): (1650, -48),  # clear the trunk of the tree
-        ("lod3100", 24): (3100, -157), ("lod3300", 24): (3300, -157)}  # from the front a tree covers him
+        ("lod1550", 4): (1550, 54), ("lod1650", 4): (1650, 54),       # clear the handle of the capstan
+        ("lod1550", 16): (1550, -44), ("lod1650", 16): (1650, -44),  # clear the maple leaves over the sword
+        ("lod3100", 24): (3100, -162), ("lod3300", 24): (3300, -162)}  # between the bamboo and the cottage roof
 GROUPS = {"portrait": ["portrait"], "eyes": [f"eyes-{k}" for k in EYES], "figure": ["figure"], "back": ["back"],
           "shoulder": ["shoulder"], "closed": ["shoulder-closed"], "lod": [f"lod{cm}" for cm in LODS], "levels": list(LEVELS)}
 NOON_ONLY = ("eyes", "lod", "back", "closed", "levels")

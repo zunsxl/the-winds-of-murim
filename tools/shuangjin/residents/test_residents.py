@@ -297,6 +297,16 @@ class Captures(unittest.TestCase):
                 self.assertEqual(image.getpixel((0, 0)), (2, 2, 129))
                 self.assertEqual(image.getpixel((7, 1)), (5, 3, 129))
             self.assertEqual(json.loads((root / "key.json").read_text())["residents"][0]["id"], 7)
+            eyes = []
+            for i in range(4):
+                frame = Path(tmp, f"look-{i}.png")
+                Image.new("RGB", (8, 6), (i, 2, 145)).save(frame)
+                frame.with_suffix(".json").write_text(json.dumps({"sha256": capture.city_capture.digest(frame), "frameSeal": "b"}))
+                eyes.append(frame)
+            self.assertEqual(packets.join(eyes, (4, 2), Path(tmp, "looks.png"))["columns"], 2)
+            with Image.open(Path(tmp, "looks.png")) as looks:
+                self.assertEqual(looks.size, (8, 4))
+                self.assertEqual([looks.getpixel((x, y))[0] for y in (0, 2) for x in (0, 4)], list(range(4)))
             photo.write_bytes(b"stale")
             with self.assertRaisesRegex(ValueError, "changed during assembly"):
                 packets.join([photo], (4, 2), first)

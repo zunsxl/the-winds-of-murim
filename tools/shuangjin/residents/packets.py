@@ -5,7 +5,7 @@
 
 Give each reviewer only their own D or R directory. Withhold key.json, source frames,
 prior findings and all controls until the unaided reading is on record. The PNGs are
-native centre crops. Where several views share a sheet they run left to right.
+native centre crops. Read left to right and then down for the four gaze directions.
 """
 from __future__ import annotations
 
@@ -60,8 +60,8 @@ def layout(number, frames):
     yield "11-levels", (750, 1170), [frames["epic", view, "noon"] for view in capture.LEVELS]
     for name, preset, views, size in (
             ("12-blink", "epic", ("open", "half", "closed"), (640, 450)),
-            ("13-gaze", "epic", ("left", "right", "up", "down"), (560, 450)),
-            ("14-low-eyes", "low", ("closed", "left"), (500, 370))):
+            ("13-gaze", "epic", ("left", "right", "up", "down"), (720, 580)),
+            ("14-low-eyes", "low", ("closed", "left"), (560, 420))):
         yield name, size, [frames[preset, "eyes-" + view, "noon"] for view in views]
 
 
@@ -70,7 +70,10 @@ def join(paths, size, target):
     from PIL import Image
 
     width, height = size
-    sheet = Image.new("RGB", (width * len(paths), height))
+    # A turn moves the eye pair horizontally by up to 142 px and vertically by 201 px
+    # from the centre. Keep the entire arc on the sheet, including the outer lashes.
+    columns = 2 if len(paths) == 4 else len(paths)
+    sheet = Image.new("RGB", (width * columns, height * (len(paths) // columns)))
     sources = []
     for index, path in enumerate(paths):
         record = json.loads(path.with_suffix(".json").read_text(encoding="utf-8"))
@@ -81,11 +84,11 @@ def join(paths, size, target):
             if min(x, y) < 0:
                 raise ValueError(f"{path} is smaller than its crop")
             box = (x, y, x + width, y + height)
-            sheet.paste(image.crop(box).convert("RGB"), (index * width, 0))
+            sheet.paste(image.crop(box).convert("RGB"), ((index % columns) * width, (index // columns) * height))
         sources.append(dict(file=path.relative_to(capture.OUT).as_posix(), sha256=record["sha256"],
                             frameSeal=record["frameSeal"], box=box))
     sheet.save(target, compress_level=2)
-    return dict(sha256=capture.city_capture.digest(target), sources=sources)
+    return dict(sha256=capture.city_capture.digest(target), columns=columns, sources=sources)
 
 
 def make_packet(root, groups, missing):
