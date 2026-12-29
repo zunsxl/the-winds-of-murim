@@ -1,0 +1,18 @@
+{
+  "swatches": {
+    "Silk jacket": "3F2630",
+    "Jacket facing": "263634",
+    "Left sleeve hem": "263634",
+    "Right sleeve hem": "263634",
+    "Full skirt": "233633",
+    "Caddy cord rib 1": "324944",
+    "Caddy cord rib 2": "314743",
+    "Caddy cord rib 3": "314743",
+    "Caddy cord rib 4": "304642",
+    "Caddy cord hanger": "304642"
+  },
+  "gathers": {"l": 5.0, "r": 4.5},
+  "marks": [
+    {"piece": "Silk sash", "from": [-29, -174, 1028], "to": [-12, -179, 998], "radius": [37, 35, 25], "lab": [2, 0, -1], "wear": 0.12}
+  ]
+}

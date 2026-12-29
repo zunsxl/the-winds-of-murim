@@ -477,7 +477,8 @@ Four residents represent each of Shuangjin’s six districts. The local review i
 | Record | Entry |
 |---|---|
 | Source models | The packed files and textures of the first pass above, whose [ledger](Characters/Shuangjin/ledger.json) lists the Tripo Studio generations. Hua Yan starts from her [study](Characters/Shuangjin/HuaYan/ledger.json) |
-| New generations, downloads | None |
+| [NPC refinements](Characters/ShuangjinR2/REFINEMENT.md) | The reviewed second-pass rigs and performances at `714b5ce28`, their delivered maps, and project-authored changes to the meshes, fibre colours, cloth, weights and poses in [refine.py](../tools/dcc/shuangjin_r2/refine.py) and the per-resident scripts. Hua Yan stays unchanged. |
+| New generations or imported art | None. Reference photographs and frames stay outside the builds and repository. |
 | New geometry and textures | Made in this project by the [scripts](../tools/dcc/shuangjin_r2/README.md) in Blender 5.2.5 (Hua Yan: 5.2.3) and Python 3.12 |
 | References | [Target frames](../docs/character-baseline.md#target-frames) of *Phantom Blade Zero*, studied for finish only. None is in the repository |
 | Rights | As recorded for the first pass: the owner confirmed the Tripo rights for these 24 residents and Hua Yan on 26 December 2026 |

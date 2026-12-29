@@ -606,6 +606,9 @@ def reduce(ctx, level):
     data = solved(ctx.p.i)
     if data is None:
         return None
+    if ctx.arm.get('finished_groom'):
+        import finish_levels
+        data = finish_levels.packed(ctx.object('Hair'), data)
     obj = mesh_of(ctx, data, level, f"{ctx.name('Hair')}_LOD{level}")
     ctx.link(obj)
     follow(ctx, obj)

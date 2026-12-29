@@ -67,6 +67,12 @@ def view(name, i, marks):
         return hair_view(name, i, marks)
     if name in ('hand_l', 'hand_r'):
         return orbit(marks[name], 2., 35. if name == 'hand_l' else -35., 6., square, .34)
+    if name == 'collar':
+        return orbit((nx, ny - 8., nz - 4.), 2., -30., 1.6, square, .48)
+    if name in ('sleeve_l', 'sleeve_r'):
+        return orbit((0., 0., tall * .69), 2., 75. if name == 'sleeve_l' else -75., 3., square, .79)
+    if name == 'waist':
+        return orbit((0., 0., tall * .51), 2., 13., 4., square, .64)
     if name in ('torso', 'torso_back', 'legs'):
         return orbit((0., 0., tall * (.27 if name == 'legs' else .66)), 2., 155. if name == 'torso_back' else -14., 3.,
                      square, tall * .0052)

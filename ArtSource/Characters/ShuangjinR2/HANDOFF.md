@@ -1,6 +1,8 @@
 # Shuangjin character handoff
 
-[PR #105](https://github.com/zunsxl/the-winds-of-murim/pull/105) · Draft · 28 December 2026
+[PR #105](https://github.com/zunsxl/the-winds-of-murim/pull/105) · Record of 28 December 2026
+
+For work after `714b5ce28`, start with the [new comparisons and unresolved problems](REFINEMENT.md) and the [current delivery table](README.md#state-of-every-person). The readings, measurements and priority list below belong to the 28 December builds.
 
 **All 24 residents are rebuilt or confirmed, and no rebuild is open.** Of the 24, 22 passed a full build and two independent blind readings in the rounds of 28 December. 01 and 12 keep their accepted delivery of 27 December. Hua Yan (25) is unchanged. All are still separate from the game, and production approval stays open.
 
@@ -91,7 +93,7 @@ The older question about dark spots at Hua Yan's inner eye corners is also open.
 
 ## How to resume
 
-1. Check out `t3/refine-unfinished-character-models` and fetch the Git LFS assets for both Shuangjin passes. Read the [delivery table](README.md#state-of-every-person), [face findings](FACES.md) and [tool instructions](../../../tools/dcc/shuangjin_r2/README.md#run-it).
+1. Fetch the Git LFS assets for both Shuangjin passes. Read the [delivery table](README.md#state-of-every-person), [face findings](FACES.md) and [tool instructions](../../../tools/dcc/shuangjin_r2/README.md#rebuild-a-refined-resident). The refined residents start with a pinned set of packed second-pass sources.
 2. Work in [the resident's source folder](../../../tools/dcc/shuangjin_r2/cast/). Check shared hooks before editing them. 01, 07 and 14 use steps from 16, 02 as well. 10 uses 22, 12 uses 16 and 22, 13 uses 21 and 22, 18 uses 22, 20 uses 07 and 16, 21 uses 07, 13 and 22, and 22 uses 13, 16 and 21.
 3. **Start from the delivered textures.** They are the maps the builds used. `keep_packed.py <NN> --copy` puts them in place, and only new paint needs a bake. The [tool instructions](../../../tools/dcc/shuangjin_r2/README.md) name the steps after a bake.
 4. Use Blender 5.2.5 for residents and route Blender and Unreal through `slot.py`. Keep each trial in its own working folder.

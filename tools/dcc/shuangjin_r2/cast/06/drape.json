@@ -1,0 +1,9 @@
+{
+  "pieces": ["Oilcloth apron"],
+  "zones": [
+    {
+      "height": [0.80, 0.65],
+      "centre_x": 0.0, "half_width": 0.10, "share": 0.32, "move_y": -0.011
+    }
+  ]
+}
