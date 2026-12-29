@@ -103,18 +103,27 @@ bool HasPossibleGrowth(const FMurimCultivationState& State, const FMurimMethodEn
 	return Method.bKnown || !Method.bAttunedBefore;
 }
 
-/** Another method of this path that was once practiced in full. */
-bool HasFormerMethod(const FMurimCultivationState& State, const FMurimMethodEntry& Practiced)
+/** The first method of a path is attuned at once, so a path that has ever had one has an attuned one. */
+bool HasAttunedMethod(const FMurimCultivationState& State, EMurimCultivationPath Path)
 {
 	for (int32 Index = 0; Index < MurimCultivation::MethodCount; ++Index)
 	{
-		const FMurimMethodEntry& Entry = *MurimCultivation::FindMethod(MethodAt(Index));
-		if (Entry.Path == Practiced.Path && Entry.Method != Practiced.Method && State.Methods[Index].bAttunedBefore)
+		if (MurimCultivation::FindMethod(MethodAt(Index))->Path == Path && State.Methods[Index].bAttunedBefore)
 		{
 			return true;
 		}
 	}
 	return false;
+}
+
+int32 CountKnownMethods(const FMurimCultivationState& State, EMurimCultivationPath Path)
+{
+	int32 Count = 0;
+	for (int32 Index = 0; Index < MurimCultivation::MethodCount; ++Index)
+	{
+		Count += MurimCultivation::FindMethod(MethodAt(Index))->Path == Path && State.Methods[Index].bKnown ? 1 : 0;
+	}
+	return Count;
 }
 
 /**
@@ -162,20 +171,19 @@ bool HasPossiblePractice(const FMurimCultivationState& State, EMurimCultivationP
 	if (Path.Method == EMurimCultivationMethod::None)
 	{
 		// Training takes a method, and nobody goes back to having none.
-		FMurimMethodEntry Nothing;
-		Nothing.Path = PathId;
 		return Path.StagesEntered == 0 && Path.Effort == 0 && Path.ReattunementSpan == 0 &&
 		       Path.NextMethod == EMurimCultivationMethod::None && Path.NextCatalyst == EMurimEvolutionCatalyst::None &&
-		       Path.ChangeHoursLeft == 0.0 && !HasFormerMethod(State, Nothing);
+		       Path.ChangeHoursLeft == 0.0 && !HasAttunedMethod(State, PathId);
 	}
 	const FMurimMethodEntry* Practiced = MurimCultivation::FindMethod(Path.Method);
 	if (!Practiced || Practiced->Path != PathId || !Known(State, *Practiced).bKnown)
 	{
 		return false;
 	}
+	// Attuning takes a switch, and so a second method. That one need not have been attuned itself before it was left.
 	const bool bAttuned = Path.ReattunementLeft == 0;
 	const bool bPossibleAttunement = bAttuned ? Path.ReattunementSpan == 0 && Known(State, *Practiced).bAttunedBefore
-	                                          : HasFormerMethod(State, *Practiced);
+	                                          : HasAttunedMethod(State, PathId) && CountKnownMethods(State, PathId) > 1;
 	return bPossibleAttunement && HasPossibleChange(State, Path, *Practiced);
 }
 } // namespace
