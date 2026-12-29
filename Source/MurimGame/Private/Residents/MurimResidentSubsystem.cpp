@@ -4,15 +4,19 @@
 #include "CollisionQueryParams.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "Core/MurimConstants.h"
 #include "Core/MurimGameMode.h"
 #include "Core/MurimTimeWeatherSubsystem.h"
 #include "Engine/AssetManager.h"
 #include "Engine/SkeletalMesh.h"
+#include "Engine/StaticMesh.h"
 #include "Engine/StreamableManager.h"
 #include "Engine/World.h"
 #include "Hero/MurimHeroCharacter.h"
+#include "Materials/MaterialInterface.h"
 #include "Misc/PackageName.h"
+#include "MurimResidentSoles.h"
 #include "Residents/MurimResidentActor.h"
 #include "Residents/MurimResidentAnimInstance.h"
 #include "Residents/MurimResidentData.h"
@@ -34,6 +38,68 @@ UObject* FindLoaded(const FString& ObjectPath)
 	return FPackageName::DoesPackageExist(FPackageName::ObjectPathToPackageName(ObjectPath))
 	           ? FSoftObjectPath(ObjectPath).TryLoad()
 	           : nullptr;
+}
+
+// These six workrooms have unshadowed lamps. A standing shoe still occludes the light near the floor.
+constexpr const TCHAR* ContactCube = TEXT("/Engine/BasicShapes/Cube.Cube");
+constexpr const TCHAR* ContactMaterial = TEXT("/Game/Characters/Residents/Surfaces/M_SJ2_Contact.M_SJ2_Contact");
+
+bool NeedsSoleContact(int32 Id)
+{
+	return Id == 5 || Id == 7 || Id == 8 || Id == 9 || Id == 10 || Id == 12;
+}
+
+/** A translucent volume uses opaque scene depth to limit occlusion to the floor near each sole.
+ * The stance fixes both feet. A walking actor would need to pose the segments with the feet instead.
+ */
+void AddSoleContact(AMurimResidentActor& Person)
+{
+	using namespace MurimResidentSoles;
+	static_assert(UE_ARRAY_COUNT(ById) == FMurimResidentsConfig::CastSize + 1);
+	const int32 Id = Person.GetResident().Id;
+	if (!NeedsSoleContact(Id))
+	{
+		return;
+	}
+	UStaticMesh* Cube = Cast<UStaticMesh>(FindLoaded(ContactCube));
+	UMaterialInterface* Material = Cast<UMaterialInterface>(FindLoaded(ContactMaterial));
+	if (!Cube || !Material)
+	{
+		UE_LOG(LogMurimGame, Warning, TEXT("No sole contact surface for resident %d"), Id);
+		return;
+	}
+
+	auto* Contact = NewObject<UStaticMeshComponent>(&Person, TEXT("SoleContact"), RF_Transient);
+	Contact->SetupAttachment(Person.GetRootComponent());
+	Contact->SetMobility(EComponentMobility::Movable);
+	Contact->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Contact->SetGenerateOverlapEvents(false);
+	Contact->SetComponentTickEnabled(false);
+	Contact->SetCanEverAffectNavigation(false);
+	Contact->SetCastShadow(false);
+	Contact->SetAffectDynamicIndirectLighting(false);
+	Contact->SetAffectDistanceFieldLighting(false);
+	Contact->bVisibleInRealTimeSkyCaptures = false;
+	Contact->bVisibleInReflectionCaptures = false;
+	Contact->SetStaticMesh(Cube);
+	Contact->SetMaterial(0, Material);
+	// The engine cube is 100 cm across. Enclose the two segments and their falloff from 4 cm below to 5 cm above.
+	Contact->SetRelativeLocation(FVector(0.0, 0.0, 0.5));
+	Contact->SetRelativeScale3D(FVector(0.80, 1.10, 0.09));
+
+	const FTransform& Pose = Person.GetActorTransform();
+	const auto Shoe = [Contact, &Pose](const FShoe& Shape, int32 Slot)
+	{
+		const FVector Heel = Pose.TransformPosition(FVector(Shape.HeelX, Shape.HeelY, 0.0));
+		const FVector Toe = Pose.TransformPosition(FVector(Shape.ToeX, Shape.ToeY, 0.0));
+		Contact->SetCustomPrimitiveDataVector4(Slot, FVector4(Heel.X, Heel.Y, Toe.X, Toe.Y));
+		Contact->SetCustomPrimitiveDataFloat(Slot + 4, static_cast<float>(Shape.Radius));
+	};
+	Shoe(ById[Id].Left, 0);
+	Shoe(ById[Id].Right, 5);
+	Contact->SetCustomPrimitiveDataFloat(10, static_cast<float>(Pose.GetLocation().Z));
+	Contact->SetCustomPrimitiveDataFloat(11, 1.0f);
+	Contact->RegisterComponent();
 }
 } // namespace
 
@@ -107,6 +173,11 @@ void UMurimResidentSubsystem::SummonCast(const FString& OverrideDataPath)
 			}
 		}
 	}
+	if (Config.Residents.ContainsByPredicate([](const FMurimResidentSpec& R) { return NeedsSoleContact(R.Id); }))
+	{
+		Paths.Emplace(ContactCube);
+		Paths.Emplace(ContactMaterial);
+	}
 	Expected = MoveTemp(Config.Residents);
 	if (!Paths.IsEmpty() && UAssetManager::IsInitialized())
 	{
@@ -178,6 +249,7 @@ void UMurimResidentSubsystem::Stand(const FMurimResidentSpec& Resident)
 	        GetWorld()->SpawnActor<AMurimResidentActor>(Feet, FRotator(0.0, Resident.YawDeg, 0.0), Spawn))
 	{
 		Person->Become(Resident, Shape, Stance);
+		AddSoleContact(*Person);
 		Person->SetHeld(bHeldNow);
 		Person->SetSolid(false); // Until StepBodies has seen that nobody stands here
 		Residents.Add(Person);

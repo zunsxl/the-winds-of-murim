@@ -2,7 +2,7 @@
 
   python -B tools/ue_import/import_residents.py                       everything, four people per Unreal session
   python -B tools/ue_import/import_residents.py prepare --ids 24 10   chosen steps and people. Steps: prepare, import, verify, eyes
-  python -B tools/ue_import/import_residents.py surfaces --masters Wet        build parent materials again, all eight without a name
+  python -B tools/ue_import/import_residents.py surfaces --masters Wet        rebuild selected surfaces, all without a name
 
 prepare  measures each person's skin, draws the stand-in maps and lets Blender write down where the joints are
 import   runs the lab's own recipe (tools/dcc/shuangjin_r2/engine) inside the game project. What did not change is kept
@@ -43,6 +43,7 @@ POOL, WET, EXPOSED = '/Game/Core/MPC_MurimWorldState', 'Wetness', 0
 PEAK, ROOFED, SKY_SOFT, OVERHEAD = 4.5, .3, .4, .97
 FILM = dict(Peak=PEAK, Roofed=ROOFED, SkySoft=SKY_SOFT, Overhead=OVERHEAD)      # the same by the names in the material
 SHUT = 1                                        # custom primitive data slot that closes the film with the lids
+GARMENT_LOD = 2                                 # use the surface underneath a missing stitch on the reduced meshes
 # Everything that shines mirrors the city's sky, which is twice as bright as the lab's, and its strong lamps. {slot or parent: values}
 TUNE = {
     'Hair': dict(F0=.006, Tan=0., BroadShare=.2, Dark=.2, Ashen=.8, Floor=.001, DarkFrom=.16, DarkTo=.3),
@@ -58,22 +59,39 @@ OWN = {i: {'Hair': dict(DarkFrom=.08, DarkTo=.108)} for i in GREYING}      # {pe
 # part of the adjoining face chart (see surface_paint.KINDS). Only the latter has no CLS map.
 OWN[2] = {'Pilot': dict(HairIsSkin=1., WarmOnly=1.)}
 OWN[3]['Leather'] = dict(StainDetail=.85)
-OWN[5] = {'TeaFactor': dict(SkinLeast=.6, SkinShine=.45),
-          'TeaFactor_Face': dict(SkinLeast=.6, SkinShine=.45)}
+OWN[5] = {'TeaFactor': dict(SkinLeast=.65, SkinShine=.42),
+          'TeaFactor_Face': dict(SkinLeast=.65, SkinShine=.42)}
 OWN[7] = {'Dyer': dict(SkinLeast=.66, SkinShine=.45),  # keep the dyed hands matte under their lamp
           'Hair': dict(F0=.014, BroadShare=.39, Dark=.55, StrandVary=.32)}
-OWN[8] = {'Hair': dict(Dark=1., Ashen=.7, Soft=.6, StrandVary=.05, GreyBlend=.94)}
-OWN[9]['Inspector_Face'] = dict(HempTrim=1.)
+OWN[8] = {'Hair': dict(Dark=1., Ashen=.7, Soft=.6, StrandVary=.05, GreyBlend=.94, WhiskerEven=.65, WhiskerRoot=.46)}
+OWN[8]['Cook'] = dict(SkinGloss=1.16, SkinLeast=.60, SkinShine=.50)  # the wrist faces the sky at a grazing angle
+OWN[9]['Inspector'] = dict(SkinLeast=.58, SkinShine=.58)
+OWN[9]['Inspector_Face'] = dict(HempTrim=1., SkinLeast=.58, SkinShine=.58)
 # Narrow the dither interval at the hairline without moving the cutout used by the shadow.
 OWN[10] = {'Hair': dict(F0=.012, BroadShare=.35, Dark=.4, StrandVary=.35, AlphaSharp=8., AlphaBias=.2)}
-OWN[11] = {'Constable_Face': dict(LacquerTrim=.22)}
+OWN[10]['Scribe'] = dict(SkinGloss=1.18, SkinLeast=.62, SkinShine=.47)
+OWN[11] = {'Constable_Face': dict(LacquerTrim=.22),
+           'Constable': dict(SkinGloss=1.18, SkinLeast=.62, SkinShine=.47)}
+# The tray faces the open doors almost edge-on. Its smooth and worn areas straddle the city's
+# reflection cutoff. Broaden both lobes on this piece of lacquer, leaving the brass rim alone.
+OWN[13] = {'Lacquer': dict(Gloss=1.8, Coat=.18, CoatRough=.46, F0=.025, WeaveRelief=.65)}
+OWN[14]['Hair'].update(WhiskerRoot=.56)
+OWN[15]['Hair'].update(LockLift=.8, LockGrey=.32)
+OWN[16] = {'Escort': dict(SkinGloss=1.16, SkinLeast=.62)}
 OWN[17]['Orchard'] = dict(HairIsSkin=1., WarmOnly=1.)
+# The grower's partly closed lids occlude one corner of each white. Keep some light under the lid.
+OWN[17]['EyeWet'] = dict(LidShade=.54)
+OWN[17]['Eye'] = dict(ScleraTone=.78)
 OWN[20] = {'Hemp': dict(Thread=.25, TileMean=.66),  # the delivered UVs bend the threads into zigzags at the gathers
            'WaterCarrier': dict(SkinLeast=.59, SkinShine=.47), 'WaterCarrier_Face': dict(SkinLeast=.59, SkinShine=.47)}
 # The crown belongs to the body map. Its metal was rougher than the city's reflection cutoff.
-OWN[22]['Attendant'] = dict(MetalRoughness=.48, MetalReflectance=1.65)
-OWN[23] = {'Eye': dict(ScleraTone=.54, ScleraRoughness=.52)}
+OWN[22]['Attendant'] = dict(MetalRoughness=.48, MetalReflectance=1.65, SkinLeast=.57, SkinShine=.52)
+OWN[22]['Attendant_Face'] = dict(SkinLeast=.57, SkinShine=.52)
+OWN[23] = {'Eye': dict(ScleraTone=.43, ScleraRoughness=.55),
+           'EyeWet': dict(Peak=3.0, FilmRough=.14)}
+OWN[24]['Watchman'] = dict(SkinLeast=.58, SkinShine=.5)
 OWN[24]['Watchman_Face'] = dict(LacquerTrim=.22)
+OWN[24]['Iron'] = dict(PlateRelief=1., PlateLace=1.)
 
 OWN[23]['SignalKeeper_Face'] = dict(HempTrim=.62)  # linen
 # Where the open lid's dark crease spreads over the whole lid as it shuts.
@@ -83,13 +101,16 @@ COMPLEXION = {
     15: dict(HandR=.2413, HandG=.0865, HandB=.0486, SkinEven=.16, SkinBrow=.14, SkinCheek=.26,
              SkinLift=.2, SkinTone=1.02, SkinShine=.64, SkinJaw=.58),
     16: dict(HandR=.2485, HandG=.1021, HandB=.0632, SkinEven=.10, SkinBrow=.50, SkinCheek=.05,
-             SkinLift=.3, SkinTone=.94, SkinShine=.75),
+             SkinLift=.3, SkinTone=.94, SkinShine=.75, BrowDamping=3.5),
     23: dict(HandR=.3295, HandG=.1453, HandB=.0947, SkinEven=.38, SkinBrow=.08, SkinCheek=.17,
-             SkinLift=.78, SkinTone=.74, SkinShine=.46),
+             SkinLift=.78, SkinTone=.74, SkinShine=.46, BrowDamping=7., ShellMatch=1.),
 }
+# Strength of the open collar colour adjustment. Only the body uses it.
+COLLAR = {1: .34, 20: .50, 23: .64}
 IDS = range(1, 25)
 STEPS = ('prepare', 'import', 'verify', 'eyes')
 PARENTS = ('Body', 'Tile', 'Lock', 'Strand', 'Card', 'Eye', 'Wet', 'Mouth')
+SURFACES = (*PARENTS, 'Contact')
 RAINED = PARENTS[:5]                            # those that get wet
 # The texture parameters of each parent. Body has the weaves and pores as well.
 SHOWN = dict(Body=('D', 'N', 'ORM', 'MSK', 'CLS'), Tile=('D', 'N', 'ORM', 'Fold_N', 'Fold_ORM'), Lock=('DA', 'HRT', 'FLOW'),
@@ -250,6 +271,9 @@ def lab_module(name):
 
 
 def launch(step, ids, masters=()):
+    if step in ('surfaces', 'import') and ('Tile' in masters or not (CONTENT / 'Surfaces/M_SJ2_Tile.uasset').is_file()):
+        SCRATCH.mkdir(parents=True, exist_ok=True)
+        write(SCRATCH / 'stitches.json', stitch_rows())
     logs = SCRATCH / 'logs'
     logs.mkdir(parents=True, exist_ok=True)
     log = logs / f'{step}-{"-".join(map(str, ids))}.log'
@@ -362,7 +386,7 @@ def record(people, hashes):
 # Eyes ------------------------------------------------------------------------------------------------------------------
 
 class Glb:
-    """The delivered GLB, as far as the eyes need it."""
+    """Access the delivered GLB attributes for the eyes, stance and stitches."""
 
     KINDS = {5121: 'u1', 5123: '<u2', 5125: '<u4', 5126: '<f4'}
     WIDTH = {'SCALAR': 1, 'VEC2': 2, 'VEC3': 3, 'VEC4': 4, 'MAT4': 16}
@@ -408,6 +432,82 @@ class Glb:
         rest = np.linalg.inv(self.read(skin['inverseBindMatrices']).reshape(-1, 4, 4).transpose(0, 2, 1))
         names = [self.head['nodes'][n]['name'] for n in skin['joints']]
         return dict(zip(names, unreal_axes(rest[:, :3, 3])))
+
+
+# Pairs of chart offsets (Detail - UVMap) on each patch and on its raised Rope stitches.
+# Only the city recipe uses these. costume.reduce removes every 'lace' piece at both reduced levels.
+MENDS = {
+    1: [('Hemp', 5.1822, -2.7372, .4847, -5.1815)],
+    6: [('Hemp', 5.1995, -5.9739, 4.9806, -1.8845)],
+    13: [('Hemp', 3.4048, -3.3320, 6.5956, -4.3440)],
+    14: [('Hemp', 2.2828, -6.3525, 2.3979, -5.2572), ('Hemp', 1.4392, -1.6273, 1.1347, -5.9279),
+         ('Hemp', 1.4611, -1.9807, 1.5385, -5.8003)],
+    15: [('Linen', 1.5385, -5.8003, 3.6640, -1.5792)],
+    17: [('Hemp', 2.2828, -6.3525, 2.3979, -5.2572), ('Hemp', 1.4392, -1.6273, 1.1347, -5.9279)],
+    18: [('Hemp', 6.3062, -.7137, 5.3716, -5.9246)],
+    19: [('Hemp', 1.1347, -5.9279, 1.4611, -1.9807), ('Hemp', 1.5385, -5.8003, 3.6640, -1.5792),
+         ('Hemp', 6.5300, -5.8880, 2.3054, -2.4622), ('Leather', .8268, -.7822, 5.1995, -5.9739)],
+    23: [('Hemp', 5.6431, -1.1061, 5.2870, -3.9905)],
+}
+
+
+def stitch_segments(uv, xyz, strips):
+    """Map both ends of each strip to the patch in mm, extending the tangent plane over the lip."""
+    import numpy as np
+    # The square weave grid has uniform UV area. Leave out the narrow triangles of the rolled edge.
+    area = np.abs(np.linalg.det(uv[:, 1:] - uv[:, :1]))
+    face = area > .9 * area.max()
+    uv, xyz = uv[face], xyz[face]
+    edges = xyz[:, 1:] - xyz[:, :1]
+    # Find a supporting face by projecting the crown of the stitch onto each triangle and clipping the weights.
+    middle = strips[:, 2:6].mean(1)
+    inverse = np.linalg.pinv(edges)
+    b = np.einsum('nfi,fij->nfj', middle[:, None] - xyz[:, 0], inverse)
+    w = np.maximum(0., np.concatenate((1 - b.sum(-1, keepdims=True), b), -1))
+    points = np.einsum('nfi,fij->nfj', w / w.sum(-1, keepdims=True), xyz)
+    near = np.argmin(np.linalg.norm(points - middle[:, None], axis=-1), axis=1)
+    frame = inverse[near] @ (uv[near, 1:] - uv[near, :1])
+    ends = np.stack((strips[:, :2].mean(1), strips[:, -2:].mean(1)), axis=1)
+    return (uv[near, :1] + (ends - xyz[near, :1]) @ frame).reshape(-1, 4)
+
+
+def stitch_rows():
+    """The city Tile parent reads the real stitch positions and colours, even on curved cloth."""
+    import numpy as np
+    records, hashes, names = [], pins(), roster()
+    means = json.loads((STAGE / 'Textures/tiles.json').read_text(encoding='utf8'))
+
+    def part(material, offset):
+        prim, = [p for p in garments['primitives'] if glb.head['materials'][p['material']]['name'] == 'M_SJ2_' + material]
+        attrs = prim['attributes']
+        uv = glb.read(attrs['TEXCOORD_0'])
+        keep = np.max(np.abs(glb.read(attrs['TEXCOORD_1']) - uv - offset), axis=1) < .002
+        return prim, keep, glb.read(attrs['POSITION']) * 1000, (uv - (0., 1.)) * (100., -100.)
+
+    for i, pieces in MENDS.items():
+        path = STAGE / 'GLB' / f'{stem(i, names[i])}.glb'
+        if digest(path) != hashes[path.relative_to(ROOT).as_posix()]:
+            raise SystemExit(f'Unpinned source for stitches: {path}')
+        glb = Glb(path)
+        garments, = [m for m in glb.head['meshes'] if '_Garments' in m['name']]
+        for tile, u, v, s, t in pieces:
+            prim, pick, xyz, uv = part(tile, (u, v))
+            tri = glb.read(prim['indices']).astype(int).reshape(-1, 3)
+            face = tri[pick[tri].all(axis=1)]
+            # The lip is 1.2 mm beyond the grid (garment.sheet). Stitches alternate opposite edges at 11 mm pitch.
+            size = np.round(uv[pick].max(axis=0) - 1.2).astype(int)
+            counts = np.ceil(size / 11.).astype(int)
+            rope, keep, points, _ = part('Rope', (s, t))
+            # Each pair of quads has six points. The GLB repeats both middle points on the UV seam.
+            strips = points[keep].reshape(2 * counts.sum(), 8, 3)
+            if not np.allclose(strips[:, [2, 4]], strips[:, [3, 5]]):
+                raise ValueError(f'Unexpected stitch layout for {path} {tile}')
+            line = stitch_segments(uv[face], xyz[face], strips)
+            colour = glb.read(rope['attributes']['COLOR_0'])[keep, :3].mean(0) / 65535.
+            colour *= means['Rope']['mean_linear'][0] / means[tile]['mean_linear'][0]
+            records.append(dict(person=i, chart=[u, v], size=size.tolist(), dye=colour.round(5).tolist(),
+                                split=int(2 * counts[0]), lines=line.round(2).tolist()))
+    return records
 
 
 def unreal_axes(v):
@@ -526,14 +626,14 @@ def options(arguments):
     ap.add_argument('steps', nargs='*', help=', '.join(STEPS))
     ap.add_argument('--ids', type=int, nargs='+', default=list(IDS))
     ap.add_argument('--batch', type=int, default=BATCH, help='people per Unreal session of an import')
-    ap.add_argument('--masters', nargs='*', choices=PARENTS, help='build these parent materials again, or all')
+    ap.add_argument('--masters', nargs='*', choices=SURFACES, help='build these surfaces again, or all')
     ap.add_argument('--reach', type=int, help=argparse.SUPPRESS)               # Unreal asks for this during an import
     args = ap.parse_args(arguments)
     if unknown := [s for s in args.steps if s not in (*STEPS, 'surfaces')]:
         ap.error(f'Unknown step {unknown}. Choose from {", ".join(STEPS)}')
     if unknown := [i for i in args.ids if i not in IDS]:
         ap.error(f'{unknown} are not among the 24 residents')
-    args.masters = () if args.masters is None else args.masters or PARENTS
+    args.masters = () if args.masters is None else args.masters or SURFACES
     return args
 
 
@@ -591,8 +691,12 @@ def say(text):
 def person_values():
     """Register the same paint on both sides of a seam using the measured eye centres in mesh cm."""
     values = {i: dict(slots) for i, slots in OWN.items()}
+    for i, pieces in MENDS.items():
+        slots = values.setdefault(i, {})
+        for tile, *_ in pieces:
+            slots[tile] = {**slots.get(tile, {}), 'MendSet': i}
     people = {p['id']: p for p in json.loads(EYES.read_text(encoding='utf-8'))['residents']}
-    for i in LID_LIFT.keys() | COMPLEXION.keys():
+    for i in LID_LIFT.keys() | COMPLEXION.keys() | COLLAR.keys():
         p = people[i]
         left, right = (p['eyes'][side] for side in ('leftCm', 'rightCm'))
         rest = {'Eye' + axis: round((a + b) * .5, 4) for axis, a, b in zip('XYZ', left, right)}
@@ -600,9 +704,12 @@ def person_values():
         slots = values.setdefault(i, {})
         body, face = p['key'], p['key'] + '_Face'
         paint = {**rest, **COMPLEXION.get(i, {})}
-        if i in COMPLEXION:
+        if i in COMPLEXION or i in COLLAR:
             slots[body] = {**slots.get(body, {}), **paint}
-        slots[face] = {**slots.get(face, {}), **paint, 'LidLift': LID_LIFT.get(i, 0.)}
+        if i in COLLAR:
+            slots[body]['SkinCollar'] = COLLAR[i]
+        if i in LID_LIFT or i in COMPLEXION:
+            slots[face] = {**slots.get(face, {}), **paint, 'LidLift': LID_LIFT.get(i, 0.)}
     return values
 
 
@@ -622,7 +729,8 @@ def lab(trial=None):
     materials.shelf = lambda p: f'{FOLDER}/{p.key}' if p else materials.BASE
     materials.POOL, materials.WET, materials.EXPOSED = POOL, WET, EXPOSED
     materials.PEAK, materials.ROOFED, materials.SKY_SOFT, materials.OVERHEAD = PEAK, ROOFED, SKY_SOFT, OVERHEAD
-    materials.SHUT, materials.PLAIN_SHADOW, materials.TUNE = SHUT, True, TUNE
+    materials.SHUT, materials.GARMENT_LOD = SHUT, GARMENT_LOD
+    materials.PLAIN_SHADOW, materials.TUNE = True, TUNE
     materials.EYE_SCATTERS = False
     plain, values = core.settings, person_values()
     core.settings = lambda i, domain, default=None: with_own(plain(i, domain, default), {**values.get(i, {}), **(trial or {}).get(str(i), {})}) \
@@ -636,15 +744,27 @@ def lab(trial=None):
 
 
 def surfaces(materials, again):
-    """The eight parents. Each is built once and compiled for good."""
+    """The eight mesh parents and the separate surface under planted feet."""
     for family, build in materials.BUILDERS.items():
         path = f'{materials.BASE}/M_SJ2_{family}'
         if family in again or not ue.EditorAssetLibrary.does_asset_exist(path):
+            if family == 'Tile':
+                materials.MEND_ROWS = json.loads((SCRATCH / 'stitches.json').read_text(encoding='utf8'))
             build()
         stats = ue.MaterialEditingLibrary.get_statistics(materials.master(family))
         say(f'parent {family}: {stats.num_pixel_shader_instructions} instructions, {stats.num_samplers} samplers')
         if stats.num_pixel_shader_instructions <= 0:
             raise RuntimeError(f'{family} did not compile')
+    contact_material().build(force='Contact' in again)
+
+
+def contact_material():
+    # ExecutePythonScript need not put the script directory on sys.path.
+    folder = str(Path(__file__).resolve().parent)
+    if folder not in sys.path:
+        sys.path.insert(0, folder)
+    import resident_contact
+    return resident_contact
 
 
 def levels(mesh):
@@ -908,7 +1028,7 @@ def check_person(i, modules, lab_rows, need):
 
 def surface_inputs(master):
     """Follow the wires back from the saved surface. Unreal can retain disconnected expressions after a rebuild."""
-    edit, rain, slots, shut, seen, gated = ue.MaterialEditingLibrary, set(), set(), [], set(), True
+    edit, rain, slots, levels, shut, seen, gated = ue.MaterialEditingLibrary, set(), set(), [], [], set(), True
     queue = [edit.get_material_property_input_node(master, ue.MaterialProperty.MP_FRONT_MATERIAL)]
     is_rain = lambda n: isinstance(n, ue.MaterialExpressionCollectionParameter)
     is_open = lambda n: isinstance(n, ue.MaterialExpressionScalarParameter) and str(n.get_editor_property('parameter_name')) == 'Exposed'
@@ -925,10 +1045,12 @@ def surface_inputs(master):
                 slots.add(at)
             elif str(node.get_editor_property('parameter_name')) == 'Shut':
                 shut.append(at)
+            elif str(node.get_editor_property('parameter_name')) == 'GarmentLod':
+                levels.append(at)
         feeds = list(edit.get_inputs_for_material_expression(master, node))
         gated &= not any(map(is_rain, feeds)) or any(map(is_open, feeds))
         queue += feeds
-    return rain, slots, gated, shut
+    return rain, slots, gated, levels, shut
 
 
 def check_cut(materials, need):
@@ -944,7 +1066,8 @@ def check_weather(materials, need):
     """The rain and the sky as the saved graphs really read them, and the values of the film on the eye."""
     edit, rain, slots = ue.MaterialEditingLibrary, set(), set()
     for family in materials.BUILDERS:
-        found, at, gated, shut = surface_inputs(materials.master(family))
+        found, at, gated, levels, shut = surface_inputs(materials.master(family))
+        need(levels == ([GARMENT_LOD] if family == 'Tile' else []), f'{family} reads the garment level at {levels}')
         need(shut == ([SHUT] if family in ('Wet', 'Body') else []), f'{family} reads the lid closure at {shut}')
         need(found == ({(POOL, WET)} if family in RAINED else set()), f'{family} reads {sorted(found)}')
         need(at == (set() if family in ('Eye', 'Mouth') else {EXPOSED}), f'{family} has Exposed in {at}')
@@ -998,13 +1121,15 @@ def step_verify(job):
         pictures.update(check_person(i, modules, lab_rows, need))
     parents, (weather, film) = check_parents(materials, need), check_weather(materials, need)
     check_cut(materials, need)
+    contact = contact_material().verify(need)
     # Until this returns, textures are 32 pixel stand-ins and an instance may still fail to compile.
     ue.AutomationLibrary.finish_loading_before_screenshot()
     old = SCRATCH / 'read/surfaces.json'
     known = json.loads(old.read_text(encoding='utf8'))['textures'] if old.is_file() else {}
     sizes = check_pictures(materials, pictures, need)
     old.write_text(json.dumps(dict(engine=ue.SystemLibrary.get_engine_version(), weather=weather,
-                                   eyeFilm=film, parents=parents, textures={**known, **sizes})), encoding='utf8')
+                                   eyeFilm=film, parents=parents, soleContact=contact, garmentLodSlot=GARMENT_LOD,
+                                   textures={**known, **sizes})), encoding='utf8')
     if faults:
         raise RuntimeError('Verification failed: ' + '; '.join(faults[:20]))
 

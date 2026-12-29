@@ -72,11 +72,14 @@ LEVELS = {f"level{n}": n for n in (0, 1, 2)}
 CAMERA_OF = {**{f"eyes-{k}": "portrait" for k in EYES}, **{k: "level" for k in LEVELS}, "shoulder-closed": "shoulder"}
 NARROW = {"figure": (400, 350, 300), "back": (220,), "level": (700, 600, 500, 400, 320)}  # cm, where the usual distance ends in a wall
 # Set by hand where a picture showed what the sight lines miss: (view, id) -> (distance, angle from the front).
-HAND = {("figure", 3): (450, -25),   # the corner of the quay hides the blade of the adze
+HAND = {("level", 1): (800, 40), ("lod780", 1): (780, 40), ("lod820", 1): (820, 40),  # beyond the den corner
+        ("figure", 3): (450, -25),   # the corner of the quay hides the blade of the adze
         ("figure", 15): (450, 55),   # at 40 degrees the stone rail hides the toes and the foot of the staff
         ("figure", 22): (450, -12),  # straight in front, a post of the shrine cuts the frame
         ("lod1550", 4): (1550, 54), ("lod1650", 4): (1650, 54),       # clear the handle of the capstan
-        ("lod1550", 16): (1550, -44), ("lod1650", 16): (1650, -44),  # clear the maple leaves over the sword
+        ("lod1550", 14): (1550, 55), ("lod1650", 14): (1650, 55),    # keep the stair rail below both soles
+        ("lod1550", 16): (1550, -10), ("lod1650", 16): (1650, -10),  # between the maple and a rain barrel
+        ("lod1550", 21): (1550, 2), ("lod1650", 21): (1650, 2),      # leave space between the eave and the shoes
         ("lod3100", 24): (3100, -162), ("lod3300", 24): (3300, -162)}  # between the bamboo and the cottage roof
 GROUPS = {"portrait": ["portrait"], "eyes": [f"eyes-{k}" for k in EYES], "figure": ["figure"], "back": ["back"],
           "shoulder": ["shoulder"], "closed": ["shoulder-closed"], "lod": [f"lod{cm}" for cm in LODS], "levels": list(LEVELS)}
@@ -337,7 +340,7 @@ def check_resident(shot, game):
         raise ValueError("no resident pose")
     level = expected_level(shot)
     wanted = {"id": shot["id"], "held": True, "forcedLod": LEVELS.get(shot["view"], -1),
-              "lod": level, "shapesMatch": level < 2 and not TRIAL}
+              "lod": level, "garmentLod": level, "shapesMatch": level < 2 and not TRIAL}
     for key, value in wanted.items():
         if type(state.get(key)) is not type(value) or state[key] != value:
             raise ValueError(f"resident {key} is {state.get(key)!r}, expected {value!r}")

@@ -347,13 +347,13 @@ class Captures(unittest.TestCase):
     BUILD = {"commit": "a", "gameModuleSha256": "g", "citySha256": "c", "sharedSha256": "s"}
     PORTER = {"captureMethod": "offscreenViewport",
               "resident": {"id": 1, "held": True, "blink": 0, "lookYawDeg": 0, "lookPitchDeg": 0,
-                           "forcedLod": -1, "lod": 0, "shapesMatch": True}}
+                           "forcedLod": -1, "lod": 0, "garmentLod": 0, "shapesMatch": True}}
 
     def test_a_shot_needs_the_settled_face_and_level_of_its_subject(self):
         self.assertEqual(self.launched(self.GOOD, game={"resident": None}), 0)
         self.assertEqual(self.launched(self.GOOD, game={"captureMethod": "sceneCapture"}), 0)
         for key, wrong in (("id", 2), ("id", True), ("held", False), ("blink", .5), ("lookYawDeg", -25),
-                           ("lookPitchDeg", math.nan), ("forcedLod", 0), ("lod", 1), ("shapesMatch", False)):
+                           ("lookPitchDeg", math.nan), ("forcedLod", 0), ("lod", 1), ("garmentLod", 1), ("shapesMatch", False)):
             state = {**self.PORTER["resident"], key: wrong}
             with self.subTest(key=key, wrong=wrong):
                 self.assertEqual(self.launched(self.GOOD, game={"resident": state}), 0)
@@ -364,7 +364,7 @@ class Captures(unittest.TestCase):
         for view, preset, forced, level, blink in (("level0", "epic", 0, 0, 0), ("level1", "epic", 1, 1, 0),
                                                    ("level2", "epic", 2, 2, 0), ("eyes-closed", "low", -1, 1, 1)):
             shot = next(s for s in self.shots if s["view"] == view and s["preset"] == preset)
-            state = dict(self.PORTER["resident"], forcedLod=forced, lod=level, blink=blink, shapesMatch=level < 2)
+            state = dict(self.PORTER["resident"], forcedLod=forced, lod=level, garmentLod=level, blink=blink, shapesMatch=level < 2)
             capture.check_resident(shot, dict(self.PORTER, resident=state))
             with self.assertRaisesRegex(ValueError, "resident lod"):
                 capture.check_resident(shot, dict(self.PORTER, resident=dict(state, lod=(level + 1) % 3)))
@@ -382,7 +382,7 @@ class Captures(unittest.TestCase):
                 self.assertGreater(far, at)
                 for cm, level in ((near, index), (far, index + 1)):
                     shot = next(s for s in self.shots if s["id"] == number and s["view"] == f"lod{cm}")
-                    state = dict(self.PORTER["resident"], id=number, lod=level, shapesMatch=level < 2)
+                    state = dict(self.PORTER["resident"], id=number, lod=level, garmentLod=level, shapesMatch=level < 2)
                     capture.check_resident(shot, dict(self.PORTER, resident=state))
                     with self.assertRaisesRegex(ValueError, "resident lod"):
                         capture.check_resident(shot, dict(self.PORTER, resident=dict(state, lod=(level + 1) % 3)))

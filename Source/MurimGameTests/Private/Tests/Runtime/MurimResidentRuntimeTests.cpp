@@ -8,6 +8,7 @@
 #include "Components/BoxComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "Core/MurimCollisionChannels.h"
 #include "Core/MurimConstants.h"
 #include "Core/MurimGameMode.h"
@@ -21,6 +22,7 @@
 #include "Hero/MurimHeroCharacter.h"
 #include "Hero/MurimHeroMovementComponent.h"
 #include "Hero/MurimHeroSurface.h"
+#include "Materials/MaterialInterface.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Guid.h"
@@ -1062,6 +1064,66 @@ bool FMurimResidentPauseTest::RunTest(const FString&)
 	return !HasAnyErrors();
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimResidentSolesTest, "MurimGame.Runtime.Residents.T_ENG_61_Soles",
+                                 MurimResidentRuntime::Flags)
+bool FMurimResidentSolesTest::RunTest(const FString&)
+{
+	using namespace MurimResidentRuntime;
+	const FStreet Street;
+	if (!TestTrue(TEXT("T-ENG-61 street"), Street.IsReady()))
+	{
+		return false;
+	}
+	Street.Cast->SummonCast();
+	Street.Cast->FinishCast();
+	TestEqual(TEXT("T-ENG-61 full cast"), Street.Cast->CountResidents(), CastSize);
+	int32 Count = 0;
+	for (const AMurimResidentActor* Person : Street.Cast->GetResidents())
+	{
+		const int32 Id = Person->GetResident().Id;
+		const FString Who = FMurimResidentsConfig::NameOf(Id);
+		const bool bRoom = Id == 5 || Id == 7 || Id == 8 || Id == 9 || Id == 10 || Id == 12;
+		TInlineComponentArray<UStaticMeshComponent*> Pieces;
+		Person->GetComponents(Pieces);
+		TestEqual(Who + TEXT(" only unshadowed workrooms have a contact volume"), Pieces.Num(), bRoom ? 1 : 0);
+		if (!bRoom || Pieces.Num() != 1)
+		{
+			continue;
+		}
+		++Count;
+		const UStaticMeshComponent& Piece = *Pieces[0];
+		TestTrue(Who + TEXT(" visual only"),
+		         Piece.IsRegistered() && !Piece.IsCollisionEnabled() && !Piece.GetGenerateOverlapEvents() &&
+		             !Piece.CanEverAffectNavigation() && !Piece.CastShadow && !Piece.IsComponentTickEnabled());
+		TestTrue(Who + TEXT(" sole material"),
+		         Piece.GetStaticMesh() && Piece.GetMaterial(0) &&
+		             Piece.GetMaterial(0)->GetName() == TEXT("M_SJ2_Contact"));
+		const TArray<float>& Slots = Piece.GetCustomPrimitiveData().Data;
+		if (!TestTrue(Who + TEXT(" both sole segments"), Slots.Num() >= 12))
+		{
+			continue;
+		}
+		TestTrue(Who + TEXT(" floor and opacity"),
+		         FMath::IsNearlyEqual(double(Slots[10]), Person->GetActorLocation().Z, 0.01) && Slots[11] == 1.f);
+		for (const int32 Slot : {0, 5})
+		{
+			const FTransform& Actor = Person->GetActorTransform();
+			const FVector Heel(Slots[Slot], Slots[Slot + 1], Slots[10]);
+			const FVector Toe(Slots[Slot + 2], Slots[Slot + 3], Slots[10]);
+			const float Radius = Slots[Slot + 4];
+			const double Side = Slot == 0 ? -1.0 : 1.0;
+			TestTrue(Who + TEXT(" heel to toe, on the expected side and inside the volume"),
+			         Side * Actor.InverseTransformPosition(Heel).Y > 0 &&
+			             Side * Actor.InverseTransformPosition(Toe).Y > 0 &&
+			             Actor.InverseTransformPosition(Toe).X > Actor.InverseTransformPosition(Heel).X &&
+			             Piece.Bounds.GetBox().IsInside(Heel) && Piece.Bounds.GetBox().IsInside(Toe) &&
+			             FMath::IsWithin(Radius, 2.f, 8.f));
+		}
+	}
+	TestEqual(TEXT("T-ENG-61 all six rooms"), Count, 6);
+	return !HasAnyErrors();
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimResidentCastTest, "MurimGame.Runtime.Residents.T_ENG_66_Cast",
                                  MurimResidentRuntime::Flags)
 bool FMurimResidentCastTest::RunTest(const FString&)
@@ -1379,6 +1441,7 @@ bool FMurimResidentSwitchTest::RunTest(const FString&)
 		const TSharedPtr<FJsonObject> State = MurimResidentDev::CaptureState(Street.World, 17);
 		TestTrue(TEXT("T-ENG-62 the record names the subject and reads its finished pose and component"),
 		         State && State->GetNumberField(TEXT("id")) == 17 && State->GetNumberField(TEXT("forcedLod")) == 2 &&
+		             State->GetNumberField(TEXT("garmentLod")) == Subject->GetMesh()->GetPredictedLODLevel() &&
 		             State->GetNumberField(TEXT("blink")) == 1 &&
 		             FMath::IsNearlyEqual(State->GetNumberField(TEXT("lookYawDeg")), -90.0, 0.001) &&
 		             FMath::IsNearlyEqual(State->GetNumberField(TEXT("lookPitchDeg")), 12.0, 0.001));

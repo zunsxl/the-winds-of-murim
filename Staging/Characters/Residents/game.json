@@ -16,19 +16,19 @@
  "parents": {
   "Body": {
    "asset": "/Game/Characters/Residents/Surfaces/M_SJ2_Body",
-   "instructions": 1702,
+   "instructions": 1766,
    "samplers": 3,
    "wet": true
   },
   "Tile": {
    "asset": "/Game/Characters/Residents/Surfaces/M_SJ2_Tile",
-   "instructions": 1512,
+   "instructions": 1749,
    "samplers": 3,
    "wet": true
   },
   "Lock": {
    "asset": "/Game/Characters/Residents/Surfaces/M_SJ2_Lock",
-   "instructions": 1419,
+   "instructions": 1432,
    "samplers": 3,
    "wet": true
   },
@@ -63,6 +63,27 @@
    "wet": false
   }
  },
+ "soleContact": {
+  "asset": "/Game/Characters/Residents/Surfaces/M_SJ2_Contact",
+  "instructions": 119,
+  "samplers": 1,
+  "channels": [
+   "HeelLX",
+   "HeelLY",
+   "ToeLX",
+   "ToeLY",
+   "RadiusL",
+   "HeelRX",
+   "HeelRY",
+   "ToeRX",
+   "ToeRY",
+   "RadiusR",
+   "SoleZ",
+   "ContactGain"
+  ],
+  "sourceSha256": "93ee436c5f06bd4fb1ff44da90aed2e43c33841ccbe40d9d4bf40fdc74a65609"
+ },
+ "garmentLodSlot": 2,
  "textures": {
   "T_SJ2Lab_Cloth_ORM": {
    "size": [
@@ -3324,9 +3345,14 @@
      "values": {
       "Cloth": 1.0,
       "CmPerUV": 205.0,
+      "EyeHalf": 3.5215,
+      "EyeX": 0.7097,
+      "EyeY": 11.6699,
+      "EyeZ": 165.0851,
       "FindSkin": 0.0,
       "FineRough": 1.3,
       "FineShine": 0.35,
+      "SkinCollar": 0.34,
       "SkinDepth": 0.5,
       "SkinLeast": 0.42,
       "UseDetail": 1.0
@@ -3412,7 +3438,7 @@
      }
     },
     "M_SJ2_Hemp": {
-     "material": "/Game/Characters/Residents/Surfaces/MI_R2_Hemp",
+     "material": "/Game/Characters/Residents/Porter/MI_Porter_R2_Hemp",
      "parent": "M_SJ2_Tile",
      "textures": {
       "D": "T_SJ2_Hemp_D",
@@ -3430,6 +3456,7 @@
       "FoldUneven": 1.0,
       "FoldWidthM": 0.72,
       "Fuzz": 0.2,
+      "MendSet": 1.0,
       "UseDetail": 1.0,
       "UseWear": 1.0,
       "Wet": 1.0,
@@ -5176,8 +5203,8 @@
       "FineRough": 1.3,
       "FineShine": 0.35,
       "SkinDepth": 0.5,
-      "SkinLeast": 0.6,
-      "SkinShine": 0.45,
+      "SkinLeast": 0.65,
+      "SkinShine": 0.42,
       "UseDetail": 1.0
      }
     },
@@ -5218,8 +5245,8 @@
       "HairIsSkin": 1.0,
       "LidLift": 0.94,
       "SkinDepth": 0.5,
-      "SkinLeast": 0.6,
-      "SkinShine": 0.45
+      "SkinLeast": 0.65,
+      "SkinShine": 0.42
      }
     },
     "M_SJ2_Leather": {
@@ -5737,7 +5764,7 @@
      }
     },
     "M_SJ2_Hemp": {
-     "material": "/Game/Characters/Residents/Surfaces/MI_R2_Hemp",
+     "material": "/Game/Characters/Residents/FishSeller/MI_FishSeller_R2_Hemp",
      "parent": "M_SJ2_Tile",
      "textures": {
       "D": "T_SJ2_Hemp_D",
@@ -5755,6 +5782,7 @@
       "FoldUneven": 1.0,
       "FoldWidthM": 0.72,
       "Fuzz": 0.2,
+      "MendSet": 6.0,
       "UseDetail": 1.0,
       "UseWear": 1.0,
       "Wet": 1.0,
@@ -6577,7 +6605,9 @@
       "FineRough": 1.3,
       "FineShine": 0.35,
       "SkinDepth": 0.5,
-      "SkinLeast": 0.42,
+      "SkinGloss": 1.16,
+      "SkinLeast": 0.6,
+      "SkinShine": 0.5,
       "UseDetail": 1.0
      }
     },
@@ -6802,7 +6832,9 @@
       "GreyBlend": 0.94,
       "Soft": 0.6,
       "StrandVary": 0.05,
-      "Tan": 0.0
+      "Tan": 0.0,
+      "WhiskerEven": 0.65,
+      "WhiskerRoot": 0.46
      }
     },
     "M_SJ2_Lash": {
@@ -7035,7 +7067,8 @@
       "FineRough": 1.3,
       "FineShine": 0.35,
       "SkinDepth": 0.5,
-      "SkinLeast": 0.42,
+      "SkinLeast": 0.58,
+      "SkinShine": 0.58,
       "UseDetail": 1.0
      }
     },
@@ -7072,7 +7105,8 @@
       "HairIsSkin": 1.0,
       "HempTrim": 1.0,
       "SkinDepth": 0.5,
-      "SkinLeast": 0.42
+      "SkinLeast": 0.58,
+      "SkinShine": 0.58
      }
     },
     "M_SJ2_Timber": {
@@ -7520,7 +7554,9 @@
       "FineRough": 1.3,
       "FineShine": 0.35,
       "SkinDepth": 0.5,
-      "SkinLeast": 0.42,
+      "SkinGloss": 1.18,
+      "SkinLeast": 0.62,
+      "SkinShine": 0.47,
       "UseDetail": 1.0
      }
     },
@@ -8048,7 +8084,9 @@
       "FineRough": 1.3,
       "FineShine": 0.35,
       "SkinDepth": 0.5,
-      "SkinLeast": 0.42,
+      "SkinGloss": 1.18,
+      "SkinLeast": 0.62,
+      "SkinShine": 0.47,
       "UseDetail": 1.0
      }
     },
@@ -9310,7 +9348,7 @@
      }
     },
     "M_SJ2_Hemp": {
-     "material": "/Game/Characters/Residents/Surfaces/MI_R2_Hemp",
+     "material": "/Game/Characters/Residents/TeaHost/MI_TeaHost_R2_Hemp",
      "parent": "M_SJ2_Tile",
      "textures": {
       "D": "T_SJ2_Hemp_D",
@@ -9328,6 +9366,7 @@
       "FoldUneven": 1.0,
       "FoldWidthM": 0.72,
       "Fuzz": 0.2,
+      "MendSet": 13.0,
       "UseDetail": 1.0,
       "UseWear": 1.0,
       "Wet": 1.0,
@@ -9380,7 +9419,7 @@
      }
     },
     "M_SJ2_Lacquer": {
-     "material": "/Game/Characters/Residents/Surfaces/MI_R2_Lacquer",
+     "material": "/Game/Characters/Residents/TeaHost/MI_TeaHost_R2_Lacquer",
      "parent": "M_SJ2_Tile",
      "textures": {
       "D": "T_SJ2_Lacquer_D",
@@ -9390,11 +9429,13 @@
       "ORM": "T_SJ2_Lacquer_ORM"
      },
      "values": {
-      "Coat": 0.25,
-      "CoatRough": 0.22,
-      "F0": 0.035,
+      "Coat": 0.18,
+      "CoatRough": 0.46,
+      "F0": 0.025,
+      "Gloss": 1.8,
       "UseDetail": 1.0,
       "UseWear": 1.0,
+      "WeaveRelief": 0.65,
       "Wet": 0.0,
       "WidthM": 0.2
      }
@@ -9878,7 +9919,7 @@
      }
     },
     "M_SJ2_Hemp": {
-     "material": "/Game/Characters/Residents/Surfaces/MI_R2_Hemp",
+     "material": "/Game/Characters/Residents/LanternMaker/MI_LanternMaker_R2_Hemp",
      "parent": "M_SJ2_Tile",
      "textures": {
       "D": "T_SJ2_Hemp_D",
@@ -9896,6 +9937,7 @@
       "FoldUneven": 1.0,
       "FoldWidthM": 0.72,
       "Fuzz": 0.2,
+      "MendSet": 14.0,
       "UseDetail": 1.0,
       "UseWear": 1.0,
       "Wet": 1.0,
@@ -10011,7 +10053,8 @@
       "DarkTo": 0.108,
       "F0": 0.006,
       "Floor": 0.001,
-      "Tan": 0.0
+      "Tan": 0.0,
+      "WhiskerRoot": 0.56
      }
     },
     "M_SJ2_Lash": {
@@ -10353,7 +10396,7 @@
      }
     },
     "M_SJ2_Linen": {
-     "material": "/Game/Characters/Residents/Surfaces/MI_R2_Linen",
+     "material": "/Game/Characters/Residents/Instructor/MI_Instructor_R2_Linen",
      "parent": "M_SJ2_Tile",
      "textures": {
       "D": "T_SJ2_Linen_D",
@@ -10371,6 +10414,7 @@
       "FoldUneven": 0.9,
       "FoldWidthM": 0.72,
       "Fuzz": 0.14,
+      "MendSet": 15.0,
       "UseDetail": 1.0,
       "UseWear": 1.0,
       "Wet": 1.0,
@@ -10492,6 +10536,8 @@
       "DarkTo": 0.108,
       "F0": 0.006,
       "Floor": 0.001,
+      "LockGrey": 0.32,
+      "LockLift": 0.8,
       "Tan": 0.0
      }
     },
@@ -10732,6 +10778,7 @@
       "Silk_ORM": "T_SJ2_Silk_ORM"
      },
      "values": {
+      "BrowDamping": 3.5,
       "Cloth": 1.0,
       "CmPerUV": 205.0,
       "EyeHalf": 3.3276,
@@ -10748,7 +10795,8 @@
       "SkinCheek": 0.05,
       "SkinDepth": 0.5,
       "SkinEven": 0.1,
-      "SkinLeast": 0.42,
+      "SkinGloss": 1.16,
+      "SkinLeast": 0.62,
       "SkinLift": 0.3,
       "SkinShine": 0.75,
       "SkinTone": 0.94,
@@ -10780,6 +10828,7 @@
       "Silk_ORM": "T_SJ2_Silk_ORM"
      },
      "values": {
+      "BrowDamping": 3.5,
       "Cloth": 0.0,
       "CmPerUV": 29.0,
       "EyeHalf": 3.3276,
@@ -11382,18 +11431,21 @@
      "textures": {
       "D": "T_SJ2_Eye_D"
      },
-     "values": {}
+     "values": {
+      "ScleraTone": 0.78
+     }
     },
     "M_SJ2_EyeWet": {
-     "material": "/Game/Characters/Residents/Surfaces/MI_R2_EyeWet",
+     "material": "/Game/Characters/Residents/Orchard/MI_Orchard_R2_EyeWet",
      "parent": "M_SJ2_Wet",
      "textures": {},
      "values": {
+      "LidShade": 0.54,
       "UseDye": 1.0
      }
     },
     "M_SJ2_Hemp": {
-     "material": "/Game/Characters/Residents/Surfaces/MI_R2_Hemp",
+     "material": "/Game/Characters/Residents/Orchard/MI_Orchard_R2_Hemp",
      "parent": "M_SJ2_Tile",
      "textures": {
       "D": "T_SJ2_Hemp_D",
@@ -11411,6 +11463,7 @@
       "FoldUneven": 1.0,
       "FoldWidthM": 0.72,
       "Fuzz": 0.2,
+      "MendSet": 17.0,
       "UseDetail": 1.0,
       "UseWear": 1.0,
       "Wet": 1.0,
@@ -11859,7 +11912,7 @@
      }
     },
     "M_SJ2_Hemp": {
-     "material": "/Game/Characters/Residents/Surfaces/MI_R2_Hemp",
+     "material": "/Game/Characters/Residents/Weaver/MI_Weaver_R2_Hemp",
      "parent": "M_SJ2_Tile",
      "textures": {
       "D": "T_SJ2_Hemp_D",
@@ -11877,6 +11930,7 @@
       "FoldUneven": 1.0,
       "FoldWidthM": 0.72,
       "Fuzz": 0.2,
+      "MendSet": 18.0,
       "UseDetail": 1.0,
       "UseWear": 1.0,
       "Wet": 1.0,
@@ -12274,7 +12328,7 @@
      }
     },
     "M_SJ2_Leather": {
-     "material": "/Game/Characters/Residents/Surfaces/MI_R2_Leather",
+     "material": "/Game/Characters/Residents/Mender/MI_Mender_R2_Leather",
      "parent": "M_SJ2_Tile",
      "textures": {
       "D": "T_SJ2_Leather_D",
@@ -12294,6 +12348,7 @@
       "FoldUneven": 1.4,
       "FoldWidthM": 0.72,
       "Gloss": 1.3,
+      "MendSet": 19.0,
       "UseDetail": 1.0,
       "UseWear": 1.0,
       "Wet": 0.35,
@@ -12339,7 +12394,7 @@
      }
     },
     "M_SJ2_Hemp": {
-     "material": "/Game/Characters/Residents/Surfaces/MI_R2_Hemp",
+     "material": "/Game/Characters/Residents/Mender/MI_Mender_R2_Hemp",
      "parent": "M_SJ2_Tile",
      "textures": {
       "D": "T_SJ2_Hemp_D",
@@ -12357,6 +12412,7 @@
       "FoldUneven": 1.0,
       "FoldWidthM": 0.72,
       "Fuzz": 0.2,
+      "MendSet": 19.0,
       "UseDetail": 1.0,
       "UseWear": 1.0,
       "Wet": 1.0,
@@ -12723,9 +12779,14 @@
      "values": {
       "Cloth": 1.0,
       "CmPerUV": 205.0,
+      "EyeHalf": 3.6285,
+      "EyeX": 0.8494,
+      "EyeY": 9.9097,
+      "EyeZ": 166.2665,
       "FindSkin": 0.0,
       "FineRough": 1.3,
       "FineShine": 0.35,
+      "SkinCollar": 0.5,
       "SkinDepth": 0.5,
       "SkinLeast": 0.59,
       "SkinShine": 0.47,
@@ -13655,7 +13716,8 @@
       "MetalReflectance": 1.65,
       "MetalRoughness": 0.48,
       "SkinDepth": 0.5,
-      "SkinLeast": 0.42,
+      "SkinLeast": 0.57,
+      "SkinShine": 0.52,
       "UseDetail": 1.0
      }
     },
@@ -13696,7 +13758,8 @@
       "HairIsSkin": 1.0,
       "LidLift": 0.58,
       "SkinDepth": 0.5,
-      "SkinLeast": 0.42
+      "SkinLeast": 0.57,
+      "SkinShine": 0.52
      }
     },
     "M_SJ2_Leather": {
@@ -14191,6 +14254,7 @@
       "Silk_ORM": "T_SJ2_Silk_ORM"
      },
      "values": {
+      "BrowDamping": 7.0,
       "Cloth": 1.0,
       "CmPerUV": 205.0,
       "EyeHalf": 3.63,
@@ -14203,8 +14267,10 @@
       "HandB": 0.0947,
       "HandG": 0.1453,
       "HandR": 0.3295,
+      "ShellMatch": 1.0,
       "SkinBrow": 0.08,
       "SkinCheek": 0.17,
+      "SkinCollar": 0.64,
       "SkinDepth": 0.5,
       "SkinEven": 0.38,
       "SkinLeast": 0.42,
@@ -14239,6 +14305,7 @@
       "Silk_ORM": "T_SJ2_Silk_ORM"
      },
      "values": {
+      "BrowDamping": 7.0,
       "Cloth": 0.0,
       "CmPerUV": 29.0,
       "EyeHalf": 3.63,
@@ -14254,6 +14321,7 @@
       "HandR": 0.3295,
       "HempTrim": 0.62,
       "LidLift": 0.0,
+      "ShellMatch": 1.0,
       "SkinBrow": 0.08,
       "SkinCheek": 0.17,
       "SkinDepth": 0.5,
@@ -14303,7 +14371,7 @@
      }
     },
     "M_SJ2_Hemp": {
-     "material": "/Game/Characters/Residents/Surfaces/MI_R2_Hemp",
+     "material": "/Game/Characters/Residents/SignalKeeper/MI_SignalKeeper_R2_Hemp",
      "parent": "M_SJ2_Tile",
      "textures": {
       "D": "T_SJ2_Hemp_D",
@@ -14321,6 +14389,7 @@
       "FoldUneven": 1.0,
       "FoldWidthM": 0.72,
       "Fuzz": 0.2,
+      "MendSet": 23.0,
       "UseDetail": 1.0,
       "UseWear": 1.0,
       "Wet": 1.0,
@@ -14406,15 +14475,17 @@
       "D": "T_SJ2_Eye_D"
      },
      "values": {
-      "ScleraRoughness": 0.52,
-      "ScleraTone": 0.54
+      "ScleraRoughness": 0.55,
+      "ScleraTone": 0.43
      }
     },
     "M_SJ2_EyeWet": {
-     "material": "/Game/Characters/Residents/Surfaces/MI_R2_EyeWet",
+     "material": "/Game/Characters/Residents/SignalKeeper/MI_SignalKeeper_R2_EyeWet",
      "parent": "M_SJ2_Wet",
      "textures": {},
      "values": {
+      "FilmRough": 0.14,
+      "Peak": 3.0,
       "UseDye": 1.0
      }
     },
@@ -14721,7 +14792,8 @@
       "FineRough": 1.3,
       "FineShine": 0.35,
       "SkinDepth": 0.5,
-      "SkinLeast": 0.42,
+      "SkinLeast": 0.58,
+      "SkinShine": 0.5,
       "UseDetail": 1.0
      }
     },
@@ -14891,7 +14963,7 @@
      }
     },
     "M_SJ2_Iron": {
-     "material": "/Game/Characters/Residents/Surfaces/MI_R2_Iron",
+     "material": "/Game/Characters/Residents/Watchman/MI_Watchman_R2_Iron",
      "parent": "M_SJ2_Tile",
      "textures": {
       "D": "T_SJ2_Iron_D",
@@ -14902,6 +14974,8 @@
      },
      "values": {
       "Bare": 0.12,
+      "PlateLace": 1.0,
+      "PlateRelief": 1.0,
       "UseDetail": 1.0,
       "UseWear": 1.0,
       "WearBright": 3.2,

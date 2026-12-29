@@ -11,6 +11,7 @@
 #include "Engine/World.h"
 #include "Hero/MurimHeroSurface.h"
 #include "Residents/MurimResidentAnimInstance.h"
+#include "Residents/MurimResidentMaterial.h"
 
 namespace
 {
@@ -21,7 +22,6 @@ constexpr double HeadHeightCm = 175.0;
 constexpr double RoofReachCm = 3000.0;
 constexpr double ShoulderCm = 25.0;
 constexpr float FirstTickSec = 1.0f / 120.0f;
-constexpr int32 ExposureSlot = 0;
 constexpr int32 FarLod = 2;
 
 /** Every frame up close. The far version has no face, and there every second pose is blended. */
@@ -76,7 +76,7 @@ void AMurimResidentActor::Become(const FMurimResidentSpec& InResident, USkeletal
 {
 	Resident = InResident;
 	Mesh->SetCastContactShadow(Resident.bContactShadow);
-	Mesh->SetCustomPrimitiveDataFloat(ExposureSlot, 1.0f);
+	Mesh->SetCustomPrimitiveDataFloat(MurimResidentMaterial::ExposureSlot, 1.0f);
 	Mesh->SetSkeletalMeshAsset(Shape);
 	if (UMurimResidentAnimInstance* Anim = GetAnim())
 	{
@@ -144,5 +144,5 @@ void AMurimResidentActor::ReadShelter(const UMurimTimeWeatherSubsystem* Weather)
 		Open += IsCovered(Head + Aside, Weather) ? 0 : 1;
 	}
 	Exposure = static_cast<float>(Open) / UE_ARRAY_COUNT(Around);
-	Mesh->SetCustomPrimitiveDataFloat(ExposureSlot, Exposure);
+	Mesh->SetCustomPrimitiveDataFloat(MurimResidentMaterial::ExposureSlot, Exposure);
 }

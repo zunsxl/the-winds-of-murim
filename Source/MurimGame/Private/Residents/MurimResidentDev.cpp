@@ -12,6 +12,7 @@
 #include "RenderingThread.h"
 #include "Residents/MurimResidentActor.h"
 #include "Residents/MurimResidentAnimInstance.h"
+#include "Residents/MurimResidentMaterial.h"
 #include "Residents/MurimResidentSubsystem.h"
 #include "SkeletalRenderPublic.h"
 
@@ -165,6 +166,9 @@ TSharedPtr<FJsonObject> MurimResidentDev::CaptureState(const UWorld* World, int3
 	State->SetNumberField(TEXT("id"), Person->GetResident().Id);
 	State->SetNumberField(TEXT("forcedLod"), Mesh.GetForcedLOD() - 1);
 	State->SetNumberField(TEXT("lod"), Lod);
+	const TArray<float>& Slots = Mesh.GetCustomPrimitiveData().Data;
+	constexpr int32 Garment = MurimResidentMaterial::GarmentSlot;
+	State->SetNumberField(TEXT("garmentLod"), Slots.IsValidIndex(Garment) ? Slots[Garment] : 0.0f);
 	State->SetBoolField(TEXT("held"), GetFace().bHold);
 	State->SetBoolField(TEXT("shapesMatch"), Lod >= 0 && Lod < 2 && ResidentShapesMatch(Mesh, Face));
 	State->SetNumberField(TEXT("blink"), Face.Blink);

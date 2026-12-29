@@ -158,6 +158,21 @@ class Slots(unittest.TestCase):
                 wanted = self.materials.tuned(slot, type(self).person(i))[2]
                 self.assertEqual(found.get("values"), {k: round(float(v), 4) for k, v in sorted(wanted.items())}, (i, slot))
 
+    def test_only_the_matched_charts_get_the_adjustments(self):
+        values = res.person_values()
+        for i, row in self.rows.items():
+            key = row["key"]
+            for slot, config in values.get(i, {}).items():
+                self.assertEqual(config.get("SkinCollar"), res.COLLAR.get(i) if slot == key else None)
+                if "PlateRelief" in config or "PlateLace" in config:
+                    self.assertEqual((i, slot), (24, "Iron"))
+        self.assertEqual({(i, k) for i, v in values.items() for k, s in v.items() if s.get("SkinCollar")},
+                         {(i, self.rows[i]["key"]) for i in res.COLLAR})
+        self.assertGreater(values[24]["Iron"]["PlateRelief"], 0.)
+        self.assertGreater(values[24]["Iron"]["PlateLace"], 0.)
+        self.assertEqual(res.options(["surfaces", "--masters", "Contact"]).masters, ["Contact"])
+        self.assertEqual(res.options(["surfaces", "--masters"]).masters, res.SURFACES)
+
     def test_the_forehead_and_lids_follow_the_same_head(self):
         eyes = {r["id"]: r["eyes"] for r in json.loads(res.EYES.read_text(encoding="utf8"))["residents"]}
         for i in res.LID_LIFT.keys() | res.COMPLEXION.keys():
@@ -235,6 +250,11 @@ class SurfaceInputs(unittest.TestCase):
             self.assertEqual(res.surface_inputs("Body")[-1], [None])
             wires[output] = [Scalar("Shut", 0)]
             self.assertEqual(res.surface_inputs("Body")[-1], [0])
+            garment = Scalar("GarmentLod", 2)
+            wires[output] = [garment, garment]
+            self.assertEqual(res.surface_inputs("Tile")[-2:], ([2], []))
+            wires[output] = [Scalar("GarmentLod", None)]
+            self.assertEqual(res.surface_inputs("Tile")[-2:], ([None], []))
 
 
 class Trial(unittest.TestCase):
@@ -347,6 +367,38 @@ class LabIsUnchanged(unittest.TestCase):
                 self.assertRegex(text, rf"(?m)^(def {name}\(|(\w+, )*{name}(, \w+)* = )")
 
 
+class Stitches(unittest.TestCase):
+    def test_the_mends_are_only_on_their_cloth(self):
+        registered = {(i, slot) for i, slots in res.person_values().items() for slot, values in slots.items()
+                      if values.get("MendSet") == i}
+        self.assertEqual(registered, {(i, item[0]) for i, pieces in res.MENDS.items() for item in pieces})
+        self.assertEqual(len(registered), 10)
+        materials, _ = lab_recipe()
+        self.assertIsNone(materials.MEND_ROWS)
+        self.assertIsNone(materials.GARMENT_LOD)
+
+    @unittest.skipUnless(np and DELIVERED, "Needs delivered meshes and NumPy")
+    def test_projected_stitches(self):
+        if not all(fetched(res.STAGE / "GLB" / f"{res.stem(i, res.roster()[i])}.glb") for i in res.MENDS):
+            self.skipTest("GLBs are not fetched")
+        rows = res.stitch_rows()
+        self.assertEqual([len(row["lines"]) for row in rows],
+                         [32, 26, 26, 30, 34, 34, 26, 30, 30, 30, 26, 32, 34, 30, 30])
+        for row in rows:
+            p = np.array(row["lines"]).reshape(-1, 2, 2)
+            self.assertTrue(np.all(np.linalg.norm(p[:, 0] - p[:, 1], axis=-1) > .1))
+            for axis, edge in enumerate((p[:row["split"]], p[row["split"]:])):
+                # The shader only inspects nearby stations of the closer edge.
+                self.assertLessEqual(len(edge), 18)
+                along = np.arange(len(edge)) // 2 * 11.
+                self.assertLess(np.abs(edge[:, :, axis] - along[:, None]).max(), 13.)
+                side = edge[:, :, 1 - axis] > row["size"][1 - axis] / 2
+                self.assertFalse(side[::2].any())
+                self.assertTrue(side[1::2].all())
+        self.assertTrue(np.allclose(rows[6]["dye"], [.0639, .05744, .04041], atol=.0001))
+        self.assertTrue(np.allclose(rows[9]["dye"], [.23162, .19318, .1416], atol=.0001))
+
+
 @unittest.skipUnless(np, "NumPy is not installed")
 class Eyes(unittest.TestCase):
     def test_a_sunken_iris_does_not_move_the_ball(self):
@@ -419,6 +471,13 @@ class Record(unittest.TestCase):
     def test_weather_and_textures(self):
         self.assertEqual(self.data["weather"], dict(collection=res.POOL, scalar="Wetness", exposedSlot=0))
         self.assertEqual(self.data["eyeFilm"], res.FILM)
+        self.assertEqual(self.data["garmentLodSlot"], res.GARMENT_LOD)
+        import resident_contact
+        contact = self.data["soleContact"]
+        self.assertEqual(contact["sourceSha256"], resident_contact.source_hash())
+        self.assertEqual(contact["asset"], resident_contact.PATH)
+        self.assertGreater(contact["instructions"], 0)
+        self.assertEqual(contact["channels"], list(resident_contact.CHANNELS))
         self.assertEqual({k for k, v in self.data["parents"].items() if v["wet"]}, set(res.PARENTS) - {"Eye", "Mouth"})
         used = {t for r in self.rows.values() for m in r["materials"].values() for t in m["textures"].values()}
         self.assertEqual(used, set(self.data["textures"]))

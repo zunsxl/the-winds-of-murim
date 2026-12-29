@@ -5,6 +5,7 @@
 #include "BoneContainer.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
+#include "Residents/MurimResidentMaterial.h"
 
 namespace
 {
@@ -18,7 +19,6 @@ constexpr double NeckShares[] = {0.26, 0.30, 0.44}; // As in the acting clips, w
  */
 constexpr double LeastWeight = 1.0e-4;
 
-constexpr int32 ShutSlot = 1; // Scalar Shut of the eye materials. Slot 0 is Exposed
 constexpr float ShutStep = 0.01f;
 
 /** The face shapes that this pose drives, for the person's left and right. */
@@ -58,12 +58,12 @@ void ShowEye(USkeletalMeshComponent& Mesh, const FFaceShapes& Shapes, const FMur
 void ShowShut(USkeletalMeshComponent& Mesh, double Blink)
 {
 	const TArray<float>& Slots = Mesh.GetCustomPrimitiveData().Data;
-	const float Shown = Slots.IsValidIndex(ShutSlot) ? Slots[ShutSlot] : 0.0f;
+	const float Shown = Slots.IsValidIndex(MurimResidentMaterial::ShutSlot) ? Slots[MurimResidentMaterial::ShutSlot] : 0.0f;
 	const float Now = static_cast<float>(Blink);
 	const bool bEnd = Now == 0.0f || Now == 1.0f;
 	if (FMath::Abs(Now - Shown) > ShutStep || (bEnd && Now != Shown))
 	{
-		Mesh.SetCustomPrimitiveDataFloat(ShutSlot, Now);
+		Mesh.SetCustomPrimitiveDataFloat(MurimResidentMaterial::ShutSlot, Now);
 	}
 }
 } // namespace
@@ -210,6 +210,14 @@ void FMurimResidentAnimProxy::PostUpdate(UAnimInstance* InAnimInstance) const
 		ShowEye(*Mesh, LeftShapes, Face.LeftLook, Face.Blink);
 		ShowEye(*Mesh, RightShapes, Face.RightLook, Face.Blink);
 		// The far mesh has no closing lid. Keep both its skin and its eye film in the open pose.
-		ShowShut(*Mesh, Mesh->GetPredictedLODLevel() < 2 ? Face.Blink : 0.0);
+		const int32 Level = Mesh->GetPredictedLODLevel();
+		ShowShut(*Mesh, Level < 2 ? Face.Blink : 0.0);
+		// Let the surface take over missing stitch work and plate relief only on the reduced meshes.
+		const TArray<float>& Slots = Mesh->GetCustomPrimitiveData().Data;
+		const float Shown = Slots.IsValidIndex(MurimResidentMaterial::GarmentSlot) ? Slots[MurimResidentMaterial::GarmentSlot] : 0.0f;
+		if (Shown != static_cast<float>(Level))
+		{
+			Mesh->SetCustomPrimitiveDataFloat(MurimResidentMaterial::GarmentSlot, static_cast<float>(Level));
+		}
 	}
 }
