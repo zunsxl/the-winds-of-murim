@@ -1,6 +1,6 @@
 # The first residents in the city
 
-[Product spec](../../specs/v0.4.0.md) · [Technical spec](../../specs/v0.4.0-technical-spec.md) · [Character model minimum](../../character-model-standard.md) · [The delivered study](../../../ArtSource/Characters/ShuangjinR2/README.md)
+[Hand-off and next steps](handoff.md) · [Product spec](../../specs/v0.4.0.md) · [Technical spec](../../specs/v0.4.0-technical-spec.md) · [Character model minimum](../../character-model-standard.md) · [The delivered study](../../../ArtSource/Characters/ShuangjinR2/README.md)
 
 **Status, 29 December 2026: not passed as a whole.** In the last blind look at the merged game, 10 of 24 people pass both reviewers, 7 pass one of them and 7 pass neither. All 24 stand on the ground, blink and look, by day and by lamplight, on Epic and Low. What fails is mostly how single surfaces look in the city's light. The fix rounds agreed for this work are used up, so the open points wait for the owner's decision.
 
@@ -85,6 +85,7 @@ Nothing was changed for these. They were read from the pictures and the delivere
 |---|---|
 | 20, pale shoulder leather | The full sun and not the leather. The delivered colour is dark brown and arrives in the import file. The flap is the only large piece in direct sun, while the rest of him stands in his own shadow. On his other shoulder every sunlit edge turns just as pale. Another place or direction should help more than another surface |
 | 22, crown like painted wood | The new light from `main`. Before it the crown showed dark reflections in the same room and read as metal |
+| 17, eyes look past the player | Perhaps no fault. The review pictures hold the eyes straight ahead of the head and do not follow the camera, which stood straight in front of his body. Only the running game can settle it |
 | 13, 10, 07 darker, 23 and 20 brighter | The new light from `main`. The middle of the picture at noon changed by -27%, -18%, -9%, +22% and +10% |
 
 ## Exceptions in the models
