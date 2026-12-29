@@ -1744,6 +1744,54 @@ bool FMurimHeroSandalTest::RunTest(const FString&)
 	return !HasAnyErrors();
 }
 
+// A longer pause leaves both soles down at the start of a turn. The sprint
+// changes support much faster and can catch the trailing heel on the next cut.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroPivotSolesTest, "Murim.Runtime.HeroLegs.SandalsLeavingSupport",
+                                 GMurimHeroLegsTestFlags)
+bool FMurimHeroPivotSolesTest::RunTest(const FString&)
+{
+	const TUniquePtr<FLegsKit> Kit = KitFor(*this);
+	if (!Kit)
+	{
+		return false;
+	}
+	for (const double Dt : GSteps)
+	{
+		for (const bool bSprint : {false, true})
+		{
+			const EMurimHeroGait Gait = bSprint ? EMurimHeroGait::Sprint : EMurimHeroGait::Jog;
+			FLegsBench Bench(*Kit, Dt);
+			Bench.Run(bSprint ? 0.2 : 0.3);
+			Bench.Go(0.0, Gait);
+			Bench.Run(2.2 + StrideSec(Gait) * (bSprint ? 10.0 : 5.0) / 16.0);
+			Bench.Watch();
+			double Least = UE_BIG_NUMBER;
+			if (bSprint)
+			{
+				for (int32 Turn = 0; Turn < 6; ++Turn)
+				{
+					Bench.Go(Turn % 2 ? -90.0 : 90.0, Gait);
+					Least = FMath::Min(Least, NearestSoles(Bench, Turn % 2 ? 0.235 : 0.21));
+				}
+				Bench.Go(0.0, Gait);
+				Least = FMath::Min(Least, NearestSoles(Bench, 0.60));
+			}
+			else
+			{
+				Bench.Halt();
+				Bench.Run(0.3);
+				Bench.Go(180.0, Gait);
+				Least = NearestSoles(Bench, 1.0);
+			}
+			const FString Said = FString::Printf(TEXT("%s leaving support at %.0f Hz, axes %.2f cm, drift %.2f cm"),
+			                                     GaitName(Gait), 1.0 / Dt, Least, Bench.WorstDriftCm);
+			AddInfo(Said);
+			TestTrue(Said, Least >= 7.0 && Bench.WorstDriftCm <= GMostDriftCm);
+		}
+	}
+	return !HasAnyErrors();
+}
+
 /** Measure the loaded run after the solver, including the guard that can move a wrist past a thigh. */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroRunningStrideTest, "Murim.Runtime.HeroLegs.RunningStride",
                                  GMurimHeroLegsTestFlags)

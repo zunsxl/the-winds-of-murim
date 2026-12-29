@@ -313,6 +313,50 @@ bool CanPass(const FMurimHeroPoseInput& Input, int32 Side)
 	return !Goal.bPlanted && !Input.Score.Feet[Side].bAir;
 }
 
+// The heel rotates around the ball even in the first frame of a lift.
+// A gap at the ankles alone cannot keep it clear of the opposite toes.
+void ClearSandals(const FMurimHeroPoseInput& Input, const FMurimHeroRig& Rig, const FVector (&Normals)[2],
+                  FMurimHeroPrint (&Print)[2])
+{
+	if (!Input.Score.bTurning || Input.Score.bOnTreads || Input.Goals[0].bAtRim || Input.Goals[1].bAtRim)
+	{
+		return;
+	}
+	FVector Heel[2], Toe[2];
+	for (int32 Side = 0; Side < 2; ++Side)
+	{
+		const FMurimHeroLeg& Leg = Rig.Legs[Side];
+		const FTransform Foot = Leg.FootOf(Print[Side], Normals[Side]);
+		const FQuat Along = Foot.GetRotation() * Leg.FlatFromFoot.Inverse();
+		const FVector Centre = Foot.GetLocation() + Along.GetUpVector() * (Leg.BallFromAnkle.Z + 3.5);
+		Heel[Side] = Centre - Along.GetForwardVector() * 1.5;
+		Toe[Side] = Centre + Along.GetForwardVector() * (Leg.BallFromAnkle.X + 2.5);
+	}
+	FVector A, B;
+	FMath::SegmentDistToSegmentSafe(Heel[0], Toe[0], Heel[1], Toe[1], A, B);
+	const FVector Gap = B - A;
+	const double Need = 10.5 - Gap.Size();
+	if (Need <= 0.0)
+	{
+		return;
+	}
+	const bool Free[] = {CanPass(Input, 0), CanPass(Input, 1)};
+	const double Shift = FMath::Min(6.0, Need * (Free[0] && Free[1] ? 0.5 : 1.0));
+	for (int32 Side = 0; Side < 2; ++Side)
+	{
+		// Only move a free sole within the body's own clear footprint.
+		if (Free[Side] && Input.Goals[Side].HeldBackCm.IsNearlyZero())
+		{
+			const FVector By = Gap.GetSafeNormal2D() * (Side ? Shift : -Shift);
+			constexpr double InsideCm = 31.0; // Inside the capsule, including a 3 cm margin.
+			if ((Toe[Side] + By).Size2D() <= InsideCm && (Heel[Side] + By).Size2D() <= InsideCm)
+			{
+				Print[Side].BallCm += By;
+			}
+		}
+	}
+}
+
 double PassingWidthCm(const FMurimHeroPoseInput& Input)
 {
 	const bool bTurning = Input.Score.bTurnsOnBall ||
@@ -1079,6 +1123,7 @@ void FMurimHeroPoser::PlaceFeet(const FMurimHeroPoseInput& Input)
 		                    .GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector);
 	}
 	SeparateSwing(Input, Normals, Wanted);
+	ClearSandals(Input, Rig, Normals, Wanted);
 	ShiftHips(Input, Wanted);
 	const double Want = WantedPelvisCm(Input, Wanted, Normals);
 	if (Input.bSnap)

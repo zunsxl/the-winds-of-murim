@@ -113,6 +113,12 @@ On open ground the shoes could also intersect as the support changed, despite th
 
 `ReversesBesideAWall` checks toe penetration, drift and changes in joint rotation at 16 offsets at each rate. `PivotAgain` checks a second reversal during the drive out of the previous pivot. The exported running leaps now also have a five-interval forearm twist limit. The largest sum in the FBX readback was 8.897° against 10°.
 
+## Leaving the supporting foot
+
+All 262 headless tests passed on `b65dff757` after the first fixes. The next mesh sweep found intersections in 24 of 48 sprint reversals and 11 of 48 restarts after a 0.30 s pause. These were additional cases beyond the 102 above. In a turn, the final pose now compares oriented segments through the soles as a heel starts to lift. It adjusts only a free foot, inside the body’s collision radius. `SandalsLeavingSupport` covers both reported inputs at 30, 60 and 120 Hz. The largest drift in those six tests was 1.76 cm. The second fix passed the targeted editor checks. Repeating the mesh check found no crossings across all 198 takes. This result is limited to those inputs and sampled frames.
+
+The 60 Hz shop approach still shows one sideways flick of the raised foot as she hits the obstruction. In the sprint test alongside a wall, the hand proxy reached 3.6, 3.1 and 3.2 cm inside it at 30, 60 and 120 Hz. This exceeds the 3 cm straight-wall allowance. The new reversal test checks toes, drift and joint motion. The [remaining wall work](../../tech-debt.md) includes both observations.
+
 ## Visual review
 
 The Designer and independent Art Reviewer first read an unlabelled A/B comparison of recorded poses, then checked it against the character study, approved board and both target views under [PROC-004](../../decisions.md#standing-rules). They read sampled and consecutive 60 Hz frames independently. The Designer slightly preferred the candidate. The independent Art Reviewer slightly preferred the previous run. Both liked the quicker jog and both objected to the new chest turning almost front-on, then immediately unwinding during the jog switchback.
