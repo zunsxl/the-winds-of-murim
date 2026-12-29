@@ -211,7 +211,7 @@ bool FMurimCultivationModel::TrySpend(EMurimCultivationPath Path, double Amount)
 int64 FMurimCultivationModel::BeginSustainedArt(EMurimCultivationPath Path, double DrainPerHour)
 {
 	const bool bEmpty = GetReserve(Path) <= GetHealthyCapacity(Path) * SameShare;
-	const bool bDrains = DrainPerHour > 0.0 && MurimCoreMath::IsFiniteDouble(GetDrainPerHour(Path) + DrainPerHour);
+	const bool bDrains = DrainPerHour > 0.0 && MurimCoreMath::IsFiniteDouble(GetListedDrain(Path) + DrainPerHour);
 	if (bEmpty || !bDrains)
 	{
 		return 0;
@@ -232,12 +232,17 @@ bool FMurimCultivationModel::IsSustainingArt(int64 ArtNumber) const
 
 double FMurimCultivationModel::GetDrainPerHour(EMurimCultivationPath Path) const
 {
+	return GetListedDrain(Path) * GetReserveShare(Path, EMurimTraitNature::Sustained);
+}
+
+double FMurimCultivationModel::GetListedDrain(EMurimCultivationPath Path) const
+{
 	double Total = 0.0;
 	for (const FSustainedArt& Art : SustainedArts)
 	{
 		Total += Art.Path == Path ? Art.DrainPerHour : 0.0;
 	}
-	return Total * GetReserveShare(Path, EMurimTraitNature::Sustained);
+	return Total;
 }
 
 void FMurimCultivationModel::AdvanceTime(const FMurimCultivationPastime& Pastime)

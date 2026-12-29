@@ -181,6 +181,8 @@ private:
 	int32 CountSessions(EMurimCultivationPath Path, int32 Stages, EMurimCultivationSurroundings Ground) const;
 	/** What the ground makes of a rate, as far as the style lets it. */
 	double ApplyGround(EMurimCultivationMethod Method, double GroundRate) const;
+	/** The arts held on this path before anything is saved. */
+	double GetListedDrain(EMurimCultivationPath Path) const;
 	double GetReserveShare(EMurimCultivationPath Path, EMurimTraitNature Nature) const;
 	double GetSwitchHours(EMurimCultivationPath Path) const;
 	/** Seclusion hours of the whole change under way. Zero if there is none. */

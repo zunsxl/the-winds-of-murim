@@ -59,7 +59,7 @@ Stagnation falls and reflection rises evenly with time and stop at the ends of t
 
 ### 6. Saving
 
-The saved state has schema 2. Schema 1 existed only on this unmerged branch and only through development commands, so it is refused and not converted. The [checksum and trust boundary](p2-2-cultivation-paths-technical-spec.md#4-saving) are unchanged. `RestoreState` checks rules 33 to 35 of the product spec. It does not compare absorbed catalysts with the realms of rule 19, because those can be retuned.
+The saved state has schema 2. Schema 1 existed only on this unmerged branch and only through development commands, so it is refused and not converted. The [checksum and trust boundary](p2-2-cultivation-paths-technical-spec.md#4-saving) are unchanged. `RestoreState` checks rules 33 to 35 of the product spec. Only Unorthodox practice can leave residue today. When pills add stagnation, that check has to be widened. It does not compare absorbed catalysts with the realms of rule 19, because those can be retuned.
 
 ## Data
 

@@ -2,7 +2,7 @@
 
 #include "MurimCultivationTypes.h"
 
-/** What a saved state must satisfy (rule 21 of the paths spec and rule 27 of the methods spec). */
+/** What a saved state must satisfy (rule 21 of the paths spec and rule 34 of the methods spec). */
 namespace MurimCultivationStateRules
 {
 constexpr double SameShare = 1.0e-9; // Closer than this share of the whole is the same, however time was divided

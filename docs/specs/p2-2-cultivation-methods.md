@@ -18,7 +18,7 @@ The method decides how the work feels and what it costs. It never decides whethe
 
 Hua Yan starts as an ordinary martial artist. She is untrained on all three paths and knows no method.
 
-Every number is a *trial* in `Content/Data/Cultivation.json`. Those that the [guide](../cultivation/methods-and-training.md) gives are used as given. The [open questions](#open-questions) list the ones it leaves out.
+Every number is a *trial* in `Content/Data/Cultivation.json`. Those that the [guide](../cultivation/methods-and-training.md) gives are used as given. The [open questions](#open-questions) list the ones it leaves out and where this part departs from it.
 
 ## Features
 
@@ -60,7 +60,7 @@ The rules of the [three paths](p2-2-cultivation-paths.md#rules) stay in force. W
 ### Grades
 
 6. An ordinary session is worth 1. The grade multiplies that by 1.00, 1.15, 1.30 or 1.50. A stage needs the worth of 10 ordinary sessions, as before.
-7. A session's worth is rounded once, to a thousandth with a half counting up, after everything that bears on it has been multiplied: grade, attunement, style, ground and stagnation. What is left over when a stage inside a realm is trained counts towards the next stage. At the end of a realm nothing is left over, because work for a realm cannot begin before it is entered. *(Refines paths rules 2 and 8.)*
+7. A session's worth is rounded once, to a thousandth with a half counting up, after everything that bears on it has been multiplied: grade, attunement, style, ground and stagnation. What is left over when a stage inside a realm is trained counts towards the next stage. At the end of a realm nothing is left over, because work for a realm cannot begin before it is entered. *(Refines paths rules 2, 4 and 8.)*
 8. Spending and held arts take less from the path's reserve with a higher grade: 0%, 3%, 6% or 10% less than listed. Capacities and recovery do not change. *(Refines paths rules 14 and 23.)*
 9. A method has one trait for each grade above Common. A **sustained** trait makes held arts drain another 5% less. A **burst** trait makes one-off costs another 5% lower. The shares add up. Traits work only while the practiced method is fully attuned.
 10. No grade opens a gate, replaces a demonstration, skips a trial or caps a realm. Any method of any grade can be practiced at any rank. Two paths at equal ranks with methods of the same grade and style still cost exactly twice as much as one, and three exactly three times.
@@ -120,7 +120,7 @@ The rules of the [three paths](p2-2-cultivation-paths.md#rules) stay in force. W
 ### Changes under way
 
 27. A path has at most one change under way. None can begin during its trial. One that is under way pauses during a trial. An injury bars neither.
-28. Method seclusion carries on the change of one path. It can stop at any time and go on later. Only hours spent in it count, and each counts once. When the change is done, the rest of the time is ordinary rest. Blood Essence recovers in it as at rest, and neither other reserve does. Reflection recovers the same.
+28. Method seclusion carries on the change of one path. It can stop at any time and go on later. Only hours spent in it count, and each counts once. When the change is done, the rest of the time is ordinary rest. Blood Essence recovers in it as at rest, and neither other reserve does. Reflection recovers the same. *(Refines paths rule 15.)*
 29. A change can be abandoned. That loses the hours spent on it and nothing else.
 30. Before anything begins, a preview names the resulting method and grade, the hours, the sessions to attune, what the first session and an attuned one are worth, the materials for a stage, and everything that stands in the way. A refused start changes nothing.
 
@@ -131,8 +131,8 @@ The rules of the [three paths](p2-2-cultivation-paths.md#rules) stay in force. W
 
 ### Saving
 
-33. A saved state also holds each path's practiced method, attunement, change under way and stagnation, every method's knowledge, attunement and absorbed catalysts, the catalysts met and the Dao Heart. Restoring it gives back exactly the same state.
-34. These states are refused whole as well: an unknown method or catalyst; training or a rank without a method; a method on the wrong path or never learned; a method that absorbed a catalyst of another path or step, out of order, never met or on an untrained path; an attunement longer than it began, or without a former method; a change without hours, hours without a change, two changes on one path, a switch to the practiced or an unknown method, an evolution from another grade; and a stagnation or Dao Heart off its scale. States of the first schema are refused too.
+33. A saved state also holds each path's practiced method, attunement, change under way and stagnation, every method's knowledge, attunement and absorbed catalysts, the catalysts met and the Dao Heart. Restoring it gives back exactly the same state. *(Rules 33 to 35 refine paths rules 20 to 22.)*
+34. These states are refused whole as well: an unknown method or catalyst; training or a rank without a method; a method on the wrong path or never learned; a method that absorbed a catalyst of another path or step, out of order, never met or on an untrained path; an attunement longer than it began, or without a former method; a change without hours, hours without a change, two changes on one path, a switch to the practiced or an unknown method, an evolution from another grade; a stagnation or Dao Heart off its scale; and stagnation on a path, or a Dao Heart below 100, where no Unorthodox method was ever practiced. States of the first schema are refused too.
 35. Attunement and hours above what the present numbers allow are lowered to them. A method keeps its grade when the realms of rule 19 are retuned.
 
 ## Edge cases
@@ -159,7 +159,7 @@ No art is needed. This part adds no model, effect, screen, icon or sound.
 | **AC-021** | On each path a Common method that anyone can learn carries the cultivator alone through all 36 stages. It works unevolved, and it works evolved on the way. The other paths stay untrained, and no tenth realm opens (C01). | T-CORE-45 |
 | **AC-022** | The four grades train at 1.00, 1.15, 1.30 and 1.50 and save 0%, 3%, 6% and 10% of prices and drains. No grade opens a gate (C26). | T-CORE-44 |
 | **AC-023** | Every step on every path can be done by either of its two routes. The two leave different traits, and every one of the eight ways to Supreme reaches Peak 9 (C26). | T-CORE-45 |
-| **AC-024** | A switch in the middle of a realm keeps every stage, session, demonstration and catalyst and takes the seclusion of its realm. The new method then trains at 70% rising to 100% over four sessions, or over one when it was attuned before (C03, C26). | T-CORE-46 |
+| **AC-024** | A switch in the middle of a realm keeps every stage, session, demonstration and catalyst and takes the seclusion of its realm. The grade of the new method then counts at 70% rising to 100% over four sessions, or over one when it was attuned before, and never below 0.85 (C26). Training and attuning add no demonstration, however often they are repeated, and a demonstration on one path opens nothing on another (the part of C03 that methods touch). | T-CORE-46 |
 | **AC-025** | With methods of the same grade and style, one path costs 10 sessions and 6 measures a stage, two 20 and 12, three 30 and 18. A Self-Reliant method quotes 7.5. A paused path changes nothing (C11). | T-CORE-44 |
 | **AC-026** | The three styles differ on favorable, ordinary and thin ground, in materials, in the strength of tribulations and in residue as in rule 11 (C26). | T-CORE-44, T-CORE-47 |
 | **AC-027** | Unorthodox practice builds stagnation and strains the Dao Heart, both slow or darken what the rules say, both clear with time or reflection, and a switch clears neither (C26). | T-CORE-47 |
@@ -170,7 +170,7 @@ No art is needed. This part adds no model, effect, screen, icon or sound.
 
 - **Deferred by [DEC-179](../decisions.md#cultivation-systems-expansion):** constitutions, bloodlines, master-memory inheritances, and meridian or acupoint charts. Nothing here prepares for them.
 - The world side: where a manual is bought, who teaches, what a catalyst looks like in play and how a rehearsal is shown. This part only records that a method was learned and a catalyst was met.
-- Purposeful drills, the seclusion planner and the four tiers of Ambient Qi. Here the ground has three kinds, and the later tiers replace them.
+- Purposeful drills, and with them the rest of case C03: which drill, craft or fight satisfies a session. The seclusion planner and the four tiers of Ambient Qi. Here the ground has three kinds, and the later tiers replace them.
 - Taking materials from anyone. Path materials, pills, baths and what they do to stagnation come with alchemy.
 - Foundation quality, tempering at Peak, Heart Demons and the tribulation itself. The preview gives them the style's strength, the stagnation and the Dao Heart.
 - The Yamen, wanted levels and sect relations. They come with v0.7.0 and can listen to the report of rule 31.
@@ -185,9 +185,12 @@ The guide gives no number or answer for these. The trial choices are in the rule
 1. **Residue.** 3 stagnation and 0.5 Dao Heart for each Unorthodox session, and 5 a day back in reflection. One stage at a time stays clear. Two in a row cloud the path. Steady Unorthodox training to the gate of realm 4 leaves the Dao Heart unsettled.
 2. **Whose stagnation.** The guide does not say whether it belongs to a path or the person. Rule 15 keeps it to the path, because nothing done on one path may slow another. The Dao Heart is shared, as the guide says.
 3. **Clouded circulation.** The guide slows circulation too. Only training is slowed here. Circulation can follow with alchemy.
-4. **Thin ground.** × 0.80 for a session and 16 hours of circulation.
+4. **Thin ground.** × 0.80 for a session and 16 hours of circulation. The guide also lets Unorthodox methods draw surges from harsh or desolate ground at a higher risk. That waits for the four tiers of Ambient Qi. Until then thin ground only harms them.
 5. **Reserve quality.** The guide gives +3%, +6% and +10% "stability or efficiency". Rule 8 reads it as a saving on prices and drains, so that the approved capacity curve stays exact.
 6. **Traits.** The guide asks for distinct traits and names short bursts and steady output as examples. Rule 9 gives each a saving of 5%.
-7. **Rehearsals.** 24, 36 and 48 hours within the guide's one to two days.
+7. **Rehearsals.** 24, 36 and 48 hours within the guide's one to two days. The guide also asks for materials of the path. They come with alchemy, like those of a stage.
 8. **Heat and hostility.** 10 each time, on a scale that v0.7.0 will set.
-9. **Supreme step for Essence.** The guide's example names the Radiant Celestial Courts. They open in a later slot, so Heaven's Lock takes their place and both routes can be reached.
+9. **Catalysts.** The guide's examples are used wherever it names two places. For the Supreme step it names no place for Body, so Widow's Span and Thread Pass are new. For Essence it names the Radiant Celestial Courts, which open last of all. Heaven's Lock takes their place.
+10. **When the places open.** Most catalysts lie in regions that open with P2-1 to P2-4, and both Soul routes to Grand lie at sect seats, which travelers can visit without joining. If methods become playable before those regions, the content has to stage the same experiences nearer by. The rules record the experience and not the place.
+11. **Meeting a catalyst early.** Some of the guide's examples say "after Realm 4" or "after Realm 7". Rule 20 keeps an experience whenever it was met, and only the evolution waits for the realm.
+12. **The floor while attuning.** The guide calls 0.85 an effective floor. Rule 24 applies it to the grade before style, ground and stagnation, so Common and Sect methods start at 0.85 and thin ground can still lower the session further.

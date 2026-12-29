@@ -117,6 +117,21 @@ bool HasFormerMethod(const FMurimCultivationState& State, const FMurimMethodEntr
 	return false;
 }
 
+/** Whether anything on this path can have left residue. Only Unorthodox practice does. */
+bool HasForcedPractice(const FMurimCultivationState& State, EMurimCultivationPath PathId)
+{
+	for (int32 Index = 0; Index < MurimCultivation::MethodCount; ++Index)
+	{
+		const FMurimMethodEntry& Entry = *MurimCultivation::FindMethod(MethodAt(Index));
+		if (Entry.Path == PathId && Entry.Style == EMurimMethodStyle::Unorthodox &&
+		    (State.Methods[Index].bAttunedBefore || State.Paths[static_cast<int32>(PathId)].Method == Entry.Method))
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
 bool HasPossibleChange(const FMurimCultivationState& State, const FMurimCultivationPathState& Path,
                        const FMurimMethodEntry& Practiced)
 {
@@ -187,14 +202,18 @@ bool MurimCultivationStateRules::CouldComeFromPlay(const FMurimCultivationState&
 			return false;
 		}
 	}
+	bool bHeartStrained = State.DaoHeart < FullScale;
 	for (int32 Index = 0; Index < MurimCultivation::PathCount; ++Index)
 	{
 		const FMurimCultivationPathState& Path = State.Paths[Index];
+		const EMurimCultivationPath PathId = static_cast<EMurimCultivationPath>(Index);
+		const bool bForced = HasForcedPractice(State, PathId);
 		if (!HasValuesInRange(Path) || !HasPossibleHoldings(Path) || !HasPossibleTrials(Path) ||
-		    !HasPossiblePractice(State, static_cast<EMurimCultivationPath>(Index)))
+		    !HasPossiblePractice(State, PathId) || (Path.Stagnation > 0.0 && !bForced))
 		{
 			return false;
 		}
+		bHeartStrained = bHeartStrained && !bForced;
 	}
-	return true;
+	return !bHeartStrained; // Nothing but forced practice strains it
 }

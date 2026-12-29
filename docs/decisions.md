@@ -194,7 +194,7 @@ Every number is a trial, whether the guide gives it or the spec fills a gap, and
 
 **Vision and trials, 29 December 2026.** The owner approved updating [the vision](vision.md#2-travel-and-cultivation) to the three nine-realm paths with their chosen names, kept the trial numbers as they are for now, and left Hua Yan's movement speed unhooked from Body speed for now.
 
-This entry approves no other part of P2-2 and no version number or release. The [roadmap order](#roadmap-order) stays as it is, although this part is built ahead of its slot. [DEC-178](#cultivation-baseline) and [DEC-179](#cultivation-systems-expansion) have since approved the whole guide as the target for P2-2. The paths follow both, and [DEC-180](#cultivation-methods) adds their methods.
+This entry approves no other part of P2-2 and no version number or release. The [roadmap order](#roadmap-order) stays as it is, although this part is built ahead of its slot. [DEC-178](#cultivation-baseline) and [DEC-179](#cultivation-systems-expansion) have since approved the whole guide as the target for P2-2. The paths follow both except for two trial numbers listed in their [open questions](specs/p2-2-cultivation-paths.md#open-questions), and [DEC-180](#cultivation-methods) adds their methods.
 
 ## City & Region Expansion Governance (Standing)
 

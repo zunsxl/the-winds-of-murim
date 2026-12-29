@@ -18,7 +18,7 @@ One path is a whole life. A second or third is a second or third life's work, ne
 
 The [methods spec](p2-2-cultivation-methods.md) adds the method that a path is trained through. The numbers below are those of a Common Orthodox method on ordinary ground, and its rules name every rule here that they refine.
 
-Numbers marked *trial* are starting points in `Content/Data/Cultivation.json` and can change after play. Those that the [cultivation guide](../cultivation-baseline.md) gives are used as given. The [open questions](#open-questions) list the ones it leaves out.
+Numbers marked *trial* are starting points in `Content/Data/Cultivation.json` and can change after play. They were chosen before the [detailed guides](../cultivation/README.md) were approved. The [open questions](#open-questions) list the ones the [cultivation guide](../cultivation-baseline.md) leaves out and the two that differ from the detailed guides.
 
 ## Features
 
@@ -148,9 +148,10 @@ The guide gives no number for these. The trial values are in the rules above.
 
 1. **Growth of the body and soul.** 1.35 a realm for strength, durability and soul strength, 1.04 for speed.
 2. **Blood Essence and Soul Essence at higher realms.** Both stay at 100, the only value in the guide's examples.
-3. **Recovery of Blood Essence and Essence.** One hour in a lull, 15 minutes at rest, and 8 hours of circulation or 4 in favorable surroundings. Which places are favorable is left to the content that builds them. Recovery is a share of the full reserve, so the amount that comes back in an hour grows with it. The guide gives a share for Soul Essence only.
+3. **Recovery of Blood Essence and Essence.** One hour in a lull, 15 minutes at rest, and 8 hours of circulation or 4 in favorable surroundings. Which places are favorable is left to the content that builds them. Recovery is a share of the full reserve, so the amount that comes back in an hour grows with it. The charter gives a share for Soul Essence only.
 4. **Treatment.** 48 hours, and half the Blood Essence for a fractured foundation.
 5. **The first realm.** Entering realm 1 takes the same preparation and an ordinary trial, like every other realm.
 6. **World time of a session.** Left to the content that stages sessions.
 7. **Recovery under a held art.** The guide says that Blood Essence does not regenerate while a form is held. Rule 24 treats Essence and Soul Essence the same way.
-8. **Fatigue of an injured body.** The guide measures fatigue against the maximum. Rule 19 measures it against what an uninjured Body would hold, so that an injury never lifts fatigue.
+8. **Two numbers that differ from the detailed guides.** Favorable ground doubles circulation here, while the [guide to Ambient Qi](../cultivation/alchemy-and-resources.md#ambient-qi-quality-across-yunchuan-cul-02-cul-04) gives × 1.25 for its Favorable tier. Its four tiers will replace the single one. A fractured foundation halves Blood Essence here, while the [guide to injuries](../cultivation/breakthroughs-and-immortality.md#path-specific-severe-injuries) takes 30%. That can be settled with tiered injuries.
+9. **Fatigue of an injured body.** The guide measures fatigue against the maximum. Rule 19 measures it against what an uninjured Body would hold, so that an injury never lifts fatigue.

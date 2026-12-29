@@ -188,6 +188,10 @@ double FMurimCultivationModel::ApplyGround(EMurimCultivationMethod Method, doubl
 	{
 		return 1.0 + (GroundRate - 1.0) * Config.Methods.SelfReliantGroundShare;
 	}
+	if (Method == EMurimCultivationMethod::None)
+	{
+		return 1.0;
+	}
 	// Good ground has nothing for a forced method, while barren ground starves it like any other.
 	return HasStyle(Method, EMurimMethodStyle::Unorthodox) ? FMath::Min(GroundRate, 1.0) : GroundRate;
 }
