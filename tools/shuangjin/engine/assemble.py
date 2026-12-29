@@ -1120,9 +1120,7 @@ def _spawn_effect_batch(kind, cell, start, part, systems):
     arrays.set_niagara_array_vector(comp, "User.SourceExtents", [ue.Vector(*h) for h in half])
     comp.set_variable_float("User.SimulationSpeed", 1.0)
     comp.set_variable_float("User.SpawnRateScale", 1.0)
-    pad = EFFECT_BOUNDS_PAD_CM.get(kind, (300.0, 300.0, 400.0))
-    ext = [(b - a) * 0.5 + p for a, b, p in zip(lo, hi, pad)]
-    comp.set_system_fixed_bounds(ue.Box(ue.Vector(-ext[0], -ext[1], -ext[2]), ue.Vector(ext[0], ext[1], ext[2])))
+    # Persistent bounds live on the NS_City* system (MurimVfxBuilderLibrary); runtime BindWorldActor tightens per actor.
     comp.set_cull_distance((14000 if kind == "Chimney" else 4500) + math.dist(centre, hi))
     comp.modify()
 

@@ -128,13 +128,15 @@ class ImportTests(unittest.TestCase):
         self.assertEqual(imp.distance_field_scale({"group": "Bridges", "slots": [], "min": [0, 0, 0], "max": [30, 6, 5]}), 1.01)
         self.assertEqual(imp.distance_field_scale({"group": "Houses", "slots": [], "min": [0, 0, 0], "max": [30, 12, 10]}), 0.6)
 
-        # Vista FarTrees bind opaque MI_FarLeaf_* materials and skip foliage PreserveArea.
+        # Evergreen Vista FarTrees bind opaque MI_FarLeaf_* and skip PreserveArea; deciduous Leaf_Maple keeps MI_Leaf_Maple.
         with patch.object(imp, "exists", return_value=True):
-            for slot, expected in (("Leaf_Broad", "MI_FarLeaf_Broad"), ("Leaf_Maple", "MI_FarLeaf_Maple"),
-                                   ("Leaf_Pine", "MI_FarLeaf_Pine")):
+            for slot, expected in (("Leaf_Broad", "MI_FarLeaf_Broad"), ("Leaf_Pine", "MI_FarLeaf_Pine")):
                 self.assertEqual(imp.slot_material(slot, "Vista"), f"{imp.MATERIALS}/{expected}")
                 self.assertEqual(imp.slot_material(slot, "Plants"), f"{imp.MATERIALS}/MI_{slot}")
+            self.assertEqual(imp.slot_material("Leaf_Maple", "Vista"), f"{imp.MATERIALS}/MI_Leaf_Maple")
         self.assertFalse(imp.is_foliage({"group": "Vista", "slots": ["Bark", "Moss", "Leaf_Broad"]}))
+        self.assertFalse(imp.is_foliage({"group": "Vista", "slots": ["Bark", "Moss", "Leaf_Pine"]}))
+        self.assertTrue(imp.is_foliage({"group": "Vista", "slots": ["Bark", "Moss", "Leaf_Maple"]}))
         self.assertTrue(imp.is_foliage({"group": "Plants", "slots": ["Bark", "Leaf_Broad"]}))
 
         # Half-precision UVs for props/foliage/doors/boats; full precision for tiled architecture.

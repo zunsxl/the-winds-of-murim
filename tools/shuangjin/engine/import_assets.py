@@ -100,8 +100,8 @@ def nanite(row):
 
 
 def is_foliage(row):
-    """True for cut-out foliage meshes (Vista FarTrees use opaque M_SJ_FarLeaf without PreserveArea)."""
-    return row["group"] != "Vista" and any(s.startswith(LEAFY) for s in row["slots"])
+    """True for cut-out foliage meshes (evergreen Vista FarTrees use opaque M_SJ_FarLeaf; deciduous maples stay masked)."""
+    return any(s.startswith(LEAFY) and (row["group"], s) not in GROUP_MATERIALS for s in row["slots"])
 
 
 def distance_field_scale(row):
@@ -260,9 +260,8 @@ GROUP_MATERIALS = {
     ("Trade", "Water"): "MI_Water_Container",
     ("Furniture", "Water"): "MI_Water_Container",
     ("Street", "Water"): "MI_Water_Container",
-    ("Vista", "Leaf_Broad"): "MI_FarLeaf_Broad",  # Opaque fixed-function Nanite canopy for 300-1350 m horizon trees.
-    ("Vista", "Leaf_Maple"): "MI_FarLeaf_Maple",
-    ("Vista", "Leaf_Pine"): "MI_FarLeaf_Pine",
+    ("Vista", "Leaf_Broad"): "MI_FarLeaf_Broad",  # Opaque fixed-function Nanite canopy for evergreen horizon trees.
+    ("Vista", "Leaf_Pine"): "MI_FarLeaf_Pine",  # Deciduous Leaf_Maple stays on masked MI_Leaf_Maple for winter bareness.
 }
 
 

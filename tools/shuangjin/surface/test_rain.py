@@ -700,6 +700,28 @@ class RidgeTests(unittest.TestCase):
         path = [self.rock("Turf", z, .38) for z in range(250, 531)]
         self.assertLess(np.max(np.abs(np.diff(path, axis=0))), .001)
 
+    def test_leaf_instance_fade_wpo_headroom_and_deciduous_far_maple(self):
+        spec = importlib.util.spec_from_file_location("build_materials_leaf_check", HERE.with_name("build_materials.py"))
+        bm = importlib.util.module_from_spec(spec)
+        with patch.dict(sys.modules, {"unreal": Mock()}), patch.object(sys, "path", sys.path.copy()):
+            spec.loader.exec_module(bm)
+        # M_SJ_Leaf wires PerInstanceFadeAmount for groundcover StartCullDistance fade and gives >=50 cm WPO headroom.
+        self.assertIn("Fade", bm.LEAF)
+        self.assertIn("InterleavedGradientNoise", bm.LEAF)
+        src = Path(HERE.with_name("build_materials.py")).read_text(encoding="utf-8")
+        self.assertIn('"Fade": g.node("PerInstanceFadeAmount")', src)
+        self.assertIn("max_world_position_offset_displacement=50.0", src)
+        self.assertIn("max_world_position_offset_displacement=30.0", src)
+        # Deciduous maples must NOT use opaque FarLeaf_Maple; evergreen broad/pine stay in EXTRA_INSTANCES.
+        self.assertNotIn("FarLeaf_Maple", bm.EXTRA_INSTANCES)
+        self.assertIn("FarLeaf_Broad", bm.EXTRA_INSTANCES)
+        self.assertIn("FarLeaf_Pine", bm.EXTRA_INSTANCES)
+        # Verify spatial dither mask semantics: Fade=1 untouched, Fade=0 clips 100%, Fade=0.5 passes ~50%.
+        dithers = np.linspace(0.0, 0.999, 1000)
+        self.assertTrue(np.all(np.minimum(1.0, 0.0 - dithers + 0.379) < 0.38))
+        pass_half = float(np.mean(np.minimum(1.0, 0.5 - dithers + 0.379) >= 0.38))
+        self.assertAlmostEqual(pass_half, 0.5, delta=0.02)
+
 
 if __name__ == "__main__":
     unittest.main()

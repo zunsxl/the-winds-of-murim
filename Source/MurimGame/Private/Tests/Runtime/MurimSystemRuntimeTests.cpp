@@ -4410,4 +4410,55 @@ bool FMurimGameModeLifecycleT04Test::RunTest(const FString& Parameters)
 
 	return !HasAnyErrors();
 }
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimUserSettingsDeferredFlushTest,
+                                 "MurimGame.Runtime.UserSettingsDeferredFlushAndTeardown", GMurimSystemTestFlags)
+
+bool FMurimUserSettingsDeferredFlushTest::RunTest(const FString& Parameters)
+{
+	UMurimUserSettings* Settings = UMurimUserSettings::Get();
+	if (!TestNotNull(TEXT("UMurimUserSettings singleton available"), Settings))
+	{
+		return false;
+	}
+	const FString TempIni = FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("Tests/T_DeferredShoulderFlush.ini"));
+	IFileManager::Get().Delete(*TempIni, false, true);
+	const FMurimHeroUserSettings Saved = Settings->GetHeroUserSettings();
+
+	UMurimUserSettings::SetPlaytestIniOverrideForTest(TempIni);
+	FMurimHeroUserSettings Initial = Saved;
+	Initial.bLeftShoulder = false;
+	Settings->SetHeroUserSettings(Initial);
+
+	// 1. Deferred shoulder swap survives LoadFromConfig() on the singleton without being silently dropped.
+	UMurimUserSettings::RememberHeroShoulder(true);
+	Settings->LoadFromConfig();
+	TestTrue(TEXT("LoadFromConfig flushes pending deferred shoulder instead of reverting it"),
+	         Settings->GetHeroUserSettings().bLeftShoulder);
+
+	// 2. ShutdownDeferredConfigSave flushes pending change and removes the OnPreExit delegate handle cleanly.
+	UMurimUserSettings::RememberHeroShoulder(false);
+	UMurimUserSettings::ShutdownDeferredConfigSave();
+	{
+		UMurimUserSettings* Reader = NewObject<UMurimUserSettings>();
+		Reader->LoadFromConfig(TempIni);
+		TestFalse(TEXT("ShutdownDeferredConfigSave flushed bLeftShoulder=false to disk"),
+		          Reader->GetHeroUserSettings().bLeftShoulder);
+	}
+
+	// 3. Re-binding after ShutdownDeferredConfigSave works across repeated startup/shutdown lifecycles.
+	UMurimUserSettings::RememberHeroShoulder(true);
+	UMurimUserSettings::ShutdownDeferredConfigSave();
+	{
+		UMurimUserSettings* Reader = NewObject<UMurimUserSettings>();
+		Reader->LoadFromConfig(TempIni);
+		TestTrue(TEXT("Re-bound deferred flush persisted bLeftShoulder=true to disk"),
+		         Reader->GetHeroUserSettings().bLeftShoulder);
+	}
+
+	Settings->SetHeroUserSettings(Saved);
+	UMurimUserSettings::ClearPlaytestIniOverrideForTest();
+	IFileManager::Get().Delete(*TempIni, false, true);
+	return !HasAnyErrors();
+}
 #endif

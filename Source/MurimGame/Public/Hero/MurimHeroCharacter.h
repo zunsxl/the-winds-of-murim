@@ -111,7 +111,7 @@ private:
 	TArray<TWeakObjectPtr<AMurimDoorActor>> CachedDoors;
 	int32 CachedDoorRegistryCount = -1;
 	FVector DoorFreeAnchorCm = FVector::ZeroVector;
-	double DoorFreeRadiusSqCm = 0.0;
+	double DoorFreeMinDistCm = 0.0;
 	bool bDoorFreeBubbleValid = false;
 	FVector LastSafeFeetCm = FVector::ZeroVector;
 	double LastSafeYawDeg = 0.0;

@@ -47,6 +47,8 @@ private:
 	{
 		int32 CellX = 0;
 		int32 CellY = 0;
+		double QueryX = 0.0;
+		double QueryY = 0.0;
 		double TopZ = 0.0;
 		double BotZ = 0.0;
 		FVector OutCm = FVector::ZeroVector;

@@ -349,10 +349,9 @@ void UMurimUserSettings::LoadFromConfig(const FString& ConfigIniOverride)
 	{
 		if (DefaultSettings == this)
 		{
-			if (DeferredSaveIniPath.IsEmpty() || DeferredSaveIniPath == IniPath)
+			if (bHasDeferredConfigSave && (DeferredSaveIniPath.IsEmpty() || DeferredSaveIniPath == IniPath))
 			{
-				bHasDeferredConfigSave = false;
-				DeferredSaveIniPath.Reset();
+				FlushDeferredConfigSave();
 			}
 		}
 		else if (DefaultSettings->bHasDeferredConfigSave && DefaultSettings->DeferredSaveIniPath == IniPath)
@@ -398,21 +397,44 @@ void UMurimUserSettings::SaveToConfig(const FString& ConfigIniOverride)
 	}
 }
 
+namespace
+{
+	FDelegateHandle GPreExitDeferredSaveHandle;
+}
+
 void UMurimUserSettings::MarkDeferredConfigSave(const FString& IniPath)
 {
 	bHasDeferredConfigSave = true;
 	DeferredSaveIniPath = IniPath;
-	static bool bBoundPreExitFlush = false;
-	if (!bBoundPreExitFlush)
+	if (!GPreExitDeferredSaveHandle.IsValid())
 	{
-		bBoundPreExitFlush = true;
-		FCoreDelegates::OnPreExit.AddStatic([]()
+		GPreExitDeferredSaveHandle = FCoreDelegates::OnPreExit.AddStatic([]()
 		{
+			if (!UObjectInitialized())
+			{
+				return;
+			}
 			if (UMurimUserSettings* Settings = UMurimUserSettings::Get())
 			{
 				Settings->FlushDeferredConfigSave();
 			}
 		});
+	}
+}
+
+void UMurimUserSettings::ShutdownDeferredConfigSave()
+{
+	if (UObjectInitialized())
+	{
+		if (UMurimUserSettings* Settings = UMurimUserSettings::Get())
+		{
+			Settings->FlushDeferredConfigSave();
+		}
+	}
+	if (GPreExitDeferredSaveHandle.IsValid())
+	{
+		FCoreDelegates::OnPreExit.Remove(GPreExitDeferredSaveHandle);
+		GPreExitDeferredSaveHandle.Reset();
 	}
 }
 

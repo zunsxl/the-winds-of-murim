@@ -314,7 +314,6 @@ private:
 		float BaseIntensity = 0.0f;
 		bool bAllowShadow = false;
 		bool bShadowAwake = false;
-		bool bShadowInRange = true;
 		bool bRefreshYawToggle = false;
 	};
 
@@ -448,9 +447,6 @@ private:
 	void ApplyAllUrbanLights(float Weight, bool bUrbanLit, bool bForceImmediate, bool bDuskStagger);
 	void UpdateUrbanAndLowTierLighting(float UrbanLightWeight, bool bForceImmediate = false);
 	void StepDuskShadowWake();
-	bool IsUrbanShadowDistanceGatingActive() const;
-	void ApplyUrbanShadowRangeStates();
-	void UpdateUrbanShadowDistanceCulling(bool bForce = false);
 	void UpdateCameraShelterAndDistrict();
 	void UpdateFrustumTrackedVfxLocations();
 	void SyncFlameVfxDistanceCulling(float UrbanWeight, float SimSpeed, const FVector& WindVec);
@@ -472,7 +468,7 @@ private:
 	bool InvalidateOneLampShadow(FCachedLightEntry& Entry);
 	void RefreshLampShadowBatch(int32 MaxLamps);
 	void StepLampShadowRefresh(float DeltaTime);
-	void EndLampShadowRefresh();
+	static void TightenLocalVfxBounds(UNiagaraComponent& Comp, ESJLocalVfxKind Kind);
 	/** Washing, drying racks and open food are taken in while it rains or snows. */
 	void UpdateFairWeatherProps();
 	void DriveLocalFogVolumes(float ShelterFogScale, bool bForceImmediate = false);
@@ -544,10 +540,7 @@ private:
 	int32 LampShadowCursor = 0;
 	int32 LampShadowWaveProgress = 0;
 	uint64 LampShadowRefreshCount = 0;
-	bool bLampShadowRefreshing = false;
 	int32 DuskShadowWakeCursor = 0;
-	bool bHasShadowCullCamPos = false;
-	FVector LastShadowCullCamPosCm = FVector::ZeroVector;
 	bool bHasVfxCullCamPos = false;
 	FVector LastVfxCullCamPosCm = FVector::ZeroVector;
 	bool bRoomLampIndexDirty = true;

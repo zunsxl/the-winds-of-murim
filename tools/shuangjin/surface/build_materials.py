@@ -923,7 +923,7 @@ def m_blend():
 
 
 def m_bark():
-    g = Graph("M_SJ_Bark", max_world_position_offset_displacement=28.0)
+    g = Graph("M_SJ_Bark", max_world_position_offset_displacement=30.0)
     surface(g, sway="rb")
     return g.finish()
 
@@ -981,6 +981,12 @@ OThrough = saturate(inner*float3(1.12, 1.28, .98)*ORM.b*Through*(1. - .8*white)*
 // Column and age only: a willow strand spans three rows, and must fall as one.
 float order = frac(floor(UV.x*4.)*.618 + age*5.3)*.55 + (1. - age)*.45;
 OAlpha = D.a - step(order, Bare*Fall*1.04 - .001)*2.;
+// Groundcover cull fade: dissolve smoothly across StartCullDistance..EndCullDistance using spatial dither.
+// Instances without StartCullDistance receive Fade = 1.0 and remain bit-identical.
+[branch] if (Fade < .999) {
+    float dither = InterleavedGradientNoise(Parameters.SvPosition.xy, 0.);
+    OAlpha = min(OAlpha, Fade - dither + .379);
+}
 // The mesh gives both faces of a leaf an upward normal on purpose. The engine turns it round on a back face, which would then
 // be lit from below. Turning it first cancels that.
 ONormal = float3(N.xy*(1. - .5*white), N.z)*Side;
@@ -990,7 +996,7 @@ return saturate(c);
 
 def m_leaf():
     g = Graph("M_SJ_Leaf", two_sided=True, shading_model=ue.MaterialShadingModel.MSM_TWO_SIDED_FOLIAGE, blend_mode=ue.BlendMode.BLEND_MASKED,
-              opacity_mask_clip_value=.38, max_world_position_offset_displacement=28.0)
+              opacity_mask_clip_value=.38, max_world_position_offset_displacement=50.0)
     uv, P = g.node("TextureCoordinate"), g.world()
     mac = g.tex("", "T_SJ_Macro", g.code("World tile", 2, {"P": P}, "return P.xy/900. + P.z*float2(.0007, .0011);"), "LINEAR_COLOR", False)
     ins = {"D": g.rgba(g.tex("Albedo", "T_Leaf_Broad_D", uv, "COLOR")), "N": (g.tex("Normal", "T_Leaf_Broad_N", uv, "NORMAL"), "RGB"),
@@ -998,7 +1004,7 @@ def m_leaf():
            "VN": g.node("VertexNormalWS"), "Dry": g.dry(), "Wet": g.mpc("Wetness"), "Snow": g.mpc("SnowCover"), "Frost": g.mpc("FrostLevel"),
            "Tint": g.mpc("SeasonalFoliageTint"), "Bare": g.mpc("DeciduousBareness"), "Season": g.scalar("Season", .5), "Fall": g.scalar("Fall", 0),
            "Through": g.scalar("Through", 1), "Gloss": g.scalar("Gloss", .35), "Stand": g.scalar("Stand", 0), "SunDir": g.mpc("SunDirection"),
-           "P": P, "Cam": g.node("CameraPositionWS"), "Side": g.node("TwoSidedSign")}
+           "P": P, "Cam": g.node("CameraPositionWS"), "Side": g.node("TwoSidedSign"), "Fade": g.node("PerInstanceFadeAmount")}
     k = g.code("Leaf", 3, ins, LEAF, dict(OSpec=1, ORough=1, OAO=1, OThrough=3, OAlpha=1, ONormal=3))
     for src, prop in ((k, "BASE_COLOR"), ((k, "ORough"), "ROUGHNESS"), ((k, "OAO"), "AMBIENT_OCCLUSION"), ((k, "OThrough"), "SUBSURFACE_COLOR"),
                       ((k, "OAlpha"), "OPACITY_MASK"), ((k, "ONormal"), "NORMAL")):
@@ -1360,7 +1366,6 @@ EXTRA_INSTANCES = {
         wear=(1.0, 1.0, 1.0), grime=(1.0, 1.0, 1.0),
     ),
     "FarLeaf_Broad": slot_spec("FarLeaf", (1, 1), tex="Leaf_Broad", Gloss=.30, Season=.12),
-    "FarLeaf_Maple": slot_spec("FarLeaf", (1, 1), tex="Leaf_Maple", Gloss=.18, Season=1.0),
     "FarLeaf_Pine": slot_spec("FarLeaf", (1, 1), tex="Leaf_Pine", Gloss=.18, Season=.05),
 }
 

@@ -61,12 +61,18 @@ bool FMurimHeroWorldFloor::Trace(const FVector& From, const FVector& To, FHitRes
 
 namespace
 {
-constexpr double FloorCacheInvCellCm = 0.5; // 2.0 cm cells keep 3.5 cm patch edges & 2.0 cm tread cuts distinct
-constexpr double FloorCacheZTolCm = 0.5;
+constexpr double FloorCacheInvCellCm = 0.5; // 2.0 cm hash bucket; exact XY match required before reuse
+constexpr double FloorCacheExactXyTolSqCm = 0.05 * 0.05; // 0.5 mm: reuse only the same traced vertical ray
+constexpr double FloorCacheHitTopMarginCm = 0.1;
 
 uint32 HashFloorCell(int32 CellX, int32 CellY)
 {
 	return (static_cast<uint32>(CellX) * 73856093u) ^ (static_cast<uint32>(CellY) * 19349663u);
+}
+
+bool IsSameFloorQueryXY(const FVector& AtCm, double EntryX, double EntryY)
+{
+	return FMath::Square(AtCm.X - EntryX) + FMath::Square(AtCm.Y - EntryY) <= FloorCacheExactXyTolSqCm;
 }
 } // namespace
 
@@ -83,22 +89,25 @@ bool FMurimHeroWorldFloor::LookupCachedTop(const FFloorQuerySpan& Span, FFloorHi
 			return false;
 		}
 		const FFloorCacheEntry& Entry = CacheEntries[Slot];
-		if (Entry.CellX != CellX || Entry.CellY != CellY)
+		if (Entry.CellX != CellX || Entry.CellY != CellY || !IsSameFloorQueryXY(Span.AtCm, Entry.QueryX, Entry.QueryY))
 		{
 			continue;
 		}
 		if (Entry.bHit)
 		{
-			const bool bContainsHit = Span.TopZ <= Entry.TopZ + FloorCacheZTolCm &&
-			                          Span.TopZ > Entry.OutCm.Z + FloorCacheZTolCm &&
-			                          Span.BotZ <= Entry.OutCm.Z - FloorCacheZTolCm;
+			// Strict vertical containment on the same XY ray: the cached trace already proved [Entry.TopZ, Entry.OutCm.Z]
+			// is empty above the hit surface, so any sub-window starting at or below Entry.TopZ and strictly above
+			// Entry.OutCm.Z while reaching at or below Entry.OutCm.Z must hit the exact same surface.
+			const bool bContainsHit = Span.TopZ <= Entry.TopZ &&
+			                          Span.TopZ > Entry.OutCm.Z + FloorCacheHitTopMarginCm &&
+			                          Span.BotZ <= Entry.OutCm.Z;
 			if (bContainsHit)
 			{
-				OutResult = FFloorHitResult{FVector(Span.AtCm.X, Span.AtCm.Y, Entry.OutCm.Z), Entry.OutNormal, true};
+				OutResult = FFloorHitResult{Entry.OutCm, Entry.OutNormal, true};
 				return true;
 			}
 		}
-		else if (Span.TopZ <= Entry.TopZ + FloorCacheZTolCm && Span.BotZ >= Entry.BotZ - FloorCacheZTolCm)
+		else if (Span.TopZ <= Entry.TopZ && Span.BotZ >= Entry.BotZ)
 		{
 			OutResult = FFloorHitResult{};
 			return true;
@@ -116,15 +125,17 @@ void FMurimHeroWorldFloor::StoreCachedTop(const FFloorQuerySpan& Span, const FFl
 	for (int32 Probe = 0; Probe < CacheProbeSteps; ++Probe)
 	{
 		const int32 Slot = static_cast<int32>((Base + Probe) & CacheMask);
-		if (!CacheOccupied[Slot] || (CacheEntries[Slot].CellX == CellX && CacheEntries[Slot].CellY == CellY))
+		if (!CacheOccupied[Slot] ||
+		    (CacheEntries[Slot].CellX == CellX && CacheEntries[Slot].CellY == CellY &&
+		     IsSameFloorQueryXY(Span.AtCm, CacheEntries[Slot].QueryX, CacheEntries[Slot].QueryY)))
 		{
 			TargetSlot = Slot;
 			break;
 		}
 	}
 	CacheOccupied[TargetSlot] = 1;
-	CacheEntries[TargetSlot] =
-	    FFloorCacheEntry{CellX, CellY, Span.TopZ, Span.BotZ, Result.OutCm, Result.OutNormal, Result.bHit};
+	CacheEntries[TargetSlot] = FFloorCacheEntry{CellX, CellY, Span.AtCm.X, Span.AtCm.Y, Span.TopZ, Span.BotZ,
+	                                            Result.OutCm, Result.OutNormal, Result.bHit};
 }
 
 bool FMurimHeroWorldFloor::FindTop(const FVector& AtCm, double UpCm, double DownCm, FVector& OutCm,

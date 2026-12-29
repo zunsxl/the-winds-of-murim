@@ -2797,4 +2797,104 @@ bool FMurimHeroCityWalkTest::RunTest(const FString& Parameters)
 	return !HasAnyErrors();
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroFloorCacheExactXYTest,
+                                 "Murim.Runtime.HeroLegs.FloorCacheExactXYAcrossRiserAndEdge",
+                                 GMurimHeroWorldTestFlags)
+bool FMurimHeroFloorCacheExactXYTest::RunTest(const FString& Parameters)
+{
+	FHeroWorld W(*this, HeroTimeSteps[0]);
+	// 1. Riser inside a single 2 cm cache cell [0, 2): X < 1.0 is at FloorZ, X >= 1.0 rises +20 cm.
+	W.AddBox(FVector(101.0, 0.0, FloorZ + 10.0), FVector(100.0, 100.0, 10.0));
+	// 2. Open drop ledge inside a single 2 cm cache cell [6000, 6002): X < 6001.0 misses, X >= 6001.0 hits at +300 cm.
+	W.AddBox(FVector(6101.0, 0.0, FloorZ + 290.0), FVector(100.0, 100.0, 10.0));
+	W.Place(-500.0, 0.0, 0.0);
+
+	// Order A -> B across riser inside cell 0
+	{
+		FMurimHeroWorldFloor Floor(W.World, W.Hero, false);
+		FVector HitLo = FVector::ZeroVector, HitHi = FVector::ZeroVector, Norm = FVector::UpVector;
+		TestTrue(TEXT("Riser A->B low side hits"),
+		         Floor.FindTop(FVector(0.1, 0.0, FloorZ + 10.0), 40.0, 40.0, HitLo, Norm));
+		TestTrue(TEXT("Riser A->B high side hits"),
+		         Floor.FindTop(FVector(1.9, 0.0, FloorZ + 10.0), 40.0, 40.0, HitHi, Norm));
+		TestEqual(TEXT("Riser A->B low Z"), HitLo.Z, FloorZ, 0.5);
+		TestEqual(TEXT("Riser A->B high Z"), HitHi.Z, FloorZ + 20.0, 0.5);
+	}
+	// Order B -> A across riser inside cell 0
+	{
+		FMurimHeroWorldFloor Floor(W.World, W.Hero, false);
+		FVector HitHi = FVector::ZeroVector, HitLo = FVector::ZeroVector, Norm = FVector::UpVector;
+		TestTrue(TEXT("Riser B->A high side hits"),
+		         Floor.FindTop(FVector(1.9, 0.0, FloorZ + 10.0), 40.0, 40.0, HitHi, Norm));
+		TestTrue(TEXT("Riser B->A low side hits"),
+		         Floor.FindTop(FVector(0.1, 0.0, FloorZ + 10.0), 40.0, 40.0, HitLo, Norm));
+		TestEqual(TEXT("Riser B->A high Z"), HitHi.Z, FloorZ + 20.0, 0.5);
+		TestEqual(TEXT("Riser B->A low Z"), HitLo.Z, FloorZ, 0.5);
+	}
+	// Open edge: Miss -> Hit and Hit -> Miss inside cell [6000, 6002)
+	{
+		FMurimHeroWorldFloor Floor(W.World, W.Hero, false);
+		FVector Hit = FVector::ZeroVector, Norm = FVector::UpVector;
+		TestFalse(TEXT("Edge Miss->Hit off-ledge misses"),
+		          Floor.FindTop(FVector(6000.1, 0.0, FloorZ + 300.0), 20.0, 20.0, Hit, Norm));
+		TestTrue(TEXT("Edge Miss->Hit on-ledge hits"),
+		         Floor.FindTop(FVector(6001.9, 0.0, FloorZ + 300.0), 20.0, 20.0, Hit, Norm));
+		TestEqual(TEXT("Edge Miss->Hit ledge Z"), Hit.Z, FloorZ + 300.0, 0.5);
+	}
+	{
+		FMurimHeroWorldFloor Floor(W.World, W.Hero, false);
+		FVector Hit = FVector::ZeroVector, Norm = FVector::UpVector;
+		TestTrue(TEXT("Edge Hit->Miss on-ledge hits"),
+		         Floor.FindTop(FVector(6001.9, 0.0, FloorZ + 300.0), 20.0, 20.0, Hit, Norm));
+		TestFalse(TEXT("Edge Hit->Miss off-ledge misses"),
+		          Floor.FindTop(FVector(6000.1, 0.0, FloorZ + 300.0), 20.0, 20.0, Hit, Norm));
+	}
+	// Strict Z-window containment on exact repeated XY: window strictly above surface must NOT reuse cached hit.
+	{
+		FMurimHeroWorldFloor Floor(W.World, W.Hero, false);
+		FVector Hit = FVector::ZeroVector, Norm = FVector::UpVector;
+		TestTrue(TEXT("Exact XY wide query hits"),
+		         Floor.FindTop(FVector(1.9, 0.0, FloorZ + 20.0), 40.0, 40.0, Hit, Norm));
+		TestTrue(TEXT("Exact XY inner sub-window reuses hit"),
+		         Floor.FindTop(FVector(1.9, 0.0, FloorZ + 20.0), 25.0, 25.0, Hit, Norm));
+		TestFalse(TEXT("Exact XY window strictly above surface misses"),
+		          Floor.FindTop(FVector(1.9, 0.0, FloorZ + 40.0), 5.0, 5.0, Hit, Norm));
+	}
+	return !HasAnyErrors();
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroDoorBubbleReachGrowthTest,
+                                 "Murim.Runtime.Hero.DoorProximityBubbleHandlesReachGrowth",
+                                 GMurimHeroWorldTestFlags)
+bool FMurimHeroDoorBubbleReachGrowthTest::RunTest(const FString& Parameters)
+{
+	FHeroWorld W(*this, HeroTimeSteps[0]);
+	// Populate >= DoorBubbleMinCount (8) doors so the proximity bubble activates while standing.
+	for (int32 i = 0; i < 8; ++i)
+	{
+		W.AddDoor(EMurimDoorVariant::SingleHinged, FVector(5000.0 + i * 250.0, 2000.0, FloorZ), 90.0, 160.0, 10 + i);
+	}
+	// Place target door ahead at X = 740 cm (outside standing ProximityCm = 700 cm, inside sprint reach as hero runs).
+	W.AddDoor(EMurimDoorVariant::SingleHinged, FVector(740.0, -80.0, FloorZ), 90.0, 160.0, 1);
+	W.Place(0.0, 0.0, 0.0);
+	W.Run(FMurimHeroIntent{}, 0.25);
+	TestFalse(TEXT("Standing 740 cm away has no door target yet"), W.Hero->GetDoorTargetInfo().bHasTarget);
+
+	// Sprint toward the door: reach grows from 350 cm to ~510 cm, breaking the standing bubble early enough to target.
+	bool bTargetedBeforeStandingReach = false;
+	for (int32 Step = 0; Step < 90; ++Step)
+	{
+		W.Step(GoYaw(0.0, EMurimHeroGait::Sprint));
+		const double DistToDoor = 740.0 - W.Feet().X;
+		if (W.Hero->GetDoorTargetInfo().bHasTarget && DistToDoor > 360.0)
+		{
+			bTargetedBeforeStandingReach = true;
+			break;
+		}
+	}
+	TestTrue(TEXT("Sprinting hero detects target door past standing reach (bubble respects ReachCm growth)"),
+	         bTargetedBeforeStandingReach);
+	return !HasAnyErrors();
+}
+
 #endif // WITH_DEV_AUTOMATION_TESTS && !UE_BUILD_SHIPPING

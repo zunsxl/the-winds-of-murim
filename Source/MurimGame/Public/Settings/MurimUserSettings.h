@@ -53,6 +53,7 @@ public:
 	void LoadFromConfig(const FString& ConfigIniOverride = FString());
 	void SaveToConfig(const FString& ConfigIniOverride = FString());
 	void FlushDeferredConfigSave();
+	static void ShutdownDeferredConfigSave();
 
 	bool ValidateAndApplyOnLaunch(
 		const TArray<FIntPoint>& AvailableResolutionsOverride = TArray<FIntPoint>(),

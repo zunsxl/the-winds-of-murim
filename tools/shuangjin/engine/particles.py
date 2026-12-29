@@ -296,11 +296,21 @@ def rain_glint(master, nodes, *, verify=False):
         # Upgrade a graph saved before the eave line or before the EnableRainGlint static switches.
         if not verify and alpha == field and light == field and not rain_switches(nodes):
             src_alpha, src_light = list(edit.get_inputs_for_material_expression(master, field))[:2]
+            src_pins = []
+            for pin_obj in list(field.get_editor_property("inputs"))[:2]:
+                out_name = ""
+                try:
+                    expr_in = pin_obj.get_editor_property("input")
+                    out_name = str(expr_in.get_editor_property("output_name") or "") if expr_in else ""
+                except Exception:
+                    out_name = ""
+                src_pins.append(out_name)
+            alpha_pin, light_pin = (src_pins + ["", ""])[:2]
             if pin_names(field)[-1:] == ("BackdropZ",) and not eave_nodes(nodes):
-                connect_rain(master, src_alpha, src_light)
+                connect_rain(master, src_alpha, src_light, light_pin)
                 install_eave_line(master, nodes, field)
             props(field, code=RAIN_CODE)
-            install_rain_switches(master, field, src_alpha, src_light)
+            install_rain_switches(master, field, src_alpha, src_light, alpha_pin, light_pin)
             return True
         check_rain_outputs(master, field, installed, nodes)
         check_rain_inputs(master, nodes, field, sources)
@@ -320,7 +330,7 @@ def rain_glint(master, nodes, *, verify=False):
 
 def built(name, recipe, make):
     """Rebuild a system only when its recipe changes. make() returns (primary material, second material)."""
-    path, digest = f"{FALLBACKS}/NS_City{name}", hashlib.sha256(json.dumps(["r5", recipe]).encode()).hexdigest()[:16]
+    path, digest = f"{FALLBACKS}/NS_City{name}", hashlib.sha256(json.dumps(["r6", recipe]).encode()).hexdigest()[:16]
     if exists(path) and assets.get_metadata_tag(load(path), "SJXSource") == digest:
         return load(path)
     kind, first, second, count = make()

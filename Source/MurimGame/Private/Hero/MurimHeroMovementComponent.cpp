@@ -160,7 +160,6 @@ void UMurimHeroMovementComponent::ResetMotion(double FacingYawDeg)
 	StepBack = FStepBack{};
 	FrameWallCache = FFrameWallCache{};
 	WalkRoundCache = FWalkRoundCache{};
-	OpenAheadCm = 0.0;
 	bForceNextFloorCheck = true;
 	// The body may have been put somewhere else. The floor of the old place is not the one the first step leaves.
 	CurrentFloor.Clear();

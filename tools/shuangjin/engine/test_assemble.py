@@ -228,16 +228,33 @@ class AssembleWave2Tests(unittest.TestCase):
         self.assertEqual(mod.wind_distance(tall_leaf, group="Plants", name="SM_Tree_Camphor_A"), 6500)
         self.assertEqual(mod.wind_distance(tall_leaf, group="Plants", name="SM_Ivy_D1_01"), 0)
 
-        # Tight per-batch FixedBounds set on SJ_* local VFX components.
-        actor_sub = MagicMock()
-        vfx_actor = MagicMock()
-        actor_sub.spawn_actor_from_class.return_value = vfx_actor
-        self.ue.get_editor_subsystem.return_value = actor_sub
-        self.ue.Vector.side_effect = lambda x, y, z: (x, y, z)
-        self.ue.Box.side_effect = lambda lo, hi: (lo, hi)
-        mod._spawn_effect_batch("Incense", (0, 0), 0, [{"kind": "Incense", "at": [100, 200, 300], "extent": [10, 10, 10]}], {})
-        vfx_actor.niagara_component.set_system_fixed_bounds.assert_called_once_with(
-            ((-160.0, -160.0, -260.0), (160.0, 160.0, 260.0)))
+        # Persistent FixedBounds in MurimVfxBuilderLibrary.cpp must strictly enclose every placed SJ_* batch + travel pad.
+        import re
+        vfx_cpp = (Path(__file__).resolve().parents[3] / "Source/MurimEditor/Private/MurimVfxBuilderLibrary.cpp").read_text(encoding="utf-8")
+        cpp_bounds = {
+            m.group(1): (float(m.group(2)), float(m.group(3)), float(m.group(4)))
+            for m in re.finditer(r'TEXT\("SJ_(\w+)"\),\s*([0-9.]+),\s*([0-9.]+),\s*([0-9.]+)', vfx_cpp)
+        }
+        from tools.shuangjin.engine import tables
+        tbl, probs = tables.read()
+        self.assertEqual(probs, [])
+        batches = mod.particles.effect_cells(tbl["effects"], 2 * mod.SECTOR_CM)
+        checked_batches = 0
+        for (kind, cell), sites in batches.items():
+            self.assertIn(kind, cpp_bounds, f"Missing persistent bounds for SJ_{kind}")
+            pad = mod.EFFECT_BOUNDS_PAD_CM.get(kind, (300.0, 300.0, 400.0))
+            bx, by, bz = cpp_bounds[kind]
+            for start in range(0, len(sites), mod.MAX_EFFECT_SITES):
+                part = sites[start:start + mod.MAX_EFFECT_SITES]
+                half = [r.get("extent", (30, 30, 30)) for r in part]
+                lo = [min(r["at"][i] - h[i] for r, h in zip(part, half)) for i in range(3)]
+                hi = [max(r["at"][i] + h[i] for r, h in zip(part, half)) for i in range(3)]
+                need = [(b - a) * 0.5 + p for a, b, p in zip(lo, hi, pad)]
+                self.assertLessEqual(need[0], bx, f"SJ_{kind} cell {cell} X {need[0]:.1f} > {bx}")
+                self.assertLessEqual(need[1], by, f"SJ_{kind} cell {cell} Y {need[1]:.1f} > {by}")
+                self.assertLessEqual(need[2], bz, f"SJ_{kind} cell {cell} Z {need[2]:.1f} > {bz}")
+                checked_batches += 1
+        self.assertGreater(checked_batches, 20)
 
     def test_point_light_gi_reflection_draw_distance_and_volumetric_rules(self):
         mod = self.mod

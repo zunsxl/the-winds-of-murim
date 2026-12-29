@@ -552,6 +552,7 @@ bool UMurimHeroCameraComponent::TryStepOpenEnvelope(double DeltaSeconds, const F
 	}
 	const FMurimHeroCameraModel SavedModel = Model;
 	const FVector SavedLastPlace = LastPlaceCm;
+	const FFrameCache SavedFrameCache = FrameCache;
 	FOpenEnvelope Env;
 	if (DryRunOpenSubsteps(DeltaSeconds, Args, Env) && VerifyOpenEnvelope(Env))
 	{
@@ -571,6 +572,7 @@ bool UMurimHeroCameraComponent::TryStepOpenEnvelope(double DeltaSeconds, const F
 	}
 	Model = SavedModel;
 	LastPlaceCm = SavedLastPlace;
+	FrameCache = SavedFrameCache;
 	return false;
 }
 

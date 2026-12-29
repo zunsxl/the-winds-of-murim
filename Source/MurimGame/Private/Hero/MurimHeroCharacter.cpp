@@ -417,8 +417,9 @@ bool AMurimHeroCharacter::HasDoorWithinReach(const FVector& FeetCm, double Reach
 		bDoorFreeBubbleValid = false;
 		return false;
 	}
+	const double ProximityCm = ReachCm + DoorProximityPaddingCm;
 	const bool bCanUseBubble = !bForce && DoorCount == CachedDoorRegistryCount && bDoorFreeBubbleValid && !DoorTarget.bHasTarget;
-	if (bCanUseBubble && FVector::DistSquared(FeetCm, DoorFreeAnchorCm) < DoorFreeRadiusSqCm)
+	if (bCanUseBubble && FVector::Dist(FeetCm, DoorFreeAnchorCm) + ProximityCm < DoorFreeMinDistCm)
 	{
 		return false;
 	}
@@ -426,7 +427,6 @@ bool AMurimHeroCharacter::HasDoorWithinReach(const FVector& FeetCm, double Reach
 	{
 		SyncDoorProximityCache(*Registry);
 	}
-	const double ProximityCm = ReachCm + DoorProximityPaddingCm;
 	double MinDistSq = TNumericLimits<double>::Max();
 	bool bHadStale = false;
 	if (ScanCachedDoors(FeetCm, ProximityCm * ProximityCm, MinDistSq, bHadStale))
@@ -441,10 +441,10 @@ bool AMurimHeroCharacter::HasDoorWithinReach(const FVector& FeetCm, double Reach
 	}
 	if (DoorCount >= DoorBubbleMinCount && MinDistSq < TNumericLimits<double>::Max())
 	{
-		const double MarginCm = FMath::Max(0.0, FMath::Sqrt(MinDistSq) - ProximityCm);
+		const double NearestDistCm = FMath::Sqrt(MinDistSq);
 		DoorFreeAnchorCm = FeetCm;
-		DoorFreeRadiusSqCm = MarginCm * MarginCm;
-		bDoorFreeBubbleValid = MarginCm > 1.0;
+		DoorFreeMinDistCm = NearestDistCm;
+		bDoorFreeBubbleValid = NearestDistCm > ProximityCm + 1.0;
 	}
 	return false;
 }

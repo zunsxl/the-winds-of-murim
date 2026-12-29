@@ -578,16 +578,17 @@ FVector ResolveFixedBoundsHalfExtent(const FEmitterRecipe& Recipe)
 		double HalfY;
 		double HalfZ;
 	};
-	// Tight per-kind default half-extents for SJ_* batches (per-actor SetSystemFixedBounds tightens further).
+	// Conservative persistent half-extents per SJ_* kind: strictly enclose every placed batch + particle travel pad
+	// (UNiagaraComponent::SystemFixedBounds is non-UPROPERTY, so runtime BindWorldActor tightens per actor after load).
 	static constexpr FLocalBoundEntry LocalBounds[] = {
-	    {TEXT("SJ_Incense"), 4500.0, 2000.0, 900.0},
-	    {TEXT("SJ_Dust"), 6200.0, 4000.0, 700.0},
-	    {TEXT("SJ_Cooking"), 7200.0, 4800.0, 800.0},
-	    {TEXT("SJ_Drip"), 7000.0, 6500.0, 1000.0},
-	    {TEXT("SJ_Splash"), 8500.0, 7500.0, 600.0},
-	    {TEXT("SJ_Chimney"), 8600.0, 8400.0, 1800.0},
-	    {TEXT("SJ_Drain"), 9000.0, 7400.0, 800.0},
-	    {TEXT("SJ_Floaters"), 9000.0, 9000.0, 500.0},
+	    {TEXT("SJ_Incense"), 4500.0, 1800.0, 1200.0},
+	    {TEXT("SJ_Dust"), 6400.0, 3800.0, 900.0},
+	    {TEXT("SJ_Cooking"), 7400.0, 4800.0, 1100.0},
+	    {TEXT("SJ_Drip"), 7200.0, 6600.0, 1500.0},
+	    {TEXT("SJ_Splash"), 8600.0, 8600.0, 2100.0},
+	    {TEXT("SJ_Chimney"), 9000.0, 8900.0, 2600.0},
+	    {TEXT("SJ_Drain"), 9200.0, 7700.0, 1200.0},
+	    {TEXT("SJ_Floaters"), 9000.0, 9000.0, 800.0},
 	};
 	const FString NameStr = Recipe.EmitterName.ToString();
 	for (const FLocalBoundEntry& Entry : LocalBounds)

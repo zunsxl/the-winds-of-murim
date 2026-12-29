@@ -740,16 +740,27 @@ static void CheckShedsAndLampBounce(FAutomationTestBase& Test, AMurimGameMode& M
 		Camera->SetCameraPoseForPlaytest(Hall->CenterXCm, Hall->CenterYCm, Hall->FloorZCm + 160.0, 0.0, 0.0);
 		RunLampTicks(200, MaxPerTick, bGlobalFlush);
 		int32 ActiveNightShadowLamps = 0;
+		int32 DistantNightShadowLamps = 0;
+		const FVector NightEye(Hall->CenterXCm, Hall->CenterYCm, Hall->FloorZCm + 160.0);
 		for (TActorIterator<AActor> It(&World); It; ++It)
 		{
 			if (It->ActorHasTag(MurimSceneTags::UrbanLight))
 			{
 				const ULightComponent* const Lc = It->FindComponentByClass<ULightComponent>();
-				ActiveNightShadowLamps += (Lc && Lc->IsVisible() && Lc->CastShadows) ? 1 : 0;
+				if (Lc && Lc->IsVisible() && Lc->CastShadows)
+				{
+					++ActiveNightShadowLamps;
+					if (FVector::Dist(Lc->GetComponentLocation(), NightEye) > 3600.0)
+					{
+						++DistantNightShadowLamps;
+					}
+				}
 			}
 		}
-		Test.TestTrue(TEXT("Night dynamic shadow gating keeps 1..6 nearby shadowed lamps active"),
-		              ActiveNightShadowLamps >= 1 && ActiveNightShadowLamps <= 6);
+		Test.TestEqual(TEXT("All authored shadowed urban lamps retain CastShadows at night (no distance light leaks)"),
+		               ActiveNightShadowLamps, Weather.GetShadowCastingUrbanLightCount());
+		Test.TestTrue(TEXT("Distant (>36 m) shadowed urban lamps keep shadows enabled when lit"),
+		              DistantNightShadowLamps > 0);
 		Camera->SetCameraPoseForPlaytest(Hall->CenterXCm + 600.0, Hall->CenterYCm, Hall->FloorZCm + 160.0, 0.0, 0.0);
 		const uint64 NightMove = RunLampTicks(200, MaxPerTick, bGlobalFlush);
 		Test.TestTrue(TEXT("Night movement refreshes nearby lit lamps progressively"), NightMove > 0);
