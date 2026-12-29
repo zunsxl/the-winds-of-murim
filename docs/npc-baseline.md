@@ -8,7 +8,7 @@ Use this file as the **target baseline** for how human characters other than the
 
 **Respect with one eye on your hands.** Ordinary people make way for a martial artist and watch what she does next. That wariness is what makes this city part of the murim.
 
-**What binds.** Nothing here yet. The owner gave the answers below on 28 December 2026 and asked for them to be written up as a proposal. The [vision](vision.md), [character rules](character-model-standard.md) and [city life contract](city-life-contract.md) already apply and win over this file. Numbers are trials, as under [DEC-167](decisions.md#visual-production-contract). They become requirements only when a [paired version spec](decisions.md#standing-rules) adopts them. The order of v0.4.0 and v0.5.0 is settled separately in [DEC-175](decisions.md#roadmap-order).
+**What binds.** Nothing here yet. The owner gave the answers below on 28 December 2026 and asked for them to be written up as a proposal. These already apply and win over this file: the [vision](vision.md), [Dark wuxia](decisions.md#character-direction) for every human character ([DEC-169](decisions.md#character-direction)), the [art guide on people](art-direction.md#8-people-characters-and-faction-identity), the [character model minimum](character-model-standard.md) and the [city life contract](city-life-contract.md). Numbers are trials, as under [DEC-167](decisions.md#visual-production-contract). They become requirements only when a [paired version spec](decisions.md#standing-rules) adopts them. The order of v0.4.0 and v0.5.0 is settled separately in [DEC-175](decisions.md#roadmap-order).
 
 **Out of scope.** Animals, the [sea demons](decisions.md#the-vermillion-deep) and the hero.
 
@@ -16,9 +16,9 @@ Use this file as the **target baseline** for how human characters other than the
 
 **No NPC exists in the game yet.** `Source/` has no NPC code, and `Config/DefaultEngine.ini` turns navigation data off. What later work can build on:
 
-- **The city.** `L_ShuangjinCrossings` has 205 standing buildings and 8 open sheds, 343 surveyed rooms, 302 doors, 9 public squares and 79 different building uses. The data does not yet say who lives or works where.
+- **The city.** `L_ShuangjinCrossings` has 205 standing buildings and 8 open sheds, 302 doors, 9 public squares and 79 different building uses. The game data holds 343 storeys, and the [district census](specs/v0.2.21.md#district-census) counts 1,067 rooms and spaces in them. The data does not yet say who lives or works where.
 - **The clock and weather.** `MurimCore` runs both the same way every time from a seed. A day is 36 real minutes and a season is six days.
-- **The cast.** The 24 pinned [Shuangjin residents](../ArtSource/Characters/Shuangjin/README.md) are adults with a full body rig and no face rig. The [second pass](../ArtSource/Characters/ShuangjinR2/README.md) adds separate eyes and closing lids. Neither set has walked through the game.
+- **The cast.** The 24 pinned [Shuangjin residents](../ArtSource/Characters/Shuangjin/README.md) are adults with a full body rig and no face rig, so they cannot blink or look. A [second pass](../ArtSource/Characters/ShuangjinR2/README.md) of the same 24 is in progress. The nine measured so far have separate eyes, closing lids, teeth, a tongue and 51 face shapes. The second pass has not been opened in Unreal or reviewed under [PROC-004](decisions.md#standing-rules), and it goes past [limits only the owner can waive](../ArtSource/Characters/ShuangjinR2/README.md#not-approved-yet). Neither set has walked through the game.
 - **Work and place.** The [micro-life study](atlas/micro-life/README.md) gives every district a job, a trace and a rhythm. [City relationships](atlas/cities/shuangjin/data/city-life.json) name eight exchanges between districts.
 
 **There is no save system.** Until one exists, everyone forgets the hero when the game closes.
@@ -31,16 +31,16 @@ Use this file as the **target baseline** for how human characters other than the
 | What drives a person? | A daily routine that can be interrupted and picked up again |
 | How do they see a martial artist? | With wary respect |
 | What do they remember? | What they saw. Word then spreads from person to person |
-| Can they be harmed? | Residents can be hurt, never killed. One-off visitors can be killed. The same rule covers constables and other local fighters. Story rivals follow their story |
+| Can they be harmed? | "Residents can be hurt, never killed. While visitors who are one-off can be killed." The first half covers everyone who lives in Yunchuan, constables and students included. Bandits, bounty hunters and hired blades arrive as visitors. Story rivals follow their story |
 | Are there children? | Adults only for now |
 | How do they speak? | By gesture and bearing. Short written lines arrive in v0.7.0 |
 | Which games set the bar? | *Kingdom Come: Deliverance II* for daily life and witnesses, *Red Dead Redemption 2* for noticing and reacting |
 | How many people? | About 250 residents and 60 visitors, all of them present when v0.4.0 ships, across the whole city |
-| How alike may two be? | No two alike in one district |
+| How alike may two be? | No two alike in one district. A face may return in another district, but only with a different build, hair, outfit and walk |
 | How does a short day work? | People live near their work and follow parts of the day |
 | What happens at night? | The city mostly sleeps, with pockets awake |
-| What if you enter a home? | They ask you to leave and remember it |
-| Who gives way? | They do, unless loaded, official or frail |
+| What if you enter a home? | They ask you to leave, fetch a neighbour if you stay, and remember it. Constables act on it only from v0.7.0 |
+| Who gives way? | They do, unless loaded, official or frail. Sprinting into someone makes them stumble, and they remember it |
 | How far does news travel? | The district in a day, the city in three. Small matters fade after a season. Grave ones stay until the hero makes amends |
 | Is their work real? | It is acted. Nothing depends on it |
 | What ties them together? | Household, workplace and one to three friends, debts or quarrels |
@@ -56,23 +56,30 @@ Use this file as the **target baseline** for how human characters other than the
 
 | | Resident | Visitor |
 |---|---|---|
-| Who | A named adult with a home in a built part of Yunchuan | A stranger with no home in any built place: boat crew, pilgrim, carter, buyer, hired blade |
-| Stays | Always | From a few hours to three days, sleeping at an inn, lodge, hostel or on board |
+| Who | A named adult who lives in Yunchuan | A one-off stranger passing through: pilgrim, carter, buyer, boat hand, bandit, bounty hunter, hired blade |
+| Stays | For good | From a few hours to three days, sleeping at an inn, lodge, hostel or on board |
 | Comes and goes | Leaves home and returns to it | By boat or by a road that leaves the map. Never out of thin air |
 | Memory | Keeps it | Carries it away on leaving |
 | Harm | Hurt, never killed | Can be killed |
 
-**A resident's record** holds a name, a home and bed, a household, a workplace and post, a kind from the [table below](#how-people-treat-the-hero), one to three ties, a daily routine, a face, build and walk, and what they know about the hero. A person without a bed, a job or a reason to be outdoors is not finished.
+What decides is **where a person lives**, never whether we have built that place yet. Travellers who live elsewhere in Yunchuan are an [open question](#decisions-for-the-owner).
+
+**A resident's record** holds a name, a home and bed, a household, a workplace and post, a kind from the [table below](#how-people-treat-the-hero), one to three ties, a daily routine, a face, build and walk, whether they are frail, and what they know about the hero. Frailty has to show in a stick, a bent back or a slow step, so the player knows who will not step aside. A person without a bed, a job or a reason to be outdoors is not finished.
 
 **Ties do work.** They decide who eats together, who covers for someone hurt and, later, who hears news first. They do not form or break by themselves.
 
 **Time leaves them alone.** Nobody ages, is born or dies of old age.
 
-**Faces.** The [casting check](character-model-standard.md#matched-views) rejects a repeated face in a different dye. This proposal adds that a face may return in **another district** only with a different build, hair, outfit and walk, and never in the same view.
+**Faces.** The [casting check](character-model-standard.md#matched-views) already rejects a repeated face in a different dye. The owner's answer adds the first rule below. We propose the second, because people leave their district for an evening on Lantern Street or for market day.
 
-- Split by building footprints, 250 residents come to about 11, 28, 61, 59, 52 and 40 in D1 to D6. The fullest district sets the number of faces, so residents need about 61. We have 24. A more even split would need fewer.
-- Visitors walk through every district, so they need up to 20 faces of their own.
-- Each resident is still a separately built and dressed figure, about 250 in all. **This is the largest piece of work in v0.4.0**, and the version waits for it.
+1. **No two residents of one district share a face.** A face may return in another district only with a different build, hair, outfit and walk.
+2. **People who share a face are never in the same view.** Their routines keep them apart wherever districts mix.
+
+What that means for the work:
+
+- **Residents need at least 61 faces.** Split by building footprints, the 250 come to about 10, 28, 61, 59, 52 and 40 in D1 to D6, and the fullest district sets the minimum. We have 24. The second rule may push the number up, so settle it once the routines exist.
+- **Visitors need at least 20 faces of their own.** That is three people to a face among 60, which is tight because most inns and lodges stand in D4.
+- **Every person is a separately built and dressed figure:** 250 residents and 60 visitors. **This is the largest piece of work in v0.4.0**, and the version waits for all 250 residents.
 
 ## Their day
 
@@ -94,9 +101,9 @@ A day is too short for clock times. One game hour lasts 90 seconds, and walking 
 2. **Nobody appears, vanishes or jumps in view.** Someone the player follows walks every step.
 3. **Everyone has a reason.** No walking in circles. Some lanes stay quiet, as the [micro-life study](atlas/micro-life/README.md) asks.
 4. **Work is acted, and the act holds up.** If the porter is hurt, the market still has tea. But a carrier picks a load up somewhere and sets it down somewhere, and never vanishes with it.
-5. **Few people cross the city.** Porters, messengers, shrine visitors and the traders in the eight exchanges do. For everyone else a long walk would eat the day.
+5. **Few people cross the city.** Porters, messengers, shrine visitors and the people in the eight exchanges do, such as the dock shift that walks down from D5 to the wharves in D1. For everyone else a long walk would eat the day.
 6. **Days differ a little.** People vary when they leave, where they eat and whom they meet. The habit stays recognisable. Once a season there is a market day at the shrine.
-7. **Weather moves the work.** In rain, tasks shift under the eaves or indoors and loads are covered. Snow slows walking and brings people to the fire. The [city life contract](city-life-contract.md#show-time-passing) already asks for these changes.
+7. **Weather moves the work.** In rain, tasks shift under the eaves or indoors and loads are covered. Snow slows walking and brings people to the fire. The [city life contract](city-life-contract.md#show-time-passing) already asks every place to respond to rain and snow. These responses are our proposal.
 8. **They use the city as it is.** They open and close doors, take stairs, keep out of cart lanes, and shut a door the hero left open.
 
 **One person, as an example.** A packer at the Canal Warehouse sleeps above a shop in the next lane. At dawn she sweeps the bench. In the morning she splits tea into small packets and saves the long bindings. At midday she eats on the water stair with a porter who owes her money. In the rain she moves one bench deeper and keeps the stair clear. At dusk she shuts the screen and goes home. On some evenings she climbs to Lantern Street instead.
@@ -105,7 +112,7 @@ A day is too short for clock times. One game hour lasts 90 seconds, and walking 
 
 The higher line wins. Afterwards the person returns to what they were doing, or joins the day where it now stands.
 
-1. **Danger**: a drawn blade, a fight, a fall, fire
+1. **Danger**, from v0.6.0: a drawn blade, a fight, a fall, fire
 2. **The hero**: close by, in the way, greeting, trespassing
 3. **Weather**
 4. **Company**: a friend, a customer, a quarrel
@@ -115,13 +122,15 @@ The higher line wins. Afterwards the person returns to what they were doing, or 
 
 | Step | Starts | What the player sees |
 |---|---|---|
-| **Notice** | About 8 m, or 15 m if she sprints | The eyes move first, then the head |
+| **Notice** | About 8 m | The eyes move first, then the head |
 | **Weigh up** | About 5 m | Talk drops, hands go still, a glance at her hands |
-| **Give way or answer** | One second before contact, and never later than 2.5 m | A step aside. A salute returned in the person's own manner |
-| **Object** | She trespasses, blocks their work or barges into them | A raised hand, a gesture towards the door, a neighbour fetched |
+| **Give way or answer** | About 2.5 m | A step aside. A salute returned in the person's own manner |
+| **Object** | She trespasses, blocks their work or barges into them, at any distance | A raised hand, a gesture towards the door, a neighbour fetched |
 | **Flee or stand** | Danger, from v0.6.0 | It depends on the person |
 
-**At most three people look at her at once.** A street that turns as one looks like a stage. The rest carry on, and a person who has just looked does not look again straight away.
+**At most three people look at her at once.** A street that turns as one looks like a stage. The nearest three with a clear view and no load are the ones who notice and weigh her up. The rest carry on, and a person who has just looked does not look again straight away. Giving way, answering and objecting are for everyone.
+
+**When she runs, it all comes sooner.** People need about a second to get clear. Someone standing still steps aside at 3.8 m from a jog and 5.9 m from a sprint, and sooner if they are walking towards her. A sprint is noticed at 15 m, and there is no time left to weigh her up, so that step falls away.
 
 The kind of person decides the manner. All 24 finished residents fit one of these.
 
@@ -129,28 +138,30 @@ The kind of person decides the manner. All 24 finished residents fit one of thes
 |---|---|---|---|---|
 | **Labourers** | Porter, lighter pilot, shipwright, fish seller, dyer, pot mender, water carrier | Step aside with empty hands, hold their line under a load | A short nod | Drop the load and get clear |
 | **Shopkeepers and hosts** | Tea factor, dumpling cook, guild broker, teahouse host, lantern maker, florist | Polite across the counter, slower to come out from behind it | A shallow bow | Close the shutters |
-| **Officials** | Scales inspector, customs scribe, constable | Do not move aside. The constable turns square to her | A measured nod | Send for the watch. The constable steps in |
+| **Officials** | Scales inspector, customs scribe, constable | Do not move aside. The constable turns square to her | A measured nod | Send for the watch. The constable parts the fighters and arrests nobody before v0.7.0 |
 | **Fighters** | Martial instructor, caravan escort | Size her up and leave their hands free | The full salute, exactly matched | Stand by their own school or client |
-| **Householders** | Orchard grower, weaver | Watch from the doorway and draw back in | A bow from the threshold | Go inside and bar the door |
+| **Householders** | Orchard grower, weaver | Watch from the doorway and draw back in | A bow from the threshold | Go inside and bar the door until it is over |
 | **Shrine and watch** | Shrine attendant, signal keeper, watchman | Calm. She is one more pilgrim until she misbehaves | A bow with joined palms, or a raised hand | The watch comes, the shrine shelters |
 | **People of the den** | Den runner | Look for the exit and avoid her eyes | None, or a crooked grin | Disappear |
 | **Visitors** | New figures | Curious or careful, by trade | By trade | Run for the boat or the road. Hired blades fight |
 
 Within a kind, people still differ. Give each resident one habit of their own.
 
-**Wariness is the starting point, not the end.** Each person's manner shifts with what they know. Someone she has greeted on several days greets her first. Someone she knocked down keeps a wall at their back.
+**Wariness is the starting point, not the end.** Each person's manner shifts with what they know. Someone she has greeted on three days greets her first. Someone she knocked down keeps a wall at their back.
 
 **Greeting.** One key gives the fist-and-palm salute. It costs nothing, and everyone answers in their own way, even by turning away. E already opens doors, so the spec has to settle the key and which prompt wins.
 
 **Giving way.** People step aside in time. Loaded carriers, officials and the frail keep their line, so the hero goes round. Sprinting into someone makes them stumble but never fall, and they remember it. No one may trap her in a doorway, on a stair or in a corner.
 
-**Homes and closed shops.** Doors still open, as the [vision](vision.md#1-seamless-settlements) promises.
+**Homes and closed shops.** Doors still open, as the [vision](vision.md#1-seamless-settlements) promises. The one exception is a door barred during a fight, from v0.6.0.
 
 1. The person rises or wakes, faces the hero and gestures her out.
-2. If she stays, they fetch a neighbour.
+2. If she stays, they fetch a neighbour. At night they wake one. If nobody is near, they stand by the open door and keep gesturing.
 3. They remember it. Constables act on it only from v0.7.0.
 
-Open shops, inns, shrines and the public side of offices welcome her. Upper floors above a shop are private.
+**An empty home stays silent.** Nobody knows she was there unless someone sees her go in, finds her inside or sees her leave.
+
+**Where she is welcome:** open shops, inns, shrines and the public side of offices. Upper floors above a shop are private, and a shop is private once it has shut.
 
 ## Memory and word
 
@@ -160,16 +171,17 @@ Open shops, inns, shrines and the public side of offices welcome her. Upper floo
 | **Small** | Barging, trespass, blocking someone's work | Fades a season after the last time |
 | **Grave** | Hurting a resident, killing a visitor | Stays until the hero makes amends |
 
-- **To remember something, a person must have seen it,** with a clear line of sight, in enough light and near enough to know her. People know her by sight. There is no disguise.
-- **From v0.7.0 word spreads along ties:** the household the same evening, the workplace the next morning, the district within a day, the city within three. It weakens as it goes. A stranger who heard a story is less sure than a witness.
-- **Until v0.7.0 only the witness knows.**
-- **Visitors take the story home.** That is how a rival on a distant road can already have heard of her.
+**Seen and heard are two different things.**
+
+- **Seen.** A witness needs a clear line of sight, enough light and to be near enough to know her. People know her by sight, and nothing is planned that would hide her. Until v0.7.0 this is the only way to know anything about her.
+- **Heard, from v0.7.0.** Word spreads along ties: the household the same evening, the workplace the next morning, the district within a day, the city within three. A person keeps who told them and is less sure than a witness. The story weakens as it goes.
+- **Visitors take the story home, from v0.7.0.** That is how a rival on a distant road can already have heard of her.
 
 ## Harm and the law
 
 **Fighting back, from v0.6.0.** A formal duel draws a ring of onlookers at a safe distance. An ambush, or a blade drawn in a market, scatters them. Fellow students step in for their own, and someone runs for a constable.
 
-**Residents are hurt, never killed.** This covers constables, students and every other local fighter. A beaten resident goes down, is helped away and stays off work for about two game days. Someone from the household or workshop covers, or the shop stays shut. The grudge outlasts the injury. No weapon, fall, fire or stray blow may kill a resident.
+**Residents are hurt, never killed.** This covers constables, students and everyone else who lives in Yunchuan. The one exception is a story rival, whose fate follows their story. A beaten resident goes down, is helped away and stays off work for about two game days. Someone from the household or workshop covers, or the shop stays shut. The grudge outlasts the injury. No weapon, fall, fire or stray blow may kill any other resident.
 
 **Visitors can die.** Bandits, bounty hunters and hired blades arrive as visitors. The body stays until someone finds it, and then it is carried away. From v0.7.0 constables ask questions, news reaches the visitor's home, and a relative or fellow disciple may arrive some days later looking for the hero.
 
@@ -179,7 +191,7 @@ Open shops, inns, shrines and the public side of offices welcome her. Upper floo
 
 | Version | What people gain | Depends on |
 |---|---|---|
-| **v0.4.0** | All 250 residents and 60 visitors, routines, ties, weather, the first four steps of reaction, greeting, trespass, memory of what each person saw while the game runs | About 37 more resident faces, up to 20 for visitors, about 250 dressed figures, moving eyes and lids, walking and working animation, navigation data |
+| **v0.4.0** | All 250 residents and 60 visitors, routines, ties, weather, the first four steps of reaction, greeting, trespass, memory of what each person saw while the game runs | At least 37 more resident faces and 20 for visitors, 310 dressed figures, a cast with moving eyes and lids that has passed Unreal and independent review, walking and working animation, navigation data |
 | **v0.5.0** | Heads turn up to a roof-runner, people clear a path for a horse, visitors arrive on moving boats | *Qinggong*, mounts, boats |
 | **v0.6.0** | Fear, bystanders, fighting back, injury, death of visitors | Combat |
 | **v0.7.0** | Word that spreads, constables and factions that act on it, written lines, avengers | Reputation and law |
@@ -191,25 +203,30 @@ The systems can be built and tested on the finished figures while the others are
 
 ## Starting values
 
-**Owner** marks a number the owner chose, still proposed. **Murim** marks a number we picked to try.
+**Owner** marks a number the owner chose, still proposed. **Accepted** marks one we suggested and the owner confirmed, or saw and did not object to. **Murim** marks a number we picked to try.
 
 | Item | Try first | Basis |
 |---|---|---|
 | Residents · visitors at once | 250 · 60 | Owner |
-| Home to work | At most 100 m on foot for nine residents in ten | Owner, share by Murim |
+| Home to work | At most 100 m on foot for nine residents in ten | Accepted. The share is Murim |
 | Walking pace | 1.4 m/s, 1.0 m/s under a load | Murim. The first is the hero's walk |
 | Change from day to day | Leave up to 20 game minutes early or late. One stop in four differs | Murim |
-| Notice · weigh up | 8 m · 5 m. Notice at 15 m when she sprints | Murim |
-| Step aside | 1 s before contact and at least 2.5 m away: 2.5 m at a walk, 3.8 m at a jog, 5.9 m at a sprint | Murim, from the hero's speeds |
-| People looking at once | 3 | Murim |
-| Back to the task | Within 10 s of her leaving | Murim |
-| Home: ask to leave · fetch a neighbour | Within 2 s · after 15 s | Murim |
+| Notice · weigh up · give way | 8 m · 5 m · 2.5 m | Accepted |
+| The same at a sprint | 15 m · skipped · 5.9 m | Murim, from the hero's speed |
+| Give way at a jog | 3.8 m | Murim, from the hero's speed |
+| Give way when both are moving | 1 s before contact at their closing speed, and at least 2.5 m | Murim |
+| People looking at once | 3 | Accepted |
+| Back to the task | Within 10 s of her leaving, or 60 s of the rain ending | Murim |
+| Greets her first | After greetings on 3 days, until they fade | Murim |
+| Home: ask to leave · fetch a neighbour | Within 2 s, or 5 s if asleep · after 15 s | Murim |
 | Work blocked | Wait 5 s, then gesture, then go round | Murim |
 | Move out of the rain | Within 60 s of its start | Murim |
+| Walking in snow | 1.1 m/s | Murim |
+| A visitor's stay | 3 game hours to 3 days | Murim |
 | Seeing a deed well enough to know her | 25 m by day, 10 m at night away from a lamp | Murim |
 | News | District in 1 day (36 min), city in 3 days (1.8 h) | Owner |
 | Small matters fade | 6 days (3.6 h) after the last one | Owner |
-| Injury | 2 days (72 min) | Owner accepted our suggestion |
+| Injury | 2 days (72 min) | Accepted |
 | Avenger arrives | 3 to 6 days after the news leaves | Murim |
 
 ## What other games teach
@@ -227,32 +244,53 @@ Labels follow the [movement baseline](movement-baseline.md#what-phantom-blade-ze
 | Options without a weapon matter | "You can interact with them in a variety of ways without ever drawing a gun." Official, quoted by [Wccftech][rdi] |
 | Fixed stares and repeated faces are noticed | Some *Phantom Blade Zero* players report both among townspeople. Reported, uncommon · [character baseline](character-baseline.md) |
 
-**Where Murim differs.** We leave out the insult until fighting exists to answer it. News travels person to person in place of one town-wide score. Our city is far smaller and holds a fifth of the people, so each one can have a proper face.
+**Where Murim differs.** We leave out the insult until fighting exists to answer it. News travels person to person in place of one town-wide score. Our city holds about a quarter as many people as theirs, visitors included, so each one can have a proper face.
 
 ## Checks
 
 Verify with automated unit and integration tests under [PROC-002](decisions.md#standing-rules), and give each a test ID in the version spec. [DEC-171](decisions.md#automated-playtests-retired) still applies: no packaged playtest is a release gate.
 
-| Check | Pass when | From |
-|---|---|---|
-| A complete life | Every resident has a name, bed, household, workplace, kind, one to three ties and a walkable way between all of them | v0.4.0 |
-| Same place either way | With the same seed and no interruption, each resident is in the same place at a given time whether the hours were played or skipped | v0.4.0 |
-| No popping | On recorded walks through every district, no one appears, vanishes or jumps while visible | v0.4.0 |
-| Follow anyone | Two residents per district, followed from dawn to dawn, never loop on the spot, get stuck, lose a load or walk through a wall | v0.4.0 |
-| Near home | Nine residents in ten live within 100 m of work along a walkable route | v0.4.0 |
-| No lookalikes | In no part of any day do two people with the same face share a district. Neighbours differ in two large features | v0.4.0 |
-| Reaction steps | Each step starts within 10% of its distance at a walk, jog and sprint. Never more than three people look at once | v0.4.0 |
-| Free passage | The hero crosses every square and the narrowest lanes at each gait at the busiest time. Only loaded, official or frail people slow her, and nobody can trap her | v0.4.0 |
-| Interrupt and resume | After each kind of interruption the person is back in their day within the set time | v0.4.0 |
-| Weather | One minute after rain starts, nobody without a wet-weather task stands in it | v0.4.0 |
-| Night | After midnight only the listed kinds are awake, unless something woke them | v0.4.0 |
-| Homes | In one room of each type, by day and night, the three steps follow in order. Open shops never object | v0.4.0 |
-| Under strain | Reducing load changes distant detail first and visitors next. The number of residents never changes | v0.4.0 |
-| Bodies and faces | Each figure passes the [character standard](character-model-standard.md) while walking, turning, working and looking, without foot slide | v0.4.0 |
-| Residents survive | Across thousands of random fights, falls and hazards, no resident dies | v0.6.0 |
-| No mind reading | Across thousands of random deeds, no constable or faction acts without a witness or a trace | v0.7.0 |
+### For v0.4.0
 
-Mark the last two **DEFERRED** until their version and name combat and law as the dependencies.
+| Check | Pass when |
+|---|---|
+| A complete life | Every resident has a name, bed, household, workplace, kind, one to three ties and a walkable way between all of them |
+| Same place either way | With the same seed and no interruption, each resident is in the same place at a given time whether the hours were played or skipped |
+| No popping | On recorded walks through every district, no one appears, vanishes or jumps while visible |
+| Follow anyone | Two residents per district, followed from dawn to dawn, never loop on the spot, get stuck, lose a load or walk through a wall |
+| Visitors come and go | Every visitor arrives and leaves by a hull or a road, has somewhere to sleep, stays within the set limits and takes their memory along |
+| Near home | Nine residents in ten live within 100 m of work along a walkable route |
+| Days differ | Over one season no resident lives two identical days, about three stops in four stay the same, and there is exactly one market day |
+| No lookalikes | No two residents of one district share a face. Sampled over a whole season, two people with the same face are never within sight of each other or of one viewpoint. Neighbours differ in two large features |
+| Reaction steps | Those chosen to look start each step within 10% of its distance at a walk and a jog. At a sprint they notice at 15 m and skip the weighing up. Never more than three look at once |
+| Free passage | The hero crosses every square and the narrowest lanes at each gait at the busiest time. Everyone who should give way does so in time. Only loaded, official or frail people slow her, and nobody can trap her |
+| Greeting | Each kind returns its own answer. After greetings on three days a person greets her first |
+| Bumping | Sprinting into any kind of person makes them stumble and never fall, and they remember it |
+| Memory | Only people with a clear view, within the set distance and light, remember a deed. Courtesy and small matters are gone six days after the last one. Nobody else's manner changes |
+| What wins | When two interruptions meet, the higher one wins. Afterwards the person is back in their day within the set time |
+| Weather | One minute after rain starts, nobody without a wet-weather task stands in it. In snow people walk slower and outdoor pauses move to a fire or indoors |
+| Doors and lanes | People close the doors they open and any the hero left open. They enter a cart lane only to cross it |
+| Night | After midnight only the roles and places listed under [Night](#their-day) are awake, unless something woke someone |
+| Homes | In an occupied home, a home above a shop and a shut shop, by day and night, the three steps follow in order. An empty home gives no reaction. Open shops, inns, shrines and public offices never object |
+| Under strain | Reducing load changes distant detail first and visitors next. The number of residents never changes |
+| Moving bodies | Feet do not slide, lids close fully, and both eyes meet at one point while people walk, turn, work and look |
+
+**What tests cannot judge.** Every figure must pass the [character model minimum](character-model-standard.md), including the [raised floor](character-model-standard.md#raised-floor), and an independent review under [PROC-004](decisions.md#standing-rules). People also change streets that were reviewed empty. Judge each district with its people in it against the [city life contract](city-life-contract.md) and [DEC-167](decisions.md#visual-production-contract), at both [presets](decisions.md#performance-requirements), and keep the protected routes at least as good as they were.
+
+### For later versions
+
+Mark these **DEFERRED** in earlier specs and name what they wait for.
+
+| Check | Pass when | From | Waits for |
+|---|---|---|---|
+| Heads and paths | People look up at a roof-runner and clear a path for a horse. Visitors arrive on hulls that move | v0.5.0 | *Qinggong*, mounts, boats |
+| Danger comes first | A fight or a drawn blade overrides everything else a person is doing | v0.6.0 | Combat |
+| Bystanders | A formal duel gathers a ring, an ambush scatters the street, and each kind acts as its table row says | v0.6.0 | Combat |
+| Residents survive | Across thousands of random fights, falls and hazards, no resident dies, story rivals aside | v0.6.0 | Combat |
+| Hurt and healing | A beaten resident is away from work for two days, someone covers or the shop stays shut, and the grudge remains afterwards | v0.6.0 | Combat |
+| A body is found | A dead visitor stays until someone finds the body and is then carried away | v0.6.0 | Combat |
+| Word travels | News passes only between people who meet, crosses a district in a day and the city in three, and leaves the hearer less sure than the witness | v0.7.0 | Reputation |
+| No mind reading | Across thousands of random deeds, no constable or faction acts without a witness or a trace | v0.7.0 | Law |
 
 ## For the technical spec
 
@@ -262,28 +300,31 @@ The product rules above leave these to the Software Architect.
 - **Navigation.** It is switched off today. It has to cover rooms, stairs, bridges and doors in all six districts.
 - **Levels of detail for behaviour,** in the order the owner set, without breaking the no-popping rule.
 - **City data.** Homes, beds, posts and work points need records checked against the survey. The [activity schema](city-life-contract.md#one-connected-activity-per-zone) already holds working and waiting points for a zone.
-- **Beds for everyone.** Check that the rooms hold 250 residents near their work and 60 visitors in inns and lodges. If not, the counts or the 100 m rule go back to the owner.
+- **Beds for everyone.** Check against the [census](specs/v0.2.21.md#district-census) that the rooms hold 250 residents near their work and 60 visitors in inns and lodges. If not, the counts or the 100 m rule go back to the owner.
+- **Visitor figures.** Decide how long a figure rests before it returns as a new stranger, and what must change.
 - **Saving.** Keep each person's memory in a form a later save system can store.
 
 ## Decisions for the owner
 
 1. **Approve this framework as a standing decision?** Until then nothing here binds.
-2. **When does a visitor become a resident?** Someone from Lantern Ward is a one-off stranger today. Once that town is built, they have a home there. Recommended: from then on they are residents and can no longer be killed.
-3. **Does the close-up face rule cover passers-by?** The [character standard](character-model-standard.md#matched-views) asks for a full acting clip from anyone framed nearer than 2 m. In a small room the camera can come that close to anybody. You asked for full expressions only on those who speak. Recommended: apply the rule to deliberate close-ups and give everyone else blinking and looking.
-4. **What counts as making amends?** Recommended: decide in the v0.7.0 spec, with a deed for the person wronged and not only a payment.
-5. **Can good deeds become known too?** Recommended: yes, in the same way and at the same speed.
-6. **When does saving arrive?** Memory means little without it. Recommended: before v0.7.0 at the latest.
-7. **Children, voices, companions and disguise.** Open on purpose. Children would never be harmed if they are ever added.
+2. **Which travellers count as living in Yunchuan?** A pilgrim from Lantern Ward or a boat crew from the next bay lives in Yunchuan and yet arrives like a visitor. Recommended: anyone who comes back, or who has a name and a home in Yunchuan, counts as a resident and cannot be killed. Only true one-off strangers can.
+3. **How strict is the face rule?** Recommended: faces differ within a home district, and two people who share one are never in the same view. That needs at least 61 faces for residents and 20 for visitors. A stricter reading, never in the same district at the same moment, would need about 110 and up to 60. Either way your answer clarifies the [casting check](character-model-standard.md#matched-views), which today speaks only of different dyes.
+4. **Which models carry v0.4.0?** The pinned cast cannot blink. Recommended: the second pass, after a test in Unreal, an independent review and your decision on its [open exceptions](../ArtSource/Characters/ShuangjinR2/README.md#not-approved-yet).
+5. **Does the acting-clip rule cover passers-by?** The [character standard](character-model-standard.md#matched-views) asks for a full acting clip from anyone who speaks, fights in close-up or is framed nearer than 2 m. In a small room the camera can come that close to anybody. You asked for full expressions only on those who speak. Recommended: keep the rule for speakers and for deliberate close-ups, fights included, and ask everyone else only to blink and look. Jaw, teeth and tongue stay required on every model by the raised floor.
+6. **What counts as making amends?** Recommended: decide in the v0.7.0 spec, with a deed for the person wronged and not only a payment.
+7. **Can good deeds become known too?** Recommended: yes, in the same way and at the same speed.
+8. **When does saving arrive?** Memory means little without it. Recommended: before v0.7.0 at the latest.
+9. **Children, voices, companions and disguise.** Open on purpose. Children would never be harmed if they are ever added. No version plans a disguise.
 
 ## Evidence and limits
 
-**The owner's answers** come from four rounds of questions on 28 December 2026. On two points the owner went against our suggestion. We proposed goods that really move, and the owner chose acted work. We proposed starting with the market island and about 100 people, and the owner chose the whole city and all 250.
+**The owner's answers** come from four rounds of questions on 28 December 2026. At the end the owner also confirmed a summary with the reaction distances, the order of interruptions, about 100 m between home and work and no ageing. Two days off work after an injury was a default the owner saw and did not object to. We described disguise once as ruled out and once as open, so it stays open here. On two points the owner went against our suggestion. We proposed goods that really move, and the owner chose acted work. We proposed starting with the market island and about 100 people, and the owner chose the whole city and all 250.
 
-**City figures** come from `Content/Data/Crossings/` and `Content/Data/ClockConfig.json`. The split of residents by district follows building footprints alone. D1 has nine footprints and the busiest quay, so the spec should move people to where the work is. Walking times assume 1.4 m/s in a straight line, and real routes are longer.
+**City figures** come from `Content/Data/Crossings/` and `Content/Data/ClockConfig.json`. The split of residents by district follows building footprints alone. D1 has one standing building, eight sheds and the busiest quay, so many of its workers will have to live next door in D2 or up in D5. The stricter face count in [decision 3](#decisions-for-the-owner) assumes that one resident in four regularly leaves their district and needs a face nobody shares. Walking times assume 1.4 m/s in a straight line, and real routes are longer.
 
 **Other games.** We read public pages on 28 December 2026. For the GDC talk we could read only the summary. The *Kingdom Come* routine quotes reached us through Wccftech, because the original interview would not load. We found no readable official source on how *Red Dead Redemption 2* handles routines or memory. Its witness rules rest on one fan wiki.
 
-**Not known.** What 310 people cost in frame time, whether the second-pass eyes and lids work in Unreal, and whether 100 m between home and work is possible in every district.
+**Not known.** What 310 people cost in frame time, whether the second-pass eyes and lids work in Unreal, whether 100 m between home and work is possible in every district, and whether 61 and 20 faces are enough to keep lookalikes out of one view.
 
 **Best next step.** Put the finished residents of one lane through a full day with neutral animation, and follow one of them home. That tests whether routines, doors and reactions feel like a life before 250 figures depend on it.
 
