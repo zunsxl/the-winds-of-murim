@@ -18,7 +18,7 @@ struct FMurimHeroHairInput
  * slows the hair before it touches, so no lock can jump from one place to another.
  * The result only turns joints, so no strand can stretch, and nothing but hair joints is touched.
  */
-class FMurimHeroHair
+class MURIMGAME_API FMurimHeroHair
 {
 public:
 	static constexpr double StepSec = 1.0 / 120.0;

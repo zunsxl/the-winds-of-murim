@@ -5,7 +5,9 @@ public class MurimEditor : ModuleRules
     public MurimEditor(ReadOnlyTargetRules Target) : base(Target)
     {
         PCHUsage = PCHUsageMode.NoPCHs;
-        bUseUnity = false;
+        bUseUnity = true;
+        MinSourceFilesForUnityBuildOverride = 1;
+        NumIncludedBytesPerUnityCPPOverride = 64 * 1024;
         OptimizeCode = CodeOptimization.Never;
         CppStandard = CppStandardVersion.Cpp20;
         bWarningsAsErrors = true;

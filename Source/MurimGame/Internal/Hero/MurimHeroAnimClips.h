@@ -88,7 +88,7 @@ struct FMurimHeroStep
 };
 
 /** Where the feet are through a clip, measured once when it loads. The hero faces +X here. */
-struct FMurimHeroClipFeet
+struct MURIMGAME_API FMurimHeroClipFeet
 {
 	static constexpr int32 Samples = 65;
 
@@ -107,7 +107,7 @@ struct FMurimHeroClipFeet
 };
 
 /** Clip facts, what is loaded, and what to play when a clip is missing. */
-struct FMurimHeroClipSet
+struct MURIMGAME_API FMurimHeroClipSet
 {
 	using FSampler = TFunctionRef<void(EMurimHeroClip Clip, double Time01, TArray<FTransform>& OutLocal)>;
 

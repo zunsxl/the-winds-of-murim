@@ -38,7 +38,7 @@ struct FMurimHeroFootGoal
 };
 
 /** The ground the player can see. Tests supply their own. */
-class IMurimHeroFloor
+class MURIMGAME_API IMurimHeroFloor
 {
 public:
 	virtual ~IMurimHeroFloor() = default;
@@ -72,7 +72,7 @@ struct FMurimHeroFeetInput
 };
 
 /** Decides where each foot stands. A planted foot does not move until its window ends or the leg cannot reach it. */
-class FMurimHeroFeet
+class MURIMGAME_API FMurimHeroFeet
 {
 public:
 	void Reset()
@@ -317,7 +317,7 @@ private:
 };
 
 /** Two bones to a target, bending about the knee's own hinge. Never stretches and never turns the knee round. */
-struct FMurimHeroLegSolve
+struct MURIMGAME_API FMurimHeroLegSolve
 {
 	static constexpr double MostHeelUpDeg = -58.0;
 	/** The least a leg folds to. A heel comes no nearer the hip than this. */

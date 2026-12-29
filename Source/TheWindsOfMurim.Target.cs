@@ -29,7 +29,7 @@ public class TheWindsOfMurimTarget : TargetRules
                 DebugInfo = DebugInfoMode.None;
                 WindowsPlatform.bNoLinkerDebugInfo = true;
                 // Keep /OPT:REF dead-code stripping while skipping single-threaded /OPT:ICF COMDAT folding across 100+ MiB of Engine objs.
-                AdditionalLinkerArguments += " /OPT:NOICF";
+                WindowsPlatform.bMergeIdenticalCOMDATs = false;
             }
         }
 

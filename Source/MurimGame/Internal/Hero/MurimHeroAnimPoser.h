@@ -41,7 +41,7 @@ struct FMurimHeroPoseResult
 };
 
 /** One part of her that runs ahead into a turn. */
-struct FMurimHeroLead
+struct MURIMGAME_API FMurimHeroLead
 {
 	/** Goes after the lead that is wanted. */
 	void Follow(double WantDeg, double HalfLifeSec, const FMurimHeroPoseInput& Input);
@@ -57,7 +57,7 @@ private:
 };
 
 /** Blends clips, carries old poses over, leads with the torso and stands the legs on their goals. Worker thread. */
-class FMurimHeroPoser
+class MURIMGAME_API FMurimHeroPoser
 {
 public:
 	using FSampler = FMurimHeroClipSet::FSampler;

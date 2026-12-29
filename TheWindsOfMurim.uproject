@@ -18,6 +18,14 @@
 			"Name": "MurimEditor",
 			"Type": "Editor",
 			"LoadingPhase": "Default"
+		},
+		{
+			"Name": "MurimGameTests",
+			"Type": "EditorNoCommandlet",
+			"LoadingPhase": "Default",
+			"GameTargetDenyList": [
+				"TheWindsOfMurimCookEditor"
+			]
 		}
 	],
 	"Plugins": [
@@ -85,10 +93,7 @@
 		},
 		{
 			"Name": "AssetManagerEditor",
-			"Enabled": true,
-			"TargetAllowList": [
-				"Editor"
-			]
+			"Enabled": false
 		},
 		{
 			"Name": "AudioCapture",
@@ -154,10 +159,7 @@
 		},
 		{
 			"Name": "ColorGrading",
-			"Enabled": true,
-			"TargetAllowList": [
-				"Editor"
-			]
+			"Enabled": false
 		},
 		{
 			"Name": "ContentBrowserAssetDataSource",
@@ -191,10 +193,7 @@
 		},
 		{
 			"Name": "CryptoKeys",
-			"Enabled": true,
-			"TargetAllowList": [
-				"Editor"
-			]
+			"Enabled": false
 		},
 		{
 			"Name": "CurveEditorTools",
@@ -217,10 +216,7 @@
 		},
 		{
 			"Name": "EditorDataStorage",
-			"Enabled": true,
-			"TargetAllowList": [
-				"Editor"
-			]
+			"Enabled": false
 		},
 		{
 			"Name": "EditorDebugTools",
@@ -239,10 +235,7 @@
 		},
 		{
 			"Name": "EditorTRSGizmo",
-			"Enabled": true,
-			"TargetAllowList": [
-				"Editor"
-			]
+			"Enabled": false
 		},
 		{
 			"Name": "EditorTelemetry",
@@ -265,10 +258,7 @@
 		},
 		{
 			"Name": "GameplayTagsEditor",
-			"Enabled": true,
-			"TargetAllowList": [
-				"Editor"
-			]
+			"Enabled": false
 		},
 		{
 			"Name": "GeometryCache",
@@ -529,10 +519,7 @@
 		},
 		{
 			"Name": "VisualStudioSourceCodeAccess",
-			"Enabled": true,
-			"TargetAllowList": [
-				"Editor"
-			]
+			"Enabled": false
 		},
 		{
 			"Name": "WorldPartitionHLODUtilities",

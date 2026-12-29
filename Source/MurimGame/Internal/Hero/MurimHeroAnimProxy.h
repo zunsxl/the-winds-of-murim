@@ -12,7 +12,7 @@ class USkeletalMesh;
  * Floors as the player sees them: traces the drawn triangles, not the sloping hulls under some stairs. Walls as her
  * body meets them.
  */
-class FMurimHeroWorldFloor final : public IMurimHeroFloor
+class MURIMGAME_API FMurimHeroWorldFloor final : public IMurimHeroFloor
 {
 public:
 	/** bOnPiece lets her feet stand on the furniture she is stepping off. At any other time it is not a floor. */
@@ -33,7 +33,7 @@ private:
 };
 
 /** Carries one frame from the game thread to the worker and back. All hero pose state lives here. */
-struct FMurimHeroAnimProxy : public FAnimInstanceProxy
+struct MURIMGAME_API FMurimHeroAnimProxy : public FAnimInstanceProxy
 {
 	explicit FMurimHeroAnimProxy(UAnimInstance* Instance) : FAnimInstanceProxy(Instance) {}
 
