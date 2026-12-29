@@ -324,9 +324,7 @@ FMurimMethodPreview FMurimCultivationModel::PreviewSwitch(EMurimCultivationMetho
 	if (State.Method != EMurimCultivationMethod::None)
 	{
 		Preview.SeclusionHours = GetSwitchHours(Entry->Path);
-		Preview.ReattunementSessions = Progress.Methods[IndexOf(Method)].bAttunedBefore
-		                                   ? Config.Methods.FamiliarReattunementSessions
-		                                   : Config.Methods.ReattunementSessions;
+		Preview.ReattunementSessions = GetReattunementSessions(Method);
 	}
 	Preview.FirstTrainingRate = ToRate(
 	    ToEffort(GetMethodRate(Method, Preview.Grade, Preview.ReattunementSessions, Preview.ReattunementSessions)));
@@ -423,12 +421,18 @@ void FMurimCultivationModel::FinishMethodChange(EMurimCultivationPath Path)
 	}
 	else
 	{
-		const int32 Sessions = PreviewSwitch(State.NextMethod).ReattunementSessions;
+		const int32 Sessions = GetReattunementSessions(State.NextMethod);
 		State.Method = State.NextMethod;
 		State.ReattunementLeft = Sessions;
 		State.ReattunementSpan = Sessions;
 	}
 	AbandonMethodChange(Path);
+}
+
+int32 FMurimCultivationModel::GetReattunementSessions(EMurimCultivationMethod Method) const
+{
+	const bool bFamiliar = MurimCultivation::FindMethod(Method) && Progress.Methods[IndexOf(Method)].bAttunedBefore;
+	return bFamiliar ? Config.Methods.FamiliarReattunementSessions : Config.Methods.ReattunementSessions;
 }
 
 double FMurimCultivationModel::GetChangeHours(EMurimCultivationPath Path) const

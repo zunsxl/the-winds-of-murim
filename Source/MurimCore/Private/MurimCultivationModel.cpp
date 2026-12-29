@@ -435,7 +435,7 @@ void FMurimCultivationModel::LowerToConfig(EMurimCultivationPath Path)
 	State.Effort = FMath::Min(State.Effort, GetEffortPerStage());
 	State.InjuryHoursLeft = FMath::Min(State.InjuryHoursLeft, Config.RehabilitationHours);
 	State.Reserve = FMath::Min(State.Reserve, GetReserveCapacity(Path));
-	State.ReattunementSpan = FMath::Min(State.ReattunementSpan, Config.Methods.ReattunementSessions);
+	State.ReattunementSpan = FMath::Min(State.ReattunementSpan, GetReattunementSessions(State.Method));
 	State.ReattunementLeft = FMath::Min(State.ReattunementLeft, State.ReattunementSpan);
 	State.ChangeHoursLeft = FMath::Min(State.ChangeHoursLeft, GetChangeHours(Path));
 	if (!IsStepOpen(State) && !GetRank(Path).IsAtThreshold() && !GetRank(Path).IsSummit())

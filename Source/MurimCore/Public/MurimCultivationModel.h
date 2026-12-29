@@ -185,6 +185,8 @@ private:
 	double GetListedDrain(EMurimCultivationPath Path) const;
 	double GetReserveShare(EMurimCultivationPath Path, EMurimTraitNature Nature) const;
 	double GetSwitchHours(EMurimCultivationPath Path) const;
+	/** What attuning takes after a switch to this method. */
+	int32 GetReattunementSessions(EMurimCultivationMethod Method) const;
 	/** Seclusion hours of the whole change under way. Zero if there is none. */
 	double GetChangeHours(EMurimCultivationPath Path) const;
 	double GetEvolutionHours(EMurimMethodGrade From) const;
