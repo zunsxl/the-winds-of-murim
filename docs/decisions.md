@@ -155,6 +155,8 @@ Every number is a trial, whether the guide gives it or the spec fills a gap, and
 
 **Materials, 29 December 2026.** The owner left materials for later. For now a step costs training sessions only, and a failed trial costs no progress. The guide's material costs stay a proposal.
 
+**Vision and trials, 29 December 2026.** The owner approved updating [the vision](vision.md#2-travel-and-cultivation) to the three nine-realm paths with their chosen names, kept the trial numbers as they are for now, and left Hua Yan's movement speed unhooked from Body speed for now.
+
 This entry approves no other part of P2-2 and no version number or release. The [roadmap order](#roadmap-order) stays as it is, although this part is built ahead of its slot. Everything else in the guide stays a proposal, including Daos and their skills, refinement techniques, Phantom Arts, Domains, soul erosion, cultivating NPCs and flight.
 
 ## City & Region Expansion Governance (Standing)
