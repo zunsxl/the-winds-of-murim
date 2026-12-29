@@ -1,0 +1,44 @@
+[
+  {
+    "views": [
+      "warehouse-climb",
+      "warehouse-return",
+      "interior-D2-05_R2",
+      "interior-D4-01_Inn1",
+      "interior-D6-02_Store",
+      "SJ-05-street",
+      "SJ-04-open-exit"
+    ],
+    "conditions": [
+      "noon",
+      "rain"
+    ]
+  },
+  {
+    "views": [
+      "warehouse-climb",
+      "warehouse-return",
+      "interior-D2-05_R2",
+      "interior-D4-01_Inn1",
+      "interior-D6-02_Store",
+      "interior-D5-42_R6",
+      "interior-D4-45_R2",
+      "interior-D2-01_Storage"
+    ],
+    "conditions": [
+      "rainnoon"
+    ]
+  },
+  {
+    "views": [
+      "interior-D5-42_R6",
+      "interior-D4-45_R2",
+      "interior-D2-01_Storage",
+      "interior-D3-02_StairFoot",
+      "interior-D4-01_Landing"
+    ],
+    "conditions": [
+      "noon"
+    ]
+  }
+]

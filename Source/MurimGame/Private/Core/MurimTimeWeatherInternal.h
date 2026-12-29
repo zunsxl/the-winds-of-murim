@@ -1,10 +1,40 @@
 #pragma once
 
+#include "Components/LightComponent.h"
 #include "CoreMinimal.h"
 #include "MurimWeatherSeasonModel.h"
 
 namespace MurimTimeWeatherInternal
 {
+inline void ApplyUrbanLight(ULightComponent& LightComp, float TargetIntensity, bool bLit, bool bWantShadow)
+{
+	if (!FMath::IsNearlyEqual(LightComp.Intensity, TargetIntensity, 1e-3f))
+	{
+		LightComp.SetIntensity(TargetIntensity);
+	}
+	if (LightComp.IsVisible() != bLit)
+	{
+		LightComp.SetVisibility(bLit);
+	}
+	if (static_cast<bool>(LightComp.CastShadows) != bWantShadow)
+	{
+		LightComp.SetCastShadows(bWantShadow);
+	}
+}
+
+/** Returns cached lights to their authored intensity and shadow setting. Deduces the subsystem's private entry type. */
+template <typename LightEntryType>
+inline void RestoreBaseLights(const TArray<LightEntryType>& Lights)
+{
+	for (const LightEntryType& Entry : Lights)
+	{
+		if (ULightComponent* Light = Entry.LightComp.Get())
+		{
+			ApplyUrbanLight(*Light, Entry.BaseIntensity, Light->IsVisible(), Entry.bAllowShadow);
+		}
+	}
+}
+
 struct FTimePhaseWeights
 {
 	float SunUp = 0.0f;

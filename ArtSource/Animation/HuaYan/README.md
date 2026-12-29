@@ -20,26 +20,34 @@ The fourth command measures the transforms read back from the FBX files. It writ
 
 ## How she runs
 
-The acting pass follows the [running study](../../../docs/proposals/hua-yan-running.md). It works from what the study
-says about the films it links to. Nobody watched or traced them for these clips.
+The acting pass follows the [running study](../../../docs/proposals/hua-yan-running.md). On 28 December 2026 the lead
+reference, Yue Qingshu's run in *Sword and Fairy: Together Forever*, was watched frame by frame and measured by eye for timing
+and proportion: how long a foot stands, how far an elbow opens, how soon the feet close. It was not traced. No pose track was
+taken from the film, and the clips are still built from the ACCAD takes and our own scores. Joint angles read that way are good
+to about 10°.
+
+Yue has one run, close to Hua Yan's jog in speed. The jog follows it. The sprint carries the same style further and is our own
+judgement. Hua Yan keeps her own cadence, 3.0 steps a second at a jog and 3.75 at a sprint, where Yue takes about 3.3.
 
 | Clip | What the recipe sets |
 | :--- | :--- |
-| Jog | Trunk about 7° forward. Each hand passes beside the waist and the elbow opens as it does, 88° to 110° on the left. |
-| Sprint | Trunk about 15° forward and the hips higher than before, so a knee no longer stays in a crouch. The upper arm drives further back than forward and the trailing heel folds up. |
-| Starts | The rear elbow goes back on the first push. |
-| Hands | The first two fingers are all but open at a jog and fold a little more at a sprint. The wrist trails the forearm at both ends of the swing. |
-| Stops | Out of a sprint one foot brakes, the other catches her well ahead of her hips and the first closes up behind it. No step comes after that, so she comes to rest with her feet a little further apart than in Idle. The hands come to rest after her weight does. |
-| Jump from a stand | Knees and ankles give, both hands swing back and then lift her. The toes stay down for 0.155 s of the rise, so the push costs no time. |
-| Reversals | The outside arm opens for balance and the inside elbow draws back. |
+| Jog | Trunk about 10° forward, gaze level. The arms hang low and long. The elbow is bent about 25° as the hand passes beside the thigh, 75° in front and 45° behind, so it opens twice a stride, and it stands out to the side as it goes back. As both hands pass her hips the upper arms come in a little (`Swing.waist`). The feet run almost on one line, 7 cm apart, and the push-off leg goes long behind her. |
+| Sprint | Trunk about 16° forward. The same arms with a longer drive to the rear: about 30° at the thigh, 80° in front and 45° behind. The trailing heel folds up. |
+| Stairs | She keeps the low arms of the flat run up and down. Uphill they swing a little further forward and the hands stay wider, clear of the rising knees. |
+| Starts | The rear elbow goes back and the other hand swings forward with the first push, from arms that still hang low. The fold of the run comes a little later. |
+| Hands | The first two fingers are all but open at a jog and fold a little more at a sprint. Shoulder, elbow, forearm and wrist follow one another, the wrist last. |
+| Stops | One foot brakes and the other closes beside it, within 3 cm of level. At a jog the feet meet 0.1 s sooner in the clip than before. In the game the timing is unchanged. Ankle, knee and hip give, the trunk leans back by no more than about 7°, and no step comes after that. Out of a sprint she is nearly upright again a tenth of a second after the feet meet, and they rest up to 8 cm from where Idle has them. The game leaves them there. The hands come to rest a beat after her weight. |
+| Jumps | Both arms open sideways, one higher than the other. In a running leap they reach about 75° and 58° from hanging, in a jump from a stand about 84° and 71°, there with the forearms lifted once more at the top. In a leap they float up to the top and settle again while the front leg reaches for the ground. From a stand, knees and ankles give first and the toes stay down for 0.155 s of the rise, so the push costs no time. After landing she is upright again in 0.45 s. |
+| Reversals | The outside arm swings round with the turn and the inside elbow draws back, both as low as in her run. Arms and trunk keep moving over the planted foot, and she leans into the new way before she leaves it. |
 
-Her own habit is a small difference between the arms: the right elbow opens wider on the way back to clear the armlet, and the
-left hand comes through closer to her ribs. `Swing.uneven` holds it. `Swing.drive` makes an elbow go back faster than it
-returns, and `Swing.bend` below zero opens it on the way back and folds it on the way forward.
+Her own habit is a small difference between the arms: the right elbow opens 2° further and is carried wider to clear the armlet,
+and the left hand comes through closer to her ribs. `Swing.uneven` holds it. `Swing.twice` is the second fold of the elbow in each
+stride. `Swing.drive` makes an elbow go back faster than it returns, and `Swing.bend` and `Swing.lag` say how late elbow and
+forearm follow the upper arm. `Swing.early` brings the fold behind her forward, so the hand turns round on a bent elbow.
 
 ## Checks
 
-The running clips let each forearm open on the backswing. Each stride loop needs at least 8° of elbow travel per
+In the running clips each forearm opens as the hand passes the thigh. Each stride loop needs at least 8° of elbow travel per
 side. Check the last key before each foot strike against the strike itself. The toe hinge may turn at most 3° in
 that interval, including across a loop boundary. For the high kicks listed in `engine.LONG_KICKS`, also measure
 the swinging ankle on the skinned mesh. Below 30 cm, a triangle edge longer than 0.5 mm at rest may stretch to

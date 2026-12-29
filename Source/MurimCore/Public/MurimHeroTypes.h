@@ -56,10 +56,10 @@ struct MURIMCORE_API FMurimHeroMovementConfig
 	double PivotMinAngleDeg = 120.0; // A larger change of direction plants and drives the other way
 	double SprintReverseSec = 0.65;
 	double WalkTurnDegPerSec = 260.0; // Half a turn in two or three steps
-	double JogTurnDegPerSec = 480.0;
-	double SprintTurnDegPerSec = 300.0;
-	double TorsoLeadSec = 0.10; // How far the torso runs ahead of the legs in a turn
-	double TorsoLeadMaxDeg = 35.0;
+	double JogTurnDegPerSec = 580.0;
+	double SprintTurnDegPerSec = 400.0;
+	double TorsoLeadSec = 0.077; // How far the torso runs ahead of the legs in a turn, and how soon
+	double TorsoLeadMaxDeg = 24.0;
 
 	double MaxStepHeightCm = 45.0;
 	double MaxWalkableSlopeDeg = 48.0;

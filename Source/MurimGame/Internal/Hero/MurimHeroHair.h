@@ -53,6 +53,7 @@ private:
 		double ChestShare = 0.0;                                  // The rest is the waist's
 		double BackShare = 0.0;                                   // 0 rides with the head, 1 with the back it lies on
 		double LengthCm = 0.0;                                    // From the point above
+		double ReachCm = 0.0;                                     // From the root, along the lock
 		double Depth = 0.0;                                       // 0 at the root, 1 at the tip
 		TStaticArray<double, MaxCapsules> Room{InPlace, 0.0};     // Radius of each capsule as this point may feel it
 		TStaticArray<double, MaxCapsules> LinkRoom{InPlace, 0.0}; // And as the middle of the link above it may
@@ -137,9 +138,13 @@ private:
 	void FindSag(const FMurimHeroRig& Rig, const TArray<FTransform>& Component);
 	/** Acceleration every point feels in component space: air and the body speeding up. */
 	FVector FindPull(const FMurimHeroHairInput& Input);
-	/** TurnedRad: how far she has turned on the spot in this step. */
-	void Substep(const FVector& Pull, double TurnedRad);
+	/** TurnedRad: how far she has turned on the spot in this step, and how fast she turns, in radians a second. */
+	void Substep(const FVector& Pull, double TurnedRad, double TurnRate);
 	void FindLoads(const FVector& Pull);
+	/** What the air does to streaming hair as her shoulders swing from side to side with the stride. */
+	FVector FindSway() const;
+	/** The sway and the bounce of her steps run down the locks, so their ends do what the top did a moment ago. */
+	void RunDown();
 	void Swing(FChain& Chain) const;
 	/** Her body as limits on the speed of every point near it, met all at once. */
 	void KeepClear(FChain& Chain) const;
@@ -165,8 +170,13 @@ private:
 	FVector LastSpeed = FVector::ZeroVector; // World
 	FVector HeadSag = FVector::ZeroVector;
 	FVector BackSag = FVector::ZeroVector;
-	double Turning = 0.0;  // 1 while she turns to another heading
-	double Owed = 0.0;     // Time that has passed and not been stepped through yet
-	double SinceSec = 0.0; // Since LastToWorld
+	FVector AirPull = FVector::ZeroVector; // The part of the pull that comes from her own speed
+	FVector Wave[3] = {FVector::ZeroVector, FVector::ZeroVector,
+	                   FVector::ZeroVector}; // At the top, half-way, at the end
+	double HeadRise = 0.0;                   // How fast her head rises, smoothed
+	double Spin = 0.0;                       // How fast she comes round, in radians a second, dying away softly
+	double Turning = 0.0;                    // 1 while she turns to another heading
+	double Owed = 0.0;                       // Time that has passed and not been stepped through yet
+	double SinceSec = 0.0;                   // Since LastToWorld
 	bool bSettled = false;
 };

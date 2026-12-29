@@ -38,6 +38,7 @@
 
 namespace
 {
+using MurimTimeWeatherInternal::ApplyUrbanLight;
 using MurimTimeWeatherInternal::ComputeCombinedValleyMistRate;
 using MurimTimeWeatherInternal::ComputeMistOnlyRate;
 using MurimTimeWeatherInternal::ComputeTimePhaseWeights;
@@ -810,22 +811,6 @@ void UpdateCanopyShaftsTransform(AActor* CanopyActor, const FMurimVec3& RawSunDi
 	}
 }
 
-void ApplyUrbanLight(ULightComponent& LightComp, float TargetIntensity, bool bLit, bool bWantShadow)
-{
-	if (!FMath::IsNearlyEqual(LightComp.Intensity, TargetIntensity, 1e-3f))
-	{
-		LightComp.SetIntensity(TargetIntensity);
-	}
-	if (LightComp.IsVisible() != bLit)
-	{
-		LightComp.SetVisibility(bLit);
-	}
-	if (static_cast<bool>(LightComp.CastShadows) != bWantShadow)
-	{
-		LightComp.SetCastShadows(bWantShadow);
-	}
-}
-
 void ApplyLowTierFillLight(ULightComponent& LightComp, float BaseIntensity, bool bShow)
 {
 	if (LightComp.IsVisible() != bShow)
@@ -1237,6 +1222,7 @@ bool UMurimTimeWeatherSubsystem::DriveAtmosphereProfile(bool bForceImmediate)
 		Phase.Dawn = W.SunUp - Phase.Day;
 	}
 	const FMurimAirState Air = AtmosphereProfile.Evaluate(Phase, CachedMpcSnapshot);
+	UpdateWindowLighting(Air.SunLux);
 	ApplyAirToLights(FCelestialLights{CachedSunLight.Get(), CachedMoonLight.Get(), bForceImmediate},
 	                 WeatherModel.GetSnapshot(), W, Air);
 	ASkyLight* const SkyActor = CachedSkyLight.Get();
@@ -1256,7 +1242,6 @@ bool UMurimTimeWeatherSubsystem::DriveAtmosphereProfile(bool bForceImmediate)
 	ApplyIndoorLight();
 	AExponentialHeightFog* const FogActor = CachedHeightFog.Get();
 	ApplyAirToFog(FogActor ? FogActor->GetComponent() : nullptr, Air, bForceImmediate);
-
 	const FLinearColor Albedo = AirColor(Air.PocketAlbedo);
 	constexpr float Eps = 1e-4f;
 	if (CachedLocalFogState.bValid &&
@@ -1281,6 +1266,29 @@ bool UMurimTimeWeatherSubsystem::DriveAtmosphereProfile(bool bForceImmediate)
 	CachedLocalFogState.Albedo = Albedo;
 	++LocalFogDirtyUpdateCount;
 	return true;
+}
+
+void UMurimTimeWeatherSubsystem::UpdateWindowLighting(float SunLux)
+{
+	// Sky through an opening persists when the lamps go out. The blended profile gives
+	// the full night pool at 0 lux, about twice that in rain and four times at clear noon.
+	constexpr float ClearNoonLux = 9.6f;
+	const float Daylight = FMath::Sqrt(FMath::Clamp(SunLux / ClearNoonLux, 0.0f, 1.0f));
+	const float Scale = bTitleScreenMode ? 0.0f : 1.0f + 3.0f * Daylight;
+	// Skip imperceptible weather changes across the city. Always land on the exact endpoints.
+	if (LastWindowLightScale == Scale ||
+	    (Scale > 1.0f && Scale < 4.0f && FMath::IsNearlyEqual(Scale, LastWindowLightScale, .01f)))
+	{
+		return;
+	}
+	LastWindowLightScale = Scale;
+	for (const FCachedLightEntry& Entry : CachedWindowLights)
+	{
+		if (ULightComponent* Window = Entry.LightComp.Get())
+		{
+			ApplyUrbanLight(*Window, Entry.BaseIntensity * Scale, Scale > 0.0f, false);
+		}
+	}
 }
 
 void UMurimTimeWeatherSubsystem::UpdateUrbanAndLowTierLighting(float UrbanLightWeight)

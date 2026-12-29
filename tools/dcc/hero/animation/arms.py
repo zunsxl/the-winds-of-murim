@@ -18,7 +18,6 @@ FORE, OUT, ELBOW, INWARD, PALM, WRIST, SHOULDER, DRAWN = range(8)
 FINGERS = ("index", "middle", "ring", "pinky", "thumb")
 CURL = 8                    # the first finger column
 WIDTH = CURL + 3 * len(FINGERS)
-DETOUR = (8., 1., 4.)   # degrees the forearm opens, the upper arm opens and the upper arm comes forward while a hand passes the hips
 
 # Curl at the three joints of index, middle, ring and little finger, then the thumb.
 REST = {"l": ((11, 15, 8), (15, 19, 10), (18, 22, 12), (20, 24, 13), (5, 9, 7)),
@@ -37,8 +36,9 @@ LOOSE = {"l": ((15, 22, 12), (21, 29, 16), (26, 34, 19), (30, 37, 20), (5, 9, 7)
 class Swing:
     """Arms through one stride. The left hand is foremost as the right foot reaches out, and the other way round.
 
-    Running, each elbow is driven back faster than it returns. It opens as the hand passes the waist on the way back and folds
-    again on the way forward, so the hand travels a narrow loop instead of a line."""
+    Running, the arm hangs from the shoulder. It is longest as the hand passes the thigh, and the forearm folds up in front of
+    her and falls back again behind her, so the elbow opens and closes twice a stride. Each elbow is driven back faster than it
+    returns. Shoulder, elbow, forearm and hand follow one another, each a little late."""
     fore: tuple                 # middle and reach of the upper arm
     elbow: tuple                # middle, and how much more it bends in front than behind
     out: tuple                  # middle, and how much more it opens behind than in front
@@ -48,6 +48,9 @@ class Swing:
     foremost: float = .42       # stride phase of the left hand
     lag: float = .05            # the forearm crosses this share of a stride after the upper arm
     bend: float = .05           # the same for the elbow. Below zero it opens on the way back and folds on the way forward
+    twice: float = 0.           # the elbow is longest at both passes of the hip and folds by this much at either end, over the plain swing
+    waist: float = 0.           # degrees the upper arm comes in while the hand passes the hip. Both hands pass at the same moment
+    early: float = 0.           # share of a stride by which the fold behind her comes sooner, so the hand turns round on a bent elbow
     drive: float = 0.           # 0 swings evenly. More drives the elbow back sooner and lets it return more slowly
     wrist: tuple = (4., 0.)     # middle, and how far the hand trails the forearm
     drawn: float = 0.           # share of the upper arm's swing that the shoulder follows
@@ -71,8 +74,9 @@ def swing(s: Swing, phase: np.ndarray) -> np.ndarray:
             at = 2. * np.pi * (np.asarray(phase, float) - s.foremost - late - behind)
             return np.cos(at + s.drive * (1. - np.cos(at)))
         upper, after = ahead(), ahead(s.lag)
-        out.append(row(s.fore[0] + fore + (s.fore[1] + reach) * upper, s.out[0] + wide - s.out[1] * upper,
-                       s.elbow[0] + elbow + s.elbow[1] * ahead(s.bend), s.inward[0] + turned + (s.inward[1] + turning) * after,
+        fold = ahead(s.bend - s.early * (.5 - .5 * upper))
+        out.append(row(s.fore[0] + fore + (s.fore[1] + reach) * upper, s.out[0] + wide - s.out[1] * upper - s.waist * (1. - upper * upper),
+                       s.elbow[0] + elbow + s.elbow[1] * fold + s.twice * (2. * fold * fold - 1.), s.inward[0] + turned + (s.inward[1] + turning) * after,
                        s.palm, s.wrist[0] + s.wrist[1] * ahead(.25), s.shoulder, s.curl[side], s.drawn * (s.fore[1] + reach) * upper))
     return np.stack(out, 1)
 
@@ -82,17 +86,6 @@ def mix(*parts) -> np.ndarray:
     out = parts[0].copy()
     for carry, weight in parts[1:]:
         out += (carry - out) * np.asarray(weight, float)[:, None, None]
-    return out
-
-
-def past_hips(carry: np.ndarray) -> np.ndarray:
-    """On the way between hanging and running height a hand passes the widest part of her hips. Lead it down in front of them."""
-    out = carry.copy()
-    share = np.clip((carry[..., ELBOW] - 32.) / 60., 0., 1.)
-    round_ = np.sin(np.pi * share) ** 2
-    out[..., INWARD] -= DETOUR[0] * round_
-    out[..., OUT] += DETOUR[1] * round_
-    out[..., FORE] += DETOUR[2] * round_
     return out
 
 
@@ -118,9 +111,8 @@ def facing_up(along: np.ndarray) -> np.ndarray:
     return unit(np.cross(along, np.array([0., 1., 0.])))
 
 
-def pose(rig: Rig, turn: np.ndarray, carry: np.ndarray, past: bool = False) -> None:
-    """Set shoulders, arms, wrists and fingers from a carry, already led `past` her hips or not. The trunk must be final."""
-    carry = carry if past else past_hips(carry)
+def pose(rig: Rig, turn: np.ndarray, carry: np.ndarray) -> None:
+    """Set shoulders, arms, wrists and fingers from a carry. The trunk must be final."""
     chest = turn[:, rig.index["spine_05"]]
     put = lambda name, r: turn.__setitem__((slice(None), rig.index[name]), r)
     for i, (side, sign) in enumerate(SIDES.items()):

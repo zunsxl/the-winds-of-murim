@@ -16,6 +16,8 @@ constexpr double GPassesCm = 2.0;
 constexpr double GLeastLeverCm = 20.0;
 constexpr double GMostOpenDeg = 14.0;
 constexpr double GOpenHalfLifeSec = 0.015;
+constexpr double GLookAheadSec = 0.045; // Three times that. Then nine tenths of the way are done
+constexpr int32 GLooks = 3;
 constexpr double GFoldsDeg = 121.0; // As far as an elbow folds in the clips
 constexpr double GFoldsOnDeg = 7.0; // Beyond that it goes ever more slowly, and no further than this
 
@@ -28,6 +30,8 @@ double Softened(double Value, double Softness)
 
 void FMurimHeroArmGuard::Init(const FMurimHeroRig& Rig)
 {
+	Here = Earlier = FPlaces{}; // Those of another skeleton say nothing
+	bHasEarlier = false;
 	const TCHAR* const Suffix[2] = {TEXT("l"), TEXT("r")};
 	const FVector Ahead = MurimHeroMath::YawQuat(Rig.ForwardYawDeg).GetForwardVector();
 	for (int32 Side = 0; Side < 2; ++Side)
@@ -80,29 +84,36 @@ void FMurimHeroArmGuard::Init(const FMurimHeroRig& Rig)
 	}
 }
 
-double FMurimHeroArmGuard::ShortCm(const FMurimHeroRig& Rig, const TArray<FTransform>& Component, const FVector& At,
-                                   double RadiusCm, const FVector& Outward) const
+void FMurimHeroArmGuard::FindPlaces(const FMurimHeroRig& Rig, const TArray<FTransform>& Component, FPlaces& Out) const
 {
-	double Most = -UE_DOUBLE_BIG_NUMBER;
-	for (int32 Side = 0; Side < 2; ++Side) // An arm that swings across her meets the other one
+	for (int32 Side = 0; Side < 2; ++Side)
 	{
 		const FMurimHeroLeg& Leg = Rig.Legs[Side];
 		const FVector Front = Component[Leg.Thigh].TransformVector(ThighFront[Side]) * GThighAheadCm;
-		const FVector Hip = Component[Leg.Thigh].GetLocation() + Front;
-		const FVector Along = Component[Leg.Calf].GetLocation() + Front - Hip;
-		const double Share =
-		    FMath::Clamp(FVector::DotProduct(At - Hip, Along) / FMath::Max(Along.SizeSquared(), 1.0), 0.0, 1.0);
-		const FVector Off = At - (Hip + Along * Share);
-		const double Aside = FVector::DotProduct(Off, Outward);
-		const double Taper = FMath::Max(0.0, (Share - GThighTapersAt) / (1.0 - GThighTapersAt));
-		const double Room = FMath::Lerp(GThighTopCm, GThighEndCm, Taper) + RadiusCm;
-		const double Over = FMath::Sqrt(FMath::Max(0.0, Off.SizeSquared() - FMath::Square(Aside)));
-		const double Short = FMath::Sqrt(FMath::Max(0.0, FMath::Square(Room) - FMath::Square(Over))) - Aside;
-		// A hand that goes by in front of the thigh, or over it, has no reason to move aside.
-		const double Meets = 1.0 - MurimHeroMath::Ease((Over - Room) / GPassesCm);
-		Most = FMath::Max(Most, Short > 0.0 ? Short * Meets : Short);
+		Out.Thighs[Side] =
+		    FThigh{Component[Leg.Thigh].GetLocation() + Front, Component[Leg.Calf].GetLocation() + Front};
+		Out.Spots[Side].Reset();
+		for (const FSpot& Spot : Arms[Side].Spots)
+		{
+			Out.Spots[Side].Add(Component[Spot.Bone].TransformPosition(Spot.Offset));
+		}
 	}
-	return Most;
+}
+
+double FMurimHeroArmGuard::ShortCm(const FThigh& Thigh, const FVector& AtCm, double RadiusCm, const FVector& Outward)
+{
+	const FVector Along = Thigh.KneeCm - Thigh.HipCm;
+	const double Share =
+	    FMath::Clamp(FVector::DotProduct(AtCm - Thigh.HipCm, Along) / FMath::Max(Along.SizeSquared(), 1.0), 0.0, 1.0);
+	const FVector Off = AtCm - (Thigh.HipCm + Along * Share);
+	const double Aside = FVector::DotProduct(Off, Outward);
+	const double Taper = FMath::Max(0.0, (Share - GThighTapersAt) / (1.0 - GThighTapersAt));
+	const double Room = FMath::Lerp(GThighTopCm, GThighEndCm, Taper) + RadiusCm;
+	const double Over = FMath::Sqrt(FMath::Max(0.0, Off.SizeSquared() - FMath::Square(Aside)));
+	const double Short = FMath::Sqrt(FMath::Max(0.0, FMath::Square(Room) - FMath::Square(Over))) - Aside;
+	// A hand that goes by in front of the thigh, or over it, has no reason to move aside.
+	const double Meets = 1.0 - MurimHeroMath::Ease((Over - Room) / GPassesCm);
+	return Short > 0.0 ? Short * Meets : Short;
 }
 
 void FMurimHeroArmGuard::LimitElbow(const FMurimHeroRig& Rig, int32 Side, TArray<FTransform>& InOutComponent,
@@ -135,17 +146,24 @@ void FMurimHeroArmGuard::LimitElbow(const FMurimHeroRig& Rig, int32 Side, TArray
 }
 
 double FMurimHeroArmGuard::WantedDeg(const FMurimHeroRig& Rig, const TArray<FTransform>& Component, int32 Side,
-                                     const FQuat& Ribs) const
+                                     const FQuat& Ribs, double Steps) const
 {
 	const FVector Shoulder = Component[Rig.UpperArms[Side]].GetLocation();
 	const FVector Outward = Ribs.GetRightVector() * (Side == 0 ? -1.0 : 1.0);
+	const auto GoesTo = [Steps](const FVector& Is, const FVector& Was) { return Is + (Is - Was) * Steps; };
 	double Most = 0.0;
-	for (const FSpot& Spot : Arms[Side].Spots)
+	for (int32 Index = 0; Index < Arms[Side].Spots.Num(); ++Index)
 	{
-		const FVector At = Component[Spot.Bone].TransformPosition(Spot.Offset);
-		const double Short = Softened(ShortCm(Rig, Component, At, Spot.RadiusCm, Outward), GSoftCm);
+		const FVector At = GoesTo(Here.Spots[Side][Index], Earlier.Spots[Side][Index]);
+		double Short = -UE_DOUBLE_BIG_NUMBER;
+		for (int32 Leg = 0; Leg < 2; ++Leg) // An arm that swings across her meets the other one
+		{
+			const FThigh Thigh{GoesTo(Here.Thighs[Leg].HipCm, Earlier.Thighs[Leg].HipCm),
+			                   GoesTo(Here.Thighs[Leg].KneeCm, Earlier.Thighs[Leg].KneeCm)};
+			Short = FMath::Max(Short, ShortCm(Thigh, At, Arms[Side].Spots[Index].RadiusCm, Outward));
+		}
 		const double Lever = FMath::Max(GLeastLeverCm, FVector::DotProduct(Shoulder - At, Ribs.GetUpVector()));
-		Most = FMath::Max(Most, FMath::RadiansToDegrees(FMath::Atan2(Short, Lever)));
+		Most = FMath::Max(Most, FMath::RadiansToDegrees(FMath::Atan2(Softened(Short, GSoftCm), Lever)));
 	}
 	return FMath::Min(Most, GMostOpenDeg);
 }
@@ -153,6 +171,20 @@ double FMurimHeroArmGuard::WantedDeg(const FMurimHeroRig& Rig, const TArray<FTra
 void FMurimHeroArmGuard::Step(const FMurimHeroRig& Rig, double Dt, TArray<FTransform>& InOutComponent,
                               TArray<uint8>& InOutDirty)
 {
+	if (!Rig.IsUsable())
+	{
+		return;
+	}
+	LimitElbow(Rig, 0, InOutComponent, InOutDirty);
+	LimitElbow(Rig, 1, InOutComponent, InOutDirty);
+	Swap(Earlier, Here);
+	FindPlaces(Rig, InOutComponent, Here);
+	const bool bGoesOn = Dt > 0.0 && bHasEarlier;
+	if (!bGoesOn)
+	{
+		Earlier = Here; // Nothing to go on by, as after a teleport
+	}
+	bHasEarlier = Dt > 0.0;
 	for (int32 Side = 0; Side < 2; ++Side)
 	{
 		FArm& Arm = Arms[Side];
@@ -160,11 +192,15 @@ void FMurimHeroArmGuard::Step(const FMurimHeroRig& Rig, double Dt, TArray<FTrans
 		{
 			continue;
 		}
-		LimitElbow(Rig, Side, InOutComponent, InOutDirty);
 		const FQuat Ribs = InOutComponent[Rig.Chest].GetRotation() *
 		                   Rig.RefComponent[Rig.Chest].GetRotation().Inverse() *
 		                   MurimHeroMath::YawQuat(Rig.ForwardYawDeg);
-		const double Wanted = WantedDeg(Rig, InOutComponent, Side, Ribs);
+		double Wanted = WantedDeg(Rig, InOutComponent, Side, Ribs, 0.0);
+		for (int32 Look = 1; bGoesOn && Look <= GLooks; ++Look)
+		{
+			const double Steps = GLookAheadSec * Look / (GLooks * Dt);
+			Wanted = FMath::Max(Wanted, WantedDeg(Rig, InOutComponent, Side, Ribs, Steps));
+		}
 		double Off = Dt > 0.0 ? Arm.OpenDeg - Wanted : 0.0;
 		Arm.OpenSpeed = Dt > 0.0 ? Arm.OpenSpeed : 0.0;
 		MurimHeroMath::DecaySpring(Off, Arm.OpenSpeed, GOpenHalfLifeSec, Dt);

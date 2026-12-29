@@ -34,6 +34,7 @@ public:
 
 private:
 	double WantedSideDeg(const FMurimHeroMotion& Motion, double Dt) const;
+	double WantedOutOfCornerDeg(const FMurimHeroMotion& Motion, const FMurimHeroScore& Score, double Dt);
 	double WantedForwardDeg(const FMurimHeroClipSet& Clips, const FMurimHeroMotion& Motion,
 	                        const FMurimHeroScore& Score, double Dt);
 
@@ -43,7 +44,9 @@ private:
 	double ForwardSpeed = 0.0;
 	double LastWayDeg = 0.0; // Which way the body went
 	double LastCmPerSec = 0.0;
-	double PaceSec = 1.0e6; // Since the pace began to change
+	double PaceSec = 1.0e6;   // Since the pace began to change
+	double CornerDeg = 0.0;   // Turned so far without a break, positive to her right
+	double CornerSec = 1.0e6; // Since that became a corner
 	EMurimHeroGait LastGait = EMurimHeroGait::Idle;
 	bool bByLoop = false; // The loops played one step ago, or the clips of a flight
 	bool bOnTreads = false;

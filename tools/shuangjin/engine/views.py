@@ -86,7 +86,29 @@ DOOR_IDS = {"SJ-04-open-court": HALL_DOOR_IDS, "SJ-04-open-exit": HALL_DOOR_IDS,
             **{name: (door,) for name, door in DISTRICT_DOOR_IDS.items()}}
 CONTROL_ONLY = ("SJ-03-water", *DISTRICT_WORK_VIEWS)  # detail studies outside the main walk
 # Separate close studies. Don't silently change the numbered review walks.
+INTERIORS = {
+    "interior-D1-01_Loft": (66.0, 246.0, 6.513, 61.0, 250.0, 7.313),
+    "interior-D2-05_R2": (165.23, 296.092, 4.55, 163.987, 300.653, 5.25),
+    "interior-D3-03_R3": (178.519, 108.62, 8.6, 177.685, 111.441, 9.45),
+    "interior-D3-21_R6": (100.918, 63.873, 9.042, 99.308, 64.875, 9.962),
+    "interior-D3-01_Archive": (150.65, 73.0, 12.8, 148.6, 75.6, 13.84),
+    "interior-D4-01_Inn1": (301.92, 193.6, 15.65, 305.0, 193.0, 16.65),
+    "interior-D4-13_R3": (302.667, 319.484, 10.141, 299.838, 321.637, 11.191),
+    "interior-D4-33_R3": (361.823, 298.949, 14.224, 366.08, 295.815, 14.914),
+    "interior-D4-45_R2": (338.09, 371.83, 17.115, 341.721, 371.834, 18.055),
+    "interior-D5-10_R5": (387.808, 63.332, 36.978, 386.341, 67.184, 37.818),
+    "interior-D5-42_R6": (362.961, 122.092, 29.454, 365.588, 125.535, 30.204),
+    "interior-D6-08_R5": (177.781, 398.157, 10.54, 180.648, 400.644, 11.39),
+    "interior-D6-02_Store": (154.41, 470.03, 24.45, 151.2, 471.9, 25.39),
+}
+PASSAGES = {
+    "interior-D3-02_StairFoot": (213.25, 53.55, 10.2, 217.1, 53.4, 11.8),
+    "interior-D4-01_Landing": (298.1, 191.6, 20.05, 298.55, 187.08, 21.33),
+    "interior-D2-01_Storage": (174.0, 230.88, 4.3, 169.2, 231.2, 5.56),
+}
 STUDIES = {
+    **PASSAGES,
+    **INTERIORS,
     # The registered yard view is under the canopy, with its own sheltered paving below frame.
     "customs-canopy": (146, 104.3, 8.03, 146, 97.5, 9.3),
     "warehouse-climb": (165.40, 230.26, 6.76, 165.40, 227.42, 8.98),
@@ -121,6 +143,8 @@ STUDY_SETS = {"returns": tuple(RETURN_VIEWS), "shops": tuple(SHOP_VIEWS), "craft
 STUDY_SETS |= {f"{group}-{d}": found for group, names in STUDY_SETS.items() for d in ("D1", "D2", "D3", "D4", "D5", "D6")
                if (found := tuple(n for n in names if n.removeprefix("shop-").removeprefix("craft-").startswith(d + "-")))}
 STUDY_SETS["port"] = tuple(dict.fromkeys(view for view, _ in PORT_PAIRS.values()))
+STUDY_SETS["interiors"] = tuple(INTERIORS)
+STUDY_SETS["passages"] = tuple(PASSAGES)
 HOME_VIEW = "SJ-01-crown"
 
 

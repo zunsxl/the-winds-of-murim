@@ -103,6 +103,17 @@ def room_of(lot, row):
     return min(rooms, key=lambda r: max(r["rect"][0] - x, 0, x - r["rect"][2]) + max(r["rect"][1] - y, 0, y - r["rect"][3])), x, y, h
 
 
+def _opening_kinds(room, side, along):
+    """Light-transmitting openings at the point where a ray crosses the wall."""
+    axis = 0 if side in "NS" else 1
+    return {
+        o["kind"] for o in room["openings"]
+        if o["side"] == side
+        and (o["kind"] in ("counter", "open") or (o["kind"] == "window" and not o.get("paper")))
+        and abs(along - o["at"][axis]) < o["width"] / 2
+    }
+
+
 def trace(lot, room, x, y, reach, rays=RAYS):
     """[(angle, (distance, side) at which the ray leaves the house through a closed outer wall, or None)]. Open fronts, counters and
     unpapered windows let light out on purpose. A counter does so only above its top, so its rays carry a third value, True. Rooms of one storey count as one space, a porch as outdoors."""
@@ -124,12 +135,25 @@ def trace(lot, room, x, y, reach, rays=RAYS):
                 here = n
                 continue
             along = x + cx * d if side in "NS" else y + cy * d
-            free = {o["kind"] for o in here["openings"] if o["side"] == side and (o["kind"] in ("counter", "open") or o["kind"] == "window" and not o.get("paper")) and abs(along - o["at"][0 if side in "NS" else 1]) < o["width"] / 2}
+            free = _opening_kinds(here, side, along)
             if d < reach and free <= {"counter"}:
                 res = (d, side, bool(free))
             break
         out.append((a, res))
     return out
+
+
+def _ground_kind(porch, public_distance, wall_distance):
+    """Classify visible ground, including the wider view of a wall's foot."""
+    if porch:
+        return "porch"
+    if public_distance < 1:
+        return "street"
+    if wall_distance < .6 and public_distance < 12:
+        return "base"
+    if public_distance < 5:
+        return "street"
+    return None
 
 
 def _behind(lot, room, x, y, h, reach, rays, skip=None):
@@ -157,8 +181,9 @@ def _behind(lot, room, x, y, h, reach, rays, skip=None):
                     break
                 yield "foot", e2, dz / math.sqrt(e2)
                 continue
-            if p or m < 5 or d - d0 < .6 and m < 12:
-                yield "porch" if p else "street" if m < 1 else "base" if d - d0 < .6 else "street", e2, dz / math.sqrt(e2)
+            kind = _ground_kind(p, m, d - d0)
+            if kind:
+                yield kind, e2, dz / math.sqrt(e2)
 
 
 def _under(lot, room, x, y, h, reach, rays):
@@ -225,7 +250,7 @@ def _lit(room, x, y, h, lumens, reach):
     return float(np.mean([(got[n] >= SEEN).mean() for n in ("floor", "counter", "wall")]))
 
 
-def fit(row):
+def fit(row, shifts=(.4, .8, 1.2)):
     """-> (best, share of the room lit as asked for, purpose, open to the street). best is (score, shift, east, south, reach, lumens,
     leak, share lit), or None when no pool of light stays under the limit."""
     lot = _lots()[row["owner"]]
@@ -233,7 +258,7 @@ def fit(row):
     full = row["radius"] / 100
     x0, y0, x1, y1 = room["rect"]
     best = None
-    spots = [(0., x, y)] + [(s, x + s * math.cos(b), y + s * math.sin(b)) for s in (.4, .8, 1.2) for b in np.arange(8) * math.pi / 4]
+    spots = [(0., x, y)] + [(s, x + s * math.cos(b), y + s * math.sin(b)) for s in shifts for b in np.arange(8) * math.pi / 4]
     for shift, px, py in spots:
         if shift and not (x0 + .4 < px < x1 - .4 and y0 + .4 < py < y1 - .4):
             continue

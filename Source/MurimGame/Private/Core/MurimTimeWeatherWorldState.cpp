@@ -48,6 +48,7 @@ using MurimTimeWeatherInternal::ComputeMistOnlyRate;
 using MurimTimeWeatherInternal::ComputeTimePhaseWeights;
 using MurimTimeWeatherInternal::FTimePhaseWeights;
 using MurimTimeWeatherInternal::GetVfxSpawnRateForSlot;
+using MurimTimeWeatherInternal::RestoreBaseLights;
 
 // The map also has a mixed batch with two bank sites and twelve quay drains. Only the complete
 // authored set may use the bank trajectory. Never use editor labels, camera distance or a cell ID.
@@ -310,6 +311,12 @@ void LoadOpenAirBuildingIds(TSet<FString>& OutBuildingIds, const FString& Overri
 		}
 	}
 }
+
+bool IsLocalLight(const AActor& Actor)
+{
+	return Actor.ActorHasTag(MurimSceneTags::UrbanLight) || Actor.ActorHasTag(MurimSceneTags::WindowLight) ||
+	       Actor.ActorHasTag(MurimSceneTags::LowTierInteriorFill);
+}
 } // namespace
 
 bool UMurimTimeWeatherSubsystem::ShouldCreateSubsystem(UObject* Outer) const
@@ -516,6 +523,8 @@ void UMurimTimeWeatherSubsystem::ResetCachedSceneBindings(bool bResetDirtyCounte
 	CachedShelterVolumeKeys.Reset();
 	CachedLocalFogVolumes.Reset();
 	CachedUrbanLights.Reset();
+	CachedWindowLights.Reset();
+	LastWindowLightScale = -1.0f;
 	CachedLowTierFillLights.Reset();
 	BoundLightKeys.Reset();
 	CachedFairWeatherProps.Reset();
@@ -652,6 +661,7 @@ void UMurimTimeWeatherSubsystem::HandleLevelAddedToWorld(ULevel* Level, UWorld* 
 	}
 	FStreamedLevelCounts Before;
 	Before.UrbanLights = CachedUrbanLights.Num();
+	Before.WindowLights = CachedWindowLights.Num();
 	Before.LowFills = CachedLowTierFillLights.Num();
 	Before.FairProps = CachedFairWeatherProps.Num();
 	Before.Flames = CachedFlameVfxComps.Num();
@@ -728,6 +738,11 @@ void UMurimTimeWeatherSubsystem::ApplyStreamedLevelState(const FStreamedLevelCou
 		bHasAppliedUrbanLighting = false;
 		bNeedRefresh = true;
 	}
+	if (CachedWindowLights.Num() > Before.WindowLights)
+	{
+		LastWindowLightScale = -1.0f;
+		bNeedRefresh = true;
+	}
 	if (CachedFlameVfxComps.Num() > Before.Flames)
 	{
 		bHasAppliedFlameVfx = false;
@@ -774,6 +789,9 @@ void UMurimTimeWeatherSubsystem::ResolveWorldBindings()
 	}
 	bOutputsUpToDate = false;
 	bWorldBindingsResolved = true;
+	// Binding again at noon must not bake the clock's intensity or shadow switch into the next night.
+	RestoreBaseLights(CachedUrbanLights);
+	RestoreBaseLights(CachedWindowLights);
 	ResetCachedSceneBindings(false);
 
 	for (TActorIterator<AActor> It(World); It; ++It)
@@ -814,6 +832,14 @@ void UMurimTimeWeatherSubsystem::BindTaggedLightActor(AActor* Actor)
 	const FObjectKey LightKey(LightComp);
 	if (BoundLightKeys.Contains(LightKey))
 	{
+		return;
+	}
+	if (Actor->ActorHasTag(MurimSceneTags::WindowLight) && AtmosphereProfile.bActive)
+	{
+		BoundLightKeys.Add(LightKey);
+		FCachedLightEntry& Entry = CachedWindowLights.AddDefaulted_GetRef();
+		Entry.LightComp = LightComp;
+		Entry.BaseIntensity = FMath::Max(LightComp->Intensity, 0.0f);
 		return;
 	}
 	if (Actor->ActorHasTag(MurimSceneTags::UrbanLight))
@@ -976,7 +1002,7 @@ void UMurimTimeWeatherSubsystem::BindWorldActor(AActor* Actor)
 			}
 			return;
 		}
-		if (Actor->ActorHasTag(MurimSceneTags::UrbanLight) || Actor->ActorHasTag(MurimSceneTags::LowTierInteriorFill))
+		if (IsLocalLight(*Actor))
 		{
 			BindTaggedLightActor(Actor);
 			return;
