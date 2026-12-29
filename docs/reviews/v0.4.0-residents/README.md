@@ -65,7 +65,7 @@ Each look had new reviewers, and new eyes also find new points. The re-check fai
 | Front hair without strands in shade | 10 | A little more sheen and contrast between strands |
 | Grey-green rim under nose and jaw at night | 05 | Skin no longer mirrors the green collar so strongly. Weaker, not gone |
 | Black beard with pale spikes | 08 | No extra darkening, softer strands. Pale streaks remain |
-| Shoulder leather cream-white in the sun | 20 | Darker and hardly rubbed. Only a little better, the cause is not found |
+| Shoulder leather cream-white in the sun | 20 | Darker and hardly rubbed. Only a little better. The cause was found later, see below |
 | Zigzag weave on the apron | 20 | The delivered layout bends the threads there. The weave is weaker |
 | Face turns to chalk in the sun, brown blotches, ash-grey cheek | 15, 16, 23 | The delivered face maps are 1.25 to 1.5 times as bright as the hands, and the cheek of 15 is 2.2 times as bright. 23 is toned towards them. On 15 and 16 that left a torn edge on the forehead, so they stay as delivered |
 | Apron spots and rows of scales change with distance | 03, 24 | The delivered reduced models lose them. 03 changes at 16 and 24 m, 24 at 8 and 32 m |
@@ -76,6 +76,16 @@ Each look had new reviewers, and new eyes also find new points. The re-check fai
 Then `main` brought other light, lamp and shadow settings (PR #127). The cast was built, tested and photographed again on the merged game, and two new reviewers looked at it blind.
 
 Before round 1 the lead's own look had already removed two faults: milky eyes in upward looks, and faces burnt by lamps that stood too close.
+
+## Causes found after the last look
+
+Nothing was changed for these. They were read from the pictures and the delivered files.
+
+| Point | Cause |
+|---|---|
+| 20, pale shoulder leather | The full sun and not the leather. The delivered colour is dark brown and arrives in the import file. The flap is the only large piece in direct sun, while the rest of him stands in his own shadow. On his other shoulder every sunlit edge turns just as pale. Another place or direction should help more than another surface |
+| 22, crown like painted wood | The new light from `main`. Before it the crown showed dark reflections in the same room and read as metal |
+| 13, 10, 07 darker, 23 and 20 brighter | The new light from `main`. The middle of the picture at noon changed by -27%, -18%, -9%, +22% and +10% |
 
 ## Exceptions in the models
 
