@@ -1925,8 +1925,8 @@ bool FMurimHeroWallAnglesTest::RunTest(const FString& Parameters)
 						W.Step(GoYaw(90.0 - IntoDeg, Gait));
 						IdleSec += Time > 0.2 && W.Motion().Phase == EMurimHeroPhase::Idle ? W.Dt : 0.0;
 					}
-					const FString Case = Label(
-					    *FString::Printf(TEXT("T-ENG-41 a post %.0f cm out, run %d"), Post.Value, Run), Dt, Gait);
+					const FString Case =
+					    Label(*FString::Printf(TEXT("T-ENG-41 a post %.0f cm out, run %d"), Post.Value, Run), Dt, Gait);
 					TestTrue(Case + FString::Printf(TEXT(": %.0f cm past it"), W.Hero->GetFeetCm().Y - Post.Key),
 					         W.Hero->GetFeetCm().Y >= Post.Key + 80.0);
 					TestTrue(Case + FString::Printf(TEXT(": stands for %.2f s"), IdleSec), IdleSec <= 0.0);
@@ -2050,6 +2050,275 @@ bool FMurimHeroWallAnglesTest::RunTest(const FString& Parameters)
 	return !HasAnyErrors();
 }
 
+// T-ENG-41: She runs along a wall and the camera turns into it. The wall is close, but there is room the way she goes,
+// so she makes her ordinary stop. Only then does she come round to face it.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroWallCameraTest, "Murim.Runtime.Hero.T_ENG_41_CameraTurnsIntoTheWall",
+                                 GMurimHeroWorldTestFlags)
+bool FMurimHeroWallCameraTest::RunTest(const FString& Parameters)
+{
+	FHeroWorld W(*this, HeroTimeSteps[0]);
+	constexpr double FaceX = 1980.0;
+	constexpr double AlongYawDeg = 45.0; // Of the key, while she runs along the wall at 90
+	W.AddBox(FVector(FaceX + 20.0, 0.0, FloorZ + 150.0), FVector(20.0, 4000.0, 150.0));
+	const auto IsAside = [&W]()
+	{
+		const double GoesDeg = FMath::RadiansToDegrees(FMath::Atan2(W.MovedCm.Y, W.MovedCm.X));
+		return W.SpeedCmPerSec > 30.0 &&
+		       FMath::Abs(FMath::FindDeltaAngleDegrees(GoesDeg, W.Motion().FacingYawDeg)) > 20.0;
+	};
+	const auto StopSec = [&W](EMurimHeroGait Gait)
+	{
+		const FMurimHeroMovementConfig& C = W.Hero->GetHeroMovement()->GetHeroConfig();
+		return Gait == EMurimHeroGait::Walk     ? C.WalkStopSec
+		       : Gait == EMurimHeroGait::Sprint ? C.SprintStopSec
+		                                        : C.JogStopSec;
+	};
+	for (const double Dt : HeroTimeSteps)
+	{
+		W.Dt = Dt;
+		for (const EMurimHeroGait Gait : HeroGaits)
+		{
+			for (const double GapCm : {1.0, 4.0, 10.0, 20.0})
+			{
+				for (const double IntoDeg : {-15.0, 0.0, 16.0})
+				{
+					for (const double SwingDegPerSec : {90.0, 240.0, 1.0e6})
+					{
+						W.Place(FaceX - 34.0 - GapCm, -2500.0, 90.0);
+						W.Run(GoYaw(AlongYawDeg, Gait), 0.8);
+						const FString Case = Label(
+						    *FString::Printf(TEXT("T-ENG-41 %.0f cm from a wall, the key swings to %.0f at %.0f/s"),
+						                     GapCm, IntoDeg, SwingDegPerSec),
+						    Dt, Gait);
+						TestTrue(Case + TEXT(": runs along it first"), W.SpeedCmPerSec > 0.95 * W.SetSpeed(Gait));
+						double YawDeg = AlongYawDeg;
+						double StoppingSec = 0.0;
+						double Hardest = 0.0;
+						double AsideSec = 0.0;
+						double LongestSec = 0.0;
+						bool bStood = false;
+						for (double Time = 0.0; Time < 2.0; Time += Dt)
+						{
+							const double Before = W.SpeedCmPerSec;
+							YawDeg = FMath::Max(IntoDeg, YawDeg - SwingDegPerSec * Dt);
+							W.Step(GoYaw(YawDeg, Gait));
+							Hardest = bStood ? Hardest : FMath::Max(Hardest, Before - W.SpeedCmPerSec);
+							// Afterwards she comes round to the wall in a few small steps of their own.
+							bStood |= W.Motion().SpeedCmPerSec <= 0.0;
+							StoppingSec += bStood ? 0.0 : (W.Motion().Phase == EMurimHeroPhase::Stop ? Dt : 0.0);
+							AsideSec = IsAside() ? AsideSec + Dt : 0.0;
+							LongestSec = FMath::Max(LongestSec, AsideSec);
+						}
+						StoppingSec += Dt; // The step that ends the stop already says that she stands
+						TestTrue(Case + FString::Printf(TEXT(": stops in %.3f s"), StoppingSec),
+						         bStood && FMath::Abs(StoppingSec - StopSec(Gait)) <= Dt + 1.0e-6);
+						TestTrue(Case + FString::Printf(TEXT(": loses %.0f cm/s in a step"), Hardest),
+						         Hardest <= 1.1 * W.SetSpeed(Gait) / StopSec(Gait) * Dt);
+						TestTrue(Case + FString::Printf(TEXT(": goes aside for %.3f s"), LongestSec),
+						         LongestSec <= 0.05 + 1.0e-6);
+						TestTrue(Case + FString::Printf(TEXT(": ends facing %.0f at %.0f cm/s"),
+						                                W.Motion().FacingYawDeg, W.SpeedCmPerSec),
+						         W.SpeedCmPerSec < 1.0 && FMath::Abs(W.Motion().FacingYawDeg - IntoDeg) < 26.0);
+					}
+				}
+			}
+		}
+	}
+	// She runs level with the wall at a measured distance, on either side of her, and the key swings to it at once.
+	// Within her stopping distance she brakes along the wall. She does not turn in first and then stop short.
+	for (const double Dt : HeroTimeSteps)
+	{
+		W.Dt = Dt;
+		for (const EMurimHeroGait Gait : HeroGaits)
+		{
+			for (const double GapCm : {4.0, 20.0, 30.0, 50.0})
+			{
+				for (const double Way : {90.0, -90.0})
+				{
+					for (const double IntoDeg : {-16.0, 0.0, 16.0})
+					{
+						const double AtX = FaceX - 34.0 - GapCm;
+						W.Place(AtX, Way > 0.0 ? -2500.0 : 2500.0, Way);
+						W.Run(GoYaw(Way, Gait), 0.8);
+						const FString Case =
+						    Label(*FString::Printf(
+						              TEXT("T-ENG-41 level with a wall %.0f cm to her %s, the key %.0f degrees off it"),
+						              GapCm, Way > 0.0 ? TEXT("left") : TEXT("right"), IntoDeg),
+						          Dt, Gait);
+						TestTrue(Case + FString::Printf(TEXT(": %.2f cm to it, %.0f cm/s"), FaceX - 34.0 - W.Feet().X,
+						                                W.SpeedCmPerSec),
+						         FMath::Abs(W.Feet().X - AtX) < 0.1 && W.SpeedCmPerSec > 0.95 * W.SetSpeed(Gait));
+						double StoppingSec = 0.0;
+						double Hardest = 0.0;
+						double InCm = 0.0; // Nearer to the wall before she stands
+						double UsualSec = StopSec(Gait);
+						bool bStood = false;
+						for (double Time = 0.0; Time < 2.0; Time += Dt)
+						{
+							const double Before = W.SpeedCmPerSec;
+							W.Step(GoYaw(IntoDeg, Gait));
+							Hardest = bStood ? Hardest : FMath::Max(Hardest, Before - W.SpeedCmPerSec);
+							InCm = bStood ? InCm : W.Feet().X - AtX;
+							bStood |= W.Motion().SpeedCmPerSec <= 0.0;
+							const bool bStops = !bStood && W.Motion().Phase == EMurimHeroPhase::Stop;
+							// A walk is slower by then, in the sharp turn, and a slower one takes less time to stop.
+							UsualSec = bStops && StoppingSec == 0.0 && Gait == EMurimHeroGait::Walk
+							               ? StopSec(Gait) * FMath::Min(1.0, Before / W.SetSpeed(Gait))
+							               : UsualSec;
+							StoppingSec += bStops ? Dt : 0.0;
+						}
+						StoppingSec += Dt;
+						TestTrue(Case + FString::Printf(TEXT(": stops in %.3f s"), StoppingSec),
+						         bStood && FMath::Abs(StoppingSec - UsualSec) <= Dt + 1.0e-6);
+						TestTrue(Case + FString::Printf(TEXT(": loses %.0f cm/s in a step"), Hardest),
+						         Hardest <= 1.1 * W.SetSpeed(Gait) / StopSec(Gait) * Dt);
+						const bool bNear = GapCm < FMath::Max(25.0, 0.5 * W.SetSpeed(Gait) * StopSec(Gait));
+						TestTrue(Case + FString::Printf(TEXT(": %.1f cm nearer as she stops"), InCm),
+						         !bNear || InCm < 0.5);
+						TestTrue(Case + FString::Printf(TEXT(": ends facing %.0f, %.0f cm from it at %.0f cm/s"),
+						                                W.Motion().FacingYawDeg, FaceX - 34.0 - W.Feet().X,
+						                                W.SpeedCmPerSec),
+						         W.SpeedCmPerSec < 1.0 && W.Motion().Phase == EMurimHeroPhase::Idle &&
+						             FMath::Abs(W.Motion().FacingYawDeg - IntoDeg) < 26.0);
+					}
+				}
+			}
+		}
+	}
+	// Whether she brakes along the wall or turns in first depends on how far it is and not on the frame rate.
+	for (const EMurimHeroGait Gait : {EMurimHeroGait::Jog, EMurimHeroGait::Sprint})
+	{
+		const bool bJog = Gait == EMurimHeroGait::Jog;
+		// She can only begin to stop on a step. At a jog she turns by 19 degrees in one of 33 ms and 5 in one of 8 ms,
+		// at a sprint by 13 and 3. So far apart two frame rates may be, and no further.
+		const double MostApartCm = bJog ? 24.0 : 27.0;
+		const double MostApartDeg = bJog ? 25.0 : 17.0;
+		for (double GapCm = bJog ? 36.0 : 70.0; GapCm < (bJog ? 60.5 : 105.5); GapCm += bJog ? 1.0 : 2.5)
+		{
+			for (const double IntoDeg : {-16.0, 0.0, 16.0})
+			{
+				double InCm[3] = {};
+				double StoppingSec[3] = {};
+				double TurnedDeg[3] = {};
+				for (int32 Rate = 0; Rate < 3; ++Rate)
+				{
+					W.Dt = HeroTimeSteps[Rate];
+					const double AtX = FaceX - 34.0 - GapCm;
+					W.Place(AtX, -2500.0, 90.0);
+					W.Run(GoYaw(90.0, Gait), 0.8);
+					for (double Time = 0.0; Time < 1.5; Time += W.Dt)
+					{
+						W.Step(GoYaw(IntoDeg, Gait));
+						const bool bStops = W.Motion().Phase == EMurimHeroPhase::Stop;
+						if (!bStops && StoppingSec[Rate] > 0.0)
+						{
+							break;
+						}
+						StoppingSec[Rate] += bStops ? W.Dt : 0.0;
+						TurnedDeg[Rate] = 90.0 - W.Motion().FacingYawDeg;
+						InCm[Rate] = W.Feet().X - AtX;
+					}
+					StoppingSec[Rate] += W.Dt;
+				}
+				const auto Apart = [](const double(&Of)[3])
+				{ return FMath::Max3(Of[0], Of[1], Of[2]) - FMath::Min3(Of[0], Of[1], Of[2]); };
+				const FString Case = FString::Printf(
+				    TEXT("T-ENG-41 %s level with a wall %.1f cm away, the key %.0f degrees off it, at 30, 60 and 120 "
+				         "fps: "
+				         "%.1f, %.1f, %.1f cm nearer, turned %.0f, %.0f, %.0f, stops in %.3f, %.3f, %.3f s"),
+				    bJog ? TEXT("jog") : TEXT("sprint"), GapCm, IntoDeg, InCm[0], InCm[1], InCm[2], TurnedDeg[0],
+				    TurnedDeg[1], TurnedDeg[2], StoppingSec[0], StoppingSec[1], StoppingSec[2]);
+				AddInfo(Case);
+				TestTrue(Case, Apart(InCm) <= MostApartCm && Apart(TurnedDeg) <= MostApartDeg &&
+				                   Apart(StoppingSec) <= HeroTimeSteps[0] + 1.0e-6);
+			}
+		}
+	}
+	// A hand on the mouse is never quite still. At no angle does that make her stop and go.
+	for (const double Dt : HeroTimeSteps)
+	{
+		W.Dt = Dt;
+		for (const EMurimHeroGait Gait : HeroGaits)
+		{
+			for (double YawDeg = 14.0; YawDeg < 27.0; YawDeg += 0.5)
+			{
+				for (const double TremblesDeg : {0.3, 1.5})
+				{
+					W.Place(FaceX - 38.0, -3500.0, 90.0);
+					W.Run(GoYaw(AlongYawDeg, Gait), 0.6);
+					int32 Stops = 0;
+					bool bWasStopping = false;
+					double Sign = 1.0;
+					for (double Time = 0.0; Time < 2.0; Time += Dt)
+					{
+						Sign = -Sign;
+						W.Step(GoYaw(YawDeg + Sign * TremblesDeg, Gait));
+						const bool bStopping = W.Motion().Phase == EMurimHeroPhase::Stop;
+						Stops += bStopping && !bWasStopping ? 1 : 0;
+						bWasStopping = bStopping;
+					}
+					const FString Case =
+					    Label(*FString::Printf(TEXT("T-ENG-41 the mouse trembles by %.1f at %.1f degrees: %d stops, "
+					                                "then %.0f cm/s"),
+					                           TremblesDeg, YawDeg, Stops, W.SpeedCmPerSec),
+					          Dt, Gait);
+					const bool bRuns = Stops == 0 && W.SpeedCmPerSec > 0.95 * W.SetSpeed(Gait);
+					const bool bStands = Stops <= 2 && W.SpeedCmPerSec < 1.0; // The second ends the turn to the wall
+					TestTrue(Case, YawDeg - TremblesDeg > 18.5   ? bRuns
+					               : YawDeg + TremblesDeg < 17.5 ? bStands
+					                                             : bRuns || bStands);
+				}
+			}
+		}
+	}
+	// Put somewhere else, she forgets the wall she stood at and the one she ran along.
+	W.Dt = 1.0 / 60.0;
+	W.Place(FaceX - 38.0, 0.0, 0.0);
+	W.Run(GoYaw(0.0), 0.3);
+	W.Place(FaceX - 38.0, 0.0, 35.0);
+	W.Run(GoYaw(35.0), 0.8);
+	TestTrue(FString::Printf(TEXT("T-ENG-41 placed after a stand at a wall, she goes along it at %.0f cm/s"),
+	                         W.SpeedCmPerSec),
+	         W.SpeedCmPerSec > 0.95 * W.SetSpeed(EMurimHeroGait::Jog));
+	W.Run(GoYaw(AlongYawDeg), 0.3);
+	W.Place(FaceX - 38.0, 0.0, 20.0);
+	W.Run(GoYaw(20.0), 0.8);
+	TestTrue(
+	    FString::Printf(TEXT("T-ENG-41 placed after a run along a wall, she stands at %.0f cm/s"), W.SpeedCmPerSec),
+	    W.SpeedCmPerSec < 1.0);
+	// A corner close ahead leaves no room for the whole stop. She pulls up before it and never runs into it.
+	constexpr double CornerY = 2000.0;
+	W.AddBox(FVector(FaceX - 200.0, CornerY + 20.0, FloorZ + 150.0), FVector(200.0, 20.0, 150.0));
+	for (const double Dt : HeroTimeSteps)
+	{
+		W.Dt = Dt;
+		for (const EMurimHeroGait Gait : {EMurimHeroGait::Jog, EMurimHeroGait::Sprint})
+		{
+			for (double TurnsAtCm = 40.0; TurnsAtCm < 200.0; TurnsAtCm += 12.0)
+			{
+				W.Place(FaceX - 38.0, CornerY - 600.0, 90.0);
+				const auto LeftCm = [&]() { return CornerY - 34.0 - W.Feet().Y; };
+				for (double Time = 0.0; Time < 3.0 && LeftCm() > TurnsAtCm; Time += Dt)
+				{
+					W.Step(GoYaw(AlongYawDeg, Gait));
+				}
+				double Least = LeftCm();
+				for (double Time = 0.0; Time < 1.0; Time += Dt)
+				{
+					W.Step(GoYaw(0.0, Gait));
+					Least = FMath::Min(Least, LeftCm());
+				}
+				TestTrue(Label(*FString::Printf(TEXT("T-ENG-41 turned to a wall %.0f cm before a corner: %.1f cm left, "
+				                                     "%.0f cm/s"),
+				                                TurnsAtCm, Least, W.SpeedCmPerSec),
+				               Dt, Gait),
+				         Least > 1.0 && W.SpeedCmPerSec < 1.0);
+			}
+		}
+	}
+	return !HasAnyErrors();
+}
+
 namespace
 {
 /** Loads the shipped map into its own game world, as T-ENG-34 does, and drives a hero of our own through it. */
@@ -2081,7 +2350,10 @@ struct FHeroCity
 		{
 			return false;
 		}
-		AMurimGameMode::EnsureDetailSublevelLoaded(World);
+		if (!AMurimGameMode::EnsureDetailSublevelLoaded(World))
+		{
+			return false; // Half of what she walks on and into would be missing
+		}
 		FinishHeroMoveStaticMeshCompilation();
 		// The editor holds a walking character up for the first second of a world.
 		for (int32 Frame = 0; Frame < 14; ++Frame)
@@ -2152,6 +2424,53 @@ struct FHeroCity
 			Text += bHit ? FString::Printf(TEXT("%.0f "), 10.0 * (Hit.ImpactPoint.Z - FromCm.Z)) : FString(TEXT("- "));
 		}
 		return Text;
+	}
+
+	/**
+	 * The first dip on this line between two steep sides: its depth under the lip of the far one, its width and the
+	 * place of its near rim. False if there is none.
+	 */
+	bool FindGutter(const FVector& FromCm, const FVector& Way, double LengthCm, FVector& OutDeepWideAt) const
+	{
+		constexpr double LeastCm = 3.5; // Within a centimetre of the way
+		constexpr double LipCm = 15.0;  // Its highest part is no further behind the far side
+		const FCollisionQueryParams Params(SCENE_QUERY_STAT(MurimHeroTest), false, Hero);
+		double Before = 0.0;
+		double LowestCm = 0.0;
+		double RimAt = -1.0;
+		double FarAt = -1.0;
+		double HighestCm = -95.0;
+		for (double Along = 0.0; Along <= LengthCm; Along += 1.0)
+		{
+			const FVector At = FromCm + Way * Along;
+			FHitResult Hit;
+			const bool bHit = World->LineTraceSingleByChannel(Hit, At + FVector(0.0, 0.0, 80.0),
+			                                                  At - FVector(0.0, 0.0, 95.0), ECC_Pawn, Params);
+			const double HeightCm = bHit ? Hit.ImpactPoint.Z - FromCm.Z : -95.0;
+			if (FarAt >= 0.0)
+			{
+				HighestCm = FMath::Max(HighestCm, HeightCm);
+				OutDeepWideAt = FVector(HighestCm - LowestCm, FarAt - RimAt, RimAt);
+				if (Along >= FarAt + LipCm)
+				{
+					return true;
+				}
+				continue;
+			}
+			LowestCm = FMath::Min(LowestCm, HeightCm);
+			if (Along > 0.0 && HeightCm < Before - LeastCm)
+			{
+				RimAt = Along;
+				LowestCm = HeightCm;
+			}
+			else if (RimAt >= 0.0 && HeightCm > Before + LeastCm)
+			{
+				FarAt = Along;
+				HighestCm = HeightCm;
+			}
+			Before = HeightCm;
+		}
+		return false;
 	}
 
 	void Start(const FVector& FeetCm, double YawDeg)
@@ -2353,24 +2672,48 @@ bool FMurimHeroCityWalkTest::RunTest(const FString& Parameters)
 		}
 	}
 
-	// A gutter 8 cm deep before the silk shop D2-011. The side of the slab behind it leans in under its top.
-	for (const EMurimHeroGait Gait : HeroGaits)
+	// A gutter 8 cm deep before the silk shop D2-011. The side of the slab behind it leans in under its top. Three
+	// lines across it, there and back.
+	constexpr double GutterRunCm = 320.0;
+	for (const double AsideCm : {-12.0, 0.0, 32.0})
 	{
-		for (const double AsideCm : {-12.0, 0.0, 32.0})
+		constexpr double AcrossDeg = 122.0;
+		const FVector Across = FRotator(0.0, AcrossDeg, 0.0).Vector();
+		const FVector From = FVector(-6149.0, -871.0, 403.0) + FRotator(0.0, 212.0, 0.0).Vector() * AsideCm;
+		FVector DeepWideAt = FVector::ZeroVector;
+		const bool bThere = City.FindGutter(From, Across, GutterRunCm, DeepWideAt);
+		const FString Line = FString::Printf(TEXT("T-ENG-39 a gutter %.0f aside: %.1f cm deep, %.0f wide, %.0f ahead"),
+		                                     AsideCm, DeepWideAt.X, DeepWideAt.Y, DeepWideAt.Z);
+		AddInfo(Line + TEXT(", visible ground in mm: ") + City.Profile(From, Across) + TEXT("/ ") +
+		        City.Profile(From + Across * 200.0, Across));
+		TestTrue(Line, bThere && DeepWideAt.X > 6.0 && DeepWideAt.X < 14.0);
+		for (const double Dt : HeroTimeSteps)
 		{
-			constexpr double AcrossDeg = 122.0;
-			const FVector From = FVector(-6149.0, -871.0, 403.0) + FRotator(0.0, 212.0, 0.0).Vector() * AsideCm;
-			City.Start(From, AcrossDeg);
-			for (double Time = 0.0; Time < 4.0 && FVector::Dist2D(City.Hero->GetFeetCm(), From) < 320.0; Time += City.Dt)
+			City.Dt = Dt;
+			for (const EMurimHeroGait Gait : HeroGaits)
 			{
-				City.Step(GoYaw(AcrossDeg, Gait));
+				FVector Begin = From;
+				for (const bool bBack : {false, true})
+				{
+					const double YawDeg = AcrossDeg + (bBack ? 180.0 : 0.0);
+					City.Start(Begin, YawDeg);
+					const auto Gone = [&]() { return FVector::Dist2D(City.Hero->GetFeetCm(), Begin); };
+					for (double Time = 0.0; Time < 4.0 && Gone() < GutterRunCm; Time += Dt)
+					{
+						City.Step(GoYaw(YawDeg, Gait));
+					}
+					TestTrue(Label(*FString::Printf(
+					                   TEXT("T-ENG-39 over a gutter %s, %.0f aside: %.0f cm, %.3f s snagged at %s"),
+					                   bBack ? TEXT("back") : TEXT("out"), AsideCm, Gone(), City.LongestSnagSec,
+					                   *City.SnagAt.ToCompactString()),
+					               Dt, Gait),
+					         Gone() >= GutterRunCm && City.LongestSnagSec <= 0.1 + 1.0e-6);
+					Begin = From + Across * GutterRunCm;
+				}
 			}
-			TestTrue(Label(*FString::Printf(TEXT("T-ENG-39 over a gutter, %.0f aside: %.3f s snagged at %s"), AsideCm,
-			                                City.LongestSnagSec, *City.SnagAt.ToCompactString()),
-			               City.Dt, Gait),
-			         City.LongestSnagSec <= 0.1 + 1.0e-6);
 		}
 	}
+	City.Dt = 1.0 / 60.0;
 
 	// Setting off from representative flights (treads, indoors, slits) at every time step.
 	constexpr int32 StartFlights[] = {0, 4, 12};

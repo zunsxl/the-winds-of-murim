@@ -43,7 +43,7 @@ struct FFlatRun
 	void Step(const FMurimHeroIntent& Intent)
 	{
 		const double SpeedUp = Model.GetMotion().VerticalCmPerSec;
-		Model.Step(Dt, Intent, Ground);
+		Model.Step(Dt, Intent, Ground, GoesOnCm);
 		const FMurimHeroMotion& Motion = Model.GetMotion();
 		const FMurimVec2 Mean = Model.GetStepVelocity();
 		Pos.X += Mean.X * Dt;
@@ -95,6 +95,7 @@ struct FFlatRun
 
 	FMurimHeroLocomotionModel Model;
 	FMurimHeroGround Ground;
+	double GoesOnCm = -1.0;
 	FMurimVec2 Pos;
 	double Dt;
 	double Time = 0.0;
@@ -363,7 +364,8 @@ bool FMurimHeroTurnTest::RunTest(const FString& Parameters)
 					TestTrue(Case + FString::Printf(TEXT(": %.0f cm/s sideways in a pivot"), WorstGlide),
 					         WorstGlide <= 0.35 * Set);
 					TestTrue(Case + TEXT(": torso leads, within its limit"),
-					         Lead <= 35.01 && (FMath::Abs(Turn) < 45.0 || Lead >= 10.0));
+					         Lead <= Run.Model.GetConfig().TorsoLeadMaxDeg + 0.01 &&
+					             (FMath::Abs(Turn) < 45.0 || Lead >= 10.0));
 					const FMurimHeroMotion& End = Run.Model.GetMotion();
 					TestTrue(Case + TEXT(": arrives"), AngleApart(End.FacingYawDeg, Turn) < 0.5 &&
 					                                       AngleApart(End.TorsoYawDeg, Turn) < 0.5 &&
@@ -391,6 +393,42 @@ bool FMurimHeroTorsoTest::RunTest(const FString& Parameters)
 			const double Legs = MurimCoreMath::ShortestAngleDeltaDeg(0.0, M.FacingYawDeg);
 			TestTrue(At(*FString::Printf(TEXT("T-CORE-23 torso %.1f, legs %.1f for %.0f"), Torso, Legs, Turn), Dt),
 			         Torso * Turn > 0.0 && FMath::Abs(Torso) > FMath::Abs(Legs) + 1.0);
+		}
+	}
+	return !HasAnyErrors();
+}
+
+// T-CORE-23: Setting off to the side at a run she comes round in one push. She does not wait at a walk's slow turn.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroSideStartTest, "MurimCore.Hero.T_CORE_23_ComesRoundInOnePush",
+                                 GMurimHeroMoveTestFlags)
+bool FMurimHeroSideStartTest::RunTest(const FString& Parameters)
+{
+	for (const double Dt : TimeSteps)
+	{
+		for (const double Turn : {-90.0, 90.0})
+		{
+			const auto Round = [Turn](const FMurimHeroMotion& M) { return AngleApart(M.FacingYawDeg, Turn) < 1.0; };
+			struct FRow
+			{
+				EMurimHeroGait Gait;
+				double RunSec; // Before the turn
+				double LeastSec;
+				double MostSec;
+			};
+			for (const FRow& Row :
+			     {FRow{EMurimHeroGait::Jog, 0.0, 0.0, 0.145}, FRow{EMurimHeroGait::Sprint, 0.0, 0.0, 0.145},
+			      FRow{EMurimHeroGait::Jog, 1.0, 0.0, 0.155}, FRow{EMurimHeroGait::Sprint, 1.0, 0.0, 0.225},
+			      FRow{EMurimHeroGait::Walk, 1.0, 0.3, 0.45}})
+			{
+				FFlatRun Run(Dt);
+				Run.Run(GaitIntent(Row.Gait), Row.RunSec);
+				const double Sec = Run.TimeUntil(GaitIntent(Row.Gait, Turn), Round);
+				const FString Case =
+				    FString::Printf(TEXT("T-CORE-23 gait %d, %.0f deg after %.1f s at 1/%.0f: round after %.3f s"),
+				                    static_cast<int32>(Row.Gait), Turn, Row.RunSec, 1.0 / Dt, Sec);
+				AddInfo(Case);
+				TestTrue(Case, Sec >= Row.LeastSec && Sec <= Row.MostSec + Dt);
+			}
 		}
 	}
 	return !HasAnyErrors();
@@ -1073,6 +1111,66 @@ bool FMurimHeroPullsUpTest::RunTest(const FString& Parameters)
 				         M.Phase == EMurimHeroPhase::Idle && AngleApart(M.FacingYawDeg, 0.0) <= 10.0);
 				TestTrue(Case + FString::Printf(TEXT("%d stops"), Stops), Stops <= 2);
 				TestTrue(Case + FString::Printf(TEXT("goes on into it at %.0f cm/s"), Fastest), Fastest <= 60.0);
+			}
+		}
+	}
+	return !HasAnyErrors();
+}
+
+// T-CORE-26: Beside a wall she turns to, the stop is as long as the way she goes allows, not the way to that wall.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroStopsBesideTest, "MurimCore.Hero.T_CORE_26_StopsAlongAWall",
+                                 GMurimHeroMoveTestFlags)
+bool FMurimHeroStopsBesideTest::RunTest(const FString& Parameters)
+{
+	for (const double Dt : TimeSteps)
+	{
+		for (const EMurimHeroGait Gait : {EMurimHeroGait::Walk, EMurimHeroGait::Jog, EMurimHeroGait::Sprint})
+		{
+			for (const double KeyDeg : {15.0, 0.0, -15.0}) // The wall is at 0 degrees and she runs at 90
+			{
+				for (const double WallCm : {1.0, 4.0, 12.0, 20.0, 30.0, 50.0})
+				{
+					const FMurimHeroMovementConfig Usually;
+					const double StopsInCm = Gait == EMurimHeroGait::Walk  ? 0.5 * 140.0 * Usually.WalkStopSec
+					                         : Gait == EMurimHeroGait::Jog ? 0.5 * 380.0 * Usually.JogStopSec
+					                                                       : 0.5 * 590.0 * Usually.SprintStopSec;
+					if (WallCm > FMath::Max(25.0, StopsInCm))
+					{
+						continue; // There she has room to turn in first
+					}
+					for (const double GoesOnCm : {1.0e6, 30.0})
+					{
+						FFlatRun Run(Dt);
+						Run.Run(GaitIntent(Gait, 90.0), 1.0);
+						const FMurimHeroMotion& M = Run.Model.GetMotion();
+						const double Set = M.SpeedCmPerSec;
+						const double FromY = Run.Pos.Y;
+						double Seconds = 0.0;
+						double Waited =
+						    0.0; // At a walk she may still turn for a step or two, until the wall is near enough
+						while (M.SpeedCmPerSec > 0.0 && Waited < 1.0)
+						{
+							Run.Ground.WallAheadCm = WallCm / MurimCoreMath::LutCosDeg(KeyDeg);
+							Run.GoesOnCm = GoesOnCm - (Run.Pos.Y - FromY);
+							Run.Step(GaitIntent(Gait, KeyDeg));
+							// The step that ends the stop already says that she stands.
+							Seconds += M.Phase == EMurimHeroPhase::Stop || M.SpeedCmPerSec <= 0.0 ? Dt : 0.0;
+							Waited += Dt;
+						}
+						const FMurimHeroMovementConfig& C = Run.Model.GetConfig();
+						const double Usual = Gait == EMurimHeroGait::Walk  ? C.WalkStopSec
+						                     : Gait == EMurimHeroGait::Jog ? C.JogStopSec
+						                                                   : C.SprintStopSec;
+						const double Wanted = FMath::Min(Usual, 2.0 * (GoesOnCm - 4.0) / Set);
+						TestTrue(At(*FString::Printf(
+						                TEXT("T-CORE-26 gait %d, key at %.0f, %.0f cm to the wall, %.0f cm to go: "
+						                     "stops in %.3f s of %.3f, %.1f cm"),
+						                static_cast<int32>(Gait), KeyDeg, WallCm, GoesOnCm, Seconds, Wanted,
+						                Run.Pos.Y - FromY),
+						            Dt),
+						         Near(Seconds, Wanted, Dt + 1.0e-6) && Run.Pos.Y - FromY <= GoesOnCm - 3.9);
+					}
+				}
 			}
 		}
 	}
