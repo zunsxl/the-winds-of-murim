@@ -1,0 +1,191 @@
+"""Check the residents' importer, its sources and its records without starting Unreal or Blender."""
+
+import json
+import re
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import import_residents as res  # noqa: E402
+
+try:
+    import numpy as np
+except ImportError:
+    np = None
+
+LAB = ROOT / "tools/dcc/shuangjin_r2/engine"
+DELIVERED = (res.STAGE / "FBX").is_dir()
+
+
+def fetched(path):
+    """False for a Git LFS pointer, which stands in for a file that was not downloaded."""
+    return path.is_file() and path.stat().st_size > 1024
+
+
+class Plan(unittest.TestCase):
+    def test_people_are_taken_in_small_groups(self):
+        self.assertEqual(res.batches(range(1, 10)), [[1, 2, 3, 4], [5, 6, 7, 8], [9]])
+
+    def test_only_the_24_residents_and_known_steps(self):
+        for wrong in (["--ids", "25"], ["paint"]):
+            with mock.patch.object(sys, "stderr"), self.assertRaises(SystemExit):
+                res.main(wrong)
+
+    def test_a_failed_session_stops_the_rest(self):
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(res, "check_sources", return_value={}), \
+                mock.patch.object(res, "roster", return_value={i: "Key" for i in res.IDS}), \
+                mock.patch.object(res, "joint_file", return_value=Path(__file__)), \
+                mock.patch.object(res, "SCRATCH", Path(tmp)), mock.patch.object(res, "launch", return_value=False) as launch:
+            self.assertEqual(res.main(["import"]), 1)
+        launch.assert_called_once()
+
+
+class Log(unittest.TestCase):
+    def test_only_a_clean_finished_session_passes(self):
+        done, none = ["LogPython: [RES] COMPLETE"], lambda lines: {}
+        self.assertEqual(res.session_faults(done, none), [])
+        self.assertEqual(len(res.session_faults([], none)), 1)
+        self.assertEqual(len(res.session_faults(["LogPython: Error: x", *done], none)), 1)
+        self.assertIn("M_SJ2_Eye", res.session_faults(done, lambda lines: {"M_SJ2_Eye": ["unknown input"]})[0])
+
+
+class Levels(unittest.TestCase):
+    def test_screen_size_follows_the_shoulder_lens(self):
+        self.assertAlmostEqual(res.screen_size(1., 1.), 2.317, places=3)
+        near, far = (res.screen_size(100., d) for d in res.SWITCH)
+        self.assertAlmostEqual(near / far, 1.6)
+        self.assertAlmostEqual(res.wide_radius((3., 4., 0.), (0., 0., 0.), (0., 0., 0.)), 5.)
+        self.assertAlmostEqual(res.wide_radius((3., 4., 0.), (2., 0., 0.), (4., 8., 0.)), 10.)
+        self.assertLess(res.SLACK, .05)  # a level may change within 5% of its distance
+
+
+class Sources(unittest.TestCase):
+    @unittest.skipUnless(DELIVERED, "The delivery is not here")
+    def test_every_source_is_pinned(self):
+        known, people = res.pins(), res.roster()
+        self.assertEqual(list(people), list(range(1, 25)))
+        for i, key in people.items():
+            files = res.sources(i, key)
+            self.assertEqual(len(files), 16, key)  # 3 levels, 2 clips, 9 maps, the rig and the GLB
+            for path in files:
+                self.assertIn(path.relative_to(ROOT).as_posix(), known)
+
+    @unittest.skipUnless(DELIVERED, "The delivery is not here")
+    def test_a_changed_file_stops_everything(self):
+        with mock.patch.object(res, "digest", return_value="0" * 64), self.assertRaises(SystemExit) as stop:
+            res.check_sources({24: "Watchman"})
+        self.assertIn("not the delivered ones", str(stop.exception))
+
+
+class LabIsUnchanged(unittest.TestCase):
+    """The lab and the game share one recipe. Without the game's settings the lab keeps its own folders and rain."""
+
+    def test_defaults(self):
+        materials, people = ((LAB / f).read_text(encoding="utf8") for f in ("materials.py", "people.py"))
+        for line in ("BASE = '/Game/SJ2/Surfaces'", "TEX = '/Game/SJ2/Textures'", "POOL, WET = '/Game/SJ2/MPC_SJ2', 'Wet'",
+                     "return f'{BASE}/People'"):
+            self.assertIn(line, materials)
+        self.assertRegex(materials, r"(?m)^EXPOSED = None\b")
+        self.assertIn("return f'/Game/{source.title()}/{key}'", people)
+        self.assertIn("return stem + '_Skeleton'", people)
+
+    def test_the_importer_sets_names_that_exist(self):
+        script = Path(res.__file__).read_text(encoding="utf8")
+        for module, names in (("materials", ("BASE", "TEX", "shelf", "POOL", "WET", "EXPOSED")), ("people", ("home", "skeleton_name", "clip_name"))):
+            text = (LAB / f"{module}.py").read_text(encoding="utf8")
+            for name in names:
+                self.assertRegex(script, rf"{module}\.{name}\b")
+                self.assertRegex(text, rf"(?m)^(def {name}\(|(\w+, )*{name}(, \w+)* = )")
+
+
+@unittest.skipUnless(np, "NumPy is not installed")
+class Eyes(unittest.TestCase):
+    def test_a_sunken_iris_does_not_move_the_ball(self):
+        rng = np.random.default_rng(1)
+        way = rng.normal(size=(600, 3))
+        way /= np.linalg.norm(way, axis=1)[:, None]
+        points = way * 1.8 + (3., 7., 150.)
+        points[:90] -= way[:90] * .3
+        centre, radius, error, share = res.ball(points)
+        self.assertLess(np.linalg.norm(centre - (3., 7., 150.)), .001)
+        self.assertAlmostEqual(radius, 1.8, places=3)
+        self.assertAlmostEqual(share, 510 / 600, places=2)
+
+    def test_directions(self):
+        self.assertEqual(res.aim((1., 1., 0.)), [45., 0.])
+        self.assertAlmostEqual(res.between(np.array((0., 1., 0.)), np.array((0., 1., 1.))), 45.)
+        self.assertEqual(res.unreal_axes(np.array([[.1, 1.7, .2]])).round(6).tolist(), [[10., 20., 170.]])
+
+    def test_joint_matrices(self):
+        half = 2 ** -.5  # a quarter turn about Z takes +X to +Y
+        self.assertTrue(np.allclose(res.turned((1., 2., 3., 0., 0., half, half)) @ (1., 0., 0., 1.), (1., 3., 3., 1.)))
+
+    @unittest.skipUnless(res.EYES.is_file(), "eyes.json is not here")
+    def test_the_record(self):
+        rows = {r["id"]: r for r in json.loads(res.EYES.read_text(encoding="utf8"))["residents"]}
+        self.assertEqual(sorted(rows), list(range(1, 25)))
+        for i, row in rows.items():
+            left, right = row["eyes"]["leftCm"], row["eyes"]["rightCm"]
+            self.assertTrue(5. < left[0] - right[0] < 8., i)
+            self.assertTrue(all(140. < eye[2] < 175. and eye[1] > 0. for eye in (left, right)), i)
+            for side, sign in (("left", 1.), ("right", -1.)):  # each shape turns the eye the way its name says
+                aims = row["measured"][side]["lookAimDeg"]
+                self.assertTrue(sign * aims["out"][0] > 20. and sign * aims["in"][0] < -20., i)
+                self.assertTrue(aims["up"][1] > 15. and aims["down"][1] < -15., i)
+                self.assertLess(max(map(abs, row["measured"][side]["restAimDeg"])), .1, i)
+        self.assertEqual([i for i, r in rows.items() if not r["contactShadow"]], [19])
+
+    @unittest.skipUnless(res.EYES.is_file() and fetched(res.STAGE / "GLB/SK_SJ2_24_Watchman.glb"), "The GLB is not here")
+    def test_one_person_measured_again(self):
+        row, = [r for r in json.loads(res.EYES.read_text(encoding="utf8"))["residents"] if r["id"] == 24]
+        self.assertEqual(res.measure_eyes(24, "Watchman"), row)
+
+
+@unittest.skipUnless(res.GAME.is_file(), "game.json is not here")
+class Record(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.data = json.loads(res.GAME.read_text(encoding="utf8"))
+        cls.rows = {r["id"]: r for r in cls.data["residents"]}
+
+    def test_everybody_was_read_back(self):
+        self.assertEqual(sorted(self.rows), list(range(1, 25)))
+        self.assertEqual(self.data["validation"], "reopened")
+        for row in self.rows.values():
+            self.assertEqual((row["joints"], row["faceShapes"], len(row["levels"]), len(row["vertices"])), (89, 51, 3, 3), row["key"])
+            self.assertLessEqual(max(row["jointErrorMm"].values()), res.LIMIT, row["key"])
+            self.assertEqual({"Bind", "Stand", "Idle", "Walk"} - {re.sub("Mesh|Skeleton", "", k) for k in row["jointErrorMm"]}, set())
+            self.assertTrue(all(v > .3 for n in ("level0", "level1") for v in row["shapeMovesCm"][n].values()), row["key"])
+            self.assertFalse(any(row["shapeMovesCm"]["level2"].values()), row["key"])
+            self.assertGreaterEqual(min(row["widenedCm"]["negative"] + row["widenedCm"]["positive"]), res.MARGIN - .01, row["key"])
+            for level in row["levels"][1:]:
+                self.assertAlmostEqual(level["screenSize"], res.screen_size(row["sphereRadiusCm"], level["fromCm"]), places=3)
+
+    def test_it_stands_for_the_delivered_files(self):
+        known = res.pins()
+        for name, value in [*self.data["sharedSources"].items(), *(p for r in self.rows.values() for p in r["sources"].items())]:
+            self.assertEqual(known[name], value, name)
+
+    def test_weather_and_textures(self):
+        self.assertEqual(self.data["weather"], dict(collection=res.POOL, scalar="Wetness", exposedSlot=0))
+        self.assertEqual({k for k, v in self.data["parents"].items() if v["wet"]}, {"Body", "Tile", "Lock", "Strand", "Card"})
+        used = {t for r in self.rows.values() for m in r["materials"].values() for t in m["textures"].values()}
+        self.assertEqual(used, set(self.data["textures"]))
+        for name, row in self.data["textures"].items():
+            self.assertTrue(row["streams"], name)
+            if not name.startswith("T_SJ2Lab_"):
+                self.assertGreaterEqual(min(row["size"]), 512, name)
+        self.assertEqual(self.rows[19]["noShadowSlots"], ["M_SJ2_Rope"])
+
+    def test_no_path_of_one_computer(self):
+        for path in (res.GAME, res.EYES):
+            self.assertIsNone(re.search(r"[A-Za-z]:[\\/]|/Users/|/home/", path.read_text(encoding="utf8")), path.name)
+
+
+if __name__ == "__main__":
+    unittest.main()

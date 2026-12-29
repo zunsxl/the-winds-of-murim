@@ -90,6 +90,8 @@ Lumen stores a picture of every wall for bounced light. The lab clears that stor
 | `levels.py` | Blender: reduced levels of an undelivered scene, for the lab only |
 | `boards.py`, `pairs.py`, `capture.py` | Boards, detail-level table and animations, sheets beside the first pass, and the command itself |
 
+[import_residents.py](../../../ue_import/import_residents.py) runs `people.py`, `materials.py` and parts of `verify.py` inside the game project. It only sets other names, folders and maps, and takes the rain from the city's weather. So a change to a surface here also changes the game at its next import with `--masters`.
+
 Every import starts from an empty folder and compares the material slots with the exported mesh. Unreal otherwise keeps the slots of the mesh it replaces and binds new parts to the wrong ones.
 
 Before the first picture `verify.py` compares every joint with the rig in Blender, in the bind pose, standing and halfway through each clip, and stops at more than 1 mm. `shoot.py` checks six joints again for every picture of a clip, because an editor that never ticks can keep an old pose on screen.

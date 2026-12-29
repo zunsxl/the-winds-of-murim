@@ -23,6 +23,9 @@ import guest
 BASE = '/Game/SJ2/Surfaces'
 TEX = '/Game/SJ2/Textures'
 LAB_MAPS = core.WORK / 'engine' / 'maps'
+# tools/ue_import/import_residents.py sets these for the game, together with BASE, TEX and core.MAPS.
+POOL, WET = '/Game/SJ2/MPC_SJ2', 'Wet'      # the parameter collection and its scalar that say how wet the world is
+EXPOSED = None                              # the slot of custom primitive data that holds how open the sky is above a person
 PEAK = 14.               # how much stronger than water the film on the eye mirrors the sky
 NOTES = {                # goes into every record, for the reviewers
     'eyes': f'An iris refracted under a clear film. The film mirrors the open sky {PEAK:g} times as strongly as water, and '
@@ -101,13 +104,27 @@ def tile_map(name, tag):
     return ingest(path) if path.is_file() else flat(tag)
 
 
+def shelf(p):
+    """The folder for the instances of one person, or for shared ones when p is None."""
+    return f'{BASE}/People'
+
+
 def weather():
     """Wet drives rain on every surface of the lab, people and ground alike."""
-    pool = create('/Game/SJ2/MPC_SJ2', ue.MaterialParameterCollection, ue.MaterialParameterCollectionFactoryNew())
+    pool = create(POOL, ue.MaterialParameterCollection, ue.MaterialParameterCollectionFactoryNew())
     if not pool.get_editor_property('scalar_parameters'):
-        props(pool, scalar_parameters=[props(ue.CollectionScalarParameter(), parameter_name='Wet', default_value=0.)])
+        props(pool, scalar_parameters=[props(ue.CollectionScalarParameter(), parameter_name=WET, default_value=0.)])
         save(pool)
     return pool
+
+
+def wetness(g):
+    """How wet this person is. The lab rains on everybody alike, the game leaves people under a roof dry."""
+    wet = g.world(weather(), WET)
+    if EXPOSED is None:
+        return wet
+    return g.code('Rain that reaches this person', 1, 'return Wet * saturate(Open);', Wet=wet, Open=g.scalar(
+        'Exposed', 1., 'Weather', use_custom_primitive_data=True, primitive_data_index=EXPOSED))
 
 
 # How the detail UV is turned inside the main UV: the directions of main U and V, in detail space.
@@ -147,7 +164,7 @@ def body():
     pore_at = g.code('Pores, 16 mm', 2, 'return Main * CmPerUV / 1.6;', Main=uv, CmPerUV=g.scalar('CmPerUV', 200.))
     pore = {tag: g.texture(f'Pore_{tag}', ingest(LAB_MAPS / f'T_SJ2Lab_Pore_{tag}.png'), pore_at)
             for tag in ('N', 'ORM')}
-    wet, up = g.world(weather(), 'Wet'), g.up()
+    wet, up = wetness(g), g.up()
     # The painted skin mask is a soft gradient. Half skin is still skin, never half cloth.
     # The first pass never marked necks and ears, so FindSkin also takes pixels in the person's own skin hue.
     maps['MSK'] = g.code('Skin, eye and hair', 3, '''
@@ -236,7 +253,7 @@ def tile():
     worn = g.code('Wear, and ridges rubbed pale', 1, 'return saturate(Worn + F.b * Rub * On);', Worn=dye.wear, F=fold,
                   Rub=g.scalar('FoldRub', 0.), On=on)
     turn = g.code('Turn of the weave', 4, TURN, Main=g.uv(0), Thread=uv)
-    wet, up = g.world(weather(), 'Wet'), g.up()
+    wet, up = wetness(g), g.up()
     soaks = g.scalar('Wet', 1.)
     metal = g.code('Metal', 1, 'return saturate(Orm.b);', Orm=orm)
     colour = g.code('Dyed tile, wear and rain', 3, RAIN + '''
@@ -311,7 +328,7 @@ def lock():
     g = Graph(f'{BASE}/M_SJ2_Lock', two_sided=True, blend_mode=ue.BlendMode.BLEND_MASKED, opacity_mask_clip_value=.5)
     uv = g.uv(0)
     da, hrt, flow = (g.texture(tag, flat(tag), uv) for tag in ('DA', 'HRT', 'FLOW'))
-    dye, wet, raw = Dye(g), g.world(weather(), 'Wet'), g.node('VertexColor')
+    dye, wet, raw = Dye(g), wetness(g), g.node('VertexColor')
     # The dye's alpha is the share of grey strands. A strand is grey when its ID falls below it.
     # The first few are only part grey, or they would flash white on black. Same recipe as hair.py uses in Blender.
     colour = g.code('Dye, grey strands, root and depth', 3, '''
@@ -356,7 +373,7 @@ def strand():
     g = Graph(f'{BASE}/M_SJ2_Strand', two_sided=True, blend_mode=ue.BlendMode.BLEND_MASKED, opacity_mask_clip_value=.5)
     uv = g.uv(0)
     da = g.texture('DA', flat('DA'), uv)
-    dye, wet, end = Dye(g), g.world(weather(), 'Wet'), g.scalar('RootAtOne', 1.)
+    dye, wet, end = Dye(g), wetness(g), g.scalar('RootAtOne', 1.)
     one = g.code('Strand', 1, 'return frac(floor(Uv.x * 96) * .618034);', Uv=uv)
     colour = g.code('Dye, root and tip', 3, '''
         float3 c = Dye * Da * lerp(Root, Tip, saturate(lerp(Uv.y, 1 - Uv.y, RootAtOne))) * lerp(1 - Vary, 1 + Vary, frac(Id * 7.31));
@@ -386,7 +403,7 @@ def card():
     da, n = g.texture('DA', flat('DA'), uv), g.texture('N', flat('N'), uv)
     dye = Dye(g)
     colour = g.code('Dyed fibre', 3, 'return Da * Dye * lerp(1, .6, Wet);', Da=da, Dye=dye.rgb,
-                    Wet=g.world(weather(), 'Wet'))
+                    Wet=wetness(g))
     slab = g.closure('SlabBSDF', {
         'Diffuse Albedo': colour, 'Roughness': g.scalar('Roughness', .8),
         'Normal': n,
@@ -573,7 +590,7 @@ def dress(slot, p):
     shared = family in ('Tile', 'Card', 'Lock', 'Strand', 'Wet') and not own
     owner = '' if shared else p.key + '_'
     label = slot.removeprefix('M_').replace('SJ2_', 'R2_', 1).replace('SJ_', 'R1_', 1)
-    mi = create(f'{BASE}/People/MI_{owner}{label}', ue.MaterialInstanceConstant, ue.MaterialInstanceConstantFactoryNew())
+    mi = create(f'{shelf(None if shared else p)}/MI_{owner}{label}', ue.MaterialInstanceConstant, ue.MaterialInstanceConstantFactoryNew())
     EDIT.set_material_instance_parent(mi, master(family))
     EDIT.clear_all_material_instance_parameters(mi)
     for tag, path in maps.items():
