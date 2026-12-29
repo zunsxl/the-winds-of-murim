@@ -344,9 +344,11 @@ def _one(job):
 
 
 def check(places, workers=8, cast=None):
-    """[(row, faults)] for a list of places. Each row also holds what is `pending` with the owner."""
-    people = bodies()
-    jobs = [(p, people[p["key"]], [o for o in cast or places if o["id"] != p["id"]
+    """[(row, faults)] for a list of places. Each row also holds what is `pending` with the owner. `cast` is everybody in
+    the city: a place gets the same verdict alone as together with all others."""
+    people, asked = bodies(), {p["id"] for p in places}
+    everybody = [*places, *(o for o in cast or () if o["id"] not in asked)]
+    jobs = [(p, people[p["key"]], [o for o in everybody if o["id"] != p["id"]
                                    and math.dist(o["feetCm"][:2], p["feetCm"][:2]) < 2 * FIELD]) for p in places]
     if workers == 1 or len(jobs) < 3:
         rows = [survey(*job) for job in jobs]
@@ -355,7 +357,7 @@ def check(places, workers=8, cast=None):
             rows = list(pool.map(_one, jobs))
     for row, place in zip(rows, places):
         row["pending"] = pending(row, place)
-    shared = together(places, people)
+    shared = together(everybody, people)
     return [(row, faults(row, place) + shared[place["id"]]) for row, place in zip(rows, places)]
 
 

@@ -47,8 +47,6 @@ CAMERAS = ROOT / "Saved/Residents/cameras.json"
 LENSES = {"play": 75., "face": 24.}
 CAMERA_RULES = 6  # count up when `camera` changes, so that kept cameras are searched again
 SEEN_CM = 12000.  # beyond this a person is under 25 pixels tall and carries no judgement
-# How a picture is taken, as far as it can change one. Part of the seal.
-HOW = ["TSR", 100.0, .35, city_capture.PRESETS, city_capture.SETTLE_FRAMES, city_capture.FIRST_SETTLE_FRAMES, 45, 16, 30]
 DARK_FACE = 40  # brightness out of 255 below which a face cannot be judged
 HEAD_CM = 23.  # chin to crown
 EYES = {  # blink, look to the person's own right, look up
@@ -81,6 +79,7 @@ LOW_EYES = ("eyes-closed", "eyes-left")  # Low starts one detail level lower, so
 STAGES = (("epic", ("portrait", "eyes")), ("epic", ("figure", "shoulder", "closed", "back")),
           ("epic", ("lod", "levels")), ("low", LOW_VIEWS))
 PEOPLE_PER_LAUNCH, PEOPLE_PER_SCRIPT = 24, 6
+UPSCALE = {"upscaler": "TSR", "renderScale": 100.0, "sharpness": 0.35}
 NEXT_FRAMES, FACE_FRAMES, LEVEL_FRAMES = 45, 16, 30  # settling after a new angle, eye pose or level
 
 
@@ -248,6 +247,17 @@ def seal(value):
     return hashlib.sha256(json.dumps(value, sort_keys=True).encode()).hexdigest()
 
 
+def how(shot):
+    """Hour, date, sky, size and waits as they are sent to the game. A name such as "noon" may come to mean another hour."""
+    return [city_capture.CONDITIONS[shot["condition"]], city_capture.TICKS_PER_HOUR, city_capture.PRESETS[shot["preset"]],
+            city_capture.settle_light({}, city_capture.FIRST_SETTLE_FRAMES), city_capture.SETTLE_FRAMES,
+            NEXT_FRAMES, FACE_FRAMES, LEVEL_FRAMES, *UPSCALE.values()]
+
+
+def on_disk():
+    return json.loads(DATA.read_text(encoding="utf-8"))["residents"]
+
+
 def in_picture(pose, lens, rows):
     """The people whom a camera can have in its picture, walls not counted, so rather one too many."""
     x, y = pose[:2]
@@ -267,7 +277,7 @@ def frame_seal(shot, build, seals, cast):
     seen = [[{k: r[k] for k in ("id", "feetCm", "yawDeg", "eyes", "contactShadow")}, seals[r["id"]]]
             for r in in_picture(shot["pose"], shot["lens"], cast)]
     return seal([{k: v for k, v in build.items() if k != "commit"}, seen, shot["id"], shot["pose"], LENSES[shot["lens"]],
-                 shot["preset"], shot["condition"], face(shot), LEVELS.get(shot["view"], -1), HOW])
+                 shot["preset"], shot["condition"], face(shot), LEVELS.get(shot["view"], -1), how(shot)])
 
 
 def face(shot):
@@ -315,22 +325,17 @@ def is_ready(shot, wanted):
 
 
 def verified(cast):
-    """{picture: "current" or "older"} for every expected picture whose bytes and seal hold. An older one differs from
-    today's build only in the compiled game, everything that is drawn is the same. All other files are left out."""
+    """The expected pictures whose bytes and seal hold for the present build. A picture from another game build is left
+    out, because lids, eyes, heads and exposure are set in C++."""
     build, seals = build_inputs(), people_seals(cast)
     shots, _ = shot_list(cast, cameras(cast), city_capture.PRESETS, ("noon", "night"), GROUPS, rain=True)
 
     def look(shot):
-        picture = folder(shot) / f"{shot['view']}__{shot['condition']}.png"
-        if not picture.is_file() or not picture.with_suffix(".json").is_file():
-            return picture, None
-        if is_ready(shot, frame_seal(shot, build, seals, cast)):
-            return picture, "current"
-        then = json.loads(picture.with_suffix(".json").read_text(encoding="utf-8"))["build"].get("gameModuleSha256")
-        return picture, "older" if is_ready(shot, frame_seal(shot, {**build, "gameModuleSha256": then}, seals, cast)) else None
+        ready = is_ready(shot, frame_seal(shot, build, seals, cast))
+        return folder(shot) / f"{shot['view']}__{shot['condition']}.png" if ready else None
 
     with ThreadPoolExecutor(8) as pool:
-        return {picture: state for picture, state in pool.map(look, shots) if state}
+        return {picture for picture in pool.map(look, shots) if picture}
 
 
 # ---- scripts for the playtest hook ---------------------------------------------------------------------------------
@@ -379,8 +384,7 @@ def steps_for(shots, spent):
 def script(name, shots, preset):
     label, width, height = city_capture.PRESETS[preset]
     begin, *rest = city_capture.open_session()
-    steps = [begin, {"op": "ui_set_graphics_preset", "target": label, "upscaler": "TSR", "renderScale": 100.0,
-                     "sharpness": 0.35}, *rest, {"op": "resident_lod", "speed": -1}, *steps_for(shots, [0]),
+    steps = [begin, {"op": "ui_set_graphics_preset", "target": label, **UPSCALE}, *rest, {"op": "resident_lod", "speed": -1}, *steps_for(shots, [0]),
              {"op": "resident_face", "flag": False}, {"op": "resident_lod", "speed": -1}, {"op": "quit_app"}]
     return {"schemaVersion": 1, "id": name, "kind": "Capture" if preset == "epic" else "Measure",
             "resolution": [width, height], "evidence": [raw_name(s) for s in shots], "steps": steps}
@@ -524,6 +528,9 @@ def run(preset, lens, shots, build, seals, cast, commands=(), again=True):
          "-Windowed", f"-ResX={width}", f"-ResY={height}", "-ForceRes", "-nosound", "-nosplash", "-unattended",
          "-usefixedtimestep", "-fps=30", "-Deterministic", "-devlog", "-stdout", "-FullStdOutLogOutput",
          f"-PlaytestRunId={run_id}", *extra], f"residents-{preset}-{lens}.log", {}, success="Playtest script finished: PASS")
+    if cast != on_disk():
+        print("Residents.json changed since it was read, so nothing is kept. Run the same command again.")
+        return 0
     if not same_build(build, build_inputs()) or seals != people_seals(cast):
         print("The build changed during the run, so nothing is kept. Run the same command again.")
         return 0
@@ -605,7 +612,10 @@ CROPS = {"portrait": (.62, 1.), "figure": (.4, .62), "back": (.5, .85), "shoulde
 
 def sheets(rows):
     """A sheet per person, a sheet per district and condition, and manifest.json with every SHA-256. Only pictures whose
-    seal and bytes hold are used, the rest shows as missing."""
+    seal and bytes hold are used, the rest shows as missing. False if `rows` is no longer what Residents.json says."""
+    if rows != on_disk():
+        print("Residents.json changed since it was read, so no sheet is written. Run the same command again.")
+        return False
     good, made = verified(rows), 0
     where = {r["id"]: f"{r['id']:02d}_{r['key']}" for r in rows}
     for preset in city_capture.PRESETS:
@@ -637,14 +647,13 @@ def sheets(rows):
         data = json.loads(picture.with_suffix(".json").read_text(encoding="utf-8"))
         entries.append({k: data.get(k) for k in ("id", "key", "view", "condition", "preset", "lensDeg", "headPx", "faceGrey",
                                                  "forcedLevel", "sha256", "frameSeal")}
-                       | {"file": picture.relative_to(OUT).as_posix(), "commit": data["build"]["commit"],
-                          "gameModules": good[picture]})
+                       | {"file": picture.relative_to(OUT).as_posix(), "commit": data["build"]["commit"]})
     OUT.mkdir(parents=True, exist_ok=True)
     (OUT / "manifest.json").write_text(json.dumps({"schemaVersion": 2, "pictures": entries}, indent=1) + "\n",
                                        encoding="utf-8", newline="\n")
     left = len(list(OUT.glob("*/*/*.png"))) - len(entries)
-    print(f"{made} sheets and {len(entries)} verified pictures in {OUT.relative_to(ROOT)}, "
-          f"{sum(v == 'older' for v in good.values())} of them from an older game build, {left} left out as stale")
+    print(f"{made} sheets and {len(entries)} verified pictures in {OUT.relative_to(ROOT)}, {left} left out as stale")
+    return True
 
 
 def names(text, known, parser, what):
@@ -671,10 +680,9 @@ def main():
     if args.trial:
         OUT = OUT.with_name("captures-trial")
     commands = ["r.MorphTarget.Enable 0"] if args.trial else []
-    cast = rows = json.loads(DATA.read_text(encoding="utf-8"))["residents"]
+    cast = rows = on_disk()
     if args.sheets:
-        sheets(rows)
-        return 0
+        return 0 if sheets(rows) else 1
     wanted = names(args.ids, [str(r["id"]) for r in rows], parser, "ids") if args.ids else []
     rows = [r for r in rows if not wanted or str(r["id"]) in wanted]
     found = cameras(rows)
@@ -707,7 +715,7 @@ def main():
         if not passed:
             print("Stopped, because a whole launch gave nothing. Finished pictures are kept.")
             break
-    sheets(cast)
+    failed += not sheets(cast)
     if lacking:
         print(f"INCOMPLETE, these views have no camera: {lacking}")
     return 1 if failed or absent or lacking else 0

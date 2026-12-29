@@ -102,6 +102,18 @@ class BadPlaces(unittest.TestCase):
         self.assertIn("Pilot is", out[4][0])
         self.assertIn("Runner is", out[2][0])
 
+    def test_a_neighbour_counts_when_only_one_is_asked_for(self):
+        """`--ids 2` once missed the Runner 42 cm beside the Pilot."""
+        x, y, z = PLACES["Runner"]["feetCm"]
+        pilot = moved("Pilot", feetCm=[x + 90, y, z])
+        cast = [pilot if p["key"] == "Pilot" else p for p in PLACES.values()]
+        with mock.patch.object(survey, "survey", side_effect=lambda p, *_: {"id": p["id"]}), \
+                mock.patch.object(survey, "faults", return_value=[]), mock.patch.object(survey, "pending", return_value=[]):
+            alone = survey.check([pilot], workers=1, cast=cast)[0][1]
+            among = next(f for row, f in survey.check(cast, workers=1) if row["id"] == 2)
+        self.assertIn("Runner is 42 cm away, needs 60", alone)
+        self.assertEqual(alone, among)
+
     def test_five_in_one_view(self):
         x, y, z = 6688., -1320., 1000.3  # the open floor of the practice yard
         crowd = [moved("Instructor", feetCm=[x, y, z], yawDeg=180)] + [moved(k, feetCm=[x + 200, y + side, z])
@@ -273,6 +285,21 @@ class Captures(unittest.TestCase):
         self.assertNotEqual(base, capture.frame_seal(shot, self.BUILD, seals, ahead))
         self.assertNotEqual(base, capture.frame_seal(shot, self.BUILD, {**seals, shot["id"]: "new"}, cast))
 
+    def test_the_seal_holds_the_hour_and_the_waits_and_not_their_names(self):
+        shot, seals, noon = self.shots[0], {r["id"]: "mesh" for r in self.rows}, capture.city_capture.CONDITIONS["noon"]
+        seal = lambda: capture.frame_seal(shot, self.BUILD, seals, self.rows)
+        base = seal()
+        self.assertEqual(shot["condition"], "noon")
+        for other in ((16.0, *noon[1:]), (noon[0], 2, *noon[2:]), (*noon[:2], 5, noon[3]), (*noon[:3], 2)):
+            with mock.patch.dict(capture.city_capture.CONDITIONS, noon=other):
+                self.assertNotEqual(base, seal(), other)
+        for owner, name in ((capture.city_capture, "SETTLE_FRAMES"), (capture, "NEXT_FRAMES"), (capture, "FACE_FRAMES")):
+            with mock.patch.object(owner, name, 1):
+                self.assertNotEqual(base, seal(), name)
+        with mock.patch.dict(capture.UPSCALE, sharpness=0.):
+            self.assertNotEqual(base, seal())
+        self.assertEqual(base, seal())
+
     def test_shared_inputs_hold_the_files_the_reviewers_named(self):
         city_paths = {p.relative_to(capture.ROOT).as_posix() for p in capture.city_files()}
         self.assertLessEqual({"Config/DefaultEngine.ini", "Content/Data/Crossings/Atmosphere.json",
@@ -298,13 +325,31 @@ class Captures(unittest.TestCase):
                 {"frameSeal": wanted, "sha256": capture.city_capture.digest(picture), "build": self.BUILD}), encoding="utf-8")
             self.assertTrue(capture.is_ready(shot, wanted))
             self.assertFalse(capture.is_ready(shot, "other"))
-            for change, state in (({}, "current"), ({"commit": "b"}, "current"), ({"gameModuleSha256": "new"}, "older"),
-                                  ({"sharedSha256": "new"}, None), ({"citySha256": "new"}, None)):
+            for change, kept in (({}, True), ({"commit": "b"}, True), ({"gameModuleSha256": "new"}, False),
+                                 ({"sharedSha256": "new"}, False), ({"citySha256": "new"}, False)):
                 with mock.patch.object(capture, "build_inputs", return_value={**self.BUILD, **change}):
-                    self.assertEqual(capture.verified(self.rows).get(picture), state, change)
+                    self.assertEqual(picture in capture.verified(self.rows), kept, change)
             picture.write_bytes(b"changed")
             with mock.patch.object(capture, "build_inputs", return_value=self.BUILD):
-                self.assertEqual(capture.verified(self.rows), {})
+                self.assertEqual(capture.verified(self.rows), set())
+
+    def test_the_manifest_leaves_out_a_picture_of_another_game_build(self):
+        shot, seals = dict(self.shots[0]), {r["id"]: "mesh" for r in self.rows}
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(capture, "ROOT", Path(tmp)), mock.patch.object(capture, "people_seals", return_value=seals), \
+                mock.patch.object(capture, "cameras", return_value=self.found), mock.patch.object(capture, "board"), \
+                mock.patch("builtins.print"), mock.patch.object(capture, "OUT", Path(tmp, "out")):
+            capture.folder(shot).mkdir(parents=True)
+            picture = capture.folder(shot) / f"{shot['view']}__{shot['condition']}.png"
+            picture.write_bytes(b"picture")
+            picture.with_suffix(".json").write_text(json.dumps({
+                "frameSeal": capture.frame_seal(shot, self.BUILD, seals, self.rows), "build": self.BUILD,
+                "sha256": capture.city_capture.digest(picture)}), encoding="utf-8")
+            for modules, count in (("g", 1), ("new", 0)):
+                with mock.patch.object(capture, "build_inputs", return_value={**self.BUILD, "gameModuleSha256": modules}), \
+                        mock.patch.object(capture, "tile"):
+                    capture.sheets(self.rows)
+                listed = json.loads(Path(tmp, "out/manifest.json").read_text(encoding="utf-8"))["pictures"]
+                self.assertEqual(len(listed), count)
 
     GOOD = "Load map complete /Game/Maps/L_ShuangjinCrossings\nLogMurimGame: 24 residents stand in the city\n" \
            "LogMurimGame: Playtest script finished: PASS\n"
@@ -355,6 +400,14 @@ class Captures(unittest.TestCase):
                                 ("wrong map", self.GOOD.replace("Crossings", ""), 0)):
             self.assertEqual(self.launched(log, code), 0, name)
         self.assertEqual(self.launched(self.GOOD, later={**self.BUILD, "sharedSha256": "new"}), 0)
+
+    def test_nothing_is_kept_or_written_when_somebody_moved_meanwhile(self):
+        other = [dict(r, yawDeg=r["yawDeg"] + 5) if r["id"] == 22 else r for r in self.rows]
+        with mock.patch.object(capture, "on_disk", return_value=other):
+            self.assertEqual(self.launched(self.GOOD), 0)
+            with mock.patch.object(capture, "verified") as verified, mock.patch("builtins.print"):
+                self.assertFalse(capture.sheets(self.rows))
+                verified.assert_not_called()
 
     def test_the_wrong_day_is_refused(self):
         self.assertEqual(self.launched(self.GOOD, game={"clock": {"year": 1, "season": 0, "day": 4, "tickInDay": 21604}}), 0)
