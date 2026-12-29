@@ -167,7 +167,7 @@ class ScopeClassifierTests(unittest.TestCase):
             ),
             (
                 "Content/Data/HeroAnimation.json",
-                ("MurimCore.Hero", "Murim.Runtime.HeroAnim"),
+                ("MurimCore.Hero", "Murim.Runtime.HeroAnim", "Murim.Runtime.HeroLegs"),
                 False, True, False, False,
             ),
             (
@@ -192,7 +192,7 @@ class ScopeClassifierTests(unittest.TestCase):
             ),
             (
                 "Content/Characters/HuaYan/SK_HuaYan.uasset",
-                ("Murim.Runtime.Hero", "Murim.Runtime.HeroAnim", "Murim.Runtime.HeroCamera"),
+                ("Murim.Runtime.Hero", "Murim.Runtime.HeroAnim", "Murim.Runtime.HeroCamera", "MurimGame.Runtime.Hero"),
                 False, True, False, True,
             ),
             (

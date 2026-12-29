@@ -20,6 +20,7 @@ constexpr double GHalfLifePerRad = 0.030; // A pose far from the new one takes l
 constexpr double GHangingToeCm = 9.5;     // From the ball joint to the outside of the sandal as it turns over
 constexpr double GHangsCmPerSec = 280.0;  // Rising for it at once would jerk the knee
 constexpr double GAnkleUnderHipCm = 16.0;
+constexpr double GSandalCmPerSec = 140.0; // Aside for the other sandal. At once it jolts the leg, slower the shoes cross
 constexpr double GMostToeBendDeg = 62.0;
 constexpr double GToesBackDegPerSec = 800.0; // Off the ground they straighten out in a tenth of a second
 constexpr double GToesDegPerSec2 = 40000.0;
@@ -588,6 +589,7 @@ void FMurimHeroPoser::Init(const FMurimHeroRig& InRig)
 	KneeSpeed[0] = KneeSpeed[1] = 0.0;
 	AnkleRoomCm[0] = AnkleRoomCm[1] = 0.0;
 	AnkleRoomSpeed[0] = AnkleRoomSpeed[1] = 0.0;
+	SandalCm[0] = SandalCm[1] = FVector::ZeroVector;
 	FlatDeg[0] = FlatDeg[1] = 0.0;
 	ChestLead = HeadLead = FMurimHeroLead{};
 	LeftDeg = LastFacingDeg = 0.0;
@@ -1328,10 +1330,11 @@ void FMurimHeroPoser::SeparateSwing(const FMurimHeroPoseInput& Input, const FVec
 	}
 }
 
-/** A wall can interrupt the turn and leave a foot still passing the support as she stops. */
-void FMurimHeroPoser::ClearSandals(const FMurimHeroPoseInput& Input, const FVector (&Normals)[2],
-                                   FMurimHeroPrint (&Print)[2]) const
+/** Where each free sandal wants to be. A wall can interrupt the turn and leave a foot still passing as she stops. */
+void FMurimHeroPoser::SandalRoom(const FMurimHeroPoseInput& Input, const FVector (&Normals)[2],
+                                 const FMurimHeroPrint (&Print)[2], FVector (&OutBy)[2]) const
 {
+	OutBy[0] = OutBy[1] = FVector::ZeroVector;
 	const bool Free[] = {CanPass(Input, 0), CanPass(Input, 1)};
 	if (!Free[0] && !Free[1])
 	{
@@ -1355,12 +1358,32 @@ void FMurimHeroPoser::ClearSandals(const FMurimHeroPoseInput& Input, const FVect
 	for (int32 Side = 0; Side < 2; ++Side)
 	{
 		const FMurimHeroFootGoal& Goal = Input.Goals[Side];
+		// A foot that a wall holds back has no room to give.
 		if (Free[Side] && Goal.HeldBackCm.IsNearlyZero())
 		{
 			const FVector By = Side ? Step : -Step;
 			const double Share = bShared && !Input.bSnap ? FreeKnee(Rig.Legs[Side], LastReachSq[Side]) : 1.0;
-			Print[Side].BallCm += Shoes[Side].WithinBody(By, bShared, Goal.LiftCm) * (Share * Pass);
+			OutBy[Side] = Shoes[Side].WithinBody(By, bShared, Goal.LiftCm) * (Share * Pass);
 		}
+	}
+}
+
+/** The room can be gone from one frame to the next, at a wall or as the turn ends. The foot takes a few to follow. */
+void FMurimHeroPoser::ClearSandals(const FMurimHeroPoseInput& Input, const FVector (&Normals)[2],
+                                   FMurimHeroPrint (&InOutWanted)[2])
+{
+	FVector By[2];
+	SandalRoom(Input, Normals, InOutWanted, By);
+	for (int32 Side = 0; Side < 2; ++Side)
+	{
+		if (!CanPass(Input, Side))
+		{
+			SandalCm[Side] = FVector::ZeroVector; // A planted sole stays where it is
+			continue;
+		}
+		const FVector Change = By[Side] - SandalCm[Side];
+		SandalCm[Side] += Input.bSnap ? Change : Change.GetClampedToMaxSize(GSandalCmPerSec * Input.Dt);
+		InOutWanted[Side].BallCm += SandalCm[Side];
 	}
 }
 

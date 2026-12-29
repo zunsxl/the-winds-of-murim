@@ -58,7 +58,7 @@ public:
 	void SyncSocketsFromMeshOrOverrides();
 
 	/** Updates moving hull heave/pitch/roll from deterministic MurimCore motion model (zero scene queries). */
-	void ApplyMotionPose(const FMurimMotionModel& MotionModel, double PhaseSec);
+	void ApplyMotionPose(const FMurimMotionModel& MotionModel, double PhaseSec, double DistanceToCameraCm = 0.0);
 
 	/** Evaluates current world-space sagged mooring line point for s in [0, 1]. */
 	FVector EvaluateMooringLinePoint(bool bLineB, double S01, const FMurimMotionModel& MotionModel) const;
@@ -122,8 +122,9 @@ private:
 	void RebuildMooringSegmentTransforms(bool bLineB, const FVector& Start, const FVector& End,
 	                                     const FMurimMotionModel* MotionModel);
 	void UpdateMooringLineVisual(UInstancedStaticMeshComponent* LineMesh, bool bLineB,
-	                             const FMurimMotionModel* MotionModel, bool bForceUpdate = false);
-	void UpdateWaterDisturbanceVisual(double PhaseSec);
+	                             const FMurimMotionModel* MotionModel, bool bForceUpdate = false,
+	                             double DistanceToCameraCm = 0.0);
+	void UpdateWaterDisturbanceVisual(double PhaseSec, bool bForceUpdate = false);
 
 	UPROPERTY(VisibleAnywhere, Category = "Murim|Berth")
 	TObjectPtr<USceneComponent> BerthRoot = nullptr;
@@ -179,10 +180,18 @@ private:
 	double LastHeaveCm = 0.0;
 	double LastPitchDeg = 0.0;
 	double LastRollDeg = 0.0;
+	double AppliedHullHeaveCm = 0.0;
+	double AppliedHullPitchDeg = 0.0;
+	double AppliedHullRollDeg = 0.0;
+	bool bHasAppliedHullPose = false;
 	double LastPhaseSec = 0.0;
 	bool bHasLastPhase = false;
 	float LastVerticalSpeedCmPerSec = 0.0f;
 	float LastWaterDisturbanceIntensity = 0.25f;
+	double LastCollarHeaveCm = 0.0;
+	double LastCollarPhaseSec = -1.0;
+	float LastCollarIntensity = -1.0f;
+	bool bHasWaterDisturbanceCache = false;
 	FMooringLineVisualCache MooringLineCache[2];
 	TArray<FTransform> ScratchSegmentTransforms;
 };

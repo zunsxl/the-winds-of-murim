@@ -29,6 +29,11 @@ float body = 0.0;
     edge += lerp(0.55, 0.15, cover) * abs(H - 0.35);  // Thin toward the top and the base.
     body = smoothstep(edge, edge + lerp(0.34, 0.45, cover), n);
 }
+float night = 1.0 - smoothstep(-0.38, -0.13, Sun.z);
+// Empty-air early-out: when both daytime cloud density and night sheet weight are zero, extinction is 0
+// so fold/bank/detail/deck fetches and lighting math are skipped completely.
+float baseDensity = body * up + night;
+[branch] if (baseDensity <= 1e-5) return 0.0;
 // Project the 7 km cloud base onto a disc centred on the port. In a flat XY projection the last
 // few degrees above a roof would squeeze many kilometres of cloud into horizontal streaks.
 float3 fromPort = normalize(float3(km, 7.0 + 0.7 * H));
@@ -38,7 +43,6 @@ float2 fold = Noise.SampleLevel(NoiseSampler, uv * 0.8 + 0.31, 2).rb - 0.5;
 float4 bank = Noise.SampleLevel(NoiseSampler, uv * 1.25 + 0.12 * fold + 0.17, 1);
 float detail = Noise.SampleLevel(NoiseSampler, uv * 2.7 + 0.19 * fold, 1).b;
 float thin = smoothstep(0.29, 0.72, 0.64 * bank.r + 0.21 * bank.a + 0.15 * detail);
-float night = 1.0 - smoothstep(-0.38, -0.13, Sun.z);
 float nightBody = lerp(1.0 - 0.96 * smoothstep(0.08, 0.78, thin), 1.0, cover);
 float storm = 0.0;
 float depthScale = 1.0;

@@ -18,6 +18,7 @@ DRY = (.1, .05, 0, 1)
 PLATE = 4.12
 CLEAR = 3.4
 HIGH = 2.12     # sill of the clerestory under the east eave
+X = -6.72       # line of the veranda posts
 
 
 def build() -> Landmark:
@@ -32,7 +33,22 @@ def build() -> Landmark:
     kit.vent_gables(m, roof)
 
     L.roofs.append((roof, -8.3, 7.9, -13, 13))
-    # -- plinth, front steps
+    _plinth(L, m, foot)
+    _floors(n)
+    top = kit.seat(roof, X, 0, "W")
+    _veranda(m, roof, top)
+    _west_wall(n, roof)
+    _outer_walls(m, n, roof)
+    _end_strips(n)
+    _roof_frame(n, roof)
+    _fixtures(L, f)
+    _dress(m, n, f, top, foot)
+    _records(L)
+    return L
+
+
+def _plinth(L, m, foot):
+    """Kerbs, drip stones and the front flight."""
     kit.stone_run(m, (-7, 12), (-7, -12), foot["W"] - .3, -.14, .45, .3, skip=[(8.05, 15.95, 9)], color=(.15, .05, .2, 0))
     kit.stone_run(m, (-7, -12), (7, -12), foot["S"], -.02, .4, .32, color=(.2, 0, .3, 0))
     kit.stone_run(m, (7, 12), (-7, 12), foot["N"], -.02, .4, .32, color=(.2, 0, .3, 0))
@@ -51,7 +67,9 @@ def build() -> Landmark:
                     block=partial(hall_craft.ashlar, m))
     L.steps = {"side": "W", "rect": [-9, -4.5, -7, 4.5]}
 
-    # -- floors
+
+def _floors(n):
+    """Boards of the veranda, the training room and both strips."""
     kit.planks(n, -6.54, -5.12, -11.76, 11.76, 0, "y", "Timber_Worn", .28, color=(.05, .18, 0, 1), length=4.0)
     kit.planks(n, -4.9, 6.76, -7.9, 7.9, 0, "y", "Timber_Worn", .3, color=(0, .4, 0, 1), length=4.0)
     kit.planks(n, -4.9, 6.76, 8.1, 11.76, 0, "x", "Timber_Worn", .24, color=(.06, .1, 0, 1))
@@ -59,9 +77,9 @@ def build() -> Landmark:
     n.box((.9, 0, -.12), (11.8, 23.6, .14), "Timber_Dark", 0, 0, (.5, 0, 0, 1))
     n.box((-5.015, 0, .0), (.27, 23.6, .10), "Timber_Dark", 0, .012, (.1, .5, 0, 1))     # sill ends at -4.88, clear of the sliding leaves
 
-    # -- veranda frame: seven stations, the middle one hangs
-    X = -6.72
-    top = kit.seat(roof, X, 0, "W")
+
+def _veranda(m, roof, top):
+    """Seven stations of posts and brackets. The middle one hangs."""
     for i, yy in enumerate((-11.8, -8, -4, 4, 8, 11.8)):
         hall_craft.veranda_post(m, X, yy, top, .2)
         jn.bracket(m, X, yy, top, -90, level=2)
@@ -84,7 +102,9 @@ def build() -> Landmark:
     jn.bracket(m, X, 0, top, -90, level=2)
     jn.beam(m, (X, 0, 3.02), (-5.0, 0, 3.02), .17, .26, tenon=0)
 
-    # -- inner posts and the open west wall at x = -5
+
+def _west_wall(n, roof):
+    """Inner posts and the open wall between veranda and training room."""
     for yy in (-11.8, -8, -4, 4, 8, 11.8):
         hall_craft.veranda_post(n, -5, yy, float(roof.under(-5, yy)) - .1, .19)
     n.beam((-5, -11.8, 2.86), (-5, 11.8, 2.86), .24, .34, "Timber_Dark", .015, DRY)
@@ -121,7 +141,9 @@ def build() -> Landmark:
             n.beam((px, a, .12), (px, b, .12), .05, .16, "Timber_Dark", .008, (.2, .15, 0, 1))
     n.box((-5, 0, 2.62), (.22, 2.4, .16), "Timber_Dark", 0, .01, DRY)
 
-    # -- outer walls
+
+def _outer_walls(m, n, roof):
+    """Plastered walls on the east, south and north with their half-buried frame."""
     tE = lambda u: float(roof.under(6.88, min(11.9, max(-11.9, u - 12)))) - .02
     winE = [(u - 1.55, u + 1.55, HIGH, HIGH + 1.42) for u in (6, 10, 14, 18)] + [(1.2, 3.0, HIGH, HIGH + 1.0), (21.0, 22.8, HIGH, HIGH + 1.0)]
     kit.wall(m, (6.88, -12), (6.88, 12), 0, 3.95, .24, "Plaster_Lime", "Plaster_Lime", winE, top=tE, cell=.45, reveal="Timber_Dark")
@@ -154,7 +176,9 @@ def build() -> Landmark:
         # veranda returns: low rail, open above
         jn.balustrade(m, (-6.5, sg * 11.8, 0), (-5.2, sg * 11.8, 0), h=.8, pattern="bars")
 
-    # -- end strips
+
+def _end_strips(n):
+    """Staff and robe rooms at the two ends."""
     for sg in (-1, 1):
         y0 = sg * 8
         a, b = ((-5, y0), (6.76, y0)) if sg > 0 else ((6.76, y0), (-5, y0))
@@ -180,14 +204,18 @@ def build() -> Landmark:
         kit.planks(n, -4.9, 6.76, lo, hi, 3.62, "x", "Timber_Dark", .3, .02, under=True, hull=False, color=(.2, 0, 0, 1))
         kit.planks(n, -4.9, 6.76, lo, hi, 3.7, "x", "Timber_Pale", .3, .03, hull=False, color=(.1, 0, 0, 1))
 
-    # -- roof frame over the training room: 3.4 m clear below the ties
+
+def _roof_frame(n, roof):
+    """Trusses and purlins over the training room."""
     for yy in (-8 + .16, -4, 0, 4, 8 - .16):
         kit.truss(n, roof, yy, -5, 6.8, CLEAR + .23, "y", .3, .44, .06, centre=0, half=6.9)
     for xx in (-4.4, 0, 4.4):
         z = float(roof.under(xx, 0))
         n.beam((xx, -7.9, z - .62 if xx == 0 else z - .5), (xx, 7.9, z - .62 if xx == 0 else z - .5), .1, .2, "Timber_Dark", .01, DRY)
 
-    # -- fixtures: the teacher's dais and a proportion board, striking post, pegs worn by staffs
+
+def _fixtures(L, f):
+    """Dais, striking post, peg rails and lanterns."""
     f.box((6.0, 0, .09), (1.4, 4.4, .18), "Timber_Dark", 0, .02, (.1, .3, 0, 1))
     kit.planks(f, 5.32, 6.68, -2.16, 2.16, .215, "y", "Timber_Worn", .27, .035, color=(.05, .25, 0, 1), hull=False)
     f.hull_box((6.0, 0, .1075), (1.4, 4.4, .215))
@@ -233,6 +261,9 @@ def build() -> Landmark:
     L.light("Room", 3.4, 6.2, 2.2, 420, 700, 2300, True, 10)
     L.light("Room", 3.4, -6.2, 2.1, 260, 800, 3100, True, 14)
 
+
+def _dress(m, n, f, top, foot):
+    """Last joinery, then weathering of the three meshes."""
     hall_craft.architrave(m, X, top)
     hall_craft.screens(n)
     dry = [(-8.5, 8.1, -13.2, 13.2, 3.9)]
@@ -242,7 +273,9 @@ def build() -> Landmark:
     kit.finish(n, [(-9, 9, -14, 14, 9)], base=-.9, seed=5, traffic=ways, age=.5, loss=.2, indoors=.12)
     kit.finish(f, [(-9, 9, -14, 14, 9)], base=-.9, seed=7)
 
-    # -- records
+
+def _records(L):
+    """Rooms, doors, hooks and review views."""
     doorW = {"kind": "door", "side": "W", "x": -4.9, "y": 0, "width": 2.4, "head": 2.52, "depth": 3}
     L.room("Veranda", 0, 0, 2.9, (-6.5, -5.1, -11.5, 11.5), "porch", [{"kind": "open", "side": "W", "x": -6.5, "y": 0, "width": 8, "head": 2.9}, {"kind": "door", "side": "E", "x": -5.1, "y": 0, "width": 2.4}], True, keep=[(-7, -5, -4, 4)])
     L.room("Training", 0, 0, CLEAR, (-4.9, 6.76, -7.9, 7.9), "hall", [doorW, {"kind": "door", "side": "N", "x": -2, "y": 7.9, "width": 1.8}, {"kind": "door", "side": "S", "x": -2, "y": -7.9, "width": 1.8}] +
@@ -267,7 +300,6 @@ def build() -> Landmark:
     L.view("exit", (5.2, 1.2, 1.75), (-7, -.4, 1.5), 70)
     L.view("staffs", (6.2, 8.9, 1.6), (-3.5, 10.4, 1.4), 74)
     L.view("oblique", (-22, 17, 12), (0, 0, 2.2), 52)
-    return L
 
 
 def motto(f):

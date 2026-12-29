@@ -10,6 +10,7 @@
 class UGameUserSettings;
 
 DECLARE_MULTICAST_DELEGATE(FOnMurimUserSettingsChanged);
+DECLARE_MULTICAST_DELEGATE(FOnMurimGraphicsSettingsChanged);
 
 /** Choices for the hero on foot (v0.3.0). Look sensitivity and inversion are shared with the inspection camera. */
 struct MURIMGAME_API FMurimHeroUserSettings
@@ -51,6 +52,8 @@ public:
 
 	void LoadFromConfig(const FString& ConfigIniOverride = FString());
 	void SaveToConfig(const FString& ConfigIniOverride = FString());
+	void FlushDeferredConfigSave();
+	static void ShutdownDeferredConfigSave();
 
 	bool ValidateAndApplyOnLaunch(
 		const TArray<FIntPoint>& AvailableResolutionsOverride = TArray<FIntPoint>(),
@@ -144,6 +147,7 @@ public:
 	bool DidLastLaunchFallback() const { return bDidFallbackToNativeBorderless; }
 
 	FOnMurimUserSettingsChanged& OnSettingsChanged() { return SettingsChangedDelegate; }
+	FOnMurimGraphicsSettingsChanged& OnGraphicsSettingsChanged() { return GraphicsSettingsChangedDelegate; }
 
 private:
 	static bool IsResolutionSupported(
@@ -153,6 +157,7 @@ private:
 
 	void SanitizeSettings();
 	void SanitizeHeroSettings();
+	void MarkDeferredConfigSave(const FString& IniPath);
 	void ApplyToEngineViewport(bool bPersistEngineSettings);
 	void ApplyGraphicsToEngine(bool bForceApply);
 	FString ResolveConfigIniPath(const FString& ConfigIniOverride) const;
@@ -209,5 +214,8 @@ private:
 	bool bHeroSprintToggle = false;
 
 	bool bDidFallbackToNativeBorderless = false;
+	bool bHasDeferredConfigSave = false;
+	FString DeferredSaveIniPath;
 	FOnMurimUserSettingsChanged SettingsChangedDelegate;
+	FOnMurimGraphicsSettingsChanged GraphicsSettingsChangedDelegate;
 };

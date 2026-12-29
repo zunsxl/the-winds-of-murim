@@ -63,6 +63,7 @@ HERO_CPP = "Source/MurimGame/Private/Hero/MurimHeroMovementComponent.cpp"
 HERO_CAMERA_CPP = "Source/MurimGame/Private/Hero/MurimHeroCameraComponent.cpp"
 SHOTS = Path("Saved/PlaytestCaptures")
 GAME_LOGS = Path("Saved/Crossings/logs")
+WALK_SETTINGS = "Saved/Playtest/verification_walk.ini"
 PRESETS = {"epic": ("Epic", 2560, 1440), "low": ("Low", 1920, 1080)}
 SCRIPT_PASS, SCRIPT_FAIL = "Playtest script finished: PASS", "Playtest script finished: FAIL"
 BATCH_FINISH_RE = re.compile(r"Playtest batch finished:\s*(PASS|FAIL)\s*\((\d+)/(\d+)\)")
@@ -118,15 +119,7 @@ def finding(check: str, severity: str, location: str, message: str, fix: str, ev
 # ---------------------------------------------------------------------------
 
 
-def kill_tree(proc: subprocess.Popen[bytes]) -> None:
-    """End this process and everything it started. Only our own tree, never another session's engine."""
-    if os.name == "nt":
-        subprocess.run(["taskkill", "/PID", str(proc.pid), "/T", "/F"], capture_output=True, check=False, timeout=60)
-    else:
-        with contextlib.suppress(ProcessLookupError):
-            os.killpg(proc.pid, 9)
-    with contextlib.suppress(subprocess.TimeoutExpired):
-        proc.wait(timeout=60)
+kill_tree = flow.kill_tree
 
 
 def _ddc_env(cwd: Path, extra_env: dict[str, str] | None = None) -> dict[str, str]:
@@ -1384,6 +1377,21 @@ def _clear_walk_outputs(checkout: Path) -> None:
         old.unlink(missing_ok=True)
 
 
+def _start_on_the_right(settings: Path) -> None:
+    """The walk expects her over the right shoulder first, but the game keeps the side of the last run in this file.
+
+    capture.py does the same for its own runs. The played commit may hold an older copy of it, so it is not used here.
+    """
+    section, key = "[/Script/MurimGame.MurimUserSettings]", "bHeroLeftShoulder"
+    lines = settings.read_text(encoding="utf-8-sig").splitlines() if settings.is_file() else []
+    lines = [line for line in lines if line.partition("=")[0].strip() != key]
+    if section not in lines:
+        lines.append(section)
+    lines.insert(lines.index(section) + 1, f"{key}=False")
+    settings.parent.mkdir(parents=True, exist_ok=True)
+    settings.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
+
+
 def play_walk(
     game: Game, *, analyzed: list[dict[str, Any]] | None = None
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]], dict[str, Any]]:
@@ -1392,17 +1400,23 @@ def play_walk(
     _, width, height = PRESETS[game.preset]
     base_args = [
         GAME_MAP, "-game", f"-PlaytestScript={script.relative_to(game.checkout).as_posix()}", "-ForceSeed=20260101",
-        "-MurimPlaytestIni=Saved/Playtest/verification_walk.ini", "-RenderOffscreen", "-MurimNoCursorWarp",
+        f"-MurimPlaytestIni={WALK_SETTINGS}", "-RenderOffscreen", "-MurimNoCursorWarp",
         "-Windowed", f"-ResX={width}", f"-ResY={height}", "-ForceRes", "-nosound", "-nosplash", "-unattended",
         "-usefixedtimestep", f"-fps={FPS}", "-Deterministic", "-devlog", "-stdout", "-FullStdOutLogOutput",
     ]
     initial_run_id = uuid.uuid4().hex
     cmd_builder = lambda rid: python("-c", LAUNCH, json.dumps([*base_args, f"-PlaytestRunId={rid}"]), "walk.log", SCRIPT_PASS)
     game.last_run_id, game.last_exit_code = None, None
+
+    def _reset_walk() -> None:
+        _clear_walk_outputs(game.checkout)
+        _start_on_the_right(game.checkout / WALK_SETTINGS)
+
+    _start_on_the_right(game.checkout / WALK_SETTINGS)
     log, findings = launch(
         game, "walk", cmd_builder(initial_run_id), "walk.log",
         cmd_for_run_id=cmd_builder,
-        before_retry=lambda: _clear_walk_outputs(game.checkout),
+        before_retry=_reset_walk,
     )
     active_run_id = game.last_run_id or initial_run_id
     findings += log_findings(log, game.checkout)

@@ -429,12 +429,10 @@ class Roof(_Base):
         lines = [self._h(o["S"]), self._h(o["N"])] + ([self._h(o["E"]), self._h(o["W"])] if form != "gable" else [])
         self.base = z + self.depth - min(lines)
         self.ridge_kind, self.ridge_h = ridge_kind, ridge_h
-        self.verge = {k: vg.get(k) or ("board" if o[k] >= .3 else "plaster" if o[k] >= .05 else "flush") for k in "EW"}
+        self.verge = {k: vg.get(k) or self._verge(o[k]) for k in "EW"}
         cx, cy, R, H = self.cx, self.cy, self.R, self.half
         hip, G = form != "gable", self.G
-        span = (lambda L: (lambda u: np.minimum(np.minimum(u, L - u), R))) if form == "hip" else \
-            (lambda L: (lambda u: np.where(np.minimum(u, L - u) < G, np.minimum(u, L - u), R))) if form == "halfhip" else \
-            (lambda L: (lambda u: np.full(np.shape(u), R)))
+        span = self._span(form, R, G)
         ends = lambda s: None if form == "hip" else ("board" if form == "halfhip" else self.verge[s])
         self.faces = [Face("S", (self.ex0, self.ey0), 0, 2 * H, R, self._zf, span(2 * H), hip, hip, G, ends("W"), ends("E")),
                       Face("N", (self.ex1, self.ey1), 0, 2 * H, R, self._zf, span(2 * H), hip, hip, G, ends("E"), ends("W"))]
@@ -445,14 +443,33 @@ class Roof(_Base):
                            Face("W", (self.ex0, self.ey1), 0, 2 * R, top, self._zf, side, True, True)]
         self.eave_z = float(self._zf(cx, self.ey0, 0.0)) - .05
         self.ridge_z = float(self._zf(cx, cy, R)) + ridge_h + .05
-        self.gables = []
-        if form == "gable":
-            self.gables = [{"side": s, "at": self.rect[i], "a0": self.rect[2], "a1": self.rect[3]} for s, i in (("W", 0), ("E", 1))]
-        elif form == "halfhip":
-            self.gables = [{"side": "W", "at": self.ex0 + G + .30, "a0": self.ey0 + G + .55, "a1": self.ey1 - G - .55, "z0": self.base + float(self._h(G + .3))},
-                           {"side": "E", "at": self.ex1 - G - .30, "a0": self.ey0 + G + .55, "a1": self.ey1 - G - .55, "z0": self.base + float(self._h(G + .3))}]
-        if axis == "y":
-            self.gables = [{**g, "side": TURN[g["side"]], "a0": -g["a1"], "a1": -g["a0"]} for g in self.gables]
+        self.gables = self._gable_walls()
+
+    @staticmethod
+    def _verge(over):
+        """Finish of a gable edge by how far the roof runs past the wall."""
+        return "board" if over >= .3 else "plaster" if over >= .05 else "flush"
+
+    @staticmethod
+    def _span(form, R, G):
+        """Run of a long face at u along an eave of length L, as span(L)(u)."""
+        if form == "hip":
+            return lambda L: (lambda u: np.minimum(np.minimum(u, L - u), R))
+        if form == "halfhip":
+            return lambda L: (lambda u: np.where(np.minimum(u, L - u) < G, np.minimum(u, L - u), R))
+        return lambda L: (lambda u: np.full(np.shape(u), R))
+
+    def _gable_walls(self):
+        """The wall triangles a builder has to close, in the frame of the caller."""
+        gables, G = [], self.G
+        if self.form == "gable":
+            gables = [{"side": s, "at": self.rect[i], "a0": self.rect[2], "a1": self.rect[3]} for s, i in (("W", 0), ("E", 1))]
+        elif self.form == "halfhip":
+            gables = [{"side": "W", "at": self.ex0 + G + .30, "a0": self.ey0 + G + .55, "a1": self.ey1 - G - .55, "z0": self.base + float(self._h(G + .3))},
+                      {"side": "E", "at": self.ex1 - G - .30, "a0": self.ey0 + G + .55, "a1": self.ey1 - G - .55, "z0": self.base + float(self._h(G + .3))}]
+        if self.axis == "y":
+            gables = [{**g, "side": TURN[g["side"]], "a0": -g["a1"], "a1": -g["a0"]} for g in gables]
+        return gables
 
     # -- surface ----------------------------------------------------------------------------------------------
     def _h(self, d):
@@ -592,9 +609,11 @@ class Roof(_Base):
         else:
             c = np.array([self.cx, self.cy, float(self._zf(self.cx, self.cy, self.R))])
             m.lathe([(.30, -.12), (.30, .06), (.20, .10), (.22, .2), (.12, .26), (.16, .4), (.13, .5), (.04, .62), (0.001, .66)], c, "Tile_Ridge", 12, (.35, .2, .2, 0))
-        hh, hw = h * .62, w * .74
-        if self.form == "gable":
-            return
+        if self.form != "gable":
+            self._hip_ridges(m, h * .62, w * .74)
+
+    def _hip_ridges(self, m, hh, hw):
+        """Ridges down the four corners, and along the gable edges of a half hip."""
         for sx, ex in ((1, self.ex0), (-1, self.ex1)):
             for sy, ey in ((1, self.ey0), (-1, self.ey1)):
                 top = self.R if self.form == "hip" else self.G

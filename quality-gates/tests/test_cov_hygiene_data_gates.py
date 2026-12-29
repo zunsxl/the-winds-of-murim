@@ -1158,7 +1158,7 @@ class TestImpactCoverageTests(unittest.TestCase):
 
             with (
                 mock.patch.dict(os.environ, {"PYTHONPATH": str(repo)}, clear=False),
-                mock.patch.object(ti_mod.subprocess, "run", side_effect=OSError("spawn failed")),
+                mock.patch.object(ti_mod.subprocess, "Popen", side_effect=OSError("spawn failed")),
             ):
                 res = ti_mod._run_single_target(repo, "scripts/test_err.py", 10, "")
             self.assertEqual(res.status, "ERROR")
@@ -1166,8 +1166,8 @@ class TestImpactCoverageTests(unittest.TestCase):
             self.assertIn("spawn failed", res.tail)
 
             # coverage_rc builds `-m coverage run --rcfile=...` and sets COVERAGE_PROCESS_START
-            ok_proc = subprocess.CompletedProcess(args=[], returncode=0, stdout="", stderr="")
-            with mock.patch.object(ti_mod.subprocess, "run", return_value=ok_proc) as m_sub:
+            ok_proc = mock.Mock(returncode=0, **{"communicate.return_value": ("", "")})
+            with mock.patch.object(ti_mod.subprocess, "Popen", return_value=ok_proc) as m_sub:
                 res_cov = ti_mod._run_single_target(repo, "scripts/test_err.py", 10, "", coverage_rc=rc_path)
             self.assertEqual(res_cov.status, "PASS")
             cmd_arg = m_sub.call_args[0][0]

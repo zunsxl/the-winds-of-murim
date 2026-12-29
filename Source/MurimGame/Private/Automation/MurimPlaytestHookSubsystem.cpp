@@ -93,6 +93,7 @@
 #include "DistanceFieldAtlas.h"
 #include "MeshCardBuild.h"
 #include "StaticMeshCompiler.h"
+#include "TextureCompiler.h"
 #endif
 #if PLATFORM_WINDOWS
 #include "Windows/MinimalWindowsApi.h"
@@ -2159,7 +2160,8 @@ void UMurimPlaytestHookSubsystem::UpdateHeroWatchdog()
 	const bool bHeroLive = (Hero != nullptr);
 	const FVector Feet = bHeroLive ? Hero->GetFeetCm() : FVector::ZeroVector;
 	FPlaytestExtraState& Extra = GetExtraState(this);
-	if (Extra.HeroWatchdog.Update(FPlatformTime::Seconds(), bHeroLive, Feet))
+	const double NowSec = bHeroLive ? Hero->GetWorld()->GetTimeSeconds() : 0.0;
+	if (Extra.HeroWatchdog.Update(NowSec, bHeroLive, Feet))
 	{
 		UE_LOG(LogMurimGame, Warning, TEXT("Playtest hero stuck detected (count=%d, pos=(%.1f,%.1f,%.1f))"),
 		       Extra.HeroWatchdog.StuckEventCount, Feet.X, Feet.Y, Feet.Z);
@@ -2359,13 +2361,14 @@ struct FRenderAssetReadiness
 	bool bShaders = false;
 	uint32 Pipelines = 0;
 	int32 Meshes = 0;
+	int32 CompilingTextures = 0;
 	int32 Fields = 0;
 	int32 Cards = 0;
 	bool bNaniteBusy = false;
 
 	bool IsBusy() const
 	{
-		return bShaders || Pipelines > 0 || Meshes > 0 || Fields > 0 || Cards > 0 || bNaniteBusy;
+		return bShaders || Pipelines > 0 || Meshes > 0 || CompilingTextures > 0 || Fields > 0 || Cards > 0 || bNaniteBusy;
 	}
 };
 
@@ -2376,6 +2379,7 @@ FRenderAssetReadiness QueryRenderAssetReadiness(const UWorld* World)
 	State.bShaders = GShaderCompilingManager && GShaderCompilingManager->IsCompiling();
 	State.Pipelines = PipelineStateCache::NumActivePrecacheRequests();
 #if WITH_EDITOR
+	State.CompilingTextures = FTextureCompilingManager::Get().GetNumRemainingTextures();
 	if (State.bCity)
 	{
 		State.Meshes = FStaticMeshCompilingManager::Get().GetNumRemainingMeshes();
@@ -2397,15 +2401,15 @@ bool CanFlushCityTextures(bool bCity, int32 WantingTextures, bool bAlreadyFlushe
 
 FString FormatRenderAssetState(const FRenderAssetReadiness& State, int32 WantingTextures)
 {
-	return FString::Printf(TEXT("shaders %d, pipelines %u, meshes %d, fields %d, cards %d, nanite %d, textures %d"),
-	                       State.bShaders, State.Pipelines, State.Meshes, State.Fields, State.Cards, State.bNaniteBusy,
-	                       WantingTextures);
+	return FString::Printf(TEXT("shaders %d, pipelines %u, meshes %d, texbuild %d, fields %d, cards %d, nanite %d, textures %d"),
+	                       State.bShaders, State.Pipelines, State.Meshes, State.CompilingTextures, State.Fields,
+	                       State.Cards, State.bNaniteBusy, WantingTextures);
 }
 } // namespace
 
 bool UMurimPlaytestHookSubsystem::WaitForRenderAssets()
 {
-	// Wait through editor builds, Nanite async updates, and a bounded texture flush with upload settle ticks.
+	// Wait through editor builds (including async texture compiles), Nanite async updates, and a bounded texture flush.
 	constexpr int32 PollFrames = 15;
 	constexpr int32 MaxPolls = 400;
 	constexpr int32 FramesAfterReady = 45;

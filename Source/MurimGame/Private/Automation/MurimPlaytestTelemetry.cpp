@@ -282,7 +282,7 @@ void FMurimHeroWatchdog::Reset()
 	bHasAnchor = false;
 	LastFeetCm = FVector::ZeroVector;
 	AnchorFeetCm = FVector::ZeroVector;
-	AnchorWallSec = 0.0;
+	AnchorSec = 0.0;
 	TotalTravelCm = 0.0;
 	StuckEventCount = 0;
 }
@@ -307,7 +307,7 @@ void FMurimHeroWatchdog::SetMoveInputHeld(bool bHeld)
 	}
 }
 
-bool FMurimHeroWatchdog::Update(double NowWallSec, bool bHeroLiveInCity, const FVector& HeroFeetCm)
+bool FMurimHeroWatchdog::Update(double NowSec, bool bHeroLiveInCity, const FVector& HeroFeetCm)
 {
 	if (!bHeroLiveInCity)
 	{
@@ -328,7 +328,7 @@ bool FMurimHeroWatchdog::Update(double NowWallSec, bool bHeroLiveInCity, const F
 	LastFeetCm = HeroFeetCm;
 	bHasLastFeet = true;
 
-	if (!bMoveInputHeld || !FMath::IsFinite(NowWallSec))
+	if (!bMoveInputHeld || !FMath::IsFinite(NowSec))
 	{
 		bHasAnchor = false;
 		return false;
@@ -336,7 +336,7 @@ bool FMurimHeroWatchdog::Update(double NowWallSec, bool bHeroLiveInCity, const F
 	if (!bHasAnchor)
 	{
 		AnchorFeetCm = HeroFeetCm;
-		AnchorWallSec = NowWallSec;
+		AnchorSec = NowSec;
 		bHasAnchor = true;
 		return false;
 	}
@@ -344,14 +344,14 @@ bool FMurimHeroWatchdog::Update(double NowWallSec, bool bHeroLiveInCity, const F
 	if (FVector::Dist2D(AnchorFeetCm, HeroFeetCm) >= MinProgressCm)
 	{
 		AnchorFeetCm = HeroFeetCm;
-		AnchorWallSec = NowWallSec;
+		AnchorSec = NowSec;
 		return false;
 	}
-	if ((NowWallSec - AnchorWallSec) >= StuckWindowSec)
+	if ((NowSec - AnchorSec) >= StuckWindowSec)
 	{
 		++StuckEventCount;
 		AnchorFeetCm = HeroFeetCm;
-		AnchorWallSec = NowWallSec;
+		AnchorSec = NowSec;
 		return true;
 	}
 	return false;

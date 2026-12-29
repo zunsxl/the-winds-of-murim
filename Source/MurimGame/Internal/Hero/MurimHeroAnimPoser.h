@@ -119,9 +119,11 @@ private:
 	void EaseLead(const FMurimHeroPoseInput& Input);
 	void LevelHead(FTransform& Head, double YawDeg) const;
 	void PlaceFeet(const FMurimHeroPoseInput& Input);
-	void ClearSandals(const FMurimHeroPoseInput& Input, const FVector (&Normals)[2], FMurimHeroPrint (&Print)[2]) const;
 	void SeparateSwing(const FMurimHeroPoseInput& Input, const FVector (&Normals)[2],
 	                   FMurimHeroPrint (&InOutWanted)[2]);
+	void SandalRoom(const FMurimHeroPoseInput& Input, const FVector (&Normals)[2], const FMurimHeroPrint (&Print)[2],
+	                FVector (&OutBy)[2]) const;
+	void ClearSandals(const FMurimHeroPoseInput& Input, const FVector (&Normals)[2], FMurimHeroPrint (&InOutWanted)[2]);
 	void LimitHipsForSupport(const FMurimHeroPoseInput& Input, const FMurimHeroPrint (&Wanted)[2],
 	                         const FVector (&Normals)[2]);
 	void MarkFeetDirty();
@@ -205,6 +207,7 @@ private:
 	double PelvisCm = 0.0;
 	double AnkleRoomCm[2] = {};
 	double AnkleRoomSpeed[2] = {};
+	FVector SandalCm[2] = {FVector::ZeroVector, FVector::ZeroVector}; // Aside for the other one, in component space
 	FVector ShiftCm = FVector::ZeroVector; // Of the hips along the ground, in component space
 	FVector ShiftSpeed = FVector::ZeroVector;
 	double PelvisSpeed = 0.0;

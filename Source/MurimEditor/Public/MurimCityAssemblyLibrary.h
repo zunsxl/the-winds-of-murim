@@ -33,6 +33,10 @@ struct MURIMEDITOR_API FMurimBatchOptions
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Murim|Editor|City")
 	int32 CullDistanceCm = 0;
 
+	/** Optional fade-in start for distance culling. Zero defaults to 85% of CullDistanceCm. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Murim|Editor|City")
+	int32 StartCullDistanceCm = 0;
+
 	/** Wind stops moving the mesh beyond this distance. Zero keeps the engine default. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Murim|Editor|City")
 	int32 WindDistanceCm = 0;

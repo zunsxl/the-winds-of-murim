@@ -131,6 +131,7 @@ public:
 			BootPreloadHandle.Reset();
 		}
 		MurimBootGc::ReleasePause();
+		UMurimUserSettings::ShutdownDeferredConfigSave();
 		FDefaultGameModuleImpl::ShutdownModule();
 	}
 

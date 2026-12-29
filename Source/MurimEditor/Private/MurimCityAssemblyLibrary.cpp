@@ -24,7 +24,7 @@ constexpr int32 CustomFloatsPerInstance = 3;
 constexpr int32 DarkWindowsDataIndex = 1;
 constexpr int32 ShelteredDataIndex = 3;
 constexpr float CullFadeStart = 0.85f;
-constexpr int32 FoliageLodCount = 3;
+constexpr int32 FoliageLodCount = 4;
 
 bool ConfigureFoliageLods(UStaticMesh& Mesh, const FMurimMeshSetup& Setup)
 {
@@ -38,10 +38,23 @@ bool ConfigureFoliageLods(UStaticMesh& Mesh, const FMurimMeshSetup& Setup)
 		Mesh.SetAutoComputeLODScreenSize(true);
 		return bChanged;
 	}
-	const bool bChanged = Mesh.GetNumSourceModels() != FoliageLodCount;
+	static constexpr float LodPercent[FoliageLodCount] = {1.0f, 0.45f, 0.20f, 0.08f};
+	static constexpr float LodScreenSize[FoliageLodCount] = {1.0f, 0.45f, 0.22f, 0.10f};
+	bool bChanged = Mesh.GetNumSourceModels() != FoliageLodCount || Mesh.GetAutoComputeLODScreenSize();
+	if (!bChanged)
+	{
+		for (int32 LodIdx = 0; LodIdx < FoliageLodCount; ++LodIdx)
+		{
+			const FStaticMeshSourceModel& Existing = Mesh.GetSourceModel(LodIdx);
+			if (!FMath::IsNearlyEqual(Existing.ReductionSettings.PercentTriangles, LodPercent[LodIdx], 1e-4f) ||
+			    !FMath::IsNearlyEqual(Existing.ScreenSize.Default, LodScreenSize[LodIdx], 1e-4f))
+			{
+				bChanged = true;
+				break;
+			}
+		}
+	}
 	const FMeshBuildSettings BaseBuild = Mesh.GetSourceModel(0).BuildSettings;
-	static constexpr float LodPercent[FoliageLodCount] = {1.0f, 0.5f, 0.25f};
-	static constexpr float LodScreenSize[FoliageLodCount] = {1.0f, 0.25f, 0.08f};
 	Mesh.SetNumSourceModels(FoliageLodCount);
 	Mesh.SetAutoComputeLODScreenSize(false);
 	for (int32 LodIdx = 0; LodIdx < FoliageLodCount; ++LodIdx)
@@ -71,7 +84,11 @@ void ConfigureBatchRendering(UInstancedStaticMeshComponent& Batch, const FMurimB
 	Batch.ShadowCacheInvalidationBehavior = EShadowCacheInvalidationBehavior::Rigid;
 	if (Options.CullDistanceCm > 0)
 	{
-		Batch.SetCullDistances(FMath::RoundToInt(Options.CullDistanceCm * CullFadeStart), Options.CullDistanceCm);
+		const int32 StartCull =
+		    (Options.StartCullDistanceCm > 0 && Options.StartCullDistanceCm < Options.CullDistanceCm)
+		        ? Options.StartCullDistanceCm
+		        : FMath::RoundToInt(Options.CullDistanceCm * CullFadeStart);
+		Batch.SetCullDistances(StartCull, Options.CullDistanceCm);
 	}
 	Batch.SetDefaultCustomPrimitiveDataFloat(DarkWindowsDataIndex, Options.bDarkWindows ? 1.0f : 0.0f);
 	Batch.SetDefaultCustomPrimitiveDataFloat(ShelteredDataIndex, Options.bDry ? 1.0f : 0.0f);
