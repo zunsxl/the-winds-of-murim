@@ -24,6 +24,7 @@ struct FMurimHeroFootGoal
 	double UnderHeelCm = NoGround;
 	static constexpr double NoGround = -1.0e9;
 	bool bPlanted = false;
+	bool bAtRim = false;     // The foothold search has already made room at a drop
 	bool bComesBack = false; // From past a rim, in its own time and not in the clip's
 
 	/** A foot that pushed off stays over its print at first. A foot already swinging travels with the body. */

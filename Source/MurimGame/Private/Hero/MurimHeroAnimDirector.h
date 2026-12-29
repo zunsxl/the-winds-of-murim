@@ -150,6 +150,7 @@ private:
 	void ChooseIdle(const FMurimHeroClipSet& Clips, const FMurimHeroMotion& Motion, double Dt);
 	void Play(const FMurimHeroClipSet& Clips, const FMurimHeroMotion& Motion, EMurimHeroClip Clip, double Weight,
 	          double UpperWeight);
+	void FollowGait(double Gait);
 	void ChooseLoop(const FMurimHeroClipSet& Clips, const FMurimHeroMotion& Motion, double Weight);
 	void ChooseAir(const FMurimHeroClipSet& Clips, const FMurimHeroMotion& Motion, double Dt);
 	void ChooseRise(const FMurimHeroClipSet& Clips, const FMurimHeroMotion& Motion, double Dt);
@@ -163,6 +164,7 @@ private:
 		EMurimHeroClip Clip = EMurimHeroClip::Count;
 		double Sec = 0.0;
 	};
+	FClipEntry SprintStopEntry(const FMurimHeroClipSet& Clips) const;
 	FClipEntry StopEntry(const FMurimHeroClipSet& Clips, const FMurimHeroMotion& Motion) const;
 	void ChooseStop(const FMurimHeroClipSet& Clips, const FMurimHeroMotion& Motion, double Dt);
 	bool StrikesThisFrame(int32 Side) const;
@@ -181,6 +183,8 @@ private:
 	void ChoosePivot(const FMurimHeroClipSet& Clips, const FMurimHeroMotion& Motion, double Dt);
 	void RiseInJogPivot(const FMurimHeroClipSet& Clips, EMurimHeroClip Clip);
 	void ChooseSteady(const FMurimHeroClipSet& Clips, const FMurimHeroMotion& Motion, double Dt);
+	bool PlayStart(const FMurimHeroClipSet& Clips, const FMurimHeroMotion& Motion, EMurimHeroClip Clip, bool bFromRest,
+	               double Dt);
 	void ChooseStart(const FMurimHeroClipSet& Clips, const FMurimHeroMotion& Motion, double Dt);
 	void EaseIntoStart(const FMurimHeroClipSet& Clips, const FMurimHeroMotion& Motion);
 	bool WatchTurn(const FMurimHeroClipSet& Clips, const FMurimHeroMotion& Motion, double Dt);

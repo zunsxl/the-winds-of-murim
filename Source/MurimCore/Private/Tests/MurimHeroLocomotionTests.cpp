@@ -499,6 +499,36 @@ bool FMurimHeroReaimTest::RunTest(const FString&)
 	return !HasAnyErrors();
 }
 
+/** Interrupt a corner just before it reaches a right angle, then come back
+ *  across the same line. The answer cannot depend on which shoe was down. */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroShortPivotTest, "MurimCore.Hero.T_CORE_23_CutAcrossACorner",
+                                 GMurimHeroMoveTestFlags)
+bool FMurimHeroShortPivotTest::RunTest(const FString&)
+{
+	for (const double Dt : TimeSteps)
+	{
+		for (const double Sign : {-1.0, 1.0})
+		{
+			for (const double Offset : {0.0, 0.30})
+			{
+				FFlatRun Run(Dt);
+				const FMurimHeroMotion& M = Run.Model.GetMotion();
+				Run.Run(Toward(0.0), 2.15 + Offset);
+				Run.Run(Toward(Sign * 87.0), 0.15);
+				const FString Trial = At(*FString::Printf(TEXT("Cut back from %.1f degrees"), M.FacingYawDeg), Dt);
+				const double Before = M.FacingYawDeg;
+				Run.Run(Toward(-Sign * 90.0), 0.20);
+				TestTrue(Trial + TEXT(" turns back across the corner"),
+				         M.Phase == EMurimHeroPhase::Pivot && M.PivotTurnSign == -Sign &&
+				             Sign * MurimCoreMath::ShortestAngleDeltaDeg(Before, M.FacingYawDeg) < 0.0);
+				Run.Run(Toward(Sign * 45.0), 0.25);
+				TestTrue(Trial + TEXT(" follows the new diagonal"), AngleApart(M.FacingYawDeg, Sign * 45.0) < 5.0);
+			}
+		}
+	}
+	return !HasAnyErrors();
+}
+
 // T-CORE-23: A new pivot tells the pose which way to plant even while the torso is unwinding the previous turn.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroPivotSideTest, "MurimCore.Hero.T_CORE_23_PivotAfterOppositeTurn",
                                  GMurimHeroMoveTestFlags)

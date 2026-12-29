@@ -995,7 +995,7 @@ void FMurimHeroFeet::BeginSwing(FFoot& Foot, const FMurimHeroFeetInput& Input, c
 FVector FMurimHeroFeet::SwingTarget(const FFoot& Foot, const FMurimHeroFeetInput& Input,
                                     const FMurimHeroFootPlan& Plan) const
 {
-	const FVector Aim = AimFor(Input, Plan, Foot.Goal.Normal);
+	const FVector Aim = CatchTarget(Foot, Input, Plan);
 	const bool bLeft = &Foot == &Feet[0];
 	const FMurimHeroFootGoal& Other = Feet[bLeft ? 1 : 0].Goal;
 	if (!Input.bRoundingPlant || !Other.bPlanted)
@@ -1240,7 +1240,7 @@ FVector FMurimHeroFeet::CatchTarget(const FFoot& Foot, const FMurimHeroFeetInput
 	const FVector Aim = AimFor(Input, Plan, Foot.Goal.Normal);
 	const bool bLeft = &Foot == &Feet[0];
 	const FFoot& Other = Feet[bLeft ? 1 : 0];
-	if (!bSettling || !Other.Goal.bPlanted || Other.bOnLedge || Foot.bOnLedge ||
+	if (!bSettling || SunkCm > 0.0 || !Other.Goal.bPlanted || Other.bOnLedge || Foot.bOnLedge ||
 	    FMath::Abs(Other.Goal.Print.BallCm.Z - Aim.Z) > GSameSlabCm)
 	{
 		return Aim;
@@ -1629,6 +1629,10 @@ void FMurimHeroFeet::Step(const FMurimHeroFeetInput& Input, const FMurimHeroScor
 	HoldBack(Feet[0], Input, 0, Floor, !Score.bOnTreads);
 	HoldBack(Feet[1], Input, 1, Floor, !Score.bOnTreads);
 	Correct(Input, Score, Floor);
+	for (FFoot& Foot : Feet)
+	{
+		Foot.Goal.bAtRim = SunkCm > 0.0 || Foot.bOnLedge || Foot.Goal.bComesBack;
+	}
 }
 
 void FMurimHeroFeet::Roll(FFoot& Foot, const FMurimHeroFootPlan& Plan, const FMurimHeroFeetInput& Input) const

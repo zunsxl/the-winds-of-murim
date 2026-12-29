@@ -655,8 +655,9 @@ void FMurimHeroLocomotionModel::BeginPivot()
 	Drive = EDrive::Pivot;
 	SetRamp(SpeedCmPerSec, 0.0, Pivot.BrakeSec, false);
 	PlanSettle();
-	// A straight reversal turns away from the planted foot. Anything less takes the short way round.
-	Pivot.TurnSign = FMath::Abs(TurnDeg) > 175.0 ? (bPlantLeft ? 1.0 : -1.0) : (TurnDeg < 0.0 ? -1.0 : 1.0);
+	// Keep the short way back if she has not finished the preceding turn.
+	// Only a true half-turn needs the planted foot to decide the side.
+	Pivot.TurnSign = FMath::Abs(TurnDeg) > 179.0 ? (bPlantLeft ? 1.0 : -1.0) : (TurnDeg < 0.0 ? -1.0 : 1.0);
 }
 
 void FMurimHeroLocomotionModel::AimPivot()
@@ -848,7 +849,18 @@ void FMurimHeroLocomotionModel::TurnLegs(double DeltaSeconds)
 	        : TravelYawDeg + MurimCoreMath::MoveTowards(OffsetDeg, 0.0, RestTurnDegPerSec * DeltaSeconds);
 	// A new aim halfway through a pivot changes where the hips go, never where they are.
 	const double Turn = MurimCoreMath::ShortestAngleDeltaDeg(FacingYawDeg, HipsYawDeg);
-	double Change = MurimCoreMath::MoveTowards(0.0, Turn, MaxHipsDegPerSec * DeltaSeconds);
+	// The shorter jog stop can leave her facing backwards before the
+	// player has finished a cut. Let the fastest part wait for push-off.
+	// A longer sprint step needs the full turn to clear the support.
+	constexpr double JogBrakeDegPerSec = 900.0;
+	double MaxRate = MaxHipsDegPerSec;
+	if (bBraking)
+	{
+		const double Span = FMath::Max(1.0, Config.SprintSpeedCmPerSec - Config.JogSpeedCmPerSec);
+		const double Fast = FMath::Clamp((Ramp.From - Config.JogSpeedCmPerSec) / Span, 0.0, 1.0);
+		MaxRate = FMath::Lerp(JogBrakeDegPerSec, MaxHipsDegPerSec, Fast);
+	}
+	double Change = MurimCoreMath::MoveTowards(0.0, Turn, MaxRate * DeltaSeconds);
 	if (Drive == EDrive::Pivot && DeltaSeconds > TinySec)
 	{
 		// A new aim can send the hips straight from full speed one way to

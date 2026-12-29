@@ -307,6 +307,12 @@ double GroundUnderToesCm(const FMurimHeroPoseInput& Input, const FMurimHeroFootG
 	return FMath::Max(WantedCm - Goal.LiftCm - LowerCm, Goal.UnderToesCm - BodyZ);
 }
 
+bool CanPass(const FMurimHeroPoseInput& Input, int32 Side)
+{
+	const FMurimHeroFootGoal& Goal = Input.Goals[Side];
+	return !Goal.bPlanted && Goal.HeldBackCm.IsNearlyZero() && !Input.Score.Feet[Side].bAir;
+}
+
 double PassingWidthCm(const FMurimHeroPoseInput& Input)
 {
 	const bool bTurning = Input.Score.bTurnsOnBall ||
@@ -977,14 +983,19 @@ void FMurimHeroPoser::SeparateSwing(const FMurimHeroPoseInput& Input, const FVec
 {
 	constexpr double MostCm = 28.0;
 	constexpr double HalfLifeSec = 0.011;
+	if (Input.bSnap || Input.Goals[0].bAtRim || Input.Goals[1].bAtRim)
+	{
+		AnkleRoomCm[0] = AnkleRoomCm[1] = AnkleRoomSpeed[0] = AnkleRoomSpeed[1] = 0.0;
+		return;
+	}
 	const double PassCm = PassingWidthCm(Input);
-	const double Shuffling = 1.0 - MurimHeroMath::Ease(Input.SpeedCmPerSec / 100.0);
 	if (PassCm == 0.0 && AnkleRoomCm[0] == 0.0 && AnkleRoomCm[1] == 0.0)
 	{
 		return;
 	}
 	const FVector Right = Input.ComponentToWorld.InverseTransformVectorNoScale(
 	    MurimHeroMath::YawQuat(Input.FacingYawDeg).GetRightVector());
+	const double Shuffling = 1.0 - MurimHeroMath::Ease(Input.SpeedCmPerSec / 100.0);
 	double Free[2] = {};
 	double Gap = 0.0;
 	for (int32 Side = 0; Side < 2; ++Side)
@@ -1003,7 +1014,7 @@ void FMurimHeroPoser::SeparateSwing(const FMurimHeroPoseInput& Input, const FVec
 	for (int32 Side = 0; Side < 2; ++Side)
 	{
 		const FMurimHeroFootGoal& Goal = Input.Goals[Side];
-		if (Input.bSnap || Goal.bPlanted || !Goal.HeldBackCm.IsNearlyZero() || Input.Score.Feet[Side].bAir)
+		if (!CanPass(Input, Side))
 		{
 			AnkleRoomCm[Side] = AnkleRoomSpeed[Side] = 0.0;
 			continue;
@@ -1012,7 +1023,9 @@ void FMurimHeroPoser::SeparateSwing(const FMurimHeroPoseInput& Input, const FVec
 		double Off = AnkleRoomCm[Side] - Want;
 		MurimHeroMath::DecaySpring(Off, AnkleRoomSpeed[Side], HalfLifeSec, Input.Dt);
 		AnkleRoomCm[Side] = Want + Off;
-		const double Above = MurimHeroMath::Ease((Goal.LiftCm - 0.6) / (4.0 - 2.0 * Shuffling));
+		// A settling step rises clear before travelling across the ground.
+		const double LiftOffCm = Input.Score.bStanding ? 2.0 : 0.6;
+		const double Above = MurimHeroMath::Ease((Goal.LiftCm - LiftOffCm) / (4.0 - 2.0 * Shuffling));
 		InOutWanted[Side].BallCm += Right * ((Side ? 1.0 : -1.0) * AnkleRoomCm[Side] * Above);
 	}
 }

@@ -549,8 +549,7 @@ void FMurimHeroHair::Swing(FChain& Chain) const
 	}
 }
 
-void FMurimHeroHair::AddTouch(const FChain& Chain, int32 Index, int32 Slot, bool bLink,
-                              TStaticArray<FTouch, MaxTouches>& Touches, int32& InOutCount) const
+void FMurimHeroHair::AddTouch(const FChain& Chain, int32 Index, int32 Slot, bool bLink, FTouches& Touches) const
 {
 	const FCapsule& Capsule = Capsules[Slot];
 	const FPoint& Point = Chain.Points[Index];
@@ -559,14 +558,14 @@ void FMurimHeroHair::AddTouch(const FChain& Chain, int32 Index, int32 Slot, bool
 	const FVector Now = (bLink ? 0.5 * (Point.CombCm + Above.CombCm) : Point.CombCm) + Off;
 	const FVector Out = Now - NearestOnSegment(Now, Capsule.A, Capsule.B);
 	const double Room = bLink ? Point.LinkRoom[Slot] : Point.Room[Slot];
-	if (Out.SizeSquared() >= FMath::Square(Room + GNearCm) || InOutCount >= MaxTouches)
+	if (Out.SizeSquared() >= FMath::Square(Room + GNearCm) || Touches.Count >= MaxTouches)
 	{
 		return; // As good as always, and this runs some thousand times a frame
 	}
 	const FVector Before = (bLink ? 0.5 * (Point.LastCombCm + Above.LastCombCm) : Point.LastCombCm) + Off;
 	const double Far = Out.Size();
 	const double Left = FVector::Dist(Before, NearestOnSegment(Before, Capsule.LastA, Capsule.LastB)) - Room;
-	FTouch& Touch = Touches[InOutCount++];
+	FTouch& Touch = Touches.Items[Touches.Count++];
 	Touch.Out = Out.GetSafeNormal(UE_SMALL_NUMBER, Chain.bBehind ? -Shoulders.Ahead : Shoulders.Ahead);
 	Touch.LeastSpeed =
 	    FMath::Min(GMostPushCmPerSec, (Left * (1.0 - GApproachPerSec * StepSec) - (Far - Room)) / StepSec);
@@ -578,13 +577,12 @@ void FMurimHeroHair::AddTouch(const FChain& Chain, int32 Index, int32 Slot, bool
 	Touch.Push = 0.0;
 }
 
-void FMurimHeroHair::AddFront(const FChain& Chain, int32 Index, TStaticArray<FTouch, MaxTouches>& Touches,
-                              int32& InOutCount) const
+void FMurimHeroHair::AddFront(const FChain& Chain, int32 Index, FTouches& Touches) const
 {
 	const double Left = GFreeAheadCm - FVector::DotProduct(Chain.Points[Index].OffCm, Shoulders.Ahead);
-	if (Left < GNearCm && InOutCount < MaxTouches)
+	if (Left < GNearCm && Touches.Count < MaxTouches)
 	{
-		FTouch& Touch = Touches[InOutCount++];
+		FTouch& Touch = Touches.Items[Touches.Count++];
 		Touch.Out = -Shoulders.Ahead;
 		Touch.LeastSpeed = FMath::Min(GMostPushCmPerSec, -Left * GApproachPerSec);
 		Touch.Point = Index;
@@ -596,29 +594,28 @@ void FMurimHeroHair::AddFront(const FChain& Chain, int32 Index, TStaticArray<FTo
 
 void FMurimHeroHair::KeepClear(FChain& Chain) const
 {
-	TStaticArray<FTouch, MaxTouches> Touches;
-	int32 Count = 0;
+	FTouches Touches;
 	for (int32 Index = Chain.Points.Num() - 1; Index > 0; --Index)
 	{
 		for (int32 Slot = 0; Slot < Capsules.Num(); ++Slot)
 		{
-			AddTouch(Chain, Index, Slot, false, Touches, Count);
+			AddTouch(Chain, Index, Slot, false, Touches);
 			if (Capsules[Slot].bArm)
 			{
-				AddTouch(Chain, Index, Slot, true, Touches, Count);
+				AddTouch(Chain, Index, Slot, true, Touches);
 			}
 		}
 		if (Chain.bBehind)
 		{
-			AddFront(Chain, Index, Touches, Count);
+			AddFront(Chain, Index, Touches);
 		}
 	}
 	const auto Leaves = [&Chain](int32 At) { return Chain.Points[At].Speed - Chain.Points[At].Behind; };
 	for (int32 Round = 0; Round < GTouchRounds; ++Round)
 	{
-		for (int32 Index = 0; Index < Count; ++Index)
+		for (int32 Index = 0; Index < Touches.Count; ++Index)
 		{
-			FTouch& Touch = Touches[Index];
+			FTouch& Touch = Touches.Items[Index];
 			const FVector Speed =
 			    Touch.bLink ? 0.5 * (Leaves(Touch.Point) + Leaves(Touch.Point - 1)) : Leaves(Touch.Point);
 			const double Short = Touch.LeastSpeed - FVector::DotProduct(Speed, Touch.Out) - GTouchSoftness * Touch.Push;
