@@ -61,6 +61,14 @@ class BadPlaces(unittest.TestCase):
         """The city's own Fill rows never reach the map. The first Porter stood in the dark below one."""
         self.assertIn("only 0.0 lux", wrong(moved("Porter", feetCm=[-13408, -4520, 199.9], yawDeg=-90)))
 
+    def test_right_under_a_lamp(self):
+        """Here the first Broker's face burned out."""
+        self.assertIn("burns out", wrong(moved("Broker", feetCm=[5649, -23812, 1820.7])))
+
+    def test_only_the_named_two_may_break_a_light_rule(self):
+        self.assertEqual([k for k, p in PLACES.items() if "dimAtNight" in p or "brightAtNight" in p],
+                         ["Shipwright", "Attendant"])
+
     def test_a_shut_door_hides_a_person(self):
         name, (x, y, z), _ = next(d for d in city.doors() if d[0] == "D6-01_Door_01")
         self.assertIn(name, city.blocked((x, y - 150, z + 150), (x, y + 150, z + 150)))
@@ -155,7 +163,7 @@ class Captures(unittest.TestCase):
         cls.shots, _ = capture.shot_list(cls.rows, cls.found, ("epic", "low"), ("noon", "night"), capture.GROUPS, rain=True)
 
     def test_every_person_has_every_view(self):
-        noon, night, low, rain = 1 + 7 + 1 + 1 + 1 + 5, 3, 2 * 2, 2
+        noon, night, low, rain = 1 + 7 + 1 + 1 + 1 + 5, 3, 2 * 2 + 2, 2
         per_person = noon + night + low + rain
         self.assertEqual(len(self.shots), 24 * per_person)
         self.assertEqual(len({capture.raw_name(s) for s in self.shots}), len(self.shots))

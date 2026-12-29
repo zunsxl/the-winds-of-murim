@@ -35,6 +35,7 @@ RULES = {
     "cartCm": 0.,        # outside the full width of a cart lane
     "thingCm": 4.,       # to loose pieces such as a counter or a basket: near is wanted, touching is not
     "lampLux": 1.7,      # practical light on the face at night. In the city 1.75 could be judged and 1.47 could not
+    "lampMaxLux": 15.,   # the strongest single lamp on the face from any side. Up to 14 no face burned out, from 18 all did
     "maxInView": 4,
 }
 HERO_RADIUS, HERO_TALL, STEP = 34., 180., 18.  # HeroMovement.json capsule and the city's walking step
@@ -169,27 +170,30 @@ def passage(place, body, spot):
 
 
 def lamps(place, body):
-    """Practical light at the face at night, in lux, from lamps in front that have a clear line to it."""
+    """Practical light at the face at night in lux: (all lamps in front, head on; the strongest one on whatever side of
+    the face turns to it; the lamps). Only lamps with a clear line count."""
     eye = turned([body["eyeCm"]], place)[0]
     ahead = turned([[body["eyeCm"][0] + 100, body["eyeCm"][1], body["eyeCm"][2]]], place)[0] - eye
-    total, used = 0., []
+    total, strongest, used = 0., 0., []
     for row in city.lights():
         gap = np.asarray(row["at"], float) - eye
         reach = float(np.linalg.norm(gap))
         if reach >= row.get("radius", 600) or "lumens" not in row or "cone" in row or row["kind"] == "Window":
             continue
         facing = float(gap @ ahead) / reach / 100
-        if facing < -.1:
+        if facing < -.5:
             continue
         fade = max(0., 1 - (reach / row["radius"]) ** 4) ** 2  # Unreal's inverse square falloff
-        lux = row["lumens"] / (4 * math.pi) / max(reach / 100, .2) ** 2 * fade * max(.15, facing)
-        if lux > .1 and (
+        bare = row["lumens"] / (4 * math.pi) / max(reach / 100, .2) ** 2 * fade
+        lux = bare * max(.15, facing) if facing >= -.1 else 0.
+        if bare > .1 and (
                 reach < LANTERN + 12 or city.blocked(eye + gap / reach * 12, eye + gap * (1 - LANTERN / reach),
                                                             seen=False) is None):
             total += lux
+            strongest = max(strongest, bare)
             used.append({"kind": row["kind"], "owner": row.get("owner", ""), "metres": round(reach / 100, 1),
                          "lux": round(lux, 2)})
-    return round(total, 2), sorted(used, key=lambda r: -r["lux"])[:4]
+    return round(total, 2), round(strongest, 2), sorted(used, key=lambda r: -r["lux"])[:4]
 
 
 def looks(place, body, roof=False):
@@ -245,12 +249,12 @@ def survey(place, body):
     door = [(float(to_ring(np.array([at[:2]]), ring)[0]) - half, name) for name, at, half in city.doors()
             if same_level(place, at)]
     stair = [(line_gap(ring, a, b) - width / 2, name) for name, a, b, width in city.stairs() if same_level(place, a, b)]
-    lux, used = lamps(place, body)
+    lux, strongest, used = lamps(place, body)
     x, y, z = place["feetCm"]
     roof = [name for name, (a, b, c, d, e, f) in city.covers() if a <= x <= d and b <= y <= e and c <= z + 100 <= f][:2]
     return {"id": place["id"], "key": place["key"], "district": city.district(x, y), "ground": ground(place, body, spot),
             "wall": wall, "thing": thing, "route": nearest(route), "cart": nearest(cart), "door": nearest(door),
-            "stair": nearest(stair), "passage": passage(place, body, spot), "lampLux": lux, "lamps": used,
+            "stair": nearest(stair), "passage": passage(place, body, spot), "lampLux": lux, "lampMaxLux": strongest, "lamps": used,
             "underRoof": roof, "looks": looks(place, body, bool(roof))}
 
 
@@ -274,6 +278,8 @@ def faults(row, place):
         out.append("the hero cannot walk up to the front and away again")
     if row["lampLux"] < RULES["lampLux"] and not place.get("dimAtNight"):  # a named exception with its reason
         out.append(f"only {row['lampLux']} lux of lamp light on the face")
+    if row["lampMaxLux"] > RULES["lampMaxLux"] and not place.get("brightAtNight"):
+        out.append(f"a lamp puts {row['lampMaxLux']:.0f} lux on the face, which burns out above {RULES['lampMaxLux']:.0f}")
     for far, seen in row["looks"].items():
         if seen is None:
             out.append(f"no clear standing view from {int(far) / 100:.0f} m in front")
@@ -345,7 +351,7 @@ def main():
         bad += bool(wrong)
         print(f"{row['id']:02d} {row['key']:<13}{'FAULT' if wrong else 'ok':<6} floor {row['ground']['middleCm']:.1f} "
               f"wall {row['wall'][0]:.0f} thing {row['thing'][0]:.0f} route {row['route'][0]:.0f} "
-              f"door {row['door'][0]:.0f} stair {row['stair'][0]:.0f} lamp {row['lampLux']:.1f} lux "
+              f"door {row['door'][0]:.0f} stair {row['stair'][0]:.0f} lamp {row['lampLux']:.1f} max {row['lampMaxLux']:.1f} lux "
               f"{'roof' if row['underRoof'] else 'open'}")
         for line in wrong:
             print(f"     - {line}")

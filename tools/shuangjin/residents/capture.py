@@ -61,7 +61,8 @@ GROUPS = {"portrait": ["portrait"], "eyes": [f"eyes-{k}" for k in EYES], "figure
           "shoulder": ["shoulder"], "lod": [f"lod{cm}" for cm in LODS]}
 NOON_ONLY = ("eyes", "lod", "back")
 RAIN_VIEWS = ("portrait", "figure")
-LOW_VIEWS = ("portrait", "figure")
+LOW_VIEWS = ("portrait", "eyes", "figure")
+LOW_EYES = ("eyes-closed", "eyes-left")  # Low starts one detail level lower, so its lids and eyes need their own proof
 STAGES = (("epic", ("portrait", "eyes")), ("epic", ("figure", "shoulder", "back")), ("low", LOW_VIEWS), ("epic", ("lod",)))
 PEOPLE_PER_LAUNCH, PEOPLE_PER_SCRIPT = 24, 6
 NEXT_FRAMES, FACE_FRAMES = 45, 16  # settling after a new angle on the same person, and after a new eye pose
@@ -219,7 +220,7 @@ def shot_list(rows, found, presets, conditions, groups, rain=False):
                         continue
                     if (group in NOON_ONLY and condition != "noon") or (condition == "rainnoon" and group not in RAIN_VIEWS):
                         continue
-                    for view in GROUPS[group]:
+                    for view in LOW_EYES if preset == "low" and group == "eyes" else GROUPS[group]:
                         cam = found[row["id"]]["portrait" if group == "eyes" else view]
                         if "missing" in cam:
                             missing.append((row["id"], view, cam["missing"]))
