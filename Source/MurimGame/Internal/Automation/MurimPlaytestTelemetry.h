@@ -65,7 +65,7 @@ struct MURIMGAME_API FMurimHeroWatchdog
 	bool bHasAnchor = false;
 	FVector LastFeetCm = FVector::ZeroVector;
 	FVector AnchorFeetCm = FVector::ZeroVector;
-	double AnchorWallSec = 0.0;
+	double AnchorSec = 0.0;
 	double TotalTravelCm = 0.0;
 	int32 StuckEventCount = 0;
 
@@ -73,8 +73,11 @@ struct MURIMGAME_API FMurimHeroWatchdog
 	void ResetAnchor();
 	void NotifyTeleport();
 	void SetMoveInputHeld(bool bHeld);
-	/** Returns true when a new discrete stuck window triggers on this update. */
-	bool Update(double NowWallSec, bool bHeroLiveInCity, const FVector& HeroFeetCm);
+	/**
+	 * Returns true when a new discrete stuck window triggers on this update. Takes the time of the game world: a busy
+	 * machine can need seconds for a frame, and she does not move in between.
+	 */
+	bool Update(double NowSec, bool bHeroLiveInCity, const FVector& HeroFeetCm);
 };
 
 struct FMurimMaterialAuditResult

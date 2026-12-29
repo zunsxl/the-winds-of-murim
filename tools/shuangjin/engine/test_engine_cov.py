@@ -846,8 +846,21 @@ class TestCaptureAndPackage(unittest.TestCase):
                                     build_facts=lambda: dict(build), sheet=lambda *_a, **_k: None),
                 contextlib.redirect_stdout(io.StringIO()),
             ):
-                with mock.patch.object(capture, "launch", return_value=2):
-                    self.assertEqual(capture.capture(["SJ-01-crown"], ["noon"], "low", []), 2)
+                # A run that stopped after the shoulder swap left its side behind. The next one starts on the right.
+                section = "[/Script/MurimGame.MurimUserSettings]"
+                settings = root / "Saved" / "Playtest" / "crossings_low.ini"
+                settings.parent.mkdir(parents=True, exist_ok=True)
+                for before, after in (
+                    (None, [section, "bHeroLeftShoulder=False"]),
+                    (["[Other]", "A=1", section, "HeroFovDeg=75.0", "bHeroLeftShoulder=True"],
+                     ["[Other]", "A=1", section, "bHeroLeftShoulder=False", "HeroFovDeg=75.0"]),
+                ):
+                    if before:
+                        settings.write_text("\n".join(before) + "\n", encoding="utf-8")
+                    with mock.patch.object(capture, "launch", return_value=2) as started:
+                        self.assertEqual(capture.capture(["SJ-01-crown"], ["noon"], "low", []), 2)
+                    self.assertIn("-MurimPlaytestIni=Saved/Playtest/crossings_low.ini", started.call_args.args[0])
+                    self.assertEqual(settings.read_text(encoding="utf-8").splitlines(), after)
 
                 log_file = root / "Saved" / "Crossings" / "logs" / "capture-low.log"
                 log_file.parent.mkdir(parents=True, exist_ok=True)

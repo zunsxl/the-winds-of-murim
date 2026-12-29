@@ -244,6 +244,21 @@ def write(path, data):
     path.write_text(text + "\n", encoding="utf-8", newline="\n")
 
 
+def start_on_the_right(settings):
+    """The game saves the shoulder she was last seen over. Without this, a run that stopped after a swap turns the next.
+
+    Leaving the line out is not enough: the game would then take the side from the player's own settings.
+    """
+    section, key = "[/Script/MurimGame.MurimUserSettings]", "bHeroLeftShoulder"
+    lines = settings.read_text(encoding="utf-8-sig").splitlines() if settings.is_file() else []
+    lines = [line for line in lines if line.partition("=")[0].strip() != key]
+    if section not in lines:
+        lines.append(section)
+    lines.insert(lines.index(section) + 1, f"{key}=False")
+    settings.parent.mkdir(parents=True, exist_ok=True)
+    settings.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
+
+
 def write_scripts():
     """The committed review scripts, one per hour or weather and preset."""
     stops = [v for v in VIEWS if v not in CONTROL_ONLY]
@@ -765,8 +780,10 @@ def capture(views, conditions, preset, extra, prepend_scripts=(), extra_plan=(),
     build = build_facts()
     write(ROOT / "Saved/Crossings/build.json", build)
     active_run_id = run_id or uuid.uuid4().hex
+    settings = f"Saved/Playtest/crossings_{preset}.ini"
+    start_on_the_right(ROOT / settings)
     code = launch([MAP, "-game", source, "-ForceSeed=20260101",
-                   f"-MurimPlaytestIni=Saved/Playtest/crossings_{preset}.ini", "-RenderOffscreen",
+                   f"-MurimPlaytestIni={settings}", "-RenderOffscreen",
                    "-MurimNoCursorWarp", "-Windowed", f"-ResX={width}", f"-ResY={height}", "-ForceRes", "-nosound",
                    "-nosplash", "-unattended", "-usefixedtimestep", "-fps=30", "-Deterministic", "-devlog", "-stdout",
                    "-FullStdOutLogOutput", f"-PlaytestRunId={active_run_id}", *extra],

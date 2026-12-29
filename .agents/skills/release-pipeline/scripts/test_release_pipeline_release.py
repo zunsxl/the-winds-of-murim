@@ -29,6 +29,7 @@ if str(REPO_ROOT / "tests") not in sys.path:
     sys.path.insert(0, str(REPO_ROOT / "tests"))
 
 import release_pipeline_release as mod
+from flow_fixture import write_release_config
 from pipeline_git_fixture import use_native_git_on_windows
 
 
@@ -129,32 +130,7 @@ class TestPrAuditRelease(unittest.TestCase):
         self._tmp.cleanup()
 
     def _write_config(self, **release_overrides: object) -> None:
-        release_cfg = {
-            "enabled": True,
-            "buildAndReleaseOnGameChanges": True,
-            "buildPathPrefixes": ["Source/", "Content/", "Config/", "Build/"],
-            "buildExactPaths": ["VERSION", "TheWindsOfMurim.uproject"],
-            "platform": "Win64",
-            "clientConfig": "Shipping",
-            "artifactPrefix": "TheWindsOfMurim",
-            "tagPrefix": "v",
-            "draft": False,
-            "prerelease": False,
-            "autoBumpPatch": True,
-            "useWinMirror": False,
-            "buildLockFile": str(self.root / "build.lock"),
-        }
-        release_cfg.update(release_overrides)
-        self.cfg_path.write_text(
-            json.dumps(
-                {
-                    "project": {"repository": "zunsxl/the-winds-of-murim", "defaultBase": "main"},
-                    "releasePipeline": {"release": release_cfg},
-                }
-            ),
-            encoding="utf-8",
-            newline="\n",
-        )
+        write_release_config(self.cfg_path, self.root / "build.lock", **release_overrides)
 
     def _run_plan(self, base: str = "main", head: str = "HEAD") -> dict:
         return run_cli(
@@ -2256,6 +2232,12 @@ class TestPrAuditRelease(unittest.TestCase):
             with self.assertRaisesRegex(OSError, "reparse point"):
                 mod._assert_inside_mirror(mir_res, dangling)
         if os.name == "nt":
+            # The long spelling that a parallel mkdir can bring out is the same place. Outside stays outside.
+            inside, outside = mir_res / "Build" / "a.txt", mir_res.parent / "elsewhere" / "a.txt"
+            with mock.patch.object(Path, "resolve", autospec=True, side_effect=lambda p: Path(f"\\\\?\\{p}")):
+                mod._assert_inside_mirror(mir_res, inside)
+                with self.assertRaisesRegex(OSError, "outside mirror root"):
+                    mod._assert_inside_mirror(mir_res, outside)
             real_parent = self.root / "real_junc_parent"
             real_parent.mkdir(parents=True, exist_ok=True)
             junc_parent = self.root / "junc_parent_alias"

@@ -167,66 +167,89 @@ def _clip(p, q, w, h):
     return p + (q - p) * t0, p + (q - p) * t1
 
 
+def _bars_lines(w, h, _rng):
+    n = max(3, round(w / .085))
+    L = [((-w / 2 + w * i / n, 0), (-w / 2 + w * i / n, h), 0) for i in range(1, n)]
+    L += [((-w / 2, h * t), (w / 2, h * t), 1) for t in ((.2, .5, .8) if h > .9 else (.5,))]
+    return L
+
+
+def _diamond_lines(w, h, _rng):
+    L = []
+    g = .17
+    for i in range(-int(h / g) - 1, int(w / g) + 2):
+        x = -w / 2 + i * g
+        for s, k in ((1, 0), (-1, 1)):
+            a = (x, 0) if s > 0 else (-x, 0)
+            c = _clip(a, (a[0] + s * h, h), w, h)
+            if c:
+                L.append((*c, k))
+    return L
+
+
+def _steps_lines(w, h, _rng):
+    L = []
+    g, k = .105, 0
+    while w / 2 - g * k > .09 and h / 2 - g * k > .09 and k < 5:
+        a, b0, b1 = w / 2 - g * k, g * k, h - g * k
+        if k:
+            L += [((-a, b0), (a, b0), 1), ((-a, b1), (a, b1), 1), ((-a, b0), (-a, b1), 0), ((a, b0), (a, b1), 0)]
+        nx, ny = max(1, round(2 * a / .42)), max(1, round((b1 - b0) / .42))
+        for i in range(nx):
+            x = -a + 2 * a * (i + (.5 if k % 2 else .28 + .44 * (nx == 1) * .5)) / nx
+            L += [((x, b0), (x, b0 + g), 0), ((x, b1 - g), (x, b1), 0)]
+        for i in range(ny):
+            y = b0 + (b1 - b0) * (i + .5) / ny
+            L += [((-a, y), (-a + g, y), 1), ((a - g, y), (a, y), 1)]
+        k += 1
+    return L
+
+
+def _lantern_lines(w, h, _rng):
+    a, b0, b1 = w * .27, h * .24, h * .76
+    L = [((-a, b0), (a, b0), 1), ((-a, b1), (a, b1), 1), ((-a, 0), (-a, h), 0), ((a, 0), (a, h), 0), ((-w / 2, b0), (-a, b0), 1), ((a, b0), (w / 2, b0), 1),
+         ((-w / 2, b1), (-a, b1), 1), ((a, b1), (w / 2, b1), 1)]
+    n = max(2, round(2 * a / .10))
+    for i in range(1, n):
+        x = -a + 2 * a * i / n
+        L += [((x, 0), (x, b0), 0), ((x, b1), (x, h), 0)]
+    n = max(2, round((b1 - b0) / .10))
+    for i in range(1, n):
+        y = b0 + (b1 - b0) * i / n
+        L += [((-w / 2, y), (-a, y), 1), ((a, y), (w / 2, y), 1)]
+    return L
+
+
+def _ice_lines(w, h, rng):
+    L = []
+    polys = [[(-w / 2, 0), (w / 2, 0), (w / 2, h), (-w / 2, h)]]
+    while len(polys) < max(8, int(w * h / .035)):
+        polys.sort(key=lambda q: -abs(sum(q[i - 1][0] * q[i][1] - q[i][0] * q[i - 1][1] for i in range(len(q)))))
+        q = polys.pop(0)
+        e = [math.dist(q[i], q[(i + 1) % len(q)]) for i in range(len(q))]
+        i = e.index(max(e))
+        j = max((x for x in range(len(q)) if x != i), key=lambda x: e[x] * (.6 + .4 * rng.random()) * (1 if (x - i) % len(q) not in (1, len(q) - 1) or len(q) < 4 else .4))
+        i, j = sorted((i, j))
+        t, u = rng.uniform(.33, .67), rng.uniform(.33, .67)
+        a = tuple(q[i][k] + (q[(i + 1) % len(q)][k] - q[i][k]) * t for k in (0, 1))
+        b = tuple(q[j][k] + (q[(j + 1) % len(q)][k] - q[j][k]) * u for k in (0, 1))
+        L.append((a, b, len(L) % 3))
+        polys += [q[:i + 1] + [a, b] + q[j + 1:], [a] + q[i + 1:j + 1] + [b]]
+    return L
+
+
+def _grid_lines(w, h, _rng):
+    n, k = max(2, round(w / .125)), max(2, round(h / .16))
+    L = [((-w / 2 + w * i / n, 0), (-w / 2 + w * i / n, h), 0) for i in range(1, n)] + [((-w / 2, h * i / k), (w / 2, h * i / k), 1) for i in range(1, k)]
+    return L
+
+
+LATTICE_LINES = {"bars": _bars_lines, "diamond": _diamond_lines, "steps": _steps_lines, "lantern": _lantern_lines, "ice": _ice_lines}
+
+
 def lattice_lines(pattern, w, h, rng):
     """Muntin centre lines for a w x h light, x centred, y from 0. Each (p, q, layer)."""
-    L = []
-    if pattern == "bars":
-        n = max(3, round(w / .085))
-        L = [((-w / 2 + w * i / n, 0), (-w / 2 + w * i / n, h), 0) for i in range(1, n)]
-        L += [((-w / 2, h * t), (w / 2, h * t), 1) for t in ((.2, .5, .8) if h > .9 else (.5,))]
-    elif pattern == "diamond":
-        g = .17
-        for i in range(-int(h / g) - 1, int(w / g) + 2):
-            x = -w / 2 + i * g
-            for s, k in ((1, 0), (-1, 1)):
-                a = (x, 0) if s > 0 else (-x, 0)
-                c = _clip(a, (a[0] + s * h, h), w, h)
-                if c:
-                    L.append((*c, k))
-    elif pattern == "steps":
-        g, k = .105, 0
-        while w / 2 - g * k > .09 and h / 2 - g * k > .09 and k < 5:
-            a, b0, b1 = w / 2 - g * k, g * k, h - g * k
-            if k:
-                L += [((-a, b0), (a, b0), 1), ((-a, b1), (a, b1), 1), ((-a, b0), (-a, b1), 0), ((a, b0), (a, b1), 0)]
-            nx, ny = max(1, round(2 * a / .42)), max(1, round((b1 - b0) / .42))
-            for i in range(nx):
-                x = -a + 2 * a * (i + (.5 if k % 2 else .28 + .44 * (nx == 1) * .5)) / nx
-                L += [((x, b0), (x, b0 + g), 0), ((x, b1 - g), (x, b1), 0)]
-            for i in range(ny):
-                y = b0 + (b1 - b0) * (i + .5) / ny
-                L += [((-a, y), (-a + g, y), 1), ((a - g, y), (a, y), 1)]
-            k += 1
-    elif pattern == "lantern":
-        a, b0, b1 = w * .27, h * .24, h * .76
-        L = [((-a, b0), (a, b0), 1), ((-a, b1), (a, b1), 1), ((-a, 0), (-a, h), 0), ((a, 0), (a, h), 0), ((-w / 2, b0), (-a, b0), 1), ((a, b0), (w / 2, b0), 1),
-             ((-w / 2, b1), (-a, b1), 1), ((a, b1), (w / 2, b1), 1)]
-        n = max(2, round(2 * a / .10))
-        for i in range(1, n):
-            x = -a + 2 * a * i / n
-            L += [((x, 0), (x, b0), 0), ((x, b1), (x, h), 0)]
-        n = max(2, round((b1 - b0) / .10))
-        for i in range(1, n):
-            y = b0 + (b1 - b0) * i / n
-            L += [((-w / 2, y), (-a, y), 1), ((a, y), (w / 2, y), 1)]
-    elif pattern == "ice":
-        polys = [[(-w / 2, 0), (w / 2, 0), (w / 2, h), (-w / 2, h)]]
-        while len(polys) < max(8, int(w * h / .035)):
-            polys.sort(key=lambda q: -abs(sum(q[i - 1][0] * q[i][1] - q[i][0] * q[i - 1][1] for i in range(len(q)))))
-            q = polys.pop(0)
-            e = [math.dist(q[i], q[(i + 1) % len(q)]) for i in range(len(q))]
-            i = e.index(max(e))
-            j = max((x for x in range(len(q)) if x != i), key=lambda x: e[x] * (.6 + .4 * rng.random()) * (1 if (x - i) % len(q) not in (1, len(q) - 1) or len(q) < 4 else .4))
-            i, j = sorted((i, j))
-            t, u = rng.uniform(.33, .67), rng.uniform(.33, .67)
-            a = tuple(q[i][k] + (q[(i + 1) % len(q)][k] - q[i][k]) * t for k in (0, 1))
-            b = tuple(q[j][k] + (q[(j + 1) % len(q)][k] - q[j][k]) * u for k in (0, 1))
-            L.append((a, b, len(L) % 3))
-            polys += [q[:i + 1] + [a, b] + q[j + 1:], [a] + q[i + 1:j + 1] + [b]]
-    else:
-        n, k = max(2, round(w / .125)), max(2, round(h / .16))
-        L = [((-w / 2 + w * i / n, 0), (-w / 2 + w * i / n, h), 0) for i in range(1, n)] + [((-w / 2, h * i / k), (w / 2, h * i / k), 1) for i in range(1, k)]
-    return L
+    return LATTICE_LINES.get(pattern, _grid_lines)(w, h, rng)
 
 
 def paper_tone(m):
@@ -248,6 +271,18 @@ def upright(m, centre, width, depth, levels, mat, color, bevel=.003, rotation=No
         m.faces.append(tuple(range(start, start + 8))[::sign])
         m.fuv.append(ring[:-1][::sign])
         m.fmat.append(m.slot(mat))
+
+
+def _paper(m, at, rot, b0, lw, lh, color, retainers, sheet_tone):
+    """The sheet behind the muntins, now and then with a patch."""
+    c = at(0, b0 + lh / 2, -.016)
+    dirt, away = sheet_tone or paper_tone(m)
+    m.box(c, (lw + .01, .003, lh + .01), "Paper_Window", rot, 0, (.1 + .25 * dirt, 0, away, color[3]))
+    if m.rng.random() < .22 and lw > .4:  # a patched pane
+        s = m.rng.uniform(.13, .24)
+        px, py = m.rng.uniform(-lw / 2 + s, lw / 2 - s), b0 + m.rng.uniform(s, max(s + .01, lh - s))
+        # a second sheet of the same paper, a little dirtier, as bright or as dark as the pane it mends
+        m.box(at(px, py, -.018 if retainers else -.0195), (s, .002 if retainers else .003, s * 1.2), "Paper_Window", rot, 0, (.25 + .25 * dirt, 0, away, color[3]))
 
 
 def lattice(m: Mesh, x, y, z, w, h, yaw=0.0, pattern="grid", paper=True, skirt=0.0, mat=DARK, frame=.055, thick=.05, tilt=None, color=DRY, *, retainers=False, sheet_tone=None, grip=0):
@@ -309,14 +344,7 @@ def lattice(m: Mesh, x, y, z, w, h, yaw=0.0, pattern="grid", paper=True, skirt=0
             sides = [(i, (i + 1) % 4, (i + 1) % 4 + 4, i + 4) for i in range(4)]
             m.add(verts, sides + [(3, 2, 1, 0), (4, 5, 6, 7)], mat, color=color, grain=f[:, :2] @ u, jitter=False)
     if paper:
-        c = at(0, b0 + lh / 2, -.016)
-        dirt, away = sheet_tone or paper_tone(m)
-        m.box(c, (lw + .01, .003, lh + .01), "Paper_Window", rot, 0, (.1 + .25 * dirt, 0, away, color[3]))
-        if m.rng.random() < .22 and lw > .4:  # a patched pane
-            s = m.rng.uniform(.13, .24)
-            px, py = m.rng.uniform(-lw / 2 + s, lw / 2 - s), b0 + m.rng.uniform(s, max(s + .01, lh - s))
-            # a second sheet of the same paper, a little dirtier, as bright or as dark as the pane it mends
-            m.box(at(px, py, -.018 if retainers else -.0195), (s, .002 if retainers else .003, s * 1.2), "Paper_Window", rot, 0, (.25 + .25 * dirt, 0, away, color[3]))
+        _paper(m, at, rot, b0, lw, lh, color, retainers, sheet_tone)
 
 
 def shutter(m: Mesh, x, y, z, w, h, yaw=0.0, open=0.0, hinge="L", mat=DARK, boards=None):
@@ -511,17 +539,8 @@ def _levels(z0, z1, dry, wood):
     return np.append(z, z1 - z0) + z0
 
 
-def skin(m: Mesh, p0, p1, z0, top, kind, out=0.0, seed=0, board=.21, dry=False, edges=True, thick=.09, drip=True):
-    """One wall face from p0 to p1 (outside on the right of travel), standing `out` metres off the line.
-    drip: True where an eave, beam or sill stands over the top edge, False where the wall simply carries on, or (a, b) metres along it."""
-    p0, p1 = np.asarray(p0, float)[:2], np.asarray(p1, float)[:2]
-    L = float(np.linalg.norm(p1 - p0))
-    if L < .02:
-        return
-    d = (p1 - p0) / L
-    nrm = np.array([d[1], -d[0]])
-    ztop = (lambda x, y: np.full(np.shape(x), float(top))) if np.isscalar(top) else np.vectorize(top)
-    wood, lap = kind in ("planks", "worn", "pale"), kind == "lap"
+def _skin_cuts(m, L, wood, lap, board, dry):
+    """Stations along the face, how proud each stands and its (grime, wear)."""
     if lap:      # horizontal weatherboards, each lower edge proud of the one below
         s = np.linspace(0, L, max(1, round(L / 2.0)) + 1)
         off, tone = np.zeros(len(s)), np.tile([.2, .12], (len(s), 1))
@@ -541,6 +560,54 @@ def skin(m: Mesh, p0, p1, z0, top, kind, out=0.0, seed=0, board=.21, dry=False, 
         s = np.linspace(0, L, n + 1)
         off = np.zeros(len(s))
         tone = np.tile([.16, .05], (len(s), 1))
+    return s, off, tone
+
+
+def _weather_face(O, col, X, Y, Z, S, zt, z0, kind, seed, dry, drip):
+    """Unevenness, lost lime and drip runs of plaster, brick and stone, written into O and col."""
+    w = Noise(f"{seed}w", 1.1)(X, Y, Z)
+    O += .007 * w
+    if kind in ("plaster", "damp") and not dry:  # G is the share of lime lost: feet, ends and a few leaks. R at the head hangs drip runs
+        foot = np.exp(-(Z - z0) / .5) * (.9 if z0 < .05 else 0)
+        q = Noise(f"{seed}p", .9)(X, Y, Z * .7) * .5 + .5
+        lost = np.clip((foot + .10) * np.clip(q * 1.9 - .55, 0, 1) + .85 * np.clip(q - .80, 0, 1) * 2.2, 0, .8)
+        edge = np.zeros_like(lost)
+        edge[1:-1, 1:-1] = 1
+        O -= .010 * lost * edge
+        col[..., 1] = lost * (.8 if kind == "damp" else .62)
+        hang = float(drip) if isinstance(drip, bool) else ((S >= drip[0] - .06) & (S <= drip[1] + .06)).astype(float)
+        head = hang * np.exp(-(zt[None, :] - Z) / .30) * (.25 + .5 * (Noise(f"{seed}g", .8)(X, Y, 0) * .5 + .5))
+        col[..., 0] = np.clip(.08 + .20 * (Noise(f"{seed}h", 1.4)(X, Y, Z * .5) * .5 + .5) + head, 0, 1)
+    elif kind in ("stone", "brick"):
+        O += (.028 if kind == "stone" else .004) * Noise(f"{seed}r", .28)(X, Y, Z)
+    O[:, 0] = O[:, -1] = 0
+
+
+def _board_faces(m, P, col, uv, x, y, zt, s, O, nrm, z0, out, kind, wood, dry):
+    """Boards over their backing sheet. Returns the face moved back behind that sheet, for the returns at the ends."""
+    lap = not wood
+    for i in range(0, P.shape[1 if wood else 0], 2):       # every board is its own face with its own piece of grain
+        k = (slice(None), slice(i, i + 2)) if wood else slice(i, i + 2)
+        sheet(m, P[k], _MAT[kind], col[k], uv[k])
+    rear = out + float(O.min()) - BED
+    k = np.arange(len(s)) if lap else np.append(np.arange(0, len(s), 2), len(s) - 1)       # follows a sloping head
+    zb = np.stack([np.full(len(k), z0), zt[k]])
+    sheet(m, np.stack([np.broadcast_to(x[k] + nrm[0] * rear, zb.shape), np.broadcast_to(y[k] + nrm[1] * rear, zb.shape), zb], -1), JOINT, (SOOT, 0, 0, 1.0 if dry else 0))
+    return P - np.array([*(nrm * (O.max() - O.min() + BED)), 0])       # the returns below end behind that sheet
+
+
+def skin(m: Mesh, p0, p1, z0, top, kind, out=0.0, seed=0, board=.21, dry=False, edges=True, thick=.09, drip=True):
+    """One wall face from p0 to p1 (outside on the right of travel), standing `out` metres off the line.
+    drip: True where an eave, beam or sill stands over the top edge, False where the wall simply carries on, or (a, b) metres along it."""
+    p0, p1 = np.asarray(p0, float)[:2], np.asarray(p1, float)[:2]
+    L = float(np.linalg.norm(p1 - p0))
+    if L < .02:
+        return
+    d = (p1 - p0) / L
+    nrm = np.array([d[1], -d[0]])
+    ztop = (lambda x, y: np.full(np.shape(x), float(top))) if np.isscalar(top) else np.vectorize(top)
+    wood, lap = kind in ("planks", "worn", "pale"), kind == "lap"
+    s, off, tone = _skin_cuts(m, L, wood, lap, board, dry)
     x, y = p0[0] + d[0] * s, p0[1] + d[1] * s
     zt = ztop(x, y)
     base = _levels(z0, float(zt.max()), dry, wood)
@@ -563,33 +630,11 @@ def skin(m: Mesh, p0, p1, z0, top, kind, out=0.0, seed=0, board=.21, dry=False, 
         col[..., 0] += .3 * row[:, :1]
         col[..., 1] += .25 * row[:, 1:] ** 2
     elif not wood:
-        w = Noise(f"{seed}w", 1.1)(X, Y, Z)
-        O += .007 * w
-        if kind in ("plaster", "damp") and not dry:  # G is the share of lime lost: feet, ends and a few leaks. R at the head hangs drip runs
-            foot = np.exp(-(Z - z0) / .5) * (.9 if z0 < .05 else 0)
-            q = Noise(f"{seed}p", .9)(X, Y, Z * .7) * .5 + .5
-            lost = np.clip((foot + .10) * np.clip(q * 1.9 - .55, 0, 1) + .85 * np.clip(q - .80, 0, 1) * 2.2, 0, .8)
-            edge = np.zeros_like(lost)
-            edge[1:-1, 1:-1] = 1
-            O -= .010 * lost * edge
-            col[..., 1] = lost * (.8 if kind == "damp" else .62)
-            hang = float(drip) if isinstance(drip, bool) else ((S >= drip[0] - .06) & (S <= drip[1] + .06)).astype(float)
-            head = hang * np.exp(-(zt[None, :] - Z) / .30) * (.25 + .5 * (Noise(f"{seed}g", .8)(X, Y, 0) * .5 + .5))
-            col[..., 0] = np.clip(.08 + .20 * (Noise(f"{seed}h", 1.4)(X, Y, Z * .5) * .5 + .5) + head, 0, 1)
-        elif kind in ("stone", "brick"):
-            O += (.028 if kind == "stone" else .004) * Noise(f"{seed}r", .28)(X, Y, Z)
-        O[:, 0] = O[:, -1] = 0
+        _weather_face(O, col, X, Y, Z, S, zt, z0, kind, seed, dry, drip)
     P = np.stack([X + nrm[0] * (out + O), Y + nrm[1] * (out + O), Z], -1)
     uv = np.stack([S, Z] if not lap else [Z, S], -1)
     if wood or lap:
-        for i in range(0, P.shape[1 if wood else 0], 2):       # every board is its own face with its own piece of grain
-            k = (slice(None), slice(i, i + 2)) if wood else slice(i, i + 2)
-            sheet(m, P[k], _MAT[kind], col[k], uv[k])
-        rear = out + float(O.min()) - BED
-        k = np.arange(len(s)) if lap else np.append(np.arange(0, len(s), 2), len(s) - 1)       # follows a sloping head
-        zb = np.stack([np.full(len(k), z0), zt[k]])
-        sheet(m, np.stack([np.broadcast_to(x[k] + nrm[0] * rear, zb.shape), np.broadcast_to(y[k] + nrm[1] * rear, zb.shape), zb], -1), JOINT, (SOOT, 0, 0, 1.0 if dry else 0))
-        P = P - np.array([*(nrm * (O.max() - O.min() + BED)), 0])       # the returns below end behind that sheet
+        P = _board_faces(m, P, col, uv, x, y, zt, s, O, nrm, z0, out, kind, wood, dry)
     else:
         sheet(m, P, _MAT[kind], col, uv)
     if edges:

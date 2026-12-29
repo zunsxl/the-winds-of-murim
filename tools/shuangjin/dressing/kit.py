@@ -346,6 +346,22 @@ def coil(c, R, r, turns, layers=1, seed=0.0):
 
 
 # -- cane and straw --------------------------------------------------------------------------------------------------
+def _weave_wall(m, ringpt, at, N, T, run, amp, thick, col):
+    """The close wicker wall behind the bands, seen from both sides."""
+    for off, turn in ((-amp - thick * .6, 1), (-amp - thick * .6 - .006, -1)):
+        v = [ringpt(2 * math.pi * i / N, at(t)[0] + off, at(t)[1]) for t in T for i in range(N)]
+        f, uv = [], []
+        for k in range(len(T) - 1):
+            for i in range(N):
+                j = (i + 1) % N
+                q = (k * N + i, k * N + j, (k + 1) * N + j, (k + 1) * N + i)
+                u0, u1, w0, w1 = i * .05, (i + 1) * .05, T[k] * run, T[k + 1] * run
+                w = np.array([[u0, w0], [u1, w0], [u1, w1], [u0, w1]])
+                f.append(q if turn > 0 else q[::-1])
+                uv.append(w if turn > 0 else w[::-1])
+        m.add(v, f, CANE, uvs=uv, color=col + (.2, 0, 0, 0))
+
+
 def weave(m, prof, stakes=22, rows=12, band=None, mat=BAMBOO, stake_mat=None, square=0.0, c=(0, 0, 0), col=None, amp=.0045, thick=.005,
           rim=.011, base=True, aspect=1.0, per=2):
     """Woven vessel, prof [(radius, z)] bottom to top. Split-cane bands ride over and under round stakes, close against a wicker
@@ -367,18 +383,7 @@ def weave(m, prof, stakes=22, rows=12, band=None, mat=BAMBOO, stake_mat=None, sq
     stakes += stakes % 2
     N = max(16, stakes)
     T = np.linspace(0, 1, max(4, min(8, rows // 2 + 2)))
-    for off, turn in ((-amp - thick * .6, 1), (-amp - thick * .6 - .006, -1)):      # the wall behind the bands, seen from both sides
-        v = [ringpt(2 * math.pi * i / N, at(t)[0] + off, at(t)[1]) for t in T for i in range(N)]
-        f, uv = [], []
-        for k in range(len(T) - 1):
-            for i in range(N):
-                j = (i + 1) % N
-                q = (k * N + i, k * N + j, (k + 1) * N + j, (k + 1) * N + i)
-                u0, u1, w0, w1 = i * .05, (i + 1) * .05, T[k] * s[-1], T[k + 1] * s[-1]
-                w = np.array([[u0, w0], [u1, w0], [u1, w1], [u0, w1]])
-                f.append(q if turn > 0 else q[::-1])
-                uv.append(w if turn > 0 else w[::-1])
-        m.add(v, f, CANE, uvs=uv, color=col + (.2, 0, 0, 0))
+    _weave_wall(m, ringpt, at, N, T, s[-1], amp, thick, col)
     w = 2 * math.pi * float(prof[:, 0].max()) / stakes * .16
     for i in range(stakes):
         a = 2 * math.pi * i / stakes

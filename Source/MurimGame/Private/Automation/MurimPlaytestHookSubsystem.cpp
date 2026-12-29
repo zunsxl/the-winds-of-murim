@@ -2159,7 +2159,8 @@ void UMurimPlaytestHookSubsystem::UpdateHeroWatchdog()
 	const bool bHeroLive = (Hero != nullptr);
 	const FVector Feet = bHeroLive ? Hero->GetFeetCm() : FVector::ZeroVector;
 	FPlaytestExtraState& Extra = GetExtraState(this);
-	if (Extra.HeroWatchdog.Update(FPlatformTime::Seconds(), bHeroLive, Feet))
+	const double NowSec = bHeroLive ? Hero->GetWorld()->GetTimeSeconds() : 0.0;
+	if (Extra.HeroWatchdog.Update(NowSec, bHeroLive, Feet))
 	{
 		UE_LOG(LogMurimGame, Warning, TEXT("Playtest hero stuck detected (count=%d, pos=(%.1f,%.1f,%.1f))"),
 		       Extra.HeroWatchdog.StuckEventCount, Feet.X, Feet.Y, Feet.Z);

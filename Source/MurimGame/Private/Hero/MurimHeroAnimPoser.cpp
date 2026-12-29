@@ -20,6 +20,7 @@ constexpr double GHalfLifePerRad = 0.030; // A pose far from the new one takes l
 constexpr double GHangingToeCm = 9.5;     // From the ball joint to the outside of the sandal as it turns over
 constexpr double GHangsCmPerSec = 280.0;  // Rising for it at once would jerk the knee
 constexpr double GAnkleUnderHipCm = 16.0;
+constexpr double GSandalCmPerSec = 140.0; // Aside for the other sandal. At once it jolts the leg, slower the shoes cross
 constexpr double GMostToeBendDeg = 62.0;
 constexpr double GToesBackDegPerSec = 800.0; // Off the ground they straighten out in a tenth of a second
 constexpr double GToesDegPerSec2 = 40000.0;
@@ -313,11 +314,29 @@ bool CanPass(const FMurimHeroPoseInput& Input, int32 Side)
 	return !Goal.bPlanted && !Input.Score.Feet[Side].bAir;
 }
 
+/** How much of a move a point can make before it leaves the body's own clear footprint. A move inwards is free. */
+double ShareInside(const FVector& From, const FVector& By)
+{
+	constexpr double InsideCm = 31.0; // Inside the capsule, including a 3 cm margin.
+	const double Square = By.SizeSquared2D();
+	if (Square < UE_SMALL_NUMBER)
+	{
+		return 1.0;
+	}
+	const double Along = From.X * By.X + From.Y * By.Y;
+	const double Over = FMath::Max(0.0, From.SizeSquared2D() - InsideCm * InsideCm);
+	const double Under = FMath::Max(0.0, InsideCm * InsideCm - From.SizeSquared2D());
+	const double Share = Over > 0.0 ? -2.0 * Along / Square
+	                                : (FMath::Sqrt(Along * Along + Square * Under) - Along) / Square;
+	return FMath::Clamp(Share, 0.0, 1.0);
+}
+
 // The heel rotates around the ball even in the first frame of a lift.
 // A gap at the ankles alone cannot keep it clear of the opposite toes.
-void ClearSandals(const FMurimHeroPoseInput& Input, const FMurimHeroRig& Rig, const FVector (&Normals)[2],
-                  FMurimHeroPrint (&Print)[2])
+void SandalRoom(const FMurimHeroPoseInput& Input, const FMurimHeroRig& Rig, const FVector (&Normals)[2],
+                const FMurimHeroPrint (&Print)[2], FVector (&OutBy)[2])
 {
+	OutBy[0] = OutBy[1] = FVector::ZeroVector;
 	if (!Input.Score.bTurning || Input.Score.bOnTreads || Input.Goals[0].bAtRim || Input.Goals[1].bAtRim)
 	{
 		return;
@@ -344,15 +363,11 @@ void ClearSandals(const FMurimHeroPoseInput& Input, const FMurimHeroRig& Rig, co
 	const double Shift = FMath::Min(6.0, Need * (Free[0] && Free[1] ? 0.5 : 1.0));
 	for (int32 Side = 0; Side < 2; ++Side)
 	{
-		// Only move a free sole within the body's own clear footprint.
+		// A foot that a wall holds back has no room to give.
 		if (Free[Side] && Input.Goals[Side].HeldBackCm.IsNearlyZero())
 		{
 			const FVector By = Gap.GetSafeNormal2D() * (Side ? Shift : -Shift);
-			constexpr double InsideCm = 31.0; // Inside the capsule, including a 3 cm margin.
-			if ((Toe[Side] + By).Size2D() <= InsideCm && (Heel[Side] + By).Size2D() <= InsideCm)
-			{
-				Print[Side].BallCm += By;
-			}
+			OutBy[Side] = By * FMath::Min(ShareInside(Toe[Side], By), ShareInside(Heel[Side], By));
 		}
 	}
 }
@@ -485,6 +500,7 @@ void FMurimHeroPoser::Init(const FMurimHeroRig& InRig)
 	KneeSpeed[0] = KneeSpeed[1] = 0.0;
 	AnkleRoomCm[0] = AnkleRoomCm[1] = 0.0;
 	AnkleRoomSpeed[0] = AnkleRoomSpeed[1] = 0.0;
+	SandalCm[0] = SandalCm[1] = FVector::ZeroVector;
 	FlatDeg[0] = FlatDeg[1] = 0.0;
 	ChestLead = HeadLead = FMurimHeroLead{};
 	LeftDeg = LastFacingDeg = 0.0;
@@ -1154,6 +1170,24 @@ void FMurimHeroPoser::SeparateSwing(const FMurimHeroPoseInput& Input, const FVec
 	}
 }
 
+/** The room can be gone from one frame to the next, at a wall or as the turn ends. The foot takes a few to follow. */
+void FMurimHeroPoser::ClearSandals(const FMurimHeroPoseInput& Input, const FVector (&Normals)[2],
+                                   FMurimHeroPrint (&InOutWanted)[2])
+{
+	FVector By[2];
+	SandalRoom(Input, Rig, Normals, InOutWanted, By);
+	for (int32 Side = 0; Side < 2; ++Side)
+	{
+		if (Input.bSnap || !CanPass(Input, Side))
+		{
+			SandalCm[Side] = FVector::ZeroVector; // A planted sole stays where it is
+			continue;
+		}
+		SandalCm[Side] += (By[Side] - SandalCm[Side]).GetClampedToMaxSize(GSandalCmPerSec * Input.Dt);
+		InOutWanted[Side].BallCm += SandalCm[Side];
+	}
+}
+
 void FMurimHeroPoser::PlaceFeet(const FMurimHeroPoseInput& Input)
 {
 	FMurimHeroPrint Wanted[2];
@@ -1174,7 +1208,7 @@ void FMurimHeroPoser::PlaceFeet(const FMurimHeroPoseInput& Input)
 		                    .GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector);
 	}
 	SeparateSwing(Input, Normals, Wanted);
-	ClearSandals(Input, Rig, Normals, Wanted);
+	ClearSandals(Input, Normals, Wanted);
 	ShiftHips(Input, Wanted);
 	const double Want = WantedPelvisCm(Input, Wanted, Normals);
 	if (Input.bSnap)

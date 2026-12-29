@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import ctypes
 import os
+import subprocess
 import sys
+import time
 import unittest
 from pathlib import Path
 from typing import Any
@@ -183,7 +185,7 @@ class GateTest(FlowCase):
             return mock.Mock(returncode=0, stdout='{"gates": []}', stderr="")
 
         cache_dir = self.root / "custom-cache"
-        with mock.patch.object(flow.subprocess, "run", fake_run):
+        with mock.patch.object(flow, "run_bounded", fake_run):
             flow.run_gate_runner(
                 self.work, ["repo-hygiene"], "--paths", "tools/calc.py",
                 cache_dir=cache_dir, timeout_sec=100, fail_fast=True,
@@ -195,6 +197,9 @@ class GateTest(FlowCase):
             with mock.patch.dict("os.environ", {"MURIM_GATE_CACHE_DIR": str(self.root / "env-cache")}):
                 flow.run_gate_runner(self.work, ["repo-hygiene"], "--paths", "tools/calc.py", timeout_sec=600)
             flow.run_all_gates(self.pipe, self.work, "HEAD", timeout_sec=180)
+            with mock.patch.dict("os.environ"):
+                os.environ.pop("GITHUB_ACTIONS", None)
+                flow.run_gate_runner(self.work, ["test-impact"], timeout_sec=1200)
 
         cmd0, to0 = recorded[0]
         self.assertEqual(to0, 100)
@@ -217,6 +222,21 @@ class GateTest(FlowCase):
         self.assertEqual(to3, 180)
         self.assertEqual(cmd3[cmd3.index("--test-timeout") + 1], "135")
         self.assertEqual(cmd3[cmd3.index("--cache-dir") + 1], str(self.pipe.state_path.parent / "murim-gate-cache"))
+
+        cmd4, to4 = recorded[4]
+        self.assertEqual((to4, cmd4[cmd4.index("--test-timeout") + 1]), (1200, "400"))
+
+    def test_a_command_over_its_limit_leaves_no_process_behind(self) -> None:
+        started, survived = self.root / "started", self.root / "survived"
+        inner = f"import pathlib, time; pathlib.Path({str(started)!r}).touch(); time.sleep(12); pathlib.Path({str(survived)!r}).touch()"
+        outer = f"import subprocess, sys; subprocess.run([sys.executable, '-c', {inner!r}])"
+        begun = time.monotonic()
+        with self.assertRaises(subprocess.TimeoutExpired):
+            flow.run_bounded([sys.executable, "-c", outer], timeout=4, env=dict(os.environ))
+        self.assertLess(time.monotonic() - begun, 11)
+        self.assertTrue(started.exists(), "the inner process never ran")
+        time.sleep(max(0.0, 14 - (time.monotonic() - begun)))
+        self.assertFalse(survived.exists(), "the inner process outlived the limit")
 
     def test_run_gate_runner_warm_cache_hits_on_repeat_run(self) -> None:
         cache_dir = self.root / "warm-cache"

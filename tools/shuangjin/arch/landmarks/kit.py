@@ -91,6 +91,75 @@ def sheet(m, origin, eu, ev, us, vs, mat, holes=(), top=None, color=(0, 0, 0, 0)
     return range(m.count, m.count)
 
 
+def _reveals(m, at, eu, ez, out, ln, t, z0, z1, zt, us, top, end, holes, mat, color):
+    """Everything that shows the thickness of a wall: jambs, sills and heads of its holes, its foot, head and ends."""
+    def strip(p, q, facing):
+        """Reveal quad band between two exterior-face points, spanning the thickness."""
+        p, q = np.asarray(p, float), np.asarray(q, float)
+        quad = np.array([p + out * t / 2, q + out * t / 2, q - out * t / 2, p - out * t / 2])
+        nn = np.cross(quad[1] - quad[0], quad[2] - quad[0])
+        m.add(quad if nn @ facing > 0 else quad[::-1], [(0, 1, 2, 3)], mat, color=color)
+
+    for p, q, c, d in holes:
+        if c > z0 + 1e-4:
+            strip(at(p, c), at(q, c), ez)
+        if top is None or d < zt - 1e-4:
+            strip(at(p, d), at(q, d), -ez)
+        strip(at(p, c), at(p, d), eu)
+        strip(at(q, c), at(q, d), -eu)
+    for p, q in _cut(0, ln, 0, 1, [(h[0], h[1], -1, 2) for h in holes if h[2] <= z0 + 1e-4]):
+        strip(at(p, z0), at(q, z0), -ez)
+    if top is None:
+        strip(at(0, z1), at(ln, z1), ez)
+    else:
+        for u, v in zip(us, us[1:]):
+            strip(at(u, top(u)), at(v, top(v)), ez)
+    if end(0) > z0:
+        strip(at(0, z0), at(0, end(0)), -eu)
+    if end(ln) > z0:
+        strip(at(ln, z0), at(ln, end(ln)), eu)
+
+
+def _cover_strips(m, at, eu, out, sg, ln, t, z0, z1, top, holes, mat_, color):
+    """Bevelled strips over the board joints of one face. sg: 1 outside, -1 inside."""
+    k = max(1, int(round(ln / .27)))
+    deg = math.degrees(math.atan2(eu[1], eu[0]))
+    for i in range(k + 1):
+        u = min(max(ln * i / k, .02), ln - .02)
+        hi = z1 if top is None else top(u)
+        for p, q in _cut(z0, hi, 0, 1, [(h[2], h[3], -1, 2) for h in holes if h[0] - .02 < u < h[1] + .02]):
+            c_ = np.asarray(color, float)
+            # bevelled so flat that a lamp behind the wall cannot light its edges
+            tone = np.clip(c_ + (m.rng.uniform(-.05, .08), m.rng.uniform(0, .15), 0, 0), 0, 1)
+            rib = np.array([[at(u, v) + eu * sg * x + out * sg * (t / 2 + y) for x, y in ((-.052, .001), (-.022, .015), (.022, .015), (.052, .001))] for v in (p, q)])
+            m.add(rib.reshape(-1, 3), [(i, i + 1, i + 5, i + 4) for i in range(3)], mat_, color=tone, grain=(0, 0, 1))
+
+
+def _wall_hulls(m, at, eu, out, ln, t, z0, z1, top, end, holes, peaks):
+    """Collision for the solid parts between the holes."""
+    yaw = math.degrees(math.atan2(eu[1], eu[0]))
+    cuts = sorted({0.0, ln, *[x for h in holes for x in h[:2]]})
+    for p, q in zip(cuts, cuts[1:]):
+        mid = (p + q) / 2
+        spans, lo = [], z0
+        for h in sorted((h for h in holes if h[0] < mid < h[1]), key=lambda h: h[2]):
+            if h[2] > lo + .02:
+                spans.append((lo, h[2]))
+            lo = h[3]
+        hi = z1 if top is None else max(top(p), top(q))
+        if top is not None and not any(h[0] < mid < h[1] for h in holes):
+            pts = [at(u, z) + out * s * t / 2 for u in (p, q) for z in (z0, max(z0 + .05, end(u))) for s in (-1, 1)]
+            pk = [k for k in peaks if p < k < q]
+            pts += [at(k, top(k)) + out * s * t / 2 for k in pk for s in (-1, 1)]
+            m.hull_points(pts)
+            continue
+        if hi > lo + .02:
+            spans.append((lo, hi))
+        for lo_, hi_ in spans:
+            c_ = at(mid, (lo_ + hi_) / 2)
+            m.hull_box(c_, (q - p, t, hi_ - lo_), yaw)
+
+
 def wall(m, a, b, z0, z1, t=.24, ext="Plaster_Lime", inn="Plaster_Lime", holes=(), top=None, cell=.55, reveal=None, hull=True,
          color=(0, 0, 0, 0), in_color=(0, 0, 0, 1), bow=.006, peaks=(), drip=.42):
     """Solid wall with real openings and thickness. holes are (u0, u1, z0, z1) with u measured from a. top(u) shapes a gable."""
@@ -106,70 +175,14 @@ def wall(m, a, b, z0, z1, t=.24, ext="Plaster_Lime", inn="Plaster_Lime", holes=(
     # the inner face runs the other way so that it faces the room
     sheet(m, a - out * t / 2 + eu * ln, -eu, ez, [ln - u for u in reversed(us)], vs, inn, [(ln - q, ln - p, c, d) for p, q, c, d in holes],
           None if top is None else (lambda u: top(ln - u)), in_color, bow)
-    r = reveal or inn
-
-    def strip(p, q, facing):
-        """Reveal quad band between two exterior-face points, spanning the thickness."""
-        p, q = np.asarray(p, float), np.asarray(q, float)
-        quad = np.array([p + out * t / 2, q + out * t / 2, q - out * t / 2, p - out * t / 2])
-        nn = np.cross(quad[1] - quad[0], quad[2] - quad[0])
-        m.add(quad if nn @ facing > 0 else quad[::-1], [(0, 1, 2, 3)], r, color=color)
-
     at = lambda u, z: a + eu * u + ez * z
-    for p, q, c, d in holes:
-        if c > z0 + 1e-4:
-            strip(at(p, c), at(q, c), ez)
-        if top is None or d < zt - 1e-4:
-            strip(at(p, d), at(q, d), -ez)
-        strip(at(p, c), at(p, d), eu)
-        strip(at(q, c), at(q, d), -eu)
-    for p, q in _cut(0, ln, 0, 1, [(h[0], h[1], -1, 2) for h in holes if h[2] <= z0 + 1e-4]):
-        strip(at(p, z0), at(q, z0), -ez)
-    if top is None:
-        strip(at(0, z1), at(ln, z1), ez)
-    else:
-        for u, v in zip(us, us[1:]):
-            strip(at(u, top(u)), at(v, top(v)), ez)
     end = (lambda u: z1) if top is None else top
-    if end(0) > z0:
-        strip(at(0, z0), at(0, end(0)), -eu)
-    if end(ln) > z0:
-        strip(at(ln, z0), at(ln, end(ln)), eu)
-    for mat_, sg in ((ext, 1), (inn, -1)):   # plank walls are boards under cover strips, never a flat sheet
+    _reveals(m, at, eu, ez, out, ln, t, z0, z1, zt, us, top, end, holes, reveal or inn, color)
+    for mat_, sg, tone_ in ((ext, 1, color), (inn, -1, in_color)):   # plank walls are boards under cover strips, never a flat sheet
         if mat_.startswith("Timber"):
-            k = max(1, int(round(ln / .27)))
-            deg = math.degrees(math.atan2(eu[1], eu[0]))
-            for i in range(k + 1):
-                u = min(max(ln * i / k, .02), ln - .02)
-                hi = z1 if top is None else top(u)
-                for p, q in _cut(z0, hi, 0, 1, [(h[2], h[3], -1, 2) for h in holes if h[0] - .02 < u < h[1] + .02]):
-                    c_ = np.asarray(color if sg > 0 else in_color, float)
-                    # bevelled so flat that a lamp behind the wall cannot light its edges
-                    tone = np.clip(c_ + (m.rng.uniform(-.05, .08), m.rng.uniform(0, .15), 0, 0), 0, 1)
-                    rib = np.array([[at(u, v) + eu * sg * x + out * sg * (t / 2 + y) for x, y in ((-.052, .001), (-.022, .015), (.022, .015), (.052, .001))] for v in (p, q)])
-                    m.add(rib.reshape(-1, 3), [(i, i + 1, i + 5, i + 4) for i in range(3)], mat_, color=tone, grain=(0, 0, 1))
+            _cover_strips(m, at, eu, out, sg, ln, t, z0, z1, top, holes, mat_, tone_)
     if hull:
-        yaw = math.degrees(math.atan2(eu[1], eu[0]))
-        cuts = sorted({0.0, ln, *[x for h in holes for x in h[:2]]})
-        for p, q in zip(cuts, cuts[1:]):
-            mid = (p + q) / 2
-            spans, lo = [], z0
-            for h in sorted((h for h in holes if h[0] < mid < h[1]), key=lambda h: h[2]):
-                if h[2] > lo + .02:
-                    spans.append((lo, h[2]))
-                lo = h[3]
-            hi = z1 if top is None else max(top(p), top(q))
-            if top is not None and not any(h[0] < mid < h[1] for h in holes):
-                pts = [at(u, z) + out * s * t / 2 for u in (p, q) for z in (z0, max(z0 + .05, end(u))) for s in (-1, 1)]
-                pk = [k for k in peaks if p < k < q]
-                pts += [at(k, top(k)) + out * s * t / 2 for k in pk for s in (-1, 1)]
-                m.hull_points(pts)
-                continue
-            if hi > lo + .02:
-                spans.append((lo, hi))
-            for lo_, hi_ in spans:
-                c_ = at(mid, (lo_ + hi_) / 2)
-                m.hull_box(c_, (q - p, t, hi_ - lo_), yaw)
+        _wall_hulls(m, at, eu, out, ln, t, z0, z1, top, end, holes, peaks)
 
 
 def _cut(u0, u1, v0, v1, holes):
@@ -180,6 +193,20 @@ def _cut(u0, u1, v0, v1, holes):
             continue
         parts = [s for (p, q) in parts for s in ((p, min(q, a)), (max(p, b), q)) if s[1] - s[0] > .03]
     return parts
+
+
+def _plank_bed(m, p, q, ra, rb, joints, z, thick, swap, under, mat):
+    """Strips inside one row of boards, so that no joint is an opening."""
+    # the bed: strips under the joints only, too narrow to be taken for a floor
+    strips = [(p, q, ra, ra + .02), (p, q, rb - .02, rb)] + [(max(p, u - .02), min(q, u + .02), ra, rb) for u in joints]
+    for side, off in ((1, -min(.005, thick * .4)), (-1, -thick + min(.005, thick * .4))):       # seen from above and from below
+        zb, up_ = (z - off, -side) if under else (z + off, side)
+        for c, d, e, f in strips:
+            face = np.array([(c, e, zb), (d, e, zb), (d, f, zb), (c, f, zb)], float)
+            if swap:
+                face = face[:, [1, 0, 2]]
+            nn = np.cross(face[1] - face[0], face[2] - face[0])[2]
+            m.add(face if nn * up_ > 0 else face[::-1], [(0, 1, 2, 3)], mat, color=(.7, 0, 0, 1))
 
 
 def planks(m, x0, x1, y0, y1, z, along="x", mat="Timber_Worn", width=.24, thick=.045, holes=(), length=4.2, gap=.003, color=(0, 0, 0, 1),
@@ -200,16 +227,7 @@ def planks(m, x0, x1, y0, y1, z, along="x", mat="Timber_Worn", width=.24, thick=
                 joints.append(u)
                 u += length * r.uniform(.8, 1.1)
             joints.append(q)
-            # the bed: strips under the joints only, too narrow to be taken for a floor
-            strips = [(p, q, ra, ra + .02), (p, q, rb - .02, rb)] + [(max(p, u - .02), min(q, u + .02), ra, rb) for u in joints]
-            for side, off in ((1, -min(.005, thick * .4)), (-1, -thick + min(.005, thick * .4))):       # seen from above and from below
-                zb, up_ = (z - off, -side) if under else (z + off, side)
-                for c, d, e, f in strips:
-                    face = np.array([(c, e, zb), (d, e, zb), (d, f, zb), (c, f, zb)], float)
-                    if swap:
-                        face = face[:, [1, 0, 2]]
-                    nn = np.cross(face[1] - face[0], face[2] - face[0])[2]
-                    m.add(face if nn * up_ > 0 else face[::-1], [(0, 1, 2, 3)], mat, color=(.7, 0, 0, 1))
+            _plank_bed(m, p, q, ra, rb, joints, z, thick, swap, under, mat)
             for s, e in zip(joints, joints[1:]):
                 dz, tone = r.uniform(-lift, lift), r.uniform(-.04, .06)
                 s, e, ch = s + .001, e - .001, min(.003, (vb - va) * .08)
@@ -633,6 +651,20 @@ def facing(a, b):
     return a, ln, eu, n, math.degrees(math.atan2(n[0], -n[1]))
 
 
+def _bay_dado(m, P, runs, w, z0, sill, t, dado, deg, ex, shelter):
+    """Panelled dado and sill under the sashes, one length per run of panels."""
+    for i0, i1 in runs:
+        c_, l_ = (i0 + i1) * w / 2, (i1 - i0) * w
+        m.box(P(c_, z0 + sill / 2), (l_, t * .4, sill), dado, deg, 0, ex)
+        for i in range(i0, i1 + 1):
+            u = min(max(i * w, i0 * w + .05), i1 * w - .05)
+            m.box(P(u, z0 + sill / 2), (.09, t, sill), "Timber_Dark", deg, .008, ex)
+        for zz, h in ((.09, .18), (sill * .62, .07)):
+            m.box(P(c_, z0 + zz), (l_, t * .92, h), "Timber_Dark", deg, .008, (ex[0] + (.25 if zz < .2 else 0), .1, 0, shelter))
+        m.box(P(c_, z0 + sill), (l_, t + .1, .1), "Timber_Dark", deg, .012, (.1, .35, 0, shelter))
+        m.hull_box(P(c_, z0 + sill / 2), (l_, t, sill), deg)
+
+
 def screen_bay(m, a, b, z0, z1, n=3, sill=.9, head=2.6, pattern="grid", paper=True, opened=(), transom=.45, upper="Plaster_Lime", upper_in=None,
                top=None, ajar=38, dado="Timber_Dark", out=0.0, shelter=1.0, t=.12, walk=None):
     """Timber window bay between two posts: panelled dado, sill, sashes, transom light, infill above. opened lists propped or missing sashes.
@@ -647,16 +679,8 @@ def screen_bay(m, a, b, z0, z1, n=3, sill=.9, head=2.6, pattern="grid", paper=Tr
     P = lambda u, z, q=0.0: a + eu * u + o * q + np.array([0, 0, z])
     w = ln / n
     runs = [(0, n)] if not walk else [r for r in ((0, walk[0]), (walk[1], n)) if r[1] > r[0]]
-    for i0, i1 in runs if sill > .15 else ():
-        c_, l_ = (i0 + i1) * w / 2, (i1 - i0) * w
-        m.box(P(c_, z0 + sill / 2), (l_, t * .4, sill), dado, deg, 0, ex)
-        for i in range(i0, i1 + 1):
-            u = min(max(i * w, i0 * w + .05), i1 * w - .05)
-            m.box(P(u, z0 + sill / 2), (.09, t, sill), "Timber_Dark", deg, .008, ex)
-        for zz, h in ((.09, .18), (sill * .62, .07)):
-            m.box(P(c_, z0 + zz), (l_, t * .92, h), "Timber_Dark", deg, .008, (ex[0] + (.25 if zz < .2 else 0), .1, 0, shelter))
-        m.box(P(c_, z0 + sill), (l_, t + .1, .1), "Timber_Dark", deg, .012, (.1, .35, 0, shelter))
-        m.hull_box(P(c_, z0 + sill / 2), (l_, t, sill), deg)
+    if sill > .15:
+        _bay_dado(m, P, runs, w, z0, sill, t, dado, deg, ex, shelter)
     if walk:
         for i in walk:
             if 0 < i < n:

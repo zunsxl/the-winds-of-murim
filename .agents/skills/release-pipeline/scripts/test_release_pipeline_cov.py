@@ -31,6 +31,7 @@ for entry in (SCRIPTS_DIR, REPO_ROOT / "tests"):
 import release_pipeline_flow as flow
 import release_pipeline_release as rel_mod
 import release_pipeline_state as state_mod
+from flow_fixture import write_release_config
 from pipeline_git_fixture import use_native_git_on_windows
 
 SHA_1 = "1" * 40
@@ -62,34 +63,7 @@ def _make_tar_bytes(entries: list[tuple[str, str, bytes | str]]) -> bytes:
 
 
 def _make_release_config_file(root: Path, **release_overrides: Any) -> Path:
-    rel_cfg: dict[str, Any] = {
-        "enabled": True,
-        "buildAndReleaseOnGameChanges": True,
-        "buildPathPrefixes": ["Source/", "Content/", "Config/", "Build/"],
-        "buildExactPaths": ["VERSION", "TheWindsOfMurim.uproject"],
-        "platform": "Win64",
-        "clientConfig": "Shipping",
-        "artifactPrefix": "TheWindsOfMurim",
-        "tagPrefix": "v",
-        "draft": False,
-        "prerelease": False,
-        "autoBumpPatch": True,
-        "useWinMirror": False,
-        "buildLockFile": str(root / "build.lock"),
-    }
-    rel_cfg.update(release_overrides)
-    cfg_path = root / "orchestrator.json"
-    cfg_path.write_text(
-        json.dumps(
-            {
-                "project": {"repository": "zunsxl/the-winds-of-murim", "defaultBase": "main"},
-                "releasePipeline": {"release": rel_cfg},
-            }
-        ),
-        encoding="utf-8",
-        newline="\n",
-    )
-    return cfg_path
+    return write_release_config(root / "orchestrator.json", root / "build.lock", **release_overrides)
 
 
 def _make_flow_pipeline(root: Path, **dispatch_overrides: Any) -> tuple[Path, flow.Pipeline]:
@@ -1068,8 +1042,8 @@ class TestReleasePipelineFlowCoverage(unittest.TestCase):
             mock.patch.object(flow, "gate_python", return_value=sys.executable),
             mock.patch.object(flow, "TRUSTED_ROOT", self.trusted),
             mock.patch.object(
-                flow.subprocess,
-                "run",
+                flow,
+                "run_bounded",
                 return_value=subprocess.CompletedProcess(["py"], 1, stdout="not-json", stderr="boom"),
             ),
         ):
