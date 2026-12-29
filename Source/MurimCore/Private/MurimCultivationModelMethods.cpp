@@ -79,6 +79,8 @@ int32 FMurimCultivationModel::CountSessions(EMurimCultivationPath Path, int32 St
 {
 	const int32 Goal = FMath::Min(Stages, MurimCultivation::StageCount);
 	FMurimCultivationPathState Ahead = At(Path);
+	// A step under trial needs nothing more, even if stages have been retuned to need more since it began.
+	Ahead.Effort = Ahead.bTrialActive ? GetEffortPerStage() : Ahead.Effort;
 	int32 Sessions = 0;
 	while (Ahead.StagesEntered < Goal)
 	{

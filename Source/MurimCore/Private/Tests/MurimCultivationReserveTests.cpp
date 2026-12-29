@@ -6,7 +6,9 @@
 #include <cmath>
 #include <limits>
 
-// Written from docs/specs/p2-2-cultivation-paths.md and docs/cultivation-baseline.md, without sight of the model.
+// Written from docs/specs/p2-2-cultivation-paths.md, docs/specs/p2-2-cultivation-methods.md and
+// docs/cultivation-baseline.md, without sight of the model. Every cultivator here trains through Common Orthodox
+// methods, under which the paths are what they were before there were methods.
 namespace MurimCultivationReserveTest
 {
 constexpr EAutomationTestFlags Flags = EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext |
@@ -16,10 +18,14 @@ constexpr EMurimCultivationPath Body = EMurimCultivationPath::Body;
 constexpr EMurimCultivationPath Essence = EMurimCultivationPath::Essence;
 constexpr EMurimCultivationPath Soul = EMurimCultivationPath::Soul;
 constexpr EMurimCultivationPath AllPaths[] = {Body, Essence, Soul};
-constexpr EMurimCultivationActivity AllActivities[] = {
-    EMurimCultivationActivity::Combat,    EMurimCultivationActivity::Lull,
-    EMurimCultivationActivity::Rest,      EMurimCultivationActivity::Circulation,
-    EMurimCultivationActivity::Seclusion, EMurimCultivationActivity::Rehabilitation};
+constexpr EMurimCultivationActivity AllActivities[] = {EMurimCultivationActivity::Combat,
+                                                       EMurimCultivationActivity::Lull,
+                                                       EMurimCultivationActivity::Rest,
+                                                       EMurimCultivationActivity::Circulation,
+                                                       EMurimCultivationActivity::Seclusion,
+                                                       EMurimCultivationActivity::Rehabilitation,
+                                                       EMurimCultivationActivity::MethodSeclusion,
+                                                       EMurimCultivationActivity::Reflection};
 constexpr int32 Summit = 36;
 
 int32 Idx(EMurimCultivationPath Path)
@@ -60,8 +66,27 @@ FMurimCultivationPathState On(const FMurimCultivationModel& Model, EMurimCultiva
 
 bool Unchanged(const FMurimCultivationModel& Model, const FMurimCultivationState& Before)
 {
-	const FMurimCultivationState Now = Model.GetState();
-	return Now.Paths[0] == Before.Paths[0] && Now.Paths[1] == Before.Paths[1] && Now.Paths[2] == Before.Paths[2];
+	return Model.GetState() == Before;
+}
+
+/** Learns the Common Orthodox method of every path and practices it at once, as a first method allows. */
+void TakeUpMethods(FMurimCultivationModel& Model)
+{
+	for (const EMurimCultivationMethod Method :
+	     {EMurimCultivationMethod::RiverPoleLoadBreath, EMurimCultivationMethod::LanternSteadyingCurrent,
+	      EMurimCultivationMethod::BellThroughMarketListening})
+	{
+		Model.LearnMethod(Method);
+		Model.BeginSwitch(Method);
+	}
+}
+
+/** Untrained, but ready to train on every path. */
+FMurimCultivationModel NewCultivator(const FMurimCultivationConfig& Config = {})
+{
+	FMurimCultivationModel Model(Config);
+	TakeUpMethods(Model);
+	return Model;
 }
 
 /** Trains the next step, shows Unity where there is a gate to pass, and leaves the trial to the caller. */
@@ -95,7 +120,7 @@ void Climb(FAutomationTestBase& Test, FMurimCultivationModel& Model, EMurimCulti
 /** All three paths at the same stage. */
 FMurimCultivationModel Triple(FAutomationTestBase& Test, int32 Stages, const FMurimCultivationConfig& Config = {})
 {
-	FMurimCultivationModel Model(Config);
+	FMurimCultivationModel Model = NewCultivator(Config);
 	for (const EMurimCultivationPath Path : AllPaths)
 	{
 		Climb(Test, Model, Path, Stages);
@@ -189,6 +214,7 @@ FMurimCultivationConfig OddConfig()
 	Config.BloodEssenceRestHours = 0.5;
 	Config.EssenceHours = 10.0;
 	Config.EssenceFavorableHours = 6.0;
+	Config.EssenceThinHours = 18.0;
 	Config.SoulEssenceHours = 40.0;
 	Config.RehabilitationHours = 20.0;
 	Config.InjuredBloodEssenceShare = 0.25;
@@ -221,7 +247,7 @@ bool FMurimCultivationOverstrainT36Test::RunTest(const FString& Parameters)
 			const FMurimCultivationState Before = Model.GetState();
 			Fail(*this, Model, Path, EMurimTrialOutcome::Overstrain);
 			ExpectExact(*this, Model.GetInjuryHoursLeft(Path), 48.0, TEXT("A new injury"));
-			Expect(*this, On(Model, Path).StagesEntered == Peak && On(Model, Path).Sessions == 10,
+			Expect(*this, On(Model, Path).StagesEntered == Peak && On(Model, Path).Effort == 10000,
 			       TEXT("Rank and sessions stay"));
 			Expect(*this, On(Model, Path).DemonstratedDepth == EMurimDaoDepth::Unity, TEXT("Insight stays"));
 
@@ -261,7 +287,7 @@ bool FMurimCultivationOverstrainT36Test::RunTest(const FString& Parameters)
 			Pass(Model, EMurimCultivationActivity::Rehabilitation, 0.25, Path);
 			ExpectExact(*this, Model.GetInjuryHoursLeft(Path), 0.0, TEXT("Healed after 48 hours"));
 			Expect(*this, !Model.IsInjured(Path), TEXT("No longer injured"));
-			Expect(*this, On(Model, Path).Sessions == 10, TEXT("Treatment costs time alone"));
+			Expect(*this, On(Model, Path).Effort == 10000, TEXT("Treatment costs time alone"));
 			Climb(*this, Model, Path, Peak + 1);
 		}
 	}
@@ -481,8 +507,8 @@ bool FMurimCultivationCapacityT37Test::RunTest(const FString& Parameters)
 {
 	using namespace MurimCultivationReserveTest;
 
-	FMurimCultivationModel Usual;
-	FMurimCultivationModel Odd(OddConfig());
+	FMurimCultivationModel Usual = NewCultivator();
+	FMurimCultivationModel Odd = NewCultivator(OddConfig());
 	for (const EMurimCultivationPath Path : AllPaths)
 	{
 		ExpectExact(*this, Usual.GetReserveCapacity(Path), 0.0, TEXT("Untrained holds nothing"));
@@ -527,7 +553,7 @@ bool FMurimCultivationNoRefillT37Test::RunTest(const FString& Parameters)
 	{
 		for (const EMurimCultivationPath Path : AllPaths)
 		{
-			FMurimCultivationModel Model(Set == 0 ? FMurimCultivationConfig{} : Odd);
+			FMurimCultivationModel Model = NewCultivator(Set == 0 ? FMurimCultivationConfig{} : Odd);
 			Climb(*this, Model, Path, 1);
 			ExpectExact(*this, Model.GetReserve(Path), Starts[Set][Idx(Path)], TEXT("Early 1 starts full"));
 			ExpectExact(*this, Model.GetReserveCapacity(Path), Starts[Set][Idx(Path)], TEXT("Early 1 capacity"));
@@ -555,7 +581,7 @@ bool FMurimCultivationSpendT37Test::RunTest(const FString& Parameters)
 	// 25 fits 4, 8 and 16 times
 	for (int32 Realm = 1; Realm <= 3; ++Realm)
 	{
-		FMurimCultivationModel Model;
+		FMurimCultivationModel Model = NewCultivator();
 		Climb(*this, Model, Essence, (Realm - 1) * 4 + 1);
 		FillAll(Model);
 		int32 Casts = 0;
@@ -568,7 +594,7 @@ bool FMurimCultivationSpendT37Test::RunTest(const FString& Parameters)
 	}
 
 	// 300 at Late 2 and Peak 2
-	FMurimCultivationModel Surge;
+	FMurimCultivationModel Surge = NewCultivator();
 	Climb(*this, Surge, Essence, 7);
 	FillAll(Surge);
 	const double AtLate = Surge.GetReserve(Essence);
@@ -583,7 +609,7 @@ bool FMurimCultivationSpendT37Test::RunTest(const FString& Parameters)
 	ExpectExact(*this, Surge.GetReserve(Essence), AtPeak - 300.0, TEXT("Exactly 300 is deducted"));
 
 	// 6,400 at Peak 6 and Early 7
-	FMurimCultivationModel Fireball;
+	FMurimCultivationModel Fireball = NewCultivator();
 	Climb(*this, Fireball, Essence, 24);
 	FillAll(Fireball);
 	Expect(*this, !Fireball.TrySpend(Essence, 6400.0), TEXT("6,400 does not fit at Peak 6"));
@@ -747,13 +773,26 @@ bool FMurimCultivationRecoveryT37Test::RunTest(const FString& Parameters)
 	struct FTable
 	{
 		FMurimCultivationConfig Config;
-		double HoursToFull[6][3]; // By activity and path. 0 where nothing comes back
+		double HoursToFull[8][3]; // By activity and path. 0 where nothing comes back
 	};
-	const FTable Tables[] = {
-	    {FMurimCultivationConfig{},
-	     {{0.0, 0.0, 0.0}, {1.0, 0.0, 0.0}, {0.25, 0.0, 0.0}, {0.25, 8.0, 0.0}, {0.25, 0.0, 96.0}, {0.25, 0.0, 0.0}}},
-	    {OddConfig(),
-	     {{0.0, 0.0, 0.0}, {2.0, 0.0, 0.0}, {0.5, 0.0, 0.0}, {0.5, 10.0, 0.0}, {0.5, 0.0, 40.0}, {0.5, 0.0, 0.0}}}};
+	const FTable Tables[] = {{FMurimCultivationConfig{},
+	                          {{0.0, 0.0, 0.0},
+	                           {1.0, 0.0, 0.0},
+	                           {0.25, 0.0, 0.0},
+	                           {0.25, 8.0, 0.0},
+	                           {0.25, 0.0, 96.0},
+	                           {0.25, 0.0, 0.0},
+	                           {0.25, 0.0, 0.0},
+	                           {0.25, 0.0, 0.0}}},
+	                         {OddConfig(),
+	                          {{0.0, 0.0, 0.0},
+	                           {2.0, 0.0, 0.0},
+	                           {0.5, 0.0, 0.0},
+	                           {0.5, 10.0, 0.0},
+	                           {0.5, 0.0, 40.0},
+	                           {0.5, 0.0, 0.0},
+	                           {0.5, 0.0, 0.0},
+	                           {0.5, 0.0, 0.0}}}};
 	for (const FTable& Table : Tables)
 	{
 		for (const int32 Stages : {1, 14, 36})
@@ -773,6 +812,7 @@ bool FMurimCultivationRecoveryT37Test::RunTest(const FString& Parameters)
 						}
 						const FMurimCultivationState Before = Model.GetState();
 						Pass(Model, Activity, Hours);
+						FMurimCultivationState Rest = Model.GetState();
 						for (const EMurimCultivationPath Path : AllPaths)
 						{
 							const FString Where =
@@ -797,7 +837,9 @@ bool FMurimCultivationRecoveryT37Test::RunTest(const FString& Parameters)
 							FMurimCultivationPathState Other = On(Model, Path);
 							Other.Reserve = Start;
 							Expect(*this, Other == Before.Paths[Idx(Path)], Where + TEXT(", time only moves reserves"));
+							Rest.Paths[Idx(Path)].Reserve = Start;
 						}
+						Expect(*this, Rest == Before, TEXT("Time moves nothing beside the paths"));
 					}
 				}
 			}
@@ -1407,7 +1449,7 @@ bool FMurimCultivationTreatmentT36Test::RunTest(const FString& Parameters)
 			{
 				continue; // The longest treatment once is enough
 			}
-			FMurimCultivationModel Hurt(Config);
+			FMurimCultivationModel Hurt = NewCultivator(Config);
 			Climb(*this, Hurt, Body, 8);
 			FillAll(Hurt);
 			const double Whole = Hurt.GetReserveCapacity(Body);
@@ -1515,9 +1557,9 @@ bool FMurimCultivationAttributesT38Test::RunTest(const FString& Parameters)
 		const double Speed = bOdd ? 1.05 : 1.04;
 		const double Durability = bOdd ? 1.3 : 1.35;
 		const double Spirit = bOdd ? 1.4 : 1.35;
-		FMurimCultivationModel Fighter(Config);
-		FMurimCultivationModel Mystic(Config);
-		FMurimCultivationModel Caster(Config);
+		FMurimCultivationModel Fighter = NewCultivator(Config);
+		FMurimCultivationModel Mystic = NewCultivator(Config);
+		FMurimCultivationModel Caster = NewCultivator(Config);
 		FMurimBodyAttributes Last;
 		double LastSpirit = 1.0;
 		for (int32 Stages = 0; Stages <= Summit; ++Stages)
@@ -1663,7 +1705,7 @@ bool FMurimCultivationMarksT38Test::RunTest(const FString& Parameters)
 	Model.TrySpend(Essence, Model.GetReserve(Essence));
 	Model.TrySpend(Soul, Model.GetReserve(Soul));
 	ExpectFatigue(*this, Model, EMurimBodyFatigue::Fresh, 1.0, TEXT("The other two reserves empty"));
-	FMurimCultivationModel Dual;
+	FMurimCultivationModel Dual = NewCultivator();
 	Climb(*this, Dual, Essence, 5);
 	Climb(*this, Dual, Soul, 5);
 	EmptyAll(*this, Dual);

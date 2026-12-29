@@ -6,7 +6,9 @@
 #include "MurimCultivationModel.h"
 #include <limits>
 
-// Written from docs/specs/p2-2-cultivation-paths.md and docs/cultivation-baseline.md, without sight of the model.
+// Written from docs/specs/p2-2-cultivation-paths.md, docs/specs/p2-2-cultivation-methods.md and
+// docs/cultivation-baseline.md, without sight of the model. Every cultivator here trains through Common Orthodox
+// methods, under which the paths are what they were before there were methods.
 namespace MurimCultivationPathTest
 {
 constexpr EAutomationTestFlags Flags = EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext |
@@ -57,25 +59,38 @@ int32 StagesOf(const FMurimCultivationModel& Model, EMurimCultivationPath Path)
 	return Model.GetRank(Path).StagesEntered;
 }
 
-/** Every path, or every path but one, is exactly as it was. */
+/** Learns the Common Orthodox method of every path and practices it at once, as a first method allows. */
+void TakeUpMethods(FMurimCultivationModel& Model)
+{
+	for (const EMurimCultivationMethod Method :
+	     {EMurimCultivationMethod::RiverPoleLoadBreath, EMurimCultivationMethod::LanternSteadyingCurrent,
+	      EMurimCultivationMethod::BellThroughMarketListening})
+	{
+		Model.LearnMethod(Method);
+		Model.BeginSwitch(Method);
+	}
+}
+
+/** Untrained, but ready to train on every path. */
+FMurimCultivationModel NewCultivator(const FMurimCultivationConfig& Config = {})
+{
+	FMurimCultivationModel Model(Config);
+	TakeUpMethods(Model);
+	return Model;
+}
+
+/** Every path, or every path but one, is exactly as it was, and so is what belongs to no path. */
 bool Unchanged(const FMurimCultivationModel& Model, const FMurimCultivationState& Before)
 {
-	const FMurimCultivationState Now = Model.GetState();
-	return Now.SchemaVersion == Before.SchemaVersion && Now.Paths[0] == Before.Paths[0] &&
-	       Now.Paths[1] == Before.Paths[1] && Now.Paths[2] == Before.Paths[2];
+	return Model.GetState() == Before;
 }
 
 bool OthersUnchanged(const FMurimCultivationModel& Model, const FMurimCultivationState& Before,
                      EMurimCultivationPath Except)
 {
-	for (const EMurimCultivationPath Path : AllPaths)
-	{
-		if (Path != Except && !(On(Model, Path) == Before.Paths[Idx(Path)]))
-		{
-			return false;
-		}
-	}
-	return true;
+	FMurimCultivationState Now = Model.GetState();
+	Now.Paths[Idx(Except)] = Before.Paths[Idx(Except)];
+	return Now == Before;
 }
 
 /** The guide's table of gates, typed in again. */
@@ -161,12 +176,14 @@ bool FMurimCultivationLadderT32Test::RunTest(const FString& Parameters)
 	for (const EMurimCultivationPath Path : AllPaths)
 	{
 		FMurimCultivationModel Model;
-		const FMurimCultivationState Start = Model.GetState();
 		for (const EMurimCultivationPath Each : AllPaths)
 		{
 			Expect(*this, On(Model, Each) == FMurimCultivationPathState{}, TEXT("A new cultivator is untrained"));
 		}
+		Expect(*this, Unchanged(Model, FMurimCultivationState{}), TEXT("A new cultivator has nothing at all"));
 		Expect(*this, !Model.IsImmortal(), TEXT("A new cultivator is mortal"));
+		TakeUpMethods(Model);
+		const FMurimCultivationState Start = Model.GetState();
 
 		for (int32 Stages = 1; Stages <= Summit; ++Stages)
 		{
@@ -285,7 +302,7 @@ bool FMurimCultivationPortionsT33Test::RunTest(const FString& Parameters)
 
 	for (const EMurimCultivationPath Path : AllPaths)
 	{
-		FMurimCultivationModel Model;
+		FMurimCultivationModel Model = NewCultivator();
 		Climb(*this, Model, Path, 1);
 
 		// In portions, the last one too large
@@ -324,7 +341,7 @@ bool FMurimCultivationPortionsT33Test::RunTest(const FString& Parameters)
 	// Negative numbers count as zero, and one vast offer inside a realm still trains one step
 	for (const EMurimCultivationPath Path : AllPaths)
 	{
-		FMurimCultivationModel Model;
+		FMurimCultivationModel Model = NewCultivator();
 		Climb(*this, Model, Path, 1);
 		Model.Train(Path, 4);
 		const FMurimCultivationState Before = Model.GetState();
@@ -336,6 +353,60 @@ bool FMurimCultivationPortionsT33Test::RunTest(const FString& Parameters)
 		ExpectInt(*this, Model.Train(Path, MaxInt), 6, TEXT("A vast offer inside a realm"));
 		ExpectInt(*this, StagesOf(Model, Path), 2, TEXT("One call never trains two steps"));
 		ExpectInt(*this, Model.GetRemainingSessions(Path), 10, TEXT("The next step is untouched"));
+	}
+	return !HasAnyErrors();
+}
+
+// T-CORE-33: Methods rules 1 and 4. Without a method the steps cost what they always do, and no session is taken. A
+// method opens its own path and no other.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimCultivationNoMethodT33Test,
+                                 "MurimCore.Cultivation.T_CORE_33_NoTrainingWithoutAMethod",
+                                 MurimCultivationPathTest::Flags)
+
+bool FMurimCultivationNoMethodT33Test::RunTest(const FString& Parameters)
+{
+	using namespace MurimCultivationPathTest;
+
+	constexpr EMurimCultivationMethod Methods[] = {EMurimCultivationMethod::RiverPoleLoadBreath,
+	                                               EMurimCultivationMethod::LanternSteadyingCurrent,
+	                                               EMurimCultivationMethod::BellThroughMarketListening};
+	const FMurimCultivationRank Last = FMurimCultivationRank::Make(9, EMurimCultivationStage::Peak);
+	for (const EMurimCultivationPath Path : AllPaths)
+	{
+		FMurimCultivationModel Model;
+		for (const EMurimCultivationMethod Method : Methods)
+		{
+			// Knowing a method is not practicing it, and practicing one on another path does not help
+			Model.LearnMethod(Method);
+			if (Method != Methods[Idx(Path)])
+			{
+				Expect(*this, Model.BeginSwitch(Method), TEXT("A first method is taken up"));
+			}
+		}
+		for (const FMurimCultivationModel& Start : {FMurimCultivationModel{}, Model})
+		{
+			for (const EMurimCultivationSurroundings Ground :
+			     {EMurimCultivationSurroundings::Ordinary, EMurimCultivationSurroundings::Favorable,
+			      EMurimCultivationSurroundings::Thin})
+			{
+				const FString Where =
+				    FString::Printf(TEXT("%s without a method on ground %d"), Label(Path), static_cast<int32>(Ground));
+				FMurimCultivationModel Idle = Start;
+				const FMurimCultivationState Before = Idle.GetState();
+				Expect(*this, Idle.GetMethod(Path) == EMurimCultivationMethod::None, Where + TEXT(", none"));
+				for (const int32 Offer : {1, 9, 10, 11, MaxInt})
+				{
+					ExpectInt(*this, Idle.Train(Path, Offer, Ground), 0, Where + TEXT(", sessions used"));
+				}
+				Expect(*this, Unchanged(Idle, Before), Where + TEXT(", nothing changes"));
+				ExpectInt(*this, Idle.GetRemainingSessions(Path, Ground), 10, Where + TEXT(", the step"));
+				ExpectInt(*this, Idle.GetSessionsTo(Path, Last, Ground), 360, Where + TEXT(", the ladder"));
+				ExpectInt(*this, Idle.PreviewBreakthrough(Path).MissingSessions, 10, Where + TEXT(", missing"));
+				ExpectRefused(*this, Idle, Path, Where);
+			}
+		}
+		Expect(*this, Model.BeginSwitch(Methods[Idx(Path)]), TEXT("The path's own method is taken up"));
+		ExpectInt(*this, Model.Train(Path, 10), 10, TEXT("With it the path trains"));
 	}
 	return !HasAnyErrors();
 }
@@ -352,7 +423,7 @@ bool FMurimCultivationBreadthT33Test::RunTest(const FString& Parameters)
 	{
 		for (int32 First = 0; First < 3; ++First)
 		{
-			FMurimCultivationModel Model;
+			FMurimCultivationModel Model = NewCultivator();
 			int32 Total = 0;
 			for (int32 Stages = 1; Stages <= Summit; ++Stages)
 			{
@@ -380,7 +451,7 @@ bool FMurimCultivationBreadthT33Test::RunTest(const FString& Parameters)
 		{
 			if (Path != Paused)
 			{
-				FMurimCultivationModel Model;
+				FMurimCultivationModel Model = NewCultivator();
 				Climb(*this, Model, Paused, 6);
 				Model.Train(Paused, 4);
 				const FMurimCultivationPathState Left = On(Model, Paused);
@@ -403,7 +474,7 @@ bool FMurimCultivationSessionsToT33Test::RunTest(const FString& Parameters)
 
 	for (const EMurimCultivationPath Path : AllPaths)
 	{
-		FMurimCultivationModel Model;
+		FMurimCultivationModel Model = NewCultivator();
 		ExpectInt(*this, Model.GetSessionsTo(Path, FMurimCultivationRank::Make(9, EMurimCultivationStage::Peak)), 360,
 		          TEXT("Untrained to Peak 9"));
 		for (int32 From = 0; From <= Summit; ++From)
@@ -429,7 +500,7 @@ bool FMurimCultivationSessionsToT33Test::RunTest(const FString& Parameters)
 	}
 
 	// A failed trial adds nothing to the way
-	FMurimCultivationModel Model;
+	FMurimCultivationModel Model = NewCultivator();
 	Prepare(Model, EMurimCultivationPath::Soul);
 	Model.ResolveBreakthrough(EMurimCultivationPath::Soul, Model.BeginBreakthrough(EMurimCultivationPath::Soul),
 	                          EMurimTrialOutcome::Failure);
@@ -450,7 +521,7 @@ bool FMurimCultivationSessionEdgesT33Test::RunTest(const FString& Parameters)
 
 	for (const EMurimCultivationPath Path : AllPaths)
 	{
-		FMurimCultivationModel Model;
+		FMurimCultivationModel Model = NewCultivator();
 		for (int32 Peak = 0; Peak < Summit; Peak += 4)
 		{
 			Climb(*this, Model, Path, Peak);
@@ -467,7 +538,7 @@ bool FMurimCultivationSessionEdgesT33Test::RunTest(const FString& Parameters)
 			}
 		}
 
-		FMurimCultivationModel Climber;
+		FMurimCultivationModel Climber = NewCultivator();
 		for (int32 From = 0; From <= Summit; ++From)
 		{
 			Climb(*this, Climber, Path, From);
@@ -496,7 +567,7 @@ bool FMurimCultivationPreviewT34Test::RunTest(const FString& Parameters)
 
 	for (const EMurimCultivationPath Path : AllPaths)
 	{
-		FMurimCultivationModel Climber;
+		FMurimCultivationModel Climber = NewCultivator();
 		EMurimDaoDepth Shown = EMurimDaoDepth::None;
 		for (int32 Stages = 0; Stages <= Summit; ++Stages)
 		{
@@ -570,7 +641,7 @@ bool FMurimCultivationRefusalT34Test::RunTest(const FString& Parameters)
 
 	for (const EMurimCultivationPath Path : AllPaths)
 	{
-		FMurimCultivationModel Climber;
+		FMurimCultivationModel Climber = NewCultivator();
 		for (int32 Stages = 0; Stages < Summit; ++Stages)
 		{
 			const FString Where = FString::Printf(TEXT("%s stage %d"), Label(Path), Stages);
@@ -646,7 +717,7 @@ bool FMurimCultivationTrialT34Test::RunTest(const FString& Parameters)
 		for (int32 Peak = 0; Peak < Summit; Peak += 4)
 		{
 			const FString Where = FString::Printf(TEXT("%s from stage %d"), Label(Path), Peak);
-			FMurimCultivationModel Model;
+			FMurimCultivationModel Model = NewCultivator();
 			for (const EMurimCultivationPath Other : AllPaths)
 			{
 				Climb(*this, Model, Other, Other == Path ? Peak : 2); // The others have something to lose
@@ -661,7 +732,7 @@ bool FMurimCultivationTrialT34Test::RunTest(const FString& Parameters)
 			Expect(*this, Trial != 0, Where + TEXT(", the trial begins"));
 			ExpectInt(*this, Model.GetActiveTrial(Path), Trial, Where + TEXT(", the trial under way"));
 			ExpectInt(*this, StagesOf(Model, Path), Peak, Where + TEXT(", beginning is not entering"));
-			ExpectInt(*this, On(Model, Path).Sessions, 10, Where + TEXT(", beginning costs no training"));
+			ExpectInt(*this, On(Model, Path).Effort, 10000, Where + TEXT(", beginning costs no training"));
 			ExpectInt(*this, On(Model, Path).TrialsBegun, Ready.Paths[Idx(Path)].TrialsBegun + 1,
 			          Where + TEXT(", one more trial"));
 			Expect(*this, OthersUnchanged(Model, Ready, Path), Where + TEXT(", the others do not notice"));
@@ -701,7 +772,7 @@ bool FMurimCultivationTrialT34Test::RunTest(const FString& Parameters)
 				const FMurimCultivationPathState After = On(Ended, Path);
 				const bool bWon = Outcome == EMurimTrialOutcome::Success;
 				ExpectInt(*this, After.StagesEntered, bWon ? Peak + 1 : Peak, Where + TEXT(", rank after"));
-				ExpectInt(*this, After.Sessions, bWon ? 0 : 10, Where + TEXT(", sessions after"));
+				ExpectInt(*this, After.Effort, bWon ? 0 : 10000, Where + TEXT(", sessions after"));
 				ExpectInt(*this, After.TrialsBegun, Ready.Paths[Idx(Path)].TrialsBegun + 1, Where + TEXT(", count"));
 				Expect(*this, After.DemonstratedDepth == Ready.Paths[Idx(Path)].DemonstratedDepth,
 				       Where + TEXT(", the insight stays"));
@@ -742,7 +813,7 @@ bool FMurimCultivationRetryT34Test::RunTest(const FString& Parameters)
 
 	for (const EMurimCultivationPath Path : AllPaths)
 	{
-		FMurimCultivationModel Model;
+		FMurimCultivationModel Model = NewCultivator();
 		Climb(*this, Model, Path, 12);
 		ExpectInt(*this, Prepare(Model, Path), 10, TEXT("The only sessions of eleven attempts"));
 		TArray<int32> Numbers;
@@ -773,7 +844,7 @@ bool FMurimCultivationRetryT34Test::RunTest(const FString& Parameters)
 	}
 
 	// Three trials at once stay three
-	FMurimCultivationModel Model;
+	FMurimCultivationModel Model = NewCultivator();
 	int32 Trials[3] = {};
 	for (const EMurimCultivationPath Path : AllPaths)
 	{
@@ -807,7 +878,7 @@ bool FMurimCultivationFailuresT34Test::RunTest(const FString& Parameters)
 
 	for (const EMurimCultivationPath Path : AllPaths)
 	{
-		FMurimCultivationModel Climber;
+		FMurimCultivationModel Climber = NewCultivator();
 		for (int32 Peak = 0; Peak < Summit; Peak += 4)
 		{
 			const FString Where = FString::Printf(TEXT("%s from stage %d"), Label(Path), Peak);
@@ -837,7 +908,7 @@ bool FMurimCultivationFailuresT34Test::RunTest(const FString& Parameters)
 			ExpectInt(*this, StagesOf(Won, Path), Peak + 1, Where + TEXT(", Early after a thousand failures"));
 			Expect(*this, Model.ResolveBreakthrough(Path, Trial, EMurimTrialOutcome::Overstrain),
 			       Where + TEXT(", an overstrain"));
-			ExpectInt(*this, On(Model, Path).Sessions, 10, Where + TEXT(", an overstrain keeps the sessions"));
+			ExpectInt(*this, On(Model, Path).Effort, 10000, Where + TEXT(", an overstrain keeps the sessions"));
 			ExpectRefused(*this, Model, Path, Where + TEXT(", injured"));
 		}
 	}
@@ -856,7 +927,7 @@ bool FMurimCultivationGatesT35Test::RunTest(const FString& Parameters)
 	{
 		// The depth the climb itself had to show before each realm
 		EMurimDaoDepth Shown = EMurimDaoDepth::None;
-		FMurimCultivationModel Climber;
+		FMurimCultivationModel Climber = NewCultivator();
 		for (const EMurimCultivationPath Other : AllPaths)
 		{
 			if (Other != Path)
