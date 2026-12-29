@@ -1088,8 +1088,8 @@ def _is_lfs_pointer_file(path: str, size: int) -> bool:
     try:
         with open(path, "rb") as handle:
             return handle.read(len(header)) == header
-    except OSError:
-        return False
+    except OSError as exc:
+        raise OSError(f"Failed to read Git LFS preflight candidate {path}: {exc}") from exc
 
 
 def _scan_dir_lfs_pointers(top_dir: Path, *, exclude_ext: bool) -> int:
@@ -1893,10 +1893,17 @@ def _stage_nonufs_tree_direct(
         (Path(src), dst_win / dst.replace("\\", "/")) for src, dst in nonufs_pairs
     ]
 
+    bin_prefix = f"{ARTIFACT_PREFIX}/Binaries/Win64/".lower()
     for src, dst in copy_pairs:
         if client_config == "Shipping" and dst.suffix.lower() == ".pdb":
             continue
-        rel._hardlink_or_copy(src, dst)
+        dst_rel_low = dst.relative_to(dst_win).as_posix().lower()
+        if dst_rel_low.startswith(bin_prefix):
+            # Never hardlink mutable project Binaries/Win64/** outputs (including nested D3D12/tbb DLLs).
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(src, dst)
+        else:
+            rel._hardlink_or_copy(src, dst)
 
     # Always copy (never hardlink) mutable game binary & bootstrapper so stage/cache never alias UBT/UAT outputs.
     for src_bin, dst_bin in (
@@ -2080,7 +2087,7 @@ def _try_direct_parallel_stage(
             handle.write(f"\nStage command time: {stage_sec:.2f} s (direct_parallel_stage)\nBUILD SUCCESSFUL\n")
         merged_logs = True
         return stage_sec
-    except (RuntimeError, OSError) as exc:
+    except (RuntimeError, OSError, subprocess.TimeoutExpired) as exc:
         with contextlib.suppress(OSError):
             with log_path.open("a", encoding="utf-8", errors="replace") as handle:
                 for sub in (pak_out_log, io_out_log):
@@ -2731,7 +2738,7 @@ def _persist_clean_build_cache(
         build_plan,
         cook_stamp_nonce=cook_nonce,
         stage_cache_meta=stage_cache_meta,
-        recompute_binary=not build_plan["skipBuild"],
+        recompute_binary=(not build_plan["skipBuild"]) or (build_mode == "uat" and not build_plan["noCompileEditor"]),
         recompute_editor=not build_plan["noCompileEditor"],
         recompute_cook=not build_plan["skipCook"],
         preserve_editor_source_digest=preserved_ed_src or None,
@@ -3005,7 +3012,19 @@ def _commit_finalized_build(
         repo=ctx.repo,
     )
     fallback = precomputed_digests if precomputed_digests is not None else ctx.known_digests
-    final_digests = (stage_meta.get("fileDigests") if isinstance(stage_meta, dict) else None) or fallback
+    base_digests = (stage_meta.get("fileDigests") if isinstance(stage_meta, dict) else None) or fallback
+    final_digests = dict(base_digests) if isinstance(base_digests, dict) else {}
+    # Recompute digests of files rewritten in-place during fast refresh so the Desktop deploy manifest never stores stale hashes.
+    if ctx.build_mode in ("fast_nonufs_stage_refresh", "direct_ubt_fast_stage_refresh"):
+        refreshed_rels = ["Manifest_NonUFSFiles_Win64.txt"]
+        if ctx.build_mode == "direct_ubt_fast_stage_refresh":
+            refreshed_rels.append(expected_game_binary_rel(ctx.client_config))
+        for rel_path in refreshed_rels:
+            cand = ctx.pkg_root / rel_path
+            if cand.is_file():
+                final_digests[rel_path] = rel.compute_sha256(cand)
+            else:
+                final_digests.pop(rel_path, None)
     return _commit_desktop_swap(staged_ctx, final_digests=final_digests)
 
 
@@ -3121,74 +3140,90 @@ def _resolve_verification(f_verify: concurrent.futures.Future[dict[str, Any]] | 
 
 def _finalize_without_zip_hash_first(ctx: _FinalizeContext) -> tuple[dict[str, Any], dict[str, Any]]:
     """Run verify || digest/cache hashing first, then hardlink-reuse unchanged multi-GB files on Desktop."""
-    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
-        f_verify, f_cache, staging_cache_root = _submit_verify_and_cache(pool, ctx, precomputed_digests=None)
-        f_digests = None if ctx.should_cache else pool.submit(_hash_dir_files_for_deploy, ctx.pkg_root)
-        verification = _resolve_verification(f_verify)
-        if not verification["passed"]:
-            for fut in (f_cache, f_digests):
-                if fut is not None:
-                    with contextlib.suppress(Exception):
-                        fut.result()
-            if staging_cache_root is not None and staging_cache_root.exists():
-                with contextlib.suppress(OSError):
-                    _safe_rmtree(staging_cache_root)
-            raise RuntimeError("Staged build verification failed: " + "; ".join(verification["errors"]))
-        precomputed_meta = f_cache.result() if f_cache is not None else None
-        fresh_digests = (
-            (precomputed_meta.get("fileDigests") if isinstance(precomputed_meta, dict) else None)
-            if f_cache is not None
-            else (f_digests.result() if f_digests is not None else {})
-        ) or {}
+    staging_cache_root: Path | None = None
+    staged_ctx: dict[str, Any] | None = None
+    try:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+            f_verify, f_cache, staging_cache_root = _submit_verify_and_cache(pool, ctx, precomputed_digests=None)
+            f_digests = None if ctx.should_cache else pool.submit(_hash_dir_files_for_deploy, ctx.pkg_root)
+            verification = _resolve_verification(f_verify)
+            if not verification["passed"]:
+                for fut in (f_cache, f_digests):
+                    if fut is not None:
+                        with contextlib.suppress(Exception):
+                            fut.result()
+                raise RuntimeError("Staged build verification failed: " + "; ".join(verification["errors"]))
+            precomputed_meta = f_cache.result() if f_cache is not None else None
+            fresh_digests = (
+                (precomputed_meta.get("fileDigests") if isinstance(precomputed_meta, dict) else None)
+                if f_cache is not None
+                else (f_digests.result() if f_digests is not None else {})
+            ) or {}
 
-    staged_ctx = _stage_desktop_copy(
-        ctx.pkg_root,
-        ctx.desktop_dir,
-        ctx.folder_name,
-        ctx.client_config,
-        manifest_path=ctx.manifest_path,
-        staged_digests=fresh_digests,
-    )
-    deploy_info = _commit_finalized_build(
-        ctx,
-        staged_ctx,
-        precomputed_digests=fresh_digests if not ctx.should_cache else None,
-        precomputed_stage_meta=precomputed_meta,
-        staging_cache_root=staging_cache_root,
-    )
-    return verification, deploy_info
+        staged_ctx = _stage_desktop_copy(
+            ctx.pkg_root,
+            ctx.desktop_dir,
+            ctx.folder_name,
+            ctx.client_config,
+            manifest_path=ctx.manifest_path,
+            staged_digests=fresh_digests,
+        )
+        deploy_info = _commit_finalized_build(
+            ctx,
+            staged_ctx,
+            precomputed_digests=fresh_digests if not ctx.should_cache else None,
+            precomputed_stage_meta=precomputed_meta,
+            staging_cache_root=staging_cache_root,
+        )
+        return verification, deploy_info
+    except Exception:
+        _discard_staging_cache_root(staging_cache_root)
+        if staged_ctx is not None and staged_ctx["stagingDir"].exists():
+            with contextlib.suppress(OSError):
+                _safe_rmtree(staged_ctx["stagingDir"])
+        raise
 
 
 def _finalize_without_zip(ctx: _FinalizeContext) -> tuple[dict[str, Any], dict[str, Any]]:
     if _should_hash_before_desktop_stage(ctx):
         return _finalize_without_zip_hash_first(ctx)
-    with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
-        f_verify, f_cache, staging_cache_root = _submit_verify_and_cache(
-            pool, ctx, precomputed_digests=ctx.known_digests or None
-        )
-        f_stage = pool.submit(_stage_desktop_from_ctx, ctx)
-        verification = _resolve_verification(f_verify)
-        if not verification["passed"]:
-            with contextlib.suppress(Exception):
-                bad_ctx = f_stage.result()
-                _safe_rmtree(bad_ctx["stagingDir"])
-            if f_cache is not None:
+    staging_cache_root: Path | None = None
+    staged_ctx: dict[str, Any] | None = None
+    f_stage: concurrent.futures.Future[dict[str, Any]] | None = None
+    try:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
+            f_verify, f_cache, staging_cache_root = _submit_verify_and_cache(
+                pool, ctx, precomputed_digests=ctx.known_digests or None
+            )
+            f_stage = pool.submit(_stage_desktop_from_ctx, ctx)
+            verification = _resolve_verification(f_verify)
+            if not verification["passed"]:
                 with contextlib.suppress(Exception):
-                    f_cache.result()
-            if staging_cache_root is not None and staging_cache_root.exists():
-                with contextlib.suppress(OSError):
-                    _safe_rmtree(staging_cache_root)
-            raise RuntimeError("Staged build verification failed: " + "; ".join(verification["errors"]))
-        precomputed_meta = f_cache.result() if f_cache is not None else None
-        staged_ctx = f_stage.result()
+                    bad_ctx = f_stage.result()
+                    _safe_rmtree(bad_ctx["stagingDir"])
+                if f_cache is not None:
+                    with contextlib.suppress(Exception):
+                        f_cache.result()
+                raise RuntimeError("Staged build verification failed: " + "; ".join(verification["errors"]))
+            precomputed_meta = f_cache.result() if f_cache is not None else None
+            staged_ctx = f_stage.result()
 
-    deploy_info = _commit_finalized_build(
-        ctx,
-        staged_ctx,
-        precomputed_stage_meta=precomputed_meta,
-        staging_cache_root=staging_cache_root,
-    )
-    return verification, deploy_info
+        deploy_info = _commit_finalized_build(
+            ctx,
+            staged_ctx,
+            precomputed_stage_meta=precomputed_meta,
+            staging_cache_root=staging_cache_root,
+        )
+        return verification, deploy_info
+    except Exception:
+        _discard_staging_cache_root(staging_cache_root)
+        if staged_ctx is None and f_stage is not None:
+            with contextlib.suppress(Exception):
+                staged_ctx = f_stage.result()
+        if staged_ctx is not None and staged_ctx["stagingDir"].exists():
+            with contextlib.suppress(OSError):
+                _safe_rmtree(staged_ctx["stagingDir"])
+        raise
 
 
 def _finalize_post_build_stage(

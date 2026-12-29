@@ -820,12 +820,18 @@ def _compare_mirror_candidate(
 
 
 def _assert_inside_mirror(mirror_resolved: Path, target: Path) -> None:
-    """Fail closed if target (or any existing parent) escapes mirror_dir or traverses a link/junction."""
+    """Fail closed if target (or any existing/dangling parent inside mirror) escapes mirror_dir or hits a reparse point."""
     cur = target
     while True:
-        if cur.exists() and (cur.is_symlink() or (os.name == "nt" and bool(getattr(os.lstat(cur), "st_file_attributes", 0) & 0x0400))):
-            raise OSError(f"Refusing to traverse reparse point inside mirror: {cur}")
-        if cur == mirror_resolved or cur.parent == cur:
+        if cur == mirror_resolved:
+            break
+        if os.path.lexists(cur):
+            is_rep = cur.is_symlink() or (
+                os.name == "nt" and bool(getattr(os.lstat(cur), "st_file_attributes", 0) & 0x0400)
+            )
+            if is_rep:
+                raise OSError(f"Refusing to traverse reparse point inside mirror: {cur}")
+        if cur.parent == cur:
             break
         cur = cur.parent
     resolved = target.resolve()
@@ -839,12 +845,12 @@ def _delete_mirror_obsolete_paths(mirror_dir: Path, deleted_paths: list[str]) ->
         return
     mirror_resolved = mirror_dir.resolve()
     for rel_path in deleted_paths:
-        victim = mirror_dir / rel_path
+        victim = mirror_resolved / rel_path
         _assert_inside_mirror(mirror_resolved, victim)
-        if victim.exists():
+        if os.path.lexists(victim):
             os.chmod(victim, stat.S_IWRITE | stat.S_IREAD)
             victim.unlink()
-        _prune_empty_dirs(mirror_dir, victim.parent)
+        _prune_empty_dirs(mirror_resolved, victim.parent)
 
 
 def _prepare_mirror_copy_target(mirror_resolved: Path, dst: Path) -> None:
@@ -938,7 +944,7 @@ def _sync_mirror_incremental(
         rel_path, blob_sha, dirty_sha = item
         old_mt = mirror_files[rel_path][1] if rel_path in mirror_files else casefold_old_mtimes.get(rel_path.casefold(), 0)
         src = repo / rel_path
-        dst = mirror_dir / rel_path
+        dst = mirror_resolved / rel_path
         _prepare_mirror_copy_target(mirror_resolved, dst)
         st = _copy_file_fresh_mtime(src, dst, old_mtime_ns=old_mt)
         is_dirty = dirty_set is not None and rel_path in dirty_set
@@ -996,6 +1002,7 @@ def sync_windows_mirror(
     stats_out: dict[str, int] | None = None,
 ) -> None:
     mirror_dir.mkdir(parents=True, exist_ok=True)
+    mirror_dir = mirror_dir.resolve()
     if ddc_dir is not None:
         ddc_dir.mkdir(parents=True, exist_ok=True)
     exclude_external = not _cooked_maps_use_external_actors(repo)
@@ -1237,7 +1244,8 @@ def _source_file_included_for_scope(rel_posix: str, scope: str) -> bool:
         if rel_posix in ("Source/TheWindsOfMurimEditor.Target.cs", "Source/TheWindsOfMurimCookEditor.Target.cs"):
             return False
     elif scope == "editor_cook":
-        if is_test_source_rel_path(rel_posix) or rel_posix == "Source/TheWindsOfMurimEditor.Target.cs":
+        # TheWindsOfMurimCookEditorTarget inherits TheWindsOfMurimEditorTarget, so keep both target files in scope.
+        if is_test_source_rel_path(rel_posix):
             return False
     return True
 
@@ -1707,9 +1715,11 @@ def hash_files_chunked_parallel(items: list[tuple[str, Path]]) -> dict[str, str]
 
 
 def _is_mutable_binary_alias(project_root: Path, artifact_prefix: str, rel: str, item: Path) -> bool:
-    """True if staged item shares an inode with mutable Binaries/Win64/ or Intermediate/Staging/ outputs."""
-    if rel.startswith(f"{artifact_prefix}/Binaries/Win64/"):
-        mirror_bin = project_root / "Binaries" / "Win64" / item.name
+    """True if staged item shares an inode with mutable Binaries/Win64/** or Intermediate/Staging/ outputs."""
+    bin_prefix = f"{artifact_prefix}/Binaries/Win64/"
+    if rel.startswith(bin_prefix):
+        sub_rel = rel[len(bin_prefix) :]
+        mirror_bin = project_root / "Binaries" / "Win64" / Path(sub_rel)
         return mirror_bin.is_file() and os.path.samefile(item, mirror_bin)
     if rel == f"{artifact_prefix}.exe":
         boot = project_root / "Intermediate" / "Staging" / f"{artifact_prefix}.exe"
@@ -2312,6 +2322,15 @@ def _choose_uba_cache_port(desired_dir_key: str, base_port: int, host: str) -> t
     return 0, False
 
 
+def _uba_pid_owns_port_and_dir(pid: int, desired_dir_key: str, port: int) -> bool:
+    for proc_pid, _exe, cmdline in _list_windows_processes(("ubacacheservice",)):
+        if proc_pid == pid and cmdline:
+            p_dir, p_port = _extract_uba_dir_and_port(cmdline)
+            if p_dir == desired_dir_key and p_port == port:
+                return True
+    return False
+
+
 def ensure_uba_cache_service(uat_path: Path, ddc_dir: Path | None) -> str:
     if os.name != "nt" or ddc_dir is None or os.environ.get("TWOM_DISABLE_UBA_CACHE") == "1":
         return ""
@@ -2343,7 +2362,7 @@ def ensure_uba_cache_service(uat_path: Path, ddc_dir: Path | None) -> str:
     cache_dir.mkdir(parents=True, exist_ok=True)
     creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
     try:
-        subprocess.Popen(
+        proc = subprocess.Popen(
             [
                 str(cache_exe),
                 f"-dir={cache_dir}",
@@ -2361,9 +2380,14 @@ def ensure_uba_cache_service(uat_path: Path, ddc_dir: Path | None) -> str:
         return ""
     deadline = time.monotonic() + 2.5
     while time.monotonic() < deadline:
-        if _is_tcp_listening(host, port, timeout=0.1):
+        if proc.poll() is not None:
+            return ""
+        if _is_tcp_listening(host, port, timeout=0.1) and _uba_pid_owns_port_and_dir(proc.pid, desired_dir_key, port):
             return endpoint
         time.sleep(0.1)
+    if proc.poll() is None:
+        with contextlib.suppress(OSError):
+            proc.terminate()
     return ""
 
 
@@ -2462,21 +2486,6 @@ def _find_zen_tools(uat_path: Path) -> tuple[Path | None, Path | None, Path | No
         fallback = ue_bin / "zenserver.exe"
         srv_exe = fallback if fallback.is_file() else None
     return srv_exe, zen_cli, (sec_cfg if (sec_cfg is not None and sec_cfg.is_file()) else None)
-
-
-def _stop_zen_server_pid(zen_cli: Path, pid: int) -> bool:
-    try:
-        proc = subprocess.run(
-            [str(zen_cli), "down", "--pid", str(pid), "--force"],
-            stdin=subprocess.DEVNULL,
-            capture_output=True,
-            text=True,
-            check=False,
-            timeout=5,
-        )
-        return proc.returncode == 0
-    except (subprocess.TimeoutExpired, OSError):
-        return False
 
 
 def _pick_alt_zen_port(expected_data_key: str) -> tuple[int, bool]:
@@ -2792,6 +2801,16 @@ _DIRECT_STAGE_REQUIRED_GAME_INI: dict[str, str] = {
     "bpackagecompressionenableddc": "true",
     "packagecompressionminsizetoconsiderddc": "16384",
 }
+_DIRECT_STAGE_OPTIONAL_GAME_INI_DEFAULTS: dict[str, str] = {
+    "packagecompressionlevel_testshipping": "4",
+    "packagecompressionminbytessaved": "1024",
+    "packagecompressionminpercentsaved": "5",
+    "fordistribution": "false",
+    "busepakfile": "true",
+    "bgeneratechunks": "false",
+    "bbuildhttpchunkinstalldata": "false",
+    "busezenstore": "true",
+}
 _COOKED_CONTAINER_EXTS: frozenset[str] = frozenset(
     {".uasset", ".umap", ".ubulk", ".uexp", ".uptnl", ".m.ubulk", ".ushaderbytecode"}
 )
@@ -2864,8 +2883,30 @@ def _sanitize_ini_lines_for_shipping(
     return out
 
 
-def verify_shipping_packaging_ini_parity(project_root: Path) -> bool:
-    """Fail closed to UAT if DefaultGame.ini packaging flags or Config/ layout deviate from Direct Stage constants."""
+def _parse_packaging_settings_section(ini_path: Path) -> dict[str, str] | None:
+    in_pkg = False
+    seen: dict[str, str] = {}
+    try:
+        lines = ini_path.read_text(encoding="utf-8-sig", errors="replace").splitlines()
+    except OSError:
+        return None
+    for raw in lines:
+        sec_m = INI_SECTION_RE.match(raw)
+        if sec_m:
+            in_pkg = sec_m.group(1).strip() == "/Script/UnrealEd.ProjectPackagingSettings"
+            continue
+        if not in_pkg:
+            continue
+        stripped = raw.strip()
+        if not stripped or stripped.startswith(";") or "=" not in stripped:
+            continue
+        k, v = stripped.split("=", 1)
+        seen[k.lstrip("+-!.").strip().lower()] = v.strip().lower()
+    return seen
+
+
+def verify_shipping_packaging_ini_parity(project_root: Path, uat_path: Path | None = None) -> bool:
+    """Fail closed to UAT if BaseGame/DefaultGame packaging flags or Config/ layout deviate from Direct Stage constants."""
     cfg_dir = project_root / "Config"
     game_ini = cfg_dir / "DefaultGame.ini"
     if not game_ini.is_file():
@@ -2881,27 +2922,28 @@ def verify_shipping_packaging_ini_parity(project_root: Path) -> bool:
         if "/" in rel_posix or not name_low.startswith("default"):
             return False
 
-    in_pkg = False
-    seen: dict[str, str] = {}
-    try:
-        lines = game_ini.read_text(encoding="utf-8-sig", errors="replace").splitlines()
-    except OSError:
+    effective: dict[str, str] = {}
+    if uat_path is not None and len(uat_path.parents) >= 4:
+        base_ini = uat_path.parents[3] / "Engine" / "Config" / "BaseGame.ini"
+        if base_ini.is_file():
+            base_vals = _parse_packaging_settings_section(base_ini)
+            if base_vals is None:
+                return False
+            effective.update(base_vals)
+    proj_vals = _parse_packaging_settings_section(game_ini)
+    if proj_vals is None:
         return False
-    for raw in lines:
-        sec_m = INI_SECTION_RE.match(raw)
-        if sec_m:
-            in_pkg = sec_m.group(1).strip() == "/Script/UnrealEd.ProjectPackagingSettings"
-            continue
-        if not in_pkg:
-            continue
-        stripped = raw.strip()
-        if not stripped or stripped.startswith(";") or "=" not in stripped:
-            continue
-        k, v = stripped.split("=", 1)
-        seen[k.lstrip("+-!.").strip().lower()] = v.strip().lower()
+    effective.update(proj_vals)
+
     for req_k, req_v in _DIRECT_STAGE_REQUIRED_GAME_INI.items():
-        if seen.get(req_k) != req_v:
+        if effective.get(req_k) != req_v:
             return False
+    for opt_k, opt_v in _DIRECT_STAGE_OPTIONAL_GAME_INI_DEFAULTS.items():
+        if opt_k in effective and effective[opt_k] != opt_v:
+            return False
+    staging_dir_val = effective.get("stagingdirectory", "")
+    if staging_dir_val and staging_dir_val not in ('(path="")', ""):
+        return False
     return True
 
 
@@ -2928,19 +2970,19 @@ def _collect_cooked_loose_files(project_root: Path, artifact_prefix: str) -> lis
     return sorted(found)
 
 
-def _compute_direct_stage_provenance(project_root: Path, client_config: str, artifact_prefix: str) -> dict[str, str]:
-    """Hash build rules, UBT target receipt, bootstrapper, and upluginmanifest so template fails closed on drift."""
+def _compute_direct_stage_provenance(project_root: Path, client_config: str, artifact_prefix: str) -> dict[str, str] | None:
+    """Hash build rules, UBT target receipt, bootstrapper, and upluginmanifest; fail closed (None) if any is missing."""
     prov: dict[str, str] = {}
     src_dir = project_root / "Source"
+    rule_hashes: dict[str, str] = {}
     if src_dir.is_dir():
-        rule_hashes: dict[str, str] = {}
         for p in sorted(src_dir.rglob("*.cs")):
             if p.is_file() and p.name.lower().endswith((".build.cs", ".target.cs")):
                 rel = p.relative_to(project_root).as_posix()
                 rule_hashes[rel] = compute_sha256(p)
-        prov["buildRulesDigest"] = hashlib.sha256(
-            json.dumps(rule_hashes, sort_keys=True, separators=(",", ":")).encode("utf-8")
-        ).hexdigest()
+    prov["buildRulesDigest"] = hashlib.sha256(
+        json.dumps(rule_hashes, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    ).hexdigest()
     target_receipt = (
         project_root / "Binaries" / "Win64" / f"{artifact_prefix}.target"
         if client_config == "Development"
@@ -2953,7 +2995,12 @@ def _compute_direct_stage_provenance(project_root: Path, client_config: str, art
         ("bootstrapperSha256", boot_exe),
         ("upluginManifestSha256", uplugin),
     ):
-        prov[key] = compute_sha256(path) if path.is_file() else ""
+        if not path.is_file():
+            return None
+        try:
+            prov[key] = compute_sha256(path)
+        except OSError:
+            return None
     return prov
 
 
@@ -2964,18 +3011,24 @@ def direct_stage_template_key(
     artifact_prefix: str,
 ) -> str:
     """Fail-closed key tying cached UAT staging templates to exact engine, config, build rules, and staging artifacts."""
+    prov = _compute_direct_stage_provenance(project_root, client_config, artifact_prefix)
+    if prov is None:
+        return ""
+    engine_ver_sha = _read_engine_build_version_sha(uat_path)
+    ufs_cfg_digest = _compute_ufs_config_digest(project_root)
+    if not ufs_cfg_digest:
+        return ""
     exe_name = (
         f"{artifact_prefix}.exe"
         if client_config == "Development"
         else f"{artifact_prefix}-Win64-{client_config}.exe"
     )
-    prov = _compute_direct_stage_provenance(project_root, client_config, artifact_prefix)
     payload = {
         "schema": 2,
         "artifactPrefix": artifact_prefix,
         "clientConfig": client_config,
-        "engineBuildVersionSha256": _read_engine_build_version_sha(uat_path),
-        "ufsConfigDigest": _compute_ufs_config_digest(project_root),
+        "engineBuildVersionSha256": engine_ver_sha,
+        "ufsConfigDigest": ufs_cfg_digest,
         "gameBinaryRel": f"{artifact_prefix}/Binaries/Win64/{exe_name}",
         "hasDefaultCryptoIni": (project_root / "Config" / "DefaultCrypto.ini").is_file(),
         **prov,
@@ -3053,11 +3106,15 @@ def _verify_captured_project_pak_parity(
             gen_src, rel_dst = Path(m.group(1)), m.group(2).replace("\\", "/").removeprefix("../../../")
             if rel_dst.lower().startswith(f"{artifact_prefix.lower()}/config/") and rel_dst.lower().endswith(".ini"):
                 uat_ini = uat_proj_entries.get(rel_dst)
-                if uat_ini is not None and uat_ini.is_file():
+                if uat_ini is None or not uat_ini.is_file():
+                    return False
+                try:
                     gen_txt = gen_src.read_text(encoding="utf-8-sig", errors="replace").replace("\r\n", "\n")
                     uat_txt = uat_ini.read_text(encoding="utf-8-sig", errors="replace").replace("\r\n", "\n")
-                    if gen_txt != uat_txt:
-                        return False
+                except OSError:
+                    return False
+                if gen_txt != uat_txt:
+                    return False
         return True
     finally:
         with contextlib.suppress(OSError):
@@ -3073,7 +3130,10 @@ def capture_direct_stage_template(
     """Snapshot UAT's Engine PakList and static NonUFS copy list right after a clean Shipping UAT Stage."""
     if client_config != "Shipping" or (project_root / "Config" / "DefaultCrypto.ini").is_file() or len(uat_path.parents) < 4:
         return False
-    if not verify_shipping_packaging_ini_parity(project_root):
+    if not verify_shipping_packaging_ini_parity(project_root, uat_path):
+        return False
+    tpl_key = direct_stage_template_key(project_root, uat_path, client_config, artifact_prefix)
+    if not tpl_key:
         return False
     ue_root = uat_path.parents[3]
     pak_list = (
@@ -3101,7 +3161,7 @@ def capture_direct_stage_template(
         return False
     payload = {
         "schemaVersion": 2,
-        "key": direct_stage_template_key(project_root, uat_path, client_config, artifact_prefix),
+        "key": tpl_key,
         "clientConfig": client_config,
         "enginePakLines": engine_lines,
         "nonUfsPairs": nonufs_pairs,
@@ -3127,7 +3187,7 @@ def load_direct_stage_template(
     """Return verified Shipping Direct Stage template or None (fail-closed to UAT Stage-only)."""
     if client_config != "Shipping" or (project_root / "Config" / "DefaultCrypto.ini").is_file():
         return None
-    if not verify_shipping_packaging_ini_parity(project_root):
+    if not verify_shipping_packaging_ini_parity(project_root, uat_path):
         return None
     tpl_path = project_root / DIRECT_STAGE_TEMPLATE_REL
     if not tpl_path.is_file():
@@ -3138,7 +3198,8 @@ def load_direct_stage_template(
         return None
     expected_key = direct_stage_template_key(project_root, uat_path, client_config, artifact_prefix)
     if (
-        not isinstance(data, dict)
+        not expected_key
+        or not isinstance(data, dict)
         or data.get("schemaVersion") != 2
         or data.get("key") != expected_key
         or data.get("clientConfig") != client_config
@@ -3202,17 +3263,31 @@ def _collect_zen_package_entries(
     cooked_root: Path,
     entries: list[dict[str, Any]],
 ) -> tuple[list[str], list[str]] | None:
-    """Collect IoStore packagedata + bulkdata entries from Zen oplog (loose Engine files live in PakList)."""
+    """Collect IoStore packagedata + bulkdata entries from Zen oplog (fail closed on malformed items)."""
     lines: list[str] = []
     ufs_rels: list[str] = []
     seen: set[str] = set()
     for entry in entries:
-        if not isinstance(entry, dict) or "packagestoreentry" not in entry:
+        if not isinstance(entry, dict):
+            return None
+        if "packagestoreentry" not in entry:
             continue
         for bucket in ("packagedata", "bulkdata"):
-            for item in entry.get(bucket) or []:
-                rel_posix = str(item.get("filename") or "").replace("\\", "/").lstrip("/")
-                if not rel_posix or rel_posix in seen:
+            raw_bucket = entry.get(bucket)
+            if raw_bucket is None:
+                continue
+            if not isinstance(raw_bucket, list):
+                return None
+            for item in raw_bucket:
+                if not isinstance(item, dict):
+                    return None
+                raw_name = item.get("filename")
+                if not isinstance(raw_name, str):
+                    return None
+                rel_posix = raw_name.replace("\\", "/").lstrip("/")
+                if not rel_posix:
+                    return None
+                if rel_posix in seen:
                     continue
                 seen.add(rel_posix)
                 lines.append(f'"{cooked_root / Path(rel_posix)}" "../../../{rel_posix}" -compress')
@@ -4434,7 +4509,8 @@ def _build_incremental_uat_kwargs(
     clean_cook: bool,
 ) -> dict[str, Any]:
     build_kwargs: dict[str, Any] = {}
-    if build_plan["skipBuild"]:
+    # RunUAT -skipbuild skips BOTH Editor and Client compilation; only pass it when noCompileEditor is also True.
+    if build_plan["skipBuild"] and build_plan["noCompileEditor"]:
         build_kwargs["skip_build"] = True
     if build_plan["noCompileEditor"]:
         build_kwargs["no_compile_editor"] = True
