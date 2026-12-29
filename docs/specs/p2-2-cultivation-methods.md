@@ -182,7 +182,7 @@ No art is needed. This part adds no model, effect, screen, icon or sound.
 
 The guide gives no number or answer for these. The trial choices are in the rules above.
 
-1. **Residue.** 3 stagnation and 0.5 Dao Heart for each Unorthodox session, and 5 a day back in reflection. One stage at a time stays clear. Two in a row cloud the path. Steady Unorthodox training to the gate of realm 4 leaves the Dao Heart unsettled. Without any rest a whole climb with an unevolved Unorthodox method of Essence or Soul takes 354 sessions against 360 with a Common Orthodox one. With enough rest it takes 252.
+1. **Residue.** 3 stagnation and 0.5 Dao Heart for each Unorthodox session, and 5 a day back in reflection. One stage at a time stays clear. Two in a row cloud the path. Steady Unorthodox training to the gate of realm 4 leaves the Dao Heart unsettled. Without any rest a whole climb with an unevolved Unorthodox method takes 354 sessions against 360 with a Common Orthodox one. With enough rest it takes 252.
 2. **Whose stagnation.** The guide does not say whether it belongs to a path or the person. Rule 15 keeps it to the path, because nothing done on one path may slow another. The Dao Heart is shared, as the guide says.
 3. **Clouded circulation.** The guide slows circulation too. Only training is slowed here. Circulation can follow with alchemy.
 4. **Thin ground.** × 0.80 for a session and 16 hours of circulation. The guide also lets Unorthodox methods draw surges from harsh or desolate ground at a higher risk. That waits for the four tiers of Ambient Qi. Until then thin ground only harms them.
