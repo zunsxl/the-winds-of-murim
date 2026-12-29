@@ -4,6 +4,7 @@ import json
 import math
 import tempfile
 import unittest
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 from unittest import mock
 
@@ -19,13 +20,49 @@ def moved(key, **change):
     return {**copy.deepcopy(PLACES[key]), **change}
 
 
-def wrong(place):
-    return " | ".join(survey.faults(survey.survey(place, PEOPLE[place["key"]]), place))
+def bad_places():
+    """Each breaks one rule in the real city. They are surveyed side by side, the tests below only read the verdicts."""
+    x, y, z = PLACES["Watchman"]["feetCm"]
+    door = next(at for name, at, _ in city.doors() if name == "D6-01_Door_01")
+    stair = next(s for s in city.stairs() if s[0] == "tower-timber-upper")
+    return {"sunk": moved("Watchman", feetCm=[x, y, z - 4]), "floating": moved("Watchman", feetCm=[x, y, z + 4]),
+            "in a wall": moved("WaterCarrier", feetCm=[8330, -12330, 1679.5]),
+            "on the cart lane": moved("Porter", feetCm=[-13600, -4833, 200.0]),
+            "in a doorway": moved("Attendant", feetCm=[*door[:2], 2060.]),
+            "beside a stair": moved("SignalKeeper", feetCm=[*stair[2][:2], 3280.]),
+            "in the dark": moved("Pilot", feetCm=[-18200, -4150, 200.]),
+            "under a lamp of the table": moved("Porter", feetCm=[-13408, -4520, 199.9], yawDeg=-90),
+            "right under a lamp": moved("Broker", feetCm=[5649, -23812, 1820.7]),
+            "in another district": moved("Porter", feetCm=PLACES["Watchman"]["feetCm"])}
+
+
+class City:
+    """One set of workers for the whole module, so that the city is read once per worker."""
+    pool, bad = None, {}
+
+    @classmethod
+    def workers(cls):
+        cls.pool = cls.pool or ProcessPoolExecutor(8)
+        return cls.pool
+
+
+def tearDownModule():
+    if City.pool:
+        City.pool.shutdown()
+        City.pool = None
+
+
+def wrong(name):
+    """The verdict on one bad place."""
+    if not City.bad:
+        City.bad = {n: (p, City.workers().submit(survey.survey, p, PEOPLE[p["key"]])) for n, p in bad_places().items()}
+    place, row = City.bad[name]
+    return " | ".join(survey.faults(row.result(), place))
 
 
 class Places(unittest.TestCase):
     def test_all_24_keep_every_rule(self):
-        results = survey.check(survey.load())
+        results = survey.check(survey.load(), pool=City.workers())
         self.assertEqual({row["key"]: faults for row, faults in results if faults}, {})
         self.assertEqual([row["id"] for row, _ in results], list(range(1, 25)))
         # Broken light rules that only the owner may accept. They stay visible and never count as a pass.
@@ -36,36 +73,33 @@ class BadPlaces(unittest.TestCase):
     """Every rule has to catch a place that breaks it."""
 
     def test_floating_and_sunk(self):
-        x, y, z = PLACES["Watchman"]["feetCm"]
-        for off in (-4, 4):
-            self.assertIn("soles are", wrong(moved("Watchman", feetCm=[x, y, z + off])))
+        for name in ("sunk", "floating"):
+            self.assertIn("soles are", wrong(name))
 
     def test_inside_a_wall(self):
-        self.assertIn("wall SM_House_D5_02", wrong(moved("WaterCarrier", feetCm=[8330, -12330, 1679.5])))
+        self.assertIn("wall SM_House_D5_02", wrong("in a wall"))
 
     def test_on_the_cart_lane_and_its_middle(self):
-        text = wrong(moved("Porter", feetCm=[-13600, -4833, 200.0]))
+        text = wrong("on the cart lane")
         self.assertIn("cart ST-00a", text)
         self.assertIn("route ST-00a", text)
 
     def test_in_a_doorway_the_hero_cannot_pass(self):
-        x, y, z = next(at for name, at, _ in city.doors() if name == "D6-01_Door_01")
-        self.assertIn("door D6-01_Door_01", wrong(moved("Attendant", feetCm=[x, y, 2060.])))
+        self.assertIn("door D6-01_Door_01", wrong("in a doorway"))
 
     def test_beside_a_stair(self):
-        name, foot, head, _ = next(s for s in city.stairs() if s[0] == "tower-timber-upper")
-        self.assertIn(f"stair {name}", wrong(moved("SignalKeeper", feetCm=[*head[:2], 3280.])))
+        self.assertIn("stair tower-timber-upper", wrong("beside a stair"))
 
     def test_in_the_dark(self):
-        self.assertIn("lux of lamp light", wrong(moved("Pilot", feetCm=[-18200, -4150, 200.])))
+        self.assertIn("lux of lamp light", wrong("in the dark"))
 
     def test_a_lamp_that_only_the_table_knows_gives_no_light(self):
         """The city's own Fill rows never reach the map. The first Porter stood in the dark below one."""
-        self.assertIn("only 0.0 lux", wrong(moved("Porter", feetCm=[-13408, -4520, 199.9], yawDeg=-90)))
+        self.assertIn("only 0.0 lux", wrong("under a lamp of the table"))
 
     def test_right_under_a_lamp(self):
         """Here the first Broker's face burned out."""
-        self.assertIn("burns out", wrong(moved("Broker", feetCm=[5649, -23812, 1820.7])))
+        self.assertIn("burns out", wrong("right under a lamp"))
 
     def test_a_note_never_makes_a_pass(self):
         place = {**PLACES["Porter"], "dimAtNight": "Waits for the owner."}
@@ -94,7 +128,7 @@ class BadPlaces(unittest.TestCase):
         self.assertIn(name, city.blocked((x, y - 150, z + 150), (x, y + 150, z + 150)))
 
     def test_in_another_district(self):
-        self.assertIn("stands in D6 and not in D1", wrong(moved("Porter", feetCm=PLACES["Watchman"]["feetCm"])))
+        self.assertIn("stands in D6 and not in D1", wrong("in another district"))
 
     def test_too_close_to_each_other(self):
         x, y, z = PLACES["Runner"]["feetCm"]
@@ -437,7 +471,9 @@ class Captures(unittest.TestCase):
         line = "LogTexture: Display: Building texture TwoD: {} (TFO_BC7, 4096x4096 x1x1x1)"
         log = "\n".join((line.format("/Game/Characters/Residents/Textures/T_SJ2_Cook_D.T_SJ2_Cook_D"),
                          line.format("/Game/Shuangjin/Textures/T_Wall.T_Wall"), "Playtest script finished: PASS"))
-        self.assertEqual(capture.textures_built(log), 1)
+        ready = "LogMurimGame: Crossings ready: shaders 0, texbuild 0\n"
+        self.assertEqual(capture.textures_built(ready + log), 1)
+        self.assertEqual(capture.textures_built(log + "\n" + ready), 0)  # the hook has waited for this one
 
     def test_a_level_change_is_seen_from_one_side(self):
         """Both pictures of a pair come from the same angle, or neither exists."""
@@ -449,6 +485,13 @@ class Captures(unittest.TestCase):
         with mock.patch.object(capture, "pose_at", side_effect=only_near):
             for name in ("lod780", "lod820"):
                 self.assertIn("missing", capture.camera(name, row, PEOPLE["Watchman"]))
+
+    def test_two_people_change_version_at_their_own_distances(self):
+        seen = {n: sorted(int(s["view"][3:]) for s in self.shots if s["id"] == n and s["view"].startswith("lod"))
+                for n in (1, 3, 24)}
+        self.assertEqual(seen, {1: [780, 820, 1550, 1650], 3: [1550, 1650, 2350, 2450], 24: [780, 820, 3100, 3300]})
+        for one, two in capture.PARTNER.items():
+            self.assertEqual(capture.PARTNER[two], one)
 
     def test_closed_eyes_through_the_lens_of_the_game(self):
         some = [s for s in self.shots if s["id"] == 1 and s["view"].startswith("shoulder") and s["condition"] == "noon"]

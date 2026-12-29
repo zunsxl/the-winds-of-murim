@@ -120,8 +120,12 @@ def clearances(place, body, spot):
         # What lies below the step is floor, kerb or mat.
         inside = (height > max(band["lowCm"], STEP)) & (height < band["highCm"] + 3)
         for wall in (True, False):
-            pick = inside & (walls == wall)
-            if pick.any():
+            pick = np.flatnonzero(inside & (walls == wall))
+            if len(pick):
+                # A point is at most this far from the outline and at least that minus the widest reach. Whatever cannot
+                # be the nearest is left out before the exact and slow measurement.
+                away = np.hypot(*(points[pick, :2] - ring.mean(0)).T)
+                pick = pick[away <= away.min() + np.hypot(*(ring - ring.mean(0)).T).max() + .01]
                 gap = to_ring(points[pick][:, :2], ring)
                 at = int(gap.argmin())
                 if gap[at] < best[wall][0]:
@@ -343,14 +347,16 @@ def _one(job):
     return survey(*job)
 
 
-def check(places, workers=8, cast=None):
+def check(places, workers=8, cast=None, pool=None):
     """[(row, faults)] for a list of places. Each row also holds what is `pending` with the owner. `cast` is everybody in
-    the city: a place gets the same verdict alone as together with all others."""
+    the city: a place gets the same verdict alone as together with all others. `pool` lends workers that already run."""
     people, asked = bodies(), {p["id"] for p in places}
     everybody = [*places, *(o for o in cast or () if o["id"] not in asked)]
     jobs = [(p, people[p["key"]], [o for o in everybody if o["id"] != p["id"]
                                    and math.dist(o["feetCm"][:2], p["feetCm"][:2]) < 2 * FIELD]) for p in places]
-    if workers == 1 or len(jobs) < 3:
+    if pool:
+        rows = list(pool.map(_one, jobs))
+    elif workers == 1 or len(jobs) < 3:
         rows = [survey(*job) for job in jobs]
     else:
         with ProcessPoolExecutor(min(workers, len(jobs))) as pool:

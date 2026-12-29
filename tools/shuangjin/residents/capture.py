@@ -52,8 +52,10 @@ HEAD_CM = 23.  # chin to crown
 EYES = {  # blink, look to the person's own right, look up
     "open": (0, 0, 0), "half": (.5, 0, 0), "closed": (1, 0, 0), "left": (0, -25, 0), "right": (0, 25, 0),
     "up": (0, 0, 18), "down": (0, 0, -18)}
-LODS = (780, 820, 1550, 1650)  # cm from the lens to the middle of the body, a pair on both sides of 8 and of 16 m
-PARTNER = {780: 820, 820: 780, 1550: 1650, 1650: 1550}  # seen from the same side, or both left out
+# cm from the lens to the middle of the body, a pair on both sides of each change of version. Two people change elsewhere.
+LOD_PAIRS = {0: ((780, 820), (1550, 1650)), 3: ((1550, 1650), (2350, 2450)), 24: ((780, 820), (3100, 3300))}
+LODS = tuple(sorted({cm for pairs in LOD_PAIRS.values() for pair in pairs for cm in pair}))
+PARTNER = {a: b for pairs in LOD_PAIRS.values() for one, two in pairs for a, b in ((one, two), (two, one))}
 FRONT = tuple(s * a for a in (0, 12, 25, 40, 60, 80, 100, 120, 150, 180) for s in ((1, -1) if 0 < a < 180 else (1,)))
 VIEWS = {  # lens, cm from the person, lens height, aim height as a share of the body, angles to try from the front
     "portrait": ("face", 200, None, None, (0, 8, -8, 16, -16, 25, -25)),
@@ -88,6 +90,11 @@ NEXT_FRAMES, FACE_FRAMES, LEVEL_FRAMES = 45, 16, 30  # settling after a new angl
 def aim(eye, target):
     gap = np.asarray(target, float) - eye
     return math.degrees(math.atan2(gap[1], gap[0])), math.degrees(math.atan2(gap[2], math.hypot(gap[0], gap[1])))
+
+
+def distances(number):
+    """The distance views of one person."""
+    return [f"lod{cm}" for pair in LOD_PAIRS.get(number, LOD_PAIRS[0]) for cm in pair]
 
 
 def others_in_front(eye, target, others):
@@ -167,7 +174,7 @@ def _camera(job):
 def cameras(rows):
     """{id: {view: camera}}, kept on disk per place, because a search takes seconds."""
     store = CAMERAS
-    rules = hashlib.sha256(json.dumps([VIEWS, NARROW, sorted(map(str, HAND.items())), city_seal(), CAMERA_RULES]).encode()).hexdigest()
+    rules = hashlib.sha256(json.dumps([VIEWS, NARROW, sorted(LOD_PAIRS.items()), sorted(map(str, HAND.items())), city_seal(), CAMERA_RULES]).encode()).hexdigest()
     people = bodies()
     kept = json.loads(store.read_text(encoding="utf-8")) if store.is_file() else {}
     kept = kept.get("rows", {}) if kept.get("seal") == rules else {}
@@ -177,7 +184,8 @@ def cameras(rows):
     keys = {r["id"]: json.dumps([r["feetCm"], r["yawDeg"], people[r["key"]]["eyeCm"], beside[r["id"]]]) for r in rows}
     todo = [r for r in rows if keys[r["id"]] not in kept]
     if todo:
-        jobs = [(name, r, people[r["key"]], beside[r["id"]]) for r in todo for name in VIEWS]
+        jobs = [(name, r, people[r["key"]], beside[r["id"]]) for r in todo for name in VIEWS
+                if not name.startswith("lod") or name in distances(r["id"])]
         with ProcessPoolExecutor(10) as pool:
             for (name, row, *_), found in zip(jobs, pool.map(_camera, jobs)):
                 kept.setdefault(keys[row["id"]], {})[name] = found
@@ -297,7 +305,8 @@ def shot_list(rows, found, presets, conditions, groups, rain=False):
                         continue
                     if (group in NOON_ONLY and condition != "noon") or (condition == "rainnoon" and group not in RAIN_VIEWS):
                         continue
-                    for view in LOW_EYES if preset == "low" and group == "eyes" else GROUPS[group]:
+                    for view in (LOW_EYES if preset == "low" and group == "eyes" else
+                                 distances(row["id"]) if group == "lod" else GROUPS[group]):
                         cam = found[row["id"]][CAMERA_OF.get(view, view)]
                         if "missing" in cam:
                             missing.append((row["id"], view, cam["missing"]))
@@ -475,9 +484,10 @@ def head_px(shot):
 
 
 def textures_built(log):
-    """How many of the people's textures the editor still built during a launch. Until then a person shows black skin,
-    and the hook's own ready check does not see it."""
-    return sum("Building texture" in line and "/Characters/Residents/" in line for line in log.splitlines())
+    """How many of the people's textures the editor still built after the hook had called the city ready for the first
+    time. Until its texture is there a person shows black skin. What is built before that, the hook waits for."""
+    late = log.partition("Crossings ready:")[2]
+    return sum("Building texture" in line and "/Characters/Residents/" in line for line in late.splitlines())
 
 
 def launch_fault(code, log, scripts, people):
@@ -627,8 +637,8 @@ def sheets(rows):
             lines = [[tile(mine / f"{view}__{condition}.png", (480, 480), f"{where[row['id']]} {view} {condition} {preset}",
                            good, CROPS[view]) for view in CROPS] for condition in ("noon", "night")]
             lines.append([tile(mine / f"eyes-{k}__noon.png", (274, 200), k, good, (.34, .42)) for k in EYES])
-            lines.append([tile(mine / f"lod{cm}__noon.png", (384, 300), f"{cm / 100:.1f} m", good,
-                               (min(1., 260 / cm), min(1., 390 / cm))) for cm in LODS])
+            lines.append([tile(mine / f"{v}__noon.png", (384, 300), f"{int(v[3:]) / 100:.1f} m", good,
+                               (min(1., 260 / int(v[3:])), min(1., 390 / int(v[3:])))) for v in distances(row["id"])])
             lines.append([tile(mine / f"{view}__noon.png", (640, 640), f"forced {view}", good, (.3, .6)) for view in LEVELS])
             board(lines, OUT / "sheets" / f"{where[row['id']]}_{preset}.jpg")
             made += 1

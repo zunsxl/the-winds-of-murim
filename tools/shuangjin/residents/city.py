@@ -5,11 +5,13 @@ collision still show, so a body may not cut through them either. They count as t
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 import os
 import zipfile
 from functools import cached_property, lru_cache
+from pathlib import Path
 
 import numpy as np
 
@@ -25,14 +27,19 @@ BOX = np.array([[0, 1, 3], [0, 3, 2], [4, 6, 7], [4, 7, 5], [0, 4, 5], [0, 5, 1]
 
 
 @lru_cache(None)
+def tables_kept():
+    """(manifest rows, placed tables), read once in each process."""
+    return tables.manifest_rows(), tables.read()[0]
+
+
 def known():
-    return tables.manifest_rows()
+    return tables_kept()[0]
 
 
 @lru_cache(None)
 def placed():
     """Every placed piece, moored boat and shut door with its world box."""
-    read = tables.read()[0]
+    read = tables_kept()[1]
     rows = list(read["mesh"])
     rows += [{**r, "table": "berths"} for r in read["berths"]]
     # Doors stand shut when the city opens. The slab closes the opening, its yaw is the way out.
@@ -51,15 +58,16 @@ def placed():
 @lru_cache(None)
 def lights():
     """The lamps that exist in the map. assemble.py leaves the city's own Fill rows out."""
-    return [row for row in tables.read()[0]["lights"] if row["kind"] != "Fill"]
+    return [row for row in tables_kept()[1]["lights"] if row["kind"] != "Fill"]
 
 
 def is_solid(row):
     return "slab" in row or (row.get("solid", True) and known()[row["mesh"]]["collision"] != "none")
 
 
-def piece(row, seen=False):
-    """(triangles in the world, hull of each) of one placed piece: what stops the hero, or with `seen` what is drawn."""
+def piece(row, seen=False, pick=slice(None)):
+    """(triangles in the world, hull of each) of one placed piece: what stops the hero, or with `seen` what is drawn.
+    `pick` chooses some of them."""
     if "slab" in row:
         low, high = np.array((-6., -row["slab"], 0.)), np.array((6., row["slab"], 240.))
         faces, owner = cuboid(low, high), np.zeros(12, int)
@@ -67,7 +75,7 @@ def piece(row, seen=False):
         faces, owner = drawn(row["mesh"])
     else:
         faces, owner = shape(row["mesh"])
-    return faces @ solids.axes(row) + np.asarray(row["at"], float), owner
+    return faces[pick] @ solids.axes(row) + np.asarray(row["at"], float), owner[pick]
 
 
 @lru_cache(None)
@@ -153,8 +161,7 @@ class Spot:
                 continue  # grass and crowns are judged on the captures, and doors open and have their own rule
             # The hulls of a building leave out its porch posts and rails, which a body may not cut through either.
             for seen in ((False, True) if solid and row["table"] in ("houses", "landmarks") else (not solid,)):
-                part = piece(row, seen)[0]
-                part = part[((part.min(1) <= high) & (part.max(1) >= low)).all(1)]
+                part = within(index, seen, low, high)
                 faces.append(part)
                 tags.append(np.full(len(part), len(self.rows)))
                 self.rows.append({**row, "isSolid": not seen})
@@ -190,10 +197,18 @@ class Spot:
 
 
 @lru_cache(400)
-def _standing(index, seen):
-    """World triangles of one placed piece with their boxes, for the many rays of one spot."""
-    faces = piece(placed()[0][index], seen)[0].astype(np.float32)
-    return faces, faces.min(1), faces.max(1)
+def _boxes(index, seen):
+    """Rounded boxes round the world triangles of one placed piece. They only choose, nothing is measured on them."""
+    faces = piece(placed()[0][index], seen)[0]
+    return faces.min(1).astype(np.float32), faces.max(1).astype(np.float32)
+
+
+def within(index, seen, low, high):
+    """The world triangles of one placed piece whose boxes touch the box given, at full precision."""
+    least, most = _boxes(int(index), seen)
+    pick = np.flatnonzero(((least <= high + .1) & (most >= low - .1)).all(1))
+    faces = piece(placed()[0][index], seen, pick)[0]
+    return faces[((faces.min(1) <= high) & (faces.max(1) >= low)).all(1)]
 
 
 def blocked(start, end, skip=5., seen=True):
@@ -211,8 +226,7 @@ def blocked(start, end, skip=5., seen=True):
         row = rows[index]
         if not is_solid(row) and (not seen or row["table"] == "nature"):
             continue
-        faces, least, most = _standing(int(index), seen and row["table"] != "nature")
-        faces = faces[((least <= high) & (most >= low)).all(1)].astype(float)
+        faces = within(index, seen and row["table"] != "nature", low, high)
         if len(faces) and solids.ahead(start, ray, faces) < length - skip:
             return "shut door " + row["id"] if "slab" in row else row["mesh"]
     return None
