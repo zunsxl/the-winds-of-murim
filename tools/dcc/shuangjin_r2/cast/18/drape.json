@@ -1,0 +1,13 @@
+{
+  "pieces": ["Pleated skirt", "Pleated skirt hem band", "Long apron", "Long apron darn", "Long apron darn stitches"],
+  "zones": [
+    {
+      "height": [0.52, 0.26], "depth": [-0.01, -0.13],
+      "centre_x": -0.004, "half_width": 0.113, "share": 0.235, "move_y": -0.008
+    },
+    {
+      "height": [0.40, 0.22], "depth": [0.08, 0.20],
+      "centre_x": 0.035, "half_width": 0.10, "share": 0.08, "move_y": 0.011
+    }
+  ]
+}

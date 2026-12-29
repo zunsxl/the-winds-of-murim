@@ -295,6 +295,15 @@ def gear_numbers(who, native):
             top(who, label + (f' in {found["pose"]}' if isinstance(found, dict) and found.get('pose') else ''), round(number, 6), limit)
 
 
+def height_row(report, row):
+    """check.tall records the knot on the native measurement, not in the limits table."""
+    height = dig(report, 'native', 'height') or {}
+    if (height.get('reason') == KNOT[0] and height.get('highest') == 'Hair'
+            and height.get('error_mm') == row.get('value')):
+        return {**row, 'reason': KNOT[0]}
+    return row
+
+
 def named_rows(who, report):
     """Every row that ROWS and TURNED ask for is in the report, with a limit no looser than theirs."""
     lacking = []
@@ -302,6 +311,8 @@ def named_rows(who, report):
         some = found_rows(report, name)
         lacking += [] if some else [name]
         for label, row in some.items():
+            if name == HEIGHT:
+                row = height_row(report, row)
             wrong = judge(label, row, loosest)
             need(wrong is not None, who, f'check.py: {label} has no value or no limit')
             need(not wrong or not wrong.startswith(('has', 'is not so')), who, f'check.py: {label} {wrong}')      # a value over its limit is named above
@@ -519,6 +530,30 @@ def one_build():
         need(version == usual[0][0], who, f'built in Blender {version}, most residents in {usual[0][0]}')
 
 
+def same_skeleton(row, total):
+    """The R2 lab reports shared and helper joints separately. Earlier reports gave the total."""
+    if 'helpers' not in row:
+        return row.get('joints') == total
+    return (row.get('joints') == JOINTS and type(row['helpers']) is int
+            and row['helpers'] >= 0 and JOINTS + row['helpers'] == total)
+
+
+def import_matches(p, mesh, poses, sums):
+    """An old lab result with the same skeleton can describe a different mesh or Walk."""
+    paths = expected(p)
+    prefix = f'A_{core.stem(p)}_'
+    clips = [f for f in sums if f.parent == core.STAGE / 'Clips' and f.name.startswith(prefix)]
+
+    def tested(row, files):
+        hashes = row.get('fbx_sha256')
+        return isinstance(hashes, dict) and all(f in sums and hashes.get(name(f)) == sums[f] for f in files)
+
+    # Stand and Bind are lab-only files. Require every delivered animation,
+    # including the watchman's acting clip, regardless of the lab extras.
+    return (tested(mesh, [paths[k] for k in ('FBX', 'LOD1', 'LOD2')])
+            and bool(clips) and tested(poses, clips))
+
+
 def evidence(people, sums):
     """Reports by other tools: Khronos, hair roots, the head against the first pass, retarget and Unreal."""
     khronos, hair, turn = rows('khronos.json', 'files'), rows('hair.json'), rows('retarget.json')
@@ -534,9 +569,11 @@ def evidence(people, sums):
         need(same, who, 'no comparison of the head of this GLB with the first pass. Run check_head.py')
         need(not same or f.get('faults') == [], who, f'the head differs from the first pass: {"; ".join(f.get("faults") or ["no list of faults"])}')
         need(who in turn or p is HERO, who, 'no entry in retarget.json')
-        need(u.get('joints') == bones.get(who, 0) and u.get('lods') == 3 and (u.get('material_slots') or u.get('slots')), who,
+        need(same_skeleton(u, bones.get(who, 0)) and u.get('lods') == 3 and (u.get('material_slots') or u.get('slots')), who,
              f'no reopened Unreal import with the {bones.get(who, "")} joints of the GLB and three levels')
         need(m.get('max_joint_error_mm', 9.) <= 1., who, 'no Unreal joint sample within 1 mm')
+        if p is not HERO:
+            need(import_matches(p, u, m, sums), who, 'Unreal evidence does not match the delivered FBX meshes and clips')
 
 
 def package(everybody, sums):

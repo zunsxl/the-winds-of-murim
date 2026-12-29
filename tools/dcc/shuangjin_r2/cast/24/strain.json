@@ -1,0 +1,16 @@
+{
+  "Trouser leg_l": [
+    [7048, "calf_l", 473, "thigh_l", 528, 15],
+    [7076, "thigh_l", 832, "calf_l", 159, 15],
+    [7214, "pelvis", 275, "thigh_l", 749, 13],
+    [7217, "pelvis", 272, "thigh_l", 725, 26],
+    [7384, "calf_l", 463, "thigh_l", 538, 15],
+    [7412, "thigh_l", 835, "calf_l", 156, 15],
+    [7550, "pelvis", 270, "thigh_l", 754, 13],
+    [7553, "pelvis", 274, "thigh_l", 724, 26]
+  ],
+  "Trouser leg_r": [
+    [7941, "pelvis", 280, "thigh_r", 735, 11],
+    [8277, "pelvis", 277, "thigh_r", 738, 11]
+  ]
+}

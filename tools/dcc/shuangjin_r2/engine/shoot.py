@@ -19,7 +19,7 @@ import materials
 from people import Person
 import probe
 from stage import STATES, Set, made
-from verify import astray
+from verify import joint_error
 
 V, R = ue.Vector, ue.Rotator
 OUT = core.WORK / 'engine' / 'shots'
@@ -37,7 +37,7 @@ KNOWN = {      # Measured in at least three sessions on 26 December 2026, which 
     'rain': dict(wall=(29, 25, 21), floor=(60, 60, 57), card=(133, 134, 133)),
     'night': dict(wall=(125, 75, 36), floor=(210, 163, 100), card=(246, 223, 179)),
 }
-ENDS, RATE = ('pelvis', 'head', 'hand_l', 'hand_r', 'foot_l', 'foot_r'), 30.     # joints that prove a pose, clip frames a second
+ENDS = ('pelvis', 'head', 'hand_l', 'hand_r', 'foot_l', 'foot_r')
 NEAR = 8                 # how far a colour may drift, of 255. Two good sessions differ by 2.
 
 
@@ -73,7 +73,9 @@ class Figure:
         self.part.override_animation_data(asset, False, False, seconds, 1.)
         self.part.set_position(seconds, False)
         joints = {n: self.part.get_socket_transform(n, ue.RelativeTransformSpace.RTS_COMPONENT).translation for n in ENDS}
-        off = astray(asset, round(seconds * RATE), {n: (t.x, t.y, t.z) for n, t in joints.items()})
+        # A sixth of a walk can fall between keys. Check the exact instant shown.
+        expected = ue.AnimPoseExtensions.get_anim_pose_at_time(asset, seconds, ue.AnimPoseEvaluationOptions())
+        off = joint_error(expected, {n: (t.x, t.y, t.z) for n, t in joints.items()})
         if off > 1.:
             raise RuntimeError(f'{self.who.stem} does not show {clip} at {seconds:.2f} s: a joint is {off} mm away')
 

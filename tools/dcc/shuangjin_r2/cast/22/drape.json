@@ -1,0 +1,9 @@
+{
+  "pieces": ["Under skirt", "Robe"],
+  "zones": [
+    {
+      "height": [0.45, 0.25], "depth": [-0.03, -0.15],
+      "centre_x": -0.012, "half_width": 0.125, "share": 0.20
+    }
+  ]
+}

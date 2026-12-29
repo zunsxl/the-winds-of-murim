@@ -1,0 +1,22 @@
+{
+  "swatches": {
+    "Crossed jacket": "3F2E3C",
+    "Jacket skirt front left": "3F2E3C",
+    "Jacket skirt front right": "3F2E3C",
+    "Jacket skirt back left": "3F2E3C",
+    "Jacket skirt back right": "3F2E3C",
+    "Ash collar": "5B5650",
+    "Left turned cuff": "57534F",
+    "Right turned cuff": "57534F",
+    "Pleated skirt": "262F3B",
+    "Pleated skirt hem band": "4C4952",
+    "Long apron darn": "514D50",
+    "Long apron darn stitches": "897E6D"
+  },
+  "gathers": {"l": 6, "r": 5},
+  "marks": [
+    {"piece": "Long apron", "from": [-46, -161, 528], "to": [63, -149, 498], "radius": [67, 79, 100], "lab": [4, 0, -1], "wear": 0.27},
+    {"piece": "Long apron", "from": [-78, -154, 769], "to": [-56, -161, 633], "radius": [42, 69, 67], "lab": [3, 0, -1], "wear": 0.3},
+    {"piece": "Right turned cuff", "from": [-554, -31, 1268], "to": [-532, 4, 1234], "radius": [45, 46, 60], "lab": [4, 0, -1], "wear": 0.3}
+  ]
+}

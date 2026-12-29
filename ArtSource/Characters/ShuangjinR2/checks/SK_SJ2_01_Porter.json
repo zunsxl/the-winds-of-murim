@@ -789,6 +789,7 @@
     "deepest_mm": 7.0
    }
   },
+  "seen_sha256": "395afaad01c6ddad183e94ea879db698352d66af801c133e323486e285c1624a",
   "gear": {
    "comes_apart": {
     "contacts": 229,
@@ -2014,11 +2015,14 @@
   }
  },
  "sha256": {
-  "Saved/ShuangjinR2/rig/try/01/art/rig/SK_SJ2_01_Porter.blend": "a723dca7dcabd1c27c23a5079c56f9b4cad16c520d456a656d62cf069048c566",
-  "Saved/ShuangjinR2/rig/try/01/staging/GLB/SK_SJ2_01_Porter.glb": "681ced683127f8effed92739fa476314e1ecce5bcf6276b953002836653df771",
-  "Saved/ShuangjinR2/rig/try/01/staging/FBX/SK_SJ2_01_Porter.fbx": "e77745bd28798f6c6d7146adf2020f2ffed5c64a43e02be958c06973c3687383",
-  "Saved/ShuangjinR2/rig/try/01/staging/LOD1/SK_SJ2_01_Porter.fbx": "0894a42c76f500cede3990ff3928cb6ed0b25adb27bcecc9f8862f6a0863cf67",
-  "Saved/ShuangjinR2/rig/try/01/staging/LOD2/SK_SJ2_01_Porter.fbx": "c671126a2f48f6ae2c46be089bb675784d5a617cf8277ae97bcdd1ebe4f2248d"
+  "ArtSource/Characters/ShuangjinR2/rig/SK_SJ2_01_Porter.blend": "a723dca7dcabd1c27c23a5079c56f9b4cad16c520d456a656d62cf069048c566",
+  "Staging/Characters/ShuangjinR2/GLB/SK_SJ2_01_Porter.glb": "681ced683127f8effed92739fa476314e1ecce5bcf6276b953002836653df771",
+  "Staging/Characters/ShuangjinR2/FBX/SK_SJ2_01_Porter.fbx": "e77745bd28798f6c6d7146adf2020f2ffed5c64a43e02be958c06973c3687383",
+  "Staging/Characters/ShuangjinR2/LOD1/SK_SJ2_01_Porter.fbx": "0894a42c76f500cede3990ff3928cb6ed0b25adb27bcecc9f8862f6a0863cf67",
+  "Staging/Characters/ShuangjinR2/LOD2/SK_SJ2_01_Porter.fbx": "c671126a2f48f6ae2c46be089bb675784d5a617cf8277ae97bcdd1ebe4f2248d",
+  "Staging/Characters/ShuangjinR2/Clips/A_SK_SJ2_01_Porter_Idle.fbx": "6d227604fda538fcad61e1d63bdb01b0dc30ec1db94c5889a69e896f453b4109",
+  "Staging/Characters/ShuangjinR2/Clips/A_SK_SJ2_01_Porter_Raise.fbx": "339dff5fb8926ea654c98b9eca784f4a218fadce647ea10b18dd2a0be4b26d3d",
+  "Staging/Characters/ShuangjinR2/Clips/A_SK_SJ2_01_Porter_Walk.fbx": "f084696e76b1ad6389447cef07d83c0350d8defec6e3cc1387f9fef8339915f3"
  },
  "limits": {
   "one Blender version from the clothes to the checks": {
@@ -3559,6 +3563,9 @@
   "clip file Idle: delivered": {
    "ok": true
   },
+  "clip file Idle: all sampled joints present": {
+   "ok": true
+  },
   "clip file Idle: joints, mm": {
    "value": 0.008,
    "limit": 1.0,
@@ -3566,6 +3573,9 @@
    "from": "team"
   },
   "clip file Raise: delivered": {
+   "ok": true
+  },
+  "clip file Raise: all sampled joints present": {
    "ok": true
   },
   "clip file Raise: joints, mm": {
@@ -3577,6 +3587,9 @@
   "clip file Walk: delivered": {
    "ok": true
   },
+  "clip file Walk: all sampled joints present": {
+   "ok": true
+  },
   "clip file Walk: joints, mm": {
    "value": 0.01,
    "limit": 1.0,
@@ -3585,6 +3598,10 @@
   },
   "exports name no folder and no user": {
    "ok": true
+  },
+  "clips match the scene actions": {
+   "ok": true,
+   "detail": "[]"
   }
  },
  "faults": [],

@@ -18,6 +18,7 @@ python -B $c --ids 25 --source pinned --sets close               # Hua Yan, the 
 python -B tools/dcc/shuangjin_r2/engine/pairs.py 10 19 24        # sheets that set both side by side
 python -B tools/dcc/shuangjin_r2/engine/pairs.py 24 --beside 25  # face, eyes, hair and finish beside Hua Yan
 python -B $c --ids 24 @new --sets clip walk --label clip_24      # any set alone
+python -B $c --source r2 --ids 24 --sets turn steps --states shade --label steps_24
 python -B $c --ids 10 --meter                                    # measure the locked exposures again
 python -B tools/dcc/shuangjin_r2/engine/lab.py stage skyproof    # prove the sky light again
 ```
@@ -29,6 +30,7 @@ Give the same `--scenes`, `--stage` and `--act` in every command, or the person 
 | `look` | The standard's portrait at 2 m. Pinned people appear twice, with the first pass's surfaces and with the new ones | all four |
 | `close` | Face, hair from three sides, both hands and torso. In shade also the face from three more sides, eyes, back and legs. Of Hua Yan only face and hair | all four |
 | `turn` | Twelve views at 6 m in shade, four in each other light. The person turns, the camera stays | all four |
+| `steps` | Collar at 330°, both sleeves and waist at 2 m. Six evenly spaced phases of the delivered Walk seen from the front, side and back. R2 only | shade |
 | `shoulder` | The game's 75° lens at 2560 × 1440, 2 m and 6 m from the subject | all four |
 | `hair` | The three hair views before pale sky and before dark timber, two panels that glow evenly | shade |
 | `bald` | Hair and beard hidden, brows left. Front, three-quarter and both profiles while a low sun swings from one side to the other | sun |
@@ -43,6 +45,8 @@ Give the same `--scenes`, `--stage` and `--act` in every command, or the person 
 | `low` | The game's camera at 2 m at the Low preset in 1920 × 1080. It shows that nothing is missing and judges no look | all four |
 
 Pictures are PNG files at native size in `Saved/ShuangjinR2/engine/shots/<source>/<NN>`, and reviewers get those. The JPG and WebP boards beside them are for a quick look. Group pictures also have a grey copy at native size.
+
+For the six walk poses, use fractions 0 through 5/6 of the loop. The first and last keys coincide. A phase can fall between keys, so `shoot.py` compares the displayed joints to the animation evaluated at that exact time. The separate comparison against Blender in `verify.py` still uses the recorded key frames. The 1 mm tolerance applies to both.
 
 | Report in `Saved/ShuangjinR2/engine` | Holds |
 |---|---|

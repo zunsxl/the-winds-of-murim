@@ -1,0 +1,9 @@
+{
+  "pieces": ["Under coat front fold"],
+  "zones": [
+    {
+      "height": [0.855, 0.755], "rise": [0.59, 0.66], "depth": [-0.24, -0.10],
+      "centre_x": -0.001, "half_width": 0.028, "share": 0.71
+    }
+  ]
+}

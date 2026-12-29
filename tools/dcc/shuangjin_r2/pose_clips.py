@@ -10,13 +10,14 @@ its hand. "hold" keeps arms as they stand during the walk, for loads, long tools
 for both, ["r"] for one. "on_hips": ["l"] lets a held hand go with the hips instead of the chest, for a hand that rests on
 a sword at the belt; "idle": {"on_hips": ["l"]} does the same there. Nobody has it unless pose.json says so. "raise" names the
 arms that rise, never one that holds something worn. "act": true adds the acting clip of face_act.py when the person is delivered.
+A planted prop can ask for "carry" with height, outward and forward in metres and optional absolute curl at a finger's second
+joint in degrees. It stays on the ground except during the walk. A cast/NN/finish.py walk(w, t) can refine a load.
+replace_pole_clips(ctx) updates the supporting arm in stance and clips in an existing packed delivery.
 """
-import bpy
 import numpy as np
 
 import core
 import pose_rig as maths
-from pose import influences
 from pose_rig import Rig, turn
 
 FPS = 30
@@ -40,11 +41,16 @@ def lag(w, helpers, t, much):
 class Stand:
     """The delivered pose and the goals its feet must keep."""
 
-    def __init__(self, ctx):
+    def __init__(self, ctx, seat_pole=False):
+        from pose import influences
         self.rig = rig = Rig.of(ctx.arm).read(ctx.arm)
+        self.pole = _pole(ctx, rig)
+        if seat_pole and self.pole:
+            self.pole.seat(ctx.arm, rig)
         self.turns, self.moves = rig.turns.copy(), rig.moves.copy()
         self.helpers = [n for n in rig.names if n.startswith('aux_')]
         self.legs, self.heel = {}, {}
+        self.finish_walk = getattr(ctx.hook('finish'), 'walk', None)
         body, (ids, w) = core.vertices(ctx.body), influences(ctx.body, rig)
         for tail in 'lr':
             joints = [f'{k}_{tail}' for k in ('thigh', 'calf', 'foot', 'ball')]
@@ -97,6 +103,76 @@ def _reach(w, tail, limb, goal, hand):
     w.aim('hand_' + tail, hand)
 
 
+def _pole(ctx, rig):
+    """Only the rigid tool marked by pose_props.place, never the belt gear in the same mesh."""
+    for prop in ctx.settings('pose').get('props', {}).values():
+        if prop.get('planted') and 'carry' in prop:
+            side = prop['hand']
+            held = np.empty(len(ctx.gear.data.vertices), 'i')
+            ctx.gear.data.attributes['Held'].data.foreach_get('value', held)
+            points = core.vertices(ctx.gear)[held == 1 + (side == 'r')]
+            return Pole(rig, side, points, **prop['carry'])
+
+
+def _quaternion(w, name):
+    """The local rotation that Rig.write would give this one joint."""
+    from mathutils import Matrix
+    i = w.ids[name]
+    basis = w.rest[i, :3, :3]
+    return Matrix((basis.T @ w.turns[i] @ basis).tolist()).to_quaternion()
+
+
+class Pole:
+    """Plant the butt of a staff in place through breathing and acting. Carry it clear on the walk."""
+
+    GROUND = .00015  # allow for sub-mm drift through the packed joint matrices
+
+    def __init__(self, rig, side, points, height, outward, forward, curl=None):
+        self.side, self.limb = side, _limb(rig, side)
+        self.offsets = points - rig.at('hand_' + side)
+        self.height, self.outward, self.forward = height, outward, forward
+        self.fingers = {}
+        for digit, degrees in (curl or {}).items():
+            joint = f'{digit}_02_{side}'
+            axis = maths.Hand(rig, side).flex_axis(digit)
+            self.fingers[joint] = turn(axis, degrees)
+        self.joints = [f'{name}_{side}' for name in ('upperarm', 'lowerarm', 'hand')] + list(self.fingers)
+
+    def seat(self, arm, w):
+        """Set the grip once, before deriving any clips. Measurements alone never write the stance."""
+        import bpy
+        wrist, hand = self.limb[2]
+        level = wrist[2] + (self.offsets @ hand[2]).min()
+        # Spare an already seated arm another round trip through joint space.
+        if abs(level - self.GROUND) > .00005:
+            self.solve(w)
+            for name in self.joints[:3]:
+                arm.pose.bones[name].rotation_quaternion = _quaternion(w, name)
+        for name, rotation in self.fingers.items():
+            w.set(name, rotation)
+            arm.pose.bones[name].rotation_quaternion = _quaternion(w, name)
+        bpy.context.view_layer.update()
+        self.limb = _limb(w.read(arm), self.side)
+
+    def solve(self, w, phase=None):
+        # The planted hand stays still in world space. On the walk it follows
+        # the chest turn. Let the weight rise a little after the hips.
+        limb = self.limb if phase is None else _limb(w, self.side)
+        wrist, hand = limb[2]
+        goal = wrist.copy()
+        level = self.GROUND
+        if phase is not None:
+            # Open the elbow out slightly to relax the wrist.
+            goal[0] += maths.SIDES[self.side] * self.outward
+            goal[1] -= self.forward
+            level = self.height - .008 * np.cos(4. * np.pi * phase - .4)
+        # The rim reaches below the centre of the angled shaft.
+        goal[2] = level - (self.offsets @ hand[2]).min()
+        _reach(w, self.side, limb, goal, hand)
+        for name, rotation in self.fingers.items():
+            w.set(name, rotation)
+
+
 def _at_hips(w, tails):
     """These arms as they are now, and the way back to the hips, for _with_hips()."""
     return [(tail, _limb(w, tail), np.linalg.inv(w.world()[w.ids['pelvis']])) for tail in tails]
@@ -127,6 +203,8 @@ def idle(stand, t, on_hips=()):
     for tail in 'lr':
         stand.plant(tail)
     _with_hips(w, arms)
+    if stand.pole:
+        stand.pole.solve(w)
     lag(w, stand.helpers, t, .8)
     return w
 
@@ -168,7 +246,11 @@ def walk(stand, t, step=.46, hold=False, on_hips=()):
             bend(w, 'upperarm_' + tail, (1., 0., 0.), side * 13. * swing)
             bend(w, 'lowerarm_' + tail, (1., 0., 0.), -5. + side * 5. * swing)
     _with_hips(w, arms)
+    if stand.pole:
+        stand.pole.solve(w, t)
     lag(w, stand.helpers, 2. * t, 4.)
+    if stand.finish_walk:
+        stand.finish_walk(w, t)
     return w
 
 
@@ -194,7 +276,10 @@ def lift(stand, t, arms='lr', high=112.):
 
 def raised(stand, t, asked):
     """The Raise clip as pose.json asks for it: "raise": ["l", "r"], or {"together": metres} for one thing in both hands."""
-    return lift_both(stand, t, asked['together']) if isinstance(asked, dict) else lift(stand, t, asked)
+    w = lift_both(stand, t, asked['together']) if isinstance(asked, dict) else lift(stand, t, asked)
+    if stand.pole and not isinstance(asked, dict) and stand.pole.side not in asked:
+        stand.pole.solve(w)
+    return w
 
 
 def lift_both(stand, t, height=.16):
@@ -214,6 +299,7 @@ def lift_both(stand, t, height=.16):
 
 def record(ctx, name, frames, shape):
     """One action with a key on every frame. The last frame repeats the first."""
+    import bpy
     arm = ctx.arm
     old = bpy.data.actions.get(name)
     if old:
@@ -239,8 +325,11 @@ def record(ctx, name, frames, shape):
 
 def make(ctx):
     """Build the clips, then return the rig to its delivered stance."""
+    import bpy
     asked = ctx.settings('pose').get('clips', {})
-    stand = Stand(ctx)
+    stand = Stand(ctx, seat_pole=True)
+    if stand.pole:
+        stance = [(b, b.rotation_quaternion.copy(), b.location.copy(), b.scale.copy()) for b in ctx.arm.pose.bones]
     ctx.scene.render.fps, ctx.scene.render.fps_base = FPS, 1.
     stem = ctx.arm.children[0].name.rsplit('_', 1)[0] if ctx.arm.children else ctx.p.stem
     out = [record(ctx, f'A_{stem}_Idle', 120, lambda t: idle(stand, t, **asked.get('idle', {}))),
@@ -248,4 +337,97 @@ def make(ctx):
            record(ctx, f'A_{stem}_Raise', 75, lambda t: raised(stand, t, asked.get('raise', 'lr')))]
     stand.start().write(ctx.arm)
     bpy.context.view_layer.update()
+    if stand.pole and asked.get('act'):
+        # Have the delivery tool author its normal performance now, so the
+        # planted hand can answer the actual chest and shoulder keys.
+        import deliver
+        deliver.performances(ctx)
+        _key_pole(stand, bpy.data.actions[_acting_name(ctx)], walking=False)
+    if stand.pole:
+        for b, q, loc, scale in stance:
+            b.rotation_quaternion, b.location, b.scale = q, loc, scale
+        bpy.context.view_layer.update()
     return out
+
+
+def _acting_name(ctx):
+    import face_act
+    name = ctx.settings('face').get('act', {}).get('name', face_act.DEFAULT['name'])
+    return f'A_{core.stem(ctx.p)}_{name}'
+
+
+def _key_pole(stand, action, walking):
+    """Write only the supporting arm. Read its ancestors directly so a partial
+    action always starts with the original stance, even on a second run.
+    """
+    from mathutils import Quaternion
+    import deliver
+
+    rig, pole = stand.rig, stand.pole
+    bag = action.layers[0].strips[0].channelbag(deliver.body_slot(action))
+    curves = {(c.data_path, c.array_index): c for c in bag.fcurves}
+    joints = pole.joints
+    above = rig.parent[rig.ids[joints[0]]]
+    channels = []
+    while above >= 0:
+        path = f'pose.bones["{rig.names[above]}"].'
+        for prop, size in (('rotation_quaternion', 4), ('location', 3)):
+            if (path + prop, 0) in curves:
+                channels.append((above, [curves[path + prop, k] for k in range(size)]))
+        above = rig.parent[above]
+
+    first, last = map(int, action.frame_range)
+    frames = np.arange(first, last + 1)
+    paths = {name: f'pose.bones["{name}"].rotation_quaternion' for name in joints}
+    if last <= first or any(not np.array_equal([key.co.x for key in curve.keyframe_points], frames)
+                            for (path, _), curve in curves.items() if path in paths.values()):
+        raise ValueError(f'Expected one key per arm rotation per frame of {action.name}')
+    values = {name: [] for name in joints}
+    for f in frames:
+        w = stand.start()
+        for i, tracks in channels:
+            basis = w.rest[i, :3, :3]
+            v = [c.evaluate(float(f)) for c in tracks]
+            if len(v) == 4:
+                w.turns[i] = basis @ np.array(Quaternion(v).to_matrix()) @ basis.T
+            else:
+                w.moves[i] = basis @ v
+        pole.solve(w, (f - first) / (last - first) if walking else None)
+        for name, keys in values.items():
+            q = _quaternion(w, name)
+            if keys and q.dot(keys[-1]) < 0.:
+                q.negate()
+            keys.append(q)
+
+    for name, keys in values.items():
+        path = paths[name]
+        for k, column in enumerate(np.asarray(keys).T):
+            curve = curves.get((path, k))
+            if curve is None:
+                curve = bag.fcurves.new(path, index=k)
+                curve.keyframe_points.add(len(frames))
+                curve.keyframe_points.foreach_set('interpolation', np.ones(len(frames), 'i'))
+            curve.keyframe_points.foreach_set('co', np.column_stack((frames, column)).astype('f').ravel())
+            curve.update()
+
+
+def replace_pole_clips(ctx):
+    """Seat the pole and patch a packed rig opened with core.open_person.
+    Keep all action slots, facial curves, other limbs and the bind pose in place.
+    """
+    import bpy
+    stand = Stand(ctx, seat_pole=True)
+    if not stand.pole:
+        return []
+    asked = ctx.settings('pose')['clips']
+    prefix = f'A_{core.stem(ctx.p)}_'
+    names = [prefix + 'Idle', prefix + 'Walk']
+    lifts = asked.get('raise', 'lr')
+    if not isinstance(lifts, dict) and stand.pole.side not in lifts:
+        names.append(prefix + 'Raise')
+    if asked.get('act'):
+        names.append(_acting_name(ctx))
+    changed = [bpy.data.actions[name] for name in names]
+    for action in changed:
+        _key_pole(stand, action, action.name == prefix + 'Walk')
+    return changed

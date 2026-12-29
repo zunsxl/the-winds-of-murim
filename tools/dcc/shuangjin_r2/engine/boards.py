@@ -229,7 +229,7 @@ def sequence(folder, run):
         return []
     if folder.name == 'lod':
         return [levels(run, SHOTS / folder)]
-    if folder.name.startswith(('turn', 'clay', 'bald')):
+    if folder.name.startswith(('turn', 'clay', 'bald', 'steps_')):
         nine = folder.name == 'bald'
         return [grid(paths, dest / f'board_{folder.name}.jpg', 9 if nine else min(6, len(paths)), 420 if nine else 480)]
     keep = paths[::max(1, len(paths) // 12)][:12]

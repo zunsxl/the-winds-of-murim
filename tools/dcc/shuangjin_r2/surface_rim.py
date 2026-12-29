@@ -79,7 +79,8 @@ def bake(made, folder):
     found = [n for n, name in enumerate(names) if name in garments and count[n] > 30]
     if not found:
         return []
-    size = Image.open(core.map_path(p, 'D', True)).width
+    with Image.open(core.map_path(p, 'D', True)) as image:
+        size = image.width
     full = Atlas(mesh, size, slot=1)
     gap = ndi.distance_transform_edt(face.at.reshape(COARSE, -1) < 0, return_distances=False, return_indices=True)
     # About 1.5 mm, which straightens the edge of the cloth without moving it.
