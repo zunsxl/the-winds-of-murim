@@ -18,7 +18,7 @@
 {"id": 17, "key": "Orchard", "district": "D5", "place": "Beside the persimmon baskets of the upper terrace, offering one", "feetCm": [17836, -15580, 2917.2], "yawDeg": 45},
 {"id": 18, "key": "Weaver", "district": "D5", "place": "By the laundry line outside the weaver's porch, near the basket of cotton", "feetCm": [12625, -16256, 2562.6], "yawDeg": 60},
 {"id": 19, "key": "Mender", "district": "D5", "place": "In the dyers' court beside a vat, mending for the neighbours", "feetCm": [17115, -12914, 2652.9], "yawDeg": -30},
-{"id": 20, "key": "WaterCarrier", "district": "D5", "place": "At the door of the family home on the lowest terrace, delivering water", "feetCm": [8759, -12040, 1635.8], "yawDeg": -146},
+{"id": 20, "key": "WaterCarrier", "district": "D5", "place": "At the door of the family home on the lowest terrace, delivering water", "feetCm": [8759, -12040, 1635.8], "yawDeg": -160},
 {"id": 21, "key": "Florist", "district": "D6", "place": "On the south landing where the pilgrims arrive", "feetCm": [-3340, 10194, 587.4], "yawDeg": -5},
 {"id": 22, "key": "Attendant", "district": "D6", "place": "Inside the Harbor Shrine beside the way to the altar, facing the doors", "feetCm": [-8250, 16416, 2060], "yawDeg": 20},
 {"id": 23, "key": "SignalKeeper", "district": "D6", "place": "In front of a watch cottage on the headland, below the Signal Tower", "feetCm": [-2749, 19552, 1750.4], "yawDeg": -50},

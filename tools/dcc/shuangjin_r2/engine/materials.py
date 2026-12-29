@@ -237,7 +237,10 @@ def complexion(g, colour, skin, normal, masks, cloth):
                        * smoothstep(-5.65, -5, p.z) * (1 - smoothstep(-4.2, -3.25, p.z))
                        * smoothstep(-.8, .8, p.y) * smoothstep(.08, .5, Mask.r);
             float tone = dot(c, float3(.2126, .7152, .0722)) / .08;
-            c *= 1 + SmileFoldLift * band / (1 + tone * tone);
+            // The two creases have median linear luma .037 and .061 before lighting.
+            // Keep the shallower crease and lift the deeper one towards the same pigment.
+            float lift = SmileFoldLift * (p.x > 0 ? 2.65 : 1.);
+            c *= 1 + lift * band / (1 + tone * tone);
         }
         return float4(c, max(collar, face * brow * step(.001, SkinBrow)));''',
                   SmileFoldLift=g.scalar('SmileFoldLift', 0.),

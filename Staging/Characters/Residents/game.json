@@ -16,7 +16,7 @@
  "parents": {
   "Body": {
    "asset": "/Game/Characters/Residents/Surfaces/M_SJ2_Body",
-   "instructions": 1812,
+   "instructions": 1814,
    "samplers": 3,
    "wet": true
   },
