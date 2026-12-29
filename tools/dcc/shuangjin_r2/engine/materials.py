@@ -68,13 +68,18 @@ FOLDS = {'Hemp': ('Drape', 2.8, .8, .24, 1.), 'Linen': ('Drape', .8, .5, .10, .9
 OLD = dict(Ramie='Hemp', Damask='Silk', Hide='Leather', Timber='Timber', Bronze='Bronze')
 
 
+def picture_stamp(source):
+    """What a texture remembers of the file it was made from. Raise the 2 when the settings in ingest() change."""
+    return f'2-{guest.source_stamp(source)}'
+
+
 def ingest(source, name=None):
     """Import one map with the project's channel conventions. Reimports only when the file changed."""
     source = Path(source)
     name = name or source.stem
     tag = name.rsplit('_', 1)[1]
     path = f'{TEX}/{name}'
-    stamp = f'2-{guest.source_stamp(source)}'      # Raise the 2 when the settings below change.
+    stamp = picture_stamp(source)
     if ASSET.does_asset_exist(path):
         tex = ASSET.load_asset(path)
         if ASSET.get_metadata_tag(tex, 'SJ2Stamp') == stamp:

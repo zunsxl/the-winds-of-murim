@@ -7,6 +7,12 @@
   "scalar": "Wetness",
   "exposedSlot": 0
  },
+ "eyeFilm": {
+  "Peak": 4.5,
+  "Roofed": 0.3,
+  "SkySoft": 0.4,
+  "Overhead": 0.97
+ },
  "parents": {
   "Body": {
    "asset": "/Game/Characters/Residents/Surfaces/M_SJ2_Body",

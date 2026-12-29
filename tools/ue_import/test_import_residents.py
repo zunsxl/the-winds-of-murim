@@ -61,6 +61,12 @@ class Levels(unittest.TestCase):
         self.assertAlmostEqual(near / far, 1.6)
         self.assertAlmostEqual(res.wide_radius((3., 4., 0.), (0., 0., 0.), (0., 0., 0.)), 5.)
         self.assertAlmostEqual(res.wide_radius((3., 4., 0.), (2., 0., 0.), (4., 8., 0.)), 10.)
+        near, far = ([res.screen_size(100., d), res.SLACK * res.screen_size(100., d)] for d in res.SWITCH)
+        good, whole = [[1., 0.], near, far], [[1., 1., 0]] * 3
+        self.assertEqual(res.level_faults(100., good, whole), [])
+        for saved, kept in ((good, [[1., 1., 0], [.25, 1., 0], [1., 1., 0]]), (good, [[1., .5, 0], *whole[1:]]), ([[1., 0.], [near[0], .02], far], whole),
+                            ([[1., 0.], [near[0] * 1.1, near[1] * 1.1], far], whole), ([[1., 0.], near], whole)):
+            self.assertEqual(len(res.level_faults(100., saved, kept)), 1)
         self.assertLess(res.SLACK, .05)  # a level may change within 5% of its distance
 
 
@@ -80,6 +86,96 @@ class Sources(unittest.TestCase):
         with mock.patch.object(res, "digest", return_value="0" * 64), self.assertRaises(SystemExit) as stop:
             res.check_sources({24: "Watchman"})
         self.assertIn("not the delivered ones", str(stop.exception))
+
+
+    def test_a_file_that_is_gone_stops_everything(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            stage = root / "Staging"
+            names = [f"Staging/Textures/{n}" for n in ("T_SJ2_Eye_D.png", "Porter/T_SJ2_Porter_D.png", "Porter/T_SJ2_Porter_N.png")]
+            for name in names:
+                (root / name).parent.mkdir(parents=True, exist_ok=True)
+                (root / name).write_bytes(name.encode())
+            (root / "files.sha256").write_text("".join(f"{res.digest(root / n)}  {n}\n" for n in names), encoding="utf8")
+            pins = res.pins(root / "files.sha256")
+            with mock.patch.multiple(res, ROOT=root, STAGE=stage, pins=lambda: pins), \
+                    mock.patch.object(res, "sources", lambda i, key: res.delivered(stage / "Textures" / key, "*.png")):
+                self.assertEqual(sorted(res.check_sources({1: "Porter"})), sorted(names))
+                for name in names:
+                    kept = (root / name).read_bytes()
+                    (root / name).unlink()
+                    with self.assertRaises(SystemExit) as stop:
+                        res.check_sources({1: "Porter"})
+                    self.assertIn(name, str(stop.exception))
+                    (root / name).write_bytes(kept)
+                (stage / "Textures/Porter/T_SJ2_Porter_CLS.png").write_bytes(b"a stranger")
+                with self.assertRaises(SystemExit):
+                    res.check_sources({1: "Porter"})
+
+
+def lab_recipe():
+    """The lab's materials module without Unreal. Leaves no module and no path behind."""
+    path, before = list(sys.path), dict(sys.modules)
+    try:
+        sys.modules["unreal"] = mock.MagicMock()
+        materials = res.lab_module("materials")
+        core = sys.modules["core"]
+        core.MAPS = res.STAGE / "Textures"
+        return materials, core.person
+    finally:
+        sys.path[:] = path
+        for name in set(sys.modules) - set(before):
+            del sys.modules[name]
+
+
+@unittest.skipUnless(DELIVERED and res.GAME.is_file(), "The delivery or its record is not here")
+class Slots(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.materials, cls.person = lab_recipe()
+        cls.rows = {r["id"]: r for r in json.loads(res.GAME.read_text(encoding="utf8"))["residents"]}
+        cls.lab = json.loads(res.LAB.read_text(encoding="utf8"))["textures"]
+
+    def faults(self, i, slot, change=None, parent=None):
+        """What the read-back says about one recorded slot, after a change to {parameter: texture}."""
+        row, name = self.rows[i]["materials"][slot], res.stem(i, self.rows[i]["key"])
+        maps = {**row["textures"], **(change or {})}
+        wanted = res.expected_maps(self.materials, slot, type(self).person(i))
+        return res.slot_faults((parent or row["parent"], maps), wanted, self.lab.get(f"{slot} {name}", self.lab.get(slot)))
+
+    def test_everybody_shows_the_recipe(self):
+        for i, row in self.rows.items():
+            for slot in row["materials"]:
+                self.assertEqual(self.faults(i, slot), [], (i, slot))
+
+    def test_swapped_maps_are_found(self):
+        maps = self.rows[1]["materials"]["M_SJ2_Porter"]["textures"]
+        found = self.faults(1, "M_SJ2_Porter", dict(D=maps["Hemp_D"], Hemp_D=maps["D"]))
+        self.assertEqual([f.split(" instead")[0] for f in found], ["shows T_SJ2_Hemp_D as D", "shows T_SJ2_Porter_D as Hemp_D"])
+
+    def test_a_wrong_parent_and_a_wrong_map_are_found(self):
+        self.assertEqual(len(self.faults(1, "M_SJ2_Porter", parent="M_SJ2_Tile")), 2)  # the parent, and the lab's quilt
+        self.assertTrue(self.faults(1, "M_SJ2_Porter_Face", dict(N="T_SJ2_Porter_N")))
+
+
+class OldReadings(unittest.TestCase):
+    ROW = {"id": 1, "materials": {"M": {"textures": {"D": "T_New_D"}}}}
+
+    def test_a_texture_nobody_shows_leaves_the_record(self):
+        self.assertEqual(res.still_used([self.ROW], {"T_Old_D": 1, "T_New_D": 2}), {"T_New_D": 2})
+        with self.assertRaises(KeyError):  # shown, but never read back
+            res.still_used([self.ROW], {"T_Old_D": 1})
+
+    def test_verify_starts_without_the_last_reading(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            old = Path(tmp) / "read/surfaces.json"
+            old.parent.mkdir()
+            old.write_text("{}", encoding="utf8")
+            with mock.patch.multiple(res, SCRATCH=Path(tmp), joint_file=lambda i, key: Path(__file__), record=mock.DEFAULT,
+                                     check_sources=lambda people: {}, roster=lambda: {i: "Key" for i in res.IDS}), \
+                    mock.patch.object(res, "launch", side_effect=lambda *a: not old.exists()) as launch:
+                self.assertEqual(res.main(["verify"]), 0)
+            self.assertEqual(launch.call_count, 2)
 
 
 class LabIsUnchanged(unittest.TestCase):

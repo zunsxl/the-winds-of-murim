@@ -41,9 +41,14 @@ POOL, WET, EXPOSED = '/Game/Core/MPC_MurimWorldState', 'Wetness', 0
 # The film on the eye. The lab picked 14 under a sky of 1, and the city's noon sky is 2.02 (Content/Data/Crossings/Atmosphere.json).
 # An eye that looks 18 degrees up has its pupil where the sky 36 degrees up is mirrored, so by 30 degrees the mirror is nearly gone.
 PEAK, ROOFED, SKY_SOFT, OVERHEAD = 4.5, .3, .4, .97
+FILM = dict(Peak=PEAK, Roofed=ROOFED, SkySoft=SKY_SOFT, Overhead=OVERHEAD)      # the same by the names in the material
 IDS = range(1, 25)
 STEPS = ('prepare', 'import', 'verify', 'eyes')
 PARENTS = ('Body', 'Tile', 'Lock', 'Strand', 'Card', 'Eye', 'Wet', 'Mouth')
+RAINED = PARENTS[:5]                            # those that get wet
+# The texture parameters of each parent. Body has the weaves and pores as well.
+SHOWN = dict(Body=('D', 'N', 'ORM', 'MSK', 'CLS'), Tile=('D', 'N', 'ORM', 'Fold_N', 'Fold_ORM'), Lock=('DA', 'HRT', 'FLOW'),
+             Strand=('DA',), Card=('DA', 'N'), Eye=('D',), Wet=(), Mouth=('D', 'ORM'))
 CLIPS = ('Idle', 'Walk')
 BATCH = 4
 LIMIT = 1.                                      # mm
@@ -69,9 +74,15 @@ def pins(path=PINS):
     return {line[66:].strip(): line[:64] for line in path.read_text(encoding='utf8').splitlines() if line.strip()}
 
 
+def delivered(folder, pattern):
+    """The files of a folder: those that files.sha256 names, whether they are here or not, and strangers that lie beside them."""
+    named = {ROOT / name for name in pins()}
+    return sorted({f for f in named if f.parent == folder and f.match(pattern)} | {f for f in folder.glob(pattern) if f.is_file()})
+
+
 def roster():
     """{number: key}, from the names of the delivered meshes."""
-    found = {int(f.stem.split('_')[2]): f.stem.split('_', 3)[3] for f in (STAGE / 'FBX').glob('SK_SJ2_*.fbx')}
+    found = {int(f.stem.split('_')[2]): f.stem.split('_', 3)[3] for f in delivered(STAGE / 'FBX', 'SK_SJ2_*.fbx')}
     return {i: found[i] for i in IDS if i in found}
 
 
@@ -87,12 +98,12 @@ def sources(i, key):
     """The delivered files of one person: meshes, clips, own maps, and the Blender file and GLB they are compared with."""
     name = stem(i, key)
     return [STAGE / 'FBX' / f'{name}.fbx', STAGE / 'LOD1' / f'{name}.fbx', STAGE / 'LOD2' / f'{name}.fbx',
-            *(STAGE / 'Clips' / f'A_{name}_{clip}.fbx' for clip in CLIPS), *sorted((STAGE / 'Textures' / key).glob('*.png')),
+            *(STAGE / 'Clips' / f'A_{name}_{clip}.fbx' for clip in CLIPS), *delivered(STAGE / 'Textures' / key, '*.png'),
             ART / 'rig' / f'{name}.blend', STAGE / 'GLB' / f'{name}.glb']
 
 
 def shared_maps():
-    return sorted(f for f in (STAGE / 'Textures').iterdir() if f.is_file())
+    return delivered(STAGE / 'Textures', '*.*')
 
 
 def check_sources(people):
@@ -107,6 +118,28 @@ def check_sources(people):
     return found
 
 
+def expected_maps(materials, slot, person):
+    """The parent of a slot and {parameter: texture} as the recipe has them: the parent's own maps, then those of the person."""
+    family, maps, _ = materials.recipe(slot, person)
+    names = {p: f'T_SJ2Lab_{materials.FLAT[p.rsplit("_", 1)[-1]]}' for p in SHOWN[family]}
+    if family == 'Body':
+        names.update({f'{w}_{tag}': f'T_SJ2_{w}_{tag}' for w in materials.WEAVES for tag in ('D', 'N', 'ORM')},
+                     Pore_N='T_SJ2Lab_Pore_N', Pore_ORM='T_SJ2Lab_Pore_ORM')
+    return f'M_SJ2_{family}', {**names, **{p: f.stem for p, f in maps.items()}}
+
+
+def slot_faults(shown, wanted, theirs):
+    """What is wrong with (parent, {parameter: texture}) of a slot beside the recipe, and beside the lab's sorted list of names."""
+    (parent, maps), (right_parent, right) = shown, wanted
+    faults = [] if parent == right_parent else [f'has the parent {parent} instead of {right_parent}']
+    faults += [f'shows {maps.get(p)} as {p} instead of {right.get(p)}' for p in sorted({*maps, *right}) if maps.get(p) != right.get(p)]
+    if parent == 'M_SJ2_Body':
+        theirs = [QUILT.get(t, t) for t in theirs]
+    if sorted(maps.values()) != sorted(theirs):
+        faults.append(f'shows {sorted(maps.values())}, in the lab {sorted(theirs)}')
+    return faults
+
+
 def screen_size(radius, distance):
     """The share of the picture that Unreal works out for a sphere, as ComputeBoundsScreenSize in SceneManagement.cpp."""
     lens, shape = LENS
@@ -116,6 +149,21 @@ def screen_size(radius, distance):
 def wide_radius(half, below, above):
     """The sphere around a box that grew by `below` and `above`, as USkeletalMesh::CalculateExtendedBounds."""
     return math.hypot(*(h + (a + b) / 2. for h, a, b in zip(half, below, above)))
+
+
+def level_faults(radius, saved, kept):
+    """What is wrong with the levels of a mesh: [screen size, slack] and [share of triangles, share of points, level it is made from]."""
+    faults = []
+    for (size, slack), distance in zip(saved[1:], SWITCH):
+        if abs(size / screen_size(radius, distance) - 1.) >= .001:
+            faults.append(f'changes its level at another distance than {distance} cm')
+        if abs(slack - SLACK * size) > 1e-5:
+            faults.append(f'comes back at {slack} instead of {SLACK * size:.6f} beyond {distance} cm')
+    if saved[0] != [1., 0.] or len(saved) != 1 + len(SWITCH):
+        faults.append(f'has the levels {saved}')
+    if thin := [n for n, row in enumerate(kept) if row != [1., 1., 0]]:
+        faults.append(f'would lose points at the next build on level {thin}: {kept}')
+    return faults
 
 
 def batches(ids, size=BATCH):
@@ -204,6 +252,12 @@ def merge(path, rows, **head):
     write(path, dict(schemaVersion=1, **head, residents=[rows[i] for i in sorted(rows)]))
 
 
+def still_used(rows, textures):
+    """The textures that somebody shows, by name. One that nobody shows any more leaves the record."""
+    names = {t for r in rows for m in r['materials'].values() for t in m['textures'].values()}
+    return {n: textures[n] for n in sorted(names)}
+
+
 def record(people, hashes):
     """Turn what the fresh session read into game.json, with the hash of every source."""
     rows = []
@@ -212,6 +266,9 @@ def record(people, hashes):
         mine = [f for f in sources(i, key)]
         rows.append(dict(row, sources={f.relative_to(ROOT).as_posix(): hashes[f.relative_to(ROOT).as_posix()] for f in mine}))
     surfaces = json.loads((SCRATCH / 'read' / 'surfaces.json').read_text(encoding='utf8'))
+    old = json.loads(GAME.read_text(encoding='utf8')) if GAME.is_file() else {}
+    surfaces['textures'] = still_used([*({r['id']: r for r in [*old.get('residents', []), *rows]}).values()],
+                                      {**old.get('textures', {}), **surfaces['textures']})
     merge(GAME, rows, validation='reopened', **surfaces,
           sharedSources={f.relative_to(ROOT).as_posix(): hashes[f.relative_to(ROOT).as_posix()] for f in shared_maps()})
 
@@ -424,6 +481,7 @@ def main(arguments=None):
     if 'import' in steps and not bring_in(people, args.batch, args.masters):
         return 1
     if 'verify' in steps:
+        (SCRATCH / 'read/surfaces.json').unlink(missing_ok=True)        # what an earlier run read must not count for this one
         if not all(launch('verify', group) for group in batches(people, 12)):
             return 1
         record(people, hashes)
@@ -478,6 +536,13 @@ def levels(mesh):
     """[screen size, slack] of each detail level as saved in the mesh."""
     return [[round(m.get_editor_property('screen_size').get_editor_property('default'), 6),
              round(m.get_editor_property('lod_hysteresis'), 6)] for m in mesh.get_editor_property('source_models')]
+
+
+def kept_share(mesh):
+    """How much of each delivered level Unreal would keep at the next build: triangles, points, and the level it would start from."""
+    names = 'num_of_triangles_percentage', 'num_of_vert_percentage', 'base_lod'
+    cuts = [m.get_editor_property('reduction_settings') for m in mesh.get_editor_property('source_models')]
+    return [[cut.get_editor_property(n) for n in names] for cut in cuts]
 
 
 def set_levels(mesh):
@@ -646,10 +711,10 @@ def check_mesh(who, mesh, row, then, need):
 
 
 def check_levels(name, mesh, need):
-    """The saved levels must change at the set distances. Returns them."""
-    radius, saved = mesh.get_bounds().sphere_radius, levels(mesh)
-    for (size, _), distance in zip(saved[1:], SWITCH):
-        need(abs(size / screen_size(radius, distance) - 1.) < .001, f'{name} changes its level at another distance than {distance} cm')
+    """The saved levels change at the set distances, and no build thins them. Returns them."""
+    saved = levels(mesh)
+    for fault in level_faults(mesh.get_bounds().sphere_radius, saved, kept_share(mesh)):
+        need(False, f'{name} {fault}')
     return saved
 
 
@@ -663,21 +728,20 @@ def check_shadows(who, mesh, row, people, need):
     return sorted(dark)
 
 
-def check_slots(who, mesh, base, seen, lab_textures, need):
-    """Every slot shows the maps it shows in the lab. Returns {slot: material and maps} and the textures by name."""
+def check_slots(who, mesh, materials, lab_textures, need):
+    """Every slot has the parent and the map in each parameter that the recipe gives it, and shows what it shows in the lab.
+    Returns {slot: material and maps} and the textures by name."""
     edit, name, bound, pictures = ue.MaterialEditingLibrary, who.stem, {}, {}
     for slot in mesh.materials:
         label, look = str(slot.material_slot_name), slot.material_interface
-        need(look.get_path_name().startswith((f'{who.folder}/MI_', f'{base}/MI_')), f'{name} {label} uses {look.get_path_name()}')
+        need(look.get_path_name().startswith((f'{who.folder}/MI_', f'{materials.BASE}/MI_')), f'{name} {label} uses {look.get_path_name()}')
         parent = look.get_editor_property('parent').get_name()
-        theirs = lab_textures.get(f'{label} {name}', lab_textures.get(label))
-        if parent == 'M_SJ2_Body':
-            theirs = sorted(QUILT.get(t, t) for t in theirs)
-        need(seen[label] == theirs, f'{name} {label} shows {seen[label]}, in the lab {theirs}')
         maps = {str(n): edit.get_material_instance_texture_parameter_value(look, n) for n in edit.get_texture_parameter_names(look)}
         pictures.update({t.get_name(): t for t in maps.values()})
-        bound[label] = dict(material=look.get_path_name().split('.')[0], parent=parent,
-                            textures={k: t.get_name() for k, t in sorted(maps.items())})
+        shown = {k: t.get_name() for k, t in sorted(maps.items())}
+        for fault in slot_faults((parent, shown), expected_maps(materials, label, who.p), lab_textures.get(f'{label} {name}', lab_textures.get(label))):
+            need(False, f'{name} {label} {fault}')
+        bound[label] = dict(material=look.get_path_name().split('.')[0], parent=parent, textures=shown)
     return bound, pictures
 
 
@@ -687,11 +751,12 @@ def check_person(i, modules, lab_rows, need):
     who = people.Person(i, 'r2')
     mesh, name = who.mesh(), who.stem
     then, = [r for r in lab_rows['residents'] if r['asset'] == name]
-    row = verify.row(who, mesh, people.inspect(who, mesh))      # also proves that the asset was made from the files on disk
+    row = verify.row(who, mesh, people.inspect(who, mesh))
+    who.tested(mesh, *(who.clip(c) for c in CLIPS))             # stops if one was made from other files than those on disk
     moved = check_mesh(who, mesh, row, then, need)
     saved = check_levels(name, mesh, need)
     dark = check_shadows(who, mesh, row, people, need)
-    bound, pictures = check_slots(who, mesh, materials.BASE, verify.bindings(mesh), lab_rows['textures'], need)
+    bound, pictures = check_slots(who, mesh, materials, lab_rows['textures'], need)
     off = poses(who, people, verify, mesh)
     need(max(off.values()) <= LIMIT, f'{name} moves away from Blender, in mm: {off}')
     (SCRATCH / 'read' / f'{i:02d}.json').write_text(json.dumps(dict(
@@ -706,6 +771,43 @@ def check_person(i, modules, lab_rows, need):
         materials=bound, jointErrorMm=off, limitMm=LIMIT)), encoding='utf8')
     say(f'{name} read back, joints within {off} mm')
     return pictures
+
+
+def read_weather(master):
+    """What a parent's saved graph takes from the world, following the wires back from its surface: the (collection, scalar) pairs,
+    the custom data slots of Exposed, and whether every node that reads the rain also reads Exposed."""
+    edit, rain, slots, seen, gated = ue.MaterialEditingLibrary, set(), set(), set(), True
+    queue = [edit.get_material_property_input_node(master, ue.MaterialProperty.MP_FRONT_MATERIAL)]
+    is_rain = lambda n: isinstance(n, ue.MaterialExpressionCollectionParameter)
+    is_open = lambda n: isinstance(n, ue.MaterialExpressionScalarParameter) and str(n.get_editor_property('parameter_name')) == 'Exposed'
+    while queue:
+        node = queue.pop()
+        if node is None or node.get_path_name() in seen:
+            continue
+        seen.add(node.get_path_name())
+        if is_rain(node):
+            rain.add((node.get_editor_property('collection').get_path_name().split('.')[0], str(node.get_editor_property('parameter_name'))))
+        elif is_open(node):
+            slots.add(node.get_editor_property('primitive_data_index') if node.get_editor_property('use_custom_primitive_data') else None)
+        feeds = list(edit.get_inputs_for_material_expression(master, node))
+        gated &= not any(map(is_rain, feeds)) or any(map(is_open, feeds))
+        queue += feeds
+    return rain, slots, gated
+
+
+def check_weather(materials, need):
+    """The rain and the sky as the saved graphs really read them, and the values of the film on the eye."""
+    edit, rain, slots = ue.MaterialEditingLibrary, set(), set()
+    for family in materials.BUILDERS:
+        found, at, gated = read_weather(materials.master(family))
+        need(found == ({(POOL, WET)} if family in RAINED else set()), f'{family} reads {sorted(found)}')
+        need(at == (set() if family in ('Eye', 'Mouth') else {EXPOSED}), f'{family} has Exposed in {at}')
+        need(gated, f'{family} rains on people under a roof')
+        rain, slots = rain | found, slots | at
+    film = {n: round(edit.get_material_default_scalar_parameter_value(materials.master('Wet'), n), 4) for n in FILM}
+    need(film == FILM, f'the film on the eye has {film}. Build it again with surfaces --masters Wet')
+    (pool, scalar), = sorted(rain)[:1] or [(None, None)]
+    return dict(collection=pool, scalar=scalar, exposedSlot=min(slots - {None}, default=None)), film
 
 
 def check_parents(materials, need):
@@ -723,11 +825,13 @@ def check_parents(materials, need):
 
 
 def check_pictures(materials, pictures, need):
-    """Every texture has the size of its file, is read as the right kind of map and streams."""
+    """Every texture was made from its file, has its size, is read as the right kind of map and streams."""
     sizes = {n: read_texture(t) for n, t in sorted(pictures.items())}
     drawn = {f.stem: f for f in (*(STAGE / 'Textures').rglob('*.png'), *materials.LAB_MAPS.glob('*.png'))}
     for name, got in sizes.items():
         need(got['size'] == picture_size(drawn[name]), f'{name} measures {got["size"]}, its file {picture_size(drawn[name])}')
+        stamp = ue.EditorAssetLibrary.get_metadata_tag(pictures[name], 'SJ2Stamp')
+        need(stamp == materials.picture_stamp(drawn[name]), f'{name} was made from another file. Import it again')
         tag = name.rsplit('_', 1)[1]
         need(got['srgb'] == (tag in materials.COLOUR) and got['flipGreen'] == (tag == 'N'), f'{name} is read as the wrong kind of map')
         need(got['streams'] and got['sizeLimit'] == 0, f'{name} does not stream at its full size')
@@ -746,14 +850,14 @@ def step_verify(job):
 
     for i in job['ids']:
         pictures.update(check_person(i, modules, lab_rows, need))
-    parents = check_parents(materials, need)
+    parents, (weather, film) = check_parents(materials, need), check_weather(materials, need)
     # Until this returns, textures are 32 pixel stand-ins and an instance may still fail to compile.
     ue.AutomationLibrary.finish_loading_before_screenshot()
     old = SCRATCH / 'read/surfaces.json'
     known = json.loads(old.read_text(encoding='utf8'))['textures'] if old.is_file() else {}
     sizes = check_pictures(materials, pictures, need)
-    old.write_text(json.dumps(dict(engine=ue.SystemLibrary.get_engine_version(), weather=dict(
-        collection=POOL, scalar=WET, exposedSlot=EXPOSED), parents=parents, textures={**known, **sizes})), encoding='utf8')
+    old.write_text(json.dumps(dict(engine=ue.SystemLibrary.get_engine_version(), weather=weather,
+                                   eyeFilm=film, parents=parents, textures={**known, **sizes})), encoding='utf8')
     if faults:
         raise RuntimeError('Verification failed: ' + '; '.join(faults[:20]))
 
