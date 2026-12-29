@@ -1555,7 +1555,20 @@ def _cache_staged_windows(
         if _is_nonufs_data_or_notice(rel, artifact_prefix):
             continue
         dst = cache_root / rel
-        _hardlink_or_copy(item, dst)
+        # Never hardlink-alias cache_root to UBT's mutable Binaries/Win64/ output (link.exe overwrites in-place).
+        mirror_bin = project_root / "Binaries" / "Win64" / item.name
+        is_aliased_bin = (
+            rel.startswith(f"{artifact_prefix}/Binaries/Win64/")
+            and mirror_bin.is_file()
+            and os.path.samefile(item, mirror_bin)
+        )
+        if is_aliased_bin:
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            if dst.exists():
+                dst.unlink()
+            shutil.copy2(item, dst)
+        else:
+            _hardlink_or_copy(item, dst)
         st = dst.stat()
         manifest[rel] = [st.st_size, st.st_mtime_ns]
         cached_digest = precomputed_digests.get(rel) if precomputed_digests else None
@@ -1568,7 +1581,13 @@ def _cache_staged_windows(
     return {"manifest": manifest, "fileDigests": file_digests}
 
 
-def _verify_stage_cache(cache_root: Path, stage_meta: Any, artifact_prefix: str) -> dict[str, list[int]] | None:
+def _verify_stage_cache(
+    cache_root: Path,
+    stage_meta: Any,
+    artifact_prefix: str,
+    *,
+    ignore_rels: frozenset[str] = frozenset(),
+) -> dict[str, list[int]] | None:
     if not isinstance(stage_meta, dict) or not cache_root.is_dir():
         return None
     manifest = stage_meta.get("manifest")
@@ -1583,6 +1602,7 @@ def _verify_stage_cache(cache_root: Path, stage_meta: Any, artifact_prefix: str)
     if actual_rels != set(manifest.keys()):
         return None
     to_hash: list[tuple[str, Path]] = []
+    expected_checked: dict[str, str] = {}
     for rel, expected in manifest.items():
         if not isinstance(rel, str) or not isinstance(expected, list) or len(expected) != 2:
             return None
@@ -1592,15 +1612,18 @@ def _verify_stage_cache(cache_root: Path, stage_meta: Any, artifact_prefix: str)
         cand = cache_root / rel
         if not cand.is_file():
             return None
+        if rel in ignore_rels:
+            continue
         st = cand.stat()
         if st.st_size != expected[0] or st.st_mtime_ns != expected[1]:
             return None
         to_hash.append((rel, cand))
+        expected_checked[rel] = expected_digest
     try:
         actual_digests = _hash_stage_files_parallel(to_hash)
     except OSError:
         return None
-    if actual_digests != file_digests:
+    if actual_digests != expected_checked:
         return None
     return manifest
 
@@ -1704,7 +1727,9 @@ def _assemble_staged_windows_from_cache(
     refresh_files: list[Path] = []
     for rel, src_path in sorted(overrides.items()):
         dst_file = dst_win / rel
-        _hardlink_or_copy(src_path, dst_file)
+        # Always copy overridden binaries (never hardlink) so stage/cache never alias mutable Binaries/Win64/.
+        dst_file.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(src_path, dst_file)
         refresh_files.append(dst_file)
     refresh_dirs: list[Path] = []
     for src_rel, dst_rel in (
@@ -1762,14 +1787,19 @@ def _try_fast_binary_stage_refresh(
     if not built_exe.is_file():
         return None
     cache_root = project_root / STAGE_CACHE_REL
+    game_bin_rel = f"{artifact_prefix}/Binaries/Win64/{exe_name}"
     manifest = (
         verified_manifest
         if verified_manifest is not None
-        else _verify_stage_cache(cache_root, receipt.get("stageCacheMeta"), artifact_prefix)
+        else _verify_stage_cache(
+            cache_root,
+            receipt.get("stageCacheMeta"),
+            artifact_prefix,
+            ignore_rels=frozenset({game_bin_rel}),
+        )
     )
     if manifest is None:
         return None
-    game_bin_rel = f"{artifact_prefix}/Binaries/Win64/{exe_name}"
     return _assemble_staged_windows_from_cache(
         project_root,
         stage_dir,
@@ -2457,6 +2487,7 @@ def build_direct_ubt_cmd(
         "-EnableUHTInputCache",
         "-ini:Engine:[DevOptions.Shaders]:NumUnusedShaderCompilingThreads=0",
         "-ini:Engine:[DevOptions.Shaders]:PercentageUnusedShaderCompilingThreads=0",
+        "-WaitMutex",
         "-NoHotReload",
         "-Progress",
     ]
@@ -2948,6 +2979,7 @@ def _build_uat_args(
         ubt_args = ["-AllCores", "-EnableUHTInputCache"]
         if _has_ample_physical_memory():
             ubt_args.append("-UBADisableWaitOnMem")
+        ubt_args.append("-WaitMutex")
         if strip_shipping_debug:
             ubt_args.extend(["-NoDebugInfo", "-NoLinkerDebugInfo"])
         if uba_cache_endpoint:

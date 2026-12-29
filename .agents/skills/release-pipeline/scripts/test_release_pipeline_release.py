@@ -1711,6 +1711,7 @@ class TestPrAuditRelease(unittest.TestCase):
             "Shipping",
         )
         self.assertIn("-AllCores", ubt_full)
+        self.assertIn("-WaitMutex", ubt_full)
         self.assertFalse(any(a.startswith("-MaxParallelActions=") for a in ubt_full))
         ubt_capped = mod.build_direct_ubt_cmd(
             ue_root / "dotnet.exe",
@@ -1722,6 +1723,7 @@ class TestPrAuditRelease(unittest.TestCase):
             max_parallel_actions=12,
         )
         self.assertIn("-MaxParallelActions=12", ubt_capped)
+        self.assertIn("-WaitMutex", ubt_capped)
         self.assertNotIn("-AllCores", ubt_capped)
 
         # Direct Cook command includes P3-C1..C5 flags & Zen AutoLaunch=false, never auto-enables MPCook

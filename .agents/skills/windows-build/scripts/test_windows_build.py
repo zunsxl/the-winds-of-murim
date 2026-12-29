@@ -2190,6 +2190,83 @@ class TestWindowsBuildCli(_PlainFixtureBase):
         self.assertTrue((self.stage / "Windows" / "Manifest_UFSFiles_Win64.txt").is_file())
         self.assertIn("direct_parallel_stage", log_dp.read_text(encoding="utf-8"))
 
+        # 4. Direct Stage & stage cache never hardlink-alias Binaries/Win64/<exe>; clean restore after dirty C++ keeps fastBinaryStageRefresh=True
+        built_exe = proj_root / "Binaries" / "Win64" / "TheWindsOfMurim-Win64-Shipping.exe"
+        staged_exe = self.stage / "Windows" / mod.expected_game_binary_rel("Shipping")
+        self.assertNotEqual(os.stat(built_exe).st_ino, os.stat(staged_exe).st_ino)
+        # Seed clean receipt & cache from the direct-staged package
+        _populate_valid_package(self.stage / "Windows", self.repo, "Shipping")
+        with self._fast_git_mocks():
+            clean_plan = mod.plan_incremental_windows_build(
+                self.repo, proj_root, self.ue["uat"], _SHARED_GIT_SHA, "Shipping", dirty_game_paths=[]
+            )
+            mod._persist_clean_build_cache(
+                proj_root, self.stage, _SHARED_GIT_SHA, "Shipping", clean_plan, build_mode="uat", cook_nonce="n-clean", dirty_game_paths=[]
+            )
+        cached_exe = proj_root / rel.STAGE_CACHE_REL / mod.expected_game_binary_rel("Shipping")
+        self.assertNotEqual(os.stat(built_exe).st_ino, os.stat(cached_exe).st_ino)
+        # Simulate dirty C++ build overwriting Binaries/Win64/<exe> in-place + invalidating binary receipt fields
+        receipt_before = rel._load_build_receipt(proj_root)
+        rel.invalidate_receipt_fields(proj_root, receipt_before, clear_cook=False, clear_binary=True, clear_editor=False)
+        built_exe.write_bytes(b"DIRTY-INPLACE-EXE-OVERWRITE")
+        # Also simulate a legacy pre-fix aliased cache where cached_exe bytes/mtime drifted
+        cached_exe.write_bytes(b"LEGACY-ALIASED-EXE-DRIFT")
+        with self._fast_git_mocks():
+            restore_plan = mod.plan_incremental_windows_build(
+                self.repo, proj_root, self.ue["uat"], _SHARED_GIT_SHA, "Shipping", dirty_game_paths=[]
+            )
+        self.assertFalse(restore_plan["skipBuild"])
+        self.assertTrue(restore_plan["skipCook"])
+        self.assertTrue(restore_plan["noCompileEditor"])
+        self.assertTrue(restore_plan["fastBinaryStageRefresh"])
+        self.assertFalse(restore_plan["fastNonUfsRefresh"])
+        # Confirm _execute_build_or_refresh takes direct_ubt_fast_stage_refresh with -WaitMutex and 0 RunUAT calls
+        (ue_root / "Engine" / "Binaries" / "ThirdParty" / "DotNet" / "10.0" / "win-x64").mkdir(
+            parents=True, exist_ok=True
+        )
+        (ue_root / "Engine" / "Binaries" / "ThirdParty" / "DotNet" / "10.0" / "win-x64" / "dotnet.exe").write_bytes(b"MZ")
+        (ue_root / "Engine" / "Binaries" / "DotNET" / "UnrealBuildTool").mkdir(parents=True, exist_ok=True)
+        (ue_root / "Engine" / "Binaries" / "DotNET" / "UnrealBuildTool" / "UnrealBuildTool.dll").write_bytes(b"DLL")
+        restore_cmds: list[list[str]] = []
+
+        def _fake_restore_ubt(cmd: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
+            restore_cmds.append(list(cmd))
+            handle = kwargs.get("stdout")
+            if isinstance(handle, io.TextIOBase):
+                handle.write("RESTORE UBT OK\n")
+            built_exe.write_bytes(b"RESTORED-CLEAN-EXE")
+            return subprocess.CompletedProcess(cmd, 0)
+
+        with (
+            mock.patch.object(rel, "ensure_uba_cache_service", return_value="127.0.0.1:1347"),
+            mock.patch.object(subprocess, "run", side_effect=_fake_restore_ubt),
+            mock.patch.object(mod, "run_uat_logged", side_effect=AssertionError("RunUAT should not run on restore")),
+        ):
+            r_mode, _r_dur, _r_nonce = mod._execute_build_or_refresh(
+                self.repo,
+                proj_root / "TheWindsOfMurim.uproject",
+                self.ue["uat"],
+                self.stage,
+                _SHARED_GIT_SHA,
+                "Shipping",
+                self.ddc,
+                self.root / "restore.log",
+                restore_plan,
+                force_build=False,
+                clean_cook=False,
+            )
+        self.assertEqual(r_mode, "direct_ubt_fast_stage_refresh")
+        self.assertEqual(len(restore_cmds), 1)
+        self.assertIn("-WaitMutex", restore_cmds[0])
+        self.assertEqual(staged_exe.read_bytes(), b"RESTORED-CLEAN-EXE")
+        # Tampering with global.utoc STILL fails closed (never ignored!)
+        (proj_root / rel.STAGE_CACHE_REL / "TheWindsOfMurim" / "Content" / "Paks" / "global.utoc").write_bytes(b"TAMPER")
+        with self._fast_git_mocks():
+            tampered_plan = mod.plan_incremental_windows_build(
+                self.repo, proj_root, self.ue["uat"], _SHARED_GIT_SHA, "Shipping", dirty_game_paths=[]
+            )
+        self.assertFalse(tampered_plan["fastBinaryStageRefresh"])
+
 
 if __name__ == "__main__":
     unittest.main()

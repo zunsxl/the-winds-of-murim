@@ -800,7 +800,12 @@ def compute_game_cook_and_stage_digests(
     return rel.compute_cook_and_stage_digests_from_tree(repo, listed)
 
 
-def _stage_cache_stat_matches(cache_root: Path, stage_meta: Any) -> bool:
+def _stage_cache_stat_matches(
+    cache_root: Path,
+    stage_meta: Any,
+    *,
+    ignore_rels: frozenset[str] = frozenset(),
+) -> bool:
     """Fast metadata-only check for preflight plan predicting whether stage cache is warm."""
     if not isinstance(stage_meta, dict) or not cache_root.is_dir():
         return False
@@ -818,6 +823,8 @@ def _stage_cache_stat_matches(cache_root: Path, stage_meta: Any) -> bool:
         cand = cache_root / rel_path
         if not cand.is_file():
             return False
+        if rel_path in ignore_rels:
+            continue
         st = cand.stat()
         if st.st_size != expected[0] or st.st_mtime_ns != expected[1]:
             return False
@@ -962,7 +969,13 @@ def _evaluate_receipt_reuse(
         digests["ufsConfigDigest"],
         digests["engineBuildVersionSha256"],
     )
-    stage_stat_ok = _stage_cache_stat_matches(project_root / rel.STAGE_CACHE_REL, receipt.get("stageCacheMeta"))
+    cache_root = project_root / rel.STAGE_CACHE_REL
+    stage_stat_ok = _stage_cache_stat_matches(cache_root, receipt.get("stageCacheMeta"))
+    ufs_stage_stat_ok = stage_stat_ok or _stage_cache_stat_matches(
+        cache_root,
+        receipt.get("stageCacheMeta"),
+        ignore_rels=frozenset({expected_game_binary_rel(client_config)}),
+    )
     sig_match = (bool(expected_sig) and receipt.get("stageCacheSignature") == expected_sig) or (
         bool(expected_ufs_sig)
         and receipt.get("stageUfsSignature") == expected_ufs_sig
@@ -979,7 +992,7 @@ def _evaluate_receipt_reuse(
             not clean_cook,
             bool(expected_ufs_sig),
             receipt.get("stageUfsSignature") == expected_ufs_sig,
-            stage_stat_ok,
+            ufs_stage_stat_ok,
         )
     )
     prev_renderer = str(receipt.get("rendererConfigDigest") or "")
@@ -1848,9 +1861,6 @@ def _stage_nonufs_tree_direct(
         (Path(src), dst_win / dst.replace("\\", "/")) for src, dst in nonufs_pairs
     ]
     copy_pairs.append(
-        (project_root / "Binaries" / "Win64" / exe_name, dst_win / expected_game_binary_rel(client_config))
-    )
-    copy_pairs.append(
         (project_root / "Intermediate" / "Staging" / f"{ARTIFACT_PREFIX}.exe", dst_win / f"{ARTIFACT_PREFIX}.exe")
     )
 
@@ -1858,6 +1868,12 @@ def _stage_nonufs_tree_direct(
         if client_config == "Shipping" and dst.suffix.lower() == ".pdb":
             continue
         rel._hardlink_or_copy(src, dst)
+
+    # Always copy (never hardlink) the game binary so stage_dir & last_staged_windows never alias Binaries/Win64/.
+    built_exe = project_root / "Binaries" / "Win64" / exe_name
+    staged_exe = dst_win / expected_game_binary_rel(client_config)
+    staged_exe.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(built_exe, staged_exe)
 
     for src_rel, dst_rel in (
         (Path("Content") / "Data", Path(ARTIFACT_PREFIX) / "Content" / "Data"),
@@ -2107,6 +2123,14 @@ def _run_direct_ubt_fast_stage(
         retry_ubt_lock=True,
     )
     verified_cache = get_verified_cache()
+    if verified_cache is None:
+        # Fallback verification ignoring only the replaced game binary (protects against legacy aliased caches).
+        verified_cache = rel._verify_stage_cache(
+            project_file.parent / rel.STAGE_CACHE_REL,
+            receipt.get("stageCacheMeta"),
+            ARTIFACT_PREFIX,
+            ignore_rels=frozenset({expected_game_binary_rel(client_config)}),
+        )
     stage_sec = (
         rel._try_fast_binary_stage_refresh(
             project_file.parent,
