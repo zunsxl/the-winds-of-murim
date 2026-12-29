@@ -24,12 +24,46 @@ namespace
 	constexpr double MooringEndpointDirtyThresholdCm = 0.25;
 	constexpr double MooringEndpointDirtyThresholdSqCm =
 	    MooringEndpointDirtyThresholdCm * MooringEndpointDirtyThresholdCm;
+	constexpr double MooringNearDistCm = 4000.0;
+	constexpr double MooringMidDistCm = 10000.0;
+	constexpr double MooringMidDeadbandCm = 1.5;
+	constexpr double MooringFarDeadbandCm = 4.0;
+	constexpr double HullHeaveDeadbandCm = 0.05;
+	constexpr double HullAngleDeadbandDeg = 0.02;
+	constexpr double CollarHeaveDeadbandCm = 0.5;
+	constexpr float CollarIntensityDeadband = 0.02f;
+	constexpr double CollarPhaseStepSec = 0.1;
+
+	double ResolveMooringDeadbandSqCm(double DistanceToCameraCm)
+	{
+		if (DistanceToCameraCm > MooringMidDistCm)
+		{
+			return MooringFarDeadbandCm * MooringFarDeadbandCm;
+		}
+		if (DistanceToCameraCm > MooringNearDistCm)
+		{
+			return MooringMidDeadbandCm * MooringMidDeadbandCm;
+		}
+		return MooringEndpointDirtyThresholdSqCm;
+	}
 
 	bool AreMooringEndpointsWithinDeadband(const FVector& Start, const FVector& End, const FVector& CachedStart,
-	                                       const FVector& CachedEnd)
+	                                       const FVector& CachedEnd, double ThresholdSqCm)
 	{
-		return FVector::DistSquared(Start, CachedStart) < MooringEndpointDirtyThresholdSqCm &&
-		       FVector::DistSquared(End, CachedEnd) < MooringEndpointDirtyThresholdSqCm;
+		return FVector::DistSquared(Start, CachedStart) < ThresholdSqCm &&
+		       FVector::DistSquared(End, CachedEnd) < ThresholdSqCm;
+	}
+
+	bool ShouldSkipFarUnrenderedMooring(const UInstancedStaticMeshComponent& LineMesh, double DistanceToCameraCm,
+	                                    bool bForceUpdate)
+	{
+		return !bForceUpdate && DistanceToCameraCm > MooringMidDistCm && LineMesh.IsVisible() &&
+		       !LineMesh.WasRecentlyRendered(0.5f);
+	}
+
+	bool NeedsFullMooringRenderState(const UInstancedStaticMeshComponent& LineMesh, bool bForceUpdate)
+	{
+		return bForceUpdate || !LineMesh.IsVisible() || LineMesh.GetInstanceCount() != MooringSegmentCount;
 	}
 
 	/** A part that is only seen: no collision, overlaps, navigation or shadow. */
@@ -105,7 +139,7 @@ AMurimBerthActor::AMurimBerthActor()
 
 	SyncSocketsFromMeshOrOverrides();
 	RebuildStationaryEnvelope(BerthDefaultMaxHeaveCm);
-	UpdateWaterDisturbanceVisual(0.0);
+	UpdateWaterDisturbanceVisual(0.0, true);
 }
 
 void AMurimBerthActor::OnConstruction(const FTransform& Transform)
@@ -118,7 +152,7 @@ void AMurimBerthActor::OnConstruction(const FTransform& Transform)
 	RebuildStationaryEnvelope(BerthDefaultMaxHeaveCm);
 	UpdateMooringLineVisual(MooringLineAMesh, false, nullptr, true);
 	UpdateMooringLineVisual(MooringLineBMesh, true, nullptr, true);
-	UpdateWaterDisturbanceVisual(LastPhaseSec);
+	UpdateWaterDisturbanceVisual(LastPhaseSec, true);
 }
 
 void AMurimBerthActor::BeginPlay()
@@ -131,7 +165,7 @@ void AMurimBerthActor::BeginPlay()
 	RebuildStationaryEnvelope(BerthDefaultMaxHeaveCm);
 	UpdateMooringLineVisual(MooringLineAMesh, false, nullptr, true);
 	UpdateMooringLineVisual(MooringLineBMesh, true, nullptr, true);
-	UpdateWaterDisturbanceVisual(LastPhaseSec);
+	UpdateWaterDisturbanceVisual(LastPhaseSec, true);
 	if (UWorld* World = GetWorld())
 	{
 		if (UMurimTimeWeatherSubsystem* Sub = World->GetSubsystem<UMurimTimeWeatherSubsystem>())
@@ -173,6 +207,8 @@ void AMurimBerthActor::ConfigureBerth(
 	ShoreAnchorAWorldCm = InShoreAnchorAWorldCm;
 	ShoreAnchorBWorldCm = InShoreAnchorBWorldCm;
 	bHasLastPhase = false;
+	bHasAppliedHullPose = false;
+	bHasWaterDisturbanceCache = false;
 	MooringLineCache[0].bValid = false;
 	MooringLineCache[1].bValid = false;
 
@@ -183,7 +219,7 @@ void AMurimBerthActor::ConfigureBerth(
 	RebuildStationaryEnvelope(BerthDefaultMaxHeaveCm);
 	UpdateMooringLineVisual(MooringLineAMesh, false, nullptr, true);
 	UpdateMooringLineVisual(MooringLineBMesh, true, nullptr, true);
-	UpdateWaterDisturbanceVisual(LastPhaseSec);
+	UpdateWaterDisturbanceVisual(LastPhaseSec, true);
 }
 
 void AMurimBerthActor::AssignHullMesh(UStaticMesh* InHullMesh)
@@ -381,9 +417,10 @@ void AMurimBerthActor::UpdateMooringLineVisual(
 	UInstancedStaticMeshComponent* LineMesh,
 	bool bLineB,
 	const FMurimMotionModel* MotionModel,
-	bool bForceUpdate)
+	bool bForceUpdate,
+	double DistanceToCameraCm)
 {
-	if (!LineMesh)
+	if (!LineMesh || ShouldSkipFarUnrenderedMooring(*LineMesh, DistanceToCameraCm, bForceUpdate))
 	{
 		return;
 	}
@@ -400,9 +437,10 @@ void AMurimBerthActor::UpdateMooringLineVisual(
 		return;
 	}
 	const bool bHasMotionModel = (MotionModel != nullptr);
-	const bool bCacheFresh = !bForceUpdate && Cache.bValid && Cache.bUsedMotionModel == bHasMotionModel &&
-	                         LineMesh->GetInstanceCount() == MooringSegmentCount && LineMesh->IsVisible();
-	if (bCacheFresh && AreMooringEndpointsWithinDeadband(Start, End, Cache.LastStartWorldCm, Cache.LastEndWorldCm))
+	const bool bNeedsFullRenderState = NeedsFullMooringRenderState(*LineMesh, bForceUpdate);
+	const bool bCacheFresh = !bNeedsFullRenderState && Cache.bValid && Cache.bUsedMotionModel == bHasMotionModel;
+	if (bCacheFresh && AreMooringEndpointsWithinDeadband(Start, End, Cache.LastStartWorldCm, Cache.LastEndWorldCm,
+	                                                     ResolveMooringDeadbandSqCm(DistanceToCameraCm)))
 	{
 		return;
 	}
@@ -413,14 +451,19 @@ void AMurimBerthActor::UpdateMooringLineVisual(
 	}
 	RebuildMooringSegmentTransforms(bLineB, Start, End, MotionModel);
 	LineMesh->BatchUpdateInstancesTransforms(
-		0, ScratchSegmentTransforms, /*bWorldSpace=*/true, /*bMarkRenderStateDirty=*/true, /*bTeleport=*/true);
+		0, ScratchSegmentTransforms, /*bWorldSpace=*/true, /*bMarkRenderStateDirty=*/bNeedsFullRenderState,
+		/*bTeleport=*/true);
+	if (!bNeedsFullRenderState)
+	{
+		LineMesh->MarkRenderInstancesDirty();
+	}
 	Cache.bValid = true;
 	Cache.bUsedMotionModel = bHasMotionModel;
 	Cache.LastStartWorldCm = Start;
 	Cache.LastEndWorldCm = End;
 }
 
-void AMurimBerthActor::UpdateWaterDisturbanceVisual(double PhaseSec)
+void AMurimBerthActor::UpdateWaterDisturbanceVisual(double PhaseSec, bool bForceUpdate)
 {
 	if (!WaterDisturbanceCollar)
 	{
@@ -430,14 +473,30 @@ void AMurimBerthActor::UpdateWaterDisturbanceVisual(double PhaseSec)
 	const float PhaseRipple = 0.5f + 0.5f * FMath::Sin(static_cast<float>(PhaseSec) * 1.8f);
 	LastWaterDisturbanceIntensity = FMath::Clamp(0.25f + 0.55f * SpeedNorm + 0.20f * PhaseRipple, 0.0f, 1.0f);
 
-	const double Pulse = 1.0 + 0.04 * static_cast<double>(LastWaterDisturbanceIntensity);
-	const double ScaleX = (static_cast<double>(HalfLengthCm) * 1.12 * Pulse) / BasicCylinderRadiusCm;
-	const double ScaleY = (static_cast<double>(HalfBeamCm) * 1.18 * Pulse) / BasicCylinderRadiusCm;
-	WaterDisturbanceCollar->SetRelativeTransform(
-		FTransform(FQuat::Identity, FVector(0.0, 0.0, LastHeaveCm * 0.15), FVector(ScaleX, ScaleY, 0.04)));
+	const bool bTransformDirty =
+	    bForceUpdate || !bHasWaterDisturbanceCache ||
+	    FMath::Abs(LastHeaveCm - LastCollarHeaveCm) >= CollarHeaveDeadbandCm ||
+	    FMath::Abs(LastWaterDisturbanceIntensity - LastCollarIntensity) >= CollarIntensityDeadband;
+	const bool bDataDirty = bTransformDirty || FMath::Abs(PhaseSec - LastCollarPhaseSec) >= CollarPhaseStepSec;
+	if (!bDataDirty)
+	{
+		return;
+	}
+	if (bTransformDirty)
+	{
+		const double Pulse = 1.0 + 0.04 * static_cast<double>(LastWaterDisturbanceIntensity);
+		const double ScaleX = (static_cast<double>(HalfLengthCm) * 1.12 * Pulse) / BasicCylinderRadiusCm;
+		const double ScaleY = (static_cast<double>(HalfBeamCm) * 1.18 * Pulse) / BasicCylinderRadiusCm;
+		WaterDisturbanceCollar->SetRelativeTransform(
+		    FTransform(FQuat::Identity, FVector(0.0, 0.0, LastHeaveCm * 0.15), FVector(ScaleX, ScaleY, 0.04)));
+		LastCollarHeaveCm = LastHeaveCm;
+		LastCollarIntensity = LastWaterDisturbanceIntensity;
+	}
 	WaterDisturbanceCollar->SetCustomPrimitiveDataVector4(
-		0, FVector4(LastWaterDisturbanceIntensity, static_cast<float>(FMath::Fmod(PhaseSec, 60.0)),
-		            static_cast<float>(LastHeaveCm), LastVerticalSpeedCmPerSec));
+	    0, FVector4(LastWaterDisturbanceIntensity, static_cast<float>(FMath::Fmod(PhaseSec, 60.0)),
+	                static_cast<float>(LastHeaveCm), LastVerticalSpeedCmPerSec));
+	LastCollarPhaseSec = PhaseSec;
+	bHasWaterDisturbanceCache = true;
 }
 
 bool AMurimBerthActor::GetMooringLineRenderedEndpoints(
@@ -462,7 +521,8 @@ bool AMurimBerthActor::GetMooringLineRenderedEndpoints(
 	return true;
 }
 
-void AMurimBerthActor::ApplyMotionPose(const FMurimMotionModel& MotionModel, double PhaseSec)
+void AMurimBerthActor::ApplyMotionPose(const FMurimMotionModel& MotionModel, double PhaseSec,
+                                       double DistanceToCameraCm)
 {
 	if (bHasLastPhase && FMath::IsNearlyEqual(PhaseSec, LastPhaseSec, 1e-6))
 	{
@@ -490,15 +550,23 @@ void AMurimBerthActor::ApplyMotionPose(const FMurimMotionModel& MotionModel, dou
 	LastPhaseSec = PhaseSec;
 	bHasLastPhase = true;
 
-	if (HullPivot)
+	const bool bHullDirty = !bHasAppliedHullPose ||
+	                        FMath::Abs(LastHeaveCm - AppliedHullHeaveCm) >= HullHeaveDeadbandCm ||
+	                        FMath::Abs(LastPitchDeg - AppliedHullPitchDeg) >= HullAngleDeadbandDeg ||
+	                        FMath::Abs(LastRollDeg - AppliedHullRollDeg) >= HullAngleDeadbandDeg;
+	if (HullPivot && bHullDirty)
 	{
 		HullPivot->SetRelativeLocationAndRotation(
 			FVector(0.0, 0.0, LastHeaveCm), FRotator(LastPitchDeg, 0.0, LastRollDeg));
+		AppliedHullHeaveCm = LastHeaveCm;
+		AppliedHullPitchDeg = LastPitchDeg;
+		AppliedHullRollDeg = LastRollDeg;
+		bHasAppliedHullPose = true;
 	}
 
-	UpdateMooringLineVisual(MooringLineAMesh, false, &MotionModel);
-	UpdateMooringLineVisual(MooringLineBMesh, true, &MotionModel);
-	UpdateWaterDisturbanceVisual(PhaseSec);
+	UpdateMooringLineVisual(MooringLineAMesh, false, &MotionModel, false, DistanceToCameraCm);
+	UpdateMooringLineVisual(MooringLineBMesh, true, &MotionModel, false, DistanceToCameraCm);
+	UpdateWaterDisturbanceVisual(PhaseSec, false);
 }
 
 FVector AMurimBerthActor::GetLineASocketWorldLocation() const

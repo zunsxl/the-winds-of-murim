@@ -753,28 +753,115 @@ static void CheckShedsAndLampBounce(FAutomationTestBase& Test, AMurimGameMode& M
 		}
 		Test.TestEqual(TEXT("A closed house in every district"), Seen.Num(), 6);
 	}
-	// Lamps keep their shadows, so one drawn too early has to be drawn again after the eye has moved, and then left alone.
+	// Lamps keep their shadows, so nearby lit lamps refresh progressively after movement, never globally and never by day.
 	IConsoleVariable* const Force =
 	    IConsoleManager::Get().FindConsoleVariable(TEXT("r.Shadow.Virtual.Cache.ForceInvalidateLocal"));
 	IConsoleVariable* const SunBias =
 	    IConsoleManager::Get().FindConsoleVariable(TEXT("r.Shadow.Virtual.ResolutionLodBiasDirectional"));
 	if (Test.TestTrue(TEXT("Shadow controls exist"), Force && SunBias))
 	{
-		auto Refreshes = [&](int32 Ticks)
+		auto RunLampTicks = [&](int32 Ticks, uint64& OutMaxPerTick, bool& bOutSawGlobalFlush)
 		{
-			int32 Count = 0;
+			const uint64 Start = Weather.GetLampShadowRefreshCount();
+			OutMaxPerTick = 0;
+			bOutSawGlobalFlush = false;
 			for (int32 Step = 0; Step < Ticks; ++Step)
 			{
+				const uint64 Before = Weather.GetLampShadowRefreshCount();
 				Weather.Tick(0.05f);
-				Count += Force->GetInt() == 2;
+				OutMaxPerTick = FMath::Max(OutMaxPerTick, Weather.GetLampShadowRefreshCount() - Before);
+				bOutSawGlobalFlush |= (Force->GetInt() != 0);
 			}
-			return Count;
+			return Weather.GetLampShadowRefreshCount() - Start;
 		};
-		Refreshes(200);
-		Camera->SetCameraPoseForPlaytest(OpenX + 600.0, OpenY, OpenZ + 160.0, 0.0, 0.0);
-		const int32 AfterMove = Refreshes(120);
-		Test.TestTrue(TEXT("A move refreshes the lamps' shadows a few times"), AfterMove >= 3 && AfterMove <= 6);
-		Test.TestEqual(TEXT("A standing eye costs no more refreshes"), Refreshes(120), 0);
+		uint64 MaxPerTick = 0;
+		bool bGlobalFlush = false;
+		// Daytime noon: moving past lamps triggers zero lamp refreshes and never touches ForceInvalidateLocal.
+		Weather.ForceClockState(1, EMurimSeason::Spring, 3, 21600);
+		Camera->SetCameraPoseForPlaytest(Hall->CenterXCm, Hall->CenterYCm, Hall->FloorZCm + 160.0, 0.0, 0.0);
+		RunLampTicks(40, MaxPerTick, bGlobalFlush);
+		Camera->SetCameraPoseForPlaytest(Hall->CenterXCm + 600.0, Hall->CenterYCm, Hall->FloorZCm + 160.0, 0.0, 0.0);
+		const uint64 DaytimeMove = RunLampTicks(120, MaxPerTick, bGlobalFlush);
+		Test.TestEqual(TEXT("Noon movement triggers zero lamp shadow refreshes"), DaytimeMove, static_cast<uint64>(0));
+		Test.TestFalse(TEXT("Noon never sets global ForceInvalidateLocal"), bGlobalFlush);
+		// Nighttime: moving 600 cm refreshes nearby lit lamps progressively (<= 1 per tick), then stops while standing.
+		Weather.ForceClockState(1, EMurimSeason::Spring, 3, 40500);
+		TSet<const ULightComponent*> AuthoredShadowedLamps;
+		for (TActorIterator<AActor> It(&World); It; ++It)
+		{
+			if (It->ActorHasTag(MurimSceneTags::UrbanLight))
+			{
+				if (const ULightComponent* const Lc = It->FindComponentByClass<ULightComponent>();
+				    Lc && Lc->CastShadows)
+				{
+					AuthoredShadowedLamps.Add(Lc);
+				}
+			}
+		}
+		Camera->SetCameraPoseForPlaytest(Hall->CenterXCm, Hall->CenterYCm, Hall->FloorZCm + 160.0, 0.0, 0.0);
+		RunLampTicks(200, MaxPerTick, bGlobalFlush);
+		const IConsoleVariable* const LightScaleVar =
+		    IConsoleManager::Get().FindConsoleVariable(TEXT("r.LightMaxDrawDistanceScale"));
+		const double LightScale = LightScaleVar ? FMath::Max(0.1, static_cast<double>(LightScaleVar->GetFloat())) : 1.0;
+		int32 ActiveNightShadowLamps = 0;
+		int32 VisibleUnshadowedAuthored = 0;
+		int32 DistantInRangeShadowLamps = 0;
+		int32 CulledOffRangeUrbanLamps = 0;
+		const FVector NightEye(Hall->CenterXCm, Hall->CenterYCm, Hall->FloorZCm + 160.0);
+		for (TActorIterator<AActor> It(&World); It; ++It)
+		{
+			if (!It->ActorHasTag(MurimSceneTags::UrbanLight))
+			{
+				continue;
+			}
+			const ULightComponent* const Lc = It->FindComponentByClass<ULightComponent>();
+			if (!Lc)
+			{
+				continue;
+			}
+			const double DistCm = FVector::Dist(Lc->GetComponentLocation(), NightEye);
+			const double MaxDrawCm = static_cast<double>(Lc->MaxDrawDistance);
+			const bool bAuthoredShadow = AuthoredShadowedLamps.Contains(Lc);
+			if (bAuthoredShadow)
+			{
+				if (Lc->IsVisible() && !Lc->CastShadows)
+				{
+					++VisibleUnshadowedAuthored;
+				}
+				if (Lc->IsVisible() && Lc->CastShadows)
+				{
+					++ActiveNightShadowLamps;
+					if (DistCm > 3600.0)
+					{
+						++DistantInRangeShadowLamps;
+					}
+				}
+			}
+			const ULocalLightComponent* const LocalLc = Cast<ULocalLightComponent>(Lc);
+			const double RadiusCm = LocalLc ? static_cast<double>(LocalLc->AttenuationRadius) : 0.0;
+			if (MaxDrawCm > 0.0 && MaxDrawCm < 50000.0 && DistCm > MaxDrawCm * LightScale + RadiusCm + 2600.0)
+			{
+				if (!Lc->IsVisible() && !Lc->CastShadows)
+				{
+					++CulledOffRangeUrbanLamps;
+				}
+			}
+		}
+		Test.TestEqual(TEXT("No visible authored shadowed urban lamp ever loses CastShadows (zero light leaks)"),
+		               VisibleUnshadowedAuthored, 0);
+		Test.TestTrue(TEXT("In-range authored shadowed urban lamps remain lit and shadowed"),
+		              ActiveNightShadowLamps > 0 && ActiveNightShadowLamps <= Weather.GetShadowCastingUrbanLightCount());
+		Test.TestTrue(TEXT("Distant (>36 m) in-range shadowed urban lamps (including Beacon) remain visible and shadowed"),
+		              DistantInRangeShadowLamps > 0);
+		Test.TestTrue(TEXT("Far off-draw-range urban lamps are completely culled (visibility + shadow off together)"),
+		              CulledOffRangeUrbanLamps > 0);
+		Camera->SetCameraPoseForPlaytest(Hall->CenterXCm + 600.0, Hall->CenterYCm, Hall->FloorZCm + 160.0, 0.0, 0.0);
+		const uint64 NightMove = RunLampTicks(200, MaxPerTick, bGlobalFlush);
+		Test.TestTrue(TEXT("Night movement refreshes nearby lit lamps progressively"), NightMove > 0);
+		Test.TestTrue(TEXT("Per-tick lamp refresh batch is bounded <= 1"), MaxPerTick <= 1);
+		Test.TestFalse(TEXT("Night refresh never sets global ForceInvalidateLocal"), bGlobalFlush);
+		const uint64 Standing = RunLampTicks(120, MaxPerTick, bGlobalFlush);
+		Test.TestEqual(TEXT("A standing eye costs no more refreshes"), Standing, static_cast<uint64>(0));
 		Lumen->Set(0, ECVF_SetByCode);
 		Weather.ForceClockState(1, EMurimSeason::Spring, 3, 21600);
 		Stand(OpenX, OpenY, OpenZ);
@@ -917,13 +1004,13 @@ bool FMurimCrossingsShadowsLeaveTest::RunTest(const FString& Parameters)
 		{
 			Camera->SetCameraPoseForPlaytest(Hall->CenterXCm, Hall->CenterYCm, Hall->FloorZCm + 160.0, 0.0, 0.0);
 		}
-		// Leave in the very frame of a refresh, after the eye has settled in the room.
-		for (int32 Step = 0; Step < 200 && (Step < 45 || Read()[0] < 1.5f); ++Step)
+		// Settle inside the Low-tier daytime room and confirm global ForceInvalidateLocal stays 0 while room shadow bias applies.
+		for (int32 Step = 0; Step < 60; ++Step)
 		{
 			Weather->Tick(0.05f);
 		}
 		const TArray<float> Inside = Read();
-		TestEqual(TEXT("The city leaves during a refresh"), Inside[0], 2.0f);
+		TestEqual(TEXT("The city never forces global local-VSM invalidation"), Inside[0], 0.0f);
 		TestEqual(TEXT("The room has its sharper sun shadow"), Inside[1], -0.5f, 1e-3f);
 	}
 	const TArray<float> After = Read();

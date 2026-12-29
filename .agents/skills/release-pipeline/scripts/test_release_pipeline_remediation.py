@@ -392,6 +392,80 @@ class RemediationTest(FlowCase):
         self.back_home()
         self.assertEqual(self.run_flow("threads"), {"threads": []})
 
+    def _conflict_that_went_away(self, *, old_report: bool = True) -> str:
+        """GitHub, and the last gate report if there was one, still show a conflict this head no longer has with main."""
+        sha = self.push_change({"tools/extra.py": "VALUE = 1\n"})
+        self.github.open_pr(5, BRANCH, mergeable="CONFLICTING")
+        if old_report:
+            self.github.add_report(5, flow.conflict_findings(["tools/extra.py"]))
+        return sha
+
+    def _pass_without_a_push(self, sha: str, *, device: str = "DESKTOP") -> str:
+        """Run the pass up to `verify`. Nothing conflicts, so it pushes nothing and starts the gates on the same head."""
+        step = self.run_flow("next")
+        self.assertEqual((step["action"], step["headSha"]), ("remediate", sha), step)
+        token = step["leaseToken"]
+        lease = ("--pr", "5", "--lease-token", token)
+        self.run_flow("attach", *lease, "--thread-id", "t", "--device", device)
+        self.home = self.config_path
+        if device != "DESKTOP":
+            self.on_device(device.lower())
+        plan = self.run_flow("prepare", *lease, "--head-sha", sha, "--repo", str(self.work))
+        self.assertEqual((plan["conflictOnly"], plan["workers"]), (True, []))
+        self.assertEqual(self.verify(sha, token)["status"], "gates_needed")
+        self.assertEqual(self.github.head(self.github.prs[5]), sha)
+        self.assertIn("pr=5", self.github.dispatched)
+        return token
+
+    def _new_report(self, findings: list[dict[str, Any]]) -> None:
+        self.github.add_report(5, findings)
+        self.github.artifacts[-1]["created_at"] = state_mod.iso_after(state_mod.utc_now(), minutes=5)
+
+    def _head_record(self, sha: str) -> dict[str, Any]:
+        return state_mod.load_state(self.pipe.state_path)["prs"]["5"]["shas"][sha]
+
+    def test_a_conflict_that_went_away_without_a_push_leaves_the_head_open_for_its_gates(self) -> None:
+        sha = self._conflict_that_went_away()
+        self.assertEqual(self.finish(sha, self._pass_without_a_push(sha), "resolved")["outcome"], "resolved")
+        self.assertEqual(self._head_record(sha)["attempts"], 0)
+
+        # The old report and GitHub's old answer still name the conflict. Neither may start another rescue.
+        waiting = self.run_flow("next")
+        self.assertEqual(waiting["action"], "idle")
+        self.assertIn("gates are running again", waiting["waiting"][0]["reason"])
+
+        self.github.prs[5]["mergeable"] = "MERGEABLE"
+        self._new_report([])
+        step = self.run_flow("next")
+        self.assertEqual((step["action"], step["expectedHeadSha"]), ("merge", sha))
+
+    def test_the_dispatcher_keeps_that_head_open_when_another_device_did_the_pass(self) -> None:
+        sha = self._conflict_that_went_away(old_report=False)
+        token = self._pass_without_a_push(sha, device="LAPTOP")
+        self.finish(sha, token, "resolved")
+        self.back_home()
+        self.pipe = flow.Pipeline(self.config_path)
+        # The gates can finish before the dispatcher hears of the pass. Their report counts all the same.
+        self.github.prs[5]["mergeable"] = "MERGEABLE"
+        self._new_report([])
+        step = self.run_flow("next")
+        self.assertEqual((step["action"], step["expectedHeadSha"]), ("merge", sha))
+
+    def test_a_conflict_that_keeps_coming_back_on_one_head_runs_out_of_attempts(self) -> None:
+        sha = self._conflict_that_went_away()
+        for attempts in (0, 1, 2, 3):
+            self.finish(sha, self._pass_without_a_push(sha), "resolved")
+            self.assertEqual(self._head_record(sha)["attempts"], attempts)
+            self._new_report(flow.conflict_findings(["tools/extra.py"]))
+        self.assertEqual(self.run_flow("next")["waiting"][0]["reason"], "attempts_exhausted")
+
+    def test_gates_that_never_report_stop_the_wait(self) -> None:
+        sha = self._conflict_that_went_away()
+        self.finish(sha, self._pass_without_a_push(sha), "resolved")
+        later = state_mod.utc_now() + flow.dt.timedelta(minutes=flow.REGATE_WAIT_MINUTES + 1)
+        with mock.patch.object(state_mod, "utc_now", return_value=later):
+            self.assertEqual(self.run_flow("next")["action"], "remediate")
+
     def test_a_replacement_thread_can_start_after_a_crash_and_the_old_one_is_locked_out(self) -> None:
         self.push_change({"tools/check.py": TUPLE_ASSERT})
         sha, token, _ = self.start_remediation([finding("tools/check.py")])

@@ -118,15 +118,7 @@ def finding(check: str, severity: str, location: str, message: str, fix: str, ev
 # ---------------------------------------------------------------------------
 
 
-def kill_tree(proc: subprocess.Popen[bytes]) -> None:
-    """End this process and everything it started. Only our own tree, never another session's engine."""
-    if os.name == "nt":
-        subprocess.run(["taskkill", "/PID", str(proc.pid), "/T", "/F"], capture_output=True, check=False, timeout=60)
-    else:
-        with contextlib.suppress(ProcessLookupError):
-            os.killpg(proc.pid, 9)
-    with contextlib.suppress(subprocess.TimeoutExpired):
-        proc.wait(timeout=60)
+kill_tree = flow.kill_tree
 
 
 def _ddc_env(cwd: Path, extra_env: dict[str, str] | None = None) -> dict[str, str]:

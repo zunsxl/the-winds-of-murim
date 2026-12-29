@@ -151,7 +151,7 @@ End with a short report: the commits audited, what each stage found (and which s
 
 ## Settings
 
-`verificationPipeline` in `.agents/orchestrator.json` holds the schedule, models, camera views, strict per-stage `timeouts`, persistent `cache` directories (`gateCacheDir`, `ddcDir`, `warmBuildSeed`), limits, and PR label. The gate list, art paths, and tech-debt file come from `releasePipeline`. Change models with `$workflow models`. The records of each run stay in `~/.t3/murim-verification-pipeline-runs/` for two weeks.
+`verificationPipeline` in `.agents/orchestrator.json` holds the schedule, models, camera views, strict per-stage `timeouts`, persistent `cache` directories (`gateCacheDir`, `ddcDir`, `warmBuildSeed`), limits, and PR label. While the game is played, the gates may take as long as the playtest, because the audit waits for it anyway. The gate list, art paths, and tech-debt file come from `releasePipeline`. Change models with `$workflow models`. The records of each run stay in `~/.t3/murim-verification-pipeline-runs/` for two weeks.
 
 ## Drill
 

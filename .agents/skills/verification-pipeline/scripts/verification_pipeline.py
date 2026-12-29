@@ -540,7 +540,7 @@ def run_gates(
 ) -> dict[str, Any]:
     """Run all static/data gates first (preserving results) then nightly-tier impacted tests with report-only coverage."""
     started = time.monotonic()
-    limit = timeout_sec if timeout_sec is not None else pipe.timeouts["gatesMinutes"] * 60
+    limit = timeout_sec if timeout_sec is not None else stage_timeout_minutes(pipe, "gates", Path(run["runDir"])) * 60
     deadline = started + limit
     cache_dir = pipe.gate_cache_dir()
     static_payload = flow.run_gate_runner(
@@ -618,7 +618,7 @@ def _prior_gates_test_status(run_dir: Path) -> tuple[bool, list[str]]:
 def run_scoped_reverify_gates(pipe: Verification, repo: Path, run: dict[str, Any], sha: str) -> dict[str, Any]:
     """Run all 8 static/data gates across the full window (warm cached) plus strictly affected/previously-failed tests."""
     started = time.monotonic()
-    limit = pipe.timeouts["reverifyMinutes"] * 60
+    limit = stage_timeout_minutes(pipe, "check", Path(run["runDir"])) * 60  # As long as the game beside it may take
     deadline = started + limit
     cache_dir = pipe.gate_cache_dir()
     prior_ok, prior_failed = _prior_gates_test_status(Path(run["runDir"]))
@@ -797,8 +797,12 @@ def stage_timeout_minutes(pipe: Verification, stage: str, run_dir: Path | None =
     if stage == "check":
         heavy = scope_mod.is_heavy_cpp_scope(_run_scope(run_dir, for_check=True))
         return int(pipe.timeouts["fullReverifyMinutes" if heavy else "reverifyMinutes"])
+    if stage == "gates":
+        # The audit waits for the game in any case. On a day with many changes the suites may use that time as well.
+        own, scope = int(pipe.timeouts["gatesMinutes"]), _run_scope(run_dir)
+        plays = bool(scope and scope.get("needsPlaytest"))
+        return max(own, stage_timeout_minutes(pipe, "playtest", run_dir)) if plays else own
     mapping = {
-        "gates": "gatesMinutes",
         "council": "councilReviewMinutes",
         "reviews": "councilReviewMinutes",
         "art-audit": "artAuditMinutes",

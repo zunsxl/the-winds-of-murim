@@ -819,6 +819,16 @@ def _compare_mirror_candidate(
     return rel_path, _files_bytes_equal(src, dst), ""
 
 
+def _resolved_plainly(path: Path) -> Path:
+    r"""Resolve a path to its usual spelling.
+
+    While another copy thread creates one of its folders, Python on Windows can return the same path as \\?\C:\...
+    """
+    text = str(path.resolve())
+    is_drive = text.startswith("\\\\?\\") and text[5:7] == ":\\"
+    return Path(text[4:] if is_drive else text)
+
+
 def _assert_inside_mirror(mirror_resolved: Path, target: Path) -> None:
     """Fail closed if target (or any existing/dangling parent inside mirror) escapes mirror_dir or hits a reparse point."""
     cur = target
@@ -834,7 +844,7 @@ def _assert_inside_mirror(mirror_resolved: Path, target: Path) -> None:
         if cur.parent == cur:
             break
         cur = cur.parent
-    resolved = target.resolve()
+    resolved = _resolved_plainly(target)
     if resolved != mirror_resolved and mirror_resolved not in resolved.parents:
         raise OSError(f"Refusing to mutate path outside mirror root: {target}")
 

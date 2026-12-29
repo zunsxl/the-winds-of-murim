@@ -8,6 +8,7 @@ from tools.shuangjin.survey.levels import MAX_RISE
 SOUTH = Axis(168.634, 344.902, 13.25, 39.74)  # N seat (162.78, 327.35) at x = -18.5, S seat (176.03, 367.09) at +23.5
 R, CZ, HALF = 12.148, -5.398, 10.0            # 20 m span, springing +1.5, soffit crown +6.75
 S_X0, S_X1 = -18.5, 23.5
+RING_H = .62                                  # depth of the voussoirs
 CLEAR = 2.5
 FACE = 2.92
 
@@ -187,149 +188,176 @@ def ring_u(theta, r):
     return r * np.sin(theta), CZ + r * np.cos(theta)
 
 
-def south():
-    ax, rng = SOUTH, np.random.default_rng(1650)
-    env = soft(SOUTH_ENVELOPE)
-    m = Mesh("SM_SouthArch_Body")
-    ang = math.asin(HALF / R)
-    n = 41
-    th = np.linspace(-ang, ang, n + 1)
-    ring_h = .62
-    ext = R + ring_h + .02
-
-    # spandrels: coursed ashlar over the extrados, both faces, slightly battered
+def _south_yface(env):
+    """Distance of the slightly battered face from the bridge axis, at x and height z."""
     def yface(x, z, lift=0.0):
         return FACE + .035 * np.maximum(0, env(x) - z) + lift
+    return yface
 
-    def zext(x):
-        x = np.asarray(x, float)
-        return np.where(np.abs(x) < ext * .985, CZ + np.sqrt(np.maximum(ext ** 2 - x ** 2, 0)), -9)
 
-    x0, x1 = S_X0 - 1.6, S_X1 + 1.6
-    lines = st.course_lines(-2.4, 7.9, rng, .30, .44)
-    for side in (1, -1):
-        cells = []
-        prev = []
-        for za, zb in zip(lines, lines[1:]):
-            x, cuts = x0 - rng.uniform(0, .5), []
-            while x < x1:
-                w = rng.uniform(.55, 1.3) * (1.25 if za < 1 else 1)
-                nx = x + w
-                if any(abs(nx - p) < .13 for p in prev):
-                    nx += .18
-                if x1 - nx < .3:
-                    nx = x1
-                cuts.append(nx)
-                a, b = max(x, x0), nx
-                x = nx
-                # intrados of the ring cuts the bed: outside the circle only
-                poly = np.array([[a, za], [b, za], [b, zb], [a, zb]], float)
-                mid = (za + zb) / 2
-                if za < CZ + ext:
-                    lim = math.sqrt(max(ext ** 2 - (max(za, 1.45) - CZ) ** 2, 0)) if za > 1.0 else HALF + .02
-                    if za <= 1.0:
-                        if a < 0:
-                            b = min(b, -lim)
-                        else:
-                            a = max(a, lim)
-                        if a < -lim + 1e-6 < b or b - a < .12:
-                            if b - a < .12:
-                                continue
-                        poly = np.array([[a, za], [b, za], [b, zb], [a, zb]], float)
-                    else:
-                        s = np.linspace(a, b, 5)
-                        low = np.maximum(zext(s), za)
-                        low = np.minimum(low, zb)
-                        top = np.minimum(env(s) - .28, zb)
-                        keep = top - low > .03
-                        if not keep.any():
-                            continue
-                        s, low, top = s[keep], low[keep], top[keep]
-                        # recover the exact point where the ring leaves the bed joint
-                        if len(s) < 2 or s[-1] - s[0] < .1:
-                            continue
-                        poly = np.vstack([np.stack([s, low], 1), np.stack([s, top], 1)[::-1]])
-                hi = env(poly[:, 0]) - .28
-                poly[:, 1] = np.minimum(poly[:, 1], hi)
-                if poly[:, 1].max() - poly[:, 1].min() < .06 or st.area(poly) < .015:
-                    continue
-                poly = st.shrink(poly, .005)
-                if len(poly) < 3:
-                    continue
+def _south_extrados(x, ext):
+    """Height of the outside of the arch ring, far below ground beyond its ends."""
+    x = np.asarray(x, float)
+    return np.where(np.abs(x) < ext * .985, CZ + np.sqrt(np.maximum(ext ** 2 - x ** 2, 0)), -9)
+
+
+def _south_stone(a, b, za, zb, env, ext):
+    """Outline of one spandrel stone cut by the arch ring and the string course, or None where nothing is left."""
+    # intrados of the ring cuts the bed: outside the circle only
+    poly = np.array([[a, za], [b, za], [b, zb], [a, zb]], float)
+    if za < CZ + ext:
+        lim = math.sqrt(max(ext ** 2 - (max(za, 1.45) - CZ) ** 2, 0)) if za > 1.0 else HALF + .02
+        if za <= 1.0:
+            if a < 0:
+                b = min(b, -lim)
+            else:
+                a = max(a, lim)
+            if a < -lim + 1e-6 < b or b - a < .12:
+                if b - a < .12:
+                    return None
+            poly = np.array([[a, za], [b, za], [b, zb], [a, zb]], float)
+        else:
+            s = np.linspace(a, b, 5)
+            low = np.maximum(_south_extrados(s, ext), za)
+            low = np.minimum(low, zb)
+            top = np.minimum(env(s) - .28, zb)
+            keep = top - low > .03
+            if not keep.any():
+                return None
+            s, low, top = s[keep], low[keep], top[keep]
+            # recover the exact point where the ring leaves the bed joint
+            if len(s) < 2 or s[-1] - s[0] < .1:
+                return None
+            poly = np.vstack([np.stack([s, low], 1), np.stack([s, top], 1)[::-1]])
+    hi = env(poly[:, 0]) - .28
+    poly[:, 1] = np.minimum(poly[:, 1], hi)
+    if poly[:, 1].max() - poly[:, 1].min() < .06 or st.area(poly) < .015:
+        return None
+    poly = st.shrink(poly, .005)
+    if len(poly) < 3:
+        return None
+    return poly
+
+
+def _south_cells(rng, env, lines, x0, x1, ext):
+    """Stones of one spandrel face, course by course with broken joints."""
+    cells, prev = [], []
+    for za, zb in zip(lines, lines[1:]):
+        x, cuts = x0 - rng.uniform(0, .5), []
+        while x < x1:
+            w = rng.uniform(.55, 1.3) * (1.25 if za < 1 else 1)
+            nx = x + w
+            if any(abs(nx - p) < .13 for p in prev):
+                nx += .18
+            if x1 - nx < .3:
+                nx = x1
+            cuts.append(nx)
+            a, b = max(x, x0), nx
+            x = nx
+            poly = _south_stone(a, b, za, zb, env, ext)
+            if poly is not None:
                 cells.append(poly)
-            prev = cuts
-        outs = []
-        for poly in cells:
-            c = st.resample(poly, 16) if len(poly) != 4 else None
-            if c is None:
-                c = st.chipped(np.c_[poly, np.zeros(4)][None], rng, sides=2)[0][:, :2]
-            y = side * (yface(c[:, 0], c[:, 1]) + rng.uniform(-.008, .012))
-            p = ax(c[:, 0], y, c[:, 1])
-            outs.append(p if side < 0 else p[::-1])
-        st.blocks(m, np.array(outs), depth=.16, mat="Stone_Ashlar", dome=.012, rough=.009, rough_freq=4, seed=11 + side,
-                  color=(.2, .06, .05, 0), vary=.13, joint_moss=.35, along=ax.f)
-        # hearting seen through the joints
-        xs = np.linspace(x0, x1, 180)
-        rows = []
-        for t in np.linspace(0, 1, 14):
-            lo = np.where(np.abs(xs) < HALF, np.maximum(CZ + np.sqrt(np.maximum((R + .06) ** 2 - xs ** 2, 0)), 1.5), -2.4)
-            z = lo + (env(xs) - .32 - lo) * t
-            rows.append(ax(xs, side * (yface(xs, z) - .045), z))
-        g = np.array(rows)
-        m.grid(g if side < 0 else g[:, ::-1], "Stone_Rubble", (.75, 0, .35, 0))
-        # voussoir ring, hood mould and keystone
-        quads, hood = [], []
-        for i in range(n):
-            a, b = th[i] + .0045 / R, th[i + 1] - .0045 / R
-            key = i == n // 2
-            lo, hi = (R - .004, R + .80) if key else (R, R + ring_h)
-            out = .17 if key else .055 + rng.uniform(-.006, .008)
-            q = []
-            for t, r in ((a, lo), (b, lo), (b, hi), (a, hi)):
-                x, z = ring_u(t, r)
-                q.append(ax(x, side * (yface(x, z) + out), z))
-            quads.append(q if side < 0 else q[::-1])
-        q = np.array(quads)
-        st.blocks(m, st.chipped(q, rng, (.008, .024), .1, (.03, .07), .006, 2), depth=.36, mat="Stone_Ashlar", dome=.012, rough=.007, seed=31 + side,
-                  color=(.10, .10, .03, 0), joint_moss=.3, edge_wear=.25)
-        k = 0
-        while k < n:
-            step = 2 if k + 2 <= n else 1
-            if k <= n // 2 < k + step:
-                step = n // 2 - k
-                if step == 0:
-                    k += 1
-                    continue
-            a, b = th[k] + .004 / R, th[k + step] - .004 / R
-            t = np.linspace(a, b, 5)
-            lo = np.stack(ring_u(t, R + ring_h + .012), 1)
-            hi = np.stack(ring_u(t[::-1], R + ring_h + .17), 1)
-            c = np.vstack([lo, hi])
-            p = ax(c[:, 0], side * (yface(c[:, 0], c[:, 1]) + .13), c[:, 1])
-            hood.append(p if side < 0 else p[::-1])
-            k += step
-        st.blocks(m, np.array(hood), depth=.24, mat="Stone_Ashlar", dome=.006, rough=.005, seed=41 + side, color=(.25, .12, .12, 0), joint_moss=.45)
-        # skewbacks: one cut block each side that the ring springs from
-        for sx in (-1, 1):
-            for shape, proud, depth in ((((HALF + .30, .90), (HALF + 1.36, .90), (HALF + 1.36, 1.505), (HALF + .30, 1.505)), .055, .62),
-                                        (((HALF - .01, 1.515), (HALF + 1.36, 1.515), (HALF + 1.36, 2.06), (HALF + .74, 2.06), (HALF + .67, 1.975)), .075, .62)):
-                c = np.array(shape) * (sx, 1)
-                c = st.resample(c if sx > 0 else c[::-1], 44)
-                p = ax(c[:, 0], side * (yface(c[:, 0], c[:, 1]) + proud), c[:, 1])
-                st.blocks(m, (p if side < 0 else p[::-1])[None], depth=depth, mat="Stone_Ashlar", dome=.008, rough=.008, seed=71 + sx + side, color=(.22, .10, .10, 0), joint_moss=.35)
-        # through-stones tie the two faces, and their ends throw a shadow
-        for x, z in ((-10.6, 5.05), (10.6, 5.0), (-14.1, 2.6), (12.7, 2.2), (17.4, 3.5)):
-            c = ax(x, side * (yface(x, z) + .10), z)
-            m.box(c, (.38, .95, .36), "Stone_Ashlar", ax.r, .03, (.3, .12, .25, 0))
-            m.box(ax(x, side * (yface(x, z) + .585), z), (.24, .05, .22), "Stone_Ashlar", ax.r, .012, (.3, .3, .2, 0))
-        # deck spouts
-        for x in (-8.2, 6.8, 15.0):
-            z = float(env(x)) - .52
-            y = yface(x, z)
-            m.box(ax(x, side * (y + .18), z - .06), (.26, .85, .07), "Stone_Step", ax.r, .012, (.6, .1, .4, 0))
-            for q in (-1, 1):
-                m.box(ax(x + q * .10, side * (y + .18), z + .03), (.06, .85, .12), "Stone_Step", ax.r, .012, (.5, .1, .4, 0))
+        prev = cuts
+    return cells
 
+
+def _south_facing(m, ax, rng, env, cells, side, x0, x1):
+    """Dressed spandrel stones and the rubble hearting seen through their joints."""
+    yface = _south_yface(env)
+    outs = []
+    for poly in cells:
+        c = st.resample(poly, 16) if len(poly) != 4 else None
+        if c is None:
+            c = st.chipped(np.c_[poly, np.zeros(4)][None], rng, sides=2)[0][:, :2]
+        y = side * (yface(c[:, 0], c[:, 1]) + rng.uniform(-.008, .012))
+        p = ax(c[:, 0], y, c[:, 1])
+        outs.append(p if side < 0 else p[::-1])
+    st.blocks(m, np.array(outs), depth=.16, mat="Stone_Ashlar", dome=.012, rough=.009, rough_freq=4, seed=11 + side,
+              color=(.2, .06, .05, 0), vary=.13, joint_moss=.35, along=ax.f)
+    # hearting seen through the joints
+    xs = np.linspace(x0, x1, 180)
+    rows = []
+    for t in np.linspace(0, 1, 14):
+        lo = np.where(np.abs(xs) < HALF, np.maximum(CZ + np.sqrt(np.maximum((R + .06) ** 2 - xs ** 2, 0)), 1.5), -2.4)
+        z = lo + (env(xs) - .32 - lo) * t
+        rows.append(ax(xs, side * (yface(xs, z) - .045), z))
+    g = np.array(rows)
+    m.grid(g if side < 0 else g[:, ::-1], "Stone_Rubble", (.75, 0, .35, 0))
+
+
+def _south_ring(m, ax, rng, env, th, side):
+    """Voussoir ring with its keystone on one face."""
+    yface = _south_yface(env)
+    n = len(th) - 1
+    # voussoir ring and keystone
+    quads = []
+    for i in range(n):
+        a, b = th[i] + .0045 / R, th[i + 1] - .0045 / R
+        key = i == n // 2
+        lo, hi = (R - .004, R + .80) if key else (R, R + RING_H)
+        out = .17 if key else .055 + rng.uniform(-.006, .008)
+        q = []
+        for t, r in ((a, lo), (b, lo), (b, hi), (a, hi)):
+            x, z = ring_u(t, r)
+            q.append(ax(x, side * (yface(x, z) + out), z))
+        quads.append(q if side < 0 else q[::-1])
+    q = np.array(quads)
+    st.blocks(m, st.chipped(q, rng, (.008, .024), .1, (.03, .07), .006, 2), depth=.36, mat="Stone_Ashlar", dome=.012, rough=.007, seed=31 + side,
+              color=(.10, .10, .03, 0), joint_moss=.3, edge_wear=.25)
+
+
+def _south_hood(m, ax, env, th, side):
+    """Hood mould over the ring, parted at the keystone."""
+    yface = _south_yface(env)
+    n = len(th) - 1
+    hood = []
+    k = 0
+    while k < n:
+        step = 2 if k + 2 <= n else 1
+        if k <= n // 2 < k + step:
+            step = n // 2 - k
+            if step == 0:
+                k += 1
+                continue
+        a, b = th[k] + .004 / R, th[k + step] - .004 / R
+        t = np.linspace(a, b, 5)
+        lo = np.stack(ring_u(t, R + RING_H + .012), 1)
+        hi = np.stack(ring_u(t[::-1], R + RING_H + .17), 1)
+        c = np.vstack([lo, hi])
+        p = ax(c[:, 0], side * (yface(c[:, 0], c[:, 1]) + .13), c[:, 1])
+        hood.append(p if side < 0 else p[::-1])
+        k += step
+    st.blocks(m, np.array(hood), depth=.24, mat="Stone_Ashlar", dome=.006, rough=.005, seed=41 + side, color=(.25, .12, .12, 0), joint_moss=.45)
+
+
+def _south_dressings(m, ax, env, side):
+    """Skewbacks, through-stones and deck spouts of one face."""
+    yface = _south_yface(env)
+    # skewbacks: one cut block each side that the ring springs from
+    for sx in (-1, 1):
+        for shape, proud, depth in ((((HALF + .30, .90), (HALF + 1.36, .90), (HALF + 1.36, 1.505), (HALF + .30, 1.505)), .055, .62),
+                                    (((HALF - .01, 1.515), (HALF + 1.36, 1.515), (HALF + 1.36, 2.06), (HALF + .74, 2.06), (HALF + .67, 1.975)), .075, .62)):
+            c = np.array(shape) * (sx, 1)
+            c = st.resample(c if sx > 0 else c[::-1], 44)
+            p = ax(c[:, 0], side * (yface(c[:, 0], c[:, 1]) + proud), c[:, 1])
+            st.blocks(m, (p if side < 0 else p[::-1])[None], depth=depth, mat="Stone_Ashlar", dome=.008, rough=.008, seed=71 + sx + side, color=(.22, .10, .10, 0), joint_moss=.35)
+    # through-stones tie the two faces, and their ends throw a shadow
+    for x, z in ((-10.6, 5.05), (10.6, 5.0), (-14.1, 2.6), (12.7, 2.2), (17.4, 3.5)):
+        c = ax(x, side * (yface(x, z) + .10), z)
+        m.box(c, (.38, .95, .36), "Stone_Ashlar", ax.r, .03, (.3, .12, .25, 0))
+        m.box(ax(x, side * (yface(x, z) + .585), z), (.24, .05, .22), "Stone_Ashlar", ax.r, .012, (.3, .3, .2, 0))
+    # deck spouts
+    for x in (-8.2, 6.8, 15.0):
+        z = float(env(x)) - .52
+        y = yface(x, z)
+        m.box(ax(x, side * (y + .18), z - .06), (.26, .85, .07), "Stone_Step", ax.r, .012, (.6, .1, .4, 0))
+        for q in (-1, 1):
+            m.box(ax(x + q * .10, side * (y + .18), z + .03), (.06, .85, .12), "Stone_Step", ax.r, .012, (.5, .1, .4, 0))
+
+
+def _south_barrel(m, ax, rng, th):
+    """Soffit of the arch."""
+    n = len(th) - 1
     # barrel: each course of the ring runs through, with broken cross joints
     quads = []
     prev = []
@@ -357,6 +385,10 @@ def south():
     q = np.array(quads)
     st.blocks(m, st.chipped(q, rng, sides=1), depth=.12, mat="Stone_Ashlar", dome=.006, rough=.007, seed=51, color=(.24, .02, .06, .85),
               joint_moss=.3)
+
+
+def _south_hearting(m, ax, env, ang):
+    """Closed shell of rubble between the barrel and the deck."""
     # solid hearting over the barrel. A closed shell: one-sided sheets vanish from below in the engine
     a = np.linspace(-ang, ang, 60)
     k = len(a)
@@ -378,6 +410,9 @@ def south():
             faces.append(tuple(f if n_ @ out(q.mean(0)) > 0 else f[::-1]))
     m.add(shell, faces, "Stone_Rubble", color=(.8, 0, .3, .8))
 
+
+def _south_abutments(m, ax, rng):
+    """Channel walls below the springing."""
     # channel faces of the abutments, below the springing, with a projecting impost
     for sx in (-1, 1):
         f = Axis(0, 0, 1, 0)
@@ -396,18 +431,9 @@ def south():
         for i in range(4):
             m.box(ax(sx * (HALF + .16), -FACE - .25 + w * (i + .5), 1.41), (.52, w - .01, .20), "Stone_Ashlar", ax.r, .025, (.3, .1, .3, .3))
 
-    # flared landing ledges round both solid approaches, awash at spring tide
-    for sx, far in ((-1, S_X0 - 1.6), (1, S_X1 + 1.6)):
-        for side in (1, -1):
-            path = [(sx * (HALF + .5), side * (FACE - .1)), (sx * (HALF + .5), side * 4.6), (sx * (HALF + 1.7), side * 5.8), (far, side * 8.4)]
-            top = .92 if side > 0 else .78
-            ledge(m, ax, path, top, sx * side, rng)
-    st.tint(m, 0, weather(True, .4, 21))
-    save(m.name, "Bridges", m, collision="complex")
 
-    # deck
-    d = Mesh("SM_SouthArch_Deck")
-    treads = south_treads()
+def _south_paving(d, ax, rng, treads):
+    """Landings, steps and the lip stones between them, worn along the walking line, over stepped hearting."""
     for i, (a, b, h) in enumerate(treads):
         if b - a > 1.9:
             a += .34 if i and treads[i - 1][2] < h else 0
@@ -432,6 +458,10 @@ def south():
         top = h - .055
         d.box(ax((a + b) / 2, 0, (top + bottom) / 2), (b - a, 2 * CLEAR + .1, top - bottom),
               "Gravel", ax.r, 0, (.75, 0, .55, 0))
+
+
+def _south_string(d, ax, rng, env):
+    """String course under both parapets, cramped with iron."""
     # string course carrying the parapet
     for side in (1, -1):
         x = S_X0 - 1.4
@@ -451,10 +481,10 @@ def south():
                 for q in (-1, 1):
                     d.box(c + rot @ np.array([q * .09, 0, 0]), (.035, .07, .014), "Iron", rot, .003, (.6, .2, 0, 0))
             x += w
-    base = lambda x: env(x) + .07  # noqa: E731
-    xs = [-18.3, -16.35, -14.25, -12.15, -10.05, -7.95, -5.9, -3.9, -1.95, 0.0, 1.95, 3.9, 5.95, 8.05, 10.2, 12.4, 14.6, 16.8, 19.0, 21.2, 23.3]
-    parapet(d, ax, xs, base, 1, rng, repair=13)
-    parapet(d, ax, xs, base, -1, rng, repair=4)
+
+
+def _south_drums(d, ax, base):
+    """Drum stones at the four parapet ends."""
     # drum stones close the four parapet ends
     for x, s in ((-18.3, -1), (23.3, 1)):
         for side in (1, -1):
@@ -468,11 +498,10 @@ def south():
             if nrm @ (c2[0] - c[0]) > 0:
                 faces = [f[::-1] for f in faces]
             d.add(np.vstack([c, c2]), faces, "Stone_Ashlar", color=(.25, .35, .15, 0))
-    # the crown stone
-    a = np.linspace(0, 2 * math.pi, 28, endpoint=False)
-    ring = np.array([ax(.95 * np.cos(a), .95 * np.sin(a), 8.016)])
-    st.blocks(d, ring, depth=.05, mat="Stone_Pale", color=(.2, .55, .05, 0), dome=.0, rough=.002, inner=.6,
-              face=lambda p, w: .007 * np.sin(np.linalg.norm(p[:, :2] - ax(0, 0, 0)[:2], axis=1) * 30) * (w > .7), seed=9)
+
+
+def _south_foot(ax):
+    """Colour pass for the trodden lane and the damp edges of the deck."""
     env2 = soft(SOUTH_ENVELOPE)
 
     def foot(p, c):
@@ -486,8 +515,54 @@ def south():
         c[:, 0] += .3 * edge
         c[:, 2] += .35 * edge * st.smooth(-.2, .5, st.fbm(p, .9, 6))
         return c
+    return foot
+
+
+def south():
+    ax, rng = SOUTH, np.random.default_rng(1650)
+    env = soft(SOUTH_ENVELOPE)
+    m = Mesh("SM_SouthArch_Body")
+    ang = math.asin(HALF / R)
+    n = 41
+    th = np.linspace(-ang, ang, n + 1)
+    ext = R + RING_H + .02
+    x0, x1 = S_X0 - 1.6, S_X1 + 1.6
+    lines = st.course_lines(-2.4, 7.9, rng, .30, .44)
+    for side in (1, -1):
+        cells = _south_cells(rng, env, lines, x0, x1, ext)
+        _south_facing(m, ax, rng, env, cells, side, x0, x1)
+        _south_ring(m, ax, rng, env, th, side)
+        _south_hood(m, ax, env, th, side)
+        _south_dressings(m, ax, env, side)
+    _south_barrel(m, ax, rng, th)
+    _south_hearting(m, ax, env, ang)
+    _south_abutments(m, ax, rng)
+
+    # flared landing ledges round both solid approaches, awash at spring tide
+    for sx, far in ((-1, S_X0 - 1.6), (1, S_X1 + 1.6)):
+        for side in (1, -1):
+            path = [(sx * (HALF + .5), side * (FACE - .1)), (sx * (HALF + .5), side * 4.6), (sx * (HALF + 1.7), side * 5.8), (far, side * 8.4)]
+            top = .92 if side > 0 else .78
+            ledge(m, ax, path, top, sx * side, rng)
+    st.tint(m, 0, weather(True, .4, 21))
+    save(m.name, "Bridges", m, collision="complex")
+
+    # deck
+    d = Mesh("SM_SouthArch_Deck")
+    _south_paving(d, ax, rng, south_treads())
+    _south_string(d, ax, rng, env)
+    base = lambda x: env(x) + .07  # noqa: E731
+    xs = [-18.3, -16.35, -14.25, -12.15, -10.05, -7.95, -5.9, -3.9, -1.95, 0.0, 1.95, 3.9, 5.95, 8.05, 10.2, 12.4, 14.6, 16.8, 19.0, 21.2, 23.3]
+    parapet(d, ax, xs, base, 1, rng, repair=13)
+    parapet(d, ax, xs, base, -1, rng, repair=4)
+    _south_drums(d, ax, base)
+    # the crown stone
+    a = np.linspace(0, 2 * math.pi, 28, endpoint=False)
+    ring = np.array([ax(.95 * np.cos(a), .95 * np.sin(a), 8.016)])
+    st.blocks(d, ring, depth=.05, mat="Stone_Pale", color=(.2, .55, .05, 0), dome=.0, rough=.002, inner=.6,
+              face=lambda p, w: .007 * np.sin(np.linalg.norm(p[:, :2] - ax(0, 0, 0)[:2], axis=1) * 30) * (w > .7), seed=9)
     st.tint(d, 0, weather(False, .22, 5, grime=.18))
-    st.tint(d, 0, foot)
+    st.tint(d, 0, _south_foot(ax))
     city = frame.load_city()
     patina.finish(d, city, patina.street_path(city, "ST-58a"))
     save(d.name, "Bridges", d, collision="complex")
@@ -584,12 +659,9 @@ def north_thresholds(m, deck_end, half_width):
             m.v[-1] = NORTH(*q.T)
 
 
-def north():
-    from tools.shuangjin.survey import ground
-    ax, rng = NORTH, np.random.default_rng(1588)
+def _north_piers(m, ax, rng):
+    """Two cutwater piers: 2 m thick, 12 m long, pointed to both tides."""
     zd = north_deck
-    m = Mesh("SM_NorthCrossing_Piers")
-    # cutwater piers: 2 m thick, 12 m long, pointed to both tides
     for cx in (-9.0, 9.0):
         top = float(zd(cx)) - 1.62
         plan = [(-1.0, -4.4), (0.0, -6.0), (1.0, -4.4), (1.0, 4.4), (0.0, 6.0), (-1.0, 4.4)]
@@ -630,7 +702,12 @@ def north():
                 m.beam(ax(cx - .55, s * 5.23, z), ax(cx, s * 6.09, z), .02, .09, "Iron", .004, (.8, 0, 0, 0))
                 m.beam(ax(cx + .55, s * 5.23, z), ax(cx, s * 6.09, z), .02, .09, "Iron", .004, (.8, 0, 0, 0))
         m.hull_points([ax(cx + x * 1.1, y * 1.05, z) for x, y in plan for z in (-3, top + .24)])
-    # bank seats
+
+
+def _north_seats(m, ax, rng):
+    """Bank seats with wing walls that follow the street down."""
+    from tools.shuangjin.survey import ground
+    zd = north_deck
     for sx in (-1, 1):
         edge = sx * 23.5
         half = 4.1
@@ -664,11 +741,11 @@ def north():
         for i in range(5):
             m.box(ax(edge + sx * .45, -3.6 + 1.8 * i, top + .1), (1.1, 1.78, .24), "Stone_Ashlar", ax.r, .025, (.3, .1, .2, .6))
         m.hull_points([ax(edge + sx * x, y, z) for x in (0, 3.6) for y in (-half - .8, half + .8) for z in (-2.8, top)])
-    st.tint(m, 0, weather(True, .35, 33))
-    save(m.name, "Bridges", m, collision="complex")
 
-    t = Mesh("SM_NorthCrossing_Deck")
-    # long squared beams, bearing on corbel tiers that shorten the middle span
+
+def _north_girders(t, ax, rng):
+    """Long squared beams, bearing on corbel tiers that shorten the middle span, and struts."""
+    zd = north_deck
     ys = np.linspace(-2.95, 2.95, 7)
     seats = [(-24.4, -8.9), (-9.1, 9.1), (8.9, 24.4)]
     for a, b in seats:
@@ -700,14 +777,11 @@ def north():
         edge = sx * 23.5
         for y in ys:
             t.beam(ax(edge - sx * 1.7, y, float(zd(edge - sx * 1.7)) - .92), ax(edge + sx * .9, y, float(zd(edge + sx * .3)) - .92), .34, .26, "Timber_Dark", .015, (.3, .05, .1, .8))
-    # joists
-    for x in np.arange(-23.6, 23.7, .82):
-        t.beam(ax(x, -3.42 - rng.uniform(0, .12), float(zd(x)) - .20), ax(x, 3.42 + rng.uniform(0, .12), float(zd(x)) - .20), .16, .15, "Timber_Dark", .01, (.25, .05, .1, .7))
 
-    track = lambda x, y: .75 * np.exp(-((np.abs(np.abs(y) - .78)) / .17) ** 2) + .25 * np.exp(-(y / .4) ** 2)  # noqa: E731
-    deck_end, half_width = 23.9, 3.02
-    planks(t, ax, -deck_end, deck_end, -half_width, half_width, lambda x: float(zd(x)), rng, (.20, .33), .11, "Timber_Worn", wear=track, overhang=.0, color=(.2, .12, .05, 0))
-    # iron-shod wheel runs, renewed in lengths
+
+def _north_wheel_runs(t, ax, rng):
+    """Iron-shod wheel runs, renewed in lengths."""
+    zd = north_deck
     for y in (-.78, .78):
         x = -23.8
         while x < 23.7:
@@ -722,35 +796,61 @@ def north():
                     c = ax(x + k, y + q, float(zd(x + k)) + .031)
                     t.cylinder(c - (0, 0, .02), c + (0, 0, .004), .016, .010, 7, "Iron", color=(.5, .5, 0, 0))
             x += w
-    # stone kerbs, the outside corners chamfered by hubs
+
+
+def _north_edge(t, ax, rng, side):
+    """Stone kerb with chamfered outside corners, then posts and rails along one side."""
+    zd = north_deck
+    x = -24.4
+    while x < 24.4 - .05:
+        w = min(rng.uniform(.95, 1.5), 24.4 - x)
+        if 24.4 - x - w < .4:
+            w = 24.4 - x
+        n = 4
+        pts = [ax(x + .006 + (w - .012) * i / (n - 1), side * 3.18, float(zd(x + w * i / (n - 1)))) for i in range(n)]
+        s = side
+        prof = [(-.17, -.12), (.17, -.12), (.17, .20), (.14, .235), (-.14, .235), (-.17, .20)]
+        t.sweep(prof, pts, "Stone_Step", color=(.25 + rng.uniform(-.06, .06), .25, .12, 0))
+        x += w
+    # rail: heavy posts mortised through the kerb line, two rails, a rubbing face
+    posts = np.arange(-24.0, 24.1, 2.4)
+    for x in posts:
+        z = float(zd(x))
+        post(t, ax(x, side * 3.46, z - .6), 1.78 + rng.uniform(-.02, .02), .19, "Timber_Dark", False, ax.r, wear=.3)
+        # The posts vary by 2 cm. House every head in its cap.
+        t.box(ax(x, side * 3.46, z + 1.1925), (.25, .25, .085), "Timber_Dark", ax.r, .012, (.2, .3, .15, 0))
+        t.beam(ax(x, side * 3.52, z - .15), ax(x, side * 4.05, z - .22), .13, .15, "Timber_Dark", .01, (.3, .05, .1, 0))
+        t.beam(ax(x, side * 4.0, z - .2), ax(x, side * 3.56, z + .55), .10, .10, "Timber_Dark", .01, (.3, .05, .1, 0))
+    for a, b in zip(posts, posts[1:]):
+        for zz, w, h in ((1.05, .13, .13), (.62, .07, .14)):
+            t.beam(ax(a, side * 3.46, float(zd(a)) + zz + rng.uniform(-.01, .01)), ax(b, side * 3.46, float(zd(b)) + zz + rng.uniform(-.01, .01)), w, h, "Timber_Worn", .012, (.15, .3 if zz > 1 else .1, .05, 0))
+        for k in (.33, .67):
+            x = a + (b - a) * k
+            t.beam(ax(x, side * 3.46, float(zd(x)) + .30), ax(x, side * 3.46, float(zd(x)) + .60), .06, .06, "Timber_Dark", .006, (.2, .05, .05, 0))
+        t.beam(ax(a, side * 3.46, float(zd(a)) + .29), ax(b, side * 3.46, float(zd(b)) + .29), .09, .08, "Timber_Dark", .008, (.3, .05, .1, 0))
+
+
+def north():
+    ax, rng = NORTH, np.random.default_rng(1588)
+    zd = north_deck
+    m = Mesh("SM_NorthCrossing_Piers")
+    _north_piers(m, ax, rng)
+    _north_seats(m, ax, rng)
+    st.tint(m, 0, weather(True, .35, 33))
+    save(m.name, "Bridges", m, collision="complex")
+
+    t = Mesh("SM_NorthCrossing_Deck")
+    _north_girders(t, ax, rng)
+    # joists
+    for x in np.arange(-23.6, 23.7, .82):
+        t.beam(ax(x, -3.42 - rng.uniform(0, .12), float(zd(x)) - .20), ax(x, 3.42 + rng.uniform(0, .12), float(zd(x)) - .20), .16, .15, "Timber_Dark", .01, (.25, .05, .1, .7))
+
+    track = lambda x, y: .75 * np.exp(-((np.abs(np.abs(y) - .78)) / .17) ** 2) + .25 * np.exp(-(y / .4) ** 2)  # noqa: E731
+    deck_end, half_width = 23.9, 3.02
+    planks(t, ax, -deck_end, deck_end, -half_width, half_width, lambda x: float(zd(x)), rng, (.20, .33), .11, "Timber_Worn", wear=track, overhang=.0, color=(.2, .12, .05, 0))
+    _north_wheel_runs(t, ax, rng)
     for side in (1, -1):
-        x = -24.4
-        while x < 24.4 - .05:
-            w = min(rng.uniform(.95, 1.5), 24.4 - x)
-            if 24.4 - x - w < .4:
-                w = 24.4 - x
-            n = 4
-            pts = [ax(x + .006 + (w - .012) * i / (n - 1), side * 3.18, float(zd(x + w * i / (n - 1)))) for i in range(n)]
-            s = side
-            prof = [(-.17, -.12), (.17, -.12), (.17, .20), (.14, .235), (-.14, .235), (-.17, .20)]
-            t.sweep(prof, pts, "Stone_Step", color=(.25 + rng.uniform(-.06, .06), .25, .12, 0))
-            x += w
-        # rail: heavy posts mortised through the kerb line, two rails, a rubbing face
-        posts = np.arange(-24.0, 24.1, 2.4)
-        for x in posts:
-            z = float(zd(x))
-            post(t, ax(x, side * 3.46, z - .6), 1.78 + rng.uniform(-.02, .02), .19, "Timber_Dark", False, ax.r, wear=.3)
-            # The posts vary by 2 cm. House every head in its cap.
-            t.box(ax(x, side * 3.46, z + 1.1925), (.25, .25, .085), "Timber_Dark", ax.r, .012, (.2, .3, .15, 0))
-            t.beam(ax(x, side * 3.52, z - .15), ax(x, side * 4.05, z - .22), .13, .15, "Timber_Dark", .01, (.3, .05, .1, 0))
-            t.beam(ax(x, side * 4.0, z - .2), ax(x, side * 3.56, z + .55), .10, .10, "Timber_Dark", .01, (.3, .05, .1, 0))
-        for a, b in zip(posts, posts[1:]):
-            for zz, w, h in ((1.05, .13, .13), (.62, .07, .14)):
-                t.beam(ax(a, side * 3.46, float(zd(a)) + zz + rng.uniform(-.01, .01)), ax(b, side * 3.46, float(zd(b)) + zz + rng.uniform(-.01, .01)), w, h, "Timber_Worn", .012, (.15, .3 if zz > 1 else .1, .05, 0))
-            for k in (.33, .67):
-                x = a + (b - a) * k
-                t.beam(ax(x, side * 3.46, float(zd(x)) + .30), ax(x, side * 3.46, float(zd(x)) + .60), .06, .06, "Timber_Dark", .006, (.2, .05, .05, 0))
-            t.beam(ax(a, side * 3.46, float(zd(a)) + .29), ax(b, side * 3.46, float(zd(b)) + .29), .09, .08, "Timber_Dark", .008, (.3, .05, .1, 0))
+        _north_edge(t, ax, rng, side)
     north_thresholds(t, deck_end, half_width)
     st.tint(t, 0, weather(False, .15, 14, grime=.2))
     save(t.name, "Bridges", t, collision="complex")

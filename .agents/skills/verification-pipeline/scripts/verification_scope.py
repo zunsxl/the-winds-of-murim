@@ -243,7 +243,7 @@ def _cpp_filters_for_content(path: str) -> tuple[str, ...] | None:
     if path == "Content/Data/HeroCamera.json":
         return ("MurimCore.HeroCamera", "Murim.Runtime.HeroCamera", "MurimGame.Runtime.Hero")
     if path == "Content/Data/HeroAnimation.json":
-        return ("MurimCore.Hero", "Murim.Runtime.HeroAnim")
+        return ("MurimCore.Hero", "Murim.Runtime.HeroAnim", "Murim.Runtime.HeroLegs")
     if path == "Content/Data/HeroMovement.json":
         return ("MurimCore.Hero", "Murim.Runtime.Hero", "MurimGame.Runtime.Hero")
     if path.startswith("Content/Data/Hero") and path.endswith(".json"):

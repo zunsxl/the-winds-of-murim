@@ -123,6 +123,7 @@ private:
 		double YawDeg = 0.0;
 		int32 Next = 0; // Place to look at next
 		bool bLooking = false;
+		uint64 TestedBits[3] = {}; // Spots already tested and rejected during this search (13 * 12 = 156 <= 192)
 	};
 
 	struct FFoot

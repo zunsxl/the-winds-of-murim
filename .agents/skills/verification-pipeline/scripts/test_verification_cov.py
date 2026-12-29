@@ -787,7 +787,8 @@ class TestVerificationPipelineCoverage(unittest.TestCase):
         self.assertEqual(timed["gates"][-1]["decision"], "BLOCKED")
 
         # Remaining budget < 15 on diff and remaining_failed.
-        self.pipe.timeouts["reverifyMinutes"] = 0
+        usual = dict(self.pipe.timeouts)
+        self.pipe.timeouts.update(reverifyMinutes=0, fullReverifyMinutes=0)
         with (
             mock.patch.object(night, "_prior_gates_test_status", return_value=(True, ["tools/test_a.py"])),
             mock.patch.object(flow, "run_gate_runner", return_value=static_ok),
@@ -796,7 +797,7 @@ class TestVerificationPipelineCoverage(unittest.TestCase):
         ):
             low_b = night.run_scoped_reverify_gates(self.pipe, self.repo, self.run, "c" * 40)
         self.assertEqual(low_b["gates"][-1]["decision"], "BLOCKED")
-        self.pipe.timeouts["reverifyMinutes"] = 8
+        self.pipe.timeouts.update(usual)
 
         # Rerun previously failed suite passes when sha == headSha.
         def pass_rerun(_repo: Path, gates: list[str], *args: str, **_kw: Any) -> dict[str, Any]:
@@ -863,6 +864,11 @@ class TestVerificationPipelineCoverage(unittest.TestCase):
         self.assertEqual(night._run_scope(self.run_dir, for_check=True), {"needsCppTests": False})
         self.assertEqual(night.stage_timeout_minutes(self.pipe, "check", self.run_dir), self.pipe.timeouts["reverifyMinutes"])
         self.assertEqual(night.stage_timeout_minutes(self.pipe, "unknown", self.run_dir), 0)
+        # The audit waits for the game, so the gates may take as long. Without a game they keep their own limit.
+        whole = {"needsPlaytest": True, "needsCppTests": True, "cppTestFilter": "Murim"}
+        for scope, limit in ((whole, "fullPlaytestMinutes"), ({"needsPlaytest": False}, "gatesMinutes"), (None, "gatesMinutes")):
+            with mock.patch.object(night, "_run_scope", return_value=scope):
+                self.assertEqual(night.stage_timeout_minutes(self.pipe, "gates", self.run_dir), self.pipe.timeouts[limit])
 
         # cmd_prepare errors: session present, dirty worktree, wrong branch.
         with mock.patch.object(flow, "require_snapshot"):

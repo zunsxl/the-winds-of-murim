@@ -119,6 +119,20 @@ All 262 headless tests passed on `b65dff757` after the first fixes. The next mes
 
 The 60 Hz shop approach still shows one sideways flick of the raised foot as she hits the obstruction. In the sprint test alongside a wall, the hand proxy reached 3.6, 3.1 and 3.2 cm inside it at 30, 60 and 120 Hz. This exceeds the 3 cm straight-wall allowance. The new reversal test checks toes, drift and joint motion. The [remaining wall work](../../tech-debt.md) includes both observations.
 
+## Beside a slanted wall, 29 December 2026
+
+The jolt came from the clearance guard itself. It moved a free sandal up to 6 cm aside in one frame and dropped the move as suddenly at the 31 cm boundary or when a wall held the foot back. The poser now keeps that move from frame to frame, changes it by at most 140 cm/s and shortens it at the boundary. A planted sole still takes none of it.
+
+| Speed of the move | Sprint at a wall 25° aside, 60 Hz | Takes in which the shoes cross, of 198 |
+|---|---:|---|
+| No guard | not measured | 37: 24 sprint reversals, 11 restarts after 0.30 s, 2 interrupted restarts |
+| At once, as before | 50° | 2 interrupted restarts |
+| 100 cm/s | 41° | 11 |
+| 120 cm/s | not measured | 4 |
+| **140 cm/s** | **43°**, limit 45° | 2 interrupted restarts |
+
+The earlier mesh fixture was not kept, so it was written again: 48 jog reversals, 54 interrupted restarts, 48 sprint reversals and 48 restarts after a 0.30 s pause, at 30, 60 and 120 Hz, with the edges of each shoe tested against the faces of the other on the loaded mesh. Without the guard it finds the 24 and 11 cases reported above. The two interrupted restarts cross for one frame each at 30 Hz, with the old guard as well. All 263 headless tests pass with the change, `SlidesAlongWalls` among them. No visual review was repeated.
+
 ## Visual review
 
 The Designer and independent Art Reviewer first read an unlabelled A/B comparison of recorded poses, then checked it against the character study, approved board and both target views under [PROC-004](../../decisions.md#standing-rules). They read sampled and consecutive 60 Hz frames independently. The Designer slightly preferred the candidate. The independent Art Reviewer slightly preferred the previous run. Both liked the quicker jog and both objected to the new chest turning almost front-on, then immediately unwinding during the jog switchback.

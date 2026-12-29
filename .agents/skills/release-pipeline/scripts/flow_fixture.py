@@ -54,6 +54,37 @@ def finding(path: str, check: str = "PY-3", severity: str = "HIGH", message: str
     return flow.make_finding("Python Quality", check, severity, f"{path}:3" if path else "", message, "Fix it.")
 
 
+def write_release_config(cfg_path: Path, lock_file: Path, **release_overrides: Any) -> Path:
+    """The configuration that the release tests read, with any of its release settings replaced."""
+    release_cfg: dict[str, Any] = {
+        "enabled": True,
+        "buildAndReleaseOnGameChanges": True,
+        "buildPathPrefixes": ["Source/", "Content/", "Config/", "Build/"],
+        "buildExactPaths": ["VERSION", "TheWindsOfMurim.uproject"],
+        "platform": "Win64",
+        "clientConfig": "Shipping",
+        "artifactPrefix": "TheWindsOfMurim",
+        "tagPrefix": "v",
+        "draft": False,
+        "prerelease": False,
+        "autoBumpPatch": True,
+        "useWinMirror": False,
+        "buildLockFile": str(lock_file),
+    }
+    release_cfg.update(release_overrides)
+    cfg_path.write_text(
+        json.dumps(
+            {
+                "project": {"repository": "zunsxl/the-winds-of-murim", "defaultBase": "main"},
+                "releasePipeline": {"release": release_cfg},
+            }
+        ),
+        encoding="utf-8",
+        newline="\n",
+    )
+    return cfg_path
+
+
 class FakeGitHub:
     """Answers the handful of `gh` calls the flow makes, and records what it was asked to do."""
 

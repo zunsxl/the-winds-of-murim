@@ -94,6 +94,8 @@ struct MURIMGAME_API FMurimHeroRig
 	void ToComponent(const TArray<FTransform>& Local, TArray<FTransform>& OutComponent) const;
 
 private:
+	void MarkRegions();
+	void FindHinges();
 	void ShareLean();
 	bool BuildLeg(int32 Side, const TCHAR* Suffix);
 	void FindFollowers(FMurimHeroLeg& Leg) const;

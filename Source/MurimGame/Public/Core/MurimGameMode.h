@@ -94,6 +94,7 @@ private:
 	void BeginHeroAsyncPreload();
 	void BeginDisplayFontAsyncPreload();
 	void OnHeroAsyncPreloadComplete();
+	void FlushPendingBootPreloadsBeforeSession();
 	AMurimGhostCamera* EnsureGhostCamera();
 	AMurimHeroCharacter* EnsureHero();
 	EMurimPlayMode ChoosePlayMode() const;

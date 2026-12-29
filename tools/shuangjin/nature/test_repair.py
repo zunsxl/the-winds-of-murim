@@ -211,6 +211,15 @@ class RepeatTests(unittest.TestCase):
 class BedTests(unittest.TestCase):
     row = staticmethod(lambda m, h: {"mesh": m, "at": [1000, 1000, h * 100], "yaw": 30, "scale": .6})
 
+    @classmethod
+    def setUpClass(cls):
+        # Built here, because a fresh checkout has no mesh cache.
+        from tools.shuangjin.nature import geo, rocks
+        built = {m.name: m for m in (*rocks.boulders(), *rocks.modules())}
+        held = patch.object(geo, "load", built.__getitem__)
+        held.start()
+        cls.addClassCleanup(held.stop)
+
     def test_an_outcrop_goes_down_until_its_rim_is_hidden_on_the_low_side(self):
         slope = lambda e, s: 20 + .8 * (np.asarray(e) - (10 + CENTRE[0]))
         rows = [self.row("SM_Cliff_A", 19.45)]

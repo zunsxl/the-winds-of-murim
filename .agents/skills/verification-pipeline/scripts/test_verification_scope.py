@@ -167,7 +167,7 @@ class ScopeClassifierTests(unittest.TestCase):
             ),
             (
                 "Content/Data/HeroAnimation.json",
-                ("MurimCore.Hero", "Murim.Runtime.HeroAnim"),
+                ("MurimCore.Hero", "Murim.Runtime.HeroAnim", "Murim.Runtime.HeroLegs"),
                 False, True, False, False,
             ),
             (

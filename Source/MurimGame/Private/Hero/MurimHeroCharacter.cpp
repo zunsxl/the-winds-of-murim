@@ -33,6 +33,8 @@ constexpr double StandAfterRescueSec = 0.35;
 constexpr double ChestCm = 125.0;
 constexpr double SlowestDoorSec = 0.75; // A courtyard gate. Reached this early, it is open when the hero arrives
 constexpr double DoorSweepCm = 30.0;
+constexpr double DoorProximityPaddingCm = 350.0; // Covers widest courtyard gate span + chest height + sweep radius
+constexpr int32 DoorBubbleMinCount = 8;
 constexpr double MovingCmPerSec = 50.0;
 constexpr double PoseDirtyMoveCm = 2.0;
 constexpr double PoseDirtyYawDeg = 1.0;
@@ -360,6 +362,93 @@ bool AMurimHeroCharacter::ShouldRefreshDoorTarget(double ReachCm, bool bMoving) 
 	       FMath::Abs(ReachCm - LastDoorCheckReachCm) >= PoseDirtyMoveCm || bMoving != bLastDoorCheckMoving;
 }
 
+void AMurimHeroCharacter::SyncDoorProximityCache(const UMurimDoorRegistrySubsystem& Registry)
+{
+	CachedDoors.Reset();
+	const TArray<AMurimDoorActor*> Registered = Registry.GetRegisteredDoors();
+	CachedDoors.Reserve(Registered.Num());
+	for (AMurimDoorActor* Door : Registered)
+	{
+		if (Door)
+		{
+			CachedDoors.Add(Door);
+		}
+	}
+	CachedDoorRegistryCount = Registry.GetDoorCount();
+	bDoorFreeBubbleValid = false;
+}
+
+bool AMurimHeroCharacter::ScanCachedDoors(const FVector& FeetCm, double ProximitySqCm, double& OutMinDistSq,
+                                          bool& bOutHadStale) const
+{
+	OutMinDistSq = TNumericLimits<double>::Max();
+	bOutHadStale = false;
+	for (const TWeakObjectPtr<AMurimDoorActor>& WeakDoor : CachedDoors)
+	{
+		const AMurimDoorActor* Door = WeakDoor.Get();
+		if (!Door)
+		{
+			bOutHadStale = true;
+			continue;
+		}
+		const double DistSq = FVector::DistSquared(FeetCm, Door->GetActorLocation());
+		if (DistSq <= ProximitySqCm)
+		{
+			return true;
+		}
+		OutMinDistSq = FMath::Min(OutMinDistSq, DistSq);
+	}
+	return false;
+}
+
+bool AMurimHeroCharacter::HasDoorWithinReach(const FVector& FeetCm, double ReachCm, bool bForce)
+{
+	UWorld* World = GetWorld();
+	const UMurimDoorRegistrySubsystem* Registry = World ? World->GetSubsystem<UMurimDoorRegistrySubsystem>() : nullptr;
+	if (!Registry)
+	{
+		return true;
+	}
+	const int32 DoorCount = Registry->GetDoorCount();
+	if (DoorCount == 0)
+	{
+		CachedDoorRegistryCount = 0;
+		CachedDoors.Reset();
+		bDoorFreeBubbleValid = false;
+		return false;
+	}
+	const double ProximityCm = ReachCm + DoorProximityPaddingCm;
+	const bool bCanUseBubble = !bForce && DoorCount == CachedDoorRegistryCount && bDoorFreeBubbleValid && !DoorTarget.bHasTarget;
+	if (bCanUseBubble && FVector::Dist(FeetCm, DoorFreeAnchorCm) + ProximityCm < DoorFreeMinDistCm)
+	{
+		return false;
+	}
+	if (bForce || DoorCount != CachedDoorRegistryCount)
+	{
+		SyncDoorProximityCache(*Registry);
+	}
+	double MinDistSq = TNumericLimits<double>::Max();
+	bool bHadStale = false;
+	if (ScanCachedDoors(FeetCm, ProximityCm * ProximityCm, MinDistSq, bHadStale))
+	{
+		bDoorFreeBubbleValid = false;
+		return true;
+	}
+	if (bHadStale)
+	{
+		SyncDoorProximityCache(*Registry);
+		return true;
+	}
+	if (DoorCount >= DoorBubbleMinCount && MinDistSq < TNumericLimits<double>::Max())
+	{
+		const double NearestDistCm = FMath::Sqrt(MinDistSq);
+		DoorFreeAnchorCm = FeetCm;
+		DoorFreeMinDistCm = NearestDistCm;
+		bDoorFreeBubbleValid = NearestDistCm > ProximityCm + 1.0;
+	}
+	return false;
+}
+
 /** Follows the way the hero runs, or where the player looks when standing, then the other of the two. */
 void AMurimHeroCharacter::RefreshDoorTarget(bool bForce)
 {
@@ -379,6 +468,11 @@ void AMurimHeroCharacter::RefreshDoorTarget(bool bForce)
 	LastDoorCheckReachCm = Reach;
 	bLastDoorCheckMoving = bMoving;
 	bDoorTargetCacheValid = true;
+	if (!HasDoorWithinReach(LastDoorCheckFeetCm, Reach, bForce))
+	{
+		ShowDoorTarget(nullptr);
+		return;
+	}
 	const FVector2D Look = DirectionOf(CameraYawDeg);
 	const FVector2D Facing = DirectionOf(Motion.FacingYawDeg);
 	const FVector2D Ways[] = {bMoving ? Facing : Look, bMoving ? Look : Facing};
