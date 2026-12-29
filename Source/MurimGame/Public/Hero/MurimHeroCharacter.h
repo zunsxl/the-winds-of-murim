@@ -9,6 +9,7 @@
 class AMurimDoorActor;
 struct FMurimDoorBody;
 struct FMurimShuangjinBoundsConfig;
+class UMurimDoorRegistrySubsystem;
 class UMurimHeroAnimInstance;
 class UMurimHeroCameraComponent;
 class UMurimHeroMovementComponent;
@@ -86,6 +87,9 @@ private:
 	void ShowBodyOnSteps();
 
 	bool ShouldRefreshDoorTarget(double ReachCm, bool bMoving) const;
+	void SyncDoorProximityCache(const UMurimDoorRegistrySubsystem& Registry);
+	bool ScanCachedDoors(const FVector& FeetCm, double ProximitySqCm, double& OutMinDistSq, bool& bOutHadStale) const;
+	bool HasDoorWithinReach(const FVector& FeetCm, double ReachCm, bool bForce);
 	void RefreshDoorTarget(bool bForce = false);
 	AMurimDoorActor* TraceDoor(const FVector2D& Direction, double ReachCm, double RadiusCm) const;
 	void ShowDoorTarget(AMurimDoorActor* Door);
@@ -104,6 +108,11 @@ private:
 	double LastDoorCheckReachCm = 0.0;
 	bool bLastDoorCheckMoving = false;
 	bool bDoorTargetCacheValid = false;
+	TArray<TWeakObjectPtr<AMurimDoorActor>> CachedDoors;
+	int32 CachedDoorRegistryCount = -1;
+	FVector DoorFreeAnchorCm = FVector::ZeroVector;
+	double DoorFreeMinDistCm = 0.0;
+	bool bDoorFreeBubbleValid = false;
 	FVector LastSafeFeetCm = FVector::ZeroVector;
 	double LastSafeYawDeg = 0.0;
 	FVector LastSafeCheckFeetCm = FVector::ZeroVector;

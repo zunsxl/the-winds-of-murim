@@ -12,6 +12,16 @@ constexpr int32 CoarseStep = 5;   // CoarseCm / SampleCm (25 / 5), so coarse sam
 constexpr double IdleSpeedCmPerSec = 1.0;
 constexpr double IdleDistSqCm = 0.5 * 0.5;
 constexpr double IdleDirDot = 0.999;
+constexpr double MoveReuseFlatXYCm = 8.0;
+constexpr double MoveReuseStairXYCm = 6.0;
+constexpr double MoveReuseEndXYCm = 2.5;
+constexpr double MoveReuseMaxZCm = 4.0;
+constexpr double MoveReuseDirDot = 0.997564; // cos(4 deg)
+constexpr double MoveReuseSpeedJumpCmPerSec = 50.0;
+constexpr double FineRefineDeltaCm = 3.5;
+constexpr double FailedBesideReuseXYCm = 20.0;
+constexpr double FailedBesideDirDot = 0.990268; // cos(8 deg)
+constexpr double FailedBesideRiserSameCm = 10.0;
 constexpr double EdgeShare = 0.6;     // A riser shows at least this share of its height between two samples
 constexpr int32 RefineSteps = 4;      // 5 cm halved four times
 constexpr double MinGoodShare = 0.5;  // At least this much of a flight has to look like regular treads
@@ -42,16 +52,38 @@ void FMurimHeroStairProbe::Reset()
 	RiserCount = 0;
 	SinceFlightCm = 1.0e3;
 	bHasCachedQuery = false;
+	bHasFailedBeside = false;
 	LastQueryWorld.Reset();
 	LastQueryIgnored.Reset();
 }
 
+bool FMurimHeroStairProbe::CanReuseMovingQuery(const FQuery& Query) const
+{
+	if ((Reading.bStairs && SinceFlightCm > 0.0) || FMath::Abs(Query.FeetCm.Z - LastQueryFeetCm.Z) >= MoveReuseMaxZCm ||
+	    FVector2D::DotProduct(Query.Direction, LastQueryDir) <= MoveReuseDirDot ||
+	    FMath::Abs(Query.SpeedCmPerSec - LastQuerySpeedCmPerSec) >= MoveReuseSpeedJumpCmPerSec)
+	{
+		return false;
+	}
+	const bool bNearFlightEnd = Reading.bStairs && (Reading.LineFromCm > -10.0 || Reading.LineToCm < 20.0);
+	const double MaxXY = bNearFlightEnd ? MoveReuseEndXYCm : (Reading.bStairs ? MoveReuseStairXYCm : MoveReuseFlatXYCm);
+	return FVector::DistSquared2D(Query.FeetCm, LastQueryFeetCm) < MaxXY * MaxXY;
+}
+
 bool FMurimHeroStairProbe::CanReuseCachedQuery(const FQuery& Query) const
 {
-	return bHasCachedQuery && Query.World && Query.SpeedCmPerSec < IdleSpeedCmPerSec &&
-	       LastQueryWorld.Get() == Query.World && LastQueryIgnored.Get() == Query.Ignored &&
-	       FVector::DistSquared(Query.FeetCm, LastQueryFeetCm) < IdleDistSqCm &&
-	       FVector2D::DotProduct(Query.Direction, LastQueryDir) > IdleDirDot;
+	if (!bHasCachedQuery || !Query.World || LastQueryWorld.Get() != Query.World ||
+	    LastQueryIgnored.Get() != Query.Ignored)
+	{
+		return false;
+	}
+	if (Query.SpeedCmPerSec < IdleSpeedCmPerSec)
+	{
+		return LastQuerySpeedCmPerSec < IdleSpeedCmPerSec &&
+		       FVector::DistSquared(Query.FeetCm, LastQueryFeetCm) < IdleDistSqCm &&
+		       FVector2D::DotProduct(Query.Direction, LastQueryDir) > IdleDirDot;
+	}
+	return CanReuseMovingQuery(Query);
 }
 
 bool FMurimHeroStairProbe::SampleHeight(const FQuery& Query, double AlongCm, double& OutZ) const
@@ -88,13 +120,38 @@ bool FMurimHeroStairProbe::IsGroundUneven(const FQuery& Query)
 
 void FMurimHeroStairProbe::SampleGround(const FQuery& Query, bool bReuseCoarse)
 {
-	for (int32 Idx = 0; Idx < SampleCount; ++Idx)
+	// Pass 1: 10 cm even-stride sweep (reusing coarse samples from IsGroundUneven when available).
+	for (int32 Idx = 0; Idx < SampleCount; Idx += 2)
 	{
 		if (!bReuseCoarse || (Idx % CoarseStep) != 1)
 		{
 			Found[Idx] = SampleHeight(Query, Idx * SampleCm - BackCm, Heights[Idx]);
 		}
 	}
+	// Pass 2: insert 5 cm odd samples only where the 10 cm bracket drops, climbs steeply, or missed ground.
+	for (int32 Idx = 1; Idx < SampleCount; Idx += 2)
+	{
+		if (bReuseCoarse && (Idx % CoarseStep) == 1)
+		{
+			continue;
+		}
+		const bool bSmoothSpan = Idx + 1 < SampleCount && Found[Idx - 1] && Found[Idx + 1] &&
+		                         FMath::Abs(Heights[Idx + 1] - Heights[Idx - 1]) < FineRefineDeltaCm;
+		if (bSmoothSpan)
+		{
+			Heights[Idx] = 0.5 * (Heights[Idx - 1] + Heights[Idx + 1]);
+			Found[Idx] = true;
+		}
+		else
+		{
+			Found[Idx] = SampleHeight(Query, Idx * SampleCm - BackCm, Heights[Idx]);
+		}
+	}
+	BridgeSlits();
+}
+
+void FMurimHeroStairProbe::BridgeSlits()
+{
 	// Her foot spans a slit between two stones, so one sample that fell into it is no ground. A deeper gap is a real
 	// one.
 	for (int32 Idx = 1; Idx + 1 < SampleCount; ++Idx)
@@ -275,7 +332,11 @@ bool FMurimHeroStairProbe::FindBeside(const FQuery& Query, double SideCm, const 
 {
 	FQuery Beside = Query;
 	Beside.FeetCm += FVector(FVector2D(-Query.Direction.Y, Query.Direction.X) * SideCm, 0.0);
-	SampleGround(Beside);
+	if (!IsGroundUneven(Beside))
+	{
+		return false;
+	}
+	SampleGround(Beside, true);
 	FindRisers(Beside);
 	// The tread between the two risers has to be the same one. The ground at either end may be a street with its
 	// joints.
@@ -301,6 +362,15 @@ bool FMurimHeroStairProbe::FindBeside(const FQuery& Query, double SideCm, const 
 	return false;
 }
 
+bool FMurimHeroStairProbe::IsRecentFailedBeside(const FQuery& Query, const FVector& RiserWorldCm) const
+{
+	return bHasFailedBeside &&
+	       FVector::DistSquared2D(Query.FeetCm, LastFailedBesideFeetCm) < FailedBesideReuseXYCm * FailedBesideReuseXYCm &&
+	       FVector2D::DotProduct(Query.Direction, LastFailedBesideDir) > FailedBesideDirDot &&
+	       FVector::DistSquared(RiserWorldCm, LastFailedBesideRiserWorldCm) <
+	           FailedBesideRiserSameCm * FailedBesideRiserSameCm;
+}
+
 /** Two stones in a row can look like two treads. A flight also goes on to one side, in straight lines. */
 bool FMurimHeroStairProbe::GoesOnBeside(const FQuery& Query)
 {
@@ -318,6 +388,11 @@ bool FMurimHeroStairProbe::GoesOnBeside(const FQuery& Query)
 		return false;
 	}
 	const FRiser Known[2] = {Risers[Nearest], Risers[Nearest + 1]};
+	const FVector RiserWorldCm = Query.FeetCm + FVector(Query.Direction * Known[0].AtCm, Known[0].FromZ);
+	if (IsRecentFailedBeside(Query, RiserWorldCm))
+	{
+		return false;
+	}
 	for (const double Side : {1.0, -1.0})
 	{
 		double Near = 0.0;
@@ -325,9 +400,14 @@ bool FMurimHeroStairProbe::GoesOnBeside(const FQuery& Query)
 		if (FindBeside(Query, Side * NearSideCm, Known, Near) && FindBeside(Query, Side * FarSideCm, Known, Far) &&
 		    FMath::Abs(Far - Near * FarSideCm / NearSideCm) <= StraightCm)
 		{
+			bHasFailedBeside = false;
 			return true;
 		}
 	}
+	bHasFailedBeside = true;
+	LastFailedBesideFeetCm = Query.FeetCm;
+	LastFailedBesideDir = Query.Direction;
+	LastFailedBesideRiserWorldCm = RiserWorldCm;
 	return false;
 }
 
@@ -344,6 +424,11 @@ const FMurimHeroStairReading& FMurimHeroStairProbe::Probe(const FQuery& Query)
 {
 	if (CanReuseCachedQuery(Query))
 	{
+		if (Reading.bStairs)
+		{
+			CarryOn(Query);
+		}
+		LastFeetCm = Query.FeetCm;
 		return Reading;
 	}
 	FMurimHeroStairReading Now;
@@ -364,11 +449,12 @@ const FMurimHeroStairReading& FMurimHeroStairProbe::Probe(const FQuery& Query)
 		CarryOn(Query);
 	}
 	LastFeetCm = Query.FeetCm;
-	bHasCachedQuery = Query.World != nullptr && Query.SpeedCmPerSec < IdleSpeedCmPerSec;
+	bHasCachedQuery = Query.World != nullptr;
 	if (bHasCachedQuery)
 	{
 		LastQueryFeetCm = Query.FeetCm;
 		LastQueryDir = Query.Direction;
+		LastQuerySpeedCmPerSec = Query.SpeedCmPerSec;
 		LastQueryWorld = Query.World;
 		LastQueryIgnored = Query.Ignored;
 	}

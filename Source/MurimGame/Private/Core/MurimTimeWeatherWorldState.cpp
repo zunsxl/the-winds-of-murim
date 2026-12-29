@@ -6,6 +6,7 @@
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/LightComponent.h"
 #include "Components/LocalFogVolumeComponent.h"
+#include "Components/LocalLightComponent.h"
 #include "Components/SkyAtmosphereComponent.h"
 #include "Components/SkyLightComponent.h"
 #include "Core/MurimConfigFileLoader.h"
@@ -179,24 +180,68 @@ FBox ComputeShelterWorldBounds(const AMurimInteriorShelterVolume& Volume)
 	return FBox(-Extent, Extent).TransformBy(Box->GetComponentTransform()).ExpandBy(1.0);
 }
 
-bool ShouldStepBerthThisFrame(const AMurimBerthActor& Berth, const FVector& CamLoc, uint32 Idx, uint32 StepSlice)
+bool ShouldStepBerthThisFrame(const AMurimBerthActor& Berth, const FVector& CamLoc, uint32 Idx, uint32 StepSlice,
+                              double& OutDistSqCm)
 {
-	constexpr double NearDistSqCm = 6000.0 * 6000.0;  // <= 60 m: 1/2 rate (~30 Hz) staggered
-	constexpr double MidDistSqCm = 26000.0 * 26000.0; // 60..260 m: 1/4 rate staggered; > 260 m: 1/12 rate staggered
-	if (!Berth.WasRecentlyRendered(0.25f))
+	constexpr double NearDistSqCm = 4000.0 * 4000.0;  // <= 40 m: every 2nd frame (~30 Hz) staggered
+	constexpr double MidDistSqCm = 10000.0 * 10000.0; // 40..100 m: every 4th frame (~15 Hz) staggered
+	constexpr double FarDistSqCm = 26000.0 * 26000.0; // 100..260 m: every 8th frame staggered; > 260 m: paused
+	OutDistSqCm = FVector::DistSquared(CamLoc, Berth.GetActorLocation());
+	if (OutDistSqCm > FarDistSqCm)
 	{
-		return (Idx % 30u) == (StepSlice % 30u);
+		return false;
 	}
-	const double DistSq = FVector::DistSquared(CamLoc, Berth.GetActorLocation());
-	if (DistSq > MidDistSqCm)
+	if (OutDistSqCm > NearDistSqCm && !Berth.WasRecentlyRendered(0.5f))
 	{
-		return (Idx % 12u) == (StepSlice % 12u);
+		return false;
 	}
-	if (DistSq > NearDistSqCm)
+	if (OutDistSqCm > MidDistSqCm)
+	{
+		return (Idx & 7u) == (StepSlice & 7u);
+	}
+	if (OutDistSqCm > NearDistSqCm)
 	{
 		return (Idx & 3u) == (StepSlice & 3u);
 	}
 	return (Idx & 1u) == (StepSlice & 1u);
+}
+
+struct FBerthStepQuery
+{
+	FVector CamLoc = FVector::ZeroVector;
+	uint32 StepSlice = 0;
+	bool bHasView = false;
+	bool bForceAll = false;
+	bool bUseDistanceLod = false;
+};
+
+bool ResolveBerthStepDistance(const AMurimBerthActor& Berth, uint32 Idx, const FBerthStepQuery& Query,
+                              double& OutDistCm)
+{
+	constexpr double FarDistSqCm = 26000.0 * 26000.0;
+	if (Query.bForceAll || !Query.bHasView)
+	{
+		OutDistCm = 0.0;
+		return true;
+	}
+	double DistSqCm = 0.0;
+	if (Query.bUseDistanceLod)
+	{
+		if (!ShouldStepBerthThisFrame(Berth, Query.CamLoc, Idx, Query.StepSlice, DistSqCm))
+		{
+			return false;
+		}
+	}
+	else
+	{
+		DistSqCm = FVector::DistSquared(Query.CamLoc, Berth.GetActorLocation());
+		if (DistSqCm > FarDistSqCm)
+		{
+			return false;
+		}
+	}
+	OutDistCm = FMath::Sqrt(DistSqCm);
+	return true;
 }
 
 const FName& GetVfxSceneTag(int32 SlotIdx)
@@ -367,8 +412,8 @@ void UMurimTimeWeatherSubsystem::Initialize(FSubsystemCollectionBase& Collection
 
 	if (UMurimUserSettings* Settings = UMurimUserSettings::Get())
 	{
-		SettingsChangedHandle =
-		    Settings->OnSettingsChanged().AddUObject(this, &UMurimTimeWeatherSubsystem::HandleUserSettingsChanged);
+		SettingsChangedHandle = Settings->OnGraphicsSettingsChanged().AddUObject(
+		    this, &UMurimTimeWeatherSubsystem::HandleUserSettingsChanged);
 	}
 	LevelAddedHandle =
 	    FWorldDelegates::LevelAddedToWorld.AddUObject(this, &UMurimTimeWeatherSubsystem::HandleLevelAddedToWorld);
@@ -384,6 +429,8 @@ void UMurimTimeWeatherSubsystem::HandleUserSettingsChanged()
 		return;
 	}
 	bHasCheckedCameraShelter = false;
+	bHasVfxCullCamPos = false;
+	bHasLightCullCamPos = false;
 	UpdateCameraShelterAndDistrict();
 	UpdateLightingAndVfx(true);
 }
@@ -523,6 +570,7 @@ void UMurimTimeWeatherSubsystem::ResetCachedSceneBindings(bool bResetDirtyCounte
 	CachedShelterVolumeKeys.Reset();
 	CachedLocalFogVolumes.Reset();
 	CachedUrbanLights.Reset();
+	ShadowUrbanLightIndices.Reset();
 	CachedWindowLights.Reset();
 	LastWindowLightScale = -1.0f;
 	CachedLowTierFillLights.Reset();
@@ -535,6 +583,15 @@ void UMurimTimeWeatherSubsystem::ResetCachedSceneBindings(bool bResetDirtyCounte
 	CachedBerths.Reset();
 	CachedBerthKeys.Reset();
 	ActiveShadowCastingUrbanLights = 0;
+	DuskShadowWakeCursor = 0;
+	bHasVfxCullCamPos = false;
+	LastVfxViewDistScale = -1.0;
+	bHasLightCullCamPos = false;
+	LastLightCullDistScale = -1.0;
+	LampShadowCursor = 0;
+	LampShadowWaveProgress = 0;
+	bRoomLampIndexDirty = true;
+	bHasLastBerthCamLoc = false;
 	CachedLocalFogState = FLocalFogCacheState{};
 	bHasPushedMotionConfigToMpc = false;
 	bHasCheckedCameraShelter = false;
@@ -546,6 +603,7 @@ void UMurimTimeWeatherSubsystem::ResetCachedSceneBindings(bool bResetDirtyCounte
 	{
 		LocalFogDirtyUpdateCount = 0;
 		LocalVfxArrayUploadCount = 0;
+		LampShadowRefreshCount = 0;
 	}
 }
 
@@ -561,12 +619,11 @@ void UMurimTimeWeatherSubsystem::Deinitialize()
 	UseCityTranslucencyGrid(false);
 	UseCitySkyOcclusion(false);
 	UseCityShadows(false);
-	EndLampShadowRefresh();
 	FCoreDelegates::ApplicationWillDeactivateDelegate.Remove(FocusDeactivatedHandle);
 	FocusDeactivatedHandle.Reset();
 	if (UMurimUserSettings* Settings = UMurimUserSettings::Get())
 	{
-		Settings->OnSettingsChanged().Remove(SettingsChangedHandle);
+		Settings->OnGraphicsSettingsChanged().Remove(SettingsChangedHandle);
 	}
 	SettingsChangedHandle.Reset();
 	FWorldDelegates::LevelAddedToWorld.Remove(LevelAddedHandle);
@@ -730,12 +787,15 @@ void UMurimTimeWeatherSubsystem::ApplyStreamedLevelState(const FStreamedLevelCou
 	SyncStreamedVisualActors(Before, bNeedRefresh);
 	if (CachedShelterVolumes.Num() > Before.Shelters)
 	{
+		bRoomLampIndexDirty = true;
 		bHasCheckedCameraShelter = false;
 		bNeedRefresh = true;
 	}
 	if (CachedUrbanLights.Num() > Before.UrbanLights || CachedLowTierFillLights.Num() > Before.LowFills)
 	{
+		bRoomLampIndexDirty = true;
 		bHasAppliedUrbanLighting = false;
+		bHasLightCullCamPos = false;
 		bNeedRefresh = true;
 	}
 	if (CachedWindowLights.Num() > Before.WindowLights)
@@ -746,11 +806,13 @@ void UMurimTimeWeatherSubsystem::ApplyStreamedLevelState(const FStreamedLevelCou
 	if (CachedFlameVfxComps.Num() > Before.Flames)
 	{
 		bHasAppliedFlameVfx = false;
+		bHasVfxCullCamPos = false;
 		bNeedRefresh = true;
 	}
 	if (CachedLocalVfxComps.Num() > Before.LocalVfx)
 	{
 		bHasAppliedLocalVfx = false;
+		bHasVfxCullCamPos = false;
 		bNeedRefresh = true;
 		if (!bTitleScreenMode || GIsAutomationTesting)
 		{
@@ -837,9 +899,7 @@ void UMurimTimeWeatherSubsystem::BindTaggedLightActor(AActor* Actor)
 	if (Actor->ActorHasTag(MurimSceneTags::WindowLight) && AtmosphereProfile.bActive)
 	{
 		BoundLightKeys.Add(LightKey);
-		FCachedLightEntry& Entry = CachedWindowLights.AddDefaulted_GetRef();
-		Entry.LightComp = LightComp;
-		Entry.BaseIntensity = FMath::Max(LightComp->Intensity, 0.0f);
+		CachedWindowLights.Add(FCachedLightEntry{LightComp, FMath::Max(LightComp->Intensity, 0.0f)});
 		return;
 	}
 	if (Actor->ActorHasTag(MurimSceneTags::UrbanLight))
@@ -848,6 +908,11 @@ void UMurimTimeWeatherSubsystem::BindTaggedLightActor(AActor* Actor)
 		FCachedLightEntry Entry;
 		Entry.LightComp = LightComp;
 		Entry.BaseIntensity = FMath::Max(LightComp->Intensity, 0.0f);
+		Entry.MaxDrawDistanceCm = FMath::Max(LightComp->MaxDrawDistance, 0.0f);
+		if (const ULocalLightComponent* LocalLight = Cast<ULocalLightComponent>(LightComp))
+		{
+			Entry.AttenuationRadiusCm = FMath::Max(LocalLight->AttenuationRadius, 0.0f);
+		}
 		if (LightComp->CastShadows && ActiveShadowCastingUrbanLights < MurimConfigLimits::MaxShadowCastingUrbanLights)
 		{
 			Entry.bAllowShadow = true;
@@ -858,7 +923,12 @@ void UMurimTimeWeatherSubsystem::BindTaggedLightActor(AActor* Actor)
 			Entry.bAllowShadow = false;
 			LightComp->SetCastShadows(false);
 		}
-		CachedUrbanLights.Add(Entry);
+		const int32 LightIdx = CachedUrbanLights.Add(Entry);
+		if (Entry.bAllowShadow)
+		{
+			ShadowUrbanLightIndices.Add(LightIdx);
+		}
+		bRoomLampIndexDirty = true;
 		return;
 	}
 	if (Actor->ActorHasTag(MurimSceneTags::LowTierInteriorFill) &&
@@ -1093,6 +1163,50 @@ bool UMurimTimeWeatherSubsystem::TryResolveLocalVfxKindFromName(FName Name, ESJL
 	return false;
 }
 
+void UMurimTimeWeatherSubsystem::TightenLocalVfxBounds(UNiagaraComponent& Comp, ESJLocalVfxKind Kind)
+{
+	if (const UNiagaraSystem* Asset = Comp.GetAsset(); Asset && Asset->GetFName().ToString().Contains(TEXT("BankRunoff")))
+	{
+		return;
+	}
+	const TArray<FVector> Locations =
+	    UNiagaraDataInterfaceArrayFunctionLibrary::GetNiagaraArrayPosition(&Comp, MurimNiagaraParams::SourceLocations);
+	if (Locations.IsEmpty())
+	{
+		return;
+	}
+	const TArray<FVector> Extents =
+	    UNiagaraDataInterfaceArrayFunctionLibrary::GetNiagaraArrayVector(&Comp, MurimNiagaraParams::SourceExtents);
+	const FVector Origin = Comp.GetComponentLocation();
+	FBox LocalBox(ForceInit);
+	for (int32 Idx = 0; Idx < Locations.Num(); ++Idx)
+	{
+		const FVector Half = Extents.IsValidIndex(Idx) ? Extents[Idx].GetAbs() : FVector(30.0);
+		const FVector Rel = Locations[Idx] - Origin;
+		LocalBox += (Rel - Half);
+		LocalBox += (Rel + Half);
+	}
+	if (!LocalBox.IsValid)
+	{
+		return;
+	}
+	static constexpr double KindPads[][3] = {
+	    {400.0, 400.0, 100.0}, // Floaters
+	    {500.0, 500.0, 900.0}, // Chimney
+	    {250.0, 250.0, 400.0}, // Cooking
+	    {150.0, 150.0, 250.0}, // Incense
+	    {200.0, 200.0, 200.0}, // Dust
+	    {200.0, 200.0, 600.0}, // Drip
+	    {300.0, 300.0, 400.0}, // Drain
+	    {200.0, 200.0, 200.0}, // Splash
+	};
+	const int32 KindIdx = static_cast<int32>(Kind);
+	const FVector Pad = (KindIdx >= 0 && KindIdx < static_cast<int32>(UE_ARRAY_COUNT(KindPads)))
+	                        ? FVector(KindPads[KindIdx][0], KindPads[KindIdx][1], KindPads[KindIdx][2])
+	                        : FVector(300.0, 300.0, 400.0);
+	Comp.SetSystemFixedBounds(LocalBox.ExpandBy(Pad));
+}
+
 bool UMurimTimeWeatherSubsystem::TryBindLocalVfxActor(AActor* Actor)
 {
 	// Filter to ANiagaraActor in shipped maps (never scan 1,185 ISMCs on batch containers!), while allowing
@@ -1141,6 +1255,7 @@ bool UMurimTimeWeatherSubsystem::TryBindLocalVfxActor(AActor* Actor)
 			BindCrossingsBankRunoff(Comp);
 			Entry.bBankRunoffChecked = true;
 		}
+		TightenLocalVfxBounds(*Comp, MatchedKind);
 		CachedLocalVfxComps.Add(Entry);
 	}
 	return true;
@@ -1214,11 +1329,24 @@ int32 UMurimTimeWeatherSubsystem::GetTotalBatchedLocalVfxSiteCount() const
 	return Total;
 }
 
+void UMurimTimeWeatherSubsystem::StepMotionModelLive(float DeltaTime)
+{
+	const FMurimWorldEnvironmentSnapshot& EnvSnap = WeatherModel.GetSnapshot();
+	FMurimMotionStepInput MotionInput;
+	MotionInput.TotalTicks = static_cast<int64>(ClockModel.GetTotalTicks());
+	MotionInput.SubTickAlpha = ClockModel.GetSubTickAlpha();
+	MotionInput.LiveDeltaSec = static_cast<double>(DeltaTime);
+	MotionInput.RainIntensity = EnvSnap.RainIntensity;
+	MotionInput.WindGust = EnvSnap.WindGustStrength;
+	MotionInput.bRainAllowedInSeason = (ClockModel.GetSeason() != EMurimSeason::Winter);
+	MotionInput.bPaused = ClockModel.IsPaused();
+	MotionModel.StepLive(MotionInput);
+}
+
 void UMurimTimeWeatherSubsystem::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
 
-	EndLampShadowRefresh();
 	if (bTitleScreenMode)
 	{
 		return;
@@ -1231,6 +1359,8 @@ void UMurimTimeWeatherSubsystem::Tick(float DeltaTime)
 
 	UpdateCameraShelterAndDistrict();
 	StepIndoorExposure(DeltaTime);
+	UpdateUrbanLightDrawDistanceCulling(false);
+	StepDuskShadowWake();
 	StepLampShadowRefresh(DeltaTime);
 
 	const uint64 TicksAdvanced = ClockModel.Step(static_cast<double>(DeltaTime));
@@ -1238,18 +1368,7 @@ void UMurimTimeWeatherSubsystem::Tick(float DeltaTime)
 	{
 		WeatherModel.Update(ClockModel, TicksAdvanced);
 	}
-
-	const FMurimWorldEnvironmentSnapshot& EnvSnap = WeatherModel.GetSnapshot();
-	const bool bRainAllowed = ClockModel.GetSeason() != EMurimSeason::Winter;
-	FMurimMotionStepInput MotionInput;
-	MotionInput.TotalTicks = static_cast<int64>(ClockModel.GetTotalTicks());
-	MotionInput.SubTickAlpha = ClockModel.GetSubTickAlpha();
-	MotionInput.LiveDeltaSec = static_cast<double>(DeltaTime);
-	MotionInput.RainIntensity = EnvSnap.RainIntensity;
-	MotionInput.WindGust = EnvSnap.WindGustStrength;
-	MotionInput.bRainAllowedInSeason = bRainAllowed;
-	MotionInput.bPaused = ClockModel.IsPaused();
-	MotionModel.StepLive(MotionInput);
+	StepMotionModelLive(DeltaTime);
 
 	if (!ClockModel.IsPaused())
 	{
@@ -1262,12 +1381,12 @@ void UMurimTimeWeatherSubsystem::Tick(float DeltaTime)
 		if (!ClockModel.IsPaused())
 		{
 			UpdateFrustumTrackedVfxLocations();
+			UpdateVfxDistanceCulling(false);
 		}
 		return;
 	}
 
 	RefreshTickOutputs(!bOutputsUpToDate);
-
 	if (TicksAdvanced > 0)
 	{
 		TimeWeatherChangedDelegate.Broadcast();
@@ -1289,6 +1408,16 @@ void UMurimTimeWeatherSubsystem::ResetPlaceAndView()
 	bCameraInsideBuilding = false;
 	IndoorExposure01 = 0.0f;
 	RoomLampLux = RoomLampLuxTarget = FLinearColor::Black;
+	LampShadowEyeCm = FVector(UE_BIG_NUMBER);
+	LampShadowAge = 0.0f;
+	LampShadowRefreshes = 0;
+	LampShadowCursor = 0;
+	LampShadowWaveProgress = 0;
+	bHasVfxCullCamPos = false;
+	LastVfxViewDistScale = -1.0;
+	bHasLightCullCamPos = false;
+	LastLightCullDistScale = -1.0;
+	bHasLastBerthCamLoc = false;
 }
 
 void UMurimTimeWeatherSubsystem::ConfigureTitleScreenModels()
@@ -1537,7 +1666,7 @@ void UMurimTimeWeatherSubsystem::SetLampTestWeights(TOptional<float> Emission, T
 	LampTestSpill = Spill;
 	PushSnapshotToMpc();
 	bHasAppliedUrbanLighting = false;
-	UpdateUrbanAndLowTierLighting(CachedMpcSnapshot.UrbanLightWeight);
+	UpdateUrbanAndLowTierLighting(CachedMpcSnapshot.UrbanLightWeight, true);
 }
 
 bool UMurimTimeWeatherSubsystem::ReadLampTestWeights(float& Emission, float& Spill) const
@@ -1701,12 +1830,14 @@ void UMurimTimeWeatherSubsystem::RegisterShelterVolume(AMurimInteriorShelterVolu
 			if (Entry.Volume.Get() == Volume)
 			{
 				Entry.WorldBounds = Bounds;
+				bRoomLampIndexDirty = true;
 				return;
 			}
 		}
 	}
 	CachedShelterVolumeKeys.Add(Key);
-	CachedShelterVolumes.Add(FCachedShelterVolumeEntry{Volume, Bounds});
+	CachedShelterVolumes.Add(FCachedShelterVolumeEntry{Volume, Bounds, 0.0, {}});
+	bRoomLampIndexDirty = true;
 	bHasCheckedCameraShelter = false;
 }
 
@@ -1718,6 +1849,7 @@ void UMurimTimeWeatherSubsystem::UnregisterShelterVolume(AMurimInteriorShelterVo
 	}
 	CachedShelterVolumes.RemoveAll([Volume](const FCachedShelterVolumeEntry& Entry)
 	                               { return !Entry.Volume.IsValid() || Entry.Volume.Get() == Volume; });
+	bRoomLampIndexDirty = true;
 	bHasCheckedCameraShelter = false;
 }
 
@@ -1871,9 +2003,17 @@ void UMurimTimeWeatherSubsystem::StepRegisteredBerths(bool bForceAll)
 	}
 	const double PhaseSec = MotionModel.GetSnapshot().PhaseSec;
 	FMurimViewPose View;
-	const bool bUseDistanceLod = ResolveViewPose(View) && !bForceAll;
-	const FVector CamLoc = View.LensCm;
-	const uint32 StepSlice = BerthStepCounter++;
+	const bool bHasView = ResolveViewPose(View);
+	constexpr double TeleportDistSqCm = 2500.0 * 2500.0;
+	const bool bTeleportSnap =
+	    bHasView && (!bHasLastBerthCamLoc || FVector::DistSquared(View.LensCm, LastBerthCamLocCm) > TeleportDistSqCm);
+	if (bHasView)
+	{
+		LastBerthCamLocCm = View.LensCm;
+		bHasLastBerthCamLoc = true;
+	}
+	const FBerthStepQuery Query{View.LensCm, BerthStepCounter++, bHasView, bForceAll,
+	                            bHasView && !bForceAll && !bTeleportSnap};
 
 	bool bHasStale = false;
 	for (int32 Idx = 0; Idx < CachedBerths.Num(); ++Idx)
@@ -1884,11 +2024,11 @@ void UMurimTimeWeatherSubsystem::StepRegisteredBerths(bool bForceAll)
 			bHasStale = true;
 			continue;
 		}
-		if (bUseDistanceLod && !ShouldStepBerthThisFrame(*Berth, CamLoc, static_cast<uint32>(Idx), StepSlice))
+		double DistCm = 0.0;
+		if (ResolveBerthStepDistance(*Berth, static_cast<uint32>(Idx), Query, DistCm))
 		{
-			continue;
+			Berth->ApplyMotionPose(MotionModel, PhaseSec, DistCm);
 		}
-		Berth->ApplyMotionPose(MotionModel, PhaseSec);
 	}
 	if (bHasStale)
 	{
@@ -1913,7 +2053,7 @@ float UMurimTimeWeatherSubsystem::EvaluateCachedShelterSuppression(const FVector
 	bool bHasStale = false;
 	bCameraInsideBuilding = false;
 	RoomLampLuxTarget = FLinearColor::Black;
-	for (const FCachedShelterVolumeEntry& Entry : CachedShelterVolumes)
+	for (FCachedShelterVolumeEntry& Entry : CachedShelterVolumes)
 	{
 		const AMurimInteriorShelterVolume* Volume = Entry.Volume.Get();
 		if (!Volume)
@@ -1934,7 +2074,7 @@ float UMurimTimeWeatherSubsystem::EvaluateCachedShelterSuppression(const FVector
 		bCameraInsideBuilding = true;
 		if (AtmosphereProfile.bActive)
 		{
-			RoomLampLuxTarget = ComputeRoomLampLux(*Volume, WorldPointCm);
+			RoomLampLuxTarget = ComputeRoomLampLux(Entry, WorldPointCm);
 		}
 	}
 	if (bHasStale)
@@ -1949,6 +2089,7 @@ float UMurimTimeWeatherSubsystem::EvaluateCachedShelterSuppression(const FVector
 				CachedShelterVolumeKeys.Add(FObjectKey(Volume));
 			}
 		}
+		bRoomLampIndexDirty = true;
 	}
 	return MaxSuppression;
 }
@@ -1975,9 +2116,8 @@ void UMurimTimeWeatherSubsystem::UpdateCameraShelterAndDistrict()
 	// The city's pockets sit on open water, so a camera under a roof must not thin the far canal.
 	if (!AtmosphereProfile.bActive && !FMath::IsNearlyEqual(PrevShelterAlpha, LastCameraShelterAlpha, 0.05f))
 	{
-		const FTimePhaseWeights W = ComputeTimePhaseWeights(CachedMpcSnapshot.TimeOfDay01);
 		const float ShelterFogScale = FMath::Lerp(1.0f, 0.25f, LastCameraShelterAlpha);
-		DriveLocalFogVolumes(W.Day, W.Dawn, W.Dusk, W.Night, ShelterFogScale);
+		DriveLocalFogVolumes(ShelterFogScale, true);
 	}
 }
 
@@ -2014,4 +2154,3 @@ void UMurimTimeWeatherSubsystem::UpdateFrustumTrackedVfxLocations()
 	TrackSlotIfActive(EVfxSlot::AutumnLeaves, 900.0);
 	TrackSlotIfActive(EVfxSlot::WindGust, 200.0);
 }
-

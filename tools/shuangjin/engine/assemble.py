@@ -60,10 +60,30 @@ MIN_INDIRECT_SIZE = {"Plants": 3.0, "Furniture": 2.0, "Trade": 2.0, "Street": 2.
 GROUNDCOVER_CULL_CAP = (
     ("SM_Grass_Patch", 7500),
     ("SM_Grass_Tall", 5000),
+    ("SM_Grass_Turf", 5000),
+    ("SM_Grass_Mid", 4500),
+    ("SM_Grass_Short", 3500),
     ("SM_Fern", 5000),
     ("SM_Litter", 2500),
     ("SM_Shrub", 16000),
 )
+GROUNDCOVER_FADE_CM = 800
+NO_SHADOW_PLANT_PREFIXES = (
+    "SM_Grass_", "SM_Fern_", "SM_Reed_", "SM_Rush_", "SM_Weed_", "SM_Moss_", "SM_Litter_", "SM_Joint_",
+)
+# Built city houses/streets footprint (cm) + 60 m buffer: distant hillside SM_Forest_* beyond this skip VSM shadows.
+FOREST_SHADOW_BOX_CM = (-17670.0, 20220.0, -24490.0, 21240.0)
+FOREST_SHADOW_PAD_CM = 6000.0
+EFFECT_BOUNDS_PAD_CM = {
+    "Chimney": (500.0, 500.0, 900.0),
+    "Cooking": (250.0, 250.0, 400.0),
+    "Incense": (150.0, 150.0, 250.0),
+    "Dust": (200.0, 200.0, 200.0),
+    "Drip": (200.0, 200.0, 600.0),
+    "Drain": (300.0, 300.0, 400.0),
+    "Splash": (200.0, 200.0, 200.0),
+    "Floaters": (400.0, 400.0, 100.0),
+}
 WINDBLOWN = ("Leaf_", "Grass_", "Reed", "Bark", "Cloth_", "Rope", "Straw")
 PLANT_WINDBLOWN = ("Leaf_", "Grass_", "Reed", "Bark")
 SWAY_PROP_GROUPS = frozenset(("Street", "Works", "Trade"))
@@ -84,7 +104,9 @@ MIN_PLACEMENTS = 50000  # a table set smaller than this is a half-written one
 MAX_EFFECT_SITES = 64  # per GPU batch
 SHADOW_ORDER = ("Beacon", "Threshold", "Room", "Hearth", "Street")
 VOLUMETRIC_LIGHT_KINDS = frozenset(("Threshold", "Street", "Beacon"))
-LIGHT_DRAW_CM = {"Beacon": 60000, "Threshold": 11000, "Street": 11000, "Hearth": 3500, "Room": 4000, "Fill": 3500, "Window": 4000}
+LIGHT_DRAW_CM = {"Beacon": 60000, "Threshold": 11000, "Street": 11000, "Hearth": 3500, "Room": 4000, "Fill": 3500,
+                 "Window": 4000}
+LIGHT_FADE_CM = {"Hearth": 1000.0, "Fill": 1000.0}
 # Meshes without a row value: small wares drop out early, structures never.
 CULL_BY_GROUP = {"Furniture": 4500, "Trade": 7000, "Street": 14000}
 WATER_SETTING = {0: 3, 1: 1, 2: 0}  # berth row: sheltered inlet, harbour, open estuary
@@ -752,9 +774,7 @@ def is_detail_placement(row, info, segment, title_view=None):
     if title_view is None:
         return False
     lo, hi = _world_aabb(row, info)
-    cast_shadow = bool(row.get("shadow", True))
-    if grp == "Vista" and name.startswith("SM_FarTree_") and math.hypot(row["at"][0], row["at"][1]) > 20000:
-        cast_shadow = False
+    cast_shadow = batch_casts_shadow(row)
     if not _in_title_frustum_direct(lo, hi, title_view.cams):
         # Retain off-screen shadow casters without screen-space occlusion testing (their AABB is offscreen by definition).
         return not (cast_shadow and _shadow_in_title_frustum(lo, hi, title_view.cams))
@@ -781,15 +801,40 @@ def transform(row):
                         scale=ue.Vector(*scale))
 
 
+def batch_casts_shadow(row):
+    """True when an instanced placement should cast dynamic shadows (drops groundcover and distant hillside forest)."""
+    if not bool(row.get("shadow", True)):
+        return False
+    grp, name = row["group"], row.get("mesh", "")
+    if grp == "Vista" and name.startswith("SM_FarTree_") and math.hypot(row["at"][0], row["at"][1]) > 20000:
+        return False
+    if grp == "Plants":
+        if name.startswith(NO_SHADOW_PLANT_PREFIXES):
+            return False
+        if name.startswith("SM_Forest_"):
+            x0, x1, y0, y1 = FOREST_SHADOW_BOX_CM
+            dx = max(x0 - row["at"][0], 0.0, row["at"][0] - x1)
+            dy = max(y0 - row["at"][1], 0.0, row["at"][1] - y1)
+            if math.hypot(dx, dy) > FOREST_SHADOW_PAD_CM:
+                return False
+    return True
+
+
 def wind_distance(info, dry=False, group="", name=""):
-    """Trees sway to 65 m, low plants and outdoor hanging cloth to 30 m; rigid structures and props stand still."""
-    if dry or group == "Vista" or name.startswith("SM_Litter_"):
+    """Hero trees sway to 65 m, forest to 45 m, shrubs/hanging cloth to 30 m, grass/low groundcover to 22 m; ivy still."""
+    if dry or group == "Vista" or name.startswith(("SM_Litter_", "SM_Ivy_")):
         return 0
     slots = info["slots"]
     if group == "Plants":
+        if name.startswith("SM_Shrub_"):
+            return 3000
+        if name.startswith("SM_Forest_"):
+            return 4500
+        if name.startswith("SM_Grass_") or set(slots) == {"Grass_Blade"}:
+            return 2200
         if any(s.startswith("Leaf_") or s == "Bark" for s in slots) and info["max"][2] - info["min"][2] > 2.5:
             return 6500
-        return 3000 if any(s.startswith(PLANT_WINDBLOWN) for s in slots) else 0
+        return 2200 if any(s.startswith(PLANT_WINDBLOWN) for s in slots) else 0
     if group in SWAY_PROP_GROUPS and name.startswith(SWAY_PROP_PREFIXES):
         return 3000 if any(s.startswith(WINDBLOWN) for s in slots) else 0
     return 0
@@ -802,6 +847,16 @@ def mesh_cull_cm(row):
         if name.startswith(prefix):
             return cap if cull == 0 or cull > cap else cull
     return cull
+
+
+def start_cull_cm(name, cull):
+    """Smooth 8 m fade-out for capped groundcover; zero lets C++ apply the default 85% fade start."""
+    if cull <= 0:
+        return 0
+    for prefix, _ in GROUNDCOVER_CULL_CAP:
+        if name.startswith(prefix):
+            return max(0, cull - GROUNDCOVER_FADE_CM)
+    return 0
 
 
 def _spawn_packed_batches(batches, stock, per_owner, prefix, folder="City"):
@@ -821,7 +876,8 @@ def _spawn_packed_batches(batches, stock, per_owner, prefix, folder="City"):
                 affect_indirect = group != "Vista" and size > MIN_INDIRECT_SIZE.get(group, 0.7)
                 props(options, collision_profile="BlockAll" if solid else "NoCollision", cast_shadow=shadow,
                       dry=dry, dark_windows=dark, wind_distance_cm=wind_distance(stock[name], dry=dry, group=group, name=name),
-                      cull_distance_cm=cull, affect_indirect=affect_indirect)
+                      cull_distance_cm=cull, start_cull_distance_cm=start_cull_cm(name, cull),
+                      affect_indirect=affect_indirect)
                 custom = []
                 for row, _ in items:
                     rng = random.Random(f"{name}/{row['at']}")
@@ -861,9 +917,7 @@ def meshes(rows, stock, occupied, title_view=None):
         # Only homes and shops carry window paper. A lot nobody sleeps or works in after dark keeps its panes black.
         dark = occupied is not None and row["group"] in ("Houses", "Landmarks") and row.get("owner") not in occupied
         fair = bool(row.get("fair", False))
-        shadow = bool(row.get("shadow", True))
-        if row["group"] == "Vista" and row["mesh"].startswith("SM_FarTree_") and math.hypot(row["at"][0], row["at"][1]) > 20000:
-            shadow = False
+        shadow = batch_casts_shadow(row)
         key = (row["group"], row["mesh"], fair, dark, bool(row.get("dry", False)), shadow, solid, cull, sector)
         if row.get("table") == "rooms_lanterns":
             # Keep the fixtures with their lights so relight can replace both in one pass.
@@ -1033,12 +1087,18 @@ def _spawn_point_light(index, row, fill, casts_shadow):
         props(comp, inner_cone_angle=outer * .25, outer_cone_angle=outer, specular_scale=.12)
     reach = min([float(row["radius"])] + [limit for owner, kind, (e, s), limit in SHORT_LAMPS if (
         row.get("owner"), row["kind"]) == (owner, kind) and math.dist(plan_to_ue(e, s, 0)[:2], row["at"][:2]) < 30])
+    affect_gi = not fill and row["kind"] != "Hearth"
+    affect_refl = not fill and (row["kind"] != "Room" or casts_shadow)
+    volumetric = .25 if (casts_shadow and row["kind"] in VOLUMETRIC_LIGHT_KINDS) else 0.0
     props(comp, intensity_units=ue.LightUnits.LUMENS, use_temperature=True,
           temperature=max(MIN_KELVIN, float(row["kelvin"])),
           attenuation_radius=reach, source_radius=max(12.0, float(row.get("sourceRadius", 12))),
-          max_draw_distance=float(LIGHT_DRAW_CM[row["kind"]]), max_distance_fade_range=1500.0,
-          indirect_lighting_intensity=1.0,
-          volumetric_scattering_intensity=.25 if row["kind"] in VOLUMETRIC_LIGHT_KINDS else 0.0)
+          max_draw_distance=float(LIGHT_DRAW_CM[row["kind"]]),
+          max_distance_fade_range=LIGHT_FADE_CM.get(row["kind"], 1500.0),
+          indirect_lighting_intensity=1.0 if affect_gi else 0.0,
+          volumetric_scattering_intensity=volumetric)
+    comp.set_affect_global_illumination(affect_gi)
+    comp.set_affect_reflection(affect_refl)
     comp.set_light_color(ue.LinearColor(1, 1, 1, 1))
     if "diffuse" in row:
         props(comp, intensity_units=ue.LightUnits.UNITLESS, use_inverse_squared_falloff=False,
@@ -1083,6 +1143,7 @@ def _spawn_effect_batch(kind, cell, start, part, systems):
     arrays.set_niagara_array_vector(comp, "User.SourceExtents", [ue.Vector(*h) for h in half])
     comp.set_variable_float("User.SimulationSpeed", 1.0)
     comp.set_variable_float("User.SpawnRateScale", 1.0)
+    # Persistent bounds live on the NS_City* system (MurimVfxBuilderLibrary); runtime BindWorldActor tightens per actor.
     comp.set_cull_distance((14000 if kind == "Chimney" else 4500) + math.dist(centre, hi))
     comp.modify()
 

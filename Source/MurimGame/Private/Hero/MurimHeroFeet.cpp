@@ -36,7 +36,7 @@ constexpr double GDeepestRestCm = 20.0; // Lower than this and she stays on the 
 constexpr double GOwnLevelCm = 12.0;
 constexpr double GLedgeStepCm = 4.0;
 constexpr double GLedgeSearchCm = 52.0;
-constexpr int32 GLedgeLooks = 90; // In one frame. A place that will not do costs one trace, seldom two
+constexpr int32 GLedgeLooks = 78; // In one frame. With TestedBits (<= 156 unique spots) a search ends within 2 frames
 constexpr int32 GLedgeWays = 12;
 constexpr double GShortenCm = 160.0; // More than the longest stride reaches past her, and a rim may lie at a slant
 constexpr double GHeelRestCm = 9.0;
@@ -625,19 +625,41 @@ bool FMurimHeroFeet::TakeLedge(FHold& Hold, const FVector& SpotCm, const FVector
 	return true;
 }
 
+namespace
+{
+bool WasLedgeSpotTested(const uint64 (&TestedBits)[3], int32 SpotIdx)
+{
+	return SpotIdx >= 0 && SpotIdx < 192 && (TestedBits[SpotIdx >> 6] & (1ull << (SpotIdx & 63))) != 0ull;
+}
+
+void MarkLedgeSpotTested(uint64 (&TestedBits)[3], int32 SpotIdx)
+{
+	if (SpotIdx >= 0 && SpotIdx < 192)
+	{
+		TestedBits[SpotIdx >> 6] |= (1ull << (SpotIdx & 63));
+	}
+}
+} // namespace
+
 FMurimHeroFeet::ELedge FMurimHeroFeet::KeepOnLedge(FHold& Hold, FLedgeSearch& Search,
                                                    const IMurimHeroFloor& Floor) const
 {
 	const FVector Along = MurimHeroMath::YawQuat(Search.YawDeg).GetForwardVector();
 	const FVector Level(Search.AimCm.X, Search.AimCm.Y, HeroCm.Z);
 	const int32 Rings = FMath::FloorToInt32(GLedgeSearchCm / GLedgeStepCm);
-	const int32 All = 2 * Rings * GLedgeWays;
+	const int32 Half = Rings * GLedgeWays;
+	const int32 All = 2 * Half;
 	int32 Looks = 0;
 	for (; Search.Next < All && Looks < GLedgeLooks; ++Search.Next)
 	{
-		const bool bCrowds = Search.Next >= Rings * GLedgeWays; // No room beside the other foot. That one can move over
-		const int32 Turn = Search.Next % GLedgeWays;
-		const double Far = GLedgeStepCm * (Search.Next / GLedgeWays % Rings + 1);
+		const bool bCrowds = Search.Next >= Half; // No room beside the other foot. That one can move over
+		const int32 SpotIdx = bCrowds ? Search.Next - Half : Search.Next;
+		if (bCrowds && WasLedgeSpotTested(Search.TestedBits, SpotIdx))
+		{
+			continue; // Already traced and rejected on the first pass for this search
+		}
+		const int32 Turn = SpotIdx % GLedgeWays;
+		const double Far = GLedgeStepCm * (SpotIdx / GLedgeWays + 1);
 		// Back first, then to the sides, and forward last.
 		const double Way = 180.0 + (Turn % 2 == 0 ? -360.0 : 360.0) / GLedgeWays * ((Turn + 1) / 2);
 		const FVector Spot = Level + Along.RotateAngleAxis(Way, FVector::UpVector) * Far;
@@ -650,6 +672,10 @@ FMurimHeroFeet::ELedge FMurimHeroFeet::KeepOnLedge(FHold& Hold, FLedgeSearch& Se
 		if (TakeLedge(Hold, Spot, Along, Floor))
 		{
 			return bCrowds ? ELedge::Crowds : ELedge::Found;
+		}
+		if (!bCrowds)
+		{
+			MarkLedgeSpotTested(Search.TestedBits, SpotIdx);
 		}
 	}
 	return Search.Next < All ? ELedge::Looking : ELedge::None;
