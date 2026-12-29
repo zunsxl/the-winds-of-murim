@@ -320,12 +320,19 @@ def leave(off: float, lead: float, peak: float) -> tuple:
     return ((0., 0.), ((off - lead + 9.) / (off + 9.), 0.), (1., peak))
 
 
+def under_hip(m: Maker, side: str, stop: float):
+    """A running stop closes on a narrower line than the relaxed stance.
+    Keep each contact close enough to Idle for the standing solver to leave it planted."""
+    (x, y, _), yaw = m.stand(side, (stop, 0.))
+    return (x, y - np.sign(y) * 5.5, 0.), yaw
+
+
 def beside(m: Maker, side: str, stop: float, near: float = .6):
     """Where the last foot of a stop closes: drawn in from its stand in Idle towards the line of the other foot. The game leaves a
     foot at rest that is less than 13 cm out of place, so she ends with her feet side by side."""
-    (x, y, _), yaw = m.stand(side)
-    (ahead, _, _), _ = m.stand("r" if side == "l" else "l")
-    return (stop + x + near * (ahead - x), y - np.sign(y) * 2.5, 0.), yaw
+    (x, y, _), yaw = under_hip(m, side, stop)
+    (ahead, _, _), _ = under_hip(m, "r" if side == "l" else "l", stop)
+    return (x + near * (ahead - x), y, 0.), yaw
 
 
 STILL = lambda x: 0. * np.asarray(x, float)
@@ -438,12 +445,12 @@ def jog_stops(m: Maker) -> None:
         brake = max((c for c in before if c.side == a), key=lambda c: c.on)
         before.remove(brake)
         home, turned = beside(m, a, stop)
-        other, other_yaw = m.stand(b, (stop, 0.))
+        other, other_yaw = under_hip(m, b, stop)
         move = [Contact(a, 0., .42, brake.at, brake.yaw, ((0., -4.), (.12, 0.), (.4, 0.), (.75, 9.), (1., 28.))),
                 Contact(a, .58, 99., home, turned, ((0., -4.), (.001, 0.), (1., 0.))),
                 Contact(b, .235, 99., other, other_yaw, ((0., -5.), (.0007, 0.), (1., 0.)))]
-        dying = settle_arms(m, "Jog", phase, ((0., 0.), (.06, .09), (.235, .42), (.5, .68), (1.1, .93)), .12, .80, 1.1, (.22, .38, .58, .88))
-        braces = keys((0., 0.), (.24, .6), (.42, .55), (.95, 0.))
+        dying = settle_arms(m, "Jog", phase, ((0., 0.), (.06, .10), (.235, .42), (.5, .68), (1.1, .93)), .12, .70, 1.1, (.22, .38, .53, .70))
+        braces = keys((0., 0.), (.24, .6), (.39, .52), (.74, 0.))
         m.add(m.build(f"JogStop{side}", 66, path,
                     [(m.loop("Jog", 0., phase), None),
                      (m.capture("Male2_C2_RunToStand", ((0., 31.), (.2, 36.5), (.55, 46.), (1.1, 62.)), flip), lambda t: ease(t, .02, .26)),
@@ -465,19 +472,19 @@ def jog_air_stops(m: Maker) -> None:
     can come in at the pose she is in."""
     end = AIR_STOP / FPS
     at = lambda s: BRAKES + s
-    for side, phase in (("L", .675), ("R", .175)):
+    for side, phase in (("L", 2 / 3), ("R", 1 / 6)):
         a, b = ("l", "r") if side == "L" else ("r", "l")
         flip, s = side == "L", 1. if side == "L" else -1.      # the capture brakes on the right foot
         path = ramp([(0., 380.), (BRAKES, 380.), (at(.20), 0.), (3., 0.)])
         stop = float(path(np.array([1.]))[0])
         before = [c for c in m.footfalls("Jog", path, 0., phase) if c.on < 1e-4]
-        home, turned = m.stand(a, (stop, 0.))
+        home, turned = under_hip(m, a, stop)
         other, other_yaw = beside(m, b, stop)
         plan = before + [Contact(a, LANDS, 99., home, turned, ((0., -3.), (.0005, 0.), (1., 0.))),
                          Contact(b, CLOSES, 99., other, other_yaw, ((0., 9.), (.0009, 0.), (1., 0.)))]
-        dying = settle_arms(m, "Jog", phase, ((0., 0.), (BRAKES, .15), (LANDS, .3), (CLOSES, .65), (end, .95)), at(.10), at(.74), end,
-                            (at(.12), at(.24), at(.40), at(.62)))
-        braces = keys((BRAKES, 0.), (at(.22), .6), (at(.38), .5), (end, 0.))
+        dying = settle_arms(m, "Jog", phase, ((0., 0.), (BRAKES, 1 / 6), (LANDS, .3), (CLOSES, .65), (end, .95)), at(.10), at(.60), end,
+                            (at(.12), at(.24), at(.38), at(.54)))
+        braces = keys((BRAKES, 0.), (at(.22), .6), (at(.34), .45), (at(.62), 0.))
         taken = ((BRAKES, 28.5), (LANDS, 31.), (at(.3), 37.), (at(.55), 46.), (end, 57.))
         m.add(m.build(f"JogStopAir{side}", AIR_STOP, path,
                     [(m.loop("Jog", 0., phase), None),
@@ -506,13 +513,13 @@ def sprint_stops(m: Maker) -> None:
         before = [c for c in m.footfalls("Sprint", path, 0., phase) if c.on < 1e-4]
         brake = max((c for c in before if c.side == a), key=lambda c: c.on)
         before.remove(brake)
-        home, turned = m.stand(a, (stop, 0.))
-        other, other_yaw = m.stand(b, (stop, 0.))
-        dying = settle_arms(m, "Sprint", phase, ((0., 0.), (.05, .09), (.19, .37), (.42, .80), (.79, 1.1), (1.25, 1.15)), .06, .88, 1.25, (.18, .40, .84, 1.15))
-        braces = keys((0., 0.), (.24, 1.), (.42, .95), (1.05, 0.))
+        home, turned = under_hip(m, a, stop)
+        other, other_yaw = under_hip(m, b, stop)
+        dying = settle_arms(m, "Sprint", phase, ((0., 0.), (.05, .09), (.19, .37), (.42, .80), (.79, 1.1), (1.25, 1.15)), .06, .63, 1.25, (.18, .32, .41, .65))
+        braces = keys((0., 0.), (.23, 1.), (.36, .75), (.65, 0.))
         move = [Contact(a, 0., .185, brake.at, brake.yaw, ((0., -1.), (.15, 0.), (.45, 4.), (1., 48.))),
-                Contact(b, .16, 99., (other[0] + (3.5 if b == "l" else 6.5), other[1], 0.), other_yaw, ((0., -14.), (.0007, 0.), (1., 0.))),
-                Contact(a, .40, 99., (other[0] + (.5 if b == "l" else 5.), home[1] - np.sign(home[1]) * 2., 0.), turned, ((0., 8.), (.0009, 0.), (1., 0.)))]
+                Contact(b, .16, 99., (other[0] + (1.5 if b == "l" else 6.5), other[1], 0.), other_yaw, ((0., -14.), (.0007, 0.), (1., 0.))),
+                Contact(a, .40, 99., (other[0] + (-1.5 if b == "l" else 5.), home[1], 0.), turned, ((0., 8.), (.0009, 0.), (1., 0.)))]
         m.add(m.build(f"SprintStop{side}", 75, path,
                     [(m.loop("Sprint", 0., phase), None),
                      (m.capture("Male2_C2_RunToStand", ((0., 24.), (.15, 31.), (.3, 37.), (.65, 48.), (1.25, 63.)), not flip), lambda t: ease(t, .02, .24)),
@@ -527,37 +534,57 @@ def sprint_stops(m: Maker) -> None:
 
 def first_push(out: np.ndarray, t: np.ndarray, back: float) -> np.ndarray:
     """The rear elbow drives back and the left hand swings forward with the very first push, before the running swing takes over."""
-    drive = keys((0., 0.), (.09, 1.), (.15, .95), (.30, 0.))(t)
+    drive = keys((0., 0.), (.09, 1.), (.13, .95), (.27, 0.))(t)
     past = keys((0., 0.), (.04, 1.), (.09, .8), (.20, 0.))(t)      # the hand goes round her hip
     out[:, 1, arms.OUT] += 6. * past
     out[:, 1, arms.INWARD] -= 9. * past
     out[:, 1, arms.FORE] -= back * drive
-    out[:, 1, arms.ELBOW] += 12. * drive
     out[:, 0, arms.FORE] += 15. * drive
-    out[:, 0, arms.ELBOW] += 12. * drive
+    # She sets off from the shoulders. Keep the elbows loose through the first landing, then let them fold.
+    loose = keys((0., 0.), (.07, 1.), (.18, 1.), (.28, 0.))(t)
+    out[..., arms.ELBOW] += loose[:, None] * (np.array([24., 26.]) - out[..., arms.ELBOW])
     return out
+
+
+def jog_start(m: Maker) -> Finished:
+    """The right foot takes a short step under her. The next left strike is the first key of Jog."""
+    frames = 22
+    first, end = 10 / FPS, frames / FPS
+    stride = (len(m.done["Jog"].turn) - 1) / FPS
+    path = ramp([(0., 0.), (.25, 380.), (3., 380.)])
+    front, fyaw = m.stand("l")
+    back, byaw = m.stand("r")
+    step = (float(path(first)) + 12., -4., 0.)
+    after = m.footfalls("Jog", path, end, cycles=(0, 1))
+
+    # Keep the swing opposite each landing, slowing to the loop's rhythm as the steps lengthen.
+    clock = CubicHermiteSpline([0., first, end], [0., .5, 1.], [.5 / first, .5 / first, 1. / stride])
+    phase = lambda t: np.where(t < end, clock(np.maximum(t, 0.)), 1. + (t - end) / stride)
+    away = keys((0., 0.), (.07, 1.), (.22, 1.), (end, 0.))
+    def drive(t):
+        out = arms.mix(m.held("Idle", lambda x: x / 8.)(t), (m.held("Jog", phase)(t), ease(t, .025, .25)))
+        return first_push(arms.make_room(out, away(t)), t, 17.)
+
+    return m.build("JogStart", frames, path,
+                   [(m.at_idle(0.), None),
+                    (m.capture("Male2_C1_StandToRun", ((0., 64.), (first, 71.), (end, 83.)), height=.15,
+                               out={"l": 13., "r": 17.}, bend={"l": 14., "r": 14.}), lambda t: .35 * ease(t, 0., .14)),
+                    (m.loop("Jog", end), lambda t: ease(t, .045, .275))],
+                   [Contact("l", -9., .135, front, fyaw, leave(.135, .11, 26.)),
+                    Contact("r", -9., .03, back, byaw, leave(.03, .028, 6.)),
+                    Contact("r", first, .28, step, 0., ((0., 0.), (.1, 0.), (.25, 6.), (1., 58.)))] + after,
+                   shift=keys((0., (0., 0., 0.)), (.09, (2., 1., -.75)), (.24, (1.6, -.6, -.525)), (end, (0., 0., 0.))),
+                   tilt=keys((0., (0., 0., 0.)), (.1, (1., 6., 5.)), (.23, (1., 4.8, 4.)), (end, (0., 0., 0.))),
+                   carry=Soothed(drive, end), knock=4., tidy=1., tipping=.45, lift=1.5,
+                   note="Male2_C1_StandToRun, right step at frame 10, Jog phase 0 at frame 22")
 
 
 def starts(m: Maker) -> None:
     """Jog and sprint starts from Idle."""
-    # Starts. The rear foot steps first while the front foot drives.
-    path = ramp([(0., 0.), (.25, 380.), (3., 380.)])
+    m.add(jog_start(m))
     away = keys((0., 0.), (.07, 1.), (.22, 1.), (.36, 0.))
-    seconds = 40 / FPS
     fronts, fyaw = m.stand("l")
     back, byaw = m.stand("r")
-    after = [c for c in m.footfalls("Jog", path, 20 / FPS, .5) if c.on > .3]
-    m.add(m.build("JogStart", 40, path,
-                [(m.at_idle(0.), None),
-                 (m.capture("Male2_C1_StandToRun", ((0., 62.), (.1, 66.), (20 / FPS, 71.5), (40 / FPS, 83.)), out={"l": 13., "r": 17.}, bend={"l": 14., "r": 14.}), lambda t: ease(t, 0., .13)),
-                 (m.loop("Jog", 20 / FPS, .5), lambda t: ease(t, .2, .42))],
-                [Contact("l", -9., .27, fronts, fyaw, ((0., 0.), (.982, 0.), (.991, 14.), (1., 58.))),
-                 Contact("r", -9., .06, back, byaw, leave(.06, .055, 26.))] + after,
-                shift=keys((-.2, (0., 0., 0.)), (0., (0., 0., 0.)), (.09, (5., 0., -1.5)), (.24, (4., 0., -1.)), (.42, (0., 0., 0.))),
-                tilt=keys((0., (0., 0., 0.)), (.1, (1., 8., 5.)), (.25, (1., 7., 5.)), (.45, (0., 0., 0.))),
-                carry=Soothed(lambda t: first_push(arms.make_room(arms.mix(m.held("Idle", lambda x: x / 8.)(t), (m.held("Jog", lambda x: x * FPS / 40.)(t), ease(t, .02, .24))), away(t)), t, 24.), .5),
-                knock=4., tidy=1., tipping=.45,
-                lift=3., note="Male2_C1_StandToRun, loop phase 0.5 at 0.333 s, phase 0 at the end"))
     path = ramp([(0., 0.), (.38, 590.), (3., 590.)])
     after = [c for c in m.footfalls("Sprint", path, 25 / FPS, 0., (0, 1, 2)) if c.on > .3]
     x = lambda at: float(path(np.array([at]))[0])
@@ -647,6 +674,7 @@ def jog_pivots(m: Maker) -> None:
     """Jog reversals. The named foot comes down ahead, turns on its ball under her while the shoulders lead the way round, and
     drives her back. The other foot takes the first step."""
     end = JOG_PIVOT / FPS
+    stride = (len(m.done["Jog"].turn) - 1) / FPS
     turn_at = JOG_STOPS + JOG_HOLDS
     path = ramp([(0., 380.), (JOG_STOPS, 0.), (turn_at, 0.), (turn_at + JOG_DRIVES, -380.), (3., -380.)])
     stop = float(path(np.array([turn_at]))[0])
@@ -673,8 +701,8 @@ def jog_pivots(m: Maker) -> None:
                     lead=keys((-1., 0.), (.03, 0.), (.13, -s * 30.), (.20, -s * 27.), (.30, -s * 16.), (.44, 0.), (2., 0.)),
                     shift=keys((0., (0., 0., 0.)), (.15, (-3., 0., .5)), (.24, (-2.5, 0., 1.)), (.36, (-4.5, 0., 1.6)), (.46, (-3., 0., 1.6)), (.60, (0., 0., 0.))),
                     tilt=keys((0., (0., 0., 0.)), (.13, (-3., -9., -7.)), (.25, (1., 1., 0.)), (.35, (4., 8., 5.)), (.45, (4., 11., 8.)), (.62, (0., 0., 0.))),
-                    carry=lambda t: arms.mix(m.held("Jog", lambda x: first + slowing(x) * FPS / 40.)(t), (balanced(s, t), .8 * ease(t, .0, .24)),
-                                             (m.held("Jog", lambda x: last + (x - end) * FPS / 40.)(t), ease(t, .32, .58))),
+                    carry=lambda t: arms.mix(m.held("Jog", lambda x: first + slowing(x) / stride)(t), (balanced(s, t), .8 * ease(t, .0, .24)),
+                                             (m.held("Jog", lambda x: last + (x - end) / stride)(t), ease(t, .32, .58))),
                     lift=2.5, straight=.98, swing=(.87, .975), aim=knees, runs=(-s, (.20, .45, 187., .64), (.15, .36, 181., .57)),
                     note="Male2_C16_RunTurnAround" + (" mirrored" if side == "R" else "") + f", Jog phase {first} at the start and {last} at the end"))
 
@@ -829,21 +857,24 @@ def leaping(m: Maker, t: np.ndarray, near: str):
     far, late = ("r", 0.) if near == "l" else ("l", .5)
     # Trunk, hips and arms run on slowly through the part of the loop that is off the ground.
     phase = keys((-.4, .10), (0., .27), (.14, .37), (.30, .42), (.48, .455), (LEAP / FPS, .5), (1.07, .62))(t)
-    turn, _ = m.loop("Jog", 0., 0.)(((phase + late) % 1.) * (len(m.done["Jog"].turn) - 1) / FPS)
-    turn = turn.copy()
+    running, hips = m.loop("Jog", 0., 0.)(((phase + late) % 1.) * (len(m.done["Jog"].turn) - 1) / FPS)
+    turn = running.copy()
     lift = keys((0., 0.), (.14, .7), (.26, .3), (.46, 1.), (LEAP / FPS, 0.))(t)     # her chest opens at the top
     body.tilt(m.rig, turn, 2. * lift, 5. * lift, 4. * lift)
     carry = m.held("Jog", lambda x: (phase + late) % 1.)(t)
     front, back = (0, 1) if near == "l" else (1, 0)     # the hand on the near side is ahead with the far knee
-    # Both open sideways for balance, the hand ahead first and further, and come down with her weight.
-    # The first one floats up until the top and settles from there. The other is later, lower and slower to come down.
-    for i, wide, rises in ((front, 78., ((0., 0.), (.15, .93), (.28, 1.), (.43, .92), (.55, .48), (LEAP / FPS, 0.))),
-                           (back, 50., ((.01, 0.), (.17, .82), (.34, 1.), (.49, .88), (.59, .36), (LEAP / FPS, 0.)))):
+    # Both open sideways for balance and come down with her weight.
+    # The front arm leads, the back arm opens farther as the ribs turn and comes down last.
+    for i, wide, rises in ((front, 80., ((0., 0.), (.15, .93), (.28, 1.), (.43, .92), (.55, .48), (LEAP / FPS, 0.))),
+                           (back, 85., ((.01, 0.), (.17, .61), (.34, 1.), (.49, .88), (.59, .36), (LEAP / FPS, 0.)))):
         spread_ = keys(*rises)(t)
         carry[:, i, arms.OUT] += (wide - carry[:, i, arms.OUT]) * spread_
         carry[:, i, arms.SHOULDER] += 6. * spread_          # the shoulder goes up with an arm that is raised this far
-        carry[:, i, arms.ELBOW] += (34. - carry[:, i, arms.ELBOW]) * .7 * spread_
-        carry[:, i, arms.FORE] *= 1. - .35 * spread_
+        # Open the elbow as the arm rises. Leave the forearm a little below
+        # horizontal so the fingers clear a wall and the wrist never flips over.
+        carry[:, i, arms.ELBOW] += (12. - carry[:, i, arms.ELBOW]) * .7 * spread_
+        carry[:, i, arms.FORE] *= 1. - .55 * spread_
+        carry[:, i, arms.INWARD] += 6. * spread_
     arms.pose(m.rig, turn, carry)
     up = 4. * JUMP_CM / AIR_SEC
     origin = np.where(t > 0., up * t - up / AIR_SEC * t * t, 0.)
@@ -869,6 +900,13 @@ def leaping(m: Maker, t: np.ndarray, near: str):
         ankle, foot, toes, rolled = engine.foot_pose(sole, Contact(side, 0., 1., (0., 0., 0.), yaw), pitch)
         ankle -= (1. - press)[:, None] * (rolled - [0., 0., sole.ball[2] - sole.lift])  # off the ground it turns about the toe joint
         engine.solve_leg(m.rig, side, turn, at, ankle + ball, foot, blend(foot, toes, press), 1. + 0. * t, swing=limits, knock=4.)
+    # Over the last ten frames let both legs follow the same stride as the trunk. The trailing
+    # sandal is still swinging at touchdown and must meet the loop as closely as the landing heel.
+    share = ease(t, .50, LEAP / FPS)
+    for side in "lr":
+        leg = body.tree(m.rig, f"thigh_{side}")
+        turn[:, leg] = blend(turn[:, leg], running[:, leg], share[:, None])
+    pelvis += (hips - pelvis) * share[:, None]
     return turn, pelvis
 
 

@@ -171,7 +171,7 @@ struct FCodeLoop
 
 const FCodeLoop GLoops[] = {
     {EMurimHeroClip::Walk, 140.0, 1.9, 0.60, 8.0, 2.0},
-    {EMurimHeroClip::Jog, 380.0, 3.0, 0.32, 18.0, 9.0},
+    {EMurimHeroClip::Jog, 380.0, 3.3, 0.35, 18.0, 9.0},
     {EMurimHeroClip::Sprint, 590.0, 3.75, 0.24, 30.0, 20.0},
     // Speeds and contacts on a flight as in HeroAnimation.json. A walk stretched over three treads is nobody's step.
     {EMurimHeroClip::StairUpWalk, 59.0, 2.0, 0.60, 8.0, 4.0},
@@ -1181,7 +1181,7 @@ struct FGaitRow
 };
 
 const FGaitRow GGaits[] = {{TEXT("Walk"), false, true, 1.9, 0.45},
-                           {TEXT("Jog"), false, false, 3.0, 0.20},
+                           {TEXT("Jog"), false, false, 3.3, 0.20},
                            {TEXT("Sprint"), true, false, 3.75, 0.12}};
 } // namespace
 
@@ -3642,12 +3642,13 @@ bool FMurimHeroAnimJumpTest::RunTest(const FString&)
 			{
 				JumpAfter(1.05);
 			}
-			constexpr int32 Runs = 8;
+			// Sample throughout the shorter jog stance, including both toe-offs.
+			constexpr int32 Runs = 24;
 			for (int32 Run = 0; Run < Runs; ++Run)
 			{
 				JumpAfter(1.5 + Run * 2.0 / Gait.StepsPerSec / Runs);
 			}
-			// Late push-offs between the eighths of a stride exposed a slide on each side.
+			// Keep the exact late push-offs that exposed a slide on each side.
 			for (const int32 Tick : {4, 37, 41, 42, 44, 46})
 			{
 				JumpAfter(1.5 + Tick / 120.0);
@@ -5351,7 +5352,7 @@ void CheckLeanWithPace(FAutomationTestBase& Test)
 			                             *What, Peak, PeakSec, Least, Back, GoneSec, Lean.MostHeadCm, Lean.MostHipsCm));
 			Test.TestTrue(What + TEXT(": a few degrees"), Peak > (bFaster ? 2.5 : 1.2) && Peak < 6.0);
 			Test.TestTrue(What + TEXT(": there is no wind-up"), Least > -0.05);
-			Test.TestTrue(What + TEXT(": over within two strides"), GoneSec < 4.0 / 3.0);
+			Test.TestTrue(What + TEXT(": over within two strides"), GoneSec < 4.0 / GGaits[1].StepsPerSec);
 			Test.TestTrue(What + TEXT(": the elbow drives back only as she pushes off"),
 			              bFaster ? Back > 1.0 : Back < 0.5);
 			Test.TestTrue(What + TEXT(": no pop"), Lean.WorstJumpDeg < GMostLeanJumpDeg);
@@ -5446,7 +5447,7 @@ void CheckLeanInterrupted(FAutomationTestBase& Test)
 			}
 			Test.AddInfo(FString::Printf(TEXT("%s: the lean moves %.2f degrees in a frame, arms %.2f in"), *What,
 			                             Lean.WorstJumpDeg, -Lean.LeastOpenDeg));
-			Lean.Run(4.0 / 3.0, Dt);
+			Lean.Run(4.0 / GGaits[1].StepsPerSec, Dt);
 			Test.TestTrue(What + TEXT(": nothing is left of it"), Lean.HasNone());
 			Test.TestTrue(What + TEXT(": the lean has no pop"), Lean.WorstJumpDeg < GMostLeanJumpDeg);
 			Test.TestTrue(What + TEXT(": no arm goes in toward the ribs"), Lean.LeastOpenDeg > -GMostTuckedDeg);

@@ -15,7 +15,7 @@ It had its own two rounds. The second rejected how she met walls. That has been 
 has seen the repair and the owner has not judged it yet.
 The [reference match](reference-match.md) of the same evening is the first pass that watched and measured the lead reference. It gives
 her long, low arms, streaming hair, quicker corners and open arms in a jump, and repairs the open code findings.
-The [hand-off](handoff.md) says what is left and how to continue.
+The [hand-off](handoff.md) lists what was left after that pass. The [stride and turn follow-up](stride-and-cuts.md) covers the faster jog, the hip repair and changes to repeated cuts.
 
 ## What became of the notes
 

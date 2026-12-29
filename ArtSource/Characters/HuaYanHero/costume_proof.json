@@ -10,15 +10,15 @@
   "sha256": {
     "SK_HuaYan_Shuangjin.blend": "8503c155ba026d77a70f47e8c1801514a8eaa9da6115d2ef9f6a120df49cf070",
     "SK_HuaYan_Shuangjin.fbx": "aa5a2cedfc19babdd574f57e512684b8325a87140c09c1484c06f928777cdad8",
-    "SK_HuaYan.blend": "7404d1c2389e1132322db39ce39ead7cf4d76a2c9c246287bca8ae1c3ff33cd0",
-    "SK_HuaYan.fbx": "2310797758763db51b5ebff5d00cb00a4ce6788d7cdac5632635d2ce01361783",
-    "loose_hair.json": "66a27eb2e0bdcb0583c88f1b93f41c638d8730c042d6af15b37a908a717f8e4e"
+    "SK_HuaYan.blend": "6de08af98b8a1ebd50a797b246d9cc6690af8af1b68b29ba91503f93bb0cd4ae",
+    "SK_HuaYan.fbx": "2c5c318846d3a783840d0ac3b57132a32d0a3438ae850ebfcefdfc1735b5f7a4",
+    "loose_hair.json": "e06c9d1c09ef247e3872a136f8c48f8822236559dc538c0c5784d942f4ff281d"
   },
   "gameAsset": {
     "readWith": "Unreal 5.8.4-58902052+++UE5+Release-5.8",
     "mesh": {
       "asset": "Content/Characters/HuaYan/SK_HuaYan.uasset",
-      "sha256": "392adb178943f3c91c88a2ea7e7a9e4d5d73d9b3f5ad1019d15100af908552dc"
+      "sha256": "b1fc59a9746bdd9107b24ebef07aef58f356067c0a45e8074c7279a836374f9c"
     },
     "skeleton": {
       "asset": "Content/Characters/HuaYan/SKEL_HuaYan.uasset",
@@ -27,7 +27,7 @@
     "importedFrom": [
       {
         "file": "SK_HuaYan.fbx",
-        "md5": "7e3d521444cc5bb1455e28c6b2154fac"
+        "md5": "a7eb6f09de83bfab8e98afb4f8128999"
       }
     ],
     "stored": {
@@ -65,9 +65,10 @@
         "maxColourDelta": 0.003922
       },
       "changedWeights": {
-        "total": 12414,
+        "total": 18819,
         "looseHair": 7601,
         "sandalsAndAnkles": 4813,
+        "hipsAndThighs": 6405,
         "anywhereElse": 0,
         "mayChange": 9037,
         "largestDifferenceElsewhere": 2.1672574803233147e-05
@@ -243,9 +244,10 @@
       "changedSlots": 0,
       "maxNormalDelta": 0.0,
       "changedWeights": {
-        "total": 11343,
+        "total": 17749,
         "looseHair": 6530,
         "sandalsAndAnkles": 4813,
+        "hipsAndThighs": 6406,
         "anywhereElse": 0,
         "mayChange": 7903,
         "largestDifferenceElsewhere": 0.0
@@ -266,6 +268,7 @@
         "total": 1071,
         "looseHair": 1071,
         "sandalsAndAnkles": 0,
+        "hipsAndThighs": 0,
         "anywhereElse": 0,
         "mayChange": 1134,
         "largestDifferenceElsewhere": 0.0
@@ -323,6 +326,11 @@
       "hair_sider_05"
     ]
   },
+  "skin": {
+    "previousSkinSha256": "c178212e262013f9e2db5a1cdfe97f966beed9931284fb34a1b90229002fd306",
+    "hipEditSha256": "e42476a0e78dbb42ee4f4d2eef6a06077bf12c7ffb53f4d79e36fc6cbf50e1b7",
+    "vertices": 6406
+  },
   "textures": {
     "packedCompared": 13,
     "staged": {
@@ -354,11 +362,12 @@
       "colourFaces": 60780,
       "maxColourDelta": 0.0
     },
-    "md5": "76fd1e807702b4794845476d0c583fd5",
+    "md5": "a7eb6f09de83bfab8e98afb4f8128999",
     "changedWeights": {
-      "total": 12414,
+      "total": 18820,
       "looseHair": 7601,
       "sandalsAndAnkles": 4813,
+      "hipsAndThighs": 6406,
       "anywhereElse": 0,
       "mayChange": 9037,
       "largestDifferenceElsewhere": 0.0
@@ -378,6 +387,7 @@
     "one face changes material": true,
     "one face is doubled and one lost": true,
     "one strand fades by 5%": true,
+    "a repaired vertex gives the pelvis another 1%": true,
     "a material number changes": true,
     "a material colour changes": true,
     "the fleck repair is on": true,

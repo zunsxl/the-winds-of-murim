@@ -49,11 +49,12 @@ class Swing:
     lag: float = .05            # the forearm crosses this share of a stride after the upper arm
     bend: float = .05           # the same for the elbow. Below zero it opens on the way back and folds on the way forward
     twice: float = 0.           # the elbow is longest at both passes of the hip and folds by this much at either end, over the plain swing
-    waist: float = 0.           # degrees the upper arm comes in while the hand passes the hip. Both hands pass at the same moment
+    waist: float = 0.           # degrees the upper arm comes in while the hand passes the hip
     early: float = 0.           # share of a stride by which the fold behind her comes sooner, so the hand turns round on a bent elbow
     drive: float = 0.           # 0 swings evenly. More drives the elbow back sooner and lets it return more slowly
+    recover: float = 0.         # degrees the upper arm comes forward to carry the wrist through the second fold
     wrist: tuple = (4., 0.)     # middle, and how far the hand trails the forearm
-    drawn: float = 0.           # share of the upper arm's swing that the shoulder follows
+    drawn: float = 0.           # share of the upper arm's swing that comes from the shoulder
     shoulder: float = -2.5
     uneven: tuple = (0., 0., 0., 0., 0., 0.)  # added to the right side: fore, reach, elbow, out, inward and its swing
 
@@ -75,9 +76,21 @@ def swing(s: Swing, phase: np.ndarray) -> np.ndarray:
             return np.cos(at + s.drive * (1. - np.cos(at)))
         upper, after = ahead(), ahead(s.lag)
         fold = ahead(s.bend - s.early * (.5 - .5 * upper))
-        out.append(row(s.fore[0] + fore + (s.fore[1] + reach) * upper, s.out[0] + wide - s.out[1] * upper - s.waist * (1. - upper * upper),
-                       s.elbow[0] + elbow + s.elbow[1] * fold + s.twice * (2. * fold * fold - 1.), s.inward[0] + turned + (s.inward[1] + turning) * after,
-                       s.palm, s.wrist[0] + s.wrist[1] * ahead(.25), s.shoulder, s.curl[side], s.drawn * (s.fore[1] + reach) * upper))
+        # As the elbow opens behind her it cancels much of the arm's return. Let the upper arm come through
+        # sooner there, tapering to zero at both extremes so the hand keeps moving without a longer reach.
+        through = 1. - upper * upper
+        sweep = s.fore[1] + reach
+        forward = sweep * upper + s.recover * through * (1. - .6 * upper)
+        # The clavicle starts the swing. The palm rolls after the forearm and the fingers loosen on the way back.
+        shoulder = s.drawn * sweep
+        hand = s.wrist[1] * ahead(.10)
+        carry = row(s.fore[0] + fore + forward, s.out[0] + wide - s.out[1] * upper - s.waist * through,
+                    s.elbow[0] + elbow + s.elbow[1] * fold + s.twice * (2. * fold * fold - 1.),
+                    s.inward[0] + turned + (s.inward[1] + turning) * after,
+                    s.palm - .6 * hand, s.wrist[0] + s.wrist[1] * ahead(.25),
+                    s.shoulder + .4 * shoulder * ahead(-.08), s.curl[side], shoulder * ahead(-s.lag))
+        carry[:, CURL:] *= 1. + .01 * np.atleast_1d(hand)[:, None]
+        out.append(carry)
     return np.stack(out, 1)
 
 

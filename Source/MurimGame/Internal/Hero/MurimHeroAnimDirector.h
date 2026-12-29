@@ -66,6 +66,7 @@ struct MURIMGAME_API FMurimHeroScore
 	bool bStanding = false;
 	bool bOnTreads = false; // The clips climb or go down
 	bool bWalks = false;
+	bool bTurning = false;     // Through a corner and the steps that bring the feet under her again
 	bool bTurnsOnBall = false; // The clip turns its standing foot along with the hips
 	bool bMayLag = false;      // The hips may lag behind the body in a turn
 	bool bSprints = false;     // Or goes round out of a sprint, with the whole body
@@ -149,6 +150,7 @@ private:
 	void ChooseIdle(const FMurimHeroClipSet& Clips, const FMurimHeroMotion& Motion, double Dt);
 	void Play(const FMurimHeroClipSet& Clips, const FMurimHeroMotion& Motion, EMurimHeroClip Clip, double Weight,
 	          double UpperWeight);
+	void FollowGait(double Gait);
 	void ChooseLoop(const FMurimHeroClipSet& Clips, const FMurimHeroMotion& Motion, double Weight);
 	void ChooseAir(const FMurimHeroClipSet& Clips, const FMurimHeroMotion& Motion, double Dt);
 	void ChooseRise(const FMurimHeroClipSet& Clips, const FMurimHeroMotion& Motion, double Dt);
@@ -162,6 +164,7 @@ private:
 		EMurimHeroClip Clip = EMurimHeroClip::Count;
 		double Sec = 0.0;
 	};
+	FClipEntry SprintStopEntry(const FMurimHeroClipSet& Clips) const;
 	FClipEntry StopEntry(const FMurimHeroClipSet& Clips, const FMurimHeroMotion& Motion) const;
 	void ChooseStop(const FMurimHeroClipSet& Clips, const FMurimHeroMotion& Motion, double Dt);
 	bool StrikesThisFrame(int32 Side) const;
@@ -180,6 +183,8 @@ private:
 	void ChoosePivot(const FMurimHeroClipSet& Clips, const FMurimHeroMotion& Motion, double Dt);
 	void RiseInJogPivot(const FMurimHeroClipSet& Clips, EMurimHeroClip Clip);
 	void ChooseSteady(const FMurimHeroClipSet& Clips, const FMurimHeroMotion& Motion, double Dt);
+	bool PlayStart(const FMurimHeroClipSet& Clips, const FMurimHeroMotion& Motion, EMurimHeroClip Clip, bool bFromRest,
+	               double Dt);
 	void ChooseStart(const FMurimHeroClipSet& Clips, const FMurimHeroMotion& Motion, double Dt);
 	void EaseIntoStart(const FMurimHeroClipSet& Clips, const FMurimHeroMotion& Motion);
 	bool WatchTurn(const FMurimHeroClipSet& Clips, const FMurimHeroMotion& Motion, double Dt);
@@ -198,12 +203,15 @@ private:
 	void HurryStride(double WalkSpeed, const FMurimHeroMotion& Motion, const FMurimHeroStance& Stance, double Dt);
 	double StrideOf(const FMurimHeroMotion& Motion) const;
 	void SetSource(ESource NewSource, EMurimHeroClip NewLead, double HalfLifeSec);
+	void FinishScore(const FMurimHeroClipSet& Clips, const FMurimHeroMotion& Motion, double Dt);
 	void PlanByStride(const FMurimHeroClipSet& Clips, const FMurimHeroMotion& Motion);
-	void PlanByClip(const FMurimHeroClipSet& Clips, double Dt);
+	void PlanByClip(const FMurimHeroClipSet& Clips, const FMurimHeroMotion& Motion, double Dt);
 	double MostContactCm(const FLoopStep& Step, double Stretch) const;
 	void PlanLoopFoot(const FMurimHeroClipSet& Clips, const FMurimHeroMotion& Motion, int32 Side);
+	void ReadLoopSwing(int32 Side, const FLoopStep& Step, double Since, double Moved);
 	double TreadAdjustmentCm(const FMurimHeroMotion& Motion, int32 Side, double StreetSpeed, double LeftSec) const;
 	FLoopStep MixSteps(const FMurimHeroClipSet& Clips, int32 Side) const;
+	void LiftEarly(int32 Side, double Start, double Time01, double DurationSec);
 	void PlanClipSwing(const FMurimHeroClipSet& Clips, int32 Side, const FClipSpan& Span, double Dt);
 	/** Whether the foot stands, this far after its strike. Ground is the share of the stride the clips keep it down. */
 	void CarryOverTread(FContact& Contact, bool bStruck, double Since, double RealStrideCm) const;
@@ -211,13 +219,14 @@ private:
 	void SwingIntoLoop(const FMurimHeroClipSet& Clips, int32 Side, double LiftSec, double Dt);
 	/** A foot still in the air when a clip begins does not come down for a contact that is nearly over. */
 	bool IsLeftBehind(const FMurimHeroClipSet& Clips, int32 Side, const FClipSpan& Span) const;
+	bool EndsSoon(const FClipSpan& Span, double StandSec) const;
 	bool IsLastOfJog(int32 Side, const FClipSpan& Span) const;
 	bool ComesDown(int32 Side, const FClipSpan& Span, double Time01, double DurationSec);
 	FClipSpan SpanFor(const FMurimHeroClipSet& Clips, const FMurimHeroClipFact& Fact, int32 Side, double Time01);
 	double RoomToLift(const FMurimHeroClipSet& Clips, int32 Side, const FClipSpan& Span) const;
 	double ClipStandsFor(const FMurimHeroClipSet& Clips, int32 Side, const FClipSpan& Span, double ByClipSec) const;
 	bool StandsThrough(const FMurimHeroClipFact& Fact, int32 Side) const;
-	double PivotReach(const FMurimHeroClipFact& Fact, int32 Side) const;
+	void AimPivotFoot(int32 Side, const FClipSpan& Span, const FMurimHeroClipFact& Fact);
 	void PlanClipFoot(const FMurimHeroClipSet& Clips, int32 Side, double Dt);
 
 	FMurimHeroScore Score;
@@ -252,6 +261,7 @@ private:
 	double LastFacingDeg = 0.0;
 	double LastLeadDeg = 0.0;
 	double PivotEntrySpeed = 0.0;
+	bool bBrakingInPivot = false; // The pivot has not reached its support yet.
 	double FastCmPerSec = 0.0; // Her speed, and for a while the one she had
 	double StillFacingDeg = 0.0;
 	double TrimSec = 0.0;   // Since the stride was last joined

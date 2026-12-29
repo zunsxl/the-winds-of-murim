@@ -19,16 +19,17 @@ constexpr double GTurnShare = 1.1;           // And of a turn to another heading
 constexpr double GTurningDegPerSec = 200.0;  // From here on all her yaw is a turn, the twist of the chest too
 constexpr double GTurnFadeSec = 0.03;
 // The stride turns her back from side to side, and the air takes the streaming ends along, a little late.
-constexpr double GSwayShare = 4.0;
+constexpr double GSwayShare = 7.0;
+constexpr double GMaxSwayCmPerSec2 = 12000.0;
 constexpr double GMostSwayPull = 2700.0; // As at a sprint
-constexpr double GFlingShare = 8.0;      // Of the pull that throws the hair outward as she whips round
+constexpr double GFlingShare = 12.0;     // Of the pull that throws the hair outward as she whips round
 constexpr double GFaceShare = 0.1;       // Of it and of the wave, for the short locks beside her face
 constexpr double GHeadwindShare = 0.3;   // Of the air that would blow hair over her shoulders as she turns back
 constexpr double GWaveSec = 0.05;        // A wave needs about this long for each half of a lock
 constexpr double GPulseShare = 1.6;      // How much of the bounce of her head the streaming hair feels
 constexpr double GPulseSec = 0.05;
 constexpr double GFlingFadeSec = 0.1;
-constexpr double GMostFling = 6000.0;
+constexpr double GMostFling = 7500.0;
 constexpr double GMostTrailCm = 50.0;    // No end is left behind further than this
 constexpr double GSideBySideCm = 13.0;   // Strands combed closer than this belong to one mass
 constexpr double GSideStiffness = 300.0; // Between them
@@ -435,6 +436,7 @@ void FMurimHeroHair::SetDown(const FVector& Pull)
 	// Nothing of the run or the turn before may blow on it while it settles.
 	Owed = 0.0;
 	Turning = 0.0;
+	TurnSpeed = 0.0;
 	Spin = 0.0;
 	HeadRise = 0.0;
 	Wave[0] = Wave[1] = Wave[2] = FVector::ZeroVector;
@@ -503,8 +505,10 @@ FVector FMurimHeroHair::FindSway() const
 	const FVector Along = AirPull.GetSafeNormal2D();
 	const FVector Back = -Shoulders.Ahead.GetSafeNormal2D();
 	const double Behind = FVector::DotProduct(Back, Along); // Hair in front of her, as in a reversal, does not sway
-	return (Back - Along * Behind) * (FMath::Min(AirPull.Size2D(), GMostSwayPull) * GSwayShare *
-	                                  FMath::Max(0.0, Behind) * (1.0 - MurimHeroMath::Ease(Turning)));
+	// Carry the quicker jog's smaller shoulder swing down to the tips.
+	// Once the hair streams out, more speed should not widen every wave.
+	const double Sway = FMath::Min(AirPull.Size2D() * GSwayShare, GMaxSwayCmPerSec2);
+	return (Back - Along * Behind) * (Sway * FMath::Max(0.0, Behind) * (1.0 - MurimHeroMath::Ease(Turning)));
 }
 
 void FMurimHeroHair::RunDown()
@@ -545,8 +549,7 @@ void FMurimHeroHair::Swing(FChain& Chain) const
 	}
 }
 
-void FMurimHeroHair::AddTouch(const FChain& Chain, int32 Index, int32 Slot, bool bLink,
-                              TStaticArray<FTouch, MaxTouches>& Touches, int32& InOutCount) const
+void FMurimHeroHair::AddTouch(const FChain& Chain, int32 Index, int32 Slot, bool bLink, FTouches& Touches) const
 {
 	const FCapsule& Capsule = Capsules[Slot];
 	const FPoint& Point = Chain.Points[Index];
@@ -555,14 +558,14 @@ void FMurimHeroHair::AddTouch(const FChain& Chain, int32 Index, int32 Slot, bool
 	const FVector Now = (bLink ? 0.5 * (Point.CombCm + Above.CombCm) : Point.CombCm) + Off;
 	const FVector Out = Now - NearestOnSegment(Now, Capsule.A, Capsule.B);
 	const double Room = bLink ? Point.LinkRoom[Slot] : Point.Room[Slot];
-	if (Out.SizeSquared() >= FMath::Square(Room + GNearCm) || InOutCount >= MaxTouches)
+	if (Out.SizeSquared() >= FMath::Square(Room + GNearCm) || Touches.Count >= MaxTouches)
 	{
 		return; // As good as always, and this runs some thousand times a frame
 	}
 	const FVector Before = (bLink ? 0.5 * (Point.LastCombCm + Above.LastCombCm) : Point.LastCombCm) + Off;
 	const double Far = Out.Size();
 	const double Left = FVector::Dist(Before, NearestOnSegment(Before, Capsule.LastA, Capsule.LastB)) - Room;
-	FTouch& Touch = Touches[InOutCount++];
+	FTouch& Touch = Touches.Items[Touches.Count++];
 	Touch.Out = Out.GetSafeNormal(UE_SMALL_NUMBER, Chain.bBehind ? -Shoulders.Ahead : Shoulders.Ahead);
 	Touch.LeastSpeed =
 	    FMath::Min(GMostPushCmPerSec, (Left * (1.0 - GApproachPerSec * StepSec) - (Far - Room)) / StepSec);
@@ -574,13 +577,12 @@ void FMurimHeroHair::AddTouch(const FChain& Chain, int32 Index, int32 Slot, bool
 	Touch.Push = 0.0;
 }
 
-void FMurimHeroHair::AddFront(const FChain& Chain, int32 Index, TStaticArray<FTouch, MaxTouches>& Touches,
-                              int32& InOutCount) const
+void FMurimHeroHair::AddFront(const FChain& Chain, int32 Index, FTouches& Touches) const
 {
 	const double Left = GFreeAheadCm - FVector::DotProduct(Chain.Points[Index].OffCm, Shoulders.Ahead);
-	if (Left < GNearCm && InOutCount < MaxTouches)
+	if (Left < GNearCm && Touches.Count < MaxTouches)
 	{
-		FTouch& Touch = Touches[InOutCount++];
+		FTouch& Touch = Touches.Items[Touches.Count++];
 		Touch.Out = -Shoulders.Ahead;
 		Touch.LeastSpeed = FMath::Min(GMostPushCmPerSec, -Left * GApproachPerSec);
 		Touch.Point = Index;
@@ -592,29 +594,28 @@ void FMurimHeroHair::AddFront(const FChain& Chain, int32 Index, TStaticArray<FTo
 
 void FMurimHeroHair::KeepClear(FChain& Chain) const
 {
-	TStaticArray<FTouch, MaxTouches> Touches;
-	int32 Count = 0;
+	FTouches Touches;
 	for (int32 Index = Chain.Points.Num() - 1; Index > 0; --Index)
 	{
 		for (int32 Slot = 0; Slot < Capsules.Num(); ++Slot)
 		{
-			AddTouch(Chain, Index, Slot, false, Touches, Count);
+			AddTouch(Chain, Index, Slot, false, Touches);
 			if (Capsules[Slot].bArm)
 			{
-				AddTouch(Chain, Index, Slot, true, Touches, Count);
+				AddTouch(Chain, Index, Slot, true, Touches);
 			}
 		}
 		if (Chain.bBehind)
 		{
-			AddFront(Chain, Index, Touches, Count);
+			AddFront(Chain, Index, Touches);
 		}
 	}
 	const auto Leaves = [&Chain](int32 At) { return Chain.Points[At].Speed - Chain.Points[At].Behind; };
 	for (int32 Round = 0; Round < GTouchRounds; ++Round)
 	{
-		for (int32 Index = 0; Index < Count; ++Index)
+		for (int32 Index = 0; Index < Touches.Count; ++Index)
 		{
-			FTouch& Touch = Touches[Index];
+			FTouch& Touch = Touches.Items[Index];
 			const FVector Speed =
 			    Touch.bLink ? 0.5 * (Leaves(Touch.Point) + Leaves(Touch.Point - 1)) : Leaves(Touch.Point);
 			const double Short = Touch.LeastSpeed - FVector::DotProduct(Speed, Touch.Out) - GTouchSoftness * Touch.Push;
@@ -661,7 +662,12 @@ void FMurimHeroHair::Substep(const FVector& Pull, double TurnedRad, double TurnR
 	const double Rate = FMath::Min(1.0, FMath::RadiansToDegrees(TurnRate) / GTurningDegPerSec);
 	Turning += (Rate - Turning) * FMath::Min(1.0, StepSec / GTurnFadeSec);
 	const double Share = GMoveShare + (GTurnShare - GMoveShare) * MurimHeroMath::Ease(Turning);
-	const FVector About = FVector::UpVector * ((TurnedRad * Share + Twisted * (Share - GMoveShare)) / StepSec);
+	const double RateRad = (TurnedRad * Share + Twisted * (Share - GMoveShare)) / StepSec;
+	// Shoulder twist adds to the turn on the first frame of a cut. Spread that
+	// impulse over a few fixed steps so the ends follow without flicking.
+	constexpr double LagSec = 0.0375;
+	TurnSpeed += (RateRad - TurnSpeed) * (1.0 - FMath::Exp(-StepSec / LagSec));
+	const FVector About = FVector::UpVector * TurnSpeed;
 	Spin += (TurnRate * MurimHeroMath::Ease(Turning) - Spin) * FMath::Min(1.0, StepSec / GFlingFadeSec);
 	RunDown();
 	const double Forward = FMath::Max(0.0, FVector::DotProduct(AirPull, Shoulders.Ahead));

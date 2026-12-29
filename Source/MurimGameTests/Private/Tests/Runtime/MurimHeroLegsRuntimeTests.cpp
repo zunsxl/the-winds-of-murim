@@ -32,6 +32,7 @@ constexpr double GMostUnderSteepCm = 8.0;
 constexpr double GMostInWallCm = 3.0;
 constexpr double GWallThickCm = 10.0;
 constexpr double GMostDriftCm = 3.0; // AC-005
+constexpr double GMostInsideThighCm = 1.0;
 constexpr double GNearFloorCm = 1.5;
 constexpr double GFloatsCm = 2.5;
 constexpr double GMostHangSec = 0.10; // A small hop
@@ -614,7 +615,7 @@ constexpr int32 GTries = 16; // Through one stride
 
 double StrideSec(EMurimHeroGait Gait)
 {
-	return Gait == EMurimHeroGait::Sprint ? 0.5333 : Gait == EMurimHeroGait::Jog ? 0.6667 : 1.0526;
+	return 2.0 / (Gait == EMurimHeroGait::Sprint ? 3.75 : Gait == EMurimHeroGait::Jog ? 3.3 : 1.9);
 }
 
 /** She goes straight for a while and a part of a stride. Then something happens. */
@@ -1051,7 +1052,6 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroLegsHandsTest, "Murim.Runtime.HeroLeg
                                  GMurimHeroLegsTestFlags)
 bool FMurimHeroLegsHandsTest::RunTest(const FString&)
 {
-	constexpr double MostInsideCm = 1.0;
 	const TUniquePtr<FLegsKit> Kit = KitFor(*this);
 	const TCHAR* const Cases[] = {
 	    TEXT("A stop"),    TEXT("A slope"), TEXT("A corner"),     TEXT("A hard turn"), TEXT("A turn right round"),
@@ -1093,7 +1093,7 @@ bool FMurimHeroLegsHandsTest::RunTest(const FString&)
 		const FString Said =
 		    FString::Printf(TEXT("%s at a %s leaves %.1f cm between a hand and a thigh"), What, GaitName(Gait), Room);
 		AddInfo(Said);
-		if (Room < -MostInsideCm)
+		if (Room < -GMostInsideThighCm)
 		{
 			AddError(Said + Around);
 		}
@@ -1404,6 +1404,50 @@ bool FMurimHeroLegsAslantTest::RunTest(const FString&)
 	return true;
 }
 
+/** Reverse alongside a wall, where clearance ahead says nothing about a sideways swing. */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroWallCutTest, "Murim.Runtime.HeroLegs.ReversesBesideAWall",
+                                 GMurimHeroLegsTestFlags)
+bool FMurimHeroWallCutTest::RunTest(const FString&)
+{
+	const TUniquePtr<FLegsKit> Kit = KitFor(*this);
+	if (!Kit)
+	{
+		return false;
+	}
+	for (const double Dt : GSteps)
+	{
+		for (const EMurimHeroGait Gait : {EMurimHeroGait::Jog, EMurimHeroGait::Sprint})
+		{
+			FAtWall Worst;
+			for (int32 Try = 0; Try < GTries; ++Try)
+			{
+				FLegsBench Bench(*Kit, Dt);
+				Bench.Go(90.0, Gait);
+				Bench.Run(1.0 + StrideSec(Gait) * Try / GTries);
+				Bench.Floor.WallCm = Bench.Root.X + GBodyCm + 4.0;
+				Bench.Watch();
+				Bench.Go(-90.0, Gait);
+				Bench.Run(0.23);
+				Bench.Go(90.0, Gait);
+				Bench.Run(0.7);
+				if (Bench.Worst.Deg > AtRate(40.0, Dt, GMostDegAFrame))
+				{
+					AddInfo(FString::Printf(TEXT("Phase %d, %s at %.3f s"), Try, *Bench.Worst.Bone.ToString(),
+					                        Bench.Worst.AtSec) +
+					        FWorstTry::Near(Bench, Bench.Worst.Frame));
+				}
+				Worst.Take(Bench);
+			}
+			const FString What = FString::Printf(TEXT("%s reversing beside a wall at %.0f Hz, %s"), GaitName(Gait),
+			                                     1.0 / Dt, *Worst.Say());
+			AddInfo(What);
+			TestTrue(What, Worst.ToesCm <= GMostInWallCm && Worst.DriftCm <= GMostDriftCm &&
+			                   Worst.PopDeg <= AtRate(40.0, Dt, GMostDegAFrame));
+		}
+	}
+	return !HasAnyErrors();
+}
+
 /** A wall beside her is in nobody's way. She turns away from it on the same feet as on open ground. */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroLegsBesideWallTest, "Murim.Runtime.HeroLegs.TurnsAwayFromAWallBesideHer",
                                  GMurimHeroLegsTestFlags)
@@ -1480,6 +1524,344 @@ bool FMurimHeroLegsSteepTest::RunTest(const FString&)
 				AddInfo(Said);
 				TestTrue(Said, HeldCm <= 0.01 && GaveCm <= 0.01 &&
 				                   Bench.UnderFloorCm <= (Deg > 40.0 ? GMostUnderSteepCm : GMostUnderSlopeCm));
+			}
+		}
+	}
+	return true;
+}
+
+namespace
+{
+void CheckFirstSteps(FAutomationTestBase& Test, FLegsBench& Bench, const FString& What)
+{
+	const double Dt = Bench.Dt;
+	// Both feet start down. The first two new contacts must be the
+	// right push and the left strike shared with the loop.
+	double Strike[2] = {};
+	for (int32 Frame = 1; Frame * Dt <= 0.5; ++Frame)
+	{
+		const FMurimHeroPoseResult& Last = Bench.Core.GetResult();
+		const bool Before[] = {Last.bPlanted[0], Last.bPlanted[1]};
+		Bench.Step();
+		const FMurimHeroPoseResult& Now = Bench.Core.GetResult();
+		for (int32 Side = 0; Side < 2; ++Side)
+		{
+			if (Strike[Side] == 0.0 && !Before[Side] && Now.bPlanted[Side])
+			{
+				Strike[Side] = Frame * Dt;
+			}
+		}
+	}
+	Test.AddInfo(FString::Printf(TEXT("%s lands right at %.3f s, left at %.3f s"), *What, Strike[1], Strike[0]));
+	Test.TestTrue(What + TEXT(" brings the right foot down in the first push"),
+	              Strike[1] >= 0.10 && Strike[1] <= 0.21 + Dt);
+	Test.TestTrue(What + TEXT(" steps straight into the left strike"),
+	              FMath::IsNearlyEqual(Strike[0] - Strike[1], 0.20, 0.03 + Dt));
+}
+
+void CheckStride(FAutomationTestBase& Test, FLegsBench& Bench, EMurimHeroGait Gait, const FString& What)
+{
+	const FMurimHeroRig& Rig = Bench.Rig;
+	const FQuat Face = MurimHeroMath::YawQuat(Rig.ForwardYawDeg);
+	const int32 Hands[] = {Rig.Find(TEXT("hand_l")), Rig.Find(TEXT("hand_r"))};
+	if (!Test.TestTrue(What + TEXT(" has both wrists"), Hands[0] != INDEX_NONE && Hands[1] != INDEX_NONE))
+	{
+		return;
+	}
+	Bench.Run(1.4);
+	Bench.Watch();
+	TArray<double> Swing[2];
+	double Low = UE_BIG_NUMBER;
+	double High = -UE_BIG_NUMBER;
+	int32 Opposed = 0;
+	const int32 Frames = FMath::RoundToInt32(4.0 * StrideSec(Gait) / Bench.Dt);
+	for (int32 Frame = 0; Frame < Frames; ++Frame)
+	{
+		Bench.Step();
+		const TArray<FTransform>& Pose = Bench.Core.GetPoser().GetComponent();
+		const auto TurnOf = [&](int32 Bone)
+		{
+			const FQuat Turn = Pose[Bone].GetRotation() * Rig.RefComponent[Bone].GetRotation().Inverse();
+			return Face.UnrotateVector(Turn.RotateVector(Face.GetForwardVector())).Y;
+		};
+		const double Hips = TurnOf(Rig.Pelvis);
+		Low = FMath::Min(Low, Hips);
+		High = FMath::Max(High, Hips);
+		Opposed += Hips * TurnOf(Rig.Chest) < 0.0 ? 1 : 0;
+		for (int32 Side = 0; Side < 2; ++Side)
+		{
+			const FVector Arm = Pose[Hands[Side]].GetLocation() - Pose[Rig.UpperArms[Side]].GetLocation();
+			Swing[Side].Add(FVector::DotProduct(Arm, Face.GetForwardVector()));
+		}
+	}
+	const double Twist = FMath::RadiansToDegrees(FMath::Asin(High) - FMath::Asin(Low));
+	Test.AddInfo(FString::Printf(TEXT("%s pelvis turns %.1f degrees, against the ribs %.0f%% of the stride"), *What,
+	                             Twist, 100.0 * Opposed / Frames));
+	Test.TestTrue(What + TEXT(" transfers weight without winding up the waist"),
+	              Twist > 12.0 && Twist < 24.0 && Opposed > Frames * 0.70);
+	for (const TArray<double>& Travel : Swing)
+	{
+		const double Back = FMath::Min(Travel);
+		const double Range = FMath::Max(Travel) - Back;
+		int32 AtBack = 0;
+		for (const double Forward : Travel)
+		{
+			AtBack += Forward < Back + 1.0 ? 1 : 0;
+		}
+		Test.AddInfo(FString::Printf(TEXT("%s wrist travels %.1f cm, within 1 cm of the back for %.1f%% of the run"),
+		                             *What, Range, 100.0 * AtBack / Frames));
+		Test.TestTrue(What + TEXT(" swings through and returns without parking a wrist"),
+		              Range > 44.0 && Range < 61.0 && AtBack < 0.18 * Frames);
+	}
+	Test.TestTrue(What + TEXT(" keeps contact"), Bench.WorstDriftCm <= GMostDriftCm && Bench.WorstFloatCm <= GFloatsCm);
+}
+
+struct FChangeOfDirection
+{
+	double AngleDeg;
+	double HoldSec;
+};
+
+/** With a key on either diagonal she keeps pace. With opposite keys she can plant and reverse. */
+struct FLegClearance
+{
+	double AnklesCm = UE_BIG_NUMBER;
+	double DistanceCm = UE_BIG_NUMBER;
+	double KneesCm = UE_BIG_NUMBER;
+	double HandsCm = UE_BIG_NUMBER;
+	double Slowest = UE_BIG_NUMBER;
+
+	void Follow(FLegsBench& Bench, EMurimHeroGait Gait, const FChangeOfDirection& Change)
+	{
+		const FMurimHeroRig& Rig = Bench.Rig;
+		const FVector Right = MurimHeroMath::YawQuat(Rig.ForwardYawDeg).GetRightVector();
+		for (int32 Cut = 0; Cut < 7; ++Cut)
+		{
+			Bench.Go(Cut == 6 ? 0.0 : Cut % 2 ? -Change.AngleDeg : Change.AngleDeg, Gait);
+			const double Sec = Cut == 6 ? 0.6 : Change.HoldSec + (Cut % 2) * 0.025;
+			for (int32 Frame = FMath::RoundToInt32(Sec / Bench.Dt); Frame > 0; --Frame)
+			{
+				Bench.Step();
+				const TArray<FTransform>& Pose = Bench.Core.GetPoser().GetComponent();
+				const auto Gap = [&](int32 L, int32 R) { return Pose[R].GetLocation() - Pose[L].GetLocation(); };
+				const FVector Ankles = Gap(Rig.Legs[0].Foot, Rig.Legs[1].Foot);
+				const FVector Knees = Gap(Rig.Legs[0].Calf, Rig.Legs[1].Calf);
+				AnklesCm = FMath::Min(AnklesCm, FVector::DotProduct(Ankles, Right));
+				DistanceCm = FMath::Min(DistanceCm, Ankles.Size());
+				KneesCm = FMath::Min(KneesCm, FVector::DotProduct(Knees, Right));
+				Slowest = FMath::Min(Slowest, Bench.Model.GetMotion().SpeedCmPerSec);
+			}
+		}
+		HandsCm = FMath::Min(HandsCm, Bench.HandRoomCm);
+	}
+};
+} // namespace
+
+namespace
+{
+// Oriented heel-to-toe capsules catch contact between a heel and a toe
+// even when the ankles are on opposite sides of the body.
+double SandalGapCm(const FLegsBench& Bench)
+{
+	const TArray<FTransform>& Pose = Bench.Core.GetPoser().GetComponent();
+	FVector Heel[2];
+	FVector Toe[2];
+	for (int32 Side = 0; Side < 2; ++Side)
+	{
+		const FMurimHeroLeg& Leg = Bench.Rig.Legs[Side];
+		const FTransform& Foot = Pose[Leg.Foot];
+		const FQuat Along = Foot.GetRotation() * Leg.FlatFromFoot.Inverse();
+		const FVector Centre = Foot.GetLocation() + Along.GetUpVector() * (Leg.BallFromAnkle.Z + 3.5);
+		Heel[Side] = Centre - Along.GetForwardVector() * 1.5;
+		Toe[Side] = Centre + Along.GetForwardVector() * (Leg.BallFromAnkle.X + 2.5);
+	}
+	FVector A;
+	FVector B;
+	FMath::SegmentDistToSegmentSafe(Heel[0], Toe[0], Heel[1], Toe[1], A, B);
+	return FVector::Dist(A, B);
+}
+
+double NearestSoles(FLegsBench& Bench, double Seconds)
+{
+	double Nearest = UE_BIG_NUMBER;
+	for (int32 Frame = FMath::RoundToInt(Seconds / Bench.Dt); Frame > 0; --Frame)
+	{
+		Bench.Step();
+		Nearest = FMath::Min(Nearest, SandalGapCm(Bench));
+	}
+	return Nearest;
+}
+} // namespace
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroSandalTest, "Murim.Runtime.HeroLegs.SandalsDuringTransfer",
+                                 GMurimHeroLegsTestFlags)
+bool FMurimHeroSandalTest::RunTest(const FString&)
+{
+	const TUniquePtr<FLegsKit> Kit = KitFor(*this);
+	if (!Kit)
+	{
+		return false;
+	}
+	constexpr EMurimHeroGait Jog = EMurimHeroGait::Jog;
+	for (const double Dt : GSteps)
+	{
+		for (const bool bRestart : {false, true})
+		{
+			FLegsBench Bench(*Kit, Dt);
+			Bench.Run(0.3);
+			Bench.Go(0.0, Jog);
+			Bench.Run(bRestart ? 1.0 + StrideSec(Jog) * 0.75 : 2.2 + StrideSec(Jog) * 14.0 / 16.0);
+			Bench.Watch();
+			double Least = UE_BIG_NUMBER;
+			if (bRestart)
+			{
+				Bench.Halt();
+				Least = NearestSoles(Bench, 0.16);
+				Bench.Go(180.0, Jog);
+				Least = FMath::Min(Least, NearestSoles(Bench, 0.20));
+				Bench.Halt();
+				Least = FMath::Min(Least, NearestSoles(Bench, 0.70));
+			}
+			else
+			{
+				for (int32 Pair = 0; Pair < 3; ++Pair)
+				{
+					Bench.Go(90.0, Jog);
+					Least = FMath::Min(Least, NearestSoles(Bench, 0.21));
+					Bench.Go(-90.0, Jog);
+					Least = FMath::Min(Least, NearestSoles(Bench, 0.235));
+				}
+				Bench.Go(0.0, Jog);
+				Least = FMath::Min(Least, NearestSoles(Bench, 0.60));
+			}
+			const FString What =
+			    FString::Printf(TEXT("%s at %.0f Hz, sandal axes %.2f cm apart, drift %.2f cm"),
+			                    bRestart ? TEXT("Restart") : TEXT("Reversals"), 1.0 / Dt, Least, Bench.WorstDriftCm);
+			AddInfo(What);
+			TestTrue(What, Least >= 7.0 && Bench.WorstDriftCm <= GMostDriftCm);
+		}
+	}
+	return !HasAnyErrors();
+}
+
+// A longer pause leaves both soles down at the start of a turn. The sprint
+// changes support much faster and can catch the trailing heel on the next cut.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroPivotSolesTest, "Murim.Runtime.HeroLegs.SandalsLeavingSupport",
+                                 GMurimHeroLegsTestFlags)
+bool FMurimHeroPivotSolesTest::RunTest(const FString&)
+{
+	const TUniquePtr<FLegsKit> Kit = KitFor(*this);
+	if (!Kit)
+	{
+		return false;
+	}
+	for (const double Dt : GSteps)
+	{
+		for (const bool bSprint : {false, true})
+		{
+			const EMurimHeroGait Gait = bSprint ? EMurimHeroGait::Sprint : EMurimHeroGait::Jog;
+			FLegsBench Bench(*Kit, Dt);
+			Bench.Run(bSprint ? 0.2 : 0.3);
+			Bench.Go(0.0, Gait);
+			Bench.Run(2.2 + StrideSec(Gait) * (bSprint ? 10.0 : 5.0) / 16.0);
+			Bench.Watch();
+			double Least = UE_BIG_NUMBER;
+			if (bSprint)
+			{
+				for (int32 Turn = 0; Turn < 6; ++Turn)
+				{
+					Bench.Go(Turn % 2 ? -90.0 : 90.0, Gait);
+					Least = FMath::Min(Least, NearestSoles(Bench, Turn % 2 ? 0.235 : 0.21));
+				}
+				Bench.Go(0.0, Gait);
+				Least = FMath::Min(Least, NearestSoles(Bench, 0.60));
+			}
+			else
+			{
+				Bench.Halt();
+				Bench.Run(0.3);
+				Bench.Go(180.0, Gait);
+				Least = NearestSoles(Bench, 1.0);
+			}
+			const FString Said = FString::Printf(TEXT("%s leaving support at %.0f Hz, axes %.2f cm, drift %.2f cm"),
+			                                     GaitName(Gait), 1.0 / Dt, Least, Bench.WorstDriftCm);
+			AddInfo(Said);
+			TestTrue(Said, Least >= 7.0 && Bench.WorstDriftCm <= GMostDriftCm);
+		}
+	}
+	return !HasAnyErrors();
+}
+
+/** Measure the loaded run after the solver, including the guard that can move a wrist past a thigh. */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroRunningStrideTest, "Murim.Runtime.HeroLegs.RunningStride",
+                                 GMurimHeroLegsTestFlags)
+bool FMurimHeroRunningStrideTest::RunTest(const FString&)
+{
+	const TUniquePtr<FLegsKit> Kit = KitFor(*this);
+	if (!Kit)
+	{
+		return false;
+	}
+	for (const double Dt : GSteps)
+	{
+		for (const EMurimHeroGait Gait : {EMurimHeroGait::Jog, EMurimHeroGait::Sprint})
+		{
+			FLegsBench Bench(*Kit, Dt);
+			Bench.Run(0.3);
+			Bench.Go(0.0, Gait);
+			const FString What = FString::Printf(TEXT("%s at %.0f Hz"), GaitName(Gait), 1.0 / Dt);
+			if (Gait == EMurimHeroGait::Jog)
+			{
+				CheckFirstSteps(*this, Bench, What);
+			}
+			CheckStride(*this, Bench, Gait, What);
+		}
+	}
+	return true;
+}
+
+/** One isolated corner misses the case where the next turn arrives before the free foot lands. */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroWeaveTest, "Murim.Runtime.HeroLegs.RepeatedCuts", GMurimHeroLegsTestFlags)
+bool FMurimHeroWeaveTest::RunTest(const FString&)
+{
+	const TUniquePtr<FLegsKit> Kit = KitFor(*this);
+	if (!Kit)
+	{
+		return false;
+	}
+	constexpr FChangeOfDirection Changes[] = {{45.0, 0.20}, {45.0, 0.28}, {90.0, 0.21}, {135.0, 0.17}};
+	for (const double Dt : GSteps)
+	{
+		for (const EMurimHeroGait Gait : {EMurimHeroGait::Jog, EMurimHeroGait::Sprint})
+		{
+			for (const FChangeOfDirection& Change : Changes)
+			{
+				FLegClearance Least;
+				const FString Turn =
+				    FString::Printf(TEXT("Alternating +/-%.0f degrees every %.2f s"), Change.AngleDeg, Change.HoldSec);
+				ThroughAStride(*this, *Kit, Gait, Dt, Turn, 40.0,
+				               [&](FLegsBench& Bench) { Least.Follow(Bench, Gait, Change); });
+				const FString What = FString::Printf(TEXT("%s, %s at %.0f Hz, least ankle gap %.1f cm (%.1f sideways), "
+				                                          "knee gap %.1f, hand room %.1f, speed %.1f"),
+				                                     *Turn, GaitName(Gait), 1.0 / Dt, Least.DistanceCm, Least.AnklesCm,
+				                                     Least.KneesCm, Least.HandsCm, Least.Slowest);
+				AddInfo(What);
+				TestTrue(What + TEXT(" keeps the knees apart"), Least.KneesCm > 0.0);
+				if (Change.AngleDeg < 90.0)
+				{
+					TestTrue(What + TEXT(" keeps each foot on its own side"), Least.AnklesCm > 0.0);
+					TestTrue(What + TEXT(" clears the thigh"), Least.HandsCm >= 0.0);
+					TestTrue(What + TEXT(" keeps pace"),
+					         Least.Slowest >= (Gait == EMurimHeroGait::Sprint ? 589.0 : 379.0));
+				}
+				else
+				{
+					// In a pivot both feet can be down as the facing crosses their line.
+					TestTrue(What + TEXT(" has room to pivot"), Least.DistanceCm >= 7.0);
+					TestTrue(What + TEXT(" limits hand contact during the pivot"),
+					         Least.HandsCm >= -GMostInsideThighCm);
+					TestTrue(What + TEXT(" brakes into the reversal"), Least.Slowest < 60.0);
+				}
 			}
 		}
 	}

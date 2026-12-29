@@ -94,6 +94,8 @@ private:
 		double FromYawDeg = 0.0;
 		double AimYawDeg = 0.0;
 		double TurnSign = 1.0;
+		double HipRateDegPerSec = 0.0;
+		double TurnedDeg = 0.0; // Signed travel from FromYawDeg, including any wrap at 180
 		double BrakeSec = 0.0;
 		double HoldSec = 0.0;
 		double DriveSec = 0.0;
@@ -136,6 +138,7 @@ private:
 	void Integrate(double DeltaSeconds);
 	void FinishSlice();
 	void TurnLegs(double DeltaSeconds);
+	double PivotGapDeg(double AimYawDeg) const;
 	double PivotHipsYaw(double TimeSec) const;
 	void StepAir(double DeltaSeconds);
 	void StepTorso(double DeltaSeconds);

@@ -70,6 +70,7 @@ class Gait:
     ride: tuple | None = None  # height of the hips, half their rise and fall, the phase at which they are highest and share of fore and aft
     legs: bool = False         # the swinging leg follows the captured angles of thigh and shin, not the captured path of the ankle
     hips: tuple | None = None  # hips in harmonics, share of their turn, share of their tipping to the sides
+    transfer: tuple | None = None  # yaw and roll in degrees, side travel in cm from centre at a run
     fade: tuple | None = None  # how quickly the swinging foot leaves and rejoins the planned footprints, see engine.feet
     heel: tuple = (0., 0.)     # room under the heel as a foot comes in: the most, and how much of it per centimetre still to go
     droop: float = 0.          # how much of the hanging of the toes is taken out in the middle of the swing
@@ -189,7 +190,29 @@ class Stride:
         body.steady_head(rig, turn, np.eye(3), gait.head)
         arms.pose(rig, turn, arms.swing(gait.arms, phase))
         self.pelvis = self.seat(turn, relative)
+        if gait.transfer:
+            self.transfer_weight(turn, *gait.transfer)
         return turn
+
+    def transfer_weight(self, turn, reach, tip, across):
+        """The advancing hip leads the foot. Once that foot lands, take the weight over it.
+
+        The captured sprint swings the pelvis and ribs together at each strike. Match the
+        pelvis to the new footfalls, retaining some of the performer's own timing. These
+        are absolute rotations, so the shoulders and gaze keep their counter-movement.
+        """
+        hips = turn[:, self.rig.index["pelvis"]]
+        yaw = np.degrees(np.arctan2(hips[:, 1, 0], hips[:, 0, 0]))
+        roll = np.degrees(np.arcsin(np.clip(hips[:, 2, 1], -1., 1.)))
+        # Left foot strikes at zero, right half a stride later. The free side
+        # drops under load, then comes forward before the next strike.
+        lead = -reach * np.cos(2. * np.pi * (self.phase + .10))
+        load = tip * np.cos(2. * np.pi * (self.phase - .10))
+        over = across * np.cos(2. * np.pi * (self.phase - .12))
+        share = .8
+        hips[:] = about((0., 0., 1.), share * (lead - yaw)) @ hips
+        hips[:] = about(hips[:, :, 0], share * (load - roll)) @ hips
+        self.pelvis[:, 1] += share * (over - self.pelvis[:, 1])
 
     def seat(self, turn, relative) -> np.ndarray:
         """The path of the hips."""

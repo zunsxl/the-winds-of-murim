@@ -1,7 +1,7 @@
 """Pure-Python unit and behavioral coverage suite for tools/dcc/hero/character/.
 
-100% synthetic, zero-LFS, self-contained unittest suite exercising all 8 pure-Python
-modules (`clean_blend`, `hair_weights`, `limb_girth`, `proof_rules`, `regions`,
+100% synthetic, zero-LFS, self-contained unittest suite exercising all 9 pure-Python
+modules (`clean_blend`, `hair_weights`, `hip_weights`, `limb_girth`, `proof_rules`, `regions`,
 `sandal_weights`, `shading_data`, `worn_mask`) inside temporary directories.
 """
 
@@ -29,6 +29,7 @@ if str(CHAR_DIR) not in sys.path:
 
 import clean_blend  # noqa: E402
 import hair_weights  # noqa: E402
+import hip_weights  # noqa: E402
 import limb_girth  # noqa: E402
 import proof_rules  # noqa: E402
 import regions  # noqa: E402
@@ -799,6 +800,81 @@ class TestSandalWeights(unittest.TestCase):
                 with mock.patch.object(sys, "argv", ["sandal_weights.py"]):
                     with self.assertRaisesRegex(ValueError, "sandals and the hair overlap"):
                         sandal_weights.main()
+
+
+class TestHipWeights(unittest.TestCase):
+    def setUp(self):
+        # A rear seam, mirrored inner thighs, a clasp, its backing and three out-of-bounds vertices.
+        names = ["pelvis", "spine_01", "thigh_l", "thigh_twist_01_l", "thigh_twist_02_l",
+                 "thigh_r", "thigh_twist_01_r", "thigh_twist_02_r"]
+        v = np.array([[.09, 6.41, 79.2], [.56, 6.33, 78.91], [.9, -3., 73.], [-.9, -3., 73.],
+                      [0., -13., 88.], [0., -12., 88.], [19., 1., 80.], [5., 1., 65.], [1., 2., 99.],
+                      [.2, -11., 88.], [5., 2., 85.], [5., -6., 79.]], dtype="f4") / 100.
+        weights = np.zeros((len(v), len(names)), dtype="f4")
+        weights[:, [0, 1, 2, 5]] = [.5, .1, .2, .2]
+        weights[0, [0, 1, 2, 5]] = [.65, 0., .08, .27]
+        weights[1, [0, 1, 2, 5]] = [.48, 0., .39, .13]
+        weights[2, [1, 4]] = [0., .1]
+        weights[3, [1, 7]] = [0., .1]
+        tri = np.array([[0, 1, 2], [3, 4, 5], [6, 7, 8], [9, 10, 11], [4, 5, 10]])
+        self.body = dict(v=v, w=weights, names=np.array(names), t=tri, m=np.array([0, 0, 0, 0, 1]))
+
+    def test_seam_and_independent_legs(self):
+        rows, painted = hip_weights.repair(self.body)
+        self.assertEqual(rows.tolist(), [0, 1, 2, 3, 11])
+        self.assertTrue(np.all(painted >= 0.))
+        self.assertTrue(np.allclose(painted.sum(1), 1., rtol=0., atol=2e-7))
+        self.assertLessEqual(int((painted > 0.).sum(1).max()), 4)
+        np.testing.assert_array_equal(painted[:, [1, 4, 7]], self.body["w"][rows][:, [1, 4, 7]])
+        self.assertFalse(painted[[0, 1, 2, 4], 5:].any())
+        self.assertFalse(painted[3, 2:5].any())
+        np.testing.assert_allclose(painted[2, 2:5], painted[3, 5:])
+
+        # Swing the two thighs in opposition about their rest height. Check the same edge at both extremes.
+        edge = self.body["v"][:2] - [0., 0., .85]
+        rest = np.linalg.norm(edge[1] - edge[0])
+
+        def length(weights, angle):
+            c, s = np.cos(angle), np.sin(angle)
+            rotation = np.array([[1., 0., 0.], [0., c, -s], [0., s, c]])
+            result = weights[:2, :1] * edge
+            for start, turn in ((2, rotation), (5, rotation.T)):
+                result += weights[:2, start:start + 3].sum(1, keepdims=True) * (edge @ turn)
+            return np.linalg.norm(result[1] - result[0])
+
+        for angle in (-1., 1.):
+            self.assertGreater(length(self.body["w"], angle), 4. * rest)
+            self.assertLess(abs(length(painted, angle) - rest), .25 * rest)
+
+    def test_cache_round_trip_and_guards(self):
+        with tempfile.TemporaryDirectory() as folder, contextlib.redirect_stdout(io.StringIO()):
+            work = Path(folder)
+            np.savez(work / "BodyClean.npz", **self.body)
+            data = dict(body=np.pad(self.body["w"], ((0, 0), (0, 1))), names=np.append(self.body["names"], "hair_back_01"),
+                        body_loose=np.zeros(12, bool), body_sandal=np.zeros(12, bool))
+            data["body"][8] = 0.
+            data["body"][8, -1] = 1.
+            path = work / "weights.npz"
+            np.savez(path, **data)
+            with mock.patch.object(regions, "WORK", work), mock.patch.object(hip_weights, "WORK", work):
+                hip_weights.main()
+                first = regions.load("weights")
+                mask = first["body_hip"]
+                self.assertEqual(int(mask.sum()), 5)
+                np.testing.assert_array_equal(first["body"][~mask], data["body"][~mask])
+                hip_weights.main()
+                np.testing.assert_array_equal(regions.load("weights")["body"], first["body"])
+                data["body_sandal"][2] = True
+                np.savez(path, **data)
+                with self.assertRaisesRegex(ValueError, "overlap"):
+                    hip_weights.main()
+                data["names"] = data["names"][::-1]
+                np.savez(path, **data)
+                with self.assertRaisesRegex(ValueError, "joint orders"):
+                    hip_weights.main()
+        self.body["w"][0, 1] = 1.
+        with self.assertRaisesRegex(ValueError, "No room"):
+            hip_weights.repair(self.body)
 
 
 # ---------------------------------------------------------------------------

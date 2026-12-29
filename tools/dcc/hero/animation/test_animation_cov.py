@@ -686,6 +686,32 @@ class TestArmsAndBody(unittest.TestCase):
         plain = arms.swing(replace(recipes.JOG_ARMS, twice=0.0), phase)[:, 0, arms.ELBOW]
         self.assertEqual(int(((plain < np.roll(plain, 1)) & (plain <= np.roll(plain, -1))).sum()), 1)
 
+    def test_running_wrists_swing_through_the_back_of_the_stride(self):
+        # The old elbow fold nearly cancelled the return of the upper arm. Check the resulting wrist path,
+        # including the wrap, rather than the separate angles. This fixture has longer arms than the game rig.
+        phase = np.arange(200) / 200.
+        for swing, lean in ((recipes.JOG_ARMS, 10.), (recipes.SPRINT_ARMS, 16.)):
+            carry = arms.swing(swing, phase)
+            turn = np.broadcast_to(np.eye(3), (len(phase), len(self.rig.names), 3, 3)).copy()
+            body.tilt(self.rig, turn, 0., lean)
+            arms.pose(self.rig, turn, carry)
+            at = self.rig.forward(turn, np.zeros((len(phase), 3)))
+            for i, side in enumerate("lr"):
+                shoulder = at[:, self.rig.index[f"upperarm_{side}"]]
+                wrist = at[:, self.rig.index[f"hand_{side}"]] - shoulder
+                path = wrist[:, 0]
+                self.assertLess(path.min(), -18.)  # reach back without losing the forward swing
+                self.assertGreater(path.max(), 30.)
+                # A sinusoidal swing peaks at pi times its span per cycle. Leave room for a faster downstroke
+                # but reject a long pause followed by a rush through the waist (formerly 5.7 to 5.9).
+                step = np.linalg.norm(np.roll(wrist, -1, axis=0) - wrist, axis=1)
+                self.assertLess(step.max() * len(phase) / np.ptp(path), 5.)
+                draw = carry[:, i, arms.DRAWN].argmax()
+                upper = carry[:, i, arms.FORE].argmax()
+                self.assertTrue(0. < (phase[upper] - phase[draw]) % 1. < .1)
+                self.assertGreater(np.ptp(carry[:, i, arms.PALM]), 5.)
+                self.assertGreater(np.ptp(carry[:, i, arms.CURL:].mean(axis=1)), 1.)
+
     def test_arms_in_the_air_open_sideways_and_unevenly(self):
         wide = np.array([17.0, 50.0])
         carry = moves.jump_arms(np.zeros(2), wide, np.full(2, 40.0), np.zeros(2))
@@ -712,6 +738,12 @@ class TestArmsAndBody(unittest.TestCase):
         self.assertLess(float(pushed[1, 1, arms.FORE]), -20.0)              # the right elbow goes back
         self.assertGreater(float(pushed[1, 0, arms.FORE]), 10.0)            # while the left hand comes forward
         self.assertGreater(float(pushed[1, 1, arms.OUT]), 0.0)              # and the right hand clears her hip
+        # Keep both elbows long on the first drive, even when the incoming loop is already folding an arm.
+        clock = np.array([0., .10, .15, .32])
+        incoming = arms.swing(recipes.JOG_ARMS, np.array([0., .35, .45, .95]))
+        pushed = moves.first_push(incoming.copy(), clock, 17.)
+        np.testing.assert_allclose(pushed[[0, -1]], incoming[[0, -1]], atol=1e-9)
+        self.assertTrue(np.all((pushed[1:3, :, arms.ELBOW] > 20.) & (pushed[1:3, :, arms.ELBOW] < 30.)))
 
     def test_climbing_arms_keep_the_carry_of_the_flat_run(self):
         phase = np.arange(100) / 100.0
@@ -1089,6 +1121,38 @@ class TestFullPipelineRecipesLoopsMovesCheckAndCli(unittest.TestCase):
             self.assertGreater(g.frames, 10)
             self.assertGreater(g.stride, 50.0)
 
+    def test_running_weight_alternates_under_the_striking_foot(self):
+        jog = next(g for g in recipes.LOOPS if g.name == "Jog")
+        self.assertAlmostEqual(jog.stride * loops.FPS / jog.frames, 380.)
+        self.assertAlmostEqual(2. * loops.FPS / jog.frames, 3.3, delta=.05)
+        for held in jog.duty:
+            self.assertAlmostEqual(held, .37, delta=.03)
+
+        for gait in recipes.LOOPS:
+            if gait.name not in ("Jog", "Sprint"):
+                self.assertIsNone(gait.transfer)
+                continue
+            with self.subTest(gait=gait.name):
+                # Start with a quiet upper body. The pelvis leads before contact,
+                # tips over that leg after it and returns without turning the ribs.
+                stride = loops.Stride(self.studio.rig, self.studio.soles, gait, self.studio.take)
+                count = len(stride.phase)
+                stride.pelvis = np.zeros((count, 3))
+                turn = np.tile(np.eye(3), (count, len(stride.rig.index), 1, 1))
+                stride.transfer_weight(turn, *gait.transfer)
+                pelvis = stride.rig.index["pelvis"]
+                hips = turn[:, pelvis]
+                for phase, side in ((0., 1.), (.5, -1.)):
+                    before = np.argmin(abs(stride.phase - (phase - .1)))
+                    after = np.argmin(abs(stride.phase - (phase + .1)))
+                    self.assertLess(side * hips[before, 1, 0], -.10)
+                    self.assertGreater(side * hips[after, 2, 1], .04)
+                    self.assertGreater(side * stride.pelvis[after, 1], 1.)
+                np.testing.assert_allclose(np.linalg.det(hips), 1., atol=1.e-7)
+                np.testing.assert_allclose(hips[0], hips[-1], atol=1.e-7)
+                others = np.delete(turn, pelvis, axis=1)
+                np.testing.assert_array_equal(others, np.broadcast_to(np.eye(3), others.shape))
+
     def test_loops_closure_stairs_warp_error_and_knee_lift(self):
         # Built loops close seamlessly, match target speeds, and climb expected stair rise
         for name, expected_frames in self._ACTIVE_LOOPS.items():
@@ -1247,7 +1311,7 @@ class TestFullPipelineRecipesLoopsMovesCheckAndCli(unittest.TestCase):
 
         # Exact root displacement, timing, and directional signs on built moves
         fps = loops.FPS
-        self.assertEqual(len(self.clips["JogStart"].root), 41)
+        self.assertEqual(len(self.clips["JogStart"].root), 23)
         self.assertEqual(len(self.clips["SprintStart"].root), 58)
         self.assertAlmostEqual(float(self.clips["JogStart"].root[0, 0]), 0.0, places=5)
         self.assertAlmostEqual(float((self.clips["JogStart"].root[-1, 0] - self.clips["JogStart"].root[-2, 0]) * fps), 380.0, delta=2.0)
@@ -1361,6 +1425,59 @@ class TestFullPipelineRecipesLoopsMovesCheckAndCli(unittest.TestCase):
         self.assertEqual(len(land_clip.pelvis), 40)
         self.assertLess(float(land_clip.pelvis[9, 2]), 72.0)  # deep landing crouch at t=0.15s
         self.assertGreater(float(land_clip.pelvis[-1, 2]), 83.0)  # recovered upright by end
+
+    def test_jog_start_steps_straight_into_the_left_strike(self):
+        start, jog = self.clips["JogStart"], self.clips["Jog"]
+        # The two feet already down in Idle lift in turn. Only the right foot lands inside
+        # the start. The left landing is shared with key zero of the loop, which owns its contact.
+        self.assertEqual([(c.side, c.on) for c in start.contacts if c.on >= 0.0], [("r", 10 / 60)])
+        self.assertEqual([(c.side, c.on) for c in jog.contacts if c.on == 0.0], [("l", 0.0)])
+        t = np.arange(len(start.root)) / loops.FPS
+        self.assertEqual(t[-1], 22 / 60)
+        np.testing.assert_array_equal(np.flatnonzero(moves.planted_frames(start.contacts, "l", t)), np.arange(9))
+        np.testing.assert_array_equal(np.flatnonzero(moves.planted_frames(start.contacts, "r", t)), np.r_[0:2, 10:17])
+        # The short step changes the spacing of the contacts, not the acceleration to 380 cm/s.
+        np.testing.assert_allclose(start.root[:, 0], 380.0 * np.where(t <= .25, 2.0 * t**2, t - .125), atol=1e-6)
+        rig = self.studio.rig
+        foot = [rig.index["foot_l"], rig.index["ball_l"]]
+        final = rig.forward(start.turn[-1:], start.pelvis[-1:])[0, foot]
+        strike = rig.forward(jog.turn[:1], jog.pelvis[:1])[0, foot]
+        self.assertLess(float(np.linalg.norm(final - strike, axis=1).max()), check.LIMITS["drift_cm"])
+
+    def test_running_leap_rejoins_the_jog_on_the_opposite_foot(self):
+        rig, jog = self.studio.rig, self.clips["Jog"]
+        feet = [rig.index[f"{bone}_{side}"] for side in "lr" for bone in ("foot", "ball")]
+        for name, frame in (("JumpRunL", len(jog.turn) // 2), ("JumpRunR", 0)):
+            leap = self.clips[name]
+            landing = rig.forward(leap.turn[-1:], leap.pelvis[-1:])[0, feet]
+            strike = rig.forward(jog.turn[frame:frame + 1], jog.pelvis[frame:frame + 1])[0, feet]
+            np.testing.assert_allclose(landing, strike, atol=1e-6, err_msg=name)
+
+    def test_running_leap_forearms_roll_smoothly(self):
+        rig = self.studio.rig
+        for name in ("JumpRunL", "JumpRunR"):
+            for side in "lr":
+                elbow = f"lowerarm_{side}"
+                turn = self.clips[name].turn[:, rig.index[elbow]]
+                axis = rig_mod.unit(rig.offset(elbow, f"hand_{side}"))
+                # Resolve each change in the forearm's own axes so lifting the arm doesn't count
+                # as roll. Sum absolute twists so a snap and its return cannot cancel out.
+                roll = rig_mod.twist(turn[:-1].transpose(0, 2, 1) @ turn[1:], axis)
+                travel = np.convolve(np.abs(roll), np.ones(5), mode="valid")
+                self.assertLess(float(travel.max()), 10.0, f"{name} {elbow} from frame {travel.argmax()}")
+
+    def test_export_check_rejects_a_forearm_snap_and_return(self):
+        rig = self.studio.rig
+        clip = self.clips["JumpRunR"]
+        turn = clip.turn.copy()
+        axis = rig_mod.unit(rig.offset("lowerarm_l", "hand_l"))
+        arm = rig.index["lowerarm_l"]
+        turn[10, arm] = turn[10, arm] @ rig_mod.about(axis, 8.)
+        at = rig.forward(turn, clip.pelvis)
+        row = build_clips.measure(self.studio, clip, turn, at)
+        self.assertGreater(row["forearm_roll_5_deg"][0], 10.)
+        self.assertLess(row["forearm_roll_5_deg"][1], 10.)
+        self.assertIn("forearm_roll_5_deg", row["faults"])
 
     def test_checker_measurements_penetration_and_all_fault_branches(self):
         checker = self.studio.checker

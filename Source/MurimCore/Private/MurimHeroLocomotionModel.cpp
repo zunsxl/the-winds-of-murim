@@ -135,8 +135,29 @@ FTurningRoom RoomWhileTurning(double RoomCm, double StopRoomCm, double OffDeg, d
 	const double KeyCm = RoomCm / MurimCoreMath::LutCosDeg(ThenDeg);
 	// A key that points at it aslant makes that too much. All but round, the way she goes leads to the same wall.
 	const double GoesCm = StopRoomCm * MurimCoreMath::LutCosDeg(OffDeg) / MurimCoreMath::LutCosDeg(ThenDeg);
+	if (bTurnsIn && StopRoomCm < NoWallCm - WallGapCm && ThenDeg > 0.0)
+	{
+		// Two sweeps onto the same wall give its slant. Interpolate inverse
+		// distance along the turn, as the dot product with its normal.
+		const double Toward = MurimCoreMath::LutSinDeg(ThenDeg) / (StopRoomCm + WallGapCm) +
+		                      MurimCoreMath::LutSinDeg(OffDeg - ThenDeg) / (RoomCm + WallGapCm);
+		const double Across = MurimCoreMath::LutSinDeg(OffDeg) / FMath::Max(Toward, TinySec);
+		return FTurningRoom{FMath::Max(0.0, Across - WallGapCm), KeyCm};
+	}
 	const bool bSameWall = OffDeg < WallBesideMinDeg || bTurnsIn;
 	return FTurningRoom{bSameWall ? FMath::Min(KeyCm, GoesCm) : KeyCm, KeyCm};
+}
+
+/** How long the phase now beginning or going on has lasted. Last is the motion published before it. */
+double PhaseAgeSec(EMurimHeroPhase Phase, const FMurimHeroMotion& Last, double PivotSec, double DeltaSeconds)
+{
+	if (Phase == EMurimHeroPhase::Pivot)
+	{
+		// One pivot can replace another without a change of phase. Keep the
+		// published age at zero on the first frame of each, as for other phases.
+		return FMath::Max(0.0, PivotSec - DeltaSeconds);
+	}
+	return Phase == Last.Phase ? Last.PhaseTimeSec + DeltaSeconds : 0.0;
 }
 } // namespace
 
@@ -646,8 +667,9 @@ void FMurimHeroLocomotionModel::BeginPivot()
 	Drive = EDrive::Pivot;
 	SetRamp(SpeedCmPerSec, 0.0, Pivot.BrakeSec, false);
 	PlanSettle();
-	// A straight reversal turns away from the planted foot. Anything less takes the short way round.
-	Pivot.TurnSign = FMath::Abs(TurnDeg) > 175.0 ? (bPlantLeft ? 1.0 : -1.0) : (TurnDeg < 0.0 ? -1.0 : 1.0);
+	// Keep the short way back if she has not finished the preceding turn.
+	// Only a true half-turn needs the planted foot to decide the side.
+	Pivot.TurnSign = FMath::Abs(TurnDeg) > 179.0 ? (bPlantLeft ? 1.0 : -1.0) : (TurnDeg < 0.0 ? -1.0 : 1.0);
 }
 
 void FMurimHeroLocomotionModel::AimPivot()
@@ -839,7 +861,39 @@ void FMurimHeroLocomotionModel::TurnLegs(double DeltaSeconds)
 	        : TravelYawDeg + MurimCoreMath::MoveTowards(OffsetDeg, 0.0, RestTurnDegPerSec * DeltaSeconds);
 	// A new aim halfway through a pivot changes where the hips go, never where they are.
 	const double Turn = MurimCoreMath::ShortestAngleDeltaDeg(FacingYawDeg, HipsYawDeg);
-	FacingYawDeg = NormalizeYaw(FacingYawDeg + MurimCoreMath::MoveTowards(0.0, Turn, MaxHipsDegPerSec * DeltaSeconds));
+	// The shorter jog stop can leave her facing backwards before the
+	// player has finished a cut. Let the fastest part wait for push-off.
+	// A longer sprint step needs the full turn to clear the support.
+	constexpr double JogBrakeDegPerSec = 900.0;
+	double MaxRate = MaxHipsDegPerSec;
+	if (bBraking)
+	{
+		const double Span = FMath::Max(1.0, Config.SprintSpeedCmPerSec - Config.JogSpeedCmPerSec);
+		const double Fast = FMath::Clamp((Ramp.From - Config.JogSpeedCmPerSec) / Span, 0.0, 1.0);
+		MaxRate = FMath::Lerp(JogBrakeDegPerSec, MaxHipsDegPerSec, Fast);
+	}
+	double Change = MurimCoreMath::MoveTowards(0.0, Turn, MaxRate * DeltaSeconds);
+	if (Drive == EDrive::Pivot && DeltaSeconds > TinySec)
+	{
+		// A new aim can send the hips straight from full speed one way to
+		// full speed the other. Take the turn out of the planted leg first.
+		constexpr double MaxAccelDegPerSec2 = 40000.0;
+		Pivot.HipRateDegPerSec = MurimCoreMath::MoveTowards(Pivot.HipRateDegPerSec, Change / DeltaSeconds,
+		                                                    MaxAccelDegPerSec2 * DeltaSeconds);
+		const double Carried = Pivot.HipRateDegPerSec * DeltaSeconds;
+		Change = Carried * Turn < 0.0 || FMath::Abs(Carried) < FMath::Abs(Turn) ? Carried : Turn;
+		Pivot.TurnedDeg += Change;
+	}
+	FacingYawDeg = NormalizeYaw(FacingYawDeg + Change);
+}
+
+/** Judge a new request from the way she faces now. Close to a half-turn
+ *  the planted foot breaks the tie for the torso and the hips together. */
+double FMurimHeroLocomotionModel::PivotGapDeg(double AimYawDeg) const
+{
+	constexpr double ContinueDeg = 150.0;
+	const double Gap = MurimCoreMath::ShortestAngleDeltaDeg(FacingYawDeg, AimYawDeg);
+	return Gap * Pivot.TurnSign < -ContinueDeg ? Gap + 360.0 * Pivot.TurnSign : Gap;
 }
 
 /** Where the hips should be this long into the pivot. */
@@ -849,12 +903,7 @@ double FMurimHeroLocomotionModel::PivotHipsYaw(double TimeSec) const
 	const double To = Pivot.BrakeSec + Pivot.HoldSec + PivotFaceDriveShare * Pivot.DriveSec;
 	const double Share = MurimCoreMath::Smoothstep01((TimeSec - From) / FMath::Max(To - From, 0.01));
 	const double AimYawDeg = Pivot.bDriving ? TravelYawDeg : Pivot.AimYawDeg;
-	double TurnDeg = MurimCoreMath::ShortestAngleDeltaDeg(Pivot.FromYawDeg, AimYawDeg);
-	if (TurnDeg * Pivot.TurnSign < -90.0)
-	{
-		TurnDeg += 360.0 * Pivot.TurnSign; // Keep going the way the hips already turn
-	}
-	return Pivot.FromYawDeg + TurnDeg * Share;
+	return Pivot.FromYawDeg + (Pivot.TurnedDeg + PivotGapDeg(AimYawDeg)) * Share;
 }
 
 void FMurimHeroLocomotionModel::StepTorso(double DeltaSeconds)
@@ -862,13 +911,8 @@ void FMurimHeroLocomotionModel::StepTorso(double DeltaSeconds)
 	const bool bTurning = bWantsMove && !bHeld;
 	const double Gap = bTurning ? MurimCoreMath::ShortestAngleDeltaDeg(FacingYawDeg, WantedYawDeg) : 0.0;
 	const double Reach = FMath::Min(Config.TorsoLeadMaxDeg, TurnRate(SpeedCmPerSec) * Config.TorsoLeadSec);
-	double Lead = MurimCoreMath::Clamp(Gap, -Reach, Reach);
-	TurnLeftDeg = Gap;
-	if (Drive == EDrive::Pivot && Gap * Pivot.TurnSign < 0.0 && FMath::Abs(Gap) > 90.0)
-	{
-		Lead = Reach * Pivot.TurnSign;
-		TurnLeftDeg += 360.0 * Pivot.TurnSign;
-	}
+	TurnLeftDeg = Drive == EDrive::Pivot && bTurning ? PivotGapDeg(WantedYawDeg) : Gap;
+	const double Lead = MurimCoreMath::Clamp(TurnLeftDeg, -Reach, Reach);
 	const double Rate = Config.TorsoLeadMaxDeg / FMath::Max(Config.TorsoLeadSec, 0.01);
 	TorsoLeadDeg = MurimCoreMath::MoveTowards(TorsoLeadDeg, Lead, Rate * DeltaSeconds);
 }
@@ -1045,9 +1089,12 @@ void FMurimHeroLocomotionModel::Publish(double DeltaSeconds)
 	const double Speed = bStill ? 0.0 : bAir ? SpeedCmPerSec : SpeedCmPerSec * TurnPace;
 	const FMurimVec2 Direction = DirectionOf(TravelYawDeg);
 	const EMurimHeroPhase Phase = CurrentPhase();
-	Motion.PhaseTimeSec = Phase == Motion.Phase ? Motion.PhaseTimeSec + DeltaSeconds : 0.0;
+	Motion.PhaseTimeSec = PhaseAgeSec(Phase, Motion, Pivot.TimeSec, DeltaSeconds);
 	Motion.Phase = Phase;
 	Motion.PhaseAlpha = CurrentPhaseAlpha();
+	Motion.bRoundingPlant = Drive == EDrive::Pivot && Pivot.TimeSec >= PivotFaceBrakeShare * Pivot.BrakeSec;
+	Motion.BrakeLeftSec =
+	    Drive == EDrive::Stop || (Drive == EDrive::Pivot && !Pivot.bDriving) ? Ramp.GetRemainingSec() : 0.0;
 	Motion.Gait = bStill ? EMurimHeroGait::Idle : LastGait;
 
 	Motion.VelocityCmPerSec = bAir ? AirVelocity : FMurimVec2{Direction.X * Speed, Direction.Y * Speed};

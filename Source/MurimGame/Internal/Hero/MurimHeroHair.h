@@ -109,6 +109,12 @@ private:
 		bool bLink = false; // Half-way to the point above
 	};
 
+	struct FTouches
+	{
+		TStaticArray<FTouch, MaxTouches> Items;
+		int32 Count = 0;
+	};
+
 	/** The line through both shoulders, facing the way the chest does. */
 	struct FShoulderLine
 	{
@@ -148,9 +154,8 @@ private:
 	void Swing(FChain& Chain) const;
 	/** Her body as limits on the speed of every point near it, met all at once. */
 	void KeepClear(FChain& Chain) const;
-	void AddTouch(const FChain& Chain, int32 Index, int32 Slot, bool bLink, TStaticArray<FTouch, MaxTouches>& Touches,
-	              int32& InOutCount) const;
-	void AddFront(const FChain& Chain, int32 Index, TStaticArray<FTouch, MaxTouches>& Touches, int32& InOutCount) const;
+	void AddTouch(const FChain& Chain, int32 Index, int32 Slot, bool bLink, FTouches& Touches) const;
+	void AddFront(const FChain& Chain, int32 Index, FTouches& Touches) const;
 	static void Move(FChain& Chain);
 	/** Takes every step the time allows, over the part of the body's movement that belongs to it. */
 	void CatchUp(const FMurimHeroHairInput& Input);
@@ -175,6 +180,7 @@ private:
 	                   FVector::ZeroVector}; // At the top, half-way, at the end
 	double HeadRise = 0.0;                   // How fast her head rises, smoothed
 	double Spin = 0.0;                       // How fast she comes round, in radians a second, dying away softly
+	double TurnSpeed = 0.0;
 	double Turning = 0.0;                    // 1 while she turns to another heading
 	double Owed = 0.0;                       // Time that has passed and not been stepped through yet
 	double SinceSec = 0.0;                   // Since LastToWorld
