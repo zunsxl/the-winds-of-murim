@@ -45,7 +45,7 @@ SCRIPTS = ROOT / "Saved/Residents/scripts"
 LOGS = ROOT / "Saved/Crossings/logs"
 CAMERAS = ROOT / "Saved/Residents/cameras.json"
 LENSES = {"play": 75., "face": 24.}
-CAMERA_RULES = 5  # count up when `camera` changes, so that kept cameras are searched again
+CAMERA_RULES = 6  # count up when `camera` changes, so that kept cameras are searched again
 SEEN_CM = 12000.  # beyond this a person is under 25 pixels tall and carries no judgement
 # How a picture is taken, as far as it can change one. Part of the seal.
 HOW = ["TSR", 100.0, .35, city_capture.PRESETS, city_capture.SETTLE_FRAMES, city_capture.FIRST_SETTLE_FRAMES, 45, 16, 30]
@@ -54,7 +54,8 @@ HEAD_CM = 23.  # chin to crown
 EYES = {  # blink, look to the person's own right, look up
     "open": (0, 0, 0), "half": (.5, 0, 0), "closed": (1, 0, 0), "left": (0, -25, 0), "right": (0, 25, 0),
     "up": (0, 0, 18), "down": (0, 0, -18)}
-LODS = (480, 520, 780, 820, 1500)  # cm from the lens to the middle of the body
+LODS = (780, 820, 1550, 1650)  # cm from the lens to the middle of the body, a pair on both sides of 8 and of 16 m
+PARTNER = {780: 820, 820: 780, 1550: 1650, 1650: 1550}  # seen from the same side, or both left out
 FRONT = tuple(s * a for a in (0, 12, 25, 40, 60, 80, 100, 120, 150, 180) for s in ((1, -1) if 0 < a < 180 else (1,)))
 VIEWS = {  # lens, cm from the person, lens height, aim height as a share of the body, angles to try from the front
     "portrait": ("face", 200, None, None, (0, 8, -8, 16, -16, 25, -25)),
@@ -62,20 +63,23 @@ VIEWS = {  # lens, cm from the person, lens height, aim height as a share of the
     "back": ("play", 300, 150, .55, (145, -145, 130, -130, 160, -160, 180, 115, -115, 100, -100)),
     "shoulder": ("play", 200, 158, .8, (0, 12, -12, 25, -25, 40, -40)),
     **{f"lod{cm}": ("play", cm, 150, .55, FRONT) for cm in LODS},
-    "level": ("play", 650, 150, .52, FRONT),  # one fixed camera for all three detail levels, forced one after the other
+    "level": ("play", 800, 150, .52, FRONT),  # one fixed camera for all three detail levels, forced one after the other
 }
 LEVELS = {f"level{n}": n for n in (0, 1, 2)}
-NARROW = {"figure": (400, 350, 300), "back": (220,), "level": (550, 450, 380, 320)}  # cm, where the usual distance ends in a wall
+# Views that borrow the camera of another one.
+CAMERA_OF = {**{f"eyes-{k}": "portrait" for k in EYES}, **{k: "level" for k in LEVELS}, "shoulder-closed": "shoulder"}
+NARROW = {"figure": (400, 350, 300), "back": (220,), "level": (700, 600, 500, 400, 320)}  # cm, where the usual distance ends in a wall
 # Set by hand where a picture showed what the sight lines miss: (view, id) -> (distance, angle from the front).
-HAND = {("figure", 22): (285, 0)}  # from the usual distance the lattice of the shrine front frames him
+HAND = {("figure", 22): (450, -12)}  # straight in front, a post of the shrine cuts the frame
 GROUPS = {"portrait": ["portrait"], "eyes": [f"eyes-{k}" for k in EYES], "figure": ["figure"], "back": ["back"],
-          "shoulder": ["shoulder"], "lod": [f"lod{cm}" for cm in LODS], "levels": list(LEVELS)}
-NOON_ONLY = ("eyes", "lod", "back", "levels")
+          "shoulder": ["shoulder"], "closed": ["shoulder-closed"], "lod": [f"lod{cm}" for cm in LODS], "levels": list(LEVELS)}
+NOON_ONLY = ("eyes", "lod", "back", "closed", "levels")
 MAY_LACK = ("lod",)  # distances that a room does not have. Any other view without a camera fails the run
 RAIN_VIEWS = ("portrait", "figure")
 LOW_VIEWS = ("portrait", "eyes", "figure")
 LOW_EYES = ("eyes-closed", "eyes-left")  # Low starts one detail level lower, so its lids and eyes need their own proof
-STAGES = (("epic", ("portrait", "eyes")), ("epic", ("figure", "shoulder", "back")), ("low", LOW_VIEWS), ("epic", ("lod", "levels")))
+STAGES = (("epic", ("portrait", "eyes")), ("epic", ("figure", "shoulder", "closed", "back")),
+          ("epic", ("lod", "levels")), ("low", LOW_VIEWS))
 PEOPLE_PER_LAUNCH, PEOPLE_PER_SCRIPT = 24, 6
 NEXT_FRAMES, FACE_FRAMES, LEVEL_FRAMES = 45, 16, 30  # settling after a new angle, eye pose or level
 
@@ -99,40 +103,51 @@ def others_in_front(eye, target, others):
 
 
 def camera(name, row, body, others=()):
-    """The first clear pose for one view: {"pose", "sideDeg", "lens"}, or {"missing": why}."""
-    lens, reach, high, share, angles = VIEWS[name]
+    """The first clear pose for one view: {"pose", "sideDeg", "lens"}, or {"missing": why}. A distance on one side of a
+    level change takes the side from which its partner is clear too, so that only the distance differs."""
+    lens, reach, _, _, angles = VIEWS[name]
+    hand = HAND.get((name, row["id"]))
+    why = "no angle was tried"
+    for far, side in [hand] if hand else [(far, side) for far in (reach, *NARROW.get(name, ())) for side in angles]:
+        found = pose_at(name, far, side, row, body, others)
+        if "missing" not in found and name.startswith("lod"):
+            other = pose_at(name, PARTNER[far], side, row, body, others)
+            found = other if "missing" in other else found
+        if "missing" not in found:
+            return found
+        why = found["missing"]
+    return {"missing": why, "lens": lens}
+
+
+def pose_at(name, far, side, row, body, others):
+    """One pose, checked against what is drawn."""
+    lens, _, high, share, _ = VIEWS[name]
     feet, tall = np.asarray(row["feetCm"], float), body["maxCm"][2]
     face = turned([body["eyeCm"]], row)[0]
     middle = feet + (0, 0, tall / 2)
     centre = face if name == "portrait" else feet
     target = face - (0, 0, 3) if name == "portrait" else feet + (0, 0, tall * share)
-    why = "no angle was tried"
-    for far, side in ([HAND[name, row["id"]]] if (name, row["id"]) in HAND else
-                      [(far, side) for far in (reach, *NARROW.get(name, ())) for side in angles]):
-        a = math.radians(row["yawDeg"] + side)
-        z = face[2] if name == "portrait" else feet[2] + high
-        flat = math.sqrt(max(1., far ** 2 - (z - middle[2]) ** 2)) if name.startswith("lod") else far
-        eye = np.array([centre[0] + math.cos(a) * flat, centre[1] + math.sin(a) * flat, z])
-        yaw, pitch = aim(eye, target)
-        wide = 24. * np.array([-math.sin(a), math.cos(a), 0])
-        see = [face, face + wide - (0, 0, 8), face - wide - (0, 0, 8)]
-        if name != "portrait":
-            see += [middle, middle + wide, middle - wide]
-        if name not in ("portrait", "shoulder"):
-            hand = wide * 1.4 + (0, 0, 95)
-            see += [feet + (0, 0, 10), feet + hand, feet + hand * (-1, -1, 1), feet + wide * .7 + (0, 0, 10),
-                    feet - wide * .7 + (0, 0, 10)]
-        wall = others_in_front(eye, face, others) or next(
-            (hit for hit in (city.blocked(eye, p, skip=30) for p in see) if hit), None)
-        if wall:
-            why = f"{wall} stands in the way"
-            continue
-        if solid := lens_in(name, eye, yaw, pitch):
-            why = f"lens in {solid}"
-            continue
-        return {"pose": [round(float(v), 2) for v in (*eye, yaw, pitch)], "sideDeg": side, "lens": lens,
-                "farCm": round(float(np.linalg.norm(eye - (face if name == "portrait" else middle))), 1)}
-    return {"missing": why, "lens": lens}
+    a = math.radians(row["yawDeg"] + side)
+    z = face[2] if name == "portrait" else feet[2] + high
+    flat = math.sqrt(max(1., far ** 2 - (z - middle[2]) ** 2)) if name.startswith("lod") else far
+    eye = np.array([centre[0] + math.cos(a) * flat, centre[1] + math.sin(a) * flat, z])
+    yaw, pitch = aim(eye, target)
+    wide = 24. * np.array([-math.sin(a), math.cos(a), 0])
+    see = [face, face + wide - (0, 0, 8), face - wide - (0, 0, 8)]
+    if name != "portrait":
+        see += [middle, middle + wide, middle - wide]
+    if name not in ("portrait", "shoulder"):
+        hand = wide * 1.4 + (0, 0, 95)
+        see += [feet + (0, 0, 10), feet + hand, feet + hand * (-1, -1, 1), feet + wide * .7 + (0, 0, 10),
+                feet - wide * .7 + (0, 0, 10)]
+    wall = others_in_front(eye, face, others) or next(
+        (hit for hit in (city.blocked(eye, p, skip=30) for p in see) if hit), None)
+    if wall:
+        return {"missing": f"{wall} stands in the way"}
+    if solid := lens_in(name, eye, yaw, pitch):
+        return {"missing": f"lens in {solid}"}
+    return {"pose": [round(float(v), 2) for v in (*eye, yaw, pitch)], "sideDeg": side, "lens": lens,
+            "farCm": round(float(np.linalg.norm(eye - (face if name == "portrait" else middle))), 1)}
 
 
 def lens_in(name, eye, yaw, pitch):
@@ -256,7 +271,7 @@ def frame_seal(shot, build, seals, cast):
 
 
 def face(shot):
-    return EYES.get(shot["view"].removeprefix("eyes-"), EYES["open"])
+    return EYES["closed"] if shot["view"] == "shoulder-closed" else EYES.get(shot["view"].removeprefix("eyes-"), EYES["open"])
 
 
 # ---- the shot list -------------------------------------------------------------------------------------------------
@@ -273,7 +288,7 @@ def shot_list(rows, found, presets, conditions, groups, rain=False):
                     if (group in NOON_ONLY and condition != "noon") or (condition == "rainnoon" and group not in RAIN_VIEWS):
                         continue
                     for view in LOW_EYES if preset == "low" and group == "eyes" else GROUPS[group]:
-                        cam = found[row["id"]][{"eyes": "portrait", "levels": "level"}.get(group, view)]
+                        cam = found[row["id"]][CAMERA_OF.get(view, view)]
                         if "missing" in cam:
                             missing.append((row["id"], view, cam["missing"]))
                             continue

@@ -29,7 +29,7 @@ class Places(unittest.TestCase):
         self.assertEqual({row["key"]: faults for row, faults in results if faults}, {})
         self.assertEqual([row["id"] for row, _ in results], list(range(1, 25)))
         # Broken light rules that only the owner may accept. They stay visible and never count as a pass.
-        self.assertEqual([row["key"] for row, _ in results if row["pending"]], ["Shipwright", "Attendant"])
+        self.assertEqual([row["key"] for row, _ in results if row["pending"]], ["Shipwright"])
 
 
 class BadPlaces(unittest.TestCase):
@@ -208,7 +208,7 @@ class Captures(unittest.TestCase):
         cls.shots, _ = capture.shot_list(cls.rows, cls.found, ("epic", "low"), ("noon", "night"), capture.GROUPS, rain=True)
 
     def test_every_person_has_every_view(self):
-        noon, night, low, rain = 1 + 7 + 1 + 1 + 1 + 5 + 3, 3, 2 * 2 + 2, 2
+        noon, night, low, rain = 1 + 7 + 1 + 1 + 1 + 1 + 4 + 3, 3, 2 * 2 + 2, 2
         per_person = noon + night + low + rain
         self.assertEqual(len(self.shots), 24 * per_person)
         self.assertEqual(len({capture.raw_name(s) for s in self.shots}), len(self.shots))
@@ -360,7 +360,7 @@ class Captures(unittest.TestCase):
         self.assertEqual(self.launched(self.GOOD, game={"clock": {"year": 1, "season": 0, "day": 4, "tickInDay": 21604}}), 0)
 
     def test_a_missing_portrait_fails_the_run_and_a_missing_distance_does_not(self):
-        for view, code in (("portrait", 1), ("figure", 1), ("lod1500", 0)):
+        for view, code in (("portrait", 1), ("figure", 1), ("lod1550", 0)):
             found = copy.deepcopy(self.found)
             found[8][view] = {"missing": "wall", "lens": "play"}
             with mock.patch.object(capture, "cameras", return_value=found), mock.patch("builtins.print"), \
@@ -386,6 +386,23 @@ class Captures(unittest.TestCase):
                          line.format("/Game/Shuangjin/Textures/T_Wall.T_Wall"), "Playtest script finished: PASS"))
         self.assertEqual(capture.textures_built(log), 1)
 
+    def test_a_level_change_is_seen_from_one_side(self):
+        """Both pictures of a pair come from the same angle, or neither exists."""
+        row = next(r for r in self.rows if r["key"] == "Watchman")
+        near, far = (capture.camera(name, row, PEOPLE["Watchman"]) for name in ("lod780", "lod820"))
+        self.assertEqual(near["sideDeg"], far["sideDeg"])
+        self.assertAlmostEqual(far["farCm"] - near["farCm"], 40, delta=1)
+        only_near = lambda name, dist, *rest: {"missing": "wall"} if dist == 820 else {"pose": [0.] * 5, "sideDeg": 0}
+        with mock.patch.object(capture, "pose_at", side_effect=only_near):
+            for name in ("lod780", "lod820"):
+                self.assertIn("missing", capture.camera(name, row, PEOPLE["Watchman"]))
+
+    def test_closed_eyes_through_the_lens_of_the_game(self):
+        some = [s for s in self.shots if s["id"] == 1 and s["view"].startswith("shoulder") and s["condition"] == "noon"]
+        self.assertEqual({s["view"]: (s["lens"], capture.face(s)[0]) for s in some},
+                         {"shoulder": ("play", 0), "shoulder-closed": ("play", 1)})
+        self.assertEqual(len({tuple(s["pose"]) for s in some}), 1)
+
     def test_a_real_camera(self):
         """The Constable's portrait and figure from the city itself: the distance of VIEWS, aimed at him, and really in
         front of him."""
@@ -400,7 +417,7 @@ class Captures(unittest.TestCase):
             if view == "portrait":
                 self.assertGreaterEqual(capture.head_px({**cam, "preset": "low"}), 500)
         scribe = next(r for r in self.rows if r["key"] == "Scribe")
-        self.assertIn("missing", capture.camera("lod1500", scribe, PEOPLE["Scribe"]))  # her room ends before 15 m
+        self.assertIn("missing", capture.camera("lod1550", scribe, PEOPLE["Scribe"]))  # her room ends before 15 m
 
     def test_faces_are_large_enough(self):
         for shot in self.shots:
