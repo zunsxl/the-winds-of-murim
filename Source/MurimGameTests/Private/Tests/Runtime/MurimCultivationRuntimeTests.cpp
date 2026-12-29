@@ -21,202 +21,16 @@
 #include "Serialization/JsonSerializer.h"
 #include "Serialization/JsonWriter.h"
 #include "Tests/MurimCityDataScope.h"
+#include "Tests/Runtime/MurimCultivationTestHelper.h"
 #include "Tests/Runtime/MurimTestWorldHelper.h"
 #include "UserSettings/EnhancedInputUserSettings.h"
 #include <limits>
 
 // Every expectation here comes from docs/specs/p2-2-cultivation-paths.md, its technical spec and the public headers.
+// The cultivators practice the three Common Orthodox methods of docs/specs/p2-2-cultivation-methods.md, under which
+// every number of the paths spec holds as it stands.
 namespace MurimCultivationRuntimeTest
 {
-constexpr EAutomationTestFlags CultFlags = EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext |
-                                           EAutomationTestFlags::CommandletContext |
-                                           EAutomationTestFlags::ProductFilter;
-
-using ECultPath = EMurimCultivationPath;
-using ECultDoing = EMurimCultivationActivity;
-using ECultPlace = EMurimCultivationSurroundings;
-
-constexpr double CultTicksPerHour = 43200.0 / 24.0;
-constexpr double CultNear = 1e-6;
-constexpr ECultPath CultPaths[] = {ECultPath::Body, ECultPath::Essence, ECultPath::Soul};
-
-/** The refusals below may log. Those lines are not what is judged. */
-void AllowRefusalLogs(FAutomationTestBase& Test)
-{
-	for (const TCHAR* Line : {TEXT("falling back to compiled defaults"), TEXT("Failed to read file"),
-	                          TEXT("Failed to find object"), TEXT("Failed loading tagged")})
-	{
-		Test.AddExpectedMessagePlain(Line, ELogVerbosity::Warning, EAutomationExpectedMessageFlags::Contains, -1);
-	}
-}
-
-/** A world with a running clock and nothing else. */
-struct FCultRig
-{
-	FMurimScopedTestWorld Scope;
-	UMurimTimeWeatherSubsystem* Clock = nullptr;
-	UMurimCultivationSubsystem* Paths = nullptr;
-
-	FCultRig() : Scope(true)
-	{
-		if (Scope.World)
-		{
-			Clock = Scope.World->GetSubsystem<UMurimTimeWeatherSubsystem>();
-			Paths = Scope.World->GetSubsystem<UMurimCultivationSubsystem>();
-		}
-		if (Clock)
-		{
-			Clock->StartNewSession();
-		}
-	}
-	bool IsReady(FAutomationTestBase& Test) const
-	{
-		return Test.TestTrue(TEXT("World, clock and paths exist"), Clock && Paths);
-	}
-	FMurimCultivationModel& Model() const
-	{
-		return Paths->GetModel();
-	}
-	double Reserve(ECultPath Path) const
-	{
-		return Paths->GetModel().GetReserve(Path);
-	}
-	void PassHours(int32 Hours) const
-	{
-		for (; Hours > 0; Hours -= 24)
-		{
-			Clock->ExecutePassTime(EMurimPassTimePreset::CustomHours, FMath::Min(Hours, 24));
-		}
-	}
-	void PassTicks(uint64 Ticks) const
-	{
-		Clock->AdvanceTimeTicks(Ticks);
-	}
-	/** Real frames of a tenth of a second, as in play. */
-	void Play(int32 Frames) const
-	{
-		for (int32 Frame = 0; Frame < Frames; ++Frame)
-		{
-			Clock->Tick(0.1f);
-		}
-	}
-	double HoursOnClock() const
-	{
-		return static_cast<double>(Clock->GetClockModel().GetTotalTicks()) / CultTicksPerHour;
-	}
-};
-
-/** Trains one path to a rank through the public rules, with a success at every trial. */
-bool CultClimb(FMurimCultivationModel& Model, ECultPath Path, int32 Stages)
-{
-	while (Model.GetRank(Path).StagesEntered < Stages)
-	{
-		const int32 Before = Model.GetRank(Path).StagesEntered;
-		const bool bTrial = Model.GetRank(Path).IsAtThreshold();
-		Model.Train(Path, Model.GetRemainingSessions(Path));
-		if (bTrial)
-		{
-			Model.RecordDemonstration(Path, Model.PreviewBreakthrough(Path).RequiredDepth);
-			const int32 Trial = Model.BeginBreakthrough(Path);
-			if (Trial == 0 || !Model.ResolveBreakthrough(Path, Trial, EMurimTrialOutcome::Success))
-			{
-				return false;
-			}
-		}
-		if (Model.GetRank(Path).StagesEntered != Before + 1)
-		{
-			return false;
-		}
-	}
-	return true;
-}
-
-bool CultOverstrain(FMurimCultivationModel& Model, ECultPath Path)
-{
-	Model.Train(Path, Model.GetRemainingSessions(Path));
-	const int32 Trial = Model.BeginBreakthrough(Path);
-	return Trial != 0 && Model.ResolveBreakthrough(Path, Trial, EMurimTrialOutcome::Overstrain) &&
-	       Model.IsInjured(Path);
-}
-
-void CultDrain(FMurimCultivationModel& Model)
-{
-	for (const ECultPath Path : CultPaths)
-	{
-		Model.TrySpend(Path, Model.GetReserve(Path));
-	}
-}
-
-/** Early 1 on every path with every reserve empty. */
-bool CultStartEmpty(FAutomationTestBase& Test, const FCultRig& Rig)
-{
-	Rig.Paths->StartNewSession();
-	FMurimCultivationModel& Model = Rig.Model();
-	bool bReady = true;
-	for (const ECultPath Path : CultPaths)
-	{
-		bReady &= CultClimb(Model, Path, 1);
-	}
-	CultDrain(Model);
-	for (const ECultPath Path : CultPaths)
-	{
-		bReady &= Model.GetReserve(Path) == 0.0;
-	}
-	return Test.TestTrue(TEXT("Early 1 on every path with empty reserves"), bReady);
-}
-
-/** Early 1 on every path with every reserve full. */
-bool CultStartFull(FAutomationTestBase& Test, const FCultRig& Rig)
-{
-	Rig.Paths->StartNewSession();
-	bool bReady = true;
-	for (const ECultPath Path : CultPaths)
-	{
-		bReady &= CultClimb(Rig.Model(), Path, 1) && Rig.Reserve(Path) == 100.0;
-	}
-	return Test.TestTrue(TEXT("Early 1 on every path with full reserves"), bReady);
-}
-
-FString CultDifference(const FMurimCultivationState& Actual, const FMurimCultivationState& Expected,
-                       double Tolerance = 0.0)
-{
-	FString Text;
-	if (Actual.SchemaVersion != Expected.SchemaVersion)
-	{
-		Text += FString::Printf(TEXT(" schema %d not %d"), Actual.SchemaVersion, Expected.SchemaVersion);
-	}
-	for (const ECultPath Path : CultPaths)
-	{
-		const FMurimCultivationPathState& A = Actual.Paths[static_cast<int32>(Path)];
-		const FMurimCultivationPathState& E = Expected.Paths[static_cast<int32>(Path)];
-		const bool bSame = A.StagesEntered == E.StagesEntered && A.Sessions == E.Sessions &&
-		                   A.DemonstratedDepth == E.DemonstratedDepth &&
-		                   FMath::Abs(A.Reserve - E.Reserve) <= Tolerance &&
-		                   FMath::Abs(A.InjuryHoursLeft - E.InjuryHoursLeft) <= Tolerance &&
-		                   A.TrialsBegun == E.TrialsBegun && A.bTrialActive == E.bTrialActive;
-		if (!bSame)
-		{
-			auto Describe = [](const FMurimCultivationPathState& S)
-			{
-				return FString::Printf(
-				    TEXT("{stage %d, sessions %d, depth %d, reserve %.9f, injury %.9f, trials %d%s}"), S.StagesEntered,
-				    S.Sessions, static_cast<int32>(S.DemonstratedDepth), S.Reserve, S.InjuryHoursLeft, S.TrialsBegun,
-				    S.bTrialActive ? TEXT(", under way") : TEXT(""));
-			};
-			Text +=
-			    FString::Printf(TEXT(" path %d is %s, not %s"), static_cast<int32>(Path), *Describe(A), *Describe(E));
-		}
-	}
-	return Text;
-}
-
-bool CultSame(FAutomationTestBase& Test, const FString& What, const FMurimCultivationState& Actual,
-              const FMurimCultivationState& Expected, double Tolerance = 0.0)
-{
-	const FString Difference = CultDifference(Actual, Expected, Tolerance);
-	return Test.TestTrue(Difference.IsEmpty() ? What : What + TEXT(":") + Difference, Difference.IsEmpty());
-}
-
 // ---------------------------------------------------------------------------------------------------------------- Data
 
 /** One number of the data file: its value in the product rules, a different legal value and its legal ends. */
@@ -232,7 +46,8 @@ struct FCultField
 };
 
 // The recovery times bound each other, so their ends here are those that the tuned neighbours leave. Favorable
-// circulation is the one that Blood Essence is held against, and ordinary circulation the one that Soul Essence is.
+// circulation is the one that Blood Essence is held against, and circulation on thin ground the one that Soul Essence
+// is. Grades, realms, stagnation bands and re-attunements bound their neighbours in the same way.
 const FCultField CultFields[] = {
     {TEXT("sessionsPerStage"), true, 10, 12, 1, 1000,
      [](const FMurimCultivationConfig& C) -> double { return C.SessionsPerStage; }},
@@ -262,14 +77,88 @@ const FCultField CultFields[] = {
      [](const FMurimCultivationConfig& C) -> double { return C.BloodEssenceLullHours; }},
     {TEXT("essenceFavorableHours"), false, 4, 6, 4, 10,
      [](const FMurimCultivationConfig& C) -> double { return C.EssenceFavorableHours; }},
-    {TEXT("essenceHours"), false, 8, 10, 6, 60,
+    {TEXT("essenceHours"), false, 8, 10, 6, 20,
      [](const FMurimCultivationConfig& C) -> double { return C.EssenceHours; }},
-    {TEXT("soulEssenceHours"), false, 96, 120, 20, 2400,
+    {TEXT("essenceThinHours"), false, 16, 20, 10, 60,
+     [](const FMurimCultivationConfig& C) -> double { return C.EssenceThinHours; }},
+    {TEXT("soulEssenceHours"), false, 96, 120, 40, 2400,
      [](const FMurimCultivationConfig& C) -> double { return C.SoulEssenceHours; }},
     {TEXT("rehabilitationHours"), false, 48, 60, 1, 720,
      [](const FMurimCultivationConfig& C) -> double { return C.RehabilitationHours; }},
     {TEXT("injuredBloodEssenceShare"), false, 0.5, 0.6, 0.1, 0.95,
      [](const FMurimCultivationConfig& C) -> double { return C.InjuredBloodEssenceShare; }},
+    {TEXT("sectTrainingRate"), false, 1.15, 1.2, 1, 1.4,
+     [](const FMurimCultivationConfig& C) -> double { return C.Methods.SectTrainingRate; }},
+    {TEXT("grandTrainingRate"), false, 1.3, 1.4, 1.2, 1.75,
+     [](const FMurimCultivationConfig& C) -> double { return C.Methods.GrandTrainingRate; }},
+    {TEXT("supremeTrainingRate"), false, 1.5, 1.75, 1.4, 3,
+     [](const FMurimCultivationConfig& C) -> double { return C.Methods.SupremeTrainingRate; }},
+    {TEXT("sectReserveSaving"), false, 0.03, 0.05, 0, 0.08,
+     [](const FMurimCultivationConfig& C) -> double { return C.Methods.SectReserveSaving; }},
+    {TEXT("grandReserveSaving"), false, 0.06, 0.08, 0.05, 0.15,
+     [](const FMurimCultivationConfig& C) -> double { return C.Methods.GrandReserveSaving; }},
+    {TEXT("supremeReserveSaving"), false, 0.1, 0.15, 0.08, 0.25,
+     [](const FMurimCultivationConfig& C) -> double { return C.Methods.SupremeReserveSaving; }},
+    {TEXT("traitReserveSaving"), false, 0.05, 0.06, 0, 0.1,
+     [](const FMurimCultivationConfig& C) -> double { return C.Methods.TraitReserveSaving; }},
+    {TEXT("materialsPerStage"), false, 6, 8, 1, 1000,
+     [](const FMurimCultivationConfig& C) -> double { return C.Methods.MaterialsPerStage; }},
+    {TEXT("selfReliantMaterialRate"), false, 1.25, 1.5, 1, 3,
+     [](const FMurimCultivationConfig& C) -> double { return C.Methods.SelfReliantMaterialRate; }},
+    {TEXT("selfReliantGroundShare"), false, 0.25, 0.5, 0, 1,
+     [](const FMurimCultivationConfig& C) -> double { return C.Methods.SelfReliantGroundShare; }},
+    {TEXT("selfReliantTribulationIntensity"), false, 1.2, 1.3, 1, 3,
+     [](const FMurimCultivationConfig& C) -> double { return C.Methods.SelfReliantTribulationIntensity; }},
+    {TEXT("unorthodoxTribulationIntensity"), false, 1.25, 1.4, 1, 3,
+     [](const FMurimCultivationConfig& C) -> double { return C.Methods.UnorthodoxTribulationIntensity; }},
+    {TEXT("unorthodoxTrainingRate"), false, 1.25, 1.6, 1, 3,
+     [](const FMurimCultivationConfig& C) -> double { return C.Methods.UnorthodoxTrainingRate; }},
+    {TEXT("unorthodoxStagnationPerSession"), false, 3, 4, 0, 100,
+     [](const FMurimCultivationConfig& C) -> double { return C.Methods.UnorthodoxStagnationPerSession; }},
+    {TEXT("unorthodoxHeartStrainPerSession"), false, 0.5, 0.75, 0, 100,
+     [](const FMurimCultivationConfig& C) -> double { return C.Methods.UnorthodoxHeartStrainPerSession; }},
+    {TEXT("unorthodoxYamenHeat"), false, 10, 15, 0, 100,
+     [](const FMurimCultivationConfig& C) -> double { return C.Methods.UnorthodoxYamenHeat; }},
+    {TEXT("unorthodoxSectHostility"), false, 10, 25, 0, 100,
+     [](const FMurimCultivationConfig& C) -> double { return C.Methods.UnorthodoxSectHostility; }},
+    {TEXT("favorableTrainingRate"), false, 1.1, 1.2, 1, 3,
+     [](const FMurimCultivationConfig& C) -> double { return C.Methods.FavorableTrainingRate; }},
+    {TEXT("thinTrainingRate"), false, 0.8, 0.7, 0.1, 1,
+     [](const FMurimCultivationConfig& C) -> double { return C.Methods.ThinTrainingRate; }},
+    {TEXT("cloudedTrainingRate"), false, 0.85, 0.9, 0.6, 1,
+     [](const FMurimCultivationConfig& C) -> double { return C.Methods.CloudedTrainingRate; }},
+    {TEXT("stagnantTrainingRate"), false, 0.7, 0.6, 0.1, 0.9,
+     [](const FMurimCultivationConfig& C) -> double { return C.Methods.StagnantTrainingRate; }},
+    {TEXT("stagnationClearedPerDay"), false, 10, 12, 0.1, 100,
+     [](const FMurimCultivationConfig& C) -> double { return C.Methods.StagnationClearedPerDay; }},
+    {TEXT("daoHeartSettledPerDay"), false, 5, 6, 0.1, 100,
+     [](const FMurimCultivationConfig& C) -> double { return C.Methods.DaoHeartSettledPerDay; }},
+    {TEXT("sectEvolutionRealm"), true, 2, 3, 1, 5,
+     [](const FMurimCultivationConfig& C) -> double { return C.Methods.SectEvolutionRealm; }},
+    {TEXT("grandEvolutionRealm"), true, 4, 5, 3, 8,
+     [](const FMurimCultivationConfig& C) -> double { return C.Methods.GrandEvolutionRealm; }},
+    {TEXT("supremeEvolutionRealm"), true, 7, 8, 5, 9,
+     [](const FMurimCultivationConfig& C) -> double { return C.Methods.SupremeEvolutionRealm; }},
+    {TEXT("sectEvolutionHours"), false, 24, 30, 1, 720,
+     [](const FMurimCultivationConfig& C) -> double { return C.Methods.SectEvolutionHours; }},
+    {TEXT("grandEvolutionHours"), false, 36, 40, 1, 720,
+     [](const FMurimCultivationConfig& C) -> double { return C.Methods.GrandEvolutionHours; }},
+    {TEXT("supremeEvolutionHours"), false, 48, 50, 1, 720,
+     [](const FMurimCultivationConfig& C) -> double { return C.Methods.SupremeEvolutionHours; }},
+    {TEXT("lowRealmSwitchHours"), false, 24, 20, 1, 720,
+     [](const FMurimCultivationConfig& C) -> double { return C.Methods.LowRealmSwitchHours; }},
+    {TEXT("middleRealmSwitchHours"), false, 48, 45, 1, 720,
+     [](const FMurimCultivationConfig& C) -> double { return C.Methods.MiddleRealmSwitchHours; }},
+    {TEXT("highRealmSwitchHours"), false, 72, 80, 1, 720,
+     [](const FMurimCultivationConfig& C) -> double { return C.Methods.HighRealmSwitchHours; }},
+    {TEXT("reattunementSessions"), true, 4, 6, 2, 100,
+     [](const FMurimCultivationConfig& C) -> double { return C.Methods.ReattunementSessions; }},
+    {TEXT("familiarReattunementSessions"), true, 1, 2, 1, 6,
+     [](const FMurimCultivationConfig& C) -> double { return C.Methods.FamiliarReattunementSessions; }},
+    {TEXT("reattunementStart"), false, 0.7, 0.75, 0.1, 1,
+     [](const FMurimCultivationConfig& C) -> double { return C.Methods.ReattunementStart; }},
+    {TEXT("reattunementFloor"), false, 0.85, 0.8, 0.1, 1,
+     [](const FMurimCultivationConfig& C) -> double { return C.Methods.ReattunementFloor; }},
 };
 
 FString CultNumber(double Value)
@@ -359,6 +248,8 @@ struct FCultFiles
 		Config.SessionsPerStage = 77;
 		Config.EssenceCapacity = 777.0;
 		Config.InjuredBloodEssenceShare = 0.77;
+		Config.Methods.SupremeTrainingRate = 2.77;
+		Config.Methods.ReattunementSessions = 77;
 		const bool bLoaded = UMurimConfigFileLoader::LoadCultivationConfig(Config, Path);
 		const FString Wrong = CultWrongFields(Config, false);
 		Test.TestTrue(What + TEXT(" is refused and falls back whole.") + Wrong, !bLoaded && Wrong.IsEmpty());
@@ -372,91 +263,6 @@ struct FCultFiles
 		RefusesText(What, CultJson(Changes));
 	}
 };
-
-// --------------------------------------------------------------------------------------------------------------- Saves
-
-/** A save slot of our own that is gone when the test ends, however it ends. */
-struct FCultSlot
-{
-	FString Name = TEXT("CultivationTest_") + FGuid::NewGuid().ToString();
-
-	FCultSlot() = default;
-	~FCultSlot()
-	{
-		Remove();
-	}
-	FCultSlot(const FCultSlot&) = delete;
-	FCultSlot& operator=(const FCultSlot&) = delete;
-
-	void Remove() const
-	{
-		if (UGameplayStatics::DoesSaveGameExist(Name, 0))
-		{
-			UGameplayStatics::DeleteGameInSlot(Name, 0);
-		}
-	}
-	/** A sealed file, as the game writes it. */
-	bool Put(const FMurimCultivationState& State) const
-	{
-		UMurimCultivationSaveGame* Save = NewObject<UMurimCultivationSaveGame>();
-		Save->Write(State);
-		return Save->WriteToSlot(Name);
-	}
-	/** Any bytes at all, none included, which the engine's own function would not write. */
-	bool PutBytes(const TArray<uint8>& Data) const
-	{
-		return Data.IsEmpty()
-		           ? FFileHelper::SaveArrayToFile(
-		                 Data, *FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("SaveGames"), Name + TEXT(".sav")))
-		           : UGameplayStatics::SaveDataToSlot(Data, Name, 0);
-	}
-};
-
-/** A state that play can reach: Peak 1 ready for its trial, Mid 4 halfway through a step, and a trial under way. */
-FMurimCultivationState CultPossibleState()
-{
-	FMurimCultivationState State;
-	FMurimCultivationPathState& Body = State.Paths[0];
-	Body.StagesEntered = 4;
-	Body.Sessions = 10;
-	Body.Reserve = 50.0;
-	Body.TrialsBegun = 1;
-	FMurimCultivationPathState& Essence = State.Paths[1];
-	Essence.StagesEntered = 14;
-	Essence.Sessions = 3;
-	Essence.DemonstratedDepth = EMurimDaoDepth::Understanding;
-	Essence.Reserve = 500.5;
-	Essence.TrialsBegun = 4;
-	FMurimCultivationPathState& Soul = State.Paths[2];
-	Soul.StagesEntered = 4;
-	Soul.Sessions = 10;
-	Soul.DemonstratedDepth = EMurimDaoDepth::Glimpse;
-	Soul.Reserve = 25.0;
-	Soul.TrialsBegun = 2;
-	Soul.bTrialActive = true;
-	return State;
-}
-
-/** Progress worth losing: Mid 1, Early 1 and an injured Peak 1 under treatment. */
-bool CultSetPresent(FAutomationTestBase& Test, const FCultRig& Rig)
-{
-	Rig.Paths->StartNewSession();
-	FMurimCultivationModel& Model = Rig.Model();
-	const bool bReady = CultClimb(Model, ECultPath::Body, 2) && CultClimb(Model, ECultPath::Essence, 1) &&
-	                    CultClimb(Model, ECultPath::Soul, 4) && CultOverstrain(Model, ECultPath::Soul);
-	Model.TrySpend(ECultPath::Essence, 40.0);
-	Rig.Paths->SetActivity(ECultDoing::Rehabilitation, ECultPath::Soul);
-	return Test.TestTrue(TEXT("There is present progress to keep"), bReady);
-}
-
-void CultExpectRefusedLoad(FAutomationTestBase& Test, const FCultRig& Rig, const FString& Slot, const FString& What)
-{
-	const FMurimCultivationState Before = Rig.Model().GetState();
-	const ECultDoing Doing = Rig.Paths->GetActivity();
-	Test.TestFalse(What + TEXT(" is refused"), Rig.Paths->LoadFromSlot(Slot));
-	CultSame(Test, What + TEXT(" leaves the present progress"), Rig.Model().GetState(), Before);
-	Test.TestTrue(What + TEXT(" leaves the present activity"), Rig.Paths->GetActivity() == Doing);
-}
 
 int32 CultFindText(const TArray<uint8>& Data, const ANSICHAR* Text, int32 From)
 {
@@ -476,128 +282,6 @@ void CultSeal(TArray<uint8>& Data)
 {
 	const uint32 Sum = FCrc::MemCrc32(Data.GetData(), Data.Num());
 	Data.Append(reinterpret_cast<const uint8*>(&Sum), static_cast<int32>(sizeof(Sum)));
-}
-
-// ------------------------------------------------------------------------------------------------------------ Commands
-
-FString CultRun(FAutomationTestBase& Test, const FCultRig& Rig, const FString& Rest)
-{
-	FStringOutputDevice Printed;
-	Printed.SetAutoEmitLineTerminator(true);
-	const FString Line = TEXT("Murim.Cultivation.") + Rest;
-	Test.TestTrue(Line + TEXT(" is a command"),
-	              IConsoleManager::Get().ProcessUserConsoleInput(*Line, Printed, Rig.Scope.World));
-	return FString(*Printed);
-}
-
-// The specs fix what the commands print and not the wording. These helpers look for a value beside any fair label.
-
-using FCultWords = TArray<const TCHAR*>;
-
-/** Where the first of these words stands, in any letter case, or INDEX_NONE. */
-int32 CultFindWord(const FString& Text, const FCultWords& Words)
-{
-	int32 First = INDEX_NONE;
-	for (const TCHAR* Word : Words)
-	{
-		const int32 At = Text.Find(Word, ESearchCase::IgnoreCase);
-		if (At != INDEX_NONE && (First == INDEX_NONE || At < First))
-		{
-			First = At;
-		}
-	}
-	return First;
-}
-
-bool CultSays(const FString& Text, const FCultWords& Words)
-{
-	return CultFindWord(Text, Words) != INDEX_NONE;
-}
-
-/** Where this number stands with one of the words close to it, or INDEX_NONE. Reads 5381.7 and 5,382 as one number. */
-int32 CultFindNumber(const FString& Text, double Value, const FCultWords& Words, double Tolerance = 0.01)
-{
-	constexpr int32 Reach = 40;
-	for (int32 At = 0; At < Text.Len(); ++At)
-	{
-		if (!FChar::IsDigit(Text[At]))
-		{
-			continue;
-		}
-		FString Digits;
-		int32 End = At;
-		for (; End < Text.Len(); ++End)
-		{
-			const bool bDigitNext = End + 1 < Text.Len() && FChar::IsDigit(Text[End + 1]);
-			const bool bGroupNext =
-			    bDigitNext && End + 3 < Text.Len() && FChar::IsDigit(Text[End + 2]) && FChar::IsDigit(Text[End + 3]);
-			if (FChar::IsDigit(Text[End]) || (Text[End] == TEXT('.') && bDigitNext))
-			{
-				Digits.AppendChar(Text[End]);
-			}
-			else if (Text[End] != TEXT(',') || !bGroupNext)
-			{
-				break;
-			}
-		}
-		const int32 From = FMath::Max(0, At - Reach);
-		if (FMath::Abs(FCString::Atod(*Digits) - Value) <= Tolerance &&
-		    CultSays(Text.Mid(From, End + Reach - From), Words))
-		{
-			return At;
-		}
-		At = End;
-	}
-	return INDEX_NONE;
-}
-
-/** The lines of one path: from the first that begins with its name to the first that begins with another. */
-FString CultSection(const FString& Text, ECultPath Path)
-{
-	TArray<FString> Lines;
-	Text.ParseIntoArrayLines(Lines);
-	int32 Starts[3];
-	for (const ECultPath Each : CultPaths)
-	{
-		const TCHAR* Name = MurimCultivation::GetPathName(Each);
-		Starts[static_cast<int32>(Each)] =
-		    Lines.IndexOfByPredicate([Name](const FString& Line) { return Line.TrimStart().StartsWith(Name); });
-	}
-	const int32 Start = Starts[static_cast<int32>(Path)];
-	if (Start == INDEX_NONE)
-	{
-		return FString();
-	}
-	int32 End = Lines.Num();
-	for (const int32 Other : Starts)
-	{
-		if (Other > Start)
-		{
-			End = FMath::Min(End, Other);
-		}
-	}
-	FString Section;
-	for (int32 Index = Start; Index < End; ++Index)
-	{
-		Section += Lines[Index] + TEXT("\n");
-	}
-	return Section;
-}
-
-/** What was printed, one line to a line, whatever ends the lines. */
-FString CultLines(const FString& Printed)
-{
-	TArray<FString> Lines;
-	Printed.ParseIntoArrayLines(Lines);
-	return FString::Join(Lines, TEXT("\n"));
-}
-
-/** For the commands whose wording is fixed: exactly these lines and no more. */
-bool CultPrints(FAutomationTestBase& Test, const FString& What, const FString& Printed, const FString& Expected)
-{
-	const FString Actual = CultLines(Printed);
-	const bool bSame = Actual.Equals(Expected, ESearchCase::CaseSensitive);
-	return Test.TestTrue(bSame ? What : What + TEXT(" prints:\n") + Actual + TEXT("\nand not:\n") + Expected, bSame);
 }
 
 /** The line that Show has for these values. The amounts come from the caller, so the model is not its own judge. */
@@ -707,24 +391,23 @@ bool FMurimCultivationFaultyDataT57Test::RunTest(const FString& Parameters)
 		}
 	}
 
-	// The shortest legal times, and then each rule broken on its own. Good surroundings need not be any faster, so both
-	// kinds of circulation can take the same time. Every other step doubles.
-	const TMap<FString, FString> Shortest = {{TEXT("bloodEssenceRestHours"), TEXT("0.01")},
-	                                         {TEXT("bloodEssenceLullHours"), TEXT("0.02")},
-	                                         {TEXT("essenceFavorableHours"), TEXT("0.04")},
-	                                         {TEXT("essenceHours"), TEXT("0.04")},
-	                                         {TEXT("soulEssenceHours"), TEXT("0.08")}};
+	// The shortest legal times, and then each rule broken on its own. Good surroundings need not be any faster nor
+	// thin ones any slower, so all three circulations can take the same time. Every other step doubles.
+	const TMap<FString, FString> Shortest = {
+	    {TEXT("bloodEssenceRestHours"), TEXT("0.01")}, {TEXT("bloodEssenceLullHours"), TEXT("0.02")},
+	    {TEXT("essenceFavorableHours"), TEXT("0.04")}, {TEXT("essenceHours"), TEXT("0.04")},
+	    {TEXT("essenceThinHours"), TEXT("0.04")},      {TEXT("soulEssenceHours"), TEXT("0.08")}};
 	Files.Accepts(TEXT("Every recovery time at its shortest"), Shortest,
 	              {{TEXT("bloodEssenceRestHours"), 0.01},
 	               {TEXT("bloodEssenceLullHours"), 0.02},
 	               {TEXT("essenceFavorableHours"), 0.04},
 	               {TEXT("essenceHours"), 0.04},
+	               {TEXT("essenceThinHours"), 0.04},
 	               {TEXT("soulEssenceHours"), 0.08}});
-	const TPair<const TCHAR*, const TCHAR*> TooShort[] = {{TEXT("bloodEssenceRestHours"), TEXT("0.0095")},
-	                                                      {TEXT("bloodEssenceLullHours"), TEXT("0.0195")},
-	                                                      {TEXT("essenceFavorableHours"), TEXT("0.0395")},
-	                                                      {TEXT("essenceHours"), TEXT("0.0395")},
-	                                                      {TEXT("soulEssenceHours"), TEXT("0.0795")}};
+	const TPair<const TCHAR*, const TCHAR*> TooShort[] = {
+	    {TEXT("bloodEssenceRestHours"), TEXT("0.0095")}, {TEXT("bloodEssenceLullHours"), TEXT("0.0195")},
+	    {TEXT("essenceFavorableHours"), TEXT("0.0395")}, {TEXT("essenceHours"), TEXT("0.0395")},
+	    {TEXT("essenceThinHours"), TEXT("0.0395")},      {TEXT("soulEssenceHours"), TEXT("0.0795")}};
 	TMap<FString, FString> AllEqual;
 	for (const TPair<const TCHAR*, const TCHAR*>& Row : TooShort)
 	{
@@ -733,7 +416,39 @@ bool FMurimCultivationFaultyDataT57Test::RunTest(const FString& Parameters)
 		Files.Refuses(FString(Row.Key) + TEXT(" just below its shortest"), Changes);
 		AllEqual.Add(Row.Key, TEXT("2"));
 	}
-	Files.Refuses(TEXT("Five equal recovery times"), AllEqual);
+	Files.Refuses(TEXT("Six equal recovery times"), AllEqual);
+
+	// Without thin ground in the way, ordinary circulation reaches the ends that the table cannot show.
+	Files.Accepts(TEXT("Ordinary circulation at 60 hours"),
+	              {{TEXT("essenceHours"), TEXT("60")}, {TEXT("essenceThinHours"), TEXT("60")}},
+	              {{TEXT("essenceHours"), 60.0}, {TEXT("essenceThinHours"), 60.0}});
+	Files.Refuses(TEXT("Ordinary circulation above 60 hours"),
+	              {{TEXT("essenceHours"), TEXT("60.0005")}, {TEXT("essenceThinHours"), TEXT("60.0005")}});
+	Files.Accepts(TEXT("Soul Essence in 20 hours"),
+	              {{TEXT("soulEssenceHours"), TEXT("20")}, {TEXT("essenceThinHours"), TEXT("10")}},
+	              {{TEXT("soulEssenceHours"), 20.0}, {TEXT("essenceThinHours"), 10.0}});
+	Files.Refuses(TEXT("Soul Essence below 20 hours"),
+	              {{TEXT("soulEssenceHours"), TEXT("19.9995")}, {TEXT("essenceThinHours"), TEXT("10")}});
+	Files.Accepts(TEXT("One session to attune, familiar or not"),
+	              {{TEXT("reattunementSessions"), TEXT("1")}, {TEXT("familiarReattunementSessions"), TEXT("1")}},
+	              {{TEXT("reattunementSessions"), 1.0}, {TEXT("familiarReattunementSessions"), 1.0}});
+
+	// Every count is a whole number, just inside its ends as well, where rounding would give a legal one.
+	for (const FCultField& Field : CultFields)
+	{
+		if (!Field.bCount)
+		{
+			continue;
+		}
+		const FString Key = Field.Key;
+		for (const double Raw : {Field.Tuned + 0.5, Field.Tuned - 0.5, Field.Tuned + 1e-7, Field.Tuned - 1e-7,
+		                         Field.Lowest - 5e-7, Field.Lowest + 5e-7, Field.Highest - 5e-7, Field.Highest + 5e-7})
+		{
+			Files.Refuses(FString::Printf(TEXT("%s at %.10g"), Field.Key, Raw), {{Key, CultNumber(Raw)}});
+		}
+		Files.Accepts(Key + TEXT(" with a zero after the point"), {{Key, FString::Printf(TEXT("%.1f"), Field.Tuned)}},
+		              {{Key, Field.Tuned}});
+	}
 
 	// Sessions and the version are whole numbers. A fraction is a fault however small, and is never rounded into range.
 	for (const TCHAR* Raw : {TEXT("0.9999995"), TEXT("1.0000005"), TEXT("999.9999995"), TEXT("1000.0000005"),
@@ -976,7 +691,7 @@ bool FMurimCultivationTreatmentT58Test::RunTest(const FString& Parameters)
 	{
 		return false;
 	}
-	bool bReady = true;
+	bool bReady = CultTakeUpMethods(Rig.Model());
 	for (const ECultPath Path : CultPaths)
 	{
 		bReady &= CultClimb(Rig.Model(), Path, 4) && CultOverstrain(Rig.Model(), Path);
@@ -1092,7 +807,7 @@ bool FMurimCultivationNewSessionT58Test::RunTest(const FString& Parameters)
 	CultSame(*this, TEXT("The first session starts untrained"), Paths->GetModel().GetState(), FMurimCultivationState{});
 	TestTrue(TEXT("in a lull"), Paths->GetActivity() == ECultDoing::Lull);
 
-	bool bReady = true;
+	bool bReady = CultTakeUpMethods(Paths->GetModel());
 	for (const ECultPath Path : CultPaths)
 	{
 		bReady &= CultClimb(Paths->GetModel(), Path, 4);
@@ -1129,7 +844,8 @@ bool FMurimCultivationNewSessionT58Test::RunTest(const FString& Parameters)
 	Mode->StartNewSession();
 	CultSame(*this, TEXT("The next session starts untrained"), Paths->GetModel().GetState(), FMurimCultivationState{});
 	TestTrue(TEXT("and in a lull"), Paths->GetActivity() == ECultDoing::Lull);
-	bReady = CultClimb(Paths->GetModel(), ECultPath::Body, 1) && CultClimb(Paths->GetModel(), ECultPath::Soul, 1);
+	bReady = CultTakeUpMethods(Paths->GetModel()) && CultClimb(Paths->GetModel(), ECultPath::Body, 1) &&
+	         CultClimb(Paths->GetModel(), ECultPath::Soul, 1);
 	TestTrue(TEXT("Training starts afresh"), bReady);
 	CultDrain(Paths->GetModel());
 	Clock->AdvanceTimeTicks(900);
@@ -1154,7 +870,7 @@ bool FMurimCultivationRoundTripT59Test::RunTest(const FString& Parameters)
 	}
 
 	FMurimCultivationModel& Model = First.Model();
-	bool bReady = CultClimb(Model, ECultPath::Body, 12);
+	bool bReady = CultTakeUpMethods(Model) && CultClimb(Model, ECultPath::Body, 12);
 	Model.RecordDemonstration(ECultPath::Body, EMurimDaoDepth::Embodiment);
 	bReady &= CultOverstrain(Model, ECultPath::Body);
 	bReady &= CultClimb(Model, ECultPath::Essence, 15) && Model.TrySpend(ECultPath::Essence, 37.25);
@@ -1178,7 +894,8 @@ bool FMurimCultivationRoundTripT59Test::RunTest(const FString& Parameters)
 	TestTrue(TEXT("It is saved"), First.Paths->SaveToSlot(Slot.Name));
 	TestTrue(TEXT("in the slot that was named"), UGameplayStatics::DoesSaveGameExist(Slot.Name, 0));
 
-	TestTrue(TEXT("The other world has progress of its own"), CultClimb(Second.Model(), ECultPath::Body, 2));
+	TestTrue(TEXT("The other world has progress of its own"),
+	         CultTakeUpMethods(Second.Model()) && CultClimb(Second.Model(), ECultPath::Body, 2));
 	Second.Paths->SetActivity(ECultDoing::Circulation);
 	Second.PassHours(30);
 	TestTrue(TEXT("It is loaded"), Second.Paths->LoadFromSlot(Slot.Name));
@@ -1188,7 +905,7 @@ bool FMurimCultivationRoundTripT59Test::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Body keeps its rank"), Loaded.Paths[0].StagesEntered, 12);
 	TestEqual(TEXT("and 38 hours of its injury"), Loaded.Paths[0].InjuryHoursLeft, 38.0, CultNear);
 	TestEqual(TEXT("Essence keeps its rank"), Loaded.Paths[1].StagesEntered, 15);
-	TestEqual(TEXT("its sessions"), Loaded.Paths[1].Sessions, 4);
+	TestEqual(TEXT("its sessions"), Loaded.Paths[1].Effort, 4 * CultSession);
 	TestEqual(TEXT("and what was left in its reserve"), Loaded.Paths[1].Reserve, 62.75, CultNear);
 	TestEqual(TEXT("Soul keeps its rank"), Loaded.Paths[2].StagesEntered, 4);
 	TestEqual(TEXT("and the hours before the save"), Loaded.Paths[2].Reserve, 93.75, CultNear);
@@ -1221,7 +938,8 @@ bool FMurimCultivationTrialSaveT59Test::RunTest(const FString& Parameters)
 	using namespace MurimCultivationRuntimeTest;
 	const FCultSlot Slot;
 	FCultRig Rig;
-	if (!Rig.IsReady(*this) || !TestTrue(TEXT("Peak 1"), CultClimb(Rig.Model(), ECultPath::Essence, 4)))
+	if (!Rig.IsReady(*this) ||
+	    !TestTrue(TEXT("Peak 1"), CultTakeUpMethods(Rig.Model()) && CultClimb(Rig.Model(), ECultPath::Essence, 4)))
 	{
 		return false;
 	}
@@ -1279,8 +997,8 @@ bool FMurimCultivationInjuryAndTrialT59Test::RunTest(const FString& Parameters)
 			const FString Case =
 			    FString::Printf(TEXT("Path %d hurt, %d tried: "), static_cast<int32>(Hurt), static_cast<int32>(Tried));
 			Rig.Paths->StartNewSession();
-			const bool bReady = CultClimb(Rig.Model(), Hurt, 4) && CultClimb(Rig.Model(), Tried, 4) &&
-			                    CultOverstrain(Rig.Model(), Hurt);
+			const bool bReady = CultTakeUpMethods(Rig.Model()) && CultClimb(Rig.Model(), Hurt, 4) &&
+			                    CultClimb(Rig.Model(), Tried, 4) && CultOverstrain(Rig.Model(), Hurt);
 			Rig.Paths->SetActivity(ECultDoing::Rehabilitation, Hurt);
 			Rig.PassHours(12);
 			Rig.Model().Train(Tried, 10);
@@ -1382,19 +1100,19 @@ bool FMurimCultivationBadSaveT59Test::RunTest(const FString& Parameters)
 		CultSame(*this, What, Rig.Model().GetState(), CultPossibleState());
 		return CultSetPresent(*this, Rig);
 	};
-	PutChanged(1, 3);
-	if (!Loads(TEXT("Control: schema 1 with three paths loads")))
+	PutChanged(2, 3);
+	if (!Loads(TEXT("Control: schema 2 with three paths loads")))
 	{
 		return false;
 	}
-	for (const int32 Schema : {0, 2, -1})
+	for (const int32 Schema : {0, 1, 3, -1})
 	{
 		PutChanged(Schema, 3);
 		CultExpectRefusedLoad(*this, Rig, Slot.Name, FString::Printf(TEXT("Schema %d"), Schema));
 	}
 	for (const int32 Count : {0, 1, 2, 4})
 	{
-		PutChanged(1, Count);
+		PutChanged(2, Count);
 		CultExpectRefusedLoad(*this, Rig, Slot.Name, FString::Printf(TEXT("A save with %d paths"), Count));
 	}
 
@@ -1564,7 +1282,7 @@ bool FMurimCultivationImpossibleT59Test::RunTest(const FString& Parameters)
 	const FFault Faults[] = {
 	    {TEXT("A rank above the ladder"), 0, [](FState& S) { S.StagesEntered = 37; }},
 	    {TEXT("A rank below the ladder"), 0, [](FState& S) { S.StagesEntered = -1; }},
-	    {TEXT("Negative sessions"), 0, [](FState& S) { S.Sessions = -1; }},
+	    {TEXT("Negative sessions"), 0, [](FState& S) { S.Effort = -1; }},
 	    {TEXT("A negative reserve"), 1, [](FState& S) { S.Reserve = -1.0; }},
 	    {TEXT("A reserve that is no number"), 1,
 	     [](FState& S) { S.Reserve = std::numeric_limits<double>::quiet_NaN(); }},
@@ -1584,7 +1302,7 @@ bool FMurimCultivationImpossibleT59Test::RunTest(const FString& Parameters)
 	     [](FState& S)
 	     {
 		     S.TrialsBegun = 5;
-		     S.Sessions = 10;
+		     S.Effort = 10 * CultSession;
 		     S.bTrialActive = true;
 	     }},
 	    {TEXT("A trial with an injury"), 2, [](FState& S) { S.InjuryHoursLeft = 10.0; }},
@@ -1594,25 +1312,27 @@ bool FMurimCultivationImpossibleT59Test::RunTest(const FString& Parameters)
 		     S.TrialsBegun = 5;
 		     S.InjuryHoursLeft = 10.0;
 	     }},
-	    {TEXT("A trial without a session behind it"), 2, [](FState& S) { S.Sessions = 0; }},
+	    {TEXT("A trial without a session behind it"), 2, [](FState& S) { S.Effort = 0; }},
 	    {TEXT("An injury without a session behind it"), 0,
 	     [](FState& S)
 	     {
 		     S.TrialsBegun = 2;
-		     S.Sessions = 0;
+		     S.Effort = 0;
 		     S.InjuryHoursLeft = 10.0;
 	     }},
 	    {TEXT("An untrained path with a reserve"), 2,
 	     [](FState& S)
 	     {
+		     const EMurimCultivationMethod Method = S.Method;
 		     S = FState{};
+		     S.Method = Method;
 		     S.Reserve = 5.0;
 	     }},
 	    {TEXT("Sessions beyond the summit"), 0,
 	     [](FState& S)
 	     {
 		     S.StagesEntered = 36;
-		     S.Sessions = 1;
+		     S.Effort = 1 * CultSession;
 		     S.DemonstratedDepth = EMurimDaoDepth::Domain;
 		     S.TrialsBegun = 9;
 	     }},
@@ -1637,7 +1357,7 @@ bool FMurimCultivationSaveObjectT59Test::RunTest(const FString& Parameters)
 	UMurimCultivationSaveGame* Save = NewObject<UMurimCultivationSaveGame>();
 	Save->Write(FMurimCultivationState{});
 	Save->Write(CultPossibleState());
-	TestEqual(TEXT("The schema"), Save->SchemaVersion, 1);
+	TestEqual(TEXT("The schema"), Save->SchemaVersion, 2);
 	if (!TestEqual(TEXT("Three paths after two writes"), Save->Paths.Num(), 3))
 	{
 		return false;
@@ -1652,7 +1372,7 @@ bool FMurimCultivationSaveObjectT59Test::RunTest(const FString& Parameters)
 	const UMurimCultivationSaveGame* Back = UMurimCultivationSaveGame::ReadFromSlot(Slot.Name);
 	if (TestNotNull(TEXT("and comes back"), Back))
 	{
-		TestTrue(TEXT("with three paths"), Back->SchemaVersion == 1 && Back->Read(Read));
+		TestTrue(TEXT("with three paths"), Back->SchemaVersion == 2 && Back->Read(Read));
 		CultSame(*this, TEXT("that are the same"), Read, CultPossibleState());
 	}
 	// Four zero bytes are the checksum of nothing at all.
@@ -1693,20 +1413,21 @@ bool FMurimCultivationCommandsT60Test::RunTest(const FString& Parameters)
 	auto Path = [&Rig](ECultPath Which) { return Rig.Model().GetState().Paths[static_cast<int32>(Which)]; };
 
 	// Training, a refused trial and a success.
+	TestTrue(TEXT("The methods are taken up"), CultTakeUpMethods(Rig.Model()));
 	const FCultWords Sessions = {TEXT("session")};
 	FString Printed = Run(TEXT("Train BODY 4"));
-	TestEqual(TEXT("Four sessions"), Path(ECultPath::Body).Sessions, 4);
+	TestEqual(TEXT("Four sessions"), Path(ECultPath::Body).Effort, 4 * CultSession);
 	Printed = Run(TEXT("Begin body"));
 	TestEqual(TEXT("A trial without its training does not begin"), Rig.Model().GetActiveTrial(ECultPath::Body), 0);
 	TestTrue(TEXT("What is missing is printed: ") + Printed, CultFindNumber(Printed, 6, Sessions) != INDEX_NONE);
 	Printed = Run(TEXT("Train body 25"));
-	TestEqual(TEXT("Only the need is used"), Path(ECultPath::Body).Sessions, 10);
+	TestEqual(TEXT("Only the need is used"), Path(ECultPath::Body).Effort, 10 * CultSession);
 	TestTrue(TEXT("What was used is printed: ") + Printed,
 	         CultFindNumber(Printed, 6, {TEXT("session"), TEXT("used")}) != INDEX_NONE);
 	TestEqual(TEXT("Training alone does not enter a realm"), Path(ECultPath::Body).StagesEntered, 0);
 	Run(TEXT("Begin Body"));
 	TestTrue(TEXT("The trial begins"), Path(ECultPath::Body).bTrialActive);
-	TestEqual(TEXT("and costs no sessions"), Path(ECultPath::Body).Sessions, 10);
+	TestEqual(TEXT("and costs no sessions"), Path(ECultPath::Body).Effort, 10 * CultSession);
 	Run(TEXT("Resolve bODY success"));
 	TestEqual(TEXT("Success enters Early 1"), Path(ECultPath::Body).StagesEntered, 1);
 	TestFalse(TEXT("and ends the trial"), Path(ECultPath::Body).bTrialActive);
@@ -1716,7 +1437,7 @@ bool FMurimCultivationCommandsT60Test::RunTest(const FString& Parameters)
 	Run(TEXT("Begin soul"));
 	Run(TEXT("Resolve soul failure"));
 	TestEqual(TEXT("A failure keeps the rank"), Path(ECultPath::Soul).StagesEntered, 0);
-	TestEqual(TEXT("and the sessions"), Path(ECultPath::Soul).Sessions, 10);
+	TestEqual(TEXT("and the sessions"), Path(ECultPath::Soul).Effort, 10 * CultSession);
 	TestFalse(TEXT("and does not injure"), Rig.Model().IsInjured(ECultPath::Soul));
 	Run(TEXT("Begin soul"));
 	TestTrue(TEXT("The next trial begins at once"), Path(ECultPath::Soul).bTrialActive);
@@ -1800,7 +1521,8 @@ bool FMurimCultivationReserveCommandsT60Test::RunTest(const FString& Parameters)
 		return false;
 	}
 	if (!TestTrue(TEXT("Body and Essence at Early 1, Soul untrained"),
-	              CultClimb(Rig.Model(), ECultPath::Body, 1) && CultClimb(Rig.Model(), ECultPath::Essence, 1)))
+	              CultTakeUpMethods(Rig.Model()) && CultClimb(Rig.Model(), ECultPath::Body, 1) &&
+	                  CultClimb(Rig.Model(), ECultPath::Essence, 1)))
 	{
 		return false;
 	}
@@ -1904,7 +1626,8 @@ bool FMurimCultivationShowT60Test::RunTest(const FString& Parameters)
 		return false;
 	}
 	// Body: Peak 5 with 37 hours of injury and 29 of 50 left.
-	bool bReady = CultClimb(Rig.Model(), ECultPath::Body, 20) && CultOverstrain(Rig.Model(), ECultPath::Body);
+	bool bReady = CultTakeUpMethods(Rig.Model()) && CultClimb(Rig.Model(), ECultPath::Body, 20) &&
+	              CultOverstrain(Rig.Model(), ECultPath::Body);
 	Rig.Paths->SetActivity(ECultDoing::Rehabilitation, ECultPath::Body);
 	Rig.PassHours(11);
 	bReady &= Rig.Model().TrySpend(ECultPath::Body, 21.0);
@@ -2011,7 +1734,7 @@ bool FMurimCultivationReasonsT60Test::RunTest(const FString& Parameters)
 		return Printed;
 	};
 
-	bool bReady = CultClimb(Rig.Model(), ECultPath::Body, 1);
+	bool bReady = CultTakeUpMethods(Rig.Model()) && CultClimb(Rig.Model(), ECultPath::Body, 1);
 	FString Printed = Begin(TEXT("Begin body"));
 	TestTrue(TEXT("Not at a threshold: ") + Printed, CultSays(Printed, {TEXT("threshold"), TEXT("peak")}));
 
@@ -2154,7 +1877,7 @@ bool FMurimCultivationBadCommandsT60Test::RunTest(const FString& Parameters)
 	}
 
 	// Body could begin a trial, Essence is in one and Soul could train, so a command that slips through shows.
-	bool bReady = CultClimb(Rig.Model(), ECultPath::Body, 4);
+	bool bReady = CultTakeUpMethods(Rig.Model()) && CultClimb(Rig.Model(), ECultPath::Body, 4);
 	Rig.Model().Train(ECultPath::Body, 10);
 	Rig.Model().Train(ECultPath::Essence, 10);
 	bReady &= Rig.Model().BeginBreakthrough(ECultPath::Essence) != 0;
@@ -2498,8 +2221,8 @@ bool FMurimCultivationArtRefusedT61Test::RunTest(const FString& Parameters)
 		return false;
 	}
 	// Body is full and holds an art, Essence is untrained and Soul is empty.
-	const bool bReady = CultClimb(Rig.Model(), ECultPath::Body, 1) && CultClimb(Rig.Model(), ECultPath::Soul, 1) &&
-	                    Rig.Model().TrySpend(ECultPath::Soul, 100.0);
+	const bool bReady = CultTakeUpMethods(Rig.Model()) && CultClimb(Rig.Model(), ECultPath::Body, 1) &&
+	                    CultClimb(Rig.Model(), ECultPath::Soul, 1) && Rig.Model().TrySpend(ECultPath::Soul, 100.0);
 	const int64 Held = Rig.Paths->BeginSustainedArtPerSecond(ECultPath::Body, 2.0);
 	if (!TestTrue(TEXT("One art is held"), bReady && Held != 0))
 	{
@@ -2628,8 +2351,9 @@ bool FMurimCultivationPlacesT61Test::RunTest(const FString& Parameters)
 	// Coming and going must not hand the treatment to another path.
 	Rig.Paths->StartNewSession();
 	TestTrue(TEXT("Body and Soul are injured"),
-	         CultClimb(Rig.Model(), ECultPath::Body, 4) && CultOverstrain(Rig.Model(), ECultPath::Body) &&
-	             CultClimb(Rig.Model(), ECultPath::Soul, 4) && CultOverstrain(Rig.Model(), ECultPath::Soul));
+	         CultTakeUpMethods(Rig.Model()) && CultClimb(Rig.Model(), ECultPath::Body, 4) &&
+	             CultOverstrain(Rig.Model(), ECultPath::Body) && CultClimb(Rig.Model(), ECultPath::Soul, 4) &&
+	             CultOverstrain(Rig.Model(), ECultPath::Soul));
 	Rig.Paths->SetActivity(ECultDoing::Rehabilitation, ECultPath::Soul);
 	Rig.PassHours(1);
 	Rig.Paths->SetSurroundings(ECultPlace::Favorable);
@@ -2775,8 +2499,9 @@ bool FMurimCultivationHeldSessionT61Test::RunTest(const FString& Parameters)
 	auto Reserve = [Paths](ECultPath Path) { return Paths->GetModel().GetReserve(Path); };
 
 	Mode->StartNewSession();
-	if (!TestTrue(TEXT("Body and Soul at Early 1"),
-	              CultClimb(Paths->GetModel(), ECultPath::Body, 1) && CultClimb(Paths->GetModel(), ECultPath::Soul, 1)))
+	if (!TestTrue(TEXT("Body and Soul at Early 1"), CultTakeUpMethods(Paths->GetModel()) &&
+	                                                    CultClimb(Paths->GetModel(), ECultPath::Body, 1) &&
+	                                                    CultClimb(Paths->GetModel(), ECultPath::Soul, 1)))
 	{
 		return false;
 	}
@@ -2807,8 +2532,9 @@ bool FMurimCultivationHeldSessionT61Test::RunTest(const FString& Parameters)
 	Mode->StartNewSession();
 	TestTrue(TEXT("The next session begins in ordinary surroundings"),
 	         Paths->GetSurroundings() == ECultPlace::Ordinary);
-	TestTrue(TEXT("Training starts afresh"),
-	         CultClimb(Paths->GetModel(), ECultPath::Body, 1) && CultClimb(Paths->GetModel(), ECultPath::Soul, 1));
+	TestTrue(TEXT("Training starts afresh"), CultTakeUpMethods(Paths->GetModel()) &&
+	                                             CultClimb(Paths->GetModel(), ECultPath::Body, 1) &&
+	                                             CultClimb(Paths->GetModel(), ECultPath::Soul, 1));
 	for (const int64 Old : {OnBody, OnSoul, AgainOnBody})
 	{
 		TestTrue(TEXT("The old arts are gone"),

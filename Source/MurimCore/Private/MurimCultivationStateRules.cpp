@@ -117,14 +117,16 @@ bool HasFormerMethod(const FMurimCultivationState& State, const FMurimMethodEntr
 	return false;
 }
 
-/** Whether anything on this path can have left residue. Only Unorthodox practice does. */
-bool HasForcedPractice(const FMurimCultivationState& State, EMurimCultivationPath PathId)
+/**
+ * Whether anything on this path can have left residue. Only Unorthodox practice does. A method that was left before it
+ * was attuned bears no mark of having been practiced, so knowing one has to be enough.
+ */
+bool KnowsForcedMethod(const FMurimCultivationState& State, EMurimCultivationPath Path)
 {
 	for (int32 Index = 0; Index < MurimCultivation::MethodCount; ++Index)
 	{
 		const FMurimMethodEntry& Entry = *MurimCultivation::FindMethod(MethodAt(Index));
-		if (Entry.Path == PathId && Entry.Style == EMurimMethodStyle::Unorthodox &&
-		    (State.Methods[Index].bAttunedBefore || State.Paths[static_cast<int32>(PathId)].Method == Entry.Method))
+		if (Entry.Path == Path && Entry.Style == EMurimMethodStyle::Unorthodox && State.Methods[Index].bKnown)
 		{
 			return true;
 		}
@@ -207,7 +209,7 @@ bool MurimCultivationStateRules::CouldComeFromPlay(const FMurimCultivationState&
 	{
 		const FMurimCultivationPathState& Path = State.Paths[Index];
 		const EMurimCultivationPath PathId = static_cast<EMurimCultivationPath>(Index);
-		const bool bForced = HasForcedPractice(State, PathId);
+		const bool bForced = KnowsForcedMethod(State, PathId);
 		if (!HasValuesInRange(Path) || !HasPossibleHoldings(Path) || !HasPossibleTrials(Path) ||
 		    !HasPossiblePractice(State, PathId) || (Path.Stagnation > 0.0 && !bForced))
 		{

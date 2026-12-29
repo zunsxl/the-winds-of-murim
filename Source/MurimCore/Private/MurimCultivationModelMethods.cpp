@@ -42,6 +42,16 @@ EMurimStagnation BandOf(double Stagnation)
 	}
 	return Stagnation <= 80.0 + Same ? EMurimStagnation::Stagnant : EMurimStagnation::Blocked;
 }
+/** A half counts up, even where the product came out a hair below it. */
+int32 ToEffort(double Rate)
+{
+	return FMath::Max(1, FMath::RoundToInt32(Rate * MurimCultivation::EffortPerSession + 1.0e-6));
+}
+
+double ToRate(int32 Effort)
+{
+	return static_cast<double>(Effort) / MurimCultivation::EffortPerSession;
+}
 } // namespace
 
 bool FMurimMethodPreview::CanBegin() const
@@ -161,13 +171,12 @@ int32 FMurimCultivationModel::GetSessionEffort(const FMurimCultivationPathState&
 	    GetMethodRate(State.Method, GetMethodGrade(State.Method), State.ReattunementLeft, State.ReattunementSpan) *
 	    ApplyGround(State.Method, GroundRates[static_cast<int32>(Ground)]) *
 	    StagnationRates[static_cast<int32>(BandOf(State.Stagnation))];
-	// A half counts up, even where the product came out a hair below it.
-	return FMath::Max(1, FMath::RoundToInt32(Rate * MurimCultivation::EffortPerSession + 1.0e-6));
+	return ToEffort(Rate);
 }
 
 double FMurimCultivationModel::GetTrainingRate(EMurimCultivationPath Path, EMurimCultivationSurroundings Ground) const
 {
-	return static_cast<double>(GetSessionEffort(At(Path), Ground)) / MurimCultivation::EffortPerSession;
+	return ToRate(GetSessionEffort(At(Path), Ground));
 }
 
 double FMurimCultivationModel::GetMethodRate(EMurimCultivationMethod Method, EMurimMethodGrade Grade,
@@ -319,9 +328,9 @@ FMurimMethodPreview FMurimCultivationModel::PreviewSwitch(EMurimCultivationMetho
 		                                   ? Config.Methods.FamiliarReattunementSessions
 		                                   : Config.Methods.ReattunementSessions;
 	}
-	Preview.FirstTrainingRate =
-	    GetMethodRate(Method, Preview.Grade, Preview.ReattunementSessions, Preview.ReattunementSessions);
-	Preview.FullTrainingRate = GetMethodRate(Method, Preview.Grade, 0, 0);
+	Preview.FirstTrainingRate = ToRate(
+	    ToEffort(GetMethodRate(Method, Preview.Grade, Preview.ReattunementSessions, Preview.ReattunementSessions)));
+	Preview.FullTrainingRate = ToRate(ToEffort(GetMethodRate(Method, Preview.Grade, 0, 0)));
 	Preview.MaterialsPerStage = GetMaterials(Method);
 	Preview.bAlreadyPracticed = State.Method == Method;
 	Preview.bChangeUnderWay = State.ChangeHoursLeft > 0.0;
@@ -365,8 +374,8 @@ FMurimMethodPreview FMurimCultivationModel::PreviewEvolution(EMurimEvolutionCata
 	Preview.SeclusionHours = GetEvolutionHours(Entry->From);
 	Preview.ReattunementSessions = State.ReattunementLeft;
 	Preview.FirstTrainingRate =
-	    GetMethodRate(State.Method, Preview.Grade, State.ReattunementLeft, State.ReattunementSpan);
-	Preview.FullTrainingRate = GetMethodRate(State.Method, Preview.Grade, 0, 0);
+	    ToRate(ToEffort(GetMethodRate(State.Method, Preview.Grade, State.ReattunementLeft, State.ReattunementSpan)));
+	Preview.FullTrainingRate = ToRate(ToEffort(GetMethodRate(State.Method, Preview.Grade, 0, 0)));
 	Preview.MaterialsPerStage = GetMaterials(State.Method);
 	Preview.RequiredRealm = Realms[static_cast<int32>(Entry->From)];
 	Preview.bNoMethod = State.Method == EMurimCultivationMethod::None;

@@ -370,7 +370,7 @@ bool Switch(UMurimCultivationSubsystem& Cultivation, const TArray<FString>& Args
 	}
 	else
 	{
-		PrintMissing(Preview, TEXT("the teaching of this method"), Output);
+		PrintMissing(Preview, TEXT("knowledge of this method"), Output);
 	}
 	return true;
 }
