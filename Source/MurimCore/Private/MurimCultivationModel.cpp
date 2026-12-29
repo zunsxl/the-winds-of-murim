@@ -96,6 +96,7 @@ void FMurimCultivationModel::Configure(const FMurimCultivationConfig& InConfig)
 void FMurimCultivationModel::Reset()
 {
 	Progress = FMurimCultivationState{};
+	SustainedArts.Reset();
 }
 
 FMurimCultivationRank FMurimCultivationModel::GetRank(EMurimCultivationPath Path) const
@@ -250,17 +251,61 @@ double FMurimCultivationModel::GetReserve(EMurimCultivationPath Path) const
 	return At(Path).Reserve;
 }
 
+bool FMurimCultivationModel::CanSpend(EMurimCultivationPath Path, double Amount) const
+{
+	const double Reserve = GetReserve(Path);
+	const double Same = GetHealthyCapacity(Path) * SameShare;
+	return MurimCoreMath::IsFiniteDouble(Amount) && Amount > 0.0 && Reserve > Same && Amount <= Reserve + Same;
+}
+
 bool FMurimCultivationModel::TrySpend(EMurimCultivationPath Path, double Amount)
 {
-	double& Reserve = At(Path).Reserve;
-	const double Same = GetHealthyCapacity(Path) * SameShare;
-	if (!MurimCoreMath::IsFiniteDouble(Amount) || Amount <= 0.0 || Reserve <= Same || Amount > Reserve + Same)
+	if (!CanSpend(Path, Amount))
 	{
 		return false;
 	}
-	const double Left = Reserve - Amount;
-	Reserve = Left > Same ? Left : 0.0;
+	const double Left = GetReserve(Path) - Amount;
+	if (Left > GetHealthyCapacity(Path) * SameShare)
+	{
+		At(Path).Reserve = Left;
+	}
+	else
+	{
+		Empty(Path);
+	}
 	return true;
+}
+
+int64 FMurimCultivationModel::BeginSustainedArt(EMurimCultivationPath Path, double DrainPerHour)
+{
+	const bool bEmpty = GetReserve(Path) <= GetHealthyCapacity(Path) * SameShare;
+	const bool bDrains = DrainPerHour > 0.0 && MurimCoreMath::IsFiniteDouble(GetDrainPerHour(Path) + DrainPerHour);
+	if (bEmpty || !bDrains)
+	{
+		return 0;
+	}
+	SustainedArts.Add(FSustainedArt{++LastArtNumber, Path, DrainPerHour});
+	return LastArtNumber;
+}
+
+bool FMurimCultivationModel::ReleaseSustainedArt(int64 ArtNumber)
+{
+	return SustainedArts.RemoveAll([ArtNumber](const FSustainedArt& Art) { return Art.Number == ArtNumber; }) > 0;
+}
+
+bool FMurimCultivationModel::IsSustainingArt(int64 ArtNumber) const
+{
+	return SustainedArts.ContainsByPredicate([ArtNumber](const FSustainedArt& Art) { return Art.Number == ArtNumber; });
+}
+
+double FMurimCultivationModel::GetDrainPerHour(EMurimCultivationPath Path) const
+{
+	double Total = 0.0;
+	for (const FSustainedArt& Art : SustainedArts)
+	{
+		Total += Art.Path == Path ? Art.DrainPerHour : 0.0;
+	}
+	return Total;
 }
 
 void FMurimCultivationModel::AdvanceTime(const FMurimCultivationPastime& Pastime)
@@ -276,7 +321,7 @@ void FMurimCultivationModel::AdvanceTime(const FMurimCultivationPastime& Pastime
 		// Healing raises what Body can hold, so the time before and after it counts separately.
 		double& InjuryHoursLeft = At(Pastime.TreatedPath).InjuryHoursLeft;
 		const double HoursTreated = FMath::Min(HoursLeft, InjuryHoursLeft);
-		Recover(Pastime.Activity, HoursTreated);
+		PassHours(Pastime, HoursTreated);
 		InjuryHoursLeft -= HoursTreated;
 		HoursLeft -= HoursTreated;
 		// A crumb of time left on either side would count as more injury or as healthy rest.
@@ -284,7 +329,7 @@ void FMurimCultivationModel::AdvanceTime(const FMurimCultivationPastime& Pastime
 		InjuryHoursLeft = InjuryHoursLeft > SameHours ? InjuryHoursLeft : 0.0;
 		HoursLeft = HoursLeft > SameHours ? HoursLeft : 0.0;
 	}
-	Recover(Pastime.Activity, HoursLeft);
+	PassHours(Pastime, HoursLeft);
 }
 
 FMurimBodyAttributes FMurimCultivationModel::GetTrainedBody() const
@@ -351,6 +396,7 @@ bool FMurimCultivationModel::RestoreState(const FMurimCultivationState& State)
 	}
 
 	Progress = State;
+	SustainedArts.Reset();
 	for (int32 PathIdx = 0; PathIdx < MurimCultivation::PathCount; ++PathIdx)
 	{
 		LowerToConfig(static_cast<EMurimCultivationPath>(PathIdx));
@@ -389,7 +435,7 @@ void FMurimCultivationModel::EnterTrainedStage(EMurimCultivationPath Path)
 	}
 }
 
-void FMurimCultivationModel::Recover(EMurimCultivationActivity Activity, double Hours)
+void FMurimCultivationModel::PassHours(const FMurimCultivationPastime& Pastime, double Hours)
 {
 	// Hours from empty to full. Null restores nothing.
 	using C = FMurimCultivationConfig;
@@ -403,20 +449,51 @@ void FMurimCultivationModel::Recover(EMurimCultivationActivity Activity, double 
 	for (int32 PathIdx = 0; PathIdx < MurimCultivation::PathCount; ++PathIdx)
 	{
 		const EMurimCultivationPath Path = static_cast<EMurimCultivationPath>(PathIdx);
-		const FCultivationTunable PathHoursToFull = HoursToFull[static_cast<int32>(Activity)][PathIdx];
+		const double HoursLeft = Drain(Path, Hours);
+		FCultivationTunable PathHoursToFull = HoursToFull[static_cast<int32>(Pastime.Activity)][PathIdx];
+		if (PathHoursToFull == &C::EssenceHours && Pastime.Surroundings == EMurimCultivationSurroundings::Favorable)
+		{
+			PathHoursToFull = &C::EssenceFavorableHours;
+		}
 		const bool bBlocked = Path == EMurimCultivationPath::Essence && IsInjured(Path);
-		if (PathHoursToFull == nullptr || bBlocked || !GetRank(Path).IsTrained())
+		// Without time to recover in, a slow drain must not be rounded back up to full.
+		if (PathHoursToFull == nullptr || bBlocked || HoursLeft <= 0.0 || !GetRank(Path).IsTrained())
 		{
 			continue;
 		}
 		const double Capacity = GetReserveCapacity(Path);
 		double& Reserve = At(Path).Reserve;
-		Reserve += Capacity * (Hours / (Config.*PathHoursToFull));
+		Reserve += Capacity * (HoursLeft / (Config.*PathHoursToFull));
 		if (Reserve >= Capacity - GetHealthyCapacity(Path) * SameShare)
 		{
 			Reserve = Capacity;
 		}
 	}
+}
+
+double FMurimCultivationModel::Drain(EMurimCultivationPath Path, double Hours)
+{
+	const double DrainPerHour = GetDrainPerHour(Path);
+	if (DrainPerHour <= 0.0)
+	{
+		return Hours;
+	}
+	const double Same = GetHealthyCapacity(Path) * SameShare;
+	const double Left = GetReserve(Path) - DrainPerHour * Hours;
+	if (Left > Same)
+	{
+		At(Path).Reserve = Left;
+		return 0.0;
+	}
+	Empty(Path);
+	// What the reserve could not pay for is the time after the arts ended. A crumb of it is none.
+	return Left < -Same ? -Left / DrainPerHour : 0.0;
+}
+
+void FMurimCultivationModel::Empty(EMurimCultivationPath Path)
+{
+	At(Path).Reserve = 0.0;
+	SustainedArts.RemoveAll([Path](const FSustainedArt& Art) { return Art.Path == Path; });
 }
 
 void FMurimCultivationModel::LowerToConfig(EMurimCultivationPath Path)

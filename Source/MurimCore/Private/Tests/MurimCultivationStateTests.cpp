@@ -463,6 +463,7 @@ constexpr FReal RealFields[] = {&FMurimCultivationConfig::BloodEssenceCapacity,
                                 &FMurimCultivationConfig::BloodEssenceLullHours,
                                 &FMurimCultivationConfig::BloodEssenceRestHours,
                                 &FMurimCultivationConfig::EssenceHours,
+                                &FMurimCultivationConfig::EssenceFavorableHours,
                                 &FMurimCultivationConfig::SoulEssenceHours,
                                 &FMurimCultivationConfig::RehabilitationHours,
                                 &FMurimCultivationConfig::InjuredBloodEssenceShare};
@@ -1325,8 +1326,8 @@ bool FMurimCultivationConfigT40Test::RunTest(const FString& Parameters)
 	using FConfig = FMurimCultivationConfig;
 
 	const FConfig Shipped;
-	const double Rules[] = {100.0, 1.0,  100.0, 2.0,  100.0, 1.0,  1.35, 1.04,
-	                        1.35,  1.35, 1.0,   0.25, 8.0,   96.0, 48.0, 0.5}; // In the order of RealFields
+	const double Rules[] = {100.0, 1.0, 100.0, 2.0, 100.0, 1.0,  1.35, 1.04, 1.35,
+	                        1.35,  1.0, 0.25,  8.0, 4.0,   96.0, 48.0, 0.5}; // In the order of RealFields
 	static_assert(sizeof(Rules) / sizeof(Rules[0]) == sizeof(RealFields) / sizeof(RealFields[0]));
 	Expect(*this, Shipped.SchemaVersion == 1 && Shipped.SessionsPerStage == 10, TEXT("The whole numbers of the rules"));
 	for (int32 Field = 0; Field < static_cast<int32>(sizeof(Rules) / sizeof(Rules[0])); ++Field)
@@ -1373,8 +1374,9 @@ bool FMurimCultivationConfigT40Test::RunTest(const FString& Parameters)
 	                         {TEXT("soulStrengthGrowthPerRealm"), &FConfig::SoulStrengthGrowthPerRealm, 1.01, 3.0},
 	                         {TEXT("speedGrowthPerRealm"), &FConfig::SpeedGrowthPerRealm, 1.001, 1.15},
 	                         {TEXT("bloodEssenceRestHours"), &FConfig::BloodEssenceRestHours, 0.01, 0.5},
-	                         {TEXT("bloodEssenceLullHours"), &FConfig::BloodEssenceLullHours, 0.5, 4.0},
-	                         {TEXT("essenceHours"), &FConfig::EssenceHours, 2.0, 48.0},
+	                         {TEXT("bloodEssenceLullHours"), &FConfig::BloodEssenceLullHours, 0.5, 2.0},
+	                         {TEXT("essenceFavorableHours"), &FConfig::EssenceFavorableHours, 2.0, 8.0},
+	                         {TEXT("essenceHours"), &FConfig::EssenceHours, 4.0, 48.0},
 	                         {TEXT("soulEssenceHours"), &FConfig::SoulEssenceHours, 16.0, 2400.0},
 	                         {TEXT("rehabilitationHours"), &FConfig::RehabilitationHours, 1.0, 720.0},
 	                         {TEXT("injuredBloodEssenceShare"), &FConfig::InjuredBloodEssenceShare, 0.1, 0.95}};
@@ -1400,7 +1402,8 @@ bool FMurimCultivationConfigT40Test::RunTest(const FString& Parameters)
 	return !HasAnyErrors();
 }
 
-// T-CORE-40: Each recovery time is at most half of the next, so Blood Essence is first and Soul Essence last.
+// T-CORE-40: Blood Essence takes at most half of the fastest circulation, and the slowest circulation at most half of
+// Soul Essence. So Blood Essence is first and Soul Essence last in any surroundings.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimCultivationHoursT40Test, "MurimCore.Cultivation.T_CORE_40_OrderOfRecoveryTimes",
                                  MurimCultivationStateTest::Flags)
 
@@ -1408,17 +1411,23 @@ bool FMurimCultivationHoursT40Test::RunTest(const FString& Parameters)
 {
 	using namespace MurimCultivationStateTest;
 
-	const auto Try = [this](double Rest, double Lull, double Circulation, double Seclusion, bool bAccepted)
+	const auto TryBoth =
+	    [this](double Rest, double Lull, double Favorable, double Circulation, double Seclusion, bool bAccepted)
 	{
 		FMurimCultivationConfig Config;
 		Config.SessionsPerStage = 7;
 		Config.BloodEssenceRestHours = Rest;
 		Config.BloodEssenceLullHours = Lull;
 		Config.EssenceHours = Circulation;
+		Config.EssenceFavorableHours = Favorable;
 		Config.SoulEssenceHours = Seclusion;
 		ExpectConfig(*this, Config, bAccepted,
-		             FString::Printf(TEXT("%.17g, %.17g, %.17g and %.17g hours"), Rest, Lull, Circulation, Seclusion));
+		             FString::Printf(TEXT("%.17g, %.17g, %.17g, %.17g and %.17g hours"), Rest, Lull, Favorable,
+		                             Circulation, Seclusion));
 	};
+	// Surroundings that make no difference leave one time for circulation, so its two neighbours meet the same number
+	const auto Try = [&TryBoth](double Rest, double Lull, double Circulation, double Seclusion, bool bAccepted)
+	{ TryBoth(Rest, Lull, Circulation, Circulation, Seclusion, bAccepted); };
 	const auto Above = [](double Value) { return std::nextafter(Value, Infinity); };
 	const auto Under = [](double Value) { return std::nextafter(Value, 0.0); };
 
@@ -1449,6 +1458,27 @@ bool FMurimCultivationHoursT40Test::RunTest(const FString& Parameters)
 	// The shortest and the longest
 	Try(Under(0.01), 1.0, 8.0, 96.0, false);
 	Try(1.0, 2.0, 4.0, Above(2400.0), false);
+
+	// Favorable surroundings may be no better than ordinary ones, but never worse
+	TryBoth(1.0, 2.0, 12.0, 12.0, 24.0, true);
+	TryBoth(1.0, 2.0, Under(12.0), 12.0, 24.0, true);
+	TryBoth(1.0, 2.0, Above(12.0), 12.0, 24.0, false);
+	TryBoth(1.0, 2.0, 12.0, Under(12.0), 24.0, false);
+	TryBoth(1.0, 2.0, 16.0, 12.0, 48.0, false);
+
+	// A lull answers to the favorable time. Half of the ordinary time is not enough.
+	TryBoth(1.0, 2.0, 4.0, 12.0, 24.0, true);
+	TryBoth(1.0, 2.0, Under(4.0), 12.0, 24.0, false);
+	TryBoth(1.0, Above(2.0), 4.0, 12.0, 24.0, false);
+	TryBoth(1.0, 6.0, 4.0, 12.0, 24.0, false);
+
+	// Seclusion answers to the ordinary time. Twice the favorable time is not enough.
+	TryBoth(1.0, 2.0, 4.0, 12.0, Under(24.0), false);
+	TryBoth(1.0, 2.0, 4.0, 12.0, 8.0, false);
+
+	// The shortest favorable time
+	TryBoth(0.01, 0.02, 0.04, 8.0, 96.0, true);
+	TryBoth(0.01, 0.02, Under(0.04), 8.0, 96.0, false);
 	return !HasAnyErrors();
 }
 

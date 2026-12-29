@@ -492,6 +492,7 @@ bool PopulateCultivationConfig(const FJsonObject& Obj, FMurimCultivationConfig& 
 	bOk &= ReadJsonDouble(Obj, TEXT("bloodEssenceLullHours"), C.BloodEssenceLullHours);
 	bOk &= ReadJsonDouble(Obj, TEXT("bloodEssenceRestHours"), C.BloodEssenceRestHours);
 	bOk &= ReadJsonDouble(Obj, TEXT("essenceHours"), C.EssenceHours);
+	bOk &= ReadJsonDouble(Obj, TEXT("essenceFavorableHours"), C.EssenceFavorableHours);
 	bOk &= ReadJsonDouble(Obj, TEXT("soulEssenceHours"), C.SoulEssenceHours);
 	bOk &= ReadJsonDouble(Obj, TEXT("rehabilitationHours"), C.RehabilitationHours);
 	bOk &= ReadJsonDouble(Obj, TEXT("injuredBloodEssenceShare"), C.InjuredBloodEssenceShare);

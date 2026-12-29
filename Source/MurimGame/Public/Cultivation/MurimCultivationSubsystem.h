@@ -23,7 +23,7 @@ public:
 	virtual void Initialize(FSubsystemCollectionBase& Collection) override;
 	virtual void Deinitialize() override;
 
-	/** Untrained on every path, in a lull. */
+	/** Untrained on every path, in a lull and in ordinary surroundings. */
 	void StartNewSession();
 
 	/** Counts the time up to now before the model is read or changed. */
@@ -37,10 +37,23 @@ public:
 		return Pastime.Activity;
 	}
 
+	/** Time up to now counts under the old surroundings. The world reports them as the cultivator comes and goes. */
+	void SetSurroundings(EMurimCultivationSurroundings Surroundings);
+	EMurimCultivationSurroundings GetSurroundings() const
+	{
+		return Pastime.Surroundings;
+	}
+
+	/**
+	 * Begins a sustained art whose drain is given per second of play, the unit of a fight. Returns its number, or 0 if
+	 * it cannot begin. The model answers for it from then on.
+	 */
+	int64 BeginSustainedArtPerSecond(EMurimCultivationPath Path, double DrainPerSecond);
+
 	bool SaveToSlot(const FString& SlotName);
 	/**
-	 * Takes a save whole and continues in a lull. A missing, damaged or impossible save returns false and changes
-	 * nothing. The time between saving and loading does not count.
+	 * Takes a save whole and continues in a lull, with no art held and the surroundings as they are. A missing, damaged
+	 * or impossible save returns false and changes nothing. The time between saving and loading does not count.
 	 */
 	bool LoadFromSlot(const FString& SlotName);
 

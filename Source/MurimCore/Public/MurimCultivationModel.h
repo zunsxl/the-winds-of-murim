@@ -62,12 +62,32 @@ public:
 	/** What a full reserve holds now. Zero when untrained. A fractured foundation lowers it for Body. */
 	double GetReserveCapacity(EMurimCultivationPath Path) const;
 	double GetReserve(EMurimCultivationPath Path) const;
-	/** Spends from this path's own reserve, all or nothing. Refuses zero, negative and non-finite amounts. */
+	/** Whether TrySpend would take this now. GetReserve alone cannot tell, as nearly equal amounts count as equal. */
+	bool CanSpend(EMurimCultivationPath Path, double Amount) const;
+	/**
+	 * Spends from this path's own reserve, all or nothing. Refuses zero, negative and non-finite amounts. Spending the
+	 * last of it ends every sustained art on the path.
+	 */
 	bool TrySpend(EMurimCultivationPath Path, double Amount);
 
 	/**
-	 * Recovers and heals. How a stretch of time is divided makes no difference. To that end amounts within a billionth
-	 * of an uninjured full reserve count as equal, here, when spending and in fatigue. Ignores hours not above zero.
+	 * Begins an art that drains this path's reserve while time passes, until it is released or the reserve is empty.
+	 * Returns its number, which is never used again. Several arts on one path drain it together. An empty reserve, an
+	 * untrained path, a drain not above zero and one that leaves the path's total not finite return 0 and change
+	 * nothing.
+	 */
+	int64 BeginSustainedArt(EMurimCultivationPath Path, double DrainPerHour);
+	/** Returns false and changes nothing if no art with that number is held, because it has ended or never began. */
+	bool ReleaseSustainedArt(int64 ArtNumber);
+	bool IsSustainingArt(int64 ArtNumber) const;
+	/** What every art held on this path drains together. */
+	double GetDrainPerHour(EMurimCultivationPath Path) const;
+
+	/**
+	 * Drains, recovers and heals. A drained reserve does not recover. When it empties part of the way through, its
+	 * arts end there and the rest of the time recovers it. How a stretch of time is divided makes no difference. To
+	 * that end amounts within a billionth of an uninjured full reserve count as equal, here, when spending and in
+	 * fatigue. Ignores hours not above zero.
 	 */
 	void AdvanceTime(const FMurimCultivationPastime& Pastime);
 
@@ -83,7 +103,8 @@ public:
 	FMurimCultivationState GetState() const;
 	/**
 	 * Takes a saved state whole, or returns false and keeps the present one if it could not have come from play.
-	 * Amounts above the present config are lowered to it, so that tuning never costs anyone their progress.
+	 * Amounts above the present config are lowered to it, so that tuning never costs anyone their progress. Sustained
+	 * arts are not part of a state, so taking one ends them all.
 	 */
 	bool RestoreState(const FMurimCultivationState& State);
 
@@ -96,9 +117,23 @@ private:
 	void EnterNextStage(EMurimCultivationPath Path);
 	/** Enters the next stage if it is fully trained and needs no trial. */
 	void EnterTrainedStage(EMurimCultivationPath Path);
-	void Recover(EMurimCultivationActivity Activity, double Hours);
+	/** Lets time pass for all three reserves, without an injury healing on the way. */
+	void PassHours(const FMurimCultivationPastime& Pastime, double Hours);
+	/** Pays for the arts held on a path and returns the hours left after they end. Zero while any is still held. */
+	double Drain(EMurimCultivationPath Path, double Hours);
+	/** Leaves nothing in a reserve and ends every art that lived on it. */
+	void Empty(EMurimCultivationPath Path);
 	void LowerToConfig(EMurimCultivationPath Path);
+
+	struct FSustainedArt
+	{
+		int64 Number = 0;
+		EMurimCultivationPath Path = EMurimCultivationPath::Body;
+		double DrainPerHour = 0.0;
+	};
 
 	FMurimCultivationConfig Config;
 	FMurimCultivationState Progress;
+	TArray<FSustainedArt> SustainedArts;
+	int64 LastArtNumber = 0; // Outlives a reset, so that an old number never names a new art
 };

@@ -34,6 +34,7 @@ constexpr EAutomationTestFlags CultFlags = EAutomationTestFlags::EditorContext |
 
 using ECultPath = EMurimCultivationPath;
 using ECultDoing = EMurimCultivationActivity;
+using ECultPlace = EMurimCultivationSurroundings;
 
 constexpr double CultTicksPerHour = 43200.0 / 24.0;
 constexpr double CultNear = 1e-6;
@@ -164,6 +165,18 @@ bool CultStartEmpty(FAutomationTestBase& Test, const FCultRig& Rig)
 	return Test.TestTrue(TEXT("Early 1 on every path with empty reserves"), bReady);
 }
 
+/** Early 1 on every path with every reserve full. */
+bool CultStartFull(FAutomationTestBase& Test, const FCultRig& Rig)
+{
+	Rig.Paths->StartNewSession();
+	bool bReady = true;
+	for (const ECultPath Path : CultPaths)
+	{
+		bReady &= CultClimb(Rig.Model(), Path, 1) && Rig.Reserve(Path) == 100.0;
+	}
+	return Test.TestTrue(TEXT("Early 1 on every path with full reserves"), bReady);
+}
+
 FString CultDifference(const FMurimCultivationState& Actual, const FMurimCultivationState& Expected,
                        double Tolerance = 0.0)
 {
@@ -218,7 +231,8 @@ struct FCultField
 	double (*Get)(const FMurimCultivationConfig&);
 };
 
-// Each recovery time is at most half of the next, so their ends here are those that the tuned neighbours leave.
+// The recovery times bound each other, so their ends here are those that the tuned neighbours leave. Favorable
+// circulation is the one that Blood Essence is held against, and ordinary circulation the one that Soul Essence is.
 const FCultField CultFields[] = {
     {TEXT("sessionsPerStage"), true, 10, 12, 1, 1000,
      [](const FMurimCultivationConfig& C) -> double { return C.SessionsPerStage; }},
@@ -244,9 +258,11 @@ const FCultField CultFields[] = {
      [](const FMurimCultivationConfig& C) -> double { return C.SoulStrengthGrowthPerRealm; }},
     {TEXT("bloodEssenceRestHours"), false, 0.25, 0.5, 0.01, 1,
      [](const FMurimCultivationConfig& C) -> double { return C.BloodEssenceRestHours; }},
-    {TEXT("bloodEssenceLullHours"), false, 1, 2, 1, 5,
+    {TEXT("bloodEssenceLullHours"), false, 1, 2, 1, 3,
      [](const FMurimCultivationConfig& C) -> double { return C.BloodEssenceLullHours; }},
-    {TEXT("essenceHours"), false, 8, 10, 4, 60,
+    {TEXT("essenceFavorableHours"), false, 4, 6, 4, 10,
+     [](const FMurimCultivationConfig& C) -> double { return C.EssenceFavorableHours; }},
+    {TEXT("essenceHours"), false, 8, 10, 6, 60,
      [](const FMurimCultivationConfig& C) -> double { return C.EssenceHours; }},
     {TEXT("soulEssenceHours"), false, 96, 120, 20, 2400,
      [](const FMurimCultivationConfig& C) -> double { return C.SoulEssenceHours; }},
@@ -568,6 +584,63 @@ FString CultSection(const FString& Text, ECultPath Path)
 	return Section;
 }
 
+/** What was printed, one line to a line, whatever ends the lines. */
+FString CultLines(const FString& Printed)
+{
+	TArray<FString> Lines;
+	Printed.ParseIntoArrayLines(Lines);
+	return FString::Join(Lines, TEXT("\n"));
+}
+
+/** For the commands whose wording is fixed: exactly these lines and no more. */
+bool CultPrints(FAutomationTestBase& Test, const FString& What, const FString& Printed, const FString& Expected)
+{
+	const FString Actual = CultLines(Printed);
+	const bool bSame = Actual.Equals(Expected, ESearchCase::CaseSensitive);
+	return Test.TestTrue(bSame ? What : What + TEXT(" prints:\n") + Actual + TEXT("\nand not:\n") + Expected, bSame);
+}
+
+/** The line that Show has for these values. The amounts come from the caller, so the model is not its own judge. */
+FString CultReserveLine(double Left, double Full, double Drain, double Injury)
+{
+	return FString::Printf(TEXT("  Reserve: %.2f of %.2f. Drain: %.2f an hour. Injury: %.2f hours left."), Left, Full,
+	                       Drain, Injury);
+}
+
+/**
+ * One line for what happened and then what Show prints for that path at the same moment, with this reserve line. The
+ * specs do not say what an untrained path has there, so an empty line leaves that open.
+ */
+void CultPrintsPath(FAutomationTestBase& Test, const FCultRig& Rig, const FString& What, const FString& Printed,
+                    const FString& FirstLine, ECultPath Path, const FString& ReserveLine)
+{
+	const FString Actual = CultLines(Printed);
+	const FString Section = CultLines(CultSection(CultRun(Test, Rig, TEXT("Show")), Path));
+	const FString Start = FirstLine + TEXT("\n");
+	const FString Block = Actual.Mid(Start.Len());
+	// Show may go on after its last path, so a block for Soul only has to be the beginning of that section.
+	const bool bBlock = Path == ECultPath::Soul
+	                        ? !Block.IsEmpty() && Section.StartsWith(Block, ESearchCase::CaseSensitive)
+	                        : Block.Equals(Section, ESearchCase::CaseSensitive);
+	const bool bGood =
+	    Actual.StartsWith(Start, ESearchCase::CaseSensitive) && bBlock &&
+	    (ReserveLine.IsEmpty() ||
+	     (Block + TEXT("\n")).Contains(TEXT("\n") + ReserveLine + TEXT("\n"), ESearchCase::CaseSensitive));
+	Test.TestTrue(bGood ? What
+	                    : What + TEXT(" prints:\n") + Actual + TEXT("\nand not:\n") + Start + Section +
+	                          TEXT("\nwith the line:\n") + ReserveLine,
+	              bGood);
+}
+
+/** The number in "Art 1 is held.", or 0 if the first line says anything else. */
+int64 CultHeldArt(const FString& Printed)
+{
+	const FString Lines = CultLines(Printed);
+	const FString First = Lines.Left(Lines.Contains(TEXT("\n")) ? Lines.Find(TEXT("\n")) : Lines.Len());
+	const int64 Number = First.StartsWith(TEXT("Art "), ESearchCase::CaseSensitive) ? FCString::Atoi64(*First + 4) : 0;
+	return First.Equals(FString::Printf(TEXT("Art %lld is held."), Number), ESearchCase::CaseSensitive) ? Number : 0;
+}
+
 /** True if two values stand in the order of their labels, so neither has the other's. */
 bool CultInOrder(int32 FirstLabel, int32 SecondLabel, int32 FirstValue, int32 SecondValue)
 {
@@ -634,18 +707,22 @@ bool FMurimCultivationFaultyDataT57Test::RunTest(const FString& Parameters)
 		}
 	}
 
-	// The shortest legal times, each twice the one before, and then each rule broken on its own.
+	// The shortest legal times, and then each rule broken on its own. Good surroundings need not be any faster, so both
+	// kinds of circulation can take the same time. Every other step doubles.
 	const TMap<FString, FString> Shortest = {{TEXT("bloodEssenceRestHours"), TEXT("0.01")},
 	                                         {TEXT("bloodEssenceLullHours"), TEXT("0.02")},
+	                                         {TEXT("essenceFavorableHours"), TEXT("0.04")},
 	                                         {TEXT("essenceHours"), TEXT("0.04")},
 	                                         {TEXT("soulEssenceHours"), TEXT("0.08")}};
 	Files.Accepts(TEXT("Every recovery time at its shortest"), Shortest,
 	              {{TEXT("bloodEssenceRestHours"), 0.01},
 	               {TEXT("bloodEssenceLullHours"), 0.02},
+	               {TEXT("essenceFavorableHours"), 0.04},
 	               {TEXT("essenceHours"), 0.04},
 	               {TEXT("soulEssenceHours"), 0.08}});
 	const TPair<const TCHAR*, const TCHAR*> TooShort[] = {{TEXT("bloodEssenceRestHours"), TEXT("0.0095")},
 	                                                      {TEXT("bloodEssenceLullHours"), TEXT("0.0195")},
+	                                                      {TEXT("essenceFavorableHours"), TEXT("0.0395")},
 	                                                      {TEXT("essenceHours"), TEXT("0.0395")},
 	                                                      {TEXT("soulEssenceHours"), TEXT("0.0795")}};
 	TMap<FString, FString> AllEqual;
@@ -656,7 +733,7 @@ bool FMurimCultivationFaultyDataT57Test::RunTest(const FString& Parameters)
 		Files.Refuses(FString(Row.Key) + TEXT(" just below its shortest"), Changes);
 		AllEqual.Add(Row.Key, TEXT("2"));
 	}
-	Files.Refuses(TEXT("Four equal recovery times"), AllEqual);
+	Files.Refuses(TEXT("Five equal recovery times"), AllEqual);
 
 	// Sessions and the version are whole numbers. A fraction is a fault however small, and is never rounded into range.
 	for (const TCHAR* Raw : {TEXT("0.9999995"), TEXT("1.0000005"), TEXT("999.9999995"), TEXT("1000.0000005"),
@@ -1709,6 +1786,112 @@ bool FMurimCultivationCommandsT60Test::RunTest(const FString& Parameters)
 	return !HasAnyErrors();
 }
 
+// T-ENG-60: Spend, Sustain, Release and Surroundings do what they say and print it in the agreed words.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimCultivationReserveCommandsT60Test,
+                                 "Murim.Runtime.Cultivation.T_ENG_60_ReserveCommands",
+                                 MurimCultivationRuntimeTest::CultFlags)
+bool FMurimCultivationReserveCommandsT60Test::RunTest(const FString& Parameters)
+{
+	using namespace MurimCultivationRuntimeTest;
+	FCultRig Rig;
+	FCultRig Other;
+	if (!Rig.IsReady(*this) || !Other.IsReady(*this) || !CultStartFull(*this, Other))
+	{
+		return false;
+	}
+	if (!TestTrue(TEXT("Body and Essence at Early 1, Soul untrained"),
+	              CultClimb(Rig.Model(), ECultPath::Body, 1) && CultClimb(Rig.Model(), ECultPath::Essence, 1)))
+	{
+		return false;
+	}
+	const FString Spent = TEXT("Spent.");
+	const FString CannotPay = TEXT("The reserve cannot pay for that.");
+	const FString CannotBegin = TEXT("The art cannot begin.");
+	const FString Ended = TEXT("The art has ended.");
+	const FString NoSuchArt = TEXT("No art with that number is held.");
+	auto Run = [this, &Rig](const FString& Rest) { return CultRun(*this, Rig, Rest); };
+	auto Expect =
+	    [this, &Rig, &Run](const TCHAR* Rest, const FString& FirstLine, ECultPath Path, double Left, double Drain)
+	{
+		CultPrintsPath(*this, Rig, Rest, Run(Rest), FirstLine, Path, CultReserveLine(Left, 100.0, Drain, 0.0));
+		TestEqual(FString(Rest) + TEXT(" leaves the reserve"), Rig.Reserve(Path), Left, CultNear);
+		TestEqual(FString(Rest) + TEXT(" leaves the drain"), Rig.Model().GetDrainPerHour(Path), Drain, CultNear);
+	};
+	auto Release = [this, &Run](int64 Art, const FString& Expected)
+	{
+		const FString Rest = FString::Printf(TEXT("Release %lld"), Art);
+		CultPrints(*this, Rest, Run(Rest), Expected);
+	};
+
+	// Spending is all or nothing. Zero and less can be read, so they are refused and not answered with the usage.
+	Expect(TEXT("Spend BODY 25"), Spent, ECultPath::Body, 75.0, 0.0);
+	Expect(TEXT("Spend body 12.5"), Spent, ECultPath::Body, 62.5, 0.0);
+	Expect(TEXT("Spend body 62.6"), CannotPay, ECultPath::Body, 62.5, 0.0);
+	Expect(TEXT("Spend body 0"), CannotPay, ECultPath::Body, 62.5, 0.0);
+	Expect(TEXT("Spend body -5"), CannotPay, ECultPath::Body, 62.5, 0.0);
+	TestEqual(TEXT("No other reserve has paid"), Rig.Reserve(ECultPath::Essence), 100.0, CultNear);
+	Expect(TEXT("Spend essence 100"), Spent, ECultPath::Essence, 0.0, 0.0);
+	Expect(TEXT("Spend essence 1"), CannotPay, ECultPath::Essence, 0.0, 0.0);
+	CultPrintsPath(*this, Rig, TEXT("An untrained path cannot pay"), Run(TEXT("Spend soul 1")), CannotPay,
+	               ECultPath::Soul, FString());
+
+	// The drain is typed per second of play and printed per hour, which is 90 of those seconds.
+	FString Printed = Run(TEXT("Sustain bODY 5"));
+	const int64 First = CultHeldArt(Printed);
+	if (!TestTrue(TEXT("Sustain prints the number of a held art: ") + Printed,
+	              First != 0 && Rig.Model().IsSustainingArt(First)))
+	{
+		return false;
+	}
+	CultPrintsPath(*this, Rig, TEXT("Sustain body 5"), Printed, FString::Printf(TEXT("Art %lld is held."), First),
+	               ECultPath::Body, CultReserveLine(62.5, 100.0, 450.0, 0.0));
+	Rig.PassTicks(40);
+	TestEqual(TEXT("Two seconds cost 10"), Rig.Reserve(ECultPath::Body), 52.5, CultNear);
+	Printed = Run(TEXT("Sustain body 12.5"));
+	const int64 Second = CultHeldArt(Printed);
+	if (!TestTrue(TEXT("A second art has a number of its own: ") + Printed,
+	              Second != 0 && Second != First && Rig.Model().IsSustainingArt(Second)))
+	{
+		return false;
+	}
+	CultPrintsPath(*this, Rig, TEXT("Sustain body 12.5"), Printed, FString::Printf(TEXT("Art %lld is held."), Second),
+	               ECultPath::Body, CultReserveLine(52.5, 100.0, 1575.0, 0.0));
+	Rig.PassTicks(8);
+	TestEqual(TEXT("Both are paid"), Rig.Reserve(ECultPath::Body), 45.5, CultNear);
+
+	Release(First, Ended);
+	TestTrue(TEXT("Release ends the art that was named and no other"),
+	         !Rig.Model().IsSustainingArt(First) && Rig.Model().IsSustainingArt(Second));
+	Release(First, NoSuchArt);
+	Release(Second + 1000, NoSuchArt);
+	Expect(TEXT("Sustain body 0"), CannotBegin, ECultPath::Body, 45.5, 1125.0);
+	Expect(TEXT("Sustain body -5"), CannotBegin, ECultPath::Body, 45.5, 1125.0);
+	Expect(TEXT("Sustain essence 1"), CannotBegin, ECultPath::Essence, 0.0, 0.0);
+	CultPrintsPath(*this, Rig, TEXT("An untrained path holds no art"), Run(TEXT("Sustain soul 1")), CannotBegin,
+	               ECultPath::Soul, FString());
+	TestTrue(TEXT("The refusals leave the held art"), Rig.Model().IsSustainingArt(Second));
+
+	// The block is printed after the spending, so it already shows that the art went with the last of the reserve.
+	Expect(TEXT("Spend body 45.5"), Spent, ECultPath::Body, 0.0, 0.0);
+	Release(Second, NoSuchArt);
+
+	CultPrints(*this, TEXT("Surroundings FAVORABLE"), Run(TEXT("Surroundings FAVORABLE")),
+	           TEXT("Surroundings: favorable."));
+	TestTrue(TEXT("Favorable surroundings are set"), Rig.Paths->GetSurroundings() == ECultPlace::Favorable);
+	CultPrints(*this, TEXT("Surroundings ordinary"), Run(TEXT("Surroundings ordinary")),
+	           TEXT("Surroundings: ordinary."));
+	TestTrue(TEXT("Ordinary surroundings are set"), Rig.Paths->GetSurroundings() == ECultPlace::Ordinary);
+	Run(TEXT("Surroundings favorable"));
+
+	for (const ECultPath Path : CultPaths)
+	{
+		TestTrue(TEXT("The other world is untouched"),
+		         Other.Reserve(Path) == 100.0 && Other.Model().GetDrainPerHour(Path) == 0.0);
+	}
+	TestTrue(TEXT("and in ordinary surroundings"), Other.Paths->GetSurroundings() == ECultPlace::Ordinary);
+	return !HasAnyErrors();
+}
+
 // T-ENG-60: Show prints the values of every path beside their own labels.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimCultivationShowT60Test, "Murim.Runtime.Cultivation.T_ENG_60_WhatShowPrints",
                                  MurimCultivationRuntimeTest::CultFlags)
@@ -1738,6 +1921,15 @@ bool FMurimCultivationShowT60Test::RunTest(const FString& Parameters)
 	}
 	const int32 SoulTrial = Rig.Model().BeginBreakthrough(ECultPath::Soul);
 	if (!TestTrue(TEXT("Three paths with different values"), bReady && SoulTrial == 5))
+	{
+		return false;
+	}
+
+	// Body holds one art and Soul two, so each path has a drain of its own. No time passes, so nothing is paid yet.
+	const int64 OnBody = Rig.Paths->BeginSustainedArtPerSecond(ECultPath::Body, 0.1);
+	const int64 OnSoul = Rig.Paths->BeginSustainedArtPerSecond(ECultPath::Soul, 5.0);
+	const int64 AlsoOnSoul = Rig.Paths->BeginSustainedArtPerSecond(ECultPath::Soul, 2.5);
+	if (!TestTrue(TEXT("An injury and a trial leave room for arts"), OnBody != 0 && OnSoul != 0 && AlsoOnSoul != 0))
 	{
 		return false;
 	}
@@ -1778,6 +1970,14 @@ bool FMurimCultivationShowT60Test::RunTest(const FString& Parameters)
 	Expect(TEXT("Body holds 29 of 50"), Holds(Body, 29.0, 50.0));
 	Expect(TEXT("Essence holds 53 of 5,382"), Holds(Essence, 53.0, 5381.737));
 	Expect(TEXT("Soul holds 41 of 100"), Holds(Soul, 41.0, 100.0));
+	auto HasLine = [](const FString& Section, const FString& Line)
+	{ return (TEXT("\n") + Section).Contains(TEXT("\n") + Line + TEXT("\n"), ESearchCase::CaseSensitive); };
+	Expect(TEXT("Body's reserve, drain and injury share a line"),
+	       HasLine(Body, TEXT("  Reserve: 29.00 of 50.00. Drain: 9.00 an hour. Injury: 37.00 hours left.")));
+	Expect(TEXT("Essence is drained by nothing"),
+	       HasLine(Essence, TEXT("  Reserve: 53.00 of 5381.74. Drain: 0.00 an hour. Injury: 0.00 hours left.")));
+	Expect(TEXT("Both arts on Soul are added up"),
+	       HasLine(Soul, TEXT("  Reserve: 41.00 of 100.00. Drain: 675.00 an hour. Injury: 0.00 hours left.")));
 
 	const FCultWords Injury = {TEXT("injur"), TEXT("rehabilit"), TEXT("treat"), TEXT("heal")};
 	Expect(TEXT("Body needs 37 hours of treatment"), CultFindNumber(Body, 37, Injury) != INDEX_NONE);
@@ -1959,18 +2159,32 @@ bool FMurimCultivationBadCommandsT60Test::RunTest(const FString& Parameters)
 	Rig.Model().Train(ECultPath::Essence, 10);
 	bReady &= Rig.Model().BeginBreakthrough(ECultPath::Essence) != 0;
 	Rig.Paths->SetActivity(ECultDoing::Seclusion);
+	Rig.Paths->SetSurroundings(ECultPlace::Favorable);
+	const int64 Art = Rig.Paths->BeginSustainedArtPerSecond(ECultPath::Body, 1.0);
+	bReady &= Art != 0;
 	if (!TestTrue(TEXT("Something to lose on every path"), bReady))
 	{
 		return false;
 	}
 	const FMurimCultivationState Before = Rig.Model().GetState();
-	auto Refuses = [this, &Rig, &Before](const FString& Rest)
+	auto Keeps = [this, &Rig, &Before, Art](const FString& Rest)
 	{
 		const FString Printed = CultRun(*this, Rig, Rest);
-		TestTrue(Rest + TEXT(" prints the usage: ") + Printed,
-		         CultSays(Printed, {TEXT("usage"), TEXT("Murim.Cultivation.")}));
 		CultSame(*this, Rest + TEXT(" changes nothing"), Rig.Model().GetState(), Before);
 		TestTrue(Rest + TEXT(" leaves the activity"), Rig.Paths->GetActivity() == ECultDoing::Seclusion);
+		TestTrue(Rest + TEXT(" leaves the surroundings"), Rig.Paths->GetSurroundings() == ECultPlace::Favorable);
+		TestTrue(Rest + TEXT(" leaves the held art and begins none"),
+		         Rig.Model().IsSustainingArt(Art) &&
+		             FMath::IsNearlyEqual(Rig.Model().GetDrainPerHour(ECultPath::Body), 90.0, CultNear) &&
+		             Rig.Model().GetDrainPerHour(ECultPath::Essence) == 0.0 &&
+		             Rig.Model().GetDrainPerHour(ECultPath::Soul) == 0.0);
+		return Printed;
+	};
+	auto Refuses = [this, &Keeps](const FString& Rest)
+	{
+		const FString Printed = Keeps(Rest);
+		TestTrue(Rest + TEXT(" prints the usage: ") + Printed,
+		         CultSays(Printed, {TEXT("usage"), TEXT("Murim.Cultivation.")}));
 	};
 	for (const TCHAR* Rest : {
 	         TEXT("Show body"),
@@ -2027,6 +2241,54 @@ bool FMurimCultivationBadCommandsT60Test::RunTest(const FString& Parameters)
 	{
 		Refuses(Rest);
 	}
+
+	// The wording of the later commands is fixed, so a refusal cannot pass for a usage line here.
+	auto RefusesWithUsage = [this, &Keeps](const FString& Command, const FString& Arguments)
+	{
+		const FString Rest = Command + TEXT(" ") + Arguments;
+		const FString Printed = Keeps(Rest);
+		TestTrue(Rest + TEXT(" prints the usage of that command: ") + Printed,
+		         Printed.StartsWith(TEXT("Usage: Murim.Cultivation.") + Command, ESearchCase::CaseSensitive));
+	};
+	for (const TCHAR* Arguments : {TEXT(""), TEXT("good"), TEXT("1"), TEXT("fav"), TEXT("ordinar"), TEXT("ordinaryy"),
+	                               TEXT("ordinary now"), TEXT("body ordinary")})
+	{
+		RefusesWithUsage(TEXT("Surroundings"), Arguments);
+	}
+	for (const TCHAR* Command : {TEXT("Spend"), TEXT("Sustain")})
+	{
+		for (const TCHAR* Arguments : {TEXT(""), TEXT("body"), TEXT("5"), TEXT("5 body"), TEXT("body 5 3"),
+		                               TEXT("body 5 now"), TEXT("mind 5"), TEXT("0 5"), TEXT("bo 5"), TEXT("bodys 5")})
+		{
+			RefusesWithUsage(Command, Arguments);
+		}
+		// Half-read numbers are the danger: 12x must not spend 12, and 1,5 must not spend 1.
+		for (const TCHAR* Amount :
+		     {TEXT("five"), TEXT("12x"), TEXT("x12"), TEXT("1e3"), TEXT("1E3"), TEXT("1,5"), TEXT("1.2.3"),
+		      TEXT("0x10"), TEXT("1-2"), TEXT("--5"), TEXT("-"), TEXT("."), TEXT("5%"), TEXT("\"\""), TEXT("nan"),
+		      TEXT("NaN"), TEXT("inf"), TEXT("-inf"), TEXT("infinity")})
+		{
+			RefusesWithUsage(Command, FString(TEXT("body ")) + Amount);
+		}
+	}
+	// The held art's own number stands in these, so a command that reads half of an argument would release it.
+	const FString Number = FString::Printf(TEXT("%lld"), Art);
+	for (const FString& Arguments :
+	     {FString(), FString(TEXT("body")), FString(TEXT("one")), FString(TEXT("nan")), FString(TEXT("\"\"")),
+	      Number + TEXT("x"), TEXT("x") + Number, Number + TEXT(" 2"), Number + TEXT(" ") + Number, Number + TEXT("e0"),
+	      Number + TEXT(",0"), TEXT("body ") + Number})
+	{
+		RefusesWithUsage(TEXT("Release"), Arguments);
+	}
+	// The specs do not say whether these are unreadable or merely name no art. Either way nothing is released.
+	for (const FString& Arguments : {Number + TEXT(".5"), TEXT("-") + Number, FString(TEXT("0"))})
+	{
+		const FString Printed = Keeps(TEXT("Release ") + Arguments);
+		TestTrue(TEXT("Release ") + Arguments + TEXT(" says so: ") + Printed,
+		         Printed.StartsWith(TEXT("Usage: Murim.Cultivation.Release")) ||
+		             CultLines(Printed) == TEXT("No art with that number is held."));
+	}
+
 	Refuses(TEXT("Save ") + Slot.Name + TEXT(" more"));
 	TestFalse(TEXT("Save with two arguments writes nothing"), UGameplayStatics::DoesSaveGameExist(Slot.Name, 0));
 
@@ -2041,6 +2303,523 @@ bool FMurimCultivationBadCommandsT60Test::RunTest(const FString& Parameters)
 	Refuses(TEXT("Load ") + Slot.Name + TEXT(" more"));
 	CultRun(*this, Rig, TEXT("Load ") + Slot.Name);
 	CultSame(*this, TEXT("Control: Load with the name alone takes it"), Rig.Model().GetState(), CultPossibleState());
+	return !HasAnyErrors();
+}
+
+// T-ENG-61, AC-011: the guide's mantle. 5 a second empties 100 in 20 seconds of play, which are 400 ticks.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimCultivationMantleT61Test, "Murim.Runtime.Cultivation.T_ENG_61_DrainInPlay",
+                                 MurimCultivationRuntimeTest::CultFlags)
+bool FMurimCultivationMantleT61Test::RunTest(const FString& Parameters)
+{
+	using namespace MurimCultivationRuntimeTest;
+	FCultRig Rig;
+	if (!Rig.IsReady(*this))
+	{
+		return false;
+	}
+	constexpr double SecondsPerTick = 0.05;
+	constexpr ECultPath Body = ECultPath::Body;
+
+	// Real frames for six seconds. The body rests, so a reserve that recovers under the art would show.
+	if (!CultStartFull(*this, Rig))
+	{
+		return false;
+	}
+	Rig.Paths->SetActivity(ECultDoing::Rest);
+	const uint64 Before = Rig.Clock->GetClockModel().GetTotalTicks();
+	const int64 InPlay = Rig.Paths->BeginSustainedArtPerSecond(Body, 5.0);
+	TestTrue(TEXT("The art begins"), InPlay != 0 && Rig.Model().IsSustainingArt(InPlay));
+	TestEqual(TEXT("An hour is 90 seconds of play"), Rig.Model().GetDrainPerHour(Body), 450.0, CultNear);
+	Rig.Play(60);
+	const double Seconds = SecondsPerTick * static_cast<double>(Rig.Clock->GetClockModel().GetTotalTicks() - Before);
+	TestTrue(TEXT("Sixty frames are six seconds"), FMath::Abs(Seconds - 6.0) <= 0.051);
+	TestEqual(TEXT("Each second of play costs 5"), Rig.Reserve(Body), 100.0 - 5.0 * Seconds, CultNear);
+	Rig.Clock->SetPaused(true);
+	Rig.Play(60);
+	TestEqual(TEXT("A paused clock costs nothing"), Rig.Reserve(Body), 100.0 - 5.0 * Seconds, CultNear);
+	TestTrue(TEXT("and the art is still held"), Rig.Model().IsSustainingArt(InPlay));
+	Rig.Clock->SetPaused(false);
+
+	// To the tick, whether somebody looks at every one or at none.
+	for (const bool bTickByTick : {true, false})
+	{
+		const FString Way = bTickByTick ? TEXT("Tick by tick: ") : TEXT("In one piece: ");
+		auto Pass = [&Rig, bTickByTick](int32 Ticks)
+		{
+			for (int32 Tick = 0; bTickByTick && Tick < Ticks; ++Tick)
+			{
+				Rig.PassTicks(1);
+				Rig.Model();
+			}
+			if (!bTickByTick)
+			{
+				Rig.PassTicks(static_cast<uint64>(Ticks));
+			}
+		};
+		if (!CultStartFull(*this, Rig))
+		{
+			return false;
+		}
+		Rig.Paths->SetActivity(ECultDoing::Rest);
+		const int64 First = Rig.Paths->BeginSustainedArtPerSecond(Body, 5.0);
+		Pass(120);
+		TestEqual(Way + TEXT("six seconds leave 70"), Rig.Reserve(Body), 70.0, CultNear);
+		TestTrue(Way + TEXT("the art can be released"), Rig.Model().ReleaseSustainedArt(First));
+		TestFalse(Way + TEXT("and is no longer held"), Rig.Model().IsSustainingArt(First));
+		TestEqual(Way + TEXT("nor drains"), Rig.Model().GetDrainPerHour(Body), 0.0, CultNear);
+		TestFalse(Way + TEXT("nor can be released again"), Rig.Model().ReleaseSustainedArt(First));
+
+		const int64 Second = Rig.Paths->BeginSustainedArtPerSecond(Body, 5.0);
+		TestTrue(Way + TEXT("resumed at once it has a new number"), Second != 0 && Second != First);
+		Pass(279);
+		TestTrue(Way + TEXT("70 last for 279 more ticks"), Rig.Model().IsSustainingArt(Second));
+		TestEqual(Way + TEXT("with one tick left"), Rig.Reserve(Body), 0.25, CultNear);
+		Pass(1);
+		TestFalse(Way + TEXT("and end with the 280th"), Rig.Model().IsSustainingArt(Second));
+		TestTrue(Way + TEXT("at zero and not below"), Rig.Reserve(Body) == 0.0);
+		TestTrue(Way + TEXT("as exhaustion"), Rig.Model().GetFatigue() == EMurimBodyFatigue::Exhausted);
+		TestFalse(Way + TEXT("An ended art cannot be released"), Rig.Model().ReleaseSustainedArt(Second));
+		TestTrue(Way + TEXT("The other reserves stayed full"),
+		         Rig.Reserve(ECultPath::Essence) == 100.0 && Rig.Reserve(ECultPath::Soul) == 100.0);
+		Pass(45);
+		TestEqual(Way + TEXT("Afterwards rest gives Blood Essence again"), Rig.Reserve(Body), 10.0, CultNear);
+	}
+	return !HasAnyErrors();
+}
+
+// T-ENG-61, EC-8: Pass Time drains too. An art that ends on the way leaves the rest of the hours for recovery.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimCultivationHeldHoursT61Test,
+                                 "Murim.Runtime.Cultivation.T_ENG_61_DrainThroughPassTime",
+                                 MurimCultivationRuntimeTest::CultFlags)
+bool FMurimCultivationHeldHoursT61Test::RunTest(const FString& Parameters)
+{
+	using namespace MurimCultivationRuntimeTest;
+	FCultRig Rig;
+	if (!Rig.IsReady(*this))
+	{
+		return false;
+	}
+	for (const bool bPassTime : {true, false})
+	{
+		const FString Way = bPassTime ? TEXT("Pass Time: ") : TEXT("The same hours tick by tick: ");
+		auto Pass = [&Rig, bPassTime](int32 Hours)
+		{
+			if (bPassTime)
+			{
+				Rig.PassHours(Hours);
+				return;
+			}
+			for (int32 Tick = 0; Tick < Hours * 1800; ++Tick)
+			{
+				Rig.PassTicks(1);
+				Rig.Model();
+			}
+		};
+		if (!CultStartFull(*this, Rig))
+		{
+			return false;
+		}
+		// Half a point a second is 45 an hour, so the third hour begins with 10 and pays for two ninths of itself.
+		const int64 Art = Rig.Paths->BeginSustainedArtPerSecond(ECultPath::Body, 0.5);
+		Pass(2);
+		TestEqual(Way + TEXT("two hours cost 90"), Rig.Reserve(ECultPath::Body), 10.0, CultNear);
+		TestTrue(Way + TEXT("and the art is held"), Rig.Model().IsSustainingArt(Art));
+		Pass(1);
+		TestFalse(Way + TEXT("it ends in the third"), Rig.Model().IsSustainingArt(Art));
+		TestEqual(Way + TEXT("whose other seven ninths are a lull"), Rig.Reserve(ECultPath::Body), 700.0 / 9.0,
+		          CultNear);
+
+		// Circulation with an art on Essence. Its reserve only drains while the empty Blood Essence fills beside it.
+		if (!CultStartFull(*this, Rig))
+		{
+			return false;
+		}
+		Rig.Model().TrySpend(ECultPath::Body, 100.0);
+		Rig.Paths->SetActivity(ECultDoing::Circulation);
+		const int64 OnEssence = Rig.Paths->BeginSustainedArtPerSecond(ECultPath::Essence, 0.1);
+		const int64 AlsoOnEssence = Rig.Paths->BeginSustainedArtPerSecond(ECultPath::Essence, 0.2);
+		Pass(1);
+		TestEqual(Way + TEXT("two arts drain together and nothing recovers under them"),
+		          Rig.Reserve(ECultPath::Essence), 73.0, CultNear);
+		TestEqual(Way + TEXT("while Blood Essence recovers"), Rig.Reserve(ECultPath::Body), 100.0, CultNear);
+		TestEqual(Way + TEXT("and Soul Essence is not touched"), Rig.Reserve(ECultPath::Soul), 100.0, CultNear);
+		Rig.Model().ReleaseSustainedArt(AlsoOnEssence);
+		Pass(1);
+		TestEqual(Way + TEXT("one art is enough to stop recovery"), Rig.Reserve(ECultPath::Essence), 64.0, CultNear);
+		Rig.Model().ReleaseSustainedArt(OnEssence);
+		Pass(1);
+		TestEqual(Way + TEXT("which returns after the last"), Rig.Reserve(ECultPath::Essence), 76.5, CultNear);
+	}
+	return !HasAnyErrors();
+}
+
+// T-ENG-61: an art drains from the moment it begins, and time that nobody has looked at yet is settled first.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimCultivationArtStartT61Test, "Murim.Runtime.Cultivation.T_ENG_61_TimeBeforeAnArt",
+                                 MurimCultivationRuntimeTest::CultFlags)
+bool FMurimCultivationArtStartT61Test::RunTest(const FString& Parameters)
+{
+	using namespace MurimCultivationRuntimeTest;
+	FCultRig Rig;
+	if (!Rig.IsReady(*this) || !CultStartEmpty(*this, Rig))
+	{
+		return false;
+	}
+	// Without the unseen half hour of lull the reserve would be empty and could hold nothing.
+	Rig.PassTicks(900);
+	const int64 Art = Rig.Paths->BeginSustainedArtPerSecond(ECultPath::Body, 5.0);
+	TestTrue(TEXT("The art begins on what the lull gave"), Art != 0);
+	TestEqual(TEXT("and is not charged for the time before it"), Rig.Reserve(ECultPath::Body), 50.0, CultNear);
+	Rig.PassTicks(20);
+	TestEqual(TEXT("A second costs 5"), Rig.Reserve(ECultPath::Body), 45.0, CultNear);
+
+	Rig.Clock->ForceClockState(1, EMurimSeason::Spring, 1, 14400);
+	TestEqual(TEXT("A clock that is set back charges nothing"), Rig.Reserve(ECultPath::Body), 45.0, CultNear);
+	TestTrue(TEXT("and ends nothing"), Rig.Model().IsSustainingArt(Art));
+	Rig.PassTicks(20);
+	TestEqual(TEXT("The next second costs 5 again"), Rig.Reserve(ECultPath::Body), 40.0, CultNear);
+
+	// The reserve runs out unseen. Whoever asks next must not get an art on what is no longer there.
+	Rig.PassTicks(160);
+	TestTrue(TEXT("An emptied reserve holds no new art"),
+	         Rig.Paths->BeginSustainedArtPerSecond(ECultPath::Body, 5.0) == 0);
+	TestFalse(TEXT("and the old one has ended"), Rig.Model().IsSustainingArt(Art));
+	return !HasAnyErrors();
+}
+
+// T-ENG-61, rule 23: what cannot begin returns 0 and changes nothing, an art already held included.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimCultivationArtRefusedT61Test, "Murim.Runtime.Cultivation.T_ENG_61_RefusedArts",
+                                 MurimCultivationRuntimeTest::CultFlags)
+bool FMurimCultivationArtRefusedT61Test::RunTest(const FString& Parameters)
+{
+	using namespace MurimCultivationRuntimeTest;
+	FCultRig Rig;
+	if (!Rig.IsReady(*this))
+	{
+		return false;
+	}
+	// Body is full and holds an art, Essence is untrained and Soul is empty.
+	const bool bReady = CultClimb(Rig.Model(), ECultPath::Body, 1) && CultClimb(Rig.Model(), ECultPath::Soul, 1) &&
+	                    Rig.Model().TrySpend(ECultPath::Soul, 100.0);
+	const int64 Held = Rig.Paths->BeginSustainedArtPerSecond(ECultPath::Body, 2.0);
+	if (!TestTrue(TEXT("One art is held"), bReady && Held != 0))
+	{
+		return false;
+	}
+	const FMurimCultivationState Before = Rig.Model().GetState();
+	auto Refuses = [this, &Rig, &Before, Held](const FString& What, ECultPath Path, double DrainPerSecond)
+	{
+		TestTrue(What + TEXT(" is refused"), Rig.Paths->BeginSustainedArtPerSecond(Path, DrainPerSecond) == 0);
+		CultSame(*this, What + TEXT(" changes nothing"), Rig.Model().GetState(), Before);
+		TestTrue(What + TEXT(" leaves the held art"), Rig.Model().IsSustainingArt(Held));
+		TestEqual(What + TEXT(" leaves its drain"), Rig.Model().GetDrainPerHour(ECultPath::Body), 180.0, CultNear);
+		TestTrue(What + TEXT(" drains no other path"), Rig.Model().GetDrainPerHour(ECultPath::Essence) == 0.0 &&
+		                                                   Rig.Model().GetDrainPerHour(ECultPath::Soul) == 0.0);
+	};
+	Refuses(TEXT("An art on an untrained path"), ECultPath::Essence, 1.0);
+	Refuses(TEXT("An art on an empty reserve"), ECultPath::Soul, 1.0);
+	Refuses(TEXT("A drain of nothing"), ECultPath::Body, 0.0);
+	Refuses(TEXT("A drain that gives"), ECultPath::Body, -1.0);
+	Refuses(TEXT("A drain that is no number"), ECultPath::Body, std::numeric_limits<double>::quiet_NaN());
+	Refuses(TEXT("An endless drain"), ECultPath::Body, std::numeric_limits<double>::infinity());
+	Refuses(TEXT("An endless gift"), ECultPath::Body, -std::numeric_limits<double>::infinity());
+	// Finite for a second and past every number for an hour.
+	Refuses(TEXT("A drain that ends up endless"), ECultPath::Body, std::numeric_limits<double>::max());
+	TestFalse(TEXT("0 names no art"), Rig.Model().ReleaseSustainedArt(0));
+	Rig.PassTicks(20);
+	TestEqual(TEXT("Only the held art is paid"), Rig.Reserve(ECultPath::Body), 98.0, CultNear);
+	return !HasAnyErrors();
+}
+
+// T-ENG-61, AC-012: time up to a change of surroundings belongs to the old ones, and only circulation answers to them.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimCultivationPlacesT61Test, "Murim.Runtime.Cultivation.T_ENG_61_Surroundings",
+                                 MurimCultivationRuntimeTest::CultFlags)
+bool FMurimCultivationPlacesT61Test::RunTest(const FString& Parameters)
+{
+	using namespace MurimCultivationRuntimeTest;
+	FCultRig Rig;
+	if (!Rig.IsReady(*this) || !CultStartEmpty(*this, Rig))
+	{
+		return false;
+	}
+	TestTrue(TEXT("A session begins in ordinary surroundings"), Rig.Paths->GetSurroundings() == ECultPlace::Ordinary);
+
+	// Nobody reads the model between the changes, so the subsystem alone has to keep the hours apart.
+	Rig.Paths->SetActivity(ECultDoing::Circulation);
+	Rig.PassHours(2);
+	Rig.Paths->SetSurroundings(ECultPlace::Favorable);
+	Rig.PassHours(1);
+	TestTrue(TEXT("The surroundings are the ones that were set"),
+	         Rig.Paths->GetSurroundings() == ECultPlace::Favorable);
+	TestTrue(TEXT("and leave the activity"), Rig.Paths->GetActivity() == ECultDoing::Circulation);
+	Rig.Paths->SetSurroundings(ECultPlace::Favorable);
+	TestEqual(TEXT("Two ordinary hours and a favorable one give half"), Rig.Reserve(ECultPath::Essence), 50.0,
+	          CultNear);
+	Rig.PassTicks(900);
+	Rig.Paths->SetSurroundings(ECultPlace::Ordinary);
+	Rig.PassHours(1);
+	TestEqual(TEXT("Half a favorable hour and an ordinary one give a quarter"), Rig.Reserve(ECultPath::Essence), 75.0,
+	          CultNear);
+
+	// In play, with the change between two frames.
+	CultDrain(Rig.Model());
+	double Start = Rig.HoursOnClock();
+	Rig.Play(90);
+	const double Ordinary = Rig.HoursOnClock() - Start;
+	Rig.Paths->SetSurroundings(ECultPlace::Favorable);
+	Start = Rig.HoursOnClock();
+	Rig.Play(90);
+	const double Favorable = Rig.HoursOnClock() - Start;
+	TestTrue(TEXT("The clock runs in play"), Ordinary > 0.05 && Favorable > 0.05);
+	TestEqual(TEXT("Frames count at the rate of their own place"), Rig.Reserve(ECultPath::Essence),
+	          12.5 * Ordinary + 25.0 * Favorable, CultNear);
+
+	// From empty to full, with the last hour on its own.
+	const TPair<ECultPlace, int32> HoursToFull[] = {{ECultPlace::Ordinary, 8}, {ECultPlace::Favorable, 4}};
+	for (const TPair<ECultPlace, int32>& Row : HoursToFull)
+	{
+		const FString Name = FString::Printf(TEXT("%d hours: "), Row.Value);
+		if (!CultStartEmpty(*this, Rig))
+		{
+			return false;
+		}
+		Rig.Paths->SetSurroundings(Row.Key);
+		Rig.Paths->SetActivity(ECultDoing::Circulation);
+		TestTrue(Name + TEXT("a change of activity leaves the surroundings"), Rig.Paths->GetSurroundings() == Row.Key);
+		Rig.PassTicks(450);
+		TestEqual(Name + TEXT("Blood Essence is full first"), Rig.Reserve(ECultPath::Body), 100.0, CultNear);
+		TestTrue(Name + TEXT("long before Essence"), Rig.Reserve(ECultPath::Essence) < 10.0);
+		Rig.PassTicks(1350);
+		Rig.PassHours(Row.Value - 2);
+		TestEqual(Name + TEXT("one hour short"), Rig.Reserve(ECultPath::Essence), 100.0 - 100.0 / Row.Value, CultNear);
+		Rig.PassHours(1);
+		TestEqual(Name + TEXT("Essence is full"), Rig.Reserve(ECultPath::Essence), 100.0, CultNear);
+		TestEqual(Name + TEXT("and Soul Essence has gained nothing"), Rig.Reserve(ECultPath::Soul), 0.0, CultNear);
+	}
+
+	// Six minutes from empty in favorable surroundings. Everything but circulation is as in ordinary ones.
+	struct FExpected
+	{
+		const TCHAR* Name;
+		ECultDoing Doing;
+		double Blood;
+		double Essence;
+		double Soul;
+	};
+	const FExpected Table[] = {{TEXT("Combat"), ECultDoing::Combat, 0.0, 0.0, 0.0},
+	                           {TEXT("Lull"), ECultDoing::Lull, 10.0, 0.0, 0.0},
+	                           {TEXT("Rest"), ECultDoing::Rest, 40.0, 0.0, 0.0},
+	                           {TEXT("Circulation"), ECultDoing::Circulation, 40.0, 2.5, 0.0},
+	                           {TEXT("Seclusion"), ECultDoing::Seclusion, 40.0, 0.0, 10.0 / 96.0},
+	                           {TEXT("Rehabilitation"), ECultDoing::Rehabilitation, 40.0, 0.0, 0.0}};
+	for (const FExpected& Row : Table)
+	{
+		if (!CultStartEmpty(*this, Rig))
+		{
+			return false;
+		}
+		Rig.Paths->SetSurroundings(ECultPlace::Favorable);
+		Rig.Paths->SetActivity(Row.Doing);
+		Rig.PassTicks(180);
+		TestEqual(FString(Row.Name) + TEXT(": Blood Essence"), Rig.Reserve(ECultPath::Body), Row.Blood, CultNear);
+		TestEqual(FString(Row.Name) + TEXT(": Essence"), Rig.Reserve(ECultPath::Essence), Row.Essence, CultNear);
+		TestEqual(FString(Row.Name) + TEXT(": Soul Essence"), Rig.Reserve(ECultPath::Soul), Row.Soul, CultNear);
+	}
+
+	// Coming and going must not hand the treatment to another path.
+	Rig.Paths->StartNewSession();
+	TestTrue(TEXT("Body and Soul are injured"),
+	         CultClimb(Rig.Model(), ECultPath::Body, 4) && CultOverstrain(Rig.Model(), ECultPath::Body) &&
+	             CultClimb(Rig.Model(), ECultPath::Soul, 4) && CultOverstrain(Rig.Model(), ECultPath::Soul));
+	Rig.Paths->SetActivity(ECultDoing::Rehabilitation, ECultPath::Soul);
+	Rig.PassHours(1);
+	Rig.Paths->SetSurroundings(ECultPlace::Favorable);
+	Rig.PassHours(1);
+	TestEqual(TEXT("Soul is treated all along"), Rig.Model().GetInjuryHoursLeft(ECultPath::Soul), 46.0, CultNear);
+	TestEqual(TEXT("and Body is not"), Rig.Model().GetInjuryHoursLeft(ECultPath::Body), 48.0, CultNear);
+	return !HasAnyErrors();
+}
+
+// T-ENG-61, EC-10, rule 27: a save takes no art along, a load ends those that are held, and the place stays.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimCultivationHeldSaveT61Test, "Murim.Runtime.Cultivation.T_ENG_61_SaveAndLoad",
+                                 MurimCultivationRuntimeTest::CultFlags)
+bool FMurimCultivationHeldSaveT61Test::RunTest(const FString& Parameters)
+{
+	using namespace MurimCultivationRuntimeTest;
+	const FCultSlot Slot;
+	FCultRig Rig;
+	if (!Rig.IsReady(*this) || !CultStartFull(*this, Rig))
+	{
+		return false;
+	}
+	Rig.Model().TrySpend(ECultPath::Essence, 50.0);
+	Rig.Paths->SetSurroundings(ECultPlace::Favorable);
+	const int64 Art = Rig.Paths->BeginSustainedArtPerSecond(ECultPath::Body, 5.0);
+	Rig.PassTicks(120);
+	TestTrue(TEXT("It is saved with an art held"), Art != 0 && Rig.Paths->SaveToSlot(Slot.Name));
+	TestTrue(TEXT("which a save leaves alone"), Rig.Model().IsSustainingArt(Art));
+	TestTrue(TEXT("like the surroundings"), Rig.Paths->GetSurroundings() == ECultPlace::Favorable);
+	Rig.PassTicks(40);
+	TestEqual(TEXT("The art drains on"), Rig.Reserve(ECultPath::Body), 60.0, CultNear);
+
+	Rig.PassTicks(40);
+	TestTrue(TEXT("It is loaded while the art is held"), Rig.Paths->LoadFromSlot(Slot.Name));
+	TestEqual(TEXT("The save holds what the art had left"), Rig.Reserve(ECultPath::Body), 70.0, CultNear);
+	TestFalse(TEXT("The art has ended"), Rig.Model().IsSustainingArt(Art));
+	TestTrue(TEXT("and drains nothing"), Rig.Model().GetDrainPerHour(ECultPath::Body) == 0.0);
+	TestFalse(TEXT("and cannot be released"), Rig.Model().ReleaseSustainedArt(Art));
+	TestTrue(TEXT("The place is still favorable"), Rig.Paths->GetSurroundings() == ECultPlace::Favorable);
+	TestTrue(TEXT("The activity is a lull"), Rig.Paths->GetActivity() == ECultDoing::Lull);
+	Rig.PassTicks(90);
+	TestEqual(TEXT("Blood Essence recovers after the load"), Rig.Reserve(ECultPath::Body), 75.0, CultNear);
+	Rig.Paths->SetActivity(ECultDoing::Circulation);
+	Rig.PassTicks(180);
+	TestEqual(TEXT("and Essence at the favorable rate"), Rig.Reserve(ECultPath::Essence), 52.5, CultNear);
+	const int64 Next = Rig.Paths->BeginSustainedArtPerSecond(ECultPath::Body, 5.0);
+	TestTrue(TEXT("The next art does not take the old number"), Next != 0 && Next != Art);
+	TestFalse(TEXT("which still names nothing"), Rig.Model().IsSustainingArt(Art));
+
+	// Another world, in an ordinary place and with an art of its own on another path.
+	FCultRig Second;
+	if (!Second.IsReady(*this) || !CultStartFull(*this, Second))
+	{
+		return false;
+	}
+	const int64 Own = Second.Paths->BeginSustainedArtPerSecond(ECultPath::Soul, 1.0);
+	TestTrue(TEXT("It is loaded in another world"), Own != 0 && Second.Paths->LoadFromSlot(Slot.Name));
+	TestFalse(TEXT("whose own art ends"), Second.Model().IsSustainingArt(Own));
+	TestTrue(TEXT("whose place stays ordinary"), Second.Paths->GetSurroundings() == ECultPlace::Ordinary);
+	Second.PassTicks(90);
+	TestEqual(TEXT("The saved art does not come along"), Second.Reserve(ECultPath::Body), 75.0, CultNear);
+	TestEqual(TEXT("nor does its own drain on"), Second.Reserve(ECultPath::Soul), 100.0, CultNear);
+	return !HasAnyErrors();
+}
+
+// T-ENG-61, EC-10: a refused load leaves held arts and surroundings, and no second is paid twice or for nothing.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimCultivationHeldRefusedT61Test, "Murim.Runtime.Cultivation.T_ENG_61_RefusedLoad",
+                                 MurimCultivationRuntimeTest::CultFlags)
+bool FMurimCultivationHeldRefusedT61Test::RunTest(const FString& Parameters)
+{
+	using namespace MurimCultivationRuntimeTest;
+	AllowRefusalLogs(*this);
+	const FCultSlot Slot;
+	FCultRig Rig;
+	if (!Rig.IsReady(*this) || !CultStartFull(*this, Rig))
+	{
+		return false;
+	}
+	Rig.Model().TrySpend(ECultPath::Essence, 50.0);
+	Rig.Paths->SetSurroundings(ECultPlace::Favorable);
+	Rig.Paths->SetActivity(ECultDoing::Circulation);
+	const int64 Art = Rig.Paths->BeginSustainedArtPerSecond(ECultPath::Body, 5.0);
+	double Seconds = 0.0;
+	auto Refuses = [this, &Rig, &Slot, &Seconds, Art](const FString& What)
+	{
+		// One second before the refusal, which nobody has looked at, and one after it.
+		Rig.PassTicks(20);
+		TestFalse(What + TEXT(" is refused"), Rig.Paths->LoadFromSlot(Slot.Name));
+		TestTrue(What + TEXT(" leaves the art"), Rig.Model().IsSustainingArt(Art));
+		TestEqual(What + TEXT(" leaves its drain"), Rig.Model().GetDrainPerHour(ECultPath::Body), 450.0, CultNear);
+		TestTrue(What + TEXT(" leaves the surroundings"), Rig.Paths->GetSurroundings() == ECultPlace::Favorable);
+		TestTrue(What + TEXT(" leaves the activity"), Rig.Paths->GetActivity() == ECultDoing::Circulation);
+		Rig.PassTicks(20);
+		Seconds += 2.0;
+		TestEqual(What + TEXT(" and each second is paid once"), Rig.Reserve(ECultPath::Body), 100.0 - 5.0 * Seconds,
+		          CultNear);
+		TestEqual(What + TEXT(" and circulated once"), Rig.Reserve(ECultPath::Essence), 50.0 + 25.0 * Seconds / 90.0,
+		          CultNear);
+	};
+	Refuses(TEXT("A missing save"));
+
+	TestTrue(TEXT("A damaged save is written"), Slot.PutBytes({1, 2, 3, 4, 5, 6, 7, 8}));
+	Refuses(TEXT("A damaged save"));
+
+	// This one passes the checksum, so the model itself has to refuse it.
+	FMurimCultivationState Impossible = CultPossibleState();
+	Impossible.Paths[1].Reserve = -1.0;
+	TestTrue(TEXT("An impossible state is written"), Slot.Put(Impossible));
+	Refuses(TEXT("An impossible state"));
+	TestTrue(TEXT("The art can still be released"), Rig.Model().ReleaseSustainedArt(Art));
+	return !HasAnyErrors();
+}
+
+// T-ENG-61, rule 27: the game's own menus cost nothing, Pass Time does, and a new session ends every art.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimCultivationHeldSessionT61Test,
+                                 "Murim.Runtime.Cultivation.T_ENG_61_MenusAndNewSession",
+                                 MurimCultivationRuntimeTest::CultFlags)
+bool FMurimCultivationHeldSessionT61Test::RunTest(const FString& Parameters)
+{
+	using namespace MurimCultivationRuntimeTest;
+	FMurimScopedTestWorld Scope(false, AMurimGameMode::StaticClass());
+	AMurimPlayerController* Controller = Scope.World ? Scope.World->SpawnActor<AMurimPlayerController>() : nullptr;
+	if (!TestNotNull(TEXT("A controller"), Controller))
+	{
+		return false;
+	}
+	Controller->SetAsLocalPlayerController();
+	Scope.World->InitializeActorsForPlay(FURL());
+	Scope.World->BeginPlay();
+	AMurimGameMode* Mode = Scope.World->GetAuthGameMode<AMurimGameMode>();
+	UMurimTimeWeatherSubsystem* Clock = Scope.World->GetSubsystem<UMurimTimeWeatherSubsystem>();
+	UMurimCultivationSubsystem* Paths = Scope.World->GetSubsystem<UMurimCultivationSubsystem>();
+	if (!TestTrue(TEXT("Mode, clock and paths"), Mode && Clock && Paths))
+	{
+		return false;
+	}
+	auto Play = [Clock](int32 Frames)
+	{
+		for (int32 Frame = 0; Frame < Frames; ++Frame)
+		{
+			Clock->Tick(0.1f);
+		}
+	};
+	auto Reserve = [Paths](ECultPath Path) { return Paths->GetModel().GetReserve(Path); };
+
+	Mode->StartNewSession();
+	if (!TestTrue(TEXT("Body and Soul at Early 1"),
+	              CultClimb(Paths->GetModel(), ECultPath::Body, 1) && CultClimb(Paths->GetModel(), ECultPath::Soul, 1)))
+	{
+		return false;
+	}
+	const int64 OnBody = Paths->BeginSustainedArtPerSecond(ECultPath::Body, 5.0);
+	Mode->OpenPauseMenu();
+	Play(50);
+	TestEqual(TEXT("The pause menu costs nothing"), Reserve(ECultPath::Body), 100.0, CultNear);
+	Mode->ClosePauseMenu();
+	const uint64 Before = Clock->GetClockModel().GetTotalTicks();
+	Play(50);
+	const uint64 Ticks = Clock->GetClockModel().GetTotalTicks() - Before;
+	const double Left = 100.0 - 0.25 * static_cast<double>(Ticks);
+	TestTrue(TEXT("Play goes on"), Ticks > 0);
+	TestEqual(TEXT("and is paid for"), Reserve(ECultPath::Body), Left, CultNear);
+	Mode->OpenPassTimeModal();
+	Play(50);
+	TestEqual(TEXT("Choosing how long costs nothing"), Reserve(ECultPath::Body), Left, CultNear);
+	TestTrue(TEXT("and ends nothing"), Paths->GetModel().IsSustainingArt(OnBody));
+	Mode->CommitPassTimeJump(EMurimPassTimePreset::CustomHours, 1);
+	TestFalse(TEXT("An hour outlasts the reserve"), Paths->GetModel().IsSustainingArt(OnBody));
+	TestEqual(TEXT("and the rest of it is a lull"), Reserve(ECultPath::Body), 100.0 * (1.0 - Left / 450.0), CultNear);
+
+	const int64 OnSoul = Paths->BeginSustainedArtPerSecond(ECultPath::Soul, 1.0);
+	const int64 AgainOnBody = Paths->BeginSustainedArtPerSecond(ECultPath::Body, 1.0);
+	Paths->SetSurroundings(ECultPlace::Favorable);
+	TestTrue(TEXT("Two arts are held at the end of the session"), OnSoul != 0 && AgainOnBody != 0);
+	Mode->ReturnToTitle();
+	Mode->StartNewSession();
+	TestTrue(TEXT("The next session begins in ordinary surroundings"),
+	         Paths->GetSurroundings() == ECultPlace::Ordinary);
+	TestTrue(TEXT("Training starts afresh"),
+	         CultClimb(Paths->GetModel(), ECultPath::Body, 1) && CultClimb(Paths->GetModel(), ECultPath::Soul, 1));
+	for (const int64 Old : {OnBody, OnSoul, AgainOnBody})
+	{
+		TestTrue(TEXT("The old arts are gone"),
+		         !Paths->GetModel().IsSustainingArt(Old) && !Paths->GetModel().ReleaseSustainedArt(Old));
+	}
+	Clock->AdvanceTimeTicks(200);
+	TestEqual(TEXT("and drain nothing of the new Blood Essence"), Reserve(ECultPath::Body), 100.0, CultNear);
+	TestEqual(TEXT("nor of the new Soul Essence"), Reserve(ECultPath::Soul), 100.0, CultNear);
+	const int64 Fresh = Paths->BeginSustainedArtPerSecond(ECultPath::Soul, 1.0);
+	TestTrue(TEXT("A new art takes none of their numbers"),
+	         Fresh != 0 && Fresh != OnBody && Fresh != OnSoul && Fresh != AgainOnBody);
 	return !HasAnyErrors();
 }
 

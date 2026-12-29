@@ -38,6 +38,10 @@ constexpr TNamed<EMurimCultivationActivity> ActivityNames[] = {
     {TEXT("seclusion"), EMurimCultivationActivity::Seclusion},
     {TEXT("rehabilitation"), EMurimCultivationActivity::Rehabilitation}};
 
+constexpr TNamed<EMurimCultivationSurroundings> SurroundingsNames[] = {
+    {TEXT("ordinary"), EMurimCultivationSurroundings::Ordinary},
+    {TEXT("favorable"), EMurimCultivationSurroundings::Favorable}};
+
 template <typename TValue, int32 Count>
 bool ParseName(const FString& Word, const TNamed<TValue> (&Names)[Count], TValue& OutValue)
 {
@@ -52,22 +56,35 @@ bool ParseName(const FString& Word, const TNamed<TValue> (&Names)[Count], TValue
 	return false;
 }
 
-const TCHAR* GetDepthName(EMurimDaoDepth Depth)
+template <typename TValue, int32 Count>
+const TCHAR* GetName(TValue Value, const TNamed<TValue> (&Names)[Count], const TCHAR* Otherwise)
 {
-	for (const TNamed<EMurimDaoDepth>& Named : DepthNames)
+	for (const TNamed<TValue>& Named : Names)
 	{
-		if (Named.Value == Depth)
+		if (Named.Value == Value)
 		{
 			return Named.Name;
 		}
 	}
-	return TEXT("none");
+	return Otherwise;
+}
+
+const TCHAR* GetDepthName(EMurimDaoDepth Depth)
+{
+	return GetName(Depth, DepthNames, TEXT("none"));
 }
 
 /** Reading stops at the first odd character, so 12x and 1.5 would pass without the comparison. */
-bool ParseAmount(const FString& Word, int32& OutAmount)
+template <typename TWhole> bool ParseWhole(const FString& Word, TWhole& OutNumber)
 {
-	return LexTryParseString(OutAmount, *Word) && LexToString(OutAmount) == Word;
+	return LexTryParseString(OutNumber, *Word) && LexToString(OutNumber) == Word;
+}
+
+/** Plain decimals only. IsNumeric lets a lone sign or point through. */
+bool ParseDecimal(const FString& Word, double& OutNumber)
+{
+	const bool bHasDigit = Word.GetCharArray().ContainsByPredicate([](TCHAR Letter) { return FChar::IsDigit(Letter); });
+	return bHasDigit && Word.IsNumeric() && LexTryParseString(OutNumber, *Word);
 }
 
 void PrintPath(const FMurimCultivationModel& Model, EMurimCultivationPath Path, FOutputDevice& Output)
@@ -83,8 +100,8 @@ void PrintPath(const FMurimCultivationModel& Model, EMurimCultivationPath Path, 
 	Output.Logf(TEXT("  Gate of realm %d: needs %s, shown %s. Trial under way: %d."), Preview.Destination.GetRealm(),
 	            GetDepthName(Preview.RequiredDepth), GetDepthName(Preview.DemonstratedDepth),
 	            Model.GetActiveTrial(Path));
-	Output.Logf(TEXT("  Reserve: %.2f of %.2f. Injury: %.2f hours left."), Model.GetReserve(Path),
-	            Model.GetReserveCapacity(Path), Model.GetInjuryHoursLeft(Path));
+	Output.Logf(TEXT("  Reserve: %.2f of %.2f. Drain: %.2f an hour. Injury: %.2f hours left."), Model.GetReserve(Path),
+	            Model.GetReserveCapacity(Path), Model.GetDrainPerHour(Path), Model.GetInjuryHoursLeft(Path));
 }
 
 void PrintMissing(const FMurimCultivationModel& Model, EMurimCultivationPath Path, FOutputDevice& Output)
@@ -128,7 +145,7 @@ bool Train(UMurimCultivationSubsystem& Cultivation, const TArray<FString>& Args,
 {
 	EMurimCultivationPath Path = EMurimCultivationPath::Body;
 	int32 Sessions = 0;
-	if (Args.Num() != 2 || !ParseName(Args[0], PathNames, Path) || !ParseAmount(Args[1], Sessions))
+	if (Args.Num() != 2 || !ParseName(Args[0], PathNames, Path) || !ParseWhole(Args[1], Sessions))
 	{
 		return false;
 	}
@@ -201,6 +218,64 @@ bool Activity(UMurimCultivationSubsystem& Cultivation, const TArray<FString>& Ar
 	return true;
 }
 
+bool Surroundings(UMurimCultivationSubsystem& Cultivation, const TArray<FString>& Args, FOutputDevice& Output)
+{
+	EMurimCultivationSurroundings Chosen = EMurimCultivationSurroundings::Ordinary;
+	if (Args.Num() != 1 || !ParseName(Args[0], SurroundingsNames, Chosen))
+	{
+		return false;
+	}
+	Cultivation.SetSurroundings(Chosen);
+	Output.Logf(TEXT("Surroundings: %s."), GetName(Chosen, SurroundingsNames, TEXT("")));
+	return true;
+}
+
+bool Spend(UMurimCultivationSubsystem& Cultivation, const TArray<FString>& Args, FOutputDevice& Output)
+{
+	EMurimCultivationPath Path = EMurimCultivationPath::Body;
+	double Amount = 0.0;
+	if (Args.Num() != 2 || !ParseName(Args[0], PathNames, Path) || !ParseDecimal(Args[1], Amount))
+	{
+		return false;
+	}
+	Output.Log(Cultivation.GetModel().TrySpend(Path, Amount) ? TEXT("Spent.")
+	                                                         : TEXT("The reserve cannot pay for that."));
+	PrintPath(Cultivation.GetModel(), Path, Output);
+	return true;
+}
+
+bool Sustain(UMurimCultivationSubsystem& Cultivation, const TArray<FString>& Args, FOutputDevice& Output)
+{
+	EMurimCultivationPath Path = EMurimCultivationPath::Body;
+	double DrainPerSecond = 0.0;
+	if (Args.Num() != 2 || !ParseName(Args[0], PathNames, Path) || !ParseDecimal(Args[1], DrainPerSecond))
+	{
+		return false;
+	}
+	if (const int64 Art = Cultivation.BeginSustainedArtPerSecond(Path, DrainPerSecond))
+	{
+		Output.Logf(TEXT("Art %lld is held."), Art);
+	}
+	else
+	{
+		Output.Log(TEXT("The art cannot begin."));
+	}
+	PrintPath(Cultivation.GetModel(), Path, Output);
+	return true;
+}
+
+bool Release(UMurimCultivationSubsystem& Cultivation, const TArray<FString>& Args, FOutputDevice& Output)
+{
+	int64 Art = 0;
+	if (Args.Num() != 1 || !ParseWhole(Args[0], Art))
+	{
+		return false;
+	}
+	Output.Log(Cultivation.GetModel().ReleaseSustainedArt(Art) ? TEXT("The art has ended.")
+	                                                           : TEXT("No art with that number is held."));
+	return true;
+}
+
 bool Save(UMurimCultivationSubsystem& Cultivation, const TArray<FString>& Args, FOutputDevice& Output)
 {
 	if (Args.Num() > 1)
@@ -243,7 +318,7 @@ FConsoleCommandWithWorldArgsAndOutputDeviceDelegate Bind(FCommand Command, const
 
 const FAutoConsoleCommandWithWorldArgsAndOutputDevice
     ShowCommand(TEXT("Murim.Cultivation.Show"),
-                TEXT("Prints rank, next step, gate, reserve and injury of each path (non-Shipping only)."),
+                TEXT("Prints rank, next step, gate, reserve, drain and injury of each path (non-Shipping only)."),
                 Bind(&Show, TEXT("Show")), ECVF_Cheat);
 const FAutoConsoleCommandWithWorldArgsAndOutputDevice
     TrainCommand(TEXT("Murim.Cultivation.Train"), TEXT("Offers training and prints what was used (non-Shipping only)."),
@@ -263,6 +338,21 @@ const FAutoConsoleCommandWithWorldArgsAndOutputDevice ActivityCommand(
     TEXT("Murim.Cultivation.Activity"), TEXT("Sets what the cultivator does while time passes (non-Shipping only)."),
     Bind(&Activity, TEXT("Activity <combat|lull|rest|circulation|seclusion>, or rehabilitation <body|essence|soul>")),
     ECVF_Cheat);
+const FAutoConsoleCommandWithWorldArgsAndOutputDevice
+    SurroundingsCommand(TEXT("Murim.Cultivation.Surroundings"),
+                        TEXT("Sets how well the place supports circulation (non-Shipping only)."),
+                        Bind(&Surroundings, TEXT("Surroundings <ordinary|favorable>")), ECVF_Cheat);
+const FAutoConsoleCommandWithWorldArgsAndOutputDevice
+    SpendCommand(TEXT("Murim.Cultivation.Spend"), TEXT("Spends once from a reserve (non-Shipping only)."),
+                 Bind(&Spend, TEXT("Spend <body|essence|soul> <amount>")), ECVF_Cheat);
+const FAutoConsoleCommandWithWorldArgsAndOutputDevice
+    SustainCommand(TEXT("Murim.Cultivation.Sustain"),
+                   TEXT("Begins an art that drains a reserve and prints its number (non-Shipping only)."),
+                   Bind(&Sustain, TEXT("Sustain <body|essence|soul> <drain per second>")), ECVF_Cheat);
+const FAutoConsoleCommandWithWorldArgsAndOutputDevice ReleaseCommand(TEXT("Murim.Cultivation.Release"),
+                                                                     TEXT("Releases a held art (non-Shipping only)."),
+                                                                     Bind(&Release, TEXT("Release <number>")),
+                                                                     ECVF_Cheat);
 const FAutoConsoleCommandWithWorldArgsAndOutputDevice SaveCommand(TEXT("Murim.Cultivation.Save"),
                                                                   TEXT("Saves the three paths (non-Shipping only)."),
                                                                   Bind(&Save, TEXT("Save [slot]")), ECVF_Cheat);

@@ -32,6 +32,7 @@ Numbers marked *trial* are starting points in `Content/Data/Cultivation.json` an
 | **F-08** | Attributes | Body stages raise strength, speed and durability. Soul stages raise soul strength. Fatigue lowers the body for a while. |
 | **F-09** | Immortality | Realm 9 on any one path. |
 | **F-10** | Saving | The state of all three paths, a trial under way included, can be saved and resumed without paying or gaining twice. |
+| **F-11** | Sustained arts | An art that is held drains its own reserve until it is released or the reserve is empty. |
 
 ## Rules
 
@@ -56,7 +57,7 @@ Numbers marked *trial* are starting points in `Content/Data/Cultivation.json` an
 
 12. A full reserve at stage index *s*, from 0 at Early 1 to 35 at Peak 9, holds *start × growth^(s/4)*. Essence starts at 100 and doubles every realm, so it holds 200 at Early 2, about 336 at Peak 2 and 6,400 at Early 7. Blood Essence and Soul Essence hold 100 at every stage (*trial*).
 13. Entering Early 1 fills the new reserve. Later steps raise what it can hold and leave the amount in it. An untrained path has no reserve.
-14. Spending takes the whole amount or nothing. No reserve pays for another.
+14. Spending takes the whole amount or nothing. No reserve pays for another, and none of them is health. Spending never lowers a rank or an insight.
 15. Recovery is a share of the full reserve per hour and depends on what the cultivator does:
 
 | Activity | Blood Essence | Essence | Soul Essence | Injury |
@@ -64,12 +65,14 @@ Numbers marked *trial* are starting points in `Content/Data/Cultivation.json` an
 | Combat | None | None | None | None |
 | Lull | Full in 1 h (*trial*) | None | None | None |
 | Rest | Full in 15 min (*trial*) | None | None | None |
-| Circulation | As at rest | Full in 8 h (*trial*) | None | None |
+| Circulation | As at rest | Full in 8 h, or in 4 h in favorable surroundings (*trial*) | None | None |
 | Seclusion | As at rest | None | A quarter per day, full in 96 h | None |
 | Rehabilitation | As at rest | None | None | Heals the treated path |
 
 16. Dividing the same time into smaller parts gives the same result. For that reason amounts within a billionth of an uninjured full reserve count as equal: when a reserve is full or empty, when something is spent and at the fatigue marks. A billionth of a treatment counts as no time when an injury heals.
 17. While Body is injured its reserve holds half as much (*trial*), and anything above that is lost at once. It still fills in the same time. While Essence is injured, circulation restores no Essence. A Soul injury has no effect here beyond barring the next trial, because the sensing it disturbs is not built yet.
+
+Seclusion means safe seclusion. When it is disturbed it ends, and what it has restored stays. Rules 23 to 27 cover arts that are held.
 
 ### Attributes
 
@@ -82,6 +85,14 @@ Numbers marked *trial* are starting points in `Content/Data/Cultivation.json` an
 21. A state that could not have come from play is refused whole and the present one stays. That covers an unknown schema or depth, a rank off the ladder, a negative or non-finite amount, a trial count above one million or too small for the realm and the trials behind it, a realm entered without its demonstration, a trial begun away from a threshold, together with an injury, a trial or an injury without a single session behind it, an injury away from a threshold, and any reserve or sessions where the path cannot have them.
 22. Amounts above what the present numbers allow are lowered to them, so that retuning never costs a rank. A step inside a realm that this leaves fully trained is entered.
 
+### Sustained arts
+
+23. An art that is held drains the reserve of its own path evenly while time passes, and no other reserve. Several arts on one path drain it together. A path that is untrained or has an empty reserve can hold none.
+24. A reserve recovers nothing while an art drains it, whatever the cultivator does. The other reserves recover as usual. After the last art on the path ends it recovers again by rule 15.
+25. When the reserve is empty, every art on that path ends at that moment, whether the last of it was drained or spent. Nothing goes below zero and nothing else is lost. The time left after that moment counts as recovery.
+26. An art can be released at any time and keeps what it has not used. Each art has a number that is never used again. An art that has ended cannot be released again.
+27. Held arts are not saved. Loading a state or starting a new session ends them all. A new trial, a stage gained and an injury do not.
+
 ## Edge cases
 
 | ID | Situation | Expected behaviour | Check |
@@ -93,6 +104,9 @@ Numbers marked *trial* are starting points in `Content/Data/Cultivation.json` an
 | **EC-5** | The world clock is set back by a new session or the title screen | No time is credited for the jump | T-ENG-58 |
 | **EC-6** | The data file is missing, damaged or out of range | The compiled numbers are used whole | T-CORE-40, T-ENG-57 |
 | **EC-7** | A save is missing, cut short, damaged or impossible | Loading is refused and the present progress stays | T-ENG-59 |
+| **EC-8** | One stretch of time goes past the moment the reserve is empty | The arts end at that moment and the rest of the time recovers the reserve, as if the stretch had been two | T-CORE-41 |
+| **EC-9** | An art is released after it has ended, or with a wrong number | The call is refused and nothing changes | T-CORE-41 |
+| **EC-10** | A save is loaded, or refused, while an art is held | A loaded save ends the art. After a refused one the art is still held. | T-CORE-41, T-ENG-61 |
 
 ## Art requirements
 
@@ -109,14 +123,16 @@ No art is needed. This part adds no model, effect, screen, icon or sound.
 | **AC-005** | With no regeneration all 36 Essence capacities match the curve within one part in a billion. 25 fits 4, 8 and 16 times at Early 1, 2 and 3. 300 is refused at Late 2 and accepted at a full Peak 2. 6,400 is accepted at a full Early 7 and 6,399 refuses 6,400 (C12, C18). | T-CORE-37 |
 | **AC-006** | Every Body stage raises strength, speed and durability, and every Soul stage raises soul strength. The fatigue marks at 50%, 25%, 10% and zero give the stated penalty in both directions, and full recovery gives back the trained values (C13, C23). | T-CORE-38 |
 | **AC-007** | From empty, Blood Essence is full first and Soul Essence last. Soul Essence gains nothing in combat, a lull or rest, 6.25% in six hours of seclusion and everything in four days (C21). | T-CORE-37 |
-| **AC-008** | A state saved at any point and restored continues exactly like one that was never saved. Every kind of impossible state is refused without a change (C06). | T-CORE-39, T-ENG-59 |
+| **AC-008** | A state saved at any point and restored continues exactly like one that was never saved, except that held arts end (rule 27). Every kind of impossible state is refused without a change (C06). | T-CORE-39, T-ENG-59 |
 | **AC-009** | In the game, time in play and through Pass Time recovers and heals by the present activity. Menus that pause the clock restore nothing. A new session starts untrained. | T-ENG-58 |
 | **AC-010** | The data file in the build holds the numbers in these rules, and the game uses them. | T-ENG-57 |
+| **AC-011** | With 100 Blood Essence and a drain of 5 a second an art lasts 20 seconds. Released after 6 seconds it leaves 70, which lasts another 14. It ends at zero without going below, and a full Essence reserve stays full throughout. Blood Essence recovers only after the art has ended (C19). | T-CORE-41, T-ENG-61 |
+| **AC-012** | From empty, circulation fills Essence in 8 hours in ordinary surroundings and 4 in favorable ones. Surroundings change neither other reserve. With either, Blood Essence is full first and Soul Essence last (C21). | T-CORE-42, T-ENG-61 |
 
 ## Out of scope
 
 - Daos themselves: discovery, synthesis, comparisons and the cost of breadth. This part only stores the deepest demonstration on each path.
-- Dao skills, refinement techniques, Phantom Arts, Domains, soul erosion, backlash and combat.
+- Dao skills, refinement techniques, Phantom Arts, Domains, soul erosion, backlash and combat. This part charges and drains the reserves. Which art may be used, what it costs and what it does belong to those systems.
 - What a training session, a trial or a healer looks like in the world.
 - Materials. The guide asks for them beside the sessions. The owner left them for later on 29 December 2026.
 - Any screen or key. Development builds have console commands.
@@ -130,7 +146,9 @@ The guide gives no number for these. The trial values are in the rules above.
 
 1. **Growth of the body and soul.** 1.35 a realm for strength, durability and soul strength, 1.04 for speed.
 2. **Blood Essence and Soul Essence at higher realms.** Both stay at 100, the only value in the guide's examples.
-3. **Recovery of Blood Essence and Essence.** One hour in a lull, 15 minutes at rest and 8 hours of circulation.
+3. **Recovery of Blood Essence and Essence.** One hour in a lull, 15 minutes at rest, and 8 hours of circulation or 4 in favorable surroundings. Which places are favorable is left to the content that builds them. Recovery is a share of the full reserve, so the amount that comes back in an hour grows with it. The guide gives a share for Soul Essence only.
 4. **Treatment.** 48 hours, and half the Blood Essence for a fractured foundation.
 5. **The first realm.** Entering realm 1 takes the same preparation and an ordinary trial, like every other realm.
 6. **World time of a session.** Left to the content that stages sessions.
+7. **Recovery under a held art.** The guide says that Blood Essence does not regenerate while a form is held. Rule 24 treats Essence and Soul Essence the same way.
+8. **Fatigue of an injured body.** The guide measures fatigue against the maximum. Rule 19 measures it against what an uninjured Body would hold, so that an injury never lifts fatigue.

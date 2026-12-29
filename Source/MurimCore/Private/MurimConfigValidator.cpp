@@ -396,10 +396,12 @@ FMurimConfigValidationResult MurimConfigValidator::ValidateCultivationConfig(FMu
 	RequireFiniteRange(C.SpeedGrowthPerRealm, 1.001, 1.15, TEXT("Cultivation.SpeedGrowthPerRealm"), Result);
 	RequireFiniteRange(C.DurabilityGrowthPerRealm, 1.01, 3.0, TEXT("Cultivation.DurabilityGrowthPerRealm"), Result);
 	RequireFiniteRange(C.SoulStrengthGrowthPerRealm, 1.01, 3.0, TEXT("Cultivation.SoulStrengthGrowthPerRealm"), Result);
-	// Blood Essence always returns first and Soul Essence last.
+	// Blood Essence always returns first and Soul Essence last, wherever Essence circulates.
 	RequireFiniteRange(C.BloodEssenceRestHours, 0.01, C.BloodEssenceLullHours / 2.0,
 	                   TEXT("Cultivation.BloodEssenceRestHours"), Result);
-	RequireFiniteRange(C.BloodEssenceLullHours, 0.02, C.EssenceHours / 2.0, TEXT("Cultivation.BloodEssenceLullHours"),
+	RequireFiniteRange(C.BloodEssenceLullHours, 0.02, C.EssenceFavorableHours / 2.0,
+	                   TEXT("Cultivation.BloodEssenceLullHours"), Result);
+	RequireFiniteRange(C.EssenceFavorableHours, 0.04, C.EssenceHours, TEXT("Cultivation.EssenceFavorableHours"),
 	                   Result);
 	RequireFiniteRange(C.EssenceHours, 0.04, C.SoulEssenceHours / 2.0, TEXT("Cultivation.EssenceHours"), Result);
 	RequireFiniteRange(C.SoulEssenceHours, 0.08, 2400.0, TEXT("Cultivation.SoulEssenceHours"), Result);

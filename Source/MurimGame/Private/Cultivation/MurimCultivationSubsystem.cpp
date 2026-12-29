@@ -55,6 +55,24 @@ void UMurimCultivationSubsystem::SetActivity(EMurimCultivationActivity Activity,
 	Pastime.TreatedPath = TreatedPath;
 }
 
+void UMurimCultivationSubsystem::SetSurroundings(EMurimCultivationSurroundings Surroundings)
+{
+	CatchUpWithClock();
+	Pastime.Surroundings = Surroundings;
+}
+
+int64 UMurimCultivationSubsystem::BeginSustainedArtPerSecond(EMurimCultivationPath Path, double DrainPerSecond)
+{
+	const UMurimTimeWeatherSubsystem* TimeWeather = Clock.Get();
+	if (!TimeWeather)
+	{
+		return 0;
+	}
+	const FMurimClockConfig& ClockConfig = TimeWeather->GetClockModel().GetConfig();
+	const double SecondsPerHour = ClockConfig.BaseTickSeconds * ClockConfig.TicksPerGameHour;
+	return GetModel().BeginSustainedArt(Path, DrainPerSecond * SecondsPerHour);
+}
+
 bool UMurimCultivationSubsystem::SaveToSlot(const FString& SlotName)
 {
 	UMurimCultivationSaveGame* Save = NewObject<UMurimCultivationSaveGame>();
@@ -71,7 +89,7 @@ bool UMurimCultivationSubsystem::LoadFromSlot(const FString& SlotName)
 	{
 		return false;
 	}
-	Pastime = FMurimCultivationPastime{};
+	SetActivity(EMurimCultivationActivity::Lull);
 	return true;
 }
 

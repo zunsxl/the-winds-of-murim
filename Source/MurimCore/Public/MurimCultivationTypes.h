@@ -61,6 +61,13 @@ enum class EMurimCultivationActivity : uint8
 	Rehabilitation = 5 // Blood Essence, and heals one injured path
 };
 
+/** Where the cultivator is. Good surroundings speed up the circulation of Essence and nothing else. */
+enum class EMurimCultivationSurroundings : uint8
+{
+	Ordinary = 0,
+	Favorable = 1
+};
+
 namespace MurimCultivation
 {
 inline constexpr int32 PathCount = 3;
@@ -104,11 +111,12 @@ struct MURIMCORE_API FMurimBodyAttributes
 	double Durability = 1.0;
 };
 
-/** A stretch of time spent one way. TreatedPath only matters in rehabilitation. */
+/** A stretch of time spent one way. TreatedPath only matters in rehabilitation, Surroundings in circulation. */
 struct MURIMCORE_API FMurimCultivationPastime
 {
 	EMurimCultivationActivity Activity = EMurimCultivationActivity::Lull;
 	EMurimCultivationPath TreatedPath = EMurimCultivationPath::Body;
+	EMurimCultivationSurroundings Surroundings = EMurimCultivationSurroundings::Ordinary;
 	double Hours = 0.0;
 };
 
@@ -153,7 +161,8 @@ struct MURIMCORE_API FMurimCultivationConfig
 	double BloodEssenceLullHours = 1.0;
 	double BloodEssenceRestHours = 0.25;
 	double EssenceHours = 8.0;
-	double SoulEssenceHours = 96.0; // A quarter of the reserve for each full day
+	double EssenceFavorableHours = 4.0; // The same circulation in favorable surroundings
+	double SoulEssenceHours = 96.0;     // A quarter of the reserve for each full day
 
 	double RehabilitationHours = 48.0;
 	double InjuredBloodEssenceShare = 0.5; // Of the capacity that a fractured foundation leaves

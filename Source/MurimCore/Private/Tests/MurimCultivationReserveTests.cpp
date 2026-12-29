@@ -188,6 +188,7 @@ FMurimCultivationConfig OddConfig()
 	Config.BloodEssenceLullHours = 2.0;
 	Config.BloodEssenceRestHours = 0.5;
 	Config.EssenceHours = 10.0;
+	Config.EssenceFavorableHours = 6.0;
 	Config.SoulEssenceHours = 40.0;
 	Config.RehabilitationHours = 20.0;
 	Config.InjuredBloodEssenceShare = 0.25;
@@ -617,6 +618,120 @@ bool FMurimCultivationSpendT37Test::RunTest(const FString& Parameters)
 		}
 		FMurimCultivationModel Untrained;
 		Expect(*this, !Untrained.TrySpend(Path, 1.0), TEXT("An untrained path has nothing to spend"));
+	}
+	return !HasAnyErrors();
+}
+
+// T-CORE-37: Rules 14 and 16. Asking whether a cost can be paid gives the answer that paying it would, for every sort
+// of amount, and changes nothing. A caller who compares the reserve with the price would be wrong by a rounding crumb.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimCultivationCanSpendT37Test, "MurimCore.Cultivation.T_CORE_37_CanSpendAgrees",
+                                 MurimCultivationReserveTest::Flags)
+
+bool FMurimCultivationCanSpendT37Test::RunTest(const FString& Parameters)
+{
+	using namespace MurimCultivationReserveTest;
+
+	constexpr double NaN = std::numeric_limits<double>::quiet_NaN();
+	constexpr double Infinity = std::numeric_limits<double>::infinity();
+	const auto Asks =
+	    [this](const FMurimCultivationModel& Model, EMurimCultivationPath Path, double Amount, const FString& Where)
+	{
+		const FString What = Where + FString::Printf(TEXT(", path %d asked for %.17g"), Idx(Path), Amount);
+		const FMurimCultivationState Before = Model.GetState();
+		const bool bCan = Model.CanSpend(Path, Amount);
+		Expect(*this, Model.CanSpend(Path, Amount) == bCan, What + TEXT(": the same answer twice"));
+		Expect(*this, Unchanged(Model, Before), What + TEXT(": asking changes nothing"));
+		FMurimCultivationModel Payer = Model;
+		Expect(*this, Payer.TrySpend(Path, Amount) == bCan, What + TEXT(": paying agrees"));
+		return bCan;
+	};
+
+	for (const EMurimCultivationPath Path : AllPaths)
+	{
+		for (const int32 Stages : {0, 1, 8, 25})
+		{
+			for (const bool bFractured : {false, true})
+			{
+				if (bFractured && (Path != Body || Stages != 8))
+				{
+					continue; // Only a body at a threshold can be fractured
+				}
+				FMurimCultivationModel Full = Triple(*this, Stages);
+				FillAll(Full);
+				const double Sound = Full.GetReserveCapacity(Path);
+				if (bFractured)
+				{
+					Fail(*this, Full, Body, EMurimTrialOutcome::Overstrain);
+				}
+				for (const double Share : {1.0, 0.4, 1e-6, 0.5e-9, 0.0})
+				{
+					FMurimCultivationState State = Full.GetState();
+					State.Paths[Idx(Path)].Reserve = Share * Full.GetReserveCapacity(Path);
+					FMurimCultivationModel Model;
+					Expect(*this, Model.RestoreState(State), TEXT("Any amount up to the capacity can be left"));
+					const double Holds = Model.GetReserve(Path);
+					const FString Where = FString::Printf(TEXT("Stage %d, fractured %d, holding %.17g"), Stages,
+					                                      bFractured ? 1 : 0, Holds);
+					for (const double Bad : {0.0, -0.0, -1.0, -Holds, NaN, Infinity, -Infinity,
+					                         std::numeric_limits<double>::max(), Holds + 1.0})
+					{
+						Expect(*this, !Asks(Model, Path, Bad, Where), Where + TEXT(": no such cost can be paid"));
+					}
+					// Up to a billionth of the sound reserve counts as equal, further off does not
+					for (const double Off : {-1e-6, -5e-9, -0.7e-9, 0.0, 0.7e-9, 5e-9, 1e-6})
+					{
+						const bool bCan = Asks(Model, Path, Holds + Sound * Off, Where);
+						if (Share >= 0.4)
+						{
+							Expect(*this, bCan == (Sound > 0.0 && Off < 1e-9),
+							       Where + FString::Printf(TEXT(": off by %g"), Off));
+						}
+					}
+					for (const double Small : {1.0, 1e-3, 1e-12, 1e-300, std::numeric_limits<double>::denorm_min()})
+					{
+						const bool bCan = Asks(Model, Path, Small, Where);
+						Expect(*this, Share > 0.0 && Sound > 0.0 ? true : !bCan,
+						       Where + TEXT(": nothing pays nothing"));
+					}
+				}
+			}
+		}
+
+		// The other two reserves never answer for this one
+		FMurimCultivationModel Spent = Triple(*this, 1);
+		Expect(*this, Asks(Spent, Path, 100.0, TEXT("Full")), TEXT("A full reserve"));
+		Expect(*this, Spent.TrySpend(Path, 100.0), TEXT("The whole reserve"));
+		for (const EMurimCultivationPath Each : AllPaths)
+		{
+			Expect(*this, Asks(Spent, Each, 1.0, TEXT("One of them empty")) == (Each != Path),
+			       TEXT("Each reserve answers for itself"));
+		}
+	}
+
+	// Two hours of circulation at Early 1 pay for one jet of 25, however many ticks they come in
+	for (const int32 Parts : {1, 7, 3600})
+	{
+		FMurimCultivationModel Jet = Triple(*this, 1);
+		EmptyAll(*this, Jet);
+		const FString Where = FString::Printf(TEXT("Two hours in %d parts"), Parts);
+		for (int32 Part = 0; Part < Parts; ++Part)
+		{
+			Pass(Jet, EMurimCultivationActivity::Circulation, 2.0 / Parts);
+		}
+		Expect(*this, Asks(Jet, Essence, 25.0, Where), Where + TEXT(": the jet can be paid"));
+		Expect(*this, !Asks(Jet, Essence, 25.0001, Where), Where + TEXT(": and nothing dearer"));
+		Expect(*this, Jet.TrySpend(Essence, 25.0), Where + TEXT(": and is"));
+		Expect(*this, !Asks(Jet, Essence, 25.0, Where) && !Asks(Jet, Essence, 1e-12, Where), Where + TEXT(": once"));
+	}
+
+	// The ticks above may or may not round down on a given machine. These reserves surely lie below the price.
+	for (const double Holds : {std::nextafter(25.0, 0.0), 25.0 - 1e-12, 25.0 - 5e-8})
+	{
+		FMurimCultivationState State = Triple(*this, 1).GetState();
+		State.Paths[Idx(Essence)].Reserve = Holds;
+		FMurimCultivationModel Short;
+		Expect(*this, Short.RestoreState(State) && Short.GetReserve(Essence) < 25.0, TEXT("A crumb below the price"));
+		Expect(*this, Asks(Short, Essence, 25.0, TEXT("A crumb short")), TEXT("A crumb short is not short"));
 	}
 	return !HasAnyErrors();
 }

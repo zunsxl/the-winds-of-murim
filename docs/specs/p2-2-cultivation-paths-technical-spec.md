@@ -39,6 +39,12 @@ A total lower than the remembered one means that the clock was set back. The cou
 
 Recovery is linear in time and stops at the full reserve. Adding up thousands of ticks still leaves a rounding crumb, so the model treats amounts within a billionth of a full reserve as equal when it fills, spends and judges fatigue. That makes the result independent of how often anyone asks.
 
+**Held arts.** The model keeps a list of the arts that are held, each with its number, path and drain per in-world hour. `AdvanceTime` treats each path by itself. While an art is held the path only drains. If the reserve empties within the stretch, all arts on the path end there and the hours that remain recover it. `TrySpend` ends them too when it takes the last of the reserve. The list is not part of the saved state. Numbers go on counting through a reset and a load, so an old number never names a new art.
+
+A drain is written per second of play, as the guide does. `UMurimCultivationSubsystem::BeginSustainedArtPerSecond` converts it with the clock's own settings, 0.05 seconds to a tick and 1,800 ticks to an hour, which makes an in-world hour 90 seconds. Pass Time therefore drains a held art as well. A caller asks the model whether its art is still held before it resolves the next action. Reading the model counts the time first, so the answer is never late.
+
+**Surroundings.** The world tells the subsystem when the surroundings change. They stay as they are through a load, because the place does not change, and a new session begins in ordinary ones.
+
 ### 3. Trials
 
 Beginning a trial raises that path's count of trials begun and marks the trial as under way. The count is the trial's number. Ending it needs that number while the trial is under way. A second call, an old number and a wrong one all return false and change nothing.
@@ -64,13 +70,14 @@ The count and the mark are part of the saved state. A trial that is resumed ther
 | `strengthGrowthPerRealm`, `durabilityGrowthPerRealm`, `soulStrengthGrowthPerRealm` | 1.01 to 3 |
 | `speedGrowthPerRealm` | 1.001 to 1.15 |
 | `bloodEssenceRestHours` | 0.01 to half of `bloodEssenceLullHours` |
-| `bloodEssenceLullHours` | 0.02 to half of `essenceHours` |
+| `bloodEssenceLullHours` | 0.02 to half of `essenceFavorableHours` |
+| `essenceFavorableHours` | 0.04 to `essenceHours` |
 | `essenceHours` | 0.04 to half of `soulEssenceHours` |
 | `soulEssenceHours` | 0.08 to 2400 |
 | `rehabilitationHours` | 1 to 720 |
 | `injuredBloodEssenceShare` | 0.1 to 0.95 |
 
-Each recovery time is at most half of the next. That keeps the guide's rule that Blood Essence returns first and Soul Essence last.
+Blood Essence takes at most half as long as the fastest circulation, and the slowest circulation at most half as long as Soul Essence. That keeps the guide's rule that Blood Essence returns first and Soul Essence last in any surroundings.
 
 ## Development commands
 
@@ -78,12 +85,16 @@ Outside Shipping builds only. Paths are `body`, `essence` and `soul`, in any let
 
 | Command | Does |
 |---|---|
-| `Murim.Cultivation.Show` | Prints rank, next step, gate, reserve and injury of each path |
+| `Murim.Cultivation.Show` | Prints rank, next step, gate, reserve, drain and injury of each path |
 | `Murim.Cultivation.Train <path> <sessions>` | Offers training and prints what was used |
 | `Murim.Cultivation.Prove <path> <depth>` | Records a demonstration: `glimpse`, `understanding`, `embodiment`, `domain` or `unity` |
 | `Murim.Cultivation.Begin <path>` | Begins the trial, or prints what is missing |
 | `Murim.Cultivation.Resolve <path> <outcome>` | Ends the trial under way: `success`, `failure` or `overstrain` |
 | `Murim.Cultivation.Activity <activity> [path]` | `combat`, `lull`, `rest`, `circulation`, `seclusion` or `rehabilitation`, the last with the treated path |
+| `Murim.Cultivation.Surroundings <surroundings>` | `ordinary` or `favorable` |
+| `Murim.Cultivation.Spend <path> <amount>` | Spends once from the reserve, or prints that it cannot |
+| `Murim.Cultivation.Sustain <path> <drain per second>` | Begins a held art and prints its number, or prints that it cannot |
+| `Murim.Cultivation.Release <number>` | Releases a held art, or prints that none has that number |
 | `Murim.Cultivation.Save [slot]` and `Murim.Cultivation.Load [slot]` | Use the slot `Cultivation` unless another is named |
 
 ## Implementation tickets
@@ -95,6 +106,10 @@ Outside Shipping builds only. Paths are `body`, `essence` and `soul`, in any let
 | ARCH-003 | Game | Loader, subsystem, session hook, save and commands (§1, §2, §4, Development commands) | ARCH-001 | F-07, F-10, EC-2, EC-5 to EC-7, AC-008 to AC-010 | T-ENG-57 to T-ENG-60 |
 | ARCH-004 | Tests | Core and engine tests in the test plan | ARCH-001 | EC-1 to EC-7, AC-001 to AC-010 | T-CORE-32 to T-CORE-40, T-ENG-57 to T-ENG-60 |
 | ARCH-005 | Lead | Integration, documents and verification | ARCH-002, ARCH-003, ARCH-004 | AC-001 to AC-010 | T-CORE-32 to T-CORE-40, T-ENG-57 to T-ENG-60 |
+| ARCH-006 | Lead | Held arts, surroundings, their data key, subsystem calls and commands (§1, §2, Data, Development commands) | ARCH-005 | F-07, F-11, EC-8 to EC-10, AC-011, AC-012 | T-CORE-41, T-CORE-42, T-ENG-60, T-ENG-61 |
+| ARCH-007 | Tests | Core and engine tests for ARCH-006 | ARCH-005 | EC-8 to EC-10, AC-011, AC-012 | T-CORE-40 to T-CORE-42, T-ENG-57, T-ENG-60, T-ENG-61 |
+
+ARCH-006 and ARCH-007 were added on 29 December 2026 for goal CUL-02 of the cultivation implementation goals. They complete F-07 with held arts and surroundings and change nothing else.
 
 ### Execution plan
 
@@ -103,6 +118,7 @@ Outside Shipping builds only. Paths are `body`, `essence` and `soul`, in any let
 | 1 | ARCH-001 | No | ARCH-001 owns `Source/MurimCore/Public/`, `Source/MurimGame/Public/`, `Content/Data/Cultivation.json`, `docs/specs/` |
 | 2 | ARCH-002, ARCH-003, ARCH-004 | Yes | ARCH-002 owns `Source/MurimCore/Private/MurimCultivation*.cpp`, `Source/MurimCore/Private/MurimConfigValidator.cpp`; ARCH-003 owns `Source/MurimGame/Private/Cultivation/`, `Source/MurimGame/Private/Core/`; ARCH-004 owns `Source/MurimCore/Private/Tests/`, `Source/MurimGameTests/` |
 | 3 | ARCH-005 | No | ARCH-005 owns `docs/` |
+| 4 | ARCH-006, ARCH-007 | Yes | ARCH-006 owns `Source/MurimCore/Public/`, `Source/MurimCore/Private/MurimCultivation*.cpp`, `Source/MurimCore/Private/MurimConfigValidator.cpp`, `Source/MurimGame/`, `Content/Data/Cultivation.json`, `docs/`; ARCH-007 owns `Source/MurimCore/Private/Tests/`, `Source/MurimGameTests/` |
 
 ## Test plan
 
@@ -117,10 +133,13 @@ Outside Shipping builds only. Paths are `body`, `essence` and `soul`, in any let
 | T-CORE-38 | Body attributes and soul strength at every stage, and the fatigue marks in both directions |
 | T-CORE-39 | Saved states: an exact round trip at any point, every impossible state refused without a change, and amounts lowered to a changed config |
 | T-CORE-40 | Every config range at and beyond both ends, non-finite values, and the fallback to the compiled numbers |
+| T-CORE-41 | Held arts: the guide's mantle, several arts at once, release, the end at zero by drain and by spending, no recovery under a held art, every refusal, numbers that never return, and the same result however the time is divided |
+| T-CORE-42 | Circulation in ordinary and favorable surroundings, no effect on the other reserves, and the order in which the three are full |
 | T-ENG-57 | The shipped data file equals the compiled numbers. A missing, damaged, oversized or out-of-range file falls back whole |
 | T-ENG-58 | Time in play and Pass Time count under the present activity, a paused clock and a clock set back add nothing, and a new session starts untrained |
 | T-ENG-59 | Saving and loading through a slot, a trial under way included. A missing, damaged or impossible save changes nothing |
 | T-ENG-60 | Development commands do what they say, and a bad argument changes nothing |
+| T-ENG-61 | A drain per second of play against the running clock and through Pass Time, a change of surroundings part of the way, and held arts and surroundings through a save, a load, a refused load and a new session |
 
 ### Acceptance-criterion coverage
 
@@ -132,10 +151,11 @@ Outside Shipping builds only. Paths are `body`, `essence` and `soul`, in any let
 | **F-04** | §3 | ARCH-002, ARCH-004 | T-CORE-34, T-CORE-35 |
 | **F-05** | §1 | ARCH-002, ARCH-004 | T-CORE-35 |
 | **F-06** | §3 | ARCH-002, ARCH-004 | T-CORE-34, T-CORE-36 |
-| **F-07** | §1, §2, Data | ARCH-002, ARCH-003, ARCH-004 | T-CORE-37, T-ENG-58 |
+| **F-07** | §1, §2, Data | ARCH-002, ARCH-003, ARCH-004, ARCH-006, ARCH-007 | T-CORE-37, T-CORE-42, T-ENG-58, T-ENG-61 |
 | **F-08** | §1, Data | ARCH-002, ARCH-004 | T-CORE-38 |
 | **F-09** | §1 | ARCH-002, ARCH-004 | T-CORE-32 |
 | **F-10** | §3, §4 | ARCH-002, ARCH-003, ARCH-004 | T-CORE-39, T-ENG-59 |
+| **F-11** | §1, §2 | ARCH-006, ARCH-007 | T-CORE-41, T-ENG-61 |
 | **EC-1** | §3 | ARCH-002, ARCH-004 | T-CORE-34 |
 | **EC-2** | §3, §4 | ARCH-002, ARCH-003, ARCH-004 | T-CORE-39, T-ENG-59 |
 | **EC-3** | §1 | ARCH-002, ARCH-004 | T-CORE-33 |
@@ -143,6 +163,9 @@ Outside Shipping builds only. Paths are `body`, `essence` and `soul`, in any let
 | **EC-5** | §2 | ARCH-003, ARCH-004 | T-ENG-58 |
 | **EC-6** | §4, Data | ARCH-002, ARCH-003, ARCH-004 | T-CORE-40, T-ENG-57 |
 | **EC-7** | §4 | ARCH-003, ARCH-004 | T-ENG-59 |
+| **EC-8** | §2 | ARCH-006, ARCH-007 | T-CORE-41 |
+| **EC-9** | §2 | ARCH-006, ARCH-007 | T-CORE-41 |
+| **EC-10** | §2, §4 | ARCH-006, ARCH-007 | T-CORE-41, T-ENG-61 |
 | **AC-001** | §1 | ARCH-002, ARCH-004 | T-CORE-32 |
 | **AC-002** | §1 | ARCH-002, ARCH-004 | T-CORE-35 |
 | **AC-003** | §1 | ARCH-002, ARCH-004 | T-CORE-33 |
@@ -153,8 +176,10 @@ Outside Shipping builds only. Paths are `body`, `essence` and `soul`, in any let
 | **AC-008** | §3, §4 | ARCH-002, ARCH-003, ARCH-004 | T-CORE-39, T-ENG-59 |
 | **AC-009** | §2 | ARCH-003, ARCH-004 | T-ENG-58 |
 | **AC-010** | Data | ARCH-001, ARCH-003, ARCH-004 | T-ENG-57 |
+| **AC-011** | §2 | ARCH-006, ARCH-007 | T-CORE-41, T-ENG-61 |
+| **AC-012** | §2, Data | ARCH-006, ARCH-007 | T-CORE-42, T-ENG-61 |
 
-The development commands have no product criterion. T-ENG-60 covers them under ARCH-003.
+The development commands have no product criterion. T-ENG-60 covers them under ARCH-003 and ARCH-006.
 
 ## Evidence
 
