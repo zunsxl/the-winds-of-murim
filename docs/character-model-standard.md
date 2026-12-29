@@ -17,7 +17,7 @@ Choose the references **before modelling**. Record the role, region, nearest vie
 | Baseline | Standard | Role in review |
 |---|---|---|
 | **Target baseline** ([Target](#target)) | Released *Phantom Blade Zero* (PBZ) | What we aim to reach. Fails Stage B for playable, principal and featured characters when two of three independent reviewers mark a feature `well behind`; recorded without failing for passers-by. |
-| **Current baseline — non-regression floor** ([Reference cast](#reference-cast) + [Raised floor](#raised-floor)) | Pinned `98285c04b` reference cast (24 residents + Hua Yan) **plus** the 27 December 2026 raised floor proved by the 9 accepted second-pass residents | The state of our current models that no new or revised model may fall below. The second pass (`ShuangjinR2`) does **not** replace the pinned cast, has no independent review or Unreal test, and retains unwaived owner exceptions. |
+| **Current baseline — non-regression floor** ([Reference cast](#reference-cast) + [Raised floor](#raised-floor)) | Pinned `98285c04b` reference cast (24 residents + Hua Yan) **plus** the 27 December 2026 raised floor proved by the 9 accepted second-pass residents | The state of our current models that no new or revised model may fall below. The [second pass](../ArtSource/Characters/ShuangjinR2/README.md) remains a study with open owner exceptions. |
 
 ## Target
 
@@ -47,7 +47,7 @@ This section is the second layer of the **current baseline** (non-regression flo
 | Reduced models | Against full detail the outline moves at most 3 mm in LOD1 and 7.2 mm in LOD2. No tool, plate or fold turns inside out. |
 | Close look | Before acceptance, inspect the [views that numbers miss](character-baseline.md#what-numbers-miss) at 500 pixels or more. One visible fault from that list fails the model, whatever the measurements say. |
 
-The second pass does **not** replace the pinned reference cast of the current baseline: it has not been reviewed independently or tested in Unreal. Its open exceptions stay exceptions. The limits for hair roots, joints, stretch and sole contact are unchanged until the owner decides.
+The pinned reference cast stays in force. Later [independent readings and isolated Unreal tests](../ArtSource/Characters/ShuangjinR2/REFINEMENT.md) leave production review and owner exceptions open. The limits for hair roots, joints, stretch and sole contact are unchanged until the owner decides.
 
 ## Reference cast
 

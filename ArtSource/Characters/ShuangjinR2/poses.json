@@ -1,0 +1,532 @@
+[
+ {
+  "asset": "SK_SJ2_01_Porter",
+  "joints": 89,
+  "helpers": 3,
+  "max_joint_error_mm": 0.0169,
+  "limit_mm": 1.0,
+  "clips_mm": {
+   "Stand": 0.0079,
+   "Bind": 0.0074,
+   "Idle": 0.008,
+   "Raise": 0.008,
+   "Walk": 0.0169
+  },
+  "not_in_the_scene": [],
+  "fbx_sha256": {
+   "Saved/ShuangjinR2/engine/fbx/A_SK_SJ2_01_Porter_Stand.fbx": "cc2498aa3bdcf767a37333eb71b5b8aeb62c9975cfb30f45e614ebf452f7d9cd",
+   "Saved/ShuangjinR2/engine/fbx/A_SK_SJ2_01_Porter_Bind.fbx": "d0b3fb0999cf4192a184d315b577b5cdffe0a90b989c289a6ad6b894453e4ef6",
+   "Staging/Characters/ShuangjinR2/Clips/A_SK_SJ2_01_Porter_Idle.fbx": "6d227604fda538fcad61e1d63bdb01b0dc30ec1db94c5889a69e896f453b4109",
+   "Staging/Characters/ShuangjinR2/Clips/A_SK_SJ2_01_Porter_Raise.fbx": "339dff5fb8926ea654c98b9eca784f4a218fadce647ea10b18dd2a0be4b26d3d",
+   "Staging/Characters/ShuangjinR2/Clips/A_SK_SJ2_01_Porter_Walk.fbx": "f084696e76b1ad6389447cef07d83c0350d8defec6e3cc1387f9fef8339915f3"
+  }
+ },
+ {
+  "asset": "SK_SJ2_02_Pilot",
+  "joints": 89,
+  "helpers": 5,
+  "max_joint_error_mm": 0.0357,
+  "limit_mm": 1.0,
+  "clips_mm": {
+   "Stand": 0.0079,
+   "Bind": 0.0357,
+   "Idle": 0.0092,
+   "Raise": 0.0085,
+   "Walk": 0.0079
+  },
+  "not_in_the_scene": [],
+  "fbx_sha256": {
+   "Saved/ShuangjinR2/engine/fbx/A_SK_SJ2_02_Pilot_Stand.fbx": "e27fb5c649ee0e6b418ffab742f5944cb5ec97669ac45e678f66cb718c3af2fd",
+   "Saved/ShuangjinR2/engine/fbx/A_SK_SJ2_02_Pilot_Bind.fbx": "7b75882f1c18878d9b852c39cfe0f9990c5a7957e5210517f93a1716fbc1795b",
+   "Staging/Characters/ShuangjinR2/Clips/A_SK_SJ2_02_Pilot_Idle.fbx": "5c2799dec7ca61a427fb454d74c1b741262e34719a0de999d699686a029c23e3",
+   "Staging/Characters/ShuangjinR2/Clips/A_SK_SJ2_02_Pilot_Raise.fbx": "63f8f9c5f31e976258640beffb59e91a9a91bd92c1eb90284e2be72476bfdc09",
+   "Staging/Characters/ShuangjinR2/Clips/A_SK_SJ2_02_Pilot_Walk.fbx": "ef7f840b4c8713005e6c640ddb0d67a7673378d71b8d7a0323eff6cfeeb3dd82"
+  }
+ },
+ {
+  "asset": "SK_SJ2_03_Shipwright",
+  "joints": 89,
+  "helpers": 1,
+  "max_joint_error_mm": 0.0086,
+  "limit_mm": 1.0,
+  "clips_mm": {
+   "Stand": 0.0082,
+   "Bind": 0.0072,
+   "Idle": 0.0086,
+   "Raise": 0.0077,
+   "Walk": 0.0071
+  },
+  "not_in_the_scene": [],
+  "fbx_sha256": {
+   "Saved/ShuangjinR2/engine/fbx/A_SK_SJ2_03_Shipwright_Stand.fbx": "04c6dd9ece348efbdedaf0ecd2708c97c4efb83e5f63bb7d6a105c98c38e615f",
+   "Saved/ShuangjinR2/engine/fbx/A_SK_SJ2_03_Shipwright_Bind.fbx": "e9fe7925b95bfe64bad09510a50083e5cf101a82d94683d5d263eb770a2623f5",
+   "Staging/Characters/ShuangjinR2/Clips/A_SK_SJ2_03_Shipwright_Idle.fbx": "d05e07de8612e300d9052eeb1fa24ebea4cfc6ae5b74d5b1694c91997b6430cd",
+   "Staging/Characters/ShuangjinR2/Clips/A_SK_SJ2_03_Shipwright_Raise.fbx": "23b44cf01283c08ddd0f0eb2b5724119dcb5755f953f1b7c90e1b4924c5581ac",
+   "Staging/Characters/ShuangjinR2/Clips/A_SK_SJ2_03_Shipwright_Walk.fbx": "ff24495665933bcbdd335e04073a6da768d80ef1aa455a15c02051da3fa3563f"
+  }
+ },
+ {
+  "asset": "SK_SJ2_04_Runner",
+  "joints": 89,
+  "helpers": 0,
+  "max_joint_error_mm": 0.0119,
+  "limit_mm": 1.0,
+  "clips_mm": {
+   "Stand": 0.0077,
+   "Bind": 0.0119,
+   "Idle": 0.0075,
+   "Raise": 0.0067,
+   "Walk": 0.0078
+  },
+  "not_in_the_scene": [],
+  "fbx_sha256": {
+   "Saved/ShuangjinR2/engine/fbx/A_SK_SJ2_04_Runner_Stand.fbx": "f2fe1a1b18f03a4c91ad7af18176408f72339cc08a812ccab52f7597b1019ff9",
+   "Saved/ShuangjinR2/engine/fbx/A_SK_SJ2_04_Runner_Bind.fbx": "45f08c816da0c732a47b4dfd9af4f652b4d3a7d62dbd7b3b6e9f2ee71cddf707",
+   "Staging/Characters/ShuangjinR2/Clips/A_SK_SJ2_04_Runner_Idle.fbx": "93821c80b5899f43169490f6e9d473aeb305269b6cd9e0d97609f49f66a76993",
+   "Staging/Characters/ShuangjinR2/Clips/A_SK_SJ2_04_Runner_Raise.fbx": "04b6cd0f8983f5ca53a3de2a6cf1d8b419cea86ee18accfa96a5dbdc9d27ff11",
+   "Staging/Characters/ShuangjinR2/Clips/A_SK_SJ2_04_Runner_Walk.fbx": "74967f135b195bf966e8bed1c981132ad89741b50106045086acce1e6a9a5d7b"
+  }
+ },
+ {
+  "asset": "SK_SJ2_05_TeaFactor",
+  "joints": 89,
+  "helpers": 0,
+  "max_joint_error_mm": 0.0094,
+  "limit_mm": 1.0,
+  "clips_mm": {
+   "Stand": 0.0081,
+   "Bind": 0.0076,
+   "Idle": 0.0079,
+   "Raise": 0.0094,
+   "Walk": 0.008
+  },
+  "not_in_the_scene": [],
+  "fbx_sha256": {
+   "Saved/ShuangjinR2/engine/fbx/A_SK_SJ2_05_TeaFactor_Stand.fbx": "7a5e9f02def1c22e8f5b81b0355d970da9a0f012eb79265250b708b1644b6eee",
+   "Saved/ShuangjinR2/engine/fbx/A_SK_SJ2_05_TeaFactor_Bind.fbx": "dd646087e14ea908ee02d7c69c8ad9e8ced0169b083467066edf450734d4c481",
+   "Staging/Characters/ShuangjinR2/Clips/A_SK_SJ2_05_TeaFactor_Idle.fbx": "0c7d96d210913dfadf83e79fd22f5a95eec8ece23c30f33160574093b86cdeda",
+   "Staging/Characters/ShuangjinR2/Clips/A_SK_SJ2_05_TeaFactor_Raise.fbx": "ab557a38d08f768b30a16099011912e0fdb242665571320464a93d73c8677d88",
+   "Staging/Characters/ShuangjinR2/Clips/A_SK_SJ2_05_TeaFactor_Walk.fbx": "7e74be8ae094e21fca0d17e91b567ac6082512cd96055fd5ef590e15d7d9d8ad"
+  }
+ },
+ {
+  "asset": "SK_SJ2_06_FishSeller",
+  "joints": 89,
+  "helpers": 0,
+  "max_joint_error_mm": 0.0081,
+  "limit_mm": 1.0,
+  "clips_mm": {
+   "Stand": 0.0081,
+   "Bind": 0.0081,
+   "Idle": 0.0078,
+   "Raise": 0.0071,
+   "Walk": 0.0072
+  },
+  "not_in_the_scene": [],
+  "fbx_sha256": {
+   "Saved/ShuangjinR2/engine/fbx/A_SK_SJ2_06_FishSeller_Stand.fbx": "bfe6ba011b7e71aa07ef130e78ae315430248f8c9374ff22ffa42236ec826a4b",
+   "Saved/ShuangjinR2/engine/fbx/A_SK_SJ2_06_FishSeller_Bind.fbx": "670b5cf6708c9b5e1467a73b4de88fbf4fc5cdf149ea72399521a36f372b49b0",
+   "Staging/Characters/ShuangjinR2/Clips/A_SK_SJ2_06_FishSeller_Idle.fbx": "cab0c6eaa74c1dbe31ab946ea7e18319801cf7fdb15c088975d715f04ea7e08b",
+   "Staging/Characters/ShuangjinR2/Clips/A_SK_SJ2_06_FishSeller_Raise.fbx": "072d72dd5b25af2984136cca65ead3995246f7e115229e211393985f69ea598f",
+   "Staging/Characters/ShuangjinR2/Clips/A_SK_SJ2_06_FishSeller_Walk.fbx": "c2d4a2fb2dac88dea9cf66bec9f4e4eb0fa0d43da26a5c147ecb0305588b4186"
+  }
+ },
+ {
+  "asset": "SK_SJ2_07_Dyer",
+  "joints": 89,
+  "helpers": 0,
+  "max_joint_error_mm": 0.0131,
+  "limit_mm": 1.0,
+  "clips_mm": {
+   "Stand": 0.0078,
+   "Bind": 0.0131,
+   "Idle": 0.0077,
+   "Raise": 0.0078,
+   "Walk": 0.008
+  },
+  "not_in_the_scene": [],
+  "fbx_sha256": {
+   "Saved/ShuangjinR2/engine/fbx/A_SK_SJ2_07_Dyer_Stand.fbx": "ba9d459de4a67703864956c39cfd8a863072acd34c871bbeca68c3935112fb00",
+   "Saved/ShuangjinR2/engine/fbx/A_SK_SJ2_07_Dyer_Bind.fbx": "670336d92db48e255670e515aac1a4e034bdd38fec55cd13bee2eda2da8cd8fc",
+   "Staging/Characters/ShuangjinR2/Clips/A_SK_SJ2_07_Dyer_Idle.fbx": "6b2505a1aab9d0fdbfaf84359ad677b057b2666b800522ed25fd53a88b5acbd6",
+   "Staging/Characters/ShuangjinR2/Clips/A_SK_SJ2_07_Dyer_Raise.fbx": "4e25c26a7b80f969e8d250917902e3bab39fe9b430a4d2c1d686b80773735bec",
+   "Staging/Characters/ShuangjinR2/Clips/A_SK_SJ2_07_Dyer_Walk.fbx": "95a74d66082881afc8b56ea4ccd67792993e7b34a1665100ad45a370782f7726"
+  }
+ },
+ {
+  "asset": "SK_SJ2_08_Cook",
+  "joints": 89,
+  "helpers": 2,
+  "max_joint_error_mm": 0.0098,
+  "limit_mm": 1.0,
+  "clips_mm": {
+   "Stand": 0.0083,
+   "Bind": 0.0098,
+   "Idle": 0.0084,
+   "Raise": 0.0086,
+   "Walk": 0.0077
+  },
+  "not_in_the_scene": [],
+  "fbx_sha256": {
+   "Saved/ShuangjinR2/engine/fbx/A_SK_SJ2_08_Cook_Stand.fbx": "f13d0d15991e623119c3368cab88552a38bf497fd9650bbcee4ef4d706ad1a81",
+   "Saved/ShuangjinR2/engine/fbx/A_SK_SJ2_08_Cook_Bind.fbx": "459e99152b6505ff6bdc15deb051da9804b970d55256b108c19404952db5a1cc",
+   "Staging/Characters/ShuangjinR2/Clips/A_SK_SJ2_08_Cook_Idle.fbx": "2a043cd029b322f996de72f5d579434def284195304bdc6738aaee44de895795",
+   "Staging/Characters/ShuangjinR2/Clips/A_SK_SJ2_08_Cook_Raise.fbx": "5f60f3def5d6f4ef6e0d61f04e4d148f5c7d132aea3744088f1cad09bad32199",
+   "Staging/Characters/ShuangjinR2/Clips/A_SK_SJ2_08_Cook_Walk.fbx": "3a9c45a4c9aae16b1326b0dc93cbc3ffe2400fa3309d96f787cab80276338302"
+  }
+ },
+ {
+  "asset": "SK_SJ2_09_Inspector",
+  "joints": 89,
+  "helpers": 0,
+  "max_joint_error_mm": 0.0221,
+  "limit_mm": 1.0,
+  "clips_mm": {
+   "Stand": 0.0085,
+   "Bind": 0.0221,
+   "Idle": 0.0082,
+   "Raise": 0.0085,
+   "Walk": 0.0084
+  },
+  "not_in_the_scene": [],
+  "fbx_sha256": {
+   "Saved/ShuangjinR2/engine/fbx/A_SK_SJ2_09_Inspector_Stand.fbx": "3987fd28fdc658af9fae692b05696a14a04f86cfd64eeca03b9ee523bb4bf367",
+   "Saved/ShuangjinR2/engine/fbx/A_SK_SJ2_09_Inspector_Bind.fbx": "1bd73a8d77819949b81d710ed24d3d8f43059b39ee8d44dec35b85d2d0679de6",
+   "Staging/Characters/ShuangjinR2/Clips/A_SK_SJ2_09_Inspector_Idle.fbx": "b0e5a4244b3e4b6cc52f4264ba114fbc7b487609595ddbff17ac2387c26b7381",
+   "Staging/Characters/ShuangjinR2/Clips/A_SK_SJ2_09_Inspector_Raise.fbx": "a55ee3151593d91236079e917ac58bf7567403b1a91af0de5eb1335515beba24",
+   "Staging/Characters/ShuangjinR2/Clips/A_SK_SJ2_09_Inspector_Walk.fbx": "5a5c5b72077b915225b5b7898b6397f739185d797c9dc9bd3a5ccd1ea4a5fe98"
+  }
+ },
+ {
+  "asset": "SK_SJ2_10_Scribe",
+  "joints": 89,
+  "helpers": 5,
+  "max_joint_error_mm": 0.0337,
+  "limit_mm": 1.0,
+  "clips_mm": {
+   "Stand": 0.0079,
+   "Bind": 0.0337,
+   "Idle": 0.0072,
+   "Raise": 0.0075,
+   "Walk": 0.0085
+  },
+  "not_in_the_scene": [],
+  "fbx_sha256": {
+   "Saved/ShuangjinR2/engine/fbx/A_SK_SJ2_10_Scribe_Stand.fbx": "310772eede9cc05a7ebb661316bb33c4366a2e010c460f039719fc4999828fe7",
+   "Saved/ShuangjinR2/engine/fbx/A_SK_SJ2_10_Scribe_Bind.fbx": "7822ae7b2585186d1803fbcff3e54ff4c8d3399f621f229de495d1631dd67de5",
+   "Staging/Characters/ShuangjinR2/Clips/A_SK_SJ2_10_Scribe_Idle.fbx": "182b1c24d3ab9c3372c5862019bdb64bfc3f30fc5b4ad715bc437ae498b49c28",
+   "Staging/Characters/ShuangjinR2/Clips/A_SK_SJ2_10_Scribe_Raise.fbx": "08c9e6d14de3f04068a0ad87ee06bc948583202def447bd0f10be25e3ca3cb5d",
+   "Staging/Characters/ShuangjinR2/Clips/A_SK_SJ2_10_Scribe_Walk.fbx": "2dd7fcee6bc9f6010e3c4cf4183b8a753b9aa5f9701d527eb0f396d4bbcab168"
+  }
+ },
+ {
+  "asset": "SK_SJ2_11_Constable",
+  "joints": 89,
+  "helpers": 1,
+  "max_joint_error_mm": 0.0259,
+  "limit_mm": 1.0,
+  "clips_mm": {
+   "Stand": 0.0078,
+   "Bind": 0.0259,
+   "Idle": 0.0079,
+   "Raise": 0.0082,
+   "Walk": 0.0092
+  },
+  "not_in_the_scene": [],
+  "fbx_sha256": {
+   "Saved/ShuangjinR2/engine/fbx/A_SK_SJ2_11_Constable_Stand.fbx": "243494563ee2b2492dc9f7e80490382f2520f1bb67bfbeedf69b1559ddfb862d",
+   "Saved/ShuangjinR2/engine/fbx/A_SK_SJ2_11_Constable_Bind.fbx": "b51d5f581d6c15122fe0f4b021b9510c81df2d24b71d2b5bc5b2d5f9a4a1cdec",
+   "Staging/Characters/ShuangjinR2/Clips/A_SK_SJ2_11_Constable_Idle.fbx": "d24dd962f6f64a5f58f178bedc6491b4e7d10d659277793d1f1ce744c5e885e7",
+   "Staging/Characters/ShuangjinR2/Clips/A_SK_SJ2_11_Constable_Raise.fbx": "9370db5439d983a3d461e298cd4f3b51aa3f5932a6f6dbcad752594749795989",
+   "Staging/Characters/ShuangjinR2/Clips/A_SK_SJ2_11_Constable_Walk.fbx": "074e8ffb8e3ee71c90c6d5f64db25843c9a6226a53af320a3c54dc2eb80d6a92"
+  }
+ },
+ {
+  "asset": "SK_SJ2_12_Broker",
+  "joints": 89,
+  "helpers": 10,
+  "max_joint_error_mm": 0.008,
+  "limit_mm": 1.0,
+  "clips_mm": {
+   "Stand": 0.008,
+   "Bind": 0.0075,
+   "Idle": 0.0077,
+   "Raise": 0.0078,
+   "Walk": 0.0076
+  },
+  "not_in_the_scene": [],
+  "fbx_sha256": {
+   "Saved/ShuangjinR2/engine/fbx/A_SK_SJ2_12_Broker_Stand.fbx": "a8c7aabec632d44e934ac2571d27f443076fe027e3e637706763735f50c5113d",
+   "Saved/ShuangjinR2/engine/fbx/A_SK_SJ2_12_Broker_Bind.fbx": "2663c160816f700a9fc6beb0248c66ba7d6fca67ba92c621fe16e4d4dc96272d",
+   "Staging/Characters/ShuangjinR2/Clips/A_SK_SJ2_12_Broker_Idle.fbx": "8edb7346353b2f42c1849ff7f787e5b2a6b38a302c7ff048d3f41ec87d421da5",
+   "Staging/Characters/ShuangjinR2/Clips/A_SK_SJ2_12_Broker_Raise.fbx": "fa7ceaca18353c4ba4c2819a28210984c6bfa1452b7a645982c61b72ce5d14fc",
+   "Staging/Characters/ShuangjinR2/Clips/A_SK_SJ2_12_Broker_Walk.fbx": "546aaa821b2c89de344e5357050d422246a3fc61bab726e8f7719b0f7b0a7c32"
+  }
+ },
+ {
+  "asset": "SK_SJ2_13_TeaHost",
+  "joints": 89,
+  "helpers": 4,
+  "max_joint_error_mm": 0.0085,
+  "limit_mm": 1.0,
+  "clips_mm": {
+   "Stand": 0.0081,
+   "Bind": 0.0079,
+   "Idle": 0.0079,
+   "Raise": 0.0085,
+   "Walk": 0.0083
+  },
+  "not_in_the_scene": [],
+  "fbx_sha256": {
+   "Saved/ShuangjinR2/engine/fbx/A_SK_SJ2_13_TeaHost_Stand.fbx": "e214ead6a87b9b1b8a8ab4b548b996a852463d22209ec09b68e2315465bbade8",
+   "Saved/ShuangjinR2/engine/fbx/A_SK_SJ2_13_TeaHost_Bind.fbx": "841dab2fd79e7995de00099ba401966e986e209bfda3496d93b8deb6db4e08bf",
+   "Staging/Characters/ShuangjinR2/Clips/A_SK_SJ2_13_TeaHost_Idle.fbx": "ef09499e30be4bdcde9b1e1076ce773290e67e9c69d8446920520b61cd331598",
+   "Staging/Characters/ShuangjinR2/Clips/A_SK_SJ2_13_TeaHost_Raise.fbx": "110baeff5502c379b89d492b85aa12fb8c2ef53dcde17af985aaf1e7fd336890",
+   "Staging/Characters/ShuangjinR2/Clips/A_SK_SJ2_13_TeaHost_Walk.fbx": "5d8a5bd1932228c844747d3980f7d55bca6c4b6f9d68a03b27d9673ddd0054b6"
+  }
+ },
+ {
+  "asset": "SK_SJ2_14_LanternMaker",
+  "joints": 89,
+  "helpers": 2,
+  "max_joint_error_mm": 0.0102,
+  "limit_mm": 1.0,
+  "clips_mm": {
+   "Stand": 0.0096,
+   "Bind": 0.0072,
+   "Idle": 0.0096,
+   "Raise": 0.0102,
+   "Walk": 0.0101
+  },
+  "not_in_the_scene": [],
+  "fbx_sha256": {
+   "Saved/ShuangjinR2/engine/fbx/A_SK_SJ2_14_LanternMaker_Stand.fbx": "cc6c3db58907268b8a25d12e5dfa72c77e49c9200e33dc98d9c81bd6c1270367",
+   "Saved/ShuangjinR2/engine/fbx/A_SK_SJ2_14_LanternMaker_Bind.fbx": "b57eb0662e322e170cfacfba95cb21468e7e04839ae71c305abe7403dd80eead",
+   "Staging/Characters/ShuangjinR2/Clips/A_SK_SJ2_14_LanternMaker_Idle.fbx": "6e8ad069385627af78bdf7d8835b1cc351962dbe9dbf077845eae2c95381751f",
+   "Staging/Characters/ShuangjinR2/Clips/A_SK_SJ2_14_LanternMaker_Raise.fbx": "d1fd6ab8d5c211a652afd823345b636c83d8d51e692496af029184608ea6b84b",
+   "Staging/Characters/ShuangjinR2/Clips/A_SK_SJ2_14_LanternMaker_Walk.fbx": "f08cc7ed235c4146e6af53299938e950893f49ed73df29e39252ed26e295a385"
+  }
+ },
+ {
+  "asset": "SK_SJ2_15_Instructor",
+  "joints": 89,
+  "helpers": 1,
+  "max_joint_error_mm": 0.0081,
+  "limit_mm": 1.0,
+  "clips_mm": {
+   "Stand": 0.008,
+   "Bind": 0.0079,
+   "Idle": 0.0079,
+   "Raise": 0.008,
+   "Walk": 0.0081
+  },
+  "not_in_the_scene": [],
+  "fbx_sha256": {
+   "Saved/ShuangjinR2/engine/fbx/A_SK_SJ2_15_Instructor_Stand.fbx": "5c964b7f2a261723cf260d0cc1f18f62ce3733c8f801e4667075c477bbda22a3",
+   "Saved/ShuangjinR2/engine/fbx/A_SK_SJ2_15_Instructor_Bind.fbx": "89a82b709c734eb65f73100914d6e17f2b3aea9c33a8eb7c799250efe5e4064c",
+   "Staging/Characters/ShuangjinR2/Clips/A_SK_SJ2_15_Instructor_Idle.fbx": "6ecec8c7aa3d8c20f036ffc43d462b8db01f81b48a1b3a25420153a6b49940d5",
+   "Staging/Characters/ShuangjinR2/Clips/A_SK_SJ2_15_Instructor_Raise.fbx": "5a1fde0985d0d97de4b80db04c691cfc59823f8f36c5f878462b0eed0311d619",
+   "Staging/Characters/ShuangjinR2/Clips/A_SK_SJ2_15_Instructor_Walk.fbx": "1b19c6d07dfdef568b4f5b96ce3e9dd173f32fd04087157e553511a599657a2c"
+  }
+ },
+ {
+  "asset": "SK_SJ2_16_Escort",
+  "joints": 89,
+  "helpers": 3,
+  "max_joint_error_mm": 0.0085,
+  "limit_mm": 1.0,
+  "clips_mm": {
+   "Stand": 0.0083,
+   "Bind": 0.0073,
+   "Idle": 0.0076,
+   "Raise": 0.0074,
+   "Walk": 0.0085
+  },
+  "not_in_the_scene": [],
+  "fbx_sha256": {
+   "Saved/ShuangjinR2/engine/fbx/A_SK_SJ2_16_Escort_Stand.fbx": "789df48e621bb6d246a8109b784a237886b60bdd1a9ae4d3a18b798f795026c5",
+   "Saved/ShuangjinR2/engine/fbx/A_SK_SJ2_16_Escort_Bind.fbx": "4111fe8dd29c915f409baadfa595c9e0eccb00388875663737f2ce9ed36734ef",
+   "Staging/Characters/ShuangjinR2/Clips/A_SK_SJ2_16_Escort_Idle.fbx": "5e56e2a4ed55d67ec19fc6c21bbc1b798c1c47f34109908a6865a4a52f058d29",
+   "Staging/Characters/ShuangjinR2/Clips/A_SK_SJ2_16_Escort_Raise.fbx": "d9f0f17e164aab17a7e652719509892d310c57efa39acdb6d6bbf249685aac41",
+   "Staging/Characters/ShuangjinR2/Clips/A_SK_SJ2_16_Escort_Walk.fbx": "08f7ccf3026305a3b952b3d423c9906e0f5319ca1fe45d9202dadc1313daf31e"
+  }
+ },
+ {
+  "asset": "SK_SJ2_17_Orchard",
+  "joints": 89,
+  "helpers": 0,
+  "max_joint_error_mm": 0.044,
+  "limit_mm": 1.0,
+  "clips_mm": {
+   "Stand": 0.0077,
+   "Bind": 0.044,
+   "Idle": 0.0089,
+   "Raise": 0.0083,
+   "Walk": 0.0074
+  },
+  "not_in_the_scene": [],
+  "fbx_sha256": {
+   "Saved/ShuangjinR2/engine/fbx/A_SK_SJ2_17_Orchard_Stand.fbx": "0a8ad6195cabef5fc780246b28b74d7a80ace08c4b1e1293af7474b549d9737c",
+   "Saved/ShuangjinR2/engine/fbx/A_SK_SJ2_17_Orchard_Bind.fbx": "b6272004ed81fba0af750b3a4a1f7be0481704caffbacd5aa887bcf7b32d586d",
+   "Staging/Characters/ShuangjinR2/Clips/A_SK_SJ2_17_Orchard_Idle.fbx": "7a3c95ab0b821e641765efa097333d1c9f711530f3a3f81342d2a88b626d4e0c",
+   "Staging/Characters/ShuangjinR2/Clips/A_SK_SJ2_17_Orchard_Raise.fbx": "c30f61a1b33774476e346520c0f8a77dce65d48f6edff39046f91f2bf20c1aab",
+   "Staging/Characters/ShuangjinR2/Clips/A_SK_SJ2_17_Orchard_Walk.fbx": "1d2cdae4721d44f6887a3f7c529af6afc2ea1d486e079f1f76d48e8baad6898c"
+  }
+ },
+ {
+  "asset": "SK_SJ2_18_Weaver",
+  "joints": 89,
+  "helpers": 1,
+  "max_joint_error_mm": 0.0083,
+  "limit_mm": 1.0,
+  "clips_mm": {
+   "Stand": 0.0083,
+   "Bind": 0.0083,
+   "Idle": 0.0083,
+   "Raise": 0.0083,
+   "Walk": 0.0083
+  },
+  "not_in_the_scene": [],
+  "fbx_sha256": {
+   "Saved/ShuangjinR2/engine/fbx/A_SK_SJ2_18_Weaver_Stand.fbx": "d9c58f6e61f469a7ff85d0f9254866baafa0981f4f290e20f4a4e6990770bd59",
+   "Saved/ShuangjinR2/engine/fbx/A_SK_SJ2_18_Weaver_Bind.fbx": "44b9bad3aab217eab771dba1a70034ed39086eadde995a61a16111fec7fc1766",
+   "Staging/Characters/ShuangjinR2/Clips/A_SK_SJ2_18_Weaver_Idle.fbx": "93e486457f2621a9b8486b9faba83e0a0b95dec58f2fb75da1599cdb7e04abf2",
+   "Staging/Characters/ShuangjinR2/Clips/A_SK_SJ2_18_Weaver_Raise.fbx": "714ba6bfcf5d1c1a3dc588a2817d3f79c2b50ad6a5f5e17894859fd0e53b05aa",
+   "Staging/Characters/ShuangjinR2/Clips/A_SK_SJ2_18_Weaver_Walk.fbx": "77740b17479d286843cf45ccc9eb095bf0bb94851b353b721892f57935ab611c"
+  }
+ },
+ {
+  "asset": "SK_SJ2_19_Mender",
+  "joints": 89,
+  "helpers": 3,
+  "max_joint_error_mm": 0.0105,
+  "limit_mm": 1.0,
+  "clips_mm": {
+   "Stand": 0.0073,
+   "Bind": 0.0074,
+   "Idle": 0.0105,
+   "Raise": 0.0081,
+   "Walk": 0.0102
+  },
+  "not_in_the_scene": [],
+  "fbx_sha256": {
+   "Saved/ShuangjinR2/engine/fbx/A_SK_SJ2_19_Mender_Stand.fbx": "5a488aaed3d1df02bcfe522ded5aaf1445090cfa0b2f4c0a10a4deae2d597aef",
+   "Saved/ShuangjinR2/engine/fbx/A_SK_SJ2_19_Mender_Bind.fbx": "3fcde5db293cefa887669059924c9daa2def99ddbdb60955d1a9fc013b9cfde4",
+   "Staging/Characters/ShuangjinR2/Clips/A_SK_SJ2_19_Mender_Idle.fbx": "10062dd9d0098b670590c2038a9626fd6d41f88fd529f090de79e47dd521772e",
+   "Staging/Characters/ShuangjinR2/Clips/A_SK_SJ2_19_Mender_Raise.fbx": "0c1d110ef7a65b626f944e0dbdff82cd8a715fdf2a6fd12133f61daff596a645",
+   "Staging/Characters/ShuangjinR2/Clips/A_SK_SJ2_19_Mender_Walk.fbx": "75d32028191ba67cda1b934c1373a268f88c08af84f19913caac3dd5008ed9c8"
+  }
+ },
+ {
+  "asset": "SK_SJ2_20_WaterCarrier",
+  "joints": 89,
+  "helpers": 0,
+  "max_joint_error_mm": 0.0148,
+  "limit_mm": 1.0,
+  "clips_mm": {
+   "Stand": 0.0082,
+   "Bind": 0.0148,
+   "Idle": 0.0082,
+   "Raise": 0.0086,
+   "Walk": 0.0075
+  },
+  "not_in_the_scene": [],
+  "fbx_sha256": {
+   "Saved/ShuangjinR2/engine/fbx/A_SK_SJ2_20_WaterCarrier_Stand.fbx": "60569b9ba3b7de576f8994b0fd1e917c9818aad3ed763823b9d3e4249f1b2046",
+   "Saved/ShuangjinR2/engine/fbx/A_SK_SJ2_20_WaterCarrier_Bind.fbx": "d71b2b967574752c2e86b7fd4581bfbc748efb5ff2d36a2e4f37e416fa6b441e",
+   "Staging/Characters/ShuangjinR2/Clips/A_SK_SJ2_20_WaterCarrier_Idle.fbx": "313924b05cd126893a921cfee3125cbdfbc1acb93a031b4aee7628a429979363",
+   "Staging/Characters/ShuangjinR2/Clips/A_SK_SJ2_20_WaterCarrier_Raise.fbx": "c63facc7f57e23449d2a0409706c66cefc389017373e8eb461d2e9497278551e",
+   "Staging/Characters/ShuangjinR2/Clips/A_SK_SJ2_20_WaterCarrier_Walk.fbx": "9c9e7259254944e73b51bc5e3c5c41eb5276397345e34b8b5781fa339e8e3a14"
+  }
+ },
+ {
+  "asset": "SK_SJ2_21_Florist",
+  "joints": 89,
+  "helpers": 0,
+  "max_joint_error_mm": 0.011,
+  "limit_mm": 1.0,
+  "clips_mm": {
+   "Stand": 0.0077,
+   "Bind": 0.011,
+   "Idle": 0.0099,
+   "Raise": 0.0092,
+   "Walk": 0.0083
+  },
+  "not_in_the_scene": [],
+  "fbx_sha256": {
+   "Saved/ShuangjinR2/engine/fbx/A_SK_SJ2_21_Florist_Stand.fbx": "b7d3d6010c66b101e89623a7f2428de3f5b9149218de93ef7ef8a1ce515dfaa2",
+   "Saved/ShuangjinR2/engine/fbx/A_SK_SJ2_21_Florist_Bind.fbx": "8f5e1df04a57337d7535305ea212b4efbf694df05f950d74327c15843ba932ee",
+   "Staging/Characters/ShuangjinR2/Clips/A_SK_SJ2_21_Florist_Idle.fbx": "76c06333ea729fa32294ef1f89bd0267cef217ecddef98c866946be3ec71a33d",
+   "Staging/Characters/ShuangjinR2/Clips/A_SK_SJ2_21_Florist_Raise.fbx": "876a321046d3594524a01acfefaf0ac3de9681427bc57ecdc88c53eba4cb3813",
+   "Staging/Characters/ShuangjinR2/Clips/A_SK_SJ2_21_Florist_Walk.fbx": "43c51e4d5514264548fe8ce066c55d4c41616e51cfac12e11f4d966b6a977c0d"
+  }
+ },
+ {
+  "asset": "SK_SJ2_22_Attendant",
+  "joints": 89,
+  "helpers": 7,
+  "max_joint_error_mm": 0.0226,
+  "limit_mm": 1.0,
+  "clips_mm": {
+   "Stand": 0.009,
+   "Bind": 0.0226,
+   "Idle": 0.009,
+   "Raise": 0.0091,
+   "Walk": 0.0088
+  },
+  "not_in_the_scene": [],
+  "fbx_sha256": {
+   "Saved/ShuangjinR2/engine/fbx/A_SK_SJ2_22_Attendant_Stand.fbx": "f754bf2d8906ae16533dc29a83cce1cd77ebafc8499b3f477d036e67d06f6e1c",
+   "Saved/ShuangjinR2/engine/fbx/A_SK_SJ2_22_Attendant_Bind.fbx": "4a1be39f552f9bb1995e208b5c56ae08ff6dc8ac0b0b51bb8032eb9fed9bb5bf",
+   "Staging/Characters/ShuangjinR2/Clips/A_SK_SJ2_22_Attendant_Idle.fbx": "de376d020eaec6f484774a01aff4803238fff3c8fc711cb8c031fa8de99c20f9",
+   "Staging/Characters/ShuangjinR2/Clips/A_SK_SJ2_22_Attendant_Raise.fbx": "91db6c793b9c0b8000ebabb22a495be19e53e2bdc2801101b7c46314a229e8d9",
+   "Staging/Characters/ShuangjinR2/Clips/A_SK_SJ2_22_Attendant_Walk.fbx": "b4b5bcba7826d274644c0c2ab93c8fa062b75efdb14b3981a08296242dcf6943"
+  }
+ },
+ {
+  "asset": "SK_SJ2_23_SignalKeeper",
+  "joints": 89,
+  "helpers": 0,
+  "max_joint_error_mm": 0.0133,
+  "limit_mm": 1.0,
+  "clips_mm": {
+   "Stand": 0.0075,
+   "Bind": 0.0133,
+   "Idle": 0.0075,
+   "Raise": 0.0092,
+   "Walk": 0.0079
+  },
+  "not_in_the_scene": [],
+  "fbx_sha256": {
+   "Saved/ShuangjinR2/engine/fbx/A_SK_SJ2_23_SignalKeeper_Stand.fbx": "d05d84290ef3fa722f904ca99e0c2412c47c061e70a6aa341cb0074c16c61922",
+   "Saved/ShuangjinR2/engine/fbx/A_SK_SJ2_23_SignalKeeper_Bind.fbx": "ef4b5dfa25349520c9acd2d847bb76e80e7f573f29ba1d0c17db9b808f254eae",
+   "Staging/Characters/ShuangjinR2/Clips/A_SK_SJ2_23_SignalKeeper_Idle.fbx": "fdb61a1f48aecd86b8128eecc43070682370cd0613625a0dd88869ceb947376a",
+   "Staging/Characters/ShuangjinR2/Clips/A_SK_SJ2_23_SignalKeeper_Raise.fbx": "f7e17fb1a25b6a807a402143642a9f84a509d2fb482978844b8eb8ef029b3435",
+   "Staging/Characters/ShuangjinR2/Clips/A_SK_SJ2_23_SignalKeeper_Walk.fbx": "167680cfbf674af37fdb3900f16e46bcd63dd75d3ea947c38b437e5f1ebc8fcc"
+  }
+ },
+ {
+  "asset": "SK_SJ2_24_Watchman",
+  "joints": 89,
+  "helpers": 9,
+  "max_joint_error_mm": 0.0084,
+  "limit_mm": 1.0,
+  "clips_mm": {
+   "Stand": 0.0077,
+   "Bind": 0.0074,
+   "Idle": 0.0077,
+   "Raise": 0.0079,
+   "Recognition": 0.0084,
+   "Walk": 0.0074
+  },
+  "not_in_the_scene": [],
+  "fbx_sha256": {
+   "Saved/ShuangjinR2/engine/fbx/A_SK_SJ2_24_Watchman_Stand.fbx": "96c989b42be783e9b41b33484116a9653b28077268b17a0144d9c30f2059a407",
+   "Saved/ShuangjinR2/engine/fbx/A_SK_SJ2_24_Watchman_Bind.fbx": "1626c586a9ff01ec18684ffb83665c033f1ff35d55d8c7abc629f51079b81c26",
+   "Staging/Characters/ShuangjinR2/Clips/A_SK_SJ2_24_Watchman_Idle.fbx": "9c2fdd05c8fddefc90e39e6c542831af7e624463ab23f9b8068174c97c02fdd4",
+   "Staging/Characters/ShuangjinR2/Clips/A_SK_SJ2_24_Watchman_Raise.fbx": "755c0f4814f3166942269b7a78bcaa9d63c2c0553fe0925b06e5a8096e06dfc2",
+   "Staging/Characters/ShuangjinR2/Clips/A_SK_SJ2_24_Watchman_Recognition.fbx": "2cabba085019de591dd6bee312f74ae3374c58532c5303668e4e85d6bd2af22f",
+   "Staging/Characters/ShuangjinR2/Clips/A_SK_SJ2_24_Watchman_Walk.fbx": "f95a05c183076a6e063eccb50def245b2766597b515f2f672eb7ca58a4c9cb28"
+  }
+ }
+]

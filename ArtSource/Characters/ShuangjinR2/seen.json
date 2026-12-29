@@ -8,6 +8,7 @@
   {
    "asset": "SK_SJ2_01_Porter",
    "limit_mm2": 300.0,
+   "seen_sha256": "395afaad01c6ddad183e94ea879db698352d66af801c133e323486e285c1624a",
    "stance_walk": {
     "mm2": 0,
     "under_hem_mm2": 0,
@@ -99,8 +100,7 @@
     "Trouser leg_r": "lies on the leg itself",
     "cuff hem l": "ends above the waist"
    },
-   "passed": true,
-   "native_sha256": "a723dca7dcabd1c27c23a5079c56f9b4cad16c520d456a656d62cf069048c566"
+   "passed": true
   },
   {
    "asset": "SK_SJ2_02_Pilot",
@@ -201,7 +201,7 @@
   {
    "asset": "SK_SJ2_03_Shipwright",
    "limit_mm2": 300.0,
-   "seen_sha256": "8f821a86ac4039855e02ab737138a1c3a1ce8a3115bf2d847c9276db2d976b0a",
+   "seen_sha256": "0b3a5fd624f7b4615224e0e47f95e79335e8f27560da6a4b867d29caefc42743",
    "stance_walk": {
     "mm2": 7,
     "under_hem_mm2": 0,
@@ -258,9 +258,9 @@
     }
    },
    "above_waist_mm2": {
-    "mm2": 32,
-    "pose": "step_4",
-    "view_degrees": 45
+    "mm2": 22,
+    "pose": "step_1",
+    "view_degrees": 315
    },
    "by_pose_mm2": {
     "stance": 0,
@@ -270,7 +270,7 @@
     "step_1": 7,
     "step_2": 0,
     "step_3": 0,
-    "step_4": 4,
+    "step_4": 2,
     "step_5": 0,
     "step_6": 0
    },
@@ -312,8 +312,7 @@
     "Trouser leg_l": "lies on the leg itself",
     "Trouser leg_r": "lies on the leg itself"
    },
-   "passed": true,
-   "native_sha256": "08e2433b9a983a1f272c99b9af2a4e1c648db1577afb371d7bd58ed4611e114a"
+   "passed": true
   },
   {
    "asset": "SK_SJ2_04_Runner",
@@ -414,10 +413,10 @@
   {
    "asset": "SK_SJ2_05_TeaFactor",
    "limit_mm2": 300.0,
-   "seen_sha256": "7aa158d4b47b877c9293e7555d0eb1f451733f2a2ed8e8f98332c03e09b42886",
+   "seen_sha256": "d21aba4dd455c784623d3574ed61de9d81859655ac74c2258cacb27b1f0466cc",
    "stance_walk": {
     "mm2": 0,
-    "under_hem_mm2": 914,
+    "under_hem_mm2": 900,
     "pose": "stance",
     "view_degrees": 0,
     "ends_of_sashes": {
@@ -438,16 +437,8 @@
     }
    },
    "strides": {
-    "mm2": 2563,
-    "under_hem_mm2": 2,
-    "largest_mm2": 2563,
-    "at": [
-     0.056,
-     -0.296,
-     0.378
-    ],
-    "piece": "Trouser leg_l",
-    "through": "Full skirt",
+    "mm2": 0,
+    "under_hem_mm2": 0,
     "pose": "stride_l",
     "view_degrees": 0,
     "ends_of_sashes": {
@@ -459,19 +450,19 @@
     },
     "under_hem_in": {
      "pose": "stride_l",
-     "view_degrees": 45
+     "view_degrees": 0
     }
    },
    "above_waist_mm2": {
     "mm2": 25,
-    "pose": "step_6",
+    "pose": "step_1",
     "view_degrees": 0
    },
    "by_pose_mm2": {
     "stance": 0,
     "walk": 0,
-    "stride_l": 2563,
-    "stride_r": 691,
+    "stride_l": 0,
+    "stride_r": 0,
     "step_1": 0,
     "step_2": 0,
     "step_3": 0,
@@ -490,7 +481,6 @@
     "Sash cord tassel"
    ],
    "left_out": {
-    "Caddy cord knot": "hangs in front of the cloth, narrow",
     "Caddy cord rib 1": "hangs in front of the cloth, narrow",
     "Caddy cord rib 2": "hangs in front of the cloth, narrow",
     "Caddy cord rib 3": "hangs in front of the cloth, narrow",
@@ -502,26 +492,17 @@
     "Trouser leg_l": "lies on the leg itself",
     "Trouser leg_r": "lies on the leg itself"
    },
-   "passed": true,
-   "native_sha256": "b8d132bb2362c381a1c3bfdf4f397c6e74f3d199cade8e0daa79180188ebd5e2"
+   "passed": true
   },
   {
    "asset": "SK_SJ2_06_FishSeller",
    "limit_mm2": 300.0,
-   "seen_sha256": "0ca86e60ae01a31ec32bac5a158071f743d24f6f3029ff4007bfbe18105a443d",
+   "seen_sha256": "98a0f3e8628278da55799cb94a0cc901898963ad14461fb592ff1c09a29cd21c",
    "stance_walk": {
-    "mm2": 230,
-    "under_hem_mm2": 4,
-    "largest_mm2": 230,
-    "at": [
-     -0.138,
-     -0.359,
-     0.525
-    ],
-    "piece": "Trouser leg_r",
-    "through": "Oilcloth apron",
-    "pose": "step_4",
-    "view_degrees": 270,
+    "mm2": 0,
+    "under_hem_mm2": 0,
+    "pose": "stance",
+    "view_degrees": 0,
     "ends_of_sashes": {
      "mm2": 0,
      "above_mm2": 0,
@@ -529,28 +510,20 @@
      "pose": "stance",
      "view_degrees": 0
     },
-    "counts_mm2": 230,
+    "counts_mm2": 0,
     "counts_in": {
-     "pose": "step_4",
-     "view_degrees": 270
+     "pose": "stance",
+     "view_degrees": 0
     },
     "under_hem_in": {
-     "pose": "step_4",
-     "view_degrees": 270
+     "pose": "stance",
+     "view_degrees": 0
     }
    },
    "strides": {
-    "mm2": 4426,
-    "under_hem_mm2": 2763,
-    "largest_mm2": 4250,
-    "at": [
-     -0.09,
-     -0.227,
-     0.628
-    ],
-    "piece": "Trouser leg_r",
-    "through": "Oilcloth apron",
-    "pose": "stride_r",
+    "mm2": 0,
+    "under_hem_mm2": 0,
+    "pose": "stride_l",
     "view_degrees": 0,
     "ends_of_sashes": {
      "mm2": 0,
@@ -561,7 +534,7 @@
     },
     "under_hem_in": {
      "pose": "stride_l",
-     "view_degrees": 225
+     "view_degrees": 0
     }
    },
    "above_waist_mm2": {
@@ -572,12 +545,12 @@
    "by_pose_mm2": {
     "stance": 0,
     "walk": 0,
-    "stride_l": 3298,
-    "stride_r": 4426,
+    "stride_l": 0,
+    "stride_r": 0,
     "step_1": 0,
     "step_2": 0,
     "step_3": 0,
-    "step_4": 230,
+    "step_4": 0,
     "step_5": 0,
     "step_6": 0
    },
@@ -616,8 +589,7 @@
     "Trouser leg_l": "lies on the leg itself",
     "Trouser leg_r": "lies on the leg itself"
    },
-   "passed": true,
-   "native_sha256": "05f791bc6fdd104e0b4e34ee6176e6560f5bcc2afedc2e5f0b75d8015a8f9014"
+   "passed": true
   },
   {
    "asset": "SK_SJ2_07_Dyer",
@@ -723,7 +695,7 @@
   {
    "asset": "SK_SJ2_08_Cook",
    "limit_mm2": 300.0,
-   "seen_sha256": "30550f65469a1f72e8bc78753e6bc552e8c96f74e575b0b61649c3cdc69bda0e",
+   "seen_sha256": "0d9e87a4a337b45520ce587b55d0b2a9b63bb48fc8c790e563cc16681d35c269",
    "stance_walk": {
     "mm2": 0,
     "under_hem_mm2": 0,
@@ -814,8 +786,7 @@
     "Trouser leg_l": "lies on the leg itself",
     "Trouser leg_r": "lies on the leg itself"
    },
-   "passed": true,
-   "native_sha256": "4fc6e47a6b4914cbab08a01d9fe726166d74445ce28c92ffdd1dcbc0d0956a86"
+   "passed": true
   },
   {
    "asset": "SK_SJ2_09_Inspector",
@@ -1118,6 +1089,7 @@
   {
    "asset": "SK_SJ2_12_Broker",
    "limit_mm2": 300.0,
+   "seen_sha256": "cd4cebf2fa5dade8d8edd2d364649d34e364d7f914d36629d48d8ea4b9d44a96",
    "stance_walk": {
     "mm2": 0,
     "under_hem_mm2": 0,
@@ -1214,13 +1186,12 @@
     "Trouser leg_l": "lies on the leg itself",
     "Trouser leg_r": "lies on the leg itself"
    },
-   "passed": true,
-   "native_sha256": "76b67589a12dcc525736fe281a7e6559f14ee93616dec91eebe03a53f89e6b9e"
+   "passed": true
   },
   {
    "asset": "SK_SJ2_13_TeaHost",
    "limit_mm2": 300.0,
-   "seen_sha256": "7b03de5203fb15674b7a3f76b839d958f1318a93f651979663da0bc3350f6a56",
+   "seen_sha256": "b013c954f0838288ed7eb685747f5eb9ea7abcaed2ae050d09a87c5fc32f886d",
    "stance_walk": {
     "mm2": 0,
     "under_hem_mm2": 0,
@@ -1408,7 +1379,7 @@
   {
    "asset": "SK_SJ2_15_Instructor",
    "limit_mm2": 300.0,
-   "seen_sha256": "bf506739a22d890735cacec46743d36592ec857700f392f2f556d69578e44afc",
+   "seen_sha256": "abe9b736baf13dec170378dbca3c358c9cfdeaea4d7b50b1128c7c14343a634c",
    "stance_walk": {
     "mm2": 0,
     "under_hem_mm2": 0,
@@ -1490,8 +1461,7 @@
     "Trouser leg_l": "lies on the leg itself",
     "Trouser leg_r": "lies on the leg itself"
    },
-   "passed": true,
-   "native_sha256": "a45ecaf2827b3914162b615ec23f591913235d5f67757063ca3a298dd9b5ff77"
+   "passed": true
   },
   {
    "asset": "SK_SJ2_16_Escort",
@@ -1711,20 +1681,12 @@
   {
    "asset": "SK_SJ2_18_Weaver",
    "limit_mm2": 300.0,
-   "seen_sha256": "33988f27bc97cc1a26d4541e5f4a9640aa1e49ad950ca78551aaf9b29f80f069",
+   "seen_sha256": "b91ee8c485bc3b67cadc9e2c1d94b3ce19128cd4642f44739e9c48b244bf7a14",
    "stance_walk": {
-    "mm2": 38,
+    "mm2": 0,
     "under_hem_mm2": 0,
-    "largest_mm2": 38,
-    "at": [
-     -0.033,
-     0.128,
-     0.265
-    ],
-    "piece": "Trouser leg_r",
-    "through": "Pleated skirt",
-    "pose": "step_2",
-    "view_degrees": 180,
+    "pose": "stance",
+    "view_degrees": 0,
     "ends_of_sashes": {
      "mm2": 0,
      "above_mm2": 0,
@@ -1732,10 +1694,10 @@
      "pose": "stance",
      "view_degrees": 0
     },
-    "counts_mm2": 38,
+    "counts_mm2": 0,
     "counts_in": {
-     "pose": "step_2",
-     "view_degrees": 180
+     "pose": "stance",
+     "view_degrees": 0
     },
     "under_hem_in": {
      "pose": "stance",
@@ -1743,18 +1705,10 @@
     }
    },
    "strides": {
-    "mm2": 5634,
+    "mm2": 0,
     "under_hem_mm2": 0,
-    "largest_mm2": 5634,
-    "at": [
-     0.094,
-     -0.28,
-     0.328
-    ],
-    "piece": "Trouser leg_l",
-    "through": "Pleated skirt",
     "pose": "stride_l",
-    "view_degrees": 315,
+    "view_degrees": 0,
     "ends_of_sashes": {
      "mm2": 0,
      "above_mm2": 0,
@@ -1775,10 +1729,10 @@
    "by_pose_mm2": {
     "stance": 0,
     "walk": 0,
-    "stride_l": 5634,
-    "stride_r": 5254,
+    "stride_l": 0,
+    "stride_r": 0,
     "step_1": 0,
-    "step_2": 38,
+    "step_2": 0,
     "step_3": 0,
     "step_4": 0,
     "step_5": 0,
@@ -1808,13 +1762,12 @@
     "Trouser leg_l": "lies on the leg itself",
     "Trouser leg_r": "lies on the leg itself"
    },
-   "passed": true,
-   "native_sha256": "883ca56a28d7dc36f22188a075ace4788aa178d7aef6d8ef6269b71e8345ae13"
+   "passed": true
   },
   {
    "asset": "SK_SJ2_19_Mender",
    "limit_mm2": 300.0,
-   "seen_sha256": "9fba6595258c5135b6278e1ea30822490684507a0b3f5036a369c41a5f954fd3",
+   "seen_sha256": "60c6b57a524360c7b1d3383d5b391bc33b2fe8a44eb66f0536eddc57f4399ee8",
    "stance_walk": {
     "mm2": 0,
     "under_hem_mm2": 0,
@@ -1908,13 +1861,12 @@
     "cuff hem l": "ends above the waist",
     "cuff hem r": "ends above the waist"
    },
-   "passed": true,
-   "native_sha256": "0f5dd0302541f5a62e81357ccfbcf1de3fead802c61bccf5b3e16b1afd59032e"
+   "passed": true
   },
   {
    "asset": "SK_SJ2_20_WaterCarrier",
    "limit_mm2": 300.0,
-   "seen_sha256": "1725dce782f7e08d4bb3e250f28e108bf2829701041c5edc416cfc2e0b8ae4a5",
+   "seen_sha256": "d10a8cef55cbfd9bc6e7301f9a5c01b83dccd5abd831d2776da3b1014e96f0fa",
    "stance_walk": {
     "mm2": 0,
     "under_hem_mm2": 0,
@@ -2010,13 +1962,12 @@
     "cuff hem l": "ends above the waist",
     "cuff hem r": "ends above the waist"
    },
-   "passed": true,
-   "native_sha256": "3b9637008e97eb886ef65a7a23624d118e557b207acc95962b9cf627866b239d"
+   "passed": true
   },
   {
    "asset": "SK_SJ2_21_Florist",
    "limit_mm2": 300.0,
-   "seen_sha256": "25191cde95c360b8864f3b8cda9bef6e6724ee644015ed16423666dd72e46931",
+   "seen_sha256": "0f4246645deab4d56dd1e26a6f56d67d53d56eba80465b208c44a8792b4ca758",
    "stance_walk": {
     "mm2": 0,
     "under_hem_mm2": 0,
@@ -2110,13 +2061,12 @@
     "Trouser leg_l": "lies on the leg itself",
     "Trouser leg_r": "lies on the leg itself"
    },
-   "passed": true,
-   "native_sha256": "913e97fae6b359243f3733f5ed92e4e988c21c711417dbe8a8a05d3e13cb86aa"
+   "passed": true
   },
   {
    "asset": "SK_SJ2_22_Attendant",
    "limit_mm2": 300.0,
-   "seen_sha256": "1e0fd484a9bca3c2490f4c42dac5ae461224c6a46aaa7334cba34525a67ba5b8",
+   "seen_sha256": "eb05fea618c11cd51804f10002a55977f383d27e65d63571dc597dc191cf9388",
    "stance_walk": {
     "mm2": 0,
     "under_hem_mm2": 0,
@@ -2140,18 +2090,10 @@
     }
    },
    "strides": {
-    "mm2": 3170,
-    "under_hem_mm2": 2,
-    "largest_mm2": 2959,
-    "at": [
-     0.097,
-     -0.307,
-     0.285
-    ],
-    "piece": "Trouser leg_l",
-    "through": "Under skirt",
+    "mm2": 0,
+    "under_hem_mm2": 0,
     "pose": "stride_l",
-    "view_degrees": 315,
+    "view_degrees": 0,
     "ends_of_sashes": {
      "mm2": 0,
      "above_mm2": 0,
@@ -2160,8 +2102,8 @@
      "view_degrees": 0
     },
     "under_hem_in": {
-     "pose": "stride_r",
-     "view_degrees": 45
+     "pose": "stride_l",
+     "view_degrees": 0
     }
    },
    "above_waist_mm2": {
@@ -2172,8 +2114,8 @@
    "by_pose_mm2": {
     "stance": 0,
     "walk": 0,
-    "stride_l": 3170,
-    "stride_r": 2932,
+    "stride_l": 0,
+    "stride_r": 0,
     "step_1": 0,
     "step_2": 0,
     "step_3": 0,
@@ -2209,8 +2151,7 @@
     "Wine collar": "ends above the waist",
     "Wine sash loop": "smaller than 100 cm2"
    },
-   "passed": true,
-   "native_sha256": "36cdf6d8d366616ea26b10e667fb910b297b02967c860d608d5f3c4d0912a301"
+   "passed": true
   },
   {
    "asset": "SK_SJ2_23_SignalKeeper",
@@ -2310,20 +2251,20 @@
   {
    "asset": "SK_SJ2_24_Watchman",
    "limit_mm2": 300.0,
-   "seen_sha256": "68001e40f5164003fe334e3d501b901cf36bc66ce43546ba05a698ca9f3d95e2",
+   "seen_sha256": "d4dced1e4e50e58d5e8178e223ace0d7686e9c3e8331a10abee15c42e08dac80",
    "stance_walk": {
-    "mm2": 144,
-    "under_hem_mm2": 724,
-    "largest_mm2": 144,
+    "mm2": 4,
+    "under_hem_mm2": 722,
+    "largest_mm2": 4,
     "at": [
-     0.04,
-     -0.246,
-     0.718
+     -0.02,
+     -0.221,
+     0.31
     ],
-    "piece": "Trouser leg_l",
-    "through": "Under coat front fold",
-    "pose": "step_1",
-    "view_degrees": 315,
+    "piece": "Body",
+    "through": "Under coat left front",
+    "pose": "step_4",
+    "view_degrees": 0,
     "ends_of_sashes": {
      "mm2": 0,
      "above_mm2": 0,
@@ -2331,10 +2272,10 @@
      "pose": "stance",
      "view_degrees": 0
     },
-    "counts_mm2": 144,
+    "counts_mm2": 4,
     "counts_in": {
-     "pose": "step_1",
-     "view_degrees": 315
+     "pose": "step_4",
+     "view_degrees": 0
     },
     "under_hem_in": {
      "pose": "step_4",
@@ -2342,18 +2283,10 @@
     }
    },
    "strides": {
-    "mm2": 2972,
+    "mm2": 0,
     "under_hem_mm2": 0,
-    "largest_mm2": 2972,
-    "at": [
-     0.034,
-     -0.17,
-     0.742
-    ],
-    "piece": "Trouser leg_l",
-    "through": "Under coat front fold",
     "pose": "stride_l",
-    "view_degrees": 315,
+    "view_degrees": 0,
     "ends_of_sashes": {
      "mm2": 0,
      "above_mm2": 0,
@@ -2374,12 +2307,12 @@
    "by_pose_mm2": {
     "stance": 0,
     "walk": 0,
-    "stride_l": 2972,
+    "stride_l": 0,
     "stride_r": 0,
-    "step_1": 144,
+    "step_1": 0,
     "step_2": 0,
     "step_3": 0,
-    "step_4": 112,
+    "step_4": 4,
     "step_5": 0,
     "step_6": 0
    },
@@ -2449,8 +2382,7 @@
     "Weather mantle rolled edge": "ends above the waist",
     "cuff hem r": "ends above the waist"
    },
-   "passed": true,
-   "native_sha256": "2b79b7173ec70cdb098b9c1fd3f94e2e58c825123c5941e9a9f916a63b95e950"
+   "passed": true
   }
  ]
 }

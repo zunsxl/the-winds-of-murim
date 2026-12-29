@@ -1,0 +1,20 @@
+{
+  "swatches": {
+    "Smock body": "354448",
+    "Smock collar": "293639",
+    "Smock body seam stitches": "687570",
+    "Left sleeve cord": "324145",
+    "Right sleeve cord": "324145",
+    "Smock skirt front right": "3B4744",
+    "Smock skirt front left": "3B4744",
+    "Smock skirt back right": "3B4744",
+    "Smock skirt back left": "3B4744",
+    "Oilcloth apron": "5D5241"
+  },
+  "gathers": {"l": 4.5, "r": 4},
+  "marks": [
+    {"piece": "Oilcloth apron", "from": [65, -168, 806], "to": [47, -154, 626], "radius": [76, 115, 87], "lab": [-5, -1, -2], "wear": 0},
+    {"piece": "Oilcloth apron", "from": [98, -157, 745], "to": [85, -144, 549], "radius": [31, 95, 58], "lab": [-4, 0, -1], "wear": 0},
+    {"piece": "Smock body", "from": [-116, -59, 1461], "to": [-99, -133, 1314], "radius": [44, 93, 48], "lab": [3, 0, 2], "wear": 0.33}
+  ]
+}

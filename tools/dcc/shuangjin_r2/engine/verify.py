@@ -18,7 +18,13 @@ OUT = core.WORK / 'engine'
 
 def astray(clip, frame, joints):
     """How far the worst joint of one frame is from where Blender has it, in millimetres."""
-    pose, worst = ue.AnimPoseExtensions.get_anim_pose_at_frame(clip, frame, ue.AnimPoseEvaluationOptions()), 0.
+    pose = ue.AnimPoseExtensions.get_anim_pose_at_frame(clip, frame, ue.AnimPoseEvaluationOptions())
+    return joint_error(pose, joints)
+
+
+def joint_error(pose, joints):
+    """Largest distance in millimetres between an evaluated pose and component-space joint positions."""
+    worst = 0.
     for name, xyz in joints.items():
         t = ue.AnimPoseExtensions.get_bone_pose(pose, name, ue.AnimPoseSpaces.WORLD).translation
         worst = max(worst, 10 * sum((a - b) ** 2 for a, b in zip((t.x, t.y, t.z), xyz)) ** .5)

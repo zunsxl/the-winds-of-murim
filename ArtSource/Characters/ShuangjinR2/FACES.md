@@ -1,5 +1,7 @@
 # Shuangjin face review · 28 December 2026
 
+This review records the 28 December builds. See the [next comparison](REFINEMENT.md) for the florist's jaw, hair changes and later Unreal readings.
+
 An independent reviewer examined all 25 packed studies from `3c5ae5b41` against the pinned cast at `98285c04b`. Each had a work pose, a level front view and a three-quarter view. The reviewer checked 11 additional blink pairs. All 25 exported heads were also tested at rest and full blink from the front and both 31° angles. These are close views at 2 m, with a narrow lens.
 
 ![Earlier work pose, revised work pose and revised rest shape for each delivered model](previews/face-study.webp)

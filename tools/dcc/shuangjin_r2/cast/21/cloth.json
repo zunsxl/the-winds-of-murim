@@ -1,0 +1,29 @@
+{
+  "swatches": {
+    "Short jacket": "6B4542",
+    "Short jacket seam stitches": "987164",
+    "Flax collar": "776E5E",
+    "Left sleeve turn": "706857",
+    "Right sleeve turn": "746958",
+    "Sash": "462F35",
+    "Sash knot": "493138",
+    "Sash knot tail 1": "493138",
+    "Sash knot tail 2": "452E35",
+    "Over apron": "3F4030",
+    "Over apron fray": "55523B",
+    "Under apron": "363B30",
+    "Gathered skirt": "2B3834"
+  },
+  "gathers": {"l": 3, "r": 4},
+  "marks": [
+    {"piece": "Short jacket", "from": [-191, -54, 1335], "to": [-306, -53, 1305], "radius": [78, 58, 95], "lab": [4, -1, 0], "wear": 0.2},
+    {"piece": "Short jacket", "from": [158, -60, 1301], "to": [238, -53, 1330], "radius": [83, 61, 76], "lab": [3, -1, 0], "wear": 0.17},
+    {"piece": "Flax collar", "from": [41, -144, 1300], "to": [5, -165, 1189], "radius": [29, 48, 74], "lab": [5, 0, -1], "wear": 0.32},
+    {"piece": "Right sleeve turn", "from": [-390, -47, 1266], "to": [-374, -13, 1245], "radius": [36, 45, 48], "lab": [5, 0, -1], "wear": 0.42},
+    {"piece": "Sash knot", "from": [-76, -143, 1083], "to": [-87, -154, 1060], "radius": [22, 27, 25], "lab": [6, 0, 1], "wear": 0.24},
+    {"piece": "Over apron", "from": [118, -151, 955], "to": [104, -195, 770], "radius": [45, 79, 76], "lab": [5, 1, 1], "wear": 0.36},
+    {"piece": "Over apron", "from": [-33, -193, 855], "to": [41, -216, 764], "radius": [48, 60, 58], "lab": [4, 0, -1], "wear": 0.26},
+    {"piece": "Over apron", "from": [-16, -204, 805], "to": [36, -211, 763], "radius": [27, 58, 31], "lab": [-3, -1, 1], "wear": 0.12},
+    {"piece": "Under apron", "from": [48, -213, 551], "to": [-63, -203, 503], "radius": [75, 90, 64], "lab": [3, 0, 1], "wear": 0.21}
+  ]
+}

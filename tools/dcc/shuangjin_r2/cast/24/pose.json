@@ -12,6 +12,7 @@
       "axis": {"island": 27},
       "stretch": {"at": 0.62, "by": 0.38},
       "planted": true,
+      "carry": {"height": 0.03, "outward": 0.025, "forward": 0.035, "curl": {"middle": 40.8}},
       "front": [-1, 0, 0],
       "kg": 2.6,
       "grounded": 0.8

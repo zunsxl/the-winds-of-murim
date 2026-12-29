@@ -1,0 +1,13 @@
+{
+  "pieces": ["Full skirt"],
+  "zones": [
+    {
+      "height": [0.53, 0.35], "depth": [-0.04, -0.18],
+      "centre_x": -0.020, "half_width": 0.10, "share": 0.21
+    },
+    {
+      "height": [0.53, 0.35], "depth": [0.04, 0.18],
+      "centre_x": 0.010, "half_width": 0.062, "share": 0.225
+    }
+  ]
+}
