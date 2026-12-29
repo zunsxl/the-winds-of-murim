@@ -18,15 +18,19 @@ On the Crossings bridge, start near (−8448, −11900, 792) cm facing −89°. 
 
 During the first turn (frames 38–60, counting from zero) the largest sideways distance from hip to ankle fell from **55.7 to 6.5 cm**. The lowest pelvis height above the root rose from 69.4 to 75.5 cm. The root path and camera match. The left sandal holds for frames 47–54. Across frames 45–53 the largest frame-to-frame movement of that ankle relative to the pelvis fell from 24.7 to 8.9 cm.
 
-For a repeatable comparison on open ground, start at 16 offsets through the stride at 30, 60 and 120 Hz. Hold +45° for 0.50 s and −45° for 0.525 s three times, then run straight. For the reversal use ±90° for 0.21 and 0.235 s. The table gives the largest horizontal distance from hip to ankle when the ankle trails and the hip-to-ankle distance reaches 96% of the two leg segments together. Measure a free foot only. The before column uses `a901ca0fd`.
+For a repeatable comparison on open ground, start at 16 offsets through the stride at 30, 60 and 120 Hz. Hold +45° for 0.50 s and −45° for 0.525 s three times, then run straight. For the reversal use ±90° for 0.21 and 0.235 s. The table gives the largest horizontal distance from hip to ankle while the ankle trails, the foot is free and the hip-to-ankle distance is at least 96% of the two leg segments together. The before column uses `a901ca0fd`.
 
 | Motion | Before | Revised |
 |---|---:|---:|
 | Jog, alternating diagonals | 59.4 cm | 48.1 cm |
 | Sprint, alternating diagonals | 55.5 cm | 47.6 cm |
 | Sprint, repeated reversals | 62.5 cm | 51.9 cm |
+| Sprint start into a diagonal, including the low push-off | 60.9 cm | 56.0 cm |
+| Same starts after the toes clear | 58.0 cm | 49.7 cm |
 
-`HeroLegs.RepeatedCuts` also tests shorter holds and ±135°. On pivots it checks the passing foot after the clip releases it and the toes clear the ground. It checks support, joint motion and drift through the whole turn. `TurnsDuringSprintStart` covers both directions at all three rates.
+For the last two rows, begin steering 10 to 24 frames into a sprint at 60 Hz. Hold ±45° for 0.65 s. Replay the same 15 timings in both directions at 15, 30, 60 and 120 Hz. Some of these 120 requests round to the same frame. Including the low push-off, the peak is 56.0 cm at 2.6 cm of lift. Once the clip has released the foot and lift reaches 7 cm, the peak is 49.7 cm. `TurnsDuringSprintStart` checks this later part against 51 cm. At 15 and 30 Hz the revised samples after clearance contain no leg extended to 96%, so the test reports zero qualifying reach.
+
+`HeroLegs.RepeatedCuts` also tests shorter holds and ±135°. On pivots it checks the passing foot after the clip releases it and the toes clear the ground. It checks support, joint motion and drift through the whole turn. `TurnsDuringSprintStart` also checks lateral reach and the first left contact for a turn at 0.28 s in both directions at 30, 60 and 120 Hz.
 
 ### Surface stretch
 
@@ -45,9 +49,9 @@ On the opening sprint turn, the largest ratio of posed to resting edge length fe
 
 The front-to-back arc changed by less than 1 cm on each side. In the steady stretch of the bridge profile, the head, shoulders, pelvis and feet follow the same paths. The wrist paths differ by up to 2.9 cm.
 
-At the front of each swing, `RunningStride` also checks the angle of the line from wrist to last middle-finger joint. It must still be turning forward at the instant the forearm starts back. At 60 Hz the left and right hands turned forward at 52 and 41°/s at a jog and 75 and 52°/s at a sprint. The wrist correction uses the motion of the whole forearm relative to the collarbone. It fades with the running motion, stays within 6° and clears on a pose reset.
+At the front of each swing, `RunningStride` also checks the angle of the line from wrist to last middle-finger joint. It must still be turning forward at the instant the forearm starts back. At 60 Hz the left and right hands turned forward at 52 and 41°/s at a jog and 75 and 52°/s at a sprint. The palm follows the forearm’s motion relative to the collarbone. This lag component is bounded at 6° and clears on a pose reset. Turn compensation adds a separate rotation, so the combined wrist change can exceed 6°.
 
-`ArmsFollowThrough` replays the same inputs with the added elbow and palm fold turned off. At 60 Hz the extra fold peaks at 6.0–6.2° for the jog and 8.7° for the sprint. The palm initially trails the fold and then overtakes it. Both corrections settle below 0.05° within two straight strides.
+`ArmsFollowThrough` replays the same inputs with the added elbow and palm fold turned off. At 60 Hz the extra fold peaks at 6.0–6.2° for the jog and 8.7° for the sprint. A separate right corner and a left corner check that each outside palm trails and then overtakes the elbow within a single turn. Both corrections settle below 0.05° within two straight strides.
 
 A sprint past an obstruction on the docks exposed a one-frame reversal at the elbow. The shoulder can move back quickly to make room. The forearm now unbends more gradually. Across 288 city runs the largest change in forearm rotation per frame fell from 6.1° on the base revision to 5.6° on this pass. Measure each frame’s rotation vector relative to the upper arm and take the difference between consecutive increments. The comparison scales the 30 Hz second differences by ¼ and uses the measured values at 60 and 120 Hz. The added follow-through gives the wrist more motion. Its peak on the same measure rose from 1.6° to 3.3°, on a jog past the pier furniture.
 
@@ -55,7 +59,7 @@ A sprint past an obstruction on the docks exposed a one-frame reversal at the el
 
 A swinging sandal passes the other sole and ankle. Only the free foot moves aside. The solver limits sideways correction to the body’s clear footprint and eases a straight knee into its share when both feet can move. Newly available room beside a post opens at the normal passing speed.
 
-The first visual reading caught the heel sinking into a plank in frames 46–49. In that landing the board under the heel is about 2.4 cm above the one under the ball. The foot now keeps the last heel measurement while the print stays put. Tracing through the skinned sole against the bridge showed the deepest heel overlap fell from 2.20 cm in the first revision to 0.46 cm after the correction. Across frames 45–55 the deepest point anywhere on that sandal was 1.04 cm under the surface near toe-off. `LandsAcrossASeam` reproduces the step on a raised board and checks heel clearance, load and drift.
+The first visual reading caught the heel sinking into a plank in frames 46–49. In that landing the board under the heel is about 2.4 cm above the one under the ball. The foot now samples under the heel after the landing position and yaw are final. It reuses the height until the heel moves or the foot lifts. Tracing through the skinned sole against the bridge showed the deepest heel overlap fell from 2.20 cm in the first revision to 0.46 cm after the correction. Across frames 45–55 the deepest point anywhere on that sandal was 1.04 cm under the surface near toe-off. `LandsAcrossASeam` reproduces the step on a raised board and checks clearance, load and drift. At 30, 60 and 120 Hz it recorded 3, 8 and 16 loaded frames across the joint respectively.
 
 - `SlidesAlongWalls` at a 25° sprint approach now measures a 36° leg jolt, down from 50° against the 45° limit. The [earlier clean run](stride-and-cuts.md#leaving-the-supporting-foot) failed here. On a straight sprint past a post 8 cm to one side, `GoesPastAThinPost` measures 32°.
 - `ReversesBesideAWall` checks the hand as well as the toes. The sprint hand proxy reached 2.6, 2.2 and 2.2 cm into the wall at 30, 60 and 120 Hz, inside the 3 cm allowance.
@@ -70,9 +74,11 @@ The temporary editor fixture recorded 129 joints per frame. A separate check use
 | Additional starts and diagonals, including 15, 20 and 24 Hz samples | 924 | 140,514 | 0 |
 | Additional ±135° turns | 96 | 11,328 | 0 |
 
-There were 20 intersecting frames in the first three sets on the previous revision. On the revised run the largest displacement from the start of a continuous held contact was 1.99 cm. A separate check includes requested contacts within 1.5 cm of the surface, including those leaving early. Its peak was 2.19 cm. Movement samples matched across all 1,438 paired takes, including 14 straight controls. Camera samples matched on all 302 city runs.
+There were 20 intersecting frames in the first three sets on the previous revision. The largest displacement from the start of a continuous held contact was 1.99 cm. This uses the finished pose’s hold rule. The foot must be planted, fully held and in reach. An out-of-reach sample ends that contact. Separately, the peak across requested contacts within 1.5 cm of the surface was 2.19 cm. Movement samples matched across all 1,438 paired takes, including 14 straight controls. Camera samples matched on all 302 city runs.
 
-The [blocked turns](../../tech-debt.md) still deserve attention. At a panel beside a pillar the ankles can cross by 21 cm when projected onto the character’s sideways axis even when the shoes clear in space. Six routes around the pier from (−17700, −3400, 200) cm facing −26° gave a minimum ankle distance of 8.3 cm at 120 Hz. These runs did not reproduce the earlier 3.9 cm minimum. During the road reversal in the review (frames 208–224) the ankles come within 13.6 cm in space and support resumes on frame 213.
+Counting the planner’s requests through out-of-reach frames gives 2.77 cm in the turn sweep and 10.75 cm in a separate 15 Hz straight-sprint control. Both peaks are unchanged from the base revision. At the latter peak the sole is already 7.28 cm above the ground. These figures describe a departing foot after support has ended.
+
+The [blocked turns](../../tech-debt.md) still deserve attention. At a panel beside a pillar the ankles can cross by 21 cm when projected onto the character’s sideways axis even when the shoes clear in space. Six routes around the pier from (−17700, −3400, 200) cm facing −26° gave a minimum ankle distance of 8.3 cm at 120 Hz. These runs did not reproduce the earlier 3.9 cm minimum. During the road reversal in the review (frames 208–224) the ankles come within 13.4 cm in space and support resumes on frame 213.
 
 ## Visual reading
 
@@ -89,13 +95,15 @@ The first follow-up added 40 matched pairs looking down 32° at [2 m](../../came
 
 For the last check the readers received a fresh, blind pair of changed arm views. It included 172 matched Epic frames from the sprint profile and both bridge turns. Both gave each version **Pass with notes** and narrowly preferred the new palm motion. The Designer saw the hand trail the forearm in profile frames 99–106 and 129–138. The Art Reviewer saw a softer return in frames 102–116 and 134–148. Neither saw a snap. At shoulder distance the difference was small. The hand can still overlap the hip in projection, and the fingers look compact at maximum reach. Both sampled chronological frames and normal- and quarter-speed video sections. Neither assessed uninterrupted real-time playback.
 
+The subsequent heel-probe correction refreshed the bridge and road replays. The visual readings above describe the poses reviewed before that small contact correction.
+
 The [previous hair and hand notes](../../tech-debt.md) still apply. In the bridge sprint the line from back hair joint 01 to 06 reached 69.8° from vertical. At the peak the lower segment bent 8.1° relative to the upper segment. In the 60 Hz straight jog the wrists stayed within 1 cm of their final positions relative to the pelvis after 0.13 and 0.10 s from the last contact. At a sprint this took 0.25 and 0.20 s. Both exceed the [study’s 0.17 s reference](reference-match.md).
 
 These are working editor checks. Live HUD readability, packaged play and owner acceptance remain open. The [current baseline](../../movement-baseline.md#current-baseline) has not been promoted.
 
 ## Verification
 
-The editor build of `cc432866e` passed **266 of 266 headless tests** after removing the measurement fixtures and log statements. This includes `SlidesAlongWalls`, which failed in the previous movement review. The headless runner excludes `MurimTools.RenderUiPreviewSheet`, which needs a renderer.
+The editor build passed **266 of 266 headless tests** on `cc432866e` and again on `2e2c6ab4e` after the heel and test changes. Both runs excluded temporary measurement fixtures and log statements. This includes `SlidesAlongWalls`, which failed in the previous movement review. The headless runner excludes `MurimTools.RenderUiPreviewSheet`, which needs a renderer.
 
 To repeat the run, build with `python tools/shuangjin/engine/build_cpp.py`, then run `python tools/shuangjin/engine/tests.py Murim`.
 
