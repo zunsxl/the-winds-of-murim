@@ -230,11 +230,17 @@ def body():
         float3 c = D * lerp(1, thread, cloth * Shade);
         c *= lerp(1, lerp(.86, 1.06, P.r), Msk.r * .6);
         c *= lerp(1, .12, saturate(Msk.g) * saturate(Orm.b * 3));   // No painted glint on an eye.
+        // A painted face can be paler than the person's own hands, and bleaches in strong sun. SkinEven draws it towards
+        // them, hue included, and SkinLift says how much of that the darker spots get too.
+        float3 own = max(float3(HandR, HandG, HandB), .001), ratio = max(c, .0005) / own;
+        float mean = dot(ratio, float3(1, 1, 1) / 3), even = SkinEven * Msk.r * (mean < 1 ? SkinLift * smoothstep(.12, .45, mean) : 1);
+        c = lerp(c, own * pow(ratio, 1 - even), step(1e-5, even));
         float3 drunk = pow(max(c, 0), 1.18) * .62;
         return lerp(c, drunk, soak * saturate(W.x + W.w + W.y * .8 + W.z * .35));''',
                     D=maps['D'], H=detail['HempD'], S=detail['SilkD'], L=detail['LeatherD'], Q=detail['QuiltD'],
                     P=pore['ORM'], W=cls, Msk=maps['MSK'], Orm=maps['ORM'], Shade=g.scalar('WeaveShade', .8),
-                    Wet=wet, Up=up)
+                    Wet=wet, Up=up, SkinEven=g.scalar('SkinEven', 0.), SkinLift=g.scalar('SkinLift', 0.),
+                    HandR=g.scalar('HandR', .25), HandG=g.scalar('HandG', .1), HandB=g.scalar('HandB', .06))
     metal = g.code('Metal, never on an eye', 1, 'return saturate(Orm.b * Gain) * (1 - saturate(Msk.g * 2));',
                    Orm=maps['ORM'], Msk=maps['MSK'], Gain=g.scalar('MetalGain', 1.))
     even = lambda name: info.get(name, {}).get('mean_rough', .8)
@@ -256,9 +262,10 @@ def body():
     f0 = g.code('Reflectance facing the camera', 3, '''
         // Loose fibre shades itself, so matte cloth mirrors about half of what hide does.
         float plain = lerp(.04, .028, saturate(Msk.r + Msk.g)) * (1 - .2 * W.y - .5 * (W.x + W.w));
+        plain *= lerp(1, SkinShine, Msk.r);
         plain *= lerp(1, FineShine, saturate(W.y + W.z));      // silk and leather
         return lerp(plain.xxx, max(C, .02), M);''', C=colour, M=metal, Msk=maps['MSK'], W=cls,
-                FineShine=g.scalar('FineShine', 1.))
+                FineShine=g.scalar('FineShine', 1.), SkinShine=g.scalar('SkinShine', 1.))
     second = g.code('Broad second lobe', 1, 'return saturate(R * 1.45 + .05);', R=rough)
     fuzz = g.code('Loose fibre', 1, RAIN + 'return (W.x * .2 + W.w * .25 + W.y * .05) * (1 - M) * Gain * (1 - soak * .8);',
                   W=cls, M=metal, Gain=g.scalar('FuzzGain', 1.), Wet=wet, Up=up)
@@ -297,13 +304,14 @@ def tile():
     soaks = g.scalar('Wet', 1.)
     metal = g.code('Metal', 1, 'return saturate(Orm.b);', Orm=orm)
     colour = g.code('Dyed tile, wear and rain', 3, RAIN + '''
-        float3 c = D * Dye * lerp(1, F.r, Deep * On) * (1 + (F.g - .5) * Uneven);     // hollows and uneven tone of the folds
+        float3 c = lerp(Mean, D, Thread) * Tone * Dye * lerp(1, F.r, Deep * On) * (1 + (F.g - .5) * Uneven);     // hollows and uneven tone of the folds
         float grey = dot(c, float3(.3, .59, .11));
         c = lerp(c, lerp(grey.xxx, c, .6) * 1.5 + .006, Worn * (1 - M) * .4);
         c = (c + Bare * D * M) * (1 + Bright * Worn * Worn);
         return lerp(c, pow(max(c, 0), 1.18) * .62, soak * Soaks);''',
                     D=d, Dye=dye.rgb, Worn=worn, M=metal, Soaks=soaks, Wet=wet, Up=up, Bare=g.scalar('Bare', 0.),
-                    Bright=g.scalar('WearBright', 0.), F=fold, Deep=g.scalar('FoldDeep', 0.), Uneven=g.scalar('FoldUneven', 0.), On=on)
+                    Bright=g.scalar('WearBright', 0.), F=fold, Tone=g.scalar('Tone', 1.),
+                    Thread=g.scalar('Thread', 1.), Mean=g.scalar('TileMean', .7), Deep=g.scalar('FoldDeep', 0.), Uneven=g.scalar('FoldUneven', 0.), On=on)
     rough = g.code('Roughness', 1, RAIN + '''
         float r = saturate(Orm.g * Gloss + Worn * WearRough);
         return clamp(lerp(r, min(r, .32), soak * lerp(.55, .75, Soaks)), .05, 1);''',
@@ -321,9 +329,9 @@ def tile():
             float2 fold = F.xy * K / max(1 - K * (1 - F.z), .2);
             float t = length(fold), room = FoldMax - FoldFree;
             fold *= t > FoldFree ? (FoldFree + room * (1 - exp((FoldFree - t) / room))) / t : 1;
-            float2 slope = (N.xy / max(N.z, .2) + fold) * Relief;
+            float2 slope = (N.xy / max(N.z, .2) * Thread + fold) * Relief;
             slope = float2(dot(slope, Turn.xy), dot(slope, Turn.zw));
-            return normalize(float3(slope, 1));''', N=n, Relief=g.scalar('WeaveRelief', 1.),
+            return normalize(float3(slope, 1));''', N=n, Relief=g.scalar('WeaveRelief', 1.), Thread=g.scalar('Thread', 1.),
                          F=fold_n, Fold=g.scalar('Fold', 0.), On=on,
                          FoldFree=g.scalar('FoldFree', .7), FoldMax=g.scalar('FoldMax', 1.192), Turn=turn),
         'Anisotropy': g.scalar('Aniso', 0.),

@@ -1,5 +1,6 @@
 #if WITH_DEV_AUTOMATION_TESTS && (!defined(UE_BUILD_SHIPPING) || !UE_BUILD_SHIPPING)
 
+#include "Algo/Find.h"
 #include "Animation/AnimSequence.h"
 #include "Animation/MorphTarget.h"
 #include "Automation/MurimPlaytestHookSubsystem.h"
@@ -645,6 +646,25 @@ int32 LevelAt(const USkeletalMesh& Mesh, double RadiusCm, double DistanceCm, int
 	return 0;
 }
 
+/** Where a person's levels change. Everybody shares one pair, except where a reduced mesh visibly loses something. */
+struct FSwitch
+{
+	int32 Id;
+	double FirstCm;
+	double SecondCm;
+};
+constexpr FSwitch UsualSwitch{0, 800.0, 1600.0};
+constexpr FSwitch OwnSwitches[] = {
+    {3, 1600.0, 2400.0}, // Shipwright
+    {24, 800.0, 3200.0}, // Watchman
+};
+
+FSwitch SwitchOf(int32 Id)
+{
+	const FSwitch* Own = Algo::FindBy(OwnSwitches, Id, &FSwitch::Id);
+	return Own ? *Own : UsualSwitch;
+}
+
 void CheckLevels(FAutomationTestBase& Test, const AMurimResidentActor& Person)
 {
 	const USkeletalMesh& Mesh = *Person.GetMesh()->GetSkeletalMeshAsset();
@@ -657,22 +677,24 @@ void CheckLevels(FAutomationTestBase& Test, const AMurimResidentActor& Person)
 	double Out[3] = {};
 	double Back[3] = {};
 	int32 Now = 0;
-	for (double Cm = 300.0; Cm < 2400.0; Cm += 1.0)
+	for (double Cm = 300.0; Cm < 4000.0; Cm += 1.0)
 	{
 		const int32 Next = LevelAt(Mesh, Radius, Cm, Now);
 		Out[Next] = Next != Now ? Cm : Out[Next];
 		Now = Next;
 	}
-	for (double Cm = 2400.0; Cm > 300.0; Cm -= 1.0)
+	for (double Cm = 4000.0; Cm > 300.0; Cm -= 1.0)
 	{
 		const int32 Next = LevelAt(Mesh, Radius, Cm, Now);
 		Back[Now] = Next != Now ? Cm : Back[Now];
 		Now = Next;
 	}
-	Test.TestTrue(FString::Printf(TEXT("%s changes at %.0f and %.0f cm, back at %.0f and %.0f cm"), *Who, Out[1], Out[2],
-	                              Back[1], Back[2]),
-	              FMath::Abs(Out[1] - 800.0) <= 40.0 && FMath::Abs(Out[2] - 1600.0) <= 80.0 &&
-	                  FMath::Abs(Back[1] - 800.0) <= 40.0 && FMath::Abs(Back[2] - 1600.0) <= 80.0);
+	const FSwitch Wanted = SwitchOf(Person.GetResident().Id);
+	const auto IsNear = [](double Cm, double WantedCm) { return FMath::Abs(Cm - WantedCm) <= 0.05 * WantedCm; };
+	Test.TestTrue(FString::Printf(TEXT("%s changes at %.0f and %.0f cm, back at %.0f and %.0f cm, wanted %.0f and %.0f cm"), *Who,
+	                              Out[1], Out[2], Back[1], Back[2], Wanted.FirstCm, Wanted.SecondCm),
+	              IsNear(Out[1], Wanted.FirstCm) && IsNear(Out[2], Wanted.SecondCm) && IsNear(Back[1], Wanted.FirstCm) &&
+	                  IsNear(Back[2], Wanted.SecondCm));
 	for (const TCHAR* Shape : {TEXT("eyeBlink"), TEXT("eyeLookIn"), TEXT("eyeLookOut"), TEXT("eyeLookUp"), TEXT("eyeLookDown")})
 	{
 		for (const bool bLeft : {true, false})

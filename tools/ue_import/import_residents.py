@@ -54,6 +54,15 @@ TUNE = {
 # Black hair has locks as pale as the darkest ones of grey hair, so the tone cannot tell them apart. Greying heads end the dark sooner.
 GREYING = (3, 8, 9, 12, 14, 15, 17, 18, 19, 22, 24)
 OWN = {i: {'Hair': dict(DarkFrom=.08, DarkTo=.108)} for i in GREYING}      # {person: {slot: values}} for one person alone
+OWN[8] = {'Hair': dict(Dark=1., Ashen=.7, Soft=.6, StrandVary=.05)}        # darkening some cards of a mixed beard and not others split it into chips
+OWN[10] = {'Hair': dict(F0=.012, BroadShare=.35, Dark=.4, StrandVary=.35)}  # she stands in the shade, where her hair became one black sheet
+OWN[5] = {'TeaFactor_Face': dict(SkinLeast=.6, SkinShine=.45), 'TeaFactor': dict(SkinLeast=.6, SkinShine=.45)}      # mirrored her green collar
+OWN[7] = {'Dyer': dict(SkinLeast=.66, SkinShine=.45)}                       # dyed hands under a lamp shone like rubber
+OWN[20] = {'Leather': dict(Tone=.6, FoldRub=.1, UseWear=.3),                # rubbed leather turns grey, and cream in full sun
+           'Hemp': dict(Thread=.25, TileMean=.66)}                          # the delivered UVs bend the threads into zigzags at the gathers
+# This face is painted brighter than the hands, whose median colour stands here. 15 and 16 have the same fault, but toning them drew
+# a torn edge on the forehead: the upper part lies on the body's chart, whose mask does not call it skin. The scarf of 23 hides that edge.
+OWN[23] = {'SignalKeeper_Face': dict(SkinEven=.5, SkinLift=.6, SkinShine=.6, HandR=.328, HandG=.144, HandB=.093)}
 IDS = range(1, 25)
 STEPS = ('prepare', 'import', 'verify', 'eyes')
 PARENTS = ('Body', 'Tile', 'Lock', 'Strand', 'Card', 'Eye', 'Wet', 'Mouth')
@@ -67,6 +76,13 @@ LIMIT = 1.                                      # mm
 SHAPES = 51
 TRIED = 'not valid, a trial was imported'
 SWITCH = (800., 1600.)                          # cm from which level 1 and level 2 are shown
+# What the owner decides about, by person. Goes into game.json.
+PALE = 'The delivered face map is {} times as bright as the hands and looks pale in the noon sun. '
+NOTES = {15: PALE.format('1.5 (cheek 2.2)') + 'Shown as delivered.', 16: PALE.format(1.4) + 'Shown as delivered.',
+         23: PALE.format('1.25 (sides 1.4)') + 'Toned in the game: the face is drawn 50 % towards the colour of the hands, darker spots '
+             '30 %, with 60 % of the mirror. The map itself is unchanged.'}
+# The blots on the shipwright's apron fade on level 1, and the watchman's rows of scales become flat facets on level 2.
+FARTHER = {3: (1600., 2400.), 24: (800., 3200.)}
 LENS = math.radians(75.), 16. / 9.              # horizontal field of view and shape of the picture
 SLACK = .02                                     # share of a screen size by which a level is kept on the way back
 # The lab's record names a flat stand-in for one or two of the three quilt maps in its Body parent. The game shows the delivered ones.
@@ -169,10 +185,10 @@ def wide_radius(half, below, above):
     return math.hypot(*(h + (a + b) / 2. for h, a, b in zip(half, below, above)))
 
 
-def level_faults(radius, saved, kept):
+def level_faults(radius, saved, kept, switch=SWITCH):
     """What is wrong with the levels of a mesh: [screen size, slack] and [share of triangles, share of points, level it is made from]."""
     faults = []
-    for (size, slack), distance in zip(saved[1:], SWITCH):
+    for (size, slack), distance in zip(saved[1:], switch):
         if abs(size / screen_size(radius, distance) - 1.) >= .001:
             faults.append(f'changes its level at another distance than {distance} cm')
         if abs(slack - SLACK * size) > 1e-5:
@@ -299,7 +315,7 @@ def record(people, hashes):
     for i, key in people.items():
         row = json.loads((SCRATCH / 'read' / f'{i:02d}.json').read_text(encoding='utf8'))
         mine = [f for f in sources(i, key)]
-        rows.append(dict(row, sources={f.relative_to(ROOT).as_posix(): hashes[f.relative_to(ROOT).as_posix()] for f in mine}))
+        rows.append(dict(row, **({'note': NOTES[i]} if i in NOTES else {}), sources={f.relative_to(ROOT).as_posix(): hashes[f.relative_to(ROOT).as_posix()] for f in mine}))
     surfaces = json.loads((SCRATCH / 'read' / 'surfaces.json').read_text(encoding='utf8'))
     old = json.loads(GAME.read_text(encoding='utf8')) if GAME.is_file() else {}
     surfaces['textures'] = still_used([*({r['id']: r for r in [*old.get('residents', []), *rows]}).values()],
@@ -589,12 +605,12 @@ def kept_share(mesh):
     return [[cut.get_editor_property(n) for n in names] for cut in cuts]
 
 
-def set_levels(mesh):
+def set_levels(mesh, switch=SWITCH):
     """Levels 1 and 2 from the distances in SWITCH. The settings asset is only the way in, the mesh keeps the numbers."""
     # Worked out here, because get_bounds() still tells the old size while the mesh is being built.
     radius, groups = wide_radius(mesh.get_imported_bounds().box_extent.to_tuple(), *(
         mesh.get_editor_property(side + '_bounds_extension').to_tuple() for side in ('negative', 'positive'))), []
-    for size in (1., *(screen_size(radius, d) for d in SWITCH)):
+    for size in (1., *(screen_size(radius, d) for d in switch)):
         group, cut = ue.SkeletalMeshLODGroupSettings(), ue.SkeletalMeshOptimizationSettings()
         # Unreal's own default would thin the delivered levels at the next build.
         for name, value in dict(num_of_triangles_percentage=1., num_of_vert_percentage=1., base_lod=0).items():
@@ -632,7 +648,7 @@ def step_import(job):
             if path.stem.rsplit('_', 1)[1] in CLIPS:
                 people.import_clip(who, mesh, path)
         widen(who, mesh)
-        set_levels(mesh)
+        set_levels(mesh, FARTHER.get(i, SWITCH))
         notes = people.bind(who, mesh)
         if missing := {k: v['missing'] for k, v in notes.items() if v['missing']}:
             raise RuntimeError(f'{who.stem} has no maps for {missing}')
@@ -754,10 +770,10 @@ def check_mesh(who, mesh, row, then, need):
     return moved
 
 
-def check_levels(name, mesh, need):
+def check_levels(name, mesh, switch, need):
     """The saved levels change at the set distances, and no build thins them. Returns them."""
     saved = levels(mesh)
-    for fault in level_faults(mesh.get_bounds().sphere_radius, saved, kept_share(mesh)):
+    for fault in level_faults(mesh.get_bounds().sphere_radius, saved, kept_share(mesh), switch):
         need(False, f'{name} {fault}')
     return saved
 
@@ -802,7 +818,8 @@ def check_person(i, modules, lab_rows, need):
     row = verify.row(who, mesh, people.inspect(who, mesh))
     who.tested(mesh, *(who.clip(c) for c in CLIPS))             # stops if one was made from other files than those on disk
     moved = check_mesh(who, mesh, row, then, need)
-    saved = check_levels(name, mesh, need)
+    switch = FARTHER.get(i, SWITCH)
+    saved = check_levels(name, mesh, switch, need)
     dark = check_shadows(who, mesh, row, people, need)
     bound, pictures = check_slots(who, mesh, materials, lab_rows['textures'], need)
     off = poses(who, people, verify, mesh)
@@ -815,7 +832,7 @@ def check_person(i, modules, lab_rows, need):
         boundsCm=then['bounds_cm'], centreCm=then['centre_cm'],
         widenedCm={k: [round(v, 2) for v in mesh.get_editor_property(k + '_bounds_extension').to_tuple()] for k in ('negative', 'positive')},
         shapeMovesCm=dict(zip(('level0', 'level1', 'level2'), moved)), sphereRadiusCm=round(mesh.get_bounds().sphere_radius, 4),
-        levels=[dict(fromCm=d, screenSize=s, slack=h) for d, (s, h) in zip((0., *SWITCH), saved)],
+        levels=[dict(fromCm=d, screenSize=s, slack=h) for d, (s, h) in zip((0., *switch), saved)],
         materials=bound, jointErrorMm=off, limitMm=LIMIT)), encoding='utf8')
     say(f'{name} read back, joints within {off} mm')
     return pictures

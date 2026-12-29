@@ -16,13 +16,13 @@
  "parents": {
   "Body": {
    "asset": "/Game/Characters/Residents/Surfaces/M_SJ2_Body",
-   "instructions": 1565,
+   "instructions": 1587,
    "samplers": 3,
    "wet": true
   },
   "Tile": {
    "asset": "/Game/Characters/Residents/Surfaces/M_SJ2_Tile",
-   "instructions": 1468,
+   "instructions": 1475,
    "samplers": 3,
    "wet": true
   },
@@ -4194,14 +4194,14 @@
      "slack": 0.0
     },
     {
-     "fromCm": 800.0,
-     "screenSize": 0.396239,
-     "slack": 0.007925
-    },
-    {
      "fromCm": 1600.0,
      "screenSize": 0.198119,
      "slack": 0.003962
+    },
+    {
+     "fromCm": 2400.0,
+     "screenSize": 0.13208,
+     "slack": 0.002642
     }
    ],
    "materials": {
@@ -5168,7 +5168,8 @@
       "FineRough": 1.3,
       "FineShine": 0.35,
       "SkinDepth": 0.5,
-      "SkinLeast": 0.42,
+      "SkinLeast": 0.6,
+      "SkinShine": 0.45,
       "UseDetail": 1.0
      }
     },
@@ -5204,7 +5205,8 @@
       "FineShine": 0.35,
       "HairIsSkin": 1.0,
       "SkinDepth": 0.5,
-      "SkinLeast": 0.42
+      "SkinLeast": 0.6,
+      "SkinShine": 0.45
      }
     },
     "M_SJ2_Leather": {
@@ -6089,7 +6091,8 @@
       "FineRough": 1.3,
       "FineShine": 0.35,
       "SkinDepth": 0.5,
-      "SkinLeast": 0.42,
+      "SkinLeast": 0.66,
+      "SkinShine": 0.45,
       "UseDetail": 1.0
      }
     },
@@ -6760,13 +6763,15 @@
      },
      "values": {
       "AlphaBias": 0.04,
-      "Ashen": 0.8,
+      "Ashen": 0.7,
       "BroadShare": 0.2,
-      "Dark": 0.2,
-      "DarkFrom": 0.08,
-      "DarkTo": 0.108,
+      "Dark": 1.0,
+      "DarkFrom": 0.16,
+      "DarkTo": 0.3,
       "F0": 0.006,
       "Floor": 0.001,
+      "Soft": 0.6,
+      "StrandVary": 0.05,
       "Tan": 0.0
      }
     },
@@ -7751,7 +7756,7 @@
      }
     },
     "M_SJ2_Hair": {
-     "material": "/Game/Characters/Residents/Surfaces/MI_R2_Hair",
+     "material": "/Game/Characters/Residents/Scribe/MI_Scribe_R2_Hair",
      "parent": "M_SJ2_Lock",
      "textures": {
       "DA": "T_SJ2_Hair_DA",
@@ -7761,12 +7766,13 @@
      "values": {
       "AlphaBias": 0.04,
       "Ashen": 0.8,
-      "BroadShare": 0.2,
-      "Dark": 0.2,
+      "BroadShare": 0.35,
+      "Dark": 0.4,
       "DarkFrom": 0.16,
       "DarkTo": 0.3,
-      "F0": 0.006,
+      "F0": 0.012,
       "Floor": 0.001,
+      "StrandVary": 0.35,
       "Tan": 0.0
      }
     },
@@ -10446,6 +10452,7 @@
     "Stand": 0.008
    },
    "limitMm": 1.0,
+   "note": "The delivered face map is 1.5 (cheek 2.2) times as bright as the hands and looks pale in the noon sun. Shown as delivered.",
    "sources": {
     "Staging/Characters/ShuangjinR2/FBX/SK_SJ2_15_Instructor.fbx": "ad6bfac2da7be11b416a8b5a0d3eb4424ef5f33373097b1e58293c5118121504",
     "Staging/Characters/ShuangjinR2/LOD1/SK_SJ2_15_Instructor.fbx": "fc841905fc0df11ef00669c80b8ad30184b570124da81cb51ef9a7c586d014ab",
@@ -10955,6 +10962,7 @@
     "Stand": 0.0083
    },
    "limitMm": 1.0,
+   "note": "The delivered face map is 1.4 times as bright as the hands and looks pale in the noon sun. Shown as delivered.",
    "sources": {
     "Staging/Characters/ShuangjinR2/FBX/SK_SJ2_16_Escort.fbx": "08a74ea3ab86de23244ba683df5993f556d6f18bd7b38a08d2f69a413297217f",
     "Staging/Characters/ShuangjinR2/LOD1/SK_SJ2_16_Escort.fbx": "8a4d9433e018f445200a5eb68e762b09cff53a57966a7f3c5be97231c5a58f74",
@@ -12648,7 +12656,7 @@
      }
     },
     "M_SJ2_Leather": {
-     "material": "/Game/Characters/Residents/Surfaces/MI_R2_Leather",
+     "material": "/Game/Characters/Residents/WaterCarrier/MI_WaterCarrier_R2_Leather",
      "parent": "M_SJ2_Tile",
      "textures": {
       "D": "T_SJ2_Leather_D",
@@ -12664,12 +12672,13 @@
       "Fold": 1.1,
       "FoldDeep": 0.3,
       "FoldEverywhere": 1.0,
-      "FoldRub": 0.6,
+      "FoldRub": 0.1,
       "FoldUneven": 1.4,
       "FoldWidthM": 0.72,
       "Gloss": 1.3,
+      "Tone": 0.6,
       "UseDetail": 1.0,
-      "UseWear": 1.0,
+      "UseWear": 0.3,
       "Wet": 0.35,
       "WidthM": 0.15
      }
@@ -12733,7 +12742,7 @@
      }
     },
     "M_SJ2_Hemp": {
-     "material": "/Game/Characters/Residents/Surfaces/MI_R2_Hemp",
+     "material": "/Game/Characters/Residents/WaterCarrier/MI_WaterCarrier_R2_Hemp",
      "parent": "M_SJ2_Tile",
      "textures": {
       "D": "T_SJ2_Hemp_D",
@@ -12751,6 +12760,8 @@
       "FoldUneven": 1.0,
       "FoldWidthM": 0.72,
       "Fuzz": 0.2,
+      "Thread": 0.25,
+      "TileMean": 0.66,
       "UseDetail": 1.0,
       "UseWear": 1.0,
       "Wet": 1.0,
@@ -14097,8 +14108,14 @@
       "FineRough": 1.3,
       "FineShine": 0.35,
       "HairIsSkin": 1.0,
+      "HandB": 0.093,
+      "HandG": 0.144,
+      "HandR": 0.328,
       "SkinDepth": 0.5,
-      "SkinLeast": 0.42
+      "SkinEven": 0.5,
+      "SkinLeast": 0.42,
+      "SkinLift": 0.6,
+      "SkinShine": 0.6
      }
     },
     "M_SJ2_Timber": {
@@ -14336,6 +14353,7 @@
     "Stand": 0.0075
    },
    "limitMm": 1.0,
+   "note": "The delivered face map is 1.25 (sides 1.4) times as bright as the hands and looks pale in the noon sun. Toned in the game: the face is drawn 50 % towards the colour of the hands, darker spots 30 %, with 60 % of the mirror. The map itself is unchanged.",
    "sources": {
     "Staging/Characters/ShuangjinR2/FBX/SK_SJ2_23_SignalKeeper.fbx": "f29640f08311714b6403afb9f1c7f98d3da3f41c96b2f5d9b2437413f73dc4c4",
     "Staging/Characters/ShuangjinR2/LOD1/SK_SJ2_23_SignalKeeper.fbx": "803a1e6750131a4f2ca0df5cc894ca146455aa3b46ef34a917d7d05993e3304c",
@@ -14517,9 +14535,9 @@
      "slack": 0.010166
     },
     {
-     "fromCm": 1600.0,
-     "screenSize": 0.25415,
-     "slack": 0.005083
+     "fromCm": 3200.0,
+     "screenSize": 0.127075,
+     "slack": 0.002541
     }
    ],
    "materials": {

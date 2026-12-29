@@ -256,9 +256,9 @@ class LabIsUnchanged(unittest.TestCase):
         text = (LAB / "materials.py").read_text(encoding="utf8")
         self.assertRegex(text, r"(?m)^TUNE = {}\s")
         self.assertRegex(text, r"(?m)^PLAIN_SHADOW = False\s")
-        for name in ("Dark", "FineShine", "FineRough"):
+        for name in ("Dark", "FineShine", "FineRough", "SkinShine", "Tone", "Thread"):
             self.assertIn(f"g.scalar('{name}', 1.)", text)  # these change nothing in the lab
-        for name in ("Ashen", "HairIsSkin", "SkinLeast"):
+        for name in ("Ashen", "HairIsSkin", "SkinLeast", "SkinEven", "SkinLift"):
             self.assertIn(f"g.scalar('{name}', 0.)", text)
         for values in [*res.TUNE.values(), *(v for own in res.OWN.values() for v in own.values())]:
             for name in values:
@@ -334,7 +334,7 @@ class Record(unittest.TestCase):
             self.assertTrue(all(v > .3 for n in ("level0", "level1") for v in row["shapeMovesCm"][n].values()), row["key"])
             self.assertFalse(any(row["shapeMovesCm"]["level2"].values()), row["key"])
             self.assertGreaterEqual(min(row["widenedCm"]["negative"] + row["widenedCm"]["positive"]), res.MARGIN - .01, row["key"])
-            self.assertEqual([level["fromCm"] for level in row["levels"]], [0., *res.SWITCH], row["key"])  # or the record is outdated
+            self.assertEqual([level["fromCm"] for level in row["levels"]], [0., *res.FARTHER.get(row["id"], res.SWITCH)], row["key"])  # or the record is outdated
             for level in row["levels"][1:]:
                 self.assertAlmostEqual(level["screenSize"], res.screen_size(row["sphereRadiusCm"], level["fromCm"]), places=3)
 
@@ -354,6 +354,7 @@ class Record(unittest.TestCase):
             if not name.startswith("T_SJ2Lab_"):
                 self.assertGreaterEqual(min(row["size"]), 512, name)
         self.assertEqual(self.rows[19]["noShadowSlots"], ["M_SJ2_Rope"])
+        self.assertEqual({i: r["note"] for i, r in self.rows.items() if "note" in r}, res.NOTES)
 
     def test_no_path_of_one_computer(self):
         homes = "|".join(f"/{folder}/" for folder in ("Users", "home"))  # put together here, because no file may hold such a path
