@@ -27,7 +27,8 @@ A pure model in `MurimCore` holds the rules and the state of all three paths. `M
 | Save | `MurimGame/Cultivation/MurimCultivationSaveGame` | Plain values and a checksum on disk. It judges nothing beyond the checksum and the number of paths |
 | Commands | `MurimGame/Cultivation` | The [development commands](#development-commands) |
 | Loader | `MurimGame/Core/MurimConfigFileLoader` | `LoadCultivationConfig` reads the data file the way the other data files are read |
-| Session | `AMurimGameMode::StartNewSession` | One added call, after the world clock has been reset |
+| Session | `AMurimGameMode::StartNewSession` | Resets cultivation state and hero session HP after the world clock resets |
+| Hero HUD | `MurimGame/UI/MurimLotusGuard`, `MurimHudBarWidget`, `MurimCompassWidget`, `MurimHeroCharacter` | Session HP (`0–100`, independent of Blood Essence) and Slate Lotus Guard drawing in hero view; preserves exploration badge and compass in inspection view |
 
 The model keeps three separate path states. Each call that changes progress names one path and touches no other. Only `IsImmortal` and saving look at all three. The model knows nothing about cultivation methods, Daos, techniques or how a trial is staged. The caller records what was demonstrated and reports how a trial ended.
 
@@ -106,6 +107,15 @@ Outside Shipping builds only. Paths are `body`, `essence` and `soul`, in any let
 | `Murim.Cultivation.Sustain <path> <drain per second>` | Begins a held art and prints its number, or prints that it cannot |
 | `Murim.Cultivation.Release <number>` | Releases a held art, or prints that none has that number |
 | `Murim.Cultivation.Save [slot]` and `Murim.Cultivation.Load [slot]` | Use the slot `Cultivation` unless another is named |
+| `Murim.Hero.Health <0..100>` | Sets the active hero's session HP for Lotus Guard HUD inspection |
+
+## Art delivery contracts
+
+Sources must allow commercial use and public redistribution under [ART-RULE-003](../decisions.md#art-sourcing-rules). The [art ledger](../../ArtSource/ART_README.md) records provenance.
+
+| Item | Delivered as | Contract | Ticket |
+|---|---|---|---|
+| **ART-045** · Lotus Guard HUD vectors | `Content/Data/LotusGuard/{Disc,Petal,Blood,Essence,Soul,Silk,Notice}.svg` | 7 original Slate SVG vectors staged directly by the existing `Content/Data` packaging rule in `Config/DefaultGame.ini`. Drawn by `UMurimHudBarWidget::NativePaint` via fixed-size vector brushes with clipped weave fill so the vector atlas reuses a single size. Verified at 1920 × 1080 and 2560 × 1440 by `T-ENG-65`. | ARCH-008 |
 
 ## Implementation tickets
 
@@ -118,7 +128,7 @@ Outside Shipping builds only. Paths are `body`, `essence` and `soul`, in any let
 | ARCH-005 | Lead | Integration, documents and verification | ARCH-002, ARCH-003, ARCH-004 | AC-001 to AC-010 | T-CORE-32 to T-CORE-40, T-ENG-57 to T-ENG-60 |
 | ARCH-006 | Lead | Held arts, surroundings, their data key, subsystem calls and commands (§1, §2, Data, Development commands) | ARCH-005 | F-07, F-11, EC-8 to EC-10, AC-011, AC-012 | T-CORE-37, T-CORE-41, T-CORE-42, T-ENG-60, T-ENG-61 |
 | ARCH-007 | Tests | Core and engine tests for ARCH-006 | ARCH-005 | EC-8 to EC-10, AC-011, AC-012 | T-CORE-37, T-CORE-40 to T-CORE-42, T-ENG-57, T-ENG-60, T-ENG-61 |
-| ARCH-008 | Game | Lotus Guard, session HP and HUD tests | ARCH-006 | AC-013 | T-ENG-65 |
+| ARCH-008 | Game | Lotus Guard (`ART-045`), session HP and HUD tests | ARCH-006 | F-12, AC-013 | T-ENG-65 |
 
 ARCH-006 and ARCH-007 were added on 29 December 2026 for goal CUL-02 of the cultivation implementation goals. They complete F-07 with held arts and surroundings and change nothing else.
 
@@ -169,6 +179,7 @@ ARCH-006 and ARCH-007 were added on 29 December 2026 for goal CUL-02 of the cult
 | **F-09** | §1 | ARCH-002, ARCH-004 | T-CORE-32 |
 | **F-10** | §3, §4 | ARCH-002, ARCH-003, ARCH-004 | T-CORE-39, T-ENG-59 |
 | **F-11** | §1, §2 | ARCH-006, ARCH-007 | T-CORE-41, T-ENG-61 |
+| **F-12** | Lotus Guard | ARCH-008 | T-ENG-65 |
 | **EC-1** | §3 | ARCH-002, ARCH-004 | T-CORE-34 |
 | **EC-2** | §3, §4 | ARCH-002, ARCH-003, ARCH-004 | T-CORE-39, T-ENG-59 |
 | **EC-3** | §1 | ARCH-002, ARCH-004 | T-CORE-33 |
@@ -216,9 +227,9 @@ Taken on 29 December 2026 for ARCH-006 and ARCH-007, in the same way. The line c
 
 ### Lotus Guard verification
 
-On 29 December 2026 at `53dc2b2b1`, all 424 tests in the headless `Murim` run passed. A separate D3D12 run passed all 13 selected tests, including both T-ENG-65 cases. The [widget renders](../references/hud/README.md#unreal-renders) show the guard at both target resolutions. The Win64 Shipping target compiled. These checks cover the editor widget and session behavior. Packaged play and visual acceptance remain open.
+On 29 December 2026 at `53dc2b2b1`, the [widget renders](../references/hud/README.md#unreal-renders) were captured from the D3D12 `MurimGame.UI.LotusGuard.Render` test at 1920 × 1080 and 2560 × 1440. The travel regression check reproduced the five-second fade on `6f55140e7` (where at full HP, the rim and Blood Essence disappeared at 200 and 590 cm/s and returned at rest); after removing the fade timer in `d76788dce`, both stayed visible across all three six-second Slate ticks and both reference renders remained byte-identical.
 
-The travel regression check reproduced the five-second fade on `6f55140e7`. At full HP, the rim and Blood Essence disappeared at 200 and 590 cm/s and returned at rest. After removing the timer, both stayed visible across all three six-second Slate ticks. All 20 selected UI and hero tests passed on D3D12, the two reference renders remained byte-identical and Win64 Shipping compiled.
+After removing cultivation methods on owner direction (`d605292d5`), all **101/101** cultivation tests (`MurimCore.Cultivation.*` and `Murim.Runtime.Cultivation.*`, covering three paths, held arts and favorable surroundings) pass headless, both D3D12 Lotus Guard tests (`MurimGame.UI.LotusGuard.LiveSession` and `MurimGame.UI.LotusGuard.Render`) pass, Win64 Editor (`Development`) and Win64 `Shipping` compile cleanly, and all deterministic quality gates pass with zero findings. Packaged play and visual acceptance remain open.
 
 ## Version
 

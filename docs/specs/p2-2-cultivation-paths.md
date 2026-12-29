@@ -6,7 +6,7 @@
 
 **Version:** None assigned. This is the first part of roadmap slot [P2-2](../scope.md#phase-2--regional-expansion-and-ascent). `VERSION` stays as it is.
 
-**Scope:** The Body, Essence and Soul paths, nine realms each, four stages per realm. Nothing else of P2-2.
+**Scope:** The Body, Essence and Soul paths (nine realms each, four stages per realm), held arts and favorable surroundings (`CUL-02`), and the Lotus Guard hero HUD (`ART-045`). Cultivation methods, Daos, techniques, materials, combat, flight, NPC cultivation and cultivation menus stay out of scope.
 
 **Authority:** [DEC-177](../decisions.md#cultivation-paths) · [DEC-178](../decisions.md#cultivation-baseline) · [DEC-179](../decisions.md#cultivation-systems-expansion) · [Cultivation and the Dao](../cultivation-baseline.md) · [Vision](../vision.md#2-travel-and-cultivation) · [Standing rules](../decisions.md#standing-rules) · [Technical specification](p2-2-cultivation-paths-technical-spec.md)
 
@@ -33,6 +33,7 @@ Numbers marked *trial* are starting points in `Content/Data/Cultivation.json` an
 | **F-09** | Immortality | Realm 9 on any one path. |
 | **F-10** | Saving | The state of all three paths, a trial under way included, can be saved and resumed without paying or gaining twice. |
 | **F-11** | Sustained arts | An art that is held drains its own reserve until it is released or the reserve is empty. |
+| **F-12** | Lotus Guard HUD | Hero view displays session health (0–100, separate from cultivation) in the lower-left lotus, independent reserve tracks for trained paths starting at Early 1, and fatigue or ready-trial notices. |
 
 ## Rules
 
@@ -110,9 +111,24 @@ Seclusion means safe seclusion. When it is disturbed it ends, and what it has re
 
 ## Art requirements
 
-Lotus Guard sits at the lower left in hero view. Eight ivory petals show health against dark bronze. Each carries one eighth of the total, with partial light between steps. The outer rim reads continuously clockwise from the top. The heart stays visible at zero.
+Features `F-01` through `F-11` are simulation, persistence and development-command systems and need no art assets. Only `F-12` (Lotus Guard HUD) introduces shipping art, authored as original project vectors under [ART-RULE-003](../decisions.md#art-sourcing-rules) and logged in the [art ledger](../../ArtSource/ART_README.md).
 
-Show trained reserves beside the lotus in order from top to bottom. Blood Essence has a red drop, Essence a blue spark and Soul Essence a purple eye. Close gaps left by untrained paths. Leave an empty track when a trained reserve runs out. A fatigue warning takes precedence over a ready trial. Keep the center clear and omit the minimap and compass.
+| ID | Item | Purpose / Features | Variants (count) | Disposition | Direction |
+|---|---|---|---|---|---|
+| **ART-045** | Lotus Guard HUD vectors | F-12 | 7 SVG vectors (disc, petal, Blood Essence track, Essence track, Soul Essence track, silk fill weave, notice plaque) | New | Selected Lotus Guard direction within the approved dark lacquer-ink and Song xuan-paper HUD language ([DEC-042](../decisions.md#v010-decisions), [DEC-064](../decisions.md#v014-decisions), [DEC-093](../decisions.md#open-world-pivot-decisions-v020)). |
+
+### ART-045
+
+- **Visual requirements:** Lotus Guard sits at the lower left in hero view. Eight ivory petals show health against dark bronze. Each carries one eighth of the total, with partial light between steps. The outer rim reads continuously clockwise from the top. The heart stays visible at zero. Show trained reserves beside the lotus in order from top to bottom: Blood Essence has a red drop, Essence a blue spark and Soul Essence a purple eye. Close gaps left by untrained paths and leave an empty track when a trained reserve runs out. A fatigue warning takes precedence over a ready trial. Keep the center clear and omit the minimap and compass.
+- **Acceptance:** Verified by **AC-013** at 1920 × 1080 and 2560 × 1440 (75 HP lights six petals and three quarters of the rim; independent red, blue and purple tracks read cleanly; full-health guard stays visible across movement, stops and resumed movement; fatigue notice renders above the lotus; `F10` hides the HUD and inspection mode restores the exploration badge and compass).
+
+### Areas that need no art
+
+| Area | Reason |
+|---|---|
+| Cultivation progression, trials, reserves, attributes, held arts and saves (`F-01`–`F-11`) | Deterministic simulation, data config, save persistence and non-Shipping console commands with no dedicated world VFX, models or menus in this slice. |
+| Inspection-mode HUD and compass | Reuses the existing exploration badge and compass ribbon unchanged. |
+| Hero model and locomotion | Reuses the existing `v0.3.0` Hua Yan model and movement clips unchanged; session HP and Body speed add no mesh or animation changes. |
 
 ## Acceptance criteria
 

@@ -19,7 +19,7 @@ Thirty goals (`CUL-01`–`CUL-30`) that together build the approved P2-2 cultiva
 
 Draft [PR #129](https://github.com/zunsxl/the-winds-of-murim/pull/129) (29 December 2026, implementing the core deterministic three-path foundation under its provisional decision `DEC-177`, alongside the `t3/cul-02-essence-reserves` held-art/surroundings trial and the Lotus Guard HUD) is reconciled with `DEC-178` and `DEC-179`. Cultivation methods are left out for now. Extend it when P2-2 resumes instead of starting over.
 
-| Goal | In draft PR #129 | Still to do in P2-2 (after Phase 1 ships) |
+| Goal | In PR #129 | Still to do in P2-2 (after Phase 1 ships) |
 |---|---|---|
 | `CUL-01` | Complete 3-path, 9-realm, 4-stage ladder | Nothing |
 | `CUL-02` | All three reserves with trial curves (`cul-02` adds held arts & binary surroundings) | Replace binary favorable flag with 4-tier Yunchuan Ambient Qi Quality; enforce 50% Soul restorative cap |

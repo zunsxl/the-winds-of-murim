@@ -181,6 +181,8 @@ Every number is a trial, whether the guide gives it or the spec fills a gap, and
 
 **Vision and trials, 29 December 2026.** The owner approved updating [the vision](vision.md#2-travel-and-cultivation) to the three nine-realm paths with their chosen names, kept the trial numbers as they are for now, and left Hua Yan's movement speed unhooked from Body speed for now.
 
+**Reserves, HUD and scope, 29 December 2026.** PR #129 also includes `CUL-02` held arts and favorable surroundings plus the [Lotus Guard HUD](references/hud/README.md) (`ART-045`) and hero session HP. Cultivation methods stay deferred to P2-2 under [DEC-179](#cultivation-systems-expansion).
+
 This entry approves no other part of P2-2 and no version number or release. The [roadmap order](#roadmap-order) stays as it is, although this part is built ahead of its slot. [DEC-178](#cultivation-baseline) and [DEC-179](#cultivation-systems-expansion) have since approved the whole guide as the target for P2-2. The paths follow both except for two trial numbers listed in their [open questions](specs/p2-2-cultivation-paths.md#open-questions).
 
 ## City & Region Expansion Governance (Standing)

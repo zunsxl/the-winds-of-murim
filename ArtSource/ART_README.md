@@ -1,6 +1,6 @@
 # ArtSource Inventory, Provenance & Pipeline Manifest — *The Winds of Murim*
 
-**Lotus Guard HUD · 29 December 2026** · The seven [Slate SVGs](../Content/Data/LotusGuard/) are original artwork authored for this project from the selected Lotus Guard study. The disc, petal, three reserve tracks, silk fill and notice are their own editable sources. No third-party game art, fonts or textures were imported. Unreal stages the files directly from `Content/Data`.
+**ART-045 · Lotus Guard HUD · 29 December 2026** · The seven [Slate SVGs](../Content/Data/LotusGuard/) are original artwork authored for this project from the selected Lotus Guard study (`docs/specs/p2-2-cultivation-paths.md`). The disc, petal, three reserve tracks, silk fill and notice are their own editable sources. No third-party game art, fonts or textures were imported. Unreal stages the files directly from `Content/Data`.
 
 > **Shuangjin v0.2.21-claude** · [Two Crossings](#shuangjin--two-crossings--25-december-2026--v0221-claude) · 1,368 city meshes and one import test mesh. Visual acceptance remains open.
 >
