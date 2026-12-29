@@ -1,0 +1,786 @@
+{
+ "reviewRevision": "6a7dc01c94e2ef95fc46150aeed828179ea3862a",
+ "recordsSha256": {
+  "D-blind.md": "4f24d36781628f2bc43994bd564159658f5f26e8b85c79ba7f614912ce07ad4b",
+  "D-final.md": "80618144c684fe0130fb7a69bc82a16c24d61cd973071befca8b2a1c380c6cad",
+  "R-blind.md": "1d882506ebb51204882a112fdb70656857b08ec72466169abc9e6bead0e8bc09",
+  "R-final.md": "1b10772bc7cc34ae83aa182be8095e912a0a0f4223e6dd2022f2b11b2c74e465",
+  "target-reader.md": "447c247ef42216a56113d4fe1ab037b45730bc2b2a232947f4010403b8631078"
+ },
+ "passBoth": [
+  2,
+  3,
+  5,
+  7,
+  9,
+  13,
+  15,
+  16,
+  17,
+  18,
+  19,
+  20,
+  21,
+  23,
+  24
+ ],
+ "passOne": [
+  1,
+  4,
+  6,
+  8,
+  11,
+  14
+ ],
+ "passNeither": [
+  10,
+  12,
+  22
+ ],
+ "people": [
+  {
+   "id": 1,
+   "city": {
+    "D": "FAIL",
+    "R": "PASS"
+   },
+   "model": {
+    "D": "EXCEPTION",
+    "R": "EXCEPTION"
+   },
+   "comparison": {
+    "D": {
+     "face": "level",
+     "hair": "behind",
+     "dress": "level",
+     "hands": "behind"
+    },
+    "R": {
+     "face": "level",
+     "hair": "behind",
+     "dress": "behind",
+     "hands": "level"
+    },
+    "T": {
+     "face": "level",
+     "hair": "behind",
+     "dress": "level",
+     "hands": "behind"
+    }
+   }
+  },
+  {
+   "id": 2,
+   "city": {
+    "D": "PASS",
+    "R": "PASS"
+   },
+   "model": {
+    "D": "EXCEPTION",
+    "R": "EXCEPTION"
+   },
+   "comparison": {
+    "D": {
+     "face": "level",
+     "hair": "behind",
+     "dress": "level",
+     "hands": "behind"
+    },
+    "R": {
+     "face": "level",
+     "hair": "behind",
+     "dress": "level",
+     "hands": "behind"
+    },
+    "T": {
+     "face": "level",
+     "hair": "behind",
+     "dress": "level",
+     "hands": "behind"
+    }
+   }
+  },
+  {
+   "id": 3,
+   "city": {
+    "D": "PASS",
+    "R": "PASS"
+   },
+   "model": {
+    "D": "EXCEPTION",
+    "R": "EXCEPTION"
+   },
+   "comparison": {
+    "D": {
+     "face": "level",
+     "hair": "behind",
+     "dress": "behind",
+     "hands": "behind"
+    },
+    "R": {
+     "face": "level",
+     "hair": "behind",
+     "dress": "behind",
+     "hands": "behind"
+    },
+    "T": {
+     "face": "level",
+     "hair": "behind",
+     "dress": "behind",
+     "hands": "behind"
+    }
+   }
+  },
+  {
+   "id": 4,
+   "city": {
+    "D": "FAIL",
+    "R": "PASS"
+   },
+   "model": {
+    "D": "EXCEPTION",
+    "R": "EXCEPTION"
+   },
+   "comparison": {
+    "D": {
+     "face": "level",
+     "hair": "behind",
+     "dress": "behind",
+     "hands": "behind"
+    },
+    "R": {
+     "face": "level",
+     "hair": "behind",
+     "dress": "behind",
+     "hands": "behind"
+    },
+    "T": {
+     "face": "level",
+     "hair": "behind",
+     "dress": "behind",
+     "hands": "behind"
+    }
+   }
+  },
+  {
+   "id": 5,
+   "city": {
+    "D": "PASS",
+    "R": "PASS"
+   },
+   "model": {
+    "D": "EXCEPTION",
+    "R": "EXCEPTION"
+   },
+   "comparison": {
+    "D": {
+     "face": "level",
+     "hair": "behind",
+     "dress": "level",
+     "hands": "level"
+    },
+    "R": {
+     "face": "level",
+     "hair": "behind",
+     "dress": "behind",
+     "hands": "level"
+    },
+    "T": {
+     "face": "level",
+     "hair": "behind",
+     "dress": "behind",
+     "hands": "level"
+    }
+   }
+  },
+  {
+   "id": 6,
+   "city": {
+    "D": "FAIL",
+    "R": "PASS"
+   },
+   "model": {
+    "D": "EXCEPTION",
+    "R": "EXCEPTION"
+   },
+   "comparison": {
+    "D": {
+     "face": "level",
+     "hair": "behind",
+     "dress": "behind",
+     "hands": "behind"
+    },
+    "R": {
+     "face": "behind",
+     "hair": "behind",
+     "dress": "behind",
+     "hands": "behind"
+    },
+    "T": {
+     "face": "level",
+     "hair": "behind",
+     "dress": "behind",
+     "hands": "level"
+    }
+   }
+  },
+  {
+   "id": 7,
+   "city": {
+    "D": "PASS",
+    "R": "PASS"
+   },
+   "model": {
+    "D": "EXCEPTION",
+    "R": "EXCEPTION"
+   },
+   "comparison": {
+    "D": {
+     "face": "level",
+     "hair": "behind",
+     "dress": "behind",
+     "hands": "behind"
+    },
+    "R": {
+     "face": "level",
+     "hair": "behind",
+     "dress": "behind",
+     "hands": "behind"
+    },
+    "T": {
+     "face": "behind",
+     "hair": "behind",
+     "dress": "behind",
+     "hands": "well behind"
+    }
+   }
+  },
+  {
+   "id": 8,
+   "city": {
+    "D": "FAIL",
+    "R": "PASS"
+   },
+   "model": {
+    "D": "EXCEPTION",
+    "R": "EXCEPTION"
+   },
+   "comparison": {
+    "D": {
+     "face": "level",
+     "hair": "behind",
+     "dress": "level",
+     "hands": "behind"
+    },
+    "R": {
+     "face": "level",
+     "hair": "behind",
+     "dress": "level",
+     "hands": "level"
+    },
+    "T": {
+     "face": "level",
+     "hair": "behind",
+     "dress": "behind",
+     "hands": "behind"
+    }
+   }
+  },
+  {
+   "id": 9,
+   "city": {
+    "D": "PASS",
+    "R": "PASS"
+   },
+   "model": {
+    "D": "EXCEPTION",
+    "R": "EXCEPTION"
+   },
+   "comparison": {
+    "D": {
+     "face": "level",
+     "hair": "behind",
+     "dress": "behind",
+     "hands": "behind"
+    },
+    "R": {
+     "face": "level",
+     "hair": "well behind",
+     "dress": "behind",
+     "hands": "behind"
+    },
+    "T": {
+     "face": "behind",
+     "hair": "behind",
+     "dress": "behind",
+     "hands": "well behind"
+    }
+   }
+  },
+  {
+   "id": 10,
+   "city": {
+    "D": "FAIL",
+    "R": "FAIL"
+   },
+   "model": {
+    "D": "EXCEPTION",
+    "R": "EXCEPTION"
+   },
+   "comparison": {
+    "D": {
+     "face": "behind",
+     "hair": "behind",
+     "dress": "behind",
+     "hands": "level"
+    },
+    "R": {
+     "face": "behind",
+     "hair": "behind",
+     "dress": "behind",
+     "hands": "level"
+    },
+    "T": {
+     "face": "behind",
+     "hair": "behind",
+     "dress": "behind",
+     "hands": "level"
+    }
+   }
+  },
+  {
+   "id": 11,
+   "city": {
+    "D": "FAIL",
+    "R": "PASS"
+   },
+   "model": {
+    "D": "EXCEPTION",
+    "R": "EXCEPTION"
+   },
+   "comparison": {
+    "D": {
+     "face": "level",
+     "hair": "behind",
+     "dress": "level",
+     "hands": "well behind"
+    },
+    "R": {
+     "face": "level",
+     "hair": "behind",
+     "dress": "behind",
+     "hands": "well behind"
+    },
+    "T": {
+     "face": "behind",
+     "hair": "behind",
+     "dress": "behind",
+     "hands": "behind"
+    }
+   }
+  },
+  {
+   "id": 12,
+   "city": {
+    "D": "FAIL",
+    "R": "FAIL"
+   },
+   "model": {
+    "D": "EXCEPTION",
+    "R": "EXCEPTION"
+   },
+   "comparison": {
+    "D": {
+     "face": "level",
+     "hair": "level",
+     "dress": "level",
+     "hands": "behind"
+    },
+    "R": {
+     "face": "level",
+     "hair": "behind",
+     "dress": "level",
+     "hands": "level"
+    },
+    "T": {
+     "face": "level",
+     "hair": "behind",
+     "dress": "level",
+     "hands": "behind"
+    }
+   }
+  },
+  {
+   "id": 13,
+   "city": {
+    "D": "PASS",
+    "R": "PASS"
+   },
+   "model": {
+    "D": "EXCEPTION",
+    "R": "EXCEPTION"
+   },
+   "comparison": {
+    "D": {
+     "face": "level",
+     "hair": "behind",
+     "dress": "behind",
+     "hands": "level"
+    },
+    "R": {
+     "face": "level",
+     "hair": "behind",
+     "dress": "behind",
+     "hands": "level"
+    },
+    "T": {
+     "face": "level",
+     "hair": "behind",
+     "dress": "behind",
+     "hands": "behind"
+    }
+   }
+  },
+  {
+   "id": 14,
+   "city": {
+    "D": "PASS",
+    "R": "FAIL"
+   },
+   "model": {
+    "D": "EXCEPTION",
+    "R": "EXCEPTION"
+   },
+   "comparison": {
+    "D": {
+     "face": "level",
+     "hair": "level",
+     "dress": "level",
+     "hands": "level"
+    },
+    "R": {
+     "face": "behind",
+     "hair": "behind",
+     "dress": "behind",
+     "hands": "level"
+    },
+    "T": {
+     "face": "level",
+     "hair": "level",
+     "dress": "level",
+     "hands": "level"
+    }
+   }
+  },
+  {
+   "id": 15,
+   "city": {
+    "D": "PASS",
+    "R": "PASS"
+   },
+   "model": {
+    "D": "EXCEPTION",
+    "R": "EXCEPTION"
+   },
+   "comparison": {
+    "D": {
+     "face": "level",
+     "hair": "level",
+     "dress": "behind",
+     "hands": "level"
+    },
+    "R": {
+     "face": "level",
+     "hair": "behind",
+     "dress": "behind",
+     "hands": "behind"
+    },
+    "T": {
+     "face": "level",
+     "hair": "behind",
+     "dress": "behind",
+     "hands": "behind"
+    }
+   }
+  },
+  {
+   "id": 16,
+   "city": {
+    "D": "PASS",
+    "R": "PASS"
+   },
+   "model": {
+    "D": "EXCEPTION",
+    "R": "EXCEPTION"
+   },
+   "comparison": {
+    "D": {
+     "face": "level",
+     "hair": "behind",
+     "dress": "well behind",
+     "hands": "behind"
+    },
+    "R": {
+     "face": "level",
+     "hair": "behind",
+     "dress": "well behind",
+     "hands": "behind"
+    },
+    "T": {
+     "face": "level",
+     "hair": "behind",
+     "dress": "behind",
+     "hands": "behind"
+    }
+   }
+  },
+  {
+   "id": 17,
+   "city": {
+    "D": "PASS",
+    "R": "PASS"
+   },
+   "model": {
+    "D": "EXCEPTION",
+    "R": "EXCEPTION"
+   },
+   "comparison": {
+    "D": {
+     "face": "level",
+     "hair": "behind",
+     "dress": "level",
+     "hands": "level"
+    },
+    "R": {
+     "face": "level",
+     "hair": "behind",
+     "dress": "behind",
+     "hands": "level"
+    },
+    "T": {
+     "face": "level",
+     "hair": "behind",
+     "dress": "level",
+     "hands": "level"
+    }
+   }
+  },
+  {
+   "id": 18,
+   "city": {
+    "D": "PASS",
+    "R": "PASS"
+   },
+   "model": {
+    "D": "EXCEPTION",
+    "R": "EXCEPTION"
+   },
+   "comparison": {
+    "D": {
+     "face": "level",
+     "hair": "level",
+     "dress": "behind",
+     "hands": "level"
+    },
+    "R": {
+     "face": "behind",
+     "hair": "behind",
+     "dress": "behind",
+     "hands": "level"
+    },
+    "T": {
+     "face": "behind",
+     "hair": "behind",
+     "dress": "behind",
+     "hands": "behind"
+    }
+   }
+  },
+  {
+   "id": 19,
+   "city": {
+    "D": "PASS",
+    "R": "PASS"
+   },
+   "model": {
+    "D": "EXCEPTION",
+    "R": "EXCEPTION"
+   },
+   "comparison": {
+    "D": {
+     "face": "level",
+     "hair": "level",
+     "dress": "level",
+     "hands": "behind"
+    },
+    "R": {
+     "face": "level",
+     "hair": "behind",
+     "dress": "behind",
+     "hands": "level"
+    },
+    "T": {
+     "face": "level",
+     "hair": "level",
+     "dress": "level",
+     "hands": "level"
+    }
+   }
+  },
+  {
+   "id": 20,
+   "city": {
+    "D": "PASS",
+    "R": "PASS"
+   },
+   "model": {
+    "D": "EXCEPTION",
+    "R": "EXCEPTION"
+   },
+   "comparison": {
+    "D": {
+     "face": "level",
+     "hair": "behind",
+     "dress": "behind",
+     "hands": "behind"
+    },
+    "R": {
+     "face": "level",
+     "hair": "behind",
+     "dress": "behind",
+     "hands": "behind"
+    },
+    "T": {
+     "face": "behind",
+     "hair": "behind",
+     "dress": "level",
+     "hands": "behind"
+    }
+   }
+  },
+  {
+   "id": 21,
+   "city": {
+    "D": "PASS",
+    "R": "PASS"
+   },
+   "model": {
+    "D": "EXCEPTION",
+    "R": "EXCEPTION"
+   },
+   "comparison": {
+    "D": {
+     "face": "level",
+     "hair": "behind",
+     "dress": "behind",
+     "hands": "behind"
+    },
+    "R": {
+     "face": "level",
+     "hair": "behind",
+     "dress": "behind",
+     "hands": "behind"
+    },
+    "T": {
+     "face": "level",
+     "hair": "level",
+     "dress": "behind",
+     "hands": "behind"
+    }
+   }
+  },
+  {
+   "id": 22,
+   "city": {
+    "D": "FAIL",
+    "R": "FAIL"
+   },
+   "model": {
+    "D": "EXCEPTION",
+    "R": "EXCEPTION"
+   },
+   "comparison": {
+    "D": {
+     "face": "level",
+     "hair": "behind",
+     "dress": "behind",
+     "hands": "behind"
+    },
+    "R": {
+     "face": "level",
+     "hair": "behind",
+     "dress": "behind",
+     "hands": "level"
+    },
+    "T": {
+     "face": "level",
+     "hair": "behind",
+     "dress": "behind",
+     "hands": "behind"
+    }
+   }
+  },
+  {
+   "id": 23,
+   "city": {
+    "D": "PASS",
+    "R": "PASS"
+   },
+   "model": {
+    "D": "EXCEPTION",
+    "R": "EXCEPTION"
+   },
+   "comparison": {
+    "D": {
+     "face": "behind",
+     "hair": "behind",
+     "dress": "behind",
+     "hands": "behind"
+    },
+    "R": {
+     "face": "behind",
+     "hair": "behind",
+     "dress": "behind",
+     "hands": "behind"
+    },
+    "T": {
+     "face": "level",
+     "hair": "behind",
+     "dress": "behind",
+     "hands": "behind"
+    }
+   }
+  },
+  {
+   "id": 24,
+   "city": {
+    "D": "PASS",
+    "R": "PASS"
+   },
+   "model": {
+    "D": "EXCEPTION",
+    "R": "EXCEPTION"
+   },
+   "comparison": {
+    "D": {
+     "face": "level",
+     "hair": "behind",
+     "dress": "level",
+     "hands": "behind"
+    },
+    "R": {
+     "face": "level",
+     "hair": "behind",
+     "dress": "level",
+     "hands": "behind"
+    },
+    "T": {
+     "face": "behind",
+     "hair": "behind",
+     "dress": "level",
+     "hands": "behind"
+    }
+   }
+  }
+ ]
+}

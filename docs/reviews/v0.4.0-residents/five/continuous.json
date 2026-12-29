@@ -1,0 +1,495 @@
+{
+ "build": {
+  "commit": "6a7dc01c94e2ef95fc46150aeed828179ea3862a",
+  "gameModuleSha256": "55ace1cfb9e1429fc5b51b00e999726aa7cb217c7b14b825f79fc0844796d93d",
+  "citySha256": "51e66965beff9774b9f1cf0f505f0cee739c7d1b4405c4813c8b733f0b040f83",
+  "sharedSha256": "2a1a6999f123b43e8e7238415bf967ee133315333da73f14fe7d73a2eff07d45"
+ },
+ "frames": [
+  {
+   "sha256": "c8cd54365a4c5d6d339a5443145d27f1fe61a257ae7e4a11b0f0da5874313484",
+   "file": "epic/06_FishSeller/switch-edge0-prime__noon.png",
+   "id": 6,
+   "view": "switch-edge0-prime",
+   "farCm": 780.0,
+   "pose": [
+    -2782.24,
+    -229.77,
+    561.5,
+    140.17,
+    -3.94
+   ],
+   "original": {
+    "sha256": "164191ca89af29bacd6c067f95fd1ff64ebe94977a372704d64a6d837a4fbc65",
+    "frame": 3570,
+    "run": "6f460d80947342229f04a91526077713",
+    "lod": 0,
+    "garmentLod": 0,
+    "forced": -1,
+    "ev100": -0.25
+   },
+   "continuous": {
+    "sha256": "c8cd54365a4c5d6d339a5443145d27f1fe61a257ae7e4a11b0f0da5874313484",
+    "frame": 362,
+    "run": "a8bde0b3521e4ea3a4a4f33c657447b2",
+    "lod": 0,
+    "garmentLod": 0,
+    "forced": -1,
+    "ev100": -0.25
+   }
+  },
+  {
+   "sha256": "1f065d7f186a26e8ad6e31ab1bf67c9c9ba9d464dc6f1f0375baefe961004e53",
+   "file": "epic/06_FishSeller/switch-edge0-low__noon.png",
+   "id": 6,
+   "view": "switch-edge0-low",
+   "farCm": 798.0,
+   "pose": [
+    -2768.41,
+    -241.37,
+    561.5,
+    140.16,
+    -3.86
+   ],
+   "original": {
+    "sha256": "f712e71d3e419f8fa5812dd1e7fa5d8409661cfdd93e517b114072e01d5aa2e6",
+    "frame": 3648,
+    "run": "6f460d80947342229f04a91526077713",
+    "lod": 0,
+    "garmentLod": 0,
+    "forced": -1,
+    "ev100": -0.25
+   },
+   "continuous": {
+    "sha256": "1f065d7f186a26e8ad6e31ab1bf67c9c9ba9d464dc6f1f0375baefe961004e53",
+    "frame": 440,
+    "run": "a8bde0b3521e4ea3a4a4f33c657447b2",
+    "lod": 0,
+    "garmentLod": 0,
+    "forced": -1,
+    "ev100": -0.25
+   }
+  },
+  {
+   "sha256": "bde0a766a085775abde091cdca9709fa6b9fff8f448df0b60d137bd210b86678",
+   "file": "epic/06_FishSeller/switch-edge0-high__noon.png",
+   "id": 6,
+   "view": "switch-edge0-high",
+   "farCm": 802.0,
+   "pose": [
+    -2765.34,
+    -243.95,
+    561.5,
+    140.16,
+    -3.84
+   ],
+   "original": {
+    "sha256": "44a95ebefd0d716f7554373b2bf204a108013780a48ac644d88452591dbdb3da",
+    "frame": 3998,
+    "run": "6f460d80947342229f04a91526077713",
+    "lod": 1,
+    "garmentLod": 1,
+    "forced": -1,
+    "ev100": -0.25
+   },
+   "continuous": {
+    "sha256": "bde0a766a085775abde091cdca9709fa6b9fff8f448df0b60d137bd210b86678",
+    "frame": 518,
+    "run": "a8bde0b3521e4ea3a4a4f33c657447b2",
+    "lod": 1,
+    "garmentLod": 1,
+    "forced": -1,
+    "ev100": -0.25
+   }
+  },
+  {
+   "sha256": "fd39404976bbaa3b7edcdaee37c5d95f738044bf9ac966c68ba40dbe361706e6",
+   "file": "epic/06_FishSeller/switch-edge0-0__noon.png",
+   "id": 6,
+   "view": "switch-edge0-0",
+   "farCm": 800.0,
+   "pose": [
+    -2766.88,
+    -242.66,
+    561.5,
+    140.16,
+    -3.85
+   ],
+   "original": {
+    "sha256": "ccdf2ab61488c4f8c3dfa03d3879826311aa22aa29a9419e6a4aab13718e8805",
+    "frame": 4076,
+    "run": "6f460d80947342229f04a91526077713",
+    "lod": 0,
+    "garmentLod": 0,
+    "forced": 0,
+    "ev100": -0.25
+   },
+   "continuous": {
+    "sha256": "fd39404976bbaa3b7edcdaee37c5d95f738044bf9ac966c68ba40dbe361706e6",
+    "frame": 596,
+    "run": "a8bde0b3521e4ea3a4a4f33c657447b2",
+    "lod": 0,
+    "garmentLod": 0,
+    "forced": 0,
+    "ev100": -0.25
+   }
+  },
+  {
+   "sha256": "f10f9464f0b1e5b938203ccb8bbd4e52848654407fd200b46101f4f3ae08aafa",
+   "file": "epic/06_FishSeller/switch-edge0-1__noon.png",
+   "id": 6,
+   "view": "switch-edge0-1",
+   "farCm": 800.0,
+   "pose": [
+    -2766.88,
+    -242.66,
+    561.5,
+    140.16,
+    -3.85
+   ],
+   "original": {
+    "sha256": "337916c76e9fa29ef6b880496573263c3a3df5df36943319106fc2ca9a084176",
+    "frame": 4112,
+    "run": "6f460d80947342229f04a91526077713",
+    "lod": 1,
+    "garmentLod": 1,
+    "forced": 1,
+    "ev100": -0.25
+   },
+   "continuous": {
+    "sha256": "f10f9464f0b1e5b938203ccb8bbd4e52848654407fd200b46101f4f3ae08aafa",
+    "frame": 632,
+    "run": "a8bde0b3521e4ea3a4a4f33c657447b2",
+    "lod": 1,
+    "garmentLod": 1,
+    "forced": 1,
+    "ev100": -0.25
+   }
+  },
+  {
+   "sha256": "65ce5bff264254f6c22fa4d8c57c8983a749142fc05027c113a77a83958bf351",
+   "file": "epic/16_Escort/switch-edge1-prime__noon.png",
+   "id": 16,
+   "view": "switch-edge1-prime",
+   "farCm": 1550.0,
+   "pose": [
+    8841.03,
+    6861.4,
+    1508.9,
+    -43.97,
+    -1.77
+   ],
+   "original": {
+    "sha256": "3d14ab5093afc99a0718e234ad5d5224ae182715065149ba974c6bc076ca74d2",
+    "frame": 8490,
+    "run": "6f460d80947342229f04a91526077713",
+    "lod": 1,
+    "garmentLod": 1,
+    "forced": -1,
+    "ev100": -0.25
+   },
+   "continuous": {
+    "sha256": "65ce5bff264254f6c22fa4d8c57c8983a749142fc05027c113a77a83958bf351",
+    "frame": 816,
+    "run": "a8bde0b3521e4ea3a4a4f33c657447b2",
+    "lod": 1,
+    "garmentLod": 1,
+    "forced": -1,
+    "ev100": -0.25
+   }
+  },
+  {
+   "sha256": "c01777666b39845fcd688cc6f61a14f4446fe550d205a23c59eb87022729386b",
+   "file": "epic/16_Escort/switch-edge1-low__noon.png",
+   "id": 16,
+   "view": "switch-edge1-low",
+   "farCm": 1596.0,
+   "pose": [
+    8807.92,
+    6893.37,
+    1508.9,
+    -43.97,
+    -1.72
+   ],
+   "original": {
+    "sha256": "41a933ec84547526d3d732d3c5b6c2d8363d4eaa86fb7e5b1796ef77f2c9949e",
+    "frame": 8568,
+    "run": "6f460d80947342229f04a91526077713",
+    "lod": 1,
+    "garmentLod": 1,
+    "forced": -1,
+    "ev100": -0.25
+   },
+   "continuous": {
+    "sha256": "c01777666b39845fcd688cc6f61a14f4446fe550d205a23c59eb87022729386b",
+    "frame": 894,
+    "run": "a8bde0b3521e4ea3a4a4f33c657447b2",
+    "lod": 1,
+    "garmentLod": 1,
+    "forced": -1,
+    "ev100": -0.25
+   }
+  },
+  {
+   "sha256": "5105cfdfb18cf8aa9d996dd9be315eebc486d5e522d79ac3e3ccfb59d00250b9",
+   "file": "epic/16_Escort/switch-edge1-high__noon.png",
+   "id": 16,
+   "view": "switch-edge1-high",
+   "farCm": 1604.0,
+   "pose": [
+    8802.16,
+    6898.93,
+    1508.9,
+    -43.97,
+    -1.71
+   ],
+   "original": {
+    "sha256": "3169cfe73911845a1368b66fc9ee19ef7706c167bd8c3af1ba4c74ffb645ec82",
+    "frame": 8918,
+    "run": "6f460d80947342229f04a91526077713",
+    "lod": 2,
+    "garmentLod": 2,
+    "forced": -1,
+    "ev100": -0.25
+   },
+   "continuous": {
+    "sha256": "5105cfdfb18cf8aa9d996dd9be315eebc486d5e522d79ac3e3ccfb59d00250b9",
+    "frame": 972,
+    "run": "a8bde0b3521e4ea3a4a4f33c657447b2",
+    "lod": 2,
+    "garmentLod": 2,
+    "forced": -1,
+    "ev100": -0.25
+   }
+  },
+  {
+   "sha256": "402e415936f855fedb31ecb4615121dd28993504046b3e369a6895b2b6f88edc",
+   "file": "epic/16_Escort/switch-edge1-1__noon.png",
+   "id": 16,
+   "view": "switch-edge1-1",
+   "farCm": 1600.0,
+   "pose": [
+    8805.04,
+    6896.15,
+    1508.9,
+    -43.97,
+    -1.71
+   ],
+   "original": {
+    "sha256": "bc11cdc93119d7b1ca8b46629063b4969c13745e0a0ddbc4fe49ff6521219dbe",
+    "frame": 8996,
+    "run": "6f460d80947342229f04a91526077713",
+    "lod": 1,
+    "garmentLod": 1,
+    "forced": 1,
+    "ev100": -0.25
+   },
+   "continuous": {
+    "sha256": "402e415936f855fedb31ecb4615121dd28993504046b3e369a6895b2b6f88edc",
+    "frame": 1050,
+    "run": "a8bde0b3521e4ea3a4a4f33c657447b2",
+    "lod": 1,
+    "garmentLod": 1,
+    "forced": 1,
+    "ev100": -0.25
+   }
+  },
+  {
+   "sha256": "eacd347a2e12bf79a97ded90e8ddafcc1e516494a118438afcc1dc5e8b537186",
+   "file": "epic/16_Escort/switch-edge1-2__noon.png",
+   "id": 16,
+   "view": "switch-edge1-2",
+   "farCm": 1600.0,
+   "pose": [
+    8805.04,
+    6896.15,
+    1508.9,
+    -43.97,
+    -1.71
+   ],
+   "original": {
+    "sha256": "1d231ac19f606713e659ba932472dc4522532a3400432e5099c0af91a5dc8724",
+    "frame": 9032,
+    "run": "6f460d80947342229f04a91526077713",
+    "lod": 2,
+    "garmentLod": 2,
+    "forced": 2,
+    "ev100": -0.25
+   },
+   "continuous": {
+    "sha256": "eacd347a2e12bf79a97ded90e8ddafcc1e516494a118438afcc1dc5e8b537186",
+    "frame": 1086,
+    "run": "a8bde0b3521e4ea3a4a4f33c657447b2",
+    "lod": 2,
+    "garmentLod": 2,
+    "forced": 2,
+    "ev100": -0.25
+   }
+  },
+  {
+   "sha256": "9b9dd9a238181b48eaf283f43457246a2a07b6c54b6de1cd0bbf45b08514aa56",
+   "file": "epic/22_Attendant/switch-edge0-prime__noon.png",
+   "id": 22,
+   "view": "switch-edge0-prime",
+   "farCm": 780.0,
+   "pose": [
+    -7476.91,
+    16524.98,
+    2210.0,
+    -171.98,
+    -3.65
+   ],
+   "original": {
+    "sha256": "20d9eb35de10f4a2144e81af8b626e90a93f5c4dad3212bfe49e54e3fc8fa9f2",
+    "frame": 13410,
+    "run": "6f460d80947342229f04a91526077713",
+    "lod": 0,
+    "garmentLod": 0,
+    "forced": -1,
+    "ev100": -3.3918
+   },
+   "continuous": {
+    "sha256": "9b9dd9a238181b48eaf283f43457246a2a07b6c54b6de1cd0bbf45b08514aa56",
+    "frame": 1270,
+    "run": "a8bde0b3521e4ea3a4a4f33c657447b2",
+    "lod": 0,
+    "garmentLod": 0,
+    "forced": -1,
+    "ev100": -3.3918
+   }
+  },
+  {
+   "sha256": "b1e39f3c34a943b5828a28cda979d8c64751e9a2171372a55664d09b61ff0256",
+   "file": "epic/22_Attendant/switch-edge0-low__noon.png",
+   "id": 22,
+   "view": "switch-edge0-low",
+   "farCm": 798.0,
+   "pose": [
+    -7459.03,
+    16527.49,
+    2210.0,
+    -171.98,
+    -3.57
+   ],
+   "original": {
+    "sha256": "334e539f5d7d41080060b88694827adb6ab8b91a1a5a92dddbc838f04d497ba9",
+    "frame": 13488,
+    "run": "6f460d80947342229f04a91526077713",
+    "lod": 0,
+    "garmentLod": 0,
+    "forced": -1,
+    "ev100": -3.45
+   },
+   "continuous": {
+    "sha256": "b1e39f3c34a943b5828a28cda979d8c64751e9a2171372a55664d09b61ff0256",
+    "frame": 1348,
+    "run": "a8bde0b3521e4ea3a4a4f33c657447b2",
+    "lod": 0,
+    "garmentLod": 0,
+    "forced": -1,
+    "ev100": -3.45
+   }
+  },
+  {
+   "sha256": "45808fd2f45312b91f68db20fe518889dbb339c3a113f01345c3b954b22be2f5",
+   "file": "epic/22_Attendant/switch-edge0-high__noon.png",
+   "id": 22,
+   "view": "switch-edge0-high",
+   "farCm": 802.0,
+   "pose": [
+    -7455.06,
+    16528.05,
+    2210.0,
+    -171.98,
+    -3.55
+   ],
+   "original": {
+    "sha256": "f78a43a019d63a6f1e81583fcdc0e6c6f62e90d13ffe2d22931a696cd226f588",
+    "frame": 13838,
+    "run": "6f460d80947342229f04a91526077713",
+    "lod": 1,
+    "garmentLod": 1,
+    "forced": -1,
+    "ev100": -3.4465
+   },
+   "continuous": {
+    "sha256": "45808fd2f45312b91f68db20fe518889dbb339c3a113f01345c3b954b22be2f5",
+    "frame": 1426,
+    "run": "a8bde0b3521e4ea3a4a4f33c657447b2",
+    "lod": 1,
+    "garmentLod": 1,
+    "forced": -1,
+    "ev100": -3.45
+   }
+  },
+  {
+   "sha256": "c00bbaf10c1af001168b0494ebac8e3fe51c08f0478be1bf2550144ef56a67c5",
+   "file": "epic/22_Attendant/switch-edge0-0__noon.png",
+   "id": 22,
+   "view": "switch-edge0-0",
+   "farCm": 800.0,
+   "pose": [
+    -7457.05,
+    16527.77,
+    2210.0,
+    -171.98,
+    -3.56
+   ],
+   "original": {
+    "sha256": "df548fbf23fff7c50949c7ee70ef3480f1b09b8791b78e45b5d565ae3acd347e",
+    "frame": 13916,
+    "run": "6f460d80947342229f04a91526077713",
+    "lod": 0,
+    "garmentLod": 0,
+    "forced": 0,
+    "ev100": -3.45
+   },
+   "continuous": {
+    "sha256": "c00bbaf10c1af001168b0494ebac8e3fe51c08f0478be1bf2550144ef56a67c5",
+    "frame": 1504,
+    "run": "a8bde0b3521e4ea3a4a4f33c657447b2",
+    "lod": 0,
+    "garmentLod": 0,
+    "forced": 0,
+    "ev100": -3.45
+   }
+  },
+  {
+   "sha256": "7b4ee3678ee232583340d0fe5ad5de7f113581030b582aa8e90d6e4a46bff0a1",
+   "file": "epic/22_Attendant/switch-edge0-1__noon.png",
+   "id": 22,
+   "view": "switch-edge0-1",
+   "farCm": 800.0,
+   "pose": [
+    -7457.05,
+    16527.77,
+    2210.0,
+    -171.98,
+    -3.56
+   ],
+   "original": {
+    "sha256": "8df0d5b5fe357b29f74e43409ea2f65465c7fb5bed3d67604dffa1071b6d508f",
+    "frame": 13952,
+    "run": "6f460d80947342229f04a91526077713",
+    "lod": 1,
+    "garmentLod": 1,
+    "forced": 1,
+    "ev100": -3.45
+   },
+   "continuous": {
+    "sha256": "7b4ee3678ee232583340d0fe5ad5de7f113581030b582aa8e90d6e4a46bff0a1",
+    "frame": 1540,
+    "run": "a8bde0b3521e4ea3a4a4f33c657447b2",
+    "lod": 1,
+    "garmentLod": 1,
+    "forced": 1,
+    "ev100": -3.45
+   }
+  }
+ ],
+ "panels": {
+  "06.png": "d44c6233af349248142e713203e041fecce424ad2fb9ad07d594b5e0dda0ccbf",
+  "16.png": "df9e3315ebc936cd6278d2bd89fde98f5cadb91d262110a290589208f81f03c6",
+  "22.png": "ca08c7cd2d28c4883c17b6571f01831de961fb0461ee3ff513c5b3000876b8d1"
+ }
+}

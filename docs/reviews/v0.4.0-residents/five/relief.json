@@ -1,0 +1,217 @@
+{
+ "id": 24,
+ "method": "Same camera, forced consecutive levels. Bounds in screen pixels x0, y0, x1, y1 (exclusive). Luma is encoded Pillow L on 0\u2013255. Delta X and Y measure mean absolute horizontal and vertical differences between adjacent pixels. No resizing or registration.",
+ "limits": "Test areas can contain moving highlights or a boundary. The 32 m view is elevated. Neither test determines player visibility on its own.",
+ "samples": [
+  {
+   "bounds": [
+    1283,
+    755,
+    1326,
+    815
+   ],
+   "rangeCm": 800,
+   "earlier": {
+    "frames": [
+     {
+      "lod": 0,
+      "pose": [
+       -6823.58,
+       19897.87,
+       2549.3,
+       -85.35000000000004,
+       -2.680000000000008
+      ],
+      "ev100": -0.25,
+      "file": "Saved/Residents/edges-four/epic/24_Watchman/standard-edge0-0__noon.png",
+      "sha256": "df22241261293097dd9e9254b7df07346b8e1665a4507e3a6d918022d2d360ae",
+      "revision": "842331af0292e02bb9f23695f6987b6e84b92bdf"
+     },
+     {
+      "lod": 1,
+      "pose": [
+       -6823.58,
+       19897.87,
+       2549.3,
+       -85.35000000000004,
+       -2.680000000000008
+      ],
+      "ev100": -0.25,
+      "file": "Saved/Residents/edges-four/epic/24_Watchman/standard-edge0-1__noon.png",
+      "sha256": "5260066a3e8212586d940dc0e03bbcd6af3a0b6ac808a56cc38cdc48aa317dc9",
+      "revision": "842331af0292e02bb9f23695f6987b6e84b92bdf"
+     }
+    ],
+    "luma": [
+     {
+      "mean": 110.948,
+      "std": 35.858,
+      "deltaX": 20.607,
+      "deltaY": 12.478
+     },
+     {
+      "mean": 102.919,
+      "std": 36.205,
+      "deltaX": 21.321,
+      "deltaY": 10.829
+     }
+    ],
+    "meanAbsoluteDifference": 10.777,
+    "percentile90AbsoluteDifference": 21.0
+   },
+   "current": {
+    "frames": [
+     {
+      "lod": 0,
+      "pose": [
+       -6823.58,
+       19897.87,
+       2549.3,
+       -85.35000000000004,
+       -2.680000000000008
+      ],
+      "ev100": -0.25,
+      "file": "Saved/Residents/edges-five/epic/24_Watchman/switch-edge0-0__noon.png",
+      "sha256": "89bcf86ba19d5c7c371255fc97c56df3a86a1f65ca1397fca709d04b37e765fd",
+      "revision": "6a7dc01c94e2ef95fc46150aeed828179ea3862a"
+     },
+     {
+      "lod": 1,
+      "pose": [
+       -6823.58,
+       19897.87,
+       2549.3,
+       -85.35000000000004,
+       -2.680000000000008
+      ],
+      "ev100": -0.25,
+      "file": "Saved/Residents/edges-five/epic/24_Watchman/switch-edge0-1__noon.png",
+      "sha256": "f52ce7f6a6b5c65684b9398dbe33005a3efcb7d5966d5c06926f1ced9dc53a7e",
+      "revision": "6a7dc01c94e2ef95fc46150aeed828179ea3862a"
+     }
+    ],
+    "luma": [
+     {
+      "mean": 111.982,
+      "std": 36.23,
+      "deltaX": 20.909,
+      "deltaY": 12.637
+     },
+     {
+      "mean": 111.869,
+      "std": 37.132,
+      "deltaX": 21.008,
+      "deltaY": 12.968
+     }
+    ],
+    "meanAbsoluteDifference": 4.086,
+    "percentile90AbsoluteDifference": 10.0
+   }
+  },
+  {
+   "bounds": [
+    1272,
+    728,
+    1292,
+    745
+   ],
+   "rangeCm": 3200,
+   "earlier": {
+    "frames": [
+     {
+      "lod": 1,
+      "pose": [
+       -6092.42,
+       22214.52,
+       2844.3,
+       -102.16000000000003,
+       -5.9700000000000255
+      ],
+      "ev100": -0.25,
+      "file": "Saved/Residents/edges-four/epic/24_Watchman/extra-edge1-1__noon.png",
+      "sha256": "ec332c482296b2fb87d2f8669f4d8410661956e8ec8e585eaae65f4c3e44f6c5",
+      "revision": "842331af0292e02bb9f23695f6987b6e84b92bdf"
+     },
+     {
+      "lod": 2,
+      "pose": [
+       -6092.42,
+       22214.52,
+       2844.3,
+       -102.16000000000003,
+       -5.9700000000000255
+      ],
+      "ev100": -0.25,
+      "file": "Saved/Residents/edges-four/epic/24_Watchman/extra-edge1-2__noon.png",
+      "sha256": "fb84ba843f355b7de5087f67c255481d110842c4e93a5c3db525a64a423c4e51",
+      "revision": "842331af0292e02bb9f23695f6987b6e84b92bdf"
+     }
+    ],
+    "luma": [
+     {
+      "mean": 84.382,
+      "std": 24.641,
+      "deltaX": 17.381,
+      "deltaY": 12.591
+     },
+     {
+      "mean": 85.465,
+      "std": 26.61,
+      "deltaX": 10.889,
+      "deltaY": 8.75
+     }
+    ],
+    "meanAbsoluteDifference": 10.206,
+    "percentile90AbsoluteDifference": 26.0
+   },
+   "current": {
+    "frames": [
+     {
+      "lod": 1,
+      "pose": [
+       -6092.42,
+       22214.52,
+       2844.3,
+       -102.16000000000003,
+       -5.9700000000000255
+      ],
+      "ev100": -0.25,
+      "file": "Saved/Residents/edges-five/epic/24_Watchman/raised-edge1-1__noon.png",
+      "sha256": "0bef0dcf1af0687c6c3165573380f54afa20dabf19cd39a2f87193f18cfd6ea1",
+      "revision": "6a7dc01c94e2ef95fc46150aeed828179ea3862a"
+     },
+     {
+      "lod": 2,
+      "pose": [
+       -6092.42,
+       22214.52,
+       2844.3,
+       -102.16000000000003,
+       -5.9700000000000255
+      ],
+      "ev100": -0.25,
+      "file": "Saved/Residents/edges-five/epic/24_Watchman/raised-edge1-2__noon.png",
+      "sha256": "b1b8f7ea3238e6a055d83f3c59d287ff73c5259aeeb9fcfed4b6511b70d2ff66",
+      "revision": "6a7dc01c94e2ef95fc46150aeed828179ea3862a"
+     }
+    ],
+    "luma": [
+     {
+      "mean": 89.112,
+      "std": 27.944,
+      "deltaX": 15.375,
+      "deltaY": 14.194
+     },
+     {
+      "mean": 88.124,
+      "std": 27.865,
+      "deltaX": 16.297,
+      "deltaY": 11.344
+     }
+    ],
+    "meanAbsoluteDifference": 5.435,
+    "percentile90AbsoluteDifference": 13.0
+   }
+  }
+ ]
+}

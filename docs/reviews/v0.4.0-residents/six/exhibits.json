@@ -1,0 +1,140 @@
+{
+ "sourceRevision": "d5210a1130af0db050c8dcdacde601802ee7f4f0",
+ "files": [
+  {
+   "file": "cast-01-12.webp",
+   "sha256": "98bedaa7d8e922a199e8ce734e0b194c15c4c3833f4cea595209349d31331865",
+   "bytes": 2848526
+  },
+  {
+   "file": "cast-13-24.webp",
+   "sha256": "32e8b23c271163de53dbca4fbe7df8d0206dfe1783aea4bf69c172d4ba48b95d",
+   "bytes": 2895028
+  },
+  {
+   "file": "changes.webp",
+   "sha256": "f7f856fd288621425e3d6223edc8fc1e7946236c87896711b28a4b09d7325d1c",
+   "bytes": 2093298
+  },
+  {
+   "file": "survey.json",
+   "sha256": "89c3476814b331f373f4e0eb63e549e4f54184b67e966b69fb7429f2c3a216dc",
+   "bytes": 30358
+  },
+  {
+   "file": "10-night-head.webp",
+   "sha256": "9a9556048d9eef4c0d49d99e29f600802f8577263344d0107f450ea1e2e6a10c",
+   "bytes": 225228
+  },
+  {
+   "file": "10-plus.webp",
+   "sha256": "0178b7907b0903e2297323dadb1e7c0ece09efca00e846b2aaa8509f1a981128",
+   "bytes": 1514080
+  },
+  {
+   "file": "16-brow.webp",
+   "sha256": "949879160066fec3845412f6df1fc63804eb5f88c6fccac459094668847f4c2d",
+   "bytes": 156288
+  },
+  {
+   "file": "pairs.json",
+   "sha256": "c2428e9b7b41e0d5be1cb6ecbb2dcad59333e020268c5f4210ca7898d23b3364",
+   "bytes": 40031
+  },
+  {
+   "file": "city-pairs.json",
+   "sha256": "549fa5c58fcf9fefc1b9e42c6aec533e81804f90f6a88f4b1121a3483602d905",
+   "bytes": 39589
+  },
+  {
+   "file": "10-city.webp",
+   "sha256": "5b470ad3e1e76aaac2e79780dc7e621a6d70aa804c0ad70a3758b86c57f7eac9",
+   "bytes": 1490456
+  },
+  {
+   "file": "hand.json",
+   "sha256": "b528375f236057aa435eed45ed0cfa5e0be7146b90d0dd00a41e48702da39544",
+   "bytes": 5736
+  },
+  {
+   "file": "matched-cameras.json",
+   "sha256": "98056534dc6eb7f8952c6e25c45734e8f12fe8f40093a4ce051dc179ab777235",
+   "bytes": 52465
+  },
+  {
+   "file": "meeting-epic.webp",
+   "sha256": "3f59a383fe50d1b9283cbb53c233f267b7fc5d369735a40948cf0cdc1c4a5721",
+   "bytes": 1158308
+  },
+  {
+   "file": "meeting-low.webp",
+   "sha256": "c23dbc4e0e22f536bf1c05b2ffba28d2e789d8701fe790081f004ad0aade58f7",
+   "bytes": 663154
+  },
+  {
+   "file": "weather.json",
+   "sha256": "79d5383d4e8312ea2324f66978faecb9999b783879fc70f64a2486958ca671df",
+   "bytes": 20701
+  },
+  {
+   "file": "sessions.json",
+   "sha256": "0d7b8d44496f61837654d465645c10e98196da24a6fa972d2fdfec9b263c7f3d",
+   "bytes": 47461
+  },
+  {
+   "file": "details.json",
+   "sha256": "03592c60db3c0b790d00c25a4f38dbe3d1047c655e1aa6f0c37d745431c2fc63",
+   "bytes": 3145
+  },
+  {
+   "file": "stair.webp",
+   "sha256": "23fa0809e6974e6dbe0463bec0bd945faaf62cbf1fbc290c267ff923a2420a69",
+   "bytes": 272646
+  },
+  {
+   "file": "stair.json",
+   "sha256": "280e3c402eba19a3483726102629a8b65cc00e3d39296f5247f92af9dc92de4d",
+   "bytes": 7780
+  },
+  {
+   "file": "rain-0.webp",
+   "sha256": "fdc27f34ef0002582fdbecd43943ddffc8a22771fcd9770b2f54a27eb8d60f2f",
+   "bytes": 971704
+  },
+  {
+   "file": "rain-1.webp",
+   "sha256": "6c138305797c7b8d08e98e81cfa326674ee7e5db7bc1a82b489ca7349713db2f",
+   "bytes": 920032
+  },
+  {
+   "file": "rain-2.webp",
+   "sha256": "eecbcd9bd382b8690ad5ca4b5fea633578bc5248f8bee10732a0a42e56615c55",
+   "bytes": 1003278
+  },
+  {
+   "file": "rain-3.webp",
+   "sha256": "c03b2523dc97291d5928187bcffa7b1307ae929dfee244c814d6edbf20105b48",
+   "bytes": 959088
+  },
+  {
+   "file": "10-night-hold.webp",
+   "sha256": "27385ba266bd92ab87f076783f962263c0b038a328b7bd8534a03d9ae205f071",
+   "bytes": 573342
+  },
+  {
+   "file": "13-noon-hold.webp",
+   "sha256": "bc7dcb712ec8731e5bdcdcdb3dd6452cb1b542018d4c62ba7a31d9203730ec4b",
+   "bytes": 906632
+  },
+  {
+   "file": "hold.json",
+   "sha256": "65d5a4f75d921926be3352d9c04daa12285f61cc46365a5ff06021f2916cf138",
+   "bytes": 27023
+  },
+  {
+   "file": "10-fringe.json",
+   "sha256": "ca92359c87e057a133df71ee73662a3e65b7a6503bd36984270d2866b5970a21",
+   "bytes": 80598
+  }
+ ]
+}

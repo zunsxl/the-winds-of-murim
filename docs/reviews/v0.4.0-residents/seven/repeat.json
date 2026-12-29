@@ -1,0 +1,1780 @@
+{
+ "folder": "ordered-seven/second",
+ "nativeCrop": [
+  1152,
+  592,
+  1408,
+  848
+ ],
+ "colour": "Pillow L, encoded 8-bit luma",
+ "records": [
+  {
+   "path": "epic/01_Porter/back__noon.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "30ec31e818665d928a53b15235629b066acff4a406187f93b9798270cd8d9c0e",
+   "centreMedian": [
+    51.0,
+    51.0
+   ],
+   "evDelta": 0.0,
+   "sourceFrame": 440,
+   "repeatFrame": 440
+  },
+  {
+   "path": "epic/01_Porter/figure__night.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "05c6b0857b050003544bf9c480d1c8820aa9d51872de04e3199ecd06dd14f9c1",
+   "centreMedian": [
+    42.0,
+    42.0
+   ],
+   "evDelta": 0.0,
+   "sourceFrame": 2639,
+   "repeatFrame": 2639
+  },
+  {
+   "path": "epic/01_Porter/figure__noon.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "a43e08b8d60c30628b1751e4f4a2524757748e85e1b9bcf6b1600149bffb7ee2",
+   "centreMedian": [
+    61.0,
+    61.0
+   ],
+   "evDelta": 4.8e-05,
+   "sourceFrame": 362,
+   "repeatFrame": 362
+  },
+  {
+   "path": "epic/01_Porter/shoulder-closed__noon.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "9af9faa579fa2c91c79205cf805b966fc9ed1dc93f1325d437a530ec9f1eccbf",
+   "centreMedian": [
+    69.0,
+    69.0
+   ],
+   "evDelta": 2.6e-05,
+   "sourceFrame": 540,
+   "repeatFrame": 540
+  },
+  {
+   "path": "epic/01_Porter/shoulder__night.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "aa214df08c538f7a526ae7bc207643c1945e9ab6f7ebfbce0a8077b76281b858",
+   "centreMedian": [
+    55.0,
+    55.0
+   ],
+   "evDelta": 0.0,
+   "sourceFrame": 2717,
+   "repeatFrame": 2717
+  },
+  {
+   "path": "epic/01_Porter/shoulder__noon.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "e4079f209084f7a0d794097840dfb520e13799bd645f678d2e556dac796df79b",
+   "centreMedian": [
+    69.0,
+    69.0
+   ],
+   "evDelta": 0.000131,
+   "sourceFrame": 518,
+   "repeatFrame": 518
+  },
+  {
+   "path": "epic/02_Pilot/back__noon.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "6bc0557a29648e1d654702dbe4c7cc95a09571001bbf748ae8c1d66182852882",
+   "centreMedian": [
+    49.0,
+    49.0
+   ],
+   "evDelta": 0.0,
+   "sourceFrame": 802,
+   "repeatFrame": 802
+  },
+  {
+   "path": "epic/02_Pilot/figure__night.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "a8a434bc8e3478458777fa6e542ccb1c57258f2320d740c12d60ab7136a4ec2a",
+   "centreMedian": [
+    37.0,
+    37.0
+   ],
+   "evDelta": 0.0,
+   "sourceFrame": 2901,
+   "repeatFrame": 2901
+  },
+  {
+   "path": "epic/02_Pilot/figure__noon.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "7bf0f14ada111e19a88adfb7e40d7d58738ae5198dea6bfbaa03166a44bcabf7",
+   "centreMedian": [
+    88.0,
+    88.0
+   ],
+   "evDelta": 0.000308,
+   "sourceFrame": 724,
+   "repeatFrame": 724
+  },
+  {
+   "path": "epic/02_Pilot/shoulder-closed__noon.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "4d01a3816b90b3c6883dede4b8c823966781edcd46bd58987f9ea3c1c1f41e6d",
+   "centreMedian": [
+    67.0,
+    67.0
+   ],
+   "evDelta": 9e-06,
+   "sourceFrame": 902,
+   "repeatFrame": 902
+  },
+  {
+   "path": "epic/02_Pilot/shoulder__night.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "3a8c8a577ce14befc02f51de2260c87c102bc481e851098e7f005b7879cb339c",
+   "centreMedian": [
+    49.0,
+    49.0
+   ],
+   "evDelta": 0.0,
+   "sourceFrame": 2979,
+   "repeatFrame": 2979
+  },
+  {
+   "path": "epic/02_Pilot/shoulder__noon.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "c40e62421b048c3f8ec83d2eb858bd2838ac35170f47d9d5ff35e7d0b8f7b007",
+   "centreMedian": [
+    67.0,
+    67.0
+   ],
+   "evDelta": 0.000209,
+   "sourceFrame": 880,
+   "repeatFrame": 880
+  },
+  {
+   "path": "epic/03_Shipwright/back__noon.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "7e407ec27749b686e49da06e91f51d2d65b393dad52bd248752b02ea41f5817a",
+   "centreMedian": [
+    60.0,
+    60.0
+   ],
+   "evDelta": 0.000335,
+   "sourceFrame": 1164,
+   "repeatFrame": 1164
+  },
+  {
+   "path": "epic/03_Shipwright/figure__night.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "aa34ea4797e38669711bc8be01fea1cd4a7f1f062b544e417fb235cb6f39d2ef",
+   "centreMedian": [
+    36.0,
+    36.0
+   ],
+   "evDelta": 0.0,
+   "sourceFrame": 3163,
+   "repeatFrame": 3163
+  },
+  {
+   "path": "epic/03_Shipwright/figure__noon.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "f56cd1b02eca6324871bfcb9566cc18b9cc49adaed3e9b639ed80a6fdc4b3696",
+   "centreMedian": [
+    46.0,
+    45.0
+   ],
+   "evDelta": 0.0,
+   "sourceFrame": 1086,
+   "repeatFrame": 1086
+  },
+  {
+   "path": "epic/03_Shipwright/shoulder-closed__noon.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "6a2d48185f4f227eaafe2129af4d35573355130e4cc7b4d883d5549dfefc82bf",
+   "centreMedian": [
+    60.0,
+    60.0
+   ],
+   "evDelta": 0.0,
+   "sourceFrame": 1264,
+   "repeatFrame": 1264
+  },
+  {
+   "path": "epic/03_Shipwright/shoulder__night.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "0460fc66d96db6fe5892c2dff8b7c65c4cca2b865e7373561dfebd7682e42b2d",
+   "centreMedian": [
+    40.0,
+    40.0
+   ],
+   "evDelta": 0.0,
+   "sourceFrame": 3241,
+   "repeatFrame": 3241
+  },
+  {
+   "path": "epic/03_Shipwright/shoulder__noon.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "4dc2aef8796d94f51431ab52fd01b79174543f3a96e4b7bad991874eca2f7da0",
+   "centreMedian": [
+    59.0,
+    60.0
+   ],
+   "evDelta": 0.0,
+   "sourceFrame": 1242,
+   "repeatFrame": 1242
+  },
+  {
+   "path": "epic/04_Runner/back__noon.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "e3bfbf7a5263b136f947691f3986619e4cbb1bd9d1bc718fbe5d78a498cefeef",
+   "centreMedian": [
+    53.0,
+    53.0
+   ],
+   "evDelta": 0.0,
+   "sourceFrame": 1526,
+   "repeatFrame": 1526
+  },
+  {
+   "path": "epic/04_Runner/figure__night.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "e683133c9f9ee64122770a0112d0a0e9d7e8cd42a2496db0fc5fbb6c1a0aab1b",
+   "centreMedian": [
+    35.0,
+    35.0
+   ],
+   "evDelta": 0.0,
+   "sourceFrame": 3425,
+   "repeatFrame": 3425
+  },
+  {
+   "path": "epic/04_Runner/figure__noon.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "8b35c3a5c05c27852b2ae0369bba3877327466bbd804f0ade34a3d5de917c0e4",
+   "centreMedian": [
+    64.0,
+    64.0
+   ],
+   "evDelta": 0.0,
+   "sourceFrame": 1448,
+   "repeatFrame": 1448
+  },
+  {
+   "path": "epic/04_Runner/shoulder-closed__noon.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "7b635d970e2221d1c03417ba922bcec05a90ecb5f877db763d9b56a2e02fbbaf",
+   "centreMedian": [
+    46.0,
+    47.0
+   ],
+   "evDelta": 0.0,
+   "sourceFrame": 1626,
+   "repeatFrame": 1626
+  },
+  {
+   "path": "epic/04_Runner/shoulder__night.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "81987423b773520a6243dfff1b4e5ae136490a227062a6f45fe398abc016449c",
+   "centreMedian": [
+    35.0,
+    35.0
+   ],
+   "evDelta": 0.0,
+   "sourceFrame": 3503,
+   "repeatFrame": 3503
+  },
+  {
+   "path": "epic/04_Runner/shoulder__noon.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "426a19c4135d51dcefebaed570755b14dcc3a84d1bd78ed7732d91b132bf45b8",
+   "centreMedian": [
+    46.0,
+    47.0
+   ],
+   "evDelta": 0.0,
+   "sourceFrame": 1604,
+   "repeatFrame": 1604
+  },
+  {
+   "path": "epic/05_TeaFactor/back__noon.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "c2749dd6963859e973f0327d9e6df2274b8fb3936415795dc8e377c0b5fede67",
+   "centreMedian": [
+    57.0,
+    57.0
+   ],
+   "evDelta": 0.0,
+   "sourceFrame": 1888,
+   "repeatFrame": 1888
+  },
+  {
+   "path": "epic/05_TeaFactor/figure__night.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "997f546c7f3e252cedffef1258ddc1e6a5ba6d49f4af841b9528a695589b05c7",
+   "centreMedian": [
+    44.0,
+    44.0
+   ],
+   "evDelta": 0.001294,
+   "sourceFrame": 3687,
+   "repeatFrame": 3687
+  },
+  {
+   "path": "epic/05_TeaFactor/figure__noon.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "f56171f565f7305ee4556446c5e0ba9914d441067f31c315f18047389598dd81",
+   "centreMedian": [
+    32.0,
+    32.0
+   ],
+   "evDelta": 0.0,
+   "sourceFrame": 1810,
+   "repeatFrame": 1810
+  },
+  {
+   "path": "epic/05_TeaFactor/shoulder-closed__noon.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "be42ba3346c274e04a048a0b200d113e3e1c94b4fdcf82946ff8e6c6ec8976ce",
+   "centreMedian": [
+    70.0,
+    70.0
+   ],
+   "evDelta": 0.0,
+   "sourceFrame": 1988,
+   "repeatFrame": 1988
+  },
+  {
+   "path": "epic/05_TeaFactor/shoulder__night.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "ac6079fadb2c57e2b448d2d43011c4e0bea48b76668ad29a89ed7848718fadf4",
+   "centreMedian": [
+    51.0,
+    51.0
+   ],
+   "evDelta": 0.0,
+   "sourceFrame": 3765,
+   "repeatFrame": 3765
+  },
+  {
+   "path": "epic/05_TeaFactor/shoulder__noon.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "a984152589da3d45bc877472a3ade7187abedc9a408d44342d96477770efa988",
+   "centreMedian": [
+    70.0,
+    70.0
+   ],
+   "evDelta": 0.0,
+   "sourceFrame": 1966,
+   "repeatFrame": 1966
+  },
+  {
+   "path": "epic/06_FishSeller/back__noon.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "0e332642f0a72350d2fccd5c22f72991bd1074e8b4413fb221cb78f34edbdf9d",
+   "centreMedian": [
+    44.0,
+    44.0
+   ],
+   "evDelta": 0.0,
+   "sourceFrame": 2250,
+   "repeatFrame": 2250
+  },
+  {
+   "path": "epic/06_FishSeller/figure__night.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "1cbfc7a92afac3f41a518435759f258f168078223f9f73ee298945322a7dc921",
+   "centreMedian": [
+    63.0,
+    63.0
+   ],
+   "evDelta": 0.0,
+   "sourceFrame": 4115,
+   "repeatFrame": 4115
+  },
+  {
+   "path": "epic/06_FishSeller/figure__noon.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "903cfe879041ccd05beec364775d15ffb9de4adccd6adbd5faca614b60113c7e",
+   "centreMedian": [
+    81.0,
+    80.0
+   ],
+   "evDelta": 0.01999,
+   "sourceFrame": 2172,
+   "repeatFrame": 2172
+  },
+  {
+   "path": "epic/06_FishSeller/shoulder-closed__noon.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "3d26f5ef8f492136d57e8f60596346bd78c23ac107c2db31d42490b399f8a0c3",
+   "centreMedian": [
+    62.0,
+    62.0
+   ],
+   "evDelta": 0.000222,
+   "sourceFrame": 2350,
+   "repeatFrame": 2350
+  },
+  {
+   "path": "epic/06_FishSeller/shoulder__night.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "7cd73f708ea91b1633ce126c73d01cc414b534608e497f9f65fc700ba75d7c64",
+   "centreMedian": [
+    77.0,
+    77.0
+   ],
+   "evDelta": 0.0,
+   "sourceFrame": 4193,
+   "repeatFrame": 4193
+  },
+  {
+   "path": "epic/06_FishSeller/shoulder__noon.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "c32df960afc3425f4ef0667cafb3b6e9f22efac63ef6a2bda58f47d3d9b08124",
+   "centreMedian": [
+    60.0,
+    60.0
+   ],
+   "evDelta": 7.7e-05,
+   "sourceFrame": 2328,
+   "repeatFrame": 2328
+  },
+  {
+   "path": "epic/07_Dyer/back__noon.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "2135bb5eb1474a1f78968d3fe72aa92a63009569f266700ccf9ef6512762397d",
+   "centreMedian": [
+    26.0,
+    26.0
+   ],
+   "evDelta": 0.0,
+   "sourceFrame": 4639,
+   "repeatFrame": 4639
+  },
+  {
+   "path": "epic/07_Dyer/figure__night.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "2db8c8010b23b11dc6e680829ea02e00bd8adbb411af83b8863fe545f335effe",
+   "centreMedian": [
+    51.0,
+    51.0
+   ],
+   "evDelta": 0.0,
+   "sourceFrame": 6838,
+   "repeatFrame": 6838
+  },
+  {
+   "path": "epic/07_Dyer/figure__noon.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "6bea907886a7139286f48e2b37a35bb903d0d9b57cc621e7154bf8bfc150e3ce",
+   "centreMedian": [
+    42.0,
+    43.0
+   ],
+   "evDelta": 0.0,
+   "sourceFrame": 4561,
+   "repeatFrame": 4561
+  },
+  {
+   "path": "epic/07_Dyer/shoulder-closed__noon.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "8cc076061ec6d25f26800fbd96e76451d91ced699afd42473714ea80e4c5bb56",
+   "centreMedian": [
+    36.0,
+    36.0
+   ],
+   "evDelta": 0.0,
+   "sourceFrame": 4739,
+   "repeatFrame": 4739
+  },
+  {
+   "path": "epic/07_Dyer/shoulder__night.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "578da79562987029146ca470771a37902217a6fe1075ab0b38104e406ddb3f57",
+   "centreMedian": [
+    46.0,
+    46.0
+   ],
+   "evDelta": 0.0,
+   "sourceFrame": 6916,
+   "repeatFrame": 6916
+  },
+  {
+   "path": "epic/07_Dyer/shoulder__noon.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "43fe06768f27c0ce455a18b7a7180e5270466a9e24b6ccebea8e66519ca44a6b",
+   "centreMedian": [
+    35.0,
+    35.0
+   ],
+   "evDelta": 0.0,
+   "sourceFrame": 4717,
+   "repeatFrame": 4717
+  },
+  {
+   "path": "epic/08_Cook/back__noon.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "fbd5026fdab743d1a230eeeeb15c5e8ec6627983621c62d89e690b8b4c2b3c89",
+   "centreMedian": [
+    45.0,
+    46.0
+   ],
+   "evDelta": 0.0,
+   "sourceFrame": 5001,
+   "repeatFrame": 5001
+  },
+  {
+   "path": "epic/08_Cook/figure__night.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "8c8d9576c0cc2a71e4b2b9584c25b62278cd6b27bca675aedabd73fe1ac7c586",
+   "centreMedian": [
+    50.0,
+    50.0
+   ],
+   "evDelta": 0.0,
+   "sourceFrame": 7100,
+   "repeatFrame": 7100
+  },
+  {
+   "path": "epic/08_Cook/figure__noon.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "d639d2a80e4c7bbee26e3b3c8b2d429b501fc0b14465315b1394047857fb5293",
+   "centreMedian": [
+    35.0,
+    35.0
+   ],
+   "evDelta": 0.0,
+   "sourceFrame": 4923,
+   "repeatFrame": 4923
+  },
+  {
+   "path": "epic/08_Cook/shoulder-closed__noon.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "e3134f2283e42415f764f522a2b47b2c94babed2ec177cd02ae409ee22b8d88b",
+   "centreMedian": [
+    53.0,
+    52.0
+   ],
+   "evDelta": 0.0,
+   "sourceFrame": 5101,
+   "repeatFrame": 5101
+  },
+  {
+   "path": "epic/08_Cook/shoulder__night.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "d43a1ed4037bf1f84ad008b48356886337203b6bfcac3c894632cfb83c7b4c6f",
+   "centreMedian": [
+    78.0,
+    78.0
+   ],
+   "evDelta": 0.0,
+   "sourceFrame": 7178,
+   "repeatFrame": 7178
+  },
+  {
+   "path": "epic/08_Cook/shoulder__noon.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "645680bf26da71332d7b36f2ffa64179b0b48fd15b183812dea46129d4275f02",
+   "centreMedian": [
+    53.0,
+    52.0
+   ],
+   "evDelta": 0.0,
+   "sourceFrame": 5079,
+   "repeatFrame": 5079
+  },
+  {
+   "path": "epic/09_Inspector/back__noon.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "daf08dd872a2c92d52705073a6e1321e4534f1bc687da396350825740c1d37f7",
+   "centreMedian": [
+    54.0,
+    54.0
+   ],
+   "evDelta": 0.0,
+   "sourceFrame": 5363,
+   "repeatFrame": 5363
+  },
+  {
+   "path": "epic/09_Inspector/figure__night.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "59b6b868103e08eca741b50494b91182acc0de703358d8c67479d529411ed8c2",
+   "centreMedian": [
+    59.0,
+    59.0
+   ],
+   "evDelta": 0.0,
+   "sourceFrame": 7362,
+   "repeatFrame": 7362
+  },
+  {
+   "path": "epic/09_Inspector/figure__noon.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "625573d01df685ad3f73ba7fc1b29a7ff350dfa75a2d4ce6bc886cdd0d95ef9f",
+   "centreMedian": [
+    92.0,
+    92.0
+   ],
+   "evDelta": 0.0,
+   "sourceFrame": 5285,
+   "repeatFrame": 5285
+  },
+  {
+   "path": "epic/09_Inspector/shoulder-closed__noon.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "1009eca3b51f18e795f57bde930602e88b9807fb6fc0e72af8c4434b8fddc502",
+   "centreMedian": [
+    91.0,
+    91.0
+   ],
+   "evDelta": 0.0,
+   "sourceFrame": 5463,
+   "repeatFrame": 5463
+  },
+  {
+   "path": "epic/09_Inspector/shoulder__night.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "b7d208a1f48bef0f6a85b910abd4f4ed489d78e23f7678d50100d6a8d71bb4c7",
+   "centreMedian": [
+    67.0,
+    67.0
+   ],
+   "evDelta": 0.0,
+   "sourceFrame": 7440,
+   "repeatFrame": 7440
+  },
+  {
+   "path": "epic/09_Inspector/shoulder__noon.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "3c926638ca46cd013d7f82056e30d32eb605941c40c6e18bfff1ea73731240fb",
+   "centreMedian": [
+    91.0,
+    91.0
+   ],
+   "evDelta": 0.0,
+   "sourceFrame": 5441,
+   "repeatFrame": 5441
+  },
+  {
+   "path": "epic/10_Scribe/back__noon.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "09db59c913d4a1899220ba5ae1519955fcd6d8580c19fb37869d00eeb073e407",
+   "centreMedian": [
+    32.0,
+    32.0
+   ],
+   "evDelta": 0.0,
+   "sourceFrame": 5725,
+   "repeatFrame": 5725
+  },
+  {
+   "path": "epic/10_Scribe/figure__night.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "3fe113c0c06959d86396330b8f798160f2979a399355f7b2d9431c6903f95fdc",
+   "centreMedian": [
+    52.0,
+    52.0
+   ],
+   "evDelta": 0.0,
+   "sourceFrame": 7624,
+   "repeatFrame": 7624
+  },
+  {
+   "path": "epic/10_Scribe/figure__noon.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "c8d2f069d7e8294f05dd8eed498f641c44e24d01302d29584798ee5915ebbba5",
+   "centreMedian": [
+    53.0,
+    53.0
+   ],
+   "evDelta": 0.0,
+   "sourceFrame": 5647,
+   "repeatFrame": 5647
+  },
+  {
+   "path": "epic/10_Scribe/shoulder-closed__noon.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "549eae21c9fd97daffcee394fbdd68eadaf53a68270553e68fa3ac18b29b6de8",
+   "centreMedian": [
+    60.0,
+    60.0
+   ],
+   "evDelta": 0.0,
+   "sourceFrame": 5825,
+   "repeatFrame": 5825
+  },
+  {
+   "path": "epic/10_Scribe/shoulder__night.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "6605e4e3347c5b664b4779d5295de9322bf826b7b56f94e57ea02b5638e21ce8",
+   "centreMedian": [
+    63.0,
+    63.0
+   ],
+   "evDelta": 0.0,
+   "sourceFrame": 7702,
+   "repeatFrame": 7702
+  },
+  {
+   "path": "epic/10_Scribe/shoulder__noon.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "72c5dd403ef88494dc97926ab195f4daea6a7d1db77e2b3ff17052ec809e6669",
+   "centreMedian": [
+    60.0,
+    60.0
+   ],
+   "evDelta": 0.0,
+   "sourceFrame": 5803,
+   "repeatFrame": 5803
+  },
+  {
+   "path": "epic/11_Constable/back__noon.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "bc5664f3c2b6198a534b9d09dc6754c7d7583016198dbc5ad153b4dff39add91",
+   "centreMedian": [
+    43.0,
+    43.0
+   ],
+   "evDelta": 0.0,
+   "sourceFrame": 6087,
+   "repeatFrame": 6087
+  },
+  {
+   "path": "epic/11_Constable/figure__night.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "7903c2cd58100e1623defefc6587772e646c9ece967fc218fa09b3727e4897a0",
+   "centreMedian": [
+    39.0,
+    39.0
+   ],
+   "evDelta": 0.0,
+   "sourceFrame": 7886,
+   "repeatFrame": 7886
+  },
+  {
+   "path": "epic/11_Constable/figure__noon.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "d9f8f16d1272f918c190cdab5a8522f68eb9ea34af79da27679dc61bf849a8fc",
+   "centreMedian": [
+    56.0,
+    56.0
+   ],
+   "evDelta": 0.0,
+   "sourceFrame": 6009,
+   "repeatFrame": 6009
+  },
+  {
+   "path": "epic/11_Constable/shoulder-closed__noon.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "abae65708be87a6d477e2bb39517b0e4ed36f68c7a4de610b5e751c157061974",
+   "centreMedian": [
+    73.0,
+    73.0
+   ],
+   "evDelta": 0.0,
+   "sourceFrame": 6187,
+   "repeatFrame": 6187
+  },
+  {
+   "path": "epic/11_Constable/shoulder__night.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "50a1fcb711775c373f25d9b0b71d6bfdb4c277ee467a1a963144f2e2476fd91c",
+   "centreMedian": [
+    48.0,
+    48.0
+   ],
+   "evDelta": 0.0,
+   "sourceFrame": 7964,
+   "repeatFrame": 7964,
+   "sample": [
+    890,
+    613,
+    954,
+    677
+   ],
+   "wallY": [
+    54.0,
+    54.0
+   ]
+  },
+  {
+   "path": "epic/11_Constable/shoulder__noon.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "681d306bba59a23ce0480935603fdb9cd78a467fc1d718b968d86fb7b1befe17",
+   "centreMedian": [
+    73.0,
+    73.0
+   ],
+   "evDelta": 0.0,
+   "sourceFrame": 6165,
+   "repeatFrame": 6165,
+   "sample": [
+    890,
+    613,
+    954,
+    677
+   ],
+   "wallY": [
+    165.0,
+    165.0
+   ]
+  },
+  {
+   "path": "epic/12_Broker/back__noon.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "4a47f7890751714ac1026992c1cb65f10f433f9097406b94bda76844a0355567",
+   "centreMedian": [
+    23.0,
+    23.0
+   ],
+   "evDelta": 0.0,
+   "sourceFrame": 6449,
+   "repeatFrame": 6449
+  },
+  {
+   "path": "epic/12_Broker/figure__night.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "f20a0373b581bc5ed4c53a68370117b6dcd9ee70d2d441ff4ea900b742b1d01c",
+   "centreMedian": [
+    59.0,
+    59.0
+   ],
+   "evDelta": 0.0,
+   "sourceFrame": 8314,
+   "repeatFrame": 8314
+  },
+  {
+   "path": "epic/12_Broker/figure__noon.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "7b82569fd45fa62348c332da2b78a848b8c4fad700fa3052c60231f045a803b2",
+   "centreMedian": [
+    47.0,
+    47.0
+   ],
+   "evDelta": 0.0,
+   "sourceFrame": 6371,
+   "repeatFrame": 6371
+  },
+  {
+   "path": "epic/12_Broker/shoulder-closed__noon.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "85161dbcf10f4039a72cf2f6db563e2e85220d08b1386c5b41d7be9e324e8831",
+   "centreMedian": [
+    56.0,
+    56.0
+   ],
+   "evDelta": 0.0,
+   "sourceFrame": 6549,
+   "repeatFrame": 6549
+  },
+  {
+   "path": "epic/12_Broker/shoulder__night.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "1fc976ba34b1af907406fb754d148550037d4a29c849101dbc0c6bf1bc32fbe0",
+   "centreMedian": [
+    58.0,
+    58.0
+   ],
+   "evDelta": 0.0,
+   "sourceFrame": 8392,
+   "repeatFrame": 8392
+  },
+  {
+   "path": "epic/12_Broker/shoulder__noon.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "3f802c3ae4b920936181a32bbee1ffc4f0fcfaa7b2b2ab05fca78339841989b2",
+   "centreMedian": [
+    56.0,
+    56.0
+   ],
+   "evDelta": 0.0,
+   "sourceFrame": 6527,
+   "repeatFrame": 6527
+  },
+  {
+   "path": "epic/13_TeaHost/back__noon.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "988ac2bce7c3fb4bff4f6034378685f85b702aa1bea4b5912a68389c74eeb04a",
+   "centreMedian": [
+    40.0,
+    33.0
+   ],
+   "evDelta": 0.0,
+   "sourceFrame": 8838,
+   "repeatFrame": 8838
+  },
+  {
+   "path": "epic/13_TeaHost/figure__night.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "f890dcd51ab5e11340eda87595063ec5fa2c928c71eb83b8d1615eea08488ee4",
+   "centreMedian": [
+    55.0,
+    55.0
+   ],
+   "evDelta": 9e-06,
+   "sourceFrame": 11037,
+   "repeatFrame": 11037
+  },
+  {
+   "path": "epic/13_TeaHost/figure__noon.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "ee84b34281f814023740af1b74483bac8045e6dc5239ffabc1c52500627dadc3",
+   "centreMedian": [
+    52.0,
+    51.0
+   ],
+   "evDelta": 0.0,
+   "sourceFrame": 8760,
+   "repeatFrame": 8760
+  },
+  {
+   "path": "epic/13_TeaHost/shoulder-closed__noon.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "7f1446c8f95dce5cffdce8258fa8573c22c21a5cf265a8451dfc671b498b6992",
+   "centreMedian": [
+    77.0,
+    76.0
+   ],
+   "evDelta": 0.0,
+   "sourceFrame": 8938,
+   "repeatFrame": 8938
+  },
+  {
+   "path": "epic/13_TeaHost/shoulder__night.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "408bcf333c8cfb240315bce2925c78f74f66942b1d327397b3014f9c95534877",
+   "centreMedian": [
+    64.0,
+    64.0
+   ],
+   "evDelta": 0.0,
+   "sourceFrame": 11115,
+   "repeatFrame": 11115,
+   "sample": [
+    1248,
+    365,
+    1312,
+    423
+   ],
+   "wallY": [
+    30.0,
+    30.0
+   ]
+  },
+  {
+   "path": "epic/13_TeaHost/shoulder__noon.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "9858139b82e0b11d8683f06f4d4f5582a4f9e2632e93d4c8e659306d8cfea434",
+   "centreMedian": [
+    77.0,
+    76.0
+   ],
+   "evDelta": 0.0,
+   "sourceFrame": 8916,
+   "repeatFrame": 8916,
+   "sample": [
+    1248,
+    365,
+    1312,
+    423
+   ],
+   "wallY": [
+    144.0,
+    144.0
+   ]
+  },
+  {
+   "path": "epic/14_LanternMaker/back__noon.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "1705e4ffd6c2a9bf0dce598bfaefa6cff45dde1ae7897ebf8187d7af84bc9824",
+   "centreMedian": [
+    37.0,
+    38.0
+   ],
+   "evDelta": 0.0,
+   "sourceFrame": 9200,
+   "repeatFrame": 9200
+  },
+  {
+   "path": "epic/14_LanternMaker/figure__night.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "17f79f7eee8be97975f668448e3de579e31d86a85b6435fe7d9a42b0f14017af",
+   "centreMedian": [
+    32.0,
+    32.0
+   ],
+   "evDelta": 0.0,
+   "sourceFrame": 11299,
+   "repeatFrame": 11299
+  },
+  {
+   "path": "epic/14_LanternMaker/figure__noon.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "5b16f9aa47277e8d806333c6cdfea878e1b12dfd5c95750a5474036fa8c4c5ea",
+   "centreMedian": [
+    34.0,
+    34.0
+   ],
+   "evDelta": 0.0,
+   "sourceFrame": 9122,
+   "repeatFrame": 9122
+  },
+  {
+   "path": "epic/14_LanternMaker/shoulder-closed__noon.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "418854708c200e81f862cbb1e51d8f66805e679afd3ff61620a1a38a814c06a1",
+   "centreMedian": [
+    45.0,
+    45.0
+   ],
+   "evDelta": 0.0,
+   "sourceFrame": 9300,
+   "repeatFrame": 9300
+  },
+  {
+   "path": "epic/14_LanternMaker/shoulder__night.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "564067464d0cfd4615b96aa8dbfe78be6ceffb7ddedf2ae9d1f405cb5ad0be0a",
+   "centreMedian": [
+    38.0,
+    38.0
+   ],
+   "evDelta": 0.0,
+   "sourceFrame": 11377,
+   "repeatFrame": 11377
+  },
+  {
+   "path": "epic/14_LanternMaker/shoulder__noon.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "7f9f74c12ce4b8cd097d7c709ddc40b308ae4e77209918fc3dd9868083ddfcbf",
+   "centreMedian": [
+    45.0,
+    45.0
+   ],
+   "evDelta": 0.0,
+   "sourceFrame": 9278,
+   "repeatFrame": 9278
+  },
+  {
+   "path": "epic/15_Instructor/back__noon.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "294046c9a27e1612c5ff59f2da35cf210b715a99901471416b55368047faa5ee",
+   "centreMedian": [
+    65.0,
+    65.0
+   ],
+   "evDelta": 0.0,
+   "sourceFrame": 9562,
+   "repeatFrame": 9562
+  },
+  {
+   "path": "epic/15_Instructor/figure__night.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "40eb6599942fd39b11fe7eee57bac846908915da73475fb3107c8beecb820064",
+   "centreMedian": [
+    34.0,
+    34.0
+   ],
+   "evDelta": 0.0,
+   "sourceFrame": 11561,
+   "repeatFrame": 11561
+  },
+  {
+   "path": "epic/15_Instructor/figure__noon.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "4692c5834f93000a1bcba163381479c35871946e2d5db0dc1973d8a6104abb79",
+   "centreMedian": [
+    67.0,
+    67.0
+   ],
+   "evDelta": 0.0,
+   "sourceFrame": 9484,
+   "repeatFrame": 9484
+  },
+  {
+   "path": "epic/15_Instructor/shoulder-closed__noon.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "3f5694f21ac38f9558f1607fa5acba2ecfe8a1e055e0c0f4d19dfd81b8ff553b",
+   "centreMedian": [
+    67.0,
+    69.0
+   ],
+   "evDelta": 0.0,
+   "sourceFrame": 9662,
+   "repeatFrame": 9662
+  },
+  {
+   "path": "epic/15_Instructor/shoulder__night.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "9c869bf711d6eb6dc284089b405119d466c6b3cbb65663fbd28d2b9b9db9c7e9",
+   "centreMedian": [
+    63.0,
+    63.0
+   ],
+   "evDelta": 0.0,
+   "sourceFrame": 11639,
+   "repeatFrame": 11639
+  },
+  {
+   "path": "epic/15_Instructor/shoulder__noon.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "6924847ae32eda4da5f68214b4cd89acd90007301d2c74c90f7c9a894e22ad78",
+   "centreMedian": [
+    67.0,
+    69.0
+   ],
+   "evDelta": 0.0,
+   "sourceFrame": 9640,
+   "repeatFrame": 9640
+  },
+  {
+   "path": "epic/16_Escort/back__noon.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "8d45d5bb4473bd284ace846bc0cd36077bce3f53d0f33f6ab45047c3216ca2dd",
+   "centreMedian": [
+    34.0,
+    34.0
+   ],
+   "evDelta": 0.0,
+   "sourceFrame": 9924,
+   "repeatFrame": 9924
+  },
+  {
+   "path": "epic/16_Escort/figure__night.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "93cf66a28eeac8ef6bf2fcb0ec4fd7304f64636c7aa639d5cba65066983769c9",
+   "centreMedian": [
+    37.0,
+    37.0
+   ],
+   "evDelta": 0.0,
+   "sourceFrame": 11823,
+   "repeatFrame": 11823
+  },
+  {
+   "path": "epic/16_Escort/figure__noon.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "caa66df6b35ba1e5233225405e27a1bec358c6d3fcf8d6a4def0b5330fe04446",
+   "centreMedian": [
+    65.0,
+    66.0
+   ],
+   "evDelta": 0.0,
+   "sourceFrame": 9846,
+   "repeatFrame": 9846
+  },
+  {
+   "path": "epic/16_Escort/shoulder-closed__noon.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "2388e05cbdb74aac3e10b5134c6735e80cd87c06cbf195e1e8afb85a2a842e30",
+   "centreMedian": [
+    52.0,
+    52.0
+   ],
+   "evDelta": 0.0,
+   "sourceFrame": 10024,
+   "repeatFrame": 10024
+  },
+  {
+   "path": "epic/16_Escort/shoulder__night.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "1577a732ab0e2dce9fd95f07acf653ce04c17f79c43eff402470631ef7b78e17",
+   "centreMedian": [
+    42.0,
+    42.0
+   ],
+   "evDelta": 0.0,
+   "sourceFrame": 11901,
+   "repeatFrame": 11901
+  },
+  {
+   "path": "epic/16_Escort/shoulder__noon.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "f04763616f5b825485979b70f2a71085bbb8eba5680ab3961dd5b93bb34b4109",
+   "centreMedian": [
+    52.0,
+    52.0
+   ],
+   "evDelta": 0.0,
+   "sourceFrame": 10002,
+   "repeatFrame": 10002
+  },
+  {
+   "path": "epic/17_Orchard/back__noon.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "9cf8066b1855c95fccd0a6b2f63ce703a2cd493719bfc078ac99d133f404ff1e",
+   "centreMedian": [
+    53.0,
+    53.0
+   ],
+   "evDelta": 0.0,
+   "sourceFrame": 10286,
+   "repeatFrame": 10286
+  },
+  {
+   "path": "epic/17_Orchard/figure__night.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "ecf8d16fe60cb6201347713df2e1284d3a735a729e0cadf683480a16fa481230",
+   "centreMedian": [
+    36.0,
+    36.0
+   ],
+   "evDelta": 0.0,
+   "sourceFrame": 12085,
+   "repeatFrame": 12085
+  },
+  {
+   "path": "epic/17_Orchard/figure__noon.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "4ce1c3e4156e8e95ce017ce84f0fea7c146ffb7e03cbc1a67b16e44078d38ac2",
+   "centreMedian": [
+    80.0,
+    80.0
+   ],
+   "evDelta": 0.0,
+   "sourceFrame": 10208,
+   "repeatFrame": 10208
+  },
+  {
+   "path": "epic/17_Orchard/shoulder-closed__noon.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "24f5c99ca4cc83e48795f0cfdabdfbe27de42c537fb0de8f8d121505bc0e8870",
+   "centreMedian": [
+    73.0,
+    73.0
+   ],
+   "evDelta": 0.0,
+   "sourceFrame": 10386,
+   "repeatFrame": 10386
+  },
+  {
+   "path": "epic/17_Orchard/shoulder__night.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "f3f30400c66da737956a10afa6c93f74a5dc26cf7e65ae560f293469faad17e0",
+   "centreMedian": [
+    42.0,
+    42.0
+   ],
+   "evDelta": 0.0,
+   "sourceFrame": 12163,
+   "repeatFrame": 12163
+  },
+  {
+   "path": "epic/17_Orchard/shoulder__noon.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "2c386f297d029c5f2efa2a8f010abd27320c08fbaf79ca12cfe672611bbfb5d0",
+   "centreMedian": [
+    73.0,
+    73.0
+   ],
+   "evDelta": 0.0,
+   "sourceFrame": 10364,
+   "repeatFrame": 10364
+  },
+  {
+   "path": "epic/18_Weaver/back__noon.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "d88513f3831c1484d5cc435defdcf6971196af4b70fe787839aba6b2e693ffb0",
+   "centreMedian": [
+    39.0,
+    39.0
+   ],
+   "evDelta": 0.0,
+   "sourceFrame": 10648,
+   "repeatFrame": 10648
+  },
+  {
+   "path": "epic/18_Weaver/figure__night.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "3869ec2d4a8e5fd8ad6567845e03ac6b68acd7102eb5af45eb24fccc2132613e",
+   "centreMedian": [
+    34.0,
+    34.0
+   ],
+   "evDelta": 0.0,
+   "sourceFrame": 12513,
+   "repeatFrame": 12513
+  },
+  {
+   "path": "epic/18_Weaver/figure__noon.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "60432a9806e4506d1d3ee454a261e6565fe45c57b1b8ecfd86cef7552b2f90c3",
+   "centreMedian": [
+    86.0,
+    86.0
+   ],
+   "evDelta": 0.0,
+   "sourceFrame": 10570,
+   "repeatFrame": 10570
+  },
+  {
+   "path": "epic/18_Weaver/shoulder-closed__noon.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "350c787a3a4a9396c87b3278d226f6227a4e6c24ece3b53b4ef208b4f90e5b34",
+   "centreMedian": [
+    104.0,
+    104.0
+   ],
+   "evDelta": 0.0,
+   "sourceFrame": 10748,
+   "repeatFrame": 10748
+  },
+  {
+   "path": "epic/18_Weaver/shoulder__night.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "5b12e709174af32cc43bbcfdc6448d9d38b3b248720c07207e6a3a24d14ce2b4",
+   "centreMedian": [
+    47.0,
+    47.0
+   ],
+   "evDelta": 0.0,
+   "sourceFrame": 12591,
+   "repeatFrame": 12591
+  },
+  {
+   "path": "epic/18_Weaver/shoulder__noon.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "1426d2f148b862b6d440c77638b3d7bbc3087c88d53ee937ef93d3848202a11f",
+   "centreMedian": [
+    104.0,
+    104.0
+   ],
+   "evDelta": 0.0,
+   "sourceFrame": 10726,
+   "repeatFrame": 10726
+  },
+  {
+   "path": "epic/19_Mender/back__noon.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "6687cfa39fcb7b4c73f4f127b04bb2f4a87b7f2cb0be50117bf6ce239c20ccbe",
+   "centreMedian": [
+    45.0,
+    45.0
+   ],
+   "evDelta": 0.0,
+   "sourceFrame": 13037,
+   "repeatFrame": 13037
+  },
+  {
+   "path": "epic/19_Mender/figure__night.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "ff2321676d4415cfcd379f3effe2c053201089bcdebbf82fb489a63a8c1d9943",
+   "centreMedian": [
+    33.0,
+    33.0
+   ],
+   "evDelta": 0.0,
+   "sourceFrame": 15236,
+   "repeatFrame": 15236
+  },
+  {
+   "path": "epic/19_Mender/figure__noon.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "32286787126f47d29c4477d5be1adcf829a18aee67f813ef353cb21e88f93a3f",
+   "centreMedian": [
+    34.0,
+    34.0
+   ],
+   "evDelta": 0.0,
+   "sourceFrame": 12959,
+   "repeatFrame": 12959
+  },
+  {
+   "path": "epic/19_Mender/shoulder-closed__noon.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "b8f87a74572e8f2889e3d81192c178ec8e88cca051c17f2191275a1186708e93",
+   "centreMedian": [
+    44.0,
+    44.0
+   ],
+   "evDelta": 0.0,
+   "sourceFrame": 13137,
+   "repeatFrame": 13137
+  },
+  {
+   "path": "epic/19_Mender/shoulder__night.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "e5c7bc9f85c8d089fbd1877d81212c28b6545f1594ae24a9693476121793c30e",
+   "centreMedian": [
+    42.0,
+    42.0
+   ],
+   "evDelta": 0.0,
+   "sourceFrame": 15314,
+   "repeatFrame": 15314
+  },
+  {
+   "path": "epic/19_Mender/shoulder__noon.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "e5abcf272e5afaa28b75a84e6176f283b55c14e3528286658814077b5210cff3",
+   "centreMedian": [
+    43.0,
+    44.0
+   ],
+   "evDelta": 0.0,
+   "sourceFrame": 13115,
+   "repeatFrame": 13115
+  },
+  {
+   "path": "epic/20_WaterCarrier/back__noon.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "ea359e818869a0c2401df382e32e6351cd728713900d120b633bdc70055c01fa",
+   "centreMedian": [
+    47.0,
+    47.0
+   ],
+   "evDelta": 0.0,
+   "sourceFrame": 13399,
+   "repeatFrame": 13399
+  },
+  {
+   "path": "epic/20_WaterCarrier/figure__night.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "7d079d85d00b2b2ba2b17a5ca23924fee0a50c540c389a7afd55a4d930380d74",
+   "centreMedian": [
+    35.0,
+    35.0
+   ],
+   "evDelta": 0.0,
+   "sourceFrame": 15498,
+   "repeatFrame": 15498
+  },
+  {
+   "path": "epic/20_WaterCarrier/figure__noon.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "4b263777f00125fa202c399146515f15f27386cbd50e4cc951560c613e20f77e",
+   "centreMedian": [
+    52.0,
+    53.0
+   ],
+   "evDelta": 0.0,
+   "sourceFrame": 13321,
+   "repeatFrame": 13321
+  },
+  {
+   "path": "epic/20_WaterCarrier/shoulder-closed__noon.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "14e49184f9f1a76d7e626b3936484dfff2356fcfd346486b6fa575a2ddc0285c",
+   "centreMedian": [
+    57.0,
+    57.0
+   ],
+   "evDelta": 0.0,
+   "sourceFrame": 13499,
+   "repeatFrame": 13499
+  },
+  {
+   "path": "epic/20_WaterCarrier/shoulder__night.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "4ac5af41ba2e8b6dac8fbed3b46fe1f02031047c39dbf606fd39edbd0b3b3502",
+   "centreMedian": [
+    53.0,
+    53.0
+   ],
+   "evDelta": 0.0,
+   "sourceFrame": 15576,
+   "repeatFrame": 15576
+  },
+  {
+   "path": "epic/20_WaterCarrier/shoulder__noon.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "d1a9dbad5e626b3369d71edc02dc0a00c8c6f6c7702954dbe863a1898660ae03",
+   "centreMedian": [
+    57.0,
+    57.0
+   ],
+   "evDelta": 0.0,
+   "sourceFrame": 13477,
+   "repeatFrame": 13477
+  },
+  {
+   "path": "epic/21_Florist/back__noon.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "96da639ca8f1a54d20bbdf72a68864d4bb0c5b270e9505d3845a4d766f5d57b1",
+   "centreMedian": [
+    60.0,
+    60.0
+   ],
+   "evDelta": 0.0,
+   "sourceFrame": 13761,
+   "repeatFrame": 13761
+  },
+  {
+   "path": "epic/21_Florist/figure__night.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "1c2e995e9c6ef13867f1ececc0bed44096ca869f143ccfd8b8068c8df05a3453",
+   "centreMedian": [
+    54.0,
+    54.0
+   ],
+   "evDelta": 0.0,
+   "sourceFrame": 15760,
+   "repeatFrame": 15760
+  },
+  {
+   "path": "epic/21_Florist/figure__noon.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "c5e58946d590f76642fb6d2a042dd0a3b47bbfa009ad0f2eb1687188509e429b",
+   "centreMedian": [
+    58.0,
+    57.0
+   ],
+   "evDelta": 0.0,
+   "sourceFrame": 13683,
+   "repeatFrame": 13683
+  },
+  {
+   "path": "epic/21_Florist/shoulder-closed__noon.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "98ec5ee524d3076fec21a02c219c4c66825656c5f00a1ab6c39d8b74baf01386",
+   "centreMedian": [
+    62.0,
+    62.0
+   ],
+   "evDelta": 0.0,
+   "sourceFrame": 13861,
+   "repeatFrame": 13861
+  },
+  {
+   "path": "epic/21_Florist/shoulder__night.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "00a92656463b9aa09f8331b9d1598943be57fdaedc1f51e85609082f5a8ffc68",
+   "centreMedian": [
+    84.0,
+    85.0
+   ],
+   "evDelta": 0.0,
+   "sourceFrame": 15838,
+   "repeatFrame": 15838
+  },
+  {
+   "path": "epic/21_Florist/shoulder__noon.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "94ab6a9eb2c44368b9587cc05954e8b49d353f0aafca5b3b6c2dd83937b6e0cc",
+   "centreMedian": [
+    62.0,
+    62.0
+   ],
+   "evDelta": 0.0,
+   "sourceFrame": 13839,
+   "repeatFrame": 13839
+  },
+  {
+   "path": "epic/22_Attendant/back__noon.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "3dace334f7717933b019ace8e40398a6eee9c0a71d742a3660cf151bfcfaeca0",
+   "centreMedian": [
+    22.0,
+    22.0
+   ],
+   "evDelta": 0.0,
+   "sourceFrame": 14123,
+   "repeatFrame": 14123
+  },
+  {
+   "path": "epic/22_Attendant/figure__night.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "d27a13be680a0ad61744196dbcb949adea575170cdf640cc523b3b459305db66",
+   "centreMedian": [
+    47.0,
+    47.0
+   ],
+   "evDelta": 0.0,
+   "sourceFrame": 16022,
+   "repeatFrame": 16022
+  },
+  {
+   "path": "epic/22_Attendant/figure__noon.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "86a32b982ac2b428e8bc7d57cd0ff0398b4c85b0e62f0eaa3b0494855dc56908",
+   "centreMedian": [
+    42.0,
+    41.0
+   ],
+   "evDelta": 0.0,
+   "sourceFrame": 14045,
+   "repeatFrame": 14045
+  },
+  {
+   "path": "epic/22_Attendant/shoulder-closed__noon.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "95b52c49156bd193efb90977e86285f7bcb70e068f04eb98eb99fdd9a4d18bfa",
+   "centreMedian": [
+    47.0,
+    47.0
+   ],
+   "evDelta": 0.0,
+   "sourceFrame": 14223,
+   "repeatFrame": 14223
+  },
+  {
+   "path": "epic/22_Attendant/shoulder__night.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "0ebf0b0f93f8f6a29e8959893181f7beb3f633205bccb51b69285472a84e8ce4",
+   "centreMedian": [
+    52.0,
+    52.0
+   ],
+   "evDelta": 0.0,
+   "sourceFrame": 16100,
+   "repeatFrame": 16100
+  },
+  {
+   "path": "epic/22_Attendant/shoulder__noon.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "59f87100243145829bb96cdf0678bafeeb55626425cb0173210f7225acde3613",
+   "centreMedian": [
+    47.0,
+    47.0
+   ],
+   "evDelta": 0.0,
+   "sourceFrame": 14201,
+   "repeatFrame": 14201
+  },
+  {
+   "path": "epic/23_SignalKeeper/back__noon.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "5d9db2662647cbf5dae3a201da306c5021b6d82dd4649fd88beab06599fd8a36",
+   "centreMedian": [
+    71.0,
+    71.0
+   ],
+   "evDelta": 0.0,
+   "sourceFrame": 14485,
+   "repeatFrame": 14485
+  },
+  {
+   "path": "epic/23_SignalKeeper/figure__night.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "6414df61435721957732e66b82a8ae40368fecc181521f8ccca7a8a50818dc30",
+   "centreMedian": [
+    33.0,
+    33.0
+   ],
+   "evDelta": 0.0,
+   "sourceFrame": 16284,
+   "repeatFrame": 16284
+  },
+  {
+   "path": "epic/23_SignalKeeper/figure__noon.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "4d490a1576c9f7c8a7a628023b08263eac4bf8492154bef329bf5671567ad29a",
+   "centreMedian": [
+    41.0,
+    41.0
+   ],
+   "evDelta": 0.0,
+   "sourceFrame": 14407,
+   "repeatFrame": 14407
+  },
+  {
+   "path": "epic/23_SignalKeeper/shoulder-closed__noon.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "478fb19b70e55cc57b386fa48dc22f7429c546e1989855029477479a662c5718",
+   "centreMedian": [
+    43.0,
+    43.0
+   ],
+   "evDelta": 0.0,
+   "sourceFrame": 14585,
+   "repeatFrame": 14585
+  },
+  {
+   "path": "epic/23_SignalKeeper/shoulder__night.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "fef4a655cc70c0171adce05e678cbdf9b12c57875defe152f6402e49067aa16a",
+   "centreMedian": [
+    43.0,
+    43.0
+   ],
+   "evDelta": 0.0,
+   "sourceFrame": 16362,
+   "repeatFrame": 16362
+  },
+  {
+   "path": "epic/23_SignalKeeper/shoulder__noon.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "7ce97e65bb54ec5f216fd0171f02836c9298a9ed5450440112f770c1d7060b0c",
+   "centreMedian": [
+    43.0,
+    43.0
+   ],
+   "evDelta": 0.0,
+   "sourceFrame": 14563,
+   "repeatFrame": 14563
+  },
+  {
+   "path": "epic/24_Watchman/back__noon.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "58e9dfcba55b85f6661dd2a2cc1a6109a53ac200e936ca5f2971a3f358d0bb47",
+   "centreMedian": [
+    43.0,
+    44.0
+   ],
+   "evDelta": 0.0,
+   "sourceFrame": 14847,
+   "repeatFrame": 14847
+  },
+  {
+   "path": "epic/24_Watchman/figure__night.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "7a56fb9e4a0fdd83da76bf46581c0f60d8b9c19e93b7f6eee6f56d72b35fbae4",
+   "centreMedian": [
+    37.0,
+    37.0
+   ],
+   "evDelta": 0.0,
+   "sourceFrame": 16712,
+   "repeatFrame": 16712
+  },
+  {
+   "path": "epic/24_Watchman/figure__noon.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "5c2c117d6256e0baffe6279771689433205235d85b83b5e6395ec8776a55d917",
+   "centreMedian": [
+    64.0,
+    64.0
+   ],
+   "evDelta": 0.0,
+   "sourceFrame": 14769,
+   "repeatFrame": 14769
+  },
+  {
+   "path": "epic/24_Watchman/shoulder-closed__noon.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "7692953e5c3d68052bd13cdb7f0c5597300059d10e834aed2ce0d430c8158a4a",
+   "centreMedian": [
+    88.0,
+    88.0
+   ],
+   "evDelta": 0.00185,
+   "sourceFrame": 14947,
+   "repeatFrame": 14947
+  },
+  {
+   "path": "epic/24_Watchman/shoulder__night.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "587b0f20961d29e63b57a67aa4096c011d5864358017bf8b1d66b37314de7f84",
+   "centreMedian": [
+    50.0,
+    50.0
+   ],
+   "evDelta": 0.0,
+   "sourceFrame": 16790,
+   "repeatFrame": 16790
+  },
+  {
+   "path": "epic/24_Watchman/shoulder__noon.png",
+   "run": "9f1a576f00644161a13f889e29b3f6a5",
+   "sha256": "59936dafabdb821a76b3a9c960e1a24e13a1296c8007e604575b83a8fd0732a0",
+   "centreMedian": [
+    88.0,
+    88.0
+   ],
+   "evDelta": 0.001289,
+   "sourceFrame": 14925,
+   "repeatFrame": 14925
+  }
+ ]
+}

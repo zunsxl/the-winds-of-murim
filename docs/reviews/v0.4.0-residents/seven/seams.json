@@ -1,0 +1,1159 @@
+{
+ "shoulder": {
+  "sourceSha256": "f9c4d61a86563726c59e313511a494307cbd6fa3ae5da58795b0d9d4697ee7ec",
+  "data": {
+   "view": "shoulder",
+   "box": [
+    1024,
+    406,
+    1600,
+    1440
+   ],
+   "projectedBounds": {
+    "upper": [
+     1265,
+     661,
+     1275,
+     682
+    ],
+    "lower": [
+     1318,
+     713,
+     1321,
+     720
+    ],
+    "swapped": [
+     1265,
+     663,
+     1273,
+     674
+    ]
+   },
+   "frames": {
+    "noon": {
+     "previous": {
+      "frame": "shoulder__noon.png",
+      "sha256": "c4e10022e714e09286b138e02547c102652497fd00d97a32f955c48aadf0b878",
+      "commit": "6a7dc01c94e2ef95fc46150aeed828179ea3862a",
+      "side": 0,
+      "lod": 0,
+      "frameId": 6449,
+      "windTime": 70.06249999999929,
+      "worldSeconds": 215.0000112131238
+     },
+     "current": {
+      "frame": "shoulder__noon.png",
+      "sha256": "2ff06edaf18f678927e3127d2c94f204a9ae9f98997c3f21060b83b23c77158c",
+      "commit": "5a34cd3263e017b743bc8476179f7979fa61863d",
+      "side": 0,
+      "lod": 0,
+      "frameId": 6527,
+      "windTime": 72.24749999999926,
+      "worldSeconds": 217.60001134872437
+     },
+     "metrics": {
+      "oldOrNewProjection": {
+       "n": 304941,
+       "p50_95_99_max": [
+        1.0,
+        3.0,
+        4.0,
+        71.0
+       ],
+       "ge10": 98,
+       "ge15": 44
+      },
+      "shiftedTriangles": {
+       "n": 111,
+       "p50_95_99_max": [
+        7.0,
+        60.5,
+        70.9,
+        71.0
+       ],
+       "ge10": 45,
+       "ge15": 35
+      },
+      "slotChanges": {
+       "n": 19,
+       "p50_95_99_max": [
+        32.0,
+        71.0,
+        71.0,
+        71.0
+       ],
+       "ge10": 18,
+       "ge15": 14
+      },
+      "shiftedWithoutSlotChange": {
+       "n": 92,
+       "p50_95_99_max": [
+        4.0,
+        42.65,
+        67.27,
+        70.0
+       ],
+       "ge10": 27,
+       "ge15": 21
+      },
+      "seamTriangle": {
+       "n": 16,
+       "p50_95_99_max": [
+        4.0,
+        20.25,
+        20.85,
+        21.0
+       ],
+       "ge10": 4,
+       "ge15": 4
+      },
+      "projectedOutsideAffectedTriangles": {
+       "n": 304814,
+       "p50_95_99_max": [
+        1.0,
+        3.0,
+        4.0,
+        36.0
+       ],
+       "ge10": 49,
+       "ge15": 5
+      },
+      "outsideWith2pxMargin": {
+       "n": 304682,
+       "p50_95_99_max": [
+        1.0,
+        3.0,
+        4.0,
+        15.0
+       ],
+       "ge10": 44,
+       "ge15": 2
+      },
+      "upperMedianRGB": [
+       [
+        102.0,
+        76.0,
+        60.0
+       ],
+       [
+        85.0,
+        65.0,
+        51.0
+       ]
+      ],
+      "lowerMedianRGB": [
+       [
+        90.5,
+        81.5,
+        66.0
+       ],
+       [
+        88.0,
+        80.0,
+        63.5
+       ]
+      ],
+      "swappedMedianRGB": [
+       [
+        78.0,
+        60.0,
+        49.0
+       ],
+       [
+        44.0,
+        43.0,
+        38.0
+       ]
+      ]
+     }
+    },
+    "night": {
+     "previous": {
+      "frame": "shoulder__night.png",
+      "sha256": "2489368798384445aaae1bd64021358e46a59bc61898948a21f8923eeccc0adb",
+      "commit": "6a7dc01c94e2ef95fc46150aeed828179ea3862a",
+      "side": 0,
+      "lod": 0,
+      "frameId": 8392,
+      "windTime": 13.25249999999996,
+      "worldSeconds": 279.76668125763535
+     },
+     "current": {
+      "frame": "shoulder__night.png",
+      "sha256": "8db749da200664e5ff16b498a01f70ccc90ca30cdd001f7131712d931f61a897",
+      "commit": "5a34cd3263e017b743bc8476179f7979fa61863d",
+      "side": 0,
+      "lod": 0,
+      "frameId": 8392,
+      "windTime": 13.25249999999996,
+      "worldSeconds": 279.76668125763535
+     },
+     "metrics": {
+      "oldOrNewProjection": {
+       "n": 304941,
+       "p50_95_99_max": [
+        0.0,
+        1.0,
+        1.0,
+        138.0
+       ],
+       "ge10": 62,
+       "ge15": 51
+      },
+      "shiftedTriangles": {
+       "n": 111,
+       "p50_95_99_max": [
+        7.0,
+        109.5,
+        135.6,
+        138.0
+       ],
+       "ge10": 50,
+       "ge15": 43
+      },
+      "slotChanges": {
+       "n": 19,
+       "p50_95_99_max": [
+        59.0,
+        137.1,
+        137.82,
+        138.0
+       ],
+       "ge10": 15,
+       "ge15": 15
+      },
+      "shiftedWithoutSlotChange": {
+       "n": 92,
+       "p50_95_99_max": [
+        4.5,
+        66.4,
+        110.54,
+        116.0
+       ],
+       "ge10": 35,
+       "ge15": 28
+      },
+      "seamTriangle": {
+       "n": 16,
+       "p50_95_99_max": [
+        7.5,
+        32.25,
+        35.25,
+        36.0
+       ],
+       "ge10": 7,
+       "ge15": 4
+      },
+      "projectedOutsideAffectedTriangles": {
+       "n": 304814,
+       "p50_95_99_max": [
+        0.0,
+        1.0,
+        1.0,
+        43.0
+       ],
+       "ge10": 5,
+       "ge15": 4
+      },
+      "outsideWith2pxMargin": {
+       "n": 304682,
+       "p50_95_99_max": [
+        0.0,
+        1.0,
+        1.0,
+        4.0
+       ],
+       "ge10": 0,
+       "ge15": 0
+      },
+      "upperMedianRGB": [
+       [
+        160.0,
+        96.0,
+        56.0
+       ],
+       [
+        132.0,
+        75.0,
+        42.0
+       ]
+      ],
+      "lowerMedianRGB": [
+       [
+        131.5,
+        88.5,
+        49.5
+       ],
+       [
+        126.0,
+        84.5,
+        46.5
+       ]
+      ],
+      "swappedMedianRGB": [
+       [
+        103.0,
+        56.0,
+        30.0
+       ],
+       [
+        44.0,
+        28.0,
+        19.0
+       ]
+      ]
+     }
+    }
+   },
+   "sites": {
+    "upper silk": {
+     "projectedPrevious": "Broker",
+     "projectedCurrent": "Silk",
+     "noon": {
+      "x": 1270,
+      "y": 667,
+      "previous": {
+       "rgb": [
+        113,
+        81,
+        63
+       ],
+       "redFromLeftToRight": [
+        65,
+        113,
+        117
+       ],
+       "contrast": 9.95,
+       "localMaximum": false
+      },
+      "current": {
+       "rgb": [
+        47,
+        45,
+        42
+       ],
+       "redFromLeftToRight": [
+        47,
+        47,
+        46
+       ],
+       "contrast": 0.57,
+       "localMaximum": false
+      }
+     },
+     "night": {
+      "x": 1270,
+      "y": 667,
+      "previous": {
+       "rgb": [
+        166,
+        97,
+        56
+       ],
+       "redFromLeftToRight": [
+        80,
+        166,
+        177
+       ],
+       "contrast": 20.01,
+       "localMaximum": false
+      },
+      "current": {
+       "rgb": [
+        43,
+        27,
+        19
+       ],
+       "redFromLeftToRight": [
+        42,
+        43,
+        39
+       ],
+       "contrast": 0.21,
+       "localMaximum": false
+      }
+     }
+    },
+    "strongest rim change": {
+     "projectedPrevious": "Broker",
+     "projectedCurrent": "Silk",
+     "noon": {
+      "x": 1271,
+      "y": 667,
+      "previous": {
+       "rgb": [
+        117,
+        82,
+        62
+       ],
+       "redFromLeftToRight": [
+        113,
+        117,
+        101
+       ],
+       "contrast": 4.92,
+       "localMaximum": false
+      },
+      "current": {
+       "rgb": [
+        46,
+        45,
+        40
+       ],
+       "redFromLeftToRight": [
+        47,
+        46,
+        67
+       ],
+       "contrast": -0.25,
+       "localMaximum": false
+      }
+     },
+     "night": {
+      "x": 1271,
+      "y": 667,
+      "previous": {
+       "rgb": [
+        177,
+        106,
+        62
+       ],
+       "redFromLeftToRight": [
+        166,
+        177,
+        126
+       ],
+       "contrast": 23.02,
+       "localMaximum": false
+      },
+      "current": {
+       "rgb": [
+        39,
+        25,
+        18
+       ],
+       "redFromLeftToRight": [
+        43,
+        39,
+        65
+       ],
+       "contrast": -3.28,
+       "localMaximum": false
+      }
+     }
+    },
+    "upper brocade": {
+     "projectedPrevious": "Broker",
+     "projectedCurrent": "Brocade",
+     "noon": {
+      "x": 1272,
+      "y": 663,
+      "previous": {
+       "rgb": [
+        83,
+        64,
+        49
+       ],
+       "redFromLeftToRight": [
+        62,
+        83,
+        105
+       ],
+       "contrast": 2.31,
+       "localMaximum": false
+      },
+      "current": {
+       "rgb": [
+        61,
+        52,
+        37
+       ],
+       "redFromLeftToRight": [
+        64,
+        61,
+        126
+       ],
+       "contrast": -6.57,
+       "localMaximum": false
+      }
+     },
+     "night": {
+      "x": 1272,
+      "y": 663,
+      "previous": {
+       "rgb": [
+        69,
+        37,
+        21
+       ],
+       "redFromLeftToRight": [
+        80,
+        69,
+        175
+       ],
+       "contrast": -10.74,
+       "localMaximum": false
+      },
+      "current": {
+       "rgb": [
+        85,
+        51,
+        26
+       ],
+       "redFromLeftToRight": [
+        80,
+        85,
+        168
+       ],
+       "contrast": 4.21,
+       "localMaximum": false
+      }
+     }
+    },
+    "adjacent neck": {
+     "projectedPrevious": "Broker",
+     "projectedCurrent": "Broker",
+     "noon": {
+      "x": 1269,
+      "y": 670,
+      "previous": {
+       "rgb": [
+        110,
+        81,
+        65
+       ],
+       "redFromLeftToRight": [
+        96,
+        110,
+        110
+       ],
+       "contrast": 5.03,
+       "localMaximum": false
+      },
+      "current": {
+       "rgb": [
+        40,
+        38,
+        35
+       ],
+       "redFromLeftToRight": [
+        39,
+        40,
+        75
+       ],
+       "contrast": -4.46,
+       "localMaximum": false
+      }
+     },
+     "night": {
+      "x": 1269,
+      "y": 670,
+      "previous": {
+       "rgb": [
+        166,
+        100,
+        59
+       ],
+       "redFromLeftToRight": [
+        151,
+        166,
+        158
+       ],
+       "contrast": 9.03,
+       "localMaximum": false
+      },
+      "current": {
+       "rgb": [
+        50,
+        30,
+        21
+       ],
+       "redFromLeftToRight": [
+        45,
+        50,
+        114
+       ],
+       "contrast": 0.96,
+       "localMaximum": false
+      }
+     }
+    },
+    "outer neck": {
+     "projectedPrevious": "Broker",
+     "projectedCurrent": "Broker",
+     "noon": {
+      "x": 1269,
+      "y": 671,
+      "previous": {
+       "rgb": [
+        112,
+        81,
+        64
+       ],
+       "redFromLeftToRight": [
+        93,
+        112,
+        121
+       ],
+       "contrast": 2.82,
+       "localMaximum": false
+      },
+      "current": {
+       "rgb": [
+        60,
+        50,
+        42
+       ],
+       "redFromLeftToRight": [
+        36,
+        60,
+        95
+       ],
+       "contrast": -4.74,
+       "localMaximum": false
+      }
+     },
+     "night": {
+      "x": 1269,
+      "y": 671,
+      "previous": {
+       "rgb": [
+        167,
+        99,
+        59
+       ],
+       "redFromLeftToRight": [
+        143,
+        167,
+        178
+       ],
+       "contrast": 6.03,
+       "localMaximum": false
+      },
+      "current": {
+       "rgb": [
+        94,
+        54,
+        30
+       ],
+       "redFromLeftToRight": [
+        43,
+        94,
+        146
+       ],
+       "contrast": -5.45,
+       "localMaximum": false
+      }
+     }
+    },
+    "remaining warm edge": {
+     "projectedPrevious": "Broker",
+     "projectedCurrent": "Broker",
+     "noon": {
+      "x": 1269,
+      "y": 673,
+      "previous": {
+       "rgb": [
+        116,
+        86,
+        69
+       ],
+       "redFromLeftToRight": [
+        91,
+        116,
+        126
+       ],
+       "contrast": 8.14,
+       "localMaximum": false
+      },
+      "current": {
+       "rgb": [
+        88,
+        68,
+        55
+       ],
+       "redFromLeftToRight": [
+        75,
+        88,
+        113
+       ],
+       "contrast": -5.67,
+       "localMaximum": false
+      }
+     },
+     "night": {
+      "x": 1269,
+      "y": 673,
+      "previous": {
+       "rgb": [
+        173,
+        105,
+        62
+       ],
+       "redFromLeftToRight": [
+        140,
+        173,
+        191
+       ],
+       "contrast": 4.71,
+       "localMaximum": false
+      },
+      "current": {
+       "rgb": [
+        132,
+        76,
+        43
+       ],
+       "redFromLeftToRight": [
+        111,
+        132,
+        171
+       ],
+       "contrast": -12.77,
+       "localMaximum": false
+      }
+     }
+    },
+    "brightened warm edge": {
+     "projectedPrevious": "Broker",
+     "projectedCurrent": "Broker",
+     "noon": {
+      "x": 1271,
+      "y": 674,
+      "previous": {
+       "rgb": [
+        95,
+        70,
+        57
+       ],
+       "redFromLeftToRight": [
+        109,
+        95,
+        106
+       ],
+       "contrast": -8.42,
+       "localMaximum": false
+      },
+      "current": {
+       "rgb": [
+        119,
+        87,
+        68
+       ],
+       "redFromLeftToRight": [
+        116,
+        119,
+        106
+       ],
+       "contrast": 6.89,
+       "localMaximum": false
+      }
+     },
+     "night": {
+      "x": 1271,
+      "y": 674,
+      "previous": {
+       "rgb": [
+        175,
+        106,
+        63
+       ],
+       "redFromLeftToRight": [
+        180,
+        175,
+        194
+       ],
+       "contrast": -9.21,
+       "localMaximum": false
+      },
+      "current": {
+       "rgb": [
+        188,
+        116,
+        70
+       ],
+       "redFromLeftToRight": [
+        178,
+        188,
+        192
+       ],
+       "contrast": 6.39,
+       "localMaximum": false
+      }
+     }
+    },
+    "mixed facing": {
+     "projectedPrevious": "Broker",
+     "projectedCurrent": "Broker",
+     "noon": {
+      "x": 1269,
+      "y": 678,
+      "previous": {
+       "rgb": [
+        57,
+        45,
+        39
+       ],
+       "redFromLeftToRight": [
+        28,
+        57,
+        83
+       ],
+       "contrast": 6.49,
+       "localMaximum": false
+      },
+      "current": {
+       "rgb": [
+        55,
+        44,
+        38
+       ],
+       "redFromLeftToRight": [
+        28,
+        55,
+        84
+       ],
+       "contrast": 5.6,
+       "localMaximum": false
+      }
+     },
+     "night": {
+      "x": 1269,
+      "y": 678,
+      "previous": {
+       "rgb": [
+        101,
+        59,
+        34
+       ],
+       "redFromLeftToRight": [
+        53,
+        101,
+        160
+       ],
+       "contrast": 6.02,
+       "localMaximum": false
+      },
+      "current": {
+       "rgb": [
+        100,
+        58,
+        34
+       ],
+       "redFromLeftToRight": [
+        53,
+        100,
+        160
+       ],
+       "contrast": 8.24,
+       "localMaximum": false
+      }
+     }
+    },
+    "linen seam tip": {
+     "projectedPrevious": "Broker",
+     "projectedCurrent": "Broker",
+     "noon": {
+      "x": 1319,
+      "y": 719,
+      "previous": {
+       "rgb": [
+        113,
+        101,
+        83
+       ],
+       "redFromLeftToRight": [
+        87,
+        113,
+        104
+       ],
+       "contrast": 16.49,
+       "localMaximum": true
+      },
+      "current": {
+       "rgb": [
+        92,
+        85,
+        68
+       ],
+       "redFromLeftToRight": [
+        90,
+        92,
+        89
+       ],
+       "contrast": 1.39,
+       "localMaximum": false
+      }
+     },
+     "night": {
+      "x": 1319,
+      "y": 719,
+      "previous": {
+       "rgb": [
+        170,
+        116,
+        68
+       ],
+       "redFromLeftToRight": [
+        128,
+        170,
+        158
+       ],
+       "contrast": 21.48,
+       "localMaximum": true
+      },
+      "current": {
+       "rgb": [
+        134,
+        92,
+        51
+       ],
+       "redFromLeftToRight": [
+        132,
+        134,
+        133
+       ],
+       "contrast": 0.54,
+       "localMaximum": false
+      }
+     }
+    },
+    "adjacent linen": {
+     "projectedPrevious": "Broker",
+     "projectedCurrent": "Broker",
+     "noon": {
+      "x": 1318,
+      "y": 718,
+      "previous": {
+       "rgb": [
+        111,
+        101,
+        83
+       ],
+       "redFromLeftToRight": [
+        83,
+        111,
+        108
+       ],
+       "contrast": 12.03,
+       "localMaximum": false
+      },
+      "current": {
+       "rgb": [
+        92,
+        86,
+        70
+       ],
+       "redFromLeftToRight": [
+        83,
+        92,
+        88
+       ],
+       "contrast": 3.79,
+       "localMaximum": false
+      }
+     },
+     "night": {
+      "x": 1318,
+      "y": 718,
+      "previous": {
+       "rgb": [
+        161,
+        113,
+        66
+       ],
+       "redFromLeftToRight": [
+        111,
+        161,
+        161
+       ],
+       "contrast": 14.99,
+       "localMaximum": false
+      },
+      "current": {
+       "rgb": [
+        134,
+        93,
+        51
+       ],
+       "redFromLeftToRight": [
+        113,
+        134,
+        130
+       ],
+       "contrast": 4.64,
+       "localMaximum": false
+      }
+     }
+    }
+   },
+   "slotChangeCounts": {
+    "Broker -> Brocade": 1,
+    "Broker -> Silk": 18
+   },
+   "minimumOfNoonAndNight": {
+    "oldOrNewProjection": {
+     "n": 304941,
+     "p50_95_99_max": [
+      0.0,
+      1.0,
+      1.0,
+      71.0
+     ],
+     "ge10": 44,
+     "ge15": 36
+    },
+    "shiftedTriangles": {
+     "n": 111,
+     "p50_95_99_max": [
+      5.0,
+      60.5,
+      70.9,
+      71.0
+     ],
+     "ge10": 37,
+     "ge15": 29
+    },
+    "slotChanges": {
+     "n": 19,
+     "p50_95_99_max": [
+      32.0,
+      71.0,
+      71.0,
+      71.0
+     ],
+     "ge10": 14,
+     "ge15": 13
+    },
+    "shiftedWithoutSlotChange": {
+     "n": 92,
+     "p50_95_99_max": [
+      2.5,
+      42.65,
+      67.27,
+      70.0
+     ],
+     "ge10": 23,
+     "ge15": 16
+    },
+    "seamTriangle": {
+     "n": 16,
+     "p50_95_99_max": [
+      3.5,
+      20.25,
+      20.85,
+      21.0
+     ],
+     "ge10": 4,
+     "ge15": 4
+    },
+    "projectedOutsideAffectedTriangles": {
+     "n": 304814,
+     "p50_95_99_max": [
+      0.0,
+      1.0,
+      1.0,
+      18.0
+     ],
+     "ge10": 3,
+     "ge15": 3
+    },
+    "outsideWith2pxMargin": {
+     "n": 304682,
+     "p50_95_99_max": [
+      0.0,
+      1.0,
+      1.0,
+      4.0
+     ],
+     "ge10": 0,
+     "ge15": 0
+    },
+    "wholeFrame": {
+     "n": 3686400,
+     "p50_95_99_max": [
+      0.0,
+      1.0,
+      2.0,
+      71.0
+     ],
+     "ge10": 56,
+     "ge15": 36
+    }
+   },
+   "matchingChangeCounts": {
+    "5": {
+     "fullFrame": 1488,
+     "projectedActor": 74,
+     "projectedWithout2pxMargin": 0
+    },
+    "8": {
+     "fullFrame": 126,
+     "projectedActor": 55,
+     "projectedWithout2pxMargin": 0
+    },
+    "10": {
+     "fullFrame": 56,
+     "projectedActor": 44,
+     "projectedWithout2pxMargin": 0
+    },
+    "12": {
+     "fullFrame": 44,
+     "projectedActor": 42,
+     "projectedWithout2pxMargin": 0
+    },
+    "15": {
+     "fullFrame": 36,
+     "projectedActor": 36,
+     "projectedWithout2pxMargin": 0
+    },
+    "20": {
+     "fullFrame": 26,
+     "projectedActor": 26,
+     "projectedWithout2pxMargin": 0
+    },
+    "25": {
+     "fullFrame": 22,
+     "projectedActor": 22,
+     "projectedWithout2pxMargin": 0
+    },
+    "30": {
+     "fullFrame": 19,
+     "projectedActor": 19,
+     "projectedWithout2pxMargin": 0
+    },
+    "40": {
+     "fullFrame": 14,
+     "projectedActor": 14,
+     "projectedWithout2pxMargin": 0
+    }
+   },
+   "largestMatchingChanges": [
+    [
+     30,
+     1266,
+     666,
+     1273,
+     674,
+     71
+    ],
+    [
+     4,
+     1318,
+     718,
+     1321,
+     720,
+     21
+    ],
+    [
+     2,
+     1272,
+     663,
+     1273,
+     665,
+     18
+    ]
+   ]
+  }
+ }
+}

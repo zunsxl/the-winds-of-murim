@@ -1,0 +1,81 @@
+{
+ "prior": "6a7dc01c94e2ef95fc46150aeed828179ea3862a",
+ "current": "d5210a1130af0db050c8dcdacde601802ee7f4f0",
+ "method": "Source vertex membership on six residents, three meshes apiece, saved instance bindings and native camera readbacks. Luma in these samples uses 0.2126 R + 0.7152 G + 0.0722 B in 8-bit encoded RGB.",
+ "observations": [
+  {
+   "path": "close.txt",
+   "sha256": "8342ccdbed17eedc596e5a079de665abbc3c352ae646fb23e66301d096b78285",
+   "text": [
+    "10 plus eye px [1345.34890662  608.94150542] head pixels 180 ev -1.8699984550476074 -1.8699984550476074",
+    "No.10 hand interior patches (x0 y0 x1 y1) and mean absolute luma change",
+    "(1510, 825, 1540, 849) 85.23252611111111 84.80117277777778 0.5234422222222219",
+    "(1550, 806, 1570, 831) 74.04444399999998 73.46782040000001 0.6672948",
+    "(1590, 968, 1605, 982) 86.23274761904761 85.71372952380955 0.6586123809523807",
+    "10 portrait eye px [1341.87759811  624.25367926] head pixels 693 ev -1.8699984550476074 -1.8699984550476074",
+    "16 plus eye px [1288.04659096  573.49360109] head pixels 182 ev -1.4599984884262085 -1.4599984884262085",
+    "16 portrait eye px [1223.40214997  632.75804318] head pixels 693 ev -1.4599984884262085 -1.4599984884262085",
+    "16 brow patch (np.int64(1101), np.int64(489), np.int64(1193), np.int64(521))",
+    "mean 110.39182214673913 peak 123.6226 p95 121.62259999999999",
+    "mean 111.61219762228258 peak 130.5556 p95 123.5504"
+   ]
+  },
+  {
+   "path": "readback.txt",
+   "sha256": "8473daec3dd95ce5726463101f7d21af5f224235bcd02b5697721013d6f8dc93",
+   "text": [
+    "7 Dyer face & body (1.0, 0.42, 1.0) previous & current hand (1.0, 0.66, 0.45)",
+    "8 Cook face & body (1.0, 0.42, 1.0) previous & current hand (1.16, 0.6, 0.5)",
+    "10 Scribe face & body (1.0, 0.42, 1.0) previous & current hand (1.18, 0.62, 0.47)",
+    "11 Constable face & body (1.0, 0.42, 1.0) previous & current hand (1.18, 0.62, 0.47)",
+    "16 Escort face & body (1.0, 0.42, 0.75) previous & current hand (1.16, 0.62, 0.75)",
+    "24 Watchman face & body (1.0, 0.42, 1.0) previous & current hand (1.0, 0.58, 0.5)",
+    "top-level changes beyond the 6 finish records: ['parents']",
+    "remaining resident changes: []",
+    "24 matched face and body finishes, validation reopened"
+   ]
+  },
+  {
+   "path": "regions.txt",
+   "sha256": "bb58c22d5e65329ec4471e26aa3d0474e67e347a3a1e5f0602fbebd8a2e157dc",
+   "text": [
+    "07 LOD0: hand 4872 full 4872 min |x| 53.207 min z 102.508 face max |x| 9.706 forearm skin 724 other skin 0 []",
+    "07 LOD1: hand 2237 full 2237 min |x| 53.236 min z 102.483 face max |x| 9.878 forearm skin 235 other skin 0 []",
+    "07 LOD2: hand 537 full 537 min |x| 53.238 min z 102.435 face max |x| 9.733 forearm skin 88 other skin 0 []",
+    "08 LOD0: hand 5103 full 5103 min |x| 61.056 min z 108.083 face max |x| 8.667 forearm skin 807 other skin 0 []",
+    "08 LOD1: hand 3227 full 3227 min |x| 61.343 min z 108.058 face max |x| 8.665 forearm skin 325 other skin 0 []",
+    "08 LOD2: hand 766 full 766 min |x| 61.241 min z 107.963 face max |x| 8.673 forearm skin 120 other skin 0 []",
+    "10 LOD0: hand 5109 full 5109 min |x| 47.409 min z 93.417 face max |x| 7.588 forearm skin 484 other skin 0 []",
+    "10 LOD1: hand 2400 full 2400 min |x| 47.447 min z 93.387 face max |x| 7.589 forearm skin 193 other skin 0 []",
+    "10 LOD2: hand 650 full 650 min |x| 47.575 min z 93.352 face max |x| 7.578 forearm skin 62 other skin 0 []",
+    "11 LOD0: hand 5020 full 5020 min |x| 62.793 min z 124.297 face max |x| 8.283 forearm skin 141 other skin 0 []",
+    "11 LOD1: hand 2782 full 2782 min |x| 62.799 min z 124.286 face max |x| 8.291 forearm skin 70 other skin 0 []",
+    "11 LOD2: hand 599 full 599 min |x| 63.034 min z 124.223 face max |x| 8.214 forearm skin 18 other skin 0 []",
+    "16 LOD0: hand 5380 full 5380 min |x| 63.753 min z 127.908 face max |x| 7.186 forearm skin 5 other skin 0 []",
+    "16 LOD1: hand 3172 full 3172 min |x| 63.798 min z 127.919 face max |x| 7.186 forearm skin 4 other skin 0 []",
+    "16 LOD2: hand 769 full 769 min |x| 63.837 min z 127.857 face max |x| 7.063 forearm skin 0 other skin 0 []",
+    "24 LOD0: hand 4969 full 4969 min |x| 64.100 min z 119.616 face max |x| 8.882 forearm skin 0 other skin 0 []",
+    "24 LOD1: hand 2915 full 2915 min |x| 64.100 min z 119.599 face max |x| 8.577 forearm skin 0 other skin 0 []",
+    "24 LOD2: hand 623 full 623 min |x| 64.372 min z 119.611 face max |x| 8.942 forearm skin 1 other skin 0 []",
+    "51130 fully selected hand and finger vertices across six residents and three LODs."
+   ]
+  },
+  {
+   "path": "city-close.txt",
+   "sha256": "ed9577ffe11c487cef87650aa9dbcc7a9f64f4b478538570966ae7d0b0b1e0cc",
+   "text": [
+    "10 plus eye px [1345.34890662  608.94150542] head pixels 180 ev -1.8699984550476074 -1.8699984550476074",
+    "No.10 hand interior patches (x0 y0 x1 y1) and mean absolute luma change",
+    "(1510, 825, 1540, 849) 85.23252611111111 85.23238694444444 0.16067250000000005",
+    "(1550, 806, 1570, 831) 74.04444399999998 74.09351919999999 0.11131679999999987",
+    "(1590, 968, 1605, 982) 86.23274761904761 86.24839523809524 0.12033333333333325",
+    "10 portrait eye px [1341.87759811  624.25367926] head pixels 693 ev -1.8699984550476074 -1.8699984550476074",
+    "16 plus eye px [1288.04659096  573.49360109] head pixels 182 ev -1.4599984884262085 -1.4599984884262085",
+    "16 portrait eye px [1223.40214997  632.75804318] head pixels 693 ev -1.4599984884262085 -1.4599984884262085",
+    "16 brow patch (np.int64(1101), np.int64(489), np.int64(1193), np.int64(521))",
+    "mean 110.39182214673913 peak 123.6226 p95 121.62259999999999",
+    "mean 111.47045631793476 peak 129.6278 p95 123.41000000000001"
+   ]
+  }
+ ]
+}

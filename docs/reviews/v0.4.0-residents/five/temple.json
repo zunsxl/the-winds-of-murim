@@ -1,0 +1,1085 @@
+{
+ "build": {
+  "commit": "6a7dc01c94e2ef95fc46150aeed828179ea3862a",
+  "gameModuleSha256": "55ace1cfb9e1429fc5b51b00e999726aa7cb217c7b14b825f79fc0844796d93d",
+  "citySha256": "51e66965beff9774b9f1cf0f505f0cee739c7d1b4405c4813c8b733f0b040f83",
+  "sharedSha256": "2a1a6999f123b43e8e7238415bf967ee133315333da73f14fe7d73a2eff07d45"
+ },
+ "method": "Epic daylight, 75 degrees. Left to right 7.80, 7.98, 8.02, 8.10, 7.80, 7.98 metres. Auto, fixed full, fixed middle at -12 and -20 degrees. One warm-up at 7.50 m. Median Pillow L in crop boxes wall [46,60,76,110], brow [112,77,132,89], cheek [110,88,134,100] in pixels, upper bounds excluded. These are fixed screenspace samples centred around the projected eyes. No visibility score.",
+ "cropsSHA256": "3d68d2d3c336558564cf878c4cdb93189897c49a38209977dbc51f70d5636c1d",
+ "frames": [
+  {
+   "file": "epic/22_Attendant/control-0-0__noon.png",
+   "sha256": "9eae13161c48b7e7d26d1e2627403daf5a10a8223fad04e370b82bdc10cda4b2",
+   "sidecarSha256": "4b1c26a1b9cbc60220ee14fb8580c9fcfe8133ebaee8f27481cde7375ac364bd",
+   "frame": 362,
+   "run": "ccc02649c0ca43258578cdc99773be8b",
+   "rangeCm": 750.0,
+   "sideDeg": -12,
+   "pose": [
+    -7506.7,
+    16520.79,
+    2210.0,
+    -171.98,
+    -3.79
+   ],
+   "ev100": -3.4468,
+   "level": 0,
+   "garmentLevel": 0,
+   "forced": -1,
+   "crop": [
+    1148,
+    491,
+    1392,
+    705
+   ],
+   "wall": 32.0,
+   "brow": 103.0,
+   "cheek": 64.0
+  },
+  {
+   "file": "epic/22_Attendant/control-1-0__noon.png",
+   "sha256": "e8cd796baabdaf85c35f3b18e5783c965c2a5c4aa742ea838e62ecb80751023e",
+   "sidecarSha256": "7bc4bcae812843bcd3852ecbb8c199dadbd1b2da181b278b50629c6e44916361",
+   "frame": 440,
+   "run": "ccc02649c0ca43258578cdc99773be8b",
+   "rangeCm": 780.0,
+   "sideDeg": -12,
+   "pose": [
+    -7476.91,
+    16524.98,
+    2210.0,
+    -171.98,
+    -3.65
+   ],
+   "ev100": -3.45,
+   "level": 0,
+   "garmentLevel": 0,
+   "forced": -1,
+   "crop": [
+    1148,
+    496,
+    1392,
+    710
+   ],
+   "wall": 32.0,
+   "brow": 92.0,
+   "cheek": 62.0
+  },
+  {
+   "file": "epic/22_Attendant/control-1-1__noon.png",
+   "sha256": "4cbcfd65b03ae2024b93604d2304be85f116435b887f148b460a1bf8043eaa99",
+   "sidecarSha256": "1b8c7713b3294928abb0204ea90089ba794f054c1abeae56866fb7d906033fa3",
+   "frame": 518,
+   "run": "ccc02649c0ca43258578cdc99773be8b",
+   "rangeCm": 798.0,
+   "sideDeg": -12,
+   "pose": [
+    -7459.03,
+    16527.49,
+    2210.0,
+    -171.98,
+    -3.57
+   ],
+   "ev100": -3.45,
+   "level": 0,
+   "garmentLevel": 0,
+   "forced": -1,
+   "crop": [
+    1148,
+    499,
+    1392,
+    713
+   ],
+   "wall": 33.0,
+   "brow": 109.0,
+   "cheek": 70.5
+  },
+  {
+   "file": "epic/22_Attendant/control-1-2__noon.png",
+   "sha256": "155f4f42c1d74ed7dc90dc05c5cc91239487e4c687be8895d3c92f0f6a88175e",
+   "sidecarSha256": "d2c473dca559d6061b928d2d1668a93300900d931f6ec2afc0806d6bd2711ea6",
+   "frame": 596,
+   "run": "ccc02649c0ca43258578cdc99773be8b",
+   "rangeCm": 802.0,
+   "sideDeg": -12,
+   "pose": [
+    -7455.06,
+    16528.05,
+    2210.0,
+    -171.98,
+    -3.55
+   ],
+   "ev100": -3.45,
+   "level": 1,
+   "garmentLevel": 1,
+   "forced": -1,
+   "crop": [
+    1148,
+    499,
+    1392,
+    713
+   ],
+   "wall": 34.0,
+   "brow": 106.0,
+   "cheek": 71.0
+  },
+  {
+   "file": "epic/22_Attendant/control-1-3__noon.png",
+   "sha256": "79ff9f04981e6396febd5b757b932895b6734bad811f8bd2f6cd238973299a7d",
+   "sidecarSha256": "37deb779aa4ccf18f5b431faba5b93f140f5d8f3a18f767ef822d2879b7971d2",
+   "frame": 674,
+   "run": "ccc02649c0ca43258578cdc99773be8b",
+   "rangeCm": 810.0,
+   "sideDeg": -12,
+   "pose": [
+    -7447.12,
+    16529.17,
+    2210.0,
+    -171.98,
+    -3.51
+   ],
+   "ev100": -3.45,
+   "level": 1,
+   "garmentLevel": 1,
+   "forced": -1,
+   "crop": [
+    1148,
+    501,
+    1392,
+    715
+   ],
+   "wall": 35.0,
+   "brow": 112.0,
+   "cheek": 71.0
+  },
+  {
+   "file": "epic/22_Attendant/control-1-4__noon.png",
+   "sha256": "59fa235eb8c3fc6884d7092bba5b757de31e6bb937262a8289bc2ee18ff84247",
+   "sidecarSha256": "c2caa9c7a66b2760c808634eb1921952dbacc3954d0f20574a79cebe4853a81b",
+   "frame": 752,
+   "run": "ccc02649c0ca43258578cdc99773be8b",
+   "rangeCm": 780.0,
+   "sideDeg": -12,
+   "pose": [
+    -7476.91,
+    16524.98,
+    2210.0,
+    -171.98,
+    -3.65
+   ],
+   "ev100": -3.45,
+   "level": 0,
+   "garmentLevel": 0,
+   "forced": -1,
+   "crop": [
+    1148,
+    496,
+    1392,
+    710
+   ],
+   "wall": 35.0,
+   "brow": 92.0,
+   "cheek": 63.0
+  },
+  {
+   "file": "epic/22_Attendant/control-1-5__noon.png",
+   "sha256": "78c32c0496b3dc065720598d5eb2fd3f68b665237039d7bff1ca8e81a6d849e4",
+   "sidecarSha256": "c51238b9baf347454937dd867cd89f466f1ca03a5f97d84980ecbede2974b0fa",
+   "frame": 830,
+   "run": "ccc02649c0ca43258578cdc99773be8b",
+   "rangeCm": 798.0,
+   "sideDeg": -12,
+   "pose": [
+    -7459.03,
+    16527.49,
+    2210.0,
+    -171.98,
+    -3.57
+   ],
+   "ev100": -3.45,
+   "level": 0,
+   "garmentLevel": 0,
+   "forced": -1,
+   "crop": [
+    1148,
+    499,
+    1392,
+    713
+   ],
+   "wall": 35.0,
+   "brow": 109.0,
+   "cheek": 71.5
+  },
+  {
+   "file": "epic/22_Attendant/control-2-0__noon.png",
+   "sha256": "9c07f4be160ae846f0a769dc56044ed00e74577d7688be2ee24ded701158d6c8",
+   "sidecarSha256": "cf369fcc01847489153f9ea74e566ae5b4729d19ea03c98e09272304f05a005b",
+   "frame": 908,
+   "run": "ccc02649c0ca43258578cdc99773be8b",
+   "rangeCm": 780.0,
+   "sideDeg": -12,
+   "pose": [
+    -7476.91,
+    16524.98,
+    2210.0,
+    -171.98,
+    -3.65
+   ],
+   "ev100": -3.45,
+   "level": 0,
+   "garmentLevel": 0,
+   "forced": 0,
+   "crop": [
+    1148,
+    496,
+    1392,
+    710
+   ],
+   "wall": 36.0,
+   "brow": 100.0,
+   "cheek": 66.0
+  },
+  {
+   "file": "epic/22_Attendant/control-2-1__noon.png",
+   "sha256": "7889bbecfe7cad62666a71ff547d21cab124d95b3018d20c8c43757783241a82",
+   "sidecarSha256": "34e76b191987768a338cd51f8c49daebf17e9e5c2bba701fef4441d86a5971b0",
+   "frame": 986,
+   "run": "ccc02649c0ca43258578cdc99773be8b",
+   "rangeCm": 798.0,
+   "sideDeg": -12,
+   "pose": [
+    -7459.03,
+    16527.49,
+    2210.0,
+    -171.98,
+    -3.57
+   ],
+   "ev100": -3.45,
+   "level": 0,
+   "garmentLevel": 0,
+   "forced": 0,
+   "crop": [
+    1148,
+    499,
+    1392,
+    713
+   ],
+   "wall": 36.0,
+   "brow": 106.5,
+   "cheek": 70.0
+  },
+  {
+   "file": "epic/22_Attendant/control-2-2__noon.png",
+   "sha256": "74e914bf81de76bda375184912b15130cce7f3ca32a6de73223417ede79fb770",
+   "sidecarSha256": "a0bc83e7324caec8a16c2686eac50306d61c2065508857c2ae14e45a50858e6d",
+   "frame": 1064,
+   "run": "ccc02649c0ca43258578cdc99773be8b",
+   "rangeCm": 802.0,
+   "sideDeg": -12,
+   "pose": [
+    -7455.06,
+    16528.05,
+    2210.0,
+    -171.98,
+    -3.55
+   ],
+   "ev100": -3.45,
+   "level": 0,
+   "garmentLevel": 0,
+   "forced": 0,
+   "crop": [
+    1148,
+    499,
+    1392,
+    713
+   ],
+   "wall": 36.0,
+   "brow": 103.0,
+   "cheek": 69.0
+  },
+  {
+   "file": "epic/22_Attendant/control-2-3__noon.png",
+   "sha256": "f840ee4934adeefd453dafc8c7560a657d411c2708cc90f8e57eac0dfbe60253",
+   "sidecarSha256": "e4c2676dd9e32b82607a555994bc5d7941df1aa45ddda646d7ee36f7c9a9babd",
+   "frame": 1142,
+   "run": "ccc02649c0ca43258578cdc99773be8b",
+   "rangeCm": 810.0,
+   "sideDeg": -12,
+   "pose": [
+    -7447.12,
+    16529.17,
+    2210.0,
+    -171.98,
+    -3.51
+   ],
+   "ev100": -3.45,
+   "level": 0,
+   "garmentLevel": 0,
+   "forced": 0,
+   "crop": [
+    1148,
+    501,
+    1392,
+    715
+   ],
+   "wall": 36.0,
+   "brow": 106.0,
+   "cheek": 70.0
+  },
+  {
+   "file": "epic/22_Attendant/control-2-4__noon.png",
+   "sha256": "6c4174e8f2c45865ebf84ff1e526ea0b22eba7e0d14140162d3368fd9c02ca9b",
+   "sidecarSha256": "e18e5db3a84accb173345631c8a90ea748dc670ccaa7bac75af7e2c5470c863f",
+   "frame": 1220,
+   "run": "ccc02649c0ca43258578cdc99773be8b",
+   "rangeCm": 780.0,
+   "sideDeg": -12,
+   "pose": [
+    -7476.91,
+    16524.98,
+    2210.0,
+    -171.98,
+    -3.65
+   ],
+   "ev100": -3.45,
+   "level": 0,
+   "garmentLevel": 0,
+   "forced": 0,
+   "crop": [
+    1148,
+    496,
+    1392,
+    710
+   ],
+   "wall": 37.0,
+   "brow": 99.0,
+   "cheek": 66.0
+  },
+  {
+   "file": "epic/22_Attendant/control-2-5__noon.png",
+   "sha256": "25cc6c7830f8cee4004ecde780dd84795f0863f78cb658d2e3956a7c2185fe2f",
+   "sidecarSha256": "93e5064c989db8a9183127c8482b029def80b75227f1204281e1f5e6b1964986",
+   "frame": 1298,
+   "run": "ccc02649c0ca43258578cdc99773be8b",
+   "rangeCm": 798.0,
+   "sideDeg": -12,
+   "pose": [
+    -7459.03,
+    16527.49,
+    2210.0,
+    -171.98,
+    -3.57
+   ],
+   "ev100": -3.45,
+   "level": 0,
+   "garmentLevel": 0,
+   "forced": 0,
+   "crop": [
+    1148,
+    499,
+    1392,
+    713
+   ],
+   "wall": 37.0,
+   "brow": 107.0,
+   "cheek": 70.0
+  },
+  {
+   "file": "epic/22_Attendant/control-3-0__noon.png",
+   "sha256": "77f7c7303fb38de474ee6cd3af8984c91856d8465e598b3f6146c579e9e0ce45",
+   "sidecarSha256": "a151400df462a80f0bcf64d9ebfa7a3edcdc9f1b2418362b42cd78d19fd76c44",
+   "frame": 1376,
+   "run": "ccc02649c0ca43258578cdc99773be8b",
+   "rangeCm": 780.0,
+   "sideDeg": -12,
+   "pose": [
+    -7476.91,
+    16524.98,
+    2210.0,
+    -171.98,
+    -3.65
+   ],
+   "ev100": -3.45,
+   "level": 1,
+   "garmentLevel": 1,
+   "forced": 1,
+   "crop": [
+    1148,
+    496,
+    1392,
+    710
+   ],
+   "wall": 38.0,
+   "brow": 95.0,
+   "cheek": 64.0
+  },
+  {
+   "file": "epic/22_Attendant/control-3-1__noon.png",
+   "sha256": "60859f130a04486eb83da95f343067dd699bbfcde28d09f88f02d76a0a15fc99",
+   "sidecarSha256": "b0dfa2be4fa779ed5c57300abe70d6d66757ed73b7c318c2f1674aa4273aa453",
+   "frame": 1454,
+   "run": "ccc02649c0ca43258578cdc99773be8b",
+   "rangeCm": 798.0,
+   "sideDeg": -12,
+   "pose": [
+    -7459.03,
+    16527.49,
+    2210.0,
+    -171.98,
+    -3.57
+   ],
+   "ev100": -3.45,
+   "level": 1,
+   "garmentLevel": 1,
+   "forced": 1,
+   "crop": [
+    1148,
+    499,
+    1392,
+    713
+   ],
+   "wall": 37.0,
+   "brow": 110.0,
+   "cheek": 73.5
+  },
+  {
+   "file": "epic/22_Attendant/control-3-2__noon.png",
+   "sha256": "1cbf9e359e3cf4962ca2b45e62cea7d3a4f9d34c0c1d143501c23ce1f53d60b5",
+   "sidecarSha256": "85bffcd06378c541a1af787ecebda83ef01ec9b5379167ac124ddce70a616253",
+   "frame": 1532,
+   "run": "ccc02649c0ca43258578cdc99773be8b",
+   "rangeCm": 802.0,
+   "sideDeg": -12,
+   "pose": [
+    -7455.06,
+    16528.05,
+    2210.0,
+    -171.98,
+    -3.55
+   ],
+   "ev100": -3.45,
+   "level": 1,
+   "garmentLevel": 1,
+   "forced": 1,
+   "crop": [
+    1148,
+    499,
+    1392,
+    713
+   ],
+   "wall": 37.0,
+   "brow": 107.0,
+   "cheek": 72.0
+  },
+  {
+   "file": "epic/22_Attendant/control-3-3__noon.png",
+   "sha256": "b53ed7743931c8bc81a2ac126ffe851e17b0538b0a1f79778a454afd772036be",
+   "sidecarSha256": "cec163e1d5962785ba982f871a4a962dc7098cd148095cbadd947f80c7f9ab83",
+   "frame": 1610,
+   "run": "ccc02649c0ca43258578cdc99773be8b",
+   "rangeCm": 810.0,
+   "sideDeg": -12,
+   "pose": [
+    -7447.12,
+    16529.17,
+    2210.0,
+    -171.98,
+    -3.51
+   ],
+   "ev100": -3.45,
+   "level": 1,
+   "garmentLevel": 1,
+   "forced": 1,
+   "crop": [
+    1148,
+    501,
+    1392,
+    715
+   ],
+   "wall": 37.0,
+   "brow": 112.5,
+   "cheek": 70.5
+  },
+  {
+   "file": "epic/22_Attendant/control-3-4__noon.png",
+   "sha256": "14ffd8be6436fd6e141486e641ffe423fdd9b69bcf0727a8f435f810e96efe6b",
+   "sidecarSha256": "f35ce21b9eeaeb25cad9189b804c242d57b67009ae70dca07cdf662c9eac8665",
+   "frame": 1688,
+   "run": "ccc02649c0ca43258578cdc99773be8b",
+   "rangeCm": 780.0,
+   "sideDeg": -12,
+   "pose": [
+    -7476.91,
+    16524.98,
+    2210.0,
+    -171.98,
+    -3.65
+   ],
+   "ev100": -3.45,
+   "level": 1,
+   "garmentLevel": 1,
+   "forced": 1,
+   "crop": [
+    1148,
+    496,
+    1392,
+    710
+   ],
+   "wall": 37.0,
+   "brow": 96.0,
+   "cheek": 64.0
+  },
+  {
+   "file": "epic/22_Attendant/control-3-5__noon.png",
+   "sha256": "d313d97a7bb98b0529cebdf3474e994ae79662a9df58340a4e7a1a6ddb8f678c",
+   "sidecarSha256": "eed8ff4860cbbc2d65cefbc2eff1055a297b318d7e5b0a82047496e2010e24d2",
+   "frame": 1766,
+   "run": "ccc02649c0ca43258578cdc99773be8b",
+   "rangeCm": 798.0,
+   "sideDeg": -12,
+   "pose": [
+    -7459.03,
+    16527.49,
+    2210.0,
+    -171.98,
+    -3.57
+   ],
+   "ev100": -3.45,
+   "level": 1,
+   "garmentLevel": 1,
+   "forced": 1,
+   "crop": [
+    1148,
+    499,
+    1392,
+    713
+   ],
+   "wall": 37.0,
+   "brow": 110.0,
+   "cheek": 74.0
+  },
+  {
+   "file": "epic/22_Attendant/control-4-0__noon.png",
+   "sha256": "d40ac5295589331c293272b4f70692220eb62e8c4fa434e75b8bc2a1bf9a4166",
+   "sidecarSha256": "b94fcfeb78399836e9a84cc5846f33c044d3c402adab4ac84a342e4875326471",
+   "frame": 1844,
+   "run": "ccc02649c0ca43258578cdc99773be8b",
+   "rangeCm": 780.0,
+   "sideDeg": -20,
+   "pose": [
+    -7469.34,
+    16416.73,
+    2210.0,
+    -179.95,
+    -3.65
+   ],
+   "ev100": -3.45,
+   "level": 0,
+   "garmentLevel": 0,
+   "forced": -1,
+   "crop": [
+    1145,
+    496,
+    1389,
+    710
+   ],
+   "wall": 31.0,
+   "brow": 115.5,
+   "cheek": 76.0
+  },
+  {
+   "file": "epic/22_Attendant/control-4-1__noon.png",
+   "sha256": "87fea20d488684913f95486073c80e3033796f979ad10c4e7cdffb3d1741f8eb",
+   "sidecarSha256": "77cf00b46c26c9d4f800e5c9ee3cc436bad5700e5caf5eb28ea538fe3b2f34b0",
+   "frame": 1922,
+   "run": "ccc02649c0ca43258578cdc99773be8b",
+   "rangeCm": 798.0,
+   "sideDeg": -20,
+   "pose": [
+    -7451.29,
+    16416.73,
+    2210.0,
+    -179.95,
+    -3.57
+   ],
+   "ev100": -3.45,
+   "level": 0,
+   "garmentLevel": 0,
+   "forced": -1,
+   "crop": [
+    1145,
+    499,
+    1389,
+    713
+   ],
+   "wall": 33.0,
+   "brow": 111.0,
+   "cheek": 72.0
+  },
+  {
+   "file": "epic/22_Attendant/control-4-2__noon.png",
+   "sha256": "73a87a41a4e129b6c8fe204637348b73a7c25544007058f6ad8dee775f8213b1",
+   "sidecarSha256": "1e18343790aab1e9e38b8bcad472a4c31dff3ab44b44db8fbcdc5fbf96d573af",
+   "frame": 2000,
+   "run": "ccc02649c0ca43258578cdc99773be8b",
+   "rangeCm": 802.0,
+   "sideDeg": -20,
+   "pose": [
+    -7447.28,
+    16416.73,
+    2210.0,
+    -179.95,
+    -3.55
+   ],
+   "ev100": -3.45,
+   "level": 1,
+   "garmentLevel": 1,
+   "forced": -1,
+   "crop": [
+    1145,
+    500,
+    1389,
+    714
+   ],
+   "wall": 33.0,
+   "brow": 113.0,
+   "cheek": 73.0
+  },
+  {
+   "file": "epic/22_Attendant/control-4-3__noon.png",
+   "sha256": "a773fbe4ce0616b22e899a5caa5e24f220a84c731e10828369ae0d506e556440",
+   "sidecarSha256": "304d5217a941baa178582e9cba0f1eb6979e4c985896a1192c15e230db126bb8",
+   "frame": 2078,
+   "run": "ccc02649c0ca43258578cdc99773be8b",
+   "rangeCm": 810.0,
+   "sideDeg": -20,
+   "pose": [
+    -7439.26,
+    16416.73,
+    2210.0,
+    -179.95,
+    -3.51
+   ],
+   "ev100": -3.45,
+   "level": 1,
+   "garmentLevel": 1,
+   "forced": -1,
+   "crop": [
+    1145,
+    501,
+    1389,
+    715
+   ],
+   "wall": 33.0,
+   "brow": 116.0,
+   "cheek": 76.0
+  },
+  {
+   "file": "epic/22_Attendant/control-4-4__noon.png",
+   "sha256": "ccf9ab47b38599a86604eeb44cf48617d10c7d383bfa4a75ca017351ad45f051",
+   "sidecarSha256": "ba09104d0cc438026e2c1740f3eedfe2de6f13b5af79c21df690167015c29070",
+   "frame": 2156,
+   "run": "ccc02649c0ca43258578cdc99773be8b",
+   "rangeCm": 780.0,
+   "sideDeg": -20,
+   "pose": [
+    -7469.34,
+    16416.73,
+    2210.0,
+    -179.95,
+    -3.65
+   ],
+   "ev100": -3.45,
+   "level": 0,
+   "garmentLevel": 0,
+   "forced": -1,
+   "crop": [
+    1145,
+    496,
+    1389,
+    710
+   ],
+   "wall": 32.0,
+   "brow": 115.5,
+   "cheek": 76.0
+  },
+  {
+   "file": "epic/22_Attendant/control-4-5__noon.png",
+   "sha256": "cf744159ce6c492924117934e63b6a7851b01688a7793f0aa864a74147768165",
+   "sidecarSha256": "95f8a2c004e2e4a3a803d46c487054c716c61b02c0df7eb3aba24c4c1131970c",
+   "frame": 2234,
+   "run": "ccc02649c0ca43258578cdc99773be8b",
+   "rangeCm": 798.0,
+   "sideDeg": -20,
+   "pose": [
+    -7451.29,
+    16416.73,
+    2210.0,
+    -179.95,
+    -3.57
+   ],
+   "ev100": -3.45,
+   "level": 0,
+   "garmentLevel": 0,
+   "forced": -1,
+   "crop": [
+    1145,
+    499,
+    1389,
+    713
+   ],
+   "wall": 32.0,
+   "brow": 110.5,
+   "cheek": 73.0
+  },
+  {
+   "file": "epic/22_Attendant/control-5-0__noon.png",
+   "sha256": "ebdde4644a6371afe78835cae25236a0781fa1f570be748743f9823d47ab7bef",
+   "sidecarSha256": "1cfbd6b60e0378f89178b8c44e81f6df0b2afede1483574ab3019e10503b1de8",
+   "frame": 2312,
+   "run": "ccc02649c0ca43258578cdc99773be8b",
+   "rangeCm": 780.0,
+   "sideDeg": -20,
+   "pose": [
+    -7469.34,
+    16416.73,
+    2210.0,
+    -179.95,
+    -3.65
+   ],
+   "ev100": -3.45,
+   "level": 0,
+   "garmentLevel": 0,
+   "forced": 0,
+   "crop": [
+    1145,
+    496,
+    1389,
+    710
+   ],
+   "wall": 32.0,
+   "brow": 114.0,
+   "cheek": 75.0
+  },
+  {
+   "file": "epic/22_Attendant/control-5-1__noon.png",
+   "sha256": "5ff9b423ffeb9b1a47e1c6611f6dc579f4ec14b76ecccc53d964da1eb0060af8",
+   "sidecarSha256": "3c896fb0d41766d60c47fad6cf7b09739c09802148bc27eba74fa8e351ad6619",
+   "frame": 2390,
+   "run": "ccc02649c0ca43258578cdc99773be8b",
+   "rangeCm": 798.0,
+   "sideDeg": -20,
+   "pose": [
+    -7451.29,
+    16416.73,
+    2210.0,
+    -179.95,
+    -3.57
+   ],
+   "ev100": -3.45,
+   "level": 0,
+   "garmentLevel": 0,
+   "forced": 0,
+   "crop": [
+    1145,
+    499,
+    1389,
+    713
+   ],
+   "wall": 31.0,
+   "brow": 107.5,
+   "cheek": 71.0
+  },
+  {
+   "file": "epic/22_Attendant/control-5-2__noon.png",
+   "sha256": "c698fb9a4b1d107ffeb26eb6d94ff4b9a3700da69f34f9d7f99f70299e7c92b4",
+   "sidecarSha256": "5cd29e0bf1f37f4d2d66203c06b8f6729da94c8d2c0ec5985684c3664f41e45c",
+   "frame": 2468,
+   "run": "ccc02649c0ca43258578cdc99773be8b",
+   "rangeCm": 802.0,
+   "sideDeg": -20,
+   "pose": [
+    -7447.28,
+    16416.73,
+    2210.0,
+    -179.95,
+    -3.55
+   ],
+   "ev100": -3.45,
+   "level": 0,
+   "garmentLevel": 0,
+   "forced": 0,
+   "crop": [
+    1145,
+    500,
+    1389,
+    714
+   ],
+   "wall": 31.0,
+   "brow": 105.0,
+   "cheek": 70.0
+  },
+  {
+   "file": "epic/22_Attendant/control-5-3__noon.png",
+   "sha256": "34db2dc2829d0917d219d837b3beae467e7c26c3b86ce3de47e34caf74ed9269",
+   "sidecarSha256": "6d5026d1ecedcd6fef51d437cac902b4f597634abadf3f422d82058acdccb300",
+   "frame": 2546,
+   "run": "ccc02649c0ca43258578cdc99773be8b",
+   "rangeCm": 810.0,
+   "sideDeg": -20,
+   "pose": [
+    -7439.26,
+    16416.73,
+    2210.0,
+    -179.95,
+    -3.51
+   ],
+   "ev100": -3.45,
+   "level": 0,
+   "garmentLevel": 0,
+   "forced": 0,
+   "crop": [
+    1145,
+    501,
+    1389,
+    715
+   ],
+   "wall": 31.0,
+   "brow": 115.5,
+   "cheek": 73.0
+  },
+  {
+   "file": "epic/22_Attendant/control-5-4__noon.png",
+   "sha256": "e5485b832b50129c34182792dc3de8767fe9221cab38d06e1c34acf9a1c2c92e",
+   "sidecarSha256": "deaa2f80e485ec84362cda9daab804939dd0976a1b2d4a5f9367e223418d4b27",
+   "frame": 2624,
+   "run": "ccc02649c0ca43258578cdc99773be8b",
+   "rangeCm": 780.0,
+   "sideDeg": -20,
+   "pose": [
+    -7469.34,
+    16416.73,
+    2210.0,
+    -179.95,
+    -3.65
+   ],
+   "ev100": -3.45,
+   "level": 0,
+   "garmentLevel": 0,
+   "forced": 0,
+   "crop": [
+    1145,
+    496,
+    1389,
+    710
+   ],
+   "wall": 31.0,
+   "brow": 114.5,
+   "cheek": 75.0
+  },
+  {
+   "file": "epic/22_Attendant/control-5-5__noon.png",
+   "sha256": "4cfadbd49c394d553761a259f88da6678e88c945e04b00057f0cf72033705ce7",
+   "sidecarSha256": "8e65c7a3570f84f8eca3920c96e560e176769886d584e5d36971638c92c8dde6",
+   "frame": 2702,
+   "run": "ccc02649c0ca43258578cdc99773be8b",
+   "rangeCm": 798.0,
+   "sideDeg": -20,
+   "pose": [
+    -7451.29,
+    16416.73,
+    2210.0,
+    -179.95,
+    -3.57
+   ],
+   "ev100": -3.45,
+   "level": 0,
+   "garmentLevel": 0,
+   "forced": 0,
+   "crop": [
+    1145,
+    499,
+    1389,
+    713
+   ],
+   "wall": 31.0,
+   "brow": 107.0,
+   "cheek": 71.5
+  },
+  {
+   "file": "epic/22_Attendant/control-6-0__noon.png",
+   "sha256": "fef42e41c8f5cac52514d402c99fcb31e7ac29d58e6ac38c8b18c9d6bab2362d",
+   "sidecarSha256": "7615fbf6296ae0c17e12cb662235946f91e4670334fef1d33f77ae407a82e6b2",
+   "frame": 2780,
+   "run": "ccc02649c0ca43258578cdc99773be8b",
+   "rangeCm": 780.0,
+   "sideDeg": -20,
+   "pose": [
+    -7469.34,
+    16416.73,
+    2210.0,
+    -179.95,
+    -3.65
+   ],
+   "ev100": -3.45,
+   "level": 1,
+   "garmentLevel": 1,
+   "forced": 1,
+   "crop": [
+    1145,
+    496,
+    1389,
+    710
+   ],
+   "wall": 30.0,
+   "brow": 117.0,
+   "cheek": 77.5
+  },
+  {
+   "file": "epic/22_Attendant/control-6-1__noon.png",
+   "sha256": "b7f52ee07e9a1ece8f5ca2fea653409371535b6d1a648abe591be553c2b10d98",
+   "sidecarSha256": "d6edb50c20e8c169b6a2bc25c5f80ad8ebee0a7b89088e51a8bcc3f78390192a",
+   "frame": 2858,
+   "run": "ccc02649c0ca43258578cdc99773be8b",
+   "rangeCm": 798.0,
+   "sideDeg": -20,
+   "pose": [
+    -7451.29,
+    16416.73,
+    2210.0,
+    -179.95,
+    -3.57
+   ],
+   "ev100": -3.45,
+   "level": 1,
+   "garmentLevel": 1,
+   "forced": 1,
+   "crop": [
+    1145,
+    499,
+    1389,
+    713
+   ],
+   "wall": 30.0,
+   "brow": 113.0,
+   "cheek": 75.5
+  },
+  {
+   "file": "epic/22_Attendant/control-6-2__noon.png",
+   "sha256": "ffdc27449394aeb6081dc5d03ea3f54a9e6dd64e201473d3dd7c274ef41b9741",
+   "sidecarSha256": "faf2c1be5114a23bf974f55de767de6ede3345a1b77405cf3043df95eb568340",
+   "frame": 2936,
+   "run": "ccc02649c0ca43258578cdc99773be8b",
+   "rangeCm": 802.0,
+   "sideDeg": -20,
+   "pose": [
+    -7447.28,
+    16416.73,
+    2210.0,
+    -179.95,
+    -3.55
+   ],
+   "ev100": -3.45,
+   "level": 1,
+   "garmentLevel": 1,
+   "forced": 1,
+   "crop": [
+    1145,
+    500,
+    1389,
+    714
+   ],
+   "wall": 30.0,
+   "brow": 112.5,
+   "cheek": 73.0
+  },
+  {
+   "file": "epic/22_Attendant/control-6-3__noon.png",
+   "sha256": "1dfe33949391fa93b34c92255abc8cedbf504d010c9083e137955541fdc31739",
+   "sidecarSha256": "a1b87a85dcdc2c1a9e3376e23e7212ad8ea1aa5c25d256f34d779c995ba21967",
+   "frame": 3014,
+   "run": "ccc02649c0ca43258578cdc99773be8b",
+   "rangeCm": 810.0,
+   "sideDeg": -20,
+   "pose": [
+    -7439.26,
+    16416.73,
+    2210.0,
+    -179.95,
+    -3.51
+   ],
+   "ev100": -3.45,
+   "level": 1,
+   "garmentLevel": 1,
+   "forced": 1,
+   "crop": [
+    1145,
+    501,
+    1389,
+    715
+   ],
+   "wall": 30.0,
+   "brow": 115.0,
+   "cheek": 76.0
+  },
+  {
+   "file": "epic/22_Attendant/control-6-4__noon.png",
+   "sha256": "76e2188fa77892cc23f44442b288239a2f4fc1cbeb01e441798932e4c4d4b479",
+   "sidecarSha256": "2e42328b95945fef1ce8f42f510dec19491f2917975f4cc9db041bdd8ee16f26",
+   "frame": 3092,
+   "run": "ccc02649c0ca43258578cdc99773be8b",
+   "rangeCm": 780.0,
+   "sideDeg": -20,
+   "pose": [
+    -7469.34,
+    16416.73,
+    2210.0,
+    -179.95,
+    -3.65
+   ],
+   "ev100": -3.45,
+   "level": 1,
+   "garmentLevel": 1,
+   "forced": 1,
+   "crop": [
+    1145,
+    496,
+    1389,
+    710
+   ],
+   "wall": 30.0,
+   "brow": 115.0,
+   "cheek": 76.0
+  },
+  {
+   "file": "epic/22_Attendant/control-6-5__noon.png",
+   "sha256": "91e6b76cf671a0aa26d384beca2a0dd8accaf695d63c820295aa891bcbb91773",
+   "sidecarSha256": "8ec9fb96c31abf25e18f61121fb0b68d0b86a12287bcb82a0f648178e2e427c9",
+   "frame": 3170,
+   "run": "ccc02649c0ca43258578cdc99773be8b",
+   "rangeCm": 798.0,
+   "sideDeg": -20,
+   "pose": [
+    -7451.29,
+    16416.73,
+    2210.0,
+    -179.95,
+    -3.57
+   ],
+   "ev100": -3.45,
+   "level": 1,
+   "garmentLevel": 1,
+   "forced": 1,
+   "crop": [
+    1145,
+    499,
+    1389,
+    713
+   ],
+   "wall": 31.0,
+   "brow": 113.0,
+   "cheek": 76.0
+  }
+ ]
+}

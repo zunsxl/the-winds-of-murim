@@ -2,15 +2,55 @@
 
 [Hand-off and next steps](handoff.md) · [Product spec](../../specs/v0.4.0.md) · [Technical spec](../../specs/v0.4.0-technical-spec.md) · [Character model minimum](../../character-model-standard.md) · [The delivered study](../../../ArtSource/Characters/ShuangjinR2/README.md)
 
-**Status, 29 December 2026: not passed as a whole.** In the last blind look at the merged game, 10 of 24 people pass both reviewers, 7 pass one of them and 7 pass neither. All 24 stand on the ground, blink and look, by day and by lamplight, on Epic and Low. What fails is mostly how single surfaces look in the city's light. The fix rounds agreed for this work are used up, so the open points wait for the owner's decision.
+**29 December 2026 · 10 of 24 residents passed both independent city reviews at `5a34cd326`. AC-009 remains open.** See the [independent assessments and frame evidence](seven/README.md). This covers the in-city integration of the second-pass residents. Only the owner can accept the [delivered-model exceptions](#exceptions-in-the-models). PR #131 stays a draft.
+
+[![Residents 01 to 12 through the player lens, noon beside 22:30](seven/cast-01-12.webp)](seven/cast-01-12.webp)
+
+[![Residents 13 to 24 through the player lens, noon beside 22:30](seven/cast-13-24.webp)](seven/cast-13-24.webp)
+
+## Current reading
+
+The Designer passed 10 and the independent Art Reviewer passed 16. Only one reader passed 6, and neither passed 8. Neither reader reported a blocked decision. Both readers found player-visible faults on 04, 08, 09, 10, 12, 18, 20 and 22. The Designer alone also returned 06, 07, 11, 15, 21 and 23. Both passed the porter and lantern maker after their changes. The earlier joint total was 15. Seven earlier joint passes did not repeat. The new readers found several of those issues in additional side views or when comparing with earlier evidence.
+
+## Changes since the merged-game re-check
+
+The owner requested further work after the initial fix rounds. The [candidate comparison](seven/changes.webp) shows before and after crops from the original draft and the new build. The city, lamps, weather, hero, delivered character meshes and maps are unchanged.
+
+- On the west quay, light clears the pilot’s brim and reaches the shipwright’s tool arm past the den corner. The shipwright reaches 2.30 on the survey scale and the pilot 1.91. The shipwright’s five apron marks stay in the same material coordinates on all three meshes. The runner stands in the shade of the den.
+- The dyer works beside the stool and tub. The host stands near the packet counter and her lacquer tray has a broader reflection. The weaver stands at the laundry line, clear of the porch boundary. The carrier’s shoulder flap stays in shade and uses the common leather again.
+- Matching the adjoining face and body charts joins the cap and head wrap materials on 09, 11, 23 and 24. The cook’s whiskers share a more even mix of silver and dark strands. The scribe’s fine cheek strands keep partial coverage. A [night comparison](six/10-plus.webp) shows how confining the wrist settings to the hands and forearms also removes the hard highlight edge on her forehead. Two short strips of moustache crossed the lantern maker’s nostril. The hair material omits those strips. The crown uses the bronze response under the light of the shrine.
+- Eye closure can stretch an open lid’s painted crease into a dark band. The skin material now follows the closing lid. The instructor, escort and keeper have one correction across both charts, keyed to their own hand colour. A steep normal at the edge of the hairline amplified bright streaks on 16 and 23. The material limits that slope without removing the finer pores.
+- The [live samples](seven/README.md#meeting-the-orchard-grower) show the orchard grower meeting Hua Yan, then looking away. A held portrait alone could not establish that.
+- In the six rooms with unshadowed lamps, a separate volume shades the floor where the shoe touches it. The dyer’s cross-over lapels and the watchman’s rolled cuff have a small clearance adjustment on their original surfaces.
+- The cook faces 15° closer to the lamplight. The lantern maker stands about 93 cm farther into shade at the same shop. The game keeps the city exposure settings. The broker’s shoulder clears the facing and the constable’s quilt now follows the same grain through the centre seam.
+- At the fish seller’s throat, warm unmasked skin receives the same scattering as the skin around it. The porter’s hair under the temple locks reflects less light. The attendant’s reduced moustache uses the hair colour below the missing locks at street distance.
+- Reduced meshes drop the raised threads around 15 patches. The game shades the thread paths using the delivered positions and dye. The watchman’s iron keeps the lacing pattern and approximates the missing ridge. The original meshes still have those omissions.
+
+## Sixth look
+
+The [sixth comparison](six/README.md) stopped after both independent unaided records were frozen. The original temporary checkout became unavailable during the source comparison. The retained measurements and photographs document the scribe’s forehead fix. There is no final city tally for that build.
+
+## Fifth look
+
+15 of 24 residents passed both independent city reviews at `6a7dc01c9`. AC-009 remains open. The [complete record](five/README.md) retains all per-person findings and the control captures.
+
+## Fourth look
+
+At [`842331af0`](four/README.md), 02, 06, 19 and 22 passed both independent readings. Seven passed one and thirteen neither. The [two reports](four/README.md#what-the-readers-saw) retain the original judgements, model findings, changes of mind and limitations. Their readings led to work on the floor contact, skin shading, folds and the reduced meshes.
+
+## Earlier results
+
+The remainder records the first three readings, including the findings that prompted the new work. The earlier cast sheet and measurements refer to those builds.
 
 ![All 24 residents at noon and by lamplight, taken in the running game](cast.webp)
 
 ## Results
 
+The re-check column below is historical. For the present build see [Current reading](#current-reading).
+
 Two roles under [PROC-004](../../decisions.md#standing-rules) judged each person without seeing the other's verdict: the Designer and an independent Art Reviewer. Each cell shows **Designer · Art Reviewer**, for what this work did: import, surfaces, stance, eyes, lids, gaze, distant versions, place and light.
 
-| No. | Person | Round 1 | Round 2 | Re-check on the merged game | Still open in the city |
+| No. | Person | Round 1 | Round 2 | Re-check on the merged game | Raised in that re-check |
 |---|---|---|---|---|---|
 | 01 | Freight porter | Pass · Pass | Pass · Pass | Pass · Pass |  |
 | 02 | Lighter pilot | **Fail** · Pass | Pass · **Fail** | **Fail** · Pass | The hat shadow hides the eyes at night |
@@ -77,7 +117,7 @@ Then `main` brought other light, lamp and shadow settings (PR #127). The cast wa
 
 Before round 1 the lead's own look had already removed two faults: milky eyes in upward looks, and faces burnt by lamps that stood too close.
 
-## Causes found after the last look
+## Causes proposed after the merged-game re-check
 
 Nothing was changed for these. They were read from the pictures and the delivered files.
 
@@ -119,7 +159,7 @@ Both reviewers named faults that lie in the delivered models. Nothing in a model
 | 23 | Signal keeper | Strong brown stains on the cheeks. Horn cord ends in the air. The face map is brighter than the hands. |
 | 24 | Headland watchman | Left hand hovers at the belt. Far version: flat, bright armour. The beard is a blunt wedge. |
 
-## Measured
+## Measured on the earlier builds
 
 | Check | Result |
 |---|---|
@@ -134,7 +174,7 @@ Both reviewers named faults that lie in the delivered models. Nothing in a model
 | Time per frame for drawing the cast, noon, RTX 3080 | On the graphics card 0.6 ms on Epic beside three people, 0.3 ms at the south cookshop and 0.1 ms with nobody near. On Low at most 0.3 ms. Processor medians at most 0.2 ms. Measured by hiding all skinned models, so ticks and memory are not in it, and some runs had spikes |
 | A live meeting | The caravan escort turned eyes and head to Hua Yan, looked away and came back, at noon and by lamplight |
 
-## How the pictures were taken
+## How the first three sets were taken
 
 Pictures from the running game, offscreen, in the city's own light: noon and 22:30 in clear spring weather, Epic at 2560 × 1440 and Low at 1920 × 1080, 100% scale. Rounds 1 and 2 used 581 and 646 pictures, the re-check 272. Close views use a 24° lens from 2 m, all others the game's 75°. Eyes are held open and straight except in the eye views. Each picture carries a record with camera, clock, weather, build and hashes. They stay out of the repository. `python -B -m tools.shuangjin.residents.capture` takes them again.
 

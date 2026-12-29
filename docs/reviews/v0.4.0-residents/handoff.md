@@ -1,96 +1,69 @@
 # Hand-off · The first residents in Shuangjin
 
-29 December 2026 · for whoever continues after [PR #131](https://github.com/zunsxl/the-winds-of-murim/pull/131) · Results per person are in the [review record](README.md), the design is in the [spec](../../specs/v0.4.0.md) and [technical spec](../../specs/v0.4.0-technical-spec.md)
+29 December 2026 · [Draft PR #131](https://github.com/zunsxl/the-winds-of-murim/pull/131) · [Review record](README.md) · [Product spec](../../specs/v0.4.0.md) · [Technical spec](../../specs/v0.4.0-technical-spec.md)
 
-If another blind review is planned, keep this file, the review record and the debt list from its readers until their first impressions are written down.
+**10 of 24 residents passed both independent city reviews at `5a34cd326`. AC-009 remains open.** The owner requested a further pass on the whole cast. The [latest record](seven/README.md) names the game revision, the two independent readers and the frames they judged. Keep this hand-off, the review records, debt list, aliases, known points, controls and all earlier verdicts away from new readers until their unaided notes are saved.
 
-## Where it stands
+## The 14 open city decisions
 
-All 24 residents stand in the city, breathe, blink and look at Hua Yan. **They have not passed as a whole.** The goal was that all 24 pass two independent reviewers. In the last look 10 pass both, 7 pass one and 7 pass neither.
+The [Designer](seven/D-final.md) and [Art Reviewer](seven/R-final.md) each judged all 24 on `5a34cd326`. The [merge check](seven/README.md#integration-with-main) repeats the player views after integrating main. It carries no new votes. The [fifth reading](five/README.md) passed 15 twice. The latest readers both passed 01 and 14, but seven of the earlier joint passes did not repeat. Read the [changes of judgement](seven/README.md#from-the-fifth-reading-to-the-seventh) alongside the numerical checks. Do not carry forward a pass from a different reading.
 
-The code, the import and the places work and are tested. What fails is almost always how one surface looks in the city's light. The two fix rounds agreed for this work are used up, so nothing more was changed after the last look.
+### Both returned these eight
 
-The PR is a draft on purpose. The release pipeline skips drafts and picks up a PR once it is marked ready, so **do not mark it ready before the owner has decided**.
+| Resident | Player-visible issue | Next check |
+|---|---|---|
+| 04 · Den runner | Yellow cuts at a dark notch on the back of the cape | Character Art should inspect the folded faces 63755 and 63685 and the lining through the idle. [Native comparison](seven/temple-and-cape.webp). Check winding before adding any fill |
+| 08 · Dumpling cook | Two bands still cross the wrist under the lamp | Compare wrist normals and the hand finish through the fold in [both lights](seven/README.md#light-and-skin). The turn relieved the deepest shadow. Check the steamer rings separately as scenery |
+| 09 · Scales inspector | Triangular steps interrupt the raised cuff | Inspect the rolled lining at +30° noon with and without the cloth detail. Confirm it stays closed against the wrist at night |
+| 10 · Customs scribe | Dotted lock beside the cheek at −30° night | Measure coverage on that exact oblique projection, then check several consecutive frames. The [frontal correction](seven/README.md#hair) and [forehead fix](six/10-plus.webp) do not settle the side view |
+| 12 · Guild broker | Skin-coloured fringe below the earring at night | Trace the remaining neck edge through +30° and straight ahead. Check the [two separate corrections](seven/README.md#cloth) against the narrow edge below the overlap |
+| 18 · Weaver | Two black cuts below the lit armhole | Separate self-shadow from a folded or open edge at +30° noon. Inspect the inner lapel from both sides |
+| 20 · Water carrier | Grain ends sharply across a lit collarbone | Match roughness, pore detail and colour over the boundary at both ±30° views. The shoulder leather no longer blows out |
+| 22 · Temple attendant | Shorter moustache hook on Low and a brighter face crossing 8 m | Inspect the silhouette at −12° and −20° on each level. Separate the [fixed-camera hair sample](seven/switches.webp) from the exposure history of the approach. Also recheck the [dark rain diagnostic](seven/22-rain.webp) |
 
-## Decisions for the owner
+### The Designer returned six more
 
-The spec lists [twelve questions](../../specs/v0.4.0.md#open-questions). These three decide what happens next:
-
-1. **Is there another fix round for the 14 people below, and with what time limit?** Recommended: yes. The water carrier's cause is known, and the orchard grower may have no fault at all.
-2. **Which faults in the delivered models are acceptable for passers-by?** The [list](README.md#exceptions-in-the-models) covers all 24. No model was changed. Whatever is not accepted goes back to the artist.
-3. **Are the bright face maps of 15, 16 and 23 repainted?** Tuning the surface in the game cannot cure them, see below.
-
-## The 14 that did not pass
-
-| No. | Person | What the reviewers saw | Cause | Where to start |
-|---|---|---|---|---|
-| 20 | Water carrier | Shoulder leather nearly white at noon | Full sun on the only large piece outside his own shadow. The leather itself is dark brown | Turn or move him in `places.json`. Then take his leather values in `OWN[20]` back to the common ones |
-| 22 | Temple attendant | Bronze crown like painted wood by day | The new light from PR #127 took away the reflections it had before | Another spot in the shrine, or the crown's metal values |
-| 07 | Skein dyer | Very dark at noon, hair without strands. Toothed collar shadow at night | The room is 9% darker since PR #127. The collar is not explained | Another spot in the dye shop, nearer to daylight |
-| 13 | Teahouse host | One closed lid darker than the other. Grainy tray at noon | The room is 27% darker since PR #127. The lid is not explained | Together with 05 and 15 |
-| 05 | Tea factor | Closed lids red-brown | Not known | Compare the closed lid with the lid area of the delivered face map |
-| 15 | Martial instructor | Ash-grey cheek from the side, dark closed lids | The cheek of the face map is 2.2 times as bright as the hands. The lids are not explained | Decision 3 for the cheek. Lids with 05 and 13 |
-| 16 | Caravan escort | Pale marks on the forehead | Face map 1.4 times as bright as the hands | Decision 3 |
-| 23 | Signal keeper | Pale, stained face and glaring eyes at noon | Bright face map, and 22% more light at noon since PR #127 | Decision 3, then turn him out of the sun |
-| 08 | Dumpling cook | Pale spikes in a black chin beard | Not known. The separate blunt tufts are in the model | Look at the beard cards without the hair surface first |
-| 10 | Customs scribe | Front hair breaks into dots at the edge | Not known. First seen after the merge with PR #127 | Compare still frames with the smoothing between frames on and off |
-| 11 | Yamen constable | Dark teeth across the cap by day | Probably the 2 to 3 shadow rays per pixel that the city uses | One picture with more rays. It costs frame time that PR #127 won |
-| 02 | Lighter pilot | Hat shadow hides the eyes at night | The lamp hangs behind the brim. No turn up to 45° helps | Another place, or accept it |
-| 03 | Shipwright | Apron spots fade at 16 m | The delivered middle version lacks them | Repair that mesh, or accept it |
-| 17 | Orchard grower | Eyes look past the player | **Possibly no fault.** Review pictures hold the eyes straight ahead of the head and do not follow the camera | Stand in front of him in the running game before changing anything |
-
-**Suggested order:** 20 and 17 first, because they are quick to settle. Then 22, 07 and 13, which suffer from the new light. Then the three open causes: closed lids, the cook's beard and the scribe's hair. After that new pictures, and two fresh reviewers who see **all 24**, because every new pair of eyes has found new points.
-
-## Tried and taken out
-
-| Attempt | What happened |
+| Resident | Next check |
 |---|---|
-| Toning the faces of 15 and 16 towards their hands | A torn pale edge on the forehead, where two maps meet. Only 23 keeps it |
-| Darker, less rubbed leather on 20 | Hardly changed it. That led to the sun as the cause |
-| Darkening the cook's beard like other black hair | It split into black and white chips |
-| Detail levels changing at 5 and 8 m, as in the lab | Stitches, straw and armour changed visibly |
-| Strong eye film as in the lab | Milky eyes when people look up, because the city's sky is twice as bright |
-| The signal keeper on his tower | The fire burns out his face anywhere on the platform |
-| The shipwright and the porter inside the den | Black at noon, because the lamps are off |
-| Contact shadows off for the weaver | The grain on the forehead stayed |
+| 06 · Fish seller | Check the gap between the knot and basket loop from behind. The earlier throat line is faint |
+| 07 · Skein dyer | Trace the second notch on the inner lapel at −30° night. Check the crossing with light from both sides |
+| 11 · Yamen constable | Inspect the thumb web by day and the blue wedge at night. Keep the improved quilt separate from the hand finding |
+| 15 · Martial instructor | The dotted border on the low front patch disappears between 7.98 and 8.02 m. Check thread coverage in the fixed pair and automatic approach |
+| 21 · Offering florist | Inspect the remaining break in the inner binding at the bottom of the V, especially −30° night |
+| 23 · Signal keeper | Trace the irregular dark patch from jaw to collar at night and +30°. Preserve the improvement to eye glare |
 
-## How to work on it
+Character Art owns geometry, bindings, hair coverage and grip. Technical Art owns the skin, filtering and shadow response. Runtime and Technical Art should check switches together. The delivery is pinned. A repair to the artist’s source needs an owner decision and a new verified delivery. Retest the affected and neighbouring views before two fresh whole-cast readings.
 
-| To do | Command |
-|---|---|
-| Change a surface | Edit `TUNE` or `OWN` in `tools/ue_import/import_residents.py`, then run it with `prepare import verify --ids 20` |
-| Move a person | Edit `tools/shuangjin/residents/places.json`, then `python -B -m tools.shuangjin.residents.build_data` and `python -B -m tools.shuangjin.residents.survey` |
-| Build and test | `python tools/shuangjin/engine/build_cpp.py`, then `python tools/shuangjin/engine/tests.py Residents` |
-| Take pictures | `python -B -m tools.shuangjin.residents.capture --ids 20 --presets epic --conditions noon,night --views portrait,figure,shoulder` |
+## Owner decisions
 
-**Things that cost time here:**
+**Leave the PR in draft.** Marking it ready starts release processing. The owner decides readiness and the [remaining questions](../../specs/v0.4.0.md#open-questions), particularly [model exceptions](README.md#exceptions-in-the-models), helper joints, custom hair shading, face maps, late detail switches and standing places. No source artwork was repainted. No model exception was accepted. This slice keeps `VERSION` at 0.3.0.
 
-- **Do not commit, edit source or import while pictures are being taken.** The tool throws the whole launch away if the build, the data or the assets change under it.
-- **The survey ends with exit code 3, not 0.** That is expected: the shipwright's light at night waits for the owner.
-- **A trial import marks `game.json` as not valid.** Import normally and verify all 24 before a commit. The [debt list](../../tech-debt.md) names a case where a trial value survives that.
-- **Everything with Unreal goes through the queue.** Other checkouts on the machine use it as well.
-- **A change on `main` to light or shadows changes the cast.** PR #127 made several people fail who had passed before.
-- **Never read the lux values of the survey as real light.** They leave out that the city dims its lamps to 0.24.
+## If the cast or the city changes
 
-## Not checked
+[ART-045 and ART-046](../../specs/v0.4.0.md#art-requirements) preserve the delivery and use one lab and game material recipe. Change a standing place in `tools/shuangjin/residents/places.json`, or tune the game’s values in `tools/ue_import/import_residents.py`. The weather, scale and lamps belong to the city. The [earlier hand-off](https://github.com/zunsxl/the-winds-of-murim/blob/f0839f65a9075de8c5fc8d91e35a63bf9897cf7f/docs/reviews/v0.4.0-residents/handoff.md) records the original leads and discarded attempts. Do not use it as current status.
 
-- Rain, snow, mist, dawn and dusk, and any packaged or Shipping build.
-- The last look judged still pictures. Only one person, the caravan escort, was watched meeting Hua Yan in the running game.
-- The merge of PR #132 came after the last look. It changes only the light of clear dusk and some verification scripts, so the cast was not built or photographed again.
-- 28 deliberate faults for the later code were prepared and not run. An early set of 14 was noticed completely.
-- The council's open findings are in the [debt list](../../tech-debt.md) under `td:residents`.
+1. Run the importer with `python -B tools/ue_import/import_residents.py prepare import verify --ids 20` for a single changed person. Add `--masters Body` when rebuilding that graph. Use the parent names actually changed. Inspect the saved bindings and the diff. A trial needs a normal reimport of its people. Run `python -B tools/ue_import/import_residents.py verify` for the whole cast in fresh sessions before capture.
+2. After any placement change run `python -B -m tools.shuangjin.residents.build_data` and `python -B -m tools.shuangjin.residents.survey`. All 24 now pass with exit code 0. The figures compare lamps before the city multiplier of 0.24.
+3. Check the sole fits with `python -B -m tools.shuangjin.residents.soles --check`. Run `python -B tools/shuangjin/engine/build_cpp.py` when C++ changes, then `python -B tools/shuangjin/engine/tests.py Residents+Hero+Camera+Hook` and `python -B -m unittest tools.shuangjin.residents.test_residents tools.ue_import.test_import_residents tools.shuangjin.residents.test_soles`.
+4. Use the shared DCC queue. Keep the revision and all inputs fixed while `python -B -m tools.shuangjin.residents.capture` runs. The tool checks the evaluated face, rendered level and garment material level. Read the actual shots for sight lines and exposure. Use `--presets epic --conditions rainnoon --views portrait,figure` separately for the rain check. Capture both sides of a detail transition in one uninterrupted session. The [frame table](seven/frames.tsv) lists the verified images.
+5. Under [PROC-004](../../decisions.md#standing-rules), run `python -B -m tools.shuangjin.residents.packets <fresh-name>`. Assign the entire D folder to a new Designer and the entire R folder to an independent read-only Art Reviewer. Both inspect all the native PNGs. Freeze the unaided records first. Then disclose the identity map, guides, approved controls, prior findings and relevant live evidence separately. Keep the readers’ verdicts apart. Record both on the implementation branch, preserving the disagreements. One player-visible city fault returns that resident for work and a fresh reading. The standard for AC-009 remains both readers passing all 24.
 
-## Local files to keep
+## Things to recheck
 
-These are only in `Saved/Residents` of the checkout that built this PR, `t3-5835e4d9-f074340ef3163193`. They are not in the repository. **Do not remove that worktree before the work is finished.**
+- A wrist property applied to the entire body texture can also change the temples. Compare the [scribe under the lamp](six/10-plus.webp) at +30° and check the escort’s brow. The hand mask assumes the current six bind poses.
+- The floor shading is local to the six workrooms. The footprints come from the delivered soles in the work pose. Recheck them in the running game before anyone walks, changes stance or moves. Verify the engine cube is present in a packaged build.
+- Cloth clearance is specific to the crossing lapels on 07, the shoulder under the silk facing on 12 and the rolled cuff on 24. Inspect their side views and the Low mesh when the pose, rig or clothes change. These are surface adjustments. The underlying intersections stay on the model list.
+- The survey’s lamp values do not account for occlusion. A wall can shade a single arm. A camera just inside a doorway can also brighten the whole scene. Check both ends of a distance pair for exposure, occlusion and actual level.
+- The [fourth reading](four/README.md) is an earlier independent check. The [fifth reading](five/README.md) preceded the changes to the cook, the lantern maker and several materials. The [sixth](six/README.md) was interrupted after the first readings. Its comparison data remains useful, and carries no final votes. Follow [the latest decisions](seven/README.md) first. The previous assessment of model exceptions and any extra findings from the readers stay with the owner.
 
-| Path | What it is |
-|---|---|
-| `captures-15dfc24ed`, `captures-327a00a91`, `captures-13539cddd` | The pictures of the three looks, 7.6 GB. Without them no before and after comparison is possible |
-| `review/` | Briefs, the reviewers' verdicts, and the keys that say which alias was which person |
-| `review_packets.py` | Makes the blind sheets for a new look |
-| `lead/meet.py` | Puts Hua Yan in front of a person in the running game, for example 17. It changes `HeroMovement.json` for the run and puts it back |
-| `ARCH-003/mutate.py` | The 28 deliberate faults. The run is switched off in the script since the merge with `main`. A check on 29 December still found every place in the code |
-| `notes/DECISIONS.md` | Every decision with its reason and what was rejected |
+## Local evidence
 
-`pbz/` in the same folder holds film stills of *Phantom Blade Zero*. They stay out of the repository under [ART-RULE-003](../../decisions.md#art-sourcing-rules).
+Preserve the local evidence before removing a worktree. In `t3-1990ae64-a681a7a68952f822`, under `Saved/Residents`, retain `controls-f0839f65a`, `round-four`, `trial-c`, `trial-d`, `round-five`, `packets`, `reading`, `verdicts`, `controls`, `repeat-five`, `ordered-five`, `edges-five`, `arc-five`, `compare-walk-five`, `temple-five`, `continuous-five` and `work`. The [fifth ledger](five/capture.json) refers to those frames. Also retain `round-seven`, `arc-seven`, `edges-seven`, `ordered-seven`, `after-merge`, `trial-pair-g` and `maker-east` in the same worktree, including all full-resolution PNGs and their sidecars. In the seven folder and signed records, `captures` is the name used during the reading. The full set was archived as `round-seven` before integrating main. The merge repeat is in `after-merge`. Keep the original target references local.
+
+The temporary checkout for `d5210a113` was no longer available during the sixth source comparison. The [sixth archive](six/README.md) distinguishes the recovered records and the exhibits copied earlier from the missing raw frames. Keep the working evidence for further readings in a durable archive before any temporary checkout is retired. Store external comparison images outside version control.
+
+The original hand-off locates the first three image sets, briefs, keys, notes and `ARCH-003/mutate.py` in `t3-5835e4d9-f074340ef3163193` on the linked PC. Retain those materials there. The 28 further deliberate faults remain unrun. The [debt list](../../tech-debt.md) keeps the other findings.
+
+## Limits
+
+These are offscreen editor captures and a sampled encounter. They establish no packaged, Shipping, performance or release sign-off. No snow, fog-only, dawn or dusk reading was made. The independent city packets cover clear noon and night. Rain, reset comparisons and exploratory angles are supplementary. A change to the city’s light, shadows, shaders or geometry can invalidate the reading even when no resident has changed.

@@ -1,0 +1,1977 @@
+{
+ "commit": "6a7dc01c94e2ef95fc46150aeed828179ea3862a",
+ "surveySha256": "3d17b154a30a84520546da9874127c04acde9e10d6f0a5963a2d972f043812d3",
+ "gameDataSha256": "6079aa7b24279c4b75d067be1e53fc307b40d2c426eb3fad3541bf2fe8a0fb47",
+ "placesSha256": "df7a9d73ab5cd90c16eefb87087f0c0e067c9f47ce06da9a302caf082aa8da5a",
+ "lampScale": "Survey lux before the city's 0.24 lamp multiplier",
+ "rules": {
+  "groundCm": 2.0,
+  "routeCm": 120.0,
+  "doorCm": 120.0,
+  "stairCm": 120.0,
+  "wallCm": 60.0,
+  "personCm": 60.0,
+  "cartCm": 0.0,
+  "thingCm": 4.0,
+  "lampLux": 1.7,
+  "lampMaxLux": 15.0,
+  "maxInView": 4
+ },
+ "scope": "T-ART-21, all residents. Units in cm, except lamp comparison and angles. Null gap indicates no nearby object in the survey. Values rounded to four decimals after judgement.",
+ "people": [
+  {
+   "id": 1,
+   "key": "Porter",
+   "district": "D1",
+   "place": "Under the quay lamp, waiting to hear which load goes on the lighter",
+   "feetCm": [
+    -16960,
+    -2485,
+    199.6
+   ],
+   "yawDeg": 28,
+   "ground": {
+    "middleCm": 0.2272,
+    "worstCm": 0.9863,
+    "on": "SM_Paving_02_05"
+   },
+   "wall": [
+    159.5025,
+    "SM_BlackMarketDen_Shell"
+   ],
+   "thing": [
+    190.6543,
+    "SM_Sail_Folded"
+   ],
+   "route": [
+    156.1411,
+    "ST-06"
+   ],
+   "cart": [
+    3045.8844,
+    "ST-00a"
+   ],
+   "door": [
+    786.0766,
+    "D1-01_BackDoor_01"
+   ],
+   "stair": [
+    1505.4019,
+    "den"
+   ],
+   "passage": {
+    "cutOffM2": 0.0,
+    "front": true
+   },
+   "lampLux": 6.19,
+   "lampMaxLux": 10.25,
+   "lamps": [
+    {
+     "kind": "Street",
+     "owner": "D1-01",
+     "metres": 1.7,
+     "lux": 6.19
+    }
+   ],
+   "underRoof": [],
+   "looks": {
+    "200": {
+     "farCm": 200.0,
+     "eyeCm": [
+      -16806.5,
+      -2314.6,
+      359.6
+     ],
+     "sideDeg": 25,
+     "floorCm": 199.6
+    },
+    "600": {
+     "farCm": 600.0,
+     "eyeCm": [
+      -16467.2,
+      -2088.6,
+      426.1
+     ],
+     "sideDeg": 12,
+     "floorCm": 266.1
+    }
+   },
+   "pending": [],
+   "faults": []
+  },
+  {
+   "id": 2,
+   "key": "Pilot",
+   "district": "D1",
+   "place": "By the folded sails on the west quay, waiting for the porter to load her lighter",
+   "feetCm": [
+    -17086,
+    -2655,
+    200.5
+   ],
+   "yawDeg": 37,
+   "ground": {
+    "middleCm": 0.4267,
+    "worstCm": 0.5149,
+    "on": "SM_Paving_02_05"
+   },
+   "wall": [
+    304.0835,
+    "SM_BlackMarketDen_Shell"
+   ],
+   "thing": [
+    73.5457,
+    "SM_Sail_Folded"
+   ],
+   "route": [
+    151.0818,
+    "ST-06"
+   ],
+   "cart": [
+    3067.3554,
+    "ST-00a"
+   ],
+   "door": [
+    682.8536,
+    "D1-01_BackDoor_01"
+   ],
+   "stair": [
+    1676.8067,
+    "den"
+   ],
+   "passage": {
+    "cutOffM2": 0.0,
+    "front": true
+   },
+   "lampLux": 1.91,
+   "lampMaxLux": 2.07,
+   "lamps": [
+    {
+     "kind": "Street",
+     "owner": "D1-01",
+     "metres": 3.5,
+     "lux": 1.91
+    }
+   ],
+   "underRoof": [],
+   "looks": {
+    "200": {
+     "farCm": 200.0,
+     "eyeCm": [
+      -16922.0,
+      -2526.0,
+      359.7
+     ],
+     "sideDeg": 0,
+     "floorCm": 199.7
+    },
+    "600": {
+     "farCm": 600.0,
+     "eyeCm": [
+      -16688.1,
+      -2193.6,
+      359.1
+     ],
+     "sideDeg": 12,
+     "floorCm": 199.1
+    }
+   },
+   "pending": [],
+   "faults": []
+  },
+  {
+   "id": 3,
+   "key": "Shipwright",
+   "district": "D1",
+   "place": "On the quay at the den's corner, looking toward the sail stand and the rigging to repair",
+   "feetCm": [
+    -16725,
+    -2168,
+    198.8
+   ],
+   "yawDeg": -114,
+   "ground": {
+    "middleCm": 0.4715,
+    "worstCm": 1.3263,
+    "on": "SM_Paving_02_06"
+   },
+   "wall": [
+    117.7363,
+    "SM_BlackMarketDen_Shell"
+   ],
+   "thing": [
+    194.7112,
+    "SM_Sack_Pile"
+   ],
+   "route": [
+    130.048,
+    "ST-06"
+   ],
+   "cart": [
+    3075.9549,
+    "ST-00a"
+   ],
+   "door": [
+    795.4171,
+    "D1-01_Door_01"
+   ],
+   "stair": [
+    1271.1997,
+    "den"
+   ],
+   "passage": {
+    "cutOffM2": 0.0,
+    "front": true
+   },
+   "lampLux": 2.3,
+   "lampMaxLux": 2.56,
+   "lamps": [
+    {
+     "kind": "Street",
+     "owner": "D1-01",
+     "metres": 3.2,
+     "lux": 2.3
+    }
+   ],
+   "underRoof": [],
+   "looks": {
+    "200": {
+     "farCm": 200.0,
+     "eyeCm": [
+      -16814.3,
+      -2366.6,
+      360.1
+     ],
+     "sideDeg": 0,
+     "floorCm": 200.1
+    },
+    "600": {
+     "farCm": 600.0,
+     "eyeCm": [
+      -16977.0,
+      -2732.1,
+      392.7
+     ],
+     "sideDeg": 0,
+     "floorCm": 232.7
+    }
+   },
+   "pending": [],
+   "faults": []
+  },
+  {
+   "id": 4,
+   "key": "Runner",
+   "district": "D1",
+   "place": "By the west wall of the Black-Market Den, under its quay lamp, half turned to leave",
+   "feetCm": [
+    -16835,
+    -2743,
+    200.4
+   ],
+   "yawDeg": 58,
+   "ground": {
+    "middleCm": 0.0212,
+    "worstCm": 1.6096,
+    "on": "SM_Paving_02_05"
+   },
+   "wall": [
+    62.4601,
+    "SM_BlackMarketDen_Shell"
+   ],
+   "thing": [
+    39.1646,
+    "SM_Sail_Stand"
+   ],
+   "route": [
+    403.7946,
+    "ST-06"
+   ],
+   "cart": [
+    2824.4382,
+    "ST-00a"
+   ],
+   "door": [
+    532.8135,
+    "D1-01_BackDoor_01"
+   ],
+   "stair": [
+    1454.5164,
+    "den"
+   ],
+   "passage": {
+    "cutOffM2": 0.0,
+    "front": true
+   },
+   "lampLux": 2.48,
+   "lampMaxLux": 3.14,
+   "lamps": [
+    {
+     "kind": "Street",
+     "owner": "D1-01",
+     "metres": 3.0,
+     "lux": 2.48
+    }
+   ],
+   "underRoof": [],
+   "looks": {
+    "200": {
+     "farCm": 200.0,
+     "eyeCm": [
+      -16815.2,
+      -2527.9,
+      359.5
+     ],
+     "sideDeg": 25,
+     "floorCm": 199.5
+    },
+    "600": {
+     "farCm": 600.0,
+     "eyeCm": [
+      -16766.5,
+      -2130.9,
+      360.2
+     ],
+     "sideDeg": 25,
+     "floorCm": 200.2
+    }
+   },
+   "pending": [],
+   "faults": []
+  },
+  {
+   "id": 5,
+   "key": "TeaFactor",
+   "district": "D2",
+   "place": "Inside her tea shop among packets and bowls, facing the door",
+   "feetCm": [
+    -7002,
+    3748,
+    453.8
+   ],
+   "yawDeg": 20,
+   "ground": {
+    "middleCm": 0.0,
+    "worstCm": 0.0,
+    "on": "SM_House_D2_03"
+   },
+   "wall": [
+    85.7146,
+    "SM_House_D2_03"
+   ],
+   "thing": [
+    72.3178,
+    "SM_Shelf_Low"
+   ],
+   "route": [
+    861.2535,
+    "ST-06"
+   ],
+   "cart": [
+    9913.0785,
+    "ST-00a"
+   ],
+   "door": [
+    389.0266,
+    "D2-03_Door_01"
+   ],
+   "stair": [
+    1607.4135,
+    "south arch 0"
+   ],
+   "passage": {
+    "cutOffM2": 0.0,
+    "front": true
+   },
+   "lampLux": 4.06,
+   "lampMaxLux": 4.56,
+   "lamps": [
+    {
+     "kind": "Room",
+     "owner": "D2-03",
+     "metres": 2.2,
+     "lux": 4.06
+    },
+    {
+     "kind": "Hearth",
+     "owner": "D2-03",
+     "metres": 1.9,
+     "lux": 0.0
+    }
+   ],
+   "underRoof": [
+    "COV_D2-03_5"
+   ],
+   "looks": {
+    "200": {
+     "farCm": 200.0,
+     "eyeCm": [
+      -6802.3,
+      3821.8,
+      613.8
+     ],
+     "sideDeg": 0,
+     "floorCm": 453.8
+    },
+    "600": {
+     "farCm": 600.0,
+     "eyeCm": [
+      -6481.4,
+      4071.3,
+      613.8
+     ],
+     "sideDeg": 12,
+     "floorCm": 453.8
+    }
+   },
+   "pending": [],
+   "faults": []
+  },
+  {
+   "id": 6,
+   "key": "FishSeller",
+   "district": "D2",
+   "place": "At the tables of the east cookshop, offering the day's catch",
+   "feetCm": [
+    -3379,
+    268,
+    411.5
+   ],
+   "yawDeg": 60,
+   "ground": {
+    "middleCm": 0.0775,
+    "worstCm": 1.5318,
+    "on": "SM_Paving_04_06"
+   },
+   "wall": [
+    74.2591,
+    "SM_House_D2_18"
+   ],
+   "thing": [
+    83.623,
+    "SM_Table_Square"
+   ],
+   "route": [
+    240.3757,
+    "ST-08"
+   ],
+   "cart": [
+    9184.3801,
+    "ST-00a"
+   ],
+   "door": [
+    247.8495,
+    "D2-18_Door_01"
+   ],
+   "stair": [
+    1362.4389,
+    "ST-55b-F1"
+   ],
+   "passage": {
+    "cutOffM2": 0.0,
+    "front": true
+   },
+   "lampLux": 6.23,
+   "lampMaxLux": 9.74,
+   "lamps": [
+    {
+     "kind": "Threshold",
+     "owner": "D2-18",
+     "metres": 2.5,
+     "lux": 6.23
+    }
+   ],
+   "underRoof": [],
+   "looks": {
+    "200": {
+     "farCm": 200.0,
+     "eyeCm": [
+      -3269.0,
+      447.4,
+      613.8
+     ],
+     "sideDeg": 0,
+     "floorCm": 453.8
+    },
+    "600": {
+     "farCm": 600.0,
+     "eyeCm": [
+      -3183.5,
+      844.8,
+      663.2
+     ],
+     "sideDeg": 12,
+     "floorCm": 503.2
+    }
+   },
+   "pending": [],
+   "faults": []
+  },
+  {
+   "id": 7,
+   "key": "Dyer",
+   "district": "D2",
+   "place": "On the dye shop work floor beside the stool and tub, facing the entrance",
+   "feetCm": [
+    -10401,
+    3183,
+    390.3
+   ],
+   "yawDeg": 44,
+   "ground": {
+    "middleCm": 0.0,
+    "worstCm": 0.0,
+    "on": "SM_House_D2_15"
+   },
+   "wall": [
+    89.6398,
+    "SM_House_D2_15"
+   ],
+   "thing": [
+    17.3234,
+    "SM_Stool_Work"
+   ],
+   "route": [
+    635.0066,
+    "ST-06"
+   ],
+   "cart": [
+    8298.0788,
+    "ST-00a"
+   ],
+   "door": [
+    306.8278,
+    "D2-15_Door_01"
+   ],
+   "stair": [
+    4516.7225,
+    "south arch 0"
+   ],
+   "passage": {
+    "cutOffM2": 0.24,
+    "front": true
+   },
+   "lampLux": 3.3,
+   "lampMaxLux": 4.46,
+   "lamps": [
+    {
+     "kind": "Room",
+     "owner": "D2-15",
+     "metres": 2.0,
+     "lux": 3.3
+    }
+   ],
+   "underRoof": [
+    "COV_D2-15_2"
+   ],
+   "looks": {
+    "200": {
+     "farCm": 200.0,
+     "eyeCm": [
+      -10248.1,
+      3334.9,
+      550.3
+     ],
+     "sideDeg": 0,
+     "floorCm": 390.3
+    },
+    "600": {
+     "farCm": 400.0,
+     "eyeCm": [
+      -10104.2,
+      3473.8,
+      550.3
+     ],
+     "sideDeg": 0,
+     "floorCm": 390.3
+    }
+   },
+   "pending": [],
+   "faults": []
+  },
+  {
+   "id": 8,
+   "key": "Cook",
+   "district": "D2",
+   "place": "Under the front eave of the south cookshop, beside the dumpling tray and the open steamer",
+   "feetCm": [
+    -11252,
+    4801,
+    375.5
+   ],
+   "yawDeg": 60,
+   "ground": {
+    "middleCm": 0.0,
+    "worstCm": 0.0,
+    "on": "SM_House_D2_16"
+   },
+   "wall": [
+    104.8112,
+    "SM_House_D2_16"
+   ],
+   "thing": [
+    113.4049,
+    "SM_Steamer_Open"
+   ],
+   "route": [
+    770.8627,
+    "ST-06"
+   ],
+   "cart": [
+    9554.6373,
+    "ST-00a"
+   ],
+   "door": [
+    131.7824,
+    "D2-16_Door_01"
+   ],
+   "stair": [
+    4846.3622,
+    "south arch 0"
+   ],
+   "passage": {
+    "cutOffM2": 0.0,
+    "front": true
+   },
+   "lampLux": 4.51,
+   "lampMaxLux": 4.87,
+   "lamps": [
+    {
+     "kind": "Room",
+     "owner": "D2-16",
+     "metres": 2.1,
+     "lux": 4.51
+    }
+   ],
+   "underRoof": [
+    "COV_D2-16_2"
+   ],
+   "looks": {
+    "200": {
+     "farCm": 200.0,
+     "eyeCm": [
+      -11184.5,
+      5009.3,
+      535.5
+     ],
+     "sideDeg": 12,
+     "floorCm": 375.5
+    },
+    "600": {
+     "farCm": 400.0,
+     "eyeCm": [
+      -11122.7,
+      5199.5,
+      535.5
+     ],
+     "sideDeg": 12,
+     "floorCm": 375.5
+    }
+   },
+   "pending": [],
+   "faults": []
+  },
+  {
+   "id": 9,
+   "key": "Inspector",
+   "district": "D3",
+   "place": "On the floor of the weigh house, between the ledgers and the freight pallet",
+   "feetCm": [
+    -7419,
+    -22047,
+    1023.1
+   ],
+   "yawDeg": -55,
+   "ground": {
+    "middleCm": 0.0,
+    "worstCm": 0.0,
+    "on": "SM_House_D3_24"
+   },
+   "wall": [
+    62.8929,
+    "SM_House_D3_24"
+   ],
+   "thing": [
+    16.3939,
+    "SM_Table_Long"
+   ],
+   "route": [
+    816.3398,
+    "ST-13"
+   ],
+   "cart": [
+    4385.8382,
+    "ST-00d"
+   ],
+   "door": [
+    253.5637,
+    "D3-24_Door_01"
+   ],
+   "stair": [
+    1053.2301,
+    "customs-upper"
+   ],
+   "passage": {
+    "cutOffM2": 0.0,
+    "front": true
+   },
+   "lampLux": 6.86,
+   "lampMaxLux": 8.3,
+   "lamps": [
+    {
+     "kind": "Room",
+     "owner": "D3-24",
+     "metres": 1.6,
+     "lux": 6.86
+    }
+   ],
+   "underRoof": [
+    "COV_D3-24_6"
+   ],
+   "looks": {
+    "200": {
+     "farCm": 200.0,
+     "eyeCm": [
+      -7265.3,
+      -22194.7,
+      1247.1
+     ],
+     "sideDeg": 12,
+     "floorCm": 1087.1
+    },
+    "600": {
+     "farCm": 600.0,
+     "eyeCm": [
+      -6972.8,
+      -22467.5,
+      1183.1
+     ],
+     "sideDeg": 12,
+     "floorCm": 1023.1
+    }
+   },
+   "pending": [],
+   "faults": []
+  },
+  {
+   "id": 10,
+   "key": "Scribe",
+   "district": "D3",
+   "place": "At the customs counter, taking down the next visitor",
+   "feetCm": [
+    -7770,
+    -20030,
+    860
+   ],
+   "yawDeg": 0,
+   "ground": {
+    "middleCm": 0.0,
+    "worstCm": 0.0,
+    "on": "SM_CustomsHouse_Interior"
+   },
+   "wall": [
+    184.2515,
+    "SM_CustomsHouse_Interior"
+   ],
+   "thing": [
+    87.0686,
+    "SM_Stool_Square"
+   ],
+   "route": [
+    1344.3206,
+    "ST-16"
+   ],
+   "cart": [
+    3081.5853,
+    "ST-00d"
+   ],
+   "door": [
+    134.9074,
+    "D3-01_InteriorDoor_02"
+   ],
+   "stair": [
+    557.6554,
+    "customs-lower"
+   ],
+   "passage": {
+    "cutOffM2": 0.0,
+    "front": true
+   },
+   "lampLux": 4.71,
+   "lampMaxLux": 5.47,
+   "lamps": [
+    {
+     "kind": "Room",
+     "owner": "D3-01",
+     "metres": 3.0,
+     "lux": 4.71
+    }
+   ],
+   "underRoof": [
+    "COV_D3-01_1"
+   ],
+   "looks": {
+    "200": {
+     "farCm": 200.0,
+     "eyeCm": [
+      -7575.3,
+      -19947.7,
+      1067.2
+     ],
+     "sideDeg": 25,
+     "floorCm": 907.2
+    },
+    "600": {
+     "farCm": 600.0,
+     "eyeCm": [
+      -7212.8,
+      -20285.8,
+      1020.0
+     ],
+     "sideDeg": -25,
+     "floorCm": 860.0
+    }
+   },
+   "pending": [],
+   "faults": []
+  },
+  {
+   "id": 11,
+   "key": "Constable",
+   "district": "D3",
+   "place": "In front of the Port Guildhall, beside its gate and clear of the way in",
+   "feetCm": [
+    -1522,
+    -20888,
+    962.2
+   ],
+   "yawDeg": 180,
+   "ground": {
+    "middleCm": 0.0719,
+    "worstCm": 1.2926,
+    "on": "SM_Paving_05_02"
+   },
+   "wall": [
+    78.2,
+    "SM_PortGuildhall_Shell"
+   ],
+   "thing": [
+    135.7277,
+    "SM_Desk"
+   ],
+   "route": [
+    1035.9782,
+    "ST-14c"
+   ],
+   "cart": [
+    2829.8476,
+    "ST-00d"
+   ],
+   "door": [
+    251.2394,
+    "D3-02_InteriorDoor_03"
+   ],
+   "stair": [
+    1398.9696,
+    "guildhall-lower"
+   ],
+   "passage": {
+    "cutOffM2": 0.0,
+    "front": true
+   },
+   "lampLux": 5.75,
+   "lampMaxLux": 6.65,
+   "lamps": [
+    {
+     "kind": "Threshold",
+     "owner": "D3-02",
+     "metres": 2.4,
+     "lux": 5.75
+    }
+   ],
+   "underRoof": [],
+   "looks": {
+    "200": {
+     "farCm": 200.0,
+     "eyeCm": [
+      -1736.7,
+      -20888.1,
+      1122.0
+     ],
+     "sideDeg": 0,
+     "floorCm": 962.0
+    },
+    "600": {
+     "farCm": 600.0,
+     "eyeCm": [
+      -2136.7,
+      -20888.1,
+      1125.8
+     ],
+     "sideDeg": 0,
+     "floorCm": 965.8
+    }
+   },
+   "pending": [],
+   "faults": []
+  },
+  {
+   "id": 12,
+   "key": "Broker",
+   "district": "D3",
+   "place": "In the front room of the broker's house, by the ledger shelves",
+   "feetCm": [
+    5649,
+    -23852,
+    1820.7
+   ],
+   "yawDeg": 60,
+   "ground": {
+    "middleCm": 0.0,
+    "worstCm": 0.0,
+    "on": "SM_House_D3_47"
+   },
+   "wall": [
+    80.5092,
+    "SM_House_D3_47"
+   ],
+   "thing": [
+    101.5336,
+    "SM_Bench_Long"
+   ],
+   "route": [
+    984.1857,
+    "ST-52"
+   ],
+   "cart": [
+    null,
+    ""
+   ],
+   "door": [
+    379.7281,
+    "D3-47_Door_01"
+   ],
+   "stair": [
+    3313.2756,
+    "ST-20a-F2"
+   ],
+   "passage": {
+    "cutOffM2": 0.0,
+    "front": true
+   },
+   "lampLux": 8.69,
+   "lampMaxLux": 9.02,
+   "lamps": [
+    {
+     "kind": "Room",
+     "owner": "D3-47",
+     "metres": 1.2,
+     "lux": 8.69
+    }
+   ],
+   "underRoof": [
+    "COV_D3-47_7"
+   ],
+   "looks": {
+    "200": {
+     "farCm": 200.0,
+     "eyeCm": [
+      5752.7,
+      -23676.6,
+      1980.7
+     ],
+     "sideDeg": 0,
+     "floorCm": 1820.7
+    },
+    "600": {
+     "farCm": 400.0,
+     "eyeCm": [
+      5852.7,
+      -23503.3,
+      1980.7
+     ],
+     "sideDeg": 0,
+     "floorCm": 1820.7
+    }
+   },
+   "pending": [],
+   "faults": []
+  },
+  {
+   "id": 13,
+   "key": "TeaHost",
+   "district": "D4",
+   "place": "Inside the Grand Teahouse by the packet counter, facing the doors",
+   "feetCm": [
+    7297,
+    -7663,
+    1125
+   ],
+   "yawDeg": 90,
+   "ground": {
+    "middleCm": 0.0,
+    "worstCm": 0.0,
+    "on": "SM_GrandTeahouse_Interior"
+   },
+   "wall": [
+    125.3316,
+    "SM_GrandTeahouse_Fixtures"
+   ],
+   "thing": [
+    55.1255,
+    "SM_TeaChest_Full"
+   ],
+   "route": [
+    804.5291,
+    "ST-43"
+   ],
+   "cart": [
+    2198.5232,
+    "ST-01a"
+   ],
+   "door": [
+    491.9115,
+    "D4-01_InteriorDoor_02"
+   ],
+   "stair": [
+    362.1015,
+    "teahouse-lower"
+   ],
+   "passage": {
+    "cutOffM2": 0.0,
+    "front": true
+   },
+   "lampLux": 5.73,
+   "lampMaxLux": 6.06,
+   "lamps": [
+    {
+     "kind": "Room",
+     "owner": "D4-01",
+     "metres": 2.9,
+     "lux": 5.73
+    }
+   ],
+   "underRoof": [
+    "COV_D4-01_1"
+   ],
+   "looks": {
+    "200": {
+     "farCm": 200.0,
+     "eyeCm": [
+      7296.6,
+      -7455.3,
+      1285.0
+     ],
+     "sideDeg": 0,
+     "floorCm": 1125.0
+    },
+    "600": {
+     "farCm": 600.0,
+     "eyeCm": [
+      6910.9,
+      -7195.7,
+      1285.0
+     ],
+     "sideDeg": 40,
+     "floorCm": 1125.0
+    }
+   },
+   "pending": [],
+   "faults": []
+  },
+  {
+   "id": 14,
+   "key": "LanternMaker",
+   "district": "D4",
+   "place": "At the corner of his shop, between the crates and the reed screens",
+   "feetCm": [
+    5190,
+    -5734,
+    1081
+   ],
+   "yawDeg": 180,
+   "ground": {
+    "middleCm": 0.0,
+    "worstCm": 1.67,
+    "on": "SM_Terrain_08_06"
+   },
+   "wall": [
+    170.0531,
+    "SM_House_D4_07"
+   ],
+   "thing": [
+    42.5031,
+    "SM_Screen_Reed"
+   ],
+   "route": [
+    268.4552,
+    "ST-01b"
+   ],
+   "cart": [
+    18.4552,
+    "ST-01b"
+   ],
+   "door": [
+    424.693,
+    "D4-07_Door_01"
+   ],
+   "stair": [
+    950.1457,
+    "ST-47-F1"
+   ],
+   "passage": {
+    "cutOffM2": 0.0,
+    "front": true
+   },
+   "lampLux": 3.13,
+   "lampMaxLux": 3.59,
+   "lamps": [
+    {
+     "kind": "Threshold",
+     "owner": "D4-07",
+     "metres": 3.8,
+     "lux": 3.13
+    }
+   ],
+   "underRoof": [],
+   "looks": {
+    "200": {
+     "farCm": 200.0,
+     "eyeCm": [
+      4979.7,
+      -5767.6,
+      1253.0
+     ],
+     "sideDeg": 12,
+     "floorCm": 1093.0
+    },
+    "600": {
+     "farCm": 600.0,
+     "eyeCm": [
+      4588.4,
+      -5850.7,
+      1278.8
+     ],
+     "sideDeg": 12,
+     "floorCm": 1118.8
+    }
+   },
+   "pending": [],
+   "faults": []
+  },
+  {
+   "id": 15,
+   "key": "Instructor",
+   "district": "D4",
+   "place": "At the foot of the hall steps beside the training posts of the practice yard",
+   "feetCm": [
+    7774,
+    -2184,
+    999.8
+   ],
+   "yawDeg": 70,
+   "ground": {
+    "middleCm": 0.16,
+    "worstCm": 0.4698,
+    "on": "SM_Paving_07_06"
+   },
+   "wall": [
+    98.2512,
+    "SM_MartialHall_Shell"
+   ],
+   "thing": [
+    152.3144,
+    "SM_Post_Training"
+   ],
+   "route": [
+    550.872,
+    "arch-to-hall"
+   ],
+   "cart": [
+    1280.0053,
+    "ST-01b"
+   ],
+   "door": [
+    542.9441,
+    "D4-02_Door_02"
+   ],
+   "stair": [
+    2940.4373,
+    "ST-24a-F2"
+   ],
+   "passage": {
+    "cutOffM2": 0.0,
+    "front": true
+   },
+   "lampLux": 2.38,
+   "lampMaxLux": 2.08,
+   "lamps": [
+    {
+     "kind": "Threshold",
+     "owner": "D4-02",
+     "metres": 4.8,
+     "lux": 1.96
+    },
+    {
+     "kind": "Room",
+     "owner": "D4-02",
+     "metres": 4.3,
+     "lux": 0.42
+    }
+   ],
+   "underRoof": [],
+   "looks": {
+    "200": {
+     "farCm": 200.0,
+     "eyeCm": [
+      7846.4,
+      -1984.3,
+      1228.1
+     ],
+     "sideDeg": 0,
+     "floorCm": 1068.1
+    },
+    "600": {
+     "farCm": 600.0,
+     "eyeCm": [
+      7983.2,
+      -1608.4,
+      1250.0
+     ],
+     "sideDeg": 0,
+     "floorCm": 1090.0
+    }
+   },
+   "pending": [],
+   "faults": []
+  },
+  {
+   "id": 16,
+   "key": "Escort",
+   "district": "D4",
+   "place": "In the shade in front of the courier lodging, ready to travel",
+   "feetCm": [
+    9959,
+    5783,
+    1358.9
+   ],
+   "yawDeg": 146,
+   "ground": {
+    "middleCm": 0.2032,
+    "worstCm": 0.2607,
+    "on": "SM_Paving_07_07"
+   },
+   "wall": [
+    134.4189,
+    "SM_House_D4_40"
+   ],
+   "thing": [
+    179.0084,
+    "SM_Bench"
+   ],
+   "route": [
+    282.9658,
+    "ST-27b"
+   ],
+   "cart": [
+    13295.793,
+    "ST-01a"
+   ],
+   "door": [
+    278.5679,
+    "D4-40_Door_01"
+   ],
+   "stair": [
+    9260.9723,
+    "ST-23c-F1"
+   ],
+   "passage": {
+    "cutOffM2": 0.0,
+    "front": true
+   },
+   "lampLux": 3.3,
+   "lampMaxLux": 4.68,
+   "lamps": [
+    {
+     "kind": "Threshold",
+     "owner": "D4-40",
+     "metres": 2.9,
+     "lux": 3.3
+    }
+   ],
+   "underRoof": [],
+   "looks": {
+    "200": {
+     "farCm": 200.0,
+     "eyeCm": [
+      9778.0,
+      5898.7,
+      1518.5
+     ],
+     "sideDeg": 0,
+     "floorCm": 1358.5
+    },
+    "600": {
+     "farCm": 600.0,
+     "eyeCm": [
+      9527.0,
+      6218.5,
+      1518.8
+     ],
+     "sideDeg": -12,
+     "floorCm": 1358.8
+    }
+   },
+   "pending": [],
+   "faults": []
+  },
+  {
+   "id": 17,
+   "key": "Orchard",
+   "district": "D5",
+   "place": "Beside the persimmon baskets of the upper terrace, offering one",
+   "feetCm": [
+    17836,
+    -15580,
+    2917.2
+   ],
+   "yawDeg": 45,
+   "ground": {
+    "middleCm": 0.0434,
+    "worstCm": 0.1585,
+    "on": "SM_Paving_09_03"
+   },
+   "wall": [
+    62.4553,
+    "SM_Terrain_10_05"
+   ],
+   "thing": [
+    120.3324,
+    "SM_Basket_Greens"
+   ],
+   "route": [
+    286.8556,
+    "ST-04a"
+   ],
+   "cart": [
+    null,
+    ""
+   ],
+   "door": [
+    419.2807,
+    "D5-19_Door_01"
+   ],
+   "stair": [
+    1708.6909,
+    "ST-33b-F2"
+   ],
+   "passage": {
+    "cutOffM2": 0.0,
+    "front": true
+   },
+   "lampLux": 2.41,
+   "lampMaxLux": 3.12,
+   "lamps": [
+    {
+     "kind": "Threshold",
+     "owner": "D5-19",
+     "metres": 3.5,
+     "lux": 2.41
+    }
+   ],
+   "underRoof": [],
+   "looks": {
+    "200": {
+     "farCm": 200.0,
+     "eyeCm": [
+      17997.5,
+      -15422.7,
+      3074.9
+     ],
+     "sideDeg": 0,
+     "floorCm": 2914.9
+    },
+    "600": {
+     "farCm": 600.0,
+     "eyeCm": [
+      18182.9,
+      -15061.0,
+      3073.8
+     ],
+     "sideDeg": 12,
+     "floorCm": 2913.8
+    }
+   },
+   "pending": [],
+   "faults": []
+  },
+  {
+   "id": 18,
+   "key": "Weaver",
+   "district": "D5",
+   "place": "By the laundry line outside the weaver's porch, near the basket of cotton",
+   "feetCm": [
+    12625,
+    -16256,
+    2562.6
+   ],
+   "yawDeg": 60,
+   "ground": {
+    "middleCm": 0.0048,
+    "worstCm": 0.624,
+    "on": "SM_Paving_08_03"
+   },
+   "wall": [
+    74.7787,
+    "SM_House_D5_06"
+   ],
+   "thing": [
+    40.3665,
+    "SM_Laundry_Line"
+   ],
+   "route": [
+    256.6883,
+    "ST-03a"
+   ],
+   "cart": [
+    null,
+    ""
+   ],
+   "door": [
+    339.1695,
+    "D5-06_Door_01"
+   ],
+   "stair": [
+    2043.5377,
+    "ST-32-F1"
+   ],
+   "passage": {
+    "cutOffM2": 0.0,
+    "front": true
+   },
+   "lampLux": 2.53,
+   "lampMaxLux": 4.45,
+   "lamps": [
+    {
+     "kind": "Threshold",
+     "owner": "D5-06",
+     "metres": 3.0,
+     "lux": 2.53
+    }
+   ],
+   "underRoof": [],
+   "looks": {
+    "200": {
+     "farCm": 200.0,
+     "eyeCm": [
+      12730.5,
+      -16071.0,
+      2723.2
+     ],
+     "sideDeg": 0,
+     "floorCm": 2563.2
+    },
+    "600": {
+     "farCm": 600.0,
+     "eyeCm": [
+      12930.5,
+      -15724.6,
+      2687.0
+     ],
+     "sideDeg": 0,
+     "floorCm": 2527.0
+    }
+   },
+   "pending": [],
+   "faults": []
+  },
+  {
+   "id": 19,
+   "key": "Mender",
+   "district": "D5",
+   "place": "In the dyers' court beside a vat, mending for the neighbours",
+   "feetCm": [
+    17115,
+    -12914,
+    2652.9
+   ],
+   "yawDeg": -30,
+   "ground": {
+    "middleCm": 0.7822,
+    "worstCm": 1.8024,
+    "on": "SM_Paving_08_03"
+   },
+   "wall": [
+    78.3351,
+    "SM_House_D5_22"
+   ],
+   "thing": [
+    66.2405,
+    "SM_Dye_Vat_Indigo"
+   ],
+   "route": [
+    280.4016,
+    "ST-04b"
+   ],
+   "cart": [
+    null,
+    ""
+   ],
+   "door": [
+    308.1509,
+    "D5-22_Door_01"
+   ],
+   "stair": [
+    146.7527,
+    "ST-04b-F1"
+   ],
+   "passage": {
+    "cutOffM2": 0.0,
+    "front": true
+   },
+   "lampLux": 2.07,
+   "lampMaxLux": 2.94,
+   "lamps": [
+    {
+     "kind": "Threshold",
+     "owner": "D5-22",
+     "metres": 3.5,
+     "lux": 2.07
+    }
+   ],
+   "underRoof": [],
+   "looks": {
+    "200": {
+     "farCm": 200.0,
+     "eyeCm": [
+      17310.5,
+      -13019.8,
+      2813.0
+     ],
+     "sideDeg": 0,
+     "floorCm": 2653.0
+    },
+    "600": {
+     "farCm": 600.0,
+     "eyeCm": [
+      17656.9,
+      -13219.8,
+      2899.7
+     ],
+     "sideDeg": 0,
+     "floorCm": 2739.7
+    }
+   },
+   "pending": [],
+   "faults": []
+  },
+  {
+   "id": 20,
+   "key": "WaterCarrier",
+   "district": "D5",
+   "place": "At the door of the family home on the lowest terrace, delivering water",
+   "feetCm": [
+    8759,
+    -12040,
+    1635.8
+   ],
+   "yawDeg": -160,
+   "ground": {
+    "middleCm": 1.2916,
+    "worstCm": 1.6831,
+    "on": "SM_Paving_07_04"
+   },
+   "wall": [
+    134.0891,
+    "SM_House_D5_02"
+   ],
+   "thing": [
+    81.2579,
+    "SM_Basket_Greens"
+   ],
+   "route": [
+    342.9106,
+    "ST-03a"
+   ],
+   "cart": [
+    null,
+    ""
+   ],
+   "door": [
+    375.7808,
+    "D5-02_Door_01"
+   ],
+   "stair": [
+    870.326,
+    "ST-21d-F1"
+   ],
+   "passage": {
+    "cutOffM2": 0.0,
+    "front": true
+   },
+   "lampLux": 3.07,
+   "lampMaxLux": 4.18,
+   "lamps": [
+    {
+     "kind": "Threshold",
+     "owner": "D5-02",
+     "metres": 3.1,
+     "lux": 3.07
+    }
+   ],
+   "underRoof": [],
+   "looks": {
+    "200": {
+     "farCm": 200.0,
+     "eyeCm": [
+      8553.3,
+      -12102.4,
+      1809.5
+     ],
+     "sideDeg": 0,
+     "floorCm": 1649.5
+    },
+    "600": {
+     "farCm": 600.0,
+     "eyeCm": [
+      8177.5,
+      -11828.8,
+      1783.8
+     ],
+     "sideDeg": -40,
+     "floorCm": 1623.8
+    }
+   },
+   "pending": [],
+   "faults": []
+  },
+  {
+   "id": 21,
+   "key": "Florist",
+   "district": "D6",
+   "place": "On the south landing where the pilgrims arrive",
+   "feetCm": [
+    -3340,
+    10194,
+    587.4
+   ],
+   "yawDeg": -5,
+   "ground": {
+    "middleCm": 0.3424,
+    "worstCm": 0.4146,
+    "on": "SM_Terrain_07_09"
+   },
+   "wall": [
+    135.3044,
+    "SM_LandingLamp"
+   ],
+   "thing": [
+    47.235,
+    "SM_Net_Stand"
+   ],
+   "route": [
+    299.0126,
+    "ST-26"
+   ],
+   "cart": [
+    17276.2113,
+    "ST-00a"
+   ],
+   "door": [
+    1873.0017,
+    "D6-05_Door_01"
+   ],
+   "stair": [
+    1923.7429,
+    "south arch 3"
+   ],
+   "passage": {
+    "cutOffM2": 0.0,
+    "front": true
+   },
+   "lampLux": 7.1,
+   "lampMaxLux": 7.64,
+   "lamps": [
+    {
+     "kind": "Street",
+     "owner": "South landing",
+     "metres": 2.5,
+     "lux": 6.82
+    },
+    {
+     "kind": "Street",
+     "owner": "South landing",
+     "metres": 6.3,
+     "lux": 0.28
+    }
+   ],
+   "underRoof": [],
+   "looks": {
+    "200": {
+     "farCm": 200.0,
+     "eyeCm": [
+      -3123.4,
+      10181.4,
+      756.5
+     ],
+     "sideDeg": 0,
+     "floorCm": 596.5
+    },
+    "600": {
+     "farCm": 600.0,
+     "eyeCm": [
+      -2724.9,
+      10146.5,
+      761.0
+     ],
+     "sideDeg": 0,
+     "floorCm": 601.0
+    }
+   },
+   "pending": [],
+   "faults": []
+  },
+  {
+   "id": 22,
+   "key": "Attendant",
+   "district": "D6",
+   "place": "Inside the Harbor Shrine beside the way to the altar, facing the doors",
+   "feetCm": [
+    -8250,
+    16416,
+    2060
+   ],
+   "yawDeg": 20,
+   "ground": {
+    "middleCm": 0.0,
+    "worstCm": 0.0,
+    "on": "SM_HarborShrine_Interior"
+   },
+   "wall": [
+    108.9702,
+    "SM_HarborShrine_Interior"
+   ],
+   "thing": [
+    185.2275,
+    "SM_Table_Low"
+   ],
+   "route": [
+    1539.7329,
+    "ST-40b"
+   ],
+   "cart": [
+    null,
+    ""
+   ],
+   "door": [
+    264.0995,
+    "D6-01_Door_01"
+   ],
+   "stair": [
+    3133.3916,
+    "ST-05d-F1"
+   ],
+   "passage": {
+    "cutOffM2": 0.0,
+    "front": true
+   },
+   "lampLux": 4.04,
+   "lampMaxLux": 4.39,
+   "lamps": [
+    {
+     "kind": "Threshold",
+     "owner": "D6-01",
+     "metres": 3.4,
+     "lux": 4.04
+    }
+   ],
+   "underRoof": [
+    "COV_D6-01_1"
+   ],
+   "looks": {
+    "200": {
+     "farCm": 200.0,
+     "eyeCm": [
+      -8050.4,
+      16490.4,
+      2220.0
+     ],
+     "sideDeg": 0,
+     "floorCm": 2060.0
+    },
+    "600": {
+     "farCm": 600.0,
+     "eyeCm": [
+      -7644.2,
+      16505.5,
+      2220.0
+     ],
+     "sideDeg": -12,
+     "floorCm": 2060.0
+    }
+   },
+   "pending": [],
+   "faults": []
+  },
+  {
+   "id": 23,
+   "key": "SignalKeeper",
+   "district": "D6",
+   "place": "In front of a watch cottage on the headland, below the Signal Tower",
+   "feetCm": [
+    -2749,
+    19552,
+    1750.4
+   ],
+   "yawDeg": -50,
+   "ground": {
+    "middleCm": 0.03,
+    "worstCm": 0.2149,
+    "on": "SM_Terrain_07_10"
+   },
+   "wall": [
+    74.3605,
+    "SM_House_D6_32"
+   ],
+   "thing": [
+    25.8966,
+    "SM_Firewood"
+   ],
+   "route": [
+    279.9423,
+    "ST-39"
+   ],
+   "cart": [
+    null,
+    ""
+   ],
+   "door": [
+    309.1238,
+    "D6-32_Door_01"
+   ],
+   "stair": [
+    162.5319,
+    "ST-39-F4"
+   ],
+   "passage": {
+    "cutOffM2": 0.0,
+    "front": true
+   },
+   "lampLux": 2.76,
+   "lampMaxLux": 4.87,
+   "lamps": [
+    {
+     "kind": "Threshold",
+     "owner": "D6-32",
+     "metres": 2.9,
+     "lux": 2.76
+    }
+   ],
+   "underRoof": [],
+   "looks": {
+    "200": {
+     "farCm": 200.0,
+     "eyeCm": [
+      -2613.4,
+      19388.1,
+      1915.9
+     ],
+     "sideDeg": 0,
+     "floorCm": 1755.9
+    },
+    "600": {
+     "farCm": 600.0,
+     "eyeCm": [
+      -2356.3,
+      19081.7,
+      1910.6
+     ],
+     "sideDeg": 0,
+     "floorCm": 1750.6
+    }
+   },
+   "pending": [],
+   "faults": []
+  },
+  {
+   "id": 24,
+   "key": "Watchman",
+   "district": "D6",
+   "place": "At the foot of the Signal Tower beside its lamp and door",
+   "feetCm": [
+    -6760,
+    19116,
+    2399.3
+   ],
+   "yawDeg": 120,
+   "ground": {
+    "middleCm": 0.0323,
+    "worstCm": 1.9751,
+    "on": "SM_Paving_04_10"
+   },
+   "wall": [
+    92.0074,
+    "SM_SignalTower_Shell"
+   ],
+   "thing": [
+    null,
+    ""
+   ],
+   "route": [
+    336.5147,
+    "ST-05d"
+   ],
+   "cart": [
+    null,
+    ""
+   ],
+   "door": [
+    330.8066,
+    "D6-02_Door_01"
+   ],
+   "stair": [
+    136.5147,
+    "ST-05d-F2"
+   ],
+   "passage": {
+    "cutOffM2": 0.0,
+    "front": true
+   },
+   "lampLux": 3.37,
+   "lampMaxLux": 3.57,
+   "lamps": [
+    {
+     "kind": "Threshold",
+     "owner": "D6-02",
+     "metres": 2.9,
+     "lux": 3.37
+    }
+   ],
+   "underRoof": [],
+   "looks": {
+    "200": {
+     "farCm": 200.0,
+     "eyeCm": [
+      -6858.8,
+      19303.9,
+      2560.0
+     ],
+     "sideDeg": 0,
+     "floorCm": 2400.0
+    },
+    "600": {
+     "farCm": 600.0,
+     "eyeCm": [
+      -6811.1,
+      19728.4,
+      2560.2
+     ],
+     "sideDeg": -25,
+     "floorCm": 2400.2
+    }
+   },
+   "pending": [],
+   "faults": []
+  }
+ ]
+}
