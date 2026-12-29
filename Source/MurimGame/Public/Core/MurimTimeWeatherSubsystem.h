@@ -375,6 +375,7 @@ private:
 	struct FStreamedLevelCounts
 	{
 		int32 UrbanLights = 0;
+		int32 WindowLights = 0;
 		int32 LowFills = 0;
 		int32 FairProps = 0;
 		int32 Flames = 0;
@@ -419,6 +420,7 @@ private:
 	void PushMotionSnapshotToMpc();
 	void StepRegisteredBerths(bool bForceAll = false);
 	void UpdateLightingAndVfx(bool bForceImmediate = false);
+	void UpdateWindowLighting(float SunLux);
 	void UpdateUrbanAndLowTierLighting(float UrbanLightWeight);
 	void UpdateCameraShelterAndDistrict();
 	void UpdateFrustumTrackedVfxLocations();
@@ -570,6 +572,8 @@ private:
 	TSet<FObjectKey> CachedShelterVolumeKeys;
 	TArray<TWeakObjectPtr<ULocalFogVolumeComponent>> CachedLocalFogVolumes;
 	TArray<FCachedLightEntry> CachedUrbanLights;
+	TArray<FCachedLightEntry> CachedWindowLights;
+	float LastWindowLightScale = -1.0f;
 	TArray<FCachedLightEntry> CachedLowTierFillLights;
 	TSet<FObjectKey> BoundLightKeys;
 	int32 ActiveShadowCastingUrbanLights = 0;

@@ -67,6 +67,34 @@ class Placement(unittest.TestCase):
         self.assertLess(self.inspect.turned(q(dict(yaw=-170)), q(dict(yaw=190))), 1e-4)
         self.assertAlmostEqual(self.inspect.turned(q(dict(yaw=5)), q(dict(yaw=35))), 30)
 
+    def test_window_spots_match_location_direction_and_reach_separately_from_lamps(self):
+        window = dict(kind="Window", at=[112.3, 45, 230], cone=[-180, -46, 36], radius=255)
+        rows = [window, dict(kind="Room", shadow=True), dict(kind="Fill", owner="D2-01")]
+        lamp, fill = MagicMock(), MagicMock()
+        lamp.actor_has_tag.side_effect = lambda tag: tag == "MurimUrbanLight"
+        lamp.light_component.get_editor_property.return_value = True
+        fill.actor_has_tag.side_effect = lambda tag: tag == "MurimLowTierInteriorFill"
+
+        def faults(x=112.29999, yaw=180, pitch=-46, outer=36, radius=255, spot_type=SimpleNamespace):
+            fields = dict(outer_cone_angle=outer, attenuation_radius=radius)
+            spot = spot_type(actor_has_tag=lambda tag: tag == "MurimWindowLight",
+                             get_actor_location=lambda: SimpleNamespace(to_tuple=lambda: (x, 45, 230)),
+                             get_actor_rotation=lambda: SimpleNamespace(yaw=yaw, pitch=pitch),
+                             light_component=SimpleNamespace(get_editor_property=fields.__getitem__))
+            errors = []
+            counts = self.inspect.check_lights(rows, [lamp, fill, spot],
+                                               lambda label, ok: None if ok else errors.append(label))
+            self.assertEqual(counts, (1, 1))
+            return errors
+
+        with patch.object(self.inspect.ue, "SpotLight", SimpleNamespace):
+            self.assertEqual(faults(), [])  # The saved yaw wraps, and the location has float noise.
+            self.assertIn("missing window light", faults(x=120)[0])
+            self.assertIn("0 of 1 window lights", faults(spot_type=MagicMock)[0])
+            for change in (dict(yaw=179), dict(pitch=-42), dict(outer=35), dict(radius=257)):
+                with self.subTest(change):
+                    self.assertIn("misdirected window light", faults(**change)[0])
+
     def test_saved_runoff_needs_the_matching_recipe_positions_and_extents(self):
         source = [[0, 100, 70], [900, -1250, 90]]
         particles = MagicMock()

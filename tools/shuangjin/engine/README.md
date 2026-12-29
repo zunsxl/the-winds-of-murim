@@ -134,6 +134,29 @@ Use `--views SJ-03-centre,SJ-04-south,SJ-04-away,SJ-05-street,SJ-05-ridge` to re
 
 The contact sheets sit beside the preset folders under `diagnostics/<settings hash>/sheet-lamps-<time>-<preset>.jpg`. Columns follow the views above and rows follow the listed conditions. Inspect the original PNGs for the visual decision. The two `Saved/Crossings/lamps-<run>-<time>.json` reports check the measurements and matched reference frames. To repeat an audit, pass the same views, conditions and exposure to `audit_evidence.py`.
 
+### Interior lighting
+
+For the [ART-042 follow-up](../../../docs/specs/v0.2.22-technical-spec.md#follow-up-study--interior-lighting), keep the starting frames and sidecars separately before relighting. From the repository root, use the staged rooms, occupied lots, fixtures and ordinary light tables. The dressing build also runs `interior_lights` after `lights`.
+
+```powershell
+python -m tools.shuangjin.dressing.interior_lights
+python -m unittest tools.shuangjin.dressing.test_window_light tools.shuangjin.dressing.test_warehouse_lamps tools.shuangjin.dressing.test_passage_lamps tools.shuangjin.dressing.test_interior_lights
+python tools/shuangjin/engine/tables.py
+python tools/shuangjin/engine/build_cpp.py
+python tools/shuangjin/engine/run.py relight,inspect
+python tools/shuangjin/engine/tests.py Crossings
+```
+
+`relight` replaces the saved map’s `Lights/` actors, including the brackets and bedside lamps from `rooms_lanterns.json`. Full assembly uses the same placements and `lights_interiors.json`. The new placements live in Detail. Check for an incidental re-save of the persistent map and inspect the final pair again after reload. On reload check the fixture placement, window cone direction and reach, practical shadows and Low fills.
+
+```powershell
+python tools/shuangjin/engine/capture.py --resume --preset both --views interiors,passages,warehouse-climb,warehouse-return --conditions noon,rainnoon,rain,night
+python tools/shuangjin/engine/round.py --only lamps --diagnostic
+python tools/shuangjin/engine/motion_pass.py --preset both --routes hall --condition rain --diagnostic
+```
+
+`interiors` and `passages` are study sets outside `all`. Check the guest room at `interior-D4-01_Inn1`, the brazier at `interior-D4-13_R3` and the tower room at `interior-D6-02_Store`. Follow the warehouse stair in both directions. Check for spill through walls or floors and loss of detail as the eye turns back outside. The [lamp controls](#lamp-comparisons) leave window light in place even at noon with lamps off. Keep these editor diagnostics separate from packaged play under [DEC-171](../../../docs/decisions.md#automated-playtests-retired).
+
 ## What decides the picture
 
 - **`Content/Data/Crossings/Atmosphere.json`** holds sun, sky, fog, exposure and tone for four times of day by four kinds of weather. `UMurimTimeWeatherSubsystem` blends it and is the only writer at runtime. Edit the file and capture again, without rebuilding the map or the code. Blocks apply in the order `base`, hour, weather, `hour.weather`. An unknown key or a value out of range rejects the file and the shared lighting drivers take over, with a warning in the log.

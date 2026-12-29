@@ -14,7 +14,7 @@ from tools.shuangjin.common import cache_data, frame
 SOURCES = {"shells": (frame.ROOT / "Saved/arch/shells", "*.sjc"), "landmarks": (frame.ROOT / "Saved/Landmarks/cache", "*.sjc"),
            "trees": (frame.ROOT / "Saved/nature/cache", "SM_Tree_*.sjc"),
            "Placements": (frame.STAGE / "Placements", "*.json"), "Manifest": (frame.STAGE / "Manifest", "*.json")}
-OURS = ("rooms_dressing", "dressing_", "lights_dressing", "effects_dressing", "occupied", "nature", "lights_nature", "effects_nature", "Furniture", "Trade", "Street")
+OURS = ("rooms_dressing", "rooms_lanterns", "dressing_", "lights_dressing", "lights_interiors", "effects_dressing", "occupied", "nature", "lights_nature", "effects_nature", "Furniture", "Trade", "Street")
 FROZEN = frame.ROOT / "Saved/dressing/inputs"
 
 

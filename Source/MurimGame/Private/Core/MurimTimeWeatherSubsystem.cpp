@@ -1158,6 +1158,12 @@ bool IsBerthStepDue(double DistSqCm, uint32 BerthIdx, uint32 StepSlice)
 	return true;
 }
 
+bool IsLocalLight(const AActor& Actor)
+{
+	return Actor.ActorHasTag(MurimSceneTags::UrbanLight) || Actor.ActorHasTag(MurimSceneTags::WindowLight) ||
+	       Actor.ActorHasTag(MurimSceneTags::LowTierInteriorFill);
+}
+
 void ApplyUrbanLight(ULightComponent& LightComp, float TargetIntensity, bool bLit, bool bWantShadow)
 {
 	if (!FMath::IsNearlyEqual(LightComp.Intensity, TargetIntensity, 1e-3f))
@@ -1171,6 +1177,19 @@ void ApplyUrbanLight(ULightComponent& LightComp, float TargetIntensity, bool bLi
 	if (static_cast<bool>(LightComp.CastShadows) != bWantShadow)
 	{
 		LightComp.SetCastShadows(bWantShadow);
+	}
+}
+
+/** Returns cached lights to their authored intensity and shadow setting. Deduces the subsystem's private entry type. */
+template <typename LightEntryType>
+void RestoreBaseLights(const TArray<LightEntryType>& Lights)
+{
+	for (const LightEntryType& Entry : Lights)
+	{
+		if (ULightComponent* Light = Entry.LightComp.Get())
+		{
+			ApplyUrbanLight(*Light, Entry.BaseIntensity, Light->IsVisible(), Entry.bAllowShadow);
+		}
 	}
 }
 
@@ -1422,6 +1441,8 @@ void UMurimTimeWeatherSubsystem::ResetCachedSceneBindings(bool bResetDirtyCounte
 	CachedShelterVolumeKeys.Reset();
 	CachedLocalFogVolumes.Reset();
 	CachedUrbanLights.Reset();
+	CachedWindowLights.Reset();
+	LastWindowLightScale = -1.0f;
 	CachedLowTierFillLights.Reset();
 	BoundLightKeys.Reset();
 	CachedFairWeatherProps.Reset();
@@ -1558,6 +1579,7 @@ void UMurimTimeWeatherSubsystem::HandleLevelAddedToWorld(ULevel* Level, UWorld* 
 	}
 	FStreamedLevelCounts Before;
 	Before.UrbanLights = CachedUrbanLights.Num();
+	Before.WindowLights = CachedWindowLights.Num();
 	Before.LowFills = CachedLowTierFillLights.Num();
 	Before.FairProps = CachedFairWeatherProps.Num();
 	Before.Flames = CachedFlameVfxComps.Num();
@@ -1634,6 +1656,11 @@ void UMurimTimeWeatherSubsystem::ApplyStreamedLevelState(const FStreamedLevelCou
 		bHasAppliedUrbanLighting = false;
 		bNeedRefresh = true;
 	}
+	if (CachedWindowLights.Num() > Before.WindowLights)
+	{
+		LastWindowLightScale = -1.0f;
+		bNeedRefresh = true;
+	}
 	if (CachedFlameVfxComps.Num() > Before.Flames)
 	{
 		bHasAppliedFlameVfx = false;
@@ -1680,6 +1707,9 @@ void UMurimTimeWeatherSubsystem::ResolveWorldBindings()
 	}
 	bOutputsUpToDate = false;
 	bWorldBindingsResolved = true;
+	// Binding again at noon must not bake the clock's intensity or shadow switch into the next night.
+	RestoreBaseLights(CachedUrbanLights);
+	RestoreBaseLights(CachedWindowLights);
 	ResetCachedSceneBindings(false);
 
 	for (TActorIterator<AActor> It(World); It; ++It)
@@ -1720,6 +1750,14 @@ void UMurimTimeWeatherSubsystem::BindTaggedLightActor(AActor* Actor)
 	const FObjectKey LightKey(LightComp);
 	if (BoundLightKeys.Contains(LightKey))
 	{
+		return;
+	}
+	if (Actor->ActorHasTag(MurimSceneTags::WindowLight) && AtmosphereProfile.bActive)
+	{
+		BoundLightKeys.Add(LightKey);
+		FCachedLightEntry& Entry = CachedWindowLights.AddDefaulted_GetRef();
+		Entry.LightComp = LightComp;
+		Entry.BaseIntensity = FMath::Max(LightComp->Intensity, 0.0f);
 		return;
 	}
 	if (Actor->ActorHasTag(MurimSceneTags::UrbanLight))
@@ -1882,7 +1920,7 @@ void UMurimTimeWeatherSubsystem::BindWorldActor(AActor* Actor)
 			}
 			return;
 		}
-		if (Actor->ActorHasTag(MurimSceneTags::UrbanLight) || Actor->ActorHasTag(MurimSceneTags::LowTierInteriorFill))
+		if (IsLocalLight(*Actor))
 		{
 			BindTaggedLightActor(Actor);
 			return;
@@ -3263,6 +3301,7 @@ bool UMurimTimeWeatherSubsystem::DriveAtmosphereProfile(bool bForceImmediate)
 		Phase.Dawn = W.SunUp - Phase.Day;
 	}
 	const FMurimAirState Air = AtmosphereProfile.Evaluate(Phase, CachedMpcSnapshot);
+	UpdateWindowLighting(Air.SunLux);
 	ApplyAirToLights(FCelestialLights{CachedSunLight.Get(), CachedMoonLight.Get(), bForceImmediate},
 	                 WeatherModel.GetSnapshot(), W, Air);
 	ASkyLight* const SkyActor = CachedSkyLight.Get();
@@ -3282,7 +3321,6 @@ bool UMurimTimeWeatherSubsystem::DriveAtmosphereProfile(bool bForceImmediate)
 	ApplyIndoorLight();
 	AExponentialHeightFog* const FogActor = CachedHeightFog.Get();
 	ApplyAirToFog(FogActor ? FogActor->GetComponent() : nullptr, Air, bForceImmediate);
-
 	const FLinearColor Albedo = AirColor(Air.PocketAlbedo);
 	constexpr float Eps = 1e-4f;
 	if (CachedLocalFogState.bValid &&
@@ -3307,6 +3345,29 @@ bool UMurimTimeWeatherSubsystem::DriveAtmosphereProfile(bool bForceImmediate)
 	CachedLocalFogState.Albedo = Albedo;
 	++LocalFogDirtyUpdateCount;
 	return true;
+}
+
+void UMurimTimeWeatherSubsystem::UpdateWindowLighting(float SunLux)
+{
+	// Sky through an opening persists when the lamps go out. The blended profile gives
+	// the full night pool at 0 lux, about twice that in rain and four times at clear noon.
+	constexpr float ClearNoonLux = 9.6f;
+	const float Daylight = FMath::Sqrt(FMath::Clamp(SunLux / ClearNoonLux, 0.0f, 1.0f));
+	const float Scale = bTitleScreenMode ? 0.0f : 1.0f + 3.0f * Daylight;
+	// Skip imperceptible weather changes across the city. Always land on the exact endpoints.
+	if (LastWindowLightScale == Scale ||
+	    (Scale > 1.0f && Scale < 4.0f && FMath::IsNearlyEqual(Scale, LastWindowLightScale, .01f)))
+	{
+		return;
+	}
+	LastWindowLightScale = Scale;
+	for (const FCachedLightEntry& Entry : CachedWindowLights)
+	{
+		if (ULightComponent* Window = Entry.LightComp.Get())
+		{
+			ApplyUrbanLight(*Window, Entry.BaseIntensity * Scale, Scale > 0.0f, false);
+		}
+	}
 }
 
 void UMurimTimeWeatherSubsystem::UpdateUrbanAndLowTierLighting(float UrbanLightWeight)
