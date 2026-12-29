@@ -61,25 +61,25 @@ OWN[2] = {'Pilot': dict(HairIsSkin=1., WarmOnly=1.)}
 OWN[3]['Leather'] = dict(StainDetail=.85)
 OWN[5] = {'TeaFactor': dict(SkinLeast=.65, SkinShine=.42),
           'TeaFactor_Face': dict(SkinLeast=.65, SkinShine=.42)}
-OWN[7] = {'Dyer': dict(SkinLeast=.66, SkinShine=.45),  # keep the dyed hands matte under their lamp
+OWN[7] = {'Dyer': dict(HandLeast=.66, HandShine=.45),  # keep the dyed hands matte under their lamp
           'Hair': dict(F0=.014, BroadShare=.39, Dark=.55, StrandVary=.32, LockLift=.68)}
 OWN[7]['Hemp'] = dict(LapelCm=-.1)
 OWN[7]['Linen'] = dict(LapelCm=.6)
 OWN[8] = {'Hair': dict(Dark=1., Ashen=.7, Soft=.6, StrandVary=.05, GreyBlend=.94, WhiskerEven=.65, WhiskerRoot=.46)}
-OWN[8]['Cook'] = dict(SkinGloss=1.16, SkinLeast=.60, SkinShine=.50)  # the wrist faces the sky at a grazing angle
+OWN[8]['Cook'] = dict(HandGloss=1.16, HandLeast=.60, HandShine=.50)  # the wrist faces the sky at a grazing angle
 OWN[9]['Inspector'] = dict(SkinLeast=.58, SkinShine=.58)
 OWN[9]['Inspector_Face'] = dict(HempTrim=1., SkinLeast=.58, SkinShine=.58)
 # Narrow the dither interval at the hairline without moving the cutout used by the shadow.
 OWN[10] = {'Hair': dict(F0=.012, BroadShare=.35, Dark=.4, StrandVary=.35, AlphaSharp=8., AlphaBias=.2, FineLocks=1.)}
-OWN[10]['Scribe'] = dict(SkinGloss=1.18, SkinLeast=.62, SkinShine=.47)
+OWN[10]['Scribe'] = dict(HandGloss=1.18, HandLeast=.62, HandShine=.47)
 OWN[11] = {'Constable_Face': dict(LacquerTrim=.22),
-           'Constable': dict(SkinGloss=1.18, SkinLeast=.62, SkinShine=.47)}
+           'Constable': dict(HandGloss=1.18, HandLeast=.62, HandShine=.47)}
 # The tray faces the open doors almost edge-on. Its smooth and worn areas straddle the city's
 # reflection cutoff. Broaden both lobes on this piece of lacquer, leaving the brass rim alone.
 OWN[13] = {'Lacquer': dict(Gloss=1.8, Coat=.18, CoatRough=.46, F0=.025, WeaveRelief=.65)}
 OWN[14]['Hair'].update(TrimLip=1.)
 OWN[15]['Hair'].update(LockLift=.8, LockGrey=.32)
-OWN[16] = {'Escort': dict(SkinGloss=1.16, SkinLeast=.62)}
+OWN[16] = {'Escort': dict(HandGloss=1.16, HandLeast=.62)}
 OWN[17]['Orchard'] = dict(HairIsSkin=1., WarmOnly=1.)
 # The grower's partly closed lids occlude one corner of each white. Keep some light under the lid.
 OWN[17]['EyeWet'] = dict(LidShade=.54)
@@ -95,7 +95,7 @@ OWN[22]['Attendant'] = dict(MetalRoughness=.48, MetalReflectance=1.65, SkinLeast
 OWN[22]['Attendant_Face'] = dict(SkinLeast=.57, SkinShine=.52)
 OWN[23] = {'Eye': dict(ScleraTone=.43, ScleraRoughness=.55),
            'EyeWet': dict(Peak=3.0, FilmRough=.14)}
-OWN[24]['Watchman'] = dict(SkinLeast=.58, SkinShine=.5)
+OWN[24]['Watchman'] = dict(HandLeast=.58, HandShine=.5)
 OWN[24]['Watchman_Face'] = dict(LacquerTrim=.22)
 OWN[24]['Iron'] = dict(PlateRelief=1., PlateLace=1.)
 OWN[24]['Leather'] = dict(CuffInsetCm=.58)

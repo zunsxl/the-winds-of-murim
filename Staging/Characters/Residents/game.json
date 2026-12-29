@@ -16,7 +16,7 @@
  "parents": {
   "Body": {
    "asset": "/Game/Characters/Residents/Surfaces/M_SJ2_Body",
-   "instructions": 1814,
+   "instructions": 1826,
    "samplers": 3,
    "wet": true
   },
@@ -6136,9 +6136,10 @@
       "FindSkin": 0.0,
       "FineRough": 1.3,
       "FineShine": 0.35,
+      "HandLeast": 0.66,
+      "HandShine": 0.45,
       "SkinDepth": 0.5,
-      "SkinLeast": 0.66,
-      "SkinShine": 0.45,
+      "SkinLeast": 0.42,
       "UseDetail": 1.0
      }
     },
@@ -6607,10 +6608,11 @@
       "FindSkin": 0.0,
       "FineRough": 1.3,
       "FineShine": 0.35,
+      "HandGloss": 1.16,
+      "HandLeast": 0.6,
+      "HandShine": 0.5,
       "SkinDepth": 0.5,
-      "SkinGloss": 1.16,
-      "SkinLeast": 0.6,
-      "SkinShine": 0.5,
+      "SkinLeast": 0.42,
       "UseDetail": 1.0
      }
     },
@@ -7556,10 +7558,11 @@
       "FindSkin": 0.0,
       "FineRough": 1.3,
       "FineShine": 0.35,
+      "HandGloss": 1.18,
+      "HandLeast": 0.62,
+      "HandShine": 0.47,
       "SkinDepth": 0.5,
-      "SkinGloss": 1.18,
-      "SkinLeast": 0.62,
-      "SkinShine": 0.47,
+      "SkinLeast": 0.42,
       "UseDetail": 1.0
      }
     },
@@ -8087,10 +8090,11 @@
       "FindSkin": 0.0,
       "FineRough": 1.3,
       "FineShine": 0.35,
+      "HandGloss": 1.18,
+      "HandLeast": 0.62,
+      "HandShine": 0.47,
       "SkinDepth": 0.5,
-      "SkinGloss": 1.18,
-      "SkinLeast": 0.62,
-      "SkinShine": 0.47,
+      "SkinLeast": 0.42,
       "UseDetail": 1.0
      }
     },
@@ -10794,13 +10798,14 @@
       "FineShine": 0.35,
       "HandB": 0.0632,
       "HandG": 0.1021,
+      "HandGloss": 1.16,
+      "HandLeast": 0.62,
       "HandR": 0.2485,
       "SkinBrow": 0.5,
       "SkinCheek": 0.05,
       "SkinDepth": 0.5,
       "SkinEven": 0.1,
-      "SkinGloss": 1.16,
-      "SkinLeast": 0.62,
+      "SkinLeast": 0.42,
       "SkinLift": 0.3,
       "SkinShine": 0.75,
       "SkinTone": 0.94,
@@ -14799,9 +14804,10 @@
       "FindSkin": 0.0,
       "FineRough": 1.3,
       "FineShine": 0.35,
+      "HandLeast": 0.58,
+      "HandShine": 0.5,
       "SkinDepth": 0.5,
-      "SkinLeast": 0.58,
-      "SkinShine": 0.5,
+      "SkinLeast": 0.42,
       "UseDetail": 1.0
      }
     },

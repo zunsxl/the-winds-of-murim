@@ -187,6 +187,46 @@ class Slots(unittest.TestCase):
         self.assertEqual(using("TrimLip"), {(14, "Hair"): 1.})
         self.assertEqual(using("FineLocks"), {(10, "Hair"): 1.})
 
+    def test_the_hands_keep_their_finish_outside_the_face(self):
+        # Gloss, minimum roughness and shine at the hands before the split.
+        expected = {7: (1., .66, .45), 8: (1.16, .60, .50), 10: (1.18, .62, .47),
+                    11: (1.18, .62, .47), 16: (1.16, .62, .75), 24: (1., .58, .50)}
+        finish = ("Gloss", "Least", "Shine")
+        seen = {}
+        for i, row in self.rows.items():
+            slots = row["materials"]
+            body = "M_SJ2_" + row["key"]
+            skin = slots[body]["values"]
+            face = slots[body + "_Face"]["values"]
+            for key in finish:
+                self.assertEqual(skin.get("Skin" + key), face.get("Skin" + key), (i, key))
+            for name, slot in slots.items():
+                if any("Hand" + k in slot["values"] for k in finish):
+                    self.assertEqual(name, body)
+                    seen[i] = tuple(skin.get("Hand" + k, skin.get("Skin" + k, default))
+                                    for k, default in zip(finish, (1., 0., 1.)))
+        self.assertEqual(expected, seen)
+
+    def test_the_lab_keeps_the_original_skin_finish(self):
+        graph = mock.MagicMock()
+        graph.scalar.side_effect = lambda name, value: (name, value)
+        self.assertEqual(self.materials.skin_finish(graph, None),
+                         (("SkinGloss", 1.), ("SkinLeast", 0.), ("SkinShine", 1.)))
+        self.assertEqual(graph.scalar.call_count, 3)
+        graph.code.assert_not_called()
+
+    def test_hand_overrides_are_opt_in_and_share_the_same_mask(self):
+        graph = mock.MagicMock()
+        graph.scalar.side_effect = lambda name, value: (name, value)
+        graph.code.side_effect = lambda note, width, code, **inputs: inputs
+        rest = object()
+        gloss, least, shine = self.materials.skin_finish(graph, rest)
+        self.assertIs(gloss["Hand"]["Rest"], rest)
+        for channel, entry in zip(("Gloss", "Least", "Shine"), (gloss, least, shine)):
+            self.assertIs(entry["Hand"], gloss["Hand"])
+            self.assertEqual(entry["Skin"][0], "Skin" + channel)
+            self.assertEqual(entry["Value"], ("Hand" + channel, -1.))
+
     def test_the_forehead_and_lids_follow_the_same_head(self):
         eyes = {r["id"]: r["eyes"] for r in json.loads(res.EYES.read_text(encoding="utf8"))["residents"]}
         for i in res.LID_LIFT.keys() | res.COMPLEXION.keys():

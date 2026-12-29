@@ -265,7 +265,20 @@ def complexion(g, colour, skin, normal, masks, cloth):
         return float3(N.xy * rsqrt(1 + strength * dot(slope, slope)), N.z);''',
                     W=cloth, Mask=masks, Lapel=g.scalar('LapelDamping', 0.),
                     N=normal, C=paint, Rest=Wire(rest), EyeZ=height, Damping=g.scalar('BrowDamping', 0.))
-    return paint, relief
+    return paint, relief, Wire(rest)
+
+
+def skin_finish(g, rest):
+    """The atlas also covers parts of the face. Put hand overrides on the forearms in bind space only."""
+    skin = (g.scalar('SkinGloss', 1.), g.scalar('SkinLeast', 0.), g.scalar('SkinShine', 1.))
+    if rest is None:
+        return skin
+    # The six bind poses put upper-arm skin inside 42 cm and hand vertices beyond 47 cm.
+    hand = g.code('Hands and forearms in the bind pose', 1, '''
+        return smoothstep(42, 46, abs(Rest.x)) * smoothstep(80, 90, Rest.z);''', Rest=rest)
+    overrides = (g.scalar('HandGloss', -1.), g.scalar('HandLeast', -1.), g.scalar('HandShine', -1.))
+    return tuple(g.code('Skin finish at the wrist', 1, 'return Value < 0 ? Skin : lerp(Skin, Value, Hand);',
+                        Skin=base, Value=value, Hand=hand) for base, value in zip(skin, overrides))
 
 
 def body():
@@ -287,8 +300,9 @@ def body():
             for tag in ('N', 'ORM')}
     wet, up = wetness(g), g.up()
     skin_colour = g.vector('SkinColour', (.42, .21, .15, 1.))
+    rest = None
     if SHUT is not None:
-        paint, maps['N'] = complexion(g, maps['D'], skin_colour, maps['N'], maps['MSK'], maps['CLS'])
+        paint, maps['N'], rest = complexion(g, maps['D'], skin_colour, maps['N'], maps['MSK'], maps['CLS'])
         maps['D'] = g.code('Complexion', 3, 'return C.rgb;', C=paint)
         maps['MSK'] = g.code('Forehead and exposed throat', 3, 'return float3(max(M.r, C.a), M.gb);', M=maps['MSK'], C=paint)
     # The painted skin mask is a soft gradient. Half skin is still skin, never half cloth.
@@ -336,6 +350,7 @@ def body():
                     Wet=wet, Up=up)
     metal = g.code('Metal, never on an eye', 1, 'return saturate(Orm.b * Gain) * (1 - saturate(Msk.g * 2));',
                    Orm=maps['ORM'], Msk=maps['MSK'], Gain=g.scalar('MetalGain', 1.))
+    gloss, least, shine = skin_finish(g, rest)
     even = lambda name: info.get(name, {}).get('mean_rough', .8)
     rough = g.code('Roughness by material, threads around the painted value', 1, RAIN + f'''
         float cloth = Orm.g + dot(W, float4(H.g - {even('Hemp'):.4f}, S.g - {even('Silk'):.4f},
@@ -350,8 +365,8 @@ def body():
         r = lerp(r, min(r, .3), soak * Msk.r * .8);
         return clamp(r, .05, 1);''', Orm=maps['ORM'], Msk=maps['MSK'], W=cls, Metal=metal, H=detail['HempORM'],
                    S=detail['SilkORM'], L=detail['LeatherORM'], Q=detail['QuiltORM'], P=pore['ORM'],
-                   SkinGloss=g.scalar('SkinGloss', 1.), Wet=wet, Up=up, FineRough=g.scalar('FineRough', 1.),
-                   SkinLeast=g.scalar('SkinLeast', 0.), MetalRoughness=g.scalar('MetalRoughness', 1.))
+                   SkinGloss=gloss, Wet=wet, Up=up, FineRough=g.scalar('FineRough', 1.),
+                   SkinLeast=least, MetalRoughness=g.scalar('MetalRoughness', 1.))
     diffuse = g.code('Diffuse', 3, 'return C * (1 - M);', C=colour, M=metal)
     f0 = g.code('Reflectance facing the camera', 3, '''
         // Loose fibre shades itself, so matte cloth mirrors about half of what hide does.
@@ -362,7 +377,7 @@ def body():
         plain = lerp(plain, min(plain, .028 * SkinShine), ShellMatch * shell);
         plain *= lerp(1, FineShine, saturate(W.y + W.z));      // silk and leather
         return lerp(plain.xxx, saturate(max(C, .02) * Reflectance), M);''', C=colour, M=metal, Msk=maps['MSK'], W=cls,
-                FineShine=g.scalar('FineShine', 1.), SkinShine=g.scalar('SkinShine', 1.),
+                FineShine=g.scalar('FineShine', 1.), SkinShine=shine,
                 Reflectance=g.scalar('MetalReflectance', 1.), ShellMatch=g.scalar('ShellMatch', 0.))
     second = g.code('Broad second lobe', 1, 'return saturate(R * 1.45 + .05);', R=rough)
     fuzz = g.code('Loose fibre', 1, RAIN + 'return (W.x * .2 + W.w * .25 + W.y * .05) * (1 - M) * Gain * (1 - soak * .8);',
