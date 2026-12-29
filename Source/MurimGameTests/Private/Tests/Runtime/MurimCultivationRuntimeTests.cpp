@@ -213,7 +213,7 @@ struct FCultField
 	double (*Get)(const FMurimCultivationConfig&);
 };
 
-// The four recovery times bound each other, so their ends here are those that the tuned neighbours leave.
+// Each recovery time is at most half of the next, so their ends here are those that the tuned neighbours leave.
 const FCultField CultFields[] = {
     {TEXT("sessionsPerStage"), true, 10, 12, 1, 1000,
      [](const FMurimCultivationConfig& C) -> double { return C.SessionsPerStage; }},
@@ -239,13 +239,13 @@ const FCultField CultFields[] = {
      [](const FMurimCultivationConfig& C) -> double { return C.DurabilityGrowthPerRealm; }},
     {TEXT("soulStrengthGrowthPerRealm"), false, 1.35, 1.2, 1.01, 3,
      [](const FMurimCultivationConfig& C) -> double { return C.SoulStrengthGrowthPerRealm; }},
-    {TEXT("bloodEssenceRestHours"), false, 0.25, 0.5, 0.01, 2,
+    {TEXT("bloodEssenceRestHours"), false, 0.25, 0.5, 0.01, 1,
      [](const FMurimCultivationConfig& C) -> double { return C.BloodEssenceRestHours; }},
-    {TEXT("bloodEssenceLullHours"), false, 1, 2, 0.5, 10,
+    {TEXT("bloodEssenceLullHours"), false, 1, 2, 1, 5,
      [](const FMurimCultivationConfig& C) -> double { return C.BloodEssenceLullHours; }},
-    {TEXT("essenceHours"), false, 8, 10, 2, 120,
+    {TEXT("essenceHours"), false, 8, 10, 4, 60,
      [](const FMurimCultivationConfig& C) -> double { return C.EssenceHours; }},
-    {TEXT("soulEssenceHours"), false, 96, 120, 10, 2400,
+    {TEXT("soulEssenceHours"), false, 96, 120, 20, 2400,
      [](const FMurimCultivationConfig& C) -> double { return C.SoulEssenceHours; }},
     {TEXT("rehabilitationHours"), false, 48, 60, 1, 720,
      [](const FMurimCultivationConfig& C) -> double { return C.RehabilitationHours; }},
@@ -559,24 +559,36 @@ bool FMurimCultivationFaultyDataT57Test::RunTest(const FString& Parameters)
 		}
 	}
 
-	// The shortest legal times, all four equal, and one of them below the floor.
-	TMap<FString, FString> Shortest;
-	TMap<FString, double> ShortestValues;
-	for (const TCHAR* Key :
-	     {TEXT("bloodEssenceRestHours"), TEXT("bloodEssenceLullHours"), TEXT("essenceHours"), TEXT("soulEssenceHours")})
+	// The shortest legal times, each twice the one before, and then each rule broken on its own.
+	const TMap<FString, FString> Shortest = {{TEXT("bloodEssenceRestHours"), TEXT("0.01")},
+	                                         {TEXT("bloodEssenceLullHours"), TEXT("0.02")},
+	                                         {TEXT("essenceHours"), TEXT("0.04")},
+	                                         {TEXT("soulEssenceHours"), TEXT("0.08")}};
+	Files.Accepts(TEXT("Every recovery time at its shortest"), Shortest,
+	              {{TEXT("bloodEssenceRestHours"), 0.01},
+	               {TEXT("bloodEssenceLullHours"), 0.02},
+	               {TEXT("essenceHours"), 0.04},
+	               {TEXT("soulEssenceHours"), 0.08}});
+	const TPair<const TCHAR*, const TCHAR*> TooShort[] = {{TEXT("bloodEssenceRestHours"), TEXT("0.0095")},
+	                                                      {TEXT("bloodEssenceLullHours"), TEXT("0.0195")},
+	                                                      {TEXT("essenceHours"), TEXT("0.0395")},
+	                                                      {TEXT("soulEssenceHours"), TEXT("0.0795")}};
+	TMap<FString, FString> AllEqual;
+	for (const TPair<const TCHAR*, const TCHAR*>& Row : TooShort)
 	{
-		Shortest.Add(Key, TEXT("0.01"));
-		ShortestValues.Add(Key, 0.01);
+		TMap<FString, FString> Changes = Shortest;
+		Changes.Add(Row.Key, Row.Value);
+		Files.Refuses(FString(Row.Key) + TEXT(" just below its shortest"), Changes);
+		AllEqual.Add(Row.Key, TEXT("2"));
 	}
-	Files.Accepts(TEXT("A hundredth of an hour for every reserve"), Shortest, ShortestValues);
-	Shortest.Add(TEXT("bloodEssenceRestHours"), TEXT("0.0095"));
-	Files.Refuses(TEXT("A rest below a hundredth of an hour"), Shortest);
+	Files.Refuses(TEXT("Four equal recovery times"), AllEqual);
 
 	for (const TCHAR* Schema : {TEXT(""), TEXT("0"), TEXT("2"), TEXT("\"one\"")})
 	{
 		Files.Refuses(FString::Printf(TEXT("Schema '%s'"), Schema), {{TEXT("schemaVersion"), Schema}});
 	}
 	Files.RefusesText(TEXT("An empty file"), FString());
+	Files.RefusesText(TEXT("A file over 64 KiB"), CultJson() + FString::ChrN(65536, TEXT(' ')));
 	Files.RefusesText(TEXT("A file that breaks off"), CultJson().LeftChop(12));
 	Files.RefusesText(TEXT("A file that is no JSON"), TEXT("sessionsPerStage = 12"));
 	Files.RefusesPath(TEXT("A missing file"), Files.Folder / TEXT("Missing.json"));
@@ -816,10 +828,15 @@ bool FMurimCultivationClockBackT58Test::RunTest(const FString& Parameters)
 	Rig.PassHours(12);
 	TestEqual(TEXT("and counts from there"), Rig.Reserve(ECultPath::Soul), 43.75, CultNear);
 
+	// Nobody looks until the new count has passed the old one. The jump must not be hidden by then.
+	Rig.Clock->ForceClockState(1, EMurimSeason::Spring, 1, 14400);
+	Rig.PassHours(24);
+	TestEqual(TEXT("All hours after an unseen jump count"), Rig.Reserve(ECultPath::Soul), 68.75, CultNear);
+	Rig.PassHours(6);
+
 	Rig.Clock->ForceClockState(1, EMurimSeason::Spring, 1, 14400);
 	Rig.Paths->SetActivity(ECultDoing::Circulation);
-	TestEqual(TEXT("A change of activity after the jump credits none either"), Rig.Reserve(ECultPath::Soul), 43.75,
-	          CultNear);
+	TestEqual(TEXT("Hours before the jump count and the jump does not"), Rig.Reserve(ECultPath::Soul), 75.0, CultNear);
 	TestEqual(TEXT("nor any Essence"), Rig.Reserve(ECultPath::Essence), 0.0, CultNear);
 	return !HasAnyErrors();
 }
@@ -1026,6 +1043,57 @@ bool FMurimCultivationTrialSaveT59Test::RunTest(const FString& Parameters)
 	return !HasAnyErrors();
 }
 
+// T-ENG-59, EC-2: an injury on one path and a trial on another can be saved together, whichever paths they are.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimCultivationInjuryAndTrialT59Test,
+                                 "Murim.Runtime.Cultivation.T_ENG_59_TrialBesideAnInjury",
+                                 MurimCultivationRuntimeTest::CultFlags)
+bool FMurimCultivationInjuryAndTrialT59Test::RunTest(const FString& Parameters)
+{
+	using namespace MurimCultivationRuntimeTest;
+	const FCultSlot Slot;
+	FCultRig Rig;
+	if (!Rig.IsReady(*this))
+	{
+		return false;
+	}
+	for (const ECultPath Hurt : CultPaths)
+	{
+		for (const ECultPath Tried : CultPaths)
+		{
+			if (Hurt == Tried)
+			{
+				continue;
+			}
+			const FString Case =
+			    FString::Printf(TEXT("Path %d hurt, %d tried: "), static_cast<int32>(Hurt), static_cast<int32>(Tried));
+			Rig.Paths->StartNewSession();
+			const bool bReady = CultClimb(Rig.Model(), Hurt, 4) && CultClimb(Rig.Model(), Tried, 4) &&
+			                    CultOverstrain(Rig.Model(), Hurt);
+			Rig.Paths->SetActivity(ECultDoing::Rehabilitation, Hurt);
+			Rig.PassHours(12);
+			Rig.Model().Train(Tried, {10, 6});
+			const int32 Trial = Rig.Model().BeginBreakthrough(Tried);
+			if (!TestTrue(Case + TEXT("an injury and a trial"), bReady && Trial != 0))
+			{
+				continue;
+			}
+			const FMurimCultivationState Saved = Rig.Model().GetState();
+			TestTrue(Case + TEXT("saved"), Rig.Paths->SaveToSlot(Slot.Name));
+			Rig.Paths->StartNewSession();
+			TestTrue(Case + TEXT("loaded"), Rig.Paths->LoadFromSlot(Slot.Name));
+			CultSame(*this, Case + TEXT("the same state"), Rig.Model().GetState(), Saved);
+			TestEqual(Case + TEXT("36 hours left"), Rig.Model().GetInjuryHoursLeft(Hurt), 36.0, CultNear);
+			TestEqual(Case + TEXT("no trial on the hurt path"), Rig.Model().GetActiveTrial(Hurt), 0);
+			TestTrue(Case + TEXT("the trial succeeds"),
+			         Rig.Model().ResolveBreakthrough(Tried, Trial, EMurimTrialOutcome::Success));
+			TestFalse(Case + TEXT("once"), Rig.Model().ResolveBreakthrough(Tried, Trial, EMurimTrialOutcome::Success));
+			TestEqual(Case + TEXT("Early 2"), Rig.Model().GetRank(Tried).StagesEntered, 5);
+			TestTrue(Case + TEXT("the injury stays"), Rig.Model().IsInjured(Hurt));
+		}
+	}
+	return !HasAnyErrors();
+}
+
 // T-ENG-59: no time between saving and loading counts, on either side of the load.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimCultivationTimeAwayT59Test, "Murim.Runtime.Cultivation.T_ENG_59_TimeAway",
                                  MurimCultivationRuntimeTest::CultFlags)
@@ -1120,12 +1188,16 @@ bool FMurimCultivationBadSaveT59Test::RunTest(const FString& Parameters)
 		CultExpectRefusedLoad(*this, Rig, Slot.Name, TEXT("A save with a damaged name"));
 	}
 
-	const double Left = Rig.Model().GetInjuryHoursLeft(ECultPath::Soul);
+	// Set up again, so that a save wrongly taken above does not fail here a second time.
+	if (!CultSetPresent(*this, Rig))
+	{
+		return false;
+	}
 	Rig.PassHours(5);
 	TestFalse(TEXT("One more refusal"), Rig.Paths->LoadFromSlot(Slot.Name + TEXT("_None")));
 	Rig.PassHours(5);
 	TestEqual(TEXT("The treatment runs through it, each hour once"), Rig.Model().GetInjuryHoursLeft(ECultPath::Soul),
-	          Left - 10.0, CultNear);
+	          38.0, CultNear);
 	return !HasAnyErrors();
 }
 

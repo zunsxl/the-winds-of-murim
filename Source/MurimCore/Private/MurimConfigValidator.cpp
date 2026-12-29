@@ -401,10 +401,10 @@ FMurimConfigValidationResult MurimConfigValidator::ValidateCultivationConfig(FMu
 	// Blood Essence always returns first and Soul Essence last.
 	RequireFiniteRange(C.BloodEssenceRestHours, 0.01, C.BloodEssenceLullHours / 2.0,
 	                   TEXT("Cultivation.BloodEssenceRestHours"), Result);
-	RequireFiniteRange(C.BloodEssenceLullHours, 0.01, C.EssenceHours / 2.0, TEXT("Cultivation.BloodEssenceLullHours"),
+	RequireFiniteRange(C.BloodEssenceLullHours, 0.02, C.EssenceHours / 2.0, TEXT("Cultivation.BloodEssenceLullHours"),
 	                   Result);
-	RequireFiniteRange(C.EssenceHours, 0.01, C.SoulEssenceHours / 2.0, TEXT("Cultivation.EssenceHours"), Result);
-	RequireFiniteRange(C.SoulEssenceHours, 0.01, 2400.0, TEXT("Cultivation.SoulEssenceHours"), Result);
+	RequireFiniteRange(C.EssenceHours, 0.04, C.SoulEssenceHours / 2.0, TEXT("Cultivation.EssenceHours"), Result);
+	RequireFiniteRange(C.SoulEssenceHours, 0.08, 2400.0, TEXT("Cultivation.SoulEssenceHours"), Result);
 	RequireFiniteRange(C.RehabilitationHours, 1.0, 720.0, TEXT("Cultivation.RehabilitationHours"), Result);
 	RequireFiniteRange(C.InjuredBloodEssenceShare, 0.1, 0.95, TEXT("Cultivation.InjuredBloodEssenceShare"), Result);
 	if (!Result.bValid)

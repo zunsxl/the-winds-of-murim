@@ -275,18 +275,21 @@ double HoursToFull(int32 Path, EMurimCultivationActivity Activity)
 	return Path == 2 && Activity == EMurimCultivationActivity::Seclusion ? 96.0 : 0.0;
 }
 
-double WorkedOutCapacity(int32 Path, const FMurimCultivationPathState& State)
+double SoundCapacity(int32 Path, int32 StagesEntered, double BloodGrowth)
 {
-	if (State.StagesEntered == 0)
-	{
-		return 0.0;
-	}
-	const double Whole = Path == 1 ? 100.0 * std::pow(2.0, (State.StagesEntered - 1) / 4.0) : 100.0;
+	const double Growth = Path == 0 ? BloodGrowth : Path == 1 ? 2.0 : 1.0;
+	return StagesEntered == 0 ? 0.0 : 100.0 * std::pow(Growth, (StagesEntered - 1) / 4.0);
+}
+
+double WorkedOutCapacity(int32 Path, const FMurimCultivationPathState& State, double BloodGrowth)
+{
+	const double Whole = SoundCapacity(Path, State.StagesEntered, BloodGrowth);
 	return Path == 0 && State.InjuryHoursLeft > 0.0 ? 0.5 * Whole : Whole;
 }
 
 /** The state and the answer that the rules demand, worked out from the state before the move. */
-FMurimCultivationState Foretell(const FMurimCultivationState& Before, const FMove& Move, FAnswer& OutAnswer)
+FMurimCultivationState Foretell(const FMurimCultivationState& Before, const FMove& Move, double BloodGrowth,
+                                FAnswer& OutAnswer)
 {
 	FMurimCultivationState After = Before;
 	FMurimCultivationPathState& Mine = After.Paths[Idx(Move.Path)];
@@ -337,7 +340,7 @@ FMurimCultivationState Foretell(const FMurimCultivationState& Before, const FMov
 				Mine.InjuryHoursLeft = 48.0;
 				if (Move.Path == EMurimCultivationPath::Body)
 				{
-					Mine.Reserve = std::fmin(Mine.Reserve, 50.0);
+					Mine.Reserve = std::fmin(Mine.Reserve, WorkedOutCapacity(0, Mine, BloodGrowth));
 				}
 			}
 		}
@@ -362,8 +365,18 @@ FMurimCultivationState Foretell(const FMurimCultivationState& Before, const FMov
 				const bool bBlocked = Path == 1 && Each.InjuryHoursLeft > 0.0;
 				if (ToFull > 0.0 && !bBlocked)
 				{
-					const double Capacity = WorkedOutCapacity(Path, Each);
-					Each.Reserve = std::fmin(Capacity, Each.Reserve + Capacity * Move.Pastime.Hours / ToFull);
+					// A body healed on the way rests at the lowered pace first and at its full pace afterwards
+					const bool bHeals = Path == 0 && Move.Path == EMurimCultivationPath::Body &&
+					                    Move.Pastime.Activity == EMurimCultivationActivity::Rehabilitation;
+					const double Lowered =
+					    bHeals ? std::fmin(Move.Pastime.Hours, Each.InjuryHoursLeft) : Move.Pastime.Hours;
+					const double Capacity = WorkedOutCapacity(Path, Each, BloodGrowth);
+					Each.Reserve = std::fmin(Capacity, Each.Reserve + Capacity * Lowered / ToFull);
+					if (Move.Pastime.Hours > Lowered)
+					{
+						const double Whole = SoundCapacity(Path, Each.StagesEntered, BloodGrowth);
+						Each.Reserve = std::fmin(Whole, Each.Reserve + Whole * (Move.Pastime.Hours - Lowered) / ToFull);
+					}
 				}
 			}
 			if (Move.Pastime.Activity == EMurimCultivationActivity::Rehabilitation)
@@ -503,7 +516,11 @@ bool FMurimCultivationRandomT39Test::RunTest(const FString& Parameters)
 	for (int32 Life = 0; Life < 12; ++Life)
 	{
 		FMurimRng Rng(20261228ULL + static_cast<uint64>(Life));
-		FMurimCultivationModel Model;
+		// Every other life has a Blood Essence that grows
+		const double BloodGrowth = Life % 2 == 0 ? 1.0 : 1.5;
+		FMurimCultivationConfig Config;
+		Config.BloodEssenceGrowthPerRealm = BloodGrowth;
+		FMurimCultivationModel Model(Config);
 		FMurimCultivationCost Used[3];
 		TArray<int32> Numbers[3];
 		for (int32 Turn = 0; Turn < 6000; ++Turn)
@@ -513,7 +530,7 @@ bool FMurimCultivationRandomT39Test::RunTest(const FString& Parameters)
 			const FMurimCultivationState Before = Model.GetState();
 			const bool bPromised = Model.PreviewBreakthrough(Move.Path).CanBegin();
 			FAnswer Want;
-			FMurimCultivationState Expected = Foretell(Before, Move, Want);
+			FMurimCultivationState Expected = Foretell(Before, Move, BloodGrowth, Want);
 			const FAnswer Got = Play(Model, Move);
 			FMurimCultivationState After = Model.GetState();
 			const FString Where = FString::Printf(TEXT("Life %d, turn %d, move %d on path %d"), Life, Turn,
@@ -546,7 +563,7 @@ bool FMurimCultivationRandomT39Test::RunTest(const FString& Parameters)
 			for (int32 Path = 0; Path < 3; ++Path)
 			{
 				const FMurimCultivationPathState& Now = After.Paths[Path];
-				const double Capacity = WorkedOutCapacity(Path, Now);
+				const double Capacity = WorkedOutCapacity(Path, Now, BloodGrowth);
 				Expect(*this, Near(Model.GetReserveCapacity(AllPaths[Path]), Capacity), Where + TEXT(": capacity"));
 				Expect(*this, Now.Reserve >= 0.0 && Now.Reserve <= Model.GetReserveCapacity(AllPaths[Path]),
 				       Where + TEXT(": the reserve is within its bounds"));
@@ -561,24 +578,35 @@ bool FMurimCultivationRandomT39Test::RunTest(const FString& Parameters)
 				       Used[Path].Materials == 6 * (Now.StagesEntered - Realms) + 6 * Now.TrialsBegun + Now.Materials,
 				       Where + TEXT(": materials were lost or made"));
 
-				// Only passing time may round. The rules leave the pace of a fractured body's recovery open.
+				// A cost is exact. Only recovery and the limit of a fractured body may round.
 				if (Move.Kind == EMove::Wait)
 				{
-					const bool bFractured = Path == 0 && Before.Paths[0].InjuryHoursLeft > 0.0;
 					Expect(*this, Now.Reserve >= Before.Paths[Path].Reserve, Where + TEXT(": time drained a reserve"));
-					Expect(*this, bFractured || Near(Now.Reserve, Expected.Paths[Path].Reserve),
-					       Where + TEXT(": recovery"));
-					const double ToFull = HoursToFull(Path, Move.Pastime.Activity);
-					if (ToFull > 0.0 && Move.Pastime.Hours > 0.0 && !(Path == 1 && Now.InjuryHoursLeft > 0.0))
-					{
-						Expected.Paths[Path].Reserve = Now.Reserve;
-					}
+				}
+				if (Move.Kind != EMove::Spend && Expected.Paths[Path].Reserve != Before.Paths[Path].Reserve)
+				{
+					Expect(*this, Near(Now.Reserve, Expected.Paths[Path].Reserve), Where + TEXT(": the reserve"));
+					Expected.Paths[Path].Reserve = Now.Reserve;
 				}
 				Expect(*this, Now == Expected.Paths[Path],
 				       Where + FString::Printf(TEXT(": path %d is not what the rules demand"), Path));
 			}
 
-			FMurimCultivationModel Loaded;
+			// Fatigue by the share of a sound body's reserve. Amounts within rounding of a mark have their own test.
+			const FMurimCultivationPathState& Flesh = After.Paths[0];
+			const double Share =
+			    Flesh.StagesEntered == 0 ? 1.0 : Flesh.Reserve / SoundCapacity(0, Flesh.StagesEntered, BloodGrowth);
+			if (!Near(Share, 0.5) && !Near(Share, 0.25) && !Near(Share, 0.1))
+			{
+				const EMurimBodyFatigue Mark = Share > 0.5    ? EMurimBodyFatigue::Fresh
+				                               : Share > 0.25 ? EMurimBodyFatigue::Visible
+				                               : Share > 0.1  ? EMurimBodyFatigue::Labored
+				                               : Share > 0.0  ? EMurimBodyFatigue::Severe
+				                                              : EMurimBodyFatigue::Exhausted;
+				Expect(*this, Model.GetFatigue() == Mark, Where + TEXT(": fatigue"));
+			}
+
+			FMurimCultivationModel Loaded(Config);
 			Expect(*this, Loaded.RestoreState(After) && SameState(Loaded.GetState(), After),
 			       Where + TEXT(": the state cannot be loaded"));
 			if (HasAnyErrors())
@@ -888,6 +916,133 @@ bool FMurimCultivationImpossibleT39Test::RunTest(const FString& Parameters)
 	return !HasAnyErrors();
 }
 
+// T-CORE-39: Dearer numbers leave a saved trial or injury short of sessions. It loads and goes on.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimCultivationFewSessionsT39Test, "MurimCore.Cultivation.T_CORE_39_TooFewSessions",
+                                 MurimCultivationStateTest::Flags)
+
+bool FMurimCultivationFewSessionsT39Test::RunTest(const FString& Parameters)
+{
+	using namespace MurimCultivationStateTest;
+
+	FMurimCultivationConfig Cheap;
+	Cheap.SessionsPerStage = 4;
+	Cheap.MaterialsPerStage = 3;
+	for (const EMurimCultivationPath Path : AllPaths)
+	{
+		for (const EPlace Place : {EPlace::UntrainedTrial, EPlace::Trial, EPlace::UntrainedHurt, EPlace::Hurt})
+		{
+			FMurimCultivationModel Old(Cheap);
+			PlayTo(*this, Old, Path, Place);
+			const FMurimCultivationState Save = Old.GetState();
+			const int32 Stages = Save.Paths[Idx(Path)].StagesEntered;
+			FMurimCultivationModel Loaded;
+			Expect(
+			    *this, Loaded.RestoreState(Save) && SameState(Loaded.GetState(), Save),
+			    FString::Printf(TEXT("Path %d, place %d: four sessions of ten"), Idx(Path), static_cast<int32>(Place)));
+			const FMurimCultivationRank Early =
+			    FMurimCultivationRank::Make(Stages / 4 + 1, EMurimCultivationStage::Early);
+			if (Place == EPlace::Trial || Place == EPlace::UntrainedTrial)
+			{
+				const int32 Trial = Loaded.GetActiveTrial(Path);
+				Expect(*this, Trial == Old.GetActiveTrial(Path), TEXT("The trial keeps its number"));
+				Expect(*this, Loaded.GetRemainingCost(Path).IsZero() && Loaded.GetCostTo(Path, Early).IsZero(),
+				       TEXT("The step under trial costs nothing more"));
+				Expect(*this, Loaded.Train(Path, FMurimCultivationCost{10, 6}).IsZero(), TEXT("No training during it"));
+				FMurimCultivationModel Won = Loaded;
+				Expect(*this, Won.ResolveBreakthrough(Path, Trial, EMurimTrialOutcome::Success), TEXT("It succeeds"));
+				Expect(*this, Won.GetRank(Path) == Early && Won.GetState().Paths[Idx(Path)].Sessions == 0,
+				       TEXT("It leads to Early with nothing done"));
+				Expect(*this, Loaded.ResolveBreakthrough(Path, Trial, EMurimTrialOutcome::Failure), TEXT("It fails"));
+			}
+			Expect(*this, Loaded.GetRemainingCost(Path) == FMurimCultivationCost{6, 6},
+			       TEXT("The next attempt costs what is missing under the new numbers"));
+			Expect(*this, Loaded.Train(Path, FMurimCultivationCost{10, 10}) == FMurimCultivationCost{6, 6},
+			       TEXT("It can be paid, injured or not"));
+			Pass(Loaded, EMurimCultivationActivity::Rehabilitation, 48.0, Path);
+			Expect(*this, Loaded.BeginBreakthrough(Path) != 0, TEXT("And tried again"));
+		}
+	}
+	return !HasAnyErrors();
+}
+
+// T-CORE-39: Rules 1, 21 and 22 in the last realm. No trial and no injury can belong to Early, Mid, Late or Peak 9.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimCultivationLastRealmT39Test, "MurimCore.Cultivation.T_CORE_39_LastRealmStates",
+                                 MurimCultivationStateTest::Flags)
+
+bool FMurimCultivationLastRealmT39Test::RunTest(const FString& Parameters)
+{
+	using namespace MurimCultivationStateTest;
+	using FPath = FMurimCultivationPathState;
+
+	const FBreak Breaks[] = {
+	    {TEXT("A trial for a tenth realm"), EPlace::Realm9,
+	     [](FPath& P)
+	     {
+		     P.bTrialActive = true;
+		     P.TrialsBegun = 10;
+	     }},
+	    {TEXT("A paid trial for a tenth realm"), EPlace::Realm9,
+	     [](FPath& P)
+	     {
+		     P.bTrialActive = true;
+		     P.Sessions = 10;
+		     P.TrialsBegun = 10;
+	     }},
+	    {TEXT("An injury from a tenth realm"), EPlace::Realm9,
+	     [](FPath& P)
+	     {
+		     P.InjuryHoursLeft = 48.0;
+		     P.TrialsBegun = 10;
+	     }},
+	    {TEXT("Eight trials"), EPlace::Realm9, [](FPath& P) { P.TrialsBegun = 8; }},
+	    {TEXT("Embodiment alone"), EPlace::Realm9, [](FPath& P) { P.DemonstratedDepth = EMurimDaoDepth::Embodiment; }}};
+	for (const EMurimCultivationPath Path : AllPaths)
+	{
+		for (int32 Stages = 33; Stages <= Summit; ++Stages)
+		{
+			FMurimCultivationModel Model;
+			Climb(*this, Model, Path, Stages);
+			const FMurimCultivationState Good = Model.GetState();
+			FMurimCultivationModel Loaded;
+			Expect(*this, Loaded.RestoreState(Good) && SameState(Loaded.GetState(), Good), TEXT("Realm 9 loads"));
+			Expect(*this, Loaded.IsImmortal(), TEXT("Immortality is loaded with it"));
+			FMurimCultivationModel Present;
+			Climb(*this, Present, Path, 3);
+			const FMurimCultivationState Kept = Present.GetState();
+			for (const FBreak& Break : Breaks)
+			{
+				FMurimCultivationState Bad = Good;
+				Break.Apply(Bad.Paths[Idx(Path)]);
+				Expect(*this, !Present.RestoreState(Bad) && SameState(Present.GetState(), Kept),
+				       FString::Printf(TEXT("%s, path %d at stage %d"), Break.Name, Idx(Path), Stages));
+			}
+
+			// Too much work enters one stage more below the summit, and is impossible on it
+			FMurimCultivationState Much = Good;
+			Much.Paths[Idx(Path)].Sessions = MaxInt;
+			Much.Paths[Idx(Path)].Materials = MaxInt;
+			if (Stages < Summit)
+			{
+				FMurimCultivationState Want = Good;
+				Want.Paths[Idx(Path)].StagesEntered = Stages + 1;
+				Expect(*this, Loaded.RestoreState(Much) && SameState(Loaded.GetState(), Want),
+				       TEXT("A paid step of realm 9 is entered without a trial"));
+				FMurimCultivationState Partly = Good;
+				Partly.Paths[Idx(Path)].Sessions = 9;
+				Partly.Paths[Idx(Path)].Materials = 6;
+				Expect(*this, Loaded.RestoreState(Partly) && SameState(Loaded.GetState(), Partly),
+				       TEXT("Work towards the next stage of realm 9"));
+			}
+			else
+			{
+				Expect(*this, !Present.RestoreState(Much) && SameState(Present.GetState(), Kept),
+				       TEXT("Work beyond the summit is refused, not lowered"));
+			}
+		}
+	}
+	return !HasAnyErrors();
+}
+
 // T-CORE-39: Rule 22. Amounts above the present numbers are lowered to them. No retuning costs a rank.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimCultivationRetuneT39Test, "MurimCore.Cultivation.T_CORE_39_AmountsLowered",
                                  MurimCultivationStateTest::Flags)
@@ -1059,10 +1214,10 @@ bool FMurimCultivationConfigT40Test::RunTest(const FString& Parameters)
 	                         {TEXT("durabilityGrowthPerRealm"), &FConfig::DurabilityGrowthPerRealm, 1.01, 3.0},
 	                         {TEXT("soulStrengthGrowthPerRealm"), &FConfig::SoulStrengthGrowthPerRealm, 1.01, 3.0},
 	                         {TEXT("speedGrowthPerRealm"), &FConfig::SpeedGrowthPerRealm, 1.001, 1.15},
-	                         {TEXT("bloodEssenceRestHours"), &FConfig::BloodEssenceRestHours, 0.01, 1.0},
-	                         {TEXT("bloodEssenceLullHours"), &FConfig::BloodEssenceLullHours, 0.25, 8.0},
-	                         {TEXT("essenceHours"), &FConfig::EssenceHours, 1.0, 96.0},
-	                         {TEXT("soulEssenceHours"), &FConfig::SoulEssenceHours, 8.0, 2400.0},
+	                         {TEXT("bloodEssenceRestHours"), &FConfig::BloodEssenceRestHours, 0.01, 0.5},
+	                         {TEXT("bloodEssenceLullHours"), &FConfig::BloodEssenceLullHours, 0.5, 4.0},
+	                         {TEXT("essenceHours"), &FConfig::EssenceHours, 2.0, 48.0},
+	                         {TEXT("soulEssenceHours"), &FConfig::SoulEssenceHours, 16.0, 2400.0},
 	                         {TEXT("rehabilitationHours"), &FConfig::RehabilitationHours, 1.0, 720.0},
 	                         {TEXT("injuredBloodEssenceShare"), &FConfig::InjuredBloodEssenceShare, 0.1, 0.95}};
 	for (const FRange& Range : Ranges)
@@ -1087,7 +1242,7 @@ bool FMurimCultivationConfigT40Test::RunTest(const FString& Parameters)
 	return !HasAnyErrors();
 }
 
-// T-CORE-40: The four recovery times keep their order, Blood Essence first and Soul Essence last. Equal is allowed.
+// T-CORE-40: Each recovery time is at most half of the next, so Blood Essence is first and Soul Essence last.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimCultivationHoursT40Test, "MurimCore.Cultivation.T_CORE_40_OrderOfRecoveryTimes",
                                  MurimCultivationStateTest::Flags)
 
@@ -1106,20 +1261,36 @@ bool FMurimCultivationHoursT40Test::RunTest(const FString& Parameters)
 		ExpectConfig(*this, Config, bAccepted,
 		             FString::Printf(TEXT("%.17g, %.17g, %.17g and %.17g hours"), Rest, Lull, Circulation, Seclusion));
 	};
-	const double Above = std::nextafter(3.0, 4.0);
-	const double Under = std::nextafter(0.01, 0.0);
-	Try(3.0, 3.0, 3.0, 3.0, true);
-	Try(0.01, 0.01, 0.01, 0.01, true);
-	Try(2400.0, 2400.0, 2400.0, 2400.0, true);
-	Try(1.0, 2.0, 3.0, 4.0, true);
-	Try(Above, 3.0, 5.0, 5.0, false);
-	Try(1.0, Above, 3.0, 5.0, false);
-	Try(1.0, 1.0, Above, 3.0, false);
-	Try(4.0, 3.0, 2.0, 1.0, false);
-	Try(Under, 0.01, 0.01, 0.01, false);
-	Try(Under, Under, 0.01, 0.01, false);
-	Try(Under, Under, Under, 0.01, false);
-	Try(Under, Under, Under, Under, false);
+	const auto Above = [](double Value) { return std::nextafter(Value, Infinity); };
+	const auto Under = [](double Value) { return std::nextafter(Value, 0.0); };
+
+	// Exact halves all the way, at the bottom, in the middle and at the top
+	Try(0.01, 0.02, 0.04, 0.08, true);
+	Try(3.0, 6.0, 12.0, 24.0, true);
+	Try(300.0, 600.0, 1200.0, 2400.0, true);
+	Try(0.01, 600.0, 1200.0, 2400.0, true);
+	Try(0.01, 0.02, 0.04, 2400.0, true);
+
+	// A hair more than half, from either side of each pair
+	Try(Above(3.0), 6.0, 12.0, 24.0, false);
+	Try(3.0, Under(6.0), 12.0, 24.0, false);
+	Try(1.0, Above(6.0), 12.0, 24.0, false);
+	Try(1.0, 6.0, Under(12.0), 24.0, false);
+	Try(1.0, 2.0, Above(12.0), 24.0, false);
+	Try(1.0, 2.0, 12.0, Under(24.0), false);
+
+	// In order, but too close, equal or the wrong way round
+	Try(2.0, 3.0, 12.0, 24.0, false);
+	Try(1.0, 8.0, 12.0, 24.0, false);
+	Try(1.0, 2.0, 16.0, 24.0, false);
+	Try(3.0, 3.0, 12.0, 24.0, false);
+	Try(1.0, 6.0, 6.0, 24.0, false);
+	Try(1.0, 2.0, 12.0, 12.0, false);
+	Try(24.0, 12.0, 6.0, 3.0, false);
+
+	// The shortest and the longest
+	Try(Under(0.01), 1.0, 8.0, 96.0, false);
+	Try(1.0, 2.0, 4.0, Above(2400.0), false);
 	return !HasAnyErrors();
 }
 

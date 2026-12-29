@@ -141,6 +141,19 @@ void Fail(FAutomationTestBase& Test, FMurimCultivationModel& Model, EMurimCultiv
 	       TEXT("Only an overstrain injures"));
 }
 
+void ExpectFatigue(FAutomationTestBase& Test, const FMurimCultivationModel& Model, EMurimBodyFatigue Mark,
+                   double Penalty, const FString& Where)
+{
+	Expect(Test, Model.GetFatigue() == Mark,
+	       FString::Printf(TEXT("%s: fatigue %d, expected %d"), *Where, static_cast<int32>(Model.GetFatigue()),
+	                       static_cast<int32>(Mark)));
+	const FMurimBodyAttributes Trained = Model.GetTrainedBody();
+	const FMurimBodyAttributes Effective = Model.GetEffectiveBody();
+	ExpectNear(Test, Effective.Strength, Trained.Strength * Penalty, Where + TEXT(", strength"));
+	ExpectNear(Test, Effective.Speed, Trained.Speed * Penalty, Where + TEXT(", speed"));
+	ExpectNear(Test, Effective.Durability, Trained.Durability * Penalty, Where + TEXT(", durability"));
+}
+
 /** Growth over whole realms by plain multiplication, and over quarters by two square roots. No power function. */
 double Curve(double Start, double Growth, int32 Quarters)
 {
@@ -179,6 +192,14 @@ FMurimCultivationConfig OddConfig()
 	Config.SoulEssenceHours = 40.0;
 	Config.RehabilitationHours = 20.0;
 	Config.InjuredBloodEssenceShare = 0.25;
+	return Config;
+}
+
+/** The usual numbers, a Blood Essence that doubles every realm, and OddConfig. */
+FMurimCultivationConfig ConfigOf(int32 Set)
+{
+	FMurimCultivationConfig Config = Set == 2 ? OddConfig() : FMurimCultivationConfig{};
+	Config.BloodEssenceGrowthPerRealm = Set == 0 ? 1.0 : 2.0;
 	return Config;
 }
 } // namespace MurimCultivationReserveTest
@@ -347,6 +368,63 @@ bool FMurimCultivationFractureT36Test::RunTest(const FString& Parameters)
 	ExpectNear(*this, Odd.GetReserveCapacity(Body), 0.25 * Curve(80.0, 2.0, 7), TEXT("The share is a setting"));
 	ExpectNear(*this, Odd.GetReserve(Body), 0.25 * Curve(80.0, 2.0, 7), TEXT("So is what is lost"));
 	ExpectExact(*this, Odd.GetInjuryHoursLeft(Body), 20.0, TEXT("So is the treatment"));
+	return !HasAnyErrors();
+}
+
+// T-CORE-36: Rules 15 and 17. A fractured body fills its smaller reserve in the time a sound one needs for all of it.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimCultivationFracturePaceT36Test,
+                                 "MurimCore.Cultivation.T_CORE_36_FracturedBodyFillsInTheSameTime",
+                                 MurimCultivationReserveTest::Flags)
+
+bool FMurimCultivationFracturePaceT36Test::RunTest(const FString& Parameters)
+{
+	using namespace MurimCultivationReserveTest;
+
+	for (int32 Set = 0; Set < 3; ++Set)
+	{
+		const FMurimCultivationConfig Config = ConfigOf(Set);
+		for (const int32 Peak : {4, 8, 20})
+		{
+			FMurimCultivationModel Hurt = Triple(*this, Peak, Config);
+			FillAll(Hurt);
+			Fail(*this, Hurt, Body, EMurimTrialOutcome::Overstrain);
+			const double Whole = Curve(Config.BloodEssenceCapacity, Config.BloodEssenceGrowthPerRealm, Peak - 1);
+			const double Lowered = Whole * (Set == 2 ? 0.25 : 0.5);
+			ExpectNear(*this, Hurt.GetReserveCapacity(Body), Lowered, TEXT("The lowered capacity"));
+			ExpectExact(*this, Hurt.GetReserve(Body), Hurt.GetReserveCapacity(Body), TEXT("Full to the lowered limit"));
+			EmptyAll(*this, Hurt);
+			for (const EMurimCultivationActivity Activity : AllActivities)
+			{
+				if (Activity == EMurimCultivationActivity::Combat)
+				{
+					continue;
+				}
+				const double ToFull =
+				    Activity == EMurimCultivationActivity::Lull ? (Set == 2 ? 2.0 : 1.0) : (Set == 2 ? 0.5 : 0.25);
+				const FString Where =
+				    FString::Printf(TEXT("Numbers %d, stage %d, activity %d"), Set, Peak, static_cast<int32>(Activity));
+				FMurimCultivationModel Model = Hurt;
+				Pass(Model, Activity, 0.25 * ToFull);
+				ExpectNear(*this, Model.GetReserve(Body), 0.25 * Lowered, Where + TEXT(", a quarter of the time"));
+				Pass(Model, Activity, 0.5 * ToFull);
+				ExpectNear(*this, Model.GetReserve(Body), 0.75 * Lowered, Where + TEXT(", three quarters"));
+				Expect(*this, Model.GetReserve(Body) < Model.GetReserveCapacity(Body), Where + TEXT(", not yet full"));
+				Pass(Model, Activity, 0.25 * ToFull);
+				ExpectNear(*this, Model.GetReserve(Body), Lowered, Where + TEXT(", full on time"));
+				Pass(Model, Activity, ToFull);
+				ExpectExact(*this, Model.GetReserve(Body), Model.GetReserveCapacity(Body), Where + TEXT(", no fuller"));
+			}
+
+			// Healed half way through a quarter's rest: a part at the lowered pace, a part at the full one
+			FMurimCultivationModel Model = Hurt;
+			const double Quarter = 0.25 * Config.BloodEssenceRestHours;
+			Pass(Model, EMurimCultivationActivity::Rehabilitation, Config.RehabilitationHours - Quarter, Body);
+			EmptyAll(*this, Model);
+			Pass(Model, EMurimCultivationActivity::Rehabilitation, 2.0 * Quarter, Body);
+			Expect(*this, !Model.IsInjured(Body), TEXT("Healed on the way"));
+			ExpectNear(*this, Model.GetReserve(Body), 0.25 * Lowered + 0.25 * Whole, TEXT("Two paces in one stretch"));
+		}
+	}
 	return !HasAnyErrors();
 }
 
@@ -638,6 +716,68 @@ bool FMurimCultivationRecoveryT37Test::RunTest(const FString& Parameters)
 	return !HasAnyErrors();
 }
 
+// T-CORE-37: Time without end fills and heals all that its activity reaches and nothing else.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimCultivationEndlessT37Test, "MurimCore.Cultivation.T_CORE_37_EndlessHours",
+                                 MurimCultivationReserveTest::Flags)
+
+bool FMurimCultivationEndlessT37Test::RunTest(const FString& Parameters)
+{
+	using namespace MurimCultivationReserveTest;
+
+	constexpr double Endless = std::numeric_limits<double>::infinity();
+	for (int32 Hurt = 0; Hurt < 4; ++Hurt) // Body, Essence, Soul or nobody
+	{
+		for (const bool bFull : {false, true})
+		{
+			FMurimCultivationModel Start = Triple(*this, 8);
+			if (bFull)
+			{
+				FillAll(Start);
+			}
+			if (Hurt < 3)
+			{
+				Fail(*this, Start, AllPaths[Hurt], EMurimTrialOutcome::Overstrain);
+			}
+			if (!bFull)
+			{
+				EmptyAll(*this, Start);
+			}
+			for (const EMurimCultivationActivity Activity : AllActivities)
+			{
+				for (const EMurimCultivationPath Treated : AllPaths)
+				{
+					const FString Where = FString::Printf(TEXT("Injury %d, activity %d, treating %d"), Hurt,
+					                                      static_cast<int32>(Activity), Idx(Treated));
+					FMurimCultivationModel Long = Start;
+					Pass(Long, Activity, 1.0e6, Treated);
+					FMurimCultivationModel Model = Start;
+					Pass(Model, Activity, Endless, Treated);
+					Expect(*this, Unchanged(Model, Long.GetState()), Where + TEXT(": as good as a million hours"));
+					const bool bHealed = Activity == EMurimCultivationActivity::Rehabilitation && Hurt < 3 &&
+					                     Treated == AllPaths[Hurt % 3];
+					Expect(*this, Hurt == 3 || Model.IsInjured(AllPaths[Hurt % 3]) == !bHealed,
+					       Where + TEXT(": healed by its own treatment alone"));
+					if (Activity != EMurimCultivationActivity::Combat)
+					{
+						ExpectExact(*this, Model.GetReserve(Body), Hurt == 0 && !bHealed ? 50.0 : 100.0,
+						            Where + TEXT(": Blood Essence"));
+					}
+					Pass(Model, Activity, std::numeric_limits<double>::quiet_NaN(), Treated);
+					Expect(*this, Unchanged(Model, Long.GetState()), Where + TEXT(": NaN hours are ignored"));
+				}
+			}
+		}
+	}
+	FMurimCultivationModel Untrained;
+	const FMurimCultivationState Nobody = Untrained.GetState();
+	for (const EMurimCultivationActivity Activity : AllActivities)
+	{
+		Pass(Untrained, Activity, Endless);
+	}
+	Expect(*this, Unchanged(Untrained, Nobody), TEXT("Endless time gives an untrained cultivator nothing"));
+	return !HasAnyErrors();
+}
+
 // T-CORE-37: C21, AC-007. From empty, each with its own best rest, Blood Essence is full first and Soul Essence last.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimCultivationOrderT37Test, "MurimCore.Cultivation.T_CORE_37_OrderToFull",
                                  MurimCultivationReserveTest::Flags)
@@ -859,19 +999,6 @@ bool FMurimCultivationMarksT38Test::RunTest(const FString& Parameters)
 {
 	using namespace MurimCultivationReserveTest;
 
-	const auto ExpectFatigue =
-	    [this](const FMurimCultivationModel& Model, EMurimBodyFatigue Mark, double Penalty, const FString& Where)
-	{
-		Expect(*this, Model.GetFatigue() == Mark,
-		       FString::Printf(TEXT("%s: fatigue %d, expected %d"), *Where, static_cast<int32>(Model.GetFatigue()),
-		                       static_cast<int32>(Mark)));
-		const FMurimBodyAttributes Trained = Model.GetTrainedBody();
-		const FMurimBodyAttributes Effective = Model.GetEffectiveBody();
-		ExpectNear(*this, Effective.Strength, Trained.Strength * Penalty, Where + TEXT(", strength"));
-		ExpectNear(*this, Effective.Speed, Trained.Speed * Penalty, Where + TEXT(", speed"));
-		ExpectNear(*this, Effective.Durability, Trained.Durability * Penalty, Where + TEXT(", durability"));
-	};
-
 	struct FMark
 	{
 		double Share;
@@ -903,7 +1030,7 @@ bool FMurimCultivationMarksT38Test::RunTest(const FString& Parameters)
 			FMurimCultivationState State = Start.GetState();
 			State.Paths[0].Reserve = Capacity * Mark.Share;
 			Expect(*this, Model.RestoreState(State), TEXT("Any amount up to the capacity can be left"));
-			ExpectFatigue(Model, Mark.Mark, Mark.Penalty,
+			ExpectFatigue(*this, Model, Mark.Mark, Mark.Penalty,
 			              FString::Printf(TEXT("At %.12g of %g"), Mark.Share, Capacity));
 			ExpectExact(*this, Model.GetTrainedBody().Strength, Rested.Strength, TEXT("Training itself never tires"));
 			ExpectExact(*this, Model.GetSoulStrength(), Start.GetSoulStrength(), TEXT("The soul does not tire"));
@@ -915,33 +1042,33 @@ bool FMurimCultivationMarksT38Test::RunTest(const FString& Parameters)
 	const FMurimBodyAttributes Trained = Model.GetTrainedBody();
 	FillAll(Model);
 	Model.TrySpend(Body, 49.0);
-	ExpectFatigue(Model, EMurimBodyFatigue::Fresh, 1.0, TEXT("51 left"));
+	ExpectFatigue(*this, Model, EMurimBodyFatigue::Fresh, 1.0, TEXT("51 left"));
 	Model.TrySpend(Body, 1.0);
-	ExpectFatigue(Model, EMurimBodyFatigue::Visible, 1.0, TEXT("50 left"));
+	ExpectFatigue(*this, Model, EMurimBodyFatigue::Visible, 1.0, TEXT("50 left"));
 	Model.TrySpend(Body, 24.0);
-	ExpectFatigue(Model, EMurimBodyFatigue::Visible, 1.0, TEXT("26 left"));
+	ExpectFatigue(*this, Model, EMurimBodyFatigue::Visible, 1.0, TEXT("26 left"));
 	Model.TrySpend(Body, 1.0);
-	ExpectFatigue(Model, EMurimBodyFatigue::Labored, 0.9, TEXT("25 left"));
+	ExpectFatigue(*this, Model, EMurimBodyFatigue::Labored, 0.9, TEXT("25 left"));
 	Model.TrySpend(Body, 14.0);
-	ExpectFatigue(Model, EMurimBodyFatigue::Labored, 0.9, TEXT("11 left"));
+	ExpectFatigue(*this, Model, EMurimBodyFatigue::Labored, 0.9, TEXT("11 left"));
 	Model.TrySpend(Body, 1.0);
-	ExpectFatigue(Model, EMurimBodyFatigue::Severe, 0.75, TEXT("10 left"));
+	ExpectFatigue(*this, Model, EMurimBodyFatigue::Severe, 0.75, TEXT("10 left"));
 	Model.TrySpend(Body, 10.0);
-	ExpectFatigue(Model, EMurimBodyFatigue::Exhausted, 0.6, TEXT("Nothing left"));
+	ExpectFatigue(*this, Model, EMurimBodyFatigue::Exhausted, 0.6, TEXT("Nothing left"));
 	Pass(Model, EMurimCultivationActivity::Combat, 100.0);
-	ExpectFatigue(Model, EMurimBodyFatigue::Exhausted, 0.6, TEXT("Fighting on"));
+	ExpectFatigue(*this, Model, EMurimBodyFatigue::Exhausted, 0.6, TEXT("Fighting on"));
 	Pass(Model, EMurimCultivationActivity::Lull, 0.09);
-	ExpectFatigue(Model, EMurimBodyFatigue::Severe, 0.75, TEXT("9 back"));
+	ExpectFatigue(*this, Model, EMurimBodyFatigue::Severe, 0.75, TEXT("9 back"));
 	Pass(Model, EMurimCultivationActivity::Lull, 0.02);
-	ExpectFatigue(Model, EMurimBodyFatigue::Labored, 0.9, TEXT("11 back"));
+	ExpectFatigue(*this, Model, EMurimBodyFatigue::Labored, 0.9, TEXT("11 back"));
 	Pass(Model, EMurimCultivationActivity::Lull, 0.13);
-	ExpectFatigue(Model, EMurimBodyFatigue::Labored, 0.9, TEXT("24 back"));
+	ExpectFatigue(*this, Model, EMurimBodyFatigue::Labored, 0.9, TEXT("24 back"));
 	Pass(Model, EMurimCultivationActivity::Lull, 0.02);
-	ExpectFatigue(Model, EMurimBodyFatigue::Visible, 1.0, TEXT("26 back"));
+	ExpectFatigue(*this, Model, EMurimBodyFatigue::Visible, 1.0, TEXT("26 back"));
 	Pass(Model, EMurimCultivationActivity::Lull, 0.23);
-	ExpectFatigue(Model, EMurimBodyFatigue::Visible, 1.0, TEXT("49 back"));
+	ExpectFatigue(*this, Model, EMurimBodyFatigue::Visible, 1.0, TEXT("49 back"));
 	Pass(Model, EMurimCultivationActivity::Lull, 0.02);
-	ExpectFatigue(Model, EMurimBodyFatigue::Fresh, 1.0, TEXT("51 back"));
+	ExpectFatigue(*this, Model, EMurimBodyFatigue::Fresh, 1.0, TEXT("51 back"));
 	Pass(Model, EMurimCultivationActivity::Lull, 10.0);
 	ExpectExact(*this, Model.GetEffectiveBody().Strength, Trained.Strength, TEXT("Full recovery, strength"));
 	ExpectExact(*this, Model.GetEffectiveBody().Speed, Trained.Speed, TEXT("Full recovery, speed"));
@@ -950,12 +1077,84 @@ bool FMurimCultivationMarksT38Test::RunTest(const FString& Parameters)
 	// Only Blood Essence tires the body, and only a trained one
 	Model.TrySpend(Essence, Model.GetReserve(Essence));
 	Model.TrySpend(Soul, Model.GetReserve(Soul));
-	ExpectFatigue(Model, EMurimBodyFatigue::Fresh, 1.0, TEXT("The other two reserves empty"));
+	ExpectFatigue(*this, Model, EMurimBodyFatigue::Fresh, 1.0, TEXT("The other two reserves empty"));
 	FMurimCultivationModel Dual;
 	Climb(*this, Dual, Essence, 5);
 	Climb(*this, Dual, Soul, 5);
 	EmptyAll(*this, Dual);
-	ExpectFatigue(Dual, EMurimBodyFatigue::Fresh, 1.0, TEXT("Exhausted without Body training"));
+	ExpectFatigue(*this, Dual, EMurimBodyFatigue::Fresh, 1.0, TEXT("Exhausted without Body training"));
+	return !HasAnyErrors();
+}
+
+// T-CORE-38: Rules 17 and 19. Fatigue is judged against a sound body's reserve, so an injury never lifts it.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimCultivationHurtMarksT38Test,
+                                 "MurimCore.Cultivation.T_CORE_38_FatigueWhenInjured",
+                                 MurimCultivationReserveTest::Flags)
+
+bool FMurimCultivationHurtMarksT38Test::RunTest(const FString& Parameters)
+{
+	using namespace MurimCultivationReserveTest;
+
+	struct FMark
+	{
+		double Share;
+		EMurimBodyFatigue Mark;
+		double Penalty;
+	};
+	constexpr double Hair = 1e-9;
+	const FMark Marks[] = {
+	    {0.5, EMurimBodyFatigue::Visible, 1.0},        {0.5 - Hair, EMurimBodyFatigue::Visible, 1.0},
+	    {0.4, EMurimBodyFatigue::Visible, 1.0},        {0.25 + Hair, EMurimBodyFatigue::Visible, 1.0},
+	    {0.25, EMurimBodyFatigue::Labored, 0.9},       {0.2, EMurimBodyFatigue::Labored, 0.9},
+	    {0.125, EMurimBodyFatigue::Labored, 0.9},      {0.1 + Hair, EMurimBodyFatigue::Labored, 0.9},
+	    {0.1 - Hair, EMurimBodyFatigue::Severe, 0.75}, {0.05, EMurimBodyFatigue::Severe, 0.75},
+	    {Hair, EMurimBodyFatigue::Severe, 0.75},       {0.0, EMurimBodyFatigue::Exhausted, 0.6}};
+	for (int32 Set = 0; Set < 3; ++Set)
+	{
+		const FMurimCultivationConfig Config = ConfigOf(Set);
+		const double MostShare = Set == 2 ? 0.25 : 0.5;
+		for (const int32 Peak : {4, 8, 20})
+		{
+			FMurimCultivationModel Sound = Triple(*this, Peak, Config);
+			FillAll(Sound);
+			const double Whole = Sound.GetReserveCapacity(Body);
+			FMurimCultivationModel Hurt = Sound;
+			Fail(*this, Hurt, Body, EMurimTrialOutcome::Overstrain);
+			ExpectFatigue(*this, Hurt, Set == 2 ? EMurimBodyFatigue::Labored : EMurimBodyFatigue::Visible,
+			              Set == 2 ? 0.9 : 1.0, TEXT("A full fractured body"));
+			for (const FMark& Mark : Marks)
+			{
+				const FString Where = FString::Printf(TEXT("Numbers %d, stage %d, %.12g left"), Set, Peak, Mark.Share);
+				FMurimCultivationState State = Sound.GetState();
+				State.Paths[0].Reserve = Whole * Mark.Share;
+				FMurimCultivationModel Model(Config);
+				Expect(*this, Model.RestoreState(State), Where + TEXT(", sound"));
+				ExpectFatigue(*this, Model, Mark.Mark, Mark.Penalty, Where + TEXT(", sound"));
+				if (Mark.Share <= MostShare)
+				{
+					// The same amount before and after the injury is the same fatigue
+					Fail(*this, Model, Body, EMurimTrialOutcome::Overstrain);
+					ExpectExact(*this, Model.GetReserve(Body), Whole * Mark.Share, Where + TEXT(", nothing is lost"));
+					ExpectFatigue(*this, Model, Mark.Mark, Mark.Penalty, Where + TEXT(", injured"));
+				}
+			}
+		}
+	}
+
+	// In the numbers of the rules: 20 of 100, then resting while injured, then healed
+	FMurimCultivationModel Model = Triple(*this, 8);
+	FillAll(Model);
+	Expect(*this, Model.TrySpend(Body, 80.0), TEXT("Eighty of a hundred"));
+	Fail(*this, Model, Body, EMurimTrialOutcome::Overstrain);
+	ExpectFatigue(*this, Model, EMurimBodyFatigue::Labored, 0.9, TEXT("20 of 100, injured"));
+	Pass(Model, EMurimCultivationActivity::Lull, 0.08); // 4 of the 50 that fit
+	ExpectFatigue(*this, Model, EMurimBodyFatigue::Labored, 0.9, TEXT("24 of 100, injured"));
+	Pass(Model, EMurimCultivationActivity::Lull, 0.04);
+	ExpectFatigue(*this, Model, EMurimBodyFatigue::Visible, 1.0, TEXT("26 of 100, injured"));
+	Pass(Model, EMurimCultivationActivity::Rehabilitation, 48.0, Body);
+	ExpectFatigue(*this, Model, EMurimBodyFatigue::Visible, 1.0, TEXT("50 of 100, just healed"));
+	Pass(Model, EMurimCultivationActivity::Rest, 0.01);
+	ExpectFatigue(*this, Model, EMurimBodyFatigue::Fresh, 1.0, TEXT("54 of 100, healed"));
 	return !HasAnyErrors();
 }
 

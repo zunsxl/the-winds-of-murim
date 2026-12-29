@@ -64,9 +64,9 @@ The count and the mark are part of the saved state, and the materials are alread
 | `strengthGrowthPerRealm`, `durabilityGrowthPerRealm`, `soulStrengthGrowthPerRealm` | 1.01 to 3 |
 | `speedGrowthPerRealm` | 1.001 to 1.15 |
 | `bloodEssenceRestHours` | 0.01 to half of `bloodEssenceLullHours` |
-| `bloodEssenceLullHours` | 0.01 to half of `essenceHours` |
-| `essenceHours` | 0.01 to half of `soulEssenceHours` |
-| `soulEssenceHours` | 0.01 to 2400 |
+| `bloodEssenceLullHours` | 0.02 to half of `essenceHours` |
+| `essenceHours` | 0.04 to half of `soulEssenceHours` |
+| `soulEssenceHours` | 0.08 to 2400 |
 | `rehabilitationHours` | 1 to 720 |
 | `injuredBloodEssenceShare` | 0.1 to 0.95 |
 

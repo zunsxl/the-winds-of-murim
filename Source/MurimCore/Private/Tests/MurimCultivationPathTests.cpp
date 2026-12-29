@@ -500,56 +500,79 @@ bool FMurimCultivationCostEdgesT33Test::RunTest(const FString& Parameters)
 	return !HasAnyErrors();
 }
 
-// T-CORE-34: Rules 1, 5 and 6. Early, Mid and Late 9 have three steps left and no trial, gate or realm ahead of them.
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimCultivationLastRealmT34Test, "MurimCore.Cultivation.T_CORE_34_LastRealm",
+// T-CORE-34: Rules 1, 5 and 6. The preview at all 37 ranks. Below realm 9 it looks to Early of the next realm. In realm
+// 9 there is nothing further to preview, and the three steps left there need no trial.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimCultivationPreviewT34Test, "MurimCore.Cultivation.T_CORE_34_PreviewAtEveryRank",
                                  MurimCultivationPathTest::Flags)
 
-bool FMurimCultivationLastRealmT34Test::RunTest(const FString& Parameters)
+bool FMurimCultivationPreviewT34Test::RunTest(const FString& Parameters)
 {
 	using namespace MurimCultivationPathTest;
 
 	for (const EMurimCultivationPath Path : AllPaths)
 	{
-		FMurimCultivationModel Model;
-		for (int32 Stages = 33; Stages < Summit; ++Stages)
+		FMurimCultivationModel Climber;
+		EMurimDaoDepth Shown = EMurimDaoDepth::None;
+		for (int32 Stages = 0; Stages <= Summit; ++Stages)
 		{
-			Climb(*this, Model, Path, Stages);
-			for (const bool bPartWay : {false, true})
+			Climb(*this, Climber, Path, Stages);
+			const bool bLastRealm = Stages >= 33;
+			const int32 Next = Stages == 0 ? 1 : (Stages - 1) / 4 + 2; // The realm to come, where there is one
+			if (Stages % 4 == 1)
 			{
-				const FString Where = FString::Printf(TEXT("%s stage %d"), Label(Path), Stages);
-				if (bPartWay)
-				{
-					Model.Train(Path, FMurimCultivationCost{9, 6});
-				}
+				const EMurimDaoDepth Passed = GateOf(Next - 1);
+				Shown = Passed > Shown ? Passed : Shown;
+			}
+			for (const FMurimCultivationCost& Done :
+			     {FMurimCultivationCost{0, 0}, FMurimCultivationCost{3, 2}, FMurimCultivationCost{9, 6}})
+			{
+				const FString Where =
+				    FString::Printf(TEXT("%s stage %d with %d sessions done"), Label(Path), Stages, Done.Sessions);
+				FMurimCultivationModel Model = Climber;
+				Model.Train(Path, Done);
+				const FMurimCultivationState Before = Model.GetState();
 				const FMurimBreakthroughPreview Preview = Model.PreviewBreakthrough(Path);
-				Expect(*this, !Preview.bAtThreshold, Where + TEXT(", below Peak is no threshold"));
-				Expect(*this, !Preview.bHeavenlyTribulation, Where + TEXT(", realm 9 is not entered twice"));
-				Expect(*this, Preview.RequiredDepth == EMurimDaoDepth::None, Where + TEXT(", no gate is left"));
-				Expect(*this, Preview.DemonstratedDepth == EMurimDaoDepth::Domain, Where + TEXT(", the insight"));
+				Expect(*this, Unchanged(Model, Before), Where + TEXT(", looking changes nothing"));
+				Expect(*this, Preview.DemonstratedDepth == Shown, Where + TEXT(", the insight so far"));
 				Expect(*this, !Preview.bInjured && !Preview.bTrialActive, Where + TEXT(", sound and idle"));
-
-				// Neither the present rank nor Peak 9 is ruled out, but nothing lies behind or above
-				Expect(*this,
-				       Preview.Destination.StagesEntered >= Stages && Preview.Destination.StagesEntered <= Summit,
-				       Where + FString::Printf(TEXT(", destination %d is off the way"),
-				                               Preview.Destination.StagesEntered));
-				const FMurimCultivationCost ToPeak =
-				    Model.GetCostTo(Path, FMurimCultivationRank::Make(9, EMurimCultivationStage::Peak));
-				ExpectCost(*this, ToPeak, (Summit - Stages) * 10 - (bPartWay ? 9 : 0),
-				           (Summit - Stages) * 6 - (bPartWay ? 6 : 0), Where + TEXT(", what is left of the path"));
-				const FMurimCultivationCost Missing = Preview.MissingTraining;
-				Expect(*this,
-				       Missing.Sessions >= 0 && Missing.Sessions <= ToPeak.Sessions && Missing.Materials >= 0 &&
-				           Missing.Materials <= ToPeak.Materials,
-				       Where + TEXT(", no training is missing beyond Peak 9"));
+				Expect(*this, Preview.bAtThreshold == IsThreshold(Stages), Where + TEXT(", threshold"));
+				if (bLastRealm)
+				{
+					ExpectInt(*this, Preview.Destination.StagesEntered, Stages, Where + TEXT(", destination"));
+					ExpectCost(*this, Preview.MissingTraining, 0, 0, Where + TEXT(", missing"));
+					Expect(*this, Preview.RequiredDepth == EMurimDaoDepth::None, Where + TEXT(", no gate"));
+					Expect(*this, !Preview.bHeavenlyTribulation, Where + TEXT(", no tribulation"));
+				}
+				else
+				{
+					const int32 Early = (Next - 1) * 4 + 1;
+					ExpectInt(*this, Preview.Destination.StagesEntered, Early, Where + TEXT(", destination"));
+					ExpectCost(*this, Preview.MissingTraining, (Early - Stages) * 10 - Done.Sessions,
+					           (Early - Stages) * 6 - Done.Materials, Where + TEXT(", missing"));
+					Expect(*this, Preview.RequiredDepth == GateOf(Next), Where + TEXT(", gate"));
+					Expect(*this, Preview.bHeavenlyTribulation == (Next == 4 || Next == 7 || Next == 9),
+					       Where + TEXT(", tribulation"));
+				}
 				ExpectRefused(*this, Model, Path, Where);
 			}
-			const int32 Trials = On(Model, Path).TrialsBegun;
-			ExpectCost(*this, Model.Train(Path, FMurimCultivationCost{10, 6}), 1, 0, TEXT("The last session"));
-			ExpectInt(*this, StagesOf(Model, Path), Stages + 1, TEXT("The next stage opens without a trial"));
-			ExpectInt(*this, On(Model, Path).TrialsBegun, Trials, TEXT("No trial was counted"));
+
+			// With everything a trial could ask for, only the thresholds offer one
+			FMurimCultivationModel Ready = Climber;
+			Ready.RecordDemonstration(Path, EMurimDaoDepth::Unity);
+			const int32 Trials = On(Ready, Path).TrialsBegun;
+			Ready.Train(Path, FMurimCultivationCost{10, 6});
+			if (IsThreshold(Stages))
+			{
+				Expect(*this, Ready.PreviewBreakthrough(Path).CanBegin(), TEXT("A paid threshold offers its trial"));
+			}
+			else
+			{
+				ExpectRefused(*this, Ready, Path, TEXT("Away from a threshold with Unity"));
+				ExpectInt(*this, StagesOf(Ready, Path), Stages < Summit ? Stages + 1 : Summit,
+				          TEXT("The paid step opened without a trial"));
+				ExpectInt(*this, On(Ready, Path).TrialsBegun, Trials, TEXT("No trial was counted"));
+			}
 		}
-		Expect(*this, Model.GetRank(Path).IsSummit(), TEXT("Three steps from Early 9 to the summit"));
 	}
 	return !HasAnyErrors();
 }
