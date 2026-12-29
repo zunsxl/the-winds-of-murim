@@ -167,5 +167,5 @@ python tools/shuangjin/engine/motion_pass.py --preset both --routes hall --condi
 
 - Blender (x, y, z) metres arrive as Unreal (x, −y, z) × 100, with outward winding, matching normals and clockwise yaw. The import checks the bounds of every mesh against its manifest row.
 - Vertex colour bytes arrive unchanged, so a painted 0.5 reads 0.5 in the material.
-- `hulls` meshes must deliver the number of hulls in the manifest. `complex` meshes keep up to 15,000 triangles in the Nanite fallback because collision reads it.
+- `hulls` meshes must deliver the number of hulls in the manifest. `complex` meshes keep up to 12,000 triangles in the Nanite fallback for walkable streets, stairs, bridges and terrain (with lower caps of 6,000 for quays, 3,000 for cliffs and 1,500 for seabed tiles in [`import_assets.py`](import_assets.py)) because collision reads it.
 - Distance fields use about 11 cm voxels for a house. Raising the scale above 1 costs over a minute and 14 MB per house.

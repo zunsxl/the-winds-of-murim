@@ -4,6 +4,8 @@
 
 **28 December 2026 · [Reviewed revision](https://github.com/zunsxl/the-winds-of-murim/commit/3d4b67f177923b43eb902d949bf231aa4f86cadf) · [24 second-pass residents](../../../ArtSource/Characters/ShuangjinR2/README.md)**
 
+*Subsequent refinements:* This review and its [measurements CSV](Shuangjin-face-measurements.csv) record the `3d4b67f17` builds. PR #125 ([REFINEMENT.md](../../../ArtSource/Characters/ShuangjinR2/REFINEMENT.md)) subsequently rebuilt twelve of the 24 residents (`03`, `05`, `06`, `08`, `13`, `15`, `18`, `19`, `20`, `21`, `22` and `24` — including smoothing florist 21’s jaw and softening weaver 18’s ear/jaw shadow) and added 86-view isolated Unreal lab captures per revised resident.
+
 The residents are easy to tell apart. The largest visible gap with *Phantom Blade Zero* is how skin, creases and facial hair catch light up close. The lantern maker’s forehead lines nearly disappear under a plain grey material. The florist’s jaw step remains visible in grey. The first calls for a closer look at surface detail and wrinkle depth, the second at the outline of the mesh.
 
 The PDF compares dialogue and cinematic references separately on pages 2–3. Pages 4–5 examine eyes, lips, facial hair and side lighting. Page 6 gives the action plan. Pages 7–18 show each resident from the front, with a plain material and at a three-quarter angle. Pages 19–20 cover jaw contours, measurements and evidence limits.
