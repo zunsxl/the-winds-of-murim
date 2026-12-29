@@ -1,69 +1,76 @@
 # Cultivation implementation goals
 
-**Working breakdown · 29 December 2026** · [Cultivation baseline](../cultivation-baseline.md), approved in [DEC-178](../decisions.md#cultivation-baseline) · [Roadmap](../scope.md) · [Standing rules](../decisions.md#standing-rules)
+**Working breakdown · 29 December 2026** · [Cultivation charter](../cultivation-baseline.md) (`DEC-178`) · [Modular system guides](../cultivation/README.md) (`DEC-179`) · [Standing decisions](../decisions.md#cultivation-systems-expansion) · [Roadmap](../scope.md) · [Standing rules](../decisions.md#standing-rules)
 
-Thirty goals that together build the cultivation baseline. Each can go to one agent. The **Goal** line is the assignment. The description beneath it says what the player should experience, which rules hold and how to tell the work is finished.
+Thirty goals (`CUL-01`–`CUL-30`) that together build the approved P2-2 cultivation systems. Each goal can go to one agent once P2-2 opens. The **Goal** line is the assignment. The description beneath it states the player experience, locked rules, owning modular design guide under `docs/cultivation/`, and acceptance cases (`C01`–`C38`).
 
 ## Using a goal
 
-- **Give the agent the goal, its description and the baseline.** Where this file and the baseline disagree, the baseline wins.
-- **Write the paired specs first.** [PROC-001](../decisions.md#standing-rules) asks for a product spec and a technical spec before implementation. These descriptions feed the product spec. Engine design belongs in the technical one.
-- **Keep the simulation separate.** Progression, reserves and time belong in `MurimCore`. World interaction, effects and interface belong in `MurimGame` (PROC-005/006).
-- **Ship tests with each goal.** Case numbers such as C12 refer to the [baseline's verification table](../cultivation-baseline.md#verification).
-- **Treat every number as a trial value.** Keep it in data so it can be tuned without a code change.
+- **Give the agent the goal, its owning modular guide, and the charter.** Every goal below links its owning guide in [`docs/cultivation/`](../cultivation/README.md). Where this working breakdown conflicts with [`docs/cultivation-baseline.md`](../cultivation-baseline.md) or the modular guides under [`docs/cultivation/`](../cultivation/README.md), [DEC-178](../decisions.md#cultivation-baseline) and [DEC-179](../decisions.md#cultivation-systems-expansion) win.
+- **Write the paired specs first.** [PROC-001](../decisions.md#standing-rules) requires a product spec (`docs/specs/p2-2-*.md`) and a technical spec (`docs/specs/p2-2-*-technical-spec.md`) before implementation. These goals and modular guides feed the product spec; Unreal and C++ design belong in the technical spec.
+- **Keep the simulation separate.** Deterministic progression, reserves, Dao proofs, Domain math, NPC progression, and time belong in `MurimCore`. World interaction, visual effects, input, and interface belong in `MurimGame` ([PROC-005/006](../decisions.md#standing-rules)).
+- **Ship tests with each goal.** Case numbers (`C01`–`C38`) map to the master acceptance table in [`docs/cultivation/README.md`](../cultivation/README.md#acceptance-cases-cross-reference-c01c38) and [`docs/cultivation-baseline.md`](../cultivation-baseline.md#verification). Automated unit/integration tests and editor checks apply ([PROC-002](../decisions.md#standing-rules), [DEC-171](../decisions.md#automated-playtests-retired)).
+- **Treat every number as a trial value.** Keep curves, thresholds, durations, and multipliers in data (`Content/Data/Cultivation.json`) so balance changes need no C++ rewrite.
+- **Keep Yunchuan original ([ART-RULE-003](../decisions.md#art-sourcing-rules), [DEC-016](../decisions.md#vision-decisions)).** Use 100% original Yunchuan terminology across every spec, asset, and string.
 
-### Already under way
+### Already under way and Phase 1 code pause (DEC-179)
 
-[PR #129](https://github.com/zunsxl/the-winds-of-murim/pull/129) (draft, 29 December 2026) implements the rules of the three paths under its own decision, DEC-177. Read it before assigning any goal below, and extend it instead of starting again.
+> **Locked schedule gate ([DEC-179](../decisions.md#cultivation-systems-expansion)):** Finish and reconcile draft [PR #129](https://github.com/zunsxl/the-winds-of-murim/pull/129) (`DEC-177` → `DEC-178`/`DEC-179`), then **pause all new cultivation implementation code until Phase 1 (`v0.4.0`–`v0.7.0`) ships.** Phase 1 release order ([DEC-175](../decisions.md#roadmap-order)) is unchanged. Until Phase 1 completes, this document and [`docs/cultivation/`](../cultivation/README.md) serve strictly as the approved P2-2 design blueprint.
 
-| Goal | In the PR | Still to do |
+Draft [PR #129](https://github.com/zunsxl/the-winds-of-murim/pull/129) (29 December 2026, implementing the core deterministic three-path foundation under its provisional decision `DEC-177`, alongside the `t3/cul-02-essence-reserves` held-art/surroundings trial) must be reconciled cleanly with `DEC-178` and `DEC-179` before merging. Extend it when P2-2 resumes instead of starting over.
+
+| Goal | In draft PR #129 | Still to do in P2-2 (after Phase 1 ships) |
 |---|---|---|
-| CUL-01 | All of it | Nothing |
-| CUL-02 | All of it, with trial values for the numbers the baseline leaves out | Nothing |
-| CUL-03 | Ten sessions per stage, with double and triple cost | Methods, manuals, session content and materials, which the owner left for later |
-| CUL-05 | Exact save and restore of all three paths, including a trial under way | Records from later goals, a save menu and automatic saving |
-| CUL-12 | Strength, speed and durability per stage | Applying them to Hua Yan and in combat |
-| CUL-13 | Fatigue levels | Every refinement technique |
-| CUL-17 | Gates at 4, 7 and 9, the preview and trial results | Bottleneck leads, and foundations beyond injury |
-| CUL-19 | Injury, 48 hours of treatment and retry | How each injury plays, and recovery in the world |
+| `CUL-01` | Complete 3-path, 9-realm, 4-stage ladder | Reconcile `DEC-177` → `DEC-178`/`DEC-179` metadata only |
+| `CUL-02` | All three reserves with trial curves (`cul-02` adds held arts & binary surroundings) | Replace binary favorable flag with 4-tier Yunchuan Ambient Qi Quality; enforce 50% Soul restorative cap |
+| `CUL-03` | Flat 10 sessions per stage with 2× and 3× cost | 4 Method Grades, 3 Method Styles, purposeful drill triggers, 3 path material families (`CUL-21`), Hua Yan Untrained start |
+| `CUL-05` | Exact versioned save/restore of core paths and active trial | Add Foundation quality, Dao Heart, stagnation/tolerance, method re-attunement, Echo Vessels, Pill Tribulation state; save menu |
+| `CUL-12` | Per-stage Strength, Speed, and Durability curves | Apply to Hua Yan & combat with soft-capped street sprint speed + explosive athletics (`HeroMovement.json` alignment) |
+| `CUL-13` | 5-tier Blood Essence fatigue marks | 4 Body transformation families, selective hardening, non-stacking form lock |
+| `CUL-17` | Realm 4/7/9 gates, preview, and basic trial results | Foundation Quality grades (`Flawed`/`Solid`/`Flawless`), Peak over-tempering, Dao Heart state, concrete bottleneck leads |
+| `CUL-19` | Basic injury state, 48 h treatment timer, retry | Minor Strain vs. Severe Injury combat impairment and 3 world cure routes |
+| `CUL-27` | Realm 9 immortality flag | Path-native reconstruction anchors, hostile seal solo escape, Realms 6–9 non-cultivating Tactical Projections |
 
-It has no screen, so none of this is visible to a player yet.
+PR #129 ships no player-facing screen, so none of its `MurimCore` state is visible in play yet.
 
-### Build order
+### Build order (when P2-2 opens)
 
-The IDs follow subject, not sequence. Build in this order. Goals in the same row can run in parallel unless one lists another under **Needs**.
+IDs follow subject, not build sequence. Once Phase 1 (`v0.4.0`–`v0.7.0`) ships and P2-2 begins, implement in this wave order. Goals in the same row may run in parallel unless one lists another under **Needs**.
 
 | Wave | Goals | Why here |
 |---|---|---|
-| 1 | CUL-01, then 02, 03, 04, 05 | Everything reads path, stage, reserve and time. |
-| 2 | CUL-06, then 07, 08, 09, 10 and 16 | Arts need Dao depth and technique practice before they can check either. |
-| 3 | CUL-11, 12 → 13, 14 → 15 | Each path becomes playable by itself. |
-| 4 | CUL-19 → 17 → 18, and 20, 21 | A breakthrough needs somewhere to put its failure, so injuries come first. |
-| 5 | CUL-22, 23, 24 → 25, 26, 27 | These combine finished paths with the world. |
-| 6 | CUL-28, 29, 30 | Unify the temporary readouts, finish the effects and verify the whole. |
+| 1 | `CUL-01`, then `02`, `03`, `04`, `05` | Everything reads path, stage, reserve, Ambient Qi, world clock, and persistence. |
+| 2 | `CUL-06`, then `07`, `08`, `09`, `10`, and `16` | Path arts require Dao depth, readings, and multi-form/3-phase practice before checking them. |
+| 3 | `CUL-11`, `12 → 13`, `14 → 15` | Each of the three paths becomes playable in combat on its own. |
+| 4 | `CUL-19 → 17 → 18`, plus `20`, `21`, `27` | Breakthroughs need tiered injuries and Foundation/Dao Heart state first; alchemy, evolving methods, and immortality build alongside. |
+| 5 | `CUL-22`, `23`, `24 → 25`, `26` | Combines finished paths with combat synergy, Domains, Shuangjin NPC cultivators, sensing/concealment, and blade-charge flight. |
+| 6 | `CUL-28`, `29`, `30` | Unifies interfaces, delivers Realms 1–9 three-stage visual spectacle, and verifies all 38 acceptance cases (`C01`–`C38`). |
 
-### Outside dependencies
+### Outside dependencies (Phase 1 prerequisites)
 
-Cultivation is [P2-2](../scope.md#phase-2--regional-expansion-and-ascent), which follows Phase 1. Several goals need systems that are not built yet.
+Cultivation belongs to [P2-2](../scope.md#phase-2--regional-expansion-and-ascent), which opens after Phase 1 completes.
 
-| Needed system | Roadmap slot | Goals that wait for it |
+| Needed system | Roadmap slot | Goals that depend on it |
 |---|---|---|
-| Residents and routines | v0.4.0 | CUL-24, 25 |
-| *Qinggong* | v0.5.0 | CUL-26 |
-| Grounded combat | v0.6.0 | Combat use in CUL-11, 13, 14, 15, 22, 23 |
-| Save menu and automatic saving | No slot yet | The player-facing half of CUL-05 |
+| Residents and daily routines (`npc-baseline.md`) | `v0.4.0` | `CUL-24`, `CUL-25` |
+| *Qinggong*, mounts, and boats (`flight-baseline.md`) | `v0.5.0` | `CUL-26` |
+| Grounded martial combat | `v0.6.0` | Combat execution in `CUL-10` (Skill Fusion), `11`, `13`, `14`, `15`, `16`, `18`, `19`, `22`, `23` |
+| Jobs, law enforcement, reputation, and trial sect ranks | `v0.7.0` | Unorthodox/Dark Soul/town-tribulation law heat (`CUL-03`, `14`, `18`, `21`), Sect Seat favor (`CUL-25`), expiring commitments (`CUL-04`) |
+| Save menu and automatic saving | No slot yet (recommended before `v0.7.0`) | Player-facing half of `CUL-05` |
 
-CUL-06 needs none of these. Once the draft PR lands, it is the next goal to assign.
+---
 
 ## Phase 1 · Foundations
 
 ### CUL-01 · Three cultivation paths
 
+**Owning guides:** [Cultivation charter](../cultivation-baseline.md#three-questions-about-a-cultivator) · [Systems index](../cultivation/README.md)
+
 **Goal.** Implement the three independent cultivation paths, each with nine realms and four stages per realm.
 
-A character can train Body, Essence and Soul separately. Each path has its own rank, so Hua Yan might be a sixth-realm Body cultivator, a second-realm Essence cultivator and a complete beginner in Soul. Nothing averages those into one level. When the player asks “how strong am I?”, the answer depends on which path they are using.
+A character can train Body, Essence, and Soul separately. Each path holds its own rank, so Hua Yan may be a sixth-realm Body cultivator, a second-realm Essence cultivator, and Untrained in Soul. Nothing averages those into a single level. When the player asks "how strong am I?", the answer depends strictly on which path they bring to bear.
 
-Each path climbs nine realms. Every realm runs Early → Mid → Late → Peak, for 36 stages per path and 108 across all three. Early opens a new ability, Mid makes it efficient, Late sustains it under interference and Peak proves control. A character who has never trained a path is Untrained, which sits outside the ladder.
+Each path climbs nine realms. Every realm runs Early → Mid → Late → Peak, giving 36 stages per path and 108 across all three. Early opens the realm's new capability, Mid improves efficiency, Late sustains it under interference, and Peak proves control. Untrained sits outside the ladder.
 
 | Realm | Essence | Body | Soul |
 |---|---|---|---|
@@ -78,703 +85,634 @@ Each path climbs nine realms. Every realm runs Early → Mid → Late → Peak, 
 | 9 | True Immortal | Immortal Body | Immortal Consciousness |
 
 **Rules**
-- Advancing one path never advances, slows or unlocks another.
-- One complete path is enough for immortality. Peak 9 is the end of the ladder.
-- Leaving a path dormant costs nothing. It resumes at the same stage.
-- Realm names never imply Dao depth. Soul 5 (Soul Domain) does not grant Domain comprehension.
-- The player and every NPC use the same ladder.
+- Advancing one path never advances, slows, or unlocks another.
+- One complete path suffices for immortality at Early Realm 9. Peak 9 is the hard cap; no tenth realm exists.
+- Leaving a path dormant costs nothing (zero upkeep tax, zero decay) and resumes at the exact same stage.
+- Realm names never imply Dao depth. Soul 5 (Soul Domain) grants no Domain comprehension.
+- The player and every NPC use the exact same ladder.
 
-**Done when** each path runs alone from Untrained through all 36 stages while the other two stay untouched, and no tenth realm can be reached (progression part of C01).
+**Done when** each path runs alone from Untrained through all 36 stages while the other two stay Untrained, immortality begins at Early 9, and no tenth realm can be reached (`C01`).
 
-**Needs** nothing. **Leaves** the conditions for advancing to CUL-17.
+**Needs** nothing. **Leaves** breakthrough checks to `CUL-17`.
 
-### CUL-02 · Three reserves
+### CUL-02 · Three reserves and regional Ambient Qi
 
-**Goal.** Implement Essence, Blood Essence and Soul Essence reserves with independent capacities, consumption and recovery.
+**Owning guides:** [Alchemy and resources](../cultivation/alchemy-and-resources.md#ambient-qi-quality-across-yunchuan-cul-02-cul-04) · [Cultivation charter](../cultivation-baseline.md#resources-and-execution)
 
-Each path runs on its own fuel, and the three recover at different speeds. A Body cultivator catches their breath between exchanges. An Essence cultivator refills by circulating energy in suitable surroundings. A Soul cultivator who empties their reserve needs days of safe seclusion. That difference shapes how each specialist approaches a day with more than one fight in it.
+**Goal.** Implement Essence, Blood Essence, and Soul Essence reserves with independent capacities, consumption, recovery, Yunchuan's four-tier Ambient Qi Quality, and the Soul restorative hard cap.
 
-| Reserve | Pays for | Comes back |
-|---|---|---|
-| Blood Essence | Refinement techniques | In lulls after a form is released, and faster at rest |
-| Essence | Dao skills | Through circulation, aided by surroundings |
-| Soul Essence | Soul strikes, Phantom Arts, wards | Only in safe seclusion, at 25% of maximum per in-world day |
+Each path runs on its own fuel, and their recovery rhythms create distinct tactical pacing. Blood Essence returns during lulls after releasing a form and faster at rest. Essence returns through circulation, scaled by **regional Ambient Qi Quality** across Yunchuan's 21 locations (**Ordinary → Favorable → Rich → Celestial**, replacing the early binary favorable flag with no second energy currency). Soul Essence recovers only in safe seclusion at **25% of maximum per full in-world day** (4 days empty to full), and rare Soul teas or incenses can at most **halve** that seclusion time (capped at 50%/day, 2 days minimum, with a strict stagnation cooldown and zero in-combat refill).
 
-Maximum Essence doubles every major realm, spread evenly by ratio over the four stages: *starting capacity × 2^(s/4)*, where *s* runs from 0 at Early 1 to 35 at Peak 9. From 100 at Early 1 it reaches 200 at Early 2, 6,400 at Early 7 and about 43,054 at Peak 9.
+Maximum Essence doubles every major realm across the four stages: `starting_capacity × 2^(s/4)` for stage index `s` from `0` (Early 1) to `35` (Peak 9), using deterministic data-driven tables in `MurimCore`.
 
 **Rules**
-- No reserve can pay for another. None of them is health.
-- An unaffordable action spends nothing. An affordable one is charged exactly once.
-- A sustained art drains over time and ends safely at zero.
-- Spending a reserve never lowers a rank or a Dao depth.
-- Combat, short breaks and a night's sleep restore no Soul Essence. Interrupted seclusion keeps the share already earned.
+- No reserve can pay for another, and none of them is health.
+- Unaffordable actions spend nothing; affordable actions charge once.
+- Sustained arts drain over time and end safely at zero without causing injury.
+- Spending a reserve never lowers a rank or Dao depth.
+- Combat, short breaks, and ordinary sleep restore zero Soul Essence. Interrupted seclusion keeps prorated progress.
+- Rare Soul restoratives never exceed 50% seclusion time reduction (minimum 2 in-world days empty to full) and never refill Soul Essence instantaneously or in combat.
+- Ambient Qi tiers boost Essence circulation and Realms 5–9 refinement (full bonus for Orthodox methods, muted for Self-Reliant) without introducing a second currency.
 - Keep full precision internally and round only for display.
 
-**Done when** all 36 Essence capacities match the curve, Soul Essence restores 6.25% in six hours and 100% in four days, and Soul Essence always finishes last (C12, C21 and the spending checks in C19).
+**Done when** all 36 Essence capacities match the curve, Blood Essence drains/recovers independently, Soul Essence restores 6.25% in 6 hours and 100% in 4 days baseline (or ≥2 days under the restorative cap with cooldown), and regional Ambient Qi tiers scale circulation cleanly (`C12`, `C19`, `C21`, `C35`, `C36`).
 
-**Needs** CUL-01. **Trial values** for the numbers the baseline leaves out are in [PR #129](https://github.com/zunsxl/the-winds-of-murim/pull/129).
+**Needs** `CUL-01`. **Trial values** live in PR #129 and [alchemy-and-resources.md](../cultivation/alchemy-and-resources.md#engineering-split-and-trial-values-proc-005006).
 
-### CUL-03 · Methods and training costs
+### CUL-03 · Methods, styles, and training costs
 
-**Goal.** Implement cultivation methods, manuals, training sessions and resource requirements, including dual and triple cultivation costs.
+**Owning guides:** [Methods and training](../cultivation/methods-and-training.md) · [Alchemy and resources](../cultivation/alchemy-and-resources.md#three-distinct-path-material-families-cul-03-cul-21)
 
-The player finds a way in: a teacher, a public practice court or a manual. That method describes how to cultivate one path. From there, progress comes from purposeful sessions. Each shows its next condition, such as “keep circulation stable while moving”, and a drill, a craft or a real encounter can all satisfy it. Carrying shifting cargo over a gangplank trains the Body. Keeping a lamp steady in a crosswind trains Essence. Following one bell through market noise trains the Soul.
+**Goal.** Implement cultivation methods across four grades and three styles, purposeful training drills, Hua Yan's ordinary Untrained starting state, and honest 1×/2×/3× multi-path session and material costs.
 
-Training more than one path is allowed and honestly priced. If a stage takes ten sessions and six measures of materials, advancing one path costs 10 and 6, two paths cost 20 and 12, and three cost 30 and 18. The player sees the per-path cost and the combined total before committing anything. Ordinary income supports roughly one active path, so a second or third means longer journeys, patronage or patience.
+Hua Yan begins as an **ordinary martial artist, Untrained in Body, Essence, and Soul**, earning every method and breakthrough through play. Entry methods come from public practice courts, guild yards, wandering masters, craft observation, trade, or manuals—no sect membership is required. Every method carries one of **four grades** (**Common → Sect → Grand → Supreme**) and one of **three styles**: **Orthodox** (harmonizes with Ambient Qi, steady foundation, respected), **Self-Reliant** (independent inner furnace, higher material appetite, harsher tribulations, resists suppression/qi-thin zones), or **Unorthodox** (faster short-term spikes, builds stagnation and Dao Heart strain, triggers Yamen/sect law heat while keeping settled residents strictly non-lethal).
 
-**Rules**
-- Adding a path never raises the cost of an individual stage on another.
-- There is no upkeep tax, rank loss or extra failure chance for knowing several paths.
-- Materials differ by path, and scarce ones force a real choice.
-- An unaffiliated traveler can begin and finish any path. No sect membership is required.
-- A method is separate from a technique. Learning one leaves the other unchanged.
-- Repeating a solved drill can restore consistency but teaches nothing new.
-
-**Done when** a player and an NPC given the same ten sessions and six measures can each finish one stage, and equal advances on two and three paths cost exactly double and triple (C11).
-
-**Needs** CUL-01. **Leaves** gathering and brewing to CUL-21, and evolving methods to CUL-20.
-
-### CUL-04 · Meditation and seclusion
-
-**Goal.** Implement meditation, seclusion, time advancement and interrupted training.
-
-The player closes the door and lets the world move on. Before entering seclusion they choose what to work on and how long to stay. A preview shows the elapsed world time, supplies used, likely progress, unresolved risks and any commitments that will expire. They confirm, time advances, and they come out to a city that has carried on without them. No real-time waiting is involved.
-
-Seclusion should feel like a decision. Four days recovering Soul Essence are also four days in which a harvest is taken, a job lapses or another student advances. Mortals are not forced to age, so the pressure comes from opportunity and never from a countdown to death.
+Training multiple paths stays honestly priced: matching stage advances cost `10 sessions / 6 measures` for one path, `20 / 12` for two, and `30 / 18` for three, drawing from **three distinct path material families** (Body, Essence, Soul) with renewable Yunchuan sources or slower substitutes.
 
 **Rules**
-- The player can stop at any safe interval.
-- An interruption applies only the work completed, the time elapsed and the supplies used. It never rolls back progress or charges for the rest.
-- The world keeps to its ordinary clock, seasons and routines throughout.
-- Meditation is also where the player reflects on memories. Seclusion provides the place and time, and CUL-08 provides the reflection.
-- Reaching Peak never forces a breakthrough. The player can stay there as long as they like.
+- One active method per trained path; pausing a path costs zero upkeep and causes zero decay.
+- Adding a second or third path never raises the per-stage cost of any individual path or adds extra failure rolls.
+- Show per-path session and material costs beside the combined total before committing supplies.
+- Every stage exposes concrete next conditions satisfiable via drills, crafts, or live encounters; repeating an already-solved drill restores consistency (or re-attunes a switched method) without granting new Dao insight.
+- A method stays separate from active combat techniques (`CUL-16`).
+- Concrete gatherable material items arrive with `CUL-21`.
 
-**Done when** the player can preview, enter, interrupt and resume a session, and every hour and measure is counted once (seclusion part of C06, and C21).
+**Done when** Hua Yan starts Untrained in all three paths, grade/style rules apply to player and NPC alike, equal 1/2/3-path advances cost exactly 1×/2×/3× work and path-specific materials, and Unorthodox training preserves non-lethal resident bounds (`C03`, `C11`, `C26`, `C35`).
 
-**Needs** CUL-01, 02, 03. **Leaves** NPC schedules during the skipped time to CUL-25.
+**Needs** `CUL-01`. **Leaves** upward evolution and switching re-attunement to `CUL-20`, and material gathering/brewing to `CUL-21`.
+
+### CUL-04 · Meditation and world-clock seclusion
+
+**Owning guide:** [Methods and training](../cultivation/methods-and-training.md#meditation-seclusion-and-world-clock-discipline-cul-04)
+
+**Goal.** Implement strict world-clock meditation and seclusion, Ambient Qi site integration, pre-commit previews, and safe checkpoint interruption.
+
+Before entering seclusion, the player chooses one focus (stage training, Soul/reserve recovery, method transition or evolution rehearsal, Dao reflection, or cleansing/rehabilitation) and views exact elapsed world time, site Ambient Qi tier, supplies used, projected progress/stagnation deltas, unresolved risks, and expiring world commitments. Confirming advances Yunchuan's clock immediately with no real-time waiting while seasons, town routines, and autonomous NPC cultivators carry on. **There are no time-dilation rooms.**
+
+**Rules**
+- World time advances on Yunchuan's normal clock throughout; no time-compression chambers and no forced mortal aging.
+- Players may stop at any safe checkpoint interval; interruption credits only completed work and charges only elapsed hours and actually consumed supplies.
+- Reaching Peak never forces a breakthrough trial.
+- Seclusion provides the safe container for Dao reflection (`CUL-08`), cleansing baths (`CUL-21`), and injury rehabilitation (`CUL-19`).
+
+**Done when** the player can preview, enter, interrupt, and resume every seclusion mode with Ambient Qi accounted for, world clock advancing normally, and zero rollback or double billing (`C04`, `C06`, `C21`).
+
+**Needs** `CUL-01`, `02`, `03`. **Leaves** offscreen NPC routines during skipped time to `CUL-25`.
 
 ### CUL-05 · Persistence
 
-**Goal.** Implement cultivation progression persistence, saving and loading.
+**Owning guide:** [World, presentation and NPCs](../cultivation/world-presentation-and-npcs.md)
 
-Cultivation is the player's longest investment, so nothing earned may vanish or be counted twice. Loading a save returns the same cultivator: the same stage on each path, the same half-empty reserves, the same untreated injury and the same half-finished theory about Water.
+**Goal.** Implement versioned, idempotent cultivation persistence covering all three paths, Dao records, methods, resources, and active trials across save and reload.
 
-The most delicate moment is a trial. A player might quit in the middle of a tribulation, and the game must resume or resolve that attempt without charging the materials again, granting the realm twice or letting a reload erase a failure.
+Loading a save reproduces the exact cultivator state with full internal precision: each path's stage, reserves, active method (grade, style, evolution history, and re-attunement progress), **Foundation quality grades**, **Dao Heart stability**, **stagnation and per-formula diminishing-return ledgers**, **Echo Vessels**, Dao memories/proofs/comparisons, technique mastery, witnesses, rank estimates, and any active seclusion block, multi-wave Heavenly Tribulation, or Tier 7–9 Pill Tribulation.
 
 **Rules**
-- Save each path separately: stage, preparation, injuries and reserve.
-- Preserve memories, interpretations, Dao evidence by path and depth, completed comparisons, technique practice, witnesses, active trials and elapsed time.
-- Costs and rewards are applied once, however often the game is saved, closed or reloaded.
-- Preserve exact values, so a reserve does not drift through rounding.
-- Give the saved form a version so later goals can add fields without breaking old saves.
+- Save each path independently under a versioned schema with integrity validation (CRC-32 in PR #129) so later goals add fields safely.
+- Costs, rewards, tribulation waves, and crafting batches apply exactly once regardless of how often the player saves, quits, or reloads mid-session or mid-trial.
+- Preserve exact floating/fixed reserve values with no rounding drift.
+- **Open timing:** The save menu and automatic saving remain unslotted (recommended before `v0.7.0`, matching the proposed NPC baseline).
 
-**Done when** a save and reload at any point, including mid-seclusion and mid-trial, reproduces the same state, and repeated reloads cannot duplicate a cost or a reward (C06, and the save step in C21).
+**Done when** saving and reloading at any state—including mid-seclusion, mid-tribulation, and mid-Pill Tribulation—reproduces identical state with zero duplicated cost, progress, or reward (`C06`, `C21`).
 
-**Needs** CUL-01, 02. Every later goal extends it. **Open:** the game has no save menu or automatic saving yet.
+**Needs** `CUL-01`, `02`. Extended incrementally by later goals.
+
+---
 
 ## Phase 2 · Dao system
 
-### CUL-06 · Dao framework
+### CUL-06 · Dao framework and starter catalog
 
-**Goal.** Implement the Dao framework, individual Dao definitions and five comprehension levels.
+**Owning guide:** [Dao and domains](../cultivation/dao-and-domains.md)
 
-A Dao is a principle the cultivator recognizes across changing circumstances. Water and Fire reveal natural forces. Sword and Palm explore martial action. Stillness, or Life and Death, explore abstract relationships. Forging, Medicine and Calligraphy become Daos once a practitioner proves a truth from the craft outside that craft.
+**Goal.** Implement the shared Dao framework, five comprehension depths, and the canonical ~15-Dao starter catalog with Orthodox and Unorthodox readings.
 
-Understanding deepens through five levels, each tied to something the player can demonstrably do:
+A Dao is a principle recognized across changing circumstances. The starter catalog spans four categories (**5 Elements:** Water, Fire, Wind, Earth, Lightning; **4 Martial:** Sword, Saber, Spear, Palm; **3 Abstract:** Stillness, Life & Death, Karma; **3 Craft:** Forging, Medicine/Alchemy, Calligraphy). Every Dao defines both an **Orthodox reading** and an **Unorthodox reading** (for example, Water as Yielding/Guidance vs. Drowning/Undertow; Medicine as Restoration vs. Toxin/Corrosion), while still counting as **one Dao identity** for Essence breadth. Craft disciplines register as a Dao only after proving a truth once outside that craft.
 
-| Depth | Evidence | With Water |
-|---|---|---|
-| Glimpse | Recognize a pattern | Notice reeds bending and springing back |
-| Understanding | Predict and reproduce it | Slacken a line before the wake arrives |
-| Embodiment | Apply it instinctively as things change | Redirect a surprise thrust on bad footing |
-| Domain | Coordinate it across several targets | Guide linked floats around a piling |
-| Unity | Reconcile opposed expressions | Yield to a wave, then use its pressure to drive the boat |
-
-Insight belongs to the person, so it is shared by all three paths. Using it through a particular path still has to be demonstrated on that path.
+Understanding deepens across five levels—**Glimpse → Understanding → Embodiment → Domain → Unity**—shared across the person but proven separately on each path that applies it.
 
 **Rules**
-- Comprehension has no realm ceiling. A mortal boatman can reach Domain.
-- A breakthrough never grants a Dao level.
-- Several Glimpses never add up to Understanding.
-- There is no cap on how many Daos one person may pursue.
-- Record personal depth separately from the depth demonstrated through each path.
-- Two students may read the same Dao differently and both be right.
+- Comprehension has no realm ceiling; a breakthrough never grants a Dao level, and multiple Glimpses never sum into Understanding.
+- No fixed cap on how many Daos a cultivator may pursue.
+- Track personal depth separately from demonstrated depth on Body, Essence, and Soul.
+- Unorthodox readings incur Dao Heart strain and Yamen/sect/karma fallout when witnessed, while keeping settled human residents strictly non-lethal (`CUL-25`).
 
-**Done when** a novice with deep insight and a stronger cultivator with little keep their separate strengths, and a craft principle becomes a Dao only after proof outside the craft (C03 and the depth half of C05).
+**Done when** all ~15 Daos support Orthodox and Unorthodox readings across five depths, craft Daos require external transfer proof, and insight remains cleanly separated from path rank (`C02`, `C03`, `C05`, `C27`).
 
-**Needs** CUL-01.
+**Needs** `CUL-01`.
 
 ### CUL-07 · Dao discovery
 
-**Goal.** Implement Dao discovery through exploration, combat, crafting and relationships.
+**Owning guide:** [Dao and domains](../cultivation/dao-and-domains.md)
 
-Insight starts in ordinary life. Reeds survive a flood that snaps a fence. A rigid guard collapses under a blow that a loose one would have shed. Iron cools too fast and cracks. A friend describes finally letting go of a quarrel. The game quietly marks these as remembered moments, with where they happened and what caused them.
+**Goal.** Implement normal-play Dao discovery across exploration, combat, crafting, and relationships with multi-source anti-lockout guarantees.
 
-The player should feel observant, never like a collector sweeping a map for icons. A moment arises from something they actually did or saw, and its value appears later in reflection.
+Remembered moments arise naturally from lived play across Yunchuan—watching reeds survive a flood, feeling a rigid guard collapse, quenching hot iron too fast, or hearing a companion speak of letting go of a debt. Discovery supports both Orthodox and Unorthodox readings across all four pillars. **Mortal Walks and voluntary self-sealing are skipped by owner decision (`DEC-179`).**
 
 **Rules**
-- A memory keeps its context and cause.
-- Repeating an identical event adds no new evidence.
-- All four sources matter: exploration, combat, crafting and relationships.
-- Every required idea has at least two reachable ways to be learned.
-- If a place is lost or closed, equivalent conditions elsewhere must work.
-- No single location, relic, faction or one-time encounter holds the only key.
-- Begin with authored moments. Do not generate them procedurally in this goal.
+- Every remembered moment stores its context and cause; repeating an identical event adds zero new evidence.
+- All four sources contribute: exploration, combat, crafting, and relationships.
+- Every required idea has at least two reachable routes; if a site closes or changes, equivalent conditions elsewhere qualify.
+- No single location, relic, faction, or one-time encounter holds the only key.
+- Begin with authored moments rather than procedural generation.
 
-**Done when** one Dao can be started from at least two different kinds of source, repeats add nothing, and a player barred from one location can still make progress.
+**Done when** a Dao can begin from at least two distinct pillars, repeats add nothing, and losing access to one location still leaves a working route (`C04`, `C05`, `C27`).
 
-**Needs** CUL-06. **Leaves** interpreting the memories to CUL-08.
+**Needs** `CUL-06`. **Leaves** reflection and interpretation to `CUL-08`.
 
 ### CUL-08 · Enlightenment
 
-**Goal.** Implement meditation-based enlightenment, memory connections, interpretation and practical demonstrations.
+**Owning guide:** [Dao and domains](../cultivation/dao-and-domains.md)
 
-This is the heart of the Dao system. In meditation the player lays memories side by side and chooses what they have in common. Reeds and a broken guard might suggest yielding, or timing, or flexible support. The player picks a reading, receives a hint such as “Find a force you can guide without stopping it”, then goes out to test it.
+**Goal.** Implement the five-step enlightenment rules (`Notice → Reflect → Test → Revise → Apply`) linking remembered moments to practical demonstrations.
 
-If the test fails, the game says what happened in concrete terms: “You gave ground, but the point stayed on line.” The player revises and tries again. If it succeeds, the insight is theirs, with the memories that led to it. Enlightenment should feel worked out, never handed over by a timer or a lucky roll.
-
-**The loop:** Notice → Reflect → Test → Revise → Apply.
+In meditation, the cultivator pairs memories to form an interpretation, receives a concrete world hint, and tests the idea in live action. Failed tests explain plainly what missed so the player can revise and retry elsewhere without penalty. **Deferred to paired P2-2 specs (`DEC-179`):** exact meditation-board UI layout and visual interaction mechanics stay deferred until the paired `CUL-08` product/UI spec.
 
 **Rules**
-- Offer more than one valid reading of the same memories.
-- Provide at least two ways to prove a required idea.
-- Tests accept equivalent situations wherever they occur.
-- A wrong theory costs nothing beyond time. It causes no injury and deletes no memory.
-- Other interpretations stay available after one is chosen.
-- The current hint stays visible outside meditation.
-- Solving the same test again gives no duplicate discovery.
+- Preserve all `DEC-178` rules: offer multiple valid readings of the same memories, at least two ways to prove each required idea, and equivalent-condition acceptance anywhere in Yunchuan.
+- A mistaken theory costs only time—zero cultivation injury and zero deleted memories.
+- Unchosen readings remain available afterward; active hints remain visible outside meditation.
+- Repeating an already-solved test creates no duplicate discovery.
 
-**Done when** the same two memories support two valid interpretations, one failed test leads to a success elsewhere, and no memory is lost along the way (C04).
+**Done when** the same pair of memories supports two valid interpretations, one failed test revises cleanly into success elsewhere, and no memory disappears (`C04`).
 
-**Needs** CUL-04, 06, 07.
+**Needs** `CUL-04`, `06`, `07`.
 
 ### CUL-09 · The cost of breadth
 
-**Goal.** Implement increasing Dao comprehension difficulty for Essence cultivators and cross-path insight requirements.
+**Owning guide:** [Dao and domains](../cultivation/dao-and-domains.md)
 
-An Essence cultivator can learn many Daos, but each one makes the next step in any of them harder. Someone who knows only Fire simply deepens Fire. Someone who also knows Water and Sword must work out what makes Fire distinct: how enclosing a flame differs from enclosing water, then how a flame loses its cutting edge where a blade would not.
+**Goal.** Implement Essence Dao breadth comparisons and cross-path proof accounting.
 
-Each step after Glimpse asks for **one fresh comparison per other known Dao**. With Fire, Water and Sword known, taking Fire through the four steps from Glimpse to Unity needs eight comparisons. A Fire purist needs none. Breadth buys versatility and focus buys speed, so both stay sound choices.
-
-**Rules**
-- This applies only to using a Dao through Essence. Body and Soul progress is unaffected, and so is the base cost of a stage.
-- Count distinct Daos at Glimpse or deeper. Several readings of Water count once.
-- Starting Essence training late gives no discount. The same three Daos owe the same eight comparisons.
-- Pausing Essence training does not clear what is owed.
-- Discovering a new Dao counts toward unfinished steps, including one in progress. It never undoes a finished one.
-- Show missing comparisons before each advance.
-- Using a Dao through any path needs a demonstration on that path. Insight carries over, proof does not.
-
-**Done when** Fire alone needs zero comparisons, Fire with two others needs two per step, the total is eight whether Essence training starts early or late, and Body proofs stay valid (C22, and the separate demonstrations in C03).
-
-**Needs** CUL-06, 08.
-
-### CUL-10 · Dao synthesis
-
-**Goal.** Implement Dao synthesis, combined principles and the discovery of new Daos.
-
-A swordswoman who understands Water notices her cut can keep moving as resistance turns it. That first result is a shared insight belonging to both Sword and Water. It becomes something new only if she keeps testing and finds a principle that neither parent explains. If she can preserve one continuous action across changing hands, tools and people, she may have found Continuity.
-
-Founding a Dao should be rare and personal, the kind of discovery a player tells other people about.
+Personal comprehension is shared, but expressing a Dao through Essence grows harder as the cultivator learns more distinct Daos. Each step after Glimpse (`Understanding`, `Embodiment`, `Domain`, `Unity`) requires **one fresh comparison per other known Dao** (at Glimpse or deeper) distinguishing what makes the target principle unique. Body and Soul advancement and base stage costs stay unaffected. **Deferred to paired P2-2 specs (`DEC-179`):** concrete breadth-comparison drill UX mechanics are left to the paired `CUL-09` spec.
 
 **Rules**
-- A combination is recorded under both parents first and adds no new Dao.
-- A new Dao needs fresh evidence that the parents cannot explain.
-- It begins at the depth actually demonstrated.
-- Both parents keep their depth, history and proofs.
-- Renaming a combination creates nothing.
-- Once recognized, a new Dao counts toward the breadth cost in CUL-09. Tell the player beforehand.
-- Start with a small authored set of possible syntheses.
+- Count distinct Daos at Glimpse or deeper; Orthodox and Unorthodox readings of the same Dao count once.
+- Starting Essence late gives zero discount; pausing Essence never erases owed comparisons.
+- Discovering a new Dao counts toward unfinished steps (including one in progress) and never undoes completed steps.
+- Preview missing comparisons clearly before every advance.
+- Using any Dao through a path still requires a demonstration on that path.
 
-**Done when** a combined cut leaves both parent Daos intact, further proof is required before a third emerges, and the third then raises the comparison count (C05, C22).
+**Done when** Fire alone requires 0 comparisons, Fire alongside Water and Sword requires 2 per step (8 total for Unity regardless of start order), and Body/Soul proofs stay unaffected (`C03`, `C22`).
 
-**Needs** CUL-06, 08, 09.
+**Needs** `CUL-06`, `08`.
+
+### CUL-10 · Dao synthesis and volatile combat Skill Fusion
+
+**Owning guide:** [Dao and domains](../cultivation/dao-and-domains.md)
+
+**Goal.** Implement both peaceful Dao Synthesis (founding rare third Daos) and Volatile Mid-Combat Skill Fusion (high-risk two-Dao combat finishers).
+
+Combining principles works in two distinct ways:
+1. **Peaceful Dao Synthesis:** A combined action (such as keeping a sword cut flowing like Water) records first as a shared insight under both parents. Founding a genuine third Dao (e.g., *Continuity*, *Crucible*, *Tempest*) requires fresh evidence neither parent explains on its own; both parents stay intact, the new Dao starts at demonstrated depth, and once recognized it raises Essence breadth comparison counts (previewed beforehand).
+2. **Volatile Mid-Combat Skill Fusion:** Mid-fight, a cultivator may force two known Daos together into one high-cost, visibly telegraphed, interruptible combat finisher. Higher **Soul control** stabilizes the volatile fusion and higher **Body** steadies footing under recoil; interruption or mistiming triggers severe self-backlash (spent reserves, stagger/Soul erosion, or Minor Strain—never deleting ranks or Daos). Volatile fusion produces a combat strike, never a new Dao.
+
+**Rules**
+- Peaceful synthesis starts with a small authored set; renaming a combination never creates a Dao.
+- Volatile Skill Fusion always displays clear telegraphing, reserve cost, and interrupt windows, creates zero new Daos, and adds zero breadth debt.
+- Failed fusion spends the committed reserves and applies self-backlash cleanly without deleting ranks, memories, or Daos.
+
+**Done when** peaceful synthesis preserves both parents and raises breadth count only after irreducible proof, and volatile mid-combat fusion demonstrates Soul/Body stabilization synergy and interruption backlash without adding a Dao (`C05`, `C22`, `C28`).
+
+**Needs** `CUL-06`, `08`, `09`.
+
+---
 
 ## Phase 3 · Path-specific abilities
 
-### CUL-11 · Essence and Dao skills
+### CUL-11 · Essence Dao skills and visible realm milestones
 
-**Goal.** Implement Essence cultivation, exponential reserve growth and tiered Dao skills, using Fireball I–V as the reference.
+**Owning guide:** [Combat arts and synergy](../cultivation/combat-arts-and-synergy.md)
 
-The Essence cultivator commands natural law at range. They are the most versatile of the three and the slowest to mature, because great power alone cannot buy a deep skill. Three separate things decide whether a Fireball leaves the hand: understanding Fire deeply enough, practicing that tier and holding enough essence.
+**Goal.** Implement Essence tiered Dao skills (using Fireball I–V and the Water lineage as references) paired with visible Essence realm milestones across Realms 1–9.
 
-| Tier | Fire mastery | What it does | Cost | First affordable at |
+Three independent checks decide whether an Essence skill casts: Dao depth, learned tier practice, and Essence capacity/current reserve. Costs remain fixed per tier so lower tiers stay selectable for conservation. Alongside individual skills, Essence cultivation gains escalating **visible realm milestones**: **Realms 1–2** (internal pulses, lamp/current control, subtle weapon coating), **Realms 3–4** (visible qi shrouds/armor, shaped elemental weapon/shield constructs, clear combat manifestations), **Realms 5–6** (drawing ambient qi during sustained play, multi-target split routing), and **Realms 7–9** (localized spatial pressure, air-standing/suspension, sweeping elemental geometry—always keeping telegraphs and exits readable).
+
+| Tier | Fire mastery | What changes | Trial cost | First affordable at |
 |---|---|---|---:|---|
-| I | Glimpse | Flies straight | 25 | Early 1 |
-| II | Understanding | Bursts at a set distance | 100 | Early 1 |
-| III | Embodiment | Steers in flight | 400 | Early 3 |
-| IV | Domain | Splits around obstacles | 1,600 | Early 5 |
-| V | Unity | Draws scattered flame into one burst | 6,400 | Early 7 |
-
-A prodigy with Fire Unity in realm 6 knows exactly how Fireball V works and cannot yet afford it. A realm 9 immortal with Domain-level Fire stops at IV.
+| Fireball I | Glimpse | Straight release | `25` | Early 1 |
+| Fireball II | Understanding | Controlled burst distance | `100` | Early 1 |
+| Fireball III | Embodiment | Steered in flight | `400` | Early 3 |
+| Fireball IV | Domain | Split around obstacles | `1,600` | Early 5 |
+| Fireball V | Unity | Convergent concentrated burst | `6,400` | Early 7 |
 
 **Rules**
-- Each failure names its real cause: depth, practice, maximum capacity or current reserve.
-- A failed check spends nothing and never quietly casts a lower tier.
-- Learned lower tiers stay selectable.
-- Mastery of one Dao never unlocks another's skills.
-- High tiers keep visible preparation and can be interrupted, even at Unity.
-- Costs stay fixed, so familiar skills become cheap as the reserve grows.
-- Add the Water line (Draw Dew, Cutting Jet, Returning Current, Divided River, Tide Reversal) to prove that one Dao can hold different skills.
+- Each failed cast check states its exact cause (depth, practice, max capacity, or current reserve), spends nothing, and never silently substitutes a lower tier.
+- Mastery of one Dao never unlocks another Dao's skills.
+- High-tier skills retain visible preparation and interrupt windows even at Unity.
+- Include the Water lineage (*Draw Dew → Cutting Jet → Returning Current → Divided River → Tide Reversal*) to validate multi-skill Daos.
 
-**Done when** V is refused at 6,399 essence and spends 6,400 exactly once, IV stays selectable when V is unaffordable, and NPCs follow the same checks (C12, C15, C18).
+**Done when** Fireball V rejects `6,399` and charges `6,400` once, lower tiers stay selectable, NPCs share identical checks, and Essence realm milestones unlock cleanly across Realms 1–9 (`C12`, `C15`, `C18`).
 
-**Needs** CUL-02, 06, 09, 16.
+**Needs** `CUL-02`, `06`, `09`, `16`.
 
-### CUL-12 · Body cultivation
+### CUL-12 · Body cultivation and soft-capped street speed
 
-**Goal.** Implement Body cultivation and permanent physical attribute progression.
+**Owning guide:** [Combat arts and synergy](../cultivation/combat-arts-and-synergy.md)
 
-The Body cultivator becomes stronger, all the time, with nothing switched on. Every stage raises strength, movement speed and durability. They hit harder unarmed, carry heavier loads, cross an opening sooner and shrug off what used to stagger them. A player returning to a cart they could not budge should simply lift it.
+**Goal.** Implement permanent stage-by-stage Body attribute progression pairing explosive athletic gains with a soft-capped top street sprint speed.
 
-New realms change what the body can do in the world. Body 1 keeps its footing on a pitching deck. Body 3 braces a failing beam while others escape. Body 7 anchors a collapsing span long enough for an evacuation.
+Every Body stage permanently improves raw strength, durability, carry load, stagger/poise resistance, leap reach, and burst acceleration with no active technique switched on. To keep Shuangjin's narrow alleys, doorways, stairs, and `2–6 m` shoulder camera controllable (`HeroMovement.json` alignment), **top street sprint speed is soft-capped** while higher Body realms remain unmistakable through explosive acceleration, vaulting reach, unyielding poise, and physical impact.
 
 **Rules**
-- Gains apply to the base body and are independent of equipment, active forms and mystic essence.
-- Improvement shows at every stage, not only at a new realm.
-- Higher speed must stay controllable. Attack cues remain readable for both sides.
-- Losing Blood Essence reduces the effective stats temporarily and never the trained values.
-- The gains help whatever the character does, including casting another path's arts.
+- Permanent gains apply to the base body independently of equipment, active forms, and mystic Essence.
+- Improvement registers at every stage across all 36 stages, not only at major realms.
+- Top street sprint speed stays within controllable city-navigation ceilings; attack cues stay readable on both sides.
+- Blood Essence fatigue lowers effective stats temporarily without ever reducing trained base values.
 
-**Done when** the same unarmed strike, sprint and incoming blow, measured before and after one stage with identical equipment, show higher force, faster movement and less damage taken (C13).
+**Done when** unarmed strike force, carry/poise resilience, burst movement, and damage resistance rise at each stage with identical gear, while top street sprint speed stays cleanly inside the navigation soft cap (`C13`, `C29`).
 
-**Needs** CUL-01. **Open:** [PR #129](https://github.com/zunsxl/the-winds-of-murim/pull/129) has a trial curve and leaves Hua Yan's movement speed alone for now. Check it against the [movement baseline](../movement-baseline.md) before connecting the two.
+**Needs** `CUL-01`. Align trial sprint cap against [movement-baseline.md](../movement-baseline.md) and `HeroMovement.json` in the paired spec.
 
-### CUL-13 · Refinement techniques and fatigue
+### CUL-13 · Body transformation families and fatigue
 
-**Goal.** Implement Body refinement techniques, transformations, Blood Essence consumption and exhaustion penalties.
+**Owning guide:** [Combat arts and synergy](../cultivation/combat-arts-and-synergy.md)
 
-The Body path's signature is transformation. With the Bell Bronze Mantle, bronze ridges rise along the forearms and then across the torso. For a few seconds the cultivator strikes twice as hard and takes half the physical damage. The question is always when to use it, because running dry leaves them weaker than when they started.
+**Goal.** Implement the four Body transformation families, Blood Essence consumption, strict non-stacking form rules, and the five-tier fatigue curve ending at 60%.
 
-As a trial, the full mantle needs Body 4 Early. With 100 Blood Essence and a drain of 5 per second it lasts 20 seconds. Released after 6, it leaves 70, which is another 14 seconds.
+Body combat centers on timing transformations without running dry. Implement four contrasting families: (1) **Defensive Mantles** (Bell Bronze Mantle → selective limb hardening → Realm 3–4+ hardened armor plates → Realm 7–9 immortal war-mantle), (2) **Kinetic Burst Forms** (*Bowstring Sinews* stored-spring steps/strikes), (3) **Yielding Counter Frames** (*Hollow Reed Frame* impact redirection), and (4) the high-realm **Qi Siphon Ring** utility layer (visibly drawing ambient pressure around the body). **Overdrive / vessel-burning gates are excluded (`DEC-179`).**
 
-| Blood Essence left | Physical stats | What others see |
+| Blood Essence remaining | Effective physical stats | Visual & mechanical state |
 |---|---:|---|
-| Above 50% | 100% | Fresh |
-| Above 25% through 50% | 100% | Visible fatigue |
-| Above 10% through 25% | 90% | Labored breathing |
-| Above 0% through 10% | 75% | Severe fatigue |
-| Empty | 60% | Every sustained form is forced off |
+| Above 50% | `100%` | Fresh |
+| Above 25% through 50% | `100%` | Visible fatigue |
+| Above 10% through 25% | `90%` | Labored breathing |
+| Above 0% through 10% | `75%` | Severe fatigue |
+| Empty (`0%`) | `60%` | Forced release of all sustained Body forms |
 
 **Rules**
-- A technique needs the refinement rank, the learned form and enough Blood Essence.
-- Show rank, reserve and estimated duration before activation. Allow release at any time.
-- Apply one fatigue level at a time, then the technique bonus. Neither ever stacks.
-- Nothing regenerates while a form is held.
-- The mantle uses no equipment slot and cannot be disarmed.
-- Every form has a weakness to exploit. The full mantle turns slowly and can be feinted.
-- Exhaustion alone causes no injury. An Untrained character has no such reserve and no penalty.
-- Include Bowstring Sinews and Hollow Reed Frame as contrasting forms.
+- Enforce **at most one active combat form at a time** (zero damage/defense stacking), plus at most one orthogonal non-stacking utility layer (Qi Siphon Ring).
+- Every form checks refinement rank, learned form, and Blood Essence; preview rank, reserve, and duration before activation; allow voluntary release; pause Blood Essence recovery while held.
+- Every form carries an exploitable tactical weakness, uses no equipment slot, and cannot be disarmed.
+- Apply one fatigue tier first, then active form bonus once; exhaustion alone causes no cultivation injury; Untrained Body incurs no fatigue penalty.
 
-**Done when** the mantle's timing and fatigue thresholds hold in both directions, and a full mystic reserve stays untouched throughout (C16, C19, C23).
+**Done when** Bell Bronze Mantle timing, non-stacking form swaps, Qi Siphon Ring orthogonality, and all five fatigue thresholds hold in both directions while mystic Essence stays untouched (`C16`, `C19`, `C23`, `C29`).
 
-**Needs** CUL-02, 12, 16.
+**Needs** `CUL-02`, `12`, `16`.
 
-### CUL-14 · Soul cultivation and soul attacks
+### CUL-14 · Soul cultivation, capped erosion, and Dark Soul Arts
 
-**Goal.** Implement Soul cultivation, spiritual attacks, soul erosion, resistance and backlash.
+**Owning guide:** [Combat arts and synergy](../cultivation/combat-arts-and-synergy.md)
 
-The Soul cultivator ignores armor and attacks the self. A strong swordsman with a weak soul has little protection against them, which makes them frightening. They are also physically fragile, and every strike spends a reserve that takes days to refill. A Soul cultivator picks their moments.
+**Goal.** Implement Soul attacks, three-stage capped Soul Erosion, innate-strength backlash, and the two approved Dark Soul Arts (*Coercive Soul-Searching* and *Echo Vessels*).
 
-An attack begins with a visible gathering of spiritual pressure, so the target can break contact or interrupt. On contact, the attacker's pressure meets the target's innate soul strength and any active protection. If it lands, it erodes spiritual stability. Later strikes can break concentration, and later deceptions become harder to resist.
+Soul attacks bypass physical armor and Essence reserves to challenge spiritual stability directly, balanced by visible preparation, slow multi-day Soul Essence recovery, and backlash danger. Erosion progresses through **three capped stages**: **Stage 1 · Rattled** (mild focus strain), **Stage 2 · Fractured Focus** (demanding casts/forms interrupt more easily, shorter Phantom resistance), and **Stage 3 · Vulnerable Mind (Hard Cap)** (maximum erosion—never blocks retreat, never hides physical clues, and never erases memories, Dao depth, or ranks).
 
-**Rules**
-- Armor, durability and a large mystic reserve give no inherent protection.
-- Innate soul strength still resists when Soul Essence is empty.
-- A resisted attack still costs the attacker.
-- **Backlash:** when a committed heavy strike is repelled by superior *innate* strength, the caster loses concentration and suffers one recoverable instance of erosion. A block by an artifact, a feint or an ordinary illusion never causes it.
-- Warn of backlash risk when the difference in strength is perceptible.
-- Cap erosion so the victim can always retreat, read physical clues and seek help.
-- Erosion never removes memories, Dao depth or rank. Rest or a healer restores it, even for someone with no Soul training.
-
-**Done when** armor, a ward and broken contact each produce a different result, attack costs always apply, and only the innately stronger soul causes backlash (C14, C20, C24).
-
-**Needs** CUL-02, 16. **Open:** the baseline sets no numbers for erosion or its cap. [PR #129](https://github.com/zunsxl/the-winds-of-murim/pull/129) has a trial curve for soul strength.
-
-### CUL-15 · Phantom Arts
-
-**Goal.** Implement Phantom Arts, sensory deception, physical counterplay and protective artifacts.
-
-A pursuer sees Hua Yan run down both gangplanks. Only one plank bends under her weight. That moment is what Phantom Arts are for: fooling an opponent's senses, timing or judgment of danger, while always leaving a clue in the physical world.
-
-| Art | The lie | The clue |
-|---|---|---|
-| Borrowed Footsteps | A second runner takes a side lane | Only the real one disturbs puddles and dust |
-| Stolen Beat | The backswing seems to hang an extra beat | The planted foot presses the cloth on time |
-| Empty Threat | A spear seems to thrust from the flank | Its shaft passes through a reed screen without bending it |
-
-When the *player* is the target, the art must deceive them fairly. The trick may alter what they perceive. It never touches their inputs, the real hit timing or the game clock.
+Two approved **Dark/Unorthodox Soul Arts (`DEC-179`)** expand high-risk Soul play:
+- **Coercive Soul-Searching:** Attempt to extract concealed memories/information from a subdued target; carries heavy innate-strength backlash risk, Dao Heart strain, and Yamen/sect/karma consequences when witnessed or reported, and is **strictly non-lethal on settled human residents**.
+- **Echo Vessels:** Bind lingering martial remnants strictly from ancient ruins, battlefields, or `DEC-168`-gated Vermillion Deep sea-demons (**never** from settled human residents) to amplify specific Soul or Phantom strikes at ongoing Soul Essence upkeep, Dao Heart strain, and orthodox sect suspicion.
 
 **Rules**
-- A phantom cannot bear weight, deal damage or trigger a trap. An unaffected witness sees the truth.
-- At least one visible clue always remains, with time to act on it, even against Unity.
-- Clues must work with sound off and effects reduced.
-- Spotting one trick does not end the art or protect the soul.
-- Breaking concentration or emptying the caster's reserve ends the illusion for everyone at once.
-- An illusion alone causes no erosion.
-- Growth goes from one cue for one observer to several senses and several observers, at rising cost.
-- A Clear Bell Pendant rings and spends a charge to repel an attack within its strength. It shows remaining charges and signals when it fails.
+- Physical armor, Body durability, and raw Essence reserve grant no automatic Soul defense; innate soul strength still resists even at zero Soul Essence.
+- **Backlash:** Only superior *innate* soul strength repelling a committed heavy strike triggers caster interruption and recoverable erosion; wards, feints, and ordinary illusions never trigger it. Warn when perceptible.
+- Resisted attacks still spend Soul Essence; erosion recovers via rest or healer even for Untrained Soul.
 
-**Done when** the ferry chase works with player and NPC in either role, an untrained defender can act on the clue while still bewitched, and the pendant protects only while charged (C17, and the pendant and illusion checks in C20).
+**Done when** armor, wards, broken contact, 3-stage erosion cap, innate-only backlash, non-lethal Coercive Soul-Searching, and ruin/Deep-only Echo Vessels all resolve cleanly (`C14`, `C20`, `C24`, `C30`).
 
-**Needs** CUL-14, 16.
+**Needs** `CUL-02`, `16`.
 
-### CUL-16 · Technique learning and mastery
+### CUL-15 · Phantom Arts and protective wards
 
-**Goal.** Implement technique acquisition, practice, mastery and hybrid techniques.
+**Owning guide:** [Combat arts and synergy](../cultivation/combat-arts-and-synergy.md)
 
-Understanding a principle and performing a move are different achievements. A sword master who grasps Water completely still has to learn how to redirect force with an empty hand. This goal supplies the shared learning system behind Dao skills, refinement forms and Phantom Arts.
+**Goal.** Implement Phantom Arts sensory deceptions, mandatory physical counterplay clues, Echo Vessel bounds, and charged protective wards.
 
-A technique comes from a teacher, a manual or the cultivator's own work. The player then practices it through three recognizable phases: deliberate execution, reliable execution under pressure, and adaptation to unfamiliar conditions. The difference should show in the performance, as fewer mistakes and a steadier result, and not only as a larger number.
-
-Hybrid techniques reward dual cultivators. A strike that carries a physical blow and a Water current draws on two disciplines, and it says so.
+Phantom Arts (*Borrowed Footsteps*, *Stolen Beat*, *Empty Threat*) mislead an observer's senses, timing, or threat reading while leaving the physical world truthful. Scaling expands from one cue for one target to coordinated multi-sense group deceptions at rising Soul Essence cost. Protective wards like the **Clear Bell Pendant** ring and spend a charge to repel an incoming Soul strike or Phantom Art within their rating, signaling clearly when charges run dry.
 
 **Rules**
-- Check requirements separately: path rank or Dao depth, learned technique, available reserve.
-- Practice improves accuracy and reliability. It never deepens a Dao.
-- A player may study a pattern long before they can afford to perform it.
-- A hybrid states what each path contributes and shows every cost. It never charges the same action twice in secret.
-- A hybrid never lets a path borrow another's rank or reserve.
-- Give a clear next step for each missing requirement.
+- Phantoms never bear weight, deal physical damage, or trigger traps; unaffected witnesses see reality.
+- Preserve **at least one visible physical clue** with time to react, even at Unity, working with sound off and effects reduced.
+- Never alter player inputs, actual hit timing, or the simulation clock.
+- Spotting a clue does not dispel the art or protect the soul; breaking caster concentration or hitting zero Soul Essence ends the deception for all targets at once.
+- An illusion alone inflicts zero Soul erosion.
 
-**Done when** two cultivators with equal reserves but different comprehension can learn different skills, equal comprehension with different reserves separates learning from affording, and a hybrid charges each stated cost once (C15).
+**Done when** the Shuangjin ferry chase works with player and NPC in either role, an untrained defender acts on Stolen Beat's physical clue with sound off and reduced effects, and wards repel only while charged (`C17`, `C20`, `C30`).
 
-**Needs** CUL-02, 06. Build this before CUL-11, 13, 14 and 15.
+**Needs** `CUL-14`, `16`.
+
+### CUL-16 · Multi-form martial lineages, mastery, and hybrids
+
+**Owning guide:** [Combat arts and synergy](../cultivation/combat-arts-and-synergy.md)
+
+**Goal.** Implement technique acquisition, five-to-nine form martial lineages, three-phase technique mastery, and explicit multi-cost Hybrid Techniques.
+
+Iconic martial lineages across sword, saber, spear, twin blades, palm, and path arts unfold as **5-to-9 sequential forms** unlocked progressively as realm and Dao comprehension deepen (from grounded opening strikes to qi-sheathed/mantle-backed forms to Domain/Unity capstones). Every learned form progresses through **three mastery phases**—**Deliberate → Reliable under pressure → Adaptive to unfamiliar conditions**—improving timing, stability, and opening control without passively deepening a Dao. **Hybrid Techniques** reward multi-path cultivators by declaring each path's contribution and visibly charging every stated reserve once.
+
+**Rules**
+- Check path rank/Dao depth, learned form, and reserve availability independently; allow studying a pattern before affording its full cast.
+- Practice improves execution reliability and adaptation; it never grants Dao insight.
+- Hybrid techniques never cross-pay reserves silently and never let one path borrow another path's rank.
+- Display a concrete next step for every unmet requirement.
+
+**Done when** multi-form lineages unlock progressively across realms/Daos, 3-phase mastery visibly improves execution without raising Dao depth, learning stays distinct from affording, and hybrids bill each path atomically (`C15`, `C31`).
+
+**Needs** `CUL-02`, `06`. Build before `CUL-11`, `13`, `14`, and `15`.
+
+---
 
 ## Phase 4 · Advancement
 
-### CUL-17 · Stage advancement and breakthroughs
+### CUL-17 · Stage advancement, Foundation quality, and Dao Heart
 
-**Goal.** Implement stage advancement, realm breakthroughs, bottlenecks and Dao requirements at realms 4, 7 and 9.
+**Owning guide:** [Breakthroughs and immortality](../cultivation/breakthroughs-and-immortality.md)
 
-Stages within a realm come from completed training. Crossing into a new realm is an event. At Peak the player reviews their foundation, sees exactly what is ready and what is missing, and decides when to try. A bottleneck should read as a specific unanswered question with a lead to follow, never as a full bar that refuses to move.
+**Goal.** Implement stage advancement, Peak foundation reviews, Realm 4/7/9 Dao gates, repairable Foundation Quality grades, and Dao Heart stability.
 
-Three crossings also ask what the cultivator understands:
+At Peak, the cultivator inspects their readiness before choosing to break through: qualifying Dao proofs (strictly at **Realms 4 [Understanding], 7 [Embodiment], and 9 [Domain]**, with zero hidden Dao gates on 1/2/3/5/6/8), active injuries/stagnation, **Foundation Quality** forecast, and **Dao Heart** stability.
 
-| Entering | Minimum depth, shown on this path | Heavenly tribulation |
-|---|---|---|
-| Realm 4 | Understanding | Yes |
-| Realm 7 | Embodiment | Yes |
-| Realm 9 | Domain | Yes |
-| All others | None | No, only the path's own trial |
+- **Foundation Quality (`Flawed / Solid / Flawless`):** Rushing Peak with heavy low-purity pills or uncleared stagnation yields a **`Flawed`** foundation (slight realm reserve/stability deficit, **always repairable later** via baths, remedies, or dedicated re-tempering—no permanently bricked characters and **no Deviant Foundations / forced Severing**). Clean Peak work yields **`Solid`**. Voluntary Peak over-tempering or clean Opt-In Tribulation Tempering yields **`Flawless`** (lasting efficiency and stability bonuses for that realm).
+- **Dao Heart Stability:** Shaped by kept/broken oaths, reckless Unorthodox or Dark Soul arts, and unresolved vendettas. A clear Dao Heart keeps trials clean; a strained Dao Heart escalates Heart Demon waves inside Realm 4, 7, and 9 trials (previewed beforehand and calmable through reflection or amends).
 
 **Rules**
-- Check the destination realm. Every crossing needs a stable foundation, completed training and the path's trial.
-- Any one relevant Dao at the required depth will do, and different gates may use different Daos.
-- The proof must be on the advancing path. A smith who entered Body 4 through Forging still needs an Essence demonstration for Essence 4.
-- Earlier evidence stays valid when it meets the requirement.
-- Every gate has alternatives. None assumes that another path is trained.
-- Missing prerequisites block the attempt and cost nothing. Each gap comes with a practical lead.
-- Success advances only that path, to Early, and consumes the committed materials once.
-- Nothing triggers a trial automatically.
+- Test the destination realm with any relevant Dao proven on the advancing path; earlier valid proofs persist; every gate provides alternatives without assuming another path.
+- Missing prerequisites block commitment cleanly at zero cost with practical leads; Peak never auto-triggers a trial.
+- Success consumes committed materials once and advances only the chosen path to Early.
 
-**Done when** each path refuses entry to 4, 7 and 9 one depth short and permits it at or above the threshold, and the other crossings have no hidden Dao gate (C01, C02, C03).
+**Done when** Realms 4/7/9 enforce Dao thresholds with zero hidden gates on other crossings, `Flawed` foundations repair cleanly, Peak over-tempering earns `Flawless`, and Dao Heart strain surfaces accurately in Peak previews (`C01`, `C02`, `C03`, `C32`, `C33`).
 
-**Needs** CUL-03, 06, 09, 19. **Leaves** the trials themselves to CUL-18.
+**Needs** `CUL-03`, `06`, `09`, `19`. **Leaves** live trial execution to `CUL-18`.
 
-### CUL-18 · Trials and heavenly tribulations
+### CUL-18 · Playable trials and escalating Heavenly Tribulations
 
-**Goal.** Implement path-specific heavenly tribulations and breakthrough trials.
+**Owning guide:** [Breakthroughs and immortality](../cultivation/breakthroughs-and-immortality.md)
 
-A trial shows that the cultivator can live at the next realm. Every crossing has one. Body manages a changing load, Essence completes a circuit under interference and Soul holds a true memory among false echoes. At realms 4, 7 and 9 heaven answers as well.
+**Goal.** Implement playable ordinary trials, escalating 3/6/9-wave live Heavenly Tribulations with Heart Demon waves, opt-in Tribulation Tempering, and Intruder Escalation.
 
-Each tribulation tests what its gate is about. At realm 4 the player **predicts**, reading the storm front before it breaks. At realm 7 they **adapt**, redirecting a strike that changes as it falls. At realm 9 they **coordinate**, protecting several anchors through successive waves. The three paths meet the same storm with different bodies of skill.
-
-These are the largest moments in a cultivator's life, and other people can see them. Where the player chooses to stand matters.
-
-**Rules**
-- Before commitment, preview the site, hazards, exposed bystanders, supplies at risk, recovery route and warning signs. Retreat is free until then.
-- Preparation helps, but execution decides. A prepared cultivator can still fail.
-- Each path can answer with its own reserve and arts. None needs another path.
-- Tribulations are played, not watched, and never settled by a single hidden roll.
-- Record the time and the witnesses.
-- One path means three tribulations. All three paths mean nine.
-- Danger stays readable with effects reduced.
-
-**Done when** all three paths can pass and fail each of the three tribulations by play, with a preview beforehand and one recorded result (C02, C06).
-
-**Needs** CUL-17, 19 and the path being tested (CUL-11, 12–13 or 14–15).
-
-### CUL-19 · Injury and recovery
-
-**Goal.** Implement cultivation injuries, damaged foundations, failed breakthroughs and recovery.
-
-Failing a breakthrough should hurt and should never end the story. The cultivator keeps their Peak, their Dao evidence and their techniques. They lose the time, the supplies used and, if they overstrained, some of their health in that path.
-
-| Path | Example injury | What the player notices |
-|---|---|---|
-| Body | Fractured foundation | Less Blood Essence to draw on |
-| Essence | Blocked channel | Circulation that cuts out |
-| Soul | Persistent false echo | Senses that cannot be fully trusted |
-
-Recovery is a small journey of its own: an infirmary, an apothecary or a trip to find what repairs the damage. A penniless cultivator can always recover through supervised rehabilitation, paying in time.
+Every crossing is played rather than decided by a hidden roll. Ordinary crossings (`1, 2, 3, 5, 6, 8`) test path-native discipline (Body dynamic load, Essence circuit under interference, Soul memory amid false echoes). At **Realms 4, 7, and 9**, live sky-splitting **Heavenly Tribulations** strike in the world:
+- **Realm 4 (3 waves):** Prediction (reading storm fronts and opening cues).
+- **Realm 7 (6 waves):** Adaptation (shifting hazards and mid-storm pivots).
+- **Realm 9 (9 waves):** Coordination (protecting multiple anchors through sustained waves and a celestial capstone).
+- **Style & Dao Heart modifiers:** Self-Reliant and Unorthodox methods provoke fiercer storms; strained Dao Hearts inject Heart Demon waves.
+- **Opt-In Tribulation Tempering:** Cultivators may deliberately brace and absorb a storm strike via their own path's discipline to elevate their foundation toward **`Flawless`**—risking severe injury if execution fails.
+- **Intruder Escalation / Tribulation Baiting:** Hostiles or bystanders entering an active storm intensify the tribulation and draw lightning strikes themselves. Baiting hostile visitors/monsters is a double-edged tactic; **settled human residents are strictly incapacitated, never killed** (`CUL-25`), and triggering a tribulation inside a town incurs heavy Yamen/sect law heat and property consequences.
 
 **Rules**
-- An injury blocks further breakthroughs on that path until treated. The other paths continue.
-- State its effect plainly and show the way to treat it.
-- At least one treatment is always reachable while injured and without silver.
-- Treatment fully restores the impaired function.
-- No failure deletes the character, a rank, a memory or a discovery.
-- Mistaken theories, an empty reserve and ordinary training fatigue cause no cultivation injury.
-- Soul erosion from combat (CUL-14) is a separate condition.
+- Preview site, hazards, exposed bystanders, Dao Heart strain, supplies at risk, and recovery route before commitment; retreat stays free until then.
+- Each path answers with its own reserve and arts; record time and witnesses (`CUL-24`); dangers remain readable with effects reduced.
+- One path faces 3 tribulations; triple immortality faces 9.
 
-**Done when** a player with no silver fails a trial, treats the injury, retries and succeeds, with time and supplies counted once and nothing earned lost (C06).
+**Done when** all three paths pass and fail ordinary trials and 3/6/9-wave tribulations by play, opt-in tempering upgrades foundations cleanly, and intruder escalation honors non-lethal resident and civic-heat rules (`C02`, `C06`, `C33`).
 
-**Needs** CUL-01, 02, 04. Build this before CUL-17, using a stand-in failure until CUL-18 supplies real trials.
+**Needs** `CUL-17`, `19`, and the tested path (`CUL-11`, `12–13`, or `14–15`).
 
-### CUL-20 · Constitutions, bloodlines and inheritances
+### CUL-19 · Tiered cultivation injuries and three cure routes
 
-**Goal.** Implement constitutions, bloodlines, inheritances and evolving cultivation methods.
+**Owning guide:** [Breakthroughs and immortality](../cultivation/breakthroughs-and-immortality.md)
 
-What a person is born with or given should change *how* they cultivate and never *whether* they can. Someone sensitive to heat finds a hidden vent early and has more trouble with a sudden flare. Someone without that gift learns a sensing technique from a teacher and arrives at the same place by another road.
+**Goal.** Implement Minor Strain vs. Severe Injury failure outcomes with combat impairment and three distinct recovery routes including silver-free rehabilitation.
 
-Inheritances offer a master's experience to relive. The recipient walks through it, then must interpret and prove it for themselves.
+Failing a breakthrough preserves Peak rank, Dao proofs, and learned techniques while spending elapsed time and committed supplies. Overstrain applies one of two clear tiers on the failed path only (leaving other paths playable):
+- **Minor Strain:** Light overreach causing temporary reserve-ceiling or circulation dips and shorter recovery.
+- **Severe Injury:** Pushing past limits or botching Opt-In Tribulation Tempering inflicts path-specific injury—Body *Fractured Foundation*, Essence *Blocked Channel*, or Soul *Persistent False Echo*—which **actively impairs the injured path in combat as well as blocking further breakthroughs** until treated.
 
-Methods can evolve through discovery. A furnace manual changes after its owner learns to alternate heat and rest at a rare vent, and favors short bursts. A smith with no vent develops a slower bellows cycle with a teacher, and favors steady output. Both reach the same realm.
+Three clear cure routes resolve every injury: (1) fast paid treatment at a city/town infirmary or apothecary, (2) gathering/brewing a targeted remedy or Body medicinal bath (`CUL-21`), or (3) **always-available free supervised rehabilitation** paying only in world-clock time.
 
 **Rules**
-- Every trait pairs an affinity with a complication or an alternate exercise.
-- No birth trait, relic, sect membership or one-time meeting is the only key to advancement.
-- An inheritance grants a memory, never finished comprehension.
-- Evolved methods differ in character, not in how high they can lead.
-- Changing methods needs a safe transition exercise and keeps every stage, memory and proof.
-- NPCs can carry the same traits.
+- State exact combat and breakthrough penalties plainly alongside reachable cure routes.
+- Penniless injured cultivators always retain a free time-based cure; full recovery restores 100% of impaired function.
+- Mistaken Dao theories, empty reserves, and normal training fatigue never cause cultivation injuries; combat Soul Erosion (`CUL-14`) stays separate.
 
-**Done when** characters with and without a given trait reach the same realm by different routes, an inheritance still demands proof, and switching methods loses nothing.
+**Done when** Minor Strain and Severe Injury show clear combat and breakthrough effects, all three cure routes restore full capability, and a penniless failure recovers and retries cleanly (`C06`, `C34`).
 
-**Needs** CUL-03, 06, 08. **Open:** which traits Hua Yan has is an owner decision. The baseline names none.
+**Needs** `CUL-01`, `02`, `04`. Build before `CUL-17`.
 
-### CUL-21 · Resources and alchemy
+### CUL-20 · Evolving cultivation methods
 
-**Goal.** Implement cultivation resources, medicinal ingredients, alchemy and pill consumption.
+**Owning guide:** [Methods and training](../cultivation/methods-and-training.md#evolution-first-progression-and-lossless-switching-cul-20)
 
-Cultivation sends the player out into the world for materials, and the world does not wait. Someone else may reach the harvest first. The player then decides whether to trade, travel, wait for the next season or accept a slower substitute.
+> **Refocused scope (`DEC-179`):** `CUL-20` covers **evolving cultivation methods and lossless switching** only. **Constitutions, bloodlines, and master-memory inheritances are explicitly deferred by owner decision.** Hua Yan begins ordinary and Untrained in all three paths.
 
-Alchemy turns ingredients, a recipe and practiced control into something useful for preparation or recovery. A settling pill can steady circulation through a storm. Taking a second before the first clears risks stagnation, and the player sees that warning before swallowing it. Pills support a cultivator. They never do the understanding for them.
+**Goal.** Implement evolution-first method upgrading (`Common → Sect → Grand → Supreme`), multi-route evolution catalysts across Realms 1–9, and lossless method switching with safe transition seclusion and re-attunement.
+
+Rather than abandoning manuals every realm, players evolve one main method per path through lived Yunchuan catalysts (at least two reachable alternatives per step—such as alternating heat/rest at a mountain vent or crafting a steady bellows cycle with a master smith) and a previewed seclusion rehearsal. Evolution shapes distinct stylistic traits without gating Realm 9 behind any single relic or encounter. Switching to a different method preserves every stage, Dao memory, Dao depth, and path proof, requiring a safe transition seclusion block followed by a short re-attunement ramp (`70% → 100%` efficiency) before new signature traits come online.
 
 **Rules**
-- Pills can help preparation or recovery. They never grant Dao insight or replace a proof or trial.
-- Show effect, duration and stagnation risk before use.
-- Every scarce ingredient has a renewable source or a slower alternative of comparable effort.
-- Losing a harvest changes the route and never ends it.
-- A restorative may shorten Soul Essence recovery but must leave a meaningful time cost.
-- Materials differ by path and feed the costs in CUL-03.
-- NPCs draw on the same supply.
+- Every evolution step (`Common → Sect`, `Sect → Grand`, `Grand → Supreme`) offers at least two reachable Yunchuan catalysts across Body, Essence, and Soul.
+- Evolved methods differ in stylistic character and efficiency, never locking Realm 9 behind a unique drop or sect.
+- Switching methods never deletes stages, proofs, memories, or techniques, and never erases unpaid stagnation or Dao Heart strain.
+- NPCs follow identical evolution and switching rules.
 
-**Done when** the player can gather, brew and use a pill with its risk shown first, a harvest taken by someone else leaves a workable alternative, and no pill bypasses a Dao gate.
+**Done when** a Common method evolves cleanly to Supreme through contrasting catalysts, lossless switching preserves all progression through transition seclusion and re-attunement, and Hua Yan starts ordinary and Untrained (`C26`).
 
-**Needs** CUL-03, 04. **Leaves** crafting beyond cultivation supplies to its own goal.
+**Needs** `CUL-03`, `04`, `06`.
+
+### CUL-21 · Path materials, alchemy, medicinal baths, and Pill Tribulations
+
+**Owning guide:** [Alchemy and resources](../cultivation/alchemy-and-resources.md)
+
+**Goal.** Implement three path material families, optional specialist alchemy across four purity grades, Body medicinal baths, Tiers 7–9 live Pill Tribulations, dual stagnation/diminishing returns, and the Soul restorative hard cap.
+
+Body, Essence, and Soul draw on distinct Yunchuan material families (including `DEC-168`-gated Vermillion Deep hooks for future high-realm sea-demon essences and abyssal echo shards), each with renewable harvests or slower substitutes shared with autonomous NPCs. Apothecaries in **Shuangjin**, **Lantern Ward**, and **Danyang** supply reliable `Standard` pills and bath blends for silver or barter so non-alchemists reach Realm 9 cleanly. Learning personal alchemy is an optional advantage unlocking **four Purity Grades** (**Flawed / Standard / Pure / Peerless**), lower stagnation, bespoke substitutions, and tailored **Body Medicinal Baths** (purging impurities, aiding `Flawless` Peak over-tempering, and supporting Body breakthroughs/injuries).
+
+Brewing depends strictly on **recipe mastery, alchemy practice, and ingredient quality—with NO cauldron, furnace, or acquirable flame gear tracking (`DEC-179`)**. Tiers 1–6 brew deterministically in seclusion; apex **Tiers 7–9** summon a live, witnessed **Pill Tribulation** that any single path can stabilize, risking batch loss if disrupted and keeping settled residents non-lethal.
+
+**Rules**
+- Preview effect, duration, current stagnation, added stagnation, and diminishing-return potency (`100% → 50% → 25% → 0%` per cultivation formula) before consumption.
+- Heavy stagnation slows circulation and shifts Peak forecasts toward a `Flawed` foundation until purged by time, cleansing drafts, or a Body medicinal bath.
+- Rare Soul teas/incenses at most **halve** Soul Essence seclusion recovery (`4 days → ≥2 days` minimum) with a strict stagnation cooldown and zero in-combat refill.
+- Pills and baths never grant Dao insight or bypass Realm 4/7/9 gates or trials.
+
+**Done when** all four purity grades resolve from recipe/practice/ingredients alone, stagnation and baths interact cleanly, repeat doses hit diminishing returns, Soul restoratives obey the 2-day hard cap, NPC harvest competition leaves a renewable substitute, and Tiers 7–9 Pill Tribulations play cleanly and non-lethally (`C06`, `C11`, `C21`, `C35`, `C36`).
+
+**Needs** `CUL-02`, `03`, `04`.
+
+---
 
 ## Phase 5 · World and combat
 
-### CUL-22 · Combat scaling and path matchups
+### CUL-22 · Combat scaling, matchups, and organic cross-path synergy
 
-**Goal.** Implement cultivation combat scaling, realm disparity and situational path counters.
+**Owning guide:** [Combat arts and synergy](../cultivation/combat-arts-and-synergy.md)
 
-Fights should reward understanding who you face. Compare the paths actually in use: a Body 6 fighter punching a Soul 2 cultivator meets that person's defenses against a punch, whatever titles either holds. A gap of one realm means preparing, reading the opponent and executing well. A gap of two usually takes a specific weakness, helpful terrain or something extraordinary, such as luring a powerful anchor onto a loose gangplank before they brace.
+**Goal.** Implement path-in-use combat scaling, realm disparity tuning, situational path matchups, organic cross-path synergy, and explicit Hybrid Techniques.
 
-| Favored | How the edge is won | How it is turned around |
-|---|---|---|
-| Essence over Body | Distance and terrain wear down Blood Essence | Use cover, save the form, interrupt up close |
-| Body over Soul | Close fast and break spiritual contact | Catch the charge with a phantom, strike the weak soul |
-| Soul over Essence | Blur the target, break concentration | Break contact, bait with a ward, cast something quick |
+Direct exchanges compare the **paths actually in use** rather than any summed power score. One realm of disparity demands preparation and sharp reads; two demands terrain, counters, or extraordinary setup, while retreat stays open. Multi-path cultivators earn **organic cross-path synergy** alongside explicit **Hybrid Techniques** (`CUL-16`) without breaking reserve independence: stronger Body steadies footing and poise during demanding Essence casts and volatile Skill Fusions; sharper Soul steadies Essence aiming, multi-target routing, and Fusion control; Essence flow-reading informs Body and Soul positioning.
 
 **Rules**
-- There is no hidden path-against-path damage bonus. The advantage comes from actions.
-- There is no summed power score, guaranteed immunity or automatic win by rank.
-- Retreat stays possible.
-- A triple cultivator keeps every earned art and every separate cost. Switching paths never clears fatigue, backlash or an empty reserve.
-- The player and NPCs use the same rules.
+- Zero hidden rock-paper-scissors damage bonuses; advantages arise from distance, timing, terrain, and counterplay.
+- Zero summed power scores, automatic rank wins, or unconditional immunities.
+- Switching arts never clears Blood fatigue, Soul erosion, backlash, or empty reserves; organic synergy never cross-pays reserves.
+- Player and NPCs obey identical rules.
 
-**Done when** equal-rank pairings flip when the counter is used, and encounters at zero, one and two realms apart feel clearly different while remaining winnable with the right preparation (C25, and the realm-gap comparison in C08).
+**Done when** equal-rank matchups flip via counters, 0/1/2-realm gaps play distinctly yet stay winnable with preparation, and multi-path organic synergy plus explicit hybrids obey strict reserve separation (`C08`, `C25`, `C31`).
 
-**Needs** CUL-11 to 16.
+**Needs** `CUL-10`–`16`.
 
-### CUL-23 · Dao Domains
+### CUL-23 · Tactile Dao Domains and Unity Polarity Flips
 
-**Goal.** Implement Dao Domains, overlapping Domains and competing natural principles.
+**Owning guide:** [Dao and domains](../cultivation/dao-and-domains.md)
 
-A Domain makes one principle govern a place. On a bridge, a Water Domain turns every force along the grain of the planks. A spear slides away, and so does the cart a friendly porter was pushing. Because it affects everyone inside, the caster included, a Domain is as much a hazard as a weapon and rewards anyone who works out its rule.
+**Goal.** Implement tactile battlefield Dao Domains, deterministic activation-order-independent overlap resolution, and Unity Polarity Flips.
 
-When two Domains overlap, first ask what each one governs. A Mountain Domain holds the boards still while Water still turns a spear above them. Both work. Only when they claim the same motion do they contest it. Deeper comprehension then sets the direction, within the force its user can sustain. Greater power supports more load, area and time.
-
-**Rules**
-- A Domain needs Domain-depth comprehension and a reserve able to sustain it. A mortal with the insight can apply it only at a small, practical scale.
-- Any path can express one. Body needs contact through a medium, Essence moves the element and Soul shapes perception.
-- Show the boundary, the direction and the threatened area before the effect resolves.
-- Always leave an answer: leave, interrupt the source or exploit the rule.
-- Equal opposing control leaves the contested motion unchanged while both pay.
-- Results never depend on who activated first.
-- When one reserve empties, only that Domain ends.
-- Soul 5 (Soul Domain) is a realm name and grants no Domain by itself.
-
-**Done when** the bridge scene gives identical results in either activation order for cart, spear, ally, caster and boards, and one Domain survives the other's exhaustion (C08).
-
-**Needs** CUL-06, 09, 11, 13, 14, 15, 22. Include a Soul illusion Domain as a third example.
-
-### CUL-24 · Perception and concealment
-
-**Goal.** Implement cultivation perception, rank estimation and concealment.
-
-Nobody wears their rank over their head. People judge a cultivator by what they have seen. Someone known for holding a bridge is called a sixth-realm Body cultivator. A stranger who has only seen her light a lamp takes her for a beginner. Underestimating someone, or being underestimated, becomes part of play.
-
-The player sees their own progress exactly. For everyone else they see an estimate and why they hold it: a deed witnessed, a sensed presence or something they were told. Hiding one's rank can mislead even a skilled observer, until a public feat gives it away.
+A Domain projects one Dao principle across a readable battlefield zone—impartially affecting everyone inside, including allies and the caster. Body projects through physical contact/medium, Essence reshapes elemental currents, and Soul bends perception. Clear visible boundaries and flow indicators begin appearing as spectacle ramps up (`CUL-29`), always leaving three fair answers: leave the zone, interrupt the source, or exploit the rule. At **Unity**, a cultivator unlocks **Unity Polarity Flips**, reconciling opposed poles of a Dao (e.g., Yield ↔ Surge, Hearth ↔ Blaze) and flipping rule direction mid-fight with a readable telegraph, pulse cost, and cooldown. **Domain Shattering and True Essence sacrifice are excluded (`DEC-179`).**
 
 **Rules**
-- Keep observed deeds, perception, hearsay and certainty apart from the true rank.
-- Estimate each path separately. A feat on one path says nothing about the others.
-- Two witnesses may honestly disagree until both see the same feat.
-- Concealment hides rank and leaves identity visible. Disguise is not part of this goal.
-- NPCs know only what they saw or were told. No one reads minds.
-- Never present an estimate as fact.
+- Domains require Domain-depth comprehension on the active path and sustainable reserve upkeep; Soul 5 (Soul Domain) grants no Domain automatically.
+- Disjoint Domains act simultaneously; contested motion yields to deeper comprehension within sustainable power, with greater power holding wider area/load/time and equal control stalling contested motion while both pay.
+- Overlap resolution is strictly deterministic and **independent of activation order**; exhausting one reserve ends only that Domain.
 
-**Done when** two witnesses recognize Hua Yan, estimate different ranks and then agree after both see her act, with her other paths still unknown to them (second half of C07).
+**Done when** the Shuangjin bridge overlap scenario yields identical outcomes in either activation order, exhaustion ends only the depleted Domain, and Unity Polarity Flips invert active rules with clear telegraphs (`C08`, `C27`).
 
-**Needs** CUL-01, 12, 14 and the v0.4.0 residents. **Leaves** gossip spreading between NPCs outside this goal.
+**Needs** `CUL-06`, `09`, `11`, `13`, `14`, `15`, `22`.
 
-### CUL-25 · NPC cultivators
+### CUL-24 · Active rank sensing, perception, and concealment
 
-**Goal.** Implement autonomous NPC cultivation using the same progression and resource rules as the player.
+**Owning guide:** [World, presentation and NPCs](../cultivation/world-presentation-and-npcs.md#2-perception-active-rank-sensing-and-concealment-cul-24)
 
-The player is one cultivator among many. A ferryman who has watched the river for thirty years may quietly understand Water better than any sect elder, and he may reach immortality first. He gets there the way the player would: finding time, spending materials, gathering evidence, facing trials and sometimes failing them.
+**Goal.** Implement per-path rank estimation (`Observed`, `Sensed`, `Hearsay`), active Soul-driven Perception/Sensing arts, and learned rank Concealment.
 
-The world feels alive because others are pursuing the same things for their own reasons. A harvest may already be gone. An old acquaintance may have advanced a realm since the player went into seclusion.
+No floating level plates exist in Yunchuan. Without active arts, everyone judges rank strictly from observed deeds and hearsay, tracked per path independently of true rank. Learning **Perception/Sensing** arts (sharpened by Soul strength) allows reading a nearby cultivator's active presence (clearer against weaker targets, fallible against concealment or dormant paths). Learning **Concealment** arts masks rank or projects a plausible lower stage while keeping face and identity visible—until an unmistakable public feat immediately reveals the exposed path to all witnesses. **Identity disguises remain out of scope.**
 
 **Rules**
-- NPCs follow the same costs, Dao gates, injuries, reserves and recovery. No shortcuts and no cheating.
-- Never scale them to the player, in either direction.
-- They keep progressing while the player is away or in seclusion.
-- Most people do not cultivate. Most who do follow one path. Triple cultivators are rarer than immortals.
-- Their progress must fit the lives and routines in the [NPC baseline](../npc-baseline.md).
-- No dedicated rivals, no story nemesis and no NPC rumor network.
-- The harm rules still apply. Residents may be hurt and are never killed, including by a tribulation.
+- Keep `Observed`, `Sensed`, `Hearsay`, and certainty distinct from true rank on each path.
+- Never display an estimate as certainty; Hua Yan sees exact self-data and labeled estimates for everyone else.
+- Public feats override concealment for the demonstrated path only, leaving unrelated paths hidden.
+- No NPC reads minds; no NPC-to-NPC rumor network spreads estimates in P2-2.
 
-**Done when** an ordinary ferryman advances on his own with every hour, material and proof accounted for, and an NPC and a player with the same inputs get the same result (C07, C11).
+**Done when** two witnesses hold differing estimates until sharing a feat, active sensing reads vs. fails appropriately against Concealment, and public feats expose only the used path while leaving identity unchanged (`C07`, `C37`).
 
-**Needs** CUL-01 to 09, 17 to 19, and the v0.4.0 residents. **Open:** the NPC baseline does not include this. P2-2 specs must extend it, and that needs the owner's approval.
+**Needs** `CUL-01`, `12`, `14`, and `v0.4.0` residents.
 
-### CUL-26 · Cultivation and flight
+### CUL-25 · Autonomous NPC cultivators and four Sect Seats
 
-**Goal.** Integrate cultivation with movement, wind riding and sword flight.
+**Owning guide:** [World, presentation and NPCs](../cultivation/world-presentation-and-npcs.md#3-autonomous-npc-cultivators-cul-25)
 
-Cultivation opens the sky in steps. Every hero starts with grounded *qinggong*. At realm 4 they can learn to ride the wind, trading height for speed in a long glide. At realm 7 they can stand on a blade, hold their height and climb. Any one path is enough, so a Body specialist flies as freely as an Essence master.
+**Goal.** Implement P2-2 autonomous NPC cultivation starting with a named Shuangjin resident circle on identical rules, alongside Yunchuan's four Sect Seats' cultivation traditions and unaffiliated parity.
 
-Flight draws on a charge stored in the sword, never on a path's reserve. It refills in level flight and faster on the ground. When it runs out, the hero loses fast flight and climbing but keeps cruising and can always come down safely.
+Confirmed in scope for P2-2 under [DEC-179](../decisions.md#cultivation-systems-expansion): start with a small named circle of Shuangjin residents (e.g., wharf ferryman, Martial Hall instructor, smith/mender, shrine attendant) progressing deterministically in background world time on the exact same `MurimCore` sessions, scarce harvests, Dao gates, injuries, and recovery rules as Hua Yan (expanding across Yunchuan in `P2-3`/`P2-4`). Ground Yunchuan's **four Sect Seats** (**Snowmelt Abbey**, **Redleaf Hall**, **Cloudstep Hall**, **Sunken Court**) with distinct preferred Daos, method styles, and Rich Ambient Qi grounds accessible through earned favor, trade, or outer trials—while preserving full unaffiliated Realm 9 parity (formal faction joining remains tentative for `v0.7.0+`/`P2-4`).
 
 **Rules**
-- Realm 4 and realm 7 are trial gates. Each also needs its technique to be learned.
-- Every earlier way of moving stays available.
-- An empty charge never causes a fall.
-- The crossing to the Courts remains possible with no charge, on its rising petals.
-- Handling, speeds and camera follow the [flight baseline](../flight-baseline.md) and the approved [flight feel](../flight-feel.md). This goal connects them to cultivation and does not redesign them.
-- Body speed gains from CUL-12 must not break ground or air control.
+- Zero player scaling and zero NPC cheating; NPCs advance during seclusion and share seasonal harvests (`CUL-21`).
+- Most residents do not cultivate; most who do follow one path; triple cultivators stay rarer than immortals.
+- **Non-lethal resident invariant:** Settled residents may be beaten, eroded, or incapacitated and are **never killed**, including by combat, Dark Soul arts, Pill Tribulations, or Heavenly Tribulations.
+- Exclude dedicated story rivals, nemesis scaling, and NPC rumor networks.
 
-**Done when** each path alone reaches the high route, and an empty charge leaves cruise and safe descent working (first half of C09).
+**Done when** the Shuangjin named circle advances deterministically offscreen with identical costs and harvests, non-member Sect access leaves Realm 9 unaffiliated-viable, and settled residents survive every encounter non-lethally (`C07`, `C11`, `C36`, `C37`, `C38`).
 
-**Needs** CUL-01, 12, 16 and v0.5.0 *qinggong*. **Open:** the flight study says flight spends *qi*. Adopting the sword's own charge is a change to that study and needs the owner's approval.
+**Needs** `CUL-01`–`09`, `17`–`21`, and `v0.4.0` residents.
 
-### CUL-27 · Immortality
+### CUL-26 · Cultivation and blade-charge flight
 
-**Goal.** Implement immortality, reconstruction, sealing and post-ascension progression.
+**Owning guide:** [World, presentation and NPCs](../cultivation/world-presentation-and-npcs.md#4-cultivation-movement-and-sword-flight-cul-26)
 
-Entering realm 9 on any path ends natural mortality. The player notices it the first time their body is destroyed and they come back by their own means. A Body immortal rebuilds from an imprint left in matter. An Essence immortal gathers around a current that carries their signature. A Soul immortal restores the body from a coherent memory of self.
+**Goal.** Integrate cultivation with `v0.5.0` *qinggong*, locking Realm 4 Wind Riding and Realm 7 Sword Flight on any one path using a blade-stored flight charge.
 
-Enemies cannot simply kill an immortal, so they seal one. A hostile seal delays return and gives the player a problem to solve from inside. There is always a way out through the immortal's own path, though it may cost time.
-
-Reaching immortality leaves plenty to do. Mid, Late and Peak of realm 9 improve reconstruction, resist interference and sustain the path's highest expression. Unity, teaching a student, founding a Dao and protecting familiar places all remain ahead. So do the [Radiant Celestial Courts](../art-direction.md#garden-of-immortals).
+Locked under [DEC-179](../decisions.md#cultivation-systems-expansion): **any one path** reaching **Realm 4** unlocks **Wind Riding** (with learned technique) and reaching **Realm 7** unlocks **Sword Flight** (with learned technique). Sword Flight draws on a **blade-stored flight charge** (replacing raw *qi* in [`flight-baseline.md`](../flight-baseline.md)) so Body, Essence, and Soul specialists remain equal in the air. The charge refills during level cruise and faster on solid ground; running empty disables fast flight and powered climb while preserving free level cruise, safe descent, and the Radiant Celestial Courts rising-petal crossing.
 
 **Rules**
-- One path is enough. No companion or second path is needed to return.
-- Further immortal paths add ways back and never extra automatic lives.
-- A seal is always escapable alone, even with every external anchor out of reach.
-- Mortals never age toward a deadline, and mortal defeat never deletes the character.
-- Peak 9 is the last stage. Later growth comes from Dao, craft and people.
-- The Courts are a destination and never a requirement for immortality.
+- Preserve [DEC-170](../decisions.md#flight-feel) flight feel (~0.6 s apex hang, mouse pitch+yaw steering, fixed 75° FOV, level horizon) and keep all earlier ground/Light Step movement available.
+- Empty blade charge never causes a fall; air hits dismiss into a safe glide.
+- Coordinate `CUL-12` Body athletic gains so street sprint stays soft-capped and aerial handling stays clean.
+- **Open spec item:** Resolve the proposed `Q` sword-summon bind against `v0.3.0`'s `IMC_Hero` shoulder-swap bind in the paired P2-2 spec.
 
-**Done when** an immortal of each path returns alone after losing their only known anchor, and mortal defeat and immortal reconstruction both preserve the character (second half of C09, and C01).
+**Done when** every single path independently reaches high-altitude routes at Realms 4 and 7, empty blade charge preserves safe cruise/descent and the Courts crossing, and ground/air controls remain stable (`C09`).
 
-**Needs** CUL-05, 17, 18. **Leaves** building the Courts to P2-5.
+**Needs** `CUL-01`, `12`, `16`, and `v0.5.0` *qinggong*.
+
+### CUL-27 · Immortality, hostile seals, and Tactical Projections
+
+**Owning guide:** [Breakthroughs and immortality](../cultivation/breakthroughs-and-immortality.md)
+
+**Goal.** Implement Realm 9 single-path immortality, path-native reconstruction anchors, solo seal escapes, and Realms 6–9 non-cultivating Tactical Projections.
+
+Entering Early Realm 9 on any one path ends natural mortality and unlocks path-native reconstruction (Body matter imprint, Essence signature current, Soul coherent memory). Additional immortal paths provide alternate anchor types, never extra automatic lives. Hostile seals delay return and always allow a solo path-native escape (including a time-cost fallback if all external anchors are inaccessible). From **Realms 6–9**, cultivators may also project a temporary **Tactical Projection** (scout, combat decoy, or anchor-marker funded by their path reserve)—**strictly barred from cultivating, meditating, gathering sessions, or training a second path in parallel** so 2×/3× multi-path costs stay honest.
+
+**Rules**
+- One path suffices for immortality and seal escape; no companion or second path required.
+- Peak 9 is the final stage; Mid/Late/Peak refine reconstruction, seal resistance, and peak expression; the Radiant Celestial Courts remain a destination, never an immortality prerequisite.
+- Mortal defeat and immortal reconstruction both preserve the character; no forced mortal aging.
+- Realms 6–9 Tactical Projections perform zero parallel training or session accumulation.
+
+**Done when** each single-path immortal reconstructs and escapes a hostile seal solo without external anchors, and Realms 6–9 Tactical Projections execute field scouting/decoy roles with zero parallel cultivation gain (`C01`, `C09`, `C34`).
+
+**Needs** `CUL-05`, `17`, `18`. **Leaves** building the Courts to `P2-5`.
+
+---
 
 ## Phase 6 · Presentation and verification
 
 ### CUL-28 · Interface
 
-**Goal.** Implement cultivation interfaces, progression displays, Dao records and resource indicators.
+**Owning guide:** [World, presentation and NPCs](../cultivation/world-presentation-and-npcs.md)
 
-The player should always be able to answer three questions: where am I, what comes next, and what will it cost? In seclusion they see the three paths side by side, each with its stage, reserve, injury, next condition and qualifying proofs. A preview shows the next gain in terms that suit the path: strength, speed and durability for Body, capacity and affordable casts for Essence, resistance and recovery time for Soul.
+**Goal.** Implement the side-by-side seclusion planner, Dao history record, and quiet combat cultivation HUD using Murim's sumi-ink and Song xuan-paper language.
 
-The Dao record reads as a personal history. It holds remembered moments, the interpretations drawn from them, what was tested and what was proven on each path. It also shows open hints and missing comparisons.
-
-Out in the world the interface stays quiet. Only the cost of the art in use and urgent warnings sit beside the existing combat display.
+In seclusion, the player views all three paths side by side—never a combined power level—with stage, reserve, active method grade/style/re-attunement, **Foundation quality forecast**, **Dao Heart stability**, **stagnation level**, injury state, next stage condition, qualifying proofs, and per-path plus combined time/material previews. Out in the world, the HUD stays quiet: active technique cost, Soul Erosion stage, fatigue/urgent warnings, and clearly labeled rank estimates (`Observed / Sensed / Hearsay`). Concrete `CUL-08` meditation-board and `CUL-09` breadth-drill UI layouts remain deferred to paired P2-2 specs.
 
 **Rules**
-- Keep the three paths visually separate. Never show a combined power level.
-- Every blocked action names the unmet condition and a next step.
-- Show time and materials per path, beside the combined total.
-- Label an estimate of someone else's rank as an estimate.
-- Never rely on color or sound alone.
-- Replace the temporary readouts left by earlier goals.
+- Never display a summed power score across paths; every blocked action names its exact unmet condition and next step.
+- Never rely on color or sound alone; test legibility over pale sky, wet stone, and dark interiors.
+- Replace temporary developer readouts from earlier waves.
 
-**Done when** a new player can name their next condition, its cost and a way to meet it without outside help, and can identify the active cost during a fight (interface part of C10).
+**Done when** a player can read next conditions, costs, stagnation/Dao Heart warnings, and rank estimates without outside help, and active combat costs stay clear without obstructing weapon exchanges (`C10`, `C38`).
 
-**Needs** CUL-01 to 21. Each earlier goal ships a plain working readout, and this one unifies them.
+**Needs** `CUL-01`–`21`.
 
-### CUL-29 · Visual effects
+### CUL-29 · Visual effects and earlier Xuanhuan spectacle
 
-**Goal.** Implement cultivation visual effects, transformations, breakthrough spectacles and tribulation effects.
+**Owning guide:** [World, presentation and NPCs](../cultivation/world-presentation-and-npcs.md#5-three-stage-visual-language-earlier-xuanhuan-spectacle-cul-29)
 
-Power should look like the world responding. At first it is disturbed dust, moving cloth and rippling water. Then localized lines of amber and jade appear on a person, weapon or ritual object. Ordered gold geometry is saved for celestial events. A player should sense the difference between a skilled novice and an immortal before reading anything.
+**Goal.** Implement the updated `DEC-179` three-stage cultivation visual language bringing clear *xuanhuan* combat spectacle online from Realms 3–4+ while preserving grounded readability and Hua Yan's locked costume.
 
-Each path has its own look. Body changes the flesh: bronze ridges, tightening sinew, labored breath. Essence shapes elements at a distance. Soul is quiet, seen in gathered pressure and in things that fail to disturb the ground. Tribulations are the great spectacle, and their danger must still be readable at a glance.
-
-**Rules**
-- Follow the [three visual stages](../art-direction.md#9-three-stage-cultivation-language). They describe scale and setting and do not map directly to realm numbers.
-- Early effects use no continuous glowing aura.
-- Never hide exits, attack timing, a Domain's boundary or a phantom's physical clue.
-- Everything stays legible with effects reduced.
-- Fatigue stages are visible on the body.
-- Check a bright manifestation crossing a dark doorway against the [visual fidelity](../visual-fidelity.md) guide.
-- The Technical Artist owns the effects. The Character Artist owns transformations on the body (PROC-003).
-- Independent art review applies before any baseline promotion (PROC-004).
-
-**Done when** the ferry interaction before and after a breakthrough shows a clear difference in action, cost and boundary with normal and reduced effects (C10, and the reduced-effects check in C17).
-
-**Needs** CUL-11 to 18, 23.
-
-### CUL-30 · Verification and balance
-
-**Goal.** Verify all 25 baseline acceptance scenarios and balance progression, resource consumption and combat interactions.
-
-This goal asks whether the whole is good to play. Start with the first playable study: a ferry, a practice court, a smith and a ferryman in Shuangjin. A Body 3 Peak cultivator reaches Body 4 through Water or Forging, fails once, recovers and returns to steady a load that used to defeat them. Then repeat the encounter with an Essence and a Soul specialist. If each solves it differently and the breakthrough feels earned, the design works.
-
-After that, run C01 to C25 and tune. The three paths should each pose a different challenge: comprehension for Essence, exhaustion for Body and recovery for Soul.
-
-**Balance questions to answer**
-- Does a specialist reach the next realm first, while a dual cultivator gains real options?
-- Is triple cultivation possible, extraordinary and worth it?
-- Do slow Soul Essence recovery and backlash limit a Soul cultivator who wins one duel and retreats?
-- Does breadth remain a cost for a late-game Essence cultivator?
-- Does Body exhaustion create decisions instead of waiting?
+Power escalates visibly across three bands aligned with [`art-direction.md#9`](../art-direction.md#9-three-stage-cultivation-language):
+- **Realms 1–2 (Grounded *wuxia*):** Physical world cues only—dust, cloth motion, water ripples, breath, blade sparks, **no continuous glowing aura**.
+- **Realms 3–4+ (Visible *xuanhuan* combat):** Clear supernatural combat spectacle—visible qi shrouds and shaped elemental armor/constructs, localized amber-jade markings, glowing resonance halos and Qi Siphon rings, rising bronze/hardened body mantles, and crisp Domain boundaries.
+- **Realms 7–9 (Celestial *xuanhuan*):** Organized celestial gold geometry, multi-wave Heavenly Tribulations, spatial tension, and Garden of Immortals harmony (no cosmic-ink vapor or dark constellation crags per `ART-RULE-004`).
 
 **Rules**
-- Change numbers in data, record why and rerun the affected cases.
-- Changing a rule needs the owner's decision and an update to the baseline.
-- Use automated unit and integration tests, with editor review for presentation (PROC-002).
-- Report each case as passed, failed or not run. Never mark a missing dependency as a pass.
+- Exits, attack telegraphs, weapon hands, Domain perimeters, fatigue cues, and Phantom physical clues MUST stay readable at `2–6 m` on **both Epic `2560×1440` and Low `1920×1080`**, with normal and reduced effects, and crossing dark doorways ([DEC-167](../decisions.md#visual-production-contract), [`visual-fidelity.md`](../visual-fidelity.md)).
+- Hua Yan's `v0.3.0` costume stays locked unchanged ([DEC-173](../decisions.md#playable-hero)); transformations layer temporarily over the rig.
+- Character Artist owns body transformations/fatigue poses; Technical Artist owns environmental, qi, Domain, and tribulation effects ([PROC-003](../decisions.md#standing-rules)); independent blind art review applies before baseline promotion ([PROC-004](../decisions.md#standing-rules)).
 
-**Done when** all 25 cases have a recorded result, every failure has an owner, and the first study has been played with all three paths.
+**Done when** the Shuangjin ferry before/after breakthrough, Realms 3–4+ combat spectacle, dark-doorway crossings, and Phantom Art clues pass normal and reduced-effects checks at Epic and Low (`C10`, `C17`, `C38`).
 
-**Needs** CUL-01 to 29. Each earlier goal should already have run its own cases.
+**Needs** `CUL-11`–`18`, `23`.
 
-## Decisions to settle
+### CUL-30 · Verification and balance (`C01`–`C38`)
 
-The baseline leaves these open. The agents need an answer, or permission to propose a trial value in the spec.
+**Owning guide:** [World, presentation and NPCs](../cultivation/world-presentation-and-npcs.md) · [Acceptance index](../cultivation/README.md#acceptance-cases-cross-reference-c01c38)
 
-| Decision | Blocks | Recommendation |
+**Goal.** Verify all 38 acceptance scenarios (`C01`–`C38`), run the Shuangjin Ferry three-path playable study, and balance progression, alchemy, combat, and NPC curves in data.
+
+Begin with the first playable study at Shuangjin's ferry, practice court, smithy, and apothecary: advance Body, Essence, and Soul specialists independently through Realm 4 (including a failure, recovery, and return to steady a previously unmanageable load), then verify all 38 cases (`C01`–`C25` charter cases plus `C26`–`C38` `DEC-179` expansion cases).
+
+**Balance questions to verify**
+- Does a specialist reach the next realm first while dual/triple cultivators gain meaningful options and organic synergy at honest 2×/3× cost?
+- Do slow Soul recovery (with the 2-day restorative cap), 3-stage erosion, and innate backlash keep Soul decisive yet restrained across consecutive fights?
+- Do Foundation grades, stagnation, diminishing returns, and Body exhaustion create tactical choices rather than busywork or waiting?
+- Does Essence breadth remain a genuine trade-off into late realms without punishing normal study?
+- Do Realms 3–4+ visual effects deliver *xuanhuan* splendor while passing every Epic/Low reduced-effects combat check?
+
+**Rules**
+- Tune numbers strictly in data, record rationale, and rerun impacted cases; changing any rule requires an owner decision amending `DEC-178`/`DEC-179`.
+- Use automated `MurimCore` unit/integration tests and editor visual reviews ([PROC-002](../decisions.md#standing-rules); scripted packaged playtests remain retired under [DEC-171](../decisions.md#automated-playtests-retired)).
+- Report every case as `passed`, `failed`, or `not run`—never mark an unbuilt dependency as a pass.
+
+**Done when** all 38 cases (`C01`–`C38`) have recorded results, every failure has an owner, and the Shuangjin Ferry study has been completed cleanly across Body, Essence, and Soul (`C01`–`C38`).
+
+**Needs** `CUL-01`–`29`.
+
+---
+
+## Settled decisions (DEC-179) and remaining spec items
+
+Five of the six open questions from the earlier working breakdown are now **settled under [DEC-179](../decisions.md#cultivation-systems-expansion)** (save-menu timing remains open/unslotted below):
+
+| Prior open decision | Settled owner ruling (`DEC-179`, 29 Dec 2026) | Affected goals |
 |---|---|---|
-| Start more goals now or after Phase 1 | All not yet under way | Finish the draft PR, then start CUL-06. Hold the rest until combat exists. |
-| Materials beside training sessions | CUL-03, 21 | Add them with CUL-21, when there is something to gather. |
-| Erosion amount and cap | CUL-14 | Let the agent propose these in the spec for the owner to approve. |
-| When the save menu arrives | CUL-05 | Before v0.7.0, as the NPC baseline already suggests. |
-| NPC cultivation in scope for P2-2 | CUL-25 | Yes, starting with one ferryman. |
-| Flight on a sword charge instead of *qi* | CUL-26 | Yes. It keeps all three paths equal in the air. |
+| Start more cultivation goals now or after Phase 1 | **Settled:** Finish/reconcile draft PR #129 (`DEC-177` → `DEC-178`/`DEC-179`), then **pause all new cultivation implementation code until Phase 1 (`v0.4.0`–`v0.7.0`) ships.** | All (`CUL-01`–`30`) |
+| Path materials beside training sessions | **Settled:** Three distinct path material families (Body, Essence, Soul) with renewable Yunchuan sources/substitutes ship with `CUL-21`. | `CUL-03`, `21` |
+| Soul Erosion amount and cap | **Settled:** Three capped stages (`Rattled` → `Fractured Focus` → `Vulnerable Mind`, trial cap `100`), never blocking retreat or hiding physical clues. | `CUL-14` |
+| Autonomous NPC cultivation in scope for P2-2 | **Settled:** **Confirmed for P2-2**, starting with a small named circle of Shuangjin residents on identical `MurimCore` rules (strictly non-lethal). | `CUL-25` |
+| Flight on blade-stored charge instead of *qi* | **Settled & locked:** Realm 4 Wind Riding and Realm 7 Sword Flight on any one path using a **blade-stored flight charge**, keeping all three paths equal in the sky. | `CUL-26` |
+
+### Remaining items deferred to paired P2-2 specs or future owner decisions
+
+| Item | Status | Where it is resolved |
+|---|---|---|
+| Save menu and automatic saving timing (`CUL-05`) | Open / unslotted (recommended before `v0.7.0`) | Roadmap/owner slot decision matching [npc-baseline.md](../npc-baseline.md) |
+| Concrete `CUL-08` meditation-board UI & `CUL-09` breadth-comparison drill UX | Deferred to paired specs | `docs/specs/p2-2-*.md` for `CUL-08`, `CUL-09`, `CUL-28` |
+| `CUL-26` Sword Flight `Q` keybind clash with `v0.3.0` shoulder swap (`IMC_Hero`) | Open spec item | Paired P2-2 flight integration spec (`CUL-26`) |
+| All data-driven trial numbers (curves, thresholds, multipliers, bath/rehab hours) | On trial (`DEC-178`/`DEC-179`) | Tuned in `Content/Data/Cultivation.json` and adopted per paired spec |
+| Vermillion Deep species, territories, and underwater traversal for high-realm hooks | Gated on [DEC-168](../decisions.md#the-vermillion-deep) | Separate owner decision before deep-sea content builds |
+| **Explicitly deferred systems (`DEC-179`)** | **Out of scope** (do not build without a new owner decision) | Constitutions, bloodlines, master-memory inheritances (`CUL-20` refocused); time-dilation seclusion; Mortal Walks/self-sealing; Domain Shattering; Deviant Foundations/Severing; meridian/acupoint charts & acupuncture; cauldron/furnace/flame gear; Forging/Artifacts, Formations/Talismans, Overdrive gates, Puppets; parallel-cultivating Avatars; disguises, dedicated rivals & NPC rumor networks. See [`docs/cultivation/README.md`](../cultivation/README.md#governance-locked-vs-on-trial-vs-explicitly-deferred). |

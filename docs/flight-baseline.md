@@ -1,6 +1,6 @@
 # Flight baseline
 
-**Target baseline** · How a martial artist leaves the ground · 26 December 2026 · Proposed, awaiting owner approval on all seven decisions; [look and feel](flight-feel.md) direction approved separately in [DEC-170](decisions.md#flight-feel) · [Target and current baselines](decisions.md#target-and-current-baselines) · [Current baseline](#current-baseline) · [Movement baseline](movement-baseline.md) · [Camera baseline](camera-baseline.md) · [Options](#the-options) · [Starting values](#starting-values-for-murim) · [Checks](#checks) · [Decisions needed](#decisions-for-the-owner) · [Evidence](#evidence-and-limits)
+**Target baseline** · How a martial artist leaves the ground · 26 December 2026 (updated 29 December 2026 for [DEC-179](decisions.md#cultivation-systems-expansion)) · Proposed, awaiting owner approval on six remaining decisions ([decision 4](#decisions-for-the-owner) and blade-stored flight charge adopted in [DEC-179](decisions.md#cultivation-systems-expansion); [look and feel](flight-feel.md) direction approved separately in [DEC-170](decisions.md#flight-feel)) · [Target and current baselines](decisions.md#target-and-current-baselines) · [Current baseline](#current-baseline) · [Movement baseline](movement-baseline.md) · [Camera baseline](camera-baseline.md) · [Options](#the-options) · [Starting values](#starting-values-for-murim) · [Checks](#checks) · [Decisions needed](#decisions-for-the-owner) · [Evidence](#evidence-and-limits)
 
 Use this file as the **target baseline** for everything the hero does in the air: *qinggong* for v0.5.0, then cultivation and sword flight for P2-2 and the crossing to the [Radiant Celestial Courts](art-direction.md#garden-of-immortals) for P2-5. It compares the ways other games let a character fly, recommends a three-stage target design for Murim and gives a first set of values to try. For how it should look on screen and feel under the hand, start with [flight look and feel](flight-feel.md) and its [playable sketch](references/flight-feel/index.html). Follow [Target and current baselines](decisions.md#target-and-current-baselines) to keep proposed targets separate from what exists in the build today.
 
@@ -120,17 +120,17 @@ The dive figures come from a small simulation with this slowing force, in m/s²:
 |---|---|
 | Summon | Blade underfoot in 0.6 s, on the ground or in the air. Needs open sky, at least 6 m clear above |
 | Cruise | **18 m/s** level, three times the sprint. Free for as long as the player likes |
-| Fast flight | 28 m/s. Spends qi |
-| Climb and descend | Climb at 5 m/s, which spends qi. Descend at up to 10 m/s for free |
-| Full qi | About 12 s of climbing, or 60 m. Refills in level flight and faster on the ground |
-| Empty qi | No climb and no fast flight. The hero still cruises and never falls |
+| Fast flight | 28 m/s. Spends blade charge |
+| Climb and descend | Climb at 5 m/s, which spends blade charge. Descend at up to 10 m/s for free |
+| Full blade charge | About 12 s of climbing, or 60 m. Refills in level flight and faster on the ground |
+| Empty blade charge | No climb and no fast flight. The hero still cruises and never falls |
 | Slow and hover | Hold still in the air, or creep at up to 6 m/s to line up a landing |
 | Turning | 60°/s at 12 m/s, 45°/s at 18 m/s and 30°/s at 28 m/s |
 | Stopping | From cruise in 1.2 s and 11 m |
 | Landing | Below 6 m/s, step off within 1.5 m of the ground. Above that, the hero leaps off into a glide |
 | Being struck | The blade is lost and the hero drops into a glide. Never a death by falling |
 
-*Proposed cultivation integration:* the [cultivation baseline](cultivation-baseline.md#movement-and-presentation) (approved in [DEC-178](decisions.md#cultivation-baseline)) suggests trialling wind riding at realm 4 and sword flight at realm 7 on any path, using a blade-stored flight charge so Body and Soul cultivators share the same climb and fast-flight loop as Essence practitioners.
+*Approved cultivation integration ([DEC-179](decisions.md#cultivation-systems-expansion)):* Wind riding unlocks at **Realm 4** and sword flight at **Realm 7** on **any one path** (with the learned technique), powered by a **blade-stored flight charge** (replacing raw *qi*) so Body, Essence and Soul cultivators share the same climb and fast-flight loop ([world and flight integration](cultivation/world-presentation-and-npcs.md)). Numeric speeds, charge durations and keybinds remain trials until paired specs adopt them.
 
 | Trip | On foot, sprinting | Cruising |
 |---|---|---|
@@ -142,7 +142,7 @@ The dive figures come from a small simulation with this slowing force, in m/s²:
 
 Distances outside the city are the atlas gaps between local plans. This is quick enough to feel like flight and slow enough to see the country. Raise the speed only after a full crossing has been tried.
 
-**The crossing to the Courts.** The [atlas](atlas/index.html#journey/SJ/RC/land) draws a lane 480 m long and 32 m wide, a 32 × 26 m bowl for take-off and a landing apron 32 m wide. A full turn at 18 m/s is 46 m across and leaves the lane. At 12 m/s it is 23 m across and fits, so slow the approach to 12 m/s. A missed approach circles back to the last safe landing, as the atlas asks. Rising petals carry the climb, so a hero with no qi left can still arrive. The atlas gives no height for the island. Settle that before tuning the climb.
+**The crossing to the Courts.** The [atlas](atlas/index.html#journey/SJ/RC/land) draws a lane 480 m long and 32 m wide, a 32 × 26 m bowl for take-off and a landing apron 32 m wide. A full turn at 18 m/s is 46 m across and leaves the lane. At 12 m/s it is 23 m across and fits, so slow the approach to 12 m/s. A missed approach circles back to the last safe landing, as the atlas asks. Rising petals carry the climb, so a hero with no blade charge left can still arrive. The atlas gives no height for the island. Settle that before tuning the climb.
 
 ## Rules for every stage
 
@@ -204,7 +204,7 @@ Sword flight matches the inspection camera on WASD, Space, C and Shift, so the t
 
 ## Checks
 
-Verify each check with automated unit and integration tests under [PROC-002](decisions.md#standing-rules) once implemented, and give each a test ID in the version spec; [DEC-171](decisions.md#automated-playtests-retired) retired automated packaged playtests as PR and release gates, while [nightly verification](decisions.md#nightly-verification) runs live-game checks on its own schedule. Log position, velocity, stage, steps left, qi, wind and input on every frame. Test at fixed steps of 1/30, 1/60 and 1/120 s.
+Verify each check with automated unit and integration tests under [PROC-002](decisions.md#standing-rules) once implemented, and give each a test ID in the version spec; [DEC-171](decisions.md#automated-playtests-retired) retired automated packaged playtests as PR and release gates, while [nightly verification](decisions.md#nightly-verification) runs live-game checks on its own schedule. Log position, velocity, stage, steps left, blade charge, wind and input on every frame. Test at fixed steps of 1/30, 1/60 and 1/120 s.
 
 | Check | Pass when |
 |---|---|
@@ -230,7 +230,7 @@ Mark wind riding, sword flight, the Courts crossing and being struck as **DEFERR
 1. **Adopt the three stages?** Light step at v0.5.0, wind riding and sword flight at P2-2. Everything else here follows from this.
 2. **Put the glide back into v0.5.0?** [DEC-091](decisions.md#open-world-pivot-decisions-v020) and the [v0.2.0 spec](specs/v0.2.0.md#out-of-scope) listed it. The current roadmap line does not. Recommended: yes.
 3. **Two air steps from the start?** With one step, 19 roofs connect instead of 165. The genre treats steps on empty air as a high skill. Recommended: teach the first step early in v0.5.0 and the second by its end.
-4. **Which realm opens the blade?** The nine realms and their names are set in [DEC-178](decisions.md#cultivation-baseline). Which one opens the blade is still open (the [cultivation baseline](cultivation-baseline.md#movement-and-presentation) suggests trialling realm 4 for wind riding and realm 7 for sword flight on any path with a blade-stored flight charge, to be tested against this study first). Recommended: the same realm that can lift off from Rime Peak.
+4. **Which realm opens the blade?** **Settled in [DEC-179](decisions.md#cultivation-systems-expansion):** Wind riding unlocks at **Realm 4** and sword flight at **Realm 7** on **any one path** (with the learned technique), using a **blade-stored flight charge** in place of raw *qi* ([world and flight integration](cultivation/world-presentation-and-npcs.md)). The nine realms and their names are set in [DEC-178](decisions.md#cultivation-baseline). The other six decisions above remain open.
 5. **May the hero fly the blade over cities?** Recommended: yes, with constables and sects reacting from v0.7.0 on, and no invisible barrier.
 6. **Is 18 m/s right for a continent 8–12 km across?** That size comes from [DEC-087](decisions.md#open-world-pivot-decisions-v020). Recommended: hold it until the first two regions join.
 7. **Fight in the air?** Recommended: at v0.6.0 allow steps and an evade in the air, nothing more. Decide on aerial attacks once ground combat works.
