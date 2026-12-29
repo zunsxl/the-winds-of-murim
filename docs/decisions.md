@@ -19,7 +19,7 @@ Each delegate checks the sources independently. Within one continuous session re
 
 Use these terms consistently across guides, specs, reviews and agent briefs. This section clarifies standing usage and changes no existing approval, lock, waiver or pinned reference.
 
-- **Target baseline.** What we want to achieve — the aspirational bar for visual quality, look, feel and behaviour. Examples include *Phantom Blade Zero* under [ART-RULE-001](#art-sourcing-rules) and [ART-RULE-005](#art-sourcing-rules), approved Murim visual directions under [DEC-164](#world-art-direction-and-shuangjin-redesign), [DEC-166](#yunchuan-atlas), [DEC-167](#visual-production-contract), [DEC-168](#the-vermillion-deep) and [DEC-169](#character-direction), the approved flight look-and-feel direction under [DEC-170](#flight-feel) ([flight feel](flight-feel.md)), and the proposed gameplay studies ([movement](movement-baseline.md) and [camera](camera-baseline.md), trialled for `v0.3.0` under [DEC-173](#playable-hero), plus [flight](flight-baseline.md), [NPCs](npc-baseline.md) and [cultivation](cultivation-baseline.md)). A target baseline guides direction and gap tracking; it never implies the current build already achieves it.
+- **Target baseline.** What we want to achieve — the aspirational bar for visual quality, look, feel and behaviour. Examples include *Phantom Blade Zero* under [ART-RULE-001](#art-sourcing-rules) and [ART-RULE-005](#art-sourcing-rules), approved Murim visual directions under [DEC-164](#world-art-direction-and-shuangjin-redesign), [DEC-166](#yunchuan-atlas), [DEC-167](#visual-production-contract), [DEC-168](#the-vermillion-deep) and [DEC-169](#character-direction), the approved flight look-and-feel direction under [DEC-170](#flight-feel) ([flight feel](flight-feel.md)), and the proposed gameplay studies ([movement](movement-baseline.md) and [camera](camera-baseline.md), trialled for `v0.3.0` under [DEC-173](#playable-hero), plus [flight](flight-baseline.md) and [NPCs](npc-baseline.md)), and the approved [cultivation baseline](cultivation-baseline.md) under [DEC-178](#cultivation-baseline). A target baseline guides direction and gap tracking; it never implies the current build already achieves it.
 - **Current baseline.** The verified state of our own models, builds and systems today, used as a **non-regression floor** so future work does not fall below what we already have. Distinguish three states explicitly:
   - *Locked or pinned current baselines:* owner-pinned or formally accepted references, such as the [ART-RULE-005](#art-sourcing-rules) character floor (24 repaired Shuangjin residents and repaired Hua Yan at `98285c04b`, plus the 27 December 2026 [raised floor](character-model-standard.md#raised-floor) with its open caveats) or any world or district build promoted after independent [PROC-004](#standing-rules) acceptance.
   - *Working verified state (not yet packaged or owner-locked):* in-repo builds verified by automated tests or editor reviews while formal packaged acceptance stays open, such as `v0.3.0` on-foot Hua Yan and shoulder camera (`DEC-173` trials, editor-verified, unpacked) and the `L_ShuangjinCrossings` structural build (visual acceptance open).
@@ -136,6 +136,16 @@ The hang length and the guide's other numbers remain target-baseline trials unde
 **Owner clarification, 28 December 2026.** The playable rig may redistribute weights locally at the hip and upper thigh to remove stretching during turns. Use the existing joints and preserve the surface at rest, costume, textures and skeleton. The owner also allowed a trial at 3.3 steps per second on level ground if the jog improves and passes the contact and turn checks. The stair cadence stays at 3.0.
 
 This entry approves no finished model, animation or visual result. It leaves the remaining [movement](movement-baseline.md#decisions-for-the-owner) and [camera](camera-baseline.md#decisions-for-the-owner) target-baseline decisions open.
+
+## Cultivation baseline
+
+**DEC-178 · 29 December 2026.** The owner approved the [cultivation and Dao baseline](cultivation-baseline.md) as the target baseline for P2-2. It covers the whole guide: the three paths and their realm names, the Dao system, each path's arts, breakthroughs and tribulations, Domains and immortality.
+
+- **Numbers stay on trial.** Costs, curves, rates, percentages and realm gates for flight are starting points until a paired spec adopts them.
+- **Order is unchanged.** P2-2 keeps its place in the [roadmap](scope.md). A spec may adopt one part at a time and leave the rest for later.
+- **Neighbouring guides stay as they are.** The [NPC](npc-baseline.md) and [flight](flight-baseline.md) baselines are still proposals. NPC cultivation still needs its extension in the P2-2 specs. The flight charge still needs its test against the flight study.
+
+This entry approves no spec, implementation, asset or release. The [implementation goals](proposals/cultivation-implementation.md) are a working breakdown of the guide and add no rules to it.
 
 ## Roadmap order
 
