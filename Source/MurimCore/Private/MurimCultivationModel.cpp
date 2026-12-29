@@ -2,12 +2,10 @@
 #include "Math/UnrealMathUtility.h"
 #include "MurimConfigValidator.h"
 #include "MurimCoreMath.h"
-#include "MurimCultivationStateRules.h"
 
 namespace
 {
-using MurimCultivationStateRules::SameShare;
-
+constexpr double SameShare = 1.0e-9;  // Closer than this share of the whole is the same, however time was divided
 constexpr double SameMoment = 1.0e-7; // In hours, for the moment a reserve empties. A tick is over 5,000 times as long
 
 using FCultivationTunable = double FMurimCultivationConfig::*;
@@ -28,6 +26,60 @@ double GrowOverStages(double GrowthPerRealm, int32 Stages)
 	return Growth;
 }
 
+bool IsFiniteAmount(double Value)
+{
+	return MurimCoreMath::IsFiniteDouble(Value) && Value >= 0.0;
+}
+
+bool HasValuesInRange(const FMurimCultivationPathState& State)
+{
+	return State.StagesEntered >= 0 && State.StagesEntered <= MurimCultivation::StageCount && State.Sessions >= 0 &&
+	       State.DemonstratedDepth <= EMurimDaoDepth::Unity && IsFiniteAmount(State.Reserve) &&
+	       IsFiniteAmount(State.InjuryHoursLeft) && State.TrialsBegun <= MurimCultivation::MaxTrials;
+}
+
+/** Nothing leads past the summit, and an untrained path has no reserve. */
+bool HasPossibleHoldings(const FMurimCultivationPathState& State)
+{
+	const FMurimCultivationRank Rank{State.StagesEntered};
+	if (Rank.IsSummit())
+	{
+		return State.Sessions == 0;
+	}
+	return Rank.IsTrained() || State.Reserve == 0.0;
+}
+
+bool HasPossibleTrials(const FMurimCultivationPathState& State)
+{
+	const FMurimCultivationRank Rank{State.StagesEntered};
+	const bool bInjured = State.InjuryHoursLeft > 0.0;
+	if (State.bTrialActive && bInjured)
+	{
+		return false;
+	}
+
+	// An injury comes from a trial for the next realm, so that one had been begun as well.
+	const bool bNextRealmTried = State.bTrialActive || bInjured;
+	if (bNextRealmTried && !Rank.IsAtThreshold())
+	{
+		return false;
+	}
+	// Every step takes at least one session, and only entering a stage clears them.
+	const bool bTriedFromHere = bNextRealmTried || (!Rank.IsTrained() && State.TrialsBegun > 0);
+	if (bTriedFromHere && State.Sessions == 0)
+	{
+		return false;
+	}
+	const int32 RealmsTried = Rank.GetRealm() + (bNextRealmTried ? 1 : 0);
+	for (int32 Realm = 1; Realm <= RealmsTried; ++Realm)
+	{
+		if (State.DemonstratedDepth < MurimCultivation::GetRequiredDepth(Realm))
+		{
+			return false;
+		}
+	}
+	return State.TrialsBegun >= RealmsTried;
+}
 } // namespace
 
 FMurimCultivationModel::FMurimCultivationModel(const FMurimCultivationConfig& InConfig)
@@ -65,6 +117,27 @@ bool FMurimCultivationModel::IsImmortal() const
 	return false;
 }
 
+int32 FMurimCultivationModel::GetRemainingSessions(EMurimCultivationPath Path) const
+{
+	const FMurimCultivationPathState& State = At(Path);
+	return State.bTrialActive || GetRank(Path).IsSummit() ? 0 : Config.SessionsPerStage - State.Sessions;
+}
+
+int32 FMurimCultivationModel::GetSessionsTo(EMurimCultivationPath Path, FMurimCultivationRank Target) const
+{
+	const int32 Entered = At(Path).StagesEntered;
+	const int32 Goal = FMath::Min(Target.StagesEntered, MurimCultivation::StageCount);
+	return Goal > Entered ? GetRemainingSessions(Path) + (Goal - Entered - 1) * Config.SessionsPerStage : 0;
+}
+
+int32 FMurimCultivationModel::Train(EMurimCultivationPath Path, int32 Sessions)
+{
+	const int32 Used = FMath::Clamp(Sessions, 0, GetRemainingSessions(Path));
+	At(Path).Sessions += Used;
+	EnterTrainedStage(Path);
+	return Used;
+}
+
 void FMurimCultivationModel::RecordDemonstration(EMurimCultivationPath Path, EMurimDaoDepth Depth)
 {
 	EMurimDaoDepth& Deepest = At(Path).DemonstratedDepth;
@@ -79,8 +152,7 @@ EMurimDaoDepth FMurimCultivationModel::GetDemonstratedDepth(EMurimCultivationPat
 	return At(Path).DemonstratedDepth;
 }
 
-FMurimBreakthroughPreview FMurimCultivationModel::PreviewBreakthrough(EMurimCultivationPath Path,
-                                                                      EMurimCultivationSurroundings Ground) const
+FMurimBreakthroughPreview FMurimCultivationModel::PreviewBreakthrough(EMurimCultivationPath Path) const
 {
 	const FMurimCultivationRank Rank = GetRank(Path);
 	FMurimBreakthroughPreview Preview;
@@ -94,13 +166,10 @@ FMurimBreakthroughPreview FMurimCultivationModel::PreviewBreakthrough(EMurimCult
 	Preview.bAtThreshold = Rank.IsAtThreshold();
 	Preview.bHeavenlyTribulation = Preview.RequiredDepth != EMurimDaoDepth::None;
 	Preview.DemonstratedDepth = GetDemonstratedDepth(Path);
-	Preview.MissingSessions = GetSessionsTo(Path, Preview.Destination, Ground);
+	Preview.MissingSessions = GetSessionsTo(Path, Preview.Destination);
 	Preview.bInjured = IsInjured(Path);
 	Preview.bTrialActive = At(Path).bTrialActive;
 	Preview.bTrialsSpent = At(Path).TrialsBegun >= MurimCultivation::MaxTrials;
-	Preview.TribulationIntensity = Preview.bHeavenlyTribulation ? GetStyleIntensity(Path) : 1.0;
-	Preview.Stagnation = GetStagnationBand(Path);
-	Preview.DaoHeart = GetDaoHeartBand();
 	return Preview;
 }
 
@@ -187,8 +256,7 @@ bool FMurimCultivationModel::CanSpend(EMurimCultivationPath Path, double Amount)
 {
 	const double Reserve = GetReserve(Path);
 	const double Same = GetHealthyCapacity(Path) * SameShare;
-	return MurimCoreMath::IsFiniteDouble(Amount) && Amount > 0.0 && Reserve > Same &&
-	       GetPrice(Path, Amount) <= Reserve + Same;
+	return MurimCoreMath::IsFiniteDouble(Amount) && Amount > 0.0 && Reserve > Same && Amount <= Reserve + Same;
 }
 
 bool FMurimCultivationModel::TrySpend(EMurimCultivationPath Path, double Amount)
@@ -197,7 +265,7 @@ bool FMurimCultivationModel::TrySpend(EMurimCultivationPath Path, double Amount)
 	{
 		return false;
 	}
-	const double Left = GetReserve(Path) - GetPrice(Path, Amount);
+	const double Left = GetReserve(Path) - Amount;
 	if (Left > GetHealthyCapacity(Path) * SameShare)
 	{
 		At(Path).Reserve = Left;
@@ -212,7 +280,7 @@ bool FMurimCultivationModel::TrySpend(EMurimCultivationPath Path, double Amount)
 int64 FMurimCultivationModel::BeginSustainedArt(EMurimCultivationPath Path, double DrainPerHour)
 {
 	const bool bEmpty = GetReserve(Path) <= GetHealthyCapacity(Path) * SameShare;
-	const bool bDrains = DrainPerHour > 0.0 && MurimCoreMath::IsFiniteDouble(GetListedDrain(Path) + DrainPerHour);
+	const bool bDrains = DrainPerHour > 0.0 && MurimCoreMath::IsFiniteDouble(GetDrainPerHour(Path) + DrainPerHour);
 	if (bEmpty || !bDrains)
 	{
 		return 0;
@@ -233,12 +301,6 @@ bool FMurimCultivationModel::IsSustainingArt(int64 ArtNumber) const
 
 double FMurimCultivationModel::GetDrainPerHour(EMurimCultivationPath Path) const
 {
-	const double Listed = GetListedDrain(Path);
-	return Listed > 0.0 ? Listed * GetReserveShare(Path, EMurimTraitNature::Sustained) : 0.0;
-}
-
-double FMurimCultivationModel::GetListedDrain(EMurimCultivationPath Path) const
-{
 	double Total = 0.0;
 	for (const FSustainedArt& Art : SustainedArts)
 	{
@@ -255,26 +317,18 @@ void FMurimCultivationModel::AdvanceTime(const FMurimCultivationPastime& Pastime
 	}
 
 	double HoursLeft = Pastime.Hours;
-	const EMurimCultivationPath Path = Pastime.TreatedPath;
-	const bool bHeals = Pastime.Activity == EMurimCultivationActivity::Rehabilitation && IsInjured(Path);
-	const bool bChanges = Pastime.Activity == EMurimCultivationActivity::MethodSeclusion && !At(Path).bTrialActive &&
-	                      At(Path).ChangeHoursLeft > 0.0;
-	if (bHeals || bChanges)
+	if (Pastime.Activity == EMurimCultivationActivity::Rehabilitation && IsInjured(Pastime.TreatedPath))
 	{
-		// Healing raises what Body can hold and a new method changes prices, so the time after it counts separately.
-		double& TaskHoursLeft = bHeals ? At(Path).InjuryHoursLeft : At(Path).ChangeHoursLeft;
-		const double SameHours = (bHeals ? Config.RehabilitationHours : GetChangeHours(Path)) * SameShare;
-		const double HoursSpent = FMath::Min(HoursLeft, TaskHoursLeft);
-		PassHours(Pastime, HoursSpent);
-		TaskHoursLeft -= HoursSpent;
-		HoursLeft -= HoursSpent;
-		// A crumb of time left on either side would count as more of the task or as time after it.
-		TaskHoursLeft = TaskHoursLeft > SameHours ? TaskHoursLeft : 0.0;
+		// Healing raises what Body can hold, so the time before and after it counts separately.
+		double& InjuryHoursLeft = At(Pastime.TreatedPath).InjuryHoursLeft;
+		const double HoursTreated = FMath::Min(HoursLeft, InjuryHoursLeft);
+		PassHours(Pastime, HoursTreated);
+		InjuryHoursLeft -= HoursTreated;
+		HoursLeft -= HoursTreated;
+		// A crumb of time left on either side would count as more injury or as healthy rest.
+		const double SameHours = Config.RehabilitationHours * SameShare;
+		InjuryHoursLeft = InjuryHoursLeft > SameHours ? InjuryHoursLeft : 0.0;
 		HoursLeft = HoursLeft > SameHours ? HoursLeft : 0.0;
-		if (bChanges && TaskHoursLeft == 0.0)
-		{
-			FinishMethodChange(Path);
-		}
 	}
 	PassHours(Pastime, HoursLeft);
 }
@@ -330,9 +384,16 @@ FMurimCultivationState FMurimCultivationModel::GetState() const
 
 bool FMurimCultivationModel::RestoreState(const FMurimCultivationState& State)
 {
-	if (!MurimCultivationStateRules::CouldComeFromPlay(State))
+	if (State.SchemaVersion != FMurimCultivationState{}.SchemaVersion)
 	{
 		return false;
+	}
+	for (const FMurimCultivationPathState& Saved : State.Paths)
+	{
+		if (!HasValuesInRange(Saved) || !HasPossibleHoldings(Saved) || !HasPossibleTrials(Saved))
+		{
+			return false;
+		}
 	}
 
 	Progress = State;
@@ -359,10 +420,19 @@ void FMurimCultivationModel::EnterNextStage(EMurimCultivationPath Path)
 	FMurimCultivationPathState& State = At(Path);
 	const bool bFirstStage = State.StagesEntered == 0;
 	++State.StagesEntered;
-	State.Effort = 0;
+	State.Sessions = 0;
 	if (bFirstStage)
 	{
 		State.Reserve = GetReserveCapacity(Path);
+	}
+}
+
+void FMurimCultivationModel::EnterTrainedStage(EMurimCultivationPath Path)
+{
+	const FMurimCultivationRank Rank = GetRank(Path);
+	if (!Rank.IsAtThreshold() && !Rank.IsSummit() && GetRemainingSessions(Path) == 0)
+	{
+		EnterNextStage(Path);
 	}
 }
 
@@ -376,14 +446,16 @@ void FMurimCultivationModel::PassHours(const FMurimCultivationPastime& Pastime, 
 	    {&C::BloodEssenceRestHours, nullptr, nullptr},              // Rest
 	    {&C::BloodEssenceRestHours, &C::EssenceHours, nullptr},     // Circulation
 	    {&C::BloodEssenceRestHours, nullptr, &C::SoulEssenceHours}, // Seclusion
-	    {&C::BloodEssenceRestHours, nullptr, nullptr},              // Rehabilitation
-	    {&C::BloodEssenceRestHours, nullptr, nullptr},              // Method seclusion
-	    {&C::BloodEssenceRestHours, nullptr, nullptr}};             // Reflection
+	    {&C::BloodEssenceRestHours, nullptr, nullptr}};             // Rehabilitation
 	for (int32 PathIdx = 0; PathIdx < MurimCultivation::PathCount; ++PathIdx)
 	{
 		const EMurimCultivationPath Path = static_cast<EMurimCultivationPath>(PathIdx);
 		const double HoursLeft = Drain(Path, Hours);
-		const FCultivationTunable PathHoursToFull = HoursToFull[static_cast<int32>(Pastime.Activity)][PathIdx];
+		FCultivationTunable PathHoursToFull = HoursToFull[static_cast<int32>(Pastime.Activity)][PathIdx];
+		if (PathHoursToFull == &C::EssenceHours && Pastime.Surroundings == EMurimCultivationSurroundings::Favorable)
+		{
+			PathHoursToFull = &C::EssenceFavorableHours;
+		}
 		const bool bBlocked = Path == EMurimCultivationPath::Essence && IsInjured(Path);
 		// Without time to recover in, a slow drain must not be rounded back up to full.
 		if (PathHoursToFull == nullptr || bBlocked || HoursLeft <= 0.0 || !GetRank(Path).IsTrained())
@@ -392,15 +464,12 @@ void FMurimCultivationModel::PassHours(const FMurimCultivationPastime& Pastime, 
 		}
 		const double Capacity = GetReserveCapacity(Path);
 		double& Reserve = At(Path).Reserve;
-		const double FullHours =
-		    PathHoursToFull == &C::EssenceHours ? GetCirculationHours(Pastime.Surroundings) : Config.*PathHoursToFull;
-		Reserve += Capacity * (HoursLeft / FullHours);
+		Reserve += Capacity * (HoursLeft / (Config.*PathHoursToFull));
 		if (Reserve >= Capacity - GetHealthyCapacity(Path) * SameShare)
 		{
 			Reserve = Capacity;
 		}
 	}
-	SettleResidue(Pastime.Activity, Hours);
 }
 
 double FMurimCultivationModel::Drain(EMurimCultivationPath Path, double Hours)
@@ -434,14 +503,8 @@ void FMurimCultivationModel::Empty(EMurimCultivationPath Path)
 void FMurimCultivationModel::LowerToConfig(EMurimCultivationPath Path)
 {
 	FMurimCultivationPathState& State = At(Path);
-	State.Effort = FMath::Min(State.Effort, GetEffortPerStage());
+	State.Sessions = FMath::Min(State.Sessions, Config.SessionsPerStage);
 	State.InjuryHoursLeft = FMath::Min(State.InjuryHoursLeft, Config.RehabilitationHours);
 	State.Reserve = FMath::Min(State.Reserve, GetReserveCapacity(Path));
-	State.ReattunementSpan = FMath::Min(State.ReattunementSpan, GetReattunementSessions(State.Method));
-	State.ReattunementLeft = FMath::Min(State.ReattunementLeft, State.ReattunementSpan);
-	State.ChangeHoursLeft = FMath::Min(State.ChangeHoursLeft, GetChangeHours(Path));
-	if (!IsStepOpen(State) && !GetRank(Path).IsAtThreshold() && !GetRank(Path).IsSummit())
-	{
-		EnterNextStage(Path);
-	}
+	EnterTrainedStage(Path);
 }

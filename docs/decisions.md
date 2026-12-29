@@ -161,19 +161,6 @@ This entry approves no spec, implementation, asset or release. The [implementati
 
 This entry approves no spec, implementation, asset or release, and leaves the Phase 1 [roadmap order](#roadmap-order) unchanged.
 
-## Cultivation methods
-
-**DEC-180 · 29 December 2026.** The owner asked for cultivation methods and their evolution to be implemented in PR #129: the methods half of `CUL-03` and all of `CUL-20`. The [methods spec](specs/p2-2-cultivation-methods.md) adopts these parts of the [approved guide](cultivation/methods-and-training.md) with trial numbers:
-
-- **Four grades and three styles.** Common, Sect, Grand and Supreme never cap a realm. Orthodox, Self-Reliant and Unorthodox differ in ground, materials, tribulations, residue and public standing.
-- **Evolution first.** Each step on each path has two routes, and each route leaves a different trait.
-- **Lossless switching.** Seclusion, then a re-attunement from 70% to 100%. Every stage and proof stays.
-- **An ordinary start.** Hua Yan knows no method and is untrained on all three paths.
-
-Constitutions, bloodlines, master-memory inheritances, and meridian or acupoint charts stay out, as [DEC-179](#cultivation-systems-expansion) says.
-
-This part is built ahead of its slot. The assignment names Phase 1 as a dependency, and Phase 1 has not shipped. It was built anyway because the owner asked for it in PR #129, which DEC-179 lets finish first. The pause on all other new cultivation code after PR #129 stands. This entry approves no version number or release.
-
 ## Roadmap order
 
 **DEC-175 · 28 December 2026.** The owner moved **crowds and daily routines to v0.4.0**, and ***qinggong*, mounts and boats to v0.5.0**. The two follow strictly one after the other: work on v0.5.0 starts once v0.4.0 has shipped. The [roadmap](scope.md) and the movement, camera and flight baselines use the new numbers. Older specs, reviews and decision records keep the numbers they were written with.
@@ -194,7 +181,7 @@ Every number is a trial, whether the guide gives it or the spec fills a gap, and
 
 **Vision and trials, 29 December 2026.** The owner approved updating [the vision](vision.md#2-travel-and-cultivation) to the three nine-realm paths with their chosen names, kept the trial numbers as they are for now, and left Hua Yan's movement speed unhooked from Body speed for now.
 
-This entry approves no other part of P2-2 and no version number or release. The [roadmap order](#roadmap-order) stays as it is, although this part is built ahead of its slot. [DEC-178](#cultivation-baseline) and [DEC-179](#cultivation-systems-expansion) have since approved the whole guide as the target for P2-2. The paths follow both except for two trial numbers listed in their [open questions](specs/p2-2-cultivation-paths.md#open-questions), and [DEC-180](#cultivation-methods) adds their methods.
+This entry approves no other part of P2-2 and no version number or release. The [roadmap order](#roadmap-order) stays as it is, although this part is built ahead of its slot. [DEC-178](#cultivation-baseline) and [DEC-179](#cultivation-systems-expansion) have since approved the whole guide as the target for P2-2. The paths follow both except for two trial numbers listed in their [open questions](specs/p2-2-cultivation-paths.md#open-questions).
 
 ## City & Region Expansion Governance (Standing)
 

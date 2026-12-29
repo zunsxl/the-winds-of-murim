@@ -28,8 +28,7 @@ void FMurimLotusGuard::Sync(const AMurimHeroCharacter& Hero, UMurimCultivationSu
 				Fraction = static_cast<float>(FMath::Clamp(Model.GetReserve(Path) / Capacity, 0.0, 1.0));
 			}
 			Reserves[Index] = Fraction;
-			if (!ReadyTrial && Model.GetRank(Path).IsAtThreshold() &&
-			    Model.PreviewBreakthrough(Path, Cultivation->GetSurroundings()).CanBegin())
+			if (!ReadyTrial && Model.GetRank(Path).IsAtThreshold() && Model.PreviewBreakthrough(Path).CanBegin())
 			{
 				ReadyTrial = Path;
 			}

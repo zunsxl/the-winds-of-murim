@@ -7,8 +7,6 @@
 
 class UMurimTimeWeatherSubsystem;
 
-DECLARE_MULTICAST_DELEGATE_TwoParams(FMurimOnPracticeWitnessed, EMurimCultivationPath, const FMurimPublicStanding&);
-
 /**
  * Owns the player's three cultivation paths and lets the world clock run for them
  * (docs/specs/p2-2-cultivation-paths.md). World time that passes, in play or through Pass Time, recovers and heals
@@ -25,27 +23,13 @@ public:
 	virtual void Initialize(FSubsystemCollectionBase& Collection) override;
 	virtual void Deinitialize() override;
 
-	/** Untrained on every path without any method, in a lull and in ordinary surroundings. */
+	/** Untrained on every path, in a lull and in ordinary surroundings. */
 	void StartNewSession();
 
 	/** Counts the time up to now before the model is read or changed. */
 	FMurimCultivationModel& GetModel();
 
-	/** Practices the path's method where the player stands. Returns the sessions used. */
-	int32 Train(EMurimCultivationPath Path, int32 Sessions);
-
-	/**
-	 * For whoever knows that someone saw the player practice this path. Returns what the witness makes of it, and
-	 * announces it if the method is condemned.
-	 */
-	FMurimPublicStanding ReportWitnessedPractice(EMurimCultivationPath Path);
-	/** The law and the sects can listen here. */
-	FMurimOnPracticeWitnessed& OnPracticeWitnessed()
-	{
-		return PracticeWitnessed;
-	}
-
-	/** Time up to now counts as the old activity. The path only matters in rehabilitation and method seclusion. */
+	/** Time up to now counts as the old activity. The treated path only matters in rehabilitation. */
 	void SetActivity(EMurimCultivationActivity Activity,
 	                 EMurimCultivationPath TreatedPath = EMurimCultivationPath::Body);
 	EMurimCultivationActivity GetActivity() const
@@ -80,7 +64,6 @@ private:
 	FMurimCultivationModel Model;
 	FMurimCultivationPastime Pastime;
 	uint64 CountedTicks = 0;
-	FMurimOnPracticeWitnessed PracticeWitnessed;
 	TWeakObjectPtr<UMurimTimeWeatherSubsystem> Clock;
 	FDelegateHandle ClockHandle;
 };

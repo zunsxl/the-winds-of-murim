@@ -14,8 +14,6 @@
 
 ## Overview
 
-The [methods technical spec](p2-2-cultivation-methods-technical-spec.md) extends what follows with methods, more data keys, commands and the second schema of the saved state.
-
 A pure model in `MurimCore` holds the rules and the state of all three paths. `MurimGame` gives it time, numbers from a file, a place to save, console commands and a readout on the hero HUD.
 
 ### 1. Modules
@@ -31,7 +29,7 @@ A pure model in `MurimCore` holds the rules and the state of all three paths. `M
 | Loader | `MurimGame/Core/MurimConfigFileLoader` | `LoadCultivationConfig` reads the data file the way the other data files are read |
 | Session | `AMurimGameMode::StartNewSession` | One added call, after the world clock has been reset |
 
-The model keeps three separate path states. Each call that changes progress names one path and touches no other. Only `IsImmortal` and saving look at all three. The one thing the paths share is the Dao Heart, which Unorthodox training strains. The model knows nothing about Daos, techniques or how a trial is staged. The caller records what was demonstrated and reports how a trial ended.
+The model keeps three separate path states. Each call that changes progress names one path and touches no other. Only `IsImmortal` and saving look at all three. The model knows nothing about cultivation methods, Daos, techniques or how a trial is staged. The caller records what was demonstrated and reports how a trial ended.
 
 ### 2. Time
 
@@ -103,7 +101,7 @@ Outside Shipping builds only. Paths are `body`, `essence` and `soul`, in any let
 | `Murim.Cultivation.Begin <path>` | Begins the trial, or prints what is missing |
 | `Murim.Cultivation.Resolve <path> <outcome>` | Ends the trial under way: `success`, `failure` or `overstrain` |
 | `Murim.Cultivation.Activity <activity> [path]` | `combat`, `lull`, `rest`, `circulation`, `seclusion` or `rehabilitation`, the last with the treated path |
-| `Murim.Cultivation.Surroundings <surroundings>` | `ordinary`, `favorable` or `thin` |
+| `Murim.Cultivation.Surroundings <surroundings>` | `ordinary` or `favorable` |
 | `Murim.Cultivation.Spend <path> <amount>` | Spends once from the reserve, or prints that it cannot |
 | `Murim.Cultivation.Sustain <path> <drain per second>` | Begins a held art and prints its number, or prints that it cannot |
 | `Murim.Cultivation.Release <number>` | Releases a held art, or prints that none has that number |

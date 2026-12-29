@@ -16,8 +16,6 @@
 
 One path is a whole life. A second or third is a second or third life's work, never a discount and never a tax. The player always knows what the next step lacks, commits to a trial on purpose, and never loses a rank, an insight or finished training when it fails.
 
-The [methods spec](p2-2-cultivation-methods.md) adds the method that a path is trained through. The numbers below are those of a Common Orthodox method on ordinary ground, and its rules name every rule here that they refine.
-
 Numbers marked *trial* are starting points in `Content/Data/Cultivation.json` and can change after play. They were chosen before the [detailed guides](../cultivation/README.md) were approved. The [open questions](#open-questions) list the ones the [cultivation guide](../cultivation-baseline.md) leaves out and the two that differ from the detailed guides.
 
 ## Features
@@ -83,7 +81,7 @@ Seclusion means safe seclusion. When it is disturbed it ends, and what it has re
 
 ### Saving
 
-20. A saved state holds rank, sessions, deepest demonstration, reserve, injury, trial count and any trial under way for each path, and what the [methods](p2-2-cultivation-methods.md#saving) add. Restoring it gives back exactly the same state.
+20. A saved state holds rank, sessions, deepest demonstration, reserve, injury, trial count and any trial under way for each path. Restoring it gives back exactly the same state.
 21. A state that could not have come from play is refused whole and the present one stays. That covers an unknown schema or depth, a rank off the ladder, a negative or non-finite amount, a trial count above one million or too small for the realm and the trials behind it, a realm entered without its demonstration, a trial begun away from a threshold, together with an injury, a trial or an injury without a single session behind it, an injury away from a threshold, and any reserve or sessions where the path cannot have them.
 22. Amounts above what the present numbers allow are lowered to them, so that retuning never costs a rank. A step inside a realm that this leaves fully trained is entered.
 
@@ -136,10 +134,11 @@ Show trained reserves beside the lotus in order from top to bottom. Blood Essenc
 
 ## Out of scope
 
+- Cultivation methods, evolution, styles, grades and switching.
 - Daos themselves: discovery, synthesis, comparisons and the cost of breadth. This part only stores the deepest demonstration on each path.
 - Dao skills, refinement techniques, Phantom Arts, Domains, soul erosion, backlash and combat. This part charges and drains the reserves. Which art may be used, what it costs and what it does belong to those systems.
 - What a training session, a trial or a healer looks like in the world.
-- Materials. The guide asks for them beside the sessions. The owner left them for later on 29 December 2026. The [methods spec](p2-2-cultivation-methods.md) quotes them and takes none.
+- Materials. The guide asks for them beside the sessions. The owner left them for later on 29 December 2026.
 - Cultivation menus and new key bindings. Development builds have console commands.
 - Applying the body attributes to Hua Yan's movement. Her [v0.3.0](v0.3.0.md) speeds, strides and clips stay as they are.
 - Cultivating NPCs, flight, and return from death.

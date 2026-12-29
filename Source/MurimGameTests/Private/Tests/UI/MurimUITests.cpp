@@ -39,11 +39,12 @@
 #include "Misc/Paths.h"
 #include "UObject/GarbageCollection.h"
 #include "UObject/Package.h"
+#include "Cultivation/MurimCultivationSubsystem.h"
+#include "MurimCultivationModel.h"
 #include "Rendering/SlateRenderer.h"
 #include "RenderingThread.h"
 #include "Settings/MurimUserSettings.h"
 #include "Slate/WidgetRenderer.h"
-#include "Tests/Runtime/MurimCultivationTestHelper.h"
 #include "Tests/Runtime/MurimTestWorldHelper.h"
 #include "TextureResource.h"
 #include "UI/MurimCompassWidget.h"
@@ -393,12 +394,33 @@ void BlitTile(const FPixelCanvas& Src, FPixelCanvas Dst, const FIntPoint& Origin
 		}
 	}
 }
+bool ClimbLotusPath(FMurimCultivationModel& Model, EMurimCultivationPath Path, int32 Stages)
+{
+	while (Model.GetRank(Path).StagesEntered < Stages)
+	{
+		const int32 Before = Model.GetRank(Path).StagesEntered;
+		const bool bTrial = Model.GetRank(Path).IsAtThreshold();
+		Model.Train(Path, Model.GetRemainingSessions(Path));
+		if (bTrial)
+		{
+			const int32 Trial = Model.BeginBreakthrough(Path);
+			if (Trial == 0 || !Model.ResolveBreakthrough(Path, Trial, EMurimTrialOutcome::Success))
+			{
+				return false;
+			}
+		}
+		if (Model.GetRank(Path).StagesEntered != Before + 1)
+		{
+			return false;
+		}
+	}
+	return true;
+}
 } // namespace
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimLotusGuardTest, "MurimGame.UI.LotusGuard.LiveSession", GMurimUiTestFlags)
 bool FMurimLotusGuardTest::RunTest(const FString& Parameters)
 {
-	using namespace MurimCultivationRuntimeTest;
 	FMurimUiTestRig Rig;
 	if (!TestTrue(TEXT("UI world ready"), Rig.Init()))
 	{
@@ -429,18 +451,19 @@ bool FMurimLotusGuardTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Continuous petal light"), Guard.PetalLight(5), 0.5f);
 
 	auto& Model = Cultivation->GetModel();
-	TestTrue(TEXT("Methods"), CultTakeUpMethods(Model));
-	TestTrue(TEXT("Essence first"), CultClimb(Model, ECultPath::Essence, 1));
-	Model.TrySpend(ECultPath::Essence, 30.0);
+	TestTrue(TEXT("Essence first"), ClimbLotusPath(Model, EMurimCultivationPath::Essence, 1));
+	Model.TrySpend(EMurimCultivationPath::Essence, 30.0);
 	Hud->SyncPlayerHud();
 	TestTrue(TEXT("Only the blue path"), !Guard.Reserves[0] && Guard.Reserves[1] && !Guard.Reserves[2]);
 	TestEqual(TEXT("Independent reserve"), Guard.Reserves[1].Get(-1.0f), 0.7f);
-	Model.Train(ECultPath::Body, Model.GetRemainingSessions(ECultPath::Body));
+	Model.Train(EMurimCultivationPath::Body, Model.GetRemainingSessions(EMurimCultivationPath::Body));
 	Hud->SyncPlayerHud();
-	TestTrue(TEXT("Ready before first realm"), Guard.ReadyTrial == ECultPath::Body);
-	TestTrue(TEXT("Body and Soul enter"), CultClimb(Model, ECultPath::Body, 1) && CultClimb(Model, ECultPath::Soul, 1));
-	Model.TrySpend(ECultPath::Body, 82.0);
-	Model.TrySpend(ECultPath::Soul, 100.0);
+	TestTrue(TEXT("Ready before first realm"), Guard.ReadyTrial == EMurimCultivationPath::Body);
+	TestTrue(TEXT("Body and Soul enter"),
+	         ClimbLotusPath(Model, EMurimCultivationPath::Body, 1) &&
+	             ClimbLotusPath(Model, EMurimCultivationPath::Soul, 1));
+	Model.TrySpend(EMurimCultivationPath::Body, 82.0);
+	Model.TrySpend(EMurimCultivationPath::Soul, 100.0);
 	Hud->SyncPlayerHud();
 	TestTrue(TEXT("Fatigue independent of HP"), Guard.bFatigued && !Guard.ReadyTrial && Guard.Health == 0.6875f);
 	TestEqual(TEXT("Empty trained path still has a track"), Guard.Reserves[2].Get(-1.0f), 0.0f);
@@ -471,7 +494,6 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimLotusGuardRender, "MurimGame.UI.LotusGuar
                                  GMurimUiTestFlags | EAutomationTestFlags::NonNullRHI)
 bool FMurimLotusGuardRender::RunTest(const FString& Parameters)
 {
-	using namespace MurimCultivationRuntimeTest;
 	if (!FApp::CanEverRender())
 	{
 		AddInfo(TEXT("Lotus Guard render requires a graphics device."));
@@ -492,11 +514,11 @@ bool FMurimLotusGuardRender::RunTest(const FString& Parameters)
 	}
 	Rig.GM->GetHero()->SetHealth(75.0f);
 	auto& Model = Cultivation->GetModel();
-	CultTakeUpMethods(Model);
 	const double Spend[] = {24, 38, 58};
-	for (const auto Path : CultPaths)
+	for (const EMurimCultivationPath Path :
+	     {EMurimCultivationPath::Body, EMurimCultivationPath::Essence, EMurimCultivationPath::Soul})
 	{
-		CultClimb(Model, Path, 1);
+		ClimbLotusPath(Model, Path, 1);
 		Model.TrySpend(Path, Spend[static_cast<int32>(Path)]);
 	}
 	Hud->SyncPlayerHud();
@@ -556,7 +578,7 @@ bool FMurimLotusGuardRender::RunTest(const FString& Parameters)
 		TestTrue(FString::Printf(TEXT("Full HP and reserves stay visible at %.0f cm/s"), Speed),
 		         Rim.R > 180 && Blood.R > Blood.B + 60);
 	}
-	Model.TrySpend(ECultPath::Body, 60.0);
+	Model.TrySpend(EMurimCultivationPath::Body, 60.0);
 	Hud->SyncPlayerHud();
 	if (!RenderGuard(1920, 1080, Pixels))
 	{

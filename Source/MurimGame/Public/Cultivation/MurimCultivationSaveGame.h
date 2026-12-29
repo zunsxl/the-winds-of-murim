@@ -14,7 +14,7 @@ struct FMurimCultivationPathSave
 	UPROPERTY()
 	int32 StagesEntered = 0;
 	UPROPERTY()
-	int32 Effort = 0;
+	int32 Sessions = 0;
 	UPROPERTY()
 	uint8 DemonstratedDepth = 0;
 	UPROPERTY()
@@ -25,34 +25,6 @@ struct FMurimCultivationPathSave
 	int32 TrialsBegun = 0;
 	UPROPERTY()
 	bool bTrialActive = false;
-	UPROPERTY()
-	uint8 Method = 0;
-	UPROPERTY()
-	int32 ReattunementLeft = 0;
-	UPROPERTY()
-	int32 ReattunementSpan = 0;
-	UPROPERTY()
-	uint8 NextMethod = 0;
-	UPROPERTY()
-	uint8 NextCatalyst = 0;
-	UPROPERTY()
-	double ChangeHoursLeft = 0.0;
-	UPROPERTY()
-	double Stagnation = 0.0;
-};
-
-/** One method on disk. The same fields as FMurimKnownMethod. */
-USTRUCT()
-struct FMurimKnownMethodSave
-{
-	GENERATED_BODY()
-
-	UPROPERTY()
-	bool bKnown = false;
-	UPROPERTY()
-	bool bAttunedBefore = false;
-	UPROPERTY()
-	TArray<uint8> Absorbed; // Three, by the grade it evolved from
 };
 
 /**
@@ -66,7 +38,7 @@ class MURIMGAME_API UMurimCultivationSaveGame : public USaveGame
 
 public:
 	void Write(const FMurimCultivationState& State);
-	/** False if the number of paths, methods, absorbed catalysts or catalysts met is wrong. */
+	/** False if the number of paths is wrong. */
 	bool Read(FMurimCultivationState& OutState) const;
 
 	bool WriteToSlot(const FString& SlotName);
@@ -77,10 +49,4 @@ public:
 	int32 SchemaVersion = 0;
 	UPROPERTY()
 	TArray<FMurimCultivationPathSave> Paths; // Body, Essence, Soul
-	UPROPERTY()
-	TArray<FMurimKnownMethodSave> Methods; // By EMurimCultivationMethod, less one
-	UPROPERTY()
-	TArray<bool> CatalystsMet; // By EMurimEvolutionCatalyst, less one
-	UPROPERTY()
-	double DaoHeart = 0.0;
 };

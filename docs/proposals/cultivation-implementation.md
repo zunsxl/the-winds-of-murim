@@ -17,19 +17,18 @@ Thirty goals (`CUL-01`–`CUL-30`) that together build the approved P2-2 cultiva
 
 > **Locked schedule gate ([DEC-179](../decisions.md#cultivation-systems-expansion)):** Finish and reconcile [PR #129](https://github.com/zunsxl/the-winds-of-murim/pull/129) (`DEC-177` → `DEC-178`/`DEC-179`), then **pause all new cultivation implementation code until Phase 1 (`v0.4.0`–`v0.7.0`) ships.** Phase 1 release order ([DEC-175](../decisions.md#roadmap-order)) is unchanged. Until Phase 1 completes, this document and [`docs/cultivation/`](../cultivation/README.md) serve strictly as the approved P2-2 design blueprint.
 
-Draft [PR #129](https://github.com/zunsxl/the-winds-of-murim/pull/129) (29 December 2026, implementing the core deterministic three-path foundation under its provisional decision `DEC-177`, alongside the `t3/cul-02-essence-reserves` held-art/surroundings trial) is reconciled with `DEC-178` and `DEC-179`. At the owner's request it also carries cultivation methods ([DEC-180](../decisions.md#cultivation-methods), [spec](../specs/p2-2-cultivation-methods.md)). Extend it when P2-2 resumes instead of starting over.
+Draft [PR #129](https://github.com/zunsxl/the-winds-of-murim/pull/129) (29 December 2026, implementing the core deterministic three-path foundation under its provisional decision `DEC-177`, alongside the `t3/cul-02-essence-reserves` held-art/surroundings trial and the Lotus Guard HUD) is reconciled with `DEC-178` and `DEC-179`. Cultivation methods are left out for now. Extend it when P2-2 resumes instead of starting over.
 
 | Goal | In draft PR #129 | Still to do in P2-2 (after Phase 1 ships) |
 |---|---|---|
 | `CUL-01` | Complete 3-path, 9-realm, 4-stage ladder | Nothing |
 | `CUL-02` | All three reserves with trial curves (`cul-02` adds held arts & binary surroundings) | Replace binary favorable flag with 4-tier Yunchuan Ambient Qi Quality; enforce 50% Soul restorative cap |
-| `CUL-03` | 10 ordinary sessions per stage with 2× and 3× cost, 4 method grades, 3 styles, quoted materials, Hua Yan Untrained start | Seclusion-based stage cultivation, 3 path material families (`CUL-21`), the world side of learning a method |
-| `CUL-05` | Exact versioned save/restore of core paths, active trial, methods, re-attunement, stagnation and Dao Heart | Add Foundation quality, pill tolerance, Echo Vessels, Pill Tribulation state; save menu |
+| `CUL-03` | Flat 10 sessions per stage with 2× and 3× cost | 4 Method Grades, 3 Method Styles, seclusion-based stage cultivation, 3 path material families (`CUL-21`), Hua Yan Untrained start |
+| `CUL-05` | Exact versioned save/restore of core paths and active trial | Add Foundation quality, Dao Heart, stagnation/tolerance, method re-attunement, Echo Vessels, Pill Tribulation state; save menu |
 | `CUL-12` | Per-stage Strength, Speed, and Durability curves | Apply to Hua Yan & combat with soft-capped street sprint speed + explosive athletics (`HeroMovement.json` alignment) |
 | `CUL-13` | 5-tier Blood Essence fatigue marks | 4 Body transformation families, selective hardening, non-stacking form lock |
 | `CUL-17` | Realm 4/7/9 gates, preview, and basic trial results | Foundation Quality grades (`Flawed`/`Solid`/`Flawless`), Peak over-tempering, Dao Heart state, concrete bottleneck leads |
 | `CUL-19` | Basic injury state, 48 h treatment timer, retry | Minor Strain vs. Severe Injury combat impairment and 3 world cure routes |
-| `CUL-20` | Two evolution routes for each of the 9 steps, lossless switching, re-attunement | The world side of catalysts and rehearsals, optional change of style during an evolution, traits in combat |
 | `CUL-27` | Realm 9 immortality flag | Path-native reconstruction anchors, hostile seal solo escape, Realms 6–9 non-cultivating Tactical Projections |
 
 PR #129 shows health, trained reserves, fatigue and trial readiness in the [Lotus Guard HUD](../references/hud/README.md). Cultivation menus remain future work.

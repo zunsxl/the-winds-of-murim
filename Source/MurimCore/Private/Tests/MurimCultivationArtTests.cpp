@@ -8,9 +8,7 @@
 #include <cmath>
 #include <limits>
 
-// Written from docs/specs/p2-2-cultivation-paths.md, docs/specs/p2-2-cultivation-methods.md and
-// docs/cultivation-baseline.md, without sight of the model. Every cultivator here trains through Common Orthodox
-// methods, under which the paths are what they were before there were methods.
+// Written from docs/specs/p2-2-cultivation-paths.md and docs/cultivation-baseline.md, without sight of the model.
 namespace MurimCultivationArtTest
 {
 constexpr EAutomationTestFlags Flags = EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext |
@@ -26,14 +24,9 @@ constexpr EMurimCultivationActivity Rest = EMurimCultivationActivity::Rest;
 constexpr EMurimCultivationActivity Circulation = EMurimCultivationActivity::Circulation;
 constexpr EMurimCultivationActivity Seclusion = EMurimCultivationActivity::Seclusion;
 constexpr EMurimCultivationActivity Rehabilitation = EMurimCultivationActivity::Rehabilitation;
-constexpr EMurimCultivationActivity MethodSeclusion = EMurimCultivationActivity::MethodSeclusion;
-constexpr EMurimCultivationActivity Reflection = EMurimCultivationActivity::Reflection;
-constexpr EMurimCultivationActivity AllActivities[] = {
-    Combat, Lull, Rest, Circulation, Seclusion, Rehabilitation, MethodSeclusion, Reflection};
+constexpr EMurimCultivationActivity AllActivities[] = {Combat, Lull, Rest, Circulation, Seclusion, Rehabilitation};
 constexpr EMurimCultivationSurroundings Ordinary = EMurimCultivationSurroundings::Ordinary;
 constexpr EMurimCultivationSurroundings Favorable = EMurimCultivationSurroundings::Favorable;
-constexpr EMurimCultivationSurroundings Thin = EMurimCultivationSurroundings::Thin;
-constexpr EMurimCultivationSurroundings AllSurroundings[] = {Ordinary, Favorable, Thin};
 constexpr double NaN = std::numeric_limits<double>::quiet_NaN();
 constexpr double Endless = std::numeric_limits<double>::infinity();
 constexpr double Largest = std::numeric_limits<double>::max();
@@ -76,42 +69,16 @@ void ExpectAmount(FAutomationTestBase& Test, double Got, double Want, double Who
 
 bool SameState(const FMurimCultivationState& A, const FMurimCultivationState& B)
 {
-	return A == B;
+	return A.SchemaVersion == B.SchemaVersion && A.Paths[0] == B.Paths[0] && A.Paths[1] == B.Paths[1] &&
+	       A.Paths[2] == B.Paths[2];
 }
 
-/** Everything about a path but its reserve, and what belongs to no path. */
+/** Everything about a path but its reserve. */
 bool SameProgress(const FMurimCultivationState& A, const FMurimCultivationState& B, EMurimCultivationPath Path)
 {
-	FMurimCultivationState Want = B;
-	for (const EMurimCultivationPath Other : AllPaths)
-	{
-		if (Other != Path)
-		{
-			Want.Paths[Idx(Other)] = A.Paths[Idx(Other)];
-		}
-	}
-	Want.Paths[Idx(Path)].Reserve = A.Paths[Idx(Path)].Reserve;
-	return A == Want;
-}
-
-/** Learns the Common Orthodox method of every path and practices it at once, as a first method allows. */
-void TakeUpMethods(FMurimCultivationModel& Model)
-{
-	for (const EMurimCultivationMethod Method :
-	     {EMurimCultivationMethod::RiverPoleLoadBreath, EMurimCultivationMethod::LanternSteadyingCurrent,
-	      EMurimCultivationMethod::BellThroughMarketListening})
-	{
-		Model.LearnMethod(Method);
-		Model.BeginSwitch(Method);
-	}
-}
-
-/** Untrained, but ready to train on every path. */
-FMurimCultivationModel NewCultivator(const FMurimCultivationConfig& Config = {})
-{
-	FMurimCultivationModel Model(Config);
-	TakeUpMethods(Model);
-	return Model;
+	FMurimCultivationPathState Mine = A.Paths[Idx(Path)];
+	Mine.Reserve = B.Paths[Idx(Path)].Reserve;
+	return Mine == B.Paths[Idx(Path)];
 }
 
 /** Trains the next step, shows Unity where there is a gate to pass, and leaves the trial to the caller. */
@@ -167,7 +134,7 @@ void PassTicks(FMurimCultivationModel& Model, EMurimCultivationActivity Activity
 /** All three paths at the same stage, with every reserve full. */
 FMurimCultivationModel Triple(FAutomationTestBase& Test, int32 Stages, const FMurimCultivationConfig& Config = {})
 {
-	FMurimCultivationModel Model = NewCultivator(Config);
+	FMurimCultivationModel Model(Config);
 	for (const EMurimCultivationPath Path : AllPaths)
 	{
 		Climb(Test, Model, Path, Stages);
@@ -237,7 +204,6 @@ double HoursToFull(const FMurimCultivationConfig& Config, EMurimCultivationPath 
 	{
 		return Activity != Circulation     ? 0.0
 		       : Surroundings == Favorable ? Config.EssenceFavorableHours
-		       : Surroundings == Thin      ? Config.EssenceThinHours
 		                                   : Config.EssenceHours;
 	}
 	return Activity == Seclusion ? Config.SoulEssenceHours : 0.0;
@@ -284,7 +250,6 @@ FMurimCultivationConfig OddConfig()
 	Config.BloodEssenceRestHours = 0.5;
 	Config.EssenceHours = 10.0;
 	Config.EssenceFavorableHours = 7.0;
-	Config.EssenceThinHours = 18.0;
 	Config.SoulEssenceHours = 40.0;
 	Config.RehabilitationHours = 20.0;
 	Config.InjuredBloodEssenceShare = 0.25;
@@ -317,7 +282,7 @@ bool FMurimCultivationMantleT41Test::RunTest(const FString& Parameters)
 
 	for (const int32 MysticStages : {0, 9})
 	{
-		FMurimCultivationModel Rested = NewCultivator();
+		FMurimCultivationModel Rested;
 		Climb(*this, Rested, Body, 13);
 		Climb(*this, Rested, Essence, MysticStages);
 		Pass(Rested, Circulation, 100.0);
@@ -421,7 +386,7 @@ bool FMurimCultivationArtRefusalT41Test::RunTest(const FString& Parameters)
 		};
 
 		// Untrained, even in the middle of the first trial and beside two trained paths
-		FMurimCultivationModel Novice = NewCultivator();
+		FMurimCultivationModel Novice;
 		Refuses(Novice, Path, 10.0, TEXT("untrained"));
 		for (const EMurimCultivationPath Other : AllPaths)
 		{
@@ -580,8 +545,7 @@ bool FMurimCultivationRunOutT41Test::RunTest(const FString& Parameters)
 	using namespace MurimCultivationArtTest;
 
 	// By hand: 20 seconds of the mantle, then 10 seconds, a ninth of an hour, of recovery
-	const double Ninth[] = {0.0,         100.0 / 9.0, 400.0 / 9.0, 400.0 / 9.0,
-	                        400.0 / 9.0, 400.0 / 9.0, 400.0 / 9.0, 400.0 / 9.0};
+	const double Ninth[] = {0.0, 100.0 / 9.0, 400.0 / 9.0, 400.0 / 9.0, 400.0 / 9.0, 400.0 / 9.0};
 	for (const EMurimCultivationActivity Activity : AllActivities)
 	{
 		FMurimCultivationModel Model = Triple(*this, 13);
@@ -603,9 +567,9 @@ bool FMurimCultivationRunOutT41Test::RunTest(const FString& Parameters)
 				const double Capacity = Full.GetReserveCapacity(Path);
 				for (const EMurimCultivationActivity Activity : AllActivities)
 				{
-					for (const EMurimCultivationSurroundings Surroundings : AllSurroundings)
+					for (const EMurimCultivationSurroundings Surroundings : {Ordinary, Favorable})
 					{
-						if (Surroundings != Ordinary && Activity != Circulation)
+						if (Surroundings == Favorable && Activity != Circulation)
 						{
 							continue; // T-CORE-42 shows that they make no difference there
 						}
@@ -635,11 +599,10 @@ bool FMurimCultivationRunOutT41Test::RunTest(const FString& Parameters)
 							int32 Way = 0;
 							for (FMurimCultivationModel* Each : {&Once, &Cut, &Uneven, &Ticked})
 							{
-								const FString Where =
-								    FString::Printf(TEXT("Numbers %d, stage %d, path %d, activity %d, surroundings %d, "
-								                         "%d ticks, way %d"),
-								                    bOdd ? 1 : 0, Stages, Idx(Path), static_cast<int32>(Activity),
-								                    static_cast<int32>(Surroundings), Ticks, Way++);
+								const FString Where = FString::Printf(
+								    TEXT("Numbers %d, stage %d, path %d, activity %d, favorable %d, %d ticks, way %d"),
+								    bOdd ? 1 : 0, Stages, Idx(Path), static_cast<int32>(Activity),
+								    Surroundings == Favorable ? 1 : 0, Ticks, Way++);
 								ExpectAmount(*this, Each->GetReserve(Path), Want.Reserve, Capacity, Where);
 								Expect(*this, Each->GetReserve(Path) >= 0.0, Where + TEXT(", never below zero"));
 								Expect(*this, Want.bHeld == (Ticks < 400), Where + TEXT(", the end by hand"));
@@ -696,10 +659,10 @@ bool FMurimCultivationNoRecoveryT41Test::RunTest(const FString& Parameters)
 		const double Capacity = Half.GetReserveCapacity(Path);
 		for (const EMurimCultivationActivity Activity : AllActivities)
 		{
-			for (const EMurimCultivationSurroundings Surroundings : AllSurroundings)
+			for (const EMurimCultivationSurroundings Surroundings : {Ordinary, Favorable})
 			{
-				const FString Where = FString::Printf(TEXT("Path %d, activity %d, surroundings %d"), Idx(Path),
-				                                      static_cast<int32>(Activity), static_cast<int32>(Surroundings));
+				const FString Where = FString::Printf(TEXT("Path %d, activity %d, favorable %d"), Idx(Path),
+				                                      static_cast<int32>(Activity), Surroundings == Favorable ? 1 : 0);
 				FMurimCultivationModel Holding = Half;
 				FMurimCultivationModel Free = Half;
 				const int64 Art = Hold(*this, Holding, Path, Capacity / 100.0);
@@ -823,7 +786,7 @@ bool FMurimCultivationArtNumbersT41Test::RunTest(const FString& Parameters)
 {
 	using namespace MurimCultivationArtTest;
 
-	FMurimCultivationModel Model = NewCultivator();
+	FMurimCultivationModel Model;
 	TArray<int64> Numbers;
 	const FMurimCultivationState Trained = Triple(*this, 1).GetState();
 	FMurimCultivationConfig Broken;
@@ -831,7 +794,6 @@ bool FMurimCultivationArtNumbersT41Test::RunTest(const FString& Parameters)
 	for (int32 Round = 0; Round < 24; ++Round)
 	{
 		const FString Where = FString::Printf(TEXT("Round %d"), Round);
-		TakeUpMethods(Model); // Starting over forgets them
 		for (const EMurimCultivationPath Path : AllPaths)
 		{
 			Climb(*this, Model, Path, 1);
@@ -923,7 +885,7 @@ bool FMurimCultivationArtSavedT41Test::RunTest(const FString& Parameters)
 		{
 			FMurimCultivationState Bad = Untouched;
 			FMurimCultivationPathState& Mine = Bad.Paths[Idx(Path)];
-			Bad.SchemaVersion = Sort == 0 ? 1 : 2;
+			Bad.SchemaVersion = Sort == 0 ? 2 : 1;
 			Mine.Reserve = Sort == 1 ? -1.0 : Sort == 2 ? NaN : Sort == 3 ? Endless : Mine.Reserve;
 			Mine.StagesEntered = Sort == 4 ? 37 : Mine.StagesEntered;
 			Mine.TrialsBegun = Sort == 5 ? 0 : Mine.TrialsBegun;
@@ -1055,7 +1017,7 @@ bool FMurimCultivationArtThroughT41Test::RunTest(const FString& Parameters)
 	ExpectAmount(*this, Cracked.GetReserve(Body), 25.0, 100.0, TEXT("Half of the fifty that a fractured body holds"));
 
 	// Blocked channels still pay for an art, but no circulation brings the Essence back after it
-	for (const EMurimCultivationSurroundings Surroundings : AllSurroundings)
+	for (const EMurimCultivationSurroundings Surroundings : {Ordinary, Favorable})
 	{
 		FMurimCultivationModel Blocked = Triple(*this, 4);
 		const int64 Veil = Hold(*this, Blocked, Essence, Blocked.GetReserve(Essence));
@@ -1378,7 +1340,7 @@ bool FMurimCultivationArtFatigueT41Test::RunTest(const FString& Parameters)
 	// The other two reserves tire nobody, with a trained body or without one
 	for (const int32 BodyStages : {0, 13})
 	{
-		FMurimCultivationModel Dual = NewCultivator();
+		FMurimCultivationModel Dual;
 		Climb(*this, Dual, Body, BodyStages);
 		for (const EMurimCultivationPath Path : {Essence, Soul})
 		{
@@ -1595,8 +1557,8 @@ bool FMurimCultivationArtRandomT41Test::RunTest(const FString& Parameters)
 			}
 			else
 			{
-				const EMurimCultivationActivity Activity = AllActivities[Rng.NextIntRange(0, 7)];
-				const EMurimCultivationSurroundings Surroundings = AllSurroundings[Rng.NextIntRange(0, 2)];
+				const EMurimCultivationActivity Activity = AllActivities[Rng.NextIntRange(0, 5)];
+				const EMurimCultivationSurroundings Surroundings = Rng.NextIntRange(0, 1) == 0 ? Ordinary : Favorable;
 				const double Hours = 0.001 * std::pow(20000.0, Rng.NextDouble01()); // Up to 20
 				for (const EMurimCultivationPath Each : AllPaths)
 				{
@@ -1659,9 +1621,8 @@ bool FMurimCultivationArtRandomT41Test::RunTest(const FString& Parameters)
 	return !HasAnyErrors();
 }
 
-// T-CORE-42: AC-012, rules 12, 15 and 16. From empty, circulation fills Essence in 8 hours, 4 where the surroundings
-// are good and 16 on thin ground (methods rule 12), at any capacity, in one stretch or by the tick, and in proportion
-// when the surroundings change on the way.
+// T-CORE-42: AC-012, rules 12, 15 and 16. From empty, circulation fills Essence in 8 hours, or 4 where the surroundings
+// are good, at any capacity, in one stretch or by the tick, and in proportion when the surroundings change on the way.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimCultivationFavorableT42Test, "MurimCore.Cultivation.T_CORE_42_EightHoursOrFour",
                                  MurimCultivationArtTest::Flags)
 
@@ -1675,19 +1636,14 @@ bool FMurimCultivationFavorableT42Test::RunTest(const FString& Parameters)
 		const FMurimCultivationConfig Config = bOdd ? OddConfig() : FMurimCultivationConfig{};
 		const int32 SlowHours = bOdd ? 10 : 8;
 		const int32 FastHours = bOdd ? 7 : 4;
-		const int32 ThinHours = bOdd ? 18 : 16;
-		const auto HoursIn = [SlowHours, FastHours, ThinHours](EMurimCultivationSurroundings Surroundings)
-		{
-			return Surroundings == Favorable ? FastHours : Surroundings == Thin ? ThinHours : SlowHours;
-		};
 		for (const int32 Stages : {1, 8, 25, 36})
 		{
 			FMurimCultivationModel Empty = Triple(*this, Stages, Config);
 			EmptyAll(*this, Empty);
 			const double Capacity = Empty.GetReserveCapacity(Essence);
-			for (const EMurimCultivationSurroundings Surroundings : AllSurroundings)
+			for (const EMurimCultivationSurroundings Surroundings : {Ordinary, Favorable})
 			{
-				const int32 ToFull = HoursIn(Surroundings);
+				const int32 ToFull = Surroundings == Favorable ? FastHours : SlowHours;
 				const FString Where =
 				    FString::Printf(TEXT("Numbers %d, stage %d, %d hours"), bOdd ? 1 : 0, Stages, ToFull);
 				FMurimCultivationModel Hourly = Empty;
@@ -1712,18 +1668,16 @@ bool FMurimCultivationFavorableT42Test::RunTest(const FString& Parameters)
 				}
 			}
 
-			// Half of it in each place, for any two places in either order
-			for (const EMurimCultivationSurroundings First : AllSurroundings)
+			// Half of it in each place, in either order
+			for (const bool bFastFirst : {false, true})
 			{
-				for (const EMurimCultivationSurroundings Second : AllSurroundings)
-				{
-					FMurimCultivationModel Moving = Empty;
-					Pass(Moving, Circulation, 0.5 * HoursIn(First), Body, First);
-					ExpectAmount(*this, Moving.GetReserve(Essence), 0.5 * Capacity, Capacity,
-					             TEXT("Half in one place"));
-					Pass(Moving, Circulation, 0.5 * HoursIn(Second), Body, Second);
-					ExpectExact(*this, Moving.GetReserve(Essence), Capacity, TEXT("The other half in the other"));
-				}
+				FMurimCultivationModel Moving = Empty;
+				Pass(Moving, Circulation, 0.5 * (bFastFirst ? FastHours : SlowHours), Body,
+				     bFastFirst ? Favorable : Ordinary);
+				ExpectAmount(*this, Moving.GetReserve(Essence), 0.5 * Capacity, Capacity, TEXT("Half in one place"));
+				Pass(Moving, Circulation, 0.5 * (bFastFirst ? SlowHours : FastHours), Body,
+				     bFastFirst ? Ordinary : Favorable);
+				ExpectExact(*this, Moving.GetReserve(Essence), Capacity, TEXT("The other half in the other"));
 			}
 		}
 	}
@@ -1731,23 +1685,18 @@ bool FMurimCultivationFavorableT42Test::RunTest(const FString& Parameters)
 	// A place that is no better than another is allowed by the numbers and makes no difference
 	FMurimCultivationConfig Plain;
 	Plain.EssenceFavorableHours = Plain.EssenceHours;
-	Plain.EssenceThinHours = Plain.EssenceHours;
 	FMurimCultivationModel Here = Triple(*this, 5, Plain);
 	ExpectExact(*this, Here.GetConfig().EssenceFavorableHours, 8.0, TEXT("The numbers are taken"));
 	EmptyAll(*this, Here);
-	ExpectExact(*this, Here.GetConfig().EssenceThinHours, 8.0, TEXT("All of them"));
 	FMurimCultivationModel There = Here;
-	FMurimCultivationModel Yonder = Here;
 	Pass(Here, Circulation, 3.0, Body, Ordinary);
 	Pass(There, Circulation, 3.0, Body, Favorable);
-	Pass(Yonder, Circulation, 3.0, Body, Thin);
 	Expect(*this, SameState(Here.GetState(), There.GetState()), TEXT("Equal numbers, equal places"));
-	Expect(*this, SameState(Here.GetState(), Yonder.GetState()), TEXT("Equal numbers, equal thin ground"));
 	return !HasAnyErrors();
 }
 
-// T-CORE-42: AC-012, rules 15 and 17. Good surroundings and thin ground do nothing for the other reserves, in any other
-// activity, for an injury, for a blocked channel or for a reserve under a held art.
+// T-CORE-42: AC-012, rules 15 and 17. Good surroundings do nothing for the other reserves, in any other activity, for
+// an injury, for a blocked channel or for a reserve under a held art.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimCultivationNothingElseT42Test,
                                  "MurimCore.Cultivation.T_CORE_42_NothingButCirculation",
                                  MurimCultivationArtTest::Flags)
@@ -1787,34 +1736,26 @@ bool FMurimCultivationNothingElseT42Test::RunTest(const FString& Parameters)
 						                    bHolding ? 1 : 0, static_cast<int32>(Activity), Hours, Idx(Treated));
 						FMurimCultivationModel Plain = Start;
 						Pass(Plain, Activity, Hours, Treated, Ordinary);
-						for (const EMurimCultivationSurroundings Elsewhere : {Favorable, Thin})
+						FMurimCultivationModel Good = Start;
+						Pass(Good, Activity, Hours, Treated, Favorable);
+						const FMurimCultivationState Here = Plain.GetState();
+						const FMurimCultivationState There = Good.GetState();
+						Expect(*this, Here.Paths[0] == There.Paths[0] && Here.Paths[2] == There.Paths[2],
+						       Where + TEXT(": Body and Soul do not notice"));
+						const bool bFaster = Activity == Circulation && Hurt != 1 && !bHolding;
+						if (bFaster)
 						{
-							const FString Place =
-							    Where + FString::Printf(TEXT(", surroundings %d"), static_cast<int32>(Elsewhere));
-							FMurimCultivationModel Other = Start;
-							Pass(Other, Activity, Hours, Treated, Elsewhere);
-							const FMurimCultivationState Here = Plain.GetState();
-							const FMurimCultivationState There = Other.GetState();
-							Expect(*this, Here.Paths[0] == There.Paths[0] && Here.Paths[2] == There.Paths[2],
-							       Place + TEXT(": Body and Soul do not notice"));
-							const bool bDiffers = Activity == Circulation && Hurt != 1 && !bHolding;
-							if (bDiffers)
-							{
-								const double Capacity = Other.GetReserveCapacity(Essence);
-								const double ToFull = Elsewhere == Favorable ? 4.0 : 16.0;
-								ExpectAmount(*this, Other.GetReserve(Essence),
-								             std::fmin(Capacity, Capacity * Hours / ToFull), Capacity,
-								             Place + TEXT(": four hours, or sixteen"));
-								ExpectAmount(*this, Plain.GetReserve(Essence),
-								             std::fmin(Capacity, Capacity * Hours / 8.0), Capacity,
-								             Place + TEXT(": eight hours"));
-								Expect(*this, SameProgress(Here, There, Essence),
-								       Place + TEXT(": only the reserve differs"));
-							}
-							else
-							{
-								Expect(*this, SameState(Here, There), Place + TEXT(": Essence does not notice"));
-							}
+							const double Capacity = Good.GetReserveCapacity(Essence);
+							ExpectAmount(*this, Good.GetReserve(Essence), std::fmin(Capacity, Capacity * Hours / 4.0),
+							             Capacity, Where + TEXT(": four hours"));
+							ExpectAmount(*this, Plain.GetReserve(Essence), std::fmin(Capacity, Capacity * Hours / 8.0),
+							             Capacity, Where + TEXT(": eight hours"));
+							Expect(*this, SameProgress(Here, There, Essence),
+							       Where + TEXT(": only the reserve differs"));
+						}
+						else
+						{
+							Expect(*this, Here.Paths[1] == There.Paths[1], Where + TEXT(": Essence does not notice"));
 						}
 					}
 				}
@@ -1838,7 +1779,7 @@ bool FMurimCultivationNothingElseT42Test::RunTest(const FString& Parameters)
 }
 
 // T-CORE-42: C21, AC-007, AC-012. All reserves start empty. Each at its own best rest, Blood Essence is full first and
-// Soul Essence last, in any surroundings and at the closest numbers the ranges allow.
+// Soul Essence last, in either surroundings and at the closest numbers the ranges allow.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimCultivationFullOrderT42Test, "MurimCore.Cultivation.T_CORE_42_OrderToFull",
                                  MurimCultivationArtTest::Flags)
 
@@ -1851,15 +1792,14 @@ bool FMurimCultivationFullOrderT42Test::RunTest(const FString& Parameters)
 	Closest.BloodEssenceLullHours = 2.0;
 	Closest.EssenceFavorableHours = 4.0;
 	Closest.EssenceHours = 4.0;
-	Closest.EssenceThinHours = 4.0;
 	Closest.SoulEssenceHours = 8.0;
 	struct FSetting
 	{
 		FMurimCultivationConfig Config;
-		int32 Minutes[6]; // Rest, lull, favorable, ordinary and thin circulation, seclusion
+		int32 Minutes[5]; // Rest, lull, favorable and ordinary circulation, seclusion
 	};
-	const FSetting Settings[] = {{FMurimCultivationConfig{}, {15, 60, 240, 480, 960, 5760}},
-	                             {Closest, {60, 120, 240, 240, 240, 480}}};
+	const FSetting Settings[] = {{FMurimCultivationConfig{}, {15, 60, 240, 480, 5760}},
+	                             {Closest, {60, 120, 240, 240, 480}}};
 	for (const FSetting& Setting : Settings)
 	{
 		for (const int32 Stages : {1, 25, 36})
@@ -1884,22 +1824,21 @@ bool FMurimCultivationFullOrderT42Test::RunTest(const FString& Parameters)
 			const int32 Waiting = MinutesToFull(Body, Lull, Ordinary);
 			const int32 Good = MinutesToFull(Essence, Circulation, Favorable);
 			const int32 Usual = MinutesToFull(Essence, Circulation, Ordinary);
-			const int32 Barren = MinutesToFull(Essence, Circulation, Thin);
 			const int32 Secluded = MinutesToFull(Soul, Seclusion, Ordinary);
-			const FString Got = FString::Printf(TEXT("Stage %d: %d, %d, %d, %d, %d and %d minutes"), Stages, Resting,
-			                                    Waiting, Good, Usual, Barren, Secluded);
+			const FString Got = FString::Printf(TEXT("Stage %d: %d, %d, %d, %d and %d minutes"), Stages, Resting,
+			                                    Waiting, Good, Usual, Secluded);
 			Expect(*this,
 			       Resting == Setting.Minutes[0] && Waiting == Setting.Minutes[1] && Good == Setting.Minutes[2] &&
-			           Usual == Setting.Minutes[3] && Barren == Setting.Minutes[4] && Secluded == Setting.Minutes[5],
+			           Usual == Setting.Minutes[3] && Secluded == Setting.Minutes[4],
 			       Got);
-			Expect(*this, Resting < Good && Waiting < Good && Good <= Usual && Usual <= Barren && Barren < Secluded,
+			Expect(*this, Resting < Good && Waiting < Good && Good <= Usual && Usual < Secluded,
 			       Got + TEXT(", Blood Essence first and Soul Essence last"));
 
 			// Within the same circulation the body is rested long before the Essence is back
-			for (const EMurimCultivationSurroundings Surroundings : AllSurroundings)
+			for (const EMurimCultivationSurroundings Surroundings : {Ordinary, Favorable})
 			{
 				Expect(*this, MinutesToFull(Body, Circulation, Surroundings) == Setting.Minutes[0],
-				       Got + TEXT(", the body rests as fast in any place"));
+				       Got + TEXT(", the body rests as fast in either place"));
 			}
 		}
 	}

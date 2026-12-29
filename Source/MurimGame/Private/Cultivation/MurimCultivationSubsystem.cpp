@@ -48,21 +48,6 @@ FMurimCultivationModel& UMurimCultivationSubsystem::GetModel()
 	return Model;
 }
 
-int32 UMurimCultivationSubsystem::Train(EMurimCultivationPath Path, int32 Sessions)
-{
-	return GetModel().Train(Path, Sessions, Pastime.Surroundings);
-}
-
-FMurimPublicStanding UMurimCultivationSubsystem::ReportWitnessedPractice(EMurimCultivationPath Path)
-{
-	const FMurimPublicStanding Standing = GetModel().GetPublicStanding(Path);
-	if (Standing.Regard == EMurimPublicRegard::Condemned)
-	{
-		PracticeWitnessed.Broadcast(Path, Standing);
-	}
-	return Standing;
-}
-
 void UMurimCultivationSubsystem::SetActivity(EMurimCultivationActivity Activity, EMurimCultivationPath TreatedPath)
 {
 	CatchUpWithClock();
