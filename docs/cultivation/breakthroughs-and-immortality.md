@@ -8,7 +8,7 @@ This document defines the detailed mechanics for crossing cultivation realms, su
 
 ## Scope, status and governance
 
-The current build (`v0.3.0`) has no playable breakthrough, tribulation, or immortality system. Preliminary `MurimCore` gate and injury data structures exist only on draft PR #129 (`DEC-177`, to be reconciled with `DEC-178` and `DEC-179` before Phase 2 implementation). This document is a target design specification for **P2-2**; every numeric threshold, wave count, modifier, and recovery duration below is a **trial value** held in data until paired P2-2 product and technical specs ([PROC-001](../decisions.md#standing-rules)) adopt them.
+The current build (`v0.3.0`) has no playable breakthrough, tribulation, or immortality system. Preliminary `MurimCore` gate and injury data structures exist only in PR #129 (`DEC-177`), together with the style, stagnation and Dao Heart inputs that a trial needs ([DEC-180](../decisions.md#cultivation-methods)). This document is a target design specification for **P2-2**; every numeric threshold, wave count, modifier, and recovery duration below is a **trial value** held in data until paired P2-2 product and technical specs ([PROC-001](../decisions.md#standing-rules)) adopt them.
 
 ### Locked invariants (`DEC-178` & `DEC-179`)
 

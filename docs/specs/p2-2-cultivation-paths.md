@@ -8,13 +8,15 @@
 
 **Scope:** The Body, Essence and Soul paths, nine realms each, four stages per realm. Nothing else of P2-2.
 
-**Authority:** [DEC-177](../decisions.md#cultivation-paths) · [Cultivation and the Dao](../cultivation-baseline.md) · [Vision](../vision.md#2-travel-and-cultivation) · [Standing rules](../decisions.md#standing-rules) · [Technical specification](p2-2-cultivation-paths-technical-spec.md)
+**Authority:** [DEC-177](../decisions.md#cultivation-paths) · [DEC-178](../decisions.md#cultivation-baseline) · [DEC-179](../decisions.md#cultivation-systems-expansion) · [Cultivation and the Dao](../cultivation-baseline.md) · [Vision](../vision.md#2-travel-and-cultivation) · [Standing rules](../decisions.md#standing-rules) · [Technical specification](p2-2-cultivation-paths-technical-spec.md)
 
 **Release goal.** A cultivator can climb any one of three separate paths from untrained to immortal, or divide the same effort between them, and every step, failure, recovery and saved game treats the three paths as three.
 
 ## Intent and feel
 
 One path is a whole life. A second or third is a second or third life's work, never a discount and never a tax. The player always knows what the next step lacks, commits to a trial on purpose, and never loses a rank, an insight or finished training when it fails.
+
+The [methods spec](p2-2-cultivation-methods.md) adds the method that a path is trained through. The numbers below are those of a Common Orthodox method on ordinary ground, and its rules name every rule here that they refine.
 
 Numbers marked *trial* are starting points in `Content/Data/Cultivation.json` and can change after play. Those that the [cultivation guide](../cultivation-baseline.md) gives are used as given. The [open questions](#open-questions) list the ones it leaves out.
 
@@ -69,7 +71,7 @@ Numbers marked *trial* are starting points in `Content/Data/Cultivation.json` an
 | Seclusion | As at rest | None | A quarter per day, full in 96 h | None |
 | Rehabilitation | As at rest | None | None | Heals the treated path |
 
-16. Dividing the same time into smaller parts gives the same result. For that reason amounts within a billionth of an uninjured full reserve count as equal: when a reserve is full or empty, when something is spent and at the fatigue marks. A billionth of a treatment counts as no time when an injury heals.
+16. Dividing the same time into smaller parts gives the same result. For that reason amounts within a billionth of an uninjured full reserve count as equal: when a reserve is full or empty, when something is spent and at the fatigue marks. Up to a ten-millionth of an hour counts as no time when a held art empties a reserve. A billionth of a treatment counts as no time when an injury heals.
 17. While Body is injured its reserve holds half as much (*trial*), and anything above that is lost at once. It still fills in the same time. While Essence is injured, circulation restores no Essence. A Soul injury has no effect here beyond barring the next trial, because the sensing it disturbs is not built yet.
 
 Seclusion means safe seclusion. When it is disturbed it ends, and what it has restored stays. Rules 23 to 27 cover arts that are held.
@@ -81,7 +83,7 @@ Seclusion means safe seclusion. When it is disturbed it ends, and what it has re
 
 ### Saving
 
-20. A saved state holds rank, sessions, deepest demonstration, reserve, injury, trial count and any trial under way for each path. Restoring it gives back exactly the same state.
+20. A saved state holds rank, sessions, deepest demonstration, reserve, injury, trial count and any trial under way for each path, and what the [methods](p2-2-cultivation-methods.md#saving) add. Restoring it gives back exactly the same state.
 21. A state that could not have come from play is refused whole and the present one stays. That covers an unknown schema or depth, a rank off the ladder, a negative or non-finite amount, a trial count above one million or too small for the realm and the trials behind it, a realm entered without its demonstration, a trial begun away from a threshold, together with an injury, a trial or an injury without a single session behind it, an injury away from a threshold, and any reserve or sessions where the path cannot have them.
 22. Amounts above what the present numbers allow are lowered to them, so that retuning never costs a rank. A step inside a realm that this leaves fully trained is entered.
 
@@ -134,7 +136,7 @@ No art is needed. This part adds no model, effect, screen, icon or sound.
 - Daos themselves: discovery, synthesis, comparisons and the cost of breadth. This part only stores the deepest demonstration on each path.
 - Dao skills, refinement techniques, Phantom Arts, Domains, soul erosion, backlash and combat. This part charges and drains the reserves. Which art may be used, what it costs and what it does belong to those systems.
 - What a training session, a trial or a healer looks like in the world.
-- Materials. The guide asks for them beside the sessions. The owner left them for later on 29 December 2026.
+- Materials. The guide asks for them beside the sessions. The owner left them for later on 29 December 2026. The [methods spec](p2-2-cultivation-methods.md) quotes them and takes none.
 - Any screen or key. Development builds have console commands.
 - Applying the body attributes to Hua Yan's movement. Her [v0.3.0](v0.3.0.md) speeds, strides and clips stay as they are.
 - Cultivating NPCs, flight, and return from death.

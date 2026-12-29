@@ -8,11 +8,13 @@
 
 **Implementation baseline:** `16453b1e57df4ea6d868bcd6b5b0985d6a8681f7`
 
-**Authority:** [DEC-177](../decisions.md#cultivation-paths) · [Cultivation and the Dao](../cultivation-baseline.md) · [Standing rules](../decisions.md#standing-rules)
+**Authority:** [DEC-177](../decisions.md#cultivation-paths) · [DEC-178](../decisions.md#cultivation-baseline) · [DEC-179](../decisions.md#cultivation-systems-expansion) · [Cultivation and the Dao](../cultivation-baseline.md) · [Standing rules](../decisions.md#standing-rules)
 
 ---
 
 ## Overview
+
+The [methods technical spec](p2-2-cultivation-methods-technical-spec.md) extends what follows with methods, more data keys, commands and the second schema of the saved state.
 
 A pure model in `MurimCore` holds the rules and the state of all three paths. `MurimGame` gives it time, numbers from a file, a place to save and console commands. No map, asset, input, screen or existing model changes.
 

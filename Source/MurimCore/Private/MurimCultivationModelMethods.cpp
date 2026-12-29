@@ -159,7 +159,8 @@ int32 FMurimCultivationModel::GetSessionEffort(const FMurimCultivationPathState&
 	    GetMethodRate(State.Method, GetMethodGrade(State.Method), State.ReattunementLeft, State.ReattunementSpan) *
 	    ApplyGround(State.Method, GroundRates[static_cast<int32>(Ground)]) *
 	    StagnationRates[static_cast<int32>(BandOf(State.Stagnation))];
-	return FMath::Max(1, FMath::RoundToInt32(Rate * MurimCultivation::EffortPerSession));
+	// A half counts up, even where the product came out a hair below it.
+	return FMath::Max(1, FMath::RoundToInt32(Rate * MurimCultivation::EffortPerSession + 1.0e-6));
 }
 
 double FMurimCultivationModel::GetTrainingRate(EMurimCultivationPath Path, EMurimCultivationSurroundings Ground) const

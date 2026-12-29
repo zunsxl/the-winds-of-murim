@@ -37,7 +37,7 @@ Progress towards a stage is a whole number of thousandths of an ordinary session
 
 *grade × attunement, not below the floor while attuning* × *Unorthodox rate* × *ground* × *stagnation band*.
 
-Whole numbers keep sums exact, so how sessions are divided into calls never matters. `Practice` does one session on a path state: effort, stage, attunement, stagnation. `Train` runs it on the real state. `GetRemainingSessions`, `GetSessionsTo` and the breakthrough preview run it on a copy and count, so a forecast can never differ from what happens when the sessions follow one another at once. Time between Unorthodox sessions clears stagnation and can only make the real number smaller.
+A half counts up. Whole numbers keep sums exact, so how sessions are divided into calls never matters. `Practice` does one session on a path state: effort, stage, attunement, stagnation. `Train` runs it on the real state. `GetRemainingSessions`, `GetSessionsTo` and the breakthrough preview run it on a copy and count, so a forecast can never differ from what happens when the sessions follow one another at once. Time between Unorthodox sessions clears stagnation and can only make the real number smaller.
 
 `Train` stops when a stage has been entered or a threshold's step is trained. At a threshold effort stops at the full stage. Without anything to train it goes on only while the method attunes.
 
@@ -131,8 +131,14 @@ They follow the [conventions of the others](p2-2-cultivation-paths-technical-spe
 
 ## Test plan
 
+The first four rows stand for tests of the [three paths](p2-2-cultivation-paths-technical-spec.md#test-plan), which run under Common Orthodox methods and keep every expected number.
+
 | ID | Proves |
 |---|---|
+| T-CORE-32 | The ladder is climbed as before |
+| T-CORE-40 | Every config range, the new ones included, and the fallback to the compiled numbers |
+| T-CORE-42 | Circulation on ordinary, favorable and thin ground |
+| T-ENG-57 | The shipped data file equals the compiled numbers, the new keys included |
 | T-CORE-43 | An empty start, the catalog, learning, the first method, and no training without one |
 | T-CORE-44 | The worth of a session by grade, style and ground, what is left over, prices and drains, material quotes, and the cost of one, two and three paths |
 | T-CORE-45 | Every step by both routes, every refusal, all eight ways to Supreme, and a whole ascent on each path, evolved and unevolved |

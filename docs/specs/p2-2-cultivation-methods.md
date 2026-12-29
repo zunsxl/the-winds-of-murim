@@ -60,7 +60,7 @@ The rules of the [three paths](p2-2-cultivation-paths.md#rules) stay in force. W
 ### Grades
 
 6. An ordinary session is worth 1. The grade multiplies that by 1.00, 1.15, 1.30 or 1.50. A stage needs the worth of 10 ordinary sessions, as before.
-7. A session's worth is rounded once, to a thousandth, after everything that bears on it has been multiplied: grade, attunement, style, ground and stagnation. What is left over when a stage inside a realm is trained counts towards the next stage. At the end of a realm nothing is left over, because work for a realm cannot begin before it is entered. *(Refines paths rules 2 and 8.)*
+7. A session's worth is rounded once, to a thousandth with a half counting up, after everything that bears on it has been multiplied: grade, attunement, style, ground and stagnation. What is left over when a stage inside a realm is trained counts towards the next stage. At the end of a realm nothing is left over, because work for a realm cannot begin before it is entered. *(Refines paths rules 2 and 8.)*
 8. Spending and held arts take less from the path's reserve with a higher grade: 0%, 3%, 6% or 10% less than listed. Capacities and recovery do not change. *(Refines paths rules 14 and 23.)*
 9. A method has one trait for each grade above Common. A **sustained** trait makes held arts drain another 5% less. A **burst** trait makes one-off costs another 5% lower. The shares add up. Traits work only while the practiced method is fully attuned.
 10. No grade opens a gate, replaces a demonstration, skips a trial or caps a realm. Any method of any grade can be practiced at any rank. Two paths at equal ranks with methods of the same grade and style still cost exactly twice as much as one, and three exactly three times.

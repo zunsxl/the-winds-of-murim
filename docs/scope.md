@@ -33,7 +33,7 @@ These are planning slots. Their order can change once the city systems work toge
 | P2-5 | Ascend to the Radiant Celestial Courts above Rime Peak and explore the [Garden of Immortals](art-direction.md#garden-of-immortals). | P2-2 |
 | P2-6 | Create a character and choose a martial origin. | Phase 1 |
 
-The [three cultivation paths](specs/p2-2-cultivation-paths.md) of P2-2 are implemented in code ahead of their slot under [DEC-177](decisions.md#cultivation-paths). They have no screen and no version number. The rest of P2-2 and the order of this roadmap are unchanged.
+The [three cultivation paths](specs/p2-2-cultivation-paths.md) of P2-2 and [their methods](specs/p2-2-cultivation-methods.md) are implemented in code ahead of their slot under [DEC-177](decisions.md#cultivation-paths) and [DEC-180](decisions.md#cultivation-methods). They have no screen and no version number. The rest of P2-2 and the order of this roadmap are unchanged.
 
 ## Deferred work
 

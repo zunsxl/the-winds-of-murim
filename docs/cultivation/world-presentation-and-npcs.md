@@ -146,7 +146,7 @@ Follow the approved **sumi-ink lacquer (`#1E1C1A`) and Song xuan-paper** HUD/mod
 
 ### Persistence boundaries (`CUL-05`)
 
-Draft PR #129 already ships versioned, CRC-32-checksummed deterministic save/restore (`UMurimCultivationSaveGame` + `FMurimCultivationState`) covering ranks, sessions, deepest demonstration, reserves, injuries, and active trials. Future P2-2 paired specs extend this versioned schema additively to preserve:
+Draft PR #129 already ships versioned, CRC-32-checksummed deterministic save/restore (`UMurimCultivationSaveGame` + `FMurimCultivationState`) covering ranks, sessions, deepest demonstration, reserves, injuries, active trials, and [methods with their residue](../specs/p2-2-cultivation-methods.md). Future P2-2 paired specs extend this versioned schema additively to preserve:
 
 - Active method ID, grade, style, evolution milestones, and re-attunement progress per path;
 - Per-realm Foundation Quality grades (`Flawed`/`Solid`/`Flawless`), Dao Heart stability, stagnation/impurity levels, pill diminishing-return counters, and combat Soul Erosion;

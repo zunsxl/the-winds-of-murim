@@ -6,7 +6,7 @@
 
 This folder fleshes out the individual cultivation systems approved for roadmap slot **P2-2** (with regional tie-ins in `P2-3`–`P2-5`). **[`docs/cultivation-baseline.md`](../cultivation-baseline.md)** remains the canonical `DEC-178` cross-system charter; the six guides below define each subsystem's concrete mechanics, trial values, `MurimCore`/`MurimGame` boundaries ([PROC-005/006](../decisions.md#standing-rules)), and acceptance cases (`C01`–`C38`).
 
-> **Delivery gate (`DEC-179`):** Draft PR #129 (`DEC-177`) builds the core deterministic three-path ladder and reserve foundation ahead of slot (with no UI). **All further cultivation implementation code is paused after PR #129 until Phase 1 (`v0.4.0`–`v0.7.0`) ships.** Phase 1 release order ([DEC-175](../decisions.md#roadmap-order)) is unchanged.
+> **Delivery gate (`DEC-179`):** PR #129 builds the core deterministic [three-path ladder and reserves](../specs/p2-2-cultivation-paths.md) (`DEC-177`) and [cultivation methods](../specs/p2-2-cultivation-methods.md) ([DEC-180](../decisions.md#cultivation-methods)) ahead of slot (with no UI). **All further cultivation implementation code is paused after PR #129 until Phase 1 (`v0.4.0`–`v0.7.0`) ships.** Phase 1 release order ([DEC-175](../decisions.md#roadmap-order)) is unchanged.
 
 ## The Six Modular System Guides
 
@@ -35,9 +35,9 @@ See [`../proposals/cultivation-implementation.md`](../proposals/cultivation-impl
 |---|---|---:|---|---|---|
 | **CUL-01** | Three cultivation paths | 1 | Done in PR #129 | [Charter](../cultivation-baseline.md) · [Index](README.md) | Locked ladder (9 realms × 4 stages × 3 paths) |
 | **CUL-02** | Three reserves | 1 | Done in PR #129 + `cul-02` | [Alchemy & Resources](alchemy-and-resources.md) · [Charter](../cultivation-baseline.md) | Regional Ambient Qi Quality tiers replace binary surroundings |
-| **CUL-03** | Methods and training costs | 1 | Sessions only in PR #129 | [Methods & Training](methods-and-training.md) · [Alchemy & Resources](alchemy-and-resources.md) | 4 grades, 3 styles, switching re-attunement; 3 material families |
+| **CUL-03** | Methods and training costs | 1 | Sessions and methods in PR #129; drills and materials open | [Methods & Training](methods-and-training.md) · [Alchemy & Resources](alchemy-and-resources.md) | 4 grades, 3 styles, switching re-attunement; 3 material families |
 | **CUL-04** | Meditation and seclusion | 1 | Pending | [Methods & Training](methods-and-training.md) | World-clock seclusion only; no time-dilation rooms |
-| **CUL-05** | Persistence | 1 | Core paths in PR #129 | [World, Presentation & NPCs](world-presentation-and-npcs.md) | Versioned CRC-32 save extends per goal; save menu unslotted |
+| **CUL-05** | Persistence | 1 | Core paths and methods in PR #129 | [World, Presentation & NPCs](world-presentation-and-npcs.md) | Versioned CRC-32 save extends per goal; save menu unslotted |
 | **CUL-06** | Dao framework | 2 | Pending | [Dao & Domains](dao-and-domains.md) | 15 starter Daos across 4 categories with Orthodox/Unorthodox readings |
 | **CUL-07** | Dao discovery | 2 | Pending | [Dao & Domains](dao-and-domains.md) | Normal play sources only; Mortal Walks skipped |
 | **CUL-08** | Enlightenment | 2 | Pending | [Dao & Domains](dao-and-domains.md) | Rules preserved; concrete meditation-board UX deferred to paired specs |
@@ -52,7 +52,7 @@ See [`../proposals/cultivation-implementation.md`](../proposals/cultivation-impl
 | **CUL-17** | Stage advancement and breakthroughs | 4 | Gates/preview in PR #129 | [Breakthroughs & Immortality](breakthroughs-and-immortality.md) | Repairable `Flawed`/`Solid`/`Flawless` Foundations + Dao Heart |
 | **CUL-18** | Trials and heavenly tribulations | 4 | Pending | [Breakthroughs & Immortality](breakthroughs-and-immortality.md) | 3/6/9-wave Tribulations, Heart Demons, Tempering & Intruder Escalation |
 | **CUL-19** | Injury and recovery | 4 | 48 h timer in PR #129 | [Breakthroughs & Immortality](breakthroughs-and-immortality.md) | Minor Strain vs. Severe Injury (combat impact) + 3 cure routes |
-| **CUL-20** | Evolving cultivation methods | 4 | Pending | [Methods & Training](methods-and-training.md) | **Refocused (`DEC-179`):** evolving methods only; constitutions/bloodlines/inheritances deferred; Hua Yan starts ordinary/Untrained |
+| **CUL-20** | Evolving cultivation methods | 4 | Rules in PR #129 ([spec](../specs/p2-2-cultivation-methods.md)); world side open | [Methods & Training](methods-and-training.md) | **Refocused (`DEC-179`):** evolving methods only; constitutions/bloodlines/inheritances deferred; Hua Yan starts ordinary/Untrained |
 | **CUL-21** | Resources and alchemy | 4 | Pending | [Alchemy & Resources](alchemy-and-resources.md) | Optional specialist alchemy (4 purity grades, no cauldrons/flames), Body baths, Tiers 7–9 Pill Tribulations, dual stagnation + diminishing returns, 50% Soul restorative cap |
 | **CUL-22** | Combat scaling and path matchups | 5 | Pending | [Combat Arts & Synergy](combat-arts-and-synergy.md) | Organic cross-path synergy alongside path-in-use matchups |
 | **CUL-23** | Dao Domains | 5 | Pending | [Dao & Domains](dao-and-domains.md) | Tactile battlefield Domains + Unity Polarity Flips |
