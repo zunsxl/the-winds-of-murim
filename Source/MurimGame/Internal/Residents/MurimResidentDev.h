@@ -4,6 +4,7 @@
 
 #if !UE_BUILD_SHIPPING
 
+class FJsonObject;
 class UWorld;
 
 /**
@@ -32,6 +33,8 @@ MURIMGAME_API bool SetForcedLod(int32 Lod);
 MURIMGAME_API void Reset();
 /** Brings the cast in at once. False unless all 24 stand, and then OutAbsent names the others. */
 MURIMGAME_API bool HasWholeCast(UWorld* World, FString& OutAbsent);
+/** At screenshot readback, the named actor's evaluated pose and mesh level. No pose gives no record. */
+MURIMGAME_API TSharedPtr<FJsonObject> CaptureState(const UWorld* World, int32 Id);
 /** The person nearest to the view with their distance and the detail level the renderer really asks of them. */
 MURIMGAME_API FString DescribeNearest(const UWorld* World);
 } // namespace MurimResidentDev

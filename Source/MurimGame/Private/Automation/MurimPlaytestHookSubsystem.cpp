@@ -1349,6 +1349,14 @@ bool ParseStepObject(const FJsonObject& Obj, FMurimPlaytestStep& OutStep)
 	ParseV014StepFields(Obj, OutStep);
 	ParseHardeningStepFields(Obj, OutStep);
 	ParseResidentFaceFields(Obj, OutStep);
+	if (OutStep.Op == TEXT("capture_screenshot") && Obj.HasField(TEXT("residentId")))
+	{
+		double Id = 0.0;
+		const bool bValid = Obj.HasTypedField<EJson::Number>(TEXT("residentId")) &&
+		                    Obj.TryGetNumberField(TEXT("residentId"), Id) && Id > 0 && Id <= MAX_int32 &&
+		                    Id == FMath::TruncToDouble(Id);
+		OutStep.ResidentId = bValid ? static_cast<int32>(Id) : INDEX_NONE;
+	}
 	return true;
 }
 
@@ -5566,6 +5574,20 @@ bool UMurimPlaytestHookSubsystem::BuildCaptureMetaJson(const FString& PngPath, i
 	const FString CleanPngName = FPaths::GetCleanFilename(PngPath);
 	Root->SetStringField(TEXT("checkId"), ScriptCheckId.IsEmpty() ? TEXT("PT") : ScriptCheckId);
 	Root->SetStringField(TEXT("filename"), CleanPngName);
+	// ExecuteCurrentStep advances the index before dispatch and waits for the screenshot callback.
+	if (!bOffscreenUiOnly && Steps.IsValidIndex(CurrentStepIndex - 1))
+	{
+		const FMurimPlaytestStep& Step = Steps[CurrentStepIndex - 1];
+		if (Step.ResidentId != 0 && FPaths::GetCleanFilename(Step.OutputName) == CleanPngName)
+		{
+			const TSharedPtr<FJsonObject> State = MurimResidentDev::CaptureState(GetWorld(), Step.ResidentId);
+			if (!State)
+			{
+				return false;
+			}
+			Root->SetObjectField(TEXT("resident"), State);
+		}
+	}
 	AppendCaptureDimensions(*Root, ExpectedW, ExpectedH, bOffscreenUiOnly || bSceneCapture);
 	AMurimGameMode* const GM = ResolveGameMode();
 	AMurimGhostCamera* const Ghost = ResolveGhostCamera();

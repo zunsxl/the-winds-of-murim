@@ -37,10 +37,12 @@ from tools.shuangjin.engine import solids  # noqa: E402
 from tools.shuangjin.engine.run import ERROR_MARKS  # noqa: E402
 from tools.shuangjin.residents import city  # noqa: E402
 from tools.shuangjin.residents.survey import bodies, turned  # noqa: E402
+from tools.ue_import import import_residents as importer  # noqa: E402
 
 DATA = ROOT / "Content/Data/Residents.json"
 ASSETS = ROOT / "Content/Characters/Residents"
 OUT = ROOT / "Saved/Residents/captures"
+TRIAL = False  # the separate light study has no face shapes
 SCRIPTS = ROOT / "Saved/Residents/scripts"
 LOGS = ROOT / "Saved/Crossings/logs"
 CAMERAS = ROOT / "Saved/Residents/cameras.json"
@@ -70,7 +72,9 @@ LEVELS = {f"level{n}": n for n in (0, 1, 2)}
 CAMERA_OF = {**{f"eyes-{k}": "portrait" for k in EYES}, **{k: "level" for k in LEVELS}, "shoulder-closed": "shoulder"}
 NARROW = {"figure": (400, 350, 300), "back": (220,), "level": (700, 600, 500, 400, 320)}  # cm, where the usual distance ends in a wall
 # Set by hand where a picture showed what the sight lines miss: (view, id) -> (distance, angle from the front).
-HAND = {("figure", 22): (450, -12),  # straight in front, a post of the shrine cuts the frame
+HAND = {("figure", 3): (450, -25),   # the corner of the quay hides the blade of the adze
+        ("figure", 15): (450, 55),   # at 40 degrees the stone rail hides the toes and the foot of the staff
+        ("figure", 22): (450, -12),  # straight in front, a post of the shrine cuts the frame
         ("lod3100", 24): (3100, -157), ("lod3300", 24): (3300, -157)}  # from every other side a tree covers him
 GROUPS = {"portrait": ["portrait"], "eyes": [f"eyes-{k}" for k in EYES], "figure": ["figure"], "back": ["back"],
           "shoulder": ["shoulder"], "closed": ["shoulder-closed"], "lod": [f"lod{cm}" for cm in LODS], "levels": list(LEVELS)}
@@ -180,8 +184,8 @@ def cameras(rows):
     kept = json.loads(store.read_text(encoding="utf-8")) if store.is_file() else {}
     kept = kept.get("rows", {}) if kept.get("seal") == rules else {}
     cast = json.loads(DATA.read_text(encoding="utf-8"))["residents"]
-    beside = {r["id"]: [{"key": o["key"], "feetCm": o["feetCm"]} for o in cast if o["id"] != r["id"]
-                        and math.dist(o["feetCm"], r["feetCm"]) < 1800] for r in rows}
+    # Even an actor beyond 18 m can hide the watchman on his 33 m approach. Include them in the cache key too.
+    beside = {r["id"]: [{"key": o["key"], "feetCm": o["feetCm"]} for o in cast if o["id"] != r["id"]] for r in rows}
     keys = {r["id"]: json.dumps([r["feetCm"], r["yawDeg"], people[r["key"]]["eyeCm"], beside[r["id"]]]) for r in rows}
     todo = [r for r in rows if keys[r["id"]] not in kept]
     if todo:
@@ -293,6 +297,33 @@ def face(shot):
     return EYES["closed"] if shot["view"] == "shoulder-closed" else EYES.get(shot["view"].removeprefix("eyes-"), EYES["open"])
 
 
+def expected_level(shot):
+    """The import distances assume 75 degrees and 16:9. A narrower lens makes a person look nearer."""
+    if shot["view"] in LEVELS:
+        return LEVELS[shot["view"]]
+    cm = shot["farCm"] * math.tan(math.radians(LENSES[shot["lens"]] / 2)) / math.tan(importer.LENS[0] / 2)
+    switches = importer.FARTHER.get(shot["id"], importer.SWITCH)
+    return min(2, int(shot["preset"] == "low") + sum(cm >= at for at in switches))
+
+
+def check_resident(shot, game):
+    """Check both a fresh sidecar and one being reused. The far mesh has no eye or lid shapes."""
+    if game.get("captureMethod") not in ("playerViewport", "offscreenViewport"):
+        raise ValueError("no resident viewport capture")
+    state = game.get("resident")
+    if not isinstance(state, dict):
+        raise ValueError("no resident pose")
+    level = expected_level(shot)
+    wanted = {"id": shot["id"], "held": True, "forcedLod": LEVELS.get(shot["view"], -1),
+              "lod": level, "shapesMatch": level < 2 and not TRIAL}
+    for key, value in wanted.items():
+        if type(state.get(key)) is not type(value) or state[key] != value:
+            raise ValueError(f"resident {key} is {state.get(key)!r}, expected {value!r}")
+    for key, value in zip(("blink", "lookYawDeg", "lookPitchDeg"), face(shot)):
+        if type(state.get(key)) not in (int, float) or not math.isclose(state[key], value, abs_tol=.001):
+            raise ValueError(f"resident {key} is {state.get(key)!r}, expected {value!r}")
+
+
 # ---- the shot list -------------------------------------------------------------------------------------------------
 
 def shot_list(rows, found, presets, conditions, groups, rain=False):
@@ -330,8 +361,14 @@ def is_ready(shot, wanted):
     picture = record.with_suffix(".png")
     if not record.is_file() or not picture.is_file():
         return False
-    data = json.loads(record.read_text(encoding="utf-8"))
-    return data.get("frameSeal") == wanted and data.get("sha256") == city_capture.digest(picture)
+    try:
+        data = json.loads(record.read_text(encoding="utf-8"))
+        if not isinstance(data, dict) or data.get("frameSeal") != wanted or not isinstance(data.get("game"), dict):
+            return False
+        check_resident(shot, data["game"])
+    except ValueError:
+        return False
+    return data.get("sha256") == city_capture.digest(picture)
 
 
 def verified(cast):
@@ -386,7 +423,7 @@ def steps_for(shots, spent):
             frames = FACE_FRAMES if level == forced else LEVEL_FRAMES
             steps += [dict(clock), {"op": "wait_frames", "frames": frames}]
             spent[0] += frames + 12
-        steps.append({"op": "capture_screenshot", "output": raw_name(shot)})
+        steps.append({"op": "capture_screenshot", "output": raw_name(shot), "residentId": shot["id"]})
         last, forced = here, level
     return steps
 
@@ -458,6 +495,7 @@ def check(shot, picture, game, script_id, run_id):
         raise ValueError("camera yaw differs")
     if abs(pose["fovDeg"] - LENSES[shot["lens"]]) > .05:
         raise ValueError(f"the lens is {pose['fovDeg']} degrees, expected {LENSES[shot['lens']]}")
+    check_resident(shot, game)
     ticks = game["clock"]["tickInDay"] - round(hour * city_capture.TICKS_PER_HOUR)
     date = tuple(game["clock"][k] for k in ("year", "season", "day"))
     if not 0 <= ticks <= 2 * city_capture.CLOCK_TOLERANCE_TICKS or date != (1, season, day):
@@ -487,7 +525,9 @@ def head_px(shot):
 def textures_built(log):
     """How many of the people's textures the editor still built after the hook had called the city ready for the first
     time. Until its texture is there a person shows black skin. What is built before that, the hook waits for."""
-    late = log.partition("Crossings ready:")[2]
+    before, mark, late = log.partition("Crossings ready:")
+    if not mark:
+        late = before
     return sum("Building texture" in line and "/Characters/Residents/" in line for line in late.splitlines())
 
 
@@ -569,7 +609,7 @@ def run(preset, lens, shots, build, seals, cast, commands=(), again=True):
                   "view": shot["view"], "condition": shot["condition"], "preset": preset,
                   "lensDeg": game["cameraPose"]["fovDeg"], "farCm": shot["farCm"], "sideDeg": shot["sideDeg"],
                   "headPx": head_px(shot), "faceGrey": face_grey(picture) if shot["view"] == "portrait" else None,
-                  "face": face(shot), "forcedLevel": LEVELS.get(shot["view"]),
+                  "face": face(shot), "forcedLevel": LEVELS.get(shot["view"]),  # requests. game.resident is the read-back
                   "feetCm": shot["row"]["feetCm"], "yawDeg": shot["row"]["yawDeg"],
                   "frameSeal": frame_seal(shot, build, seals, cast), "build": build,
                   "personSha256": seals[shot["id"]], "exec": commands, "game": game}
@@ -633,7 +673,9 @@ def sheets(rows):
         base = OUT / preset
         for row in rows:
             mine = base / where[row["id"]]
+            sheet = OUT / "sheets" / f"{where[row['id']]}_{preset}.jpg"
             if not any(p.parent == mine for p in good):
+                sheet.unlink(missing_ok=True)
                 continue
             lines = [[tile(mine / f"{view}__{condition}.png", (480, 480), f"{where[row['id']]} {view} {condition} {preset}",
                            good, CROPS[view]) for view in CROPS] for condition in ("noon", "night")]
@@ -641,24 +683,27 @@ def sheets(rows):
             lines.append([tile(mine / f"{v}__noon.png", (384, 300), f"{int(v[3:]) / 100:.1f} m", good,
                                (min(1., 260 / int(v[3:])), min(1., 390 / int(v[3:])))) for v in distances(row["id"])])
             lines.append([tile(mine / f"{view}__noon.png", (640, 640), f"forced {view}", good, (.3, .6)) for view in LEVELS])
-            board(lines, OUT / "sheets" / f"{where[row['id']]}_{preset}.jpg")
+            board(lines, sheet)
             made += 1
         for district in sorted({r["district"] for r in rows}):
             for condition in ("noon", "night", "rainnoon"):
                 group = [r for r in rows if r["district"] == district]
                 views = RAIN_VIEWS if condition == "rainnoon" else tuple(CROPS)
                 files = [base / where[r["id"]] / f"{v}__{condition}.png" for r in group for v in views]
+                sheet = OUT / "sheets" / f"{district}_{condition}_{preset}.jpg"
                 if any(f in good for f in files):
                     board([[tile(base / where[r["id"]] / f"{v}__{condition}.png", (480, 480), f"{where[r['id']]} {v}",
-                                 good, CROPS[v]) for r in group] for v in views],
-                          OUT / "sheets" / f"{district}_{condition}_{preset}.jpg")
+                                 good, CROPS[v]) for r in group] for v in views], sheet)
                     made += 1
+                else:
+                    sheet.unlink(missing_ok=True)
     entries = []
     for picture in sorted(good):
         data = json.loads(picture.with_suffix(".json").read_text(encoding="utf-8"))
         entries.append({k: data.get(k) for k in ("id", "key", "view", "condition", "preset", "lensDeg", "headPx", "faceGrey",
                                                  "forcedLevel", "sha256", "frameSeal")}
-                       | {"file": picture.relative_to(OUT).as_posix(), "commit": data["build"]["commit"]})
+                       | {"file": picture.relative_to(OUT).as_posix(), "commit": data["build"]["commit"],
+                          "resident": data["game"]["resident"]})
     OUT.mkdir(parents=True, exist_ok=True)
     (OUT / "manifest.json").write_text(json.dumps({"schemaVersion": 2, "pictures": entries}, indent=1) + "\n",
                                        encoding="utf-8", newline="\n")
@@ -687,8 +732,9 @@ def main():
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--sheets", action="store_true")
     args = parser.parse_args()
-    global OUT
-    if args.trial:
+    global OUT, TRIAL
+    TRIAL = args.trial
+    if TRIAL:
         OUT = OUT.with_name("captures-trial")
     commands = ["r.MorphTarget.Enable 0"] if args.trial else []
     cast = rows = on_disk()

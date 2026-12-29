@@ -157,6 +157,24 @@ class Slots(unittest.TestCase):
                 wanted = self.materials.tuned(slot, type(self).person(i))[2]
                 self.assertEqual(found.get("values"), {k: round(float(v), 4) for k, v in sorted(wanted.items())}, (i, slot))
 
+    def test_the_forehead_and_lids_follow_the_same_head(self):
+        eyes = {r["id"]: r["eyes"] for r in json.loads(res.EYES.read_text(encoding="utf8"))["residents"]}
+        for i in (5, 13, 15, 16, 23):
+            key = self.rows[i]["key"]
+            slots = self.rows[i]["materials"]
+            face = slots[f"M_SJ2_{key}_Face"]["values"]
+            left, right = (eyes[i][side] for side in ("leftCm", "rightCm"))
+            for axis, a, b in zip("XYZ", left, right):
+                self.assertAlmostEqual(face["Eye" + axis], (a + b) / 2, delta=.0001)
+            self.assertAlmostEqual(face["EyeHalf"], (left[0] - right[0]) / 2, delta=.0001)
+            if i in (5, 13, 15):
+                self.assertGreater(face["LidLift"], 0.)
+            if i in (15, 16, 23):
+                body = slots[f"M_SJ2_{key}"]["values"]
+                for name in ("EyeX", "EyeY", "EyeZ", "EyeHalf", "HandR", "HandG", "HandB",
+                             "SkinEven", "SkinBrow", "SkinCheek", "SkinTone", "SkinLift"):
+                    self.assertEqual(face[name], body[name], (i, name))
+
     def test_swapped_maps_are_found(self):
         maps = self.rows[1]["materials"]["M_SJ2_Porter"]["textures"]
         found = self.faults(1, "M_SJ2_Porter", dict(D=maps["Hemp_D"], Hemp_D=maps["D"]))
@@ -213,6 +231,17 @@ class Trial(unittest.TestCase):
                 self.assertIn("RES_TRIAL", str(stop.exception))
         launch.assert_not_called()
         self.assertEqual(self.validation(), "reopened")  # refused before anything was imported
+
+    def test_an_unlisted_trial_value_cannot_pass_the_read_back(self):
+        edit, look = mock.Mock(), mock.Mock()
+        edit.get_scalar_parameter_names.return_value = ["SkinShine", "SkinDepth"]
+        edit.get_material_default_scalar_parameter_value.return_value = 1.
+        read = {"SkinShine": .25, "SkinDepth": .5}
+        edit.get_material_instance_scalar_parameter_value.side_effect = lambda _, key: read[key]
+        values = {"SkinDepth": .5}
+        self.assertEqual(list(res.unexpected_scalars(edit, look, values)), ["has unlisted SkinShine 0.25 instead of 1.0"])
+        read["SkinShine"] = 1.
+        self.assertEqual(list(res.unexpected_scalars(edit, look, values)), [])
 
     def test_a_trial_import_spoils_the_record_until_everybody_is_verified(self):
         with mock.patch("builtins.print") as said:

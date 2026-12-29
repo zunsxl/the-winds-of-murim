@@ -11,6 +11,7 @@
 #include "Core/MurimCollisionChannels.h"
 #include "Core/MurimConstants.h"
 #include "Core/MurimGameMode.h"
+#include "Dom/JsonObject.h"
 #include "Engine/OverlapResult.h"
 #include "Engine/SkeletalMesh.h"
 #include "EngineUtils.h"
@@ -1368,6 +1369,22 @@ bool FMurimResidentSwitchTest::RunTest(const FString&)
 	TestEqual(TEXT("T-ENG-62 the level is held in range"), MurimResidentDev::GetForcedLod(), 2);
 	Street.Cast->Tick(static_cast<float>(Dt));
 	TestEqual(TEXT("T-ENG-62 and reaches the mesh"), Street.Cast->GetResidents()[0]->GetMesh()->GetForcedLOD(), 3);
+	// A new request must not replace the last evaluated pose in the picture record. Null RHI has no rendered LOD.
+	AMurimResidentActor* Subject = Street.Cast->FindResident(17);
+	if (TestNotNull(TEXT("T-ENG-62 subject"), Subject))
+	{
+		Pose(*Subject, Dt);
+		MurimResidentDev::SetFace({true, 0.5, 20.0, 0.0});
+		MurimResidentDev::SetForcedLod(0);
+		const TSharedPtr<FJsonObject> State = MurimResidentDev::CaptureState(Street.World, 17);
+		TestTrue(TEXT("T-ENG-62 the record names the subject and reads its finished pose and component"),
+		         State && State->GetNumberField(TEXT("id")) == 17 && State->GetNumberField(TEXT("forcedLod")) == 2 &&
+		             State->GetNumberField(TEXT("blink")) == 1 &&
+		             FMath::IsNearlyEqual(State->GetNumberField(TEXT("lookYawDeg")), -90.0, 0.001) &&
+		             FMath::IsNearlyEqual(State->GetNumberField(TEXT("lookPitchDeg")), 12.0, 0.001));
+		TestFalse(TEXT("T-ENG-62 nobody else substitutes for a missing subject"),
+		          MurimResidentDev::CaptureState(Street.World, 25).IsValid());
+	}
 	Run(300);
 	TestTrue(TEXT("T-ENG-62 the steps pass"), Hooks->DidScriptPass());
 	TestTrue(TEXT("T-ENG-62 life goes on afterwards"),

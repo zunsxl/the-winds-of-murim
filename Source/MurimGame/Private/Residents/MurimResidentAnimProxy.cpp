@@ -209,6 +209,7 @@ void FMurimResidentAnimProxy::PostUpdate(UAnimInstance* InAnimInstance) const
 	{
 		ShowEye(*Mesh, LeftShapes, Face.LeftLook, Face.Blink);
 		ShowEye(*Mesh, RightShapes, Face.RightLook, Face.Blink);
-		ShowShut(*Mesh, Face.Blink);
+		// The far mesh has no closing lid. Keep both its skin and its eye film in the open pose.
+		ShowShut(*Mesh, Mesh->GetPredictedLODLevel() < 2 ? Face.Blink : 0.0);
 	}
 }

@@ -10,7 +10,7 @@ from unittest import mock
 
 import numpy as np
 
-from tools.shuangjin.residents import build_data, capture, city, survey
+from tools.shuangjin.residents import build_data, capture, city, packets, survey
 
 PEOPLE = survey.bodies()
 PLACES = {p["key"]: p for p in survey.load()}
@@ -66,7 +66,7 @@ class Places(unittest.TestCase):
         self.assertEqual({row["key"]: faults for row, faults in results if faults}, {})
         self.assertEqual([row["id"] for row, _ in results], list(range(1, 25)))
         # Broken light rules that only the owner may accept. They stay visible and never count as a pass.
-        self.assertEqual([row["key"] for row, _ in results if row["pending"]], ["Shipwright"])
+        self.assertEqual([row["key"] for row, _ in results if row["pending"]], [])
 
 
 class BadPlaces(unittest.TestCase):
@@ -110,8 +110,13 @@ class BadPlaces(unittest.TestCase):
 
     def test_exit_code_tells_a_pending_place_from_a_pass(self):
         with tempfile.TemporaryDirectory() as tmp:
+            # The old sling shed is still too dim. Keep that case after moving the shipwright onto the quay.
+            old = moved("Shipwright", feetCm=[-15180, 1100, 225], yawDeg=180, dimAtNight="Pending review.")
+            cast = [old if row["id"] == 3 else row for row in PLACES.values()]
+            places = Path(tmp, "shed.json")
+            places.write_text(json.dumps({"places": cast}), encoding="utf-8")
             for ids, code in (("3", 3), ("2", 0)):
-                with mock.patch("sys.argv", ["survey", "--ids", ids, "--report", str(Path(tmp, "r.json"))]):
+                with mock.patch("sys.argv", ["survey", "--places", str(places), "--ids", ids, "--report", str(Path(tmp, "r.json"))]):
                     self.assertEqual(survey.main(), code)
 
     def test_one_unsupported_foot(self):
@@ -139,7 +144,7 @@ class BadPlaces(unittest.TestCase):
     def test_a_neighbour_counts_when_only_one_is_asked_for(self):
         """`--ids 2` once missed the Runner 42 cm beside the Pilot."""
         x, y, z = PLACES["Runner"]["feetCm"]
-        pilot = moved("Pilot", feetCm=[x + 90, y, z])
+        pilot = moved("Pilot", feetCm=[x + 90, y, z], yawDeg=-120)
         cast = [pilot if p["key"] == "Pilot" else p for p in PLACES.values()]
         with mock.patch.object(survey, "survey", side_effect=lambda p, *_: {"id": p["id"]}), \
                 mock.patch.object(survey, "faults", return_value=[]), mock.patch.object(survey, "pending", return_value=[]):
@@ -259,6 +264,43 @@ class Captures(unittest.TestCase):
         self.assertEqual(len(self.shots), 24 * per_person)
         self.assertEqual(len({capture.raw_name(s) for s in self.shots}), len(self.shots))
 
+    def test_blind_sheets_cover_each_required_view_once(self):
+        for number in range(1, 25):
+            frames = {(s["preset"], s["view"], s["condition"]): capture.raw_name(s) for s in self.shots
+                      if s["id"] == number and s["condition"] != "rainnoon"}
+            for with_distance in (True, False):
+                if not with_distance:
+                    frames = {k: v for k, v in frames.items() if not k[1].startswith("lod")}
+                sheets = list(packets.layout(number, frames))
+                self.assertEqual(len({name for name, _, _ in sheets}), len(sheets))
+                self.assertCountEqual([p for _, _, paths in sheets for p in paths], frames.values())
+
+    def test_blind_crops_keep_native_pixels_and_reject_reused_folders(self):
+        from PIL import Image
+
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(capture, "OUT", Path(tmp)):
+            photo = Path(tmp, "source.png")
+            source = Image.new("RGB", (8, 6))
+            source.putdata([(x, y, 129) for y in range(6) for x in range(8)])
+            source.save(photo)
+            digest = capture.city_capture.digest(photo)
+            photo.with_suffix(".json").write_text(json.dumps({"sha256": digest, "frameSeal": "a"}))
+            root = Path(tmp, "round")
+            with mock.patch.object(packets, "layout", return_value=[("eyes", (4, 2), [photo, photo])]):
+                self.assertEqual(packets.make_packet(root, {7: {}}, []), 1)
+                with self.assertRaises(FileExistsError):
+                    packets.make_packet(root, {7: {}}, [])
+            first, other = (root / role / (role + "01") / "eyes.png" for role in ("D", "R"))
+            self.assertEqual(first.read_bytes(), other.read_bytes())
+            with Image.open(first) as image:
+                self.assertEqual(image.size, (8, 2))
+                self.assertEqual(image.getpixel((0, 0)), (2, 2, 129))
+                self.assertEqual(image.getpixel((7, 1)), (5, 3, 129))
+            self.assertEqual(json.loads((root / "key.json").read_text())["residents"][0]["id"], 7)
+            photo.write_bytes(b"stale")
+            with self.assertRaisesRegex(ValueError, "changed during assembly"):
+                packets.join([photo], (4, 2), first)
+
     def test_a_blocked_camera_is_reported(self):
         found = copy.deepcopy(self.found)
         found[8]["back"] = {"missing": "wall", "lens": "play"}
@@ -275,7 +317,9 @@ class Captures(unittest.TestCase):
                 ops = {s["op"] for s in data["steps"]}
                 self.assertNotIn("exec_console", ops)
                 self.assertIn("resident_face", ops)
-                self.assertEqual([s["output"] for s in data["steps"] if s["op"] == "capture_screenshot"], data["evidence"])
+                pictures = [s for s in data["steps"] if s["op"] == "capture_screenshot"]
+                self.assertEqual([s["output"] for s in pictures], data["evidence"])
+                self.assertEqual([s["residentId"] for s in pictures], [shot["id"] for shot in part])
                 seen += len(part)
         self.assertEqual(seen, len(self.shots))
 
@@ -291,6 +335,47 @@ class Captures(unittest.TestCase):
         self.assertEqual(held, {"portrait": (0, 0, 0), **{f"eyes-{k}": v for k, v in capture.EYES.items()}})
 
     BUILD = {"commit": "a", "gameModuleSha256": "g", "citySha256": "c", "sharedSha256": "s"}
+    PORTER = {"captureMethod": "offscreenViewport",
+              "resident": {"id": 1, "held": True, "blink": 0, "lookYawDeg": 0, "lookPitchDeg": 0,
+                           "forcedLod": -1, "lod": 0, "shapesMatch": True}}
+
+    def test_a_shot_needs_the_settled_face_and_level_of_its_subject(self):
+        self.assertEqual(self.launched(self.GOOD, game={"resident": None}), 0)
+        self.assertEqual(self.launched(self.GOOD, game={"captureMethod": "sceneCapture"}), 0)
+        for key, wrong in (("id", 2), ("id", True), ("held", False), ("blink", .5), ("lookYawDeg", -25),
+                           ("lookPitchDeg", math.nan), ("forcedLod", 0), ("lod", 1), ("shapesMatch", False)):
+            state = {**self.PORTER["resident"], key: wrong}
+            with self.subTest(key=key, wrong=wrong):
+                self.assertEqual(self.launched(self.GOOD, game={"resident": state}), 0)
+        with mock.patch.object(capture, "TRIAL", True):
+            self.assertEqual(self.launched(self.GOOD, game={"resident": dict(self.PORTER["resident"], shapesMatch=False)}), 1)
+
+    def test_forced_levels_and_the_low_eye_view(self):
+        for view, preset, forced, level, blink in (("level0", "epic", 0, 0, 0), ("level1", "epic", 1, 1, 0),
+                                                   ("level2", "epic", 2, 2, 0), ("eyes-closed", "low", -1, 1, 1)):
+            shot = next(s for s in self.shots if s["view"] == view and s["preset"] == preset)
+            state = dict(self.PORTER["resident"], forcedLod=forced, lod=level, blink=blink, shapesMatch=level < 2)
+            capture.check_resident(shot, dict(self.PORTER, resident=state))
+            with self.assertRaisesRegex(ValueError, "resident lod"):
+                capture.check_resident(shot, dict(self.PORTER, resident=dict(state, lod=(level + 1) % 3)))
+        portrait = dict(self.shots[0], farCm=1000)
+        self.assertEqual(capture.expected_level(portrait), 0)
+        self.assertEqual(capture.expected_level(dict(portrait, lens="play")), 1)
+
+    def test_distance_pairs_really_cross_the_imported_switches(self):
+        for row in self.rows:
+            number = row["id"]
+            pairs = capture.LOD_PAIRS.get(number, capture.LOD_PAIRS[0])
+            switches = capture.importer.FARTHER.get(number, capture.importer.SWITCH)
+            for index, ((near, far), at) in enumerate(zip(pairs, switches, strict=True)):
+                self.assertLess(near, at)
+                self.assertGreater(far, at)
+                for cm, level in ((near, index), (far, index + 1)):
+                    shot = next(s for s in self.shots if s["id"] == number and s["view"] == f"lod{cm}")
+                    state = dict(self.PORTER["resident"], id=number, lod=level, shapesMatch=level < 2)
+                    capture.check_resident(shot, dict(self.PORTER, resident=state))
+                    with self.assertRaisesRegex(ValueError, "resident lod"):
+                        capture.check_resident(shot, dict(self.PORTER, resident=dict(state, lod=(level + 1) % 3)))
 
     def test_level_views_share_one_camera_and_force_each_level(self):
         some = [s for s in self.shots if s["id"] == 1 and s["view"] in capture.LEVELS]
@@ -355,8 +440,10 @@ class Captures(unittest.TestCase):
             picture = place / f"{shot['view']}__{shot['condition']}.png"
             picture.write_bytes(b"picture")
             wanted = capture.frame_seal(shot, self.BUILD, seals, self.rows)
-            picture.with_suffix(".json").write_text(json.dumps(
-                {"frameSeal": wanted, "sha256": capture.city_capture.digest(picture), "build": self.BUILD}), encoding="utf-8")
+            record = {"frameSeal": wanted, "sha256": capture.city_capture.digest(picture), "build": self.BUILD}
+            picture.with_suffix(".json").write_text(json.dumps(record), encoding="utf-8")
+            self.assertFalse(capture.is_ready(shot, wanted))
+            picture.with_suffix(".json").write_text(json.dumps(dict(record, game=self.PORTER)), encoding="utf-8")
             self.assertTrue(capture.is_ready(shot, wanted))
             self.assertFalse(capture.is_ready(shot, "other"))
             for change, kept in (({}, True), ({"commit": "b"}, True), ({"gameModuleSha256": "new"}, False),
@@ -377,11 +464,18 @@ class Captures(unittest.TestCase):
             picture.write_bytes(b"picture")
             picture.with_suffix(".json").write_text(json.dumps({
                 "frameSeal": capture.frame_seal(shot, self.BUILD, seals, self.rows), "build": self.BUILD,
-                "sha256": capture.city_capture.digest(picture)}), encoding="utf-8")
+                "sha256": capture.city_capture.digest(picture), "game": self.PORTER}), encoding="utf-8")
+            person = capture.OUT / "sheets/01_Porter_epic.jpg"
+            district = capture.OUT / "sheets/D1_noon_epic.jpg"
+            person.parent.mkdir(parents=True)
             for modules, count in (("g", 1), ("new", 0)):
+                person.touch()
+                district.touch()
                 with mock.patch.object(capture, "build_inputs", return_value={**self.BUILD, "gameModuleSha256": modules}), \
                         mock.patch.object(capture, "tile"):
                     capture.sheets(self.rows)
+                self.assertEqual(person.exists(), bool(count))
+                self.assertEqual(district.exists(), bool(count))
                 listed = json.loads(Path(tmp, "out/manifest.json").read_text(encoding="utf-8"))["pictures"]
                 self.assertEqual(len(listed), count)
 
@@ -405,7 +499,7 @@ class Captures(unittest.TestCase):
                     "screenPercentageActual": 100, "lensBlocked": False, "weather": {"state": "Clear", "blendAlpha": 1},
                     "clock": {"year": 1, "season": 0, "day": 3, "tickInDay": 21604},
                     "cameraPose": {"eyeXCm": x, "eyeYCm": y, "eyeZCm": z, "yawDeg": yaw, "pitchDeg": pitch, "fovDeg": 24.},
-                    **(game or {})}), encoding="utf-8")
+                    **self.PORTER, **(game or {})}), encoding="utf-8")
                 (tmp / name).write_text(log, encoding="utf-8")
                 return code
 
@@ -472,6 +566,7 @@ class Captures(unittest.TestCase):
         log = "\n".join((line.format("/Game/Characters/Residents/Textures/T_SJ2_Cook_D.T_SJ2_Cook_D"),
                          line.format("/Game/Shuangjin/Textures/T_Wall.T_Wall"), "Playtest script finished: PASS"))
         ready = "LogMurimGame: Crossings ready: shaders 0, texbuild 0\n"
+        self.assertEqual(capture.textures_built(log), 1)
         self.assertEqual(capture.textures_built(ready + log), 1)
         self.assertEqual(capture.textures_built(log + "\n" + ready), 0)  # the hook has waited for this one
 

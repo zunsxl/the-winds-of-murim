@@ -28,6 +28,7 @@ struct FMurimPlaytestStep
 	FString Op;
 	FString Target;
 	FString OutputName;
+	int32 ResidentId = 0; // Optional subject of capture_screenshot
 	double DurationSec = 0.0;
 	int32 WaitFrames = 0;
 	int32 Ticks = 0;

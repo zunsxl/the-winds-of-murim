@@ -180,6 +180,41 @@ def threads(g):
 RAIN = 'float exposed = saturate(.35 + .65 * Up.z); float soak = Wet * exposed;'
 
 
+def complexion(g, colour, skin):
+    """Use the same rest position on either side of the face chart, even while the head is turning."""
+    rest = g.node('VertexInterpolator')
+    g.feed(g.node_wire('PreSkinnedPosition'), rest, '')
+    return g.code('Skin in the bind pose and the upper lid as it unfolds', 4, '''
+        if (EyeHalf <= 0) return float4(D, 0);
+        float3 p = Rest - float3(EyeX, EyeY, EyeZ);
+        float3 c = D;
+        // The fold of a closed lid lies 6 mm above the eye centre on the open head. Keep both the crease and lash line.
+        float dx = abs(p.x) - EyeHalf;
+        float arc = p.z + .16 * dx * dx - .60;
+        float lid = (1 - smoothstep(.8, 1.9, abs(dx))) * (1 - smoothstep(.06, .36, abs(arc))) * smoothstep(.25, .96, p.y);
+        float unfold = lid * LidLift * smoothstep(.18, 1, Shut) * (1 - smoothstep(.04, .22, dot(c, float3(.2126, .7152, .0722))));
+        float3 warm = max(Skin.rgb, .001);
+        c = lerp(c, warm * pow(max(c / warm, .001), .39), unfold);
+
+        // Match the warm parts of both charts to the hands, falling away at the hair, neck and ears.
+        float face = smoothstep(-10, -6.5, p.z) * (1 - smoothstep(7, 10, p.z)) * smoothstep(-7, -3, p.y)
+                   * (1 - smoothstep(6.2, 8.5, abs(p.x))) * smoothstep(.018, .096, c.r - c.g);
+        float brow = smoothstep(1.4, 3.5, p.z);
+        float cheek = smoothstep(1.3, 3.2, abs(p.x)) * smoothstep(-6, -3.5, p.z) * (1 - smoothstep(-.9, 1, p.z));
+        float3 own = max(float3(HandR, HandG, HandB), .001);
+        float3 ratio = max(c / own, .001);
+        float mean = dot(ratio, float3(1, 1, 1) / 3);
+        float even = face * (SkinEven + SkinBrow * brow + SkinCheek * cheek) * smoothstep(.12, .65, mean)
+                   * lerp(SkinLift, 1, smoothstep(.6, 1.5, mean));
+        c = lerp(c, own * pow(ratio, 1 - even), step(1e-5, even)) * lerp(1, SkinTone, face);
+        return float4(c, face * brow * step(.001, SkinBrow));''',
+                  Rest=Wire(rest), D=colour, Skin=skin, Shut=lids(g), LidLift=g.scalar('LidLift', 0.),
+                  EyeX=g.scalar('EyeX', 0.), EyeY=g.scalar('EyeY', 0.), EyeZ=g.scalar('EyeZ', 0.), EyeHalf=g.scalar('EyeHalf', 0.),
+                  SkinEven=g.scalar('SkinEven', 0.), SkinLift=g.scalar('SkinLift', 0.), SkinTone=g.scalar('SkinTone', 1.),
+                  SkinBrow=g.scalar('SkinBrow', 0.), SkinCheek=g.scalar('SkinCheek', 0.),
+                  HandR=g.scalar('HandR', .25), HandG=g.scalar('HandG', .1), HandB=g.scalar('HandB', .06))
+
+
 def body():
     g = Graph(f'{BASE}/M_SJ2_Body')
     uv = g.uv(0)
@@ -198,20 +233,31 @@ def body():
     pore = {tag: g.texture(f'Pore_{tag}', ingest(LAB_MAPS / f'T_SJ2Lab_Pore_{tag}.png'), pore_at)
             for tag in ('N', 'ORM')}
     wet, up = wetness(g), g.up()
+    skin_colour = g.vector('SkinColour', (.42, .21, .15, 1.))
+    if SHUT is not None:
+        paint = complexion(g, maps['D'], skin_colour)
+        maps['D'] = g.code('Complexion', 3, 'return C.rgb;', C=paint)
+        maps['MSK'] = g.code('Forehead on both charts', 3, 'return float3(max(M.r, C.a), M.gb);', M=maps['MSK'], C=paint)
     # The painted skin mask is a soft gradient. Half skin is still skin, never half cloth.
     # The first pass never marked necks and ears, so FindSkin also takes pixels in the person's own skin hue.
     maps['MSK'] = g.code('Skin, eye and hair', 3, '''
         float2 hue = D.gb / max(D.r, .02) - Skin.gb / Skin.r;
         float like = (1 - smoothstep(.09, .17, length(hue))) * smoothstep(.05, .12, D.r) * FindSkin;
         float skin = max(smoothstep(.06, .45, Msk.r), like * (1 - saturate(Msk.b * 2)) * (1 - saturate(Orm.b * 4)));
-        skin = max(skin, HairIsSkin * smoothstep(.02, .3, Msk.b));      // for a chart whose mask calls bare skin hair
-        return float3(skin, Msk.g, Msk.b * (1 - HairIsSkin));''', Msk=maps['MSK'], D=maps['D'], Orm=maps['ORM'],
-                         Skin=g.vector('SkinColour', (.42, .21, .15, 1.)), FindSkin=g.scalar('FindSkin', 0.),
-                         HairIsSkin=g.scalar('HairIsSkin', 0.))
+        // On a mixed chart leave the grey hair shell alone. Only the warm strip across the brow is skin.
+        float repair = HairIsSkin * lerp(1, smoothstep(.002, .012, D.r - D.b), WarmOnly);
+        skin = max(skin, repair * smoothstep(.02, .3, Msk.b));
+        return float3(skin, Msk.g, Msk.b * (1 - repair));''', Msk=maps['MSK'], D=maps['D'], Orm=maps['ORM'],
+                         Skin=skin_colour, FindSkin=g.scalar('FindSkin', 0.),
+                         HairIsSkin=g.scalar('HairIsSkin', 0.), WarmOnly=g.scalar('WarmOnly', 0.))
     cls = g.code('Cloth classes outside skin, eyes and hair', 4, '''
         float4 w = saturate(float4(Rgb, A - 1 / 255.));     // Nothing set means wood, metal or skin, which have no weave.
-        return w / max(dot(w, 1), 1) * saturate(1 - max(Msk.r, max(Msk.g, Msk.b))) * Cloth;''',
-                 Rgb=maps['CLS'], A=maps['CLS'].a, Msk=maps['MSK'], Cloth=g.scalar('Cloth', 1.))
+        // A cap or scarf may cross from the body onto the face atlas, which has no cloth map.
+        float bare = saturate(1 - max(Msk.r, max(Msk.g, Msk.b)));
+        float4 trim = float4(HempTrim, 0, LacquerTrim, 0) * smoothstep(.5, 1, bare);
+        return (w / max(dot(w, 1), 1) * Cloth + trim) * bare;''',
+                 Rgb=maps['CLS'], A=maps['CLS'].a, Msk=maps['MSK'], Cloth=g.scalar('Cloth', 1.),
+                 HempTrim=g.scalar('HempTrim', 0.), LacquerTrim=g.scalar('LacquerTrim', 0.))
     relief = g.scalar('WeaveRelief', 1.)
     normal = g.code('Weave and pores over the sculpted normal', 3, '''
         float2 weave = H.xy / max(H.z, .2) * W.x + S.xy / max(S.z, .2) * W.y
@@ -230,17 +276,11 @@ def body():
         float3 c = D * lerp(1, thread, cloth * Shade);
         c *= lerp(1, lerp(.86, 1.06, P.r), Msk.r * .6);
         c *= lerp(1, .12, saturate(Msk.g) * saturate(Orm.b * 3));   // No painted glint on an eye.
-        // A painted face can be paler than the person's own hands, and bleaches in strong sun. SkinEven draws it towards
-        // them, hue included, and SkinLift says how much of that the darker spots get too.
-        float3 own = max(float3(HandR, HandG, HandB), .001), ratio = max(c, .0005) / own;
-        float mean = dot(ratio, float3(1, 1, 1) / 3), even = SkinEven * Msk.r * (mean < 1 ? SkinLift * smoothstep(.12, .45, mean) : 1);
-        c = lerp(c, own * pow(ratio, 1 - even), step(1e-5, even));
         float3 drunk = pow(max(c, 0), 1.18) * .62;
         return lerp(c, drunk, soak * saturate(W.x + W.w + W.y * .8 + W.z * .35));''',
                     D=maps['D'], H=detail['HempD'], S=detail['SilkD'], L=detail['LeatherD'], Q=detail['QuiltD'],
                     P=pore['ORM'], W=cls, Msk=maps['MSK'], Orm=maps['ORM'], Shade=g.scalar('WeaveShade', .8),
-                    Wet=wet, Up=up, SkinEven=g.scalar('SkinEven', 0.), SkinLift=g.scalar('SkinLift', 0.),
-                    HandR=g.scalar('HandR', .25), HandG=g.scalar('HandG', .1), HandB=g.scalar('HandB', .06))
+                    Wet=wet, Up=up)
     metal = g.code('Metal, never on an eye', 1, 'return saturate(Orm.b * Gain) * (1 - saturate(Msk.g * 2));',
                    Orm=maps['ORM'], Msk=maps['MSK'], Gain=g.scalar('MetalGain', 1.))
     even = lambda name: info.get(name, {}).get('mean_rough', .8)
@@ -248,6 +288,7 @@ def body():
         float cloth = Orm.g + dot(W, float4(H.g - {even('Hemp'):.4f}, S.g - {even('Silk'):.4f},
                                             L.g - {even('Leather'):.4f}, Q.g - {even('Quilt'):.4f})) * (1 - Metal);
         cloth *= lerp(1, FineRough, saturate(W.y + W.z) * (1 - Metal));
+        cloth *= lerp(1, MetalRoughness, Metal);
         float r = saturate(cloth) * lerp(1, SkinGloss, Msk.r) + (P.g - .5) * .12 * Msk.r;
         r = max(r, SkinLeast * Msk.r);
         r = lerp(r, .075, saturate(Msk.g * 1.3));
@@ -257,15 +298,16 @@ def body():
         return clamp(r, .05, 1);''', Orm=maps['ORM'], Msk=maps['MSK'], W=cls, Metal=metal, H=detail['HempORM'],
                    S=detail['SilkORM'], L=detail['LeatherORM'], Q=detail['QuiltORM'], P=pore['ORM'],
                    SkinGloss=g.scalar('SkinGloss', 1.), Wet=wet, Up=up, FineRough=g.scalar('FineRough', 1.),
-                   SkinLeast=g.scalar('SkinLeast', 0.))
+                   SkinLeast=g.scalar('SkinLeast', 0.), MetalRoughness=g.scalar('MetalRoughness', 1.))
     diffuse = g.code('Diffuse', 3, 'return C * (1 - M);', C=colour, M=metal)
     f0 = g.code('Reflectance facing the camera', 3, '''
         // Loose fibre shades itself, so matte cloth mirrors about half of what hide does.
         float plain = lerp(.04, .028, saturate(Msk.r + Msk.g)) * (1 - .2 * W.y - .5 * (W.x + W.w));
         plain *= lerp(1, SkinShine, Msk.r);
         plain *= lerp(1, FineShine, saturate(W.y + W.z));      // silk and leather
-        return lerp(plain.xxx, max(C, .02), M);''', C=colour, M=metal, Msk=maps['MSK'], W=cls,
-                FineShine=g.scalar('FineShine', 1.), SkinShine=g.scalar('SkinShine', 1.))
+        return lerp(plain.xxx, saturate(max(C, .02) * Reflectance), M);''', C=colour, M=metal, Msk=maps['MSK'], W=cls,
+                FineShine=g.scalar('FineShine', 1.), SkinShine=g.scalar('SkinShine', 1.),
+                Reflectance=g.scalar('MetalReflectance', 1.))
     second = g.code('Broad second lobe', 1, 'return saturate(R * 1.45 + .05);', R=rough)
     fuzz = g.code('Loose fibre', 1, RAIN + 'return (W.x * .2 + W.w * .25 + W.y * .05) * (1 - M) * Gain * (1 - soak * .8);',
                   W=cls, M=metal, Gain=g.scalar('FuzzGain', 1.), Wet=wet, Up=up)
@@ -284,6 +326,28 @@ def body():
                  Amount=g.scalar('Occlusion', .85)), 'AMBIENT_OCCLUSION')
     props(g.mat, subsurface_profile=profile('Neutral', (.42, .21, .15)))
     return g.finish()
+
+
+def apron_dye(g, dye, fold):
+    """The same five tar marks in the same cloth coordinates, even when a reduced mesh drops their centre vertices."""
+    apron, = [piece for piece in core.settings(3, 'costume')['garments'] if piece.get('marks')]
+    # costume.finish() paints in metres. The exported main UV counts decimetres along the untorn panel.
+    width, height = 4.431, 10 * apron['length']
+    distances = ''.join(f'    d = min(d, length(p - float2({u * width:.5f}, {v * height:.5f})) / {10 * r:.5f});\n'
+                        for u, v, r, _ in apron['marks'])
+    return g.code('Tar worked into the hide', 3, '''
+        // This offset between the two charts identifies the apron on all three meshes, leaving straps and boots alone.
+        float2 piece = (Detail - Main) - float2(2.2828, -6.3525);
+        if (Amount <= 0 || any(abs(piece) > .02)) return Dye;
+        float2 p = float2(Main.x, 1 - Main.y);
+        float d = 2;
+    ''' + distances + '''
+        // Keep fine variation from the original stain, the hide texture and the wear at the edge.
+        d *= 1 + .52 * (Fold.g - .5);
+        float3 stain = lerp(float3(.082, .040, .020), float3(.021, .012, .008), 1 - smoothstep(.36, 1.08, d));
+        float blend = Amount * (1 - smoothstep(.92, 1.45, d)) * (1 - saturate(2 * Worn));
+        return lerp(Dye, stain, blend);''', Main=g.uv(0), Detail=g.uv(1), Dye=dye.rgb, Fold=fold, Worn=dye.wear,
+                  Amount=g.scalar('StainDetail', 0.))
 
 
 def tile():
@@ -309,7 +373,8 @@ def tile():
         c = lerp(c, lerp(grey.xxx, c, .6) * 1.5 + .006, Worn * (1 - M) * .4);
         c = (c + Bare * D * M) * (1 + Bright * Worn * Worn);
         return lerp(c, pow(max(c, 0), 1.18) * .62, soak * Soaks);''',
-                    D=d, Dye=dye.rgb, Worn=worn, M=metal, Soaks=soaks, Wet=wet, Up=up, Bare=g.scalar('Bare', 0.),
+                    D=d, Dye=apron_dye(g, dye, fold) if EXPOSED is not None else dye.rgb,
+                    Worn=worn, M=metal, Soaks=soaks, Wet=wet, Up=up, Bare=g.scalar('Bare', 0.),
                     Bright=g.scalar('WearBright', 0.), F=fold, Tone=g.scalar('Tone', 1.),
                     Thread=g.scalar('Thread', 1.), Mean=g.scalar('TileMean', .7), Deep=g.scalar('FoldDeep', 0.), Uneven=g.scalar('FoldUneven', 0.), On=on)
     rough = g.code('Roughness', 1, RAIN + '''
@@ -387,6 +452,11 @@ def lock():
     colour = g.code('Dye, grey strands, root and depth', 3, '''
         float id = Hrt.g;
         float grey = smoothstep(0, .04, Share - id) * lerp(.3, 1, smoothstep(0, .5, Share));
+        // Strand IDs average towards .5 in smaller mips. On a salt-and-pepper beard this turns entire locks
+        // black or silver. Keep some fine variation within the average silver share of each lock.
+        // The beard and lip lanes of hair_atlas.LAYOUT end above the baby hairs and brows.
+        float whisker = step(3104. / 4096., Atlas.x) * (1 - step(.75, Atlas.y));
+        grey = lerp(grey, Share * .75, GreyBlend * whisker);
         // Dark hair alone can be made darker and less brown for a brighter sky. Grey hair has a pale dye and keeps it.
         float tone = dot(Dye, float3(.21, .72, .07)), night = 1 - smoothstep(DarkFrom, DarkTo, tone);
         float3 dyed = lerp(Dye, tone, Ashen * night) * lerp(1, Dark, night);
@@ -398,6 +468,7 @@ def lock():
         c *= lerp(Da, .42, Soft) * shade * lerp(1 - Vary, 1 + Vary, frac(id * 7.31));
         c = lerp(c, dot(c, float3(.3, .59, .11)) * float3(1.25, 1, .78), (frac(id * 3.7) - .5) * Warm);
         return saturate(c) * lerp(1, .6, Wet);''', Hrt=hrt, Da=da, Dye=dye.rgb, Share=Wire(raw, 'A'),
+                    Atlas=uv, GreyBlend=g.scalar('GreyBlend', 0.),
                     Floor=g.scalar('Floor', .002), Root=g.scalar('RootTone', .68), Tip=g.scalar('TipTone', 1.),
                     Vary=g.scalar('StrandVary', .14), Warm=g.scalar('StrandWarm', .25), Wet=wet,
                     Soft=g.scalar('Soft', 0.), Inside=g.scalar('Inside', -1.), Dark=g.scalar('Dark', 1.), Ashen=g.scalar('Ashen', 0.),

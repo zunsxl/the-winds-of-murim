@@ -4,10 +4,16 @@
 
 #include "Components/SkeletalMeshComponent.h"
 #include "Core/MurimGameMode.h"
+#include "Dom/JsonObject.h"
+#include "Dom/JsonValue.h"
 #include "Engine/World.h"
 #include "HAL/IConsoleManager.h"
+#include "Hero/MurimHeroCharacter.h"
+#include "RenderingThread.h"
 #include "Residents/MurimResidentActor.h"
+#include "Residents/MurimResidentAnimInstance.h"
 #include "Residents/MurimResidentSubsystem.h"
+#include "SkeletalRenderPublic.h"
 
 namespace
 {
@@ -94,6 +100,94 @@ bool MurimResidentDev::HasWholeCast(UWorld* World, FString& OutAbsent)
 	Residents->FinishCast();
 	OutAbsent = Residents->DescribeAbsent();
 	return OutAbsent.IsEmpty();
+}
+
+namespace
+{
+/** The rendered level can lag the prediction. Read it after the screenshot, before another game tick. */
+int32 RenderedResidentLod(const USkeletalMeshComponent& Mesh)
+{
+	const FSkeletalMeshObject* Object = Mesh.GetMeshObject();
+	int32 Lod = INDEX_NONE;
+	if (Object && Mesh.WasRecentlyRendered())
+	{
+		ENQUEUE_RENDER_COMMAND(MurimReadResidentLod)
+		([Object, &Lod](FRHICommandListImmediate&)
+		 {
+			 // With no dynamic data GetLOD() would report 0 even when there was nothing to draw.
+			 Lod = Object->HaveValidDynamicData() ? Object->GetLOD() : INDEX_NONE;
+		 });
+		FlushRenderingCommands();
+	}
+	return Lod;
+}
+
+/** Check the finished pose against both lids and both eyes on the mesh. The proxy keeps one shape at 0.0001. */
+bool ResidentShapesMatch(const USkeletalMeshComponent& Mesh, const FMurimResidentFace& Face)
+{
+	const IConsoleVariable* Morphs = IConsoleManager::Get().FindConsoleVariable(TEXT("r.MorphTarget.Enable"));
+	if (Mesh.bDisableMorphTarget || Mesh.ActiveMorphTargets.IsEmpty() || (Morphs && !Morphs->GetInt()))
+	{
+		return false;
+	}
+	const auto Eye = [&](const TCHAR* Side, const FMurimResidentLookWeights& Look)
+	{
+		const auto Matches = [&](const TCHAR* Name, double Weight)
+		{
+			const FName Shape(*(FString(Name) + Side));
+			return FMath::IsNearlyEqual(Mesh.GetMorphTarget(Shape), static_cast<float>(Weight), 0.0002f);
+		};
+		return Matches(TEXT("eyeBlink"), MurimResidentEyes::LidWeight(Face.Blink)) &&
+		       Matches(TEXT("eyeLookIn"), Look.In) && Matches(TEXT("eyeLookOut"), Look.Out) &&
+		       Matches(TEXT("eyeLookUp"), Look.Up) && Matches(TEXT("eyeLookDown"), Look.Down);
+	};
+	return Eye(TEXT("Left"), Face.LeftLook) && Eye(TEXT("Right"), Face.RightLook);
+}
+} // namespace
+
+TSharedPtr<FJsonObject> MurimResidentDev::CaptureState(const UWorld* World, int32 Id)
+{
+	const auto* Cast = World ? World->GetSubsystem<UMurimResidentSubsystem>() : nullptr;
+	const AMurimResidentActor* Person = Cast ? Cast->FindResident(Id) : nullptr;
+	const UMurimResidentAnimInstance* Anim = Person ? Person->GetAnim() : nullptr;
+	if (!Anim || !Anim->GetFace().bPosed)
+	{
+		return nullptr;
+	}
+	const USkeletalMeshComponent& Mesh = *Person->GetMesh();
+	const int32 Lod = RenderedResidentLod(Mesh);
+	const FMurimResidentFace& Face = Anim->GetFace();
+	// The mesh faces +Y. Report the evaluated target and the head relative to the body, including the stance.
+	const auto BodyAngles = [](const FVector& V) { return FVector(V.Y, -V.X, V.Z).Rotation(); };
+	const FRotator Look = BodyAngles(Face.PlaceCm - Face.StanceMiddleCm);
+	const FRotator Head = BodyAngles(Face.HeadTurn.RotateVector(FVector::YAxisVector));
+	const TSharedRef<FJsonObject> State = MakeShared<FJsonObject>();
+	State->SetNumberField(TEXT("id"), Person->GetResident().Id);
+	State->SetNumberField(TEXT("forcedLod"), Mesh.GetForcedLOD() - 1);
+	State->SetNumberField(TEXT("lod"), Lod);
+	State->SetBoolField(TEXT("held"), GetFace().bHold);
+	State->SetBoolField(TEXT("shapesMatch"), Lod >= 0 && Lod < 2 && ResidentShapesMatch(Mesh, Face));
+	State->SetNumberField(TEXT("blink"), Face.Blink);
+	State->SetNumberField(TEXT("lookYawDeg"), Look.Yaw);
+	State->SetNumberField(TEXT("lookPitchDeg"), Look.Pitch);
+	State->SetNumberField(TEXT("headYawDeg"), Head.Yaw);
+	State->SetNumberField(TEXT("headPitchDeg"), Head.Pitch);
+	State->SetBoolField(TEXT("askedToLook"), Anim->IsAskedToLook());
+	State->SetBoolField(TEXT("followsTarget"), Anim->GetGaze().bFollowsTarget);
+	State->SetNumberField(TEXT("worldSeconds"), World->GetTimeSeconds());
+	const auto Position = [&State](const TCHAR* Name, const FVector& V)
+	{
+		State->SetArrayField(Name, {MakeShared<FJsonValueNumber>(V.X), MakeShared<FJsonValueNumber>(V.Y),
+		                            MakeShared<FJsonValueNumber>(V.Z)});
+	};
+	Position(TEXT("eyesCm"), Person->GetEyesCm());
+	Position(TEXT("placeCm"), Mesh.GetComponentTransform().TransformPosition(Face.PlaceCm));
+	const AMurimGameMode* Mode = World->GetAuthGameMode<AMurimGameMode>();
+	if (Mode && Mode->IsHeroActive() && Mode->GetHero())
+	{
+		Position(TEXT("heroEyesCm"), UMurimResidentSubsystem::HeroEyesCm(*Mode->GetHero()));
+	}
+	return State;
 }
 
 FString MurimResidentDev::DescribeNearest(const UWorld* World)

@@ -34,7 +34,7 @@ RULES = {
     "personCm": 60.,     # between two outlines
     "cartCm": 0.,        # outside the full width of a cart lane
     "thingCm": 4.,       # to loose pieces such as a counter or a basket: near is wanted, touching is not
-    "lampLux": 1.7,      # practical light on the face at night. In the city 1.75 could be judged and 1.47 could not
+    "lampLux": 1.7,      # survey lux before the city's 0.24 scale. At 1.75 a face could be judged, at 1.47 it could not
     "lampMaxLux": 15.,   # the strongest single lamp on the face from any side. Up to 14 no face burned out, from 18 all did
     "maxInView": 4,
 }
@@ -184,8 +184,8 @@ def passage(place, body, spot, others=()):
 
 
 def lamps(place, body):
-    """Practical light at the face at night in lux: (all lamps in front, head on; the strongest one on whatever side of
-    the face turns to it; the lamps). Only lamps with a clear line count."""
+    """Comparative light at the face before the city dims lamps to 0.24. Count only sources with a clear line.
+    Return the front-facing total, the strongest single lamp from any side and the lamps used."""
     eye = turned([body["eyeCm"]], place)[0]
     ahead = turned([[body["eyeCm"][0] + 100, body["eyeCm"][1], body["eyeCm"][2]]], place)[0] - eye
     total, strongest, used = 0., 0., []
@@ -377,6 +377,8 @@ def main():
     everybody = load(args.places)
     places = [p for p in everybody if not wanted or p["id"] in wanted]
     results = check(places, cast=everybody)
+    scale = "Survey lux before the city's 0.24 lamp multiplier"
+    print(scale)
     bad = waiting = 0
     for row, wrong in results:
         bad += bool(wrong)
@@ -394,7 +396,7 @@ def main():
         bad += 1
     report = Path(args.report)
     report.parent.mkdir(parents=True, exist_ok=True)
-    report.write_text(json.dumps({"rules": RULES, "rows": [{**row, "faults": wrong} for row, wrong in results]},
+    report.write_text(json.dumps({"lampScale": scale, "rules": RULES, "rows": [{**row, "faults": wrong} for row, wrong in results]},
                                  indent=1, default=float) + "\n", encoding="utf-8", newline="\n")
     print(f"{len(results) - min(bad, len(results)) - waiting} of {len(results)} places keep every rule, {bad} faults, "
           f"{waiting} PENDING OWNER")

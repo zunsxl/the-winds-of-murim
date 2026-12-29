@@ -16,19 +16,19 @@
  "parents": {
   "Body": {
    "asset": "/Game/Characters/Residents/Surfaces/M_SJ2_Body",
-   "instructions": 1587,
+   "instructions": 1678,
    "samplers": 3,
    "wet": true
   },
   "Tile": {
    "asset": "/Game/Characters/Residents/Surfaces/M_SJ2_Tile",
-   "instructions": 1475,
+   "instructions": 1512,
    "samplers": 3,
    "wet": true
   },
   "Lock": {
    "asset": "/Game/Characters/Residents/Surfaces/M_SJ2_Lock",
-   "instructions": 1414,
+   "instructions": 1419,
    "samplers": 3,
    "wet": true
   },
@@ -3768,9 +3768,11 @@
       "FindSkin": 0.0,
       "FineRough": 1.3,
       "FineShine": 0.35,
+      "HairIsSkin": 1.0,
       "SkinDepth": 0.5,
       "SkinLeast": 0.42,
-      "UseDetail": 1.0
+      "UseDetail": 1.0,
+      "WarmOnly": 1.0
      }
     },
     "M_SJ2_Pilot_Face": {
@@ -4315,7 +4317,7 @@
      }
     },
     "M_SJ2_Leather": {
-     "material": "/Game/Characters/Residents/Surfaces/MI_R2_Leather",
+     "material": "/Game/Characters/Residents/Shipwright/MI_Shipwright_R2_Leather",
      "parent": "M_SJ2_Tile",
      "textures": {
       "D": "T_SJ2_Leather_D",
@@ -4335,6 +4337,7 @@
       "FoldUneven": 1.4,
       "FoldWidthM": 0.72,
       "Gloss": 1.3,
+      "StainDetail": 0.85,
       "UseDetail": 1.0,
       "UseWear": 1.0,
       "Wet": 0.35,
@@ -5200,10 +5203,15 @@
      "values": {
       "Cloth": 0.0,
       "CmPerUV": 29.0,
+      "EyeHalf": 3.2268,
+      "EyeX": -0.0088,
+      "EyeY": 11.1155,
+      "EyeZ": 147.2644,
       "FindSkin": 0.0,
       "FineRough": 1.3,
       "FineShine": 0.35,
       "HairIsSkin": 1.0,
+      "LidLift": 0.94,
       "SkinDepth": 0.5,
       "SkinLeast": 0.6,
       "SkinShine": 0.45
@@ -6301,7 +6309,7 @@
      }
     },
     "M_SJ2_Hair": {
-     "material": "/Game/Characters/Residents/Surfaces/MI_R2_Hair",
+     "material": "/Game/Characters/Residents/Dyer/MI_Dyer_R2_Hair",
      "parent": "M_SJ2_Lock",
      "textures": {
       "DA": "T_SJ2_Hair_DA",
@@ -6311,12 +6319,13 @@
      "values": {
       "AlphaBias": 0.04,
       "Ashen": 0.8,
-      "BroadShare": 0.2,
-      "Dark": 0.2,
+      "BroadShare": 0.32,
+      "Dark": 0.4,
       "DarkFrom": 0.16,
       "DarkTo": 0.3,
-      "F0": 0.006,
+      "F0": 0.01,
       "Floor": 0.001,
+      "StrandVary": 0.3,
       "Tan": 0.0
      }
     },
@@ -6770,6 +6779,7 @@
       "DarkTo": 0.3,
       "F0": 0.006,
       "Floor": 0.001,
+      "GreyBlend": 0.86,
       "Soft": 0.6,
       "StrandVary": 0.05,
       "Tan": 0.0
@@ -7040,6 +7050,7 @@
       "FineRough": 1.3,
       "FineShine": 0.35,
       "HairIsSkin": 1.0,
+      "HempTrim": 1.0,
       "SkinDepth": 0.5,
       "SkinLeast": 0.42
      }
@@ -7764,7 +7775,8 @@
       "HRT": "T_SJ2_Hair_HRT"
      },
      "values": {
-      "AlphaBias": 0.04,
+      "AlphaBias": 0.2,
+      "AlphaSharp": 8.0,
       "Ashen": 0.8,
       "BroadShare": 0.35,
       "Dark": 0.4,
@@ -8051,6 +8063,7 @@
       "FineRough": 1.3,
       "FineShine": 0.35,
       "HairIsSkin": 1.0,
+      "LacquerTrim": 0.22,
       "SkinDepth": 0.5,
       "SkinLeast": 0.42
      }
@@ -9174,10 +9187,15 @@
      "values": {
       "Cloth": 0.0,
       "CmPerUV": 29.0,
+      "EyeHalf": 3.181,
+      "EyeX": -1.842,
+      "EyeY": 7.4549,
+      "EyeZ": 153.8579,
       "FindSkin": 0.0,
       "FineRough": 1.3,
       "FineShine": 0.35,
       "HairIsSkin": 1.0,
+      "LidLift": 0.76,
       "SkinDepth": 0.5,
       "SkinLeast": 0.42
      }
@@ -10194,11 +10212,25 @@
      "values": {
       "Cloth": 1.0,
       "CmPerUV": 205.0,
+      "EyeHalf": 3.2935,
+      "EyeX": -0.0195,
+      "EyeY": 7.7838,
+      "EyeZ": 163.1111,
       "FindSkin": 0.0,
       "FineRough": 1.3,
       "FineShine": 0.35,
+      "HandB": 0.0486,
+      "HandG": 0.0865,
+      "HandR": 0.2413,
+      "LidLift": 0.82,
+      "SkinBrow": 0.14,
+      "SkinCheek": 0.26,
       "SkinDepth": 0.5,
+      "SkinEven": 0.16,
       "SkinLeast": 0.42,
+      "SkinLift": 0.2,
+      "SkinShine": 0.82,
+      "SkinTone": 0.97,
       "UseDetail": 1.0
      }
     },
@@ -10229,12 +10261,26 @@
      "values": {
       "Cloth": 0.0,
       "CmPerUV": 29.0,
+      "EyeHalf": 3.2935,
+      "EyeX": -0.0195,
+      "EyeY": 7.7838,
+      "EyeZ": 163.1111,
       "FindSkin": 0.0,
       "FineRough": 1.3,
       "FineShine": 0.35,
       "HairIsSkin": 1.0,
+      "HandB": 0.0486,
+      "HandG": 0.0865,
+      "HandR": 0.2413,
+      "LidLift": 0.82,
+      "SkinBrow": 0.14,
+      "SkinCheek": 0.26,
       "SkinDepth": 0.5,
-      "SkinLeast": 0.42
+      "SkinEven": 0.16,
+      "SkinLeast": 0.42,
+      "SkinLift": 0.2,
+      "SkinShine": 0.82,
+      "SkinTone": 0.97
      }
     },
     "M_SJ2_Timber": {
@@ -10452,7 +10498,7 @@
     "Stand": 0.008
    },
    "limitMm": 1.0,
-   "note": "The delivered face map is 1.5 (cheek 2.2) times as bright as the hands and looks pale in the noon sun. Shown as delivered.",
+   "note": "The delivered face map is 1.5 (cheek 2.2) times as bright as the hands and looks pale in the noon sun. The two skin charts are balanced together in the game against the hands. Maps unchanged.",
    "sources": {
     "Staging/Characters/ShuangjinR2/FBX/SK_SJ2_15_Instructor.fbx": "ad6bfac2da7be11b416a8b5a0d3eb4424ef5f33373097b1e58293c5118121504",
     "Staging/Characters/ShuangjinR2/LOD1/SK_SJ2_15_Instructor.fbx": "fc841905fc0df11ef00669c80b8ad30184b570124da81cb51ef9a7c586d014ab",
@@ -10657,11 +10703,24 @@
      "values": {
       "Cloth": 1.0,
       "CmPerUV": 205.0,
+      "EyeHalf": 3.3276,
+      "EyeX": 0.1191,
+      "EyeY": 8.6355,
+      "EyeZ": 165.3201,
       "FindSkin": 0.0,
       "FineRough": 1.3,
       "FineShine": 0.35,
+      "HandB": 0.0632,
+      "HandG": 0.1021,
+      "HandR": 0.2485,
+      "SkinBrow": 0.33,
+      "SkinCheek": 0.05,
       "SkinDepth": 0.5,
+      "SkinEven": 0.1,
       "SkinLeast": 0.42,
+      "SkinLift": 0.3,
+      "SkinShine": 0.75,
+      "SkinTone": 0.91,
       "UseDetail": 1.0
      }
     },
@@ -10692,12 +10751,25 @@
      "values": {
       "Cloth": 0.0,
       "CmPerUV": 29.0,
+      "EyeHalf": 3.3276,
+      "EyeX": 0.1191,
+      "EyeY": 8.6355,
+      "EyeZ": 165.3201,
       "FindSkin": 0.0,
       "FineRough": 1.3,
       "FineShine": 0.35,
       "HairIsSkin": 1.0,
+      "HandB": 0.0632,
+      "HandG": 0.1021,
+      "HandR": 0.2485,
+      "SkinBrow": 0.33,
+      "SkinCheek": 0.05,
       "SkinDepth": 0.5,
-      "SkinLeast": 0.42
+      "SkinEven": 0.1,
+      "SkinLeast": 0.42,
+      "SkinLift": 0.3,
+      "SkinShine": 0.75,
+      "SkinTone": 0.91
      }
     },
     "M_SJ2_Lacquer": {
@@ -10962,7 +11034,7 @@
     "Stand": 0.0083
    },
    "limitMm": 1.0,
-   "note": "The delivered face map is 1.4 times as bright as the hands and looks pale in the noon sun. Shown as delivered.",
+   "note": "The delivered face map is 1.4 times as bright as the hands and looks pale in the noon sun. The two skin charts are balanced together in the game against the hands. Maps unchanged.",
    "sources": {
     "Staging/Characters/ShuangjinR2/FBX/SK_SJ2_16_Escort.fbx": "08a74ea3ab86de23244ba683df5993f556d6f18bd7b38a08d2f69a413297217f",
     "Staging/Characters/ShuangjinR2/LOD1/SK_SJ2_16_Escort.fbx": "8a4d9433e018f445200a5eb68e762b09cff53a57966a7f3c5be97231c5a58f74",
@@ -11154,9 +11226,11 @@
       "FindSkin": 0.0,
       "FineRough": 1.3,
       "FineShine": 0.35,
+      "HairIsSkin": 1.0,
       "SkinDepth": 0.5,
       "SkinLeast": 0.42,
-      "UseDetail": 1.0
+      "UseDetail": 1.0,
+      "WarmOnly": 1.0
      }
     },
     "M_SJ2_Orchard_Face": {
@@ -12656,7 +12730,7 @@
      }
     },
     "M_SJ2_Leather": {
-     "material": "/Game/Characters/Residents/WaterCarrier/MI_WaterCarrier_R2_Leather",
+     "material": "/Game/Characters/Residents/Surfaces/MI_R2_Leather",
      "parent": "M_SJ2_Tile",
      "textures": {
       "D": "T_SJ2_Leather_D",
@@ -12672,13 +12746,12 @@
       "Fold": 1.1,
       "FoldDeep": 0.3,
       "FoldEverywhere": 1.0,
-      "FoldRub": 0.1,
+      "FoldRub": 0.6,
       "FoldUneven": 1.4,
       "FoldWidthM": 0.72,
       "Gloss": 1.3,
-      "Tone": 0.6,
       "UseDetail": 1.0,
-      "UseWear": 0.3,
+      "UseWear": 1.0,
       "Wet": 0.35,
       "WidthM": 0.15
      }
@@ -13535,6 +13608,8 @@
       "FindSkin": 0.0,
       "FineRough": 1.3,
       "FineShine": 0.35,
+      "MetalReflectance": 1.65,
+      "MetalRoughness": 0.48,
       "SkinDepth": 0.5,
       "SkinLeast": 0.42,
       "UseDetail": 1.0
@@ -14069,11 +14144,24 @@
      "values": {
       "Cloth": 1.0,
       "CmPerUV": 205.0,
+      "EyeHalf": 3.63,
+      "EyeX": -0.1166,
+      "EyeY": 6.7832,
+      "EyeZ": 162.8298,
       "FindSkin": 0.0,
       "FineRough": 1.3,
       "FineShine": 0.35,
+      "HandB": 0.0947,
+      "HandG": 0.1453,
+      "HandR": 0.3295,
+      "SkinBrow": 0.12,
+      "SkinCheek": 0.31,
       "SkinDepth": 0.5,
+      "SkinEven": 0.29,
       "SkinLeast": 0.42,
+      "SkinLift": 0.72,
+      "SkinShine": 0.6,
+      "SkinTone": 0.82,
       "UseDetail": 1.0
      }
     },
@@ -14104,18 +14192,26 @@
      "values": {
       "Cloth": 0.0,
       "CmPerUV": 29.0,
+      "EyeHalf": 3.63,
+      "EyeX": -0.1166,
+      "EyeY": 6.7832,
+      "EyeZ": 162.8298,
       "FindSkin": 0.0,
       "FineRough": 1.3,
       "FineShine": 0.35,
       "HairIsSkin": 1.0,
-      "HandB": 0.093,
-      "HandG": 0.144,
-      "HandR": 0.328,
+      "HandB": 0.0947,
+      "HandG": 0.1453,
+      "HandR": 0.3295,
+      "HempTrim": 0.62,
+      "SkinBrow": 0.12,
+      "SkinCheek": 0.31,
       "SkinDepth": 0.5,
-      "SkinEven": 0.5,
+      "SkinEven": 0.29,
       "SkinLeast": 0.42,
-      "SkinLift": 0.6,
-      "SkinShine": 0.6
+      "SkinLift": 0.72,
+      "SkinShine": 0.6,
+      "SkinTone": 0.82
      }
     },
     "M_SJ2_Timber": {
@@ -14259,7 +14355,10 @@
      "textures": {
       "D": "T_SJ2_Eye_D"
      },
-     "values": {}
+     "values": {
+      "ScleraRoughness": 0.52,
+      "ScleraTone": 0.7
+     }
     },
     "M_SJ2_EyeWet": {
      "material": "/Game/Characters/Residents/Surfaces/MI_R2_EyeWet",
@@ -14353,7 +14452,7 @@
     "Stand": 0.0075
    },
    "limitMm": 1.0,
-   "note": "The delivered face map is 1.25 (sides 1.4) times as bright as the hands and looks pale in the noon sun. Toned in the game: the face is drawn 50 % towards the colour of the hands, darker spots 30 %, with 60 % of the mirror. The map itself is unchanged.",
+   "note": "The delivered face map is 1.25 (sides 1.4) times as bright as the hands and looks pale in the noon sun. The two skin charts are balanced together in the game against the hands. Maps unchanged.",
    "sources": {
     "Staging/Characters/ShuangjinR2/FBX/SK_SJ2_23_SignalKeeper.fbx": "f29640f08311714b6403afb9f1c7f98d3da3f41c96b2f5d9b2437413f73dc4c4",
     "Staging/Characters/ShuangjinR2/LOD1/SK_SJ2_23_SignalKeeper.fbx": "803a1e6750131a4f2ca0df5cc894ca146455aa3b46ef34a917d7d05993e3304c",
@@ -14607,6 +14706,7 @@
       "FineRough": 1.3,
       "FineShine": 0.35,
       "HairIsSkin": 1.0,
+      "LacquerTrim": 0.22,
       "SkinDepth": 0.5,
       "SkinLeast": 0.42
      }

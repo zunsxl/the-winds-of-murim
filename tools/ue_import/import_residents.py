@@ -54,15 +54,41 @@ TUNE = {
 # Black hair has locks as pale as the darkest ones of grey hair, so the tone cannot tell them apart. Greying heads end the dark sooner.
 GREYING = (3, 8, 9, 12, 14, 15, 17, 18, 19, 22, 24)
 OWN = {i: {'Hair': dict(DarkFrom=.08, DarkTo=.108)} for i in GREYING}      # {person: {slot: values}} for one person alone
-OWN[8] = {'Hair': dict(Dark=1., Ashen=.7, Soft=.6, StrandVary=.05)}        # darkening some cards of a mixed beard and not others split it into chips
-OWN[10] = {'Hair': dict(F0=.012, BroadShare=.35, Dark=.4, StrandVary=.35)}  # she stands in the shade, where her hair became one black sheet
-OWN[5] = {'TeaFactor_Face': dict(SkinLeast=.6, SkinShine=.45), 'TeaFactor': dict(SkinLeast=.6, SkinShine=.45)}      # mirrored her green collar
-OWN[7] = {'Dyer': dict(SkinLeast=.66, SkinShine=.45)}                       # dyed hands under a lamp shone like rubber
-OWN[20] = {'Leather': dict(Tone=.6, FoldRub=.1, UseWear=.3),                # rubbed leather turns grey, and cream in full sun
-           'Hemp': dict(Thread=.25, TileMean=.66)}                          # the delivered UVs bend the threads into zigzags at the gathers
-# This face is painted brighter than the hands, whose median colour stands here. 15 and 16 have the same fault, but toning them drew
-# a torn edge on the forehead: the upper part lies on the body's chart, whose mask does not call it skin. The scarf of 23 hides that edge.
-OWN[23] = {'SignalKeeper_Face': dict(SkinEven=.5, SkinLift=.6, SkinShine=.6, HandR=.328, HandG=.144, HandB=.093)}
+# A few caps and scarves straddle two atlases. Carry the cloth class from the body over the unmasked
+# part of the adjoining face chart (see surface_paint.KINDS). Only the latter has no CLS map.
+OWN[2] = {'Pilot': dict(HairIsSkin=1., WarmOnly=1.)}
+OWN[3]['Leather'] = dict(StainDetail=.85)
+OWN[5] = {'TeaFactor': dict(SkinLeast=.6, SkinShine=.45),
+          'TeaFactor_Face': dict(SkinLeast=.6, SkinShine=.45, EyeX=-.0088, EyeY=11.1155, EyeZ=147.2644, EyeHalf=3.2268, LidLift=.94)}
+OWN[7] = {'Dyer': dict(SkinLeast=.66, SkinShine=.45),  # keep the dyed hands matte under their lamp
+          'Hair': dict(F0=.010, BroadShare=.32, Dark=.40, StrandVary=.30)}
+OWN[8] = {'Hair': dict(Dark=1., Ashen=.7, Soft=.6, StrandVary=.05, GreyBlend=.86)}
+OWN[9]['Inspector_Face'] = dict(HempTrim=1.)
+# Narrow the dither interval at the hairline without moving the cutout used by the shadow.
+OWN[10] = {'Hair': dict(F0=.012, BroadShare=.35, Dark=.4, StrandVary=.35, AlphaSharp=8., AlphaBias=.2)}
+OWN[11] = {'Constable_Face': dict(LacquerTrim=.22)}
+OWN[13] = {'TeaHost_Face': dict(EyeX=-1.842, EyeY=7.4549, EyeZ=153.8579, EyeHalf=3.181, LidLift=.76)}
+OWN[17]['Orchard'] = dict(HairIsSkin=1., WarmOnly=1.)
+OWN[20] = {'Hemp': dict(Thread=.25, TileMean=.66)}  # the delivered UVs bend the threads into zigzags at the gathers
+# The crown belongs to the body map. Its metal was rougher than the city's reflection cutoff.
+OWN[22]['Attendant'] = dict(MetalRoughness=.48, MetalReflectance=1.65)
+OWN[23] = {'Eye': dict(ScleraTone=.70, ScleraRoughness=.52)}
+OWN[24]['Watchman_Face'] = dict(LacquerTrim=.22)
+
+# Midpoints and half spacing in mesh cm from eyes.json. The crease of an open lid spreads as it closes.
+# A forehead can span two charts. Tone both in the same rest space, anchored to the hands' linear medians.
+for _i, _key, _paint in (
+        (15, 'Instructor', dict(EyeX=-.0195, EyeY=7.7838, EyeZ=163.1111, EyeHalf=3.2935, LidLift=.82,
+                                HandR=.2413, HandG=.0865, HandB=.0486, SkinEven=.16, SkinBrow=.14, SkinCheek=.26,
+                                SkinLift=.2, SkinTone=.97, SkinShine=.82)),
+        (16, 'Escort', dict(EyeX=.1191, EyeY=8.6355, EyeZ=165.3201, EyeHalf=3.3276,
+                            HandR=.2485, HandG=.1021, HandB=.0632, SkinEven=.10, SkinBrow=.33, SkinCheek=.05,
+                            SkinLift=.3, SkinTone=.91, SkinShine=.75)),
+        (23, 'SignalKeeper', dict(EyeX=-.1166, EyeY=6.7832, EyeZ=162.8298, EyeHalf=3.63,
+                                  HandR=.3295, HandG=.1453, HandB=.0947, SkinEven=.29, SkinBrow=.12, SkinCheek=.31,
+                                  SkinLift=.72, SkinTone=.82, SkinShine=.6))):
+    OWN.setdefault(_i, {}).update({_key: dict(_paint), _key + '_Face': dict(_paint)})
+OWN[23]['SignalKeeper_Face']['HempTrim'] = .62  # linen
 IDS = range(1, 25)
 STEPS = ('prepare', 'import', 'verify', 'eyes')
 PARENTS = ('Body', 'Tile', 'Lock', 'Strand', 'Card', 'Eye', 'Wet', 'Mouth')
@@ -78,9 +104,8 @@ TRIED = 'not valid, a trial was imported'
 SWITCH = (800., 1600.)                          # cm from which level 1 and level 2 are shown
 # What the owner decides about, by person. Goes into game.json.
 PALE = 'The delivered face map is {} times as bright as the hands and looks pale in the noon sun. '
-NOTES = {15: PALE.format('1.5 (cheek 2.2)') + 'Shown as delivered.', 16: PALE.format(1.4) + 'Shown as delivered.',
-         23: PALE.format('1.25 (sides 1.4)') + 'Toned in the game: the face is drawn 50 % towards the colour of the hands, darker spots '
-             '30 %, with 60 % of the mirror. The map itself is unchanged.'}
+NOTES = {i: PALE.format(ratio) + 'The two skin charts are balanced together in the game against the hands. Maps unchanged.'
+         for i, ratio in ((15, '1.5 (cheek 2.2)'), (16, '1.4'), (23, '1.25 (sides 1.4)'))}
 # The blots on the shipwright's apron fade on level 1, and the watchman's rows of scales become flat facets on level 2.
 FARTHER = {3: (1600., 2400.), 24: (800., 3200.)}
 LENS = math.radians(75.), 16. / 9.              # horizontal field of view and shape of the picture
@@ -788,6 +813,17 @@ def check_shadows(who, mesh, row, people, need):
     return sorted(dark)
 
 
+def unexpected_scalars(edit, look, values):
+    """A removed tuning value must again equal the parent's default, even if the recipe no longer lists it."""
+    parent = look.get_editor_property('parent')
+    for name in edit.get_scalar_parameter_names(parent):
+        if str(name) not in values:
+            expected = edit.get_material_default_scalar_parameter_value(parent, name)
+            actual = edit.get_material_instance_scalar_parameter_value(look, name)
+            if not math.isclose(actual, expected, abs_tol=1e-5):
+                yield f'has unlisted {name} {actual} instead of {expected}'
+
+
 def check_slots(who, mesh, materials, lab_textures, need):
     """Every slot has the parent and the map in each parameter that the recipe gives it, and shows what it shows in the lab.
     Returns {slot: material and maps} and the textures by name."""
@@ -802,6 +838,8 @@ def check_slots(who, mesh, materials, lab_textures, need):
         for fault in slot_faults((parent, shown), expected_maps(materials, label, who.p), lab_textures.get(f'{label} {name}', lab_textures.get(label))):
             need(False, f'{name} {label} {fault}')
         values = materials.tuned(label, who.p)[2]
+        for fault in unexpected_scalars(edit, look, values):
+            need(False, f'{name} {label} {fault}')
         read = {k: round(edit.get_material_instance_scalar_parameter_value(look, k), 4) for k in sorted(values)}
         for k, v in read.items():
             need(abs(v - values[k]) < 1e-3, f'{name} {label} has {k} {v} instead of {values[k]}')
@@ -867,10 +905,11 @@ def check_cut(materials, need):
         node = edit.get_material_property_input_node(materials.master(family), ue.MaterialProperty.MP_OPACITY_MASK)
         need(isinstance(node, ue.MaterialExpressionShadowReplace), f'{family} casts a dithered shadow')
     need(materials.master('Eye').get_editor_property('subsurface_profile') is None, 'the eye scatters light, which draws blocks in the iris')
-    shut = [n for n in edit.get_material_expressions(materials.master('Wet'))
-            if isinstance(n, ue.MaterialExpressionScalarParameter) and str(n.get_editor_property('parameter_name')) == 'Shut']
-    need([(n.get_editor_property('use_custom_primitive_data'), n.get_editor_property('primitive_data_index')) for n in shut] == [(True, SHUT)],
-         'the film on the eye does not close with the lids')
+    for family in ('Wet', 'Body'):
+        shut = [n for n in edit.get_material_expressions(materials.master(family))
+                if isinstance(n, ue.MaterialExpressionScalarParameter) and str(n.get_editor_property('parameter_name')) == 'Shut']
+        need([(n.get_editor_property('use_custom_primitive_data'), n.get_editor_property('primitive_data_index')) for n in shut] == [(True, SHUT)],
+             f'{family} does not read the lid closure')
 
 
 def check_weather(materials, need):
