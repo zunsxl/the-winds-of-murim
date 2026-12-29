@@ -2,7 +2,7 @@
 
 **Target baseline** · Drawn from *Phantom Blade Zero* · 26 December 2026 · Standing feel adoption and remaining decisions proposed, awaiting owner approval; v0.3.0 on-foot trials implemented under [DEC-173](decisions.md#playable-hero) · [Target and current baselines](decisions.md#target-and-current-baselines) · [Current baseline](#current-baseline) · [Flight baseline](flight-baseline.md) · [Camera baseline](camera-baseline.md) · [Starting values](#starting-values-for-murim) · [Checks](#checks) · [Decisions needed](#decisions-for-the-owner) · [Evidence](#evidence-and-limits)
 
-Use this file as the **target baseline** for hero movement in v0.3.0 (on foot), v0.4.0 (*qinggong*) and v0.6.0 (combat). It records what *Phantom Blade Zero* (PBZ) does, what Murim should keep, and a first set of values to try, alongside the verified [current baseline](#current-baseline) built so far. Follow [Target and current baselines](decisions.md#target-and-current-baselines) to keep aspirational goals separate from the non-regression floor.
+Use this file as the **target baseline** for hero movement in v0.3.0 (on foot), v0.5.0 (*qinggong*) and v0.6.0 (combat). It records what *Phantom Blade Zero* (PBZ) does, what Murim should keep, and a first set of values to try, alongside the verified [current baseline](#current-baseline) built so far. Follow [Target and current baselines](decisions.md#target-and-current-baselines) to keep aspirational goals separate from the non-regression floor.
 
 **Take the response and the weight. Leave the traversal.** Reviewers praise how quickly PBZ moves from an attack into a guard or dodge. In the one sprint we could measure, the feet stay planted and the stop finishes with the body. Reviewers also describe an acrobat halted by small rocks, invisible walls and marked climbing spots. Murim promises roofs, courts and rooms that all work, so its movement has to follow general rules.
 
@@ -17,7 +17,7 @@ Use this file as the **target baseline** for hero movement in v0.3.0 (on foot), 
 - **Known limits:** **No packaged Win64 build exists yet**, no current visual baseline is locked, and every number stays a [DEC-167](decisions.md#visual-production-contract) trial. In Round 2 the Designer provisionally marked movement as a whole behind the target (no PBZ movement clip is listed in the character standard yet). An occasional 1–2 frame early foot lift appears when sprinting up stairs; 1 of 8 jog jumps slips `3.2 cm` at push-off at 120 fps (`3 cm` limit); keys cannot be rebound yet.
 - **Under review:** the [running rework](reviews/v0.3.0/running-rework.md) of 28 December 2026 changes her clips (now 32) and pose. Speeds, rhythm, starts and stops stay as listed here. New is that she stops by herself 4 to 30 cm short of a wall, a shut door or a corner instead of running against it. At a slant she runs along it and round a post that stands out from it. The [reference match](reviews/v0.3.0/reference-match.md) of the same day turns her faster in a corner (580 instead of 480°/s at a jog, 400 instead of 300°/s at a sprint). Either replaces this baseline only when the owner accepts her movement.
 
-**v0.4.0 (*qinggong*) and v0.6.0 (combat).** **No in-engine current baseline exists yet.** The sections below for those milestones remain target baseline proposals and trial values.
+**v0.5.0 (*qinggong*) and v0.6.0 (combat).** **No in-engine current baseline exists yet.** The sections below for those milestones remain target baseline proposals and trial values.
 
 ## What Phantom Blade Zero does
 
@@ -109,7 +109,7 @@ Values assume a hero 1.68 m tall, the height of [Hua Yan](../ArtSource/ART_READM
 
 House porches and indoor timber flights use one sloping collision surface under the treads. Place the feet on the steps the player can see.
 
-### v0.4.0 · *Qinggong*
+### v0.5.0 · *Qinggong*
 
 | Item | Try first | Basis |
 |---|---|---|
@@ -158,7 +158,7 @@ Murim uses [mouse and keyboard only](vision.md#out-of-scope--deferred) for now. 
 | Sprint | Hold Left Shift | Shift (hold or toggle setting) | Shift (multiplies flight speed) | Keep |
 | Evade | Tap Left Shift | None | None | Decide at v0.6.0. Sharing the key means either a delay to tell tap from hold, or a step before every sprint |
 | Walk | Left Alt toggle | Alt toggle (survives doors, stairs, jumps) | Alt (slows flight) | Keep |
-| Jump, *qinggong* | Space | Space (ground jump) | Space (fly up) | Extend to *qinggong* at v0.4.0 |
+| Jump, *qinggong* | Space | Space (ground jump) | Space (fly up) | Extend to *qinggong* at v0.5.0 |
 | Crouch | C | None | C (fly down) | C, if stealth is in scope |
 | Interact | E | E (hero-traced doors) | E (doors) | Keep |
 | Swap shoulder | None | Q | None | Implemented in v0.3.0 |

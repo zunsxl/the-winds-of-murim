@@ -10,7 +10,7 @@ Use this file as the **approved target look-and-feel baseline** for how flying s
 
 ## Current baseline
 
-**No in-engine flight current baseline exists yet.** Both v0.4.0 (*qinggong*) and P2-2 flight are unimplemented (see [flight baseline](flight-baseline.md#current-baseline)).
+**No in-engine flight current baseline exists yet.** Both v0.5.0 (*qinggong*) and P2-2 flight are unimplemented (see [flight baseline](flight-baseline.md#current-baseline)).
 
 Two related artifacts exist in the repository today:
 
