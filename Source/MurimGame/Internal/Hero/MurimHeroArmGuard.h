@@ -11,7 +11,7 @@
  *
  * Off her chest as well: two quick changes of clip on top of each other can fold an elbow further than any clip does.
  */
-class FMurimHeroArmGuard
+class MURIMGAME_API FMurimHeroArmGuard
 {
 public:
 	void Init(const FMurimHeroRig& Rig);

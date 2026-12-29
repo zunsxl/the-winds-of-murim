@@ -8,7 +8,7 @@ public class MurimGame : ModuleRules
         PrivatePCHHeaderFile = "Private/MurimGamePrivatePCH.h";
         bUseUnity = true;
         MinSourceFilesForUnityBuildOverride = 1;
-        NumIncludedBytesPerUnityCPPOverride = 80 * 1024;
+        NumIncludedBytesPerUnityCPPOverride = 48 * 1024;
         CppStandard = CppStandardVersion.Cpp20;
         bWarningsAsErrors = true;
 

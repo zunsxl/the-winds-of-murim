@@ -22,7 +22,7 @@ struct FMurimHeroLeanNow
 };
 
 /** Reads the lean off the motion. No clip can hold it, because it depends on what the player asks for. Game thread. */
-class FMurimHeroLean
+class MURIMGAME_API FMurimHeroLean
 {
 public:
 	void Reset()

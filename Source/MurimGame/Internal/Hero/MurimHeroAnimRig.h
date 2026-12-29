@@ -12,7 +12,7 @@ struct FMurimHeroPrint
 };
 
 /** One leg of the skeleton, with the sole measured from the reference pose. */
-struct FMurimHeroLeg
+struct MURIMGAME_API FMurimHeroLeg
 {
 	int32 Thigh = INDEX_NONE;
 	int32 Calf = INDEX_NONE;
@@ -44,7 +44,7 @@ struct FMurimHeroLeg
  * Names, parents and reference pose of the hero's skeleton. Poses are plain arrays indexed like the mesh's bones,
  * parents before children, so the solvers and their tests need no assets.
  */
-struct FMurimHeroRig
+struct MURIMGAME_API FMurimHeroRig
 {
 	static constexpr double ToeAheadCm = 6.5;   // Past the ball
 	static constexpr double HeelBehindCm = 5.5; // Past the ankle
@@ -103,12 +103,12 @@ private:
 namespace MurimHeroMath
 {
 /** A critically damped spring, exact for any time step. Value moves to rest at zero. */
-void DecaySpring(double& InOutValue, double& InOutVelocity, double HalfLifeSec, double Dt);
-void DecaySpring(FVector& InOutValue, FVector& InOutVelocity, double HalfLifeSec, double Dt);
-FQuat YawQuat(double YawDeg);
-double YawOf(const FVector& Direction);
+MURIMGAME_API void DecaySpring(double& InOutValue, double& InOutVelocity, double HalfLifeSec, double Dt);
+MURIMGAME_API void DecaySpring(FVector& InOutValue, FVector& InOutVelocity, double HalfLifeSec, double Dt);
+MURIMGAME_API FQuat YawQuat(double YawDeg);
+MURIMGAME_API double YawOf(const FVector& Direction);
 /** 0 to 1 with no speed at either end. */
-double Ease(double Alpha);
+MURIMGAME_API double Ease(double Alpha);
 /** The share of what is left that a move from one progress to the next covers. */
-double StepShare(double Previous, double Now);
+MURIMGAME_API double StepShare(double Previous, double Now);
 } // namespace MurimHeroMath

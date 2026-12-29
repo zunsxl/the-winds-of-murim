@@ -15,7 +15,7 @@ using FMurimWallPerfSummary = UMurimPlaytestHookSubsystem::FMurimWallPerfSummary
  * Zero-allocation wall-clock frame time, hitch (>33ms), and bounded streaming memory accumulator.
  * Streaming totals are never capped; reservoir sampling keeps P50/P95/P99 unbiased across long soaks.
  */
-struct FMurimWallPerfAccum
+struct MURIMGAME_API FMurimWallPerfAccum
 {
 	static constexpr int32 MaxWallSamples = 4096;
 	static constexpr int32 MaxMemorySamples = 128;
@@ -55,7 +55,7 @@ struct FMurimWallPerfAccum
 /**
  * Zero-allocation live hero stuck-player and total-travel watchdog.
  */
-struct FMurimHeroWatchdog
+struct MURIMGAME_API FMurimHeroWatchdog
 {
 	static constexpr double StuckWindowSec = 3.0;
 	static constexpr double MinProgressCm = 15.0;
@@ -89,25 +89,27 @@ struct FMurimMaterialAuditResult
 
 namespace MurimPlaytestTelemetry
 {
-bool ShouldSuppressCursorWarp(bool bScriptRunning, bool bRenderingOffScreen, bool bNoCursorWarpFlag);
+MURIMGAME_API bool ShouldSuppressCursorWarp(bool bScriptRunning, bool bRenderingOffScreen, bool bNoCursorWarpFlag);
 
-UMurimPlaytestHookSubsystem::FMurimMemorySample SampleCurrentProcessMemory(double AssetVramMiB,
-                                                                           double RenderTargetMiB);
+MURIMGAME_API UMurimPlaytestHookSubsystem::FMurimMemorySample SampleCurrentProcessMemory(double AssetVramMiB,
+                                                                                         double RenderTargetMiB);
 
-void AppendWallPerfSummaryToJson(FJsonObject& Target, const FMurimWallPerfSummary& Wall);
+MURIMGAME_API void AppendWallPerfSummaryToJson(FJsonObject& Target, const FMurimWallPerfSummary& Wall);
 
-const TCHAR* SessionStateToString(EMurimGameSessionState State);
-bool TryParseSessionStateName(const FString& RawName, EMurimGameSessionState& OutState);
-const TCHAR* PlayModeToString(EMurimPlayMode Mode);
+MURIMGAME_API const TCHAR* SessionStateToString(EMurimGameSessionState State);
+MURIMGAME_API bool TryParseSessionStateName(const FString& RawName, EMurimGameSessionState& OutState);
+MURIMGAME_API const TCHAR* PlayModeToString(EMurimPlayMode Mode);
 
-bool IsMissingOrDefaultMaterial(const UMaterialInterface* Material, const UMaterialInterface* DefaultSurfaceMaterial,
-                                FString& OutMaterialName);
+MURIMGAME_API bool IsMissingOrDefaultMaterial(const UMaterialInterface* Material,
+                                              const UMaterialInterface* DefaultSurfaceMaterial,
+                                              FString& OutMaterialName);
 
-FString FormatSanitizedMaterialFinding(const FString& ActorName, const FString& ComponentName, int32 SlotIndex,
-                                       const FString& MaterialName);
+MURIMGAME_API FString FormatSanitizedMaterialFinding(const FString& ActorName, const FString& ComponentName,
+                                                     int32 SlotIndex, const FString& MaterialName);
 
-FMurimMaterialAuditResult AuditWorldMaterials(UWorld& World);
+MURIMGAME_API FMurimMaterialAuditResult AuditWorldMaterials(UWorld& World);
 
-FString BuildMaterialAuditJson(const FString& RunId, const FString& CheckId, const FMurimMaterialAuditResult& Result);
+MURIMGAME_API FString BuildMaterialAuditJson(const FString& RunId, const FString& CheckId,
+                                             const FMurimMaterialAuditResult& Result);
 } // namespace MurimPlaytestTelemetry
 #endif

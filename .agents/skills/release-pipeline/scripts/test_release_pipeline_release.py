@@ -858,7 +858,7 @@ class TestPrAuditRelease(unittest.TestCase):
             return subprocess.CompletedProcess(cmd, 0, stdout="OK", stderr="")
 
         with mock.patch.object(mod, "run_cmd", side_effect=capture_run):
-            # 1. Clean Shipping cook (no prior ue.projectstore): MP cook + Shipping UBT flags
+            # 1. Clean Shipping cook (no prior ue.projectstore): explicit MP cook + Shipping UBT + fast Cook/Pak flags
             mod.run_ue_build_cook_run(fake_uat, project, stage_dir, "Win64", "Shipping", None, cook_process_count=3)
             cmd_clean = captured[-1]
             for expected_flag in (
@@ -868,20 +868,29 @@ class TestPrAuditRelease(unittest.TestCase):
                 "-ini:Engine:[DevOptions.Shaders]:NumUnusedShaderCompilingThreads=0",
                 "-ini:Engine:[DevOptions.Shaders]:PercentageUnusedShaderCompilingThreads=0",
                 "-build",
-                "-ubtargs=-AllCores -EnableUHTInputCache -NoDebugInfo -NoLinkerDebugInfo",
                 "-cook",
-                "-AdditionalCookerOptions=-CookProcessCount=3",
                 "-nodebuginfo",
             ):
                 self.assertIn(expected_flag, cmd_clean)
+            ubt_opt_clean = next(a for a in cmd_clean if a.startswith("-ubtargs="))
+            for tok in ("-AllCores", "-EnableUHTInputCache", "-NoDebugInfo", "-NoLinkerDebugInfo"):
+                self.assertIn(tok, ubt_opt_clean)
+            clean_cook_opt = next(a for a in cmd_clean if a.startswith("-AdditionalCookerOptions="))
+            self.assertIn("-CookProcessCount=3", clean_cook_opt)
+            for fast_flag in mod.COOK_FAST_FLAGS:
+                self.assertIn(fast_flag, clean_cook_opt)
             self.assertNotIn("-iterate", cmd_clean)
 
             # 2. Development build omits Shipping debug-strip flags
             mod.run_ue_build_cook_run(fake_uat, project, stage_dir, "Win64", "Development", None, cook_process_count=1)
             cmd_dev = captured[-1]
-            self.assertIn("-ubtargs=-AllCores -EnableUHTInputCache", cmd_dev)
+            ubt_opt_dev = next(a for a in cmd_dev if a.startswith("-ubtargs="))
+            self.assertIn("-AllCores", ubt_opt_dev)
+            self.assertIn("-EnableUHTInputCache", ubt_opt_dev)
+            self.assertNotIn("-NoDebugInfo", ubt_opt_dev)
             self.assertNotIn("-nodebuginfo", cmd_dev)
-            self.assertFalse(any(a.startswith("-AdditionalCookerOptions=-CookProcessCount=") for a in cmd_dev))
+            dev_cook_opt = next(a for a in cmd_dev if a.startswith("-AdditionalCookerOptions="))
+            self.assertNotIn("-CookProcessCount=", dev_cook_opt)
 
             # 3. Prior Zen oplog -> -iterate (no MP worker spawn) + reference container
             oplog = self.repo / mod.COOK_STORE_REL
@@ -901,7 +910,8 @@ class TestPrAuditRelease(unittest.TestCase):
             self.assertIn("-nocompileeditor", cmd_iter)
             self.assertIn("-iterate", cmd_iter)
             self.assertIn(f"-ReferenceContainerGlobalFileName={ref_pak}", cmd_iter)
-            self.assertFalse(any(a.startswith("-AdditionalCookerOptions=-CookProcessCount=") for a in cmd_iter))
+            iter_cook_opt = next(a for a in cmd_iter if a.startswith("-AdditionalCookerOptions="))
+            self.assertNotIn("-CookProcessCount=", iter_cook_opt)
 
             # 4. clean_cook overrides prior oplog and reference container
             mod.run_ue_build_cook_run(
@@ -917,7 +927,8 @@ class TestPrAuditRelease(unittest.TestCase):
             )
             cmd_force_clean = captured[-1]
             self.assertNotIn("-iterate", cmd_force_clean)
-            self.assertIn("-AdditionalCookerOptions=-CookProcessCount=4", cmd_force_clean)
+            force_cook_opt = next(a for a in cmd_force_clean if a.startswith("-AdditionalCookerOptions="))
+            self.assertIn("-CookProcessCount=4", force_cook_opt)
             self.assertNotIn(f"-ReferenceContainerGlobalFileName={ref_pak}", cmd_force_clean)
 
             # 5. skip_build + no_compile_editor + skip_cook
@@ -1481,10 +1492,16 @@ class TestPrAuditRelease(unittest.TestCase):
         cmd = captured[-1]
         self.assertIn("-ini:Engine:[Uba.CacheProvider]:Url=127.0.0.1:1347", cmd)
         self.assertIn("-ini:Engine:[Uba.CacheProvider]:Write=True", cmd)
-        self.assertIn(
-            "-ubtargs=-AllCores -EnableUHTInputCache -NoDebugInfo -NoLinkerDebugInfo -UBACache=127.0.0.1:1347 -UBAWriteCache",
-            cmd,
-        )
+        ubt_opt_uba = next(a for a in cmd if a.startswith("-ubtargs="))
+        for tok in (
+            "-AllCores",
+            "-EnableUHTInputCache",
+            "-NoDebugInfo",
+            "-NoLinkerDebugInfo",
+            "-UBACache=127.0.0.1:1347",
+            "-UBAWriteCache",
+        ):
+            self.assertIn(tok, ubt_opt_uba)
         # Warm Zen DDC skips -CookProcessCount while supplying -AssetRegistryCacheRootFolder
         opts = next(a for a in cmd if a.startswith("-AdditionalCookerOptions="))
         self.assertIn("-AssetRegistryCacheRootFolder=", opts)
@@ -1531,7 +1548,8 @@ class TestPrAuditRelease(unittest.TestCase):
         self.assertGreaterEqual(duration, 0.0)
         captured_args = out_args.read_text(encoding="utf-8").strip()
         self.assertIn("BuildCookRun", captured_args)
-        self.assertIn("-ubtargs=-AllCores -EnableUHTInputCache -NoDebugInfo -NoLinkerDebugInfo", captured_args)
+        self.assertIn("-ubtargs=-AllCores -EnableUHTInputCache", captured_args)
+        self.assertIn("-NoDebugInfo -NoLinkerDebugInfo", captured_args)
         self.assertIn(f"-stagingdirectory={stage_dir}", captured_args)
         captured_ddc = out_ddc.read_text(encoding="utf-8").strip()
         self.assertEqual(captured_ddc, str(ddc_dir).replace("/", "\\"))
@@ -1648,7 +1666,7 @@ class TestPrAuditRelease(unittest.TestCase):
             ep = mod.ensure_zen_server_running(fake_uat, ddc_b)
         self.assertEqual(ep, "127.0.0.1:8558")
 
-        # UAT args include -SkipCookingEditorContent, -AdditionalPakOptions, -NoZenAutoLaunch, smart CookProcessCount=2
+        # UAT args include -SkipCookingEditorContent, P3-C1..C5 Cook/Pak flags, Zen AutoLaunch=false, CookProcessCount=1 default
         (ddc_b / "Zen" / "cache" / "ns_ue.ddc" / "x").mkdir(parents=True, exist_ok=True)
         uat_args = mod._build_uat_args(
             self.repo / "TheWindsOfMurim.uproject",
@@ -1667,12 +1685,21 @@ class TestPrAuditRelease(unittest.TestCase):
             renderer_config_changed=True,
         )
         self.assertIn("-SkipCookingEditorContent", uat_args)
-        self.assertIn("-AdditionalPakOptions=-ddc=InstalledZenOnly", uat_args)
+        pak_opt = next(a for a in uat_args if a.startswith("-AdditionalPakOptions="))
+        self.assertIn("-ddc=(ZenLocal)", pak_opt)
+        self.assertIn("-notraceserver", pak_opt)
+        self.assertIn("-traceautostart=0", pak_opt)
+        self.assertIn("-notracethreading", pak_opt)
+        self.assertIn("-NoZenAutoLaunch=127.0.0.1:8561", pak_opt)
+        self.assertIn("-ini:Engine:[Zen]:AutoLaunch=false", pak_opt)
         self.assertIn("-NoZenAutoLaunch=127.0.0.1:8561", uat_args)
+        self.assertIn("-ini:Engine:[Zen]:AutoLaunch=false", uat_args)
         self.assertIn("-ini:Engine:[Zen.ConnectExisting]:HostName=127.0.0.1", uat_args)
         self.assertIn("-ini:Engine:[Zen.ConnectExisting]:Port=8561", uat_args)
         cook_opt = next(a for a in uat_args if a.startswith("-AdditionalCookerOptions="))
-        self.assertIn("-CookProcessCount=2", cook_opt)
+        self.assertNotIn("-CookProcessCount=", cook_opt)
+        for fast_flag in mod.COOK_FAST_FLAGS:
+            self.assertIn(fast_flag, cook_opt)
 
         # Direct UBT command uses -AllCores by default and -MaxParallelActions=<N> when capped
         ubt_full = mod.build_direct_ubt_cmd(
@@ -1697,7 +1724,22 @@ class TestPrAuditRelease(unittest.TestCase):
         self.assertIn("-MaxParallelActions=12", ubt_capped)
         self.assertNotIn("-AllCores", ubt_capped)
 
-        # 3. Fail-closed C++ cook-skip classifier checks
+        # Direct Cook command includes P3-C1..C5 flags & Zen AutoLaunch=false, never auto-enables MPCook
+        direct_cook = mod.build_direct_cook_cmd(
+            zen_bin / "UnrealEditor-Cmd.exe",
+            self.repo / "TheWindsOfMurim.uproject",
+            "Win64",
+            ddc_dir=ddc_b,
+            zen_endpoint="127.0.0.1:8558",
+            clean_cook=True,
+            renderer_config_changed=True,
+        )
+        for fast_flag in mod.COOK_FAST_FLAGS:
+            self.assertIn(fast_flag, direct_cook)
+        self.assertIn("-ini:Engine:[Zen]:AutoLaunch=false", direct_cook)
+        self.assertFalse(any(a.startswith("-CookProcessCount=") for a in direct_cook))
+
+        # 3. Fail-closed C++ cook-skip classifier checks (including MurimGameTests module)
         pure_ui = self.repo / "Source" / "MurimGame" / "Private" / "UI" / "Pure.cpp"
         pure_ui.parent.mkdir(parents=True, exist_ok=True)
         pure_ui.write_text("int Calc() { return 42; }\n", encoding="utf-8", newline="\n")
@@ -1705,11 +1747,154 @@ class TestPrAuditRelease(unittest.TestCase):
         self.assertTrue(mod.is_cook_safe_source_file(self.repo, "Source/MurimCore/Private/Rule.cpp"))
         self.assertTrue(mod.is_cook_safe_source_file(self.repo, "Source/MurimEditor/Private/Import.cpp"))
         self.assertTrue(mod.is_cook_safe_source_file(self.repo, "Source/MurimGame/Private/Tests/A.cpp"))
+        self.assertTrue(mod.is_cook_safe_source_file(self.repo, "Source/MurimGameTests/MurimGameTests.Build.cs"))
+        self.assertTrue(mod.is_cook_safe_source_file(self.repo, "Source/MurimGameTests/Private/Tests/B.cpp"))
+        self.assertFalse(mod._source_file_included_for_scope("Source/MurimGameTests/Private/Tests/B.cpp", "shipping"))
+        self.assertFalse(mod._source_file_included_for_scope("Source/MurimGameTests/Private/Tests/B.cpp", "editor_cook"))
         self.assertFalse(mod.is_cook_safe_source_file(self.repo, "Source/MurimGame/Public/UI/Pure.h"))
         self.assertFalse(mod.is_cook_safe_source_file(self.repo, "Source/MurimCore/MurimCore.Build.cs"))
         self.assertFalse(mod.is_cook_safe_source_file(self.repo, "Source/MurimGame/Private/World/MurimDoorActor.cpp"))
         pure_ui.write_text("#if WITH_EDITOR\nint x=1;\n#endif\n", encoding="utf-8", newline="\n")
         self.assertFalse(mod.is_cook_safe_source_file(self.repo, "Source/MurimGame/Private/UI/Pure.cpp"))
+
+        # 4. Direct Parallel Stage template capture/load, fail-closed invalidation, and UnrealPak L4/L1 cmds
+        eng_file = ue_root / "Engine" / "Content" / "Slate" / "a.png"
+        eng_file.parent.mkdir(parents=True, exist_ok=True)
+        eng_file.write_bytes(b"PNG")
+        dll_file = ue_root / "Engine" / "Binaries" / "ThirdParty" / "dbghelp.dll"
+        dll_file.parent.mkdir(parents=True, exist_ok=True)
+        dll_file.write_bytes(b"DLL")
+        resp_dir = ue_root / "Engine" / "Programs" / "AutomationTool" / "Saved" / "ResponseFiles"
+        resp_dir.mkdir(parents=True, exist_ok=True)
+        (resp_dir / "PakList_TheWindsOfMurim-Windows.txt").write_text(
+            f'"{eng_file}" "../../../Engine/Content/Slate/a.png" -compress\r\n'
+            f'"{self.repo / "TheWindsOfMurim.uproject"}" "../../../TheWindsOfMurim/TheWindsOfMurim.uproject" -compress\r\n',
+            encoding="utf-8-sig",
+            newline="",
+        )
+        fake_log_dir = self.root / "uat_logs"
+        fake_log_dir.mkdir(parents=True, exist_ok=True)
+        (fake_log_dir / "FinalCopyWin64_NonUFSFiles.txt").write_text(
+            f'"{dll_file}" "Engine/Binaries/ThirdParty/dbghelp.dll"\r\n'
+            f'"{self.repo / "Binaries/Win64/TheWindsOfMurim-Win64-Shipping.exe"}" "TheWindsOfMurim/Binaries/Win64/TheWindsOfMurim-Win64-Shipping.exe"\r\n',
+            encoding="utf-8",
+            newline="",
+        )
+        with mock.patch.object(mod, "_uat_log_dir_for_ue", return_value=fake_log_dir):
+            self.assertTrue(mod.capture_direct_stage_template(self.repo, fake_uat, "Shipping", "TheWindsOfMurim"))
+        tpl = mod.load_direct_stage_template(self.repo, fake_uat, "Shipping", "TheWindsOfMurim")
+        self.assertIsNotNone(tpl)
+        # Fail closed when clientConfig changes to Development
+        self.assertIsNone(mod.load_direct_stage_template(self.repo, fake_uat, "Development", "TheWindsOfMurim"))
+        pak_ship, io_ship = mod.build_direct_unrealpak_cmds(
+            zen_bin / "UnrealPak.exe",
+            self.repo / "TheWindsOfMurim.uproject",
+            self.root / "st_w",
+            "TheWindsOfMurim",
+            "Shipping",
+            pak_commands=self.root / "PakCommands.txt",
+            iostore_commands=self.root / "IoStoreCommands.txt",
+            pak_log=self.root / "pak.log",
+            iostore_log=self.root / "io.log",
+            zen_endpoint="127.0.0.1:8558",
+        )
+        self.assertIn("-compresslevel=4", pak_ship)
+        self.assertIn("-compresslevel=4", io_ship)
+        self.assertIn("-ddc=(ZenLocal)", io_ship)
+        self.assertIn("-ini:Engine:[Zen]:AutoLaunch=false", io_ship)
+        self.assertIn(f"-abslog={self.root / 'pak.log'}", pak_ship)
+        self.assertIn(f"-abslog={self.root / 'io.log'}", io_ship)
+        pak_dev, io_dev = mod.build_direct_unrealpak_cmds(
+            zen_bin / "UnrealPak.exe",
+            self.repo / "TheWindsOfMurim.uproject",
+            self.root / "st_w",
+            "TheWindsOfMurim",
+            "Development",
+            pak_commands=self.root / "PakCommands.txt",
+            iostore_commands=self.root / "IoStoreCommands.txt",
+            pak_log=self.root / "pak.log",
+            iostore_log=self.root / "io.log",
+        )
+        self.assertIn("-compresslevel=1", pak_dev)
+        self.assertIn("-compresslevel=1", io_dev)
+
+        # 5. Zen oplog with loose Engine entry["files"] not under Saved/Cooked succeeds; DefaultEditor.ini excluded
+        cooked_root = self.repo / "Saved" / "Cooked" / "Windows"
+        cooked_proj_content = cooked_root / "TheWindsOfMurim" / "Content"
+        cooked_proj_content.mkdir(parents=True, exist_ok=True)
+        (cooked_proj_content / "ShaderArchive-Global-PCD3D_SM6-PCD3D_SM6.ushaderbytecode").write_bytes(b"SH")
+        (cooked_proj_content / "ShaderTypeInfo-Global-PCD3D_SM6-PCD3D_SM6.stinfo").write_bytes(b"ST")
+        (cooked_root / "TheWindsOfMurim" / "AssetRegistry.bin").write_bytes(b"AR")
+        (self.repo / "TheWindsOfMurim.uproject").write_text('{"FileVersion": 3}\n', encoding="utf-8", newline="\n")
+        (self.repo / "Intermediate" / "Staging" / "Win64").mkdir(parents=True, exist_ok=True)
+        (self.repo / "Intermediate" / "Staging" / "Win64" / "TheWindsOfMurim.upluginmanifest").write_text("{}", encoding="utf-8")
+        (self.repo / "Config" / "DefaultEditor.ini").write_text("[Editor]\nFoo=1\n", encoding="utf-8")
+        fake_oplog = [
+            {
+                "files": [
+                    {"clientpath": "/{engine}/Content/Slate/Automation/Warning.png"},
+                ],
+                "packagestoreentry": {"exportbundlesize": 10},
+                "packagedata": [{"filename": "TheWindsOfMurim/Content/Maps/L_ShuangjinCrossings.umap"}],
+                "bulkdata": [{"filename": "TheWindsOfMurim/Content/Maps/L_ShuangjinCrossings.ubulk"}],
+            }
+        ]
+        with mock.patch.object(mod, "_fetch_zen_oplog_entries", return_value=fake_oplog):
+            zen_res = mod.query_zen_oplog_iostore_entries(self.repo, "TheWindsOfMurim")
+        self.assertIsNotNone(zen_res)
+        assert zen_res is not None
+        io_lines, io_rels = zen_res
+        self.assertEqual(len(io_lines), 3)
+        self.assertIn("TheWindsOfMurim/Content/Maps/L_ShuangjinCrossings.umap", io_rels)
+        self.assertIn("TheWindsOfMurim/Content/Maps/L_ShuangjinCrossings.ubulk", io_rels)
+        self.assertIn("TheWindsOfMurim/Content/ShaderArchive-Global-PCD3D_SM6-PCD3D_SM6.ushaderbytecode", io_rels)
+        proj_res = mod.build_direct_stage_project_pak_lines(self.repo, "TheWindsOfMurim", self.root / "san_cfg")
+        self.assertIsNotNone(proj_res)
+        assert proj_res is not None
+        self.assertFalse(any("DefaultEditor.ini" in r for r in proj_res[1]))
+        self.assertTrue(any("DefaultGame.ini" in r for r in proj_res[1]))
+
+        # 6. -UBADisableWaitOnMem gated by GlobalMemoryStatusEx (>= 16 GiB free RAM) and TWOM_KEEP_UBA_MEM_WATCHDOG=1
+        def _fake_mem_status(avail_gb: float):
+            def _fn(ptr: object) -> int:
+                st = mod.ctypes.cast(ptr, mod.ctypes.POINTER(mod._WinMemoryStatusEx)).contents
+                st.ullTotalPhys = int(64 * (1024**3))
+                st.ullAvailPhys = int(avail_gb * (1024**3))
+                return 1
+            return _fn
+
+        fake_windll = mock.Mock(kernel32=mock.Mock(GlobalMemoryStatusEx=_fake_mem_status(32.0)))
+        with (
+            mock.patch.object(mod.os, "name", "nt"),
+            mock.patch.dict(os.environ, {}, clear=False),
+            mock.patch.object(mod.ctypes, "windll", fake_windll, create=True),
+        ):
+            os.environ.pop("TWOM_KEEP_UBA_MEM_WATCHDOG", None)
+            self.assertTrue(mod._has_ample_physical_memory(16.0))
+            self.assertIn(
+                "-UBADisableWaitOnMem",
+                mod.build_direct_ubt_cmd(
+                    ue_root / "dotnet.exe", ue_root / "UnrealBuildTool.dll", self.repo / "TheWindsOfMurim.uproject", "TheWindsOfMurim", "Win64", "Shipping"
+                ),
+            )
+        with (
+            mock.patch.object(mod.os, "name", "nt"),
+            mock.patch.dict(os.environ, {"TWOM_KEEP_UBA_MEM_WATCHDOG": "1"}),
+            mock.patch.object(mod.ctypes, "windll", fake_windll, create=True),
+        ):
+            self.assertFalse(mod._has_ample_physical_memory(16.0))
+        low_windll = mock.Mock(kernel32=mock.Mock(GlobalMemoryStatusEx=_fake_mem_status(8.0)))
+        with (
+            mock.patch.object(mod.os, "name", "nt"),
+            mock.patch.object(mod.ctypes, "windll", low_windll, create=True),
+        ):
+            self.assertFalse(mod._has_ample_physical_memory(16.0))
+            self.assertNotIn(
+                "-UBADisableWaitOnMem",
+                mod.build_direct_ubt_cmd(
+                    ue_root / "dotnet.exe", ue_root / "UnrealBuildTool.dll", self.repo / "TheWindsOfMurim.uproject", "TheWindsOfMurim", "Win64", "Shipping"
+                ),
+            )
 
 
 if __name__ == "__main__":

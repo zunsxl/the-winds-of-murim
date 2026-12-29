@@ -18,6 +18,14 @@
 			"Name": "MurimEditor",
 			"Type": "Editor",
 			"LoadingPhase": "Default"
+		},
+		{
+			"Name": "MurimGameTests",
+			"Type": "EditorNoCommandlet",
+			"LoadingPhase": "Default",
+			"GameTargetDenyList": [
+				"TheWindsOfMurimCookEditor"
+			]
 		}
 	],
 	"Plugins": [

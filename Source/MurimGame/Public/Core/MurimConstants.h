@@ -3,7 +3,7 @@
 #include "CoreMinimal.h"
 #include "Logging/LogMacros.h"
 
-DECLARE_LOG_CATEGORY_EXTERN(LogMurimGame, Log, All);
+MURIMGAME_API DECLARE_LOG_CATEGORY_EXTERN(LogMurimGame, Log, All);
 
 namespace MurimConfigLimits
 {

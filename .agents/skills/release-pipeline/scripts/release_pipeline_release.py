@@ -1034,7 +1034,7 @@ def is_test_source_rel_path(rel_posix: str) -> bool:
     if not norm.startswith("Source/"):
         return False
     low = norm.lower()
-    if "/private/tests/" in low:
+    if low.startswith("source/murimgametests/") or "/private/tests/" in low:
         return True
     return bool(TEST_SOURCE_FILE_RE.search(norm.rsplit("/", 1)[-1]))
 
@@ -1050,11 +1050,11 @@ def is_cook_safe_source_file(repo: Path, rel_posix: str) -> bool:
     norm = rel_posix.replace("\\", "/")
     if not norm.startswith("Source/"):
         return False
+    if is_test_source_rel_path(norm):
+        return True
     low = norm.lower()
     if low.endswith((".build.cs", ".target.cs")):
         return False
-    if is_test_source_rel_path(norm):
-        return True
     if norm.startswith("Source/MurimCore/"):
         return True
     if norm.startswith("Source/MurimEditor/Private/") and low.endswith(".cpp"):
@@ -1139,11 +1139,13 @@ def _compute_ufs_config_digest(project_root: Path) -> str:
 
 
 def _source_file_included_for_scope(rel_posix: str, scope: str) -> bool:
-    if scope == "shipping":
+    if scope in ("shipping", "development"):
         if is_test_source_rel_path(rel_posix) or rel_posix.startswith("Source/MurimEditor/"):
             return False
-    elif scope == "development":
-        if rel_posix.startswith("Source/MurimEditor/"):
+        if rel_posix in ("Source/TheWindsOfMurimEditor.Target.cs", "Source/TheWindsOfMurimCookEditor.Target.cs"):
+            return False
+    elif scope == "editor_cook":
+        if is_test_source_rel_path(rel_posix) or rel_posix == "Source/TheWindsOfMurimEditor.Target.cs":
             return False
     return True
 
@@ -1202,18 +1204,23 @@ def _compute_editor_modules_digest(project_root: Path) -> str:
         if not isinstance(listed, dict) or not {"MurimCore", "MurimGame"} <= set(listed.keys()):
             return ""
         bin_resolved = bin_dir.resolve()
+        filtered_modules: dict[str, str] = {}
         dll_hashes: dict[str, str] = {}
         for mod_name, rel_dll in sorted(listed.items()):
+            if mod_name == "MurimGameTests":
+                continue
             if not isinstance(mod_name, str) or not isinstance(rel_dll, str) or not rel_dll.strip():
                 return ""
             dll_path = (bin_dir / rel_dll).resolve()
             if bin_resolved not in dll_path.parents or not dll_path.is_file():
                 return ""
+            filtered_modules[mod_name] = rel_dll
             dll_hashes[mod_name] = compute_sha256(dll_path)
     except (OSError, ValueError, TypeError):
         return ""
     payload = {
-        "modulesFileSha256": hashlib.sha256(raw_bytes).hexdigest(),
+        "buildId": data.get("BuildId", ""),
+        "modules": filtered_modules,
         "dlls": dll_hashes,
     }
     return hashlib.sha256(json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
@@ -2333,10 +2340,26 @@ def ensure_zen_server_running(
     return ""
 
 
+COOK_FAST_FLAGS: tuple[str, ...] = (
+    "-FastExit",
+    "-LoadOnlyHostAndTargetPlatformModules",
+    "-notraceserver",
+    "-traceautostart=0",
+    "-notracethreading",
+    "-buildmachine",
+)
+PAK_FAST_FLAGS: tuple[str, ...] = (
+    "-ddc=(ZenLocal)",
+    "-notraceserver",
+    "-traceautostart=0",
+    "-notracethreading",
+)
+
+
 def _zen_endpoint_cli_args(zen_endpoint: str) -> list[str]:
     if not zen_endpoint:
         return []
-    args = [f"-NoZenAutoLaunch={zen_endpoint}"]
+    args = [f"-NoZenAutoLaunch={zen_endpoint}", "-ini:Engine:[Zen]:AutoLaunch=false"]
     if ":" in zen_endpoint:
         host_part, port_str = zen_endpoint.rsplit(":", 1)
         with contextlib.suppress(ValueError):
@@ -2352,9 +2375,9 @@ def _zen_endpoint_cli_args(zen_endpoint: str) -> list[str]:
 
 
 def resolve_ue_direct_tools(uat_path: Path) -> dict[str, Path | None]:
-    """Locate UE bundled dotnet.exe, UnrealBuildTool.dll, and UnrealEditor-Cmd.exe from uat_path."""
+    """Locate UE bundled dotnet.exe, UnrealBuildTool.dll, UnrealEditor-Cmd.exe, and UnrealPak.exe."""
     if len(uat_path.parents) < 4:
-        return {"dotnet": None, "ubtDll": None, "editorCmd": None}
+        return {"dotnet": None, "ubtDll": None, "editorCmd": None, "unrealPak": None}
     ue_root = uat_path.parents[3]
     dotnet_root = ue_root / "Engine" / "Binaries" / "ThirdParty" / "DotNet"
     dotnet_exe: Path | None = None
@@ -2364,11 +2387,44 @@ def resolve_ue_direct_tools(uat_path: Path) -> dict[str, Path | None]:
             dotnet_exe = cands[0]
     ubt_dll = ue_root / "Engine" / "Binaries" / "DotNET" / "UnrealBuildTool" / "UnrealBuildTool.dll"
     editor_cmd = ue_root / "Engine" / "Binaries" / "Win64" / "UnrealEditor-Cmd.exe"
+    unreal_pak = ue_root / "Engine" / "Binaries" / "Win64" / "UnrealPak.exe"
     return {
         "dotnet": dotnet_exe if (dotnet_exe is not None and dotnet_exe.is_file()) else None,
         "ubtDll": ubt_dll if ubt_dll.is_file() else None,
         "editorCmd": editor_cmd if editor_cmd.is_file() else None,
+        "unrealPak": unreal_pak if unreal_pak.is_file() else None,
     }
+
+
+class _WinMemoryStatusEx(ctypes.Structure):
+    _fields_ = [
+        ("dwLength", ctypes.c_uint32),
+        ("dwMemoryLoad", ctypes.c_uint32),
+        ("ullTotalPhys", ctypes.c_uint64),
+        ("ullAvailPhys", ctypes.c_uint64),
+        ("ullTotalPageFile", ctypes.c_uint64),
+        ("ullAvailPageFile", ctypes.c_uint64),
+        ("ullTotalVirtual", ctypes.c_uint64),
+        ("ullAvailVirtual", ctypes.c_uint64),
+        ("ullAvailExtendedVirtual", ctypes.c_uint64),
+    ]
+
+
+def _has_ample_physical_memory(min_free_gb: float = 16.0) -> bool:
+    """Return True on Windows when at least min_free_gb of physical RAM is free and watchdog override is unset."""
+    if os.name != "nt" or os.environ.get("TWOM_KEEP_UBA_MEM_WATCHDOG", "").strip() == "1":
+        return False
+    try:
+        windll = getattr(ctypes, "windll", None)
+        if windll is None:
+            return False
+        status = _WinMemoryStatusEx()
+        status.dwLength = ctypes.sizeof(_WinMemoryStatusEx)
+        if not windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(status)):
+            return False
+        return status.ullAvailPhys >= int(min_free_gb * (1024**3))
+    except (OSError, AttributeError, ValueError):
+        return False
 
 
 def build_direct_ubt_cmd(
@@ -2404,6 +2460,8 @@ def build_direct_ubt_cmd(
         "-NoHotReload",
         "-Progress",
     ]
+    if _has_ample_physical_memory():
+        cmd.append("-UBADisableWaitOnMem")
     if strip_shipping_debug:
         cmd.extend(["-NoDebugInfo", "-NoLinkerDebugInfo"])
     if uba_cache_endpoint:
@@ -2423,11 +2481,11 @@ def _choose_clean_cook_workers(
     cook_process_count: int | None,
     renderer_config_changed: bool,
 ) -> int:
+    _ = (ddc_dir, renderer_config_changed)
     if cook_process_count is not None:
-        return cook_process_count
-    if _has_warm_zen_ddc(ddc_dir) and not renderer_config_changed:
-        return 1
-    return 2
+        return max(1, int(cook_process_count))
+    # UE 5.8 MPCook (-CookProcessCount>=2) hits 60s+ heartbeat stalls on warm/local cooks; default to 1.
+    return 1
 
 
 def build_direct_cook_cmd(
@@ -2461,6 +2519,7 @@ def build_direct_cook_cmd(
         "-utf8output",
         "-ini:Engine:[DevOptions.Shaders]:NumUnusedShaderCompilingThreads=0",
         "-ini:Engine:[DevOptions.Shaders]:PercentageUnusedShaderCompilingThreads=0",
+        *COOK_FAST_FLAGS,
     ]
     if uba_cache_endpoint:
         cmd.extend(
@@ -2482,6 +2541,372 @@ def build_direct_cook_cmd(
             cmd.append(f"-CookProcessCount={workers}")
     cmd.extend(_zen_endpoint_cli_args(zen_endpoint))
     return cmd
+
+
+DIRECT_STAGE_TEMPLATE_REL = Path("Saved") / "Crossings" / "direct_stage_template.json"
+_QUOTED_PAIR_RE = re.compile(r'^"([^"]+)"\s+"([^"]+)"')
+
+
+def _uat_log_dir_for_ue(ue_root: Path) -> Path | None:
+    appdata = os.environ.get("APPDATA", "").strip()
+    base = Path(appdata) if appdata else (Path.home() / "AppData" / "Roaming")
+    sanitized = re.sub(r"[:\\/ ]+", "+", str(ue_root.resolve())).strip("+")
+    cand = base / "Unreal Engine" / "AutomationTool" / "Logs" / sanitized
+    return cand if cand.is_dir() else None
+
+
+def direct_stage_template_key(
+    project_root: Path,
+    uat_path: Path,
+    client_config: str,
+    artifact_prefix: str,
+) -> str:
+    """Fail-closed key tying cached UAT staging templates to exact engine, config, and target."""
+    exe_name = (
+        f"{artifact_prefix}.exe"
+        if client_config == "Development"
+        else f"{artifact_prefix}-Win64-{client_config}.exe"
+    )
+    payload = {
+        "schema": 1,
+        "artifactPrefix": artifact_prefix,
+        "clientConfig": client_config,
+        "engineBuildVersionSha256": _read_engine_build_version_sha(uat_path),
+        "ufsConfigDigest": _compute_ufs_config_digest(project_root),
+        "gameBinaryRel": f"{artifact_prefix}/Binaries/Win64/{exe_name}",
+        "hasDefaultCryptoIni": (project_root / "Config" / "DefaultCrypto.ini").is_file(),
+    }
+    return hashlib.sha256(json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
+
+
+def _parse_nonufs_template_pairs(
+    nonufs_file: Path,
+    artifact_prefix: str,
+    client_config: str,
+) -> list[list[str]]:
+    exe_name = (
+        f"{artifact_prefix}.exe"
+        if client_config == "Development"
+        else f"{artifact_prefix}-Win64-{client_config}.exe"
+    )
+    dynamic_dsts = {
+        f"{artifact_prefix}/Binaries/Win64/{exe_name}".lower(),
+        f"{artifact_prefix}.exe".lower(),
+        f"engine/config/stagedbuild_{artifact_prefix}.ini".lower(),
+        "notices.txt",
+    }
+    dynamic_prefixes = (
+        f"{artifact_prefix}/Content/Data/".lower(),
+        f"{artifact_prefix}/Build/Notices/".lower(),
+    )
+    pairs: list[list[str]] = []
+    for raw in nonufs_file.read_text(encoding="utf-8-sig", errors="replace").splitlines():
+        m = _QUOTED_PAIR_RE.match(raw.strip())
+        if not m:
+            continue
+        src, dst = m.group(1), m.group(2).replace("\\", "/")
+        low = dst.lower()
+        if low in dynamic_dsts or low.startswith(dynamic_prefixes):
+            continue
+        if client_config == "Shipping" and low.endswith(".pdb"):
+            continue
+        pairs.append([src, dst])
+    return pairs
+
+
+def capture_direct_stage_template(
+    project_root: Path,
+    uat_path: Path,
+    client_config: str,
+    artifact_prefix: str,
+) -> bool:
+    """Snapshot UAT's Engine PakList and static NonUFS copy list right after a clean UAT Stage."""
+    if (project_root / "Config" / "DefaultCrypto.ini").is_file() or len(uat_path.parents) < 4:
+        return False
+    ue_root = uat_path.parents[3]
+    pak_list = (
+        ue_root
+        / "Engine"
+        / "Programs"
+        / "AutomationTool"
+        / "Saved"
+        / "ResponseFiles"
+        / f"PakList_{artifact_prefix}-Windows.txt"
+    )
+    log_dir = _uat_log_dir_for_ue(ue_root)
+    nonufs_file = (log_dir / "FinalCopyWin64_NonUFSFiles.txt") if log_dir is not None else None
+    if not pak_list.is_file() or nonufs_file is None or not nonufs_file.is_file():
+        return False
+    try:
+        engine_lines = [
+            ln.strip()
+            for ln in pak_list.read_text(encoding="utf-8-sig", errors="replace").splitlines()
+            if '"../../../Engine/' in ln
+        ]
+        nonufs_pairs = _parse_nonufs_template_pairs(nonufs_file, artifact_prefix, client_config)
+    except OSError:
+        return False
+    if not engine_lines or not nonufs_pairs:
+        return False
+    payload = {
+        "schemaVersion": 1,
+        "key": direct_stage_template_key(project_root, uat_path, client_config, artifact_prefix),
+        "clientConfig": client_config,
+        "enginePakLines": engine_lines,
+        "nonUfsPairs": nonufs_pairs,
+        "updatedAtUtc": state_mod.utc_now_iso(),
+    }
+    try:
+        state_mod.atomic_write_text(
+            project_root / DIRECT_STAGE_TEMPLATE_REL,
+            json.dumps(payload, separators=(",", ":")) + "\n",
+        )
+    except OSError:
+        return False
+    return True
+
+
+def load_direct_stage_template(
+    project_root: Path,
+    uat_path: Path,
+    client_config: str,
+    artifact_prefix: str,
+) -> dict[str, Any] | None:
+    """Return verified Direct Stage template or None (fail-closed to UAT Stage-only)."""
+    if (project_root / "Config" / "DefaultCrypto.ini").is_file():
+        return None
+    tpl_path = project_root / DIRECT_STAGE_TEMPLATE_REL
+    if not tpl_path.is_file():
+        return None
+    try:
+        data = state_mod.load_json(tpl_path)
+    except (OSError, ValueError):
+        return None
+    expected_key = direct_stage_template_key(project_root, uat_path, client_config, artifact_prefix)
+    if (
+        not isinstance(data, dict)
+        or data.get("schemaVersion") != 1
+        or data.get("key") != expected_key
+        or data.get("clientConfig") != client_config
+    ):
+        return None
+    engine_lines = data.get("enginePakLines")
+    nonufs_pairs = data.get("nonUfsPairs")
+    if not isinstance(engine_lines, list) or not engine_lines or not isinstance(nonufs_pairs, list) or not nonufs_pairs:
+        return None
+    for line in engine_lines:
+        m = _QUOTED_PAIR_RE.match(str(line))
+        if not m or not Path(m.group(1)).is_file():
+            return None
+    for pair in nonufs_pairs:
+        if not isinstance(pair, list) or len(pair) != 2:
+            return None
+        src_s, dst_s = str(pair[0]), str(pair[1]).replace("\\", "/")
+        if (client_config == "Shipping" and dst_s.lower().endswith(".pdb")) or not Path(src_s).is_file():
+            return None
+    return data
+
+
+def _fetch_zen_oplog_entries(project_root: Path, zen_endpoint: str) -> list[dict[str, Any]] | None:
+    projectstore = project_root / "Saved" / "Cooked" / "Windows" / "ue.projectstore"
+    if not projectstore.is_file():
+        return None
+    try:
+        zs = state_mod.load_json(projectstore).get("zenserver") or {}
+        host = str(zs.get("hostname") or "127.0.0.1")
+        port = int(zs.get("hostport") or ZEN_DEFAULT_PORT)
+        proj_id = str(zs.get("projectid") or "").strip()
+        oplog_id = str(zs.get("oplogid") or "").strip()
+    except (OSError, ValueError, TypeError):
+        return None
+    if not (proj_id and oplog_id):
+        return None
+    ep = zen_endpoint or f"{host}:{port}"
+    url = f"http://{ep}/prj/{proj_id}/oplog/{oplog_id}/entries?trim_by_referencedset=true"
+    req = urllib.request.Request(url, headers={"Accept": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=10.0) as resp:
+            if resp.status != 200:
+                return None
+            payload = json.loads(resp.read().decode("utf-8", errors="replace"))
+    except (OSError, ValueError, urllib.error.URLError):
+        return None
+    entries = payload.get("entries")
+    return entries if isinstance(entries, list) and entries else None
+
+
+def _collect_zen_package_entries(
+    cooked_root: Path,
+    entries: list[dict[str, Any]],
+) -> tuple[list[str], list[str]] | None:
+    """Collect IoStore packagedata + bulkdata entries from Zen oplog (loose Engine files live in PakList)."""
+    lines: list[str] = []
+    ufs_rels: list[str] = []
+    seen: set[str] = set()
+    for entry in entries:
+        if not isinstance(entry, dict) or "packagestoreentry" not in entry:
+            continue
+        for bucket in ("packagedata", "bulkdata"):
+            for item in entry.get(bucket) or []:
+                rel_posix = str(item.get("filename") or "").replace("\\", "/").lstrip("/")
+                if not rel_posix or rel_posix in seen:
+                    continue
+                seen.add(rel_posix)
+                lines.append(f'"{cooked_root / Path(rel_posix)}" "../../../{rel_posix}" -compress')
+                ufs_rels.append(rel_posix)
+    return (lines, ufs_rels) if lines else None
+
+
+def query_zen_oplog_iostore_entries(
+    project_root: Path,
+    artifact_prefix: str,
+    *,
+    zen_endpoint: str = "",
+) -> tuple[list[str], list[str]] | None:
+    """Query ZenServer oplog entries and return (iostore_response_lines, ufs_dst_rels) or None."""
+    entries = _fetch_zen_oplog_entries(project_root, zen_endpoint)
+    if entries is None:
+        return None
+    cooked_root = project_root / "Saved" / "Cooked" / "Windows"
+    collected = _collect_zen_package_entries(cooked_root, entries)
+    if collected is None:
+        return None
+    lines, ufs_rels = collected
+    shader_dir = cooked_root / artifact_prefix / "Content"
+    shaders = sorted(shader_dir.glob("*.ushaderbytecode")) if shader_dir.is_dir() else []
+    if not shaders:
+        return None
+    for sh in shaders:
+        rel_posix = f"{artifact_prefix}/Content/{sh.name}"
+        # Shader bytecode archives are omitted from -compress (matches CopyBuildToStagingDirectory.Automation.cs:268).
+        lines.append(f'"{sh}" "../../../{rel_posix}"')
+        ufs_rels.append(rel_posix)
+    return lines, ufs_rels
+
+
+def build_direct_stage_project_pak_lines(
+    project_root: Path,
+    artifact_prefix: str,
+    tmp_config_dir: Path,
+) -> tuple[list[str], list[str]] | None:
+    """Assemble the dynamic project .pak lines and comment-stripped runtime Config/Default*.ini files."""
+    cooked_proj = project_root / "Saved" / "Cooked" / "Windows" / artifact_prefix
+    asset_reg = cooked_proj / "AssetRegistry.bin"
+    uproject = project_root / f"{artifact_prefix}.uproject"
+    uplugin_manifest = project_root / "Intermediate" / "Staging" / "Win64" / f"{artifact_prefix}.upluginmanifest"
+    cfg_dir = project_root / "Config"
+    if not (asset_reg.is_file() and uproject.is_file() and uplugin_manifest.is_file() and cfg_dir.is_dir()):
+        return None
+    content_dir = cooked_proj / "Content"
+    stinfos = sorted(content_dir.glob("*.stinfo")) if content_dir.is_dir() else []
+    ufonts = sorted(content_dir.rglob("*.ufont")) if content_dir.is_dir() else []
+    # Exclude Editor-only DefaultEditor*.ini so staged project .pak entries match UAT 1-to-1.
+    inis = [p for p in sorted(cfg_dir.glob("Default*.ini")) if not p.name.lower().startswith("defaulteditor")]
+    if not stinfos or not inis:
+        return None
+
+    lines: list[str] = []
+    ufs_rels: list[str] = []
+    pairs: list[tuple[Path, str]] = [
+        (asset_reg, f"{artifact_prefix}/AssetRegistry.bin"),
+        (uproject, f"{artifact_prefix}/{artifact_prefix}.uproject"),
+        (uplugin_manifest, f"{artifact_prefix}/Plugins/{artifact_prefix}.upluginmanifest"),
+    ]
+    for st in stinfos:
+        pairs.append((st, f"{artifact_prefix}/Content/{st.name}"))
+    for uf in ufonts:
+        pairs.append((uf, f"{artifact_prefix}/{uf.relative_to(cooked_proj).as_posix()}"))
+
+    tmp_config_dir.mkdir(parents=True, exist_ok=True)
+    for ini_src in inis:
+        cleaned = [
+            ln
+            for ln in ini_src.read_text(encoding="utf-8-sig", errors="replace").splitlines()
+            if not ln.lstrip().startswith(";")
+        ]
+        ini_dst = tmp_config_dir / ini_src.name
+        ini_dst.write_text("\r\n".join(cleaned) + "\r\n", encoding="utf-8-sig", newline="")
+        pairs.append((ini_dst, f"{artifact_prefix}/Config/{ini_src.name}"))
+
+    for src, rel_posix in pairs:
+        lines.append(f'"{src}" "../../../{rel_posix}" -compress')
+        ufs_rels.append(rel_posix)
+    return lines, ufs_rels
+
+
+def build_direct_unrealpak_cmds(
+    unreal_pak: Path,
+    project_file: Path,
+    stage_win: Path,
+    artifact_prefix: str,
+    client_config: str,
+    *,
+    pak_commands: Path,
+    iostore_commands: Path,
+    pak_log: Path,
+    iostore_log: Path,
+    zen_endpoint: str = "",
+    reference_container: Path | None = None,
+) -> tuple[list[str], list[str]]:
+    """Build the two disjoint UnrealPak.exe command lines (CreateMultiple + CreateIoStoreContainers)."""
+    project_root = project_file.parent
+    cooked_root = project_root / "Saved" / "Cooked" / "Windows"
+    projectstore = cooked_root / "ue.projectstore"
+    open_order = project_root / "Build" / "Windows" / "FileOpenOrder" / "GameOpenOrder.log"
+    crypto_json = cooked_root / artifact_prefix / "Metadata" / "Crypto.json"
+    global_utoc = stage_win / artifact_prefix / "Content" / "Paks" / "global.utoc"
+    compress_level = 4 if client_config == "Shipping" else 1
+    zen_flags = _zen_endpoint_cli_args(zen_endpoint)
+    crypto_flag = [f"-cryptokeys={crypto_json}"] if crypto_json.is_file() else []
+
+    pak_cmd = [
+        str(unreal_pak),
+        str(project_file),
+        *crypto_flag,
+        f"-order={open_order}",
+        "-unattended",
+        "-patchpaddingalign=2048",
+        "-compressionformats=Oodle",
+        f"-compresslevel={compress_level}",
+        "-compressmethod=Selkie",
+        "-compressionblocksize=256KB",
+        *PAK_FAST_FLAGS,
+        *zen_flags,
+        f"-ProjectStore={projectstore}",
+        "-platform=Windows",
+        f"-CreateMultiple={pak_commands}",
+        f"-abslog={pak_log}",
+    ]
+    iostore_cmd = [
+        str(unreal_pak),
+        str(project_file),
+        str(project_file),
+        f"-CreateGlobalContainer={global_utoc}",
+        f"-ProjectStore={projectstore}",
+        f"-CookedDirectory={cooked_root}",
+        f"-Commands={iostore_commands}",
+        f"-Order={open_order}",
+        "-OrderPriority=0",
+        "-patchpaddingalign=2048",
+        "-compressionformats=Oodle",
+        f"-compresslevel={compress_level}",
+        "-compressmethod=Selkie",
+        "-compressionblocksize=256KB",
+        *PAK_FAST_FLAGS,
+        *zen_flags,
+        *crypto_flag,
+        "-compressionMinBytesSaved=1024",
+        "-compressionMinPercentSaved=5",
+        "-compressionEnableDDC",
+        "-compressionMinSizeToConsiderDDC=16384",
+        "-WriteBackMetadataToAssetRegistry=Disabled",
+        "-platform=Windows",
+        "-unattended",
+        f"-abslog={iostore_log}",
+    ]
+    if reference_container is not None and reference_container.is_file():
+        iostore_cmd.append(f"-ReferenceContainerGlobalFileName={reference_container}")
+    return pak_cmd, iostore_cmd
 
 
 def _build_uat_args(
@@ -2521,6 +2946,8 @@ def _build_uat_args(
     else:
         uat_args.append("-build")
         ubt_args = ["-AllCores", "-EnableUHTInputCache"]
+        if _has_ample_physical_memory():
+            ubt_args.append("-UBADisableWaitOnMem")
         if strip_shipping_debug:
             ubt_args.extend(["-NoDebugInfo", "-NoLinkerDebugInfo"])
         if uba_cache_endpoint:
@@ -2540,7 +2967,7 @@ def _build_uat_args(
     else:
         uat_args.append("-cook")
         uat_args.append("-SkipCookingEditorContent")
-        cooker_opts: list[str] = []
+        cooker_opts: list[str] = list(COOK_FAST_FLAGS)
         ar_cache_dir = _asset_registry_cache_dir(project_file, ddc_dir)
         if ar_cache_dir is not None:
             ar_cache_dir.mkdir(parents=True, exist_ok=True)
@@ -2562,12 +2989,13 @@ def _build_uat_args(
         uat_args.extend(["-skipstage", "-unattended", "-utf8output"])
         return uat_args
 
+    pak_opts = [*PAK_FAST_FLAGS, *_zen_endpoint_cli_args(zen_endpoint)]
     uat_args.extend(
         [
             "-stage",
             "-pak",
             "-iostore",
-            "-AdditionalPakOptions=-ddc=InstalledZenOnly",
+            f"-AdditionalPakOptions={' '.join(pak_opts)}",
             "-unattended",
             "-utf8output",
             f"-stagingdirectory={stage_dir}",
@@ -2675,6 +3103,7 @@ def run_ue_build_cook_run(
         zen_endpoint=zen_endpoint,
     )
     run_env = dict(os.environ)
+    run_env["UE_SKIP_UBT_SDK_SETUP"] = "1"
     if ddc_dir is not None:
         for stale_key in [k for k in run_env if k.casefold() == "ue-localdatacachepath"]:
             run_env.pop(stale_key, None)

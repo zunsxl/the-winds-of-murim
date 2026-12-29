@@ -851,7 +851,7 @@ def _collect_incremental_digests(
             else None
         )
         f_ed_src = (
-            pool.submit(rel._compute_source_build_digest, repo, uat_path, scope="editor")
+            pool.submit(rel._compute_source_build_digest, repo, uat_path, scope="editor_cook")
             if uat_path is not None
             else None
         )
@@ -1147,6 +1147,7 @@ def default_log_path(stage_dir: Path) -> Path:
 
 def _prepare_ddc_env(ddc_dir: Path | None) -> dict[str, str]:
     run_env = dict(os.environ)
+    run_env["UE_SKIP_UBT_SDK_SETUP"] = "1"
     if ddc_dir is not None:
         for stale_key in [k for k in run_env if k.casefold() == "ue-localdatacachepath"]:
             run_env.pop(stale_key, None)
@@ -1207,6 +1208,7 @@ def _run_subprocess_logged(
                 stdin=subprocess.DEVNULL,
                 stdout=log_handle,
                 stderr=subprocess.STDOUT,
+                close_fds=True,
                 check=False,
                 timeout=rel.BUILD_TIMEOUT_SEC,
             )
@@ -1404,7 +1406,7 @@ def _verify_container_contents(
     if unreal_pak is None or not unreal_pak.is_file():
         errors.append(f"UnrealPak.exe not found; cannot inspect IoStore container {utoc_path.name}.")
         return result
-    with tempfile.TemporaryDirectory(prefix="twom-pak-") as tmp_dir:
+    with tempfile.TemporaryDirectory(prefix="twom-pak-", ignore_cleanup_errors=True) as tmp_dir:
         csv_path = Path(tmp_dir) / "container.csv"
         try:
             rel.run_cmd(
@@ -1793,6 +1795,279 @@ def deploy_to_desktop(
 # ---------------------------------------------------------------------------
 
 
+def _run_uat_stage_only(
+    uat_path: Path,
+    project_file: Path,
+    stage_dir: Path,
+    client_config: str,
+    ddc_dir: Path | None,
+    log_path: Path,
+    *,
+    clean_cook: bool = False,
+    reference_container: Path | None = None,
+    zen_endpoint: str | None = None,
+) -> float:
+    dur = run_uat_logged(
+        uat_path,
+        project_file,
+        stage_dir,
+        DEFAULT_PLATFORM,
+        client_config,
+        ddc_dir,
+        log_path,
+        skip_build=True,
+        no_compile_editor=True,
+        skip_cook=True,
+        clean_cook=clean_cook,
+        reference_container=reference_container,
+        zen_endpoint=zen_endpoint,
+        append_log=True,
+    )
+    rel.capture_direct_stage_template(project_file.parent, uat_path, client_config, ARTIFACT_PREFIX)
+    return dur
+
+
+def _stage_nonufs_tree_direct(
+    project_root: Path,
+    uat_path: Path,
+    dst_win: Path,
+    client_config: str,
+    nonufs_pairs: list[list[str]],
+) -> None:
+    """Copy/hardlink all NonUFS binaries, DLLs, Data, Notices, and bootstrapper in parallel with Pak/IoStore."""
+    staged_ini = dst_win / "Engine" / "Config" / f"StagedBuild_{ARTIFACT_PREFIX}.ini"
+    staged_ini.parent.mkdir(parents=True, exist_ok=True)
+    staged_ini.write_bytes(b"")
+
+    exe_name = (
+        f"{ARTIFACT_PREFIX}.exe"
+        if client_config == "Development"
+        else f"{ARTIFACT_PREFIX}-Win64-{client_config}.exe"
+    )
+    copy_pairs: list[tuple[Path, Path]] = [
+        (Path(src), dst_win / dst.replace("\\", "/")) for src, dst in nonufs_pairs
+    ]
+    copy_pairs.append(
+        (project_root / "Binaries" / "Win64" / exe_name, dst_win / expected_game_binary_rel(client_config))
+    )
+    copy_pairs.append(
+        (project_root / "Intermediate" / "Staging" / f"{ARTIFACT_PREFIX}.exe", dst_win / f"{ARTIFACT_PREFIX}.exe")
+    )
+
+    for src, dst in copy_pairs:
+        if client_config == "Shipping" and dst.suffix.lower() == ".pdb":
+            continue
+        rel._hardlink_or_copy(src, dst)
+
+    for src_rel, dst_rel in (
+        (Path("Content") / "Data", Path(ARTIFACT_PREFIX) / "Content" / "Data"),
+        (Path("Build") / "Notices", Path(ARTIFACT_PREFIX) / "Build" / "Notices"),
+    ):
+        src_dir = project_root / src_rel
+        dst_dir = dst_win / dst_rel
+        if src_dir.is_dir():
+            shutil.copytree(src_dir, dst_dir, dirs_exist_ok=True)
+
+
+def _write_direct_stage_manifests(dst_win: Path, ufs_dst_rels: list[str]) -> None:
+    paks_prefix = f"{ARTIFACT_PREFIX}/Content/Paks/"
+    nonufs_lines: list[str] = []
+    pak_lines: list[str] = []
+    for rel_path in sorted(_scan_dir_files_meta(dst_win).keys()):
+        if rel_path in ("Manifest_NonUFSFiles_Win64.txt", "Manifest_UFSFiles_Win64.txt"):
+            continue
+        ts = rel._format_manifest_timestamp(dst_win / rel_path)
+        if rel_path.startswith(paks_prefix):
+            pak_lines.append(f"{rel_path}\t{ts}")
+        else:
+            nonufs_lines.append(f"{rel_path}\t{ts}")
+    ufs_lines = [f"{r}\t1601-01-01T00:00:00.000Z" for r in sorted(set(ufs_dst_rels))]
+    ufs_lines.extend(pak_lines)
+    (dst_win / "Manifest_NonUFSFiles_Win64.txt").write_text(
+        "\n".join(nonufs_lines) + ("\n" if nonufs_lines else ""), encoding="utf-8", newline="\n"
+    )
+    (dst_win / "Manifest_UFSFiles_Win64.txt").write_text(
+        "\n".join(ufs_lines) + ("\n" if ufs_lines else ""), encoding="utf-8", newline="\n"
+    )
+
+
+def _prepare_direct_stage_inputs(
+    project_root: Path,
+    uat_path: Path,
+    client_config: str,
+    tmp_root: Path,
+    *,
+    zen_endpoint: str,
+) -> tuple[dict[str, Any], list[str], list[str], list[str]] | None:
+    """Validate all fail-closed Direct Parallel Stage preconditions and build Pak/IoStore lists."""
+    template = rel.load_direct_stage_template(project_root, uat_path, client_config, ARTIFACT_PREFIX)
+    if template is None:
+        return None
+    exe_name = (
+        f"{ARTIFACT_PREFIX}.exe"
+        if client_config == "Development"
+        else f"{ARTIFACT_PREFIX}-Win64-{client_config}.exe"
+    )
+    required = (
+        project_root / "Intermediate" / "Staging" / f"{ARTIFACT_PREFIX}.exe",
+        project_root / "Binaries" / "Win64" / exe_name,
+        project_root / "Build" / "Windows" / "FileOpenOrder" / "GameOpenOrder.log",
+    )
+    if not all(p.is_file() for p in required):
+        return None
+    io_res = rel.query_zen_oplog_iostore_entries(project_root, ARTIFACT_PREFIX, zen_endpoint=zen_endpoint)
+    if io_res is None:
+        return None
+    proj_res = rel.build_direct_stage_project_pak_lines(project_root, ARTIFACT_PREFIX, tmp_root / "Config")
+    if proj_res is None:
+        return None
+    iostore_lines, io_ufs_rels = io_res
+    proj_pak_lines, proj_ufs_rels = proj_res
+    engine_pak_lines: list[str] = template["enginePakLines"]
+    engine_ufs_rels = [
+        m.group(2).removeprefix("../../../")
+        for ln in engine_pak_lines
+        if (m := rel._QUOTED_PAIR_RE.match(str(ln)))
+    ]
+    pak_lines = [*engine_pak_lines, *proj_pak_lines]
+    ufs_rels = [*engine_ufs_rels, *io_ufs_rels, *proj_ufs_rels]
+    return template, pak_lines, iostore_lines, ufs_rels
+
+
+def _try_direct_parallel_stage(
+    uat_path: Path,
+    project_file: Path,
+    stage_dir: Path,
+    client_config: str,
+    run_env: dict[str, str],
+    log_path: Path,
+    unreal_pak: Path | None,
+    *,
+    zen_endpoint: str,
+    reference_container: Path | None,
+) -> float | None:
+    """Bypass UAT Stage by running UnrealPak (Pak) || UnrealPak (IoStore) || NonUFS copy concurrently."""
+    if unreal_pak is None or not unreal_pak.is_file():
+        return None
+    project_root = project_file.parent
+    tmp_root = Path(tempfile.mkdtemp(prefix="twom-dstage-"))
+    try:
+        prepared = _prepare_direct_stage_inputs(
+            project_root, uat_path, client_config, tmp_root, zen_endpoint=zen_endpoint
+        )
+        if prepared is None:
+            return None
+        template, pak_lines, iostore_lines, ufs_rels = prepared
+
+        started = time.monotonic()
+        if stage_dir.exists():
+            _safe_rmtree(stage_dir)
+        dst_win = stage_dir / "Windows"
+        paks_dir = dst_win / ARTIFACT_PREFIX / "Content" / "Paks"
+        paks_dir.mkdir(parents=True, exist_ok=True)
+
+        pak_list = tmp_root / f"PakList_{ARTIFACT_PREFIX}-Windows.txt"
+        io_list = tmp_root / f"PakListIoStore_{ARTIFACT_PREFIX}-Windows.txt"
+        pak_cmds = tmp_root / "PakCommands.txt"
+        io_cmds = tmp_root / "IoStoreCommands.txt"
+        pak_out = paks_dir / f"{ARTIFACT_PREFIX}-Windows.pak"
+        utoc_out = paks_dir / f"{ARTIFACT_PREFIX}-Windows.utoc"
+        pak_list.write_text("\r\n".join(pak_lines) + "\r\n", encoding="utf-8-sig", newline="")
+        io_list.write_text("\r\n".join(iostore_lines) + "\r\n", encoding="utf-8-sig", newline="")
+        pak_cmds.write_text(f'"{pak_out}" -create="{pak_list}"\r\n', encoding="utf-8-sig", newline="")
+        io_cmds.write_text(
+            f'-Output="{utoc_out}" -ContainerName={ARTIFACT_PREFIX}-Windows -ResponseFile="{io_list}"\r\n',
+            encoding="utf-8-sig",
+            newline="",
+        )
+        pak_cmd, io_cmd = rel.build_direct_unrealpak_cmds(
+            unreal_pak,
+            project_file,
+            dst_win,
+            ARTIFACT_PREFIX,
+            client_config,
+            pak_commands=pak_cmds,
+            iostore_commands=io_cmds,
+            pak_log=tmp_root / "UnrealPak_Pak.log",
+            iostore_log=tmp_root / "UnrealPak_IoStore.log",
+            zen_endpoint=zen_endpoint,
+            reference_container=reference_container,
+        )
+        pak_out_log = tmp_root / "pak_stdout.log"
+        io_out_log = tmp_root / "iostore_stdout.log"
+        with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
+            f_pak = pool.submit(_run_subprocess_logged, pak_cmd, run_env, pak_out_log, label="Direct Stage (Pak)")
+            f_io = pool.submit(_run_subprocess_logged, io_cmd, run_env, io_out_log, label="Direct Stage (IoStore)")
+            f_nonufs = pool.submit(
+                _stage_nonufs_tree_direct, project_root, uat_path, dst_win, client_config, template["nonUfsPairs"]
+            )
+            f_pak.result()
+            f_io.result()
+            f_nonufs.result()
+
+        expected_paks = (
+            paks_dir / "global.utoc",
+            paks_dir / "global.ucas",
+            utoc_out,
+            paks_dir / f"{ARTIFACT_PREFIX}-Windows.ucas",
+            pak_out,
+        )
+        if not all(p.is_file() and p.stat().st_size > 0 for p in expected_paks):
+            raise RuntimeError("Direct parallel stage produced incomplete Pak/IoStore container outputs.")
+
+        _write_direct_stage_manifests(dst_win, ufs_rels)
+        stage_sec = round(time.monotonic() - started, 2)
+        with log_path.open("a", encoding="utf-8", errors="replace") as handle:
+            for sub in (pak_out_log, io_out_log):
+                if sub.is_file():
+                    handle.write(sub.read_text(encoding="utf-8", errors="replace"))
+            handle.write(f"\nStage command time: {stage_sec:.2f} s (direct_parallel_stage)\nBUILD SUCCESSFUL\n")
+        return stage_sec
+    finally:
+        with contextlib.suppress(OSError):
+            _safe_rmtree(tmp_root, retries=1)
+
+
+def _run_direct_stage_or_uat_fallback(
+    uat_path: Path,
+    project_file: Path,
+    stage_dir: Path,
+    client_config: str,
+    ddc_dir: Path | None,
+    run_env: dict[str, str],
+    log_path: Path,
+    direct_tools: dict[str, Path | None],
+    *,
+    clean_cook: bool,
+    reference_container: Path | None,
+    zen_endpoint: str,
+) -> float:
+    stage_sec = _try_direct_parallel_stage(
+        uat_path,
+        project_file,
+        stage_dir,
+        client_config,
+        run_env,
+        log_path,
+        direct_tools.get("unrealPak"),
+        zen_endpoint=zen_endpoint,
+        reference_container=None if clean_cook else reference_container,
+    )
+    if stage_sec is not None:
+        return stage_sec
+    return _run_uat_stage_only(
+        uat_path,
+        project_file,
+        stage_dir,
+        client_config,
+        ddc_dir,
+        log_path,
+        clean_cook=clean_cook,
+        reference_container=reference_container,
+        zen_endpoint=zen_endpoint or None,
+    )
+
+
 def _run_direct_ubt_fast_stage(
     uat_path: Path,
     project_file: Path,
@@ -1802,10 +2077,10 @@ def _run_direct_ubt_fast_stage(
     log_path: Path,
     receipt: dict[str, Any],
     build_plan: dict[str, Any],
-    verified_cache: dict[str, list[int]],
+    get_verified_cache: Callable[[], dict[str, list[int]] | None],
     direct_tools: dict[str, Path | None],
-) -> float | None:
-    """Compile target binary directly via UBT and assemble stage via cached UFS/Pak hardlinks."""
+) -> tuple[str, float] | None:
+    """Compile target binary directly via UBT while cache verifies in background, then fast-stage."""
     dotnet_exe = direct_tools.get("dotnet")
     ubt_dll = direct_tools.get("ubtDll")
     if dotnet_exe is None or ubt_dll is None:
@@ -1831,22 +2106,29 @@ def _run_direct_ubt_fast_stage(
         label="windows-build Direct UBT",
         retry_ubt_lock=True,
     )
-    stage_sec = rel._try_fast_binary_stage_refresh(
-        project_file.parent,
-        stage_dir,
-        ARTIFACT_PREFIX,
-        client_config,
-        receipt,
-        build_plan["expectedStageUfsSignature"],
-        verified_cache,
+    verified_cache = get_verified_cache()
+    stage_sec = (
+        rel._try_fast_binary_stage_refresh(
+            project_file.parent,
+            stage_dir,
+            ARTIFACT_PREFIX,
+            client_config,
+            receipt,
+            build_plan["expectedStageUfsSignature"],
+            verified_cache,
+        )
+        if verified_cache is not None
+        else None
     )
     if stage_sec is None:
-        return None
+        # Target binary is already built; fall back to UAT Stage-only without recompiling.
+        _run_uat_stage_only(uat_path, project_file, stage_dir, client_config, ddc_dir, log_path)
+        return "uat", round(time.monotonic() - started, 2)
     with log_path.open("a", encoding="utf-8", errors="replace") as handle:
         handle.write(f"\nBuild command time: {build_sec:.2f} s\n")
         handle.write(f"Stage command time: {stage_sec:.2f} s (fast_binary_stage_refresh)\n")
         handle.write("BUILD SUCCESSFUL\n")
-    return round(time.monotonic() - started, 2)
+    return "direct_ubt_fast_stage_refresh", round(time.monotonic() - started, 2)
 
 
 def _run_concurrent_target_and_cook(
@@ -1860,10 +2142,12 @@ def _run_concurrent_target_and_cook(
     append_log: bool,
 ) -> None:
     """Run Shipping/Development UBT and UnrealEditor-Cmd Cook concurrently, merging logs."""
-    with tempfile.TemporaryDirectory(prefix="twom-pipe-") as tmp_dir:
-        tmp_root = Path(tmp_dir)
-        tgt_log = tmp_root / "target_ubt.log"
-        cook_log = tmp_root / "cook.log"
+    # Manage temp dir directly and suppress OSError on cleanup so UnrealTraceServer holding cook.log
+    # (WinError 32) never fails a successful build or raises during GC finalization.
+    tmp_root = Path(tempfile.mkdtemp(prefix="twom-pipe-"))
+    tgt_log = tmp_root / "target_ubt.log"
+    cook_log = tmp_root / "cook.log"
+    try:
         with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
             f_tgt = pool.submit(
                 _run_subprocess_logged,
@@ -1904,6 +2188,9 @@ def _run_concurrent_target_and_cook(
             raise tgt_err
         if cook_err is not None:
             raise cook_err
+    finally:
+        with contextlib.suppress(OSError):
+            _safe_rmtree(tmp_root, retries=1)
 
 
 def _ensure_pipeline_services(
@@ -1928,110 +2215,125 @@ def _ensure_pipeline_services(
         return f_uba.result(), (f_zen.result() if f_zen is not None else zen_endpoint)
 
 
-def _run_pipelined_build_cook_stage(
-    uat_path: Path,
-    project_file: Path,
-    stage_dir: Path,
-    client_config: str,
-    ddc_dir: Path | None,
-    log_path: Path,
-    build_plan: dict[str, Any],
-    verified_cache: dict[str, list[int]] | None,
-    direct_tools: dict[str, Path | None],
-    *,
-    clean_cook: bool,
-    zen_endpoint: str,
-) -> float:
-    """Pipeline Editor UBT -> (Cook || Target UBT) -> UAT Stage/Pak/IoStore."""
-    dotnet_exe = direct_tools["dotnet"]
-    ubt_dll = direct_tools["ubtDll"]
-    editor_cmd = direct_tools["editorCmd"]
-    assert dotnet_exe is not None and ubt_dll is not None and editor_cmd is not None
+def resolve_cook_editor_target(project_root: Path, artifact_prefix: str = ARTIFACT_PREFIX) -> str:
+    """Use the slim CookEditor target (omitting MurimGameTests) when present, else standard Editor."""
+    cook_target = f"{artifact_prefix}CookEditor"
+    if (project_root / "Source" / f"{cook_target}.Target.cs").is_file():
+        return cook_target
+    return f"{artifact_prefix}Editor"
 
-    run_env = _prepare_ddc_env(ddc_dir)
-    log_path.parent.mkdir(parents=True, exist_ok=True)
+
+@dataclass(frozen=True)
+class _DirectCookStageSpec:
+    uat_path: Path
+    project_file: Path
+    stage_dir: Path
+    client_config: str
+    ddc_dir: Path | None
+    log_path: Path
+    build_plan: dict[str, Any]
+    get_verified_cache: Callable[[], dict[str, list[int]] | None]
+    direct_tools: dict[str, Path | None]
+    clean_cook: bool
+    zen_endpoint: str
+
+
+def _run_direct_cook_stage_pipeline(spec: _DirectCookStageSpec, *, include_build: bool) -> float:
+    """Run CookEditor UBT -> (Cook || capped Target UBT) -> Direct Stage, or Direct Cook -> Direct Stage."""
+    editor_cmd = spec.direct_tools["editorCmd"]
+    assert editor_cmd is not None
+    run_env = _prepare_ddc_env(spec.ddc_dir)
+    spec.log_path.parent.mkdir(parents=True, exist_ok=True)
     started = time.monotonic()
-    uba_endpoint, resolved_zen = _ensure_pipeline_services(uat_path, project_file, ddc_dir, zen_endpoint)
-
-    ed_sec = 0.0
-    wrote_log = False
-    if not build_plan["noCompileEditor"]:
-        ed_cmd = rel.build_direct_ubt_cmd(
-            dotnet_exe,
-            ubt_dll,
-            project_file,
-            f"{ARTIFACT_PREFIX}Editor",
-            DEFAULT_PLATFORM,
-            "Development",
-            uba_cache_endpoint=uba_endpoint,
-            strip_shipping_debug=False,
-        )
-        ed_sec = _run_subprocess_logged(
-            ed_cmd,
-            run_env,
-            log_path,
-            label="windows-build Direct UBT (Editor)",
-            append=False,
-            retry_ubt_lock=True,
-        )
-        wrote_log = True
-
-    strip_debug = client_config == "Shipping" and not rel._shipping_debug_info_enabled()
-    # Cap overlapped target UBT below all logical cores so concurrent Direct Cook isn't CPU-starved.
-    concurrent_max_actions = max(2, (os.cpu_count() or 8) * 3 // 4)
-    target_cmd = rel.build_direct_ubt_cmd(
-        dotnet_exe,
-        ubt_dll,
-        project_file,
-        ARTIFACT_PREFIX,
-        DEFAULT_PLATFORM,
-        client_config,
-        uba_cache_endpoint=uba_endpoint,
-        strip_shipping_debug=strip_debug,
-        max_parallel_actions=concurrent_max_actions,
+    uba_endpoint, resolved_zen = _ensure_pipeline_services(
+        spec.uat_path, spec.project_file, spec.ddc_dir, spec.zen_endpoint
     )
     cook_cmd = rel.build_direct_cook_cmd(
         editor_cmd,
-        project_file,
+        spec.project_file,
         DEFAULT_PLATFORM,
-        ddc_dir=ddc_dir,
+        ddc_dir=spec.ddc_dir,
         zen_endpoint=resolved_zen,
         uba_cache_endpoint=uba_endpoint,
         iterate_cook=True,
-        clean_cook=clean_cook,
-        renderer_config_changed=bool(build_plan.get("rendererConfigChanged")),
+        clean_cook=spec.clean_cook,
+        renderer_config_changed=bool(spec.build_plan.get("rendererConfigChanged")),
     )
-    _run_concurrent_target_and_cook(
-        target_cmd,
-        cook_cmd,
-        run_env,
-        log_path,
-        client_config,
-        ed_sec=ed_sec,
-        append_log=wrote_log,
-    )
+    if include_build:
+        dotnet_exe = spec.direct_tools["dotnet"]
+        ubt_dll = spec.direct_tools["ubtDll"]
+        assert dotnet_exe is not None and ubt_dll is not None
+        ed_sec = 0.0
+        wrote_log = False
+        if not spec.build_plan["noCompileEditor"]:
+            ed_target = resolve_cook_editor_target(spec.project_file.parent, ARTIFACT_PREFIX)
+            ed_cmd = rel.build_direct_ubt_cmd(
+                dotnet_exe,
+                ubt_dll,
+                spec.project_file,
+                ed_target,
+                DEFAULT_PLATFORM,
+                "Development",
+                uba_cache_endpoint=uba_endpoint,
+                strip_shipping_debug=False,
+            )
+            ed_sec = _run_subprocess_logged(
+                ed_cmd,
+                run_env,
+                spec.log_path,
+                label="windows-build Direct UBT (Editor)",
+                append=False,
+                retry_ubt_lock=True,
+            )
+            wrote_log = True
+        strip_debug = spec.client_config == "Shipping" and not rel._shipping_debug_info_enabled()
+        # Cap overlapped target UBT below all logical cores so concurrent Direct Cook isn't CPU-starved.
+        concurrent_max_actions = max(2, (os.cpu_count() or 8) * 3 // 4)
+        target_cmd = rel.build_direct_ubt_cmd(
+            dotnet_exe,
+            ubt_dll,
+            spec.project_file,
+            ARTIFACT_PREFIX,
+            DEFAULT_PLATFORM,
+            spec.client_config,
+            uba_cache_endpoint=uba_endpoint,
+            strip_shipping_debug=strip_debug,
+            max_parallel_actions=concurrent_max_actions,
+        )
+        _run_concurrent_target_and_cook(
+            target_cmd,
+            cook_cmd,
+            run_env,
+            spec.log_path,
+            spec.client_config,
+            ed_sec=ed_sec,
+            append_log=wrote_log,
+        )
+    else:
+        cook_sec = _run_subprocess_logged(
+            cook_cmd, run_env, spec.log_path, label="windows-build Direct Cook", append=False
+        )
+        with spec.log_path.open("a", encoding="utf-8", errors="replace") as handle:
+            handle.write(f"\nCook command time: {cook_sec:.2f} s\n\n")
 
     ref_container: Path | None = None
-    if not clean_cook and verified_cache is not None:
-        cand = project_file.parent / rel.STAGE_CACHE_REL / ARTIFACT_PREFIX / "Content" / "Paks" / "global.utoc"
+    if not spec.clean_cook and spec.get_verified_cache() is not None:
+        cand = spec.project_file.parent / rel.STAGE_CACHE_REL / ARTIFACT_PREFIX / "Content" / "Paks" / "global.utoc"
         if cand.is_file():
             ref_container = cand
 
-    run_uat_logged(
-        uat_path,
-        project_file,
-        stage_dir,
-        DEFAULT_PLATFORM,
-        client_config,
-        ddc_dir,
-        log_path,
-        skip_build=True,
-        no_compile_editor=True,
-        skip_cook=True,
-        clean_cook=clean_cook,
+    _run_direct_stage_or_uat_fallback(
+        spec.uat_path,
+        spec.project_file,
+        spec.stage_dir,
+        spec.client_config,
+        spec.ddc_dir,
+        run_env,
+        spec.log_path,
+        spec.direct_tools,
+        clean_cook=spec.clean_cook,
         reference_container=ref_container,
         zen_endpoint=resolved_zen,
-        append_log=True,
     )
     return round(time.monotonic() - started, 2)
 
@@ -2079,6 +2381,53 @@ def _try_fast_nonufs_path(
     return fast_sec
 
 
+def _can_attempt_fast_binary_stage(
+    project_root: Path,
+    receipt: dict[str, Any],
+    build_plan: dict[str, Any],
+) -> bool:
+    """Cheap O(1) guard deciding whether Direct UBT can overlap background stage-cache verification."""
+    expected_ufs = build_plan.get("expectedStageUfsSignature") or ""
+    return (
+        bool(build_plan.get("fastBinaryStageRefresh"))
+        and bool(expected_ufs)
+        and receipt.get("stageUfsSignature") == expected_ufs
+        and receipt.get("compressionConfigDigest") == build_plan.get("compressionConfigDigest")
+        and receipt.get("engineBuildVersionSha256", "") == build_plan.get("engineBuildVersionSha256", "")
+        and (project_root / rel.STAGE_CACHE_REL).is_dir()
+    )
+
+
+def _make_verified_cache_getter(
+    project_root: Path,
+    receipt: dict[str, Any],
+    rel_cfg: dict[str, Any],
+    build_plan: dict[str, Any],
+    *,
+    clean_cook: bool,
+    preverified_cache: dict[str, list[int]] | None,
+    preverified_cache_getter: Callable[[], dict[str, list[int]] | None] | None,
+) -> Callable[[], dict[str, list[int]] | None]:
+    resolved = False
+    cached: dict[str, list[int]] | None = None
+
+    def _get() -> dict[str, list[int]] | None:
+        nonlocal resolved, cached
+        if clean_cook:
+            return None
+        if not resolved:
+            resolved = True
+            if preverified_cache_getter is not None:
+                cached = preverified_cache_getter()
+            elif preverified_cache is not None:
+                cached = preverified_cache
+            else:
+                cached = rel._verified_stage_cache_for_reuse(project_root, receipt, rel_cfg, build_plan)
+        return cached
+
+    return _get
+
+
 def _execute_build_or_refresh(
     repo: Path,
     project_file: Path,
@@ -2093,38 +2442,43 @@ def _execute_build_or_refresh(
     force_build: bool,
     clean_cook: bool,
     preverified_cache: dict[str, list[int]] | None = None,
+    preverified_cache_getter: Callable[[], dict[str, list[int]] | None] | None = None,
     zen_endpoint: str | None = None,
 ) -> tuple[str, float, str]:
     """Run fast NonUFS refresh, direct UBT + fast stage, pipelined build+cook, or UAT BuildCookRun."""
     project_root = project_file.parent
     receipt = rel._load_build_receipt(project_root)
-    rel_cfg = {
-        "platform": DEFAULT_PLATFORM,
-        "clientConfig": client_config,
-        "artifactPrefix": ARTIFACT_PREFIX,
-    }
-    verified_cache = (
-        None
-        if clean_cook
-        else (
-            preverified_cache
-            if preverified_cache is not None
-            else rel._verified_stage_cache_for_reuse(project_root, receipt, rel_cfg, build_plan)
-        )
-    )
-    fast_sec = _try_fast_nonufs_path(
+    rel_cfg = {"platform": DEFAULT_PLATFORM, "clientConfig": client_config, "artifactPrefix": ARTIFACT_PREFIX}
+    get_verified_cache = _make_verified_cache_getter(
         project_root,
-        stage_dir,
-        commit_sha,
-        log_path,
         receipt,
+        rel_cfg,
         build_plan,
-        verified_cache,
-        force_build=force_build,
         clean_cook=clean_cook,
+        preverified_cache=preverified_cache,
+        preverified_cache_getter=preverified_cache_getter,
     )
-    if fast_sec is not None:
-        return "fast_nonufs_stage_refresh", fast_sec, build_plan["cookStampNonce"]
+
+    if (
+        build_plan["skipBuild"]
+        and build_plan["skipCook"]
+        and build_plan.get("fastNonUfsRefresh")
+        and not force_build
+        and not clean_cook
+    ):
+        fast_sec = _try_fast_nonufs_path(
+            project_root,
+            stage_dir,
+            commit_sha,
+            log_path,
+            receipt,
+            build_plan,
+            get_verified_cache(),
+            force_build=force_build,
+            clean_cook=clean_cook,
+        )
+        if fast_sec is not None:
+            return "fast_nonufs_stage_refresh", fast_sec, build_plan["cookStampNonce"]
 
     # Bug B fix: selectively clear only invalidated receipt fields, preserving verified binary & stage cache metadata.
     rel.invalidate_receipt_fields(
@@ -2140,13 +2494,12 @@ def _execute_build_or_refresh(
     direct_tools = rel.resolve_ue_direct_tools(uat_path)
     has_direct_ubt = direct_tools.get("dotnet") is not None and direct_tools.get("ubtDll") is not None
     if (
-        build_plan.get("fastBinaryStageRefresh")
-        and verified_cache is not None
-        and has_direct_ubt
+        has_direct_ubt
         and not force_build
         and not clean_cook
+        and _can_attempt_fast_binary_stage(project_root, receipt, build_plan)
     ):
-        fast_bin_sec = _run_direct_ubt_fast_stage(
+        fast_bin = _run_direct_ubt_fast_stage(
             uat_path,
             project_file,
             stage_dir,
@@ -2155,48 +2508,42 @@ def _execute_build_or_refresh(
             log_path,
             receipt,
             build_plan,
-            verified_cache,
+            get_verified_cache,
             direct_tools,
         )
-        if fast_bin_sec is not None:
-            return "direct_ubt_fast_stage_refresh", fast_bin_sec, build_plan["cookStampNonce"]
+        if fast_bin is not None:
+            return fast_bin[0], fast_bin[1], build_plan["cookStampNonce"]
 
-    if not build_plan["skipBuild"] and not build_plan["skipCook"] and has_direct_ubt and direct_tools.get("editorCmd") is not None:
-        pipe_sec = _run_pipelined_build_cook_stage(
-            uat_path,
-            project_file,
-            stage_dir,
-            client_config,
-            ddc_dir,
-            log_path,
-            build_plan,
-            verified_cache,
-            direct_tools,
-            clean_cook=clean_cook,
-            zen_endpoint=zen_endpoint or "",
-        )
-        return "pipelined_build_cook_stage", pipe_sec, uuid.uuid4().hex
+    if not build_plan["skipCook"] and direct_tools.get("editorCmd") is not None:
+        include_build = not build_plan["skipBuild"]
+        if not include_build or has_direct_ubt:
+            spec = _DirectCookStageSpec(
+                uat_path=uat_path,
+                project_file=project_file,
+                stage_dir=stage_dir,
+                client_config=client_config,
+                ddc_dir=ddc_dir,
+                log_path=log_path,
+                build_plan=build_plan,
+                get_verified_cache=get_verified_cache,
+                direct_tools=direct_tools,
+                clean_cook=clean_cook,
+                zen_endpoint=zen_endpoint or "",
+            )
+            dur = _run_direct_cook_stage_pipeline(spec, include_build=include_build)
+            mode = "pipelined_build_cook_stage" if include_build else "direct_cook_and_stage"
+            return mode, dur, uuid.uuid4().hex
 
     uat_kwargs = rel._build_incremental_uat_kwargs(
-        project_root, rel_cfg, build_plan, verified_cache, clean_cook=clean_cook
+        project_root, rel_cfg, build_plan, get_verified_cache(), clean_cook=clean_cook
     )
     if zen_endpoint is not None:
         uat_kwargs["zen_endpoint"] = zen_endpoint
     build_sec = run_uat_logged(
-        uat_path,
-        project_file,
-        stage_dir,
-        DEFAULT_PLATFORM,
-        client_config,
-        ddc_dir,
-        log_path,
-        **uat_kwargs,
+        uat_path, project_file, stage_dir, DEFAULT_PLATFORM, client_config, ddc_dir, log_path, **uat_kwargs
     )
-    nonce = (
-        build_plan["cookStampNonce"]
-        if (build_plan["skipCook"] and build_plan["cookStampNonce"])
-        else uuid.uuid4().hex
-    )
+    rel.capture_direct_stage_template(project_root, uat_path, client_config, ARTIFACT_PREFIX)
+    nonce = build_plan["cookStampNonce"] if (build_plan["skipCook"] and build_plan["cookStampNonce"]) else uuid.uuid4().hex
     return "uat", build_sec, nonce
 
 
@@ -2567,31 +2914,112 @@ def _finalize_with_zip(ctx: _FinalizeContext) -> tuple[dict[str, Any], dict[str,
     return verification, deploy_info, zip_path, zip_sha_path, zip_sha256
 
 
-def _finalize_without_zip(ctx: _FinalizeContext) -> tuple[dict[str, Any], dict[str, Any]]:
-    with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
-        f_verify = (
-            None
-            if ctx.skip_verify
-            else pool.submit(verify_packaged_build, ctx.pkg_root, ctx.repo, ctx.client_config, unreal_pak=ctx.unreal_pak)
-        )
-        f_cache = (
-            pool.submit(
-                rel._cache_staged_windows,
-                ctx.project_root,
-                ctx.stage_dir,
-                ARTIFACT_PREFIX,
-                precomputed_digests=ctx.known_digests or None,
-            )
-            if ctx.should_cache
-            else None
-        )
-        f_stage = pool.submit(_stage_desktop_from_ctx, ctx)
-        if f_verify is None:
-            verification: dict[str, Any] = {"passed": True, "skipped": True, "errors": []}
-        else:
-            verification = f_verify.result()
-            verification["skipped"] = False
+_DEPLOY_HASH_BEFORE_STAGE_MIN_BYTES = 256 * 1024 * 1024
+_DEPLOY_LARGE_FILE_MIN_BYTES = 32 * 1024 * 1024
 
+
+def _should_hash_before_desktop_stage(ctx: _FinalizeContext) -> bool:
+    """True when hashing staged outputs in parallel with verify can hardlink multi-GB files on Desktop."""
+    if ctx.known_digests:
+        return False
+    target_dir = ctx.desktop_dir / validate_folder_name(ctx.folder_name)
+    if not target_dir.is_dir():
+        return False
+    deploy_manifest = _load_deploy_manifest(ctx.manifest_path)
+    if not deploy_manifest:
+        return False
+    staged_meta = _scan_dir_files_meta(ctx.pkg_root)
+    reusable_bytes = 0
+    for rel_path, (sz, _mt, _ino) in staged_meta.items():
+        if sz < _DEPLOY_LARGE_FILE_MIN_BYTES:
+            continue
+        dm = deploy_manifest.get(rel_path)
+        if isinstance(dm, list) and len(dm) == 4 and dm[0] == sz and dm[3]:
+            reusable_bytes += sz
+    return reusable_bytes >= _DEPLOY_HASH_BEFORE_STAGE_MIN_BYTES
+
+
+def _hash_dir_files_for_deploy(root: Path) -> dict[str, str]:
+    items = [(rel_path, root / rel_path) for rel_path in _scan_dir_files_meta(root)]
+    return rel._hash_stage_files_parallel(items) if items else {}
+
+
+def _submit_verify_and_cache(
+    pool: concurrent.futures.ThreadPoolExecutor,
+    ctx: _FinalizeContext,
+    *,
+    precomputed_digests: dict[str, str] | None,
+) -> tuple[concurrent.futures.Future[dict[str, Any]] | None, concurrent.futures.Future[dict[str, Any]] | None]:
+    f_verify = (
+        None
+        if ctx.skip_verify
+        else pool.submit(verify_packaged_build, ctx.pkg_root, ctx.repo, ctx.client_config, unreal_pak=ctx.unreal_pak)
+    )
+    f_cache = (
+        pool.submit(
+            rel._cache_staged_windows,
+            ctx.project_root,
+            ctx.stage_dir,
+            ARTIFACT_PREFIX,
+            precomputed_digests=precomputed_digests,
+        )
+        if ctx.should_cache
+        else None
+    )
+    return f_verify, f_cache
+
+
+def _resolve_verification(f_verify: concurrent.futures.Future[dict[str, Any]] | None) -> dict[str, Any]:
+    if f_verify is None:
+        return {"passed": True, "skipped": True, "errors": []}
+    verification = f_verify.result()
+    verification["skipped"] = False
+    return verification
+
+
+def _finalize_without_zip_hash_first(ctx: _FinalizeContext) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Run verify || digest/cache hashing first, then hardlink-reuse unchanged multi-GB files on Desktop."""
+    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+        f_verify, f_cache = _submit_verify_and_cache(pool, ctx, precomputed_digests=None)
+        f_digests = None if ctx.should_cache else pool.submit(_hash_dir_files_for_deploy, ctx.pkg_root)
+        verification = _resolve_verification(f_verify)
+        if not verification["passed"]:
+            for fut in (f_cache, f_digests):
+                if fut is not None:
+                    with contextlib.suppress(Exception):
+                        fut.result()
+            raise RuntimeError("Staged build verification failed: " + "; ".join(verification["errors"]))
+        precomputed_meta = f_cache.result() if f_cache is not None else None
+        fresh_digests = (
+            (precomputed_meta.get("fileDigests") if isinstance(precomputed_meta, dict) else None)
+            if f_cache is not None
+            else (f_digests.result() if f_digests is not None else {})
+        ) or {}
+
+    staged_ctx = _stage_desktop_copy(
+        ctx.pkg_root,
+        ctx.desktop_dir,
+        ctx.folder_name,
+        ctx.client_config,
+        manifest_path=ctx.manifest_path,
+        staged_digests=fresh_digests,
+    )
+    deploy_info = _commit_finalized_build(
+        ctx,
+        staged_ctx,
+        precomputed_digests=fresh_digests if not ctx.should_cache else None,
+        precomputed_stage_meta=precomputed_meta,
+    )
+    return verification, deploy_info
+
+
+def _finalize_without_zip(ctx: _FinalizeContext) -> tuple[dict[str, Any], dict[str, Any]]:
+    if _should_hash_before_desktop_stage(ctx):
+        return _finalize_without_zip_hash_first(ctx)
+    with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
+        f_verify, f_cache = _submit_verify_and_cache(pool, ctx, precomputed_digests=ctx.known_digests or None)
+        f_stage = pool.submit(_stage_desktop_from_ctx, ctx)
+        verification = _resolve_verification(f_verify)
         if not verification["passed"]:
             with contextlib.suppress(Exception):
                 bad_ctx = f_stage.result()
@@ -2600,7 +3028,6 @@ def _finalize_without_zip(ctx: _FinalizeContext) -> tuple[dict[str, Any], dict[s
                 with contextlib.suppress(Exception):
                     f_cache.result()
             raise RuntimeError("Staged build verification failed: " + "; ".join(verification["errors"]))
-
         precomputed_meta = f_cache.result() if f_cache is not None else None
         staged_ctx = f_stage.result()
 
@@ -2677,15 +3104,23 @@ def _run_locked_build_pipeline(
     project_root = mirror_dir if mirror_dir is not None else repo
     clean_cook = bool(args.clean_cook)
 
-    # Overlap ZenServer pre-start & cryptographic stage-cache verification with LFS check and mirror sync.
+    # Overlap cryptographic stage-cache verification with LFS check, mirror sync, plan, and Direct UBT.
     with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pre_pool:
-        f_preverify = pre_pool.submit(_preverify_stage_cache_background, project_root, client_config, clean_cook)
-        f_zen = pre_pool.submit(
-            rel.ensure_zen_server_running,
-            ue_info["uatPath"],
-            ddc_dir,
-            project_root=project_root,
-            skip_cook=False,
+        f_preverify = (
+            None
+            if clean_cook
+            else pre_pool.submit(_preverify_stage_cache_background, project_root, client_config, clean_cook)
+        )
+        f_zen = (
+            pre_pool.submit(
+                rel.ensure_zen_server_running,
+                ue_info["uatPath"],
+                ddc_dir,
+                project_root=project_root,
+                skip_cook=False,
+            )
+            if clean_cook
+            else None
         )
         lfs_info = ensure_git_lfs_pulled(repo, skip=bool(args.skip_lfs_pull))
         sync_sec = 0.0
@@ -2695,43 +3130,45 @@ def _run_locked_build_pipeline(
             sync_sec = round(time.monotonic() - sync_started, 2)
         else:
             ddc_dir.mkdir(parents=True, exist_ok=True)
-        preverified_cache = f_preverify.result()
-        zen_endpoint = f_zen.result()
 
-    prior_receipt = rel._load_build_receipt(project_root) if project_root.is_dir() else {}
-    build_plan = plan_incremental_windows_build(
-        repo,
-        project_root,
-        ue_info["uatPath"],
-        commit_sha,
-        client_config,
-        force_build=bool(args.force_build),
-        clean_cook=clean_cook,
-        dirty_game_paths=dirty_game_paths,
-        verify_head=False,
-    )
-    # Ensure background preverified_cache still honors compressionConfigDigest & engineBuildVersionSha256 guards.
-    if preverified_cache is not None and (
-        prior_receipt.get("compressionConfigDigest") != build_plan["compressionConfigDigest"]
-        or prior_receipt.get("engineBuildVersionSha256", "") != build_plan["engineBuildVersionSha256"]
-    ):
-        preverified_cache = None
+        prior_receipt = rel._load_build_receipt(project_root) if project_root.is_dir() else {}
+        build_plan = plan_incremental_windows_build(
+            repo,
+            project_root,
+            ue_info["uatPath"],
+            commit_sha,
+            client_config,
+            force_build=bool(args.force_build),
+            clean_cook=clean_cook,
+            dirty_game_paths=dirty_game_paths,
+            verify_head=False,
+        )
 
-    build_mode, build_sec, cook_nonce = _execute_build_or_refresh(
-        repo,
-        project_root / f"{ARTIFACT_PREFIX}.uproject",
-        ue_info["uatPath"],
-        stage_dir,
-        commit_sha,
-        client_config,
-        ddc_dir,
-        log_path,
-        build_plan,
-        force_build=bool(args.force_build),
-        clean_cook=clean_cook,
-        preverified_cache=preverified_cache,
-        zen_endpoint=zen_endpoint or None,
-    )
+        def _resolve_preverified_cache() -> dict[str, list[int]] | None:
+            raw = f_preverify.result() if f_preverify is not None else None
+            if raw is not None and (
+                prior_receipt.get("compressionConfigDigest") != build_plan["compressionConfigDigest"]
+                or prior_receipt.get("engineBuildVersionSha256", "") != build_plan["engineBuildVersionSha256"]
+            ):
+                return None
+            return raw
+
+        zen_endpoint = f_zen.result() if f_zen is not None else None
+        build_mode, build_sec, cook_nonce = _execute_build_or_refresh(
+            repo,
+            project_root / f"{ARTIFACT_PREFIX}.uproject",
+            ue_info["uatPath"],
+            stage_dir,
+            commit_sha,
+            client_config,
+            ddc_dir,
+            log_path,
+            build_plan,
+            force_build=bool(args.force_build),
+            clean_cook=clean_cook,
+            preverified_cache_getter=_resolve_preverified_cache,
+            zen_endpoint=zen_endpoint or None,
+        )
 
     pkg_root = rel.locate_staged_windows_root(stage_dir)
     rel.stage_release_notices(repo, pkg_root)
@@ -2768,6 +3205,23 @@ def _run_locked_build_pipeline(
     }
 
 
+def _resolve_build_context_from_env(
+    repo: Path,
+    version: str,
+    client_config: str,
+    args: argparse.Namespace,
+) -> tuple[dict[str, Any], dict[str, Path | None]]:
+    env_local = load_env_local_chain(repo)
+    ue_info = resolve_ue_installation(
+        repo,
+        ue_root_override=args.ue_root,
+        uat_override=args.uat,
+        env_local=env_local,
+    )
+    dirs = _resolve_build_dirs_from_args(repo, version, client_config, env_local, args)
+    return ue_info, dirs
+
+
 def run_build(args: argparse.Namespace) -> dict[str, Any]:
     """Build, verify, and atomically deploy a Win64 package to the current device's Desktop."""
     ensure_windows_host()
@@ -2780,20 +3234,13 @@ def run_build(args: argparse.Namespace) -> dict[str, Any]:
 
     desktop_dir = resolve_desktop_dir(args.desktop)
     with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
-        f_env = pool.submit(load_env_local_chain, repo)
+        f_ctx = pool.submit(_resolve_build_context_from_env, repo, version, client_config, args)
         f_sha = pool.submit(get_git_head_sha, repo)
         f_dirty = pool.submit(get_dirty_game_paths, repo)
-        env_local = f_env.result()
+        ue_info, dirs = f_ctx.result()
         commit_sha = f_sha.result()
         dirty_game_paths = f_dirty.result()
 
-    ue_info = resolve_ue_installation(
-        repo,
-        ue_root_override=args.ue_root,
-        uat_override=args.uat,
-        env_local=env_local,
-    )
-    dirs = _resolve_build_dirs_from_args(repo, version, client_config, env_local, args)
     stage_dir = dirs["stageDir"]
     lock_path = dirs["lockPath"]
     assert stage_dir is not None and lock_path is not None

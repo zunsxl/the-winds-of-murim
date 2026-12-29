@@ -27,7 +27,7 @@ struct FMurimHeroWayOn
  * of it. So her hips go back a little, her trunk comes up and an arm draws in, by as much as is needed and no more.
  * Reads the last pose and the wall ahead. Game thread.
  */
-class FMurimHeroGiveWay
+class MURIMGAME_API FMurimHeroGiveWay
 {
 public:
 	void Reset()
