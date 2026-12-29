@@ -62,7 +62,7 @@ const UMurimCultivationSaveGame* UMurimCultivationSaveGame::ReadFromSlot(const F
 {
 	TArray<uint8> Bytes;
 	uint32 Checksum = 0;
-	if (!UGameplayStatics::LoadDataFromSlot(Bytes, SlotName, CultivationSaveUser) || Bytes.Num() < ChecksumSize)
+	if (!UGameplayStatics::LoadDataFromSlot(Bytes, SlotName, CultivationSaveUser) || Bytes.Num() <= ChecksumSize)
 	{
 		return nullptr;
 	}

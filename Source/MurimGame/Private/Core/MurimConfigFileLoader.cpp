@@ -1,4 +1,5 @@
 #include "Core/MurimConfigFileLoader.h"
+#include "Algo/AllOf.h"
 #include "Async/ParallelFor.h"
 #include "Core/MurimConstants.h"
 #include "Dom/JsonObject.h"
@@ -95,8 +96,7 @@ bool ReadJsonUInt64(const FJsonObject& Obj, const TCHAR* Key, uint64& OutValue)
 bool ReadJsonDouble(const FJsonObject& Obj, const TCHAR* Key, double& OutValue)
 {
 	double Raw = 0.0;
-	// TryGetNumberField alone would also take true and numbers in quotes.
-	if (!Obj.HasTypedField<EJson::Number>(Key) || !Obj.TryGetNumberField(Key, Raw) || !FMath::IsFinite(Raw))
+	if (!Obj.TryGetNumberField(Key, Raw) || !FMath::IsFinite(Raw))
 	{
 		return false;
 	}
@@ -468,7 +468,9 @@ bool PopulateHeroCameraConfig(const FJsonObject& Obj, FMurimHeroCameraConfig& C)
 
 bool PopulateCultivationConfig(const FJsonObject& Obj, FMurimCultivationConfig& C)
 {
-	bool bOk = ReadJsonInt32(Obj, TEXT("schemaVersion"), C.SchemaVersion);
+	// ReadJsonDouble alone would also take true and numbers in quotes.
+	bool bOk = Algo::AllOf(Obj.Values, [](const auto& Field) { return Field.Value->Type == EJson::Number; });
+	bOk &= ReadJsonInt32(Obj, TEXT("schemaVersion"), C.SchemaVersion);
 	bOk &= ReadJsonInt32(Obj, TEXT("sessionsPerStage"), C.SessionsPerStage);
 	bOk &= ReadJsonInt32(Obj, TEXT("materialsPerStage"), C.MaterialsPerStage);
 	bOk &= ReadJsonDouble(Obj, TEXT("bloodEssenceCapacity"), C.BloodEssenceCapacity);

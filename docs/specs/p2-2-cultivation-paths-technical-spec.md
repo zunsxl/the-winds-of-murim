@@ -37,7 +37,7 @@ The subsystem does not tick. It remembers the clock's total ticks at its last co
 
 A total lower than the remembered one means that the clock was set back. The count then starts from the new total and credits nothing. Because a reset is reported at once, while the clock stands at zero, later ticks cannot hide it. A new session resets the model to untrained, the activity to a lull and the count to the present.
 
-Recovery is linear in time and stops at the full reserve. That makes the result independent of how often anyone asks.
+Recovery is linear in time and stops at the full reserve. Adding up thousands of ticks still leaves a rounding crumb, so the model treats amounts within a billionth of a full reserve as equal when it fills, spends and judges fatigue. That makes the result independent of how often anyone asks.
 
 ### 3. Trials
 
@@ -53,7 +53,7 @@ The count and the mark are part of the saved state, and the materials are alread
 
 ## Data
 
-`Content/Data/Cultivation.json` holds every trial number under the camelCase name of its field in `FMurimCultivationConfig`. All keys are required and `schemaVersion` is 1. Any fault falls back whole to the compiled defaults, which equal the shipped file.
+`Content/Data/Cultivation.json` holds every trial number under the camelCase name of its field in `FMurimCultivationConfig`. All keys are required and `schemaVersion` is 1. Every value is a plain number, so `true`, text and numbers in quotes are faults. Any fault falls back whole to the compiled defaults, which equal the shipped file.
 
 | Fields | Allowed, ends included |
 |---|---|
@@ -84,7 +84,7 @@ Outside Shipping builds only. Paths are `body`, `essence` and `soul`, in any let
 | `Murim.Cultivation.Begin <path>` | Begins the trial, or prints what is missing |
 | `Murim.Cultivation.Resolve <path> <outcome>` | Ends the trial under way: `success`, `failure` or `overstrain` |
 | `Murim.Cultivation.Activity <activity> [path]` | `combat`, `lull`, `rest`, `circulation`, `seclusion` or `rehabilitation`, the last with the treated path |
-| `Murim.Cultivation.Save` and `Murim.Cultivation.Load` | Use the slot `Cultivation` |
+| `Murim.Cultivation.Save [slot]` and `Murim.Cultivation.Load [slot]` | Use the slot `Cultivation` unless another is named |
 
 ## Implementation tickets
 
@@ -160,7 +160,7 @@ The development commands have no product criterion. T-ENG-60 covers them under A
 
 Taken on 28 and 29 December 2026 from the editor build, without a renderer. No package was built.
 
-- **Tests written blind.** Two authors wrote T-CORE-32 to T-CORE-40 and T-ENG-57 to T-ENG-60 from the guide, these specs and the public headers, without seeing the implementation. All 64 pass. Their first run found that the data loader took `true` and quoted numbers for amounts, and that a save with a damaged class name was accepted. Both are fixed. The loader fix applies to every data file.
+- **Tests written blind.** Two authors wrote T-CORE-32 to T-CORE-40 and T-ENG-57 to T-ENG-60 from the guide, these specs and the public headers, without seeing the implementation. All 64 pass. Their first run found that the data loader took `true` and quoted numbers for amounts, and that a save with a damaged class name was accepted. Both are fixed. The loader fix applies to `Cultivation.json` only, and other data files are read as before.
 - **Line coverage.** 612 of the 614 changed production lines (99.67%) run under these 64 tests, measured with OpenCppCoverage on unoptimised modules. The other two print that a command needs a running game.
 - **Mutation.** Someone who had written neither the code nor the tests ran 404 faulty variants of the code. The tests caught 371 and 14 cannot be told apart from the original under the rules. The rest showed where assertions were missing. They also exposed that a save cut short at certain lengths crashed the engine. The checksum fixes that, and the missing assertions were added afterwards, except the one below. The variants were not run again.
 

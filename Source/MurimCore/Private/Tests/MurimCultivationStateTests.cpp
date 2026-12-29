@@ -62,6 +62,7 @@ bool SameView(const FMurimCultivationModel& A, const FMurimCultivationModel& B)
 		        A.GetDemonstratedDepth(Path) == B.GetDemonstratedDepth(Path) &&
 		        A.GetReserve(Path) == B.GetReserve(Path) && A.GetReserveCapacity(Path) == B.GetReserveCapacity(Path) &&
 		        A.GetInjuryHoursLeft(Path) == B.GetInjuryHoursLeft(Path) &&
+		        A.PreviewBreakthrough(Path).bTrialsSpent == B.PreviewBreakthrough(Path).bTrialsSpent &&
 		        A.PreviewBreakthrough(Path).CanBegin() == B.PreviewBreakthrough(Path).CanBegin();
 	}
 	return bSame;
@@ -348,10 +349,11 @@ FMurimCultivationState Foretell(const FMurimCultivationState& Before, const FMov
 	case EMove::Spend:
 	{
 		const double Amount = AmountFor(Mine.Reserve, Move);
-		if (std::isfinite(Amount) && Amount > 0.0 && Amount <= Mine.Reserve)
+		const double Crumb = 1e-9 * SoundCapacity(Idx(Move.Path), Mine.StagesEntered, BloodGrowth);
+		if (std::isfinite(Amount) && Amount > 0.0 && Mine.Reserve > 0.0 && Amount <= Mine.Reserve + Crumb)
 		{
 			OutAnswer.bDone = true;
-			Mine.Reserve -= Amount;
+			Mine.Reserve = Mine.Reserve - Amount <= Crumb ? 0.0 : Mine.Reserve - Amount;
 		}
 		break;
 	}
@@ -377,6 +379,11 @@ FMurimCultivationState Foretell(const FMurimCultivationState& Before, const FMov
 						const double Whole = SoundCapacity(Path, Each.StagesEntered, BloodGrowth);
 						Each.Reserve = std::fmin(Whole, Each.Reserve + Whole * (Move.Pastime.Hours - Lowered) / ToFull);
 					}
+					FMurimCultivationPathState Later = Each;
+					Later.InjuryHoursLeft = bHeals ? Each.InjuryHoursLeft - Lowered : Each.InjuryHoursLeft;
+					const double Limit = WorkedOutCapacity(Path, Later, BloodGrowth);
+					const double Crumb = 1e-9 * SoundCapacity(Path, Each.StagesEntered, BloodGrowth);
+					Each.Reserve = Limit - Each.Reserve <= Crumb ? Limit : Each.Reserve;
 				}
 			}
 			if (Move.Pastime.Activity == EMurimCultivationActivity::Rehabilitation)
@@ -596,7 +603,8 @@ bool FMurimCultivationRandomT39Test::RunTest(const FString& Parameters)
 			const FMurimCultivationPathState& Flesh = After.Paths[0];
 			const double Share =
 			    Flesh.StagesEntered == 0 ? 1.0 : Flesh.Reserve / SoundCapacity(0, Flesh.StagesEntered, BloodGrowth);
-			if (!Near(Share, 0.5) && !Near(Share, 0.25) && !Near(Share, 0.1))
+			const auto IsBy = [Share](double Mark) { return std::fabs(Share - Mark) < 1e-8; };
+			if (!IsBy(0.5) && !IsBy(0.25) && !IsBy(0.1))
 			{
 				const EMurimBodyFatigue Mark = Share > 0.5    ? EMurimBodyFatigue::Fresh
 				                               : Share > 0.25 ? EMurimBodyFatigue::Visible
@@ -1121,9 +1129,11 @@ bool FMurimCultivationMillionT39Test::RunTest(const FString& Parameters)
 			Save.Paths[Idx(Path)].TrialsBegun = Million - 1;
 			FMurimCultivationModel Model;
 			Expect(*this, Model.RestoreState(Save), TEXT("999,999 trials load"));
-			Expect(*this, Model.PreviewBreakthrough(Path).CanBegin(), TEXT("One more is promised"));
+			Expect(*this, !Model.PreviewBreakthrough(Path).bTrialsSpent && Model.PreviewBreakthrough(Path).CanBegin(),
+			       TEXT("One more is promised"));
 			Expect(*this, Model.BeginBreakthrough(Path) == Million, TEXT("The millionth trial has that number"));
 			Expect(*this, Model.GetActiveTrial(Path) == Million, TEXT("It is under way"));
+			Expect(*this, Model.PreviewBreakthrough(Path).bTrialsSpent, TEXT("It was the last one"));
 			Expect(*this, Model.GetState().Paths[Idx(Path)].TrialsBegun == Million, TEXT("It is counted"));
 
 			FMurimCultivationModel Loaded;
@@ -1142,6 +1152,12 @@ bool FMurimCultivationMillionT39Test::RunTest(const FString& Parameters)
 				       TEXT("New materials"));
 				Pass(Last, EMurimCultivationActivity::Rehabilitation, 48.0, Path);
 				const FMurimCultivationState Before = Last.GetState();
+				const FMurimBreakthroughPreview Preview = Last.PreviewBreakthrough(Path);
+				Expect(*this,
+				       Preview.bAtThreshold && Preview.MissingTraining.IsZero() && !Preview.bInjured &&
+				           !Preview.bTrialActive && Preview.DemonstratedDepth >= Preview.RequiredDepth,
+				       TEXT("Nothing else is missing"));
+				Expect(*this, Preview.bTrialsSpent && !Preview.CanBegin(), TEXT("The preview names the limit"));
 				Expect(*this, Last.BeginBreakthrough(Path) == 0, TEXT("No trial after the millionth"));
 				Expect(*this, SameState(Last.GetState(), Before), TEXT("The refusal costs nothing"));
 				Expect(*this, Last.GetActiveTrial(Path) == 0, TEXT("Nothing is under way"));
@@ -1154,6 +1170,10 @@ bool FMurimCultivationMillionT39Test::RunTest(const FString& Parameters)
 				{
 					if (Other != Path)
 					{
+						Last.Train(Other, FMurimCultivationCost{10, 6});
+						const FMurimBreakthroughPreview Free = Last.PreviewBreakthrough(Other);
+						Expect(*this, !Free.bTrialsSpent && Free.CanBegin(),
+						       TEXT("The other paths have their trials left"));
 						Climb(*this, Last, Other, 1);
 					}
 				}
@@ -1162,8 +1182,61 @@ bool FMurimCultivationMillionT39Test::RunTest(const FString& Parameters)
 			// Won, the millionth trial still leads on
 			Expect(*this, Loaded.ResolveBreakthrough(Path, Million, EMurimTrialOutcome::Success),
 			       TEXT("It can succeed"));
+			Expect(*this, Loaded.PreviewBreakthrough(Path).bTrialsSpent, TEXT("The limit holds in the next realm"));
 			Expect(*this, Loaded.GetRank(Path).GetRealm() == (Place == EPlace::Untrained ? 1 : 4),
 			       TEXT("The next realm"));
+		}
+	}
+	return !HasAnyErrors();
+}
+
+// T-CORE-39: Rule 21. No trial and no injury comes from nothing: a step is paid with at least one session, and a
+// failure keeps it. Fewer sessions than the present numbers ask for are the work of retuning.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimCultivationNoSessionT39Test, "MurimCore.Cultivation.T_CORE_39_TrialsWithoutWork",
+                                 MurimCultivationStateTest::Flags)
+
+bool FMurimCultivationNoSessionT39Test::RunTest(const FString& Parameters)
+{
+	using namespace MurimCultivationStateTest;
+
+	for (const EMurimCultivationPath Path : AllPaths)
+	{
+		FMurimCultivationModel Present;
+		Climb(*this, Present, Path, 6);
+		const FMurimCultivationState Kept = Present.GetState();
+		const auto ExpectLoad = [&](FMurimCultivationState Save, int32 Sessions, bool bAccepted, const TCHAR* What)
+		{
+			Save.Paths[Idx(Path)].Sessions = Sessions;
+			FMurimCultivationModel Model = Present;
+			const bool bLoaded = Model.RestoreState(Save);
+			Expect(*this, bLoaded == bAccepted && SameState(Model.GetState(), bAccepted ? Save : Kept),
+			       FString::Printf(TEXT("Path %d at stage %d: %s with %d sessions"), Idx(Path),
+			                       Save.Paths[Idx(Path)].StagesEntered, What, Sessions));
+		};
+
+		FMurimCultivationModel Climber;
+		for (int32 Peak = 0; Peak < Summit; Peak += 4)
+		{
+			Climb(*this, Climber, Path, Peak);
+			FMurimCultivationModel Trying = Climber;
+			Trying.RecordDemonstration(Path, EMurimDaoDepth::Unity);
+			Trying.Train(Path, FMurimCultivationCost{10, 6});
+			const int32 Trial = Trying.BeginBreakthrough(Path);
+			FMurimCultivationModel Hurt = Trying;
+			Hurt.ResolveBreakthrough(Path, Trial, EMurimTrialOutcome::Overstrain);
+			FMurimCultivationModel Failed = Trying;
+			Failed.ResolveBreakthrough(Path, Trial, EMurimTrialOutcome::Failure);
+			for (const int32 Sessions : {0, 1, 9, 10})
+			{
+				ExpectLoad(Trying.GetState(), Sessions, Sessions > 0, TEXT("a trial"));
+				ExpectLoad(Hurt.GetState(), Sessions, Sessions > 0, TEXT("an injury"));
+				// Once trained, the extra trial may have failed in an earlier realm, whose work is gone
+				ExpectLoad(Failed.GetState(), Sessions, Sessions > 0 || Peak > 0, TEXT("a failure"));
+				ExpectLoad(Climber.GetState(), Sessions, true, TEXT("a sound path"));
+			}
+			FMurimCultivationState Supplied = Hurt.GetState();
+			Supplied.Paths[Idx(Path)].Materials = 6;
+			ExpectLoad(Supplied, 0, false, TEXT("an injury with new materials"));
 		}
 	}
 	return !HasAnyErrors();

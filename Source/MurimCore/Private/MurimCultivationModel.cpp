@@ -5,7 +5,7 @@
 
 namespace
 {
-constexpr double NearlyFullShare = 1.0e-9; // Many small steps still end exactly full or healed
+constexpr double SameShare = 1.0e-9; // Closer than this share of the whole is the same, however time was divided
 
 using FCultivationTunable = double FMurimCultivationConfig::*;
 
@@ -60,6 +60,12 @@ bool HasPossibleTrials(const FMurimCultivationPathState& State)
 	// An injury comes from a trial for the next realm, so that one had been begun as well.
 	const bool bNextRealmTried = State.bTrialActive || bInjured;
 	if (bNextRealmTried && !Rank.IsAtThreshold())
+	{
+		return false;
+	}
+	// Every step takes at least one session, and only entering a stage clears them.
+	const bool bTriedFromHere = bNextRealmTried || (!Rank.IsTrained() && State.TrialsBegun > 0);
+	if (bTriedFromHere && State.Sessions == 0)
 	{
 		return false;
 	}
@@ -177,14 +183,14 @@ FMurimBreakthroughPreview FMurimCultivationModel::PreviewBreakthrough(EMurimCult
 	Preview.MissingTraining = GetCostTo(Path, Preview.Destination);
 	Preview.bInjured = IsInjured(Path);
 	Preview.bTrialActive = At(Path).bTrialActive;
+	Preview.bTrialsSpent = At(Path).TrialsBegun >= MurimCultivation::MaxTrials;
 	return Preview;
 }
 
 int32 FMurimCultivationModel::BeginBreakthrough(EMurimCultivationPath Path)
 {
 	FMurimCultivationPathState& State = At(Path);
-	// One trial more could not be saved.
-	if (!PreviewBreakthrough(Path).CanBegin() || State.TrialsBegun >= MurimCultivation::MaxTrials)
+	if (!PreviewBreakthrough(Path).CanBegin())
 	{
 		return 0;
 	}
@@ -264,11 +270,13 @@ double FMurimCultivationModel::GetReserve(EMurimCultivationPath Path) const
 bool FMurimCultivationModel::TrySpend(EMurimCultivationPath Path, double Amount)
 {
 	double& Reserve = At(Path).Reserve;
-	if (!MurimCoreMath::IsFiniteDouble(Amount) || Amount <= 0.0 || Amount > Reserve)
+	const double Same = GetHealthyCapacity(Path) * SameShare;
+	if (!MurimCoreMath::IsFiniteDouble(Amount) || Amount <= 0.0 || Reserve <= Same || Amount > Reserve + Same)
 	{
 		return false;
 	}
-	Reserve -= Amount;
+	const double Left = Reserve - Amount;
+	Reserve = Left > Same ? Left : 0.0;
 	return true;
 }
 
@@ -287,7 +295,7 @@ void FMurimCultivationModel::AdvanceTime(const FMurimCultivationPastime& Pastime
 		const double HoursTreated = FMath::Min(HoursLeft, InjuryHoursLeft);
 		Recover(Pastime.Activity, HoursTreated);
 		InjuryHoursLeft -= HoursTreated;
-		if (InjuryHoursLeft <= Config.RehabilitationHours * NearlyFullShare)
+		if (InjuryHoursLeft <= Config.RehabilitationHours * SameShare)
 		{
 			InjuryHoursLeft = 0.0;
 		}
@@ -319,19 +327,20 @@ EMurimBodyFatigue FMurimCultivationModel::GetFatigue() const
 {
 	const double Reserve = GetReserve(EMurimCultivationPath::Body);
 	const double Capacity = GetHealthyCapacity(EMurimCultivationPath::Body); // An injury never lifts fatigue
-	if (!GetRank(EMurimCultivationPath::Body).IsTrained() || Reserve > Capacity / 2.0)
+	const double Same = Capacity * SameShare;
+	if (!GetRank(EMurimCultivationPath::Body).IsTrained() || Reserve > Capacity / 2.0 + Same)
 	{
 		return EMurimBodyFatigue::Fresh;
 	}
-	if (Reserve > Capacity / 4.0)
+	if (Reserve > Capacity / 4.0 + Same)
 	{
 		return EMurimBodyFatigue::Visible;
 	}
-	if (Reserve > Capacity / 10.0)
+	if (Reserve > Capacity / 10.0 + Same)
 	{
 		return EMurimBodyFatigue::Labored;
 	}
-	return Reserve > 0.0 ? EMurimBodyFatigue::Severe : EMurimBodyFatigue::Exhausted;
+	return Reserve > Same ? EMurimBodyFatigue::Severe : EMurimBodyFatigue::Exhausted;
 }
 
 double FMurimCultivationModel::GetSoulStrength() const
@@ -421,7 +430,7 @@ void FMurimCultivationModel::Recover(EMurimCultivationActivity Activity, double 
 		const double Capacity = GetReserveCapacity(Path);
 		double& Reserve = At(Path).Reserve;
 		Reserve += Capacity * (Hours / (Config.*PathHoursToFull));
-		if (Reserve >= Capacity * (1.0 - NearlyFullShare))
+		if (Reserve >= Capacity - GetHealthyCapacity(Path) * SameShare)
 		{
 			Reserve = Capacity;
 		}

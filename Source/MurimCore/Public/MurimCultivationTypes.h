@@ -136,6 +136,7 @@ struct MURIMCORE_API FMurimBreakthroughPreview
 	FMurimCultivationCost MissingTraining; // from here to the trial
 	bool bInjured = false;
 	bool bTrialActive = false;
+	bool bTrialsSpent = false; // MaxTrials have been begun on this path
 
 	bool CanBegin() const;
 };

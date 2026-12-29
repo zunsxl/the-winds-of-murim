@@ -68,7 +68,7 @@ Numbers marked *trial* are starting points in `Content/Data/Cultivation.json` an
 | Seclusion | As at rest | None | A quarter per day, full in 96 h | None |
 | Rehabilitation | As at rest | None | None | Heals the treated path |
 
-16. Dividing the same time into smaller parts gives the same result.
+16. Dividing the same time into smaller parts gives the same result. For that reason amounts within a billionth of an uninjured full reserve count as equal: when a reserve is full or empty, when something is spent and at the fatigue marks.
 17. While Body is injured its reserve holds half as much (*trial*), and anything above that is lost at once. It still fills in the same time. While Essence is injured, circulation restores no Essence. A Soul injury has no effect here beyond barring the next trial, because the sensing it disturbs is not built yet.
 
 ### Attributes
@@ -79,7 +79,7 @@ Numbers marked *trial* are starting points in `Content/Data/Cultivation.json` an
 ### Saving
 
 20. A saved state holds rank, work, materials, deepest demonstration, reserve, injury, trial count and any trial under way for each path. Restoring it gives back exactly the same state.
-21. A state that could not have come from play is refused whole and the present one stays. That covers an unknown schema or depth, a rank off the ladder, a negative or non-finite amount, a trial count above one million or too small for the realm and the trials behind it, a realm entered without its demonstration, a trial begun away from a threshold, together with an injury or with materials still in hand, an injury away from a threshold, and any reserve, work or materials where the path cannot have them.
+21. A state that could not have come from play is refused whole and the present one stays. That covers an unknown schema or depth, a rank off the ladder, a negative or non-finite amount, a trial count above one million or too small for the realm and the trials behind it, a realm entered without its demonstration, a trial begun away from a threshold, together with an injury or with materials still in hand, a trial or an injury without a single session behind it, an injury away from a threshold, and any reserve, work or materials where the path cannot have them.
 22. Amounts above what the present numbers allow are lowered to them, so that retuning never costs a rank. A step inside a realm that this leaves fully paid is entered.
 
 ## Edge cases

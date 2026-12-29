@@ -44,8 +44,8 @@ public:
 
 	FMurimBreakthroughPreview PreviewBreakthrough(EMurimCultivationPath Path) const;
 	/**
-	 * Commits the prepared materials and returns the number of the trial. If it cannot begin, or this path has had
-	 * MaxTrials, it returns 0 and changes nothing.
+	 * Commits the prepared materials and returns the number of the trial. If it cannot begin, it returns 0 and changes
+	 * nothing.
 	 */
 	int32 BeginBreakthrough(EMurimCultivationPath Path);
 	/**
@@ -66,7 +66,10 @@ public:
 	/** Spends from this path's own reserve, all or nothing. Refuses zero, negative and non-finite amounts. */
 	bool TrySpend(EMurimCultivationPath Path, double Amount);
 
-	/** Recovers and heals. How a stretch of time is divided makes no difference. Ignores hours not above zero. */
+	/**
+	 * Recovers and heals. How a stretch of time is divided makes no difference. To that end amounts within a billionth
+	 * of an uninjured full reserve count as equal, here, when spending and in fatigue. Ignores hours not above zero.
+	 */
 	void AdvanceTime(const FMurimCultivationPastime& Pastime);
 
 	/** The trained body at full strength. */

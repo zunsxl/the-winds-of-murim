@@ -6,6 +6,7 @@
 #include "Core/MurimTimeWeatherSubsystem.h"
 #include "Cultivation/MurimCultivationSaveGame.h"
 #include "Cultivation/MurimCultivationSubsystem.h"
+#include "Dom/JsonObject.h"
 #include "HAL/FileManager.h"
 #include "HAL/IConsoleManager.h"
 #include "Kismet/GameplayStatics.h"
@@ -16,6 +17,9 @@
 #include "Misc/Paths.h"
 #include "Misc/StringOutputDevice.h"
 #include "MurimCultivationModel.h"
+#include "Serialization/JsonReader.h"
+#include "Serialization/JsonSerializer.h"
+#include "Serialization/JsonWriter.h"
 #include "Tests/MurimCityDataScope.h"
 #include "Tests/Runtime/MurimTestWorldHelper.h"
 #include "UserSettings/EnhancedInputUserSettings.h"
@@ -394,50 +398,6 @@ struct FCultSlot
 	}
 };
 
-/** The development commands use one fixed slot. Whatever the developer keeps there comes back afterwards. */
-struct FCultDevelopmentSlot
-{
-	static constexpr const TCHAR* Name = TEXT("Cultivation");
-	TArray<uint8> Kept;
-	bool bHadOne = false;
-	bool bSafe = false;
-
-	FCultDevelopmentSlot()
-	{
-		bHadOne = UGameplayStatics::DoesSaveGameExist(Name, 0);
-		bSafe = !bHadOne || (UGameplayStatics::LoadDataFromSlot(Kept, Name, 0) && !Kept.IsEmpty());
-		if (bSafe)
-		{
-			Remove();
-		}
-	}
-	~FCultDevelopmentSlot()
-	{
-		if (bSafe)
-		{
-			Remove();
-			if (bHadOne)
-			{
-				UGameplayStatics::SaveDataToSlot(Kept, Name, 0);
-			}
-		}
-	}
-	FCultDevelopmentSlot(const FCultDevelopmentSlot&) = delete;
-	FCultDevelopmentSlot& operator=(const FCultDevelopmentSlot&) = delete;
-
-	static bool Exists()
-	{
-		return UGameplayStatics::DoesSaveGameExist(Name, 0);
-	}
-	static void Remove()
-	{
-		if (Exists())
-		{
-			UGameplayStatics::DeleteGameInSlot(Name, 0);
-		}
-	}
-};
-
 /** A state that play can reach: Peak 1 ready for its trial, Mid 4 halfway through a step, and a trial under way. */
 FMurimCultivationState CultPossibleState()
 {
@@ -714,6 +674,36 @@ bool FMurimCultivationFaultyDataT57Test::RunTest(const FString& Parameters)
 	return !HasAnyErrors();
 }
 
+// T-ENG-57: only Cultivation.json refuses numbers in quotes. The other files are read as they always were.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimCultivationOtherDataT57Test,
+                                 "Murim.Runtime.Cultivation.T_ENG_57_OtherDataAsBefore",
+                                 MurimCultivationRuntimeTest::CultFlags)
+bool FMurimCultivationOtherDataT57Test::RunTest(const FString& Parameters)
+{
+	using namespace MurimCultivationRuntimeTest;
+	const FCultFiles Files(*this);
+	const TCHAR* Key = TEXT("jogSpeedCmPerSec");
+	FString Text;
+	FFileHelper::LoadFileToString(Text, *UMurimConfigFileLoader::ResolveDataFilePath(TEXT("HeroMovement.json")));
+	TSharedPtr<FJsonObject> Json;
+	double Speed = 0.0;
+	if (!TestTrue(TEXT("HeroMovement.json is read"),
+	              FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Text), Json) && Json.IsValid() &&
+	                  Json->TryGetNumberField(Key, Speed)))
+	{
+		return false;
+	}
+	Json->SetStringField(Key, CultNumber(Speed));
+	FString Quoted;
+	FJsonSerializer::Serialize(Json.ToSharedRef(), TJsonWriterFactory<>::Create(&Quoted));
+	FMurimHeroMovementConfig Movement;
+	Movement.JogSpeedCmPerSec = 0.0;
+	TestTrue(TEXT("A quoted speed is still accepted"),
+	         UMurimConfigFileLoader::LoadHeroMovementConfig(Movement, Files.Write(Quoted)));
+	TestEqual(TEXT("and used"), Movement.JogSpeedCmPerSec, Speed, 1e-9);
+	return !HasAnyErrors();
+}
+
 // T-ENG-58, AC-009: each activity restores its own reserves, in play and through Pass Time.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimCultivationActivitiesT58Test,
                                  "Murim.Runtime.Cultivation.T_ENG_58_TimeRestoresByActivity",
@@ -817,6 +807,28 @@ bool FMurimCultivationPlayAndPauseT58Test::RunTest(const FString& Parameters)
 	}
 	TestEqual(TEXT("Single ticks add up"), Rig.Reserve(ECultPath::Body), 10.0, CultNear);
 	TestEqual(TEXT("Looking again at the same moment adds nothing"), Rig.Reserve(ECultPath::Body), 10.0, CultNear);
+
+	// Rounding over 3,600 ticks must not cost the player a technique that the same hours in one piece would pay for.
+	Rig.Paths->SetActivity(ECultDoing::Circulation);
+	for (const bool bTickByTick : {true, false})
+	{
+		const TCHAR* Way = bTickByTick ? TEXT("Two hours tick by tick") : TEXT("Two hours through Pass Time");
+		CultDrain(Rig.Model());
+		if (bTickByTick)
+		{
+			for (int32 Tick = 0; Tick < 3600; ++Tick)
+			{
+				Rig.PassTicks(1);
+				Rig.Model();
+			}
+		}
+		else
+		{
+			Rig.PassHours(2);
+		}
+		TestTrue(FString(Way) + TEXT(" pay for 25 Essence"), Rig.Model().TrySpend(ECultPath::Essence, 25.0));
+		TestFalse(FString(Way) + TEXT(" and no more"), Rig.Model().TrySpend(ECultPath::Essence, 0.01));
+	}
 
 	Rig.Paths->SetActivity(ECultDoing::Seclusion);
 	Rig.PassHours(6);
@@ -1505,6 +1517,15 @@ bool FMurimCultivationImpossibleT59Test::RunTest(const FString& Parameters)
 		     S.TrialsBegun = 5;
 		     S.InjuryHoursLeft = 10.0;
 	     }},
+	    {TEXT("A trial without a session behind it"), 2, [](FState& S) { S.Sessions = 0; }},
+	    {TEXT("An injury without a session behind it"), 0,
+	     [](FState& S)
+	     {
+		     S.TrialsBegun = 2;
+		     S.Sessions = 0;
+		     S.Materials = 0;
+		     S.InjuryHoursLeft = 10.0;
+	     }},
 	    {TEXT("An untrained path with a reserve"), 2,
 	     [](FState& S)
 	     {
@@ -1546,6 +1567,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimCultivationSaveObjectT59Test, "Murim.Runt
 bool FMurimCultivationSaveObjectT59Test::RunTest(const FString& Parameters)
 {
 	using namespace MurimCultivationRuntimeTest;
+	AllowRefusalLogs(*this);
 	UMurimCultivationSaveGame* Save = NewObject<UMurimCultivationSaveGame>();
 	Save->Write(FMurimCultivationState{});
 	Save->Write(CultPossibleState());
@@ -1566,6 +1588,18 @@ bool FMurimCultivationSaveObjectT59Test::RunTest(const FString& Parameters)
 	{
 		TestTrue(TEXT("with three paths"), Back->SchemaVersion == 1 && Back->Read(Read));
 		CultSame(*this, TEXT("that are the same"), Read, CultPossibleState());
+	}
+	// Four zero bytes are the checksum of nothing at all.
+	for (int32 Length = 0; Length <= 4; ++Length)
+	{
+		for (const uint8 Byte : {uint8(0), uint8(255)})
+		{
+			TArray<uint8> Data;
+			Data.Init(Byte, Length);
+			TestTrue(TEXT("The short file is written"), Slot.PutBytes(Data));
+			TestNull(FString::Printf(TEXT("%d bytes of %d give nothing"), Length, static_cast<int32>(Byte)),
+			         UMurimCultivationSaveGame::ReadFromSlot(Slot.Name));
+		}
 	}
 	Read = FMurimCultivationState{};
 	TestTrue(TEXT("It reads back"), Save->Read(Read));
@@ -1849,7 +1883,7 @@ bool FMurimCultivationReasonsT60Test::RunTest(const FString& Parameters)
 	return !HasAnyErrors();
 }
 
-// T-ENG-60: Save and Load use the slot "Cultivation". What the developer keeps there survives this test.
+// T-ENG-60: Save and Load use the slot that is named. The usual slot belongs to the developer, so no test writes it.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimCultivationSaveCommandsT60Test,
                                  "Murim.Runtime.Cultivation.T_ENG_60_SaveAndLoadCommands",
                                  MurimCultivationRuntimeTest::CultFlags)
@@ -1857,29 +1891,73 @@ bool FMurimCultivationSaveCommandsT60Test::RunTest(const FString& Parameters)
 {
 	using namespace MurimCultivationRuntimeTest;
 	AllowRefusalLogs(*this);
-	const FCultDevelopmentSlot Slot;
-	if (!TestTrue(TEXT("The developer's own save is in safe hands"), Slot.bSafe))
-	{
-		return false;
-	}
+	const FCultSlot Slot;
+	const FCultSlot Unused;
 	FCultRig Rig;
 	if (!Rig.IsReady(*this) || !CultSetPresent(*this, Rig))
 	{
 		return false;
 	}
 	const FMurimCultivationState Saved = Rig.Model().GetState();
-	CultRun(*this, Rig, TEXT("Load"));
+	CultRun(*this, Rig, TEXT("Load ") + Slot.Name);
 	CultSame(*this, TEXT("Without a save Load keeps the progress"), Rig.Model().GetState(), Saved);
 	TestTrue(TEXT("and the activity"), Rig.Paths->GetActivity() == ECultDoing::Rehabilitation);
 
-	CultRun(*this, Rig, TEXT("Save"));
-	TestTrue(TEXT("Save fills the slot"), FCultDevelopmentSlot::Exists());
+	CultRun(*this, Rig, TEXT("Save ") + Slot.Name);
+	TestTrue(TEXT("Save fills the named slot"), UGameplayStatics::DoesSaveGameExist(Slot.Name, 0));
 	CultSame(*this, TEXT("and changes nothing"), Rig.Model().GetState(), Saved);
 	TestTrue(TEXT("Progress after the save"), CultClimb(Rig.Model(), ECultPath::Body, 5));
 	Rig.PassHours(5);
-	CultRun(*this, Rig, TEXT("Load"));
+	const FMurimCultivationState Later = Rig.Model().GetState();
+	CultRun(*this, Rig, TEXT("Load ") + Unused.Name);
+	CultSame(*this, TEXT("Load looks in the named slot only"), Rig.Model().GetState(), Later);
+	CultRun(*this, Rig, TEXT("Load ") + Slot.Name);
 	CultSame(*this, TEXT("Load brings the saved state back"), Rig.Model().GetState(), Saved);
 	TestTrue(TEXT("in a lull"), Rig.Paths->GetActivity() == ECultDoing::Lull);
+
+	// The usual slot is only read. Whatever is or is not in it, the state afterwards is a sound one.
+	CultRun(*this, Rig, TEXT("Load"));
+	FMurimCultivationModel Judge(Rig.Model().GetConfig());
+	TestTrue(TEXT("Load without a name leaves a sound state"), Judge.RestoreState(Rig.Model().GetState()));
+	return !HasAnyErrors();
+}
+
+// T-ENG-60, rule 5: the millionth trial of a path begins, and the one after it is refused with a reason.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimCultivationLastTrialT60Test,
+                                 "Murim.Runtime.Cultivation.T_ENG_60_AfterAMillionTrials",
+                                 MurimCultivationRuntimeTest::CultFlags)
+bool FMurimCultivationLastTrialT60Test::RunTest(const FString& Parameters)
+{
+	using namespace MurimCultivationRuntimeTest;
+	const FCultSlot Slot;
+	FCultRig Rig;
+	if (!Rig.IsReady(*this))
+	{
+		return false;
+	}
+	auto ExpectRefused = [this, &Rig](const TCHAR* When)
+	{
+		const FMurimCultivationState Before = Rig.Model().GetState();
+		const FString Printed = CultRun(*this, Rig, TEXT("Begin body"));
+		CultSame(*this, FString(When) + TEXT(" no trial begins and nothing is spent"), Rig.Model().GetState(), Before);
+		TestTrue(FString(When) + TEXT(" the reason is named: ") + Printed,
+		         CultSays(Printed, {TEXT("million"), TEXT("1000000"), TEXT("1,000,000"), TEXT("limit"), TEXT("at most"),
+		                            TEXT("no more"), TEXT("any more"), TEXT("too many")}));
+	};
+	FMurimCultivationState State = CultPossibleState(); // its body is ready for a trial
+	State.Paths[0].TrialsBegun = 1000000;
+	TestTrue(TEXT("A save with a million trials is written"), Slot.Put(State));
+	TestTrue(TEXT("and loaded"), Rig.Paths->LoadFromSlot(Slot.Name));
+	ExpectRefused(TEXT("After a million trials"));
+
+	State.Paths[0].TrialsBegun = 999999;
+	TestTrue(TEXT("A save with one trial less is written"), Slot.Put(State));
+	TestTrue(TEXT("and loaded"), Rig.Paths->LoadFromSlot(Slot.Name));
+	CultRun(*this, Rig, TEXT("Begin body"));
+	TestEqual(TEXT("The millionth trial begins"), Rig.Model().GetActiveTrial(ECultPath::Body), 1000000);
+	CultRun(*this, Rig, TEXT("Resolve body failure"));
+	Rig.Model().Train(ECultPath::Body, {0, 6});
+	ExpectRefused(TEXT("After the millionth"));
 	return !HasAnyErrors();
 }
 
@@ -1889,11 +1967,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimCultivationBadCommandsT60Test, "Murim.Run
 bool FMurimCultivationBadCommandsT60Test::RunTest(const FString& Parameters)
 {
 	using namespace MurimCultivationRuntimeTest;
-	const FCultDevelopmentSlot Slot;
-	if (!TestTrue(TEXT("The developer's own save is in safe hands"), Slot.bSafe))
-	{
-		return false;
-	}
+	const FCultSlot Slot;
 	FCultRig Rig;
 	if (!Rig.IsReady(*this))
 	{
@@ -1911,13 +1985,13 @@ bool FMurimCultivationBadCommandsT60Test::RunTest(const FString& Parameters)
 		return false;
 	}
 	const FMurimCultivationState Before = Rig.Model().GetState();
-	auto Refuses = [this, &Rig, &Before](const TCHAR* Rest)
+	auto Refuses = [this, &Rig, &Before](const FString& Rest)
 	{
 		const FString Printed = CultRun(*this, Rig, Rest);
-		TestTrue(FString(Rest) + TEXT(" prints the usage: ") + Printed,
+		TestTrue(Rest + TEXT(" prints the usage: ") + Printed,
 		         CultSays(Printed, {TEXT("usage"), TEXT("Murim.Cultivation.")}));
-		CultSame(*this, FString(Rest) + TEXT(" changes nothing"), Rig.Model().GetState(), Before);
-		TestTrue(FString(Rest) + TEXT(" leaves the activity"), Rig.Paths->GetActivity() == ECultDoing::Seclusion);
+		CultSame(*this, Rest + TEXT(" changes nothing"), Rig.Model().GetState(), Before);
+		TestTrue(Rest + TEXT(" leaves the activity"), Rig.Paths->GetActivity() == ECultDoing::Seclusion);
 	};
 	for (const TCHAR* Rest : {
 	         TEXT("Show body"),
@@ -1956,7 +2030,6 @@ bool FMurimCultivationBadCommandsT60Test::RunTest(const FString& Parameters)
 	         TEXT("Activity rehabilitation"),
 	         TEXT("Activity rehabilitation mind"),
 	         TEXT("Activity rehabilitation body soul"),
-	         TEXT("Save now"),
 	         TEXT("Train bo 1 1"), // names are whole words
 	         TEXT("Train so 1 1"),
 	         TEXT("Train souls 1 1"),
@@ -1976,7 +2049,8 @@ bool FMurimCultivationBadCommandsT60Test::RunTest(const FString& Parameters)
 	{
 		Refuses(Rest);
 	}
-	TestFalse(TEXT("Save with an argument writes nothing"), FCultDevelopmentSlot::Exists());
+	Refuses(TEXT("Save ") + Slot.Name + TEXT(" more"));
+	TestFalse(TEXT("Save with two arguments writes nothing"), UGameplayStatics::DoesSaveGameExist(Slot.Name, 0));
 
 	// These are well formed and still have nothing to act on.
 	for (const TCHAR* Rest : {TEXT("Resolve soul success"), TEXT("Resolve body overstrain"), TEXT("Begin essence")})
@@ -1985,12 +2059,10 @@ bool FMurimCultivationBadCommandsT60Test::RunTest(const FString& Parameters)
 		CultSame(*this, FString(Rest) + TEXT(" changes nothing"), Rig.Model().GetState(), Before);
 	}
 
-	UMurimCultivationSaveGame* Save = NewObject<UMurimCultivationSaveGame>();
-	Save->Write(CultPossibleState());
-	TestTrue(TEXT("A good save lies in the slot"), Save->WriteToSlot(FCultDevelopmentSlot::Name));
-	Refuses(TEXT("Load now"));
-	CultRun(*this, Rig, TEXT("Load"));
-	CultSame(*this, TEXT("Control: Load alone takes it"), Rig.Model().GetState(), CultPossibleState());
+	TestTrue(TEXT("A good save lies in the slot"), Slot.Put(CultPossibleState()));
+	Refuses(TEXT("Load ") + Slot.Name + TEXT(" more"));
+	CultRun(*this, Rig, TEXT("Load ") + Slot.Name);
+	CultSame(*this, TEXT("Control: Load with the name alone takes it"), Rig.Model().GetState(), CultPossibleState());
 	return !HasAnyErrors();
 }
 

@@ -651,6 +651,9 @@ bool FMurimCultivationRefusalT34Test::RunTest(const FString& Parameters)
 	FMurimBreakthroughPreview Busy = Ready;
 	Busy.bTrialActive = true;
 	Expect(*this, !Busy.CanBegin(), TEXT("Already in a trial"));
+	FMurimBreakthroughPreview Spent = Ready;
+	Spent.bTrialsSpent = true;
+	Expect(*this, !Spent.CanBegin(), TEXT("No trials left"));
 	return !HasAnyErrors();
 }
 

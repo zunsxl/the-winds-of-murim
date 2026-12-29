@@ -8,7 +8,7 @@
 
 namespace MurimCultivationCommands
 {
-const TCHAR* const SlotName = TEXT("Cultivation");
+const FString DefaultSlot = TEXT("Cultivation");
 
 template <typename TValue> struct TNamed
 {
@@ -94,6 +94,8 @@ void PrintMissing(const FMurimCultivationModel& Model, EMurimCultivationPath Pat
 	const TPair<bool, FString> Needs[] = {
 	    {!Preview.bAtThreshold, TEXT("the threshold of a new realm")},
 	    {Preview.bTrialActive, TEXT("the end of the trial under way")},
+	    {Preview.bTrialsSpent,
+	     FString::Printf(TEXT("a trial within the limit of %d for each path"), MurimCultivation::MaxTrials)},
 	    {Preview.bInjured, FString::Printf(TEXT("%.2f hours of rehabilitation"), Model.GetInjuryHoursLeft(Path))},
 	    {Preview.DemonstratedDepth < Preview.RequiredDepth,
 	     FString::Printf(TEXT("a demonstration of %s"), GetDepthName(Preview.RequiredDepth))},
@@ -206,22 +208,24 @@ bool Activity(UMurimCultivationSubsystem& Cultivation, const TArray<FString>& Ar
 
 bool Save(UMurimCultivationSubsystem& Cultivation, const TArray<FString>& Args, FOutputDevice& Output)
 {
-	if (!Args.IsEmpty())
+	if (Args.Num() > 1)
 	{
 		return false;
 	}
-	Output.Log(Cultivation.SaveToSlot(SlotName) ? TEXT("Cultivation saved.") : TEXT("Cultivation was not saved."));
+	Output.Log(Cultivation.SaveToSlot(Args.IsEmpty() ? DefaultSlot : Args[0]) ? TEXT("Cultivation saved.")
+	                                                                          : TEXT("Cultivation was not saved."));
 	return true;
 }
 
 bool Load(UMurimCultivationSubsystem& Cultivation, const TArray<FString>& Args, FOutputDevice& Output)
 {
-	if (!Args.IsEmpty())
+	if (Args.Num() > 1)
 	{
 		return false;
 	}
-	Output.Log(Cultivation.LoadFromSlot(SlotName) ? TEXT("Cultivation loaded.")
-	                                              : TEXT("No usable save. Nothing has changed."));
+	Output.Log(Cultivation.LoadFromSlot(Args.IsEmpty() ? DefaultSlot : Args[0])
+	               ? TEXT("Cultivation loaded.")
+	               : TEXT("No usable save. Nothing has changed."));
 	return true;
 }
 
@@ -266,10 +270,10 @@ const FAutoConsoleCommandWithWorldArgsAndOutputDevice ActivityCommand(
     ECVF_Cheat);
 const FAutoConsoleCommandWithWorldArgsAndOutputDevice SaveCommand(TEXT("Murim.Cultivation.Save"),
                                                                   TEXT("Saves the three paths (non-Shipping only)."),
-                                                                  Bind(&Save, TEXT("Save")), ECVF_Cheat);
+                                                                  Bind(&Save, TEXT("Save [slot]")), ECVF_Cheat);
 const FAutoConsoleCommandWithWorldArgsAndOutputDevice LoadCommand(TEXT("Murim.Cultivation.Load"),
                                                                   TEXT("Loads the three paths (non-Shipping only)."),
-                                                                  Bind(&Load, TEXT("Load")), ECVF_Cheat);
+                                                                  Bind(&Load, TEXT("Load [slot]")), ECVF_Cheat);
 } // namespace MurimCultivationCommands
 
 #endif // !UE_BUILD_SHIPPING

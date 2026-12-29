@@ -605,9 +605,9 @@ bool FMurimCultivationSpendT37Test::RunTest(const FString& Parameters)
 	{
 		FMurimCultivationModel Model = Triple(*this, 1);
 		const FMurimCultivationState Before = Model.GetState();
-		for (const double Bad : {0.0, -0.0, -1.0, std::numeric_limits<double>::quiet_NaN(),
-		                         std::numeric_limits<double>::infinity(), -std::numeric_limits<double>::infinity(),
-		                         std::nextafter(100.0, 200.0), std::numeric_limits<double>::max()})
+		for (const double Bad :
+		     {0.0, -0.0, -1.0, std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::infinity(),
+		      -std::numeric_limits<double>::infinity(), 100.0001, std::numeric_limits<double>::max()})
 		{
 			Expect(*this, !Model.TrySpend(Path, Bad), FString::Printf(TEXT("%g cannot be spent"), Bad));
 		}
@@ -1004,6 +1004,255 @@ bool FMurimCultivationMinutesT37Test::RunTest(const FString& Parameters)
 	return !HasAnyErrors();
 }
 
+// T-CORE-37: Rule 16. Time by the clock's ticks, 1,800 to the hour, leads to the same decisions as one long stretch:
+// what can be spent, when a reserve is empty or full and how tired the body is.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimCultivationTicksT37Test, "MurimCore.Cultivation.T_CORE_37_TicksDecideAlike",
+                                 MurimCultivationReserveTest::Flags)
+
+bool FMurimCultivationTicksT37Test::RunTest(const FString& Parameters)
+{
+	using namespace MurimCultivationReserveTest;
+
+	const auto PassTicks = [](FMurimCultivationModel& Model, EMurimCultivationActivity Activity, int32 Ticks)
+	{
+		for (int32 Tick = 0; Tick < Ticks; ++Tick)
+		{
+			Pass(Model, Activity, 1.0 / 1800.0);
+		}
+	};
+	struct FCase
+	{
+		EMurimCultivationPath Path;
+		EMurimCultivationActivity Activity;
+		int32 TicksToFull;
+	};
+	const FCase Cases[] = {{Body, EMurimCultivationActivity::Lull, 1800},
+	                       {Body, EMurimCultivationActivity::Rest, 450},
+	                       {Essence, EMurimCultivationActivity::Circulation, 14400},
+	                       {Soul, EMurimCultivationActivity::Seclusion, 172800}};
+	for (const FCase& Case : Cases)
+	{
+		for (const int32 Stages : {1, 14, 33})
+		{
+			FMurimCultivationModel Empty = Triple(*this, Stages, ConfigOf(Case.Path == Body ? 1 : 0));
+			EmptyAll(*this, Empty);
+			const double Capacity = Empty.GetReserveCapacity(Case.Path);
+			FMurimCultivationModel Ticked = Empty;
+			int32 Ticks = 0;
+			for (const int32 Part : {10, 4, 2, 1}) // A tenth, a quarter, a half and all of it
+			{
+				if (Case.TicksToFull % Part != 0)
+				{
+					continue;
+				}
+				PassTicks(Ticked, Case.Activity, Case.TicksToFull / Part - Ticks);
+				Ticks = Case.TicksToFull / Part;
+				FMurimCultivationModel Once = Empty;
+				Pass(Once, Case.Activity, Ticks / 1800.0);
+				const double Amount = Capacity / Part;
+				for (const FMurimCultivationModel* Way : {&Once, &Ticked})
+				{
+					const FString Where =
+					    FString::Printf(TEXT("Path %d at stage %d, %d ticks %s"), Idx(Case.Path), Stages, Ticks,
+					                    Way == &Once ? TEXT("at once") : TEXT("one by one"));
+					ExpectNear(*this, Way->GetReserve(Case.Path), Amount, Where);
+					Expect(*this, Way->GetFatigue() == Once.GetFatigue(), Where + TEXT(", fatigue"));
+					FMurimCultivationModel Spender = *Way;
+					Expect(*this, !Spender.TrySpend(Case.Path, Amount + Capacity * 1e-6),
+					       Where + TEXT(", a millionth more is too much"));
+					ExpectExact(*this, Spender.GetReserve(Case.Path), Way->GetReserve(Case.Path),
+					            Where + TEXT(", and spends nothing"));
+					FMurimCultivationModel Thrifty = *Way;
+					Expect(*this, Thrifty.TrySpend(Case.Path, Amount - Capacity * 1e-6),
+					       Where + TEXT(", a millionth less"));
+					Expect(*this, Thrifty.GetReserve(Case.Path) > 0.0, Where + TEXT(", leaves something"));
+					Expect(*this, Spender.TrySpend(Case.Path, Amount), Where + TEXT(", exactly the amount"));
+					ExpectExact(*this, Spender.GetReserve(Case.Path), 0.0, Where + TEXT(", leaves nothing"));
+					Expect(*this, !Spender.TrySpend(Case.Path, 1e-12), Where + TEXT(", not even a crumb"));
+				}
+			}
+			ExpectExact(*this, Ticked.GetReserve(Case.Path), Capacity, TEXT("Full after the last tick"));
+		}
+	}
+
+	// The guide's own numbers: two hours of circulation at Early 1 pay for one jet of 25
+	FMurimCultivationModel Jet = Triple(*this, 1);
+	EmptyAll(*this, Jet);
+	PassTicks(Jet, EMurimCultivationActivity::Circulation, 3600);
+	Expect(*this, Jet.TrySpend(Essence, 25.0), TEXT("3,600 ticks pay for a jet"));
+	ExpectExact(*this, Jet.GetReserve(Essence), 0.0, TEXT("And for no more"));
+
+	// Fatigue stays on its mark until the tick after it
+	struct FMark
+	{
+		int32 Part; // Of a sound reserve
+		EMurimBodyFatigue On;
+		double OnPenalty;
+		EMurimBodyFatigue Beyond;
+		double BeyondPenalty;
+	};
+	const FMark Marks[] = {{10, EMurimBodyFatigue::Severe, 0.75, EMurimBodyFatigue::Labored, 0.9},
+	                       {4, EMurimBodyFatigue::Labored, 0.9, EMurimBodyFatigue::Visible, 1.0},
+	                       {2, EMurimBodyFatigue::Visible, 1.0, EMurimBodyFatigue::Fresh, 1.0}};
+	for (int32 Set = 0; Set < 2; ++Set)
+	{
+		for (const int32 Stages : {1, 8, 20, 36})
+		{
+			for (const bool bInjured : {false, true})
+			{
+				if (bInjured && Stages % 4 != 0)
+				{
+					continue;
+				}
+				if (bInjured && Stages == Summit)
+				{
+					continue;
+				}
+				FMurimCultivationModel Empty = Triple(*this, Stages, ConfigOf(Set));
+				if (bInjured)
+				{
+					Fail(*this, Empty, Body, EMurimTrialOutcome::Overstrain);
+				}
+				EmptyAll(*this, Empty);
+				for (const FMark& Mark : Marks)
+				{
+					// A fractured body holds half and fills it in the same time, so each share takes twice as long
+					const int32 Ticks = (bInjured ? 3600 : 1800) / Mark.Part;
+					const FString Where = FString::Printf(TEXT("Numbers %d, stage %d, injured %d, one part in %d"), Set,
+					                                      Stages, bInjured ? 1 : 0, Mark.Part);
+					FMurimCultivationModel Once = Empty;
+					Pass(Once, EMurimCultivationActivity::Lull, Ticks / 1800.0);
+					ExpectFatigue(*this, Once, Mark.On, Mark.OnPenalty, Where + TEXT(", at once"));
+					FMurimCultivationModel Ticked = Empty;
+					PassTicks(Ticked, EMurimCultivationActivity::Lull, Ticks);
+					ExpectFatigue(*this, Ticked, Mark.On, Mark.OnPenalty, Where + TEXT(", tick by tick"));
+					PassTicks(Ticked, EMurimCultivationActivity::Lull, 1);
+					const bool bFull = bInjured && Mark.Part == 2; // Half is all that a fractured body holds
+					ExpectFatigue(*this, Ticked, bFull ? Mark.On : Mark.Beyond,
+					              bFull ? Mark.OnPenalty : Mark.BeyondPenalty, Where + TEXT(", one tick on"));
+				}
+			}
+		}
+	}
+
+	// The same marks on the way down, a tenth of a point at a time
+	FMurimCultivationModel Tired = Triple(*this, 1);
+	const auto Drain = [this, &Tired](int32 Times)
+	{
+		for (int32 Time = 0; Time < Times; ++Time)
+		{
+			Expect(*this, Tired.TrySpend(Body, 0.1), TEXT("A thousand tenths fit into a hundred"));
+		}
+	};
+	Drain(500);
+	ExpectFatigue(*this, Tired, EMurimBodyFatigue::Visible, 1.0, TEXT("500 tenths spent"));
+	Drain(249);
+	ExpectFatigue(*this, Tired, EMurimBodyFatigue::Visible, 1.0, TEXT("749 tenths spent"));
+	Drain(1);
+	ExpectFatigue(*this, Tired, EMurimBodyFatigue::Labored, 0.9, TEXT("750 tenths spent"));
+	Drain(149);
+	ExpectFatigue(*this, Tired, EMurimBodyFatigue::Labored, 0.9, TEXT("899 tenths spent"));
+	Drain(1);
+	ExpectFatigue(*this, Tired, EMurimBodyFatigue::Severe, 0.75, TEXT("900 tenths spent"));
+	Drain(99);
+	ExpectFatigue(*this, Tired, EMurimBodyFatigue::Severe, 0.75, TEXT("999 tenths spent"));
+	Drain(1);
+	ExpectExact(*this, Tired.GetReserve(Body), 0.0, TEXT("A thousand tenths empty it"));
+	ExpectFatigue(*this, Tired, EMurimBodyFatigue::Exhausted, 0.6, TEXT("1,000 tenths spent"));
+	return !HasAnyErrors();
+}
+
+// T-CORE-37: Rule 16. A billionth of a sound full reserve, small or large, is the line between nothing and something.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimCultivationCrumbsT37Test, "MurimCore.Cultivation.T_CORE_37_CrumbsCountAsNothing",
+                                 MurimCultivationReserveTest::Flags)
+
+bool FMurimCultivationCrumbsT37Test::RunTest(const FString& Parameters)
+{
+	using namespace MurimCultivationReserveTest;
+
+	FMurimCultivationConfig Tiny;
+	Tiny.BloodEssenceCapacity = 1.0;
+	Tiny.EssenceCapacity = 1.0;
+	Tiny.SoulEssenceCapacity = 1.0;
+	FMurimCultivationConfig Vast;
+	Vast.BloodEssenceCapacity = 10000.0;
+	Vast.EssenceCapacity = 10000.0;
+	Vast.SoulEssenceCapacity = 10000.0;
+	for (const FMurimCultivationConfig& Config : {FMurimCultivationConfig{}, Tiny, Vast})
+	{
+		for (const EMurimCultivationPath Path : AllPaths)
+		{
+			for (const int32 Stages : {1, 8, 25})
+			{
+				for (const bool bFractured : {false, true})
+				{
+					if (bFractured && (Path != Body || Stages != 8))
+					{
+						continue;
+					}
+					FMurimCultivationModel Full = Triple(*this, Stages, Config);
+					FillAll(Full);
+					const double Sound = Full.GetReserveCapacity(Path);
+					if (bFractured)
+					{
+						Fail(*this, Full, Body, EMurimTrialOutcome::Overstrain);
+					}
+					const double Holds = Full.GetReserve(Path);
+					const FString Where = FString::Printf(TEXT("Path %d at stage %d holding %g, fractured %d"),
+					                                      Idx(Path), Stages, Holds, bFractured ? 1 : 0);
+					// 0.7 billionths of the sound reserve are 1.4 billionths of what a fractured body holds
+					for (const double Crumb : {-0.7e-9, 0.0, 0.7e-9})
+					{
+						FMurimCultivationModel Model = Full;
+						Expect(*this, Model.TrySpend(Path, Holds + Sound * Crumb), Where + TEXT(", all but a crumb"));
+						ExpectExact(*this, Model.GetReserve(Path), 0.0, Where + TEXT(", nothing is left"));
+						Expect(*this, Path != Body || Model.GetFatigue() == EMurimBodyFatigue::Exhausted,
+						       Where + TEXT(", exhausted"));
+						for (const double Amount : {1.0, Sound * 1e-6, Sound * 1e-10, 1e-12, 1e-300,
+						                            std::numeric_limits<double>::denorm_min()})
+						{
+							Expect(*this, !Model.TrySpend(Path, Amount), Where + TEXT(", nothing pays for nothing"));
+						}
+						ExpectExact(*this, Model.GetReserve(Path), 0.0, Where + TEXT(", still nothing"));
+					}
+					for (const double Beyond : {5e-9, 1e-6})
+					{
+						FMurimCultivationModel Model = Full;
+						Expect(*this, !Model.TrySpend(Path, Holds + Sound * Beyond), Where + TEXT(", too much"));
+						ExpectExact(*this, Model.GetReserve(Path), Holds, Where + TEXT(", nothing was spent"));
+						Expect(*this, Model.TrySpend(Path, Holds - Sound * Beyond), Where + TEXT(", nearly all"));
+						Expect(*this, Model.GetReserve(Path) > 0.0, Where + TEXT(", something is left"));
+						Expect(*this, Path != Body || Model.GetFatigue() == EMurimBodyFatigue::Severe,
+						       Where + TEXT(", not yet exhausted"));
+					}
+
+					// A moment of its own rest closes a gap within the billionth and no other
+					const EMurimCultivationActivity Own = Path == Body      ? EMurimCultivationActivity::Rest
+					                                      : Path == Essence ? EMurimCultivationActivity::Circulation
+					                                                        : EMurimCultivationActivity::Seclusion;
+					for (const bool bClose : {true, false})
+					{
+						FMurimCultivationState State = Full.GetState();
+						State.Paths[Idx(Path)].Reserve = Holds - Sound * (bClose ? 0.7e-9 : 1e-6);
+						FMurimCultivationModel Model(Config);
+						Expect(*this, Model.RestoreState(State), Where + TEXT(", nearly full"));
+						Pass(Model, Own, 1e-14);
+						Expect(*this, (Model.GetReserve(Path) == Model.GetReserveCapacity(Path)) == bClose,
+						       Where + (bClose ? TEXT(", counts as full") : TEXT(", is not full")));
+					}
+
+					FMurimCultivationModel Untrained(Config);
+					for (const double Amount : {1e-6, 1e-12, 1e-300, std::numeric_limits<double>::denorm_min()})
+					{
+						Expect(*this, !Untrained.TrySpend(Path, Amount), TEXT("Untrained pays for nothing"));
+					}
+				}
+			}
+		}
+	}
+	return !HasAnyErrors();
+}
+
 // T-CORE-38: C13, AC-006, rule 18. Every stage raises its own attributes along its own curve and nobody else's.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimCultivationAttributesT38Test,
                                  "MurimCore.Cultivation.T_CORE_38_AttributesByStage",
@@ -1082,15 +1331,28 @@ bool FMurimCultivationMarksT38Test::RunTest(const FString& Parameters)
 		EMurimBodyFatigue Mark;
 		double Penalty;
 	};
-	constexpr double Hair = 1e-9;
-	const FMark Marks[] = {
-	    {1.0, EMurimBodyFatigue::Fresh, 1.0},          {0.75, EMurimBodyFatigue::Fresh, 1.0},
-	    {0.5 + Hair, EMurimBodyFatigue::Fresh, 1.0},   {0.5, EMurimBodyFatigue::Visible, 1.0},
-	    {0.5 - Hair, EMurimBodyFatigue::Visible, 1.0}, {0.25 + Hair, EMurimBodyFatigue::Visible, 1.0},
-	    {0.25, EMurimBodyFatigue::Labored, 0.9},       {0.25 - Hair, EMurimBodyFatigue::Labored, 0.9},
-	    {0.1 + Hair, EMurimBodyFatigue::Labored, 0.9}, {0.1, EMurimBodyFatigue::Severe, 0.75},
-	    {0.1 - Hair, EMurimBodyFatigue::Severe, 0.75}, {Hair, EMurimBodyFatigue::Severe, 0.75},
-	    {0.0, EMurimBodyFatigue::Exhausted, 0.6}};
+	constexpr double Hair = 1e-6;   // Clearly beyond a mark
+	constexpr double Crumb = 5e-10; // Within the billionth that counts as on it
+	const FMark Marks[] = {{1.0, EMurimBodyFatigue::Fresh, 1.0},
+	                       {0.75, EMurimBodyFatigue::Fresh, 1.0},
+	                       {0.5 + Hair, EMurimBodyFatigue::Fresh, 1.0},
+	                       {0.5, EMurimBodyFatigue::Visible, 1.0},
+	                       {0.5 + Crumb, EMurimBodyFatigue::Visible, 1.0},
+	                       {0.5 - Crumb, EMurimBodyFatigue::Visible, 1.0},
+	                       {0.25 + Crumb, EMurimBodyFatigue::Labored, 0.9},
+	                       {0.25 - Crumb, EMurimBodyFatigue::Labored, 0.9},
+	                       {0.1 + Crumb, EMurimBodyFatigue::Severe, 0.75},
+	                       {0.1 - Crumb, EMurimBodyFatigue::Severe, 0.75},
+	                       {Crumb, EMurimBodyFatigue::Exhausted, 0.6},
+	                       {0.5 - Hair, EMurimBodyFatigue::Visible, 1.0},
+	                       {0.25 + Hair, EMurimBodyFatigue::Visible, 1.0},
+	                       {0.25, EMurimBodyFatigue::Labored, 0.9},
+	                       {0.25 - Hair, EMurimBodyFatigue::Labored, 0.9},
+	                       {0.1 + Hair, EMurimBodyFatigue::Labored, 0.9},
+	                       {0.1, EMurimBodyFatigue::Severe, 0.75},
+	                       {0.1 - Hair, EMurimBodyFatigue::Severe, 0.75},
+	                       {Hair, EMurimBodyFatigue::Severe, 0.75},
+	                       {0.0, EMurimBodyFatigue::Exhausted, 0.6}};
 
 	// Down and up again through every mark, with a reserve of 100 and one of 160
 	for (const bool bOdd : {false, true})
@@ -1178,14 +1440,19 @@ bool FMurimCultivationHurtMarksT38Test::RunTest(const FString& Parameters)
 		EMurimBodyFatigue Mark;
 		double Penalty;
 	};
-	constexpr double Hair = 1e-9;
+	constexpr double Hair = 1e-6;   // Clearly beyond a mark
+	constexpr double Crumb = 5e-10; // Within the billionth that counts as on it
 	const FMark Marks[] = {
-	    {0.5, EMurimBodyFatigue::Visible, 1.0},        {0.5 - Hair, EMurimBodyFatigue::Visible, 1.0},
-	    {0.4, EMurimBodyFatigue::Visible, 1.0},        {0.25 + Hair, EMurimBodyFatigue::Visible, 1.0},
-	    {0.25, EMurimBodyFatigue::Labored, 0.9},       {0.2, EMurimBodyFatigue::Labored, 0.9},
-	    {0.125, EMurimBodyFatigue::Labored, 0.9},      {0.1 + Hair, EMurimBodyFatigue::Labored, 0.9},
-	    {0.1 - Hair, EMurimBodyFatigue::Severe, 0.75}, {0.05, EMurimBodyFatigue::Severe, 0.75},
-	    {Hair, EMurimBodyFatigue::Severe, 0.75},       {0.0, EMurimBodyFatigue::Exhausted, 0.6}};
+	    {0.5, EMurimBodyFatigue::Visible, 1.0},          {0.5 + Crumb, EMurimBodyFatigue::Visible, 1.0},
+	    {0.5 - Crumb, EMurimBodyFatigue::Visible, 1.0},  {0.25 + Crumb, EMurimBodyFatigue::Labored, 0.9},
+	    {0.25 - Crumb, EMurimBodyFatigue::Labored, 0.9}, {0.1 + Crumb, EMurimBodyFatigue::Severe, 0.75},
+	    {0.1 - Crumb, EMurimBodyFatigue::Severe, 0.75},  {Crumb, EMurimBodyFatigue::Exhausted, 0.6},
+	    {0.5 - Hair, EMurimBodyFatigue::Visible, 1.0},   {0.4, EMurimBodyFatigue::Visible, 1.0},
+	    {0.25 + Hair, EMurimBodyFatigue::Visible, 1.0},  {0.25, EMurimBodyFatigue::Labored, 0.9},
+	    {0.2, EMurimBodyFatigue::Labored, 0.9},          {0.125, EMurimBodyFatigue::Labored, 0.9},
+	    {0.1 + Hair, EMurimBodyFatigue::Labored, 0.9},   {0.1 - Hair, EMurimBodyFatigue::Severe, 0.75},
+	    {0.05, EMurimBodyFatigue::Severe, 0.75},         {Hair, EMurimBodyFatigue::Severe, 0.75},
+	    {0.0, EMurimBodyFatigue::Exhausted, 0.6}};
 	for (int32 Set = 0; Set < 3; ++Set)
 	{
 		const FMurimCultivationConfig Config = ConfigOf(Set);
@@ -1211,7 +1478,12 @@ bool FMurimCultivationHurtMarksT38Test::RunTest(const FString& Parameters)
 				{
 					// The same amount before and after the injury is the same fatigue
 					Fail(*this, Model, Body, EMurimTrialOutcome::Overstrain);
-					ExpectExact(*this, Model.GetReserve(Body), Whole * Mark.Share, Where + TEXT(", nothing is lost"));
+					const double Room = MostShare - Mark.Share;
+					if (Mark.Share != Crumb && (Room <= 0.0 || Room > Hair)) // Crumbs may be swept up or filled
+					{
+						ExpectExact(*this, Model.GetReserve(Body), Whole * Mark.Share,
+						            Where + TEXT(", nothing is lost"));
+					}
 					ExpectFatigue(*this, Model, Mark.Mark, Mark.Penalty, Where + TEXT(", injured"));
 				}
 			}
