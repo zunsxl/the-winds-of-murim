@@ -11,13 +11,18 @@ struct FMurimHeroLeanNow
 {
 	double SideDeg = 0.0;    // Of the trunk into a curve. Positive to her right
 	double ArmsDeg = 0.0;    // The same for the arms, which follow the trunk
+	double PivotLagDeg = 0.0; // The arms trail the ribs as she turns on a planted foot
 	double ForwardDeg = 0.0; // Of the trunk as she changes pace. Negative while she slows down
 	double HipsBackCm = 0.0; // Out of the way of a wall
 	double ArmBackDeg[2] = {0.0, 0.0};
+	double ElbowDeg[2] = {}; // Extra fold in a running turn
+	double HandDeg[2] = {};  // How far the palm has followed that fold, measured from the same starting pose
 
 	bool IsNone() const
 	{
-		return SideDeg == 0.0 && ArmsDeg == 0.0 && ForwardDeg == 0.0 && ArmBackDeg[0] == 0.0 && ArmBackDeg[1] == 0.0;
+		return SideDeg == 0.0 && ArmsDeg == 0.0 && PivotLagDeg == 0.0 && ForwardDeg == 0.0 && ArmBackDeg[0] == 0.0 &&
+		       ArmBackDeg[1] == 0.0 && ElbowDeg[0] == 0.0 && ElbowDeg[1] == 0.0 && HandDeg[0] == 0.0 &&
+		       HandDeg[1] == 0.0;
 	}
 };
 
@@ -41,6 +46,9 @@ private:
 	FMurimHeroLeanNow Now;
 	double SideSpeed = 0.0;
 	double ArmsSpeed = 0.0;
+	double PivotLagSpeed = 0.0;
+	double ElbowSpeed[2] = {};
+	double HandSpeed[2] = {};
 	double ForwardSpeed = 0.0;
 	double LastWayDeg = 0.0; // Which way the body went
 	double LastCmPerSec = 0.0;
