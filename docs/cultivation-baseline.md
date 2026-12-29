@@ -1,6 +1,6 @@
 # Cultivation and the Dao
 
-**Target baseline · 28 December 2026** · [Vision](vision.md#2-travel-and-cultivation) · [Roadmap](scope.md) · [Target and current baselines](decisions.md#target-and-current-baselines) · [Verification](#verification)
+**Proposed target baseline, awaiting standing approval · 28 December 2026** · [Vision](vision.md#2-travel-and-cultivation) · [Roadmap](scope.md) · [Target and current baselines](decisions.md#target-and-current-baselines) · [Verification](#verification)
 
 At Shuangjin’s ferry, Hua Yan watches a boatman slacken a rope just before the wake hits. Later, a spear drives her back against a wall. In seclusion she remembers both moments. What if the boatman was choosing *when* to take the strain? She returns to the practice court, gives ground half a step and draws the spear past her shoulder. Years later, on that same river, she can turn an entire wake away from a crowded landing.
 
@@ -10,7 +10,16 @@ That is the arc to preserve. The player recognizes the same truth at both ends o
 
 The [current build](../VERSION) at review (`v0.3.0`, `836e02cbb`) has no implemented cultivation progression, Dao system or verified gameplay floor for either. P2-2 introduces cultivation, tribulations and sword flight. P2-5 opens the Radiant Celestial Courts. This guide proposes no change to Phase 1 or the release order.
 
-The design interview settled independent paths, personal comprehension, shared rules for rivals, and the gates below. The realm names, individual abilities, trial encounters and first implementation sequence are design recommendations. Treat them as candidates for play and tuning under the [paired product and technical specs](decisions.md#standing-rules). No chapter of a reference novel defines a Murim rule.
+**What binds.** The [vision](vision.md#2-travel-and-cultivation) allows seven to nine realms and leaves names and tuning open. This proposal selects nine within that range. The interview informs this design. New rules become binding through a recorded [owner decision or paired version specs](decisions.md#standing-rules). This document grants no release approval.
+
+| Owner direction from the 28 December 2026 interview | Design choice |
+|---|---|
+| Paths | Three independent nine-realm paths, each sufficient for immortality. Equal progress on all three costs triple the work and resources and earns the full combined benefits. |
+| Insight | Shared personal understanding, separate demonstrations on each path, gates at 4, 7 and 9 and increasing difficulty with Dao breadth for Essence cultivators. |
+| Combat | Tiered Dao skills, Body fatigue ending at a 40% penalty, Phantom Arts, spiritual backlash, slow Soul Essence recovery and situational counters. |
+| World | NPC cultivators can surpass the player under the same rules. Observers can misjudge rank. |
+
+**Open for adoption and tuning.** Realm names and abilities, the comparison exercise below, resource curves, backlash triggers, encounter designs, NPC simulation scope and the first study remain proposals. Novel references illustrate possibilities.
 
 ## Three questions about a cultivator
 
@@ -24,7 +33,7 @@ The design interview settled independent paths, personal comprehension, shared r
 
 ### Why most cultivators specialize
 
-In Yunchuan, most cultivators can sustain one path. Some divide their efforts between two. A few attempt all three. Teachers, time in suitable training grounds and scarce materials limit what even a gifted disciple can maintain. Apply the same constraints to players and rivals.
+In Yunchuan, most cultivators can sustain one path. Some divide their efforts between two. A few attempt all three. Teachers, time in suitable training grounds and scarce materials limit what even a gifted disciple can maintain. Apply the same constraints to players and other cultivators.
 
 **For equal progress from the same starting point, two paths require twice the training work and twice the resources. Three require three times each.** Count the separate exercises, preparations and breakthroughs once per path. A shared insight saves rediscovery, but each path still needs its own practice and proof. Adding a path leaves the cost of an individual stage unchanged. For uneven ranks, add only the work and resources for the stages actually pursued.
 
@@ -32,7 +41,7 @@ For example, suppose the next stage takes ten sessions and six measures of mater
 
 Set ordinary income and replenishment around one active path. A second or third may require longer journeys, patronage or waiting for another harvest. A slower substitute still costs comparable effort and resources. A cultivator can leave a secondary path dormant and resume from the same stage. No upkeep tax, rank loss or extra failure roll applies for knowing another path.
 
-**Mastering all three paths should be rarer than ascending to immortality.** Three times the work and materials is the direct cost. A single immortal has already survived three heavenly tribulations. A triple immortal has survived nine, found three sets of scarce resources and proven each path separately while rivals pursued their own ambitions. Money can buy supplies, but it cannot complete those trials. Give the rare cultivator who succeeds the full benefit of all three paths. Keep the reserves independent and enforce every technique requirement. Switching to another art cannot erase fatigue, backlash or unpaid costs.
+**Mastering all three paths should be rarer than ascending to immortality.** Three times the work and materials is the direct cost. A single immortal has already survived three heavenly tribulations. A triple immortal has survived nine, found three sets of scarce resources and proven each path separately while other cultivators pursued their own ambitions. Money can buy supplies, but it cannot complete those trials. Give the rare cultivator who succeeds the full benefit of all three paths. Keep the reserves independent and enforce every technique requirement. Switching to another art cannot erase fatigue, backlash or unpaid costs.
 
 ### Signature arts of each path
 
@@ -44,11 +53,13 @@ The depth reached in a particular Dao determines both **which skills** a cultiva
 
 ##### The cost of breadth
 
-For an Essence cultivator, every additional Dao learned makes the next advance within any one Dao harder. Count distinct Daos at Glimpse or deeper in the person's shared record, including a synthesis once recognized as its own Dao. Multiple interpretations of Water count once. An untested memory, a shared technique or an additional cultivation path adds nothing to the count.
+Every additional known Dao makes the next breakthrough in applying a Dao through Essence harder. Personal comprehension remains shared. Record which depths the cultivator has demonstrated through Essence separately. Body and Soul advancement and the base cost of a stage stay unchanged.
 
-As a design trial, require one additional contrast for each other known Dao before advancing beyond Glimpse. A Fire specialist must prove the next Fire insight. Someone who also knows Water and Sword must additionally demonstrate where the Fire principle differs from each. For instance, show why a flame dies when enclosed while water remains, then why a cutting jet of flame loses its edge beyond the point where a blade would still cut. These comparisons can come from practice, travel or a teacher. The student must perform the tests personally. No mastery of the other Daos beyond their present depth is required.
+For this trial, count distinct Daos at Glimpse or deeper. Interpretations of Water count once. A synthesis counts separately only after recognition as a new Dao. At **each** step from Glimpse to Understanding, Embodiment, Domain and Unity, require one fresh comparison per other known Dao for the target principle at that depth. For example, someone studying Fire alongside Water and Sword must show how enclosing a flame changes it compared with enclosing water, then how a flame loses its cutting edge compared with a blade. The next step requires two new demonstrations at the deeper level. The other Daos can remain at Glimpse.
 
-Show outstanding comparisons before the player commits to a new Dao. Preserve completed evidence and attained depths. Once Essence training begins, use the same requirement for that person's future Dao advances however they practice. Changing paths cannot bypass it. Body and Soul specialists without Essence training use the ordinary proof rules. The existing realm gates stay at 4, 7 and 9. An already qualified cultivator can attempt them without repeating the comparisons.
+Before learning an Essence skill tier, expressing a Dao through Essence or using it as an Essence gate proof, complete the comparisons through the required depth. Glimpse needs none. A newcomer who already understands Fire at Unity with Water and Sword at Glimpse owes eight comparisons for full Essence use of Fire. Starting Essence earlier with the same three Daos requires the same eight. No need to relearn Fire. Completing comparisons establishes eligibility for that depth across skills. Technique practice and the actual gate demonstration still apply.
+
+Show missing comparisons before each advance. Preserve earned depths and completed comparisons when another Dao is discovered. Count the new Dao for every unfinished step, including one in progress. Pausing Essence cannot erase the requirement. Learning another path alone adds no comparisons.
 
 ##### One skill across five tiers
 
@@ -92,11 +103,11 @@ Short bursts spend Blood Essence once. Sustained transformations drain it contin
 
 Use the current percentage of maximum Blood Essence before rounding. Apply the single matching penalty to the Body cultivator's trained strength, movement speed and durability. Apply active technique bonuses afterward. At zero, cancel the form before resolving the next action.
 
-| Blood Essence remaining | Effective physical stats | Visible condition |
+| Blood Essence remaining | Effective physical stats | Condition and effect |
 |---|---|---|
 | Above 50% | 100% | Fresh |
 | Above 25% through 50% | 100% | Visible fatigue |
-| Above 10% through 25% | 90% | Slower recovery between movements |
+| Above 10% through 25% | 90% | Labored breathing (visual cue only) |
 | Above 0% through 10% | 75% | Severe fatigue |
 | Empty | 60% | Forced release of all sustained Body forms |
 
@@ -150,7 +161,7 @@ Soul Essence powers direct strikes, Phantom Arts, active wards and spiritual Dom
 
 **Soul Essence recovers slowest of all three reserves.** Blood Essence returns during lulls. Mystic essence returns through circulation. Soul Essence requires prolonged safe seclusion. Combat, ordinary breaks and a single night's sleep cannot refill it. Neither of the other reserves can substitute for it. Offer a free recovery exercise even at zero, preview its world-time cost and let the player advance time through meditation.
 
-For an initial trial, restore 25% of maximum Soul Essence per full in-world day of dedicated recovery, prorated for completed time. Recovering from empty takes four days. Six hours restores 6.25%. Interrupted recovery keeps only the amount earned. A rare restorative may shorten recovery but should leave a meaningful time cost. Apply the same limits to rivals. This rate governs replenishment independently of realm advancement.
+For an initial trial, restore 25% of maximum Soul Essence per full in-world day of dedicated recovery, prorated for completed time. Recovering from empty takes four days. Six hours restores 6.25%. Interrupted recovery keeps only the amount earned. A rare restorative may shorten recovery but should leave a meaningful time cost. Apply the same limits to other cultivators. This rate governs replenishment independently of realm advancement.
 
 ### Comparing equally advanced specialists
 
@@ -169,7 +180,7 @@ Compare opponents of similar realm, stage, preparation and skill. These ratings 
 | Learning difficulty | Very high | Moderate | High |
 | Primary weakness | Dao comprehension | Exhaustion | Resource depletion |
 
-Essence specialists achieve moderate spiritual defense through preparation, such as a learned disruption technique or a protective artifact. Their raw reserve offers no automatic resistance. Body specialists can sustain ordinary combat for a long time but risk exhaustion by holding a transformation too long.
+A limited offensive rating means access through external tools such as a charged talisman. It grants no innate off-path techniques. Essence specialists achieve moderate spiritual defense through preparation, such as a learned disruption technique or a protective artifact. Their raw reserve offers no automatic resistance. Body specialists can sustain ordinary combat for a long time but risk exhaustion by holding a transformation too long.
 
 ### Situational advantages
 
@@ -230,7 +241,7 @@ Within a realm, **Early** opens the ability, **Mid** improves efficiency, **Late
 
 Constitutions and bloodlines offer affinities, sensitivities or alternate exercises. An inherited sensitivity to heat can reveal the vent early while making a sudden flare harder to control. A teacher can teach a substitute sensing technique. No birth trait, single relic, sect membership or one-time NPC encounter holds the only key to advancement. An inheritance may let someone relive a master’s experience. The recipient must still interpret and test it.
 
-Alchemy turns ingredients, a recipe and practiced control into preparation or recovery. A settling pill can steady circulation through a storm. Taking another before the first clears risks stagnation, visible before use. Pills cannot supply missing insight. Give each scarce ingredient a renewable source or a slower alternative so a rival taking the first harvest changes the journey without ending it.
+Alchemy turns ingredients, a recipe and practiced control into preparation or recovery. A settling pill can steady circulation through a storm. Taking another before the first clears risks stagnation, visible before use. Pills cannot supply missing insight. Give each scarce ingredient a renewable source or a slower alternative so another cultivator taking the first harvest changes the journey without ending it.
 
 ## Discovering a Dao
 
@@ -290,42 +301,44 @@ Every gate needs alternatives. At realm 9 a Body specialist might distribute imp
 
 Entering Early realm 9 on **any** path ends natural mortality. Mortal play has no forced aging or deadline. The practical difference appears when the body would be destroyed. An immortal can rebuild at a surviving imprint, current or memory. A hostile seal can delay return. Allow a self-directed escape through the immortal’s own path, with a time cost if every external anchor is inaccessible. No companion or second path is required. Additional immortal paths give alternate ways back, never extra automatic lives.
 
-Use Mid, Late and Peak of realm 9 to improve reconstruction, resist interference and sustain the path’s highest expression. Unity, teaching a rival, founding a new Dao and returning to protect familiar places remain worthwhile after ascent. The Courts are a high-realm destination, not a prerequisite for reaching immortality.
+Use Mid, Late and Peak of realm 9 to improve reconstruction, resist interference and sustain the path’s highest expression. Unity, teaching another cultivator, founding a new Dao and returning to protect familiar places remain worthwhile after ascent. The Courts are a high-realm destination, not a prerequisite for reaching immortality.
 
 ## Domains, duels and witnesses
 
 **On the bridge.** An Essence cultivator’s Water Domain turns incoming force along the bridge’s grain. It affects everyone inside, including allies and the caster. A spear glances away, but a friendly porter’s push can also send a cart sideways. Indicate the boundary, direction and threatened landing before the effect resolves. Allow leaving the area, interrupting the source or exploiting the rule.
 
-When a rival anchors the bridge with a Mountain Domain, first determine what each principle acts on. The anchored planks resist movement. Water can still redirect a spear above them. Where both govern the same motion, deeper relevant comprehension controls direction within the force the user can sustain. Greater power supports more load, area and time. Equal opposed control leaves the contested motion unchanged while both pay upkeep. Resolve simultaneous effects identically regardless of who entered first. At exhaustion remove only the expired influence.
+When another cultivator anchors the bridge with a Mountain Domain, first determine what each principle acts on. The anchored planks resist movement. Water can still redirect a spear above them. Where both govern the same motion, deeper relevant comprehension controls direction within the force the user can sustain. Greater power supports more load, area and time. Equal opposed control leaves the contested motion unchanged while both pay upkeep. Resolve simultaneous effects identically regardless of who entered first. At exhaustion remove only the expired influence.
 
 Compare the **paths actually used** in a direct exchange. A gap of one major realm should force the weaker fighter to prepare, read the opponent and execute well. Two usually calls for a specific vulnerability, terrain advantage or extraordinary circumstance. For example, draw a powerful anchor user onto a loose gangplank before they brace. Preserve the possibility of retreat. No summed power score, unconditional hit immunity or automatic victory follows from a title.
 
-**What others know.** A Body 6, Essence 2, Soul 1 cultivator known for holding a bridge is called a sixth-realm body cultivator. A stranger who has seen only a lamp trick may suspect a novice Essence practitioner. Keep observed deeds, perception, hearsay and certainty distinct from true rank. Concealment can mislead a skilled observer. A public feat can contradict a disguise without exposing unrelated paths. The player sees exact personal progress and only justified estimates for others.
+**What others know.** A Body 6, Essence 2, Soul 1 cultivator known for holding a bridge is called a sixth-realm body cultivator. A stranger who has seen only a lamp trick may suspect a novice Essence practitioner. Keep observed deeds, perception, hearsay and certainty distinct from true rank. Concealment can mislead a skilled observer. A public feat can correct an estimate without exposing unrelated paths. The player sees exact personal progress and only justified estimates for others.
 
-**Rivals live by the same rules.** A ferryman who teaches the player can pursue Water independently and reach immortality first. During seclusion, advance a rival’s available activities against the same time, resources, evidence, trials and injury rules. A missed harvest or a failed trial matters to either party. Record how the rival advanced, then let witnesses and rumors carry that news through [ordinary NPC interactions](npc-baseline.md). Avoid scaling rivals to the player’s rank.
+**NPC cultivators follow the same rules.** A ferryman studying Water can reach immortality ahead of the player. Account for independent time, resources, evidence, trials and injuries without scaling to the player. Competition for a harvest can arise between ordinary cultivators.
+
+**Scope boundary.** The [NPC proposal](npc-baseline.md) excludes dedicated rivals and disguises and limits resident knowledge to the hero. Here, concealing rank leaves identity visible. Simulating ordinary NPC cultivation and estimates of rank would require a P2-2 extension in the paired specs. Dedicated rivals, identity disguise and news about other NPCs remain outside this study and would require separate owner direction.
 
 ## Movement and presentation
 
-Preserve the [flight study](flight-baseline.md) and [approved flight feel](flight-feel.md). Grounded *qinggong* precedes cultivation. Try wind riding at realm 4 and sword flight at realm 7 in any one path, each with a learned technique. Keep earlier movement available. To cover the flight study’s proposed qi cost, let the sword store a flight charge that any path can replenish through practice. Test this integration against the flight study before adoption. Empty charge disables fast flight and powered climb while level cruise and safe descent remain. The Courts crossing must remain possible on its rising petals.
+Preserve the [flight study](flight-baseline.md) and [approved flight feel](flight-feel.md). Grounded *qinggong* precedes cultivation. Try wind riding at realm 4 and sword flight at realm 7 in any one path, each with a learned technique. Keep earlier movement available. To cover the flight study’s proposed qi cost, let the sword store a flight charge that refills in level flight and faster on the ground for every path. Test this integration against the flight study before adoption. Empty charge disables fast flight and powered climb while level cruise and safe descent remain. The Courts crossing must remain possible on its rising petals.
 
 Show the three paths separately in seclusion, with current stage, reserve, injury, next condition and qualifying proofs. Preview the next gain in base physical attributes, essence capacity and affordable casts, or soul strength, resistance and Soul Essence recovery time as appropriate. Show time and materials by path alongside the combined requirement. Keep only the active cost and urgent warnings near the existing combat display. Follow the [three visual stages](art-direction.md#9-three-stage-cultivation-language) independently of realm numbering. Begin with disturbed dust, fabric and water. Introduce localized amber-jade responses, then ordered gold geometry for celestial events. Keep exits and attack timing legible with effects reduced. Check a bright manifestation crossing a dark doorway against [visual fidelity](visual-fidelity.md).
 
 ## Research notes
 
-These are selected scenes from the English translations on Wuxiaworld. The final column records original design choices for Yunchuan. The novels differ on what counts as a path, a realm or a Dao.
+Reviewed 28 December 2026. Evidence was limited to accessible excerpts for *Desolate Era* 36.5, *Renegade Immortal* 253, 271 and 325, *Battle Through the Heavens* 110 and 1315, and *Nine Star Hegemon Body Art* 2450. These are selected scenes from the English translations on Wuxiaworld. The final column records original design choices for Yunchuan. The novels differ on what counts as a path, a realm or a Dao.
 
 | Reading | What the scene establishes | What Murim takes from it |
 |---|---|---|
 | *Desolate Era* · [Book 1, chapter 8](https://www.wuxiaworld.com/novel/desolate-era/de-book-1-chapter-8) and [Book 36, chapter 5](https://www.wuxiaworld.com/novel/desolate-era/de-book-36-chapter-5) | Access to treasures motivates body refiners to train qi too. A later sword art demands insight into several aspects of the Sword Dao. | Let another discipline open interesting options. Give every specialist a way to reach essential destinations. Distinguish understanding a principle from executing a demanding art. |
 | *Renegade Immortal* · [chapter 253](https://lite.wuxiaworld.com/novel/renegade-immortal/rge-chapter-253), [chapter 271](https://www.wuxiaworld.com/novel/renegade-immortal/rge-chapter-271) and [chapter 325](https://lite.wuxiaworld.com/novel/renegade-immortal/rge-chapter-325) | Ordinary life and carving give Wang Lin ways to contemplate mortality. His interpretation of life and death changes as he goes deeper. | Let a familiar occupation and remembered people sustain an entire line of inquiry. Return to the same principle with a harder question. |
 | *Against the Gods* · [chapter 46](https://www.wuxiaworld.com/novel/against-the-gods/atg-chapter-46) | An exceptional inheritance carries a distinctive art. Different schools can change the character of the energy a cultivator uses. | Make methods change how power behaves. Keep personal understanding something the recipient must earn. |
-| *Battle Through the Heavens* · [chapter 110](https://www.wuxiaworld.com/novel/battle-through-the-heavens/btth-chapter-110) and [chapter 1315](https://www.wuxiaworld.com/novel/battle-through-the-heavens/btth-chapter-1315) | A method evolves through an encounter with an extraordinary flame. Time spent improving energy cultivation competes with soul training important to alchemy. | Let discoveries change a method and let the player decide which discipline gets scarce practice time. |
+| *Battle Through the Heavens* · [chapter 110](https://www.wuxiaworld.com/novel/battle-through-the-heavens/btth-chapter-110) and [chapter 1315](https://www.wuxiaworld.com/novel/battle-through-the-heavens/btth-chapter-1315) | A method can evolve by consuming a Heavenly Flame. Time spent improving energy cultivation competes with soul training important to alchemy. | Let discoveries change a method and let the player decide which discipline gets scarce practice time. |
 | *Nine Star Hegemon Body Art* · [chapter 2](https://www.wuxiaworld.com/novel/nine-star-hegemon/nshba-chapter-2) | An unusual method uses a different internal foundation and demands substantial medicinal resources. | Design alternate exercises and resource needs that change where a cultivator travels and whom they seek out. |
 | *Nine Star Hegemon Body Art* · [chapter 2450](https://lite.wuxiaworld.com/novel/nine-star-hegemon/nshba-chapter-2450) | Long Chen calls forth the Azure Dragon Battle Armor, covering himself in scales. | Give trained bodies a visible transformation they can invoke in a fight. The Bell Bronze Mantle explores selective hardening in Murim. |
 
 ## Verification
 
-**First playable study.** Start with a ferry, a practice court, a smith and a rival in Shuangjin. Give the player a Body 3 Peak starting state for the study only. Let them reach Body 4 through Water or Forging, fail and recover, then return to the ferry to steady a load they previously could not handle. Run the same encounter with an Essence or Soul specialist before expanding the content. This tests whether the principle survives a change of context and whether each path offers a distinct solution.
+**First playable study.** Start with a ferry, a practice court, a smith and a ferryman in Shuangjin. Give the player a Body 3 Peak starting state for the study only. Let them reach Body 4 through Water or Forging, fail and recover, then return to the ferry to steady a load they previously could not handle. Run the same encounter with an Essence or Soul specialist before expanding the content. This tests whether the principle survives a change of context and whether each path offers a distinct solution.
 
 Keep player outcomes in the product spec. In the technical spec, assign deterministic progression and time to MurimCore and world interaction, effects and interface to MurimGame under [PROC-005/006](decisions.md#standing-rules). Save each path’s stage, preparation, injuries and reserves separately. Preserve memories, interpretations, evidence by path and depth, technique practice, witnesses, active trials and elapsed time. Make saving and resuming an attempt safe against duplicate costs or rewards.
 
@@ -337,11 +350,11 @@ Keep player outcomes in the product spec. In the technical spec, assign determin
 | C04 · Revision | Use the same pair of memories for two valid interpretations. Fail one test, revisit the hint and succeed elsewhere. No memories disappear and no duplicate discovery comes from repeating the solved action. |
 | C05 · Depth and synthesis | A novice coordinates several floats but cannot turn a storm. A stronger practitioner with less insight cannot borrow that coordination. A combined cut preserves both parent Daos and requires fresh evidence before a third emerges. |
 | C06 · Failure and persistence | Interrupt seclusion, reload during a trial and recover from failure with no silver. Account for time and supplies once. Preserve Peak and all proofs. Treat the injury and retry successfully. |
-| C07 · Witnesses and rivals | Train a rival during the player’s absence. Verify their resources and proof before ascent. Two witnesses with different evidence should disagree on the concealed cultivator’s rank until they see the same revealing feat. |
+| C07 · NPC progression | In the proposed P2-2 extension, advance an ordinary ferryman independently and check his evidence and resources before ascent. Two witnesses recognize Hua Yan but estimate different ranks until both observe her feat. No dedicated rival or NPC rumor system is required. |
 | C08 · Domain overlap | Reverse activation order on the bridge. Check the cart, spear, ally, caster and anchored boards. Exhaust one reserve and verify the other effect persists. Compare even, one-realm and two-realm encounters with and without a prepared counter. |
 | C09 · Travel and return | Reach the high route with each single path. Empty flight charge leaves safe cruise. Seal the only known anchor and verify solo recovery. Mortal defeat and immortal reconstruction both preserve the character. |
 | C10 · Readability | Compare the ferry interaction before and after a breakthrough. Confirm the player can identify the new action, its cost, the Domain boundary and a safe exit with normal and reduced effects. |
-| C11 · Scarcity | Give a player and rival the same ten sessions and six measures in the example above. Either can finish one stage. Verify matching advances on two and three paths cost 20/12 and 30/18 respectively. Pause one path and confirm it neither advances nor inflates the others’ costs. |
+| C11 · Scarcity | Give a player and NPC the same ten sessions and six measures in the example above. Either can finish one stage. Verify matching advances on two and three paths cost 20/12 and 30/18 respectively. Pause one path and confirm it neither advances nor inflates the others’ costs. |
 | C12 · Essence | With regeneration disabled, check all 36 capacities against the trial curve. Test the jet counts at Early 1–3. Reject a 300-cost surge at Late 2, allow it at full Peak 2 if learned and deduct exactly 300. |
 | C13 · Body | Compare the same unarmed strike, sprint and incoming blow before and after a stage with identical equipment and no active art. Verify higher force, faster movement and less damage taken. Use full Blood Essence for both measurements. After depletion and full recovery, confirm the original trained values return. |
 | C14 · Soul | Compare a soul strike against armor, a spiritual ward and an interrupted line of contact. Verify distinct outcomes, Soul Essence cost and recovery. Reuse Water on each path and check that a Soul illusion leaves the physical current unchanged. |
@@ -351,10 +364,10 @@ Keep player outcomes in the product spec. In the technical spec, assign determin
 | C18 · Fireball tiers | Check I–V against each Fire depth. Hold mastery at Domain with ample essence and verify V stays locked. At Unity distinguish an unlearned V, insufficient capacity at Peak 6 and a depleted reserve at Early 7. With V learned, reject 6,399 without spending and accept 6,400 exactly once. Verify IV remains selectable when V is unaffordable. Repeat with an NPC. |
 | C19 · Blood Essence | Reject the full mantle at Body 3 Peak without spending stamina. At Body 4 Early with the form learned and Essence untrained, release after 6 seconds and verify 70 remain. Resume immediately for 14 seconds. Check that bonuses apply once and expire at zero. Repeat with a full mystic reserve and verify it stays untouched. Confirm recovery after release. |
 | C20 · Resistance and erosion | Compare the same strike against an unprotected weak soul, a charged pendant, a spent pendant and a strong soul with zero Soul Essence. Check the caster pays even on resistance. Verify an illusion alone causes no erosion and ending it cannot cure a prior strike. Recover with Soul untrained. |
-| C21 · Soul Essence | Start all reserves empty. Compare times to full under ordinary recovery for each path. Soul Essence must finish last. Under the trial rate verify zero combat recovery, 6.25% after six hours of seclusion and full recovery after four days. Interrupt, save and resume without double credit. Repeat for a rival. |
-| C22 · Dao breadth | Compare an Essence specialist studying Fire alone, then Fire with Water and Sword. Verify the trial requires zero then two contrasts. Preserve existing mastery, count repeated interpretations once and check that switching paths cannot skip proof. |
+| C21 · Soul Essence | Start all reserves empty. Compare times to full under ordinary recovery for each path. Soul Essence must finish last. Under the trial rate verify zero combat recovery, 6.25% after six hours of seclusion and full recovery after four days. Interrupt, save and resume without double credit. Repeat for another cultivator. |
+| C22 · Dao breadth | Compare Fire alone with Fire alongside Water and Sword. Require zero versus two comparisons for Understanding, then zero versus two fresh ones for Embodiment. With all three known before either test, verify eight comparisons for Fire Unity whether Essence starts before or after Fire mastery. Body proofs remain valid. |
 | C23 · Fatigue | Cross 50%, 25%, 10% and zero in both directions. Verify the mantle example, forced release and full recovery without stacking. Compare an untrained character with an exhausted dual cultivator. |
-| C24 · Backlash | Repeat a heavy strike against a stronger soul and then a weaker soul protected only by an artifact. Both repel the strike and spend the caster's cost. Only the stronger soul causes backlash. |
+| C24 · Backlash | Use a committed heavy strike against an unwarded soul with sufficient innate strength to repel it, then a weaker soul with a charged pendant rated to repel that strike. Both attempts spend the attack cost. Only the first causes backlash. |
 | C25 · Matchups | Play out each pairing with and without its counter at equal rank. Verify the advantage comes from actions and terrain. A triple cultivator retains access to all earned arts but cannot spend one reserve to clear another path's penalties. |
 
 These are future acceptance scenarios. Assign automated unit and integration coverage when the relevant systems exist. Use editor review for presentation and record limitations under [PROC-002 and PROC-004](decisions.md#standing-rules). [DEC-171](decisions.md#automated-playtests-retired) retires scripted packaged playtests as release gates. No gameplay result is claimed here.
