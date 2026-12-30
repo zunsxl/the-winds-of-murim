@@ -37,7 +37,8 @@ Every rule and number is in [`check.py`](check.py).
 - Nine in ten live within 100 m of work. [`walk.py`](walk.py) measures from the bed to the spot of work, through rooms, stairs, streets and bridges, and errs on the long side.
 - No household has a model twice. No workplace has a model twice at the same hours, and copies at work are at least 20 m apart. This covers workplaces only. The check over a whole day needs the routines.
 - The pilot, the temple attendant and the watchman serve four times each, every other model at most 14 times.
-- Only the watch, constables, signal keepers, inns, runners and the den work at night.
+- Only the watch, constables, signal keepers, inns and the den work at night.
+- Frail people, and only they, show a stick, a bent back or a slow step in their habit.
 - 60 beds in inns, hostels and lodges are kept for visitors.
 
 ## Beds
@@ -57,4 +58,5 @@ There are enough beds in the city, but not beside the wharves and the offices.
 - **D1 has one bed, a pallet in the loft of the den.** It is the only bed within 100 m of the piers. The freight court has one more, across in D2. Fifteen of the 20 who work in D1 walk further than 100 m, three of them down from D5.
 - **The Customs House and the Port Guildhall** have at most one bed within 100 m.
 - **D2 is full.** No lodging stands on the market island, so visitors who land there cross a bridge to sleep.
+- Two lodgings have no bed at all, the court guesthouse `D4-09` and the courier hostel `D3-42`. Each is one floor of hall, kitchen and alcove.
 - 16 of the 373 beds are pallets on the floor. A canopy bed counts for one person, though it is 1.3 m wide. The 86 bedding rolls do not count.

@@ -33,10 +33,13 @@ KINDS = {"Labourer": (1, 2, 3, 6, 7, 19, 20), "Shopkeeper": (5, 8, 12, 13, 14, 2
 STRIKING, FEW, MANY = (2, 22, 24), 4, 14
 LODGINGS = ("Guesthouse", "Courier hostel", "Courier lodging", "Pilgrim lodge", "Grand Teahouse")
 SHIFTS = ("Day", "Late", "Night")  # Late runs from the afternoon to midnight and meets Day
-CONSTABLE, DEN = 11, "D1-01"  # awake after midnight, with the watch, the signal keepers, the inns and the runners
+AWAKE, DEN = (11, 23, 24), "D1-01"  # constables, signal keepers and the watch work after midnight, and so do den and inns
+USES = ("Resident", "Visitor", "Spare")
 TIES = {"Friend": "Friend", "Quarrel": "Quarrel", "Owes": "Owed", "Owed": "Owes"}  # what the other one has to say
 FIELDS = {"id": int, "name": str, "household": str, "bed": str, "workplace": str, "room": str, "post": str, "shift": str,
           "kind": str, "model": int, "frail": bool, "habit": str, "ties": list}
+PLACE = ({"id", "name", "district", "lot"}, {"id", "name", "district", "lot", "atCm"})
+SLOW = re.compile(r"\bstick\b|\bbent back\b|\bslow steps?\b")  # how frailty shows
 NAME, HABIT = re.compile(r"[A-Z][a-z]+ [A-Z][a-z]+"), re.compile(r"[A-Z][^.\n]{20,118}[^.\s]")
 
 
@@ -86,6 +89,8 @@ def shape(rows):
             (not NAME.fullmatch(row["name"]), f"name {row['name']!r} is not a surname and a given name"),
             (not HABIT.fullmatch(row["habit"]), "the habit is not one short phrase without a full stop"),
             (not row["post"].strip(), "has no post"),
+            (row["frail"] != bool(SLOW.search(row["habit"])), "frail people, and only they, have a stick, a bent back or a slow step"),
+            (any(set(t) != {"to", "type"} or t["type"] not in TIES for t in row["ties"]), "a tie is no Friend, Quarrel, Owes or Owed"),
             (row["shift"] not in SHIFTS, f"unknown shift {row['shift']}"),
             (row["model"] not in KINDS.get(row["kind"], ()), f"model {row['model']} is no {row['kind']}"),
             (row["id"] <= FIRST and row["model"] != row["id"], "the first 24 keep their own model"),
@@ -100,7 +105,7 @@ def count(rows):
         out += [f"{key} {v!r} is used {n} times" for v, n in Counter(r[key].lower() for r in rows).items() if n > 1]
     models = Counter(r["model"] for r in rows)
     out += [f"model {m} serves {models[m]} people" for m in range(1, 25)
-            if not 1 <= models[m] <= (FEW if m in STRIKING else MANY)]
+            if (models[m] != FEW if m in STRIKING else not 1 <= models[m] <= MANY)]
     return out
 
 
@@ -125,6 +130,7 @@ def lodging(beds):
     real = {k: (b["lot"], b["room"], b["type"], b["atCm"]) for k, b in walk.beds().items()}
     out = [] if {b["id"]: (b["lot"], b["room"], b["type"], b["atCm"]) for b in beds} == real and len(beds) == len(real) \
         else ["Beds.json is not the furnished city, run --beds"]
+    out += [f"bed {b['id']} is marked {b['use']}" for b in beds if b["use"] not in USES]
     guests = [b for b in beds if b["use"] == "Visitor"]
     if len(guests) != VISITORS:
         out.append(f"{len(guests)} beds are kept for {VISITORS} visitors")
@@ -133,22 +139,37 @@ def lodging(beds):
 
 def awake(row, lot):
     """May this person work at night? "Their day" names the few who do."""
-    return row["kind"] in ("ShrineWatch", "Den") or row["model"] == CONSTABLE or lot == DEN or uses().get(lot) in LODGINGS
+    return row["model"] in AWAKE or lot == DEN or uses().get(lot) in LODGINGS
+
+
+def sites(rows, places):
+    """Every workplace is listed once, is a building or a reachable spot outdoors, and has somebody who works there."""
+    out, staffed = [f"workplace {k} is listed {n} times" for k, n in Counter(p.get("id") for p in places).items() if n > 1], \
+        {r["workplace"] for r in rows}
+    for place in places:
+        if set(place) not in PLACE or bool(place["lot"]) == ("atCm" in place) or not place["id"].startswith(place["district"]) \
+                or place["lot"] not in ("", place["id"]) or place["lot"] and place["lot"] not in uses():
+            out.append(f"workplace {place.get('id')} is neither a building nor a spot outdoors in its own district")
+        elif place["id"] not in staffed:
+            out.append(f"nobody works at {place['id']}")
+        elif "atCm" in place:
+            try:
+                spot("", tuple(place["atCm"]))
+            except (TypeError, ValueError) as wrong:
+                out.append(f"workplace {place['id']}: {wrong}")
+    return out
 
 
 def work(rows, places):
-    """Everybody works at a place that exists, in a room that belongs to it, and nearly all of them by day."""
-    out, staffed = [], {r["workplace"] for r in rows}
-    for place in places.values():
-        if (place["lot"] in uses()) == ("atCm" in place) or not place["id"].startswith(place["district"]):
-            out.append(f"workplace {place['id']} needs either a building or a spot outdoors, in its own district")
-        if place["id"] not in staffed:
-            out.append(f"nobody works at {place['id']}")
+    """Everybody works at a listed place, in a room that belongs to it, and nearly all of them by day."""
+    out, where = sites(rows, places), {p.get("id"): p for p in places}
+    if out:
+        return out
     for row in rows:
-        place = places.get(row["workplace"])
+        place = where.get(row["workplace"])
         if place is None:
             out.append(f"resident {row['id']}: there is no workplace {row['workplace']}")
-        elif bool(place["lot"]) != bool(row["room"]) or not row["room"].startswith(place["lot"]):
+        elif row["room"] not in ([r["id"] for r in walk.rooms()[place["lot"]]["rooms"]] if place["lot"] else [""]):
             out.append(f"resident {row['id']}: room {row['room']!r} does not belong to {place['id']}")
         elif row["shift"] == "Night" and not awake(row, place["lot"]):
             out.append(f"resident {row['id']}: a {row['post']} sleeps at night")
@@ -159,13 +180,13 @@ def ties(rows):
     """One to three each, known to both sides, beyond the household and the workplace, never between copies."""
     people, out = {r["id"]: r for r in rows}, []
     for row in rows:
-        to = [t.get("to") for t in row["ties"]]
+        to = [t["to"] for t in row["ties"]]
         if not 1 <= len(to) <= 3 or len(set(to)) != len(to):
             out.append(f"resident {row['id']}: {len(to)} ties")
         for tie in row["ties"]:
-            other = people.get(tie.get("to"))
-            if other is None or {"to": row["id"], "type": TIES.get(tie.get("type"))} not in other["ties"]:
-                out.append(f"resident {row['id']}: the tie to {tie.get('to')} is not returned")
+            other = people.get(tie["to"])
+            if other is None or {"to": row["id"], "type": TIES[tie["type"]]} not in other["ties"]:
+                out.append(f"resident {row['id']}: the tie to {tie['to']} is not returned")
             elif any(other[k] == row[k] for k in ("household", "workplace", "model")):
                 out.append(f"resident {row['id']}: {tie['to']} shares the household, the workplace or the model")
     return out
@@ -221,11 +242,10 @@ def first(rows, places):
 
 def faults(rows, places, beds):
     """Every broken rule in plain words. Distances wait until every record points at something real."""
-    where = {p["id"]: p for p in places}
     out = shape(rows)
     if out:
         return out
-    out = count(rows) + homes(rows, beds) + work(rows, where)
+    out, where = count(rows) + homes(rows, beds) + work(rows, places), {p["id"]: p for p in places}
     soft = lodging(beds) + ties(rows)
     return out + soft if out else soft + copies(rows, where) + near(rows, where) + first(rows, where)
 

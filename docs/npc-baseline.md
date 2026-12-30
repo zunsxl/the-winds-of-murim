@@ -14,7 +14,7 @@ Use this file as the **target baseline** for how human characters other than the
 
 ## Current baseline
 
-**No NPC exists in the game yet.** `Source/` has no NPC code, and `Config/DefaultEngine.ini` turns navigation data off. What later work can build on:
+**Nobody has a daily life in the game yet.** The [first 24 residents](specs/v0.4.0.md) stand at their work, blink and look. `Config/DefaultEngine.ini` turns navigation data off. What later work can build on:
 
 - **The city.** `L_ShuangjinCrossings` has 205 standing buildings and 8 open sheds, 302 doors, 9 public squares and 79 different building uses. The game data holds 343 storeys, and the [district census](specs/v0.2.21.md#district-census) counts 1,067 rooms and spaces in them. A first [data set](../tools/shuangjin/population/README.md) says who lives and works where. The game does not read it yet.
 - **The clock and weather.** `MurimCore` runs both the same way every time from a seed. A day is 36 real minutes and a season is six days.

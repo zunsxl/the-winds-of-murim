@@ -9,7 +9,7 @@ import numpy as np
 from scipy.sparse.csgraph import connected_components
 
 from tools.shuangjin.common.frame import ROOT, load_city, plan
-from tools.shuangjin.population.walk import CLIMB, SNAP, Walk, beds
+from tools.shuangjin.population.walk import CLIMB, Walk, beds
 from tools.shuangjin.survey import geom
 
 ISLAND = {"D1", "D2"}
@@ -117,8 +117,16 @@ class WalkTest(unittest.TestCase):
             self.walk.node_point(155, 158, 7.9)  # open water 12 m beside the bridge
         with self.assertRaisesRegex(ValueError, "no walkable ground"):
             self.walk.node_point(140.4, 158.8, 0)  # the water under it
-        lead = self.walk.node_point(140.4 + 5, 158.8, 7.9).lead
-        self.assertTrue(0 < lead <= SNAP)
+        with self.assertRaisesRegex(ValueError, "nothing under it"):
+            self.walk.node_point(140.4 + 5, 158.8, 7.9)  # in the air, 2 m from the parapet
+        self.assertLess(self.walk.node_point(140.4 + 2, 158.8, 7.9).lead, .5)
+
+    def test_the_way_round_the_den_stair(self):
+        """The outside stair of the den is a solid ramp. No cell lies under it, and its foot can still be reached."""
+        lot = self.city["lots"][0]
+        inside = [geom.lot_local(lot, e, s) for e, s, _ in self.walk.ground.points if abs(e - lot["e"]) < 15 and abs(s - lot["s"]) < 15]
+        self.assertFalse([p for p in inside if 4.5 < p[0] < 9.7 and 6.5 < p[1] < 8.05])
+        self.assertLess(self.walk.metres(self.walk.node_room("D1-01_Loft"), self.walk.node_room("D1-01_Den")), 65)
 
 
 if __name__ == "__main__":

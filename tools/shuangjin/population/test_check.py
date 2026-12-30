@@ -114,9 +114,51 @@ class Broken(unittest.TestCase):
         next(r for r in self.rows if r["kind"] == "Householder")["shift"] = "Night"
         self.assertFault("sleeps at night")
 
+    def test_temple_and_runners_sleep_at_night(self):
+        for who in (22, next(r["id"] for r in self.rows if r["model"] == 4 and r["workplace"] != check.DEN)):
+            with self.subTest(who):
+                self.setUp()
+                self.by[who]["shift"] = "Night"
+                self.assertFault("sleeps at night")
+
     def test_ties_go_both_ways(self):
-        self.rows[0]["ties"][0]["type"] = "Lover"
+        self.rows[0]["ties"][0]["type"] = "Owes" if self.rows[0]["ties"][0]["type"] != "Owes" else "Friend"
         self.assertFault("is not returned")
+
+    def test_unknown_tie_on_both_sides(self):
+        one, two = self.by[1], self.by[self.by[1]["ties"][0]["to"]]
+        one["ties"][0]["type"] = next(t for t in two["ties"] if t["to"] == 1)["type"] = None
+        self.assertFault("a tie is no Friend")
+
+    def test_frailty_shows(self):
+        old = next(r for r in self.rows if r["frail"])
+        old["frail"] = False
+        self.assertFault("frail people, and only they")
+
+    def test_three_pilots(self):
+        next(r for r in self.rows if r["model"] == 2 and r["id"] > 24)["model"] = 3
+        self.assertFault("model 2 serves 3 people")
+
+    def test_unknown_use_of_a_bed(self):
+        next(b for b in self.beds if b["use"] == "Spare")["use"] = "Broken"
+        self.assertFault("is marked Broken")
+
+    def test_workplace_listed_twice(self):
+        self.places.append(dict(self.places[0]))
+        self.assertFault("is listed 2 times")
+
+    def test_workplace_over_water(self):
+        next(p for p in self.places if p["id"] == "D2-EastQuayPier")["atCm"] = [-7960, -11620, 790]
+        self.assertFault("nothing under it")
+
+    def test_workplace_under_a_wrong_building(self):
+        next(p for p in self.places if p["id"] == "D2-Market").update(lot="D2-03")
+        self.assertFault("neither a building nor a spot outdoors")
+
+    def test_room_that_does_not_exist(self):
+        one = next(r for r in self.rows if r["room"])
+        one["room"] = one["workplace"] + "_R99"
+        self.assertFault("does not belong to")
 
     def test_nobody_without_ties(self):
         self.rows[0]["ties"] = []

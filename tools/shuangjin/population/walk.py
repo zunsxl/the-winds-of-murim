@@ -33,12 +33,15 @@ from scipy.sparse.csgraph import connected_components, dijkstra
 from tools.shuangjin.common.frame import STAGE, load_city, lot_to_plan, plan
 from tools.shuangjin.engine.traversal import FLIGHTS, TOWER_FLIGHTS, routes
 from tools.shuangjin.survey import geom
+from tools.shuangjin.survey.ground import height as survey_height
 
 BEDS = {"SM_Bed_Plank": "Plank", "SM_Bed_Made": "Made", "SM_Bed_Canopy": "Canopy", "SM_Pallet": "Pallet"}
 CELL, EDGE = .5, .4  # m. EDGE is half the 80 cm a walker needs (dressing/ways.py)
 CLIMB = .45          # m, maxStepHeightCm of HeroMovement.json. The steepest flight rises .42 over the diagonal of a cell
 WINDOW = (-10., -30., 460., 560.)  # e0, s0, e1, s1. The two country roads go on beyond it
 SNAP, LEVEL = 5., 1.  # m, how far and how much higher or lower the ground may lie from a spot that is asked for
+LOOSE = .8           # m from the raster at which a spot needs ground of its own: a person beside a bridge stands on air
+STAIR = 1.5          # m, clear width of the den's outside stair (arch/landmarks/den.py)
 WALL = .6            # m, thickest wall between the two faces of one opening
 OUT = {"N": (0, -1), "S": (0, 1), "E": (1, 0), "W": (-1, 0)}
 # Openings the builders in arch/landmarks make and the room records leave out: room -> (side, east, south) in lot metres.
@@ -81,6 +84,12 @@ def beds():
             for room, rows in sorted(found.items()) for n, (at, kind) in enumerate(sorted(rows), 1)}
 
 
+def flight_ends(x, north, yaw, low, high, rises, going):
+    """Foot and head of a landmark flight in lot metres, from its row in traversal.py."""
+    run, turn = (rises - 1) * going, math.radians(yaw)
+    return (x, -north, low), (x - math.sin(turn) * run, -north - math.cos(turn) * run, high)
+
+
 class Net:
     """Points in plan metres and the legs between them."""
 
@@ -120,6 +129,7 @@ class Ground:
             for a, b in zip(row["line"], row["line"][1:]):
                 if max(a[2] - a[3], b[2] - b[3]) > CLIMB:
                     self._barrier(a, b)
+        self._outside_stairs()
         self.cells = np.flatnonzero(np.isfinite(self.high))
         self.points = np.c_[self.e.flat[self.cells], self.s.flat[self.cells], self.high.flat[self.cells]]
         i, j, _ = self.legs = self._legs()
@@ -155,10 +165,20 @@ class Ground:
         first, last = np.min(poly, 0)[1], np.max(poly, 0)[1]
         self.high = np.where(free, north + (south - north) * (self.s - first) / (last - first), self.high)
 
-    def _barrier(self, a, b):
+    def _outside_stairs(self):
+        """Nobody walks through the underside of a flight that starts on the quay. Its foot stays open."""
+        for owner, *row in FLIGHTS.values():
+            foot, head = flight_ends(*row)
+            if foot[2] < -.3:
+                lot = next(q for q in self.lots if q["id"] == owner)
+                a, b = (np.array(lot_to_plan(lot, *end[:2])) for end in (foot, head))
+                half = STAIR / 2 + EDGE
+                self._barrier(a + (b - a) * half / math.dist(a, b), b, half)
+
+    def _barrier(self, a, b, half=EDGE):
         """Masonry too high to step over. Without the cells beside it no leg is long enough to cross it."""
-        part = self._window((a, b), EDGE)
-        beside = geom.seg_dist(a, b, self.e[part], self.s[part])[0] < EDGE
+        part = self._window((a, b), half)
+        beside = geom.seg_dist(a, b, self.e[part], self.s[part])[0] < half
         self.high[part] = np.where(beside, np.nan, self.high[part])
         self.shut[part] |= beside
 
@@ -211,10 +231,9 @@ class House:
             self.openings(room)
         for stair in row.get("stairs") or ():
             self.flight((*stair["foot"], stair["from"]), (*stair["top"], stair["to"]))
-        for name, (owner, x, north, yaw, low, high, rises, going) in {**FLIGHTS, **TOWER_FLIGHTS}.items():
+        for owner, *flight in (*FLIGHTS.values(), *TOWER_FLIGHTS.values()):
             if owner == lot["id"]:
-                run, turn = (rises - 1) * going, math.radians(yaw)
-                self.flight((x, -north, low), (x - math.sin(turn) * run, -north - math.cos(turn) * run, high))
+                self.flight(*flight_ends(*flight))
         self.door = self.entrance(row.get("steps"))
 
     def spot(self, x, y, z):
@@ -352,6 +371,8 @@ class Walk:
         if found is None:
             raise ValueError(f"no walkable ground within {SNAP} m of ({e}, {s}, {h})")
         cell, lead = found
+        if lead > LOOSE and abs(survey_height(e, s) - self.net.points[cell][2]) > LEVEL:
+            raise ValueError(f"({e}, {s}) has nothing under it at the level of the way beside it")
         return Node(cell, lead, (e, s, self.net.points[cell][2] if h is None else h))
 
     def from_node(self, a):
