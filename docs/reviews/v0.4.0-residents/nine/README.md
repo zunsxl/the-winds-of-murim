@@ -1,6 +1,6 @@
 # Ninth city reading · 29 December 2026
 
-**20 of 24 residents passed both independent city reviews at `a1b7fb3d1`.** The Designer passed 21 and the independent Art Reviewer 22. 01, 09 and 11 passed one reader, 22 neither. Nobody blocked a decision, and both keep a model exception on everybody. The standard and the procedure are those of the [eighth reading](../eight/README.md). The [tenth reading](../ten/README.md) follows the repairs that this one asked for.
+**20 of 24 residents passed both independent city reviews at `a1b7fb3d1`.** The Designer passed 21 and the independent Art Reviewer 22. 01, 09 and 11 passed one reader, 22 neither. Nobody blocked a decision, and both keep a model exception on everybody. The standard and the procedure are those of the [eighth reading](../eight/README.md). The [tenth reading](../ten/README.md) of the repairs that this one asked for was not finished.
 
 | ID | Resident | Designer | Art Reviewer | Fault named |
 |---|---|---|---|---|

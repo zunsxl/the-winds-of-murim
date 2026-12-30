@@ -88,7 +88,7 @@ if (Rest.y > 8 && Rest.z < 153 && Main.x > .6375 && Main.x < .6475) a = 0;
 OWN = {'Hair': dict(DarkFrom=.05, DarkTo=.1), 'Attendant_Face': dict(MoustacheBed=.6)}
 # SHADOW  The lamp by the door (3.5 m off) threw his sleeves, hands, bell and beard on his own robe, and the coarse grid of its shadow
 #         map cut every edge into a comb. Only what throws the shadow moves here, 50 cm back along the lamp's rays, so it lies behind the
-#         cloth that the lamp sees. The visible body stays put, and his shadow on wall and floor stays the same. From the shins down
+#         cloth that the lamp sees. The visible body stays put. His shadow on the wall keeps the body but loses crown and pin. From the shins down
 #         the move fades out, so the shoes keep their shadow. In the shadow pass alone GetShadowReplaceState() is true.
 CAST = '''
 if (GetShadowReplaceState()) o += normalize(float3(-125.3, -326.8, -90)) * 50 * smoothstep(12, 55, Rest.z);

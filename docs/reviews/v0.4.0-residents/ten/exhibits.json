@@ -1,0 +1,628 @@
+{
+ "schemaVersion": 1,
+ "note": "Native crops, earlier build on the left and present on the right. The two cast sheets are reduced.",
+ "crops": [
+  {
+   "id": 4,
+   "view": "back__noon",
+   "build": "seventh",
+   "box": [
+    1150,
+    330,
+    1550,
+    730
+   ],
+   "at": [
+    0,
+    0
+   ],
+   "sha256": "e2f7810f4355d234297c87ad78a2f8e9a571faf136faed5a26c7a389cfc73e5b"
+  },
+  {
+   "id": 4,
+   "view": "back__noon",
+   "build": "now",
+   "box": [
+    1150,
+    330,
+    1550,
+    730
+   ],
+   "at": [
+    400,
+    0
+   ],
+   "sha256": "652a045ce4e7b2aa6973d6fc1f7ff38dbb58b71b8b54e97c25f200d2a4fcbe5b"
+  },
+  {
+   "id": 8,
+   "view": "shoulder__night",
+   "build": "seventh",
+   "box": [
+    1000,
+    680,
+    1400,
+    1080
+   ],
+   "at": [
+    808,
+    0
+   ],
+   "sha256": "87eb54b6b7f38dab931a8b277b0671591b301e384a45d7abce3fcbc210558ca7"
+  },
+  {
+   "id": 8,
+   "view": "shoulder__night",
+   "build": "now",
+   "box": [
+    1000,
+    680,
+    1400,
+    1080
+   ],
+   "at": [
+    1208,
+    0
+   ],
+   "sha256": "850c151fb30f5a6d3d8009f5c10b6328ddb78f684e3bafac309eec2ff17c00ff"
+  },
+  {
+   "id": 9,
+   "view": "left__noon",
+   "build": "seventh",
+   "box": [
+    1080,
+    600,
+    1480,
+    1000
+   ],
+   "at": [
+    1616,
+    0
+   ],
+   "sha256": "e8eebc5afdd9507cdc17cb0f22fec503ac84c7821ea339eef94ed1b7a19c78a7"
+  },
+  {
+   "id": 9,
+   "view": "left__noon",
+   "build": "now",
+   "box": [
+    1080,
+    600,
+    1480,
+    1000
+   ],
+   "at": [
+    2016,
+    0
+   ],
+   "sha256": "4ac8748b475a7214ba32dbbf13e2bf07ca7a14af2d6859a3adf14501004ba51c"
+  },
+  {
+   "id": 10,
+   "view": "right__night",
+   "build": "seventh",
+   "box": [
+    1080,
+    420,
+    1480,
+    820
+   ],
+   "at": [
+    2424,
+    0
+   ],
+   "sha256": "76718b1fbaf1d58cc4a230d0280a9629a2e03f56411b706a334232e467cd1d6f"
+  },
+  {
+   "id": 10,
+   "view": "right__night",
+   "build": "now",
+   "box": [
+    1080,
+    420,
+    1480,
+    820
+   ],
+   "at": [
+    2824,
+    0
+   ],
+   "sha256": "ef0593279e28ba04cbfcad67b92eae745e635b44eaf18b7e0e2ed065e8906f20"
+  },
+  {
+   "id": 12,
+   "view": "left__night",
+   "build": "seventh",
+   "box": [
+    1080,
+    430,
+    1480,
+    830
+   ],
+   "at": [
+    0,
+    400
+   ],
+   "sha256": "dfff9ff57a5141fc6d29685bd351148e7c8f95b5073a12d961afbb8f9dae206f"
+  },
+  {
+   "id": 12,
+   "view": "left__night",
+   "build": "now",
+   "box": [
+    1080,
+    430,
+    1480,
+    830
+   ],
+   "at": [
+    400,
+    400
+   ],
+   "sha256": "cb5f9de0b0c5ee6bd44b256524ca218710d671915e7ebf8ee7bdd590b3eafbf6"
+  },
+  {
+   "id": 18,
+   "view": "left__noon",
+   "build": "seventh",
+   "box": [
+    980,
+    640,
+    1380,
+    1040
+   ],
+   "at": [
+    808,
+    400
+   ],
+   "sha256": "558903719d7dc2551ef57ca2a5997b93f2b56bce24db61bab08e506f0dea89b7"
+  },
+  {
+   "id": 18,
+   "view": "left__noon",
+   "build": "now",
+   "box": [
+    980,
+    640,
+    1380,
+    1040
+   ],
+   "at": [
+    1208,
+    400
+   ],
+   "sha256": "9893dd2210e90a0c087146f2c4316eb551404a2829ea58cfd715062ac463e8e0"
+  },
+  {
+   "id": 20,
+   "view": "shoulder__noon",
+   "build": "seventh",
+   "box": [
+    1200,
+    600,
+    1600,
+    1000
+   ],
+   "at": [
+    1616,
+    400
+   ],
+   "sha256": "2cf408a659514449c2fac5bcc57e4d323d06fd5e7824af21c567a0bc0fe7ee95"
+  },
+  {
+   "id": 20,
+   "view": "shoulder__noon",
+   "build": "now",
+   "box": [
+    1200,
+    600,
+    1600,
+    1000
+   ],
+   "at": [
+    2016,
+    400
+   ],
+   "sha256": "69dbfe9e17bc06fc0ded8d241a69c8eede975e89ec50d846c96a0b4917ca9bb9"
+  },
+  {
+   "id": 22,
+   "view": "shoulder__night",
+   "build": "seventh",
+   "box": [
+    1080,
+    650,
+    1480,
+    1050
+   ],
+   "at": [
+    2424,
+    400
+   ],
+   "sha256": "06ff725471a623730e6e130db9d24b159eaca5f0d21f3bc4c1483579431348e7"
+  },
+  {
+   "id": 22,
+   "view": "shoulder__night",
+   "build": "now",
+   "box": [
+    1080,
+    650,
+    1480,
+    1050
+   ],
+   "at": [
+    2824,
+    400
+   ],
+   "sha256": "1da3d2fe87770a5329f0acd9ecd4466d6c0ef11f50fd53de2571363ec6a4901e"
+  },
+  {
+   "id": 6,
+   "view": "shoulder__noon",
+   "build": "seventh",
+   "box": [
+    1080,
+    430,
+    1480,
+    830
+   ],
+   "at": [
+    0,
+    800
+   ],
+   "sha256": "0f0ef6e875a3c4835d28a276b474ca1c238965bf1e2d6922adb34f8f95e5f901"
+  },
+  {
+   "id": 6,
+   "view": "shoulder__noon",
+   "build": "now",
+   "box": [
+    1080,
+    430,
+    1480,
+    830
+   ],
+   "at": [
+    400,
+    800
+   ],
+   "sha256": "2ced59b470fd41ae24c86eb87f33a126f775e28116706836d9d607a8373bb8a5"
+  },
+  {
+   "id": 7,
+   "view": "right__night",
+   "build": "seventh",
+   "box": [
+    1080,
+    560,
+    1480,
+    960
+   ],
+   "at": [
+    808,
+    800
+   ],
+   "sha256": "5ab0e146b03ffaf9188cef534f605ab3faeb010bfeff5a8ab7685d6ed5ce10e8"
+  },
+  {
+   "id": 7,
+   "view": "right__night",
+   "build": "now",
+   "box": [
+    1080,
+    560,
+    1480,
+    960
+   ],
+   "at": [
+    1208,
+    800
+   ],
+   "sha256": "364ae8a44e07f0a466434d3b2ce4fb845e7eecb10fc023e0ed407cc22c656daa"
+  },
+  {
+   "id": 11,
+   "view": "right__night",
+   "build": "seventh",
+   "box": [
+    880,
+    1000,
+    1280,
+    1400
+   ],
+   "at": [
+    1616,
+    800
+   ],
+   "sha256": "9b736d3c29e24aa33bda9bb924af204673a24c478323e43e140cb83375afd881"
+  },
+  {
+   "id": 11,
+   "view": "right__night",
+   "build": "now",
+   "box": [
+    880,
+    1000,
+    1280,
+    1400
+   ],
+   "at": [
+    2016,
+    800
+   ],
+   "sha256": "f083574b83ea01fccffebd7e6d6d5fc73511ce29a00731c75d869d69f7ec3892"
+  },
+  {
+   "id": 21,
+   "view": "right__night",
+   "build": "seventh",
+   "box": [
+    1080,
+    560,
+    1480,
+    960
+   ],
+   "at": [
+    2424,
+    800
+   ],
+   "sha256": "250233ceb3c57b56912723da9519f757f605499cacbf819e8aea355ab77b0fb1"
+  },
+  {
+   "id": 21,
+   "view": "right__night",
+   "build": "now",
+   "box": [
+    1080,
+    560,
+    1480,
+    960
+   ],
+   "at": [
+    2824,
+    800
+   ],
+   "sha256": "133a76712f68e91b0d6064c9e46f56f0bf1c3dffc52b8172396bb737b31bc51d"
+  },
+  {
+   "id": 23,
+   "view": "shoulder__night",
+   "build": "seventh",
+   "box": [
+    1080,
+    480,
+    1480,
+    880
+   ],
+   "at": [
+    0,
+    1200
+   ],
+   "sha256": "9b64caed850540ad89fbffcd783bea626fce8d30fd4f0cf79f825219114a302b"
+  },
+  {
+   "id": 23,
+   "view": "shoulder__night",
+   "build": "now",
+   "box": [
+    1080,
+    480,
+    1480,
+    880
+   ],
+   "at": [
+    400,
+    1200
+   ],
+   "sha256": "fe754593ffcaa1a5fcddcd91c7407945d1a1e17e77ce17f5a9f590265a754309"
+  },
+  {
+   "id": 16,
+   "view": "left__noon",
+   "build": "seventh",
+   "box": [
+    1180,
+    700,
+    1580,
+    1100
+   ],
+   "at": [
+    808,
+    1200
+   ],
+   "sha256": "696493237cb8531c29461ba04bcd990f869b20321dcc63d81e52a4a3ee464fc9"
+  },
+  {
+   "id": 16,
+   "view": "left__noon",
+   "build": "now",
+   "box": [
+    1180,
+    700,
+    1580,
+    1100
+   ],
+   "at": [
+    1208,
+    1200
+   ],
+   "sha256": "493e224479b991c2bc19da6188dff565cd7aa57b1a78f167f38a00df1d83f8a0"
+  },
+  {
+   "id": 17,
+   "view": "left__night",
+   "build": "seventh",
+   "box": [
+    1180,
+    430,
+    1580,
+    830
+   ],
+   "at": [
+    1616,
+    1200
+   ],
+   "sha256": "eee6d8663d41bb1e1a39146adc100acc925e8fe47bf010907750806f51b96335"
+  },
+  {
+   "id": 17,
+   "view": "left__night",
+   "build": "now",
+   "box": [
+    1180,
+    430,
+    1580,
+    830
+   ],
+   "at": [
+    2016,
+    1200
+   ],
+   "sha256": "b33ffb4e7cdf429da1c66ecd63354c5d3f82a22c877ab0e9f43f1cdc87671cf1"
+  },
+  {
+   "id": 1,
+   "view": "left__night",
+   "build": "seventh",
+   "box": [
+    1250,
+    400,
+    1650,
+    800
+   ],
+   "at": [
+    2424,
+    1200
+   ],
+   "sha256": "4d17f42e2dd9e68636629650ddcb4680941bb7dad5ca546095111dc4175c429b"
+  },
+  {
+   "id": 1,
+   "view": "left__night",
+   "build": "now",
+   "box": [
+    1250,
+    400,
+    1650,
+    800
+   ],
+   "at": [
+    2824,
+    1200
+   ],
+   "sha256": "f0a2b88bbf7a189a11a839e87343b3622525b9dd0a609a09133415bd2e27b30c"
+  },
+  {
+   "id": 7,
+   "view": "shoulder-closed__noon",
+   "build": "eighth",
+   "box": [
+    1130,
+    430,
+    1430,
+    730
+   ],
+   "sheet": "lids.webp",
+   "sha256": "e61a810bfad4e3b360d8ff874d0aeb3fbcc8c2587b621d15c68e4a54c3a3aafe"
+  },
+  {
+   "id": 7,
+   "view": "shoulder-closed__noon",
+   "build": "now",
+   "box": [
+    1130,
+    430,
+    1430,
+    730
+   ],
+   "sheet": "lids.webp",
+   "sha256": "c2814f119f4beba1b38c6135b0bb2f126b903704d5e2c7af44f87889c2627d65"
+  },
+  {
+   "id": 14,
+   "view": "shoulder-closed__noon",
+   "build": "eighth",
+   "box": [
+    1130,
+    430,
+    1430,
+    730
+   ],
+   "sheet": "lids.webp",
+   "sha256": "0f81b802d88ec3a278534729894fd90ead96bd589d2f771bbb1c44110e88ef06"
+  },
+  {
+   "id": 14,
+   "view": "shoulder-closed__noon",
+   "build": "now",
+   "box": [
+    1130,
+    430,
+    1430,
+    730
+   ],
+   "sheet": "lids.webp",
+   "sha256": "699ea35cf13a3286b8ae92edaeb922a3110525aa3570620fce27f74ea0417975"
+  },
+  {
+   "id": 15,
+   "view": "shoulder-closed__noon",
+   "build": "eighth",
+   "box": [
+    1130,
+    430,
+    1430,
+    730
+   ],
+   "sheet": "lids.webp",
+   "sha256": "cc8c66bf0d1de6c0a169e6bde9d4c0799862cb112edc6814123e0d3b2860754a"
+  },
+  {
+   "id": 15,
+   "view": "shoulder-closed__noon",
+   "build": "now",
+   "box": [
+    1130,
+    430,
+    1430,
+    730
+   ],
+   "sheet": "lids.webp",
+   "sha256": "5739ea840c3dc5a731b5b8dd17677f2605383f882c58859c1bce8ec87bb36329"
+  },
+  {
+   "id": 17,
+   "view": "shoulder-closed__noon",
+   "build": "eighth",
+   "box": [
+    1130,
+    430,
+    1430,
+    730
+   ],
+   "sheet": "lids.webp",
+   "sha256": "f5327346f45095c0487aeea0a09bf51daa63a8e799cf0d838690f80b6c39f3f0"
+  },
+  {
+   "id": 17,
+   "view": "shoulder-closed__noon",
+   "build": "now",
+   "box": [
+    1130,
+    430,
+    1430,
+    730
+   ],
+   "sheet": "lids.webp",
+   "sha256": "cc7584f85778210adbc158da66124c0adc16473a45e7944f198da9d4ad1c05fe"
+  }
+ ],
+ "files": {
+  "cast-01-12.webp": "838d95fbd5c8196922cb9d9bf052c210cddefa9cfd554170cf30903fee29570b",
+  "cast-13-24.webp": "805455ee3fcd347f454846bfb4ce00bed9af9a767acfddcd433d51c27fa7e506",
+  "lids.webp": "ee73cdb2d9c05f87212ed44752c341a0164fb702801499e977203293db525b4b",
+  "repairs.webp": "9d3670690f98a7a1b04e649786ba2249a5089ea3ecb7b59870e42afd9d3b8695"
+ }
+}

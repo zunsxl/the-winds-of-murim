@@ -2,17 +2,24 @@
 
 [Hand-off and next steps](handoff.md) · [Product spec](../../specs/v0.4.0.md) · [Technical spec](../../specs/v0.4.0-technical-spec.md) · [Character model minimum](../../character-model-standard.md) · [The delivered study](../../../ArtSource/Characters/ShuangjinR2/README.md)
 
-**29 December 2026 · 10 of 24 residents passed both independent city reviews at `5a34cd326`. AC-009 remains open.** See the [independent assessments and frame evidence](seven/README.md). This covers the in-city integration of the second-pass residents. Only the owner can accept the [delivered-model exceptions](#exceptions-in-the-models). PR #131 stays a draft.
+**29 December 2026 · The owner approved all 24 residents as they stand at `44bfa58c8` ([DEC-180](../../decisions.md#character-direction)).** That is the owner's acceptance and not a pass by the readers. In the last complete reading 20 of 24 passed both. The approval covers the [exceptions in the models](#exceptions-in-the-models) and the [points left open](handoff.md#points-left-open). PR #131 stays a draft.
 
-[![Residents 01 to 12 through the player lens, noon beside 22:30](seven/cast-01-12.webp)](seven/cast-01-12.webp)
+[![Residents 01 to 12 through the player lens, by day and by lamplight, from the front and one side](ten/cast-01-12.webp)](ten/cast-01-12.webp)
 
-[![Residents 13 to 24 through the player lens, noon beside 22:30](seven/cast-13-24.webp)](seven/cast-13-24.webp)
+[![Residents 13 to 24 in the same four views](ten/cast-13-24.webp)](ten/cast-13-24.webp)
 
 ## Current reading
 
-The Designer passed 10 and the independent Art Reviewer passed 16. Only one reader passed 6, and neither passed 8. Neither reader reported a blocked decision. Both readers found player-visible faults on 04, 08, 09, 10, 12, 18, 20 and 22. The Designer alone also returned 06, 07, 11, 15, 21 and 23. Both passed the porter and lantern maker after their changes. The earlier joint total was 15. Seven earlier joint passes did not repeat. The new readers found several of those issues in additional side views or when comparing with earlier evidence.
+| Reading | Build | Designer | Art Reviewer | Passed both |
+|---|---|---|---|---|
+| [Tenth](ten/README.md), unaided part only | `44bfa58c8` | 19 | 24 | no final tally |
+| [Ninth](nine/README.md) | `a1b7fb3d1` | 21 | 22 | **20** |
+| [Eighth](eight/README.md) | `20e141cd9` | 14 | 15 | 13 |
+| [Seventh](seven/README.md) | `5a34cd326` | 10 | 16 | 10 |
 
-## Changes since the merged-game re-check
+Each reading had two new readers, and each looked at the whole cast. A vote from one reading cannot be combined with one from another.
+
+## Changes up to the seventh reading
 
 The owner requested further work after the initial fix rounds. The [candidate comparison](seven/changes.webp) shows before and after crops from the original draft and the new build. The city, lamps, weather, hero, delivered character meshes and maps are unchanged.
 
@@ -130,7 +137,7 @@ Nothing was changed for these. They were read from the pictures and the delivere
 
 ## Exceptions in the models
 
-Both reviewers named faults that lie in the delivered models. Nothing in a model was changed. **Only the owner can accept them.** All show at 2 m unless marked otherwise.
+Both reviewers named faults that lie in the delivered models. Nothing in a model was changed. **The owner accepted them for these 24 on 29 December 2026 ([DEC-180](../../decisions.md#character-direction)).** All show at 2 m unless marked otherwise.
 
 | No. | Person | Fault |
 |---|---|---|

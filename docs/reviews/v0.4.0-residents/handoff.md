@@ -2,41 +2,43 @@
 
 29 December 2026 · [Draft PR #131](https://github.com/zunsxl/the-winds-of-murim/pull/131) · [Review record](README.md) · [Product spec](../../specs/v0.4.0.md) · [Technical spec](../../specs/v0.4.0-technical-spec.md)
 
-**10 of 24 residents passed both independent city reviews at `5a34cd326`. AC-009 remains open.** The owner requested a further pass on the whole cast. The [latest record](seven/README.md) names the game revision, the two independent readers and the frames they judged. Keep this hand-off, the review records, debt list, aliases, known points, controls and all earlier verdicts away from new readers until their unaided notes are saved.
+**The owner approved all 24 residents as they stand at `44bfa58c8` ([DEC-180](../../decisions.md#character-direction)).** In the last complete independent reading, the [ninth](nine/README.md), 20 of 24 passed both readers. The [tenth](ten/README.md) was stopped after its unaided part. Before any new reading keep this hand-off, all review records, the debt list, aliases, known points and earlier verdicts away from the readers until their unaided notes are saved. Since 29 December 2026 the `AGENTS.md` on `main` names the reviewer model for blind visual reviews. The readings recorded here used Claude Opus 5.6.
 
-## The 14 open city decisions
+## Points left open
 
-The [Designer](seven/D-final.md) and [Art Reviewer](seven/R-final.md) each judged all 24 on `5a34cd326`. The [merge check](seven/README.md#integration-with-main) repeats the player views after integrating main. It carries no new votes. The [fifth reading](five/README.md) passed 15 twice. The latest readers both passed 01 and 14, but seven of the earlier joint passes did not repeat. Read the [changes of judgement](seven/README.md#from-the-fifth-reading-to-the-seventh) alongside the numerical checks. The [matched player views](seven/changed.webp) show the same angles across builds. Do not carry forward a pass from a different reading.
+Accepted by the owner with the approval. They are the first places to look at if somebody works on the cast again.
 
-### Both returned these eight
-
-| Resident | Player-visible issue | Next check |
-|---|---|---|
-| 04 · Den runner | Yellow cuts at a dark notch on the back of the cape | Character Art should inspect the folded faces 63755 and 63685 and the lining through the idle. [Native comparison](seven/temple-and-cape.webp). Check winding before adding any fill |
-| 08 · Dumpling cook | Two bands still cross the wrist under the lamp | Compare wrist normals and the hand finish through the fold in [both lights](seven/README.md#light-and-skin). The turn relieved the deepest shadow. Check the steamer rings separately as scenery |
-| 09 · Scales inspector | Triangular steps interrupt the raised cuff | Inspect the rolled lining at +30° noon with and without the cloth detail. Confirm it stays closed against the wrist at night |
-| 10 · Customs scribe | Dotted lock beside the cheek at −30° night | Measure coverage on that exact oblique projection, then check several consecutive frames. The [frontal correction](seven/README.md#hair) and [forehead fix](six/10-plus.webp) do not settle the side view |
-| 12 · Guild broker | Skin-coloured fringe below the earring at night | Trace the remaining neck edge through +30° and straight ahead. Check the [two separate corrections](seven/README.md#cloth) against the narrow edge below the overlap |
-| 18 · Weaver | Two black cuts below the lit armhole | Separate self-shadow from a folded or open edge at +30° noon. Inspect the inner lapel from both sides |
-| 20 · Water carrier | Grain ends sharply across a lit collarbone | Match roughness, pore detail and colour over the boundary at both ±30° views. The shoulder leather no longer blows out |
-| 22 · Temple attendant | Shorter moustache hook on Low and a brighter face crossing 8 m | Inspect the silhouette at −12° and −20° on each level. Separate the [fixed-camera hair sample](seven/switches.webp) from the exposure history of the approach. Also recheck the [dark rain diagnostic](seven/22-rain.webp) |
-
-### The Designer returned six more
-
-| Resident | Next check |
+| Resident | What a strict reader named last |
 |---|---|
-| 06 · Fish seller | Check the gap between the knot and basket loop from behind. The earlier throat line is faint |
-| 07 · Skein dyer | Trace the second notch on the inner lapel at −30° night. Check the crossing with light from both sides |
-| 11 · Yamen constable | Inspect the thumb web by day and the blue wedge at night. Keep the improved quilt separate from the hand finding |
-| 15 · Martial instructor | The dotted border on the low front patch disappears between 7.98 and 8.02 m. Check thread coverage in the fixed pair and automatic approach |
-| 21 · Offering florist | Inspect the remaining break in the inner binding at the bottom of the V, especially −30° night |
-| 23 · Signal keeper | Trace the irregular dark patch from jaw to collar at night and +30°. Preserve the improvement to eye glare |
+| 02 · Lighter pilot | A paler, torn-edged wedge of skin in front of the right ear, from one side |
+| 03 · Shipwright | Blue-black smears on the lit left cheek at night |
+| 05 · Tea factor | By day the face is pale in a dim room while the hands stay brown |
+| 09 · Scales inspector | Sooty, ragged patches on the lit left shoulder at night |
+| 21 · Offering florist | A pale line with a dark smudge on the right cheek at night |
+| 22 · Temple attendant | At night his shadow on the wall has no crown and pin. A repair of the tenth build caused it |
 
-Character Art owns geometry, bindings, hair coverage and grip. Technical Art owns the skin, filtering and shadow response. Runtime and Technical Art should check switches together. The delivery is pinned. A repair to the artist’s source needs an owner decision and a new verified delivery. Retest the affected and neighbouring views before two fresh whole-cast readings.
+04 has a violet mark on her left cheek. The approved first cast shows the same mark, and no document names it. Several readers asked whether it is meant.
 
 ## Owner decisions
 
-**Leave the PR in draft.** Marking it ready starts release processing. The owner decides readiness and the [remaining questions](../../specs/v0.4.0.md#open-questions), particularly [model exceptions](README.md#exceptions-in-the-models), helper joints, custom hair shading, face maps, late detail switches and standing places. No source artwork was repainted. No model exception was accepted. This slice keeps `VERSION` at 0.3.0.
+The owner accepted the [model exceptions](README.md#exceptions-in-the-models) for these 24. **PR #131 is still a draft.** Marking it ready starts release processing and stays with the owner, as do the remaining [open questions](../../specs/v0.4.0.md#open-questions). No source artwork was repainted. This slice keeps `VERSION` at 0.3.0.
+
+### Repairs that go beyond finish
+
+Each stands in one file of `tools/ue_import/resident_fits` and can be taken out alone.
+
+| Resident | Change |
+|---|---|
+| 01, 06, 09, 11, 17, 19, 22, 24 | Broad light painted into the face maps is evened out on both skin charts. 01 also has one smooth normal field over the right cheek |
+| 02 | The woven backing under the straw cape takes the straw’s colour, the damp patch on the skirt is paler, the chin strap is redrawn as one band |
+| 09 | All his hair is a little darker, so that goatee and moustache match. Red blots on the chin are covered |
+| 11 | The right sleeve fills out by up to 1.2 cm under the arm plates, and the plates lean in |
+| 14 | The brow pads are 5 mm flatter and their loose hair cards are gone |
+| 17 | The hat’s brim reaches 4.5 cm further on the sunny side and its rim is even |
+| 18 | The dark patches on the cheekbones are lighter |
+| 20 | The web of ridges on the vest’s left shoulder lies flat. A notch in the shirt’s edge is filled |
+| 22 | In the shadow pass alone his body stands 50 cm further from the door lamp |
+| 23 | The side locks taper towards the bottom, so a little more of each ear shows |
 
 ## If the cast or the city changes
 
@@ -46,7 +48,8 @@ Character Art owns geometry, bindings, hair coverage and grip. Technical Art own
 2. After any placement change run `python -B -m tools.shuangjin.residents.build_data` and `python -B -m tools.shuangjin.residents.survey`. All 24 now pass with exit code 0. The figures compare lamps before the city multiplier of 0.24.
 3. Check the sole fits with `python -B -m tools.shuangjin.residents.soles --check`. Run `python -B tools/shuangjin/engine/build_cpp.py` when C++ changes, then `python -B tools/shuangjin/engine/tests.py Residents+Hero+Camera+Hook` and `python -B -m unittest tools.shuangjin.residents.test_residents tools.ue_import.test_import_residents tools.shuangjin.residents.test_soles`.
 4. Use the shared DCC queue. Keep the revision and all inputs fixed while `python -B -m tools.shuangjin.residents.capture` runs. The tool checks the evaluated face, rendered level and garment material level. Read the actual shots for sight lines and exposure. Use `--presets epic --conditions rainnoon --views portrait,figure` separately for the rain check. Capture both sides of a detail transition in one uninterrupted session. The [frame table](seven/frames.tsv) lists the verified images.
-5. Under [PROC-004](../../decisions.md#standing-rules), run `python -B -m tools.shuangjin.residents.packets <fresh-name>`. Assign the entire D folder to a new Designer and the entire R folder to an independent read-only Art Reviewer. Both inspect all the native PNGs. Freeze the unaided records first. Then disclose the identity map, guides, approved controls, prior findings and relevant live evidence separately. Keep the readers’ verdicts apart. Record both on the implementation branch, preserving the disagreements. One player-visible city fault returns that resident for work and a fresh reading. The standard for AC-009 remains both readers passing all 24.
+5. For a fault at one place write a repair in `tools/ue_import/resident_fits` ([guide](../../../tools/ue_import/resident_fits/README.md)). Check it with `python -B tools/ue_import/check_fits.py`, then import that person with the changed surfaces, for example `--masters Body Lock`. Before a commit import and verify all 24.
+6. Under [PROC-004](../../decisions.md#standing-rules), run `python -B -m tools.shuangjin.residents.packets <fresh-name>`. Assign the entire D folder to a new Designer and the entire R folder to an independent read-only Art Reviewer. Both inspect all the native PNGs. Freeze the unaided records first. Then disclose the identity map, guides, approved controls, prior findings and relevant live evidence separately. Keep the readers’ verdicts apart. Record both on the implementation branch, preserving the disagreements. One player-visible city fault returns that resident for work and a fresh reading. The standard for AC-009 remains both readers passing all 24.
 
 ## Things to recheck
 
@@ -58,11 +61,9 @@ Character Art owns geometry, bindings, hair coverage and grip. Technical Art own
 
 ## Local evidence
 
-Preserve the local evidence before removing a worktree. In `t3-1990ae64-a681a7a68952f822`, under `Saved/Residents`, retain `controls-f0839f65a`, `round-four`, `trial-c`, `trial-d`, `round-five`, `packets`, `reading`, `verdicts`, `controls`, `repeat-five`, `ordered-five`, `edges-five`, `arc-five`, `compare-walk-five`, `temple-five`, `continuous-five` and `work`. The [fifth ledger](five/capture.json) refers to those frames. Also retain `round-seven`, `arc-seven`, `edges-seven`, `ordered-seven`, `after-merge`, `trial-pair-g` and `maker-east` in the same worktree, including all full-resolution PNGs and their sidecars. In the seven folder and signed records, `captures` is the name used during the reading. The full set was archived as `round-seven` before integrating main. The merge repeat is in `after-merge`. Keep the original target references local.
+Preserve the local evidence before removing a worktree. In `t3-ecfe428b-ba7f1fa0db1fab0a`, under `Saved/Residents`, retain `round-eight`, `round-nine` and `round-ten` (the full frames with their records), `before` (the seventh build at the same cameras), `packets`, `keys` (alias keys and the frozen originals), `reading`, `train` (every trial with its repairs and pictures) and `diag`. `diag/probe.py` tells which triangle, slot and bind position lies under a pixel of a captured frame. `diag/round-five-unused` holds unfinished repairs for the five spots above.
 
-The temporary checkout for `d5210a113` was no longer available during the sixth source comparison. The [sixth archive](six/README.md) distinguishes the recovered records and the exhibits copied earlier from the missing raw frames. Keep the working evidence for further readings in a durable archive before any temporary checkout is retired. Store external comparison images outside version control.
-
-The original hand-off locates the first three image sets, briefs, keys, notes and `ARCH-003/mutate.py` in `t3-5835e4d9-f074340ef3163193` on the linked PC. Retain those materials there. The 28 further deliberate faults remain unrun. The [debt list](../../tech-debt.md) keeps the other findings.
+The records of rounds four to seven name folders in `t3-1990ae64-a681a7a68952f822`. That worktree is not on the PC where rounds eight to ten were made. The first three sets are in `t3-5835e4d9-f074340ef3163193`. Keep external comparison images outside version control.
 
 ## Limits
 
