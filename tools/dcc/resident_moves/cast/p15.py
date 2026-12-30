@@ -140,9 +140,9 @@ def laid(b, clip, down):
         if s >= 1.:
             return out
         now = np.eye(4)
-        now[:3, :3] = m._part(over, ease(s / .58)) @ first[:3, :3]
-        across, fall = ease(s / .85), ease((s - .06) / .82)
-        at = here + (there - here) * (across, across, fall) - (.07 * np.sin(np.pi * min(1., s / .9)) ** 2, 0., 0.)      # past the shoulder, not under it
+        now[:3, :3] = m._part(over, ease(s / .52)) @ first[:3, :3]
+        across, fall = ease(s / .85), ease((s - .02) / .74)
+        at = here + (there - here) * (across, across, fall)
         now[:3, 3] = at - now[:3, :3] @ palm
         now[2, 3] += max(0., .006 * min(1., 8. * s) - (points @ now[2, :3] + now[2, 3]).min())
         w = ease(s / .15)
