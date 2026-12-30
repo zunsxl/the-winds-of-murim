@@ -96,6 +96,21 @@ struct FKnownPlaces
 	TSet<FString> Haunts;
 };
 
+TSet<FString> ReadHaunts(const TArray<TSharedPtr<FJsonValue>>& Rows)
+{
+	TSet<FString> Out;
+	for (const TSharedPtr<FJsonValue>& Value : Rows)
+	{
+		const TSharedPtr<FJsonObject>* Object = nullptr;
+		FString Id;
+		if (Value.IsValid() && Value->TryGetObject(Object) && ReadPlaceId(**Object, TEXT("id"), Id))
+		{
+			Out.Add(Id);
+		}
+	}
+	return Out;
+}
+
 FString VisitTo(const FRoutineRow& Row)
 {
 	return FString::Printf(TEXT("@%d"), Row.Routine.ResidentId);
@@ -183,6 +198,24 @@ void SettleDays(TArray<FRoutineRow>& Rows, FKnownPlaces& Known, const FMurimCloc
 		}
 	}
 }
+
+/** One line for each entry that was dropped. */
+TArray<FString> ListDropped(const TArray<FRoutineRow>& Rows, const FKnownPlaces& Known)
+{
+	TArray<FString> Out;
+	for (const FRoutineRow& Row : Rows)
+	{
+		// Of a sound row whose number is taken, the validator only says that it is listed twice
+		if (!Row.Refusal.IsEmpty() || Known.Hosts.FindRef(VisitTo(Row)) == &Row)
+		{
+			for (const FString& Dropped : Row.Dropped)
+			{
+				Out.AddUnique(Dropped);
+			}
+		}
+	}
+	return Out;
+}
 } // namespace
 
 bool FMurimRoutineData::Load(TArray<FMurimResidentRoutine>& OutRoutines, const FMurimClockConfig& Clock,
@@ -214,15 +247,7 @@ bool FMurimRoutineData::Load(TArray<FMurimResidentRoutine>& OutRoutines, const F
 	}
 
 	FKnownPlaces Known;
-	for (const TSharedPtr<FJsonValue>& Value : HauntRows)
-	{
-		const TSharedPtr<FJsonObject>* Object = nullptr;
-		FString Id;
-		if (Value.IsValid() && Value->TryGetObject(Object) && ReadPlaceId(**Object, TEXT("id"), Id))
-		{
-			Known.Haunts.Add(Id);
-		}
-	}
+	Known.Haunts = ReadHaunts(HauntRows);
 	TArray<FRoutineRow> Rows;
 	for (const TSharedPtr<FJsonValue>& Value : ResidentRows)
 	{
@@ -232,21 +257,13 @@ bool FMurimRoutineData::Load(TArray<FMurimResidentRoutine>& OutRoutines, const F
 	}
 	SettleDays(Rows, Known, Clock);
 
-	TArray<FString> Warnings;
+	TArray<FString> Warnings = ListDropped(Rows, Known);
 	if (Rows.IsEmpty())
 	{
 		Warnings.Add(TEXT("the files hold no rows"));
 	}
 	for (FRoutineRow& Row : Rows)
 	{
-		// Of a sound row whose number is taken, the validator only says that it is listed twice
-		if (!Row.Refusal.IsEmpty() || Known.Hosts.FindRef(VisitTo(Row)) == &Row)
-		{
-			for (const FString& Dropped : Row.Dropped)
-			{
-				Warnings.AddUnique(Dropped);
-			}
-		}
 		Row.Routine.Unreadable = Row.Refusal;
 		OutRoutines.Add(MoveTemp(Row.Routine));
 	}
