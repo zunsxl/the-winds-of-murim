@@ -20,3 +20,13 @@ FIT = {'Hemp': dict(move='...', paint='...', bend='...')}      # {slot: {stage: 
 `Rest` is the vertex in the bind pose, in cm and before any animation or `move`. `Main` and `Detail` are both UV sets as imported. `Msk` is skin, eye, hair after repairs and `W` the weight of hemp, silk, leather and quilt. `Level` is the detail level shown. `Depth` is the distance to the camera in cm. `Shut` runs from 0 to 1 as the lids close, and stays 0 on cloth. `Side`, `Ahead` and `Up` are the axes of `move` in tangent space, so `n = normalize(lerp(n, Side * d.x + Ahead * d.y + Up * d.z, weight))` points a normal along `d` on every chart. No `return`. A repair must fade out at its rim and hold on all three meshes. Moves assume the present stance.
 
 `python -B tools/ue_import/check_fits.py [NN]` compiles them in a second without Unreal. After a change run `python -B tools/ue_import/import_residents.py import --ids NN --masters Body Tile Lock`, naming the surfaces that the change touches.
+
+## Load and tools set aside
+
+[aside.json](aside.json) says for each person which vertices are the load, the tool in the left hand and the one in the right. [aside.py](aside.py) turns it into a vertex node of `Tile` and `Card`. The custom primitive data slot `Aside` (3) picks the person: **the resident's number folds that person's things onto one point inside the body, and 0 leaves the surface exactly as it was.** No other surface may read the slot. Meshes and instances are not touched.
+
+`python tools/dcc/resident_moves/things_surface.py` writes the file from [things.json](../../dcc/resident_moves/things.json) and proves it on all three detail levels: no thing stays behind, no cloth goes, no triangle is torn. Then run `python -B tools/ue_import/import_residents.py surfaces --masters Tile Card`, and `python -B tools/dcc/resident_moves/things_meshes.py` for the same things as meshes of their own. `import_residents.py verify` reads the nodes back.
+
+## Resting on a seat
+
+The last vertex node of every surface but the eyes, the tear line and the mouth. While somebody sits or lies, each vertex that hangs below the top of the seat or bed and over its footprint is raised to between 0.2 and 1 mm above it. The deeper it hung, the lower it lies, so coat, skirt and skin keep their order. It is the rule of [settle.py](../../dcc/resident_moves/settle.py), which puts them all on one plane. Primitive data slots, in world cm and degrees: 4 height (0 without a seat), 5 and 6 middle, 7 and 8 half sizes along its own axes, 9 yaw. After a change to this node build all five: `python -B tools/ue_import/import_residents.py surfaces --masters Body Tile Card Lock Strand`.

@@ -1,0 +1,214 @@
+"""Photograph the residents in Unreal with their things on, off, and off with the same things beside them as meshes of their own.
+
+    python -B tools/dcc/resident_moves/things_proof.py shoot NAME [--ids 1 7] [--states on]       # Saved/ResidentMoves/proof/NAME
+    Saved/ResidentMoves/venv/Scripts/python.exe tools/dcc/resident_moves/things_proof.py compare BEFORE AFTER
+    ... sheet NAME [--states on off swap]
+
+States: on, again (the same once more, which shows how much two pictures differ by themselves), off, off1, off2 (the reduced
+meshes), swap (off, with SM_..._Left, _Right and _Load in their place), seat (whatever hangs through a turned block rests on it).
+"""
+import argparse
+import json
+import os
+from pathlib import Path
+import sys
+import traceback
+
+ROOT = Path(__file__).resolve().parents[3]
+OUT = ROOT / 'Saved/ResidentMoves/proof'
+CONTENT = '/Game/Characters/Residents'
+STATES = 'on', 'again', 'off', 'off1', 'off2', 'swap', 'seat'
+VIEWS = dict(front=25., back=205.)
+SIZE = 900, 1200
+ASIDE, SEAT = 3, 4
+BLOCK = 45., 6., -4., 34., 16., 20.      # height, middle, half sizes and yaw of the block, as in the slots from SEAT on
+
+
+def shoot(name, ids, states):
+    import things_unreal
+    return 0 if things_unreal.run(__file__, dict(name=name, ids=ids, states=states), OUT / name / 'log.txt', '-RenderOffscreen') else 1
+
+
+def far_apart(pair):
+    """The most and the mean by which two pictures differ, in steps of 256, and how many pixels differ by more than 8."""
+    import numpy as np
+    from PIL import Image
+    first, second = (np.asarray(Image.open(path).convert('RGB'), 'i4') for path in pair)
+    far = np.abs(first - second).max(2)
+    return int(far.max()), float(far.mean()), int((far > 8).sum())
+
+
+def compare(before, after):
+    """Today's surfaces against the new ones, then the body with its things against the body beside the same things as meshes.
+    Each row also has two pictures of the same thing, which never match to the last step because hair and shadows are dithered."""
+    from concurrent.futures import ThreadPoolExecutor
+    worst = 0
+    with ThreadPoolExecutor(6) as pool:
+        for title, first, second in (('before and after, things on', (before, 'on'), (after, 'on')), ('things on and things swapped', (after, 'on'), (after, 'swap'))):
+            shots = [p.name.removesuffix(f'_{second[1]}.png') for p in sorted((OUT / second[0]).glob(f'*_{second[1]}.png'))]
+            file = lambda where, shot: OUT / where[0] / f'{shot}_{where[1]}.png'
+            told = list(pool.map(far_apart, [(file(first, s), file(second, s)) for s in shots]))
+            usual = list(pool.map(far_apart, [(file(first, s), file((first[0], 'again'), s)) for s in shots]))
+            print(f'{title}, {len(shots)} pictures. Most, mean, pixels over 8 | the same of two shots of one state')
+            for shot, row, normal in sorted(zip(shots, told, usual), key=lambda r: r[2][2] - r[1][2])[:8]:
+                print('  {} | {} {:.4f} {} | {} {:.4f} {}'.format(shot, *row, *normal))
+            worst = max([worst, *(row[2] - normal[2] for row, normal in zip(told, usual))])
+    return worst
+
+
+def sheet(name, states, ids):
+    """One picture per four people: a row for each state, front and back."""
+    from PIL import Image
+    wide, high = 300, 400
+    for n in range(0, len(ids), 4):
+        group = ids[n:n + 4]
+        out = Image.new('RGB', (2 * wide * len(group), high * len(states)))
+        for k, i in enumerate(group):
+            for r, state in enumerate(states):
+                for v, view in enumerate(VIEWS):
+                    shot = Image.open(OUT / name / f'{i:02d}_{view}_{state}.png').convert('RGB').crop((75, 150, 825, 1150)).resize((wide, high), Image.LANCZOS)
+                    out.paste(shot, ((2 * k + v) * wide, r * high))
+        out.save(OUT / name / f'sheet_{group[0]:02d}.jpg', quality=92)
+        print(OUT / name / f'sheet_{group[0]:02d}.jpg')
+
+
+def main(arguments):
+    parser = argparse.ArgumentParser()
+    parser.add_argument('step', choices=('shoot', 'compare', 'sheet'))
+    parser.add_argument('names', nargs='+')
+    parser.add_argument('--ids', type=int, nargs='+', default=list(range(1, 25)))
+    parser.add_argument('--states', nargs='+', choices=STATES, default=list(STATES))
+    a = parser.parse_args(arguments)
+    if a.step == 'shoot':
+        return shoot(a.names[0], a.ids, a.states)
+    if a.step == 'sheet':
+        sheet(a.names[0], a.states, a.ids)
+        return 0
+    print('pixels over 8 beyond the usual difference:', compare(*a.names))
+    return 0
+
+
+# Everything below runs inside Unreal -----------------------------------------------------------------------------------
+
+def keys():
+    found = {}
+    for path in (ROOT / 'Content/Characters/Residents').glob('*/SK_SJ2_*.uasset'):
+        found[int(path.stem.split('_')[2])] = path.stem.removeprefix('SK_')
+    return found
+
+
+class Studio:
+    def __init__(self):
+        self.world = ue.get_editor_subsystem(ue.UnrealEditorSubsystem).get_editor_world()
+        self.actors = ue.get_editor_subsystem(ue.EditorActorSubsystem)
+        for actor in self.actors.get_all_level_actors():
+            if isinstance(actor, (ue.StaticMeshActor, ue.ExponentialHeightFog, ue.VolumetricCloud, ue.Light)):
+                self.actors.destroy_actor(actor)
+        self.target = ue.RenderingLibrary.create_render_target2d(self.world, *SIZE, ue.TextureRenderTargetFormat.RTF_RGBA8_SRGB)
+        self.eye = self.spawn(ue.SceneCapture2D)
+        part = self.part = self.eye.capture_component2d
+        part.set_editor_properties(dict(texture_target=self.target, capture_source=ue.SceneCaptureSource.SCS_FINAL_COLOR_LDR, capture_every_frame=False,
+                                        capture_on_movement=False, always_persist_rendering_state=False, fov_angle=22.))
+        look = part.get_editor_property('post_process_settings')
+        look.set_editor_properties(dict(override_auto_exposure_method=True, auto_exposure_method=ue.AutoExposureMethod.AEM_MANUAL,
+                                        override_auto_exposure_apply_physical_camera_exposure=True, auto_exposure_apply_physical_camera_exposure=False,
+                                        override_auto_exposure_bias=True, auto_exposure_bias=.5))
+        part.set_editor_property('post_process_settings', look)
+        floor = self.spawn(ue.StaticMeshActor)
+        floor.static_mesh_component.set_static_mesh(ue.load_asset('/Engine/BasicShapes/Cube'))
+        floor.set_actor_scale3d(ue.Vector(6., 6., .1))
+        floor.set_actor_location(ue.Vector(0., 0., -5.), False, False)
+
+        for turn, tilt, lux in ((-115., -38., 7.), (65., -30., 7.), (170., -55., 2.)):      # one ahead, one behind, one from the side
+            sun = self.spawn(ue.DirectionalLight)
+            sun.root_component.set_mobility(ue.ComponentMobility.MOVABLE)
+            sun.set_actor_rotation(ue.Rotator(pitch=tilt, yaw=turn, roll=0.), False)
+            sun.light_component.set_intensity(lux)
+            sun.light_component.set_editor_property('atmosphere_sun_light', False)
+
+    def spawn(self, kind):
+        return self.actors.spawn_actor_from_class(kind, ue.Vector(), ue.Rotator(), transient=True)
+
+    def look(self, view):
+        import math
+        a, far = math.radians(view), 520.
+        # The mesh faces +Y, and its left is +X.
+        spot = ue.Vector(far * math.sin(a), far * math.cos(a), 150.)
+        self.eye.set_actor_location_and_rotation(spot, ue.MathLibrary.find_look_at_rotation(spot, ue.Vector(0., 0., 98.)), False, False)
+        for _ in range(3):
+            self.part.capture_scene()
+
+
+def stand(studio, mesh, place=None):
+    """A thing in its own actor. In the bind pose it stands where it was modelled."""
+    actor = studio.spawn(ue.StaticMeshActor)
+    actor.static_mesh_component.set_mobility(ue.ComponentMobility.MOVABLE)
+    actor.static_mesh_component.set_static_mesh(mesh)
+    actor.static_mesh_component.set_custom_primitive_data_float(0, 1.)
+    if place:
+        actor.set_actor_transform(place, False, False)
+    return actor
+
+
+def beside(studio, state, home, name):
+    """What stands next to the body in this state, made anew each time so that no cached shadow of it is left."""
+    if state == 'swap':
+        paths = [f'{home}/SM_{name}_{what}' for what in ('Left', 'Right', 'Load')]
+        return [stand(studio, ue.load_asset(path)) for path in paths if ue.EditorAssetLibrary.does_asset_exist(path)]
+    if state == 'seat':
+        top, x, y, half_x, half_y, yaw = BLOCK
+        return [stand(studio, ue.load_asset('/Engine/BasicShapes/Cube'), ue.Transform(ue.Vector(x, y, top - 3.), ue.Rotator(pitch=0., yaw=yaw, roll=0.),
+                                                                                     ue.Vector(half_x / 50., half_y / 50., .06)))]
+    return []
+
+
+def person(studio, i, name, states, folder, first):
+    home = f'{CONTENT}/{name.split("_", 2)[2]}'
+    actor = studio.spawn(ue.SkeletalMeshActor)
+    body = actor.skeletal_mesh_component
+    body.set_skeletal_mesh_asset(ue.load_asset(f'{home}/SK_{name}'))
+    body.set_custom_primitive_data_float(0, 1.)
+    for state in states:
+        own = beside(studio, state, home, name)
+        body.set_custom_primitive_data_float(ASIDE, 0. if state in ('on', 'again', 'seat') else float(i))
+        for k, value in enumerate(BLOCK):
+            body.set_custom_primitive_data_float(SEAT + k, value if state == 'seat' else 0.)
+        level = {'off1': 1, 'off2': 2}.get(state, 0)
+        body.set_custom_primitive_data_float(2, float(level))
+        body.set_forced_lod(level + 1)
+        for _ in range(6 if state == 'swap' and i == first else 2 if state in ('on', 'off', 'swap') else 1):     # surfaces compile when first drawn
+            for angle in VIEWS.values():
+                studio.look(angle)
+            ue.AutomationLibrary.finish_loading_before_screenshot()
+        for view, angle in VIEWS.items():
+            studio.look(angle)
+            ue.RenderingLibrary.export_render_target(studio.world, studio.target, str(folder), f'{i:02d}_{view}_{state}.png')
+        for thing in own:
+            studio.actors.destroy_actor(thing)
+    studio.actors.destroy_actor(actor)
+    ue.log(f'[THINGS] {i:02d} {name}')
+
+
+def inside():
+    try:
+        job = json.loads(os.environ['THINGS_JOB'])
+        studio, names = Studio(), keys()
+        for command in ('r.AntiAliasingMethod 0', 'r.MotionBlurQuality 0', 'r.BloomQuality 0'):
+            ue.SystemLibrary.execute_console_command(studio.world, command)
+        for i in job['ids']:
+            person(studio, i, names[i], job['states'], OUT / job['name'], job['ids'][0])
+        ue.log('[THINGS] COMPLETE')
+    except Exception:  # Unreal exits with 0 here, so the launcher reads the log
+        ue.log_error('[THINGS] failed\n' + traceback.format_exc())
+
+
+try:
+    import unreal as ue
+except ImportError:
+    ue = None
+
+if __name__ == '__main__':
+    if ue:
+        inside()
+    else:
+        raise SystemExit(main(sys.argv[1:]))

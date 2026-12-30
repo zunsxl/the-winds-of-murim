@@ -84,6 +84,8 @@
   "sourceSha256": "5f38afe23ee7d44f91c6d9323a77d8ca8b6230cc850482b8f3afda9eca423726"
  },
  "garmentLodSlot": 2,
+ "asideSlot": 3,
+ "seatSlot": 4,
  "textures": {
   "T_SJ2Lab_Cloth_ORM": {
    "size": [

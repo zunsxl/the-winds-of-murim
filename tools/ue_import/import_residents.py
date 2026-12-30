@@ -45,6 +45,8 @@ PEAK, ROOFED, SKY_SOFT, OVERHEAD = 4.5, .3, .4, .97
 FILM = dict(Peak=PEAK, Roofed=ROOFED, SkySoft=SKY_SOFT, Overhead=OVERHEAD)      # the same by the names in the material
 SHUT = 1                                        # custom primitive data slot that closes the film with the lids
 GARMENT_LOD = 2                                 # use the surface underneath a missing stitch on the reduced meshes
+ASIDE = 3                                       # holds the resident's number while load and tools are off the body, see resident_fits/aside.py
+SEAT = 4                                        # and the five after it: height, middle, half sizes and yaw of the seat or bed, 0 without one
 # Everything that shines mirrors the city's sky, which is twice as bright as the lab's, and its strong lamps. {slot or parent: values}
 TUNE = {
     'Hair': dict(F0=.006, Tan=0., BroadShare=.2, Dark=.2, Ashen=.8, Floor=.001, DarkFrom=.16, DarkTo=.3),
@@ -124,7 +126,7 @@ IDS = range(1, 25)
 STEPS = ('prepare', 'import', 'verify', 'eyes')
 PARENTS = ('Body', 'Tile', 'Lock', 'Strand', 'Card', 'Eye', 'Wet', 'Mouth')
 SURFACES = (*PARENTS, 'Contact')
-RAINED = PARENTS[:5]                            # those that get wet
+RAINED = PARENTS[:5]                            # those that get wet, and those that rest on a seat
 # The texture parameters of each parent. Body has the weaves and pores as well.
 SHOWN = dict(Body=('D', 'N', 'ORM', 'MSK', 'CLS'), Tile=('D', 'N', 'ORM', 'Fold_N', 'Fold_ORM'), Lock=('DA', 'HRT', 'FLOW'),
              Strand=('DA',), Card=('DA', 'N'), Eye=('D',), Wet=(), Mouth=('D', 'ORM'))
@@ -779,6 +781,8 @@ def lab(trial=None):
     materials.PLAIN_SHADOW, materials.TUNE = True, TUNE
     materials.EYE_SCATTERS = False
     materials.FITS = read_fits()[0]
+    last = fit_file(FITS / 'aside.py')
+    materials.ASIDE, materials.ASIDE_CODE, materials.SEAT, materials.SEAT_CODE = ASIDE, last.code(), SEAT, last.SEAT
     plain, values = core.settings, person_values()
     core.settings = lambda i, domain, default=None: with_own(plain(i, domain, default), {**values.get(i, {}), **(trial or {}).get(str(i), {})}) \
         if domain == 'engine' else plain(i, domain, default)
@@ -805,6 +809,36 @@ def surfaces(materials, again):
         if stats.num_pixel_shader_instructions <= 0:
             raise RuntimeError(f'{family} did not compile')
     contact_material().build(force='Contact' in again)
+
+
+def vertex_inputs(master):
+    """What moves the vertices of a saved surface: {scalar: primitive data slot}, the code of the last node, and all code before it."""
+    edit, seen, slots, codes = ue.MaterialEditingLibrary, set(), {}, []
+    queue = [edit.get_material_property_input_node(master, ue.MaterialProperty.MP_WORLD_POSITION_OFFSET)]
+    while queue:
+        node = queue.pop(0)
+        if node is None or node.get_path_name() in seen:
+            continue
+        seen.add(node.get_path_name())
+        if isinstance(node, ue.MaterialExpressionScalarParameter) and node.get_editor_property('use_custom_primitive_data'):
+            slots[str(node.get_editor_property('parameter_name'))] = node.get_editor_property('primitive_data_index')
+        elif isinstance(node, ue.MaterialExpressionCustom):
+            codes.append(node.get_editor_property('code'))
+        queue += edit.get_inputs_for_material_expression(master, node)
+    return slots, codes[0] if codes else None, codes[1:]
+
+
+def check_vertices(materials, need):
+    """Cloth and torn hems can set load and tools aside, by the rules of the files. No other surface may, least of all the hands.
+    All that can hang through a seat rests on it, and nothing moves a vertex after that."""
+    seat, wanted = {name: SEAT + k for k, name in enumerate(materials.SEAT_PARTS)}, fit_file(FITS / 'aside.py')
+    code = wanted.code()
+    for family in materials.BUILDERS:
+        slots, last, before = vertex_inputs(materials.master(family))
+        right = {**(seat if family in RAINED else {}), **({'Aside': ASIDE} if family in ('Tile', 'Card') else {})}
+        need(slots == right, f'{family} moves its vertices by {slots} instead of {right}')
+        need(last == (wanted.SEAT if family in RAINED else None) and (code in before) == (family in ('Tile', 'Card')),
+             f'{family} was built from other rules. Build it again with --masters {family}')
 
 
 def contact_material():
@@ -1176,6 +1210,7 @@ def step_verify(job):
         pictures.update(check_person(i, modules, lab_rows, need))
     parents, (weather, film) = check_parents(materials, need), check_weather(materials, need)
     check_cut(materials, need)
+    check_vertices(materials, need)
     contact = contact_material().verify(need)
     # Until this returns, textures are 32 pixel stand-ins and an instance may still fail to compile.
     ue.AutomationLibrary.finish_loading_before_screenshot()
@@ -1183,7 +1218,7 @@ def step_verify(job):
     known = json.loads(old.read_text(encoding='utf8'))['textures'] if old.is_file() else {}
     sizes = check_pictures(materials, pictures, need)
     old.write_text(json.dumps(dict(engine=ue.SystemLibrary.get_engine_version(), weather=weather,
-                                   eyeFilm=film, parents=parents, soleContact=contact, garmentLodSlot=GARMENT_LOD,
+                                   eyeFilm=film, parents=parents, soleContact=contact, garmentLodSlot=GARMENT_LOD, asideSlot=ASIDE, seatSlot=SEAT,
                                    textures={**known, **sizes})), encoding='utf8')
     if faults:
         raise RuntimeError('Verification failed: ' + '; '.join(faults[:20]))

@@ -314,7 +314,7 @@ def body():
             float radius = distance(Rest, float3(-7.7, -5.85, 144.3));
             return normalize(float3(.7, 0, -1)) * (Inset * (1 - smoothstep(1, 3, radius)));''',
                       Rest=g.node_wire('PreSkinnedPosition'), Inset=g.scalar('ShoulderInsetCm', 0.))
-        local_clearance(g, moved(g, 'Body', tuck))
+        vertices(g, local_clearance(g, moved(g, 'Body', tuck)))
     uv = g.uv(0)
     atlas = uv
     if SHUT is not None:
@@ -601,6 +601,11 @@ def fit(g, family, stage, wires):
 
 
 GARMENT_LOD = None   # primitive data slot for the currently evaluated mesh, used only in the city
+ASIDE = None          # primitive data slot with the number of a resident whose load and tools are off the body, only in the city
+ASIDE_CODE = ''       # resident_fits/aside.py: the HLSL that knows them
+SEAT = None           # the first of six primitive data slots with the seat or bed under a resident, only in the city
+SEAT_CODE = ''        # resident_fits/aside.py: raises what hangs through it
+SEAT_PARTS = 'SeatTop', 'SeatX', 'SeatY', 'SeatHalfX', 'SeatHalfY', 'SeatYaw'       # world cm and degrees
 MEND_ROWS = None      # import_residents.stitch_rows(), for the game's Tile parent only
 
 
@@ -684,13 +689,42 @@ def cloth_clearance(g):
         return normalize(float3(.46, -.84, -.25)) * (Inset * across * hem);''',
                     Main=g.uv(0), Detail=g.uv(1), Rest=g.node_wire('PreSkinnedPosition'),
                     LapelCm=g.scalar('LapelCm', 0.), Inset=g.scalar('CuffInsetCm', 0.))
-    local_clearance(g, moved(g, 'Tile', offset))
+    vertices(g, local_clearance(g, moved(g, 'Tile', offset)), things=True)
 
 
 def moved(g, family, offset):
     """The clearance of old and the repairs that move cloth, together. Both in cm along the axes of the standing mesh."""
     more = fit(g, family, 'move', dict(Rest=g.node_wire('PreSkinnedPosition'), Main=g.uv(0), Detail=g.uv(1)))
     return g.code('Both moves', 3, 'return A + B;', A=offset, B=more) if more else offset
+
+
+def vertices(g, shift=None, things=False):
+    """The last word on where a vertex goes: what the surface shifts anyway, then load and tools set aside, then the seat."""
+    if ASIDE is None:
+        if shift:
+            g.out(shift, 'WORLD_POSITION_OFFSET')
+        return
+    shift = shift or g.node_wire('Constant3Vector', constant=ue.LinearColor(0., 0., 0., 0.))
+    gone = g.node_wire('Constant', r=0.)
+    if things:
+        both = set_aside(g, shift)
+        shift, gone = (g.code(note, width, f'return Both.{part};', Both=both) for note, width, part in (('Where to', 3, 'xyz'), ('Set aside', 1, 'w')))
+    world = g.node('TruncateLWC')
+    g.feed(g.node_wire('WorldPosition', world_position_shader_offset=ue.WorldPositionIncludedOffsets.WPT_EXCLUDE_ALL_SHADER_OFFSETS), world, '')
+    seat = {name: g.scalar(name, 0., 'Look', use_custom_primitive_data=True, primitive_data_index=SEAT + k) for k, name in enumerate(SEAT_PARTS)}
+    g.out(g.code('Rests on the seat', 3, SEAT_CODE, World=Wire(world), Shift=shift, Gone=gone, **seat), 'WORLD_POSITION_OFFSET')
+
+
+def set_aside(g, shift):
+    """While a resident has put load and tools down, their vertices fold onto one point inside the body, so that nothing of
+    them is drawn in any pass. The surfaces are shared, so the slot tells whose things. At 0 nothing changes."""
+    where = g.node('TransformPosition', transform_source_type=ue.MaterialPositionTransformSource.TRANSFORMPOSSOURCE_LOCAL,
+                   transform_type=ue.MaterialPositionTransformSource.TRANSFORMPOSSOURCE_TRANSLATED_WORLD)
+    g.feed(g.node_wire('Constant3Vector', constant=ue.LinearColor(0., 0., 60., 0.)), where, '')
+    here = g.node_wire('WorldPosition', world_position_shader_offset=ue.WorldPositionIncludedOffsets.WPT_CAMERA_RELATIVE_NO_OFFSETS)
+    away = g.code('To one point inside the body', 3, 'return Point - Here;', Point=Wire(where), Here=here)
+    return g.code('Load and tools set aside', 4, ASIDE_CODE, Rest=g.node_wire('PreSkinnedPosition'), Main=g.uv(0), Detail=g.uv(1),
+                  Away=away, Shift=shift, Aside=g.scalar('Aside', 0., 'Look', use_custom_primitive_data=True, primitive_data_index=ASIDE))
 
 
 def local_clearance(g, offset):
@@ -700,7 +734,7 @@ def local_clearance(g, offset):
     active = g.node('StaticSwitchParameter', parameter_name='ClothClearance', default_value=False)
     g.feed(Wire(world), active, 'True')
     g.feed(g.node_wire('Constant3Vector', constant=ue.LinearColor(0., 0., 0., 0.)), active, 'False')
-    g.out(Wire(active), 'WORLD_POSITION_OFFSET')
+    return Wire(active)
 
 
 def coat_threads(g):
@@ -915,6 +949,7 @@ def lock():
             g.feed(g.node_wire('PreSkinnedPosition'), rest, '')
             alpha = fit(g, 'Lock', 'cut', dict(A=alpha, Rest=Wire(rest), Main=uv, Depth=g.node_wire('PixelDepth')))
     g.out(dither(g, alpha, 1.6), 'OPACITY_MASK')
+    vertices(g)
     return g.finish()
 
 
@@ -944,6 +979,7 @@ def strand():
                           Id=one, RootAtOne=end, Tilt=g.scalar('StrandTilt', .3))})
     g.out(slab, 'FRONT_MATERIAL')
     g.out(dither(g, da.a, 1.6), 'OPACITY_MASK')
+    vertices(g)
     return g.finish()
 
 
@@ -962,6 +998,7 @@ def card():
         sub_surface_type=ue.MaterialSubSurfaceType.MSS_TWO_SIDED_WRAP)
     g.out(slab, 'FRONT_MATERIAL')
     g.out(dither(g, da.a, 1.5), 'OPACITY_MASK')
+    vertices(g, things=True)
     return g.finish()
 
 

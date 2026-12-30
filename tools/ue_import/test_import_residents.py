@@ -1,7 +1,9 @@
 """Check the residents' importer, its sources and its records without starting Unreal or Blender."""
 
 import json
+import math
 import re
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -103,6 +105,78 @@ class Repairs(unittest.TestCase):
         for (person, slot), stages in res.read_fits()[0].items():
             for stage, text in stages.items():
                 self.assertEqual(check_fits.fault(tool, stage, text), "", (person, slot, stage))
+
+
+class Vertices(unittest.TestCase):
+    """resident_fits/aside.py: load and tools fold away while a clip shows them as meshes of their own, and cloth rests on a seat."""
+
+    LAST = res.fit_file(res.FITS / "aside.py")
+
+    def test_the_slots_are_free_and_the_lab_has_none(self):
+        materials, _ = lab_recipe()
+        slots = [res.EXPOSED, res.SHUT, res.GARMENT_LOD, res.ASIDE, *(res.SEAT + k for k in range(len(materials.SEAT_PARTS)))]
+        self.assertEqual(slots, list(range(10)))
+        self.assertEqual((materials.ASIDE, materials.SEAT), (None, None))
+
+    def test_the_game_writes_the_same_slots(self):
+        header = (ROOT / "Source/MurimGame/Internal/Residents/MurimResidentMaterial.h").read_text(encoding="utf8")
+        found = {name: int(at) for name, at in re.findall(r"int32 (\w+)Slot = (\d+);", header)}
+        want = dict(Exposure=res.EXPOSED, Shut=res.SHUT, Garment=res.GARMENT_LOD, Aside=res.ASIDE, Seat=res.SEAT)
+        self.assertEqual(found, want)
+
+    @unittest.skipUnless(check_fits.compiler(), "dxc.exe is not here")
+    def test_they_compile(self):
+        head = "static int Parameters = 0; float3 TransformLocalVectorToWorld(int p, float3 v) { return v; }\n"
+        programs = (
+            f"float4 f(float3 Rest, float2 Main, float2 Detail, float3 Away, float3 Shift, float Aside) {{{self.LAST.code()}\n}}\n"
+            "float4 main(float3 a : A, float2 b : B, float2 c : C, float3 d : D, float3 e : E, float g : G) : SV_Position { return f(a, b, c, d, e, g); }\n",
+            "float3 f(float3 World, float3 Shift, float Gone, float SeatTop, float SeatX, float SeatY, float SeatHalfX, float SeatHalfY, float SeatYaw) "
+            f"{{{self.LAST.SEAT}\n}}\n"
+            "float4 main(float3 a : A, float3 b : B, float c : C, float3 d : D, float3 e : E) : SV_Position { return float4(f(a, b, c, d.x, d.y, d.z, e.x, e.y, e.z), 1); }\n")
+        for text in programs:
+            with tempfile.TemporaryDirectory() as tmp:
+                path = Path(tmp) / "last.hlsl"
+                path.write_text(head + text, encoding="utf8")
+                run = subprocess.run([str(check_fits.compiler()), "-T", "vs_6_0", "-E", "main", "-Fo", str(path.with_suffix(".o")), str(path)],
+                                     capture_output=True, text=True)
+            self.assertEqual((run.returncode, run.stderr), (0, ""))
+
+    def test_depth_keeps_its_order_within_a_millimetre(self):
+        rise = lambda deep: self.LAST.GAP - (self.LAST.GAP - self.LAST.LEAST) * (1. - math.exp(-deep / self.LAST.SOFT))
+        heights = [rise(deep) for deep in (0., .5, 1., 3., 10., 40.)]
+        self.assertAlmostEqual(heights[0], self.LAST.GAP)
+        self.assertEqual(heights, sorted(heights, reverse=True))
+        self.assertGreater(heights[-1], self.LAST.LEAST)
+        self.assertGreater(heights[0] - heights[1], .005)                   # cm between layers 5 mm apart
+
+    def test_the_last_node_counts_and_loose_ones_do_not(self):
+        class Node:
+            def __init__(self, **fields):
+                self.fields = fields
+
+            def get_path_name(self):
+                return str(id(self))
+
+            def get_editor_property(self, prop):
+                return self.fields[prop]
+
+        class Scalar(Node):
+            pass
+
+        class Custom(Node):
+            pass
+
+        ue = mock.Mock(MaterialExpressionScalarParameter=Scalar, MaterialExpressionCustom=Custom)
+        edit = ue.MaterialEditingLibrary
+        slot = Scalar(parameter_name="Aside", use_custom_primitive_data=True, primitive_data_index=3)
+        plain = Scalar(parameter_name="Fit", use_custom_primitive_data=False)
+        last, first = Custom(code="seat"), Custom(code="aside")
+        edit.get_material_property_input_node.return_value = last
+        edit.get_inputs_for_material_expression.side_effect = lambda m, n: {last: [first, None], first: [slot, plain]}.get(n, [])
+        with mock.patch.object(res, "ue", ue, create=True):
+            self.assertEqual(res.vertex_inputs("Tile"), ({"Aside": 3}, "seat", ["aside"]))
+            edit.get_material_property_input_node.return_value = None
+            self.assertEqual(res.vertex_inputs("Eye"), ({}, None, []))
 
 
 class Levels(unittest.TestCase):
@@ -601,6 +675,7 @@ class Record(unittest.TestCase):
         self.assertEqual(self.data["weather"], dict(collection=res.POOL, scalar="Wetness", exposedSlot=0))
         self.assertEqual(self.data["eyeFilm"], res.FILM)
         self.assertEqual(self.data["garmentLodSlot"], res.GARMENT_LOD)
+        self.assertEqual((self.data["asideSlot"], self.data["seatSlot"]), (res.ASIDE, res.SEAT))
         import resident_contact
         contact = self.data["soleContact"]
         self.assertEqual(contact["sourceSha256"], resident_contact.source_hash())
