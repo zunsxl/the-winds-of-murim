@@ -3,6 +3,7 @@
 #include "Core/MurimCollisionChannels.h"
 #include "Core/MurimGameMode.h"
 #include "Engine/HitResult.h"
+#include "Engine/OverlapResult.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "Hero/MurimHeroCharacter.h"
@@ -76,6 +77,22 @@ FMurimFooting FMurimFooting::ForPassingPlan(const AActor& Companion) const
 	FMurimFooting Plan(*this);
 	Plan.Query.AddIgnoredActor(&Companion);
 	return Plan;
+}
+
+void FMurimFooting::IgnoreFurniture(const FVector& TopMiddle, const FVector2D& HalfCm, double YawDeg, double TopCm)
+{
+	constexpr double OverFloorCm = 6.0;
+	const double Half = FMath::Max(1.0, 0.5 * (TopCm - OverFloorCm));
+	TArray<FOverlapResult> Found;
+	World.OverlapMultiByChannel(Found, TopMiddle - FVector(0.0, 0.0, Half), FRotator(0.0, YawDeg, 0.0).Quaternion(),
+	                            ECC_Pawn, FCollisionShape::MakeBox(FVector(HalfCm.X, HalfCm.Y, Half)), Query, Response);
+	for (const FOverlapResult& Each : Found)
+	{
+		if (const auto* Piece = Cast<UStaticMeshComponent>(Each.GetComponent()))
+		{
+			Query.AddIgnoredComponent(Piece);
+		}
+	}
 }
 
 bool FMurimFooting::MeetsParkedHero(const FVector& From, const FVector& To, double MarginCm) const

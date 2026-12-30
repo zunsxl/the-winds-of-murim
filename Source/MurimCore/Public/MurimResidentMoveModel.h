@@ -23,6 +23,14 @@ struct MURIMCORE_API FMurimResidentMoveLengths
 	}
 };
 
+/** What becomes of load and tools that somebody has set down when the next move would need them. */
+enum class EMurimResidentThings : uint8
+{
+	TakeAlong, // They stand within reach and are taken up first
+	Leave,     // They are meant to stay behind
+	OutOfReach
+};
+
 /**
  * Which move may follow which (v0.4.0). A request that does not suit the present posture goes through the way out
  * first: somebody asleep gets up, somebody with a bundle sets it down, and load and tools are taken up again before
@@ -34,9 +42,16 @@ public:
 	void Configure(const FMurimResidentMoveLengths& InLengths);
 	void Reset();
 
-	/** Replaces whatever was still to come. False when the person has no such clip, and then nothing changes. */
-	bool Ask(EMurimResidentMove Goal, bool bLeaveThings = false);
-	/** At once, whatever hands and body were doing. Only somebody who stands can stumble. */
+	/**
+	 * Replaces whatever was still to come. False, and then nothing changes, when the person has no such clip, lacks one
+	 * on the way there, or would need things that stand out of reach. Without them people only walk.
+	 */
+	bool Ask(EMurimResidentMove Goal, EMurimResidentThings Things = EMurimResidentThings::TakeAlong);
+	/** Whether Ask would accept it. */
+	bool CanAsk(EMurimResidentMove Goal, EMurimResidentThings Things = EMurimResidentThings::TakeAlong) const;
+	/** Nothing has to be done before this goal can begin. */
+	bool IsReadyFor(EMurimResidentMove Goal, EMurimResidentThings Things = EMurimResidentThings::TakeAlong) const;
+	/** At once. Only somebody who stands, with free arms and nothing half set down, can stumble. */
 	bool Stumble(EMurimResidentMove Way);
 	/** Ends a loop such as work or a meal. The posture stays. */
 	void Rest();
@@ -79,6 +94,8 @@ public:
 	{
 		return State.Posture == EMurimResidentPosture::Standing && Queue.IsEmpty() && (IsHolding() || CanCut(Now));
 	}
+	/** Between two postures, or setting down or taking up something. The feet belong to the clip until it is over. */
+	bool HoldsStill() const;
 	/** Sits or lies down now or next, perhaps after setting something aside. */
 	bool IsGoingToSit() const;
 	/** Stands with the bundle in the arms, in the last frame of picking it up. */
@@ -123,17 +140,32 @@ private:
 		return Move == EMurimResidentMove::Loaded && Lengths.bLoadedNeedsBundle;
 	}
 	bool KeepsBundle(EMurimResidentMove Goal) const;
-	void Plan(EMurimResidentMove Goal, bool bLeaveThings);
-	void PlanUp(FState& Then, EMurimResidentPosture Wanted, bool bThingsOff);
-	void PlanHands(FState& Then, EMurimResidentMove Goal, bool bThingsOff, bool bLeaveThings);
-	void PlanDown(FState& Then, EMurimResidentPosture Wanted);
-	void Add(FState& Then, EMurimResidentMove Move);
+	using FMoves = TArray<EMurimResidentMove, TInlineAllocator<8>>;
+	struct FWay
+	{
+		FState Then;
+		FMoves Moves;
+
+		void Add(EMurimResidentMove Move)
+		{
+			Moves.Add(Move);
+			Then.Finish(Move);
+		}
+	};
+	/** Everything from here to the goal. False when it cannot be done, see Ask. */
+	bool FindWay(EMurimResidentMove Goal, EMurimResidentThings Things, FWay& Out) const;
+	bool PlanThings(FWay& Way, EMurimResidentMove Goal, bool bThingsOff, EMurimResidentThings Things) const;
+	bool PlanHands(FWay& Way, EMurimResidentMove Goal, bool bThingsOff, EMurimResidentThings Things) const;
+	void PlanUp(FWay& Way, EMurimResidentPosture Wanted, bool bThingsOff) const;
+	void PlanDown(FWay& Way, EMurimResidentPosture Wanted) const;
+	/** Nobody sits down who could not get up again. */
+	bool HasWayBack(EMurimResidentMove Move) const;
 	void Begin(EMurimResidentMove Move);
 	void Advance();
 	EMurimResidentMove Steady() const;
 
 	FMurimResidentMoveLengths Lengths;
-	TArray<EMurimResidentMove> Queue;
+	FMoves Queue;
 	EMurimResidentMove Now = EMurimResidentMove::Idle;
 	FState State;
 	double Seconds = 0.0;

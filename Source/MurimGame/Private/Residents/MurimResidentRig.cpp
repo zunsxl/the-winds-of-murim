@@ -20,6 +20,7 @@ constexpr double LeastKneeCm = 1.0;
 constexpr double KneeAheadCm = 6.0; // As in pose_clips.py plant
 constexpr double MostReach = 0.9995;
 constexpr double StraightLeg = 0.999;
+constexpr double MostTilt = 0.45;
 constexpr double PalmShare = 0.75; // From the wrist to the knuckles
 
 /** The mesh faces +Y. */
@@ -295,18 +296,33 @@ void FMurimResidentRig::SolveArm(FCompactPose& Pose, const FMurimResidentReach& 
 	const FVector Elbow = ComponentOf(Pose, Bones[1]).GetLocation();
 	const FTransform Hand = ComponentOf(Pose, Bones[2]);
 	const FVector Wrist = Hand.GetLocation();
+	const FVector ToKnuckle = ComponentOf(Pose, Knuckle[0]).GetLocation() - Wrist;
+	const FVector ToTip = ComponentOf(Pose, Knuckle[1]).GetLocation() - Wrist;
 	// Fingers that point at the leaf are raised until they lie along it. The palm then faces it.
-	const FVector Fingers = (ComponentOf(Pose, Knuckle[0]).GetLocation() - Wrist).GetSafeNormal();
+	const FVector Fingers = ToTip.GetSafeNormal();
 	const double Into = Fingers | Reach.Normal;
-	const FVector Along = Fingers - Reach.Normal * Into + FVector::ZAxisVector * FMath::Abs(Into);
-	const FQuat Raise = FQuat::FindBetweenNormals(Fingers, Along.GetSafeNormal());
-	const auto FromWrist = [&](FCompactPoseBoneIndex Joint)
-	{ return Raise.RotateVector(ComponentOf(Pose, Joint).GetLocation() - Wrist); };
-	FVector End = Reach.PalmCm - FromWrist(Knuckle[0]) * PalmShare;
-	for (const FCompactPoseBoneIndex Joint : {Knuckle[0], Knuckle[1]})
+	const FVector Along = (Fingers - Reach.Normal * Into + FVector::ZAxisVector * FMath::Abs(Into)).GetSafeNormal();
+	const double Arm = FVector::Dist(Shoulder, Elbow) + FVector::Dist(Elbow, Wrist);
+	FQuat Raise = FQuat::Identity;
+	FVector End = Wrist;
+	double Tilt = 0.0; // Sine of the angle by which the fingertips go ahead
+	for (int32 Pass = 0; Pass < 3; ++Pass)
 	{
-		// Neither knuckles nor fingertips go into the leaf
-		End += Reach.Normal * FMath::Max(0.0, -((End + FromWrist(Joint) - Reach.PalmCm) | Reach.Normal));
+		const FVector Way = Along * FMath::Sqrt(1.0 - Tilt * Tilt) - Reach.Normal * Tilt;
+		Raise = FQuat::FindBetweenNormals(Fingers, Way);
+		End = Reach.PalmCm - Raise.RotateVector(ToKnuckle) * PalmShare;
+		for (const FVector& Joint : {ToKnuckle, ToTip})
+		{
+			// Neither knuckles nor fingertips go into the leaf
+			End += Reach.Normal * FMath::Max(0.0, -((End + Raise.RotateVector(Joint) - Reach.PalmCm) | Reach.Normal));
+		}
+		// An arm that is a little short touches the leaf with its fingers.
+		const double Short = FVector::Dist(Shoulder, End) - Arm * MostReach;
+		if (Short <= 0.0)
+		{
+			break;
+		}
+		Tilt = FMath::Min(MostTilt, Tilt + 1.2 * Short / ToTip.Size());
 	}
 	FLimbGoal Limb;
 	Limb.EndCm = FMath::Lerp(Wrist, End, Reach.Weight);

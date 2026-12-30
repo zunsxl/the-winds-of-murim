@@ -17,6 +17,7 @@ using EMove = EMurimResidentMove;
 struct FTreads : IMurimResidentGround
 {
 	double RiserCm = 0.0;
+	double ShiftCm = 0.0; // Clear of an edge, along +X
 
 	virtual double HeightAt(const FVector& At) const override
 	{
@@ -24,7 +25,7 @@ struct FTreads : IMurimResidentGround
 	}
 	virtual FMurimResidentGround SoleAt(const FVector& At, double, const FMurimResidentShoe&) const override
 	{
-		return {FVector(At.X, At.Y, HeightAt(At)), 0.0};
+		return {FVector(At.X + ShiftCm, At.Y, HeightAt(At)), 0.0};
 	}
 };
 
@@ -195,6 +196,18 @@ bool FMurimStepStandingTest::RunTest(const FString&)
 		Walker.Go(0.8, 80.0, 0.0, 1.0 / 60.0, false, Side);
 		Check(Walker, FString::Printf(TEXT("aside towards %.0f"), Side));
 	}
+	{
+		// On a tread every sole is set down 8 cm beside its place. That is as good as it gets, so nobody keeps trying.
+		FWalker Edge;
+		Edge.Ground.ShiftCm = 8.0;
+		Edge.Go(1.0, 0.0, 90.0, 1.0 / 60.0, false);
+		Edge.Go(1.5, 0.0, 0.0, 1.0 / 60.0, false);
+		const int32 Steps = Edge.Model.CountSteps();
+		Edge.Go(3.0, 0.0, 0.0, 1.0 / 60.0, false);
+		TestTrue(FString::Printf(TEXT("T-CORE-50 stands still beside an edge, %d more steps"),
+		                         Edge.Model.CountSteps() - Steps),
+		         Edge.Model.IsSettled() && Edge.Model.CountSteps() == Steps && Steps > 0);
+	}
 	FWalker Broken;
 	Broken.Input.DeltaSec = std::numeric_limits<double>::quiet_NaN();
 	Broken.Model.Step(Broken.Input, Broken.Ground);
@@ -261,7 +274,7 @@ bool FMurimMoveOrderTest::RunTest(const FString&)
 	Asks(EMove::Idle, TEXT("PickUp"));
 	TestTrue(TEXT("T-CORE-51 stands with the bundle and may leave"), Model.IsHolding() && Model.CanLeave());
 	Asks(EMove::Sweep, TEXT("PutDown Sweep"));
-	TestTrue(TEXT("T-CORE-51 leaving things behind"), Model.Ask(EMove::Walk, true));
+	TestTrue(TEXT("T-CORE-51 leaving things behind"), Model.Ask(EMove::Walk, EMurimResidentThings::Leave));
 	TestEqual(TEXT("T-CORE-51 walks without them"), Follow(Model), FString(TEXT("WalkBare")));
 	Asks(EMove::Idle, TEXT("Rest"));
 	Asks(EMove::PutOn, TEXT("PutOn Idle"));
@@ -276,6 +289,45 @@ bool FMurimMoveOrderTest::RunTest(const FString&)
 	TestFalse(TEXT("T-CORE-51 nobody stumbles on a seat"), Model.Stumble(EMove::StumbleF));
 	const int32 Serial = Model.GetSerial();
 	TestTrue(TEXT("T-CORE-51 asking again changes nothing"), Model.Ask(EMove::Sit) && Model.GetSerial() == Serial);
+
+	Model.Reset();
+	TestTrue(TEXT("T-CORE-51 ready to walk, not to carry"),
+	         Model.IsReadyFor(EMove::Walk) && !Model.IsReadyFor(EMove::Loaded) && Model.CanAsk(EMove::Loaded));
+	Asks(EMove::TakeOff, TEXT("TakeOff Rest"));
+	TestFalse(TEXT("T-CORE-51 no work without the tools"), Model.Ask(EMove::Work, EMurimResidentThings::OutOfReach));
+	TestTrue(TEXT("T-CORE-51 but a walk"), Model.CanAsk(EMove::Walk, EMurimResidentThings::OutOfReach));
+	Asks(EMove::Work, TEXT("PutOn Work"));
+	Asks(EMove::Sweep, TEXT("TakeOff Sweep"));
+	Asks(EMove::Salute, TEXT("PutOn Salute Idle"));
+
+	for (const EMove Busy : {EMove::TakeOff, EMove::PickUp})
+	{
+		Model.Reset();
+		Model.Ask(Busy);
+		Model.Step(0.1);
+		TestTrue(TEXT("T-CORE-51 nobody stumbles with a thing half set down"),
+		         Model.HoldsStill() && !Model.Stumble(EMove::StumbleF) && Model.IsBusy());
+	}
+	Follow(Model);
+	TestTrue(TEXT("T-CORE-51 nor with the bundle in the arms"),
+	         Model.IsHolding() && !Model.HoldsStill() && !Model.Stumble(EMove::StumbleF) && Model.IsHolding());
+
+	// One clip less, and whatever leads through it or could not be undone is refused before anything changes.
+	const TPair<EMove, EMove> Gaps[] = {{EMove::SitDown, EMove::Sit},   {EMove::StandUp, EMove::Sit},
+	                                    {EMove::LieDown, EMove::Sleep}, {EMove::GetUp, EMove::Sleep},
+	                                    {EMove::TakeOff, EMove::Sweep}, {EMove::PutOn, EMove::TakeOff},
+	                                    {EMove::PickUp, EMove::Loaded}, {EMove::PutDown, EMove::PickUp}};
+	for (const auto& Gap : Gaps)
+	{
+		FMurimResidentMoveLengths Lacks = AllMoves();
+		Lacks.Sec[static_cast<int32>(Gap.Key)] = 0.0;
+		Model.Configure(Lacks);
+		const int32 Was = Model.GetSerial();
+		TestTrue(FString::Printf(TEXT("T-CORE-51 without %s no %s"), MurimResidentMoves::NameOf(Gap.Key),
+		                         MurimResidentMoves::NameOf(Gap.Value)),
+		         !Model.Ask(Gap.Value) && Model.GetSerial() == Was && !Model.HasThingsOff() && !Model.HoldsBundle() &&
+		             Model.GetPosture() == EMurimResidentPosture::Standing && Model.Ask(EMove::Walk));
+	}
 
 	FMurimResidentMoveLengths Doze = AllMoves();
 	Doze.bDoze = true;

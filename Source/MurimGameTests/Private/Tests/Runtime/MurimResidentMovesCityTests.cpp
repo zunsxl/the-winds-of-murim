@@ -93,6 +93,69 @@ bool FMurimResidentStairsTest::RunTest(const FString&)
 	return !HasAnyErrors();
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimResidentOnTheWayTest, "MurimGame.Runtime.Residents.T_ENG_86_StairsAndBed",
+                                 MurimResidentFeet::Flags)
+bool FMurimResidentOnTheWayTest::RunTest(const FString&)
+{
+	using namespace MurimResidentFeet;
+	FCityFeet Feet;
+	if (!Feet.Start(*this))
+	{
+		return false;
+	}
+	// Thrown about at the head of a flight, down it as well.
+	const FVector Down =
+	    (Feet.City.Target(TEXT("stair/ST-47-F1/foot")) - Feet.City.Target(TEXT("stair/ST-47-F1/head")));
+	for (const int32 Id : {1, 15, 23})
+	{
+		for (const EMurimResidentSide Side :
+		     {EMurimResidentSide::Front, EMurimResidentSide::Back, EMurimResidentSide::Left, EMurimResidentSide::Right})
+		{
+			Feet.Put(Id, TEXT("stair/ST-47-F1/head"));
+			AMurimResidentActor& Person = *Feet.City.Person;
+			Person.SetActorRotation(FRotator(0.0, Down.Rotation().Yaw, 0.0));
+			FFeetWatch Watch(Person);
+			for (int32 Count = 0; Count < 30; ++Count)
+			{
+				Feet.Frame(Watch, 1.0 / 60.0);
+			}
+			const FVector Start = Person.GetActorLocation();
+			TestTrue(TEXT("T-ENG-86 stumbles on a stair"), Feet.Bodies->Stumble(&Person, Side));
+			for (int32 Count = 0; Count < 240; ++Count)
+			{
+				Feet.Frame(Watch, 1.0 / 60.0);
+			}
+			Watch.Check(*this, FString::Printf(TEXT("T-ENG-86 stumble at a flight, way %d"), int32(Side)), 12.0);
+			TestTrue(TEXT("T-ENG-86 and stands where it was"),
+			         Person.GetAnim()->IsStanding() && Person.GetActorLocation().Equals(Start, 0.1));
+		}
+	}
+	// Out of bed and straight on the way, 75 cm from where the things were set down (EC-12).
+	for (const int32 Id : {1, 10, 24})
+	{
+		Feet.Put(Id, TEXT("D4-02_Training"));
+		AMurimResidentActor& Person = *Feet.City.Person;
+		Person.SetActorRotation(FRotator::ZeroRotator);
+		FFeetWatch Watch(Person);
+		const FMurimResidentMoves& Facts = Person.GetMoveFacts();
+		const FTransform Bed(FRotator::ZeroRotator,
+		                     Person.GetActorLocation() + FVector(Facts.FeetCm[0] + Facts.BedAheadCm - 75.0, 0.0, 0.0));
+		TestTrue(TEXT("T-ENG-86 goes to bed"), Feet.Bodies->LieAt(&Person, Bed));
+		for (int32 Count = 0; Count < 900 && Person.GetMoves().GetMove() != EMurimResidentMove::Sleep; ++Count)
+		{
+			Feet.Frame(Watch, 1.0 / 30.0);
+		}
+		TestTrue(TEXT("T-ENG-86 sleeps without load and tools"), Person.GetMoves().HasThingsOff());
+		if (!Feet.Go(*this, Watch, TEXT("D4-10_BackDoor_01/out"), 1.0 / 30.0))
+		{
+			return false;
+		}
+		TestFalse(FString::Printf(TEXT("T-ENG-86 %d walks off with everything"), Id), Person.GetMoves().HasThingsOff());
+		Watch.Check(*this, TEXT("T-ENG-86 from the bed to a door"), 40.0);
+	}
+	return !HasAnyErrors();
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimResidentRoomTest, "MurimGame.Runtime.Residents.T_ENG_81_RoomAndStumble",
                                  MurimResidentFeet::Flags)
 bool FMurimResidentRoomTest::RunTest(const FString&)

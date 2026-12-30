@@ -12,6 +12,7 @@ constexpr double UsualBlendSec = 0.25;
 constexpr double EdgeShare = 1.0e-6;
 constexpr double UsualTurnLeftDeg = 30.0;
 constexpr int32 MostLayers = 4;
+constexpr double MostLagSec = 0.12; // Between the rules and a pose that is made in every frame
 
 double BlendFor(EMurimResidentMove From, EMurimResidentMove To)
 {
@@ -221,6 +222,23 @@ void FMurimResidentPlayer::Reset()
 	bSeat = true;
 }
 
+bool FMurimResidentPlayer::SkipToEnd()
+{
+	if (Layers.IsEmpty() || MurimResidentMoves::IsLoop(GetMove()))
+	{
+		return false;
+	}
+	const double Length = LengthOf(GetMove());
+	if (Length - Layers.Last().Sec < MostLagSec)
+	{
+		return false;
+	}
+	Layers.RemoveAt(0, Layers.Num() - 1);
+	Layers[0].Sec = Length;
+	Layers[0].Blend01 = 1.0;
+	return true;
+}
+
 bool FMurimResidentPlayer::IsStanding() const
 {
 	return Layers.Num() == 1 && Layers[0].Move == EMurimResidentMove::Idle && SpeedCm == 0.0 &&
@@ -254,14 +272,20 @@ void FMurimResidentPlayer::AdvanceLayers(double DeltaSec)
 	}
 }
 
+FVector FMurimResidentPlayer::SwayAfter(double Sec) const
+{
+	const double Rate = 2.0 / FMath::Max(0.02, SwaySec);
+	const FVector Off = SwayCm - SwayGoalCm;
+	return SwayGoalCm + (Off + (SwaySpeed + Off * Rate) * Sec) * FMath::Exp(-Rate * Sec);
+}
+
 /** A critically damped spring, exact for any length of frame. */
 void FMurimResidentPlayer::AdvanceSway(double DeltaSec)
 {
 	const double Rate = 2.0 / FMath::Max(0.02, SwaySec);
 	const double Fade = FMath::Exp(-Rate * DeltaSec);
-	const FVector Off = SwayCm - SwayGoalCm;
-	const FVector Push = SwaySpeed + Off * Rate;
-	SwayCm = SwayGoalCm + (Off + Push * DeltaSec) * Fade;
+	const FVector Push = SwaySpeed + (SwayCm - SwayGoalCm) * Rate;
+	SwayCm = SwayAfter(DeltaSec);
 	SwaySpeed = (SwaySpeed - Push * (Rate * DeltaSec)) * Fade;
 	if (SwayGoalCm.IsZero() && SwayCm.IsNearlyZero(0.05) && SwaySpeed.IsNearlyZero(1.0))
 	{
@@ -290,7 +314,8 @@ void FMurimResidentPlayer::ReadBody(double DeltaSec, const FMurimResidentPlace& 
 	{
 		FVector Way = (Place.FeetCm - WasFeetCm) / DeltaSec;
 		Way.Z = 0.0;
-		Out.VelocityCmPerSec = Way + FVector(SwaySpeed.X, SwaySpeed.Y, 0.0);
+		// A gait goes where the route goes. The body coming back over its feet is told apart, see DriftCm.
+		Out.VelocityCmPerSec = bGait ? Way : Way + FVector(SwaySpeed.X, SwaySpeed.Y, 0.0);
 		const double Rate = FMath::FindDeltaAngleDegrees(WasYawDeg, Place.YawDeg) / DeltaSec;
 		YawRate = Rate == 0.0 ? 0.0 : FMath::Lerp(YawRate, Rate, DeltaSec / (DeltaSec + 0.04));
 	}
@@ -333,6 +358,7 @@ void FMurimResidentPlayer::AskFeet(const FMurimResidentPlace& Place, FMurimResid
 		if (Top->Spec.CycleCm > 0.0 && !Ask.bPlanted)
 		{
 			Ask.LeftSec = Ask.LeftCm / FMath::Max(20.0, SpeedCm);
+			Ask.DriftCm = SwayAfter(Ask.LeftSec) - SwayCm;
 		}
 		for (int32 Index = 0; Index < Layers.Num(); ++Index)
 		{

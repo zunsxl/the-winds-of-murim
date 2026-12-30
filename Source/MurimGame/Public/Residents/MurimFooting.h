@@ -30,6 +30,8 @@ struct MURIMGAME_API FMurimFooting
 	AMurimDoorActor* OpenLeafInWay(const FVector& From, const FVector& To, double& Distance) const;
 	/** Sample at equal distances, independent of frame time. A failed run leaves no partial walk. */
 	bool Measure(const FVector& From, const FVector& To, TArray<FVector>* Out = nullptr) const;
+	/** The seat or bed somebody is on the way to: what stands within this box and is no person. */
+	void IgnoreFurniture(const FVector& TopMiddle, const FVector2D& HalfCm, double YawDeg, double TopCm);
 	/** Test a proposed pair of paths before either person moves. Actual steps always see both bodies. */
 	FMurimFooting ForPassingPlan(const AActor& Companion) const;
 

@@ -2,7 +2,9 @@
 
 #include "Animation/AnimSequence.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
+#include "Engine/StaticMesh.h"
 #include "Misc/AutomationTest.h"
 #include "Residents/MurimResidentActor.h"
 #include "Residents/MurimResidentAnimInstance.h"
@@ -10,6 +12,10 @@
 #include "Residents/MurimResidentMoveData.h"
 #include "Residents/MurimResidentMoveSubsystem.h"
 #include "Residents/MurimResidentPlayer.h"
+#include "UObject/Package.h"
+#if WITH_EDITOR
+#include "StaticMeshCompiler.h"
+#endif
 #include "Residents/MurimResidentSubsystem.h"
 #include "Tests/Runtime/MurimTestWorldHelper.h"
 
@@ -151,11 +157,12 @@ struct FFeetWatch
 		const FMurimResidentFootPose& Asked = Steps.GetFoot(Side);
 		const FVector Hip = Bone(Side, FMurimResidentRig::Thigh).GetLocation();
 		Worst = FString::Printf(
-		    TEXT("side %d bad %.2f, asked z %.2f slope %.1f pitch %.1f lift %.2f, body z %.2f, drawn lift %.2f "
+		    TEXT("%s side %d bad %.2f, asked z %.2f slope %.1f pitch %.1f lift %.2f, body z %.2f, drawn lift %.2f "
 		         "pitch %.1f, hip to ankle %.2f of %.2f, shift %s, other z %.2f"),
-		    Side, WorstCm, Asked.Print.PlaceCm.Z, Asked.SlopeDeg, Asked.PitchDeg, Asked.LiftCm,
-		    Person.GetActorLocation().Z, Sole.LiftCm, Sole.PitchDeg, FVector::Dist(Hip, Foot.GetLocation()),
-		    Rig.GetShoe(Side).LegCm, *Steps.GetBodyShiftCm().ToString(), Steps.GetFoot(1 - Side).Print.PlaceCm.Z);
+		    MurimResidentMoves::NameOf(Person.GetAnim()->GetMove()), Side, WorstCm, Asked.Print.PlaceCm.Z,
+		    Asked.SlopeDeg, Asked.PitchDeg, Asked.LiftCm, Person.GetActorLocation().Z, Sole.LiftCm, Sole.PitchDeg,
+		    FVector::Dist(Hip, Foot.GetLocation()), Rig.GetShoe(Side).LegCm, *Steps.GetBodyShiftCm().ToString(),
+		    Steps.GetFoot(1 - Side).Print.PlaceCm.Z);
 	}
 
 	void WatchKnee(int32 Side, const FTransform& Foot, const FMurimResidentSole& Sole,
@@ -169,8 +176,10 @@ struct FFeetWatch
 		const FVector Knee = Bone(Side, FMurimResidentRig::Calf).GetLocation();
 		const FVector Line = Foot.GetLocation() - Hip;
 		const FVector Off = Knee - Hip - Line * (((Knee - Hip) | Line) / Line.SizeSquared());
-		const FVector Toe = Bone(Side, FMurimResidentRig::Ball).GetLocation() - Foot.GetLocation();
-		const double Ahead = Off | FVector(Toe.X, Toe.Y, 0.0).GetSafeNormal();
+		// Not from ankle to ball: with the heel up on a way down that line points past the vertical and turns round.
+		const FVector Toe = Person.GetMesh()->GetComponentTransform().InverseTransformVectorNoScale(
+		    FRotator(0.0, Asked.Print.YawDeg + Rig.GetShoe(Side).AheadDeg, 0.0).Vector());
+		const double Ahead = Off | Toe;
 		if (Ahead < FMath::Min(KneeCm, -0.3))
 		{
 			Describe(Side, Foot, Sole);
@@ -202,12 +211,14 @@ struct FFeetWatch
 	}
 };
 
-/** Everybody in an empty world, one after the other. */
+/** Everybody on the same empty floor, one after the other. The others wait at their places in the city, far below. */
 struct FStage
 {
 	FMurimScopedTestWorld Street;
 	UMurimResidentSubsystem* Cast = nullptr;
 	UMurimResidentMoveSubsystem* Bodies = nullptr;
+	UStaticMesh* Block = nullptr; // The floor's component keeps it
+	const FVector Middle{0.0, 0.0, 9000.0};
 
 	bool Start(FAutomationTestBase& Test)
 	{
@@ -219,7 +230,47 @@ struct FStage
 		}
 		Cast->SummonCast();
 		Cast->FinishCast();
+		// Feet only trust what belongs to the city, and that goes by the folder of a mesh.
+		UPackage* Folder = CreatePackage(TEXT("/Temp/Shuangjin/Meshes/SM_TestBlock"));
+		Block = DuplicateObject<UStaticMesh>(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")),
+		                                     Folder, TEXT("SM_TestBlock"));
+#if WITH_EDITOR
+		FStaticMeshCompilingManager::Get().FinishAllCompilation();
+#endif
+		Put(Middle - FVector(0.0, 0.0, 50.0), FVector(3000.0, 3000.0, 100.0));
 		return Test.TestEqual(TEXT("All imported residents"), Cast->CountResidents(), FMurimResidentsConfig::CastSize);
+	}
+
+	/** A block of the city's own kind. */
+	AActor* Put(const FVector& Centre, const FVector& Size) const
+	{
+		AActor* Holder = Street.World->SpawnActor<AActor>();
+		auto* Piece = NewObject<UStaticMeshComponent>(Holder);
+		Piece->SetMobility(EComponentMobility::Movable);
+		Piece->SetStaticMesh(Block);
+		Piece->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+		Piece->SetCollisionObjectType(ECC_WorldStatic);
+		Piece->SetCollisionResponseToAllChannels(ECR_Block);
+		Holder->SetRootComponent(Piece);
+		Piece->SetWorldScale3D(Size / 100.0);
+		Piece->SetWorldLocation(Centre);
+		Piece->RegisterComponent();
+		return Holder;
+	}
+
+	/** Alone on the floor in the stance, with nothing left over from before. */
+	void Stand(AMurimResidentActor& Person) const
+	{
+		Bodies->ForgetAll();
+		for (AMurimResidentActor* Other : Cast->GetResidents())
+		{
+			const FMurimResidentSpec& Home = Other->GetResident();
+			Other->SetActorLocation(Other == &Person ? Middle : FVector(Home.FeetCm.X, Home.FeetCm.Y, Home.FeetCm.Z));
+		}
+		Person.SetActorRotation(FRotator::ZeroRotator);
+		Person.ResetMoves();
+		Person.GetMesh()->TickAnimation(1.0f / 30.0f, false);
+		Person.GetMesh()->RefreshBoneTransforms();
 	}
 
 	/** One frame of one person as the game has it: the body moves, then the pose sees where it stands. */
@@ -239,8 +290,10 @@ struct FStage
 		}
 	}
 
-	/** Starts, goes on and stops, on a line or with a turn rate, easing as the walks in the city do. */
-	static void March(AMurimResidentActor& Person, FFeetWatch& Watch, double Cm, double TurnDegPerSec, double Dt)
+	/** Returns the clip that played to the end. Starts, goes on and stops, on a line or with a turn rate, easing as the
+	 * walks in the city do. */
+	EMurimResidentMove March(AMurimResidentActor& Person, FFeetWatch& Watch, double Cm, double TurnDegPerSec,
+	                         double Dt) const
 	{
 		constexpr double Ease = 280.0;
 		const double Pace = Person.GetPaceCmPerSec(false);
@@ -255,10 +308,13 @@ struct FStage
 			Person.SetActorLocation(Person.GetActorLocation() + Person.GetActorForwardVector() * By);
 			Person.SetWalkingSpeed(By / Dt);
 			Person.SetWayAhead(Left < 160.0 ? Left : -1.0, 0.0);
+			Bodies->Step(Dt);
 			Pose(Person, Watch, Dt);
 		}
+		const EMurimResidentMove Played = Person.GetAnim()->GetMove();
 		Person.SetWalkingSpeed(0.0);
 		Person.SetWayAhead(0.0, 0.0);
+		return Played;
 	}
 };
 } // namespace MurimResidentFeet

@@ -10,6 +10,19 @@ bool IsDoor(EMove Move)
 	return Move == EMove::DoorPush || Move == EMove::DoorPull || Move == EMove::DoorSlide;
 }
 
+/** Something is on its way between the ground and the body. Holding the bundle is the end of picking it up. */
+bool IsTransfer(EMove Move, bool bHasBundle)
+{
+	return Move == EMove::TakeOff || Move == EMove::PutOn || Move == EMove::PutDown ||
+	       (Move == EMove::PickUp && !bHasBundle);
+}
+
+/** Moves with load and tools in the stance's own hands, but no walk and nothing on the way through a door. */
+bool NeedsThings(EMove Goal)
+{
+	return Goal == EMove::Work || Goal == EMove::Salute || Goal == EMove::GestureOut;
+}
+
 /** Somebody who is asked to sit down or get up wants to end up there. */
 EMove Settled(EMove Goal)
 {
@@ -77,6 +90,12 @@ EMove FMurimResidentMoveModel::Bare(EMove Move)
 	default:
 		return Move;
 	}
+}
+
+bool FMurimResidentMoveModel::HoldsStill() const
+{
+	return State.Posture != EPosture::Standing || Now == EMove::SitDown || Now == EMove::LieDown ||
+	       IsTransfer(Now, State.bBundle);
 }
 
 bool FMurimResidentMoveModel::IsGoingToSit() const
@@ -158,23 +177,17 @@ void FMurimResidentMoveModel::Begin(EMove Move)
 	++Serial;
 }
 
-void FMurimResidentMoveModel::Add(FState& Then, EMove Move)
-{
-	Queue.Add(Move);
-	Then.Finish(Move);
-}
-
 /** Onto the feet, as far as the goal needs it. Load and tools can only be set down standing. */
-void FMurimResidentMoveModel::PlanUp(FState& Then, EPosture Wanted, bool bThingsOff)
+void FMurimResidentMoveModel::PlanUp(FWay& Way, EPosture Wanted, bool bThingsOff) const
 {
-	const bool bUp = Wanted == EPosture::Standing || (bThingsOff && !Then.bThingsOff);
-	if (Then.Posture == EPosture::Lying && (bUp || Wanted != EPosture::Lying))
+	const bool bUp = Wanted == EPosture::Standing || (bThingsOff && !Way.Then.bThingsOff);
+	if (Way.Then.Posture == EPosture::Lying && (bUp || Wanted != EPosture::Lying))
 	{
-		Add(Then, EMove::GetUp);
+		Way.Add(EMove::GetUp);
 	}
-	if (Then.Posture == EPosture::Seated && bUp)
+	if (Way.Then.Posture == EPosture::Seated && bUp)
 	{
-		Add(Then, EMove::StandUp);
+		Way.Add(EMove::StandUp);
 	}
 }
 
@@ -183,36 +196,57 @@ bool FMurimResidentMoveModel::KeepsBundle(EMove Goal) const
 	return Goal == EMove::PutDown || Goal == EMove::PickUp || Goal == EMove::Idle || NeedsBundle(Goal);
 }
 
-void FMurimResidentMoveModel::PlanHands(FState& Then, EMove Goal, bool bThingsOff, bool bLeaveThings)
+/** Load and tools off or on again. False if the goal needs them and they are out of reach. */
+bool FMurimResidentMoveModel::PlanThings(FWay& Way, EMove Goal, bool bThingsOff, EMurimResidentThings Things) const
 {
-	if (Then.bBundle && !KeepsBundle(Goal))
+	if (bThingsOff)
 	{
-		Add(Then, EMove::PutDown);
+		if (Way.Then.Posture == EPosture::Standing && !Way.Then.bThingsOff && Goal != EMove::TakeOff)
+		{
+			Way.Add(EMove::TakeOff);
+		}
+		return true;
 	}
-	if (Then.Posture == EPosture::Standing && bThingsOff && !Then.bThingsOff && Goal != EMove::TakeOff)
+	if (!Way.Then.bThingsOff || !(NeedsThings(Goal) || MurimResidentMoves::IsGait(Goal)))
 	{
-		Add(Then, EMove::TakeOff);
+		return true;
 	}
-	else if (Then.bThingsOff && !bThingsOff && !bLeaveThings && MurimResidentMoves::IsGait(Goal))
+	if (Things == EMurimResidentThings::TakeAlong)
 	{
-		Add(Then, EMove::PutOn);
+		Way.Add(EMove::PutOn);
+		return true;
 	}
-	if (NeedsBundle(Goal) && !Then.bBundle)
-	{
-		Add(Then, EMove::PickUp);
-	}
+	// Empty hands would write, ring or drill in the air
+	return Things != EMurimResidentThings::OutOfReach || !NeedsThings(Goal);
 }
 
-void FMurimResidentMoveModel::PlanDown(FState& Then, EPosture Wanted)
+bool FMurimResidentMoveModel::PlanHands(FWay& Way, EMove Goal, bool bThingsOff, EMurimResidentThings Things) const
+{
+	if (Way.Then.bBundle && !KeepsBundle(Goal))
+	{
+		Way.Add(EMove::PutDown);
+	}
+	if (!PlanThings(Way, Goal, bThingsOff, Things))
+	{
+		return false;
+	}
+	if (NeedsBundle(Goal) && !Way.Then.bBundle)
+	{
+		Way.Add(EMove::PickUp);
+	}
+	return true;
+}
+
+void FMurimResidentMoveModel::PlanDown(FWay& Way, EPosture Wanted) const
 {
 	const bool bBySitting = Wanted == EPosture::Seated || (Wanted == EPosture::Lying && !Lengths.bDoze);
-	if (Then.Posture == EPosture::Standing && bBySitting)
+	if (Way.Then.Posture == EPosture::Standing && bBySitting)
 	{
-		Add(Then, EMove::SitDown);
+		Way.Add(EMove::SitDown);
 	}
-	if (Wanted == EPosture::Lying && Then.Posture != Wanted)
+	if (Wanted == EPosture::Lying && Way.Then.Posture != Wanted)
 	{
-		Add(Then, EMove::LieDown);
+		Way.Add(EMove::LieDown);
 	}
 }
 
@@ -234,38 +268,64 @@ bool FMurimResidentMoveModel::FState::Has(EMove Goal) const
 	}
 }
 
-void FMurimResidentMoveModel::Plan(EMove Goal, bool bLeaveThings)
+bool FMurimResidentMoveModel::HasWayBack(EMove Move) const
 {
-	Queue.Reset();
-	FState Then = State;
-	if (!IsSteady(Now) && !CanCut(Now) && !IsHolding())
+	switch (Move)
 	{
-		Then.Finish(Now); // What is under way comes to its end first
-	}
-	const EPosture Wanted = PostureFor(Goal);
-	const bool bThingsOff = NeedsThingsOff(Goal) || (Wanted == EPosture::Lying && Then.Posture != Wanted);
-	PlanUp(Then, Wanted, bThingsOff);
-	PlanHands(Then, Goal, bThingsOff, bLeaveThings);
-	PlanDown(Then, Wanted);
-	if (!Then.Has(Goal))
-	{
-		Queue.Add(Goal);
+	case EMove::SitDown:
+		return Lengths.Has(EMove::StandUp);
+	case EMove::LieDown:
+		return Lengths.Has(EMove::GetUp);
+	case EMove::TakeOff:
+		return Lengths.Has(EMove::PutOn);
+	case EMove::PickUp:
+		return Lengths.Has(EMove::PutDown);
+	default:
+		return true;
 	}
 }
 
-/** A move without a clip counts as done, so that a missing way in never keeps somebody from their bed. */
+bool FMurimResidentMoveModel::FindWay(EMove Goal, EMurimResidentThings Things, FWay& Out) const
+{
+	Out = FWay{};
+	Out.Then = State;
+	if (!IsSteady(Now) && !CanCut(Now) && !IsHolding())
+	{
+		Out.Then.Finish(Now); // What is under way comes to its end first
+	}
+	const EPosture Wanted = PostureFor(Goal);
+	const bool bThingsOff = NeedsThingsOff(Goal) || (Wanted == EPosture::Lying && Out.Then.Posture != Wanted);
+	PlanUp(Out, Wanted, bThingsOff);
+	if (!PlanHands(Out, Goal, bThingsOff, Things))
+	{
+		return false;
+	}
+	PlanDown(Out, Wanted);
+	if (!Out.Then.Has(Goal))
+	{
+		Out.Moves.Add(Goal);
+	}
+	for (const EMove Move : Out.Moves)
+	{
+		if ((Move != EMove::Idle && !Lengths.Has(Move)) || !HasWayBack(Move))
+		{
+			return false;
+		}
+	}
+	return true;
+}
+
 void FMurimResidentMoveModel::Advance()
 {
 	while (!Queue.IsEmpty())
 	{
 		const EMove Next = Queue[0];
 		Queue.RemoveAt(0);
-		if (Next == EMove::Idle ? !IsHolding() : Lengths.Has(Next))
+		if (Next != EMove::Idle || !IsHolding())
 		{
 			Begin(Next);
 			return;
 		}
-		State.Finish(Next);
 	}
 	if (!IsSteady(Now) && !IsHolding())
 	{
@@ -273,22 +333,33 @@ void FMurimResidentMoveModel::Advance()
 	}
 }
 
-bool FMurimResidentMoveModel::Ask(EMove Goal, bool bLeaveThings)
+bool FMurimResidentMoveModel::CanAsk(EMove Goal, EMurimResidentThings Things) const
 {
-	if (Goal != EMove::Idle && !Lengths.Has(Goal))
+	FWay Way;
+	const bool bArmsFull = State.bBundle && (Goal == EMove::Salute || Goal == EMove::GestureOut || IsDoor(Goal));
+	return (Goal == EMove::Idle || Lengths.Has(Goal)) && !bArmsFull && FindWay(Settled(Goal), Things, Way);
+}
+
+bool FMurimResidentMoveModel::IsReadyFor(EMove Goal, EMurimResidentThings Things) const
+{
+	FWay Way;
+	return CanLeave() && FindWay(Settled(Goal), Things, Way) && Way.Moves.Num() == 1;
+}
+
+bool FMurimResidentMoveModel::Ask(EMove Goal, EMurimResidentThings Things)
+{
+	if (!CanAsk(Goal, Things))
 	{
 		return false;
-	}
-	if (State.bBundle && (Goal == EMove::Salute || Goal == EMove::GestureOut || IsDoor(Goal)))
-	{
-		return false; // Both arms are full
 	}
 	Goal = Settled(Goal);
 	if (IsSteady(Goal) && (Queue.IsEmpty() ? Now == Goal : Queue.Last() == Goal))
 	{
 		return true;
 	}
-	Plan(Goal, bLeaveThings);
+	FWay Way;
+	FindWay(Goal, Things, Way);
+	Queue = MoveTemp(Way.Moves);
 	if (IsSteady(Now) || IsHolding() || (CanCut(Now) && MurimResidentMoves::IsGait(Goal)))
 	{
 		Advance();
@@ -300,17 +371,13 @@ bool FMurimResidentMoveModel::Stumble(EMove Way)
 {
 	const bool bWay =
 	    Way == EMove::StumbleF || Way == EMove::StumbleB || Way == EMove::StumbleL || Way == EMove::StumbleR;
-	const bool bOnTheWay =
-	    Now == EMove::SitDown || Now == EMove::LieDown || Now == EMove::StandUp || Now == EMove::GetUp;
-	if (!bWay || State.Posture != EPosture::Standing || bOnTheWay)
+	// The bundle has no place in the arms of a stumble, and a thing half set down would hang in the air.
+	if (!bWay || !Lengths.Has(Way) || HoldsStill() || State.bBundle)
 	{
 		return false;
 	}
 	Queue.Reset();
-	if (Lengths.Has(Way))
-	{
-		Begin(Way);
-	}
+	Begin(Way);
 	return true;
 }
 

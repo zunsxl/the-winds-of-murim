@@ -116,6 +116,11 @@ bool AMurimResidentActor::CanDo(EMurimResidentMove Move) const
 	return Move == EMurimResidentMove::Idle || (Anim && Anim->GetLengthSec(Move) > 0.0);
 }
 
+bool AMurimResidentActor::CanAsk(EMurimResidentMove Move) const
+{
+	return Moves.CanAsk(Move, WhatOfThings(false));
+}
+
 /** The clip follows the rules as soon as they have moved on. */
 void AMurimResidentActor::SyncMove()
 {
@@ -131,20 +136,43 @@ void AMurimResidentActor::SyncMove()
 		ThingsStandCm = GetActorLocation();
 		ThingsYawDeg = GetActorRotation().Yaw;
 	}
+	if (Anim->GetMove() == EMurimResidentMove::TakeOff || Anim->GetMove() == EMurimResidentMove::PutDown)
+	{
+		Anim->CatchUp(); // What the hands let go of stands where the clip ends, also when nobody was watching
+	}
 	Anim->Play(Clip, Moves.GetSeconds());
 	ShowThings(Facts.Find(Clip));
+	SpreadGround(Clip);
 	Mesh->SetBoundsScale(MurimResidentActorMoves::BoundsFor(Clip));
 	RefreshSoleContact();
 }
 
 bool AMurimResidentActor::Do(EMurimResidentMove Move, bool bLeaveThings)
 {
-	const bool bAway = Moves.HasThingsOff() &&
-	                   FVector::Dist2D(ThingsStandCm, GetActorLocation()) > MurimResidentActorMoves::NearThingsCm;
-	const bool bDone =
-	    !(bAway && Move == EMurimResidentMove::PutOn) && Moves.Ask(Move, bLeaveThings || bLeavesThings || bAway);
+	const bool bPutsOn = Move == EMurimResidentMove::PutOn;
+	const bool bDone = !(bPutsOn && !AreThingsNear()) && Moves.Ask(Move, WhatOfThings(bLeaveThings));
 	SyncMove();
 	return bDone;
+}
+
+bool AMurimResidentActor::AreThingsNear() const
+{
+	return FVector::Dist2D(ThingsStandCm, GetActorLocation()) < MurimResidentActorMoves::NearThingsCm;
+}
+
+bool AMurimResidentActor::WantsThings() const
+{
+	const FMurimResidentClipSpec* Gait = Facts.Find(GetGait());
+	return Moves.HasThingsOff() && !bLeavesThings && !(Gait && Gait->bAside);
+}
+
+EMurimResidentThings AMurimResidentActor::WhatOfThings(bool bLeaveThings) const
+{
+	if (!Moves.HasThingsOff() || bLeaveThings || bLeavesThings)
+	{
+		return Moves.HasThingsOff() ? EMurimResidentThings::Leave : EMurimResidentThings::TakeAlong;
+	}
+	return AreThingsNear() ? EMurimResidentThings::TakeAlong : EMurimResidentThings::OutOfReach;
 }
 
 bool AMurimResidentActor::Stumble(EMurimResidentMove Way)
@@ -187,6 +215,8 @@ void AMurimResidentActor::ResetMoves()
 {
 	Moves.Reset();
 	PlayedSerial = Moves.GetSerial();
+	WantedGait = EMurimResidentMove::Walk;
+	bLeavesThings = false;
 	SetSeatTop(FVector::ZeroVector, FVector2D::ZeroVector, 0.0);
 	SetBodyHeight(0.0);
 	Mesh->SetBoundsScale(1.0f);
@@ -239,7 +269,7 @@ EMurimResidentMove AMurimResidentActor::GetGait() const
 	{
 		return EMurimResidentMove::Loaded;
 	}
-	return CanDo(WantedGait) ? WantedGait : EMurimResidentMove::Walk;
+	return Moves.CanAsk(WantedGait, WhatOfThings(false)) ? WantedGait : EMurimResidentMove::Walk;
 }
 
 bool AMurimResidentActor::HasOwnLoad() const
@@ -268,7 +298,7 @@ double AMurimResidentActor::GetPaceCmPerSec(bool bSnow) const
 	const bool bBare = Moves.HasThingsOff() && !Moves.HoldsBundle() && CanDo(EMurimResidentMove::WalkBare);
 	const EMurimResidentMove Gait = bBare ? EMurimResidentMove::WalkBare : GetGait();
 	const double Stride = Anim ? Anim->GetCycleCm(Gait) : 0.0;
-	double Pace = FMath::Min(MurimResidentMoves::PaceCmPerSec(WantedGait, HasOwnLoad()), Stride * MostCyclesPerSec);
+	double Pace = FMath::Min(MurimResidentMoves::PaceCmPerSec(Gait, HasOwnLoad()), Stride * MostCyclesPerSec);
 	if (bSnow && Gait != EMurimResidentMove::Snow)
 	{
 		Pace *= SnowShare;
@@ -278,15 +308,12 @@ double AMurimResidentActor::GetPaceCmPerSec(bool bSnow) const
 
 bool AMurimResidentActor::GetReadyToWalk()
 {
-	using MurimResidentActorMoves::NearThingsCm;
-	const bool bThingsWait = Moves.HasThingsOff() && !Moves.HoldsBundle() && !bLeavesThings &&
-	                         FVector::Dist2D(ThingsStandCm, GetActorLocation()) < NearThingsCm;
-	if (Moves.CanLeave() && !bThingsWait)
+	const EMurimResidentMove Gait = GetGait();
+	if (Moves.IsReadyFor(Gait, WhatOfThings(false)))
 	{
 		return true;
 	}
-	Do(GetGait());
-	return MurimResidentMoves::IsGait(Moves.GetMove());
+	return Do(Gait) && MurimResidentMoves::IsGait(Moves.GetMove()) && !Moves.IsBusy();
 }
 
 void AMurimResidentActor::SetWalkingSpeed(double SpeedCmPerSec)
@@ -321,6 +348,28 @@ void AMurimResidentActor::SetSeatTop(const FVector& MiddleCm, const FVector2D& H
 	{
 		Mesh->SetCustomPrimitiveDataFloat(SeatSlot + Index, static_cast<float>(Values[Index]));
 	}
+}
+
+/**
+ * Sleeves and coat tails that hang down while somebody bends to the ground lie on it, by the same rule as on a seat.
+ * The shoes stand a hair above that height, so they stay as they are.
+ */
+void AMurimResidentActor::SpreadGround(EMurimResidentMove Clip)
+{
+	constexpr double UnderSoleCm = 0.4;
+	constexpr double HalfCm = 150.0;
+	const bool bBends = Clip == EMurimResidentMove::PickUp || Clip == EMurimResidentMove::PutDown ||
+	                    Clip == EMurimResidentMove::TakeOff || Clip == EMurimResidentMove::PutOn;
+	if (bBends)
+	{
+		SetSeatTop(GetActorLocation() - FVector(0.0, 0.0, UnderSoleCm), FVector2D(HalfCm, HalfCm),
+		           GetActorRotation().Yaw);
+	}
+	else if (bOnGround)
+	{
+		SetSeatTop(FVector::ZeroVector, FVector2D::ZeroVector, 0.0);
+	}
+	bOnGround = bBends;
 }
 
 void AMurimResidentActor::ShowSurfaceHelp(float Share01)
@@ -439,7 +488,8 @@ void AMurimResidentActor::LetGo(EMurimResidentThing Thing)
 	{
 		return;
 	}
-	if (bOwn ? Moves.HasThingsOff() : (bBundle && !Moves.HoldsBundle()))
+	// Towards the end of putting them on the body draws them again, and nothing of them stays on the ground.
+	if (bOwn ? bThingsApart : (bBundle && !Moves.HoldsBundle()))
 	{
 		Piece->DetachFromComponent(FDetachmentTransformRules::KeepWorldTransform);
 		Piece->SetCustomPrimitiveDataFloat(MurimResidentMaterial::SlimSlot, 0.0f); // It stands where it is seen

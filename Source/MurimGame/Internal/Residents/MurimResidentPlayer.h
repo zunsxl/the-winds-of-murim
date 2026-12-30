@@ -111,6 +111,8 @@ public:
 			Layers.Last().Sec = Sec;
 		}
 	}
+	/** True when a clip that plays once had not come to its end. It is there now, with nothing blended. */
+	bool SkipToEnd();
 	bool IsBlending() const
 	{
 		return Layers.Num() > 1;
@@ -145,6 +147,8 @@ private:
 	double PhaseToStart(const FMurimResidentClip& Gait) const;
 	void AdvanceLayers(double DeltaSec);
 	void AdvanceSway(double DeltaSec);
+	/** Where the lean will be, as long as nothing else is asked. */
+	FVector SwayAfter(double Sec) const;
 	void ReadBody(double DeltaSec, const FMurimResidentPlace& Place, FMurimResidentStepInput& Out);
 	void AskFeet(const FMurimResidentPlace& Place, FMurimResidentStepInput& Out);
 	double SeatShare(double HipHeightCm);

@@ -34,32 +34,44 @@ bool FMurimResidentGaitsTest::RunTest(const FString&)
 			{
 				continue; // T-ENG-83 lists what is missing
 			}
-			Person->SetGait(Gait);
 			for (const double Turn : {0.0, 45.0, -45.0})
 			{
+				Stage.Stand(*Person);
+				Person->SetGait(Gait);
 				FFeetWatch Watch(*Person);
 				const double Dt = Turn == 0.0 ? 1.0 / 60.0 : 1.0 / 30.0;
-				// Whoever carries the bundle picks it up before the first step.
-				for (int32 Frame = 0; Frame < 400 && !Person->GetReadyToWalk(); ++Frame)
+				// Whoever carries the bundle sets their own things down and picks it up before the first step.
+				double Waited = 0.0;
+				for (; Waited < 15.0 && !Person->GetReadyToWalk(); Waited += Dt)
 				{
 					Stage.Run(*Person, Watch, Dt, Dt);
 				}
-				FStage::March(*Person, Watch, Turn == 0.0 ? 350.0 : 260.0, Turn, Dt);
+				TestTrue(FString::Printf(TEXT("T-ENG-78 %d is ready for %s after %.1f s"), Person->GetResident().Id,
+				                         MurimResidentMoves::NameOf(Gait), Waited),
+				         Waited < 15.0);
+				const EMurimResidentMove Played = Stage.March(*Person, Watch, Turn == 0.0 ? 350.0 : 260.0, Turn, Dt);
+				TestEqual(
+				    FString::Printf(TEXT("T-ENG-78 %d walks in the gait that was asked for"), Person->GetResident().Id),
+				    FString(MurimResidentMoves::NameOf(Played)), FString(MurimResidentMoves::NameOf(Gait)));
+				TestEqual(TEXT("T-ENG-78 the bundle is in the arms of those who carry it"),
+				          Person->GetMoves().HoldsBundle(),
+				          Gait == EMurimResidentMove::Loaded && Person->GetMoveFacts().Find(Gait)->bAside);
 				const TArray<float>& Slots = Person->GetMesh()->GetCustomPrimitiveData().Data;
 				TestEqual(TEXT("T-ENG-78 only the delivered walk is drawn as it was delivered"),
 				          Slots.IsValidIndex(MurimResidentMaterial::SlimSlot) ? Slots[MurimResidentMaterial::SlimSlot]
-				                                                             : 0.0f,
+				                                                              : 0.0f,
 				          Gait == EMurimResidentMove::Walk ? 0.0f : 1.0f);
 				Stage.Run(*Person, Watch, 1.2, Dt);
 				Watch.Check(*this, FString::Printf(TEXT("T-ENG-78 %s turning at %.0f"),
 				                                   MurimResidentMoves::NameOf(Gait), Turn));
 				TestTrue(FString::Printf(TEXT("T-ENG-78 enough steps to judge, %d"), Watch.Plants), Watch.Plants >= 6);
-				TestTrue(TEXT("T-ENG-78 both feet settle after the stop"),
+				TestTrue(FString::Printf(TEXT("T-ENG-78 both feet of %d settle after %s at %.0f, %d steps"),
+				                         Person->GetResident().Id, MurimResidentMoves::NameOf(Gait), Turn,
+				                         Person->GetAnim()->GetPlayer().GetSteps().CountSteps()),
 				         Person->GetAnim()->GetPlayer().GetSteps().IsSettled());
 				Worst = FMath::Max(Worst, Watch.SlideCm);
 			}
 		}
-		Person->SetGait(EMurimResidentMove::Walk);
 	}
 	AddInfo(FString::Printf(TEXT("T-ENG-78 worst slide of any planted sole in any gait %.4f cm"), Worst));
 	return !HasAnyErrors();
@@ -78,6 +90,7 @@ bool FMurimResidentTurnsTest::RunTest(const FString&)
 	double Worst = 0.0;
 	for (AMurimResidentActor* Person : Stage.Cast->GetResidents())
 	{
+		Stage.Stand(*Person);
 		for (const double Angle : {15.0, -45.0, 90.0, -135.0, 179.0})
 		{
 			for (const double Dt : {1.0 / 60.0, 1.0 / 25.0})

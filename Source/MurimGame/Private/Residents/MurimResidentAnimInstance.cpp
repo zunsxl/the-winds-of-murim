@@ -18,7 +18,9 @@ namespace
 {
 constexpr double DropOffSec = 1.2; // Lids and neck, on falling asleep
 constexpr double WakeSec = 0.4;
+constexpr double DeliveredStepSec = 0.30;
 constexpr double SlimSec = 0.2;
+constexpr float CatchUpSec = 1.0f / 120.0f;
 
 /** The approved stance and walk are drawn as they were delivered. The surfaces help only where a body bends further. */
 bool IsDelivered(EMurimResidentMove Move)
@@ -148,7 +150,8 @@ bool UMurimResidentAnimInstance::ReadHands(EMurimResidentMove Move, double Share
 		{
 			return false;
 		}
-		const FVector At = FMurimResidentRig::SampleJoint(*Clip->Sequence, Hand, Share01 * Clip->LengthSec).GetLocation();
+		const FVector At =
+		    FMurimResidentRig::SampleJoint(*Clip->Sequence, Hand, Share01 * Clip->LengthSec).GetLocation();
 		OutCm[Side] = FVector(At.Y, -At.X, At.Z);
 	}
 	return true;
@@ -161,7 +164,7 @@ bool UMurimResidentAnimInstance::LeadsWithLeft(EMurimResidentMove Move) const
 }
 
 double UMurimResidentAnimInstance::GetReachCm(EMurimResidentMove Move, bool bLeft, double Share01,
-                                             FVector& WristCm) const
+                                              FVector& WristCm) const
 {
 	const FMurimResidentClip* Clip = Player->Find(Move);
 	const USkeleton* Skeleton = Clip ? Clip->Sequence->GetSkeleton() : nullptr;
@@ -179,12 +182,10 @@ double UMurimResidentAnimInstance::GetReachCm(EMurimResidentMove Move, bool bLef
 		{
 			return 0.0;
 		}
-		Joints[Index] =
-		    FMurimResidentRig::SampleJoint(*Clip->Sequence, Joint, Share01 * Clip->LengthSec).GetLocation();
+		Joints[Index] = FMurimResidentRig::SampleJoint(*Clip->Sequence, Joint, Share01 * Clip->LengthSec).GetLocation();
 	}
 	constexpr double AlmostStraight = 0.97;
-	const double Arm =
-	    AlmostStraight * (FVector::Dist(Joints[0], Joints[1]) + FVector::Dist(Joints[1], Joints[2]));
+	const double Arm = AlmostStraight * (FVector::Dist(Joints[0], Joints[1]) + FVector::Dist(Joints[1], Joints[2]));
 	constexpr double MostDown = 0.65; // Of the arm. Whoever has a high shoulder takes hold a little higher up
 	WristCm.Z = FMath::Max(WristCm.Z, Joints[0].Z - MostDown * Arm);
 	const double Down = Joints[0].Z - WristCm.Z;
@@ -212,6 +213,16 @@ double UMurimResidentAnimInstance::GetLengthSec(EMurimResidentMove Move) const
 void UMurimResidentAnimInstance::Play(EMurimResidentMove Move, double Seconds)
 {
 	Player->Play(Move, Seconds);
+}
+
+void UMurimResidentAnimInstance::CatchUp()
+{
+	USkeletalMeshComponent* Component = GetSkelMeshComponent();
+	if (Component && Player->SkipToEnd())
+	{
+		Component->TickAnimation(CatchUpSec, false);
+		Component->RefreshBoneTransforms();
+	}
 }
 
 EMurimResidentMove UMurimResidentAnimInstance::GetMove() const
@@ -277,6 +288,8 @@ void UMurimResidentAnimInstance::ResetWalk()
 	StopInCm = -1.0;
 	YawLeftDeg = 0.0;
 	SeatLiftCm = 0.0;
+	StepSec = DeliveredStepSec;
+	Asleep01 = 0.0;
 	GetProxyOnGameThread<FMurimResidentAnimProxy>().Reach = FMurimResidentReach{};
 }
 
@@ -408,8 +421,8 @@ void UMurimResidentAnimInstance::StepFace(float DeltaSeconds)
 {
 	FMurimResidentAnimProxy& Proxy = GetProxyOnGameThread<FMurimResidentAnimProxy>();
 	const AMurimHeroCharacter* Seen = Hero.Get();
-	FMurimResidentGazeInput Input = ReadInput(
-	    Proxy.GetFace(), Seen ? TOptional<FVector>(UMurimResidentSubsystem::HeroEyesCm(*Seen)) : Target);
+	FMurimResidentGazeInput Input =
+	    ReadInput(Proxy.GetFace(), Seen ? TOptional<FVector>(UMurimResidentSubsystem::HeroEyesCm(*Seen)) : Target);
 #if !UE_BUILD_SHIPPING
 	if (const MurimResidentDev::FFace Held = MurimResidentDev::GetFace(); Held.bHold)
 	{

@@ -9,6 +9,8 @@ constexpr double LevelCm = 0.1; // The floor that the actor stands on, but for r
 constexpr double OneTreadCm = 1.5;
 constexpr double EvenCm = 0.6;      // A paving stone or a ramp. A sill or a riser differs by more
 constexpr double MostSlopeCm = 5.0; // From heel to ball
+constexpr double HalfSoleCm = 3.0;
+constexpr double SinkCm = 0.15; // That much of a sole may be in a stone before all of it stands higher
 constexpr int32 PointCount = 4;
 } // namespace
 
@@ -80,6 +82,27 @@ FMurimResidentProbe::FContact FMurimResidentProbe::Touch(const FVector& PlaceCm,
 	return Out;
 }
 
+double FMurimResidentProbe::ProudCm(const FVector& PlaceCm, const FVector& Ahead, const FMurimResidentShoe& Shoe,
+                                    double Rise) const
+{
+	const FVector Aside(-Ahead.Y, Ahead.X, 0.0);
+	double Most = 0.0;
+	for (const double Along : {0.5 - Shoe.HeelBackCm, Shoe.BallAheadCm})
+	{
+		for (const double Side : {-HalfSoleCm, HalfSoleCm})
+		{
+			const FVector At = PlaceCm + Ahead * Along + Aside * Side;
+			double Height = 0.0;
+			if (Footing.SoleMeets(FVector(At.X, At.Y, FeetZ), UpCm, DownCm, Height))
+			{
+				const double Over = Height - PlaceCm.Z - Rise * Along;
+				Most = Over < OneTreadCm ? FMath::Max(Most, Over) : Most; // More is a riser or a wall beside it
+			}
+		}
+	}
+	return FMath::Max(0.0, Most - SinkCm);
+}
+
 FMurimResidentGround FMurimResidentProbe::SoleAt(const FVector& PlaceCm, double AheadDeg,
                                                  const FMurimResidentShoe& Shoe) const
 {
@@ -98,6 +121,7 @@ FMurimResidentGround FMurimResidentProbe::SoleAt(const FVector& PlaceCm, double 
 		const bool bLevel = FMath::Abs(Rise) < 0.004;
 		Out.PlaceCm.Z = bLevel && FMath::Abs(Height - FeetZ) < LevelCm ? FeetZ : Height;
 		Out.SlopeDeg = bLevel ? 0.0 : FMath::RadiansToDegrees(FMath::Atan(Rise));
+		Out.PlaceCm.Z += ProudCm(Out.PlaceCm, Ahead, Shoe, bLevel ? 0.0 : Rise);
 		return Out;
 	}
 	// Over an edge. A little further along the shoe more of it may rest on one tread.
@@ -114,5 +138,6 @@ FMurimResidentGround FMurimResidentProbe::SoleAt(const FVector& PlaceCm, double 
 	}
 	Out.PlaceCm += Ahead * BestShift;
 	Out.PlaceCm.Z = FMath::Abs(Best.TopCm - FeetZ) < LevelCm ? FeetZ : Best.TopCm;
+	Out.PlaceCm.Z += ProudCm(Out.PlaceCm, Ahead, Shoe, 0.0);
 	return Out;
 }

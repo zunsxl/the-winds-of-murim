@@ -51,6 +51,10 @@ public:
 
 	/** The top of a seat or bed that cloth rests on: middle in the world, half sizes along and across YawDeg. */
 	void SetSeatTop(const FVector& MiddleCm, const FVector2D& HalfCm, double YawDeg);
+	/** Close enough to take up what was set down without a step. */
+	bool AreThingsNear() const;
+	/** Whether load and tools have to be on the body for the present gait and are not meant to stay behind. */
+	bool WantsThings() const;
 	const FVector& GetThingsPlaceCm() const
 	{
 		return ThingsStandCm;
@@ -71,6 +75,8 @@ public:
 		return Moves;
 	}
 	bool CanDo(EMurimResidentMove Move) const;
+	/** Also everything that has to come before it, see FMurimResidentMoveModel::Ask. */
+	bool CanAsk(EMurimResidentMove Move) const;
 	/** Through whatever the present posture needs first. False when the person has no such clip. */
 	bool Do(EMurimResidentMove Move, bool bLeaveThings = false);
 	bool Stumble(EMurimResidentMove Way);
@@ -130,6 +136,8 @@ private:
 	bool AreHandsOnTheWay() const;
 	bool IsInHand(EMurimResidentThing Thing) const;
 	void LetGo(EMurimResidentThing Thing);
+	void SpreadGround(EMurimResidentMove Clip);
+	EMurimResidentThings WhatOfThings(bool bLeaveThings) const;
 	UStaticMeshComponent* FetchThing(EMurimResidentThing Thing);
 	void HoldThing(EMurimResidentThing Thing, EMurimResidentCarrier Carrier);
 
@@ -159,6 +167,7 @@ private:
 	bool bThingsApart = false;
 	bool bHandsOnTheWay = false;
 	bool bLeavesThings = false;
+	bool bOnGround = false;                      // The surfaces lay hanging cloth on it
 	FVector ThingsStandCm = FVector::ZeroVector; // Where the person stood when setting them down
 	double ThingsYawDeg = 0.0;
 	float Exposure = -1.0f;

@@ -34,10 +34,11 @@ struct MURIMCORE_API FMurimResidentFootAsk
 	FMurimResidentPrint Landing; // Where the sole stands at the start of its next plant
 	FMurimResidentPrint Rest;    // In the clip that follows once the body has stopped
 	FVector HipCm = FVector(0.0, 0.0, 87.0);
-	double Swing01 = 0.0;  // How much of the swing is over
-	double LeftSec = 0.0;  // Until it lands
-	double LeftCm = 0.0;   // What the body covers until then
-	double StrideCm = 0.0; // What the body covers from one plant to the next
+	double Swing01 = 0.0;                  // How much of the swing is over
+	double LeftSec = 0.0;                  // Until it lands
+	double LeftCm = 0.0;                   // What the body covers until then
+	FVector DriftCm = FVector::ZeroVector; // What it comes back by until then after leaning, in the world
+	double StrideCm = 0.0;                 // What the body covers from one plant to the next
 	double LiftCm = 0.0;
 	double PitchDeg = 0.0; // Above 0 the heel is up and the ball stays, below 0 the toes are up over the heel
 	bool bPlanted = true;

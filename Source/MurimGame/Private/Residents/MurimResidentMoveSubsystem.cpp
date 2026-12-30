@@ -158,7 +158,8 @@ bool UMurimResidentMoveSubsystem::IsWalking(AMurimResidentActor* Person) const
 bool UMurimResidentMoveSubsystem::IsOnTheMove(const AMurimResidentActor* Person) const
 {
 	const FErrand* Errand = Errands.Find(const_cast<AMurimResidentActor*>(Person));
-	return Errand && (Errand->FaceYawDeg.IsSet() || Errand->GoCm.IsSet() || Errand->SwaySec > 0.0);
+	return Errand && (Errand->FaceYawDeg.IsSet() || Errand->GoCm.IsSet() || Errand->SwaySec > 0.0 ||
+	                  Errand->Then.IsSet() || Errand->BackCm.IsSet() || Errand->bFetchesThings || Errand->bOnSeat);
 }
 
 bool UMurimResidentMoveSubsystem::SetGait(AMurimResidentActor* Person, EMurimResidentMove Gait) const
@@ -173,12 +174,14 @@ bool UMurimResidentMoveSubsystem::SetGait(AMurimResidentActor* Person, EMurimRes
 
 bool UMurimResidentMoveSubsystem::DoStanding(AMurimResidentActor* Person, EMurimResidentMove Move)
 {
-	return CanAct(Person) && !IsWalking(Person) && Person->Do(Move);
+	return CanAct(Person) && !IsWalking(Person) && !IsOnTheMove(Person) &&
+	       Person->GetMoves().GetPosture() == EMurimResidentPosture::Standing && Person->Do(Move);
 }
 
 bool UMurimResidentMoveSubsystem::FaceYaw(AMurimResidentActor* Person, double WorldYawDeg)
 {
-	if (!CanAct(Person) || IsWalking(Person) || !FMath::IsFinite(WorldYawDeg) ||
+	const FErrand* Known = CanAct(Person) ? Errands.Find(Person) : nullptr;
+	if (!CanAct(Person) || IsWalking(Person) || !FMath::IsFinite(WorldYawDeg) || (Known && Known->bOnSeat) ||
 	    Person->GetMoves().GetPosture() != EMurimResidentPosture::Standing)
 	{
 		return false;
@@ -244,6 +247,7 @@ bool UMurimResidentMoveSubsystem::Stumble(AMurimResidentActor* Person, EMurimRes
 	const FVector Way = WayOf(*Person, Side);
 	const double Cm = RoomTowards(*Person, Way, StumbleCm, Feet);
 	FErrand& Errand = Errands.FindOrAdd(Person);
+	Errand.Door.Reset(); // A hand that was out comes back by itself
 	Errand.SwayCm = Way * Cm;
 	Errand.SwaySec = StumbleHoldSec + StumbleBackSec;
 	Person->GetAnim()->SetSway(Errand.SwayCm, StumbleOutSec);
@@ -258,21 +262,26 @@ bool UMurimResidentMoveSubsystem::SettleAt(AMurimResidentActor& Person, const FS
 	const FVector Middle = Settle.Place.GetLocation();
 	FVector Feet = Middle - Facing.RotateVector(Settle.MiddleInBody);
 	const FVector Here = Person.GetActorLocation();
-	if (Middle.ContainsNaN() || IsWalking(&Person) ||
+	if (Middle.ContainsNaN() || IsWalking(&Person) || IsOnTheMove(&Person) || !Person.CanAsk(Settle.Then) ||
 	    Person.GetMoves().GetPosture() != EMurimResidentPosture::Standing || FVector::Dist2D(Feet, Here) > LastWayCm ||
 	    FMath::Abs(Middle.Z - Here.Z) > 2.0 * FMurimFooting::StepCm)
 	{
 		return false;
 	}
-	const FMurimFooting Footing(*Person.GetWorld(), &Person);
+	const FVector Top = Middle + FVector(0.0, 0.0, Settle.TopCm);
+	FMurimFooting Footing(*Person.GetWorld(), &Person);
+	Footing.IgnoreFurniture(Top, Settle.HalfCm, Facing.Yaw, Settle.TopCm);
 	Feet.Z = Middle.Z;
-	Footing.FloorAt(Feet, Feet.Z);
-	FErrand& Errand = Errands.FindOrAdd(&Person);
+	if (!Footing.FloorAt(Feet, Feet.Z) || !Footing.CanStand(Feet))
+	{
+		return false;
+	}
+	FErrand& Errand = Errands.Add(&Person, FErrand{});
 	Errand.GoCm = Feet;
 	Errand.FaceYawDeg = Facing.Yaw;
 	Errand.PaceCmPerSec = 70.0;
 	Errand.Then = Settle.Then;
-	Errand.Seat = FSeat{Middle + FVector(0.0, 0.0, Settle.TopCm), Settle.HalfCm, Facing.Yaw, Settle.TopCm, Here};
+	Errand.Seat = FSeat{Top, Settle.HalfCm, Facing.Yaw, Settle.TopCm, Here};
 	return true;
 }
 
@@ -338,25 +347,48 @@ bool UMurimResidentMoveSubsystem::TakeOff(AMurimResidentActor* Person)
 
 bool UMurimResidentMoveSubsystem::PutOn(AMurimResidentActor* Person)
 {
-	if (!CanAct(Person) || !Person->GetMoves().HasThingsOff() || IsWalking(Person))
+	if (!CanAct(Person) || IsWalking(Person) || !Person->GetMoves().HasThingsOff() ||
+	    !Person->CanDo(EMurimResidentMove::PutOn))
 	{
 		return false;
 	}
-	const FVector Place = Person->GetThingsPlaceCm();
-	const double Away = FVector::Dist2D(Place, Person->GetActorLocation());
-	if (Away < 5.0)
+	FErrand& Errand = Errands.FindOrAdd(Person);
+	if (Person->GetMoves().GetPosture() != EMurimResidentPosture::Standing || Errand.bOnSeat)
 	{
-		return Person->Do(EMurimResidentMove::PutOn);
+		// Off the seat first. What stands beside it is taken up there, see StepSeat.
+		Errand.bFetchesThings = Person->Do(EMurimResidentMove::Idle);
+		return Errand.bFetchesThings;
 	}
-	if (Away > MurimResidentErrands::LastWayCm)
+	if (IsOnTheMove(Person))
+	{
+		return false;
+	}
+	if (Person->AreThingsNear() && Person->Do(EMurimResidentMove::PutOn))
+	{
+		return true;
+	}
+	if (!CanFetch(*Person))
 	{
 		return false; // Walk back to them first
 	}
-	FErrand& Errand = Errands.FindOrAdd(Person);
-	Errand.GoCm = Place;
-	Errand.FaceYawDeg = Person->GetThingsYawDeg();
-	Errand.Then = EMurimResidentMove::PutOn;
+	FetchThings(*Person, Errand);
 	return true;
+}
+
+bool UMurimResidentMoveSubsystem::CanFetch(const AMurimResidentActor& Person)
+{
+	const FVector Away = Person.GetThingsPlaceCm() - Person.GetActorLocation();
+	return Person.GetMoves().HasThingsOff() && Person.CanDo(EMurimResidentMove::PutOn) &&
+	       Away.Size2D() <= MurimResidentErrands::LastWayCm && FMath::Abs(Away.Z) <= FMurimFooting::StepCm;
+}
+
+void UMurimResidentMoveSubsystem::FetchThings(AMurimResidentActor& Person, FErrand& Errand)
+{
+	Errand.GoCm = Person.GetThingsPlaceCm();
+	Errand.FaceYawDeg = Person.GetThingsYawDeg();
+	Errand.PaceCmPerSec = 70.0;
+	Errand.Then = EMurimResidentMove::PutOn;
+	Errand.bFetchesThings = false;
 }
 
 bool UMurimResidentMoveSubsystem::GestureOut(AMurimResidentActor* Person, const FVector& TowardsCm)
@@ -436,6 +468,8 @@ double UMurimResidentMoveSubsystem::UseDoor(AMurimResidentActor* Person, AMurimD
 	Errand.DoorSec = 0.0;
 	Errand.HandWeight = 0.0;
 	Errand.LeanCm = 0.0;
+	Errand.bShort = false;
+	Errand.bAtDoor = true;
 	Errand.bLeftHand = bLeft;
 	Errand.HandUpCm = Wrist.Z + WristBelowCm;
 	// Up to the leaf and back out of its swing. The body's place on the route stays the same.
@@ -450,22 +484,53 @@ double UMurimResidentMoveSubsystem::UseDoor(AMurimResidentActor* Person, AMurimD
 FVector UMurimResidentMoveSubsystem::ClearPlace(const AMurimResidentActor& Person) const
 {
 	const FErrand* Errand = Errands.Find(const_cast<AMurimResidentActor*>(&Person));
-	return Errand && Errand->bOnSeat && Errand->Seat.IsSet() ? Errand->Seat->CameFromCm : Person.GetActorLocation();
+	if (Errand && Errand->Seat.IsSet() && (Errand->bOnSeat || !Errand->Then.IsSet()))
+	{
+		return Errand->Seat->CameFromCm;
+	}
+	if (Errand && Errand->BackCm.IsSet())
+	{
+		return Errand->BackCm.GetValue();
+	}
+	return Errand && Errand->GoCm.IsSet() ? Errand->GoCm.GetValue() : Person.GetActorLocation();
 }
 
 bool UMurimResidentMoveSubsystem::GetClear(AMurimResidentActor& Person)
 {
 	FErrand* Errand = Errands.Find(&Person);
-	if (!Errand)
+	if (Errand && Errand->bOnSeat)
+	{
+		Person.Do(EMurimResidentMove::Idle);
+		return false;
+	}
+	if (IsOnTheMove(&Person))
+	{
+		return false;
+	}
+	const bool bTried = Errand && Errand->bTriedToFetch;
+	if (bTried || !Person.WantsThings() || Person.AreThingsNear() || !CanFetch(Person))
 	{
 		return true;
 	}
-	if (!Errand->bOnSeat)
-	{
-		return !IsOnTheMove(&Person);
-	}
-	Person.Do(EMurimResidentMove::Idle);
+	FErrand& Way = Errands.FindOrAdd(&Person);
+	Way.bTriedToFetch = true; // Whoever cannot get there goes without
+	Way.BackCm = Person.GetActorLocation();
+	FetchThings(Person, Way);
 	return false;
+}
+
+void UMurimResidentMoveSubsystem::CancelReach(const AMurimResidentActor* Person)
+{
+	if (FErrand* Errand = Errands.Find(const_cast<AMurimResidentActor*>(Person)))
+	{
+		Errand->Door.Reset();
+	}
+}
+
+bool UMurimResidentMoveSubsystem::IsHandShort(const AMurimResidentActor& Person) const
+{
+	const FErrand* Errand = Errands.Find(const_cast<AMurimResidentActor*>(&Person));
+	return Errand && Errand->bShort;
 }
 
 void UMurimResidentMoveSubsystem::ForgetAll()
@@ -483,7 +548,7 @@ void UMurimResidentMoveSubsystem::ForgetAll()
 	const auto* Cast = GetWorld() ? GetWorld()->GetSubsystem<UMurimResidentSubsystem>() : nullptr;
 	for (AMurimResidentActor* Person : Cast ? Cast->GetResidents() : TArray<TObjectPtr<AMurimResidentActor>>())
 	{
-		if (IsValid(Person) && Person->GetMoves().GetSerial() > 1)
+		if (IsValid(Person))
 		{
 			Person->ResetMoves();
 		}

@@ -73,6 +73,7 @@ private:
 		double YawSpeed = 0.0;
 		double HandSec = 0.0; // Until the hand lies on the leaf
 		bool bHandAsked = false;
+		bool bHandReaches = false;
 		EMurimWalkState State = EMurimWalkState::Walking;
 		bool bCrossing = false;
 		bool bStopWhenClear = false;
@@ -90,7 +91,7 @@ private:
 	bool Plan(const FMurimFooting& Footing, const FVector& Start, FWalk& Walk) const;
 	/** The hand comes to a closed leaf before it moves. False as soon as the door may open. */
 	bool ReachesForDoor(AMurimResidentActor& Walker, FWalk& Walk, double Seconds) const;
-	bool IsShared(const AMurimResidentActor& Walker, int32 Link) const;
+	bool IsOpenedByOther(const AMurimResidentActor& Walker, int32 Link) const;
 	FVector HeadingOf(const FVector& Feet, const FWalk& Walk) const;
 	bool OpensLater(const FLeg& Leg) const;
 	/** The speed that still allows for the corners and stops ahead. OutStopCm is where they stand, below 0 if far off.

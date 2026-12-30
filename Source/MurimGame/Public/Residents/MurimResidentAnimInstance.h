@@ -45,6 +45,8 @@ public:
 	}
 	/** Blends over to this clip. The feet step wherever it has them elsewhere. */
 	void Play(EMurimResidentMove Move, double Seconds = 0.0);
+	/** Poses the end of a clip that has run out unseen. The engine makes no poses for people nobody looks at. */
+	void CatchUp();
 	EMurimResidentMove GetMove() const;
 	void SkipTo(double Seconds);
 	/** The present clip has not taken over the whole body yet. */

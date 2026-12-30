@@ -75,8 +75,8 @@ bool FMurimResidentClipsTest::RunTest(const FString&)
 				            MurimResidentMoves::NameOf(Move));
 				continue;
 			}
-			// Straight into the clip, so that each one is measured whatever may lead to it.
-			Person->ResetMoves();
+			// Straight into the clip, so that each one is measured whatever may lead to it. T-ENG-86 asks properly.
+			Stage.Stand(*Person);
 			UMurimResidentAnimInstance* Anim = Person->GetAnim();
 			if (Move == EMove::GetUp)
 			{
@@ -135,6 +135,7 @@ bool FMurimResidentPostureTest::RunTest(const FString&)
 			continue;
 		}
 		const FString Who = TEXT("T-ENG-83 ") + FMurimResidentsConfig::NameOf(Person->GetResident().Id);
+		Stage.Stand(*Person);
 		const FVector Home = Person->GetActorLocation();
 		double Seat[2] = {};
 		for (const double Top : {37.0, 50.0})
@@ -200,6 +201,7 @@ bool FMurimResidentThingsTest::RunTest(const FString&)
 		}
 		const int32 Id = Person->GetResident().Id;
 		const FString Who = TEXT("T-ENG-83 ") + FMurimResidentsConfig::NameOf(Id);
+		Stage.Stand(*Person);
 		FFeetWatch Watch(*Person);
 		FStage::Pose(*Person, Watch, 1.0 / 30.0);
 		TestTrue(Who + TEXT(" sets things down"),
@@ -207,6 +209,11 @@ bool FMurimResidentThingsTest::RunTest(const FString&)
 		TestEqual(Who + TEXT(" the surfaces draw the body without them"),
 		          Slot(*Person, MurimResidentMaterial::AsideSlot), float(Id));
 		TArray<FVector> Places;
+		for (const EMurimResidentThing Thing : Person->GetMoveFacts().Find(EMove::TakeOff)->Carry)
+		{
+			TestTrue(Who + TEXT(" everything the clip sets down has a mesh"),
+			         Thing == EMurimResidentThing::None || Person->GetThing(Thing));
+		}
 		for (const EMurimResidentThing Thing :
 		     {EMurimResidentThing::Left, EMurimResidentThing::Right, EMurimResidentThing::Load})
 		{
@@ -222,7 +229,7 @@ bool FMurimResidentThingsTest::RunTest(const FString&)
 			}
 		}
 		Person->SetLeavesThings(true);
-		FStage::March(*Person, Watch, 150.0, 0.0, 1.0 / 30.0);
+		Stage.March(*Person, Watch, 150.0, 0.0, 1.0 / 30.0);
 		Stage.Run(*Person, Watch, 1.0, 1.0 / 30.0);
 		int32 Index = 0;
 		for (const EMurimResidentThing Thing :
@@ -240,7 +247,19 @@ bool FMurimResidentThingsTest::RunTest(const FString&)
 		}
 		Person->SetLeavesThings(false);
 		TestTrue(Who + TEXT(" comes back for them"), Stage.Bodies->PutOn(Person));
-		Arrive(Stage, *Person, Watch, EMove::PutOn);
+		// Drawn once at every moment: on the body, or as a thing of its own.
+		bool bTwice = false;
+		for (double Now = 0.0; Now < 16.0 && Person->GetMoves().HasThingsOff(); Now += 1.0 / 30.0)
+		{
+			Stage.Run(*Person, Watch, 1.0 / 30.0, 1.0 / 30.0);
+			for (const EMurimResidentThing Thing :
+			     {EMurimResidentThing::Left, EMurimResidentThing::Right, EMurimResidentThing::Load})
+			{
+				const UStaticMeshComponent* Piece = Person->GetThing(Thing);
+				bTwice |= Piece && Piece->IsVisible() && Slot(*Person, MurimResidentMaterial::AsideSlot) == 0.0f;
+			}
+		}
+		TestFalse(Who + TEXT(" nothing is in the hand and on the ground at once"), bTwice);
 		Arrive(Stage, *Person, Watch, EMove::Idle);
 		TestTrue(Who + TEXT(" wears them again"),
 		         Slot(*Person, MurimResidentMaterial::AsideSlot) == 0.0f && !Person->GetMoves().HasThingsOff());
@@ -321,6 +340,7 @@ bool FMurimResidentHoldTest::RunTest(const FString&)
 		return false;
 	}
 	AMurimResidentActor* Person = Stage.Cast->FindResident(4);
+	Stage.Stand(*Person);
 	FFeetWatch Watch(*Person);
 	TestTrue(TEXT("T-ENG-85 turn"), Stage.Bodies->FaceYaw(Person, Person->GetActorRotation().Yaw + 170.0));
 	Stage.Run(*Person, Watch, 0.4, 1.0 / 60.0);

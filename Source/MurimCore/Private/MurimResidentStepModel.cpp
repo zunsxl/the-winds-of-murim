@@ -155,11 +155,11 @@ FMurimResidentPrint FMurimResidentStepModel::LandingOf(const FMurimResidentStepI
 		// Half a step further than needed, so that the foot is still in place while the other one follows.
 		return RestingPlace(Input, Side, (1.0 - Foot.Share01) * Foot.Seconds + 0.5 * Input.StepSec);
 	}
-	if (Input.StopInCm >= 0.0 && Ask.LeftCm > Input.StopInCm)
-	{
-		return PlaceAhead(Input, Ask.Rest, Input.StopInCm, Ask.LeftSec);
-	}
-	return PlaceAhead(Input, Ask.Landing, Ask.LeftCm, Ask.LeftSec);
+	const bool bStops = Input.StopInCm >= 0.0 && Ask.LeftCm > Input.StopInCm;
+	FMurimResidentPrint Out =
+	    PlaceAhead(Input, bStops ? Ask.Rest : Ask.Landing, bStops ? Input.StopInCm : Ask.LeftCm, Ask.LeftSec);
+	Out.PlaceCm += Ask.DriftCm;
+	return Out;
 }
 
 /** Lets no shoe pass through the other. The foot gives way to its own side. */
@@ -389,7 +389,9 @@ double FMurimResidentStepModel::Urge(const FMurimResidentStepInput& Input, int32
 	}
 	const bool bMoves = Input.VelocityCmPerSec.Size2D() > MovingCm || FMath::Abs(Input.YawRateDegPerSec) > 1.0;
 	const FMurimResidentPrint Goal = RestingPlace(Input, Side, bMoves && !Input.bGait ? 1.2 * Input.StepSec : 0.0);
-	const double Cm = Apart(Goal, Foot.Pose.Print);
+	// Beside the other shoe or clear of an edge is as near as the foot can come. Another step would not help.
+	const FMurimResidentPrint Next{Goal.PlaceCm + KeepApart(Input, Side, Goal) + Foot.GroundShiftCm, Goal.YawDeg};
+	const double Cm = FMath::Min(Apart(Goal, Foot.Pose.Print), Apart(Next, Foot.Pose.Print));
 	const double Deg = FMath::Abs(ShortestAngleDeltaDeg(Foot.Pose.Print.YawDeg, Goal.YawDeg));
 	if (Input.bGait)
 	{

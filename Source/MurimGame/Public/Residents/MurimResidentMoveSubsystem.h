@@ -74,12 +74,20 @@ public:
 
 	/** The hand on a leaf that is about to open. Returns how long the leaf has to wait for it, 0 without a hand. */
 	double UseDoor(AMurimResidentActor* Person, AMurimDoorActor* Door);
+	/** The way through the door is off. The arm comes back, and the body with it. */
+	void CancelReach(const AMurimResidentActor* Person);
+	/** The hand that UseDoor sent has not arrived. A leaf waits for it for at most MostLateSec more. */
+	bool IsHandShort(const AMurimResidentActor& Person) const;
+	static constexpr double MostLateSec = 0.4;
 	/** Everybody is back in their stance at their place. For a new session. */
 	void ForgetAll();
 	/** Turns or walks a short way by itself at the moment. */
 	bool IsOnTheMove(const AMurimResidentActor* Person) const;
 
-	/** Somebody who sits or lies gets up and steps clear first. True once the way is free. From is where it begins. */
+	/**
+	 * Before a walk: somebody who sits or lies gets up, takes up what stands within 2 m and steps clear. True once the
+	 * way is free. ClearPlace is where it then begins.
+	 */
 	bool GetClear(AMurimResidentActor& Person);
 	FVector ClearPlace(const AMurimResidentActor& Person) const;
 
@@ -106,6 +114,7 @@ private:
 		double YawSpeed = 0.0;
 		double StuckSec = 0.0;
 		double SettleSec = 0.0;
+		TOptional<FVector> BackCm; // Once their things are taken up, for a walk that begins there
 		double SeatLiftCm = 0.0;
 		double SwaySec = 0.0; // Until the body comes back over its feet
 		double DoorSec = 0.0;
@@ -114,7 +123,12 @@ private:
 		double HandUpCm = 105.0;
 		double LeanCm = 0.0;
 		bool bLeftHand = false;
+		bool bShort = false;
 		bool bOnSeat = false;
+		bool bSeatShown = false;     // To the surfaces
+		bool bAtDoor = false;        // Until the arm is back, whatever has become of the door
+		bool bFetchesThings = false; // After getting up
+		bool bTriedToFetch = false;
 	};
 
 	bool CanAct(const AMurimResidentActor* Person) const;
@@ -133,11 +147,20 @@ private:
 	static double RoomTowards(const AMurimResidentActor& Person, const FVector& Way, double Cm, FVector& OutFeet);
 	void OnPreActorTick(UWorld* InWorld, ELevelTick Type, float DeltaSeconds);
 	void StepPerson(AMurimResidentActor& Person, FErrand& Errand, double DeltaSeconds) const;
+	/** Straight to load and tools that stand further off than a hand reaches. */
+	static void FetchThings(AMurimResidentActor& Person, FErrand& Errand);
+	static bool CanFetch(const AMurimResidentActor& Person);
+	static void GiveUp(FErrand& Errand);
+	static void StepArrival(AMurimResidentActor& Person, FErrand& Errand, double DeltaSeconds);
 	static bool StepTurn(AMurimResidentActor& Person, FErrand& Errand, double DeltaSeconds);
 	static bool StepWay(AMurimResidentActor& Person, FErrand& Errand, double DeltaSeconds);
 	static void StepSway(AMurimResidentActor& Person, FErrand& Errand, double DeltaSeconds);
+	static bool IsShort(const AMurimResidentActor& Person, const FErrand& Errand, const AMurimDoorActor& Door);
+	static void FadeHand(AMurimResidentActor& Person, FErrand& Errand, double DeltaSeconds);
+	static void LeaveDoor(AMurimResidentActor& Person, FErrand& Errand);
 	static void LeanIn(const AMurimResidentActor& Person, FErrand& Errand, const FVector& Palm, const FVector& Ahead);
 	static void StepHand(AMurimResidentActor& Person, FErrand& Errand, double DeltaSeconds);
+	static void LeaveSeat(AMurimResidentActor& Person, FErrand& Errand);
 	static void StepSeat(AMurimResidentActor& Person, FErrand& Errand, double DeltaSeconds);
 
 	TMap<TWeakObjectPtr<AMurimResidentActor>, FErrand> Errands;
