@@ -5,7 +5,7 @@ import numpy as np
 
 from body import Pose, Reach
 
-SIDED = ('shrug', 'hands', 'feet', 'roll', 'free', 'knees', 'swing')
+SIDED = ('shrug', 'hands', 'feet', 'roll', 'free', 'knees', 'swing', 'ground')
 
 
 def ease(s):
@@ -81,7 +81,7 @@ class Track:
             elif name == 'lay':
                 value = (sum(w * v[0] for w, v in values), sum(w * v[1] for w, v in values),
                          tuple(np.sum([w * np.array(v[2], 'd') for w, v in values], axis=0)))
-            elif stem == 'free':
+            elif stem in ('free', 'ground'):
                 value = float(sum(w * v for w, v in values))
             else:
                 value = tuple(np.sum([w * np.array(v, 'd') for w, v in values], axis=0))

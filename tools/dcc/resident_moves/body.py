@@ -70,6 +70,7 @@ class Pose:
     knees: dict = field(default_factory=lambda: {'l': None, 'r': None})             # direction the knee points (out, ahead, up)
     swing: dict = field(default_factory=lambda: {'l': (0., 0.), 'r': (0., 0.)})     # upper arm and elbow forward, on top of the hand's goal
     lay: tuple = None               # (lean, pitch, (out, ahead, up)): the finished figure turned about the hips and moved, for lying
+    ground: dict = field(default_factory=lambda: {'l': 1., 'r': 1.})                # while lying down: 1 keeps a foot on the floor, 0 lets it go with the body
     lag: tuple = (0., 0.)           # phase and size in degrees for loose ends
 
 
@@ -159,6 +160,13 @@ class Body:
             self.add(name, turn(X, a) @ turn(Y, .4 * a))
         if pose.lay is not None:
             self.lay(*pose.lay)
+            for t, stays in pose.ground.items():
+                if stays > 0.:
+                    joints = [rig.ids[f'{k}_{t}'] for k in ('thigh', 'calf', 'foot', 'ball')]
+                    along = rig.turns[joints].copy()
+                    self.plant(t, pose.feet[t], *pose.roll[t], pose.free[t], pose.knees[t])
+                    for j, r in zip(joints, along):
+                        rig.set(rig.names[j], slerp(r, rig.turns[j], stays))
         return rig
 
     def lay(self, lean, pitch, shift):
