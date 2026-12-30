@@ -43,12 +43,32 @@ bool MeetsDoor(const FVector& A, const FVector& B, const AMurimDoorActor& Door)
 	return FVector::DistSquared(Foot, Threshold) < 40.0 * 40.0;
 }
 
+struct FPassingPoints
+{
+	FVector First;
+	FVector Second;
+};
+
+bool CanWalkVia(const FMurimFootpaths& Paths, const FMurimFooting& Probe, const FVector& From, FVector& Via,
+                const FVector& To)
+{
+	return !AtPoint(From, Via) && !AtPoint(Via, To) && Probe.FloorAt(Via, Via.Z) && Paths.AllowsWalk(From, Via) &&
+	       Paths.AllowsWalk(Via, To) && Probe.Measure(From, Via) && Probe.Measure(Via, To);
+}
+
+bool RoomToPass(FVector Point, FVector Other, const FVector& Opposite)
+{
+	Point.Z = Other.Z = Opposite.Z;
+	return FMath::PointDistToSegmentSquared(Point, Other, Opposite) >
+	       FMath::Square(2.0 * FMurimFooting::RadiusCm + 1.0);
+}
+
 /** Find room on either landing for a walker to step aside and the other to walk past.
  *  A narrow threshold itself only needs to admit one person. Probe ignores the partner
  *  for this joint plan. Each actual step still sweeps against both bodies.
  */
-bool PassingPoints(const FMurimFootpaths& Paths, const FMurimFooting& Probe, const AMurimDoorActor& Door,
-                   const FVector& A, const FVector& B, FVector& ViaA, FVector& ViaB)
+TOptional<FPassingPoints> FindPassingPoints(const FMurimFootpaths& Paths, const FMurimFooting& Probe,
+                                            const AMurimDoorActor& Door, const FVector& A, const FVector& B)
 {
 	const FVector Across = Door.GetActorForwardVector();
 	const double Offset =
@@ -57,11 +77,6 @@ bool PassingPoints(const FMurimFootpaths& Paths, const FMurimFooting& Probe, con
 	const double Sign = FMath::Sign(FVector::DotProduct(B - A, Door.GetActorRightVector()));
 	const FVector Forward = Door.GetActorRightVector() * Sign;
 	const FVector Side = Across * Sign * (FMurimFooting::RadiusCm + 4.0);
-	auto Fits = [&](const FVector& From, FVector& Via, const FVector& To)
-	{
-		return !AtPoint(From, Via) && !AtPoint(Via, To) && Probe.FloorAt(Via, Via.Z) && Paths.AllowsWalk(From, Via) &&
-		       Paths.AllowsWalk(Via, To) && Probe.Measure(From, Via) && Probe.Measure(Via, To);
-	};
 	// Try both landings before moving farther back. A channel down the middle of a
 	// broad doorway (the shrine) can leave both passing places on the same side.
 	const double Bias = FMath::Max(0., Door.GetClearOpeningCm() * 0.5 - (2.0 * FMurimFooting::RadiusCm + 4.0));
@@ -73,22 +88,31 @@ bool PassingPoints(const FMurimFootpaths& Paths, const FMurimFooting& Probe, con
 			const FVector Landing = bHere ? A : B;
 			const FVector Middle = Landing + Across * FVector::DotProduct(Centre - Landing, Across) +
 			                       Forward * (bHere ? -Option.X : Option.X) + Across * Option.Y;
-			ViaA = Middle + Side;
-			ViaB = Middle - Side;
-			const FVector Opposite = bHere ? B : A;
-			auto Clear = [&Opposite](FVector Point, FVector Other)
+			FPassingPoints Via{Middle + Side, Middle - Side};
+			const FVector& Opposite = bHere ? B : A;
+			if (RoomToPass(Via.First, Via.Second, Opposite) && RoomToPass(Via.Second, Via.First, Opposite) &&
+			    CanWalkVia(Paths, Probe, A, Via.First, B) && CanWalkVia(Paths, Probe, B, Via.Second, A))
 			{
-				Point.Z = Other.Z = Opposite.Z;
-				return FMath::PointDistToSegmentSquared(Point, Other, Opposite) >
-				       FMath::Square(2.0 * FMurimFooting::RadiusCm + 1.0);
-			};
-			if (Clear(ViaA, ViaB) && Clear(ViaB, ViaA) && Fits(A, ViaA, B) && Fits(B, ViaB, A))
-			{
-				return true;
+				return Via;
 			}
 		}
 	}
-	return false;
+	return {};
+}
+
+bool FaceNextStep(AMurimResidentActor& Walker, const FVector& Heading, double Seconds, FRotator& Facing)
+{
+	const double Yaw = Walker.GetActorRotation().Yaw;
+	const double Change = FMath::FindDeltaAngleDegrees(Yaw, Heading.Rotation().Yaw);
+	const double Turn = FMath::Clamp(Change, -MaxTurnDeg * Seconds, MaxTurnDeg * Seconds);
+	Facing = FRotator(0.0, Yaw + Turn, 0.0);
+	if (FMath::Abs(Change - Turn) > 30.0)
+	{
+		Walker.SetActorRotation(Facing);
+		Walker.SetWalkingSpeed(0.0);
+		return false;
+	}
+	return true;
 }
 
 } // namespace MurimNavigation
@@ -195,7 +219,7 @@ bool UMurimResidentNavigationSubsystem::WalkTo(AMurimResidentActor* Walker, cons
 	{
 		return false;
 	}
-	const FMurimFooting Footing(*GetWorld(), Walker);
+	const FMurimFooting Footing(*Walker, Footpaths);
 	FVector Goal = FeetCm;
 	if (!Footing.FloorAt(FeetCm, Goal.Z) || !Footing.CanStand(Goal) || !Footpaths.AllowsWalk(Goal, Goal))
 	{
@@ -243,7 +267,7 @@ bool UMurimResidentNavigationSubsystem::Request(AMurimResidentActor& Walker, int
 	FWalk NewWalk;
 	NewWalk.GoalPoint = Goal;
 	NewWalk.Destination = Destination;
-	if (!Plan(FMurimFooting(*GetWorld(), &Walker), Start, NewWalk))
+	if (!Plan(FMurimFooting(Walker, Footpaths), Start, NewWalk))
 	{
 		return false;
 	}
@@ -394,14 +418,14 @@ bool UMurimResidentNavigationSubsystem::TryPass(AMurimResidentActor& Walker, FWa
 			continue;
 		}
 
-		const FMurimFooting Probe = FMurimFooting(*GetWorld(), &Walker).ForPassingPlan(*Other);
-		FVector Here, There;
-		if (!PassingPoints(Footpaths, Probe, *Door, A, B, Here, There))
+		const FMurimFooting Probe = FMurimFooting(Walker, Footpaths).ForPassingPlan(*Other);
+		const auto Via = FindPassingPoints(Footpaths, Probe, *Door, A, B);
+		if (!Via.IsSet())
 		{
 			return false;
 		}
-		Walk.Passing = Here;
-		Return.Passing = There;
+		Walk.Passing = Via->First;
+		Return.Passing = Via->Second;
 		Walk.WaitSec = Return.WaitSec = 0.0;
 		return true;
 	}
@@ -419,7 +443,7 @@ void UMurimResidentNavigationSubsystem::Wait(AMurimResidentActor& Walker, FWalk&
 		return;
 	}
 
-	const FMurimFooting Footing(*GetWorld(), &Walker);
+	const FMurimFooting Footing(Walker, Footpaths);
 	if (Walk.bCrossing && ClearPassage(Walker, Walk, Footing))
 	{
 		return;
@@ -507,24 +531,37 @@ bool UMurimResidentNavigationSubsystem::SweepStep(const FMurimFooting& Footing, 
 	return true;
 }
 
+void UMurimResidentNavigationSubsystem::ReachWaypoint(AMurimResidentActor& Walker, FWalk& Walk)
+{
+	if (Walk.Passing.IsSet())
+	{
+		Walk.Passing.Reset();
+		Walk.Surface.Reset();
+		Walk.DistanceCm = 0.0;
+		return;
+	}
+	ReleaseDoor(Walker, Walk);
+	++Walk.Next;
+	if (Walk.bStopWhenClear || Walk.Next == Walk.Legs.Num())
+	{
+		const auto State = Walk.bRetreat ? EMurimWalkState::Blocked : EMurimWalkState::Arrived;
+		Finish(Walker, Walk, Walk.bStopWhenClear ? EMurimWalkState::Idle : State);
+	}
+}
+
 void UMurimResidentNavigationSubsystem::Advance(AMurimResidentActor& Walker, FWalk& Walk, double Seconds)
 {
 	using namespace MurimNavigation;
 	const FLeg& Leg = Walk.Legs[Walk.Next];
 	const FVector Start = Walker.GetActorLocation();
 	const FVector Heading = (Walk.Target() - Start).GetSafeNormal2D();
-	const double Yaw = Walker.GetActorRotation().Yaw;
-	const double Change = FMath::FindDeltaAngleDegrees(Yaw, Heading.Rotation().Yaw);
-	const double Turn = FMath::Clamp(Change, -MaxTurnDeg * Seconds, MaxTurnDeg * Seconds);
-	const FRotator Facing(0.0, Yaw + Turn, 0.0);
-	if (FMath::Abs(Change - Turn) > 30.0)
+	FRotator Facing;
+	if (!FaceNextStep(Walker, Heading, Seconds, Facing))
 	{
-		Walker.SetActorRotation(Facing);
-		Walker.SetWalkingSpeed(0.0);
 		return;
 	}
 
-	const FMurimFooting Footing(*GetWorld(), &Walker);
+	const FMurimFooting Footing(Walker, Footpaths);
 	if (!PrepareRun(Walker, Walk, Footing))
 	{
 		Wait(Walker, Walk, Seconds);
@@ -552,23 +589,9 @@ void UMurimResidentNavigationSubsystem::Advance(AMurimResidentActor& Walker, FWa
 	Walk.SinceShelterCm += Distance;
 	if (Distance == Left)
 	{
-		if (Walk.Passing.IsSet())
-		{
-			Walk.Passing.Reset();
-			Walk.Surface.Reset();
-			Walk.DistanceCm = 0.0;
-			return;
-		}
-		ReleaseDoor(Walker, Walk);
-		++Walk.Next;
-		if (Walk.bStopWhenClear || Walk.Next == Walk.Legs.Num())
-		{
-			const auto State = Walk.bRetreat ? EMurimWalkState::Blocked : EMurimWalkState::Arrived;
-			Finish(Walker, Walk, Walk.bStopWhenClear ? EMurimWalkState::Idle : State);
-			return;
-		}
+		ReachWaypoint(Walker, Walk);
 	}
-	if (Walk.SinceShelterCm >= 75)
+	if (!Walk.Legs.IsEmpty() && Walk.SinceShelterCm >= 75)
 	{
 		Walker.ReadShelter(Weather);
 		Walk.SinceShelterCm = 0.0;

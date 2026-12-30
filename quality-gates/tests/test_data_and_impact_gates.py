@@ -844,6 +844,9 @@ class TestImpactGateTests(unittest.TestCase):
             "Staging/Crossings/Meshes/Landmarks/SM_BlackMarketDen_Fixtures.fbx",
             "Staging/Crossings/Meshes/Trade/SM_Sail_Hung.fbx",
             "Staging/Crossings/Meshes/Trade/SM_Net_Hung.fbx",
+            "Staging/Crossings/Meshes/Furniture/SM_Hanging_Map.fbx",
+            "Staging/Crossings/Placements/dressing_D4.json",
+            "tools/shuangjin/navigation/dressing.py",
             "Staging/Crossings/Placements/rooms_dressing_D1.json",
         ):
             self.assertNotIn(suite, select_impacted_targets(REPO_ROOT, [path], tier="pr", exclude_active=False))

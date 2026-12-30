@@ -4,6 +4,7 @@
 #include "Math/Vector.h"
 
 class AActor;
+class FMurimFootpaths;
 class UWorld;
 class UMurimDoorRegistrySubsystem;
 
@@ -16,6 +17,8 @@ struct MURIMGAME_API FMurimFooting
 
 	/** The editor fits guarded links through the openings. In play the real leaves always count. */
 	explicit FMurimFooting(const UWorld& InWorld, const AActor* Walker = nullptr, bool bSurvey = false);
+	/** In the live city the route data also supplies clearances for props without collision. */
+	FMurimFooting(const AActor& Walker, const FMurimFootpaths& InPaths);
 	bool FloorAt(const FVector& At, double& FloorCm) const;
 	bool CanStand(const FVector& Feet, float MarginCm = 0.0f) const;
 	/** Check the full body between two supported positions, including moving obstacles. */
@@ -29,6 +32,7 @@ private:
 	bool Contact(const FVector& At, double& Height) const;
 	bool MeetsParkedHero(const FVector& From, const FVector& To, double MarginCm = 0.0) const;
 	const UWorld& World;
+	const FMurimFootpaths* Paths = nullptr;
 	const UMurimDoorRegistrySubsystem* Doors = nullptr;
 	FVector ParkedFeet = FVector::ZeroVector;
 	double ParkedRadius = 0.0;

@@ -84,6 +84,7 @@ private:
 	bool ClearPassage(AMurimResidentActor& Walker, FWalk& Walk, const FMurimFooting& Footing) const;
 	bool TryPass(AMurimResidentActor& Walker, FWalk& Walk);
 	void Advance(AMurimResidentActor& Walker, FWalk& Walk, double Seconds);
+	void ReachWaypoint(AMurimResidentActor& Walker, FWalk& Walk);
 	void Wait(AMurimResidentActor& Walker, FWalk& Walk, double Seconds);
 	void Finish(AMurimResidentActor& Walker, FWalk& Walk, EMurimWalkState State);
 	void ReleaseDoor(AMurimResidentActor& Walker, FWalk& Walk);

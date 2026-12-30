@@ -6,7 +6,7 @@
 
 ## What the tests cover
 
-The editor found 7,700,930 floor samples. A fresh bake reproduced the [24 route pages](../../../Content/Data/Footpaths/Index.json) with 18,268 points, 26,510 links and 4,284 names. Several names can refer to the same landing. The [census checks](../../../tools/shuangjin/navigation/test_footpaths.py) compare the pages with room plans, game tables, street lines, decks, door planes and stair runs. An independent segment test checks every link against 13,600 clearance boxes for non-blocking room and street props and two cloth panels in the den.
+The editor found 7,700,930 floor samples. A fresh bake reproduced the [24 route pages](../../../Content/Data/Footpaths/Index.json) with 18,268 points, 26,510 links and 4,284 names. Several names can refer to the same landing. The [census checks](../../../tools/shuangjin/navigation/test_footpaths.py) compare the pages with room plans, game tables, street lines, decks, door planes and stair runs. An independent segment test checks every link against 13,600 clearance boxes. These cover 13,598 non-blocking props and two cloth panels built into the den. The [mesh test](../../../tools/shuangjin/arch/landmarks/test_stairways.py) compares the transformed vertices of all 176 prop meshes with their bounds to within 0.2 mm.
 
 | Required places | Coverage |
 |---|---|

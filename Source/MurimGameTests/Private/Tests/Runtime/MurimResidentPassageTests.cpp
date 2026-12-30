@@ -86,6 +86,10 @@ bool FMurimResidentSailLoft::RunTest(const FString&)
 	const FVector Sail(-15752, -3160, 651.3);
 	const FMurimFooting Ground(*City.World, City.Person);
 	TestTrue(TEXT("No physics hull at the sail"), Ground.CanStand(Sail));
+	const FMurimFooting Live(*City.Person, *City.Routes);
+	const FVector Near = Sail - FVector(0, 4, 0);
+	TestTrue(TEXT("Only the cloth blocks this step"), Ground.Measure(Near, Sail));
+	TestFalse(TEXT("The measured walk also respects the sail"), Live.Measure(Near, Sail));
 	TestFalse(TEXT("Do not join through cloth"),
 	          City.Routes->AllowsWalk(Sail - FVector(0, 75, 0), Sail + FVector(0, 75, 0)));
 	TestFalse(TEXT("No free-position order into the sail"), City.Travel->WalkTo(City.Person, Sail));

@@ -47,6 +47,8 @@ public:
 
 	/** All point indices within RadiusCm, sorted by 3D distance and then by index. */
 	void Nearby(const FVector& Feet, double RadiusCm, TArray<int32>& OutPoints) const;
+	/** Check the measured floor profile against visible props, including a step partway across a cart lane. */
+	bool ClearsDressing(const FVector& From, const FVector& To) const;
 	/** Applies to arbitrary joins as well as exported links. Only a marked crossing may enter the tracks. */
 	bool AllowsWalk(const FVector& From, const FVector& To, bool bCartCrossing = false) const;
 

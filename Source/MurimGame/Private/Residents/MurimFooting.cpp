@@ -7,6 +7,7 @@
 #include "Engine/World.h"
 #include "Hero/MurimHeroCharacter.h"
 #include "Hero/MurimHeroSurface.h"
+#include "MurimFootpaths.h"
 #include "World/MurimDoorActor.h"
 #include "World/MurimDoorRegistrySubsystem.h"
 
@@ -61,6 +62,12 @@ FMurimFooting::FMurimFooting(const UWorld& InWorld, const AActor* Walker, bool b
 		ParkedRadius = Body.RadiusCm;
 		ParkedHeight = Body.HeightCm;
 	}
+}
+
+FMurimFooting::FMurimFooting(const AActor& Walker, const FMurimFootpaths& InPaths)
+    : FMurimFooting(*Walker.GetWorld(), &Walker)
+{
+	Paths = &InPaths;
 }
 
 FMurimFooting FMurimFooting::ForPassingPlan(const AActor& Companion) const
@@ -161,7 +168,9 @@ bool FMurimFooting::Measure(const FVector& From, const FVector& To, TArray<FVect
 		{
 			Next.Z = To.Z;
 		}
-		if (!bSupported || FMath::Abs(Next.Z - Feet.Z) > StepCm || !Clear(Feet, Next))
+		// A stair or a sloping paving stone can put the head higher than a straight join predicts.
+		if (!bSupported || FMath::Abs(Next.Z - Feet.Z) > StepCm || (Paths && !Paths->ClearsDressing(Feet, Next)) ||
+		    !Clear(Feet, Next))
 		{
 			if (Out)
 			{

@@ -2,6 +2,7 @@
 import json
 import unittest
 from concurrent.futures import ProcessPoolExecutor
+from types import SimpleNamespace
 
 import numpy as np
 
@@ -10,7 +11,9 @@ from tools.shuangjin.arch.geo import rz
 from tools.shuangjin.arch.joinery import MAX_RISE
 from tools.shuangjin.arch.landmarks import check_stairs, doorways, stairways
 from tools.shuangjin.common import frame
+from tools.shuangjin.dressing.footing import rotation
 from tools.shuangjin.engine import solids
+from tools.shuangjin.navigation.dressing import bounds, dressing
 
 NAMES = [n for n, _ in stairways.LOT.values()]
 
@@ -70,6 +73,22 @@ class StagedStairs(StairChecks, unittest.TestCase):
 
 
 class StagedEntrances(unittest.TestCase):
+    def test_non_blocking_prop_bounds_cover_the_rendered_meshes(self):
+        # Compare the bake's upright boxes against raw FBX vertices after the full placement transform.
+        # The fast route test independently clips all shipped links against the expanded boxes.
+        vertices = {}
+        for row, mesh in dressing():
+            name = row["mesh"]
+            if name not in vertices:
+                vertices[name] = read_mesh(mesh, np.eye(3))[0] * [100, -100, 100]
+            raw = vertices[name] * row.get("scale", 1)
+            world = rotation(SimpleNamespace(**row)).apply(raw) + row["at"]
+            center, half, yaw = bounds(row, mesh)
+            local = (world - center) @ rz(yaw)
+            # The manifest rounds dimensions in metres. Allow 0.2 mm, inside the 1 mm route tolerance.
+            self.assertLessEqual((abs(local) - half).max(), .02, (row["owner"], name, row["at"]))
+        self.assertTrue(vertices)
+
     def test_loft_routes_go_around_the_drying_sails(self):
         # Only the lower battens have collision. Include the full rendered panels in this check.
         lot = next(lot for lot in frame.load_city()["lots"] if lot["id"] == "D1-01")
