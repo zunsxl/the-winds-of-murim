@@ -9,7 +9,7 @@ namespace
 bool HasOptionalLoad(int32 Model)
 {
 	// Whole assemblies only, matched to the Tile selectors in resident_loads.py.
-	static constexpr int32 Models[] = {2, 3, 4, 5, 7, 9, 10, 12, 13, 14, 18, 19, 21, 22};
+	static constexpr int32 Models[] = {2, 3, 4, 5, 7, 9, 10, 12, 13, 14, 18, 19, 22};
 	return TConstArrayView<int32>(Models).Contains(Model);
 }
 

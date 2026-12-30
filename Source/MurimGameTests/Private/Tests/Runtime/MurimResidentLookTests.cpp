@@ -105,13 +105,19 @@ bool FMurimResidentLookDataTest::RunTest(const FString&)
 			Lighter.Add(Look->Model);
 		}
 	}
-	TestEqual(TEXT("Every optional load has a lighter variant"), Lighter.Num(), 14);
-	FMurimResidentLook Unsupported = *Looks.Find(25);
-	Unsupported.Model = 24;
-	Unsupported.Carry = 1;
-	TestFalse(TEXT("No detachable load on the watchman"), Unsupported.IsValid());
-	Unsupported.Model = 17;
-	TestFalse(TEXT("The harvest covers the top of the hamper"), Unsupported.IsValid());
+	TestEqual(TEXT("Thirteen complete removable loads"), Lighter.Num(), 13);
+	FMurimResidentLook Probe = *Looks.Find(25);
+	Probe.Carry = 1;
+	for (int32 Model = 1; Model <= CastSize; ++Model)
+	{
+		Probe.Model = Model;
+		TestEqual(FString::Printf(TEXT("Optional load support matches shipped variants on %d"), Model),
+		          Probe.IsValid(), Lighter.Contains(Model));
+	}
+	for (const int32 Model : {6, 17, 21, 24})
+	{
+		TestFalse(FString::Printf(TEXT("Preserve the complete load on %d"), Model), Lighter.Contains(Model));
+	}
 	for (const int32 Model : {2, 22, 24})
 	{
 		TestEqual(FString::Printf(TEXT("Distinctive model %d"), Model), Uses[Model], 4);
