@@ -434,14 +434,14 @@ def lying(b, S):
     under, over = side(S)
     s = SIDES[under]
     out = Pose(back=(14., 0., 0.), head=(8., s * getattr(b, 'bed_neck', 10.), 0.))
-    ankle = b.leg
     for t in 'lr':
         up = t == over
-        x, _, _ = stood(b, t, .095, 0.)
-        out.feet[t] = (x + SIDES[t] * (-.03 if up else 0.), -.17 - (.04 if up else -.02), .30 + (.05 if up else 0.))
+        # The lower shin lies on the mattress, the upper one on the lower, a little behind it.
+        x, _, _ = stood(b, t, -.045 if up else .165, 0.)
+        out.feet[t] = (x, -.21 if up else -.15, .34 if up else .30)
         out.roll[t] = (30., 0.)
         out.free[t] = .7
-        out.knees[t] = (-.05 if up else .05, 1., -.1)
+        out.knees[t] = (-.30, 1., -.1) if up else (.22, 1., -.1)
     out.hands[under] = Reach(at=(.16, .40, .30), fingers=(-.35, .1, 1.), palm=(-1., .1, -.3), elbow=(.35, 1., -.3), grip='easy')
     out.hands[over] = Reach(at=(.02, .55, -.28), fingers=(-1., .35, -.12), palm=(-.35, -.25, -1.), elbow=(.7, .6, -.7), grip='easy')
     return out
