@@ -1,4 +1,4 @@
-"""T-ART-22, T-ART-24 and T-ENG-62. Exercise the catalogue, typed scripts and records without the editor."""
+"""T-ART-22, T-ART-26 and T-ENG-62. Exercise the catalogue, typed scripts and records without the editor."""
 import hashlib
 import json
 import math
@@ -206,7 +206,7 @@ class LookCaptures(unittest.TestCase):
         for i in range(14):
             slots = list(state["lookSlots"])
             slots[i] += .001
-            with self.assertRaisesRegex(ValueError, f"slot {i + 3}"):
+            with self.assertRaisesRegex(ValueError, f"slot {i + 12}"):
                 capture.check_look(look, dict(state, lookSlots=slots))
 
     def test_cli_selects_look_ids_and_check_never_launches(self):

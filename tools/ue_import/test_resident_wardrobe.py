@@ -52,8 +52,11 @@ class Wardrobe(unittest.TestCase):
                     self.assertTrue(all(other == role or max(abs(u - x), abs(v - y)) >= .002
                                         for (x, y), other in coords), (person, slot, role))
 
-    def test_slots_after_exposure_lids_and_level(self):
-        self.assertEqual(tuple(wardrobe.CHANNELS), tuple(range(3, 17)))
+    def test_slots_after_exposure_lids_level_and_movement(self):
+        self.assertEqual(tuple(wardrobe.CHANNELS), tuple(range(12, 26)))
+        self.assertEqual(tuple(wardrobe.CHANNELS.values()), (
+            "MainR", "MainG", "MainB", "LayerR", "LayerG", "LayerB", "TrimR", "TrimG", "TrimB",
+            "HairTone", "Weathering", "ClothWear", "LightLoad", "LookModel"))
         g = MagicMock()
         wardrobe.body(g, {tag: MagicMock() for tag in ("D", "MSK", "ORM")}, None, None, None, None)
         wardrobe.roots(g, None, None, None, None, None, None, None, None, None)

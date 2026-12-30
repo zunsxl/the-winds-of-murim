@@ -15,8 +15,9 @@ RECORDS = Path(__file__).resolve().parents[2] / 'Staging/Characters/Residents'
 CHARTS = RECORDS / 'garments.json'
 SLOTS = ('', 'Hemp', 'Linen', 'Quilt', 'Silk', 'Brocade', 'Damask',
          'Leather', 'Rope', 'Lacquer', 'Timber', 'Iron', 'Bronze', 'Ceramic')
+# Mesh slots 0-11 belong to weather, lids, garment detail and movement.
 CHANNELS = dict(enumerate(('MainR', 'MainG', 'MainB', 'LayerR', 'LayerG', 'LayerB', 'TrimR', 'TrimG', 'TrimB',
-                           'HairTone', 'Weathering', 'ClothWear', 'LightLoad', 'LookModel'), 3))
+                           'HairTone', 'Weathering', 'ClothWear', 'LightLoad', 'LookModel'), 12))
 PARENTS = ('Body', 'Tile', 'Lock', 'Card')
 
 
@@ -44,7 +45,7 @@ def palette(g):
         return g.code('Linear dye', 3, 'return float3(R, G, B);',
                       R=channel(g, first), G=channel(g, first + 1), B=channel(g, first + 2))
 
-    return dict(Coat=colour(3), Layer=colour(6), Trim=colour(9), Wear=channel(g, 14), Model=channel(g, 16))
+    return dict(Coat=colour(12), Layer=colour(15), Trim=colour(18), Wear=channel(g, 23), Model=channel(g, 25))
 
 
 # Preserve seams, patterned fabric and the differences in value that separate
@@ -98,7 +99,7 @@ def body(g, maps, cloth, rest, atlas, empty):
         float3 Weights = Chart * yarn * (1 - saturate(max(max(Msk.r, Msk.g), Msk.b) * 4));
         float Reference = .045;
         ''' + DYE, Original=maps['D'], Chart=chart, Cloth=cloth, Msk=maps['MSK'], Metal=maps['ORM'].b,
-                  Rest=rest, Weather=channel(g, 13), **palette(g))
+                  Rest=rest, Weather=channel(g, 22), **palette(g))
 
 
 def panel_code(charts):
@@ -156,9 +157,9 @@ def woven(g, wire, dye, pattern, rest):
 def tile(g, wire, dye):
     """Mask only complete optional pieces in the skinned mesh, in both camera and shadow passes."""
     slot = g.scalar('ClothSlot', 0.)
-    inputs = dict(Main=g.uv(0), Detail=g.uv(1), Rest=g.node_wire('PreSkinnedPosition'), Model=channel(g, 16), Slot=slot)
+    inputs = dict(Main=g.uv(0), Detail=g.uv(1), Rest=g.node_wire('PreSkinnedPosition'), Model=channel(g, 25), Slot=slot)
     pattern = g.code('Which garment', 3, panel_code(json.loads(CHARTS.read_text(encoding='utf8'))), **inputs)
-    remove = g.code('Optional load', 1, resident_loads.code(), Carry=channel(g, 15), **inputs)
+    remove = g.code('Optional load', 1, resident_loads.code(), Carry=channel(g, 24), **inputs)
 
     amount = interpolated(g, wire, remove)
     g.out(g.code('Omit the whole item', 1, 'return 1 - Removed;', Removed=amount), 'OPACITY_MASK')
@@ -185,12 +186,12 @@ FRAY = '''
 
 def card(g, wire, dye):
     rest = g.node_wire('PreSkinnedPosition')
-    pattern = g.code('Loose threads of the coat, layer or knot', 3, FRAY, Rest=rest, Model=channel(g, 16))
+    pattern = g.code('Loose threads of the coat, layer or knot', 3, FRAY, Rest=rest, Model=channel(g, 25))
     return woven(g, wire, dye, pattern, rest)
 
 
 def roots(g, colour, raw, source, orm, rest, detail_msk, detail_orm, detail_d, hemp):
     finish = g.code('Hair beneath the cards', 4, resident_hair.beds(), C=colour, Raw=raw, Source=source, Orm=orm,
-                    Rest=rest, Mode=channel(g, 12), Model=channel(g, 16), DetailMSK=detail_msk, DetailORM=detail_orm,
+                    Rest=rest, Mode=channel(g, 21), Model=channel(g, 25), DetailMSK=detail_msk, DetailORM=detail_orm,
                     DetailD=detail_d, Hemp=hemp)
     return g.code('Matched roots', 3, 'return S.rgb;', S=finish), g.code('Scalp coverage', 1, 'return S.a;', S=finish)

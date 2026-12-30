@@ -26,6 +26,8 @@ struct FFace
 MURIMGAME_API FFace GetFace();
 /** -1 lets the distance decide. */
 MURIMGAME_API int32 GetForcedLod();
+/** Whether the surfaces keep clothes from coming through each other in a move. Off only to see the difference. */
+MURIMGAME_API bool HasSurfaceHelp();
 
 /** Both bring their numbers into range and read them back. False means that the switch did not take. */
 MURIMGAME_API bool SetFace(const FFace& Face);

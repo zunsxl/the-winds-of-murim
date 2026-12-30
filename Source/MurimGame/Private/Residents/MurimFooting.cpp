@@ -3,6 +3,7 @@
 #include "Core/MurimCollisionChannels.h"
 #include "Core/MurimGameMode.h"
 #include "Engine/HitResult.h"
+#include "Engine/OverlapResult.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "Hero/MurimHeroCharacter.h"
@@ -13,6 +14,7 @@
 
 namespace MurimFooting
 {
+constexpr float SoleProbeCm = 1.5f;
 // Raise the underside over the next nosing while keeping the head at full height.
 constexpr float ToeCm = 22.0f;
 constexpr float HalfCm = FMurimFooting::HalfHeightCm - ToeCm * 0.5f;
@@ -77,6 +79,33 @@ FMurimFooting FMurimFooting::ForPassingPlan(const AActor& Companion) const
 	return Plan;
 }
 
+void FMurimFooting::IgnoreFurniture(const FVector& TopMiddle, const FVector2D& HalfCm, double YawDeg)
+{
+	constexpr double SameTopCm = 6.0; // A cover or a hollow in the seat
+	const FQuat Facing = FRotator(0.0, YawDeg, 0.0).Quaternion();
+	const FVector Slack(0.0, 0.0, SameTopCm);
+	TArray<FOverlapResult> Found;
+	World.OverlapMultiByChannel(Found, TopMiddle, Facing, ECC_Pawn,
+	                            FCollisionShape::MakeBox(FVector(HalfCm.X, HalfCm.Y, SameTopCm)), Query, Response);
+	for (const FOverlapResult& Each : Found)
+	{
+		auto* Piece = Cast<UStaticMeshComponent>(Each.GetComponent());
+		// Only what carries the body: its top is at the height of the seat. A wall or a cabinet beside it is higher.
+		for (const FVector2D& Share : {FVector2D(0.0, 0.0), FVector2D(0.5, 0.0), FVector2D(-0.5, 0.0),
+		                               FVector2D(0.0, 0.5), FVector2D(0.0, -0.5)})
+		{
+			const FVector At = TopMiddle + Facing.RotateVector(FVector(HalfCm.X * Share.X, HalfCm.Y * Share.Y, 0.0));
+			FHitResult Top;
+			if (Piece && Piece->LineTraceComponent(Top, At + Slack, At - Slack, FCollisionQueryParams()) &&
+			    !Top.bStartPenetrating && Top.ImpactNormal.Z > 0.7)
+			{
+				Query.AddIgnoredComponent(Piece);
+				break;
+			}
+		}
+	}
+}
+
 bool FMurimFooting::MeetsParkedHero(const FVector& From, const FVector& To, double MarginCm) const
 {
 	if (ParkedRadius <= 0.0 || FMath::Min(From.Z, To.Z) >= ParkedFeet.Z + ParkedHeight + MarginCm ||
@@ -87,6 +116,20 @@ bool FMurimFooting::MeetsParkedHero(const FVector& From, const FVector& To, doub
 	return FMath::PointDistToSegmentSquared(FVector(ParkedFeet.X, ParkedFeet.Y, 0.0), FVector(From.X, From.Y, 0.0),
 	                                        FVector(To.X, To.Y, 0.0)) <
 	       FMath::Square(ParkedRadius + RadiusCm + MarginCm);
+}
+
+bool FMurimFooting::SoleMeets(const FVector& At, double UpCm, double DownCm, double& FloorCm) const
+{
+	FHitResult Foot;
+	if (!World.SweepSingleByChannel(Foot, At + FVector(0.0, 0.0, UpCm), At - FVector(0.0, 0.0, DownCm), FQuat::Identity,
+	                                ECC_Pawn, FCollisionShape::MakeSphere(MurimFooting::SoleProbeCm), Query,
+	                                Response) ||
+	    Foot.bStartPenetrating || Foot.ImpactNormal.Z < 0.63 || !MurimFooting::SupportsFeet(Foot.GetComponent()))
+	{
+		return false;
+	}
+	FloorCm = Foot.Location.Z - MurimFooting::SoleProbeCm;
+	return true;
 }
 
 bool FMurimFooting::Contact(const FVector& At, double& FloorCm) const

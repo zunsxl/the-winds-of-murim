@@ -1442,7 +1442,7 @@ bool FMurimResidentLookCaptureTest::RunTest(const FString&)
 	             State->GetArrayField(TEXT("lookSlots")).Last()->AsNumber() == Model);
 	// Another change after the hook step must be visible when the frame arrives.
 	Street.Cast->ApplyLook(Model);
-	Person->GetMesh()->SetCustomPrimitiveDataFloat(3, 0.25f);
+	Person->GetMesh()->SetCustomPrimitiveDataFloat(12, 0.25f);
 	const auto Changed = MurimResidentDev::CaptureState(Street.World, Model);
 	TestTrue(TEXT("Current mesh takes precedence over the request"),
 	         Changed && Changed->GetIntegerField(TEXT("lookId")) == Model &&

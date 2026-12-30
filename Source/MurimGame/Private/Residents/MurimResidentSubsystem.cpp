@@ -20,6 +20,7 @@
 #include "Residents/MurimResidentAnimInstance.h"
 #include "Residents/MurimResidentData.h"
 #include "Residents/MurimResidentDev.h"
+#include "Residents/MurimResidentMoveData.h"
 
 namespace
 {
@@ -37,6 +38,30 @@ UObject* FindLoaded(const FString& ObjectPath)
 	return FPackageName::DoesPackageExist(FPackageName::ObjectPathToPackageName(ObjectPath))
 	           ? FSoftObjectPath(ObjectPath).TryLoad()
 	           : nullptr;
+}
+
+void AddIfThere(TArray<FSoftObjectPath>& Paths, const FString& Path)
+{
+	if (FPackageName::DoesPackageExist(FPackageName::ObjectPathToPackageName(Path)))
+	{
+		Paths.AddUnique(FSoftObjectPath(Path));
+	}
+}
+
+/** The clips of one person and the things that they carry apart from the body. */
+void AddMoves(TArray<FSoftObjectPath>& Paths, const FMurimResidentMoves& Person)
+{
+	for (const FMurimResidentClipSpec& Clip : Person.Clips)
+	{
+		AddIfThere(Paths, FMurimResidentMoveData::ClipPath(Person.Id, Clip.Move));
+		for (const EMurimResidentThing Thing : Clip.Carry)
+		{
+			if (Thing != EMurimResidentThing::None)
+			{
+				AddIfThere(Paths, FMurimResidentMoveData::ThingPath(Person.Id, Thing));
+			}
+		}
+	}
 }
 
 // These six workrooms have unshadowed lamps. A standing shoe still occludes the light near the floor.
@@ -153,10 +178,15 @@ void UMurimResidentSubsystem::SummonCast(const FString& OverrideDataPath, const 
 		for (const FString& Path : {FMurimResidentData::MeshPath(Resident), FMurimResidentData::StancePath(Resident),
 		                            FMurimResidentData::WalkPath(Resident)})
 		{
-			if (FPackageName::DoesPackageExist(FPackageName::ObjectPathToPackageName(Path)))
-			{
-				Paths.Emplace(Path);
-			}
+			AddIfThere(Paths, Path);
+		}
+	}
+	FMurimResidentMoveData::Load(Moves);
+	for (const FMurimResidentMoves& Person : Moves.People)
+	{
+		if (Config.Residents.ContainsByPredicate([&Person](const FMurimResidentSpec& R) { return R.Id == Person.Id; }))
+		{
+			AddMoves(Paths, Person);
 		}
 	}
 	if (Config.Residents.ContainsByPredicate([](const FMurimResidentSpec& R) { return NeedsSoleContact(R.Id); }))
@@ -240,6 +270,10 @@ void UMurimResidentSubsystem::Stand(const FMurimResidentSpec& Resident)
 		{
 			UE_LOG(LogMurimGame, Warning, TEXT("%s has no usable walk clip and stays in place."),
 			       *FMurimResidentsConfig::NameOf(Resident.Id));
+		}
+		if (const FMurimResidentMoves* Known = Moves.Find(Resident.Id))
+		{
+			Person->LearnMoves(*Known);
 		}
 		AddSoleContact(*Person);
 		Person->SetHeld(bHeldNow);

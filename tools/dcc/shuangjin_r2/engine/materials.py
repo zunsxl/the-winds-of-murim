@@ -315,7 +315,7 @@ def body():
             float radius = distance(Rest, float3(-7.7, -5.85, 144.3));
             return normalize(float3(.7, 0, -1)) * (Inset * (1 - smoothstep(1, 3, radius)));''',
                       Rest=g.node_wire('PreSkinnedPosition'), Inset=g.scalar('ShoulderInsetCm', 0.))
-        local_clearance(g, moved(g, 'Body', tuck))
+        vertices(g, local_clearance(g, moved(g, 'Body', tuck)))
     uv = g.uv(0)
     atlas = uv
     if SHUT is not None:
@@ -617,6 +617,15 @@ def fit(g, family, stage, wires):
 
 
 GARMENT_LOD = None   # primitive data slot for the currently evaluated mesh, used only in the city
+ASIDE = None          # primitive data slot with the number of a resident whose load and tools are off the body, only in the city
+ASIDE_CODE = ''       # resident_fits/aside.py: the HLSL that knows them
+SEAT = None           # the first of six primitive data slots with the seat or bed under a resident, only in the city
+SEAT_CODE = ''        # resident_fits/aside.py: raises what hangs through it
+SLIM = None           # primitive data slot with how far legs are drawn in under a skirt, then the resident's number, only in the city
+SLIM_CODE = ''        # resident_fits/aside.py: whose legs and how
+STEPS_CODE = ''       # resident_fits/aside.py: who steps back along the line of sight
+STEPS = None          # the texture with the levels of tools/dcc/resident_moves/steps.py
+SEAT_PARTS = 'SeatTop', 'SeatX', 'SeatY', 'SeatHalfX', 'SeatHalfY', 'SeatYaw'       # world cm and degrees
 MEND_ROWS = None      # import_residents.stitch_rows(), for the game's Tile parent only
 
 
@@ -700,13 +709,58 @@ def cloth_clearance(g):
         return normalize(float3(.46, -.84, -.25)) * (Inset * across * hem);''',
                     Main=g.uv(0), Detail=g.uv(1), Rest=g.node_wire('PreSkinnedPosition'),
                     LapelCm=g.scalar('LapelCm', 0.), Inset=g.scalar('CuffInsetCm', 0.))
-    local_clearance(g, moved(g, 'Tile', offset))
+    vertices(g, local_clearance(g, moved(g, 'Tile', offset)), things=True, legs=True)
 
 
 def moved(g, family, offset):
     """The clearance of old and the repairs that move cloth, together. Both in cm along the axes of the standing mesh."""
     more = fit(g, family, 'move', dict(Rest=g.node_wire('PreSkinnedPosition'), Main=g.uv(0), Detail=g.uv(1)))
     return g.code('Both moves', 3, 'return A + B;', A=offset, B=more) if more else offset
+
+
+def vertices(g, shift=None, things=False, legs=False, seat=True):
+    """The last word on where a vertex goes: what the surface shifts anyway, then slimmer legs, then load and tools set aside,
+    then the seat, then the step along the line of sight."""
+    if ASIDE is None:
+        if shift:
+            g.out(shift, 'WORLD_POSITION_OFFSET')
+        return
+    shift = shift or g.node_wire('Constant3Vector', constant=ue.LinearColor(0., 0., 0., 0.))
+    gone = g.node_wire('Constant', r=0.)
+    slot = lambda name, at: g.scalar(name, 0., 'Look', use_custom_primitive_data=True, primitive_data_index=at)
+    strength, person = slot('SlimLegs', SLIM), slot('Resident', SLIM + 1)
+    if legs:
+        shift = g.code('Legs drawn in under a skirt', 3, SLIM_CODE, Rest=g.node_wire('PreSkinnedPosition'), Out=g.node_wire('PreSkinnedNormal'),
+                       Main=g.uv(0), Detail=g.uv(1), Normal=g.up(), Shift=shift, Strength=strength, Person=person)
+    if things:
+        both = set_aside(g, shift)
+        shift, gone = (g.code(note, width, f'return Both.{part};', Both=both) for note, width, part in (('Where to', 3, 'xyz'), ('Set aside', 1, 'w')))
+    place = g.node_wire('WorldPosition', world_position_shader_offset=ue.WorldPositionIncludedOffsets.WPT_EXCLUDE_ALL_SHADER_OFFSETS)
+    world = g.node('TruncateLWC')
+    g.feed(place, world, '')
+    bench = {name: slot(name, SEAT + k) for k, name in enumerate(SEAT_PARTS)}
+    if seat:
+        shift = g.code('Rests on the seat', 3, SEAT_CODE, World=Wire(world), Shift=shift, Gone=gone, **bench)
+    # Shadows are drawn with the player's camera as well, so a body and its shadow agree.
+    away, sight = g.node('Subtract'), g.node('TruncateLWC')
+    g.feed(place, away, 'A')
+    g.feed(g.node_wire('CameraPositionWS'), away, 'B')
+    g.feed(Wire(away), sight, '')
+    levels = g.node('TextureObject', texture=STEPS, sampler_type=ue.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR)
+    g.out(g.code('A step along the line of sight', 3, STEPS_CODE, Steps=Wire(levels), Rest=g.node_wire('PreSkinnedPosition'), Sight=Wire(sight),
+                 World=Wire(world), Shift=shift, Gone=gone, Strength=strength, Person=person, **bench), 'WORLD_POSITION_OFFSET')
+
+
+def set_aside(g, shift):
+    """While a resident has put load and tools down, their vertices fold onto one point inside the body, so that nothing of
+    them is drawn in any pass. The surfaces are shared, so the slot tells whose things. At 0 nothing changes."""
+    where = g.node('TransformPosition', transform_source_type=ue.MaterialPositionTransformSource.TRANSFORMPOSSOURCE_LOCAL,
+                   transform_type=ue.MaterialPositionTransformSource.TRANSFORMPOSSOURCE_TRANSLATED_WORLD)
+    g.feed(g.node_wire('Constant3Vector', constant=ue.LinearColor(0., 0., 60., 0.)), where, '')
+    here = g.node_wire('WorldPosition', world_position_shader_offset=ue.WorldPositionIncludedOffsets.WPT_CAMERA_RELATIVE_NO_OFFSETS)
+    away = g.code('To one point inside the body', 3, 'return Point - Here;', Point=Wire(where), Here=here)
+    return g.code('Load and tools set aside', 4, ASIDE_CODE, Rest=g.node_wire('PreSkinnedPosition'), Main=g.uv(0), Detail=g.uv(1),
+                  Away=away, Shift=shift, Aside=g.scalar('Aside', 0., 'Look', use_custom_primitive_data=True, primitive_data_index=ASIDE))
 
 
 def local_clearance(g, offset):
@@ -716,7 +770,7 @@ def local_clearance(g, offset):
     active = g.node('StaticSwitchParameter', parameter_name='ClothClearance', default_value=False)
     g.feed(Wire(world), active, 'True')
     g.feed(g.node_wire('Constant3Vector', constant=ue.LinearColor(0., 0., 0., 0.)), active, 'False')
-    g.out(Wire(active), 'WORLD_POSITION_OFFSET')
+    return Wire(active)
 
 
 def coat_threads(g):
@@ -864,7 +918,7 @@ def lock():
     dye, wet, raw = Dye(g), wetness(g), g.node('VertexColor')
     share, ashen = Wire(raw, 'A'), g.scalar('Ashen', 0.)
     variant = WARDROBE.resident_hair.LOCK_SPAN + WARDROBE.resident_hair.LOCK if WARDROBE else ''
-    inputs = dict(Mode=WARDROBE.channel(g, 12), Model=WARDROBE.channel(g, 16)) if WARDROBE else {}
+    inputs = dict(Mode=WARDROBE.channel(g, 21), Model=WARDROBE.channel(g, 25)) if WARDROBE else {}
     # The dye's alpha is the share of grey strands. A strand is grey when its ID falls below it.
     # The first few are only part grey, or they would flash white on black. Same recipe as hair.py uses in Blender.
     colour = g.code('Dye, grey strands, root and depth', 3, '''
@@ -937,6 +991,7 @@ def lock():
             g.feed(g.node_wire('PreSkinnedPosition'), rest, '')
             alpha = fit(g, 'Lock', 'cut', dict(A=alpha, Rest=Wire(rest), Main=uv, Depth=g.node_wire('PixelDepth')))
     g.out(dither(g, alpha, 1.6), 'OPACITY_MASK')
+    vertices(g)
     return g.finish()
 
 
@@ -966,6 +1021,7 @@ def strand():
                           Id=one, RootAtOne=end, Tilt=g.scalar('StrandTilt', .3))})
     g.out(slab, 'FRONT_MATERIAL')
     g.out(dither(g, da.a, 1.6), 'OPACITY_MASK')
+    vertices(g)
     return g.finish()
 
 
@@ -986,6 +1042,7 @@ def card():
         sub_surface_type=ue.MaterialSubSurfaceType.MSS_TWO_SIDED_WRAP)
     g.out(slab, 'FRONT_MATERIAL')
     g.out(dither(g, da.a, 1.5), 'OPACITY_MASK')
+    vertices(g, things=True)
     return g.finish()
 
 
@@ -1022,6 +1079,7 @@ def eye():
         **(dict(sub_surface_type=ue.MaterialSubSurfaceType.MSS_DIFFUSION, subsurface_profile=look) if EYE_SCATTERS else {}))
     g.out(slab, 'FRONT_MATERIAL')
     props(g.mat, subsurface_profile=look if EYE_SCATTERS else None)
+    vertices(g, seat=False)
     return g.finish()
 
 
@@ -1054,6 +1112,7 @@ def film():
         'Diffuse Albedo': g.node_wire('Constant3Vector', constant=ue.LinearColor(0., 0., 0., 0.)),     # any light of its own reddens the pupil
         'F0': g.code('Reflectance', 1, 'return P.x;', P=parts), 'Roughness': g.scalar('FilmRough', .09)})
     g.out(g.closure('Weight', {'A': slab, 'Weight': g.code('Cover', 1, 'return P.y;', P=parts)}), 'FRONT_MATERIAL')
+    vertices(g, seat=False)
     return g.finish()
 
 
@@ -1067,6 +1126,7 @@ def mouth():
     g.out(slab, 'FRONT_MATERIAL')
     g.out(orm.r, 'AMBIENT_OCCLUSION')
     props(g.mat, subsurface_profile=profile('Neutral', (.42, .21, .15)))
+    vertices(g, seat=False)
     return g.finish()
 
 

@@ -1,6 +1,6 @@
 # The residents of Shuangjin
 
-The 250 records describe who lives in Shuangjin, where they sleep and work and how they spend the day. `MurimCore` works out where they are from `day`, the seed and the clock ([technical spec](../../../docs/specs/v0.4.0-technical-spec.md#7-where-everybody-is)). Walks still start on request. The separate [look catalogue](../../../docs/specs/v0.4.0-technical-spec.md#9-permanent-looks) gives every resident and visitor slot a fixed appearance.
+The 250 records describe who lives in Shuangjin, where they sleep and work and how they spend the day. `MurimCore` works out where they are from `day`, the seed and the clock ([technical spec](../../../docs/specs/v0.4.0-technical-spec.md#7-where-everybody-is)). Walks still start on request. The separate [look catalogue](../../../docs/specs/v0.4.0-technical-spec.md#10-permanent-looks) gives every resident and visitor slot a fixed appearance.
 
 ```
 python -B -m tools.shuangjin.population.check                      every rule, then the beds

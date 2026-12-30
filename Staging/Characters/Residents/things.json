@@ -1,0 +1,1268 @@
+{
+ "schemaVersion": 1,
+ "about": "Written by tools/dcc/resident_moves/things_meshes.py",
+ "rulesSha256": "f26674b6b30cdb1754fa27b20f571db97b53a3372e34a1eabd71439f94f608d7",
+ "things": [
+  {
+   "asset": "/Game/Characters/Residents/Shared/SM_SJ2_Bowl",
+   "id": 0,
+   "key": "Shared",
+   "what": "Bowl",
+   "origin": "its centre of mass",
+   "source": "tools/dcc/resident_moves/things_shared.py",
+   "triangles": [
+    1540
+   ],
+   "boundsRadiusCm": 99.9,
+   "lowCm": [
+    -6.0,
+    -6.0,
+    -3.2
+   ],
+   "highCm": [
+    6.0,
+    6.0,
+    3.29
+   ],
+   "materials": {
+    "M_SJ2_Ceramic": "/Game/Characters/Residents/Surfaces/MI_R2_Ceramic",
+    "M_SJ2_Linen": "/Game/Characters/Residents/Surfaces/MI_R2_Linen"
+   },
+   "sourceSha256": "a76b6f72e76d910b384b7c209b0a86838a06d92f9950ce3f06daf8656aafd661",
+   "assetSha256": "d21b5436b6de63ddd46cc47151661f3846c7330687fa7ae13e46b0b1b9062b99",
+   "bytes": 63417
+  },
+  {
+   "asset": "/Game/Characters/Residents/Shared/SM_SJ2_Broom",
+   "id": 0,
+   "key": "Shared",
+   "what": "Broom",
+   "origin": "the grip of the upper hand, 12 cm below the end of the shaft",
+   "source": "tools/dcc/resident_moves/things_shared.py",
+   "triangles": [
+    5496
+   ],
+   "boundsRadiusCm": 100.0,
+   "lowCm": [
+    -14.33,
+    -6.42,
+    -136.22
+   ],
+   "highCm": [
+    14.84,
+    6.36,
+    12.0
+   ],
+   "materials": {
+    "M_SJ2_Timber": "/Game/Characters/Residents/Surfaces/MI_R2_Timber",
+    "M_SJ2_Rope": "/Game/Characters/Residents/Surfaces/MI_R2_Rope"
+   },
+   "sourceSha256": "a76b6f72e76d910b384b7c209b0a86838a06d92f9950ce3f06daf8656aafd661",
+   "assetSha256": "0b3bf33964df2a2cce47b986a263df371f4e1e51cff7a155e55b6d7fc16541f5",
+   "bytes": 193436
+  },
+  {
+   "asset": "/Game/Characters/Residents/Shared/SM_SJ2_Bundle",
+   "id": 0,
+   "key": "Shared",
+   "what": "Bundle",
+   "origin": "its centre",
+   "source": "tools/dcc/resident_moves/things_shared.py",
+   "triangles": [
+    6548
+   ],
+   "boundsRadiusCm": 100.0,
+   "lowCm": [
+    -20.79,
+    -14.85,
+    -12.83
+   ],
+   "highCm": [
+    20.79,
+    14.85,
+    12.83
+   ],
+   "materials": {
+    "M_SJ2_Hemp": "/Game/Characters/Residents/Surfaces/MI_R2_Hemp",
+    "M_SJ2_Rope": "/Game/Characters/Residents/Surfaces/MI_R2_Rope"
+   },
+   "sourceSha256": "a76b6f72e76d910b384b7c209b0a86838a06d92f9950ce3f06daf8656aafd661",
+   "assetSha256": "3a6edf52c991c322b1a0b9661f3c0dbb0461379e52aa0e1740fe6976de5627d9",
+   "bytes": 229692
+  },
+  {
+   "asset": "/Game/Characters/Residents/Shared/SM_SJ2_Chopsticks",
+   "id": 0,
+   "key": "Shared",
+   "what": "Chopsticks",
+   "origin": "where the fingers hold them, 15.5 cm before the tips",
+   "source": "tools/dcc/resident_moves/things_shared.py",
+   "triangles": [
+    112
+   ],
+   "boundsRadiusCm": 100.0,
+   "lowCm": [
+    -0.48,
+    -8.51,
+    -1.3
+   ],
+   "highCm": [
+    0.48,
+    15.51,
+    1.3
+   ],
+   "materials": {
+    "M_SJ2_Timber": "/Game/Characters/Residents/Surfaces/MI_R2_Timber"
+   },
+   "sourceSha256": "a76b6f72e76d910b384b7c209b0a86838a06d92f9950ce3f06daf8656aafd661",
+   "assetSha256": "7be910c6854705a87720a0d710bca1708c29a16c94883bb685be02590e417d0a",
+   "bytes": 15323
+  },
+  {
+   "asset": "/Game/Characters/Residents/Porter/SM_SJ2_01_Porter_Load",
+   "id": 1,
+   "key": "Porter",
+   "what": "Load",
+   "source": "Staging/Characters/ShuangjinR2/FBX/SK_SJ2_01_Porter.fbx",
+   "triangles": [
+    7190,
+    1480
+   ],
+   "boundsRadiusCm": 100.1,
+   "lowCm": [
+    -20.25,
+    -36.06,
+    103.29
+   ],
+   "highCm": [
+    21.16,
+    21.25,
+    155.0
+   ],
+   "materials": {
+    "M_SJ2_Hemp": "/Game/Characters/Residents/Porter/MI_Porter_R2_Hemp",
+    "M_SJ2_Linen": "/Game/Characters/Residents/Surfaces/MI_R2_Linen",
+    "M_SJ2_Rope": "/Game/Characters/Residents/Surfaces/MI_R2_Rope",
+    "M_SJ2_Timber": "/Game/Characters/Residents/Surfaces/MI_R2_Timber"
+   },
+   "sourceSha256": "e77745bd28798f6c6d7146adf2020f2ffed5c64a43e02be958c06973c3687383",
+   "assetSha256": "e5613e33ff218589973242518eaff94c3eb0f68ceb6831c0e8cc3f027f90d467",
+   "bytes": 332480
+  },
+  {
+   "asset": "/Game/Characters/Residents/Pilot/SM_SJ2_02_Pilot_Load",
+   "id": 2,
+   "key": "Pilot",
+   "what": "Load",
+   "source": "Staging/Characters/ShuangjinR2/FBX/SK_SJ2_02_Pilot.fbx",
+   "triangles": [
+    4462,
+    1060
+   ],
+   "boundsRadiusCm": 100.0,
+   "lowCm": [
+    9.87,
+    -26.13,
+    89.48
+   ],
+   "highCm": [
+    24.03,
+    23.27,
+    146.76
+   ],
+   "materials": {
+    "M_SJ2_Rope": "/Game/Characters/Residents/Pilot/MI_Pilot_R2_Rope"
+   },
+   "sourceSha256": "15ec38e3ad6a5775f3cda36043ca4aaceebc3243bfc57ac253cd957038e8eb60",
+   "assetSha256": "dc0dcb84eb6e3c1d43ee08b8b9b1bd1071429054e18956934a00696114794160",
+   "bytes": 208598
+  },
+  {
+   "asset": "/Game/Characters/Residents/Shipwright/SM_SJ2_03_Shipwright_Load",
+   "id": 3,
+   "key": "Shipwright",
+   "what": "Load",
+   "source": "Staging/Characters/ShuangjinR2/FBX/SK_SJ2_03_Shipwright.fbx",
+   "triangles": [
+    5296,
+    969
+   ],
+   "boundsRadiusCm": 100.0,
+   "lowCm": [
+    -20.04,
+    -21.84,
+    92.37
+   ],
+   "highCm": [
+    17.48,
+    22.16,
+    147.88
+   ],
+   "materials": {
+    "M_SJ2_Bronze": "/Game/Characters/Residents/Surfaces/MI_R2_Bronze",
+    "M_SJ2_Fray": "/Game/Characters/Residents/Surfaces/MI_R2_Fray",
+    "M_SJ2_Hemp": "/Game/Characters/Residents/Surfaces/MI_R2_Hemp"
+   },
+   "sourceSha256": "c58edae75a40c8e6e978d847393684fc6ee82e19393e794274376c58a54d2d8b",
+   "assetSha256": "f1511262f756acf69da588c0c8acd747cc5c5d452b645fe166fb5f28b7d32f70",
+   "bytes": 228245
+  },
+  {
+   "asset": "/Game/Characters/Residents/Shipwright/SM_SJ2_03_Shipwright_Right",
+   "id": 3,
+   "key": "Shipwright",
+   "what": "Right",
+   "source": "Staging/Characters/ShuangjinR2/FBX/SK_SJ2_03_Shipwright.fbx",
+   "triangles": [
+    1108,
+    480
+   ],
+   "boundsRadiusCm": 100.0,
+   "lowCm": [
+    -71.09,
+    -4.93,
+    102.76
+   ],
+   "highCm": [
+    -61.68,
+    57.92,
+    139.72
+   ],
+   "materials": {
+    "M_SJ2_Hemp": "/Game/Characters/Residents/Surfaces/MI_R2_Hemp",
+    "M_SJ2_Iron": "/Game/Characters/Residents/Surfaces/MI_R2_Iron",
+    "M_SJ2_Leather": "/Game/Characters/Residents/Shipwright/MI_Shipwright_R2_Leather",
+    "M_SJ2_Timber": "/Game/Characters/Residents/Surfaces/MI_R2_Timber"
+   },
+   "sourceSha256": "c58edae75a40c8e6e978d847393684fc6ee82e19393e794274376c58a54d2d8b",
+   "assetSha256": "7b2f31a50afe39491dd75e1ba67f2e3fbf7769a17b6e1b9e1ea5d0aeecd1e597",
+   "bytes": 93743
+  },
+  {
+   "asset": "/Game/Characters/Residents/Runner/SM_SJ2_04_Runner_Right",
+   "id": 4,
+   "key": "Runner",
+   "what": "Right",
+   "source": "Staging/Characters/ShuangjinR2/FBX/SK_SJ2_04_Runner.fbx",
+   "triangles": [
+    1226,
+    608
+   ],
+   "boundsRadiusCm": 100.0,
+   "lowCm": [
+    -72.33,
+    -7.06,
+    127.15
+   ],
+   "highCm": [
+    -66.78,
+    5.91,
+    132.59
+   ],
+   "materials": {
+    "M_SJ2_Bronze": "/Game/Characters/Residents/Surfaces/MI_R2_Bronze",
+    "M_SJ2_Leather": "/Game/Characters/Residents/Surfaces/MI_R2_Leather",
+    "M_SJ2_Linen": "/Game/Characters/Residents/Surfaces/MI_R2_Linen",
+    "M_SJ2_Silk": "/Game/Characters/Residents/Surfaces/MI_R2_Silk"
+   },
+   "sourceSha256": "812fc61705e5b51633770c541f7aaae6e507c8b844c19cd466e0b54457de7ea1",
+   "assetSha256": "7702cca9658f874bd58a2c27d5a06ea01bd93265641ae64aa92897d3a13415ef",
+   "bytes": 92469
+  },
+  {
+   "asset": "/Game/Characters/Residents/TeaFactor/SM_SJ2_05_TeaFactor_Left",
+   "id": 5,
+   "key": "TeaFactor",
+   "what": "Left",
+   "source": "Staging/Characters/ShuangjinR2/FBX/SK_SJ2_05_TeaFactor.fbx",
+   "triangles": [
+    1558,
+    676
+   ],
+   "boundsRadiusCm": 100.0,
+   "lowCm": [
+    56.32,
+    6.28,
+    103.92
+   ],
+   "highCm": [
+    64.29,
+    15.16,
+    113.78
+   ],
+   "materials": {
+    "M_SJ2_Bronze": "/Game/Characters/Residents/Surfaces/MI_R2_Bronze",
+    "M_SJ2_Hemp": "/Game/Characters/Residents/Surfaces/MI_R2_Hemp",
+    "M_SJ2_Lacquer": "/Game/Characters/Residents/TeaFactor/MI_TeaFactor_R2_Lacquer"
+   },
+   "sourceSha256": "524a009d37e5adeaf0a07a78c870879ba25053aaf9965938da6efbb7171aa07f",
+   "assetSha256": "77193e67c3f8a58b28595df8de8bff9b92fec9a8fd766edaf51a70a974b8808d",
+   "bytes": 94793
+  },
+  {
+   "asset": "/Game/Characters/Residents/TeaFactor/SM_SJ2_05_TeaFactor_Right",
+   "id": 5,
+   "key": "TeaFactor",
+   "what": "Right",
+   "source": "Staging/Characters/ShuangjinR2/FBX/SK_SJ2_05_TeaFactor.fbx",
+   "triangles": [
+    352,
+    112
+   ],
+   "boundsRadiusCm": 100.1,
+   "lowCm": [
+    -65.96,
+    11.01,
+    110.16
+   ],
+   "highCm": [
+    -58.55,
+    18.08,
+    114.76
+   ],
+   "materials": {
+    "M_SJ2_Bronze": "/Game/Characters/Residents/Surfaces/MI_R2_Bronze",
+    "M_SJ2_Leather": "/Game/Characters/Residents/Surfaces/MI_R2_Leather"
+   },
+   "sourceSha256": "524a009d37e5adeaf0a07a78c870879ba25053aaf9965938da6efbb7171aa07f",
+   "assetSha256": "7caeb7dec2c1aa799b3508f84fc2e4c7005947c4ee47a5edce2c76f00b6f33ef",
+   "bytes": 35375
+  },
+  {
+   "asset": "/Game/Characters/Residents/FishSeller/SM_SJ2_06_FishSeller_Left",
+   "id": 6,
+   "key": "FishSeller",
+   "what": "Left",
+   "source": "Staging/Characters/ShuangjinR2/FBX/SK_SJ2_06_FishSeller.fbx",
+   "triangles": [
+    6456,
+    2230
+   ],
+   "boundsRadiusCm": 99.9,
+   "lowCm": [
+    57.0,
+    8.06,
+    93.21
+   ],
+   "highCm": [
+    66.39,
+    20.2,
+    102.78
+   ],
+   "materials": {
+    "M_SJ2_Hemp": "/Game/Characters/Residents/FishSeller/MI_FishSeller_R2_Hemp"
+   },
+   "sourceSha256": "216d9d41dda266c8e0d9adc5be9858fadba5e42c93cfbf5f20587ea0a956fc8e",
+   "assetSha256": "460d2cd6e9875a38d0a9df67fd0e32db3eb823b5f7a38a523f19c74c48f57ee5",
+   "bytes": 309802
+  },
+  {
+   "asset": "/Game/Characters/Residents/FishSeller/SM_SJ2_06_FishSeller_Load",
+   "id": 6,
+   "key": "FishSeller",
+   "what": "Load",
+   "source": "Staging/Characters/ShuangjinR2/FBX/SK_SJ2_06_FishSeller.fbx",
+   "triangles": [
+    9064,
+    1804
+   ],
+   "boundsRadiusCm": 99.9,
+   "lowCm": [
+    -18.02,
+    -37.41,
+    96.02
+   ],
+   "highCm": [
+    23.38,
+    17.45,
+    150.44
+   ],
+   "materials": {
+    "M_SJ2_Hemp": "/Game/Characters/Residents/FishSeller/MI_FishSeller_R2_Hemp",
+    "M_SJ2_Leather": "/Game/Characters/Residents/FishSeller/MI_FishSeller_R2_Leather",
+    "M_SJ2_Rope": "/Game/Characters/Residents/FishSeller/MI_FishSeller_R2_Rope",
+    "M_SJ2_Timber": "/Game/Characters/Residents/Surfaces/MI_R2_Timber"
+   },
+   "sourceSha256": "216d9d41dda266c8e0d9adc5be9858fadba5e42c93cfbf5f20587ea0a956fc8e",
+   "assetSha256": "77a36cb8a92bfb6340009f06ca1a06c8dc9721940e9ff541e9d62eab0e3bda48",
+   "bytes": 521906
+  },
+  {
+   "asset": "/Game/Characters/Residents/Dyer/SM_SJ2_07_Dyer_Load",
+   "id": 7,
+   "key": "Dyer",
+   "what": "Load",
+   "source": "Staging/Characters/ShuangjinR2/FBX/SK_SJ2_07_Dyer.fbx",
+   "triangles": [
+    18164,
+    2150
+   ],
+   "boundsRadiusCm": 100.0,
+   "lowCm": [
+    -15.67,
+    -18.74,
+    84.12
+   ],
+   "highCm": [
+    18.7,
+    17.8,
+    137.95
+   ],
+   "materials": {
+    "M_SJ2_Hemp": "/Game/Characters/Residents/Dyer/MI_Dyer_R2_Hemp",
+    "M_SJ2_Leather": "/Game/Characters/Residents/Surfaces/MI_R2_Leather",
+    "M_SJ2_Rope": "/Game/Characters/Residents/Surfaces/MI_R2_Rope",
+    "M_SJ2_Timber": "/Game/Characters/Residents/Surfaces/MI_R2_Timber"
+   },
+   "sourceSha256": "45804a6d5d7724e35cdf79bdda552d80dd76f09ff1e8a1ae1801a62402319e47",
+   "assetSha256": "c9d6f172d91513debdf77ee10742daf5dc981e21a14e23c60d48686f224fa80c",
+   "bytes": 859754
+  },
+  {
+   "asset": "/Game/Characters/Residents/Dyer/SM_SJ2_07_Dyer_Right",
+   "id": 7,
+   "key": "Dyer",
+   "what": "Right",
+   "source": "Staging/Characters/ShuangjinR2/FBX/SK_SJ2_07_Dyer.fbx",
+   "triangles": [
+    8316,
+    4516
+   ],
+   "boundsRadiusCm": 99.9,
+   "lowCm": [
+    -70.01,
+    -2.17,
+    113.84
+   ],
+   "highCm": [
+    -59.09,
+    52.86,
+    133.68
+   ],
+   "materials": {
+    "M_SJ2_Rope": "/Game/Characters/Residents/Surfaces/MI_R2_Rope",
+    "M_SJ2_Silk": "/Game/Characters/Residents/Dyer/MI_Dyer_R2_Silk"
+   },
+   "sourceSha256": "45804a6d5d7724e35cdf79bdda552d80dd76f09ff1e8a1ae1801a62402319e47",
+   "assetSha256": "ef582f7a9bd13238679175e557994c30f8abb04f9d941e87332c52db0380e306",
+   "bytes": 550299
+  },
+  {
+   "asset": "/Game/Characters/Residents/Cook/SM_SJ2_08_Cook_Load",
+   "id": 8,
+   "key": "Cook",
+   "what": "Load",
+   "source": "Staging/Characters/ShuangjinR2/FBX/SK_SJ2_08_Cook.fbx",
+   "triangles": [
+    9496,
+    2163
+   ],
+   "boundsRadiusCm": 100.1,
+   "lowCm": [
+    -16.38,
+    -38.49,
+    91.05
+   ],
+   "highCm": [
+    17.61,
+    24.17,
+    148.24
+   ],
+   "materials": {
+    "M_SJ2_Bronze": "/Game/Characters/Residents/Surfaces/MI_R2_Bronze",
+    "M_SJ2_Fray": "/Game/Characters/Residents/Surfaces/MI_R2_Fray",
+    "M_SJ2_Hemp": "/Game/Characters/Residents/Cook/MI_Cook_R2_Hemp",
+    "M_SJ2_Leather": "/Game/Characters/Residents/Cook/MI_Cook_R2_Leather",
+    "M_SJ2_Rope": "/Game/Characters/Residents/Surfaces/MI_R2_Rope",
+    "M_SJ2_Timber": "/Game/Characters/Residents/Cook/MI_Cook_R2_Timber"
+   },
+   "sourceSha256": "c7db7d0cd7873925711d136e3e39df83cf37a5741c4d0b649544e7efc6000a2e",
+   "assetSha256": "959b0d154ae8f911dce711c3e079690902d337a1cd54d325af3f4aa6451b5313",
+   "bytes": 370876
+  },
+  {
+   "asset": "/Game/Characters/Residents/Cook/SM_SJ2_08_Cook_Right",
+   "id": 8,
+   "key": "Cook",
+   "what": "Right",
+   "source": "Staging/Characters/ShuangjinR2/FBX/SK_SJ2_08_Cook.fbx",
+   "triangles": [
+    224,
+    224
+   ],
+   "boundsRadiusCm": 100.0,
+   "lowCm": [
+    -70.91,
+    -13.8,
+    103.78
+   ],
+   "highCm": [
+    -68.4,
+    19.43,
+    114.76
+   ],
+   "materials": {
+    "M_SJ2_Timber": "/Game/Characters/Residents/Cook/MI_Cook_R2_Timber"
+   },
+   "sourceSha256": "c7db7d0cd7873925711d136e3e39df83cf37a5741c4d0b649544e7efc6000a2e",
+   "assetSha256": "6ba837d3f725ba3e44b39cfbf85b927717f5ca0baa5718ab4f7985db9edcf8ec",
+   "bytes": 22936
+  },
+  {
+   "asset": "/Game/Characters/Residents/Inspector/SM_SJ2_09_Inspector_Load",
+   "id": 9,
+   "key": "Inspector",
+   "what": "Load",
+   "source": "Staging/Characters/ShuangjinR2/FBX/SK_SJ2_09_Inspector.fbx",
+   "triangles": [
+    3144,
+    598
+   ],
+   "boundsRadiusCm": 100.0,
+   "lowCm": [
+    -13.41,
+    -20.59,
+    81.94
+   ],
+   "highCm": [
+    28.43,
+    15.74,
+    155.26
+   ],
+   "materials": {
+    "M_SJ2_Bronze": "/Game/Characters/Residents/Surfaces/MI_R2_Bronze",
+    "M_SJ2_Leather": "/Game/Characters/Residents/Inspector/MI_Inspector_R2_Leather"
+   },
+   "sourceSha256": "4cc5db848d457080b3f703a0bdc3fa5ad76ce8de851d7d8daa3d3e3471c32cb2",
+   "assetSha256": "6c27ec8f8b6e66a996ea4895648e224c9c6738533910e7c88d51cb10eae19a7b",
+   "bytes": 155070
+  },
+  {
+   "asset": "/Game/Characters/Residents/Inspector/SM_SJ2_09_Inspector_Right",
+   "id": 9,
+   "key": "Inspector",
+   "what": "Right",
+   "source": "Staging/Characters/ShuangjinR2/FBX/SK_SJ2_09_Inspector.fbx",
+   "triangles": [
+    4586,
+    1238
+   ],
+   "boundsRadiusCm": 100.0,
+   "lowCm": [
+    -87.74,
+    -37.87,
+    105.85
+   ],
+   "highCm": [
+    -60.54,
+    14.35,
+    187.44
+   ],
+   "materials": {
+    "M_SJ2_Bronze": "/Game/Characters/Residents/Surfaces/MI_R2_Bronze",
+    "M_SJ2_Rope": "/Game/Characters/Residents/Surfaces/MI_R2_Rope",
+    "M_SJ2_Timber": "/Game/Characters/Residents/Inspector/MI_Inspector_R2_Timber"
+   },
+   "sourceSha256": "4cc5db848d457080b3f703a0bdc3fa5ad76ce8de851d7d8daa3d3e3471c32cb2",
+   "assetSha256": "a685ce287ff501edd236cdfd57b2ce17e33b53fe4ff710c2e0d029180b083a50",
+   "bytes": 244422
+  },
+  {
+   "asset": "/Game/Characters/Residents/Scribe/SM_SJ2_10_Scribe_Left",
+   "id": 10,
+   "key": "Scribe",
+   "what": "Left",
+   "source": "Staging/Characters/ShuangjinR2/FBX/SK_SJ2_10_Scribe.fbx",
+   "triangles": [
+    1980,
+    984
+   ],
+   "boundsRadiusCm": 100.1,
+   "lowCm": [
+    47.2,
+    0.24,
+    83.49
+   ],
+   "highCm": [
+    66.46,
+    22.76,
+    99.72
+   ],
+   "materials": {
+    "M_SJ2_Hemp": "/Game/Characters/Residents/Scribe/MI_Scribe_R2_Hemp",
+    "M_SJ2_Leather": "/Game/Characters/Residents/Surfaces/MI_R2_Leather",
+    "M_SJ2_Linen": "/Game/Characters/Residents/Scribe/MI_Scribe_R2_Linen",
+    "M_SJ2_Rope": "/Game/Characters/Residents/Scribe/MI_Scribe_R2_Rope",
+    "M_SJ2_Silk": "/Game/Characters/Residents/Surfaces/MI_R2_Silk"
+   },
+   "sourceSha256": "d7a834871411e7b2217dd2d6c57c0eb7d20372f9da39b34733a2de488e08a2db",
+   "assetSha256": "fba22ba4f24762cbfb6d452c5a88cc114836323640f6e447522d3af98f52f28a",
+   "bytes": 163692
+  },
+  {
+   "asset": "/Game/Characters/Residents/Scribe/SM_SJ2_10_Scribe_Right",
+   "id": 10,
+   "key": "Scribe",
+   "what": "Right",
+   "source": "Staging/Characters/ShuangjinR2/FBX/SK_SJ2_10_Scribe.fbx",
+   "triangles": [
+    472,
+    328
+   ],
+   "boundsRadiusCm": 99.9,
+   "lowCm": [
+    -66.02,
+    -3.95,
+    126.79
+   ],
+   "highCm": [
+    -64.13,
+    20.96,
+    131.6
+   ],
+   "materials": {
+    "M_SJ2_Lacquer": "/Game/Characters/Residents/Surfaces/MI_R2_Lacquer",
+    "M_SJ2_Leather": "/Game/Characters/Residents/Surfaces/MI_R2_Leather",
+    "M_SJ2_Rope": "/Game/Characters/Residents/Scribe/MI_Scribe_R2_Rope",
+    "M_SJ2_Timber": "/Game/Characters/Residents/Surfaces/MI_R2_Timber"
+   },
+   "sourceSha256": "d7a834871411e7b2217dd2d6c57c0eb7d20372f9da39b34733a2de488e08a2db",
+   "assetSha256": "36aa2e2c509646744a4f007cb5d38ad2c3d3b97963c8ff4b2289d485416e18be",
+   "bytes": 54721
+  },
+  {
+   "asset": "/Game/Characters/Residents/Constable/SM_SJ2_11_Constable_Load",
+   "id": 11,
+   "key": "Constable",
+   "what": "Load",
+   "source": "Staging/Characters/ShuangjinR2/FBX/SK_SJ2_11_Constable.fbx",
+   "triangles": [
+    4380,
+    1238
+   ],
+   "boundsRadiusCm": 99.9,
+   "lowCm": [
+    13.2,
+    -55.19,
+    69.52
+   ],
+   "highCm": [
+    22.93,
+    26.25,
+    120.54
+   ],
+   "materials": {
+    "M_SJ2_Bronze": "/Game/Characters/Residents/Constable/MI_Constable_R2_Bronze",
+    "M_SJ2_Hemp": "/Game/Characters/Residents/Surfaces/MI_R2_Hemp",
+    "M_SJ2_Iron": "/Game/Characters/Residents/Surfaces/MI_R2_Iron",
+    "M_SJ2_Lacquer": "/Game/Characters/Residents/Constable/MI_Constable_R2_Lacquer",
+    "M_SJ2_Leather": "/Game/Characters/Residents/Surfaces/MI_R2_Leather",
+    "M_SJ2_Rope": "/Game/Characters/Residents/Surfaces/MI_R2_Rope"
+   },
+   "sourceSha256": "654397e104c59d462b1506d41aeeb26d7727b6c6794cd7e13bf7d5842656e7ba",
+   "assetSha256": "15be93792abacc00ed53da595f4df63d99090b0de7b2f51e9be965b08fb107f0",
+   "bytes": 258715
+  },
+  {
+   "asset": "/Game/Characters/Residents/Broker/SM_SJ2_12_Broker_Left",
+   "id": 12,
+   "key": "Broker",
+   "what": "Left",
+   "source": "Staging/Characters/ShuangjinR2/FBX/SK_SJ2_12_Broker.fbx",
+   "triangles": [
+    3028,
+    1136
+   ],
+   "boundsRadiusCm": 100.1,
+   "lowCm": [
+    51.55,
+    8.41,
+    114.65
+   ],
+   "highCm": [
+    69.8,
+    24.84,
+    125.87
+   ],
+   "materials": {
+    "M_SJ2_Bronze": "/Game/Characters/Residents/Surfaces/MI_R2_Bronze",
+    "M_SJ2_Ceramic": "/Game/Characters/Residents/Surfaces/MI_R2_Ceramic",
+    "M_SJ2_Lacquer": "/Game/Characters/Residents/Surfaces/MI_R2_Lacquer",
+    "M_SJ2_Timber": "/Game/Characters/Residents/Broker/MI_Broker_R2_Timber"
+   },
+   "sourceSha256": "708c1e0b45fd548b702d4db3f163fb6ccdeaf4f436976da4739e7b1daca76d43",
+   "assetSha256": "5c59f43abc5eee94aa10959a1297152bdc51798e4ca008a839d6a6c424811cea",
+   "bytes": 225974
+  },
+  {
+   "asset": "/Game/Characters/Residents/TeaHost/SM_SJ2_13_TeaHost_Right",
+   "id": 13,
+   "key": "TeaHost",
+   "what": "Right",
+   "source": "Staging/Characters/ShuangjinR2/FBX/SK_SJ2_13_TeaHost.fbx",
+   "triangles": [
+    7320,
+    2382
+   ],
+   "boundsRadiusCm": 100.1,
+   "lowCm": [
+    -91.51,
+    -13.36,
+    97.53
+   ],
+   "highCm": [
+    -60.93,
+    12.89,
+    119.64
+   ],
+   "materials": {
+    "M_SJ2_Bronze": "/Game/Characters/Residents/Surfaces/MI_R2_Bronze",
+    "M_SJ2_Ceramic": "/Game/Characters/Residents/Surfaces/MI_R2_Ceramic",
+    "M_SJ2_Hemp": "/Game/Characters/Residents/TeaHost/MI_TeaHost_R2_Hemp",
+    "M_SJ2_Lacquer": "/Game/Characters/Residents/TeaHost/MI_TeaHost_R2_Lacquer",
+    "M_SJ2_Linen": "/Game/Characters/Residents/Surfaces/MI_R2_Linen",
+    "M_SJ2_Timber": "/Game/Characters/Residents/Surfaces/MI_R2_Timber"
+   },
+   "sourceSha256": "ee350c819bec45f1385cbfb5afa1fe397e2ad8d7829c36b9f24aceb8ba7a63a2",
+   "assetSha256": "ffc98eeb2ec3925110e34e1690e7ddd9c45f1366c52a3b5ec7883507aceb8f09",
+   "bytes": 370068
+  },
+  {
+   "asset": "/Game/Characters/Residents/LanternMaker/SM_SJ2_14_LanternMaker_Left",
+   "id": 14,
+   "key": "LanternMaker",
+   "what": "Left",
+   "source": "Staging/Characters/ShuangjinR2/FBX/SK_SJ2_14_LanternMaker.fbx",
+   "triangles": [
+    5092,
+    1810
+   ],
+   "boundsRadiusCm": 100.1,
+   "lowCm": [
+    61.62,
+    -0.83,
+    74.74
+   ],
+   "highCm": [
+    79.96,
+    18.12,
+    113.02
+   ],
+   "materials": {
+    "M_SJ2_Bronze": "/Game/Characters/Residents/Surfaces/MI_R2_Bronze",
+    "M_SJ2_Ceramic": "/Game/Characters/Residents/Surfaces/MI_R2_Ceramic",
+    "M_SJ2_Hemp": "/Game/Characters/Residents/LanternMaker/MI_LanternMaker_R2_Hemp",
+    "M_SJ2_Iron": "/Game/Characters/Residents/Surfaces/MI_R2_Iron",
+    "M_SJ2_Lacquer": "/Game/Characters/Residents/Surfaces/MI_R2_Lacquer",
+    "M_SJ2_Leather": "/Game/Characters/Residents/Surfaces/MI_R2_Leather",
+    "M_SJ2_Linen": "/Game/Characters/Residents/LanternMaker/MI_LanternMaker_R2_Linen",
+    "M_SJ2_Silk": "/Game/Characters/Residents/Surfaces/MI_R2_Silk",
+    "M_SJ2_Timber": "/Game/Characters/Residents/Surfaces/MI_R2_Timber"
+   },
+   "sourceSha256": "efad0ead880bdd11b90c4579200f9cddf33bece463d809f4acb34c66b6d2d567",
+   "assetSha256": "45e918be1072f01b4e06bd6c598d42c36ff8b15227219476da3bef53a5cf5b0f",
+   "bytes": 284178
+  },
+  {
+   "asset": "/Game/Characters/Residents/LanternMaker/SM_SJ2_14_LanternMaker_Right",
+   "id": 14,
+   "key": "LanternMaker",
+   "what": "Right",
+   "source": "Staging/Characters/ShuangjinR2/FBX/SK_SJ2_14_LanternMaker.fbx",
+   "triangles": [
+    472,
+    26
+   ],
+   "boundsRadiusCm": 100.0,
+   "lowCm": [
+    -71.79,
+    -3.55,
+    111.34
+   ],
+   "highCm": [
+    -69.09,
+    21.28,
+    116.32
+   ],
+   "materials": {
+    "M_SJ2_Lacquer": "/Game/Characters/Residents/Surfaces/MI_R2_Lacquer",
+    "M_SJ2_Leather": "/Game/Characters/Residents/Surfaces/MI_R2_Leather",
+    "M_SJ2_Rope": "/Game/Characters/Residents/Surfaces/MI_R2_Rope",
+    "M_SJ2_Timber": "/Game/Characters/Residents/Surfaces/MI_R2_Timber"
+   },
+   "sourceSha256": "efad0ead880bdd11b90c4579200f9cddf33bece463d809f4acb34c66b6d2d567",
+   "assetSha256": "2c9e4754af1799cd28c1051ad8877c9ccace8226ab657d149b8d98804f6f899c",
+   "bytes": 40547
+  },
+  {
+   "asset": "/Game/Characters/Residents/Instructor/SM_SJ2_15_Instructor_Right",
+   "id": 15,
+   "key": "Instructor",
+   "what": "Right",
+   "source": "Staging/Characters/ShuangjinR2/FBX/SK_SJ2_15_Instructor.fbx",
+   "triangles": [
+    2844,
+    1440
+   ],
+   "boundsRadiusCm": 100.0,
+   "lowCm": [
+    -77.45,
+    -119.35,
+    112.91
+   ],
+   "highCm": [
+    -64.11,
+    47.25,
+    142.16
+   ],
+   "materials": {
+    "M_SJ2_Bronze": "/Game/Characters/Residents/Surfaces/MI_R2_Bronze",
+    "M_SJ2_Hemp": "/Game/Characters/Residents/Instructor/MI_Instructor_R2_Hemp",
+    "M_SJ2_Linen": "/Game/Characters/Residents/Instructor/MI_Instructor_R2_Linen",
+    "M_SJ2_Timber": "/Game/Characters/Residents/Surfaces/MI_R2_Timber"
+   },
+   "sourceSha256": "ad6bfac2da7be11b416a8b5a0d3eb4424ef5f33373097b1e58293c5118121504",
+   "assetSha256": "f54b86b0063033bc1182d1670a170c4be875f557e4112570d7656a00e5d9efee",
+   "bytes": 195582
+  },
+  {
+   "asset": "/Game/Characters/Residents/Escort/SM_SJ2_16_Escort_Load",
+   "id": 16,
+   "key": "Escort",
+   "what": "Load",
+   "source": "Staging/Characters/ShuangjinR2/FBX/SK_SJ2_16_Escort.fbx",
+   "triangles": [
+    6324,
+    1490
+   ],
+   "boundsRadiusCm": 100.0,
+   "lowCm": [
+    11.32,
+    -40.32,
+    25.95
+   ],
+   "highCm": [
+    28.99,
+    15.28,
+    112.76
+   ],
+   "materials": {
+    "M_SJ2_Bronze": "/Game/Characters/Residents/Surfaces/MI_R2_Bronze",
+    "M_SJ2_Ceramic": "/Game/Characters/Residents/Surfaces/MI_R2_Ceramic",
+    "M_SJ2_Hemp": "/Game/Characters/Residents/Escort/MI_Escort_R2_Hemp",
+    "M_SJ2_Lacquer": "/Game/Characters/Residents/Surfaces/MI_R2_Lacquer",
+    "M_SJ2_Leather": "/Game/Characters/Residents/Surfaces/MI_R2_Leather",
+    "M_SJ2_Rope": "/Game/Characters/Residents/Surfaces/MI_R2_Rope",
+    "M_SJ2_Silk": "/Game/Characters/Residents/Surfaces/MI_R2_Silk"
+   },
+   "sourceSha256": "08a74ea3ab86de23244ba683df5993f556d6f18bd7b38a08d2f69a413297217f",
+   "assetSha256": "b35fafebbcba75d2716334057bb3be5d3b92f0dfbc22045e651ed7db5c56d949",
+   "bytes": 341254
+  },
+  {
+   "asset": "/Game/Characters/Residents/Orchard/SM_SJ2_17_Orchard_Load",
+   "id": 17,
+   "key": "Orchard",
+   "what": "Load",
+   "source": "Staging/Characters/ShuangjinR2/FBX/SK_SJ2_17_Orchard.fbx",
+   "triangles": [
+    9312,
+    1996
+   ],
+   "boundsRadiusCm": 100.0,
+   "lowCm": [
+    -17.39,
+    -25.94,
+    86.74
+   ],
+   "highCm": [
+    18.55,
+    18.43,
+    135.78
+   ],
+   "materials": {
+    "M_SJ2_Leather": "/Game/Characters/Residents/Surfaces/MI_R2_Leather",
+    "M_SJ2_Linen": "/Game/Characters/Residents/Surfaces/MI_R2_Linen",
+    "M_SJ2_Rope": "/Game/Characters/Residents/Surfaces/MI_R2_Rope",
+    "M_SJ2_Timber": "/Game/Characters/Residents/Surfaces/MI_R2_Timber"
+   },
+   "sourceSha256": "dcfd3a06a1d8f603dd18a9dd0f91972928205e7f93056e960f5d331f8eb5bd33",
+   "assetSha256": "ba80c7c5b93850b4016caea107276d8e4c3695ae5de1c22acf79834b60f2b731",
+   "bytes": 486401
+  },
+  {
+   "asset": "/Game/Characters/Residents/Orchard/SM_SJ2_17_Orchard_Right",
+   "id": 17,
+   "key": "Orchard",
+   "what": "Right",
+   "source": "Staging/Characters/ShuangjinR2/FBX/SK_SJ2_17_Orchard.fbx",
+   "triangles": [
+    192,
+    184
+   ],
+   "boundsRadiusCm": 100.0,
+   "lowCm": [
+    -65.67,
+    9.14,
+    101.99
+   ],
+   "highCm": [
+    -58.19,
+    16.6,
+    108.83
+   ],
+   "materials": {
+    "M_SJ2_Leather": "/Game/Characters/Residents/Surfaces/MI_R2_Leather",
+    "M_SJ2_Timber": "/Game/Characters/Residents/Surfaces/MI_R2_Timber"
+   },
+   "sourceSha256": "dcfd3a06a1d8f603dd18a9dd0f91972928205e7f93056e960f5d331f8eb5bd33",
+   "assetSha256": "ace3707702ae07ae1a3d80ee1a1047d304a9e85e4ac0fce20a757f3a0eb601b4",
+   "bytes": 34574
+  },
+  {
+   "asset": "/Game/Characters/Residents/Weaver/SM_SJ2_18_Weaver_Right",
+   "id": 18,
+   "key": "Weaver",
+   "what": "Right",
+   "source": "Staging/Characters/ShuangjinR2/FBX/SK_SJ2_18_Weaver.fbx",
+   "triangles": [
+    3140,
+    1582
+   ],
+   "boundsRadiusCm": 100.0,
+   "lowCm": [
+    -82.64,
+    -8.52,
+    120.0
+   ],
+   "highCm": [
+    -63.91,
+    12.95,
+    132.76
+   ],
+   "materials": {
+    "M_SJ2_Bronze": "/Game/Characters/Residents/Surfaces/MI_R2_Bronze",
+    "M_SJ2_Iron": "/Game/Characters/Residents/Surfaces/MI_R2_Iron",
+    "M_SJ2_Leather": "/Game/Characters/Residents/Surfaces/MI_R2_Leather",
+    "M_SJ2_Rope": "/Game/Characters/Residents/Weaver/MI_Weaver_R2_Rope",
+    "M_SJ2_Silk": "/Game/Characters/Residents/Surfaces/MI_R2_Silk",
+    "M_SJ2_Timber": "/Game/Characters/Residents/Surfaces/MI_R2_Timber"
+   },
+   "sourceSha256": "df79002f420a9f99b361cd8581ba294213728ba55c113673c72d8dc3d1fd9438",
+   "assetSha256": "54596ac869a54da14716c48c66aaec3a8c8464b54cd57332ed1c6a789839bf73",
+   "bytes": 211480
+  },
+  {
+   "asset": "/Game/Characters/Residents/Mender/SM_SJ2_19_Mender_Left",
+   "id": 19,
+   "key": "Mender",
+   "what": "Left",
+   "source": "Staging/Characters/ShuangjinR2/FBX/SK_SJ2_19_Mender.fbx",
+   "triangles": [
+    2680,
+    1070
+   ],
+   "boundsRadiusCm": 100.0,
+   "lowCm": [
+    58.05,
+    7.63,
+    111.43
+   ],
+   "highCm": [
+    70.52,
+    19.75,
+    126.75
+   ],
+   "materials": {
+    "M_SJ2_Bronze": "/Game/Characters/Residents/Surfaces/MI_R2_Bronze",
+    "M_SJ2_Ceramic": "/Game/Characters/Residents/Surfaces/MI_R2_Ceramic",
+    "M_SJ2_Hemp": "/Game/Characters/Residents/Mender/MI_Mender_R2_Hemp",
+    "M_SJ2_Leather": "/Game/Characters/Residents/Mender/MI_Mender_R2_Leather"
+   },
+   "sourceSha256": "6b96d3adf6bdfed9d652a1641ff91988adf9d04d3c67c17fd64d939545d21429",
+   "assetSha256": "6b833493b2496ea726e5bc58ebf3515dd46a0e72a11b0f2a8b4828f0d126dc15",
+   "bytes": 161346
+  },
+  {
+   "asset": "/Game/Characters/Residents/Mender/SM_SJ2_19_Mender_Right",
+   "id": 19,
+   "key": "Mender",
+   "what": "Right",
+   "source": "Staging/Characters/ShuangjinR2/FBX/SK_SJ2_19_Mender.fbx",
+   "triangles": [
+    1466,
+    330
+   ],
+   "boundsRadiusCm": 100.1,
+   "lowCm": [
+    -67.58,
+    2.75,
+    119.59
+   ],
+   "highCm": [
+    -62.7,
+    29.8,
+    128.34
+   ],
+   "materials": {
+    "M_SJ2_Bronze": "/Game/Characters/Residents/Surfaces/MI_R2_Bronze",
+    "M_SJ2_Ceramic": "/Game/Characters/Residents/Surfaces/MI_R2_Ceramic",
+    "M_SJ2_Iron": "/Game/Characters/Residents/Surfaces/MI_R2_Iron",
+    "M_SJ2_Rope": "/Game/Characters/Residents/Surfaces/MI_R2_Rope",
+    "M_SJ2_Timber": "/Game/Characters/Residents/Surfaces/MI_R2_Timber"
+   },
+   "sourceSha256": "6b96d3adf6bdfed9d652a1641ff91988adf9d04d3c67c17fd64d939545d21429",
+   "assetSha256": "8ab99d6e0a169ffa0524392b2f72c0e36431888b9638f5fb91d1b729c582509a",
+   "bytes": 89638
+  },
+  {
+   "asset": "/Game/Characters/Residents/WaterCarrier/SM_SJ2_20_WaterCarrier_Left",
+   "id": 20,
+   "key": "WaterCarrier",
+   "what": "Left",
+   "source": "Staging/Characters/ShuangjinR2/FBX/SK_SJ2_20_WaterCarrier.fbx",
+   "triangles": [
+    692,
+    692
+   ],
+   "boundsRadiusCm": 100.0,
+   "lowCm": [
+    66.78,
+    3.15,
+    106.01
+   ],
+   "highCm": [
+    77.18,
+    42.01,
+    122.27
+   ],
+   "materials": {
+    "M_SJ2_Timber": "/Game/Characters/Residents/Surfaces/MI_R2_Timber"
+   },
+   "sourceSha256": "8900aca7130bb8ff816c5c64d8c80a7722abf1196d18fb5441a173de1f997a07",
+   "assetSha256": "dbf8d2abd6cc40953401123960bced1fbefbf32ad4683a0ed3a0038fb367b0d1",
+   "bytes": 37312
+  },
+  {
+   "asset": "/Game/Characters/Residents/WaterCarrier/SM_SJ2_20_WaterCarrier_Load",
+   "id": 20,
+   "key": "WaterCarrier",
+   "what": "Load",
+   "source": "Staging/Characters/ShuangjinR2/FBX/SK_SJ2_20_WaterCarrier.fbx",
+   "triangles": [
+    5904,
+    1114
+   ],
+   "boundsRadiusCm": 100.1,
+   "lowCm": [
+    -17.16,
+    -36.76,
+    101.24
+   ],
+   "highCm": [
+    22.18,
+    21.3,
+    155.8
+   ],
+   "materials": {
+    "M_SJ2_Bronze": "/Game/Characters/Residents/Surfaces/MI_R2_Bronze",
+    "M_SJ2_Hemp": "/Game/Characters/Residents/WaterCarrier/MI_WaterCarrier_R2_Hemp",
+    "M_SJ2_Iron": "/Game/Characters/Residents/Surfaces/MI_R2_Iron",
+    "M_SJ2_Leather": "/Game/Characters/Residents/WaterCarrier/MI_WaterCarrier_R2_Leather",
+    "M_SJ2_Rope": "/Game/Characters/Residents/WaterCarrier/MI_WaterCarrier_R2_Rope",
+    "M_SJ2_Timber": "/Game/Characters/Residents/Surfaces/MI_R2_Timber"
+   },
+   "sourceSha256": "8900aca7130bb8ff816c5c64d8c80a7722abf1196d18fb5441a173de1f997a07",
+   "assetSha256": "9839df055cf327638e5293bd816756b0245e78adc9368784cdc01fe8bdd52ef6",
+   "bytes": 320301
+  },
+  {
+   "asset": "/Game/Characters/Residents/Florist/SM_SJ2_21_Florist_Load",
+   "id": 21,
+   "key": "Florist",
+   "what": "Load",
+   "source": "Staging/Characters/ShuangjinR2/FBX/SK_SJ2_21_Florist.fbx",
+   "triangles": [
+    8330,
+    1660
+   ],
+   "boundsRadiusCm": 99.9,
+   "lowCm": [
+    11.84,
+    -5.67,
+    76.8
+   ],
+   "highCm": [
+    30.18,
+    24.02,
+    133.43
+   ],
+   "materials": {
+    "M_SJ2_Leather": "/Game/Characters/Residents/Surfaces/MI_R2_Leather",
+    "M_SJ2_Linen": "/Game/Characters/Residents/Surfaces/MI_R2_Linen",
+    "M_SJ2_Timber": "/Game/Characters/Residents/Surfaces/MI_R2_Timber"
+   },
+   "sourceSha256": "b8087a0e0a345caa285bfcc885d71c5a4db34521c2ce73242b2619475321b679",
+   "assetSha256": "c1f9b94e9323541e0183ddfd79c74261f5f9d9c272e7aa34cdae83a0b4ee42a7",
+   "bytes": 603137
+  },
+  {
+   "asset": "/Game/Characters/Residents/Florist/SM_SJ2_21_Florist_Right",
+   "id": 21,
+   "key": "Florist",
+   "what": "Right",
+   "source": "Staging/Characters/ShuangjinR2/FBX/SK_SJ2_21_Florist.fbx",
+   "triangles": [
+    866,
+    822
+   ],
+   "boundsRadiusCm": 100.0,
+   "lowCm": [
+    -84.14,
+    6.07,
+    109.6
+   ],
+   "highCm": [
+    -67.96,
+    18.28,
+    125.26
+   ],
+   "materials": {
+    "M_SJ2_Leather": "/Game/Characters/Residents/Surfaces/MI_R2_Leather",
+    "M_SJ2_Linen": "/Game/Characters/Residents/Surfaces/MI_R2_Linen"
+   },
+   "sourceSha256": "b8087a0e0a345caa285bfcc885d71c5a4db34521c2ce73242b2619475321b679",
+   "assetSha256": "e0d9e9894351ad2c6a8473b30cc9ca868c1ee3f1a29e5df5435c580a2e4b6b72",
+   "bytes": 105903
+  },
+  {
+   "asset": "/Game/Characters/Residents/Attendant/SM_SJ2_22_Attendant_Right",
+   "id": 22,
+   "key": "Attendant",
+   "what": "Right",
+   "source": "Staging/Characters/ShuangjinR2/FBX/SK_SJ2_22_Attendant.fbx",
+   "triangles": [
+    5044,
+    1724
+   ],
+   "boundsRadiusCm": 99.9,
+   "lowCm": [
+    -72.36,
+    -12.27,
+    115.85
+   ],
+   "highCm": [
+    -62.02,
+    14.84,
+    129.94
+   ],
+   "materials": {
+    "M_SJ2_Bronze": "/Game/Characters/Residents/Attendant/MI_Attendant_R2_Bronze",
+    "M_SJ2_Iron": "/Game/Characters/Residents/Attendant/MI_Attendant_R2_Iron",
+    "M_SJ2_Rope": "/Game/Characters/Residents/Attendant/MI_Attendant_R2_Rope"
+   },
+   "sourceSha256": "2d54692033686ce5b17797df6d39acc1158e0334c3d9e5fecfee9726e9974b91",
+   "assetSha256": "ad34225ae92597eafe40a06a51fbe55cce23e62a455466e948fb2f1db219694b",
+   "bytes": 292345
+  },
+  {
+   "asset": "/Game/Characters/Residents/SignalKeeper/SM_SJ2_23_SignalKeeper_Load",
+   "id": 23,
+   "key": "SignalKeeper",
+   "what": "Load",
+   "source": "Staging/Characters/ShuangjinR2/FBX/SK_SJ2_23_SignalKeeper.fbx",
+   "triangles": [
+    5200,
+    832
+   ],
+   "boundsRadiusCm": 100.0,
+   "lowCm": [
+    -13.76,
+    -36.11,
+    93.08
+   ],
+   "highCm": [
+    14.18,
+    14.01,
+    168.14
+   ],
+   "materials": {
+    "M_SJ2_Bronze": "/Game/Characters/Residents/Surfaces/MI_R2_Bronze",
+    "M_SJ2_Hemp": "/Game/Characters/Residents/SignalKeeper/MI_SignalKeeper_R2_Hemp",
+    "M_SJ2_Iron": "/Game/Characters/Residents/Surfaces/MI_R2_Iron",
+    "M_SJ2_Leather": "/Game/Characters/Residents/SignalKeeper/MI_SignalKeeper_R2_Leather",
+    "M_SJ2_Linen": "/Game/Characters/Residents/SignalKeeper/MI_SignalKeeper_R2_Linen",
+    "M_SJ2_Timber": "/Game/Characters/Residents/Surfaces/MI_R2_Timber"
+   },
+   "sourceSha256": "f29640f08311714b6403afb9f1c7f98d3da3f41c96b2f5d9b2437413f73dc4c4",
+   "assetSha256": "a7857494a64966149b889c902c287e558d7c3402f3a0e4aa34491c82e3963e17",
+   "bytes": 254294
+  },
+  {
+   "asset": "/Game/Characters/Residents/SignalKeeper/SM_SJ2_23_SignalKeeper_Right",
+   "id": 23,
+   "key": "SignalKeeper",
+   "what": "Right",
+   "source": "Staging/Characters/ShuangjinR2/FBX/SK_SJ2_23_SignalKeeper.fbx",
+   "triangles": [
+    1050,
+    740
+   ],
+   "boundsRadiusCm": 99.9,
+   "lowCm": [
+    -68.11,
+    -7.24,
+    104.8
+   ],
+   "highCm": [
+    -59.65,
+    60.3,
+    124.6
+   ],
+   "materials": {
+    "M_SJ2_Bronze": "/Game/Characters/Residents/Surfaces/MI_R2_Bronze",
+    "M_SJ2_Hemp": "/Game/Characters/Residents/SignalKeeper/MI_SignalKeeper_R2_Hemp",
+    "M_SJ2_Iron": "/Game/Characters/Residents/Surfaces/MI_R2_Iron",
+    "M_SJ2_Linen": "/Game/Characters/Residents/SignalKeeper/MI_SignalKeeper_R2_Linen",
+    "M_SJ2_Timber": "/Game/Characters/Residents/Surfaces/MI_R2_Timber"
+   },
+   "sourceSha256": "f29640f08311714b6403afb9f1c7f98d3da3f41c96b2f5d9b2437413f73dc4c4",
+   "assetSha256": "ec9cb2984b36c96b40bc25202066153b48a1488113078fddab90a2a7320d5bed",
+   "bytes": 102783
+  },
+  {
+   "asset": "/Game/Characters/Residents/Watchman/SM_SJ2_24_Watchman_Right",
+   "id": 24,
+   "key": "Watchman",
+   "what": "Right",
+   "source": "Staging/Characters/ShuangjinR2/FBX/SK_SJ2_24_Watchman.fbx",
+   "triangles": [
+    4726,
+    1616
+   ],
+   "boundsRadiusCm": 103.9,
+   "lowCm": [
+    -84.14,
+    -114.19,
+    84.78
+   ],
+   "highCm": [
+    -69.02,
+    84.24,
+    149.47
+   ],
+   "materials": {
+    "M_SJ2_Bronze": "/Game/Characters/Residents/Surfaces/MI_R2_Bronze",
+    "M_SJ2_Hemp": "/Game/Characters/Residents/Surfaces/MI_R2_Hemp",
+    "M_SJ2_Iron": "/Game/Characters/Residents/Watchman/MI_Watchman_R2_Iron",
+    "M_SJ2_Lacquer": "/Game/Characters/Residents/Surfaces/MI_R2_Lacquer",
+    "M_SJ2_Leather": "/Game/Characters/Residents/Watchman/MI_Watchman_R2_Leather",
+    "M_SJ2_Silk": "/Game/Characters/Residents/Surfaces/MI_R2_Silk",
+    "M_SJ2_Timber": "/Game/Characters/Residents/Surfaces/MI_R2_Timber"
+   },
+   "sourceSha256": "1184b2bb2ef63f39daf8502a889f9a4f35ccf5099a65309d82a14e2c9de468b2",
+   "assetSha256": "cd975c8f83df338a43bc78730bdc48d90d3ab6deb86560818e0ba64d32d9e10e",
+   "bytes": 275103
+  }
+ ]
+}

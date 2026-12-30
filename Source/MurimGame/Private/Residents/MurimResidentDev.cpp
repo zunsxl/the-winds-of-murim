@@ -100,6 +100,9 @@ TAutoConsoleVariable<float> CVarResidentLookPitch(TEXT("murim.Residents.LookPitc
                                                   TEXT("Look while held, in degrees up."));
 TAutoConsoleVariable<int32> CVarResidentForceLod(TEXT("murim.Residents.ForceLod"), -1,
                                                  TEXT("Detail level of every resident, 0 to 2. -1 goes by distance."));
+TAutoConsoleVariable<int32> CVarResidentSurfaceHelp(
+    TEXT("murim.Residents.SurfaceHelp"), 1,
+    TEXT("0 shows moves without what the surfaces do against clothes coming through each other. Counts from the next move."));
 
 /** The console can refuse a value without a word to the caller, so whoever writes has to read it back. */
 template <typename TValue> void Write(TAutoConsoleVariable<TValue>& Variable, TValue Value)
@@ -130,6 +133,11 @@ MurimResidentDev::FFace MurimResidentDev::GetFace()
 int32 MurimResidentDev::GetForcedLod()
 {
 	return FMath::Clamp(CVarResidentForceLod.GetValueOnGameThread(), -1, 2);
+}
+
+bool MurimResidentDev::HasSurfaceHelp()
+{
+	return CVarResidentSurfaceHelp.GetValueOnGameThread() != 0;
 }
 
 bool MurimResidentDev::SetFace(const FFace& Face)
@@ -174,6 +182,7 @@ void MurimResidentDev::Reset()
 {
 	SetFace(FFace{});
 	SetForcedLod(-1);
+	Write(CVarResidentSurfaceHelp, 1);
 }
 
 bool MurimResidentDev::HasWholeCast(UWorld* World, FString& OutAbsent)
@@ -260,7 +269,8 @@ TSharedPtr<FJsonObject> MurimResidentDev::CaptureState(const UWorld* World, int3
 	State->SetNumberField(TEXT("lookId"), Person->GetLookId());
 	State->SetNumberField(TEXT("heightScale"), Mesh.GetComponentTransform().GetScale3D().Z);
 	TArray<TSharedPtr<FJsonValue>> LookSlots;
-	for (int32 Slot = Garment + 1; Slot <= 16; ++Slot)
+	constexpr int32 First = MurimResidentMaterial::LookSlot;
+	for (int32 Slot = First; Slot < First + MurimResidentMaterial::LookCount; ++Slot)
 	{
 		LookSlots.Add(MakeShared<FJsonValueNumber>(Slots.IsValidIndex(Slot) ? Slots[Slot] : 0.0f));
 	}

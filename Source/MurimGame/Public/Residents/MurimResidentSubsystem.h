@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "MurimResidentAttentionModel.h"
+#include "MurimResidentMoveTypes.h"
 #include "Residents/MurimResidentLook.h"
 #include "Subsystems/WorldSubsystem.h"
 #include "MurimResidentSubsystem.generated.h"
@@ -103,6 +104,7 @@ private:
 
 	TArray<FMurimResidentSpec> Expected; // Not yet standing
 	FMurimResidentLooks LookCatalogue;
+	FMurimResidentMovesConfig Moves;
 	TArray<FString> Missing;
 	TSharedPtr<FStreamableHandle> Loading;
 	FMurimResidentAttentionModel Attention;

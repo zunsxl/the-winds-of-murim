@@ -1,4 +1,4 @@
-"""Native city sheets for two independent readings of ART-048. Keep the key out of both readings.
+"""Native city sheets for two independent readings of ART-050. Keep the key out of both readings.
 
     python -B -m tools.shuangjin.residents.capture --presets epic,low --conditions noon,night --views figure,portrait,back
     python -B -m tools.shuangjin.residents.look_packets --controls

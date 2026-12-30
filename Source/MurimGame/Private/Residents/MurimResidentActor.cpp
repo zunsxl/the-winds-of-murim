@@ -82,11 +82,13 @@ void AMurimResidentActor::Become(const FMurimResidentSpec& InResident, USkeletal
 	Resident = InResident;
 	Mesh->SetCastContactShadow(Resident.bContactShadow);
 	Mesh->SetCustomPrimitiveDataFloat(MurimResidentMaterial::ExposureSlot, 1.0f);
+	Mesh->SetCustomPrimitiveDataFloat(MurimResidentMaterial::PersonSlot, static_cast<float>(Resident.Id));
 	Mesh->SetSkeletalMeshAsset(Shape);
 	ApplyLook({Resident.Id, Resident.Id});
 	if (UMurimResidentAnimInstance* Anim = GetAnim())
 	{
 		Anim->Configure(Resident.Eyes, SeedOf(Resident.Id), Stance, Walk);
+		LearnMoves(FMurimResidentMoves{});
 		// Seen for the first time, they already stand in their stance.
 		// After a tick of no length the engine hands on the face before the pose exists, so this one has a length.
 		Mesh->TickAnimation(FirstTickSec, false);
@@ -104,7 +106,7 @@ bool AMurimResidentActor::ApplyLook(const FMurimResidentLook& Look)
 	{
 		return false;
 	}
-	// Slots 0..2 still belong to shelter, lids and garment LOD. Zero in slot 16 selects the original maps.
+	// Keep weather, face, detail level and movement intact. Zero in slot 25 selects the original maps.
 	const FLinearColor Main = FLinearColor::FromSRGBColor(Look.Main);
 	const FLinearColor Layer = FLinearColor::FromSRGBColor(Look.Layer);
 	const FLinearColor Trim = FLinearColor::FromSRGBColor(Look.Trim);
@@ -122,9 +124,16 @@ bool AMurimResidentActor::ApplyLook(const FMurimResidentLook& Look)
 	                        static_cast<float>(Look.Wear),
 	                        static_cast<float>(Look.Carry),
 	                        Look.Id == Look.Model ? 0.0f : static_cast<float>(Look.Model)};
-	constexpr int32 FirstSlot = MurimResidentMaterial::GarmentSlot + 1;
-	static_assert(FirstSlot == 3 && FirstSlot + UE_ARRAY_COUNT(Values) == 17);
-	Mesh->SetCustomPrimitiveDataFloatArray(FirstSlot, TConstArrayView<float>(Values));
+	static_assert(UE_ARRAY_COUNT(Values) == MurimResidentMaterial::LookCount);
+	Mesh->SetCustomPrimitiveDataFloatArray(MurimResidentMaterial::LookSlot, TConstArrayView<float>(Values));
+	// The resident's own pieces use the same bind coordinates and masks, even when set down.
+	for (int32 Index = static_cast<int32>(EMurimResidentThing::Left); Index < Things.Num(); ++Index)
+	{
+		if (UStaticMeshComponent* Piece = Things[Index])
+		{
+			Piece->SetCustomPrimitiveDataFloatArray(MurimResidentMaterial::LookSlot, TConstArrayView<float>(Values));
+		}
+	}
 
 	// The mesh has its origin at the soles. Its sibling capsule keeps the surveyed clearances.
 	Mesh->SetRelativeScale3D(FVector(Look.Height / 100.0));
@@ -149,6 +158,14 @@ FVector AMurimResidentActor::GetEyesCm() const
 	return Mesh->GetComponentTransform().TransformPosition(0.5 * (Face.LeftEyeCm + Face.RightEyeCm));
 }
 
+void AMurimResidentActor::SetBodyHeight(double Cm)
+{
+	const float Half =
+	    Cm > 0.0 ? FMath::Clamp(static_cast<float>(0.5 * Cm), BodyRadiusCm, BodyHalfHeightCm) : BodyHalfHeightCm;
+	Body->SetCapsuleHalfHeight(Half);
+	Body->SetRelativeLocation(FVector(0.0, 0.0, Half));
+}
+
 void AMurimResidentActor::SetSolid(bool bSolid)
 {
 	Body->SetCollisionEnabled(bSolid ? ECollisionEnabled::QueryOnly : ECollisionEnabled::NoCollision);
@@ -158,16 +175,6 @@ double AMurimResidentActor::GetWalkCycleCm() const
 {
 	const UMurimResidentAnimInstance* Anim = GetAnim();
 	return Anim ? Anim->GetWalkCycleCm() * Mesh->GetRelativeScale3D().Z : 0.0;
-}
-
-void AMurimResidentActor::SetWalkingSpeed(double SpeedCmPerSec)
-{
-	if (UMurimResidentAnimInstance* Anim = GetAnim())
-	{
-		// The clip measures travel in the unscaled mesh's centimetres.
-		Anim->SetWalkingSpeed(SpeedCmPerSec / Mesh->GetRelativeScale3D().Z);
-		RefreshSoleContact(); // Also after a turn or a move back to the starting place
-	}
 }
 
 void AMurimResidentActor::SetSoleContact(UStaticMeshComponent& Contact)
@@ -240,4 +247,11 @@ void AMurimResidentActor::ReadShelter(const UMurimTimeWeatherSubsystem* Weather)
 	}
 	Exposure = static_cast<float>(Open) / UE_ARRAY_COUNT(Around);
 	Mesh->SetCustomPrimitiveDataFloat(MurimResidentMaterial::ExposureSlot, Exposure);
+	for (UStaticMeshComponent* Thing : Things)
+	{
+		if (Thing)
+		{
+			Thing->SetCustomPrimitiveDataFloat(MurimResidentMaterial::ExposureSlot, Exposure);
+		}
+	}
 }

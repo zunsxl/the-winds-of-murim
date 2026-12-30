@@ -1,0 +1,610 @@
+{
+ "schemaVersion": 1,
+ "about": "Written by tools/dcc/resident_moves/steps.py",
+ "asset": "/Game/Characters/Residents/Textures/T_SJ2_Steps",
+ "assetSha256": "7311a7c449491d0dde423df3b4c793823ef65d7a46dd653f80a064ffea90e4be",
+ "pictureSha256": "2cf29f60e846516d82d12a648bf0464b3bb593ef6cf442c6f66cd242980d2a08",
+ "stepCm": 4.5,
+ "residents": [
+  {
+   "id": 1,
+   "key": "Porter",
+   "mesh": "ce6c2232ceb65188500e4c531974228260768ac09e932f2f290ca4e8a89f648a",
+   "levels": [
+    {
+     "points": 113612,
+     "offUm": 0.29,
+     "missed": 0,
+     "shared": 0
+    },
+    {
+     "points": 58287,
+     "offUm": 0.29,
+     "missed": 0,
+     "shared": 0
+    },
+    {
+     "points": 22850,
+     "offUm": 0.29,
+     "missed": 0,
+     "shared": 0
+    }
+   ]
+  },
+  {
+   "id": 2,
+   "key": "Pilot",
+   "mesh": "eceddb0d0429886f5118418e56a5e342b3a74ad5b595a6d86b2aeec786d29c47",
+   "levels": [
+    {
+     "points": 130402,
+     "offUm": 0.28,
+     "missed": 0,
+     "shared": 0
+    },
+    {
+     "points": 64953,
+     "offUm": 0.28,
+     "missed": 0,
+     "shared": 6
+    },
+    {
+     "points": 25711,
+     "offUm": 0.28,
+     "missed": 0,
+     "shared": 11
+    }
+   ]
+  },
+  {
+   "id": 3,
+   "key": "Shipwright",
+   "mesh": "5424f3661beae3d34efbf82298bd308ac047a087108478b6ee7111b0e50a95fe",
+   "levels": [
+    {
+     "points": 112850,
+     "offUm": 0.29,
+     "missed": 0,
+     "shared": 0
+    },
+    {
+     "points": 53909,
+     "offUm": 0.29,
+     "missed": 0,
+     "shared": 11
+    },
+    {
+     "points": 20986,
+     "offUm": 0.29,
+     "missed": 0,
+     "shared": 36
+    }
+   ]
+  },
+  {
+   "id": 4,
+   "key": "Runner",
+   "mesh": "5ba0f8056b54dde722a324a6ba13b9d43141dae2afbf0354972cb941b058e79e",
+   "levels": [
+    {
+     "points": 129285,
+     "offUm": 0.28,
+     "missed": 0,
+     "shared": 0
+    },
+    {
+     "points": 62358,
+     "offUm": 0.28,
+     "missed": 0,
+     "shared": 12
+    },
+    {
+     "points": 23070,
+     "offUm": 0.28,
+     "missed": 0,
+     "shared": 35
+    }
+   ]
+  },
+  {
+   "id": 5,
+   "key": "TeaFactor",
+   "mesh": "8e5f9638d1578f1ab7f5841164d429df6fdbddd495629a8a40b9a7cff94a2cbc",
+   "levels": [
+    {
+     "points": 123718,
+     "offUm": 0.27,
+     "missed": 0,
+     "shared": 0
+    },
+    {
+     "points": 59402,
+     "offUm": 0.27,
+     "missed": 0,
+     "shared": 0
+    },
+    {
+     "points": 21890,
+     "offUm": 0.27,
+     "missed": 0,
+     "shared": 0
+    }
+   ]
+  },
+  {
+   "id": 6,
+   "key": "FishSeller",
+   "mesh": "d0743540f6b2d34905233b706c0e4138a68174968f36c88926d45f0451908699",
+   "levels": [
+    {
+     "points": 132478,
+     "offUm": 0.29,
+     "missed": 0,
+     "shared": 0
+    },
+    {
+     "points": 72068,
+     "offUm": 0.29,
+     "missed": 0,
+     "shared": 18
+    },
+    {
+     "points": 27530,
+     "offUm": 0.29,
+     "missed": 0,
+     "shared": 23
+    }
+   ]
+  },
+  {
+   "id": 7,
+   "key": "Dyer",
+   "mesh": "ff82b2cb6b2027f3bf9bd1adbae6088b44281f568e79e967c7f53c120b1c2894",
+   "levels": [
+    {
+     "points": 125014,
+     "offUm": 0.28,
+     "missed": 0,
+     "shared": 0
+    },
+    {
+     "points": 62655,
+     "offUm": 0.28,
+     "missed": 0,
+     "shared": 9
+    },
+    {
+     "points": 24796,
+     "offUm": 0.28,
+     "missed": 0,
+     "shared": 44
+    }
+   ]
+  },
+  {
+   "id": 8,
+   "key": "Cook",
+   "mesh": "e67ffbd9d34506a64c601feacc0a0034ba52806906febdf61dd34f5cfc7b39c6",
+   "levels": [
+    {
+     "points": 125683,
+     "offUm": 0.28,
+     "missed": 0,
+     "shared": 0
+    },
+    {
+     "points": 58706,
+     "offUm": 0.28,
+     "missed": 0,
+     "shared": 0
+    },
+    {
+     "points": 22946,
+     "offUm": 0.28,
+     "missed": 0,
+     "shared": 0
+    }
+   ]
+  },
+  {
+   "id": 9,
+   "key": "Inspector",
+   "mesh": "e3a03514c47ffefee581781528a2eabd054ab8011bf3a0011ff68167e6ea84eb",
+   "levels": [
+    {
+     "points": 96185,
+     "offUm": 0.31,
+     "missed": 0,
+     "shared": 0
+    },
+    {
+     "points": 48430,
+     "offUm": 0.31,
+     "missed": 0,
+     "shared": 0
+    },
+    {
+     "points": 17747,
+     "offUm": 0.31,
+     "missed": 0,
+     "shared": 0
+    }
+   ]
+  },
+  {
+   "id": 10,
+   "key": "Scribe",
+   "mesh": "1ad5754b0e4e1e5dbb7cd3581451a856c77cc79add039bedd6d75840ac5c7a1c",
+   "levels": [
+    {
+     "points": 139469,
+     "offUm": 0.28,
+     "missed": 0,
+     "shared": 0
+    },
+    {
+     "points": 70104,
+     "offUm": 0.28,
+     "missed": 0,
+     "shared": 4
+    },
+    {
+     "points": 26154,
+     "offUm": 0.28,
+     "missed": 0,
+     "shared": 8
+    }
+   ]
+  },
+  {
+   "id": 11,
+   "key": "Constable",
+   "mesh": "02ec4e47a8eb7e3757fdfc0b1cb373c0ce9f522a9d84ba96d7ca9c0819d059b2",
+   "levels": [
+    {
+     "points": 97249,
+     "offUm": 0.31,
+     "missed": 0,
+     "shared": 0
+    },
+    {
+     "points": 51393,
+     "offUm": 0.31,
+     "missed": 0,
+     "shared": 14
+    },
+    {
+     "points": 20349,
+     "offUm": 0.31,
+     "missed": 0,
+     "shared": 9
+    }
+   ]
+  },
+  {
+   "id": 12,
+   "key": "Broker",
+   "mesh": "133094a5071a14763668b7758b4bc6d2cf742b8eeec08b87e263a678b9d4137f",
+   "levels": [
+    {
+     "points": 146913,
+     "offUm": 0.28,
+     "missed": 0,
+     "shared": 0
+    },
+    {
+     "points": 73426,
+     "offUm": 0.28,
+     "missed": 0,
+     "shared": 10
+    },
+    {
+     "points": 27961,
+     "offUm": 0.28,
+     "missed": 0,
+     "shared": 23
+    }
+   ]
+  },
+  {
+   "id": 13,
+   "key": "TeaHost",
+   "mesh": "1444dd6f06a7e351ea887c3318bb4e54e39c1ce1db11551ea8308814799f955a",
+   "levels": [
+    {
+     "points": 130774,
+     "offUm": 0.28,
+     "missed": 0,
+     "shared": 0
+    },
+    {
+     "points": 61780,
+     "offUm": 0.28,
+     "missed": 0,
+     "shared": 0
+    },
+    {
+     "points": 22248,
+     "offUm": 0.28,
+     "missed": 0,
+     "shared": 0
+    }
+   ]
+  },
+  {
+   "id": 14,
+   "key": "LanternMaker",
+   "mesh": "7f721f4782d9c95eadd750e022a80b472cb8ecd8d3426eb729b0683e63156f2c",
+   "levels": [
+    {
+     "points": 133195,
+     "offUm": 0.29,
+     "missed": 0,
+     "shared": 0
+    },
+    {
+     "points": 65324,
+     "offUm": 0.29,
+     "missed": 0,
+     "shared": 9
+    },
+    {
+     "points": 23709,
+     "offUm": 0.29,
+     "missed": 0,
+     "shared": 10
+    }
+   ]
+  },
+  {
+   "id": 15,
+   "key": "Instructor",
+   "mesh": "85d598863cca5a1cf78d39f54b8ef72818ba20cabec67b0bce58af7f32e19e56",
+   "levels": [
+    {
+     "points": 115233,
+     "offUm": 0.3,
+     "missed": 0,
+     "shared": 0
+    },
+    {
+     "points": 56499,
+     "offUm": 0.3,
+     "missed": 0,
+     "shared": 0
+    },
+    {
+     "points": 20301,
+     "offUm": 0.3,
+     "missed": 0,
+     "shared": 0
+    }
+   ]
+  },
+  {
+   "id": 16,
+   "key": "Escort",
+   "mesh": "052fa307d1a8d9e366155dbdc75f839825a393685f91bf67263e542f05412aa1",
+   "levels": [
+    {
+     "points": 148205,
+     "offUm": 0.31,
+     "missed": 0,
+     "shared": 0
+    },
+    {
+     "points": 70389,
+     "offUm": 0.31,
+     "missed": 0,
+     "shared": 0
+    },
+    {
+     "points": 26908,
+     "offUm": 0.31,
+     "missed": 0,
+     "shared": 0
+    }
+   ]
+  },
+  {
+   "id": 17,
+   "key": "Orchard",
+   "mesh": "fc6b5cdfdd96197c2cf36f245ad2ece2990027a8ff5ea361c693d085cb3f14e2",
+   "levels": [
+    {
+     "points": 134694,
+     "offUm": 0.26,
+     "missed": 0,
+     "shared": 0
+    },
+    {
+     "points": 66546,
+     "offUm": 0.26,
+     "missed": 0,
+     "shared": 8
+    },
+    {
+     "points": 25476,
+     "offUm": 0.26,
+     "missed": 0,
+     "shared": 26
+    }
+   ]
+  },
+  {
+   "id": 18,
+   "key": "Weaver",
+   "mesh": "26a44552a3f0e65589ae09e94c7bf28b76f76b2e826b50fe94462e8f9932f7e2",
+   "levels": [
+    {
+     "points": 133680,
+     "offUm": 0.27,
+     "missed": 0,
+     "shared": 0
+    },
+    {
+     "points": 65462,
+     "offUm": 0.27,
+     "missed": 0,
+     "shared": 0
+    },
+    {
+     "points": 25300,
+     "offUm": 0.27,
+     "missed": 0,
+     "shared": 13
+    }
+   ]
+  },
+  {
+   "id": 19,
+   "key": "Mender",
+   "mesh": "733f1f4424c03ab7bc087c1d8c309eb5157042080275de0aa616b74ea85da2c2",
+   "levels": [
+    {
+     "points": 133113,
+     "offUm": 0.28,
+     "missed": 0,
+     "shared": 0
+    },
+    {
+     "points": 57549,
+     "offUm": 0.28,
+     "missed": 0,
+     "shared": 0
+    },
+    {
+     "points": 20933,
+     "offUm": 0.28,
+     "missed": 0,
+     "shared": 0
+    }
+   ]
+  },
+  {
+   "id": 20,
+   "key": "WaterCarrier",
+   "mesh": "97f814311263516f1b48ea8bf817112630bbcb3462b526c4248b60dd3faa8737",
+   "levels": [
+    {
+     "points": 127899,
+     "offUm": 0.31,
+     "missed": 0,
+     "shared": 0
+    },
+    {
+     "points": 61145,
+     "offUm": 0.31,
+     "missed": 0,
+     "shared": 0
+    },
+    {
+     "points": 22406,
+     "offUm": 0.3,
+     "missed": 0,
+     "shared": 0
+    }
+   ]
+  },
+  {
+   "id": 21,
+   "key": "Florist",
+   "mesh": "e6d3e7fbd1d27f8d19e5c30099e7009fcb3ec8c55bb4de48db592c88ff632cd4",
+   "levels": [
+    {
+     "points": 134521,
+     "offUm": 0.28,
+     "missed": 0,
+     "shared": 0
+    },
+    {
+     "points": 68588,
+     "offUm": 0.28,
+     "missed": 0,
+     "shared": 0
+    },
+    {
+     "points": 25646,
+     "offUm": 0.28,
+     "missed": 0,
+     "shared": 0
+    }
+   ]
+  },
+  {
+   "id": 22,
+   "key": "Attendant",
+   "mesh": "bba4f17841b63b7019c57fd0b78e99ca43c9653d2f925ab9a419905df4feaef5",
+   "levels": [
+    {
+     "points": 148176,
+     "offUm": 0.3,
+     "missed": 0,
+     "shared": 0
+    },
+    {
+     "points": 72502,
+     "offUm": 0.3,
+     "missed": 0,
+     "shared": 8
+    },
+    {
+     "points": 27360,
+     "offUm": 0.3,
+     "missed": 0,
+     "shared": 27
+    }
+   ]
+  },
+  {
+   "id": 23,
+   "key": "SignalKeeper",
+   "mesh": "cb3f9f4827f8f2f6490eee0f3d0fdf5bcdc88df19ef585d0d89b53ef5f5c49cb",
+   "levels": [
+    {
+     "points": 130150,
+     "offUm": 0.29,
+     "missed": 0,
+     "shared": 0
+    },
+    {
+     "points": 66201,
+     "offUm": 0.29,
+     "missed": 0,
+     "shared": 19
+    },
+    {
+     "points": 26691,
+     "offUm": 0.29,
+     "missed": 0,
+     "shared": 29
+    }
+   ]
+  },
+  {
+   "id": 24,
+   "key": "Watchman",
+   "mesh": "59a2d712a271ab2932c8ce7156977ea6687dac738e91f02383f39bca4a3a472d",
+   "levels": [
+    {
+     "points": 217077,
+     "offUm": 0.31,
+     "missed": 0,
+     "shared": 69
+    },
+    {
+     "points": 105255,
+     "offUm": 0.31,
+     "missed": 0,
+     "shared": 11
+    },
+    {
+     "points": 28151,
+     "offUm": 0.31,
+     "missed": 0,
+     "shared": 38
+    }
+   ]
+  }
+ ]
+}

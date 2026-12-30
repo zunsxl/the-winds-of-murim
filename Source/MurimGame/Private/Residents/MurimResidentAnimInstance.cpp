@@ -7,12 +7,26 @@
 #include "Hero/MurimHeroCharacter.h"
 #include "Residents/MurimResidentActor.h"
 #include "Residents/MurimResidentAnimProxy.h"
+#include "Residents/MurimResidentMoveData.h"
+#include "Residents/MurimResidentPlayer.h"
+#include "Residents/MurimResidentProbe.h"
 #include "Residents/MurimResidentDev.h"
+#include "Residents/MurimResidentMaterial.h"
 #include "Residents/MurimResidentSubsystem.h"
 
 namespace
 {
-constexpr double WalkBlendSec = 0.16;
+constexpr double DropOffSec = 1.2; // Lids and neck, on falling asleep
+constexpr double WakeSec = 0.4;
+constexpr double DeliveredStepSec = 0.30;
+constexpr double SlimSec = 0.2;
+constexpr float CatchUpSec = 1.0f / 120.0f;
+
+/** The approved stance and walk are drawn as they were delivered. The surfaces help only where a body bends further. */
+bool IsDelivered(EMurimResidentMove Move)
+{
+	return Move == EMurimResidentMove::Idle || Move == EMurimResidentMove::Walk;
+}
 
 /** The in-place Walk of pose_clips.py has the left sole flat from 10% to 40% of the cycle. Measure inside
  * that interval, away from the heel and toe rolls. The backward travel along mesh +Y varies with each rig.
@@ -45,6 +59,8 @@ double MeasureWalkCycle(const USkeletalMesh& Mesh, const UAnimSequence* Walk)
 }
 } // namespace
 
+UMurimResidentAnimInstance::UMurimResidentAnimInstance() : Player(MakeShared<FMurimResidentPlayer>()) {}
+
 FAnimInstanceProxy* UMurimResidentAnimInstance::CreateAnimInstanceProxy()
 {
 	return new FMurimResidentAnimProxy(this);
@@ -60,11 +76,8 @@ void UMurimResidentAnimInstance::Configure(const FMurimResidentEyes& Eyes, uint6
 {
 	USkeletalMeshComponent* Component = GetSkelMeshComponent();
 	const USkeletalMesh* Mesh = Component ? Component->GetSkeletalMeshAsset() : nullptr;
-	Stance = InStance;
+	Clips.Reset();
 	WalkCycleCm = Mesh ? MeasureWalkCycle(*Mesh, InWalk) : 0.0;
-	Walk = WalkCycleCm > 0.0 ? InWalk : nullptr;
-	CyclesPerSec = 0.0;
-	WalkBlend = 0.0;
 	Model.Reset(Seed, Eyes.Look);
 	LookAway();
 	if (!Mesh)
@@ -72,28 +85,217 @@ void UMurimResidentAnimInstance::Configure(const FMurimResidentEyes& Eyes, uint6
 		return;
 	}
 	FMurimResidentAnimProxy& Proxy = GetProxyOnGameThread<FMurimResidentAnimProxy>();
-	if (!Proxy.Prepare(*Mesh, Eyes, Stance, Walk))
+	if (!Proxy.Prepare(*Mesh, Eyes))
 	{
 		UE_LOG(LogMurimGame, Warning, TEXT("%s has no head joint. It stands without turning its head."),
 		       *Mesh->GetName());
 	}
 	FMurimResidentAnimProxy::KeepShapesInUse(*Component);
+	const AMurimResidentActor* Person = Cast<AMurimResidentActor>(GetOwningActor());
+	FMurimResidentRig Rig;
+	FMurimResidentClipSpec Gait = FMurimResidentMoveData::DeliveredWalk();
+	if (InStance && Rig.Read(*Mesh, *InStance, Person ? Person->GetResident().Id : 0) && WalkCycleCm > 0.0)
+	{
+		const FReferenceSkeleton& Joints = InWalk->GetSkeleton()->GetReferenceSkeleton();
+		for (int32 Side = 0; Side < 2; ++Side)
+		{
+			const int32 Foot = Joints.FindBoneIndex(Side == 0 ? TEXT("foot_l") : TEXT("foot_r"));
+			const double Strikes = Gait.Plant[Side][0].From01 * InWalk->GetPlayLength();
+			Rig.FitHeel(Side, FMurimResidentRig::SampleJoint(*InWalk, Foot, Strikes));
+		}
+	}
+	Proxy.Rig = Rig;
 	FMurimRng Rng(Seed ^ 0xB5EA7ULL);
-	Proxy.StanceSec = Stance ? Rng.NextDouble01() * Stance->GetPlayLength() : 0.0;
-	Proxy.WalkPhase = Rng.NextDouble01();
-	Proxy.WalkWeight = 0.0;
+	Clips.Add(InStance);
+	Player->Configure(Rig, InStance, InStance ? Rng.NextDouble01() * InStance->GetPlayLength() : 0.0);
+	if (WalkCycleCm > 0.0)
+	{
+		Gait.CycleCm = WalkCycleCm;
+		AddClip(Gait, InWalk);
+	}
+}
+
+bool UMurimResidentAnimInstance::AddClip(const FMurimResidentClipSpec& Spec, UAnimSequence* Clip)
+{
+	const USkeletalMeshComponent* Component = GetSkelMeshComponent();
+	const USkeletalMesh* Mesh = Component ? Component->GetSkeletalMeshAsset() : nullptr;
+	if (!Clip || !Mesh || Clip->GetSkeleton() != Mesh->GetSkeleton())
+	{
+		return false;
+	}
+	Clips.AddUnique(Clip);
+	Player->SetClip(Spec, Clip);
+	return true;
+}
+
+double UMurimResidentAnimInstance::GetCycleCm(EMurimResidentMove Gait) const
+{
+	const FMurimResidentClip* Clip = Player->Find(Gait);
+	return Clip ? Clip->Spec.CycleCm : 0.0;
+}
+
+bool UMurimResidentAnimInstance::ReadHands(EMurimResidentMove Move, double Share01, FVector (&OutCm)[2]) const
+{
+	const FMurimResidentClip* Clip = Player->Find(Move);
+	if (!Clip || !Clip->Sequence->GetSkeleton())
+	{
+		return false;
+	}
+	const FReferenceSkeleton& Joints = Clip->Sequence->GetSkeleton()->GetReferenceSkeleton();
+	const TCHAR* const Names[2] = {TEXT("hand_l"), TEXT("hand_r")};
+	for (int32 Side = 0; Side < 2; ++Side)
+	{
+		const int32 Hand = Joints.FindBoneIndex(Names[Side]);
+		if (Hand == INDEX_NONE)
+		{
+			return false;
+		}
+		const FVector At =
+		    FMurimResidentRig::SampleJoint(*Clip->Sequence, Hand, Share01 * Clip->LengthSec).GetLocation();
+		OutCm[Side] = FVector(At.Y, -At.X, At.Z);
+	}
+	return true;
+}
+
+bool UMurimResidentAnimInstance::LeadsWithLeft(EMurimResidentMove Move) const
+{
+	FVector Hands[2];
+	return ReadHands(Move, 0.5, Hands) && Hands[0].X > Hands[1].X;
+}
+
+double UMurimResidentAnimInstance::GetReachCm(EMurimResidentMove Move, bool bLeft, double Share01,
+                                              FVector& WristCm) const
+{
+	const FMurimResidentClip* Clip = Player->Find(Move);
+	const USkeleton* Skeleton = Clip ? Clip->Sequence->GetSkeleton() : nullptr;
+	if (!Skeleton)
+	{
+		return 0.0;
+	}
+	const TCHAR* const Names[2][3] = {{TEXT("upperarm_r"), TEXT("lowerarm_r"), TEXT("hand_r")},
+	                                  {TEXT("upperarm_l"), TEXT("lowerarm_l"), TEXT("hand_l")}};
+	FVector Joints[3];
+	for (int32 Index = 0; Index < 3; ++Index)
+	{
+		const int32 Joint = Skeleton->GetReferenceSkeleton().FindBoneIndex(Names[bLeft ? 1 : 0][Index]);
+		if (Joint == INDEX_NONE)
+		{
+			return 0.0;
+		}
+		Joints[Index] = FMurimResidentRig::SampleJoint(*Clip->Sequence, Joint, Share01 * Clip->LengthSec).GetLocation();
+	}
+	constexpr double AlmostStraight = 0.97;
+	const double Arm = AlmostStraight * (FVector::Dist(Joints[0], Joints[1]) + FVector::Dist(Joints[1], Joints[2]));
+	constexpr double MostDown = 0.65; // Of the arm. Whoever has a high shoulder takes hold a little higher up
+	WristCm.Z = FMath::Max(WristCm.Z, Joints[0].Z - MostDown * Arm);
+	const double Down = Joints[0].Z - WristCm.Z;
+	const double Aside = -Joints[0].X - WristCm.Y;
+	// The mesh faces +Y.
+	return Joints[0].Y + FMath::Sqrt(FMath::Max(0.0, Arm * Arm - Down * Down - Aside * Aside));
+}
+
+double UMurimResidentAnimInstance::GetPointingYawDeg(EMurimResidentMove Move) const
+{
+	FVector Hands[2];
+	if (!ReadHands(Move, 0.5, Hands))
+	{
+		return 0.0;
+	}
+	const FVector& Far = Hands[0].SizeSquared2D() > Hands[1].SizeSquared2D() ? Hands[0] : Hands[1];
+	return Far.Rotation().Yaw;
+}
+
+double UMurimResidentAnimInstance::GetLengthSec(EMurimResidentMove Move) const
+{
+	return Player->LengthOf(Move);
+}
+
+void UMurimResidentAnimInstance::Play(EMurimResidentMove Move, double Seconds)
+{
+	Player->Play(Move, Seconds);
+}
+
+void UMurimResidentAnimInstance::CatchUp()
+{
+	USkeletalMeshComponent* Component = GetSkelMeshComponent();
+	if (Component && Player->SkipToEnd())
+	{
+		Component->TickAnimation(CatchUpSec, false);
+		Component->RefreshBoneTransforms();
+	}
+}
+
+EMurimResidentMove UMurimResidentAnimInstance::GetMove() const
+{
+	return Player->GetMove();
+}
+
+void UMurimResidentAnimInstance::SkipTo(double Seconds)
+{
+	Player->SkipTo(Seconds);
+}
+
+bool UMurimResidentAnimInstance::IsBlending() const
+{
+	return Player->IsBlending();
 }
 
 void UMurimResidentAnimInstance::SetWalkingSpeed(double SpeedCmPerSec)
 {
-	CyclesPerSec = Walk && FMath::IsFinite(SpeedCmPerSec) && SpeedCmPerSec > 0.0 ? SpeedCmPerSec / WalkCycleCm : 0.0;
+	Player->SetSpeed(FMath::IsFinite(SpeedCmPerSec) && SpeedCmPerSec > 0.0 ? SpeedCmPerSec : 0.0);
+}
+
+void UMurimResidentAnimInstance::SetWayAhead(double InStopInCm, double InYawLeftDeg)
+{
+	StopInCm = InStopInCm;
+	YawLeftDeg = InYawLeftDeg;
+}
+
+void UMurimResidentAnimInstance::SetStepSeconds(double Seconds)
+{
+	StepSec = FMath::Clamp(Seconds, 0.12, 1.0);
+}
+
+void UMurimResidentAnimInstance::SetSeatLift(double Cm)
+{
+	SeatLiftCm = Cm;
+}
+
+void UMurimResidentAnimInstance::SetSway(const FVector& GoalCm, double Seconds)
+{
+	Player->SetSway(GoalCm, Seconds);
+}
+
+FVector UMurimResidentAnimInstance::GetSway() const
+{
+	return Player->GetSway();
+}
+
+void UMurimResidentAnimInstance::SetReach(const FMurimResidentReach& Reach)
+{
+	GetProxyOnGameThread<FMurimResidentAnimProxy>().Reach = Reach;
+}
+
+const FMurimResidentReach& UMurimResidentAnimInstance::GetReach() const
+{
+	return GetProxyOnGameThread<FMurimResidentAnimProxy>().Reach;
 }
 
 void UMurimResidentAnimInstance::ResetWalk()
 {
-	CyclesPerSec = 0.0;
-	WalkBlend = 0.0;
-	GetProxyOnGameThread<FMurimResidentAnimProxy>().WalkWeight = 0.0;
+	Player->Reset();
+	ShowSlim(0.0);
+	StopInCm = -1.0;
+	YawLeftDeg = 0.0;
+	SeatLiftCm = 0.0;
+	StepSec = DeliveredStepSec;
+	Asleep01 = 0.0;
+	GetProxyOnGameThread<FMurimResidentAnimProxy>().Reach = FMurimResidentReach{};
+}
+
+bool UMurimResidentAnimInstance::IsStanding() const
+{
+	return Player->IsStanding();
 }
 
 void UMurimResidentAnimInstance::LookAt(const FVector& PlaceCm)
@@ -175,34 +377,60 @@ void UMurimResidentAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
 	FMurimResidentAnimProxy& Proxy = GetProxyOnGameThread<FMurimResidentAnimProxy>();
 	bool bBreathes = true;
 #if !UE_BUILD_SHIPPING
-	const MurimResidentDev::FFace Held = MurimResidentDev::GetFace();
-	bBreathes = !Held.bHold; // Pictures of a held face have to show the same body too
+	bBreathes = !MurimResidentDev::GetFace().bHold; // Pictures of a held face have to show the same body too
 #endif
-	const double Length = Stance ? Stance->GetPlayLength() : 0.0;
-	if (bBreathes && Length > UE_KINDA_SMALL_NUMBER)
+	const USkeletalMeshComponent* Component = GetSkelMeshComponent();
+	const AActor* Owner = GetOwningActor();
+	if (bBreathes && Component && Owner)
 	{
-		Proxy.StanceSec = FMath::Fmod(Proxy.StanceSec + DeltaSeconds, Length);
-	}
-	if (bBreathes && !IsStanding())
-	{
-		// Distance drives the feet. Time brings them into and out of the stance, even after a sudden stop.
-		Proxy.WalkPhase = FMath::Fmod(Proxy.WalkPhase + DeltaSeconds * CyclesPerSec, 1.0);
-		const double BlendStep = DeltaSeconds / WalkBlendSec;
-		WalkBlend = FMath::Clamp(WalkBlend + (CyclesPerSec > 0.0 ? BlendStep : -BlendStep), 0.0, 1.0);
-		Proxy.WalkWeight = FMath::SmoothStep(0.0, 1.0, WalkBlend);
-		if (IsStanding())
+		const bool bStood = IsStanding();
+		FMurimResidentPlace Place;
+		Place.FeetCm = Owner->GetActorLocation();
+		Place.HeightScale = Component->GetRelativeScale3D().Z;
+		Place.YawDeg = Component->GetComponentRotation().Yaw + 90.0; // The mesh faces +Y
+		Place.StopInCm = StopInCm;
+		Place.YawLeftDeg = YawLeftDeg;
+		Place.StepSec = StepSec;
+		Place.SeatLiftCm = SeatLiftCm;
+		if (const auto* Resident = Cast<AMurimResidentActor>(Owner);
+		    Resident && Resident->GetMoves().GetClip() == Player->GetMove())
 		{
-			if (AMurimResidentActor* Person = Cast<AMurimResidentActor>(GetOwningActor()))
-			{
-				Person->RefreshSoleContact();
-			}
+			Player->KeepTime(Resident->GetMoves().GetSeconds(), DeltaSeconds);
+		}
+		Player->Update(DeltaSeconds, Place, FMurimResidentProbe(*Owner));
+		Proxy.Body = Player->GetOutcome();
+		Proxy.Component = Component->GetComponentTransform();
+		const double Way = IsDelivered(Player->GetMove()) ? -1.0 : 1.0;
+		ShowSlim(FMath::Clamp(Slim01 + Way * DeltaSeconds / SlimSec, 0.0, 1.0));
+		if (AMurimResidentActor* Person = Cast<AMurimResidentActor>(GetOwningActor());
+		    Person && !bStood && IsStanding())
+		{
+			Person->RefreshSoleContact();
 		}
 	}
+	StepFace(DeltaSeconds);
+}
+
+/** Trouser legs would come through a closed skirt in a crouch, and clothes through each other. In the stance nothing is
+ * changed. */
+void UMurimResidentAnimInstance::ShowSlim(double Share01)
+{
+	AMurimResidentActor* Person = Cast<AMurimResidentActor>(GetOwningActor());
+	if (Person && Share01 != Slim01)
+	{
+		Person->ShowSurfaceHelp(static_cast<float>(FMath::SmoothStep(0.0, 1.0, Share01)));
+	}
+	Slim01 = Share01;
+}
+
+void UMurimResidentAnimInstance::StepFace(float DeltaSeconds)
+{
+	FMurimResidentAnimProxy& Proxy = GetProxyOnGameThread<FMurimResidentAnimProxy>();
 	const AMurimHeroCharacter* Seen = Hero.Get();
-	FMurimResidentGazeInput Input = ReadInput(
-	    Proxy.GetFace(), Seen ? TOptional<FVector>(UMurimResidentSubsystem::HeroEyesCm(*Seen)) : Target);
+	FMurimResidentGazeInput Input =
+	    ReadInput(Proxy.GetFace(), Seen ? TOptional<FVector>(UMurimResidentSubsystem::HeroEyesCm(*Seen)) : Target);
 #if !UE_BUILD_SHIPPING
-	if (Held.bHold)
+	if (const MurimResidentDev::FFace Held = MurimResidentDev::GetFace(); Held.bHold)
 	{
 		Input.TargetYawDeg = Held.LookYawDeg;
 		Input.TargetPitchDeg = Held.LookPitchDeg;
@@ -211,5 +439,15 @@ void UMurimResidentAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
 		return;
 	}
 #endif
+	const bool bAsleep = Player->GetMove() == EMurimResidentMove::Sleep;
+	Asleep01 = FMath::Clamp(Asleep01 + (bAsleep ? DeltaSeconds / DropOffSec : -DeltaSeconds / WakeSec), 0.0, 1.0);
+	Input.bHasTarget &= Asleep01 == 0.0;
 	Proxy.Gaze = Model.Step(DeltaSeconds, Input);
+	if (Asleep01 > 0.0)
+	{
+		const double Shut = FMath::SmoothStep(0.0, 1.0, Asleep01);
+		Proxy.Gaze.Blink = FMath::Max(Proxy.Gaze.Blink, Shut);
+		Proxy.Gaze.HeadYawDeg *= 1.0 - Shut;
+		Proxy.Gaze.HeadPitchDeg *= 1.0 - Shut;
+	}
 }

@@ -16,15 +16,19 @@
 #include "Residents/MurimResidentAnimInstance.h"
 #include "Residents/MurimResidentLook.h"
 #include "Residents/MurimResidentNavigationSubsystem.h"
+#include "Residents/MurimResidentPlayer.h"
 #include "Residents/MurimResidentSubsystem.h"
 #include "Tests/Runtime/MurimTestWorldHelper.h"
 
-/** T-ENG-78 checks the catalogue and population. T-ENG-79 applies it to the imported cast. */
+/** T-ENG-87 checks the catalogue and population. T-ENG-88 applies it to the imported cast. */
 namespace MurimLookTests
 {
 constexpr EAutomationTestFlags Flags = EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext |
                                        EAutomationTestFlags::CommandletContext | EAutomationTestFlags::ProductFilter;
 constexpr int32 CastSize = FMurimResidentsConfig::CastSize;
+// Check the shader contract independently of the writer.
+constexpr int32 FirstLookSlot = 12;
+constexpr int32 LastLookSlot = 25;
 
 bool CheckPopulation(FAutomationTestBase& Test, const FMurimResidentLooks& Looks)
 {
@@ -79,7 +83,7 @@ FString Sample()
 }
 } // namespace MurimLookTests
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimResidentLookDataTest, "MurimGame.Runtime.Residents.T_ENG_78_LookData",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimResidentLookDataTest, "MurimGame.Runtime.Residents.T_ENG_87_LookData",
                                  MurimLookTests::Flags)
 bool FMurimResidentLookDataTest::RunTest(const FString&)
 {
@@ -188,11 +192,11 @@ bool Original(const AMurimResidentActor& Person)
 	const USkeletalMeshComponent& Mesh = *Person.GetMesh();
 	const TArray<float>& Data = Mesh.GetCustomPrimitiveData().Data;
 	if (Person.GetLookId() != Person.GetResident().Id || Mesh.GetRelativeScale3D() != FVector::OneVector ||
-	    Data.Num() < 17)
+	    Data.Num() <= LastLookSlot)
 	{
 		return false;
 	}
-	for (int32 Slot = 3; Slot <= 16; ++Slot)
+	for (int32 Slot = FirstLookSlot; Slot <= LastLookSlot; ++Slot)
 	{
 		if (Data[Slot] != 0.0f)
 		{
@@ -204,11 +208,11 @@ bool Original(const AMurimResidentActor& Person)
 
 bool MatchesMaterial(const TArray<float>& Data, const FJsonObject& Row)
 {
-	if (Data.Num() < 17)
+	if (Data.Num() <= LastLookSlot)
 	{
 		return false;
 	}
-	int32 Slot = 3;
+	int32 Slot = FirstLookSlot;
 	for (const TCHAR* Field : {TEXT("main"), TEXT("layer"), TEXT("trim")})
 	{
 		const FLinearColor Dye(FColor::FromHex(Row.GetStringField(Field)));
@@ -267,14 +271,30 @@ void CheckLook(FAutomationTestBase& Test, UMurimResidentSubsystem& People, AMuri
 	const UStaticMeshComponent* Contact = Person.FindComponentByClass<UStaticMeshComponent>();
 	const TArray<float> Shoes = Contact ? Contact->GetCustomPrimitiveData().Data : TArray<float>();
 	USkeletalMeshComponent& Mesh = *Person.GetMesh();
-	Mesh.SetCustomPrimitiveDataVector3(0, FVector(0.25, 0.5, 1.0));
-	if (!Test.TestTrue(Who, People.ApplyLook(Id) && Person.GetLookId() == Id))
+	// Exercise the entire prefix, including nonzero seat and tool controls that are clear at spawn.
+	const TArray<float> Before = Mesh.GetCustomPrimitiveData().Data;
+	if (!Test.TestTrue(Who + TEXT(" movement identity"),
+	                   Before.IsValidIndex(11) && Before[11] == static_cast<float>(Model)))
 	{
 		return;
 	}
+	const float Controls[] = {0.25f, 0.5f, 1.0f, 3.0f, 47.0f, 18.0f, 21.0f, 10.0f, 8.0f, 30.0f, 0.75f};
+	static_assert(UE_ARRAY_COUNT(Controls) == FirstLookSlot - 1);
+	Mesh.SetCustomPrimitiveDataFloatArray(0, TConstArrayView<float>(Controls));
+	const auto ControlsIntact = [&Mesh, &Controls, Model]()
+	{
+		const TArray<float>& Slots = Mesh.GetCustomPrimitiveData().Data;
+		return Slots.IsValidIndex(11) && Slots[11] == static_cast<float>(Model) &&
+		       FMemory::Memcmp(Slots.GetData(), Controls, sizeof(Controls)) == 0;
+	};
+	if (!Test.TestTrue(Who, People.ApplyLook(Id) && Person.GetLookId() == Id))
+	{
+		Mesh.SetCustomPrimitiveDataFloatArray(0, TConstArrayView<float>(Before.GetData(), FirstLookSlot));
+		return;
+	}
 	const TArray<float>& Data = Mesh.GetCustomPrimitiveData().Data;
-	Test.TestTrue(Who + TEXT(" material"), (Id <= CastSize ? Original(Person) : MatchesMaterial(Data, Row)) &&
-	                                           Data[0] == 0.25f && Data[1] == 0.5f && Data[2] == 1.0f);
+	Test.TestTrue(Who + TEXT(" material"), Id <= CastSize ? Original(Person) : MatchesMaterial(Data, Row));
+	Test.TestTrue(Who + TEXT(" preserves movement and face"), ControlsIntact());
 	Test.TestTrue(Who + TEXT(" ground and body"),
 	              Mesh.GetComponentLocation().Equals(Feet) && Mesh.GetRelativeScale3D().Equals(FVector(Scale)) &&
 	                  Body.GetComponentTransform().Equals(Blocker) && Body.GetScaledCapsuleRadius() == Radius &&
@@ -283,38 +303,88 @@ void CheckLook(FAutomationTestBase& Test, UMurimResidentSubsystem& People, AMuri
 	              Cycle > 0.0 && FMath::IsNearlyEqual(Person.GetWalkCycleCm(), Cycle * Scale, 0.001) &&
 	                  Person.GetEyesCm().Equals(Feet + (Eyes - Feet) * Scale, 0.01));
 	Test.TestTrue(Who + TEXT(" planted shoes"), !Contact || ContactsFit(*Contact, Shoes, Feet, Scale));
-	Test.TestTrue(Who + TEXT(" back to original"), People.ApplyLook(Model) && Original(Person));
+	Test.TestTrue(Who + TEXT(" back to original"), People.ApplyLook(Model) && Original(Person) && ControlsIntact());
+	Mesh.SetCustomPrimitiveDataFloatArray(0, TConstArrayView<float>(Before.GetData(), FirstLookSlot));
+}
+
+/** The tea host's tray is cut from the same model. The service stays off it when the tray is set down. */
+void CheckTray(FAutomationTestBase& Test, UMurimResidentSubsystem& People, const FJsonObject& Row)
+{
+	AMurimResidentActor* Host = People.FindResident(13);
+	const int32 Look = Row.GetIntegerField(TEXT("id"));
+	if (!Test.TestTrue(TEXT("Empty tray"), Host && People.ApplyLook(Look)))
+	{
+		return;
+	}
+	const auto Play = [Host](EMurimResidentMove Move)
+	{
+		if (!Host->Do(Move))
+		{
+			return false;
+		}
+		const int32 Frames = FMath::CeilToInt32(Host->GetAnim()->GetLengthSec(Move) * 30.0) + 18;
+		for (int32 Frame = 0; Frame < Frames; ++Frame)
+		{
+			Host->StepMoves(1.0 / 30.0);
+			Host->GetMesh()->TickAnimation(1.0f / 30.0f, false);
+			Host->GetMesh()->RefreshBoneTransforms();
+		}
+		return true;
+	};
+	const auto& Body = Host->GetMesh()->GetCustomPrimitiveData().Data;
+	const bool bDown = Play(EMurimResidentMove::TakeOff);
+	const UStaticMeshComponent* Tray = Host->GetThing(EMurimResidentThing::Right);
+	Test.TestTrue(TEXT("The separate tray keeps the optional cut"),
+	              bDown && Host->GetMoves().HasThingsOff() && Tray && Tray->IsVisible() && MatchesMaterial(Body, Row) &&
+	                  Body[3] == 13.0f && Body[11] == 13.0f &&
+	                  MatchesMaterial(Tray->GetCustomPrimitiveData().Data, Row));
+	Test.TestTrue(TEXT("Restoring the host also restores the separate tray"),
+	              People.ApplyLook(13) && Original(*Host) && Body[3] == 13.0f && Tray &&
+	                  Tray->GetCustomPrimitiveData().Data.IsValidIndex(LastLookSlot) &&
+	                  Tray->GetCustomPrimitiveData().Data[LastLookSlot] == 0.0f);
+	Test.TestTrue(TEXT("Taking the tray back preserves the look"),
+	              People.ApplyLook(Look) && Tray && MatchesMaterial(Tray->GetCustomPrimitiveData().Data, Row) &&
+	                  Play(EMurimResidentMove::PutOn) && !Host->GetMoves().HasThingsOff() && !Tray->IsVisible() &&
+	                  MatchesMaterial(Body, Row) && Body[3] == 0.0f && Body[11] == 13.0f);
 }
 
 /** A scaled stride must take exactly one cycle, with no material or identity changes as poses advance. */
 void CheckStride(FAutomationTestBase& Test, AMurimResidentActor& Person, const FJsonObject& Row)
 {
 	USkeletalMeshComponent& Mesh = *Person.GetMesh();
-	const auto Pose = [&Mesh](int32 Frames)
+	const double Cycle = Person.GetWalkCycleCm();
+	const auto Pose = [&Person, &Mesh](int32 Frames, double Speed)
 	{
+		constexpr float Dt = 1.0f / 60.0f;
 		for (int32 Frame = 0; Frame < Frames; ++Frame)
 		{
-			Mesh.TickAnimation(1.f / 60.f, false);
+			Person.SetActorLocation(Person.GetActorLocation() + Person.GetActorForwardVector() * (Speed * Dt));
+			Person.StepMoves(Dt);
+			Mesh.TickAnimation(Dt, false);
 			Mesh.RefreshBoneTransforms();
 		}
 	};
-	Person.SetWalkingSpeed(Person.GetWalkCycleCm());
-	Pose(30); // Past the blend into the walk
-	const FName Foot(TEXT("foot_l"));
-	const FVector Start = Mesh.GetBoneLocation(Foot);
-	Pose(30);
-	Test.TestTrue(TEXT("Scaled walk advances"), FVector::Dist(Start, Mesh.GetBoneLocation(Foot)) > 1.0);
-	Pose(30);
-	Test.TestTrue(TEXT("Scaled walk completes one cycle"), Mesh.GetBoneLocation(Foot).Equals(Start, 0.1));
+	Pose(1, 0.0); // Plant the resized stance before the first step
+	const FMurimResidentPlayer& Player = Person.GetAnim()->GetPlayer();
+	Person.SetWalkingSpeed(Cycle);
+	Pose(30, Cycle); // Past the blend into the walk
+	// The solver plants feet in world space. Read the clip phase independently of which foot is down.
+	const double Start = Player.GetGaitShare();
+	Pose(30, Cycle);
+	Test.TestTrue(TEXT("Scaled walk advances half a cycle"),
+	              FMath::IsNearlyEqual(FMath::Abs(Player.GetGaitShare() - Start), 0.5, 0.001));
+	Pose(30, Cycle);
+	Test.TestTrue(TEXT("Scaled walk completes one cycle"), FMath::IsNearlyEqual(Player.GetGaitShare(), Start, 0.001));
 	Person.SetWalkingSpeed(0.0);
-	Pose(15);
+	Person.SetWayAhead(0.0, 0.0);
+	Pose(90, 0.0); // Both feet can take a final step after an abrupt stop
 	Test.TestTrue(TEXT("Look survives the walk and return to stance"),
 	              Person.GetLookId() == Row.GetIntegerField(TEXT("id")) && Person.GetAnim()->IsStanding() &&
 	                  MatchesMaterial(Mesh.GetCustomPrimitiveData().Data, Row));
 }
 } // namespace MurimLookTests
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimResidentLooksTest, "MurimGame.Runtime.Residents.T_ENG_79_Looks",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimResidentLooksTest, "MurimGame.Runtime.Residents.T_ENG_88_Looks",
                                  MurimLookTests::Flags)
 bool FMurimResidentLooksTest::RunTest(const FString&)
 {
@@ -356,6 +426,16 @@ bool FMurimResidentLooksTest::RunTest(const FString&)
 		}
 		CheckLook(*this, *People, *Person, *Look);
 	}
+	const auto* Tray = Rows.FindByPredicate(
+	    [](const TSharedPtr<FJsonValue>& Row)
+	    {
+		    return Row->AsObject()->GetIntegerField(TEXT("model")) == 13 &&
+		           Row->AsObject()->GetIntegerField(TEXT("carry")) == 1;
+	    });
+	if (TestNotNull(TEXT("A tea host with a cleared tray"), Tray))
+	{
+		CheckTray(*this, *People, *(*Tray)->AsObject());
+	}
 	FMurimResidentLooks Looks;
 	if (!TestTrue(TEXT("Variant for session reset"), Looks.Load() && Looks.Find(25) && People->ApplyLook(25)))
 	{
@@ -373,6 +453,11 @@ bool FMurimResidentLooksTest::RunTest(const FString&)
 	             Scale == Person.GetMesh()->GetRelativeScale3D());
 	Navigation->ResetWalks();
 	TestTrue(TEXT("Session reset restores even non-walkers"), Original(Person));
+	if (const AMurimResidentActor* Host = People->FindResident(13))
+	{
+		TestTrue(TEXT("Session clears the transfer and restores the host"),
+		         Original(*Host) && !Host->GetMoves().HasThingsOff() && Host->GetAnim()->IsStanding());
+	}
 	const auto* Scaled = Rows.FindByPredicate([](const TSharedPtr<FJsonValue>& Row)
 	                                          { return Row->AsObject()->GetIntegerField(TEXT("height")) != 100; });
 	if (TestNotNull(TEXT("An actual change of height"), Scaled))
@@ -386,7 +471,7 @@ bool FMurimResidentLooksTest::RunTest(const FString&)
 	return !HasAnyErrors();
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimResidentMissingLooksTest, "MurimGame.Runtime.Residents.T_ENG_79_MissingLooks",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimResidentMissingLooksTest, "MurimGame.Runtime.Residents.T_ENG_88_MissingLooks",
                                  MurimLookTests::Flags)
 bool FMurimResidentMissingLooksTest::RunTest(const FString&)
 {

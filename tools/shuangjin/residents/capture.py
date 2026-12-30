@@ -354,9 +354,9 @@ def check_look(look, state):
         raise ValueError(f"expected look {look['id']} on model {look['model']}, saw {state.get('lookId')} on {state['id']}")
     slots = state.get("lookSlots")
     if not isinstance(slots, list) or len(slots) != 14:
-        raise ValueError("missing material readback for slots 3 to 16")
+        raise ValueError("missing material readback for slots 12 to 25")
     values = [("heightScale", state.get("heightScale"), look["height"] / 100)]
-    values += [(f"slot {i}", v, wanted) for i, (v, wanted) in enumerate(zip(slots, look_slots(look), strict=True), 3)]
+    values += [(f"slot {i}", v, wanted) for i, (v, wanted) in enumerate(zip(slots, look_slots(look), strict=True), 12)]
     for name, value, wanted in values:
         if type(value) not in (int, float) or not math.isclose(value, wanted, abs_tol=1e-6):
             raise ValueError(f"resident {name} is {value!r}, expected {wanted!r}")

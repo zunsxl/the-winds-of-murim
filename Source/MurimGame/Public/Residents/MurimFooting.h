@@ -22,12 +22,18 @@ struct MURIMGAME_API FMurimFooting
 	FMurimFooting(const AActor& Walker, const FMurimFootpaths& InPaths);
 	bool FloorAt(const FVector& At, double& FloorCm) const;
 	bool CanStand(const FVector& Feet, float MarginCm = 0.0f) const;
+	/** What one point of a sole meets between UpCm above and DownCm below. Feet reach further than the body steps. */
+	bool SoleMeets(const FVector& At, double UpCm, double DownCm, double& FloorCm) const;
 	/** Check the full body between two supported positions, including moving obstacles. */
 	bool Clear(const FVector& From, const FVector& To) const;
 	/** The first solid obstruction along an approach, if it is an open leaf. */
 	AMurimDoorActor* OpenLeafInWay(const FVector& From, const FVector& To, double& Distance) const;
 	/** Sample at equal distances, independent of frame time. A failed run leaves no partial walk. */
 	bool Measure(const FVector& From, const FVector& To, TArray<FVector>* Out = nullptr) const;
+	/** The seat or bed somebody is on the way to: what has its top at this height within the box, and nothing beside
+	 * it.
+	 */
+	void IgnoreFurniture(const FVector& TopMiddle, const FVector2D& HalfCm, double YawDeg);
 	/** Test a proposed pair of paths before either person moves. Actual steps always see both bodies. */
 	FMurimFooting ForPassingPlan(const AActor& Companion) const;
 

@@ -84,28 +84,31 @@
   "sourceSha256": "5f38afe23ee7d44f91c6d9323a77d8ca8b6230cc850482b8f3afda9eca423726"
  },
  "garmentLodSlot": 2,
+ "asideSlot": 3,
+ "seatSlot": 4,
+ "slimSlot": 10,
  "wardrobe": {
   "slots": {
-   "3": "MainR",
-   "4": "MainG",
-   "5": "MainB",
-   "6": "LayerR",
-   "7": "LayerG",
-   "8": "LayerB",
-   "9": "TrimR",
-   "10": "TrimG",
-   "11": "TrimB",
-   "12": "HairTone",
-   "13": "Weathering",
-   "14": "ClothWear",
-   "15": "LightLoad",
-   "16": "LookModel"
+   "12": "MainR",
+   "13": "MainG",
+   "14": "MainB",
+   "15": "LayerR",
+   "16": "LayerG",
+   "17": "LayerB",
+   "18": "TrimR",
+   "19": "TrimG",
+   "20": "TrimB",
+   "21": "HairTone",
+   "22": "Weathering",
+   "23": "ClothWear",
+   "24": "LightLoad",
+   "25": "LookModel"
   },
   "parents": {
-   "Body": "0e6610db87c1c93f9582bcd4035306c83602c378f985eeeba428377a3d9a495c",
-   "Tile": "ab3142ddfec2be456ac08a1608643f2df8bc683c7334451e39e9297e8684327f",
-   "Lock": "0e6610db87c1c93f9582bcd4035306c83602c378f985eeeba428377a3d9a495c",
-   "Card": "d1872f0f6bcca3737ff6be4f889e7b1dc2edf0fc61762f9ac7460744ecae4331"
+   "Body": "6beacce842a2377fa464a56a616ba9387cf3a52e9b602017705dba5e49f1c040",
+   "Tile": "616c42ca974de2192ddabcc3d3406dff1aaed9d3ba8e193b4044a216674cadcd",
+   "Lock": "6beacce842a2377fa464a56a616ba9387cf3a52e9b602017705dba5e49f1c040",
+   "Card": "03c4b83b6e15054113ff5a05e860cb5582a463ab99461258a7cb744efab679a6"
   },
   "charts": "df295ca4e24681e0db017bf31255cda79caa84709597087b502a3ac8d07bb65b",
   "masks": {

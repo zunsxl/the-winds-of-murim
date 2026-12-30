@@ -3,25 +3,26 @@
 #include "Animation/AnimInstanceProxy.h"
 #include "CoreMinimal.h"
 #include "Residents/MurimResidentFace.h"
+#include "Residents/MurimResidentPlayer.h"
 
 class UAnimSequence;
 class USkeletalMesh;
 class USkeletalMeshComponent;
 
-/** Poses one resident on a worker. Both the stance and the walk carry the turn of the neck, head and eyes. */
+/** Poses one resident on a worker: the body, then the feet on their places, then neck, head and eyes. */
 struct MURIMGAME_API FMurimResidentAnimProxy : public FAnimInstanceProxy
 {
 	explicit FMurimResidentAnimProxy(UAnimInstance* Instance) : FAnimInstanceProxy(Instance) {}
 
 	/** Game thread. False when the mesh has no head joint. */
-	bool Prepare(const USkeletalMesh& Mesh, const FMurimResidentEyes& InEyes, const UAnimSequence* InStance,
-	             const UAnimSequence* InWalk);
+	bool Prepare(const USkeletalMesh& Mesh, const FMurimResidentEyes& InEyes);
 
 	// Written on the game thread before the pose
 	FMurimResidentGazePose Gaze;
-	double StanceSec = 0.0;
-	double WalkPhase = 0.0;
-	double WalkWeight = 0.0;
+	FMurimResidentPlayer::FOutcome Body;
+	FMurimResidentRig Rig;
+	FMurimResidentReach Reach;
+	FTransform Component = FTransform::Identity; // As the game thread saw it when it set the feet
 
 	const FMurimResidentFace& GetFace() const
 	{
@@ -40,13 +41,15 @@ protected:
 private:
 	static constexpr int32 ChainLength = 3;
 
+	void PoseBody(FPoseContext& Output) const;
+	void TakeSpares(FCompactPose& Pose, const FCompactPose& Top) const;
+	void PlaceFeet(FCompactPose& Pose) const;
 	void ReadStance(const FTransform& Head);
 	void TurnHead(FCompactPose& Pose) const;
 	void AimEyes(const FTransform& Head);
-	FTransform ComponentOf(const FCompactPose& Pose, FCompactPoseBoneIndex Bone) const;
 
-	const UAnimSequence* Stance = nullptr; // The instance keeps it alive
-	const UAnimSequence* Walk = nullptr;
+	static constexpr int32 SpareCount = 5;
+	int32 Spares[SpareCount] = {INDEX_NONE, INDEX_NONE, INDEX_NONE, INDEX_NONE, INDEX_NONE};
 	int32 Chain[ChainLength] = {INDEX_NONE, INDEX_NONE, INDEX_NONE}; // Mesh joints, from the neck up
 	FTransform HeadUnbind = FTransform::Identity;
 	FVector LeftBindCm = FVector::ZeroVector;
