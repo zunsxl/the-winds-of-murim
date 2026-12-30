@@ -641,7 +641,7 @@ def Work(b, S):
 
 
 LIFT = .50                                  # when the bundle leaves the ground
-GROUND = (0., .50, .135)                   # the bundle on the floor, its middle (out, ahead, up). Nearer for short arms, see grasp()
+GROUND = (0., .56, .135)                   # the bundle on the floor, its middle (out, ahead, up). Nearer for short arms, see grasp()
 
 
 def crouch(b, c, lean=0., yaw=0., side=0., squat=None):
@@ -703,7 +703,7 @@ def deep(b, hands, limit=.004, **bent_):
 def grasp(b):
     """Hands on both sides of the bundle on the ground, the stoop for it and how far ahead it stands."""
     if not hasattr(b, 'grasp_fit'):
-        for ahead in np.arange(GROUND[1], .37, -.03):
+        for ahead in np.arange(GROUND[1], .40, -.02):
             low = {t: Reach(at=(.215, float(ahead), .10), fingers=(-.25, .75, -.62), palm=(-1., .05, .12), elbow=(1., -.2, .1), space='floor', grip='rest') for t in 'lr'}
             stoop = deep(b, low)
             b.solve(Pose(**stoop, hands=low, feet={t: squared(b, t) for t in 'lr'}, knees={t: knees_of(b, t) for t in 'lr'}))
@@ -1037,7 +1037,7 @@ def lies(b, S, t, points):
             free = max(0., .012 - float((hand @ m[2, :3] + m[2, 3]).min()))
             b.solve(stooped(b, 1., {**{k: ON_KNEE for k in 'lr'}, t: Reach(fixed=tuple(raised(m, free).ravel()), elbow=(.8, -.7, .2))}))
             turned = np.degrees(np.arccos(np.clip((np.trace(r @ held.T) - 1.) / 2., -1., 1.)))
-            cost = b.short['hand_' + t] + .0006 * turned + free + .03 * abs(out - S['rest_at'][0]) + .03 * abs(ahead - S['rest_at'][1])
+            cost = b.short['hand_' + t] + .0006 * turned + .01 * max(0., turned - 115.) + free + .03 * abs(out - S['rest_at'][0]) + .03 * abs(ahead - S['rest_at'][1])
             if cost < best[0]:
                 best = cost, m, free
     return best[1:]
@@ -1050,6 +1050,21 @@ def between_motions(a, c, s, points, lift=0.):
     at = (1. - s) * (a[:3, :3] @ middle + a[:3, 3]) + s * (c[:3, :3] @ middle + c[:3, 3]) + (0., 0., lift)
     m = np.eye(4)
     m[:3, :3], m[:3, 3] = r, at - r @ middle
+    return m
+
+
+def round_the_side(a, c, u, points, s):
+    """From the back to the ground: off the back first, then round the hip, not through the body. s: the side it goes."""
+    middle = points.mean(axis=0)
+    one, two = (m[:3, :3] @ middle + m[:3, 3] for m in (a, c))
+    if u < .001:
+        return a
+    off = one + (s * .10, .24, -.02)
+    beside = np.array((two[0] + s * .10, .5 * (one[1] + two[1]) + .06, .45 * one[2] + .55 * two[2]))
+    at = (1. - u) ** 3 * one + 3. * (1. - u) ** 2 * u * off + 3. * (1. - u) * u * u * beside + u ** 3 * two
+    m = np.eye(4)
+    m[:3, :3] = _part(c[:3, :3] @ a[:3, :3].T, u) @ a[:3, :3]
+    m[:3, 3] = at - m[:3, :3] @ middle
     return m
 
 
@@ -1082,7 +1097,7 @@ def TakeOff(b, S):
         def load(t, points=points, ids=ids, w=w, rest=rest):
             now = rigid(points, b.rig.skin(points, ids, w))
             u = ease((t - at(.26)) / at(.36))
-            return between_motions(now, rest, u, points, .05 * np.sin(np.pi * u)) if u < 1. else rest
+            return round_the_side(now, rest, u, points, s) if u < 1. else rest
         paths['Load'] = load
     if second:
         down, up = a + .46 * (1. - a), a + .58 * (1. - a)

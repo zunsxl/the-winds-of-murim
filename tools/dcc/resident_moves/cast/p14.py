@@ -8,7 +8,7 @@ from keys import Clip, Track, ease
 
 # The brush lies across the thigh, bristles beyond the hand.
 BRUSH = Reach(at=(.0, .13, .16), fingers=(-.90, -.05, -.45), palm=(0., -1., 0.), elbow=(.75, -.45, .5), space='knee', grip='own')
-S = dict(squat=(0.54, 0.04, 44.83, 49.24, 0.14, 0.09), free='r', free_grip='own', lap={'r': BRUSH}, seat_apart=.15, seat_ahead=.10, rest={'l': 'upright', 'r': 'lying'})
+S = dict(squat=(0.4, 0.11, 49.81, 57.31, 0.2, 0.13), free='r', free_grip='own', lap={'r': BRUSH}, seat_apart=.15, seat_ahead=.10, rest={'l': 'upright', 'r': 'lying'})
 
 
 def Work(b, S):

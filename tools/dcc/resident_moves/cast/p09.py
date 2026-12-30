@@ -8,12 +8,12 @@ import numpy as np
 import moves as m
 from body import HOLD, Reach
 from cast import p11
-from cast.p07 import both, eating, laid
+from cast.p07 import both, eating, let_go
 from keys import Clip, Track
 from pose_rig import SIDES
 
 SIDE = replace(m.HANG, at=(.50, .13, -.99))
-S = dict(squat=(0.43, 0.17, 57.49, 72.0, 0.51, 0.15), free='l', hang={'l': SIDE, 'r': SIDE})
+S = dict(squat=(0.43, 0.17, 58.04, 72.0, 0.54, 0.16), free='l', hang={'l': SIDE, 'r': SIDE})
 
 
 def level(make, lift=.38):
@@ -41,22 +41,8 @@ SitDown, Sit, StandUp, Loaded, Frail, Snow, Salute = (level(k) for k in (m.SitDo
 DoorPush, DoorPull, DoorSlide, GestureOut = (level(k) for k in (p11.DoorPush, m.DoorPull, p11.DoorSlide, m.GestureOut))
 StumbleF, StumbleB, StumbleL, StumbleR = (level(k) for k in (m.StumbleF, m.StumbleB, m.StumbleL, m.StumbleR))
 
+TakeOff = let_go(m.TakeOff)
 Eat = eating((1., .1, -.7), bowl=(.06, .10, .02))
-
-
-@level
-def TakeOff(b, S):
-    """While the left hand lays the document case down, the right one holds the scale out in front, clear of head and knees."""
-    c = m.TakeOff(b, dict(S, rest_load=laid(b)))
-    clear = Reach(space='floor', shift=(.12, .09, -.68), elbow=(.9, -.4, -.3))
-
-    def pose(t):
-        out = c.pose(t)
-        s = float(m.ease(-out.hips[2] / (.35 * b.leg)))
-        rows = [(1., out.hands['r'])] if isinstance(out.hands['r'], Reach) else out.hands['r']
-        out.hands['r'] = [(w * k, q) for w, r in rows for k, q in (((1. - s, r), (s, clear)) if r is HOLD else ((1., r),))]
-        return out
-    return replace(c, pose=pose)
 
 
 def Work(b, S):

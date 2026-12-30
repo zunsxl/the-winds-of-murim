@@ -13,7 +13,7 @@ NEAR = Reach(shift=(.03, -.21, 0.), space='floor')         # seated: the glaive 
 HANG = {t: replace(m.HANG, at=(.62, .22, -1.02), elbow=(.6, -1., 0.)) for t in 'lr'}        # beside the armour skirt
 KNEE = {t: replace(m.ON_KNEE, at=(0., .150, .20)) for t in 'lr'}       # on top of the coat
 # He sleeps sitting: lying down, his coat and armour skirt open over the legs and the hat's brim meets the bolster.
-S = dict(squat=(0.56, 0.1, 53.05, 55.58, 0.09, 0.13), free='l', pole='r', on_hips='l', doze=True, hang=HANG, bare_lap=KNEE, lap={'r': NEAR, 'l': HOLD_HIPS}, rest_at=(.50, .20))
+S = dict(squat=(0.45, 0.2, 60.27, 59.35, 0.12, 0.09), free='l', pole='r', on_hips='l', doze=True, hang=HANG, bare_lap=KNEE, lap={'r': NEAR, 'l': HOLD_HIPS}, rest_at=(.50, .20))
 
 
 def planted(c, clear=lambda t: (0., 0., 0.)):

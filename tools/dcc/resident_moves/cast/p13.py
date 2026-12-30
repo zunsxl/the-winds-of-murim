@@ -8,7 +8,7 @@ from body import HOLD, HOLD_HIPS, SIDES, SPINE, Reach, euler
 from keys import Clip, Track, ease
 
 PALM = {t: replace(m.ON_KNEE, at=(.02, .145, .19)) for t in 'lr'}           # her sleeves and skirt are thick
-S = dict(squat=(0.6, 0.04, 52.21, 57.7, 0.03, 0.13), free='l', seat_ahead=.05, bare_lap=PALM)
+S = dict(squat=(0.5, 0.07, 64.03, 62.59, 0.09, 0.13), free='l', seat_ahead=.05, bare_lap=PALM)
 
 
 def level(b, clip, hands='lr', share=1., move=None):

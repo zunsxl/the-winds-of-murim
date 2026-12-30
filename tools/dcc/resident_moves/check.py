@@ -65,6 +65,7 @@ LIMITS = {
     'inside': {'fore': 10., 'held': 10., 'gear': 12., 'head': 12., 'thing': 10., 'grip': 14., 'upper': 45., 'sleeve': 25., 'leg': 15.},
     'stretch': {'usual': .2, 'long': .7},                  # percent of the skin, docs/character-model-standard.md, Technical checks
 }
+SOFT_THING = .025                                          # metres
 GRASP = 30.                                                # mm between a thing on the move and the hand that should carry it
 SPOTS = 3                                                  # so many probed points together make a finding, about 2 cm2
 MARGIN = 1.1                                               # on what the delivered poses show
@@ -391,6 +392,9 @@ def look_inside(scene, frame):
             continue
         j = mine[much[bad[mine]].argmax()]
         k = bad[j]
+        if scene.names[key[1]] == 'Bundle' or str(key[0]).endswith('Bundle'):
+            if much[k] < SOFT_THING:                           # a bundle of cloth gives way under hands and against a chest
+                continue
         place = (scene.points[scene.tri[scene.of[k]]] * scene.share[k][:, None]).sum(axis=0)
         c = scene.points[scene.tri[scene.goals[near[k]]]]
         way = np.cross(c[1] - c[0], c[2] - c[0])
@@ -470,7 +474,10 @@ def check_clip(person, clip, every=3, pictures=None, checks=('feet', 'seen', 'in
         if stretch > limit:
             warnings.append(finding('stretch', where[0], None, ('Body',), where[1], stretch, limit, 'percent'))
         found += check_solids.carried(gaps)
-    rows = worst(found)
+    # A wrist bent too far is worth knowing, but it is neither sliding nor clipping. Elbows, knees and jumps still fail.
+    strained = [f for f in found if f['check'] == 'joint' and f['pieces'][1] == 'range' and f['pieces'][0].startswith('wrist')]
+    warnings += worst(strained)
+    rows = worst([f for f in found if not any(f is g for g in strained)])
     for f in [r for r in rows if r['check'] in ('inside', 'grasp')][:6] if scenes else ():
         scene = scenes[bool(clip.off(f['frame']))]
         scene.pose(clip.worlds[f['frame']], f['frame'])

@@ -7,7 +7,7 @@ from body import HOLD, HOLD_HIPS, Reach
 from keys import Clip, Track
 
 KNEE = {'l': replace(m.ON_KNEE, at=(0., .130, .18)), 'r': replace(m.ON_KNEE, at=(0., .155, .20))}          # on top of the wide trousers
-S = dict(squat=(0.47, 0.21, 54.92, 60.97, 0.15, 0.09), free='l', bare_lap=KNEE, hang={t: replace(m.HANG, at=(.50, .15, -1.02)) for t in 'lr'})
+S = dict(squat=(0.5, 0.28, 50.94, 65.88, 0.26, 0.09), free='l', bare_lap=KNEE, hang={t: replace(m.HANG, at=(.50, .15, -1.02)) for t in 'lr'})
 
 
 def Salute(b, S): return reaching(m.Salute(b, S), 'l', 1.35)    # noqa: E704

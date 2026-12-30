@@ -11,7 +11,7 @@ from keys import Clip, Track
 # Seated, the ladle points ahead over the knee and not down through both thighs.
 KNEE = {t: replace(m.ON_KNEE, at=(0., .155, .18)) for t in 'lr'}               # on top of the wide trousers
 HANG = {'l': replace(m.HANG, at=(.54, .16, -1.02)), 'r': replace(m.HANG, at=(.46, .16, -1.02))}
-S = dict(squat=(0.35, 0.04, 66.0, 71.61, 0.0, 0.1), free='r', bare_lap=KNEE, hang=HANG, lap={'l': Reach(shift=(.03, .21, .20), spin=(-42., 0., 0.), elbow=(.8, -.8, -.2))})
+S = dict(squat=(0.29, 0.11, 66.0, 70.81, 0.0, 0.11), free='r', bare_lap=KNEE, hang=HANG, lap={'l': Reach(shift=(.03, .21, .20), spin=(-42., 0., 0.), elbow=(.8, -.8, -.2))})
 
 
 def Eat(b, S):

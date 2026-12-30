@@ -11,7 +11,7 @@ from keys import Clip, Track
 
 LAP = {t: Reach(shift=(0., .04, .18)) for t in 'lr'}         # bell and sleeve ends hang clear of his lap
 HANG = {'l': replace(m.HANG, at=(.58, .18, -1.06), elbow=(.25, -1., 0.)), 'r': replace(m.HANG, at=(.49, .18, -1.06), elbow=(.25, -1., 0.))}         # past the case of incense sticks and the robe
-S = dict(squat=(0.45, 0.08, 64.02, 59.8, 0.0, 0.1), free='l', lap=LAP, hang=HANG, rest_at=(.24, .25))
+S = dict(squat=(0.44, 0.06, 66.0, 56.08, 0.56, 0.11), free='l', lap=LAP, hang=HANG, rest_at=(.24, .25))
 
 
 def plumb(c):

@@ -10,7 +10,7 @@ from cast.p03 import stout
 from keys import Clip, Track, ease
 
 KNEE = {t: replace(m.ON_KNEE, at=(.03, .14, .18)) for t in 'lr'}
-S = dict(squat=(0.54, 0.02, 54.84, 72.0, 0.54, 0.1), free='r', doze=True, hang={t: replace(m.HANG, at=(.50, .20, -1.)) for t in 'lr'}, bare_lap=KNEE)
+S = dict(squat=(0.54, 0.03, 51.46, 72.0, 0.7, 0.11), free='r', doze=True, hang={t: replace(m.HANG, at=(.50, .20, -1.)) for t in 'lr'}, bare_lap=KNEE)
 LieDown, GetUp = nodding(m.LieDown), nodding(m.GetUp, True)
 
 
@@ -32,7 +32,7 @@ def astride(make):
 
 
 Eat, Sweep, PickUp = stout(.13, 'Eat', 'Sweep', 'PickUp')
-PickUp, TakeOff = astride(PickUp), astride(m.TakeOff)
+PickUp = astride(PickUp)
 
 
 def Work(b, S):

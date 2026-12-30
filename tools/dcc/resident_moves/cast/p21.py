@@ -8,7 +8,7 @@ from cast.p19 import Sweep, late, reaching  # noqa: F401  Sweep as wide as his, 
 from body import HOLD, HOLD_HIPS, Reach
 from keys import Clip, Track, ease
 
-S = dict(squat=(0.6, 0.08, 52.2, 46.57, 0.0, 0.09), free='r', free_grip='own', rest_at=(.28, .27), hang={'l': replace(m.HANG, at=(.55, .16, -1.02), elbow=(.25, -1., 0.)), 'r': replace(m.HANG, at=(.52, .20, -1.02), elbow=(.8, -.8, 0.))})       # beside the skirt
+S = dict(squat=(0.59, 0.14, 51.56, 55.53, 0.0, 0.09), free='r', free_grip='own', rest_at=(.28, .27), hang={'l': replace(m.HANG, at=(.55, .16, -1.02), elbow=(.25, -1., 0.)), 'r': replace(m.HANG, at=(.52, .20, -1.02), elbow=(.8, -.8, 0.))})       # beside the skirt
 
 
 def StumbleB(b, S): return reaching(m.StumbleB(b, S), 'r', 1.3)               # noqa: E704

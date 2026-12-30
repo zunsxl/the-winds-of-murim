@@ -15,6 +15,7 @@ from body import Body, Reach
 from person import IDS, Person
 
 LOW, HIGH = np.array((.12, .02, 10., 25., 0., .085)), np.array((.64, .32, 66., 72., .7, .19))
+AHEAD = .53                             # of the bundle on the ground, which is .30 deep
 HARD = 'arm', 'hand', 'fore'            # what the arms do is another matter
 
 
@@ -23,7 +24,7 @@ class Trial:
         self.b, self.person = Body(i), Person(i)
         self.reference = check.ready(self.person)
         self.scene = check.Scene(self.reference, check.Clip('crouch', self.b.stance[None], aside=True), off=True)
-        self.reach = {t: Reach(at=(.215, .44, .10), fingers=(-.25, .75, -.62), palm=(-1., .05, .12), elbow=(1., -.2, .1), space='floor', grip='rest') for t in 'lr'}
+        self.reach = {t: Reach(at=(.215, AHEAD, .10), fingers=(-.25, .75, -.62), palm=(-1., .05, .12), elbow=(1., -.2, .1), space='floor', grip='rest') for t in 'lr'}
 
     def shows(self):
         scene = self.scene                  # one for all trials: each holds the whole figure on the graphics card
@@ -40,12 +41,14 @@ class Trial:
     def score(self, squat):
         self.b.solve(self.pose(squat, 1.))
         short = max(self.b.short.values())
+        knees = max(-(self.b.rig.posed('calf_' + t)[1] - self.b.centre[1]) for t in 'lr') + .085       # the front of the trousers
+        close = max(0., knees - (AHEAD - .15))
         if short > .02:
             return 1000. + 1000. * short, short, None
         low = self.shows()
         self.b.solve(self.pose(squat, .45))
         half = self.shows()
-        return low + .8 * half + 300. * short + .3 * max(0., squat[2] + squat[3] - 100.), short, (round(low), round(half))
+        return 1. * low + .8 * half + 300. * short + 1500. * close + .3 * max(0., squat[2] + squat[3] - 100.), short, (round(low), round(half))
 
 
 def fit(i):

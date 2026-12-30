@@ -11,7 +11,7 @@ from keys import Clip, Track
 from pose_rig import SIDES
 
 SIDE = replace(m.HANG, at=(.48, .13, -1.))
-S = dict(squat=(0.35, 0.27, 65.75, 72.0, 0.42, 0.09), free='l', hang={'l': SIDE, 'r': SIDE}, seat_ahead=.07, step=.44)
+S = dict(squat=(0.39, 0.21, 66.0, 72.0, 0.41, 0.09), free='l', hang={'l': SIDE, 'r': SIDE}, seat_ahead=.07, step=.44)
 
 # The right fist at the thigh, thumb inwards and down: the skein slants across the skirt and is out of the left hand's way.
 LOW = Reach(at=(.52, .42, -.78), fingers=(.36, .35, -.86), palm=(0., -1., -.35), elbow=(.2, -1., -.3))
@@ -62,20 +62,35 @@ def slower(make, frames):
     return lambda b, S: replace(make(b, S), frames=frames)
 
 
-def bowing(make, back, lean=0., rest=()):
-    """A shared move with more bend (degrees) where the crouch is deep, for whose hands do not get to the ground otherwise.
-    lean: to the left. rest: {side: Reach} of an idle hand meanwhile."""
+def let_go(make, up=.12):
+    """A shared move in which a hand that has put its tool down lifts off as it is, `up` metres, and turns only on the way up.
+    To its knee it would have to turn over within seven frames."""
+    def Move(b, S):
+        c, off = make(b, S), {}
+        for t in np.linspace(0., 1., c.frames + 1):
+            for k, hand in c.pose(float(t)).hands.items():
+                for _, r in [(1., hand)] if isinstance(hand, Reach) else hand:
+                    if r.fixed is not None and k not in off:
+                        off[k] = replace(r, fixed=tuple(m.raised(np.reshape(r.fixed, (4, 4)), up).ravel()))
+
+        def pose(t):
+            out = c.pose(t)
+            for k, goal in off.items():
+                rows = [(1., out.hands[k])] if isinstance(out.hands[k], Reach) else out.hands[k]
+                out.hands[k] = [(w, goal if r is m.ON_KNEE else r) for w, r in rows]
+            return out
+        return replace(c, pose=pose)
+    return Move
+
+
+def on_knee(make, side):
+    """A shared move in which an idle hand rests on its knee while the crouch is deep, or it would point backwards."""
     def Move(b, S):
         c = make(b, S)
 
         def pose(t):
             out = c.pose(t)
-            s = float(m.ease(-out.hips[2] / (.7 * b.leg)))
-            out.back = out.back[0] + back * s, out.back[1] + 1.2 * lean * s, out.back[2]
-            out.tilt = out.tilt[0], out.tilt[1] + lean * s, out.tilt[2]
-            out.hips = out.hips[0] + .004 * lean * s, *out.hips[1:]
-            for t_, goal in dict(rest).items():
-                out.hands[t_] = blend(out.hands[t_], goal, s)
+            out.hands[side] = blend(out.hands[side], m.ON_KNEE, float(m.ease(-out.hips[2] / (.55 * b.leg))))
             return out
         return replace(c, pose=pose)
     return Move
@@ -103,6 +118,7 @@ def lowered(make, down, up):
 
 
 DoorPush, DoorPull, DoorSlide = (lowered(k, .28, .74) for k in (m.DoorPush, m.DoorPull, m.DoorSlide))
+TakeOff = let_go(m.TakeOff)
 GestureOut = lowered(m.GestureOut, .20, .80)
 
 

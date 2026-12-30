@@ -9,7 +9,7 @@ from cast.p01 import DOWN, UP, seated
 from keys import Clip, Track, ease
 
 KNEE = {t: replace(m.ON_KNEE, at=(.01, .155, .24)) for t in 'lr'}
-S = dict(squat=(0.4, 0.05, 64.19, 67.79, 0.37, 0.09), free='r', doze=True, hang={t: replace(m.HANG, at=(.47, .16, -1.)) for t in 'lr'}, lap=KNEE, bare_lap=KNEE)
+S = dict(squat=(0.38, 0.06, 64.1, 68.11, 0.42, 0.09), free='r', doze=True, hang={t: replace(m.HANG, at=(.47, .16, -1.)) for t in 'lr'}, lap=KNEE, bare_lap=KNEE)
 
 
 def over(share, *names):

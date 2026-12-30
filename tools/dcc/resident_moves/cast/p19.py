@@ -10,7 +10,7 @@ from keys import Clip, Track, ease
 # His chest leans forward, so the arms hang ahead of it and clear of the padded jacket.
 HANG = {t: replace(m.HANG, at=(out, .36, -1.02), elbow=(.6, -1., 0.)) for t, out in (('l', .56), ('r', .60))}
 KNEE = {'l': replace(m.ON_KNEE, at=(0., .125, .16)), 'r': replace(m.ON_KNEE, at=(0., .150, .13))}          # on top of the wide trousers
-S = dict(squat=(0.44, 0.04, 47.11, 67.72, 0.03, 0.09), free='r', free_grip='own', hang=HANG, bare_lap=KNEE, rest={'l': 'upright', 'r': 'lying'}, rest_at=(.25, .32))
+S = dict(squat=(0.43, 0.04, 51.03, 65.65, 0.01, 0.09), free='r', free_grip='own', hang=HANG, bare_lap=KNEE, rest={'l': 'upright', 'r': 'lying'}, rest_at=(.25, .32))
 
 
 def Frail(b, S):

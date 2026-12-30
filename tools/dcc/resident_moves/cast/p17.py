@@ -7,7 +7,7 @@ import moves as m
 from body import HOLD, Reach
 from keys import Clip, Track, ease
 
-S = dict(squat=(0.55, 0.11, 50.01, 30.84, 0.0, 0.18), free='l', doze=True, seat_ahead=.10, bare_lap={t: replace(m.ON_KNEE, at=(.02, .155, .19)) for t in 'lr'})
+S = dict(squat=(0.55, 0.09, 52.5, 25.0, 0.0, 0.17), free='l', doze=True, seat_ahead=.10, bare_lap={t: replace(m.ON_KNEE, at=(.02, .155, .19)) for t in 'lr'})
 
 
 def Work(b, S):

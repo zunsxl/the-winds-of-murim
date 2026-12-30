@@ -4,7 +4,7 @@ from body import HOLD, Reach
 from cast.p13 import PALM, Eat, PickUp, Sweep, clinging, folded  # noqa: F401  the same skirt, the same short arms
 from keys import Clip, Track
 
-S = dict(squat=(0.6, 0.05, 46.9, 52.51, 0.49, 0.1), free='l', seat_ahead=.05, bare_lap=PALM)
+S = dict(squat=(0.61, 0.05, 44.35, 60.87, 0.58, 0.13), free='l', seat_ahead=.05, bare_lap=PALM)
 
 
 def Work(b, S):

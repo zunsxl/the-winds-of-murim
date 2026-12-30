@@ -3,14 +3,13 @@ from dataclasses import replace
 
 import moves as m
 from body import Reach
-from cast.p07 import bowing, remade
+from cast.p07 import let_go, remade
 from keys import Clip, Track
 
 SIDE = replace(m.HANG, at=(.49, .13, -1.))
-S = dict(squat=(0.64, 0.02, 57.61, 57.71, 0.0, 0.1), free='r', free_grip='own', hang={'l': SIDE, 'r': SIDE}, rest_at=(.20, .34),
+S = dict(squat=(0.64, 0.03, 49.12, 51.76, 0.0, 0.1), free='r', free_grip='own', hang={'l': SIDE, 'r': SIDE}, rest_at=(.20, .34),
          bare_lap={t: replace(m.ON_KNEE, at=(-.02, .145, .22)) for t in 'lr'})
-# The elbows out on the knees, or the forearms flip when the hands come up from the tools.
-TakeOff = bowing(remade(m.TakeOff, lambda t, r: replace(r, elbow=(.9, .2, .5)), 'knee'), 14., 10.)
+TakeOff = let_go(m.TakeOff)
 
 # The shaft stays farther from the pleats, which stand out below.
 Sweep = remade(m.Sweep, lambda t, r: replace(r, at=(r.at[0], r.at[1] + (.14 if t == 'l' else .08), r.at[2] + (.08 if t == 'l' else 0.))))

@@ -9,7 +9,7 @@ from cast.p13 import turning
 from keys import Clip, Track
 
 PALM = {'r': replace(m.ON_KNEE, at=(.04, .17, .24))}                       # above the thick coat panel
-S = dict(squat=(0.43, 0.1, 64.48, 67.13, 0.13, 0.11), free='r', seat_apart=.12, seat_ahead=.10, lap=PALM, bare_lap=PALM)
+S = dict(squat=(0.5, 0.25, 59.13, 69.43, 0.0, 0.12), free='r', seat_apart=.12, seat_ahead=.10, lap=PALM, bare_lap=PALM)
 
 
 def Work(b, S):

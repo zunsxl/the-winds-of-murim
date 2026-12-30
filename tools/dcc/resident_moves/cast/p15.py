@@ -9,7 +9,7 @@ from cast.p13 import clinging, folded, level, turning
 from keys import Clip, Track, ease
 
 SEATED = replace(HOLD_FLOOR, shift=(.02, -.20, 0.))            # she sets the staff down again beside her knee, or the arm would be at full stretch
-S = dict(squat=(0.43, 0.29, 65.11, 61.47, 0.7, 0.13), free='l', pole='r', lap={'r': SEATED}, seat_apart=.15, seat_ahead=.10)
+S = dict(squat=(0.45, 0.26, 64.9, 71.97, 0.7, 0.13), free='l', pole='r', lap={'r': SEATED}, seat_apart=.15, seat_ahead=.10)
 
 
 CLEAR = -.07, -.02, .034                                       # as in the delivered walk: the staff upright, off the ground and a little out from the leg

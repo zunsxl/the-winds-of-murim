@@ -6,7 +6,7 @@ from body import HOLD, Reach
 from keys import Clip, Track
 
 HAFT = replace(m.ON_KNEE, at=(0., .13, .18), grip='own')            # the fist lies on the thigh and the haft across both
-S = dict(squat=(0.52, 0.06, 44.98, 65.33, 0.05, 0.1), free='l', hang={t: replace(m.HANG, at=(.53, .15, -.98)) for t in 'lr'}, lap={'r': HAFT})
+S = dict(squat=(0.36, 0.02, 59.2, 72.0, 0.6, 0.09), free='l', hang={t: replace(m.HANG, at=(.53, .15, -.98)) for t in 'lr'}, lap={'r': HAFT})
 LIFTED = Reach(shift=(.06, .10, .26), spin=(-62., 0., -20.), elbow=(.9, -.6, -.3))        # the head of the adze clears the knees
 
 

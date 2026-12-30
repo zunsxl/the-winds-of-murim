@@ -7,7 +7,7 @@ from cast.p03 import stout
 from keys import Clip, Track
 
 KNEE = {t: replace(m.ON_KNEE, at=(0., .175, .28)) for t in 'lr'}
-S = dict(squat=(0.43, 0.02, 63.71, 72.0, 0.04, 0.14), free='r', free_grip='own', hang={t: replace(m.HANG, at=(.53, .17, -.98)) for t in 'lr'}, bare_lap=KNEE)
+S = dict(squat=(0.45, 0.12, 63.18, 72.0, 0.09, 0.14), free='r', free_grip='own', hang={t: replace(m.HANG, at=(.53, .17, -.98)) for t in 'lr'}, bare_lap=KNEE)
 Eat, Sweep, Loaded, PickUp, GestureOut = stout(.12, 'Eat', 'Sweep', 'Loaded', 'PickUp', 'GestureOut')
 
 

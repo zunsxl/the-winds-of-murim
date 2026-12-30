@@ -5,7 +5,7 @@ import moves as m
 from body import HOLD, Reach
 from keys import Clip, Track
 
-S = dict(squat=(0.61, 0.04, 61.35, 30.95, 0.59, 0.16), free='l', hang={t: replace(m.HANG, at=(.45, .14, -1.)) for t in 'lr'})
+S = dict(squat=(0.57, 0.03, 63.24, 34.67, 0.61, 0.14), free='l', hang={t: replace(m.HANG, at=(.45, .14, -1.)) for t in 'lr'})
 
 
 def Work(b, S):

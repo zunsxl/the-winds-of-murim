@@ -6,7 +6,7 @@ from body import HOLD, Reach, X, turn
 from keys import Clip, Track, ease
 
 KNEE = {'l': replace(m.ON_KNEE, at=(.02, .185, .12)), 'r': replace(m.ON_KNEE, at=(.02, .185, .14))}      # over trousers this wide
-S = dict(squat=(0.4, 0.02, 40.8, 72.0, 0.0, 0.13), free='l', hang={t: replace(m.HANG, at=(.47, .15, -1.)) for t in 'lr'}, lap={'l': KNEE['l']}, bare_lap=KNEE)
+S = dict(squat=(0.15, 0.04, 57.84, 72.0, 0.04, 0.19), free='l', hang={t: replace(m.HANG, at=(.47, .15, -1.)) for t in 'lr'}, lap={'l': KNEE['l']}, bare_lap=KNEE)
 
 
 def tails(clip, share, knot='aux_rust_knot_1', turns=(38., 14.)):

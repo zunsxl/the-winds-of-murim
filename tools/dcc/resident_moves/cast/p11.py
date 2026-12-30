@@ -3,17 +3,17 @@ from dataclasses import replace
 
 import moves as m
 from body import HOLD, Reach
-from cast.p07 import bowing, laid, remade
+from cast.p07 import laid, on_knee, remade
 from keys import Clip, Track
 from pose_rig import SIDES
 
 SIDE = replace(m.HANG, at=(.47, .13, -1.))
-S = dict(squat=(0.63, 0.06, 54.21, 65.44, 0.02, 0.09), free='r', hang={'l': SIDE, 'r': SIDE}, seat_ahead=.12)
+S = dict(squat=(0.62, 0.19, 53.56, 71.76, 0.6, 0.09), free='r', hang={'l': SIDE, 'r': SIDE}, seat_ahead=.12)
 
 
 def TakeOff(b, S):
     """The left hand is on the scabbard already. It sets the saber down flat on that side."""
-    return bowing(remade(m.TakeOff, lambda t, r: HOLD), 10., 8., rest={'r': m.ON_KNEE})(b, dict(S, free='l', rest_load=laid(b)))
+    return on_knee(remade(m.TakeOff, lambda t, r: HOLD), 'r')(b, dict(S, free='l', rest_load=laid(b)))
 
 
 def door(b, S, name, frames, keys, turns):
