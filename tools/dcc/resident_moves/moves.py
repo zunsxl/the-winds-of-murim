@@ -36,7 +36,6 @@ DEFAULT = dict(
     seat_ahead=0.,          # metres the seated feet stand ahead of the stance, so that calves stay clear of a skirt's back
     seat_tilt=-10., seat_back=7.,      # hips rolled back, spine bent forward again
     doze=False,             # sleeps sitting up, because a wide hat cannot lie down
-    prop=(32., .30, 26.),   # on the way to bed: degrees leaned back, metres the hands stand behind the hips, degrees the spine straightens
     lie=-1.,                # head to the person's right (-1), where the city's beds have the bolster for somebody on the open edge, or left (+1)
     rest='lying',           # own tools on the floor: 'lying', 'upright', or one for each hand {'l': ..., 'r': ...}
     rest_at=(.34, .36),     # where they lie: out to the side of their hand, ahead
@@ -539,25 +538,6 @@ def Sleep(b, S):
     return Clip('Sleep', 150, pose, loop=True, aside=True, plant={'l': [], 'r': []})
 
 
-def propped(clip, lean, behind, upright):
-    """Arms do not reach the bed beside the hips. So the person straightens, leans back and props on hands behind them."""
-    pose = clip.pose
-
-    def back(t):
-        now = pose(t)
-        yaw, pitch, at = now.lay
-        early = ease((t - .02) / .17)
-        pitch = min(pitch, -lean * early)
-        now.lay = yaw, pitch, at
-        now.back = now.back[0] - upright * early * (1. - ease((t - .54) / .30)), *now.back[1:]
-        up = behind * np.tan(np.radians(min(-pitch, lean + 8.))) - .035         # where the mattress is, seen from the tilted hips
-        for s in 'lr':
-            rows = [(1., now.hands[s])] if isinstance(now.hands[s], Reach) else now.hands[s]
-            now.hands[s] = [(k, replace(r, at=(.24, -behind, up)) if r.space == 'hips' and r.at else r) for k, r in rows]
-        return now
-    return replace(clip, pose=back)
-
-
 def LieDown(b, S):
     """From the edge of the bed: legs up and round in one swing, then back on the pillow."""
     if S['doze']:
@@ -590,12 +570,12 @@ def LieDown(b, S):
         k.at(.27 + late, through=True, **{f'feet_{t}': tuple(swing), f'roll_{t}': (-30., away * 34.), f'knees_{t}': (0., .5, 1.)})
         k.at(.44 + late, through=True, **{f'feet_{t}': over, f'roll_{t}': (-60., away * 80.), f'knees_{t}': (0., 0., 1.)})
         k.at(.55 + late, **{f'feet_{t}': lies_, f'roll_{t}': roll})
-        # The hands hold the edge beside the hips while the legs swing, then come round to the belly.
-        edge = Reach(at=(.31, -.10, -.035), fingers=(.35, .9, -.1), palm=(0., -.1, -1.), elbow=(.5, -1., .1), space='hips', grip='rest')
-        k.at(0., **{f'hands_{t}': end.hands[t]}).at(.21, **{f'hands_{t}': edge}).at(.54, **{f'hands_{t}': edge})
+        # The arms balance beside the body while the legs swing, then the hands come round to the belly.
+        edge = Reach(at=(.56, .02, -.80), fingers=(.25, .35, -1.), palm=(-.6, -.3, -.5), elbow=(.6, -1., 0.), grip='rest')
+        k.at(0., **{f'hands_{t}': end.hands[t]}).at(.20, **{f'hands_{t}': edge}).at(.54, **{f'hands_{t}': edge})
         k.at(.74, through=True, **{f'hands_{t}': Reach(at=(.44, .32, -.72), fingers=(-.5, .6, -.6), palm=(-.6, -.6, -.4), elbow=(.8, -.6, -.4), grip='rest')})
         k.at(.93, **{f'hands_{t}': flat.hands[t]})
-    return propped(Clip('LieDown', 132, k.pose, aside=True, plant={lead: [(0., .08)], other(lead): [(0., .13)]}), *S['prop'])
+    return Clip('LieDown', 132, k.pose, aside=True, plant={lead: [(0., .08)], other(lead): [(0., .13)]})
 
 
 def GetUp(b, S):
