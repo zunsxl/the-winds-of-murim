@@ -29,6 +29,7 @@ public:
 	void RegisterDoor(AMurimDoorActor* Door);
 	void UnregisterDoor(AMurimDoorActor* Door);
 	void MarkDoorActive(AMurimDoorActor* Door);
+	bool EntersClosingSweep(const FVector& From, const FMurimDoorBody& Next) const;
 	/** Includes bystanders and the hero parked for inspection, even while their collision is disabled. */
 	TConstArrayView<TWeakObjectPtr<UCapsuleComponent>> GetWalkingBodies() const
 	{

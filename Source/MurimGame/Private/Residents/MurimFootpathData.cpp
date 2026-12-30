@@ -44,8 +44,10 @@ struct FPages
 	int32 PointCount = 0;
 	int32 LinkCount = 0;
 	int32 PlaceCount = 0;
+	int32 ObstacleCount = 0;
 	TArray<FVector> Points;
 	TArray<FVector> CartWay;
+	TArray<FMurimFootpathObstacle> Obstacles;
 	TArray<FMurimFootpathLink> Links;
 	TMap<FString, int32> Places;
 
@@ -61,6 +63,7 @@ struct FPages
 		       Index(Root.TryGetField(TEXT("linkCount")), FMurimFootpaths::MaxLinks, LinkCount) &&
 		       LinkCount >= PointCount - 1 &&
 		       Index(Root.TryGetField(TEXT("placeCount")), FMurimFootpaths::MaxPlaces, PlaceCount) && PlaceCount > 0 &&
+		       Index(Root.TryGetField(TEXT("obstacleCount")), FMurimFootpaths::MaxObstacles, ObstacleCount) &&
 		       Root.TryGetArrayField(TEXT("pages"), Hashes) && !Hashes->IsEmpty() && Hashes->Num() <= MaxPages;
 	}
 
@@ -72,6 +75,19 @@ struct FPages
 			return false;
 		}
 		Points.Add(P);
+		return true;
+	}
+
+	bool AddObstacle(const FRows& Row)
+	{
+		FMurimFootpathObstacle Box;
+		if (Row.Num() != 7 || !Number(Row[0], Box.Centre.X) || !Number(Row[1], Box.Centre.Y) ||
+		    !Number(Row[2], Box.Centre.Z) || !Number(Row[3], Box.Extent.X) || !Number(Row[4], Box.Extent.Y) ||
+		    !Number(Row[5], Box.Extent.Z) || !Number(Row[6], Box.YawDeg))
+		{
+			return false;
+		}
+		Obstacles.Add(Box);
 		return true;
 	}
 
@@ -134,12 +150,14 @@ struct FPages
 		return Matches(Page, TEXT("schemaVersion"), 1) && Matches(Page, TEXT("page"), PageNumber) &&
 		       ReadRows(Page, TEXT("points"), PointCount - Points.Num(), &FPages::AddPoint) &&
 		       ReadRows(Page, TEXT("links"), LinkCount - Links.Num(), &FPages::AddLink) &&
-		       ReadRows(Page, TEXT("places"), PlaceCount - Places.Num(), &FPages::AddPlace);
+		       ReadRows(Page, TEXT("places"), PlaceCount - Places.Num(), &FPages::AddPlace) &&
+		       ReadRows(Page, TEXT("obstacles"), ObstacleCount - Obstacles.Num(), &FPages::AddObstacle);
 	}
 
 	bool Complete() const
 	{
-		return Points.Num() == PointCount && Links.Num() == LinkCount && Places.Num() == PlaceCount;
+		return Points.Num() == PointCount && Links.Num() == LinkCount && Places.Num() == PlaceCount &&
+		       Obstacles.Num() == ObstacleCount;
 	}
 };
 } // namespace MurimFootpathJson
@@ -180,8 +198,8 @@ bool FMurimFootpathData::Load(FMurimFootpaths& Out, const FString& OverrideFolde
 	}
 	File = TEXT("Index.json");
 	Fault = TEXT("inconsistent counts or invalid network");
-	if (!Data.Complete() ||
-	    !Out.Build(MoveTemp(Data.Points), MoveTemp(Data.Links), MoveTemp(Data.Places), MoveTemp(Data.CartWay)))
+	if (!Data.Complete() || !Out.Build(MoveTemp(Data.Points), MoveTemp(Data.Links), MoveTemp(Data.Places),
+	                                   MoveTemp(Data.CartWay), MoveTemp(Data.Obstacles)))
 	{
 		return Fail();
 	}

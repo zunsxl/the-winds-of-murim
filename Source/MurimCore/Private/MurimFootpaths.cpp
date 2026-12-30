@@ -2,6 +2,7 @@
 #include "Algo/BinarySearch.h"
 #include "Algo/Reverse.h"
 #include "Containers/BitArray.h"
+#include "Math/Box.h"
 #include "Math/IntPoint.h"
 #include <tuple>
 
@@ -57,6 +58,18 @@ int32 FMurimFootpathLink::Other(int32 Point) const
 	return Point == A ? B : Point == B ? A : INDEX_NONE;
 }
 
+bool FMurimFootpathObstacle::Intersects(const FVector& From, const FVector& To) const
+{
+	if (FMath::Min(From.Z, To.Z) > Centre.Z + Extent.Z || FMath::Max(From.Z, To.Z) < Centre.Z - Extent.Z)
+	{
+		return false;
+	}
+	const FBox Box(-Extent, Extent);
+	const FVector A = (From - Centre).RotateAngleAxis(-YawDeg, FVector::UpVector);
+	const FVector B = (To - Centre).RotateAngleAxis(-YawDeg, FVector::UpVector);
+	return Box.IsInsideOrOn(A) || Box.IsInsideOrOn(B) || FMath::LineBoxIntersection(Box, A, B, B - A);
+}
+
 const TArray<FVector>& FMurimFootpaths::GetPoints() const
 {
 	return Points;
@@ -79,7 +92,7 @@ const TArray<int32>& FMurimFootpaths::LinksAt(int32 Point) const
 }
 
 bool FMurimFootpaths::Build(TArray<FVector> InPoints, TArray<FMurimFootpathLink> InLinks, TMap<FString, int32> InPlaces,
-                            TArray<FVector> InCartWay)
+                            TArray<FVector> InCartWay, TArray<FMurimFootpathObstacle> InObstacles)
 {
 	*this = FMurimFootpaths{};
 	if (InPoints.Num() < 2 || InPoints.Num() > MaxPoints || InLinks.Num() < InPoints.Num() - 1 ||
@@ -94,15 +107,16 @@ bool FMurimFootpaths::Build(TArray<FVector> InPoints, TArray<FMurimFootpathLink>
 			return false;
 		}
 	}
-	if (!IsCartWayValid(InCartWay))
+	if (!IsCartWayValid(InCartWay) || InObstacles.Num() > MaxObstacles)
 	{
 		return false;
 	}
 	CartWay = MoveTemp(InCartWay);
+	Obstacles = MoveTemp(InObstacles);
 	Points = MoveTemp(InPoints);
 	Links = MoveTemp(InLinks);
 	Places = MoveTemp(InPlaces);
-	if (!IndexPoints() || !IndexLinks() || !IsConnected())
+	if (!IndexPoints() || !IndexObstacles() || !IndexLinks() || !IsConnected())
 	{
 		*this = FMurimFootpaths{};
 		return false;
@@ -139,6 +153,23 @@ bool FMurimFootpaths::IndexPoints()
 	return true;
 }
 
+bool FMurimFootpaths::IndexObstacles()
+{
+	for (const FMurimFootpathObstacle& Box : Obstacles)
+	{
+		if (Box.Centre.ContainsNaN() || Box.Centre.GetAbsMax() > FootpathExtentCm || Box.Extent.ContainsNaN() ||
+		    Box.Extent.GetMin() <= 0.0 || Box.Extent.GetMax() > 1000.0 || !FMath::IsFinite(Box.YawDeg) ||
+		    FMath::Abs(Box.YawDeg) > 180.0)
+		{
+			return false;
+		}
+		ObstacleReachCm = FMath::Max(ObstacleReachCm, Box.Extent.Size2D());
+	}
+	Obstacles.Sort([](const FMurimFootpathObstacle& A, const FMurimFootpathObstacle& B)
+	               { return A.Centre.X < B.Centre.X; });
+	return true;
+}
+
 bool FMurimFootpaths::IndexLinks()
 {
 	TSet<FIntPoint> Seen;
@@ -172,6 +203,25 @@ bool FMurimFootpaths::IndexLinks()
 
 bool FMurimFootpaths::AllowsWalk(const FVector& From, const FVector& To, bool bCartCrossing) const
 {
+	if (From.ContainsNaN() || To.ContainsNaN() || From.GetAbsMax() > FootpathExtentCm ||
+	    To.GetAbsMax() > FootpathExtentCm)
+	{
+		return false;
+	}
+	const auto X = [](const FMurimFootpathObstacle& Box) { return Box.Centre.X; };
+	const int32 First = Algo::LowerBoundBy(Obstacles, FMath::Min(From.X, To.X) - ObstacleReachCm, X);
+	const int32 Last = Algo::UpperBoundBy(Obstacles, FMath::Max(From.X, To.X) + ObstacleReachCm, X);
+	const double South = FMath::Min(From.Y, To.Y) - ObstacleReachCm;
+	const double North = FMath::Max(From.Y, To.Y) + ObstacleReachCm;
+	for (int32 I = First; I < Last; ++I)
+	{
+		const auto& Box = Obstacles[I];
+		if (Box.Centre.Y >= South && Box.Centre.Y <= North && Box.Intersects(From, To))
+		{
+			return false;
+		}
+	}
+
 	// Both stone tracks and the bridge wheel runs end within 1 m of the centre. Keep the entire body clear.
 	constexpr double VergeCm = 100.0 + 30.0;
 	const FVector A(From.X, From.Y, 0.0);

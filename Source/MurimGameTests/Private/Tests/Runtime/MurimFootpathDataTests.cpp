@@ -14,10 +14,11 @@ constexpr EAutomationTestFlags Flags = EAutomationTestFlags::EditorContext | EAu
                                        EAutomationTestFlags::CommandletContext | EAutomationTestFlags::ProductFilter;
 
 // One link and one place on page zero refer forward to page one. Its fixed hash also checks the raw UTF-8 bytes.
-const TCHAR* const First = TEXT(R"({"schemaVersion":1,"page":0,"points":[[0,0,0],[25.5,0,0]],)"
-                                R"("links":[[0,1],[1,2,"D1-01_Door_01"]],"places":[["D1.shop",0],["D2/cart",3]]})");
+const TCHAR* const First =
+    TEXT(R"({"schemaVersion":1,"page":0,"points":[[0,0,0],[25.5,0,0]],)"
+         R"("links":[[0,1],[1,2,"D1-01_Door_01"]],"places":[["D1.shop",0],["D2/cart",3]],"obstacles":[]})");
 const TCHAR* const Second = TEXT(R"({"schemaVersion":1,"page":1,"points":[[50,0,0],[450,0,18]],)"
-                                 R"("links":[[2,3,"cart"]],"places":[]})");
+                                 R"("links":[[2,3,"cart"]],"places":[],"obstacles":[[0,350,0,32,96,80,-30]]})");
 
 FString Manifest(const FString& LastPage, int32 Places = 2)
 {
@@ -26,8 +27,8 @@ FString Manifest(const FString& LastPage, int32 Places = 2)
 	const FString Hash = UMurimConfigFileLoader::PageSha256(Bytes);
 	return FString::Printf(
 	    TEXT(
-	        R"({"schemaVersion":1,"pointCount":4,"linkCount":3,"placeCount":%d,)"
-	        R"("cartWay":[[250,-400,0],[250,400,0]],"pages":["27f6cb41b98024424354e14ebe391c2916d94a4e5c497cb1f0da8f2e5939959e","%s"]})"),
+	        R"({"schemaVersion":1,"pointCount":4,"linkCount":3,"placeCount":%d,"obstacleCount":1,)"
+	        R"("cartWay":[[250,-400,0],[250,400,0]],"pages":["dcb7ed4f36e38716cd8ca7b4e20ab165a83cc1521405e722e9de5f9e3c04dfb8","%s"]})"),
 	    Places, *Hash);
 }
 
@@ -73,6 +74,7 @@ bool FMurimFootpathDataTest::RunTest(const FString&)
 	                                                      Links == TArray<int32>{0, 1, 2});
 	TestEqual(TEXT("fractional centimetres preserved"), Paths.GetPoints()[1].X, 25.5);
 	TestEqual(TEXT("door ID retained"), Paths.GetLinks()[1].DoorId, FString(TEXT("D1-01_Door_01")));
+	TestFalse(TEXT("a hanging prop blocks a free join"), Paths.AllowsWalk({0, 0, 0}, {0, 480, 0}));
 	TestTrue(TEXT("crossing has no door"), Paths.GetLinks()[2].bCartCrossing && Paths.GetLinks()[2].DoorId.IsEmpty());
 
 	AddExpectedMessagePlain(TEXT("Config 'Footpaths'"), ELogVerbosity::Warning,
@@ -103,8 +105,11 @@ bool FMurimFootpathIndexTest::RunTest(const FString&)
 	    Sound.Replace(TEXT("Count\":2"), TEXT("Count\":1")),
 	    Sound.Replace(TEXT("Count\":4"), TEXT("Count\":4.5")),
 	    Sound.Replace(TEXT("Count\":4"), TEXT("Count\":\"4\"")),
-	    Sound.Replace(TEXT("27f6cb41"), TEXT("27F6CB41"), ESearchCase::CaseSensitive),
-	    Sound.Replace(TEXT("27f6cb41"), TEXT("")),
+	    Sound.Replace(TEXT("dcb7ed4f"), TEXT("DCB7ED4F"), ESearchCase::CaseSensitive),
+	    Sound.Replace(TEXT("dcb7ed4f"), TEXT("")),
+	    Sound.Replace(TEXT("obstacleCount"), TEXT("unknown")),
+	    Sound.Replace(TEXT("obstacleCount\":1"), TEXT("obstacleCount\":2")),
+	    Sound.Replace(TEXT("obstacleCount\":1"), TEXT("obstacleCount\":32769")),
 	    Sound.Replace(TEXT("cartWay"), TEXT("missing")),
 	    Sound.Replace(TEXT("250,-400"), TEXT("250,400")),
 	    Sound.Replace(TEXT("250,400"), TEXT("900,-390")),
@@ -130,10 +135,19 @@ bool FMurimFootpathPageTest::RunTest(const FString&)
 	const FFootpathFolder Folder;
 	const FString Input = Second;
 	const FString Cases[] = {
-	    Input.Replace(TEXT("page\":1"), TEXT("page\":2")),    Input.Replace(TEXT("Version\":1"), TEXT("Version\":2")),
-	    Input.Replace(TEXT(",\"places\":[]"), TEXT("")),      Input.Replace(TEXT("[50,"), TEXT("[\"50\",")),
-	    Input.Replace(TEXT("[450,0,18]"), TEXT("[450,0]")),   Input.Replace(TEXT("[2,3,"), TEXT("[2.5,3,")),
-	    Input.Replace(TEXT("[2,3,"), TEXT("[2,4,")),          Input.Replace(TEXT("\"cart\""), TEXT("true")),
+	    Input.Replace(TEXT("obstacles"), TEXT("unknown")),
+	    Input.Replace(TEXT("32,96"), TEXT("32")),
+	    Input.Replace(TEXT("32,96"), TEXT("32,-1")),
+	    Input.Replace(TEXT("0,350"), TEXT("0,0")),
+	    Input.Replace(TEXT("80,-30"), TEXT("80,181")),
+	    Input.Replace(TEXT("page\":1"), TEXT("page\":2")),
+	    Input.Replace(TEXT("Version\":1"), TEXT("Version\":2")),
+	    Input.Replace(TEXT(",\"places\":[]"), TEXT("")),
+	    Input.Replace(TEXT("[50,"), TEXT("[\"50\",")),
+	    Input.Replace(TEXT("[450,0,18]"), TEXT("[450,0]")),
+	    Input.Replace(TEXT("[2,3,"), TEXT("[2.5,3,")),
+	    Input.Replace(TEXT("[2,3,"), TEXT("[2,4,")),
+	    Input.Replace(TEXT("\"cart\""), TEXT("true")),
 	    Input.Replace(TEXT("[2,3,\"cart\"]"), TEXT("[2,0]")),
 	};
 	TestTrue(TEXT("T-ENG-69 valid first page"), Folder.Write(TEXT("000.json"), First));

@@ -15,6 +15,7 @@ from collections import defaultdict
 
 from tools.shuangjin.common.frame import ROOT, load_city
 from .check_runs import check
+from .dressing import clearance_boxes, exclude_dressing
 from .ground import Ground
 from .network import fit
 from .passages import cart_way, prepare
@@ -88,7 +89,7 @@ def files(data, city):
     hashes = []
 
     def fresh():
-        return dict(schemaVersion=1, page=len(hashes), points=[], links=[], places=[])
+        return dict(schemaVersion=1, page=len(hashes), points=[], links=[], places=[], obstacles=[])
 
     def finish():
         binary = encoded(page) + b"\n"
@@ -110,7 +111,8 @@ def files(data, city):
             size += n
     finish()
     manifest = dict(schemaVersion=1, pointCount=len(data["points"]), linkCount=len(data["links"]),
-                    placeCount=len(data["places"]), cartWay=[rounded(p) for p in cart_way(city)], pages=hashes)
+                    placeCount=len(data["places"]), obstacleCount=len(data["obstacles"]),
+                    cartWay=[rounded(p) for p in cart_way(city)], pages=hashes)
     output["Index.json"] = encoded(manifest) + b"\n"
     return output
 
@@ -118,6 +120,8 @@ def files(data, city):
 def build():
     city = load_city()
     ground = Ground()
+    boxes = list(clearance_boxes(city))
+    exclude_dressing(ground, boxes)
     actions = prepare(ground, city)
     graph, _ = ground.connect(actions)
     places = destinations(ground, city, actions)
@@ -125,6 +129,7 @@ def build():
     del graph
     checked = check(ground, paths, actions)
     data = records(ground, places, actions, checked)
+    data["obstacles"] = [rounded(box) for box in boxes]
     print(f"{len(data['places'])} places, {len(data['points'])} points, {len(data['links'])} swept links")
     return files(data, city)
 

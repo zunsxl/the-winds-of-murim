@@ -123,4 +123,25 @@ bool FMurimFootpathCartTest::RunTest(const FString&)
 	return !HasAnyErrors();
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimFootpathDressingTest, "Murim.Core.Residents.Footpaths.Dressing.T-CORE-44",
+                                 MurimFootpathTest::Flags)
+bool FMurimFootpathDressingTest::RunTest(const FString&)
+{
+	FMurimFootpaths Paths;
+	const TArray<FVector> Ends{{0, 0, 0}, {200, 0, 0}};
+	const TMap<FString, int32> Places{{TEXT("shop"), 0}};
+	const FMurimFootpathObstacle Sail{{100, 120, 0}, {100, 32, 80}, 45};
+	if (!TestTrue(TEXT("T-CORE-44 rotated hanging sail"), Paths.Build(Ends, {{0, 1}}, Places, {}, {Sail})))
+	{
+		return false;
+	}
+	TestFalse(TEXT("No stop in cloth"), Paths.AllowsWalk({160, 180, 0}, {160, 180, 0}));
+	TestFalse(TEXT("Through cloth between clear ends"), Paths.AllowsWalk({-5, 120, 0}, {205, 120, 0}));
+	TestTrue(TEXT("Separate floor below"), Paths.AllowsWalk({-5, 120, -300}, {205, 120, -300}));
+	TestTrue(TEXT("Beside cloth inside its axis-aligned bounds"), Paths.AllowsWalk({100, 50, 0}, {165, 50, 0}));
+	TestFalse(TEXT("No authored link through a prop"),
+	          Paths.Build({{0, 120, 0}, {200, 120, 0}}, {{0, 1}}, Places, {}, {Sail}));
+	return !HasAnyErrors();
+}
+
 #endif

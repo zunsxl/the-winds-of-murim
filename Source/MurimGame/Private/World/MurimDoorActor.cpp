@@ -594,6 +594,12 @@ void AMurimDoorActor::StepPassage(float DeltaSeconds, const FMurimDoorBody* Hero
 	}
 }
 
+bool AMurimDoorActor::EntersClosingSweep(const FVector& From, const FMurimDoorBody& Next) const
+{
+	return DoorModel.GetTargetState() == EMurimDoorTargetState::Closed && DoorModel.IsMoving() &&
+	       IsBodyInLeafPath(Next, false) && !IsBodyInLeafPath({From, Next.RadiusCm, Next.HeightCm}, false);
+}
+
 bool AMurimDoorActor::IsAnyoneInLeafPath(const FMurimDoorBody* Hero, bool bOnlyTouching) const
 {
 	if (Hero && IsBodyInLeafPath(*Hero, bOnlyTouching))

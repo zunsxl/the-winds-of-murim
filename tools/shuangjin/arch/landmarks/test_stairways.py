@@ -93,6 +93,21 @@ class StagedEntrances(unittest.TestCase):
             panel = cloth[(cloth[:, 0] * side > 0) & (cloth[:, 2] > 4), :2]
             nearest = np.clip(path, panel.min(axis=0), panel.max(axis=0))
             self.assertGreater(np.linalg.norm(path - nearest, axis=2).min(), .31)
+        # The room also has separate, non-colliding pieces with no faces in the fixture mesh.
+        props = {"SM_Sail_Hung", "SM_Net_Hung"}
+        stock = {r["name"]: r for r in doorways.read("Manifest/Trade.json")["meshes"]}
+        dressing = doorways.read("Placements/rooms_dressing_D1.json")["rows"]
+        panels = [r for r in dressing if r.get("room") == "D1-01_Loft" and r["mesh"] in props]
+        self.assertEqual({p["mesh"] for p in panels}, props)
+        for row in panels:
+            self.assertFalse(row["solid"])
+            self.assertEqual((row["yaw"], row.get("scale", 1)), (0, 1))
+            vertices, *_ = read_mesh(stock[row["mesh"]], np.eye(3))
+            origin = np.array(row["at"]) * (.01, -.01, .01) - frame.world_bl(lot["e"], lot["s"], lot["floor"])
+            prop = vertices + origin
+            self.assertLess(prop[:, 2].min(), 4 + 1.72)
+            nearest = np.clip(path, prop[:, :2].min(axis=0), prop[:, :2].max(axis=0))
+            self.assertGreater(np.linalg.norm(path - nearest, axis=2).min(), .31, row["mesh"])
 
     def test_service_alleys_leave_a_metre_of_tread_and_no_spouts(self):
         walls = {r["name"]: r for r in doorways.read("Manifest/Walls.json")["meshes"]}

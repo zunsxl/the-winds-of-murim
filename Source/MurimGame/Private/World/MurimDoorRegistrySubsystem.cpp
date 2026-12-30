@@ -59,6 +59,19 @@ void UMurimDoorRegistrySubsystem::OnActorSpawned(AActor* Actor)
 	}
 }
 
+bool UMurimDoorRegistrySubsystem::EntersClosingSweep(const FVector& From, const FMurimDoorBody& Next) const
+{
+	for (const auto& Entry : ActiveDoors)
+	{
+		const AMurimDoorActor* Door = Entry.Get();
+		if (Door && Door->EntersClosingSweep(From, Next))
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
 void UMurimDoorRegistrySubsystem::EnsureOpenStorefrontsLoaded() const
 {
 	if (bOpenStorefrontsLoaded)

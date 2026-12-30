@@ -331,7 +331,8 @@ def cu_ledgers(q, r):
     q.one("Desk", -11.9, 6.95, 180, [("Ledger_Open", 0, 0, 0), ("Writing_Set", .4, 0, 0), ("Lamp_Oil", -.5, .1, 0)], role="desk")
     q.one("Stool_Square", -11.9, 5.75, 0, wall=False)
     q.one("Strongbox", -13.6, r.rect[1] + .78, 270)
-    q.hung("Tallies_Wall", -10.9, r.rect[1], 0)
+    # Over the strong-room lintel, clear of both open leaves and the people walking between them.
+    q.hung("Tallies_Wall", -11.35, r.rect[1], 0, 3.4)
     q.one("Lamp_Floor", -6.2, 5.3, 90, gap=.12)
 
 

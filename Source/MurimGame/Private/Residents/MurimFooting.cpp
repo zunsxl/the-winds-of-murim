@@ -1,10 +1,14 @@
 #include "Residents/MurimFooting.h"
 #include "Components/StaticMeshComponent.h"
 #include "Core/MurimCollisionChannels.h"
+#include "Core/MurimGameMode.h"
 #include "Engine/HitResult.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
+#include "Hero/MurimHeroCharacter.h"
 #include "Hero/MurimHeroSurface.h"
+#include "World/MurimDoorActor.h"
+#include "World/MurimDoorRegistrySubsystem.h"
 
 namespace MurimFooting
 {
@@ -44,7 +48,38 @@ FMurimFooting::FMurimFooting(const UWorld& InWorld, const AActor* Walker, bool b
 	if (bSurvey)
 	{
 		Response.CollisionResponse.SetResponse(ECC_MurimDoorLeaf, ECR_Ignore);
+		return;
 	}
+	Doors = World.GetSubsystem<UMurimDoorRegistrySubsystem>();
+	const auto* Mode = World.GetAuthGameMode<AMurimGameMode>();
+	const AMurimHeroCharacter* Hero = Mode ? Mode->GetHero() : nullptr;
+	if (Hero && !Hero->GetActorEnableCollision())
+	{
+		// Inspection parks the hero with collision disabled. She returns to the very same place.
+		const FMurimDoorBody Body = Hero->GetDoorBody();
+		ParkedFeet = Body.FeetCm;
+		ParkedRadius = Body.RadiusCm;
+		ParkedHeight = Body.HeightCm;
+	}
+}
+
+FMurimFooting FMurimFooting::ForPassingPlan(const AActor& Companion) const
+{
+	FMurimFooting Plan(*this);
+	Plan.Query.AddIgnoredActor(&Companion);
+	return Plan;
+}
+
+bool FMurimFooting::MeetsParkedHero(const FVector& From, const FVector& To, double MarginCm) const
+{
+	if (ParkedRadius <= 0.0 || FMath::Min(From.Z, To.Z) >= ParkedFeet.Z + ParkedHeight + MarginCm ||
+	    FMath::Max(From.Z, To.Z) + 2.0 * HalfHeightCm + MarginCm <= ParkedFeet.Z)
+	{
+		return false;
+	}
+	return FMath::PointDistToSegmentSquared(FVector(ParkedFeet.X, ParkedFeet.Y, 0.0), FVector(From.X, From.Y, 0.0),
+	                                        FVector(To.X, To.Y, 0.0)) <
+	       FMath::Square(ParkedRadius + RadiusCm + MarginCm);
 }
 
 bool FMurimFooting::Contact(const FVector& At, double& FloorCm) const
@@ -92,14 +127,17 @@ bool FMurimFooting::FloorAt(const FVector& At, double& FloorCm) const
 bool FMurimFooting::CanStand(const FVector& Feet, float MarginCm) const
 {
 	const auto Shape = FCollisionShape::MakeCapsule(RadiusCm + MarginCm, MurimFooting::HalfCm + MarginCm);
-	return !World.OverlapBlockingTestByChannel(Feet + MurimFooting::Centre, FQuat::Identity, ECC_Pawn, Shape, Query,
+	return !MeetsParkedHero(Feet, Feet, MarginCm) &&
+	       !World.OverlapBlockingTestByChannel(Feet + MurimFooting::Centre, FQuat::Identity, ECC_Pawn, Shape, Query,
 	                                           Response);
 }
 
 bool FMurimFooting::Clear(const FVector& From, const FVector& To) const
 {
 	const auto Shape = FCollisionShape::MakeCapsule(RadiusCm, MurimFooting::HalfCm);
-	return !World.SweepTestByChannel(From + MurimFooting::Centre, To + MurimFooting::Centre, FQuat::Identity, ECC_Pawn,
+	return !MeetsParkedHero(From, To) &&
+	       !(Doors && Doors->EntersClosingSweep(From, {To, RadiusCm, 2.0 * HalfHeightCm})) &&
+	       !World.SweepTestByChannel(From + MurimFooting::Centre, To + MurimFooting::Centre, FQuat::Identity, ECC_Pawn,
 	                                 Shape, Query, Response);
 }
 

@@ -18,6 +18,16 @@ struct MURIMCORE_API FMurimFootpathLink
 	int32 Other(int32 Point) const;
 };
 
+/** Oriented clearance for a visible prop without pawn collision. Extent already includes the walking body. */
+struct MURIMCORE_API FMurimFootpathObstacle
+{
+	FVector Centre;
+	FVector Extent;
+	double YawDeg;
+
+	bool Intersects(const FVector& From, const FVector& To) const;
+};
+
 /** One connected network in world centimetres. Point and link indices follow the source order. */
 class MURIMCORE_API FMurimFootpaths
 {
@@ -25,10 +35,11 @@ public:
 	static constexpr int32 MaxPoints = 200000;
 	static constexpr int32 MaxLinks = 500000;
 	static constexpr int32 MaxPlaces = 50000;
+	static constexpr int32 MaxObstacles = 32768;
 
 	/** Replaces the network. Invalid data leaves it empty. Several place IDs may share a point. */
 	bool Build(TArray<FVector> InPoints, TArray<FMurimFootpathLink> InLinks, TMap<FString, int32> InPlaces,
-	           TArray<FVector> InCartWay = {});
+	           TArray<FVector> InCartWay = {}, TArray<FMurimFootpathObstacle> InObstacles = {});
 	const TArray<FVector>& GetPoints() const;
 	const TArray<FMurimFootpathLink>& GetLinks() const;
 	const TMap<FString, int32>& GetPlaces() const;
@@ -44,11 +55,14 @@ public:
 
 private:
 	bool IndexPoints();
+	bool IndexObstacles();
 	bool IndexLinks();
 	bool IsConnected() const;
 
 	TArray<FVector> Points;
 	TArray<FVector> CartWay;
+	TArray<FMurimFootpathObstacle> Obstacles;
+	double ObstacleReachCm = 0.0;
 	TArray<FMurimFootpathLink> Links;
 	TMap<FString, int32> Places;
 	TArray<TArray<int32>> Adjacent;

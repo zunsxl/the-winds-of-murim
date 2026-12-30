@@ -5,6 +5,7 @@
 
 class AActor;
 class UWorld;
+class UMurimDoorRegistrySubsystem;
 
 /** Measured in world centimetres at the feet. Both the editor survey and live walks use these floor rules. */
 struct MURIMGAME_API FMurimFooting
@@ -21,10 +22,17 @@ struct MURIMGAME_API FMurimFooting
 	bool Clear(const FVector& From, const FVector& To) const;
 	/** Sample at equal distances, independent of frame time. A failed run leaves no partial walk. */
 	bool Measure(const FVector& From, const FVector& To, TArray<FVector>* Out = nullptr) const;
+	/** Test a proposed pair of paths before either person moves. Actual steps always see both bodies. */
+	FMurimFooting ForPassingPlan(const AActor& Companion) const;
 
 private:
 	bool Contact(const FVector& At, double& Height) const;
+	bool MeetsParkedHero(const FVector& From, const FVector& To, double MarginCm = 0.0) const;
 	const UWorld& World;
+	const UMurimDoorRegistrySubsystem* Doors = nullptr;
+	FVector ParkedFeet = FVector::ZeroVector;
+	double ParkedRadius = 0.0;
+	double ParkedHeight = 0.0;
 	FCollisionQueryParams Query;
 	FCollisionResponseParams Response;
 };

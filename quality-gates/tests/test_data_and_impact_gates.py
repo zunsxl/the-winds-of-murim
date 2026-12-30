@@ -821,6 +821,12 @@ class TestImpactGateTests(unittest.TestCase):
     def test_shuangjin_navigation_impact(self) -> None:
         for path in (
             "tools/shuangjin/navigation/bake.py",
+            "tools/shuangjin/arch/landmarks/den.py",
+            "Staging/Crossings/Placements/rooms_dressing_D1.json",
+            "Staging/Crossings/Placements/dressing_D6.json",
+            "Staging/Crossings/Manifest/Trade.json",
+            "Staging/Crossings/Manifest/Street.json",
+            "Staging/Crossings/Manifest/Furniture.json",
             "ArtSource/Shuangjin/Crossings/city.json",
             "Staging/Crossings/Placements/rooms_houses.json",
             "Staging/Crossings/Placements/doors_landmarks.json",
@@ -833,7 +839,13 @@ class TestImpactGateTests(unittest.TestCase):
             self.assertIn("tools/shuangjin/navigation/test_footpaths.py", targets, path)
         # Measuring the rendered steps and hanging sails requires the LFS meshes.
         suite = "tools/shuangjin/arch/landmarks/test_stairways.py"
-        for path in ("Content/Data/Footpaths/000.json", "Staging/Crossings/Meshes/Landmarks/SM_BlackMarketDen_Fixtures.fbx"):
+        for path in (
+            "Content/Data/Footpaths/000.json",
+            "Staging/Crossings/Meshes/Landmarks/SM_BlackMarketDen_Fixtures.fbx",
+            "Staging/Crossings/Meshes/Trade/SM_Sail_Hung.fbx",
+            "Staging/Crossings/Meshes/Trade/SM_Net_Hung.fbx",
+            "Staging/Crossings/Placements/rooms_dressing_D1.json",
+        ):
             self.assertNotIn(suite, select_impacted_targets(REPO_ROOT, [path], tier="pr", exclude_active=False))
             self.assertIn(suite, select_impacted_targets(REPO_ROOT, [path], tier="nightly", exclude_active=False))
 

@@ -52,6 +52,8 @@ private:
 	struct FWalk
 	{
 		TArray<FLeg> Legs;
+		// A step aside at the landing. The original exit remains the end of the leg.
+		TOptional<FVector> Passing;
 		TArray<FVector> Surface;
 		double DistanceCm = 0.0;
 		TSet<int32> Blocked;
@@ -66,6 +68,11 @@ private:
 		bool bCrossing = false;
 		bool bStopWhenClear = false;
 		bool bRetreat = false;
+
+		const FVector& Target() const
+		{
+			return Passing.IsSet() ? Passing.GetValue() : Legs[Next].To;
+		}
 	};
 
 	bool CanStart(const AMurimResidentActor* Walker) const;
@@ -75,6 +82,7 @@ private:
 	bool PrepareRun(AMurimResidentActor& Walker, FWalk& Walk, const FMurimFooting& Footing) const;
 	static bool SweepStep(const FMurimFooting& Footing, const FWalk& Walk, double End, bool bLastStep, FVector& Feet);
 	bool ClearPassage(AMurimResidentActor& Walker, FWalk& Walk, const FMurimFooting& Footing) const;
+	bool TryPass(AMurimResidentActor& Walker, FWalk& Walk);
 	void Advance(AMurimResidentActor& Walker, FWalk& Walk, double Seconds);
 	void Wait(AMurimResidentActor& Walker, FWalk& Walk, double Seconds);
 	void Finish(AMurimResidentActor& Walker, FWalk& Walk, EMurimWalkState State);

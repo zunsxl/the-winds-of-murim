@@ -61,6 +61,8 @@ public:
 	int32 GetHingeSign() const { return HingeSign; }
 	const FMurimDoorStateModel& GetDoorModel() const { return DoorModel; }
 	bool AreLeavesBlockingPawns() const { return bLeavesBlockPawns; }
+	/** A bystander already in the swing can step out. Other walkers wait outside until the leaf passes. */
+	bool EntersClosingSweep(const FVector& From, const FMurimDoorBody& Next) const;
 	bool NeedsStep() const
 	{
 		return DoorModel.IsMoving() || !bLeavesBlockPawns || !PassageWalkers.IsEmpty();

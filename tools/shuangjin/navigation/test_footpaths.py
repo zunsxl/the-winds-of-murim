@@ -12,10 +12,37 @@ from scipy import sparse
 from scipy.spatial import cKDTree
 
 from tools.shuangjin.common.frame import ROOT, load_city, ue
+from tools.shuangjin.navigation.dressing import clearance_boxes
 from tools.shuangjin.navigation.places import flights, sample_line
 from tools.shuangjin.navigation.survey import doors, residents, rooms
 
 DATA = ROOT / "Content/Data/Footpaths"
+
+
+def intersections(points, pairs, boxes):
+    """Clip each line against nearby oriented boxes independently of the survey grid and runtime sweeps."""
+    start, end = points[pairs].transpose(1, 0, 2)
+    radius = np.linalg.norm(end - start, axis=1).max() / 2 + np.linalg.norm(boxes[:, 3:6], axis=1)
+    nearby = cKDTree((start + end) / 2).query_ball_point(boxes[:, :3], radius)
+    candidate = np.array([i for group in nearby for i in group], dtype=int)
+    which = np.repeat(np.arange(len(boxes)), [len(group) for group in nearby])
+    # FMath::LineBoxIntersection allows a 1 mm tolerance on the sides of the box.
+    center, half = boxes[which, :3], boxes[which, 3:6] + .1
+    yaw = np.radians(boxes[which, 6])
+    c, s = np.cos(yaw), np.sin(yaw)
+
+    def local(xyz):
+        x, y, z = (xyz[candidate] - center).T
+        return np.column_stack((c * x + s * y, -s * x + c * y, z))
+
+    a, b = local(start), local(end)
+    delta = b - a
+    still = abs(delta) < 1.e-10
+    direction = np.where(still, 1, delta)
+    enter = np.where(still, 0, (-np.copysign(half, direction) - a) / direction).max(axis=1)
+    leave = np.where(still, 1, (np.copysign(half, direction) - a) / direction).min(axis=1)
+    hit = (np.maximum(enter, 0) <= np.minimum(leave, 1)) & ~(still & (abs(a) > half)).any(axis=1)
+    return np.column_stack((candidate[hit], which[hit]))
 
 
 class Footpaths(unittest.TestCase):
@@ -28,6 +55,7 @@ class Footpaths(unittest.TestCase):
         pages = [json.loads(f.read_bytes()) for f in cls.pages]
         cls.points = np.array([p for page in pages for p in page["points"]])
         cls.links = [link for page in pages for link in page["links"]]
+        cls.boxes = np.array([row for page in pages for row in page["obstacles"]])
         cls.pairs = np.array([link[:2] for link in cls.links])
         cls.places = dict(p for page in pages for p in page["places"])
         a, b = cls.pairs.T
@@ -52,6 +80,7 @@ class Footpaths(unittest.TestCase):
         self.assertEqual(self.index["pointCount"], len(self.points))
         self.assertEqual(self.index["linkCount"], len(self.links))
         self.assertEqual(self.index["placeCount"], len(self.places))
+        self.assertEqual(self.index["obstacleCount"], len(self.boxes))
         self.assertLessEqual(self.lengths.max(), 800.01)
         self.assertTrue(np.isfinite(self.points).all() and (self.points[:, 2] > 0).all())
         self.assertEqual(len(self.points), len(np.unique(self.points, axis=0)))
@@ -194,6 +223,13 @@ class Footpaths(unittest.TestCase):
                 self.assertLess(abs(offset[2]), 47, name)
                 if sign < 0 and door["variant"] != "Sliding":
                     self.assertGreater(math.hypot(d, half - t), half + 38, name)
+
+    def test_routes_clear_non_blocking_props(self):
+        # All six districts, including the loft's separately placed sail and net and two fixture panels.
+        np.testing.assert_allclose(self.boxes, list(clearance_boxes(self.city)), atol=.01, rtol=0)
+        self.assertGreater(len(self.boxes), 13000)
+        hits = intersections(self.points, self.pairs, self.boxes)
+        self.assertEqual(len(hits), 0, f"Link and obstacle indices: {hits[:10]}")
 
     def test_no_walk_along_a_cart_lane(self):
         # Work independently of the builder's clearance mask. The wheel tracks end at +/-1 m.
