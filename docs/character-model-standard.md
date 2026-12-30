@@ -16,7 +16,7 @@ Choose the references **before modelling**. Record the role, region, nearest vie
 
 | Baseline | Standard | Role in review |
 |---|---|---|
-| **Target baseline** ([Target](#target)) | Released *Phantom Blade Zero* (PBZ) | What we aim to reach. Fails Stage B for playable, principal and featured characters when two of three independent reviewers mark a feature `well behind`; recorded without failing for passers-by. |
+| **Target baseline** ([Target](#target)) | Released *Phantom Blade Zero* (PBZ) | What we aim to reach. Fails Stage B for playable, principal and featured characters when an independent reviewer marks a feature `well behind`; recorded without failing for passers-by. |
 | **Current baseline — non-regression floor** ([Reference cast](#reference-cast) + [Raised floor](#raised-floor)) | Pinned `98285c04b` reference cast (24 residents + Hua Yan) **plus** the 27 December 2026 raised floor proved by the 9 accepted second-pass residents | The state of our current models that no new or revised model may fall below. The [second pass](../ArtSource/Characters/ShuangjinR2/README.md) remains a study with open owner exceptions. |
 
 ## Target
@@ -25,8 +25,8 @@ The **current baseline** ([Reference cast](#reference-cast) and [Raised floor](#
 
 1. **Use the listed frames.** The [character baseline](character-baseline.md#target-frames) covers faces, hair, layered dress and hands. Every frame has a link, date, file hash and label: gameplay, in-engine cinematic, photo mode or marketing render. Keep the images out of the repository.
 2. **Compare like with like.** Set gameplay beside gameplay and a cinematic beside a cinematic. Place the candidate's Unreal frame next to the nearest listed frame, with the heads at the same height in pixels.
-3. **Take three readings.** Three reviewers who did not make the character each mark face, hair, dress and hands **level**, **behind** or **well behind**. Mark movement too once a clip is listed. Here it means how the body, cloth and hair look in motion. How the hero should feel to control stays with the open [movement decisions](movement-baseline.md#decisions-for-the-owner).
-4. **Apply the result.** A playable, principal or featured character fails Stage B when two reviewers mark the same feature well behind. For everyone else, record the gap without failing the model.
+3. **Take an independent reading.** One reviewer who did not make the character marks face, hair, dress and hands **level**, **behind** or **well behind**. Mark movement too once a clip is listed. Here it means how the body, cloth and hair look in motion. How the hero should feel to control stays with the open [movement decisions](movement-baseline.md#decisions-for-the-owner).
+4. **Apply the result.** A playable, principal or featured character fails Stage B when the reviewer marks a feature well behind. For everyone else, record the gap without failing the model.
 
 Compare finish and response to light. Never copy a face, garment, emblem or pose ([ART-RULE-003](decisions.md#art-sourcing-rules)). Passing here does not replace any check against the current baseline (the reference cast and raised floor).
 
@@ -148,7 +148,7 @@ Copy this block per model and variant into the character ticket or implementatio
 |---|---|
 | Candidate | Asset ID, variant, revision, owner, stage, role, task and nearest view |
 | Comparisons | Resident IDs, Hua Yan where required, approved sheets, protected features and views |
-| Target | PBZ frames used, and each reviewer's mark for face, hair, dress, hands and, once a clip is listed, movement |
+| Target | PBZ frames used, and the reviewer's mark for face, hair, dress, hands and, once a clip is listed, movement |
 | Unreal capture | Preset, `r.DynamicGlobalIlluminationMethod` and `r.ReflectionMethod` (both above 0), and the skin, hair and eye shading used |
 | Evidence | Source, hashes, export and engine reports, rights record, previous candidate |
 | Review | Reviewer names and dated links to separate verdicts, automated findings and repeat reviews |
