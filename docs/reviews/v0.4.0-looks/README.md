@@ -28,6 +28,8 @@ The next pass changed cloth dyes on 36 looks. Each of the 42 failed pairs includ
 
 ### Combined build at `e3a9269da`
 
+Browse [all 310 looks at noon and night](sixth/epic/cast/README.md) on Epic. The supplemental views cover the full cast. The following counts refer only to the independent sample.
+
 The [sixth study](sixth/README.md) compares 84 pairs across all 24 models. It covers [110 looks](sixth/cast/README.md) including all 36 changes, with 440 dry player views and 52 additional detail views. Both readers distinguished 63 of 84 pairs, including 36 of the 42 previous objections and 16 of 18 rare model comparisons. The [individual decisions](sixth/pairs.tsv) record disagreements as well as agreements. Only 0 of 18 overall sample decisions passed. Neither a pair score nor an earlier appearance signs off a kind of change.
 
 On the combined movement and wardrobe code at `7a2e4c8b9`, 261 Unreal tests passed across Residents, Hero, Camera and Hook. After the last dye changes, all three focused Unreal tests for T-ENG-87 and T-ENG-88 passed again, along with the population and resident Python suites. These checks establish behaviour and catalogue constraints. Visual acceptance remains open.

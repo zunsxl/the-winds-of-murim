@@ -16,6 +16,7 @@ entry. game.resident holds the actor and material readbacks from that viewport f
 from __future__ import annotations
 
 import argparse
+import csv
 import hashlib
 import json
 import math
@@ -222,10 +223,34 @@ def verified(shots, cast):
     return {picture(s) for s, keep in zip(shots, capture.reusable(shots, build, seals, cast)) if keep}
 
 
+def recheck_looks(path, looks):
+    """Repeat every open comparison and include neighbours on the same cut, regardless of colour rank."""
+    models = {r["id"]: r["model"] for r in looks}
+    affected = set()
+    with path.open(encoding="utf-8-sig", newline="") as stream:
+        records = csv.DictReader(stream, delimiter="\t")
+        required = {"model", "top", "bottom", "designer", "artReviewer"}
+        if not required.issubset(records.fieldnames or ()):
+            raise ValueError("expected a pair decision TSV with model, top, bottom, designer and artReviewer")
+        for record in records:
+            try:
+                model, top, bottom = (int(record[k]) for k in ("model", "top", "bottom"))
+            except (TypeError, ValueError) as error:
+                raise ValueError(f"invalid pair IDs at line {records.line_num}") from error
+            if top == bottom or models.get(top) != model or models.get(bottom) != model:
+                raise ValueError(f"pair at line {records.line_num} disagrees with the cast")
+            if record["designer"] != "PASS" or record["artReviewer"] != "PASS":
+                affected.add(model)
+    if not affected:
+        raise ValueError("no open comparisons to repeat")
+    return [row for row in looks if row["model"] in affected]
+
+
 def request(argv):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     selection = parser.add_mutually_exclusive_group()
     selection.add_argument("--ids", help="comma-separated look IDs, 1 through 310")
+    selection.add_argument("--recheck", type=Path, help="pair decision TSV, include all looks on disputed models")
     selection.add_argument("--smoke", action="store_true", help="one original and its first variant, Epic noon by default")
     selection.add_argument("--details", action="store_true", help="the complete supplementary inspection set")
     parser.add_argument("--presets", help="epic,low")
@@ -254,6 +279,11 @@ def request(argv):
     elif args.ids is not None:
         ids = names(args.ids, [str(row["id"]) for row in looks], "look IDs")
         looks = [row for row in looks if str(row["id"]) in ids]
+    elif args.recheck is not None:
+        try:
+            looks = recheck_looks(args.recheck, looks)
+        except (OSError, ValueError, csv.Error) as error:
+            parser.error(str(error))
     cast = capture.on_disk()
     if args.details and (args.presets is not None or args.conditions is not None or args.views != "figure"):
         parser.error("--details selects its own presets, conditions and views")

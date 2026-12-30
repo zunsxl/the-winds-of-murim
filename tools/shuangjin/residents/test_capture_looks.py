@@ -209,6 +209,21 @@ class LookCaptures(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, f"slot {i + 12}"):
                 capture.check_look(look, dict(state, lookSlots=slots))
 
+    def test_recheck_keeps_split_and_blocked_pairs_and_all_neighbours(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            report = Path(tmp) / "pairs.tsv"
+            header = "model\ttop\tbottom\tdesigner\tartReviewer\n"
+            report.write_text(header + "2\t2\t231\tFAIL\tPASS\n8\t211\t99\tPASS\tFAIL\n"
+                              "9\t9\t129\tBLOCKED\tPASS\n24\t213\t219\tPASS\tPASS\n")
+            _, _, _, shots = looks.request(["--recheck", str(report), "--dry-run"])
+            ids = [r["id"] for r in self.rows if r["model"] in (2, 8, 9)]
+            self.assertCountEqual([s["look"]["id"] for s in shots], ids * 4)
+            for line in ("", "2\t2\t231\tPASS\tPASS", "2\t2\t9\tFAIL\tFAIL", "2\t2\t2\tFAIL\tFAIL"):
+                report.write_text(header + line)
+                with self.subTest(line=line), self.assertRaises(ValueError):
+                    looks.recheck_looks(report, self.rows)
+        self.launch.assert_not_called()
+
     def test_cli_selects_look_ids_and_check_never_launches(self):
         with mock.patch("builtins.print"), mock.patch.object(looks, "snapshot", return_value=(self.build, self.seals)), \
                 mock.patch.object(capture, "reusable", return_value=[True, False]) as reuse:
