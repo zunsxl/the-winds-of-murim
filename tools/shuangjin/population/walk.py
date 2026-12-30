@@ -113,6 +113,7 @@ class Ground:
         self.e, self.s = np.meshgrid(np.arange(e0, e1, CELL) + CELL / 2, np.arange(s0, s1, CELL) + CELL / 2)
         self.lots = city["lots"]
         self.high, self.near = np.full(self.e.shape, np.nan), np.full(self.e.shape, np.inf)
+        self.beside = np.zeros(self.e.shape, bool)
         self.wall, self.shut = (self._fill([geom.lot_rect(lot, (g,) * 4) for lot in self.lots]) for g in (EDGE, 0.))
         piers = [{**p, "points": p["line"]} for p in city["piers"]]
         # The quay between its court and its pier is paved, but only the engine's own walk across it says so.
@@ -120,6 +121,7 @@ class Ground:
         for way in city["streets"] + piers:
             for a, b in zip(way["points"], way["points"][1:]):
                 self._way(a, b, way["width"] / 2 - EDGE)
+        self._cut_ends()
         for c in city["courts"]:
             e, s = c["e"] + c["w"], c["s"] + c["d"]
             self._floor([(c["e"], c["s"]), (e, c["s"]), (e, s), (c["e"], s)], c["h"], c["h"])
@@ -156,6 +158,13 @@ class Ground:
         mine = (gap <= half) & (gap < self.near[part])
         self.near[part] = np.where(mine, gap, self.near[part])
         self.high[part] = np.where(mine, a[2] + (b[2] - a[2]) * t, self.high[part])
+        self.beside[part] |= (gap <= half) & (t > 0) & (t < 1)
+
+    def _cut_ends(self):
+        """Pieces have round ends, so that bends close. Past the end of a pier or a stair there is only water."""
+        past = np.flatnonzero(np.isfinite(self.high) & ~self.beside)
+        ground = survey_height(self.e.flat[past], self.s.flat[past])
+        self.high.flat[past[abs(ground - self.high.flat[past]) > LEVEL]] = np.nan
 
     def _floor(self, poly, north, south, holes=()):
         """Open paving outside the ways. A sloping one falls evenly from north to south."""

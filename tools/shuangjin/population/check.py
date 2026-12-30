@@ -33,7 +33,8 @@ KINDS = {"Labourer": (1, 2, 3, 6, 7, 19, 20), "Shopkeeper": (5, 8, 12, 13, 14, 2
 STRIKING, FEW, MANY = (2, 22, 24), 4, 14
 LODGINGS = ("Guesthouse", "Courier hostel", "Courier lodging", "Pilgrim lodge", "Grand Teahouse")
 SHIFTS = ("Day", "Late", "Night")  # Late runs from the afternoon to midnight and meets Day
-AWAKE, DEN = (11, 23, 24), "D1-01"  # constables, signal keepers and the watch work after midnight, and so do den and inns
+DEN = "D1-01"  # it works after midnight, as do the inns and these posts of models 11, 23 and 24
+AWAKE = {11: "constable", 23: ("beacon keeper", "signal keeper"), 24: "watchman"}
 USES = ("Resident", "Visitor", "Spare")
 TIES = {"Friend": "Friend", "Quarrel": "Quarrel", "Owes": "Owed", "Owed": "Owes"}  # what the other one has to say
 FIELDS = {"id": int, "name": str, "household": str, "bed": str, "workplace": str, "room": str, "post": str, "shift": str,
@@ -77,6 +78,11 @@ def post_of(row, places):
     return spot(row["room"], tuple(places[row["workplace"]].get("atCm", ())))
 
 
+def sound(tie):
+    """Is this one resident's number and one known kind of tie, and nothing else?"""
+    return isinstance(tie, dict) and {k: type(v) for k, v in tie.items()} == {"to": int, "type": str} and tie["type"] in TIES
+
+
 def shape(rows):
     """Fields and values that need no other record."""
     out = []
@@ -90,7 +96,7 @@ def shape(rows):
             (not HABIT.fullmatch(row["habit"]), "the habit is not one short phrase without a full stop"),
             (not row["post"].strip(), "has no post"),
             (row["frail"] != bool(SLOW.search(row["habit"])), "frail people, and only they, have a stick, a bent back or a slow step"),
-            (any(set(t) != {"to", "type"} or t["type"] not in TIES for t in row["ties"]), "a tie is no Friend, Quarrel, Owes or Owed"),
+            (not all(map(sound, row["ties"])), "a tie is no Friend, Quarrel, Owes or Owed to a resident's number"),
             (row["shift"] not in SHIFTS, f"unknown shift {row['shift']}"),
             (row["model"] not in KINDS.get(row["kind"], ()), f"model {row['model']} is no {row['kind']}"),
             (row["id"] <= FIRST and row["model"] != row["id"], "the first 24 keep their own model"),
@@ -139,7 +145,7 @@ def lodging(beds):
 
 def awake(row, lot):
     """May this person work at night? "Their day" names the few who do."""
-    return row["model"] in AWAKE or lot == DEN or uses().get(lot) in LODGINGS
+    return row["post"].endswith(AWAKE.get(row["model"], "\n")) or lot == DEN or uses().get(lot) in LODGINGS
 
 
 def sites(rows, places):
@@ -147,7 +153,8 @@ def sites(rows, places):
     out, staffed = [f"workplace {k} is listed {n} times" for k, n in Counter(p.get("id") for p in places).items() if n > 1], \
         {r["workplace"] for r in rows}
     for place in places:
-        if set(place) not in PLACE or bool(place["lot"]) == ("atCm" in place) or not place["id"].startswith(place["district"]) \
+        if set(place) not in PLACE or bool(place["lot"]) == ("atCm" in place) or place["district"] not in DISTRICTS \
+                or not place["id"].startswith(place["district"] + "-") \
                 or place["lot"] not in ("", place["id"]) or place["lot"] and place["lot"] not in uses():
             out.append(f"workplace {place.get('id')} is neither a building nor a spot outdoors in its own district")
         elif place["id"] not in staffed:
