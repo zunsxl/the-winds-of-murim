@@ -1,6 +1,6 @@
 # Walking in Shuangjin
 
-30 December 2026 · Windows editor · [Scope](../../specs/v0.4.0.md#acceptance-criteria) · [Reproduction commands](../../specs/v0.4.0-technical-spec.md#7-walking-to-a-destination)
+30 December 2026 · Windows editor · [Scope](../../specs/v0.4.0.md#acceptance-criteria) · [Reproduction commands](../../specs/v0.4.0-technical-spec.md#8-walking-to-a-destination)
 
 **The porter reached every required destination without a reset.** The [runtime tests](../../../Source/MurimGameTests/Private/Tests/Runtime/MurimResidentTravelTests.cpp) load the saved city, including the detail level, the hero, all 24 residents and all 302 doors. Movement starts on request. The game assigns no daily routes.
 
@@ -20,7 +20,7 @@ The editor found 7,700,930 floor samples. A fresh bake reproduced the [24 route 
 - **T-ENG-71** takes all 24 people out and back and follows consecutive long trips totalling 1,756 m through the six districts.
 - **T-ENG-72 to T-ENG-74** exercise interruptions, the hero blocking a path, alternate routes, a crossing with both exits blocked, pause and restart. T-ENG-73 ticks the whole world at 20 Hz for the walk through the upper door to the tally room, including the pose and the return to the title.
 - **[T-ENG-75 and T-ENG-76](../../../Source/MurimGameTests/Private/Tests/Runtime/MurimResidentPassageTests.cpp)** check 1,139 turns immediately after doorways, avoid the parked hero and hanging cloth, and cancel or redirect before entering an opening door. Two residents also exchange sides at every door, with the same test repeated in snow with the walkers swapped and a longer time step. Each of the 604 exchanges checks for jumps, overlap, arrival and a closed door that blocks bodies again. These isolated tests position the walkers at the approaches before each case.
-- **T-CORE-44 and T-ENG-67 to T-ENG-69** cover route selection, walk clips and standing poses, shared door use and route file validation. The existing 32 pedestrian routes also passed after reloading the map.
+- **T-CORE-49, T-ENG-68, T-ENG-69 and T-ENG-77** cover route selection, walk clips and standing poses, shared door use and route file validation. The existing 32 pedestrian routes also passed after reloading the map.
 
 ## Entrances and visual review
 

@@ -1,10 +1,10 @@
-"""Proves the 250 residents of Shuangjin against the NPC baseline and the furnished city. Offline.
+"""Proves the 250 residents of Shuangjin and their days against the NPC baseline and the furnished city. Offline.
 
   python -B -m tools.shuangjin.population.check            every rule, then where the beds are
   python -B -m tools.shuangjin.population.check --beds     write Beds.json again from the furnished rooms
 
 Content/Data/Population is written by hand and by this check alone. The exit code is 1 if any record breaks a rule.
-A walk is measured from the bed to the spot of work, through doors and over stairs (walk.py).
+A walk is measured from the bed to the spot of work, through doors and over stairs (walk.py). The days are in days.py.
 """
 from __future__ import annotations
 
@@ -17,14 +17,14 @@ from functools import lru_cache
 from pathlib import Path
 
 from tools.shuangjin.common import frame
-from tools.shuangjin.population import walk
+from tools.shuangjin.population import days, walk
 
 DATA = frame.ROOT / "Content/Data/Population"
 CAST = frame.ROOT / "Content/Data/Residents.json"
 DISTRICTS = ("D1", "D2", "D3", "D4", "D5", "D6")
 RESIDENTS, VISITORS, FIRST = 250, 60, 24
 NEAR, SHARE = 100., .9        # m on foot, and how many live that close
-COPIES = 20.                  # m between two spots of work that share a model at the same hours
+COPIES = 20.                  # m between two spots of work that share a model on one shift, days.py looks at each part
 STAND = 15.                   # m between a first resident's workplace and the place where they stand today
 MAX_BYTES = 64 * 1024
 # The kinds and their models from "How people treat the hero". Kind and costume always agree.
@@ -38,17 +38,18 @@ AWAKE = {11: "constable", 23: ("beacon keeper", "signal keeper"), 24: "watchman"
 USES = ("Resident", "Visitor", "Spare")
 TIES = {"Friend": "Friend", "Quarrel": "Quarrel", "Owes": "Owed", "Owed": "Owes"}  # what the other one has to say
 FIELDS = {"id": int, "name": str, "household": str, "bed": str, "workplace": str, "room": str, "post": str, "shift": str,
-          "kind": str, "model": int, "frail": bool, "habit": str, "ties": list}
+          "kind": str, "model": int, "frail": bool, "habit": str, "ties": list}  # and day, which days.py proves
 PLACE = ({"id", "name", "district", "lot"}, {"id", "name", "district", "lot", "atCm"})
 SLOW = re.compile(r"\bstick\b|\bbent back\b|\bslow steps?\b")  # how frailty shows
 NAME, HABIT = re.compile(r"[A-Z][a-z]+ [A-Z][a-z]+"), re.compile(r"[A-Z][^.\n]{20,118}[^.\s]")
 
 
 def load(folder=DATA):
-    """(residents, workplaces, beds) as rows."""
+    """(residents, workplaces, beds, haunts) as rows."""
     def rows(name):
         return json.loads((Path(folder) / name).read_text(encoding="utf-8"))["rows"]
-    return [r for d in DISTRICTS for r in rows(f"Residents_{d}.json")], rows("Workplaces.json"), rows("Beds.json")
+    return [r for d in DISTRICTS for r in rows(f"Residents_{d}.json")], rows("Workplaces.json"), rows("Beds.json"), \
+        rows("Haunts.json") if (Path(folder) / "Haunts.json").exists() else []
 
 
 def together(one, two):
@@ -61,21 +62,8 @@ def uses():
     return {lot["id"]: lot["use"] for lot in frame.load_city()["lots"]}
 
 
-@lru_cache(None)
-def city():
-    return walk.Walk()
-
-
-@lru_cache(None)
-def spot(room, at):
-    """The node where somebody works: a room, or an open place in world centimetres."""
-    if room:
-        return city().node_room(room)
-    return city().node_point(*frame.plan(*at))
-
-
 def post_of(row, places):
-    return spot(row["room"], tuple(places[row["workplace"]].get("atCm", ())))
+    return walk.spot(row["room"], tuple(places[row["workplace"]].get("atCm", ())))
 
 
 def sound(tie):
@@ -88,7 +76,7 @@ def shape(rows):
     out = []
     for row in rows:
         who = f"resident {row.get('id')}"
-        if {k: type(v) for k, v in row.items()} != FIELDS:
+        if {k: type(v) for k, v in row.items() if k != "day"} != FIELDS:
             out.append(f"{who}: fields or types differ from {', '.join(FIELDS)}")
             continue
         out += [f"{who}: {text}" for wrong, text in (
@@ -161,7 +149,7 @@ def sites(rows, places):
             out.append(f"nobody works at {place['id']}")
         elif "atCm" in place:
             try:
-                spot("", tuple(place["atCm"]))
+                walk.spot("", tuple(place["atCm"]))
             except (TypeError, ValueError) as wrong:
                 out.append(f"workplace {place['id']}: {wrong}")
     return out
@@ -221,7 +209,7 @@ def copies(rows, places):
 
 def walks(rows, places):
     """id -> metres on foot from bed to work."""
-    return {r["id"]: city().metres(city().node_bed(r["bed"]), post_of(r, places)) for r in rows}
+    return {r["id"]: walk.city().metres(walk.city().node_bed(r["bed"]), post_of(r, places)) for r in rows}
 
 
 def near(rows, places):
@@ -231,9 +219,9 @@ def near(rows, places):
     close = sum(m <= NEAR for m in far.values())
     if close < SHARE * len(rows):
         out.append(f"only {close} of {len(rows)} live within {NEAR:.0f} m of their work")
-    people = {r["id"]: city().node_bed(r["bed"]) for r in rows}
+    people = {r["id"]: walk.city().node_bed(r["bed"]) for r in rows}
     return out + [f"resident {r['id']}: no way to {t['to']}" for r in rows for t in r["ties"] if t["to"] > r["id"]
-                  and not math.isfinite(city().metres(people[r["id"]], people.get(t["to"], people[r["id"]])))]
+                  and not math.isfinite(walk.city().metres(people[r["id"]], people.get(t["to"], people[r["id"]])))]
 
 
 def first(rows, places):
@@ -247,14 +235,15 @@ def first(rows, places):
     return out
 
 
-def faults(rows, places, beds):
+def faults(rows, places, beds, haunts):
     """Every broken rule in plain words. Distances wait until every record points at something real."""
     out = shape(rows)
     if out:
         return out
     out, where = count(rows) + homes(rows, beds) + work(rows, places), {p["id"]: p for p in places}
     soft = lodging(beds) + ties(rows)
-    return out + soft if out else soft + copies(rows, where) + near(rows, where) + first(rows, where)
+    return out + soft if out else soft + copies(rows, where) + near(rows, where) + first(rows, where) \
+        + days.faults(rows, where, haunts)
 
 
 def pages(folder=DATA):
@@ -289,7 +278,7 @@ def write(path, rows):
 
 def refresh():
     """Beds.json from the furnished rooms. A bed keeps the use it had."""
-    rows, _, old = load()
+    rows, _, old, _ = load()
     use = {b["id"]: b["use"] for b in old if b["use"] == "Visitor"} | {r["bed"]: "Resident" for r in rows}
     write(DATA / "Beds.json", [{"id": k, "lot": b["lot"], "room": b["room"], "type": b["type"], "atCm": b["atCm"],
                                 "use": use.get(k, "Spare")} for k, b in sorted(walk.beds().items())])
@@ -300,8 +289,8 @@ def main():
     parser.add_argument("--beds", action="store_true")
     if parser.parse_args().beds:
         refresh()
-    rows, places, beds = load()
-    wrong = pages() + faults(rows, places, beds)
+    rows, places, beds, haunts = load()
+    wrong = pages() + faults(rows, places, beds, haunts)
     print("\n".join(wrong) or f"{len(rows)} residents keep every rule")
     if wrong:
         return 1
@@ -309,6 +298,8 @@ def main():
     far = sorted(walks(rows, where).values())
     print(f"{sum(m <= NEAR for m in far)} live within {NEAR:.0f} m of work on foot, half within {far[len(far) // 2]:.0f} m, "
           f"the furthest {far[-1]:.0f} m. {sum(r['frail'] for r in rows)} are frail")
+    usual = days.habitual(rows, days.ready(rows, where, haunts)[0])
+    print(f"{len(haunts)} haunts. {sum(m <= NEAR for _, m in usual)} of {len(usual)} habitual walks are at most {NEAR:.0f} m")
     print("      work  live  private  lodging  visitors  spare")
     for q in supply(rows, where, beds):
         print("{district}  {work:6d}{live:6d}{private:9d}{lodging:9d}{visitors:10d}{spare:7d}".format(**q))

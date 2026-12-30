@@ -159,7 +159,7 @@ class Footpaths(unittest.TestCase):
 
     def test_sleeping_rooms_and_workplaces_are_reachable(self):
         from tools.shuangjin.population.check import load
-        people, jobs, beds = load()
+        people, jobs, beds, _ = load()
         self.assertEqual((len(people), len(beds)), (250, 373))
         for bed in beds:
             self.goal(bed["room"])

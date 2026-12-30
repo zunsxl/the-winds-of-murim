@@ -77,14 +77,14 @@ void CheckPause(FAutomationTestBase& Test, AMurimResidentActor& Person)
 	{
 		Tick();
 	}
-	Test.TestTrue(TEXT("T-ENG-67 pause holds foot and eyes together"),
+	Test.TestTrue(TEXT("T-ENG-77 pause holds foot and eyes together"),
 	              Ankle.Equals(Mesh.GetBoneLocation(Left), 0.001) && Eyes.Equals(Person.GetEyesCm(), 0.001));
 	Person.SetHeld(false);
 	for (int32 Frame = 0; Frame < 6; ++Frame)
 	{
 		Tick();
 	}
-	Test.TestTrue(TEXT("T-ENG-67 resumed step"), FVector::Dist(Ankle, Mesh.GetBoneLocation(Left)) > 1.0);
+	Test.TestTrue(TEXT("T-ENG-77 resumed step"), FVector::Dist(Ankle, Mesh.GetBoneLocation(Left)) > 1.0);
 }
 
 void CheckStop(FAutomationTestBase& Test, AMurimResidentActor& Person, const FString& Who, const FVector& Stance,
@@ -124,7 +124,7 @@ void CheckStop(FAutomationTestBase& Test, AMurimResidentActor& Person, const FSt
 void CheckWalker(FAutomationTestBase& Test, AMurimResidentActor& Person)
 {
 	const int32 Id = Person.GetResident().Id;
-	const FString Who = TEXT("T-ENG-67 ") + FMurimResidentsConfig::NameOf(Id);
+	const FString Who = TEXT("T-ENG-77 ") + FMurimResidentsConfig::NameOf(Id);
 	const double Cycle = Person.GetWalkCycleCm();
 	if (!Test.TestTrue(FString::Printf(TEXT("%s walk cycle %.2f cm"), *Who, Cycle), Cycle > 55.0 && Cycle < 105.0))
 	{
@@ -160,20 +160,20 @@ void CheckWalker(FAutomationTestBase& Test, AMurimResidentActor& Person)
 }
 } // namespace MurimResidentWalk
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimResidentWalkTest, "MurimGame.Runtime.Residents.T_ENG_67_Walk",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimResidentWalkTest, "MurimGame.Runtime.Residents.T_ENG_77_Walk",
                                  EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext |
                                      EAutomationTestFlags::CommandletContext | EAutomationTestFlags::ProductFilter)
 bool FMurimResidentWalkTest::RunTest(const FString&)
 {
 	FMurimScopedTestWorld Street;
 	UMurimResidentSubsystem* People = Street.World ? Street.World->GetSubsystem<UMurimResidentSubsystem>() : nullptr;
-	if (!TestNotNull(TEXT("T-ENG-67 cast"), People))
+	if (!TestNotNull(TEXT("T-ENG-77 cast"), People))
 	{
 		return false;
 	}
 	People->SummonCast();
 	People->FinishCast();
-	if (!TestEqual(TEXT("T-ENG-67 all imported residents"), People->CountResidents(), FMurimResidentsConfig::CastSize))
+	if (!TestEqual(TEXT("T-ENG-77 all imported residents"), People->CountResidents(), FMurimResidentsConfig::CastSize))
 	{
 		return false;
 	}
@@ -183,7 +183,7 @@ bool FMurimResidentWalkTest::RunTest(const FString&)
 		Contacts += Person->FindComponentByClass<UStaticMeshComponent>() ? 1 : 0;
 		MurimResidentWalk::CheckWalker(*this, *Person);
 	}
-	TestEqual(TEXT("T-ENG-67 all six workroom contacts"), Contacts, 6);
+	TestEqual(TEXT("T-ENG-77 all six workroom contacts"), Contacts, 6);
 
 	AMurimResidentActor* First = People->FindResident(1);
 	const AMurimResidentActor* Other = People->FindResident(2);
@@ -197,7 +197,7 @@ bool FMurimResidentWalkTest::RunTest(const FString&)
 			AMurimResidentActor* StandIn = Street.World->SpawnActor<AMurimResidentActor>();
 			StandIn->Become(One, First->GetMesh()->GetSkeletalMeshAsset(), Idle, Clip);
 			StandIn->SetWalkingSpeed(100.0);
-			TestTrue(TEXT("T-ENG-67 absent or wrong walk leaves the stance and face available"),
+			TestTrue(TEXT("T-ENG-77 absent or wrong walk leaves the stance and face available"),
 			         Idle && Wrong && StandIn->GetWalkCycleCm() == 0.0 && StandIn->GetAnim()->IsStanding() &&
 			             StandIn->GetAnim()->GetFace().bPosed);
 		}

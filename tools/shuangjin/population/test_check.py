@@ -10,12 +10,12 @@ from pathlib import Path
 
 from tools.shuangjin.population import check
 
-ROWS, PLACES, BEDS = check.load()
+ROWS, PLACES, BEDS, HAUNTS = check.load()
 
 
 class Data(unittest.TestCase):
     def test_every_record_is_valid(self):
-        self.assertEqual(check.pages() + check.faults(ROWS, PLACES, BEDS), [])
+        self.assertEqual(check.pages() + check.faults(ROWS, PLACES, BEDS, HAUNTS), [])
 
     def test_nine_in_ten_live_near_work(self):
         far = check.walks(ROWS, {p["id"]: p for p in PLACES}).values()
@@ -38,7 +38,7 @@ class Broken(unittest.TestCase):
         self.by = {r["id"]: r for r in self.rows}
 
     def assertFault(self, text):
-        self.assertIn(text, " | ".join(check.faults(self.rows, self.places, self.beds)))
+        self.assertIn(text, " | ".join(check.faults(self.rows, self.places, self.beds, HAUNTS)))
 
     def swap(self, one, two, *keys):
         for key in keys:

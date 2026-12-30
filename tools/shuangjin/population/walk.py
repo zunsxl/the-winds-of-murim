@@ -392,3 +392,14 @@ class Walk:
     def metres(self, a, b):
         """Metres on foot, inf where no way leads. Quickest with the same `a` many times in a row."""
         return self.from_node(a)(b)
+
+
+@lru_cache(None)
+def city():
+    return Walk()
+
+
+@lru_cache(None)
+def spot(room, at):
+    """Where somebody spends time: the middle of a room, or an open place in world centimetres."""
+    return city().node_room(room) if room else city().node_point(*plan(*at))

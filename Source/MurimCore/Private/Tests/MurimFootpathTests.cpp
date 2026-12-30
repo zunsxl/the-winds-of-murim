@@ -10,7 +10,7 @@ constexpr EAutomationTestFlags Flags = EAutomationTestFlags::EditorContext | EAu
                                        EAutomationTestFlags::CommandletContext | EAutomationTestFlags::ProductFilter;
 } // namespace MurimFootpathTest
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimFootpathWalkTest, "Murim.Core.Residents.Footpaths.Walk.T-CORE-44",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimFootpathWalkTest, "Murim.Core.Residents.Footpaths.Walk.T-CORE-49",
                                  MurimFootpathTest::Flags)
 bool FMurimFootpathWalkTest::RunTest(const FString&)
 {
@@ -19,7 +19,7 @@ bool FMurimFootpathWalkTest::RunTest(const FString&)
 	const bool bBuilt = Paths.Build({{0, 0, 0}, {100, 50, 0}, {200, 50, 0}, {300, 0, 0}, {150, 0, 400}},
 	                                {{0, 4}, {4, 3}, {1, 0, TEXT("D1-01_Door_01")}, {1, 2, {}, true}, {3, 2}},
 	                                {{TEXT("shop"), 0}, {TEXT("quay"), 3}});
-	if (!TestTrue(TEXT("T-CORE-44 builds both walks"), bBuilt))
+	if (!TestTrue(TEXT("T-CORE-49 builds both walks"), bBuilt))
 	{
 		return false;
 	}
@@ -40,14 +40,14 @@ bool FMurimFootpathWalkTest::RunTest(const FString&)
 	return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimFootpathOrderTest, "Murim.Core.Residents.Footpaths.Order.T-CORE-44",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimFootpathOrderTest, "Murim.Core.Residents.Footpaths.Order.T-CORE-49",
                                  MurimFootpathTest::Flags)
 bool FMurimFootpathOrderTest::RunTest(const FString&)
 {
 	FMurimFootpaths Paths;
 	const bool bBuilt = Paths.Build({{0, 0, 0}, {100, 100, 0}, {-100, 100, 0}, {0, 200, 0}, {0, 100, 101}},
 	                                {{0, 2}, {2, 3}, {0, 1}, {1, 3}, {3, 4}}, {{TEXT("door"), 3}, {TEXT("shop"), 3}});
-	if (!TestTrue(TEXT("T-CORE-44 two places can share an entrance"), bBuilt))
+	if (!TestTrue(TEXT("T-CORE-49 two places can share an entrance"), bBuilt))
 	{
 		return false;
 	}
@@ -69,7 +69,7 @@ bool FMurimFootpathOrderTest::RunTest(const FString&)
 	return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimFootpathInvalidTest, "Murim.Core.Residents.Footpaths.Invalid.T-CORE-44",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimFootpathInvalidTest, "Murim.Core.Residents.Footpaths.Invalid.T-CORE-49",
                                  MurimFootpathTest::Flags)
 bool FMurimFootpathInvalidTest::RunTest(const FString&)
 {
@@ -77,7 +77,7 @@ bool FMurimFootpathInvalidTest::RunTest(const FString&)
 	const TArray<FVector> Points{{0, 0, 0}, {100, 0, 0}, {200, 0, 0}};
 	const TArray<FMurimFootpathLink> Links{{0, 1}, {1, 2}};
 	const TMap<FString, int32> Places{{TEXT("A"), 0}};
-	TestTrue(TEXT("T-CORE-44 valid setup"), Paths.Build(Points, Links, Places));
+	TestTrue(TEXT("T-CORE-49 valid setup"), Paths.Build(Points, Links, Places));
 	TestFalse(TEXT("disconnected despite enough links"),
 	          Paths.Build({{0, 0, 0}, {0, 0, 10}, {0, 10, 0}, {10, 0, 0}}, {{0, 1}, {1, 2}, {2, 0}}, Places));
 	TestTrue(TEXT("failed rebuild leaves no old graph"),
@@ -98,7 +98,7 @@ bool FMurimFootpathInvalidTest::RunTest(const FString&)
 	return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimFootpathCartTest, "Murim.Core.Residents.Footpaths.Cart.T-CORE-44",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimFootpathCartTest, "Murim.Core.Residents.Footpaths.Cart.T-CORE-49",
                                  MurimFootpathTest::Flags)
 bool FMurimFootpathCartTest::RunTest(const FString&)
 {
@@ -106,7 +106,7 @@ bool FMurimFootpathCartTest::RunTest(const FString&)
 	const TArray<FVector> Way{{-1000, 0, 500}, {1000, 0, 500}};
 	const TArray<FVector> Ends{{0, -170, 500}, {0, 170, 500}};
 	const TMap<FString, int32> Places{{TEXT("verge"), 0}};
-	TestFalse(TEXT("T-CORE-44 no unmarked crossing"), Paths.Build(Ends, {{0, 1}}, Places, Way));
+	TestFalse(TEXT("T-CORE-49 no unmarked crossing"), Paths.Build(Ends, {{0, 1}}, Places, Way));
 	if (!TestTrue(TEXT("Marked crossing"), Paths.Build(Ends, {{0, 1, {}, true}}, Places, Way)))
 	{
 		return false;
@@ -123,7 +123,7 @@ bool FMurimFootpathCartTest::RunTest(const FString&)
 	return !HasAnyErrors();
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimFootpathDressingTest, "Murim.Core.Residents.Footpaths.Dressing.T-CORE-44",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimFootpathDressingTest, "Murim.Core.Residents.Footpaths.Dressing.T-CORE-49",
                                  MurimFootpathTest::Flags)
 bool FMurimFootpathDressingTest::RunTest(const FString&)
 {
@@ -131,7 +131,7 @@ bool FMurimFootpathDressingTest::RunTest(const FString&)
 	const TArray<FVector> Ends{{0, 0, 0}, {200, 0, 0}};
 	const TMap<FString, int32> Places{{TEXT("shop"), 0}};
 	const FMurimFootpathObstacle Sail{{100, 120, 0}, {100, 32, 80}, 45};
-	if (!TestTrue(TEXT("T-CORE-44 rotated hanging sail"), Paths.Build(Ends, {{0, 1}}, Places, {}, {Sail})))
+	if (!TestTrue(TEXT("T-CORE-49 rotated hanging sail"), Paths.Build(Ends, {{0, 1}}, Places, {}, {Sail})))
 	{
 		return false;
 	}
