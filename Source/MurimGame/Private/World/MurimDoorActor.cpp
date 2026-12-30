@@ -62,7 +62,10 @@ struct FSweptRangeY
 	{
 	}
 
-	bool Contains(double Y) const { return Y > Min && Y < Max; }
+	bool Contains(double Y) const
+	{
+		return Y > Min && Y < Max;
+	}
 };
 
 /** Lets the ghost camera through a door's own leaves while in scope, then restores their responses. */
@@ -104,7 +107,10 @@ struct FLeafSwing
 	double AngleDeg = 0.0;
 	double ReachCm = 0.0; // Radius of the body with its margin
 
-	bool IsTouching(const FVector2D& Point) const { return DistanceToLeaf(Point, LengthCm, AngleDeg) < ReachCm; }
+	bool IsTouching(const FVector2D& Point) const
+	{
+		return DistanceToLeaf(Point, LengthCm, AngleDeg) < ReachCm;
+	}
 	bool IsInPathToClosed(const FVector2D& Point) const
 	{
 		if (Point.SizeSquared() >= FMath::Square(LengthCm + ReachCm))
@@ -214,9 +220,9 @@ void ConfigureSecondaryLeafPair(const FSecondaryLeafLayoutParams& Params, const 
 		{
 			Params.Mesh->SetVisibility(Params.bPaired);
 		}
-		const ECollisionEnabled::Type TargetCollision =
-		    (Params.bPaired && Params.bHasStaticMesh) ? ECollisionEnabled::QueryAndPhysics
-		                                              : ECollisionEnabled::NoCollision;
+		const ECollisionEnabled::Type TargetCollision = (Params.bPaired && Params.bHasStaticMesh)
+		                                                    ? ECollisionEnabled::QueryAndPhysics
+		                                                    : ECollisionEnabled::NoCollision;
 		if (Params.Mesh->GetCollisionEnabled() != TargetCollision)
 		{
 			Params.Mesh->SetCollisionEnabled(TargetCollision);
@@ -469,8 +475,9 @@ void AMurimDoorActor::ConfigureGeometryLayout()
 	const double SlideDistCm = bSliding ? (VCfg.SlideDistanceCm * static_cast<double>(HingeSign)) : 0.0;
 	const double PrimaryBoxCenterX = bSliding ? 0.0 : (LeafWidthCm * 0.5);
 	const FVector LeafExtent(LeafWidthCm * 0.5, HalfThicknessCm, HeightCm * 0.5);
-	ConfigureDoorLeafBox(PrimaryLeafCollisionBox,
-	                     FDoorBoxBoundsSpec{LeafExtent, FVector(PrimaryBoxCenterX, 0.0, HeightCm * 0.5), !bHasStaticMesh});
+	ConfigureDoorLeafBox(
+	    PrimaryLeafCollisionBox,
+	    FDoorBoxBoundsSpec{LeafExtent, FVector(PrimaryBoxCenterX, 0.0, HeightCm * 0.5), !bHasStaticMesh});
 	ConfigureSecondaryLeafPair(
 	    FSecondaryLeafLayoutParams{SecondaryLeafPivot, SecondaryLeafMesh, SecondaryLeafCollisionBox, SpanCm, bPaired,
 	                               bHasStaticMesh},
@@ -624,7 +631,6 @@ FVector AMurimDoorActor::LeafNormal(const FVector& Feet, bool bLeftLeaf, double 
 FVector AMurimDoorActor::PalmOnLeaf(const FVector& Feet, bool bLeftLeaf, double HeightCm, double AheadSec,
                                     double& Turned) const
 {
-	constexpr double PalmCm = 2.0;
 	constexpr double EdgeCm = 12.0; // The palm lies this far in from the free edge
 	const FMurimDoorVariantConfig& Variant = DoorConfig.Variants[FMath::Clamp(static_cast<int32>(DoorVariant), 0, 3)];
 	const FVector From = GetActorTransform().InverseTransformPosition(Feet);
@@ -688,7 +694,6 @@ bool AMurimDoorActor::IsAnyoneInLeafPath(const FMurimDoorBody* Hero, bool bOnlyT
 double AMurimDoorActor::GetPaceShare() const
 {
 	constexpr double SlowUntil = 0.35;
-	constexpr double SlowShare = 0.40;
 	return bPulled && DoorModel.GetOpenAmount01() < SlowUntil ? SlowShare : 1.0;
 }
 

@@ -1,5 +1,7 @@
 #include "Residents/MurimResidentMoveSubsystem.h"
 #include "../Core/MurimStartupWorldGuard.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "Residents/MurimFooting.h"
 #include "Residents/MurimResidentActor.h"
@@ -25,10 +27,13 @@ constexpr double HandHeightCm = 105.0;
 constexpr double PalmAheadCm = 1.0; // The upright palm lies about this far ahead of the wrist
 constexpr double WristBelowCm = 6.0;
 constexpr double SpareCm = 1.5;
-constexpr double MostReachCm = 48.0; // With an elbow that still bends
-constexpr double MostStepInCm =
-    70.0;                          // Whoever stands further off, as at a wide gate, lets the leaf open without a hand
-constexpr double StepInSec = 0.55; // On top, for the furthest
+constexpr double MostReachCm = 48.0;   // With an elbow that still bends
+constexpr double MostStepInCm = 110.0; // Two steps. No landing of the city is further off, see T-ENG-82
+constexpr double MostStepBackCm = 45.0;
+constexpr double StepInCmPerSec = 127.0;
+constexpr double MostAsideCm = 26.0;   // From the middle of the body to the hand on its own side
+constexpr double BundleTurnDeg = 75.0; // With less, somebody's bundle comes to the leaf before the hand
+constexpr double BundleGapCm = 2.0;    // Between the leaf and the nearest corner of the bundle
 constexpr double HandSec = 0.40;
 constexpr double OnLeafShare = 0.34; // Of every door clip, when the palm is up against the leaf
 constexpr double QuickStepSec = 0.20;
@@ -281,13 +286,19 @@ bool UMurimResidentMoveSubsystem::SettleAt(AMurimResidentActor& Person, const FS
 	}
 	const FVector Top = Middle + FVector(0.0, 0.0, Settle.TopCm);
 	FMurimFooting Footing(*Person.GetWorld(), &Person);
-	Footing.IgnoreFurniture(Top, Settle.HalfCm, Facing.Yaw);
+	Footing.IgnoreFurniture(Top, Settle.HalfCm, Facing.Yaw, Settle.TopCm);
 	Feet.Z = Middle.Z;
 	if (!Footing.FloorAt(Feet, Feet.Z) || !Footing.CanStand(Feet))
 	{
 		return false;
 	}
-	FErrand& Errand = Errands.Add(&Person, FErrand{});
+	FErrand& Errand = Errands.FindOrAdd(&Person);
+	Errand.Door.Reset(); // An arm that is still out comes back on the way
+	GiveUp(Errand);
+	Errand.SpeedCmPerSec = 0.0;
+	Errand.SettleSec = 0.0;
+	Errand.bTriedToFetch = false;
+	Errand.bOtherExit = false;
 	Errand.GoCm = Feet;
 	Errand.FaceYawDeg = Facing.Yaw;
 	Errand.PaceCmPerSec = 70.0;
@@ -444,49 +455,155 @@ bool UMurimResidentMoveSubsystem::Rest(AMurimResidentActor* Person)
 	return true;
 }
 
-double UMurimResidentMoveSubsystem::UseDoor(AMurimResidentActor* Person, AMurimDoorActor* Door)
+double UMurimResidentMoveSubsystem::DoorTurnDeg(const AMurimResidentActor& Person)
 {
-	using namespace MurimResidentErrands;
-	if (!CanAct(Person) || !IsValid(Door) || Door->GetDoorModel().GetOpenAmount01() > 0.0)
+	const UMurimResidentAnimInstance* Anim = Person.GetAnim();
+	if (!Anim || !Person.GetMoves().HoldsBundle())
 	{
 		return 0.0;
 	}
-	const FVector Feet = Person->GetActorLocation();
-	const bool bPull = Door->OpensTowards(Feet);
-	const EMurimResidentMove Move = Door->GetDoorVariant() == EMurimDoorVariant::SlidingLattice
-	                                    ? EMurimResidentMove::DoorSlide
-	                                    : (bPull ? EMurimResidentMove::DoorPull : EMurimResidentMove::DoorPush);
-	const bool bLeft = Person->GetAnim()->LeadsWithLeft(Move);
+	const double Side = Anim->LeadsWithLeft(EMurimResidentMove::DoorPush) ? 1.0 : -1.0;
+	return Side * MurimResidentErrands::BundleTurnDeg;
+}
+
+bool UMurimResidentMoveSubsystem::IsAtDoor(const AMurimResidentActor& Person) const
+{
+	const FErrand* Errand = Errands.Find(const_cast<AMurimResidentActor*>(&Person));
+	return Errand && Errand->bAtDoor;
+}
+
+bool UMurimResidentMoveSubsystem::IsReaching(const AMurimResidentActor& Person) const
+{
+	return IsAtDoor(Person) && Errands.FindChecked(const_cast<AMurimResidentActor*>(&Person)).Door.IsValid();
+}
+
+namespace MurimResidentErrands
+{
+EMurimResidentMove MoveFor(const AMurimDoorActor& Door, bool bPull)
+{
+	if (Door.GetDoorVariant() == EMurimDoorVariant::SlidingLattice)
+	{
+		return EMurimResidentMove::DoorSlide;
+	}
+	return bPull ? EMurimResidentMove::DoorPull : EMurimResidentMove::DoorPush;
+}
+
+/** How far the bundle goes ahead of the body once that is turned. */
+double BundleAheadCm(const AMurimResidentActor& Person, double TurnDeg)
+{
+	const FRotator Turn(0.0, TurnDeg, 0.0);
+	double Most = 0.0;
+	for (const FVector& Corner : UMurimResidentMoveSubsystem::BundleCornersCm(Person))
+	{
+		const FVector InBody = Person.GetActorTransform().InverseTransformPosition(Corner);
+		Most = FMath::Max(Most, Turn.RotateVector(InBody).X);
+	}
+	return Most;
+}
+} // namespace MurimResidentErrands
+
+TArray<FVector, TInlineAllocator<8>> UMurimResidentMoveSubsystem::BundleCornersCm(const AMurimResidentActor& Person)
+{
+	TArray<FVector, TInlineAllocator<8>> Out;
+	const UStaticMeshComponent* Bundle = Person.GetThing(EMurimResidentThing::Bundle);
+	const UStaticMesh* Shape = Bundle ? Bundle->GetStaticMesh() : nullptr;
+	if (Shape)
+	{
+		// The bounds are widened for what its surface may be moved by. The cloth itself ends before that.
+		const FBox Wide = Shape->GetBoundingBox();
+		const FVector Least = Wide.Min + Shape->GetNegativeBoundsExtension();
+		const FVector Most = Wide.Max - Shape->GetPositiveBoundsExtension();
+		for (int32 Corner = 0; Corner < 8; ++Corner)
+		{
+			Out.Add(Bundle->GetComponentTransform().TransformPosition(FVector(
+			    (Corner & 1) ? Most.X : Least.X, (Corner & 2) ? Most.Y : Least.Y, (Corner & 4) ? Most.Z : Least.Z)));
+		}
+	}
+	return Out;
+}
+
+namespace MurimResidentErrands
+{
+/** The hand for a leaf, and how the body has to move so that it gets there. */
+struct FHandPlan
+{
+	EMurimResidentMove Move = EMurimResidentMove::DoorPush;
+	bool bLeft = false;
+	double HandUpCm = 0.0;
+	double LacksCm = 0.0;
+	FVector StepCm = FVector::ZeroVector;
+};
+
+FHandPlan PlanHand(const AMurimResidentActor& Person, const AMurimDoorActor& Door)
+{
+	FHandPlan Plan;
+	const UMurimResidentAnimInstance& Anim = *Person.GetAnim();
+	const FVector Feet = Person.GetActorLocation();
+	const bool bBundle = Person.GetMoves().HoldsBundle();
+	const double TurnDeg = UMurimResidentMoveSubsystem::DoorTurnDeg(Person);
+	Plan.Move = MoveFor(Door, Door.OpensTowards(Feet));
+	Plan.bLeft = bBundle ? TurnDeg > 0.0 : Anim.LeadsWithLeft(Plan.Move);
 	double Turned = 0.0;
-	const FVector Across = Door->GetActorRightVector();
-	const FVector ToPalm = Door->PalmOnLeaf(Feet, bLeft, HandHeightCm, 0.0, Turned) - Feet;
+	const FVector Across = Door.GetActorRightVector();
+	const FVector ToPalm = Door.PalmOnLeaf(Feet, Plan.bLeft, HandHeightCm, 0.0, Turned) - Feet;
 	const double Off = ToPalm | Across;
 	const FVector Ahead = Across * FMath::Sign(Off); // They face the door by the time the hand is there
-	FVector Wrist(0.0, ToPalm | FVector(-Ahead.Y, Ahead.X, 0.0), HandHeightCm - WristBelowCm);
-	const double Reach =
-	    FMath::Min(MostReachCm, Person->GetAnim()->GetReachCm(Move, bLeft, OnLeafShare, Wrist) + PalmAheadCm - SpareCm);
-	const double Lacks = FMath::Max(0.0, FMath::Abs(Off) - Reach);
-	if (Lacks > MostStepInCm || !Person->CanDo(Move) || !Person->Do(Move) || Person->GetMoves().GetMove() != Move)
+	const FVector Right(-Ahead.Y, Ahead.X, 0.0);
+	const double Aside = ToPalm | Right;
+	// From a landing beside the door they also step sideways, so that the arm does not have to cross the body.
+	const double SideStep =
+	    Aside - (Plan.bLeft ? FMath::Clamp(Aside, -MostAsideCm, 0.0) : FMath::Clamp(Aside, 0.0, MostAsideCm));
+	FVector Wrist(0.0, Aside - SideStep, HandHeightCm - WristBelowCm);
+	const double Reach = Anim.GetReachCm(bBundle ? EMurimResidentMove::PickUp : Plan.Move, Plan.bLeft,
+	                                     bBundle ? 1.0 : OnLeafShare, Wrist, TurnDeg) +
+	                     PalmAheadCm - SpareCm;
+	Plan.LacksCm = bBundle
+	                   // The bundle stays off the leaf, and a landing can be too close for that.
+	                   ? FMath::Max(-MostStepBackCm,
+	                                FMath::Abs(Off) - FMath::Max(Reach, BundleAheadCm(Person, TurnDeg) + BundleGapCm))
+	                   : FMath::Max(0.0, FMath::Abs(Off) - FMath::Min(MostReachCm, Reach));
+	Plan.HandUpCm = Wrist.Z + WristBelowCm;
+	Plan.StepCm = Ahead * Plan.LacksCm + Right * SideStep;
+	return Plan;
+}
+} // namespace MurimResidentErrands
+
+double UMurimResidentMoveSubsystem::UseDoor(AMurimResidentActor* Person, AMurimDoorActor* Door)
+{
+	using namespace MurimResidentErrands;
+	if (!CanAct(Person) || !IsValid(Door) || Door->GetDoorModel().GetOpenAmount01() > 0.0 ||
+	    !Person->GetMoves().CanLeave())
+	{
+		return 0.0; // Nobody gets up or puts something away for a hand on a door
+	}
+	const FErrand* Before = Errands.Find(Person);
+	if (Before && Before->HandWeight > 0.0)
+	{
+		return 0.0; // The arm is still coming back from the last one
+	}
+	const bool bBundle = Person->GetMoves().HoldsBundle();
+	const FHandPlan Plan = PlanHand(*Person, *Door);
+	if (Plan.LacksCm > MostStepInCm || (!bBundle && !(Person->CanDo(Plan.Move) && Person->Do(Plan.Move))))
 	{
 		return 0.0;
 	}
 	FErrand& Errand = Errands.FindOrAdd(Person);
 	Errand.Door = Door;
-	if (bPull)
-	{
-		Door->PullGently();
-	}
+	Errand.bPulls = Door->OpensTowards(Person->GetActorLocation());
 	Errand.DoorSec = 0.0;
 	Errand.HandWeight = 0.0;
 	Errand.LeanCm = 0.0;
 	Errand.bShort = false;
 	Errand.bAtDoor = true;
-	Errand.bLeftHand = bLeft;
-	Errand.HandUpCm = Wrist.Z + WristBelowCm;
+	Errand.bLeftHand = Plan.bLeft;
+	Errand.HandUpCm = Plan.HandUpCm;
 	// Up to the leaf and back out of its swing. The body's place on the route stays the same.
-	Errand.ReachSec = HandSec + StepInSec * Lacks / MostStepInCm;
-	Person->SkipTo(FMath::Max(0.0, OnLeafShare * Person->GetAnim()->GetLengthSec(Move) - Errand.ReachSec));
-	Errand.SwayCm = Across * (FMath::Sign(Off) * Lacks);
+	Errand.ReachSec = HandSec + Plan.StepCm.Size() / StepInCmPerSec;
+	if (!bBundle)
+	{
+		Person->SkipTo(FMath::Max(0.0, OnLeafShare * Person->GetAnim()->GetLengthSec(Plan.Move) - Errand.ReachSec));
+	}
+	Errand.SwayCm = Plan.StepCm;
 	Person->GetAnim()->SetSway(Errand.SwayCm, 0.33 * Errand.ReachSec);
 	Person->GetAnim()->SetStepSeconds(QuickStepSec);
 	return Errand.ReachSec;

@@ -1,4 +1,5 @@
 #include "Residents/MurimFooting.h"
+#include "Components/InstancedStaticMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Core/MurimCollisionChannels.h"
 #include "Core/MurimGameMode.h"
@@ -79,30 +80,70 @@ FMurimFooting FMurimFooting::ForPassingPlan(const AActor& Companion) const
 	return Plan;
 }
 
-void FMurimFooting::IgnoreFurniture(const FVector& TopMiddle, const FVector2D& HalfCm, double YawDeg)
+void FMurimFooting::IgnoreInstances(const UInstancedStaticMeshComponent& Batch, const TSet<int32>& Seats,
+                                    const FVector& Place)
+{
+	constexpr double NearCm = 400.0;
+	Query.AddIgnoredComponent(&Batch);
+	const TArray<FBodyInstance*>& Bodies = Batch.GetInstanceBodies();
+	for (int32 Index = 0; Index < Bodies.Num(); ++Index)
+	{
+		const FBodyInstance* Body = Bodies[Index];
+		if (Body && Body->IsValidBodyInstance() && !Seats.Contains(Index) &&
+		    FVector::DistSquared(Body->GetUnrealWorldTransform().GetLocation(), Place) < NearCm * NearCm)
+		{
+			StillThere.Add(Body);
+		}
+	}
+}
+
+void FMurimFooting::IgnoreFurniture(const FVector& TopMiddle, const FVector2D& HalfCm, double YawDeg,
+                                    double OverFloorCm)
 {
 	constexpr double SameTopCm = 6.0; // A cover or a hollow in the seat
 	const FQuat Facing = FRotator(0.0, YawDeg, 0.0).Quaternion();
-	const FVector Slack(0.0, 0.0, SameTopCm);
+	const FVector Over(0.0, 0.0, SameTopCm);
+	const FVector Under(0.0, 0.0, FMath::Clamp(OverFloorCm - 1.0, 0.5, SameTopCm)); // Never down to the floor itself
 	TArray<FOverlapResult> Found;
-	World.OverlapMultiByChannel(Found, TopMiddle, Facing, ECC_Pawn,
-	                            FCollisionShape::MakeBox(FVector(HalfCm.X, HalfCm.Y, SameTopCm)), Query, Response);
-	for (const FOverlapResult& Each : Found)
+	World.OverlapMultiByChannel(Found, TopMiddle + 0.5 * (Over - Under), Facing, ECC_Pawn,
+	                            FCollisionShape::MakeBox(FVector(HalfCm.X, HalfCm.Y, 0.5 * (Over + Under).Z)), Query,
+	                            Response);
+	// Only what carries the body: its top is at the height of the seat. A wall or a cabinet beside it is higher.
+	const auto Carries = [&](const FBodyInstance* Body)
 	{
-		auto* Piece = Cast<UStaticMeshComponent>(Each.GetComponent());
-		// Only what carries the body: its top is at the height of the seat. A wall or a cabinet beside it is higher.
 		for (const FVector2D& Share : {FVector2D(0.0, 0.0), FVector2D(0.5, 0.0), FVector2D(-0.5, 0.0),
 		                               FVector2D(0.0, 0.5), FVector2D(0.0, -0.5)})
 		{
 			const FVector At = TopMiddle + Facing.RotateVector(FVector(HalfCm.X * Share.X, HalfCm.Y * Share.Y, 0.0));
 			FHitResult Top;
-			if (Piece && Piece->LineTraceComponent(Top, At + Slack, At - Slack, FCollisionQueryParams()) &&
+			if (Body && Body->IsValidBodyInstance() && Body->LineTrace(Top, At + Over, At - Under, false) &&
 			    !Top.bStartPenetrating && Top.ImpactNormal.Z > 0.7)
 			{
-				Query.AddIgnoredComponent(Piece);
-				break;
+				return true;
 			}
 		}
+		return false;
+	};
+	TMap<const UInstancedStaticMeshComponent*, TSet<int32>> Batches;
+	for (const FOverlapResult& Each : Found)
+	{
+		const auto* Piece = Cast<UStaticMeshComponent>(Each.GetComponent());
+		if (const auto* Batch = Cast<UInstancedStaticMeshComponent>(Piece))
+		{
+			const TArray<FBodyInstance*>& Bodies = Batch->GetInstanceBodies();
+			if (Bodies.IsValidIndex(Each.ItemIndex) && Carries(Bodies[Each.ItemIndex]))
+			{
+				Batches.FindOrAdd(Batch).Add(Each.ItemIndex);
+			}
+		}
+		else if (Piece && Carries(Piece->GetBodyInstance()))
+		{
+			Query.AddIgnoredComponent(Piece);
+		}
+	}
+	for (const auto& Pair : Batches)
+	{
+		IgnoreInstances(*Pair.Key, Pair.Value, TopMiddle);
 	}
 }
 
@@ -177,6 +218,13 @@ bool FMurimFooting::FloorAt(const FVector& At, double& FloorCm) const
 bool FMurimFooting::CanStand(const FVector& Feet, float MarginCm) const
 {
 	const auto Shape = FCollisionShape::MakeCapsule(RadiusCm + MarginCm, MurimFooting::HalfCm + MarginCm);
+	for (const FBodyInstance* Body : StillThere)
+	{
+		if (Body->OverlapTest(Feet + MurimFooting::Centre, FQuat::Identity, Shape))
+		{
+			return false;
+		}
+	}
 	return !MeetsParkedHero(Feet, Feet, MarginCm) &&
 	       !World.OverlapBlockingTestByChannel(Feet + MurimFooting::Centre, FQuat::Identity, ECC_Pawn, Shape, Query,
 	                                           Response);
@@ -185,6 +233,14 @@ bool FMurimFooting::CanStand(const FVector& Feet, float MarginCm) const
 bool FMurimFooting::Clear(const FVector& From, const FVector& To) const
 {
 	const auto Shape = FCollisionShape::MakeCapsule(RadiusCm, MurimFooting::HalfCm);
+	for (const FBodyInstance* Body : StillThere)
+	{
+		FHitResult Hit;
+		if (Body->Sweep(Hit, From + MurimFooting::Centre, To + MurimFooting::Centre, FQuat::Identity, Shape, false))
+		{
+			return false;
+		}
+	}
 	return !MeetsParkedHero(From, To) &&
 	       !(Doors && Doors->EntersClosingSweep(From, {To, RadiusCm, 2.0 * HalfHeightCm})) &&
 	       !World.SweepTestByChannel(From + MurimFooting::Centre, To + MurimFooting::Centre, FQuat::Identity, ECC_Pawn,

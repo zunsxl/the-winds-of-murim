@@ -329,7 +329,8 @@ bool FMurimResidentInterruptions::RunTest(const FString&)
 		const FVector Start = City.Person->GetActorLocation();
 		if (City.Travel->WalkToPlace(City.Person, Name))
 		{
-			for (int32 I = 0; I < 60; ++I)
+			// Up to the leaf, the hand on it, and out of its swing again takes a good 2 sec at this gate.
+			for (int32 I = 0; I < 110; ++I)
 			{
 				City.Step(.05f);
 				if (FVector::Dist2D(City.Person->GetActorLocation(), Start) > 85.0)

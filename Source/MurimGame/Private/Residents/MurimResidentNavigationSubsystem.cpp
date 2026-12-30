@@ -9,6 +9,7 @@
 #include "Residents/MurimResidentActor.h"
 #include "Residents/MurimResidentAnimInstance.h"
 #include "Residents/MurimResidentMoveSubsystem.h"
+#include "Residents/MurimResidentPlayer.h"
 #include "World/MurimDoorActor.h"
 #include "World/MurimDoorRegistrySubsystem.h"
 
@@ -25,6 +26,7 @@ constexpr double StairShare = 0.65;  // Of the pace on level ground
 constexpr double FreeTurnDeg = 30.0; // Up to here a turn costs no speed
 constexpr double StandTurnDeg = 34.0;
 constexpr double ReachTurnDeg = 50.0;
+constexpr double BundleFacesDeg = 8.0;
 constexpr double LookAheadCm = 32.0;
 constexpr double PlanAheadCm = 160.0;
 constexpr double WaitLimitSec = 2.0;
@@ -284,6 +286,8 @@ bool UMurimResidentNavigationSubsystem::Request(AMurimResidentActor& Walker, int
 	FWalk NewWalk;
 	NewWalk.GoalPoint = Goal;
 	NewWalk.Destination = Destination;
+	NewWalk.StartCm = Start;
+	NewWalk.bSetOff = bFinishCrossing;
 	if (!Plan(FMurimFooting(Walker, Footpaths), Start, NewWalk))
 	{
 		return false;
@@ -347,8 +351,8 @@ void UMurimResidentNavigationSubsystem::ReleaseDoor(AMurimResidentActor& Walker,
 	Walk.Door.Reset();
 	Walk.Passing.Reset();
 	Walk.LastOpenAmount = 0.0;
+	Walk.TurnBackSec = 0.0;
 	Walk.bCrossing = false;
-	Walk.bHandAsked = false;
 	Walk.HandSec = 0.0;
 	if (Walk.bHandReaches)
 	{
@@ -611,6 +615,10 @@ bool UMurimResidentNavigationSubsystem::PrepareRun(AMurimResidentActor& Walker, 
 				return false;
 			}
 			Door->BeginPassage(&Walker);
+			if (Walk.bHandReaches && Door->OpensTowards(Walker.GetActorLocation()))
+			{
+				Door->PullGently();
+			}
 			Walk.Door = Door;
 		}
 		const FMurimDoorStateModel& Model = Walk.Door->GetDoorModel();
@@ -709,9 +717,14 @@ bool UMurimResidentNavigationSubsystem::OpensLater(const FLeg& Leg) const
 	{
 		return false;
 	}
-	const auto* Registry = GetWorld()->GetSubsystem<UMurimDoorRegistrySubsystem>();
-	const AMurimDoorActor* Door = Registry ? Registry->FindDoorById(Footpaths.GetLinks()[Leg.Link].DoorId) : nullptr;
+	const AMurimDoorActor* Door = DoorOf(Leg);
 	return !Door || !Door->GetDoorModel().IsFullyOpen();
+}
+
+AMurimDoorActor* UMurimResidentNavigationSubsystem::DoorOf(const FLeg& Leg) const
+{
+	const auto* Registry = GetWorld()->GetSubsystem<UMurimDoorRegistrySubsystem>();
+	return Registry && Leg.Link != INDEX_NONE ? Registry->FindDoorById(Footpaths.GetLinks()[Leg.Link].DoorId) : nullptr;
 }
 
 double UMurimResidentNavigationSubsystem::SpeedAhead(const FWalk& Walk, double LeftCm, double PaceCmPerSec,
@@ -759,37 +772,54 @@ bool UMurimResidentNavigationSubsystem::IsOpenedByOther(const AMurimResidentActo
 	return false;
 }
 
+/** False when there is no closed leaf to put it on. */
+bool UMurimResidentNavigationSubsystem::SendHand(AMurimResidentActor& Walker, FWalk& Walk, double Seconds) const
+{
+	AMurimDoorActor* Door = DoorOf(Walk.Legs[Walk.Next]);
+	if (!Door || Door->GetDoorModel().GetOpenAmount01() > 0.0)
+	{
+		return false;
+	}
+	Walk.HandSec = GetWorld()->GetSubsystem<UMurimResidentMoveSubsystem>()->UseDoor(&Walker, Door);
+	Walk.bHandReaches = Walk.HandSec > 0.0;
+	Walk.WaitSec += Walk.bHandReaches ? 0.0 : Seconds;
+	return true;
+}
+
 /**
- * The leaf opens without a hand for somebody with the bundle in both arms, for a gate that is too wide for a step and
- * an arm, for a door that is already moving, and for a person without the clip. See UseDoor.
+ * A closed leaf only goes once a hand lies on it. One that somebody has left moving goes by itself. Where no hand gets
+ * to, WaitSec runs up as before any other obstruction, and the way round is taken.
  */
 bool UMurimResidentNavigationSubsystem::ReachesForDoor(AMurimResidentActor& Walker, FWalk& Walk, double Seconds) const
 {
 	const FLeg& Leg = Walk.Legs[Walk.Next];
-	if (Walk.Door.IsValid() || Walk.Passing.IsSet() || Walk.bCrossing || !OpensLater(Leg))
+	auto* Bodies = GetWorld()->GetSubsystem<UMurimResidentMoveSubsystem>();
+	if (!Bodies || Walk.Door.IsValid() || Walk.Passing.IsSet() || Walk.bCrossing || !OpensLater(Leg))
 	{
 		return false;
 	}
-	if (!Walk.bHandReaches && IsOpenedByOther(Walker, Leg.Link))
+	Walk.bHandReaches &= Bodies->IsReaching(Walker);
+	if (Walker.IsHeld() || (!Walk.bHandReaches && IsOpenedByOther(Walker, Leg.Link)))
 	{
 		return true;
 	}
-	auto* Bodies = GetWorld()->GetSubsystem<UMurimResidentMoveSubsystem>();
-	if (!Walk.bHandAsked)
+	if (!Walk.bHandReaches)
 	{
-		const auto* Registry = GetWorld()->GetSubsystem<UMurimDoorRegistrySubsystem>();
-		AMurimDoorActor* Door = !Registry ? nullptr : Registry->FindDoorById(Footpaths.GetLinks()[Leg.Link].DoorId);
-		Walk.bHandAsked = true;
-		Walk.HandSec = Bodies && Door ? Bodies->UseDoor(&Walker, Door) : 0.0;
-		Walk.bHandReaches = Walk.HandSec > 0.0;
+		return SendHand(Walker, Walk, Seconds);
 	}
-	else
-	{
-		Walk.HandSec -= Seconds;
-	}
+	Walk.HandSec -= Seconds;
 	// The errand counts the same seconds upwards and has just looked at the hand.
-	const bool bWaits = Walk.bHandReaches && Bodies && Bodies->IsHandShort(Walker);
-	return Walk.HandSec > (bWaits ? -UMurimResidentMoveSubsystem::MostLateSec : 0.0) + UE_KINDA_SMALL_NUMBER;
+	if (Walk.HandSec > UE_KINDA_SMALL_NUMBER || !Bodies->IsHandShort(Walker))
+	{
+		return Walk.HandSec > UE_KINDA_SMALL_NUMBER;
+	}
+	if (Walk.HandSec < -UMurimResidentMoveSubsystem::MostLateSec)
+	{
+		Bodies->CancelReach(&Walker);
+		Walk.bHandReaches = false;
+		Walk.WaitSec += UMurimResidentMoveSubsystem::MostLateSec;
+	}
+	return true;
 }
 
 /** Out of bed and clear of it, with everything that comes along. Asks for what is missing. */
@@ -797,6 +827,64 @@ bool UMurimResidentNavigationSubsystem::IsReady(AMurimResidentActor& Walker) con
 {
 	auto* Bodies = GetWorld()->GetSubsystem<UMurimResidentMoveSubsystem>();
 	return (!Bodies || Bodies->GetClear(Walker)) && Walker.GetReadyToWalk();
+}
+
+bool UMurimResidentNavigationSubsystem::SetsOff(AMurimResidentActor& Walker, FWalk& Walk)
+{
+	if (!Walk.bSetOff)
+	{
+		// Whoever could not leave a bed the way they came stands somewhere else than the plan supposed.
+		constexpr double SamePlaceCm = 1.0;
+		const FVector Feet = Walker.GetActorLocation();
+		Walk.bSetOff = true;
+		if (FVector::Dist2D(Feet, Walk.StartCm) > SamePlaceCm && !Plan(FMurimFooting(Walker, Footpaths), Feet, Walk))
+		{
+			Finish(Walker, Walk, EMurimWalkState::Blocked);
+			return false;
+		}
+	}
+	if (Walk.Legs.IsEmpty())
+	{
+		Finish(Walker, Walk, EMurimWalkState::Arrived);
+		return false;
+	}
+	return true;
+}
+
+/**
+ * Side on to the leaf a moment ago, somebody with the bundle first faces the way and puts both feet down. A foot still
+ * in the air would have to hurry over the sill.
+ */
+bool UMurimResidentNavigationSubsystem::TurnsBack(const AMurimResidentActor& Walker, FWalk& Walk, double TurnLeftDeg,
+                                                  double Seconds)
+{
+	constexpr double FacesDeg = 2.0;
+	constexpr double MostSec = 3.0;
+	const UMurimResidentAnimInstance* Anim = Walker.GetAnim();
+	if (!Walk.Door.IsValid() || Walk.bCrossing || !Walker.GetMoves().HoldsBundle() || Walk.TurnBackSec > MostSec)
+	{
+		return false;
+	}
+	Walk.TurnBackSec += Walk.Door->GetDoorModel().IsFullyOpen() ? Seconds : 0.0;
+	return FMath::Abs(TurnLeftDeg) > FacesDeg || (Anim && Anim->IsPosed() && !Anim->GetPlayer().GetSteps().IsSettled());
+}
+
+/** Along the way, but side on to a leaf for somebody with the bundle in both arms. */
+FVector UMurimResidentNavigationSubsystem::HeadingAtDoor(const AMurimResidentActor& Walker, const FWalk& Walk,
+                                                         bool bDoorAhead, bool& bSideways) const
+{
+	const auto* Bodies = GetWorld()->GetSubsystem<UMurimResidentMoveSubsystem>();
+	const double Turn = Bodies && (bDoorAhead || Bodies->IsAtDoor(Walker)) ? Bodies->DoorTurnDeg(Walker) : 0.0;
+	const AMurimDoorActor* Door = Turn == 0.0 ? nullptr : DoorOf(Walk.Legs[Walk.Next]);
+	bSideways = Door != nullptr;
+	if (!Door)
+	{
+		return HeadingOf(Walker.GetActorLocation(), Walk);
+	}
+	// From the leaf and not from the way to it, or the bundle comes too close.
+	const FVector Across = Door->GetActorRightVector();
+	const double Side = (Door->GetActorLocation() - Walker.GetActorLocation()) | Across;
+	return (Across * FMath::Sign(Side)).RotateAngleAxis(Turn, FVector::UpVector);
 }
 
 void UMurimResidentNavigationSubsystem::Advance(AMurimResidentActor& Walker, FWalk& Walk, double Seconds)
@@ -808,13 +896,18 @@ void UMurimResidentNavigationSubsystem::Advance(AMurimResidentActor& Walker, FWa
 		Walk.SpeedCmPerSec = 0.0;
 		return; // Out of bed, tools in hand
 	}
-	const FVector Start = Walker.GetActorLocation();
-	FRotator Facing;
-	const double TurnLeft = TurnTowards(Walker, HeadingOf(Start, Walk), Seconds, Walk.YawSpeed, Facing);
-	const double Share = PaceShare(TurnLeft);
-	const bool bFaces = FMath::Abs(TurnLeft) < ReachTurnDeg;
+	if (!SetsOff(Walker, Walk))
+	{
+		return;
+	}
 	const FLeg& Leg = Walk.Legs[Walk.Next];
 	const bool bDoorAhead = !Walk.Door.IsValid() && !Walk.Passing.IsSet() && OpensLater(Leg);
+	bool bSideways = false;
+	const FVector Heading = HeadingAtDoor(Walker, Walk, bDoorAhead, bSideways);
+	FRotator Facing;
+	const double TurnLeft = TurnTowards(Walker, Heading, Seconds, Walk.YawSpeed, Facing);
+	const double Share = TurnsBack(Walker, Walk, TurnLeft, Seconds) ? 0.0 : PaceShare(TurnLeft);
+	const bool bFaces = FMath::Abs(TurnLeft) < (bSideways ? BundleFacesDeg : ReachTurnDeg);
 	const bool bReaches = bFaces ? ReachesForDoor(Walker, Walk, Seconds) : bDoorAhead;
 	if (bReaches || (Share <= 0.0 && !Walk.bCrossing))
 	{
@@ -822,6 +915,10 @@ void UMurimResidentNavigationSubsystem::Advance(AMurimResidentActor& Walker, FWa
 		Walker.SetWalkingSpeed(0.0);
 		Walker.SetWayAhead(0.0, TurnLeft);
 		Walk.SpeedCmPerSec = 0.0;
+		if (Walk.WaitSec >= WaitLimitSec)
+		{
+			Wait(Walker, Walk, FMurimFooting(Walker, Footpaths), Seconds); // No hand gets to this door
+		}
 		return;
 	}
 
@@ -927,13 +1024,9 @@ void UMurimResidentNavigationSubsystem::PassTime(float DeltaTime)
 		{
 			It.RemoveCurrent(); // The door holds only weak requests and notices the loss on its next step.
 		}
-		else if (!It.Value().Legs.IsEmpty())
+		else if (!It.Value().Legs.IsEmpty() || It.Value().State == EMurimWalkState::Walking)
 		{
 			Advance(*Walker, It.Value(), FMath::Min<double>(DeltaTime, 0.25));
-		}
-		else if (It.Value().State == EMurimWalkState::Walking && IsReady(*Walker))
-		{
-			Finish(*Walker, It.Value(), EMurimWalkState::Arrived);
 		}
 	}
 }

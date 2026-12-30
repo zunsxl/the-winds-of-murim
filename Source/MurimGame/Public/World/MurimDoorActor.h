@@ -48,29 +48,54 @@ public:
 	{
 		bPulled = true;
 	}
+	static constexpr double PalmCm = 2.0;     // From the face of the leaf to the joints of a hand that lies on it
+	static constexpr double SlowShare = 0.40; // Of the usual pace, for as long as that takes
 	/** Release on exit or cancellation. The last walker shuts even a door the hero left open. */
 	void EndPassage(AActor* Walker);
 	void ResetDoorToClosed();
 	void StepDoor(float DeltaSeconds, bool bPaused, AMurimGhostCamera* ActiveCamera = nullptr,
 	              double DoorNudgeMarginCm = 18.0);
 	/**
-	 * The same step around a walking hero. A closing door waits until the body is out of the way of its leaves and never
-	 * moves it. A leaf in motion does not block pawns, and an open one blocks them again once the body is clear of it.
+	 * The same step around a walking hero. A closing door waits until the body is out of the way of its leaves and
+	 * never moves it. A leaf in motion does not block pawns, and an open one blocks them again once the body is clear
+	 * of it.
 	 */
 	void StepDoor(float DeltaSeconds, bool bPaused, const FMurimDoorBody& Body);
 
-	const FString& GetDoorId() const { return DoorId; }
-	const FString& GetBuildingId() const { return BuildingId; }
-	EMurimDoorVariant GetDoorVariant() const { return DoorVariant; }
-	double GetClearOpeningCm() const { return ClearOpeningCm; }
-	int32 GetHingeSign() const { return HingeSign; }
-	const FMurimDoorStateModel& GetDoorModel() const { return DoorModel; }
-	bool AreLeavesBlockingPawns() const { return bLeavesBlockPawns; }
+	const FString& GetDoorId() const
+	{
+		return DoorId;
+	}
+	const FString& GetBuildingId() const
+	{
+		return BuildingId;
+	}
+	EMurimDoorVariant GetDoorVariant() const
+	{
+		return DoorVariant;
+	}
+	double GetClearOpeningCm() const
+	{
+		return ClearOpeningCm;
+	}
+	int32 GetHingeSign() const
+	{
+		return HingeSign;
+	}
+	const FMurimDoorStateModel& GetDoorModel() const
+	{
+		return DoorModel;
+	}
+	bool AreLeavesBlockingPawns() const
+	{
+		return bLeavesBlockPawns;
+	}
 	/** A bystander already in the swing can step out. Other walkers wait outside until the leaf passes. */
 	bool EntersClosingSweep(const FVector& From, const FMurimDoorBody& Next) const;
 	/**
-	 * Where a palm meets a leaf at this height over Feet, on the face towards Feet, once the leaf has opened for another
-	 * AheadSec. bLeftLeaf picks between two leaves as Feet sees them. Turned is how far the leaf has gone, 0 to 1.
+	 * Where a palm meets a leaf at this height over Feet, on the face towards Feet, once the leaf has opened for
+	 * another AheadSec. bLeftLeaf picks between two leaves as Feet sees them. Turned is how far the leaf has gone, 0
+	 * to 1.
 	 */
 	FVector PalmOnLeaf(const FVector& Feet, bool bLeftLeaf, double HeightCm, double AheadSec, double& Turned) const;
 	/** Off the face that PalmOnLeaf speaks of, for a leaf that has gone this far. */
@@ -81,13 +106,34 @@ public:
 	{
 		return DoorModel.IsMoving() || !bLeavesBlockPawns || !PassageWalkers.IsEmpty();
 	}
-	FString GetPromptVerb() const { return FString(DoorModel.GetPromptVerb()); }
-	UBoxComponent* GetInteractHitBox() const { return InteractHitBox; }
-	UBoxComponent* GetClearanceZone() const { return ClearanceZone; }
-	USceneComponent* GetPrimaryLeafPivot() const { return PrimaryLeafPivot; }
-	USceneComponent* GetSecondaryLeafPivot() const { return SecondaryLeafPivot; }
-	UStaticMeshComponent* GetPrimaryLeafMesh() const { return PrimaryLeafMesh; }
-	UStaticMeshComponent* GetSecondaryLeafMesh() const { return SecondaryLeafMesh; }
+	FString GetPromptVerb() const
+	{
+		return FString(DoorModel.GetPromptVerb());
+	}
+	UBoxComponent* GetInteractHitBox() const
+	{
+		return InteractHitBox;
+	}
+	UBoxComponent* GetClearanceZone() const
+	{
+		return ClearanceZone;
+	}
+	USceneComponent* GetPrimaryLeafPivot() const
+	{
+		return PrimaryLeafPivot;
+	}
+	USceneComponent* GetSecondaryLeafPivot() const
+	{
+		return SecondaryLeafPivot;
+	}
+	UStaticMeshComponent* GetPrimaryLeafMesh() const
+	{
+		return PrimaryLeafMesh;
+	}
+	UStaticMeshComponent* GetSecondaryLeafMesh() const
+	{
+		return SecondaryLeafMesh;
+	}
 
 private:
 	void ResolveVariantFromMetadata();

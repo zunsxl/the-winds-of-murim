@@ -68,11 +68,13 @@ private:
 		int32 Next = 0;
 		double WaitSec = 0.0;
 		double LastOpenAmount = 0.0;
+		double TurnBackSec = 0.0;
 		double SinceShelterCm = 0.0;
 		double SpeedCmPerSec = 0.0;
 		double YawSpeed = 0.0;
-		double HandSec = 0.0; // Until the hand lies on the leaf
-		bool bHandAsked = false;
+		double HandSec = 0.0;                  // Until the hand lies on the leaf
+		FVector StartCm = FVector::ZeroVector; // Where the plan begins
+		bool bSetOff = false;
 		bool bHandReaches = false;
 		EMurimWalkState State = EMurimWalkState::Walking;
 		bool bCrossing = false;
@@ -91,9 +93,13 @@ private:
 	bool Plan(const FMurimFooting& Footing, const FVector& Start, FWalk& Walk) const;
 	/** The hand comes to a closed leaf before it moves. False as soon as the door may open. */
 	bool ReachesForDoor(AMurimResidentActor& Walker, FWalk& Walk, double Seconds) const;
+	bool SendHand(AMurimResidentActor& Walker, FWalk& Walk, double Seconds) const;
+	FVector HeadingAtDoor(const AMurimResidentActor& Walker, const FWalk& Walk, bool bDoorAhead, bool& bSideways) const;
+	static bool TurnsBack(const AMurimResidentActor& Walker, FWalk& Walk, double TurnLeftDeg, double Seconds);
 	bool IsOpenedByOther(const AMurimResidentActor& Walker, int32 Link) const;
 	FVector HeadingOf(const FVector& Feet, const FWalk& Walk) const;
 	bool OpensLater(const FLeg& Leg) const;
+	AMurimDoorActor* DoorOf(const FLeg& Leg) const;
 	/** The speed that still allows for the corners and stops ahead. OutStopCm is where they stand, below 0 if far off.
 	 */
 	double SpeedAhead(const FWalk& Walk, double LeftCm, double PaceCmPerSec, double& OutStopCm) const;
@@ -104,6 +110,8 @@ private:
 	bool MakeRoom(AMurimResidentActor& Walker, const FLeg& Passage, AMurimResidentActor& Other, FWalk& Return) const;
 	bool TryPass(AMurimResidentActor& Walker, FWalk& Walk);
 	bool ClearOpenLeaf(AMurimResidentActor& Walker, FWalk& Walk, const FMurimFooting& Footing) const;
+	/** Checks that the way begins where the walker stands by now, and plans again if not. False when that ends it. */
+	bool SetsOff(AMurimResidentActor& Walker, FWalk& Walk);
 	bool IsReady(AMurimResidentActor& Walker) const;
 	void Advance(AMurimResidentActor& Walker, FWalk& Walk, double Seconds);
 	struct FPace

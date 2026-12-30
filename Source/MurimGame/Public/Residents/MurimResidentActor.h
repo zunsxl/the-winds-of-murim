@@ -131,6 +131,7 @@ public:
 private:
 	bool IsCovered(const FVector& HeadCm, const UMurimTimeWeatherSubsystem* Weather) const;
 	void SyncMove();
+	bool HasThingsFor(const FMurimResidentClipSpec& Clip) const;
 	void ShowThings(const FMurimResidentClipSpec* Clip);
 	bool AreThingsApart(const FMurimResidentClipSpec* Clip) const;
 	bool AreHandsOnTheWay() const;

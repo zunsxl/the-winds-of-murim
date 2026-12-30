@@ -7,7 +7,9 @@ class AActor;
 class AMurimDoorActor;
 class FMurimFootpaths;
 class UWorld;
+class UInstancedStaticMeshComponent;
 class UMurimDoorRegistrySubsystem;
+struct FBodyInstance;
 
 /** Measured in world centimetres at the feet. Both the editor survey and live walks use these floor rules. */
 struct MURIMGAME_API FMurimFooting
@@ -33,14 +35,18 @@ struct MURIMGAME_API FMurimFooting
 	/** The seat or bed somebody is on the way to: what has its top at this height within the box, and nothing beside
 	 * it.
 	 */
-	void IgnoreFurniture(const FVector& TopMiddle, const FVector2D& HalfCm, double YawDeg);
+	void IgnoreFurniture(const FVector& TopMiddle, const FVector2D& HalfCm, double YawDeg, double OverFloorCm);
 	/** Test a proposed pair of paths before either person moves. Actual steps always see both bodies. */
 	FMurimFooting ForPassingPlan(const AActor& Companion) const;
 
 private:
 	bool Contact(const FVector& At, double& Height) const;
+	void IgnoreInstances(const UInstancedStaticMeshComponent& Batch, const TSet<int32>& Seats, const FVector& Place);
 	bool MeetsParkedHero(const FVector& From, const FVector& To, double MarginCm = 0.0) const;
 	const UWorld& World;
+	// The query can only leave out a whole batch. These are the others of it nearby, and they still count. A footing
+	// lives for one frame at most, and no batch changes in that time.
+	TArray<const FBodyInstance*> StillThere;
 	const FMurimFootpaths* Paths = nullptr;
 	const UMurimDoorRegistrySubsystem* Doors = nullptr;
 	FVector ParkedFeet = FVector::ZeroVector;

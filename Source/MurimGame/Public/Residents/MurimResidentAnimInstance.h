@@ -33,10 +33,24 @@ public:
 	bool LeadsWithLeft(EMurimResidentMove Move) const;
 	/**
 	 * How far ahead of the body that wrist can come, from where the clip has the shoulder. Wrist says how far to the
-	 * right and how high it has to be, and comes back higher for somebody whose arm does not go down that far.
+	 * right and how high it has to be, and comes back higher for somebody whose arm does not go down that far. TurnDeg
+	 * is how far the body is turned from that way ahead, to its right.
 	 */
-	double GetReachCm(EMurimResidentMove Move, bool bLeft, double Share01, FVector& WristCm) const;
+	double GetReachCm(EMurimResidentMove Move, bool bLeft, double Share01, FVector& WristCm,
+	                  double TurnDeg = 0.0) const;
+	/** Time passes for the rules. Whether anybody has made a pose for it shows in IsPosed. */
+	void CountUnposed(double Seconds)
+	{
+		UnposedSec += Seconds;
+	}
+	/** Hands and feet are where the rules think they are. Nobody makes poses for people out of sight. */
+	bool IsPosed() const
+	{
+		return UnposedSec < 0.25;
+	}
 	double GetPointingYawDeg(EMurimResidentMove Move) const;
+	/** As if they had never had this clip. */
+	void ForgetClip(EMurimResidentMove Move);
 	/** 0 when the person has no such clip. */
 	double GetLengthSec(EMurimResidentMove Move) const;
 	double GetWalkCycleCm() const
@@ -107,6 +121,7 @@ private:
 	double StopInCm = -1.0;
 	double YawLeftDeg = 0.0;
 	double StepSec = 0.30;
+	double UnposedSec = 0.0;
 	double SeatLiftCm = 0.0;
 	double Asleep01 = 0.0;
 	double Slim01 = 0.0;

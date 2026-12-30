@@ -3,6 +3,15 @@
 #include "Tests/Runtime/MurimResidentTestFeet.h"
 #include "World/MurimDoorActor.h"
 
+namespace MurimResidentFeet
+{
+/** In sight and in nobody's hands. */
+bool Lies(const UStaticMeshComponent* Piece)
+{
+	return Piece && Piece->IsVisible() && !Piece->GetAttachParent();
+}
+} // namespace MurimResidentFeet
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimResidentInHandTest, "MurimGame.Runtime.Residents.T_ENG_86_InHand",
                                  MurimResidentFeet::Flags)
 bool FMurimResidentInHandTest::RunTest(const FString&)
@@ -37,8 +46,7 @@ bool FMurimResidentInHandTest::RunTest(const FString&)
 		TestTrue(Who + TEXT(" still holds it"),
 		         Person->GetMoves().IsHolding() && Game.Holds(EMurimResidentThing::Bundle, TEXT("hand_l")));
 		TestTrue(Who + TEXT(" sets it down"), Bodies.PutDown(Person) && Game.Until(EMove::Idle) &&
-		                                          Person->GetThing(EMurimResidentThing::Bundle)->IsVisible() &&
-		                                          !Person->GetThing(EMurimResidentThing::Bundle)->GetAttachParent());
+		                                          Lies(Person->GetThing(EMurimResidentThing::Bundle)));
 		TestTrue(FString::Printf(TEXT("%s is never dragged, %.2f cm"), *Who, Game.Dragged), Game.Dragged < 0.01);
 	}
 	return !HasAnyErrors();
@@ -239,7 +247,8 @@ bool FMurimResidentLetGoTest::RunTest(const FString&)
 		return false;
 	}
 	UMurimResidentMoveSubsystem& Bodies = *Game.Stage.Bodies;
-	for (const TCHAR* const End : {TEXT("vanishes"), TEXT("is no longer wanted"), TEXT("gives way to a stumble")})
+	for (const TCHAR* const End :
+	     {TEXT("vanishes"), TEXT("is no longer wanted"), TEXT("gives way to a stumble"), TEXT("is left for a seat")})
 	{
 		Game.Take(Game.Stage.Cast->FindResident(15));
 		FMurimDoorInstanceSpec Spec;
@@ -264,6 +273,15 @@ bool FMurimResidentLetGoTest::RunTest(const FString&)
 		{
 			Bodies.CancelReach(Game.Person);
 		}
+		else if (FString(End) == TEXT("is left for a seat"))
+		{
+			Bodies.CancelReach(Game.Person);
+			const FTransform Stool(FRotator::ZeroRotator, Game.Stage.Middle - FVector(120.0, 0.0, 0.0));
+			TestTrue(TEXT("T-ENG-86 is sent to a seat at once"), Bodies.SitAt(Game.Person, Stool));
+			Game.Run(1.0 / 30.0);
+			TestTrue(TEXT("T-ENG-86 the arm does not jump back"), Anim.GetReach().Weight > 0.05);
+			TestTrue(TEXT("T-ENG-86 sits there"), Game.Until(EMove::Sit));
+		}
 		else
 		{
 			TestTrue(TEXT("T-ENG-86 stumbles"), Bodies.Stumble(Game.Person, EMurimResidentSide::Back));
@@ -271,7 +289,8 @@ bool FMurimResidentLetGoTest::RunTest(const FString&)
 		Game.Run(4.0);
 		TestTrue(FString::Printf(TEXT("T-ENG-86 a door that %s leaves nothing behind, reach %.2f sway %.2f"), End,
 		                         Anim.GetReach().Weight, Anim.GetSway().Size()),
-		         Anim.GetReach().Weight == 0.0 && Anim.GetSway().IsNearlyZero(0.1) && Anim.IsStanding());
+		         Anim.GetReach().Weight == 0.0 && Anim.GetSway().IsNearlyZero(0.1) &&
+		             (Anim.IsStanding() || Game.Person->GetMoves().GetMove() == EMove::Sit));
 		if (IsValid(Door))
 		{
 			Door->Destroy();

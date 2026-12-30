@@ -163,8 +163,8 @@ bool UMurimResidentAnimInstance::LeadsWithLeft(EMurimResidentMove Move) const
 	return ReadHands(Move, 0.5, Hands) && Hands[0].X > Hands[1].X;
 }
 
-double UMurimResidentAnimInstance::GetReachCm(EMurimResidentMove Move, bool bLeft, double Share01,
-                                              FVector& WristCm) const
+double UMurimResidentAnimInstance::GetReachCm(EMurimResidentMove Move, bool bLeft, double Share01, FVector& WristCm,
+                                              double TurnDeg) const
 {
 	const FMurimResidentClip* Clip = Player->Find(Move);
 	const USkeleton* Skeleton = Clip ? Clip->Sequence->GetSkeleton() : nullptr;
@@ -189,9 +189,10 @@ double UMurimResidentAnimInstance::GetReachCm(EMurimResidentMove Move, bool bLef
 	constexpr double MostDown = 0.65; // Of the arm. Whoever has a high shoulder takes hold a little higher up
 	WristCm.Z = FMath::Max(WristCm.Z, Joints[0].Z - MostDown * Arm);
 	const double Down = Joints[0].Z - WristCm.Z;
-	const double Aside = -Joints[0].X - WristCm.Y;
-	// The mesh faces +Y.
-	return Joints[0].Y + FMath::Sqrt(FMath::Max(0.0, Arm * Arm - Down * Down - Aside * Aside));
+	// The mesh faces +Y. A body turned to one side brings the other shoulder ahead.
+	const FVector Shoulder = FRotator(0.0, TurnDeg, 0.0).RotateVector(FVector(Joints[0].Y, -Joints[0].X, 0.0));
+	const double Aside = Shoulder.Y - WristCm.Y;
+	return Shoulder.X + FMath::Sqrt(FMath::Max(0.0, Arm * Arm - Down * Down - Aside * Aside));
 }
 
 double UMurimResidentAnimInstance::GetPointingYawDeg(EMurimResidentMove Move) const
@@ -203,6 +204,11 @@ double UMurimResidentAnimInstance::GetPointingYawDeg(EMurimResidentMove Move) co
 	}
 	const FVector& Far = Hands[0].SizeSquared2D() > Hands[1].SizeSquared2D() ? Hands[0] : Hands[1];
 	return Far.Rotation().Yaw;
+}
+
+void UMurimResidentAnimInstance::ForgetClip(EMurimResidentMove Move)
+{
+	Player->ForgetClip(Move);
 }
 
 double UMurimResidentAnimInstance::GetLengthSec(EMurimResidentMove Move) const
@@ -374,6 +380,7 @@ FMurimResidentGazeInput UMurimResidentAnimInstance::ReadInput(const FMurimReside
 void UMurimResidentAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
 {
 	Super::NativeUpdateAnimation(DeltaSeconds);
+	UnposedSec = 0.0;
 	FMurimResidentAnimProxy& Proxy = GetProxyOnGameThread<FMurimResidentAnimProxy>();
 	bool bBreathes = true;
 #if !UE_BUILD_SHIPPING

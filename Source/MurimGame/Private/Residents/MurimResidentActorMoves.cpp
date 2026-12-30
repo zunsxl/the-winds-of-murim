@@ -56,6 +56,21 @@ FTransform BindOf(const USkeletalMesh& Mesh, FName Joint)
 }
 } // namespace MurimResidentActorMoves
 
+/** Nobody picks up, puts down or eats with something that is not there. */
+bool AMurimResidentActor::HasThingsFor(const FMurimResidentClipSpec& Clip) const
+{
+	for (const EMurimResidentThing Thing : Clip.Carry)
+	{
+		const FString Path = FMurimResidentMoveData::ThingPath(Resident.Id, Thing);
+		if (Thing != EMurimResidentThing::None &&
+		    !FPackageName::DoesPackageExist(FPackageName::ObjectPathToPackageName(Path)))
+		{
+			return false;
+		}
+	}
+	return true;
+}
+
 void AMurimResidentActor::LearnMoves(const FMurimResidentMoves& InMoves)
 {
 	UMurimResidentAnimInstance* Anim = GetAnim();
@@ -71,9 +86,10 @@ void AMurimResidentActor::LearnMoves(const FMurimResidentMoves& InMoves)
 	{
 		const FMurimResidentClipSpec& Clip = Facts.Clips[Index];
 		const FString Path = FMurimResidentMoveData::ClipPath(Resident.Id, Clip.Move);
-		if (!Anim->AddClip(Clip, MurimResidentActorMoves::LoadIfThere<UAnimSequence>(Path)))
+		if (!HasThingsFor(Clip) || !Anim->AddClip(Clip, MurimResidentActorMoves::LoadIfThere<UAnimSequence>(Path)))
 		{
 			Missing.Add(MurimResidentMoves::NameOf(Clip.Move));
+			Anim->ForgetClip(Clip.Move);
 			Facts.Clips.RemoveAt(Index);
 		}
 		else if (FMath::Abs(Anim->GetLengthSec(Clip.Move) * 30.0 - Clip.Frames) > 1.5)
@@ -160,7 +176,7 @@ bool AMurimResidentActor::Do(EMurimResidentMove Move, bool bLeaveThings)
 bool AMurimResidentActor::AreThingsNear() const
 {
 	using namespace MurimResidentActorMoves;
-	return FVector::Dist2D(ThingsStandCm, GetActorLocation()) < NearThingsCm &&
+	return FVector::Dist(ThingsStandCm, GetActorLocation()) < NearThingsCm && // Not a storey below either
 	       FMath::Abs(FMath::FindDeltaAngleDegrees(ThingsYawDeg, GetActorRotation().Yaw)) < NearThingsDeg;
 }
 
@@ -209,6 +225,10 @@ void AMurimResidentActor::Rest()
 void AMurimResidentActor::StepMoves(double DeltaSeconds)
 {
 	Moves.Step(DeltaSeconds);
+	if (UMurimResidentAnimInstance* Anim = GetAnim())
+	{
+		Anim->CountUnposed(DeltaSeconds);
+	}
 	const int32 Before = PlayedSerial;
 	SyncMove();
 	const FMurimResidentClipSpec* Clip = Facts.Find(Moves.GetClip());

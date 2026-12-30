@@ -63,6 +63,10 @@ public:
 
 	void Configure(const FMurimResidentRig& InRig, const UAnimSequence* Stance, double StanceSec);
 	void SetClip(const FMurimResidentClipSpec& Spec, const UAnimSequence* Sequence);
+	void ForgetClip(EMurimResidentMove Move)
+	{
+		Clips.Remove(Move);
+	}
 	bool Has(EMurimResidentMove Move) const
 	{
 		return Clips.Contains(Move);

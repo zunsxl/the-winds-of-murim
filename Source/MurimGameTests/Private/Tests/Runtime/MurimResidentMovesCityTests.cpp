@@ -1,5 +1,6 @@
 #if WITH_DEV_AUTOMATION_TESTS && (!defined(UE_BUILD_SHIPPING) || !UE_BUILD_SHIPPING)
 
+#include "Components/BoxComponent.h"
 #include "Tests/Runtime/MurimResidentTestFeet.h"
 #include "Tests/Runtime/MurimResidentTestWalk.h"
 
@@ -177,6 +178,48 @@ bool FMurimResidentOnTheWayTest::RunTest(const FString&)
 	TestTrue(TEXT("T-ENG-86 has arrived, up and with everything"),
 	         Feet.City.Travel->GetState(&Porter) == EMurimWalkState::Arrived && !Porter.GetMoves().HasThingsOff() &&
 	             Porter.GetMoves().GetPosture() == EMurimResidentPosture::Standing);
+	// The same, but somebody has put a crate there by the time of getting up. Once it is gone again at the end.
+	for (const bool bCleared : {false, true})
+	{
+		Feet.Put(1, TEXT("D4-02_Training"));
+		Porter.SetActorRotation(FRotator::ZeroRotator);
+		const FVector Goal = Porter.GetActorLocation();
+		TestTrue(TEXT("T-ENG-86 goes to bed once more"), Feet.Bodies->LieAt(&Porter, Bed));
+		for (int32 Count = 0; Count < 900 && Porter.GetMoves().GetMove() != EMurimResidentMove::Sleep; ++Count)
+		{
+			Feet.Frame(Watch, 1.0 / 30.0);
+		}
+		AActor* Crate = Feet.City.World->SpawnActor<AActor>();
+		auto* Box = NewObject<UBoxComponent>(Crate);
+		Box->SetBoxExtent(FVector(30.0, 30.0, 75.0));
+		Box->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+		Box->SetCollisionObjectType(ECC_WorldStatic);
+		Box->SetCollisionResponseToAllChannels(ECR_Block);
+		Crate->SetRootComponent(Box);
+		Box->RegisterComponent();
+		Box->SetWorldLocation(Goal + FVector(0.0, 0.0, 76.0));
+		TestTrue(TEXT("T-ENG-86 is told to be there"), Feet.City.Travel->WalkToPlace(&Porter, TEXT("D4-02_Training")));
+		for (int32 Count = 0; Count < 2400 && Feet.City.Travel->GetState(&Porter) != EMurimWalkState::Arrived &&
+		                      Feet.City.Travel->GetState(&Porter) != EMurimWalkState::Blocked;
+		     ++Count)
+		{
+			Feet.Frame(Watch, 1.0 / 30.0);
+			if (bCleared && Crate && Feet.Bodies->GetClear(Porter))
+			{
+				Crate->Destroy(); // They stand clear of the bed, somewhere else
+				Crate = nullptr;
+			}
+		}
+		const double Off = FVector::Dist2D(Porter.GetActorLocation(), Goal);
+		TestTrue(FString::Printf(TEXT("T-ENG-86 crate gone %d: state %d, %.1f cm from the goal"), bCleared,
+		                         int32(Feet.City.Travel->GetState(&Porter)), Off),
+		         bCleared ? Feet.City.Travel->GetState(&Porter) == EMurimWalkState::Arrived && Off < 1.0
+		                  : Feet.City.Travel->GetState(&Porter) == EMurimWalkState::Blocked && Off > 50.0);
+		if (Crate)
+		{
+			Crate->Destroy();
+		}
+	}
 	return !HasAnyErrors();
 }
 
@@ -285,17 +328,28 @@ bool FMurimResidentHandTest::RunTest(const FString&)
 	{
 		ByKind.FindOrAdd(FString::FromInt(int32(Door->GetDoorVariant()))).Add(Door);
 	}
+	// The landings that are furthest off, ahead and to the side.
+	for (const TCHAR* const Far : {TEXT("D5-34_Door_01"), TEXT("D6-01_Door_01"), TEXT("D5-07_Door_01")})
+	{
+		ByKind.FindOrAdd(TEXT("far")).Add(Feet.City.Doors->FindDoorById(Far));
+	}
 	constexpr double Dt = 1.0 / 60.0;
 	int32 Checked = 0;
 	int32 ByHand = 0;
+	int32 WithBundle = 0;
+	double LeastBundle = 1.0e9;
 	double Closest = 1.0e9;
 	for (int32 Id = 1; Id <= FMurimResidentsConfig::CastSize; ++Id)
 	{
 		for (const auto& Kind : ByKind)
 		{
 			AMurimDoorActor* Door = Kind.Value[Id % Kind.Value.Num()];
-			for (const TCHAR* const Ends : {TEXT("/in /out"), TEXT("/out /in")})
+			// With free hands from both sides, and with the bundle in the arms from one of them.
+			for (int32 Case = 0; Case < 3; ++Case)
 			{
+				const bool bBundle = Case == 2;
+				const bool bInside = bBundle ? (Id + static_cast<int32>(Door->GetDoorVariant())) % 2 == 0 : Case == 0;
+				const TCHAR* const Ends = bInside ? TEXT("/in /out") : TEXT("/out /in");
 				FString From, To;
 				FString(Ends).Split(TEXT(" "), &From, &To);
 				Feet.Put(Id, Door->GetDoorId() + From);
@@ -304,13 +358,23 @@ bool FMurimResidentHandTest::RunTest(const FString&)
 				{
 					continue;
 				}
+				if (bBundle)
+				{
+					FFeetWatch Before(Person);
+					TestTrue(TEXT("T-ENG-82 takes a bundle"), Feet.Bodies->PickUp(&Person));
+					for (int32 Count = 0; Count < 900 && !Person.GetMoves().IsHolding(); ++Count)
+					{
+						Feet.Frame(Before, Dt);
+					}
+				}
 				FFeetWatch Watch(Person);
 				if (!TestTrue(TEXT("T-ENG-82 the way through"),
 				              Feet.City.Travel->WalkToPlace(&Person, Door->GetDoorId() + To)))
 				{
 					continue;
 				}
-				const FVector Stood = Person.GetActorLocation();
+				bool bHeld = false;    // Whoever has a load of their own sets the bundle down before they walk off
+				double Bundle = 1.0e9; // From its nearest corner to the leaf, as that begins to move
 				double Nearest = 1.0e9;
 				FString Hands;
 				FString Aim;
@@ -330,7 +394,7 @@ bool FMurimResidentHandTest::RunTest(const FString&)
 					}
 					const EMurimResidentMove Move = Person.GetMoves().GetMove();
 					bAsked |= Move == EMurimResidentMove::DoorPush || Move == EMurimResidentMove::DoorPull ||
-					          Move == EMurimResidentMove::DoorSlide;
+					          Move == EMurimResidentMove::DoorSlide || Feet.Bodies->IsReaching(Person);
 					if (bShut && Door->GetDoorModel().GetOpenAmount01() > 0.0)
 					{
 						// The very frame in which the leaf begins to move.
@@ -388,6 +452,14 @@ bool FMurimResidentHandTest::RunTest(const FString&)
 							}
 						}
 						bHand = true;
+						const FVector Off = Door->LeafNormal(Person.GetActorLocation(), bLeft, Turned);
+						const FVector Leaf = Door->PalmOnLeaf(Person.GetActorLocation(), bLeft, 110.0, 0.0, Turned);
+						for (const FVector& Corner : UMurimResidentMoveSubsystem::BundleCornersCm(Person))
+						{
+							bHeld = Person.GetMoves().HoldsBundle();
+							Bundle =
+							    bHeld ? FMath::Min(Bundle, ((Corner - Leaf) | Off) + AMurimDoorActor::PalmCm) : Bundle;
+						}
 					}
 				}
 				if (bAsked && !(bHand && Nearest < 6.0 && Face > -1.0 && Face < 2.0))
@@ -396,19 +468,17 @@ bool FMurimResidentHandTest::RunTest(const FString&)
 					    FString::Printf(TEXT("WORST hand %d %s face %.1f, "), Id, *(Door->GetDoorId() + From), Face) +
 					    Hands + Aim);
 				}
-				// Beyond one step and an arm's length nobody could believe in a hand.
-				const bool bFar = FMath::Abs(Door->GetActorTransform().InverseTransformPosition(Stood).Y) > 104.0;
 				TestTrue(
-				    FString::Printf(TEXT("T-ENG-82 %d at %s%s has a hand %.1f cm from its place, %.1f off the leaf"),
-				                    Id, *Door->GetDoorId(), *From, Nearest, Face),
-				    bAsked ? bHand && Nearest < 6.0 && Face > -1.0 && Face < 2.0 : bFar);
-				ByHand += bAsked ? 1 : 0;
-				if (!bAsked)
-				{
-					AddInfo(FString::Printf(TEXT("T-ENG-82 without a hand: %d at %s%s from %.0f cm"), Id,
-					                        *Door->GetDoorId(), *From,
-					                        FMath::Abs(Door->GetActorTransform().InverseTransformPosition(Stood).Y)));
-				}
+				    FString::Printf(
+				        TEXT("T-ENG-82 %d at %s%s, bundle %d, has a hand %.1f cm from its place, %.1f off the leaf"),
+				        Id, *Door->GetDoorId(), *From, bBundle, Nearest, Face),
+				    bAsked && bHand && Nearest < 6.0 && Face > -1.0 && Face < 2.0);
+				TestTrue(FString::Printf(TEXT("T-ENG-82 %d at %s%s holds the bundle %.1f cm off the leaf"), Id,
+				                         *Door->GetDoorId(), *From, Bundle),
+				         !bHeld || (Bundle > 0.0 && Bundle < 1.0e8));
+				LeastBundle = FMath::Min(LeastBundle, Bundle);
+				ByHand += bAsked && bHand ? 1 : 0;
+				WithBundle += bHeld ? 1 : 0;
 				TestTrue(FString::Printf(TEXT("T-ENG-82 %d at %s%s keeps the opening leaf %.1f cm off the spine"), Id,
 				                         *Door->GetDoorId(), *From, Body),
 				         Body > 14.0);
@@ -423,8 +493,48 @@ bool FMurimResidentHandTest::RunTest(const FString&)
 			}
 		}
 	}
-	AddInfo(FString::Printf(TEXT("T-ENG-82 %d of %d doors opened by hand, a leaf at least %.1f cm off the spine"),
-	                        ByHand, Checked, Closest));
+	AddInfo(
+	    FString::Printf(TEXT("T-ENG-82 %d of %d doors opened by hand, %d of them with a bundle, that at least %.1f cm "
+	                         "and the leaf %.1f cm off"),
+	                    ByHand, Checked, WithBundle, LeastBundle, Closest));
+	return !HasAnyErrors();
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimResidentEveryDoorTest, "MurimGame.Runtime.Residents.T_ENG_82_EveryDoor",
+                                 MurimResidentFeet::Flags)
+bool FMurimResidentEveryDoorTest::RunTest(const FString&)
+{
+	using namespace MurimResidentFeet;
+	FCityFeet Feet;
+	if (!Feet.Start(*this))
+	{
+		return false;
+	}
+	int32 Asked = 0;
+	double Furthest = 0.0;
+	for (AMurimDoorActor* Door : Feet.City.Doors->GetRegisteredDoors())
+	{
+		for (const TCHAR* const End : {TEXT("/in"), TEXT("/out")})
+		{
+			const FVector Place = Feet.City.Target(Door->GetDoorId() + End);
+			Furthest = FMath::Max(Furthest, FMath::Abs(Door->GetActorTransform().InverseTransformPosition(Place).Y));
+			for (AMurimResidentActor* Person : Feet.City.Cast->GetResidents())
+			{
+				const FVector Home = Person->GetActorLocation();
+				Person->ResetMoves();
+				Person->SetActorLocation(Place);
+				TestTrue(FString::Printf(TEXT("T-ENG-82 %d reaches %s%s"), Person->GetResident().Id, *Door->GetDoorId(),
+				                         End),
+				         Feet.Bodies->UseDoor(Person, Door) > 0.0);
+				Feet.Bodies->CancelReach(Person);
+				Person->ResetMoves();
+				Person->SetActorLocation(Home);
+				++Asked;
+			}
+		}
+	}
+	AddInfo(FString::Printf(TEXT("T-ENG-82 a hand for all %d pairs of person and landing, up to %.0f cm away"), Asked,
+	                        Furthest));
 	return !HasAnyErrors();
 }
 

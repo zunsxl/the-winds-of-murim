@@ -76,9 +76,20 @@ public:
 	double UseDoor(AMurimResidentActor* Person, AMurimDoorActor* Door);
 	/** The way through the door is off. The arm comes back, and the body with it. */
 	void CancelReach(const AMurimResidentActor* Person);
-	/** The hand that UseDoor sent has not arrived. A leaf waits for it for at most MostLateSec more. */
+	/** The hand that UseDoor sent has not arrived. The leaf stays shut. After MostLateSec it is tried once more. */
 	bool IsHandShort(const AMurimResidentActor& Person) const;
-	static constexpr double MostLateSec = 0.4;
+	static constexpr double MostLateSec = 1.0;
+	/**
+	 * Somebody with the bundle in both arms turns one side to the leaf, holds on with the other arm and reaches past
+	 * the bundle. How far the body is turned to its right, 0 with free hands.
+	 */
+	static double DoorTurnDeg(const AMurimResidentActor& Person);
+	/** The eight corners of the bundle where it is now, in the world. Empty without one. */
+	static TArray<FVector, TInlineAllocator<8>> BundleCornersCm(const AMurimResidentActor& Person);
+	/** A hand is out, on a leaf or on its way back from it. */
+	bool IsAtDoor(const AMurimResidentActor& Person) const;
+	/** Still on its way to the leaf or on it. A stumble or CancelReach ends that. */
+	bool IsReaching(const AMurimResidentActor& Person) const;
 	/** Everybody is back in their stance at their place. For a new session. */
 	void ForgetAll();
 	/** Turns or walks a short way by itself at the moment. */
@@ -124,6 +135,7 @@ private:
 		double LeanCm = 0.0;
 		bool bLeftHand = false;
 		bool bShort = false;
+		bool bPulls = false;
 		bool bOnSeat = false;
 		bool bSeatShown = false;     // To the surfaces
 		bool bAtDoor = false;        // Until the arm is back, whatever has become of the door
@@ -165,6 +177,8 @@ private:
 	static void FadeHand(AMurimResidentActor& Person, FErrand& Errand, double DeltaSeconds);
 	static void LeaveDoor(AMurimResidentActor& Person, FErrand& Errand);
 	static void LeanIn(const AMurimResidentActor& Person, FErrand& Errand, const FVector& Palm, const FVector& Ahead);
+	static bool Holds(const AMurimResidentActor& Person, const FErrand& Errand, const FVector& Palm, double Turned,
+	                  bool bMoves);
 	static void StepHand(AMurimResidentActor& Person, FErrand& Errand, double DeltaSeconds);
 	static void LeaveSeat(AMurimResidentActor& Person, FErrand& Errand);
 	static void StepSeat(AMurimResidentActor& Person, FErrand& Errand, double DeltaSeconds);
