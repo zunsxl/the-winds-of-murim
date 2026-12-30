@@ -45,6 +45,17 @@ BLOCKS = (
     ("GrandTeahouse_Fixtures", -4.02, 2, -90, 0, .75, 5, .28),
     ("GrandTeahouse_Fixtures", 4.02, 2, 90, 0, .75, 5, .28),
 )
+# Secondary entrances. The two rear landings against retaining walls have
+# opposing flights so that the way along the service alley stays open.
+ENTRIES = {
+    "D2-01": (("CanalWarehouse_Shell", -9.4, -7.95, 0, -.3, -.02, 2, .4),),
+    "D3-01": (("CustomsHouse_Shell", 8.05, -8.61, 0, -.6, 0, 4, .34),
+              ("CustomsHouse_Shell", 9.99, 8.09, -90, -.6, 0, 4, .32),
+              ("CustomsHouse_Shell", 13.81, 8.09, 90, -.6, 0, 4, .32)),
+    "D3-02": (("PortGuildhall_Shell", -12.5, 10.11, 180, -.6, 0, 4, .34),),
+    "D4-01": (("GrandTeahouse_Shell", 7.47, 12.58, -90, -.45, 0, 3, .32),
+              ("GrandTeahouse_Shell", 10.65, 12.58, 90, -.45, 0, 3, .32)),
+}
 
 
 @lru_cache(maxsize=3)
@@ -148,7 +159,8 @@ def check(flight, timber):
 
 
 def main():
-    for label, flights in (("timber", TIMBER), ("stone and platforms", BLOCKS)):
+    entries = tuple(flight for flights in ENTRIES.values() for flight in flights)
+    for label, flights in (("timber", TIMBER), ("stone and platforms", BLOCKS), ("secondary entrances", entries)):
         maxima = []
         for flight in flights:
             try:

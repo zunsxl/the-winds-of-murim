@@ -15,4 +15,5 @@ struct MURIMGAME_API FMurimResidentData
 	/** Object paths, whether or not the assets exist. */
 	static FString MeshPath(const FMurimResidentSpec& Resident);
 	static FString StancePath(const FMurimResidentSpec& Resident);
+	static FString WalkPath(const FMurimResidentSpec& Resident);
 };

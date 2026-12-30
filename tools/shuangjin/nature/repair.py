@@ -12,6 +12,7 @@
   banks      steep earth beside a lane carries tufts, weeds and ferns (banks.py)
   vary       twin shrubs side by side face different ways
   indoors    a crown turns, then shrinks, until it is clear of the rooms and roofs beside it
+  steps      keep the foot of both rear service flights clear of ground cover
 """
 from __future__ import annotations
 
@@ -665,6 +666,16 @@ def indoors(rows, city, shapes, limit=.01, least=.55):
     return [r for i, r in enumerate(rows) if i not in gone], (changed, len(gone))
 
 
+def under_steps(row):
+    """Ground cover under the raised landings, including a leaf's reach beyond either bottom riser."""
+    if not row["mesh"].startswith(("SM_Grass", "SM_Fern", "SM_Weed")):
+        return False
+    from tools.shuangjin.infra.walls import SERVICE_STEPS
+    e, s, h = plan(row)
+    return any(west - .3 < e < east + .3 and wall <= s <= wall + 1.2 and abs(h - grade) < .15
+               for west, east, wall, grade in SERVICE_STEPS.values())
+
+
 def repair(rows):
     city = load_city()
     rows, n = ivy(rows)
@@ -689,4 +700,4 @@ def repair(rows):
     print("leaf drifts laid, shrunk to fit, removed:", n, flush=True)
     rows, n = crowns(rows)
     print("far crowns added on slopes a high camera sees:", n, flush=True)
-    return rows
+    return [r for r in rows if not under_steps(r)]

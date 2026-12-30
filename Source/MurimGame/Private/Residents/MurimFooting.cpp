@@ -1,0 +1,141 @@
+#include "Residents/MurimFooting.h"
+#include "Components/StaticMeshComponent.h"
+#include "Core/MurimCollisionChannels.h"
+#include "Engine/HitResult.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/World.h"
+#include "Hero/MurimHeroSurface.h"
+
+namespace MurimFooting
+{
+// Raise the underside over the next nosing while keeping the head at full height.
+constexpr float ToeCm = 22.0f;
+constexpr float HalfCm = FMurimFooting::HalfHeightCm - ToeCm * 0.5f;
+const FVector Centre(0.0, 0.0, HalfCm + ToeCm);
+
+bool SupportsFeet(const UPrimitiveComponent* Surface)
+{
+	const EMurimHeroSurface Kind = FMurimHeroSurface::Classify(Surface);
+	if (Kind != EMurimHeroSurface::Structure)
+	{
+		return false;
+	}
+	const auto* Mesh = Cast<UStaticMeshComponent>(Surface);
+	if (!Mesh || !Mesh->GetStaticMesh())
+	{
+		return false;
+	}
+	static const FName Boats[] = {TEXT("SM_Skiff"), TEXT("SM_Lighter"), TEXT("SM_Ferry"), TEXT("SM_Junk")};
+	const FName Name = Mesh->GetStaticMesh()->GetFName();
+	for (const FName Boat : Boats)
+	{
+		if (Name == Boat)
+		{
+			return false;
+		}
+	}
+	return true;
+}
+} // namespace MurimFooting
+
+FMurimFooting::FMurimFooting(const UWorld& InWorld, const AActor* Walker, bool bSurvey)
+    : World(InWorld), Query(SCENE_QUERY_STAT(MurimFooting), false, Walker)
+{
+	if (bSurvey)
+	{
+		Response.CollisionResponse.SetResponse(ECC_MurimDoorLeaf, ECR_Ignore);
+	}
+}
+
+bool FMurimFooting::Contact(const FVector& At, double& FloorCm) const
+{
+	FHitResult Foot;
+	const FVector Up(0.0, 0.0, 26.0);
+	if (!World.SweepSingleByChannel(Foot, At + Up, At - Up, FQuat::Identity, ECC_Pawn,
+	                                FCollisionShape::MakeSphere(3.0f), Query, Response) ||
+	    Foot.bStartPenetrating || Foot.ImpactNormal.Z < 0.63 || !MurimFooting::SupportsFeet(Foot.GetComponent()))
+	{
+		return false;
+	}
+	const double Height = Foot.Location.Z - 3.0;
+	if (Height < 1.0 || FMath::Abs(Height - At.Z) > StepCm)
+	{
+		return false;
+	}
+	FloorCm = Height;
+	return true;
+}
+
+bool FMurimFooting::FloorAt(const FVector& At, double& FloorCm) const
+{
+	if (Contact(At, FloorCm))
+	{
+		return true;
+	}
+	// The middle of a sole can straddle a joint between adjacent floor sections, as at the hall's sliders.
+	// Require solid, level contact on both sides within a single foot length.
+	for (const FVector& Axis : {FVector::ForwardVector, FVector::RightVector})
+	{
+		for (const double Back : {13.0, 6.0, 20.0})
+		{
+			double A, B;
+			if (Contact(At - Back * Axis, A) && Contact(At + (26.0 - Back) * Axis, B) && FMath::Abs(A - B) < 3.0)
+			{
+				FloorCm = (A + B) * 0.5;
+				return true;
+			}
+		}
+	}
+	return false;
+}
+
+bool FMurimFooting::CanStand(const FVector& Feet, float MarginCm) const
+{
+	const auto Shape = FCollisionShape::MakeCapsule(RadiusCm + MarginCm, MurimFooting::HalfCm + MarginCm);
+	return !World.OverlapBlockingTestByChannel(Feet + MurimFooting::Centre, FQuat::Identity, ECC_Pawn, Shape, Query,
+	                                           Response);
+}
+
+bool FMurimFooting::Clear(const FVector& From, const FVector& To) const
+{
+	const auto Shape = FCollisionShape::MakeCapsule(RadiusCm, MurimFooting::HalfCm);
+	return !World.SweepTestByChannel(From + MurimFooting::Centre, To + MurimFooting::Centre, FQuat::Identity, ECC_Pawn,
+	                                 Shape, Query, Response);
+}
+
+bool FMurimFooting::Measure(const FVector& From, const FVector& To, TArray<FVector>* Out) const
+{
+	const int32 Count = FMath::Max(1, FMath::CeilToInt(FVector::Dist2D(From, To) / 5.0));
+	if (Out)
+	{
+		Out->Reset(Count + 1);
+		Out->Add(From);
+	}
+	FVector Feet = From;
+	for (int32 I = 1; I <= Count; ++I)
+	{
+		FVector Next = I == Count ? To : FMath::Lerp(From, To, double(I) / Count);
+		Next.Z = Feet.Z;
+		const bool bSupported = FloorAt(Next, Next.Z) && (I < Count || FMath::Abs(Next.Z - To.Z) <= 3.0);
+		// At a joint the supporting contact can depend on the direction of approach. End on the
+		// surveyed height so the very next run starts at exactly the height it was checked from.
+		if (I == Count)
+		{
+			Next.Z = To.Z;
+		}
+		if (!bSupported || FMath::Abs(Next.Z - Feet.Z) > StepCm || !Clear(Feet, Next))
+		{
+			if (Out)
+			{
+				Out->Reset();
+			}
+			return false;
+		}
+		if (Out)
+		{
+			Out->Add(Next);
+		}
+		Feet = Next;
+	}
+	return true;
+}

@@ -1,10 +1,16 @@
-"""Every timber flight in the landmarks can be entered and left with a load. BuiltStairs needs no export, StagedStairs does."""
+"""Check loaded timber stairs and reloaded stone entrances. Staged tests use the exported FBXs."""
+import json
 import unittest
 from concurrent.futures import ProcessPoolExecutor
 
 import numpy as np
 
+from tools.shuangjin.arch.check_stairs import read_faces, read_mesh
+from tools.shuangjin.arch.geo import rz
+from tools.shuangjin.arch.joinery import MAX_RISE
 from tools.shuangjin.arch.landmarks import check_stairs, doorways, stairways
+from tools.shuangjin.common import frame
+from tools.shuangjin.engine import solids
 
 NAMES = [n for n, _ in stairways.LOT.values()]
 
@@ -61,6 +67,92 @@ class StagedStairs(StairChecks, unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.found = {n: stairways.survey(doorways.staged(i), n) for n, i in stairways.LOT.values()}
+
+
+class StagedEntrances(unittest.TestCase):
+    def test_loft_routes_go_around_the_drying_sails(self):
+        # Only the lower battens have collision. Include the full rendered panels in this check.
+        lot = next(lot for lot in frame.load_city()["lots"] if lot["id"] == "D1-01")
+        self.assertEqual(lot["yaw"], 0)
+        data = frame.ROOT / "Content/Data/Footpaths"
+        pages = [json.loads(path.read_bytes()) for path in sorted(data.glob("[0-9][0-9][0-9].json"))]
+        points = np.array([point for page in pages for point in page["points"]])
+        pairs = np.array([link[:2] for page in pages for link in page["links"]])
+        local = points * (.01, -.01, .01) - frame.world_bl(lot["e"], lot["s"], lot["floor"])
+        links = local[pairs]
+        loft = links[((abs(links[:, :, 0]) < lot["w"] / 2) & (abs(links[:, :, 1]) < lot["d"] / 2)
+                      & (abs(links[:, :, 2] - 4) < .2)).all(axis=1)]
+        self.assertTrue(len(loft))
+        meshes = doorways.read("Manifest/Landmarks.json")["meshes"]
+        fixtures = next(row for row in meshes if row["name"] == "SM_BlackMarketDen_Fixtures")
+        faces, slots = read_faces(fixtures, np.eye(3))
+        cloth = faces[slots == fixtures["slots"].index("Cloth_Sail")].reshape(-1, 3)
+        # Bound each panel in plan. Even on an 8 m link every point is within 1 cm of a sample.
+        path = np.linspace(loft[:, 0, :2], loft[:, 1, :2], 401)
+        for side in (-1, 1):
+            panel = cloth[(cloth[:, 0] * side > 0) & (cloth[:, 2] > 4), :2]
+            nearest = np.clip(path, panel.min(axis=0), panel.max(axis=0))
+            self.assertGreater(np.linalg.norm(path - nearest, axis=2).min(), .31)
+
+    def test_service_alleys_leave_a_metre_of_tread_and_no_spouts(self):
+        walls = {r["name"]: r for r in doorways.read("Manifest/Walls.json")["meshes"]}
+        lots = {lot["id"]: lot for lot in frame.load_city()["lots"]}
+        for lot, wall in (("D3-01", "SM_Retaining_03_02"), ("D4-01", "SM_Retaining_05_03")):
+            with self.subTest(lot=lot):
+                west, east = [f for f in check_stairs.ENTRIES[lot] if abs(f[3]) == 90]
+                for name, x, y, yaw, bottom, top, count, going in (west, east):
+                    slabs = (check_stairs.surfaces(name)["Stone_Step"] - (x, y, 0)) @ rz(yaw)
+                    centre = slabs.mean(axis=1)
+                    size = np.ptp(slabs, axis=1)
+                    for k in range(count):
+                        z = bottom + (top - bottom) * (k + 1) / count
+                        depth = going if k < count - 1 else .95
+                        at = k * going + depth / 2
+                        tread = ((abs(centre[:, 0]) < .02) & (abs(centre[:, 1] - at) < .05)
+                                 & (abs(centre[:, 2] - z) < .01) & (size[:, 2] < .001))
+                        self.assertTrue((tread & (size[:, 0] >= 1.) & (size[:, 1] >= depth - .03)).any())
+
+                # The retaining line lies 1.2 m north of each plinth. Read the other FBX in world metres.
+                x, y, z = frame.world_bl(lots[lot]["e"], lots[lot]["s"], lots[lot]["floor"])
+                outer = y + lots[lot]["d"] / 2 + 1.2
+                vx, vy, vz = read_mesh(walls[wall], np.eye(3))[0].T
+                # Include the garden wall on the west and continue east up to the return at the corner.
+                near = ((vx > x + west[1] - 2.75) & (vx < x + lots[lot]["w"] / 2 + .6)
+                        & (abs(vy - outer) < .6) & (vz > z + west[4]) & (vz < z + 1.8))
+                self.assertTrue(near.any())
+                self.assertLessEqual(outer - vy[near].min(), .061, "retaining wall projects over the treads")
+
+    def test_no_ground_cover_through_the_service_steps(self):
+        from tools.shuangjin.nature.repair import under_steps
+        self.assertTrue(under_steps({"mesh": "SM_Grass_Mid_B", "at": [-5711.2, -21107.5, 797.0]}))
+        self.assertFalse(under_steps({"mesh": "SM_Grass_Mid_B", "at": [-5711.2, -21107.5, 1100.0]}))
+        rows = doorways.read("Placements/nature.json")["rows"]
+        self.assertFalse([row["at"] for row in rows if under_steps(row)])
+
+    def test_visible_steps_and_continuous_collision_up_to_the_sill(self):
+        stock = {r["name"]: r for r in doorways.read("Manifest/Landmarks.json")["meshes"]}
+        down = np.array([0, 0, -1])
+        self.assertEqual(sum(map(len, check_stairs.ENTRIES.values())), 7)
+        for lot, flights in check_stairs.ENTRIES.items():
+            mesh = "SM_" + flights[0][0]
+            faces, _ = solids.collision(mesh, stock[mesh])
+            faces *= (.01, -.01, .01)  # Unreal centimetres to local metres, +Y north
+            for flight in flights:
+                _, x, y, yaw, bottom, top, count, going = flight
+                with self.subTest(lot=lot, foot=(x, y)):
+                    self.assertLessEqual(check_stairs.check(flight, timber=False), MAX_RISE)
+                    local = (faces - (x, y, 0)) @ rz(yaw)
+                    run = (count - 1) * going
+                    # Side flights turn on a landing extending 95 cm to the door centre.
+                    end = run + (.95 if abs(yaw) == 90 else .1)
+                    stations = np.linspace(0, end, 1 + int(np.ceil(end / .1)))
+                    for offset in (-.3, 0, .3):
+                        z = np.array([top + .1 - solids.ahead((offset, s, top + .1), down, local) for s in stations])
+                        self.assertTrue(np.isfinite(z).all(), f"missing support at offset {offset:g} m")
+                        rises = np.diff(z, prepend=bottom)
+                        self.assertGreaterEqual(min(rises), -.001)
+                        self.assertLessEqual(max(rises), MAX_RISE)
+                        np.testing.assert_allclose(z[stations >= run], top, atol=.01)
 
 
 if __name__ == "__main__":

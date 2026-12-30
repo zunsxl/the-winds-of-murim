@@ -8,17 +8,20 @@ class UAnimSequence;
 class USkeletalMesh;
 class USkeletalMeshComponent;
 
-/** Poses one resident on a worker: the stance, then the turn of neck and head on top, then the eyes for that head. */
+/** Poses one resident on a worker. Both the stance and the walk carry the turn of the neck, head and eyes. */
 struct MURIMGAME_API FMurimResidentAnimProxy : public FAnimInstanceProxy
 {
 	explicit FMurimResidentAnimProxy(UAnimInstance* Instance) : FAnimInstanceProxy(Instance) {}
 
 	/** Game thread. False when the mesh has no head joint. */
-	bool Prepare(const USkeletalMesh& Mesh, const FMurimResidentEyes& InEyes, const UAnimSequence* InStance);
+	bool Prepare(const USkeletalMesh& Mesh, const FMurimResidentEyes& InEyes, const UAnimSequence* InStance,
+	             const UAnimSequence* InWalk);
 
 	// Written on the game thread before the pose
 	FMurimResidentGazePose Gaze;
 	double StanceSec = 0.0;
+	double WalkPhase = 0.0;
+	double WalkWeight = 0.0;
 
 	const FMurimResidentFace& GetFace() const
 	{
@@ -43,6 +46,7 @@ private:
 	FTransform ComponentOf(const FCompactPose& Pose, FCompactPoseBoneIndex Bone) const;
 
 	const UAnimSequence* Stance = nullptr; // The instance keeps it alive
+	const UAnimSequence* Walk = nullptr;
 	int32 Chain[ChainLength] = {INDEX_NONE, INDEX_NONE, INDEX_NONE}; // Mesh joints, from the neck up
 	FTransform HeadUnbind = FTransform::Identity;
 	FVector LeftBindCm = FVector::ZeroVector;

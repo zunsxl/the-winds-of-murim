@@ -38,8 +38,13 @@ public:
 	/** Follows the map being entered. A world that is not one of the shipped maps keeps the current choice. */
 	static void SelectCityDataForWorld(const UWorld* World);
 
+	/** Lowercase SHA-256 of one bounded config page, or empty for invalid size. */
+	static FString PageSha256(TConstArrayView<uint8> Bytes);
+
+	/** If supplied, ExpectedSha256 must match the raw file bytes, in lowercase hex. */
 	static bool LoadBoundedJsonFromDisk(const FString& FullPath, const FString& SafeDisplayName,
-	                                    TSharedPtr<FJsonObject>& OutObject, FString& OutWarning);
+	                                    TSharedPtr<FJsonObject>& OutObject, FString& OutWarning,
+	                                    const FString* ExpectedSha256 = nullptr);
 
 	static bool LoadShuangjinBoundsConfig(FMurimShuangjinBoundsConfig& OutConfig,
 	                                      const FString& OverrideFullPath = FString());

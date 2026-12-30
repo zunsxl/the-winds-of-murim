@@ -1,9 +1,13 @@
 #include "World/MurimDoorRegistrySubsystem.h"
 #include "Components/BoxComponent.h"
+#include "Components/CapsuleComponent.h"
 #include "Core/MurimCollisionChannels.h"
 #include "Core/MurimConfigFileLoader.h"
 #include "Core/MurimConstants.h"
 #include "Core/MurimStartupWorldGuard.h"
+#include "Engine/World.h"
+#include "Hero/MurimHeroCharacter.h"
+#include "Residents/MurimResidentActor.h"
 #include "World/MurimDoorActor.h"
 
 bool UMurimDoorRegistrySubsystem::ShouldCreateSubsystem(UObject* Outer) const
@@ -14,6 +18,9 @@ bool UMurimDoorRegistrySubsystem::ShouldCreateSubsystem(UObject* Outer) const
 void UMurimDoorRegistrySubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
 	Super::Initialize(Collection);
+	// The hero and residents spawn after world initialization. Track them once for all active doors.
+	SpawnHandle = GetWorld()->AddOnActorSpawnedHandler(
+	    FOnActorSpawned::FDelegate::CreateUObject(this, &UMurimDoorRegistrySubsystem::OnActorSpawned));
 	UMurimConfigFileLoader::SelectCityDataForWorld(GetWorld());
 	if (UMurimConfigFileLoader::GetActiveCityData() != EMurimCityData::Crossings)
 	{
@@ -23,12 +30,33 @@ void UMurimDoorRegistrySubsystem::Initialize(FSubsystemCollectionBase& Collectio
 
 void UMurimDoorRegistrySubsystem::Deinitialize()
 {
+	GetWorld()->RemoveOnActorSpawnedHandler(SpawnHandle);
+	WalkingBodies.Reset();
+	ActiveDoors.Reset();
 	RegisteredDoors.Reset();
 	RegisteredDoorKeys.Reset();
 	DoorsById.Reset();
 	OpenStorefrontBuildingIds.Reset();
 	bOpenStorefrontsLoaded = false;
 	Super::Deinitialize();
+}
+
+void UMurimDoorRegistrySubsystem::OnActorSpawned(AActor* Actor)
+{
+	UCapsuleComponent* Body = nullptr;
+	if (const AMurimResidentActor* Resident = Cast<AMurimResidentActor>(Actor))
+	{
+		Body = Resident->GetBody();
+	}
+	else if (const AMurimHeroCharacter* Hero = Cast<AMurimHeroCharacter>(Actor))
+	{
+		Body = Hero->GetCapsuleComponent();
+	}
+	if (Body)
+	{
+		WalkingBodies.RemoveAllSwap([](const TWeakObjectPtr<UCapsuleComponent>& Entry) { return !Entry.IsValid(); });
+		WalkingBodies.Add(Body);
+	}
 }
 
 void UMurimDoorRegistrySubsystem::EnsureOpenStorefrontsLoaded() const

@@ -10,9 +10,10 @@ class UCapsuleComponent;
 class UMurimResidentAnimInstance;
 class USkeletalMesh;
 class USkeletalMeshComponent;
+class UStaticMeshComponent;
 class UMurimTimeWeatherSubsystem;
 
-/** One person who stands at their work (v0.4.0). The actor's place is the ground between the feet, +X is ahead. */
+/** One resident of Shuangjin. The actor's place is the ground between the feet, +X is ahead. */
 UCLASS(NotBlueprintable, Transient)
 class MURIMGAME_API AMurimResidentActor : public AActor
 {
@@ -22,7 +23,8 @@ public:
 	AMurimResidentActor();
 
 	/** Gives the actor its person. Call it once, right after spawning. */
-	void Become(const FMurimResidentSpec& InResident, USkeletalMesh* Shape, UAnimSequence* Stance);
+	void Become(const FMurimResidentSpec& InResident, USkeletalMesh* Shape, UAnimSequence* Stance,
+	            UAnimSequence* Walk = nullptr);
 
 	const FMurimResidentSpec& GetResident() const
 	{
@@ -42,7 +44,14 @@ public:
 
 	/** Whether this body stops the hero and the free camera. */
 	void SetSolid(bool bSolid);
-	/** Holds breath, lids and eyes while a menu is open. */
+	/** Ground covered by two steps. Zero if the resident has no usable walk. */
+	double GetWalkCycleCm() const;
+	/** After moving, give the pose the actual horizontal speed. Use zero on stopping or turning in place. */
+	void SetWalkingSpeed(double SpeedCmPerSec);
+	/** The six workroom contacts fit only the stance. Restore them after both feet have settled. */
+	void SetSoleContact(UStaticMeshComponent& Contact);
+	void RefreshSoleContact();
+	/** Holds steps, breath, lids and eyes while a menu is open. */
 	void SetHeld(bool bHeld);
 	/** Works out how much rain reaches this place: 0 under a roof, 1 in the open. The materials read it. */
 	void ReadShelter(const UMurimTimeWeatherSubsystem* Weather);
@@ -63,6 +72,9 @@ private:
 
 	UPROPERTY(VisibleAnywhere, Category = "Murim|Resident")
 	TObjectPtr<USkeletalMeshComponent> Mesh = nullptr;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UStaticMeshComponent> SoleContact = nullptr;
 
 	FMurimResidentSpec Resident;
 	float Exposure = -1.0f;

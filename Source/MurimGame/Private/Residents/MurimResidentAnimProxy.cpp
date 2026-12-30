@@ -21,6 +21,13 @@ constexpr double LeastWeight = 1.0e-4;
 
 constexpr float ShutStep = 0.01f;
 
+void SampleBody(FPoseContext& Output, const UAnimSequence& Clip, double Seconds)
+{
+	FAnimationPoseData Data(Output);
+	Clip.GetAnimationPose(Data, FAnimExtractContext(Seconds, false, FDeltaTimeRecord(), true));
+	Output.Curve.Empty(); // The face belongs to the model alone
+}
+
 /** The face shapes that this pose drives, for the person's left and right. */
 struct FFaceShapes
 {
@@ -69,9 +76,10 @@ void ShowShut(USkeletalMeshComponent& Mesh, double Blink)
 } // namespace
 
 bool FMurimResidentAnimProxy::Prepare(const USkeletalMesh& Mesh, const FMurimResidentEyes& InEyes,
-                                      const UAnimSequence* InStance)
+                                      const UAnimSequence* InStance, const UAnimSequence* InWalk)
 {
 	Stance = InStance;
+	Walk = InWalk;
 	Limits = InEyes.Look;
 	LeftBindCm = FVector(InEyes.LeftCm.X, InEyes.LeftCm.Y, InEyes.LeftCm.Z);
 	RightBindCm = FVector(InEyes.RightCm.X, InEyes.RightCm.Y, InEyes.RightCm.Z);
@@ -181,11 +189,23 @@ void FMurimResidentAnimProxy::AimEyes(const FTransform& Head)
 bool FMurimResidentAnimProxy::Evaluate(FPoseContext& Output)
 {
 	Output.ResetToRefPose();
-	if (Stance)
+	if (Walk && WalkWeight == 1.0)
 	{
-		FAnimationPoseData Data(Output);
-		Stance->GetAnimationPose(Data, FAnimExtractContext(StanceSec, false, FDeltaTimeRecord(), true));
-		Output.Curve.Empty(); // The face belongs to the model alone
+		SampleBody(Output, *Walk, WalkPhase * Walk->GetPlayLength());
+	}
+	else if (Stance)
+	{
+		SampleBody(Output, *Stance, StanceSec);
+		if (Walk && WalkWeight > 0.0)
+		{
+			FPoseContext Step(Output);
+			Step.ResetToRefPose();
+			SampleBody(Step, *Walk, WalkPhase * Walk->GetPlayLength());
+			for (const FCompactPoseBoneIndex Bone : Output.Pose.ForEachBoneIndex())
+			{
+				Output.Pose[Bone].BlendWith(Step.Pose[Bone], WalkWeight);
+			}
+		}
 	}
 	const int32 HeadJoint = Chain[ChainLength - 1];
 	const FCompactPoseBoneIndex Head =

@@ -35,6 +35,7 @@
 #include "Residents/MurimResidentData.h"
 #include "Residents/MurimResidentDev.h"
 #include "Residents/MurimResidentSubsystem.h"
+#include "Tests/Runtime/MurimResidentTestCity.h"
 #include "Tests/Runtime/MurimTestWorldHelper.h"
 #include "World/MurimDoorActor.h"
 #if WITH_EDITOR
@@ -1491,59 +1492,6 @@ bool FMurimResidentSwitchTest::RunTest(const FString&)
 
 namespace MurimResidentRuntime
 {
-/** The shipped map in a game world of its own, as T-ENG-34 loads it. */
-struct FCity
-{
-	UGameInstance* GameInstance = nullptr;
-	UWorld* World = nullptr;
-	UWorld* PreviousWorld = GWorld;
-	bool bPreviousPlay = GIsPlayInEditorWorld;
-
-	bool Load()
-	{
-		GameInstance = NewObject<UGameInstance>(GEngine);
-		GameInstance->AddToRoot();
-		GameInstance->InitializeStandalone(TEXT("T_ENG_61_Standalone"));
-		FWorldContext* const Context = GameInstance->GetWorldContext();
-		if (FindPackage(nullptr, MurimAssetPaths::CrossingsMap) != nullptr)
-		{
-			Context->PIEInstance = 9;
-#if WITH_EDITOR
-			if (GIsEditor && !IsRunningGame())
-			{
-				Context->WorldType = EWorldType::PIE;
-			}
-#endif
-		}
-		FString Error;
-		const FURL Url(nullptr, MurimAssetPaths::CrossingsMap, TRAVEL_Absolute);
-		World = GEngine->LoadMap(*Context, Url, nullptr, Error) ? Context->World() : nullptr;
-		const bool bWhole = World && AMurimGameMode::EnsureDetailSublevelLoaded(World);
-#if WITH_EDITOR
-		FStaticMeshCompilingManager::Get().FinishAllCompilation();
-#endif
-		return bWhole;
-	}
-
-	~FCity()
-	{
-		if (World)
-		{
-			World->EndPlay(EEndPlayReason::Quit);
-			GameInstance->Shutdown();
-			World->RemoveFromRoot();
-			World->DestroyWorld(false);
-			GEngine->DestroyWorldContext(World);
-		}
-		if (GameInstance)
-		{
-			GameInstance->RemoveFromRoot();
-		}
-		GWorld = PreviousWorld ? PreviousWorld : GWorld;
-		GIsPlayInEditorWorld = bPreviousPlay;
-	}
-};
-
 /** Ground, walls and doors round one place. */
 void CheckPlace(FAutomationTestBase& Test, const UWorld& World, const FMurimResidentSpec& Resident)
 {

@@ -671,7 +671,39 @@ def _laced_corner(m, r, u, tall, rng):
         k += 1
 
 
-def _weep_holes(m, r, tall, rng):
+# Plan east limits, south and grade along the two rear landings. Keep spouts and projecting
+# stones off the steps in the 1.2 m gaps between the wall and the building plinth.
+SERVICE_STEPS = {
+    "RW-200": (167.99, 171.81, 63.30, 8.00),  # Customs House
+    "RW-009": (301.47, 304.65, 178.80, 10.80),  # Grand Teahouse
+}
+APPROACH = 3.0  # clear the approach to the first step at either end, including the turn
+
+
+def _service_steps(wall, run):
+    if wall == "RW-296":  # The diagonal garden wall meets the west approach of RW-009.
+        return SERVICE_STEPS["RW-009"]
+    steps = SERVICE_STEPS.get(wall)
+    # A returning side of the same wall belongs to a different alley.
+    if steps and np.allclose(run.a[:, 1], steps[2], atol=.01):
+        return steps
+    return None
+
+
+def _dress_back(m, first, steps):
+    """Dress the rubble nearly flush at the alley. Blend back to the full batter beyond the treads."""
+    west, east, south, grade = steps
+    middle, wall, _ = P((west + east) * .5, south, grade)
+    for stone in m.v[first:]:
+        x, y, z = stone.T
+        proud = wall - y
+        if np.any((proud > 0) & (proud < .4)):
+            weight = np.clip(((east - west) * .5 + APPROACH + .8 - abs(x - middle)) / .8, 0, 1)
+            weight *= np.clip((grade + 3.2 - z) / .8, 0, 1)
+            y += .85 * weight * np.where((proud > 0) & (proud < .4), proud, 0)
+
+
+def _weep_holes(m, r, tall, rng, steps=None):
     """Drain mouths along a tall run, each with its own stain."""
     for u in np.arange(rng.uniform(.8, 2.0), r.len - .5, 3.1):
         h = r.top(u) - r.foot(u)
@@ -679,6 +711,11 @@ def _weep_holes(m, r, tall, rng):
             continue
         z = r.foot(u) + min(.55, h * .35)
         b = r.at(u, .06 + .05 * (h if tall < 2 else h * .6), z)
+        if steps:
+            west, east, south, grade = steps
+            middle, wall, _ = P((west + east) * .5, south, grade)
+            if abs(b[0] - middle) < (east - west) * .5 + APPROACH and abs(b[1] - wall) < .5:
+                continue
         t = r.left(u)
         rot = np.stack([np.array([-t[1], t[0], 0]), np.array([t[0], t[1], 0]), st.UP], 1)
         rot[:, 0] *= np.sign(np.linalg.det(rot))
@@ -778,11 +815,15 @@ def retaining_chunk(job):
                 corner_stone(m, *stone, mat, 7000 + i)
             continue
         ashlar = d in ("D3", "D1", "D2") or (d == "D4" and (int(mid[0] // 38) + int(mid[1] // 38)) % 2 == 0)  # one mason per plot, not per run
+        steps = _service_steps(row["id"], r)
+        first = len(m.v)
         _masonry(m, r, rng, tall, near, ashlar, (join0, join1), trim)
         if stone:
             corner_stone(m, *stone, "Stone_Ashlar" if ashlar else "Stone_Rubble", 7000 + i)
+        if steps and not ashlar:
+            _dress_back(m, first, steps)
         if tall > 1.0 and r.len > 3 and near < 25:
-            _weep_holes(m, r, tall, rng)
+            _weep_holes(m, r, tall, rng, steps)
         if i in guards:
             guard_rail(m, guards[i], guards[i].top, rng, 0, guards[i].len, "stone" if d in ("D3", "D4") else "timber")
         # collision: one thin hull per five metres

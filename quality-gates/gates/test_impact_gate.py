@@ -353,6 +353,22 @@ IMPACT_RULES: Tuple[Tuple[Tuple[str, ...], Tuple[str, ...], Tuple[str, ...]], ..
         (),
     ),
     (
+        (
+            "tools/shuangjin/navigation/",
+            "tools/shuangjin/arch/landmarks/check_stairs.py",
+            "artsource/shuangjin/crossings/city.json",
+            "staging/crossings/placements/rooms_houses.json",
+            "staging/crossings/placements/rooms_landmarks.json",
+            "staging/crossings/placements/doors_",
+            "content/data/residents.json",
+            "content/data/footpaths/",
+            "content/data/population/",
+            "content/data/crossings/sj_",
+        ),
+        ("tools/shuangjin/navigation/test_footpaths.py",),
+        (),
+    ),
+    (
         ("tools/shuangjin/surface/shelter.py",),
         ("tools/shuangjin/surface/test_shelter.py",),
         (),
@@ -736,6 +752,11 @@ NIGHTLY_IMPACT_RULES: Tuple[Tuple[Tuple[str, ...], Tuple[str, ...], Tuple[str, .
         ("tools/shuangjin/infra/",),
         (),
         ("tools/shuangjin/infra",),
+    ),
+    (
+        ("content/data/footpaths/", "staging/crossings/meshes/landmarks/", "staging/crossings/meshes/walls/"),
+        ("tools/shuangjin/arch/landmarks/test_stairways.py",),
+        (),
     ),
     (
         ("tools/shuangjin/arch/",),

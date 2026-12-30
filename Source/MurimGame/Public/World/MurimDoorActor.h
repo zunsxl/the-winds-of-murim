@@ -41,6 +41,10 @@ public:
 	void AssignLeafStaticMesh(UStaticMesh* LeafMesh);
 
 	void ToggleDoor(AMurimGhostCamera* RequestingCamera = nullptr);
+	/** Hold the door for a crossing. Repeated requests are safe. Wait for IsFullyOpen before entering. */
+	void BeginPassage(AActor* Walker);
+	/** Release on exit or cancellation. The last walker shuts even a door the hero left open. */
+	void EndPassage(AActor* Walker);
 	void ResetDoorToClosed();
 	void StepDoor(float DeltaSeconds, bool bPaused, AMurimGhostCamera* ActiveCamera = nullptr,
 	              double DoorNudgeMarginCm = 18.0);
@@ -57,7 +61,10 @@ public:
 	int32 GetHingeSign() const { return HingeSign; }
 	const FMurimDoorStateModel& GetDoorModel() const { return DoorModel; }
 	bool AreLeavesBlockingPawns() const { return bLeavesBlockPawns; }
-	bool NeedsStep() const { return DoorModel.IsMoving() || !bLeavesBlockPawns; }
+	bool NeedsStep() const
+	{
+		return DoorModel.IsMoving() || !bLeavesBlockPawns || !PassageWalkers.IsEmpty();
+	}
 	FString GetPromptVerb() const { return FString(DoorModel.GetPromptVerb()); }
 	UBoxComponent* GetInteractHitBox() const { return InteractHitBox; }
 	UBoxComponent* GetClearanceZone() const { return ClearanceZone; }
@@ -70,6 +77,10 @@ private:
 	void ResolveVariantFromMetadata();
 	void ConfigureGeometryLayout();
 	void ApplyLeafTransforms();
+	void ReleaseWalkers(AActor* Leaving = nullptr);
+	void StepPassage(float DeltaSeconds, const FMurimDoorBody* Hero, AMurimGhostCamera* ActiveCamera,
+	                 double DoorNudgeMarginCm);
+	bool IsAnyoneInLeafPath(const FMurimDoorBody* Hero, bool bOnlyTouching) const;
 	bool TryNudgeCameraClearOnClose(AMurimGhostCamera* ActiveCamera, double DoorNudgeMarginCm);
 	bool IsPaired() const;
 	double GetSpanCm() const;
@@ -121,6 +132,7 @@ private:
 
 	FMurimDoorConfig DoorConfig;
 	FMurimDoorStateModel DoorModel;
+	TArray<TWeakObjectPtr<AActor>> PassageWalkers;
 	bool bNudgeAttemptedThisClose = false;
 	bool bLeavesBlockPawns = true;
 	bool bLeafTransformsSynced = false;

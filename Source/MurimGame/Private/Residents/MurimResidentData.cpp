@@ -175,3 +175,8 @@ FString FMurimResidentData::StancePath(const FMurimResidentSpec& Resident)
 {
 	return AssetPath(Resident, TEXT("A"), TEXT("_Idle"));
 }
+
+FString FMurimResidentData::WalkPath(const FMurimResidentSpec& Resident)
+{
+	return AssetPath(Resident, TEXT("A"), TEXT("_Walk"));
+}

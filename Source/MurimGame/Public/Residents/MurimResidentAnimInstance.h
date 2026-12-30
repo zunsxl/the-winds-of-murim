@@ -9,7 +9,7 @@
 class AMurimHeroCharacter;
 class UAnimSequence;
 
-/** Breathes in the stance clip, blinks and looks (v0.4.0). No Blueprint graph. */
+/** Blends the stance and walk beneath the head turn, eyes and lids. No Blueprint graph. */
 UCLASS(Transient)
 class MURIMGAME_API UMurimResidentAnimInstance : public UAnimInstance
 {
@@ -19,7 +19,18 @@ public:
 	virtual void NativeUpdateAnimation(float DeltaSeconds) override;
 
 	/** Gives this body its person. Two seeds never blink or breathe together. */
-	void Configure(const FMurimResidentEyes& Eyes, uint64 Seed, UAnimSequence* InStance);
+	void Configure(const FMurimResidentEyes& Eyes, uint64 Seed, UAnimSequence* InStance, UAnimSequence* InWalk);
+	double GetWalkCycleCm() const
+	{
+		return WalkCycleCm;
+	}
+	void SetWalkingSpeed(double SpeedCmPerSec);
+	/** Restore the stance at a session boundary even if the pose is no longer ticking. */
+	void ResetWalk();
+	bool IsStanding() const
+	{
+		return CyclesPerSec == 0.0 && WalkBlend == 0.0;
+	}
 	/** A place in the world that stays where it is. */
 	void LookAt(const FVector& PlaceCm);
 	/** The hero's eyes, read anew for every pose. This body then waits for hers, or its eyes would trail by a frame. */
@@ -47,6 +58,12 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<UAnimSequence> Stance = nullptr;
 
+	UPROPERTY(Transient)
+	TObjectPtr<UAnimSequence> Walk = nullptr;
+
+	double WalkCycleCm = 0.0;
+	double CyclesPerSec = 0.0;
+	double WalkBlend = 0.0;
 	FMurimResidentGazeModel Model;
 	TOptional<FVector> Target;
 	TWeakObjectPtr<const AMurimHeroCharacter> Hero;

@@ -202,6 +202,10 @@ def build() -> Landmark:
     p = kit.lantern(f, (1.0, 5.0, Z2 + 3.4), .28, .56, "Paper_Lantern", 14, .5)
     L.light("Room", *p, 1100, 900, 2400, False, 18)
 
+    # The rear service door meets the north lane at the lip of the pale cap.
+    north = L.grade["N"]
+    kit.stone_steps(m, (-12.5, 9.09 + 3 * .34, north), (0, -1), 2.2, 4, -north / 4, .34, base=-.4, cheeks=0)
+
     dry = [(-16.3, 16.0, -.2, 10.2, hall.eave_z), (-5.8, 5.8, -10.1, -3.5, gate.eave_z), (-16.1, -5.3, -8.8, 1.3, ww.eave_z), (5.3, 15.9, -8.8, 1.3, we.eave_z), (-5.8, 5.8, .05, 1.4, waist.eave_z)]
     ways = [([(0, -9, 0), (0, -4.2, 0), (0, 5, 0)], 2.4), ([(0, 2.6, 0), (8, 2.4, 0), (11.4, 3.2, 0)], 1.8), ([(13.6, 3.2, Z2), (8, 2.6, Z2), (4, 5, Z2), (-3, 5, Z2)], 1.7), ([(-5, -3.6, 0), (-5, .8, 0)], 1.2), ([(5, -3.6, 0), (5, .8, 0)], 1.2)]
     kit.finish(m, dry, base=g, seed=41, damp=.4, moss=.45, age=1.0, loss=.5, traffic=ways[:1])

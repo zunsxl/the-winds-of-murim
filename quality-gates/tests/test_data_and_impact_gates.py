@@ -818,6 +818,25 @@ class TestImpactGateTests(unittest.TestCase):
             ],
         )
 
+    def test_shuangjin_navigation_impact(self) -> None:
+        for path in (
+            "tools/shuangjin/navigation/bake.py",
+            "ArtSource/Shuangjin/Crossings/city.json",
+            "Staging/Crossings/Placements/rooms_houses.json",
+            "Staging/Crossings/Placements/doors_landmarks.json",
+            "Content/Data/Crossings/SJ_Spaces_D5_01.json",
+            "Content/Data/Residents.json",
+            "Content/Data/Footpaths/000.json",
+            "Content/Data/Population/Workplaces.json",
+        ):
+            targets = select_impacted_targets(REPO_ROOT, [path], tier="pr", exclude_active=False)
+            self.assertIn("tools/shuangjin/navigation/test_footpaths.py", targets, path)
+        # Measuring the rendered steps and hanging sails requires the LFS meshes.
+        suite = "tools/shuangjin/arch/landmarks/test_stairways.py"
+        for path in ("Content/Data/Footpaths/000.json", "Staging/Crossings/Meshes/Landmarks/SM_BlackMarketDen_Fixtures.fbx"):
+            self.assertNotIn(suite, select_impacted_targets(REPO_ROOT, [path], tier="pr", exclude_active=False))
+            self.assertIn(suite, select_impacted_targets(REPO_ROOT, [path], tier="nightly", exclude_active=False))
+
     def test_issues_pipeline_impact(self) -> None:
         expected = {
             f".agents/skills/issues-pipeline/scripts/test_issues_{part}.py"

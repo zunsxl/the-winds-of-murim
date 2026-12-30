@@ -16,7 +16,6 @@
 #include "Hero/MurimHeroCharacter.h"
 #include "Materials/MaterialInterface.h"
 #include "Misc/PackageName.h"
-#include "MurimResidentSoles.h"
 #include "Residents/MurimResidentActor.h"
 #include "Residents/MurimResidentAnimInstance.h"
 #include "Residents/MurimResidentData.h"
@@ -49,13 +48,9 @@ bool NeedsSoleContact(int32 Id)
 	return Id == 5 || Id == 7 || Id == 8 || Id == 9 || Id == 10 || Id == 12;
 }
 
-/** A translucent volume uses opaque scene depth to limit occlusion to the floor near each sole.
- * The stance fixes both feet. A walking actor would need to pose the segments with the feet instead.
- */
+/** A translucent volume uses opaque scene depth to limit occlusion to the floor near each planted sole. */
 void AddSoleContact(AMurimResidentActor& Person)
 {
-	using namespace MurimResidentSoles;
-	static_assert(UE_ARRAY_COUNT(ById) == FMurimResidentsConfig::CastSize + 1);
 	const int32 Id = Person.GetResident().Id;
 	if (!NeedsSoleContact(Id))
 	{
@@ -87,18 +82,7 @@ void AddSoleContact(AMurimResidentActor& Person)
 	Contact->SetRelativeLocation(FVector(0.0, 0.0, 0.5));
 	Contact->SetRelativeScale3D(FVector(0.80, 1.10, 0.09));
 
-	const FTransform& Pose = Person.GetActorTransform();
-	const auto Shoe = [Contact, &Pose](const FShoe& Shape, int32 Slot)
-	{
-		const FVector Heel = Pose.TransformPosition(FVector(Shape.HeelX, Shape.HeelY, 0.0));
-		const FVector Toe = Pose.TransformPosition(FVector(Shape.ToeX, Shape.ToeY, 0.0));
-		Contact->SetCustomPrimitiveDataVector4(Slot, FVector4(Heel.X, Heel.Y, Toe.X, Toe.Y));
-		Contact->SetCustomPrimitiveDataFloat(Slot + 4, static_cast<float>(Shape.Radius));
-	};
-	Shoe(ById[Id].Left, 0);
-	Shoe(ById[Id].Right, 5);
-	Contact->SetCustomPrimitiveDataFloat(10, static_cast<float>(Pose.GetLocation().Z));
-	Contact->SetCustomPrimitiveDataFloat(11, 1.0f);
+	Person.SetSoleContact(*Contact);
 	Contact->RegisterComponent();
 }
 } // namespace
@@ -165,7 +149,8 @@ void UMurimResidentSubsystem::SummonCast(const FString& OverrideDataPath)
 	TArray<FSoftObjectPath> Paths;
 	for (const FMurimResidentSpec& Resident : Config.Residents)
 	{
-		for (const FString& Path : {FMurimResidentData::MeshPath(Resident), FMurimResidentData::StancePath(Resident)})
+		for (const FString& Path : {FMurimResidentData::MeshPath(Resident), FMurimResidentData::StancePath(Resident),
+		                            FMurimResidentData::WalkPath(Resident)})
 		{
 			if (FPackageName::DoesPackageExist(FPackageName::ObjectPathToPackageName(Path)))
 			{
@@ -248,7 +233,13 @@ void UMurimResidentSubsystem::Stand(const FMurimResidentSpec& Resident)
 	if (AMurimResidentActor* Person =
 	        GetWorld()->SpawnActor<AMurimResidentActor>(Feet, FRotator(0.0, Resident.YawDeg, 0.0), Spawn))
 	{
-		Person->Become(Resident, Shape, Stance);
+		UAnimSequence* Walk = Cast<UAnimSequence>(FindLoaded(FMurimResidentData::WalkPath(Resident)));
+		Person->Become(Resident, Shape, Stance, Walk);
+		if (Person->GetWalkCycleCm() <= 0.0)
+		{
+			UE_LOG(LogMurimGame, Warning, TEXT("%s has no usable walk clip and stays in place."),
+			       *FMurimResidentsConfig::NameOf(Resident.Id));
+		}
 		AddSoleContact(*Person);
 		Person->SetHeld(bHeldNow);
 		Person->SetSolid(false); // Until StepBodies has seen that nobody stands here

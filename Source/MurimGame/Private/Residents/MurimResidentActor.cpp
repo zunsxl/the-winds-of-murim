@@ -3,6 +3,7 @@
 #include "CollisionQueryParams.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "Core/MurimCollisionChannels.h"
 #include "Core/MurimConstants.h"
 #include "Core/MurimTimeWeatherSubsystem.h"
@@ -10,13 +11,15 @@
 #include "Engine/SkeletalMesh.h"
 #include "Engine/World.h"
 #include "Hero/MurimHeroSurface.h"
+#include "MurimResidentSoles.h"
+#include "Residents/MurimFooting.h"
 #include "Residents/MurimResidentAnimInstance.h"
 #include "Residents/MurimResidentMaterial.h"
 
 namespace
 {
-constexpr float BodyRadiusCm = 30.0f;
-constexpr float BodyHalfHeightCm = 86.0f; // Taller than she can jump, and level with the crown of the shortest hat
+constexpr float BodyRadiusCm = FMurimFooting::RadiusCm;
+constexpr float BodyHalfHeightCm = FMurimFooting::HalfHeightCm;
 constexpr double MeshYawDeg = -90.0;      // The mesh faces +Y
 constexpr double HeadHeightCm = 175.0;
 constexpr double RoofReachCm = 3000.0;
@@ -72,7 +75,8 @@ AMurimResidentActor::AMurimResidentActor()
 	Mesh->SetCastShadow(true);
 }
 
-void AMurimResidentActor::Become(const FMurimResidentSpec& InResident, USkeletalMesh* Shape, UAnimSequence* Stance)
+void AMurimResidentActor::Become(const FMurimResidentSpec& InResident, USkeletalMesh* Shape, UAnimSequence* Stance,
+                                 UAnimSequence* Walk)
 {
 	Resident = InResident;
 	Mesh->SetCastContactShadow(Resident.bContactShadow);
@@ -80,7 +84,7 @@ void AMurimResidentActor::Become(const FMurimResidentSpec& InResident, USkeletal
 	Mesh->SetSkeletalMeshAsset(Shape);
 	if (UMurimResidentAnimInstance* Anim = GetAnim())
 	{
-		Anim->Configure(Resident.Eyes, SeedOf(Resident.Id), Stance);
+		Anim->Configure(Resident.Eyes, SeedOf(Resident.Id), Stance, Walk);
 		// Seen for the first time, they already stand in their stance.
 		// After a tick of no length the engine hands on the face before the pose exists, so this one has a length.
 		Mesh->TickAnimation(FirstTickSec, false);
@@ -110,6 +114,56 @@ FVector AMurimResidentActor::GetEyesCm() const
 void AMurimResidentActor::SetSolid(bool bSolid)
 {
 	Body->SetCollisionEnabled(bSolid ? ECollisionEnabled::QueryOnly : ECollisionEnabled::NoCollision);
+}
+
+double AMurimResidentActor::GetWalkCycleCm() const
+{
+	const UMurimResidentAnimInstance* Anim = GetAnim();
+	return Anim ? Anim->GetWalkCycleCm() : 0.0;
+}
+
+void AMurimResidentActor::SetWalkingSpeed(double SpeedCmPerSec)
+{
+	if (UMurimResidentAnimInstance* Anim = GetAnim())
+	{
+		Anim->SetWalkingSpeed(SpeedCmPerSec);
+		RefreshSoleContact(); // Also after a turn or a move back to the starting place
+	}
+}
+
+void AMurimResidentActor::SetSoleContact(UStaticMeshComponent& Contact)
+{
+	SoleContact = &Contact;
+	RefreshSoleContact();
+}
+
+void AMurimResidentActor::RefreshSoleContact()
+{
+	using namespace MurimResidentSoles;
+	static_assert(UE_ARRAY_COUNT(ById) == FMurimResidentsConfig::CastSize + 1);
+	if (!SoleContact || Resident.Id < 1 || Resident.Id > FMurimResidentsConfig::CastSize)
+	{
+		return;
+	}
+	if (const UMurimResidentAnimInstance* Anim = GetAnim(); Anim && !Anim->IsStanding())
+	{
+		SoleContact->SetVisibility(false);
+		return;
+	}
+	// The volume moves with the actor, but the material reads world-space endpoints on the floor.
+	const FTransform& Pose = GetActorTransform();
+	const auto Shoe = [this, &Pose](const FShoe& Shape, int32 Slot)
+	{
+		const FVector Heel = Pose.TransformPosition(FVector(Shape.HeelX, Shape.HeelY, 0.0));
+		const FVector Toe = Pose.TransformPosition(FVector(Shape.ToeX, Shape.ToeY, 0.0));
+		SoleContact->SetCustomPrimitiveDataVector4(Slot, FVector4(Heel.X, Heel.Y, Toe.X, Toe.Y));
+		SoleContact->SetCustomPrimitiveDataFloat(Slot + 4, static_cast<float>(Shape.Radius));
+	};
+	Shoe(ById[Resident.Id].Left, 0);
+	Shoe(ById[Resident.Id].Right, 5);
+	SoleContact->SetCustomPrimitiveDataFloat(10, static_cast<float>(Pose.GetLocation().Z));
+	SoleContact->SetCustomPrimitiveDataFloat(11, 1.0f);
+	SoleContact->SetVisibility(true);
 }
 
 void AMurimResidentActor::SetHeld(bool bHeld)

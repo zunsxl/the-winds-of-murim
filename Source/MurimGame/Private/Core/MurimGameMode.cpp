@@ -24,6 +24,7 @@
 #include "Misc/Parse.h"
 #include "MurimGameModule.h"
 #include "PipelineStateCache.h"
+#include "Residents/MurimResidentNavigationSubsystem.h"
 #include "Settings/MurimUserSettings.h"
 #include "UI/MurimTitleScreenWidget.h"
 #include "UI/MurimUISubsystem.h"
@@ -642,6 +643,10 @@ void AMurimGameMode::StartNewSession()
 		{
 			Cultivation->StartNewSession();
 		}
+		if (auto* Navigation = World->GetSubsystem<UMurimResidentNavigationSubsystem>())
+		{
+			Navigation->ResetWalks();
+		}
 		if (UMurimDoorRegistrySubsystem* DoorRegistry = World->GetSubsystem<UMurimDoorRegistrySubsystem>())
 		{
 			DoorRegistry->ResetAllDoorsToClosed();
@@ -685,6 +690,10 @@ void AMurimGameMode::ReturnToTitle()
 		if (UMurimTimeWeatherSubsystem* TimeWeather = World->GetSubsystem<UMurimTimeWeatherSubsystem>())
 		{
 			TimeWeather->EnterTitleScreen();
+		}
+		if (auto* Navigation = World->GetSubsystem<UMurimResidentNavigationSubsystem>())
+		{
+			Navigation->ResetWalks();
 		}
 		if (UMurimDoorRegistrySubsystem* DoorRegistry = World->GetSubsystem<UMurimDoorRegistrySubsystem>())
 		{

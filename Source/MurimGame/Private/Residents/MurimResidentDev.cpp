@@ -3,6 +3,7 @@
 #if !UE_BUILD_SHIPPING
 
 #include "Components/SkeletalMeshComponent.h"
+#include "Core/MurimConstants.h"
 #include "Core/MurimGameMode.h"
 #include "Dom/JsonObject.h"
 #include "Dom/JsonValue.h"
@@ -13,11 +14,40 @@
 #include "Residents/MurimResidentActor.h"
 #include "Residents/MurimResidentAnimInstance.h"
 #include "Residents/MurimResidentMaterial.h"
+#include "Residents/MurimResidentNavigationSubsystem.h"
 #include "Residents/MurimResidentSubsystem.h"
 #include "SkeletalRenderPublic.h"
 
 namespace
 {
+void RequestResidentWalk(const TArray<FString>& Args, UWorld* World)
+{
+	int32 Id = 0;
+	const auto* People = World ? World->GetSubsystem<UMurimResidentSubsystem>() : nullptr;
+	auto* Navigation = World ? World->GetSubsystem<UMurimResidentNavigationSubsystem>() : nullptr;
+	if (People && Navigation && Args.Num() == 2 && LexTryParseString(Id, *Args[0]))
+	{
+		if (AMurimResidentActor* Person = People->FindResident(Id))
+		{
+			if (Args[1] == TEXT("stop"))
+			{
+				Navigation->Stop(Person);
+				return;
+			}
+			if (Navigation->WalkToPlace(Person, Args[1]))
+			{
+				return;
+			}
+		}
+	}
+	UE_LOG(LogMurimGame, Warning, TEXT("Walk refused. In a live city use murim.Residents.Walk <id> <place or stop>"));
+}
+
+const FAutoConsoleCommandWithWorldAndArgs
+    ResidentWalkCommand(TEXT("murim.Residents.Walk"),
+                        TEXT("Walk to a surveyed destination. Example: murim.Residents.Walk 1 D4-02_Training"),
+                        FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&RequestResidentWalk), ECVF_Cheat);
+
 constexpr float MostHeldYawDeg = 90.0f;
 constexpr float MostHeldPitchDeg = 60.0f;
 
